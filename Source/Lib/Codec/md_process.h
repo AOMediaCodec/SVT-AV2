@@ -310,15 +310,6 @@ typedef struct MdSubPelSearchCtrls {
         bias_fp; // Bias towards fpel at the MD subpel-search: apply a penalty to the cost of fractional positions during the subpel-search each time we check against a full-pel MV
 } MdSubPelSearchCtrls;
 
-typedef struct NsqPsqTxsCtrls {
-    uint8_t enabled;
-    uint32_t
-        hv_to_sq_th; // Skip NSQ if min(H0-nz,H1-nz) is higher than hv_to_sq_th * sq-nz, and min(V0-nz,V1-nz) is higher than hv_to_sq_th * sq-nz
-    uint32_t
-        h_to_v_th; // Skip H/V if min(H0-nz,H1-nz)/min(V0-nz,V1-nz) is higher than min(V0-nz,V1-nz)/min(H0-nz,H1-nz),
-    // and min(H0-nz,H1-nz)/min(V0-nz,V1-nz) is higher than h_to_v_th * sq-nz
-} NsqPsqTxsCtrls;
-
 typedef struct RdoqCtrls {
     uint8_t enabled;
     // 0: do not apply cutoff; >=1: apply RDOQ only to the percentage of coefficients near EOB defined by cut_off_num / cut_off_denum, skipping the rest (low frequencies)
@@ -436,10 +427,6 @@ typedef struct NsqSearchCtrls {
     // Skip H/V if the cost of H/V is bigger than the cost of V/H by hv_weight
     // Only active when sq_weight is used (ie. sq_weight != (uint32_t)~0)
     uint32_t hv_weight;
-    // max_part0_to_part1_dev is used to:
-    // (1) skip the H_Path if the deviation between the Parent-SQ src-to-recon distortion of (1st quadrant + 2nd quadrant) and the Parent-SQ src-to-recon distortion of (3rd quadrant + 4th quadrant) is less than TH,
-    // (2) skip the V_Path if the deviation between the Parent-SQ src-to-recon distortion of (1st quadrant + 3rd quadrant) and the Parent-SQ src-to-recon distortion of (2nd quadrant + 4th quadrant) is less than TH.
-    uint32_t max_part0_to_part1_dev;
     // If the rate cost of splitting into NSQ shapes is greater than the percentage threshold of the cost of the SQ block, skip testing the NSQ shape.
     // split_cost_th is specified as a perentage * 10 (i.e. a value of 70 corresponds to skipping the NSQ shape if the split rate cost is > 7% of the SQ cost).
     // 0 is off.  Lower values are more aggressive.
@@ -458,8 +445,6 @@ typedef struct NsqSearchCtrls {
     // If the distortion (or rate) component of the SQ cost is more than component_multiple_th times the rate (or distortion) component, skip the NSQ shapes
     // 0: off, higher is safer
     uint32_t component_multiple_th;
-    // Predict the number of non-zero coeff per NSQ shape using a non-conformant txs-search
-    uint8_t psq_txs_lvl;
 } NsqSearchCtrls;
 
 typedef struct DepthEarlyExitCtrls {
@@ -590,7 +575,6 @@ typedef struct IntraCtrls {
     // 0: angular off; 1: angular full; 2/3: limit num. angular candidates; 4: H + V only
     uint8_t angular_pred_level;
     uint8_t prune_using_best_mode;
-    bool    prune_using_edge_info;
     int8_t  skip_angular_delta1_th;
     int8_t  skip_angular_delta2_th;
     int8_t  skip_angular_delta3_th;
@@ -781,9 +765,6 @@ typedef struct ModeDecisionContext {
     UvCtrls           uv_ctrls;
     uint8_t           unipred3x3_injection;
     Bipred3x3Controls bipred3x3_ctrls;
-#if !SHUT_REDUND_BLK
-    uint8_t           redundant_blk;
-#endif
     uint16_t*         cfl_temp_luma_recon;
     uint32_t          cfl_temp_luma_stride;
     uint16_t*         cfl_temp_chroma_recon;
@@ -872,7 +853,6 @@ typedef struct ModeDecisionContext {
     uint8_t             disallow_8x8;
     uint8_t             disallow_4x4;
     uint8_t             md_disallow_nsq_search;
-    NsqPsqTxsCtrls      nsq_psq_txs_ctrls;
     uint8_t             sb_size;
     PictureBufferDesc*  recon_coeff_ptr[TX_TYPES];
     PictureBufferDesc*  recon_ptr[TX_TYPES];
@@ -961,10 +941,6 @@ typedef struct ModeDecisionContext {
     uint8_t pred_mode_depth_refine;
     // when MD is done on 8bit, scale palette colors to 10bit (valid when bypass is 1)
     uint8_t  scale_palette;
-    uint64_t rec_dist_per_quadrant[4];
-    // non-normative txs
-    uint16_t min_nz_h;
-    uint16_t min_nz_v;
     // used to signal when the N4 shortcut can be used for rtc, works in conjunction with use_tx_shortcuts_mds3 flag
     uint8_t rtc_use_N4_dct_dct_shortcut;
     // SSIM_LVL_0: off
@@ -1014,7 +990,6 @@ PC_TREE* svt_aom_alloc_pc_tree_node(PC_TREE* parent, int index, BlockSize bsize)
 void svt_aom_free_pc_tree(ModeDecisionContext* ctx);
 
 void svt_aom_mode_decision_configure_sb(ModeDecisionContext* ctx, PictureControlSet* pcs, uint16_t sb_qp);
-void svt_aom_get_blk_var_map(int block_size, int org_x, int org_y, int* blk_idx, int sub_idx[4]);
 #ifdef __cplusplus
 }
 #endif

@@ -49,7 +49,6 @@ extern "C" {
 #define SET_NSQ_SEARCH_LVL   7 // 7 for a conservative level to ensure it's always on
 #endif
 #define NSQ_FOR_COMP_SB     1 // When true (and if NSQ is enabled), allows NSQ for complete SBs only
-#define SHUT_REDUND_BLK     1 // Disable redundant_blk shortcut; will need reworking for ERP. Currently doesn't copy all required data.
 #define SHUT_NSQ_RATE_FEATS 1 // Disable partition-rate-based NSQ shortcuts until accurate partition rate is added
 #define USE_SB64            1 // Force use of 64x64 SB size
 #define DISALLOW_4X4        1 // Disallow 4xN blocks
