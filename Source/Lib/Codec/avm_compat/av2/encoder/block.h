@@ -909,7 +909,7 @@ typedef struct macroblock {
    * flag signifies that some modes might have been skipped, so we need to
    * rebuild the prediction.
    */
-    //int recalc_luma_mc_data;
+    int recalc_luma_mc_data;
 
     /*! \brief Data structure to speed up intrabc search.
    *

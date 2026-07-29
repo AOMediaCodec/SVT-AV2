@@ -14,6 +14,7 @@
 
 #include "enc_inter_prediction.h"
 #include "enc_intra_prediction.h"
+#include "avm_compat/av2/encoder/interp_search.h"
 #include "aom_dsp_rtcd.h"
 #include "rd_cost.h"
 #include "resize.h"
@@ -634,57 +635,6 @@ int64_t svt_aom_sse_c(const uint8_t* a, int a_stride, const uint8_t* b, int b_st
     return sse;
 }
 
-void model_rd_for_sb_with_curvfit(PictureControlSet* pcs, ModeDecisionContext* ctx, BlockSize bsize, int bw, int bh,
-                                  uint8_t* src_buf, uint32_t src_stride, uint8_t* pred_buf, uint32_t pred_stride,
-                                  int plane_from, int plane_to, int mi_row, int mi_col, int* out_rate_sum,
-                                  int64_t* out_dist_sum, int* plane_rate, int64_t* plane_sse, int64_t* plane_dist) {
-    (void)mi_row;
-    (void)mi_col;
-    // Note our transform coeffs are 8 times an orthogonal transform.
-    // Hence quantizer step is also 8 times. To get effective quantizer
-    // we need to divide by 8 before sending to modeling function.
-    const int bd_round = 0;
-
-    uint32_t full_lambda = ctx->hbd_md ? ctx->rdmult[SVT_10_BIT_MD] : ctx->rdmult[SVT_8_BIT_MD];
-
-    int64_t rate_sum = 0;
-    int64_t dist_sum = 0;
-
-    for (int plane = plane_from; plane <= plane_to; ++plane) {
-        int32_t         subsampling = plane == 0 ? 0 : 1;
-        const BlockSize plane_bsize = SV1_get_plane_block_size(bsize, subsampling, subsampling);
-        int64_t         dist, sse;
-        int             rate;
-#if CONFIG_ENABLE_HIGH_BIT_DEPTH
-        if (ctx->hbd_md) {
-            sse = svt_aom_highbd_sse(src_buf, src_stride, pred_buf, pred_stride, bw, bh);
-        } else
-#endif
-        {
-            sse = svt_aom_sse(src_buf, src_stride, pred_buf, pred_stride, bw, bh);
-        }
-
-        sse = ROUND_POWER_OF_TWO(sse, bd_round);
-        model_rd_with_curvfit(pcs, plane_bsize, sse, bw * bh, &rate, &dist, ctx, full_lambda);
-
-        rate_sum += rate;
-        dist_sum += dist;
-
-        if (plane_rate) {
-            plane_rate[plane] = rate;
-        }
-        if (plane_sse) {
-            plane_sse[plane] = sse;
-        }
-        if (plane_dist) {
-            plane_dist[plane] = dist;
-        }
-    }
-
-    *out_rate_sum = (int)rate_sum;
-    *out_dist_sum = dist_sum;
-}
-
 static void av1_make_masked_warp_inter_predictor(
     uint8_t* src_ptr, uint8_t* src_2b_ptr, uint32_t src_stride, uint16_t buf_width, uint16_t buf_height,
     uint8_t* dst_ptr, uint32_t dst_stride, const BlockSize bsize, uint8_t bwidth, uint8_t bheight,
@@ -758,295 +708,6 @@ static void av1_make_masked_warp_inter_predictor(
                                            bitdepth,
                                            is16bit);
     conv_params->dst = NULL; // null out the pointer to avoid misuse
-}
-
-static void model_rd_norm(int32_t xsq_q10, int32_t* r_q10, int32_t* d_q10) {
-    // NOTE: The tables below must be of the same size.
-
-    // The functions described below are sampled at the four most significant
-    // bits of x^2 + 8 / 256.
-
-    // Normalized rate:
-    // This table models the rate for a Laplacian source with given variance
-    // when quantized with a uniform quantizer with given stepsize. The
-    // closed form expression is:
-    // Rn(x) = H(sqrt(r)) + sqrt(r)*[1 + H(r)/(1 - r)],
-    // where r = exp(-sqrt(2) * x) and x = qpstep / sqrt(variance),
-    // and H(x) is the binary entropy function.
-    static const int32_t rate_tab_q10[] = {
-        65536, 6086, 5574, 5275, 5063, 4899, 4764, 4651, 4553, 4389, 4255, 4142, 4044, 3958, 3881, 3811, 3748, 3635,
-        3538,  3453, 3376, 3307, 3244, 3186, 3133, 3037, 2952, 2877, 2809, 2747, 2690, 2638, 2589, 2501, 2423, 2353,
-        2290,  2232, 2179, 2130, 2084, 2001, 1928, 1862, 1802, 1748, 1698, 1651, 1608, 1530, 1460, 1398, 1342, 1290,
-        1243,  1199, 1159, 1086, 1021, 963,  911,  864,  821,  781,  745,  680,  623,  574,  530,  490,  455,  424,
-        395,   345,  304,  269,  239,  213,  190,  171,  154,  126,  104,  87,   73,   61,   52,   44,   38,   28,
-        21,    16,   12,   10,   8,    6,    5,    3,    2,    1,    1,    1,    0,    0,
-    };
-    // Normalized distortion:
-    // This table models the normalized distortion for a Laplacian source
-    // with given variance when quantized with a uniform quantizer
-    // with given stepsize. The closed form expression is:
-    // Dn(x) = 1 - 1/sqrt(2) * x / sinh(x/sqrt(2))
-    // where x = qpstep / sqrt(variance).
-    // Note the actual distortion is Dn * variance.
-    static const int32_t dist_tab_q10[] = {
-        0,    0,    1,    1,    1,    2,    2,    2,    3,    3,    4,    5,    5,    6,    7,   7,   8,   9,
-        11,   12,   13,   15,   16,   17,   18,   21,   24,   26,   29,   31,   34,   36,   39,  44,  49,  54,
-        59,   64,   69,   73,   78,   88,   97,   106,  115,  124,  133,  142,  151,  167,  184, 200, 215, 231,
-        245,  260,  274,  301,  327,  351,  375,  397,  418,  439,  458,  495,  528,  559,  587, 613, 637, 659,
-        680,  717,  749,  777,  801,  823,  842,  859,  874,  899,  919,  936,  949,  960,  969, 977, 983, 994,
-        1001, 1006, 1010, 1013, 1015, 1017, 1018, 1020, 1022, 1022, 1023, 1023, 1023, 1024,
-    };
-    static const int32_t xsq_iq_q10[] = {
-        0,     4,     8,      12,     16,     20,     24,     28,     32,     40,     48,     56,     64,
-        72,    80,    88,     96,     112,    128,    144,    160,    176,    192,    208,    224,    256,
-        288,   320,   352,    384,    416,    448,    480,    544,    608,    672,    736,    800,    864,
-        928,   992,   1120,   1248,   1376,   1504,   1632,   1760,   1888,   2016,   2272,   2528,   2784,
-        3040,  3296,  3552,   3808,   4064,   4576,   5088,   5600,   6112,   6624,   7136,   7648,   8160,
-        9184,  10208, 11232,  12256,  13280,  14304,  15328,  16352,  18400,  20448,  22496,  24544,  26592,
-        28640, 30688, 32736,  36832,  40928,  45024,  49120,  53216,  57312,  61408,  65504,  73696,  81888,
-        90080, 98272, 106464, 114656, 122848, 131040, 147424, 163808, 180192, 196576, 212960, 229344, 245728,
-    };
-    const int32_t tmp     = (xsq_q10 >> 2) + 8;
-    const int32_t k       = get_msb(tmp) - 3;
-    const int32_t xq      = (k << 3) + ((tmp >> k) & 0x7);
-    const int32_t one_q10 = 1 << 10;
-    const int32_t a_q10   = ((xsq_q10 - xsq_iq_q10[xq]) << 10) >> (2 + k);
-    const int32_t b_q10   = one_q10 - a_q10;
-    *r_q10                = (rate_tab_q10[xq] * b_q10 + rate_tab_q10[xq + 1] * a_q10) >> 10;
-    *d_q10                = (dist_tab_q10[xq] * b_q10 + dist_tab_q10[xq + 1] * a_q10) >> 10;
-}
-
-void svt_av2_model_rd_from_var_lapndz(int64_t var, uint32_t n_log2, uint32_t qstep, int32_t* rate, int64_t* dist) {
-    // This function models the rate and distortion for a Laplacian
-    // source with given variance when quantized with a uniform quantizer
-    // with given stepsize. The closed form expressions are in:
-    // Hang and Chen, "Source Model for transform video coder and its
-    // application - Part I: Fundamental Theory", IEEE Trans. Circ.
-    // Sys. for Video Tech., April 1997.
-    if (var == 0) {
-        *rate = 0;
-        *dist = 0;
-    } else {
-        int32_t               d_q10, r_q10;
-        static const uint32_t MAX_XSQ_Q10 = 245727;
-        const uint64_t        xsq_q10_64  = (((uint64_t)qstep * qstep << (n_log2 + 10)) + (var >> 1)) / var;
-        const int32_t         xsq_q10     = (int32_t)MIN(xsq_q10_64, MAX_XSQ_Q10);
-        model_rd_norm(xsq_q10, &r_q10, &d_q10);
-        *rate = ROUND_POWER_OF_TWO(r_q10 << n_log2, 10 - AV2_PROB_COST_SHIFT);
-        *dist = (var * (int64_t)d_q10 + 512) >> 10;
-    }
-}
-
-static void model_rd_from_sse(BlockSize bsize, int32_t quantizer, uint8_t bit_depth, uint64_t sse, uint32_t* rate,
-                              uint64_t* dist, uint8_t simple_model_rd_from_var) {
-    int32_t dequant_shift = bit_depth - 5 + QUANT_TABLE_BITS;
-
-    // Fast approximate the modelling function.
-    if (simple_model_rd_from_var) {
-        int64_t square_error = sse;
-        quantizer            = quantizer >> dequant_shift;
-
-        if (quantizer < 120) {
-            *rate = (int32_t)((square_error * (280 - quantizer)) >> (16 - AV2_PROB_COST_SHIFT));
-        } else {
-            *rate = 0;
-        }
-        *dist = (uint64_t)(square_error * quantizer) >> 8;
-    } else {
-        svt_av2_model_rd_from_var_lapndz(
-            sse, svt_num_pels_log2_lookup[bsize], quantizer >> dequant_shift, (int32_t*)rate, (int64_t*)dist);
-    }
-
-    *dist <<= 4;
-}
-
-static void model_rd_for_sb(PictureControlSet* pcs, PictureBufferDesc* prediction_ptr, ModeDecisionContext* ctx,
-                            int32_t plane_from, int32_t plane_to, int32_t* out_rate_sum, int64_t* out_dist_sum,
-                            uint8_t bit_depth) {
-    // Note our transform coeffs are 8 times an orthogonal transform.
-    // Hence quantizer step is also 8 times. To get effective quantizer
-    // we need to divide by 8 before sending to modeling function.
-    uint64_t            rate_sum = 0;
-    uint64_t            dist_sum = 0;
-    SequenceControlSet* scs      = pcs->ppcs->scs;
-    int                 ss_x     = scs->subsampling_x;
-    int                 ss_y     = scs->subsampling_y;
-
-    const double effective_ac_bias = get_effective_ac_bias(
-        pcs->scs->static_config.ac_bias, pcs->slice_type == I_SLICE, pcs->temporal_layer_index);
-
-    const uint8_t       hbd                        = (bit_depth > 8) ? 1 : 0;
-    PictureBufferDesc*  input_pic                  = hbd ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
-    SpatialFullDistType spatial_full_dist_type_fun = hbd ? svt_full_distortion_kernel16_bits
-                                                         : svt_spatial_full_distortion_kernel;
-    for (int32_t plane = plane_from; plane <= plane_to; ++plane) {
-        int      input_offset = plane ? (ctx->blk_org_y >> ss_y) * input_pic->stride[plane] + (ctx->blk_org_x >> ss_x)
-                                      : (ctx->blk_org_y) * input_pic->stride[plane] + (ctx->blk_org_x);
-        uint64_t sse          = spatial_full_dist_type_fun(input_pic->buffer[plane],
-                                                  input_offset,
-                                                  input_pic->stride[plane],
-                                                  prediction_ptr->buffer[plane],
-                                                  0,
-                                                  prediction_ptr->stride[plane],
-                                                  plane ? ctx->blk_geom->bwidth_uv : ctx->blk_geom->bwidth,
-                                                  plane ? ctx->blk_geom->bheight_uv : ctx->blk_geom->bheight);
-        if (effective_ac_bias) {
-            sse += get_svt_psy_full_dist(input_pic->buffer[plane],
-                                         input_offset,
-                                         input_pic->stride[plane],
-                                         prediction_ptr->buffer[plane],
-                                         0,
-                                         prediction_ptr->stride[plane],
-                                         plane ? ctx->blk_geom->bwidth_uv : ctx->blk_geom->bwidth,
-                                         plane ? ctx->blk_geom->bheight_uv : ctx->blk_geom->bheight,
-                                         hbd,
-                                         plane ? scs->static_config.ac_bias : effective_ac_bias);
-        }
-
-        uint32_t rate;
-        uint64_t dist;
-        const uint16_t current_q_index = pcs->ppcs->frm_hdr.quantization_params.base_q_idx;
-        SV1_Dequants* const dequants = ctx->hbd_md ? &scs->enc_ctx->deq_bd : &scs->enc_ctx->deq_8bit;
-        int32_t quantizer = dequants->y_dequant_qtx[current_q_index][1];
-        model_rd_from_sse(plane == 0 ? ctx->blk_geom->bsize : ctx->blk_geom->bsize_uv,
-                          quantizer,
-                          bit_depth,
-                          ROUND_POWER_OF_TWO(sse, 2 * (bit_depth - 8)),
-                          &rate,
-                          &dist,
-                          0);
-
-        rate_sum += rate;
-        dist_sum += dist;
-    }
-
-    *out_rate_sum = (int32_t)rate_sum;
-    *out_dist_sum = dist_sum;
-}
-
-// Search for the best interpolation filter; updates the interp filter under the candidate.
-// For fullpel candidates, interp filter doesn't impact the prediction, but the filter with the
-// best rate will still be selected.  If a new interp filter is selected for a non-fullpel candidate
-// the luma pred will be marked invalid.
-static void interpolation_filter_search(PictureControlSet* pcs, ModeDecisionContext* ctx,
-                                        ModeDecisionCandidateBuffer* cand_bf, PictureBufferDesc* ref_pic_list0,
-                                        PictureBufferDesc* ref_pic_list1, uint8_t hbd_md) {
-    SequenceControlSet* scs               = pcs->scs;
-    const uint32_t      encoder_bit_depth = scs->static_config.encoder_bit_depth;
-
-    /* Save the original interp filter because the compensation is likely available
-     * for that filter, and can be skipped in IFS. Also, we shouldn't overwrite
-     * the pred buffer with a filter that is different from the input, because
-     * the luma compensation may be skipped after the search if the best selected
-     * interp filter matches in the input interp filter. */
-    const uint32_t org_interp_filters = cand_bf->cand->block_mi.interp_filters;
-
-    // The interpolation filter does not affect the prediction for fullpel MVs (when scaling is not used). Therefore,
-    // we will bypass the prediction and select the filter based on filter rate only.  The luma prediction will remain valid.
-    const bool is_fp = (cand_bf->cand->block_mi.mv[0].x % 8 == 0) && (cand_bf->cand->block_mi.mv[0].y % 8 == 0) &&
-        IMPLIES(SV1_has_second_ref(&cand_bf->cand->block_mi),
-                (cand_bf->cand->block_mi.mv[1].x % 8 == 0) && (cand_bf->cand->block_mi.mv[1].y % 8 == 0)) &&
-        pcs->ppcs->is_not_scaled;
-
-    uint32_t full_lambda = hbd_md ? ctx->rdmult[SVT_10_BIT_MD] >> 4 : ctx->rdmult[SVT_8_BIT_MD];
-
-    NeighborArrayUnit* recon_neigh_y  = hbd_md ? ctx->luma_recon_na_16bit : ctx->recon_neigh_y;
-    NeighborArrayUnit* recon_neigh_cb = hbd_md ? ctx->cb_recon_na_16bit : ctx->recon_neigh_cb;
-    NeighborArrayUnit* recon_neigh_cr = hbd_md ? ctx->cr_recon_na_16bit : ctx->recon_neigh_cr;
-
-    assert(av1_is_interp_needed_md(&cand_bf->cand->block_mi, pcs, ctx->blk_geom->bsize));
-
-    int32_t  switchable_rate = 0;
-    uint64_t rd              = (uint64_t)~0;
-    uint32_t best_filters    = 0;
-
-    // Loop over allowable filter combinations and select the best one
-    for (InterpFilter filter = EIGHTTAP_REGULAR; filter < SWITCHABLE_FILTERS; filter++) {
-        cand_bf->cand->block_mi.interp_filters = av1_broadcast_interp_filter(filter);
-
-        // TODO: Update switchable rate
-        const int32_t tmp_rs = 0;
-        uint64_t      tmp_rd;
-
-        // Interpolation filter doesn't affect the fullpel prediction
-        if (is_fp) {
-            tmp_rd = RDCOST(full_lambda, tmp_rs, 0);
-        } else {
-            /*
-             * Skip the prediction if the interp_filter matches the current interp_filter
-             * for MDS1 or higher (since previously performed @ mds0), and SVT_EIGHT_BIT (to do for SVT_TEN_BIT).
-             */
-            const uint8_t is_pred_buffer_ready = (cand_bf->valid_luma_pred &&
-                                                  cand_bf->cand->block_mi.interp_filters == org_interp_filters &&
-                                                  ctx->md_stage > MD_STAGE_0 && encoder_bit_depth == SVT_EIGHT_BIT);
-
-            if (is_pred_buffer_ready == 0) {
-                svt_aom_inter_prediction(
-                    scs,
-                    pcs,
-                    &cand_bf->cand->block_mi,
-                    &cand_bf->cand->wm_params_l0,
-                    &cand_bf->cand->wm_params_l1,
-                    ctx->blk_ptr,
-                    ctx->blk_geom->bsize,
-                    ctx->shape,
-                    ctx->need_hbd_comp_mds3
-                        ? 0
-                        : 1, //use_precomputed_ii; if precompute generated for 8bit and now switched to 10bit, don't use precomputed data
-                    ctx,
-                    recon_neigh_y,
-                    recon_neigh_cb,
-                    recon_neigh_cr,
-                    ref_pic_list0,
-                    ref_pic_list1,
-                    ctx->blk_org_x,
-                    ctx->blk_org_y,
-                    ctx->scratch_prediction_ptr,
-                    0,
-                    0,
-                    PICTURE_BUFFER_DESC_LUMA_MASK,
-                    hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT,
-                    0); // is_16bit_pipeline
-            }
-
-            int32_t tmp_rate;
-            int64_t tmp_dist;
-            model_rd_for_sb(pcs,
-                            is_pred_buffer_ready ? cand_bf->pred : ctx->scratch_prediction_ptr,
-                            ctx,
-                            PLANE_Y,
-                            PLANE_Y,
-                            &tmp_rate,
-                            &tmp_dist,
-                            hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT);
-
-            // Add distortion/rate cost to the signaling cost
-            tmp_rd = RDCOST(full_lambda, tmp_rs + tmp_rate, tmp_dist);
-        }
-
-        // Update best interpoaltion filter
-        if (tmp_rd < rd) {
-            rd              = tmp_rd;
-            switchable_rate = tmp_rs;
-            best_filters    = cand_bf->cand->block_mi.interp_filters;
-        }
-    }
-
-    cand_bf->cand->block_mi.interp_filters = best_filters;
-
-    // If a new interp filter was selected, then the existing pred will not be valid (unless it's
-    // a fullpel MV, in which case the interp filter won't impact prediction and one may be chosen for rate only)
-    if (!is_fp && org_interp_filters != best_filters) {
-        cand_bf->valid_luma_pred = false;
-    }
-
-    // If filters are non-zero, cannot use skip_mode. Opt to use IFS over skip_mode.
-    if (cand_bf->cand->skip_mode_allowed && cand_bf->cand->block_mi.interp_filters != 0) {
-        cand_bf->cand->skip_mode_allowed = false;
-    }
-
-    // Update fast_luma_rate to take into account switchable_rate
-    cand_bf->fast_luma_rate += switchable_rate;
 }
 
 /*
@@ -2320,6 +1981,33 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
             pd->dst.stride = (int)cand_bf->pred_stride16;
         }
 
+        // Interpolation filter search (AVM). Runs at the IFS MD stage on switchable frames.
+        if (ctx->mds_do_ifs && pcs->ppcs->av2_cm->features.interp_filter == SWITCHABLE && !cand->block_mi.use_intrabc) {
+            MACROBLOCK*         x = ctx->av2x;
+            HandleInterModeArgs ifs_args;
+            ifs_args.interp_filter_stats_idx = 0;
+            x->rdmult                        = hbd_md ? (ctx->rdmult[SVT_10_BIT_MD] >> 4) : ctx->rdmult[SVT_8_BIT_MD];
+            int64_t ifs_rd                   = INT64_MAX;
+            int     ifs_switchable_rate      = 0;
+            int     ifs_skip_build_pred      = 0;
+            // tmp_dst == orig_dst == the 16-bit pred buffer: the search's ping-pong
+            // scratch is throwaway because the final prediction is rebuilt below.
+            av2_interpolation_filter_search(x,
+                                            pcs->ppcs->av2_cm,
+                                            bsize,
+                                            &dst,
+                                            &dst,
+                                            &ifs_rd,
+                                            &ifs_switchable_rate,
+                                            &ifs_skip_build_pred,
+                                            &ifs_args,
+                                            INT64_MAX);
+            const InterpFilter ifs_best   = xd->mi[0]->interp_fltr;
+            cand->block_mi.interp_filters = av1_broadcast_interp_filter(ifs_best);
+            cand->mbmi.interp_fltr        = ifs_best;
+            cand_bf->fast_luma_rate += ifs_switchable_rate;
+        }
+
         av2_enc_build_inter_predictor(
             pcs->ppcs->av2_cm, &ctx->av2x->e_mbd, xd->mi_row, xd->mi_col, &dst, bsize, plane_from, plane_to);
 
@@ -2356,12 +2044,6 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
         ref_pic_list1 = NULL;
     }
 
-    if (ctx->mds_do_ifs && pcs->ppcs->frm_hdr.interpolation_filter == SWITCHABLE &&
-        !cand_bf->cand->block_mi.use_intrabc && // intrabc always uses BILINEAR
-        av1_is_interp_needed_md(&cand_bf->cand->block_mi, pcs, ctx->blk_geom->bsize)) {
-        interpolation_filter_search(
-            pcs, ctx, cand_bf, ref_pic_list0, ref_pic_list1, hbd_md ? SVT_10_BIT_MD : SVT_8_BIT_MD);
-    }
     uint32_t component_mask = ctx->mds_do_chroma ? PICTURE_BUFFER_DESC_FULL_MASK : PICTURE_BUFFER_DESC_LUMA_MASK;
     // Skip luma prediction if
     if (ctx->md_stage >= MD_STAGE_1 && cand_bf->valid_luma_pred) {

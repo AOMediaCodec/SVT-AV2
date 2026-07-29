@@ -50,12 +50,6 @@ int64_t pick_wedge_fixed_sign(PictureControlSet* pcs, struct ModeDecisionContext
                               const int16_t* const residual1, const int16_t* const diff10, const int8_t wedge_sign,
                               int8_t* const best_wedge_index);
 
-void model_rd_for_sb_with_curvfit(PictureControlSet* pcs, struct ModeDecisionContext* ctx, BlockSize bsize, int bw,
-                                  int bh, uint8_t* src_buf, uint32_t src_stride, uint8_t* pred_buf,
-                                  uint32_t pred_stride, int plane_from, int plane_to, int mi_row, int mi_col,
-                                  int* out_rate_sum, int64_t* out_dist_sum, int* plane_rate, int64_t* plane_sse,
-                                  int64_t* plane_dist);
-
 void svt_aom_enc_make_inter_predictor(SequenceControlSet* scs, uint8_t* src_ptr, uint8_t* src_ptr_2b, uint8_t* dst_ptr,
                                       int16_t pre_y, int16_t pre_x, Mv mv, const struct ScaleFactors* const sf,
                                       ConvolveParams* conv_params, InterpFilters interp_filters,

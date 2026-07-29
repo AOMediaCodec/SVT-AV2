@@ -127,8 +127,6 @@ SvtErrorType svt_aom_write_metadata_av1(Bitstream* bitstream_ptr, SvtMetadataArr
 
 int svt_aom_is_masked_compound_type(COMPOUND_TYPE type);
 
-int  svt_aom_is_nontrans_global_motion(const BlockModeInfo* block_mi, const BlockSize bsize,
-                                       PictureParentControlSet* pcs);
 void av2_write_sec_tx_type(const AV2_COMMON* const cm, const MACROBLOCKD* xd, TX_TYPE tx_type, TX_SIZE tx_size,
                            uint16_t eob, avm_writer* w);
 // Loop-restoration frame-filters header (defined in entropy_coding.c; called cross-file from avm_bitstream.c).

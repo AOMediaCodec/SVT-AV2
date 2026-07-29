@@ -306,27 +306,27 @@ static INLINE int is_masked_compound_type(COMPOUND_TYPE type) {
 //       2,  // Superblock partition is horizontal split or quadtree split
 // } SB_ROOT_PARTITION_INFO;
 
-// typedef struct RD_STATS {
-//   int rate;
-//   int64_t dist;
-//   // Please be careful of using rdcost, it's not guaranteed to be set all the
-//   // time.
-//   // TODO(angiebird): Create a set of functions to manipulate the RD_STATS. In
-//   // these functions, make sure rdcost is always up-to-date according to
-//   // rate/dist.
-//   int64_t rdcost;
-//   int64_t sse;
-//   int skip_txfm;  // sse should equal to dist when skip_txfm == 1
-//   int zero_rate;
-// #if CONFIG_RD_DEBUG
-//   int txb_coeff_cost[MAX_MB_PLANE];
-//   // TODO(jingning): Temporary solution to silence stack over-size warning
-//   // in handle_inter_mode. This should be fixed after rate-distortion
-//   // optimization refactoring.
-//   int16_t txb_coeff_cost_map[MAX_MB_PLANE][TXB_COEFF_COST_MAP_SIZE]
-//                             [TXB_COEFF_COST_MAP_SIZE];
-// #endif  // CONFIG_RD_DEBUG
-// } RD_STATS;
+typedef struct RD_STATS {
+  int rate;
+  int64_t dist;
+  // Please be careful of using rdcost, it's not guaranteed to be set all the
+  // time.
+  // TODO(angiebird): Create a set of functions to manipulate the RD_STATS. In
+  // these functions, make sure rdcost is always up-to-date according to
+  // rate/dist.
+  int64_t rdcost;
+  int64_t sse;
+  int skip_txfm;  // sse should equal to dist when skip_txfm == 1
+  int zero_rate;
+#if CONFIG_RD_DEBUG
+  int txb_coeff_cost[MAX_MB_PLANE];
+  // TODO(jingning): Temporary solution to silence stack over-size warning
+  // in handle_inter_mode. This should be fixed after rate-distortion
+  // optimization refactoring.
+  int16_t txb_coeff_cost_map[MAX_MB_PLANE][TXB_COEFF_COST_MAP_SIZE]
+                            [TXB_COEFF_COST_MAP_SIZE];
+#endif  // CONFIG_RD_DEBUG
+} RD_STATS;
 
 // This struct is used to group function args that are commonly
 // sent together in functions related to interinter compound modes

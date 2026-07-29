@@ -1134,23 +1134,23 @@ static INLINE void set_default_interp_filters(
           : av2_unswitchable_filter(frame_interp_filter);
 }
 //
-// static INLINE int av2_is_interp_needed(const AV2_COMMON *const cm,
-//                                        const MACROBLOCKD *const xd) {
-//   (void)cm;
-//   const MB_MODE_INFO *const mbmi = xd->mi[0];
-//   if (mbmi->skip_mode) return 0;
-//
-//   if (mbmi->mode == WARPMV) return 0;
-//   // No interpolation filter search when optical flow MV refinement is used.
-//   if (opfl_allowed_cur_pred_mode(cm, xd, mbmi)) return 0;
-//
-//   // No interpolation filter search when MV refinement is used.
-//   if (mbmi->refinemv_flag) return 0;
-//   if (is_warp_mode(mbmi->motion_mode)) return 0;
-//   if (is_nontrans_global_motion(xd, xd->mi[0])) return 0;
-//   if (is_tip_ref_frame(mbmi->ref_frame[0])) return 0;
-//   return 1;
-// }
+static INLINE int av2_is_interp_needed(const AV2_COMMON *const cm,
+                                       const MACROBLOCKD *const xd) {
+  (void)cm;
+  const MB_MODE_INFO *const mbmi = xd->mi[0];
+  if (mbmi->skip_mode) return 0;
+
+  if (mbmi->mode == WARPMV) return 0;
+  // No interpolation filter search when optical flow MV refinement is used.
+  if (opfl_allowed_cur_pred_mode(cm, xd, mbmi)) return 0;
+
+  // No interpolation filter search when MV refinement is used.
+  if (mbmi->refinemv_flag) return 0;
+  if (is_warp_mode(mbmi->motion_mode)) return 0;
+  // if (is_nontrans_global_motion(xd, xd->mi[0])) return 0;
+  if (is_tip_ref_frame(mbmi->ref_frame[0])) return 0;
+  return 1;
+}
 
 #define MASK_MASTER_SIZE ((MAX_WEDGE_SIZE) << 1)
 #define MASK_MASTER_STRIDE (MASK_MASTER_SIZE)

@@ -391,6 +391,8 @@ set(avm_compat_files
         avm_compat/av2/common/av2_inv_txfm2d.c
         avm_compat/av2/encoder/av2_fwd_txfm2d.c
         avm_compat/av2/encoder/av2_quantize.c
+        avm_compat/av2/encoder/interp_search.h
+        avm_compat/av2/encoder/interp_search.c
         avm_compat/av2/encoder/encodemv.h
         avm_compat/av2/encoder/encodemv.c
         avm_compat/av2/encoder/rd.h

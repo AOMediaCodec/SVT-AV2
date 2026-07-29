@@ -3610,7 +3610,7 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
         blk_ptr->block_mi.skip_mode |= !blk_ptr->block_has_coeff;
     }
 
-    assert(IMPLIES(pcs->ppcs->frm_hdr.interpolation_filter == SWITCHABLE && blk_ptr->block_mi.skip_mode,
+    assert(IMPLIES(pcs->ppcs->av2_cm->features.interp_filter == SWITCHABLE && blk_ptr->block_mi.skip_mode,
                    cand->block_mi.interp_filters == 0));
     if (blk_ptr->block_mi.skip_mode) {
         blk_ptr->block_has_coeff = 0;
