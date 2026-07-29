@@ -5640,35 +5640,6 @@ static void set_mds0_controls(ModeDecisionContext* ctx, uint8_t mds0_level) {
     }
 }
 
-static void set_skip_sub_depth_ctrls(SkipSubDepthCtrls* skip_sub_depth_ctrls, uint8_t skip_sub_depth_lvl) {
-    switch (skip_sub_depth_lvl) {
-    case 0:
-        skip_sub_depth_ctrls->enabled = 0;
-        break;
-
-    case 1:
-        skip_sub_depth_ctrls->enabled = 1;
-        // Cond1 ctrls
-        skip_sub_depth_ctrls->max_size          = 16;
-        skip_sub_depth_ctrls->quad_deviation_th = 250;
-        skip_sub_depth_ctrls->coeff_perc        = 15;
-
-        break;
-    case 2:
-
-        skip_sub_depth_ctrls->enabled = 1;
-        // Cond1 ctrls
-        skip_sub_depth_ctrls->max_size          = 16;
-        skip_sub_depth_ctrls->quad_deviation_th = 250;
-        skip_sub_depth_ctrls->coeff_perc        = 25;
-
-        break;
-    default:
-        assert(0);
-        break;
-    }
-}
-
 void set_block_based_depth_refinement_controls(ModeDecisionContext* ctx, uint8_t block_based_depth_refinement_level) {
     DepthRefinementCtrls* depth_refinement_ctrls = &ctx->depth_refinement_ctrls;
 
@@ -6153,22 +6124,6 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
     } else {
         ctx->parent_cost_bias = 995;
     }
-    uint8_t skip_sub_depth_lvl;
-    if (pd_pass == PD_PASS_0) {
-        skip_sub_depth_lvl = 0;
-    } else if (sc_class1) {
-        if (enc_mode <= ENC_M6) {
-            skip_sub_depth_lvl = 0;
-        } else {
-            skip_sub_depth_lvl = 1;
-        }
-    } else if (enc_mode <= ENC_M1) {
-        skip_sub_depth_lvl = 1;
-    } else {
-        skip_sub_depth_lvl = 2;
-    }
-
-    set_skip_sub_depth_ctrls(&ctx->skip_sub_depth_ctrls, skip_sub_depth_lvl);
     ctx->tune_ssim_level = SSIM_LVL_0;
 }
 
@@ -6356,22 +6311,6 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
     } else {
         ctx->parent_cost_bias = 995;
     }
-    uint8_t skip_sub_depth_lvl;
-    if (pd_pass == PD_PASS_0) {
-        skip_sub_depth_lvl = 0;
-    } else if (sc_class1) {
-        if (enc_mode <= ENC_M6) {
-            skip_sub_depth_lvl = 0;
-        } else {
-            skip_sub_depth_lvl = 1;
-        }
-    } else if (enc_mode <= ENC_M1) {
-        skip_sub_depth_lvl = 1;
-    } else {
-        skip_sub_depth_lvl = 2;
-    }
-
-    set_skip_sub_depth_ctrls(&ctx->skip_sub_depth_ctrls, skip_sub_depth_lvl);
     ctx->tune_ssim_level = SSIM_LVL_0;
 }
 
@@ -6527,18 +6466,6 @@ void svt_aom_sig_deriv_enc_dec_allintra(PictureControlSet* pcs, ModeDecisionCont
     } else {
         ctx->parent_cost_bias = 995;
     }
-    uint8_t skip_sub_depth_lvl;
-    if (pd_pass == PD_PASS_0) {
-        skip_sub_depth_lvl = 0;
-    }
-
-    else if (enc_mode <= ENC_M7) {
-        skip_sub_depth_lvl = 1;
-    } else {
-        skip_sub_depth_lvl = 2;
-    }
-
-    set_skip_sub_depth_ctrls(&ctx->skip_sub_depth_ctrls, skip_sub_depth_lvl);
     ctx->tune_ssim_level = SSIM_LVL_0;
 }
 

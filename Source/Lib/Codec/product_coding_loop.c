@@ -6047,13 +6047,8 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
         av1_perform_inverse_transform_recon(pcs, ctx, cand_bf, ctx->blk_geom);
     }
 #endif
-    if (ctx->shape == PART_N &&
-        ((!ctx->md_disallow_nsq_search && ctx->nsq_search_ctrls.max_part0_to_part1_dev &&
-          ctx->blk_geom->bsize >= SV1_BLOCK_8X8 && ctx->blk_geom->sq_size > ctx->nsq_geom_ctrls.min_nsq_block_size) ||
-         (ctx->skip_sub_depth_ctrls.enabled && ctx->blk_geom->sq_size <= ctx->skip_sub_depth_ctrls.max_size &&
-          mds->split_flag &&
-          (ctx->blk_geom->bsize >= SV1_BLOCK_16X16 ||
-           (!ctx->disallow_4x4 && ctx->blk_geom->bsize == SV1_BLOCK_8X8))))) {
+    if (ctx->shape == PART_N && !ctx->md_disallow_nsq_search && ctx->nsq_search_ctrls.max_part0_to_part1_dev &&
+        ctx->blk_geom->bsize >= SV1_BLOCK_8X8 && ctx->blk_geom->sq_size > ctx->nsq_geom_ctrls.min_nsq_block_size) {
         calc_scr_to_recon_dist_per_quadrant(
             ctx, input_pic, loc.input_origin_index, loc.input_cb_origin_in_index, cand_bf, 0, 0);
     }
@@ -6738,36 +6733,6 @@ static bool get_skip_processing_nsq_block(PictureControlSet* pcs, ModeDecisionCo
     return skip_processing_block;
 }
 
-static bool eval_sub_depth_skip_cond1(ModeDecisionContext* ctx, const PC_TREE* const pc_tree) {
-    uint8_t n = 4;
-    float   average, variance, std_deviation, sum = 0, sum1 = 0;
-
-    // Compute the sum of all dist
-    for (uint8_t q_idx = 0; q_idx < n; q_idx++) {
-        sum = sum + ctx->rec_dist_per_quadrant[q_idx];
-    }
-    average = sum / (float)n;
-
-    // Compute variance and standard deviation
-    for (uint8_t q_idx = 0; q_idx < n; q_idx++) {
-        sum1 = sum1 + (float)pow((ctx->rec_dist_per_quadrant[q_idx] - average), 2);
-    }
-    variance      = sum1 / n;
-    std_deviation = sqrtf(variance);
-
-    uint32_t count_non_zero_coeffs = pc_tree->block_data[PART_N][0]->cnt_nz_coeff;
-
-    uint32_t total_samples = (ctx->blk_geom->sq_size * ctx->blk_geom->sq_size);
-    uint32_t coeff_perc    = (count_non_zero_coeffs * 100) / total_samples;
-
-    if (std_deviation < ctx->skip_sub_depth_ctrls.quad_deviation_th &&
-        coeff_perc < ctx->skip_sub_depth_ctrls.coeff_perc) {
-        return true;
-    }
-
-    return false;
-}
-
 // For certain configurations, update the feature settings for NSQ blocks in non-ISLICE frames
 static void faster_md_settings_nsq(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_TREE* const pc_tree,
                                    const bool is_child) {
@@ -7135,13 +7100,6 @@ bool svt_aom_pick_partition(SequenceControlSet* scs, PictureControlSet* pcs, Mod
     // Test current depth if shapes are set to be tested
     if (mds->tot_shapes) {
         test_depth(scs, pcs, ctx, mds, pc_tree, mi_row, mi_col);
-
-        if (ctx->skip_sub_depth_ctrls.enabled && ctx->blk_geom->sq_size <= ctx->skip_sub_depth_ctrls.max_size &&
-            mds->split_flag && // could be further splitted
-            pc_tree->tested_blk[PART_N][0] && // valid block
-            eval_sub_depth_skip_cond1(ctx, pc_tree)) {
-            mds->split_flag = false;
-        }
 
         // Now have checked all d1 blocks, so update d2 info
         if (ctx->copied_neigh_arrays && mds->split_flag) {
