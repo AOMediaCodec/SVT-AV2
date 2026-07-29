@@ -268,6 +268,8 @@ typedef struct SuperBlock {
     EcBlkStruct*              final_blk_arr;
     //for memory free only
     MacroBlockD*           av1xd;
+    // Allocated on the fly, one node at a time, via av2_alloc_ptree_node(); NULL when not in use.
+    // Freed recursively via av2_free_ptree_recursive().
     struct PARTITION_TREE* ptree;
     unsigned               index : 32;
     unsigned               org_x : 32;

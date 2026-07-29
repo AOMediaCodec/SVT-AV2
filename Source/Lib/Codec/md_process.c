@@ -67,20 +67,10 @@ static void mode_decision_context_dctor(Ptr p) {
     SVT_FREE_ARRAY(obj->av2x);
 
     SVT_FREE_ARRAY(obj->mds);
-    // Free any BlkStruct(s) still allocated in the pc_tree (should normally already be freed after each
-    // SB's encode_sb call, but free defensively here too in case the context is destroyed mid-SB).
-    if (obj->pc_tree) {
-        for (int i = 0; i < obj->blocks_to_alloc; ++i) {
-            for (int shape = 0; shape < PART_S; ++shape) {
-                for (int nsi = 0; nsi < 4; ++nsi) {
-                    svt_aom_free_blk_struct(&obj->pc_tree[i].block_data[shape][nsi]);
-                }
-            }
-        }
-    }
-    SVT_FREE_ARRAY(obj->pc_tree);
-    SVT_FREE_ARRAY(obj->tested_blk);
-    obj->blocks_to_alloc = 0;
+    // Free any BlkStruct(s) still allocated in the pc_tree, and the pc_tree nodes themselves
+    // (should normally already be freed after each SB's encode_sb call via svt_aom_free_pc_tree,
+    // but free defensively here too in case the context is destroyed mid-SB).
+    svt_aom_free_pc_tree(obj);
     if (obj->rate_est_table) {
         SVT_FREE_ARRAY(obj->rate_est_table);
     }
@@ -261,30 +251,44 @@ static void setup_mds(MdScan* mds, int index, BlockSize bsize, const int min_sq_
     }
 }
 
-static void setup_pc_tree(PC_TREE* pc_tree, bool (*test_blk_array)[PART_S][4], int index, BlockSize bsize,
-                          const int min_sq_size) {
-    pc_tree->bsize      = bsize;
-    pc_tree->index      = index;
-    pc_tree->tested_blk = test_blk_array[0];
+/*
+ * Allocate a single PC_TREE node on the fly (parent may be NULL for the root node). The caller
+ * is responsible for linking the returned node into parent->split[index] (or ctx->pc_tree for
+ * the root).
+ */
+PC_TREE* svt_aom_alloc_pc_tree_node(PC_TREE* parent, int index, BlockSize bsize) {
+    PC_TREE* pc_tree;
+    SVT_NO_THROW_CALLOC(pc_tree, 1, sizeof(*pc_tree));
+    pc_tree->parent = parent;
+    pc_tree->index  = index;
+    pc_tree->bsize  = bsize;
+    return pc_tree;
+}
 
-    // If applicable, add split depths
-    const int sq_size = SV1_block_size_wide[bsize];
-    if (sq_size > min_sq_size) {
-        const BlockSize subsize             = SV1_get_partition_subsize(bsize, SV1_PARTITION_SPLIT);
-        const int       sq_subsize          = SV1_block_size_wide[subsize];
-        int             blocks_per_subdepth = (sq_subsize / min_sq_size) * (sq_subsize / min_sq_size);
-        int             blocks_to_skip      = 0;
+static void free_pc_tree_node_recursive(PC_TREE* pc_tree) {
+    if (!pc_tree) {
+        return;
+    }
 
-        for (int i = min_sq_size; i <= sq_subsize; i <<= 1, blocks_per_subdepth >>= 2) {
-            blocks_to_skip += blocks_per_subdepth;
-        }
-
-        for (int i = 0; i < SUB_PARTITIONS_SPLIT; ++i) {
-            pc_tree->split[i]         = pc_tree + i * blocks_to_skip + 1;
-            pc_tree->split[i]->parent = pc_tree;
-            setup_pc_tree(pc_tree->split[i], test_blk_array + i * blocks_to_skip + 1, i, subsize, min_sq_size);
+    for (int shape = 0; shape < PART_S; ++shape) {
+        for (int nsi = 0; nsi < 4; ++nsi) {
+            svt_aom_free_blk_struct(&pc_tree->block_data[shape][nsi]);
         }
     }
+    for (int i = 0; i < 4; ++i) {
+        free_pc_tree_node_recursive(pc_tree->split[i]);
+    }
+    SVT_FREE(pc_tree);
+}
+
+/*
+ * Free the BlkStruct(s) allocated on the fly during MD (stored in pc_tree->block_data) along
+ * with the pc_tree nodes themselves, recursively. Should be called once the pc_tree is no
+ * longer needed (e.g. after svt_aom_encode_sb for the current SB has completed).
+ */
+void svt_aom_free_pc_tree(ModeDecisionContext* ctx) {
+    free_pc_tree_node_recursive(ctx->pc_tree);
+    ctx->pc_tree = NULL;
 }
 
 /******************************************************
@@ -503,10 +507,9 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     }
     SVT_CALLOC_ARRAY(ctx->mds, blocks_to_alloc);
     setup_mds(ctx->mds, 0, scs->seq_header.sb_size, min_bsize);
-    SVT_CALLOC_ARRAY(ctx->pc_tree, blocks_to_alloc);
-    SVT_MALLOC_ARRAY(ctx->tested_blk, blocks_to_alloc);
-    setup_pc_tree(ctx->pc_tree, ctx->tested_blk, 0, scs->seq_header.sb_size, min_bsize);
-    ctx->blocks_to_alloc = blocks_to_alloc;
+    // pc_tree is allocated on the fly, one node at a time (see svt_aom_alloc_pc_tree_node/
+    // svt_aom_free_pc_tree); the root is allocated before MD starts for each SB.
+    ctx->pc_tree = NULL;
 
     for (CandClass cand_class_it = CAND_CLASS_0; cand_class_it < CAND_CLASS_TOTAL; cand_class_it++) {
         SVT_MALLOC_ARRAY(ctx->cand_buff_indices[cand_class_it], ctx->max_nics_uv);
