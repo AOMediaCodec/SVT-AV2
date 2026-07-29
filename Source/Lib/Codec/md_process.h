@@ -216,8 +216,6 @@ typedef struct DepthRemovalCtrls {
     uint8_t disallow_4x4;
 } DepthRemovalCtrls;
 
-#define MAX_RANGE_CNT 8
-
 #define PD0_DEPTH_NO_RESTRICTION 0 // No depth restriction
 #define PD0_DEPTH_ADAPTIVE 1 // Adaptive depth control
 #define PD0_DEPTH_PRED_PART_ONLY 2 // Pred-part only
@@ -228,45 +226,6 @@ typedef struct DepthRefinementCtrls {
     // 1 - Adaptive depth control
     // 2 - Pred-part only
     uint8_t mode;
-    // Default parent-to-current cost deviation beyond which the previous depth will not be
-    // added to PRED
-    uint8_t s1_parent_to_current_th;
-    uint8_t s2_parent_to_current_th;
-    // Default sub-to-current cost deviation beyond which the next depth will not be added
-    // to PRED
-    uint8_t e1_sub_to_current_th;
-    uint8_t e2_sub_to_current_th;
-    // When enabled, only prune the parent depth when the cost is sufficiently high (i.e. the parent block is
-    // sufficiently complex). The signal is specified as a multiplier to a threshold (the threshold is
-    // an absolute cost).  A higher value is more conservative; 0 is off.
-    // parent_max_cost_th_mult not relevant when parent is never skipped by parent_to_current_th
-    uint16_t parent_max_cost_th_mult;
-    // Whether whether to modulate the deviation thresholds and bounds based on the coefficient level
-    uint8_t coeff_lvl_modulation;
-    // Whether to decrement parent_to_current_th and sub_to_current_th based on the cost range of
-    // the parent block or not
-    uint8_t cost_band_based_modulation;
-    // Max cost beyond which the decrement is ignored
-    uint16_t max_cost_multiplier;
-    // Number of band(s)
-    uint8_t max_band_cnt;
-    // Offset per band
-    int64_t decrement_per_band[MAX_RANGE_CNT];
-    // Skip parent depth if SV1_PARTITION_SPLIT rate of parent depth is much lower than parent cost. 0 is off; higher is more aggressive.
-    uint32_t lower_depth_split_cost_th;
-    // Skip child depth if SV1_PARTITION_SPLIT rate of current depth is x% higher than current cost. 0 is off; lower is more aggressive.
-    uint32_t split_rate_th;
-    // If true, limit the max/min block sizes for PD1 to the max/min selected by PD0 (when the max/min block sizes are different).
-    uint8_t limit_max_min_to_pd0;
-    // If true, check whether current and ref are selecting the largest block size, then force Pred
-    uint8_t use_ref_info;
-    // Whether to use QP to modulate the sub/parent-to-current threshold(s).
-    uint8_t q_weight;
-    // Handling mode for cases where PD0 information is unavailable
-    // 0 - use default s_depth and e_depth
-    // 1 - cap s_depth and e_depth to -1 and 1
-    // 2 - set s_depth and e_depth to 0
-    uint32_t pd0_unavail_mode_depth;
 } DepthRefinementCtrls;
 
 typedef struct PfCtrls {
@@ -622,8 +581,6 @@ typedef struct MdRateEstCtrls {
     // 0: OFF (always use approx for coeff rate), 1: full; always compute coeff rate, 2: when
     // num_coeff is low, use approximation for coeff rate
     uint8_t coeff_rate_est_lvl;
-    // estimate the rate of the first (eob/N) coeff(s) and last coeff only
-    uint8_t pd0_fast_coeff_est_level;
 } MdRateEstCtrls;
 
 typedef struct IntraCtrls {
@@ -706,10 +663,10 @@ typedef struct PC_TREE {
 
     RD_STATS        rdc;
     BlkStruct*      block_data[PART_S][4 /*max blocks per shape*/]; // doesn't include split
-    struct PC_TREE* split[4];
+    struct PC_TREE* split[4]; // allocated on the fly (see svt_aom_alloc_pc_tree_node); NULL until needed
     int             index; // should be written once when struct is initialized, then never overwritten
     struct PC_TREE* parent; // this_pc_tree->parent->split[this_pc_tree->index] == this_pc_tree
-    bool (*tested_blk)[4]; // tested_blk[PART_S][4]
+    bool            tested_blk[PART_S][4];
     // Origin of the current depth (square shape)
     int mi_row;
     int mi_col;
@@ -731,14 +688,10 @@ typedef struct ModeDecisionContext {
     MdRateEstimationContext*      rate_est_table;
     struct macroblock*            av2x;
     coeff_info                    rdoq_coef_info_buf[MAX_TX_SQUARE];
-    // used to set the array in PC_TREE by the same name. Implemented as a separate allocation
-    // to easily zero out the whole array (for all blocks) without looping over entire pc_tree.
-    bool (*tested_blk)[PART_S][4];
-    // Number of allocated tested_blk, pc_tree, and mds entries
-    int blocks_to_alloc;
     // Used to track which blocks should be tested in MD in each PD stage
     MdScan* mds;
-    // Used to store results of MD
+    // Used to store results of MD; allocated on the fly, one node at a time (see
+    // svt_aom_alloc_pc_tree_node/svt_aom_free_pc_tree), NULL when not in use.
     PC_TREE*         pc_tree;
     bool             copied_neigh_arrays;
     MvReferenceFrame ref_frame_type_arr[SV1_MODE_CTX_REF_FRAMES];
@@ -918,8 +871,6 @@ typedef struct ModeDecisionContext {
     InterIntraCompCtrls    inter_intra_comp_ctrls;
     RefResults             ref_filtering_res[TOT_INTER_GROUP][MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
     RefPruningControls     ref_pruning_ctrls;
-    // Signal to control initial and final pass PD setting(s)
-    PdPass              pd_pass;
     CflCtrls            cfl_ctrls;
     TxsControls         txs_ctrls;
     TxtControls         txt_ctrls;
@@ -1062,6 +1013,15 @@ SvtErrorType svt_aom_alloc_blk_struct(ModeDecisionContext* ctx, const BlockGeom*
 // Free a BlkStruct previously allocated by svt_aom_alloc_blk_struct (including its sub-fields).
 // *blk_ptr_ptr is set to NULL. Safe to call if *blk_ptr_ptr is already NULL.
 void svt_aom_free_blk_struct(BlkStruct** blk_ptr_ptr);
+
+// Allocate a single PC_TREE node on the fly (parent may be NULL for the root node). The caller
+// is responsible for linking the returned node into parent->split[index] (or ctx->pc_tree for
+// the root).
+PC_TREE* svt_aom_alloc_pc_tree_node(PC_TREE* parent, int index, BlockSize bsize);
+// Free the BlkStruct(s) allocated on the fly during MD (stored in pc_tree->block_data) along
+// with the pc_tree nodes themselves, recursively. ctx->pc_tree is set to NULL. Safe to call if
+// ctx->pc_tree is already NULL.
+void svt_aom_free_pc_tree(ModeDecisionContext* ctx);
 
 void svt_aom_mode_decision_configure_sb(ModeDecisionContext* ctx, PictureControlSet* pcs, uint16_t sb_qp);
 void svt_aom_get_blk_var_map(int block_size, int org_x, int org_y, int* blk_idx, int sub_idx[4]);

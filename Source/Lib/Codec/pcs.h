@@ -816,9 +816,8 @@ typedef struct PictureParentControlSet {
     // MD
     EncMode enc_mode;
     // Multi-modes signal(s)
-    MultiPassPdLevel multi_pass_pd_level;
-    DlfCtrls         dlf_ctrls;
-    uint8_t          intra_pred_mode;
+    DlfCtrls dlf_ctrls;
+    uint8_t  intra_pred_mode;
     //**********************************************************************************************************//
     Av1RpsNode av1_ref_signal;
     bool       has_show_existing;

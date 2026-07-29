@@ -3282,7 +3282,7 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
     ModeDecisionCandidateBuffer* cand_bf = buffer_ptr_array[lowest_cost_index];
     ModeDecisionCandidate*       cand    = cand_bf->cand;
     blk_ptr->total_rate                  = cand_bf->total_rate;
-    if (!(ctx->pd_pass == PD_PASS_1 && ctx->fixed_partition)) {
+    if (!ctx->fixed_partition) {
         // When lambda tuning is on, lambda of each block is set separately, however at interdepth decision the sb lambda is used
         uint32_t full_lambda    = ctx->hbd_md ? ctx->rdmult_sb[SVT_10_BIT_MD] : ctx->rdmult_sb[SVT_8_BIT_MD];
         ctx->blk_ptr->cost      = RDCOST(full_lambda, cand_bf->total_rate, cand_bf->full_dist);
@@ -3318,7 +3318,7 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
             svt_memcpy(&ctx->blk_ptr->wm_params_l1, &cand->wm_params_l1, sizeof(SV1_WarpedMotionParams));
         }
 
-        if (ctx->pd_pass == PD_PASS_1) {
+        {
             MACROBLOCKD* const      xd             = &ctx->av2x->e_mbd;
             MB_MODE_INFO* const     mbmi           = &blk_ptr->mbmi;
             MB_MODE_INFO_EXT_FRAME* mbmi_ext_frame = &blk_ptr->mbmi_ext_frame;
@@ -3424,7 +3424,7 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
     svt_memcpy(&blk_ptr->eob, &cand_bf->eob, sizeof(EobData));
 
     // If bypassing EncDec, save recon/coeff
-    if (ctx->bypass_encdec && ctx->pd_pass == PD_PASS_1) {
+    if (ctx->bypass_encdec) {
         const uint16_t tu_total_count = tx_blocks_per_depth[ctx->blk_geom->bsize][blk_ptr->block_mi.tx_depth];
         int32_t        txb_1d_offset = 0, txb_1d_offset_uv = 0;
         const TxSize   tx_size      = tx_depth_to_tx_size[blk_ptr->block_mi.tx_depth][ctx->blk_geom->bsize];
@@ -3500,8 +3500,7 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
             // for the MHCCP neighbor template), even when encdec isn't bypassed. The bypass path is
             // unchanged (bypass_encdec => condition true regardless).
             if ((ctx->bypass_encdec || pcs->ppcs->av2_cm->seq_params.enable_cfl_intra ||
-                 pcs->ppcs->av2_cm->seq_params.enable_mhccp) &&
-                ctx->pd_pass == PD_PASS_1) {
+                 pcs->ppcs->av2_cm->seq_params.enable_mhccp)) {
                 if (ctx->fixed_partition) {
                     svt_aom_get_recon_pic(pcs, &dst_recon_buffer, ctx->hbd_md);
                     rec_luma_offset         = ctx->blk_org_y * dst_recon_buffer->y_stride + ctx->blk_org_x;

@@ -20,31 +20,8 @@ void svt_aom_largest_coding_unit_dctor(Ptr p) {
     SuperBlock* obj = (SuperBlock*)p;
     SVT_FREE_ARRAY(obj->av1xd);
     SVT_FREE_ARRAY(obj->final_blk_arr);
-    SVT_FREE_ARRAY(obj->ptree);
-}
-
-static void setup_ptree(PARTITION_TREE* pc_tree, int index, BlockSize bsize, const int min_sq_size) {
-    pc_tree->bsize = bsize;
-    pc_tree->index = index;
-
-    // If applicable, add split depths
-    const int sq_size = SV1_block_size_wide[bsize];
-    if (sq_size > min_sq_size) {
-        const BlockSize subsize             = SV1_get_partition_subsize(bsize, SV1_PARTITION_SPLIT);
-        const int       sq_subsize          = SV1_block_size_wide[subsize];
-        int             blocks_per_subdepth = (sq_subsize / min_sq_size) * (sq_subsize / min_sq_size);
-        int             blocks_to_skip      = 0;
-
-        for (int i = min_sq_size; i <= sq_subsize; i <<= 1, blocks_per_subdepth >>= 2) {
-            blocks_to_skip += blocks_per_subdepth;
-        }
-
-        for (int i = 0; i < SUB_PARTITIONS_SPLIT; ++i) {
-            pc_tree->sub_tree[i]         = pc_tree + i * blocks_to_skip + 1;
-            pc_tree->sub_tree[i]->parent = pc_tree;
-            setup_ptree(pc_tree->sub_tree[i], i, subsize, min_sq_size);
-        }
-    }
+    av2_free_ptree_recursive(obj->ptree);
+    obj->ptree = NULL;
 }
 
 /*
@@ -121,17 +98,9 @@ SvtErrorType svt_aom_largest_coding_unit_ctor(SuperBlock* larget_coding_unit_ptr
     SVT_MALLOC_ARRAY(larget_coding_unit_ptr->final_blk_arr, tot_blk_num);
     SVT_MALLOC_ARRAY(larget_coding_unit_ptr->av1xd, 1);
 
-    // Alloc ptree, which is used to store final block data/mode info for the SB that is passed
-    // from encdec to EC
-    uint8_t min_bsize        = disallow_8x8 ? 16 : disallow_4x4 ? 8 : 4;
-    int     blocks_per_depth = (sb_size_pix / min_bsize) * (sb_size_pix / min_bsize);
-    int     blocks_to_alloc  = 0;
-
-    for (int i = min_bsize; i <= sb_size_pix; i <<= 1, blocks_per_depth >>= 2) {
-        blocks_to_alloc += blocks_per_depth;
-    }
-    SVT_CALLOC_ARRAY(larget_coding_unit_ptr->ptree, blocks_to_alloc);
-    setup_ptree(larget_coding_unit_ptr->ptree, 0, sb_size_pix == 128 ? SV1_BLOCK_128X128 : SV1_BLOCK_64X64, min_bsize);
+    // ptree is allocated on the fly, one node at a time, via av2_alloc_ptree_node(); the root is
+    // allocated before svt_aom_encode_sb starts for each SB (see enc_dec_process.c).
+    larget_coding_unit_ptr->ptree = NULL;
 
     return SVT_ErrorNone;
 }

@@ -558,11 +558,6 @@ typedef struct IntraSize {
 
 //*********************************************************************************************************************//
 // enums.h
-typedef enum PdPass {
-    PD_PASS_0,
-    PD_PASS_1,
-    PD_PASS_TOTAL,
-} PdPass;
 
 // If adding/removing a class, must also update is_intra_class func and MD_STAGE_NICS array
 typedef enum CandClass {
@@ -1526,14 +1521,6 @@ typedef enum {
     CHROMA_MODE_1 = 1, // Fast chroma search @ MD
     CHROMA_MODE_2 = 2  // Chroma blind @ MD
 }ChromaLevel;
-
-// Multi-Pass Partitioning Depth(Multi - Pass PD) performs multiple PD stages for the same SB towards 1 final Partitioning Structure
-// As we go from PDn to PDn + 1, the prediction accuracy of the MD feature(s) increases while the number of block(s) decreases
-typedef enum MultiPassPdLevel {
-    MULTI_PASS_PD_OFF     = 0, // Multi-Pass PD OFF = 1-single PD Pass
-    MULTI_PASS_PD_ON      = 1, // Multi-Pass PD ON  = PD0 | PD0_REFINEMENT | PD1
-    MULTI_PASS_PD_INVALID = 0, // Invalid Multi-Pass PD Mode
-} MultiPassPdLevel;
 
 typedef enum RasterScanCuIndex {
     // 2Nx2N [85 partitions]

@@ -1026,6 +1026,10 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
                     // than 128x128; copy_ptree_av1_to_av2 rewrites such nodes
                     // as PARTITION_HORZ + two PARTITION_VERT subtrees.
                     PARTITION_TREE* av2_ptree = copy_ptree_av1_to_av2(sb_ptr->ptree, NULL, 0, av2cm->sb_size, av2cm);
+                    // sb_ptr->ptree (the AV1-format tree) is no longer needed once it has been
+                    // copied into the AV2-format tree above.
+                    av2_free_ptree_recursive(sb_ptr->ptree);
+                    sb_ptr->ptree = NULL;
 
 #if USE_REAL_COEFFS
                     // Copy quantized coefficients and EOBs from SVT structures into
