@@ -1119,19 +1119,23 @@ static INLINE MV clamp_mv_to_umv_border_sb(const MACROBLOCKD *xd,
 //   }
 // }
 //
-// static INLINE void set_default_interp_filters(
-//     MB_MODE_INFO *const mbmi, const AV2_COMMON *cm, const MACROBLOCKD *xd,
-//     InterpFilter frame_interp_filter) {
-//   if (mbmi->skip_mode) {
-//     mbmi->interp_fltr = MULTITAP_SHARP;
-//     return;
-//   }
-//   mbmi->interp_fltr =
-//       (opfl_allowed_cur_pred_mode(cm, xd, mbmi) || mbmi->refinemv_flag ||
-//        is_tip_ref_frame(mbmi->ref_frame[0]))
-//           ? MULTITAP_SHARP
-//           : av2_unswitchable_filter(frame_interp_filter);
-// }
+static INLINE InterpFilter av2_unswitchable_filter(InterpFilter filter) {
+  return filter == SWITCHABLE ? EIGHTTAP_REGULAR : filter;
+}
+
+static INLINE void set_default_interp_filters(
+    MB_MODE_INFO *const mbmi, const AV2_COMMON *cm, const MACROBLOCKD *xd,
+    InterpFilter frame_interp_filter) {
+  if (mbmi->skip_mode) {
+    mbmi->interp_fltr = MULTITAP_SHARP;
+    return;
+  }
+  mbmi->interp_fltr =
+      (opfl_allowed_cur_pred_mode(cm, xd, mbmi) || mbmi->refinemv_flag ||
+       is_tip_ref_frame(mbmi->ref_frame[0]))
+          ? MULTITAP_SHARP
+          : av2_unswitchable_filter(frame_interp_filter);
+}
 //
 // static INLINE int av2_is_interp_needed(const AV2_COMMON *const cm,
 //                                        const MACROBLOCKD *const xd) {

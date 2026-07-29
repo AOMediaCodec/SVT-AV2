@@ -64,13 +64,6 @@ typedef struct TileInfo {   //TODO rename and move to av2/common/tile_common.h
 
 //------- all outside includes should be added above this line
 
-/*
- * Macros for saving/restoring xd->mi[0] during mode evaluation
- */
-#define SAVE_MI0(xd_ptr)            ((xd_ptr)->mi[0])
-#define SET_MI0(xd_ptr, mbmi_ptr)   ((xd_ptr)->mi[0] = (mbmi_ptr))
-#define RESTORE_MI0(xd_ptr, mi0_org)  ((xd_ptr)->mi[0] = (mi0_org))
-
 
 
 #define USE_B_QUANT_NO_TRELLIS 1

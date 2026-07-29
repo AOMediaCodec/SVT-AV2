@@ -1062,6 +1062,18 @@ static INLINE int is_blk_skip(uint8_t* txb_skip, int blk_idx) {
 //   return x->reuse_inter_mode_cache_type & mode_flag;
 // }
 
+/*!\cond */
+/*! \brief MV cost types
+ */
+enum {
+    MV_COST_ENTROPY, // Use the entropy rate of the mv as the cost
+    MV_COST_L1_LOWRES, // Use the l1 norm of the mv as the cost (<480p)
+    MV_COST_L1_MIDRES, // Use the l1 norm of the mv as the cost (>=480p)
+    MV_COST_L1_HDRES, // Use the l1 norm of the mv as the cost (>=720p)
+    MV_COST_NONE // Use 0 as as cost irrespective of the current mv
+} UENUM1BYTE(MV_COST_TYPE);
+
+/*!\endcond */
 
 /*! \brief Holds mv costs for encoding and motion search.
  */

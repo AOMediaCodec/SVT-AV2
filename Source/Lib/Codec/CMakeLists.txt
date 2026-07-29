@@ -395,6 +395,8 @@ set(avm_compat_files
         avm_compat/av2/encoder/ratectrl.h
         avm_compat/av2/encoder/ratectrl.c
         avm_compat/av2/encoder/block.h
+        avm_compat/av2/encoder/encoder_utils.h
+        avm_compat/av2/encoder/encoder_utils.c
         avm_compat/av2/encoder/encodemb.h
         avm_compat/av2/encoder/encodemb.c
         avm_compat/av2/encoder/trellis_quant.h

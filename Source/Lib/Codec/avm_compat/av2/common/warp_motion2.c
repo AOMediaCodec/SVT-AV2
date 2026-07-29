@@ -24,7 +24,6 @@
 #include "av2/common/mvref_common.h"
 #include "av2/common/reconinter.h" // struct scale_factors definition
 
-#if 1
 int cost_warp_delta_param(int index, int coded_value, const ModeCosts* mode_costs, int max_coded_index);
 
 // For warping, we use 8/6/4/2-tap filters, but we do blocks of 8 pixels
@@ -518,7 +517,7 @@ void av2_get_shear_params(WarpedMotionParams *wm, const struct scale_factors *sf
   const int16_t max_value = INT16_MAX - (1 << (WARP_PARAM_REDUCE_BITS - 1));
 
   // Always use 4x4 warp in scale of across-scale
-  (void)sf; // SVT2: scaling disabled, so sf is unused below
+  (void)sf;
   const int is_scaled = 0;// sf ? av2_is_scaled(sf) : 0;
   const int32_t *mat = wm->wmmat;
 
@@ -1738,4 +1737,3 @@ int av2_cost_model_param(const MB_MODE_INFO *mbmi, const ModeCosts *mode_costs,
 }
 
 /* clang-format on */
-#endif
