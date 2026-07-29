@@ -1664,10 +1664,17 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
 *   Coefficient Samples
 *
 *******************************************/
+// Returns the BlockSize of the nsi'th block within the given shape of a bsize parent, without
+// needing the (unused here) mi_row/mi_col offset also computed by partition_mi_offset.
+static INLINE BlockSize get_part_child_bsize(const BlockSize bsize, const Part shape, const unsigned int nsi) {
+    int mi_row = 0, mi_col = 0;
+    return partition_mi_offset(bsize, shape, nsi, &mi_row, &mi_col);
+}
+
 static void encode_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_ptr, EcBlkStruct** output_blk_ptr,
-                     const int mi_row, const int mi_col) {
+                     const int mi_row, const int mi_col, const BlockSize blk_bsize) {
     ModeDecisionContext* md_ctx = ctx->md_ctx;
-    ctx->blk_geom = md_ctx->blk_geom = get_blk_geom_mds(pcs->scs->blk_geom_mds, blk_ptr->mds_idx);
+    ctx->blk_geom = md_ctx->blk_geom = get_blk_geom_mds(pcs->scs->blk_geom_mds, blk_bsize);
     ctx->blk_ptr = md_ctx->blk_ptr = blk_ptr;
     ctx->blk_org_x = md_ctx->blk_org_x = mi_col << MI_SIZE_LOG2;
     ctx->blk_org_y = md_ctx->blk_org_y = mi_row << MI_SIZE_LOG2;
@@ -1736,18 +1743,32 @@ void svt_aom_encode_sb(SequenceControlSet* scs, PictureControlSet* pcs, EncDecCo
 
     switch (partition) {
     case SV1_PARTITION_NONE:
-        encode_b(pcs, ctx, pc_tree->block_data[PART_N][0], &ptree->blk_data[0], mi_row, mi_col);
+        encode_b(pcs, ctx, pc_tree->block_data[PART_N][0], &ptree->blk_data[0], mi_row, mi_col, bsize);
         break;
     case SV1_PARTITION_HORZ:
-        encode_b(pcs, ctx, pc_tree->block_data[PART_H][0], &ptree->blk_data[0], mi_row, mi_col);
+        encode_b(
+            pcs, ctx, pc_tree->block_data[PART_H][0], &ptree->blk_data[0], mi_row, mi_col, get_part_child_bsize(bsize, PART_H, 0));
         if (mi_row + hbs < pcs->ppcs->av1_cm->mi_rows) {
-            encode_b(pcs, ctx, pc_tree->block_data[PART_H][1], &ptree->blk_data[1], mi_row + hbs, mi_col);
+            encode_b(pcs,
+                     ctx,
+                     pc_tree->block_data[PART_H][1],
+                     &ptree->blk_data[1],
+                     mi_row + hbs,
+                     mi_col,
+                     get_part_child_bsize(bsize, PART_H, 1));
         }
         break;
     case SV1_PARTITION_VERT:
-        encode_b(pcs, ctx, pc_tree->block_data[PART_V][0], &ptree->blk_data[0], mi_row, mi_col);
+        encode_b(
+            pcs, ctx, pc_tree->block_data[PART_V][0], &ptree->blk_data[0], mi_row, mi_col, get_part_child_bsize(bsize, PART_V, 0));
         if (mi_col + hbs < pcs->ppcs->av1_cm->mi_cols) {
-            encode_b(pcs, ctx, pc_tree->block_data[PART_V][1], &ptree->blk_data[1], mi_row, mi_col + hbs);
+            encode_b(pcs,
+                     ctx,
+                     pc_tree->block_data[PART_V][1],
+                     &ptree->blk_data[1],
+                     mi_row,
+                     mi_col + hbs,
+                     get_part_child_bsize(bsize, PART_V, 1));
         }
         break;
     case SV1_PARTITION_SPLIT:
@@ -1762,24 +1783,96 @@ void svt_aom_encode_sb(SequenceControlSet* scs, PictureControlSet* pcs, EncDecCo
         }
         break;
     case SV1_PARTITION_HORZ_A:
-        encode_b(pcs, ctx, pc_tree->block_data[PART_HA][0], &ptree->blk_data[0], mi_row, mi_col);
-        encode_b(pcs, ctx, pc_tree->block_data[PART_HA][1], &ptree->blk_data[1], mi_row, mi_col + hbs);
-        encode_b(pcs, ctx, pc_tree->block_data[PART_HA][2], &ptree->blk_data[2], mi_row + hbs, mi_col);
+        encode_b(pcs,
+                 ctx,
+                 pc_tree->block_data[PART_HA][0],
+                 &ptree->blk_data[0],
+                 mi_row,
+                 mi_col,
+                 get_part_child_bsize(bsize, PART_HA, 0));
+        encode_b(pcs,
+                 ctx,
+                 pc_tree->block_data[PART_HA][1],
+                 &ptree->blk_data[1],
+                 mi_row,
+                 mi_col + hbs,
+                 get_part_child_bsize(bsize, PART_HA, 1));
+        encode_b(pcs,
+                 ctx,
+                 pc_tree->block_data[PART_HA][2],
+                 &ptree->blk_data[2],
+                 mi_row + hbs,
+                 mi_col,
+                 get_part_child_bsize(bsize, PART_HA, 2));
         break;
     case SV1_PARTITION_HORZ_B:
-        encode_b(pcs, ctx, pc_tree->block_data[PART_HB][0], &ptree->blk_data[0], mi_row, mi_col);
-        encode_b(pcs, ctx, pc_tree->block_data[PART_HB][1], &ptree->blk_data[1], mi_row + hbs, mi_col);
-        encode_b(pcs, ctx, pc_tree->block_data[PART_HB][2], &ptree->blk_data[2], mi_row + hbs, mi_col + hbs);
+        encode_b(pcs,
+                 ctx,
+                 pc_tree->block_data[PART_HB][0],
+                 &ptree->blk_data[0],
+                 mi_row,
+                 mi_col,
+                 get_part_child_bsize(bsize, PART_HB, 0));
+        encode_b(pcs,
+                 ctx,
+                 pc_tree->block_data[PART_HB][1],
+                 &ptree->blk_data[1],
+                 mi_row + hbs,
+                 mi_col,
+                 get_part_child_bsize(bsize, PART_HB, 1));
+        encode_b(pcs,
+                 ctx,
+                 pc_tree->block_data[PART_HB][2],
+                 &ptree->blk_data[2],
+                 mi_row + hbs,
+                 mi_col + hbs,
+                 get_part_child_bsize(bsize, PART_HB, 2));
         break;
     case SV1_PARTITION_VERT_A:
-        encode_b(pcs, ctx, pc_tree->block_data[PART_VA][0], &ptree->blk_data[0], mi_row, mi_col);
-        encode_b(pcs, ctx, pc_tree->block_data[PART_VA][1], &ptree->blk_data[1], mi_row + hbs, mi_col);
-        encode_b(pcs, ctx, pc_tree->block_data[PART_VA][2], &ptree->blk_data[2], mi_row, mi_col + hbs);
+        encode_b(pcs,
+                 ctx,
+                 pc_tree->block_data[PART_VA][0],
+                 &ptree->blk_data[0],
+                 mi_row,
+                 mi_col,
+                 get_part_child_bsize(bsize, PART_VA, 0));
+        encode_b(pcs,
+                 ctx,
+                 pc_tree->block_data[PART_VA][1],
+                 &ptree->blk_data[1],
+                 mi_row + hbs,
+                 mi_col,
+                 get_part_child_bsize(bsize, PART_VA, 1));
+        encode_b(pcs,
+                 ctx,
+                 pc_tree->block_data[PART_VA][2],
+                 &ptree->blk_data[2],
+                 mi_row,
+                 mi_col + hbs,
+                 get_part_child_bsize(bsize, PART_VA, 2));
         break;
     case SV1_PARTITION_VERT_B:
-        encode_b(pcs, ctx, pc_tree->block_data[PART_VB][0], &ptree->blk_data[0], mi_row, mi_col);
-        encode_b(pcs, ctx, pc_tree->block_data[PART_VB][1], &ptree->blk_data[1], mi_row, mi_col + hbs);
-        encode_b(pcs, ctx, pc_tree->block_data[PART_VB][2], &ptree->blk_data[2], mi_row + hbs, mi_col + hbs);
+        encode_b(pcs,
+                 ctx,
+                 pc_tree->block_data[PART_VB][0],
+                 &ptree->blk_data[0],
+                 mi_row,
+                 mi_col,
+                 get_part_child_bsize(bsize, PART_VB, 0));
+        encode_b(pcs,
+                 ctx,
+                 pc_tree->block_data[PART_VB][1],
+                 &ptree->blk_data[1],
+                 mi_row,
+                 mi_col + hbs,
+                 get_part_child_bsize(bsize, PART_VB, 1));
+        encode_b(pcs,
+                 ctx,
+                 pc_tree->block_data[PART_VB][2],
+                 &ptree->blk_data[2],
+                 mi_row + hbs,
+                 mi_col + hbs,
+                 get_part_child_bsize(bsize, PART_VB, 2));
         break;
     case SV1_PARTITION_HORZ_4:
         for (int i = 0; i < SUB_PARTITIONS_PART4; ++i) {
@@ -1790,7 +1883,13 @@ void svt_aom_encode_sb(SequenceControlSet* scs, PictureControlSet* pcs, EncDecCo
                 assert(i == 3);
                 break;
             }
-            encode_b(pcs, ctx, pc_tree->block_data[PART_H4][i], &ptree->blk_data[i], this_mi_row, mi_col);
+            encode_b(pcs,
+                     ctx,
+                     pc_tree->block_data[PART_H4][i],
+                     &ptree->blk_data[i],
+                     this_mi_row,
+                     mi_col,
+                     get_part_child_bsize(bsize, PART_H4, i));
         }
         break;
     case SV1_PARTITION_VERT_4:
@@ -1802,7 +1901,13 @@ void svt_aom_encode_sb(SequenceControlSet* scs, PictureControlSet* pcs, EncDecCo
                 assert(i == 3);
                 break;
             }
-            encode_b(pcs, ctx, pc_tree->block_data[PART_V4][i], &ptree->blk_data[i], mi_row, this_mi_col);
+            encode_b(pcs,
+                     ctx,
+                     pc_tree->block_data[PART_V4][i],
+                     &ptree->blk_data[i],
+                     mi_row,
+                     this_mi_col,
+                     get_part_child_bsize(bsize, PART_V4, i));
         }
         break;
     default:

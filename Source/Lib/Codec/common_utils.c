@@ -257,11 +257,6 @@ const BlockSize svt_aom_ss_size_lookup[SV1_BLOCK_SIZES_ALL][2][2] = {
 
 const uint8_t num_ns_per_shape[PART_S] = {1, 2, 2, 4, 4, 3, 3, 3, 3};
 
-// gives the index offset (relative to SQ block) of the given nsq shape
-// Different tables for 128x128 because H4/V4 are not allowed
-const uint32_t ns_blk_offset_md[PART_S]     = {0, 1, 3, 5, 9, 13, 16, 19, 22};
-const uint32_t ns_blk_offset_128_md[PART_S] = {0, 1, 3, 0 /*H4 not allowed*/, 0 /*V4 not allowed*/, 5, 8, 11, 14};
-
 const PartitionType from_shape_to_part[SV1_EXT_PARTITION_TYPES] = {SV1_PARTITION_NONE,
                                                                    SV1_PARTITION_HORZ,
                                                                    SV1_PARTITION_VERT,

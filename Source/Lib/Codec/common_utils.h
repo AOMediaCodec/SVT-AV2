@@ -203,10 +203,6 @@ static INLINE BlockSize SV1_get_partition_subsize(BlockSize bsize,
 }
 
 extern const uint8_t num_ns_per_shape[PART_S];
-// gives the index offset (relative to SQ block) of the given nsq shape
-// Different tables for 128x128 because H4/V4 are not allowed
-extern const uint32_t ns_blk_offset_md[PART_S];
-extern const uint32_t ns_blk_offset_128_md[PART_S];
 
 /*
  * Update mi_row/mi_col to be the origin of the current block.

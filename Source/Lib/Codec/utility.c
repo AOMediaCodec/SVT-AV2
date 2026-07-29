@@ -189,248 +189,26 @@ const MiniGopStats* svt_aom_get_mini_gop_stats(const uint32_t mini_gop_index) {
     return &mini_gop_stats_array[mini_gop_index];
 }
 
-static uint32_t ns_quarter_size_mult[9 /*Up to 9 part*/][2 /*h+v*/][4 /*Up to 4 ns blocks per part*/] = {
-    //9 means not used.
-
-    //          |   h   |     |   v   |
-
-    /*P=0*/ {{4, 9, 9, 9}, {4, 9, 9, 9}},
-    /*P=1*/ {{4, 4, 9, 9}, {2, 2, 9, 9}},
-    /*P=2*/ {{2, 2, 9, 9}, {4, 4, 9, 9}},
-
-    /*P=7*/ {{4, 4, 4, 4}, {1, 1, 1, 1}},
-    /*P=8*/ {{1, 1, 1, 1}, {4, 4, 4, 4}},
-
-    /*P=3*/ {{2, 2, 4, 9}, {2, 2, 2, 9}},
-    /*P=4*/ {{4, 2, 2, 9}, {2, 2, 2, 9}},
-    /*P=5*/ {{2, 2, 2, 9}, {2, 2, 4, 9}},
-    /*P=6*/ {{2, 2, 2, 9}, {4, 2, 2, 9}}};
-
-static BlockSize hvsize_to_bsize[/*H*/ 6][/*V*/ 6] = {
-    {SV1_BLOCK_4X4, SV1_BLOCK_4X8, SV1_BLOCK_4X16, SV1_BLOCK_INVALID, SV1_BLOCK_INVALID, SV1_BLOCK_INVALID},
-    {SV1_BLOCK_8X4, SV1_BLOCK_8X8, SV1_BLOCK_8X16, SV1_BLOCK_8X32, SV1_BLOCK_INVALID, SV1_BLOCK_INVALID},
-    {SV1_BLOCK_16X4, SV1_BLOCK_16X8, SV1_BLOCK_16X16, SV1_BLOCK_16X32, SV1_BLOCK_16X64, SV1_BLOCK_INVALID},
-    {SV1_BLOCK_INVALID, SV1_BLOCK_32X8, SV1_BLOCK_32X16, SV1_BLOCK_32X32, SV1_BLOCK_32X64, SV1_BLOCK_INVALID},
-    {SV1_BLOCK_INVALID, SV1_BLOCK_INVALID, SV1_BLOCK_64X16, SV1_BLOCK_64X32, SV1_BLOCK_64X64, SV1_BLOCK_64X128},
-    {SV1_BLOCK_INVALID, SV1_BLOCK_INVALID, SV1_BLOCK_INVALID, SV1_BLOCK_INVALID, SV1_BLOCK_128X64, SV1_BLOCK_128X128}};
-
-static uint32_t max_sb    = 64;
-static uint32_t max_depth = 5;
-static uint32_t max_part  = 9;
-static uint32_t max_num_active_blocks;
-
-//TODO need to remove above globals for multi-channel support
-
-static uint32_t get_num_ns_per_part(uint32_t part_it, uint32_t sq_size) {
-    uint32_t tot_num_ns_per_part = part_it < 1 ? 1 : part_it < 3 ? 2 : part_it < 5 && sq_size < 128 ? 4 : 3;
-    return tot_num_ns_per_part;
-}
-
-//gives the index of next quadrant child within a depth
-static const uint32_t ns_depth_offset[GEOM_TOT][6] = {{21, 5, 1, 1, NOT_USED_VALUE, NOT_USED_VALUE},
-                                                      {41, 9, 1, 1, NOT_USED_VALUE, NOT_USED_VALUE},
-                                                      {85, 21, 5, 1, NOT_USED_VALUE, NOT_USED_VALUE},
-                                                      {105, 25, 5, 1, NOT_USED_VALUE, NOT_USED_VALUE},
-                                                      {169, 41, 9, 1, NOT_USED_VALUE, NOT_USED_VALUE},
-                                                      {425, 105, 25, 5, NOT_USED_VALUE, NOT_USED_VALUE},
-                                                      {681, 169, 41, 9, 1, NOT_USED_VALUE},
-                                                      {849, 209, 49, 9, 1, NOT_USED_VALUE},
-                                                      {1101, 269, 61, 9, 1, NOT_USED_VALUE},
-                                                      {4421, 1101, 269, 61, 9, 1},
-                                                      {2377, 593, 145, 33, 5, NOT_USED_VALUE}};
-//gives the next depth block(first qudrant child) from a given parent square
-static const uint32_t d1_depth_offset[GEOM_TOT][6] = {{1, 1, 1, 1, 1, NOT_USED_VALUE},
-                                                      {5, 5, 1, 1, 1, NOT_USED_VALUE},
-                                                      {1, 1, 1, 1, 1, NOT_USED_VALUE},
-                                                      {5, 5, 1, 1, 1, NOT_USED_VALUE},
-                                                      {5, 5, 5, 1, 1, NOT_USED_VALUE},
-                                                      {5, 5, 5, 5, 1, NOT_USED_VALUE},
-                                                      {5, 5, 5, 5, 1, NOT_USED_VALUE},
-                                                      {13, 13, 13, 5, 1, NOT_USED_VALUE},
-                                                      {25, 25, 25, 5, 1, NOT_USED_VALUE},
-                                                      {17, 25, 25, 25, 5, 1},
-                                                      {5, 13, 13, 13, 5, NOT_USED_VALUE}};
-
-static void md_scan_all_blks(GeomIndex geom, BlockGeom* blk_geom, uint32_t* idx_mds, uint32_t sq_size, uint32_t x,
-                             uint32_t y, uint8_t min_nsq_bsize) {
-    //the input block is the parent square block of size sq_size located at pos (x,y)
-    uint32_t part_it, nsq_it;
-
-    uint32_t halfsize  = sq_size / 2;
-    uint32_t quartsize = sq_size / 4;
-
-    uint32_t max_part_updated = sq_size == 128 ? MIN(max_part, (uint32_t)(max_part < 9 && max_part > 3 ? 3 : 7))
-        : sq_size == 8                         ? MIN(max_part, 3)
-        :
-
-        sq_size == 4 ? 1
-                     : max_part;
-    if (sq_size <= min_nsq_bsize) {
-        max_part_updated = 1;
-    }
-
-    for (part_it = 0; part_it < max_part_updated; part_it++) {
-        uint32_t tot_num_ns_per_part = get_num_ns_per_part(part_it, sq_size);
-
-        for (nsq_it = 0; nsq_it < tot_num_ns_per_part; nsq_it++) {
-            uint8_t depth = sq_size == max_sb / 1 ? 0
-                : sq_size == max_sb / 2           ? 1
-                : sq_size == max_sb / 4           ? 2
-                : sq_size == max_sb / 8           ? 3
-                : sq_size == max_sb / 16          ? 4
-                                                  : 5;
-
-            // part_it >= 3 for 128x128 blocks corresponds to HA/HB/VA/VB shapes since H4/V4 are not allowed
-            // for 128x128 blocks.  Therefore, need to offset part_it by 2 to not index H4/V4 shapes.
-            uint32_t part_it_idx               = part_it >= 3 && sq_size == 128 ? part_it + 2 : part_it;
-            blk_geom[*idx_mds].d1_depth_offset = d1_depth_offset[geom][depth];
-            blk_geom[*idx_mds].ns_depth_offset = ns_depth_offset[geom][depth];
-            blk_geom[*idx_mds].bwidth          = quartsize * ns_quarter_size_mult[part_it_idx][0][nsq_it];
-            blk_geom[*idx_mds].bheight         = quartsize * ns_quarter_size_mult[part_it_idx][1][nsq_it];
-            blk_geom[*idx_mds].bsize =
-                hvsize_to_bsize[svt_log2f(blk_geom[*idx_mds].bwidth) - 2][svt_log2f(blk_geom[*idx_mds].bheight) - 2];
-            blk_geom[*idx_mds].bwidth_uv  = MAX(4, blk_geom[*idx_mds].bwidth >> 1);
-            blk_geom[*idx_mds].bheight_uv = MAX(4, blk_geom[*idx_mds].bheight >> 1);
-
-            blk_geom[*idx_mds].bsize_uv = SV1_get_plane_block_size(blk_geom[*idx_mds].bsize, 1, 1);
-
-            // sq_size used to be defined as sq_size (local variable, used above). It was changed to be the max
-            // of bwidth/bheight so that it depends only on bsize, not shape (e.g. for HA/B shapes).
-            blk_geom[*idx_mds].sq_size = MAX(blk_geom[*idx_mds].bwidth, blk_geom[*idx_mds].bheight);
-#if _DEBUG
-            blk_geom[*idx_mds].mds_idx = (*idx_mds);
-#endif
-            (*idx_mds) = (*idx_mds) + 1;
-        }
-    }
-
-    uint32_t min_size = max_sb >> (max_depth - 1);
-    if (halfsize >= min_size) {
-        md_scan_all_blks(geom, blk_geom, idx_mds, halfsize, x, y, min_nsq_bsize);
-        md_scan_all_blks(geom, blk_geom, idx_mds, halfsize, x + halfsize, y, min_nsq_bsize);
-        md_scan_all_blks(geom, blk_geom, idx_mds, halfsize, x, y + halfsize, min_nsq_bsize);
-        md_scan_all_blks(geom, blk_geom, idx_mds, halfsize, x + halfsize, y + halfsize, min_nsq_bsize);
-    }
-}
-
-static uint32_t count_total_num_of_active_blks(uint8_t min_nsq_bsize) {
-    uint32_t depth_it, sq_it_y, sq_it_x, part_it, nsq_it;
-
-    uint32_t depth_scan_idx = 0;
-
-    for (depth_it = 0; depth_it < max_depth; depth_it++) {
-        uint32_t tot_num_sq = 1 << depth_it;
-        uint32_t sq_size    = depth_it == 0 ? max_sb
-               : depth_it == 1              ? max_sb / 2
-               : depth_it == 2              ? max_sb / 4
-               : depth_it == 3              ? max_sb / 8
-               : depth_it == 4              ? max_sb / 16
-                                            : max_sb / 32;
-
-        uint32_t max_part_updated = sq_size == 128 ? MIN(max_part, (uint32_t)(max_part < 9 && max_part > 3 ? 3 : 7))
-            : sq_size == 8                         ? MIN(max_part, 3)
-            : sq_size == 4                         ? 1
-                                                   : max_part;
-        if (sq_size <= min_nsq_bsize) {
-            max_part_updated = 1;
-        }
-        for (sq_it_y = 0; sq_it_y < tot_num_sq; sq_it_y++) {
-            for (sq_it_x = 0; sq_it_x < tot_num_sq; sq_it_x++) {
-                for (part_it = 0; part_it < max_part_updated; part_it++) {
-                    uint32_t tot_num_ns_per_part = get_num_ns_per_part(part_it, sq_size);
-
-                    for (nsq_it = 0; nsq_it < tot_num_ns_per_part; nsq_it++) {
-                        depth_scan_idx++;
-                    }
-                }
-            }
-        }
-    }
-
-    return depth_scan_idx;
-}
-
 /*
   Build Block Geometry
+
+  Populates a table of BlockGeom entries indexed directly by BlockSize (see get_blk_geom_mds), since all
+  BlockGeom fields (sq_size, bwidth/bheight, bwidth_uv/bheight_uv, bsize_uv) are purely a function of the
+  block size.
 */
-void svt_aom_build_blk_geom(GeomIndex geom, BlockGeom* blk_geom) {
-    uint32_t max_block_count;
-    uint32_t min_nsq_bsize;
-    if (geom == GEOM_0) {
-        max_sb          = 64;
-        max_depth       = 3;
-        max_part        = 1;
-        max_block_count = 21;
-        min_nsq_bsize   = 16;
-    } else if (geom == GEOM_1) {
-        max_sb          = 64;
-        max_depth       = 3;
-        max_part        = 3;
-        max_block_count = 41;
-        min_nsq_bsize   = 16;
-    } else if (geom == GEOM_2) {
-        max_sb          = 64;
-        max_depth       = 4;
-        max_part        = 1;
-        max_block_count = 85;
-        min_nsq_bsize   = 16;
-    } else if (geom == GEOM_3) {
-        max_sb          = 64;
-        max_depth       = 4;
-        max_part        = 3;
-        max_block_count = 105;
-        min_nsq_bsize   = 16;
-    } else if (geom == GEOM_4) {
-        max_sb          = 64;
-        max_depth       = 4;
-        max_part        = 3;
-        max_block_count = 169;
-        min_nsq_bsize   = 8;
-    } else if (geom == GEOM_5) {
-        max_sb          = 64;
-        max_depth       = 4;
-        max_part        = 3;
-        max_block_count = 425;
-        min_nsq_bsize   = 0;
-    } else if (geom == GEOM_6) {
-        max_sb          = 64;
-        max_depth       = 5;
-        max_part        = 3;
-        max_block_count = 681;
-        min_nsq_bsize   = 0;
-    } else if (geom == GEOM_7) {
-        max_sb          = 64;
-        max_depth       = 5;
-        max_part        = 5;
-        max_block_count = 849;
-        min_nsq_bsize   = 0;
-    } else if (geom == GEOM_8) {
-        max_sb          = 64;
-        max_depth       = 5;
-        max_part        = 9;
-        max_block_count = 1101;
-        min_nsq_bsize   = 0;
-    } else if (geom == GEOM_9) {
-        max_sb          = 128;
-        max_depth       = 6;
-        max_part        = 9;
-        max_block_count = 4421;
-        min_nsq_bsize   = 0;
-    } else {
-        max_sb          = 128;
-        max_depth       = 5;
-        max_part        = 5;
-        max_block_count = 2377;
-        min_nsq_bsize   = 0;
+void svt_aom_build_blk_geom(BlockGeom* blk_geom) {
+    for (uint32_t bsize = 0; bsize < SV1_BLOCK_SIZES_ALL; bsize++) {
+        const uint32_t bwidth  = SV1_block_size_wide[bsize];
+        const uint32_t bheight = SV1_block_size_high[bsize];
+
+        blk_geom[bsize].sq_size    = MAX(bwidth, bheight);
+        blk_geom[bsize].bwidth     = bwidth;
+        blk_geom[bsize].bheight    = bheight;
+        blk_geom[bsize].bsize      = (BlockSize)bsize;
+        blk_geom[bsize].bwidth_uv  = MAX(4, bwidth >> 1);
+        blk_geom[bsize].bheight_uv = MAX(4, bheight >> 1);
+        blk_geom[bsize].bsize_uv   = SV1_get_plane_block_size(bsize, 1, 1);
     }
-    //(0)compute total number of blocks using the information provided
-    max_num_active_blocks = count_total_num_of_active_blks(min_nsq_bsize);
-    if (max_num_active_blocks != max_block_count) {
-        SVT_LOG(" \n\n Error %i blocks\n\n ", max_num_active_blocks);
-    }
-    //(2) Construct md scan blk_geom_mds:  use info from dps
-    uint32_t idx_mds = 0;
-    md_scan_all_blks(geom, blk_geom, &idx_mds, max_sb, 0, 0, min_nsq_bsize);
 }
 
 #if FIXED_POINT_ASSERT_TEST

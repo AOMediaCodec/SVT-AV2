@@ -1268,8 +1268,8 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
     svt_run_once(&global_tables_once, init_global_tables);
 
     // Per-instance block geometry table allocation
-    SVT_MALLOC_ARRAY(scs->blk_geom_mds, scs->max_block_cnt);
-    svt_aom_build_blk_geom(scs->svt_aom_geom_idx, scs->blk_geom_mds);
+    SVT_MALLOC_ARRAY(scs->blk_geom_mds, SV1_BLOCK_SIZES_ALL);
+    svt_aom_build_blk_geom(scs->blk_geom_mds);
     /************************************
      * Sequence Control Set
      ************************************/
@@ -3720,84 +3720,6 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
         SVT_WARN(
             "Fwd key frame is only supported for hierarchical levels 4 at this point. Hierarchical levels are set to "
             "4\n");
-    }
-    bool    disallow_nsq  = true;
-    uint8_t allow_HVA_HVB = 0;
-    uint8_t allow_HV4     = 0;
-    uint8_t h_v_only      = 1;
-    uint8_t min_nsq_bsize = 0;
-    uint8_t no_8x4_4x8    = 1;
-    uint8_t no_16x8_8x16  = 1;
-    for (uint8_t coeff_lvl = 0; coeff_lvl <= HIGH_LVL + 1; coeff_lvl++) {
-        uint8_t nsq_geom_level;
-        if (scs->allintra) {
-            nsq_geom_level = svt_aom_get_nsq_geom_level_allintra(scs->static_config.enc_mode);
-        } else if (scs->static_config.rtc) {
-            nsq_geom_level = svt_aom_get_nsq_geom_level_rtc(scs->static_config.enc_mode);
-        } else {
-            nsq_geom_level = svt_aom_get_nsq_geom_level_default(scs->static_config.enc_mode, coeff_lvl);
-        }
-        disallow_nsq               = MIN(disallow_nsq, (nsq_geom_level == 0 ? 1 : 0));
-        uint8_t temp_allow_HVA_HVB = 0, temp_allow_HV4 = 0;
-        svt_aom_set_nsq_geom_ctrls(NULL, nsq_geom_level, &temp_allow_HVA_HVB, &temp_allow_HV4, &min_nsq_bsize);
-        allow_HVA_HVB |= temp_allow_HVA_HVB;
-        allow_HV4 |= temp_allow_HV4;
-        h_v_only     = h_v_only && !allow_HVA_HVB && !allow_HV4;
-        no_8x4_4x8   = no_8x4_4x8 && min_nsq_bsize >= 8;
-        no_16x8_8x16 = no_16x8_8x16 && min_nsq_bsize >= 16;
-    }
-
-    bool disallow_8x8;
-    bool disallow_4x4;
-    if (scs->allintra) {
-        disallow_4x4 = svt_aom_get_disallow_4x4_allintra(scs->static_config.enc_mode);
-        disallow_8x8 = svt_aom_get_disallow_8x8_allintra();
-    } else if (scs->static_config.rtc) {
-        disallow_4x4 = svt_aom_get_disallow_4x4_rtc(scs->static_config.enc_mode);
-        disallow_8x8 = svt_aom_get_disallow_8x8_rtc(
-            scs->static_config.enc_mode, scs->max_input_luma_width, scs->max_input_luma_height);
-    } else {
-        disallow_4x4 = svt_aom_get_disallow_4x4_default(scs->static_config.enc_mode);
-        disallow_8x8 = svt_aom_get_disallow_8x8_default();
-    }
-    if (scs->super_block_size == 128) {
-        if (!allow_HVA_HVB && disallow_4x4) {
-            scs->svt_aom_geom_idx = GEOM_10;
-            scs->max_block_cnt    = 2377;
-        } else {
-            scs->svt_aom_geom_idx = GEOM_9;
-            scs->max_block_cnt    = 4421;
-        }
-    } else {
-        //SB 64x64
-        if (disallow_nsq && disallow_4x4 && disallow_8x8) {
-            scs->svt_aom_geom_idx = GEOM_0;
-            scs->max_block_cnt    = 21;
-        } else if (h_v_only && disallow_4x4 && disallow_8x8 && no_16x8_8x16) {
-            scs->svt_aom_geom_idx = GEOM_1;
-            scs->max_block_cnt    = 41;
-        } else if (disallow_nsq && disallow_4x4) {
-            scs->svt_aom_geom_idx = GEOM_2;
-            scs->max_block_cnt    = 85;
-        } else if (h_v_only && disallow_4x4 && no_16x8_8x16) {
-            scs->svt_aom_geom_idx = GEOM_3;
-            scs->max_block_cnt    = 105;
-        } else if (h_v_only && disallow_4x4 && no_8x4_4x8) {
-            scs->svt_aom_geom_idx = GEOM_4;
-            scs->max_block_cnt    = 169;
-        } else if (h_v_only && disallow_4x4) {
-            scs->svt_aom_geom_idx = GEOM_5;
-            scs->max_block_cnt    = 425;
-        } else if (h_v_only) {
-            scs->svt_aom_geom_idx = GEOM_6;
-            scs->max_block_cnt    = 681;
-        } else if (!allow_HVA_HVB) {
-            scs->svt_aom_geom_idx = GEOM_7;
-            scs->max_block_cnt    = 849;
-        } else {
-            scs->svt_aom_geom_idx = GEOM_8;
-            scs->max_block_cnt    = 1101;
-        }
     }
     // Configure the padding
     scs->border = BLOCK_SIZE_64 + 4;

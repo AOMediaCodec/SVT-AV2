@@ -92,7 +92,6 @@ SvtErrorType svt_aom_enc_dec_context_ctor(ThreadContext* thread_ctx, const EncHa
             color_format,
             scs->super_block_size,
             static_config->enc_mode,
-            scs->max_block_cnt,
             static_config->encoder_bit_depth,
             0,
             0,
