@@ -1066,8 +1066,6 @@ static INLINE void av2_get_neighbor_warp_model(const AV2_COMMON *cm,
   const int neighbor_ref = neighbor_mi->ref_frame[0] == ref_frame ? 0 : 1;
   //const WarpedMotionParams *gm_params =
   //    &cm->global_motion[neighbor_mi->ref_frame[neighbor_ref]];
-  // SVT2: global motion is disabled, so cm (and neighbor_ref when
-  // COMPOUND_WARP_LINE_BUFFER_REDUCTION is set) are unused here.
   (void)cm;
   (void)neighbor_ref;
 

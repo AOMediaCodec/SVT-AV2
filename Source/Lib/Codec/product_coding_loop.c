@@ -982,14 +982,6 @@ void fast_loop_core(ModeDecisionCandidateBuffer* cand_bf, PictureControlSet* pcs
     } else {
         svt_av2_fast_rate(pcs, ctx, cand_bf);
         uint64_t fast_rate    = cand_bf->fast_luma_rate + cand_bf->fast_chroma_rate;
-
-#if 0 //CHKN-WP-TEMP
-        if(cand_bf->cand->mbmi.mode==WARP_NEWMV || cand_bf->cand->mbmi.mode==WARPMV)
-        {
-            cand_bf->fast_luma_rate =  fast_rate = 0;
-            cand_bf->luma_fast_dist  = luma_fast_dist = (2*cand_bf->luma_fast_dist) /3;
-        }
-#endif
         *(cand_bf->fast_cost) = RDCOST(full_lambda, fast_rate, luma_fast_dist);
     }
     cand_bf->valid_luma_pred = 1;
@@ -7130,9 +7122,6 @@ bool svt_aom_pick_partition(SequenceControlSet* scs, PictureControlSet* pcs, Mod
     pc_tree->mi_row    = mi_row;
     pc_tree->mi_col    = mi_col;
     pc_tree->rdc.valid = 0;
-
-    // if(pcs->picture_number==2 && ctx->sb_index==0)
-    //   printf("sb: %d, mi_row: %d, mi_col: %d, bsize: %d\n", ctx->sb_index, mi_row, mi_col, pc_tree->bsize);
 
     // Update the left and above partition neighbours for the square block, which are used to derive
     // the partition rate

@@ -1373,8 +1373,6 @@ static void write_warp_delta(const AV2_COMMON* cm, const MACROBLOCKD* xd, const 
     assert(!params->invalid);
     assert(mbmi->six_param_warp_model_flag == get_default_six_param_flag(cm, mbmi));
 
-    //printf("write_warp_delta: warp_precision_idx=%d \n", mbmi->warp_precision_idx);
-
     avm_write_symbol(w,
                      mbmi->warp_precision_idx,
                      xd->tile_ctx->warp_precision_idx_cdf[mbmi->sb_type[PLANE_TYPE_Y]],
@@ -2815,10 +2813,6 @@ static AVM_INLINE void pack_inter_mode_mvs(AV2_COMMON* const cm, MACROBLOCK* x, 
     //     if (is_intrabc_block(mbmi, xd->tree_type)) return;
     //   }
 
-    //if(cm->current_frame.order_hint==4 && xd->mi_row==4 && xd->mi_col==4)
-    // {
-    //    printf("pack_inter_mode_mvs: order_hint=%d, mode=%d, ref_frame[0]=%d, ref_frame[1]=%d\n", cm->current_frame.order_hint, mbmi->mode, mbmi->ref_frame[0], mbmi->ref_frame[1]);
-    // }
 
     if (mbmi->skip_mode) {
         av2_collect_neighbors_ref_counts(xd);
@@ -2844,9 +2838,6 @@ static AVM_INLINE void pack_inter_mode_mvs(AV2_COMMON* const cm, MACROBLOCK* x, 
 
         mode_ctx = mode_context_analyzer(mbmi_ext_frame->mode_context, mbmi->ref_frame);
 
-        if (mode == WARPMV) {
-            // printf("pack_inter_mode_mvs: order_hint=%d, mode=%d, ref_frame[0]=%d, ref_frame[1]=%d\n", cm->current_frame.order_hint, mbmi->mode, mbmi->ref_frame[0], mbmi->ref_frame[1]);
-        }
         const int jmvd_base_ref_list = 0; //CHKN TEMP  get_joint_mvd_base_ref_list(cm, mbmi);
         // If segment skip is not enabled code the mode.
         if (!segfeature_active(seg, segment_id, SEG_LVL_SKIP)) {
@@ -2900,8 +2891,6 @@ static AVM_INLINE void pack_inter_mode_mvs(AV2_COMMON* const cm, MACROBLOCK* x, 
             //     if (has_second_ref(mbmi))
             //       mbmi->num_proj_ref[1] = av2_findSamples(cm, xd, pts, pts_inref, 1);
             //   }
-
-            //if(mbmi->motion_mode == WARP_EXTEND)  printf(" warp extend \n");
 
             write_motion_mode(cm, xd, mbmi, mbmi_ext_frame, w);
             if (mbmi->motion_mode == WARP_DELTA) {
@@ -3580,24 +3569,6 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
     set_mi_row_col(
         cm, xd, tile, mi_row, bh, mi_col, bw, mi_params->mi_rows, mi_params->mi_cols, &mbmi->chroma_ref_info);
 
-    int do_print = 0;
-    if (pcs->picture_number == 2 && mi_row == 28 && mi_col == 60) {
-        do_print = 0;
-    }
-
-    if (do_print) {
-        printf("block0  rng:%d  pic:%llu mi_row: %d, mi_col: %d, bsize: %d\n",
-               w->ec.rng,
-               (unsigned long long)pcs->picture_number,
-               mi_row,
-               mi_col,
-               bsize);
-    }
-
-    if (mbmi->mode == WARPMV) {
-        //printf("WARPMV block  pic:%d mi_row: %d, mi_col: %d, bsize: %d\n", pcs->picture_number, mi_row, mi_col, bsize);
-    }
-
     // Update per-plane entropy context pointers for this block's (mi_row, mi_col).
     // Without this, all blocks in the SB use context pointers set at SB granularity
     // in ec_process.c, causing wrong dc_sign_ctx for blocks whose position != SB origin.
@@ -3736,14 +3707,6 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
     // Temporary check that blk_ptr is non-null since we for PARTITION_NONE, which may not
     // be accurate for incomplete blocks
 
-    if (do_print) {
-        printf("block1  rng:%d  pic:%llu mi_row: %d, mi_col: %d, bsize: %d\n",
-               w->ec.rng,
-               (unsigned long long)pcs->picture_number,
-               mi_row,
-               mi_col,
-               bsize);
-    }
 
     if (blk_ptr) {
         svt_block_on_mutex(pcs->entropy_coding_pic_mutex);

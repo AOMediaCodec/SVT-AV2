@@ -415,40 +415,23 @@ static int alloc_mi(CommonModeInfoParams* mi_params, AV2_COMMON* cm, int height)
         //mi_params->mi_alloc =
         //    avm_calloc(alloc_mi_size, sizeof(*mi_params->mi_alloc));
         SVT_CALLOC_ARRAY(mi_params->mi_alloc, alloc_mi_size);
-
-        if (!mi_params->mi_alloc) {
-            return 1;
-        }
         mi_params->mi_alloc_size = alloc_mi_size;
 
         // mi_params->mi_grid_base = (MB_MODE_INFO **)avm_calloc(
         //     mi_grid_size, sizeof(*mi_params->mi_grid_base));
         SVT_CALLOC_ARRAY(mi_params->mi_grid_base, mi_grid_size);
-
-        if (!mi_params->mi_grid_base) {
-            return 1;
-        }
         mi_params->mi_grid_size = mi_grid_size;
         av2_alloc_txk_skip_array(mi_params, cm);
         //av2_alloc_class_id_array(mi_params, cm, height);
         //mi_params->mi_alloc_sub =
         //    avm_calloc(alloc_mi_size, sizeof(*mi_params->mi_alloc_sub));
         SVT_CALLOC_ARRAY(mi_params->mi_alloc_sub, alloc_mi_size);
-        if (!mi_params->mi_alloc_sub) {
-            return 1;
-        }
         //mi_params->submi_grid_base = (SUBMB_INFO **)avm_calloc(
         //    mi_grid_size, sizeof(*mi_params->submi_grid_base));
         SVT_CALLOC_ARRAY(mi_params->submi_grid_base, mi_grid_size);
-        if (!mi_params->submi_grid_base) {
-            return 1;
-        }
         /* mi_params->tx_type_map =
              avm_calloc(mi_grid_size, sizeof(*mi_params->tx_type_map));*/
         SVT_CALLOC_ARRAY(mi_params->tx_type_map, mi_grid_size);
-        if (!mi_params->tx_type_map) {
-            return 1;
-        }
         // mi_params->cctx_type_map =
         //     avm_calloc(mi_grid_size, sizeof(*mi_params->cctx_type_map));
         // if (!mi_params->cctx_type_map) return 1;

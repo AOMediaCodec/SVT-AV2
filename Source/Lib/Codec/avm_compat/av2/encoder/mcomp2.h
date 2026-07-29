@@ -14,7 +14,7 @@
 #define AVM_AV2_ENCODER_MCOMP_H_
 
 #include "av2/common/mv2.h"
-//#include "av2/encoder/block.h"
+#include "av2/encoder/block.h"
 //#include "av2/common/reconinter.h"
 
 #include "avm_dsp/variance.h"
@@ -24,16 +24,6 @@ extern "C" {
 #endif
 
 /* clang-format off */
-
-//---from block.h
-enum {
-  MV_COST_ENTROPY,    // Use the entropy rate of the mv as the cost
-  MV_COST_L1_LOWRES,  // Use the l1 norm of the mv as the cost (<480p)
-  MV_COST_L1_MIDRES,  // Use the l1 norm of the mv as the cost (>=480p)
-  MV_COST_L1_HDRES,   // Use the l1 norm of the mv as the cost (>=720p)
-  MV_COST_NONE        // Use 0 as as cost irrespective of the current mv
-} UENUM1BYTE(MV_COST_TYPE);
-//---from block.h
 
 //// The maximum number of steps in a step search given the largest
 //// allowed initial step

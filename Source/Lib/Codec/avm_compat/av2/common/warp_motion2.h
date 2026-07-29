@@ -28,11 +28,9 @@
 #include "av2/common/mv2.h"
 #include "av2/common/blockd.h"
 
-// SVT2: defined in reconinter.h; forward-declared so this header stays a leaf
-// and can be included from av2_common_int.h without an include cycle.
 struct scale_factors;
+struct ModeCosts;
 
-#if 1
 /* clang-format off */
 
 #define LEAST_SQUARES_SAMPLES_MAX_BITS 3
@@ -357,7 +355,10 @@ int get_model_from_corner_mvs(WarpedMotionParams *derive_model, int *pts,
 
 );
 
-#endif
+int av2_cost_model_param(const MB_MODE_INFO *mbmi,
+                         const struct ModeCosts *mode_costs, int step_size,
+                         int max_coded_index, WarpedMotionParams *base_params);
+
 /* clang-format on */
 
 #endif // AVM_AV2_COMMON_WARP_MOTION2_H_

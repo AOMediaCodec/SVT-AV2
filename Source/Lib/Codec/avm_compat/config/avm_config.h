@@ -97,12 +97,4 @@
 // Common Macros
 #define UNUSED(x) (void)(x)
 
-// Mirrors AVM_UNUSED from avm/avm_codec.h (not ported): marks an entity that
-// may legitimately go unreferenced, e.g. a helper whose callers are disabled.
-#if defined(__GNUC__) || defined(__clang__)
-#define AVM_UNUSED __attribute__((unused))
-#else
-#define AVM_UNUSED
-#endif
-
 #endif /* AVM_CONFIG_AVM_CONFIG_H_ */
