@@ -177,7 +177,10 @@ RTCD_EXTERN void (*fwd_stxfm)(tran_low_t* src, tran_low_t* dst, const PREDICTION
                               const int size, const int bd);
 
 void av2_highbd_inv_txfm_add_c(const tran_low_t* input, uint16_t* dest, int stride, const TxfmParam* txfm_param);
-#define av2_highbd_inv_txfm_add av2_highbd_inv_txfm_add_c
+void av2_highbd_inv_txfm_add_sse4_1(const tran_low_t* input, uint16_t* dest, int stride, const TxfmParam* txfm_param);
+void av2_highbd_inv_txfm_add_avx2(const tran_low_t* input, uint16_t* dest, int stride, const TxfmParam* txfm_param);
+RTCD_EXTERN void (*av2_highbd_inv_txfm_add)(const tran_low_t* input, uint16_t* dest, int stride,
+                                            const TxfmParam* txfm_param);
 
 void av2_highbd_inv_txfm_add_horz_c(const tran_low_t* input, uint16_t* dest, int stride, const TxfmParam* txfm_param);
 #define av2_highbd_inv_txfm_add_horz av2_highbd_inv_txfm_add_horz_c
@@ -204,7 +207,9 @@ void av2_highbd_iwht4x4_1_vert_add_c(const tran_low_t* input, uint16_t* dest, in
 #define av2_highbd_iwht4x4_1_vert_add av2_highbd_iwht4x4_1_vert_add_c
 
 void av2_lossless_inv_idtx_add_c(const tran_low_t* input, uint16_t* dest, int stride, const TxfmParam* txfm_param);
-#define av2_lossless_inv_idtx_add av2_lossless_inv_idtx_add_c
+void av2_lossless_inv_idtx_add_avx2(const tran_low_t* input, uint16_t* dest, int stride, const TxfmParam* txfm_param);
+RTCD_EXTERN void (*av2_lossless_inv_idtx_add)(const tran_low_t* input, uint16_t* dest, int stride,
+                                              const TxfmParam* txfm_param);
 
 void av2_lossless_inv_idtx_add_horz_c(const tran_low_t* input, uint16_t* dest, int stride, const TxfmParam* txfm_param);
 #define av2_lossless_inv_idtx_add_horz av2_lossless_inv_idtx_add_horz_c
@@ -214,10 +219,16 @@ void av2_lossless_inv_idtx_add_vert_c(const tran_low_t* input, uint16_t* dest, i
 
 void inv_stxfm_c(tran_low_t* src, tran_low_t* dst, const PREDICTION_MODE mode, const uint8_t stx_idx, const int size,
                  const int bd);
-#define inv_stxfm inv_stxfm_c
+void inv_stxfm_sse4_1(tran_low_t* src, tran_low_t* dst, const PREDICTION_MODE mode, const uint8_t stx_idx,
+                      const int size, const int bd);
+void inv_stxfm_avx2(tran_low_t* src, tran_low_t* dst, const PREDICTION_MODE mode, const uint8_t stx_idx, const int size,
+                    const int bd);
+RTCD_EXTERN void (*inv_stxfm)(tran_low_t* src, tran_low_t* dst, const PREDICTION_MODE mode, const uint8_t stx_idx,
+                              const int size, const int bd);
 
 void inv_txfm_c(const tran_low_t* input, uint16_t* dest, int stride, const TxfmParam* txfm_param);
-#define inv_txfm inv_txfm_c
+void inv_txfm_avx2(const tran_low_t* input, uint16_t* dest, int stride, const TxfmParam* txfm_param);
+RTCD_EXTERN void (*inv_txfm)(const tran_low_t* input, uint16_t* dest, int stride, const TxfmParam* txfm_param);
 
 #ifdef __cplusplus
 } // extern "C"

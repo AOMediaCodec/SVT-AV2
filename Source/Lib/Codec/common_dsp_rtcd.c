@@ -1379,7 +1379,10 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_AVX2(av2_lossless_fwd_idtx, av2_lossless_fwd_idtx_c, av2_lossless_fwd_idtx_avx2);
     SET_AVX2(fwd_txfm, fwd_txfm_c, fwd_txfm_avx2);
     SET_SSE41_AVX2(fwd_stxfm, fwd_stxfm_c, fwd_stxfm_sse4_1, fwd_stxfm_avx2);
-
+    SET_SSE41_AVX2(av2_highbd_inv_txfm_add, av2_highbd_inv_txfm_add_c, av2_highbd_inv_txfm_add_sse4_1, av2_highbd_inv_txfm_add_avx2);
+    SET_AVX2(av2_lossless_inv_idtx_add, av2_lossless_inv_idtx_add_c, av2_lossless_inv_idtx_add_avx2);
+    SET_SSE41_AVX2(inv_stxfm, inv_stxfm_c, inv_stxfm_sse4_1, inv_stxfm_avx2);
+    SET_AVX2(inv_txfm, inv_txfm_c, inv_txfm_avx2);
 #elif defined ARCH_AARCH64
     SET_ONLY_C(av2_highbd_convolve_2d_sr, av2_highbd_convolve_2d_sr_c);
     SET_ONLY_C(av2_highbd_dist_wtd_convolve_2d, av2_highbd_dist_wtd_convolve_2d_c);
@@ -2276,7 +2279,10 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(av2_lossless_fwd_idtx, av2_lossless_fwd_idtx_c);
     SET_ONLY_C(fwd_txfm, fwd_txfm_c);
     SET_ONLY_C(fwd_stxfm, fwd_stxfm_c);
-
+    SET_ONLY_C(av2_highbd_inv_txfm_add, av2_highbd_inv_txfm_add_c);
+    SET_ONLY_C(av2_lossless_inv_idtx_add, av2_lossless_inv_idtx_add_c);
+    SET_ONLY_C(inv_stxfm, inv_stxfm_c);
+    SET_ONLY_C(inv_txfm, inv_txfm_c);
 #else
     SET_ONLY_C(av2_highbd_convolve_2d_sr, av2_highbd_convolve_2d_sr_c);
     SET_ONLY_C(av2_highbd_dist_wtd_convolve_2d, av2_highbd_dist_wtd_convolve_2d_c);
@@ -3168,7 +3174,10 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(av2_lossless_fwd_idtx, av2_lossless_fwd_idtx_c);
     SET_ONLY_C(fwd_txfm, fwd_txfm_c);
     SET_ONLY_C(fwd_stxfm, fwd_stxfm_c);
-
+    SET_ONLY_C(av2_highbd_inv_txfm_add, av2_highbd_inv_txfm_add_c);
+    SET_ONLY_C(av2_lossless_inv_idtx_add, av2_lossless_inv_idtx_add_c);
+    SET_ONLY_C(inv_stxfm, inv_stxfm_c);
+    SET_ONLY_C(inv_txfm, inv_txfm_c);
 #endif
 
     if(0 == flags)
