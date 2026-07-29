@@ -78,7 +78,7 @@ runs:
         # Ensure ccache dir exists
         mkdir -p .ccache
     - name: Restore build/cache
-      uses: actions/cache/restore@v5.0.3
+      uses: actions/cache/restore@v6.1.0
       id: cache
       with:
         path: .ccache
@@ -139,7 +139,7 @@ runs:
         echo "ccache stats:" && ccache -s || true
     - name: Save build/cache
       if: always() && steps.cache.outputs.cache-hit != 'true' && inputs.save_cache == 'true'
-      uses: actions/cache/save@v5.0.3
+      uses: actions/cache/save@v6.1.0
       with:
         path: .ccache
         key: ${{ steps.cache.outputs.cache-primary-key }}
