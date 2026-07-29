@@ -55,7 +55,6 @@ void svt_aom_gm_pre_processor(PictureParentControlSet* pcs, PictureParentControl
     pcs->gm_ctrls.corners                 = 2;
     pcs->gm_ctrls.chess_rfn               = 1;
     pcs->gm_ctrls.match_sz                = 7;
-    pcs->gm_ctrls.inj_psq_glb             = true;
     pcs->gm_ctrls.rfn_early_exit          = 1;
     pcs->gm_ctrls.correspondence_method   = CORNERS;
 

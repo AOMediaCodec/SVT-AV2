@@ -6733,30 +6733,6 @@ static bool get_skip_processing_nsq_block(PictureControlSet* pcs, ModeDecisionCo
     return skip_processing_block;
 }
 
-// For certain configurations, update the feature settings for NSQ blocks in non-ISLICE frames
-static void faster_md_settings_nsq(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_TREE* const pc_tree,
-                                   const bool is_child) {
-    // Update GM settings based on SQ block mode
-    if (pcs->ppcs->gm_ctrls.enabled && pcs->ppcs->gm_ctrls.inj_psq_glb) {
-        if (pc_tree->tested_blk[PART_N][0]) {
-            PredictionMode sq_mode = pc_tree->block_data[PART_N][0]->block_mi.mode;
-            if (sq_mode != SV1_GLOBAL_GLOBALMV && sq_mode != SV1_GLOBALMV) {
-                ctx->params_status       = 1;
-                ctx->global_mv_injection = 0;
-            }
-        }
-    }
-
-    // Update settings for sub_depth_block_lvl feature
-    if (ctx->nsq_search_ctrls.sub_depth_block_lvl && ctx->pd_pass == PD_PASS_1 && is_child) {
-        ctx->nsq_search_ctrls.sq_weight            = MIN(85, ctx->nsq_search_ctrls.sq_weight);
-        ctx->nsq_search_ctrls.nsq_split_cost_th    = MIN(60, ctx->nsq_search_ctrls.nsq_split_cost_th);
-        ctx->nsq_search_ctrls.H_vs_V_split_rate_th = MAX(60, ctx->nsq_search_ctrls.H_vs_V_split_rate_th);
-        ctx->nsq_search_ctrls.non_HV_split_rate_th = MAX(60, ctx->nsq_search_ctrls.non_HV_split_rate_th);
-        ctx->params_status                         = 1;
-    }
-}
-
 /*
 Update the above and left neighbour partition for the square block. This is used in deriving the partition rate
 in svt_aom_partition_rate_cost.  The partition is always signaled with respect to the top left corner of the square
@@ -6810,7 +6786,6 @@ void svt_aom_init_sb_data(SequenceControlSet* scs, PictureControlSet* pcs, ModeD
 
     ctx->coded_area_sb       = 0;
     ctx->coded_area_sb_uv    = 0;
-    ctx->params_status       = 0;
     ctx->copied_neigh_arrays = 0;
 }
 
@@ -6909,16 +6884,6 @@ static bool test_depth(SequenceControlSet* scs, PictureControlSet* pcs, ModeDeci
     PictureBufferDesc* input_pic        = ctx->hbd_md ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
     const uint32_t     base_blk_idx_mds = mds->mds_idx;
 
-    // Reset settings, in case they were over-written by previous block
-    // Only reset settings when features that change settings are used.
-    if (ctx->params_status == 1) {
-        allintra       ? svt_aom_sig_deriv_enc_dec_allintra(pcs, ctx)
-            : rtc_tune ? svt_aom_sig_deriv_enc_dec_rtc(pcs, ctx)
-                       : svt_aom_sig_deriv_enc_dec_default(pcs, ctx);
-
-        ctx->params_status = 0;
-    }
-
     // Copy neighbour arrays to temp buffer for later reuse if testing more than 1 NSQ shape
     // or will be splitting (SQ doesn't need to update neighbour arrays)
     const bool copy_neigh_arrays = (mds->tot_shapes > 2) || mds->split_flag ||
@@ -6991,11 +6956,6 @@ static bool test_depth(SequenceControlSet* scs, PictureControlSet* pcs, ModeDeci
 
             // If performing NSQ search, take shortcuts to reduce NSQ overhead
             if (shape != PART_N && nsi == 0) {
-                // Update settings for the NSQ(s) for certain speed features
-                if (pcs->slice_type != I_SLICE) {
-                    faster_md_settings_nsq(pcs, ctx, pc_tree, mds->is_child);
-                }
-
                 // call nsq-reduction func if NSQ is on
                 if (get_skip_processing_nsq_block(pcs, ctx, pc_tree, mds)) {
                     valid_part = false;
