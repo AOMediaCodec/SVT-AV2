@@ -4367,72 +4367,6 @@ void svt_aom_move_blk_data(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct
            sizeof(dst->mbmi_ext_frame.warp_param_stack));
 }
 
-#if !SHUT_REDUND_BLK
-static void move_blk_data_redund(PictureControlSet* pcs, ModeDecisionContext* ctx, BlkStruct* src, BlkStruct* dst) {
-    dst->segment_id = src->segment_id;
-    if (svt_av2_allow_palette(pcs->ppcs->palette_level, ctx->blk_geom->bsize)) {
-        svt_memcpy(&dst->palette_info->pmi, &src->palette_info->pmi, sizeof(PaletteModeInfo));
-        svt_memcpy(dst->palette_info->color_idx_map, src->palette_info->color_idx_map, MAX_PALETTE_SQUARE);
-        dst->palette_size[0] = src->palette_size[0];
-        dst->palette_size[1] = src->palette_size[1];
-    }
-
-    svt_memcpy(&dst->block_mi, &src->block_mi, sizeof(BlockModeInfo));
-    svt_memcpy(&dst->eob, &src->eob, sizeof(EobData));
-    svt_memcpy(dst->tx_type, src->tx_type, sizeof(src->tx_type[0]) * MAX_TXB_COUNT);
-    dst->tx_type_uv = src->tx_type_uv;
-    svt_memcpy(&dst->quant_dc, &src->quant_dc, sizeof(QuantDcData));
-    dst->y_has_coeff            = src->y_has_coeff;
-    dst->u_has_coeff            = src->u_has_coeff;
-    dst->v_has_coeff            = src->v_has_coeff;
-    dst->overlappable_neighbors = src->overlappable_neighbors;
-    dst->block_has_coeff        = src->block_has_coeff;
-    dst->qindex                 = src->qindex;
-    svt_memcpy(dst->av1xd, src->av1xd, sizeof(MacroBlockD));
-
-    dst->drl_index      = src->drl_index;
-
-    svt_memcpy(dst->predmv, src->predmv, 2 * sizeof(Mv));
-#if !CONFIG_NEW_INTER_MODES
-    dst->drl_ctx[0]      = src->drl_ctx[0];
-    dst->drl_ctx[1]      = src->drl_ctx[1];
-    dst->drl_ctx_near[0] = src->drl_ctx_near[0];
-    dst->drl_ctx_near[1] = src->drl_ctx_near[1];
-#endif
-    dst->cnt_nz_coeff = src->cnt_nz_coeff;
-    dst->full_dist    = src->full_dist;
-    dst->cost         = src->cost;
-    // only for MD
-    uint16_t bwidth     = ctx->blk_geom->bwidth;
-    uint16_t bheight    = ctx->blk_geom->bheight;
-    uint16_t bwidth_uv  = ctx->blk_geom->bwidth_uv;
-    uint16_t bheight_uv = ctx->blk_geom->bheight_uv;
-    // if using 8bit MD and bypassing encdec, need to save 8bit and 10bit recon
-    const bool save_both_recon = ctx->encoder_bit_depth > SVT_EIGHT_BIT && ctx->bypass_encdec && !ctx->hbd_md &&
-        ctx->pd_pass == PD_PASS_1;
-    if (save_both_recon || !ctx->hbd_md) {
-        svt_memcpy(dst->neigh_left_recon[0], src->neigh_left_recon[0], bheight);
-        svt_memcpy(dst->neigh_left_recon[1], src->neigh_left_recon[1], bheight_uv);
-        svt_memcpy(dst->neigh_left_recon[2], src->neigh_left_recon[2], bheight_uv);
-        svt_memcpy(dst->neigh_top_recon[0], src->neigh_top_recon[0], bwidth);
-        svt_memcpy(dst->neigh_top_recon[1], src->neigh_top_recon[1], bwidth_uv);
-        svt_memcpy(dst->neigh_top_recon[2], src->neigh_top_recon[2], bwidth_uv);
-    }
-    if (save_both_recon || ctx->hbd_md) {
-        uint16_t sz = sizeof(uint16_t);
-        svt_memcpy(dst->neigh_left_recon_16bit[0], src->neigh_left_recon_16bit[0], bheight * sz);
-        svt_memcpy(dst->neigh_left_recon_16bit[1], src->neigh_left_recon_16bit[1], bheight_uv * sz);
-        svt_memcpy(dst->neigh_left_recon_16bit[2], src->neigh_left_recon_16bit[2], bheight_uv * sz);
-        svt_memcpy(dst->neigh_top_recon_16bit[0], src->neigh_top_recon_16bit[0], bwidth * sz);
-        svt_memcpy(dst->neigh_top_recon_16bit[1], src->neigh_top_recon_16bit[1], bwidth_uv * sz);
-        svt_memcpy(dst->neigh_top_recon_16bit[2], src->neigh_top_recon_16bit[2], bwidth_uv * sz);
-    }
-
-    // wm
-    dst->wm_params_l0 = src->wm_params_l0;
-    dst->wm_params_l1 = src->wm_params_l1;
-}
-#endif
 /*
 Perform search for the best chroma mode (intra modes only). The search is performed only on the intra luma
 modes that will be tested in MDS3 (plus DC is always tested). The search involves the following main parts:
@@ -5136,60 +5070,6 @@ static void post_mds2_nic_pruning(PictureControlSet* pcs, ModeDecisionContext* c
     }
 }
 
-static void calc_scr_to_recon_dist_per_quadrant(ModeDecisionContext* ctx, PictureBufferDesc* input_pic,
-                                                const uint32_t               input_origin_index,
-                                                const uint32_t               input_cb_origin_in_index,
-                                                ModeDecisionCandidateBuffer* cand_bf, const uint32_t blk_origin_index,
-                                                const uint32_t blk_chroma_origin_index) {
-    PictureBufferDesc* recon_ptr = cand_bf->recon;
-
-    SpatialFullDistType spatial_full_dist_type_fun = ctx->hbd_md ? svt_full_distortion_kernel16_bits
-                                                                 : svt_spatial_full_distortion_kernel;
-
-    uint8_t r, c;
-    int32_t quadrant_size = ctx->blk_geom->sq_size >> 1;
-
-    for (r = 0; r < 2; r++) {
-        for (c = 0; c < 2; c++) {
-            ctx->rec_dist_per_quadrant[c + (r << 1)] = spatial_full_dist_type_fun(
-                input_pic->y_buffer,
-                input_origin_index + c * quadrant_size + (r * quadrant_size) * input_pic->y_stride,
-                input_pic->y_stride,
-                recon_ptr->y_buffer,
-                blk_origin_index + c * quadrant_size + (r * quadrant_size) * recon_ptr->y_stride,
-                recon_ptr->y_stride,
-                (uint32_t)quadrant_size,
-                (uint32_t)quadrant_size);
-            // If quadrant_size == 4 then rec_dist_per_quadrant will have luma only because spatial_full_dist_type_fun does not support smaller than 4x4
-            if (ctx->has_uv && ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1 && quadrant_size > 4) {
-                ctx->rec_dist_per_quadrant[c + (r << 1)] += spatial_full_dist_type_fun(
-                    input_pic->u_buffer,
-                    input_cb_origin_in_index + c * (quadrant_size >> 1) +
-                        (r * (quadrant_size >> 1)) * input_pic->u_stride,
-                    input_pic->u_stride,
-                    recon_ptr->u_buffer,
-                    blk_chroma_origin_index + c * (quadrant_size >> 1) +
-                        (r * (quadrant_size >> 1)) * recon_ptr->u_stride,
-                    recon_ptr->u_stride,
-                    (uint32_t)(quadrant_size >> 1),
-                    (uint32_t)(quadrant_size >> 1));
-
-                ctx->rec_dist_per_quadrant[c + (r << 1)] += spatial_full_dist_type_fun(
-                    input_pic->v_buffer,
-                    input_cb_origin_in_index + c * (quadrant_size >> 1) +
-                        (r * (quadrant_size >> 1)) * input_pic->v_stride,
-                    input_pic->v_stride,
-                    recon_ptr->v_buffer,
-                    blk_chroma_origin_index + c * (quadrant_size >> 1) +
-                        (r * (quadrant_size >> 1)) * recon_ptr->v_stride,
-                    recon_ptr->v_stride,
-                    (uint32_t)(quadrant_size >> 1),
-                    (uint32_t)(quadrant_size >> 1));
-            }
-        }
-    }
-}
-
 static uint8_t is_intra_bordered(const ModeDecisionContext* ctx) {
     MacroBlockD* xd = ctx->blk_ptr->av1xd;
 
@@ -5207,39 +5087,6 @@ static uint8_t is_intra_bordered(const ModeDecisionContext* ctx) {
     } else {
         return 0;
     }
-}
-
-static const uint8_t var_log2_lut[4] = {6, 5, 4, 3};
-static const uint8_t var_grid_lut[4] = {1, 2, 4, 8};
-static const uint8_t var_base_lut[4] = {0, 1, 5, 21};
-
-void svt_aom_get_blk_var_map(int block_size, int org_x, int org_y, int* blk_idx, int sub_idx[4]) {
-    // Map block size to level: 64->0, 32->1, 16->2, 8->3
-    const int lvl = 6 - svt_log2f(block_size);
-
-    // Parent block
-    const int shift = var_log2_lut[lvl];
-    const int grid  = var_grid_lut[lvl];
-    const int base  = var_base_lut[lvl];
-
-    const int gx = org_x >> shift;
-    const int gy = org_y >> shift;
-
-    *blk_idx = base + gy * grid + gx;
-
-    // Sub-blocks
-    const int sub_lvl   = lvl + 1;
-    const int sub_shift = var_log2_lut[sub_lvl];
-    const int sub_base  = var_base_lut[sub_lvl];
-    const int sub_grid  = var_grid_lut[sub_lvl];
-
-    const int sx = org_x >> sub_shift;
-    const int sy = org_y >> sub_shift;
-
-    sub_idx[0] = sub_base + (sy + 0) * sub_grid + (sx + 0);
-    sub_idx[1] = sub_base + (sy + 0) * sub_grid + (sx + 1);
-    sub_idx[2] = sub_base + (sy + 1) * sub_grid + (sx + 0);
-    sub_idx[3] = sub_base + (sy + 1) * sub_grid + (sx + 1);
 }
 
 #if !CONFIG_REMOVE_DIST_WTD_COMP
@@ -5523,135 +5370,6 @@ static void tx_shortcut_detector(ModeDecisionContext* ctx, ModeDecisionCandidate
     const uint32_t   th_normalizer      = blk_geom->bheight * blk_geom->bwidth * ctx->qp_index;
     ctx->use_tx_shortcuts_mds3          = (100 * best_md_stage_dist) <
         (ctx->tx_shortcut_ctrls.use_mds3_shortcuts_th * th_normalizer);
-}
-
-static void non_normative_txs(PictureControlSet* pcs, ModeDecisionContext* ctx, BlkStruct* blk_ptr,
-                              ModeDecisionCandidateBuffer* cand_bf) {
-    // That's a non-conformant tx-partitioning
-    ctx->min_nz_h = (uint16_t)~0;
-    ctx->min_nz_v = (uint16_t)~0;
-
-    if (cand_bf->block_has_coeff) {
-        const bool is_inter = (is_inter_mode(cand_bf->cand->block_mi.mode) || cand_bf->cand->block_mi.use_intrabc)
-            ? true
-            : false;
-
-        {
-            // 2 * Tx-2NxN
-            ctx->txb_1d_offset  = 0;
-            TxSize    tx_size   = tx_depth_to_tx_size[0][ctx->blk_geom->bsize];
-            const int txbwidth  = SV1_tx_size_wide[tx_size];
-            const int txbheight = SV1_tx_size_high[tx_size] >> 1;
-            if (tx_size == SV1_TX_64X64) {
-                tx_size = SV1_TX_64X32;
-            } else if (tx_size == SV1_TX_32X32) {
-                tx_size = SV1_TX_32X16;
-            } else if (tx_size == SV1_TX_16X16) {
-                tx_size = SV1_TX_16X8;
-            } else if (tx_size == SV1_TX_8X8) {
-                tx_size = SV1_TX_8X4;
-            } else {
-                assert(0);
-            }
-
-            // Transform Loop
-            for (int h_part = 0; h_part < 2; h_part++) {
-                uint16_t txb_origin_x = tx_org[ctx->blk_geom->bsize][is_inter][0][0].x;
-                uint16_t txb_origin_y = tx_org[ctx->blk_geom->bsize][is_inter][0][0].y + txbheight * h_part;
-
-                uint32_t txb_origin_index = txb_origin_x + (txb_origin_y * cand_bf->residual->y_stride);
-
-                PictureBufferDesc* recon_coeff_ptr = cand_bf->rec_coeff;
-                PictureBufferDesc* quant_coeff_ptr = cand_bf->quant;
-
-                ctx->three_quad_energy = 0;
-                svt_aom_estimate_transform(pcs,
-                                           ctx,
-                                           &(((int16_t*)cand_bf->residual->y_buffer)[txb_origin_index]),
-                                           cand_bf->residual->y_stride,
-                                           &(((int32_t*)ctx->tx_coeffs->y_buffer)[ctx->txb_1d_offset]),
-                                           NOT_USED_VALUE,
-                                           tx_size,
-                                           &ctx->three_quad_energy,
-                                           ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT,
-                                           DCT_DCT,
-                                           PLANE_TYPE_Y,
-                                           DEFAULT_SHAPE);
-
-                uint16_t eob_txt = 0;
-                svt_aom_quantize_inv_quantize_light(pcs,
-                                                    &(((int32_t*)ctx->tx_coeffs->y_buffer)[ctx->txb_1d_offset]),
-                                                    &(((int32_t*)quant_coeff_ptr->y_buffer)[ctx->txb_1d_offset]),
-                                                    &(((int32_t*)recon_coeff_ptr->y_buffer)[ctx->txb_1d_offset]),
-                                                    blk_ptr->qindex,
-                                                    tx_size,
-                                                    &eob_txt,
-                                                    ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT,
-                                                    DCT_DCT);
-
-                ctx->txb_1d_offset += txbwidth * txbheight;
-                ctx->min_nz_h = MIN((uint16_t)eob_txt, ctx->min_nz_h);
-            }
-        }
-
-        {
-            // 2 * Tx-2NxN
-            ctx->txb_1d_offset  = 0;
-            TxSize    tx_size   = tx_depth_to_tx_size[0][ctx->blk_geom->bsize];
-            const int txbwidth  = SV1_tx_size_wide[tx_size] >> 1;
-            const int txbheight = SV1_tx_size_high[tx_size];
-            if (tx_size == SV1_TX_64X64) {
-                tx_size = SV1_TX_32X64;
-            } else if (tx_size == SV1_TX_32X32) {
-                tx_size = SV1_TX_16X32;
-            } else if (tx_size == SV1_TX_16X16) {
-                tx_size = SV1_TX_8X16;
-            } else if (tx_size == SV1_TX_8X8) {
-                tx_size = SV1_TX_4X8;
-            } else {
-                assert(0);
-            }
-
-            // Transform Loop
-            for (int v_part = 0; v_part < 2; v_part++) {
-                uint16_t txb_origin_x = tx_org[ctx->blk_geom->bsize][is_inter][0][0].x + txbwidth * v_part;
-                uint16_t txb_origin_y = tx_org[ctx->blk_geom->bsize][is_inter][0][0].y;
-
-                uint32_t txb_origin_index = txb_origin_x + (txb_origin_y * cand_bf->residual->y_stride);
-
-                PictureBufferDesc* recon_coeff_ptr = cand_bf->rec_coeff;
-                PictureBufferDesc* quant_coeff_ptr = cand_bf->quant;
-
-                ctx->three_quad_energy = 0;
-                svt_aom_estimate_transform(pcs,
-                                           ctx,
-                                           &(((int16_t*)cand_bf->residual->y_buffer)[txb_origin_index]),
-                                           cand_bf->residual->y_stride,
-                                           &(((int32_t*)ctx->tx_coeffs->y_buffer)[ctx->txb_1d_offset]),
-                                           NOT_USED_VALUE,
-                                           tx_size,
-                                           &ctx->three_quad_energy,
-                                           ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT,
-                                           DCT_DCT,
-                                           PLANE_TYPE_Y,
-                                           DEFAULT_SHAPE);
-
-                uint16_t eob_txt = 0;
-                svt_aom_quantize_inv_quantize_light(pcs,
-                                                    &(((int32_t*)ctx->tx_coeffs->y_buffer)[ctx->txb_1d_offset]),
-                                                    &(((int32_t*)quant_coeff_ptr->y_buffer)[ctx->txb_1d_offset]),
-                                                    &(((int32_t*)recon_coeff_ptr->y_buffer)[ctx->txb_1d_offset]),
-                                                    blk_ptr->qindex,
-                                                    tx_size,
-                                                    &eob_txt,
-                                                    ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT,
-                                                    DCT_DCT);
-
-                ctx->txb_1d_offset += txbwidth * txbheight;
-                ctx->min_nz_v = MIN((uint16_t)eob_txt, ctx->min_nz_v);
-            }
-        }
-    }
 }
 
 //determine condition to activate the use best me references speed feature
@@ -6040,11 +5758,6 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
         av1_perform_inverse_transform_recon(pcs, ctx, cand_bf, ctx->blk_geom);
     }
 #endif
-    if (ctx->shape == PART_N && !ctx->md_disallow_nsq_search && ctx->nsq_search_ctrls.max_part0_to_part1_dev &&
-        ctx->blk_geom->bsize >= SV1_BLOCK_8X8 && ctx->blk_geom->sq_size > ctx->nsq_geom_ctrls.min_nsq_block_size) {
-        calc_scr_to_recon_dist_per_quadrant(
-            ctx, input_pic, loc.input_origin_index, loc.input_cb_origin_in_index, cand_bf, 0, 0);
-    }
     if (ctx->encoder_bit_depth > SVT_EIGHT_BIT && ctx->bypass_encdec && !org_hbd && ctx->hbd_md) {
         if (!ctx->skip_intra || ctx->inter_intra_comp_ctrls.enabled) {
             convert_md_recon_16bit_to_8bit(pcs, ctx);
@@ -6056,137 +5769,6 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     if (!ctx->skip_intra || ctx->inter_intra_comp_ctrls.enabled) {
         save_recon_to_blk_na(pcs, ctx, cand_bf);
     }
-    if (!ctx->md_disallow_nsq_search && ctx->nsq_psq_txs_ctrls.enabled && ctx->shape == PART_N &&
-        ctx->blk_geom->bsize >= SV1_BLOCK_8X8 && ctx->blk_geom->sq_size > ctx->nsq_geom_ctrls.min_nsq_block_size) {
-        non_normative_txs(pcs, ctx, blk_ptr, cand_bf);
-    }
-}
-
-static bool update_skip_nsq_based_on_sq_recon_dist(ModeDecisionContext* ctx, const PC_TREE* const pc_tree) {
-    uint32_t   max_part0_to_part1_dev = ctx->nsq_search_ctrls.max_part0_to_part1_dev;
-    const Part shape                  = ctx->shape;
-
-    // return immediately if SQ, or NSQ but Parent not available, or max_part0_to_part1_dev is off
-    if (shape == PART_N || !pc_tree->tested_blk[PART_N][0] || max_part0_to_part1_dev == 0) {
-        return false;
-    }
-
-    BlkStruct* sq_blk_ptr = pc_tree->block_data[PART_N][0];
-
-    // Derive the distortion/cost ratio
-    const uint32_t full_lambda     = ctx->hbd_md ? ctx->rdmult[SVT_10_BIT_MD] : ctx->rdmult[SVT_8_BIT_MD];
-    const uint64_t dist            = RDCOST(full_lambda, 0, sq_blk_ptr->full_dist);
-    const uint64_t dist_cost_ratio = (dist * 100) / sq_blk_ptr->cost;
-    const uint64_t min_ratio       = 50;
-    const uint64_t max_ratio       = 100;
-    const uint64_t modulated_th    = (100 * (dist_cost_ratio - min_ratio)) / (max_ratio - min_ratio);
-
-    // Modulate TH based on parent SQ pred_mode
-    switch (sq_blk_ptr->block_mi.mode) {
-    case SV1_NEWMV:
-    case SV1_NEW_NEWMV:
-        max_part0_to_part1_dev = ((max_part0_to_part1_dev * 75) / 100);
-        break;
-    case SV1_DC_PRED:
-    case SV1_H_PRED:
-    case SV1_V_PRED:
-#if !CONFIG_NEW_INTER_MODES
-    case SV1_NEAREST_NEARESTMV:
-#endif
-    case SV1_NEAR_NEARMV:
-        max_part0_to_part1_dev *= 2;
-        break;
-    case SV1_D45_PRED:
-    case SV1_D135_PRED:
-    case SV1_D113_PRED:
-    case SV1_D157_PRED:
-    case SV1_D203_PRED:
-    case SV1_D67_PRED:
-    case SV1_SMOOTH_PRED:
-    case SV1_SMOOTH_H_PRED:
-    case SV1_SMOOTH_V_PRED:
-    case SV1_PAETH_PRED:
-    case SV1_GLOBALMV:
-    case SV1_GLOBAL_GLOBALMV:
-        max_part0_to_part1_dev <<= 2;
-        break;
-    default:
-        break;
-    }
-
-    if (shape == PART_H || shape == PART_HA || shape == PART_HB || shape == PART_H4) {
-        // multiply the TH by 4 when Parent is D45 or D135 (diagonal) or when Parent is D67 / V / D113 (H_path)
-        if (sq_blk_ptr->block_mi.mode == SV1_V_PRED || sq_blk_ptr->block_mi.mode == SV1_D67_PRED ||
-            sq_blk_ptr->block_mi.mode == SV1_D113_PRED || sq_blk_ptr->block_mi.mode == SV1_D45_PRED ||
-            sq_blk_ptr->block_mi.mode == SV1_D135_PRED) {
-            max_part0_to_part1_dev <<= 2;
-        } else if (sq_blk_ptr->block_mi.mode == SV1_H_PRED) {
-            max_part0_to_part1_dev = 0;
-        }
-
-        const uint64_t dist_q0 = MAX(1, ctx->rec_dist_per_quadrant[0]);
-        const uint64_t dist_q1 = MAX(1, ctx->rec_dist_per_quadrant[1]);
-        const uint64_t dist_q2 = MAX(1, ctx->rec_dist_per_quadrant[2]);
-        const uint64_t dist_q3 = MAX(1, ctx->rec_dist_per_quadrant[3]);
-
-        const uint64_t dist_h0 = dist_q0 + dist_q1;
-        const uint64_t dist_h1 = dist_q2 + dist_q3;
-
-        const uint32_t dev = (uint32_t)((ABS((int64_t)dist_h0 - (int64_t)dist_h1) * 100) / MIN(dist_h0, dist_h1));
-        // TH = TH + TH * Min(dev_0,dev_1); dev_0 is q0 - to - q1 deviation, and dev_1 is q2 - to - q3 deviation
-        const uint32_t quad_dev_t = (uint32_t)((ABS((int64_t)dist_q0 - (int64_t)dist_q1) * 100) /
-                                               MIN(dist_q0, dist_q1));
-        const uint32_t quad_dev_b = (uint32_t)((ABS((int64_t)dist_q2 - (int64_t)dist_q3) * 100) /
-                                               MIN(dist_q2, dist_q3));
-        max_part0_to_part1_dev    = max_part0_to_part1_dev +
-            (((uint64_t)max_part0_to_part1_dev * MIN(quad_dev_t, quad_dev_b)) / 100);
-
-        max_part0_to_part1_dev = (uint32_t)((dist_cost_ratio <= min_ratio) ? 0
-                                                : (dist_cost_ratio <= max_ratio)
-                                                ? (max_part0_to_part1_dev * modulated_th) / 100
-                                                : dist_cost_ratio);
-        if (dev < max_part0_to_part1_dev) {
-            return true;
-        }
-    }
-
-    if (shape == PART_V || shape == PART_VA || shape == PART_VB || shape == PART_V4) {
-        // multiply the TH by 4 when Parent is D45 or D135 (diagonal) or when Parent is D157 / H / D203 (V_path)
-        if (sq_blk_ptr->block_mi.mode == SV1_H_PRED || sq_blk_ptr->block_mi.mode == SV1_D157_PRED ||
-            sq_blk_ptr->block_mi.mode == SV1_D203_PRED || sq_blk_ptr->block_mi.mode == SV1_D45_PRED ||
-            sq_blk_ptr->block_mi.mode == SV1_D135_PRED) {
-            max_part0_to_part1_dev <<= 2;
-        } else if (sq_blk_ptr->block_mi.mode == SV1_V_PRED) {
-            max_part0_to_part1_dev = 0;
-        }
-
-        const uint64_t dist_q0 = MAX(1, ctx->rec_dist_per_quadrant[0]);
-        const uint64_t dist_q1 = MAX(1, ctx->rec_dist_per_quadrant[1]);
-        const uint64_t dist_q2 = MAX(1, ctx->rec_dist_per_quadrant[2]);
-        const uint64_t dist_q3 = MAX(1, ctx->rec_dist_per_quadrant[3]);
-
-        const uint64_t dist_v0 = dist_q0 + dist_q2;
-        const uint64_t dist_v1 = dist_q1 + dist_q3;
-
-        const uint32_t dev = (uint32_t)((ABS((int64_t)dist_v0 - (int64_t)dist_v1) * 100) / MIN(dist_v0, dist_v1));
-
-        // TH = TH + TH * Min(dev_0,dev_1); dev_0 is q0-to-q2 deviation, and dev_1 is q1-to-q3 deviation
-        const uint32_t quad_dev_l = (uint32_t)((ABS((int64_t)dist_q0 - (int64_t)dist_q2) * 100) /
-                                               MIN(dist_q0, dist_q2));
-        const uint32_t quad_dev_r = (uint32_t)((ABS((int64_t)dist_q1 - (int64_t)dist_q3) * 100) /
-                                               MIN(dist_q1, dist_q3));
-        max_part0_to_part1_dev    = max_part0_to_part1_dev +
-            (((uint64_t)max_part0_to_part1_dev * MIN(quad_dev_l, quad_dev_r)) / 100);
-
-        max_part0_to_part1_dev = (uint32_t)((dist_cost_ratio <= min_ratio) ? 0
-                                                : (dist_cost_ratio <= max_ratio)
-                                                ? (max_part0_to_part1_dev * modulated_th) / 100
-                                                : dist_cost_ratio);
-        if (dev < max_part0_to_part1_dev) {
-            return true;
-        }
-    }
-    return false;
 }
 
 /*
@@ -6278,44 +5860,6 @@ static uint8_t update_skip_nsq_shapes(ModeDecisionContext* ctx, const PC_TREE* c
     }
 
     return skip_nsq;
-}
-
-static bool update_skip_nsq_based_on_sq_txs(ModeDecisionContext* ctx, const PC_TREE* const pc_tree) {
-    const Part shape = ctx->shape;
-
-    // return immediately if SQ, or NSQ but Parent not available, or sq_txs is off
-    if (shape == PART_N || !pc_tree->tested_blk[PART_N][0] || !ctx->nsq_psq_txs_ctrls.enabled) {
-        return false;
-    }
-
-    BlkStruct* sq_md_blk_arr_nsq = pc_tree->block_data[PART_N][0];
-    if ((ctx->min_nz_h != (uint16_t)~0) && (ctx->min_nz_v != (uint16_t)~0)) {
-        uint32_t hv_to_sq_th = ctx->nsq_psq_txs_ctrls.hv_to_sq_th;
-        uint32_t h_to_v_th   = ctx->nsq_psq_txs_ctrls.h_to_v_th;
-        uint16_t cnt_h_min   = ctx->min_nz_h;
-        uint16_t cnt_v_min   = ctx->min_nz_v;
-        uint16_t cnt_h_best  = cnt_h_min << 1;
-        uint16_t cnt_v_best  = cnt_v_min << 1;
-
-        if ((cnt_h_best >= ((sq_md_blk_arr_nsq->cnt_nz_coeff * hv_to_sq_th) / 100)) &&
-            (cnt_v_best >= ((sq_md_blk_arr_nsq->cnt_nz_coeff * hv_to_sq_th) / 100))) {
-            return true;
-        }
-
-        if (shape == PART_H || shape == PART_HA || shape == PART_HB || shape == PART_H4) {
-            if ((cnt_v_best <= cnt_h_best) && (cnt_h_best >= ((sq_md_blk_arr_nsq->cnt_nz_coeff * h_to_v_th) / 100))) {
-                return true;
-            }
-        }
-
-        if (shape == PART_V || shape == PART_VA || shape == PART_VB || shape == PART_V4) {
-            if ((cnt_h_best <= cnt_v_best) && (cnt_v_best >= ((sq_md_blk_arr_nsq->cnt_nz_coeff * h_to_v_th) / 100))) {
-                return true;
-            }
-        }
-    }
-
-    return false;
 }
 
 /*
@@ -6471,107 +6015,10 @@ static void init_block_data(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     }
 }
 
-#if !SHUT_REDUND_BLK
-/*
- * Check if a block is redundant, and if so, copy the data from the original block
- * return 1 if block is redundant and updated, 0 otherwise
- */
-static bool update_redundant(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_TREE* pc_tree, const int nsi) {
-    const BlockGeom* blk_geom = ctx->blk_geom;
-    BlkStruct*       blk_ptr  = ctx->blk_ptr;
-
-    // For SQ blocks, certain calculations are performed on the predicted/recon samples that
-    // cannot be copied from the higher depth's redundant blocks (e.g. rec_dist_per_quadrant).
-    // To avoid basing decisions on this uncomputed data (or copying erroneous data) do not
-    // skip processing SQ blocks.
-    if (ctx->shape == PART_N || !ctx->redundant_blk) {
-        return 0;
-    }
-
-    // if PART_HB and nsi==0 --> if tested[PART_H][0] -> match
-    // if PART_VB and nsi==0 --> if tested[PART_V][0] -> match
-    // if PART_VA and nsi==0 --> if tested[PART_HA][0] -> match
-    BlkStruct* redund_blk_ptr = NULL;
-    if (ctx->shape == PART_HB && nsi == 0 && pc_tree->tested_blk[PART_H][0]) {
-        redund_blk_ptr = pc_tree->block_data[PART_H][0];
-    } else if (ctx->shape == PART_VB && nsi == 0 && pc_tree->tested_blk[PART_V][0]) {
-        redund_blk_ptr = pc_tree->block_data[PART_V][0];
-    } else if (ctx->shape == PART_VA && nsi == 0 && pc_tree->tested_blk[PART_HA][0]) {
-        redund_blk_ptr = pc_tree->block_data[PART_HA][0];
-    }
-
-    // if no redundant block identified, exit
-    if (!redund_blk_ptr) {
-        return 0;
-    }
-
-    // Copy results
-    move_blk_data_redund(pcs, ctx, redund_blk_ptr, blk_ptr);
-
-    if (ctx->bypass_encdec && ctx->pd_pass == PD_PASS_1) {
-        // If a redundant block is being tested, there must be a search over NSQ shapes and/or depth.
-        // Therefore, we save the recon and coeffs under the blk_ptr, instead of writing directly to
-        // a final buffer.  Once the final partition is selected, the recon/coeff will be copied to
-        // the final buffer in svt_aom_encdec_update.
-
-        // Copy recon
-        const uint8_t bwidth     = blk_geom->bwidth;
-        const uint8_t bheight    = blk_geom->bheight;
-        const uint8_t bwidth_uv  = blk_geom->bwidth_uv;
-        const uint8_t bheight_uv = blk_geom->bheight_uv;
-        uint16_t      sz         = ctx->encoder_bit_depth > SVT_EIGHT_BIT ? sizeof(uint16_t) : sizeof(uint8_t);
-
-        uint32_t dst_stride = blk_ptr->recon_tmp->y_stride;
-        uint32_t src_stride = redund_blk_ptr->recon_tmp->y_stride;
-        for (uint32_t i = 0; i < bheight; i++) {
-            svt_memcpy(blk_ptr->recon_tmp->y_buffer + (i * dst_stride) * sz,
-                       redund_blk_ptr->recon_tmp->y_buffer + (i * src_stride) * sz,
-                       bwidth * sz);
-        }
-
-        dst_stride = blk_ptr->recon_tmp->u_stride;
-        src_stride = redund_blk_ptr->recon_tmp->u_stride;
-        for (uint32_t i = 0; i < bheight_uv; i++) {
-            svt_memcpy(blk_ptr->recon_tmp->u_buffer + (i * dst_stride) * sz,
-                       redund_blk_ptr->recon_tmp->u_buffer + (i * src_stride) * sz,
-                       bwidth_uv * sz);
-        }
-
-        dst_stride = blk_ptr->recon_tmp->v_stride;
-        src_stride = redund_blk_ptr->recon_tmp->v_stride;
-        for (uint32_t i = 0; i < bheight_uv; i++) {
-            svt_memcpy(blk_ptr->recon_tmp->v_buffer + (i * dst_stride) * sz,
-                       redund_blk_ptr->recon_tmp->v_buffer + (i * src_stride) * sz,
-                       bwidth_uv * sz);
-        }
-
-        // Copy coeffs
-        int32_t* dst_ptr = &(((int32_t*)blk_ptr->coeff_tmp->y_buffer)[0]);
-        int32_t* src_ptr = &(((int32_t*)redund_blk_ptr->coeff_tmp->y_buffer)[0]);
-        svt_memcpy(dst_ptr, src_ptr, bheight * bwidth * sizeof(int32_t));
-
-        dst_ptr = &(((int32_t*)blk_ptr->coeff_tmp->u_buffer)[0]);
-        src_ptr = &(((int32_t*)redund_blk_ptr->coeff_tmp->u_buffer)[0]);
-        svt_memcpy(dst_ptr, src_ptr, bheight_uv * bwidth_uv * sizeof(int32_t));
-
-        dst_ptr = &(((int32_t*)blk_ptr->coeff_tmp->v_buffer)[0]);
-        src_ptr = &(((int32_t*)redund_blk_ptr->coeff_tmp->v_buffer)[0]);
-        svt_memcpy(dst_ptr, src_ptr, bheight_uv * bwidth_uv * sizeof(int32_t));
-    }
-    return 1;
-}
-#endif
-
 static bool get_skip_processing_nsq_block(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                           const PC_TREE* const pc_tree) {
     int skip_processing_block = false;
     UNUSED(pcs);
-    if (update_skip_nsq_based_on_sq_txs(ctx, pc_tree)) {
-        return true;
-    }
-    if (update_skip_nsq_based_on_sq_recon_dist(ctx, pc_tree)) {
-        return true;
-    }
     if (update_skip_nsq_shapes(ctx, pc_tree)) {
         return true;
     }
@@ -6706,10 +6153,6 @@ static bool test_split_partition(SequenceControlSet* scs, PictureControlSet* pcs
                                                            pc_tree->left_part_ctx,
                                                            pc_tree->above_part_ctx);
 
-    // If not using accurate partition rate, bias against splitting by increasing the rate of SPLIT partition
-    if (!pcs->ppcs->use_accurate_part_ctx) {
-        above_split_rate *= 2;
-    }
     int64_t split_cost = RDCOST(full_lambda, above_split_rate, 0);
 
     bool      last_quad_valid = true;
@@ -6869,16 +6312,9 @@ static bool test_depth(SequenceControlSet* scs, PictureControlSet* pcs, ModeDeci
                     mi_col);
             }
 
-#if SHUT_REDUND_BLK
             // encode the current block
             // TODO: Add check for redundant blocks, then copy the data from redundant blk
             md_encode_block(pcs, ctx, pc_tree, input_pic);
-#else
-            // encode the current block (unless it's redundant, then copy the data from redundant blk)
-            if (!ctx->redundant_blk || !update_redundant(pcs, ctx, pc_tree, nsi)) {
-                md_encode_block(pcs, ctx, pc_tree, input_pic);
-            }
-#endif
 
             pc_tree->tested_blk[shape][nsi] = true;
 

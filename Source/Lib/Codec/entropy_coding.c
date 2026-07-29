@@ -3851,12 +3851,12 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCK* x, EntropyCodingContext*
     const int hbs_h = mi_size_high[bsize] / 2;
     const int ebs_w = mi_size_wide[bsize] / 8;
     const int ebs_h = mi_size_high[bsize] / 8;
-    assert(ptree);
 
     if (mi_row >= mi_params->mi_rows || mi_col >= mi_params->mi_cols) {
         //av2_mark_block_as_pseudo_coded(xd, mi_row, mi_col, bsize, cm->sb_size);
         return;
     }
+    assert(ptree);
     PARTITION_TYPE partition = ptree->partition;
     BLOCK_SIZE     subsize   = get_partition_subsize(bsize, partition);
     // special treatment for bru boundary inactive SBs

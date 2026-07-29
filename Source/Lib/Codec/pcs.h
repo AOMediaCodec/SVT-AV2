@@ -1019,7 +1019,6 @@ typedef struct PictureParentControlSet {
     struct PictureParentControlSet* gf_group[MAX_TPL_GROUP_SIZE];
     StatStruct                      stat_struct;
     CyclicRefresh                   cyclic_refresh;
-    bool                            use_accurate_part_ctx;
     uint16_t                        max_can_count;
     uint8_t                         enable_me_8x8;
     uint8_t                         enable_me_16x16;

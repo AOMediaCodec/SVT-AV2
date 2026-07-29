@@ -591,42 +591,6 @@ static int8_t allow_refinement_flag[BIPRED_3x3_REFINMENT_POSITIONS] = {1, 0, 1, 
 static int8_t bipred_3x3_x_pos[BIPRED_3x3_REFINMENT_POSITIONS]      = {-1, -1, 0, 1, 1, 1, 0, -1};
 static int8_t bipred_3x3_y_pos[BIPRED_3x3_REFINMENT_POSITIONS]      = {0, 1, 1, 1, 0, -1, -1, -1};
 
-static INLINE uint8_t is_dc_only_safe(PictureControlSet* pcs, ModeDecisionContext* ctx) {
-    // Early exit if pruning not enabled, SB-128, NSQ, or 4x4 (no variance available)
-    if (!ctx->intra_ctrls.prune_using_edge_info || pcs->scs->super_block_size == 128 || ctx->shape != PART_N ||
-        ctx->blk_geom->sq_size == 4) {
-        return 0;
-    }
-
-    // Block variance lookup
-    int            blk_idx;
-    int            sub_idx[4];
-    const Position blk_org = {.x = ctx->blk_org_x - ctx->sb_origin_x, .y = ctx->blk_org_y - ctx->sb_origin_y};
-    svt_aom_get_blk_var_map(ctx->blk_geom->sq_size, blk_org.x, blk_org.y, &blk_idx, sub_idx);
-
-    uint16_t* sb_var  = pcs->ppcs->variance[ctx->sb_index];
-    uint32_t  blk_var = sb_var[blk_idx];
-
-    // For 8x8, we do not have 4x4 sub-variance, skip spread check
-    if (ctx->blk_geom->sq_size == 8) {
-        return (blk_var < 2000);
-    }
-
-    // For 16x16 and above, compute spread from sub-blocks
-    uint32_t min_var = UINT32_MAX;
-    uint32_t max_var = 0;
-
-    for (int i = 0; i < 4; i++) {
-        uint32_t v = sb_var[sub_idx[i]];
-        min_var    = MIN(min_var, v);
-        max_var    = MAX(max_var, v);
-    }
-
-    uint32_t spread_var = max_var - min_var;
-
-    return (blk_var < 2000 && spread_var < 4000);
-}
-
 // Determines if inter MVP compound modes should be skipped based on info from neighbouring blocks/ref frame types.
 static bool skip_compound_on_ref_types(ModeDecisionContext* ctx, MvReferenceFrame rf[2]) {
     if (!ctx->inter_comp_ctrls.skip_on_ref_info) {
@@ -3046,7 +3010,7 @@ SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContex
     //----------------------
     // Intra
     if (ctx->intra_ctrls.enable_intra) {
-        uint8_t dc_cand_only_flag = ctx->intra_ctrls.intra_mode_end == SV1_DC_PRED || is_dc_only_safe(pcs, ctx);
+        uint8_t dc_cand_only_flag = ctx->intra_ctrls.intra_mode_end == SV1_DC_PRED;
         if (ctx->cand_reduction_ctrls.cand_elimination_ctrls.enabled) {
             eliminate_candidate_based_on_pme_me_results(ctx, &dc_cand_only_flag);
         }
@@ -3057,10 +3021,6 @@ SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContex
             inject_intra_candidates(pcs, ctx, dc_cand_only_flag, &cand_total_cnt);
         }
 #if !INTRA_DC_ONLY
-        if (ctx->filter_intra_ctrls.enabled && svt_aom_filter_intra_allowed_bsize(ctx->blk_geom->bsize)) {
-            inject_filter_intra_candidates(pcs, ctx, &cand_total_cnt);
-        }
-
         bool eval_intrabc = true;
 
         if (svt_av2_allow_palette(ctx->md_palette_level, ctx->blk_geom->bsize)) {

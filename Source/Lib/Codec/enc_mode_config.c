@@ -3337,33 +3337,6 @@ static void set_rdoq_controls(ModeDecisionContext* ctx, uint8_t rdoq_level) {
     }
 }
 
-static void set_sq_txs_ctrls(ModeDecisionContext* ctx, uint8_t psq_txs_lvl) {
-    NsqPsqTxsCtrls* nsq_psq_txs_ctrls = &ctx->nsq_psq_txs_ctrls;
-    switch (psq_txs_lvl) {
-    case 0:
-        nsq_psq_txs_ctrls->enabled = 0;
-        break;
-    case 1:
-        nsq_psq_txs_ctrls->enabled     = 1;
-        nsq_psq_txs_ctrls->hv_to_sq_th = 1000;
-        nsq_psq_txs_ctrls->h_to_v_th   = 100;
-        break;
-    case 2:
-        nsq_psq_txs_ctrls->enabled     = 1;
-        nsq_psq_txs_ctrls->hv_to_sq_th = 250;
-        nsq_psq_txs_ctrls->h_to_v_th   = 25;
-        break;
-    case 3:
-        nsq_psq_txs_ctrls->enabled     = 1;
-        nsq_psq_txs_ctrls->hv_to_sq_th = 150;
-        nsq_psq_txs_ctrls->h_to_v_th   = 15;
-        break;
-    default:
-        assert(0);
-        break;
-    }
-}
-
 void svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level) {
     TxtControls* txt_ctrls = &ctx->txt_ctrls;
 
@@ -4429,13 +4402,11 @@ static void set_nsq_search_ctrls(PictureControlSet* pcs, ModeDecisionContext* ct
     case 0:
         nsq_search_ctrls->enabled                   = 0;
         nsq_search_ctrls->sq_weight                 = (uint32_t)~0;
-        nsq_search_ctrls->max_part0_to_part1_dev    = 0;
         nsq_search_ctrls->nsq_split_cost_th         = 0;
         nsq_search_ctrls->lower_depth_split_cost_th = 0;
         nsq_search_ctrls->H_vs_V_split_rate_th      = 0;
         nsq_search_ctrls->non_HV_split_rate_th      = 0;
         nsq_search_ctrls->rate_th_offset_lte16      = 0;
-        nsq_search_ctrls->psq_txs_lvl               = 0;
         nsq_search_ctrls->component_multiple_th     = 0;
         nsq_search_ctrls->hv_weight                 = (uint32_t)~0;
         break;
@@ -4443,13 +4414,11 @@ static void set_nsq_search_ctrls(PictureControlSet* pcs, ModeDecisionContext* ct
     case 1:
         nsq_search_ctrls->enabled                   = 1;
         nsq_search_ctrls->sq_weight                 = 105;
-        nsq_search_ctrls->max_part0_to_part1_dev    = 0;
         nsq_search_ctrls->nsq_split_cost_th         = 0;
         nsq_search_ctrls->lower_depth_split_cost_th = 0;
         nsq_search_ctrls->H_vs_V_split_rate_th      = 0;
         nsq_search_ctrls->non_HV_split_rate_th      = 0;
         nsq_search_ctrls->rate_th_offset_lte16      = 0;
-        nsq_search_ctrls->psq_txs_lvl               = 0;
         nsq_search_ctrls->component_multiple_th     = 0;
         nsq_search_ctrls->hv_weight                 = 115;
         break;
@@ -4457,13 +4426,11 @@ static void set_nsq_search_ctrls(PictureControlSet* pcs, ModeDecisionContext* ct
     case 2:
         nsq_search_ctrls->enabled                   = 1;
         nsq_search_ctrls->sq_weight                 = 105;
-        nsq_search_ctrls->max_part0_to_part1_dev    = 0;
         nsq_search_ctrls->nsq_split_cost_th         = 150;
         nsq_search_ctrls->lower_depth_split_cost_th = 3;
         nsq_search_ctrls->H_vs_V_split_rate_th      = 0;
         nsq_search_ctrls->non_HV_split_rate_th      = 0;
         nsq_search_ctrls->rate_th_offset_lte16      = 10;
-        nsq_search_ctrls->psq_txs_lvl               = 0;
         nsq_search_ctrls->component_multiple_th     = 0;
         nsq_search_ctrls->hv_weight                 = 115;
         break;
@@ -4471,13 +4438,11 @@ static void set_nsq_search_ctrls(PictureControlSet* pcs, ModeDecisionContext* ct
     case 3:
         nsq_search_ctrls->enabled                   = 1;
         nsq_search_ctrls->sq_weight                 = 105;
-        nsq_search_ctrls->max_part0_to_part1_dev    = 0;
         nsq_search_ctrls->nsq_split_cost_th         = 100;
         nsq_search_ctrls->lower_depth_split_cost_th = 3;
         nsq_search_ctrls->H_vs_V_split_rate_th      = 0;
         nsq_search_ctrls->non_HV_split_rate_th      = 0;
         nsq_search_ctrls->rate_th_offset_lte16      = 10;
-        nsq_search_ctrls->psq_txs_lvl               = 0;
         nsq_search_ctrls->component_multiple_th     = 0;
         nsq_search_ctrls->hv_weight                 = 115;
         break;
@@ -4485,13 +4450,11 @@ static void set_nsq_search_ctrls(PictureControlSet* pcs, ModeDecisionContext* ct
     case 4:
         nsq_search_ctrls->enabled                   = 1;
         nsq_search_ctrls->sq_weight                 = 100;
-        nsq_search_ctrls->max_part0_to_part1_dev    = 0;
         nsq_search_ctrls->nsq_split_cost_th         = 100;
         nsq_search_ctrls->lower_depth_split_cost_th = 3;
         nsq_search_ctrls->H_vs_V_split_rate_th      = 0;
         nsq_search_ctrls->non_HV_split_rate_th      = 0;
         nsq_search_ctrls->rate_th_offset_lte16      = 10;
-        nsq_search_ctrls->psq_txs_lvl               = 0;
         nsq_search_ctrls->component_multiple_th     = 80;
         nsq_search_ctrls->hv_weight                 = 115;
         break;
@@ -4499,26 +4462,22 @@ static void set_nsq_search_ctrls(PictureControlSet* pcs, ModeDecisionContext* ct
     case 5:
         nsq_search_ctrls->enabled                   = 1;
         nsq_search_ctrls->sq_weight                 = 100;
-        nsq_search_ctrls->max_part0_to_part1_dev    = 0;
         nsq_search_ctrls->nsq_split_cost_th         = 100;
         nsq_search_ctrls->lower_depth_split_cost_th = 5;
         nsq_search_ctrls->H_vs_V_split_rate_th      = 0;
         nsq_search_ctrls->non_HV_split_rate_th      = 0;
         nsq_search_ctrls->rate_th_offset_lte16      = 10;
-        nsq_search_ctrls->psq_txs_lvl               = 0;
         nsq_search_ctrls->component_multiple_th     = 80;
         nsq_search_ctrls->hv_weight                 = 110;
         break;
     case 6:
         nsq_search_ctrls->enabled                   = 1;
         nsq_search_ctrls->sq_weight                 = 100;
-        nsq_search_ctrls->max_part0_to_part1_dev    = 0;
         nsq_search_ctrls->nsq_split_cost_th         = 100;
         nsq_search_ctrls->lower_depth_split_cost_th = 5;
         nsq_search_ctrls->H_vs_V_split_rate_th      = 0;
         nsq_search_ctrls->non_HV_split_rate_th      = 0;
         nsq_search_ctrls->rate_th_offset_lte16      = 10;
-        nsq_search_ctrls->psq_txs_lvl               = 0;
         nsq_search_ctrls->component_multiple_th     = 80;
         nsq_search_ctrls->hv_weight                 = 100;
         break;
@@ -4526,169 +4485,143 @@ static void set_nsq_search_ctrls(PictureControlSet* pcs, ModeDecisionContext* ct
     case 7:
         nsq_search_ctrls->enabled                   = 1;
         nsq_search_ctrls->sq_weight                 = 95;
-        nsq_search_ctrls->max_part0_to_part1_dev    = 0;
         nsq_search_ctrls->nsq_split_cost_th         = 80;
         nsq_search_ctrls->lower_depth_split_cost_th = 5;
         nsq_search_ctrls->H_vs_V_split_rate_th      = 0;
         nsq_search_ctrls->non_HV_split_rate_th      = 0;
         nsq_search_ctrls->rate_th_offset_lte16      = 10;
-        nsq_search_ctrls->psq_txs_lvl               = 0;
         nsq_search_ctrls->component_multiple_th     = 80;
         nsq_search_ctrls->hv_weight                 = 100;
         break;
     case 8:
         nsq_search_ctrls->enabled                   = 1;
         nsq_search_ctrls->sq_weight                 = 95;
-        nsq_search_ctrls->max_part0_to_part1_dev    = 0;
         nsq_search_ctrls->nsq_split_cost_th         = 80;
         nsq_search_ctrls->lower_depth_split_cost_th = 5;
         nsq_search_ctrls->H_vs_V_split_rate_th      = 30;
         nsq_search_ctrls->non_HV_split_rate_th      = 20;
         nsq_search_ctrls->rate_th_offset_lte16      = 10;
-        nsq_search_ctrls->psq_txs_lvl               = 0;
         nsq_search_ctrls->component_multiple_th     = 80;
         nsq_search_ctrls->hv_weight                 = 100;
         break;
     case 9:
         nsq_search_ctrls->enabled                   = 1;
         nsq_search_ctrls->sq_weight                 = 95;
-        nsq_search_ctrls->max_part0_to_part1_dev    = 0;
         nsq_search_ctrls->nsq_split_cost_th         = 80;
         nsq_search_ctrls->lower_depth_split_cost_th = 5;
         nsq_search_ctrls->H_vs_V_split_rate_th      = 40;
         nsq_search_ctrls->non_HV_split_rate_th      = 30;
         nsq_search_ctrls->rate_th_offset_lte16      = 10;
-        nsq_search_ctrls->psq_txs_lvl               = 0;
         nsq_search_ctrls->component_multiple_th     = 60;
         nsq_search_ctrls->hv_weight                 = 100;
         break;
     case 10:
         nsq_search_ctrls->enabled                   = 1;
         nsq_search_ctrls->sq_weight                 = 95;
-        nsq_search_ctrls->max_part0_to_part1_dev    = 0;
         nsq_search_ctrls->nsq_split_cost_th         = 60;
         nsq_search_ctrls->lower_depth_split_cost_th = 10;
         nsq_search_ctrls->H_vs_V_split_rate_th      = 40;
         nsq_search_ctrls->non_HV_split_rate_th      = 30;
         nsq_search_ctrls->rate_th_offset_lte16      = 10;
-        nsq_search_ctrls->psq_txs_lvl               = 0;
         nsq_search_ctrls->component_multiple_th     = 60;
         nsq_search_ctrls->hv_weight                 = 100;
         break;
     case 11:
         nsq_search_ctrls->enabled                   = 1;
         nsq_search_ctrls->sq_weight                 = 95;
-        nsq_search_ctrls->max_part0_to_part1_dev    = 0;
         nsq_search_ctrls->nsq_split_cost_th         = 60;
         nsq_search_ctrls->lower_depth_split_cost_th = 10;
         nsq_search_ctrls->H_vs_V_split_rate_th      = 50;
         nsq_search_ctrls->non_HV_split_rate_th      = 30;
         nsq_search_ctrls->rate_th_offset_lte16      = 10;
-        nsq_search_ctrls->psq_txs_lvl               = 0;
         nsq_search_ctrls->component_multiple_th     = 40;
         nsq_search_ctrls->hv_weight                 = 100;
         break;
     case 12:
         nsq_search_ctrls->enabled                   = 1;
         nsq_search_ctrls->sq_weight                 = 95;
-        nsq_search_ctrls->max_part0_to_part1_dev    = 0;
         nsq_search_ctrls->nsq_split_cost_th         = 60;
         nsq_search_ctrls->lower_depth_split_cost_th = 10;
         nsq_search_ctrls->H_vs_V_split_rate_th      = 50;
         nsq_search_ctrls->non_HV_split_rate_th      = 30;
         nsq_search_ctrls->rate_th_offset_lte16      = 10;
-        nsq_search_ctrls->psq_txs_lvl               = 0;
         nsq_search_ctrls->component_multiple_th     = 20;
         nsq_search_ctrls->hv_weight                 = 100;
         break;
     case 13:
         nsq_search_ctrls->enabled                   = 1;
         nsq_search_ctrls->sq_weight                 = 95;
-        nsq_search_ctrls->max_part0_to_part1_dev    = 0;
         nsq_search_ctrls->nsq_split_cost_th         = 60;
         nsq_search_ctrls->lower_depth_split_cost_th = 10;
         nsq_search_ctrls->H_vs_V_split_rate_th      = 60;
         nsq_search_ctrls->non_HV_split_rate_th      = 40;
         nsq_search_ctrls->rate_th_offset_lte16      = 10;
-        nsq_search_ctrls->psq_txs_lvl               = 0;
         nsq_search_ctrls->component_multiple_th     = 20;
         nsq_search_ctrls->hv_weight                 = 100;
         break;
     case 14:
         nsq_search_ctrls->enabled                   = 1;
         nsq_search_ctrls->sq_weight                 = 95;
-        nsq_search_ctrls->max_part0_to_part1_dev    = 5;
         nsq_search_ctrls->nsq_split_cost_th         = 50;
         nsq_search_ctrls->lower_depth_split_cost_th = 10;
         nsq_search_ctrls->H_vs_V_split_rate_th      = 60;
         nsq_search_ctrls->non_HV_split_rate_th      = 40;
         nsq_search_ctrls->rate_th_offset_lte16      = 10;
-        nsq_search_ctrls->psq_txs_lvl               = 0;
         nsq_search_ctrls->component_multiple_th     = 20;
         nsq_search_ctrls->hv_weight                 = 100;
         break;
     case 15:
         nsq_search_ctrls->enabled                   = 1;
         nsq_search_ctrls->sq_weight                 = 90;
-        nsq_search_ctrls->max_part0_to_part1_dev    = 20;
         nsq_search_ctrls->nsq_split_cost_th         = 40;
         nsq_search_ctrls->lower_depth_split_cost_th = 20;
         nsq_search_ctrls->H_vs_V_split_rate_th      = 60;
         nsq_search_ctrls->non_HV_split_rate_th      = 50;
         nsq_search_ctrls->rate_th_offset_lte16      = 10;
-        nsq_search_ctrls->psq_txs_lvl               = 0;
         nsq_search_ctrls->component_multiple_th     = 15;
         nsq_search_ctrls->hv_weight                 = 75;
         break;
     case 16:
         nsq_search_ctrls->enabled                   = 1;
         nsq_search_ctrls->sq_weight                 = 90;
-        nsq_search_ctrls->max_part0_to_part1_dev    = 50;
         nsq_search_ctrls->nsq_split_cost_th         = 40;
         nsq_search_ctrls->lower_depth_split_cost_th = 20;
         nsq_search_ctrls->H_vs_V_split_rate_th      = 70;
         nsq_search_ctrls->non_HV_split_rate_th      = 60;
         nsq_search_ctrls->rate_th_offset_lte16      = 10;
-        nsq_search_ctrls->psq_txs_lvl               = 0;
         nsq_search_ctrls->component_multiple_th     = 15;
         nsq_search_ctrls->hv_weight                 = 75;
         break;
     case 17:
         nsq_search_ctrls->enabled                   = 1;
         nsq_search_ctrls->sq_weight                 = 90;
-        nsq_search_ctrls->max_part0_to_part1_dev    = 50;
         nsq_search_ctrls->nsq_split_cost_th         = 40;
         nsq_search_ctrls->lower_depth_split_cost_th = 20;
         nsq_search_ctrls->H_vs_V_split_rate_th      = 70;
         nsq_search_ctrls->non_HV_split_rate_th      = 60;
         nsq_search_ctrls->rate_th_offset_lte16      = 15;
-        nsq_search_ctrls->psq_txs_lvl               = 1;
         nsq_search_ctrls->component_multiple_th     = 10;
         nsq_search_ctrls->hv_weight                 = 75;
         break;
     case 18:
         nsq_search_ctrls->enabled                   = 1;
         nsq_search_ctrls->sq_weight                 = 90;
-        nsq_search_ctrls->max_part0_to_part1_dev    = 75;
         nsq_search_ctrls->nsq_split_cost_th         = 40;
         nsq_search_ctrls->lower_depth_split_cost_th = 20;
         nsq_search_ctrls->H_vs_V_split_rate_th      = 80;
         nsq_search_ctrls->non_HV_split_rate_th      = 70;
         nsq_search_ctrls->rate_th_offset_lte16      = 15;
-        nsq_search_ctrls->psq_txs_lvl               = 1;
         nsq_search_ctrls->component_multiple_th     = 5;
         nsq_search_ctrls->hv_weight                 = 75;
         break;
     case 19:
         nsq_search_ctrls->enabled                   = 1;
         nsq_search_ctrls->sq_weight                 = 90;
-        nsq_search_ctrls->max_part0_to_part1_dev    = 80;
         nsq_search_ctrls->nsq_split_cost_th         = 35;
         nsq_search_ctrls->lower_depth_split_cost_th = 20;
         nsq_search_ctrls->H_vs_V_split_rate_th      = 85;
         nsq_search_ctrls->non_HV_split_rate_th      = 70;
         nsq_search_ctrls->rate_th_offset_lte16      = 15;
-        nsq_search_ctrls->psq_txs_lvl               = 1;
         nsq_search_ctrls->component_multiple_th     = 5;
         nsq_search_ctrls->hv_weight                 = 75;
         break;
@@ -4706,12 +4639,6 @@ static void set_nsq_search_ctrls(PictureControlSet* pcs, ModeDecisionContext* ct
                                                                q_weight_denom);
     nsq_search_ctrls->nsq_split_cost_th     = DIVIDE_AND_ROUND(nsq_search_ctrls->nsq_split_cost_th * q_weight,
                                                            q_weight_denom);
-    int max_part0_to_part1_dev_offset       = 5;
-    max_part0_to_part1_dev_offset = DIVIDE_AND_ROUND(max_part0_to_part1_dev_offset * q_weight, q_weight_denom);
-    nsq_search_ctrls->max_part0_to_part1_dev = MAX(
-        (int)((int)nsq_search_ctrls->max_part0_to_part1_dev - max_part0_to_part1_dev_offset), 0);
-
-    set_sq_txs_ctrls(ctx, ctx->nsq_search_ctrls.psq_txs_lvl);
 }
 
 void svt_aom_get_intra_mode_levels_default(EncMode enc_mode, bool is_islice, bool is_base, int transition_present,
@@ -5344,21 +5271,18 @@ static void set_intra_ctrls(PictureControlSet* pcs, ModeDecisionContext* ctx, ui
         ctrls->intra_mode_end        = SV1_DC_PRED;
         ctrls->angular_pred_level    = angular_pred_level[intra_level];
         ctrls->prune_using_best_mode = 0;
-        ctrls->prune_using_edge_info = 0;
         break;
     case 1:
         ctrls->enable_intra          = 1;
         ctrls->intra_mode_end        = SV1_PAETH_PRED;
         ctrls->angular_pred_level    = angular_pred_level[intra_level];
         ctrls->prune_using_best_mode = 0;
-        ctrls->prune_using_edge_info = 0;
         break;
     case 2:
         ctrls->enable_intra          = 1;
         ctrls->intra_mode_end        = SV1_PAETH_PRED;
         ctrls->angular_pred_level    = angular_pred_level[intra_level];
         ctrls->prune_using_best_mode = 0;
-        ctrls->prune_using_edge_info = 0;
         // Only use TPL info if all INTRA modes are tested
         if (ppcs->tpl_ctrls.enable && ppcs->tpl_ctrls.intra_mode_end == SV1_PAETH_PRED) {
             int            sb_ang_intra_count;
@@ -5379,7 +5303,6 @@ static void set_intra_ctrls(PictureControlSet* pcs, ModeDecisionContext* ctx, ui
         ctrls->intra_mode_end        = SV1_PAETH_PRED;
         ctrls->angular_pred_level    = angular_pred_level[intra_level];
         ctrls->prune_using_best_mode = 0;
-        ctrls->prune_using_edge_info = 0;
         // Only use TPL info if all INTRA modes are tested
         if (ppcs->tpl_ctrls.enable && ppcs->tpl_ctrls.intra_mode_end == SV1_PAETH_PRED) {
             int            sb_ang_intra_count;
@@ -5401,7 +5324,6 @@ static void set_intra_ctrls(PictureControlSet* pcs, ModeDecisionContext* ctx, ui
         ctrls->intra_mode_end        = SV1_SMOOTH_H_PRED;
         ctrls->angular_pred_level    = angular_pred_level[intra_level];
         ctrls->prune_using_best_mode = 0;
-        ctrls->prune_using_edge_info = 0;
         // Only use TPL info if all INTRA modes are tested
         if (ppcs->tpl_ctrls.enable && ppcs->tpl_ctrls.intra_mode_end == SV1_PAETH_PRED) {
             int            sb_ang_intra_count;
@@ -5433,7 +5355,6 @@ static void set_intra_ctrls(PictureControlSet* pcs, ModeDecisionContext* ctx, ui
         ctrls->intra_mode_end        = SV1_SMOOTH_PRED;
         ctrls->angular_pred_level    = angular_pred_level[intra_level];
         ctrls->prune_using_best_mode = 0;
-        ctrls->prune_using_edge_info = 0;
         // There is no check that all TPL modes are checked, so should only use info about
         // general intra modes, not the specific intra mode selected or whether it's angular
         if (ppcs->tpl_ctrls.enable) {
@@ -5456,28 +5377,24 @@ static void set_intra_ctrls(PictureControlSet* pcs, ModeDecisionContext* ctx, ui
         ctrls->intra_mode_end        = SV1_SMOOTH_PRED;
         ctrls->angular_pred_level    = angular_pred_level[intra_level];
         ctrls->prune_using_best_mode = 0;
-        ctrls->prune_using_edge_info = 0;
         break;
     case 7:
         ctrls->enable_intra          = 1;
         ctrls->intra_mode_end        = SV1_SMOOTH_PRED;
         ctrls->angular_pred_level    = angular_pred_level[intra_level];
         ctrls->prune_using_best_mode = 1;
-        ctrls->prune_using_edge_info = 0;
         break;
     case 8:
         ctrls->enable_intra          = 1;
         ctrls->intra_mode_end        = SV1_SMOOTH_PRED;
         ctrls->angular_pred_level    = angular_pred_level[intra_level];
         ctrls->prune_using_best_mode = 1;
-        ctrls->prune_using_edge_info = 1;
         break;
     case MAX_INTRA_LEVEL - 1:
         ctrls->enable_intra          = 1;
         ctrls->intra_mode_end        = SV1_DC_PRED;
         ctrls->angular_pred_level    = angular_pred_level[intra_level];
         ctrls->prune_using_best_mode = 0;
-        ctrls->prune_using_edge_info = 0;
         break;
     default:
         assert(0);
@@ -6528,16 +6445,18 @@ uint8_t get_inter_compound_level(EncMode enc_mode) {
     return comp_level;
 }
 
+/* Inter-intra compound is disabled: MD never actually generates a candidate with
+ * is_interintra_used=1 (the injection code path for it does not exist), so the AV2-side
+ * inter-intra prediction/signaling path (which is unsupported/unverified) is never exercised
+ * either way. Forcing this to 0 avoids wasted precompute work (svt_aom_precompute_intra_pred_for_inter_intra)
+ * and the corresponding buffer allocation (ctx->intrapred_buf), and keeps
+ * scs->seq_header.enable_interintra_compound honest (not advertising a tool that is never used).
+ * Verified bitstream-neutral vs. leaving it enabled.
+ */
 uint8_t svt_aom_get_inter_intra_level(EncMode enc_mode, uint8_t transition_present) {
-    uint8_t inter_intra_level = 0;
-    if (enc_mode <= ENC_M1) {
-        inter_intra_level = 2;
-    } else if (enc_mode <= ENC_M8) {
-        inter_intra_level = transition_present ? 2 : 0;
-    } else {
-        inter_intra_level = 0;
-    }
-    return inter_intra_level;
+    UNUSED(enc_mode);
+    UNUSED(transition_present);
+    return 0;
 }
 
 static void mfmv_controls(PictureControlSet* pcs, uint8_t mfmv_level) {
@@ -6628,12 +6547,6 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
         const uint16_t picture_sb_h = ppcs->picture_sb_height;
         const uint16_t all_sb       = picture_sb_w * picture_sb_h;
         rtime_alloc_ec_ctx_array(pcs, all_sb);
-    }
-
-    if (pcs->enc_mode <= ENC_M8) {
-        pcs->ppcs->use_accurate_part_ctx = true;
-    } else {
-        pcs->ppcs->use_accurate_part_ctx = false;
     }
 
     // In SVT-AV2, allow_high_precision_mv is temporarily retained here to control
@@ -7121,12 +7034,6 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
         rtime_alloc_ec_ctx_array(pcs, all_sb);
     }
 
-    if (pcs->enc_mode <= ENC_M8) {
-        pcs->ppcs->use_accurate_part_ctx = true;
-    } else {
-        pcs->ppcs->use_accurate_part_ctx = false;
-    }
-
     FrameHeader* frm_hdr             = &ppcs->frm_hdr;
     frm_hdr->allow_high_precision_mv = (frm_hdr->quantization_params.base_q_idx < HIGH_PRECISION_MV_QTHRESH_0 ||
                                         (pcs->ref_hp_percentage > HIGH_PRECISION_REF_PERC_TH &&
@@ -7497,12 +7404,6 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
         const uint16_t picture_sb_h = ppcs->picture_sb_height;
         const uint16_t all_sb       = picture_sb_w * picture_sb_h;
         rtime_alloc_ec_ctx_array(pcs, all_sb);
-    }
-
-    if (pcs->enc_mode <= ENC_M6) {
-        pcs->ppcs->use_accurate_part_ctx = true;
-    } else {
-        pcs->ppcs->use_accurate_part_ctx = false;
     }
 
     pcs->wm_level = 0;
