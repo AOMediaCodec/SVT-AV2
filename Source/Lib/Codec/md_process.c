@@ -66,7 +66,6 @@ static void mode_decision_context_dctor(Ptr p) {
     }
     SVT_FREE_ARRAY(obj->av2x);
 
-    SVT_FREE_ARRAY(obj->mds);
     // Free any BlkStruct(s) still allocated in the pc_tree, and the pc_tree nodes themselves
     // (should normally already be freed after each SB's encode_sb call via svt_aom_free_pc_tree,
     // but free defensively here too in case the context is destroyed mid-SB).
@@ -226,29 +225,6 @@ void svt_aom_free_blk_struct(BlkStruct** blk_ptr_ptr) {
 
     SVT_FREE_ARRAY(blk_ptr);
     *blk_ptr_ptr = NULL;
-}
-
-static void setup_mds(MdScan* mds, int index, BlockSize bsize, const int min_sq_size) {
-    mds->bsize = bsize;
-    mds->index = index;
-
-    // If applicable, add split depths
-    const int sq_size = SV1_block_size_wide[bsize];
-    if (sq_size > min_sq_size) {
-        const BlockSize subsize             = SV1_get_partition_subsize(bsize, SV1_PARTITION_SPLIT);
-        const int       sq_subsize          = SV1_block_size_wide[subsize];
-        int             blocks_per_subdepth = (sq_subsize / min_sq_size) * (sq_subsize / min_sq_size);
-        int             blocks_to_skip      = 0;
-
-        for (int i = min_sq_size; i <= sq_subsize; i <<= 1, blocks_per_subdepth >>= 2) {
-            blocks_to_skip += blocks_per_subdepth;
-        }
-
-        for (int i = 0; i < SUB_PARTITIONS_SPLIT; ++i) {
-            mds->split[i] = mds + i * blocks_to_skip + 1;
-            setup_mds(mds->split[i], i, subsize, min_sq_size);
-        }
-    }
 }
 
 /*
@@ -491,22 +467,6 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     SVT_CALLOC(ctx->av2x->tmp_conv_dst, MAX_SB_SIZE * MAX_SB_SIZE, sizeof(uint16_t));
     ctx->av2x->e_mbd.tmp_conv_dst = ctx->av2x->tmp_conv_dst;
 
-    // Alloc mds and pc_tree, which are used to track tested blocks in MD
-    bool    disallow_4x4     = allintra ? svt_aom_get_disallow_4x4_allintra(enc_mode)
-               : rtc_tune               ? svt_aom_get_disallow_4x4_rtc(enc_mode)
-                                        : svt_aom_get_disallow_4x4_default(enc_mode);
-    bool    disallow_8x8     = allintra ? svt_aom_get_disallow_8x8_allintra()
-               : rtc_tune ? svt_aom_get_disallow_8x8_rtc(enc_mode, scs->max_input_luma_width, scs->max_input_luma_height)
-                          : svt_aom_get_disallow_8x8_default();
-    uint8_t min_bsize        = disallow_8x8 ? 16 : disallow_4x4 ? 8 : 4;
-    int     blocks_per_depth = (sb_size / min_bsize) * (sb_size / min_bsize);
-    int     blocks_to_alloc  = 0;
-
-    for (int i = min_bsize; i <= sb_size; i <<= 1, blocks_per_depth >>= 2) {
-        blocks_to_alloc += blocks_per_depth;
-    }
-    SVT_CALLOC_ARRAY(ctx->mds, blocks_to_alloc);
-    setup_mds(ctx->mds, 0, scs->seq_header.sb_size, min_bsize);
     // pc_tree is allocated on the fly, one node at a time (see svt_aom_alloc_pc_tree_node/
     // svt_aom_free_pc_tree); the root is allocated before MD starts for each SB.
     ctx->pc_tree = NULL;

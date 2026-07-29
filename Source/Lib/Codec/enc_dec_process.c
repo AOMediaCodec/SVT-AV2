@@ -1368,105 +1368,12 @@ static void prepare_input_picture(SequenceControlSet* scs, PictureControlSet* pc
 void svt_aom_copy_neighbour_arrays(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t src_idx, uint32_t dst_idx,
                                    const BlockSize bsize, const int mi_row, const int mi_col);
 
-/* Update shapes and tot_shapes with the shapes to be tested at the current d1 depth, based on block
-characteristics and settings.
+/* Derive the min/max SQ block size (in luma samples) that MD is allowed to test for the current
+SB, based on depth-removal/disallow signals. Stored on ctx and consumed directly by
+svt_aom_pick_partition/test_split_partition/test_depth (product_coding_loop.c) to decide which
+depths/shapes to search; computed once per SB since none of the inputs vary within an SB.
 */
-static void set_blocks_to_test(PictureControlSet* pcs, ModeDecisionContext* ctx, MdScan* mds, const int mi_row,
-                               const int mi_col, Part shapes[9], uint8_t* tot_shapes) {
-    const int sq_size  = SV1_block_size_wide[mds->bsize];
-    const int hbs      = SV1_mi_size_wide[mds->bsize] >> 1;
-    const int has_rows = mi_row + hbs < pcs->ppcs->av1_cm->mi_rows;
-    const int has_cols = mi_col + hbs < pcs->ppcs->av1_cm->mi_cols;
-
-    // If block has no valid partitions (i.e. must be SPLIT) exit immediately.
-    // For an incomplete block if SQ shape is not allowed, H or V may still be allowed, but only
-    // if the NSQ geom allows for it.
-    if ((!has_cols && !has_rows) ||
-        ((!has_cols || !has_rows) &&
-         (!ctx->nsq_geom_ctrls.enabled || sq_size <= ctx->nsq_geom_ctrls.min_nsq_block_size))) {
-        *tot_shapes = 0;
-        return;
-    }
-
-    const bool inj_hv_incomp = (!has_cols || !has_rows);
-    uint8_t    shapes_idx    = 0;
-    const Part max_part      = (!ctx->nsq_geom_ctrls.enabled || (sq_size <= ctx->nsq_geom_ctrls.min_nsq_block_size) ||
-                                sq_size == 4 || (ctx->md_disallow_nsq_search && !inj_hv_incomp))
-#if DISALLOW_4X4
-            || (sq_size == 8)
-#endif
-        ? PART_N
-        : (sq_size == 8 || inj_hv_incomp) ? PART_V : PART_S - 1;
-    for (Part part = PART_N; part <= max_part; part++) {
-        if (inj_hv_incomp) {
-            if ((has_cols && part != PART_H) || (has_rows && part != PART_V)) {
-                continue;
-            }
-        }
-#if DISALLOW_4X4
-        if ((part == PART_H4 || part == PART_V4) && sq_size <= 16) {
-            continue;
-        }
-#endif
-        if ((part == PART_H4 || part == PART_V4) && sq_size == 128) {
-            continue;
-        }
-        if (!ctx->nsq_geom_ctrls.allow_HVA_HVB &&
-            (part == PART_HA || part == PART_HB || part == PART_VA || part == PART_VB)) {
-            continue;
-        }
-        if (!ctx->nsq_geom_ctrls.allow_HV4 && (part == PART_H4 || part == PART_V4)) {
-            continue;
-        }
-        shapes[shapes_idx++] = part;
-    }
-    *tot_shapes = shapes_idx;
-}
-
-// Initialize the MD blocks to be tested
-static void init_md_scan(PictureControlSet* pcs, ModeDecisionContext* ctx, MdScan* mds, const int mi_row,
-                         const int mi_col, const int min_sq_size, const int max_sq_size,
-                         const bool use_predetermined_depths) {
-    const int sq_size = SV1_block_size_wide[mds->bsize];
-    if (mi_col >= pcs->ppcs->av1_cm->mi_cols || mi_row >= pcs->ppcs->av1_cm->mi_rows) {
-        mds->split_flag = false;
-        mds->tot_shapes = 0;
-        return;
-    }
-
-    // SQ/NSQ block(s) filter based on the SQ size
-    const bool test_depth = (sq_size < min_sq_size) || (sq_size > max_sq_size) ? 0
-        : use_predetermined_depths                                             ? mds->tot_shapes
-                                                                               : 1;
-
-    if (!use_predetermined_depths) {
-        mds->split_flag = (sq_size > min_sq_size);
-    }
-    if (test_depth) {
-        set_blocks_to_test(pcs, ctx, mds, mi_row, mi_col, mds->shapes, &mds->tot_shapes);
-    } else {
-        mds->tot_shapes = 0;
-    }
-
-    if (mds->split_flag) {
-        const int mi_step = SV1_mi_size_wide[mds->bsize] / 2;
-        for (int i = 0; i < SUB_PARTITIONS_SPLIT; ++i) {
-            const int x_idx = (i & 1) * mi_step;
-            const int y_idx = (i >> 1) * mi_step;
-            init_md_scan(pcs,
-                         ctx,
-                         mds->split[i],
-                         mi_row + y_idx,
-                         mi_col + x_idx,
-                         min_sq_size,
-                         max_sq_size,
-                         use_predetermined_depths);
-        }
-    }
-}
-
-static void set_blocks_to_be_tested(SequenceControlSet* scs, PictureControlSet* pcs, ModeDecisionContext* ctx,
-                                    MdScan* mds, const bool use_predetermined_depths) {
+static void derive_md_depth_bounds(SequenceControlSet* scs, PictureControlSet* pcs, ModeDecisionContext* ctx) {
     int min_sq_size = (ctx->depth_removal_ctrls.enabled && ctx->depth_removal_ctrls.disallow_below_64x64) ? 64
         : (ctx->depth_removal_ctrls.enabled && ctx->depth_removal_ctrls.disallow_below_32x32)             ? 32
         : (ctx->disallow_8x8 || (ctx->depth_removal_ctrls.enabled && ctx->depth_removal_ctrls.disallow_below_16x16))
@@ -1489,15 +1396,8 @@ static void set_blocks_to_be_tested(SequenceControlSet* scs, PictureControlSet* 
 #endif
 
     assert(min_sq_size <= max_sq_size);
-
-    init_md_scan(pcs,
-                 ctx,
-                 mds,
-                 ctx->sb_origin_y >> 2,
-                 ctx->sb_origin_x >> 2,
-                 min_sq_size,
-                 max_sq_size,
-                 use_predetermined_depths);
+    ctx->min_sq_size = (uint8_t)min_sq_size;
+    ctx->max_sq_size = (uint8_t)max_sq_size;
 }
 
 void mdc_init_qp_update(PictureControlSet* pcs);
@@ -1867,7 +1767,7 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                         // is fixed.
                         md_ctx->fixed_partition = md_ctx->pred_depth_only && md_ctx->md_disallow_nsq_search;
 
-                        set_blocks_to_be_tested(scs, pcs, md_ctx, md_ctx->mds, false);
+                        derive_md_depth_bounds(scs, pcs, md_ctx);
                         // Mode Decision - Obtain the final partitioning decision using more accurate info
                         // than previous stages.  Reduce the total number of partitions to 1.
 
@@ -1879,7 +1779,6 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                         svt_aom_pick_partition(scs,
                                                pcs,
                                                ed_ctx->md_ctx,
-                                               md_ctx->mds,
                                                md_ctx->pc_tree,
                                                md_ctx->sb_origin_y >> 2,
                                                md_ctx->sb_origin_x >> 2);
