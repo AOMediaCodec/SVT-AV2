@@ -17,6 +17,7 @@
 #include "av2/common/enums.h"
 #include "config/avm_dsp_rtcd.h"
 #include "config/avm_scale_rtcd.h"
+#include "common_dsp_rtcd.h"
 
 #include "avm/avm_integer.h"
 //#include "avm_ports/system_state.h"
@@ -141,23 +142,23 @@ static void ccso_derive_src_info(AV2_COMMON* cm, MACROBLOCKD* xd, const int plan
                                 y + unit_y, pic_width, pic_height, y_uv_hscale,
                                 y_uv_vscale, qstep, neg_qstep, src_loc,
                                 unit_size_x, unit_size_y, edge_clf);*/
-                    ccso_derive_src_block_c(src_y_unit,
-                                            src_unit_0,
-                                            src_unit_1,
-                                            ccso_stride_ext,
-                                            ccso_stride,
-                                            x + unit_x,
-                                            y + unit_y,
-                                            pic_width,
-                                            pic_height,
-                                            y_uv_hscale,
-                                            y_uv_vscale,
-                                            qstep,
-                                            neg_qstep,
-                                            src_loc,
-                                            unit_size_x,
-                                            unit_size_y,
-                                            edge_clf);
+                    ccso_derive_src_block(src_y_unit,
+                                          src_unit_0,
+                                          src_unit_1,
+                                          ccso_stride_ext,
+                                          ccso_stride,
+                                          x + unit_x,
+                                          y + unit_y,
+                                          pic_width,
+                                          pic_height,
+                                          y_uv_hscale,
+                                          y_uv_vscale,
+                                          qstep,
+                                          neg_qstep,
+                                          src_loc,
+                                          unit_size_x,
+                                          unit_size_y,
+                                          edge_clf);
                 }
                 // progress FPU
                 src_y_unit += (ccso_stride_ext << (unit_log2_y + y_uv_vscale));
@@ -505,59 +506,47 @@ void ccso_try_luma_filter(CcsoCtx* ctx, AV2_COMMON* cm, MACROBLOCKD* xd, const i
             continue;
           }*/
                     if (ccso_bo_only) {
-                        //ccso_filter_block_hbd_with_buf_bo_only(
-                        //    src_y_unit, dst_unit, src_unit0, src_unit1, ccso_stride_ext,
-                        //    dst_stride, ccso_stride, x + unit_x, y + unit_y, pic_width,
-                        //    pic_height, filter_offset, unit_size, unit_size,
-                        //    // y_uv_scale in h and v shall be zero
-                        //    0, 0, max_val, shift_bits, ccso_bo_only);
-                        ccso_filter_block_hbd_with_buf_bo_only_c(src_y_unit,
-                                                                 dst_unit,
-                                                                 src_unit0,
-                                                                 src_unit1,
-                                                                 ccso_stride_ext,
-                                                                 dst_stride,
-                                                                 ccso_stride,
-                                                                 x + unit_x,
-                                                                 y + unit_y,
-                                                                 pic_width,
-                                                                 pic_height,
-                                                                 filter_offset,
-                                                                 unit_size,
-                                                                 unit_size,
-                                                                 // y_uv_scale in h and v shall be zero
-                                                                 0,
-                                                                 0,
-                                                                 max_val,
-                                                                 shift_bits,
-                                                                 ccso_bo_only);
+                        ccso_filter_block_hbd_with_buf_bo_only(src_y_unit,
+                                                               dst_unit,
+                                                               src_unit0,
+                                                               src_unit1,
+                                                               ccso_stride_ext,
+                                                               dst_stride,
+                                                               ccso_stride,
+                                                               x + unit_x,
+                                                               y + unit_y,
+                                                               pic_width,
+                                                               pic_height,
+                                                               filter_offset,
+                                                               unit_size,
+                                                               unit_size,
+                                                               // y_uv_scale in h and v shall be zero
+                                                               0,
+                                                               0,
+                                                               max_val,
+                                                               shift_bits,
+                                                               ccso_bo_only);
                     } else {
-                        //ccso_filter_block_hbd_with_buf(
-                        //    src_y_unit, dst_unit, src_unit0, src_unit1, ccso_stride_ext,
-                        //    dst_stride, ccso_stride, x + unit_x, y + unit_y, pic_width,
-                        //    pic_height, filter_offset, unit_size, unit_size,
-                        //    // y_uv_scale in h and v shall be zero
-                        //    0, 0, max_val, shift_bits, 0);
-                        ccso_filter_block_hbd_with_buf_c(src_y_unit,
-                                                         dst_unit,
-                                                         src_unit0,
-                                                         src_unit1,
-                                                         ccso_stride_ext,
-                                                         dst_stride,
-                                                         ccso_stride,
-                                                         x + unit_x,
-                                                         y + unit_y,
-                                                         pic_width,
-                                                         pic_height,
-                                                         filter_offset,
-                                                         unit_size,
-                                                         unit_size,
-                                                         // y_uv_scale in h and v shall be zero
-                                                         0,
-                                                         0,
-                                                         max_val,
-                                                         shift_bits,
-                                                         0);
+                        ccso_filter_block_hbd_with_buf(src_y_unit,
+                                                       dst_unit,
+                                                       src_unit0,
+                                                       src_unit1,
+                                                       ccso_stride_ext,
+                                                       dst_stride,
+                                                       ccso_stride,
+                                                       x + unit_x,
+                                                       y + unit_y,
+                                                       pic_width,
+                                                       pic_height,
+                                                       filter_offset,
+                                                       unit_size,
+                                                       unit_size,
+                                                       // y_uv_scale in h and v shall be zero
+                                                       0,
+                                                       0,
+                                                       max_val,
+                                                       shift_bits,
+                                                       0);
                     }
                 }
                 dst_unit += (dst_stride << unit_log2);
@@ -627,55 +616,45 @@ static void ccso_try_chroma_filter(CcsoCtx* ctx, AV2_COMMON* cm, MACROBLOCKD* xd
             continue;
           }*/
                     if (ccso_bo_only) {
-                        /*ccso_filter_block_hbd_with_buf_bo_only(
-                src_y_unit, dst_unit, src_unit0, src_unit1, ccso_stride_ext,
-                dst_stride, ccso_stride, x + unit_x, y + unit_y, pic_width,
-                pic_height, filter_offset, unit_size_x, unit_size_y,
-                y_uv_hscale, y_uv_vscale, max_val, shift_bits, ccso_bo_only);*/
-                        ccso_filter_block_hbd_with_buf_bo_only_c(src_y_unit,
-                                                                 dst_unit,
-                                                                 src_unit0,
-                                                                 src_unit1,
-                                                                 ccso_stride_ext,
-                                                                 dst_stride,
-                                                                 ccso_stride,
-                                                                 x + unit_x,
-                                                                 y + unit_y,
-                                                                 pic_width,
-                                                                 pic_height,
-                                                                 filter_offset,
-                                                                 unit_size_x,
-                                                                 unit_size_y,
-                                                                 y_uv_hscale,
-                                                                 y_uv_vscale,
-                                                                 max_val,
-                                                                 shift_bits,
-                                                                 ccso_bo_only);
+                        ccso_filter_block_hbd_with_buf_bo_only(src_y_unit,
+                                                               dst_unit,
+                                                               src_unit0,
+                                                               src_unit1,
+                                                               ccso_stride_ext,
+                                                               dst_stride,
+                                                               ccso_stride,
+                                                               x + unit_x,
+                                                               y + unit_y,
+                                                               pic_width,
+                                                               pic_height,
+                                                               filter_offset,
+                                                               unit_size_x,
+                                                               unit_size_y,
+                                                               y_uv_hscale,
+                                                               y_uv_vscale,
+                                                               max_val,
+                                                               shift_bits,
+                                                               ccso_bo_only);
                     } else {
-                        /*ccso_filter_block_hbd_with_buf(
-                src_y_unit, dst_unit, src_unit0, src_unit1, ccso_stride_ext,
-                dst_stride, ccso_stride, x + unit_x, y + unit_y, pic_width,
-                pic_height, filter_offset, unit_size_x, unit_size_y,
-                y_uv_hscale, y_uv_vscale, max_val, shift_bits, 0);*/
-                        ccso_filter_block_hbd_with_buf_c(src_y_unit,
-                                                         dst_unit,
-                                                         src_unit0,
-                                                         src_unit1,
-                                                         ccso_stride_ext,
-                                                         dst_stride,
-                                                         ccso_stride,
-                                                         x + unit_x,
-                                                         y + unit_y,
-                                                         pic_width,
-                                                         pic_height,
-                                                         filter_offset,
-                                                         unit_size_x,
-                                                         unit_size_y,
-                                                         y_uv_hscale,
-                                                         y_uv_vscale,
-                                                         max_val,
-                                                         shift_bits,
-                                                         0);
+                        ccso_filter_block_hbd_with_buf(src_y_unit,
+                                                       dst_unit,
+                                                       src_unit0,
+                                                       src_unit1,
+                                                       ccso_stride_ext,
+                                                       dst_stride,
+                                                       ccso_stride,
+                                                       x + unit_x,
+                                                       y + unit_y,
+                                                       pic_width,
+                                                       pic_height,
+                                                       filter_offset,
+                                                       unit_size_x,
+                                                       unit_size_y,
+                                                       y_uv_hscale,
+                                                       y_uv_vscale,
+                                                       max_val,
+                                                       shift_bits,
+                                                       0);
                     }
                 }
                 dst_unit += (dst_stride << unit_log2_y);
@@ -764,19 +743,16 @@ static void compute_distortion(const uint16_t* org, const int org_stride, const 
             continue;
           }*/
                     // skip if unit skip
-                    /*sb_ssd += compute_distortion_block(
-              org_unit, org_stride, rec_unit, rec_stride, x + unit_x,
-              y + unit_y, unit_log2_y, unit_log2_x, height, width);*/
-                    sb_ssd += compute_distortion_block_c(org_unit,
-                                                         org_stride,
-                                                         rec_unit,
-                                                         rec_stride,
-                                                         x + unit_x,
-                                                         y + unit_y,
-                                                         unit_log2_y,
-                                                         unit_log2_x,
-                                                         height,
-                                                         width);
+                    sb_ssd += compute_distortion_block(org_unit,
+                                                       org_stride,
+                                                       rec_unit,
+                                                       rec_stride,
+                                                       x + unit_x,
+                                                       y + unit_y,
+                                                       unit_log2_y,
+                                                       unit_log2_x,
+                                                       height,
+                                                       width);
                 }
                 // offset org, rec16 here
                 org_unit += (org_stride << unit_log2_x);
