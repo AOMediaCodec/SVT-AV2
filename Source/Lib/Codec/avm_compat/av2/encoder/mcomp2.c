@@ -4738,92 +4738,94 @@ static const warp_search_config warp_search_info[WARP_SEARCH_METHODS] = {
   },
 };
 //
-//// Refines MV in a small range
-//unsigned int av2_refine_warped_mv(MACROBLOCKD *xd, const AV2_COMMON *const cm,
-//                                  const SUBPEL_MOTION_SEARCH_PARAMS *ms_params,
-//                                  BLOCK_SIZE bsize, const int *pts0,
-//                                  const int *pts_inref0, int total_samples,
-//                                  int8_t ref, WARP_SEARCH_METHOD search_method,
-//                                  int num_iterations) {
-//  MB_MODE_INFO *mbmi = xd->mi[0];
-//
-//  const MV *neighbors = warp_search_info[search_method].neighbors;
-//  const int num_neighbors = warp_search_info[search_method].num_neighbors;
-//  const uint8_t *neighbor_mask = warp_search_info[search_method].neighbor_mask;
-//
-//  MV *best_mv = &mbmi->mv[ref].as_mv;
-//  WarpedMotionParams best_wm_params = mbmi->wm_params[ref];
-//  int best_num_proj_ref = mbmi->num_proj_ref[ref];
-//  unsigned int bestmse;
-//  const SubpelMvLimits *mv_limits = &ms_params->mv_limits;
-//
-//  const int mv_shift =
-//      (MV_PRECISION_ONE_EIGHTH_PEL - ms_params->mv_cost_params.pb_mv_precision);
-//
-//  // Calculate the center position's error
-//  assert(av2_is_subpelmv_in_range(mv_limits, *best_mv));
-//  bestmse = compute_motion_cost(xd, cm, ms_params, bsize, best_mv, 1);
-//
-//  // MV search
-//  int pts[SAMPLES_ARRAY_SIZE], pts_inref[SAMPLES_ARRAY_SIZE];
-//  const int mi_row = xd->mi_row;
-//  const int mi_col = xd->mi_col;
-//
-//  // First iteration always scans all neighbors
-//  uint8_t valid_neighbors = UINT8_MAX;
-//
-//  for (int ite = 0; ite < num_iterations; ++ite) {
-//    int best_idx = -1;
-//
-//    for (int idx = 0; idx < num_neighbors; ++idx) {
-//      if ((valid_neighbors & (1 << idx)) == 0) {
-//        continue;
-//      }
-//
-//      unsigned int thismse;
-//
-//      MV this_mv = { best_mv->row + neighbors[idx].row * (1 << mv_shift),
-//                     best_mv->col + neighbors[idx].col * (1 << mv_shift) };
-//
-//      if (mbmi->use_amvd) {
-//        MV diff_mv = { this_mv.row - ms_params->mv_cost_params.ref_mv->row,
-//                       this_mv.col - ms_params->mv_cost_params.ref_mv->col };
-//        if (!check_mvd_valid_amvd(diff_mv)) continue;
-//      }
-//
-//      if (av2_is_subpelmv_in_range(mv_limits, this_mv)) {
-//        memcpy(pts, pts0, total_samples * 2 * sizeof(*pts0));
-//        memcpy(pts_inref, pts_inref0, total_samples * 2 * sizeof(*pts_inref0));
-//        if (total_samples > 1) mbmi->num_proj_ref[ref] = total_samples;
-//
-//        av2_find_projection(
-//            mbmi->num_proj_ref[ref], pts, pts_inref, bsize, this_mv,
-//            &mbmi->wm_params[ref], mi_row, mi_col,
-//            get_ref_scale_factors((AV2_COMMON *const)cm, mbmi->ref_frame[ref]));
-//        thismse = compute_motion_cost(xd, cm, ms_params, bsize, &this_mv, 1);
-//
-//        if (thismse < bestmse) {
-//          best_idx = idx;
-//          best_wm_params = mbmi->wm_params[ref];
-//          best_num_proj_ref = mbmi->num_proj_ref[ref];
-//          bestmse = thismse;
-//        }
-//      }
-//    }
-//
-//    if (best_idx == -1) break;
-//
-//    if (best_idx >= 0) {
-//      best_mv->row += neighbors[best_idx].row * (1 << mv_shift);
-//      best_mv->col += neighbors[best_idx].col * (1 << mv_shift);
-//      valid_neighbors = neighbor_mask[best_idx];
-//    }
-//  }
-//
-//  mbmi->wm_params[ref] = best_wm_params;
-//  mbmi->num_proj_ref[ref] = best_num_proj_ref;
-//  return bestmse;
-//}
+// Refines MV in a small range
+unsigned int av2_refine_warped_mv(MACROBLOCKD *xd, const AV2_COMMON *const cm,
+                                  const SUBPEL_MOTION_SEARCH_PARAMS *ms_params,
+                                  BLOCK_SIZE bsize, const int *pts0,
+                                  const int *pts_inref0, int total_samples,
+                                  int8_t ref, WARP_SEARCH_METHOD search_method,
+                                  int num_iterations) {
+  MB_MODE_INFO *mbmi = xd->mi[0];
+
+  const struct scale_factors *sf = NULL;
+      //get_ref_scale_factors((AV2_COMMON *const)cm, mbmi->ref_frame[ref]);
+
+  const MV *neighbors = warp_search_info[search_method].neighbors;
+  const int num_neighbors = warp_search_info[search_method].num_neighbors;
+  const uint8_t *neighbor_mask = warp_search_info[search_method].neighbor_mask;
+
+  MV *best_mv = &mbmi->mv[ref].as_mv;
+  WarpedMotionParams best_wm_params = mbmi->wm_params[ref];
+  int best_num_proj_ref = mbmi->num_proj_ref[ref];
+  unsigned int bestmse;
+  const SubpelMvLimits *mv_limits = &ms_params->mv_limits;
+
+  const int mv_shift =
+      (MV_PRECISION_ONE_EIGHTH_PEL - ms_params->mv_cost_params.pb_mv_precision);
+
+  // Calculate the center position's error
+  assert(av2_is_subpelmv_in_range(mv_limits, *best_mv));
+  bestmse = compute_motion_cost(xd, cm, ms_params, bsize, best_mv, 1);
+
+  // MV search
+  int pts[SAMPLES_ARRAY_SIZE], pts_inref[SAMPLES_ARRAY_SIZE];
+  const int mi_row = xd->mi_row;
+  const int mi_col = xd->mi_col;
+
+  // First iteration always scans all neighbors
+  uint8_t valid_neighbors = UINT8_MAX;
+
+  for (int ite = 0; ite < num_iterations; ++ite) {
+    int best_idx = -1;
+
+    for (int idx = 0; idx < num_neighbors; ++idx) {
+      if ((valid_neighbors & (1 << idx)) == 0) {
+        continue;
+      }
+
+      unsigned int thismse;
+
+      MV this_mv = { best_mv->row + neighbors[idx].row * (1 << mv_shift),
+                     best_mv->col + neighbors[idx].col * (1 << mv_shift) };
+
+      if (mbmi->use_amvd) {
+        MV diff_mv = { this_mv.row - ms_params->mv_cost_params.ref_mv->row,
+                       this_mv.col - ms_params->mv_cost_params.ref_mv->col };
+        if (!check_mvd_valid_amvd(diff_mv)) continue;
+      }
+
+      if (av2_is_subpelmv_in_range(mv_limits, this_mv)) {
+        memcpy(pts, pts0, total_samples * 2 * sizeof(*pts0));
+        memcpy(pts_inref, pts_inref0, total_samples * 2 * sizeof(*pts_inref0));
+        if (total_samples > 1) mbmi->num_proj_ref[ref] = total_samples;
+
+        av2_find_projection(
+            mbmi->num_proj_ref[ref], pts, pts_inref, bsize, this_mv,
+            &mbmi->wm_params[ref], mi_row, mi_col, sf);
+        thismse = compute_motion_cost(xd, cm, ms_params, bsize, &this_mv, 1);
+
+        if (thismse < bestmse) {
+          best_idx = idx;
+          best_wm_params = mbmi->wm_params[ref];
+          best_num_proj_ref = mbmi->num_proj_ref[ref];
+          bestmse = thismse;
+        }
+      }
+    }
+
+    if (best_idx == -1) break;
+
+    if (best_idx >= 0) {
+      best_mv->row += neighbors[best_idx].row * (1 << mv_shift);
+      best_mv->col += neighbors[best_idx].col * (1 << mv_shift);
+      valid_neighbors = neighbor_mask[best_idx];
+    }
+  }
+
+  mbmi->wm_params[ref] = best_wm_params;
+  mbmi->num_proj_ref[ref] = best_num_proj_ref;
+  return bestmse;
+}
 //
 //// This function check if the MV adjust is required  for MVD sign derivation
 //uint8_t need_mv_adjustment(MACROBLOCKD *xd, const AV2_COMMON *const cm,

@@ -564,12 +564,12 @@ extern fractional_mv_step_fp av2_return_min_sub_pixel_mv;
 //void update_warp_stats_buffer(const warp_mode_info *const this_warp_stats,
 //                              warp_mode_info_array *warp_stats);
 //
-//unsigned int av2_refine_warped_mv(MACROBLOCKD *xd, const AV2_COMMON *const cm,
-//                                  const SUBPEL_MOTION_SEARCH_PARAMS *ms_params,
-//                                  BLOCK_SIZE bsize, const int *pts0,
-//                                  const int *pts_inref0, int total_samples,
-//                                  int8_t ref, WARP_SEARCH_METHOD search_method,
-//                                  int num_iterations);
+unsigned int av2_refine_warped_mv(MACROBLOCKD *xd, const AV2_COMMON *const cm,
+                                  const SUBPEL_MOTION_SEARCH_PARAMS *ms_params,
+                                  BLOCK_SIZE bsize, const int *pts0,
+                                  const int *pts_inref0, int total_samples,
+                                  int8_t ref, WARP_SEARCH_METHOD search_method,
+                                  int num_iterations);
 //uint8_t need_mv_adjustment(MACROBLOCKD *xd, const AV2_COMMON *const cm,
 //                           MACROBLOCK *const x, MB_MODE_INFO *mbmi,
 //                           BLOCK_SIZE bsize, MV *mv_diffs, MV *ref_mvs,

@@ -1814,13 +1814,26 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
                 if (cand->mbmi.num_proj_ref[0] == 0) { //CHKN to check
                     continue;
                 }
+                const int total_samples0   = cand->mbmi.num_proj_ref[0];
                 cand->mbmi.num_proj_ref[1] = 0;
 
                 cand->mbmi.wm_params[0].wmtype  = DEFAULT_WMTYPE;
                 cand->mbmi.wm_params[1].wmtype  = DEFAULT_WMTYPE;
                 cand->mbmi.wm_params[0].invalid = 1;
                 cand->mbmi.wm_params[1].invalid = 1;
-                MV mv0                          = cand->mbmi.mv[0].as_mv;
+
+                int_mv mvref = xd->ref_mv_stack[cand->mbmi.ref_frame[0]][cand->mbmi.ref_mv_idx[0]].this_mv;
+                cand->av2_pred_mv[0].as_mv = mvref.as_mv;
+
+                cand->mbmi.max_mv_precision = pcs->ppcs->av2_cm->features.fr_mv_precision;
+                cand->mbmi.pb_mv_precision  = pcs->ppcs->av2_cm->features.fr_mv_precision;
+                set_precision_set(NULL, NULL, &cand->mbmi, NOT_USED_VALUE, NULL);
+                set_most_probable_mv_precision(NULL, &cand->mbmi, NOT_USED_VALUE);
+                make_mv_precision_compliant(&cand->mbmi, mvref, 0);
+
+                // make_mv_precision_compliant may shift mv[0], and the refinement below
+                // evaluates wm_params[0] at mv[0], so project from the compliant MV.
+                MV mv0 = cand->mbmi.mv[0].as_mv;
 
                 const struct scale_factors* sf[2];
                 sf[0] = 0; //get_ref_scale_factors(cm, cand->mbmi.ref_frame[0]);
@@ -1839,18 +1852,31 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
                     cand->mbmi.wm_params[0].invalid = 0;
                 }
 
+                if (!cand->mbmi.wm_params[0].invalid &&
+                    cand->mbmi.pb_mv_precision >= MV_PRECISION_ONE_PEL) {
+                    SUBPEL_MOTION_SEARCH_PARAMS ms_params = {0};
+                    struct buf_2d               src_struct;
+                    if (svt2_setup_warp_ms_params(
+                            pcs, ctx, cand, &mvref.as_mv, bsize, &ms_params, &src_struct, NULL) &&
+                        av2_is_subpelmv_in_range(&ms_params.mv_limits, cand->mbmi.mv[0].as_mv)) {
+                        // Refine MV in a small range.
+                        av2_refine_warped_mv(xd,
+                                             cm,
+                                             &ms_params,
+                                             bsize,
+                                             pts0,
+                                             pts_inref0,
+                                             total_samples0,
+                                             0,
+                                             WARP_SEARCH_SQUARE,
+                                             WARP_SEARCH_ITERS);
+                        cand->block_mi.mv[0].as_int = cand->mbmi.mv[0].as_int;
+                    }
+                }
+
                 if (!cand->mbmi.wm_params[0].invalid) {
                     assign_warpmv(cm, xd->submi, bsize, &cand->mbmi.wm_params[0], mi_row, mi_col, 0);
                 }
-
-                int_mv mvref = xd->ref_mv_stack[cand->mbmi.ref_frame[0]][cand->mbmi.ref_mv_idx[0]].this_mv;
-                cand->av2_pred_mv[0].as_mv = mvref.as_mv;
-
-                cand->mbmi.max_mv_precision = pcs->ppcs->av2_cm->features.fr_mv_precision;
-                cand->mbmi.pb_mv_precision  = pcs->ppcs->av2_cm->features.fr_mv_precision;
-                set_precision_set(NULL, NULL, &cand->mbmi, NOT_USED_VALUE, NULL);
-                set_most_probable_mv_precision(NULL, &cand->mbmi, NOT_USED_VALUE);
-                make_mv_precision_compliant(&cand->mbmi, mvref, 0);
                 INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
             }
         }
