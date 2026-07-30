@@ -5635,7 +5635,6 @@ static void set_depth_early_exit_ctrls(ModeDecisionContext* ctx, uint8_t early_e
 void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionContext* ctx) {
     EncMode                  enc_mode             = pcs->enc_mode;
     PictureParentControlSet* ppcs                 = pcs->ppcs;
-    const uint8_t            sc_class1            = ppcs->sc_class1;
 
     uint32_t                 me_8x8_cost_variance = (uint32_t)~0;
     uint32_t                 me_64x64_distortion  = (uint32_t)~0;
@@ -5664,7 +5663,7 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
 
     set_cfl_ctrls(ctx, pcs->cfl_level);
     // Update nsq settings based on the sb_class
-    ctx->md_disallow_nsq_search = !ctx->nsq_geom_ctrls.enabled || !ctx->nsq_search_ctrls.enabled;
+    ctx->md_disallow_nsq_search          = !ctx->nsq_geom_ctrls.enabled || !ctx->nsq_search_ctrls.enabled;
     ctx->global_mv_injection             = ppcs->gm_ctrls.enabled;
     ctx->new_nearest_injection           = 1;
     ctx->new_nearest_near_comb_injection = pcs->new_nearest_near_comb_injection;
@@ -5779,7 +5778,7 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
 
     set_cfl_ctrls(ctx, pcs->cfl_level);
     // Update nsq settings based on the sb_class
-    ctx->md_disallow_nsq_search = !ctx->nsq_geom_ctrls.enabled || !ctx->nsq_search_ctrls.enabled;
+    ctx->md_disallow_nsq_search          = !ctx->nsq_geom_ctrls.enabled || !ctx->nsq_search_ctrls.enabled;
     ctx->global_mv_injection             = ppcs->gm_ctrls.enabled;
     ctx->new_nearest_injection           = 1;
     ctx->new_nearest_near_comb_injection = pcs->new_nearest_near_comb_injection;

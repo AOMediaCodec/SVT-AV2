@@ -25,8 +25,8 @@ extern "C" {
      *   performs CL (SB)
      *******************************************/
 void svt_aom_init_sb_data(SequenceControlSet* scs, PictureControlSet* pcs, ModeDecisionContext* ctx);
-bool svt_aom_pick_partition(SequenceControlSet* scs, PictureControlSet* pcs, ModeDecisionContext* ctx,
-                            PC_TREE* pc_tree, int mi_row, int mi_col);
+bool svt_aom_pick_partition(SequenceControlSet* scs, PictureControlSet* pcs, ModeDecisionContext* ctx, PC_TREE* pc_tree,
+                            int mi_row, int mi_col);
 void svt_aom_encode_sb(SequenceControlSet* scs, PictureControlSet* pcs, EncDecContext* ctx, SuperBlock* sb_ptr,
                        PC_TREE* pc_tree, PARTITION_TREE* ptree, int mi_row, int mi_col);
 

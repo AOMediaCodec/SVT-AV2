@@ -963,9 +963,9 @@ typedef struct ModeDecisionContext {
 extern SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, SequenceControlSet* scs,
                                                        SvtColorFormat color_format, uint8_t sb_size, EncMode enc_mode,
                                                        uint32_t encoder_bit_depth,
-                                                       Fifo*   mode_decision_configuration_input_fifo_ptr,
-                                                       Fifo*   mode_decision_output_fifo_ptr,
-                                                       uint8_t enable_hbd_mode_decision);
+                                                       Fifo*    mode_decision_configuration_input_fifo_ptr,
+                                                       Fifo*    mode_decision_output_fifo_ptr,
+                                                       uint8_t  enable_hbd_mode_decision);
 
 #define FIXED_QP_OFFSET_COUNT 6
 extern const int percents[2][FIXED_QP_OFFSET_COUNT];

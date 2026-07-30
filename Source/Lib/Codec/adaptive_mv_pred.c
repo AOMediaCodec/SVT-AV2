@@ -326,7 +326,6 @@ void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx) {
             ? xd->mi[base_mbmi_offset + ss_y * xd->mi_stride - 1]
             : NULL;
     }
-    xd->mi[0]->partition = from_shape_to_part[ctx->shape];
 }
 
 #if CONFIG_NEW_INTER_MODES
@@ -499,8 +498,8 @@ void enc_setup_mi(CommonModeInfoParams* mi_params) {
     // av2_reset_txk_skip_array_using_mi_params(mi_params);
 }
 
-void svt_aom_update_mi_map(PictureControlSet* pcs, ModeDecisionContext* ctx, const PartitionType part,
-                           const BlockSize bsize, const int mi_row, const int mi_col) {
+void svt_aom_update_mi_map(PictureControlSet* pcs, ModeDecisionContext* ctx, const BlockSize bsize, const int mi_row,
+                           const int mi_col) {
     BlkStruct*     blk_ptr   = ctx->blk_ptr;
     const uint32_t mi_stride = pcs->mi_stride;
     const int      blk_org_y = mi_row << MI_SIZE_LOG2;
@@ -606,7 +605,6 @@ void svt_aom_update_mi_map(PictureControlSet* pcs, ModeDecisionContext* ctx, con
     }
 
     mbmi->bsize     = bsize;
-    mbmi->partition = part;
     assert(IMPLIES(blk_ptr->block_mi.is_interintra_used, block_mi->ref_frame[1] == SV1_INTRA_FRAME));
     if (ctx->bypass_encdec && pcs->ppcs->frm_hdr.segmentation_params.segmentation_enabled) {
         if (!blk_ptr->block_has_coeff) {

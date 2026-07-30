@@ -119,8 +119,8 @@ SvtErrorType svt_aom_alloc_blk_struct(ModeDecisionContext* ctx, const BlockGeom*
     BlkStruct* blk_ptr;
     SVT_MALLOC_ARRAY(blk_ptr, 1);
 
-    blk_ptr->segment_id  = 0;
-    blk_ptr->palette_mem = 0;
+    blk_ptr->segment_id   = 0;
+    blk_ptr->palette_mem  = 0;
     blk_ptr->palette_info = NULL;
 
     SVT_MALLOC_ARRAY(blk_ptr->av1xd, 1);
@@ -133,8 +133,8 @@ SvtErrorType svt_aom_alloc_blk_struct(ModeDecisionContext* ctx, const BlockGeom*
         init_data.max_height         = blk_geom->bheight;
         init_data.bit_depth          = SVT_THIRTYTWO_BIT;
         init_data.color_format       = (blk_geom->bwidth > 4 && blk_geom->bheight > 4)
-                  ? SVT_YUV420
-                  : SVT_YUV444; // PW - must have at least 4x4 for chroma coeffs
+            ? SVT_YUV420
+            : SVT_YUV444; // PW - must have at least 4x4 for chroma coeffs
         init_data.border             = 0;
         init_data.split_mode         = false;
 
@@ -273,7 +273,7 @@ void svt_aom_free_pc_tree(ModeDecisionContext* ctx) {
 SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, SequenceControlSet* scs,
                                                 SvtColorFormat color_format, uint8_t sb_size, EncMode enc_mode,
                                                 uint32_t encoder_bit_depth,
-                                                Fifo* mode_decision_configuration_input_fifo_ptr,
+                                                Fifo*    mode_decision_configuration_input_fifo_ptr,
                                                 Fifo* mode_decision_output_fifo_ptr, uint8_t enable_hbd_mode_decision) {
     const bool allintra = scs->allintra;
     const bool rtc_tune = scs->static_config.rtc;
@@ -282,6 +282,7 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
 
     ctx->sb_size = sb_size;
     (void)color_format;
+    UNUSED(encoder_bit_depth);
 
     ctx->dctor  = mode_decision_context_dctor;
     ctx->hbd_md = enable_hbd_mode_decision;

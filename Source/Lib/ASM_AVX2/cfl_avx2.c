@@ -1129,27 +1129,27 @@ av2_cfl_predict_hbd_fn av2_cfl_get_predict_hbd_fn_avx2(TX_SIZE tx_size) {
     return pred[tx_size % TX_SIZES_ALL];
 }
 
-// Returns a vector where all the (32-bits) elements are the sum of all the
-// lanes in a.
-static INLINE __m256i fill_sum_epi32(__m256i a) {
-    // Given that a == [A, B, C, D, E, F, G, H]
-    a = _mm256_hadd_epi32(a, a);
-    // Given that A' == A + B, C' == C + D, E' == E + F, G' == G + H
-    // a == [A', C', A', C', E', G', E', G']
-    a = _mm256_permute4x64_epi64(a, _MM_SHUFFLE(3, 1, 2, 0));
-    // a == [A', C', E', G', A', C', E', G']
-    a = _mm256_hadd_epi32(a, a);
-    // Given that A'' == A' + C' and E'' == E' + G'
-    // a == [A'', E'', A'', E'', A'', E'', A'', E'']
-    return _mm256_hadd_epi32(a, a);
-    // Given that A''' == A'' + E''
-    // a == [A''', A''', A''', A''', A''', A''', A''', A''']
-}
-
-static INLINE __m256i _mm256_addl_epi16(__m256i a) {
-    return _mm256_add_epi32(_mm256_unpacklo_epi16(a, _mm256_setzero_si256()),
-                            _mm256_unpackhi_epi16(a, _mm256_setzero_si256()));
-}
+//// Returns a vector where all the (32-bits) elements are the sum of all the
+//// lanes in a.
+//static INLINE __m256i fill_sum_epi32(__m256i a) {
+//    // Given that a == [A, B, C, D, E, F, G, H]
+//    a = _mm256_hadd_epi32(a, a);
+//    // Given that A' == A + B, C' == C + D, E' == E + F, G' == G + H
+//    // a == [A', C', A', C', E', G', E', G']
+//    a = _mm256_permute4x64_epi64(a, _MM_SHUFFLE(3, 1, 2, 0));
+//    // a == [A', C', E', G', A', C', E', G']
+//    a = _mm256_hadd_epi32(a, a);
+//    // Given that A'' == A' + C' and E'' == E' + G'
+//    // a == [A'', E'', A'', E'', A'', E'', A'', E'']
+//    return _mm256_hadd_epi32(a, a);
+//    // Given that A''' == A'' + E''
+//    // a == [A''', A''', A''', A''', A''', A''', A''', A''']
+//}
+//
+//static INLINE __m256i _mm256_addl_epi16(__m256i a) {
+//    return _mm256_add_epi32(_mm256_unpacklo_epi16(a, _mm256_setzero_si256()),
+//                            _mm256_unpackhi_epi16(a, _mm256_setzero_si256()));
+//}
 
 static INLINE __m256i non_linear_avx2(__m256i v, __m256i mid, int bit_depth) {
     __m256i v2 = _mm256_mullo_epi32(v, v);
