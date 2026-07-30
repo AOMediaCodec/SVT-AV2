@@ -2889,7 +2889,6 @@ static AVM_INLINE void pack_inter_mode_mvs(AV2_COMMON* const cm, MACROBLOCK* x, 
             }
 
             if (allow_warpmv_with_mvd_coding(cm, mbmi)) {
-                assert(mbmi->warpmv_with_mvd_flag == 0);
                 write_warpmv_with_mvd_flag(xd->tile_ctx, mbmi, w);
             } else {
                 assert(mbmi->warpmv_with_mvd_flag == 0);
@@ -2915,20 +2914,15 @@ static AVM_INLINE void pack_inter_mode_mvs(AV2_COMMON* const cm, MACROBLOCK* x, 
         int       num_signaled_mvd       = 0;
         int       start_signaled_mvd_idx = 0;
         if (mbmi->mode == WARPMV && mbmi->warpmv_with_mvd_flag) {
-            //   nmv_context *nmvc = &ec_ctx->nmvc;
-            //   WarpedMotionParams ref_warp_model =
-            //       x->mbmi_ext_frame->warp_param_stack[mbmi->warp_ref_idx].wm_params;
-            //   int_mv ref_mv =
-            //       get_mv_from_wrl(xd, &ref_warp_model, mbmi->pb_mv_precision, bsize,
-            //                       xd->mi_col, xd->mi_row);
-            //   num_signaled_mvd = 1;
-            //   start_signaled_mvd_idx = 0;
+            nmv_context*       nmvc            = &ec_ctx->nmvc;
+            WarpedMotionParams ref_warp_model  = mbmi_ext_frame->warp_param_stack[mbmi->warp_ref_idx].wm_params;
+            int_mv             ref_mv          = get_mv_from_wrl(
+                xd, &ref_warp_model, mbmi->pb_mv_precision, bsize, xd->mi_col, xd->mi_row);
+            num_signaled_mvd       = 1;
+            start_signaled_mvd_idx = 0;
 
-            //   get_mvd_from_ref_mv(mbmi->mv[0].as_mv, ref_mv.as_mv, is_adaptive_mvd,
-            //                       pb_mv_precision, &mv_diff[0]);
-            // av2_encode_mv(cpi, mbmi->mv[0].as_mv, w, nmvc, mv_diff[0],
-            //                pb_mv_precision, is_adaptive_mvd);
-
+            get_mvd_from_ref_mv(mbmi->mv[0].as_mv, ref_mv.as_mv, is_adaptive_mvd, pb_mv_precision, &mv_diff[0]);
+            av2_encode_mv(NULL, mbmi->mv[0].as_mv, w, nmvc, mv_diff[0], pb_mv_precision, is_adaptive_mvd);
         } else {
             if (have_newmv_in_each_reference(mode)) {
                 num_signaled_mvd       = 1 + is_compound;

@@ -22,6 +22,7 @@ extern "C" {
 #endif
 
 #define av2_highbd_fwht4x4 svt_av2_fwht4x4
+#define avm_highbd_upsampled_pred avm_highbd_upsampled_pred_c
 
 #ifdef __cplusplus
 } // extern "C"

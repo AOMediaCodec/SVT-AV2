@@ -1716,7 +1716,7 @@ static int md_subpel_search(SUBPEL_STAGE       search_stage, //ME or PME
     mv_limits.row_max  = (cm->mi_rows - mi_row) * MI_SIZE + AOM_INTERP_EXTEND;
     mv_limits.col_max  = (cm->mi_cols - mi_col) * MI_SIZE + AOM_INTERP_EXTEND;
     svt_av2_set_mv_search_range(&mv_limits, &ref_mv);
-    svt_av2_set_subpel_mv_search_range(&ms_params->mv_limits, (FullMvLimits*)&mv_limits, &ref_mv);
+    svt_av2_set_subpel_mv_search_range(&ms_params->mv_limits, (SV1_FullMvLimits*)&mv_limits, &ref_mv);
     // Mvcost params
     svt_init_mv_cost_params(&ms_params->mv_cost_params,
                             ctx,
@@ -1767,7 +1767,7 @@ static int md_subpel_search(SUBPEL_STAGE       search_stage, //ME or PME
     int          not_used = 0;
     unsigned int pred_sse = 0; // not used
     // Assign which subpel search method to use
-    fractional_mv_step_fp* subpel_search_method = md_subpel_ctrls.subpel_search_method == SUBPEL_TREE
+    SV1_fractional_mv_step_fp* subpel_search_method = md_subpel_ctrls.subpel_search_method == SUBPEL_TREE
         ? svt_av2_find_best_sub_pixel_tree
         : svt_av2_find_best_sub_pixel_tree_pruned;
     ms_params->pred_variance_th                 = md_subpel_ctrls.pred_variance_th;

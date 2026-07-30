@@ -25,51 +25,50 @@ extern "C" {
 
 /* clang-format off */
 
-//// The maximum number of steps in a step search given the largest
-//// allowed initial step
-//#define MAX_MVSEARCH_STEPS 13
-//// Enable the use of motion vector in range [-8191, 8191].
-//#define MAX_FULL_PEL_VAL ((1 << MV_CLASSES) - 1)
-//// Enable the use of motion vector in range [-2047, 2047] for low motion
-//#define LOW_MOTION_MAX_FULL_PEL_VAL ((1 << (MV_CLASSES - 2)) - 1)
-//// Maximum size of the first step in full pel units
-//#define MAX_FIRST_STEP ((1 << MAX_MVSEARCH_STEPS) - 1)
-//// Maximum size of the first step in full pel units for low motion
-//#define LOW_MOTION_MAX_FIRST_STEP ((1 << (MAX_MVSEARCH_STEPS - 2)) - 1)
+// The maximum number of steps in a step search given the largest
+// allowed initial step
+#define MAX_MVSEARCH_STEPS 13
+// Enable the use of motion vector in range [-8191, 8191].
+#define MAX_FULL_PEL_VAL ((1 << MV_CLASSES) - 1)
+// Enable the use of motion vector in range [-2047, 2047] for low motion
+#define LOW_MOTION_MAX_FULL_PEL_VAL ((1 << (MV_CLASSES - 2)) - 1)
+// Maximum size of the first step in full pel units
+#define MAX_FIRST_STEP ((1 << MAX_MVSEARCH_STEPS) - 1)
+// Maximum size of the first step in full pel units for low motion
+#define LOW_MOTION_MAX_FIRST_STEP ((1 << (MAX_MVSEARCH_STEPS - 2)) - 1)
 //
-//// Maximum number of neighbors to scan per iteration during
-//// WARP_CAUSAL refinement
-//// Note: The elements of warp_search_config.neighbor_mask must be at least
-//// MAX_WARP_SEARCH_NEIGHBORS many bits wide. So the type may need to be
-//// widened if this value is increased.
-//#define MAX_WARP_SEARCH_NEIGHBORS 8
+// Maximum number of neighbors to scan per iteration during
+// WARP_CAUSAL refinement
+// Note: The elements of warp_search_config.neighbor_mask must be at least
+// MAX_WARP_SEARCH_NEIGHBORS many bits wide. So the type may need to be
+// widened if this value is increased.
+#define MAX_WARP_SEARCH_NEIGHBORS 8
 //
-//#define SEARCH_RANGE_8P 3
-//#define SEARCH_GRID_STRIDE_8P (2 * SEARCH_RANGE_8P + 1)
-/*
+#define SEARCH_RANGE_8P 3
+#define SEARCH_GRID_STRIDE_8P (2 * SEARCH_RANGE_8P + 1)
 #define SEARCH_GRID_CENTER_8P \
   (SEARCH_RANGE_8P * SEARCH_GRID_STRIDE_8P + SEARCH_RANGE_8P)
-*/
-//// motion search site
-//typedef struct search_site {
-//  FULLPEL_MV mv;
-//  int offset;
-//} search_site;
-//
-//typedef struct search_site_config {
-//  search_site site[MAX_MVSEARCH_STEPS * 2][16 + 1];
-//  // Number of search steps.
-//  int num_search_steps;
-//  int searches_per_step[MAX_MVSEARCH_STEPS * 2];
-//  int radius[MAX_MVSEARCH_STEPS * 2];
-//  int stride;
-//  int enable_high_motion;
-//} search_site_config;
-//
-//typedef struct {
-//  FULLPEL_MV coord;
-//  int coord_offset;
-//} search_neighbors;
+
+// motion search site
+typedef struct search_site {
+  FULLPEL_MV mv;
+  int offset;
+} search_site;
+
+typedef struct search_site_config {
+  search_site site[MAX_MVSEARCH_STEPS * 2][16 + 1];
+  // Number of search steps.
+  int num_search_steps;
+  int searches_per_step[MAX_MVSEARCH_STEPS * 2];
+  int radius[MAX_MVSEARCH_STEPS * 2];
+  int stride;
+  int enable_high_motion;
+} search_site_config;
+
+typedef struct {
+  FULLPEL_MV coord;
+  int coord_offset;
+} search_neighbors;
 //
 //struct AV2_COMP;
 //struct SPEED_FEATURES;
@@ -99,10 +98,10 @@ int av2_intrabc_mv_bit_cost(const MV *mv, const MV *ref_mv,
                             const IntraBCMvCosts *mv_costs, int weight,
                             MvSubpelPrecision precision);
 
-//int av2_get_mvpred_sse(const MV_COST_PARAMS *mv_cost_params,
-//                       const FULLPEL_MV best_mv,
-//                       const avm_variance_fn_ptr_t *vfp,
-//                       const struct buf_2d *src, const struct buf_2d *pre);
+int av2_get_mvpred_sse(const MV_COST_PARAMS *mv_cost_params,
+                       const FULLPEL_MV best_mv,
+                       const avm_variance_fn_ptr_t *vfp,
+                       const struct buf_2d *src, const struct buf_2d *pre);
 //
 //// =============================================================================
 ////  Motion Search
@@ -119,204 +118,206 @@ typedef struct {
  int inv_mask;
 } MSBuffers;
 
-//static INLINE void av2_set_ms_compound_refs(MSBuffers *ms_buffers,
-//                                            const uint16_t *second_pred,
-//                                            const uint8_t *mask,
-//                                            int mask_stride, int invert_mask) {
-//  ms_buffers->second_pred = second_pred;
-//  ms_buffers->mask = mask;
-//  ms_buffers->mask_stride = mask_stride;
-//  ms_buffers->inv_mask = invert_mask;
-//}
+static INLINE void av2_set_ms_compound_refs(MSBuffers *ms_buffers,
+                                            const uint16_t *second_pred,
+                                            const uint8_t *mask,
+                                            int mask_stride, int invert_mask) {
+  ms_buffers->second_pred = second_pred;
+  ms_buffers->mask = mask;
+  ms_buffers->mask_stride = mask_stride;
+  ms_buffers->inv_mask = invert_mask;
+}
 //
 //// =============================================================================
 ////  Fullpixel Motion Search
 //// =============================================================================
-//enum {
-//  // Search 8-points in the radius grid around center, up to 11 search stages.
-//  DIAMOND = 0,
-//  // Search 12-points in the radius/tan_radius grid around center,
-//  // up to 15 search stages.
-//  NSTEP = 1,
-//  // Search maximum 8-points in the radius grid around center,
-//  // up to 11 search stages. First stage consists of 8 search points
-//  // and the rest with 6 search points each in hex shape.
-//  HEX = 2,
-//  // Search maximum 8-points in the radius grid around center,
-//  // up to 11 search stages. First stage consists of 4 search
-//  // points and the rest with 8 search points each.
-//  BIGDIA = 3,
-//  // Search 8-points in the square grid around center, up to 11 search stages.
-//  SQUARE = 4,
-//  // HEX search with up to 2 stages.
-//  FAST_HEX = 5,
-//  // BIGDIA search with up to 2 stages.
-//  FAST_DIAMOND = 6,
-//  // BIGDIA search with up to 3 stages.
-//  FAST_BIGDIA = 7,
-//  // Total number of search methods.
-//  NUM_SEARCH_METHODS,
-//  // Number of distinct search methods.
-//  NUM_DISTINCT_SEARCH_METHODS = SQUARE + 1,
-//} UENUM1BYTE(SEARCH_METHODS);
+enum {
+  // Search 8-points in the radius grid around center, up to 11 search stages.
+  DIAMOND = 0,
+  // Search 12-points in the radius/tan_radius grid around center,
+  // up to 15 search stages.
+  NSTEP = 1,
+  // Search maximum 8-points in the radius grid around center,
+  // up to 11 search stages. First stage consists of 8 search points
+  // and the rest with 6 search points each in hex shape.
+  HEX = 2,
+  // Search maximum 8-points in the radius grid around center,
+  // up to 11 search stages. First stage consists of 4 search
+  // points and the rest with 8 search points each.
+  BIGDIA = 3,
+  // Search 8-points in the square grid around center, up to 11 search stages.
+  SQUARE = 4,
+  // HEX search with up to 2 stages.
+  FAST_HEX = 5,
+  // BIGDIA search with up to 2 stages.
+  FAST_DIAMOND = 6,
+  // BIGDIA search with up to 3 stages.
+  FAST_BIGDIA = 7,
+  // Total number of search methods.
+  NUM_SEARCH_METHODS,
+  // Number of distinct search methods.
+  NUM_DISTINCT_SEARCH_METHODS = SQUARE + 1,
+} UENUM1BYTE(SEARCH_METHODS);
 //
-//typedef struct warp_search_config {
-//  int num_neighbors;
-//  MV neighbors[MAX_WARP_SEARCH_NEIGHBORS];
-//  // Bitmask which is used to prune the search neighbors at one iteration
-//  // based on which direction we chose in the previous iteration.
-//  // See comments in av2_refine_warped_mv for details.
-//  uint8_t neighbor_mask[MAX_WARP_SEARCH_NEIGHBORS];
-//} warp_search_config;
+typedef struct warp_search_config {
+  int num_neighbors;
+  MV neighbors[MAX_WARP_SEARCH_NEIGHBORS];
+  // Bitmask which is used to prune the search neighbors at one iteration
+  // based on which direction we chose in the previous iteration.
+  // See comments in av2_refine_warped_mv for details.
+  uint8_t neighbor_mask[MAX_WARP_SEARCH_NEIGHBORS];
+} warp_search_config;
+
+// Methods for refining WARP_CAUSAL motion vectors
+enum {
+  // Search 4 adjacent points in a diamond shape at each iteration
+  WARP_SEARCH_DIAMOND,
+  // Search 8 adjacent points in a square at each iteration
+  WARP_SEARCH_SQUARE,
+  WARP_SEARCH_METHODS
+} UENUM1BYTE(WARP_SEARCH_METHOD);
 //
-//// Methods for refining WARP_CAUSAL motion vectors
-//enum {
-//  // Search 4 adjacent points in a diamond shape at each iteration
-//  WARP_SEARCH_DIAMOND,
-//  // Search 8 adjacent points in a square at each iteration
-//  WARP_SEARCH_SQUARE,
-//  WARP_SEARCH_METHODS
-//} UENUM1BYTE(WARP_SEARCH_METHOD);
+// This struct holds fullpixel motion search parameters that should be constant
+// during the search
+typedef struct {
+  BLOCK_SIZE bsize;
+  // A function pointer to the simd function for fast computation
+  const avm_variance_fn_ptr_t *vfp;
+
+  const MACROBLOCKD *xd;
+  int mib_size_log2;
+  const AV2_COMMON *cm;
+  int mi_row;
+  int mi_col;
+  MACROBLOCK *x;
+  int ref_bv_cnt;
+  MSBuffers ms_buffers;
+
+  // WARNING: search_method should be regarded as a private variable and should
+  // not be modified directly so it is in sync with search_sites. To modify it,
+  // use av2_set_mv_search_method.
+  SEARCH_METHODS search_method;
+  const search_site_config *search_sites;
+  FullMvLimits mv_limits;
+
+  int run_mesh_search;    // Sets mesh search unless it got pruned by
+                          // prune_mesh_search.
+  int prune_mesh_search;  // Disables mesh search if the best_mv after a normal
+                          // search if close to the start_mv.
+  int force_mesh_thresh;  // Forces mesh search if the residue variance is
+                          // higher than the threshold.
+  const struct MESH_PATTERN *mesh_patterns[2];
+
+  // Use maximum search interval of 4 if true. This helps motion search to find
+  // the best motion vector for screen content types.
+  int fine_search_interval;
+
+  int is_intra_mode;
+
+  // For calculating mv cost
+  MV_COST_PARAMS mv_cost_params;
+
+  // Stores the function used to compute the sad. This can be different from the
+  // sdf in vfp (e.g. downsampled sad and not sad) to allow speed up.
+  avm_sad_fn_t sdf;
+  avm_sad_multi_d_fn_t sdx4df;
+} FULLPEL_MOTION_SEARCH_PARAMS;
+
+void av2_make_default_fullpel_ms_params(
+    FULLPEL_MOTION_SEARCH_PARAMS *ms_params, /*const struct AV2_COMP *cpi,*/
+    const AV2_COMMON *cm, const MvCosts *mv_costs,
+    const FullMvLimits *mv_limits,
+    const MACROBLOCK *x, BLOCK_SIZE bsize, const MV *ref_mv,
+    const MvSubpelPrecision pb_mv_precision, const int is_ibc_cost,
+    const search_site_config search_sites[NUM_DISTINCT_SEARCH_METHODS],
+    int fine_search_interval);
 //
-//// This struct holds fullpixel motion search parameters that should be constant
-//// during the search
-//typedef struct {
-//  BLOCK_SIZE bsize;
-//  // A function pointer to the simd function for fast computation
-//  const avm_variance_fn_ptr_t *vfp;
+// Sets up configs for fullpixel diamond search method.
+void av2_init_dsmotion_compensation(search_site_config *cfg,
+                                    int enable_high_motion, int stride);
+// Sets up configs for firstpass motion search.
+void av2_init_motion_fpf(search_site_config *cfg, int enable_high_motion,
+                         int stride);
+// Sets up configs for all other types of motion search method.
+void av2_init_motion_compensation_nstep(search_site_config *cfg,
+                                        int enable_high_motion, int stride);
+// Sets up configs for BIGDIA / FAST_DIAMOND / FAST_BIGDIA
+// motion search method.
+void av2_init_motion_compensation_bigdia(search_site_config *cfg,
+                                         int enable_high_motion, int stride);
+// Sets up configs for HEX or FAST_HEX motion search method.
+void av2_init_motion_compensation_hex(search_site_config *cfg,
+                                      int enable_high_motion, int stride);
+// Sets up configs for SQUARE motion search method.
+void av2_init_motion_compensation_square(search_site_config *cfg,
+                                         int enable_high_motion, int stride);
+
+// Mv beyond the range do not produce new/different prediction block.
+static INLINE void av2_set_mv_search_method(
+    FULLPEL_MOTION_SEARCH_PARAMS *ms_params,
+    const search_site_config search_sites[NUM_DISTINCT_SEARCH_METHODS],
+    SEARCH_METHODS search_method) {
+  // Array to inform which all search methods are having
+  // same candidates and different in number of search steps.
+  static const SEARCH_METHODS search_method_lookup[NUM_SEARCH_METHODS] = {
+    DIAMOND,  // DIAMOND
+    NSTEP,    // NSTEP
+    HEX,      // HEX
+    BIGDIA,   // BIGDIA
+    SQUARE,   // SQUARE
+    HEX,      // FAST_HEX
+    BIGDIA,   // FAST_DIAMOND
+    BIGDIA    // FAST_BIGDIA
+  };
+
+  ms_params->search_method = search_method;
+  if (search_sites && search_method < NUM_SEARCH_METHODS) {
+    ms_params->search_sites =
+        &search_sites[search_method_lookup[ms_params->search_method]];
+  }
+}
 //
-//  const MACROBLOCKD *xd;
-//  int mib_size_log2;
-//  const AV2_COMMON *cm;
-//  int mi_row;
-//  int mi_col;
-//  MACROBLOCK *x;
-//  int ref_bv_cnt;
-//  MSBuffers ms_buffers;
-//
-//  // WARNING: search_method should be regarded as a private variable and should
-//  // not be modified directly so it is in sync with search_sites. To modify it,
-//  // use av2_set_mv_search_method.
-//  SEARCH_METHODS search_method;
-//  const search_site_config *search_sites;
-//  FullMvLimits mv_limits;
-//
-//  int run_mesh_search;    // Sets mesh search unless it got pruned by
-//                          // prune_mesh_search.
-//  int prune_mesh_search;  // Disables mesh search if the best_mv after a normal
-//                          // search if close to the start_mv.
-//  int force_mesh_thresh;  // Forces mesh search if the residue variance is
-//                          // higher than the threshold.
-//  const struct MESH_PATTERN *mesh_patterns[2];
-//
-//  // Use maximum search interval of 4 if true. This helps motion search to find
-//  // the best motion vector for screen content types.
-//  int fine_search_interval;
-//
-//  int is_intra_mode;
-//
-//  // For calculating mv cost
-//  MV_COST_PARAMS mv_cost_params;
-//
-//  // Stores the function used to compute the sad. This can be different from the
-//  // sdf in vfp (e.g. downsampled sad and not sad) to allow speed up.
-//  avm_sad_fn_t sdf;
-//  avm_sad_multi_d_fn_t sdx4df;
-//} FULLPEL_MOTION_SEARCH_PARAMS;
-//
-//void av2_make_default_fullpel_ms_params(
-//    FULLPEL_MOTION_SEARCH_PARAMS *ms_params, const struct AV2_COMP *cpi,
-//    const MACROBLOCK *x, BLOCK_SIZE bsize, const MV *ref_mv,
-//    const MvSubpelPrecision pb_mv_precision, const int is_ibc_cost,
-//    const search_site_config search_sites[NUM_DISTINCT_SEARCH_METHODS],
-//    int fine_search_interval);
-//
-//// Sets up configs for fullpixel diamond search method.
-//void av2_init_dsmotion_compensation(search_site_config *cfg,
-//                                    int enable_high_motion, int stride);
-//// Sets up configs for firstpass motion search.
-//void av2_init_motion_fpf(search_site_config *cfg, int enable_high_motion,
-//                         int stride);
-//// Sets up configs for all other types of motion search method.
-//void av2_init_motion_compensation_nstep(search_site_config *cfg,
-//                                        int enable_high_motion, int stride);
-//// Sets up configs for BIGDIA / FAST_DIAMOND / FAST_BIGDIA
-//// motion search method.
-//void av2_init_motion_compensation_bigdia(search_site_config *cfg,
-//                                         int enable_high_motion, int stride);
-//// Sets up configs for HEX or FAST_HEX motion search method.
-//void av2_init_motion_compensation_hex(search_site_config *cfg,
-//                                      int enable_high_motion, int stride);
-//// Sets up configs for SQUARE motion search method.
-//void av2_init_motion_compensation_square(search_site_config *cfg,
-//                                         int enable_high_motion, int stride);
-//
-//// Mv beyond the range do not produce new/different prediction block.
-//static INLINE void av2_set_mv_search_method(
-//    FULLPEL_MOTION_SEARCH_PARAMS *ms_params,
-//    const search_site_config search_sites[NUM_DISTINCT_SEARCH_METHODS],
-//    SEARCH_METHODS search_method) {
-//  // Array to inform which all search methods are having
-//  // same candidates and different in number of search steps.
-//  static const SEARCH_METHODS search_method_lookup[NUM_SEARCH_METHODS] = {
-//    DIAMOND,  // DIAMOND
-//    NSTEP,    // NSTEP
-//    HEX,      // HEX
-//    BIGDIA,   // BIGDIA
-//    SQUARE,   // SQUARE
-//    HEX,      // FAST_HEX
-//    BIGDIA,   // FAST_DIAMOND
-//    BIGDIA    // FAST_BIGDIA
-//  };
-//
-//  ms_params->search_method = search_method;
-//  if (search_sites && search_method < NUM_SEARCH_METHODS) {
-//    ms_params->search_sites =
-//        &search_sites[search_method_lookup[ms_params->search_method]];
-//  }
-//}
-//
-//// Set up limit values for MV components.
-//// Mv beyond the range do not produce new/different prediction block.
-//static INLINE void av2_set_mv_row_limits(
-//    const CommonModeInfoParams *const mi_params, FullMvLimits *mv_limits,
-//    int mi_row, int mi_height, int border) {
-//  const int min1 = -(mi_row * MI_SIZE + border - 2 * AVM_INTERP_EXTEND);
-//  const int min2 = -(((mi_row + mi_height) * MI_SIZE) + 2 * AVM_INTERP_EXTEND);
-//  mv_limits->row_min = AVMMAX(min1, min2);
-//  const int max1 = (mi_params->mi_rows - mi_row - mi_height) * MI_SIZE +
-//                   border - 2 * AVM_INTERP_EXTEND;
-//  const int max2 =
-//      (mi_params->mi_rows - mi_row) * MI_SIZE + 2 * AVM_INTERP_EXTEND;
-//  mv_limits->row_max = AVMMIN(max1, max2);
-//}
-//
-//static INLINE void av2_set_mv_col_limits(
-//    const CommonModeInfoParams *const mi_params, FullMvLimits *mv_limits,
-//    int mi_col, int mi_width, int border) {
-//  const int min1 = -(mi_col * MI_SIZE + border - 2 * AVM_INTERP_EXTEND);
-//  const int min2 = -(((mi_col + mi_width) * MI_SIZE) + 2 * AVM_INTERP_EXTEND);
-//  mv_limits->col_min = AVMMAX(min1, min2);
-//  const int max1 = (mi_params->mi_cols - mi_col - mi_width) * MI_SIZE + border -
-//                   2 * AVM_INTERP_EXTEND;
-//  const int max2 =
-//      (mi_params->mi_cols - mi_col) * MI_SIZE + 2 * AVM_INTERP_EXTEND;
-//  mv_limits->col_max = AVMMIN(max1, max2);
-//}
-//
-//static INLINE void av2_set_mv_limits(
-//    const CommonModeInfoParams *const mi_params, FullMvLimits *mv_limits,
-//    int mi_row, int mi_col, int mi_height, int mi_width, int border) {
-//  av2_set_mv_row_limits(mi_params, mv_limits, mi_row, mi_height, border);
-//  av2_set_mv_col_limits(mi_params, mv_limits, mi_col, mi_width, border);
-//}
-//
-//void av2_set_mv_search_range(FullMvLimits *mv_limits, const MV *mv,
-//                             MvSubpelPrecision pb_mv_precision);
-//
+// Set up limit values for MV components.
+// Mv beyond the range do not produce new/different prediction block.
+static INLINE void av2_set_mv_row_limits(
+    const CommonModeInfoParams *const mi_params, FullMvLimits *mv_limits,
+    int mi_row, int mi_height, int border) {
+  const int min1 = -(mi_row * MI_SIZE + border - 2 * AVM_INTERP_EXTEND);
+  const int min2 = -(((mi_row + mi_height) * MI_SIZE) + 2 * AVM_INTERP_EXTEND);
+  mv_limits->row_min = AVMMAX(min1, min2);
+  const int max1 = (mi_params->mi_rows - mi_row - mi_height) * MI_SIZE +
+                   border - 2 * AVM_INTERP_EXTEND;
+  const int max2 =
+      (mi_params->mi_rows - mi_row) * MI_SIZE + 2 * AVM_INTERP_EXTEND;
+  mv_limits->row_max = AVMMIN(max1, max2);
+}
+
+static INLINE void av2_set_mv_col_limits(
+    const CommonModeInfoParams *const mi_params, FullMvLimits *mv_limits,
+    int mi_col, int mi_width, int border) {
+  const int min1 = -(mi_col * MI_SIZE + border - 2 * AVM_INTERP_EXTEND);
+  const int min2 = -(((mi_col + mi_width) * MI_SIZE) + 2 * AVM_INTERP_EXTEND);
+  mv_limits->col_min = AVMMAX(min1, min2);
+  const int max1 = (mi_params->mi_cols - mi_col - mi_width) * MI_SIZE + border -
+                   2 * AVM_INTERP_EXTEND;
+  const int max2 =
+      (mi_params->mi_cols - mi_col) * MI_SIZE + 2 * AVM_INTERP_EXTEND;
+  mv_limits->col_max = AVMMIN(max1, max2);
+}
+
+static INLINE void av2_set_mv_limits(
+    const CommonModeInfoParams *const mi_params, FullMvLimits *mv_limits,
+    int mi_row, int mi_col, int mi_height, int mi_width, int border) {
+  av2_set_mv_row_limits(mi_params, mv_limits, mi_row, mi_height, border);
+  av2_set_mv_col_limits(mi_params, mv_limits, mi_col, mi_width, border);
+}
+
+void av2_set_mv_search_range(FullMvLimits *mv_limits, const MV *mv,
+                             MvSubpelPrecision pb_mv_precision);
+
 //#define OMVS_AVG_POOLING 1
-//#define OMVS_RANGE_THR 2
-//#define OMVS_BIG_STEP 4
+#define OMVS_RANGE_THR 2
+#define OMVS_BIG_STEP 4
 //#define OMVS_EARLY_TERM 1
 //#define OMVS_SAD_THR 8
 //
@@ -340,29 +341,29 @@ typedef struct {
 //    const FULLPEL_MOTION_SEARCH_PARAMS *ms_params, const FULLPEL_MV start_mv,
 //    FULLPEL_MV *best_mv, int fast_mv_refinement);
 //
-//int av2_full_pixel_search(const FULLPEL_MV start_mv,
-//                          const FULLPEL_MOTION_SEARCH_PARAMS *ms_params,
-//                          const int step_param, int *cost_list,
-//                          FULLPEL_MV *best_mv, FULLPEL_MV *second_best_mv);
+int av2_full_pixel_search(const FULLPEL_MV start_mv,
+                          const FULLPEL_MOTION_SEARCH_PARAMS *ms_params,
+                          const int step_param, int *cost_list,
+                          FULLPEL_MV *best_mv, FULLPEL_MV *second_best_mv);
 //
 //int av2_intrabc_hash_search(const struct AV2_COMP *cpi, const MACROBLOCKD *xd,
 //                            const FULLPEL_MOTION_SEARCH_PARAMS *ms_params,
 //                            IntraBCHashInfo *intrabc_hash_info,
 //                            FULLPEL_MV *best_mv);
-//
-//static INLINE int av2_is_fullmv_in_range(const FullMvLimits *mv_limits,
-//                                         FULLPEL_MV mv,
-//                                         MvSubpelPrecision pb_mv_precision) {
-//  if (pb_mv_precision < MV_PRECISION_ONE_PEL) {
-//    if (mv.col & ((1 << (MV_PRECISION_ONE_PEL - pb_mv_precision)) - 1))
-//      return 0;
-//    if (mv.row & ((1 << (MV_PRECISION_ONE_PEL - pb_mv_precision)) - 1))
-//      return 0;
-//  }
-//
-//  return (mv.col >= mv_limits->col_min) && (mv.col <= mv_limits->col_max) &&
-//         (mv.row >= mv_limits->row_min) && (mv.row <= mv_limits->row_max);
-//}
+
+static INLINE int av2_is_fullmv_in_range(const FullMvLimits *mv_limits,
+                                         FULLPEL_MV mv,
+                                         MvSubpelPrecision pb_mv_precision) {
+  if (pb_mv_precision < MV_PRECISION_ONE_PEL) {
+    if (mv.col & ((1 << (MV_PRECISION_ONE_PEL - pb_mv_precision)) - 1))
+      return 0;
+    if (mv.row & ((1 << (MV_PRECISION_ONE_PEL - pb_mv_precision)) - 1))
+      return 0;
+  }
+
+  return (mv.col >= mv_limits->col_min) && (mv.col <= mv_limits->col_max) &&
+         (mv.row >= mv_limits->row_min) && (mv.row <= mv_limits->row_max);
+}
 //// =============================================================================
 ////  Subpixel Motion Search
 //// =============================================================================
@@ -505,26 +506,29 @@ typedef struct {
 //                                 uint16_t *second_pred,
 //                                 InterPredParams *inter_pred_params);
 //
-//void av2_make_default_subpel_ms_params(SUBPEL_MOTION_SEARCH_PARAMS *ms_params,
-//                                       const struct AV2_COMP *cpi,
-//                                       const MACROBLOCK *x, BLOCK_SIZE bsize,
-//                                       const MV *ref_mv,
-//                                       const MvSubpelPrecision pb_mv_precision,
-//                                       const int is_ibc_cost,
-//                                       const int *cost_list);
+void av2_make_default_subpel_ms_params(SUBPEL_MOTION_SEARCH_PARAMS *ms_params,
+                                       /*const struct AV2_COMP *cpi,*/
+                                       const AV2_COMMON *cm,
+                                       const MvCosts *mv_costs,
+                                       const FullMvLimits *mv_limits,
+                                       const MACROBLOCK *x, BLOCK_SIZE bsize,
+                                       const MV *ref_mv,
+                                       const MvSubpelPrecision pb_mv_precision,
+                                       const int is_ibc_cost,
+                                       const int *cost_list);
 //
-//typedef int(fractional_mv_step_fp)(MACROBLOCKD *xd, const AV2_COMMON *const cm,
-//                                   const SUBPEL_MOTION_SEARCH_PARAMS *ms_params,
-//                                   MV start_mv, MV *bestmv, int *distortion,
-//                                   unsigned int *sse1,
-//                                   int_mv *last_mv_search_list);
-//
-//extern fractional_mv_step_fp av2_find_best_sub_pixel_tree;
-//extern fractional_mv_step_fp av2_find_best_sub_pixel_tree_pruned;
-//extern fractional_mv_step_fp av2_find_best_sub_pixel_tree_pruned_more;
-//extern fractional_mv_step_fp av2_find_best_sub_pixel_tree_pruned_evenmore;
-//extern fractional_mv_step_fp av2_return_max_sub_pixel_mv;
-//extern fractional_mv_step_fp av2_return_min_sub_pixel_mv;
+typedef int(fractional_mv_step_fp)(MACROBLOCKD *xd, const AV2_COMMON *const cm,
+                                   const SUBPEL_MOTION_SEARCH_PARAMS *ms_params,
+                                   MV start_mv, MV *bestmv, int *distortion,
+                                   unsigned int *sse1,
+                                   int_mv *last_mv_search_list);
+
+extern fractional_mv_step_fp av2_find_best_sub_pixel_tree;
+extern fractional_mv_step_fp av2_find_best_sub_pixel_tree_pruned;
+extern fractional_mv_step_fp av2_find_best_sub_pixel_tree_pruned_more;
+extern fractional_mv_step_fp av2_find_best_sub_pixel_tree_pruned_evenmore;
+extern fractional_mv_step_fp av2_return_max_sub_pixel_mv;
+extern fractional_mv_step_fp av2_return_min_sub_pixel_mv;
 //
 //int upsampled_pref_error(MACROBLOCKD *xd, const AV2_COMMON *cm,
 //                         const MV *this_mv,
@@ -585,7 +589,7 @@ int av2_refine_mv_for_base_param_warp_model(
    const AV2_COMMON *const cm, MACROBLOCKD *xd, MB_MODE_INFO *mbmi,
    //const MB_MODE_INFO_EXT *mbmi_ext,
    const SUBPEL_MOTION_SEARCH_PARAMS *ms_params,
-   /*WARP_SEARCH_METHOD search_method,*/ int num_iterations);
+   WARP_SEARCH_METHOD search_method, int num_iterations);
 
 //void av2_refine_mv_for_warp_extend(const AV2_COMMON *cm, MACROBLOCKD *xd,
 //                                   const SUBPEL_MOTION_SEARCH_PARAMS *ms_params,
@@ -594,11 +598,11 @@ int av2_refine_mv_for_base_param_warp_model(
 //                                   WARP_SEARCH_METHOD search_method,
 //                                   int num_iterations);
 //
-//static INLINE void av2_set_fractional_mv(int_mv *fractional_best_mv) {
-//  for (int z = 0; z < 3; z++) {
-//    fractional_best_mv[z].as_int = INVALID_MV;
-//  }
-//}
+static INLINE void av2_set_fractional_mv(int_mv *fractional_best_mv) {
+  for (int z = 0; z < 3; z++) {
+    fractional_best_mv[z].as_int = INVALID_MV;
+  }
+}
 //
 //static INLINE int is_valid_sign_mvd_single(const MV mvd,
 //                                           MvSubpelPrecision precision,
@@ -677,23 +681,23 @@ static INLINE int av2_is_subpelmv_in_range(const SubpelMvLimits *mv_limits,
 
 //void get_default_ref_bv(int_mv *cur_ref_bv,
 //                        const FULLPEL_MOTION_SEARCH_PARAMS *fullms_params);
-//static INLINE void init_mv_cost_params(MV_COST_PARAMS *mv_cost_params,
-//                                       const MvCosts *mv_costs,
-//                                       int is_adaptive_mvd, const MV *ref_mv,
-//                                       MvSubpelPrecision pb_mv_precision,
-//                                       const int is_ibc_cost) {
-//  mv_cost_params->ref_mv = ref_mv;
-//  mv_cost_params->full_ref_mv = get_fullmv_from_mv(ref_mv);
-//  mv_cost_params->mv_cost_type = MV_COST_ENTROPY;
-//
-//  mv_cost_params->mv_costs = mv_costs;
-//  mv_cost_params->pb_mv_precision = pb_mv_precision;
-//
-//  mv_cost_params->is_adaptive_mvd = is_adaptive_mvd;
-//
-//  mv_cost_params->is_ibc_cost = is_ibc_cost;
-//}
-//
+static INLINE void init_mv_cost_params(MV_COST_PARAMS *mv_cost_params,
+                                       const MvCosts *mv_costs,
+                                       int is_adaptive_mvd, const MV *ref_mv,
+                                       MvSubpelPrecision pb_mv_precision,
+                                       const int is_ibc_cost) {
+  mv_cost_params->ref_mv = ref_mv;
+  mv_cost_params->full_ref_mv = get_fullmv_from_mv(ref_mv);
+  mv_cost_params->mv_cost_type = MV_COST_ENTROPY;
+
+  mv_cost_params->mv_costs = mv_costs;
+  mv_cost_params->pb_mv_precision = pb_mv_precision;
+
+  mv_cost_params->is_adaptive_mvd = is_adaptive_mvd;
+
+  mv_cost_params->is_ibc_cost = is_ibc_cost;
+}
+
 //// Check if the MV is valid for IBC mode
 //static INLINE int is_sub_pel_bv_valid(const MV dv, const AV2_COMMON *cm,
 //                                      const MACROBLOCKD *xd, int mi_row,
@@ -729,6 +733,10 @@ int av2_get_intrabc_drl_idx_cost(int max_ref_bv_num, int intrabc_drl_idx);
 //// Pick the best reference BV for the current BV
 //int av2_pick_ref_bv(FULLPEL_MV *best_full_mv, int max_bvp_drl_bits,
 //                    const FULLPEL_MOTION_SEARCH_PARAMS *fullms_params);
+
+const search_site_config *svt_get_avm_search_sites(
+    search_site_config sites[NUM_DISTINCT_SEARCH_METHODS], int *cached_stride,
+    int stride);
 
 #ifdef __cplusplus
 }  // extern "C"

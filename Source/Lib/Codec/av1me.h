@@ -21,12 +21,12 @@ extern "C" {
 
 // The maximum number of steps in a step search given the largest
 // allowed initial step
-#define MAX_MVSEARCH_STEPS 11
+#define SV1_MAX_MVSEARCH_STEPS 11
 // Max full pel mv specified in the unit of full pixel
 // Enable the use of motion vector in range [-1023, 1023].
-#define MAX_FULL_PEL_VAL ((1 << (MAX_MVSEARCH_STEPS - 1)) - 1)
+#define SV1_MAX_FULL_PEL_VAL ((1 << (SV1_MAX_MVSEARCH_STEPS - 1)) - 1)
 // Maximum size of the first step in full pel units
-#define MAX_FIRST_STEP (1 << (MAX_MVSEARCH_STEPS - 1))
+#define SV1_MAX_FIRST_STEP (1 << (SV1_MAX_MVSEARCH_STEPS - 1))
 
 // motion search site
 typedef struct SearchSite {
@@ -35,7 +35,7 @@ typedef struct SearchSite {
 } SearchSite;
 
 typedef struct SearchSiteConfig {
-    SearchSite ss[8 * MAX_MVSEARCH_STEPS + 1];
+    SearchSite ss[8 * SV1_MAX_MVSEARCH_STEPS + 1];
     int        ss_count;
     int        searches_per_step;
 } SearchSiteConfig;

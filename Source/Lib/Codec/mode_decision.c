@@ -22,6 +22,7 @@
 #include "sequence_control_set.h"
 #include "mode_decision.h"
 #include "md_process.h"
+#include "avm_compat/av2/encoder/motion_search_facade.h"
 #include "motion_estimation.h"
 
 #include "av1me.h"
@@ -1516,6 +1517,66 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
     (*candidate_total_cnt) = cand_total_cnt;
 }
 
+#define WARP_SEARCH_ITERS 8
+
+#define EN_WARPMV_WITH_MVD 1
+#define WARPMV_MVD_SEARCH_RANGE 16
+
+static bool svt2_setup_warp_ms_params(PictureControlSet* pcs, ModeDecisionContext* ctx,
+                                      const ModeDecisionCandidate* cand, const MV* ref_mv, BLOCK_SIZE bsize,
+                                      SUBPEL_MOTION_SEARCH_PARAMS* ms_params, struct buf_2d* src_struct,
+                                      FullMvLimits* full_mv_limits) {
+    AV2_COMMON*        cm = pcs->ppcs->av2_cm;
+    MACROBLOCKD* const xd = &ctx->av2x->e_mbd;
+
+    MV_COST_PARAMS* mv_cost_params  = &ms_params->mv_cost_params;
+    mv_cost_params->ref_mv          = ref_mv;
+    mv_cost_params->full_ref_mv     = get_fullmv_from_mv(ref_mv);
+    mv_cost_params->mv_cost_type    = MV_COST_ENTROPY;
+    mv_cost_params->mv_costs        = &ctx->md_rate_est_ctx->mv_costs;
+    mv_cost_params->pb_mv_precision = cand->mbmi.pb_mv_precision;
+    mv_cost_params->is_adaptive_mvd = enable_adaptive_mvd_resolution(cm, &cand->mbmi);
+    mv_cost_params->is_ibc_cost     = 0;
+
+    FullMvLimits mv_limits;
+    const int    mi_width  = mi_size_wide[bsize];
+    const int    mi_height = mi_size_high[bsize];
+    mv_limits.row_min      = -(((xd->mi_row + mi_height) * MI_SIZE) + AOM_INTERP_EXTEND);
+    mv_limits.col_min      = -(((xd->mi_col + mi_width) * MI_SIZE) + AOM_INTERP_EXTEND);
+    mv_limits.row_max      = (cm->mi_params.mi_rows - xd->mi_row) * MI_SIZE + AOM_INTERP_EXTEND;
+    mv_limits.col_max      = (cm->mi_params.mi_cols - xd->mi_col) * MI_SIZE + AOM_INTERP_EXTEND;
+    av2_set_subpel_mv_search_range(&ms_params->mv_limits, &mv_limits, ref_mv, cand->mbmi.pb_mv_precision);
+    if (full_mv_limits) {
+        *full_mv_limits = mv_limits;
+    }
+
+    PictureBufferDesc*        ref_pic0 = svt_aom_get_ref_pic16b_buffer(pcs, cand->block_mi.ref_frame[0]);
+    struct macroblockd_plane* pd       = &xd->plane[0];
+    pd->pre[0].buf0                    = (uint16_t*)ref_pic0->y_buffer;
+    pd->pre[0].buf                     = (uint16_t*)ref_pic0->y_buffer;
+    pd->pre[0].stride                  = (int)ref_pic0->y_stride;
+    pd->pre[0].width                   = (int)ref_pic0->width;
+    pd->pre[0].height                  = (int)ref_pic0->height;
+    // Destination buffer (16-bit pred_buf16)
+    pd->dst.buf    = ctx->pred_buf16[0];
+    pd->dst.stride = (int)ctx->pred_stride16;
+
+    PictureBufferDesc* input_pic = pcs->input_frame16bit;
+    if (!input_pic) {
+        return false;
+    }
+    const uint32_t input_origin_index = (ctx->blk_org_y) * input_pic->y_stride + (ctx->blk_org_x);
+    src_struct->buf                   = ((uint16_t*)input_pic->y_buffer) + input_origin_index;
+    src_struct->width                 = input_pic->width;
+    src_struct->height                = input_pic->height;
+    src_struct->stride                = input_pic->y_stride;
+
+    ms_params->var_params.ms_buffers.src = src_struct;
+    ctx->av2x->plane[0].src              = *src_struct;
+    ms_params->var_params.vfp            = svt_get_avm_vfp(bsize);
+    return ms_params->var_params.vfp != NULL;
+}
+
 static void av2_inject_warp_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t* cand_total_cnt) {
     if (!ctx->wm_ctrls.warpmv) {
         return;
@@ -1552,6 +1613,7 @@ static void av2_inject_warp_candidates(PictureControlSet* pcs, ModeDecisionConte
 
                 int max_warp_ref_idx = xd->valid_num_warp_candidates[to_inject_ref_type2];
                 for (int warp_ref_idx = 0; warp_ref_idx < max_warp_ref_idx; warp_ref_idx++) {
+                  for (int mvd_flag = 0; mvd_flag < 1 + EN_WARPMV_WITH_MVD; mvd_flag++) {
                     ModeDecisionCandidate* cand = &cand_array[cand_idx];
                     cand->block_mi.mode         = SV1_NEARMV;
                     cand->block_mi.motion_mode  = SV1_SIMPLE_TRANSLATION;
@@ -1576,6 +1638,16 @@ static void av2_inject_warp_candidates(PictureControlSet* pcs, ModeDecisionConte
 
                     cand->mbmi.max_num_warp_candidates = MAX_WARP_REF_CANDIDATES;
                     cand->mbmi.warp_ref_idx            = warp_ref_idx;
+                    if (mvd_flag && !allow_warpmv_with_mvd_coding(cm, &cand->mbmi)) {
+                        continue;
+                    }
+                    if (mvd_flag) {
+                        cand->mbmi.warpmv_with_mvd_flag = 1;
+                        cand->mbmi.max_mv_precision = cm->features.fr_mv_precision;
+                        cand->mbmi.pb_mv_precision  = cm->features.fr_mv_precision;
+                        set_precision_set(NULL, NULL, &cand->mbmi, NOT_USED_VALUE, NULL);
+                        set_most_probable_mv_precision(NULL, &cand->mbmi, NOT_USED_VALUE);
+                    }
                     cand->mbmi.wm_params[0] =
                         xd->warp_param_stack[to_inject_ref_type2][cand->mbmi.warp_ref_idx].wm_params;
                     WarpedMotionParams* ref_warp_model = &cand->mbmi.wm_params[0];
@@ -1594,10 +1666,58 @@ static void av2_inject_warp_candidates(PictureControlSet* pcs, ModeDecisionConte
                     //if (ctx->injected_mv_count == 0 ||
                     //     mv_is_already_injected(ctx, to_inj_mv, to_inj_mv, frame_type) == false)
                     {
-                        av2_reduce_warp_model(ref_warp_model);
-                        av2_get_shear_params(ref_warp_model, NULL);
-                        ref_warp_model->invalid = 0;
-                        av2_set_warp_translation(mi_row, mi_col, bsize, cand->mbmi.mv[0].as_mv, ref_warp_model);
+                        if (mvd_flag) {
+                            cand->av2_pred_mv[0] = cand->mbmi.mv[0];
+
+                            SUBPEL_MOTION_SEARCH_PARAMS ms_params = {0};
+                            struct buf_2d               src_struct;
+                            FullMvLimits                full_mv_limits;
+                            if (!svt2_setup_warp_ms_params(pcs,
+                                                           ctx,
+                                                           cand,
+                                                           &cand->av2_pred_mv[0].as_mv,
+                                                           bsize,
+                                                           &ms_params,
+                                                           &src_struct,
+                                                           &full_mv_limits)) {
+                                cand->mbmi.warpmv_with_mvd_flag = 0;
+                                continue;
+                            }
+                            {
+                                int seed_rate_mv = 0;
+                                struct buf_2d saved_pre = xd->plane[0].pre[0];
+                                xd->plane[0].pre[0].buf = saved_pre.buf0 +
+                                    (ptrdiff_t)ctx->blk_org_y * saved_pre.stride + ctx->blk_org_x;
+                                av2_single_motion_search(cm,
+                                                         &ctx->md_rate_est_ctx->mv_costs,
+                                                         &full_mv_limits,
+                                                         svt_get_avm_search_sites(ctx->av2_search_sites,
+                                                                                  &ctx->av2_search_sites_stride,
+                                                                                  src_struct.stride),
+                                                         ctx->av2x,
+                                                         bsize,
+                                                         0,
+                                                         &seed_rate_mv,
+                                                         WARPMV_MVD_SEARCH_RANGE,
+                                                         NULL,
+                                                         &cand->mbmi.mv[0],
+                                                         &cand->av2_pred_mv[0]);
+                                xd->plane[0].pre[0] = saved_pre;
+                            }
+                            if (!av2_refine_mv_for_base_param_warp_model(
+                                    cm, xd, &cand->mbmi, &ms_params, WARP_SEARCH_SQUARE, WARP_SEARCH_ITERS)) {
+                                cand->mbmi.warpmv_with_mvd_flag = 0;
+                                continue;
+                            }
+                            to_inj_mv.x                 = cand->mbmi.mv[0].as_mv.col;
+                            to_inj_mv.y                 = cand->mbmi.mv[0].as_mv.row;
+                            cand->block_mi.mv[0].as_int = to_inj_mv.as_int;
+                        } else {
+                            av2_reduce_warp_model(ref_warp_model);
+                            av2_get_shear_params(ref_warp_model, NULL);
+                            ref_warp_model->invalid = 0;
+                            av2_set_warp_translation(mi_row, mi_col, bsize, cand->mbmi.mv[0].as_mv, ref_warp_model);
+                        }
                         assign_warpmv(cm, xd->submi, bsize, ref_warp_model, mi_row, mi_col, 0);
 
                         INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
@@ -1606,6 +1726,7 @@ static void av2_inject_warp_candidates(PictureControlSet* pcs, ModeDecisionConte
                         //ctx->injected_ref_types[ctx->injected_mv_count]     = frame_type;
                         //++ctx->injected_mv_count;
                     }
+                  }
                 }
             }
         }
@@ -1823,12 +1944,16 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
                             }
 
                             SUBPEL_MOTION_SEARCH_PARAMS ms_params = {0};
-                            valid = av2_refine_mv_for_base_param_warp_model(cm,
-                                                                            xd,
-                                                                            &cand->mbmi,
-                                                                            //const MB_MODE_INFO_EXT *mbmi_ext,
-                                                                            &ms_params,
-                                                                            /*WARP_SEARCH_METHOD search_method,*/ 1);
+                            struct buf_2d               src_struct;
+                            if (svt2_setup_warp_ms_params(pcs, ctx, cand, &mvref.as_mv, bsize, &ms_params, &src_struct, NULL)) {
+                                valid = av2_refine_mv_for_base_param_warp_model(cm,
+                                                                                xd,
+                                                                                &cand->mbmi,
+                                                                                //const MB_MODE_INFO_EXT *mbmi_ext,
+                                                                                &ms_params,
+                                                                                WARP_SEARCH_SQUARE,
+                                                                                WARP_SEARCH_ITERS);
+                            }
                         } else {
                             cand->mbmi.six_param_warp_model_flag = get_default_six_param_flag(cm, &cand->mbmi);
 
@@ -1836,72 +1961,15 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
                             //av2_make_default_subpel_ms_params(&ms_params, cpi, x, bsize,
                             //                           mvref.as_mv,
                             //                           cand->mbmi.pb_mv_precision, 0, NULL);
-                            {
-                                MV_COST_PARAMS* mv_cost_params  = &ms_params.mv_cost_params;
-                                mv_cost_params->ref_mv          = &mvref.as_mv;
-                                mv_cost_params->full_ref_mv     = get_fullmv_from_mv(&mvref.as_mv);
-                                mv_cost_params->mv_cost_type    = MV_COST_ENTROPY;
-                                mv_cost_params->mv_costs        = &ctx->md_rate_est_ctx->mv_costs;
-                                mv_cost_params->pb_mv_precision = cand->mbmi.pb_mv_precision;
-                                mv_cost_params->is_adaptive_mvd = enable_adaptive_mvd_resolution(cm, &cand->mbmi);
-                                mv_cost_params->is_ibc_cost     = 0;
-                            }
-
-                            ms_params.mv_cost_params.mv_costs =  &ctx->md_rate_est_ctx->mv_costs;
-
-                            {
-                                FullMvLimits mv_limits;
-                                const int    mi_width  = mi_size_wide[bsize];
-                                const int    mi_height = mi_size_high[bsize];
-                                mv_limits.row_min      = -(((xd->mi_row + mi_height) * MI_SIZE) + AOM_INTERP_EXTEND);
-                                mv_limits.col_min      = -(((xd->mi_col + mi_width) * MI_SIZE) + AOM_INTERP_EXTEND);
-                                mv_limits.row_max = (cm->mi_params.mi_rows - xd->mi_row) * MI_SIZE + AOM_INTERP_EXTEND;
-                                mv_limits.col_max = (cm->mi_params.mi_cols - xd->mi_col) * MI_SIZE + AOM_INTERP_EXTEND;
-
-                                const MV ref_mv = mvref.as_mv;
-                                av2_set_subpel_mv_search_range(
-                                    &ms_params.mv_limits, &mv_limits, &ref_mv, cand->mbmi.pb_mv_precision);
-                            }
-
-                            {
-                                PictureBufferDesc* ref_pic0 = svt_aom_get_ref_pic16b_buffer(
-                                    pcs, cand->block_mi.ref_frame[0]);
-                                struct macroblockd_plane* pd = &xd->plane[0];
-                                pd->pre[0].buf0              = (uint16_t*)ref_pic0->y_buffer;
-                                pd->pre[0].buf               = (uint16_t*)ref_pic0->y_buffer;
-                                pd->pre[0].stride            = (int)ref_pic0->y_stride;
-                                pd->pre[0].width             = (int)ref_pic0->width;
-                                pd->pre[0].height            = (int)ref_pic0->height;
-                                // Destination buffer (16-bit pred_buf16)
-                                pd->dst.buf    = ctx->pred_buf16[0];
-                                pd->dst.stride = (int)ctx->pred_stride16;
-                            }
-
-                            MSBuffers*         ms_buffers = &ms_params.var_params.ms_buffers;
-                            PictureBufferDesc* input_pic  = pcs->input_frame16bit;
-                            if (!input_pic) {
-                                valid = 0;
-                            } else {
-                                uint32_t input_origin_index = (ctx->blk_org_y) * input_pic->y_stride + (ctx->blk_org_x);
-                                struct buf_2d src_struct;
-                                src_struct.buf    = ((uint16_t*)input_pic->y_buffer) + input_origin_index;
-                                src_struct.width  = input_pic->width;
-                                src_struct.height = input_pic->height;
-                                src_struct.stride = input_pic->y_stride;
-                                ms_buffers->src   = &src_struct;
-
-                                ms_params.var_params.vfp = svt_get_avm_vfp(bsize);
-                                if (!ms_params.var_params.vfp) {
-                                    valid = 0;
-                                } else {
-                                    valid = av2_pick_warp_delta(
-                                        cm,
-                                        xd,
-                                        &cand->mbmi,
-                                        &ms_params,
-                                        &ctx->md_rate_est_ctx->mode_costs, /*&prev_best_models,*/
-                                        xd->warp_param_stack[av2_ref_frame_type(cand->mbmi.ref_frame)]);
-                                }
+                            struct buf_2d src_struct;
+                            if (svt2_setup_warp_ms_params(pcs, ctx, cand, &mvref.as_mv, bsize, &ms_params, &src_struct, NULL)) {
+                                valid = av2_pick_warp_delta(
+                                    cm,
+                                    xd,
+                                    &cand->mbmi,
+                                    &ms_params,
+                                    &ctx->md_rate_est_ctx->mode_costs, /*&prev_best_models,*/
+                                    xd->warp_param_stack[av2_ref_frame_type(cand->mbmi.ref_frame)]);
                             }
                         }
 
@@ -3262,6 +3330,9 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
     // Set common signals (INTER/INTRA)
     svt_memcpy(&blk_ptr->block_mi, &cand->block_mi, sizeof(BlockModeInfo));
     svt_memcpy(&blk_ptr->mbmi, &cand->mbmi, sizeof(MB_MODE_INFO));
+    if (blk_ptr->mbmi.mode != WARPMV) {
+        blk_ptr->mbmi.warpmv_with_mvd_flag = 0;
+    }
 
     // Set INTER mode signals
     // INTER signals set first b/c INTER shuts Palette, so INTRA must overwrite if Palette + intrabc is used

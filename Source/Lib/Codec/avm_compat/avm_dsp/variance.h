@@ -26,8 +26,8 @@ extern "C" {
 // #define FILTER_BITS 7
 // #define FILTER_WEIGHT 128
 
-// typedef unsigned int (*avm_sad_fn_t)(const uint16_t *a, int a_stride,
-//                                      const uint16_t *b, int b_stride);
+typedef unsigned int (*avm_sad_fn_t)(const uint16_t *a, int a_stride,
+                                     const uint16_t *b, int b_stride);
 //
 // typedef unsigned int (*avm_sad_avg_fn_t)(const uint16_t *a, int a_stride,
 //                                          const uint16_t *b, int b_stride,
@@ -36,9 +36,9 @@ extern "C" {
 // typedef void (*avm_copy32xn_fn_t)(const uint16_t *a, int a_stride, uint16_t *b,
 //                                   int b_stride, int n);
 //
-// typedef void (*avm_sad_multi_d_fn_t)(const uint16_t *a, int a_stride,
-//                                      const uint16_t *const b_array[],
-//                                      int b_stride, unsigned int *sad_array);
+typedef void (*avm_sad_multi_d_fn_t)(const uint16_t *a, int a_stride,
+                                     const uint16_t *const b_array[],
+                                     int b_stride, unsigned int *sad_array);
 //
 typedef unsigned int (*avm_variance_fn_t)(const uint16_t *a, int a_stride,
                                           const uint16_t *b, int b_stride,
@@ -74,14 +74,14 @@ typedef unsigned int (*avm_variance_fn_t)(const uint16_t *a, int a_stride,
 //     const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 //
  typedef struct avm_variance_vtable {
-//   avm_sad_fn_t sdf;
+   avm_sad_fn_t sdf;
 //   // Same as normal sad, but downsample the rows by a factor of 2.
 //   avm_sad_fn_t sdsf;
 //   avm_sad_avg_fn_t sdaf;
      avm_variance_fn_t vf;
 //   avm_subpixvariance_fn_t svf;
 //   avm_subp_avg_variance_fn_t svaf;
-//   avm_sad_multi_d_fn_t sdx4df;
+   avm_sad_multi_d_fn_t sdx4df;
 //   // Same as sadx4, but downsample the rows by a factor of 2.
 //   avm_sad_multi_d_fn_t sdsx4df;
 //   avm_masked_sad_fn_t msdf;

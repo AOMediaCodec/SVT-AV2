@@ -67,10 +67,10 @@ static INLINE const uint8_t* get_buf_from_mv(const Buf2D* buf, const Mv* mv) {
 }
 
 void svt_av2_set_mv_search_range(MvLimits* mv_limits, const Mv* mv) {
-    int col_min = (mv->x >> 3) - MAX_FULL_PEL_VAL + !!(mv->x & 7);
-    int row_min = (mv->y >> 3) - MAX_FULL_PEL_VAL + !!(mv->y & 7);
-    int col_max = (mv->x >> 3) + MAX_FULL_PEL_VAL;
-    int row_max = (mv->y >> 3) + MAX_FULL_PEL_VAL;
+    int col_min = (mv->x >> 3) - SV1_MAX_FULL_PEL_VAL + !!(mv->x & 7);
+    int row_min = (mv->y >> 3) - SV1_MAX_FULL_PEL_VAL + !!(mv->y & 7);
+    int col_max = (mv->x >> 3) + SV1_MAX_FULL_PEL_VAL;
+    int row_max = (mv->y >> 3) + SV1_MAX_FULL_PEL_VAL;
 
     col_min = AOMMAX(col_min, (MV_LOW >> 3) + 1);
     row_min = AOMMAX(row_min, (MV_LOW >> 3) + 1);
@@ -137,7 +137,7 @@ void svt_av2_init3smotion_compensation(SearchSiteConfig* cfg, int stride) {
     cfg->ss[0].mv.as_int = 0;
     cfg->ss[0].offset    = 0;
 
-    for (len = MAX_FIRST_STEP; len > 0; len /= 2) {
+    for (len = SV1_MAX_FIRST_STEP; len > 0; len /= 2) {
         // Generate offsets for 8 search sites per step.
         const Mv ss_mvs[8] = {{{0, -len}},
                               {{0, len}},
@@ -276,9 +276,9 @@ int svt_av2_diamond_search_sad_c(IntraBcContext* x, const SearchSiteConfig* cfg,
 
     // search_param determines the length of the initial step and hence the number
     // of iterations.
-    // 0 = initial step (MAX_FIRST_STEP) pel
-    // 1 = (MAX_FIRST_STEP/2) pel,
-    // 2 = (MAX_FIRST_STEP/4) pel...
+    // 0 = initial step (SV1_MAX_FIRST_STEP) pel
+    // 1 = (SV1_MAX_FIRST_STEP/2) pel,
+    // 2 = (SV1_MAX_FIRST_STEP/4) pel...
     const SearchSite* ss        = &cfg->ss[search_param * cfg->searches_per_step];
     const int         tot_steps = (cfg->ss_count / cfg->searches_per_step) - search_param;
 
@@ -659,7 +659,7 @@ int svt_av2_full_pixel_search(PictureControlSet* pcs, IntraBcContext* x, BlockSi
 
     // Primary diamond search
     var = full_pixel_diamond(
-        pcs, x, mvp_full, step_param, error_per_bit, MAX_MVSEARCH_STEPS - 1 - step_param, 1, cost_list, fn_ptr, ref_mv);
+        pcs, x, mvp_full, step_param, error_per_bit, SV1_MAX_MVSEARCH_STEPS - 1 - step_param, 1, cost_list, fn_ptr, ref_mv);
 
     // Decide whether to run exhaustive refinement
     bool run_mesh_search = 0;
