@@ -2076,17 +2076,9 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
                 //   av2_make_default_subpel_ms_params(&ms_params, cpi, x, bsize,
                 //                                     &ref_mv.as_mv,
                 //                                     mbmi->pb_mv_precision, 0, NULL);
-                {
-                    FullMvLimits full_mv_limits;
-                    const int    mi_width  = mi_size_wide[bsize];
-                    const int    mi_height = mi_size_high[bsize];
-                    full_mv_limits.row_min = -(((xd->mi_row + mi_height) * MI_SIZE) + AOM_INTERP_EXTEND);
-                    full_mv_limits.col_min = -(((xd->mi_col + mi_width) * MI_SIZE) + AOM_INTERP_EXTEND);
-                    full_mv_limits.row_max = (cm->mi_params.mi_rows - xd->mi_row) * MI_SIZE + AOM_INTERP_EXTEND;
-                    full_mv_limits.col_max = (cm->mi_params.mi_cols - xd->mi_col) * MI_SIZE + AOM_INTERP_EXTEND;
-
-                    av2_set_subpel_mv_search_range(
-                        &ms_params.mv_limits, &full_mv_limits, &ref_mv.as_mv, mbmi->pb_mv_precision);
+                struct buf_2d src_struct;
+                if (!svt2_setup_warp_ms_params(pcs, ctx, cand, &ref_mv.as_mv, bsize, &ms_params, &src_struct, NULL)) {
+                    continue;
                 }
                 const SubpelMvLimits* mv_limits = &ms_params.mv_limits;
 
@@ -2108,7 +2100,6 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
 
                 // Backup initial motion vector and resulting warp params
                 int_mv mv0 = mbmi->mv[0];
-                (void)mv0; // restored only by the disabled refinement path below
                 WarpedMotionParams wm_params0;
                 if (!av2_extend_warp_model(neighbor_is_above,
                                            bsize,
@@ -2165,26 +2156,32 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
                     }
                 }
 
+                // Check that the prediction is in range
+                if (!av2_is_subpelmv_in_range(mv_limits, mbmi->mv[0].as_mv)) {
+                    continue;
+                }
+
                 // Refine motion vector. The final choice of MV and warp model
                 // are stored directly into `mbmi`
-                // av2_refine_mv_for_warp_extend(
-                //     cm, xd, &ms_params, neighbor_is_above, bsize,
-                //     &neighbor_params, cpi->sf.mv_sf.warp_search_method,
-                //     cpi->sf.mv_sf.warp_search_iters);
+                av2_refine_mv_for_warp_extend(
+                    cm, xd, &ms_params, neighbor_is_above, bsize,
+                    &neighbor_params, WARP_SEARCH_SQUARE,
+                    WARP_SEARCH_ITERS);
 
                 // If we changed the MV, update costs
-                // if (mv0.as_int != mbmi->mv[0].as_int) {
-                //     // Keep the refined MV and WM parameters.
-                //     tmp_rate_mv = av2_mv_bit_cost(
-                //         &mbmi->mv[0].as_mv, &ref_mv.as_mv, mbmi->pb_mv_precision,
-                //         &x->mv_costs, MV_COST_WEIGHT,
-                //         ms_params.mv_cost_params.is_adaptive_mvd);
-                //     tmp_rate2 = rate2_nocoeff - rate_mv0 + tmp_rate_mv;
-                // } else {
-                //     // Restore the old MV and WM parameters.
-                //     mbmi->mv[0] = mv0;
-                //     mbmi->wm_params[0] = wm_params0;
-                // }
+                if (mv0.as_int != mbmi->mv[0].as_int) {
+                    // Keep the refined MV and WM parameters.
+                    // tmp_rate_mv = av2_mv_bit_cost(
+                    //     &mbmi->mv[0].as_mv, &ref_mv.as_mv, mbmi->pb_mv_precision,
+                    //     &x->mv_costs, MV_COST_WEIGHT,
+                    //     ms_params.mv_cost_params.is_adaptive_mvd);
+                    // tmp_rate2 = rate2_nocoeff - rate_mv0 + tmp_rate_mv;
+                } else {
+                    // Restore the old MV and WM parameters.
+                    mbmi->mv[0] = mv0;
+                    mbmi->wm_params[0] = wm_params0;
+                }
+                cand->block_mi.mv[0].as_int = cand->mbmi.mv[0].as_int;
 
                 assign_warpmv(cm, xd->submi, bsize, &cand->mbmi.wm_params[0], mi_row, mi_col, 0);
                 xd->mi[0] = mi0org;

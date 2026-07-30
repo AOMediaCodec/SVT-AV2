@@ -5462,89 +5462,91 @@ int av2_refine_mv_for_base_param_warp_model(
   return 1;
 }
 
-//// Try to improve the motion vector over the one determined by NEWMV search,
-//// by running the full WARP_EXTEND prediction pipeline.
-//// For now, this uses the same method as av2_refine_warped_mv()
-//// TODO(rachelbarker): See if we can improve this and av2_refine_warped_mv().
-//void av2_refine_mv_for_warp_extend(const AV2_COMMON *cm, MACROBLOCKD *xd,
-//                                   const SUBPEL_MOTION_SEARCH_PARAMS *ms_params,
-//                                   bool neighbor_is_above, BLOCK_SIZE bsize,
-//                                   const WarpedMotionParams *neighbor_params,
-//                                   WARP_SEARCH_METHOD search_method,
-//                                   int num_iterations) {
-//  MB_MODE_INFO *mbmi = xd->mi[0];
-//
-//  const MV *neighbors = warp_search_info[search_method].neighbors;
-//  const int num_neighbors = warp_search_info[search_method].num_neighbors;
-//  const uint8_t *neighbor_mask = warp_search_info[search_method].neighbor_mask;
-//
-//  const int mv_shift =
-//      (MV_PRECISION_ONE_EIGHTH_PEL - ms_params->mv_cost_params.pb_mv_precision);
-//
-//  MV *best_mv = &mbmi->mv[0].as_mv;
-//
-//  WarpedMotionParams best_wm_params = mbmi->wm_params[0];
-//  unsigned int bestmse;
-//  const SubpelMvLimits *mv_limits = &ms_params->mv_limits;
-//
-//  // Before this function is called, motion_mode_rd will have selected a valid
-//  // warp model, and stored it into mbmi->wm_params, but we have not yet
-//  // actually built and evaluated the resulting prediction
-//  assert(av2_is_subpelmv_in_range(mv_limits, *best_mv));
-//  bestmse = compute_motion_cost(xd, cm, ms_params, bsize, best_mv, 1);
-//
-//  const int mi_row = xd->mi_row;
-//  const int mi_col = xd->mi_col;
-//
-//  // First iteration always scans all neighbors
-//  uint8_t valid_neighbors = UINT8_MAX;
-//
-//  for (int ite = 0; ite < num_iterations; ++ite) {
-//    int best_idx = -1;
-//
-//    for (int idx = 0; idx < num_neighbors; ++idx) {
-//      if ((valid_neighbors & (1 << idx)) == 0) {
-//        continue;
-//      }
-//
-//      unsigned int thismse;
-//
-//      MV this_mv = { best_mv->row + neighbors[idx].row * (1 << mv_shift),
-//                     best_mv->col + neighbors[idx].col * (1 << mv_shift) };
-//
-//      if (mbmi->use_amvd) {
-//        MV diff_mv = { this_mv.row - ms_params->mv_cost_params.ref_mv->row,
-//                       this_mv.col - ms_params->mv_cost_params.ref_mv->col };
-//        if (!check_mvd_valid_amvd(diff_mv)) continue;
-//      }
-//
-//      if (av2_is_subpelmv_in_range(mv_limits, this_mv)) {
-//        if (!av2_extend_warp_model(
-//                neighbor_is_above, bsize, &this_mv, mi_row, mi_col,
-//                neighbor_params, &mbmi->wm_params[0],
-//                get_ref_scale_factors_const(cm, mbmi->ref_frame[0]))) {
-//          thismse = compute_motion_cost(xd, cm, ms_params, bsize, &this_mv, 1);
-//
-//          if (thismse < bestmse) {
-//            best_idx = idx;
-//            best_wm_params = mbmi->wm_params[0];
-//            bestmse = thismse;
-//          }
-//        }
-//      }
-//    }
-//
-//    if (best_idx == -1) break;
-//
-//    if (best_idx >= 0) {
-//      best_mv->row += neighbors[best_idx].row * (1 << mv_shift);
-//      best_mv->col += neighbors[best_idx].col * (1 << mv_shift);
-//      valid_neighbors = neighbor_mask[best_idx];
-//    }
-//  }
-//
-//  mbmi->wm_params[0] = best_wm_params;
-//}
+// Try to improve the motion vector over the one determined by NEWMV search,
+// by running the full WARP_EXTEND prediction pipeline.
+// For now, this uses the same method as av2_refine_warped_mv()
+// TODO(rachelbarker): See if we can improve this and av2_refine_warped_mv().
+void av2_refine_mv_for_warp_extend(const AV2_COMMON *cm, MACROBLOCKD *xd,
+                                   const SUBPEL_MOTION_SEARCH_PARAMS *ms_params,
+                                   bool neighbor_is_above, BLOCK_SIZE bsize,
+                                   const WarpedMotionParams *neighbor_params,
+                                   WARP_SEARCH_METHOD search_method,
+                                   int num_iterations) {
+  MB_MODE_INFO *mbmi = xd->mi[0];
+
+  const struct scale_factors *sf = NULL;
+      //get_ref_scale_factors_const(cm, mbmi->ref_frame[0]);
+
+  const MV *neighbors = warp_search_info[search_method].neighbors;
+  const int num_neighbors = warp_search_info[search_method].num_neighbors;
+  const uint8_t *neighbor_mask = warp_search_info[search_method].neighbor_mask;
+
+  const int mv_shift =
+      (MV_PRECISION_ONE_EIGHTH_PEL - ms_params->mv_cost_params.pb_mv_precision);
+
+  MV *best_mv = &mbmi->mv[0].as_mv;
+
+  WarpedMotionParams best_wm_params = mbmi->wm_params[0];
+  unsigned int bestmse;
+  const SubpelMvLimits *mv_limits = &ms_params->mv_limits;
+
+  // Before this function is called, motion_mode_rd will have selected a valid
+  // warp model, and stored it into mbmi->wm_params, but we have not yet
+  // actually built and evaluated the resulting prediction
+  assert(av2_is_subpelmv_in_range(mv_limits, *best_mv));
+  bestmse = compute_motion_cost(xd, cm, ms_params, bsize, best_mv, 1);
+
+  const int mi_row = xd->mi_row;
+  const int mi_col = xd->mi_col;
+
+  // First iteration always scans all neighbors
+  uint8_t valid_neighbors = UINT8_MAX;
+
+  for (int ite = 0; ite < num_iterations; ++ite) {
+    int best_idx = -1;
+
+    for (int idx = 0; idx < num_neighbors; ++idx) {
+      if ((valid_neighbors & (1 << idx)) == 0) {
+        continue;
+      }
+
+      unsigned int thismse;
+
+      MV this_mv = { best_mv->row + neighbors[idx].row * (1 << mv_shift),
+                     best_mv->col + neighbors[idx].col * (1 << mv_shift) };
+
+      if (mbmi->use_amvd) {
+        MV diff_mv = { this_mv.row - ms_params->mv_cost_params.ref_mv->row,
+                       this_mv.col - ms_params->mv_cost_params.ref_mv->col };
+        if (!check_mvd_valid_amvd(diff_mv)) continue;
+      }
+
+      if (av2_is_subpelmv_in_range(mv_limits, this_mv)) {
+        if (!av2_extend_warp_model(
+                neighbor_is_above, bsize, &this_mv, mi_row, mi_col,
+                neighbor_params, &mbmi->wm_params[0], sf)) {
+          thismse = compute_motion_cost(xd, cm, ms_params, bsize, &this_mv, 1);
+
+          if (thismse < bestmse) {
+            best_idx = idx;
+            best_wm_params = mbmi->wm_params[0];
+            bestmse = thismse;
+          }
+        }
+      }
+    }
+
+    if (best_idx == -1) break;
+
+    if (best_idx >= 0) {
+      best_mv->row += neighbors[best_idx].row * (1 << mv_shift);
+      best_mv->col += neighbors[best_idx].col * (1 << mv_shift);
+      valid_neighbors = neighbor_mask[best_idx];
+    }
+  }
+
+  mbmi->wm_params[0] = best_wm_params;
+}
 //
 //// =============================================================================
 ////  Public cost function: mv_cost + pred error
