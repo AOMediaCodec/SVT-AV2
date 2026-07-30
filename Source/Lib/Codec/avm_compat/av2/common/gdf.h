@@ -27,6 +27,10 @@ enum Direction { GDF_VER, GDF_HOR, GDF_DIAG0, GDF_DIAG1, GDF_NUM_DIRS };
 #define GDF_RDO_QP_NUM (1 << GDF_RDO_QP_NUM_LOG2)
 #define GDF_RDO_SCALE_NUM (1 << GDF_RDO_SCALE_NUM_LOG2)
 
+/*!\brief Function to calculate block index in list of block on/off flags
+ */
+int gdf_get_block_idx(const AV2_COMMON* cm, int y_h, int y_w);
+
 /*!\brief Function to check whether GDF allowed.
  */
 static inline int is_allow_gdf(const AV2_COMMON* cm) {

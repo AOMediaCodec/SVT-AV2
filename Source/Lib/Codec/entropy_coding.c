@@ -31,6 +31,7 @@
 #include "avm_compat/av2/common/entropymode.h"
 #include "avm_compat/av2/common/pred_common.h"
 #include "avm_compat/av2/common/cdef.h"
+#include "avm_compat/av2/common/gdf.h"
 #include "avm_compat/av2/common/bru.h"
 #include "avm_compat/av2/common/mvref_common.h"
 #include "avm_compat/av2/common/cfl.h"
@@ -2216,25 +2217,26 @@ static AVM_INLINE void write_cfl_alphas(FRAME_CONTEXT* const ec_ctx, uint8_t idx
     }
 }
 
-// static AVM_INLINE void write_gdf(const AV2_COMMON *cm, MACROBLOCKD *const xd,
-//                                  avm_writer *w) {
-//   if (!is_allow_gdf(cm)) return;
-//   if ((cm->gdf_info.gdf_mode < 2) || (cm->gdf_info.gdf_block_num <= 1)) return;
-//   if ((xd->mi_row % cm->mib_size != 0) || (xd->mi_col % cm->mib_size != 0))
-//     return;
+static AVM_INLINE void write_gdf(const AV2_COMMON* cm, MACROBLOCKD* const xd, avm_writer* w) {
+    if (!is_allow_gdf(cm)) {
+        return;
+    }
+    if ((cm->gdf_info.gdf_mode < 2) || (cm->gdf_info.gdf_block_num <= 1)) {
+        return;
+    }
+    if ((xd->mi_row % cm->mib_size != 0) || (xd->mi_col % cm->mib_size != 0)) {
+        return;
+    }
 
-//   for (int mi_row = xd->mi_row; mi_row < xd->mi_row + cm->mib_size; mi_row++) {
-//     for (int mi_col = xd->mi_col; mi_col < xd->mi_col + cm->mib_size;
-//          mi_col++) {
-//       int blk_idx =
-//           gdf_get_block_idx(cm, mi_row << MI_SIZE_LOG2, mi_col << MI_SIZE_LOG2);
-//       if (blk_idx >= 0) {
-//         avm_write_symbol(w, cm->gdf_info.gdf_block_flags[blk_idx],
-//                          xd->tile_ctx->gdf_cdf, 2);
-//       }
-//     }
-//   }
-// }
+    for (int mi_row = xd->mi_row; mi_row < xd->mi_row + cm->mib_size; mi_row++) {
+        for (int mi_col = xd->mi_col; mi_col < xd->mi_col + cm->mib_size; mi_col++) {
+            int blk_idx = gdf_get_block_idx(cm, mi_row << MI_SIZE_LOG2, mi_col << MI_SIZE_LOG2);
+            if (blk_idx >= 0) {
+                avm_write_symbol(w, cm->gdf_info.gdf_block_flags[blk_idx], xd->tile_ctx->gdf_cdf, 2);
+            }
+        }
+    }
+}
 
 static AVM_INLINE void write_cdef(const AV2_COMMON* cm, MACROBLOCKD* const xd, avm_writer* w, int skip) {
     if (cm->features.coded_lossless) {
@@ -2691,7 +2693,9 @@ static AVM_INLINE void pack_inter_mode_mvs(AV2_COMMON* const cm, MACROBLOCK* x, 
     //   assert(0);
     // }
 
-    //if (xd->tree_type != CHROMA_PART) write_gdf(cm, xd, w);
+    if (xd->tree_type != CHROMA_PART) {
+        write_gdf(cm, xd, w);
+    }
 
     if (xd->tree_type != CHROMA_PART) {
         write_cdef(cm, xd, w, skip);
@@ -3146,7 +3150,9 @@ static AVM_INLINE void write_mb_modes_kf(AV2_COMMON* const cm, MACROBLOCKD* xd,
     //if (!seg->segid_preskip && seg->update_map && xd->tree_type != CHROMA_PART)
     //    write_segment_id(cpi, mbmi, w, seg, segp, skip);
 
-    //if (xd->tree_type != CHROMA_PART) write_gdf(cm, xd, w);
+    if (xd->tree_type != CHROMA_PART) {
+        write_gdf(cm, xd, w);
+    }
 
     if (xd->tree_type != CHROMA_PART) {
         write_cdef(cm, xd, w, skip);

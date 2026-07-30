@@ -334,6 +334,7 @@ set(avm_compat_files
         avm_compat/av2/common/ccso.c
         avm_compat/av2/common/ccso.h
         avm_compat/av2/common/gdf.h
+        avm_compat/av2/common/gdf.c
         avm_compat/av2/common/odintrin.c
         avm_compat/av2/common/odintrin.h
         avm_compat/av2/common/cost.c
