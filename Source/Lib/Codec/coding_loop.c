@@ -542,8 +542,6 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
     // sequence header, but may actually be off in certain presets, which would be controlled by scs->mfmv_enabled
     if (pcs->scs->mfmv_enabled && cm->seq_params.order_hint_info.enable_ref_frame_mvs && pcs->slice_type != I_SLICE &&
         pcs->ppcs->is_ref) {
-        int                               mi_row      = ctx->blk_org_y >> MI_SIZE_LOG2;
-        int                               mi_col      = ctx->blk_org_x >> MI_SIZE_LOG2;
         MACROBLOCKD*                      xd          = &md_ctx->av2x->e_mbd;
         const CommonModeInfoParams* const mi_params   = &cm->mi_params;
         const int                         mi_grid_idx = get_mi_grid_idx(mi_params, mi_row, mi_col);
@@ -619,8 +617,13 @@ void svt_aom_encode_sb(SequenceControlSet* scs, PictureControlSet* pcs, EncDecCo
         update_b(pcs, ctx, pc_tree->block_data[PART_N][0], &ptree->blk_data[0], mi_row, mi_col, bsize);
         break;
     case SV1_PARTITION_HORZ:
-        update_b(
-            pcs, ctx, pc_tree->block_data[PART_H][0], &ptree->blk_data[0], mi_row, mi_col, get_part_child_bsize(bsize, PART_H, 0));
+        update_b(pcs,
+                 ctx,
+                 pc_tree->block_data[PART_H][0],
+                 &ptree->blk_data[0],
+                 mi_row,
+                 mi_col,
+                 get_part_child_bsize(bsize, PART_H, 0));
         if (mi_row + hbs < pcs->ppcs->av1_cm->mi_rows) {
             update_b(pcs,
                      ctx,
@@ -632,8 +635,13 @@ void svt_aom_encode_sb(SequenceControlSet* scs, PictureControlSet* pcs, EncDecCo
         }
         break;
     case SV1_PARTITION_VERT:
-        update_b(
-            pcs, ctx, pc_tree->block_data[PART_V][0], &ptree->blk_data[0], mi_row, mi_col, get_part_child_bsize(bsize, PART_V, 0));
+        update_b(pcs,
+                 ctx,
+                 pc_tree->block_data[PART_V][0],
+                 &ptree->blk_data[0],
+                 mi_row,
+                 mi_col,
+                 get_part_child_bsize(bsize, PART_V, 0));
         if (mi_col + hbs < pcs->ppcs->av1_cm->mi_cols) {
             update_b(pcs,
                      ctx,

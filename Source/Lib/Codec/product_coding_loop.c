@@ -670,7 +670,7 @@ static void md_update_all_neighbour_arrays(PictureControlSet* pcs, ModeDecisionC
     BlockSize    sub_bsize = partition_mi_offset(pc_tree->bsize, shape, nsi, &mi_row, &mi_col);
 
     update_ctx_na_from_blk(pcs, ctx, sub_bsize, mi_row, mi_col);
-    svt_aom_update_mi_map(pcs, ctx, pc_tree->partition, sub_bsize, mi_row, mi_col);
+    svt_aom_update_mi_map(pcs, ctx, sub_bsize, mi_row, mi_col);
     av2_mark_block_as_coded(xd, av1_to_av2_bsize[sub_bsize], pcs->ppcs->av2_cm->sb_size);
 }
 
@@ -6078,8 +6078,8 @@ void svt_aom_init_sb_data(SequenceControlSet* scs, PictureControlSet* pcs, ModeD
 /* Update shapes and tot_shapes with the shapes to be tested at the current d1 depth, based on block
 characteristics and settings.
 */
-static void derive_shapes_to_test(PictureControlSet* pcs, ModeDecisionContext* ctx, const int mi_row,
-                                  const int mi_col, const BlockSize bsize, Part shapes[9], uint8_t* tot_shapes) {
+static void derive_shapes_to_test(PictureControlSet* pcs, ModeDecisionContext* ctx, const int mi_row, const int mi_col,
+                                  const BlockSize bsize, Part shapes[9], uint8_t* tot_shapes) {
     const int sq_size  = SV1_block_size_wide[bsize];
     const int hbs      = SV1_mi_size_wide[bsize] >> 1;
     const int has_rows = mi_row + hbs < pcs->ppcs->av1_cm->mi_rows;
@@ -6141,7 +6141,7 @@ static bool test_split_partition(SequenceControlSet* scs, PictureControlSet* pcs
     }
     // if hbd_md is 0, we may still use 10bit lambda to generate final costs if we are bypassing encdec for 10bit content.
     const bool     used_10bit_at_mds3 = (ctx->encoder_bit_depth > SVT_EIGHT_BIT && ctx->bypass_encdec &&
-                                     svt_aom_do_md_recon(pcs->ppcs, ctx));
+                                         svt_aom_do_md_recon(pcs->ppcs, ctx));
     const uint32_t full_lambda        = ctx->hbd_md || used_10bit_at_mds3 ? ctx->rdmult_sb[SVT_10_BIT_MD]
                                                                           : ctx->rdmult_sb[SVT_8_BIT_MD];
     int64_t        above_split_rate   = svt_aom_partition_rate_cost(pcs->ppcs,
@@ -6170,8 +6170,7 @@ static bool test_split_partition(SequenceControlSet* scs, PictureControlSet* pcs
 
         // Check current depth cost; if larger than parent, exit early
         if (pc_tree->rdc.valid) {
-            assert(!ctx->pred_depth_only &&
-                   "If PD1 and pred depth only, parent depth cost should be unavailable");
+            assert(!ctx->pred_depth_only && "If PD1 and pred depth only, parent depth cost should be unavailable");
             const uint32_t th = (i == 0)
                 ? (ctx->depth_early_exit_ctrls.split_cost_th == 0 ? 1000 : ctx->depth_early_exit_ctrls.split_cost_th)
                 : (ctx->depth_early_exit_ctrls.early_exit_th == 0 ? 1000 : ctx->depth_early_exit_ctrls.early_exit_th);
@@ -6221,8 +6220,6 @@ static bool test_split_partition(SequenceControlSet* scs, PictureControlSet* pcs
 
 static bool test_depth(SequenceControlSet* scs, PictureControlSet* pcs, ModeDecisionContext* ctx, const Part* shapes,
                        uint32_t tot_shapes, bool split_flag, PC_TREE* pc_tree, const int mi_row, const int mi_col) {
-    const bool         allintra         = scs->allintra;
-    const bool         rtc_tune         = scs->static_config.rtc;
     PictureBufferDesc* input_pic        = ctx->hbd_md ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
 
     // Copy neighbour arrays to temp buffer for later reuse if testing more than 1 NSQ shape
@@ -6236,7 +6233,7 @@ static bool test_depth(SequenceControlSet* scs, PictureControlSet* pcs, ModeDeci
 
     // if hbd_md is 0, we may still use 10bit lambda to generate final costs if we are bypassing encdec for 10bit content.
     const bool     used_10bit_at_mds3 = (ctx->encoder_bit_depth > SVT_EIGHT_BIT && ctx->bypass_encdec &&
-                                     svt_aom_do_md_recon(pcs->ppcs, ctx));
+                                         svt_aom_do_md_recon(pcs->ppcs, ctx));
     const uint32_t full_lambda        = ctx->hbd_md || used_10bit_at_mds3 ? ctx->rdmult_sb[SVT_10_BIT_MD]
                                                                           : ctx->rdmult_sb[SVT_8_BIT_MD];
 
@@ -6246,7 +6243,7 @@ static bool test_depth(SequenceControlSet* scs, PictureControlSet* pcs, ModeDeci
     for (uint32_t shape_idx = 0; shape_idx < tot_shapes; shape_idx++) {
         //each shape should start with the same ref_mv_bank (the same as the square).
         ctx->av2x->e_mbd.warp_param_bank = warp_bank_before_shapes;
-        const Part shape           = shapes[shape_idx];
+        const Part shape                 = shapes[shape_idx];
         uint8_t    shape_block_cnt = num_ns_per_shape[shape];
 
         // Check that shape is valid, and adjust tested blocks so only valid blocks are tested
@@ -6276,7 +6273,7 @@ static bool test_depth(SequenceControlSet* scs, PictureControlSet* pcs, ModeDeci
             // future shapes.
             int temp_mi_row = mi_row;
             int temp_mi_col = mi_col;
-            const BlockSize blk_bsize = partition_mi_offset(pc_tree->bsize, shape, nsi, &temp_mi_row, &temp_mi_col);
+            const BlockSize blk_bsize   = partition_mi_offset(pc_tree->bsize, shape, nsi, &temp_mi_row, &temp_mi_col);
             // Get the blk_geom and blk_ptr for the current block within the shape being tested
             ctx->blk_geom = get_blk_geom_mds(scs->blk_geom_mds, blk_bsize);
             // Allocate the BlkStruct on the fly the first time this block (shape/nsi/depth combination)
@@ -6374,8 +6371,8 @@ static bool test_depth(SequenceControlSet* scs, PictureControlSet* pcs, ModeDeci
  * Based on the block costs, selects the best partition for a parent block (if NSQ
  * shapes are present). Finally, performs inter-depth decision towards a final partitiioning.
  */
-bool svt_aom_pick_partition(SequenceControlSet* scs, PictureControlSet* pcs, ModeDecisionContext* ctx,
-                            PC_TREE* pc_tree, int mi_row, int mi_col) {
+bool svt_aom_pick_partition(SequenceControlSet* scs, PictureControlSet* pcs, ModeDecisionContext* ctx, PC_TREE* pc_tree,
+                            int mi_row, int mi_col) {
     pc_tree->mi_row    = mi_row;
     pc_tree->mi_col    = mi_col;
     pc_tree->rdc.valid = 0;
