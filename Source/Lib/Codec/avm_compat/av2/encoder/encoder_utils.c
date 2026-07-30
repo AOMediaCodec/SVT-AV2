@@ -11,41 +11,21 @@
  */
 
 #include <assert.h>
-#include <limits.h>
 
 #include "av2/encoder/encoder_utils.h"
+#include "aom_dsp_rtcd.h"
 
 /* clang-format off */
 
-static INLINE unsigned int svt_avm_sse64_to_u32(uint64_t sse64) {
-    return (unsigned int)(sse64 > UINT_MAX ? UINT_MAX : sse64);
-}
-
-static INLINE uint64_t svt_avm_sse_block(const uint16_t* a, int a_stride, const uint16_t* b, int b_stride, int w,
-                                         int h) {
-    uint64_t sse = 0;
-    for (int y = 0; y < h; ++y) {
-        for (int x = 0; x < w; ++x) {
-            const int diff = (int)a[x] - (int)b[x];
-            sse += (uint64_t)(diff * diff);
-        }
-        a += a_stride;
-        b += b_stride;
-    }
-    return sse;
-}
-
-#define SVT_DECL_AVM_MSE_WRAPPER(W, H, BS)                                                     \
-    static unsigned int svt_avm_mse_##W##x##H(                                                 \
+#define SVT_DECL_AVM_VARIANCE_WRAPPER(W, H, BS)                                                \
+    static unsigned int svt_avm_variance_##W##x##H(                                            \
         const uint16_t* a, int a_stride, const uint16_t* b, int b_stride, unsigned int* sse) { \
-        const uint64_t sse64 = svt_avm_sse_block(a, a_stride, b, b_stride, W, H);              \
-        *sse                 = svt_avm_sse64_to_u32(sse64);                                    \
-        return *sse;                                                                           \
+        return svt_aom_variance_highbd_c(a, a_stride, b, b_stride, W, H, sse);                 \
     }
 
-SVT_AVM_BLOCK_SIZE_LIST(SVT_DECL_AVM_MSE_WRAPPER)
+SVT_AVM_BLOCK_SIZE_LIST(SVT_DECL_AVM_VARIANCE_WRAPPER)
 
-#define SVT_AVM_VFP_ENTRY(W, H, BS) [BS] = {.vf = svt_avm_mse_##W##x##H},
+#define SVT_AVM_VFP_ENTRY(W, H, BS) [BS] = {.vf = svt_avm_variance_##W##x##H},
 
 static const avm_variance_fn_ptr_t svt_avm_vfp_by_bsize[BLOCK_SIZES_ALL] = {SVT_AVM_BLOCK_SIZE_LIST(SVT_AVM_VFP_ENTRY)};
 
