@@ -461,7 +461,7 @@ static void tpl_subpel_search(SequenceControlSet* scs, PictureParentControlSet* 
     mv_limits.row_max  = (cm->mi_rows - xd->mi_row) * MI_SIZE + AOM_INTERP_EXTEND;
     mv_limits.col_max  = (cm->mi_cols - xd->mi_col) * MI_SIZE + AOM_INTERP_EXTEND;
     svt_av2_set_mv_search_range(&mv_limits, &ref_mv);
-    svt_av2_set_subpel_mv_search_range(&ms_params->mv_limits, (FullMvLimits*)&mv_limits, &ref_mv);
+    svt_av2_set_subpel_mv_search_range(&ms_params->mv_limits, (SV1_FullMvLimits*)&mv_limits, &ref_mv);
 
     // Mvcost params
     int32_t qIndex = scs->static_config.qp;
@@ -510,7 +510,7 @@ static void tpl_subpel_search(SequenceControlSet* scs, PictureParentControlSet* 
     unsigned int pred_sse = 0; // not used
 
     // Assign which subpel search method to use - always use pruned because tested regular and did not give any gain
-    fractional_mv_step_fp* subpel_search_method = svt_av2_find_best_sub_pixel_tree_pruned;
+    SV1_fractional_mv_step_fp* subpel_search_method = svt_av2_find_best_sub_pixel_tree_pruned;
     ms_params->pred_variance_th                 = 0;
     ms_params->abs_th_mult                      = 0;
     ms_params->round_dev_th                     = MAX_SIGNED_VALUE;

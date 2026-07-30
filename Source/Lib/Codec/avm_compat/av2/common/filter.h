@@ -193,16 +193,16 @@ static INLINE const int16_t *av2_get_interp_filter_subpel_kernel(
   return filter_params->filter_ptr + filter_params->taps * subpel;
 }
 
-// static INLINE const InterpFilterParams *av2_get_filter(int subpel_search) {
-//   assert(subpel_search >= USE_2_TAPS);
-//
-//   switch (subpel_search) {
-//     case USE_2_TAPS: return &av2_interp_4tap[BILINEAR];
-//     case USE_4_TAPS: return &av2_interp_4tap[EIGHTTAP_REGULAR];
-//     case USE_8_TAPS: return &av2_interp_filter_params_list[EIGHTTAP_REGULAR];
-//     default: assert(0); return NULL;
-//   }
-// }
+static INLINE const InterpFilterParams *av2_get_filter(int subpel_search) {
+  assert(subpel_search >= USE_2_TAPS);
+
+  switch (subpel_search) {
+    case USE_2_TAPS: return &av2_interp_4tap[BILINEAR];
+    case USE_4_TAPS: return &av2_interp_4tap[EIGHTTAP_REGULAR];
+    case USE_8_TAPS: return &av2_interp_filter_params_list[EIGHTTAP_REGULAR];
+    default: assert(0); return NULL;
+  }
+}
 //
 // On AArch64, ASM_NEON/mem_neon.h already defines get_filter_tap (taking SV1_InterpFilterParams);
 // guard this definition out there to avoid a duplicate definition in NEON translation units.

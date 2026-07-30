@@ -29,7 +29,7 @@ extern "C" {
 #endif
 
 #define SV1_INVALID_MV 0x80008000
-#define CHECK_MV_EQUAL(mv1, mv2) (((mv1).y == (mv2).y) && ((mv1).x == (mv2).x))
+#define SV1_CHECK_MV_EQUAL(mv1, mv2) (((mv1).y == (mv2).y) && ((mv1).x == (mv2).x))
 
 // The mv limit for fullpel mvs
 typedef struct {
@@ -37,7 +37,7 @@ typedef struct {
     int col_max;
     int row_min;
     int row_max;
-} FullMvLimits;
+} SV1_FullMvLimits;
 
 #pragma pack(push, 1)
 

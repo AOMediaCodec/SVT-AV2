@@ -293,7 +293,7 @@ static AOM_FORCE_INLINE void svt_second_level_check_v2(MacroBlockD* xd, const st
                                                        const svt_mv_cost_param* mv_cost_params, unsigned int* besterr,
                                                        unsigned int* sse1, int* distortion, int is_scaled) {
     assert(best_mv->y == this_mv.y + diag_step.y || best_mv->x == this_mv.x + diag_step.x);
-    if (CHECK_MV_EQUAL(this_mv, *best_mv)) {
+    if (SV1_CHECK_MV_EQUAL(this_mv, *best_mv)) {
         return;
     } else if (this_mv.y == best_mv->y) {
         // Search away from diagonal step since diagonal search did not provide any
@@ -760,7 +760,7 @@ int svt_av2_find_best_sub_pixel_tree(void* ictx, MacroBlockD* xd, const struct A
             xd, cm, iter_center_mv, bestmv, hstep, mv_limits, var_params, mv_cost_params, &besterr, sse1, distortion);
 
         // Check diagonal sub-pixel position
-        if (!CHECK_MV_EQUAL(iter_center_mv, *bestmv) && iters_per_step > 1) {
+        if (!SV1_CHECK_MV_EQUAL(iter_center_mv, *bestmv) && iters_per_step > 1) {
             svt_second_level_check_v2(xd,
                                       cm,
                                       iter_center_mv,

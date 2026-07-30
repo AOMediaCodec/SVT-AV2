@@ -426,6 +426,8 @@ set(avm_compat_files
         avm_compat/avm_dsp/avm_convolve.c
         avm_compat/av2/encoder/mcomp2.h
         avm_compat/av2/encoder/mcomp2.c
+        avm_compat/av2/encoder/motion_search_facade.h
+        avm_compat/av2/encoder/motion_search_facade.c
         avm_compat/av2/common/intra_dip.h
         avm_compat/av2/encoder/pickcdef.h
         avm_compat/av2/encoder/pickcdef.c

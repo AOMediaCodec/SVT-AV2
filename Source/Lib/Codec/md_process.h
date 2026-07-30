@@ -22,6 +22,7 @@
 #include "enc_inter_prediction.h"
 
 #include "avm_compat/av2/common/blockd.h"
+#include "avm_compat/av2/encoder/mcomp2.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -808,6 +809,8 @@ typedef struct ModeDecisionContext {
     MdPmeCtrls             md_pme_ctrls;
     MdSubPelSearchCtrls    md_subpel_me_ctrls;
     MdSubPelSearchCtrls    md_subpel_pme_ctrls;
+    search_site_config av2_search_sites[NUM_DISTINCT_SEARCH_METHODS];
+    int                av2_search_sites_stride;
     PmeResults             pme_res[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
     InterCompCtrls         inter_comp_ctrls;
     InterIntraCompCtrls    inter_intra_comp_ctrls;

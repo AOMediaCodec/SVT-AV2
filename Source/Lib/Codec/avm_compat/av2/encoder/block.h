@@ -24,6 +24,11 @@
 extern "C" {
 #endif
 
+//! Minimum linear dimension of a tpl block
+#define MIN_TPL_BSIZE_1D 16
+//! Maximum number of tpl block in a super block
+#define MAX_TPL_BLK_IN_SB (MAX_SB_SIZE / MIN_TPL_BSIZE_1D)
+
 /*! \brief Each source plane of the current macroblock
  *
  * This struct also stores the txfm buffers and quantizer settings.
@@ -705,7 +710,7 @@ typedef struct macroblock {
     /*!
    *  Buffer used for upsampled prediction.
    */
-    //uint16_t *upsample_pred;
+    uint16_t *upsample_pred;
     /**@}*/
 
     /*****************************************************************************
@@ -957,7 +962,7 @@ typedef struct macroblock {
     //! Variance of the source frame.
     //unsigned int source_variance;
     //! SSE of the current predictor.
-    //unsigned int pred_sse[SINGLE_REF_FRAMES];
+    unsigned int pred_sse[SINGLE_REF_FRAMES];
     /*! Simple motion search buffers. */
     //SimpleMotionDataBufs *sms_bufs;
     /*! \brief Determines what encoding decision should be reused. */

@@ -104,18 +104,18 @@ typedef struct {
     SV1_SUBPEL_SEARCH_VAR_PARAMS var_params;
 } SV1_SUBPEL_MOTION_SEARCH_PARAMS;
 
-typedef int(fractional_mv_step_fp)(void* ictx, MacroBlockD* xd, const struct Av1Common* const cm,
+typedef int(SV1_fractional_mv_step_fp)(void* ictx, MacroBlockD* xd, const struct Av1Common* const cm,
                                    SV1_SUBPEL_MOTION_SEARCH_PARAMS* ms_params, Mv start_mv, Mv* bestmv, int* distortion,
                                    unsigned int* sse1, int qp, BlockSize bsize, uint8_t is_intra_bordered);
-extern fractional_mv_step_fp svt_av2_find_best_sub_pixel_tree;
-extern fractional_mv_step_fp svt_av2_find_best_sub_pixel_tree_pruned;
+extern SV1_fractional_mv_step_fp svt_av2_find_best_sub_pixel_tree;
+extern SV1_fractional_mv_step_fp svt_av2_find_best_sub_pixel_tree_pruned;
 
 int svt_aom_fp_mv_err_cost(const Mv* mv, const svt_mv_cost_param* mv_cost_params);
 int svt_aom_fp_mvsad_err_cost(const Mv* mv, const svt_mv_cost_param* mv_cost_params);
 
-static INLINE void svt_av2_set_subpel_mv_search_range(SubpelMvLimits* subpel_limits, const FullMvLimits* mv_limits,
+static INLINE void svt_av2_set_subpel_mv_search_range(SubpelMvLimits* subpel_limits, const SV1_FullMvLimits* mv_limits,
                                                       const Mv* ref_mv) {
-    const int max_mv = GET_MV_SUBPEL(MAX_FULL_PEL_VAL);
+    const int max_mv = GET_MV_SUBPEL(SV1_MAX_FULL_PEL_VAL);
     const int minc   = AOMMAX(GET_MV_SUBPEL(mv_limits->col_min), ref_mv->x - max_mv);
     const int maxc   = AOMMIN(GET_MV_SUBPEL(mv_limits->col_max), ref_mv->x + max_mv);
     const int minr   = AOMMAX(GET_MV_SUBPEL(mv_limits->row_min), ref_mv->y - max_mv);
