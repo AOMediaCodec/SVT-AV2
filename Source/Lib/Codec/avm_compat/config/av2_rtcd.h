@@ -120,43 +120,77 @@ typedef void (*av2_cfl_subsample_hbd_fn)(const uint16_t* input, int input_stride
 typedef void (*av2_cfl_predict_hbd_fn)(const int16_t* pred_buf_q3, uint16_t* dst, int dst_stride, int alpha_q3, int bd);
 
 av2_cfl_subsample_hbd_fn av2_cfl_get_luma_subsampling_420_hbd_c(TX_SIZE tx_size);
-#define av2_cfl_get_luma_subsampling_420_hbd av2_cfl_get_luma_subsampling_420_hbd_c
+av2_cfl_subsample_hbd_fn av2_cfl_get_luma_subsampling_420_hbd_ssse3(TX_SIZE tx_size);
+av2_cfl_subsample_hbd_fn av2_cfl_get_luma_subsampling_420_hbd_avx2(TX_SIZE tx_size);
+av2_cfl_subsample_hbd_fn av2_cfl_get_luma_subsampling_420_hbd_neon(TX_SIZE tx_size);
+RTCD_EXTERN              av2_cfl_subsample_hbd_fn (*av2_cfl_get_luma_subsampling_420_hbd)(TX_SIZE tx_size);
 
 av2_cfl_subsample_hbd_fn av2_cfl_get_luma_subsampling_420_hbd_121_c(TX_SIZE tx_size);
-#define av2_cfl_get_luma_subsampling_420_hbd_121 av2_cfl_get_luma_subsampling_420_hbd_121_c
+av2_cfl_subsample_hbd_fn av2_cfl_get_luma_subsampling_420_hbd_121_avx2(TX_SIZE tx_size);
+RTCD_EXTERN              av2_cfl_subsample_hbd_fn (*av2_cfl_get_luma_subsampling_420_hbd_121)(TX_SIZE tx_size);
 
 av2_cfl_subsample_hbd_fn av2_cfl_get_luma_subsampling_420_hbd_colocated_c(TX_SIZE tx_size);
-#define av2_cfl_get_luma_subsampling_420_hbd_colocated av2_cfl_get_luma_subsampling_420_hbd_colocated_c
+av2_cfl_subsample_hbd_fn av2_cfl_get_luma_subsampling_420_hbd_colocated_avx2(TX_SIZE tx_size);
+RTCD_EXTERN              av2_cfl_subsample_hbd_fn (*av2_cfl_get_luma_subsampling_420_hbd_colocated)(TX_SIZE tx_size);
 
 av2_cfl_subsample_hbd_fn av2_cfl_get_luma_subsampling_422_hbd_c(TX_SIZE tx_size);
-#define av2_cfl_get_luma_subsampling_422_hbd av2_cfl_get_luma_subsampling_422_hbd_c
+av2_cfl_subsample_hbd_fn av2_cfl_get_luma_subsampling_422_hbd_ssse3(TX_SIZE tx_size);
+av2_cfl_subsample_hbd_fn av2_cfl_get_luma_subsampling_422_hbd_avx2(TX_SIZE tx_size);
+av2_cfl_subsample_hbd_fn av2_cfl_get_luma_subsampling_422_hbd_neon(TX_SIZE tx_size);
+RTCD_EXTERN              av2_cfl_subsample_hbd_fn (*av2_cfl_get_luma_subsampling_422_hbd)(TX_SIZE tx_size);
 
 av2_cfl_subsample_hbd_fn av2_cfl_get_luma_subsampling_444_hbd_c(TX_SIZE tx_size);
-#define av2_cfl_get_luma_subsampling_444_hbd av2_cfl_get_luma_subsampling_444_hbd_c
+av2_cfl_subsample_hbd_fn av2_cfl_get_luma_subsampling_444_hbd_ssse3(TX_SIZE tx_size);
+av2_cfl_subsample_hbd_fn av2_cfl_get_luma_subsampling_444_hbd_avx2(TX_SIZE tx_size);
+av2_cfl_subsample_hbd_fn av2_cfl_get_luma_subsampling_444_hbd_neon(TX_SIZE tx_size);
+RTCD_EXTERN              av2_cfl_subsample_hbd_fn (*av2_cfl_get_luma_subsampling_444_hbd)(TX_SIZE tx_size);
 
 av2_cfl_predict_hbd_fn av2_cfl_get_predict_hbd_fn_c(TX_SIZE tx_size);
-#define av2_cfl_get_predict_hbd_fn av2_cfl_get_predict_hbd_fn_c
+av2_cfl_predict_hbd_fn av2_cfl_get_predict_hbd_fn_ssse3(TX_SIZE tx_size);
+av2_cfl_predict_hbd_fn av2_cfl_get_predict_hbd_fn_avx2(TX_SIZE tx_size);
+av2_cfl_predict_hbd_fn av2_cfl_get_predict_hbd_fn_neon(TX_SIZE tx_size);
+RTCD_EXTERN            av2_cfl_predict_hbd_fn (*av2_cfl_get_predict_hbd_fn)(TX_SIZE tx_size);
 
-// MHCCP (multi-hypothesis cross-component prediction) kernels; C-only, bare name aliases the _c version.
 struct macroblockd;
 void av2_mhccp_implicit_fetch_neighbor_luma_420_c(const uint16_t* input, int input_stride, int above_lines,
                                                   int left_lines, int is_top_sb_boundary, int ref_width, int ref_height,
                                                   int sub_y, uint8_t cfl_ds_filter_index, int width, int height,
                                                   uint16_t* output_q3, int output_stride);
-#define av2_mhccp_implicit_fetch_neighbor_luma_420 av2_mhccp_implicit_fetch_neighbor_luma_420_c
+void av2_mhccp_implicit_fetch_neighbor_luma_420_avx2(const uint16_t* input, int input_stride, int above_lines,
+                                                     int left_lines, int is_top_sb_boundary, int ref_width,
+                                                     int ref_height, int sub_y, uint8_t cfl_ds_filter_index, int width,
+                                                     int height, uint16_t* output_q3, int output_stride);
+RTCD_EXTERN void (*av2_mhccp_implicit_fetch_neighbor_luma_420)(const uint16_t* input, int input_stride, int above_lines,
+                                                               int left_lines, int is_top_sb_boundary, int ref_width,
+                                                               int ref_height, int sub_y, uint8_t cfl_ds_filter_index,
+                                                               int width, int height, uint16_t* output_q3,
+                                                               int output_stride);
 
 void av2_mhccp_implicit_fetch_neighbor_chroma_c(const uint16_t* input, int input_stride, TX_SIZE tx_size,
                                                 int above_lines, int left_lines, int is_top_sb_boundary, int ref_width,
                                                 int ref_height, uint16_t* output_q3);
-#define av2_mhccp_implicit_fetch_neighbor_chroma av2_mhccp_implicit_fetch_neighbor_chroma_c
+void av2_mhccp_implicit_fetch_neighbor_chroma_avx2(const uint16_t* input, int input_stride, TX_SIZE tx_size,
+                                                   int above_lines, int left_lines, int is_top_sb_boundary,
+                                                   int ref_width, int ref_height, uint16_t* output_q3);
+RTCD_EXTERN void (*av2_mhccp_implicit_fetch_neighbor_chroma)(const uint16_t* input, int input_stride, TX_SIZE tx_size,
+                                                             int above_lines, int left_lines, int is_top_sb_boundary,
+                                                             int ref_width, int ref_height, uint16_t* output_q3);
 
 void av2_mhccp_derive_multi_param_hv_c(struct macroblockd* const xd, int plane, int above_lines, int left_lines,
                                        int ref_width, int ref_height, int dir, int is_top_sb_boundary);
-#define av2_mhccp_derive_multi_param_hv av2_mhccp_derive_multi_param_hv_c
+void av2_mhccp_derive_multi_param_hv_avx2(struct macroblockd* const xd, int plane, int above_lines, int left_lines,
+                                          int ref_width, int ref_height, int dir, int is_top_sb_boundary);
+RTCD_EXTERN void (*av2_mhccp_derive_multi_param_hv)(struct macroblockd* const xd, int plane, int above_lines,
+                                                    int left_lines, int ref_width, int ref_height, int dir,
+                                                    int is_top_sb_boundary);
 
 void mhccp_predict_hv_hbd_c(const uint16_t* input, uint16_t* dst, bool have_top, bool have_left, int dst_stride,
                             int32_t* alpha_q3, int bit_depth, int width, int height, int dir);
-#define mhccp_predict_hv_hbd mhccp_predict_hv_hbd_c
+void mhccp_predict_hv_hbd_avx2(const uint16_t* input, uint16_t* dst, bool have_top, bool have_left, int dst_stride,
+                               int32_t* alpha_q3, int bit_depth, int width, int height, int dir);
+RTCD_EXTERN void (*mhccp_predict_hv_hbd)(const uint16_t* input, uint16_t* dst, bool have_top, bool have_left,
+                                         int dst_stride, int32_t* alpha_q3, int bit_depth, int width, int height,
+                                         int dir);
 
 void av2_lossless_fwd_idtx_c(const int16_t* src_diff, tran_low_t* coeff, int diff_stride, TxfmParam* txfm_param);
 void av2_lossless_fwd_idtx_avx2(const int16_t* src_diff, tran_low_t* coeff, int diff_stride, TxfmParam* txfm_param);

@@ -45,6 +45,7 @@ set(all_files
     av1_quantize_avx2.c
     avm_av2_fwd_txfm2d_avx2.c
     avm_encodetxb_avx2.c
+    avm_highbd_ccso_avx2.c
     avm_highbd_convolve_2d_avx2.c
     avm_highbd_convolve_avx2.c
     avm_highbd_fwd_txfm_avx2.c
@@ -54,6 +55,7 @@ set(all_files
     avm_highbd_variance_avx2.c
     blend_a64_mask_avx2.c
     cdef_block_avx2.c
+    cfl_avx2.c
     comb_avg_sad_intrin_avx2.c
     compute_sad_avx2.h
     compute_sad_intrin_avx2.c

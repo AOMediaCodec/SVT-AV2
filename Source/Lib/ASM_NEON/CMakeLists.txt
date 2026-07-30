@@ -25,6 +25,7 @@ target_sources(
   PUBLIC blend_a64_mask_neon.c
   PUBLIC block_error_neon.c
   PUBLIC cdef_block_neon.c
+  PUBLIC cfl_neon.c
   PUBLIC compound_convolve_neon.c
   PUBLIC compute_sad_neon.c
   PUBLIC convolve_neon.c
