@@ -655,11 +655,9 @@ static void write_sequence_filter_group_tool_flags(const SequenceHeader* seq_par
     avm_wb_write_bit(wb, seq_params->disable_loopfilters_across_tiles);
     avm_wb_write_bit(wb, seq_params->enable_cdef);
     avm_wb_write_bit(wb, seq_params->enable_gdf);
-
-    // if (seq_params->enable_gdf &&
-    //     seq_params->sb_size != AV2_BLOCK_256X256 &&
-    //     seq_params->sb_size != AV2_BLOCK_128X128)
-    //     avm_wb_write_bit(wb, seq_params->gdf_unit_matches_sb_size);
+    if (seq_params->enable_gdf && seq_params->sb_size != BLOCK_256X256 && seq_params->sb_size != BLOCK_128X128) {
+        avm_wb_write_bit(wb, seq_params->gdf_unit_matches_sb_size);
+    }
 
     avm_wb_write_bit(wb, seq_params->enable_restoration);
     if (seq_params->enable_restoration) {
