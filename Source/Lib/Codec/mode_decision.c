@@ -1297,6 +1297,7 @@ static INLINE void make_mv_precision_compliant(MB_MODE_INFO* mbmi, int_mv ref_mv
         mbmi->mv[idx].as_mv.row += sub_mv_offset.row;
         mbmi->mv[idx].as_mv.col += sub_mv_offset.col;
     } else {
+        lower_mv_precision(&mbmi->mv[idx].as_mv, mbmi->pb_mv_precision);
         svt_aom_assert_err(is_this_mv_precision_compliant(mbmi->mv[idx].as_mv, mbmi->pb_mv_precision),
                            "Invalid MV precision");
     }
@@ -1323,63 +1324,39 @@ static void av2_inj_non_simple_modes(PictureControlSet* pcs, ModeDecisionContext
 
     const int allowed_motion_modes = motion_mode_allowed(cm, xd, NULL, &cand->mbmi);
     if (allowed_motion_modes & (1 << WARP_CAUSAL)) {
-        cand->mbmi.motion_mode = WARP_CAUSAL;
-        int pts0[SAMPLES_ARRAY_SIZE], pts_inref0[SAMPLES_ARRAY_SIZE];
-        int pts1[SAMPLES_ARRAY_SIZE], pts_inref1[SAMPLES_ARRAY_SIZE];
-        // Collect projection samples used in least squares approximation of
-        // the warped motion parameters if WARP_CAUSAL is going to be searched.
-        cand->mbmi.num_proj_ref[0] = av2_findSamples(cm, xd, pts0, pts_inref0, 0);
-        cand->mbmi.num_proj_ref[1] = av2_findSamples(cm, xd, pts1, pts_inref1, 1);
+        assert(has_second_ref(&cand->mbmi));
+        cand->mbmi.motion_mode                     = WARP_CAUSAL;
+        const struct scale_factors* sf             = NULL;
+        int                         total_proj_ref = 0;
 
-        if (cand->mbmi.num_proj_ref[0] != 0 || cand->mbmi.num_proj_ref[1] != 0) {
-            cand->mbmi.wm_params[0].wmtype  = DEFAULT_WMTYPE;
-            cand->mbmi.wm_params[1].wmtype  = DEFAULT_WMTYPE;
-            cand->mbmi.wm_params[0].invalid = 1;
-            cand->mbmi.wm_params[1].invalid = 1;
-            MV mv0                          = cand->mbmi.mv[0].as_mv;
-            MV mv1                          = cand->mbmi.mv[1].as_mv;
-
-            const struct scale_factors* sf[2];
-            sf[0] = 0; //get_ref_scale_factors(cm, cand->mbmi.ref_frame[0]);
-            sf[1] = 0; //get_ref_scale_factors(cm, cand->mbmi.ref_frame[1]);
-
-            if (cand->mbmi.num_proj_ref[0] > 0) {
-                av2_find_projection(cand->mbmi.num_proj_ref[0],
-                                    pts0,
-                                    pts_inref0,
-                                    bsize,
-                                    mv0,
-                                    &cand->mbmi.wm_params[0],
-                                    mi_row,
-                                    mi_col,
-                                    sf[0]);
-                cand->mbmi.wm_params[0].invalid = 0;
-            }
-            if (cand->mbmi.num_proj_ref[1] > 0) {
-                av2_find_projection(cand->mbmi.num_proj_ref[1],
-                                    pts1,
-                                    pts_inref1,
-                                    bsize,
-                                    mv1,
-                                    &cand->mbmi.wm_params[1],
-                                    mi_row,
-                                    mi_col,
-                                    sf[1]);
-                cand->mbmi.wm_params[1].invalid = 0;
+        for (int ref = 0; ref < 2; ref++) {
+            int pts[SAMPLES_ARRAY_SIZE], pts_inref[SAMPLES_ARRAY_SIZE];
+            // Collect projection samples used in least squares approximation of
+            // the warped motion parameters if WARP_CAUSAL is going to be searched.
+            const uint8_t num_proj_ref        = av2_findSamples(cm, xd, pts, pts_inref, ref);
+            cand->mbmi.num_proj_ref[ref]      = num_proj_ref;
+            cand->mbmi.wm_params[ref].wmtype  = DEFAULT_WMTYPE;
+            cand->mbmi.wm_params[ref].invalid = 1;
+            total_proj_ref += num_proj_ref;
+            if (num_proj_ref == 0) {
+                continue;
             }
 
-            if (!cand->mbmi.wm_params[0].invalid) {
-                assign_warpmv(cm, xd->submi, bsize, &cand->mbmi.wm_params[0], mi_row, mi_col, 0);
-            }
-            if (!cand->mbmi.wm_params[1].invalid) {
-                assign_warpmv(cm, xd->submi, bsize, &cand->mbmi.wm_params[1], mi_row, mi_col, 1);
-            }
+            av2_find_projection(num_proj_ref,
+                                pts,
+                                pts_inref,
+                                bsize,
+                                cand->mbmi.mv[ref].as_mv,
+                                &cand->mbmi.wm_params[ref],
+                                mi_row,
+                                mi_col,
+                                sf);
+            assign_warpmv(cm, xd->submi, bsize, &cand->mbmi.wm_params[ref], mi_row, mi_col, ref);
+        }
 
+        if (total_proj_ref != 0) {
             INC_MD_CAND_CNT(cand_count, pcs->ppcs->max_can_count);
         }
-    } else {
-        // Pre-refactor behavior: a duplicate SIMPLE_TRANSLATION candidate when WARP_CAUSAL is not allowed.
-        INC_MD_CAND_CNT(cand_count, pcs->ppcs->max_can_count);
     }
 
     xd->mi[0] = mi0org;
@@ -1508,7 +1485,7 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
                     cand->pred_mv[0].as_int           = best_pred_mv[0].as_int;
                     cand->pred_mv[1].as_int           = best_pred_mv[1].as_int;
 
-                    // determine_compound_mode(pcs, ctx, cand, MD_COMP_AVG);
+                    determine_compound_mode(pcs, ctx, cand, MD_COMP_AVG);
                     // INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
 
                     // if (ctx->inter_comp_ctrls.do_me) {
@@ -1539,11 +1516,6 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
                     cand->mbmi.pb_mv_precision  = pcs->ppcs->av2_cm->features.fr_mv_precision;
                     set_precision_set(NULL, NULL, &cand->mbmi, NOT_USED_VALUE, NULL);
                     set_most_probable_mv_precision(NULL, &cand->mbmi, NOT_USED_VALUE);
-                    // For subpel precision MVs, ensure the MV can be signaled with the set precision, based
-                    // on the ref_mv. If not, adjust the MV so it can be signaled.  For example, (11, 5) could
-                    // not be signaled with ref_mv (10, 4) using quarter-pel precision. For fullpel (or lower)
-                    // precision, the ref_mvs will have their precision reduced via lower_mv_precision when
-                    // constructing the MVs at the decoder, so this padding is unnecessary (spec 5.20.7.13).
                     make_mv_precision_compliant(&cand->mbmi, mvref, 0);
 
                     cand->mbmi.mv[1].as_mv.col = to_inj_mv1.x;
@@ -1864,17 +1836,7 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
                         cand->mbmi.pb_mv_precision  = pcs->ppcs->av2_cm->features.fr_mv_precision;
                         set_precision_set(NULL, NULL, &cand->mbmi, NOT_USED_VALUE, NULL);
                         set_most_probable_mv_precision(NULL, &cand->mbmi, NOT_USED_VALUE);
-                        if (cand->mbmi.pb_mv_precision >= MV_PRECISION_HALF_PEL) {
-                            MV sub_mv_offset = {0, 0};
-                            get_phase_from_mv(mvref.as_mv, &sub_mv_offset, cand->mbmi.pb_mv_precision);
-                            cand->mbmi.mv[0].as_mv.row += sub_mv_offset.row;
-                            cand->mbmi.mv[0].as_mv.col += sub_mv_offset.col;
-                        } else {
-                            lower_mv_precision(&cand->mbmi.mv[0].as_mv, cand->mbmi.pb_mv_precision);
-                            svt_aom_assert_err(
-                                is_this_mv_precision_compliant(cand->mbmi.mv[0].as_mv, cand->mbmi.pb_mv_precision),
-                                "Invalid MV precision");
-                        }
+                        make_mv_precision_compliant(&cand->mbmi, mvref, 0);
 
                         int valid = 0;
 
@@ -2046,17 +2008,7 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
                 cand->mbmi.pb_mv_precision  = pcs->ppcs->av2_cm->features.fr_mv_precision;
                 set_precision_set(NULL, NULL, &cand->mbmi, NOT_USED_VALUE, NULL);
                 set_most_probable_mv_precision(NULL, &cand->mbmi, NOT_USED_VALUE);
-                if (cand->mbmi.pb_mv_precision >= MV_PRECISION_HALF_PEL) {
-                    MV sub_mv_offset = {0, 0};
-                    get_phase_from_mv(mvref.as_mv, &sub_mv_offset, cand->mbmi.pb_mv_precision);
-                    cand->mbmi.mv[0].as_mv.row += sub_mv_offset.row;
-                    cand->mbmi.mv[0].as_mv.col += sub_mv_offset.col;
-                } else {
-                    lower_mv_precision(&cand->mbmi.mv[0].as_mv, cand->mbmi.pb_mv_precision);
-                    svt_aom_assert_err(
-                        is_this_mv_precision_compliant(cand->mbmi.mv[0].as_mv, cand->mbmi.pb_mv_precision),
-                        "Invalid MV precision");
-                }
+                make_mv_precision_compliant(&cand->mbmi, mvref, 0);
 
                 if (cand->mbmi.pb_mv_precision < MV_PRECISION_ONE_PEL) {
                     // Don't bother with warp modes for MV precisions >1px
