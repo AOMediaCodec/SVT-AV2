@@ -149,7 +149,7 @@ uint32_t svt_aom_get_me_block_offset(const uint32_t org_x, const uint32_t org_y,
                                      const uint8_t enable_me_8x8, const uint8_t enable_me_16x16) {
     const int      bwidth     = SV1_block_size_wide[bsize];
     const int      bheight    = SV1_block_size_high[bsize];
-    const uint32_t max_length = MAX(bwidth, bheight);
+    const uint32_t max_length = MIN(bwidth, bheight);
 
     uint32_t me_idx = 0;
     switch (max_length) {
