@@ -511,6 +511,8 @@ static uint8_t av2_set_downsample_filter_options(PictureParentControlSet* pcs) {
     return best;
 }
 
+#define EN_SIX_PARAM_WARP_DELTA 1
+
 void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* scs) {
     memset(p, 0, sizeof(*p));
 
@@ -568,6 +570,7 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
      * WARP_DELTA enabled when the port wants warped-newmv support. */
     p->seq_enabled_motion_modes = (1 << SIMPLE_TRANSLATION) | (1 << WARP_CAUSAL) | (1 << WARP_DELTA) |
         (1 << WARP_EXTEND);
+    p->enable_six_param_warp_delta = EN_SIX_PARAM_WARP_DELTA;
     p->seq_frame_motion_modes_present_flag = 1;
     p->reduced_tx_part_set                 = true;
 #if USE_FIXED_PTX_STX
