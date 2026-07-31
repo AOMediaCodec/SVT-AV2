@@ -23,6 +23,7 @@
 #include "resource_coordination_process.h"
 #include "resize.h"
 #include "enc_mode_config.h"
+#include "enc_gdf.h"
 
 /**************************************
  * Rest Context
@@ -167,6 +168,7 @@ void* svt_aom_rest_kernel(void* input_ptr) {
                 if (ppcs->is_ref || scs->static_config.recon_enabled) {
                     svt_av2_lr_frame(scs, pcs);
                 }
+                svt_av2_gdf_frame(scs, pcs);
                 svt_aom_lr_free_shadows(pcs);
             } else {
                 for (int _p = 0; _p < MAX_MB_PLANE; _p++) {

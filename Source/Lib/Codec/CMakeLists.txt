@@ -266,6 +266,8 @@ set(all_files
         rest_process.h
         enc_rest.c
         enc_rest.h
+        enc_gdf.c
+        enc_gdf.h
         segmentation.c
         segmentation.h
         segmentation_params.c
@@ -335,6 +337,8 @@ set(avm_compat_files
         avm_compat/av2/common/ccso.h
         avm_compat/av2/common/gdf.h
         avm_compat/av2/common/gdf.c
+        avm_compat/av2/common/gdf_block.h
+        avm_compat/av2/common/gdf_block.c
         avm_compat/av2/common/odintrin.c
         avm_compat/av2/common/odintrin.h
         avm_compat/av2/common/cost.c
