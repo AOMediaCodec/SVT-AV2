@@ -861,8 +861,8 @@ static INLINE int get_skip_drl_cost(int max_drl_bits, const MB_MODE_INFO* mbmi, 
 // values. It will also guarantee a DRL cost of zero if the mode does not need
 // a DRL index.
 // Also see related function write_drl_idx() for more info.
-static int get_drl_cost(ModeDecisionContext* ctx, int max_drl_bits, const MB_MODE_INFO* mbmi,
-                        const ModeCosts* mode_costs) {
+int get_drl_cost(ModeDecisionContext* ctx, int max_drl_bits, const MB_MODE_INFO* mbmi,
+                 const ModeCosts* mode_costs) {
     if (is_tip_ref_frame(mbmi->ref_frame[0]) || mbmi->skip_mode) {
         return get_skip_drl_cost(max_drl_bits, mbmi, mode_costs);
     }
