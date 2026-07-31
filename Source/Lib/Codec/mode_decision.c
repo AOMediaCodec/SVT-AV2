@@ -1747,8 +1747,9 @@ static void av2_inject_warp_candidates(PictureControlSet* pcs, ModeDecisionConte
                     cand->mbmi.warpmv_with_mvd_flag = 0;
                     cand->mbmi.warp_inter_intra     = 0;
 
-                    cand->mbmi.max_num_warp_candidates = MAX_WARP_REF_CANDIDATES;
-                    cand->mbmi.warp_ref_idx            = warp_ref_idx;
+                    cand->mbmi.max_num_warp_candidates   = MAX_WARP_REF_CANDIDATES;
+                    cand->mbmi.warp_ref_idx              = warp_ref_idx;
+                    cand->mbmi.six_param_warp_model_flag = 0;
                     if (mvd_flag && !allow_warpmv_with_mvd_coding(cm, &cand->mbmi)) {
                         continue;
                     }
