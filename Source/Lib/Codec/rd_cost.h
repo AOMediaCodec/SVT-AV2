@@ -55,6 +55,8 @@ uint64_t svt_aom_tx_size_bits(PictureControlSet* pcs, uint8_t segment_id, MdRate
 uint64_t svt_aom_get_tx_size_bits(ModeDecisionCandidateBuffer* candidateBuffer, ModeDecisionContext* ctx,
                                   PictureControlSet* pcs, uint8_t tx_depth, bool block_has_coeff);
 
+int get_drl_cost(ModeDecisionContext* ctx, int max_drl_bits, const MB_MODE_INFO* mbmi, const ModeCosts* mode_costs);
+
 MV_JOINT_TYPE svt_av2_get_mv_joint(const Mv* mv);
 int32_t       svt_av2_mv_bit_cost(const Mv* mv, const Mv* ref, const int32_t* mvjcost, const int32_t* const mvcost[2],
                                   int32_t weight);

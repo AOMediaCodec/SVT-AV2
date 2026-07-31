@@ -1268,6 +1268,57 @@ static INLINE void make_mv_precision_compliant(MB_MODE_INFO* mbmi, int_mv ref_mv
     }
 }
 
+#define EN_WARP_BEST_MVREF 1
+#define EN_WARP_BEST_MVREF_EXTEND 1
+
+static int svt2_choose_best_warp_mvref(PictureControlSet* pcs, ModeDecisionContext* ctx, MB_MODE_INFO* mbmi) {
+    AV2_COMMON* const  cm     = pcs->ppcs->av2_cm;
+    MACROBLOCK* const  x      = ctx->av2x;
+    MACROBLOCKD* const xd     = &x->e_mbd;
+    MV_REFERENCE_FRAME ref[2] = {mbmi->ref_frame[0], mbmi->ref_frame[1]};
+
+    const int max_drl = get_drl_refmv_count(
+        cm->features.max_drl_bits, x, ref, mbmi->mode, 0, has_second_drl(mbmi), 0);
+
+    const ModeCosts* mode_costs      = &ctx->md_rate_est_ctx->mode_costs;
+    const MvCosts*   mv_costs        = &ctx->md_rate_est_ctx->mv_costs;
+    const int        is_adaptive_mvd = enable_adaptive_mvd_resolution(cm, mbmi);
+
+    const int    saved_idx = mbmi->ref_mv_idx[0];
+    const int_mv saved_mv  = mbmi->mv[0];
+
+    int best_idx  = saved_idx;
+    int best_cost = INT_MAX;
+    for (int drli = 0; drli < max_drl; drli++) {
+        mbmi->ref_mv_idx[0] = drli;
+        if (mbmi->motion_mode == WARP_EXTEND) {
+            CANDIDATE_MV* neighbor = &xd->ref_mv_stack[ref[0]][drli];
+            POSITION      base_pos = {0, 0};
+            if (!get_extend_base_pos(cm, xd, mbmi, neighbor->row_offset, neighbor->col_offset, &base_pos)) {
+                continue;
+            }
+        }
+        const int_mv ref_mv = xd->ref_mv_stack[ref[0]][drli].this_mv;
+        mbmi->mv[0]         = saved_mv;
+        make_mv_precision_compliant(mbmi, ref_mv, 0);
+        const int cost = get_drl_cost(ctx, cm->features.max_drl_bits, mbmi, mode_costs) +
+            av2_mv_bit_cost(&mbmi->mv[0].as_mv,
+                            &ref_mv.as_mv,
+                            mbmi->pb_mv_precision,
+                            mv_costs,
+                            MV_COST_WEIGHT,
+                            is_adaptive_mvd);
+        if (cost < best_cost) {
+            best_cost = cost;
+            best_idx  = drli;
+        }
+    }
+
+    mbmi->ref_mv_idx[0] = saved_idx;
+    mbmi->mv[0]         = saved_mv;
+    return best_idx;
+}
+
 #define WARP_SEARCH_ITERS 8
 
 #define EN_WARPMV_WITH_MVD 1
@@ -1860,7 +1911,16 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
             cand->mbmi.mv[0].as_mv.row = to_inj_mv.y;
             cand->mbmi.ref_frame[0]    = to_inject_ref_type2;
             cand->mbmi.ref_frame[1]    = NONE_FRAME;
+
+            cand->mbmi.max_mv_precision = pcs->ppcs->av2_cm->features.fr_mv_precision;
+            cand->mbmi.pb_mv_precision  = pcs->ppcs->av2_cm->features.fr_mv_precision;
+            set_precision_set(NULL, NULL, &cand->mbmi, NOT_USED_VALUE, NULL);
+            set_most_probable_mv_precision(NULL, &cand->mbmi, NOT_USED_VALUE);
+#if EN_WARP_BEST_MVREF
+            cand->mbmi.ref_mv_idx[0] = svt2_choose_best_warp_mvref(pcs, ctx, &cand->mbmi);
+#else
             cand->mbmi.ref_mv_idx[0]   = 0; //av2_choose_best_mvref(ctx, &cand->mbmi, 0);
+#endif
 
             int allowed_motion_modes = motion_mode_allowed(cm, xd, NULL, &cand->mbmi);
             if ((allowed_motion_modes & (1 << WARP_CAUSAL))) {
@@ -1883,10 +1943,6 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
                 int_mv mvref = xd->ref_mv_stack[cand->mbmi.ref_frame[0]][cand->mbmi.ref_mv_idx[0]].this_mv;
                 cand->av2_pred_mv[0].as_mv = mvref.as_mv;
 
-                cand->mbmi.max_mv_precision = pcs->ppcs->av2_cm->features.fr_mv_precision;
-                cand->mbmi.pb_mv_precision  = pcs->ppcs->av2_cm->features.fr_mv_precision;
-                set_precision_set(NULL, NULL, &cand->mbmi, NOT_USED_VALUE, NULL);
-                set_most_probable_mv_precision(NULL, &cand->mbmi, NOT_USED_VALUE);
                 make_mv_precision_compliant(&cand->mbmi, mvref, 0);
 
                 // make_mv_precision_compliant may shift mv[0], and the refinement below
@@ -1993,7 +2049,6 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
                         cand->mbmi.mv[0].as_mv.row = to_inj_mv.y;
                         cand->mbmi.ref_frame[0]    = to_inject_ref_type2;
                         cand->mbmi.ref_frame[1]    = NONE_FRAME;
-                        cand->mbmi.ref_mv_idx[0]   = 0; //av2_choose_best_mvref(ctx, &cand->mbmi, 0);
 
                         cand->mbmi.motion_mode               = WARP_DELTA;
                         cand->mbmi.warp_ref_idx              = warp_ref_idx;
@@ -2006,13 +2061,19 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
                             continue;
                         }
 
-                        int_mv mvref = xd->ref_mv_stack[cand->mbmi.ref_frame[0]][cand->mbmi.ref_mv_idx[0]].this_mv;
-                        cand->av2_pred_mv[0].as_mv = mvref.as_mv;
-
                         cand->mbmi.max_mv_precision = pcs->ppcs->av2_cm->features.fr_mv_precision;
                         cand->mbmi.pb_mv_precision  = pcs->ppcs->av2_cm->features.fr_mv_precision;
                         set_precision_set(NULL, NULL, &cand->mbmi, NOT_USED_VALUE, NULL);
                         set_most_probable_mv_precision(NULL, &cand->mbmi, NOT_USED_VALUE);
+#if EN_WARP_BEST_MVREF
+                        cand->mbmi.ref_mv_idx[0] = svt2_choose_best_warp_mvref(pcs, ctx, &cand->mbmi);
+#else
+                        cand->mbmi.ref_mv_idx[0]   = 0; //av2_choose_best_mvref(ctx, &cand->mbmi, 0);
+#endif
+
+                        int_mv mvref = xd->ref_mv_stack[cand->mbmi.ref_frame[0]][cand->mbmi.ref_mv_idx[0]].this_mv;
+                        cand->av2_pred_mv[0].as_mv = mvref.as_mv;
+
                         make_mv_precision_compliant(&cand->mbmi, mvref, 0);
 
                         int valid = 0;
@@ -2116,7 +2177,6 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
                 cand->mbmi.mv[0].as_mv.row = to_inj_mv.y;
                 cand->mbmi.ref_frame[0]    = to_inject_ref_type2;
                 cand->mbmi.ref_frame[1]    = NONE_FRAME;
-                cand->mbmi.ref_mv_idx[0]   = 0; //av2_choose_best_mvref(ctx, &cand->mbmi, 0);
 
                 cand->mbmi.motion_mode               = WARP_EXTEND;
                 cand->mbmi.warp_ref_idx              = NOT_USED_VALUE;
@@ -2126,13 +2186,19 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
                 cand->mbmi.six_param_warp_model_flag = 0;
                 cand->mbmi.warp_precision_idx        = 0;
 
-                int_mv mvref = xd->ref_mv_stack[cand->mbmi.ref_frame[0]][cand->mbmi.ref_mv_idx[0]].this_mv;
-                cand->av2_pred_mv[0].as_mv = mvref.as_mv;
-
                 cand->mbmi.max_mv_precision = pcs->ppcs->av2_cm->features.fr_mv_precision;
                 cand->mbmi.pb_mv_precision  = pcs->ppcs->av2_cm->features.fr_mv_precision;
                 set_precision_set(NULL, NULL, &cand->mbmi, NOT_USED_VALUE, NULL);
                 set_most_probable_mv_precision(NULL, &cand->mbmi, NOT_USED_VALUE);
+#if EN_WARP_BEST_MVREF && EN_WARP_BEST_MVREF_EXTEND
+                cand->mbmi.ref_mv_idx[0] = svt2_choose_best_warp_mvref(pcs, ctx, &cand->mbmi);
+#else
+                cand->mbmi.ref_mv_idx[0]   = 0; //av2_choose_best_mvref(ctx, &cand->mbmi, 0);
+#endif
+
+                int_mv mvref = xd->ref_mv_stack[cand->mbmi.ref_frame[0]][cand->mbmi.ref_mv_idx[0]].this_mv;
+                cand->av2_pred_mv[0].as_mv = mvref.as_mv;
+
                 make_mv_precision_compliant(&cand->mbmi, mvref, 0);
 
                 if (cand->mbmi.pb_mv_precision < MV_PRECISION_ONE_PEL) {
