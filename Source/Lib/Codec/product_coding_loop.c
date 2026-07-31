@@ -1832,23 +1832,11 @@ static void read_refine_me_mvs(PictureControlSet* pcs, ModeDecisionContext* ctx,
             // Get the ME MV
             if (svt_aom_is_me_data_present(ctx->me_block_offset, ctx->me_cand_offset, me_results, list, ref)) {
                 Mv me_mv;
-                if (blk_avail_sqi &&
-                    // If NSQ then use the MV of SQ as default MV center
-                    b_w_ne_h &&
-                    // Not applicable for SV1_BLOCK_128X64 and SV1_BLOCK_64X128 as the 2nd part of each and SV1_BLOCK_128X128 do not share the same me_results
-                    blk_geom->bsize != SV1_BLOCK_64X128 && blk_geom->bsize != SV1_BLOCK_128X64) {
-                    me_mv.x = (ctx->sq_sb_me_mv[list][ref].x + 4) & ~0x07;
-                    me_mv.y = (ctx->sq_sb_me_mv[list][ref].y + 4) & ~0x07;
-                } else if (blk_geom->bsize == SV1_BLOCK_4X4 && pc_tree->parent->tested_blk[PART_N][0]) {
-                    me_mv.x = (ctx->sq_sb_me_mv[list][ref].x + 4) & ~0x07;
-                    me_mv.y = (ctx->sq_sb_me_mv[list][ref].y + 4) & ~0x07;
-                } else {
-                    const Mv* me_mv_array_base = me_results->me_mv_array +
-                        (ctx->me_block_offset * pcs->ppcs->pa_me_data->max_refs + ref);
-                    const Mv mv_cand = me_mv_array_base[list ? max_l0 : 0];
-                    me_mv.x          = mv_cand.x << 3;
-                    me_mv.y          = mv_cand.y << 3;
-                }
+                const Mv* me_mv_array_base = me_results->me_mv_array +
+                    (ctx->me_block_offset * pcs->ppcs->pa_me_data->max_refs + ref);
+                const Mv mv_cand = me_mv_array_base[list ? max_l0 : 0];
+                me_mv.x          = mv_cand.x << 3;
+                me_mv.y          = mv_cand.y << 3;
                 clip_mv_on_pic_boundary(
                     ctx->blk_org_x, ctx->blk_org_y, blk_geom->bwidth, blk_geom->bheight, ref_pic, &me_mv.x, &me_mv.y);
                 // Set ref MV
@@ -1920,9 +1908,6 @@ static void read_refine_me_mvs(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                         ref_pic,
                                         &ctx->sb_me_mv[list][ref].x,
                                         &ctx->sb_me_mv[list][ref].y);
-                if (ctx->shape == PART_N) {
-                    ctx->sq_sb_me_mv[list][ref].as_int = ctx->sb_me_mv[list][ref].as_int;
-                }
             }
         }
     }
