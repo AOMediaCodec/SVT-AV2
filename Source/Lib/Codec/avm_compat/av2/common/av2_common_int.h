@@ -511,15 +511,14 @@ typedef struct BufferPool {
  * \brief Temporary buffers to save/restore lines above/below the GDF
  */
 typedef struct {
-  int dummy;
-  // uint16_t
-  //     gdf_save_above[GDF_TEST_EXTRA_VER_BORDER]
-  //                   [RESTORATION_LINEBUFFER_WIDTH]; /*!< GDF temporary buffer to
-  //                                                    save/restore above */
-  // uint16_t
-  //     gdf_save_below[GDF_TEST_EXTRA_VER_BORDER]
-  //                   [RESTORATION_LINEBUFFER_WIDTH]; /*!< GDF temporary buffer to
-  //                                                    save/restore below */
+  uint16_t
+      gdf_save_above[GDF_TEST_EXTRA_VER_BORDER]
+                    [RESTORATION_LINEBUFFER_WIDTH]; /*!< GDF temporary buffer to
+                                                     save/restore above */
+  uint16_t
+      gdf_save_below[GDF_TEST_EXTRA_VER_BORDER]
+                    [RESTORATION_LINEBUFFER_WIDTH]; /*!< GDF temporary buffer to
+                                                     save/restore below */
 } GDFLineBuffers;
 
 #define GDF_TEST_BLK_SIZE 128
