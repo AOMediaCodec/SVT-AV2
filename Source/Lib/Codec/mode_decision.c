@@ -1271,6 +1271,8 @@ static INLINE void make_mv_precision_compliant(MB_MODE_INFO* mbmi, int_mv ref_mv
 #define EN_WARP_BEST_MVREF 1
 #define EN_WARP_BEST_MVREF_EXTEND 1
 
+#define EN_WARP_NEW_PME 1
+
 static int svt2_choose_best_warp_mvref(PictureControlSet* pcs, ModeDecisionContext* ctx, MB_MODE_INFO* mbmi) {
     AV2_COMMON* const  cm     = pcs->ppcs->av2_cm;
     MACROBLOCK* const  x      = ctx->av2x;
@@ -1866,7 +1868,11 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
     int                mi_col = xd->mi_col;
     BLOCK_SIZE         bsize  = mi0org->sb_type[xd->tree_type == CHROMA_PART];
 
-    for (uint8_t me_candidate_index = 0; me_candidate_index < total_me_cnt; ++me_candidate_index) {
+    // Source pass 0 injects the PA-ME MVs, pass 1 the PME MVs
+    const uint32_t num_mv_src = 1 + EN_WARP_NEW_PME;
+    for (uint32_t src_it = 0; src_it < (uint32_t)total_me_cnt * num_mv_src; ++src_it) {
+        const uint32_t     mv_src               = src_it / total_me_cnt;
+        const uint8_t      me_candidate_index   = (uint8_t)(src_it % total_me_cnt);
         const MeCandidate* me_block_results_ptr = &me_block_results[me_candidate_index];
         const uint8_t      inter_direction      = me_block_results_ptr->direction;
         const uint8_t      list0_ref_index      = me_block_results_ptr->ref_idx_l0;
@@ -1882,7 +1888,18 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
             continue;
         }
 
-        const Mv      to_inj_mv           = ctx->sb_me_mv[list_idx][ref_idx];
+        Mv to_inj_mv;
+        if (mv_src == 0) {
+            to_inj_mv = ctx->sb_me_mv[list_idx][ref_idx];
+        } else {
+            if (!ctx->updated_enable_pme || !ctx->valid_pme_mv[list_idx][ref_idx]) {
+                continue;
+            }
+            to_inj_mv = ctx->best_pme_mv[list_idx][ref_idx];
+            if (to_inj_mv.as_int == ctx->sb_me_mv[list_idx][ref_idx].as_int) {
+                continue;
+            }
+        }
         const uint8_t to_inject_ref_type  = svt_get_ref_frame_type(list_idx, ref_idx);
         const uint8_t to_inject_ref_type2 = svt2_get_ref_frame_type(list_idx, ref_idx);
 
