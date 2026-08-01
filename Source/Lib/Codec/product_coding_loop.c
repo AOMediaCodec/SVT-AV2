@@ -137,8 +137,8 @@ static void update_ctx_na_from_blk(PictureControlSet* pcs, ModeDecisionContext* 
 
     const uint16_t tile_idx = ctx->tile_index;
 
-    PARTITION_CONTEXT above = partition_context_lookup[bsize].above;
-    PARTITION_CONTEXT left  = partition_context_lookup[bsize].left;
+    PARTITION_CONTEXT above = partition_context_lookup[av1_to_av2_bsize[bsize]].above;
+    PARTITION_CONTEXT left  = partition_context_lookup[av1_to_av2_bsize[bsize]].left;
     svt_aom_neighbor_array_unit_mode_write(ctx->leaf_partition_na,
                                            &above,
                                            org_x,
@@ -6096,7 +6096,6 @@ void svt_aom_get_av2_partition_subblock_info(int index, BLOCK_SIZE bsize, PARTIT
 int svt_aom_num_av2_partition_subblocks(PARTITION_TYPE partition) {
     return partition == PARTITION_NONE ? 1 :
         partition <= PARTITION_VERT ? 2 :
-        partition <= PARTITION_VERT_3 ? 3 :
         4;
 }
 
