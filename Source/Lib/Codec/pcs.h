@@ -43,7 +43,7 @@ extern "C" {
 #define MAX_NUMBER_OF_REGIONS_IN_HEIGHT 4
 
 // Upper bound on the recursion depth of the AV2 native partition search (svt_aom_pick_partition /
-// test_split_partition in product_coding_loop.c). Each recursion step halves ONE dimension of the
+// svt_av2_pick_partition in product_coding_loop.c). Each recursion step halves ONE dimension of the
 // current block (HORZ halves height, VERT halves width); going from the largest possible SB
 // (BLOCK_256X256) down to the smallest leaf (BLOCK_4X4) takes log2(256/4) = 6 halvings per
 // dimension, i.e. at most 12 recursion frames in the worst case (alternating HORZ/VERT every

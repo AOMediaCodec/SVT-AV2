@@ -1371,7 +1371,7 @@ void svt_aom_copy_neighbour_arrays(PictureControlSet* pcs, ModeDecisionContext* 
 
 /* Derive the min/max SQ block size (in luma samples) that MD is allowed to test for the current
 SB, based on depth-removal/disallow signals. Stored on ctx and consumed directly by
-svt_aom_pick_partition/test_split_partition/test_depth (product_coding_loop.c) to decide which
+svt_aom_pick_partition/svt_av2_pick_partition/test_depth (product_coding_loop.c) to decide which
 depths/shapes to search; computed once per SB since none of the inputs vary within an SB.
 */
 static void derive_md_depth_bounds(SequenceControlSet* scs, PictureControlSet* pcs, ModeDecisionContext* ctx) {
@@ -1775,7 +1775,7 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                         // PD1 MD Tool(s): default MD Tool(s)
                         svt_aom_init_sb_data(scs, pcs, md_ctx);
                         // Allocate the root pc_tree node on the fly; child nodes are allocated as
-                        // needed when their split partition is tested (see test_split_partition).
+                        // needed when their split partition is tested (see svt_av2_pick_partition).
                         md_ctx->pc_tree = svt_aom_alloc_pc_tree_node(
                             NULL, 0, av1_to_av2_bsize[scs->seq_header.sb_size], md_ctx->sb_origin_y >> 2, md_ctx->sb_origin_x >> 2);
                         // The root's region_type defaults to INTRA_REGION (see
@@ -1783,9 +1783,8 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                         // value here, since it's inherited unchanged by every node in the tree.
                         md_ctx->pc_tree->region_type = frame_is_intra_only(pcs->ppcs->av2_cm) ? INTRA_REGION
                                                                                               : MIXED_INTER_INTRA_REGION;
-                        test_split_partition(scs,
-                                               pcs,
-                                               ed_ctx->md_ctx,
+                        svt_av2_pick_partition(pcs,
+                                               md_ctx,
                                                md_ctx->pc_tree,
                                                md_ctx->sb_origin_y >> 2,
                                                md_ctx->sb_origin_x >> 2);
