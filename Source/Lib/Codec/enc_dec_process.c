@@ -34,6 +34,7 @@
 #include "pack_unpack_c.h"
 #include "deblocking_filter.h"
 #include "avm_compat/av2/encoder/rd.h"
+#include "avm_compat/av2/common/av2_common_int.h"
 
 void av2_tile_init(TileInfo* tile, const AV2_COMMON* cm, int row, int col);
 
@@ -1775,17 +1776,19 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                         svt_aom_init_sb_data(scs, pcs, md_ctx);
                         // Allocate the root pc_tree node on the fly; child nodes are allocated as
                         // needed when their split partition is tested (see test_split_partition).
-                        md_ctx->pc_tree = svt_aom_alloc_pc_tree_node(NULL, 0, scs->seq_header.sb_size);
-                        svt_aom_pick_partition(scs,
+                        md_ctx->pc_tree = svt_aom_alloc_pc_tree_node(
+                            NULL, 0, av1_to_av2_bsize[scs->seq_header.sb_size], md_ctx->sb_origin_y >> 2, md_ctx->sb_origin_x >> 2);
+                        // The root's region_type defaults to INTRA_REGION (see
+                        // svt_aom_alloc_pc_tree_node); override it with the real frame-type-derived
+                        // value here, since it's inherited unchanged by every node in the tree.
+                        md_ctx->pc_tree->region_type = frame_is_intra_only(pcs->ppcs->av2_cm) ? INTRA_REGION
+                                                                                              : MIXED_INTER_INTRA_REGION;
+                        test_split_partition(scs,
                                                pcs,
                                                ed_ctx->md_ctx,
                                                md_ctx->pc_tree,
                                                md_ctx->sb_origin_y >> 2,
                                                md_ctx->sb_origin_x >> 2);
-                        // Build an AV2-shaped view of md_ctx->pc_tree so svt_aom_encode_sb (below)
-                        // produces an already AV2-conformant sb_ptr->ptree directly, without needing
-                        // a later AV1->AV2 ptree conversion pass.
-                        PC_TREE_AV2* av2_pc_tree = svt_aom_convert_pc_tree_av1_to_av2(pcs, md_ctx->pc_tree);
                         //  Encode Pass
                         if (!ed_ctx->md_ctx->bypass_encdec) {
                             ed_ctx->coded_area_sb    = 0;
@@ -1811,11 +1814,10 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                                           pcs,
                                           ed_ctx,
                                           sb_ptr,
-                                          av2_pc_tree,
+                                          md_ctx->pc_tree,
                                           sb_ptr->ptree,
                                           md_ctx->sb_origin_y >> 2,
                                           md_ctx->sb_origin_x >> 2);
-                        svt_aom_free_pc_tree_av2(av2_pc_tree);
 
                         pcs->warp_param_bank_array[sb_index] = ed_ctx->md_ctx->av2x->e_mbd.warp_param_bank;
                         // Free the BlkStruct(s) allocated on the fly during MD for this SB (and their

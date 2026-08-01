@@ -415,11 +415,6 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
 
                     // End temporary initializations
 #endif
-
-                    // sb_ptr->ptree is already AV2-conformant at this point: it was built directly
-                    // in AV2 form by svt_aom_encode_sb (coding_loop.c) during EncDec, from an
-                    // AV2-shaped PC_TREE_AV2 (see svt_aom_convert_pc_tree_av1_to_av2), so no
-                    // AV1->AV2 conversion is needed here anymore.
                     PARTITION_TREE* av2_ptree = sb_ptr->ptree;
 
 #if USE_REAL_COEFFS

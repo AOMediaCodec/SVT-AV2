@@ -15,6 +15,7 @@
 #include "md_process.h"
 #include "rc_process.h"
 #include "enc_mode_config.h"
+#include "common_utils.h"
 #include "avm_compat/av2/encoder/block.h"
 #include "avm_compat/av2/encoder/rd.h"
 
@@ -232,12 +233,27 @@ void svt_aom_free_blk_struct(BlkStruct** blk_ptr_ptr) {
  * is responsible for linking the returned node into parent->split[index] (or ctx->pc_tree for
  * the root).
  */
-PC_TREE* svt_aom_alloc_pc_tree_node(PC_TREE* parent, int index, BlockSize bsize) {
+PC_TREE* svt_aom_alloc_pc_tree_node(PC_TREE* parent, int index, BLOCK_SIZE bsize, int mi_row, int mi_col) {
     PC_TREE* pc_tree;
     SVT_NO_THROW_CALLOC(pc_tree, 1, sizeof(*pc_tree));
     pc_tree->parent = parent;
     pc_tree->index  = index;
     pc_tree->bsize  = bsize;
+    pc_tree->mi_row = mi_row;
+    pc_tree->mi_col = mi_col;
+    pc_tree->depth  = parent ? parent->depth + 1 : 0;
+    assert(pc_tree->depth < MAX_MD_PARTITION_RECURSION_DEPTH &&
+           "MAX_MD_PARTITION_RECURSION_DEPTH exceeded - increase the constant (pcs.h)");
+    pc_tree->rdc.valid = 0;
+    // region_type is inherited from the parent - SVT doesn't yet implement AV2 SDP region
+    // switching, so it's constant across the whole SB. For the root node (parent == NULL) this
+    // defaults to INTRA_REGION; the caller must overwrite it with the correct frame-type-derived
+    // value right after allocating the root (see enc_dec_process.c).
+    pc_tree->region_type = parent ? parent->region_type : INTRA_REGION;
+    // is_chroma_ref reflects whether this exact (mi_row, mi_col, bsize) is a 4:2:0 chroma
+    // reference position - recomputed for every node directly from its own geometry (same
+    // heuristic used elsewhere, e.g. update_b's md_ctx->has_uv).
+    pc_tree->is_chroma_ref = is_chroma_reference(mi_row, mi_col, av2_to_av1_bsize[bsize], 1, 1);
     return pc_tree;
 }
 
@@ -246,13 +262,12 @@ static void free_pc_tree_node_recursive(PC_TREE* pc_tree) {
         return;
     }
 
-    for (int shape = 0; shape < PART_S; ++shape) {
-        for (int nsi = 0; nsi < 4; ++nsi) {
-            svt_aom_free_blk_struct(&pc_tree->block_data[shape][nsi]);
+    svt_aom_free_blk_struct(&pc_tree->blk_data);
+
+    for (int partition = 0; partition < ALL_PARTITION_TYPES; ++partition) {
+        for (int i = 0; i < 4; ++i) {
+            free_pc_tree_node_recursive(pc_tree->split[partition][i]);
         }
-    }
-    for (int i = 0; i < 4; ++i) {
-        free_pc_tree_node_recursive(pc_tree->split[i]);
     }
     SVT_FREE(pc_tree);
 }
