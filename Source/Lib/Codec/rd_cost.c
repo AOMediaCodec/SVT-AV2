@@ -1485,22 +1485,124 @@ uint64_t svt_aom_get_tx_size_bits(ModeDecisionCandidateBuffer* candidateBuffer, 
     return bits;
 }
 
+/*clang-format off*/
 /*
- * av1_partition_rate_cost function is used to generate the rate of signaling the
- * partition type for a given block.
+ * Computes the rate of signalling each partition type for the given block. Returns the rates in partition_cost.
+ * Invalid partitions will have a rate of 0. Function is a copy of init_partition_costs in libavm.
+ * Neighbour array are under xd->above_partition_context/left_partition_context.
+ * 
+ * TODO: Pass chroma_ref_info from pc_tree. Pass ptree_luma after adding SDP.
  */
-int64_t svt_aom_partition_rate_cost(PictureParentControlSet* ppcs, const BlockSize bsize, const int mi_row,
-                                    const int mi_col, MdRateEstimationContext* md_rate_est_ctx, PartitionType p,
-                                    const PartitionContextType left_ctx, const PartitionContextType above_ctx) {
-    // TODO: Update partition cost
-    UNUSED(ppcs);
-    UNUSED(bsize);
-    UNUSED(mi_row);
-    UNUSED(mi_col);
-    UNUSED(md_rate_est_ctx);
-    UNUSED(p);
-    UNUSED(left_ctx);
-    UNUSED(above_ctx);
-    // cost shouldn't be 0
-    return 1;
+void svt_aom_init_partition_costs(const AV2_COMMON* const cm, const MACROBLOCKD* xd, const PC_TREE* pc_tree,
+                                  TREE_TYPE tree_type, REGION_TYPE parent_region_type, const ModeCosts* const mode_costs,
+                                  int partition_cost[ALL_PARTITION_TYPES]) {
+
+  const BLOCK_SIZE bsize  = pc_tree->bsize;
+  const int mi_row        = pc_tree->mi_row;
+  const int mi_col        = pc_tree->mi_col;
+  const int ssx           = cm->seq_params.subsampling_x;
+  const int ssy           = cm->seq_params.subsampling_y;
+
+  memset(partition_cost, 0, ALL_PARTITION_TYPES * sizeof(*partition_cost));
+
+  PARTITION_TYPE derived_partition = av2_get_normative_forced_partition_type(
+      &cm->mi_params, tree_type, ssx, ssy, mi_row, mi_col, bsize, /*ptree_luma*/NULL);
+
+  const CHROMA_REF_INFO chroma_ref_info = { .is_chroma_ref = pc_tree->is_chroma_ref };
+  bool partition_allowed[ALL_PARTITION_TYPES];
+  init_allowed_partitions_for_signaling(partition_allowed, cm, tree_type,
+                                        parent_region_type, mi_row, mi_col, ssx,
+                                        ssy, bsize, &chroma_ref_info);
+  if (derived_partition != PARTITION_INVALID &&
+      partition_allowed[derived_partition]) {
+    return;  // keep signaling costs zero.
+  }
+  derived_partition = only_allowed_partition(partition_allowed);
+  if (derived_partition != PARTITION_INVALID) {
+    return;  // keep signaling costs zero.
+  }
+
+  // Partitioning is allowed: compute costs for each partition type.
+  const int plane_index = (tree_type == CHROMA_PART);
+
+  for (PARTITION_TYPE part = 0; part < ALL_PARTITION_TYPES; part++) {
+    if (!partition_allowed[part]) {
+      continue;  // keep signaling costs zero (unused).
+    }
+    const bool do_split = part != PARTITION_NONE;
+    bool implied_do_split;
+    if (is_do_split_implied(partition_allowed, &implied_do_split)) {
+      assert(do_split == implied_do_split);
+    } else {
+      const int ctx =
+          partition_plane_context(xd, mi_row, mi_col, bsize, 0, SPLIT_CTX_MODE);
+      partition_cost[part] +=
+          mode_costs->do_split_cost[plane_index][ctx][do_split];
+    }
+    if (!do_split) {
+      continue;
+    }
+    const bool do_square_split = part == PARTITION_SPLIT;
+    if (partition_allowed[PARTITION_SPLIT]) {
+      const int square_split_ctx = partition_plane_context(
+          xd, mi_row, mi_col, bsize, 0, SQUARE_SPLIT_CTX_MODE);
+      partition_cost[part] +=
+          mode_costs->do_square_split_cost[plane_index][square_split_ctx]
+                                          [do_square_split];
+    }
+    if (do_square_split) {
+      continue;
+    }
+    RECT_PART_TYPE rect_type = rect_type_implied_by_bsize(bsize, tree_type);
+    if (rect_type == RECT_INVALID) {
+      rect_type = only_allowed_rect_type(partition_allowed);
+    }
+    if (rect_type == RECT_INVALID) {
+      rect_type = get_rect_part_type(part);
+      const int rect_type_ctx = partition_plane_context(
+          xd, mi_row, mi_col, bsize, 0, RECT_TYPE_CTX_MODE);
+      partition_cost[part] +=
+          mode_costs->rect_type_cost[plane_index][rect_type_ctx][rect_type];
+    } else if (rect_type != get_rect_part_type(part)) {
+      partition_cost[part] = 0;  // unused
+      continue;
+    }
+    const int rect_type_context = 0;
+    bool do_ext_partition = (part >= PARTITION_HORZ_3);
+    bool implied_do_ext;
+    if (is_do_ext_partition_implied(partition_allowed, rect_type,
+                                    &implied_do_ext)) {
+      if (do_ext_partition != implied_do_ext) {
+        partition_cost[part] = 0;  // unused
+        continue;
+      }
+    } else {
+      const int ctx = partition_plane_context(xd, mi_row, mi_col, bsize,
+                                              rect_type, EXT_PART_CTX_MODE);
+      partition_cost[part] +=
+          mode_costs->do_ext_partition_cost[plane_index][rect_type_context][ctx]
+                                           [do_ext_partition];
+    }
+    if (do_ext_partition) {
+      const bool do_uneven_4way_partition = (part >= PARTITION_HORZ_4A);
+      bool implied_do_uneven_4way;
+      if (is_do_uneven_4way_partition_implied(partition_allowed, rect_type,
+                                              &implied_do_uneven_4way)) {
+        if (do_uneven_4way_partition != implied_do_uneven_4way) {
+          partition_cost[part] = 0;  // unused
+          continue;
+        }
+      } else {
+        const int ctx = partition_plane_context(xd, mi_row, mi_col, bsize,
+                                                rect_type, FOUR_WAY_CTX_MODE);
+        partition_cost[part] +=
+            mode_costs
+                ->do_uneven_4way_partition_cost[plane_index][rect_type_context]
+                                               [ctx][do_uneven_4way_partition];
+      }
+      if (do_uneven_4way_partition) {
+        partition_cost[part] += av2_cost_literal(1);
+      }
+    }
+  }
 }

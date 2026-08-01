@@ -582,7 +582,12 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
 void svt_aom_reset_mode_decision_neighbor_arrays(PictureControlSet* pcs, uint16_t tile_idx) {
     uint8_t depth;
     for (depth = 0; depth < NA_TOT_CNT; depth++) {
-        svt_aom_neighbor_array_unit_reset(pcs->mdleaf_partition_na[depth][tile_idx]);
+        // AVM's partition_plane_context() reads xd->above_partition_context/left_partition_context
+        // (wired directly to this array's storage, see init_ctx_na_ptrs_from_pcs(),
+        // product_coding_loop.c) with raw bit-shift ops that expect a 0 baseline for "no
+        // neighbour", not SVT's usual 0xFF (INVALID_NEIGHBOR_DATA) sentinel - same reasoning as the
+        // dc-sign-level-coeff arrays below (USE_AV2_RDOQ comment).
+        svt_aom_neighbor_array_unit_reset_zero(pcs->mdleaf_partition_na[depth][tile_idx]);
         if (pcs->hbd_md != SVT_10_BIT_MD) {
             svt_aom_neighbor_array_unit_reset(pcs->md_luma_recon_na[depth][tile_idx]);
             svt_aom_neighbor_array_unit_reset(pcs->md_tx_depth_1_luma_recon_na[depth][tile_idx]);
