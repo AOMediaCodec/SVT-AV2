@@ -629,43 +629,35 @@ typedef struct RD_STATS {
 
 // TODO: replace BlkStrut with PICK_MODE_CONTEXT
 typedef struct PC_TREE {
-    BlockSize     bsize; // should be written once when struct is initialized, then never overwritten
-    PartitionType partition;
+    BLOCK_SIZE     bsize; // should be written once when struct is initialized, then never overwritten
+    PARTITION_TYPE partition; // AV2 partition type chosen for this node (NONE/HORZ/VERT/SPLIT/...)
 
-    RD_STATS        rdc;
-    BlkStruct*      block_data[PART_S][4 /*max blocks per shape*/]; // doesn't include split
-    struct PC_TREE* split[4]; // allocated on the fly (see svt_aom_alloc_pc_tree_node); NULL until needed
+    RD_STATS   rdc;
+    BlkStruct* blk_data; // valid only when partition == PARTITION_NONE
+    struct PC_TREE* split[ALL_PARTITION_TYPES][4]; // allocated on the fly (see svt_aom_alloc_pc_tree_node); NULL until needed
     int             index; // should be written once when struct is initialized, then never overwritten
     struct PC_TREE* parent; // this_pc_tree->parent->split[this_pc_tree->index] == this_pc_tree
-    bool            tested_blk[PART_S][4];
+    // Recursion depth of this node in the partition search (root == 0, incremented by 1 per
+    // recursive svt_aom_pick_partition call). Used ONLY to select this node's private neighbour-
+    // array scratch slot (MD_NEIGHBOR_ARRAY_SCRATCH_BASE + depth, see test_split_partition) so
+    // that nested HORZ/VERT recursion never aliases an ancestor's in-flight saved snapshot.
+    int  depth;
+    bool tested_blk; // true once blk_data has been produced/encoded for this node as PARTITION_NONE
     // Origin of the current depth (square shape)
     int mi_row;
     int mi_col;
     // Partition contexts for the current block, derived from the neighbouring blocks' partitions
     PartitionContextType left_part_ctx;
     PartitionContextType above_part_ctx;
-} PC_TREE;
-
-// AV2-shaped view of a PC_TREE: built once, right after svt_aom_pick_partition, from the
-// AV1-shaped PC_TREE MD produced (see svt_aom_convert_pc_tree_av1_to_av2), and passed to
-// svt_aom_encode_sb in place of the AV1-shaped PC_TREE, so the resulting sb_ptr->ptree comes out
-// already AV2-conformant (making a later AV1->AV2 ptree conversion pass unnecessary).
-typedef struct PC_TREE_AV2 {
-    BLOCK_SIZE     bsize; // AV2 block size; cast to AV1 BlockSize (av2_to_av1_bsize) where legacy
-                          // infrastructure (e.g. BlockGeom lookups in update_b) requires it
-    PARTITION_TYPE partition; // AV2 partition type: NONE / HORZ / VERT / SPLIT
-    BlkStruct*     blk_data; // valid only when partition == PARTITION_NONE
-    struct PC_TREE_AV2* split[4]; // children; populated count depends on partition (2 for HORZ/VERT, 4 for SPLIT)
-    int mi_row;
-    int mi_col;
-    // region_type / is_chroma_ref mirror the values the (now-retired) copy_ptree_av1_to_av2
-    // used to propagate onto the AV2 PARTITION_TREE - including its "resets to INTRA_REGION/false
-    // below the first real recursive SV1_PARTITION_SPLIT" quirk - so write_partition()'s later
-    // legality re-derivation (entropy_coding.c) sees identical values and the bitstream doesn't
-    // change.
+    // Set once when the node is allocated (see svt_aom_alloc_pc_tree_node) and always kept
+    // up to date: region_type is inherited from the parent (constant across the whole SB, since
+    // SVT doesn't yet implement AV2 SDP region switching); is_chroma_ref is recomputed per node
+    // from its own (mi_row, mi_col, bsize). Consumed by svt_aom_encode_sb when building the final
+    // AV2 PARTITION_TREE (ptree->region_type / ptree->chroma_ref_info.is_chroma_ref).
     REGION_TYPE region_type;
     bool        is_chroma_ref;
-} PC_TREE_AV2;
+} PC_TREE;
+
 
 typedef struct ModeDecisionContext {
     Dctor dctor;
@@ -999,7 +991,7 @@ void svt_aom_free_blk_struct(BlkStruct** blk_ptr_ptr);
 // Allocate a single PC_TREE node on the fly (parent may be NULL for the root node). The caller
 // is responsible for linking the returned node into parent->split[index] (or ctx->pc_tree for
 // the root).
-PC_TREE* svt_aom_alloc_pc_tree_node(PC_TREE* parent, int index, BlockSize bsize);
+PC_TREE* svt_aom_alloc_pc_tree_node(PC_TREE* parent, int index, BLOCK_SIZE bsize, int mi_row, int mi_col);
 // Free the BlkStruct(s) allocated on the fly during MD (stored in pc_tree->block_data) along
 // with the pc_tree nodes themselves, recursively. ctx->pc_tree is set to NULL. Safe to call if
 // ctx->pc_tree is already NULL.

@@ -42,11 +42,25 @@ extern "C" {
 #define MAX_NUMBER_OF_REGIONS_IN_WIDTH 4
 #define MAX_NUMBER_OF_REGIONS_IN_HEIGHT 4
 
+// Upper bound on the recursion depth of the AV2 native partition search (svt_aom_pick_partition /
+// test_split_partition in product_coding_loop.c). Each recursion step halves ONE dimension of the
+// current block (HORZ halves height, VERT halves width); going from the largest possible SB
+// (BLOCK_256X256) down to the smallest leaf (BLOCK_4X4) takes log2(256/4) = 6 halvings per
+// dimension, i.e. at most 12 recursion frames in the worst case (alternating HORZ/VERT every
+// level). A few extra levels are reserved as headroom; svt_aom_pick_partition's caller asserts
+// this bound is never exceeded (see PC_TREE::depth).
+#define MAX_MD_PARTITION_RECURSION_DEPTH 16
+
 enum {
-    MD_NEIGHBOR_ARRAY_INDEX, // Neighbour array for current block
-    NSQ_NEIGHBOR_ARRAY_INDEX, // Temp neighbour array to store SQ neighbour data when processing NSQ shapes
-    MULTI_STAGE_PD_NEIGHBOR_ARRAY_INDEX, // Temp neighbour array to store neighbour SB data when doing PD0
-    NA_TOT_CNT
+    MD_NEIGHBOR_ARRAY_INDEX, // Live neighbour array, continuously updated as MD commits each block's data
+    // One scratch slot per active partition-search recursion frame (indexed by PC_TREE::depth),
+    // used to save/restore a node's "clean" neighbour-array state (the state as it was when the
+    // node was entered) while its alternative shapes (HORZ/VERT/...) are tried in turn. This MUST
+    // be depth-indexed rather than a single shared/global slot: AV2 supports genuinely recursive
+    // HORZ/VERT nesting (unlike AV1's flat NSQ shapes), so a child node tried while a parent's
+    // snapshot is still pending would otherwise clobber the parent's slot before it gets restored.
+    MD_NEIGHBOR_ARRAY_SCRATCH_BASE,
+    NA_TOT_CNT = MD_NEIGHBOR_ARRAY_SCRATCH_BASE + MAX_MD_PARTITION_RECURSION_DEPTH
 };
 
 #define AOM_QM_BITS 5

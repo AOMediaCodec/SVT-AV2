@@ -25,17 +25,16 @@ extern "C" {
      *   performs CL (SB)
      *******************************************/
 void svt_aom_init_sb_data(SequenceControlSet* scs, PictureControlSet* pcs, ModeDecisionContext* ctx);
-bool svt_aom_pick_partition(SequenceControlSet* scs, PictureControlSet* pcs, ModeDecisionContext* ctx, PC_TREE* pc_tree,
-                            int mi_row, int mi_col);
-
-// Builds an AV2-shaped PC_TREE_AV2 from MD's AV1-shaped PC_TREE (see svt_aom_pick_partition's
-// output); pass the result to svt_aom_encode_sb instead of the AV1-shaped pc_tree, then free it
-// with svt_aom_free_pc_tree_av2 once svt_aom_encode_sb returns.
-PC_TREE_AV2* svt_aom_convert_pc_tree_av1_to_av2(PictureControlSet* pcs, const PC_TREE* pc_tree);
-void         svt_aom_free_pc_tree_av2(PC_TREE_AV2* tree);
+bool test_split_partition(SequenceControlSet* scs, PictureControlSet* pcs, ModeDecisionContext* ctx,
+    PC_TREE* pc_tree, int mi_row, int mi_col);
 
 void svt_aom_encode_sb(SequenceControlSet* scs, PictureControlSet* pcs, EncDecContext* ctx, SuperBlock* sb_ptr,
-                       PC_TREE_AV2* pc_tree, PARTITION_TREE* ptree, int mi_row, int mi_col);
+                       PC_TREE* pc_tree, PARTITION_TREE* ptree, int mi_row, int mi_col);
+
+// Shared AV2 partition-geometry helpers
+void svt_aom_get_av2_partition_subblock_info(int index, BLOCK_SIZE bsize, PARTITION_TYPE partition,
+                                             int* mi_row_offset, int* mi_col_offset, BLOCK_SIZE* subsize);
+int svt_aom_num_av2_partition_subblocks(PARTITION_TYPE partition);
 
 void svt_aom_store16bit_input_src(PictureBufferDesc* input_sample16bit_buffer, PictureControlSet* pcs, uint32_t sb_x,
                                   uint32_t sb_y, uint32_t sb_w, uint32_t sb_h);
