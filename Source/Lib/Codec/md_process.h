@@ -646,9 +646,6 @@ typedef struct PC_TREE {
     // Origin of the current depth (square shape)
     int mi_row;
     int mi_col;
-    // Partition contexts for the current block, derived from the neighbouring blocks' partitions
-    PartitionContextType left_part_ctx;
-    PartitionContextType above_part_ctx;
     // Set once when the node is allocated (see svt_aom_alloc_pc_tree_node) and always kept
     // up to date: region_type is inherited from the parent (constant across the whole SB, since
     // SVT doesn't yet implement AV2 SDP region switching); is_chroma_ref is recomputed per node

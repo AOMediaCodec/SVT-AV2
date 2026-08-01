@@ -137,17 +137,22 @@ static void update_ctx_na_from_blk(PictureControlSet* pcs, ModeDecisionContext* 
 
     const uint16_t tile_idx = ctx->tile_index;
 
-    struct PartitionContext partition;
-    partition.above = SV1_partition_context_lookup[bsize].above;
-    partition.left  = SV1_partition_context_lookup[bsize].left;
-
+    PARTITION_CONTEXT above = partition_context_lookup[bsize].above;
+    PARTITION_CONTEXT left  = partition_context_lookup[bsize].left;
     svt_aom_neighbor_array_unit_mode_write(ctx->leaf_partition_na,
-                                           (uint8_t*)(&partition),
+                                           &above,
                                            org_x,
                                            org_y,
                                            bwidth,
                                            bheight,
-                                           NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
+                                           NEIGHBOR_ARRAY_UNIT_TOP_MASK);
+    svt_aom_neighbor_array_unit_mode_write(ctx->leaf_partition_na,
+                                           &left,
+                                           org_x,
+                                           org_y,
+                                           bwidth,
+                                           bheight,
+                                           NEIGHBOR_ARRAY_UNIT_LEFT_MASK);
     if (ctx->rate_est_ctrls.update_skip_ctx_dc_sign_ctx) {
         const uint8_t  tx_depth     = ctx->blk_ptr->block_mi.tx_depth;
         const uint16_t txb_count    = tx_blocks_per_depth[bsize][tx_depth];
@@ -5849,6 +5854,12 @@ static PictureBufferDesc* pad_hbd_pictures(SequenceControlSet* scs, PictureContr
 static void init_ctx_na_ptrs_from_pcs(PictureControlSet* pcs, ModeDecisionContext* ctx) {
     const uint16_t tile_idx = ctx->tile_index;
     ctx->leaf_partition_na  = pcs->mdleaf_partition_na[MD_NEIGHBOR_ARRAY_INDEX][tile_idx];
+    // Point xd partition context buffers to ctx->leaf_partition_na since xd's partition context buffers
+    // are used in init_partition_costs
+    ctx->av2x->e_mbd.above_partition_context[0] = (PARTITION_CONTEXT*)ctx->leaf_partition_na->top_array;
+    ctx->av2x->e_mbd.left_partition_context[0]  = (PARTITION_CONTEXT*)ctx->leaf_partition_na->left_array +
+        ((ctx->sb_origin_y >> MI_SIZE_LOG2) & ~MAX_MIB_MASK);
+
     if (ctx->encoder_bit_depth > SVT_EIGHT_BIT && ctx->bypass_encdec && !ctx->hbd_md) {
         ctx->recon_neigh_y  = pcs->md_luma_recon_na[MD_NEIGHBOR_ARRAY_INDEX][tile_idx];
         ctx->recon_neigh_cb = pcs->md_cb_recon_na[MD_NEIGHBOR_ARRAY_INDEX][tile_idx];
@@ -5905,33 +5916,6 @@ static void init_block_data(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     }
     blk_ptr->palette_size[0] = 0;
     blk_ptr->palette_size[1] = 0;
-}
-
-/*
-Update the above and left neighbour partition for the square block. This is used in deriving the partition rate
-in svt_aom_partition_rate_cost.  The partition is always signaled with respect to the top left corner of the square
-block, so only derive the neighbours for the square blocks (even if they will not be tested).  Only square blocks
-are passed to svt_aom_partition_rate_cost.
-*/
-static void update_part_neighs(ModeDecisionContext* ctx, PC_TREE* pc_tree, const int mi_row, const int mi_col) {
-    const uint32_t blk_org_x = mi_col << MI_SIZE_LOG2;
-    const uint32_t blk_org_y = mi_row << MI_SIZE_LOG2;
-
-    NeighborArrayUnit* leaf_partition_na             = ctx->leaf_partition_na;
-    const uint32_t     partition_left_neighbor_index = get_neighbor_array_unit_left_index(leaf_partition_na, blk_org_y);
-    const uint32_t     partition_above_neighbor_index = get_neighbor_array_unit_top_index(leaf_partition_na, blk_org_x);
-
-    // Generate Partition context
-    pc_tree->above_part_ctx =
-        (((PartitionContext*)leaf_partition_na->top_array)[partition_above_neighbor_index].above ==
-         (char)INVALID_NEIGHBOR_DATA)
-        ? 0
-        : ((PartitionContext*)leaf_partition_na->top_array)[partition_above_neighbor_index].above;
-
-    pc_tree->left_part_ctx = (((PartitionContext*)leaf_partition_na->left_array)[partition_left_neighbor_index].left ==
-                              (char)INVALID_NEIGHBOR_DATA)
-        ? 0
-        : ((PartitionContext*)leaf_partition_na->left_array)[partition_left_neighbor_index].left;
 }
 
 void av2_reset_is_mi_coded_map_sb(ModeDecisionContext* ctx, int stride) {
@@ -6160,10 +6144,6 @@ static bool is_valid_av2_split_partition(PictureControlSet* pcs, const PC_TREE* 
 bool test_split_partition(SequenceControlSet* scs, PictureControlSet* pcs, ModeDecisionContext* ctx,
                                  PC_TREE* pc_tree, int mi_row, int mi_col) {
 
-    // Update the left and above partition neighbours for the square block, which are used to derive
-    // the partition rate
-    update_part_neighs(ctx, pc_tree, mi_row, mi_col);
-
     const int mi_rows = pcs->ppcs->av1_cm->mi_rows;
     const int mi_cols = pcs->ppcs->av1_cm->mi_cols;
     // This should never be true for a properly bounded recursion. This check is added as a
@@ -6171,6 +6151,12 @@ bool test_split_partition(SequenceControlSet* scs, PictureControlSet* pcs, ModeD
     if (mi_row >= mi_rows || mi_col >= mi_cols) {
         return false;
     }
+
+    // Pre-compute the rates for all partitions
+    int partition_rates[ALL_PARTITION_TYPES];
+    svt_aom_init_partition_costs(pcs->ppcs->av2_cm, &ctx->av2x->e_mbd, pc_tree,
+        SHARED_PART, (pc_tree->parent ? pc_tree->parent->region_type : INTRA_REGION), &ctx->md_rate_est_ctx->mode_costs,
+        partition_rates);
 
     PARTITION_TYPE best_partition = PARTITION_INVALID;
     bool first_shape_tested = false;
@@ -6201,8 +6187,7 @@ bool test_split_partition(SequenceControlSet* scs, PictureControlSet* pcs, ModeD
             svt_aom_do_md_recon(pcs->ppcs, ctx));
         const uint32_t full_lambda = ctx->hbd_md || used_10bit_at_mds3 ? ctx->rdmult_sb[SVT_10_BIT_MD]
             : ctx->rdmult_sb[SVT_8_BIT_MD];
-        int64_t partition_rate = svt_aom_partition_rate_cost(pcs->ppcs, pc_tree->bsize, mi_row, mi_col,
-            ctx->md_rate_est_ctx, SV1_PARTITION_SPLIT, pc_tree->left_part_ctx, pc_tree->above_part_ctx);
+        int partition_rate = partition_rates[partition];
 
         int64_t partition_cost = RDCOST(full_lambda, partition_rate, 0);
 

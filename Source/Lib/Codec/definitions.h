@@ -982,45 +982,6 @@ typedef enum AomCodecErr {
     SVT_AOM_CODEC_LIST_END
 } AomCodecErr;
 
-// above and left partition
-typedef struct PartitionContext {
-    PartitionContextType above;
-    PartitionContextType left;
-} PartitionContext;
-
-// Generates 5 bit field in which each bit set to 1 represents
-// a BlockSize partition  11111 means we split 128x128, 64x64, 32x32, 16x16
-// and 8x8.  10000 means we just split the 128x128 to 64x64
-/* clang-format off */
-static const struct
-{
-    PartitionContextType above;
-    PartitionContextType left;
-} SV1_partition_context_lookup[SV1_BLOCK_SIZES_ALL] = {
-    { 31, 31 },  // 4X4   - {0b11111, 0b11111}
-    { 31, 30 },  // 4X8   - {0b11111, 0b11110}
-    { 30, 31 },  // 8X4   - {0b11110, 0b11111}
-    { 30, 30 },  // 8X8   - {0b11110, 0b11110}
-    { 30, 28 },  // 8X16  - {0b11110, 0b11100}
-    { 28, 30 },  // 16X8  - {0b11100, 0b11110}
-    { 28, 28 },  // 16X16 - {0b11100, 0b11100}
-    { 28, 24 },  // 16X32 - {0b11100, 0b11000}
-    { 24, 28 },  // 32X16 - {0b11000, 0b11100}
-    { 24, 24 },  // 32X32 - {0b11000, 0b11000}
-    { 24, 16 },  // 32X64 - {0b11000, 0b10000}
-    { 16, 24 },  // 64X32 - {0b10000, 0b11000}
-    { 16, 16 },  // 64X64 - {0b10000, 0b10000}
-    { 16, 0 },   // 64X128- {0b10000, 0b00000}
-    { 0, 16 },   // 128X64- {0b00000, 0b10000}
-    { 0, 0 },    // 128X128-{0b00000, 0b00000}
-    { 31, 28 },  // 4X16  - {0b11111, 0b11100}
-    { 28, 31 },  // 16X4  - {0b11100, 0b11111}
-    { 30, 24 },  // 8X32  - {0b11110, 0b11000}
-    { 24, 30 },  // 32X8  - {0b11000, 0b11110}
-    { 28, 16 },  // 16X64 - {0b11100, 0b10000}
-    { 16, 28 },  // 64X16 - {0b10000, 0b11100}
-};
-
 /* clang-format on */
 
 typedef struct SgrParamsType {
