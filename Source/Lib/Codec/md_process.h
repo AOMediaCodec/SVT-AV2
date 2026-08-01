@@ -734,8 +734,6 @@ typedef struct ModeDecisionContext {
     PALETTE_BUFFER* palette_buffer;
     PaletteInfo*    palette_cand_array;
     uint8_t*        palette_size_array_0;
-    // simple geometry 64x64SB, Sq only, no 4xN
-    uint8_t   sb64_sq_no4xn_geom;
     uint32_t* best_candidate_index_array;
     uint16_t  blk_org_x;
     uint16_t  blk_org_y;

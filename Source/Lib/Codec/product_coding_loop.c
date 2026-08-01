@@ -5988,14 +5988,8 @@ static void init_block_data(PictureControlSet* pcs, ModeDecisionContext* ctx, co
             blk_ptr->palette_mem = 1;
         }
     }
-
     blk_ptr->palette_size[0] = 0;
     blk_ptr->palette_size[1] = 0;
-    ctx->sb64_sq_no4xn_geom  = 0;
-    if (pcs->ppcs->scs->super_block_size == 64 && blk_geom->bwidth == blk_geom->bheight &&
-        blk_geom->bsize > SV1_BLOCK_8X4) {
-        ctx->sb64_sq_no4xn_geom = 1;
-    }
 }
 
 static bool get_skip_processing_nsq_block(PictureControlSet* pcs, ModeDecisionContext* ctx,
