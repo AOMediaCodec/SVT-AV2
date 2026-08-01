@@ -683,6 +683,7 @@ typedef struct PictureParentControlSet {
     Av1Common*                 av1_cm;
     AV2_COMMON*                av2_cm;
     WnFilterCtrls              wn_filter_ctrls;
+    CcsoCtrls                  ccso_ctrls;
 
     uint8_t hbd_md;
 

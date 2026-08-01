@@ -42,10 +42,6 @@ void svt_aom_get_av1_mv_pred_drl(struct ModeDecisionContext* ctx, BlkStruct* blk
 MbModeInfo* get_mbmi(PictureControlSet* pcs, uint32_t blk_org_x, uint32_t blk_org_y);
 void        svt_aom_update_mi_map(PictureControlSet* pcs, struct ModeDecisionContext* ctx, const BlockSize bsize,
                                   const int mi_row, const int mi_col);
-bool        svt_aom_warped_motion_parameters(struct ModeDecisionContext* ctx, const Mv mv, const BlockGeom* blk_geom,
-                                             const MvReferenceFrame ref_frame, SV1_WarpedMotionParams* wm_params,
-                                             uint8_t* num_samples, uint16_t lower_band_th, uint16_t upper_band_th,
-                                             bool shut_approx);
 
 static INLINE bool has_overlappable_candidates(const BlkStruct* blk_ptr) {
     return (blk_ptr->overlappable_neighbors != 0);

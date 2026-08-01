@@ -1269,6 +1269,9 @@ static INLINE void make_mv_precision_compliant(MB_MODE_INFO* mbmi, int_mv ref_mv
 
 // Adds the non-SIMPLE_TRANSLATION motion modes, templated on the simple translation candidate.
 static void av2_inj_non_simple_modes(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t* cand_total_cnt) {
+    if (!ctx->wm_ctrls.enabled || !ctx->wm_ctrls.warp_causal) {
+        return;
+    }
     ModeDecisionCandidate* cand_array = ctx->fast_cand_array;
     AV2_COMMON*            cm         = pcs->ppcs->av2_cm;
     MACROBLOCKD* const     xd         = &ctx->av2x->e_mbd;
@@ -1514,6 +1517,9 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
 }
 
 static void av2_inject_warp_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t* cand_total_cnt) {
+    if (!ctx->wm_ctrls.warpmv) {
+        return;
+    }
     uint32_t               cand_idx   = *cand_total_cnt;
     ModeDecisionCandidate* cand_array = ctx->fast_cand_array;
     AV2_COMMON*            cm         = pcs->ppcs->av2_cm;
@@ -1651,8 +1657,7 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
             continue;
         }
 
-        if (1) { //CAUSAL
-
+        if (ctx->wm_ctrls.warp_causal) {
             ModeDecisionCandidate* cand       = &cand_array[cand_total_cnt];
             cand->block_mi.use_intrabc        = 0;
             cand->skip_mode_allowed           = false;
@@ -1726,8 +1731,7 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
             }
         }
 
-        if (1) { //DELTA
-
+        if (ctx->wm_ctrls.warp_delta) {
             ModeDecisionCandidate* cand0       = &cand_array[cand_total_cnt];
             cand0->block_mi.use_intrabc        = 0;
             cand0->skip_mode_allowed           = false;
@@ -1908,8 +1912,7 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
             }
         }
 
-        if (1) { //EXTEND
-
+        if (ctx->wm_ctrls.warp_extend) {
             ModeDecisionCandidate* cand0       = &cand_array[cand_total_cnt];
             cand0->block_mi.use_intrabc        = 0;
             cand0->skip_mode_allowed           = false;
@@ -3116,8 +3119,10 @@ SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContex
             av2_inject_near_candidates(pcs, ctx, &cand_total_cnt, 1);
             av2_inject_new_candidates(pcs, ctx, &cand_total_cnt, 1);
             av2_inject_new_near_candidates(pcs, ctx, &cand_total_cnt);
-            av2_inject_warp_candidates(pcs, ctx, &cand_total_cnt);
-            av2_inject_warp_new_candidates(pcs, ctx, &cand_total_cnt);
+            if (ctx->wm_ctrls.enabled) {
+                av2_inject_warp_candidates(pcs, ctx, &cand_total_cnt);
+                av2_inject_warp_new_candidates(pcs, ctx, &cand_total_cnt);
+            }
             if (ctx->bipred3x3_ctrls.enabled) {
                 av2_bipred_3x3_candidates_injection(pcs, ctx, &cand_total_cnt);
             }

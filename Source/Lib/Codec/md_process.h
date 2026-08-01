@@ -482,22 +482,19 @@ typedef struct TxsControls {
 
 typedef struct WmCtrls {
     uint8_t enabled;
-    // allow/disallow MW for MVP candidates
-    uint8_t use_wm_for_mvp;
+    // allow/disallow the WARPMV mode candidates derived from the warp reference list (WRL)
+    uint8_t warpmv;
+    // allow/disallow the WARP_CAUSAL motion mode for WARP_NEWMV and compound candidates
+    uint8_t warp_causal;
+    // allow/disallow the WARP_DELTA motion mode for WARP_NEWMV candidates
+    uint8_t warp_delta;
+    // allow/disallow the WARP_EXTEND motion mode for WARP_NEWMV candidates
+    uint8_t warp_extend;
     // Number of iterations to use in the refinement search; each iteration searches the cardinal
     // neighbours around the best-so-far position; 0 is no refinement
     uint8_t refinement_iterations;
     // Refinement search for diagonal positions
     uint8_t refine_diag;
-    // Specifies the MD Stage where the wm refinement will take place. 0: Before MDS0.  1: At MDS1.  2: At MDS3.
-    uint8_t refine_level;
-    // Specifies minimum neighbour percentage for WM
-    // Skip if alpha/ beta / gamma / delta is lower than threshold value
-    uint16_t lower_band_th;
-    // Skip if alpha/ beta / gamma / delta is higher than threshold value
-    uint16_t upper_band_th;
-    // Shut the approximation(s) if refinement @ mds1 or mds3
-    bool shut_approx_if_not_mds0;
 } WmCtrls;
 
 typedef struct UvCtrls {

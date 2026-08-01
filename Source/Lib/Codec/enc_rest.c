@@ -587,7 +587,7 @@ void svt_av2_lr_search(SequenceControlSet* scs, PictureControlSet* pcs) {
     LOOP_FILTER_SPEED_FEATURES lpf_sf;
     memset(&lpf_sf, 0, sizeof(lpf_sf));
     lpf_sf.disable_loop_restoration_chroma = !wnc->avm_search_chroma;
-    lpf_sf.disable_lr_filter               = 0;
+    lpf_sf.disable_lr_filter               = !wnc->enabled;
     lpf_sf.wienerns_refine_iters           = wnc->avm_refine_iters;
 
     // 5. Allocate search scratch (trial rst_frame, rlbs, wiener_class_id, frame-filter dictionary).
