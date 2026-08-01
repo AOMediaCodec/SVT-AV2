@@ -646,6 +646,27 @@ typedef struct PC_TREE {
     PartitionContextType above_part_ctx;
 } PC_TREE;
 
+// AV2-shaped view of a PC_TREE: built once, right after svt_aom_pick_partition, from the
+// AV1-shaped PC_TREE MD produced (see svt_aom_convert_pc_tree_av1_to_av2), and passed to
+// svt_aom_encode_sb in place of the AV1-shaped PC_TREE, so the resulting sb_ptr->ptree comes out
+// already AV2-conformant (making a later AV1->AV2 ptree conversion pass unnecessary).
+typedef struct PC_TREE_AV2 {
+    BLOCK_SIZE     bsize; // AV2 block size; cast to AV1 BlockSize (av2_to_av1_bsize) where legacy
+                          // infrastructure (e.g. BlockGeom lookups in update_b) requires it
+    PARTITION_TYPE partition; // AV2 partition type: NONE / HORZ / VERT / SPLIT
+    BlkStruct*     blk_data; // valid only when partition == PARTITION_NONE
+    struct PC_TREE_AV2* split[4]; // children; populated count depends on partition (2 for HORZ/VERT, 4 for SPLIT)
+    int mi_row;
+    int mi_col;
+    // region_type / is_chroma_ref mirror the values the (now-retired) copy_ptree_av1_to_av2
+    // used to propagate onto the AV2 PARTITION_TREE - including its "resets to INTRA_REGION/false
+    // below the first real recursive SV1_PARTITION_SPLIT" quirk - so write_partition()'s later
+    // legality re-derivation (entropy_coding.c) sees identical values and the bitstream doesn't
+    // change.
+    REGION_TYPE region_type;
+    bool        is_chroma_ref;
+} PC_TREE_AV2;
+
 typedef struct ModeDecisionContext {
     Dctor dctor;
 

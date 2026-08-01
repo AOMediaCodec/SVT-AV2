@@ -3991,7 +3991,7 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCK* x, EntropyCodingContext*
     switch (partition) {
     case PARTITION_NONE:
         write_modes_b(pcs,
-                      ptree->blk_data[0],
+                      ptree->blk_data,
                       cm,
                       x,
                       &xd->tile,

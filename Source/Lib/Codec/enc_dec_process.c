@@ -1782,6 +1782,10 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                                                md_ctx->pc_tree,
                                                md_ctx->sb_origin_y >> 2,
                                                md_ctx->sb_origin_x >> 2);
+                        // Build an AV2-shaped view of md_ctx->pc_tree so svt_aom_encode_sb (below)
+                        // produces an already AV2-conformant sb_ptr->ptree directly, without needing
+                        // a later AV1->AV2 ptree conversion pass.
+                        PC_TREE_AV2* av2_pc_tree = svt_aom_convert_pc_tree_av1_to_av2(pcs, md_ctx->pc_tree);
                         //  Encode Pass
                         if (!ed_ctx->md_ctx->bypass_encdec) {
                             ed_ctx->coded_area_sb    = 0;
@@ -1807,10 +1811,11 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                                           pcs,
                                           ed_ctx,
                                           sb_ptr,
-                                          md_ctx->pc_tree,
+                                          av2_pc_tree,
                                           sb_ptr->ptree,
                                           md_ctx->sb_origin_y >> 2,
                                           md_ctx->sb_origin_x >> 2);
+                        svt_aom_free_pc_tree_av2(av2_pc_tree);
 
                         pcs->warp_param_bank_array[sb_index] = ed_ctx->md_ctx->av2x->e_mbd.warp_param_bank;
                         // Free the BlkStruct(s) allocated on the fly during MD for this SB (and their
