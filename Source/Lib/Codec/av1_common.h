@@ -35,6 +35,10 @@ typedef struct WnFilterCtrls {
     uint8_t avm_refine_iters; // WN coordinate-descent refinement cap [0..4]; 4 = full convergence
 } WnFilterCtrls;
 
+typedef struct CcsoCtrls {
+    bool enabled; // 1: run the CCSO search + apply for this frame
+} CcsoCtrls;
+
 typedef struct Av1Common {
     int32_t  mi_rows;
     int32_t  mi_cols;

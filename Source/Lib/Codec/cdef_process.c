@@ -128,7 +128,9 @@ void* svt_aom_cdef_kernel(void* input_ptr) {
         pcs->tot_seg_searched_cdef++;
         if (pcs->tot_seg_searched_cdef == pcs->cdef_segments_total_count) {
             // Copy pre-CDEF luma recon for CCSO's classifier
-            svt_aom_ccso_build_ext_rec_y(scs, pcs);
+            if (ppcs->ccso_ctrls.enabled) {
+                svt_aom_ccso_build_ext_rec_y(scs, pcs);
+            }
 
             if (scs->seq_header.cdef_level && pcs->ppcs->cdef_level) {
                 // Once all segments are searched: pick the frame's strengths (joint
@@ -152,8 +154,10 @@ void* svt_aom_cdef_kernel(void* input_ptr) {
             }
 
             // CCSO runs after CDEF
-            svt_av2_ccso_search_and_frame(scs, pcs, context_ptr->cdef_xd);
-            svt_aom_ccso_free_ext_rec_y(pcs);
+            if (ppcs->ccso_ctrls.enabled) {
+                svt_av2_ccso_search_and_frame(scs, pcs, context_ptr->cdef_xd);
+                svt_aom_ccso_free_ext_rec_y(pcs);
+            }
 
             // Search + apply are done for this picture; release the shared 16-bit CDEF shadows.
             svt_aom_cdef_free_shadows(pcs);
