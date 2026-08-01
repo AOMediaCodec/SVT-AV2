@@ -3687,8 +3687,8 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level) {
         wm_ctrls->enabled               = 1;
         wm_ctrls->warpmv                = 1;
         wm_ctrls->warp_causal           = 1;
-        wm_ctrls->warp_delta            = 1;
-        wm_ctrls->warp_extend           = 1;
+        wm_ctrls->warp_delta            = 0;
+        wm_ctrls->warp_extend           = 0;
         wm_ctrls->refinement_iterations = 8;
         wm_ctrls->refine_diag           = 0;
         break;
@@ -6414,8 +6414,10 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
         pcs->ppcs->frame_resize_enabled) {
         pcs->wm_level = 0;
     } else {
-        if (enc_mode <= ENC_M1) {
+        if (enc_mode <= ENC_M0) {
             pcs->wm_level = 1;
+        } else if (enc_mode <= ENC_M1) {
+            pcs->wm_level = 2;
         } else {
             pcs->wm_level = 0;
         }
