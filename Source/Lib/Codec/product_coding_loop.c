@@ -679,9 +679,9 @@ static void md_update_all_neighbour_arrays(PictureControlSet* pcs, ModeDecisionC
 
 // Recursively re-commit the neighbour arrays / mi_grid for every PARTITION_NONE leaf under the
 // FINAL, already-chosen partition of pc_tree (pc_tree->partition). This is necessary because
-// test_split_partition tests multiple candidate shapes (NONE/HORZ/VERT) at a node, and testing a
+// svt_av2_pick_partition tests multiple candidate shapes (NONE/HORZ/VERT) at a node, and testing a
 // LATER shape's subblocks (each of which commits its own data via md_update_all_neighbour_arrays
-// as soon as its own recursive test_split_partition call resolves to PARTITION_NONE) can overwrite
+// as soon as its own recursive svt_av2_pick_partition call resolves to PARTITION_NONE) can overwrite
 // the shared neighbour-array/mi_grid state that an EARLIER, ultimately-winning shape's subblocks
 // had already committed. Once the winning partition is known, the shared state for its entire
 // subtree must be re-established, since it may have been clobbered by a losing shape tested after it.
@@ -6140,8 +6140,8 @@ static bool is_valid_av2_split_partition(PictureControlSet* pcs, const PC_TREE* 
     return partition_allowed[partition];
 }
 
-bool test_split_partition(SequenceControlSet* scs, PictureControlSet* pcs, ModeDecisionContext* ctx,
-                                 PC_TREE* pc_tree, int mi_row, int mi_col) {
+bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx,
+                            PC_TREE* pc_tree, int mi_row, int mi_col) {
 
     const int mi_rows = pcs->ppcs->av1_cm->mi_rows;
     const int mi_cols = pcs->ppcs->av1_cm->mi_cols;
@@ -6241,7 +6241,7 @@ bool test_split_partition(SequenceControlSet* scs, PictureControlSet* pcs, ModeD
             if (partition == PARTITION_NONE) {
                 PictureBufferDesc* input_pic = ctx->hbd_md ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
                 // Get the blk_geom and blk_ptr for the current block within the shape being tested
-                ctx->blk_geom = get_blk_geom_mds(scs->blk_geom_mds, av2_to_av1_bsize[pc_tree->bsize]);
+                ctx->blk_geom = get_blk_geom_mds(pcs->scs->blk_geom_mds, av2_to_av1_bsize[pc_tree->bsize]);
                 // Allocate the BlkStruct on the fly the first time this block (shape/nsi/depth combination)
                 // is tested; it will be freed once the SB has been encoded (see svt_aom_encode_sb call site).
                 if (pc_tree->blk_data == NULL) {
@@ -6264,8 +6264,8 @@ bool test_split_partition(SequenceControlSet* scs, PictureControlSet* pcs, ModeD
                     pc_tree->split[partition][i] = svt_aom_alloc_pc_tree_node(
                         pc_tree, i, subsize, mi_row + mi_row_offset, mi_col + mi_col_offset);
                 }
-                const bool valid_subblock = test_split_partition(
-                    scs, pcs, ctx, pc_tree->split[partition][i], mi_row + mi_row_offset, mi_col + mi_col_offset);
+                const bool valid_subblock = svt_av2_pick_partition(
+                    pcs, ctx, pc_tree->split[partition][i], mi_row + mi_row_offset, mi_col + mi_col_offset);
 
                 if (!valid_subblock) {
                     // If subblock is invalid, then suit processing this partition (all subblocks must

@@ -639,7 +639,7 @@ typedef struct PC_TREE {
     struct PC_TREE* parent; // this_pc_tree->parent->split[this_pc_tree->index] == this_pc_tree
     // Recursion depth of this node in the partition search (root == 0, incremented by 1 per
     // recursive svt_aom_pick_partition call). Used ONLY to select this node's private neighbour-
-    // array scratch slot (MD_NEIGHBOR_ARRAY_SCRATCH_BASE + depth, see test_split_partition) so
+    // array scratch slot (MD_NEIGHBOR_ARRAY_SCRATCH_BASE + depth, see svt_av2_pick_partition) so
     // that nested HORZ/VERT recursion never aliases an ancestor's in-flight saved snapshot.
     int  depth;
     bool tested_blk; // true once blk_data has been produced/encoded for this node as PARTITION_NONE
