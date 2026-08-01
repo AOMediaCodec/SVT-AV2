@@ -722,21 +722,12 @@ typedef struct SUBMB_INFO {
 
 /* Stores partition structure of the current block. */
 typedef struct PARTITION_TREE {
-    // Pointers to the children if the current block is further split.
-    struct PARTITION_TREE* sub_tree[4];
-    // Pointers to the EcBlkStruct holding the block's data for entropy coding
-    struct EcBlkStruct* blk_data[4];
-    // The partition type used to split the current block.
-    PartitionType partition1;
-    // Block size of the current depth.
-    BlockSize bsize; // should be written once when struct is initialized, then never overwritten
-    // The index of current node among its siblings
-    int index; // should be written once when struct is initialized, then never overwritten
-
+  // Pointers to the EcBlkStruct holding the block's data for entropy coding
+  struct EcBlkStruct* blk_data;
   /*! \brief Pointer to the parent node. */
   struct PARTITION_TREE *parent;
   /*! \brief Pointers to the children if the current block is further split. */
-  //struct PARTITION_TREE *sub_tree[4];
+  struct PARTITION_TREE *sub_tree[4];
   /*! \brief The partition type used to split the current block. */
   PARTITION_TYPE partition;
   /*! \brief The region type used for the current block. */
@@ -744,7 +735,7 @@ typedef struct PARTITION_TREE {
   /*! \brief Whethe SDP is allowed for one block in inter frame. */
   int extended_sdp_allowed_flag;
   /*! \brief Block size of the current block. */
-  //BLOCK_SIZE bsize;
+  BLOCK_SIZE bsize;
   /*! \brief Whether the chroma block info is ready. */
   int is_settled;
   /*! \brief The row coordinate of the current block in units of mi. */
@@ -753,7 +744,7 @@ typedef struct PARTITION_TREE {
   int mi_col;
   /*! \brief The index of current node among its siblings. i.e. current ==
    * current->parent->sub_tree[current->index]. */
-  //int index;
+  int index;
   /*! \brief Data related to the chroma block that the current luma block
    * corresponds to. */
   CHROMA_REF_INFO chroma_ref_info;

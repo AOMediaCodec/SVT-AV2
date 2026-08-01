@@ -27,8 +27,15 @@ extern "C" {
 void svt_aom_init_sb_data(SequenceControlSet* scs, PictureControlSet* pcs, ModeDecisionContext* ctx);
 bool svt_aom_pick_partition(SequenceControlSet* scs, PictureControlSet* pcs, ModeDecisionContext* ctx, PC_TREE* pc_tree,
                             int mi_row, int mi_col);
+
+// Builds an AV2-shaped PC_TREE_AV2 from MD's AV1-shaped PC_TREE (see svt_aom_pick_partition's
+// output); pass the result to svt_aom_encode_sb instead of the AV1-shaped pc_tree, then free it
+// with svt_aom_free_pc_tree_av2 once svt_aom_encode_sb returns.
+PC_TREE_AV2* svt_aom_convert_pc_tree_av1_to_av2(PictureControlSet* pcs, const PC_TREE* pc_tree);
+void         svt_aom_free_pc_tree_av2(PC_TREE_AV2* tree);
+
 void svt_aom_encode_sb(SequenceControlSet* scs, PictureControlSet* pcs, EncDecContext* ctx, SuperBlock* sb_ptr,
-                       PC_TREE* pc_tree, PARTITION_TREE* ptree, int mi_row, int mi_col);
+                       PC_TREE_AV2* pc_tree, PARTITION_TREE* ptree, int mi_row, int mi_col);
 
 void svt_aom_store16bit_input_src(PictureBufferDesc* input_sample16bit_buffer, PictureControlSet* pcs, uint32_t sb_x,
                                   uint32_t sb_y, uint32_t sb_w, uint32_t sb_h);
