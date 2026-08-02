@@ -62,8 +62,14 @@ typedef struct EncDecContext {
 
     uint16_t coded_area_sb;
     uint16_t coded_area_sb_uv;
-    uint16_t coded_area_sb_update;
-    uint16_t coded_area_sb_uv_update;
+    // Destination (AV2 CB_COEFF_BUFFER) chroma base offset, mirroring libavm's own per-block
+    // MB_MODE_INFO_EXT_FRAME::cb_offset[plane] bookkeeping (see write_modes_b, entropy_coding.c):
+    // unlike coded_area_sb_uv_update (a real per-TX chroma-sample offset into the AV1-style
+    // quantized_coeff source buffer), this only ever advances on the chroma-referencing block, by
+    // the merged chroma-reference region's luma-equivalent area (chroma_ref_info.bsize_base) - so it
+    // must be tracked independently from the luma destination offset (coded_area_sb), which
+    // advances for every block regardless of chroma-reference status.
+    uint16_t coded_area_sb_cb_offset_uv;
 
     uint16_t tile_group_index;
     uint16_t tile_index;

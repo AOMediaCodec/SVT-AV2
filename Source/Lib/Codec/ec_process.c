@@ -134,93 +134,6 @@ static void reset_entropy_coding_picture(EntropyCodingContext* ctx, PictureContr
     }
 }
 
-#if USE_REAL_COEFFS
-// ---------------------------------------------------------------------------
-// copy_coeff_eob_from_ptree
-//
-// Traverses the AV2 partition tree and, for each PARTITION_NONE leaf, copies:
-//   tcoeff : quantized coefficients from quantized_coeff[sb_index] to
-//             coeff_buffer_base[sb_index].tcoeff, using the libavm cb_offset
-//             convention (chroma destination indexed by luma area, not chroma
-//             area).
-//   eobs   : from blk_data->eob to coeff_buffer_base[sb_index].eobs.
-//
-// Each PARTITION_TREE node already carries its own (possibly non-square)
-// bsize, populated by svt_aom_encode_sb for every node in the tree, so the
-// recursion below relies on ptree->bsize directly instead of re-deriving the
-// child block size from the parent partition. This makes the traversal work
-// uniformly for every AV2 partition type (HORZ/VERT, SPLIT, the extended
-// AB/4-way/3-way partitions, etc.) since it just walks however many
-// sub_tree[] children svt_aom_num_av2_partition_subblocks() reports, rather
-// than special-casing each partition shape.
-//
-// coeff_offset_y  : running luma-area offset in samples (in-out).
-// coeff_offset_uv : running chroma-area offset in samples (in-out).
-// ---------------------------------------------------------------------------
-static void copy_coeff_eob_from_ptree(PictureControlSet* pcs, uint32_t sb_index, const PARTITION_TREE* ptree,
-                                      int* coeff_offset_y, int* coeff_offset_uv) {
-    if (!ptree) {
-        return;
-    }
-
-    if (ptree->partition == PARTITION_NONE) {
-        const EcBlkStruct* blk_data = ptree->blk_data;
-        if (blk_data) {
-            CB_COEFF_BUFFER*   cb         = &pcs->coeff_buffer_base[sb_index];
-            PictureBufferDesc* qc         = pcs->ppcs->enc_dec_ptr->quantized_coeff[sb_index];
-            const int          luma_off   = *coeff_offset_y;
-            const int          chroma_off = *coeff_offset_uv;
-
-            // Block pixel dimensions
-            const BLOCK_SIZE bsize   = ptree->bsize;
-            const int        blk_w    = block_size_wide[bsize];
-            const int        blk_h    = block_size_high[bsize];
-            const int        blk_area = blk_w * blk_h;
-
-            // Chroma area (assumes 4:2:0 subsampling)
-            const int chroma_area = (blk_w >> 1) * (blk_h >> 1);
-
-            // --- Copy luma coefficients ---
-            // Both source (quantized_coeff->y_buffer) and destination
-            // (tcoeff[0]) use the same luma-area offset convention.
-            svt_memcpy(cb->tcoeff[0] + luma_off,
-                       (const tran_low_t*)qc->y_buffer + luma_off,
-                       (size_t)blk_area * sizeof(tran_low_t));
-
-            // --- Copy chroma coefficients ---
-            // Source (quantized_coeff) uses chroma-area offset; destination
-            // (coeff_buffer_base) uses luma-area offset (libavm convention).
-            svt_memcpy(cb->tcoeff[1] + luma_off,
-                       (const tran_low_t*)qc->u_buffer + chroma_off,
-                       (size_t)chroma_area * sizeof(tran_low_t));
-            svt_memcpy(cb->tcoeff[2] + luma_off,
-                       (const tran_low_t*)qc->v_buffer + chroma_off,
-                       (size_t)chroma_area * sizeof(tran_low_t));
-
-            // --- Copy EOBs ---
-            // txb_off indexes into eobs[] using the luma-area / 16 convention.
-            const int txb_off    = luma_off / (TX_SIZE_W_MIN * TX_SIZE_H_MIN);
-            cb->eobs[0][txb_off] = blk_data->eob.y[0];
-            cb->eobs[1][txb_off] = blk_data->eob.u[0];
-            cb->eobs[2][txb_off] = blk_data->eob.v[0];
-
-            *coeff_offset_y += blk_area;
-            *coeff_offset_uv += chroma_area;
-        }
-    } else {
-        // Recurse into whichever sub-blocks exist for this partition type.
-        // svt_aom_num_av2_partition_subblocks() returns the correct child
-        // count for every AV2 partition (2 for HORZ/VERT, 4 for SPLIT and all
-        // extended AB/4-way/3-way shapes), and each child's own ptree->bsize
-        // is already set correctly regardless of shape.
-        const int num_children = svt_aom_num_av2_partition_subblocks(ptree->partition);
-        for (int i = 0; i < num_children; ++i) {
-            copy_coeff_eob_from_ptree(pcs, sb_index, ptree->sub_tree[i], coeff_offset_y, coeff_offset_uv);
-        }
-    }
-}
-#endif
-
 /* Entropy Coding */
 
 /*********************************************************************************
@@ -420,15 +333,10 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
 #endif
                     PARTITION_TREE* av2_ptree = sb_ptr->ptree;
 
-#if USE_REAL_COEFFS
-                    // Copy quantized coefficients and EOBs from SVT structures into
-                    // the AV2 CB_COEFF_BUFFER consumed by the entropy coder.
-                    {
-                        int coeff_offset_y  = 0;
-                        int coeff_offset_uv = 0;
-                        copy_coeff_eob_from_ptree(pcs, sb_index, av2_ptree, &coeff_offset_y, &coeff_offset_uv);
-                    }
-#else
+#if !USE_REAL_COEFFS
+                    // Coefficients/EOBs are copied directly into pcs->coeff_buffer_base during EncDec
+                    // (see copy_coeff_eob_to_cb_buffer in coding_loop.c) when USE_REAL_COEFFS is set;
+                    // otherwise send 0 coeffs to the decoder (done to avoid CI issues).
                     memset(cb_coef_buff->eobs, 0, sizeof(cb_coef_buff->eobs));
 #endif
 
