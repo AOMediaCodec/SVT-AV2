@@ -1491,7 +1491,7 @@ uint64_t svt_aom_get_tx_size_bits(ModeDecisionCandidateBuffer* candidateBuffer, 
  * Invalid partitions will have a rate of 0. Function is a copy of init_partition_costs in libavm.
  * Neighbour array are under xd->above_partition_context/left_partition_context.
  * 
- * TODO: Pass chroma_ref_info from pc_tree. Pass ptree_luma after adding SDP.
+ * TODO: Pass ptree_luma after adding SDP.
  */
 void svt_aom_init_partition_costs(const AV2_COMMON* const cm, const MACROBLOCKD* xd, const PC_TREE* pc_tree,
                                   TREE_TYPE tree_type, REGION_TYPE parent_region_type, const ModeCosts* const mode_costs,
@@ -1508,11 +1508,10 @@ void svt_aom_init_partition_costs(const AV2_COMMON* const cm, const MACROBLOCKD*
   PARTITION_TYPE derived_partition = av2_get_normative_forced_partition_type(
       &cm->mi_params, tree_type, ssx, ssy, mi_row, mi_col, bsize, /*ptree_luma*/NULL);
 
-  const CHROMA_REF_INFO chroma_ref_info = { .is_chroma_ref = pc_tree->is_chroma_ref };
   bool partition_allowed[ALL_PARTITION_TYPES];
   init_allowed_partitions_for_signaling(partition_allowed, cm, tree_type,
                                         parent_region_type, mi_row, mi_col, ssx,
-                                        ssy, bsize, &chroma_ref_info);
+                                        ssy, bsize, &pc_tree->chroma_ref_info);
   if (derived_partition != PARTITION_INVALID &&
       partition_allowed[derived_partition]) {
     return;  // keep signaling costs zero.

@@ -648,11 +648,14 @@ typedef struct PC_TREE {
     int mi_col;
     // Set once when the node is allocated (see svt_aom_alloc_pc_tree_node) and always kept
     // up to date: region_type is inherited from the parent (constant across the whole SB, since
-    // SVT doesn't yet implement AV2 SDP region switching); is_chroma_ref is recomputed per node
-    // from its own (mi_row, mi_col, bsize). Consumed by svt_aom_encode_sb when building the final
-    // AV2 PARTITION_TREE (ptree->region_type / ptree->chroma_ref_info.is_chroma_ref).
-    REGION_TYPE region_type;
-    bool        is_chroma_ref;
+    // SVT doesn't yet implement AV2 SDP region switching); chroma_ref_info is derived per node via
+    // set_chroma_ref_info() (same state machine used by set_offsets()), using the parent node's own
+    // chroma_ref_info/bsize/partition - needed to correctly track offset_started/mi_row_chroma_base/
+    // bsize_base for narrow partitions whose chroma is shared with a sibling luma block. Consumed by
+    // svt_aom_encode_sb when building the final AV2 PARTITION_TREE (ptree->region_type /
+    // ptree->chroma_ref_info).
+    REGION_TYPE      region_type;
+    CHROMA_REF_INFO  chroma_ref_info;
 } PC_TREE;
 
 
@@ -731,7 +734,7 @@ typedef struct ModeDecisionContext {
     uint32_t  round_origin_x;
     uint32_t  round_origin_y;
     bool      has_uv;
-    Part      shape;
+    Part      shape; // TODO: Remove, deprecated for AV2
     uint8_t   hbd_md;
     uint8_t   encoder_bit_depth;
     uint16_t qp_index;
@@ -988,7 +991,8 @@ void svt_aom_free_blk_struct(BlkStruct** blk_ptr_ptr);
 // Allocate a single PC_TREE node on the fly (parent may be NULL for the root node). The caller
 // is responsible for linking the returned node into parent->split[index] (or ctx->pc_tree for
 // the root).
-PC_TREE* svt_aom_alloc_pc_tree_node(PC_TREE* parent, int index, BLOCK_SIZE bsize, int mi_row, int mi_col);
+PC_TREE* svt_aom_alloc_pc_tree_node(const AV2_COMMON* const cm, PC_TREE* parent, int index, BLOCK_SIZE bsize,
+                                   int mi_row, int mi_col);
 // Free the BlkStruct(s) allocated on the fly during MD (stored in pc_tree->block_data) along
 // with the pc_tree nodes themselves, recursively. ctx->pc_tree is set to NULL. Safe to call if
 // ctx->pc_tree is already NULL.

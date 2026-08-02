@@ -1451,11 +1451,6 @@ static INLINE void set_chroma_ref_info(TREE_TYPE tree_type, int mi_row,
     return;
   }
   if (parent_info == NULL) return;
-
-  //CHKN if we do not use 4xN blocks, then we always have:
-  //parent_info->is_chroma_ref  = 1
-  //parent_info->offset_started = 0
-  //have_nz_chroma_ref_offset   = 0
   if (parent_info->is_chroma_ref) {
     if (parent_info->offset_started) {
       if (is_sub_partition_chroma_ref(parent_partition, index, bsize,

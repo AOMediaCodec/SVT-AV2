@@ -17,6 +17,7 @@
 #include "coding_unit.h"
 #include "neighbor_arrays.h"
 #include "enc_warped_motion.h"
+#include "md_process.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -25,7 +26,7 @@ extern "C" {
 struct ModeDecisionContext;
 SvtErrorType clip_mv(uint32_t blk_org_x, uint32_t blk_org_y, int16_t* mv_x, int16_t* mv_y, uint32_t picture_width,
                      uint32_t picture_height, uint32_t tb_size);
-void         svt_aom_init_xd(PictureControlSet* pcs, struct ModeDecisionContext* ctx);
+void         svt_aom_init_xd(PictureControlSet* pcs, struct ModeDecisionContext* ctx, const PC_TREE* pc_tree);
 void svt_aom_generate_av1_mvp_table(struct ModeDecisionContext* ctx, BlkStruct* blk_ptr, const BlockGeom* blk_geom,
                                     uint16_t blk_org_x, uint16_t blk_org_y, MvReferenceFrame* ref_frames,
                                     uint32_t tot_refs, PictureControlSet* pcs);
@@ -40,8 +41,7 @@ void svt_aom_get_av1_mv_pred_drl(struct ModeDecisionContext* ctx, BlkStruct* blk
                                  Mv nearmv[2], Mv ref_mv[2]);
 #endif
 MbModeInfo* get_mbmi(PictureControlSet* pcs, uint32_t blk_org_x, uint32_t blk_org_y);
-void        svt_aom_update_mi_map(PictureControlSet* pcs, struct ModeDecisionContext* ctx, const BlockSize bsize,
-                                  const int mi_row, const int mi_col);
+void        svt_aom_update_mi_map(PictureControlSet* pcs, struct ModeDecisionContext* ctx, PC_TREE* pc_tree);
 
 void svt_av2_find_best_ref_mvs_from_stack(int allow_hp, CandidateMv ref_mv_stack[][MAX_REF_MV_STACK_SIZE],
                                           MacroBlockD* xd, MvReferenceFrame ref_frame, Mv* nearest_mv, Mv* near_mv,

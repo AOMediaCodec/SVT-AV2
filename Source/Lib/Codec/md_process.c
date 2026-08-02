@@ -233,7 +233,8 @@ void svt_aom_free_blk_struct(BlkStruct** blk_ptr_ptr) {
  * is responsible for linking the returned node into parent->split[index] (or ctx->pc_tree for
  * the root).
  */
-PC_TREE* svt_aom_alloc_pc_tree_node(PC_TREE* parent, int index, BLOCK_SIZE bsize, int mi_row, int mi_col) {
+PC_TREE* svt_aom_alloc_pc_tree_node(const AV2_COMMON* const cm, PC_TREE* parent, int index, BLOCK_SIZE bsize, int mi_row,
+                                   int mi_col) {
     PC_TREE* pc_tree;
     SVT_NO_THROW_CALLOC(pc_tree, 1, sizeof(*pc_tree));
     pc_tree->parent = parent;
@@ -250,10 +251,18 @@ PC_TREE* svt_aom_alloc_pc_tree_node(PC_TREE* parent, int index, BLOCK_SIZE bsize
     // defaults to INTRA_REGION; the caller must overwrite it with the correct frame-type-derived
     // value right after allocating the root (see enc_dec_process.c).
     pc_tree->region_type = parent ? parent->region_type : INTRA_REGION;
-    // is_chroma_ref reflects whether this exact (mi_row, mi_col, bsize) is a 4:2:0 chroma
-    // reference position - recomputed for every node directly from its own geometry (same
-    // heuristic used elsewhere, e.g. update_b's md_ctx->has_uv).
-    pc_tree->is_chroma_ref = is_chroma_reference(mi_row, mi_col, av2_to_av1_bsize[bsize], 1, 1);
+
+    set_chroma_ref_info(SHARED_PART,
+                        mi_row,
+                        mi_col,
+                        index,
+                        bsize,
+                        &pc_tree->chroma_ref_info,
+                        parent ? &parent->chroma_ref_info : NULL,
+                        parent ? parent->bsize : BLOCK_INVALID,
+                        parent ? parent->partition : PARTITION_NONE,
+                        cm->seq_params.subsampling_x,
+                        cm->seq_params.subsampling_y);
     return pc_tree;
 }
 
