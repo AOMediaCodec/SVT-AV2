@@ -997,7 +997,11 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
         }
 
         cand_bf->cand->transform_type[0] = xd->tx_type_map[0];
-
+        const uint16_t txb_count = tx_blocks_per_depth[ctx->blk_geom->bsize][cand->block_mi.tx_depth];
+        cand_bf->cnt_nz_coeff = 0;
+        for (uint8_t txb_itr = 0; txb_itr < txb_count; txb_itr++) {
+            cand_bf->cnt_nz_coeff += cand_bf->eob.y[txb_itr];
+        }
         // pred_sse is computed here, AFTER av2_encode_intra_planes: the CfL search may replace the chroma
         // prediction, and the !block_has_coeff invariant needs the SSE of what was actually coded.
         uint64_t pred_sse = 0;

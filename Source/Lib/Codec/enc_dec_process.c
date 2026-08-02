@@ -1787,7 +1787,8 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                                                md_ctx,
                                                md_ctx->pc_tree,
                                                md_ctx->sb_origin_y >> 2,
-                                               md_ctx->sb_origin_x >> 2);
+                                               md_ctx->sb_origin_x >> 2,
+                            0);
                         //  Encode Pass
                         if (!ed_ctx->md_ctx->bypass_encdec) {
                             ed_ctx->coded_area_sb    = 0;
