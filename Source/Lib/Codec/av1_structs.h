@@ -203,11 +203,6 @@ typedef struct SeqHeader {
      *  0: Specifies that the syntax element compound_type will not be present*/
     uint8_t enable_masked_compound;
 
-    /*!<1: Indicates that the allow_warped_motion syntax element may be present
-     *  0: Indicates that the allow_warped_motion syntax element will not be
-     *     present*/
-    uint8_t enable_warped_motion;
-
     /*!< Order Hint Information structure */
     SV1_OrderHintInfo order_hint_info;
 

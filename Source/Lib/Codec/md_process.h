@@ -484,6 +484,8 @@ typedef struct WmCtrls {
     uint8_t enabled;
     // allow/disallow the WARPMV mode candidates derived from the warp reference list (WRL)
     uint8_t warpmv;
+    // allow/disallow the WARP_NEWMV mode candidates derived from the ME MV(s)
+    uint8_t warp_newmv;
     // allow/disallow the WARP_CAUSAL motion mode for WARP_NEWMV and compound candidates
     uint8_t warp_causal;
     // allow/disallow the WARP_DELTA motion mode for WARP_NEWMV candidates

@@ -2323,8 +2323,6 @@ void svt_aom_sig_deriv_pre_analysis_scs(SequenceControlSet* scs) {
     }
 #endif
 
-    scs->seq_header.enable_warped_motion = 1;
-
 #if CONFIG_SDP
     if (scs->enable_sdp == DEFAULT) {
         scs->seq_header.enable_sdp = 0;
@@ -3668,6 +3666,7 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level) {
     case 0:
         wm_ctrls->enabled               = 0;
         wm_ctrls->warpmv                = 0;
+        wm_ctrls->warp_newmv            = 0;
         wm_ctrls->warp_causal           = 0;
         wm_ctrls->warp_delta            = 0;
         wm_ctrls->warp_extend           = 0;
@@ -3677,6 +3676,7 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level) {
     case 1:
         wm_ctrls->enabled               = 1;
         wm_ctrls->warpmv                = 1;
+        wm_ctrls->warp_newmv            = 1;
         wm_ctrls->warp_causal           = 1;
         wm_ctrls->warp_delta            = 1;
         wm_ctrls->warp_extend           = 1;
@@ -3686,6 +3686,7 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level) {
     case 2:
         wm_ctrls->enabled               = 1;
         wm_ctrls->warpmv                = 1;
+        wm_ctrls->warp_newmv            = 1;
         wm_ctrls->warp_causal           = 1;
         wm_ctrls->warp_delta            = 0;
         wm_ctrls->warp_extend           = 0;
@@ -3695,6 +3696,7 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level) {
     case 3:
         wm_ctrls->enabled               = 1;
         wm_ctrls->warpmv                = 1;
+        wm_ctrls->warp_newmv            = 1;
         wm_ctrls->warp_causal           = 1;
         wm_ctrls->warp_delta            = 1;
         wm_ctrls->warp_extend           = 0;
@@ -3704,6 +3706,7 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level) {
     case MAX_WARP_LVL:
         wm_ctrls->enabled               = 1;
         wm_ctrls->warpmv                = 0;
+        wm_ctrls->warp_newmv            = 1;
         wm_ctrls->warp_causal           = 1;
         wm_ctrls->warp_delta            = 1;
         wm_ctrls->warp_extend           = 0;
@@ -6414,7 +6417,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
         pcs->ppcs->frame_resize_enabled) {
         pcs->wm_level = 0;
     } else {
-        if (enc_mode <= ENC_M0) {
+        if (enc_mode <= ENC_MR) {
             pcs->wm_level = 1;
         } else if (enc_mode <= ENC_M1) {
             pcs->wm_level = 2;

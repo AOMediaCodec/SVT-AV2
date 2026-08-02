@@ -197,8 +197,6 @@ typedef struct BlkStruct {
 
     Mv predmv[2]; // unipred MV stored in idx 0
 
-    uint32_t overlappable_neighbors;
-
     uint16_t qindex;
 #if !CONFIG_NEW_INTER_MODES
     // Store the drl ctx in coding loop to avoid storing final_ref_mv_stack and ref_mv_count for EC
@@ -226,7 +224,6 @@ typedef struct EcBlkStruct {
     PaletteInfo* palette_info;
     uint8_t      palette_size[2];
     Mv           predmv[2];
-    uint32_t     overlappable_neighbors;
 
     uint16_t qindex;
 

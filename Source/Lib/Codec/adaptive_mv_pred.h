@@ -43,10 +43,6 @@ MbModeInfo* get_mbmi(PictureControlSet* pcs, uint32_t blk_org_x, uint32_t blk_or
 void        svt_aom_update_mi_map(PictureControlSet* pcs, struct ModeDecisionContext* ctx, const BlockSize bsize,
                                   const int mi_row, const int mi_col);
 
-static INLINE bool has_overlappable_candidates(const BlkStruct* blk_ptr) {
-    return (blk_ptr->overlappable_neighbors != 0);
-}
-
 void svt_av2_find_best_ref_mvs_from_stack(int allow_hp, CandidateMv ref_mv_stack[][MAX_REF_MV_STACK_SIZE],
                                           MacroBlockD* xd, MvReferenceFrame ref_frame, Mv* nearest_mv, Mv* near_mv,
                                           int is_integer);

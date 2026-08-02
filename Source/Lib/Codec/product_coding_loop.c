@@ -4344,8 +4344,6 @@ void svt_aom_move_blk_data(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct
     svt_memcpy(dst->tx_type, src->tx_type, sizeof(src->tx_type[0]) * MAX_TXB_COUNT);
     dst->tx_type_uv = src->tx_type_uv;
 
-    dst->overlappable_neighbors = src->overlappable_neighbors;
-
     dst->qindex = src->qindex;
 
     // Don't copy if dest. is NULL

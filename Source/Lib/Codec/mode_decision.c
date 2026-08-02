@@ -1617,6 +1617,9 @@ static void av2_inject_warp_candidates(PictureControlSet* pcs, ModeDecisionConte
 
 static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                            uint32_t* candidate_total_cnt) {
+    if (!ctx->wm_ctrls.warp_newmv) {
+        return;
+    }
     const uint32_t         me_sb_addr       = ctx->me_sb_addr;
     const uint32_t         me_block_offset  = ctx->me_block_offset;
     ModeDecisionCandidate* cand_array       = ctx->fast_cand_array;
