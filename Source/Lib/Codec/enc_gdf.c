@@ -52,6 +52,19 @@ static void gdf_wrap_yv12(YV12_BUFFER_CONFIG* y, AV2_COMMON* cm, uint16_t* luma_
     y->buffers[0] = GDF_SHADOW_ORIGIN(luma_shadow, stride);
 }
 
+// Wrap the luma shadow (gdf_wrap_yv12) and swap it in as cm->cur_frame, since every GDF helper
+// (gdf_copy_guided_frame/gdf_optimizer/gdf_filter_frame) reads/writes its input via cm->cur_frame.
+// Returns the previous cur_frame so the caller can restore it once done.
+static RefCntBuffer* gdf_enter_shadow(AV2_COMMON* av2cm, YV12_BUFFER_CONFIG* gdf_luma, RefCntBuffer* gdf_cur_frame,
+                                       uint16_t* luma_shadow, int mi_cols, int mi_rows) {
+    gdf_wrap_yv12(gdf_luma, av2cm, luma_shadow, mi_cols, mi_rows);
+    memset(gdf_cur_frame, 0, sizeof(*gdf_cur_frame));
+    gdf_cur_frame->buf            = *gdf_luma;
+    RefCntBuffer* saved_cur_frame = av2cm->cur_frame;
+    av2cm->cur_frame              = gdf_cur_frame;
+    return saved_cur_frame;
+}
+
 // Bridge the saved stripe boundaries into av2cm->rst_info[0].boundaries (the two structs differ:
 // uint8_t*/no count vs uint16_t*/num_stripes) — same technique as LR's lr_bridge_boundaries,
 // luma-only (plane 0) since GDF only filters luma.
@@ -97,11 +110,94 @@ static void gdf_free_bridged_boundaries(AV2_COMMON* av2cm, bool is_16bit) {
     SVT_FREE(av2b->stripe_boundary_below);
 }
 
+// Mirrors AVM's own frame-level use_gdf gate (encoder.c's loopfilter_frame): the sequence-level
+// flag is on, and this isn't a BRU-inactive, bridge, or all-lossless frame.
+static int gdf_frame_allowed(const AV2_COMMON* cm) {
+    return cm->seq_params.enable_gdf && !cm->bru.frame_inactive_flag && !cm->bridge_frame_info.is_bridge_frame &&
+        !cm->features.all_lossless;
+}
+
+// Captures the guided-frame snapshot that GDF's search and apply both read, before loop
+// restoration runs — matching AVM's own ordering (gdf_copy_guided_frame runs right after CDEF,
+// before av2_pick_filter_restoration). Steps:
+//   1. bail out (and force gdf_mode off) if GDF isn't allowed for this frame;
+//   2. wrap the pre-LR recon shadow as the frame to snapshot;
+//   3. point cm->cur_frame at it, since gdf_copy_guided_frame reads its input from there;
+//   4. size cm->gdf_info for this frame (init_gdf), allocate its scratch (alloc_gdf_buffers),
+//      and take the snapshot (gdf_copy_guided_frame);
+//   5. restore cm->cur_frame.
+void svt_av2_gdf_prepare(SequenceControlSet* scs, PictureControlSet* pcs) {
+    (void)scs;
+    PictureParentControlSet* ppcs  = pcs->ppcs;
+    AV2_COMMON*              av2cm = ppcs->av2_cm;
+
+    if (!gdf_frame_allowed(av2cm)) {
+        av2cm->gdf_info.gdf_mode = 0;
+        return;
+    }
+
+    const int mi_cols = av2cm->mi_params.mi_cols;
+    const int mi_rows = av2cm->mi_params.mi_rows;
+
+    YV12_BUFFER_CONFIG gdf_luma;
+    RefCntBuffer        gdf_cur_frame;
+    RefCntBuffer*       saved_cur_frame = gdf_enter_shadow(
+        av2cm, &gdf_luma, &gdf_cur_frame, pcs->lr_shadow_recon[0], mi_cols, mi_rows);
+
+    init_gdf(av2cm);
+    alloc_gdf_buffers(&av2cm->gdf_info);
+    gdf_copy_guided_frame(av2cm);
+
+    av2cm->cur_frame = saved_cur_frame;
+}
+
+// Runs the GDF RD search (gdf_optimizer) against the post-LR recon, using the guided-frame
+// snapshot svt_av2_gdf_prepare already captured. Fills cm->gdf_info (gdf_mode, qp/scale idx,
+// block flags) for the frame-header write and the apply (svt_av2_gdf_frame) to consume. Steps:
+//   1. bail out if GDF isn't allowed for this frame;
+//   2. wrap the post-LR recon and source shadows, and bridge the stripe boundaries;
+//   3. point cm->cur_frame at the recon shadow, since the search reads its "current recon" from there;
+//   4. run gdf_optimizer;
+//   5. restore cm->cur_frame and free the boundary scratch.
+void svt_av2_gdf_search(SequenceControlSet* scs, PictureControlSet* pcs) {
+    PictureParentControlSet* ppcs  = pcs->ppcs;
+    AV2_COMMON*              av2cm = ppcs->av2_cm;
+
+    if (!gdf_frame_allowed(av2cm)) {
+        return;
+    }
+
+    bool      is_16bit = scs->is_16bit_pipeline;
+    const int mi_cols  = av2cm->mi_params.mi_cols;
+    const int mi_rows  = av2cm->mi_params.mi_rows;
+
+    YV12_BUFFER_CONFIG gdf_src;
+    gdf_wrap_yv12(&gdf_src, av2cm, pcs->lr_shadow_src[0], mi_cols, mi_rows);
+    gdf_bridge_boundaries(av2cm, pcs, is_16bit);
+
+    YV12_BUFFER_CONFIG gdf_luma;
+    RefCntBuffer        gdf_cur_frame;
+    RefCntBuffer*       saved_cur_frame = gdf_enter_shadow(
+        av2cm, &gdf_luma, &gdf_cur_frame, pcs->lr_shadow_recon[0], mi_cols, mi_rows);
+
+    gdf_optimizer(&gdf_src, av2cm);
+
+    av2cm->cur_frame = saved_cur_frame;
+    gdf_free_bridged_boundaries(av2cm, is_16bit);
+}
+
 void svt_av2_gdf_frame(SequenceControlSet* scs, PictureControlSet* pcs) {
     PictureParentControlSet* ppcs  = pcs->ppcs;
     AV2_COMMON*              av2cm = ppcs->av2_cm;
 
     if (!is_gdf_enabled(av2cm)) {
+        return;
+    }
+    // Local recon is only needed if this frame is a reference or the user asked for recon output
+    // (the same condition LR's own apply is gated on) - otherwise nothing reads these pixels, so
+    // just release the guided-frame snapshot svt_av2_gdf_prepare captured and skip the filtering.
+    if (!(ppcs->is_ref || scs->static_config.recon_enabled)) {
+        gdf_free_guided_frame(av2cm);
         return;
     }
 
@@ -114,17 +210,13 @@ void svt_av2_gdf_frame(SequenceControlSet* scs, PictureControlSet* pcs) {
     int       stride, height;
     gdf_plane_dims(av2cm, mi_cols, mi_rows, &stride, &height);
 
-    YV12_BUFFER_CONFIG gdf_luma;
-    gdf_wrap_yv12(&gdf_luma, av2cm, pcs->lr_shadow_recon[0], mi_cols, mi_rows);
     gdf_bridge_boundaries(av2cm, pcs, is_16bit);
 
-    RefCntBuffer gdf_cur_frame;
-    memset(&gdf_cur_frame, 0, sizeof(gdf_cur_frame));
-    gdf_cur_frame.buf             = gdf_luma;
-    RefCntBuffer* saved_cur_frame = av2cm->cur_frame;
-    av2cm->cur_frame              = &gdf_cur_frame;
+    YV12_BUFFER_CONFIG gdf_luma;
+    RefCntBuffer        gdf_cur_frame;
+    RefCntBuffer*       saved_cur_frame = gdf_enter_shadow(
+        av2cm, &gdf_luma, &gdf_cur_frame, pcs->lr_shadow_recon[0], mi_cols, mi_rows);
 
-    gdf_copy_guided_frame(av2cm);
     gdf_filter_frame(av2cm);
     gdf_free_guided_frame(av2cm);
 

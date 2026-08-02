@@ -124,32 +124,32 @@
 //  return 0;
 //}
 //
-///* determine region SB activity using mbmi, if any SB is ACTIVE, return false */
-//static INLINE int bru_is_fu_skipped_mbmi(const AV2_COMMON *cm, const int mi_col,
-//                                         const int mi_row, const int mi_width,
-//                                         const int mi_height) {
-//  if (!cm->bru.enabled) return 0;
-//  if (mi_col < 0 || mi_row < 0) return 0;
-//  if (mi_width <= 0 || mi_height <= 0) return 0;
-//  const CommonModeInfoParams *const mi_params = &cm->mi_params;
-//  const int mib_size = cm->mib_size;
-//  MB_MODE_INFO **mbmi =
-//      mi_params->mi_grid_base + mi_row * mi_params->mi_stride + mi_col;
-//  const int stride = mi_params->mi_stride;
-//  int mi_width_cur = mi_width;
-//  int mi_height_cur = mi_height;
-//  if (mi_col + mi_width >= mi_params->mi_cols)
-//    mi_width_cur = mi_params->mi_cols - mi_col;
-//  if (mi_row + mi_height >= mi_params->mi_rows)
-//    mi_height_cur = mi_params->mi_rows - mi_row;
-//  // if any sb in the region is active, this region is not inactive
-//  for (int r = 0; r < mi_height_cur; r += mib_size, mbmi += mib_size * stride) {
-//    for (int c = 0; c < mi_width_cur; c += mib_size) {
-//      if (mbmi[c]->sb_active_mode == BRU_ACTIVE_SB) return 0;
-//    }
-//  }
-//  return 1;
-//}
+/* determine region SB activity using mbmi, if any SB is ACTIVE, return false */
+static INLINE int bru_is_fu_skipped_mbmi(const AV2_COMMON *cm, const int mi_col,
+                                         const int mi_row, const int mi_width,
+                                         const int mi_height) {
+  if (!cm->bru.enabled) return 0;
+  if (mi_col < 0 || mi_row < 0) return 0;
+  if (mi_width <= 0 || mi_height <= 0) return 0;
+  const CommonModeInfoParams *const mi_params = &cm->mi_params;
+  const int mib_size = cm->mib_size;
+  MB_MODE_INFO **mbmi =
+      mi_params->mi_grid_base + mi_row * mi_params->mi_stride + mi_col;
+  const int stride = mi_params->mi_stride;
+  int mi_width_cur = mi_width;
+  int mi_height_cur = mi_height;
+  if (mi_col + mi_width >= mi_params->mi_cols)
+    mi_width_cur = mi_params->mi_cols - mi_col;
+  if (mi_row + mi_height >= mi_params->mi_rows)
+    mi_height_cur = mi_params->mi_rows - mi_row;
+  // if any sb in the region is active, this region is not inactive
+  for (int r = 0; r < mi_height_cur; r += mib_size, mbmi += mib_size * stride) {
+    for (int c = 0; c < mi_width_cur; c += mib_size) {
+      if (mbmi[c]->sb_active_mode == BRU_ACTIVE_SB) return 0;
+    }
+  }
+  return 1;
+}
 
 /* Return SB activity based on SB_INFO */
 static INLINE int bru_is_sb_active(const AV2_COMMON* cm, const int mi_col, const int mi_row) {

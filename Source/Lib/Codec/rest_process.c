@@ -161,14 +161,39 @@ void* svt_aom_rest_kernel(void* input_ptr) {
 
         pcs->tot_seg_searched_rest++;
         if (pcs->tot_seg_searched_rest == pcs->rest_segments_total_count) {
-            if (ppcs->enable_restoration && frm_hdr->allow_intrabc == 0) {
+            // LR and GDF are separate tools with separate seq-level flags, so gate each on its own
+            // flag rather than nesting GDF inside LR's enable_restoration (GDF must still run when
+            // LR is disabled but enable_gdf is on).
+            bool run_lr  = ppcs->enable_restoration && frm_hdr->allow_intrabc == 0;
+            bool run_gdf = ppcs->av2_cm->seq_params.enable_gdf && frm_hdr->allow_intrabc == 0;
+            if (run_lr || run_gdf) {
                 // Whole-frame loop-restoration: the search fills av2_cm->rst_info, then the apply consumes it.
                 svt_aom_lr_build_shadows(scs, pcs);
-                svt_av2_lr_search(scs, pcs);
-                if (ppcs->is_ref || scs->static_config.recon_enabled) {
-                    svt_av2_lr_frame(scs, pcs);
+                if (run_gdf) {
+                    svt_av2_gdf_prepare(scs, pcs);
                 }
-                svt_av2_gdf_frame(scs, pcs);
+                if (run_lr) {
+                    svt_av2_lr_search(scs, pcs);
+                    // Only need recon if REF pic or recon is output
+                    if (ppcs->is_ref || scs->static_config.recon_enabled) {
+                        svt_av2_lr_frame(scs, pcs);
+                    }
+                } else {
+                    for (int _p = 0; _p < MAX_MB_PLANE; _p++) {
+                        ppcs->av2_cm->rst_info[_p].frame_restoration_type = RESTORE_NONE;
+                        av2_set_lr_tools(ppcs->av2_cm->seq_params.lr_tools_disable_mask[_p > 0 ? 1 : 0],
+                                         _p,
+                                         &ppcs->av2_cm->features);
+                    }
+                }
+                if (run_gdf) {
+                    svt_av2_gdf_search(scs, pcs);
+                    // svt_av2_gdf_frame internally skips filtering (but still frees the guided-frame
+                    // snapshot) when this frame is neither a REF pic nor recon output.
+                    svt_av2_gdf_frame(scs, pcs);
+                } else {
+                    ppcs->av2_cm->gdf_info.gdf_mode = 0;
+                }
                 svt_aom_lr_free_shadows(pcs);
             } else {
                 for (int _p = 0; _p < MAX_MB_PLANE; _p++) {
@@ -176,6 +201,7 @@ void* svt_aom_rest_kernel(void* input_ptr) {
                     av2_set_lr_tools(
                         ppcs->av2_cm->seq_params.lr_tools_disable_mask[_p > 0 ? 1 : 0], _p, &ppcs->av2_cm->features);
                 }
+                ppcs->av2_cm->gdf_info.gdf_mode = 0;
             }
 
             // delete scaled_input_pic after lr finished

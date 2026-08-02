@@ -25,6 +25,8 @@ extern "C" {
 struct SequenceControlSet;
 struct PictureControlSet;
 
+void svt_av2_gdf_prepare(struct SequenceControlSet* scs, struct PictureControlSet* pcs);
+void svt_av2_gdf_search(struct SequenceControlSet* scs, struct PictureControlSet* pcs);
 void svt_av2_gdf_frame(struct SequenceControlSet* scs, struct PictureControlSet* pcs);
 
 #ifdef __cplusplus

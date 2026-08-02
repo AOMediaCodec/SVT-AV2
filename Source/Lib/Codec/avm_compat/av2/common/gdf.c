@@ -11,10 +11,12 @@
  */
 // clang-format off
 #include <assert.h>
+#include <float.h>
 
 #include "av2/common/gdf.h"
 #include "av2/common/gdf_block.h"
 #include "svt_malloc.h"
+#include "avm_compat/av2/encoder/rd.h"
 
 static int gdf_num_stripes_in_tile(int stripe_size, int tile_size) {
     const int first_stripe_offset = GDF_TEST_STRIPE_OFF;
@@ -477,6 +479,282 @@ int gdf_get_qp_idx_base(const AV2_COMMON* cm) {
     }
     qp_idx_base = CLIP(qp_idx_avg - (GDF_RDO_QP_NUM >> 1), 0, GDF_TRAIN_QP_NUM - GDF_RDO_QP_NUM);
     return qp_idx_base;
+}
+
+/*!\brief Function to perform rate-distortion optimization for GDF
+ */
+void gdf_optimizer(const YV12_BUFFER_CONFIG* src, AV2_COMMON* cm) {
+    uint16_t* org_pnt    = src->y_buffer;
+    const int org_stride = src->y_stride;
+
+    uint16_t* rec_pnt    = cm->cur_frame->buf.buffers[AVM_PLANE_Y];
+    const int rec_height = cm->cur_frame->buf.y_height;
+    const int rec_width  = cm->cur_frame->buf.y_width;
+    const int rec_stride = cm->cur_frame->buf.y_stride;
+
+    const int bit_depth = cm->seq_params.bit_depth;
+    const int pxl_max    = (1 << cm->cur_frame->buf.bit_depth) - 1;
+    const int pxl_shift  = GDF_TEST_INP_PREC - AVMMIN(cm->cur_frame->buf.bit_depth, GDF_TEST_INP_PREC);
+    const int err_shift  = GDF_RDO_SCALE_NUM_LOG2 + GDF_TEST_INP_PREC - cm->cur_frame->buf.bit_depth;
+    const int err_shift_half_pow2 = err_shift > 0 ? 1 << (err_shift - 1) : 0;
+
+    int ref_dst_idx = gdf_get_ref_dst_idx(cm);
+    int qp_idx_base = gdf_get_qp_idx_base(cm);
+
+    // init to zero
+    int* bru_skip_blk;
+    SVT_CALLOC_NO_CHECK(bru_skip_blk, cm->gdf_info.gdf_block_num, sizeof(int));
+
+    int64_t* rec_pic_error;
+    int64_t* flg_pic_error[GDF_RDO_SCALE_NUM][GDF_RDO_QP_NUM];
+    SVT_CALLOC_NO_CHECK(rec_pic_error, cm->gdf_info.gdf_block_num, sizeof(int64_t));
+    for (int scale_idx = 0; scale_idx < GDF_RDO_SCALE_NUM; scale_idx++) {
+        for (int qp_idx = 0; qp_idx < GDF_RDO_QP_NUM; qp_idx++) {
+            SVT_CALLOC_NO_CHECK(flg_pic_error[scale_idx][qp_idx], cm->gdf_info.gdf_block_num, sizeof(int64_t));
+        }
+    }
+    const int64_t rdmult = av2_compute_rd_mult(cm, cm->quant_params.base_qindex);
+
+    int* block_ids;
+    SVT_CALLOC_NO_CHECK(block_ids, cm->gdf_info.gdf_block_num, sizeof(int));
+    int ctx_idx = 0, sb_size = cm->mib_size << MI_SIZE_LOG2;
+    for (int y_pos = 0; y_pos < rec_height; y_pos += sb_size) {
+        for (int x_pos = 0; x_pos < rec_width; x_pos += sb_size) {
+            for (int v_pos = y_pos; v_pos < y_pos + sb_size && v_pos < rec_height; v_pos += 4) {
+                for (int u_pos = x_pos; u_pos < x_pos + sb_size && u_pos < rec_width; u_pos += 4) {
+                    int this_blk_idx = gdf_get_block_idx(cm, v_pos, u_pos);
+                    if (this_blk_idx >= 0) {
+                        block_ids[ctx_idx++] = this_blk_idx;
+                    }
+                }
+            }
+        }
+    }
+    const int num_tile_rows = cm->tiles.rows;
+    const int num_tile_cols = cm->tiles.cols;
+    int       blk_idx          = 0;
+    int       tile_blk_stripe0 = 0;
+    for (int tile_row = 0; tile_row < num_tile_rows; ++tile_row) {
+        TileInfo tile_info;
+        av2_tile_init(&tile_info, cm, tile_row, 0);
+        AV2PixelRect tile_rect  = av2_get_tile_rect(&tile_info, cm, 0);
+        const int    tile_height = tile_rect.bottom - tile_rect.top;
+        for (int y_pos = -GDF_TEST_STRIPE_OFF, blk_idx_h = 0; y_pos < tile_height;
+             y_pos += cm->gdf_info.gdf_block_size, blk_idx_h++) {
+            if (blk_idx_h == cm->gdf_info.gdf_vert_blks_per_tile[tile_row]) {
+                blk_idx -= cm->gdf_info.gdf_block_num_w;
+            }
+
+            int blk_stripe = 0;
+            for (int tile_col = 0; tile_col < num_tile_cols; ++tile_col) {
+                av2_tile_init(&tile_info, cm, tile_row, tile_col);
+                tile_rect               = av2_get_tile_rect(&tile_info, cm, 0);
+                const int tile_width    = tile_rect.right - tile_rect.left;
+                for (int x_pos = 0; x_pos < tile_width; x_pos += cm->gdf_info.gdf_block_size) {
+                    // mark skip flag for inactive FU
+                    if (bru_is_fu_skipped_mbmi(
+                            cm,
+                            (x_pos + tile_rect.left) >> MI_SIZE_LOG2,
+                            (AVMMIN(y_pos + GDF_TEST_STRIPE_OFF, rec_height - GDF_TEST_FRAME_BOUNDARY_SIZE) +
+                             tile_rect.left) >>
+                                MI_SIZE_LOG2,
+                            cm->gdf_info.gdf_block_size >> MI_SIZE_LOG2,
+                            cm->gdf_info.gdf_block_size >> MI_SIZE_LOG2)) {
+                        bru_skip_blk[blk_idx] = 1;
+                        blk_idx++;
+                        continue;
+                    }
+                    blk_stripe = 0;
+                    for (int v_pos = y_pos; v_pos < y_pos + cm->gdf_info.gdf_block_size && v_pos < tile_height;
+                         v_pos += cm->gdf_info.gdf_unit_size) {
+                        int i_min = AVMMAX(v_pos, GDF_TEST_FRAME_BOUNDARY_SIZE) + tile_rect.top;
+                        int i_max = AVMMIN(v_pos + cm->gdf_info.gdf_unit_size,
+                                           tile_height - GDF_TEST_FRAME_BOUNDARY_SIZE) +
+                                    tile_rect.top;
+
+                        int copy_above = 1, copy_below = 1;
+                        if (cm->seq_params.disable_loopfilters_across_tiles == 0) {
+                            // tile top but not picture top
+                            if (v_pos == -GDF_TEST_STRIPE_OFF && tile_row != 0)
+                                copy_above = 0;
+                            // tile bottom but not picture bottom
+                            if (v_pos + cm->gdf_info.gdf_unit_size >= tile_height && tile_row != num_tile_rows - 1)
+                                copy_below = 0;
+                        }
+                        gdf_setup_reference_lines(
+                            cm, i_min, i_max, tile_blk_stripe0 + blk_stripe, copy_above, copy_below);
+                        for (int u_pos = x_pos; u_pos < x_pos + cm->gdf_info.gdf_block_size && u_pos < tile_width;
+                             u_pos += cm->gdf_info.gdf_unit_size) {
+                            int j_min = AVMMAX(u_pos, GDF_TEST_FRAME_BOUNDARY_SIZE) + tile_rect.left;
+                            int j_max = AVMMIN(u_pos + cm->gdf_info.gdf_unit_size,
+                                               tile_width - GDF_TEST_FRAME_BOUNDARY_SIZE) +
+                                        tile_rect.left;
+                            // skip optimize on not active SB
+                            // only matter if SB < 128
+                            if (!bru_is_sb_active(cm, j_min >> MI_SIZE_LOG2, i_min >> MI_SIZE_LOG2)) {
+                                continue;
+                            }
+                            int tile_boundary_left  = cm->seq_params.disable_loopfilters_across_tiles
+                                                          ? (j_min == tile_rect.left)
+                                                          : (j_min == 0);
+                            int tile_boundary_right = cm->seq_params.disable_loopfilters_across_tiles
+                                                           ? (j_max == tile_rect.right)
+                                                           : (j_max == cm->cur_frame->buf.y_width);
+
+                            gdf_setup_processing_stripe_leftright_boundary(
+                                &cm->gdf_info, i_min, i_max, j_min, j_max, tile_boundary_left, tile_boundary_right);
+                            int use_gdf_local = gdf_block_adjust_and_validate(&i_min, &i_max, &j_min, &j_max);
+                            if (use_gdf_local) {
+                                gdf_set_lap_and_cls_unit(i_min,
+                                                         i_max,
+                                                         j_min,
+                                                         j_max,
+                                                         cm->gdf_info.inp_ptr + cm->gdf_info.inp_stride * (i_min - 1) +
+                                                             (j_min - 1),
+                                                         cm->gdf_info.inp_stride,
+                                                         bit_depth,
+                                                         cm->gdf_info.lap_ptr,
+                                                         cm->gdf_info.lap_stride,
+                                                         cm->gdf_info.cls_ptr,
+                                                         cm->gdf_info.cls_stride);
+                            }
+                            for (int qp_idx = 0; qp_idx < GDF_RDO_QP_NUM; qp_idx++) {
+                                if (use_gdf_local) {
+                                    gdf_inference_unit(i_min,
+                                                       i_max,
+                                                       j_min,
+                                                       j_max,
+                                                       qp_idx + qp_idx_base,
+                                                       cm->gdf_info.inp_ptr + cm->gdf_info.inp_stride * i_min + j_min,
+                                                       cm->gdf_info.inp_stride,
+                                                       cm->gdf_info.lap_ptr,
+                                                       cm->gdf_info.lap_stride,
+                                                       cm->gdf_info.cls_ptr,
+                                                       cm->gdf_info.cls_stride,
+                                                       cm->gdf_info.err_ptr,
+                                                       cm->gdf_info.err_stride,
+                                                       pxl_shift,
+                                                       ref_dst_idx);
+                                }
+                                for (int i = i_min; i < i_max; i++) {
+                                    for (int j = j_min; j < j_max; j++) {
+                                        int rec_loc = i * rec_stride + j;
+                                        int org_loc = i * org_stride + j;
+                                        int err_loc = (i - i_min) * cm->gdf_info.err_stride + (j - j_min);
+
+                                        if (qp_idx == 0) {
+                                            int64_t tmp_err = rec_pnt[rec_loc] - org_pnt[org_loc];
+                                            rec_pic_error[blk_idx] += tmp_err * tmp_err;
+                                        }
+
+                                        for (int scale_idx = 0; scale_idx < GDF_RDO_SCALE_NUM; scale_idx++) {
+                                            if (!use_gdf_local) {
+                                                flg_pic_error[scale_idx][qp_idx][blk_idx] += rec_pic_error[blk_idx];
+                                                continue;
+                                            }
+                                            int32_t tmp_val = (scale_idx + 1) * cm->gdf_info.err_ptr[err_loc];
+                                            if (tmp_val > 0) {
+                                                tmp_val = (tmp_val + err_shift_half_pow2) >> err_shift;
+                                            } else {
+                                                tmp_val = -(((-tmp_val) + err_shift_half_pow2) >> err_shift);
+                                            }
+                                            tmp_val = CLIP(tmp_val + rec_pnt[rec_loc], 0, pxl_max) - org_pnt[org_loc];
+                                            flg_pic_error[scale_idx][qp_idx][blk_idx] += (int64_t)tmp_val * tmp_val;
+                                        }
+                                    }
+                                }
+                            }
+                            gdf_restore_processing_stripe_leftright_boundary(
+                                &cm->gdf_info, i_min, i_max, j_min, j_max, tile_boundary_left, tile_boundary_right);
+                        }
+                        gdf_unset_reference_lines(cm, i_min, i_max, copy_above, copy_below);
+                        blk_stripe++;
+                    }
+                    blk_idx++;
+                }
+            }
+            tile_blk_stripe0 += blk_stripe;
+        }
+    }
+
+    int     slice_rate  = 1 << AV2_PROB_COST_SHIFT;
+    int64_t slice_error = 0;
+    for (blk_idx = 0; blk_idx < cm->gdf_info.gdf_block_num; blk_idx++) {
+        slice_error += rec_pic_error[blk_idx];
+    }
+    double best_cost = RDCOST_DBL_WITH_NATIVE_BD_DIST(rdmult, (double)slice_rate / 16, slice_error, bit_depth);
+    cm->gdf_info.gdf_mode = 0;
+
+    int* block_flags;
+    SVT_CALLOC_NO_CHECK(block_flags, cm->gdf_info.gdf_block_num, sizeof(int));
+    int gdf_enable_max_plus_1 = (cm->gdf_info.gdf_block_num <= 1) ? 2 : 3;
+    int gdf_block_enable_bit  = 1;
+    avm_cdf_prob gdf_cdf[CDF_SIZE(2)];
+    // BRU frame does not allow mode 1
+    for (int gdf_mode = cm->bru.enabled ? 2 : 1; gdf_mode < gdf_enable_max_plus_1; gdf_mode++) {
+        for (int scale_idx = 0; scale_idx < GDF_RDO_SCALE_NUM; scale_idx++) {
+            for (int qp_idx = 0; qp_idx < GDF_RDO_QP_NUM; qp_idx++) {
+                slice_rate = (1 + gdf_block_enable_bit + GDF_RDO_QP_NUM_LOG2 + GDF_RDO_SCALE_NUM_LOG2)
+                             << AV2_PROB_COST_SHIFT;
+                slice_error = 0;
+                av2_copy(gdf_cdf, cm->fc->gdf_cdf);
+                for (int ci = 0; ci < cm->gdf_info.gdf_block_num; ci++) {
+                    blk_idx = block_ids[ci];
+                    if (gdf_mode == 1) {
+                        slice_error += flg_pic_error[scale_idx][qp_idx][blk_idx];
+                    } else {
+                        double  best_block_cost  = DBL_MAX;
+                        int     best_block_rate  = 0;
+                        int64_t best_block_error = 0;
+                        int     cost_from_cdf[2];
+                        svt_av2_cost_tokens_from_cdf(cost_from_cdf, gdf_cdf, 2, NULL);
+                        // if bru_skip_blk[blk_idx] is set to 1, no need to check filter on
+                        // case.
+                        for (int block_flag = 0; block_flag < 2 - bru_skip_blk[blk_idx]; block_flag++) {
+                            int     block_rate  = cost_from_cdf[block_flag];
+                            int64_t block_error = 0;
+                            block_error += (block_flag == 0) ? rec_pic_error[blk_idx]
+                                                              : flg_pic_error[scale_idx][qp_idx][blk_idx];
+                            double block_cost = RDCOST_DBL_WITH_NATIVE_BD_DIST(
+                                rdmult, (double)block_rate / 16, block_error, bit_depth);
+                            if (block_cost < best_block_cost) {
+                                block_flags[blk_idx] = block_flag;
+                                best_block_rate       = block_rate;
+                                best_block_error      = block_error;
+                                best_block_cost       = block_cost;
+                            }
+                        }
+                        slice_rate += best_block_rate;
+                        slice_error += best_block_error;
+                        update_cdf(gdf_cdf, block_flags[blk_idx], 2);
+                    }
+                }
+                double slice_cost = RDCOST_DBL_WITH_NATIVE_BD_DIST(
+                    rdmult, (double)slice_rate / 16, slice_error, bit_depth);
+
+                if (slice_cost < best_cost) {
+                    cm->gdf_info.gdf_mode          = gdf_mode;
+                    cm->gdf_info.gdf_pic_qp_idx    = qp_idx;
+                    cm->gdf_info.gdf_pic_scale_idx = scale_idx;
+                    if (gdf_mode == 2) {
+                        for (blk_idx = 0; blk_idx < cm->gdf_info.gdf_block_num; blk_idx++) {
+                            cm->gdf_info.gdf_block_flags[blk_idx] = block_flags[blk_idx];
+                        }
+                    }
+                    best_cost = slice_cost;
+                }
+            }
+        }
+    }
+    SVT_FREE(rec_pic_error);
+    for (int scale_idx = 0; scale_idx < GDF_RDO_SCALE_NUM; scale_idx++) {
+        for (int qp_idx = 0; qp_idx < GDF_RDO_QP_NUM; qp_idx++) {
+            SVT_FREE(flg_pic_error[scale_idx][qp_idx]);
+        }
+    }
+    SVT_FREE(block_flags);
+    SVT_FREE(bru_skip_blk);
+    SVT_FREE(block_ids);
 }
 
 void gdf_filter_frame(AV2_COMMON* cm) {
