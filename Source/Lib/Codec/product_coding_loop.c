@@ -6174,7 +6174,7 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx,
     // clean state needed to reset before trying the next shape.
     svt_aom_copy_neighbour_arrays(
         pcs, ctx, MD_NEIGHBOR_ARRAY_INDEX, scratch_na_idx, av2_to_av1_bsize[pc_tree->bsize], mi_row, mi_col);
-    for (PARTITION_TYPE partition = PARTITION_NONE; partition <= PARTITION_VERT; partition++) {
+    for (PARTITION_TYPE partition = PARTITION_NONE; partition < ALL_PARTITION_TYPES; partition++) {
         // Skip partitions that are not conformant or not yet supported by MD at this node before
         // touching any state (neighbour arrays, warp bank, etc.) - see is_valid_av2_split_partition.
         if (!is_valid_av2_split_partition(pcs, pc_tree, partition, mi_row, mi_col)) {
