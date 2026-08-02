@@ -6141,7 +6141,7 @@ static bool is_valid_av2_split_partition(PictureControlSet* pcs, const PC_TREE* 
 }
 
 bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx,
-                            PC_TREE* pc_tree, int mi_row, int mi_col) {
+                            PC_TREE* pc_tree, int mi_row, int mi_col, int parent_partition_rate) {
 
     const int mi_rows = pcs->ppcs->av1_cm->mi_rows;
     const int mi_cols = pcs->ppcs->av1_cm->mi_cols;
@@ -6217,6 +6217,17 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx,
                     break;
                 }
             }
+            if (pc_tree->parent && pc_tree->parent->rdc.valid) {
+                int64_t parent_partition_cost = RDCOST(full_lambda, parent_partition_rate, 0);
+                assert(!ctx->pred_depth_only && "If PD1 and pred depth only, parent depth cost should be unavailable");
+                const uint32_t th = (i == 0)
+                    ? (ctx->depth_early_exit_ctrls.split_cost_th == 0 ? 1000 : ctx->depth_early_exit_ctrls.split_cost_th)
+                    : (ctx->depth_early_exit_ctrls.early_exit_th == 0 ? 1000 : ctx->depth_early_exit_ctrls.early_exit_th);
+                if ((pc_tree->parent->rdc.rd_cost * th) <= ((partition_cost + parent_partition_cost) * 1000)) {
+                    valid_partition = false;
+                    break;
+                }
+            }
 
             if (first_shape_tested && i == 0) {
                 //each shape should start with the same ref_mv_bank (the same as the square).
@@ -6265,7 +6276,7 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx,
                         pc_tree, i, subsize, mi_row + mi_row_offset, mi_col + mi_col_offset);
                 }
                 const bool valid_subblock = svt_av2_pick_partition(
-                    pcs, ctx, pc_tree->split[partition][i], mi_row + mi_row_offset, mi_col + mi_col_offset);
+                    pcs, ctx, pc_tree->split[partition][i], mi_row + mi_row_offset, mi_col + mi_col_offset, partition_rate);
 
                 if (!valid_subblock) {
                     // If subblock is invalid, then suit processing this partition (all subblocks must
