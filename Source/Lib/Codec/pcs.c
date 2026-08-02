@@ -20,6 +20,7 @@
 #include "resource_coordination_process.h"
 #include "md_config_process.h"
 #include "enc_mode_config.h"
+#include "avm_compat/av2/common/gdf.h"
 
 void svt_aom_set_tile_info(PictureParentControlSet* pcs);
 
@@ -1240,6 +1241,9 @@ static void picture_parent_control_set_dctor(Ptr ptr) {
         // LR unit_info: allocated lazily in av2_reset_restoration_struct.
         SVT_FREE(obj->av2_cm->rst_info[plane].unit_info);
     }
+    // GDF scratch: (re)allocated every frame in alloc_gdf_buffers; free_gdf_buffers is defensive
+    // (NULL-checks each pointer), so it's safe here whether or not GDF ran on this ppcs's last frame.
+    free_gdf_buffers(&obj->av2_cm->gdf_info);
     SVT_FREE_ARRAY(obj->av2_cm);
 
     SVT_FREE_ARRAY(obj->av1x);

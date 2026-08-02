@@ -80,6 +80,10 @@ int gdf_get_ref_dst_idx(const AV2_COMMON* cm);
  */
 int gdf_get_qp_idx_base(const AV2_COMMON* cm);
 
+/*!\brief Function to perform rate-distortion optimization for GDF
+ */
+void gdf_optimizer(const YV12_BUFFER_CONFIG* src, AV2_COMMON* cm);
+
 /*!\brief Function to apply GDF to whole frame
  */
 void gdf_filter_frame(AV2_COMMON* cm);

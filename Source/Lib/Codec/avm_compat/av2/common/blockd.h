@@ -678,7 +678,7 @@ typedef struct MB_MODE_INFO {
   /*! \brief The implicitly derived scaling factors*/
   int32_t mhccp_implicit_param[2][MHCCP_NUM_PARAMS];  //[u/v]
   /*! \brief Whether current block is inactive(0), support (1) and active(2)*/
-  //BruActiveMode sb_active_mode;
+  BruActiveMode sb_active_mode;
   /*! \brief store restoration type in current SB */
   int local_rest_type;
   /*! \brief store ccso blk flag in current SB shared for y/u/v in current
