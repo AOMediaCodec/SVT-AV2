@@ -20,6 +20,7 @@
 #include "rc_tasks.h"
 #include "svt_log.h"
 #include "common_dsp_rtcd.h"
+#include "coding_loop.h"
 #include "avm_compat/av2/common/entropymode.h"
 #include "avm_compat/avm_dsp/bitwriter.h"
 
@@ -144,11 +145,20 @@ static void reset_entropy_coding_picture(EntropyCodingContext* ctx, PictureContr
 //             area).
 //   eobs   : from blk_data->eob to coeff_buffer_base[sb_index].eobs.
 //
+// Each PARTITION_TREE node already carries its own (possibly non-square)
+// bsize, populated by svt_aom_encode_sb for every node in the tree, so the
+// recursion below relies on ptree->bsize directly instead of re-deriving the
+// child block size from the parent partition. This makes the traversal work
+// uniformly for every AV2 partition type (HORZ/VERT, SPLIT, the extended
+// AB/4-way/3-way partitions, etc.) since it just walks however many
+// sub_tree[] children svt_aom_num_av2_partition_subblocks() reports, rather
+// than special-casing each partition shape.
+//
 // coeff_offset_y  : running luma-area offset in samples (in-out).
 // coeff_offset_uv : running chroma-area offset in samples (in-out).
 // ---------------------------------------------------------------------------
 static void copy_coeff_eob_from_ptree(PictureControlSet* pcs, uint32_t sb_index, const PARTITION_TREE* ptree,
-                                      BLOCK_SIZE bsize, int* coeff_offset_y, int* coeff_offset_uv) {
+                                      int* coeff_offset_y, int* coeff_offset_uv) {
     if (!ptree) {
         return;
     }
@@ -162,9 +172,10 @@ static void copy_coeff_eob_from_ptree(PictureControlSet* pcs, uint32_t sb_index,
             const int          chroma_off = *coeff_offset_uv;
 
             // Block pixel dimensions
-            const int blk_w    = block_size_wide[bsize];
-            const int blk_h    = block_size_high[bsize];
-            const int blk_area = blk_w * blk_h;
+            const BLOCK_SIZE bsize   = ptree->bsize;
+            const int        blk_w    = block_size_wide[bsize];
+            const int        blk_h    = block_size_high[bsize];
+            const int        blk_area = blk_w * blk_h;
 
             // Chroma area (assumes 4:2:0 subsampling)
             const int chroma_area = (blk_w >> 1) * (blk_h >> 1);
@@ -193,26 +204,18 @@ static void copy_coeff_eob_from_ptree(PictureControlSet* pcs, uint32_t sb_index,
             cb->eobs[1][txb_off] = blk_data->eob.u[0];
             cb->eobs[2][txb_off] = blk_data->eob.v[0];
 
-            *coeff_offset_y += block_size_wide[bsize] * block_size_high[bsize];
-            *coeff_offset_uv += (block_size_wide[bsize] >> 1) * (block_size_high[bsize] >> 1);
+            *coeff_offset_y += blk_area;
+            *coeff_offset_uv += chroma_area;
         }
     } else {
-        const BLOCK_SIZE subsize = get_partition_subsize(bsize, ptree->partition);
-        switch (ptree->partition) {
-        case PARTITION_HORZ:
-        case PARTITION_VERT:
-            copy_coeff_eob_from_ptree(pcs, sb_index, ptree->sub_tree[0], subsize, coeff_offset_y, coeff_offset_uv);
-            copy_coeff_eob_from_ptree(pcs, sb_index, ptree->sub_tree[1], subsize, coeff_offset_y, coeff_offset_uv);
-            break;
-        case PARTITION_SPLIT:
-            copy_coeff_eob_from_ptree(pcs, sb_index, ptree->sub_tree[0], subsize, coeff_offset_y, coeff_offset_uv);
-            copy_coeff_eob_from_ptree(pcs, sb_index, ptree->sub_tree[1], subsize, coeff_offset_y, coeff_offset_uv);
-            copy_coeff_eob_from_ptree(pcs, sb_index, ptree->sub_tree[2], subsize, coeff_offset_y, coeff_offset_uv);
-            copy_coeff_eob_from_ptree(pcs, sb_index, ptree->sub_tree[3], subsize, coeff_offset_y, coeff_offset_uv);
-            break;
-        default:
-            assert(0 && "Unexpected partition type in AV2 ptree");
-            break;
+        // Recurse into whichever sub-blocks exist for this partition type.
+        // svt_aom_num_av2_partition_subblocks() returns the correct child
+        // count for every AV2 partition (2 for HORZ/VERT, 4 for SPLIT and all
+        // extended AB/4-way/3-way shapes), and each child's own ptree->bsize
+        // is already set correctly regardless of shape.
+        const int num_children = svt_aom_num_av2_partition_subblocks(ptree->partition);
+        for (int i = 0; i < num_children; ++i) {
+            copy_coeff_eob_from_ptree(pcs, sb_index, ptree->sub_tree[i], coeff_offset_y, coeff_offset_uv);
         }
     }
 }
@@ -423,8 +426,7 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
                     {
                         int coeff_offset_y  = 0;
                         int coeff_offset_uv = 0;
-                        copy_coeff_eob_from_ptree(
-                            pcs, sb_index, av2_ptree, av2cm->sb_size, &coeff_offset_y, &coeff_offset_uv);
+                        copy_coeff_eob_from_ptree(pcs, sb_index, av2_ptree, &coeff_offset_y, &coeff_offset_uv);
                     }
 #else
                     memset(cb_coef_buff->eobs, 0, sizeof(cb_coef_buff->eobs));

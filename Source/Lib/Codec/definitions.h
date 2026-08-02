@@ -662,8 +662,6 @@ static const BLOCK_SIZE av1_to_av2_bsize[SV1_BLOCK_SIZES_ALL] = {
     BLOCK_32X16, BLOCK_32X32, BLOCK_32X64, BLOCK_64X32, BLOCK_64X64, BLOCK_64X128, BLOCK_128X64, BLOCK_128X128,
     BLOCK_4X16,  BLOCK_16X4,  BLOCK_8X32,  BLOCK_32X8,  BLOCK_16X64, BLOCK_64X16};
 
-typedef char PartitionContextType;
-
 // TranLow  is the datatype used for final transform coefficients.
 typedef int32_t TranLow;
 typedef uint8_t QmVal;
