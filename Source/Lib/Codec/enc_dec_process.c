@@ -1788,16 +1788,15 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                             0);
                         //  Encode Pass
                         if (!ed_ctx->md_ctx->bypass_encdec) {
-                            ed_ctx->coded_area_sb    = 0;
-                            ed_ctx->coded_area_sb_uv = 0;
                             ed_ctx->input_samples    = pcs->ppcs->enhanced_pic;
                             prepare_input_picture(scs, pcs, ed_ctx, pcs->ppcs->enhanced_pic, sb_origin_x, sb_origin_y);
                         }
                         if (sb_index == 0) {
                             pcs->ppcs->pcs_total_rate = 0;
                         }
-                        ed_ctx->coded_area_sb_update    = 0;
-                        ed_ctx->coded_area_sb_uv_update = 0;
+                        ed_ctx->coded_area_sb    = 0;
+                        ed_ctx->coded_area_sb_uv = 0;
+                        ed_ctx->coded_area_sb_cb_offset_uv = 0;
                         if (!scs->allintra) {
                             pcs->sb_intra[sb_index]       = 0;
                             pcs->sb_min_sq_size[sb_index] = 128;
