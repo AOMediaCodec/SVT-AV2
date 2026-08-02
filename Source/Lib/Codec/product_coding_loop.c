@@ -120,8 +120,10 @@ static void determine_best_references(PictureControlSet* pcs, ModeDecisionContex
 /***************************************************
 * Update Neighbor Arrays from blk_ptr  ->  ctx->na
 ***************************************************/
-static void update_ctx_na_from_blk(PictureControlSet* pcs, ModeDecisionContext* ctx, const BlockSize bsize,
-                                   const int mi_row, const int mi_col) {
+static void update_ctx_na_from_blk(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_TREE* pc_tree) {
+    const BlockSize bsize           = av2_to_av1_bsize[pc_tree->bsize];
+    const int       mi_row          = pc_tree->mi_row;
+    const int       mi_col          = pc_tree->mi_col;
     const int       bwidth          = SV1_block_size_wide[bsize];
     const int       bheight         = SV1_block_size_high[bsize];
     const int       org_x           = mi_col << MI_SIZE_LOG2;
@@ -131,7 +133,7 @@ static void update_ctx_na_from_blk(PictureControlSet* pcs, ModeDecisionContext* 
     const BlockSize bsize_uv        = SV1_get_plane_block_size(bsize, 1, 1);
     const int       bwidth_uv       = SV1_block_size_wide[bsize_uv];
     const int       bheight_uv      = SV1_block_size_high[bsize_uv];
-    const bool      has_chroma      = is_chroma_reference(mi_row, mi_col, bsize, 1, 1);
+    const bool      has_chroma      = pc_tree->chroma_ref_info.is_chroma_ref;
 
     const int is_inter = SV1_is_inter_block(&ctx->blk_ptr->block_mi);
 
@@ -427,9 +429,12 @@ static void update_ctx_na_from_blk(PictureControlSet* pcs, ModeDecisionContext* 
 
 /* input is bsize of the block to copy. mi_row/mi_col are the origin coordinates of the block to be copied. */
 void svt_aom_copy_neighbour_arrays(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t src_idx, uint32_t dst_idx,
-                                   const BlockSize bsize, const int mi_row, const int mi_col) {
+                                   PC_TREE* pc_tree) {
     const uint16_t tile_idx = ctx->tile_index;
 
+    const BlockSize bsize        = av2_to_av1_bsize[pc_tree->bsize];
+    const int       mi_row       = pc_tree->mi_row;
+    const int       mi_col       = pc_tree->mi_col;
     const int       bwidth       = SV1_block_size_wide[bsize];
     const int       bheight      = SV1_block_size_high[bsize];
     const int       blk_org_x    = mi_col << MI_SIZE_LOG2;
@@ -439,7 +444,7 @@ void svt_aom_copy_neighbour_arrays(PictureControlSet* pcs, ModeDecisionContext* 
     const BlockSize bsize_uv     = SV1_get_plane_block_size(bsize, 1, 1);
     const int       bwidth_uv    = SV1_block_size_wide[bsize_uv];
     const int       bheight_uv   = SV1_block_size_high[bsize_uv];
-    const bool      has_chroma   = is_chroma_reference(mi_row, mi_col, bsize, 1, 1);
+    const bool      has_chroma   = pc_tree->chroma_ref_info.is_chroma_ref;
 
     svt_aom_copy_neigh_arr(pcs->mdleaf_partition_na[src_idx][tile_idx],
                            pcs->mdleaf_partition_na[dst_idx][tile_idx],
@@ -669,11 +674,9 @@ static void md_update_all_neighbour_arrays(PictureControlSet* pcs, ModeDecisionC
     assert(pc_tree->tested_blk);
     ctx->blk_ptr           = pc_tree->blk_data;
     MACROBLOCKD* xd        = &ctx->av2x->e_mbd;
-    int          mi_row    = pc_tree->mi_row;
-    int          mi_col    = pc_tree->mi_col;
 
-    update_ctx_na_from_blk(pcs, ctx, av2_to_av1_bsize[pc_tree->bsize], mi_row, mi_col);
-    svt_aom_update_mi_map(pcs, ctx, av2_to_av1_bsize[pc_tree->bsize], mi_row, mi_col);
+    update_ctx_na_from_blk(pcs, ctx, pc_tree);
+    svt_aom_update_mi_map(pcs, ctx, pc_tree);
     av2_mark_block_as_coded(xd, pc_tree->bsize, pcs->ppcs->av2_cm->sb_size);
 }
 
@@ -5475,7 +5478,7 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
         determine_best_references(pcs, ctx, ctx->ref_frame_type_arr, &ctx->tot_ref_frame_types);
     }
 
-    svt_aom_init_xd(pcs, ctx);
+    svt_aom_init_xd(pcs, ctx, pc_tree);
 
     if (!ctx->shut_fast_rate) {
         svt2_generate_mvp_table(ctx, pcs);
@@ -5894,8 +5897,9 @@ static SvtErrorType md_rtime_alloc_palette_info(BlkStruct* md_blk_arr_nsq) {
  * Initialize data needed for processing each block.  Update neighbour array if the block
  * is the first d1 block.  Called before process each block.
  */
-static void init_block_data(PictureControlSet* pcs, ModeDecisionContext* ctx, const int mi_row, const int mi_col,
-                            const Part shape) {
+static void init_block_data(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_TREE* pc_tree) {
+    const int mi_row = pc_tree->mi_row;
+    const int mi_col = pc_tree->mi_col;
     const BlockGeom* blk_geom = ctx->blk_geom;
     BlkStruct*       blk_ptr  = ctx->blk_ptr;
     ctx->scale_palette        = 0;
@@ -5903,8 +5907,10 @@ static void init_block_data(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     ctx->blk_org_y            = mi_row << MI_SIZE_LOG2;
     ctx->round_origin_x       = ROUND_UV(ctx->blk_org_x);
     ctx->round_origin_y       = ROUND_UV(ctx->blk_org_y);
-    ctx->has_uv               = is_chroma_reference(mi_row, mi_col, blk_geom->bsize, 1, 1);
-    ctx->shape                = shape;
+    ctx->has_uv               = pc_tree->chroma_ref_info.is_chroma_ref;
+
+    // TODO: Remove ctx->shape; it is only present in unused AV1 paths
+    ctx->shape                = (Part)PARTITION_NONE;
 
     blk_ptr->qindex = ctx->qp_index;
     //  MD palette info buffer
@@ -6100,8 +6106,8 @@ int svt_aom_num_av2_partition_subblocks(PARTITION_TYPE partition) {
 }
 
 /*
- * Returns true if partition at (mi_row, mi_col) for pc_tree (bsize/region_type/is_chroma_ref) is valid.
- * Considers normative restrictions and MD speed features.
+ * Returns true if partition at (mi_row, mi_col) for pc_tree (bsize/region_type/chroma_ref_info) is
+ * valid. Considers normative restrictions and MD speed features.
  */
 static bool is_valid_av2_split_partition(PictureControlSet* pcs, const PC_TREE* pc_tree, PARTITION_TYPE partition,
                                          int mi_row, int mi_col) {
@@ -6127,10 +6133,9 @@ static bool is_valid_av2_split_partition(PictureControlSet* pcs, const PC_TREE* 
     const PARTITION_TYPE derived_partition = av2_get_normative_forced_partition_type(
         &cm->mi_params, SHARED_PART, ssx, ssy, mi_row, mi_col, bsize, NULL);
 
-    const CHROMA_REF_INFO cri = {.is_chroma_ref = pc_tree->is_chroma_ref};
     bool partition_allowed[ALL_PARTITION_TYPES];
     init_allowed_partitions_for_signaling(
-        partition_allowed, cm, SHARED_PART, pc_tree->region_type, mi_row, mi_col, ssx, ssy, bsize, &cri);
+        partition_allowed, cm, SHARED_PART, pc_tree->region_type, mi_row, mi_col, ssx, ssy, bsize, &pc_tree->chroma_ref_info);
 
     if (derived_partition != PARTITION_INVALID && partition_allowed[derived_partition]) {
         // Partition is forced (boundary/SDP); only the forced type may be selected/tested.
@@ -6173,7 +6178,7 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx,
     // saving any later than this would capture an already-dirtied snapshot instead of the true
     // clean state needed to reset before trying the next shape.
     svt_aom_copy_neighbour_arrays(
-        pcs, ctx, MD_NEIGHBOR_ARRAY_INDEX, scratch_na_idx, av2_to_av1_bsize[pc_tree->bsize], mi_row, mi_col);
+        pcs, ctx, MD_NEIGHBOR_ARRAY_INDEX, scratch_na_idx, pc_tree);
     for (PARTITION_TYPE partition = PARTITION_NONE; partition < ALL_PARTITION_TYPES; partition++) {
         // Skip partitions that are not conformant or not yet supported by MD at this node before
         // touching any state (neighbour arrays, warp bank, etc.) - see is_valid_av2_split_partition.
@@ -6238,9 +6243,7 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx,
                     ctx,
                     scratch_na_idx,
                     MD_NEIGHBOR_ARRAY_INDEX,
-                    av2_to_av1_bsize[pc_tree->bsize],
-                    mi_row,
-                    mi_col);
+                    pc_tree);
 
                 MACROBLOCKD* xd = &ctx->av2x->e_mbd;
                 xd->is_mi_coded[0] = ctx->is_mi_coded[0];
@@ -6260,7 +6263,7 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx,
                 }
                 ctx->blk_ptr = pc_tree->blk_data;
 
-                init_block_data(pcs, ctx, mi_row, mi_col, PARTITION_NONE);
+                init_block_data(pcs, ctx, pc_tree);
 
                 // encode the current block
                 // TODO: Add check for redundant blocks, then copy the data from redundant blk
@@ -6273,7 +6276,7 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx,
                 // Allocate the child pc_tree node on the fly, the first time it's tested.
                 if (!pc_tree->split[partition][i]) {
                     pc_tree->split[partition][i] = svt_aom_alloc_pc_tree_node(
-                        pc_tree, i, subsize, mi_row + mi_row_offset, mi_col + mi_col_offset);
+                        pcs->ppcs->av2_cm, pc_tree, i, subsize, mi_row + mi_row_offset, mi_col + mi_col_offset);
                 }
                 const bool valid_subblock = svt_av2_pick_partition(
                     pcs, ctx, pc_tree->split[partition][i], mi_row + mi_row_offset, mi_col + mi_col_offset, partition_rate);

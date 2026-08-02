@@ -3117,12 +3117,12 @@ SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContex
             }
         }
 #if INJ_AV2_NEW_CANDS
-        if (slice_type != I_SLICE) {
+        if (slice_type != I_SLICE && MAX(block_size_wide[pc_tree->bsize], block_size_high[pc_tree->bsize]) > 4) {
             av2_inject_skip_mode_candidates(pcs, ctx, &cand_total_cnt);
             av2_inject_near_candidates(pcs, ctx, &cand_total_cnt, 1);
             av2_inject_new_candidates(pcs, ctx, &cand_total_cnt, 1);
             av2_inject_new_near_candidates(pcs, ctx, &cand_total_cnt);
-            if (ctx->wm_ctrls.enabled) {
+            if (ctx->wm_ctrls.enabled && is_warpmv_allowed_bsize(pc_tree->bsize)) {
                 av2_inject_warp_candidates(pcs, ctx, &cand_total_cnt);
                 av2_inject_warp_new_candidates(pcs, ctx, &cand_total_cnt);
             }

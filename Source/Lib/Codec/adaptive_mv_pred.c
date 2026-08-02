@@ -114,7 +114,7 @@ void av2_tile_init(TileInfo* tile, const AV2_COMMON* cm, int row, int col);
 
 static AVM_INLINE void set_offsets(AV2_COMMON* const cm, MACROBLOCKD* const xd, BLOCK_SIZE bsize, int mi_row,
                                    int mi_col, int bw, int bh, int x_inside_boundary, int y_inside_boundary,
-                                   PARTITION_TREE* parent, int index) {
+                                   const PC_TREE* parent, int index) {
     const int                         num_planes = av2_num_planes(cm);
     const CommonModeInfoParams* const mi_params  = &cm->mi_params;
     const TileInfo* const             tile       = &xd->tile;
@@ -160,7 +160,7 @@ static AVM_INLINE void set_offsets(AV2_COMMON* const cm, MACROBLOCKD* const xd, 
                         bsize,
                         chroma_ref_info,
                         parent ? &parent->chroma_ref_info : NULL,
-                        parent ? av1_to_av2_bsize[parent->bsize] : BLOCK_INVALID,
+                        parent ? parent->bsize : BLOCK_INVALID,
                         parent ? parent->partition : PARTITION_NONE,
                         xd->plane[1].subsampling_x,
                         xd->plane[1].subsampling_y);
@@ -211,7 +211,7 @@ static AVM_INLINE void setup_src_planes(PictureControlSet* pcs, ModeDecisionCont
     }
 }
 
-void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx) {
+void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_TREE* pc_tree) {
     {
         AV2_COMMON* const  cm     = pcs->ppcs->av2_cm;
         MACROBLOCK* const  x      = ctx->av2x;
@@ -226,8 +226,7 @@ void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx) {
         xd->tree_type             = SHARED_PART;
         xd->is_cfl_allowed_in_sdp = CFL_ALLOWED_FOR_CHROMA;
         av2_tile_init(&xd->tile, cm, 0, 0); //TODO: get from sb
-        PARTITION_TREE* parent = 0; //CHKN-TODO , but ok if we dont use 4xN/Nx4 blocks
-        set_offsets(cm, xd, bsize, mi_row, mi_col, bw, bh, x_mis, y_mis, parent, 0);
+        set_offsets(cm, xd, bsize, mi_row, mi_col, bw, bh, x_mis, y_mis, pc_tree->parent, 0);
 
         // Initialize submi grid with zero MVs for clean state during candidate evaluation
         // This ensures warped MVs computed by assign_warpmv() start from a known state
@@ -498,14 +497,16 @@ void enc_setup_mi(CommonModeInfoParams* mi_params) {
     // av2_reset_txk_skip_array_using_mi_params(mi_params);
 }
 
-void svt_aom_update_mi_map(PictureControlSet* pcs, ModeDecisionContext* ctx, const BlockSize bsize, const int mi_row,
-                           const int mi_col) {
+void svt_aom_update_mi_map(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_TREE* pc_tree) {
+    const BlockSize av1_bsize = av2_to_av1_bsize[pc_tree->bsize];
+    const int mi_row = pc_tree->mi_row;
+    const int mi_col = pc_tree->mi_col;
     BlkStruct*     blk_ptr   = ctx->blk_ptr;
     const uint32_t mi_stride = pcs->mi_stride;
     const int      blk_org_y = mi_row << MI_SIZE_LOG2;
     const int      blk_org_x = mi_col << MI_SIZE_LOG2;
-    const int      bwidth    = SV1_block_size_wide[bsize];
-    const int      bheight   = SV1_block_size_high[bsize];
+    const int      bwidth    = SV1_block_size_wide[av1_bsize];
+    const int      bheight   = SV1_block_size_high[av1_bsize];
 
     // Update AV2 mi_grid as well. AV2 structure has some geom info that needs to be updated
     // as well, since the mbmi is copied from the candidate.
@@ -524,7 +525,7 @@ void svt_aom_update_mi_map(PictureControlSet* pcs, ModeDecisionContext* ctx, con
 
         xd->tree_type      = SHARED_PART;
         MB_MODE_INFO* mbmi = xd->mi[0];
-        assert(av1_to_av2_bsize[bsize] == mbmi->sb_type[xd->tree_type == CHROMA_PART]);
+        assert(pc_tree->bsize == mbmi->sb_type[xd->tree_type == CHROMA_PART]);
         const BLOCK_SIZE   av2_bsize = mbmi->sb_type[xd->tree_type == CHROMA_PART];
         const int          bw        = mi_size_wide[av2_bsize];
         const int          bh        = mi_size_high[av2_bsize];
@@ -533,8 +534,7 @@ void svt_aom_update_mi_map(PictureControlSet* pcs, ModeDecisionContext* ctx, con
         assert(IMPLIES(xd->tree_type == SHARED_PART && av2_num_planes(cm) > 1,
                        mbmi->sb_type[PLANE_TYPE_Y] == mbmi->sb_type[PLANE_TYPE_UV]));
         assert(av2_bsize <= cm->sb_size || (av2_bsize > BLOCK_LARGEST && av2_bsize < BLOCK_SIZES_ALL));
-        PARTITION_TREE* parent = 0; //CHKN-TODO , but ok if we dont use 4xN/Nx4 blocks
-        set_offsets(cm, xd, av2_bsize, mi_row, mi_col, bw, bh, x_mis, y_mis, parent, 0);
+        set_offsets(cm, xd, av2_bsize, mi_row, mi_col, bw, bh, x_mis, y_mis, pc_tree->parent, 0);
         // copying all AV2 mi ptrs to top-left of block (equivalent of svt_copy_mi_map_grid) is done inside set_offsets()
 
         const MV_REFERENCE_FRAME rf[2]    = {mbmi->ref_frame[0], mbmi->ref_frame[1]};
@@ -595,7 +595,7 @@ void svt_aom_update_mi_map(PictureControlSet* pcs, ModeDecisionContext* ctx, con
     // copy mbmi data
     svt_memcpy(block_mi, &blk_ptr->block_mi, sizeof(BlockModeInfo));
 
-    if (svt_av2_allow_palette(pcs->ppcs->palette_level, bsize)) {
+    if (svt_av2_allow_palette(pcs->ppcs->palette_level, av1_bsize)) {
         mbmi->palette_mode_info.palette_size = blk_ptr->palette_size[0];
         svt_memcpy(mbmi->palette_mode_info.palette_colors,
                    blk_ptr->palette_info->pmi.palette_colors,
@@ -604,7 +604,7 @@ void svt_aom_update_mi_map(PictureControlSet* pcs, ModeDecisionContext* ctx, con
         mbmi->palette_mode_info.palette_size = 0;
     }
 
-    mbmi->bsize     = bsize;
+    mbmi->bsize     = av1_bsize;
     assert(IMPLIES(blk_ptr->block_mi.is_interintra_used, block_mi->ref_frame[1] == SV1_INTRA_FRAME));
     if (ctx->bypass_encdec && pcs->ppcs->frm_hdr.segmentation_params.segmentation_enabled) {
         if (!blk_ptr->block_has_coeff) {
@@ -614,7 +614,7 @@ void svt_aom_update_mi_map(PictureControlSet* pcs, ModeDecisionContext* ctx, con
                 pcs, blk_ptr->av1xd, blk_org_x, blk_org_y, &cdf_num);
         }
         // update segment id map so svt_av2_get_spatial_seg_prediction() can use the map to predict segment id.
-        svt_av2_update_segmentation_map(pcs, bsize, blk_org_x, blk_org_y, blk_ptr->segment_id);
+        svt_av2_update_segmentation_map(pcs, av1_bsize, blk_org_x, blk_org_y, blk_ptr->segment_id);
         mbmi->segment_id = blk_ptr->segment_id;
     }
     // The data copied into each mi block is the same; therefore, copy the data from the blk_ptr only for the first block_mi

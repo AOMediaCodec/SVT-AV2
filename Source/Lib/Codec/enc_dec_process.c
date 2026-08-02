@@ -1366,9 +1366,6 @@ static void prepare_input_picture(SequenceControlSet* scs, PictureControlSet* pc
     }
 }
 
-void svt_aom_copy_neighbour_arrays(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t src_idx, uint32_t dst_idx,
-                                   const BlockSize bsize, const int mi_row, const int mi_col);
-
 /* Derive the min/max SQ block size (in luma samples) that MD is allowed to test for the current
 SB, based on depth-removal/disallow signals. Stored on ctx and consumed directly by
 svt_aom_pick_partition/svt_av2_pick_partition/test_depth (product_coding_loop.c) to decide which
@@ -1777,7 +1774,7 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                         // Allocate the root pc_tree node on the fly; child nodes are allocated as
                         // needed when their split partition is tested (see svt_av2_pick_partition).
                         md_ctx->pc_tree = svt_aom_alloc_pc_tree_node(
-                            NULL, 0, av1_to_av2_bsize[scs->seq_header.sb_size], md_ctx->sb_origin_y >> 2, md_ctx->sb_origin_x >> 2);
+                            ppcs->av2_cm, NULL, 0, av1_to_av2_bsize[scs->seq_header.sb_size], md_ctx->sb_origin_y >> 2, md_ctx->sb_origin_x >> 2);
                         // The root's region_type defaults to INTRA_REGION (see
                         // svt_aom_alloc_pc_tree_node); override it with the real frame-type-derived
                         // value here, since it's inherited unchanged by every node in the tree.

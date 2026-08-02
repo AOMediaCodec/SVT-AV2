@@ -385,13 +385,16 @@ void update_coeff_cdf(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk
 // Update encode-related data for the passed block
 // expects ctx->blk_geom, ctx->blk_ptr, ctx->blk_org_x, ctx->blk_org_y to be set
 static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_ptr, EcBlkStruct** output_blk_ptr,
-                     const int mi_row, const int mi_col, const BlockSize blk_bsize) {
+                     PC_TREE* pc_tree) {
+    const BlockSize blk_bsize = av2_to_av1_bsize[pc_tree->bsize];
+    const int mi_row = pc_tree->mi_row;
+    const int mi_col = pc_tree->mi_col;
     ModeDecisionContext* md_ctx = ctx->md_ctx;
     ctx->blk_geom = md_ctx->blk_geom = get_blk_geom_mds(pcs->scs->blk_geom_mds, blk_bsize);
     ctx->blk_ptr = md_ctx->blk_ptr = blk_ptr;
     ctx->blk_org_x = md_ctx->blk_org_x = mi_col << MI_SIZE_LOG2;
     ctx->blk_org_y = md_ctx->blk_org_y = mi_row << MI_SIZE_LOG2;
-    md_ctx->has_uv                     = is_chroma_reference(mi_row, mi_col, md_ctx->blk_geom->bsize, 1, 1);
+    md_ctx->has_uv = pc_tree->chroma_ref_info.is_chroma_ref;
 
     const BlockGeom* blk_geom = ctx->blk_geom;
     SuperBlock*      sb_ptr   = md_ctx->sb_ptr;
@@ -601,13 +604,15 @@ void svt_aom_encode_sb(SequenceControlSet* scs, PictureControlSet* pcs, EncDecCo
     const BLOCK_SIZE      bsize     = pc_tree->bsize;
     const PARTITION_TYPE partition = pc_tree->partition;
 
-    ptree->partition                     = partition;
-    ptree->bsize                         = bsize;
-    ptree->mi_row                        = mi_row;
-    ptree->mi_col                        = mi_col;
-    ptree->region_type                   = pc_tree->region_type;
-    ptree->chroma_ref_info.is_chroma_ref = pc_tree->is_chroma_ref;
-    ctx->md_ctx->shape                   = (partition == PARTITION_NONE) ? PART_N : PART_H;
+    ptree->partition        = partition;
+    ptree->bsize            = bsize;
+    ptree->mi_row           = mi_row;
+    ptree->mi_col           = mi_col;
+    ptree->region_type      = pc_tree->region_type;
+    ptree->chroma_ref_info  = pc_tree->chroma_ref_info;
+
+    // TODO: Remove ctx->shape; it is only present in unused AV1 paths
+    ctx->md_ctx->shape      = (Part)PARTITION_NONE;
 
     if (pcs->cdf_ctrl.update_se) {
         // Update the partition stats
@@ -616,7 +621,7 @@ void svt_aom_encode_sb(SequenceControlSet* scs, PictureControlSet* pcs, EncDecCo
     }
 
     if (partition == PARTITION_NONE) {
-        update_b(pcs, ctx, pc_tree->blk_data, &ptree->blk_data, mi_row, mi_col, av2_to_av1_bsize[bsize]);
+        update_b(pcs, ctx, pc_tree->blk_data, &ptree->blk_data, pc_tree);
         return;
     }
 
