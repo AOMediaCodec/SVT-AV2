@@ -1750,8 +1750,8 @@ static AVM_INLINE void write_global_motion(AV2_COMMON* const cm, struct avm_writ
 
     //int our_ref = cpi->gm_info.base_model_our_ref;
     //int their_ref = cpi->gm_info.base_model_their_ref;
-    //assert(IMPLIES(SV1_frame_is_sframe(cm), our_ref == num_total_refs));
-    //if (!SV1_frame_is_sframe(cm))
+    //assert(IMPLIES(frame_is_sframe(cm), our_ref == num_total_refs));
+    //if (!frame_is_sframe(cm))
     //    avm_wb_write_primitive_quniform(wb, num_total_refs + 1, our_ref);
     //if (our_ref >= num_total_refs) {
     //    // Special case: Use IDENTITY model
