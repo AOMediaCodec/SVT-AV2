@@ -156,7 +156,7 @@ jobs:
 
   macos-universal-RelWithDebInfo:
     name: macOS (Universal, RelWithDebInfo)
-    runs-on: macos-latest
+    runs-on: [self-hosted, macos]
     env:
       CC: clang
       CXX: clang++

@@ -401,7 +401,7 @@ jobs:
 
   macos-universal-release:
     name: macOS (Universal, Release)
-    runs-on: macos-latest
+    runs-on: [self-hosted, macos]
     env:
       CC: clang
       CXX: clang++
