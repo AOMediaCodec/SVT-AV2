@@ -5112,7 +5112,7 @@ int get_partition_level_default(EncMode enc_mode) {
     int part_level = 0;
     if (enc_mode <= ENC_MR) {
         part_level = 1;
-    } else if (enc_mode <= ENC_M1) {
+    } else if (enc_mode <= ENC_M0) {
         part_level = 2;
     } else if (enc_mode <= ENC_M5) {
         part_level = 3;
@@ -5126,7 +5126,7 @@ int get_partition_level_rtc(EncMode enc_mode) {
     int part_level = 0;
     if (enc_mode <= ENC_MR) {
         part_level = 1;
-    } else if (enc_mode <= ENC_M1) {
+    } else if (enc_mode <= ENC_M0) {
         part_level = 2;
     } else if (enc_mode <= ENC_M5) {
         part_level = 3;
@@ -5140,7 +5140,7 @@ int get_partition_level_allintra(EncMode enc_mode) {
     int part_level = 0;
     if (enc_mode <= ENC_MR) {
         part_level = 1;
-    } else if (enc_mode <= ENC_M1) {
+    } else if (enc_mode <= ENC_M0) {
         part_level = 2;
     } else if (enc_mode <= ENC_M5) {
         part_level = 3;
@@ -5161,6 +5161,7 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         ctrls->current_depth_early_exit_th = 0;
         ctrls->parent_depth_split_cost_th = 50;
         ctrls->parent_depth_early_exit_th = 0;
+        ctrls->H_vs_V_split_rate_th = 0;
         break;
     case 1:
         ctrls->use_sq_only = 0;
@@ -5171,6 +5172,7 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         ctrls->current_depth_early_exit_th = 0;
         ctrls->parent_depth_split_cost_th = 50;
         ctrls->parent_depth_early_exit_th = 0;
+        ctrls->H_vs_V_split_rate_th = 0;
         break;
     case 2:
         ctrls->use_sq_only = 0;
@@ -5181,6 +5183,7 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         ctrls->current_depth_early_exit_th = 0;
         ctrls->parent_depth_split_cost_th = 50;
         ctrls->parent_depth_early_exit_th = 0;
+        ctrls->H_vs_V_split_rate_th = 0;
         break;
     case 3:
         ctrls->use_sq_only = 0;
@@ -5188,13 +5191,21 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         ctrls->enable_4way_parts = 0;
         ctrls->min_size = 8;
         ctrls->current_depth_split_cost_th = 50;
-        ctrls->current_depth_early_exit_th = 900;
+        ctrls->current_depth_early_exit_th = 0;
         ctrls->parent_depth_split_cost_th = 50;
-        ctrls->parent_depth_early_exit_th = 900;
+        ctrls->parent_depth_early_exit_th = 0;
+        ctrls->H_vs_V_split_rate_th = 30;
         break;
     default:
         assert(0);
         break;
+    }
+
+    // If only using square blocks, don't skip testing H/V based on their relative rates
+    // because only one should be tested anyway and skipping may result in some depths not
+    // being properly tested
+    if (ctrls->use_sq_only) {
+        ctrls->H_vs_V_split_rate_th = 0;
     }
 }
 
@@ -5295,7 +5306,6 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
     ctx->mds0_use_hadamard_sb = false;
 
     set_mds0_controls(ctx, pcs->mds0_level);
-    ctx->parent_cost_bias = 995;
     ctx->tune_ssim_level  = SSIM_LVL_0;
 }
 
@@ -5400,7 +5410,6 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
     ctx->mds0_use_hadamard_sb = false;
 
     set_mds0_controls(ctx, pcs->mds0_level);
-    ctx->parent_cost_bias = 995;
     ctx->tune_ssim_level  = SSIM_LVL_0;
 }
 
@@ -5483,7 +5492,6 @@ void svt_aom_sig_deriv_enc_dec_allintra(PictureControlSet* pcs, ModeDecisionCont
     ctx->mds0_use_hadamard_sb = true;
 
     set_mds0_controls(ctx, pcs->mds0_level);
-    ctx->parent_cost_bias = 995;
     ctx->tune_ssim_level  = SSIM_LVL_0;
 }
 
