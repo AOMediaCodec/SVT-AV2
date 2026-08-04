@@ -141,20 +141,10 @@ static void update_ctx_na_from_blk(PictureControlSet* pcs, ModeDecisionContext* 
 
     PARTITION_CONTEXT above = partition_context_lookup[av1_to_av2_bsize[bsize]].above;
     PARTITION_CONTEXT left  = partition_context_lookup[av1_to_av2_bsize[bsize]].left;
-    svt_aom_neighbor_array_unit_mode_write(ctx->leaf_partition_na,
-                                           (uint8_t*)&above,
-                                           org_x,
-                                           org_y,
-                                           bwidth,
-                                           bheight,
-                                           NEIGHBOR_ARRAY_UNIT_TOP_MASK);
-    svt_aom_neighbor_array_unit_mode_write(ctx->leaf_partition_na,
-                                           (uint8_t*)&left,
-                                           org_x,
-                                           org_y,
-                                           bwidth,
-                                           bheight,
-                                           NEIGHBOR_ARRAY_UNIT_LEFT_MASK);
+    svt_aom_neighbor_array_unit_mode_write(
+        ctx->leaf_partition_na, (uint8_t*)&above, org_x, org_y, bwidth, bheight, NEIGHBOR_ARRAY_UNIT_TOP_MASK);
+    svt_aom_neighbor_array_unit_mode_write(
+        ctx->leaf_partition_na, (uint8_t*)&left, org_x, org_y, bwidth, bheight, NEIGHBOR_ARRAY_UNIT_LEFT_MASK);
     if (ctx->rate_est_ctrls.update_skip_ctx_dc_sign_ctx) {
         const uint8_t  tx_depth     = ctx->blk_ptr->block_mi.tx_depth;
         const uint16_t txb_count    = tx_blocks_per_depth[bsize][tx_depth];
@@ -702,7 +692,6 @@ static void md_update_all_neighbour_arrays_recursive(PictureControlSet* pcs, Mod
         md_update_all_neighbour_arrays_recursive(pcs, ctx, pc_tree->split[pc_tree->partition][i]);
     }
 }
-
 
 #if !TEMP_NO_RECON
 static void av1_perform_inverse_transform_recon(PictureControlSet* pcs, ModeDecisionContext* ctx,
@@ -1809,7 +1798,7 @@ int av2_choose_best_mvref(ModeDecisionContext* ctx, MB_MODE_INFO* mbmi, int idx)
 
 // Copy ME_MVs (generated @ PA) from input buffer (pcs-> .. ->me_results) to local
 // MD buffers (ctx->sb_me_mv)
-static void read_refine_me_mvs(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_TREE* const pc_tree) {
+static void read_refine_me_mvs(PictureControlSet* pcs, ModeDecisionContext* ctx) {
     const SequenceControlSet* scs = pcs->scs;
     derive_me_offsets(scs, pcs, ctx);
     const uint8_t      hbd_md    = SVT_8_BIT_MD;
@@ -5509,7 +5498,7 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
             build_single_ref_mvp_array(pcs, ctx);
         }
         // Read and (if needed) perform 1/8 Pel ME MVs refinement
-        read_refine_me_mvs(pcs, ctx, pc_tree);
+        read_refine_me_mvs(pcs, ctx);
 
         ctx->md_pme_dist = (uint32_t)~0;
         for (uint8_t list_idx = 0; list_idx < MAX_NUM_OF_REF_PIC_LIST; list_idx++) {
@@ -5897,8 +5886,8 @@ static SvtErrorType md_rtime_alloc_palette_info(BlkStruct* md_blk_arr_nsq) {
  * is the first d1 block.  Called before process each block.
  */
 static void init_block_data(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_TREE* pc_tree) {
-    const int mi_row = pc_tree->mi_row;
-    const int mi_col = pc_tree->mi_col;
+    const int        mi_row   = pc_tree->mi_row;
+    const int        mi_col   = pc_tree->mi_col;
     const BlockGeom* blk_geom = ctx->blk_geom;
     BlkStruct*       blk_ptr  = ctx->blk_ptr;
     ctx->scale_palette        = 0;
@@ -5909,7 +5898,7 @@ static void init_block_data(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
     ctx->has_uv               = pc_tree->chroma_ref_info.is_chroma_ref;
 
     // TODO: Remove ctx->shape; it is only present in unused AV1 paths
-    ctx->shape                = (Part)PARTITION_NONE;
+    ctx->shape = (Part)PARTITION_NONE;
 
     blk_ptr->qindex = ctx->qp_index;
     //  MD palette info buffer
@@ -5961,8 +5950,8 @@ void svt_aom_init_sb_data(SequenceControlSet* scs, PictureControlSet* pcs, ModeD
  * Mirrors the recursion performed by svt_avm_write_modes_sb() (entropy_coding.c) so that MD's
  * traversal of a block's sub-partitions matches the bitstream writer's geometry exactly.
  */
-void svt_aom_get_av2_partition_subblock_info(int index, BLOCK_SIZE bsize, PARTITION_TYPE partition,
-    int* mi_row_offset, int* mi_col_offset, BLOCK_SIZE* subsize) {
+void svt_aom_get_av2_partition_subblock_info(int index, BLOCK_SIZE bsize, PARTITION_TYPE partition, int* mi_row_offset,
+                                             int* mi_col_offset, BLOCK_SIZE* subsize) {
     const int hbs_w = mi_size_wide[bsize] / 2;
     const int hbs_h = mi_size_high[bsize] / 2;
     const int ebs_w = mi_size_wide[bsize] / 8;
@@ -5994,20 +5983,24 @@ void svt_aom_get_av2_partition_subblock_info(int index, BLOCK_SIZE bsize, PARTIT
         const BLOCK_SIZE bsize_big = get_partition_subsize(bsize, PARTITION_HORZ);
         const BLOCK_SIZE bsize_med = subsize_lookup[PARTITION_HORZ][bsize_big];
         switch (index) {
-        case 0: *subsize = get_partition_subsize(bsize, partition); break;
+        case 0:
+            *subsize = get_partition_subsize(bsize, partition);
+            break;
         case 1:
             *mi_row_offset = ebs_h;
-            *subsize = bsize_med;
+            *subsize       = bsize_med;
             break;
         case 2:
             *mi_row_offset = 3 * ebs_h;
-            *subsize = bsize_big;
+            *subsize       = bsize_big;
             break;
         case 3:
             *mi_row_offset = 7 * ebs_h;
-            *subsize = get_partition_subsize(bsize, partition);
+            *subsize       = get_partition_subsize(bsize, partition);
             break;
-        default: assert(0); break;
+        default:
+            assert(0);
+            break;
         }
         break;
     }
@@ -6015,20 +6008,24 @@ void svt_aom_get_av2_partition_subblock_info(int index, BLOCK_SIZE bsize, PARTIT
         const BLOCK_SIZE bsize_big = get_partition_subsize(bsize, PARTITION_HORZ);
         const BLOCK_SIZE bsize_med = subsize_lookup[PARTITION_HORZ][bsize_big];
         switch (index) {
-        case 0: *subsize = get_partition_subsize(bsize, partition); break;
+        case 0:
+            *subsize = get_partition_subsize(bsize, partition);
+            break;
         case 1:
             *mi_row_offset = ebs_h;
-            *subsize = bsize_big;
+            *subsize       = bsize_big;
             break;
         case 2:
             *mi_row_offset = 5 * ebs_h;
-            *subsize = bsize_med;
+            *subsize       = bsize_med;
             break;
         case 3:
             *mi_row_offset = 7 * ebs_h;
-            *subsize = get_partition_subsize(bsize, partition);
+            *subsize       = get_partition_subsize(bsize, partition);
             break;
-        default: assert(0); break;
+        default:
+            assert(0);
+            break;
         }
         break;
     }
@@ -6036,20 +6033,24 @@ void svt_aom_get_av2_partition_subblock_info(int index, BLOCK_SIZE bsize, PARTIT
         const BLOCK_SIZE bsize_big = get_partition_subsize(bsize, PARTITION_VERT);
         const BLOCK_SIZE bsize_med = subsize_lookup[PARTITION_VERT][bsize_big];
         switch (index) {
-        case 0: *subsize = get_partition_subsize(bsize, partition); break;
+        case 0:
+            *subsize = get_partition_subsize(bsize, partition);
+            break;
         case 1:
             *mi_col_offset = ebs_w;
-            *subsize = bsize_med;
+            *subsize       = bsize_med;
             break;
         case 2:
             *mi_col_offset = 3 * ebs_w;
-            *subsize = bsize_big;
+            *subsize       = bsize_big;
             break;
         case 3:
             *mi_col_offset = 7 * ebs_w;
-            *subsize = get_partition_subsize(bsize, partition);
+            *subsize       = get_partition_subsize(bsize, partition);
             break;
-        default: assert(0); break;
+        default:
+            assert(0);
+            break;
         }
         break;
     }
@@ -6057,26 +6058,30 @@ void svt_aom_get_av2_partition_subblock_info(int index, BLOCK_SIZE bsize, PARTIT
         const BLOCK_SIZE bsize_big = get_partition_subsize(bsize, PARTITION_VERT);
         const BLOCK_SIZE bsize_med = subsize_lookup[PARTITION_VERT][bsize_big];
         switch (index) {
-        case 0: *subsize = get_partition_subsize(bsize, partition); break;
+        case 0:
+            *subsize = get_partition_subsize(bsize, partition);
+            break;
         case 1:
             *mi_col_offset = ebs_w;
-            *subsize = bsize_big;
+            *subsize       = bsize_big;
             break;
         case 2:
             *mi_col_offset = 5 * ebs_w;
-            *subsize = bsize_med;
+            *subsize       = bsize_med;
             break;
         case 3:
             *mi_col_offset = 7 * ebs_w;
-            *subsize = get_partition_subsize(bsize, partition);
+            *subsize       = get_partition_subsize(bsize, partition);
             break;
-        default: assert(0); break;
+        default:
+            assert(0);
+            break;
         }
         break;
     }
     case PARTITION_HORZ_3:
     case PARTITION_VERT_3:
-        *subsize = get_h_partition_subsize(bsize, index, partition);
+        *subsize       = get_h_partition_subsize(bsize, index, partition);
         *mi_row_offset = get_h_partition_offset_mi_row(bsize, index, partition);
         *mi_col_offset = get_h_partition_offset_mi_col(bsize, index, partition);
         break;
@@ -6099,18 +6104,16 @@ void svt_aom_get_av2_partition_subblock_info(int index, BLOCK_SIZE bsize, PARTIT
 
 // Returns the number of sub-blocks in the passed AV2 partition type
 int svt_aom_num_av2_partition_subblocks(PARTITION_TYPE partition) {
-    return partition == PARTITION_NONE ? 1 :
-        partition <= PARTITION_VERT ? 2 :
-        4;
+    return partition == PARTITION_NONE ? 1 : partition <= PARTITION_VERT ? 2 : 4;
 }
 
 /*
  * Returns true if partition at (mi_row, mi_col) for pc_tree (bsize/region_type/chroma_ref_info) is
  * valid. Considers normative restrictions and MD speed features.
  */
-static bool is_valid_av2_split_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_TREE* pc_tree, PARTITION_TYPE partition,
-                                         int mi_row, int mi_col) {
-    const BLOCK_SIZE bsize   = pc_tree->bsize;
+static bool is_valid_av2_split_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_TREE* pc_tree,
+                                         PARTITION_TYPE partition, int mi_row, int mi_col) {
+    const BLOCK_SIZE bsize = pc_tree->bsize;
     // TODO: This needs modifying for uneven-4way partitions
     const BLOCK_SIZE subsize = get_partition_subsize(bsize, partition);
     if (subsize == BLOCK_INVALID) {
@@ -6139,15 +6142,23 @@ static bool is_valid_av2_split_partition(PictureControlSet* pcs, ModeDecisionCon
     }
 
     const AV2_COMMON* const cm  = pcs->ppcs->av2_cm;
-    const int                ssx = cm->seq_params.subsampling_x;
-    const int                ssy = cm->seq_params.subsampling_y;
+    const int               ssx = cm->seq_params.subsampling_x;
+    const int               ssy = cm->seq_params.subsampling_y;
 
     const PARTITION_TYPE derived_partition = av2_get_normative_forced_partition_type(
         &cm->mi_params, SHARED_PART, ssx, ssy, mi_row, mi_col, bsize, NULL);
 
     bool partition_allowed[ALL_PARTITION_TYPES];
-    init_allowed_partitions_for_signaling(
-        partition_allowed, cm, SHARED_PART, pc_tree->region_type, mi_row, mi_col, ssx, ssy, bsize, &pc_tree->chroma_ref_info);
+    init_allowed_partitions_for_signaling(partition_allowed,
+                                          cm,
+                                          SHARED_PART,
+                                          pc_tree->region_type,
+                                          mi_row,
+                                          mi_col,
+                                          ssx,
+                                          ssy,
+                                          bsize,
+                                          &pc_tree->chroma_ref_info);
 
     if (derived_partition != PARTITION_INVALID && partition_allowed[derived_partition]) {
         // Partition is forced (boundary/SDP); only the forced type may be selected/tested.
@@ -6159,8 +6170,10 @@ static bool is_valid_av2_split_partition(PictureControlSet* pcs, ModeDecisionCon
             (partition_allowed[PARTITION_SPLIT] && partition != PARTITION_SPLIT && partition != PARTITION_NONE) ||
             (partition > PARTITION_VERT && partition != PARTITION_SPLIT) ||
             (pc_tree->parent && partition == pc_tree->parent->partition && partition != PARTITION_SPLIT) ||
-            ((partition_allowed[PARTITION_HORZ] && block_size_wide[subsize] == block_size_high[subsize] && partition == PARTITION_VERT) &&
-                (mi_row + mi_size_high[bsize] < cm->mi_params.mi_rows) && (mi_col + mi_size_wide[bsize] < cm->mi_params.mi_cols))) {
+            ((partition_allowed[PARTITION_HORZ] && block_size_wide[subsize] == block_size_high[subsize] &&
+              partition == PARTITION_VERT) &&
+             (mi_row + mi_size_high[bsize] < cm->mi_params.mi_rows) &&
+             (mi_col + mi_size_wide[bsize] < cm->mi_params.mi_cols))) {
             return false;
         }
     }
@@ -6168,9 +6181,8 @@ static bool is_valid_av2_split_partition(PictureControlSet* pcs, ModeDecisionCon
     return partition_allowed[partition];
 }
 
-bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx,
-                            PC_TREE* pc_tree, int mi_row, int mi_col, int parent_partition_rate) {
-
+bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_TREE* pc_tree, int mi_row, int mi_col,
+                            int parent_partition_rate) {
     const int mi_rows = pcs->ppcs->av1_cm->mi_rows;
     const int mi_cols = pcs->ppcs->av1_cm->mi_cols;
     // This should never be true for a properly bounded recursion. This check is added as a
@@ -6181,12 +6193,16 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx,
 
     // Pre-compute the rates for all partitions
     int partition_rates[ALL_PARTITION_TYPES];
-    svt_aom_init_partition_costs(pcs->ppcs->av2_cm, &ctx->av2x->e_mbd, pc_tree,
-        SHARED_PART, (pc_tree->parent ? pc_tree->parent->region_type : INTRA_REGION), &ctx->md_rate_est_ctx->mode_costs,
-        partition_rates);
+    svt_aom_init_partition_costs(pcs->ppcs->av2_cm,
+                                 &ctx->av2x->e_mbd,
+                                 pc_tree,
+                                 SHARED_PART,
+                                 (pc_tree->parent ? pc_tree->parent->region_type : INTRA_REGION),
+                                 &ctx->md_rate_est_ctx->mode_costs,
+                                 partition_rates);
 
-    PARTITION_TYPE best_partition = PARTITION_INVALID;
-    bool first_shape_tested = false;
+    PARTITION_TYPE  best_partition          = PARTITION_INVALID;
+    bool            first_shape_tested      = false;
     WARP_PARAM_BANK warp_bank_before_shapes = ctx->av2x->e_mbd.warp_param_bank;
     // Private neighbour-array scratch slot for THIS recursion frame. Must be depth-indexed (not a
     // single shared slot) since children recursed into below (svt_aom_pick_partition) may
@@ -6200,8 +6216,7 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx,
     // subdivides - commits its own children's data into this same live array before returning, so
     // saving any later than this would capture an already-dirtied snapshot instead of the true
     // clean state needed to reset before trying the next shape.
-    svt_aom_copy_neighbour_arrays(
-        pcs, ctx, MD_NEIGHBOR_ARRAY_INDEX, scratch_na_idx, pc_tree);
+    svt_aom_copy_neighbour_arrays(pcs, ctx, MD_NEIGHBOR_ARRAY_INDEX, scratch_na_idx, pc_tree);
     for (PARTITION_TYPE partition = PARTITION_NONE; partition < ALL_PARTITION_TYPES; partition++) {
         // Skip partitions that are not conformant or not yet supported by MD at this node before
         // touching any state (neighbour arrays, warp bank, etc.) - see is_valid_av2_split_partition.
@@ -6209,31 +6224,36 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx,
             continue;
         }
         if (ctx->part_ctrls.H_vs_V_split_rate_th) {
-            if (partition == PARTITION_HORZ && partition_rates[PARTITION_HORZ] * ctx->part_ctrls.H_vs_V_split_rate_th > partition_rates[PARTITION_VERT] * 100) {
+            if (partition == PARTITION_HORZ &&
+                partition_rates[PARTITION_HORZ] * ctx->part_ctrls.H_vs_V_split_rate_th >
+                    partition_rates[PARTITION_VERT] * 100) {
                 continue;
             }
 
-            if (partition == PARTITION_VERT && partition_rates[PARTITION_VERT] * ctx->part_ctrls.H_vs_V_split_rate_th > partition_rates[PARTITION_HORZ] * 100) {
+            if (partition == PARTITION_VERT &&
+                partition_rates[PARTITION_VERT] * ctx->part_ctrls.H_vs_V_split_rate_th >
+                    partition_rates[PARTITION_HORZ] * 100) {
                 continue;
             }
         }
         pc_tree->partition = partition;
         // if hbd_md is 0, we may still use 10bit lambda to generate final costs if we are bypassing encdec for 10bit content.
         const bool     used_10bit_at_mds3 = (ctx->encoder_bit_depth > SVT_EIGHT_BIT && ctx->bypass_encdec &&
-            svt_aom_do_md_recon(pcs->ppcs, ctx));
-        const uint32_t full_lambda = ctx->hbd_md || used_10bit_at_mds3 ? ctx->rdmult_sb[SVT_10_BIT_MD]
-            : ctx->rdmult_sb[SVT_8_BIT_MD];
-        int partition_rate = partition_rates[partition];
+                                             svt_aom_do_md_recon(pcs->ppcs, ctx));
+        const uint32_t full_lambda        = ctx->hbd_md || used_10bit_at_mds3 ? ctx->rdmult_sb[SVT_10_BIT_MD]
+                                                                              : ctx->rdmult_sb[SVT_8_BIT_MD];
+        int            partition_rate     = partition_rates[partition];
 
         int64_t partition_cost = RDCOST(full_lambda, partition_rate, 0);
 
-        bool valid_partition = true;
-        const int sub_blocks = svt_aom_num_av2_partition_subblocks(partition);
+        bool      valid_partition = true;
+        const int sub_blocks      = svt_aom_num_av2_partition_subblocks(partition);
         for (int i = 0; i < sub_blocks; ++i) {
-            int mi_row_offset;
-            int mi_col_offset;
+            int        mi_row_offset;
+            int        mi_col_offset;
             BLOCK_SIZE subsize;
-            svt_aom_get_av2_partition_subblock_info(i, pc_tree->bsize, partition, &mi_row_offset, &mi_col_offset, &subsize);
+            svt_aom_get_av2_partition_subblock_info(
+                i, pc_tree->bsize, partition, &mi_row_offset, &mi_col_offset, &subsize);
 
             // if block fully outside pic, don't process
             if (mi_row + mi_row_offset >= mi_rows || mi_col + mi_col_offset >= mi_cols) {
@@ -6244,8 +6264,10 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx,
             if (pc_tree->rdc.valid) {
                 assert(!ctx->pred_depth_only && "If PD1 and pred depth only, parent depth cost should be unavailable");
                 const uint32_t th = (i == 0)
-                    ? (ctx->part_ctrls.current_depth_split_cost_th == 0 ? 1000 : ctx->part_ctrls.current_depth_split_cost_th)
-                    : (ctx->part_ctrls.current_depth_early_exit_th == 0 ? 1000 : ctx->part_ctrls.current_depth_early_exit_th);
+                    ? (ctx->part_ctrls.current_depth_split_cost_th == 0 ? 1000
+                                                                        : ctx->part_ctrls.current_depth_split_cost_th)
+                    : (ctx->part_ctrls.current_depth_early_exit_th == 0 ? 1000
+                                                                        : ctx->part_ctrls.current_depth_early_exit_th);
                 if ((pc_tree->rdc.rd_cost * th) <= (partition_cost * 1000)) {
                     valid_partition = false;
                     break;
@@ -6255,8 +6277,10 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx,
                 int64_t parent_partition_cost = RDCOST(full_lambda, parent_partition_rate, 0);
                 assert(!ctx->pred_depth_only && "If PD1 and pred depth only, parent depth cost should be unavailable");
                 const uint32_t th = (i == 0)
-                    ? (ctx->part_ctrls.parent_depth_split_cost_th == 0 ? 1000 : ctx->part_ctrls.parent_depth_split_cost_th)
-                    : (ctx->part_ctrls.parent_depth_early_exit_th == 0 ? 1000 : ctx->part_ctrls.parent_depth_early_exit_th);
+                    ? (ctx->part_ctrls.parent_depth_split_cost_th == 0 ? 1000
+                                                                       : ctx->part_ctrls.parent_depth_split_cost_th)
+                    : (ctx->part_ctrls.parent_depth_early_exit_th == 0 ? 1000
+                                                                       : ctx->part_ctrls.parent_depth_early_exit_th);
                 if ((pc_tree->parent->rdc.rd_cost * th) <= ((partition_cost + parent_partition_cost) * 1000)) {
                     valid_partition = false;
                     break;
@@ -6274,9 +6298,9 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx,
                     MD_NEIGHBOR_ARRAY_INDEX,
                     pc_tree);
 
-                MACROBLOCKD* xd = &ctx->av2x->e_mbd;
-                xd->is_mi_coded[0] = ctx->is_mi_coded[0];
-                xd->is_mi_coded[1] = ctx->is_mi_coded[1];
+                MACROBLOCKD* xd        = &ctx->av2x->e_mbd;
+                xd->is_mi_coded[0]     = ctx->is_mi_coded[0];
+                xd->is_mi_coded[1]     = ctx->is_mi_coded[1];
                 xd->is_mi_coded_stride = ctx->is_mi_coded_stride;
                 av2_mark_block_as_not_coded(xd, mi_row, mi_col, pc_tree->bsize, pcs->ppcs->av2_cm->sb_size);
             }
@@ -6307,8 +6331,12 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx,
                     pc_tree->split[partition][i] = svt_aom_alloc_pc_tree_node(
                         pcs->ppcs->av2_cm, pc_tree, i, subsize, mi_row + mi_row_offset, mi_col + mi_col_offset);
                 }
-                const bool valid_subblock = svt_av2_pick_partition(
-                    pcs, ctx, pc_tree->split[partition][i], mi_row + mi_row_offset, mi_col + mi_col_offset, partition_rate);
+                const bool valid_subblock = svt_av2_pick_partition(pcs,
+                                                                   ctx,
+                                                                   pc_tree->split[partition][i],
+                                                                   mi_row + mi_row_offset,
+                                                                   mi_col + mi_col_offset,
+                                                                   partition_rate);
 
                 if (!valid_subblock) {
                     // If subblock is invalid, then suit processing this partition (all subblocks must
@@ -6325,9 +6353,9 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx,
         if (valid_partition) {
             // Only get here if all partitions are valid (and/or out of bounds).
             if (!pc_tree->rdc.valid || partition_cost < pc_tree->rdc.rd_cost) {
-                best_partition = partition;
+                best_partition       = partition;
                 pc_tree->rdc.rd_cost = partition_cost;
-                pc_tree->rdc.valid = 1;
+                pc_tree->rdc.valid   = 1;
             }
         }
     }

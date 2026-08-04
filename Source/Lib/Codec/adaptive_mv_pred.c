@@ -499,14 +499,14 @@ void enc_setup_mi(CommonModeInfoParams* mi_params) {
 
 void svt_aom_update_mi_map(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_TREE* pc_tree) {
     const BlockSize av1_bsize = av2_to_av1_bsize[pc_tree->bsize];
-    const int mi_row = pc_tree->mi_row;
-    const int mi_col = pc_tree->mi_col;
+    const int       mi_row    = pc_tree->mi_row;
+    const int       mi_col    = pc_tree->mi_col;
     BlkStruct*     blk_ptr   = ctx->blk_ptr;
     const uint32_t mi_stride = pcs->mi_stride;
     const int      blk_org_y = mi_row << MI_SIZE_LOG2;
     const int      blk_org_x = mi_col << MI_SIZE_LOG2;
-    const int      bwidth    = SV1_block_size_wide[av1_bsize];
-    const int      bheight   = SV1_block_size_high[av1_bsize];
+    const int       bwidth    = SV1_block_size_wide[av1_bsize];
+    const int       bheight   = SV1_block_size_high[av1_bsize];
 
     // Update AV2 mi_grid as well. AV2 structure has some geom info that needs to be updated
     // as well, since the mbmi is copied from the candidate.
@@ -604,7 +604,7 @@ void svt_aom_update_mi_map(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_
         mbmi->palette_mode_info.palette_size = 0;
     }
 
-    mbmi->bsize     = av1_bsize;
+    mbmi->bsize = av1_bsize;
     assert(IMPLIES(blk_ptr->block_mi.is_interintra_used, block_mi->ref_frame[1] == SV1_INTRA_FRAME));
     if (ctx->bypass_encdec && pcs->ppcs->frm_hdr.segmentation_params.segmentation_enabled) {
         if (!blk_ptr->block_has_coeff) {

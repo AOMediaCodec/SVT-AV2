@@ -1769,19 +1769,20 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                         svt_aom_init_sb_data(scs, pcs, md_ctx);
                         // Allocate the root pc_tree node on the fly; child nodes are allocated as
                         // needed when their split partition is tested (see svt_av2_pick_partition).
-                        md_ctx->pc_tree = svt_aom_alloc_pc_tree_node(
-                            ppcs->av2_cm, NULL, 0, av1_to_av2_bsize[scs->seq_header.sb_size], md_ctx->sb_origin_y >> 2, md_ctx->sb_origin_x >> 2);
+                        md_ctx->pc_tree = svt_aom_alloc_pc_tree_node(ppcs->av2_cm,
+                                                                     NULL,
+                                                                     0,
+                                                                     av1_to_av2_bsize[scs->seq_header.sb_size],
+                                                                     md_ctx->sb_origin_y >> 2,
+                                                                     md_ctx->sb_origin_x >> 2);
                         // The root's region_type defaults to INTRA_REGION (see
                         // svt_aom_alloc_pc_tree_node); override it with the real frame-type-derived
                         // value here, since it's inherited unchanged by every node in the tree.
-                        md_ctx->pc_tree->region_type = frame_is_intra_only(pcs->ppcs->av2_cm) ? INTRA_REGION
-                                                                                              : MIXED_INTER_INTRA_REGION;
-                        svt_av2_pick_partition(pcs,
-                                               md_ctx,
-                                               md_ctx->pc_tree,
-                                               md_ctx->sb_origin_y >> 2,
-                                               md_ctx->sb_origin_x >> 2,
-                            0);
+                        md_ctx->pc_tree->region_type = frame_is_intra_only(pcs->ppcs->av2_cm)
+                            ? INTRA_REGION
+                            : MIXED_INTER_INTRA_REGION;
+                        svt_av2_pick_partition(
+                            pcs, md_ctx, md_ctx->pc_tree, md_ctx->sb_origin_y >> 2, md_ctx->sb_origin_x >> 2, 0);
                         //  Encode Pass
                         if (!ed_ctx->md_ctx->bypass_encdec) {
                             ed_ctx->input_samples    = pcs->ppcs->enhanced_pic;
@@ -1790,8 +1791,8 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                         if (sb_index == 0) {
                             pcs->ppcs->pcs_total_rate = 0;
                         }
-                        ed_ctx->coded_area_sb    = 0;
-                        ed_ctx->coded_area_sb_uv = 0;
+                        ed_ctx->coded_area_sb              = 0;
+                        ed_ctx->coded_area_sb_uv           = 0;
                         ed_ctx->coded_area_sb_cb_offset_uv = 0;
                         if (!scs->allintra) {
                             pcs->sb_intra[sb_index]       = 0;

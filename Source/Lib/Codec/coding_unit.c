@@ -49,12 +49,12 @@ SvtErrorType svt_aom_largest_coding_unit_ctor(SuperBlock* larget_coding_unit_ptr
 
     larget_coding_unit_ptr->index = sb_index;
 
-    int part_lvl = allintra ? get_partition_level_allintra(enc_mode)
-        : rtc ? get_partition_level_rtc(enc_mode)
-        : get_partition_level_default(enc_mode);
-    PartitionCtrls part_ctrls = { 0 };
+    int            part_lvl   = allintra ? get_partition_level_allintra(enc_mode)
+                   : rtc                 ? get_partition_level_rtc(enc_mode)
+                                         : get_partition_level_default(enc_mode);
+    PartitionCtrls part_ctrls = {0};
     set_partition_ctrls(&part_ctrls, part_lvl);
-    bool disallow_sub_8x8_nsq = part_ctrls.min_size < 8 ? false : true;
+    bool disallow_sub_8x8_nsq   = part_ctrls.min_size < 8 ? false : true;
     bool disallow_sub_16x16_nsq = part_ctrls.min_size < 16 ? false : true;
 
     bool     disallow_4x4 = allintra ? svt_aom_get_disallow_4x4_allintra(enc_mode)

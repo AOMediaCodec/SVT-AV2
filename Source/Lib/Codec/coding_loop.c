@@ -280,12 +280,12 @@ static void copy_coeff_eob_to_cb_buffer(PictureControlSet* pcs, EncDecContext* c
     cb->eobs[0][txb_off] = blk_ptr->eob.y[txb_itr];
 
     if (ctx->md_ctx->has_uv && uv_pass) {
-        const TxSize tx_size_uv      = av1_get_max_uv_txsize(blk_geom->bsize, 1, 1);
-        const int    tx_width_uv     = SV1_tx_size_wide[tx_size_uv];
-        const int    tx_height_uv    = SV1_tx_size_high[tx_size_uv];
-        const int    chroma_src_off  = (int)ctx->coded_area_sb_uv;
-        const int    cb_offset_uv    = (int)ctx->coded_area_sb_cb_offset_uv;
-        const int    txb_off_uv      = cb_offset_uv / (TX_SIZE_W_MIN * TX_SIZE_H_MIN);
+        const TxSize tx_size_uv     = av1_get_max_uv_txsize(blk_geom->bsize, 1, 1);
+        const int    tx_width_uv    = SV1_tx_size_wide[tx_size_uv];
+        const int    tx_height_uv   = SV1_tx_size_high[tx_size_uv];
+        const int    chroma_src_off = (int)ctx->coded_area_sb_uv;
+        const int    cb_offset_uv   = (int)ctx->coded_area_sb_cb_offset_uv;
+        const int    txb_off_uv     = cb_offset_uv / (TX_SIZE_W_MIN * TX_SIZE_H_MIN);
 
         svt_memcpy(cb->tcoeff[1] + cb_offset_uv,
                    (const int32_t*)coeff_buffer_sb->u_buffer + chroma_src_off,
@@ -433,15 +433,15 @@ void update_coeff_cdf(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk
 // expects ctx->blk_geom, ctx->blk_ptr, ctx->blk_org_x, ctx->blk_org_y to be set
 static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_ptr, EcBlkStruct** output_blk_ptr,
                      PC_TREE* pc_tree) {
-    const BlockSize blk_bsize = av2_to_av1_bsize[pc_tree->bsize];
-    const int mi_row = pc_tree->mi_row;
-    const int mi_col = pc_tree->mi_col;
+    const BlockSize      blk_bsize = av2_to_av1_bsize[pc_tree->bsize];
+    const int            mi_row    = pc_tree->mi_row;
+    const int            mi_col    = pc_tree->mi_col;
     ModeDecisionContext* md_ctx = ctx->md_ctx;
     ctx->blk_geom = md_ctx->blk_geom = get_blk_geom_mds(pcs->scs->blk_geom_mds, blk_bsize);
     ctx->blk_ptr = md_ctx->blk_ptr = blk_ptr;
     ctx->blk_org_x = md_ctx->blk_org_x = mi_col << MI_SIZE_LOG2;
     ctx->blk_org_y = md_ctx->blk_org_y = mi_row << MI_SIZE_LOG2;
-    md_ctx->has_uv = pc_tree->chroma_ref_info.is_chroma_ref;
+    md_ctx->has_uv                     = pc_tree->chroma_ref_info.is_chroma_ref;
 
     const BlockGeom* blk_geom = ctx->blk_geom;
     SuperBlock*      sb_ptr   = md_ctx->sb_ptr;
@@ -652,18 +652,18 @@ void svt_aom_encode_sb(SequenceControlSet* scs, PictureControlSet* pcs, EncDecCo
         return;
     }
 
-    const BLOCK_SIZE      bsize     = pc_tree->bsize;
+    const BLOCK_SIZE     bsize     = pc_tree->bsize;
     const PARTITION_TYPE partition = pc_tree->partition;
 
-    ptree->partition        = partition;
-    ptree->bsize            = bsize;
-    ptree->mi_row           = mi_row;
-    ptree->mi_col           = mi_col;
-    ptree->region_type      = pc_tree->region_type;
-    ptree->chroma_ref_info  = pc_tree->chroma_ref_info;
+    ptree->partition       = partition;
+    ptree->bsize           = bsize;
+    ptree->mi_row          = mi_row;
+    ptree->mi_col          = mi_col;
+    ptree->region_type     = pc_tree->region_type;
+    ptree->chroma_ref_info = pc_tree->chroma_ref_info;
 
     // TODO: Remove ctx->shape; it is only present in unused AV1 paths
-    ctx->md_ctx->shape      = (Part)PARTITION_NONE;
+    ctx->md_ctx->shape = (Part)PARTITION_NONE;
 
     if (pcs->cdf_ctrl.update_se) {
         // Update the partition stats

@@ -1096,10 +1096,10 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
     // If NSQ is allowed, then may need a 4x4 MI grid because 8x8 NSQ shapes will require 4x4 granularity
     bool disallow_4x4 = true;
     bool disallow_8x8 = true;
-    int part_lvl = allintra ? get_partition_level_allintra(init_data_ptr->enc_mode)
-        : rtc_tune ? get_partition_level_rtc(init_data_ptr->enc_mode)
-        : get_partition_level_default(init_data_ptr->enc_mode);
-    PartitionCtrls part_ctrls = { 0 };
+    int            part_lvl     = allintra ? get_partition_level_allintra(init_data_ptr->enc_mode)
+                   : rtc_tune              ? get_partition_level_rtc(init_data_ptr->enc_mode)
+                                           : get_partition_level_default(init_data_ptr->enc_mode);
+    PartitionCtrls part_ctrls   = {0};
     set_partition_ctrls(&part_ctrls, part_lvl);
     if (part_ctrls.min_size < 8) {
         disallow_4x4 = false;

@@ -65,9 +65,9 @@ bool    svt_aom_get_disallow_8x8_default();
 bool    svt_aom_get_disallow_8x8_rtc(EncMode enc_mode, const uint16_t aligned_width, const uint16_t aligned_height);
 bool    svt_aom_get_disallow_8x8_allintra();
 
-int    get_partition_level_default(EncMode enc_mode);
-int    get_partition_level_rtc(EncMode enc_mode);
-int    get_partition_level_allintra(EncMode enc_mode);
+int     get_partition_level_default(EncMode enc_mode);
+int     get_partition_level_rtc(EncMode enc_mode);
+int     get_partition_level_allintra(EncMode enc_mode);
 void    set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level);
 uint8_t get_inter_compound_level(EncMode enc_mode);
 uint8_t svt_aom_get_inter_intra_level(EncMode enc_mode, uint8_t transition_present);
