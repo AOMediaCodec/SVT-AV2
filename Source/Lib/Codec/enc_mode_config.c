@@ -3676,6 +3676,18 @@ uint8_t svt_aom_set_chroma_controls(ModeDecisionContext* ctx, uint8_t uv_level) 
 
 #define MAX_WARP_LVL 4
 
+uint8_t svt_aom_get_wm_level_default(EncMode enc_mode) {
+    uint8_t wm_level;
+    if (enc_mode <= ENC_MR) {
+        wm_level = 1;
+    } else if (enc_mode <= ENC_M1) {
+        wm_level = 2;
+    } else {
+        wm_level = 0;
+    }
+    return wm_level;
+}
+
 void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level) {
     WmCtrls* wm_ctrls = &ctx->wm_ctrls;
 
@@ -3685,50 +3697,65 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level) {
         wm_ctrls->warpmv                = 0;
         wm_ctrls->warp_newmv            = 0;
         wm_ctrls->warp_causal           = 0;
-        wm_ctrls->warp_delta            = 0;
+        wm_ctrls->warp_delta_newmv      = 0;
         wm_ctrls->warp_extend           = 0;
         wm_ctrls->refinement_iterations = 0;
-        wm_ctrls->refine_diag           = 0;
+        wm_ctrls->warp_search_method    = WARP_SEARCH_DIAMOND;
+        wm_ctrls->warpmv_mvd_refs       = 0;
+        wm_ctrls->warpmv_mvd_fullpel    = 0;
+        wm_ctrls->six_param_warp_delta  = 0;
         break;
     case 1:
         wm_ctrls->enabled               = 1;
         wm_ctrls->warpmv                = 1;
         wm_ctrls->warp_newmv            = 1;
         wm_ctrls->warp_causal           = 1;
-        wm_ctrls->warp_delta            = 1;
+        wm_ctrls->warp_delta_newmv      = 1;
         wm_ctrls->warp_extend           = 1;
         wm_ctrls->refinement_iterations = 16;
-        wm_ctrls->refine_diag           = 1;
+        wm_ctrls->warp_search_method    = WARP_SEARCH_SQUARE;
+        wm_ctrls->warpmv_mvd_refs       = 4;
+        wm_ctrls->warpmv_mvd_fullpel    = 1;
+        wm_ctrls->six_param_warp_delta  = 1;
         break;
     case 2:
         wm_ctrls->enabled               = 1;
         wm_ctrls->warpmv                = 1;
         wm_ctrls->warp_newmv            = 1;
         wm_ctrls->warp_causal           = 1;
-        wm_ctrls->warp_delta            = 0;
+        wm_ctrls->warp_delta_newmv      = 0;
         wm_ctrls->warp_extend           = 0;
         wm_ctrls->refinement_iterations = 8;
-        wm_ctrls->refine_diag           = 0;
+        wm_ctrls->warp_search_method    = WARP_SEARCH_DIAMOND;
+        wm_ctrls->warpmv_mvd_refs       = 0;
+        wm_ctrls->warpmv_mvd_fullpel    = 0;
+        wm_ctrls->six_param_warp_delta  = 0;
         break;
     case 3:
         wm_ctrls->enabled               = 1;
         wm_ctrls->warpmv                = 1;
         wm_ctrls->warp_newmv            = 1;
         wm_ctrls->warp_causal           = 1;
-        wm_ctrls->warp_delta            = 1;
+        wm_ctrls->warp_delta_newmv      = 0;
         wm_ctrls->warp_extend           = 0;
-        wm_ctrls->refinement_iterations = 8;
-        wm_ctrls->refine_diag           = 0;
+        wm_ctrls->refinement_iterations = 4;
+        wm_ctrls->warp_search_method    = WARP_SEARCH_DIAMOND;
+        wm_ctrls->warpmv_mvd_refs       = 0;
+        wm_ctrls->warpmv_mvd_fullpel    = 0;
+        wm_ctrls->six_param_warp_delta  = 0;
         break;
     case MAX_WARP_LVL:
         wm_ctrls->enabled               = 1;
         wm_ctrls->warpmv                = 0;
         wm_ctrls->warp_newmv            = 1;
         wm_ctrls->warp_causal           = 1;
-        wm_ctrls->warp_delta            = 1;
+        wm_ctrls->warp_delta_newmv      = 0;
         wm_ctrls->warp_extend           = 0;
         wm_ctrls->refinement_iterations = 0;
-        wm_ctrls->refine_diag           = 0;
+        wm_ctrls->warp_search_method    = WARP_SEARCH_DIAMOND;
+        wm_ctrls->warpmv_mvd_refs       = 0;
+        wm_ctrls->warpmv_mvd_fullpel    = 0;
+        wm_ctrls->six_param_warp_delta  = 0;
         break;
     default:
         assert(0);
@@ -5921,19 +5948,17 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
         pcs->ppcs->frame_resize_enabled) {
         pcs->wm_level = 0;
     } else {
-        if (enc_mode <= ENC_MR) {
-            pcs->wm_level = 1;
-        } else if (enc_mode <= ENC_M1) {
-            pcs->wm_level = 2;
-        } else {
-            pcs->wm_level = 0;
-        }
+        pcs->wm_level = svt_aom_get_wm_level_default(enc_mode);
     }
 
-    bool enable_wm                        = pcs->wm_level ? 1 : 0;
-    av2_cm->features.enabled_motion_modes = enable_wm ? av2_cm->seq_params.seq_enabled_motion_modes
-                                                      : (1 << SIMPLE_TRANSLATION);
-    av2_cm->features.allow_warpmv_mode    = enable_wm;
+    bool enable_wm = pcs->wm_level ? 1 : 0;
+    if (av2_cm->seq_params.seq_frame_motion_modes_present_flag) {
+        av2_cm->features.enabled_motion_modes = enable_wm ? av2_cm->seq_params.seq_enabled_motion_modes
+                                                          : (1 << SIMPLE_TRANSLATION);
+    } else {
+        av2_cm->features.enabled_motion_modes = av2_cm->seq_params.seq_enabled_motion_modes;
+    }
+    av2_cm->features.allow_warpmv_mode = enable_wm;
 
     if (enc_mode <= ENC_M9) {
         pcs->approx_inter_rate = 0;
@@ -6280,7 +6305,6 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
     const uint8_t            is_islice           = pcs->slice_type == I_SLICE;
     const uint8_t            sc_class1           = ppcs->sc_class1;
     const uint8_t            fast_decode         = scs->static_config.fast_decode;
-    const uint32_t           hierarchical_levels = ppcs->hierarchical_levels;
     const bool               transition_present  = (ppcs->transition_present == 1);
     const bool               is_not_last_layer   = !ppcs->is_highest_layer;
     const bool               flat_rtc            = scs->use_flat_ipp;
@@ -6321,24 +6345,9 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
         : 0;
     // Set Warped Motion level and enabled flag
     pcs->wm_level = 0;
-    if (frm_hdr->frame_type == KEY_FRAME || frm_hdr->frame_type == INTRA_ONLY_FRAME || frm_hdr->error_resilient_mode ||
-        pcs->ppcs->frame_resize_enabled) {
-        pcs->wm_level = 0;
-    } else {
-        pcs->wm_level = 0;
-    }
-    if (hierarchical_levels <= 2) {
-        pcs->wm_level = enc_mode <= ENC_M6 ? pcs->wm_level : 0;
-    }
 
-    bool enable_wm = pcs->wm_level ? 1 : 0;
-    // Note: local warp should be disabled when resize is ON
-    // according to the AV1 spec 5.11.27
-    frm_hdr->allow_warped_motion = enable_wm &&
-        !(frm_hdr->frame_type == KEY_FRAME || frm_hdr->frame_type == INTRA_ONLY_FRAME) &&
-        !frm_hdr->error_resilient_mode && scs->static_config.resize_mode == RESIZE_NONE;
-
-    frm_hdr->is_motion_mode_switchable = frm_hdr->allow_warped_motion;
+    frm_hdr->allow_warped_motion       = 0;
+    frm_hdr->is_motion_mode_switchable = 0;
 
     if (enc_mode <= ENC_M8) {
         pcs->approx_inter_rate = 0;

@@ -19,6 +19,7 @@
 
 /* clang-format off */
 
+// The RTCD variance_highbd SIMD kernels only accept w == 16 || w == 32, so use the C version.
 #define SVT_DECL_AVM_VARIANCE_WRAPPER(W, H, BS)                                                \
     static unsigned int svt_avm_variance_##W##x##H(                                            \
         const uint16_t* a, int a_stride, const uint16_t* b, int b_stride, unsigned int* sse) { \

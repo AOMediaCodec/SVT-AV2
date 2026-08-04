@@ -511,8 +511,6 @@ static uint8_t av2_set_downsample_filter_options(PictureParentControlSet* pcs) {
     return best;
 }
 
-#define EN_SIX_PARAM_WARP_DELTA 1
-
 void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* scs) {
     memset(p, 0, sizeof(*p));
 
@@ -568,10 +566,18 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
      * write_sequence_inter_group_tool_flags. AVM signals WARP_NEWMV through
      * the warp-mode path gated by WARP_DELTA, so keep both WARP_CAUSAL and
      * WARP_DELTA enabled when the port wants warped-newmv support. */
-    p->seq_enabled_motion_modes = (1 << SIMPLE_TRANSLATION) | (1 << WARP_CAUSAL) | (1 << WARP_DELTA) |
-        (1 << WARP_EXTEND);
-    p->enable_six_param_warp_delta = EN_SIX_PARAM_WARP_DELTA;
-    p->seq_frame_motion_modes_present_flag = 1;
+    p->seq_enabled_motion_modes = (1 << SIMPLE_TRANSLATION);
+    const uint8_t seq_wm_level  = (scs->allintra || scs->static_config.rtc)
+        ? 0
+        : svt_aom_get_wm_level_default((EncMode)scs->static_config.enc_mode);
+    if (seq_wm_level) {
+        p->seq_enabled_motion_modes |= (1 << WARP_CAUSAL) | (1 << WARP_DELTA) | (1 << WARP_EXTEND);
+        p->enable_six_param_warp_delta         = 1;
+        p->seq_frame_motion_modes_present_flag = 1;
+    } else {
+        p->enable_six_param_warp_delta         = 0;
+        p->seq_frame_motion_modes_present_flag = 0;
+    }
     p->reduced_tx_part_set                 = true;
 #if USE_FIXED_PTX_STX
     p->enable_ist       = scs->seq_header.enable_ist;

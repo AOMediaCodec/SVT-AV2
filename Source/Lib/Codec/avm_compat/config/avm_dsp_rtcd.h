@@ -22,6 +22,19 @@ extern "C" {
 #endif
 
 #define av2_highbd_fwht4x4 svt_av2_fwht4x4
+
+void avm_highbd_convolve8_horiz_c(const uint16_t* src, ptrdiff_t src_stride, uint16_t* dst, ptrdiff_t dst_stride,
+                                  const int16_t* filter_x, int x_step_q4, const int16_t* filter_y, int y_step_q4, int w,
+                                  int h, int bd);
+
+void avm_highbd_convolve8_vert_c(const uint16_t* src, ptrdiff_t src_stride, uint16_t* dst, ptrdiff_t dst_stride,
+                                 const int16_t* filter_x, int x_step_q4, const int16_t* filter_y, int y_step_q4, int w,
+                                 int h, int bd);
+
+void avm_highbd_upsampled_pred_c(struct macroblockd* xd, const struct AV2Common* const cm, int mi_row, int mi_col,
+                                 const struct mv* const mv, uint16_t* comp_pred, int width, int height, int subpel_x_q3,
+                                 int subpel_y_q3, const uint16_t* ref, int ref_stride, int bd, int subpel_search,
+                                 int is_scaled_ref);
 #define avm_highbd_upsampled_pred avm_highbd_upsampled_pred_c
 
 #ifdef __cplusplus

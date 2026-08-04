@@ -602,12 +602,7 @@ enum {
     SPEL_PME, //PME
 } UENUM1BYTE(SUBPEL_STAGE);
 
-enum {
-    USE_2_TAPS_ORIG = 0, // This is used in temporal filtering.
-    USE_2_TAPS,
-    USE_4_TAPS,
-    USE_8_TAPS,
-} UENUM1BYTE(SUBPEL_SEARCH_TYPE);
+// SUBPEL_SEARCH_TYPE is defined in avm_compat/av2/common/filter_types.h (via enums.h)
 
 enum {
     SUBPEL_TREE        = 0,

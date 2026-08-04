@@ -54,10 +54,6 @@ extern "C" {
     ENTRY(8, 64, BLOCK_8X64)           \
     ENTRY(64, 8, BLOCK_64X8)
 
-// Only .vf is wired up; libavm's HIGHBD_BFP also fills the entries below.
-//   #define SVT_AVM_SDF_ENTRY(W, H, BS)  [BS] = { .sdf = svt_avm_sad_##W##x##H },
-//   #define SVT_AVM_SVF_ENTRY(W, H, BS)  [BS] = { .svf = svt_avm_sub_pixel_variance_##W##x##H },
-
 // Returns the variance functions for `bsize`, or NULL if out of range or not populated.
 const avm_variance_fn_ptr_t* svt_get_avm_vfp(BLOCK_SIZE bsize);
 

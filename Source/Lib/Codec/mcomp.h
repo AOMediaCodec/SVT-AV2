@@ -105,8 +105,9 @@ typedef struct {
 } SV1_SUBPEL_MOTION_SEARCH_PARAMS;
 
 typedef int(SV1_fractional_mv_step_fp)(void* ictx, MacroBlockD* xd, const struct Av1Common* const cm,
-                                   SV1_SUBPEL_MOTION_SEARCH_PARAMS* ms_params, Mv start_mv, Mv* bestmv, int* distortion,
-                                   unsigned int* sse1, int qp, BlockSize bsize, uint8_t is_intra_bordered);
+                                       SV1_SUBPEL_MOTION_SEARCH_PARAMS* ms_params, Mv start_mv, Mv* bestmv,
+                                       int* distortion, unsigned int* sse1, int qp, BlockSize bsize,
+                                       uint8_t is_intra_bordered);
 extern SV1_fractional_mv_step_fp svt_av2_find_best_sub_pixel_tree;
 extern SV1_fractional_mv_step_fp svt_av2_find_best_sub_pixel_tree_pruned;
 

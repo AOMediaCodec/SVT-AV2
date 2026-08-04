@@ -17,11 +17,13 @@
 
 #include "av2/encoder/encodemv.h"
 //#include "av2/encoder/encoder.h"
+#include "av2/encoder/rd.h"
 #include "mcomp2.h"
 #include "motion_search_facade.h"
 //#include "av2/encoder/partition_strategy.h"
 //#include "av2/encoder/partition_search.h"
 #include "av2/encoder/reconinter_enc.h"
+
 //#include "av2/encoder/tpl_model.h"
 
 /* clang-format off */
@@ -72,6 +74,10 @@ void av2_single_motion_search(/*const AV2_COMP *const cpi,*/
       1 << AVMMAX(0, MV_PRECISION_ONE_PEL - mbmi->pb_mv_precision);
   const int range_thr = OMVS_RANGE_THR * radix;
   const int step = OMVS_BIG_STEP * radix;
+  (void)mode_info;
+  (void)cur_mv;
+  (void)range_thr;
+  (void)step;
   MOTION_MODE backup_motion_mode = mbmi->motion_mode;
   // Make the motion mode transalational, so that transalation MS can be used.
   if (mbmi->mode == WARPMV) mbmi->motion_mode = SIMPLE_TRANSLATION;
@@ -238,6 +244,7 @@ void av2_single_motion_search(/*const AV2_COMP *const cpi,*/
         this_best_mv = smv;
         best_opfl_sme = INT_MAX;
         int term = 0;
+        (void)term;
         for (int it = 0; it < 1 + opfl_its; it++) {
 //          if (it > 0) {
 //            smv = this_best_mv;

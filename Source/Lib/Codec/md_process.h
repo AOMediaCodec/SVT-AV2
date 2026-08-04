@@ -454,14 +454,20 @@ typedef struct WmCtrls {
     // allow/disallow the WARP_CAUSAL motion mode for WARP_NEWMV and compound candidates
     uint8_t warp_causal;
     // allow/disallow the WARP_DELTA motion mode for WARP_NEWMV candidates
-    uint8_t warp_delta;
+    uint8_t warp_delta_newmv;
     // allow/disallow the WARP_EXTEND motion mode for WARP_NEWMV candidates
     uint8_t warp_extend;
     // Number of iterations to use in the refinement search; each iteration searches the cardinal
     // neighbours around the best-so-far position; 0 is no refinement
     uint8_t refinement_iterations;
-    // Refinement search for diagonal positions
-    uint8_t refine_diag;
+    // Neighbour pattern for the refinement search: SQUARE also searches the diagonals
+    WARP_SEARCH_METHOD warp_search_method;
+    // Number of leading WRL entries that also get a WARPMV-with-MVD variant; 0 disables the mode
+    uint8_t warpmv_mvd_refs;
+    // Run the full-pel translational search before the warp refinement of the MVD variant
+    uint8_t warpmv_mvd_fullpel;
+    // Search the two extra six-parameter warp delta params (WARP_NEWMV + WARP_DELTA only)
+    uint8_t six_param_warp_delta;
 } WmCtrls;
 
 typedef struct UvCtrls {
@@ -809,8 +815,8 @@ typedef struct ModeDecisionContext {
     MdPmeCtrls             md_pme_ctrls;
     MdSubPelSearchCtrls    md_subpel_me_ctrls;
     MdSubPelSearchCtrls    md_subpel_pme_ctrls;
-    search_site_config av2_search_sites[NUM_DISTINCT_SEARCH_METHODS];
-    int                av2_search_sites_stride;
+    search_site_config     av2_search_sites[NUM_DISTINCT_SEARCH_METHODS];
+    int                    av2_search_sites_stride;
     PmeResults             pme_res[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
     InterCompCtrls         inter_comp_ctrls;
     InterIntraCompCtrls    inter_intra_comp_ctrls;

@@ -658,8 +658,16 @@ int svt_av2_full_pixel_search(PictureControlSet* pcs, IntraBcContext* x, BlockSi
     }
 
     // Primary diamond search
-    var = full_pixel_diamond(
-        pcs, x, mvp_full, step_param, error_per_bit, SV1_MAX_MVSEARCH_STEPS - 1 - step_param, 1, cost_list, fn_ptr, ref_mv);
+    var = full_pixel_diamond(pcs,
+                             x,
+                             mvp_full,
+                             step_param,
+                             error_per_bit,
+                             SV1_MAX_MVSEARCH_STEPS - 1 - step_param,
+                             1,
+                             cost_list,
+                             fn_ptr,
+                             ref_mv);
 
     // Decide whether to run exhaustive refinement
     bool run_mesh_search = 0;

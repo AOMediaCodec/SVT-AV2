@@ -5074,25 +5074,25 @@ void av2_find_warp_delta_base_candidates(
 //
 // check if the the derive MV is inside of frame boundary
 // return false if the MV is outside of the frame boundary
-// bool is_warp_candidate_inside_of_frame(const AV2_COMMON *cm,
-//                                        const MACROBLOCKD *xd, int_mv cand_mv) {
-//   // Check if the MV candidate is pointing to ref block inside frame boundary.
-//
-//   const int block_width = xd->width * MI_SIZE;
-//   const int block_height = xd->height * MI_SIZE;
-//   int frame_width = cm->width;
-//   int frame_height = cm->height;
-//
-//   const int mv_row = (cand_mv.as_mv.row) / 8;
-//   const int mv_col = (cand_mv.as_mv.col) / 8;
-//   const int ref_x = xd->mi_col * MI_SIZE + mv_col;
-//   const int ref_y = xd->mi_row * MI_SIZE + mv_row;
-//   if (ref_x <= -block_width || ref_y <= -block_height || ref_x >= frame_width ||
-//       ref_y >= frame_height) {
-//     return false;
-//   }
-//   return true;
-// }
+bool is_warp_candidate_inside_of_frame(const AV2_COMMON *cm,
+                                       const MACROBLOCKD *xd, int_mv cand_mv) {
+  // Check if the MV candidate is pointing to ref block inside frame boundary.
+
+  const int block_width = xd->width * MI_SIZE;
+  const int block_height = xd->height * MI_SIZE;
+  int frame_width = cm->width;
+  int frame_height = cm->height;
+
+  const int mv_row = (cand_mv.as_mv.row) / 8;
+  const int mv_col = (cand_mv.as_mv.col) / 8;
+  const int ref_x = xd->mi_col * MI_SIZE + mv_col;
+  const int ref_y = xd->mi_row * MI_SIZE + mv_row;
+  if (ref_x <= -block_width || ref_y <= -block_height || ref_x >= frame_width ||
+      ref_y >= frame_height) {
+    return false;
+  }
+  return true;
+}
 
 static int is_same_ref_frame(const MB_MODE_INFO *neighbor_mi,
                              const MB_MODE_INFO *mbmi) {

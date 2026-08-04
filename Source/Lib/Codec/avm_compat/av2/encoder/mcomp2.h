@@ -333,7 +333,7 @@ void av2_set_mv_search_range(FullMvLimits *mv_limits, const MV *mv,
 //int get_opfl_mv_iterations(const struct AV2_COMP *cpi,
 //                           const MB_MODE_INFO *mbmi);
 //
-//int av2_init_search_range(int size, int enable_high_motion);
+int av2_init_search_range(int size, int enable_high_motion);
 //
 //int av2_refining_search_8p_c(const FULLPEL_MOTION_SEARCH_PARAMS *ms_params,
 //                             const FULLPEL_MV start_mv, FULLPEL_MV *best_mv);

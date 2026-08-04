@@ -44,6 +44,17 @@ typedef struct InterpFilterParams {
   InterpFilter interp_filter;
 } InterpFilterParams;
 
+// SUBPEL_SEARCH_TYPE lives here rather than in filter.h so that av2_get_filter() in
+// filter.h can see it: definitions.h reaches filter.h (via convolve2.h) before it
+// would have defined these constants itself.
+typedef enum ATTRIBUTE_PACKED {
+  FILTER_UNUSED = 0,
+  USE_2_TAPS_ORIG = 0,  // This is used in temporal filtering.
+  USE_2_TAPS,
+  USE_4_TAPS,
+  USE_8_TAPS,
+} SUBPEL_SEARCH_TYPE;
+
 /* clang-format on */
 
 #endif // AVM_AV2_COMMON_FILTER_TYPES_H_
