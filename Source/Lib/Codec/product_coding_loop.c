@@ -6109,11 +6109,24 @@ int svt_aom_num_av2_partition_subblocks(PARTITION_TYPE partition) {
  * Returns true if partition at (mi_row, mi_col) for pc_tree (bsize/region_type/chroma_ref_info) is
  * valid. Considers normative restrictions and MD speed features.
  */
-static bool is_valid_av2_split_partition(PictureControlSet* pcs, const PC_TREE* pc_tree, PARTITION_TYPE partition,
+static bool is_valid_av2_split_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_TREE* pc_tree, PARTITION_TYPE partition,
                                          int mi_row, int mi_col) {
     const BLOCK_SIZE bsize   = pc_tree->bsize;
+    // TODO: This needs modifying for uneven-4way partitions
     const BLOCK_SIZE subsize = get_partition_subsize(bsize, partition);
     if (subsize == BLOCK_INVALID) {
+        return false;
+    }
+
+    const int min_dim = MIN(block_size_wide[subsize], block_size_high[subsize]);
+    if (min_dim < ctx->part_ctrls.min_size) {
+        return false;
+    }
+
+    if (ctx->disallow_4x4 && min_dim <= 4 && partition == PARTITION_NONE) {
+        return false;
+    }
+    if (ctx->disallow_8x8 && min_dim <= 8 && partition == PARTITION_NONE) {
         return false;
     }
 
@@ -6140,6 +6153,17 @@ static bool is_valid_av2_split_partition(PictureControlSet* pcs, const PC_TREE* 
     if (derived_partition != PARTITION_INVALID && partition_allowed[derived_partition]) {
         // Partition is forced (boundary/SDP); only the forced type may be selected/tested.
         return partition == derived_partition;
+    }
+
+    if (ctx->part_ctrls.use_sq_only) {
+        if ((partition == PARTITION_NONE && block_size_wide[subsize] != block_size_high[subsize]) ||
+            (partition_allowed[PARTITION_SPLIT] && partition != PARTITION_SPLIT && partition != PARTITION_NONE) ||
+            (partition > PARTITION_VERT && partition != PARTITION_SPLIT) ||
+            (pc_tree->parent && partition == pc_tree->parent->partition && partition != PARTITION_SPLIT) ||
+            ((partition_allowed[PARTITION_HORZ] && block_size_wide[subsize] == block_size_high[subsize] && partition == PARTITION_VERT) &&
+                (mi_row + mi_size_high[bsize] < cm->mi_params.mi_rows) && (mi_col + mi_size_wide[bsize] < cm->mi_params.mi_cols))) {
+            return false;
+        }
     }
 
     return partition_allowed[partition];
@@ -6182,7 +6206,7 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx,
     for (PARTITION_TYPE partition = PARTITION_NONE; partition < ALL_PARTITION_TYPES; partition++) {
         // Skip partitions that are not conformant or not yet supported by MD at this node before
         // touching any state (neighbour arrays, warp bank, etc.) - see is_valid_av2_split_partition.
-        if (!is_valid_av2_split_partition(pcs, pc_tree, partition, mi_row, mi_col)) {
+        if (!is_valid_av2_split_partition(pcs, ctx, pc_tree, partition, mi_row, mi_col)) {
             continue;
         }
         pc_tree->partition = partition;
@@ -6215,8 +6239,8 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx,
             if (pc_tree->rdc.valid) {
                 assert(!ctx->pred_depth_only && "If PD1 and pred depth only, parent depth cost should be unavailable");
                 const uint32_t th = (i == 0)
-                    ? (ctx->depth_early_exit_ctrls.split_cost_th == 0 ? 1000 : ctx->depth_early_exit_ctrls.split_cost_th)
-                    : (ctx->depth_early_exit_ctrls.early_exit_th == 0 ? 1000 : ctx->depth_early_exit_ctrls.early_exit_th);
+                    ? (ctx->part_ctrls.current_depth_split_cost_th == 0 ? 1000 : ctx->part_ctrls.current_depth_split_cost_th)
+                    : (ctx->part_ctrls.current_depth_early_exit_th == 0 ? 1000 : ctx->part_ctrls.current_depth_early_exit_th);
                 if ((pc_tree->rdc.rd_cost * th) <= (partition_cost * 1000)) {
                     valid_partition = false;
                     break;
@@ -6226,8 +6250,8 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx,
                 int64_t parent_partition_cost = RDCOST(full_lambda, parent_partition_rate, 0);
                 assert(!ctx->pred_depth_only && "If PD1 and pred depth only, parent depth cost should be unavailable");
                 const uint32_t th = (i == 0)
-                    ? (ctx->depth_early_exit_ctrls.split_cost_th == 0 ? 1000 : ctx->depth_early_exit_ctrls.split_cost_th)
-                    : (ctx->depth_early_exit_ctrls.early_exit_th == 0 ? 1000 : ctx->depth_early_exit_ctrls.early_exit_th);
+                    ? (ctx->part_ctrls.parent_depth_split_cost_th == 0 ? 1000 : ctx->part_ctrls.parent_depth_split_cost_th)
+                    : (ctx->part_ctrls.parent_depth_early_exit_th == 0 ? 1000 : ctx->part_ctrls.parent_depth_early_exit_th);
                 if ((pc_tree->parent->rdc.rd_cost * th) <= ((partition_cost + parent_partition_cost) * 1000)) {
                     valid_partition = false;
                     break;

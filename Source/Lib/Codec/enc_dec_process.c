@@ -1388,10 +1388,6 @@ static void derive_md_depth_bounds(SequenceControlSet* scs, PictureControlSet* p
     }
     // Safety check: Restrict min sq size so mode decision can always find at least one valid partition scheme
     min_sq_size = MIN(min_sq_size, scs->static_config.max_tx_size);
-#if USE_FIXED_PART
-    min_sq_size = USE_FIXED_PART;
-    max_sq_size = USE_FIXED_PART;
-#endif
 
     assert(min_sq_size <= max_sq_size);
     ctx->min_sq_size = (uint8_t)min_sq_size;
@@ -1763,7 +1759,7 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                         }
                         // If there is only one depth and no NSQ search at PD1, then the partition structure
                         // is fixed.
-                        md_ctx->fixed_partition = md_ctx->pred_depth_only && md_ctx->md_disallow_nsq_search;
+                        md_ctx->fixed_partition = 0;
 
                         derive_md_depth_bounds(scs, pcs, md_ctx);
                         // Mode Decision - Obtain the final partitioning decision using more accurate info

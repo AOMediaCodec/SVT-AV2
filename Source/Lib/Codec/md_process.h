@@ -216,18 +216,6 @@ typedef struct DepthRemovalCtrls {
     uint8_t disallow_4x4;
 } DepthRemovalCtrls;
 
-#define PD0_DEPTH_NO_RESTRICTION 0 // No depth restriction
-#define PD0_DEPTH_ADAPTIVE 1 // Adaptive depth control
-#define PD0_DEPTH_PRED_PART_ONLY 2 // Pred-part only
-
-typedef struct DepthRefinementCtrls {
-    // Mode selection:
-    // 0 - No depth restriction
-    // 1 - Adaptive depth control
-    // 2 - Pred-part only
-    uint8_t mode;
-} DepthRefinementCtrls;
-
 typedef struct PfCtrls {
     TxCoeffShape pf_shape;
 } PfCtrls;
@@ -404,59 +392,33 @@ typedef struct CandEliminationCtlrs {
     uint16_t dc_only_th;
 } CandEliminationCtlrs;
 
-typedef struct NsqGeomCtrls {
-    // Enable or disable nsq signal. 0: disabled, 1: enabled
-    bool enabled;
-    // Disables all nsq blocks for below a specified size. e.g. 8 = 8x8, 16 = 16x16
-    uint8_t min_nsq_block_size;
-    // Disallow H4/V4 when off. 0: OFF, 1: ON
-    uint8_t allow_HV4;
-    // Disallow HA/HB/VA/VB NSQ blocks when off. 0: OFF, 1: ON
-    uint8_t allow_HVA_HVB;
-} NsqGeomCtrls;
-
-typedef struct NsqSearchCtrls {
-    // If enabled, allow multiple NSQ shapes to be searched at MD, and use the below search features (if on) to reduce the
-    // compute overhead. If not enabled, NSQ shapes may still be allowed by nsq_geom_ctrls, but no search will be performed
-    // (therefore, each depth  must specify one block to be tested at MD, whether SQ or NSQ).
-    bool enabled;
-    // Weighting (expressed as a percentage) applied to square shape costs for determining if a and
-    // b shapes should be skipped. Namely: skip HA, HB, and H4 if h_cost > (weighted sq_cost) skip
-    // VA, VB, and V4 if v_cost > (weighted sq_cost)
-    uint32_t sq_weight;
-    // Skip H/V if the cost of H/V is bigger than the cost of V/H by hv_weight
-    // Only active when sq_weight is used (ie. sq_weight != (uint32_t)~0)
-    uint32_t hv_weight;
-    // If the rate cost of splitting into NSQ shapes is greater than the percentage threshold of the cost of the SQ block, skip testing the NSQ shape.
-    // split_cost_th is specified as a perentage * 10 (i.e. a value of 70 corresponds to skipping the NSQ shape if the split rate cost is > 7% of the SQ cost).
-    // 0 is off.  Lower values are more aggressive.
-    uint32_t nsq_split_cost_th;
-    // If the rate cost of splitting the SQ into lower depths is smaller than the percentage threshold of the cost of the SQ block, skip testing the NSQ shapes.
-    // depth_split_cost_th is specified as a perentage * 100 (i.e. a value of 700 corresponds to skipping the NSQ shapes if the split rate cost is < 7% of the SQ cost).
-    // 0 is off.  Higher values are more aggressive.
-    uint32_t lower_depth_split_cost_th;
-    // Skip testing H or V if the signaling rate of H/V is significantly higher than the rate of V/H. Specified as a percentage TH. 0 is off, higher is more aggressive.
-    uint32_t H_vs_V_split_rate_th;
-    // For non-H/V partitions, skip testing the partition if its signaling rate cost is significantly higher than the signaling rate cost of the
-    // best partition.  Specified as a percentage TH. 0 is off, higher is more aggressive.
-    uint32_t non_HV_split_rate_th;
-    // Offset applied to rate thresholds for 16x16 and smaller block sizes. Higher is more aggressive; 0 is off.
-    uint32_t rate_th_offset_lte16;
-    // If the distortion (or rate) component of the SQ cost is more than component_multiple_th times the rate (or distortion) component, skip the NSQ shapes
-    // 0: off, higher is safer
-    uint32_t component_multiple_th;
-} NsqSearchCtrls;
-
-typedef struct DepthEarlyExitCtrls {
+typedef struct PartitionCtrls {
+    // If true, only allows partition combos that result in square blocks (except at picture boundary)
+    bool use_sq_only;
+    //  If true, enable 3-way partitions
+    bool enable_3way_parts;
+    // If true, enable uneven 4-way partitions
+    bool enable_4way_parts;
+    // Disallows blocks if one dimension is below min_size_nsq
+    int min_size;
+    // If the rate cost of splitting into other partitions at the current block size is greater than the percentage threshold of the best-so-far cost of the block,
+    // skip testing the lower depth.
+    // split_cost_th is specified as a perentage * 10 (i.e. a value of 70 corresponds to skipping the lower depth if the split rate cost is > 7% of the parent cost).
+    // 0 is off.  Lower values are more aggressive. Evaluated for index 0.
+    uint16_t current_depth_split_cost_th;
+    // Skip testing remaining blocks at the current block size if (curr_cost * 1000 > early_exit_th * parent_cost)
+    // Tested before each index greater than index 0 (use split_cost_th to skip quadrant 0). Specified as a perentage * 10. 0 is off.  Lower values are
+    // more aggressive.
+    uint16_t current_depth_early_exit_th;
     // If the rate cost of splitting into lower depths is greater than the percentage threshold of the cost of the parent block, skip testing the lower depth.
     // split_cost_th is specified as a perentage * 10 (i.e. a value of 70 corresponds to skipping the lower depth if the split rate cost is > 7% of the parent cost).
     // 0 is off.  Lower values are more aggressive. Evaluated for quadrant 0.
-    uint16_t split_cost_th;
+    uint16_t parent_depth_split_cost_th;
     // Skip testing remaining blocks at the current depth if (curr_cost * 1000 > early_exit_th * parent_cost)
     // Tested before each quadrant greater than quadrant 0 (use split_cost_th to skip quadrant 0). Specified as a perentage * 10. 0 is off.  Lower values are
     // more aggressive.
-    uint16_t early_exit_th;
-} DepthEarlyExitCtrls;
+    uint16_t parent_depth_early_exit_th;
+} PartitionCtrls;
 
 typedef struct TxsControls {
     uint8_t enabled;
@@ -838,7 +800,6 @@ typedef struct ModeDecisionContext {
     uint8_t              md_allow_intrabc;
     uint8_t              md_palette_level;
     DepthRemovalCtrls    depth_removal_ctrls;
-    DepthRefinementCtrls depth_refinement_ctrls;
     PfCtrls              pf_ctrls;
     // Control signals for MD sparse search (used for increasing ME search for active clips)
     MdNsqMotionSearchCtrls md_nsq_me_ctrls;
@@ -854,13 +815,10 @@ typedef struct ModeDecisionContext {
     TxsControls         txs_ctrls;
     TxtControls         txt_ctrls;
     CandReductionCtrls  cand_reduction_ctrls;
-    NsqGeomCtrls        nsq_geom_ctrls;
-    NsqSearchCtrls      nsq_search_ctrls;
-    DepthEarlyExitCtrls depth_early_exit_ctrls;
+    PartitionCtrls      part_ctrls;
     RdoqCtrls           rdoq_ctrls;
     uint8_t             disallow_8x8;
     uint8_t             disallow_4x4;
-    uint8_t             md_disallow_nsq_search;
     uint8_t             sb_size;
     PictureBufferDesc*  recon_coeff_ptr[TX_TYPES];
     PictureBufferDesc*  recon_ptr[TX_TYPES];

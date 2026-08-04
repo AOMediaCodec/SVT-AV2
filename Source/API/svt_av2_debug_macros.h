@@ -35,21 +35,6 @@ extern "C" {
 #endif // __cplusplus
 
 // Debugging macros
-#define SHUT_PD0            1
-#define USE_FIXED_PART      0 // 0: disabled, otherwise force one fixed square partition size {8,16,32,64}
-#if USE_FIXED_PART
-#define FORCE_NSQ_GEOM_LVL   1 // overwrite the default nsq_geom_lvl
-#define SET_NSQ_GEOM_LVL     0 // 0 for NSQ off
-#define FORCE_NSQ_SEARCH_LVL 1 // overwrite the default nsq_search_lvl
-#define SET_NSQ_SEARCH_LVL   0 // 0 for NSQ off
-#else
-#define FORCE_NSQ_GEOM_LVL   1 // overwrite the default nsq_geom_lvl
-#define SET_NSQ_GEOM_LVL     1 // use nsq_geom_level 4
-#define FORCE_NSQ_SEARCH_LVL 1 // overwrite the default nsq_search_lvl
-#define SET_NSQ_SEARCH_LVL   7 // 7 for a conservative level to ensure it's always on
-#endif
-#define NSQ_FOR_COMP_SB     1 // When true (and if NSQ is enabled), allows NSQ for complete SBs only
-#define SHUT_NSQ_RATE_FEATS 1 // Disable partition-rate-based NSQ shortcuts until accurate partition rate is added
 #define USE_SB64            1 // Force use of 64x64 SB size
 #define DISALLOW_4X4        1 // Disallow 4xN blocks
 #define ALWAYS_USE_INTRA    1 // Stop intra from being skipped for non-ref pics (will break candidate injection, which relies on DC)

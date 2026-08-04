@@ -1096,24 +1096,16 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
     // If NSQ is allowed, then may need a 4x4 MI grid because 8x8 NSQ shapes will require 4x4 granularity
     bool disallow_4x4 = true;
     bool disallow_8x8 = true;
-    for (uint8_t coeff_lvl = 0; coeff_lvl <= HIGH_LVL + 1; coeff_lvl++) {
-        if (!disallow_4x4 && !disallow_8x8) {
-            break;
-        }
-        uint8_t nsq_geom_lvl = allintra ? svt_aom_get_nsq_geom_level_allintra(init_data_ptr->enc_mode)
-            : rtc_tune                  ? svt_aom_get_nsq_geom_level_rtc(init_data_ptr->enc_mode)
-                                        : svt_aom_get_nsq_geom_level_default(init_data_ptr->enc_mode, coeff_lvl);
-        // nsq_geom_lvl level 0 means NSQ shapes are disallowed so don't adjust based on the level
-        if (nsq_geom_lvl) {
-            uint8_t allow_HVA_HVB, allow_HV4, min_nsq_bsize;
-            svt_aom_set_nsq_geom_ctrls(NULL, nsq_geom_lvl, &allow_HVA_HVB, &allow_HV4, &min_nsq_bsize);
-            if (min_nsq_bsize < 8 || (min_nsq_bsize < 16 && allow_HV4)) {
-                disallow_4x4 = false;
-            }
-            if (min_nsq_bsize < 16 || (min_nsq_bsize < 32 && allow_HV4)) {
-                disallow_8x8 = false;
-            }
-        }
+    int part_lvl = allintra ? get_partition_level_allintra(init_data_ptr->enc_mode)
+        : rtc_tune ? get_partition_level_rtc(init_data_ptr->enc_mode)
+        : get_partition_level_default(init_data_ptr->enc_mode);
+    PartitionCtrls part_ctrls = { 0 };
+    set_partition_ctrls(&part_ctrls, part_lvl);
+    if (part_ctrls.min_size < 8) {
+        disallow_4x4 = false;
+    }
+    if (part_ctrls.min_size < 16) {
+        disallow_8x8 = false;
     }
 
     disallow_4x4 = allintra ? MIN(disallow_4x4, svt_aom_get_disallow_4x4_allintra(init_data_ptr->enc_mode))
