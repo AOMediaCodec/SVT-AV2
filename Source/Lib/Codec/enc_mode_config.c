@@ -3697,7 +3697,7 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level) {
         wm_ctrls->warpmv                = 0;
         wm_ctrls->warp_newmv            = 0;
         wm_ctrls->warp_causal           = 0;
-        wm_ctrls->warp_delta_newmv      = 0;
+        wm_ctrls->warp_newmv_delta      = 0;
         wm_ctrls->warp_extend           = 0;
         wm_ctrls->refinement_iterations = 0;
         wm_ctrls->warp_search_method    = WARP_SEARCH_DIAMOND;
@@ -3710,7 +3710,7 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level) {
         wm_ctrls->warpmv                = 1;
         wm_ctrls->warp_newmv            = 1;
         wm_ctrls->warp_causal           = 1;
-        wm_ctrls->warp_delta_newmv      = 1;
+        wm_ctrls->warp_newmv_delta      = 1;
         wm_ctrls->warp_extend           = 1;
         wm_ctrls->refinement_iterations = 16;
         wm_ctrls->warp_search_method    = WARP_SEARCH_SQUARE;
@@ -3723,7 +3723,7 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level) {
         wm_ctrls->warpmv                = 1;
         wm_ctrls->warp_newmv            = 1;
         wm_ctrls->warp_causal           = 1;
-        wm_ctrls->warp_delta_newmv      = 0;
+        wm_ctrls->warp_newmv_delta      = 0;
         wm_ctrls->warp_extend           = 0;
         wm_ctrls->refinement_iterations = 8;
         wm_ctrls->warp_search_method    = WARP_SEARCH_DIAMOND;
@@ -3736,7 +3736,7 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level) {
         wm_ctrls->warpmv                = 1;
         wm_ctrls->warp_newmv            = 1;
         wm_ctrls->warp_causal           = 1;
-        wm_ctrls->warp_delta_newmv      = 0;
+        wm_ctrls->warp_newmv_delta      = 0;
         wm_ctrls->warp_extend           = 0;
         wm_ctrls->refinement_iterations = 4;
         wm_ctrls->warp_search_method    = WARP_SEARCH_DIAMOND;
@@ -3749,7 +3749,7 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level) {
         wm_ctrls->warpmv                = 0;
         wm_ctrls->warp_newmv            = 1;
         wm_ctrls->warp_causal           = 1;
-        wm_ctrls->warp_delta_newmv      = 0;
+        wm_ctrls->warp_newmv_delta      = 0;
         wm_ctrls->warp_extend           = 0;
         wm_ctrls->refinement_iterations = 0;
         wm_ctrls->warp_search_method    = WARP_SEARCH_DIAMOND;

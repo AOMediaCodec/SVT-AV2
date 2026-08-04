@@ -93,6 +93,8 @@ void av2_make_default_fullpel_ms_params(
 
   init_ms_buffers(&ms_params->ms_buffers, x);
 
+  // cleanup TODO: make this a signal and test the alternatives; NSTEP is avm's value up to
+  // speed 2 (DIAMOND from speed 3), and flex_mvres restricts the choice to those two anyway.
   SEARCH_METHODS search_method = NSTEP;//mv_sf->search_method;
   //const int min_dim = AVMMIN(block_size_wide[bsize], block_size_high[bsize]);
   //if (mv_sf->use_bsize_dependent_search_method) {
@@ -156,6 +158,9 @@ void av2_make_default_subpel_ms_params(SUBPEL_MOTION_SEARCH_PARAMS *ms_params,
   const int is_adaptive_mvd = enable_adaptive_mvd_resolution(cm, mbmi);
 
   // High level params
+  // cleanup TODO: wire forced_stop and iters_per_step to MdSubPelSearchCtrls (max_precision and
+  // subpel_iters_per_step); all three match avm's defaults, cost_list stays NULL until
+  // use_fullpel_costlist is ported.
   ms_params->forced_stop = EIGHTH_PEL;//cpi->sf.mv_sf.subpel_force_stop;
   ms_params->iters_per_step = 2;//cpi->sf.mv_sf.subpel_iters_per_step;
   ms_params->cost_list = NULL;//cond_cost_list_const(cpi, cost_list);
@@ -4258,6 +4263,10 @@ static INLINE int check_repeated_mv_and_update(int_mv *last_mv_search_list,
 //  return besterr;
 //}
 
+// cleanup TODO: consolidate with svt_av2_find_best_sub_pixel_tree, which is the same algorithm
+// plus SVT-only state this one lacks: md_subpel_me_ctrls.mvp_th / hp_mv_th early exits, the
+// early_neigh_check_exit argument, and ctx->fp_me_dist which product_coding_loop.c reads back.
+// Those have to be ported here before the AV1 version can serve all subpel searches.
 int av2_find_best_sub_pixel_tree(MACROBLOCKD *xd, const AV2_COMMON *const cm,
                                  const SUBPEL_MOTION_SEARCH_PARAMS *ms_params,
                                  MV start_mv, MV *bestmv, int *distortion,

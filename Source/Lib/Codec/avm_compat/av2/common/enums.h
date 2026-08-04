@@ -89,16 +89,6 @@ enum {
     TRANS_TYPES,
 } UENUM1BYTE(TransformationType);
 
-//-- From filter.h (types extracted into filter_types.h to break circular dependency)
-#define SWITCHABLE_FILTERS 3  // = BILINEAR; numeric constant required before filter_types.h is included
-#define LOG_SWITCHABLE_FILTERS 2
-#include "filter_types.h"  // InterpFilter enum and InterpFilterParams struct
-
-#define SWITCHABLE_FILTER_CONTEXTS ((SWITCHABLE_FILTERS + 1) * 4)
-#define INTER_FILTER_COMP_OFFSET (SWITCHABLE_FILTERS + 1)
-#define INTER_FILTER_DIR_OFFSET ((SWITCHABLE_FILTERS + 1) * 2)
-//-- From filter.h
-
 /* MI_SIZE_LOG2: log2 of the 4x4 MI coding unit (MI_SIZE = 4 pixels). */
 // Min superblock size
 #define MIN_SB_SIZE 64

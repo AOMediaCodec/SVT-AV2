@@ -1119,9 +1119,6 @@ static INLINE MV clamp_mv_to_umv_border_sb(const MACROBLOCKD *xd,
 //   }
 // }
 //
-static INLINE InterpFilter av2_unswitchable_filter(InterpFilter filter) {
-  return filter == SWITCHABLE ? EIGHTTAP_REGULAR : filter;
-}
 
 static INLINE void set_default_interp_filters(
     MB_MODE_INFO *const mbmi, const AV2_COMMON *cm, const MACROBLOCKD *xd,

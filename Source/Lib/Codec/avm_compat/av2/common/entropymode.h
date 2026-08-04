@@ -16,7 +16,7 @@
 #include "entropy.h"
 #include "entropymv.h"
 #include "enums.h"
-//#include "filter.h"
+#include "filter.h"
 #include "seg_common.h"
 //#include "avm_dsp/avm_filter.h"
 

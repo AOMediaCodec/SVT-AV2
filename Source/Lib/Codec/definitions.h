@@ -602,7 +602,6 @@ enum {
     SPEL_PME, //PME
 } UENUM1BYTE(SUBPEL_STAGE);
 
-// SUBPEL_SEARCH_TYPE is defined in avm_compat/av2/common/filter_types.h (via enums.h)
 
 enum {
     SUBPEL_TREE        = 0,
