@@ -994,12 +994,22 @@ static void set_cdef_search_controls(PictureParentControlSet* pcs, uint8_t cdef_
         cdef_ctrls->use_reference_cdef_fs = 0;
         cdef_ctrls->use_skip_detector     = 0;
         break;
-    default: // full search, no shortcuts
+    case 1: // full search, no shortcuts
         cdef_ctrls->enabled               = 1;
         cdef_ctrls->cdef_pick_method      = CDEF_FULL_SEARCH;
         cdef_ctrls->use_reference_cdef_fs = 0;
         cdef_ctrls->use_skip_detector     = 0;
         cdef_ctrls->use_qp_strength       = false;
+        break;
+    case 2:
+        cdef_ctrls->enabled               = 1;
+        cdef_ctrls->cdef_pick_method      = CDEF_FAST_SEARCH_LVL2;
+        cdef_ctrls->use_reference_cdef_fs = 0;
+        cdef_ctrls->use_skip_detector     = 0;
+        cdef_ctrls->use_qp_strength       = false;
+        break;
+    default:
+        assert(0);
         break;
     }
 }
@@ -1630,10 +1640,10 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
         cdef_search_level = 0;
     } else if (scs->static_config.cdef_level != DEFAULT) {
         cdef_search_level = (int8_t)(scs->static_config.cdef_level);
-    } else if (enc_mode <= ENC_M0) {
+    } else if (enc_mode <= ENC_MR) {
         cdef_search_level = 1;
     } else {
-        cdef_search_level = 0;
+        cdef_search_level = 2;
     }
     set_cdef_search_controls(pcs, cdef_search_level);
     pcs->cdef_level = cdef_search_level;
