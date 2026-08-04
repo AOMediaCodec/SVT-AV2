@@ -103,6 +103,9 @@ static const uint32_t intra_luma_to_chroma[SV1_INTRA_MODES] = {
     UV_PAETH_PRED, // Predict from the direction of smallest gradient
 };
 
+// cleanup TODO: candidate for WmCtrls beside warpmv_mvd_refs / warpmv_mvd_fullpel; avm hardcodes
+// 16 at every speed for this call (reduce_search_range only affects the NEWMV one), so a control
+// would deviate from upstream but is the only lever left for the full-pel stage's cost.
 #define WARPMV_MVD_SEARCH_RANGE 16
 
 #define INC_MD_CAND_CNT(cnt, max_can_count)                  \
@@ -2008,7 +2011,7 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
             }
         }
 
-        if (ctx->wm_ctrls.warp_delta_newmv) {
+        if (ctx->wm_ctrls.warp_newmv_delta) {
             ModeDecisionCandidate* cand0       = &cand_array[cand_total_cnt];
             cand0->block_mi.use_intrabc        = 0;
             cand0->skip_mode_allowed           = false;

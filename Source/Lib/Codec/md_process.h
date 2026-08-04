@@ -454,7 +454,7 @@ typedef struct WmCtrls {
     // allow/disallow the WARP_CAUSAL motion mode for WARP_NEWMV and compound candidates
     uint8_t warp_causal;
     // allow/disallow the WARP_DELTA motion mode for WARP_NEWMV candidates
-    uint8_t warp_delta_newmv;
+    uint8_t warp_newmv_delta;
     // allow/disallow the WARP_EXTEND motion mode for WARP_NEWMV candidates
     uint8_t warp_extend;
     // Number of iterations to use in the refinement search; each iteration searches the cardinal

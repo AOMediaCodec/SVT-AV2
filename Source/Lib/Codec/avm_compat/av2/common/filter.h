@@ -29,8 +29,49 @@ extern "C" {
 #define MAX_FILTER_TAP 8
 
 /* clang-format off */
-// InterpFilter enum and InterpFilterParams struct are in filter_types.h
-// (included via enums.h to break the filter.h -> enums.h -> filter.h circular dependency)
+
+typedef enum ATTRIBUTE_PACKED {
+    EIGHTTAP_REGULAR,
+    EIGHTTAP_SMOOTH,
+    MULTITAP_SHARP,
+    BILINEAR,
+    // Encoder side only filters
+    MULTITAP_SHARP2,
+
+    INTERP_FILTERS_ALL,
+    SWITCHABLE_FILTERS = BILINEAR,// == 3, defined as a numeric #define in enums.h
+    SWITCHABLE = SWITCHABLE_FILTERS + 1, /* the last switchable one */
+} InterpFilter;
+
+enum {
+    FILTER_UNUSED = 0,  // No longer used
+    USE_2_TAPS,
+    USE_4_TAPS,
+    USE_8_TAPS,
+} UENUM1BYTE(SUBPEL_SEARCH_TYPE);
+
+enum {
+    INTERP_EVAL_LUMA_EVAL_CHROMA = 0,
+    INTERP_SKIP_LUMA_EVAL_CHROMA,
+    INTERP_EVAL_INVALID,
+    INTERP_SKIP_LUMA_SKIP_CHROMA,
+} UENUM1BYTE(INTERP_EVAL_PLANE);
+
+static INLINE InterpFilter av2_unswitchable_filter(InterpFilter filter) {
+    return filter == SWITCHABLE ? EIGHTTAP_REGULAR : filter;
+}
+
+#define LOG_SWITCHABLE_FILTERS 2
+
+#define SWITCHABLE_FILTER_CONTEXTS ((SWITCHABLE_FILTERS + 1) * 4)
+#define INTER_FILTER_COMP_OFFSET (SWITCHABLE_FILTERS + 1)
+#define INTER_FILTER_DIR_OFFSET ((SWITCHABLE_FILTERS + 1) * 2)
+
+typedef struct InterpFilterParams {
+    const int16_t* filter_ptr;
+    uint16_t taps;
+    InterpFilter interp_filter;
+} InterpFilterParams;
 
 DECLARE_ALIGNED(256, static const InterpKernel,
                 av2_bilinear_filters[SUBPEL_SHIFTS]) = {
