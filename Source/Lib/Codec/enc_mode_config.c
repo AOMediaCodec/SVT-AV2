@@ -4177,339 +4177,6 @@ uint8_t svt_aom_set_nic_controls(ModeDecisionContext* ctx, uint8_t nic_level) {
     return nic_scaling_level;
 }
 
-void svt_aom_set_nsq_geom_ctrls(ModeDecisionContext* ctx, uint8_t nsq_geom_level, uint8_t* allow_HVA_HVB,
-                                uint8_t* allow_HV4, uint8_t* min_nsq_bsize) {
-    NsqGeomCtrls  nsq_geom_ctrls_struct = {0};
-    NsqGeomCtrls* nsq_geom_ctrls        = &nsq_geom_ctrls_struct;
-    switch (nsq_geom_level) {
-    case 0:
-        nsq_geom_ctrls->enabled            = 0;
-        nsq_geom_ctrls->min_nsq_block_size = 0;
-        nsq_geom_ctrls->allow_HV4          = 0;
-        nsq_geom_ctrls->allow_HVA_HVB      = 0;
-        break;
-
-    case 1:
-        nsq_geom_ctrls->enabled            = 1;
-        nsq_geom_ctrls->min_nsq_block_size = 0;
-        nsq_geom_ctrls->allow_HV4          = 1;
-        nsq_geom_ctrls->allow_HVA_HVB      = 1;
-        break;
-
-    case 2:
-        nsq_geom_ctrls->enabled            = 1;
-        nsq_geom_ctrls->min_nsq_block_size = 0;
-        nsq_geom_ctrls->allow_HV4          = 1;
-        nsq_geom_ctrls->allow_HVA_HVB      = 0;
-        break;
-    case 3:
-        nsq_geom_ctrls->enabled            = 1;
-        nsq_geom_ctrls->min_nsq_block_size = 8;
-        nsq_geom_ctrls->allow_HV4          = 0;
-        nsq_geom_ctrls->allow_HVA_HVB      = 0;
-        break;
-    case 4:
-        nsq_geom_ctrls->enabled            = 1;
-        nsq_geom_ctrls->min_nsq_block_size = 16;
-        nsq_geom_ctrls->allow_HV4          = 0;
-        nsq_geom_ctrls->allow_HVA_HVB      = 0;
-        break;
-    default:
-        assert(0);
-        break;
-    }
-
-    if (allow_HVA_HVB) {
-        *allow_HVA_HVB = nsq_geom_ctrls->allow_HVA_HVB;
-    }
-    if (allow_HV4) {
-        *allow_HV4 = nsq_geom_ctrls->allow_HV4;
-    }
-    if (min_nsq_bsize) {
-        *min_nsq_bsize = nsq_geom_ctrls->min_nsq_block_size;
-    }
-    if (ctx) {
-        memcpy(&ctx->nsq_geom_ctrls, nsq_geom_ctrls, sizeof(NsqGeomCtrls));
-    }
-}
-
-static void set_nsq_search_ctrls(PictureControlSet* pcs, ModeDecisionContext* ctx, uint8_t nsq_search_level) {
-    bool me_dist_mod;
-    // Whether or not to modulate the nsq_search_level using me-distortion
-    if (pcs->slice_type == I_SLICE) {
-        me_dist_mod = 0;
-    } else {
-        if (pcs->enc_mode <= ENC_MR) {
-            me_dist_mod = 0;
-        } else {
-            me_dist_mod = 1;
-        }
-    }
-    NsqSearchCtrls* nsq_search_ctrls = &ctx->nsq_search_ctrls;
-    if (pcs->mimic_only_tx_4x4) {
-        nsq_search_level = 0;
-    } else if (me_dist_mod && nsq_search_level) {
-        uint32_t dist_64, dist_32, dist_16, dist_8, me_8x8_cost_variance;
-        if (pcs->scs->super_block_size == 64) {
-            dist_64              = pcs->ppcs->me_64x64_distortion[ctx->sb_index];
-            dist_32              = pcs->ppcs->me_32x32_distortion[ctx->sb_index];
-            dist_16              = pcs->ppcs->me_16x16_distortion[ctx->sb_index];
-            dist_8               = pcs->ppcs->me_8x8_distortion[ctx->sb_index];
-            me_8x8_cost_variance = pcs->ppcs->me_8x8_cost_variance[ctx->sb_index];
-        } else {
-            get_sb128_me_data(pcs, ctx, &dist_64, &dist_32, &dist_16, &dist_8, &me_8x8_cost_variance);
-        }
-
-        int error_per_sample = 3;
-        if (dist_8 <= (pcs->scs->super_block_size * pcs->scs->super_block_size * error_per_sample) &&
-            me_8x8_cost_variance <= 10000) {
-            nsq_search_level = MIN(nsq_search_level + 1, 19);
-        }
-    }
-
-    switch (nsq_search_level) {
-    case 0:
-        nsq_search_ctrls->enabled                   = 0;
-        nsq_search_ctrls->sq_weight                 = (uint32_t)~0;
-        nsq_search_ctrls->nsq_split_cost_th         = 0;
-        nsq_search_ctrls->lower_depth_split_cost_th = 0;
-        nsq_search_ctrls->H_vs_V_split_rate_th      = 0;
-        nsq_search_ctrls->non_HV_split_rate_th      = 0;
-        nsq_search_ctrls->rate_th_offset_lte16      = 0;
-        nsq_search_ctrls->component_multiple_th     = 0;
-        nsq_search_ctrls->hv_weight                 = (uint32_t)~0;
-        break;
-
-    case 1:
-        nsq_search_ctrls->enabled                   = 1;
-        nsq_search_ctrls->sq_weight                 = 105;
-        nsq_search_ctrls->nsq_split_cost_th         = 0;
-        nsq_search_ctrls->lower_depth_split_cost_th = 0;
-        nsq_search_ctrls->H_vs_V_split_rate_th      = 0;
-        nsq_search_ctrls->non_HV_split_rate_th      = 0;
-        nsq_search_ctrls->rate_th_offset_lte16      = 0;
-        nsq_search_ctrls->component_multiple_th     = 0;
-        nsq_search_ctrls->hv_weight                 = 115;
-        break;
-
-    case 2:
-        nsq_search_ctrls->enabled                   = 1;
-        nsq_search_ctrls->sq_weight                 = 105;
-        nsq_search_ctrls->nsq_split_cost_th         = 150;
-        nsq_search_ctrls->lower_depth_split_cost_th = 3;
-        nsq_search_ctrls->H_vs_V_split_rate_th      = 0;
-        nsq_search_ctrls->non_HV_split_rate_th      = 0;
-        nsq_search_ctrls->rate_th_offset_lte16      = 10;
-        nsq_search_ctrls->component_multiple_th     = 0;
-        nsq_search_ctrls->hv_weight                 = 115;
-        break;
-
-    case 3:
-        nsq_search_ctrls->enabled                   = 1;
-        nsq_search_ctrls->sq_weight                 = 105;
-        nsq_search_ctrls->nsq_split_cost_th         = 100;
-        nsq_search_ctrls->lower_depth_split_cost_th = 3;
-        nsq_search_ctrls->H_vs_V_split_rate_th      = 0;
-        nsq_search_ctrls->non_HV_split_rate_th      = 0;
-        nsq_search_ctrls->rate_th_offset_lte16      = 10;
-        nsq_search_ctrls->component_multiple_th     = 0;
-        nsq_search_ctrls->hv_weight                 = 115;
-        break;
-
-    case 4:
-        nsq_search_ctrls->enabled                   = 1;
-        nsq_search_ctrls->sq_weight                 = 100;
-        nsq_search_ctrls->nsq_split_cost_th         = 100;
-        nsq_search_ctrls->lower_depth_split_cost_th = 3;
-        nsq_search_ctrls->H_vs_V_split_rate_th      = 0;
-        nsq_search_ctrls->non_HV_split_rate_th      = 0;
-        nsq_search_ctrls->rate_th_offset_lte16      = 10;
-        nsq_search_ctrls->component_multiple_th     = 80;
-        nsq_search_ctrls->hv_weight                 = 115;
-        break;
-
-    case 5:
-        nsq_search_ctrls->enabled                   = 1;
-        nsq_search_ctrls->sq_weight                 = 100;
-        nsq_search_ctrls->nsq_split_cost_th         = 100;
-        nsq_search_ctrls->lower_depth_split_cost_th = 5;
-        nsq_search_ctrls->H_vs_V_split_rate_th      = 0;
-        nsq_search_ctrls->non_HV_split_rate_th      = 0;
-        nsq_search_ctrls->rate_th_offset_lte16      = 10;
-        nsq_search_ctrls->component_multiple_th     = 80;
-        nsq_search_ctrls->hv_weight                 = 110;
-        break;
-    case 6:
-        nsq_search_ctrls->enabled                   = 1;
-        nsq_search_ctrls->sq_weight                 = 100;
-        nsq_search_ctrls->nsq_split_cost_th         = 100;
-        nsq_search_ctrls->lower_depth_split_cost_th = 5;
-        nsq_search_ctrls->H_vs_V_split_rate_th      = 0;
-        nsq_search_ctrls->non_HV_split_rate_th      = 0;
-        nsq_search_ctrls->rate_th_offset_lte16      = 10;
-        nsq_search_ctrls->component_multiple_th     = 80;
-        nsq_search_ctrls->hv_weight                 = 100;
-        break;
-
-    case 7:
-        nsq_search_ctrls->enabled                   = 1;
-        nsq_search_ctrls->sq_weight                 = 95;
-        nsq_search_ctrls->nsq_split_cost_th         = 80;
-        nsq_search_ctrls->lower_depth_split_cost_th = 5;
-        nsq_search_ctrls->H_vs_V_split_rate_th      = 0;
-        nsq_search_ctrls->non_HV_split_rate_th      = 0;
-        nsq_search_ctrls->rate_th_offset_lte16      = 10;
-        nsq_search_ctrls->component_multiple_th     = 80;
-        nsq_search_ctrls->hv_weight                 = 100;
-        break;
-    case 8:
-        nsq_search_ctrls->enabled                   = 1;
-        nsq_search_ctrls->sq_weight                 = 95;
-        nsq_search_ctrls->nsq_split_cost_th         = 80;
-        nsq_search_ctrls->lower_depth_split_cost_th = 5;
-        nsq_search_ctrls->H_vs_V_split_rate_th      = 30;
-        nsq_search_ctrls->non_HV_split_rate_th      = 20;
-        nsq_search_ctrls->rate_th_offset_lte16      = 10;
-        nsq_search_ctrls->component_multiple_th     = 80;
-        nsq_search_ctrls->hv_weight                 = 100;
-        break;
-    case 9:
-        nsq_search_ctrls->enabled                   = 1;
-        nsq_search_ctrls->sq_weight                 = 95;
-        nsq_search_ctrls->nsq_split_cost_th         = 80;
-        nsq_search_ctrls->lower_depth_split_cost_th = 5;
-        nsq_search_ctrls->H_vs_V_split_rate_th      = 40;
-        nsq_search_ctrls->non_HV_split_rate_th      = 30;
-        nsq_search_ctrls->rate_th_offset_lte16      = 10;
-        nsq_search_ctrls->component_multiple_th     = 60;
-        nsq_search_ctrls->hv_weight                 = 100;
-        break;
-    case 10:
-        nsq_search_ctrls->enabled                   = 1;
-        nsq_search_ctrls->sq_weight                 = 95;
-        nsq_search_ctrls->nsq_split_cost_th         = 60;
-        nsq_search_ctrls->lower_depth_split_cost_th = 10;
-        nsq_search_ctrls->H_vs_V_split_rate_th      = 40;
-        nsq_search_ctrls->non_HV_split_rate_th      = 30;
-        nsq_search_ctrls->rate_th_offset_lte16      = 10;
-        nsq_search_ctrls->component_multiple_th     = 60;
-        nsq_search_ctrls->hv_weight                 = 100;
-        break;
-    case 11:
-        nsq_search_ctrls->enabled                   = 1;
-        nsq_search_ctrls->sq_weight                 = 95;
-        nsq_search_ctrls->nsq_split_cost_th         = 60;
-        nsq_search_ctrls->lower_depth_split_cost_th = 10;
-        nsq_search_ctrls->H_vs_V_split_rate_th      = 50;
-        nsq_search_ctrls->non_HV_split_rate_th      = 30;
-        nsq_search_ctrls->rate_th_offset_lte16      = 10;
-        nsq_search_ctrls->component_multiple_th     = 40;
-        nsq_search_ctrls->hv_weight                 = 100;
-        break;
-    case 12:
-        nsq_search_ctrls->enabled                   = 1;
-        nsq_search_ctrls->sq_weight                 = 95;
-        nsq_search_ctrls->nsq_split_cost_th         = 60;
-        nsq_search_ctrls->lower_depth_split_cost_th = 10;
-        nsq_search_ctrls->H_vs_V_split_rate_th      = 50;
-        nsq_search_ctrls->non_HV_split_rate_th      = 30;
-        nsq_search_ctrls->rate_th_offset_lte16      = 10;
-        nsq_search_ctrls->component_multiple_th     = 20;
-        nsq_search_ctrls->hv_weight                 = 100;
-        break;
-    case 13:
-        nsq_search_ctrls->enabled                   = 1;
-        nsq_search_ctrls->sq_weight                 = 95;
-        nsq_search_ctrls->nsq_split_cost_th         = 60;
-        nsq_search_ctrls->lower_depth_split_cost_th = 10;
-        nsq_search_ctrls->H_vs_V_split_rate_th      = 60;
-        nsq_search_ctrls->non_HV_split_rate_th      = 40;
-        nsq_search_ctrls->rate_th_offset_lte16      = 10;
-        nsq_search_ctrls->component_multiple_th     = 20;
-        nsq_search_ctrls->hv_weight                 = 100;
-        break;
-    case 14:
-        nsq_search_ctrls->enabled                   = 1;
-        nsq_search_ctrls->sq_weight                 = 95;
-        nsq_search_ctrls->nsq_split_cost_th         = 50;
-        nsq_search_ctrls->lower_depth_split_cost_th = 10;
-        nsq_search_ctrls->H_vs_V_split_rate_th      = 60;
-        nsq_search_ctrls->non_HV_split_rate_th      = 40;
-        nsq_search_ctrls->rate_th_offset_lte16      = 10;
-        nsq_search_ctrls->component_multiple_th     = 20;
-        nsq_search_ctrls->hv_weight                 = 100;
-        break;
-    case 15:
-        nsq_search_ctrls->enabled                   = 1;
-        nsq_search_ctrls->sq_weight                 = 90;
-        nsq_search_ctrls->nsq_split_cost_th         = 40;
-        nsq_search_ctrls->lower_depth_split_cost_th = 20;
-        nsq_search_ctrls->H_vs_V_split_rate_th      = 60;
-        nsq_search_ctrls->non_HV_split_rate_th      = 50;
-        nsq_search_ctrls->rate_th_offset_lte16      = 10;
-        nsq_search_ctrls->component_multiple_th     = 15;
-        nsq_search_ctrls->hv_weight                 = 75;
-        break;
-    case 16:
-        nsq_search_ctrls->enabled                   = 1;
-        nsq_search_ctrls->sq_weight                 = 90;
-        nsq_search_ctrls->nsq_split_cost_th         = 40;
-        nsq_search_ctrls->lower_depth_split_cost_th = 20;
-        nsq_search_ctrls->H_vs_V_split_rate_th      = 70;
-        nsq_search_ctrls->non_HV_split_rate_th      = 60;
-        nsq_search_ctrls->rate_th_offset_lte16      = 10;
-        nsq_search_ctrls->component_multiple_th     = 15;
-        nsq_search_ctrls->hv_weight                 = 75;
-        break;
-    case 17:
-        nsq_search_ctrls->enabled                   = 1;
-        nsq_search_ctrls->sq_weight                 = 90;
-        nsq_search_ctrls->nsq_split_cost_th         = 40;
-        nsq_search_ctrls->lower_depth_split_cost_th = 20;
-        nsq_search_ctrls->H_vs_V_split_rate_th      = 70;
-        nsq_search_ctrls->non_HV_split_rate_th      = 60;
-        nsq_search_ctrls->rate_th_offset_lte16      = 15;
-        nsq_search_ctrls->component_multiple_th     = 10;
-        nsq_search_ctrls->hv_weight                 = 75;
-        break;
-    case 18:
-        nsq_search_ctrls->enabled                   = 1;
-        nsq_search_ctrls->sq_weight                 = 90;
-        nsq_search_ctrls->nsq_split_cost_th         = 40;
-        nsq_search_ctrls->lower_depth_split_cost_th = 20;
-        nsq_search_ctrls->H_vs_V_split_rate_th      = 80;
-        nsq_search_ctrls->non_HV_split_rate_th      = 70;
-        nsq_search_ctrls->rate_th_offset_lte16      = 15;
-        nsq_search_ctrls->component_multiple_th     = 5;
-        nsq_search_ctrls->hv_weight                 = 75;
-        break;
-    case 19:
-        nsq_search_ctrls->enabled                   = 1;
-        nsq_search_ctrls->sq_weight                 = 90;
-        nsq_search_ctrls->nsq_split_cost_th         = 35;
-        nsq_search_ctrls->lower_depth_split_cost_th = 20;
-        nsq_search_ctrls->H_vs_V_split_rate_th      = 85;
-        nsq_search_ctrls->non_HV_split_rate_th      = 70;
-        nsq_search_ctrls->rate_th_offset_lte16      = 15;
-        nsq_search_ctrls->component_multiple_th     = 5;
-        nsq_search_ctrls->hv_weight                 = 75;
-        break;
-    default:
-        assert(0);
-        break;
-    }
-    uint32_t q_weight, q_weight_denom;
-    svt_aom_get_qp_based_th_scaling_factors(pcs->scs->qp_based_th_scaling_ctrls.nsq_qp_based_th_scaling,
-                                            &q_weight,
-                                            &q_weight_denom,
-                                            pcs->scs->static_config.qp,
-                                            pcs->scs->static_config.encoder_bit_depth);
-    nsq_search_ctrls->component_multiple_th = DIVIDE_AND_ROUND(nsq_search_ctrls->component_multiple_th * q_weight,
-                                                               q_weight_denom);
-    nsq_search_ctrls->nsq_split_cost_th     = DIVIDE_AND_ROUND(nsq_search_ctrls->nsq_split_cost_th * q_weight,
-                                                           q_weight_denom);
-}
-
 void svt_aom_get_intra_mode_levels_default(EncMode enc_mode, bool is_islice, bool is_base, int transition_present,
                                            uint32_t* intra_level_ptr, uint32_t* dist_based_ang_intra_level_ptr) {
     uint32_t intra_level;
@@ -5359,20 +5026,6 @@ static void set_mds0_controls(ModeDecisionContext* ctx, uint8_t mds0_level) {
     }
 }
 
-void set_block_based_depth_refinement_controls(ModeDecisionContext* ctx, uint8_t block_based_depth_refinement_level) {
-    DepthRefinementCtrls* depth_refinement_ctrls = &ctx->depth_refinement_ctrls;
-
-    // Levels 1-9 previously configured additional PD0->PD1 depth-refinement thresholds; since
-    // that refinement (PD0) no longer exists, they are all equivalent to PD0_DEPTH_ADAPTIVE here.
-    if (block_based_depth_refinement_level == 0) {
-        depth_refinement_ctrls->mode = PD0_DEPTH_NO_RESTRICTION;
-    } else if (block_based_depth_refinement_level == 10) {
-        depth_refinement_ctrls->mode = PD0_DEPTH_PRED_PART_ONLY;
-    } else {
-        depth_refinement_ctrls->mode = PD0_DEPTH_ADAPTIVE;
-    }
-}
-
 static void get_max_block_size_default(PictureControlSet* pcs, ModeDecisionContext* ctx) {
     ctx->max_block_size = pcs->scs->super_block_size;
 }
@@ -5423,10 +5076,14 @@ void svt_aom_sig_deriv_enc_dec_common(SequenceControlSet* scs, PictureControlSet
     EncMode    enc_mode = pcs->enc_mode;
     const bool rtc_tune = scs->static_config.rtc;
     const bool allintra = scs->allintra;
-    set_block_based_depth_refinement_controls(ctx, pcs->pic_block_based_depth_refinement_level);
+
+    int part_level = allintra ? get_partition_level_allintra(enc_mode)
+        : rtc_tune ? get_partition_level_rtc(enc_mode)
+        : get_partition_level_default(enc_mode);
+    set_partition_ctrls(&ctx->part_ctrls, part_level);
 
     // pic_pred_depth_only shouldn't be changed after this point
-    ctx->pred_depth_only = ctx->pic_pred_depth_only = (ctx->depth_refinement_ctrls.mode == PD0_DEPTH_PRED_PART_ONLY);
+    ctx->pred_depth_only = ctx->pic_pred_depth_only = 0;
 
     B64Geom* b64_geom                             = &pcs->ppcs->b64_geom[ctx->sb_index];
     ctx->depth_removal_ctrls.disallow_below_64x64 = 0;
@@ -5462,39 +5119,96 @@ void svt_aom_sig_deriv_enc_dec_common(SequenceControlSet* scs, PictureControlSet
                    : get_max_block_size_default(pcs, ctx);
     set_depth_removal_level_controls(pcs, ctx, pcs->pic_depth_removal_level);
 
-#if NSQ_FOR_COMP_SB
-    uint8_t nsq_geom_lvl = (pcs->ppcs->sb_geom[ctx->sb_index].height == scs->super_block_size &&
-                            pcs->ppcs->sb_geom[ctx->sb_index].width == scs->super_block_size)
-        ? pcs->nsq_geom_level
-        : 0;
-    svt_aom_set_nsq_geom_ctrls(ctx, nsq_geom_lvl, NULL, NULL, NULL);
-#else
-    svt_aom_set_nsq_geom_ctrls(ctx, pcs->nsq_geom_level, NULL, NULL, NULL);
-#endif
-
     if (scs->static_config.max_tx_size == 32) {
         // Ensure we allow at least 32x32 transforms
         ctx->depth_removal_ctrls.disallow_below_64x64 = false;
     }
 }
 
-static void set_depth_early_exit_ctrls(ModeDecisionContext* ctx, uint8_t early_exit_level) {
-    DepthEarlyExitCtrls* ctrls = &ctx->depth_early_exit_ctrls;
+int get_partition_level_default(EncMode enc_mode) {
+    int part_level = 0;
+    if (enc_mode <= ENC_MR) {
+        part_level = 1;
+    } else if (enc_mode <= ENC_M1) {
+        part_level = 2;
+    } else if (enc_mode <= ENC_M5) {
+        part_level = 3;
+    } else {
+        part_level = 0;
+    }
+    return part_level;
+}
 
-    switch (early_exit_level) {
+int get_partition_level_rtc(EncMode enc_mode) {
+    int part_level = 0;
+    if (enc_mode <= ENC_MR) {
+        part_level = 1;
+    } else if (enc_mode <= ENC_M1) {
+        part_level = 2;
+    } else if (enc_mode <= ENC_M5) {
+        part_level = 3;
+    } else {
+        part_level = 0;
+    }
+    return part_level;
+}
+
+int get_partition_level_allintra(EncMode enc_mode) {
+    int part_level = 0;
+    if (enc_mode <= ENC_MR) {
+        part_level = 1;
+    } else if (enc_mode <= ENC_M1) {
+        part_level = 2;
+    } else if (enc_mode <= ENC_M5) {
+        part_level = 3;
+    } else {
+        part_level = 0;
+    }
+    return part_level;
+}
+
+void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
+    switch (partition_level) {
     case 0:
-        ctrls->split_cost_th = 0;
-        ctrls->early_exit_th = 0;
+        ctrls->use_sq_only = 1;
+        ctrls->enable_3way_parts = 0;
+        ctrls->enable_4way_parts = 0;
+        ctrls->min_size = 8;
+        ctrls->current_depth_split_cost_th = 50;
+        ctrls->current_depth_early_exit_th = 0;
+        ctrls->parent_depth_split_cost_th = 50;
+        ctrls->parent_depth_early_exit_th = 0;
         break;
     case 1:
-        ctrls->split_cost_th = 50;
-        ctrls->early_exit_th = 0;
+        ctrls->use_sq_only = 0;
+        ctrls->enable_3way_parts = 1;
+        ctrls->enable_4way_parts = 0;
+        ctrls->min_size = 8;
+        ctrls->current_depth_split_cost_th = 50;
+        ctrls->current_depth_early_exit_th = 0;
+        ctrls->parent_depth_split_cost_th = 50;
+        ctrls->parent_depth_early_exit_th = 0;
         break;
     case 2:
-        ctrls->split_cost_th = 50;
-        ctrls->early_exit_th = 900;
+        ctrls->use_sq_only = 0;
+        ctrls->enable_3way_parts = 0;
+        ctrls->enable_4way_parts = 0;
+        ctrls->min_size = 8;
+        ctrls->current_depth_split_cost_th = 50;
+        ctrls->current_depth_early_exit_th = 0;
+        ctrls->parent_depth_split_cost_th = 50;
+        ctrls->parent_depth_early_exit_th = 0;
         break;
-
+    case 3:
+        ctrls->use_sq_only = 0;
+        ctrls->enable_3way_parts = 0;
+        ctrls->enable_4way_parts = 0;
+        ctrls->min_size = 8;
+        ctrls->current_depth_split_cost_th = 50;
+        ctrls->current_depth_early_exit_th = 900;
+        ctrls->parent_depth_split_cost_th = 50;
+        ctrls->parent_depth_early_exit_th = 900;
+        break;
     default:
         assert(0);
         break;
@@ -5510,7 +5224,6 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
     uint8_t                  l0_was_skip = 0, l1_was_skip = 0;
     uint8_t                  ref_skip_perc = pcs->ref_skip_percentage;
 
-    set_nsq_search_ctrls(pcs, ctx, pcs->nsq_search_level);
     svt_aom_set_nic_controls(ctx, pcs->nic_level);
     set_cand_reduction_ctrls(pcs,
                              ctx,
@@ -5531,8 +5244,6 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
     svt_aom_set_chroma_controls(ctx, pcs->chroma_level);
 
     set_cfl_ctrls(ctx, pcs->cfl_level);
-    // Update nsq settings based on the sb_class
-    ctx->md_disallow_nsq_search          = !ctx->nsq_geom_ctrls.enabled || !ctx->nsq_search_ctrls.enabled;
     ctx->global_mv_injection             = ppcs->gm_ctrls.enabled;
     ctx->new_nearest_injection           = 1;
     ctx->new_nearest_near_comb_injection = pcs->new_nearest_near_comb_injection;
@@ -5551,16 +5262,7 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
         ctx->blk_skip_decision = false;
     }
 
-    uint8_t rdoq_level = pcs->rdoq_level;
-
-    set_rdoq_controls(ctx, rdoq_level);
-    uint8_t depth_early_exit_lvl = 0;
-    if (enc_mode <= ENC_M6) {
-        depth_early_exit_lvl = 1;
-    } else {
-        depth_early_exit_lvl = 2;
-    }
-    set_depth_early_exit_ctrls(ctx, depth_early_exit_lvl);
+    set_rdoq_controls(ctx, pcs->rdoq_level);
     set_inter_intra_ctrls(ctx, pcs->inter_intra_level);
     set_txs_controls(pcs, ctx, pcs->txs_level);
     // Set md_allow_intrabc @ MD
@@ -5625,7 +5327,6 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
     uint8_t                  ref_skip_perc = pcs->ref_skip_percentage;
     const bool               flat_rtc      = pcs->scs->use_flat_ipp;
 
-    set_nsq_search_ctrls(pcs, ctx, pcs->nsq_search_level);
     svt_aom_set_nic_controls(ctx, pcs->nic_level);
     set_cand_reduction_ctrls(pcs,
                              ctx,
@@ -5646,8 +5347,6 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
     svt_aom_set_chroma_controls(ctx, pcs->chroma_level);
 
     set_cfl_ctrls(ctx, pcs->cfl_level);
-    // Update nsq settings based on the sb_class
-    ctx->md_disallow_nsq_search          = !ctx->nsq_geom_ctrls.enabled || !ctx->nsq_search_ctrls.enabled;
     ctx->global_mv_injection             = ppcs->gm_ctrls.enabled;
     ctx->new_nearest_injection           = 1;
     ctx->new_nearest_near_comb_injection = pcs->new_nearest_near_comb_injection;
@@ -5666,16 +5365,7 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
         ctx->blk_skip_decision = false;
     }
 
-    uint8_t rdoq_level = pcs->rdoq_level;
-
-    set_rdoq_controls(ctx, rdoq_level);
-    uint8_t depth_early_exit_lvl = 0;
-    if (enc_mode <= ENC_M6) {
-        depth_early_exit_lvl = 1;
-    } else {
-        depth_early_exit_lvl = 2;
-    }
-    set_depth_early_exit_ctrls(ctx, depth_early_exit_lvl);
+    set_rdoq_controls(ctx, pcs->rdoq_level);
     set_inter_intra_ctrls(ctx, pcs->inter_intra_level);
     set_txs_controls(pcs, ctx, pcs->txs_level);
     // Set md_allow_intrabc @ MD
@@ -5740,7 +5430,6 @@ void svt_aom_sig_deriv_enc_dec_allintra(PictureControlSet* pcs, ModeDecisionCont
     uint8_t        l0_was_skip = 0, l1_was_skip = 0;
     uint8_t        ref_skip_perc = pcs->ref_skip_percentage;
 
-    set_nsq_search_ctrls(pcs, ctx, pcs->nsq_search_level);
     svt_aom_set_nic_controls(ctx, pcs->nic_level);
     set_cand_reduction_ctrls(pcs,
                              ctx,
@@ -5761,8 +5450,6 @@ void svt_aom_sig_deriv_enc_dec_allintra(PictureControlSet* pcs, ModeDecisionCont
     svt_aom_set_chroma_controls(ctx, pcs->chroma_level);
 
     set_cfl_ctrls(ctx, pcs->cfl_level);
-    // Update nsq settings based on the sb_class
-    ctx->md_disallow_nsq_search = !ctx->nsq_geom_ctrls.enabled || !ctx->nsq_search_ctrls.enabled;
 
     ctx->global_mv_injection             = 0;
     ctx->new_nearest_injection           = 0;
@@ -5780,17 +5467,7 @@ void svt_aom_sig_deriv_enc_dec_allintra(PictureControlSet* pcs, ModeDecisionCont
         ctx->blk_skip_decision = false;
     }
 
-    uint8_t rdoq_level = pcs->rdoq_level;
-
-    set_rdoq_controls(ctx, rdoq_level);
-    uint8_t depth_early_exit_lvl = 0;
-    if (enc_mode <= ENC_M7) {
-        depth_early_exit_lvl = 1;
-    } else {
-        depth_early_exit_lvl = 2;
-    }
-
-    set_depth_early_exit_ctrls(ctx, depth_early_exit_lvl);
+    set_rdoq_controls(ctx, pcs->rdoq_level);
     set_inter_intra_ctrls(ctx, 0);
     set_txs_controls(pcs, ctx, pcs->txs_level);
     // Set md_allow_intrabc @ MD
@@ -5895,203 +5572,6 @@ bool svt_aom_get_disallow_8x8_rtc(EncMode enc_mode, const uint16_t aligned_width
 
 bool svt_aom_get_disallow_8x8_allintra() {
     return false;
-}
-
-uint8_t svt_aom_get_nsq_geom_level_default(EncMode enc_mode, InputCoeffLvl coeff_lvl) {
-    uint8_t nsq_geom_level;
-    if (enc_mode <= ENC_M1) {
-        if (coeff_lvl == HIGH_LVL) {
-            nsq_geom_level = 2;
-        } else { // regular or low
-            nsq_geom_level = 1;
-        }
-    } else if (enc_mode <= ENC_M5) {
-        if (coeff_lvl == HIGH_LVL) {
-            nsq_geom_level = 3;
-        } else { // regular or low
-            nsq_geom_level = 2;
-        }
-    } else {
-        nsq_geom_level = 3;
-    }
-#if FORCE_NSQ_GEOM_LVL // nsq geom default
-    nsq_geom_level = SET_NSQ_GEOM_LVL;
-#endif
-
-    return nsq_geom_level;
-}
-
-uint8_t svt_aom_get_nsq_geom_level_rtc(EncMode enc_mode) {
-    uint8_t nsq_geom_level;
-    if (enc_mode <= ENC_M11) {
-        nsq_geom_level = 3;
-    } else {
-        nsq_geom_level = 4;
-    }
-
-#if FORCE_NSQ_GEOM_LVL // nsq geom rtc
-    nsq_geom_level = SET_NSQ_GEOM_LVL;
-#endif
-    return nsq_geom_level;
-}
-
-uint8_t svt_aom_get_nsq_geom_level_allintra(EncMode enc_mode) {
-    uint8_t nsq_geom_level;
-    if (enc_mode <= ENC_M3) {
-        nsq_geom_level = 2;
-    } else if (enc_mode <= ENC_M5) {
-        nsq_geom_level = 3;
-    } else {
-        nsq_geom_level = 0;
-    }
-#if FORCE_NSQ_GEOM_LVL // nsq geom allintra
-    nsq_geom_level = SET_NSQ_GEOM_LVL;
-#endif
-    return nsq_geom_level;
-}
-
-uint8_t svt_aom_get_nsq_search_level_default(PictureControlSet* pcs, EncMode enc_mode, InputCoeffLvl coeff_lvl) {
-    int nsq_search_level;
-
-    if (enc_mode <= ENC_M1) {
-        const uint8_t is_base = pcs->ppcs->temporal_layer_index == 0;
-        nsq_search_level      = is_base ? 2 : 3;
-    } else if (enc_mode <= ENC_M2) {
-        nsq_search_level = 7;
-    } else if (enc_mode <= ENC_M3) {
-        nsq_search_level = 9;
-    } else if (enc_mode <= ENC_M4) {
-        nsq_search_level = 12;
-    } else if (enc_mode <= ENC_M6) {
-        nsq_search_level = 15;
-    } else if (enc_mode <= ENC_M7) {
-        nsq_search_level = 18;
-    } else {
-        nsq_search_level = 19;
-    }
-#if FORCE_NSQ_SEARCH_LVL // nsq search lvl default
-    return SET_NSQ_SEARCH_LVL;
-#endif
-
-    // If NSQ search is off, don't apply offsets
-    if (nsq_search_level == 0) {
-        return nsq_search_level;
-    }
-
-#define NSQ_MODULATION_MIN_LEVEL 8
-    if (nsq_search_level > NSQ_MODULATION_MIN_LEVEL) {
-        if (pcs->ppcs->r0_gen) {
-            double r0_tab[MAX_TEMPORAL_LAYERS] = {0.10, 0.15, 0.20, 0.25, 0.25, 0.25};
-            double r0_th                       = pcs->slice_type == I_SLICE ? 0.05 : r0_tab[pcs->temporal_layer_index];
-            if (pcs->ppcs->r0 < r0_th) {
-                nsq_search_level = MIN(nsq_search_level, MAX(NSQ_MODULATION_MIN_LEVEL, MAX(nsq_search_level - 4, 1)));
-            }
-        }
-    }
-
-    if (nsq_search_level > NSQ_MODULATION_MIN_LEVEL) {
-        if (pcs->ppcs->sc_class3) {
-            nsq_search_level = MIN(nsq_search_level, MAX(NSQ_MODULATION_MIN_LEVEL, MAX(nsq_search_level - 2, 1)));
-        }
-    }
-
-    // offset level based on coeff_lvl
-    if (coeff_lvl == HIGH_LVL) {
-        nsq_search_level = nsq_search_level + 2 > 19 ? 0 : nsq_search_level + 2;
-    } else if (coeff_lvl == VLOW_LVL || coeff_lvl == LOW_LVL) {
-        nsq_search_level = MAX(nsq_search_level - 3, 1);
-    }
-
-    // If NSQ search is off, don't apply q-index offsets
-    if (nsq_search_level == 0) {
-        return nsq_search_level;
-    }
-
-    return nsq_search_level;
-}
-
-uint8_t svt_aom_get_nsq_search_level_rtc(PictureControlSet* pcs, EncMode enc_mode, InputCoeffLvl coeff_lvl) {
-    int nsq_search_level;
-
-    if (enc_mode <= ENC_M0) {
-        const uint8_t is_base = pcs->ppcs->temporal_layer_index == 0;
-        nsq_search_level      = is_base ? 2 : 3;
-    } else if (enc_mode <= ENC_M2) {
-        nsq_search_level = 7;
-    } else if (enc_mode <= ENC_M3) {
-        nsq_search_level = 9;
-    } else if (enc_mode <= ENC_M4) {
-        nsq_search_level = 12;
-    } else if (enc_mode <= ENC_M6) {
-        nsq_search_level = 15;
-    } else {
-        nsq_search_level = 19;
-    }
-#if FORCE_NSQ_SEARCH_LVL // nsq search lvl rtc
-    return SET_NSQ_SEARCH_LVL;
-#endif
-
-    // If NSQ search is off, don't apply offsets
-    if (nsq_search_level == 0) {
-        return nsq_search_level;
-    }
-
-#define NSQ_MODULATION_MIN_LEVEL 8
-    if (nsq_search_level > NSQ_MODULATION_MIN_LEVEL) {
-        if (pcs->ppcs->r0_gen) {
-            double r0_tab[MAX_TEMPORAL_LAYERS] = {0.10, 0.15, 0.20, 0.25, 0.25, 0.25};
-            double r0_th                       = pcs->slice_type == I_SLICE ? 0.05 : r0_tab[pcs->temporal_layer_index];
-            if (pcs->ppcs->r0 < r0_th) {
-                nsq_search_level = MIN(nsq_search_level, MAX(NSQ_MODULATION_MIN_LEVEL, MAX(nsq_search_level - 4, 1)));
-            }
-        }
-    }
-
-    if (nsq_search_level > NSQ_MODULATION_MIN_LEVEL) {
-        if (pcs->ppcs->sc_class3) {
-            nsq_search_level = MIN(nsq_search_level, MAX(NSQ_MODULATION_MIN_LEVEL, MAX(nsq_search_level - 2, 1)));
-        }
-    }
-
-    // offset level based on coeff_lvl
-    if (coeff_lvl == HIGH_LVL) {
-        nsq_search_level = nsq_search_level + 2 > 19 ? 0 : nsq_search_level + 2;
-    } else if (coeff_lvl == VLOW_LVL || coeff_lvl == LOW_LVL) {
-        nsq_search_level = MAX(nsq_search_level - 3, 1);
-    }
-
-    // If NSQ search is off, don't apply q-index offsets
-    if (nsq_search_level == 0) {
-        return nsq_search_level;
-    }
-    return nsq_search_level;
-}
-
-uint8_t svt_aom_get_nsq_search_level_allintra(EncMode enc_mode) {
-    int nsq_search_level;
-
-    if (enc_mode <= ENC_M0) {
-        nsq_search_level = 3;
-    } else if (enc_mode <= ENC_M1) {
-        nsq_search_level = 10;
-    } else if (enc_mode <= ENC_M2) {
-        nsq_search_level = 14;
-    } else if (enc_mode <= ENC_M3) {
-        nsq_search_level = 16;
-    } else if (enc_mode <= ENC_M4) {
-        nsq_search_level = 17;
-    } else {
-        nsq_search_level = 0;
-    }
-#if FORCE_NSQ_SEARCH_LVL // nsq search lvl allintra
-    return SET_NSQ_SEARCH_LVL;
-#endif
-
-    // If NSQ search is off, don't apply offsets
-    if (nsq_search_level == 0) {
-        return nsq_search_level;
-    }
-    return nsq_search_level;
 }
 
 /*
@@ -6621,10 +6101,6 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
         pcs->spatial_sse_full_loop_level = 3;
     }
 
-    //set the nsq_level
-    pcs->nsq_geom_level   = svt_aom_get_nsq_geom_level_default(enc_mode, pcs->coeff_lvl);
-    pcs->nsq_search_level = svt_aom_get_nsq_search_level_default(pcs, enc_mode, pcs->coeff_lvl);
-
     // Set the level for inter-intra level
     if (!is_islice && scs->seq_header.enable_interintra_compound) {
         pcs->inter_intra_level = svt_aom_get_inter_intra_level(enc_mode, transition_present);
@@ -6771,59 +6247,6 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
             }
         }
     }
-    if (sc_class1) {
-        if (enc_mode <= ENC_M5) {
-            pcs->pic_block_based_depth_refinement_level = 0;
-        } else if (enc_mode <= ENC_M6) {
-            pcs->pic_block_based_depth_refinement_level = 2;
-        } else if (enc_mode <= ENC_M9) {
-            pcs->pic_block_based_depth_refinement_level = 6;
-        } else {
-            pcs->pic_block_based_depth_refinement_level = 8;
-        }
-    } else {
-        if (enc_mode <= ENC_M1) {
-            pcs->pic_block_based_depth_refinement_level = 0;
-        } else if (enc_mode <= ENC_M3) {
-            if (pcs->coeff_lvl == VLOW_LVL || pcs->coeff_lvl == LOW_LVL) {
-                pcs->pic_block_based_depth_refinement_level = 2;
-            } else {
-                pcs->pic_block_based_depth_refinement_level = 3;
-            }
-        } else if (enc_mode <= ENC_M6) {
-            if (pcs->coeff_lvl == VLOW_LVL || pcs->coeff_lvl == LOW_LVL) {
-                pcs->pic_block_based_depth_refinement_level = 5;
-            } else if (pcs->coeff_lvl == HIGH_LVL) {
-                pcs->pic_block_based_depth_refinement_level = 7;
-            } else {
-                pcs->pic_block_based_depth_refinement_level = 6;
-            }
-        } else if (enc_mode <= ENC_M7) {
-            if (pcs->coeff_lvl == VLOW_LVL || pcs->coeff_lvl == LOW_LVL) {
-                pcs->pic_block_based_depth_refinement_level = 6;
-            } else if (pcs->coeff_lvl == HIGH_LVL) {
-                pcs->pic_block_based_depth_refinement_level = 10;
-            } else {
-                pcs->pic_block_based_depth_refinement_level = 8;
-            }
-        } else {
-            pcs->pic_block_based_depth_refinement_level = 10;
-        }
-    }
-
-    // r0-modulation
-    if (enc_mode <= ENC_M9) {
-        if (pcs->pic_block_based_depth_refinement_level && pcs->ppcs->r0_gen) {
-            double r0_tab[MAX_TEMPORAL_LAYERS] = {0.20, 0.30, 0.40, 0.50, 0.50, 0.50};
-            double r0_th                       = pcs->slice_type == I_SLICE ? 0.05 : r0_tab[pcs->temporal_layer_index];
-            if (pcs->ppcs->r0 < r0_th) {
-                pcs->pic_block_based_depth_refinement_level = MIN(pcs->pic_block_based_depth_refinement_level - 1, 8);
-            }
-        }
-    }
-#if USE_FIXED_PART
-    pcs->pic_block_based_depth_refinement_level = 10; // pred depth only
-#endif
 
     uint8_t dlf_level = 0;
     if (pcs->scs->static_config.enable_dlf_flag && frm_hdr->allow_intrabc == 0) {
@@ -7084,10 +6507,6 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
         pcs->spatial_sse_full_loop_level = 3;
     }
 
-    //set the nsq_level
-    pcs->nsq_geom_level   = svt_aom_get_nsq_geom_level_rtc(enc_mode);
-    pcs->nsq_search_level = svt_aom_get_nsq_search_level_rtc(pcs, enc_mode, pcs->coeff_lvl);
-
     // Set the level for inter-intra level
     if (!is_islice && scs->seq_header.enable_interintra_compound) {
         pcs->inter_intra_level = svt_aom_get_inter_intra_level(enc_mode, transition_present);
@@ -7165,60 +6584,6 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
             pcs->pic_depth_removal_level = 5;
         }
     }
-    if (sc_class1) {
-        if (enc_mode <= ENC_M5) {
-            pcs->pic_block_based_depth_refinement_level = 0;
-        } else if (enc_mode <= ENC_M6) {
-            pcs->pic_block_based_depth_refinement_level = 2;
-        } else if (enc_mode <= ENC_M9) {
-            pcs->pic_block_based_depth_refinement_level = 6;
-        } else if (enc_mode <= ENC_M10) {
-            pcs->pic_block_based_depth_refinement_level = 8;
-        } else {
-            pcs->pic_block_based_depth_refinement_level = 10;
-        }
-    } else {
-        if (enc_mode <= ENC_M0) {
-            pcs->pic_block_based_depth_refinement_level = 0;
-        } else if (enc_mode <= ENC_M3) {
-            if (pcs->coeff_lvl == VLOW_LVL || pcs->coeff_lvl == LOW_LVL) {
-                pcs->pic_block_based_depth_refinement_level = 2;
-            } else {
-                pcs->pic_block_based_depth_refinement_level = 3;
-            }
-        } else if (enc_mode <= ENC_M6) {
-            if (pcs->coeff_lvl == VLOW_LVL || pcs->coeff_lvl == LOW_LVL) {
-                pcs->pic_block_based_depth_refinement_level = 5;
-            } else if (pcs->coeff_lvl == HIGH_LVL) {
-                pcs->pic_block_based_depth_refinement_level = 7;
-            } else {
-                pcs->pic_block_based_depth_refinement_level = 6;
-            }
-        } else if (enc_mode <= ENC_M7) {
-            if (pcs->coeff_lvl == VLOW_LVL || pcs->coeff_lvl == LOW_LVL) {
-                pcs->pic_block_based_depth_refinement_level = 6;
-            } else if (pcs->coeff_lvl == HIGH_LVL) {
-                pcs->pic_block_based_depth_refinement_level = 10;
-            } else {
-                pcs->pic_block_based_depth_refinement_level = 8;
-            }
-        } else {
-            pcs->pic_block_based_depth_refinement_level = 10;
-        }
-    }
-    // r0-modulation
-    if (enc_mode <= ENC_M9) {
-        if (pcs->pic_block_based_depth_refinement_level && pcs->ppcs->r0_gen) {
-            double r0_tab[MAX_TEMPORAL_LAYERS] = {0.20, 0.30, 0.40, 0.50, 0.50, 0.50};
-            double r0_th                       = pcs->slice_type == I_SLICE ? 0.05 : r0_tab[pcs->temporal_layer_index];
-            if (pcs->ppcs->r0 < r0_th) {
-                pcs->pic_block_based_depth_refinement_level = pcs->pic_block_based_depth_refinement_level - 1;
-            }
-        }
-    }
-#if USE_FIXED_PART
-    pcs->pic_block_based_depth_refinement_level = 10; // pred depth only
-#endif
 
     uint8_t dlf_level = 0;
     if (pcs->scs->static_config.enable_dlf_flag && frm_hdr->allow_intrabc == 0) {
@@ -7345,10 +6710,6 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
     // Set the level the spatial sse @ full-loop
     pcs->spatial_sse_full_loop_level = 3;
 
-    //set the nsq_level
-    pcs->nsq_geom_level   = svt_aom_get_nsq_geom_level_allintra(enc_mode);
-    pcs->nsq_search_level = svt_aom_get_nsq_search_level_allintra(enc_mode);
-
     //set the txs level
     if (enc_mode <= ENC_M3) {
         pcs->txs_level = 2;
@@ -7393,31 +6754,6 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
 
     pcs->pic_depth_removal_level = 0;
 
-    // Set the depth refinement level
-    if (sc_class1) {
-        if (enc_mode <= ENC_M1) {
-            pcs->pic_block_based_depth_refinement_level = 1;
-        } else if (enc_mode <= ENC_M3) {
-            pcs->pic_block_based_depth_refinement_level = 5;
-        } else if (enc_mode <= ENC_M4) {
-            pcs->pic_block_based_depth_refinement_level = 6;
-        } else if (enc_mode <= ENC_M5) {
-            pcs->pic_block_based_depth_refinement_level = 9;
-        } else {
-            pcs->pic_block_based_depth_refinement_level = 10;
-        }
-    } else {
-        if (enc_mode <= ENC_M4) {
-            pcs->pic_block_based_depth_refinement_level = 6;
-        } else if (enc_mode <= ENC_M5) {
-            pcs->pic_block_based_depth_refinement_level = 9;
-        } else {
-            pcs->pic_block_based_depth_refinement_level = 10;
-        }
-    }
-#if USE_FIXED_PART
-    pcs->pic_block_based_depth_refinement_level = 10; // pred depth only
-#endif
     // Set the dlf level
     uint8_t dlf_level = 0;
     if (pcs->scs->static_config.enable_dlf_flag && frm_hdr->allow_intrabc == 0) {

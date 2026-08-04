@@ -597,6 +597,13 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     p->enable_ccso               = scs->seq_header.enable_ccso;
     p->ccso_unit_matches_sb_size = 0; // Set to use default unit size
 #endif
+    int part_level = scs->allintra ? get_partition_level_allintra(scs->static_config.enc_mode)
+        : scs->static_config.rtc ? get_partition_level_rtc(scs->static_config.enc_mode) :
+        get_partition_level_default(scs->static_config.enc_mode);
+    PartitionCtrls part_ctrls = { 0 };
+    set_partition_ctrls(&part_ctrls, part_level);
+    p->enable_ext_partitions = part_ctrls.enable_3way_parts ? 1 : 0;
+    p->enable_uneven_4way_partitions = part_ctrls.enable_4way_parts ? 1 : 0;
 }
 
 void av2_set_seq_tile_info(SequenceHeader* seq_params, int frame_width, int frame_height);

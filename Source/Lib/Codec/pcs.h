@@ -312,8 +312,6 @@ typedef struct PictureControlSet {
     uint8_t disallow_8x8_all_frames;
     uint8_t wm_level; // warped motion level
     uint8_t cand_reduction_level;
-    uint8_t nsq_geom_level;
-    uint8_t nsq_search_level;
     uint8_t txt_level;
     uint8_t tx_shortcut_level;
     uint8_t interpolation_search_level;
@@ -338,8 +336,6 @@ typedef struct PictureControlSet {
     uint8_t pic_disallow_4x4; // disallow 4x4 at pic level
     // depth_removal_level signal at the picture level
     uint8_t pic_depth_removal_level;
-    // block_based_depth_refinement_level signal set at the picture level
-    uint8_t          pic_block_based_depth_refinement_level;
     bool             pic_bypass_encdec;
     EncMode          enc_mode;
     InputCoeffLvl    coeff_lvl;
