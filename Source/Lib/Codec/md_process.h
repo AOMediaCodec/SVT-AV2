@@ -596,9 +596,10 @@ typedef struct PC_TREE {
     BLOCK_SIZE     bsize; // should be written once when struct is initialized, then never overwritten
     PARTITION_TYPE partition; // AV2 partition type chosen for this node (NONE/HORZ/VERT/SPLIT/...)
 
-    RD_STATS   rdc;
-    BlkStruct* blk_data; // valid only when partition == PARTITION_NONE
-    struct PC_TREE* split[ALL_PARTITION_TYPES][4]; // allocated on the fly (see svt_aom_alloc_pc_tree_node); NULL until needed
+    RD_STATS        rdc;
+    BlkStruct*      blk_data; // valid only when partition == PARTITION_NONE
+    struct PC_TREE* split[ALL_PARTITION_TYPES]
+                         [4]; // allocated on the fly (see svt_aom_alloc_pc_tree_node); NULL until needed
     int             index; // should be written once when struct is initialized, then never overwritten
     struct PC_TREE* parent; // this_pc_tree->parent->split[this_pc_tree->index] == this_pc_tree
     // Recursion depth of this node in the partition search (root == 0, incremented by 1 per
@@ -618,10 +619,9 @@ typedef struct PC_TREE {
     // bsize_base for narrow partitions whose chroma is shared with a sibling luma block. Consumed by
     // svt_aom_encode_sb when building the final AV2 PARTITION_TREE (ptree->region_type /
     // ptree->chroma_ref_info).
-    REGION_TYPE      region_type;
-    CHROMA_REF_INFO  chroma_ref_info;
+    REGION_TYPE     region_type;
+    CHROMA_REF_INFO chroma_ref_info;
 } PC_TREE;
-
 
 typedef struct ModeDecisionContext {
     Dctor dctor;
@@ -698,7 +698,7 @@ typedef struct ModeDecisionContext {
     uint32_t  round_origin_x;
     uint32_t  round_origin_y;
     bool      has_uv;
-    Part      shape; // TODO: Remove, deprecated for AV2
+    Part             shape; // TODO: Remove, deprecated for AV2
     uint8_t   hbd_md;
     uint8_t   encoder_bit_depth;
     uint16_t qp_index;
@@ -817,7 +817,7 @@ typedef struct ModeDecisionContext {
     TxsControls         txs_ctrls;
     TxtControls         txt_ctrls;
     CandReductionCtrls  cand_reduction_ctrls;
-    PartitionCtrls      part_ctrls;
+    PartitionCtrls         part_ctrls;
     RdoqCtrls           rdoq_ctrls;
     uint8_t             disallow_8x8;
     uint8_t             disallow_4x4;
@@ -948,7 +948,7 @@ void svt_aom_free_blk_struct(BlkStruct** blk_ptr_ptr);
 // is responsible for linking the returned node into parent->split[index] (or ctx->pc_tree for
 // the root).
 PC_TREE* svt_aom_alloc_pc_tree_node(const AV2_COMMON* const cm, PC_TREE* parent, int index, BLOCK_SIZE bsize,
-                                   int mi_row, int mi_col);
+                                    int mi_row, int mi_col);
 // Free the BlkStruct(s) allocated on the fly during MD (stored in pc_tree->block_data) along
 // with the pc_tree nodes themselves, recursively. ctx->pc_tree is set to NULL. Safe to call if
 // ctx->pc_tree is already NULL.

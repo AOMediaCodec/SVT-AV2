@@ -5061,8 +5061,8 @@ void svt_aom_sig_deriv_enc_dec_common(SequenceControlSet* scs, PictureControlSet
     const bool allintra = scs->allintra;
 
     int part_level = allintra ? get_partition_level_allintra(enc_mode)
-        : rtc_tune ? get_partition_level_rtc(enc_mode)
-        : get_partition_level_default(enc_mode);
+        : rtc_tune            ? get_partition_level_rtc(enc_mode)
+                              : get_partition_level_default(enc_mode);
     set_partition_ctrls(&ctx->part_ctrls, part_level);
 
     // pic_pred_depth_only shouldn't be changed after this point
@@ -5153,48 +5153,48 @@ int get_partition_level_allintra(EncMode enc_mode) {
 void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
     switch (partition_level) {
     case 0:
-        ctrls->use_sq_only = 1;
-        ctrls->enable_3way_parts = 0;
-        ctrls->enable_4way_parts = 0;
-        ctrls->min_size = 8;
+        ctrls->use_sq_only                 = 1;
+        ctrls->enable_3way_parts           = 0;
+        ctrls->enable_4way_parts           = 0;
+        ctrls->min_size                    = 8;
         ctrls->current_depth_split_cost_th = 50;
         ctrls->current_depth_early_exit_th = 0;
-        ctrls->parent_depth_split_cost_th = 50;
-        ctrls->parent_depth_early_exit_th = 0;
-        ctrls->H_vs_V_split_rate_th = 0;
+        ctrls->parent_depth_split_cost_th  = 50;
+        ctrls->parent_depth_early_exit_th  = 0;
+        ctrls->H_vs_V_split_rate_th        = 0;
         break;
     case 1:
-        ctrls->use_sq_only = 0;
-        ctrls->enable_3way_parts = 1;
-        ctrls->enable_4way_parts = 0;
-        ctrls->min_size = 8;
+        ctrls->use_sq_only                 = 0;
+        ctrls->enable_3way_parts           = 1;
+        ctrls->enable_4way_parts           = 0;
+        ctrls->min_size                    = 8;
         ctrls->current_depth_split_cost_th = 50;
         ctrls->current_depth_early_exit_th = 0;
-        ctrls->parent_depth_split_cost_th = 50;
-        ctrls->parent_depth_early_exit_th = 0;
-        ctrls->H_vs_V_split_rate_th = 0;
+        ctrls->parent_depth_split_cost_th  = 50;
+        ctrls->parent_depth_early_exit_th  = 0;
+        ctrls->H_vs_V_split_rate_th        = 0;
         break;
     case 2:
-        ctrls->use_sq_only = 0;
-        ctrls->enable_3way_parts = 0;
-        ctrls->enable_4way_parts = 0;
-        ctrls->min_size = 8;
+        ctrls->use_sq_only                 = 0;
+        ctrls->enable_3way_parts           = 0;
+        ctrls->enable_4way_parts           = 0;
+        ctrls->min_size                    = 8;
         ctrls->current_depth_split_cost_th = 50;
         ctrls->current_depth_early_exit_th = 0;
-        ctrls->parent_depth_split_cost_th = 50;
-        ctrls->parent_depth_early_exit_th = 0;
-        ctrls->H_vs_V_split_rate_th = 0;
+        ctrls->parent_depth_split_cost_th  = 50;
+        ctrls->parent_depth_early_exit_th  = 0;
+        ctrls->H_vs_V_split_rate_th        = 0;
         break;
     case 3:
-        ctrls->use_sq_only = 0;
-        ctrls->enable_3way_parts = 0;
-        ctrls->enable_4way_parts = 0;
-        ctrls->min_size = 8;
+        ctrls->use_sq_only                 = 0;
+        ctrls->enable_3way_parts           = 0;
+        ctrls->enable_4way_parts           = 0;
+        ctrls->min_size                    = 8;
         ctrls->current_depth_split_cost_th = 50;
         ctrls->current_depth_early_exit_th = 0;
-        ctrls->parent_depth_split_cost_th = 50;
-        ctrls->parent_depth_early_exit_th = 0;
-        ctrls->H_vs_V_split_rate_th = 30;
+        ctrls->parent_depth_split_cost_th  = 50;
+        ctrls->parent_depth_early_exit_th  = 0;
+        ctrls->H_vs_V_split_rate_th        = 30;
         break;
     default:
         assert(0);
@@ -5414,7 +5414,6 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
 }
 
 void svt_aom_sig_deriv_enc_dec_allintra(PictureControlSet* pcs, ModeDecisionContext* ctx) {
-    EncMode        enc_mode             = pcs->enc_mode;
     PictureParentControlSet* ppcs                 = pcs->ppcs;
 
     uint32_t       me_8x8_cost_variance = (uint32_t)~0;
@@ -6597,7 +6596,6 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
     const ResolutionRange    input_resolution = ppcs->input_resolution;
     const uint8_t            fast_decode      = scs->static_config.fast_decode;
     FrameHeader*             frm_hdr          = &ppcs->frm_hdr;
-    const uint8_t            sc_class1        = ppcs->sc_class1;
     //MFMV
     mfmv_controls(pcs, 0);
 

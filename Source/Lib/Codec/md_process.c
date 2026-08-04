@@ -233,8 +233,8 @@ void svt_aom_free_blk_struct(BlkStruct** blk_ptr_ptr) {
  * is responsible for linking the returned node into parent->split[index] (or ctx->pc_tree for
  * the root).
  */
-PC_TREE* svt_aom_alloc_pc_tree_node(const AV2_COMMON* const cm, PC_TREE* parent, int index, BLOCK_SIZE bsize, int mi_row,
-                                   int mi_col) {
+PC_TREE* svt_aom_alloc_pc_tree_node(const AV2_COMMON* const cm, PC_TREE* parent, int index, BLOCK_SIZE bsize,
+                                    int mi_row, int mi_col) {
     PC_TREE* pc_tree;
     SVT_NO_THROW_CALLOC(pc_tree, 1, sizeof(*pc_tree));
     pc_tree->parent = parent;

@@ -34,8 +34,8 @@ uint64_t svt_av2_cost_coeffs_txb(ModeDecisionContext* ctx, uint8_t allow_update_
 void     svt_aom_coding_loop_context_generation(PictureControlSet* pcs, ModeDecisionContext* ctx);
 
 void svt_aom_init_partition_costs(const AV2_COMMON* const cm, const MACROBLOCKD* xd, const PC_TREE* pc_tree,
-                                  TREE_TYPE tree_type, REGION_TYPE parent_region_type, const ModeCosts* const mode_costs,
-                                  int partition_cost[ALL_PARTITION_TYPES]);
+                                  TREE_TYPE tree_type, REGION_TYPE parent_region_type,
+                                  const ModeCosts* const mode_costs, int partition_cost[ALL_PARTITION_TYPES]);
 
 uint64_t svt_aom_get_intra_uv_fast_rate(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                         ModeDecisionCandidateBuffer* cand_bf, bool use_accurate_cfl);

@@ -25,16 +25,16 @@ extern "C" {
      *   performs CL (SB)
      *******************************************/
 void svt_aom_init_sb_data(SequenceControlSet* scs, PictureControlSet* pcs, ModeDecisionContext* ctx);
-bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx,
-    PC_TREE* pc_tree, int mi_row, int mi_col, int parent_partition_rate);
+bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_TREE* pc_tree, int mi_row, int mi_col,
+                            int parent_partition_rate);
 
 void svt_aom_encode_sb(SequenceControlSet* scs, PictureControlSet* pcs, EncDecContext* ctx, SuperBlock* sb_ptr,
                        PC_TREE* pc_tree, PARTITION_TREE* ptree, int mi_row, int mi_col);
 
 // Shared AV2 partition-geometry helpers
-void svt_aom_get_av2_partition_subblock_info(int index, BLOCK_SIZE bsize, PARTITION_TYPE partition,
-                                             int* mi_row_offset, int* mi_col_offset, BLOCK_SIZE* subsize);
-int svt_aom_num_av2_partition_subblocks(PARTITION_TYPE partition);
+void svt_aom_get_av2_partition_subblock_info(int index, BLOCK_SIZE bsize, PARTITION_TYPE partition, int* mi_row_offset,
+                                             int* mi_col_offset, BLOCK_SIZE* subsize);
+int  svt_aom_num_av2_partition_subblocks(PARTITION_TYPE partition);
 
 void svt_aom_store16bit_input_src(PictureBufferDesc* input_sample16bit_buffer, PictureControlSet* pcs, uint32_t sb_x,
                                   uint32_t sb_y, uint32_t sb_w, uint32_t sb_h);
