@@ -5468,7 +5468,7 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
 
     svt_aom_init_xd(pcs, ctx, pc_tree);
     av2_set_error_per_bit(&ctx->md_rate_est_ctx->mv_costs,
-                              ctx->hbd_md ? ctx->rdmult[SVT_10_BIT_MD] : ctx->rdmult[SVT_8_BIT_MD]);
+                          ctx->hbd_md ? ctx->rdmult[SVT_10_BIT_MD] : ctx->rdmult[SVT_8_BIT_MD]);
 
     if (!ctx->shut_fast_rate) {
         svt2_generate_mvp_table(ctx, pcs);

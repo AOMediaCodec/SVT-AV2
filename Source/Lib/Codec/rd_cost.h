@@ -43,7 +43,7 @@ int      intra_uv_mode_rate(AV2_COMMON* cm, MACROBLOCKD* const xd, MB_MODE_INFO*
 void     svt_av2_fast_rate(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf);
 
 // Sets the multiplier to convert mv cost to l2 error during motion search.
-static INLINE void av2_set_error_per_bit(MvCosts *mv_costs, int rdmult) {
+static INLINE void av2_set_error_per_bit(MvCosts* mv_costs, int rdmult) {
     mv_costs->errorperbit = AVMMAX(rdmult >> RD_EPB_SHIFT, 1);
 }
 void     svt_aom_full_cost(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf, uint64_t lambda,

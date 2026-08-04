@@ -710,7 +710,7 @@ typedef struct macroblock {
     /*!
    *  Buffer used for upsampled prediction.
    */
-    uint16_t *upsample_pred;
+    uint16_t* upsample_pred;
     /**@}*/
 
     /*****************************************************************************

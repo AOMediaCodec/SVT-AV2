@@ -47,27 +47,27 @@ static INLINE void init_ms_buffers(MSBuffers *ms_buffers, const MACROBLOCK *x) {
 
   av2_set_ms_compound_refs(ms_buffers, NULL, NULL, 0, 0);
 }
-//
-//static AVM_INLINE SEARCH_METHODS
-//get_faster_search_method(SEARCH_METHODS search_method) {
-//  // Note on search method's accuracy:
-//  //  1. NSTEP
-//  //  2. DIAMOND
-//  //  3. BIGDIA \approx SQUARE
-//  //  4. HEX.
-//  //  5. FAST_HEX \approx FAST_DIAMOND
-//  switch (search_method) {
-//    case NSTEP: return DIAMOND;
-//    case DIAMOND: return BIGDIA;
-//    case BIGDIA: return HEX;
-//    case SQUARE: return HEX;
-//    case HEX: return FAST_HEX;
-//    case FAST_HEX: return FAST_HEX;
-//    case FAST_DIAMOND: return FAST_DIAMOND;
-//    case FAST_BIGDIA: return FAST_BIGDIA;
-//    default: assert(0 && "Invalid search method!"); return DIAMOND;
-//  }
-//}
+
+static AVM_INLINE SEARCH_METHODS
+get_faster_search_method(SEARCH_METHODS search_method) {
+  // Note on search method's accuracy:
+  //  1. NSTEP
+  //  2. DIAMOND
+  //  3. BIGDIA \approx SQUARE
+  //  4. HEX.
+  //  5. FAST_HEX \approx FAST_DIAMOND
+  switch (search_method) {
+    case NSTEP: return DIAMOND;
+    case DIAMOND: return BIGDIA;
+    case BIGDIA: return HEX;
+    case SQUARE: return HEX;
+    case HEX: return FAST_HEX;
+    case FAST_HEX: return FAST_HEX;
+    case FAST_DIAMOND: return FAST_DIAMOND;
+    case FAST_BIGDIA: return FAST_BIGDIA;
+    default: assert(0 && "Invalid search method!"); return DIAMOND;
+  }
+}
 //
 void av2_make_default_fullpel_ms_params(
     FULLPEL_MOTION_SEARCH_PARAMS *ms_params, /*const struct AV2_COMP *cpi,*/
@@ -100,10 +100,10 @@ void av2_make_default_fullpel_ms_params(
   //    search_method = get_faster_search_method(search_method);
   //  }
   //}
-  //const int max_dim = AVMMAX(block_size_wide[bsize], block_size_high[bsize]);
-  //if (cpi->sf.mv_sf.fast_motion_estimation_on_block_256 && max_dim >= 256) {
-  //  search_method = get_faster_search_method(search_method);
-  //}
+  const int max_dim = AVMMAX(block_size_wide[bsize], block_size_high[bsize]);
+  if (1 /*cpi->sf.mv_sf.fast_motion_estimation_on_block_256*/ && max_dim >= 256) {
+    search_method = get_faster_search_method(search_method);
+  }
   // MV search of flex MV precision is supported only for NSTEP or DIAMOND
   // search
   if (cm->seq_params.enable_flex_mvres &&
@@ -171,11 +171,11 @@ void av2_make_default_subpel_ms_params(SUBPEL_MOTION_SEARCH_PARAMS *ms_params,
   ms_params->var_params.vfp = svt_get_avm_vfp(bsize);//&cpi->fn_ptr[bsize];
   ms_params->var_params.subpel_search_type = USE_8_TAPS;//cpi->sf.mv_sf.subpel_search_type;
 
-  //if (cpi->sf.mv_sf.fast_motion_estimation_on_block_256 &&
-  //    AVMMAX(block_size_wide[bsize], block_size_high[bsize]) >= 256) {
-  //  ms_params->var_params.subpel_search_type =
-  //      AVMMIN(ms_params->var_params.subpel_search_type, USE_2_TAPS);
-  //}
+  if (1 /*cpi->sf.mv_sf.fast_motion_estimation_on_block_256*/ &&
+      AVMMAX(block_size_wide[bsize], block_size_high[bsize]) >= 256) {
+    ms_params->var_params.subpel_search_type =
+        AVMMIN(ms_params->var_params.subpel_search_type, USE_2_TAPS);
+  }
 
   if (is_ibc_cost) {
     ms_params->var_params.subpel_search_type =
@@ -868,8 +868,8 @@ void av2_init_motion_compensation_bigdia(search_site_config *cfg,
           { 2048, 2048 }, { 0, 4096 }, { -2048, 2048 }, { -4096, 0 } },
         };
 
-  /* clang-format on */
-  /* clang-format off */
+    /* clang-format on */
+    /* clang-format off */
   int radius = 1;
   cfg->enable_high_motion = enable_high_motion;
   const int max_search_steps =
@@ -929,8 +929,8 @@ void av2_init_motion_compensation_square(search_site_config *cfg,
             { 4096, 4096 }, { 0, 4096 }, { -4096, 4096 }, { -4096, 0 } },
     };
 
-  /* clang-format on */
-  /* clang-format off */
+    /* clang-format on */
+    /* clang-format off */
   int radius = 1;
   cfg->enable_high_motion = enable_high_motion;
   const int max_search_steps =
@@ -986,8 +986,8 @@ void av2_init_motion_compensation_hex(search_site_config *cfg,
             { -2048, 4096 }, { -4096, 0 } },
     };
 
-  /* clang-format on */
-  /* clang-format off */
+    /* clang-format on */
+    /* clang-format off */
   int radius = 1;
   cfg->enable_high_motion = enable_high_motion;
   const int max_search_steps =
@@ -2847,6 +2847,10 @@ int upsampled_pref_error(MACROBLOCKD *xd, const AV2_COMMON *cm,
   const uint8_t *mask = ms_buffers->mask;
   const int mask_stride = ms_buffers->mask_stride;
   const int invert_mask = ms_buffers->inv_mask;
+  (void)second_pred;
+  (void)mask;
+  (void)mask_stride;
+  (void)invert_mask;
   const int w = var_params->w;
   const int h = var_params->h;
 

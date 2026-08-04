@@ -1144,8 +1144,8 @@ void av2_find_warp_delta_base_candidates(
   WARP_CANDIDATE spatial_candidates[MAX_WARP_REF_CANDIDATES],
   uint8_t num_wrl_cand, uint8_t *p_valid_num_candidates);
 //
-// bool is_warp_candidate_inside_of_frame(const AV2_COMMON *cm,
-//                                        const MACROBLOCKD *xd, int_mv cand_mv);
+bool is_warp_candidate_inside_of_frame(const AV2_COMMON *cm,
+                                       const MACROBLOCKD *xd, int_mv cand_mv);
 int16_t inter_warpmv_mode_ctx(const AV2_COMMON *cm, const MACROBLOCKD *xd,
                               const MB_MODE_INFO *mbmi);
 

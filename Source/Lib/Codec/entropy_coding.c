@@ -2914,10 +2914,9 @@ static AVM_INLINE void pack_inter_mode_mvs(AV2_COMMON* const cm, MACROBLOCK* x, 
         int       num_signaled_mvd       = 0;
         int       start_signaled_mvd_idx = 0;
         if (mbmi->mode == WARPMV && mbmi->warpmv_with_mvd_flag) {
-            nmv_context*       nmvc            = &ec_ctx->nmvc;
-            WarpedMotionParams ref_warp_model  = mbmi_ext_frame->warp_param_stack[mbmi->warp_ref_idx].wm_params;
-            int_mv             ref_mv          = get_mv_from_wrl(
-                xd, &ref_warp_model, mbmi->pb_mv_precision, bsize, xd->mi_col, xd->mi_row);
+            nmv_context*       nmvc           = &ec_ctx->nmvc;
+            WarpedMotionParams ref_warp_model = mbmi_ext_frame->warp_param_stack[mbmi->warp_ref_idx].wm_params;
+            int_mv ref_mv = get_mv_from_wrl(xd, &ref_warp_model, mbmi->pb_mv_precision, bsize, xd->mi_col, xd->mi_row);
             num_signaled_mvd       = 1;
             start_signaled_mvd_idx = 0;
 
