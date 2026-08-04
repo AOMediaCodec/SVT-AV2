@@ -142,14 +142,14 @@ static void update_ctx_na_from_blk(PictureControlSet* pcs, ModeDecisionContext* 
     PARTITION_CONTEXT above = partition_context_lookup[av1_to_av2_bsize[bsize]].above;
     PARTITION_CONTEXT left  = partition_context_lookup[av1_to_av2_bsize[bsize]].left;
     svt_aom_neighbor_array_unit_mode_write(ctx->leaf_partition_na,
-                                           &above,
+                                           (uint8_t*)&above,
                                            org_x,
                                            org_y,
                                            bwidth,
                                            bheight,
                                            NEIGHBOR_ARRAY_UNIT_TOP_MASK);
     svt_aom_neighbor_array_unit_mode_write(ctx->leaf_partition_na,
-                                           &left,
+                                           (uint8_t*)&left,
                                            org_x,
                                            org_y,
                                            bwidth,
@@ -1821,7 +1821,6 @@ static void read_refine_me_mvs(PictureControlSet* pcs, ModeDecisionContext* ctx,
     const MeSbResults* me_results         = pcs->ppcs->pa_me_data->me_results[ctx->me_sb_addr];
     const uint8_t      max_l0             = pcs->ppcs->pa_me_data->max_l0;
 
-    const bool          blk_avail_sqi      = pc_tree->tested_blk;
     const bool          b_w_ne_h           = blk_geom->bwidth != blk_geom->bheight;
     const bool          md_nsq_me_enabled  = ctx->md_nsq_me_ctrls.enabled;
     MdSubPelSearchCtrls md_subpel_me_ctrls = ctx->md_subpel_me_ctrls;
@@ -5951,8 +5950,8 @@ void svt_aom_init_sb_data(SequenceControlSet* scs, PictureControlSet* pcs, ModeD
  * Compute the block size and mi-unit offset of the `index`-th sub-block produced when a block of
  * size `bsize` is divided using the AV2-native `partition`.
  *
- * *subsize is set to the BLOCK_SIZE of the sub-block.
- * *mi_row_offset/*mi_col_offset are set to the sub-block's mi-unit offset relative to the parent
+ * subsize is set to the BLOCK_SIZE of the sub-block.
+ * mi_row_offset/mi_col_offset are set to the sub-block's mi-unit offset relative to the parent
  * block's own origin (NOT an absolute frame position) - add these to the parent's (mi_row, mi_col)
  * to get the sub-block's absolute position.
  *
@@ -6209,6 +6208,15 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx,
         if (!is_valid_av2_split_partition(pcs, ctx, pc_tree, partition, mi_row, mi_col)) {
             continue;
         }
+        if (ctx->part_ctrls.H_vs_V_split_rate_th) {
+            if (partition == PARTITION_HORZ && partition_rates[PARTITION_HORZ] * ctx->part_ctrls.H_vs_V_split_rate_th > partition_rates[PARTITION_VERT] * 100) {
+                continue;
+            }
+
+            if (partition == PARTITION_VERT && partition_rates[PARTITION_VERT] * ctx->part_ctrls.H_vs_V_split_rate_th > partition_rates[PARTITION_HORZ] * 100) {
+                continue;
+            }
+        }
         pc_tree->partition = partition;
         // if hbd_md is 0, we may still use 10bit lambda to generate final costs if we are bypassing encdec for 10bit content.
         const bool     used_10bit_at_mds3 = (ctx->encoder_bit_depth > SVT_EIGHT_BIT && ctx->bypass_encdec &&
@@ -6219,7 +6227,6 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx,
 
         int64_t partition_cost = RDCOST(full_lambda, partition_rate, 0);
 
-        bool last_block_valid = true;
         bool valid_partition = true;
         const int sub_blocks = svt_aom_num_av2_partition_subblocks(partition);
         for (int i = 0; i < sub_blocks; ++i) {
@@ -6230,8 +6237,6 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx,
 
             // if block fully outside pic, don't process
             if (mi_row + mi_row_offset >= mi_rows || mi_col + mi_col_offset >= mi_cols) {
-                // If any subblock is out of bounds, the last subblock will be
-                last_block_valid = false;
                 continue;
             }
 
@@ -6319,18 +6324,14 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx,
 
         if (valid_partition) {
             // Only get here if all partitions are valid (and/or out of bounds).
-            //PC_TREE* array_update_part = pc_tree;
             if (!pc_tree->rdc.valid || partition_cost < pc_tree->rdc.rd_cost) {
-                //pc_tree->partition = partition;
                 best_partition = partition;
                 pc_tree->rdc.rd_cost = partition_cost;
                 pc_tree->rdc.valid = 1;
-                //array_update_part = last_block_valid ? pc_tree->split[partition][sub_blocks - 1] : NULL;
             }
         }
     }
 
-    //assert(best_partition != PARTITION_INVALID); // only true if no exits
     // After searching all partitions, set the chosen partition
     pc_tree->partition = best_partition;
 

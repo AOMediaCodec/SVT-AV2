@@ -418,6 +418,8 @@ typedef struct PartitionCtrls {
     // Tested before each quadrant greater than quadrant 0 (use split_cost_th to skip quadrant 0). Specified as a perentage * 10. 0 is off.  Lower values are
     // more aggressive.
     uint16_t parent_depth_early_exit_th;
+    // Skip testing H or V if the signaling rate of H/V is significantly higher than the rate of V/H. Specified as a percentage TH. 0 is off, higher is more aggressive.
+    uint16_t H_vs_V_split_rate_th;
 } PartitionCtrls;
 
 typedef struct TxsControls {
@@ -893,10 +895,6 @@ typedef struct ModeDecisionContext {
     // be removed)
     // 0: off, 1: on, 2: on (more aggressive)
     uint8_t approx_inter_rate;
-    // Bias the inter-depth decision cost in MD towards the parent block. This will scale the cost of the
-    // parent depth by parent_cost_bias/1000. Values <1000 favour the  parent, while values >1000 favour
-    // the child depth. 1000 means no bias.
-    uint32_t parent_cost_bias;
     uint8_t  is_intra_bordered;
     uint8_t  updated_enable_pme;
     // Indicates which chroma components (if any) are complex, relative to luma. Chroma TX shortcuts

@@ -543,14 +543,14 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
         PARTITION_CONTEXT above = partition_context_lookup[av1_to_av2_bsize[blk_geom->bsize]].above;
         PARTITION_CONTEXT left  = partition_context_lookup[av1_to_av2_bsize[blk_geom->bsize]].left;
         svt_aom_neighbor_array_unit_mode_write(pcs->ep_partition_context_na[tile_idx],
-                                               &above,
+                                               (uint8_t*)&above,
                                                ctx->blk_org_x,
                                                ctx->blk_org_y,
                                                blk_geom->bwidth,
                                                blk_geom->bheight,
                                                NEIGHBOR_ARRAY_UNIT_TOP_MASK);
         svt_aom_neighbor_array_unit_mode_write(pcs->ep_partition_context_na[tile_idx],
-                                               &left,
+                                               (uint8_t*)&left,
                                                ctx->blk_org_x,
                                                ctx->blk_org_y,
                                                blk_geom->bwidth,
