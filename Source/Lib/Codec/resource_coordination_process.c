@@ -514,9 +514,9 @@ static uint8_t av2_set_downsample_filter_options(PictureParentControlSet* pcs) {
 void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* scs) {
     memset(p, 0, sizeof(*p));
 
-    p->seq_profile_idc   = MAIN_420_10_IP0; /* 0 */
+    p->seq_profile_idc            = MAIN_420_10_IP0; /* 0 */
     p->single_picture_header_flag = 0;
-    p->seq_max_level_idx = set_bitstream_level_tier(
+    p->seq_max_level_idx          = set_bitstream_level_tier(
         scs->seq_header.max_frame_width, scs->seq_header.max_frame_height, scs->frame_rate, NULL);
     p->bit_depth     = 8;
     p->subsampling_x = 1; /* 4:2:0 */
@@ -540,18 +540,18 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     p->def_max_drl_bits                        = 3;
     p->def_max_bvp_drl_bits                    = 3;
     p->num_same_ref_compound                   = 0;
-    const uint8_t seq_amvd_level = scs->allintra ? svt_aom_get_amvd_level_allintra(scs->static_config.enc_mode)
-        : scs->static_config.rtc                 ? svt_aom_get_amvd_level_rtc(scs->static_config.enc_mode)
-                                                 : svt_aom_get_amvd_level_default(scs->static_config.enc_mode);
-    p->enable_adaptive_mvd       = !p->single_picture_header_flag && seq_amvd_level;
-    const uint8_t seq_jmvd_level = scs->allintra ? svt_aom_get_jmvd_level_allintra(scs->static_config.enc_mode)
-        : scs->static_config.rtc                 ? svt_aom_get_jmvd_level_rtc(scs->static_config.enc_mode)
-                                                 : svt_aom_get_jmvd_level_default(scs->static_config.enc_mode);
-    p->enable_joint_mvd          = seq_jmvd_level ? 1 : 0;
-    p->force_screen_content_tools              = 2; /* adaptive */
-    p->force_integer_mv                        = 2; /* adaptive */
+    const uint8_t seq_amvd_level  = scs->allintra ? svt_aom_get_amvd_level_allintra(scs->static_config.enc_mode)
+        : scs->static_config.rtc                  ? svt_aom_get_amvd_level_rtc(scs->static_config.enc_mode)
+                                                  : svt_aom_get_amvd_level_default(scs->static_config.enc_mode);
+    p->enable_adaptive_mvd        = !p->single_picture_header_flag && seq_amvd_level;
+    const uint8_t seq_jmvd_level  = scs->allintra ? svt_aom_get_jmvd_level_allintra(scs->static_config.enc_mode)
+        : scs->static_config.rtc                  ? svt_aom_get_jmvd_level_rtc(scs->static_config.enc_mode)
+                                                  : svt_aom_get_jmvd_level_default(scs->static_config.enc_mode);
+    p->enable_joint_mvd           = seq_jmvd_level ? 1 : 0;
+    p->force_screen_content_tools = 2; /* adaptive */
+    p->force_integer_mv           = 2; /* adaptive */
     //p->seq_seg_info_present_flag                = 1;
-    p->enable_intra_edge_filter         = 1;
+    p->enable_intra_edge_filter = 1;
     // CfL/MHCCP use 8-bit-only neighbor + recon-frame buffers, so keep them disabled for 10-bit
     // content (both the SPS bit the decoder reads and the encoder-side CfL gate derive from these).
     const uint8_t cfl_mhccp_bd_allowed = (scs->static_config.encoder_bit_depth == SVT_EIGHT_BIT) ? 1 : 0;
@@ -567,10 +567,10 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     }
     // CfL luma ds filter (0=box, 1=121, 2=colocated), auto-decided once and cached on scs
     // so every seq_params copy and the header OBU agree; force via SELECT_CFL_DS_FILTER.
-    p->cfl_ds_filter_index              = scs->cfl_ds_filter_decided ? scs->cfl_ds_filter_index_auto : 0;
-    p->max_pb_aspect_ratio_log2_m1      = 2;
-    p->enable_cdef                      = (uint8_t)(scs->seq_header.cdef_level != 0);
-    p->enable_restoration               = scs->seq_header.enable_restoration;
+    p->cfl_ds_filter_index         = scs->cfl_ds_filter_decided ? scs->cfl_ds_filter_index_auto : 0;
+    p->max_pb_aspect_ratio_log2_m1 = 2;
+    p->enable_cdef                 = (uint8_t)(scs->seq_header.cdef_level != 0);
+    p->enable_restoration          = scs->seq_header.enable_restoration;
     p->enable_gdf = svt_aom_get_gdf_level_default(scs->static_config.enc_mode, (int8_t)scs->static_config.enable_gdf) !=
         0;
     p->lr_tools_disable_mask[0]         = 0;
@@ -597,9 +597,9 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
         p->enable_six_param_warp_delta         = 0;
         p->seq_frame_motion_modes_present_flag = 0;
     }
-    uint8_t gm_level                       = svt_aom_get_gm_core_level(scs->static_config.enc_mode);
-    p->enable_global_motion                = !p->single_picture_header_flag && gm_level;
-    p->reduced_tx_part_set                 = true;
+    uint8_t gm_level        = svt_aom_get_gm_core_level(scs->static_config.enc_mode);
+    p->enable_global_motion = !p->single_picture_header_flag && gm_level;
+    p->reduced_tx_part_set  = true;
 #if USE_FIXED_PTX_STX
     p->enable_ist       = scs->seq_header.enable_ist;
     p->enable_inter_ist = scs->seq_header.enable_inter_ist;
@@ -621,7 +621,7 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
         p->enable_parity_hiding = 0;
     }
 #endif
-    p->enable_ibp = 1;
+    p->enable_ibp                           = 1;
     p->order_hint_info.enable_ref_frame_mvs = 1;
     p->enable_mv_traj                       = 1;
     const uint8_t seq_cwp_level = scs->allintra ? svt_aom_get_cwp_level_allintra(scs->static_config.enc_mode)
@@ -632,10 +632,12 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     p->enable_ccso               = scs->seq_header.enable_ccso;
     p->ccso_unit_matches_sb_size = 0; // Set to use default unit size
 #endif
-    int            part_level = scs->allintra ? get_partition_level_allintra(scs->static_config.enc_mode)
-                   : scs->static_config.rtc   ? get_partition_level_rtc(scs->static_config.enc_mode)
-                                              : get_partition_level_default(scs->static_config.enc_mode);
-    PartitionCtrls part_ctrls = {0};
+    const uint8_t seq_mrls_level = svt_aom_get_mrls_level_default(scs->static_config.enc_mode);
+    p->enable_mrls               = seq_mrls_level ? 1 : 0;
+    int            part_level    = scs->allintra ? get_partition_level_allintra(scs->static_config.enc_mode)
+                   : scs->static_config.rtc      ? get_partition_level_rtc(scs->static_config.enc_mode)
+                                                 : get_partition_level_default(scs->static_config.enc_mode);
+    PartitionCtrls part_ctrls    = {0};
     set_partition_ctrls(&part_ctrls, part_level);
     p->enable_ext_partitions         = part_ctrls.enable_3way_parts ? 1 : 0;
     p->enable_uneven_4way_partitions = part_ctrls.enable_4way_parts ? 1 : 0;
@@ -708,12 +710,12 @@ static void av2_fill_common_from_svt2(AV2_COMMON* cm, PictureParentControlSet* p
     cm->quant_params.base_qindex = ppcs->frm_hdr.quantization_params.base_q_idx;
 
     /* Feature flags — all tools off for initial port */
-    cm->features.tx_mode             = TX_MODE_LARGEST;
-    cm->features.disable_cdf_update  = 0;
-    cm->features.tip_frame_mode      = 0; /* not TIP_FRAME_AS_OUTPUT */
-    cm->features.coded_lossless      = 0;
-    cm->features.all_lossless        = 0;
-    cm->features.tcq_mode            = (cm->seq_params.enable_tcq == TCQ_DISABLE) ? TCQ_DISABLE : TCQ_8ST;
+    cm->features.tx_mode            = TX_MODE_LARGEST;
+    cm->features.disable_cdf_update = 0;
+    cm->features.tip_frame_mode     = 0; /* not TIP_FRAME_AS_OUTPUT */
+    cm->features.coded_lossless     = 0;
+    cm->features.all_lossless       = 0;
+    cm->features.tcq_mode           = (cm->seq_params.enable_tcq == TCQ_DISABLE) ? TCQ_DISABLE : TCQ_8ST;
     // allow_parity_hiding mirrors the seq-level flag: PH is off when TCQ_8ST is active.
     cm->features.allow_parity_hiding = cm->seq_params.enable_parity_hiding;
     cm->features.enable_cwp          = cm->seq_params.enable_cwp;
@@ -730,7 +732,7 @@ static void av2_fill_common_from_svt2(AV2_COMMON* cm, PictureParentControlSet* p
     cm->features.cur_frame_force_integer_mv = 0;
     cm->features.use_pb_mv_precision        = 0;
     cm->features.enabled_motion_modes       = cm->seq_params.seq_enabled_motion_modes;
-    cm->features.allow_ref_frame_mvs = cm->seq_params.order_hint_info.enable_ref_frame_mvs;
+    cm->features.allow_ref_frame_mvs        = cm->seq_params.order_hint_info.enable_ref_frame_mvs;
     cm->features.allow_warpmv_mode          = (cm->features.enabled_motion_modes & (1 << WARP_DELTA)) != 0;
 
     // Always use CDFs from prev frames. If this will be disabled for multithreading, it

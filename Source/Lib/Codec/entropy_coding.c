@@ -551,7 +551,6 @@ SvtErrorType svt_aom_write_metadata_av1(Bitstream* bitstream_ptr, SvtMetadataArr
     return return_error;
 }
 
-
 void SV1_set_mi_row_col(PictureControlSet* pcs, MacroBlockD* xd, SV1_TileInfo* tile, int mi_row, int bh, int mi_col,
                         int bw, uint32_t mi_stride, int mi_rows, int mi_cols) {
     xd->mb_to_top_edge    = -((mi_row * MI_SIZE) * 8);
@@ -2106,25 +2105,19 @@ void av2_write_sec_tx_type(const AV2_COMMON* const cm, const MACROBLOCKD* xd, TX
     }
 }
 
-// static AVM_INLINE void write_mrl_index(FRAME_CONTEXT *ec_ctx,
-//                                        const MB_MODE_INFO *neighbor0,
-//                                        const MB_MODE_INFO *neighbor1,
-//                                        uint8_t mrl_index, avm_writer *w) {
-//   int ctx = get_mrl_index_ctx(neighbor0, neighbor1);
-//   avm_cdf_prob *mrl_cdf = ec_ctx->mrl_index_cdf[ctx];
-//   avm_write_symbol(w, mrl_index, mrl_cdf, MRL_LINE_NUMBER);
-// }
+static AVM_INLINE void write_mrl_index(FRAME_CONTEXT* ec_ctx, const MB_MODE_INFO* neighbor0,
+                                       const MB_MODE_INFO* neighbor1, uint8_t mrl_index, avm_writer* w) {
+    int           ctx     = get_mrl_index_ctx(neighbor0, neighbor1);
+    avm_cdf_prob* mrl_cdf = ec_ctx->mrl_index_cdf[ctx];
+    avm_write_symbol(w, mrl_index, mrl_cdf, MRL_LINE_NUMBER);
+}
 
-// static AVM_INLINE void write_multi_line_mrl(FRAME_CONTEXT *ec_ctx,
-//                                             const MB_MODE_INFO *neighbor0,
-//                                             const MB_MODE_INFO *neighbor1,
-//                                             bool multi_line_mrl,
-//                                             avm_writer *w) {
-//   int multi_line_mrl_ctx = get_multi_line_mrl_index_ctx(neighbor0, neighbor1);
-//   avm_cdf_prob *multi_line_mrl_cdf =
-//       ec_ctx->multi_line_mrl_cdf[multi_line_mrl_ctx];
-//   avm_write_symbol(w, multi_line_mrl, multi_line_mrl_cdf, 2);
-// }
+static AVM_INLINE void write_multi_line_mrl(FRAME_CONTEXT* ec_ctx, const MB_MODE_INFO* neighbor0,
+                                            const MB_MODE_INFO* neighbor1, bool multi_line_mrl, avm_writer* w) {
+    int           multi_line_mrl_ctx = get_multi_line_mrl_index_ctx(neighbor0, neighbor1);
+    avm_cdf_prob* multi_line_mrl_cdf = ec_ctx->multi_line_mrl_cdf[multi_line_mrl_ctx];
+    avm_write_symbol(w, multi_line_mrl, multi_line_mrl_cdf, 2);
+}
 
 // static AVM_INLINE void write_dpcm_index(FRAME_CONTEXT *ec_ctx,
 //                                         uint8_t dpcm_mode, avm_writer *w) {
@@ -2402,7 +2395,7 @@ static AVM_INLINE void write_intra_prediction_modes(const AV2_COMMON* const cm, 
     UNUSED(is_keyframe);
     FRAME_CONTEXT*            ec_ctx = xd->tile_ctx;
     const MB_MODE_INFO* const mbmi   = xd->mi[0];
-    //const PREDICTION_MODE mode = mbmi->mode;
+    const PREDICTION_MODE     mode   = mbmi->mode;
     const BLOCK_SIZE bsize = mbmi->sb_type[xd->tree_type == CHROMA_PART];
 
     // Y mode.
@@ -2427,27 +2420,25 @@ static AVM_INLINE void write_intra_prediction_modes(const AV2_COMMON* const cm, 
         //    write_fsc_mode(mbmi->fsc_mode[xd->tree_type == CHROMA_PART], w, fsc_cdf);
         //}
 
-        //// Encoding reference line index
-        //if (cm->seq_params.enable_mrls && av2_is_directional_mode(mode)) {
-        //    if (xd->lossless[mbmi->segment_id]) {
-        //        if (mbmi->use_dpcm_y == 0) {
-        //            write_mrl_index(ec_ctx, xd->neighbors[0], xd->neighbors[1],
-        //                mbmi->mrl_index, w);
-        //            if (mbmi->mrl_index) {
-        //                write_multi_line_mrl(ec_ctx, xd->neighbors[0], xd->neighbors[1],
-        //                    mbmi->multi_line_mrl, w);
-        //            }
-        //        }
-        //    }
-        //    else {
-        //        write_mrl_index(ec_ctx, xd->neighbors[0], xd->neighbors[1],
-        //            mbmi->mrl_index, w);
-        //        if (mbmi->mrl_index) {
-        //            write_multi_line_mrl(ec_ctx, xd->neighbors[0], xd->neighbors[1],
-        //                mbmi->multi_line_mrl, w);
-        //        }
-        //    }
-        //}
+        // Encoding reference line index
+        if (cm->seq_params.enable_mrls && av2_is_directional_mode(mode)) {
+            /*if (xd->lossless[mbmi->segment_id]) {
+                if (mbmi->use_dpcm_y == 0) {
+                    write_mrl_index(ec_ctx, xd->neighbors[0], xd->neighbors[1],
+                        mbmi->mrl_index, w);
+                    if (mbmi->mrl_index) {
+                        write_multi_line_mrl(ec_ctx, xd->neighbors[0], xd->neighbors[1],
+                            mbmi->multi_line_mrl, w);
+    }
+                }
+            }*/
+            /*else {*/
+            write_mrl_index(ec_ctx, xd->neighbors[0], xd->neighbors[1], mbmi->mrl_index, w);
+            if (mbmi->mrl_index) {
+                write_multi_line_mrl(ec_ctx, xd->neighbors[0], xd->neighbors[1], mbmi->multi_line_mrl, w);
+            }
+            /*}*/
+        }
     }
 
     // UV mode and UV angle delta.
@@ -3634,7 +3625,6 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
 
     // Temporary check that blk_ptr is non-null since we for PARTITION_NONE, which may not
     // be accurate for incomplete blocks
-
 
     if (blk_ptr) {
         svt_block_on_mutex(pcs->entropy_coding_pic_mutex);

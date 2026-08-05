@@ -42,6 +42,12 @@ extern "C" {
 #define CFL_NBR_CHROMA_MARGIN 16
 #define CFL_NBR_CHROMA_DIM ((CFL_BUF_LINE >> 1) + 2 * CFL_NBR_CHROMA_MARGIN) // 96
 
+// MRLS (Multiple Reference Line Selection) neighbor window, staged the same way as the CfL
+// window. Margin = MRL_LINE_NUMBER real reference lines.
+#define MRL_NBR_LUMA_MARGIN MRL_LINE_NUMBER
+#define MRL_NBR_LUMA_ALIGN_MARGIN 8
+#define MRL_NBR_LUMA_DIM (CFL_BUF_LINE + 2 * MRL_NBR_LUMA_ALIGN_MARGIN) // 144
+
 /**************************************
  * Coding Loop Context
  **************************************/
@@ -342,7 +348,7 @@ typedef struct NicPruningCtrls {
     uint64_t mds3_cand_base_th;
 
     // enable skipping MDS1 in PD1 when there is only 1 cand post-mds0
-    bool    enable_skipping_mds1;
+    bool enable_skipping_mds1;
 } NicPruningCtrls;
 
 typedef struct NicCtrls {
@@ -511,7 +517,7 @@ typedef struct BlockLocation {
 } BlockLocation;
 
 typedef struct CflCtrls {
-    bool enabled;
+    bool    enabled;
     uint8_t cplx_th;
 } CflCtrls;
 
@@ -541,6 +547,16 @@ typedef struct IntraCtrls {
     int8_t  skip_angular_delta2_th;
     int8_t  skip_angular_delta3_th;
 } IntraCtrls;
+
+// MRLS (Multiple Reference Line Selection) search control
+typedef struct MrlCtrls {
+    // 0: MRLS off
+    bool enabled;
+    // Maximum allowed mrl_index
+    uint8_t max_mrls_idx;
+    // Allow blending predictions from multiple reference lines
+    bool allow_multi_line_mrls;
+} MrlCtrls;
 
 typedef struct TxShortcutCtrls {
     // Skip TX at MDS3 if the prev MD stage gave 0 coeffs and MDS0 Distortion is less than the TH. 0 is off, lower is more aggressive
@@ -707,18 +723,18 @@ typedef struct ModeDecisionContext {
     SuperBlock*      sb_ptr;
     BlkStruct*       blk_ptr;
     const BlockGeom* blk_geom;
-    uint32_t* best_candidate_index_array;
-    uint16_t  blk_org_x;
-    uint16_t  blk_org_y;
-    uint32_t  sb_origin_x;
-    uint32_t  sb_origin_y;
-    uint32_t  round_origin_x;
-    uint32_t  round_origin_y;
-    bool      has_uv;
+    uint32_t*        best_candidate_index_array;
+    uint16_t         blk_org_x;
+    uint16_t         blk_org_y;
+    uint32_t         sb_origin_x;
+    uint32_t         sb_origin_y;
+    uint32_t         round_origin_x;
+    uint32_t         round_origin_y;
+    bool             has_uv;
     Part             shape; // TODO: Remove, deprecated for AV2
-    uint8_t   hbd_md;
-    uint8_t   encoder_bit_depth;
-    uint16_t qp_index;
+    uint8_t          hbd_md;
+    uint8_t          encoder_bit_depth;
+    uint16_t         qp_index;
     uint64_t         three_quad_energy;
     uint32_t         txb_1d_offset;
     bool             uv_intra_comp_only;
@@ -764,21 +780,24 @@ typedef struct ModeDecisionContext {
     uint16_t*         cfl_temp_chroma_recon;
     uint32_t          cfl_temp_chroma_stride;
 
-    uint16_t*         ibc_recon_mirror_y;
-    uint16_t*         ibc_recon_mirror_u;
-    uint16_t*         ibc_recon_mirror_v;
-    uint32_t          ibc_recon_mirror_luma_size;
-    uint32_t          ibc_recon_mirror_chroma_size;
-    int               ibc_recon_mirror_blk_x;
-    int               ibc_recon_mirror_blk_y;
-    bool              cfl_recon_staged;
-    bool              blk_skip_decision;
-    Mv                sb_me_mv[MAX_NUM_OF_REF_PIC_LIST][MAX_REF_IDX];
-    Mv       fp_me_mv[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
-    Mv       sub_me_mv[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
-    uint32_t post_subpel_me_mv_cost[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
-    Mv       best_pme_mv[MAX_NUM_OF_REF_PIC_LIST][MAX_REF_IDX];
-    int8_t   valid_pme_mv[MAX_NUM_OF_REF_PIC_LIST][MAX_REF_IDX];
+    uint16_t* ibc_recon_mirror_y;
+    uint16_t* ibc_recon_mirror_u;
+    uint16_t* ibc_recon_mirror_v;
+    uint32_t  ibc_recon_mirror_luma_size;
+    uint32_t  ibc_recon_mirror_chroma_size;
+    int       ibc_recon_mirror_blk_x;
+    int       ibc_recon_mirror_blk_y;
+    bool      cfl_recon_staged;
+    uint16_t* mrl_temp_luma_recon;
+    uint32_t  mrl_temp_luma_stride;
+    bool      mrl_recon_staged;
+    bool      blk_skip_decision;
+    Mv        sb_me_mv[MAX_NUM_OF_REF_PIC_LIST][MAX_REF_IDX];
+    Mv        fp_me_mv[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
+    Mv        sub_me_mv[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
+    uint32_t  post_subpel_me_mv_cost[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
+    Mv        best_pme_mv[MAX_NUM_OF_REF_PIC_LIST][MAX_REF_IDX];
+    int8_t    valid_pme_mv[MAX_NUM_OF_REF_PIC_LIST][MAX_REF_IDX];
     // Store MVP during MD search - only results are forwarded to encdec
     CandidateMv ref_mv_stack[SV1_MODE_CTX_REF_FRAMES][MAX_REF_MV_STACK_SIZE];
     // Store inter_mode_ctx for each reference during MD search - only ctx for winning ref frame is forwarded to encdec
@@ -821,22 +840,23 @@ typedef struct ModeDecisionContext {
     TXFM_CONTEXT*  above_txfm_context;
     TXFM_CONTEXT*  left_txfm_context;
     IntraCtrls     intra_ctrls;
+    MrlCtrls       mrls_ctrls;
     MdRateEstCtrls rate_est_ctrls;
     // use coeff rate and slipt flag rate only (no MVP derivation)
     uint8_t shut_fast_rate;
     // Control fast_coeff_est_level per mds
     uint8_t mds_fast_coeff_est_level;
     // Control subres_step per mds
-    uint8_t              md_allow_intrabc;
-    uint8_t              md_palette_level;
+    uint8_t md_allow_intrabc;
+    uint8_t md_palette_level;
     // MAX_PAL_CAND maps of MAX_PALETTE_SQUARE, one per injected palette candidate
     uint8_t* palette_cand_map;
     // avm/SVT-AV1 PALETTE_BUFFER::kmeans_data_buf; too large for the stack
     int* palette_kmeans_data;
     // SVT-AV1 palette_cand_array/palette_size_array_0: one palette per injected candidate
-    PALETTE_MODE_INFO*   palette_cand_pmi;
-    DepthRemovalCtrls    depth_removal_ctrls;
-    PfCtrls              pf_ctrls;
+    PALETTE_MODE_INFO* palette_cand_pmi;
+    DepthRemovalCtrls  depth_removal_ctrls;
+    PfCtrls            pf_ctrls;
     // Control signals for MD sparse search (used for increasing ME search for active clips)
     MdNsqMotionSearchCtrls md_nsq_me_ctrls;
     MdPmeCtrls             md_pme_ctrls;
@@ -849,23 +869,23 @@ typedef struct ModeDecisionContext {
     InterIntraCompCtrls    inter_intra_comp_ctrls;
     RefResults             ref_filtering_res[TOT_INTER_GROUP][MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
     RefPruningControls     ref_pruning_ctrls;
-    CflCtrls            cfl_ctrls;
+    CflCtrls               cfl_ctrls;
     MhccpCtrls             mhccp_ctrls;
-    TxsControls         txs_ctrls;
-    TxtControls         txt_ctrls;
-    CandReductionCtrls  cand_reduction_ctrls;
+    TxsControls            txs_ctrls;
+    TxtControls            txt_ctrls;
+    CandReductionCtrls     cand_reduction_ctrls;
     PartitionCtrls         part_ctrls;
-    RdoqCtrls           rdoq_ctrls;
-    uint8_t             sb_size;
+    RdoqCtrls              rdoq_ctrls;
+    uint8_t                sb_size;
 
     // Data to store eob/bob/txb_ctx for avm encode paths. avm uses block offsets, rather than txb_itr to index the fields.
     // Hence we add dedicated (larger) structs to use just for the avm encode paths (data copied to smaller svt structures after).
-    AvmEobData          avm_eob;
-    AvmBobData          avm_bob;
-    AvmTxbCtxData       avm_txb_ctx;
-    PictureBufferDesc*  recon_coeff_ptr[TX_TYPES];
-    PictureBufferDesc*  recon_ptr[TX_TYPES];
-    PictureBufferDesc*  quant_coeff_ptr[TX_TYPES];
+    AvmEobData         avm_eob;
+    AvmBobData         avm_bob;
+    AvmTxbCtxData      avm_txb_ctx;
+    PictureBufferDesc* recon_coeff_ptr[TX_TYPES];
+    PictureBufferDesc* recon_ptr[TX_TYPES];
+    PictureBufferDesc* quant_coeff_ptr[TX_TYPES];
     // buffer used to store transformed coeffs during TX/Q/IQ. TX'd coeffs are only needed
     // temporarily, so no need to save for each TX type.
     PictureBufferDesc* tx_coeffs;
@@ -936,8 +956,8 @@ typedef struct ModeDecisionContext {
     // be removed)
     // 0: off, 1: on, 2: on (more aggressive)
     uint8_t approx_inter_rate;
-    uint8_t  is_intra_bordered;
-    uint8_t  updated_enable_pme;
+    uint8_t is_intra_bordered;
+    uint8_t updated_enable_pme;
     // Indicates which chroma components (if any) are complex, relative to luma. Chroma TX shortcuts
     // based on luma should not be used when chroma is complex.
     uint8_t chroma_complexity;

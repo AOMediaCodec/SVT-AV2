@@ -255,11 +255,11 @@ static void set_hme_search_params(PictureParentControlSet* pcs, MeContext* me_ct
                                             pcs->scs->static_config.qp,
                                             pcs->scs->static_config.encoder_bit_depth);
     me_ctx->hme_l0_sa.sa_min.width  = MAX(8,
-                                         DIVIDE_AND_ROUND(me_ctx->hme_l0_sa.sa_min.width * q_weight, q_weight_denom));
+                                          DIVIDE_AND_ROUND(me_ctx->hme_l0_sa.sa_min.width * q_weight, q_weight_denom));
     me_ctx->hme_l0_sa.sa_min.height = MAX(8,
                                           DIVIDE_AND_ROUND(me_ctx->hme_l0_sa.sa_min.height * q_weight, q_weight_denom));
     me_ctx->hme_l0_sa.sa_max.width  = MAX(96,
-                                         DIVIDE_AND_ROUND(me_ctx->hme_l0_sa.sa_max.width * q_weight, q_weight_denom));
+                                          DIVIDE_AND_ROUND(me_ctx->hme_l0_sa.sa_max.width * q_weight, q_weight_denom));
     me_ctx->hme_l0_sa.sa_max.height = MAX(96,
                                           DIVIDE_AND_ROUND(me_ctx->hme_l0_sa.sa_max.height * q_weight, q_weight_denom));
     // Set the HME Level 1 and Level 2 refinement areas
@@ -1951,7 +1951,7 @@ void svt_aom_sig_deriv_multi_processes_allintra(SequenceControlSet* scs, Picture
     // Set whether restoration filtering is enabled for this frame
     pcs->enable_restoration = (wn > 0);
 
-    pcs->max_can_count             = svt_aom_get_max_can_count(enc_mode);
+    pcs->max_can_count = svt_aom_get_max_can_count(enc_mode);
 }
 
 /******************************************************
@@ -2016,7 +2016,7 @@ void svt_aom_set_gm_controls(PictureParentControlSet* pcs, uint8_t gm_level) {
         gm_ctrls->ref_idx0_only           = 1;
         gm_ctrls->rfn_early_exit          = 1;
         gm_ctrls->correspondence_method   = pcs->input_resolution <= INPUT_SIZE_480p_RANGE ? MV_8x8
-              : pcs->input_resolution <= INPUT_SIZE_1080p_RANGE                            ? MV_16x16
+            : pcs->input_resolution <= INPUT_SIZE_1080p_RANGE                              ? MV_16x16
                                                                                            : MV_32x32;
         break;
     case 4:
@@ -2035,7 +2035,7 @@ void svt_aom_set_gm_controls(PictureParentControlSet* pcs, uint8_t gm_level) {
         gm_ctrls->ref_idx0_only           = 1;
         gm_ctrls->rfn_early_exit          = 1;
         gm_ctrls->correspondence_method   = pcs->input_resolution <= INPUT_SIZE_480p_RANGE ? MV_8x8
-              : pcs->input_resolution <= INPUT_SIZE_1080p_RANGE                            ? MV_16x16
+            : pcs->input_resolution <= INPUT_SIZE_1080p_RANGE                              ? MV_16x16
                                                                                            : MV_32x32;
         break;
     default:
@@ -2329,13 +2329,6 @@ void svt_aom_sig_deriv_pre_analysis_scs(SequenceControlSet* scs) {
         scs->seq_header.enable_inter_ist = 0;
     } else {
         scs->seq_header.enable_inter_ist = (uint8_t)scs->enable_inter_ist;
-    }
-#endif
-#if CONFIG_MRLS
-    if (scs->enable_mrls == DEFAULT) {
-        scs->seq_header.enable_mrls = 0;
-    } else {
-        scs->seq_header.enable_mrls = (uint8_t)scs->enable_mrls;
     }
 #endif
 #if CONFIG_CCSO
@@ -3178,90 +3171,90 @@ void svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level) {
 
     switch (txt_level) {
     case 0:
-        txt_ctrls->enabled = 0;
-        txt_ctrls->early_exit_dist_th          = 0;
-        txt_ctrls->early_exit_coeff_th         = 0;
-        txt_ctrls->satd_early_exit_th_intra    = 0;
-        txt_ctrls->satd_early_exit_th_inter    = 0;
-        txt_ctrls->satd_th_q_weight            = 0;
-        txt_ctrls->txt_rate_cost_th            = 0;
+        txt_ctrls->enabled                  = 0;
+        txt_ctrls->early_exit_dist_th       = 0;
+        txt_ctrls->early_exit_coeff_th      = 0;
+        txt_ctrls->satd_early_exit_th_intra = 0;
+        txt_ctrls->satd_early_exit_th_inter = 0;
+        txt_ctrls->satd_th_q_weight         = 0;
+        txt_ctrls->txt_rate_cost_th         = 0;
         break;
     case 1:
-        txt_ctrls->enabled = 1;
-        txt_ctrls->early_exit_dist_th          = 0;
-        txt_ctrls->early_exit_coeff_th         = 0;
-        txt_ctrls->satd_early_exit_th_intra    = 0;
-        txt_ctrls->satd_early_exit_th_inter    = 0;
-        txt_ctrls->satd_th_q_weight            = 0;
-        txt_ctrls->txt_rate_cost_th            = 0;
+        txt_ctrls->enabled                  = 1;
+        txt_ctrls->early_exit_dist_th       = 0;
+        txt_ctrls->early_exit_coeff_th      = 0;
+        txt_ctrls->satd_early_exit_th_intra = 0;
+        txt_ctrls->satd_early_exit_th_inter = 0;
+        txt_ctrls->satd_th_q_weight         = 0;
+        txt_ctrls->txt_rate_cost_th         = 0;
         break;
     case 2:
-        txt_ctrls->enabled = 1;
-        txt_ctrls->early_exit_dist_th          = 0;
-        txt_ctrls->early_exit_coeff_th         = 0;
-        txt_ctrls->satd_early_exit_th_intra    = 20;
-        txt_ctrls->satd_early_exit_th_inter    = 20;
-        txt_ctrls->satd_th_q_weight            = 1;
-        txt_ctrls->txt_rate_cost_th            = 250;
+        txt_ctrls->enabled                  = 1;
+        txt_ctrls->early_exit_dist_th       = 0;
+        txt_ctrls->early_exit_coeff_th      = 0;
+        txt_ctrls->satd_early_exit_th_intra = 20;
+        txt_ctrls->satd_early_exit_th_inter = 20;
+        txt_ctrls->satd_th_q_weight         = 1;
+        txt_ctrls->txt_rate_cost_th         = 250;
         break;
     case 3:
-        txt_ctrls->enabled = 1;
-        txt_ctrls->early_exit_dist_th          = 0;
-        txt_ctrls->early_exit_coeff_th         = 0;
-        txt_ctrls->satd_early_exit_th_intra    = 15;
-        txt_ctrls->satd_early_exit_th_inter    = 15;
-        txt_ctrls->satd_th_q_weight            = 1;
-        txt_ctrls->txt_rate_cost_th            = 250;
+        txt_ctrls->enabled                  = 1;
+        txt_ctrls->early_exit_dist_th       = 0;
+        txt_ctrls->early_exit_coeff_th      = 0;
+        txt_ctrls->satd_early_exit_th_intra = 15;
+        txt_ctrls->satd_early_exit_th_inter = 15;
+        txt_ctrls->satd_th_q_weight         = 1;
+        txt_ctrls->txt_rate_cost_th         = 250;
         break;
     case 4:
-        txt_ctrls->enabled = 1;
-        txt_ctrls->early_exit_dist_th          = 0;
-        txt_ctrls->early_exit_coeff_th         = 0;
-        txt_ctrls->satd_early_exit_th_intra    = 10;
-        txt_ctrls->satd_early_exit_th_inter    = 10;
-        txt_ctrls->satd_th_q_weight            = 1;
-        txt_ctrls->txt_rate_cost_th            = 250;
+        txt_ctrls->enabled                  = 1;
+        txt_ctrls->early_exit_dist_th       = 0;
+        txt_ctrls->early_exit_coeff_th      = 0;
+        txt_ctrls->satd_early_exit_th_intra = 10;
+        txt_ctrls->satd_early_exit_th_inter = 10;
+        txt_ctrls->satd_th_q_weight         = 1;
+        txt_ctrls->txt_rate_cost_th         = 250;
         break;
     case 5:
-        txt_ctrls->enabled                     = 1;
-        txt_ctrls->early_exit_dist_th          = 0;
-        txt_ctrls->early_exit_coeff_th         = 0;
-        txt_ctrls->satd_early_exit_th_intra    = 10;
-        txt_ctrls->satd_early_exit_th_inter    = 5;
-        txt_ctrls->satd_th_q_weight            = 1;
-        txt_ctrls->txt_rate_cost_th            = 100;
+        txt_ctrls->enabled                  = 1;
+        txt_ctrls->early_exit_dist_th       = 0;
+        txt_ctrls->early_exit_coeff_th      = 0;
+        txt_ctrls->satd_early_exit_th_intra = 10;
+        txt_ctrls->satd_early_exit_th_inter = 5;
+        txt_ctrls->satd_th_q_weight         = 1;
+        txt_ctrls->txt_rate_cost_th         = 100;
 
         break;
     case 6:
-        txt_ctrls->enabled = 1;
-        txt_ctrls->early_exit_dist_th          = 0;
-        txt_ctrls->early_exit_coeff_th         = 0;
-        txt_ctrls->satd_early_exit_th_intra    = 10;
-        txt_ctrls->satd_early_exit_th_inter    = 5;
-        txt_ctrls->satd_th_q_weight            = 1;
-        txt_ctrls->txt_rate_cost_th            = 100;
+        txt_ctrls->enabled                  = 1;
+        txt_ctrls->early_exit_dist_th       = 0;
+        txt_ctrls->early_exit_coeff_th      = 0;
+        txt_ctrls->satd_early_exit_th_intra = 10;
+        txt_ctrls->satd_early_exit_th_inter = 5;
+        txt_ctrls->satd_th_q_weight         = 1;
+        txt_ctrls->txt_rate_cost_th         = 100;
         break;
     case 7:
         // ref lvl_5
-        txt_ctrls->enabled = 1;
-        txt_ctrls->early_exit_dist_th          = 0;
-        txt_ctrls->early_exit_coeff_th         = 0;
-        txt_ctrls->satd_early_exit_th_intra    = 10;
-        txt_ctrls->satd_early_exit_th_inter    = 5;
-        txt_ctrls->satd_th_q_weight            = 1;
-        txt_ctrls->txt_rate_cost_th            = 100;
+        txt_ctrls->enabled                  = 1;
+        txt_ctrls->early_exit_dist_th       = 0;
+        txt_ctrls->early_exit_coeff_th      = 0;
+        txt_ctrls->satd_early_exit_th_intra = 10;
+        txt_ctrls->satd_early_exit_th_inter = 5;
+        txt_ctrls->satd_th_q_weight         = 1;
+        txt_ctrls->txt_rate_cost_th         = 100;
         break;
     case 8:
-        txt_ctrls->enabled = 1;
-        txt_ctrls->early_exit_dist_th          = 0;
-        txt_ctrls->early_exit_coeff_th         = 0;
-        txt_ctrls->satd_early_exit_th_intra    = 10;
-        txt_ctrls->satd_early_exit_th_inter    = 5;
-        txt_ctrls->satd_th_q_weight            = 1;
-        txt_ctrls->txt_rate_cost_th            = 100;
+        txt_ctrls->enabled                  = 1;
+        txt_ctrls->early_exit_dist_th       = 0;
+        txt_ctrls->early_exit_coeff_th      = 0;
+        txt_ctrls->satd_early_exit_th_intra = 10;
+        txt_ctrls->satd_early_exit_th_inter = 5;
+        txt_ctrls->satd_th_q_weight         = 1;
+        txt_ctrls->txt_rate_cost_th         = 100;
         break;
     case 9:
-        txt_ctrls->enabled = 1;
+        txt_ctrls->enabled                  = 1;
         txt_ctrls->early_exit_dist_th       = 0;
         txt_ctrls->early_exit_coeff_th      = 0;
         txt_ctrls->satd_early_exit_th_intra = 10;
@@ -3270,13 +3263,13 @@ void svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level) {
         txt_ctrls->txt_rate_cost_th         = 65;
         break;
     case 10:
-        txt_ctrls->enabled = 1;
-        txt_ctrls->early_exit_dist_th          = 0;
-        txt_ctrls->early_exit_coeff_th         = 0;
-        txt_ctrls->satd_early_exit_th_intra    = 10;
-        txt_ctrls->satd_early_exit_th_inter    = 5;
-        txt_ctrls->satd_th_q_weight            = 1;
-        txt_ctrls->txt_rate_cost_th            = 50;
+        txt_ctrls->enabled                  = 1;
+        txt_ctrls->early_exit_dist_th       = 0;
+        txt_ctrls->early_exit_coeff_th      = 0;
+        txt_ctrls->satd_early_exit_th_intra = 10;
+        txt_ctrls->satd_early_exit_th_inter = 5;
+        txt_ctrls->satd_th_q_weight         = 1;
+        txt_ctrls->txt_rate_cost_th         = 50;
         break;
     default:
         assert(0);
@@ -3638,6 +3631,49 @@ void svt_aom_set_cwp_controls(ModeDecisionContext* ctx, uint8_t cwp_level) {
     case 2:
         cwp_ctrls->enabled        = 1;
         cwp_ctrls->first_drl_only = 1;
+        break;
+    default:
+        assert(0);
+        break;
+    }
+}
+
+uint8_t svt_aom_get_mrls_level_default(EncMode enc_mode) {
+    uint8_t mrls_level;
+
+    if (enc_mode <= ENC_M1) {
+        mrls_level = 1;
+    } else {
+        mrls_level = 0;
+    }
+    return mrls_level;
+}
+
+uint8_t svt_aom_get_mrls_level_rtc(EncMode enc_mode) {
+    (void)enc_mode;
+    uint8_t mrls_level = 0;
+    return mrls_level;
+}
+
+uint8_t svt_aom_get_mrls_level_allintra(EncMode enc_mode) {
+    (void)enc_mode;
+    uint8_t mrls_level = 1;
+    return mrls_level;
+}
+
+void svt_aom_set_mrls_controls(ModeDecisionContext* ctx, uint8_t mrls_level) {
+    MrlCtrls* mrls_ctrls = &ctx->mrls_ctrls;
+
+    switch (mrls_level) {
+    case 0:
+        mrls_ctrls->enabled               = 0;
+        mrls_ctrls->max_mrls_idx          = 0;
+        mrls_ctrls->allow_multi_line_mrls = 0;
+        break;
+    case 1:
+        mrls_ctrls->enabled               = 1;
+        mrls_ctrls->max_mrls_idx          = MRL_LINE_NUMBER;
+        mrls_ctrls->allow_multi_line_mrls = 0;
         break;
     default:
         assert(0);
@@ -4090,7 +4126,6 @@ uint8_t svt_aom_set_nic_controls(ModeDecisionContext* ctx, uint8_t nic_level) {
             nic_pruning_ctrls->mds2_cand_th_rank_factor = 1;
             nic_pruning_ctrls->mds2_relative_dev_th     = 5;
             nic_pruning_ctrls->mds3_cand_base_th        = 15;
-
         }
         md_staging_mode = MD_STAGING_MODE_1;
         break;
@@ -4831,7 +4866,7 @@ static bool get_sb_tpl_intra_stats(PictureControlSet* pcs, ModeDecisionContext* 
         const uint32_t mb_origin_x     = ctx->sb_origin_x;
         const uint32_t mb_origin_y     = ctx->sb_origin_y;
         const int      tpl_blk_size    = ppcs->tpl_ctrls.dispenser_search_level == 0 ? 16
-                    : ppcs->tpl_ctrls.dispenser_search_level == 1                    ? 32
+            : ppcs->tpl_ctrls.dispenser_search_level == 1                            ? 32
                                                                                      : 64;
         // tpl_src_stats_buffer is created for 16x16 always, so TPL dispenser is for larger block sizes
         // the step between blocks must be adjusted
@@ -5021,7 +5056,6 @@ static void set_intra_ctrls(PictureControlSet* pcs, ModeDecisionContext* ctx, ui
         assert(0);
         break;
     }
-
 
     switch (dist_based_ang_intra_level) {
     case 0:
@@ -5323,13 +5357,13 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
 }
 
 void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionContext* ctx) {
-    EncMode                  enc_mode             = pcs->enc_mode;
-    PictureParentControlSet* ppcs                 = pcs->ppcs;
+    EncMode                  enc_mode = pcs->enc_mode;
+    PictureParentControlSet* ppcs     = pcs->ppcs;
 
-    uint32_t                 me_8x8_cost_variance = (uint32_t)~0;
-    uint32_t                 me_64x64_distortion  = (uint32_t)~0;
-    uint8_t                  l0_was_skip = 0, l1_was_skip = 0;
-    uint8_t                  ref_skip_perc = pcs->ref_skip_percentage;
+    uint32_t me_8x8_cost_variance = (uint32_t)~0;
+    uint32_t me_64x64_distortion  = (uint32_t)~0;
+    uint8_t  l0_was_skip = 0, l1_was_skip = 0;
+    uint8_t  ref_skip_perc = pcs->ref_skip_percentage;
 
     svt_aom_set_nic_controls(ctx, pcs->nic_level);
     set_cand_reduction_ctrls(pcs,
@@ -5359,6 +5393,7 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
     //set Warped-Motion controls from Picture level.
     svt_aom_set_wm_controls(ctx, pcs->wm_level);
     svt_aom_set_cwp_controls(ctx, pcs->cwp_level);
+    svt_aom_set_mrls_controls(ctx, pcs->mrls_level);
     svt_aom_set_jmvd_controls(ctx, pcs->jmvd_level);
     set_amvd_controls(ctx, pcs->amvd_level);
 
@@ -5423,19 +5458,19 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
     ctx->mds0_use_hadamard_sb = false;
 
     set_mds0_controls(ctx, pcs->mds0_level);
-    ctx->tune_ssim_level  = SSIM_LVL_0;
+    ctx->tune_ssim_level = SSIM_LVL_0;
 }
 
 void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* ctx) {
-    EncMode                  enc_mode             = pcs->enc_mode;
-    PictureParentControlSet* ppcs                 = pcs->ppcs;
-    const uint8_t            sc_class1            = ppcs->sc_class1;
+    EncMode                  enc_mode  = pcs->enc_mode;
+    PictureParentControlSet* ppcs      = pcs->ppcs;
+    const uint8_t            sc_class1 = ppcs->sc_class1;
 
-    uint32_t                 me_8x8_cost_variance = (uint32_t)~0;
-    uint32_t                 me_64x64_distortion  = (uint32_t)~0;
-    uint8_t                  l0_was_skip = 0, l1_was_skip = 0;
-    uint8_t                  ref_skip_perc = pcs->ref_skip_percentage;
-    const bool               flat_rtc      = pcs->scs->use_flat_ipp;
+    uint32_t   me_8x8_cost_variance = (uint32_t)~0;
+    uint32_t   me_64x64_distortion  = (uint32_t)~0;
+    uint8_t    l0_was_skip = 0, l1_was_skip = 0;
+    uint8_t    ref_skip_perc = pcs->ref_skip_percentage;
+    const bool flat_rtc      = pcs->scs->use_flat_ipp;
 
     svt_aom_set_nic_controls(ctx, pcs->nic_level);
     set_cand_reduction_ctrls(pcs,
@@ -5465,6 +5500,7 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
     //set Warped-Motion controls from Picture level.
     svt_aom_set_wm_controls(ctx, pcs->wm_level);
     svt_aom_set_cwp_controls(ctx, pcs->cwp_level);
+    svt_aom_set_mrls_controls(ctx, pcs->mrls_level);
     svt_aom_set_jmvd_controls(ctx, pcs->jmvd_level);
     set_amvd_controls(ctx, pcs->amvd_level);
 
@@ -5531,16 +5567,16 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
     ctx->mds0_use_hadamard_sb = false;
 
     set_mds0_controls(ctx, pcs->mds0_level);
-    ctx->tune_ssim_level  = SSIM_LVL_0;
+    ctx->tune_ssim_level = SSIM_LVL_0;
 }
 
 void svt_aom_sig_deriv_enc_dec_allintra(PictureControlSet* pcs, ModeDecisionContext* ctx) {
-    PictureParentControlSet* ppcs                 = pcs->ppcs;
+    PictureParentControlSet* ppcs = pcs->ppcs;
 
-    uint32_t       me_8x8_cost_variance = (uint32_t)~0;
-    uint32_t       me_64x64_distortion  = (uint32_t)~0;
-    uint8_t        l0_was_skip = 0, l1_was_skip = 0;
-    uint8_t        ref_skip_perc = pcs->ref_skip_percentage;
+    uint32_t me_8x8_cost_variance = (uint32_t)~0;
+    uint32_t me_64x64_distortion  = (uint32_t)~0;
+    uint8_t  l0_was_skip = 0, l1_was_skip = 0;
+    uint8_t  ref_skip_perc = pcs->ref_skip_percentage;
 
     svt_aom_set_nic_controls(ctx, pcs->nic_level);
     set_cand_reduction_ctrls(pcs,
@@ -5569,6 +5605,7 @@ void svt_aom_sig_deriv_enc_dec_allintra(PictureControlSet* pcs, ModeDecisionCont
     ctx->new_nearest_near_comb_injection = 0;
     svt_aom_set_wm_controls(ctx, 0);
     svt_aom_set_cwp_controls(ctx, 0);
+    svt_aom_set_mrls_controls(ctx, pcs->mrls_level);
     svt_aom_set_jmvd_controls(ctx, pcs->jmvd_level);
     set_amvd_controls(ctx, pcs->amvd_level);
     ctx->unipred3x3_injection = 0;
@@ -5616,7 +5653,7 @@ void svt_aom_sig_deriv_enc_dec_allintra(PictureControlSet* pcs, ModeDecisionCont
     ctx->mds0_use_hadamard_sb = true;
 
     set_mds0_controls(ctx, pcs->mds0_level);
-    ctx->tune_ssim_level  = SSIM_LVL_0;
+    ctx->tune_ssim_level = SSIM_LVL_0;
 }
 
 /*
@@ -5966,6 +6003,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
         pcs->wm_level = svt_aom_get_wm_level_default(enc_mode, is_not_last_layer);
     }
     pcs->cwp_level  = svt_aom_get_cwp_level_default(enc_mode);
+    pcs->mrls_level = svt_aom_get_mrls_level_default(enc_mode);
     pcs->jmvd_level = svt_aom_get_jmvd_level_default(enc_mode);
     pcs->amvd_level = svt_aom_get_amvd_level_default(enc_mode);
 
@@ -6287,17 +6325,17 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
 }
 
 void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, PictureControlSet* pcs) {
-    PictureParentControlSet* ppcs                = pcs->ppcs;
-    EncMode                  enc_mode            = pcs->enc_mode;
-    const uint8_t            is_ref              = ppcs->is_ref;
-    const uint8_t            is_base             = ppcs->temporal_layer_index == 0;
-    const ResolutionRange    input_resolution    = ppcs->input_resolution;
-    const uint8_t            is_islice           = pcs->slice_type == I_SLICE;
-    const uint8_t            sc_class1           = ppcs->sc_class1;
-    const uint8_t            fast_decode         = scs->static_config.fast_decode;
-    const bool               transition_present  = (ppcs->transition_present == 1);
-    const bool               is_not_last_layer   = !ppcs->is_highest_layer;
-    const bool               flat_rtc            = scs->use_flat_ipp;
+    PictureParentControlSet* ppcs               = pcs->ppcs;
+    EncMode                  enc_mode           = pcs->enc_mode;
+    const uint8_t            is_ref             = ppcs->is_ref;
+    const uint8_t            is_base            = ppcs->temporal_layer_index == 0;
+    const ResolutionRange    input_resolution   = ppcs->input_resolution;
+    const uint8_t            is_islice          = pcs->slice_type == I_SLICE;
+    const uint8_t            sc_class1          = ppcs->sc_class1;
+    const uint8_t            fast_decode        = scs->static_config.fast_decode;
+    const bool               transition_present = (ppcs->transition_present == 1);
+    const bool               is_not_last_layer  = !ppcs->is_highest_layer;
+    const bool               flat_rtc           = scs->use_flat_ipp;
     //MFMV
     uint8_t mfmv_level = 0;
     if (is_islice || scs->mfmv_enabled == 0 || pcs->ppcs->frm_hdr.error_resilient_mode) {
@@ -6337,6 +6375,7 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
     pcs->wm_level = 0;
 
     pcs->cwp_level  = svt_aom_get_cwp_level_rtc(enc_mode);
+    pcs->mrls_level = svt_aom_get_mrls_level_rtc(enc_mode);
     pcs->jmvd_level = svt_aom_get_jmvd_level_rtc(enc_mode);
     pcs->amvd_level = svt_aom_get_amvd_level_rtc(enc_mode);
 
@@ -6607,6 +6646,7 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
     pcs->wm_level = 0;
 
     pcs->cwp_level  = svt_aom_get_cwp_level_allintra(enc_mode);
+    pcs->mrls_level = svt_aom_get_mrls_level_allintra(enc_mode);
     pcs->jmvd_level = svt_aom_get_jmvd_level_allintra(enc_mode);
     pcs->amvd_level = svt_aom_get_amvd_level_allintra(enc_mode);
 

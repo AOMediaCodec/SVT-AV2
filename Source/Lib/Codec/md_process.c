@@ -41,6 +41,7 @@ static void mode_decision_context_dctor(Ptr p) {
     SVT_DELETE(obj->cand_bf_tx_depth_2);
     SVT_FREE_ALIGNED_ARRAY(obj->cfl_temp_luma_recon);
     SVT_FREE_ALIGNED_ARRAY(obj->cfl_temp_chroma_recon);
+    SVT_FREE_ALIGNED_ARRAY(obj->mrl_temp_luma_recon);
     SVT_FREE(obj->ibc_recon_mirror_y);
     SVT_FREE(obj->ibc_recon_mirror_u);
     SVT_FREE(obj->ibc_recon_mirror_v);
@@ -419,6 +420,14 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
         const uint32_t cfl_ch       = CFL_NBR_CHROMA_DIM;
         ctx->cfl_temp_chroma_stride = cfl_cw;
         SVT_MALLOC_ALIGNED(ctx->cfl_temp_chroma_recon, sizeof(uint16_t) * cfl_cw * cfl_ch);
+    }
+    // MRLS scratch memory
+    ctx->mrl_recon_staged = false;
+    {
+        const uint32_t mrl_w      = MRL_NBR_LUMA_DIM;
+        const uint32_t mrl_h      = MRL_NBR_LUMA_DIM;
+        ctx->mrl_temp_luma_stride = mrl_w;
+        SVT_MALLOC_ALIGNED(ctx->mrl_temp_luma_recon, sizeof(uint16_t) * mrl_w * mrl_h);
     }
     uint8_t use_update_cdf = 0;
     if (allintra) {
