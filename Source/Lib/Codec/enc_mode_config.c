@@ -2046,7 +2046,7 @@ void svt_aom_set_gm_controls(PictureParentControlSet* pcs, uint8_t gm_level) {
     case 1:
         gm_ctrls->enabled                 = 1;
         gm_ctrls->identiy_exit            = 0;
-        gm_ctrls->search_start_model      = SV1_TRANSLATION;
+        gm_ctrls->search_start_model      = SV1_ROTZOOM;
         gm_ctrls->search_end_model        = SV1_AFFINE;
         gm_ctrls->skip_identity           = 0;
         gm_ctrls->bypass_based_on_me      = 0;
@@ -2064,7 +2064,7 @@ void svt_aom_set_gm_controls(PictureParentControlSet* pcs, uint8_t gm_level) {
     case 2:
         gm_ctrls->enabled                 = 1;
         gm_ctrls->identiy_exit            = 1;
-        gm_ctrls->search_start_model      = SV1_TRANSLATION;
+        gm_ctrls->search_start_model      = SV1_ROTZOOM;
         gm_ctrls->search_end_model        = SV1_ROTZOOM;
         gm_ctrls->skip_identity           = 0;
         gm_ctrls->bypass_based_on_me      = 0;
@@ -2081,7 +2081,7 @@ void svt_aom_set_gm_controls(PictureParentControlSet* pcs, uint8_t gm_level) {
     case 3:
         gm_ctrls->enabled                 = 1;
         gm_ctrls->identiy_exit            = 1;
-        gm_ctrls->search_start_model      = SV1_TRANSLATION;
+        gm_ctrls->search_start_model      = SV1_ROTZOOM;
         gm_ctrls->search_end_model        = SV1_ROTZOOM;
         gm_ctrls->skip_identity           = 0;
         gm_ctrls->bypass_based_on_me      = 1;
@@ -2100,7 +2100,7 @@ void svt_aom_set_gm_controls(PictureParentControlSet* pcs, uint8_t gm_level) {
     case 4:
         gm_ctrls->enabled                 = 1;
         gm_ctrls->identiy_exit            = 1;
-        gm_ctrls->search_start_model      = SV1_TRANSLATION;
+        gm_ctrls->search_start_model      = SV1_ROTZOOM;
         gm_ctrls->search_end_model        = SV1_ROTZOOM;
         gm_ctrls->skip_identity           = 1;
         gm_ctrls->bypass_based_on_me      = 1;

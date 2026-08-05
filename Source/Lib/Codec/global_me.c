@@ -33,7 +33,7 @@ static void compute_global_motion(PictureParentControlSet* pcs, int* frm_corners
                                   PictureBufferDesc* input_pic, //src frame for refinement
                                   PictureBufferDesc* ref_pic, //ref frame for refinement
                                   uint8_t            sf, //downsacle factor between det and refinement
-                                  uint8_t chess_refn, SV1_WarpedMotionParams* best_wm, int allow_high_precision_mv,
+                                  uint8_t chess_refn, SV1_WarpedMotionParams* best_wm, MvSubpelPrecision precision,
                                   uint8_t list_idx, uint8_t ref_idx);
 
 //gm pre-processing pass, is an analysis pass done at the same time TF to detect any GM activity in
@@ -47,7 +47,7 @@ void svt_aom_gm_pre_processor(PictureParentControlSet* pcs, PictureParentControl
     //final gm controls will be set later for the final gm detection pass.
     pcs->gm_ctrls.enabled                 = 1;
     pcs->gm_ctrls.identiy_exit            = 1;
-    pcs->gm_ctrls.search_start_model      = SV1_TRANSLATION;
+    pcs->gm_ctrls.search_start_model      = SV1_ROTZOOM;
     pcs->gm_ctrls.search_end_model        = SV1_ROTZOOM;
     pcs->gm_ctrls.bypass_based_on_me      = 1;
     pcs->gm_ctrls.params_refinement_steps = 2;
@@ -122,7 +122,7 @@ void svt_aom_gm_pre_processor(PictureParentControlSet* pcs, PictureParentControl
             detect_refn_scale_factor,
             pcs->gm_ctrls.chess_rfn,
             &wm_tmp[0],
-            pcs->frm_hdr.allow_high_precision_mv,
+            pcs->av2_cm->features.fr_mv_precision,
             0, //list_idx/ref_idx used for generating correspondences when correspondence_method is MV-based. That is incompatable with pp, so just send 0; it won't be used
             0);
 
@@ -271,7 +271,7 @@ void svt_aom_global_motion_estimation(PictureParentControlSet* pcs, PictureBuffe
                                       detect_refine_scale_factor,
                                       chess_refn,
                                       &pcs->global_motion_estimation[list_index][ref_pic_index],
-                                      pcs->frm_hdr.allow_high_precision_mv,
+                                      pcs->av2_cm->features.fr_mv_precision,
                                       list_index,
                                       ref_pic_index);
             }
@@ -323,7 +323,7 @@ static void compute_global_motion(PictureParentControlSet* pcs, int* frm_corners
                                   PictureBufferDesc* input_pic, //src frame for refinement
                                   PictureBufferDesc* ref_pic, //ref frame for refinement
                                   uint8_t            sf, //downsacle factor between det and refinement
-                                  uint8_t chess_refn, SV1_WarpedMotionParams* best_wm, int allow_high_precision_mv,
+                                  uint8_t chess_refn, SV1_WarpedMotionParams* best_wm, MvSubpelPrecision precision,
                                   uint8_t list_idx, uint8_t ref_idx) {
     SV1_WarpedMotionParams        global_motion = SV1_default_warp_params;
     const SV1_WarpedMotionParams* ref_params    = &SV1_default_warp_params;
@@ -392,7 +392,7 @@ static void compute_global_motion(PictureParentControlSet* pcs, int* frm_corners
             //upscale the param before doing refinement
             svt_aom_upscale_wm_params(&tmp_wm_params, sf);
             if (tmp_wm_params.wmtype != SV1_IDENTITY) {
-                const int params_cost = svt_aom_gm_get_params_cost(&tmp_wm_params, ref_params, allow_high_precision_mv);
+                const int params_cost = svt_aom_gm_get_params_cost(&tmp_wm_params, ref_params, precision);
 
                 const int64_t warp_error = svt_av2_refine_integerized_param(&pcs->gm_ctrls,
                                                                             &tmp_wm_params,
@@ -432,7 +432,7 @@ static void compute_global_motion(PictureParentControlSet* pcs, int* frm_corners
         // this motion type, revert to SV1_IDENTITY.
         if (!svt_av2_is_enough_erroradvantage(
                 (double)best_warp_error / ref_sad_error,
-                svt_aom_gm_get_params_cost(&global_motion, ref_params, allow_high_precision_mv),
+                svt_aom_gm_get_params_cost(&global_motion, ref_params, precision),
                 GM_ERRORADV_TR_0)) {
             global_motion = SV1_default_warp_params;
         }

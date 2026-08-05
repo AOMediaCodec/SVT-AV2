@@ -14,51 +14,46 @@
 #include "entropy_coding.h"
 #include "global_motion.h"
 #include "avm_compat/av2/common/cost.h" // AV2_PROB_COST_SHIFT
+#include "avm_compat/av2/common/mv2.h"
+#include "avm_compat/avm_dsp/binary_codes_writer.h"
 
-static int aom_count_signed_primitive_refsubexpfin(uint16_t n, uint16_t k, int16_t ref, int16_t v) {
-    // TODO: Update with proper cost
-    UNUSED(n);
-    UNUSED(k);
-    UNUSED(ref);
-    UNUSED(v);
-    return 0;
-}
+int svt_aom_gm_get_params_cost(const SV1_WarpedMotionParams* gm, const SV1_WarpedMotionParams* ref_gm,
+                               MvSubpelPrecision precision) {
+    const int precision_loss = get_gm_precision_loss(precision);
+    (void)precision_loss;
+    int       params_cost     = 0;
+    const int trans_bits      = GM_ABS_TRANS_BITS;
+    const int trans_prec_diff = GM_TRANS_PREC_DIFF;
+    const int trans_max       = (1 << trans_bits) - 1;
 
-int svt_aom_gm_get_params_cost(const SV1_WarpedMotionParams* gm, const SV1_WarpedMotionParams* ref_gm, int allow_hp) {
-    int params_cost = 0;
-    int trans_bits, trans_prec_diff;
     switch (gm->wmtype) {
     case SV1_AFFINE:
     case SV1_ROTZOOM:
-        params_cost += aom_count_signed_primitive_refsubexpfin(
+        params_cost += avm_count_signed_primitive_refsubexpfin(
             GM_ALPHA_MAX + 1,
             SUBEXPFIN_K,
             (ref_gm->wmmat[2] >> GM_ALPHA_PREC_DIFF) - (1 << GM_ALPHA_PREC_BITS),
             (gm->wmmat[2] >> GM_ALPHA_PREC_DIFF) - (1 << GM_ALPHA_PREC_BITS));
-        params_cost += aom_count_signed_primitive_refsubexpfin(GM_ALPHA_MAX + 1,
+        params_cost += avm_count_signed_primitive_refsubexpfin(GM_ALPHA_MAX + 1,
                                                                SUBEXPFIN_K,
                                                                (ref_gm->wmmat[3] >> GM_ALPHA_PREC_DIFF),
                                                                (gm->wmmat[3] >> GM_ALPHA_PREC_DIFF));
         if (gm->wmtype >= SV1_AFFINE) {
-            params_cost += aom_count_signed_primitive_refsubexpfin(GM_ALPHA_MAX + 1,
+            params_cost += avm_count_signed_primitive_refsubexpfin(GM_ALPHA_MAX + 1,
                                                                    SUBEXPFIN_K,
                                                                    (ref_gm->wmmat[4] >> GM_ALPHA_PREC_DIFF),
                                                                    (gm->wmmat[4] >> GM_ALPHA_PREC_DIFF));
-            params_cost += aom_count_signed_primitive_refsubexpfin(
+            params_cost += avm_count_signed_primitive_refsubexpfin(
                 GM_ALPHA_MAX + 1,
                 SUBEXPFIN_K,
                 (ref_gm->wmmat[5] >> GM_ALPHA_PREC_DIFF) - (1 << GM_ALPHA_PREC_BITS),
                 (gm->wmmat[5] >> GM_ALPHA_PREC_DIFF) - (1 << GM_ALPHA_PREC_BITS));
         }
-        AOM_FALLTHROUGH_INTENDED;
-    case SV1_TRANSLATION:
-        trans_bits      = (gm->wmtype == SV1_TRANSLATION) ? GM_ABS_TRANS_ONLY_BITS - !allow_hp : GM_ABS_TRANS_BITS;
-        trans_prec_diff = (gm->wmtype == SV1_TRANSLATION) ? GM_TRANS_ONLY_PREC_DIFF + !allow_hp : GM_TRANS_PREC_DIFF;
-        params_cost += aom_count_signed_primitive_refsubexpfin((1 << trans_bits) + 1,
+        params_cost += avm_count_signed_primitive_refsubexpfin(trans_max + 1,
                                                                SUBEXPFIN_K,
                                                                (ref_gm->wmmat[0] >> trans_prec_diff),
                                                                (gm->wmmat[0] >> trans_prec_diff));
-        params_cost += aom_count_signed_primitive_refsubexpfin((1 << trans_bits) + 1,
+        params_cost += avm_count_signed_primitive_refsubexpfin(trans_max + 1,
                                                                SUBEXPFIN_K,
                                                                (ref_gm->wmmat[1] >> trans_prec_diff),
                                                                (gm->wmmat[1] >> trans_prec_diff));
