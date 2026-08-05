@@ -38,6 +38,8 @@ static void compute_global_motion(PictureParentControlSet* pcs, int* frm_corners
 
 //gm pre-processing pass, is an analysis pass done at the same time TF to detect any GM activity in
 //the clip. in case of detection in this pre-processing phase, a second GM detection pass is invoked.
+MV_REFERENCE_FRAME svt2_get_ref_frame_type(uint8_t list, uint8_t ref_idx);
+
 void svt_aom_gm_pre_processor(PictureParentControlSet* pcs, PictureParentControlSet** pcs_list) {
     uint8_t            detect_refn_scale_factor;
     PictureBufferDesc *input_detection, *ref_detection, *input_refinement, *ref_refinement;
@@ -138,8 +140,6 @@ void svt_aom_global_motion_estimation(PictureParentControlSet* pcs, PictureBuffe
     PaReferenceObject* pa_reference_object   = (PaReferenceObject*)pcs->pa_ref_pic_wrapper->object_ptr;
     PictureBufferDesc* quarter_picture_ptr   = pa_reference_object->quarter_downsampled_picture_ptr;
     PictureBufferDesc* sixteenth_picture_ptr = pa_reference_object->sixteenth_downsampled_picture_ptr;
-    // Initilize global motion to be OFF for all references frames.
-    memset(pcs->is_global_motion, false, MAX_NUM_OF_REF_PIC_LIST * REF_LIST_MAX_DEPTH);
     // Initilize wmtype to be SV1_IDENTITY for all references frames
     for (uint32_t list_index = REF_LIST_0; list_index < MAX_NUM_OF_REF_PIC_LIST; ++list_index) {
         for (uint32_t ref_pic_index = 0; ref_pic_index < REF_LIST_MAX_DEPTH; ++ref_pic_index) {
@@ -292,12 +292,30 @@ void svt_aom_global_motion_estimation(PictureParentControlSet* pcs, PictureBuffe
                                                                            : pcs->ref_list1_count;
         // Ref Picture Loop
         for (uint32_t ref_pic_index = 0; ref_pic_index < num_of_ref_pic_to_search; ++ref_pic_index) {
-            pcs->is_global_motion[list_index][ref_pic_index] = false;
-            if (pcs->global_motion_estimation[list_index][ref_pic_index].wmtype != SV1_IDENTITY) {
-                pcs->is_global_motion[list_index][ref_pic_index] = true;
-
-                pcs->is_gm_on = 1;
+            if (pcs->global_motion_estimation[list_index][ref_pic_index].wmtype == SV1_IDENTITY) {
+                continue;
             }
+            pcs->is_gm_on                                    = 1;
+
+            const MV_REFERENCE_FRAME ref_frame = svt2_get_ref_frame_type((uint8_t)list_index,
+                                                                         (uint8_t)ref_pic_index);
+            if (ref_frame >= INTER_REFS_PER_FRAME) {
+                continue;
+            }
+            SV1_WarpedMotionParams model = pcs->global_motion_estimation[list_index][ref_pic_index];
+            const uint8_t          sf    = pcs->gm_downsample_level == GM_DOWN ? 2
+                         : pcs->gm_downsample_level == GM_DOWN16               ? 4
+                                                                               : 1;
+            svt_aom_upscale_wm_params(&model, sf);
+
+            WarpedMotionParams* const gm = &pcs->av2_cm->global_motion[ref_frame];
+            *gm                          = default_warp_params;
+            for (int i = 0; i < MAX_PARAMDIM; ++i) {
+                gm->wmmat[i] = model.wmmat[i];
+            }
+            gm->wmtype  = (TransformationType)model.wmtype;
+            gm->invalid = model.invalid;
+            av2_get_shear_params(gm, NULL);
         }
     }
 }

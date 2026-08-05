@@ -35,48 +35,6 @@
 #include "avm_compat/av2/common/pred_common.h"
 
 void        enc_setup_mi(CommonModeInfoParams* mi_params);
-static void set_global_motion_field(PictureControlSet* pcs) {
-    AV2_COMMON* const av2_cm = pcs->ppcs->av2_cm;
-    for (int ref = 0; ref < INTER_REFS_PER_FRAME; ++ref) {
-        av2_cm->global_motion[ref] = default_warp_params;
-        if (av2_cm->cur_frame) {
-            av2_cm->cur_frame->global_motion[ref] = default_warp_params;
-        }
-    }
-    av2_cm->base_global_motion_model    = default_warp_params;
-    av2_cm->base_global_motion_distance = 0;
-
-    // Init Global Motion Vector
-    uint8_t frame_index;
-    for (frame_index = SV1_INTRA_FRAME; frame_index <= SV1_ALTREF_FRAME; ++frame_index) {
-        pcs->ppcs->global_motion[frame_index].wmtype   = SV1_IDENTITY;
-        pcs->ppcs->global_motion[frame_index].alpha    = 0;
-        pcs->ppcs->global_motion[frame_index].beta     = 0;
-        pcs->ppcs->global_motion[frame_index].delta    = 0;
-        pcs->ppcs->global_motion[frame_index].gamma    = 0;
-        pcs->ppcs->global_motion[frame_index].invalid  = 0;
-        pcs->ppcs->global_motion[frame_index].wmmat[0] = 0;
-        pcs->ppcs->global_motion[frame_index].wmmat[1] = 0;
-        pcs->ppcs->global_motion[frame_index].wmmat[2] = (1 << WARPEDMODEL_PREC_BITS);
-        pcs->ppcs->global_motion[frame_index].wmmat[3] = 0;
-        pcs->ppcs->global_motion[frame_index].wmmat[4] = 0;
-        pcs->ppcs->global_motion[frame_index].wmmat[5] = (1 << WARPEDMODEL_PREC_BITS);
-    }
-
-    //Update MV
-    PictureParentControlSet* ppcs = pcs->ppcs;
-    for (frame_index = SV1_INTRA_FRAME; frame_index <= SV1_ALTREF_FRAME; ++frame_index) {
-        const uint8_t list_idx = get_list_idx(frame_index);
-        const uint8_t ref_idx  = get_ref_frame_idx(frame_index);
-        if (!ppcs->is_global_motion[list_idx][ref_idx]) {
-            continue;
-        }
-        ppcs->global_motion[frame_index] = ppcs->global_motion_estimation[list_idx][ref_idx];
-        uint8_t sf = ppcs->gm_downsample_level == GM_DOWN ? 2 : ppcs->gm_downsample_level == GM_DOWN16 ? 4 : 1;
-        svt_aom_upscale_wm_params(&ppcs->global_motion[frame_index], sf);
-    }
-}
-
 void svt_av2_build_quantizer(SvtBitDepth bit_depth, int32_t y_dc_delta_q,
                              int32_t u_dc_delta_q, int32_t u_ac_delta_q, int32_t v_dc_delta_q, int32_t v_ac_delta_q,
                              int base_y_dc_delta_q, int base_uv_dc_delta_q,
@@ -350,8 +308,6 @@ void mdc_init_qp_update(PictureControlSet* pcs) {
     pcs->hp_coded_area    = 0;
     pcs->avg_cnt_zeromv   = 0;
     // TODO: do we need to update the GM fields?
-    set_global_motion_field(pcs);
-
     svt_av2_qm_init(pcs->ppcs);
 
     // Initialize the frame rate estimation tables
@@ -800,8 +756,6 @@ void* svt_aom_mode_decision_configuration_kernel(void* input_ptr) {
         pcs->hp_coded_area    = 0;
         pcs->avg_cnt_zeromv   = 0;
         // Init block selection
-        set_global_motion_field(pcs);
-
         svt_av2_qm_init(pcs->ppcs);
         // Initialize the rate estimation tables for the frame
         init_frame_rate_tables(pcs);

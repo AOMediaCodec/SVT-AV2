@@ -709,6 +709,12 @@ static SvtErrorType reset_pcs_av1(PictureParentControlSet* pcs) {
     pcs->is_gm_on            = -1;
     pcs->gf_interval         = 0;
 
+    for (int ref = 0; ref < INTER_REFS_PER_FRAME; ++ref) {
+        pcs->av2_cm->global_motion[ref] = default_warp_params;
+    }
+    pcs->av2_cm->base_global_motion_model    = default_warp_params;
+    pcs->av2_cm->base_global_motion_distance = 0;
+
     pcs->reference_released                     = 0;
     frm_hdr->skip_mode_params.skip_mode_allowed = 0;
     frm_hdr->skip_mode_params.skip_mode_flag    = 0;
