@@ -2562,10 +2562,7 @@ static INLINE int_mv get_ref_mv_from_stack(int ref_idx, const MV_REFERENCE_FRAME
         zero_mv.as_int = 0;
         return zero_mv;
     } else {
-        int_mv zero_mv;
-        zero_mv.as_int = 0;
-        return zero_mv; //CHKN TMP
-        //return mbmi_ext_frame->global_mvs[ref_frame_type];
+        return mbmi_ext_frame->global_mvs[ref_frame_type];
     }
 }
 

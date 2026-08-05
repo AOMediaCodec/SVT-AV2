@@ -3485,25 +3485,25 @@ static INLINE int is_motion_variation_allowed_compound(
 //   IdentityRowCost identity_row_cost;
 // } Av2ColorMapParam;
 
-// static INLINE int is_nontrans_global_motion(const MACROBLOCKD *xd,
-//                                             const MB_MODE_INFO *mbmi) {
-//   int ref;
+static INLINE int is_nontrans_global_motion(const MACROBLOCKD *xd,
+                                            const MB_MODE_INFO *mbmi) {
+  int ref;
 
-//   // Global motion is never used for the TIP ref frame
-//   if (is_tip_ref_frame(mbmi->ref_frame[0])) return 0;
+  // Global motion is never used for the TIP ref frame
+  if (is_tip_ref_frame(mbmi->ref_frame[0])) return 0;
 
-//   // First check if all modes are GLOBALMV
-//   if (mbmi->mode != GLOBALMV && mbmi->mode != GLOBAL_GLOBALMV) return 0;
-//   if (AVMMIN(mi_size_wide[mbmi->sb_type[PLANE_TYPE_Y]],
-//              mi_size_high[mbmi->sb_type[PLANE_TYPE_Y]]) < 2)
-//     return 0;
+  // First check if all modes are GLOBALMV
+  if (mbmi->mode != GLOBALMV && mbmi->mode != GLOBAL_GLOBALMV) return 0;
+  if (AVMMIN(mi_size_wide[mbmi->sb_type[PLANE_TYPE_Y]],
+             mi_size_high[mbmi->sb_type[PLANE_TYPE_Y]]) < 2)
+    return 0;
 
-//   // Now check if all global motion is non translational
-//   for (ref = 0; ref < 1 + has_second_ref(mbmi); ++ref) {
-//     if (xd->global_motion[mbmi->ref_frame[ref]].wmtype == TRANSLATION) return 0;
-//   }
-//   return 1;
-// }
+  // Now check if all global motion is non translational
+  for (ref = 0; ref < 1 + has_second_ref(mbmi); ++ref) {
+    if (xd->global_motion[mbmi->ref_frame[ref]].wmtype == TRANSLATION) return 0;
+  }
+  return 1;
+}
 
 static INLINE PLANE_TYPE get_plane_type(int plane) {
   return (plane == 0) ? PLANE_TYPE_Y : PLANE_TYPE_UV;

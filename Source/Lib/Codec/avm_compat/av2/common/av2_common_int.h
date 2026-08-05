@@ -6025,14 +6025,13 @@ static INLINE int motion_mode_allowed(const AV2_COMMON *cm,
     return (allowed_motion_modes & enabled_motion_modes);
   }
 
-  // TODO: add GM
-  //if (xd->cur_frame_force_integer_mv == 0) {
-  //  const TransformationType gm_type =
-  //      cm->global_motion[mbmi->ref_frame[0]].wmtype;
-  //  if (is_global_mv_block(mbmi, gm_type)) {
-  //    return (allowed_motion_modes & enabled_motion_modes);
-  //  }
-  //}
+  if (xd->cur_frame_force_integer_mv == 0) {
+    const TransformationType gm_type =
+        cm->global_motion[mbmi->ref_frame[0]].wmtype;
+    if (is_global_mv_block(mbmi, gm_type)) {
+      return (allowed_motion_modes & enabled_motion_modes);
+    }
+  }
 
   const int allow_compound_warp_causal_motion =
       is_motion_variation_allowed_bsize(bsize, xd->mi_row, xd->mi_col) &&

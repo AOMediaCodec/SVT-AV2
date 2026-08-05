@@ -1147,7 +1147,7 @@ static INLINE int av2_is_interp_needed(const AV2_COMMON *const cm,
   // No interpolation filter search when MV refinement is used.
   if (mbmi->refinemv_flag) return 0;
   if (is_warp_mode(mbmi->motion_mode)) return 0;
-  // if (is_nontrans_global_motion(xd, xd->mi[0])) return 0;
+  if (is_nontrans_global_motion(xd, xd->mi[0])) return 0;
   if (is_tip_ref_frame(mbmi->ref_frame[0])) return 0;
   return 1;
 }

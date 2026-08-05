@@ -3536,6 +3536,7 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
             const MV_REFERENCE_FRAME rf[2]          = {mbmi->ref_frame[0], mbmi->ref_frame[1]};
             const int8_t             ref_frame_type = av2_ref_frame_type(rf);
             mbmi_ext_frame->mode_context            = mbmi->skip_mode ? 0 : ctx->mode_context[ref_frame_type];
+            memcpy(mbmi_ext_frame->global_mvs, ctx->global_mvs, sizeof(mbmi_ext_frame->global_mvs));
 
             if (has_second_drl(mbmi)) {
                 memcpy(
