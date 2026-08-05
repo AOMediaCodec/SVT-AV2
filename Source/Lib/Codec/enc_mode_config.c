@@ -6048,6 +6048,8 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     } else {
         pcs->interpolation_search_level = 4;
     }
+    // Temporary: IFS is known broken upstream; keep it off so it does not perturb global motion results.
+    pcs->interpolation_search_level = 0;
 
     pcs->ppcs->av2_cm->features.interp_filter = SWITCHABLE;
 
@@ -6409,6 +6411,8 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
     } else {
         pcs->interpolation_search_level = 4;
     }
+    // Temporary: IFS is known broken upstream; keep it off so it does not perturb global motion results.
+    pcs->interpolation_search_level = 0;
 
     pcs->ppcs->av2_cm->features.interp_filter = SWITCHABLE;
 

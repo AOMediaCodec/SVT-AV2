@@ -619,6 +619,9 @@ void* svt_aom_picture_manager_kernel(void* input_ptr) {
                 av2_cm->cur_frame->width          = av2_cm->width;
                 av2_cm->cur_frame->height         = av2_cm->height;
                 av2_cm->cur_frame->num_ref_frames = av2_cm->ref_frames_info.num_total_refs;
+                for (int ref = 0; ref < INTER_REFS_PER_FRAME; ++ref) {
+                    av2_cm->cur_frame->global_motion[ref] = default_warp_params;
+                }
             }
 
             context_ptr->pmgr_dec_order       = child_pcs->ppcs->decode_order;
