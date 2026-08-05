@@ -65,6 +65,11 @@ int32_t       svt_av2_mv_bit_cost_light(const Mv* mv, const Mv* ref);
 // Transform end of block bit estimation
 int get_eob_cost(int eob, const LvMapEobCost* txb_eob_costs, const LvMapCoeffCost* txb_costs, TxClass tx_class);
 
+// Exposed for av2_inject_global_candidates, which reproduces AVM's skip_repeated_mv rate
+// comparison between GLOBALMV and NEARMV (rdopt.c:862-874).
+int cost_prediction_mode(const ModeCosts* const mode_costs, PREDICTION_MODE mode, const AV2_COMMON* cm,
+                         const MB_MODE_INFO* const mbmi, const MACROBLOCKD* xd, int16_t mode_context);
+
 #ifdef __cplusplus
 }
 #endif

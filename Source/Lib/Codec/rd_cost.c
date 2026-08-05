@@ -567,7 +567,7 @@ static int get_ref_frame_rate(ModeDecisionContext* ctx, AV2_COMMON* cm, MACROBLO
     return rate;
 }
 
-static int cost_prediction_mode(const ModeCosts* const mode_costs, PREDICTION_MODE mode, const AV2_COMMON* cm,
+int cost_prediction_mode(const ModeCosts* const mode_costs, PREDICTION_MODE mode, const AV2_COMMON* cm,
                                 const MB_MODE_INFO* const mbmi, const MACROBLOCKD* xd, int16_t mode_context) {
     if (mbmi->skip_mode /*TODO: Add SEG_LVL_SKIP check*/) {
         return 0;
@@ -1018,7 +1018,7 @@ static int get_inter_block_mode_info_rate(ModeDecisionContext* ctx, ModeDecision
         !is_joint_mvd_coding_mode(mbmi->mode) && (!mbmi->refinemv_flag || !switchable_refinemv_flag(cm, mbmi)) &&
         !opfl_allowed_cur_pred_mode(cm, xd, mbmi);
     if (masked_compound_used) {
-        calc_masked_type_cost(cm, xd, mbmi, mode_costs);
+        rate += calc_masked_type_cost(cm, xd, mbmi, mode_costs);
     }
 
     if (cm->features.enable_cwp && is_cwp_allowed(mbmi) && !mbmi->skip_mode) {
