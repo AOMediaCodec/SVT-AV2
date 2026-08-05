@@ -14,7 +14,9 @@
 #define global_me_cost_h
 
 #include "definitions.h"
+#include "avm_compat/av2/common/mv2.h"
 
-int svt_aom_gm_get_params_cost(const SV1_WarpedMotionParams* gm, const SV1_WarpedMotionParams* ref_gm, int allow_hp);
+int svt_aom_gm_get_params_cost(const SV1_WarpedMotionParams* gm, const SV1_WarpedMotionParams* ref_gm,
+                               MvSubpelPrecision precision);
 
 #endif
