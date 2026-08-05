@@ -13,6 +13,10 @@ void     svt_aom_md_pme_search_controls(ModeDecisionContext* ctx, uint8_t md_pme
 void    svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level);
 void    svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level);
 uint8_t svt_aom_get_wm_level_default(EncMode enc_mode);
+uint8_t svt_aom_get_cfl_intra_level_default(EncMode enc_mode);
+void    svt_aom_set_cfl_intra_ctrls(SequenceHeader* seq_params, uint8_t cfl_intra_level);
+uint8_t svt_aom_get_mhccp_level_default(EncMode enc_mode);
+void    svt_aom_set_mhccp_ctrls(SequenceHeader* seq_params, uint8_t mhccp_level);
 uint8_t svt_aom_set_nic_controls(ModeDecisionContext* ctx, uint8_t nic_level);
 uint8_t svt_aom_set_chroma_controls(ModeDecisionContext* ctx, uint8_t uv_level);
 uint8_t svt_aom_get_update_cdf_level_default(EncMode enc_mode, SliceType is_islice, uint8_t is_base, uint8_t sc_class1);

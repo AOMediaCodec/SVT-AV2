@@ -635,7 +635,7 @@ static void av2_cfl_prediction(PictureControlSet* pcs, ModeDecisionContext* ctx,
 
     xd->is_cfl_allowed_in_sdp      = CFL_ALLOWED_FOR_CHROMA;
     const int     cfl_allowed      = is_cfl_allowed(cm->seq_params.enable_cfl_intra, xd);
-    const int     mhccp_allowed    = is_mhccp_allowed(cm, xd);
+    const int     mhccp_allowed    = ctx->mhccp_ctrls.enabled && is_mhccp_allowed(cm, xd);
     const uint8_t mh_size_group    = size_group_lookup[mbmi->sb_type[xd->tree_type == CHROMA_PART]];
     uint8_t       best_mh_dir      = 0;
     uint64_t      mhccp_dist       = 0;
@@ -748,7 +748,8 @@ static void av2_cfl_prediction(PictureControlSet* pcs, ModeDecisionContext* ctx,
 }
 
 static void av2_encode_intra_planes(PictureControlSet* pcs, ModeDecisionContext* ctx,
-                                    ModeDecisionCandidateBuffer* cand_bf) {
+                                    ModeDecisionCandidateBuffer* cand_bf, PictureBufferDesc* input_pic,
+                                    BlockLocation* loc) {
     MACROBLOCK*  x  = ctx->av2x;
     MACROBLOCKD* xd = &x->e_mbd;
     memset(&cand_bf->bob, 0, sizeof(cand_bf->bob));
@@ -800,11 +801,18 @@ static void av2_encode_intra_planes(PictureControlSet* pcs, ModeDecisionContext*
 #endif
     );
 
+    ctx->chroma_complexity = COMPONENT_LUMA;
+    ctx->cfl_complexity    = COMPONENT_LUMA;
+    if (ctx->cfl_ctrls.enabled && ctx->cfl_ctrls.cplx_th) {
+        chroma_complexity_check_pred(ctx, cand_bf, input_pic, loc, 1 /*use_var*/);
+    }
+
     // CFL search (MD_STAGE_3, 8-bit 4:2:0, blocks <= CFL_BUF_LINE -- an encoder-side subset of
     // AV2's is_cfl_allowed, always conformant): pick non-CFL / explicit / derived / MHCCP.
     if (ctx->cfl_ctrls.enabled &&
         (pcs->ppcs->av2_cm->seq_params.enable_cfl_intra || pcs->ppcs->av2_cm->seq_params.enable_mhccp) &&
         ctx->md_stage == MD_STAGE_3 && ctx->has_uv &&
+        (!ctx->cfl_ctrls.cplx_th || ctx->cfl_complexity == COMPONENT_CHROMA) &&
         AVMMAX(ctx->blk_geom->bwidth, ctx->blk_geom->bheight) <= CFL_BUF_LINE) {
         av2_cfl_prediction(pcs, ctx, xd, cand_bf);
         cand_bf->fast_chroma_rate = intra_uv_mode_rate(
@@ -993,7 +1001,7 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
             cand_bf->block_has_coeff = (cand_bf->y_has_coeff || cand_bf->u_has_coeff || cand_bf->v_has_coeff) ? true
                                                                                                               : false;
         } else {
-            av2_encode_intra_planes(pcs, ctx, cand_bf);
+            av2_encode_intra_planes(pcs, ctx, cand_bf, input_pic, loc);
         }
 
         cand_bf->cand->transform_type[0] = xd->tx_type_map[0];
