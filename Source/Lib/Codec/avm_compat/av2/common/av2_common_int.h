@@ -2468,6 +2468,31 @@ component
 /*!
  * \brief Top level common structure used by both encoder and decoder.
  */
+/*!
+ * \brief Parameters related to global motion search
+ */
+typedef struct {
+  /*!
+   * Flag to indicate if global motion search needs to be rerun.
+   */
+  bool search_done;
+
+  //YV12_BUFFER_CONFIG *ref_buf[INTER_REFS_PER_FRAME];
+  //int num_ref_frames[MAX_DIRECTIONS];
+  //FrameDistPair reference_frames[MAX_DIRECTIONS][INTER_REFS_PER_FRAME];
+  //int segment_map_w;
+  //int segment_map_h;
+  //double erroradvantage[INTER_REFS_PER_FRAME];
+
+  /**
+   * \name Reference path for selected base model
+   */
+  /**@{*/
+  int base_model_our_ref;   /*!< which of our ref frames to copy from */
+  int base_model_their_ref; /*!< which model to copy from that frame */
+  /**@}*/
+} GlobalMotionInfo;
+
 typedef struct AV2Common {
 #if CONFIG_THROUGHPUT_ANALYSIS
   /*!
@@ -2733,6 +2758,11 @@ typedef struct AV2Common {
    * Base model used for delta-coding global motion parameters
    */
   WarpedMotionParams base_global_motion_model;
+
+  /*!
+   * Global motion search / base-model selection state.
+   */
+  GlobalMotionInfo gm_info;
 
   /*!
    * Temporal length of `base_global_motion_model`

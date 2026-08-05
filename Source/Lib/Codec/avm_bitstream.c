@@ -1723,105 +1723,137 @@ static AVM_INLINE void write_frame_opfl_refine_type(AV2_COMMON* const cm, struct
     }
 }
 
+static AVM_INLINE void write_global_motion_params(const WarpedMotionParams*    params,
+                                                  const WarpedMotionParams*    ref_params,
+                                                  struct avm_write_bit_buffer* wb, MvSubpelPrecision precision) {
+    const int precision_loss = get_gm_precision_loss(precision);
+    (void)precision_loss;
+
+    const TransformationType type = params->wmtype;
+
+    avm_wb_write_bit(wb, type != IDENTITY);
+    if (type != IDENTITY) {
+        avm_wb_write_bit(wb, type == ROTZOOM);
+        if (type != ROTZOOM) {
+            assert(type == AFFINE);
+        }
+    }
+
+    if (type >= ROTZOOM) {
+        avm_wb_write_signed_primitive_refsubexpfin(
+            wb,
+            GM_ALPHA_MAX + 1,
+            SUBEXPFIN_K,
+            (ref_params->wmmat[2] >> GM_ALPHA_PREC_DIFF) - (1 << GM_ALPHA_PREC_BITS),
+            (params->wmmat[2] >> GM_ALPHA_PREC_DIFF) - (1 << GM_ALPHA_PREC_BITS));
+        avm_wb_write_signed_primitive_refsubexpfin(wb,
+                                                   GM_ALPHA_MAX + 1,
+                                                   SUBEXPFIN_K,
+                                                   (ref_params->wmmat[3] >> GM_ALPHA_PREC_DIFF),
+                                                   (params->wmmat[3] >> GM_ALPHA_PREC_DIFF));
+    }
+
+    if (type >= AFFINE) {
+        avm_wb_write_signed_primitive_refsubexpfin(wb,
+                                                   GM_ALPHA_MAX + 1,
+                                                   SUBEXPFIN_K,
+                                                   (ref_params->wmmat[4] >> GM_ALPHA_PREC_DIFF),
+                                                   (params->wmmat[4] >> GM_ALPHA_PREC_DIFF));
+        avm_wb_write_signed_primitive_refsubexpfin(
+            wb,
+            GM_ALPHA_MAX + 1,
+            SUBEXPFIN_K,
+            (ref_params->wmmat[5] >> GM_ALPHA_PREC_DIFF) - (1 << GM_ALPHA_PREC_BITS),
+            (params->wmmat[5] >> GM_ALPHA_PREC_DIFF) - (1 << GM_ALPHA_PREC_BITS));
+    }
+
+    if (type >= TRANSLATION) {
+        const int trans_prec_diff = GM_TRANS_PREC_DIFF;
+        const int trans_max       = GM_TRANS_MAX;
+
+        avm_wb_write_signed_primitive_refsubexpfin(wb,
+                                                   trans_max + 1,
+                                                   SUBEXPFIN_K,
+                                                   (ref_params->wmmat[0] >> trans_prec_diff),
+                                                   (params->wmmat[0] >> trans_prec_diff));
+        avm_wb_write_signed_primitive_refsubexpfin(wb,
+                                                   trans_max + 1,
+                                                   SUBEXPFIN_K,
+                                                   (ref_params->wmmat[1] >> trans_prec_diff),
+                                                   (params->wmmat[1] >> trans_prec_diff));
+    }
+}
+
 static AVM_INLINE void write_global_motion(AV2_COMMON* const cm, struct avm_write_bit_buffer* wb) {
-    UNUSED(wb);
-    //AV2_COMMON* const cm = &cpi->common;
-    //int num_total_refs = cm->ref_frames_info.num_total_refs;
-    //assert(cm->cur_frame->num_ref_frames == num_total_refs);
-    //int frame;
+    int num_total_refs = cm->ref_frames_info.num_total_refs;
+    assert(cm->cur_frame->num_ref_frames == num_total_refs);
+    int frame;
 
     const SequenceHeader* const seq_params = &cm->seq_params;
     if (!seq_params->enable_global_motion) {
         return;
     }
 
-    //bool use_global_motion = false;
-    //for (frame = 0; frame < num_total_refs; ++frame) {
-    //    if (cm->global_motion[frame].wmtype != IDENTITY) {
-    //        use_global_motion = true;
-    //        break;
-    //    }
-    //}
+    bool use_global_motion = false;
+    for (frame = 0; frame < num_total_refs; ++frame) {
+        if (cm->global_motion[frame].wmtype != IDENTITY) {
+            use_global_motion = true;
+            break;
+        }
+    }
 
-    //avm_wb_write_bit(wb, use_global_motion);
-    //if (!use_global_motion) {
-    //    return;
-    //}
+    avm_wb_write_bit(wb, use_global_motion);
+    if (!use_global_motion) {
+        return;
+    }
 
-    //int our_ref = cpi->gm_info.base_model_our_ref;
-    //int their_ref = cpi->gm_info.base_model_their_ref;
-    //assert(IMPLIES(frame_is_sframe(cm), our_ref == num_total_refs));
-    //if (!frame_is_sframe(cm))
-    //    avm_wb_write_primitive_quniform(wb, num_total_refs + 1, our_ref);
-    //if (our_ref >= num_total_refs) {
-    //    // Special case: Use IDENTITY model
-    //    // Nothing more to code
-    //    assert(their_ref == -1);
-    //}
-    //else {
-    //    RefCntBuffer* buf = get_ref_frame_buf(cm, our_ref);
-    //    assert(buf);
-    //    int their_num_refs = buf->num_ref_frames;
-    //    if (their_num_refs == 0) {
-    //        // Special case: if an intra/key frame is used as a ref, use an
-    //        // IDENTITY model
-    //        // Nothing more to code
-    //        assert(their_ref == -1);
-    //    }
-    //    else {
-    //        avm_wb_write_primitive_quniform(wb, their_num_refs, their_ref);
-    //    }
-    //}
+    int our_ref   = /*cpi->*/ cm->gm_info.base_model_our_ref;
+    int their_ref = /*cpi->*/ cm->gm_info.base_model_their_ref;
+    assert(IMPLIES(frame_is_sframe(cm), our_ref == num_total_refs));
+    if (!frame_is_sframe(cm))
+        avm_wb_write_primitive_quniform(wb, num_total_refs + 1, our_ref);
+    if (our_ref >= num_total_refs) {
+        // Special case: Use IDENTITY model
+        // Nothing more to code
+        assert(their_ref == -1);
+    } else {
+        RefCntBuffer* buf = get_ref_frame_buf(cm, our_ref);
+        assert(buf);
+        int their_num_refs = buf->num_ref_frames;
+        if (their_num_refs == 0) {
+            // Special case: if an intra/key frame is used as a ref, use an
+            // IDENTITY model
+            // Nothing more to code
+            assert(their_ref == -1);
+        } else {
+            avm_wb_write_primitive_quniform(wb, their_num_refs, their_ref);
+        }
+    }
 
-    //for (frame = 0; frame < num_total_refs; ++frame) {
-    //    int temporal_distance;
-    //    const RefCntBuffer* const ref_buf = get_ref_frame_buf(cm, frame);
-    //    if (ref_buf->is_restricted) {
-    //        cm->global_motion[frame].invalid = 1;
-    //        continue;
-    //    }
-    //    const int ref_order_hint = ref_buf->display_order_hint;
-    //    const int cur_order_hint = cm->cur_frame->display_order_hint;
-    //    temporal_distance = get_relative_dist(&seq_params->order_hint_info,
-    //        cur_order_hint, ref_order_hint);
+    for (frame = 0; frame < num_total_refs; ++frame) {
+        int                       temporal_distance;
+        const RefCntBuffer* const ref_buf = get_ref_frame_buf(cm, frame);
+        if (ref_buf->is_restricted) {
+            cm->global_motion[frame].invalid = 1;
+            continue;
+        }
+        const int ref_order_hint = ref_buf->display_order_hint;
+        const int cur_order_hint = cm->cur_frame->display_order_hint;
+        temporal_distance = get_relative_dist(&seq_params->order_hint_info, cur_order_hint, ref_order_hint);
 
-    //    if (temporal_distance == 0) {
-    //        // Don't code global motion for frames at the same temporal instant
-    //        assert(cm->global_motion[frame].wmtype == IDENTITY);
-    //        continue;
-    //    }
+        if (temporal_distance == 0) {
+            // Don't code global motion for frames at the same temporal instant
+            assert(cm->global_motion[frame].wmtype == IDENTITY);
+            continue;
+        }
 
-    //    WarpedMotionParams ref_params_;
-    //    av2_scale_warp_model(&cm->base_global_motion_model,
-    //        cm->base_global_motion_distance, &ref_params_,
-    //        temporal_distance);
-    //    WarpedMotionParams* ref_params = &ref_params_;
+        WarpedMotionParams ref_params_;
+        av2_scale_warp_model(
+            &cm->base_global_motion_model, cm->base_global_motion_distance, &ref_params_, temporal_distance);
+        WarpedMotionParams* ref_params = &ref_params_;
 
-    //    write_global_motion_params(&cm->global_motion[frame], ref_params, wb,
-    //        cm->features.fr_mv_precision);
-    //    // TODO(sarahparker, debargha): The logic in the commented out code below
-    //    // does not work currently and causes mismatches when resize is on.
-    //    // Fix it before turning the optimization back on.
-    //    /*
-    //    YV12_BUFFER_CONFIG *ref_buf = get_ref_frame_yv12_buf(cpi, frame);
-    //    if (cpi->source->y_crop_width == ref_buf->y_crop_width &&
-    //        cpi->source->y_crop_height == ref_buf->y_crop_height) {
-    //      write_global_motion_params(&cm->global_motion[frame],
-    //                                 &cm->prev_frame->global_motion[frame], wb,
-    //                                 cm->features.allow_high_precision_mv);
-    //    } else {
-    //      assert(cm->global_motion[frame].wmtype == IDENTITY &&
-    //             "Invalid warp type for frames of different resolutions");
-    //    }
-    //    */
-    //    /*
-    //    printf("Frame %d/%d: Enc Ref %d: %d %d %d %d\n",
-    //           cm->current_frame.frame_number, cm->immediate_output_picture, frame,
-    //           cm->global_motion[frame].wmmat[0],
-    //           cm->global_motion[frame].wmmat[1],
-    //    cm->global_motion[frame].wmmat[2], cm->global_motion[frame].wmmat[3]);
-    //           */
-    //}
+        write_global_motion_params(&cm->global_motion[frame], ref_params, wb, cm->features.fr_mv_precision);
+    }
 }
 
 // From reconinter.h

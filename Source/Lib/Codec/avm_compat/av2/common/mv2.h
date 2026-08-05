@@ -529,17 +529,17 @@ static INLINE int convert_to_trans_prec(MvSubpelPrecision precision, int coor) {
     return ROUND_POWER_OF_TWO_SIGNED(coor, WARPEDMODEL_PREC_BITS - 2) * 2;
 }
 
-// // Returns how many bits do not need to be signaled relative to
-// // MV_PRECISION_ONE_EIGHTH_PEL
-// static INLINE int get_gm_precision_loss(MvSubpelPrecision precision) {
-//   // NOTE: there is a bit of an anomaly in AV2 that the translation-only
-//   // global parameters are sent only at 1/4 or 1/8 pel resolution depending
-//   // on whether the allow_high_precision_mv flag is 0 or 1, but the
-//   // cur_frame_force_integer_mv is ignored. Hence the AVMMIN(1, ...)
-//   // below, but in here we correct that so that translation-
-//   // only global parameters are sent at the MV resolution of the frame.
-//   return AVMMIN(1, MV_PRECISION_ONE_EIGHTH_PEL - precision);
-// }
+// Returns how many bits do not need to be signaled relative to
+// MV_PRECISION_ONE_EIGHTH_PEL
+static INLINE int get_gm_precision_loss(MvSubpelPrecision precision) {
+  // NOTE: there is a bit of an anomaly in AV2 that the translation-only
+  // global parameters are sent only at 1/4 or 1/8 pel resolution depending
+  // on whether the allow_high_precision_mv flag is 0 or 1, but the
+  // cur_frame_force_integer_mv is ignored. Hence the AVMMIN(1, ...)
+  // below, but in here we correct that so that translation-
+  // only global parameters are sent at the MV resolution of the frame.
+  return AVMMIN(1, MV_PRECISION_ONE_EIGHTH_PEL - precision);
+}
 
 static INLINE TransformationType get_wmtype(const WarpedMotionParams *model) {
   if (model->wmmat[5] == (1 << WARPEDMODEL_PREC_BITS) && !model->wmmat[4] &&
