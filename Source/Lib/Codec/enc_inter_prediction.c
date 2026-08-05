@@ -1982,7 +1982,8 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
         }
 
         // Interpolation filter search (AVM). Runs at the IFS MD stage on switchable frames.
-        if (ctx->mds_do_ifs && pcs->ppcs->av2_cm->features.interp_filter == SWITCHABLE && !cand->block_mi.use_intrabc) {
+        if (ctx->mds_do_ifs && pcs->ppcs->av2_cm->features.interp_filter == SWITCHABLE &&
+            !cand->mbmi.use_intrabc[xd->tree_type == CHROMA_PART]) {
             MACROBLOCK*         x = ctx->av2x;
             HandleInterModeArgs ifs_args;
             ifs_args.interp_filter_stats_idx = 0;
