@@ -225,6 +225,7 @@ void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_
         MACROBLOCKD* const xd     = &x->e_mbd;
         xd->tree_type             = SHARED_PART;
         xd->is_cfl_allowed_in_sdp = CFL_ALLOWED_FOR_CHROMA;
+        xd->global_motion = cm->global_motion;
         // cost tables used for RDOQ/coeff rate est. and IFS (possibly other places as well)
         x->coeff_costs = ctx->md_rate_est_ctx->coeff_costs;
         x->mode_costs  = ctx->md_rate_est_ctx->mode_costs;
