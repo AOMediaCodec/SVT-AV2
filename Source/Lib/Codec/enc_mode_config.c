@@ -869,7 +869,7 @@ void svt_aom_sig_deriv_me(SequenceControlSet* scs, PictureParentControlSet* pcs,
         } else {
             me_sr_adj_lvl = 5;
         }
-    } else if (enc_mode <= ENC_M1) {
+    } else if (enc_mode <= ENC_M0) {
         me_sr_adj_lvl = 0;
     } else {
         me_sr_adj_lvl = 3;
@@ -1083,6 +1083,54 @@ static uint8_t svt_aom_get_ccso_level_default(EncMode enc_mode) {
     }
 
     return ccso_lvl;
+}
+
+uint8_t svt_aom_get_cfl_intra_level_default(EncMode enc_mode) {
+    uint8_t cfl_intra_level;
+    if (enc_mode <= ENC_M0) {
+        cfl_intra_level = 1;
+    } else {
+        cfl_intra_level = 0;
+    }
+    return cfl_intra_level;
+}
+
+void svt_aom_set_cfl_intra_ctrls(SequenceHeader* seq_params, uint8_t cfl_intra_level) {
+    switch (cfl_intra_level) {
+    case 0:
+        seq_params->enable_cfl_intra = 0;
+        break;
+    case 1:
+        seq_params->enable_cfl_intra = 1;
+        break;
+    default:
+        assert(0);
+        break;
+    }
+}
+
+uint8_t svt_aom_get_mhccp_level_default(EncMode enc_mode) {
+    uint8_t mhccp_level;
+    if (enc_mode <= ENC_M0) {
+        mhccp_level = 1;
+    } else {
+        mhccp_level = 0;
+    }
+    return mhccp_level;
+}
+
+void svt_aom_set_mhccp_ctrls(SequenceHeader* seq_params, uint8_t mhccp_level) {
+    switch (mhccp_level) {
+    case 0:
+        seq_params->enable_mhccp = 0;
+        break;
+    case 1:
+        seq_params->enable_mhccp = 1;
+        break;
+    default:
+        assert(0);
+        break;
+    }
 }
 
 // Returns the level for Wiener restoration filter
@@ -4716,6 +4764,22 @@ static void set_cfl_ctrls(ModeDecisionContext* ctx, uint8_t cfl_level) {
     }
 }
 
+static void set_mhccp_ctrls(ModeDecisionContext* ctx, uint8_t mhccp_level) {
+    MhccpCtrls* ctrls = &ctx->mhccp_ctrls;
+
+    switch (mhccp_level) {
+    case 0:
+        ctrls->enabled = 0;
+        break;
+    case 1:
+        ctrls->enabled = 1;
+        break;
+    default:
+        assert(0);
+        break;
+    }
+}
+
 static void set_rate_est_ctrls(ModeDecisionContext* ctx, uint8_t rate_est_level) {
     MdRateEstCtrls* ctrls = &ctx->rate_est_ctrls;
 
@@ -5282,6 +5346,7 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
     svt_aom_set_chroma_controls(ctx, pcs->chroma_level);
 
     set_cfl_ctrls(ctx, pcs->cfl_level);
+    set_mhccp_ctrls(ctx, pcs->mhccp_level);
     ctx->global_mv_injection             = ppcs->gm_ctrls.enabled;
     ctx->new_nearest_injection           = 1;
     ctx->new_nearest_near_comb_injection = pcs->new_nearest_near_comb_injection;
@@ -5384,6 +5449,7 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
     svt_aom_set_chroma_controls(ctx, pcs->chroma_level);
 
     set_cfl_ctrls(ctx, pcs->cfl_level);
+    set_mhccp_ctrls(ctx, pcs->mhccp_level);
     ctx->global_mv_injection             = ppcs->gm_ctrls.enabled;
     ctx->new_nearest_injection           = 1;
     ctx->new_nearest_near_comb_injection = pcs->new_nearest_near_comb_injection;
@@ -5485,6 +5551,7 @@ void svt_aom_sig_deriv_enc_dec_allintra(PictureControlSet* pcs, ModeDecisionCont
     svt_aom_set_chroma_controls(ctx, pcs->chroma_level);
 
     set_cfl_ctrls(ctx, pcs->cfl_level);
+    set_mhccp_ctrls(ctx, pcs->mhccp_level);
 
     ctx->global_mv_injection             = 0;
     ctx->new_nearest_injection           = 0;
@@ -6074,6 +6141,13 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
         }
     }
 
+    pcs->mhccp_level = 0;
+    if (enc_mode <= ENC_M0) {
+        pcs->mhccp_level = 1;
+    } else {
+        pcs->mhccp_level = 0;
+    }
+
     // Set the level for new/nearest/near injection
     if (enc_mode <= ENC_MR) {
         pcs->new_nearest_near_comb_injection = 1;
@@ -6450,6 +6524,13 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
         pcs->cfl_level = is_islice ? 2 : 0;
     }
 
+    pcs->mhccp_level = 0;
+    if (enc_mode <= ENC_M0) {
+        pcs->mhccp_level = 1;
+    } else {
+        pcs->mhccp_level = 0;
+    }
+
     // Set the level for new/nearest/near injection
     if (enc_mode <= ENC_MR) {
         pcs->new_nearest_near_comb_injection = 1;
@@ -6688,6 +6769,8 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
     } else {
         pcs->cfl_level = 0;
     }
+
+    pcs->mhccp_level = (enc_mode <= ENC_M7) ? 1 : 0;
 
     // Set the level for new/nearest/near injection
     pcs->new_nearest_near_comb_injection = 0;
