@@ -527,6 +527,10 @@ typedef struct CflCtrls {
     uint8_t cplx_th;
 } CflCtrls;
 
+typedef struct MhccpCtrls {
+    bool enabled;
+} MhccpCtrls;
+
 typedef struct MdRateEstCtrls {
     // If true, update skip context and dc_sign context (updates are done in the same func, so
     // control together)
@@ -823,6 +827,7 @@ typedef struct ModeDecisionContext {
     RefResults             ref_filtering_res[TOT_INTER_GROUP][MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
     RefPruningControls     ref_pruning_ctrls;
     CflCtrls            cfl_ctrls;
+    MhccpCtrls             mhccp_ctrls;
     TxsControls         txs_ctrls;
     TxtControls         txt_ctrls;
     CandReductionCtrls  cand_reduction_ctrls;
