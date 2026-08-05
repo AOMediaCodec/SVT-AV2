@@ -397,7 +397,7 @@ typedef struct RefCntBuffer {
   // the sizes that can be derived from the buf structure)
   int width;
   int height;
-  //WarpedMotionParams global_motion[INTER_REFS_PER_FRAME];
+  WarpedMotionParams global_motion[INTER_REFS_PER_FRAME];
   /*!
    * Specifies whether the current picture is immediately queued for output
    * or not after decoding.
@@ -2732,7 +2732,7 @@ typedef struct AV2Common {
   /*!
    * Base model used for delta-coding global motion parameters
    */
-  //WarpedMotionParams base_global_motion_model;
+  WarpedMotionParams base_global_motion_model;
 
   /*!
    * Temporal length of `base_global_motion_model`
@@ -2742,7 +2742,7 @@ typedef struct AV2Common {
   /*!
    * Global motion parameters for each reference frame.
    */
-  //WarpedMotionParams global_motion[INTER_REFS_PER_FRAME];
+  WarpedMotionParams global_motion[INTER_REFS_PER_FRAME];
 
   /*!
    * Frame level MV for TIP direct frames.

@@ -243,6 +243,7 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
                     xd->is_mi_coded[1]              = context_ptr->is_mi_coded[1];
                     xd->is_mi_coded_stride          = context_ptr->is_mi_coded_stride;
                     xd->tree_type                   = SHARED_PART;
+                    xd->global_motion               = av2cm->global_motion;
                     xd->current_base_qindex         = av2cm->quant_params.base_qindex;
                     xd->tile_ctx                    = pcs->ec_info[tile_idx]->ec->fc;
                     xd->tile.mi_row_start           = 0;

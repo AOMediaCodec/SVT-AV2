@@ -36,6 +36,16 @@
 
 void        enc_setup_mi(CommonModeInfoParams* mi_params);
 static void set_global_motion_field(PictureControlSet* pcs) {
+    AV2_COMMON* const av2_cm = pcs->ppcs->av2_cm;
+    for (int ref = 0; ref < INTER_REFS_PER_FRAME; ++ref) {
+        av2_cm->global_motion[ref] = default_warp_params;
+        if (av2_cm->cur_frame) {
+            av2_cm->cur_frame->global_motion[ref] = default_warp_params;
+        }
+    }
+    av2_cm->base_global_motion_model    = default_warp_params;
+    av2_cm->base_global_motion_distance = 0;
+
     // Init Global Motion Vector
     uint8_t frame_index;
     for (frame_index = SV1_INTRA_FRAME; frame_index <= SV1_ALTREF_FRAME; ++frame_index) {

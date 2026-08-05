@@ -138,7 +138,7 @@ static INLINE int is_warp_affine_block(const MACROBLOCKD *xd,
 
   if (xd->cur_frame_force_integer_mv) return 0;
 
-  const WarpedMotionParams gm_params = {0}; // xd->global_motion[ref_frame];
+  const WarpedMotionParams gm_params = xd->global_motion[ref_frame];
   const WarpTypesAllowed warp_types = {
     is_global_mv_block(mi, gm_params.wmtype), is_warp_mode(mi->motion_mode)
   };
@@ -1536,7 +1536,7 @@ static AVM_INLINE void scan_blk_mbmi(
                              ref_mv_stack,
                              ref_mv_weight,
                              gm_mv_candidates,
-                             NULL /*cm->global_motion*/,
+                             cm->global_motion,
                              cm,
                              add_more_mvs,
                              single_mv,
