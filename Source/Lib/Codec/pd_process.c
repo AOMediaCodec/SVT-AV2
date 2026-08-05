@@ -4680,6 +4680,9 @@ static void init_pic_settings(SequenceControlSet* scs, PictureParentControlSet* 
     pcs->av2_cm->ref_frames_info.num_valid_refs_with_restricted_ref = 1;
 #endif
 
+    pcs->av2_cm->gm_info.base_model_our_ref   = pcs->av2_cm->ref_frames_info.num_total_refs;
+    pcs->av2_cm->gm_info.base_model_their_ref = -1;
+
     //CHKN TODO: av2_get_past_future_cur_ref_lists
     {
         AV2_COMMON* cm       = pcs->av2_cm;

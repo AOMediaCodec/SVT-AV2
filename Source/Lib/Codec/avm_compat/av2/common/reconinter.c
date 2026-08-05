@@ -3411,13 +3411,13 @@ static void build_inter_predictors_8x8_and_bigger(
   }
 
   int is_global[2] = { 0, 0 };
-//   if (!tip_ref_frame) {
-//     for (int ref = 0; ref < 1 + is_compound; ++ref) {
-//       const WarpedMotionParams *const wm =
-//           &xd->global_motion[mi->ref_frame[ref]];
-//       is_global[ref] =  is_global_mv_block(mi, wm->wmtype);
-//     }
-//   }
+  if (!tip_ref_frame) {
+    for (int ref = 0; ref < 1 + is_compound; ++ref) {
+      const WarpedMotionParams *const wm =
+          &xd->global_motion[mi->ref_frame[ref]];
+      is_global[ref] = is_global_mv_block(mi, wm->wmtype);
+    }
+  }
 
 //   MV best_mv_ref[2] = { mi_mv[0], mi_mv[1] };
 //   if (tip_ref_frame && plane == 0) {

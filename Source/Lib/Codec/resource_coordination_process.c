@@ -587,6 +587,8 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
         p->enable_six_param_warp_delta         = 0;
         p->seq_frame_motion_modes_present_flag = 0;
     }
+    //p->enable_global_motion              = !p->single_picture_header_flag;
+    p->enable_global_motion                = 1;
     p->reduced_tx_part_set                 = true;
 #if USE_FIXED_PTX_STX
     p->enable_ist       = scs->seq_header.enable_ist;
@@ -713,7 +715,7 @@ static SvtErrorType reset_pcs_av1(PictureParentControlSet* pcs) {
         pcs->av2_cm->global_motion[ref] = default_warp_params;
     }
     pcs->av2_cm->base_global_motion_model    = default_warp_params;
-    pcs->av2_cm->base_global_motion_distance = 0;
+    pcs->av2_cm->base_global_motion_distance = 1;
 
     pcs->reference_released                     = 0;
     frm_hdr->skip_mode_params.skip_mode_allowed = 0;

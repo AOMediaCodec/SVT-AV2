@@ -1064,10 +1064,8 @@ static INLINE void av2_get_neighbor_warp_model(const AV2_COMMON *cm,
                                                WarpedMotionParams *wm_params) {
   const int ref_frame = xd->mi[0]->ref_frame[0];
   const int neighbor_ref = neighbor_mi->ref_frame[0] == ref_frame ? 0 : 1;
-  //const WarpedMotionParams *gm_params =
-  //    &cm->global_motion[neighbor_mi->ref_frame[neighbor_ref]];
-  (void)cm;
-  (void)neighbor_ref;
+  const WarpedMotionParams *gm_params =
+      &cm->global_motion[neighbor_mi->ref_frame[neighbor_ref]];
 
   if (is_warp_mode(neighbor_mi->motion_mode)) {
 #if !COMPOUND_WARP_LINE_BUFFER_REDUCTION
@@ -1081,8 +1079,8 @@ static INLINE void av2_get_neighbor_warp_model(const AV2_COMMON *cm,
     else
       *wm_params = neighbor_mi->wm_params[0];
 #endif  // !COMPOUND_WARP_LINE_BUFFER_REDUCTION
-  } else if (0 /* is_global_mv_block(neighbor_mi, gm_params->wmtype) */) {
-    //*wm_params = *gm_params;
+  } else if (is_global_mv_block(neighbor_mi, gm_params->wmtype)) {
+    *wm_params = *gm_params;
   } else {
     // Neighbor block is translation-only, so doesn't have
     // a warp model. So we need to synthesize one.

@@ -839,7 +839,6 @@ static AVM_INLINE void add_ref_mv_candidate(
     int* drl_dr_single_pr_count) {
     UNUSED(mi_row_cand);
     UNUSED(mi_col_cand);
-    UNUSED(gm_params);
     if (!is_inter_block(candidate, SHARED_PART)) {
         return;
     }
@@ -875,7 +874,7 @@ static AVM_INLINE void add_ref_mv_candidate(
                 if (is_tip_ref_frame(rf[0])) {
                     this_refmv = get_block_mv(candidate, submi, ref);
                 } else {
-                    const int is_gm_block = is_global_mv_block(candidate, IDENTITY);//CHKN  TODO gm_params[rf[0]].wmtype);
+                    const int is_gm_block = is_global_mv_block(candidate, gm_params[rf[0]].wmtype);
                     this_refmv            = is_gm_block ? gm_mv_candidates[0] : get_block_mv(candidate, submi, ref);
                 }
 
@@ -1150,10 +1149,9 @@ static AVM_INLINE void add_ref_mv_candidate(
                 int_mv this_refmv[2];
 
                 for (ref = 0; ref < 2; ++ref) {
-                    //if (is_global_mv_block(candidate, gm_params[rf[ref]].wmtype)) {  //CHKN TODO
-                    //    this_refmv[ref] = gm_mv_candidates[ref];
-                    //} else
-                    {
+                    if (is_global_mv_block(candidate, gm_params[rf[ref]].wmtype)) {
+                        this_refmv[ref] = gm_mv_candidates[ref];
+                    } else {
                         this_refmv[ref] = get_block_mv(candidate, submi, ref);
                     }
                 }
@@ -1293,7 +1291,7 @@ static AVM_INLINE void add_ref_mv_candidate(
 
                 if (candidate_ref_idx0 != -1 && candidate_ref_idx1 != -1) {
                     int_mv    this_refmv[2];
-                    const int is_gm_block = 0; //CHKN  TODO  is_global_mv_block(candidate, gm_params[rf[candidate_ref_idx0]].wmtype);
+                    const int is_gm_block = is_global_mv_block(candidate, gm_params[rf[candidate_ref_idx0]].wmtype);
                     this_refmv[candidate_ref_idx0] = is_gm_block ? gm_mv_candidates[candidate_ref_idx0]
                                                                  : get_block_mv(candidate, submi, which_cand_ref);
 
@@ -2867,12 +2865,12 @@ static AVM_INLINE void setup_ref_mv_list(const AV2_COMMON* cm, const MACROBLOCKD
 
         // Insert Global motion of the current
         if (*valid_num_warp_candidates < max_num_of_warp_candidates) {
-        //   if (!xd->global_motion[ref_frame].invalid) {
-        //     insert_neighbor_warp_candidate(
-        //         warp_param_stack, &xd->global_motion[ref_frame],
-        //         *valid_num_warp_candidates, PROJ_GLOBAL_MOTION);
-        //     (*valid_num_warp_candidates)++;
-        //   }
+          if (!xd->global_motion[ref_frame].invalid) {
+            insert_neighbor_warp_candidate(
+                warp_param_stack, &xd->global_motion[ref_frame],
+                *valid_num_warp_candidates, PROJ_GLOBAL_MOTION);
+            (*valid_num_warp_candidates)++;
+          }
         }
 
         // Filled with default values( currently all params are zeros)
@@ -3001,24 +2999,20 @@ void av2_find_mv_refs(const AV2_COMMON* cm, const MACROBLOCKD* xd, MB_MODE_INFO*
     if (ref_frame == INTRA_FRAME || is_tip_ref_frame(ref_frame)) {
         gm_mv[0].as_int = gm_mv[1].as_int = 0;
     } else {
-        //const BLOCK_SIZE bsize           = mi->sb_type[PLANE_TYPE_Y];
-        //const int        fr_mv_precision = cm->features.fr_mv_precision;
+        const BLOCK_SIZE bsize           = mi->sb_type[PLANE_TYPE_Y];
+        const int        fr_mv_precision = cm->features.fr_mv_precision;
         if (ref_frame < INTER_REFS_PER_FRAME) {
-            gm_mv[0].as_int = gm_mv[1].as_int = 0;
-            //gm_mv[0] =  get_warp_motion_vector(xd, &cm->global_motion[ref_frame],
-            // fr_mv_precision, bsize, mi_col, mi_row);
+            gm_mv[0] = get_warp_motion_vector(
+                xd, &cm->global_motion[ref_frame], fr_mv_precision, bsize, mi_col, mi_row);
             gm_mv[1].as_int = 0;
             if (global_mvs != NULL) {
                 global_mvs[ref_frame] = gm_mv[0];
             }
         } else {
-            gm_mv[0].as_int = gm_mv[1].as_int = 0;
-            // MV_REFERENCE_FRAME rf[2];
-            // av2_set_ref_frame(rf, ref_frame);
-            // gm_mv[0] = get_warp_motion_vector(xd, &cm->global_motion[rf[0]],
-            //                                   fr_mv_precision, bsize, mi_col, mi_row);
-            // gm_mv[1] = get_warp_motion_vector(xd, &cm->global_motion[rf[1]],
-            //                                   fr_mv_precision, bsize, mi_col, mi_row);
+            MV_REFERENCE_FRAME rf[2];
+            av2_set_ref_frame(rf, ref_frame);
+            gm_mv[0] = get_warp_motion_vector(xd, &cm->global_motion[rf[0]], fr_mv_precision, bsize, mi_col, mi_row);
+            gm_mv[1] = get_warp_motion_vector(xd, &cm->global_motion[rf[1]], fr_mv_precision, bsize, mi_col, mi_row);
         }
     }
 
@@ -3049,12 +3043,10 @@ void av2_find_mv_refs(const AV2_COMMON* cm, const MACROBLOCKD* xd, MB_MODE_INFO*
         if (!has_second_drl(mi)) {
             rf[0] = ref_frame;
         } else {
-            gm_mv[0].as_int = gm_mv[1].as_int = 0;
-            // const BLOCK_SIZE bsize = mi->sb_type[PLANE_TYPE_Y];
-            // const int fr_mv_precision = cm->features.fr_mv_precision;
-            // gm_mv[0] = get_warp_motion_vector(xd, &cm->global_motion[rf[0]],
-            //                                   fr_mv_precision, bsize, mi_col, mi_row);
-            // gm_mv[1].as_int = 0;
+            const BLOCK_SIZE bsize           = mi->sb_type[PLANE_TYPE_Y];
+            const int        fr_mv_precision = cm->features.fr_mv_precision;
+            gm_mv[0] = get_warp_motion_vector(xd, &cm->global_motion[rf[0]], fr_mv_precision, bsize, mi_col, mi_row);
+            gm_mv[1].as_int = 0;
         }
         if (ref_frame == INTRA_FRAME) {
             av2_initialize_ref_mv_stack(ref_mv_stack[rf[0]], cm->features.max_bvp_drl_bits + 1);
@@ -3078,13 +3070,11 @@ void av2_find_mv_refs(const AV2_COMMON* cm, const MACROBLOCKD* xd, MB_MODE_INFO*
         if (has_second_drl(mi)) {
             assert(rf[0] == mi->ref_frame[0]);
             assert(rf[1] == mi->ref_frame[1]);
-            //const BLOCK_SIZE bsize = mi->sb_type[PLANE_TYPE_Y];
+            const BLOCK_SIZE bsize = mi->sb_type[PLANE_TYPE_Y];
 
-            gm_mv[0].as_int = gm_mv[1].as_int = 0;
-            // const int fr_mv_precision = cm->features.fr_mv_precision;
-            // gm_mv[0] = get_warp_motion_vector(xd, &cm->global_motion[rf[1]],
-            //                                   fr_mv_precision, bsize, mi_col, mi_row);
-            // gm_mv[1].as_int = 0;
+            const int fr_mv_precision = cm->features.fr_mv_precision;
+            gm_mv[0] = get_warp_motion_vector(xd, &cm->global_motion[rf[1]], fr_mv_precision, bsize, mi_col, mi_row);
+            gm_mv[1].as_int = 0;
 
             av2_initialize_ref_mv_stack(ref_mv_stack[rf[1]], MAX_REF_MV_STACK_SIZE);
             setup_ref_mv_list(cm,

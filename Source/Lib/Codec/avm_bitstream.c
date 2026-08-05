@@ -1853,6 +1853,28 @@ static AVM_INLINE void write_global_motion(AV2_COMMON* const cm, struct avm_writ
         WarpedMotionParams* ref_params = &ref_params_;
 
         write_global_motion_params(&cm->global_motion[frame], ref_params, wb, cm->features.fr_mv_precision);
+        // TODO(sarahparker, debargha): The logic in the commented out code below
+        // does not work currently and causes mismatches when resize is on.
+        // Fix it before turning the optimization back on.
+        /*
+        YV12_BUFFER_CONFIG *ref_buf = get_ref_frame_yv12_buf(cpi, frame);
+        if (cpi->source->y_crop_width == ref_buf->y_crop_width &&
+            cpi->source->y_crop_height == ref_buf->y_crop_height) {
+          write_global_motion_params(&cm->global_motion[frame],
+                                     &cm->prev_frame->global_motion[frame], wb,
+                                     cm->features.allow_high_precision_mv);
+        } else {
+          assert(cm->global_motion[frame].wmtype == IDENTITY &&
+                 "Invalid warp type for frames of different resolutions");
+        }
+        */
+        /*
+        printf("Frame %d/%d: Enc Ref %d: %d %d %d %d\n",
+               cm->current_frame.frame_number, cm->immediate_output_picture, frame,
+               cm->global_motion[frame].wmmat[0],
+               cm->global_motion[frame].wmmat[1],
+        cm->global_motion[frame].wmmat[2], cm->global_motion[frame].wmmat[3]);
+               */
     }
 }
 
