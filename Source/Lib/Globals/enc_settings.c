@@ -485,6 +485,12 @@ SvtErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
         return_error = SVT_ErrorBadParameter;
     }
 
+    // GDF
+    if (config->enable_gdf != 0 && config->enable_gdf != 1 && config->enable_gdf != -1) {
+        SVT_ERROR("Invalid GDF flag [0 - 1, -1 for auto], your input: %d\n", config->enable_gdf);
+        return_error = SVT_ErrorBadParameter;
+    }
+
     if (config->enable_mfmv != 0 && config->enable_mfmv != 1 && config->enable_mfmv != -1) {
         SVT_ERROR(
             "Invalid motion field motion vector flag [0/1 or -1 for auto], your "
@@ -841,6 +847,7 @@ SvtErrorType svt_av2_set_default_params(SvtAv2EncConfiguration* config_ptr) {
     config_ptr->enable_dlf_flag              = 1;
     config_ptr->cdef_level                   = DEFAULT;
     config_ptr->enable_restoration_filtering = DEFAULT;
+    config_ptr->enable_gdf                   = DEFAULT;
     config_ptr->enable_mfmv                  = DEFAULT;
     config_ptr->enable_dg                    = 1;
     config_ptr->fast_decode                  = 0;
@@ -2170,6 +2177,7 @@ SVT_API SvtErrorType svt_av2_enc_parse_parameter(SvtAv2EncConfiguration* config_
         {"pass", &config_struct->pass},
         {"enable-cdef", &config_struct->cdef_level},
         {"enable-restoration", &config_struct->enable_restoration_filtering},
+        {"enable-gdf", &config_struct->enable_gdf},
         {"enable-mfmv", &config_struct->enable_mfmv},
         {"intra-period", &config_struct->intra_period_length},
         {"tile-rows", &config_struct->tile_rows},

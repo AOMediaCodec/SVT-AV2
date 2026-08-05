@@ -2268,6 +2268,17 @@ uint8_t svt_aom_get_enable_restoration_allintra(EncMode enc_mode, int8_t config_
     return (wn > 0);
 }
 
+uint8_t svt_aom_get_enable_gdf_default(EncMode enc_mode, int8_t config_enable_gdf) {
+    if (config_enable_gdf != DEFAULT) {
+        return config_enable_gdf > 0;
+    }
+    if (enc_mode <= ENC_M1) {
+        return 1; // this is where gdf is on
+    } else {
+        return 0; // this is where gdf is off
+    }
+}
+
 /******************************************************
 * Derive Pre-Analysis settings for OQ for pcs
 Input   : encoder mode and tune
@@ -2367,6 +2378,10 @@ void svt_aom_sig_deriv_pre_analysis_scs(SequenceControlSet* scs) {
         scs->seq_header.cdef_level = (uint8_t)(scs->static_config.cdef_level > 0);
     }
 #endif
+
+    scs->seq_header.enable_gdf = svt_aom_get_enable_gdf_default(scs->static_config.enc_mode,
+                                                                (int8_t)scs->static_config.enable_gdf);
+
 
 #if CONFIG_SDP
     if (scs->enable_sdp == DEFAULT) {

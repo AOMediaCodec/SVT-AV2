@@ -67,6 +67,7 @@ set(all_files
     corner_match_avx2.c
     encodetxb_avx2.c
     fft_avx2.c
+    gdf_block_avx2.c
     highbd_convolve_2d_avx2.c
     highbd_convolve_avx2.c
     highbd_fwd_txfm_avx2.c

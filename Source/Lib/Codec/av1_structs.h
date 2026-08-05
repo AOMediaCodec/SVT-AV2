@@ -226,6 +226,10 @@ typedef struct SeqHeader {
          0: Specifies that loop restoration filtering is disabled*/
     uint8_t enable_restoration;
 
+    /*!< 1: Specifies that GDF filtering may be enabled.
+         0: Specifies that GDF filtering is disabled*/
+    uint8_t enable_gdf;
+
     /*!< Colour Configuration structure*/
     SvtColorConfig color_config;
 

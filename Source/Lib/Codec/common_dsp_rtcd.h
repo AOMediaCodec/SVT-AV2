@@ -135,6 +135,18 @@ uint64_t compute_distortion_block_c(const uint16_t *org, const int org_stride, c
 uint64_t compute_distortion_block_avx2(const uint16_t *org, const int org_stride, const uint16_t *rec16, const int rec_stride, const int x, const int y, const int log2_filter_unit_size_y, const int log2_filter_unit_size_x, const int height, const int width);
 RTCD_EXTERN uint64_t(*compute_distortion_block)(const uint16_t *org, const int org_stride, const uint16_t *rec16, const int rec_stride, const int x, const int y, const int log2_filter_unit_size_y, const int log2_filter_unit_size_x, const int height, const int width);
 
+void gdf_set_lap_and_cls_unit_c(const int i_min, const int i_max, const int j_min, const int j_max, const uint16_t *rec_pnt, const int rec_stride, const int bit_depth, uint16_t *const *gdf_lap_y, const int gdf_lap_y_stride, uint32_t *gdf_cls_y, const int gdf_cls_y_stride);
+void gdf_set_lap_and_cls_unit_avx2(const int i_min, const int i_max, const int j_min, const int j_max, const uint16_t *rec_pnt, const int rec_stride, const int bit_depth, uint16_t *const *gdf_lap_y, const int gdf_lap_y_stride, uint32_t *gdf_cls_y, const int gdf_cls_y_stride);
+RTCD_EXTERN void(*gdf_set_lap_and_cls_unit)(const int i_min, const int i_max, const int j_min, const int j_max, const uint16_t *rec_pnt, const int rec_stride, const int bit_depth, uint16_t *const *gdf_lap_y, const int gdf_lap_y_stride, uint32_t *gdf_cls_y, const int gdf_cls_y_stride);
+
+void gdf_inference_unit_c(const int i_min, const int i_max, const int j_min, const int j_max, const int qp_idx, const uint16_t *rec_pnt, const int rec_stride, uint16_t *const *gdf_lap_pnt, const int gdf_lap_stride, const uint32_t *gdf_cls_pnt, const int gdf_cls_stride, int16_t *err_pnt, const int err_stride, const int pxl_shift, const int ref_dst_idx);
+void gdf_inference_unit_avx2(const int i_min, const int i_max, const int j_min, const int j_max, const int qp_idx, const uint16_t *rec_pnt, const int rec_stride, uint16_t *const *gdf_lap_pnt, const int gdf_lap_stride, const uint32_t *gdf_cls_pnt, const int gdf_cls_stride, int16_t *err_pnt, const int err_stride, const int pxl_shift, const int ref_dst_idx);
+RTCD_EXTERN void(*gdf_inference_unit)(const int i_min, const int i_max, const int j_min, const int j_max, const int qp_idx, const uint16_t *rec_pnt, const int rec_stride, uint16_t *const *gdf_lap_pnt, const int gdf_lap_stride, const uint32_t *gdf_cls_pnt, const int gdf_cls_stride, int16_t *err_pnt, const int err_stride, const int pxl_shift, const int ref_dst_idx);
+
+void gdf_compensation_unit_c(uint16_t *rec_pnt, const int rec_stride, int16_t *err_pnt, const int err_stride, const int err_shift, const int scale, const int pxl_max, const int blk_height, const int blk_width);
+void gdf_compensation_unit_avx2(uint16_t *rec_pnt, const int rec_stride, int16_t *err_pnt, const int err_stride, const int err_shift, const int scale, const int pxl_max, const int blk_height, const int blk_width);
+RTCD_EXTERN void(*gdf_compensation_unit)(uint16_t *rec_pnt, const int rec_stride, int16_t *err_pnt, const int err_stride, const int err_shift, const int scale, const int pxl_max, const int blk_height, const int blk_width);
+
 void av2_txb_init_levels_c(const tran_low_t *const coeff, const int width, const int height, uint8_t *const levels);
 void av2_txb_init_levels_sse4_1(const tran_low_t *const coeff, const int width, const int height, uint8_t *const levels);
 void av2_txb_init_levels_avx2(const tran_low_t *const coeff, const int width, const int height, uint8_t *const levels);

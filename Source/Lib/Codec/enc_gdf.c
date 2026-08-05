@@ -70,7 +70,7 @@ static RefCntBuffer* gdf_enter_shadow(AV2_COMMON* av2cm, YV12_BUFFER_CONFIG* gdf
 // luma-only (plane 0) since GDF only filters luma.
 static void gdf_bridge_boundaries(AV2_COMMON* av2cm, PictureControlSet* pcs, bool is_16bit) {
     const int                             mi_rows     = av2cm->mi_params.mi_rows;
-    const int                             ext_h       = SV1_RESTORATION_UNIT_OFFSET + (mi_rows << MI_SIZE_LOG2);
+    const int                             ext_h       = RESTORATION_UNIT_OFFSET + (mi_rows << MI_SIZE_LOG2);
     const int                             num_stripes = (ext_h + 63) / 64;
     const Sv1RestorationStripeBoundaries* av1b        = &pcs->rst_info[0].boundaries;
     RestorationStripeBoundaries*          av2b        = &av2cm->rst_info[0].boundaries;
@@ -82,7 +82,7 @@ static void gdf_bridge_boundaries(AV2_COMMON* av2cm, PictureControlSet* pcs, boo
         av2b->stripe_boundary_below = (uint16_t*)av1b->stripe_boundary_below;
         av2b->stripe_boundary_size  = av1b->stripe_boundary_size;
     } else {
-        const size_t n = (size_t)num_stripes * SV1_RESTORATION_CTX_VERT * stride;
+        const size_t n = (size_t)num_stripes * RESTORATION_CTX_VERT * stride;
         uint16_t*    a16;
         uint16_t*    b16;
         SVT_MALLOC_NO_CHECK(a16, n * sizeof(uint16_t));
@@ -127,7 +127,6 @@ static int gdf_frame_allowed(const AV2_COMMON* cm) {
 //      and take the snapshot (gdf_copy_guided_frame);
 //   5. restore cm->cur_frame.
 void svt_av2_gdf_prepare(SequenceControlSet* scs, PictureControlSet* pcs) {
-    (void)scs;
     PictureParentControlSet* ppcs  = pcs->ppcs;
     AV2_COMMON*              av2cm = ppcs->av2_cm;
 
@@ -186,11 +185,23 @@ void svt_av2_gdf_search(SequenceControlSet* scs, PictureControlSet* pcs) {
     gdf_free_bridged_boundaries(av2cm, is_16bit);
 }
 
+// Applies GDF to the reconstructed frame using the parameters the search chose (cm->gdf_info),
+// then writes the filtered result back to the recon. Mirrors the search glue's setup. Steps:
+//   1. if the search left GDF disabled for this frame, free the guided-frame snapshot (it's
+//      still allocated whenever GDF was allowed for this frame) and bail out;
+//   2. wrap the recon shadow as the frame to filter, and bridge the stripe boundaries;
+//   3. point cm->cur_frame at it, since gdf_filter_frame reads/writes it directly;
+//   4. run gdf_filter_frame, then free the guided-frame snapshot (now fully consumed);
+//   5. restore cm->cur_frame and free the boundary scratch;
+//   6. write the filtered shadow back to the recon (16->8 or 16->16).
 void svt_av2_gdf_frame(SequenceControlSet* scs, PictureControlSet* pcs) {
     PictureParentControlSet* ppcs  = pcs->ppcs;
     AV2_COMMON*              av2cm = ppcs->av2_cm;
 
     if (!is_gdf_enabled(av2cm)) {
+        if (gdf_frame_allowed(av2cm)) {
+            gdf_free_guided_frame(av2cm);
+        }
         return;
     }
     // Local recon is only needed if this frame is a reference or the user asked for recon output

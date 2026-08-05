@@ -578,6 +578,12 @@ typedef struct SvtAv2EncConfiguration {
     * Default is -1. */
     int enable_restoration_filtering;
 
+    /* GDF (Guided Detail Filter)
+    *  enable/disable
+    *
+    * Default is -1. */
+    int enable_gdf;
+
     /* motion field motion vector
     *
     *  Default is -1. */
