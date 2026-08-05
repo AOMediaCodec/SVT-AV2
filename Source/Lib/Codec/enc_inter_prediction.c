@@ -406,11 +406,11 @@ static void av1_model_rd_curvfit(BlockSize bsize, double sse_norm, double xqr, d
 static void model_rd_with_curvfit(PictureControlSet* pcs, BlockSize plane_bsize, int64_t sse, int num_samples,
                                   int* rate, int64_t* dist, ModeDecisionContext* ctx, uint32_t rdmult) {
     (void)plane_bsize;
-    const int dequant_shift = 3 + QUANT_TABLE_BITS;
+    const int           dequant_shift   = 3 + QUANT_TABLE_BITS;
     int32_t             current_q_index = pcs->ppcs->frm_hdr.quantization_params.base_q_idx;
     SequenceControlSet* scs             = pcs->scs;
     SV1_Dequants* const dequants        = ctx->hbd_md ? &scs->enc_ctx->deq_bd : &scs->enc_ctx->deq_8bit;
-    int32_t quantizer = dequants->y_dequant_qtx[current_q_index][1];
+    int32_t             quantizer       = dequants->y_dequant_qtx[current_q_index][1];
 
     const int qstep = AOMMAX(quantizer >> dequant_shift, 1);
 

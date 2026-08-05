@@ -845,6 +845,71 @@ static void av2_cfl_stage_neighbor_chroma(ModeDecisionContext* ctx, MACROBLOCKD*
     }
 }
 
+// Stage up to MRL_NBR_LUMA_MARGIN extra reference lines above/left of the current luma block
+// into ctx->mrl_temp_luma_recon, for MRLS (mrl_index != 0) prediction.
+static void av2_mrl_stage_neighbor_luma(ModeDecisionContext* ctx) {
+    PictureBufferDesc* recon_pic = NULL;
+    svt_aom_get_recon_pic(ctx->pcs, &recon_pic, ctx->hbd_md /* 0 here */);
+    const int            frame_width    = (int)recon_pic->width;
+    const int            frame_height   = (int)recon_pic->height;
+    const int            blk_org_x      = (int)ctx->blk_org_x;
+    const int            blk_org_y      = (int)ctx->blk_org_y;
+    const int            margin         = MRL_NBR_LUMA_MARGIN;
+    const int            align_margin   = MRL_NBR_LUMA_ALIGN_MARGIN;
+    const uint32_t       scratch_stride = ctx->mrl_temp_luma_stride;
+    uint16_t* const      luma_scratch   = ctx->mrl_temp_luma_recon;
+    const uint8_t* const recon_frame    = recon_pic->y_buffer;
+    const uint32_t       rf_stride      = (uint32_t)recon_pic->y_stride;
+    assert(luma_scratch && !ctx->hbd_md && recon_frame);
+
+    // SB-row-boundary clamp.
+    const bool is_sb_boundary = (blk_org_y % ctx->sb_size) == 0;
+    const int  above_margin   = is_sb_boundary ? 1 : margin;
+
+    // Above band: rows -1..-margin, columns 0..col_end.
+    const int col_begin = 0;
+    const int col_end   = AVMMIN(frame_width - blk_org_x, (int)MRL_NBR_LUMA_DIM - align_margin);
+    for (int col_off = col_begin; col_off < col_end; ++col_off) {
+        const uint32_t frame_x = (uint32_t)(blk_org_x + col_off);
+        const uint32_t local_x = (uint32_t)(align_margin + col_off);
+        for (int d = 1; d <= above_margin; ++d) {
+            if (blk_org_y - d < 0) {
+                continue;
+            }
+            luma_scratch[(uint32_t)(align_margin - d) * scratch_stride + local_x] =
+                recon_frame[(uint32_t)(blk_org_y - d) * rf_stride + frame_x];
+        }
+    }
+
+    // Left band: cols -1..-margin, rows 0..row_end.
+    const int row_end = AVMMIN(frame_height - blk_org_y, (int)MRL_NBR_LUMA_DIM - align_margin);
+    for (int row_off = 0; row_off < row_end; ++row_off) {
+        const uint32_t frame_y = (uint32_t)(blk_org_y + row_off);
+        const uint32_t local_y = (uint32_t)(align_margin + row_off);
+        for (int d = 1; d <= margin; ++d) {
+            if (blk_org_x - d < 0) {
+                continue;
+            }
+            luma_scratch[local_y * scratch_stride + (uint32_t)(align_margin - d)] =
+                recon_frame[frame_y * rf_stride + (uint32_t)(blk_org_x - d)];
+        }
+    }
+
+    // Above-left corner
+    for (int dy = 1; dy <= above_margin; ++dy) {
+        if (blk_org_y - dy < 0) {
+            continue;
+        }
+        for (int dx = 1; dx <= margin; ++dx) {
+            if (blk_org_x - dx < 0) {
+                continue;
+            }
+            luma_scratch[(uint32_t)(align_margin - dy) * scratch_stride + (uint32_t)(align_margin - dx)] =
+                recon_frame[(uint32_t)(blk_org_y - dy) * rf_stride + (uint32_t)(blk_org_x - dx)];
+        }
+    }
+}
+
 void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, MACROBLOCKD* xd,
                                      ModeDecisionCandidateBuffer* cand_bf) {
     const MB_MODE_INFO* const mbmi = xd->mi[0];
@@ -869,6 +934,20 @@ void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, M
         } else {
             xd->plane[plane].dst.buf    = cand_bf->pred_buf16[plane];
             xd->plane[plane].dst.stride = cand_bf->pred_stride16;
+        }
+
+        // MRLS neighbor staging: luma only, and only when a non-default reference line is
+        // actually in use.
+        ctx->mrl_recon_staged = (plane == AVM_PLANE_Y) && (mbmi->mrl_index != 0);
+        if (ctx->mrl_recon_staged) {
+            av2_mrl_stage_neighbor_luma(ctx);
+            // Origin uses MRL_NBR_LUMA_ALIGN_MARGIN (not MRL_NBR_LUMA_MARGIN) so dst lands on a
+            // 16-byte boundary -- required by aligned SIMD predictors (e.g. `mova`-based SSE2
+            // V_PRED/H_PRED) that can write here directly when a non-default mrl_index still
+            // resolves to angle 90/180. See MRL_NBR_LUMA_ALIGN_MARGIN's comment in md_process.h.
+            xd->plane[plane].dst.buf = ctx->mrl_temp_luma_recon +
+                (uint32_t)MRL_NBR_LUMA_ALIGN_MARGIN * ctx->mrl_temp_luma_stride + MRL_NBR_LUMA_ALIGN_MARGIN;
+            xd->plane[plane].dst.stride = (int)ctx->mrl_temp_luma_stride;
         }
 
         // Use the chroma-reference-aware plane block size (get_mb_plane_block_size(), via
@@ -919,6 +998,7 @@ void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, M
 
         int blk_col = 0; //0 for no TU splitting
         int blk_row = 0; //0 for no TU splitting
+
         av2_predict_intra_block_facade(cm, xd, plane, blk_col, blk_row, tx_size, top_neigh_array, left_neigh_array);
 
         // We are updating these fields, as they may be updated by intra pred in wide_angle_mapping
@@ -933,6 +1013,19 @@ void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, M
                            (size_t)tx_size_wide[tx_size] * sizeof(uint16_t));
             }
         }
+
+        if (ctx->mrl_recon_staged) {
+            for (int r = 0; r < tx_size_high[tx_size]; ++r) {
+                svt_memcpy(&cand_bf->pred_buf16[plane][r * cand_bf->pred_stride16],
+                           &xd->plane[plane].dst.buf[r * xd->plane[plane].dst.stride],
+                           (size_t)tx_size_wide[tx_size] * sizeof(uint16_t));
+            }
+            // Un-stage the windows; re-aim pd->dst at the per-candidate buffers.
+            xd->plane[AVM_PLANE_Y].dst.buf    = cand_bf->pred_buf16[AVM_PLANE_Y];
+            xd->plane[AVM_PLANE_Y].dst.stride = cand_bf->pred_stride16;
+            ctx->mrl_recon_staged             = false;
+        }
+
         //convert result from pred_buf16 to pred_buf
         int      dst_offset_x = 0;
         int      dst_offset_y = 0;

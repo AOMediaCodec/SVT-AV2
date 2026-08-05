@@ -1729,14 +1729,7 @@ static bool svt2_setup_subpel_ms_params(PictureControlSet* pcs, ModeDecisionCont
     ctx->av2x->plane[0].src = *src_struct;
 
     // Buffers/limits are set up above; fill ms_params exactly the way avm does.
-    av2_make_default_subpel_ms_params(ms_params,
-                                      cm,
-                                      ctx->av2x,
-                                      bsize,
-                                      ref_mv,
-                                      cand->mbmi.pb_mv_precision,
-                                      0,
-                                      NULL);
+    av2_make_default_subpel_ms_params(ms_params, cm, ctx->av2x, bsize, ref_mv, cand->mbmi.pb_mv_precision, 0, NULL);
     return ms_params->var_params.vfp != NULL;
 }
 
@@ -2604,7 +2597,7 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
             cand->block_mi.motion_mode        = SV1_WARPED_CAUSAL;
 
             memcpy(&cand->mbmi, ctx->av2x->e_mbd.mi[0], sizeof(MB_MODE_INFO));
-            xd->mi[0]  = &cand->mbmi;
+            xd->mi[0] = &cand->mbmi;
 
             cand->mbmi.mode            = WARP_NEWMV;
             cand->mbmi.motion_mode     = WARP_CAUSAL;
@@ -2705,7 +2698,7 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
             cand0->block_mi.motion_mode        = SV1_WARPED_CAUSAL;
 
             memcpy(&cand0->mbmi, ctx->av2x->e_mbd.mi[0], sizeof(MB_MODE_INFO));
-            xd->mi[0]   = &cand0->mbmi;
+            xd->mi[0] = &cand0->mbmi;
 
             cand0->mbmi.mode            = WARP_NEWMV;
             cand0->mbmi.motion_mode     = WARP_DELTA;
@@ -2737,7 +2730,7 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
                         cand->block_mi.motion_mode        = SV1_WARPED_CAUSAL;
 
                         memcpy(&cand->mbmi, ctx->av2x->e_mbd.mi[0], sizeof(MB_MODE_INFO));
-                        xd->mi[0]  = &cand->mbmi;
+                        xd->mi[0] = &cand->mbmi;
 
                         cand->mbmi.mode            = WARP_NEWMV;
                         cand->mbmi.motion_mode     = WARP_DELTA;
@@ -2840,7 +2833,7 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
             cand0->block_mi.motion_mode        = SV1_WARPED_CAUSAL;
 
             memcpy(&cand0->mbmi, ctx->av2x->e_mbd.mi[0], sizeof(MB_MODE_INFO));
-            xd->mi[0]   = &cand0->mbmi;
+            xd->mi[0] = &cand0->mbmi;
 
             cand0->mbmi.mode            = WARP_NEWMV;
             cand0->mbmi.motion_mode     = WARP_EXTEND;
@@ -2942,7 +2935,7 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
                 // TODO(rachelbarker): Do we need this logic?
 
                 // Backup initial motion vector and resulting warp params
-                int_mv mv0 = mbmi->mv[0];
+                int_mv             mv0 = mbmi->mv[0];
                 WarpedMotionParams wm_params0;
                 if (!av2_extend_warp_model(neighbor_is_above,
                                            bsize,
@@ -3740,7 +3733,7 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     const int              mi_width   = SV1_mi_size_wide[bsize];
     const int              mi_height  = SV1_mi_size_high[bsize];
 
-    // (1) Search setup: SVT search context — state, cost model, full-frame MV limits, hash scratch.
+    // (1) Search setup: SVT search context - state, cost model, full-frame MV limits, hash scratch.
     IntraBcContext  ibc_ctx_st;
     IntraBcContext* ibc_ctx     = &ibc_ctx_st;
     uint32_t        full_lambda = ctx->hbd_md ? ctx->rdmult[SVT_10_BIT_MD] : ctx->rdmult[SVT_8_BIT_MD];
@@ -4086,9 +4079,9 @@ static void inject_intra_candidates(PictureControlSet* pcs, ModeDecisionContext*
                                     uint32_t* candidate_total_cnt) {
     // TODO: properly wire dc_cand_only_flag
     UNUSED(dc_cand_only_flag);
-    uint32_t               cand_total_cnt   = *candidate_total_cnt;
-    ModeDecisionCandidate* cand_array       = ctx->fast_cand_array;
-    ModeDecisionCandidate* cand             = &cand_array[cand_total_cnt];
+    uint32_t               cand_total_cnt = *candidate_total_cnt;
+    ModeDecisionCandidate* cand_array     = ctx->fast_cand_array;
+    ModeDecisionCandidate* cand           = &cand_array[cand_total_cnt];
 
     // Some mbmi partitioning-related fields are set in set_offsets(). Those bsize settings
     // are the same for all candidates of this block, so they must be copied/updated for
@@ -4137,6 +4130,8 @@ static void inject_intra_candidates(PictureControlSet* pcs, ModeDecisionContext*
             cand_array[cand_total_cnt].mbmi.uv_mode_idx              = get_uv_mode_idx_from_intra_list(
                 mbmi.uv_intra_mode_list, cand_array[cand_total_cnt].mbmi.uv_mode);
             cand_array[cand_total_cnt].mbmi.tx_partition_type[0] = TX_PARTITION_NONE;
+            cand_array[cand_total_cnt].mbmi.mrl_index            = 0;
+            cand_array[cand_total_cnt].mbmi.multi_line_mrl       = 0;
             INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
         } else if (mbmi.mode >= SMOOTH_PRED && mbmi.mode <= ctx->intra_ctrls.intra_mode_end) {
             cand_array[cand_total_cnt]                               = cand_array[0];
@@ -4150,10 +4145,12 @@ static void inject_intra_candidates(PictureControlSet* pcs, ModeDecisionContext*
             // stays at its default) - otherwise the leaked non-default uv_mode is read back as
             // neighbor context (e.g. by get_cfl_ctx()) by later blocks, desyncing encoder and
             // decoder CDF context selection.
-            cand_array[cand_total_cnt].mbmi.uv_mode = ctx->has_uv ? (UV_PREDICTION_MODE)mbmi.mode : UV_DC_PRED;
-            cand_array[cand_total_cnt].mbmi.uv_mode_idx              = get_uv_mode_idx_from_intra_list(
+            cand_array[cand_total_cnt].mbmi.uv_mode     = ctx->has_uv ? (UV_PREDICTION_MODE)mbmi.mode : UV_DC_PRED;
+            cand_array[cand_total_cnt].mbmi.uv_mode_idx = get_uv_mode_idx_from_intra_list(
                 mbmi.uv_intra_mode_list, cand_array[cand_total_cnt].mbmi.uv_mode);
             cand_array[cand_total_cnt].mbmi.tx_partition_type[0] = TX_PARTITION_NONE;
+            cand_array[cand_total_cnt].mbmi.mrl_index            = 0;
+            cand_array[cand_total_cnt].mbmi.multi_line_mrl       = 0;
             INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
         } else if (av2_is_directional_mode(mbmi.mode)) {
             cand_array[cand_total_cnt]                               = cand_array[0];
@@ -4161,14 +4158,31 @@ static void inject_intra_candidates(PictureControlSet* pcs, ModeDecisionContext*
             cand_array[cand_total_cnt].mbmi.joint_y_mode_delta_angle = mbmi.joint_y_mode_delta_angle;
             cand_array[cand_total_cnt].mbmi.mode                     = mbmi.mode;
             // See comment above (SMOOTH_PRED branch) - same has_uv gating applies here.
-            cand_array[cand_total_cnt].mbmi.uv_mode = ctx->has_uv ? (UV_PREDICTION_MODE)mbmi.mode : UV_DC_PRED;
-            cand_array[cand_total_cnt].mbmi.uv_mode_idx              = get_uv_mode_idx_from_intra_list(
+            cand_array[cand_total_cnt].mbmi.uv_mode     = ctx->has_uv ? (UV_PREDICTION_MODE)mbmi.mode : UV_DC_PRED;
+            cand_array[cand_total_cnt].mbmi.uv_mode_idx = get_uv_mode_idx_from_intra_list(
                 mbmi.uv_intra_mode_list, cand_array[cand_total_cnt].mbmi.uv_mode);
             cand_array[cand_total_cnt].mbmi.tx_partition_type[0]       = TX_PARTITION_NONE;
             cand_array[cand_total_cnt].mbmi.angle_delta[PLANE_TYPE_Y]  = mbmi.angle_delta[PLANE_TYPE_Y];
             cand_array[cand_total_cnt].mbmi.angle_delta[PLANE_TYPE_UV] = ctx->has_uv ? mbmi.angle_delta[PLANE_TYPE_Y]
                                                                                      : 0;
+            cand_array[cand_total_cnt].mbmi.mrl_index                  = 0;
+            cand_array[cand_total_cnt].mbmi.multi_line_mrl             = 0;
             INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
+            if (ctx->mrls_ctrls.enabled) {
+                const bool     is_4x4                = ctx->blk_geom->bwidth == 4 && ctx->blk_geom->bheight == 4;
+                const int      mrl_index_end         = ctx->mrls_ctrls.max_mrls_idx;
+                const bool     allow_multi_line_mrls = ctx->mrls_ctrls.allow_multi_line_mrls;
+                const uint32_t mrl_base_idx          = cand_total_cnt - 1;
+                for (int mrl_index = 1; mrl_index < mrl_index_end; mrl_index++) {
+                    const int multi_line_end = (allow_multi_line_mrls && !is_4x4) ? 2 : 1;
+                    for (int multi_line_mrl = 0; multi_line_mrl < multi_line_end; multi_line_mrl++) {
+                        cand_array[cand_total_cnt]                     = cand_array[mrl_base_idx];
+                        cand_array[cand_total_cnt].mbmi.mrl_index      = (uint8_t)mrl_index;
+                        cand_array[cand_total_cnt].mbmi.multi_line_mrl = multi_line_mrl;
+                        INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
+                    }
+                }
+            }
         } else {
             continue;
         }
@@ -4313,8 +4327,8 @@ SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContex
                                       uint32_t* candidate_total_count_ptr) {
     const AV2_COMMON* const cm             = pcs->ppcs->av2_cm;
     MACROBLOCKD*            xd             = &ctx->av2x->e_mbd;
-    const SliceType slice_type     = pcs->slice_type;
-    uint32_t        cand_total_cnt = 0;
+    const SliceType         slice_type     = pcs->slice_type;
+    uint32_t                cand_total_cnt = 0;
     // Reset duplicates variables
     ctx->injected_mv_count = 0;
     ctx->inject_new_me     = 1;
@@ -4332,6 +4346,9 @@ SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContex
     // get_cfl_ctx will check if the neighbour blocks have uv_mode == UV_CFL_PRED. Therefore, set
     // uv_mode for all candidates (even for inter).
     xd->mi[0]->uv_mode = UV_DC_PRED;
+    // Setting mrl_index and multi_line_mrl for all candidates
+    xd->mi[0]->mrl_index      = 0;
+    xd->mi[0]->multi_line_mrl = 0;
     xd->mi[0]->use_intrabc[0] = 0;
     xd->mi[0]->use_intrabc[1] = 0;
 
@@ -4698,15 +4715,15 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
 
     // If bypassing EncDec, save recon/coeff
     if (ctx->bypass_encdec) {
-        const uint16_t tu_total_count = tx_blocks_per_depth[ctx->blk_geom->bsize][blk_ptr->block_mi.tx_depth];
-        int32_t        txb_1d_offset = 0, txb_1d_offset_uv = 0;
-        const TxSize   tx_size      = tx_depth_to_tx_size[blk_ptr->block_mi.tx_depth][ctx->blk_geom->bsize];
-        const int      tx_width     = SV1_tx_size_wide[tx_size];
-        const int      tx_height    = SV1_tx_size_high[tx_size];
+        const uint16_t  tu_total_count = tx_blocks_per_depth[ctx->blk_geom->bsize][blk_ptr->block_mi.tx_depth];
+        int32_t         txb_1d_offset = 0, txb_1d_offset_uv = 0;
+        const TxSize    tx_size        = tx_depth_to_tx_size[blk_ptr->block_mi.tx_depth][ctx->blk_geom->bsize];
+        const int       tx_width       = SV1_tx_size_wide[tx_size];
+        const int       tx_height      = SV1_tx_size_high[tx_size];
         const BlockSize bsize_base_av1 = av2_to_av1_bsize[blk_ptr->mbmi.chroma_ref_info.bsize_base];
         const TxSize    tx_size_uv     = svt_av2_get_max_uv_txsize(bsize_base_av1, 1, 1);
-        const int      tx_width_uv  = SV1_tx_size_wide[tx_size_uv];
-        const int      tx_height_uv = SV1_tx_size_high[tx_size_uv];
+        const int       tx_width_uv    = SV1_tx_size_wide[tx_size_uv];
+        const int       tx_height_uv   = SV1_tx_size_high[tx_size_uv];
         for (uint16_t txb_itr = 0; txb_itr < tu_total_count; txb_itr++) {
             const bool uv_pass = (txb_itr == 0);
 
@@ -4761,8 +4778,8 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
         //CHKN revisit after creating the iTxfm function
         {
             // Copy reconstruction pixels from cand_bf->recon -> ctx->blk_ptr->recon_tmp or recon_pic
-            const int y_w  = ctx->blk_geom->bwidth;
-            const int y_h  = ctx->blk_geom->bheight;
+            const int y_w = ctx->blk_geom->bwidth;
+            const int y_h = ctx->blk_geom->bheight;
 
             uint32_t           rec_luma_offset  = 0;
             uint32_t           rec_cb_offset    = 0;

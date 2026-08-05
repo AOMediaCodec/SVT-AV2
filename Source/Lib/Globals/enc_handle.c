@@ -1051,33 +1051,33 @@ static int create_pa_ref_buf_descs(EncHandle* enc_handle_ptr) {
     // it points directly to the Luma input samples of the app data
     ref_pic_buf_desc_init_data.buffer_enable_mask = 0;
 
-    ref_pic_buf_desc_init_data.border              = scs->border;
-    ref_pic_buf_desc_init_data.split_mode          = false;
-    ref_pic_buf_desc_init_data.mfmv                = 0;
-    ref_pic_buf_desc_init_data.is_16bit_pipeline   = false;
-    ref_pic_buf_desc_init_data.sb_total_count      = scs->sb_total_count;
+    ref_pic_buf_desc_init_data.border            = scs->border;
+    ref_pic_buf_desc_init_data.split_mode        = false;
+    ref_pic_buf_desc_init_data.mfmv              = 0;
+    ref_pic_buf_desc_init_data.is_16bit_pipeline = false;
+    ref_pic_buf_desc_init_data.sb_total_count    = scs->sb_total_count;
 
-    quart_pic_buf_desc_init_data.max_width           = scs->max_input_luma_width >> 1;
-    quart_pic_buf_desc_init_data.max_height          = scs->max_input_luma_height >> 1;
-    quart_pic_buf_desc_init_data.bit_depth           = SVT_EIGHT_BIT;
-    quart_pic_buf_desc_init_data.color_format        = SVT_YUV420;
-    quart_pic_buf_desc_init_data.buffer_enable_mask  = allintra ? 0 : PICTURE_BUFFER_DESC_LUMA_MASK;
-    quart_pic_buf_desc_init_data.border              = scs->b64_size >> 1;
-    quart_pic_buf_desc_init_data.split_mode          = false;
-    quart_pic_buf_desc_init_data.mfmv                = 0;
-    quart_pic_buf_desc_init_data.is_16bit_pipeline   = false;
-    quart_pic_buf_desc_init_data.sb_total_count      = scs->sb_total_count;
+    quart_pic_buf_desc_init_data.max_width          = scs->max_input_luma_width >> 1;
+    quart_pic_buf_desc_init_data.max_height         = scs->max_input_luma_height >> 1;
+    quart_pic_buf_desc_init_data.bit_depth          = SVT_EIGHT_BIT;
+    quart_pic_buf_desc_init_data.color_format       = SVT_YUV420;
+    quart_pic_buf_desc_init_data.buffer_enable_mask = allintra ? 0 : PICTURE_BUFFER_DESC_LUMA_MASK;
+    quart_pic_buf_desc_init_data.border             = scs->b64_size >> 1;
+    quart_pic_buf_desc_init_data.split_mode         = false;
+    quart_pic_buf_desc_init_data.mfmv               = 0;
+    quart_pic_buf_desc_init_data.is_16bit_pipeline  = false;
+    quart_pic_buf_desc_init_data.sb_total_count     = scs->sb_total_count;
 
-    sixteenth_pic_buf_desc_init_data.max_width           = scs->max_input_luma_width >> 2;
-    sixteenth_pic_buf_desc_init_data.max_height          = scs->max_input_luma_height >> 2;
-    sixteenth_pic_buf_desc_init_data.bit_depth           = SVT_EIGHT_BIT;
-    sixteenth_pic_buf_desc_init_data.color_format        = SVT_YUV420;
-    sixteenth_pic_buf_desc_init_data.buffer_enable_mask  = allintra ? 0 : PICTURE_BUFFER_DESC_LUMA_MASK;
-    sixteenth_pic_buf_desc_init_data.border              = scs->b64_size >> 2;
-    sixteenth_pic_buf_desc_init_data.split_mode          = false;
-    sixteenth_pic_buf_desc_init_data.mfmv                = 0;
-    sixteenth_pic_buf_desc_init_data.is_16bit_pipeline   = false;
-    sixteenth_pic_buf_desc_init_data.sb_total_count      = scs->sb_total_count;
+    sixteenth_pic_buf_desc_init_data.max_width          = scs->max_input_luma_width >> 2;
+    sixteenth_pic_buf_desc_init_data.max_height         = scs->max_input_luma_height >> 2;
+    sixteenth_pic_buf_desc_init_data.bit_depth          = SVT_EIGHT_BIT;
+    sixteenth_pic_buf_desc_init_data.color_format       = SVT_YUV420;
+    sixteenth_pic_buf_desc_init_data.buffer_enable_mask = allintra ? 0 : PICTURE_BUFFER_DESC_LUMA_MASK;
+    sixteenth_pic_buf_desc_init_data.border             = scs->b64_size >> 2;
+    sixteenth_pic_buf_desc_init_data.split_mode         = false;
+    sixteenth_pic_buf_desc_init_data.mfmv               = 0;
+    sixteenth_pic_buf_desc_init_data.is_16bit_pipeline  = false;
+    sixteenth_pic_buf_desc_init_data.sb_total_count     = scs->sb_total_count;
 
     eb_pa_ref_obj_ect_desc_init_data_structure.reference_picture_desc_init_data = ref_pic_buf_desc_init_data;
     eb_pa_ref_obj_ect_desc_init_data_structure.quarter_picture_desc_init_data   = quart_pic_buf_desc_init_data;
@@ -1119,7 +1119,7 @@ static int create_tpl_ref_buf_descs(EncHandle* enc_handle_ptr) {
     ref_pic_buf_desc_init_data.mfmv              = 0;
     ref_pic_buf_desc_init_data.is_16bit_pipeline = false;
 
-    ref_pic_buf_desc_init_data.sb_total_count      = scs->sb_total_count;
+    ref_pic_buf_desc_init_data.sb_total_count = scs->sb_total_count;
 
     eb_tpl_ref_obj_ect_desc_init_data_structure.reference_picture_desc_init_data = ref_pic_buf_desc_init_data;
 
@@ -1147,13 +1147,13 @@ static int create_ref_buf_descs(EncHandle* enc_handle_ptr) {
     SequenceControlSet*         scs      = enc_handle_ptr->scs_instance->scs;
     bool                        is_16bit = scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT;
     // Initialize the various Picture types
-    ref_pic_buf_desc_init_data.max_width           = scs->max_input_luma_width;
-    ref_pic_buf_desc_init_data.max_height          = scs->max_input_luma_height;
-    ref_pic_buf_desc_init_data.bit_depth           = scs->encoder_bit_depth;
-    ref_pic_buf_desc_init_data.color_format        = scs->static_config.encoder_color_format;
-    ref_pic_buf_desc_init_data.buffer_enable_mask  = PICTURE_BUFFER_DESC_FULL_MASK;
-    ref_pic_buf_desc_init_data.sb_total_count      = scs->b64_total_count;
-    uint16_t padding                               = scs->super_block_size + 32;
+    ref_pic_buf_desc_init_data.max_width          = scs->max_input_luma_width;
+    ref_pic_buf_desc_init_data.max_height         = scs->max_input_luma_height;
+    ref_pic_buf_desc_init_data.bit_depth          = scs->encoder_bit_depth;
+    ref_pic_buf_desc_init_data.color_format       = scs->static_config.encoder_color_format;
+    ref_pic_buf_desc_init_data.buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK;
+    ref_pic_buf_desc_init_data.sb_total_count     = scs->b64_total_count;
+    uint16_t padding                              = scs->super_block_size + 32;
     if (scs->static_config.resize_mode > RESIZE_NONE) {
         padding += scs->super_block_size;
     }
@@ -1455,7 +1455,7 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
         // The restoration assumes only 1 tile is used, so only allocate for 1 tile... see svt_av2_alloc_restoration_struct()
         PictureControlSet* pcs =
             (PictureControlSet*)enc_handle_ptr->picture_control_set_pool_ptr->wrapper_ptr_pool[0]->object_ptr;
-        scs->b64_total_count     = pcs->b64_total_count;
+        scs->b64_total_count = pcs->b64_total_count;
         create_ref_buf_descs(enc_handle_ptr);
         if (scs->tpl) {
             create_tpl_ref_buf_descs(enc_handle_ptr);
@@ -3828,9 +3828,6 @@ static void copy_api_from_app(SequenceControlSet* scs, SvtAv2EncConfiguration* c
 #else
     scs->enable_ist = DEFAULT;
 #endif
-#endif
-#if CONFIG_MRLS
-    scs->enable_mrls = DEFAULT;
 #endif
 #if CONFIG_CCSO
 #if SHUT_CCSO

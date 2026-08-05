@@ -318,6 +318,7 @@ typedef struct PictureControlSet {
     uint8_t disallow_8x8_all_frames;
     uint8_t wm_level; // warped motion level
     uint8_t cwp_level; // compound weighted prediction level
+    uint8_t mrls_level; // Multi-line reference intra prediction level
     uint8_t jmvd_level; // joint MVD coding level
     uint8_t amvd_level; // adaptive MVD resolution level
     uint8_t cand_reduction_level;
@@ -344,7 +345,7 @@ typedef struct PictureControlSet {
     uint8_t intra_level;
     uint8_t dist_based_ang_intra_level;
     // depth_removal_level signal at the picture level
-    uint8_t pic_depth_removal_level;
+    uint8_t          pic_depth_removal_level;
     bool             pic_bypass_encdec;
     EncMode          enc_mode;
     InputCoeffLvl    coeff_lvl;
@@ -352,7 +353,7 @@ typedef struct PictureControlSet {
     HashTable        hash_table;
     CRC32C           crc_calculator;
 
-    FRAME_CONTEXT*                  ec_ctx_array;
+    FRAME_CONTEXT* ec_ctx_array;
 
     //SB0 in row: zero out the  bank ,  update from top, then update in the sb.
     //next SB1 in same row: keep prior bank contents, only reset per-SB hit counters,  add above-row candidates
@@ -366,7 +367,7 @@ typedef struct PictureControlSet {
     // The TMVP fields are allocated in the pcs instead of directly in the AV2_COMMON
     // struct because the av2_cm is allocated in the ppcs and would require allocation
     // for each ppcs, instead of just each pcs (closed loop lifetime with fewer instances).
-    TPL_MV_REF* tpl_mvs;
+    TPL_MV_REF*  tpl_mvs;
     TPL_MV_REF** tpl_mvs_rows;
     int_mv*      id_offset_map[INTER_REFS_PER_FRAME];
     int_mv**     id_offset_map_rows[INTER_REFS_PER_FRAME];
@@ -801,10 +802,10 @@ typedef struct PictureParentControlSet {
     uint32_t* me_32x32_distortion;
     uint32_t* me_16x16_distortion;
     uint32_t* me_8x8_distortion;
-    uint16_t               me_processed_b64_count;
-    Handle                 me_processed_b64_mutex;
-    double                 ts_duration;
-    double                 r0;
+    uint16_t  me_processed_b64_count;
+    Handle    me_processed_b64_mutex;
+    double    ts_duration;
+    double    r0;
     // track pictures that are processd in two different TPL groups
     uint8_t tpl_src_data_ready;
     bool    blk_lambda_tuning;
@@ -878,12 +879,12 @@ typedef struct PictureParentControlSet {
 
     // Resolution of delta quant
     // int32_t delta_q_res;
-    int32_t                allow_comp_inter_inter;
-    PictureControlSet*     child_pcs;
-    EncDecSet*             enc_dec_ptr;
-    Macroblock*            av1x;
-    int8_t                 cdef_level;
-    bool                   enable_restoration; // true if restoration filtering is enabled for the current frame
+    int32_t            allow_comp_inter_inter;
+    PictureControlSet* child_pcs;
+    EncDecSet*         enc_dec_ptr;
+    Macroblock*        av1x;
+    int8_t             cdef_level;
+    bool               enable_restoration; // true if restoration filtering is enabled for the current frame
 
     uint8_t palette_level;
 

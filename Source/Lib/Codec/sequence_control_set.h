@@ -290,7 +290,7 @@ typedef struct SequenceControlSet {
     // If true, use a flat IPP pred structure, where each pic uses only the previous frame as ref
     bool use_flat_ipp;
     // If true, enables fast anti-alias aware screen detection
-    bool fast_aa_aware_screen_detection_mode;
+    bool   fast_aa_aware_screen_detection_mode;
     int8_t base_y_dc_delta_q;
     int8_t base_uv_dc_delta_q;
 #if CONFIG_SDP
@@ -299,9 +299,6 @@ typedef struct SequenceControlSet {
 #if CONFIG_IST
     int8_t enable_ist; // enables/disables intra secondary transform
     int8_t enable_inter_ist; // enables/disables inter secondary transform
-#endif
-#if CONFIG_MRLS
-    int8_t enable_mrls; // enables/disables multiple reference line selection
 #endif
 #if CONFIG_CCSO
     int8_t enable_ccso; // To turn on/off CCSO

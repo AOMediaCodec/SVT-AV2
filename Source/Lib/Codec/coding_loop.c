@@ -247,10 +247,10 @@ static void copy_qcoeffs(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* 
     if (ctx->md_ctx->has_uv && uv_pass) {
         const BlockSize bsize_base_av1 = av2_to_av1_bsize[blk_ptr->mbmi.chroma_ref_info.bsize_base];
         const TxSize    tx_size_uv     = svt_av2_get_max_uv_txsize(bsize_base_av1, 1, 1);
-        const int    tx_width_uv  = SV1_tx_size_wide[tx_size_uv];
-        const int    tx_height_uv = SV1_tx_size_high[tx_size_uv];
-        int32_t*     ep_coeff_cb  = ((int32_t*)coeff_buffer_sb->u_buffer) + ctx->coded_area_sb_uv;
-        int32_t*     md_coeff_cb  = ((int32_t*)blk_ptr->coeff_tmp->u_buffer) + blk_coded_area_uv;
+        const int       tx_width_uv    = SV1_tx_size_wide[tx_size_uv];
+        const int       tx_height_uv   = SV1_tx_size_high[tx_size_uv];
+        int32_t*        ep_coeff_cb    = ((int32_t*)coeff_buffer_sb->u_buffer) + ctx->coded_area_sb_uv;
+        int32_t*        md_coeff_cb    = ((int32_t*)blk_ptr->coeff_tmp->u_buffer) + blk_coded_area_uv;
 
         if ((blk_ptr->u_has_coeff & (1 << txb_itr))) {
             svt_memcpy(ep_coeff_cb, md_coeff_cb, sizeof(int32_t) * tx_height_uv * tx_width_uv);
@@ -296,11 +296,11 @@ static void copy_coeff_eob_to_cb_buffer(PictureControlSet* pcs, EncDecContext* c
         // chroma-owning narrow (4xN/Nx4) block produced by a 3-way (or any) partition.
         const BlockSize bsize_base_av1 = av2_to_av1_bsize[pc_tree->chroma_ref_info.bsize_base];
         const TxSize    tx_size_uv     = svt_av2_get_max_uv_txsize(bsize_base_av1, 1, 1);
-        const int    tx_width_uv    = SV1_tx_size_wide[tx_size_uv];
-        const int    tx_height_uv   = SV1_tx_size_high[tx_size_uv];
-        const int    chroma_src_off = (int)ctx->coded_area_sb_uv;
-        const int    cb_offset_uv   = (int)ctx->coded_area_sb_cb_offset_uv;
-        const int    txb_off_uv     = cb_offset_uv / (TX_SIZE_W_MIN * TX_SIZE_H_MIN);
+        const int       tx_width_uv    = SV1_tx_size_wide[tx_size_uv];
+        const int       tx_height_uv   = SV1_tx_size_high[tx_size_uv];
+        const int       chroma_src_off = (int)ctx->coded_area_sb_uv;
+        const int       cb_offset_uv   = (int)ctx->coded_area_sb_cb_offset_uv;
+        const int       txb_off_uv     = cb_offset_uv / (TX_SIZE_W_MIN * TX_SIZE_H_MIN);
 
         svt_memcpy(cb->tcoeff[1] + cb_offset_uv,
                    (const int32_t*)coeff_buffer_sb->u_buffer + chroma_src_off,
@@ -456,7 +456,7 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
     const BlockSize      blk_bsize = av2_to_av1_bsize[pc_tree->bsize];
     const int            mi_row    = pc_tree->mi_row;
     const int            mi_col    = pc_tree->mi_col;
-    ModeDecisionContext* md_ctx = ctx->md_ctx;
+    ModeDecisionContext* md_ctx    = ctx->md_ctx;
     ctx->blk_geom = md_ctx->blk_geom = get_blk_geom_mds(pcs->scs->blk_geom_mds, blk_bsize);
     ctx->blk_ptr = md_ctx->blk_ptr = blk_ptr;
     ctx->blk_org_x = md_ctx->blk_org_x = mi_col << MI_SIZE_LOG2;
@@ -509,26 +509,27 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
 
     // If needed, copy recon and qcoeffs from MD buffers to EC buffers and update coeff-related CDFs
     if (md_ctx->bypass_encdec && !(md_ctx->fixed_partition) &&
-        !(pcs->ppcs->av2_cm->seq_params.enable_cfl_intra || pcs->ppcs->av2_cm->seq_params.enable_mhccp)) {
+        !(pcs->ppcs->av2_cm->seq_params.enable_cfl_intra || pcs->ppcs->av2_cm->seq_params.enable_mhccp ||
+          pcs->ppcs->av2_cm->seq_params.enable_mrls)) {
         copy_recon(pcs, md_ctx, blk_ptr);
     }
 
     // Initialize the Transform Loop
-    const uint8_t  tx_depth          = blk_ptr->block_mi.tx_depth;
-    const uint16_t txb_count         = tx_blocks_per_depth[blk_geom->bsize][tx_depth];
-    const TxSize   tx_size           = tx_depth_to_tx_size[tx_depth][blk_geom->bsize];
-    const int      tx_width          = SV1_tx_size_wide[tx_size];
-    const int      tx_height         = SV1_tx_size_high[tx_size];
+    const uint8_t  tx_depth  = blk_ptr->block_mi.tx_depth;
+    const uint16_t txb_count = tx_blocks_per_depth[blk_geom->bsize][tx_depth];
+    const TxSize   tx_size   = tx_depth_to_tx_size[tx_depth][blk_geom->bsize];
+    const int      tx_width  = SV1_tx_size_wide[tx_size];
+    const int      tx_height = SV1_tx_size_high[tx_size];
     // Use the chroma-merged bsize_base (not this block's own, possibly narrow, blk_geom->bsize) to
     // derive the UV TX size - matches av2_get_tx_size()'s chroma-ref-aware derivation used by
     // entropy coding/the decoder. Using blk_geom->bsize here under-sizes the UV TX area for a
     // chroma-owning narrow (4xN/Nx4) block produced by a 3-way (or any) partition.
     const BlockSize uv_bsize_for_size = av2_to_av1_bsize[pc_tree->chroma_ref_info.bsize_base];
     const TxSize    tx_size_uv        = svt_av2_get_max_uv_txsize(uv_bsize_for_size, 1, 1);
-    const int      tx_width_uv       = SV1_tx_size_wide[tx_size_uv];
-    const int      tx_height_uv      = SV1_tx_size_high[tx_size_uv];
-    uint32_t       blk_coded_area    = 0;
-    uint32_t       blk_coded_area_uv = 0;
+    const int       tx_width_uv       = SV1_tx_size_wide[tx_size_uv];
+    const int       tx_height_uv      = SV1_tx_size_high[tx_size_uv];
+    uint32_t        blk_coded_area    = 0;
+    uint32_t        blk_coded_area_uv = 0;
     for (ctx->txb_itr = 0; ctx->txb_itr < txb_count; ctx->txb_itr++) {
         const uint8_t uv_pass = ctx->txb_itr == 0;
 
@@ -585,9 +586,9 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
         // Update the CDFs based on the current block
         blk_ptr->av1xd->tile_ctx           = &pcs->ec_ctx_array[sb_index];
         uint32_t txfm_context_left_index   = get_neighbor_array_unit_left_index(pcs->ep_txfm_context_na[tile_idx],
-                                                                              ctx->blk_org_y);
+                                                                                ctx->blk_org_y);
         uint32_t txfm_context_above_index  = get_neighbor_array_unit_top_index(pcs->ep_txfm_context_na[tile_idx],
-                                                                              ctx->blk_org_x);
+                                                                               ctx->blk_org_x);
         blk_ptr->av1xd->above_txfm_context = (TXFM_CONTEXT*)&(
             pcs->ep_txfm_context_na[tile_idx]->top_array[txfm_context_above_index]);
         blk_ptr->av1xd->left_txfm_context = (TXFM_CONTEXT*)&(
