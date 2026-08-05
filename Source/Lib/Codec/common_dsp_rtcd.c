@@ -1402,6 +1402,10 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_AVX2(ccso_filter_block_hbd_with_buf, ccso_filter_block_hbd_with_buf_c, ccso_filter_block_hbd_with_buf_avx2);
     SET_AVX2(compute_distortion_block, compute_distortion_block_c, compute_distortion_block_avx2);
 
+    SET_AVX2(gdf_set_lap_and_cls_unit, gdf_set_lap_and_cls_unit_c, gdf_set_lap_and_cls_unit_avx2);
+    SET_AVX2(gdf_inference_unit, gdf_inference_unit_c, gdf_inference_unit_avx2);
+    SET_AVX2(gdf_compensation_unit, gdf_compensation_unit_c, gdf_compensation_unit_avx2);
+
     SET_SSE41_AVX2(av2_txb_init_levels, av2_txb_init_levels_c, av2_txb_init_levels_sse4_1, av2_txb_init_levels_avx2);
     SET_SSE2(av2_get_nz_map_contexts, av2_get_nz_map_contexts_c, av2_get_nz_map_contexts_sse2);
 
@@ -2331,6 +2335,10 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(ccso_filter_block_hbd_with_buf, ccso_filter_block_hbd_with_buf_c);
     SET_ONLY_C(compute_distortion_block, compute_distortion_block_c);
 
+    SET_ONLY_C(gdf_set_lap_and_cls_unit, gdf_set_lap_and_cls_unit_c);
+    SET_ONLY_C(gdf_inference_unit, gdf_inference_unit_c);
+    SET_ONLY_C(gdf_compensation_unit, gdf_compensation_unit_c);
+
     SET_NEON(av2_txb_init_levels, av2_txb_init_levels_c, av2_txb_init_levels_neon);
     SET_ONLY_C(av2_get_nz_map_contexts, av2_get_nz_map_contexts_c);
 
@@ -3254,6 +3262,10 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(ccso_filter_block_hbd_with_buf_bo_only, ccso_filter_block_hbd_with_buf_bo_only_c);
     SET_ONLY_C(ccso_filter_block_hbd_with_buf, ccso_filter_block_hbd_with_buf_c);
     SET_ONLY_C(compute_distortion_block, compute_distortion_block_c);
+
+    SET_ONLY_C(gdf_set_lap_and_cls_unit, gdf_set_lap_and_cls_unit_c);
+    SET_ONLY_C(gdf_inference_unit, gdf_inference_unit_c);
+    SET_ONLY_C(gdf_compensation_unit, gdf_compensation_unit_c);
 
     SET_ONLY_C(av2_txb_init_levels, av2_txb_init_levels_c);
     SET_ONLY_C(av2_get_nz_map_contexts, av2_get_nz_map_contexts_c);

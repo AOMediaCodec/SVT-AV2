@@ -17,6 +17,7 @@
 #include "av2/common/gdf_block.h"
 #include "svt_malloc.h"
 #include "avm_compat/av2/encoder/rd.h"
+#include "common_dsp_rtcd.h"
 
 static int gdf_num_stripes_in_tile(int stripe_size, int tile_size) {
     const int first_stripe_offset = GDF_TEST_STRIPE_OFF;

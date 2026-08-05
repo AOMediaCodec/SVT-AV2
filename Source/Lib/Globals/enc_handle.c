@@ -3954,6 +3954,9 @@ static void copy_api_from_app(SequenceControlSet* scs, SvtAv2EncConfiguration* c
     // Restoration filtering
     scs->static_config.enable_restoration_filtering = config_struct->enable_restoration_filtering;
 
+    // GDF
+    scs->static_config.enable_gdf = config_struct->enable_gdf;
+
     // motion field motion vector
     scs->static_config.enable_mfmv = config_struct->enable_mfmv;
 

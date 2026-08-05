@@ -11,6 +11,7 @@
  */
 
 #include "av2/common/gdf_block.h"
+#include "common_dsp_rtcd.h"
 
 // clang-format off
 const int gdf_guided_sample_coordinates_fwd[GDF_NET_INP_REC_NUM][2] = {
