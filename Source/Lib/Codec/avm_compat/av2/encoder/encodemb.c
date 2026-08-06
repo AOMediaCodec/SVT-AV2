@@ -32,7 +32,7 @@
 
 // #include "av2/encoder/av2_quantize.h"
 #include "encodemb.h"
-#include "avm_tx_search.h"
+#include "tx_search.h"
 #include "av2/encoder/encodetxb.h"
 #include "av2/encoder/hybrid_fwd_txfm.h"
 #include "av2/encoder/rd.h"
@@ -879,13 +879,11 @@ void av2_setup_quant(TX_SIZE tx_size, int use_optimize_b, int xform_quant_idx, i
     qparam->iqmatrix = NULL;
 }
 
-//
-// void av2_update_trellisq(int use_optimize_b, int xform_quant_idx,
-//                          int use_quant_b_adapt, QUANT_PARAM *qparam) {
-//   qparam->use_quant_b_adapt = use_quant_b_adapt;
-//   qparam->use_optimize_b = use_optimize_b;
-//   qparam->xform_quant_idx = xform_quant_idx;
-// }
+void av2_update_trellisq(int use_optimize_b, int xform_quant_idx, int use_quant_b_adapt, QUANT_PARAM* qparam) {
+    qparam->use_quant_b_adapt = use_quant_b_adapt;
+    qparam->use_optimize_b    = use_optimize_b;
+    qparam->xform_quant_idx   = xform_quant_idx;
+}
 //
 // void av2_setup_qmatrix(const CommonQuantParams *quant_params,
 //                        const MACROBLOCKD *xd, int plane, TX_SIZE tx_size,
@@ -920,8 +918,26 @@ static void encode_block(int plane, int block, int blk_row, int blk_col,
 
   if (plane == PLANE_TYPE_Y && mbmi->skip_mode != 1) {
       const int use_trellis_search = is_trellis_used(args->enable_optimize_b, dry_run);
-      search_tx_type(
-          cm, x, plane, pd->plane_type, block, tx_size, blk_row, blk_col, plane_bsize, a, l, use_trellis_search);
+      TXB_CTX   txb_ctx;
+      get_txb_ctx(plane_bsize, tx_size, plane, a, l, &txb_ctx, 0);
+      int      coeffs_available = 0;
+      RD_STATS search_rd_stats;
+      av2_subtract_txb(x, plane, plane_bsize, blk_col, blk_row, tx_size,
+                       cm->width, cm->height, DCT_DCT);
+      search_tx_type(cm,
+                     x,
+                     plane,
+                     block,
+                     blk_row,
+                     blk_col,
+                     plane_bsize,
+                     tx_size,
+                     &coeffs_available,
+                     &txb_ctx,
+                     FTXS_NONE,
+                     !use_trellis_search,
+                     INT64_MAX,
+                     &search_rd_stats);
   }
 
   TX_TYPE tx_type =
@@ -1508,7 +1524,25 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
         const ENTROPY_CONTEXT* a = &args->ta[blk_col];
         const ENTROPY_CONTEXT* l = &args->tl[blk_row];
         const int              use_trellis = is_trellis_used(args->enable_optimize_b, args->dry_run);
-        search_tx_type(cm, x, plane, plane_type, block, tx_size, blk_row, blk_col, plane_bsize, a, l, use_trellis);
+        TXB_CTX                txb_ctx;
+        get_txb_ctx(plane_bsize, tx_size, plane, a, l, &txb_ctx, 0);
+        int      coeffs_available = 0;
+        RD_STATS search_rd_stats;
+        av2_subtract_txb(x, plane, plane_bsize, blk_col, blk_row, tx_size, cm->width, cm->height, DCT_DCT);
+        search_tx_type(cm,
+                       x,
+                       plane,
+                       block,
+                       blk_row,
+                       blk_col,
+                       plane_bsize,
+                       tx_size,
+                       &coeffs_available,
+                       &txb_ctx,
+                       FTXS_NONE,
+                       !use_trellis,
+                       INT64_MAX,
+                       &search_rd_stats);
         tx_type = av2_get_tx_type(xd, plane_type, blk_row, blk_col, tx_size, is_reduced_tx_set_used(cm, plane_type));
         TX_TYPE primary_tx_type = get_primary_tx_type(tx_type);
         //is_stat_generation_stage(cpi) ? DCT_DCT : get_primary_tx_type(tx_type);

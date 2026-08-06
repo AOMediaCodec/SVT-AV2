@@ -213,6 +213,10 @@ void fwd_stxfm_avx2(tran_low_t* src, tran_low_t* dst, const PREDICTION_MODE mode
 RTCD_EXTERN void (*fwd_stxfm)(tran_low_t* src, tran_low_t* dst, const PREDICTION_MODE mode, const uint8_t stx_idx,
                               const int size, const int bd);
 
+int64_t av2_highbd_block_error_c(const tran_low_t* coeff, const tran_low_t* dqcoeff, intptr_t block_size, int64_t* ssz,
+                                 int bd);
+#define av2_highbd_block_error av2_highbd_block_error_c
+
 void av2_highbd_inv_txfm_add_c(const tran_low_t* input, uint16_t* dest, int stride, const TxfmParam* txfm_param);
 void av2_highbd_inv_txfm_add_sse4_1(const tran_low_t* input, uint16_t* dest, int stride, const TxfmParam* txfm_param);
 void av2_highbd_inv_txfm_add_avx2(const tran_low_t* input, uint16_t* dest, int stride, const TxfmParam* txfm_param);

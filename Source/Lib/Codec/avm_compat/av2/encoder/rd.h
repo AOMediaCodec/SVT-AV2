@@ -77,6 +77,33 @@ static INLINE void av2_init_rd_stats(RD_STATS* rd_stats) {
 #endif
 }
 
+static INLINE void av2_invalid_rd_stats(RD_STATS* rd_stats) {
+#if CONFIG_RD_DEBUG
+    int plane;
+#endif
+    rd_stats->rate      = INT_MAX;
+    rd_stats->dist      = INT64_MAX;
+    rd_stats->rdcost    = INT64_MAX;
+    rd_stats->sse       = INT64_MAX;
+    rd_stats->skip_txfm = 0;
+    rd_stats->zero_rate = 0;
+#if CONFIG_RD_DEBUG
+    // This may run into problems when monochrome video is
+    // encoded, as there will only be 1 plane
+    for (plane = 0; plane < MAX_MB_PLANE; ++plane) {
+        rd_stats->txb_coeff_cost[plane] = INT_MAX;
+        {
+            int r, c;
+            for (r = 0; r < TXB_COEFF_COST_MAP_SIZE; ++r) {
+                for (c = 0; c < TXB_COEFF_COST_MAP_SIZE; ++c) {
+                    rd_stats->txb_coeff_cost_map[plane][r][c] = INT16_MAX;
+                }
+            }
+        }
+    }
+#endif
+}
+
 static INLINE void av2_merge_rd_stats(RD_STATS* rd_stats_dst, const RD_STATS* rd_stats_src) {
     assert(rd_stats_dst->rate != INT_MAX && rd_stats_src->rate != INT_MAX);
     if (rd_stats_src->dist == INT64_MAX || rd_stats_src->rate == INT_MAX) {

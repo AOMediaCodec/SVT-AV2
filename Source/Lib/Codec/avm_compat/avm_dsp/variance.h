@@ -102,8 +102,8 @@ typedef unsigned int (*avm_variance_fn_t)(const uint16_t *a, int a_stride,
 //     unsigned int output_height, unsigned int output_width,
 //     const uint8_t *filter);
 //
-// uint64_t avm_highbd_sse_odd_size(const uint16_t *a, int a_stride,
-//                                  const uint16_t *b, int b_stride, int w, int h);
+uint64_t avm_highbd_sse_odd_size(const uint16_t *a, int a_stride,
+                                 const uint16_t *b, int b_stride, int w, int h);
 
 uint32_t avm_highbd_8_mse16x16_c(const uint16_t* src, int src_stride, const uint16_t* ref, int ref_stride,
                                  uint32_t* sse);

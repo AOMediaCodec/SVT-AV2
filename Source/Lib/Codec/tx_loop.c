@@ -27,7 +27,7 @@
 #include "intra_prediction.h"
 #include "enc_intra_prediction.h"
 
-#include "avm_compat/av2/encoder/avm_tx_search.h"
+#include "avm_compat/av2/encoder/tx_search.h"
 #include "avm_compat/av2/encoder/encodemb.h"
 
 static const PredictionFunc product_prediction_fun_table[2] = {svt_av2_intra_prediction,
@@ -259,13 +259,13 @@ static void init_x_from_cand_bf(MACROBLOCK* x, ModeDecisionContext* ctx, ModeDec
 
 static void cfl_uv_txfm_rd(ModeDecisionContext* ctx, AV2_COMMON* cm, BLOCK_SIZE uv_bsize, uint64_t* out_dist,
                            int* out_rate) {
-    MACROBLOCK* const x  = ctx->av2x;
-    int64_t           du = 0, dv = 0;
-    int               ru = 0, rv = 0;
-    av2_txfm_rd_in_plane(cm, x, AVM_PLANE_U, uv_bsize, INT64_MAX, 0, 0, &du, &ru);
-    av2_txfm_rd_in_plane(cm, x, AVM_PLANE_V, uv_bsize, INT64_MAX, 0, 0, &dv, &rv);
-    *out_dist = (uint64_t)(du + dv);
-    *out_rate = ru + rv;
+    MACROBLOCK* const x = ctx->av2x;
+    const int skip_trellis = 1;
+    RD_STATS  rd_u, rd_v;
+    av2_txfm_rd_in_plane(x, cm, &rd_u, INT64_MAX, 0, AVM_PLANE_U, uv_bsize, FTXS_NONE, skip_trellis);
+    av2_txfm_rd_in_plane(x, cm, &rd_v, INT64_MAX, 0, AVM_PLANE_V, uv_bsize, FTXS_NONE, skip_trellis);
+    *out_dist = (uint64_t)(rd_u.dist + rd_v.dist);
+    *out_rate = rd_u.rate + rd_v.rate;
 }
 
 // Can't use av2_cfl_predict_block in the per-alpha search: it recomputes the AC params every call,
@@ -286,11 +286,11 @@ static void cfl_predict_and_txfm_rd(ModeDecisionContext* ctx, AV2_COMMON* cm, BL
         memcpy(&dst[row * stride], cfl->dc_pred_cache[cfl_plane], (size_t)uv_w * sizeof(*dst));
     }
     av2_cfl_predict_hbd_c(cfl->ac_buf_q3, dst, stride, alpha_q3, xd->bd, uv_w, uv_h);
-    int64_t txfm_dist = 0;
-    int     txfm_rate = 0;
-    av2_txfm_rd_in_plane(cm, x, cfl_plane + 1, uv_bsize, INT64_MAX, 0, 0, &txfm_dist, &txfm_rate);
-    *out_dist = (uint64_t)txfm_dist;
-    *out_rate = txfm_rate;
+    const int skip_trellis = 1;
+    RD_STATS  txfm_rd;
+    av2_txfm_rd_in_plane(x, cm, &txfm_rd, INT64_MAX, 0, cfl_plane + 1, uv_bsize, FTXS_NONE, skip_trellis);
+    *out_dist = (uint64_t)txfm_rd.dist;
+    *out_rate = txfm_rd.rate;
 }
 
 static void av2_cfl_stage_neighbor_luma(PictureControlSet* pcs, ModeDecisionContext* ctx,
