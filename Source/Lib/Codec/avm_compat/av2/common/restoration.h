@@ -609,7 +609,8 @@ void av2_lr_sync_write_dummy(void* const lr_sync, int r, int c, const int sb_col
 
 void copy_tile(int width, int height, const uint16_t* src, int src_stride, uint16_t* dst, int dst_stride);
 
-void set_restoration_unit_size(struct AV2Common* cm, int width, int height, int sx, int sy, RestorationInfo* rst);
+void set_restoration_unit_size(struct AV2Common* cm, int width, int height, int sx, int sy, RestorationInfo* rst,
+                               int forced_ru_size);
 
 static INLINE int to_readwrite_framefilters(const RestorationInfo* rsi, int mi_row, int mi_col) {
     return (

@@ -345,11 +345,12 @@ void av2_free_restoration_struct(RestorationInfo* rst_info) {
     rst_info->unit_info = NULL;
 }
 
-// set up the Minimum and maximum RU size for enacoder search
-// minimum RU size is equal to RESTORATION_UNITSIZE_MAX >> 3,
-// maximum RU size is equal to RESTORATION_UNITSIZE_MAX
-// The setting here is only for encoder search.
-void set_restoration_unit_size(struct AV2Common* cm, int width, int height, int sx, int sy, RestorationInfo* rst) {
+// Set up the minimum and maximum RU size for the encoder search:
+// minimum RU size is RESTORATION_UNITSIZE_MAX >> 3, maximum RU size is RESTORATION_UNITSIZE_MAX.
+// If forced_ru_size is non-zero (WN speed feature), luma is pinned to that single size (clamped into the
+// range above) so the search runs one unit-size pass instead of sweeping; chroma derives from it as usual.
+void set_restoration_unit_size(struct AV2Common* cm, int width, int height, int sx, int sy, RestorationInfo* rst,
+                               int forced_ru_size) {
     int s = AVMMAX(sx, sy);
 
     rst[0].max_restoration_unit_size = RESTORATION_UNITSIZE_MAX >> 0;
@@ -384,6 +385,17 @@ void set_restoration_unit_size(struct AV2Common* cm, int width, int height, int 
 
     if (rst[0].min_restoration_unit_size < cm->mib_size * 4) {
         rst[0].min_restoration_unit_size = cm->mib_size * 4;
+    }
+
+    if (forced_ru_size) {
+        int luma = forced_ru_size;
+        if (luma > rst[0].max_restoration_unit_size) {
+            luma = rst[0].max_restoration_unit_size;
+        }
+        if (luma < rst[0].min_restoration_unit_size) {
+            luma = rst[0].min_restoration_unit_size;
+        }
+        rst[0].min_restoration_unit_size = rst[0].max_restoration_unit_size = luma;
     }
 
     rst[1].max_restoration_unit_size = rst[0].max_restoration_unit_size >> s;
