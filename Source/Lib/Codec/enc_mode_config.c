@@ -5298,8 +5298,8 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         ctrls->parent_depth_split_cost_th  = 50;
         ctrls->parent_depth_early_exit_th  = 0;
         ctrls->H_vs_V_split_rate_th        = 75;
-        ctrls->ext_part_rate_th            = 30;
-        ctrls->prune_ext_part_none         = 1;
+        ctrls->ext_part_rate_th            = 0;
+        ctrls->prune_ext_part_none         = 0;
         break;
     default:
         assert(0);
