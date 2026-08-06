@@ -572,6 +572,28 @@ void svt_av2_lr_search(SequenceControlSet* scs, PictureControlSet* pcs) {
                               av2cm->seq_params.subsampling_y,
                               av2cm->rst_info);
 
+    // WN Speed feature: if a target RU size is set, pin the search to that single size (skip the
+    // min..max unit-size sweep). Clamp into the derived valid bounds; chroma follows by subsampling shift.
+    const uint16_t forced_ru = ppcs->wn_filter_ctrls.avm_forced_ru_size;
+    if (forced_ru) {
+        const int s = av2cm->seq_params.subsampling_x > av2cm->seq_params.subsampling_y
+            ? av2cm->seq_params.subsampling_x
+            : av2cm->seq_params.subsampling_y;
+        int luma = forced_ru;
+        if (luma > av2cm->rst_info[0].max_restoration_unit_size) {
+            luma = av2cm->rst_info[0].max_restoration_unit_size;
+        }
+        if (luma < av2cm->rst_info[0].min_restoration_unit_size) {
+            luma = av2cm->rst_info[0].min_restoration_unit_size;
+        }
+        av2cm->rst_info[0].min_restoration_unit_size = av2cm->rst_info[0].max_restoration_unit_size = luma;
+        av2cm->rst_info[0].restoration_unit_size                                                    = luma;
+        for (int p = 1; p < MAX_MB_PLANE; p++) {
+            av2cm->rst_info[p].min_restoration_unit_size = av2cm->rst_info[p].max_restoration_unit_size = (luma >> s);
+            av2cm->rst_info[p].restoration_unit_size                                                    = (luma >> s);
+        }
+    }
+
     // 3b. Per-plane LR tool config from the disable mask (used by both the search and header signaling).
     for (int p = 0; p < num_planes; p++) {
         av2_set_lr_tools(av2cm->seq_params.lr_tools_disable_mask[p > 0 ? 1 : 0], p, &av2cm->features);

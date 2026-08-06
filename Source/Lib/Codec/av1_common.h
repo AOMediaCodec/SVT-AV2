@@ -30,9 +30,10 @@ extern "C" {
 #define SEGMENT_END_IDX(index, pic_size_in_sb, num_of_seg) ((((index) + 1) * (pic_size_in_sb)) / (num_of_seg))
 
 typedef struct WnFilterCtrls {
-    bool enabled;
-    bool    avm_search_chroma; // 1: search LR for chroma planes too; 0: luma-only
-    uint8_t avm_refine_iters; // WN coordinate-descent refinement cap [0..4]; 4 = full convergence
+    bool     enabled;
+    bool     avm_search_chroma; // 1: search LR for chroma planes too; 0: luma-only
+    uint8_t  avm_refine_iters; // WN coordinate-descent refinement cap [0..4]; 4 = full convergence
+    uint16_t avm_forced_ru_size; // 0: sweep all RU sizes (default); >0: force this luma RU size (px), single-pass
 } WnFilterCtrls;
 
 typedef struct CcsoCtrls {
