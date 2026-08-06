@@ -1037,19 +1037,28 @@ static void svt_aom_set_wn_filter_ctrls(PictureParentControlSet* ppcs, uint8_t w
 
     switch (wn_filter_lvl) {
     case 0:
-        ctrls->enabled           = 0; // WN off
-        ctrls->avm_search_chroma = 0;
-        ctrls->avm_refine_iters  = 0;
+        ctrls->enabled            = 0; // WN off
+        ctrls->avm_search_chroma  = 0;
+        ctrls->avm_refine_iters   = 0;
+        ctrls->avm_forced_ru_size = 0;
         break;
     case 1:
-        ctrls->enabled           = 1;
-        ctrls->avm_search_chroma = 1;
-        ctrls->avm_refine_iters  = 1;
+        ctrls->enabled            = 1;
+        ctrls->avm_search_chroma  = 1;
+        ctrls->avm_refine_iters   = 1;
+        ctrls->avm_forced_ru_size = 0;
         break;
     case 2:
-        ctrls->enabled           = 1;
-        ctrls->avm_search_chroma = 1;
-        ctrls->avm_refine_iters  = 0;
+        ctrls->enabled            = 1;
+        ctrls->avm_search_chroma  = 1;
+        ctrls->avm_refine_iters   = 0;
+        ctrls->avm_forced_ru_size = 0;
+        break;
+    case 3:
+        ctrls->enabled            = 1;
+        ctrls->avm_search_chroma  = 1;
+        ctrls->avm_refine_iters   = 0;
+        ctrls->avm_forced_ru_size = 256;
         break;
     default:
         assert(0);
@@ -1137,11 +1146,12 @@ void svt_aom_set_mhccp_ctrls(SequenceHeader* seq_params, uint8_t mhccp_level) {
 static uint8_t svt_aom_get_wn_filter_level_default(EncMode enc_mode, uint8_t input_resolution, bool is_not_last_layer) {
     uint8_t wn_filter_lvl = 0;
 
-    (void)is_not_last_layer; // WN level 1 on EVERY frame (no last-layer gate) — max-BD-rate config
     if (enc_mode <= ENC_MR) {
         wn_filter_lvl = 1;
+    } else if (enc_mode <= ENC_M0) {
+        wn_filter_lvl = 3;   
     } else if (enc_mode <= ENC_M1) {
-        wn_filter_lvl = 2;
+        wn_filter_lvl = is_not_last_layer ? 3 : 0;
     } else {
         wn_filter_lvl = 0;
     }
