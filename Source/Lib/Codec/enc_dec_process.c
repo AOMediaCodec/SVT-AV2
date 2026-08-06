@@ -1372,12 +1372,13 @@ svt_aom_pick_partition/svt_av2_pick_partition/test_depth (product_coding_loop.c)
 depths/shapes to search; computed once per SB since none of the inputs vary within an SB.
 */
 static void derive_md_depth_bounds(SequenceControlSet* scs, PictureControlSet* pcs, ModeDecisionContext* ctx) {
-    int min_sq_size =
-          (ctx->depth_removal_ctrls.enabled && ctx->depth_removal_ctrls.disallow_below_64x64) ? 64
-        : (ctx->depth_removal_ctrls.enabled && ctx->depth_removal_ctrls.disallow_below_32x32) ? 32
-        : (ctx->depth_removal_ctrls.enabled && ctx->depth_removal_ctrls.disallow_below_16x16) ? 16
+    int min_sq_size = (ctx->depth_removal_ctrls.enabled && ctx->depth_removal_ctrls.disallow_below_64x64) ? 64
+        : (ctx->depth_removal_ctrls.enabled && ctx->depth_removal_ctrls.disallow_below_32x32)             ? 32
+        : (ctx->depth_removal_ctrls.enabled && ctx->depth_removal_ctrls.disallow_below_16x16)             ? 16
         : (ctx->depth_removal_ctrls.enabled && ctx->depth_removal_ctrls.disallow_below_8x8) ||
-        !ctx->part_ctrls.enable_4xN_blocks ? 8 : 4;
+            !ctx->part_ctrls.enable_4xN_blocks
+        ? 8
+        : 4;
 
     int max_sq_size = ctx->max_block_size;
     if (pcs->mimic_only_tx_4x4) {
