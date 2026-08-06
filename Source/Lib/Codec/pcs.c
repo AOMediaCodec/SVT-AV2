@@ -602,7 +602,7 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
     // and can't use av2_alloc_txb_buf
     SVT_MALLOC_ARRAY(object_ptr->coeff_buffer_base, all_sb);
     SVT_MALLOC_ARRAY(object_ptr->warp_param_bank_array, all_sb);
-    SVT_MALLOC_ARRAY(object_ptr->mi_params, 1);
+    SVT_CALLOC_ARRAY(object_ptr->mi_params, 1);
     // If 4xN blocks are not used, memory can be allocated for an 8x8 grid instead
     int            part_lvl   = allintra ? get_partition_level_allintra(init_data_ptr->enc_mode)
                    : rtc_tune            ? get_partition_level_rtc(init_data_ptr->enc_mode)
