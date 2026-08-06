@@ -5291,7 +5291,7 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         ctrls->current_depth_early_exit_th = 0;
         ctrls->parent_depth_split_cost_th  = 50;
         ctrls->parent_depth_early_exit_th  = 0;
-        ctrls->H_vs_V_split_rate_th        = 0;
+        ctrls->H_vs_V_split_rate_th        = 20;
         break;
     case 3:
         ctrls->use_sq_only                 = 0;
