@@ -1099,14 +1099,14 @@ static uint8_t svt_aom_get_ccso_level_default(EncMode enc_mode) {
     return ccso_lvl;
 }
 
-uint8_t svt_aom_get_cfl_intra_level_default(EncMode enc_mode) {
-    uint8_t cfl_intra_level;
+uint8_t svt_aom_get_cfl_level_default(EncMode enc_mode) {
+    uint8_t cfl_level;
     if (enc_mode <= ENC_M0) {
-        cfl_intra_level = 1;
+        cfl_level = 1;
     } else {
-        cfl_intra_level = 0;
+        cfl_level = 0;
     }
-    return cfl_intra_level;
+    return cfl_level;
 }
 
 void svt_aom_set_cfl_intra_ctrls(SequenceHeader* seq_params, uint8_t cfl_intra_level) {
@@ -4910,19 +4910,19 @@ static void set_intra_ctrls(PictureControlSet* pcs, ModeDecisionContext* ctx, ui
     switch (intra_level) {
     case 0:
         ctrls->enable_intra          = 0;
-        ctrls->intra_mode_end        = SV1_DC_PRED;
+        ctrls->intra_mode_end        = DC_PRED;
         ctrls->angular_pred_level    = angular_pred_level[intra_level];
         ctrls->prune_using_best_mode = 0;
         break;
     case 1:
         ctrls->enable_intra          = 1;
-        ctrls->intra_mode_end        = SV1_PAETH_PRED;
+        ctrls->intra_mode_end        = PAETH_PRED;
         ctrls->angular_pred_level    = angular_pred_level[intra_level];
         ctrls->prune_using_best_mode = 0;
         break;
     case 2:
         ctrls->enable_intra          = 1;
-        ctrls->intra_mode_end        = SV1_PAETH_PRED;
+        ctrls->intra_mode_end        = PAETH_PRED;
         ctrls->angular_pred_level    = angular_pred_level[intra_level];
         ctrls->prune_using_best_mode = 0;
         // Only use TPL info if all INTRA modes are tested
@@ -4942,7 +4942,7 @@ static void set_intra_ctrls(PictureControlSet* pcs, ModeDecisionContext* ctx, ui
         break;
     case 3:
         ctrls->enable_intra          = 1;
-        ctrls->intra_mode_end        = SV1_PAETH_PRED;
+        ctrls->intra_mode_end        = PAETH_PRED;
         ctrls->angular_pred_level    = angular_pred_level[intra_level];
         ctrls->prune_using_best_mode = 0;
         // Only use TPL info if all INTRA modes are tested
@@ -4963,7 +4963,7 @@ static void set_intra_ctrls(PictureControlSet* pcs, ModeDecisionContext* ctx, ui
         break;
     case 4:
         ctrls->enable_intra          = 1;
-        ctrls->intra_mode_end        = SV1_SMOOTH_H_PRED;
+        ctrls->intra_mode_end        = SMOOTH_H_PRED;
         ctrls->angular_pred_level    = angular_pred_level[intra_level];
         ctrls->prune_using_best_mode = 0;
         // Only use TPL info if all INTRA modes are tested
@@ -4994,7 +4994,7 @@ static void set_intra_ctrls(PictureControlSet* pcs, ModeDecisionContext* ctx, ui
         break;
     case 5:
         ctrls->enable_intra          = 1;
-        ctrls->intra_mode_end        = SV1_SMOOTH_PRED;
+        ctrls->intra_mode_end        = SMOOTH_PRED;
         ctrls->angular_pred_level    = angular_pred_level[intra_level];
         ctrls->prune_using_best_mode = 0;
         // There is no check that all TPL modes are checked, so should only use info about
@@ -5006,35 +5006,35 @@ static void set_intra_ctrls(PictureControlSet* pcs, ModeDecisionContext* ctx, ui
             if (get_sb_tpl_intra_stats(pcs, ctx, &sb_ang_intra_count, &sb_max_intra, &sb_intra_count)) {
                 if (sb_intra_count > 0) {
                     ctrls->angular_pred_level = 2;
-                    ctrls->intra_mode_end     = SV1_PAETH_PRED;
+                    ctrls->intra_mode_end     = PAETH_PRED;
                 } else if (pcs->ref_intra_percentage < 30) {
                     ctrls->angular_pred_level = 0;
-                    ctrls->intra_mode_end     = SV1_SMOOTH_PRED;
+                    ctrls->intra_mode_end     = SMOOTH_PRED;
                 }
             }
         }
         break;
     case 6:
         ctrls->enable_intra          = 1;
-        ctrls->intra_mode_end        = SV1_SMOOTH_PRED;
+        ctrls->intra_mode_end        = SMOOTH_PRED;
         ctrls->angular_pred_level    = angular_pred_level[intra_level];
         ctrls->prune_using_best_mode = 0;
         break;
     case 7:
         ctrls->enable_intra          = 1;
-        ctrls->intra_mode_end        = SV1_SMOOTH_PRED;
+        ctrls->intra_mode_end        = SMOOTH_PRED;
         ctrls->angular_pred_level    = angular_pred_level[intra_level];
         ctrls->prune_using_best_mode = 1;
         break;
     case 8:
         ctrls->enable_intra          = 1;
-        ctrls->intra_mode_end        = SV1_SMOOTH_PRED;
+        ctrls->intra_mode_end        = SMOOTH_PRED;
         ctrls->angular_pred_level    = angular_pred_level[intra_level];
         ctrls->prune_using_best_mode = 1;
         break;
     case MAX_INTRA_LEVEL - 1:
         ctrls->enable_intra          = 1;
-        ctrls->intra_mode_end        = SV1_DC_PRED;
+        ctrls->intra_mode_end        = DC_PRED;
         ctrls->angular_pred_level    = angular_pred_level[intra_level];
         ctrls->prune_using_best_mode = 0;
         break;
@@ -5042,6 +5042,11 @@ static void set_intra_ctrls(PictureControlSet* pcs, ModeDecisionContext* ctx, ui
         assert(0);
         break;
     }
+
+    if (pcs->enc_mode == ENC_M1 && ctrls->intra_mode_end > SMOOTH_H_PRED) {
+        ctrls->intra_mode_end = SMOOTH_H_PRED;
+    }
+
     switch (dist_based_ang_intra_level) {
     case 0:
         ctrls->skip_angular_delta1_th = -1;
@@ -6168,13 +6173,11 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
             pcs->cfl_level = 0;
         }
     }
-
-    pcs->mhccp_level = 0;
-    if (enc_mode <= ENC_M0) {
-        pcs->mhccp_level = 1;
-    } else {
-        pcs->mhccp_level = 0;
+    if (!svt_aom_get_cfl_level_default(enc_mode)) {
+        pcs->cfl_level = 0;
     }
+
+    pcs->mhccp_level = svt_aom_get_mhccp_level_default(enc_mode);
 
     // Set the level for new/nearest/near injection
     if (enc_mode <= ENC_MR) {
@@ -6551,13 +6554,11 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
     } else {
         pcs->cfl_level = is_islice ? 2 : 0;
     }
-
-    pcs->mhccp_level = 0;
-    if (enc_mode <= ENC_M0) {
-        pcs->mhccp_level = 1;
-    } else {
-        pcs->mhccp_level = 0;
+    if (!svt_aom_get_cfl_level_default(enc_mode)) {
+        pcs->cfl_level = 0;
     }
+
+    pcs->mhccp_level = svt_aom_get_mhccp_level_default(enc_mode);
 
     // Set the level for new/nearest/near injection
     if (enc_mode <= ENC_MR) {
@@ -6797,8 +6798,11 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
     } else {
         pcs->cfl_level = 0;
     }
+    if (!svt_aom_get_cfl_level_default(enc_mode)) {
+        pcs->cfl_level = 0;
+    }
 
-    pcs->mhccp_level = (enc_mode <= ENC_M7) ? 1 : 0;
+    pcs->mhccp_level = svt_aom_get_mhccp_level_default(enc_mode);
 
     // Set the level for new/nearest/near injection
     pcs->new_nearest_near_comb_injection = 0;
