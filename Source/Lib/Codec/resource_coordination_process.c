@@ -547,9 +547,16 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     // CfL/MHCCP use 8-bit-only neighbor + recon-frame buffers, so keep them disabled for 10-bit
     // content (both the SPS bit the decoder reads and the encoder-side CfL gate derive from these).
     const uint8_t cfl_mhccp_bd_allowed = (scs->static_config.encoder_bit_depth == SVT_EIGHT_BIT) ? 1 : 0;
-    svt_aom_set_cfl_intra_ctrls(
-        p, cfl_mhccp_bd_allowed ? svt_aom_get_cfl_level_default(scs->static_config.enc_mode) : 0);
-    svt_aom_set_mhccp_ctrls(p, cfl_mhccp_bd_allowed ? svt_aom_get_mhccp_level_default(scs->static_config.enc_mode) : 0);
+    if (cfl_mhccp_bd_allowed && svt_aom_get_cfl_level_default(scs->static_config.enc_mode)) {
+        p->enable_cfl_intra = 1;
+    } else {
+        p->enable_cfl_intra = 0;
+    }
+    if (cfl_mhccp_bd_allowed && svt_aom_get_mhccp_level_default(scs->static_config.enc_mode)) {
+        p->enable_mhccp = 1;
+    } else {
+        p->enable_mhccp = 0;
+    }
     // CfL luma ds filter (0=box, 1=121, 2=colocated), auto-decided once and cached on scs
     // so every seq_params copy and the header OBU agree; force via SELECT_CFL_DS_FILTER.
     p->cfl_ds_filter_index              = scs->cfl_ds_filter_decided ? scs->cfl_ds_filter_index_auto : 0;

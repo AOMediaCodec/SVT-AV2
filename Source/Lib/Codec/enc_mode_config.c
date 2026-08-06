@@ -1109,20 +1109,6 @@ uint8_t svt_aom_get_cfl_level_default(EncMode enc_mode) {
     return cfl_level;
 }
 
-void svt_aom_set_cfl_intra_ctrls(SequenceHeader* seq_params, uint8_t cfl_intra_level) {
-    switch (cfl_intra_level) {
-    case 0:
-        seq_params->enable_cfl_intra = 0;
-        break;
-    case 1:
-        seq_params->enable_cfl_intra = 1;
-        break;
-    default:
-        assert(0);
-        break;
-    }
-}
-
 uint8_t svt_aom_get_mhccp_level_default(EncMode enc_mode) {
     uint8_t mhccp_level;
     if (enc_mode <= ENC_MR) {
@@ -1131,20 +1117,6 @@ uint8_t svt_aom_get_mhccp_level_default(EncMode enc_mode) {
         mhccp_level = 0;
     }
     return mhccp_level;
-}
-
-void svt_aom_set_mhccp_ctrls(SequenceHeader* seq_params, uint8_t mhccp_level) {
-    switch (mhccp_level) {
-    case 0:
-        seq_params->enable_mhccp = 0;
-        break;
-    case 1:
-        seq_params->enable_mhccp = 1;
-        break;
-    default:
-        assert(0);
-        break;
-    }
 }
 
 // Returns the level for Wiener restoration filter
@@ -4272,11 +4244,11 @@ void svt_aom_get_intra_mode_levels_default(EncMode enc_mode, bool is_islice, boo
     uint32_t intra_level;
     uint32_t dist_based_ang_intra_level;
 
-    if (enc_mode <= ENC_MR) {
-        intra_level                = is_base ? 1 : 2;
+    if (enc_mode <= ENC_M0) {
+        intra_level                = 1;
         dist_based_ang_intra_level = 0;
     } else if (enc_mode <= ENC_M2) {
-        intra_level                = is_base ? 1 : 2;
+        intra_level                = 2;
         dist_based_ang_intra_level = is_base ? 0 : 1;
     } else if (enc_mode <= ENC_M5) {
         intra_level                = is_base ? 1 : 6;
@@ -4922,7 +4894,7 @@ static void set_intra_ctrls(PictureControlSet* pcs, ModeDecisionContext* ctx, ui
         break;
     case 2:
         ctrls->enable_intra          = 1;
-        ctrls->intra_mode_end        = PAETH_PRED;
+        ctrls->intra_mode_end        = SMOOTH_H_PRED;
         ctrls->angular_pred_level    = angular_pred_level[intra_level];
         ctrls->prune_using_best_mode = 0;
         // Only use TPL info if all INTRA modes are tested
@@ -5043,9 +5015,6 @@ static void set_intra_ctrls(PictureControlSet* pcs, ModeDecisionContext* ctx, ui
         break;
     }
 
-    if (pcs->enc_mode == ENC_M1 && ctrls->intra_mode_end > SMOOTH_H_PRED) {
-        ctrls->intra_mode_end = SMOOTH_H_PRED;
-    }
 
     switch (dist_based_ang_intra_level) {
     case 0:
