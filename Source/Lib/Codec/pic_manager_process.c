@@ -594,6 +594,11 @@ void* svt_aom_picture_manager_kernel(void* input_ptr) {
             child_pcs->hbd_md                 = entry_ppcs->hbd_md;
 
             AV2_COMMON* av2_cm = entry_ppcs->av2_cm;
+            // mi_params is allocated in the child_pcs to save memory, since the fields
+            // should only be used in the closed loop. It is memcopied to preserve the
+            // pointers which point to the actually allocated locations, so av2_cm doesn't
+            // need to reallocate all the grids.
+            memcpy(&av2_cm->mi_params, child_pcs->mi_params, sizeof(av2_cm->mi_params));
             if (av2_cm->cur_frame == NULL) {
                 av2_cm->cur_frame      = &child_pcs->avm_ref_buf;
                 av2_cm->cur_frame->mvs = NULL;
