@@ -582,21 +582,17 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
     }
 
     // Copy final symbols and mode info from MD array to SB ptr
-    // Data will be overwritten each iteration, so copying is useful. Data is updated at EntropyCoding.
-    sb_ptr->final_blk_arr[sb_ptr->final_blk_cnt].av1xd = NULL;
     // ENCDEC palette info buffer
-    {
-        if (svt_av2_allow_palette(pcs->ppcs->palette_level, blk_geom->bsize)) {
-            ec_rtime_alloc_palette_info(&sb_ptr->final_blk_arr[sb_ptr->final_blk_cnt]);
-        } else {
-            sb_ptr->final_blk_arr[sb_ptr->final_blk_cnt].palette_info = NULL;
-        }
+    if (svt_av2_allow_palette(pcs->ppcs->palette_level, blk_geom->bsize)) {
+        ec_rtime_alloc_palette_info(&sb_ptr->final_blk_arr[sb_ptr->final_blk_cnt]);
+    } else {
+        sb_ptr->final_blk_arr[sb_ptr->final_blk_cnt].palette_info = NULL;
     }
     BlkStruct*   src_cu = blk_ptr;
     EcBlkStruct* dst_cu = &sb_ptr->final_blk_arr[sb_ptr->final_blk_cnt];
     *output_blk_ptr     = &sb_ptr->final_blk_arr[sb_ptr->final_blk_cnt];
     svt_aom_move_blk_data(pcs, ctx, src_cu, dst_cu);
-    sb_ptr->final_blk_arr[sb_ptr->final_blk_cnt++].av1xd = sb_ptr->av1xd;
+    sb_ptr->final_blk_cnt++;
 
     // Loop-restoration tx-skip map: set this block's per-4x4 flags
     if (pcs->ppcs->enable_restoration && cm->mi_params.tx_skip[0]) {

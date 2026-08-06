@@ -217,24 +217,14 @@ typedef struct BlkStruct {
 } BlkStruct;
 
 typedef struct EcBlkStruct {
-    MacroBlockD* av1xd;
     EobData      eob;
     TxType       tx_type[MAX_TXB_COUNT];
     TxType       tx_type_uv;
     PaletteInfo* palette_info;
     uint8_t      palette_size[2];
     Mv           predmv[2];
-
-    uint16_t qindex;
-
-    uint8_t drl_index;
-    // Store the drl ctx in coding loop to avoid storing final_ref_mv_stack and ref_mv_count for EC
-    int8_t drl_ctx[2];
-    // Store the drl ctx in coding loop to avoid storing final_ref_mv_stack and ref_mv_count for EC
-    int8_t drl_ctx_near[2];
-
+    uint16_t     qindex;
     MB_MODE_INFO_EXT_FRAME mbmi_ext_frame;
-
 } EcBlkStruct;
 
 typedef struct TplStats {
@@ -262,8 +252,6 @@ typedef struct SuperBlock {
     Dctor                     dctor;
     struct PictureControlSet* pcs;
     EcBlkStruct*              final_blk_arr;
-    //for memory free only
-    MacroBlockD*           av1xd;
     // Allocated on the fly, one node at a time, via av2_alloc_ptree_node(); NULL when not in use.
     // Freed recursively via av2_free_ptree_recursive().
     struct PARTITION_TREE* ptree;

@@ -555,8 +555,6 @@ int svt_aom_get_palette_bsize_ctx(BlockSize bsize) {
     return svt_num_pels_log2_lookup[bsize] - svt_num_pels_log2_lookup[SV1_BLOCK_8X8];
 }
 
-void svt_av2_tokenize_color_map(FRAME_CONTEXT* frame_context, EcBlkStruct* blk_ptr, int plane, TOKENEXTRA** t,
-                                BlockSize bsize, TxSize tx_size, COLOR_MAP_TYPE type, int allow_update_cdf);
 void svt_aom_get_block_dimensions(BlockSize bsize, int plane, const MacroBlockD* xd, int* width, int* height,
                                   int* rows_within_bounds, int* cols_within_bounds);
 int  svt_get_palette_cache_y(const MacroBlockD* const xd, uint16_t* cache);

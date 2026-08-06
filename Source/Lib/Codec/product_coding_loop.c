@@ -4333,19 +4333,8 @@ void svt_aom_move_blk_data(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct
 
     dst->qindex = src->qindex;
 
-    // Don't copy if dest. is NULL
-    if (dst->av1xd != NULL) {
-        svt_memcpy(dst->av1xd, src->av1xd, sizeof(MacroBlockD));
-    }
-
     svt_memcpy(dst->predmv, src->predmv, 2 * sizeof(Mv));
 
-#if !CONFIG_NEW_INTER_MODES
-    dst->drl_ctx[0]      = src->drl_ctx[0];
-    dst->drl_ctx[1]      = src->drl_ctx[1];
-    dst->drl_ctx_near[0] = src->drl_ctx_near[0];
-    dst->drl_ctx_near[1] = src->drl_ctx_near[1];
-#endif
     memcpy(&dst->mbmi_ext_frame, &src->mbmi_ext_frame, sizeof(MB_MODE_INFO_EXT_FRAME));
     memcpy(dst->mbmi_ext_frame.warp_param_stack,
            src->mbmi_ext_frame.warp_param_stack,
