@@ -334,7 +334,6 @@ typedef struct PictureControlSet {
     uint8_t rate_est_level;
     uint8_t intra_level;
     uint8_t dist_based_ang_intra_level;
-    uint8_t pic_disallow_4x4; // disallow 4x4 at pic level
     // depth_removal_level signal at the picture level
     uint8_t pic_depth_removal_level;
     bool             pic_bypass_encdec;

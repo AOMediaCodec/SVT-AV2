@@ -6112,18 +6112,10 @@ static bool is_valid_av2_split_partition(PictureControlSet* pcs, ModeDecisionCon
     }
 
     const int min_dim = MIN(block_size_wide[subsize], block_size_high[subsize]);
-    if (min_dim < ctx->part_ctrls.min_size) {
+    if (!ctx->part_ctrls.enable_4xN_blocks && min_dim <= 4) {
         return false;
     }
 
-    if (ctx->disallow_4x4 && min_dim <= 4 && partition == PARTITION_NONE) {
-        return false;
-    }
-
-    // TODO: 4xN blocks not yet supported
-    if (block_size_wide[subsize] == 4 || block_size_high[subsize] == 4) {
-        return false;
-    }
     // TODO: still rely on blk_geom which uses AV1 bsizes
     if (av2_to_av1_bsize[subsize] == SV1_BLOCK_INVALID) {
         return false;

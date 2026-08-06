@@ -1093,27 +1093,18 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
     SVT_MALLOC_ARRAY(object_ptr->mi_grid_base,
                      all_sb * (init_data_ptr->sb_size >> MI_SIZE_LOG2) * (init_data_ptr->sb_size >> MI_SIZE_LOG2));
 
-    // If NSQ is allowed, then may need a 4x4 MI grid because 8x8 NSQ shapes will require 4x4 granularity
-    bool disallow_4x4 = true;
-    bool disallow_8x8 = true;
-    int            part_lvl     = allintra ? get_partition_level_allintra(init_data_ptr->enc_mode)
-                   : rtc_tune              ? get_partition_level_rtc(init_data_ptr->enc_mode)
-                                           : get_partition_level_default(init_data_ptr->enc_mode);
-    PartitionCtrls part_ctrls   = {0};
+    // If 4xN blocks are not used, memory can be allocated for an 8x8 grid instead. Note that if NSQ
+    // is allowed, then may need a 4x4 MI grid because 8x8 NSQ shapes will require 4x4 granularity
+    int part_lvl = allintra ? get_partition_level_allintra(init_data_ptr->enc_mode)
+                 : rtc_tune ? get_partition_level_rtc(init_data_ptr->enc_mode)
+                            : get_partition_level_default(init_data_ptr->enc_mode);
+    PartitionCtrls part_ctrls = {0};
     set_partition_ctrls(&part_ctrls, part_lvl);
-    if (part_ctrls.min_size < 8) {
-        disallow_4x4 = false;
-    }
-    if (part_ctrls.min_size < 16) {
-        disallow_8x8 = false;
-    }
+    uint8_t disallow_4x4 = !part_ctrls.enable_4xN_blocks;
+    uint8_t disallow_8x8 = false;
 
-    disallow_4x4 = allintra ? MIN(disallow_4x4, svt_aom_get_disallow_4x4_allintra(init_data_ptr->enc_mode))
-        : rtc_tune          ? MIN(disallow_4x4, svt_aom_get_disallow_4x4_rtc(init_data_ptr->enc_mode))
-                            : MIN(disallow_4x4, svt_aom_get_disallow_4x4_default(init_data_ptr->enc_mode));
-
-    object_ptr->disallow_4x4_all_frames = disallow_4x4;
-    object_ptr->disallow_8x8_all_frames = disallow_8x8;
+    object_ptr->disallow_4x4_all_frames = !part_ctrls.enable_4xN_blocks;
+    object_ptr->disallow_8x8_all_frames = false;
     /* If 4x4 blocks are disallowed for all frames, the the MI blocks only need to be allocated for
     8x8 blocks.  The mi_grid will still be 4x4 so that the data can be accessed the same way throughout
     the code. */
