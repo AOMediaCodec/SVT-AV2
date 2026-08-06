@@ -6244,8 +6244,7 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
         // prune_ext_partitions_3way/prune_ext_partitions_4way key off the same speed features).
         const bool is_ext_part = partition >= PARTITION_HORZ_3 && partition < PARTITION_SPLIT;
         // Skip extended shapes when the square is already winning the node
-        if (ctx->part_ctrls.prune_ext_part_none && is_ext_part && best_partition == PARTITION_NONE &&
-            pcs->slice_type != I_SLICE) {
+        if (ctx->part_ctrls.prune_ext_part_none && is_ext_part && best_partition == PARTITION_NONE) {
             continue;
         }
         // Skip an extended shape that costs much more to signal than the shape currently winning
