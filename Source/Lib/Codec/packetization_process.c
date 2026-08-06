@@ -726,7 +726,9 @@ void* svt_aom_packetization_kernel(void* input_ptr) {
             svt_av2_hash_table_destroy(&pcs->hash_table);
         }
         svt_release_object(pcs->ppcs->enc_dec_ptr->enc_dec_wrapper); // Child
-        // Release the Parent PCS then the Child PCS
+        // ppcs->av2_cm->mi_params is set to fields allocated in the child pcs to save memory.
+        // Before freeing the child pcs, ensure the parent is no longer pointing to those fields.
+        memset(&pcs->ppcs->av2_cm->mi_params, 0, sizeof(pcs->ppcs->av2_cm->mi_params));
         assert(entropy_coding_results_ptr->pcs_wrapper->live_count == 1);
         svt_release_object(entropy_coding_results_ptr->pcs_wrapper); // Child
         // Release the Entropy Coding Result

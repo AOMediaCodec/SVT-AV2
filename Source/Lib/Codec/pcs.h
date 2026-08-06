@@ -181,6 +181,12 @@ typedef struct PictureControlSet {
     ObjectWrapper* c_pcs_wrapper_ptr;
 
     CB_COEFF_BUFFER* coeff_buffer_base;
+    /*!
+     * Params related to MB_MODE_INFO arrays and related info. This is allocated in the child PCS
+     * and the info will be copied to ppcs->av2_cm->mi_params for the closed loop. Allocated here
+     * to save memory, since this grid is only used in the closed loop.
+     */
+    CommonModeInfoParams* mi_params;
     // Reference Lists
     ObjectWrapper* ref_pic_ptr_array[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
 

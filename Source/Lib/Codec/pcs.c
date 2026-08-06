@@ -175,6 +175,18 @@ static void picture_control_set_dctor(Ptr p) {
         SVT_DELETE_PTR_ARRAY(obj->md_txfm_context_array[depth], tile_cnt);
     }
     SVT_FREE_ARRAY(obj->coeff_buffer_base);
+
+    // Free the mi_params, ensuring to free all the arrays allocated inside it first
+    for (int plane = 0; plane < MAX_MB_PLANE; plane++) {
+        SVT_FREE_ARRAY(obj->mi_params->tx_skip[plane]);
+    }
+    SVT_FREE_ARRAY(obj->mi_params->mi_alloc);
+    SVT_FREE_ARRAY(obj->mi_params->mi_grid_base);
+    SVT_FREE_ARRAY(obj->mi_params->submi_grid_base);
+    SVT_FREE_ARRAY(obj->mi_params->mi_alloc_sub);
+    SVT_FREE_ARRAY(obj->mi_params->tx_type_map);
+    SVT_FREE_ARRAY(obj->mi_params);
+
     SVT_DELETE_PTR_ARRAY(obj->sb_ptr_array, obj->sb_total_count_unscaled);
     SVT_FREE_ARRAY(obj->sb_intra);
     SVT_FREE_ARRAY(obj->b64_me_qindex);
@@ -369,8 +381,6 @@ static AVM_INLINE void set_mb_mi(CommonModeInfoParams* mi_params, int width, int
     mi_params->mb_cols = (mi_params->mi_cols + 2) >> 2;
     mi_params->mb_rows = (mi_params->mi_rows + 2) >> 2;
     mi_params->MBs     = mi_params->mb_rows * mi_params->mb_cols;
-
-    mi_params->mi_alloc_bsize = BLOCK_8X8; //or 8x8 if we know 4x4 are OFF
 
     const int mi_alloc_size_1d = mi_size_wide[mi_params->mi_alloc_bsize];
     mi_params->mi_alloc_stride = (mi_params->mi_stride + mi_alloc_size_1d - 1) / mi_alloc_size_1d;
@@ -592,6 +602,16 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
     // and can't use av2_alloc_txb_buf
     SVT_MALLOC_ARRAY(object_ptr->coeff_buffer_base, all_sb);
     SVT_MALLOC_ARRAY(object_ptr->warp_param_bank_array, all_sb);
+    SVT_MALLOC_ARRAY(object_ptr->mi_params, 1);
+    // If 4xN blocks are not used, memory can be allocated for an 8x8 grid instead
+    int part_lvl = allintra ? get_partition_level_allintra(init_data_ptr->enc_mode)
+                 : rtc_tune ? get_partition_level_rtc(init_data_ptr->enc_mode)
+                            : get_partition_level_default(init_data_ptr->enc_mode);
+    PartitionCtrls part_ctrls = {0};
+    set_partition_ctrls(&part_ctrls, part_lvl);
+    object_ptr->mi_params->mi_alloc_bsize = part_ctrls.enable_4xN_blocks ? BLOCK_4X4 : BLOCK_8X8;
+    set_mb_mi(object_ptr->mi_params, init_data_ptr->picture_width, init_data_ptr->picture_height);
+    alloc_mi(object_ptr->mi_params, NULL /*cm not used inside*/, init_data_ptr->picture_height);
 
     SVT_ALLOC_PTR_ARRAY(object_ptr->sb_ptr_array, object_ptr->sb_total_count_unscaled);
     for (sb_index = 0; sb_index < all_sb; ++sb_index) {
@@ -1095,11 +1115,6 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
 
     // If 4xN blocks are not used, memory can be allocated for an 8x8 grid instead. Note that if NSQ
     // is allowed, then may need a 4x4 MI grid because 8x8 NSQ shapes will require 4x4 granularity
-    int part_lvl = allintra ? get_partition_level_allintra(init_data_ptr->enc_mode)
-                 : rtc_tune ? get_partition_level_rtc(init_data_ptr->enc_mode)
-                            : get_partition_level_default(init_data_ptr->enc_mode);
-    PartitionCtrls part_ctrls = {0};
-    set_partition_ctrls(&part_ctrls, part_lvl);
     uint8_t disallow_4x4 = !part_ctrls.enable_4xN_blocks;
     uint8_t disallow_8x8 = false;
 
@@ -1222,15 +1237,9 @@ static void picture_parent_control_set_dctor(Ptr ptr) {
         SVT_FREE_ARRAY(obj->av1_cm);
     }
     for (int plane = 0; plane < MAX_MB_PLANE; plane++) {
-        SVT_FREE_ARRAY(obj->av2_cm->mi_params.tx_skip[plane]);
         // LR unit_info: allocated lazily in av2_reset_restoration_struct.
         SVT_FREE(obj->av2_cm->rst_info[plane].unit_info);
     }
-    SVT_FREE_ARRAY(obj->av2_cm->mi_params.mi_alloc);
-    SVT_FREE_ARRAY(obj->av2_cm->mi_params.mi_grid_base);
-    SVT_FREE_ARRAY(obj->av2_cm->mi_params.submi_grid_base);
-    SVT_FREE_ARRAY(obj->av2_cm->mi_params.mi_alloc_sub);
-    SVT_FREE_ARRAY(obj->av2_cm->mi_params.tx_type_map);
     SVT_FREE_ARRAY(obj->av2_cm);
 
     SVT_FREE_ARRAY(obj->av1x);
@@ -1424,8 +1433,6 @@ static SvtErrorType picture_parent_control_set_ctor(PictureParentControlSet* obj
     memset(&object_ptr->av1_cm->rst_frame, 0, sizeof(Yv12BufferConfig));
 
     init_av2_cm_data(object_ptr->av2_cm);
-    set_mb_mi(&object_ptr->av2_cm->mi_params, init_data_ptr->picture_width, init_data_ptr->picture_height);
-    alloc_mi(&object_ptr->av2_cm->mi_params, object_ptr->av2_cm, init_data_ptr->picture_height);
 
     SVT_MALLOC_ARRAY(object_ptr->av1x, 1);
 
