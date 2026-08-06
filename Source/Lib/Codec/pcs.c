@@ -370,7 +370,7 @@ static AVM_INLINE void set_mb_mi(CommonModeInfoParams* mi_params, int width, int
     mi_params->mb_rows = (mi_params->mi_rows + 2) >> 2;
     mi_params->MBs     = mi_params->mb_rows * mi_params->mb_cols;
 
-    mi_params->mi_alloc_bsize = BLOCK_4X4; //or 8x8 if we know 4x4 are OFF
+    mi_params->mi_alloc_bsize = BLOCK_8X8; //or 8x8 if we know 4x4 are OFF
 
     const int mi_alloc_size_1d = mi_size_wide[mi_params->mi_alloc_bsize];
     mi_params->mi_alloc_stride = (mi_params->mi_stride + mi_alloc_size_1d - 1) / mi_alloc_size_1d;
