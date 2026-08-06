@@ -55,7 +55,6 @@ SvtErrorType svt_aom_largest_coding_unit_ctor(SuperBlock* larget_coding_unit_ptr
     PartitionCtrls part_ctrls = {0};
     set_partition_ctrls(&part_ctrls, part_lvl);
     bool disallow_sub_8x8_nsq   = part_ctrls.min_size < 8 ? false : true;
-    bool disallow_sub_16x16_nsq = part_ctrls.min_size < 16 ? false : true;
 
     bool     disallow_4x4 = allintra ? svt_aom_get_disallow_4x4_allintra(enc_mode)
             : rtc                    ? svt_aom_get_disallow_4x4_rtc(enc_mode)
@@ -63,26 +62,16 @@ SvtErrorType svt_aom_largest_coding_unit_ctor(SuperBlock* larget_coding_unit_ptr
     if (part_ctrls.min_size < 8) {
         disallow_4x4 = true;
     }
-    bool     disallow_8x8 = allintra ? svt_aom_get_disallow_8x8_allintra()
-            : rtc                    ? svt_aom_get_disallow_8x8_rtc(enc_mode, pcs->frame_width, pcs->frame_height)
-                                     : svt_aom_get_disallow_8x8_default();
-    if (part_ctrls.min_size < 16) {
-        disallow_8x8 = true;
-    }
     uint32_t tot_blk_num;
     if (sb_size_pix == 128) {
-        if (disallow_8x8 && disallow_sub_16x16_nsq) {
-            tot_blk_num = 64;
-        } else if (disallow_8x8 || (disallow_4x4 && disallow_sub_8x8_nsq)) {
+        if (disallow_4x4 && disallow_sub_8x8_nsq) {
             tot_blk_num = 256;
         } else if (disallow_4x4) {
             tot_blk_num = 512;
         } else {
             tot_blk_num = 1024;
         }
-    } else if (disallow_8x8 && disallow_sub_16x16_nsq) {
-        tot_blk_num = 16;
-    } else if (disallow_8x8 || (disallow_4x4 && disallow_sub_8x8_nsq)) {
+    } else if (disallow_4x4 && disallow_sub_8x8_nsq) {
         tot_blk_num = 64;
     } else if (disallow_4x4) {
         tot_blk_num = 128;

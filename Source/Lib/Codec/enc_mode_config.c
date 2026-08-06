@@ -2463,6 +2463,8 @@ bool svt_aom_is_ref_same_size(PictureControlSet* pcs, uint8_t list_idx, uint8_t 
 // Return true if the passed dimensions require 8x8 blocks for conformance.
 // The function assumes the max block size is 64x64 because ISLICEs do not use 128x128 blocks,
 // even when enabled at the sequence level. The function is not NSQ aware.
+// The aligned width / height can be either the picture width / height or the SB width / height. For memory
+// allocation, we should use the picture width / height.
 static bool dimensions_require_8x8(const uint16_t aligned_width, const uint16_t aligned_height) {
     // start checking if 64x64 is allowed b/c we don't use 128x128 for ISLICE
     const uint16_t start_bsize     = 64;
@@ -2779,6 +2781,10 @@ static void set_depth_removal_level_controls(PictureControlSet* pcs, ModeDecisio
                    (dev_32x32_to_16x16 < dev_32x32_to_16x16_th && dev_32x32_to_8x8 < dev_32x32_to_8x8_th))
                 : 0;
 
+            // Must check disallow_8x8 on an SB level. If a preset wants 8x8 off, it may still be required at the
+            // picture edge if the SB width/height is <=8 (to ensure that there is a conformant block to encode
+            // for those dimensions). Use the SB width/height so that 8x8 can still be skipped for all complete
+            // SBs and used only for the incomplete blocks that require 8x8 for conformance.
             depth_removal_ctrls->disallow_below_16x16 = (!dimensions_require_8x8(sb_geom->width, sb_geom->height))
                 ? (depth_removal_ctrls->disallow_below_16x16 || cost_16x16 < disallow_below_16x16_cost_th ||
                    dev_16x16_to_8x8 < dev_16x16_to_8x8_th)
@@ -5185,13 +5191,6 @@ void svt_aom_sig_deriv_enc_dec_common(SequenceControlSet* scs, PictureControlSet
     if (b64_geom->width % 8 != 0 || b64_geom->height % 8 != 0) {
         ctx->depth_removal_ctrls.disallow_below_16x16 = false;
     }
-    // Must check disallow_8x8 on an SB level. If a preset wants 8x8 off, it may still be required at the
-    // picture edge if the SB width/height is <=8 (to ensure that there is a conformant block to encode
-    // for those dimensions). Use the SB width/height so that 8x8 can still be skipped for all complete
-    // SBs and used only for the incomplete blocks that require 8x8 for conformance.
-    ctx->disallow_8x8 = allintra ? svt_aom_get_disallow_8x8_allintra()
-        : rtc_tune               ? svt_aom_get_disallow_8x8_rtc(enc_mode, b64_geom->width, b64_geom->height)
-                                 : svt_aom_get_disallow_8x8_default();
     ctx->disallow_4x4 = pcs->pic_disallow_4x4;
     // Set max block-size
     allintra       ? get_max_block_size_allintra(pcs, ctx)
@@ -5648,33 +5647,6 @@ bool svt_aom_get_disallow_4x4_allintra(EncMode enc_mode) {
         return true;
     }
 #endif
-}
-
-/*
-* return the 8x8 level
-Used by svt_aom_sig_deriv_enc_dec and memory allocation
-
-The aligned width/height can be either the picture width/height or the SB width/height. For memory
-allocation, we should use the picture width/height.
-*/
-bool svt_aom_get_disallow_8x8_default() {
-    return false;
-}
-
-bool svt_aom_get_disallow_8x8_rtc(EncMode enc_mode, const uint16_t aligned_width, const uint16_t aligned_height) {
-    if (dimensions_require_8x8(aligned_width, aligned_height)) {
-        return false;
-    }
-
-    if (enc_mode <= ENC_M10) {
-        return false;
-    } else {
-        return true;
-    }
-}
-
-bool svt_aom_get_disallow_8x8_allintra() {
-    return false;
 }
 
 /*

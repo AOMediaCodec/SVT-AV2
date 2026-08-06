@@ -1374,7 +1374,7 @@ depths/shapes to search; computed once per SB since none of the inputs vary with
 static void derive_md_depth_bounds(SequenceControlSet* scs, PictureControlSet* pcs, ModeDecisionContext* ctx) {
     int min_sq_size = (ctx->depth_removal_ctrls.enabled && ctx->depth_removal_ctrls.disallow_below_64x64) ? 64
         : (ctx->depth_removal_ctrls.enabled && ctx->depth_removal_ctrls.disallow_below_32x32)             ? 32
-        : (ctx->disallow_8x8 || (ctx->depth_removal_ctrls.enabled && ctx->depth_removal_ctrls.disallow_below_16x16))
+        : (ctx->depth_removal_ctrls.enabled && ctx->depth_removal_ctrls.disallow_below_16x16)
         ? 16
         : ctx->disallow_4x4 ? 8
                             : 4;

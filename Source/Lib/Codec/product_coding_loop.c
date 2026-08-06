@@ -6130,9 +6130,6 @@ static bool is_valid_av2_split_partition(PictureControlSet* pcs, ModeDecisionCon
     if (ctx->disallow_4x4 && min_dim <= 4 && partition == PARTITION_NONE) {
         return false;
     }
-    if (ctx->disallow_8x8 && min_dim <= 8 && partition == PARTITION_NONE) {
-        return false;
-    }
 
     // TODO: 4xN blocks not yet supported
     if (block_size_wide[subsize] == 4 || block_size_high[subsize] == 4) {
