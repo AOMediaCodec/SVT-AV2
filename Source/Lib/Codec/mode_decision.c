@@ -3307,7 +3307,6 @@ SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContex
         ModeDecisionCandidate* cand_array = ctx->fast_cand_array;
         MB_MODE_INFO           mbmi       = cand_array[0].mbmi;
         MACROBLOCKD*           xd         = &ctx->av2x->e_mbd;
-        const PREDICTION_MODE  smooth_paeth_end = (pcs->enc_mode == ENC_M1) ? SMOOTH_H_PRED : PAETH_PRED;
         get_y_intra_mode_set(&mbmi, xd);
         get_uv_intra_mode_set(&mbmi);
         for (int mode_idx = INTRA_MODE_START; mode_idx < LUMA_MODE_COUNT; ++mode_idx) {
@@ -3325,7 +3324,7 @@ SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContex
                 cand_array[0].mbmi.uv_mode_idx              = get_uv_mode_idx_from_intra_list(mbmi.uv_intra_mode_list,
                                                                                  cand_array[0].mbmi.uv_mode);
                 cand_array[0].mbmi.tx_partition_type[0]     = TX_PARTITION_NONE;
-            } else if (mbmi.mode >= SMOOTH_PRED && mbmi.mode <= smooth_paeth_end) {
+            } else if (mbmi.mode >= SMOOTH_PRED && mbmi.mode <= ctx->intra_ctrls.intra_mode_end) {
                 cand_array[cand_total_cnt]                               = cand_array[0];
                 cand_array[cand_total_cnt].mbmi.y_mode_idx               = mbmi.y_mode_idx;
                 cand_array[cand_total_cnt].mbmi.joint_y_mode_delta_angle = mbmi.joint_y_mode_delta_angle;
