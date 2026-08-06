@@ -6238,6 +6238,21 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
                 continue;
             }
         }
+        // The two prunes below only ever skip 3-way shapes, so the square/H/V search is unchanged.
+        // Only NONE/H/V have been tested when a 3-way shape is reached, so best_partition is the
+        // best of those and can be used as the reference (libavm prune_ext_partitions_3way).
+        const bool is_3way_part = partition >= PARTITION_HORZ_3 && partition < PARTITION_SPLIT;
+        // Skip 3-way shapes when the square is already winning the node
+        if (ctx->part_ctrls.prune_ext_part_none && is_3way_part && best_partition == PARTITION_NONE &&
+            pcs->slice_type != I_SLICE) {
+            continue;
+        }
+        // Skip a 3-way shape that costs much more to signal than the shape currently winning
+        if (ctx->part_ctrls.ext_part_rate_th && is_3way_part && best_partition != PARTITION_INVALID &&
+            partition_rates[best_partition] &&
+            partition_rates[partition] * ctx->part_ctrls.ext_part_rate_th > partition_rates[best_partition] * 100) {
+            continue;
+        }
         pc_tree->partition = partition;
         // if hbd_md is 0, we may still use 10bit lambda to generate final costs if we are bypassing encdec for 10bit content.
         const bool     used_10bit_at_mds3 = (ctx->encoder_bit_depth > SVT_EIGHT_BIT && ctx->bypass_encdec &&

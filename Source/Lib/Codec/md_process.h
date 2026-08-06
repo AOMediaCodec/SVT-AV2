@@ -421,6 +421,11 @@ typedef struct PartitionCtrls {
     uint16_t parent_depth_early_exit_th;
     // Skip testing H or V if the signaling rate of H/V is significantly higher than the rate of V/H. Specified as a percentage TH. 0 is off, higher is more aggressive.
     uint16_t H_vs_V_split_rate_th;
+    // Skip testing a 3-way partition if its signaling rate is significantly higher than the rate of the best partition
+    // so far. Never applied to NONE/H/V. Specified as a percentage TH. 0 is off, higher is more aggressive.
+    uint16_t ext_part_rate_th;
+    // If true, skip testing 3-way partitions when NONE is the best partition so far (inter frames only)
+    bool prune_ext_part_none;
 } PartitionCtrls;
 
 typedef struct TxsControls {
