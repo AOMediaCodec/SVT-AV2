@@ -1111,7 +1111,7 @@ void svt_aom_set_cfl_intra_ctrls(SequenceHeader* seq_params, uint8_t cfl_intra_l
 
 uint8_t svt_aom_get_mhccp_level_default(EncMode enc_mode) {
     uint8_t mhccp_level;
-    if (enc_mode <= ENC_M0) {
+    if (enc_mode <= ENC_MR) {
         mhccp_level = 1;
     } else {
         mhccp_level = 0;
