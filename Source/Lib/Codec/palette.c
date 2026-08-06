@@ -571,33 +571,6 @@ typedef struct {
 #endif
 } Av1ColorMapParam;
 
-static void get_palette_params(FRAME_CONTEXT* frame_context, EcBlkStruct* blk_ptr, int plane, BlockSize bsize,
-                               Av1ColorMapParam* params) {
-    const MacroBlockD* const xd = blk_ptr->av1xd;
-    params->color_map           = blk_ptr->palette_info->color_idx_map;
-    params->map_cdf             = frame_context->palette_y_color_index_cdf;
-#if CONFIG_NEW_COLOR_MAP_CODING
-    params->identity_row_cdf = plane ? frame_context->identity_row_cdf_uv : frame_context->identity_row_cdf_y;
-#endif
-    params->color_cost = NULL;
-    params->n_colors   = blk_ptr->palette_size[plane];
-    svt_aom_get_block_dimensions(bsize, plane, xd, &params->plane_width, NULL, &params->rows, &params->cols);
-}
-
-static void get_color_map_params(FRAME_CONTEXT* frame_context, EcBlkStruct* blk_ptr, int plane, BlockSize bsize,
-                                 TxSize tx_size, COLOR_MAP_TYPE type, Av1ColorMapParam* params) {
-    (void)tx_size;
-    memset(params, 0, sizeof(*params));
-    switch (type) {
-    case PALETTE_MAP:
-        get_palette_params(frame_context, blk_ptr, plane, bsize, params);
-        break;
-    default:
-        assert(0 && "Invalid color map type");
-        return;
-    }
-}
-
 static void get_palette_params_rate(ModeDecisionCandidate* cand, MdRateEstimationContext* rate_table,
                                     BlkStruct* blk_ptr, int plane, BlockSize bsize, Av1ColorMapParam* params) {
     PaletteInfo* palette_info = cand->palette_info;
@@ -900,25 +873,6 @@ static int cost_and_tokenize_map(Av1ColorMapParam* param, TOKENEXTRA** t, int pl
     return this_rate;
 }
 #endif
-
-void svt_av2_tokenize_color_map(FRAME_CONTEXT* frame_context, EcBlkStruct* blk_ptr, int plane, TOKENEXTRA** t,
-                                BlockSize bsize, TxSize tx_size, COLOR_MAP_TYPE type, int allow_update_cdf) {
-    assert(plane == 0 || plane == 1);
-    Av1ColorMapParam color_map_params;
-    get_color_map_params(frame_context, blk_ptr, plane, bsize, tx_size, type, &color_map_params);
-#if CONFIG_NEW_COLOR_MAP_CODING
-    MapCdf         map_pb_cdf    = frame_context->palette_y_color_index_cdf;
-    IdentityRowCdf eq_row_pb_cdf = plane ? frame_context->identity_row_cdf_uv : frame_context->identity_row_cdf_y;
-    cost_and_tokenize_map(&color_map_params, t, plane, 0, allow_update_cdf, map_pb_cdf, eq_row_pb_cdf);
-#else
-    // The first color index does not use context or entropy.
-    (*t)->token         = color_map_params.color_map[0];
-    (*t)->color_map_cdf = NULL;
-    ++(*t);
-    MapCdf map_pb_cdf = plane ? frame_context->palette_uv_color_index_cdf : frame_context->palette_y_color_index_cdf;
-    cost_and_tokenize_map(&color_map_params, t, plane, 0, allow_update_cdf, map_pb_cdf);
-#endif
-}
 
 int svt_av2_cost_color_map(ModeDecisionCandidate* cand, MdRateEstimationContext* rate_table, BlkStruct* blk_ptr,
                            int plane, BlockSize bsize, COLOR_MAP_TYPE type) {
