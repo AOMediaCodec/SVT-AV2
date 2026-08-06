@@ -213,8 +213,8 @@ typedef struct DepthRemovalCtrls {
     uint8_t disallow_below_32x32;
     // remove 8x8 blocks and below based on the sb_64x64 (me_distortion, variance)
     uint8_t disallow_below_16x16;
-    // remove 8x8 blocks and below based on the sb_64x64 (me_distortion, variance)
-    uint8_t disallow_4x4;
+    // remove 4x4 blocks and below based on the sb_64x64 (me_distortion, variance)
+    uint8_t disallow_below_8x8;
 } DepthRemovalCtrls;
 
 typedef struct PfCtrls {
@@ -400,8 +400,8 @@ typedef struct PartitionCtrls {
     bool enable_3way_parts;
     // If true, enable uneven 4-way partitions
     bool enable_4way_parts;
-    // Disallows blocks if one dimension is below min_size_nsq
-    int min_size;
+    // if true, enables partition shapes with width or height of 4. Used for memory allocation.
+    bool enable_4xN_blocks;
     // If the rate cost of splitting into other partitions at the current block size is greater than the percentage threshold of the best-so-far cost of the block,
     // skip testing the lower depth.
     // split_cost_th is specified as a perentage * 10 (i.e. a value of 70 corresponds to skipping the lower depth if the split rate cost is > 7% of the parent cost).
@@ -839,7 +839,6 @@ typedef struct ModeDecisionContext {
     CandReductionCtrls  cand_reduction_ctrls;
     PartitionCtrls         part_ctrls;
     RdoqCtrls           rdoq_ctrls;
-    uint8_t             disallow_4x4;
     uint8_t             sb_size;
     PictureBufferDesc*  recon_coeff_ptr[TX_TYPES];
     PictureBufferDesc*  recon_ptr[TX_TYPES];

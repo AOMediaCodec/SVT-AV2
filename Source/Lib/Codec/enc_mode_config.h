@@ -60,9 +60,6 @@ uint8_t svt_aom_get_enable_restoration_rtc(EncMode enc_mode, int8_t config_enabl
                                            uint8_t input_resolution);
 uint8_t svt_aom_get_enable_restoration_allintra(EncMode enc_mode, int8_t config_enable_restoration);
 void    svt_aom_set_dist_based_ref_pruning_controls(ModeDecisionContext* ctx, uint8_t dist_based_ref_pruning_level);
-bool    svt_aom_get_disallow_4x4_default(EncMode enc_mode);
-bool    svt_aom_get_disallow_4x4_rtc(EncMode enc_mode);
-bool    svt_aom_get_disallow_4x4_allintra(EncMode enc_mode);
 
 int     get_partition_level_default(EncMode enc_mode);
 int     get_partition_level_rtc(EncMode enc_mode);

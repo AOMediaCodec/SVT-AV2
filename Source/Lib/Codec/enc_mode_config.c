@@ -2789,11 +2789,11 @@ static void set_depth_removal_level_controls(PictureControlSet* pcs, ModeDecisio
                 ? (depth_removal_ctrls->disallow_below_16x16 || cost_16x16 < disallow_below_16x16_cost_th ||
                    dev_16x16_to_8x8 < dev_16x16_to_8x8_th)
                 : 0;
-            if (!ctx->disallow_4x4 && disallow_4x4_cost_th_multiplier) {
+            if (ctx->part_ctrls.enable_4xN_blocks && disallow_4x4_cost_th_multiplier) {
                 uint64_t disallow_4x4_cost_th = (sb_size >> 1) * disallow_4x4_cost_th_multiplier;
 
                 if (cost_8x8 < disallow_4x4_cost_th && me_8x8_cost_variance < LOW_8x8_DIST_VAR_TH) {
-                    ctx->disallow_4x4 = 1;
+                    depth_removal_ctrls->disallow_below_8x8 = 1;
                 }
             }
         }
@@ -5182,6 +5182,7 @@ void svt_aom_sig_deriv_enc_dec_common(SequenceControlSet* scs, PictureControlSet
     that use 8x8 blocks will lose significant BD-Rate as the parent 16x16 me data will be used for the 8x8 blocks
     */
     ctx->depth_removal_ctrls.disallow_below_16x16 = 0;
+    ctx->depth_removal_ctrls.disallow_below_8x8   = 0;
     if (b64_geom->width % 32 != 0 || b64_geom->height % 32 != 0) {
         ctx->depth_removal_ctrls.disallow_below_64x64 = false;
     }
@@ -5191,7 +5192,6 @@ void svt_aom_sig_deriv_enc_dec_common(SequenceControlSet* scs, PictureControlSet
     if (b64_geom->width % 8 != 0 || b64_geom->height % 8 != 0) {
         ctx->depth_removal_ctrls.disallow_below_16x16 = false;
     }
-    ctx->disallow_4x4 = pcs->pic_disallow_4x4;
     // Set max block-size
     allintra       ? get_max_block_size_allintra(pcs, ctx)
         : rtc_tune ? get_max_block_size_rtc(pcs, ctx)
@@ -5252,7 +5252,7 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         ctrls->use_sq_only                 = 1;
         ctrls->enable_3way_parts           = 0;
         ctrls->enable_4way_parts           = 0;
-        ctrls->min_size                    = 8;
+        ctrls->enable_4xN_blocks           = 0;
         ctrls->current_depth_split_cost_th = 50;
         ctrls->current_depth_early_exit_th = 0;
         ctrls->parent_depth_split_cost_th  = 50;
@@ -5265,7 +5265,7 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         ctrls->use_sq_only                 = 0;
         ctrls->enable_3way_parts           = 1;
         ctrls->enable_4way_parts           = 0;
-        ctrls->min_size                    = 8;
+        ctrls->enable_4xN_blocks           = 0;
         ctrls->current_depth_split_cost_th = 50;
         ctrls->current_depth_early_exit_th = 0;
         ctrls->parent_depth_split_cost_th  = 50;
@@ -5278,7 +5278,7 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         ctrls->use_sq_only                 = 0;
         ctrls->enable_3way_parts           = 0;
         ctrls->enable_4way_parts           = 0;
-        ctrls->min_size                    = 8;
+        ctrls->enable_4xN_blocks           = 0;
         ctrls->current_depth_split_cost_th = 50;
         ctrls->current_depth_early_exit_th = 0;
         ctrls->parent_depth_split_cost_th  = 50;
@@ -5291,7 +5291,7 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         ctrls->use_sq_only                 = 0;
         ctrls->enable_3way_parts           = 1;
         ctrls->enable_4way_parts           = 0;
-        ctrls->min_size                    = 8;
+        ctrls->enable_4xN_blocks           = 0;
         ctrls->current_depth_split_cost_th = 50;
         ctrls->current_depth_early_exit_th = 0;
         ctrls->parent_depth_split_cost_th  = 50;
@@ -5604,49 +5604,6 @@ void svt_aom_sig_deriv_enc_dec_allintra(PictureControlSet* pcs, ModeDecisionCont
 
     set_mds0_controls(ctx, pcs->mds0_level);
     ctx->tune_ssim_level  = SSIM_LVL_0;
-}
-
-/*
-* return the 4x4 level
-Used by svt_aom_sig_deriv_enc_dec and memory allocation
-*/
-bool svt_aom_get_disallow_4x4_default(EncMode enc_mode) {
-#if DISALLOW_4X4
-    UNUSED(enc_mode);
-    return true;
-#else
-    if (enc_mode <= ENC_M2) {
-        return false;
-    } else {
-        return true;
-    }
-#endif
-}
-
-bool svt_aom_get_disallow_4x4_rtc(EncMode enc_mode) {
-#if DISALLOW_4X4
-    UNUSED(enc_mode);
-    return true;
-#else
-    if (enc_mode <= ENC_M2) {
-        return false;
-    } else {
-        return true;
-    }
-#endif
-}
-
-bool svt_aom_get_disallow_4x4_allintra(EncMode enc_mode) {
-#if DISALLOW_4X4
-    UNUSED(enc_mode);
-    return true;
-#else
-    if (enc_mode <= ENC_M3) {
-        return false;
-    } else {
-        return true;
-    }
-#endif
 }
 
 /*
@@ -6204,10 +6161,6 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     }
     pcs->mds0_level = 0;
     /*
-    disallow_4x4
-    */
-    pcs->pic_disallow_4x4 = svt_aom_get_disallow_4x4_default(enc_mode);
-    /*
     Bypassing EncDec
     */
     // This signal can only be modified per picture right now, not per SB.  Per SB requires
@@ -6573,10 +6526,6 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
         pcs->mds0_level = 2;
     }
     /*
-    disallow_4x4
-    */
-    pcs->pic_disallow_4x4 = svt_aom_get_disallow_4x4_rtc(enc_mode);
-    /*
     Bypassing EncDec
     */
     // This signal can only be modified per picture right now, not per SB.  Per SB requires
@@ -6742,11 +6691,6 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
 
     // Set the level for mds0
     pcs->mds0_level = 0;
-
-    /*
-    disallow_4x4
-    */
-    pcs->pic_disallow_4x4 = svt_aom_get_disallow_4x4_allintra(enc_mode);
     /*
     Bypassing EncDec
     */
