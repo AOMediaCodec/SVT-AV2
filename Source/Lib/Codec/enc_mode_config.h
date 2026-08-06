@@ -64,10 +64,6 @@ bool    svt_aom_get_disallow_4x4_default(EncMode enc_mode);
 bool    svt_aom_get_disallow_4x4_rtc(EncMode enc_mode);
 bool    svt_aom_get_disallow_4x4_allintra(EncMode enc_mode);
 
-bool    svt_aom_get_disallow_8x8_default();
-bool    svt_aom_get_disallow_8x8_rtc(EncMode enc_mode, const uint16_t aligned_width, const uint16_t aligned_height);
-bool    svt_aom_get_disallow_8x8_allintra();
-
 int     get_partition_level_default(EncMode enc_mode);
 int     get_partition_level_rtc(EncMode enc_mode);
 int     get_partition_level_allintra(EncMode enc_mode);

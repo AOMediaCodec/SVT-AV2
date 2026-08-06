@@ -839,7 +839,6 @@ typedef struct ModeDecisionContext {
     CandReductionCtrls  cand_reduction_ctrls;
     PartitionCtrls         part_ctrls;
     RdoqCtrls           rdoq_ctrls;
-    uint8_t             disallow_8x8;
     uint8_t             disallow_4x4;
     uint8_t             sb_size;
     PictureBufferDesc*  recon_coeff_ptr[TX_TYPES];

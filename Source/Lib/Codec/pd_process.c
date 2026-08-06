@@ -3246,13 +3246,13 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
     pcs->av2_cm->remapped_ref_idx[6] = ref_dpb_index[ALT];
 
     //CHKN TEMP
-    pcs->av2_cm->ref_frames_info.ref_frame_distance[0] = (int64_t)pcs->picture_number - (int64_t)ref_poc_array[LAST];
-    pcs->av2_cm->ref_frames_info.ref_frame_distance[1] = (int64_t)pcs->picture_number - (int64_t)ref_poc_array[LAST2];
-    pcs->av2_cm->ref_frames_info.ref_frame_distance[2] = (int64_t)pcs->picture_number - (int64_t)ref_poc_array[LAST3];
-    pcs->av2_cm->ref_frames_info.ref_frame_distance[3] = (int64_t)pcs->picture_number - (int64_t)ref_poc_array[GOLD];
-    pcs->av2_cm->ref_frames_info.ref_frame_distance[4] = (int64_t)pcs->picture_number - (int64_t)ref_poc_array[BWD];
-    pcs->av2_cm->ref_frames_info.ref_frame_distance[5] = (int64_t)pcs->picture_number - (int64_t)ref_poc_array[ALT2];
-    pcs->av2_cm->ref_frames_info.ref_frame_distance[6] = (int64_t)pcs->picture_number - (int64_t)ref_poc_array[ALT];
+    pcs->av2_cm->ref_frames_info.ref_frame_distance[0] = (int)pcs->picture_number - (int)ref_poc_array[LAST];
+    pcs->av2_cm->ref_frames_info.ref_frame_distance[1] = (int)pcs->picture_number - (int)ref_poc_array[LAST2];
+    pcs->av2_cm->ref_frames_info.ref_frame_distance[2] = (int)pcs->picture_number - (int)ref_poc_array[LAST3];
+    pcs->av2_cm->ref_frames_info.ref_frame_distance[3] = (int)pcs->picture_number - (int)ref_poc_array[GOLD];
+    pcs->av2_cm->ref_frames_info.ref_frame_distance[4] = (int)pcs->picture_number - (int)ref_poc_array[BWD];
+    pcs->av2_cm->ref_frames_info.ref_frame_distance[5] = (int)pcs->picture_number - (int)ref_poc_array[ALT2];
+    pcs->av2_cm->ref_frames_info.ref_frame_distance[6] = (int)pcs->picture_number - (int)ref_poc_array[ALT];
     pcs->av2_cm->ref_frames_info.num_same_ref_compound = 0;
 
     pcs->av2_cm->ref_frames_info.ref_display_order_hint[0] = (int)ref_poc_array[LAST];
@@ -4666,7 +4666,7 @@ static void init_pic_settings(SequenceControlSet* scs, PictureParentControlSet* 
 
     av2_set_all_ref_frame_type(ctx, pcs, pcs->av2_ref_frame_type_arr, &pcs->av2_tot_ref_frame_types);
     pcs->av2_cm->current_frame.order_hint         = pcs->cur_order_hint;
-    pcs->av2_cm->current_frame.display_order_hint = pcs->picture_number;
+    pcs->av2_cm->current_frame.display_order_hint = (unsigned int)pcs->picture_number;
 
     pcs->av2_cm->current_frame.reference_mode = REFERENCE_MODE_SELECT;
 
