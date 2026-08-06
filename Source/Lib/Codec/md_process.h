@@ -570,6 +570,16 @@ typedef struct MrlCtrls {
     int16_t mds0_prune_th;
 } MrlCtrls;
 
+// Intra DIP search control
+typedef struct DipCtrls {
+    // 0: Intra DIP off
+    bool enabled;
+    // Maximum allowed Intra DIP modes : INTRA_DIP_MODE_CNT
+    uint8_t max_intra_dip_modes;
+    // Allow Intra DIP transpose
+    bool allow_intra_dip_transpose;
+} DipCtrls;
+
 typedef struct TxShortcutCtrls {
     // Skip TX at MDS3 if the prev MD stage gave 0 coeffs and MDS0 Distortion is less than the TH. 0 is off, lower is more aggressive
     uint32_t bypass_tx_th;
@@ -615,7 +625,7 @@ typedef struct PC_TREE {
     BLOCK_SIZE     bsize; // should be written once when struct is initialized, then never overwritten
     PARTITION_TYPE partition; // AV2 partition type chosen for this node (NONE/HORZ/VERT/SPLIT/...)
 
-    RD_INFO         rdc;
+    RD_INFO rdc;
 
     // Multi-Pass PD: rd-cost for no-split vs. best split.
     RD_INFO no_split_rdc;
@@ -683,12 +693,12 @@ typedef struct ModeDecisionContext {
 #if TEMP_NO_RECON
     SvtPicBufDescPool cand_recon_pool;
 #endif
-    ModeDecisionCandidateBuffer*  cand_bf_tx_depth_1;
-    ModeDecisionCandidateBuffer*  cand_bf_tx_depth_2;
-    MdRateEstimationContext*      md_rate_est_ctx;
-    MdRateEstimationContext*      rate_est_table;
-    struct macroblock*            av2x;
-    coeff_info                    rdoq_coef_info_buf[MAX_TX_SQUARE];
+    ModeDecisionCandidateBuffer* cand_bf_tx_depth_1;
+    ModeDecisionCandidateBuffer* cand_bf_tx_depth_2;
+    MdRateEstimationContext*     md_rate_est_ctx;
+    MdRateEstimationContext*     rate_est_table;
+    struct macroblock*           av2x;
+    coeff_info                   rdoq_coef_info_buf[MAX_TX_SQUARE];
     // Min/max SQ block size (in luma samples) allowed to be tested in MD for the current SB;
     // derived once per SB from depth-removal/disallow signals (see svt_aom_derive_md_depth_bounds).
     uint8_t min_sq_size;
@@ -697,8 +707,8 @@ typedef struct ModeDecisionContext {
     Pd0Info pd0_info[MAX_MIB_SQUARE];
     // Used to store results of MD; allocated on the fly, one node at a time (see
     // svt_aom_alloc_pc_tree_node/svt_aom_free_pc_tree), NULL when not in use.
-    PC_TREE*         pc_tree;
-    bool             copied_neigh_arrays;
+    PC_TREE*           pc_tree;
+    bool               copied_neigh_arrays;
     MV_REFERENCE_FRAME av2_ref_frame_type_arr[MODE_CTX_REF_FRAMES];
     int                av2_tot_ref_frame_types;
     NeighborArrayUnit* recon_neigh_y;
@@ -762,9 +772,9 @@ typedef struct ModeDecisionContext {
     int_mv** injected_mvs;
     // Track the reference types for each MV
     MV_REFERENCE_FRAME* injected_ref_types;
-    uint16_t          injected_mv_count;
-    uint32_t          me_block_offset;
-    uint32_t          me_cand_offset;
+    uint16_t            injected_mv_count;
+    uint32_t            me_block_offset;
+    uint32_t            me_cand_offset;
     // Pointer to a scratch buffer used by CFL & IFS
     PictureBufferDesc* scratch_prediction_ptr;
     uint8_t            tx_depth;
@@ -855,6 +865,7 @@ typedef struct ModeDecisionContext {
     uint8_t**      intrapred_buf;
     IntraCtrls     intra_ctrls;
     MrlCtrls       mrls_ctrls;
+    DipCtrls       dip_ctrls;
     MdRateEstCtrls rate_est_ctrls;
     // use coeff rate and slipt flag rate only (no MVP derivation)
     uint8_t shut_fast_rate;
@@ -964,7 +975,7 @@ typedef struct ModeDecisionContext {
     // the partition strucutre is fixed, there is no SQ/NSQ (d1) decision and no inter-depth (d2) decision.
     // When the partition structure in PD1 is fixed and EncDec is bypassed, the recon pic and QP info
     // can be written directly to final buffers instead of temporary buffers to be copied in EncDec.
-    bool fixed_partition;
+    bool            fixed_partition;
     PdPass          pd_pass;
     uint16_t        coded_area_sb;
     uint16_t        coded_area_sb_uv;

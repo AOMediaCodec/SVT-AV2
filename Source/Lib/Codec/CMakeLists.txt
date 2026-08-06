@@ -1,28 +1,36 @@
 #
 # Copyright(c) 2019 Intel Corporation
 #
-# This source code is subject to the terms of the BSD 2 Clause License and
-# the Alliance for Open Media Patent License 1.0. If the BSD 2 Clause License
-# was not distributed with this source code in the LICENSE file, you can
-# obtain it at https://www.aomedia.org/license/software-license. If the Alliance for Open
+# This source code is subject to the terms of the BSD 2 Clause License and the
+# Alliance for Open Media Patent License 1.0. If the BSD 2 Clause License was
+# not distributed with this source code in the LICENSE file, you can obtain it
+# at https://www.aomedia.org/license/software-license. If the Alliance for Open
 # Media Patent License 1.0 was not distributed with this source code in the
-# PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
+# PATENTS file, you can obtain it at
+# https://www.aomedia.org/license/patent-license.
 #
 
 # Codec Directory CMakeLists.txt
 
 if(EXCLUDE_HASH)
     set(PACKAGE_VERSION_STRING ${PROJECT_VERSION}${VERSION_TAG})
-    configure_file(${CMAKE_CURRENT_SOURCE_DIR}/svt_av2_version.h.in svt_av2_version.h @ONLY)
+  configure_file(${CMAKE_CURRENT_SOURCE_DIR}/svt_av2_version.h.in
+                 svt_av2_version.h @ONLY)
     add_custom_target(VersionHeaderGen)
 else()
-    add_custom_target(VersionHeaderGen
+  add_custom_target(
+    VersionHeaderGen
         ${CMAKE_COMMAND}
-            -D INPUT_FILE=${CMAKE_CURRENT_SOURCE_DIR}/svt_av2_version.h.in
-            -D OUTPUT_FILE=svt_av2_version.h
-            -D GIT_ROOT_DIR=${PROJECT_SOURCE_DIR}
-            -D PACKAGE_VERSION_STRING=${PROJECT_VERSION}${VERSION_TAG}
-            -P ${CMAKE_CURRENT_SOURCE_DIR}/ConfigureGitVersion.cmake
+    -D
+    INPUT_FILE=${CMAKE_CURRENT_SOURCE_DIR}/svt_av2_version.h.in
+    -D
+    OUTPUT_FILE=svt_av2_version.h
+    -D
+    GIT_ROOT_DIR=${PROJECT_SOURCE_DIR}
+    -D
+    PACKAGE_VERSION_STRING=${PROJECT_VERSION}${VERSION_TAG}
+    -P
+    ${CMAKE_CURRENT_SOURCE_DIR}/ConfigureGitVersion.cmake
         BYPRODUCTS svt_av2_version.h
         COMMENT "Generating version header"
         VERBATIM)
@@ -32,8 +40,9 @@ endif()
 set(AVM_COMPAT_DIR ${PROJECT_SOURCE_DIR}/Source/Lib/Codec/avm_compat)
 
 if(NOT COMPILE_C_ONLY AND HAVE_X86_PLATFORM)
-# Include Encoder Subdirectories
-include_directories(${PROJECT_SOURCE_DIR}/Source/API/
+  # Include Encoder Subdirectories
+  include_directories(
+    ${PROJECT_SOURCE_DIR}/Source/API/
     ${PROJECT_SOURCE_DIR}/Source/Lib/Globals/
     ${PROJECT_SOURCE_DIR}/Source/Lib/Codec/
     ${PROJECT_SOURCE_DIR}/Source/Lib/C_DEFAULT/
@@ -46,7 +55,8 @@ include_directories(${PROJECT_SOURCE_DIR}/Source/API/
     ${AVM_COMPAT_DIR}
     ${AVM_COMPAT_DIR}/avm_dsp)
 elseif(NOT COMPILE_C_ONLY AND HAVE_ARM_PLATFORM)
-include_directories(${PROJECT_SOURCE_DIR}/Source/API/
+  include_directories(
+    ${PROJECT_SOURCE_DIR}/Source/API/
     ${PROJECT_SOURCE_DIR}/Source/Lib/Globals/
     ${PROJECT_SOURCE_DIR}/Source/Lib/Codec/
     ${PROJECT_SOURCE_DIR}/Source/Lib/C_DEFAULT/
@@ -58,16 +68,17 @@ include_directories(${PROJECT_SOURCE_DIR}/Source/API/
     ${PROJECT_SOURCE_DIR}/third_party/fastfeat/
     ${AVM_COMPAT_DIR}
     ${AVM_COMPAT_DIR}/avm_dsp)
-else ()
-# Include Encoder Subdirectories
-include_directories(${PROJECT_SOURCE_DIR}/Source/API/
+else()
+  # Include Encoder Subdirectories
+  include_directories(
+    ${PROJECT_SOURCE_DIR}/Source/API/
     ${PROJECT_SOURCE_DIR}/Source/Lib/Globals/
     ${PROJECT_SOURCE_DIR}/Source/Lib/Codec/
     ${PROJECT_SOURCE_DIR}/Source/Lib/C_DEFAULT/
     ${PROJECT_SOURCE_DIR}/third_party/fastfeat/
     ${AVM_COMPAT_DIR}
     ${AVM_COMPAT_DIR}/avm_dsp)
-endif ()
+endif()
 
 set(all_files
         adaptive_mv_pred.c
@@ -294,8 +305,7 @@ set(all_files
         vector.c
         vector.h
         warped_motion.c
-        warped_motion.h
-        )
+    warped_motion.h)
 
 # AVM bit-writing layer (avm_compat) — ported from avm-a with zero modifications
 set(avm_compat_files
@@ -452,6 +462,9 @@ set(avm_compat_files
         avm_compat/av2/encoder/motion_search_facade.h
         avm_compat/av2/encoder/motion_search_facade.c
         avm_compat/av2/common/intra_dip.h
+    avm_compat/av2/common/intra_dip.c
+    avm_compat/av2/common/intra_matrix.h
+    avm_compat/av2/common/intra_matrix.c
         avm_compat/av2/encoder/pickcdef.h
         avm_compat/av2/encoder/pickcdef.c
         avm_compat/av2/encoder/pickccso.h
@@ -469,7 +482,6 @@ set(avm_compat_files
         avm_compat/avm_dsp/psnr.c
         avm_compat/avm_scale/yv12extend.c
         avm_compat/av2/encoder/picklpf.h
-        avm_compat/av2/encoder/picklpf.c
-        )
+    avm_compat/av2/encoder/picklpf.c)
 
 add_library(CODEC OBJECT ${all_files} ${avm_compat_files})

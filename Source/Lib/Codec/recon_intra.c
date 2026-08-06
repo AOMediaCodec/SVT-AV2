@@ -26,6 +26,7 @@
 #include "avm_compat/av2/common/cfl.h"
 
 #include "recon_intra.h"
+#include "avm_compat/av2/common/intra_dip.h"
 
 /* clang-format off */
 
@@ -1347,13 +1348,13 @@ void av2_build_intra_predictors_high(
   }
 
   if (use_intra_dip) {
-//    av2_highbd_intra_dip_predictor(mbmi->intra_dip_mode, dst, dst_stride,
-//                                   above_row_1st, left_col_1st, tx_size, xd->bd
-//#if CONFIG_DIP_EXT_PRUNING
-//                                   ,
-//                                   mbmi->intra_dip_features
-//#endif  // CONFIG_DIP_EXT_PRUNING
-//    );
+    av2_highbd_intra_dip_predictor(mbmi->intra_dip_mode, dst, dst_stride,
+                                   above_row_1st, left_col_1st, tx_size, xd->bd
+#if CONFIG_DIP_EXT_PRUNING
+                                   ,
+                                   mbmi->intra_dip_features
+#endif  // CONFIG_DIP_EXT_PRUNING
+    );
     return;
   }
 
@@ -1536,7 +1537,7 @@ void av2_build_intra_predictors_high_default(
 #endif
 
   const int is_dr_mode = av2_is_directional_mode(mode);
-  const int use_intra_dip = 0;  // mbmi->use_intra_dip && plane == PLANE_TYPE_Y;
+  const int use_intra_dip = mbmi->use_intra_dip && plane == PLANE_TYPE_Y;
   int base = 128 << (xd->bd - 8);
   assert(!mrl_index);
 
@@ -1663,14 +1664,13 @@ void av2_build_intra_predictors_high_default(
   }
 
   if (use_intra_dip) {
-    //     av2_highbd_intra_dip_predictor(mbmi->intra_dip_mode, dst, dst_stride,
-    //                                    above_row_1st, left_col_1st, tx_size,
-    //                                    xd->bd
-    // #if CONFIG_DIP_EXT_PRUNING
-    //                                    ,
-    //                                    mbmi->intra_dip_features
-    // #endif  // CONFIG_DIP_EXT_PRUNING
-    //     );
+    av2_highbd_intra_dip_predictor(mbmi->intra_dip_mode, dst, dst_stride, above_row_1st, left_col_1st, tx_size,
+                                   xd->bd
+#if CONFIG_DIP_EXT_PRUNING
+                                   ,
+                                   mbmi->intra_dip_features
+#endif // CONFIG_DIP_EXT_PRUNING
+    );
     return;
   }
 
@@ -1856,7 +1856,7 @@ void av2_predict_intra_block(const AV2_COMMON *cm, const MACROBLOCKD *xd,
   const bool is_ibp_allowed_blk_sz = tx_size != TX_4X4;
   const int apply_ibp = cm->seq_params.enable_ibp && is_ibp_allowed_blk_sz;
   const int is_dr_mode = av2_is_directional_mode(mode);
-  const int use_intra_dip = 0;  // mbmi->use_intra_dip && plane == PLANE_TYPE_Y;
+  const int use_intra_dip = mbmi->use_intra_dip && plane == PLANE_TYPE_Y;
   int need_top_right =
       !use_intra_dip ? extend_modes[mode] & NEED_ABOVERIGHT : 1;
   int need_bottom_left =

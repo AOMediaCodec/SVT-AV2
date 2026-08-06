@@ -258,11 +258,11 @@ typedef struct PictureControlSet {
     uint16_t*    lr_shadow_src[3];
 
     TipDirectOutputRD tip_direct_output_rd;
-    uint32_t     tot_seg_searched_rest;
-    Handle       rest_search_mutex;
-    uint16_t     rest_segments_total_count;
-    uint8_t      rest_segments_column_count;
-    uint8_t      rest_segments_row_count;
+    uint32_t          tot_seg_searched_rest;
+    Handle            rest_search_mutex;
+    uint16_t          rest_segments_total_count;
+    uint8_t           rest_segments_column_count;
+    uint8_t           rest_segments_row_count;
     // flag to indicate whether the frame is extended for restoration search
     bool rest_extend_flag[3];
 
@@ -344,6 +344,7 @@ typedef struct PictureControlSet {
     uint8_t wm_level; // warped motion level
     uint8_t cwp_level; // compound weighted prediction level
     uint8_t mrls_level; // Multi-line reference intra prediction level
+    uint8_t dip_level; // Intra DIP level
     uint8_t jmvd_level; // joint MVD coding level
     uint8_t amvd_level; // adaptive MVD resolution level
     uint8_t txt_level;
