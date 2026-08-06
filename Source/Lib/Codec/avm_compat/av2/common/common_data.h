@@ -387,33 +387,33 @@ static const BLOCK_SIZE
    }
    return PARTITION_INVALID;
  }
-// /* clang-format off */
-// static const TX_SIZE max_txsize_lookup[BLOCK_SIZES_ALL] = {
-//   //                   4X4
-//                        TX_4X4,
-//   // 4X8,    8X4,      8X8
-//   TX_4X4,    TX_4X4,   TX_8X8,
-//   // 8X16,   16X8,     16X16
-//   TX_8X8,    TX_8X8,   TX_16X16,
-//   // 16X32,  32X16,    32X32
-//   TX_16X16,  TX_16X16, TX_32X32,
-//   // 32X64,  64X32,
-//   TX_32X32,  TX_32X32,
-//   // 64X64
-//   TX_64X64,
-//   // 64x128, 128x64,   128x128
-//   TX_64X64,  TX_64X64, TX_64X64,
-//   // 128X256,256X128,  256X256
-//   TX_64X64,  TX_64X64, TX_64X64,
-//   // 4x16,   16x4,     8x32
-//   TX_4X4,    TX_4X4,   TX_8X8,
-//   // 32x8,   16x64,    64x16
-//   TX_8X8,    TX_16X16, TX_16X16,
-//   // 4x32,   32x4,     8x64
-//   TX_4X4,    TX_4X4,   TX_8X8,
-//   // 64x8,
-//   TX_8X8,
-// };
+ /* clang-format off */
+ static const TX_SIZE max_txsize_lookup[BLOCK_SIZES_ALL] = {
+   //                   4X4
+                        TX_4X4,
+   // 4X8,    8X4,      8X8
+   TX_4X4,    TX_4X4,   TX_8X8,
+   // 8X16,   16X8,     16X16
+   TX_8X8,    TX_8X8,   TX_16X16,
+   // 16X32,  32X16,    32X32
+   TX_16X16,  TX_16X16, TX_32X32,
+   // 32X64,  64X32,
+   TX_32X32,  TX_32X32,
+   // 64X64
+   TX_64X64,
+   // 64x128, 128x64,   128x128
+   TX_64X64,  TX_64X64, TX_64X64,
+   // 128X256,256X128,  256X256
+   TX_64X64,  TX_64X64, TX_64X64,
+   // 4x16,   16x4,     8x32
+   TX_4X4,    TX_4X4,   TX_8X8,
+   // 32x8,   16x64,    64x16
+   TX_8X8,    TX_16X16, TX_16X16,
+   // 4x32,   32x4,     8x64
+   TX_4X4,    TX_4X4,   TX_8X8,
+   // 64x8,
+   TX_8X8,
+ };
  static const TX_SIZE max_txsize_rect_lookup[BLOCK_SIZES_ALL] = {
        // 4X4
        TX_4X4,
@@ -442,34 +442,34 @@ static const BLOCK_SIZE
        // 8x64,   64x8
        TX_8X64,   TX_64X8,
  };
-// static const TX_SIZE lossless_max_txsize_lookup[BLOCK_SIZES_ALL] = {
-//       // 4X4
-//       TX_4X4,
-//       // 4X8,    8X4,      8X8
-//       TX_4X8,    TX_8X4,   TX_8X8,
-//       // 8X16,   16X8,     16X16
-//       TX_8X16,   TX_16X8,  TX_16X16,
-//       // 16X32,  32X16,    32X32
-//       TX_16X32,  TX_32X16, TX_32X32,
-//       // 32X64,  64X32,
-//       TX_32X32,  TX_32X32,
-//       // 64X64
-//       TX_32X32,
-//       // 64x128, 128x64,   128x128
-//       TX_32X32,  TX_32X32, TX_32X32,
-//       // 128X256,256X128,  256X256
-//       TX_32X32,  TX_32X32, TX_32X32,
-//       // 4x16,   16x4,
-//       TX_4X16,   TX_16X4,
-//       // 8x32,   32x8
-//       TX_8X32,   TX_32X8,
-//       // 16x64,  64x16
-//       TX_16X32,  TX_32X16,
-//       // 4x32,   32x4,
-//       TX_4X32,   TX_32X4,
-//       // 8x64,   64x8
-//       TX_8X32,   TX_32X8,
-// };
+ static const TX_SIZE lossless_max_txsize_lookup[BLOCK_SIZES_ALL] = {
+       // 4X4
+       TX_4X4,
+       // 4X8,    8X4,      8X8
+       TX_4X8,    TX_8X4,   TX_8X8,
+       // 8X16,   16X8,     16X16
+       TX_8X16,   TX_16X8,  TX_16X16,
+       // 16X32,  32X16,    32X32
+       TX_16X32,  TX_32X16, TX_32X32,
+       // 32X64,  64X32,
+       TX_32X32,  TX_32X32,
+       // 64X64
+       TX_32X32,
+       // 64x128, 128x64,   128x128
+       TX_32X32,  TX_32X32, TX_32X32,
+       // 128X256,256X128,  256X256
+       TX_32X32,  TX_32X32, TX_32X32,
+       // 4x16,   16x4,
+       TX_4X16,   TX_16X4,
+       // 8x32,   32x8
+       TX_8X32,   TX_32X8,
+       // 16x64,  64x16
+       TX_16X32,  TX_32X16,
+       // 4x32,   32x4,
+       TX_4X32,   TX_32X4,
+       // 8x64,   64x8
+       TX_8X32,   TX_32X8,
+ };
 // static const TX_TYPE_1D vtx_tab[TX_TYPES] = {
 //   DCT_1D,      ADST_1D, DCT_1D,      ADST_1D,
 //   FLIPADST_1D, DCT_1D,  FLIPADST_1D, ADST_1D, FLIPADST_1D, IDTX_1D,
@@ -677,11 +677,11 @@ static const TX_SIZE txsize_sqr_up_map[TX_SIZES_ALL] = {
    3,  // TX_64X4
  };
  /* clang-format off */
-// static const TX_SIZE tx_mode_to_biggest_tx_size[TX_MODES] = {
-//   TX_4X4,    // ONLY_4X4
-//   TX_64X64,  // TX_MODE_LARGEST
-//   TX_64X64,  // TX_MODE_SELECT
-// };
+ static const TX_SIZE tx_mode_to_biggest_tx_size[TX_MODES] = {
+   TX_4X4,    // ONLY_4X4
+   TX_64X64,  // TX_MODE_LARGEST
+   TX_64X64,  // TX_MODE_SELECT
+ };
  // The Subsampled_Size table in the spec (Section 5.11.38. Get plane residual
  // size function).
  static const BLOCK_SIZE ss_size_lookup[BLOCK_SIZES_ALL][2][2] = {

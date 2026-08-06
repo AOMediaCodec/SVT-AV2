@@ -40,9 +40,9 @@ typedef struct Position {
 // origin is block - separate tables for INTRA (idx 0) and INTER (idx 1) needed b/c of tx depth 2
 extern const Position tx_org[SV1_BLOCK_SIZES_ALL][2 /*is_inter*/][MAX_VARTX_DEPTH + 1][MAX_TXB_COUNT];
 
-static INLINE int is_rect_tx(TxSize tx_size) {
-    return tx_size >= SV1_TX_SIZES;
-}
+//static INLINE int is_rect_tx(TxSize tx_size) {
+//    return tx_size >= SV1_TX_SIZES;
+//}
 
 static INLINE int SV1_is_rect_tx_allowed_bsize(BlockSize bsize) {
     static const char lut[SV1_BLOCK_SIZES_ALL] = {

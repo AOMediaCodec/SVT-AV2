@@ -136,10 +136,10 @@ static AVM_INLINE int get_visible_dimensions(const MACROBLOCKD *xd, int plane,
   return (valid_cols < cols || valid_rows < rows);
 }
 //
-// static AVM_INLINE int bsize_to_num_blk(BLOCK_SIZE bsize) {
-//   int num_blk = 1 << (num_pels_log2_lookup[bsize] - 2 * MI_SIZE_LOG2);
-//   return num_blk;
-// }
+static AVM_INLINE int bsize_to_num_blk(BLOCK_SIZE bsize) {
+  int num_blk = 1 << (num_pels_log2_lookup[bsize] - 2 * MI_SIZE_LOG2);
+  return num_blk;
+}
 //
 // static INLINE int check_txfm_eval(MACROBLOCK *const x, BLOCK_SIZE bsize,
 //                                   int64_t best_skip_rd, int64_t skip_rd,

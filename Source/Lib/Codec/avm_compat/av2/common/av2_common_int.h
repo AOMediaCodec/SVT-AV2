@@ -5329,111 +5329,111 @@ static INLINE int get_split4_partition(TX_PARTITION_TYPE partition) {
 Gets tx type group table if TX partition supports both vertical and horizontal
 partitions.
 */
-// static INLINE int get_vert_and_horz_group(BLOCK_SIZE bsize) {
-//   const int ctx_tx = size_to_tx_type_group_vert_and_horz_lookup[bsize];
-//   return ctx_tx;
-// }
+ static INLINE int get_vert_and_horz_group(BLOCK_SIZE bsize) {
+   const int ctx_tx = size_to_tx_type_group_vert_and_horz_lookup[bsize];
+   return ctx_tx;
+ }
 
 /*
 Gets tx type group table if TX partition supports exactly one of vertical or
 horizontal partitions.
 */
-// static INLINE int get_vert_or_horz_group(BLOCK_SIZE bsize) {
-//   const int ctx_tx = size_to_tx_type_group_vert_or_horz_lookup[bsize];
-//   return ctx_tx;
-// }
+ static INLINE int get_vert_or_horz_group(BLOCK_SIZE bsize) {
+   const int ctx_tx = size_to_tx_type_group_vert_or_horz_lookup[bsize];
+   return ctx_tx;
+ }
 
-// static INLINE bool coding_block_disallows_tx_partitioning(BLOCK_SIZE bsize) {
-//   if (bsize >= BLOCK_64X128 && bsize <= BLOCK_256X256) return true;
-//   return false;
-// }
+ static INLINE bool coding_block_disallows_tx_partitioning(BLOCK_SIZE bsize) {
+   if (bsize >= BLOCK_64X128 && bsize <= BLOCK_256X256) return true;
+   return false;
+ }
 
-// static INLINE int allow_tx_horz_split(BLOCK_SIZE bsize, TX_SIZE max_tx_size) {
-//   if (coding_block_disallows_tx_partitioning(bsize)) return false;
+ static INLINE int allow_tx_horz_split(BLOCK_SIZE bsize, TX_SIZE max_tx_size) {
+   if (coding_block_disallows_tx_partitioning(bsize)) return false;
 
-//   const int sub_txw = tx_size_wide[max_tx_size];
-//   const int sub_txh = tx_size_high[max_tx_size] >> 1;
-//   const TX_SIZE sub_tx_size = get_tx_size(sub_txw, sub_txh);
-//   return sub_tx_size != TX_INVALID;
-// }
+   const int sub_txw = tx_size_wide[max_tx_size];
+   const int sub_txh = tx_size_high[max_tx_size] >> 1;
+   const TX_SIZE sub_tx_size = get_tx_size(sub_txw, sub_txh);
+   return sub_tx_size != TX_INVALID;
+ }
 
-// static INLINE int allow_tx_vert_split(BLOCK_SIZE bsize, TX_SIZE max_tx_size) {
-//   if (coding_block_disallows_tx_partitioning(bsize)) return false;
+ static INLINE int allow_tx_vert_split(BLOCK_SIZE bsize, TX_SIZE max_tx_size) {
+   if (coding_block_disallows_tx_partitioning(bsize)) return false;
 
-//   const int sub_txw = tx_size_wide[max_tx_size] >> 1;
-//   const int sub_txh = tx_size_high[max_tx_size];
-//   const TX_SIZE sub_tx_size = get_tx_size(sub_txw, sub_txh);
-//   return sub_tx_size != TX_INVALID;
-// }
+   const int sub_txw = tx_size_wide[max_tx_size] >> 1;
+   const int sub_txh = tx_size_high[max_tx_size];
+   const TX_SIZE sub_tx_size = get_tx_size(sub_txw, sub_txh);
+   return sub_tx_size != TX_INVALID;
+ }
 
-// static INLINE int allow_tx_horz4_split(BLOCK_SIZE bsize, TX_SIZE max_tx_size) {
-//   if (coding_block_disallows_tx_partitioning(bsize)) return false;
+ static INLINE int allow_tx_horz4_split(BLOCK_SIZE bsize, TX_SIZE max_tx_size) {
+   if (coding_block_disallows_tx_partitioning(bsize)) return false;
 
-//   const int sub_txw = tx_size_wide[max_tx_size];
-//   const int sub_txh = tx_size_high[max_tx_size] >> 2;
-//   const TX_SIZE sub_tx_size = get_tx_size(sub_txw, sub_txh);
-//   return sub_tx_size != TX_INVALID;
-// }
+   const int sub_txw = tx_size_wide[max_tx_size];
+   const int sub_txh = tx_size_high[max_tx_size] >> 2;
+   const TX_SIZE sub_tx_size = get_tx_size(sub_txw, sub_txh);
+   return sub_tx_size != TX_INVALID;
+ }
 
-// static INLINE int allow_tx_vert4_split(BLOCK_SIZE bsize, TX_SIZE max_tx_size) {
-//   if (coding_block_disallows_tx_partitioning(bsize)) return false;
+ static INLINE int allow_tx_vert4_split(BLOCK_SIZE bsize, TX_SIZE max_tx_size) {
+   if (coding_block_disallows_tx_partitioning(bsize)) return false;
 
-//   const int sub_txw = tx_size_wide[max_tx_size] >> 2;
-//   const int sub_txh = tx_size_high[max_tx_size];
-//   const TX_SIZE sub_tx_size = get_tx_size(sub_txw, sub_txh);
-//   return sub_tx_size != TX_INVALID;
-// }
+   const int sub_txw = tx_size_wide[max_tx_size] >> 2;
+   const int sub_txh = tx_size_high[max_tx_size];
+   const TX_SIZE sub_tx_size = get_tx_size(sub_txw, sub_txh);
+   return sub_tx_size != TX_INVALID;
+ }
 
-// static INLINE int allow_tx_horzM_split(BLOCK_SIZE bsize, TX_SIZE max_tx_size) {
-//   if (coding_block_disallows_tx_partitioning(bsize)) return false;
+ static INLINE int allow_tx_horzM_split(BLOCK_SIZE bsize, TX_SIZE max_tx_size) {
+   if (coding_block_disallows_tx_partitioning(bsize)) return false;
 
-//   const int sub_txw = tx_size_wide[max_tx_size] >> 1;
-//   const int sub_txh = tx_size_high[max_tx_size] >> 2;
-//   const TX_SIZE sub_tx_size = get_tx_size(sub_txw, sub_txh);
+   const int sub_txw = tx_size_wide[max_tx_size] >> 1;
+   const int sub_txh = tx_size_high[max_tx_size] >> 2;
+   const TX_SIZE sub_tx_size = get_tx_size(sub_txw, sub_txh);
 
-//   const int sub_txw_m = tx_size_wide[max_tx_size];
-//   const int sub_txh_m = tx_size_high[max_tx_size] >> 1;
-//   const TX_SIZE sub_tx_size_m = get_tx_size(sub_txw_m, sub_txh_m);
+   const int sub_txw_m = tx_size_wide[max_tx_size];
+   const int sub_txh_m = tx_size_high[max_tx_size] >> 1;
+   const TX_SIZE sub_tx_size_m = get_tx_size(sub_txw_m, sub_txh_m);
 
-//   return sub_tx_size != TX_INVALID && sub_tx_size_m != TX_INVALID;
-// }
+   return sub_tx_size != TX_INVALID && sub_tx_size_m != TX_INVALID;
+ }
 
-// static INLINE int allow_tx_vertM_split(BLOCK_SIZE bsize, TX_SIZE max_tx_size) {
-//   if (coding_block_disallows_tx_partitioning(bsize)) return false;
+ static INLINE int allow_tx_vertM_split(BLOCK_SIZE bsize, TX_SIZE max_tx_size) {
+   if (coding_block_disallows_tx_partitioning(bsize)) return false;
 
-//   const int sub_txw = tx_size_wide[max_tx_size] >> 2;
-//   const int sub_txh = tx_size_high[max_tx_size] >> 1;
-//   const TX_SIZE sub_tx_size = get_tx_size(sub_txw, sub_txh);
+   const int sub_txw = tx_size_wide[max_tx_size] >> 2;
+   const int sub_txh = tx_size_high[max_tx_size] >> 1;
+   const TX_SIZE sub_tx_size = get_tx_size(sub_txw, sub_txh);
 
-//   const int sub_txw_m = tx_size_wide[max_tx_size] >> 1;
-//   const int sub_txh_m = tx_size_high[max_tx_size];
-//   const TX_SIZE sub_tx_size_m = get_tx_size(sub_txw_m, sub_txh_m);
+   const int sub_txw_m = tx_size_wide[max_tx_size] >> 1;
+   const int sub_txh_m = tx_size_high[max_tx_size];
+   const TX_SIZE sub_tx_size_m = get_tx_size(sub_txw_m, sub_txh_m);
 
-//   return sub_tx_size != TX_INVALID && sub_tx_size_m != TX_INVALID;
-// }
+   return sub_tx_size != TX_INVALID && sub_tx_size_m != TX_INVALID;
+ }
 
-// static INLINE int use_tx_partition(TX_PARTITION_TYPE partition,
-//                                    BLOCK_SIZE bsize, TX_SIZE max_tx_size) {
-//   const int allow_horz = allow_tx_horz_split(bsize, max_tx_size);
-//   const int allow_vert = allow_tx_vert_split(bsize, max_tx_size);
-//   const int allow_horz4 = allow_tx_horz4_split(bsize, max_tx_size);
-//   const int allow_vert4 = allow_tx_vert4_split(bsize, max_tx_size);
-//   const int allow_horzM = allow_tx_horzM_split(bsize, max_tx_size);
-//   const int allow_vertM = allow_tx_vertM_split(bsize, max_tx_size);
-//   switch (partition) {
-//     case TX_PARTITION_NONE: return 1;
-//     case TX_PARTITION_SPLIT: return (allow_horz && allow_vert);
-//     case TX_PARTITION_HORZ: return allow_horz;
-//     case TX_PARTITION_VERT: return allow_vert;
-//     case TX_PARTITION_HORZ4: return allow_horz4;
-//     case TX_PARTITION_VERT4: return allow_vert4;
-//     case TX_PARTITION_HORZ5: return allow_horzM;
-//     case TX_PARTITION_VERT5: return allow_vertM;
-//     default: assert(0);
-//   }
-//   assert(0);
-//   return 0;
-// }
+ static INLINE int use_tx_partition(TX_PARTITION_TYPE partition,
+                                    BLOCK_SIZE bsize, TX_SIZE max_tx_size) {
+   const int allow_horz = allow_tx_horz_split(bsize, max_tx_size);
+   const int allow_vert = allow_tx_vert_split(bsize, max_tx_size);
+   const int allow_horz4 = allow_tx_horz4_split(bsize, max_tx_size);
+   const int allow_vert4 = allow_tx_vert4_split(bsize, max_tx_size);
+   const int allow_horzM = allow_tx_horzM_split(bsize, max_tx_size);
+   const int allow_vertM = allow_tx_vertM_split(bsize, max_tx_size);
+   switch (partition) {
+     case TX_PARTITION_NONE: return 1;
+     case TX_PARTITION_SPLIT: return (allow_horz && allow_vert);
+     case TX_PARTITION_HORZ: return allow_horz;
+     case TX_PARTITION_VERT: return allow_vert;
+     case TX_PARTITION_HORZ4: return allow_horz4;
+     case TX_PARTITION_VERT4: return allow_vert4;
+     case TX_PARTITION_HORZ5: return allow_horzM;
+     case TX_PARTITION_VERT5: return allow_vertM;
+     default: assert(0);
+   }
+   assert(0);
+   return 0;
+ }
 
 // // Compute the next partition in the direction of the sb_type stored in the mi
 // // array, starting with bsize.
