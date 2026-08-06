@@ -5285,6 +5285,8 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         ctrls->parent_depth_split_cost_th  = 50;
         ctrls->parent_depth_early_exit_th  = 0;
         ctrls->H_vs_V_split_rate_th        = 0;
+        ctrls->ext_part_rate_th            = 0;
+        ctrls->prune_ext_part_none         = 0;
         break;
     case 1:
         ctrls->use_sq_only                 = 0;
@@ -5296,6 +5298,8 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         ctrls->parent_depth_split_cost_th  = 50;
         ctrls->parent_depth_early_exit_th  = 0;
         ctrls->H_vs_V_split_rate_th        = 0;
+        ctrls->ext_part_rate_th            = 0;
+        ctrls->prune_ext_part_none         = 0;
         break;
     case 2:
         ctrls->use_sq_only                 = 0;
@@ -5307,10 +5311,12 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         ctrls->parent_depth_split_cost_th  = 50;
         ctrls->parent_depth_early_exit_th  = 0;
         ctrls->H_vs_V_split_rate_th        = 20;
+        ctrls->ext_part_rate_th            = 0;
+        ctrls->prune_ext_part_none         = 0;
         break;
     case 3:
         ctrls->use_sq_only                 = 0;
-        ctrls->enable_3way_parts           = 0;
+        ctrls->enable_3way_parts           = 1;
         ctrls->enable_4way_parts           = 0;
         ctrls->min_size                    = 8;
         ctrls->current_depth_split_cost_th = 50;
@@ -5318,6 +5324,8 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         ctrls->parent_depth_split_cost_th  = 50;
         ctrls->parent_depth_early_exit_th  = 0;
         ctrls->H_vs_V_split_rate_th        = 75;
+        ctrls->ext_part_rate_th            = 30;
+        ctrls->prune_ext_part_none         = 1;
         break;
     default:
         assert(0);
@@ -5329,6 +5337,11 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
     // being properly tested
     if (ctrls->use_sq_only) {
         ctrls->H_vs_V_split_rate_th = 0;
+    }
+    // 3-way shapes are not tested when they are disabled, so the prune is moot
+    if (!ctrls->enable_3way_parts) {
+        ctrls->ext_part_rate_th    = 0;
+        ctrls->prune_ext_part_none = 0;
     }
 }
 
