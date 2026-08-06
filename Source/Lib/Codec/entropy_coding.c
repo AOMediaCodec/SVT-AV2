@@ -37,6 +37,7 @@
 #include "avm_compat/av2/common/cfl.h"
 #include "avm_compat/avm_dsp/bitwriter_buffer.h"
 #include "recon_intra.h"
+#include "avm_compat/av2/common/intra_dip.h"
 #include "avm_compat/av2/encoder/encodetxb.h"
 #include "avm_compat/av2/encoder/encodemv.h"
 #include "avm_compat/av2/encoder/palette.h"
@@ -1802,27 +1803,24 @@ static AVM_INLINE void write_ref_frames(const AV2_COMMON* cm, const MACROBLOCKD*
     }
 }
 
-// static AVM_INLINE void write_intra_dip_mode_info(const AV2_COMMON *cm,
-//                                                  const MACROBLOCKD *xd,
-//                                                  const MB_MODE_INFO *const mbmi,
-//                                                  avm_writer *w) {
-//   if (av2_intra_dip_allowed(cm, mbmi) && xd->tree_type != CHROMA_PART) {
-//     BLOCK_SIZE bsize = mbmi->sb_type[xd->tree_type == CHROMA_PART];
-//     int ctx = get_intra_dip_ctx(xd->neighbors[0], xd->neighbors[1], bsize);
-//     avm_cdf_prob *cdf = xd->tile_ctx->intra_dip_cdf[ctx];
-//     avm_write_symbol(w, mbmi->use_intra_dip, cdf, 2);
-//     if (mbmi->use_intra_dip) {
-//       // Write transpose bit + mode
-//       int n_modes = av2_intra_dip_modes(bsize);
-//       int has_transpose = av2_intra_dip_has_transpose(bsize);
-//       if (has_transpose) {
-//         avm_write_literal(w, (mbmi->intra_dip_mode >> 4) & 1, 1);
-//       }
-//       avm_cdf_prob *mode_cdf = xd->tile_ctx->intra_dip_mode_n6_cdf;
-//       avm_write_symbol(w, mbmi->intra_dip_mode & 15, mode_cdf, n_modes);
-//     }
-//   }
-// }
+static AVM_INLINE void write_intra_dip_mode_info(const AV2_COMMON* cm, const MACROBLOCKD* xd,
+                                                 const MB_MODE_INFO* const mbmi, avm_writer* w) {
+    if (av2_intra_dip_allowed(cm, mbmi) && xd->tree_type != CHROMA_PART) {
+        BLOCK_SIZE    bsize = mbmi->sb_type[xd->tree_type == CHROMA_PART];
+        int           ctx   = get_intra_dip_ctx(xd->neighbors[0], xd->neighbors[1], bsize);
+        avm_cdf_prob* cdf   = xd->tile_ctx->intra_dip_cdf[ctx];
+        avm_write_symbol(w, mbmi->use_intra_dip, cdf, 2);
+        if (mbmi->use_intra_dip) {
+            int n_modes       = av2_intra_dip_modes(bsize);
+            int has_transpose = av2_intra_dip_has_transpose(bsize);
+            if (has_transpose) {
+                avm_write_literal(w, (mbmi->intra_dip_mode >> 4) & 1, 1);
+            }
+            avm_cdf_prob* mode_cdf = xd->tile_ctx->intra_dip_mode_n6_cdf;
+            avm_write_symbol(w, mbmi->intra_dip_mode & 15, mode_cdf, n_modes);
+        }
+    }
+}
 
 static AVM_INLINE void write_mb_interp_filter(AV2_COMMON* const cm, const MACROBLOCKD* xd, avm_writer* w) {
     const MB_MODE_INFO* const mbmi   = xd->mi[0];
@@ -2125,7 +2123,7 @@ void av2_write_sec_tx_type(const AV2_COMMON* const cm, const MACROBLOCKD* xd, TX
 
 static AVM_INLINE void write_mrl_index(FRAME_CONTEXT* ec_ctx, const MB_MODE_INFO* neighbor0,
                                        const MB_MODE_INFO* neighbor1, uint8_t mrl_index, avm_writer* w) {
-    int           ctx     = get_mrl_index_ctx(neighbor0, neighbor1);
+    int ctx = get_mrl_index_ctx(neighbor0, neighbor1);
 #if CDF_MD_EC_DBG
     cdf_dbg_check(CDF_DBG_MRL, ctx, ec_ctx->mrl_index_cdf[ctx], MRL_LINE_NUMBER, mrl_index, -1, -1);
 #endif
@@ -2135,7 +2133,7 @@ static AVM_INLINE void write_mrl_index(FRAME_CONTEXT* ec_ctx, const MB_MODE_INFO
 
 static AVM_INLINE void write_multi_line_mrl(FRAME_CONTEXT* ec_ctx, const MB_MODE_INFO* neighbor0,
                                             const MB_MODE_INFO* neighbor1, bool multi_line_mrl, avm_writer* w) {
-    int           multi_line_mrl_ctx = get_multi_line_mrl_index_ctx(neighbor0, neighbor1);
+    int multi_line_mrl_ctx = get_multi_line_mrl_index_ctx(neighbor0, neighbor1);
 #if CDF_MD_EC_DBG
     cdf_dbg_check(CDF_DBG_MULTI_LINE_MRL,
                   multi_line_mrl_ctx,
@@ -2452,7 +2450,7 @@ static AVM_INLINE void write_intra_prediction_modes(const AV2_COMMON* const cm, 
     FRAME_CONTEXT*            ec_ctx = xd->tile_ctx;
     const MB_MODE_INFO* const mbmi   = xd->mi[0];
     const PREDICTION_MODE     mode   = mbmi->mode;
-    const BLOCK_SIZE bsize = mbmi->sb_type[xd->tree_type == CHROMA_PART];
+    const BLOCK_SIZE          bsize  = mbmi->sb_type[xd->tree_type == CHROMA_PART];
 
     // Y mode.
     if (xd->tree_type != CHROMA_PART) {
@@ -2543,8 +2541,8 @@ static AVM_INLINE void write_intra_prediction_modes(const AV2_COMMON* const cm, 
     if (av2_allow_palette(PLANE_TYPE_Y, cm->features.allow_screen_content_tools, bsize)) {
         write_palette_mode_info(cm, xd, mbmi, w);
     }
-    //// Intra ML prediction
-    //write_intra_dip_mode_info(cm, xd, mbmi, w);
+    // Intra ML prediction (DIP)
+    write_intra_dip_mode_info(cm, xd, mbmi, w);
 }
 
 static INLINE int16_t mode_context_analyzer(const int16_t mode_context, const MV_REFERENCE_FRAME* const rf) {
@@ -3280,6 +3278,7 @@ static int rd_token_stats_mismatch(RD_STATS* rd_stats, TOKEN_STATS* token_stats,
 #define NEWMV_CTX_MASK ((1 << GLOBALMV_OFFSET) - 1)
 #define GLOBALMV_CTX_MASK ((1 << (REFMV_OFFSET - GLOBALMV_OFFSET)) - 1)
 #define REFMV_CTX_MASK ((1 << (8 - REFMV_OFFSET)) - 1)
+
 static AVM_INLINE void enc_dump_logs(const AV2_COMMON* const cm, const MBMIExtFrameBufferInfo* const mbmi_ext_info,
                                      int mi_row, int mi_col) {
     const MB_MODE_INFO* const mbmi = *(cm->mi_params.mi_grid_base + (mi_row * cm->mi_params.mi_stride + mi_col));

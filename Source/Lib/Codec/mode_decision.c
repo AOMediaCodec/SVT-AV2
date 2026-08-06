@@ -52,6 +52,7 @@
 #include "avm_compat/av2/encoder/palette.h"
 #include "avm_compat/av2/encoder/mcomp2.h"
 #include "avm_compat/avm_dsp/variance.h"
+#include "avm_compat/av2/common/intra_dip.h"
 #include "enc_dec_process.h"
 
 void               get_y_intra_mode_set(MB_MODE_INFO* mi, MACROBLOCKD* const xd);
@@ -496,7 +497,7 @@ static bool is_valid_mv_diff(ModeDecisionContext* ctx, const AV2_COMMON* const c
     if (!ctx->corrupted_mv_check) {
         return true;
     }
-    const uint8_t mv_diff_max_bit = MV_IN_USE_BITS;
+    const uint8_t mv_diff_max_bit    = MV_IN_USE_BITS;
     const int     jmvd_base_ref_list = get_joint_mvd_base_ref_list(cm, mbmi);
     if ((mbmi->mode == WARPMV && mbmi->warpmv_with_mvd_flag) || have_newmv_in_each_reference(mbmi->mode) ||
         mbmi->mode == NEW_NEARMV || mbmi->mode == NEW_NEARMV_OPTFLOW ||
@@ -857,14 +858,14 @@ static void av2_inject_near_candidates(PictureControlSet* pcs, ModeDecisionConte
     uint32_t               cand_idx   = *cand_total_cnt;
     ModeDecisionCandidate* cand_array = ctx->fast_cand_array;
 
-    MACROBLOCK* const  x   = ctx->av2x;
-    MACROBLOCKD* const xd  = &x->e_mbd;
+    MACROBLOCK* const  x  = ctx->av2x;
+    MACROBLOCKD* const xd = &x->e_mbd;
 
     // Loop over all ref frames (single ref and bipred)
     for (int ref_it = 0; ref_it < ctx->av2_tot_ref_frame_types; ref_it++) {
         const MV_REFERENCE_FRAME ref_frame_type = ctx->av2_ref_frame_type_arr[ref_it];
 
-        MV_REFERENCE_FRAME       rf[2];
+        MV_REFERENCE_FRAME rf[2];
         av2_set_ref_frame(rf, ref_frame_type);
 
         //single ref/list
@@ -895,11 +896,11 @@ static void av2_inject_near_candidates(PictureControlSet* pcs, ModeDecisionConte
                     memcpy(&cand->mbmi, ctx->av2x->e_mbd.mi[0], sizeof(MB_MODE_INFO));
                     cand->mbmi.comp_group_idx       = 0;
                     cand->mbmi.interinter_comp.type = COMPOUND_AVERAGE;
-                    cand->mbmi.mode            = NEARMV;
-                    cand->mbmi.mv[0].as_int    = to_inj_mv.as_int;
-                    cand->mbmi.ref_frame[0]    = rf[0];
-                    cand->mbmi.ref_frame[1]    = NONE_FRAME;
-                    cand->mbmi.ref_mv_idx[0]   = drli;
+                    cand->mbmi.mode                 = NEARMV;
+                    cand->mbmi.mv[0].as_int         = to_inj_mv.as_int;
+                    cand->mbmi.ref_frame[0]         = rf[0];
+                    cand->mbmi.ref_frame[1]         = NONE_FRAME;
+                    cand->mbmi.ref_mv_idx[0]        = drli;
 
                     INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
                     ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv.as_int;
@@ -950,13 +951,13 @@ static void av2_inject_near_candidates(PictureControlSet* pcs, ModeDecisionConte
                         memcpy(&cand->mbmi, ctx->av2x->e_mbd.mi[0], sizeof(MB_MODE_INFO));
                         cand->mbmi.comp_group_idx       = 0;
                         cand->mbmi.interinter_comp.type = COMPOUND_AVERAGE;
-                        cand->mbmi.mode          = NEAR_NEARMV;
-                        cand->mbmi.mv[0].as_int  = nearmv0.as_int;
-                        cand->mbmi.mv[1].as_int  = nearmv1.as_int;
-                        cand->mbmi.ref_frame[0]  = rf[0];
-                        cand->mbmi.ref_frame[1]  = rf[1];
-                        cand->mbmi.ref_mv_idx[0] = drli0;
-                        cand->mbmi.ref_mv_idx[1] = drli1;
+                        cand->mbmi.mode                 = NEAR_NEARMV;
+                        cand->mbmi.mv[0].as_int         = nearmv0.as_int;
+                        cand->mbmi.mv[1].as_int         = nearmv1.as_int;
+                        cand->mbmi.ref_frame[0]         = rf[0];
+                        cand->mbmi.ref_frame[1]         = rf[1];
+                        cand->mbmi.ref_mv_idx[0]        = drli0;
+                        cand->mbmi.ref_mv_idx[1]        = drli1;
 
                         cand->mbmi.max_mv_precision = pcs->ppcs->av2_cm->features.fr_mv_precision;
                         cand->mbmi.pb_mv_precision  = pcs->ppcs->av2_cm->features.fr_mv_precision;
@@ -1047,8 +1048,8 @@ static void av2_inject_skip_mode_candidates(PictureControlSet* pcs, ModeDecision
     MV_REFERENCE_FRAME rf[2] = {skip_mode_info->ref_frame_idx_0, skip_mode_info->ref_frame_idx_1};
     set_skip_mode_ref_frame(cm, xd, rf);
     const MV_REFERENCE_FRAME ref_frame_type = av2_ref_frame_type(rf);
-    mbmi->mode                   = NEAR_NEARMV;
-    mbmi->skip_mode              = 1;
+    mbmi->mode                              = NEAR_NEARMV;
+    mbmi->skip_mode                         = 1;
     av2_find_mv_refs(pcs->ppcs->av2_cm,
                      xd,
                      mbmi,
@@ -1086,15 +1087,15 @@ static void av2_inject_skip_mode_candidates(PictureControlSet* pcs, ModeDecision
             memcpy(&cand->mbmi, ctx->av2x->e_mbd.mi[0], sizeof(MB_MODE_INFO));
             cand->mbmi.comp_group_idx       = 0;
             cand->mbmi.interinter_comp.type = COMPOUND_AVERAGE;
-            cand->mbmi.skip_mode     = 1;
-            cand->mbmi.mode          = NEAR_NEARMV;
-            cand->mbmi.interp_fltr   = MULTITAP_SHARP;
-            cand->mbmi.mv[0].as_int  = nearmv0.as_int;
-            cand->mbmi.mv[1].as_int  = nearmv1.as_int;
-            cand->mbmi.ref_frame[0]  = rf[0];
-            cand->mbmi.ref_frame[1]  = rf[1];
-            cand->mbmi.ref_mv_idx[0] = ref_mv_idx;
-            cand->mbmi.ref_mv_idx[1] = 0;
+            cand->mbmi.skip_mode            = 1;
+            cand->mbmi.mode                 = NEAR_NEARMV;
+            cand->mbmi.interp_fltr          = MULTITAP_SHARP;
+            cand->mbmi.mv[0].as_int         = nearmv0.as_int;
+            cand->mbmi.mv[1].as_int         = nearmv1.as_int;
+            cand->mbmi.ref_frame[0]         = rf[0];
+            cand->mbmi.ref_frame[1]         = rf[1];
+            cand->mbmi.ref_mv_idx[0]        = ref_mv_idx;
+            cand->mbmi.ref_mv_idx[1]        = 0;
 
             // Infer the index of compound weighted prediction from DRL list
             cand->mbmi.cwp_idx = xd->skip_mvp_candidate_list.ref_mv_stack[cand->mbmi.ref_mv_idx[0]].cwp_idx;
@@ -1123,11 +1124,11 @@ static void av2_inject_skip_mode_candidates(PictureControlSet* pcs, ModeDecision
 
 static void av2_inject_new_near_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t* cand_tot_cnt) {
     const AV2_COMMON* const cm         = pcs->ppcs->av2_cm;
-    uint32_t               cand_idx   = *cand_tot_cnt;
-    ModeDecisionCandidate* cand_array = ctx->fast_cand_array;
+    uint32_t                cand_idx   = *cand_tot_cnt;
+    ModeDecisionCandidate*  cand_array = ctx->fast_cand_array;
 
-    MACROBLOCK* const  x   = ctx->av2x;
-    MACROBLOCKD* const xd  = &x->e_mbd;
+    MACROBLOCK* const  x  = ctx->av2x;
+    MACROBLOCKD* const xd = &x->e_mbd;
 
     for (int ref_it = 0; ref_it < ctx->av2_tot_ref_frame_types; ref_it++) {
         const MV_REFERENCE_FRAME ref_frame_type = ctx->av2_ref_frame_type_arr[ref_it];
@@ -1177,12 +1178,12 @@ static void av2_inject_new_near_candidates(PictureControlSet* pcs, ModeDecisionC
                     memcpy(&cand->mbmi, ctx->av2x->e_mbd.mi[0], sizeof(MB_MODE_INFO));
                     cand->mbmi.comp_group_idx       = 0;
                     cand->mbmi.interinter_comp.type = COMPOUND_AVERAGE;
-                    cand->mbmi.mode          = NEW_NEARMV;
-                    cand->mbmi.mv[0].as_int  = to_inj_mv0.as_int;
-                    cand->mbmi.mv[1].as_int  = av2_nearmv.as_int;
-                    cand->mbmi.ref_frame[0]  = rf[0];
-                    cand->mbmi.ref_frame[1]  = rf[1];
-                    cand->mbmi.ref_mv_idx[0] = drli;
+                    cand->mbmi.mode                 = NEW_NEARMV;
+                    cand->mbmi.mv[0].as_int         = to_inj_mv0.as_int;
+                    cand->mbmi.mv[1].as_int         = av2_nearmv.as_int;
+                    cand->mbmi.ref_frame[0]         = rf[0];
+                    cand->mbmi.ref_frame[1]         = rf[1];
+                    cand->mbmi.ref_mv_idx[0]        = drli;
 
                     cand->mbmi.max_mv_precision = pcs->ppcs->av2_cm->features.fr_mv_precision;
                     cand->mbmi.pb_mv_precision  = pcs->ppcs->av2_cm->features.fr_mv_precision;
@@ -1238,11 +1239,11 @@ static void av2_inject_new_near_candidates(PictureControlSet* pcs, ModeDecisionC
                     memcpy(&cand->mbmi, ctx->av2x->e_mbd.mi[0], sizeof(MB_MODE_INFO));
                     cand->mbmi.comp_group_idx       = 0;
                     cand->mbmi.interinter_comp.type = COMPOUND_AVERAGE;
-                    cand->mbmi.mode         = NEAR_NEWMV;
-                    cand->mbmi.mv[0].as_int = av2_nearmv.as_int;
-                    cand->mbmi.mv[1].as_int = to_inj_mv1.as_int;
-                    cand->mbmi.ref_frame[0] = rf[0];
-                    cand->mbmi.ref_frame[1] = rf[1];
+                    cand->mbmi.mode                 = NEAR_NEWMV;
+                    cand->mbmi.mv[0].as_int         = av2_nearmv.as_int;
+                    cand->mbmi.mv[1].as_int         = to_inj_mv1.as_int;
+                    cand->mbmi.ref_frame[0]         = rf[0];
+                    cand->mbmi.ref_frame[1]         = rf[1];
 
                     cand->mbmi.max_mv_precision = pcs->ppcs->av2_cm->features.fr_mv_precision;
                     cand->mbmi.pb_mv_precision  = pcs->ppcs->av2_cm->features.fr_mv_precision;
@@ -1619,12 +1620,12 @@ static void av2_inject_tip_new_candidates(PictureControlSet* pcs, ModeDecisionCo
 
 static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t* candidate_total_cnt,
                                       const bool allow_bipred) {
-    const AV2_COMMON* const cm               = pcs->ppcs->av2_cm;
-    ModeDecisionCandidate* cand_array       = ctx->fast_cand_array;
-    uint32_t               cand_total_cnt   = (*candidate_total_cnt);
-    const MeCandidate*      me_results       = pcs->ppcs->pa_me_data->me_results[ctx->me_sb_addr];
-    MACROBLOCKD* const     xd               = &ctx->av2x->e_mbd;
-    MB_MODE_INFO*          mi0org           = xd->mi[0];
+    const AV2_COMMON* const cm             = pcs->ppcs->av2_cm;
+    ModeDecisionCandidate*  cand_array     = ctx->fast_cand_array;
+    uint32_t                cand_total_cnt = (*candidate_total_cnt);
+    const MeCandidate*      me_results     = pcs->ppcs->pa_me_data->me_results[ctx->me_sb_addr];
+    MACROBLOCKD* const      xd             = &ctx->av2x->e_mbd;
+    MB_MODE_INFO*           mi0org         = xd->mi[0];
 
     SAVE_MI(mi0org, xd->mi[0]);
 
@@ -1645,7 +1646,7 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
             to_inj_mv.as_mv.row = ctx->sb_me_mv[rf[0]].y;
 
             if (!mv_is_already_injected(ctx, to_inj_mv, to_inj_mv, ref_frame_type)) {
-                ModeDecisionCandidate* cand       = &cand_array[cand_total_cnt];
+                ModeDecisionCandidate* cand = &cand_array[cand_total_cnt];
 
                 cand->block_mi.use_intrabc        = 0;
                 cand->block_mi.mode               = SV1_NEWMV;
@@ -1659,10 +1660,10 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
                 memcpy(&cand->mbmi, ctx->av2x->e_mbd.mi[0], sizeof(MB_MODE_INFO));
                 cand->mbmi.comp_group_idx       = 0;
                 cand->mbmi.interinter_comp.type = COMPOUND_AVERAGE;
-                cand->mbmi.mode         = NEWMV;
-                cand->mbmi.mv[0].as_int = to_inj_mv.as_int;
-                cand->mbmi.ref_frame[0] = rf[0];
-                cand->mbmi.ref_frame[1] = NONE_FRAME;
+                cand->mbmi.mode                 = NEWMV;
+                cand->mbmi.mv[0].as_int         = to_inj_mv.as_int;
+                cand->mbmi.ref_frame[0]         = rf[0];
+                cand->mbmi.ref_frame[1]         = NONE_FRAME;
 
                 // Ensure the current MV can be signaled with the MV precision
                 cand->mbmi.max_mv_precision = pcs->ppcs->av2_cm->features.fr_mv_precision;
@@ -1719,8 +1720,8 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
                 memcpy(&cand->mbmi, ctx->av2x->e_mbd.mi[0], sizeof(MB_MODE_INFO));
                 cand->mbmi.comp_group_idx       = 0;
                 cand->mbmi.interinter_comp.type = COMPOUND_AVERAGE;
-                xd->mi[0]       = &cand->mbmi;
-                cand->mbmi.mode = NEW_NEWMV;
+                xd->mi[0]                       = &cand->mbmi;
+                cand->mbmi.mode                 = NEW_NEWMV;
 
                 cand->mbmi.mv[0].as_int = to_inj_mv0.as_int;
                 cand->mbmi.mv[1].as_int = to_inj_mv1.as_int;
@@ -2090,14 +2091,14 @@ static void av2_inject_amvd_candidates(PictureControlSet* pcs, ModeDecisionConte
                     memcpy(&cand->mbmi, ctx->av2x->e_mbd.mi[0], sizeof(MB_MODE_INFO));
                     cand->mbmi.comp_group_idx       = 0;
                     cand->mbmi.interinter_comp.type = COMPOUND_AVERAGE;
-                    cand->mbmi.mode            = NEWMV;
-                    cand->mbmi.mv[0].as_mv.col = 0;
-                    cand->mbmi.mv[0].as_mv.row = 0;
-                    cand->mbmi.ref_frame[0]    = rf[0];
-                    cand->mbmi.ref_frame[1]    = NONE_FRAME;
-                    cand->mbmi.ref_mv_idx[0]   = drl;
-                    cand->mbmi.ref_mv_idx[1]   = 0;
-                    cand->mbmi.use_amvd        = 1;
+                    cand->mbmi.mode                 = NEWMV;
+                    cand->mbmi.mv[0].as_mv.col      = 0;
+                    cand->mbmi.mv[0].as_mv.row      = 0;
+                    cand->mbmi.ref_frame[0]         = rf[0];
+                    cand->mbmi.ref_frame[1]         = NONE_FRAME;
+                    cand->mbmi.ref_mv_idx[0]        = drl;
+                    cand->mbmi.ref_mv_idx[1]        = 0;
+                    cand->mbmi.use_amvd             = 1;
 
                     cand->mbmi.max_mv_precision = pcs->ppcs->av2_cm->features.fr_mv_precision;
                     cand->mbmi.pb_mv_precision  = pcs->ppcs->av2_cm->features.fr_mv_precision;
@@ -2218,7 +2219,7 @@ static void av2_inject_amvd_candidates(PictureControlSet* pcs, ModeDecisionConte
 
                             SET_MI(xd->mi[0], &cand->mbmi);
 
-                            const int_mv ref_mv                   = av2_get_ref_mv(x, new_ref_idx);
+                            const int_mv ref_mv = av2_get_ref_mv(x, new_ref_idx);
 
                             const struct buf_2d         saved_pre0 = xd->plane[0].pre[0];
                             const struct buf_2d         saved_pre1 = xd->plane[0].pre[1];
@@ -2388,10 +2389,10 @@ static void av2_inject_global_candidates(PictureControlSet* pcs, ModeDecisionCon
             memcpy(&cand->mbmi, ctx->av2x->e_mbd.mi[0], sizeof(MB_MODE_INFO));
             cand->mbmi.comp_group_idx       = 0;
             cand->mbmi.interinter_comp.type = COMPOUND_AVERAGE;
-            cand->mbmi.mode            = GLOBALMV;
-            cand->mbmi.mv[0].as_int    = gmv.as_int;
-            cand->mbmi.ref_frame[0]    = rf[0];
-            cand->mbmi.ref_frame[1]    = NONE_FRAME;
+            cand->mbmi.mode                 = GLOBALMV;
+            cand->mbmi.mv[0].as_int         = gmv.as_int;
+            cand->mbmi.ref_frame[0]         = rf[0];
+            cand->mbmi.ref_frame[1]         = NONE_FRAME;
             // GLOBALMV carries no DRL index (get_drl_refmv_count returns 1 for it).
             cand->mbmi.ref_mv_idx[0] = 0;
             cand->mbmi.wm_params[0]  = cm->global_motion[rf[0]];
@@ -2439,15 +2440,15 @@ static void av2_inject_global_candidates(PictureControlSet* pcs, ModeDecisionCon
             memcpy(&cand->mbmi, ctx->av2x->e_mbd.mi[0], sizeof(MB_MODE_INFO));
             cand->mbmi.comp_group_idx       = 0;
             cand->mbmi.interinter_comp.type = COMPOUND_AVERAGE;
-            cand->mbmi.mode          = GLOBAL_GLOBALMV;
-            cand->mbmi.mv[0].as_mv   = gmv0.as_mv;
-            cand->mbmi.mv[1].as_mv   = gmv1.as_mv;
-            cand->mbmi.ref_frame[0]  = rf[0];
-            cand->mbmi.ref_frame[1]  = rf[1];
-            cand->mbmi.ref_mv_idx[0] = 0;
-            cand->mbmi.ref_mv_idx[1] = 0;
-            cand->mbmi.wm_params[0]  = cm->global_motion[rf[0]];
-            cand->mbmi.wm_params[1]  = cm->global_motion[rf[1]];
+            cand->mbmi.mode                 = GLOBAL_GLOBALMV;
+            cand->mbmi.mv[0].as_mv          = gmv0.as_mv;
+            cand->mbmi.mv[1].as_mv          = gmv1.as_mv;
+            cand->mbmi.ref_frame[0]         = rf[0];
+            cand->mbmi.ref_frame[1]         = rf[1];
+            cand->mbmi.ref_mv_idx[0]        = 0;
+            cand->mbmi.ref_mv_idx[1]        = 0;
+            cand->mbmi.wm_params[0]         = cm->global_motion[rf[0]];
+            cand->mbmi.wm_params[1]         = cm->global_motion[rf[1]];
 
             cand->mbmi.max_mv_precision = pcs->ppcs->av2_cm->features.fr_mv_precision;
             cand->mbmi.pb_mv_precision  = pcs->ppcs->av2_cm->features.fr_mv_precision;
@@ -2617,9 +2618,9 @@ static void av2_inject_warp_candidates(PictureControlSet* pcs, ModeDecisionConte
 
 static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                            uint32_t* candidate_total_cnt) {
-    ModeDecisionCandidate* cand_array      = ctx->fast_cand_array;
-    uint32_t               cand_total_cnt  = (*candidate_total_cnt);
-    const MeCandidate*     me_results      = pcs->ppcs->pa_me_data->me_results[ctx->me_sb_addr];
+    ModeDecisionCandidate* cand_array     = ctx->fast_cand_array;
+    uint32_t               cand_total_cnt = (*candidate_total_cnt);
+    const MeCandidate*     me_results     = pcs->ppcs->pa_me_data->me_results[ctx->me_sb_addr];
 
     AV2_COMMON*        cm     = pcs->ppcs->av2_cm;
     MACROBLOCKD* const xd     = &ctx->av2x->e_mbd;
@@ -2793,7 +2794,7 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
 
                 int allowed_motion_modes = motion_mode_allowed(cm, xd, NULL, &cand0->mbmi);
                 if ((allowed_motion_modes & (1 << WARP_DELTA))) {
-                    int       max_warp_ref_idx = xd->valid_num_warp_candidates[ref_frame_type];
+                    int max_warp_ref_idx = xd->valid_num_warp_candidates[ref_frame_type];
 
                     //int warp_ref_idx = min(1, max_warp_ref_idx-1); //TODO: try 0 and 1
                     //int warp_precision_idx =0; //TODO:try 0 and 1
@@ -2955,7 +2956,7 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
                     memcpy(&cand->mbmi, ctx->av2x->e_mbd.mi[0], sizeof(MB_MODE_INFO));
                     cand->mbmi.comp_group_idx       = 0;
                     cand->mbmi.interinter_comp.type = COMPOUND_AVERAGE;
-                    MB_MODE_INFO* mbmi = &cand->mbmi;
+                    MB_MODE_INFO* mbmi              = &cand->mbmi;
                     SET_MI(xd->mi[0], &cand->mbmi);
 
                     cand->mbmi.mode            = WARP_NEWMV;
@@ -3232,10 +3233,10 @@ static void av2_inject_unipred3x3_candidates(PictureControlSet* pcs, ModeDecisio
                 memcpy(&cand->mbmi, ctx->av2x->e_mbd.mi[0], sizeof(MB_MODE_INFO));
                 cand->mbmi.comp_group_idx       = 0;
                 cand->mbmi.interinter_comp.type = COMPOUND_AVERAGE;
-                cand->mbmi.mode         = NEWMV;
-                cand->mbmi.mv[0].as_int = to_inj_mv.as_int;
-                cand->mbmi.ref_frame[0] = rf[0];
-                cand->mbmi.ref_frame[1] = NONE_FRAME;
+                cand->mbmi.mode                 = NEWMV;
+                cand->mbmi.mv[0].as_int         = to_inj_mv.as_int;
+                cand->mbmi.ref_frame[0]         = rf[0];
+                cand->mbmi.ref_frame[1]         = NONE_FRAME;
 
                 cand->mbmi.max_mv_precision = pcs->ppcs->av2_cm->features.fr_mv_precision;
                 cand->mbmi.pb_mv_precision  = pcs->ppcs->av2_cm->features.fr_mv_precision;
@@ -3340,11 +3341,11 @@ static void av2_inject_bipred3x3_candidates(PictureControlSet* pcs, ModeDecision
                     memcpy(&cand->mbmi, ctx->av2x->e_mbd.mi[0], sizeof(MB_MODE_INFO));
                     cand->mbmi.comp_group_idx       = 0;
                     cand->mbmi.interinter_comp.type = COMPOUND_AVERAGE;
-                    cand->mbmi.mode         = NEW_NEWMV;
-                    cand->mbmi.mv[0].as_int = to_inj_mv0.as_int;
-                    cand->mbmi.mv[1].as_int = to_inj_mv1.as_int;
-                    cand->mbmi.ref_frame[0] = rf[0];
-                    cand->mbmi.ref_frame[1] = rf[1];
+                    cand->mbmi.mode                 = NEW_NEWMV;
+                    cand->mbmi.mv[0].as_int         = to_inj_mv0.as_int;
+                    cand->mbmi.mv[1].as_int         = to_inj_mv1.as_int;
+                    cand->mbmi.ref_frame[0]         = rf[0];
+                    cand->mbmi.ref_frame[1]         = rf[1];
 
                     cand->mbmi.max_mv_precision = pcs->ppcs->av2_cm->features.fr_mv_precision;
                     cand->mbmi.pb_mv_precision  = pcs->ppcs->av2_cm->features.fr_mv_precision;
@@ -3413,11 +3414,11 @@ static void av2_inject_bipred3x3_candidates(PictureControlSet* pcs, ModeDecision
                     memcpy(&cand->mbmi, ctx->av2x->e_mbd.mi[0], sizeof(MB_MODE_INFO));
                     cand->mbmi.comp_group_idx       = 0;
                     cand->mbmi.interinter_comp.type = COMPOUND_AVERAGE;
-                    cand->mbmi.mode         = NEW_NEWMV;
-                    cand->mbmi.mv[0].as_int = to_inj_mv0.as_int;
-                    cand->mbmi.mv[1].as_int = to_inj_mv1.as_int;
-                    cand->mbmi.ref_frame[0] = rf[0];
-                    cand->mbmi.ref_frame[1] = rf[1];
+                    cand->mbmi.mode                 = NEW_NEWMV;
+                    cand->mbmi.mv[0].as_int         = to_inj_mv0.as_int;
+                    cand->mbmi.mv[1].as_int         = to_inj_mv1.as_int;
+                    cand->mbmi.ref_frame[0]         = rf[0];
+                    cand->mbmi.ref_frame[1]         = rf[1];
 
                     cand->mbmi.max_mv_precision = pcs->ppcs->av2_cm->features.fr_mv_precision;
                     cand->mbmi.pb_mv_precision  = pcs->ppcs->av2_cm->features.fr_mv_precision;
@@ -3459,11 +3460,11 @@ static void av2_inject_bipred3x3_candidates(PictureControlSet* pcs, ModeDecision
 
 static void av2_inject_pme_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t* candidate_total_cnt,
                                       const bool allow_bipred) {
-    const AV2_COMMON* const cm              = pcs->ppcs->av2_cm;
-    ModeDecisionCandidate* cand_array      = ctx->fast_cand_array;
-    uint32_t               cand_total_cnt  = (*candidate_total_cnt);
-    MACROBLOCK* const      x               = ctx->av2x;
-    MACROBLOCKD* const      xd              = &x->e_mbd;
+    const AV2_COMMON* const cm             = pcs->ppcs->av2_cm;
+    ModeDecisionCandidate*  cand_array     = ctx->fast_cand_array;
+    uint32_t                cand_total_cnt = (*candidate_total_cnt);
+    MACROBLOCK* const       x              = ctx->av2x;
+    MACROBLOCKD* const      xd             = &x->e_mbd;
 
     for (int ref_it = 0; ref_it < ctx->av2_tot_ref_frame_types; ref_it++) {
         const MV_REFERENCE_FRAME ref_frame_type = ctx->av2_ref_frame_type_arr[ref_it];
@@ -3490,10 +3491,10 @@ static void av2_inject_pme_candidates(PictureControlSet* pcs, ModeDecisionContex
                     memcpy(&cand->mbmi, ctx->av2x->e_mbd.mi[0], sizeof(MB_MODE_INFO));
                     cand->mbmi.comp_group_idx       = 0;
                     cand->mbmi.interinter_comp.type = COMPOUND_AVERAGE;
-                    cand->mbmi.mode         = NEWMV;
-                    cand->mbmi.mv[0].as_int = to_inj_mv.as_int;
-                    cand->mbmi.ref_frame[0] = rf[0];
-                    cand->mbmi.ref_frame[1] = NONE_FRAME;
+                    cand->mbmi.mode                 = NEWMV;
+                    cand->mbmi.mv[0].as_int         = to_inj_mv.as_int;
+                    cand->mbmi.ref_frame[0]         = rf[0];
+                    cand->mbmi.ref_frame[1]         = NONE_FRAME;
 
                     cand->mbmi.max_mv_precision = pcs->ppcs->av2_cm->features.fr_mv_precision;
                     cand->mbmi.pb_mv_precision  = pcs->ppcs->av2_cm->features.fr_mv_precision;
@@ -3544,11 +3545,11 @@ static void av2_inject_pme_candidates(PictureControlSet* pcs, ModeDecisionContex
                     memcpy(&cand->mbmi, ctx->av2x->e_mbd.mi[0], sizeof(MB_MODE_INFO));
                     cand->mbmi.comp_group_idx       = 0;
                     cand->mbmi.interinter_comp.type = COMPOUND_AVERAGE;
-                    cand->mbmi.mode         = NEW_NEWMV;
-                    cand->mbmi.mv[0].as_int = to_inj_mv0.as_int;
-                    cand->mbmi.mv[1].as_int = to_inj_mv1.as_int;
-                    cand->mbmi.ref_frame[0] = rf[0];
-                    cand->mbmi.ref_frame[1] = rf[1];
+                    cand->mbmi.mode                 = NEW_NEWMV;
+                    cand->mbmi.mv[0].as_int         = to_inj_mv0.as_int;
+                    cand->mbmi.mv[1].as_int         = to_inj_mv1.as_int;
+                    cand->mbmi.ref_frame[0]         = rf[0];
+                    cand->mbmi.ref_frame[1]         = rf[1];
 
                     cand->mbmi.max_mv_precision = pcs->ppcs->av2_cm->features.fr_mv_precision;
                     cand->mbmi.pb_mv_precision  = pcs->ppcs->av2_cm->features.fr_mv_precision;
@@ -3883,11 +3884,11 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     IntraBcContext  ibc_ctx_st;
     IntraBcContext* ibc_ctx     = &ibc_ctx_st;
     uint32_t        full_lambda = ctx->hbd_md ? ctx->rdmult[SVT_10_BIT_MD] : ctx->rdmult[SVT_8_BIT_MD];
-    ibc_ctx->approx_inter_rate = ctx->approx_inter_rate;
-    ibc_ctx->xd                = blk_ptr->av1xd;
-    ibc_ctx->nmv_vec_cost      = NULL;
-    ibc_ctx->mv_cost_stack     = NULL;
-    ibc_ctx->sadperbit16       = svt_aom_get_sad_per_bit(frm_hdr->quantization_params.base_q_idx, 0);
+    ibc_ctx->approx_inter_rate  = ctx->approx_inter_rate;
+    ibc_ctx->xd                 = blk_ptr->av1xd;
+    ibc_ctx->nmv_vec_cost       = NULL;
+    ibc_ctx->mv_cost_stack      = NULL;
+    ibc_ctx->sadperbit16        = svt_aom_get_sad_per_bit(frm_hdr->quantization_params.base_q_idx, 0);
     ibc_ctx->errorperbit        = (int)(full_lambda >> RD_EPB_SHIFT);
     ibc_ctx->errorperbit += (ibc_ctx->errorperbit == 0);
     ibc_ctx->mv_limits.row_min = -(((mi_row + mi_height) * MI_SIZE) + AOM_INTERP_EXTEND);
@@ -4272,8 +4273,8 @@ static void inject_intra_candidates(PictureControlSet* pcs, ModeDecisionContext*
     memcpy(&cand->mbmi, ctx->av2x->e_mbd.mi[0], sizeof(MB_MODE_INFO));
     cand->mbmi.comp_group_idx       = 0;
     cand->mbmi.interinter_comp.type = COMPOUND_AVERAGE;
-    cand->mbmi.ref_frame[0] = INTRA_FRAME;
-    cand->mbmi.ref_frame[1] = NONE_FRAME;
+    cand->mbmi.ref_frame[0]         = INTRA_FRAME;
+    cand->mbmi.ref_frame[1]         = NONE_FRAME;
 
     // Set generic fields in the AV1 struct for all intra candidates
     cand->block_mi.mode                       = 0;
@@ -4294,6 +4295,7 @@ static void inject_intra_candidates(PictureControlSet* pcs, ModeDecisionContext*
     MACROBLOCKD* xd   = &ctx->av2x->e_mbd;
     get_y_intra_mode_set(&mbmi, xd);
     get_uv_intra_mode_set(&mbmi);
+    const BLOCK_SIZE bsize = av1_to_av2_bsize[ctx->blk_geom->bsize];
     for (int mode_idx = INTRA_MODE_START; mode_idx < LUMA_MODE_COUNT; ++mode_idx) {
         mbmi.y_mode_idx               = mode_idx;
         mbmi.joint_y_mode_delta_angle = mbmi.y_intra_mode_list[mode_idx];
@@ -4326,7 +4328,24 @@ static void inject_intra_candidates(PictureControlSet* pcs, ModeDecisionContext*
         cand_array[cand_total_cnt].mbmi.angle_delta[PLANE_TYPE_UV] = ctx->has_uv ? mbmi.angle_delta[PLANE_TYPE_Y] : 0;
         cand_array[cand_total_cnt].mbmi.mrl_index                  = 0;
         cand_array[cand_total_cnt].mbmi.multi_line_mrl             = 0;
+        cand_array[cand_total_cnt].mbmi.use_intra_dip              = 0;
+        cand_array[cand_total_cnt].mbmi.intra_dip_mode             = 0;
         INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
+
+        // Inject DIP candidates if enabled and valid for the current mode
+        if (ctx->dip_ctrls.enabled && mbmi.mode == DC_PRED && av2_intra_dip_allowed_bsize(pcs->ppcs->av2_cm, bsize)) {
+            const int      n_modes      = ctx->dip_ctrls.max_intra_dip_modes;
+            const int      n_transpose  = ctx->dip_ctrls.allow_intra_dip_transpose ? 2 : 1;
+            const uint32_t dip_cand_idx = cand_total_cnt - 1;
+            for (int transpose = 0; transpose < n_transpose; ++transpose) {
+                for (int dip_mode = 0; dip_mode < n_modes; ++dip_mode) {
+                    cand_array[cand_total_cnt]                     = cand_array[dip_cand_idx];
+                    cand_array[cand_total_cnt].mbmi.use_intra_dip  = 1;
+                    cand_array[cand_total_cnt].mbmi.intra_dip_mode = (uint8_t)((transpose << 4) | dip_mode);
+                    INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
+                }
+            }
+        }
 
         // Inject MRLS candidates if enabled and valid for the current mode
         if (ctx->mrls_ctrls.enabled && av2_is_directional_mode(mbmi.mode)) {
@@ -4723,9 +4742,9 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
     blk_ptr->block_has_coeff   = ((cand_bf->block_has_coeff) > 0) ? true : false;
     ctx->blk_ptr->cnt_nz_coeff = cand_bf->cnt_nz_coeff;
 
-    blk_ptr->y_has_coeff   = cand_bf->y_has_coeff;
-    blk_ptr->u_has_coeff   = cand_bf->u_has_coeff;
-    blk_ptr->v_has_coeff   = cand_bf->v_has_coeff;
+    blk_ptr->y_has_coeff = cand_bf->y_has_coeff;
+    blk_ptr->u_has_coeff = cand_bf->u_has_coeff;
+    blk_ptr->v_has_coeff = cand_bf->v_has_coeff;
     svt_memcpy(blk_ptr->tx_type, cand->transform_type, sizeof(blk_ptr->tx_type[0]) * MAX_TXB_COUNT);
     svt_memcpy(blk_ptr->cctx_type, cand->cctx_type, sizeof(blk_ptr->cctx_type[0]) * MAX_TXB_COUNT_UV);
     blk_ptr->tx_type_uv = cand->transform_type_uv;

@@ -595,7 +595,12 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     p->enable_ist       = 0;
     p->enable_inter_ist = 0;
 #endif
-    p->enable_inter_ddt = !p->single_picture_header_flag;
+    const uint8_t seq_intra_dip_level = scs->allintra
+        ? svt_aom_get_intra_dip_level_allintra(scs->static_config.enc_mode)
+        : scs->static_config.rtc ? svt_aom_get_intra_dip_level_rtc(scs->static_config.enc_mode)
+                                 : svt_aom_get_intra_dip_level_default(scs->static_config.enc_mode);
+    p->enable_intra_dip               = seq_intra_dip_level ? 1 : 0;
+    p->enable_inter_ddt               = !p->single_picture_header_flag;
 
     const uint8_t seq_cctx_level = scs->allintra ? svt_aom_get_cctx_level_allintra(scs->static_config.enc_mode)
         : scs->static_config.rtc                 ? svt_aom_get_cctx_level_rtc(scs->static_config.enc_mode)
@@ -729,10 +734,10 @@ static void av2_fill_common_from_svt2(AV2_COMMON* cm, PictureParentControlSet* p
     cm->features.disable_cdf_update = 0;
     cm->features.tip_frame_mode     = 0; /* not TIP_FRAME_AS_OUTPUT */
     // As av2_encode_frame() in avm for the non-AUTO case: the frame-level type follows the sequence flag
-    cm->features.opfl_refine_type   = cm->seq_params.enable_opfl_refine;
-    cm->features.coded_lossless     = 0;
-    cm->features.all_lossless       = 0;
-    cm->features.tcq_mode           = (cm->seq_params.enable_tcq == TCQ_DISABLE) ? TCQ_DISABLE : TCQ_8ST;
+    cm->features.opfl_refine_type = cm->seq_params.enable_opfl_refine;
+    cm->features.coded_lossless   = 0;
+    cm->features.all_lossless     = 0;
+    cm->features.tcq_mode         = (cm->seq_params.enable_tcq == TCQ_DISABLE) ? TCQ_DISABLE : TCQ_8ST;
     // allow_parity_hiding mirrors the seq-level flag: PH is off when TCQ_8ST is active.
     cm->features.allow_parity_hiding = cm->seq_params.enable_parity_hiding;
     cm->features.enable_cwp          = cm->seq_params.enable_cwp;
@@ -744,8 +749,8 @@ static void av2_fill_common_from_svt2(AV2_COMMON* cm, PictureParentControlSet* p
     cm->features.allow_local_intrabc  = 0;
     cm->features.max_bvp_drl_bits     = cm->seq_params.def_max_bvp_drl_bits;
     cm->features.enable_intra_bawp    = 0;
-    cm->features.max_drl_bits        = cm->seq_params.def_max_drl_bits;
-    cm->features.fr_mv_precision     = cm->features.most_probable_fr_mv_precision =
+    cm->features.max_drl_bits         = cm->seq_params.def_max_drl_bits;
+    cm->features.fr_mv_precision      = cm->features.most_probable_fr_mv_precision =
         MV_PRECISION_ONE_EIGHTH_PEL; //MV_PRECISION_QTR_PEL;
     cm->features.cur_frame_force_integer_mv = 0;
     cm->features.use_pb_mv_precision        = 0;

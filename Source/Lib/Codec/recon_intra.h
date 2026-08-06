@@ -122,12 +122,9 @@ static INLINE int av2_intra_dip_allowed_bsize(const AV2_COMMON* const cm, BLOCK_
 }
 
 static INLINE int av2_intra_dip_allowed(const AV2_COMMON* const cm, const MB_MODE_INFO* mbmi) {
-    // return mbmi->mode == DC_PRED && mbmi->mrl_index == 0 &&
-    //        mbmi->palette_mode_info.palette_size[0] == 0 &&
-    //        av2_intra_dip_allowed_bsize(cm, mbmi->sb_type[PLANE_TYPE_Y]);
-    (void)cm;
-    (void)mbmi;
-    return 0;
+      return mbmi->mode == DC_PRED && mbmi->mrl_index == 0 &&
+         mbmi->palette_mode_info.palette_size[0] == 0 &&
+         av2_intra_dip_allowed_bsize(cm, mbmi->sb_type[PLANE_TYPE_Y]);
 }
 
 static INLINE int get_intra_dip_ctx(const MB_MODE_INFO* nbr0, const MB_MODE_INFO* nbr1, BLOCK_SIZE bs) {
