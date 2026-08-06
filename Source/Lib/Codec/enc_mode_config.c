@@ -6124,27 +6124,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     pcs->chroma_level = svt_aom_get_chroma_level_default(enc_mode, is_islice);
 
     // Set the level for cfl
-    pcs->cfl_level = 0;
-    if (sc_class1) { //DNC
-        if (enc_mode <= ENC_M6) {
-            pcs->cfl_level = 1;
-        } else {
-            pcs->cfl_level = is_base ? 2 : 0;
-        }
-    } else {
-        if (enc_mode <= ENC_M1) {
-            pcs->cfl_level = 1;
-        } else if (enc_mode <= ENC_M9) {
-            pcs->cfl_level = is_base ? 2 : 0;
-        } else if (enc_mode <= ENC_M10) {
-            pcs->cfl_level = is_islice ? 2 : 0;
-        } else {
-            pcs->cfl_level = 0;
-        }
-    }
-    if (!svt_aom_get_cfl_level_default(enc_mode)) {
-        pcs->cfl_level = 0;
-    }
+    pcs->cfl_level = svt_aom_get_cfl_level_default(enc_mode);
 
     pcs->mhccp_level = svt_aom_get_mhccp_level_default(enc_mode);
 
@@ -6509,23 +6489,7 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
     pcs->chroma_level = svt_aom_get_chroma_level_rtc(enc_mode, is_islice);
 
     // Set the level for cfl
-    pcs->cfl_level = 0;
-    if (sc_class1) { //DNC
-        if (enc_mode <= ENC_M6) {
-            pcs->cfl_level = 1;
-        } else {
-            pcs->cfl_level = is_base ? 2 : 0;
-        }
-    } else if (enc_mode <= ENC_M1) {
-        pcs->cfl_level = 1;
-    } else if (enc_mode <= ENC_M6) {
-        pcs->cfl_level = is_base ? 2 : 0;
-    } else {
-        pcs->cfl_level = is_islice ? 2 : 0;
-    }
-    if (!svt_aom_get_cfl_level_default(enc_mode)) {
-        pcs->cfl_level = 0;
-    }
+    pcs->cfl_level = svt_aom_get_cfl_level_default(enc_mode);
 
     pcs->mhccp_level = svt_aom_get_mhccp_level_default(enc_mode);
 
@@ -6758,18 +6722,7 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
     pcs->chroma_level = svt_aom_get_chroma_level_allintra(enc_mode);
 
     // Set the level for cfl
-    if (enc_mode <= ENC_M0) {
-        pcs->cfl_level = 1;
-    } else if (enc_mode <= ENC_M6) {
-        pcs->cfl_level = 4;
-    } else if (enc_mode <= ENC_M7) {
-        pcs->cfl_level = 5;
-    } else {
-        pcs->cfl_level = 0;
-    }
-    if (!svt_aom_get_cfl_level_default(enc_mode)) {
-        pcs->cfl_level = 0;
-    }
+    pcs->cfl_level = svt_aom_get_cfl_level_default(enc_mode);
 
     pcs->mhccp_level = svt_aom_get_mhccp_level_default(enc_mode);
 
