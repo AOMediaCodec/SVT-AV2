@@ -528,7 +528,7 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     p->num_bits_height  = (p->max_frame_height > 1) ? get_msb(p->max_frame_height - 1) + 1 : 1;
     assert(p->num_bits_width <= 16);
     assert(p->num_bits_height <= 16);
-    p->sb_size                                 = BLOCK_64X64;
+    p->sb_size                                 = scs->super_block_size == 64 ? BLOCK_64X64 : BLOCK_128X128;
     p->mib_size                                = mi_size_wide[p->sb_size];
     p->mib_size_log2                           = mi_size_wide_log2[p->sb_size];
     p->ref_frames                              = 8;
@@ -633,6 +633,13 @@ static void av2_fill_common_from_svt2(AV2_COMMON* cm, PictureParentControlSet* p
      * max_frame_width/height are set from scs inside this call). */
     av2_fill_sequence_header_defaults(&cm->seq_params, scs);
 
+    // ppcs->av2_cm->mi_params is set to fields allocated in the child pcs in pic_manager_process
+    // (to save memory). Set the fields to 0 to avoid accidental use in the open
+    // loop before they are properly assigned.
+    memset(&ppcs->av2_cm->mi_params, 0, sizeof(ppcs->av2_cm->mi_params));
+    cm->sb_size       = cm->seq_params.sb_size;
+    cm->mib_size      = cm->seq_params.mib_size;
+    cm->mib_size_log2 = cm->seq_params.mib_size_log2;
     /* Frame dimensions — set equal to seq max so frame_size_override_flag = 0 */
     cm->width  = cm->seq_params.max_frame_width;
     cm->height = cm->seq_params.max_frame_height;

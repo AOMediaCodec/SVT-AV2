@@ -604,9 +604,9 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
     SVT_MALLOC_ARRAY(object_ptr->warp_param_bank_array, all_sb);
     SVT_MALLOC_ARRAY(object_ptr->mi_params, 1);
     // If 4xN blocks are not used, memory can be allocated for an 8x8 grid instead
-    int part_lvl = allintra ? get_partition_level_allintra(init_data_ptr->enc_mode)
-                 : rtc_tune ? get_partition_level_rtc(init_data_ptr->enc_mode)
-                            : get_partition_level_default(init_data_ptr->enc_mode);
+    int            part_lvl   = allintra ? get_partition_level_allintra(init_data_ptr->enc_mode)
+                   : rtc_tune            ? get_partition_level_rtc(init_data_ptr->enc_mode)
+                                         : get_partition_level_default(init_data_ptr->enc_mode);
     PartitionCtrls part_ctrls = {0};
     set_partition_ctrls(&part_ctrls, part_lvl);
     object_ptr->mi_params->mi_alloc_bsize = part_ctrls.enable_4xN_blocks ? BLOCK_4X4 : BLOCK_8X8;
@@ -1302,14 +1302,6 @@ SvtErrorType ppcs_update_param(PictureParentControlSet* ppcs) {
 }
 
 static void init_av2_cm_data(AV2_COMMON* cm) {
-    cm->sb_size       = BLOCK_64X64;
-    cm->mib_size      = mi_size_wide[cm->sb_size];
-    cm->mib_size_log2 = mi_size_wide_log2[cm->sb_size];
-
-    cm->seq_params.enable_ext_partitions         = 0;
-    cm->seq_params.enable_uneven_4way_partitions = 0;
-    cm->seq_params.max_pb_aspect_ratio_log2_m1   = 2;
-
     init_ibp_info(cm->ibp_directional_weights);
 }
 

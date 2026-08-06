@@ -428,10 +428,10 @@ static void generate_ibc_data(PictureControlSet* pcs) {
     svt_av2_generate_block_2x2_hash_value(&cpi_source, block_hash_values[0], pcs);
     uint8_t       src_idx     = 0;
     const uint8_t max_sb_size = pcs->ppcs->intrabc_ctrls.max_block_size_hash;
-    const int part_lvl = pcs->scs->allintra ? get_partition_level_allintra(pcs->enc_mode)
-                 : pcs->scs->static_config.rtc ? get_partition_level_rtc(pcs->enc_mode)
-                            : get_partition_level_default(pcs->enc_mode);
-    PartitionCtrls part_ctrls = {0};
+    const int      part_lvl    = pcs->scs->allintra ? get_partition_level_allintra(pcs->enc_mode)
+        : pcs->scs->static_config.rtc               ? get_partition_level_rtc(pcs->enc_mode)
+                                                    : get_partition_level_default(pcs->enc_mode);
+    PartitionCtrls part_ctrls  = {0};
     set_partition_ctrls(&part_ctrls, part_lvl);
     const uint8_t enable_4x4 = part_ctrls.enable_4xN_blocks;
     for (int size = 4; size <= max_sb_size; size <<= 1, src_idx = !src_idx) {

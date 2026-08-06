@@ -223,7 +223,7 @@ typedef struct EcBlkStruct {
     PaletteInfo* palette_info;
     uint8_t      palette_size[2];
     Mv           predmv[2];
-    uint16_t     qindex;
+    uint16_t               qindex;
     MB_MODE_INFO_EXT_FRAME mbmi_ext_frame;
 } EcBlkStruct;
 
