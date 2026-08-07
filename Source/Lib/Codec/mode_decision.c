@@ -1681,10 +1681,6 @@ static bool svt2_setup_warp_ms_params(PictureControlSet* pcs, ModeDecisionContex
     return ms_params->var_params.vfp != NULL;
 }
 
-// AVM has no separate global-motion injection step: it enumerates GLOBALMV and GLOBAL_GLOBALMV
-// inside its sequential inter-mode loop and takes the motion vector straight out of
-// mbmi_ext->global_mvs (rdopt.c:3158), which av2_find_mv_refs filled. SVT builds its candidate
-// list up front instead, so the same two modes are injected here from ctx->global_mvs.
 static void av2_inject_global_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t* cand_total_cnt,
                                          const bool allow_bipred) {
     uint32_t               cand_idx   = *cand_total_cnt;
@@ -3522,7 +3518,7 @@ SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContex
         if (slice_type != I_SLICE && MAX(block_size_wide[pc_tree->bsize], block_size_high[pc_tree->bsize]) > 4) {
             av2_inject_skip_mode_candidates(pcs, ctx, &cand_total_cnt);
             av2_inject_near_candidates(pcs, ctx, &cand_total_cnt, 1);
-            if (pcs->ppcs->gm_ctrls.enabled) {
+            if (ctx->global_mv_injection) {
                 av2_inject_global_candidates(pcs, ctx, &cand_total_cnt, 1);
             }
             av2_inject_new_candidates(pcs, ctx, &cand_total_cnt, 1);

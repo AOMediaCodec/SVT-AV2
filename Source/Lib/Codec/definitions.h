@@ -1081,56 +1081,6 @@ typedef struct LoopFilterInfoN {
     uint8_t          lvl[MAX_PLANES][MAX_SEGMENTS][2][SV1_REF_FRAMES][MAX_MODE_LF_DELTAS];
 } LoopFilterInfoN;
 
-// Bits of precision used for the model
-#define WARPEDMODEL_PREC_BITS 16
-// The following constants describe the various precisions
-// of different parameters in the global motion experiment.
-//
-// Given the general homography:
-//      [x'     (a  b  c   [x
-//  z .  y'  =   d  e  f *  y
-//       1]      0  0  1)    1]
-//
-// Constants using the name ALPHA here are related to parameters
-// a, b, d, e. Constants using the name TRANS are related
-// to parameters c and f.
-//
-// Anything ending in PREC_BITS is the number of bits of precision
-// to maintain when converting from double to integer.
-//
-// The ABS parameters are used to create an upper and lower bound
-// for each parameter. In other words, after a parameter is integerized
-// it is clamped between -(1 << ABS_XXX_BITS) and (1 << ABS_XXX_BITS).
-//
-// XXX_PREC_DIFF and XXX_DECODE_FACTOR
-// are computed once here to prevent repetitive
-// computation on the decoder side. These are
-// to allow the global motion parameters to be encoded in a lower
-// precision than the warped model precision. This means that they
-// need to be changed to warped precision when they are decoded.
-//
-// XX_MIN, XX_MAX are also computed to avoid repeated computation
-
-#define SUBEXPFIN_K 3
-#define GM_TRANS_PREC_BITS 3
-#define GM_TRANS_ONLY_PREC_BITS 3
-#define GM_ABS_TRANS_BITS 14
-#define GM_ABS_TRANS_ONLY_BITS 14
-#define GM_TRANS_PREC_DIFF (WARPEDMODEL_PREC_BITS - GM_TRANS_PREC_BITS)
-#define GM_TRANS_ONLY_PREC_DIFF (WARPEDMODEL_PREC_BITS - GM_TRANS_ONLY_PREC_BITS)
-#define GM_TRANS_DECODE_FACTOR (1 << GM_TRANS_PREC_DIFF)
-
-#define GM_ALPHA_PREC_BITS 10
-#define GM_ABS_ALPHA_BITS 9
-#define GM_ALPHA_PREC_DIFF (WARPEDMODEL_PREC_BITS - GM_ALPHA_PREC_BITS)
-#define GM_ALPHA_DECODE_FACTOR (1 << GM_ALPHA_PREC_DIFF)
-
-#define GM_TRANS_MAX ((1 << GM_ABS_TRANS_BITS) - 1)
-#define GM_ALPHA_MAX ((1 << GM_ABS_ALPHA_BITS) - 1)
-
-#define GM_TRANS_MIN -GM_TRANS_MAX
-#define GM_ALPHA_MIN -GM_ALPHA_MAX
-
 #define MAX_PARAMDIM 6
 
 /*! Scale factors and scaling function pointers  when reference and current frame dimensions are not equal */

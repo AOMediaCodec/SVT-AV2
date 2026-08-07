@@ -385,34 +385,34 @@ static INLINE int check_mvd_valid_amvd(const MV mvd) {
 // Calculation precision for warp models
 #define WARPEDMODEL_PREC_BITS 16
 
-// // Storage precision for warp models
-// //
-// // Warp models are initially calculated using WARPEDMODEL_PREC_BITS fractional
-// // bits. This value is set quite high to reduce rounding error, especially
-// // during the least-squares process.
-// //
-// // However, this precision is far more than is needed for the warp filter and
-// // during storage, and excessive precision requires more hardware resources
-// // for little gain. So we reduce the parameters to a lower precision
-// // of (WARPEDMODEL_PREC_BITS - WARP_PARAM_REDUCE_BITS) after calculation.
-// //
-// // Note that the constraints in av2_get_shear_params() imply that the
-// // non-translational parameters are limited to a range a little wider than
-// // (-1/4, +1/4), but certainly narrower than (-1/2, +1/2). So they can be safely
-// // stored in (WARPEDMODEL_PREC_BITS - WARP_PARAM_REDUCE_BITS) bits, including
-// // the sign bit.
-// //
-// // In addition, the translational part of a warp model is clamped, to further
-// // limit the number of bits required for storage.
-// //
-// // The upshot of this is that, to store a single 6-parameter AFFINE warp model,
-// // hardware requires:
-// // * (WARPEDMODEL_PREC_BITS - WARP_PARAM_REDUCE_BITS) bits for each of the 4
-// //   non-translational parameters
-// // * (WARPEDMODEL_PREC_BITS - WARP_PARAM_REDUCE_BITS + WARP_TRANS_INTEGER_BITS)
-// //   bits for each of the 2 translational parameters
-// //
-// // for a total of 4 * 10 + 2 * 22 = 84 bits/model
+// Storage precision for warp models
+//
+// Warp models are initially calculated using WARPEDMODEL_PREC_BITS fractional
+// bits. This value is set quite high to reduce rounding error, especially
+// during the least-squares process.
+//
+// However, this precision is far more than is needed for the warp filter and
+// during storage, and excessive precision requires more hardware resources
+// for little gain. So we reduce the parameters to a lower precision
+// of (WARPEDMODEL_PREC_BITS - WARP_PARAM_REDUCE_BITS) after calculation.
+//
+// Note that the constraints in av2_get_shear_params() imply that the
+// non-translational parameters are limited to a range a little wider than
+// (-1/4, +1/4), but certainly narrower than (-1/2, +1/2). So they can be safely
+// stored in (WARPEDMODEL_PREC_BITS - WARP_PARAM_REDUCE_BITS) bits, including
+// the sign bit.
+//
+// In addition, the translational part of a warp model is clamped, to further
+// limit the number of bits required for storage.
+//
+// The upshot of this is that, to store a single 6-parameter AFFINE warp model,
+// hardware requires:
+// * (WARPEDMODEL_PREC_BITS - WARP_PARAM_REDUCE_BITS) bits for each of the 4
+//   non-translational parameters
+// * (WARPEDMODEL_PREC_BITS - WARP_PARAM_REDUCE_BITS + WARP_TRANS_INTEGER_BITS)
+//   bits for each of the 2 translational parameters
+//
+// for a total of 4 * 10 + 2 * 22 = 84 bits/model
 #define WARP_PARAM_REDUCE_BITS 6
 #define WARP_TRANS_INTEGER_BITS 12
 
@@ -460,57 +460,57 @@ static const WarpedMotionParams default_warp_params = {
 };
 // /* clang-format on */
 /* clang-format off */
-// // The following constants describe the various precisions
-// // of different parameters in the global motion experiment.
-// //
-// // Given the general homography:
-// //      [x'     (a  b  c   [x
-// //  z .  y'  =   d  e  f *  y
-// //       1]      g  h  i)    1]
-// //
-// // Constants using the name ALPHA here are related to parameters
-// // a, b, d, e. Constants using the name TRANS are related
-// // to parameters c and f.
-// //
-// // Anything ending in PREC_BITS is the number of bits of precision
-// // to maintain when converting from double to integer.
-// //
-// // The ABS parameters are used to create an upper and lower bound
-// // for each parameter. In other words, after a parameter is integerized
-// // it is clamped between -(1 << ABS_XXX_BITS) and (1 << ABS_XXX_BITS).
-// //
-// // XXX_PREC_DIFF and XXX_DECODE_FACTOR
-// // are computed once here to prevent repetitive
-// // computation on the decoder side. These are
-// // to allow the global motion parameters to be encoded in a lower
-// // precision than the warped model precision. This means that they
-// // need to be changed to warped precision when they are decoded.
-// //
-// // XX_MIN, XX_MAX are also computed to avoid repeated computation
+// The following constants describe the various precisions
+// of different parameters in the global motion experiment.
+//
+// Given the general homography:
+//      [x'     (a  b  c   [x
+//  z .  y'  =   d  e  f *  y
+//       1]      g  h  i)    1]
+//
+// Constants using the name ALPHA here are related to parameters
+// a, b, d, e. Constants using the name TRANS are related
+// to parameters c and f.
+//
+// Anything ending in PREC_BITS is the number of bits of precision
+// to maintain when converting from double to integer.
+//
+// The ABS parameters are used to create an upper and lower bound
+// for each parameter. In other words, after a parameter is integerized
+// it is clamped between -(1 << ABS_XXX_BITS) and (1 << ABS_XXX_BITS).
+//
+// XXX_PREC_DIFF and XXX_DECODE_FACTOR
+// are computed once here to prevent repetitive
+// computation on the decoder side. These are
+// to allow the global motion parameters to be encoded in a lower
+// precision than the warped model precision. This means that they
+// need to be changed to warped precision when they are decoded.
+//
+// XX_MIN, XX_MAX are also computed to avoid repeated computation
 
-// #define SUBEXPFIN_K 3
+#define SUBEXPFIN_K 3
 
-// #define GM_TRANS_PREC_BITS 3
-// #define GM_TRANS_ONLY_PREC_BITS 3
-// #define GM_ABS_TRANS_BITS 14
-// #define GM_ABS_TRANS_ONLY_BITS 14
-// #define GM_TRANS_PREC_DIFF (WARPEDMODEL_PREC_BITS - GM_TRANS_PREC_BITS)
-/*
- #define GM_TRANS_ONLY_PREC_DIFF \
-   (WARPEDMODEL_PREC_BITS - GM_TRANS_ONLY_PREC_BITS)
-*/
-// #define GM_TRANS_DECODE_FACTOR (1 << GM_TRANS_PREC_DIFF)
+#define GM_TRANS_PREC_BITS 3
+#define GM_TRANS_ONLY_PREC_BITS 3
+#define GM_ABS_TRANS_BITS 14
+#define GM_ABS_TRANS_ONLY_BITS 14
+#define GM_TRANS_PREC_DIFF (WARPEDMODEL_PREC_BITS - GM_TRANS_PREC_BITS)
 
-// #define GM_ALPHA_PREC_BITS 10
-// #define GM_ABS_ALPHA_BITS 9
-// #define GM_ALPHA_PREC_DIFF (WARPEDMODEL_PREC_BITS - GM_ALPHA_PREC_BITS)
-// #define GM_ALPHA_DECODE_FACTOR (1 << GM_ALPHA_PREC_DIFF)
+#define GM_TRANS_ONLY_PREC_DIFF \
+  (WARPEDMODEL_PREC_BITS - GM_TRANS_ONLY_PREC_BITS)
 
-// #define GM_TRANS_MAX ((1 << GM_ABS_TRANS_BITS) - 1)
-// #define GM_ALPHA_MAX ((1 << GM_ABS_ALPHA_BITS) - 1)
+#define GM_TRANS_DECODE_FACTOR (1 << GM_TRANS_PREC_DIFF)
 
-// #define GM_TRANS_MIN -GM_TRANS_MAX
-// #define GM_ALPHA_MIN -GM_ALPHA_MAX
+#define GM_ALPHA_PREC_BITS 10
+#define GM_ABS_ALPHA_BITS 9
+#define GM_ALPHA_PREC_DIFF (WARPEDMODEL_PREC_BITS - GM_ALPHA_PREC_BITS)
+#define GM_ALPHA_DECODE_FACTOR (1 << GM_ALPHA_PREC_DIFF)
+
+#define GM_TRANS_MAX ((1 << GM_ABS_TRANS_BITS) - 1)
+#define GM_ALPHA_MAX ((1 << GM_ABS_ALPHA_BITS) - 1)
+
+#define GM_TRANS_MIN -GM_TRANS_MAX
+#define GM_ALPHA_MIN -GM_ALPHA_MAX
 
 static INLINE int block_center_x(int mi_col, BLOCK_SIZE bs) {
   const int bw = block_size_wide[bs];
