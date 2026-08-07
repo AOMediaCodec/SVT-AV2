@@ -3501,7 +3501,6 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
     xd->tx_type_map        = mi_params->tx_type_map + grid_idx;
     xd->tx_type_map_stride = mi_params->mi_stride;
 
-    xd->tx_type_map[0] = blk_ptr->tx_type[0];
     //xd->cctx_type_map = mi_params->cctx_type_map + grid_idx;
     //xd->cctx_type_map_stride = mi_params->mi_stride;
 
@@ -3514,6 +3513,17 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
 
     const int bh = mi_size_high[bsize];
     const int bw = mi_size_wide[bsize];
+
+    const TX_SIZE tu_tx_size = max_txsize_rect_lookup[bsize];
+    const int     tu_cols    = AVMMAX(block_size_wide[bsize] / tx_size_wide[tu_tx_size], 1);
+    const int     tu_rows    = AVMMAX(block_size_high[bsize] / tx_size_high[tu_tx_size], 1);
+    for (int tu_r = 0; tu_r < tu_rows; tu_r++) {
+        for (int tu_c = 0; tu_c < tu_cols; tu_c++) {
+            const int map_off = (tu_r * tx_size_high_unit[tu_tx_size]) * xd->tx_type_map_stride +
+                tu_c * tx_size_wide_unit[tu_tx_size];
+            xd->tx_type_map[map_off] = blk_ptr->tx_type[tu_r * tu_cols + tu_c];
+        }
+    }
 
     // Check that mi_row/col are set properly in mbmi; if not, there was likely an
     // erroneous update in MD.

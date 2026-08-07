@@ -3392,9 +3392,7 @@ SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContex
 #if INTRA_DC_ONLY
         dc_cand_only_flag = 1;
 #endif
-        if (ctx->blk_geom->sq_size < 128) {
-            inject_intra_candidates(pcs, ctx, dc_cand_only_flag, &cand_total_cnt);
-        }
+        inject_intra_candidates(pcs, ctx, dc_cand_only_flag, &cand_total_cnt);
 #if !INTRA_DC_ONLY
         bool eval_intrabc = true;
 
@@ -3766,6 +3764,12 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
     blk_ptr->tx_type_uv = cand->transform_type_uv;
     svt_memcpy(&blk_ptr->quant_dc, &cand_bf->quant_dc, sizeof(QuantDcData));
     svt_memcpy(&blk_ptr->eob, &cand_bf->eob, sizeof(EobData));
+    const TxSize   tu_tx_size = (TxSize)tx_depth_to_tx_size[blk_ptr->block_mi.tx_depth][ctx->blk_geom->bsize];
+    const uint16_t step       = (uint16_t)(tx_size_wide_unit[tu_tx_size] * tx_size_high_unit[tu_tx_size]);
+    const uint16_t tu_count   = tx_blocks_per_depth[ctx->blk_geom->bsize][blk_ptr->block_mi.tx_depth];
+    for (uint16_t txb_itr = 0; txb_itr < tu_count; txb_itr++) {
+        blk_ptr->eob.y[txb_itr] = cand_bf->eob.y[txb_itr * step];
+    }
 
     // If bypassing EncDec, save recon/coeff
     if (ctx->bypass_encdec) {
@@ -3774,11 +3778,11 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
         const TxSize   tx_size      = tx_depth_to_tx_size[blk_ptr->block_mi.tx_depth][ctx->blk_geom->bsize];
         const int      tx_width     = SV1_tx_size_wide[tx_size];
         const int      tx_height    = SV1_tx_size_high[tx_size];
-        const TxSize   tx_size_uv   = av1_get_max_uv_txsize(ctx->blk_geom->bsize, 1, 1);
+        const TxSize   tx_size_uv   = svt_av2_get_max_uv_txsize(ctx->blk_geom->bsize, 1, 1);
         const int      tx_width_uv  = SV1_tx_size_wide[tx_size_uv];
         const int      tx_height_uv = SV1_tx_size_high[tx_size_uv];
         for (uint16_t txb_itr = 0; txb_itr < tu_total_count; txb_itr++) {
-            const bool uv_pass = (blk_ptr->block_mi.tx_depth == 0 || txb_itr == 0);
+            const bool uv_pass = (txb_itr == 0);
 
             int32_t* src_ptr = &(((int32_t*)cand_bf->quant->y_buffer)[txb_1d_offset]);
             int32_t* dst_ptr = &(((int32_t*)ctx->blk_ptr->coeff_tmp->y_buffer)[txb_1d_offset]);
