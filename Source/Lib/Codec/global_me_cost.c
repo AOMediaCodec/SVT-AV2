@@ -27,8 +27,8 @@ int svt_aom_gm_get_params_cost(const SV1_WarpedMotionParams* gm, const SV1_Warpe
     const int trans_max       = (1 << trans_bits) - 1;
 
     switch (gm->wmtype) {
-    case SV1_AFFINE:
-    case SV1_ROTZOOM:
+    case AFFINE:
+    case ROTZOOM:
         params_cost += avm_count_signed_primitive_refsubexpfin(
             GM_ALPHA_MAX + 1,
             SUBEXPFIN_K,
@@ -38,7 +38,7 @@ int svt_aom_gm_get_params_cost(const SV1_WarpedMotionParams* gm, const SV1_Warpe
                                                                SUBEXPFIN_K,
                                                                (ref_gm->wmmat[3] >> GM_ALPHA_PREC_DIFF),
                                                                (gm->wmmat[3] >> GM_ALPHA_PREC_DIFF));
-        if (gm->wmtype >= SV1_AFFINE) {
+        if (gm->wmtype >= AFFINE) {
             params_cost += avm_count_signed_primitive_refsubexpfin(GM_ALPHA_MAX + 1,
                                                                    SUBEXPFIN_K,
                                                                    (ref_gm->wmmat[4] >> GM_ALPHA_PREC_DIFF),
@@ -58,7 +58,7 @@ int svt_aom_gm_get_params_cost(const SV1_WarpedMotionParams* gm, const SV1_Warpe
                                                                (ref_gm->wmmat[1] >> trans_prec_diff),
                                                                (gm->wmmat[1] >> trans_prec_diff));
         AOM_FALLTHROUGH_INTENDED;
-    case SV1_IDENTITY:
+    case IDENTITY:
         break;
     default:
         assert(0);
