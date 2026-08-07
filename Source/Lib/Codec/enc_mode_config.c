@@ -170,14 +170,12 @@ uint8_t svt_aom_get_enable_me_16x16(EncMode enc_mode) {
     return enable_me_16x16;
 }
 
-uint8_t svt_aom_get_gm_core_level(EncMode enc_mode, bool resize_off) {
+uint8_t svt_aom_get_gm_core_level(EncMode enc_mode) {
     uint8_t gm_level = 0;
-    if (resize_off) {
-        if (enc_mode <= ENC_M1) {
-            gm_level = 1;
-        } else {
-            gm_level = 0;
-        }
+    if (enc_mode <= ENC_M1) {
+        gm_level = 1;
+    } else {
+        gm_level = 0;
     }
     return gm_level;
 }
@@ -190,8 +188,8 @@ uint8_t svt_aom_derive_gm_level(PictureParentControlSet* pcs, bool resize_off) {
     // disable global motion when reference scaling enabled,
     // even if current pic is not scaled, because its reference
     // pics might be scaled in different size
-    if (!is_islice) {
-        gm_level = svt_aom_get_gm_core_level(enc_mode, resize_off);
+    if (!is_islice && resize_off && pcs->av2_cm->seq_params.enable_global_motion) {
+        gm_level = svt_aom_get_gm_core_level(enc_mode);
     }
     return gm_level;
 }

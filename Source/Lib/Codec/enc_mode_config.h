@@ -51,6 +51,7 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
 void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* ctx);
 void svt_aom_sig_deriv_enc_dec_allintra(PictureControlSet* pcs, ModeDecisionContext* ctx);
 
+uint8_t svt_aom_get_gm_core_level(EncMode enc_mode);
 void    svt_aom_set_gm_controls(PictureParentControlSet* pcs, uint8_t gm_level);
 uint8_t svt_aom_derive_gm_level(PictureParentControlSet* pcs, bool resize_off);
 

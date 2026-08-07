@@ -13,7 +13,6 @@
 #include <stdlib.h>
 
 #include "global_me.h"
-#include "global_me_cost.h"
 #include "reference_object.h"
 #include "me_process.h"
 #include "warped_motion.h"
@@ -21,6 +20,8 @@
 #include "global_motion.h"
 #include "corner_detect.h"
 #include "aom_dsp_rtcd.h"
+#include "avm_compat/av2/common/cost.h"
+#include "avm_compat/avm_dsp/binary_codes_writer.h"
 // Normalized distortion-based thresholds
 #define GMV_ME_SAD_TH_0 1
 #define GMV_ME_SAD_TH_1 5
@@ -35,6 +36,56 @@ static void compute_global_motion(PictureParentControlSet* pcs, int* frm_corners
                                   uint8_t            sf, //downsacle factor between det and refinement
                                   uint8_t chess_refn, WarpedMotionParams* best_wm, MvSubpelPrecision precision,
                                   uint8_t list_idx, uint8_t ref_idx);
+
+
+static int svt_aom_gm_get_params_cost(const WarpedMotionParams* gm, const WarpedMotionParams* ref_gm,
+    MvSubpelPrecision precision) {
+    const int precision_loss = get_gm_precision_loss(precision);
+    (void)precision_loss;
+    int       params_cost = 0;
+    const int trans_bits = GM_ABS_TRANS_BITS;
+    const int trans_prec_diff = GM_TRANS_PREC_DIFF;
+    const int trans_max = (1 << trans_bits) - 1;
+
+    switch (gm->wmtype) {
+    case AFFINE:
+    case ROTZOOM:
+        params_cost += avm_count_signed_primitive_refsubexpfin(
+            GM_ALPHA_MAX + 1,
+            SUBEXPFIN_K,
+            (ref_gm->wmmat[2] >> GM_ALPHA_PREC_DIFF) - (1 << GM_ALPHA_PREC_BITS),
+            (gm->wmmat[2] >> GM_ALPHA_PREC_DIFF) - (1 << GM_ALPHA_PREC_BITS));
+        params_cost += avm_count_signed_primitive_refsubexpfin(GM_ALPHA_MAX + 1,
+            SUBEXPFIN_K,
+            (ref_gm->wmmat[3] >> GM_ALPHA_PREC_DIFF),
+            (gm->wmmat[3] >> GM_ALPHA_PREC_DIFF));
+        if (gm->wmtype >= AFFINE) {
+            params_cost += avm_count_signed_primitive_refsubexpfin(GM_ALPHA_MAX + 1,
+                SUBEXPFIN_K,
+                (ref_gm->wmmat[4] >> GM_ALPHA_PREC_DIFF),
+                (gm->wmmat[4] >> GM_ALPHA_PREC_DIFF));
+            params_cost += avm_count_signed_primitive_refsubexpfin(
+                GM_ALPHA_MAX + 1,
+                SUBEXPFIN_K,
+                (ref_gm->wmmat[5] >> GM_ALPHA_PREC_DIFF) - (1 << GM_ALPHA_PREC_BITS),
+                (gm->wmmat[5] >> GM_ALPHA_PREC_DIFF) - (1 << GM_ALPHA_PREC_BITS));
+        }
+        params_cost += avm_count_signed_primitive_refsubexpfin(trans_max + 1,
+            SUBEXPFIN_K,
+            (ref_gm->wmmat[0] >> trans_prec_diff),
+            (gm->wmmat[0] >> trans_prec_diff));
+        params_cost += avm_count_signed_primitive_refsubexpfin(trans_max + 1,
+            SUBEXPFIN_K,
+            (ref_gm->wmmat[1] >> trans_prec_diff),
+            (gm->wmmat[1] >> trans_prec_diff));
+        AOM_FALLTHROUGH_INTENDED;
+    case IDENTITY:
+        break;
+    default:
+        assert(0);
+    }
+    return (params_cost << AV2_PROB_COST_SHIFT);
+}
 
 //gm pre-processing pass, is an analysis pass done at the same time TF to detect any GM activity in
 //the clip. in case of detection in this pre-processing phase, a second GM detection pass is invoked.

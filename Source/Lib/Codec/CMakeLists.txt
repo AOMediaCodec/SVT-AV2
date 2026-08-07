@@ -151,8 +151,6 @@ set(all_files
         global_motion.h
         global_me.c
         global_me.h
-        global_me_cost.c
-        global_me_cost.h
         grainSynthesis.c
         grainSynthesis.h
         hash.c

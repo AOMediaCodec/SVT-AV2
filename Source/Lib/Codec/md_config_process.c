@@ -307,7 +307,6 @@ void mdc_init_qp_update(PictureControlSet* pcs) {
     pcs->skip_coded_area  = 0;
     pcs->hp_coded_area    = 0;
     pcs->avg_cnt_zeromv   = 0;
-    // TODO: do we need to update the GM fields?
     svt_av2_qm_init(pcs->ppcs);
 
     // Initialize the frame rate estimation tables
