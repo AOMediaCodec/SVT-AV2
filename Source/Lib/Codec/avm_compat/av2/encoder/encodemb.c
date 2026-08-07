@@ -1551,8 +1551,7 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
         OPT_TYPE INTRA_BLOCK_OPT_TYPE = TRELLIS_DROPOUT_OPT;
 
         const TX_CLASS tx_class = tx_type_to_class[get_primary_tx_type(tx_type)];
-        int use_tcq = tcq_enable(cm->features.tcq_mode,
-                 xd->lossless[mbmi->segment_id], plane, tx_class);
+        int            use_tcq  = tcq_enable(cm->features.tcq_mode, xd->lossless[mbmi->segment_id], plane, tx_class);
         if (use_tcq) {
             // Dropout setting should be disabled when Trellis Coded Quant is
             // enabled.
@@ -1564,17 +1563,13 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
         // Whether trellis or dropout optimization is required for key frames and
         // intra frames.
         const bool do_trellis = (frame_is_intra_only(cm) &&
-                                 (KEY_BLOCK_OPT_TYPE == TRELLIS_OPT ||
-                                  KEY_BLOCK_OPT_TYPE == TRELLIS_DROPOUT_OPT)) ||
-                                (!frame_is_intra_only(cm) &&
-                                 (INTRA_BLOCK_OPT_TYPE == TRELLIS_OPT ||
-                                  INTRA_BLOCK_OPT_TYPE == TRELLIS_DROPOUT_OPT));
+                                 (KEY_BLOCK_OPT_TYPE == TRELLIS_OPT || KEY_BLOCK_OPT_TYPE == TRELLIS_DROPOUT_OPT)) ||
+            (!frame_is_intra_only(cm) &&
+             (INTRA_BLOCK_OPT_TYPE == TRELLIS_OPT || INTRA_BLOCK_OPT_TYPE == TRELLIS_DROPOUT_OPT));
         const bool do_dropout = (frame_is_intra_only(cm) &&
-                                 (KEY_BLOCK_OPT_TYPE == DROPOUT_OPT ||
-                                  KEY_BLOCK_OPT_TYPE == TRELLIS_DROPOUT_OPT)) ||
-                                (!frame_is_intra_only(cm) &&
-                                 (INTRA_BLOCK_OPT_TYPE == DROPOUT_OPT ||
-                                  INTRA_BLOCK_OPT_TYPE == TRELLIS_DROPOUT_OPT));
+                                 (KEY_BLOCK_OPT_TYPE == DROPOUT_OPT || KEY_BLOCK_OPT_TYPE == TRELLIS_DROPOUT_OPT)) ||
+            (!frame_is_intra_only(cm) &&
+             (INTRA_BLOCK_OPT_TYPE == DROPOUT_OPT || INTRA_BLOCK_OPT_TYPE == TRELLIS_DROPOUT_OPT));
         const int fsc_mode = 0;
 
         if (quant_param.use_optimize_b && do_trellis) {

@@ -1019,12 +1019,12 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
             av2_encode_intra_planes(pcs, ctx, cand_bf, input_pic, loc);
         }
 
-        const uint16_t txb_count = tx_blocks_per_depth[ctx->blk_geom->bsize][cand->block_mi.tx_depth];
-        const TxSize tu_tx_size  = (TxSize)tx_depth_to_tx_size[cand->block_mi.tx_depth][ctx->blk_geom->bsize];
-        const int    tus_per_row = AVMMAX(ctx->blk_geom->bwidth / tx_size_wide[tu_tx_size], 1);
+        const uint16_t txb_count   = tx_blocks_per_depth[ctx->blk_geom->bsize][cand->block_mi.tx_depth];
+        const TxSize   tu_tx_size  = (TxSize)tx_depth_to_tx_size[cand->block_mi.tx_depth][ctx->blk_geom->bsize];
+        const int      tus_per_row = AVMMAX(ctx->blk_geom->bwidth / tx_size_wide[tu_tx_size], 1);
         for (uint16_t txb_itr = 0; txb_itr < txb_count; txb_itr++) {
-            const int blk_row = (txb_itr / tus_per_row) * tx_size_high_unit[tu_tx_size];
-            const int blk_col = (txb_itr % tus_per_row) * tx_size_wide_unit[tu_tx_size];
+            const int blk_row                      = (txb_itr / tus_per_row) * tx_size_high_unit[tu_tx_size];
+            const int blk_col                      = (txb_itr % tus_per_row) * tx_size_wide_unit[tu_tx_size];
             cand_bf->cand->transform_type[txb_itr] = xd->tx_type_map[blk_row * xd->tx_type_map_stride + blk_col];
         }
         cand_bf->cnt_nz_coeff = 0;
@@ -1131,12 +1131,12 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
             const TxType      primary_ty    = (TxType)get_primary_tx_type(x_fb->e_mbd.tx_type_map[0]);
             const SCAN_ORDER* so_y          = get_scan(tx_size_y_fb, primary_ty);
             const SCAN_ORDER* so_uv         = get_scan(tx_size_uv_fb, DCT_DCT);
-            const uint16_t txb_count_y = tx_blocks_per_depth[ctx->blk_geom->bsize][cand->block_mi.tx_depth];
-            const int      step_y      = tx_size_wide_unit[tx_size_y_fb] * tx_size_high_unit[tx_size_y_fb];
+            const uint16_t    txb_count_y   = tx_blocks_per_depth[ctx->blk_geom->bsize][cand->block_mi.tx_depth];
+            const int         step_y        = tx_size_wide_unit[tx_size_y_fb] * tx_size_high_unit[tx_size_y_fb];
             for (uint16_t txb_itr = 0; txb_itr < txb_count_y; txb_itr++) {
-                const int block                    = txb_itr * step_y;
-                uint16_t  eob_y                    = x_fb->plane[0].eobs[block];
-                cand_bf->quant_dc.y[txb_itr]       = (int8_t)svt_av2_compute_cul_level(
+                const int block              = txb_itr * step_y;
+                uint16_t  eob_y              = x_fb->plane[0].eobs[block];
+                cand_bf->quant_dc.y[txb_itr] = (int8_t)svt_av2_compute_cul_level(
                     so_y->scan, (const int32_t*)x_fb->plane[0].qcoeff + BLOCK_OFFSET(block), &eob_y);
             }
             uint16_t eob_u         = x_fb->plane[1].eobs[0];

@@ -962,10 +962,8 @@ void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, M
             tx_size = av2_get_tx_size(plane, xd);
         }
 
-        const int bwidth    = plane ? ctx->blk_geom->bwidth_uv : ctx->blk_geom->bwidth;
-        const int bheight   = plane ? ctx->blk_geom->bheight_uv : ctx->blk_geom->bheight;
-        const int blk_org_x = plane ? ctx->round_origin_x >> 1 : ctx->blk_org_x;
-        const int blk_org_y = plane ? ctx->round_origin_y >> 1 : ctx->blk_org_y;
+        const int bwidth  = plane ? ctx->blk_geom->bwidth_uv : ctx->blk_geom->bwidth;
+        const int bheight = plane ? ctx->blk_geom->bheight_uv : ctx->blk_geom->bheight;
 
         /* Ensure predictor dispatch tables are initialised (lazy, idempotent). */
         av2_init_intra_predictors();
