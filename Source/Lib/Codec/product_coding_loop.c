@@ -44,6 +44,7 @@
 #include "adaptive_mv_pred.h"
 #include "segmentation.h"
 #include "avm_compat/av2/common/mvref_common.h"
+#include "avm_compat/av2/common/reconinter.h"
 
 void av2_find_mv_refs(const AV2_COMMON* cm, const MACROBLOCKD* xd, MB_MODE_INFO* mi, MV_REFERENCE_FRAME ref_frame,
                       uint8_t ref_mv_count[MODE_CTX_REF_FRAMES], CANDIDATE_MV ref_mv_stack[][MAX_REF_MV_STACK_SIZE],
@@ -1197,12 +1198,6 @@ static void md_stage_0(PictureControlSet* pcs, ModeDecisionContext* ctx,
                        uint32_t max_buffers) {
     // Set MD Staging fast_loop_core settings
     ctx->mds_do_ifs = (ctx->ifs_ctrls.level == IFS_MDS0);
-    /* If the interpolation filter type is known, assign it, OW will be assigned in IFS search.
-     * NB intra_bc always uses BILINEAR, but the IBC filters are updated automatically during prediction, so
-     * no need for a special check here. */
-    const InterpFilter default_interp_filter = (pcs->ppcs->av2_cm->features.interp_filter == SWITCHABLE)
-        ? 0
-        : av1_broadcast_interp_filter(pcs->ppcs->av2_cm->features.interp_filter);
     ctx->mds_do_chroma                       = false;
     // 2nd fast loop: src-to-recon
     uint32_t highest_cost_index = cand_bf_start_index;
@@ -1250,7 +1245,10 @@ static void md_stage_0(PictureControlSet* pcs, ModeDecisionContext* ctx,
                 }
             }
             cand->block_mi.tx_depth       = 0;
-            cand->block_mi.interp_filters = default_interp_filter;
+            // Note the cand->mbmi hasn't been copied to ctx->av2x->e_mbd yet
+            set_default_interp_filters(
+                &cand->mbmi, pcs->ppcs->av2_cm, &ctx->av2x->e_mbd, pcs->ppcs->av2_cm->features.interp_filter);
+            cand->block_mi.interp_filters = av1_broadcast_interp_filter(cand->mbmi.interp_fltr);
             // Check whether a candidate should be considered in the current iteration
             if (tot_itr > 1) {
                 if (!process_cand_itr(ctx, cand, itr, best_reg_intra_mode, best_reg_intra_cost, regular_intra_cost)) {

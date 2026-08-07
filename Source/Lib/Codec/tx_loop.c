@@ -938,17 +938,12 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
     cand_bf->v_has_coeff = 0;
 
 #if USE_AV2_RDOQ
-    // RDOQ needs cost tables, base lambda, and a scratch coef_info buffer
-    // on the MACROBLOCK. SVT keeps the tables on MdRateEstimationContext
-    // (per-thread MD ctx) and the lambda in ctx->rdmult; just point
-    // x at them. coef_info is a per-coefficient parity-hiding scratch buffer
+    // RDOQ needs a scratch coef_info buffer on the MACROBLOCK.
+    // coef_info is a per-coefficient parity-hiding scratch buffer
     // sized for MAX_TX_SQUARE (64x64 = 4096 entries). The init loop in
     // av2_optimize_txb_new clears coef_info[0..eob) unconditionally even
     // though parity hiding is off in SVT, so the pointer must be valid.
     x->coef_info   = ctx->rdoq_coef_info_buf;
-    x->coeff_costs = ctx->md_rate_est_ctx->coeff_costs;
-    x->mode_costs  = ctx->md_rate_est_ctx->mode_costs;
-    x->rdmult      = (int)rdmult;
 
     // Point pd->above/left_entropy_context at SVT's MD neighbor arrays
     // so the vendored av2_get_entropy_contexts (restored in rd.c) can
@@ -1123,7 +1118,8 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
         }
 
         assert(IMPLIES(!cand_bf->block_has_coeff, pred_sse == cand_bf->full_dist));
-        svt_aom_full_cost(ctx, cand_bf, x->rdmult, pred_sse);
+        assert(rdmult == x->rdmult);
+        svt_aom_full_cost(ctx, cand_bf, rdmult, pred_sse);
 #endif
 
         return;

@@ -1983,7 +1983,7 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
 
         // Interpolation filter search (AVM). Runs at the IFS MD stage on switchable frames.
         if (ctx->mds_do_ifs && pcs->ppcs->av2_cm->features.interp_filter == SWITCHABLE &&
-            !cand->mbmi.use_intrabc[xd->tree_type == CHROMA_PART]) {
+            av2_is_interp_needed(pcs->ppcs->av2_cm, xd) && !cand->mbmi.use_intrabc[xd->tree_type == CHROMA_PART]) {
             MACROBLOCK*         x = ctx->av2x;
             HandleInterModeArgs ifs_args;
             ifs_args.interp_filter_stats_idx = 0;
@@ -2007,6 +2007,9 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
             cand->block_mi.interp_filters = av1_broadcast_interp_filter(ifs_best);
             cand->mbmi.interp_fltr        = ifs_best;
             cand_bf->fast_luma_rate += ifs_switchable_rate;
+            // rdmult may be scaled for 10bit because the search scales the SSE range, while most other parts
+            // of MD do not. Reset to the original value to avoid issues.
+            x->rdmult = (int)(ctx->hbd_md ? ctx->rdmult[SVT_10_BIT_MD] : ctx->rdmult[SVT_8_BIT_MD]);
         }
 
         av2_enc_build_inter_predictor(

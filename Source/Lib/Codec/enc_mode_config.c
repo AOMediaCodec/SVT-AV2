@@ -1127,7 +1127,7 @@ static uint8_t svt_aom_get_wn_filter_level_default(EncMode enc_mode, uint8_t inp
     if (enc_mode <= ENC_MR) {
         wn_filter_lvl = 1;
     } else if (enc_mode <= ENC_M0) {
-        wn_filter_lvl = 4;   
+        wn_filter_lvl = 4;
     } else if (enc_mode <= ENC_M1) {
         wn_filter_lvl = is_not_last_layer ? 4 : 0;
     } else {
