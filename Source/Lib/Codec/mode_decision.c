@@ -1758,8 +1758,8 @@ static void av2_inject_global_candidates(PictureControlSet* pcs, ModeDecisionCon
             cand->block_mi.num_proj_ref       = ctx->wm_sample_info[frame_type].num;
             // svt_aom_product_full_mode_decision copies wm_params_l0/l1 for every winning GLOBALMV
             // block; fast_cand_array is not zero-initialised, so seed them rather than read garbage.
-            cand->wm_params_l0 = SV1_default_warp_params;
-            cand->wm_params_l1 = SV1_default_warp_params;
+            cand->wm_params_l0 = default_warp_params;
+            cand->wm_params_l1 = default_warp_params;
             INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
 
             cand->mbmi                 = cand_array[0].mbmi;
@@ -1819,8 +1819,8 @@ static void av2_inject_global_candidates(PictureControlSet* pcs, ModeDecisionCon
             cand->block_mi.mv[1].as_int       = to_inj_mv1.as_int;
             cand->block_mi.ref_frame[0]       = rf[0];
             cand->block_mi.ref_frame[1]       = rf[1];
-            cand->wm_params_l0                = SV1_default_warp_params;
-            cand->wm_params_l1                = SV1_default_warp_params;
+            cand->wm_params_l0                = default_warp_params;
+            cand->wm_params_l1                = default_warp_params;
             determine_compound_mode(pcs, ctx, cand, MD_COMP_AVG);
             INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
 
@@ -3690,8 +3690,8 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
         }
         if (blk_ptr->block_mi.motion_mode == SV1_WARPED_CAUSAL ||
             (cand->block_mi.mode == SV1_GLOBALMV || cand->block_mi.mode == SV1_GLOBAL_GLOBALMV)) {
-            svt_memcpy(&ctx->blk_ptr->wm_params_l0, &cand->wm_params_l0, sizeof(SV1_WarpedMotionParams));
-            svt_memcpy(&ctx->blk_ptr->wm_params_l1, &cand->wm_params_l1, sizeof(SV1_WarpedMotionParams));
+            svt_memcpy(&ctx->blk_ptr->wm_params_l0, &cand->wm_params_l0, sizeof(WarpedMotionParams));
+            svt_memcpy(&ctx->blk_ptr->wm_params_l1, &cand->wm_params_l1, sizeof(WarpedMotionParams));
         }
 
         {

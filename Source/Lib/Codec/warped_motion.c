@@ -351,7 +351,7 @@ static int16_t sv1_resolve_divisor_32(uint32_t D, int16_t* shift) {
     return SV1_div_lut[f];
 }
 
-static int is_affine_valid(const SV1_WarpedMotionParams* const wm) {
+static int is_affine_valid(const WarpedMotionParams* const wm) {
     const int32_t* mat = wm->wmmat;
     return (mat[2] > 0);
 }
@@ -365,7 +365,7 @@ static int is_affine_shear_allowed(int16_t alpha, int16_t beta, int16_t gamma, i
     }
 }
 
-static int find_affine_int(int np, const int* pts1, const int* pts2, BlockSize bsize, Mv mv, SV1_WarpedMotionParams* wm,
+static int find_affine_int(int np, const int* pts1, const int* pts2, BlockSize bsize, Mv mv, WarpedMotionParams* wm,
                            int mi_row, int mi_col) {
     int32_t A[2][2] = {{0, 0}, {0, 0}};
     int32_t bx[2]   = {0, 0};
@@ -473,7 +473,7 @@ static int find_affine_int(int np, const int* pts1, const int* pts2, BlockSize b
     return 0;
 }
 
-bool svt_find_projection(int np, int* pts1, int* pts2, BlockSize bsize, Mv mv, SV1_WarpedMotionParams* wm_params,
+bool svt_find_projection(int np, int* pts1, int* pts2, BlockSize bsize, Mv mv, WarpedMotionParams* wm_params,
                          int mi_row, int mi_col) {
     if (find_affine_int(np, pts1, pts2, bsize, mv, wm_params, mi_row, mi_col)) {
         return 1;
@@ -686,7 +686,7 @@ void svt_av2_warp_affine_c(const int32_t* mat, const uint8_t* ref, int width, in
     }
 }
 
-void svt_warp_plane(SV1_WarpedMotionParams* wm, const uint8_t* const ref, int width, int height, int stride,
+void svt_warp_plane(WarpedMotionParams* wm, const uint8_t* const ref, int width, int height, int stride,
                     uint8_t* pred, int p_col, int p_row, int p_width, int p_height, int p_stride, int subsampling_x,
                     int subsampling_y, ConvolveParams* conv_params) {
     assert(wm->wmtype <= AFFINE);
@@ -829,7 +829,7 @@ void svt_av2_highbd_warp_affine_c(const int32_t* mat, const uint8_t* ref8b, cons
     }
 }
 
-static void highbd_warp_plane(SV1_WarpedMotionParams* wm, const uint8_t* const ref8, const uint8_t* const ref_2b,
+static void highbd_warp_plane(WarpedMotionParams* wm, const uint8_t* const ref8, const uint8_t* const ref_2b,
                               int width, int height, int stride, const uint8_t* const pred8, int p_col, int p_row,
                               int p_width, int p_height, int p_stride, int subsampling_x, int subsampling_y, int bd,
                               ConvolveParams* conv_params) {
@@ -868,7 +868,7 @@ static void highbd_warp_plane(SV1_WarpedMotionParams* wm, const uint8_t* const r
                                delta);
 }
 
-void svt_av2_warp_plane(SV1_WarpedMotionParams* wm, int use_hbd, int bd, const uint8_t* ref, const uint8_t* ref_2b,
+void svt_av2_warp_plane(WarpedMotionParams* wm, int use_hbd, int bd, const uint8_t* ref, const uint8_t* ref_2b,
                         int width, int height, int stride, uint8_t* pred, int p_col, int p_row, int p_width,
                         int p_height, int p_stride, int subsampling_x, int subsampling_y, ConvolveParams* conv_params) {
     if (use_hbd) {
@@ -907,7 +907,7 @@ void svt_av2_warp_plane(SV1_WarpedMotionParams* wm, int use_hbd, int bd, const u
 }
 
 // Returns 1 on success or 0 on an invalid affine set
-int svt_get_shear_params(SV1_WarpedMotionParams* wm) {
+int svt_get_shear_params(WarpedMotionParams* wm) {
     const int32_t* mat = wm->wmmat;
     if (!is_affine_valid(wm)) {
         return 0;

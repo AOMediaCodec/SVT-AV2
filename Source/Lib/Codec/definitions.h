@@ -1133,18 +1133,6 @@ typedef struct LoopFilterInfoN {
 
 #define MAX_PARAMDIM 6
 
-// The order of values in the wmmat matrix below is best described
-// by the affine transformation:
-//      [x'     (m2 m3 m0   [x
-//  z .  y'  =   m4 m5 m1 *  y
-//       1]       0  0 1)    1]
-typedef struct {
-    int32_t                wmmat[8];
-    int16_t                alpha, beta, gamma, delta;
-    TransformationType wmtype;
-    int8_t                 invalid;
-} SV1_WarpedMotionParams;
-
 /*! Scale factors and scaling function pointers  when reference and current frame dimensions are not equal */
 typedef struct ScaleFactors {
     int32_t x_scale_fp; // horizontal fixed point scale factor
@@ -1157,13 +1145,6 @@ typedef struct ScaleFactors {
 } ScaleFactors;
 
 /* clang-format off */
-static const SV1_WarpedMotionParams SV1_default_warp_params = {
-    {0, 0, (1 << WARPEDMODEL_PREC_BITS), 0, 0, (1 << WARPEDMODEL_PREC_BITS)},
-    0, 0, 0, 0,
-    IDENTITY,
-    0,
-};
-
 /***********************************    AV1_OBU     ********************************/
 
 //**********************************************************************************************************************//
