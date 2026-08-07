@@ -1805,6 +1805,26 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                         // Allocate the root ptree node on the fly; child nodes are allocated as
                         // needed for each split partition (see svt_aom_encode_sb).
                         sb_ptr->ptree = av2_alloc_ptree_node(NULL, 0);
+
+                        // Position the AVM-side MACROBLOCKD for the encode pass, after MD has
+                        // finished with it. Mirrors ec_process.c: the above partition context is
+                        // with respect to the frame, the left one with respect to the superblock,
+                        // and the left region is zeroed at the start of each SB row so the last
+                        // block of the previous row does not leak into this one.
+                        if (pcs->cdf_ctrl.enabled) {
+                            MACROBLOCKD* av2_xd     = &ed_ctx->md_ctx->av2x->e_mbd;
+                            av2_xd->tile_ctx        = &pcs->ec_ctx_array[sb_index];
+                            av2_xd->above_partition_context[0] =
+                                (PARTITION_CONTEXT*)pcs->ep_partition_context_na[ed_ctx->tile_index]->top_array;
+                            av2_xd->left_partition_context[0] =
+                                (PARTITION_CONTEXT*)pcs->ep_partition_context_na[ed_ctx->tile_index]->left_array;
+                            if (x_sb_index == 0) {
+                                const int mi_row_sb = sb_origin_y >> MI_SIZE_LOG2;
+                                memset(av2_xd->left_partition_context[0] + (mi_row_sb & MAX_MIB_MASK),
+                                       0,
+                                       mi_size_high[pcs->ppcs->av2_cm->sb_size] * sizeof(PARTITION_CONTEXT));
+                            }
+                        }
                         svt_aom_encode_sb(scs,
                                           pcs,
                                           ed_ctx,

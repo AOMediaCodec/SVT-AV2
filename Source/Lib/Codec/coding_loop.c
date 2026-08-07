@@ -68,21 +68,6 @@ void svt_aom_residual_kernel(uint8_t* input, uint32_t input_offset, uint32_t inp
     }
 }
 
-/*******************************************************************************
- * Updates the partition stats/CDF for the current block
- ******************************************************************************/
-static void svt_aom_update_part_stats(PictureControlSet* pcs, const PartitionType partition, const BlockSize bsize,
-                                      const uint16_t tile_idx, const uint32_t sb_index, const int mi_row,
-                                      const int mi_col) {
-    UNUSED(pcs);
-    UNUSED(partition);
-    UNUSED(bsize);
-    UNUSED(tile_idx);
-    UNUSED(sb_index);
-    UNUSED(mi_row);
-    UNUSED(mi_col);
-}
-
 void svt_aom_store16bit_input_src(PictureBufferDesc* input_sample16bit_buffer, PictureControlSet* pcs, uint32_t sb_x,
                                   uint32_t sb_y, uint32_t sb_w, uint32_t sb_h) {
     uint32_t  row_it;
@@ -575,7 +560,6 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
         const int                         grid_idx  = mi_row * mi_params->mi_stride + mi_col;
         xd->mi                                      = mi_params->mi_grid_base + grid_idx;
         xd->mi_stride                               = mi_params->mi_stride;
-        xd->tile_ctx                                = &pcs->ec_ctx_array[sb_index];
         x->mbmi_ext_frame                           = &blk_ptr->mbmi_ext_frame;
         MB_MODE_INFO* const av2_mbmi                = xd->mi[0];
         const BLOCK_SIZE    av2_bsize               = av2_mbmi->sb_type[xd->tree_type == CHROMA_PART];
@@ -672,10 +656,20 @@ void svt_aom_encode_sb(SequenceControlSet* scs, PictureControlSet* pcs, EncDecCo
     // TODO: Remove ctx->shape; it is only present in unused AV1 paths
     ctx->md_ctx->shape = (Part)PARTITION_NONE;
 
-    if (pcs->cdf_ctrl.update_se) {
+    if (pcs->cdf_ctrl.update_se && is_partition_point(bsize)) {
         // Update the partition stats
-        svt_aom_update_part_stats(
-            pcs, SV1_PARTITION_NONE, av2_to_av1_bsize[bsize], ctx->tile_index, ctx->sb_index, mi_row, mi_col);
+        update_partition_stats(pcs->ppcs->av2_cm,
+                               &ctx->md_ctx->av2x->e_mbd,
+                               (pc_tree->parent ? pc_tree->parent->region_type : INTRA_REGION),
+                               1 /*allow_update_cdf*/,
+                               &pcs->ppcs->av2_cm->mi_params,
+                               NULL /*ptree_luma*/,
+                               &pc_tree->chroma_ref_info,
+                               partition,
+                               mi_row,
+                               mi_col,
+                               bsize,
+                               0 /*ctx*/);
     }
 
     if (partition == PARTITION_NONE) {
