@@ -885,7 +885,18 @@ void av2_write_coeffs_txb(const AV2_COMMON* const cm, MACROBLOCK* const x, avm_w
     const uint8_t*  entropy_ctx = cb_coef_buff->entropy_ctx[plane] + txb_offset;
     const TX_SIZE   txs_ctx     = get_txsize_entropy_ctx(tx_size);
     FRAME_CONTEXT*  ec_ctx      = xd->tile_ctx;
-    if (!cm->features.coded_lossless) {
+    if (!cm->features.coded_lossless &&
+        (cm->rst_info[0].frame_restoration_type != RESTORE_NONE ||
+         cm->rst_info[1].frame_restoration_type != RESTORE_NONE ||
+         cm->rst_info[2].frame_restoration_type != RESTORE_NONE)) {
+        // mi_params->tx_skip is only updated when restoration filtering is tested. The update happens
+        // in encdec and is gated by pcs->ppcs->enable_restoration. Since that signal is not available
+        // here, only check the assert when the frame restoration type is not none. It's possible the
+        // search is performed (in which case mi_params->tx_skip would be available) but restoration is
+        // not selected. In that case, we would not check the assert, but the alternative is the assert
+        // may fire erroneously (e.g. if restoration is not enabled for the current frame, but is enabled
+        // for other frames; in that case mi_params->tx_skip would not be updated for the restoration-off
+        // frame, but would be set to the state of the previous frame causing a mismatch).
         // Assert only when LR is enabled.
         assert((eob == 0) ==
                av2_get_txk_skip(
