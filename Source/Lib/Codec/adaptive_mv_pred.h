@@ -43,11 +43,6 @@ void svt_aom_get_av1_mv_pred_drl(struct ModeDecisionContext* ctx, BlkStruct* blk
 MbModeInfo* get_mbmi(PictureControlSet* pcs, uint32_t blk_org_x, uint32_t blk_org_y);
 void        svt_aom_update_mi_map(PictureControlSet* pcs, struct ModeDecisionContext* ctx, PC_TREE* pc_tree);
 
-void svt_av2_find_best_ref_mvs_from_stack(int allow_hp, CandidateMv ref_mv_stack[][MAX_REF_MV_STACK_SIZE],
-                                          MacroBlockD* xd, MvReferenceFrame ref_frame, Mv* nearest_mv, Mv* near_mv,
-                                          int is_integer);
-int svt_aom_is_dv_valid(const Mv dv, const MacroBlockD* xd, int mi_row, int mi_col, BlockSize bsize, int mib_size_log2);
-
 #ifdef __cplusplus
 }
 #endif

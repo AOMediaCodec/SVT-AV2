@@ -71,7 +71,8 @@ int svt_av2_get_mvpred_var(const IntraBcContext* x, const Mv* best_mv, const Mv*
                            int use_mvcost);
 void svt_av2_intrabc_hash_search(struct PictureControlSet* pcs, IntraBcContext* x, BlockSize bsize, int x_pos,
                                  int y_pos, const Mv* ref_mv, int intra, const AomVarianceFnPtr* fn_ptr,
-                                 int* best_hash_cost, Mv* best_hash_mv);
+                                 int* best_hash_cost, Mv* best_hash_mv, const struct AV2Common* av2cm,
+                                 const struct macroblockd* av2xd);
 #ifdef __cplusplus
 } // extern "C"
 #endif

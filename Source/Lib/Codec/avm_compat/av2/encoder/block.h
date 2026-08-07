@@ -233,29 +233,28 @@ typedef struct {
 
 /*! \brief Extended mode info derived from mbmi.
  */
-//typedef struct {
-//    // TODO(angiebird): Reduce the buffer size according to sb_type
-//    //! The reference mv list for the current block.
-//    CANDIDATE_MV ref_mv_stack[MODE_CTX_REF_FRAMES][USABLE_REF_MV_STACK_SIZE];
-//    //! The weights used to compute the ref mvs.
-//    uint16_t weight[MODE_CTX_REF_FRAMES][USABLE_REF_MV_STACK_SIZE];
-//    //! Number of ref mvs in the drl.
-//    uint8_t ref_mv_count[MODE_CTX_REF_FRAMES];
-//    //! Global mvs
-//    int_mv global_mvs[INTER_REFS_PER_FRAME];
-//    //! skip_mvp_candidate_list is the MVP list for skip mode.
-//    SKIP_MODE_MVP_LIST skip_mvp_candidate_list;
-//
-//    //! Context used to encode the current mode.
-//    int16_t mode_context[MODE_CTX_REF_FRAMES];
-//
-//    /*!
-//     * warp_param_stack is the warp candidate list.
-//     */
-//    WARP_CANDIDATE warp_param_stack[INTER_REFS_PER_FRAME]
-//        [MAX_WARP_REF_CANDIDATES];
-//
-//} MB_MODE_INFO_EXT;
+typedef struct {
+    // TODO(angiebird): Reduce the buffer size according to sb_type
+    //! The reference mv list for the current block.
+    CANDIDATE_MV ref_mv_stack[MODE_CTX_REF_FRAMES][USABLE_REF_MV_STACK_SIZE];
+    //! The weights used to compute the ref mvs.
+    uint16_t weight[MODE_CTX_REF_FRAMES][USABLE_REF_MV_STACK_SIZE];
+    //! Number of ref mvs in the drl.
+    uint8_t ref_mv_count[MODE_CTX_REF_FRAMES];
+    //! Global mvs
+    int_mv global_mvs[INTER_REFS_PER_FRAME];
+    //! skip_mvp_candidate_list is the MVP list for skip mode.
+    SKIP_MODE_MVP_LIST skip_mvp_candidate_list;
+
+    //! Context used to encode the current mode.
+    int16_t mode_context[MODE_CTX_REF_FRAMES];
+
+    /*!
+     * warp_param_stack is the warp candidate list.
+     */
+    WARP_CANDIDATE warp_param_stack[INTER_REFS_PER_FRAME][MAX_WARP_REF_CANDIDATES];
+
+} MB_MODE_INFO_EXT;
 
 /*! \brief Stores best extended mode information at frame level.
  *

@@ -1853,17 +1853,15 @@ static int add_tpl_ref_mv(const AV2_COMMON *cm, const MACROBLOCKD *xd,
 // }
 //
 // Add a BV candidate to ref MV stack without duplicate check
-// static AVM_INLINE bool add_to_ref_bv_list(CANDIDATE_MV cand_mv,
-//                                           CANDIDATE_MV *ref_mv_stack,
-//                                           uint16_t *ref_mv_weight,
-//                                           uint8_t *refmv_count) {
-//   ref_mv_stack[*refmv_count] = cand_mv;
-//   ref_mv_weight[*refmv_count] = REF_CAT_LEVEL;
-//   ref_mv_stack[*refmv_count].cwp_idx = cand_mv.cwp_idx;
-//   ++*refmv_count;
-//
-//   return true;
-// }
+static AVM_INLINE bool add_to_ref_bv_list(CANDIDATE_MV cand_mv, CANDIDATE_MV *ref_mv_stack, uint16_t *ref_mv_weight,
+                                          uint8_t *refmv_count) {
+  ref_mv_stack[*refmv_count] = cand_mv;
+  ref_mv_weight[*refmv_count] = REF_CAT_LEVEL;
+  ref_mv_stack[*refmv_count].cwp_idx = cand_mv.cwp_idx;
+  ++*refmv_count;
+
+  return true;
+}
 
 static AVM_INLINE void add_tmvp_candidate(
     const AV2_COMMON *cm, const MACROBLOCKD *xd, MV_REFERENCE_FRAME ref_frame,
@@ -2891,27 +2889,27 @@ static AVM_INLINE void setup_ref_mv_list(const AV2_COMMON* cm, const MACROBLOCKD
       // If there are open slots in reference BV candidate list
       // fetch reference BVs from the default BVPs
       if (xd->mi[0]->use_intrabc[xd->tree_type == CHROMA_PART]) {
-        // const int w = xd->width * MI_SIZE;
-        // const int h = xd->height * MI_SIZE;
-        // const int sb_width = block_size_wide[cm->sb_size];
-        // const int sb_height = block_size_high[cm->sb_size];
-        // const int default_ref_bv_list[MAX_REF_BV_STACK_SIZE][2] = {
-        //   { 0, -sb_height },
-        //   { -sb_width - INTRABC_DELAY_PIXELS, 0 },
-        //   { 0, -h },
-        //   { -w, 0 },
-        // };
-        // const int max_bvp_size = cm->features.max_bvp_drl_bits + 1;
-        // for (int i = 0; i < max_bvp_size; ++i) {
-        //   if (*refmv_count >= max_bvp_size) break;
-        //   CANDIDATE_MV tmp_mv;
-        //   tmp_mv.this_mv.as_mv.col =
-        //       (MV_COMP_DATA_TYPE)GET_MV_SUBPEL(default_ref_bv_list[i][0]);
-        //   tmp_mv.this_mv.as_mv.row =
-        //       (MV_COMP_DATA_TYPE)GET_MV_SUBPEL(default_ref_bv_list[i][1]);
-        //   tmp_mv.comp_mv.as_int = 0;
-        //   add_to_ref_bv_list(tmp_mv, ref_mv_stack, ref_mv_weight, refmv_count);
-        // }
+        const int w = xd->width * MI_SIZE;
+        const int h = xd->height * MI_SIZE;
+        const int sb_width = block_size_wide[cm->sb_size];
+        const int sb_height = block_size_high[cm->sb_size];
+        const int default_ref_bv_list[MAX_REF_BV_STACK_SIZE][2] = {
+          { 0, -sb_height },
+          { -sb_width - INTRABC_DELAY_PIXELS, 0 },
+          { 0, -h },
+          { -w, 0 },
+        };
+        const int max_bvp_size = cm->features.max_bvp_drl_bits + 1;
+        for (int i = 0; i < max_bvp_size; ++i) {
+          if (*refmv_count >= max_bvp_size) break;
+          CANDIDATE_MV tmp_mv;
+          tmp_mv.this_mv.as_mv.col =
+              (MV_COMP_DATA_TYPE)GET_MV_SUBPEL(default_ref_bv_list[i][0]);
+          tmp_mv.this_mv.as_mv.row =
+              (MV_COMP_DATA_TYPE)GET_MV_SUBPEL(default_ref_bv_list[i][1]);
+          tmp_mv.comp_mv.as_int = 0;
+          add_to_ref_bv_list(tmp_mv, ref_mv_stack, ref_mv_weight, refmv_count);
+        }
       }
 }
 

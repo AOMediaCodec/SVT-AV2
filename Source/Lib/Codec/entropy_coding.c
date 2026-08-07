@@ -552,10 +552,6 @@ SvtErrorType svt_aom_write_metadata_av1(Bitstream* bitstream_ptr, SvtMetadataArr
 }
 
 
-int svt_aom_allow_intrabc(const FrameHeader* frm_hdr, SliceType slice_type) {
-    return (slice_type == I_SLICE && frm_hdr->allow_screen_content_tools && frm_hdr->allow_intrabc);
-}
-
 void SV1_set_mi_row_col(PictureControlSet* pcs, MacroBlockD* xd, SV1_TileInfo* tile, int mi_row, int bh, int mi_col,
                         int bw, uint32_t mi_stride, int mi_rows, int mi_cols) {
     xd->mb_to_top_edge    = -((mi_row * MI_SIZE) * 8);
@@ -969,9 +965,8 @@ static AVM_INLINE void loop_restoration_write_sb_coeffs(
     AV2_COMMON* cm, MACROBLOCKD* xd, const RestorationUnitInfo* rui, avm_writer* const w, int plane,
     void* counts); // FRAME_COUNTS unported (CONFIG_ENTROPY_STATS off); always NULL
 
-// static AVM_INLINE void write_intrabc_info(
-//     int max_bvp_drl_bits, const AV2_COMMON *const cm, MACROBLOCKD *xd,
-//     const MB_MODE_INFO_EXT_FRAME *mbmi_ext_frame, avm_writer *w);
+static AVM_INLINE void write_intrabc_info(int max_bvp_drl_bits, const AV2_COMMON* const cm, MACROBLOCKD* xd,
+                                          const MB_MODE_INFO_EXT_FRAME* mbmi_ext_frame, avm_writer* w);
 
 static AVM_INLINE void write_inter_mode(avm_writer* w, PREDICTION_MODE mode, FRAME_CONTEXT* ec_ctx,
                                         const int16_t mode_ctx, const AV2_COMMON* const cm, const MACROBLOCKD* xd,
@@ -2630,13 +2625,14 @@ static AVM_INLINE void pack_inter_mode_mvs(AV2_COMMON* const cm, MACROBLOCK* x, 
     if (!mbmi->skip_mode) {
         write_is_inter(cm, xd, mbmi->segment_id, w, is_inter);
 
-        // if (!is_inter && av2_allow_intrabc(cm, xd, bsize) &&
-        //     xd->tree_type != CHROMA_PART) {
-        //   const int use_intrabc = is_intrabc_block(mbmi, xd->tree_type);
-        //   if (xd->tree_type == CHROMA_PART) assert(use_intrabc == 0);
-        //   const int intrabc_ctx = get_intrabc_ctx(xd);
-        //   avm_write_symbol(w, use_intrabc, ec_ctx->intrabc_cdf[intrabc_ctx], 2);
-        // }
+        if (!is_inter && av2_allow_intrabc(cm, xd, bsize) && xd->tree_type != CHROMA_PART) {
+            const int use_intrabc = is_intrabc_block(mbmi, xd->tree_type);
+            if (xd->tree_type == CHROMA_PART) {
+                assert(use_intrabc == 0);
+            }
+            const int intrabc_ctx = get_intrabc_ctx(xd);
+            avm_write_symbol(w, use_intrabc, ec_ctx->intrabc_cdf[intrabc_ctx], 2);
+        }
     }
 
     int skip = 0;
@@ -2739,13 +2735,12 @@ static AVM_INLINE void pack_inter_mode_mvs(AV2_COMMON* const cm, MACROBLOCK* x, 
     //     assert(mbmi->bawp_flag[0] == 0);
     //   }
 
-    //   if (!is_inter && av2_allow_intrabc(cm, xd, bsize) &&
-    //       xd->tree_type != CHROMA_PART) {
-    //     write_intrabc_info(cm->features.max_bvp_drl_bits, cm, xd, mbmi_ext_frame,
-    //                        w);
-    //     if (is_intrabc_block(mbmi, xd->tree_type)) return;
-    //   }
-
+    if (!is_inter && av2_allow_intrabc(cm, xd, bsize) && xd->tree_type != CHROMA_PART) {
+        write_intrabc_info(cm->features.max_bvp_drl_bits, cm, xd, mbmi_ext_frame, w);
+        if (is_intrabc_block(mbmi, xd->tree_type)) {
+            return;
+        }
+    }
 
     if (mbmi->skip_mode) {
         av2_collect_neighbors_ref_counts(xd);
@@ -3020,99 +3015,98 @@ static AVM_INLINE void pack_inter_mode_mvs(AV2_COMMON* const cm, MACROBLOCK* x, 
     }
 }
 
-// static void write_intrabc_drl_idx(int max_ref_bv_num, const MB_MODE_INFO *mbmi,
-//                                   const MB_MODE_INFO_EXT_FRAME *mbmi_ext_frame,
-//                                   avm_writer *w) {
-//   assert(!mbmi->skip_mode);
-//   assert(mbmi->intrabc_drl_idx < mbmi_ext_frame->ref_mv_count[0]);
-//   assert(mbmi->intrabc_drl_idx < max_ref_bv_num);
-//   (void)mbmi_ext_frame;
-//   for (int idx = 0; idx < max_ref_bv_num - 1; ++idx) {
-//     avm_write_bit(w, mbmi->intrabc_drl_idx != idx);
+static void write_intrabc_drl_idx(int max_ref_bv_num, const MB_MODE_INFO* mbmi,
+                                  const MB_MODE_INFO_EXT_FRAME* mbmi_ext_frame, avm_writer* w) {
+    assert(!mbmi->skip_mode);
+    assert(mbmi->intrabc_drl_idx < mbmi_ext_frame->ref_mv_count[0]);
+    assert(mbmi->intrabc_drl_idx < max_ref_bv_num);
+    (void)mbmi_ext_frame;
+    for (int idx = 0; idx < max_ref_bv_num - 1; ++idx) {
+        avm_write_bit(w, mbmi->intrabc_drl_idx != idx);
 
-//     if (mbmi->intrabc_drl_idx == idx) break;
-//   }
-// }
+        if (mbmi->intrabc_drl_idx == idx) {
+            break;
+        }
+    }
+}
 
-// static AVM_INLINE void write_intrabc_info(
-//     int max_bvp_drl_bits, const AV2_COMMON *const cm, MACROBLOCKD *xd,
-//     const MB_MODE_INFO_EXT_FRAME *mbmi_ext_frame, avm_writer *w) {
-//   const MB_MODE_INFO *const mbmi = xd->mi[0];
-//   int use_intrabc = is_intrabc_block(mbmi, xd->tree_type);
-//   if (xd->tree_type == CHROMA_PART) assert(use_intrabc == 0);
-//   FRAME_CONTEXT *ec_ctx = xd->tile_ctx;
+static AVM_INLINE void write_intrabc_info(int max_bvp_drl_bits, const AV2_COMMON* const cm, MACROBLOCKD* xd,
+                                          const MB_MODE_INFO_EXT_FRAME* mbmi_ext_frame, avm_writer* w) {
+    const MB_MODE_INFO* const mbmi        = xd->mi[0];
+    int                       use_intrabc = is_intrabc_block(mbmi, xd->tree_type);
+    if (xd->tree_type == CHROMA_PART) {
+        assert(use_intrabc == 0);
+    }
+    FRAME_CONTEXT* ec_ctx = xd->tile_ctx;
 
-//   if (use_intrabc) {
-//     assert(mbmi->mode == DC_PRED);
-//     assert(mbmi->motion_mode == SIMPLE_TRANSLATION);
+    if (use_intrabc) {
+        assert(mbmi->mode == DC_PRED);
+        assert(mbmi->motion_mode == SIMPLE_TRANSLATION);
 
-//     int_mv dv_ref = mbmi_ext_frame->ref_mv_stack[0][0].this_mv;
+        int_mv dv_ref = mbmi->ref_bv;
 
-//     avm_write_symbol(w, mbmi->intrabc_mode, ec_ctx->intrabc_mode_cdf, 2);
-//     write_intrabc_drl_idx(max_bvp_drl_bits + 1, mbmi, mbmi_ext_frame, w);
+        avm_write_symbol(w, mbmi->intrabc_mode, ec_ctx->intrabc_mode_cdf, 2);
+        write_intrabc_drl_idx(max_bvp_drl_bits + 1, mbmi, mbmi_ext_frame, w);
 
-//     if (is_intraBC_bv_precision_active(cm, mbmi->intrabc_mode)) {
-//       int index = av2_intraBc_precision_to_index[mbmi->pb_mv_precision];
-//       assert(index < av2_intraBc_precision_sets.num_precisions);
-//       assert(index < NUM_ALLOWED_BV_PRECISIONS);
-//       avm_write_symbol(w, index, ec_ctx->intrabc_bv_precision_cdf[0],
-//                        av2_intraBc_precision_sets.num_precisions);
-//     }
+        if (is_intraBC_bv_precision_active(cm, mbmi->intrabc_mode)) {
+            int index = av2_intraBc_precision_to_index[mbmi->pb_mv_precision];
+            assert(index < av2_intraBc_precision_sets.num_precisions);
+            assert(index < NUM_ALLOWED_BV_PRECISIONS);
+            avm_write_symbol(w, index, ec_ctx->intrabc_bv_precision_cdf[0], av2_intraBc_precision_sets.num_precisions);
+        }
 
-//     if (!mbmi->intrabc_mode)
-//       av2_encode_dv(w, &mbmi->mv[0].as_mv, &dv_ref.as_mv, &ec_ctx->ndvc,
-//                     mbmi->pb_mv_precision);
-//     if (!mbmi->intrabc_mode) {
-//       MV low_prec_ref_mv = dv_ref.as_mv;
-//       if (mbmi->pb_mv_precision < MV_PRECISION_HALF_PEL)
-//         lower_mv_precision(&low_prec_ref_mv, mbmi->pb_mv_precision);
-//       const MV diff = { mbmi->mv[0].as_mv.row - low_prec_ref_mv.row,
-//                         mbmi->mv[0].as_mv.col - low_prec_ref_mv.col };
+        if (!mbmi->intrabc_mode) {
+            av2_encode_dv(w, &mbmi->mv[0].as_mv, &dv_ref.as_mv, &ec_ctx->ndvc, mbmi->pb_mv_precision);
+        }
+        if (!mbmi->intrabc_mode) {
+            MV low_prec_ref_mv = dv_ref.as_mv;
+            if (mbmi->pb_mv_precision < MV_PRECISION_HALF_PEL) {
+                lower_mv_precision(&low_prec_ref_mv, mbmi->pb_mv_precision);
+            }
+            const MV diff = {mbmi->mv[0].as_mv.row - low_prec_ref_mv.row, mbmi->mv[0].as_mv.col - low_prec_ref_mv.col};
 
-//       assert(is_this_mv_precision_compliant(mbmi->mv[0].as_mv,
-//                                             mbmi->pb_mv_precision));
-//       assert(is_this_mv_precision_compliant(diff, mbmi->pb_mv_precision));
-//       if (diff.row) {
-//         avm_write_literal(w, diff.row < 0, 1);
-//       }
-//       if (diff.col) {
-//         avm_write_literal(w, diff.col < 0, 1);
-//       }
-//     }
+            assert(is_this_mv_precision_compliant(mbmi->mv[0].as_mv, mbmi->pb_mv_precision));
+            assert(is_this_mv_precision_compliant(diff, mbmi->pb_mv_precision));
+            if (diff.row) {
+                avm_write_literal(w, diff.row < 0, 1);
+            }
+            if (diff.col) {
+                avm_write_literal(w, diff.col < 0, 1);
+            }
+        }
 
-//     if (av2_allow_intrabc_morph_pred(cm)) {
-//       const int morph_pred_ctx = get_morph_pred_ctx(xd);
-//       avm_write_symbol(w, mbmi->morph_pred,
-//                        ec_ctx->morph_pred_cdf[morph_pred_ctx], 2);
-//     } else {
-//       assert(mbmi->morph_pred == 0);
-//     }
-//   }
-// }
+        if (av2_allow_intrabc_morph_pred(cm)) {
+            const int morph_pred_ctx = get_morph_pred_ctx(xd);
+            avm_write_symbol(w, mbmi->morph_pred, ec_ctx->morph_pred_cdf[morph_pred_ctx], 2);
+        } else {
+            assert(mbmi->morph_pred == 0);
+        }
+    }
+}
 
 static AVM_INLINE void write_mb_modes_kf(AV2_COMMON* const cm, MACROBLOCKD* xd,
-                                         /*const MB_MODE_INFO_EXT_FRAME* mbmi_ext_frame,*/ avm_writer* w) {
-    //AV2_COMMON* const cm = &cpi->common;
-    //FRAME_CONTEXT* ec_ctx = xd->tile_ctx;
+                                         const MB_MODE_INFO_EXT_FRAME* mbmi_ext_frame, avm_writer* w) {
+    FRAME_CONTEXT* const      ec_ctx = xd->tile_ctx;
+    const MB_MODE_INFO* const mbmi   = xd->mi[0];
     //const struct segmentation* const seg = &cm->seg;
     //struct segmentation_probs* const segp = &ec_ctx->seg;
-    //const MB_MODE_INFO* const mbmi = xd->mi[0];
 
     //if (seg->segid_preskip && xd->tree_type != CHROMA_PART)
     //    write_segment_id(cpi, mbmi, w, seg, segp, 0);
 
-    //if (av2_allow_intrabc(cm, xd, mbmi->sb_type[xd->tree_type == CHROMA_PART]) &&
-    //    xd->tree_type != CHROMA_PART) {
-    //    const int use_intrabc = is_intrabc_block(mbmi, xd->tree_type);
-    //    if (xd->tree_type == CHROMA_PART) assert(use_intrabc == 0);
-    //    const int intrabc_ctx = get_intrabc_ctx(xd);
-    //    avm_write_symbol(w, use_intrabc, ec_ctx->intrabc_cdf[intrabc_ctx], 2);
-    //}
+    if (av2_allow_intrabc(cm, xd, mbmi->sb_type[xd->tree_type == CHROMA_PART]) && xd->tree_type != CHROMA_PART) {
+        const int use_intrabc = is_intrabc_block(mbmi, xd->tree_type);
+        if (xd->tree_type == CHROMA_PART) {
+            assert(use_intrabc == 0);
+        }
+        const int intrabc_ctx = get_intrabc_ctx(xd);
+        avm_write_symbol(w, use_intrabc, ec_ctx->intrabc_cdf[intrabc_ctx], 2);
+    }
 
     int skip = 0;
-    //if (is_intrabc_block(mbmi, xd->tree_type)) {
-    //    skip = write_skip(cm, xd, mbmi->segment_id, mbmi, w);
-    //}
+    if (is_intrabc_block(mbmi, xd->tree_type)) {
+        skip = write_skip(cm, xd, mbmi->segment_id, mbmi, w);
+    }
 
     //if (!seg->segid_preskip && seg->update_map && xd->tree_type != CHROMA_PART)
     //    write_segment_id(cpi, mbmi, w, seg, segp, skip);
@@ -3173,12 +3167,12 @@ static AVM_INLINE void write_mb_modes_kf(AV2_COMMON* const cm, MACROBLOCKD* xd,
     //    }
     //#endif  // NDEBUG
     //
-    //    if (av2_allow_intrabc(cm, xd, mbmi->sb_type[xd->tree_type == CHROMA_PART]) &&
-    //        xd->tree_type != CHROMA_PART) {
-    //        write_intrabc_info(cm->features.max_bvp_drl_bits, cm, xd, mbmi_ext_frame,
-    //            w);
-    //        if (is_intrabc_block(mbmi, xd->tree_type)) return;
-    //    }
+    if (av2_allow_intrabc(cm, xd, mbmi->sb_type[xd->tree_type == CHROMA_PART]) && xd->tree_type != CHROMA_PART) {
+        write_intrabc_info(cm->features.max_bvp_drl_bits, cm, xd, mbmi_ext_frame, w);
+        if (is_intrabc_block(mbmi, xd->tree_type)) {
+            return;
+        }
+    }
 
     write_intra_prediction_modes(cm, xd, 1, w);
 }
@@ -3295,7 +3289,7 @@ static AVM_INLINE void write_mbmi_b(AV2_COMMON* const cm, MACROBLOCK* const x, a
     //MB_MODE_INFO* m = xd->mi[0];
 
     if (frame_is_intra_only(cm)) {
-        write_mb_modes_kf(cm, xd, /*cpi->td.mb.mbmi_ext_frame,*/ w);
+        write_mb_modes_kf(cm, xd, x->mbmi_ext_frame, w);
     } else {
         // has_subpel_mv_component needs the ref frame buffers set up to look
         // up if they are scaled. has_subpel_mv_component is in turn needed by
@@ -3480,6 +3474,7 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
     MB_MODE_INFO* mbmi = xd->mi[0];
     UNUSED(mbmi);
     const BLOCK_SIZE bsize = mbmi->sb_type[xd->tree_type == CHROMA_PART];
+
     assert(IMPLIES(xd->tree_type == SHARED_PART && av2_num_planes(cm) > 1,
                    mbmi->sb_type[PLANE_TYPE_Y] == mbmi->sb_type[PLANE_TYPE_UV]));
     assert(bsize <= cm->sb_size || (bsize > BLOCK_LARGEST && bsize < BLOCK_SIZES_ALL));
@@ -3785,7 +3780,7 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCK* x, EntropyCodingContext*
     const int ebs_h = mi_size_high[bsize] / 8;
 
     if (mi_row >= mi_params->mi_rows || mi_col >= mi_params->mi_cols) {
-        //av2_mark_block_as_pseudo_coded(xd, mi_row, mi_col, bsize, cm->sb_size);
+        av2_mark_block_as_pseudo_coded(xd, mi_row, mi_col, bsize, cm->sb_size);
         return;
     }
     assert(ptree);

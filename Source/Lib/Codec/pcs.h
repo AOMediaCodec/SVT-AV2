@@ -583,10 +583,6 @@ typedef struct DlfCtrls {
 typedef struct IntrabcCtrls {
     bool enabled; // Enable intra-BC search
 
-    bool palette_hint; // Use palette search results as a hint: skip intra-BC search if no palette candidates are found
-    bool nsq_parent_gating; // In NSQ, skip intra-BC search if it was not selected for the parent SQ
-    bool b4_parent_gating; // For 4x4 SQ blocks, skip intra-BC search if it was not selected for the parent 8x8 SQ
-
     uint8_t  max_block_size_hash; // Maximum block size allowed for hash search (set to 0 to disable hash search)
     uint16_t max_cand_per_bucket; // Maximum number of candidates stored per hash bucket
 
@@ -595,7 +591,6 @@ typedef struct IntrabcCtrls {
     int32_t mesh_search_mv_diff_threshold; // Skip mesh search if MV change after diamond search is below this threshold
     MeshPattern mesh_patterns[MAX_MESH_STEP]; // Mesh search patterns
     bool        mesh_qp_scaling; // Scale mesh search ranges based on QP
-    uint8_t     search_dir; // Search direction: 0 = Left + Top, 1 = Top only
 } IntrabcCtrls;
 
 typedef struct PaletteCtrls {

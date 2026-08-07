@@ -2585,25 +2585,25 @@ int av2_get_cwp_idx_cost(int8_t cwp_idx, const AV2_COMMON *const cm,
   return cost;
 }
 
-//void av2_init_ref_mv(MV_COST_PARAMS *mv_cost_params, const MV *ref_mv) {
-//  mv_cost_params->ref_mv = ref_mv;
-//  mv_cost_params->full_ref_mv = get_fullmv_from_mv(ref_mv);
-//}
-//
-//void get_default_ref_bv(int_mv *cur_ref_bv,
-//                        const FULLPEL_MOTION_SEARCH_PARAMS *fullms_params) {
-//  if (cur_ref_bv->as_int == 0 || cur_ref_bv->as_int == INVALID_MV) {
-//    cur_ref_bv->as_int = 0;
-//  }
-//  if (cur_ref_bv->as_int == 0) {
-//    const TileInfo *const tile = &fullms_params->xd->tile;
-//    const AV2_COMMON *cm = fullms_params->cm;
-//    const int mi_row = fullms_params->mi_row;
-//    av2_find_ref_dv(cur_ref_bv, tile, cm->mib_size, mi_row);
-//  }
-//  is_this_mv_precision_compliant(cur_ref_bv->as_mv,
-//                                 fullms_params->mv_cost_params.pb_mv_precision);
-//}
+void av2_init_ref_mv(MV_COST_PARAMS *mv_cost_params, const MV *ref_mv) {
+  mv_cost_params->ref_mv = ref_mv;
+  mv_cost_params->full_ref_mv = get_fullmv_from_mv(ref_mv);
+}
+
+void get_default_ref_bv(int_mv *cur_ref_bv,
+                        const FULLPEL_MOTION_SEARCH_PARAMS *fullms_params) {
+  if (cur_ref_bv->as_int == 0 || cur_ref_bv->as_int == INVALID_MV) {
+    cur_ref_bv->as_int = 0;
+  }
+  if (cur_ref_bv->as_int == 0) {
+    const TileInfo *const tile = &fullms_params->xd->tile;
+    const AV2_COMMON *cm = fullms_params->cm;
+    const int mi_row = fullms_params->mi_row;
+    av2_find_ref_dv(cur_ref_bv, tile, cm->mib_size, mi_row);
+  }
+  is_this_mv_precision_compliant(cur_ref_bv->as_mv,
+                                 fullms_params->mv_cost_params.pb_mv_precision);
+}
 
 int av2_get_intrabc_drl_idx_cost(int max_ref_bv_num, int intrabc_drl_idx) {
   assert(intrabc_drl_idx < max_ref_bv_num);
@@ -2615,71 +2615,71 @@ int av2_get_intrabc_drl_idx_cost(int max_ref_bv_num, int intrabc_drl_idx) {
   return cost;
 }
 
-//int av2_get_ref_bv_rate_cost(int intrabc_mode, int intrabc_drl_idx,
-//                             int max_bvp_drl_bits, MACROBLOCK *x,
-//                             int errorperbit, int ref_bv_cnt) {
-//  (void)ref_bv_cnt;
-//  int ref_bv_cost = 0;
-//  ref_bv_cost += x->mode_costs.intrabc_mode_cost[intrabc_mode];
-//  ref_bv_cost +=
-//      av2_get_intrabc_drl_idx_cost(max_bvp_drl_bits + 1, intrabc_drl_idx);
-//  ref_bv_cost = (int)ROUND_POWER_OF_TWO_64(
-//      (int64_t)ref_bv_cost * errorperbit,
-//      RDDIV_BITS + AV2_PROB_COST_SHIFT - RD_EPB_SHIFT + 4);
-//
-//  return ref_bv_cost;
-//}
-//
-//int av2_pick_ref_bv(FULLPEL_MV *best_full_mv, int max_bvp_drl_bits,
-//                    const FULLPEL_MOTION_SEARCH_PARAMS *fullms_params) {
-//  MACROBLOCK *x = fullms_params->x;
-//  const MACROBLOCKD *const xd = fullms_params->xd;
-//  MB_MODE_INFO *const mbmi = xd->mi[0];
-//  int ref_bv_cnt = fullms_params->ref_bv_cnt;
-//  int cur_intrabc_drl_idx = 0;
-//  int_mv cur_ref_bv;
-//  cur_ref_bv.as_int = 0;
-//  int cur_ref_bv_cost = INT_MAX;
-//  MV best_mv = get_mv_from_fullmv(best_full_mv);
-//  int best_ref_bv_cost = INT_MAX;
-//  FULLPEL_MOTION_SEARCH_PARAMS ref_bv_ms_params = *fullms_params;
-//
-//  for (cur_intrabc_drl_idx = 0; cur_intrabc_drl_idx < ref_bv_cnt;
-//       cur_intrabc_drl_idx++) {
-//    if (cur_intrabc_drl_idx > max_bvp_drl_bits) break;
-//    cur_ref_bv = xd->ref_mv_stack[INTRA_FRAME][cur_intrabc_drl_idx].this_mv;
-//    get_default_ref_bv(&cur_ref_bv, fullms_params);
-//
-//    ref_bv_ms_params.mv_limits = fullms_params->mv_limits;
-//    av2_init_ref_mv(&ref_bv_ms_params.mv_cost_params, &cur_ref_bv.as_mv);
-//
-//    // ref_mv value is changed. mv_limits need to recalculate
-//    av2_set_mv_search_range(&ref_bv_ms_params.mv_limits, &cur_ref_bv.as_mv,
-//                            mbmi->pb_mv_precision);
-//    if (!av2_is_fullmv_in_range(&ref_bv_ms_params.mv_limits, *best_full_mv,
-//                                mbmi->pb_mv_precision))
-//      continue;
-//
-//    cur_ref_bv_cost =
-//        av2_get_ref_bv_rate_cost(
-//            0, cur_intrabc_drl_idx, max_bvp_drl_bits, x,
-//            ref_bv_ms_params.mv_cost_params.mv_costs->errorperbit, ref_bv_cnt) +
-//        av2_get_mv_err_cost(&best_mv, &ref_bv_ms_params.mv_cost_params);
-//
-//    if (cur_ref_bv_cost < best_ref_bv_cost) {
-//      best_ref_bv_cost = cur_ref_bv_cost;
-//      mbmi->intrabc_mode = 0;
-//      mbmi->intrabc_drl_idx = cur_intrabc_drl_idx;
-//      mbmi->ref_bv = cur_ref_bv;
-//    }
-//  }
-//
-//  if (best_ref_bv_cost != INT_MAX) {
-//    assert(mbmi->intrabc_drl_idx >= 0);
-//    return best_ref_bv_cost;
-//  }
-//  return INT_MAX;
-//}
+int av2_get_ref_bv_rate_cost(int intrabc_mode, int intrabc_drl_idx,
+                             int max_bvp_drl_bits, MACROBLOCK *x,
+                             int errorperbit, int ref_bv_cnt) {
+  (void)ref_bv_cnt;
+  int ref_bv_cost = 0;
+  ref_bv_cost += x->mode_costs.intrabc_mode_cost[intrabc_mode];
+  ref_bv_cost +=
+      av2_get_intrabc_drl_idx_cost(max_bvp_drl_bits + 1, intrabc_drl_idx);
+  ref_bv_cost = (int)ROUND_POWER_OF_TWO_64(
+      (int64_t)ref_bv_cost * errorperbit,
+      RDDIV_BITS + AV2_PROB_COST_SHIFT - RD_EPB_SHIFT + 4);
+
+  return ref_bv_cost;
+}
+
+int av2_pick_ref_bv(FULLPEL_MV *best_full_mv, int max_bvp_drl_bits,
+                    const FULLPEL_MOTION_SEARCH_PARAMS *fullms_params) {
+  MACROBLOCK *x = fullms_params->x;
+  const MACROBLOCKD *const xd = fullms_params->xd;
+  MB_MODE_INFO *const mbmi = xd->mi[0];
+  int ref_bv_cnt = fullms_params->ref_bv_cnt;
+  int cur_intrabc_drl_idx = 0;
+  int_mv cur_ref_bv;
+  cur_ref_bv.as_int = 0;
+  int cur_ref_bv_cost = INT_MAX;
+  MV best_mv = get_mv_from_fullmv(best_full_mv);
+  int best_ref_bv_cost = INT_MAX;
+  FULLPEL_MOTION_SEARCH_PARAMS ref_bv_ms_params = *fullms_params;
+
+  for (cur_intrabc_drl_idx = 0; cur_intrabc_drl_idx < ref_bv_cnt;
+       cur_intrabc_drl_idx++) {
+    if (cur_intrabc_drl_idx > max_bvp_drl_bits) break;
+    cur_ref_bv = xd->ref_mv_stack[INTRA_FRAME][cur_intrabc_drl_idx].this_mv;
+    get_default_ref_bv(&cur_ref_bv, fullms_params);
+
+    ref_bv_ms_params.mv_limits = fullms_params->mv_limits;
+    av2_init_ref_mv(&ref_bv_ms_params.mv_cost_params, &cur_ref_bv.as_mv);
+
+    // ref_mv value is changed. mv_limits need to recalculate
+    av2_set_mv_search_range(&ref_bv_ms_params.mv_limits, &cur_ref_bv.as_mv,
+                            mbmi->pb_mv_precision);
+    if (!av2_is_fullmv_in_range(&ref_bv_ms_params.mv_limits, *best_full_mv,
+                                mbmi->pb_mv_precision))
+      continue;
+
+    cur_ref_bv_cost =
+        av2_get_ref_bv_rate_cost(
+            0, cur_intrabc_drl_idx, max_bvp_drl_bits, x,
+            ref_bv_ms_params.mv_cost_params.mv_costs->errorperbit, ref_bv_cnt) +
+        av2_get_mv_err_cost(&best_mv, &ref_bv_ms_params.mv_cost_params);
+
+    if (cur_ref_bv_cost < best_ref_bv_cost) {
+      best_ref_bv_cost = cur_ref_bv_cost;
+      mbmi->intrabc_mode = 0;
+      mbmi->intrabc_drl_idx = cur_intrabc_drl_idx;
+      mbmi->ref_bv = cur_ref_bv;
+    }
+  }
+
+  if (best_ref_bv_cost != INT_MAX) {
+    assert(mbmi->intrabc_drl_idx >= 0);
+    return best_ref_bv_cost;
+  }
+  return INT_MAX;
+}
 //
 //int av2_intrabc_hash_search(const AV2_COMP *cpi, const MACROBLOCKD *xd,
 //                            const FULLPEL_MOTION_SEARCH_PARAMS *ms_params,
@@ -4463,80 +4463,80 @@ int av2_find_best_sub_pixel_tree(MACROBLOCKD *xd, const AV2_COMMON *const cm,
 //
 //  return besterr;
 //}
-//
-//int av2_refine_low_precision_intraBC_dv(
-//    MACROBLOCKD *xd, const AV2_COMMON *const cm,
-//    const SUBPEL_MOTION_SEARCH_PARAMS *ms_params, MV start_mv, MV *bestmv,
-//    int *distortion, unsigned int *sse1, FullMvLimits *full_pel_mv_limits,
-//    BLOCK_SIZE bsize) {
-//  const MV_COST_PARAMS *mv_cost_params = &ms_params->mv_cost_params;
-//  const SUBPEL_SEARCH_VAR_PARAMS *var_params = &ms_params->var_params;
-//  const SubpelMvLimits *sub_pel_mv_limits = &ms_params->mv_limits;
-//  assert(mv_cost_params->is_ibc_cost);
-//  assert(is_this_mv_precision_compliant(start_mv,
-//                                        mv_cost_params->pb_mv_precision));
-//
-//  const int hstep =
-//      (1 << (MV_PRECISION_ONE_EIGHTH_PEL - mv_cost_params->pb_mv_precision));
-//  unsigned int besterr = INT_MAX;
-//
-//  *bestmv = start_mv;
-//  if (is_sub_pel_bv_valid(start_mv, cm, xd, xd->mi_row, xd->mi_col, bsize,
-//                          sub_pel_mv_limits, full_pel_mv_limits,
-//                          mv_cost_params->pb_mv_precision)) {
-//    besterr = upsampled_setup_center_error(xd, cm, bestmv, var_params,
-//                                           mv_cost_params, sse1, distortion);
-//  }
-//
-//  MV iter_center_mv = *bestmv;
-//  int num_of_search_steps = 3;
-//  for (int step = 0; step < num_of_search_steps; step++) {
-//    int best_site = -1;
-//
-//    MV neighbor_mvs[8] = {
-//      { iter_center_mv.row, iter_center_mv.col - hstep },  // left
-//      { iter_center_mv.row, iter_center_mv.col + hstep },  // right
-//      { iter_center_mv.row - hstep, iter_center_mv.col },  // top
-//      { iter_center_mv.row + hstep, iter_center_mv.col },  // bottom
-//      { iter_center_mv.row + hstep, iter_center_mv.col - hstep },
-//      { iter_center_mv.row + hstep, iter_center_mv.col + hstep },
-//      { iter_center_mv.row - hstep, iter_center_mv.col - hstep },
-//      { iter_center_mv.row - hstep, iter_center_mv.col + hstep }
-//    };
-//
-//    for (int k = 0; k < 8; k++) {
-//      MV this_mv = neighbor_mvs[k];
-//      assert(is_this_mv_precision_compliant(this_mv,
-//                                            mv_cost_params->pb_mv_precision));
-//
-//      if (is_sub_pel_bv_valid(this_mv, cm, xd, xd->mi_row, xd->mi_col, bsize,
-//                              sub_pel_mv_limits, full_pel_mv_limits,
-//                              mv_cost_params->pb_mv_precision)) {
-//        unsigned int sse;
-//        unsigned int this_cost =
-//            upsampled_pref_error(xd, cm, &this_mv, var_params, &sse);
-//        this_cost += mv_err_cost(this_mv, mv_cost_params);
-//        if (this_cost < besterr) {
-//          besterr = this_cost;
-//          *bestmv = this_mv;
-//          best_site = k;
-//        }
-//      }
-//    }
-//
-//    if (best_site == -1) {
-//      break;
-//    } else {
-//      iter_center_mv.row = bestmv->row;
-//      iter_center_mv.col = bestmv->col;
-//      assert(bestmv->row == neighbor_mvs[best_site].row);
-//      assert(bestmv->col == neighbor_mvs[best_site].col);
-//    }
-//  }
-//
-//  return besterr;
-//}
-//
+
+int av2_refine_low_precision_intraBC_dv(
+    MACROBLOCKD *xd, const AV2_COMMON *const cm,
+    const SUBPEL_MOTION_SEARCH_PARAMS *ms_params, MV start_mv, MV *bestmv,
+    int *distortion, unsigned int *sse1, FullMvLimits *full_pel_mv_limits,
+    BLOCK_SIZE bsize) {
+  const MV_COST_PARAMS *mv_cost_params = &ms_params->mv_cost_params;
+  const SUBPEL_SEARCH_VAR_PARAMS *var_params = &ms_params->var_params;
+  const SubpelMvLimits *sub_pel_mv_limits = &ms_params->mv_limits;
+  assert(mv_cost_params->is_ibc_cost);
+  assert(is_this_mv_precision_compliant(start_mv,
+                                        mv_cost_params->pb_mv_precision));
+
+  const int hstep =
+      (1 << (MV_PRECISION_ONE_EIGHTH_PEL - mv_cost_params->pb_mv_precision));
+  unsigned int besterr = INT_MAX;
+
+  *bestmv = start_mv;
+  if (is_sub_pel_bv_valid(start_mv, cm, xd, xd->mi_row, xd->mi_col, bsize,
+                          sub_pel_mv_limits, full_pel_mv_limits,
+                          mv_cost_params->pb_mv_precision)) {
+    besterr = upsampled_setup_center_error(xd, cm, bestmv, var_params,
+                                           mv_cost_params, sse1, distortion);
+  }
+
+  MV iter_center_mv = *bestmv;
+  int num_of_search_steps = 3;
+  for (int step = 0; step < num_of_search_steps; step++) {
+    int best_site = -1;
+
+    MV neighbor_mvs[8] = {
+      { iter_center_mv.row, iter_center_mv.col - hstep },  // left
+      { iter_center_mv.row, iter_center_mv.col + hstep },  // right
+      { iter_center_mv.row - hstep, iter_center_mv.col },  // top
+      { iter_center_mv.row + hstep, iter_center_mv.col },  // bottom
+      { iter_center_mv.row + hstep, iter_center_mv.col - hstep },
+      { iter_center_mv.row + hstep, iter_center_mv.col + hstep },
+      { iter_center_mv.row - hstep, iter_center_mv.col - hstep },
+      { iter_center_mv.row - hstep, iter_center_mv.col + hstep }
+    };
+
+    for (int k = 0; k < 8; k++) {
+      MV this_mv = neighbor_mvs[k];
+      assert(is_this_mv_precision_compliant(this_mv,
+                                            mv_cost_params->pb_mv_precision));
+
+      if (is_sub_pel_bv_valid(this_mv, cm, xd, xd->mi_row, xd->mi_col, bsize,
+                              sub_pel_mv_limits, full_pel_mv_limits,
+                              mv_cost_params->pb_mv_precision)) {
+        unsigned int sse;
+        unsigned int this_cost =
+            upsampled_pref_error(xd, cm, &this_mv, var_params, &sse);
+        this_cost += mv_err_cost(this_mv, mv_cost_params);
+        if (this_cost < besterr) {
+          besterr = this_cost;
+          *bestmv = this_mv;
+          best_site = k;
+        }
+      }
+    }
+
+    if (best_site == -1) {
+      break;
+    } else {
+      iter_center_mv.row = bestmv->row;
+      iter_center_mv.col = bestmv->col;
+      assert(bestmv->row == neighbor_mvs[best_site].row);
+      assert(bestmv->col == neighbor_mvs[best_site].col);
+    }
+  }
+
+  return besterr;
+}
+
 //// Note(yunqingwang): The following 2 functions are only used in the motion
 //// vector unit test, which return extreme motion vectors allowed by the MV
 //// limits.

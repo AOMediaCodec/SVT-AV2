@@ -16,6 +16,7 @@
 #include <stdlib.h>
 #include <limits.h>
 
+#include "svt_av2_debug_macros.h"
 #include "common_utils.h"
 #include "definitions.h"
 #include "sequence_control_set.h"
@@ -45,6 +46,8 @@
 #include "avm_compat/av2/common/pred_common.h"
 #include "avm_compat/av2/common/reconinter.h"
 #include "avm_compat/av2/common/warp_motion2.h"
+#include "avm_compat/av2/encoder/encodemv.h" // av2_find_best_ref_mv_from_stack (IBC DRL predictor pick)
+#include "avm_compat/av2/encoder/rdopt.h" // av2_copy_usable_ref_mv_stack_and_weight
 #include "avm_compat/av2/encoder/encoder_utils.h"
 #include "avm_compat/av2/encoder/encodemv.h"
 #include "avm_compat/av2/encoder/palette.h"
@@ -3484,6 +3487,601 @@ TxType svt_aom_get_intra_uv_tx_type(UvPredictionMode pred_mode_uv, TxSize tx_siz
     return !av1_ext_tx_used[tx_set_type][tx_type] ? DCT_DCT : tx_type;
 }
 
+static INLINE int mv_check_bounds(const MvLimits* mv_limits, const Mv* mv) {
+    return GET_MV_RAWPEL(mv->y) < mv_limits->row_min || GET_MV_RAWPEL(mv->y) > mv_limits->row_max ||
+        GET_MV_RAWPEL(mv->x) < mv_limits->col_min || GET_MV_RAWPEL(mv->x) > mv_limits->col_max;
+}
+
+/*
+Picks the RD-best DRL predictor index for an already-found integer BV, so the BV can be signalled as
+(drl_idx + MVD) instead of an absolute vector. The picker is AVM's av2_pick_ref_bv (mcomp2.c); it expects
+its inputs on a FULLPEL_MOTION_SEARCH_PARAMS rather than as arguments, so this function packs the few fields
+AVM reads into a minimal params struct, runs the search, and returns its result:
+  1. point the params at the AVM handles (x / xd / cm) and the block position (mi_row, mi_col);
+  2. copy the current (zone, direction) search window into params->mv_limits so AVM's in-range test matches the decoder;
+  3. set the DRL candidate count and seed the IBC mv-cost model (integer precision, is_ibc);
+  4. run av2_pick_ref_bv over the ref-BV stack; it writes intrabc_drl_idx / ref_bv for the best in-range entry;
+  5. return that RD cost with the chosen drl_idx / ref_bv, or INT_MAX (nothing written) when no entry is in range, so the caller skips this BV.
+*/
+static int ibc_pick_ref_bv(ModeDecisionContext* ctx, const AV2_COMMON* av2cm, MACROBLOCK* av2x,
+                           const IntraBcContext* ibc_ctx, int mi_row, int mi_col, int ref_bv_cnt, int max_drl_bits,
+                           const MV* dv_ref_mv, const Mv* fullpel_mv, uint8_t* out_drl, int_mv* out_refbv) {
+    MACROBLOCKD* const      xd                    = &av2x->e_mbd;
+    MB_MODE_INFO*           mbmi                  = xd->mi[0];
+    const MvSubpelPrecision saved_pb_mv_precision = mbmi->pb_mv_precision;
+    const uint8_t           saved_intrabc_mode    = mbmi->intrabc_mode;
+    const uint8_t           saved_intrabc_drl_idx = mbmi->intrabc_drl_idx;
+    const int_mv            saved_ref_bv          = mbmi->ref_bv;
+
+    mbmi->pb_mv_precision = MV_PRECISION_ONE_PEL;
+
+    FULLPEL_MOTION_SEARCH_PARAMS ms_params;
+    memset(&ms_params, 0, sizeof(ms_params));
+    ms_params.x          = av2x;
+    ms_params.xd         = xd;
+    ms_params.cm         = av2cm;
+    ms_params.mi_row     = mi_row;
+    ms_params.mi_col     = mi_col;
+    ms_params.ref_bv_cnt = ref_bv_cnt;
+    // TODO: The following are different structs that happen to have the same entries
+    memcpy(&ms_params.mv_limits, &ibc_ctx->mv_limits, sizeof(ms_params.mv_limits));
+    init_mv_cost_params(&ms_params.mv_cost_params,
+                        &ctx->md_rate_est_ctx->mv_costs,
+                        0 /*is_adaptive_mvd*/,
+                        dv_ref_mv,
+                        MV_PRECISION_ONE_PEL,
+                        1 /*is_ibc*/);
+
+    FULLPEL_MV bmv      = {(MV_COMP_DATA_TYPE)fullpel_mv->y, (MV_COMP_DATA_TYPE)fullpel_mv->x};
+    const int  drl_cost = av2_pick_ref_bv(&bmv, max_drl_bits, &ms_params);
+
+    int result = INT_MAX;
+    if (drl_cost != INT_MAX) {
+        *out_drl   = (uint8_t)mbmi->intrabc_drl_idx;
+        *out_refbv = mbmi->ref_bv;
+        result     = drl_cost;
+    }
+    mbmi->pb_mv_precision = saved_pb_mv_precision;
+    mbmi->intrabc_mode    = saved_intrabc_mode;
+    mbmi->intrabc_drl_idx = saved_intrabc_drl_idx;
+    mbmi->ref_bv          = saved_ref_bv;
+    return result;
+}
+
+/*
+Refines an already-found integer BV to sub-pixel (QTR-pel) and picks that refined BV's DRL predictor,
+so a between-pixel copy can be signalled when it matches better. The refine and pick are AVM's
+(av2_refine_low_precision_intraBC_dv + av2_pick_ref_bv_subpel); AVM expects its inputs on params/xd
+rather than as arguments, so this function prepares the floor, runs the two AVM calls, and returns the result:
+  1. copy the current (zone, direction) search window into the fullpel + sub-pel params;
+  2. seed the IBC mv-cost model and the sub-pel search params at QTR precision;
+  3. start MV = the integer BV as 1/8-pel, lowered to QTR (AVM's precision contract);
+  4. run av2_refine_low_precision_intraBC_dv (reads av2x's 16-bit IBC-reference buffers wired by intra_bc_search); INT_MAX -> no sub-pel BV -> return 0;
+  5. run av2_pick_ref_bv_subpel for the refined BV; INT_MAX -> no in-range DRL entry -> return 0;
+  6. on success, write out_bv (1/8-pel) / out_drl / out_refbv and return 1.
+*/
+static int ibc_pick_subpel_candidate(ModeDecisionContext* ctx, const AV2_COMMON* av2cm, MACROBLOCK* av2x,
+                                     const IntraBcContext* ibc_ctx, int mi_row, int mi_col, BLOCK_SIZE bsize_av2,
+                                     int ref_bv_cnt, int max_drl_bits, const MV* dv_ref_mv, const Mv* fullpel_mv,
+                                     MV* out_bv, uint8_t* out_drl, int_mv* out_refbv) {
+    MACROBLOCKD* const xd   = &av2x->e_mbd;
+    MB_MODE_INFO*      mbmi = xd->mi[0];
+    mbmi->pb_mv_precision   = MV_PRECISION_QTR_PEL; // PW: why qtr_pel? normative?
+
+    FullMvLimits zone;
+    memcpy(&zone, &ibc_ctx->mv_limits, sizeof(zone));
+
+    FULLPEL_MOTION_SEARCH_PARAMS ms_params;
+    memset(&ms_params, 0, sizeof(ms_params));
+    ms_params.x          = av2x;
+    ms_params.xd         = xd;
+    ms_params.cm         = av2cm;
+    ms_params.mi_row     = mi_row;
+    ms_params.mi_col     = mi_col;
+    ms_params.ref_bv_cnt = ref_bv_cnt;
+    ms_params.mv_limits  = zone;
+    init_mv_cost_params(&ms_params.mv_cost_params,
+                        &ctx->md_rate_est_ctx->mv_costs,
+                        0 /*is_adaptive_mvd*/,
+                        dv_ref_mv,
+                        MV_PRECISION_QTR_PEL,
+                        1 /*is_ibc*/);
+
+    SUBPEL_MOTION_SEARCH_PARAMS subpel_ms_params;
+    av2_make_default_subpel_ms_params(
+        &subpel_ms_params, av2cm, av2x, bsize_av2, dv_ref_mv, MV_PRECISION_QTR_PEL, 1 /*is_ibc_cost*/, NULL);
+    av2_set_subpel_mv_search_range(&subpel_ms_params.mv_limits, &zone, dv_ref_mv, MV_PRECISION_QTR_PEL);
+
+    MV start_mv = {(MV_COMP_DATA_TYPE)GET_MV_SUBPEL(fullpel_mv->y), (MV_COMP_DATA_TYPE)GET_MV_SUBPEL(fullpel_mv->x)};
+    lower_mv_precision(&start_mv, MV_PRECISION_QTR_PEL);
+
+    MV           best_mv          = start_mv;
+    int          refine_dist      = 0;
+    unsigned int refine_sse       = 0;
+    FullMvLimits refine_fp_limits = zone;
+    int          subpel_err       = av2_refine_low_precision_intraBC_dv(
+        xd, av2cm, &subpel_ms_params, start_mv, &best_mv, &refine_dist, &refine_sse, &refine_fp_limits, bsize_av2);
+    if (subpel_err == INT_MAX) {
+        return 0;
+    }
+
+    const int drl_cost = av2_pick_ref_bv_subpel(
+        av2cm, &ctx->md_rate_est_ctx->mv_costs, bsize_av2, best_mv, max_drl_bits, &ms_params);
+    if (drl_cost == INT_MAX) {
+        return 0;
+    }
+
+    *out_bv    = best_mv;
+    *out_drl   = (uint8_t)mbmi->intrabc_drl_idx;
+    *out_refbv = mbmi->ref_bv;
+    return 1;
+}
+
+// Appends the sub-pel (QTR-pel) variant of an integer BV via ibc_pick_subpel_candidate, only when
+// sub-pel is active, the candidate list has room, and the refined BV differs from the integer one.
+static void ibc_try_emit_subpel(ModeDecisionContext* ctx, const AV2_COMMON* av2cm, MACROBLOCK* av2x,
+                                const IntraBcContext* ibc_ctx, int mi_row, int mi_col, BLOCK_SIZE bsize_av2,
+                                int ref_bv_cnt, int max_drl_bits, int prec_active, const MV* dv_ref_mv,
+                                const Mv* fullpel_mv, Mv* dv_cand, uint8_t* drl_cand, int_mv* refbv_cand,
+                                uint8_t* prec_cand, uint8_t* num_dv_cand) {
+    if (!prec_active || *num_dv_cand >= 8) {
+        return;
+    }
+    MV      sub_bv    = {0, 0};
+    uint8_t sub_drl   = 0;
+    int_mv  sub_refbv = {0};
+    if (!ibc_pick_subpel_candidate(ctx,
+                                   av2cm,
+                                   av2x,
+                                   ibc_ctx,
+                                   mi_row,
+                                   mi_col,
+                                   bsize_av2,
+                                   ref_bv_cnt,
+                                   max_drl_bits,
+                                   dv_ref_mv,
+                                   fullpel_mv,
+                                   &sub_bv,
+                                   &sub_drl,
+                                   &sub_refbv)) {
+        return;
+    }
+
+    if (sub_bv.col == GET_MV_SUBPEL(fullpel_mv->x) && sub_bv.row == GET_MV_SUBPEL(fullpel_mv->y)) {
+        return;
+    }
+    dv_cand[*num_dv_cand].x  = (int16_t)sub_bv.col;
+    dv_cand[*num_dv_cand].y  = (int16_t)sub_bv.row;
+    drl_cand[*num_dv_cand]   = sub_drl;
+    refbv_cand[*num_dv_cand] = sub_refbv;
+    prec_cand[*num_dv_cand]  = MV_PRECISION_QTR_PEL;
+    (*num_dv_cand)++;
+}
+
+// Emit a found integer BV as a candidate: pick its DRL predictor (skip if none in range), append the
+// integer candidate, then also try its QTR-pel sub-pel variant.
+static void ibc_emit_candidate(ModeDecisionContext* ctx, const AV2_COMMON* av2cm, MACROBLOCK* av2x,
+                               const IntraBcContext* ibc_ctx, int mi_row, int mi_col, BLOCK_SIZE bsize_av2,
+                               int ref_bv_cnt, int max_drl_bits, int prec_active, const MV* dv_ref_mv,
+                               const Mv* fullpel_bv, Mv* dv_cand, uint8_t* drl_cand, int_mv* refbv_cand,
+                               uint8_t* prec_cand, uint8_t* num_dv_cand) {
+    if (ibc_pick_ref_bv(ctx,
+                        av2cm,
+                        av2x,
+                        ibc_ctx,
+                        mi_row,
+                        mi_col,
+                        ref_bv_cnt,
+                        max_drl_bits,
+                        dv_ref_mv,
+                        fullpel_bv,
+                        &drl_cand[*num_dv_cand],
+                        &refbv_cand[*num_dv_cand]) == INT_MAX) {
+        return;
+    }
+    dv_cand[*num_dv_cand].x = (int16_t)(fullpel_bv->x * 8);
+    dv_cand[*num_dv_cand].y = (int16_t)(fullpel_bv->y * 8);
+    prec_cand[*num_dv_cand] = MV_PRECISION_ONE_PEL;
+    (*num_dv_cand)++;
+    ibc_try_emit_subpel(ctx,
+                        av2cm,
+                        av2x,
+                        ibc_ctx,
+                        mi_row,
+                        mi_col,
+                        bsize_av2,
+                        ref_bv_cnt,
+                        max_drl_bits,
+                        prec_active,
+                        dv_ref_mv,
+                        fullpel_bv,
+                        dv_cand,
+                        drl_cand,
+                        refbv_cand,
+                        prec_cand,
+                        num_dv_cand);
+}
+
+/*
+IntraBC search: find the block vectors (BVs) that copy this block from an already-coded region of the
+current frame, and return them (with their DRL predictor + precision) for MD to turn into candidates.
+AVM signals a BV as (DRL predictor index + MVD), so for each BV found we also pick its predictor and,
+when enabled, a sub-pel refinement. SVT's hash / full-pixel kernels do the searching; the AVM functions
+build the predictor stack and enforce decoder-exact legality:
+  1. set up the SVT search context (cost model, full-frame MV limits, hash scratch) and the AVM handles;
+  2. build the DRL predictor stack (av2_find_mv_refs) and pick dv_ref exactly as the decoder will
+     (av2_find_best_ref_mv_from_stack, fallback svt_aom_find_ref_dv);
+  3. wire the search reference buffers: the current frame (source) for the hash/full-pel search, and the
+     16-bit recon mirror at the block origin for the AVM sub-pel refine;
+  4. loop the AVM search zones (GLOBAL / LOCAL) across directions (above / left), computing each zone's BV window;
+  5. per zone: hash-search for an exact copy; if none, fall back to the full-pixel SAD search and validate
+     the result with the decoder-exact av2_is_dv_valid;
+  6. for each valid BV, pick its RD-best DRL predictor and emit it as an integer candidate plus, when
+     sub-pel is enabled, a QTR-pel refinement (ibc_emit_candidate -> ibc_pick_ref_bv / ibc_try_emit_subpel);
+  7. free the hash scratch.
+*/
+static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, const SequenceControlSet* scs,
+                            BlkStruct* blk_ptr, Mv* dv_cand, uint8_t* num_dv_cand, uint8_t* drl_cand,
+                            int_mv* refbv_cand, uint8_t* prec_cand) {
+    // (1) Search setup: block geometry + frame handles.
+    BlockSize bsize = ctx->blk_geom->bsize;
+    assert(bsize < SV1_BLOCK_SIZES_ALL);
+    FrameHeader*           frm_hdr    = &pcs->ppcs->frm_hdr;
+    const Av1Common* const cm         = pcs->ppcs->av1_cm;
+    const int              num_planes = 3;
+    MacroBlockD*           xd         = blk_ptr->av1xd;
+    const SV1_TileInfo*    tile       = &xd->tile;
+    const int              mi_row     = -xd->mb_to_top_edge / (8 * MI_SIZE);
+    const int              mi_col     = -xd->mb_to_left_edge / (8 * MI_SIZE);
+    const int              w          = SV1_block_size_wide[bsize];
+    const int              h          = SV1_block_size_high[bsize];
+    const int              sb_row     = mi_row >> scs->seq_header.sb_size_log2;
+    const int              sb_col     = mi_col >> scs->seq_header.sb_size_log2;
+    const int              mi_width   = SV1_mi_size_wide[bsize];
+    const int              mi_height  = SV1_mi_size_high[bsize];
+
+    // (1) Search setup: SVT search context — state, cost model, full-frame MV limits, hash scratch.
+    IntraBcContext  ibc_ctx_st;
+    IntraBcContext* ibc_ctx     = &ibc_ctx_st;
+    uint32_t        full_lambda = ctx->hbd_md ? ctx->rdmult[SVT_10_BIT_MD] : ctx->rdmult[SVT_8_BIT_MD];
+    svt_memcpy(&ibc_ctx->crc_calculator, &pcs->crc_calculator, sizeof(pcs->crc_calculator));
+    ibc_ctx->approx_inter_rate = ctx->approx_inter_rate;
+    ibc_ctx->xd                = blk_ptr->av1xd;
+    ibc_ctx->nmv_vec_cost      = NULL;
+    ibc_ctx->mv_cost_stack     = NULL;
+    ibc_ctx->sadperbit16       = svt_aom_get_sad_per_bit(frm_hdr->quantization_params.base_q_idx, 0);
+    ibc_ctx->errorperbit       = full_lambda >> RD_EPB_SHIFT;
+    ibc_ctx->errorperbit += (ibc_ctx->errorperbit == 0);
+    ibc_ctx->mv_limits.row_min = -(((mi_row + mi_height) * MI_SIZE) + AOM_INTERP_EXTEND);
+    ibc_ctx->mv_limits.col_min = -(((mi_col + mi_width) * MI_SIZE) + AOM_INTERP_EXTEND);
+    ibc_ctx->mv_limits.row_max = (cm->mi_rows - mi_row) * MI_SIZE + AOM_INTERP_EXTEND;
+    ibc_ctx->mv_limits.col_max = (cm->mi_cols - mi_col) * MI_SIZE + AOM_INTERP_EXTEND;
+    for (int i = 0; i < 2; i++) {
+        SVT_MALLOC_ARRAY_NO_CHECK(ibc_ctx->hash_value_buffer[i], AOM_BUFFER_SIZE_FOR_BLOCK_HASH);
+    }
+
+    // (1) Search setup: AVM handles.
+    MACROBLOCK* const  av2x    = ctx->av2x;
+    MACROBLOCKD* const av2xd   = &av2x->e_mbd;
+    MB_MODE_INFO*      av2mbmi = av2xd->mi[0];
+    const AV2_COMMON*  av2cm   = pcs->ppcs->av2_cm;
+    MB_MODE_INFO_EXT   mbmi_ext;
+
+    // (2) Build the DRL predictor stack, then pick dv_ref exactly as the decoder will.
+    // (chroma-base set so av2_is_dv_valid's chroma-edge check uses the real position, not a stale 0.)
+    av2mbmi->chroma_ref_info.mi_row_chroma_base = mi_row;
+    av2mbmi->chroma_ref_info.mi_col_chroma_base = mi_col;
+
+    av2mbmi->use_intrabc[av2xd->tree_type == CHROMA_PART] = 1;
+    av2_find_mv_refs(av2cm,
+                     av2xd,
+                     av2mbmi,
+                     INTRA_FRAME,
+                     mbmi_ext.ref_mv_count,
+                     av2xd->ref_mv_stack,
+                     av2xd->weight,
+                     NULL,
+                     mbmi_ext.global_mvs,
+                     NULL,
+                     0,
+                     NULL);
+    av2mbmi->use_intrabc[av2xd->tree_type == CHROMA_PART] = 0;
+    av2_copy_usable_ref_mv_stack_and_weight(av2xd, &mbmi_ext, INTRA_FRAME);
+
+    Mv dv_ref;
+    dv_ref.as_int = av2_find_best_ref_mv_from_stack(&mbmi_ext, av2mbmi, INTRA_FRAME, av2mbmi->pb_mv_precision).as_int;
+    if (dv_ref.as_int == SV1_INVALID_MV) {
+        dv_ref.as_int = 0;
+    }
+    if (dv_ref.as_int == 0) {
+        svt_aom_find_ref_dv(&dv_ref, tile, scs->seq_header.sb_mi_size, mi_row, mi_col);
+    }
+
+    assert((dv_ref.x & 7) == 0);
+    assert((dv_ref.y & 7) == 0);
+    ctx->ref_mv_stack[SV1_INTRA_FRAME][0].this_mv = dv_ref;
+
+    const int ibc_ref_bv_cnt   = mbmi_ext.ref_mv_count[INTRA_FRAME];
+    const int ibc_max_drl_bits = av2cm->features.max_bvp_drl_bits;
+    const MV  dv_ref_mv        = {(MV_COMP_DATA_TYPE)dv_ref.y, (MV_COMP_DATA_TYPE)dv_ref.x};
+
+    const int        ibc_prec_active = is_intraBC_bv_precision_active(av2cm, 0 /*intrabc_mode*/);
+    const BLOCK_SIZE ibc_bsize_av2   = av1_to_av2_bsize[bsize];
+
+    // (3) Wire the search reference buffers: current frame (source) for the hash/full-pel search.
+    Yv12BufferConfig cur_buf;
+    svt_aom_link_eb_to_aom_buffer_desc_8bit(pcs->ppcs->enhanced_pic, &cur_buf);
+    struct Buf2D yv12_mb[MAX_PLANES];
+    svt_av2_setup_pred_block(bsize, yv12_mb, &cur_buf, mi_row, mi_col);
+    for (int i = 0; i < num_planes; ++i) {
+        ibc_ctx->xdplane[i].pre[0] = yv12_mb[i];
+    }
+
+    ibc_ctx->plane[0].src = ibc_ctx->xdplane[0].pre[0];
+
+    // (3) Bind the 16-bit reconstruction mirror at the block origin as the reference for the AVM sub-pel refinement.
+    uint16_t *mir_y = NULL, *mir_u = NULL, *mir_v = NULL;
+    int       mys = 0, mus = 0, mvs = 0, mw = 0, mh = 0;
+    svt_aom_ibc_get_recon_ref16(pcs, ctx, &mir_y, &mir_u, &mir_v, &mys, &mus, &mvs, &mw, &mh);
+    PictureBufferDesc* ibc_in16 = pcs->input_frame16bit;
+    if (ibc_in16) {
+        const uint32_t            ibc_org = (ctx->blk_org_y) * ibc_in16->y_stride + (ctx->blk_org_x);
+        struct macroblockd_plane* av2pd   = &av2x->e_mbd.plane[0];
+        uint16_t*                 ref_y   = mir_y ? mir_y : (uint16_t*)ibc_in16->y_buffer;
+        const int                 ref_ys  = mir_y ? mys : (int)ibc_in16->y_stride;
+        const int                 ref_w   = mir_y ? mw : (int)ibc_in16->width;
+        const int                 ref_h   = mir_y ? mh : (int)ibc_in16->height;
+        av2pd->pre[0].buf0                = ref_y;
+        av2pd->pre[0].buf                 = ref_y + (size_t)ctx->blk_org_y * ref_ys + ctx->blk_org_x;
+        av2pd->pre[0].stride              = ref_ys;
+        av2pd->pre[0].width               = ref_w;
+        av2pd->pre[0].height              = ref_h;
+        av2pd->pre[0].crop_width          = ref_w;
+        av2pd->pre[0].crop_height         = ref_h;
+        av2x->plane[0].src.buf0           = (uint16_t*)ibc_in16->y_buffer;
+        av2x->plane[0].src.buf            = ((uint16_t*)ibc_in16->y_buffer) + ibc_org;
+        av2x->plane[0].src.stride         = (int)ibc_in16->y_stride;
+        av2x->plane[0].src.width          = (int)ibc_in16->width;
+        av2x->plane[0].src.height         = (int)ibc_in16->height;
+        av2x->plane[0].src.crop_width     = (int)ibc_in16->width;
+        av2x->plane[0].src.crop_height    = (int)ibc_in16->height;
+    }
+
+    // (4) Loop the AVM search zones (GLOBAL / LOCAL) across directions (above / left); each pass sets its BV window.
+    enum IntrabcMotionDirection max_dir = IBC_MOTION_DIRECTIONS;
+
+    int ibc_loop_start = (frame_is_intra_only(av2cm) && av2cm->features.allow_global_intrabc) ? 0 : 1;
+    int ibc_loop_end   = av2cm->features.allow_local_intrabc ? 2 : 1;
+    if (ibc_loop_start >= ibc_loop_end) {
+        ibc_loop_start = 0;
+        ibc_loop_end   = 1;
+    }
+    for (int ibc_loop = ibc_loop_start; ibc_loop < ibc_loop_end; ++ibc_loop) {
+        for (enum IntrabcMotionDirection dir = IBC_MOTION_ABOVE; dir < max_dir; ++dir) {
+            const MvLimits tmp_mv_limits = ibc_ctx->mv_limits;
+
+            if (ibc_loop == 0) {
+                switch (dir) {
+                case IBC_MOTION_ABOVE:
+                    ibc_ctx->mv_limits.col_min = (tile->mi_col_start - mi_col) * MI_SIZE;
+                    ibc_ctx->mv_limits.col_max = (tile->mi_col_end - mi_col) * MI_SIZE - w;
+                    ibc_ctx->mv_limits.row_min = (tile->mi_row_start - mi_row) * MI_SIZE;
+                    ibc_ctx->mv_limits.row_max = (sb_row * scs->seq_header.sb_mi_size - mi_row) * MI_SIZE - h;
+                    break;
+                case IBC_MOTION_LEFT: {
+                    ibc_ctx->mv_limits.col_min = (tile->mi_col_start - mi_col) * MI_SIZE;
+                    ibc_ctx->mv_limits.col_max = (sb_col * scs->seq_header.sb_mi_size - mi_col) * MI_SIZE - w;
+                    ibc_ctx->mv_limits.row_min = (tile->mi_row_start - mi_row) * MI_SIZE;
+                    int bottom_coded_mi_edge   = AOMMIN((sb_row + 1) * scs->seq_header.sb_mi_size, tile->mi_row_end);
+                    ibc_ctx->mv_limits.row_max = (bottom_coded_mi_edge - mi_row) * MI_SIZE - h;
+                    break;
+                }
+                default:
+                    assert(0);
+                }
+            } else {
+                const int mib         = scs->seq_header.sb_mi_size;
+                const int mib_log2    = scs->seq_header.sb_size_log2;
+                const int num_left_sb = (INTRABC_BUFFER_NUM * (1 << (2 * INTRABC_BUFFER_SIZE_LOG2)) +
+                                         (1 << (2 * (mib_log2 + MI_SIZE_LOG2))) - 1) >>
+                    (2 * (mib_log2 + MI_SIZE_LOG2));
+                const int num_left_active_sb   = num_left_sb;
+                const int left_coded_mi_edge   = AOMMAX((sb_col - num_left_active_sb) * mib, tile->mi_col_start);
+                const int right_coded_mi_edge  = AOMMIN((sb_col + 1) * mib, tile->mi_col_end);
+                const int up_coded_mi_edge     = AOMMAX(sb_row * mib, tile->mi_row_start);
+                const int bottom_coded_mi_edge = AOMMIN((sb_row + 1) * mib, tile->mi_row_end);
+                switch (dir) {
+                case IBC_MOTION_ABOVE:
+                    ibc_ctx->mv_limits.col_min = (left_coded_mi_edge - mi_col) * MI_SIZE;
+                    ibc_ctx->mv_limits.col_max = (right_coded_mi_edge - mi_col) * MI_SIZE - w;
+                    ibc_ctx->mv_limits.row_min = (up_coded_mi_edge - mi_row) * MI_SIZE;
+                    ibc_ctx->mv_limits.row_max = -h;
+                    break;
+                case IBC_MOTION_LEFT:
+                    ibc_ctx->mv_limits.col_min = (left_coded_mi_edge - mi_col) * MI_SIZE;
+                    ibc_ctx->mv_limits.col_max = -w;
+                    ibc_ctx->mv_limits.row_min = (up_coded_mi_edge - mi_row) * MI_SIZE;
+                    ibc_ctx->mv_limits.row_max = (bottom_coded_mi_edge - mi_row) * MI_SIZE - h;
+                    break;
+                default:
+                    assert(0);
+                }
+            }
+            svt_aom_assert_err(ibc_ctx->mv_limits.col_min >= tmp_mv_limits.col_min,
+                               "IBC mv_limits col_min out of range");
+            svt_aom_assert_err(ibc_ctx->mv_limits.col_max <= tmp_mv_limits.col_max,
+                               "IBC mv_limits col_max out of range");
+            svt_aom_assert_err(ibc_ctx->mv_limits.row_min >= tmp_mv_limits.row_min,
+                               "IBC mv_limits row_min out of range");
+            svt_aom_assert_err(ibc_ctx->mv_limits.row_max <= tmp_mv_limits.row_max,
+                               "IBC mv_limits row_max out of range");
+
+            svt_av2_set_mv_search_range(&ibc_ctx->mv_limits, &dv_ref);
+
+            if (ibc_ctx->mv_limits.col_max < ibc_ctx->mv_limits.col_min ||
+                ibc_ctx->mv_limits.row_max < ibc_ctx->mv_limits.row_min) {
+                ibc_ctx->mv_limits = tmp_mv_limits;
+                continue;
+            }
+            Mv mvp_full = dv_ref;
+            mvp_full.x >>= 3;
+            mvp_full.y >>= 3;
+            ibc_ctx->best_mv.as_int = 0;
+
+            // (5) Per zone: hash-search for an exact copy; if none, fall back to the full-pixel SAD search.
+            const AomVarianceFnPtr* fn_ptr = &svt_aom_mefn_ptr[bsize];
+
+            int best_hash_cost = INT_MAX;
+            Mv  best_hash_mv   = {{0, 0}};
+
+            svt_av2_intrabc_hash_search(pcs,
+                                        ibc_ctx,
+                                        bsize,
+                                        mi_col * MI_SIZE,
+                                        mi_row * MI_SIZE,
+                                        &dv_ref,
+                                        1 /*intra*/,
+                                        fn_ptr,
+                                        &best_hash_cost,
+                                        &best_hash_mv,
+                                        av2cm,
+                                        av2xd);
+
+            if (best_hash_cost < INT_MAX) {
+                // (6) Valid BV -> pick its RD-best DRL predictor and emit integer (+ sub-pel) candidate.
+                ibc_emit_candidate(ctx,
+                                   av2cm,
+                                   av2x,
+                                   ibc_ctx,
+                                   mi_row,
+                                   mi_col,
+                                   ibc_bsize_av2,
+                                   ibc_ref_bv_cnt,
+                                   ibc_max_drl_bits,
+                                   ibc_prec_active,
+                                   &dv_ref_mv,
+                                   &best_hash_mv,
+                                   dv_cand,
+                                   drl_cand,
+                                   refbv_cand,
+                                   prec_cand,
+                                   num_dv_cand);
+                ibc_ctx->best_mv = best_hash_mv;
+            } else {
+                svt_av2_full_pixel_search(pcs, ibc_ctx, bsize, &mvp_full, 0, ibc_ctx->sadperbit16, NULL, &dv_ref);
+
+                Mv dv = {{ibc_ctx->best_mv.x * 8, ibc_ctx->best_mv.y * 8}};
+
+                const MV dv_av2 = {(MV_COMP_DATA_TYPE)dv.y, (MV_COMP_DATA_TYPE)dv.x};
+                if (!mv_check_bounds(&ibc_ctx->mv_limits, &dv) &&
+                    av2_is_dv_valid(
+                        dv_av2, av2cm, av2xd, mi_row, mi_col, av1_to_av2_bsize[bsize], av2cm->mib_size_log2)) {
+                    const Mv fullpel_mv = {{ibc_ctx->best_mv.x, ibc_ctx->best_mv.y}};
+                    ibc_emit_candidate(ctx,
+                                       av2cm,
+                                       av2x,
+                                       ibc_ctx,
+                                       mi_row,
+                                       mi_col,
+                                       ibc_bsize_av2,
+                                       ibc_ref_bv_cnt,
+                                       ibc_max_drl_bits,
+                                       ibc_prec_active,
+                                       &dv_ref_mv,
+                                       &fullpel_mv,
+                                       dv_cand,
+                                       drl_cand,
+                                       refbv_cand,
+                                       prec_cand,
+                                       num_dv_cand);
+                }
+            }
+
+            ibc_ctx->mv_limits = tmp_mv_limits;
+        }
+    }
+
+    // (7) Free the hash scratch.
+    for (int i = 0; i < 2; i++) {
+        SVT_FREE_ARRAY(ibc_ctx->hash_value_buffer[i]);
+    }
+}
+
+/*
+Turn each block vector found by intra_bc_search into an MD candidate. Per BV: fill the SVT candidate
+template (DC_PRED / INTRA_FRAME / the BV + its DRL predictor), then mirror it into cand->mbmi (the AVM
+struct the entropy coder reads) with the IBC fields (use_intrabc, ref_bv, drl_idx, precision). When
+morph/BAWP is allowed and the BV is valid for it, also emit a second candidate with morph_pred=1; MD
+then RD-picks among them.
+*/
+static void inject_intra_bc_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx, const SequenceControlSet* scs,
+                                       BlkStruct* blk_ptr, uint32_t* cand_cnt) {
+    Mv      dv_cand[8];
+    uint8_t num_dv_cand   = 0;
+    uint8_t drl_cand[8]   = {0};
+    int_mv  refbv_cand[8] = {{0}};
+    uint8_t prec_cand[8]  = {0};
+
+    intra_bc_search(pcs, ctx, scs, blk_ptr, dv_cand, &num_dv_cand, drl_cand, refbv_cand, prec_cand);
+
+    ModeDecisionCandidate* cand_array = ctx->fast_cand_array;
+
+    const AV2_COMMON* const av2cm     = pcs->ppcs->av2_cm;
+    MACROBLOCKD* const      av2xd     = &ctx->av2x->e_mbd;
+    MacroBlockD* const      xd_sv     = blk_ptr->av1xd;
+    const int               mi_row    = -xd_sv->mb_to_top_edge / (8 * MI_SIZE);
+    const int               mi_col    = -xd_sv->mb_to_left_edge / (8 * MI_SIZE);
+    const BLOCK_SIZE        bsize_av2 = av1_to_av2_bsize[ctx->blk_geom->bsize];
+
+    for (uint32_t dv_i = 0; dv_i < num_dv_cand; dv_i++) {
+        ModeDecisionCandidate* cand               = &cand_array[*cand_cnt];
+        cand->block_mi.use_intrabc                = 1;
+        cand->block_mi.angle_delta[PLANE_TYPE_Y]  = 0;
+        cand->block_mi.angle_delta[PLANE_TYPE_UV] = 0;
+        cand->block_mi.uv_mode                    = UV_DC_PRED;
+        cand->block_mi.cfl_alpha_signs            = 0;
+        cand->block_mi.cfl_alpha_idx              = 0;
+        cand->transform_type[0]                   = DCT_DCT;
+        cand->transform_type_uv                   = DCT_DCT;
+        cand->block_mi.ref_frame[0]               = SV1_INTRA_FRAME;
+        cand->block_mi.ref_frame[1]               = SV1_NONE_FRAME;
+        cand->block_mi.mode                       = SV1_DC_PRED;
+        cand->block_mi.motion_mode                = SV1_SIMPLE_TRANSLATION;
+        cand->block_mi.is_interintra_used         = 0;
+        cand->skip_mode_allowed                   = false;
+        cand->block_mi.mv[0].as_int               = dv_cand[dv_i].as_int;
+        cand->pred_mv[0].as_int                   = refbv_cand[dv_i].as_int;
+        cand->block_mi.interp_filters             = av1_broadcast_interp_filter(BILINEAR);
+
+        memcpy(&cand->mbmi, ctx->av2x->e_mbd.mi[0], sizeof(MB_MODE_INFO));
+        cand->mbmi.use_intrabc[PLANE_TYPE_Y]  = 1;
+        cand->mbmi.use_intrabc[PLANE_TYPE_UV] = 1;
+        cand->mbmi.mode                       = DC_PRED;
+        cand->mbmi.uv_mode                    = UV_DC_PRED;
+        cand->mbmi.ref_frame[0]               = INTRA_FRAME;
+        cand->mbmi.ref_frame[1]               = NONE_FRAME;
+        cand->mbmi.motion_mode                = SIMPLE_TRANSLATION;
+        cand->mbmi.mv[0].as_mv.row            = (MV_COMP_DATA_TYPE)dv_cand[dv_i].y;
+        cand->mbmi.mv[0].as_mv.col            = (MV_COMP_DATA_TYPE)dv_cand[dv_i].x;
+        cand->mbmi.ref_bv.as_int              = refbv_cand[dv_i].as_int;
+        cand->mbmi.intrabc_drl_idx            = drl_cand[dv_i];
+        cand->mbmi.intrabc_mode               = 0;
+        cand->mbmi.pb_mv_precision            = prec_cand[dv_i];
+        cand->mbmi.morph_pred                 = 0;
+        INC_MD_CAND_CNT((*cand_cnt), pcs->ppcs->max_can_count);
+
+        if (av2_allow_intrabc_morph_pred(av2cm)) {
+            const MV bv_mv = {(MV_COMP_DATA_TYPE)dv_cand[dv_i].y, (MV_COMP_DATA_TYPE)dv_cand[dv_i].x};
+            if (is_bv_valid_for_morph(bv_mv, av2cm, av2xd, mi_row, mi_col, bsize_av2)) {
+                ModeDecisionCandidate* mcand = &cand_array[*cand_cnt];
+                *mcand                       = *cand;
+                mcand->mbmi.morph_pred       = 1;
+                INC_MD_CAND_CNT((*cand_cnt), pcs->ppcs->max_can_count);
+            }
+        }
+    }
+}
+
 static void inject_intra_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx, const bool dc_cand_only_flag,
                                     uint32_t* candidate_total_cnt) {
     // TODO: properly wire dc_cand_only_flag
@@ -3734,6 +4332,8 @@ SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContex
     // get_cfl_ctx will check if the neighbour blocks have uv_mode == UV_CFL_PRED. Therefore, set
     // uv_mode for all candidates (even for inter).
     xd->mi[0]->uv_mode = UV_DC_PRED;
+    xd->mi[0]->use_intrabc[0] = 0;
+    xd->mi[0]->use_intrabc[1] = 0;
 
     //----------------------
     // Intra
@@ -3747,11 +4347,17 @@ SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContex
         if (ctx->cand_reduction_ctrls.cand_elimination_ctrls.enabled) {
             eliminate_candidate_based_on_pme_me_results(ctx, &dc_cand_only_flag);
         }
-
         if (ctx->blk_geom->sq_size < 128) {
             inject_intra_candidates(pcs, ctx, dc_cand_only_flag, &cand_total_cnt);
         } else {
             assert(slice_type != I_SLICE);
+        }
+
+        // TODO: skip sub-8x8 (4xN/Nx4) blocks (NOT a normative restriction), just unsupported
+        // yet (sub-8x8 chroma prediction (AVM build_inter_predictors_sub8x8) isn't ported).
+        if (ctx->md_allow_intrabc && ctx->blk_geom->bwidth >= 8 && ctx->blk_geom->bheight >= 8 &&
+            av2_allow_intrabc(pcs->ppcs->av2_cm, &ctx->av2x->e_mbd, av1_to_av2_bsize[ctx->blk_geom->bsize])) {
+            inject_intra_bc_candidates(pcs, ctx, pcs->scs, ctx->blk_ptr, &cand_total_cnt);
         }
     }
 
@@ -3987,6 +4593,10 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
                        xd->ref_mv_stack[ref_frame_type],
                        sizeof(mbmi_ext_frame->ref_mv_stack[0]));
                 mbmi_ext_frame->ref_mv_count[0] = xd->ref_mv_count[ref_frame_type];
+            }
+
+            if (is_intrabc_block(mbmi, xd->tree_type)) {
+                mbmi_ext_frame->ref_mv_stack[0][0].this_mv = mbmi->ref_bv;
             }
 
             for (int warp_idx = 0; warp_idx < MAX_WARP_REF_CANDIDATES; ++warp_idx) {

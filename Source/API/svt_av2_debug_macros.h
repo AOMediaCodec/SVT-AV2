@@ -61,7 +61,6 @@ extern "C" {
 #define UPDATE_DPB          1 // Update frames in DPB and add check when accessing those frames
 #define AVM_Q_QPS_CORE      1 // Use AVM's Q-index hierarchy (QPS) for CQP without stats-based boost enhancements
 
-
 //FOR DEBUGGING - Do not remove
 #define LOG_ENC_DONE            0 // log encoder job one
 #define DEBUG_TPL               0 // Prints to debug TPL

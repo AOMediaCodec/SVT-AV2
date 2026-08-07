@@ -1119,7 +1119,7 @@ static INLINE void set_default_interp_filters(
           ? MULTITAP_SHARP
           : av2_unswitchable_filter(frame_interp_filter);
 }
-//
+
 static INLINE int av2_is_interp_needed(const AV2_COMMON *const cm,
                                        const MACROBLOCKD *const xd) {
   (void)cm;
@@ -1344,11 +1344,11 @@ static INLINE int allow_warpmv_with_mvd_coding(const AV2_COMMON *const cm,
 //           mbmi->mode == JOINT_NEWMV || mbmi->mode == JOINT_NEWMV_OPTFLOW ||
 //           mbmi->mode == NEW_NEWMV || mbmi->mode == NEW_NEWMV_OPTFLOW);
 // }
-//
-// bool av2_build_morph_pred(const AV2_COMMON *const cm, MACROBLOCKD *const xd,
-//                           const BLOCK_SIZE bsize, const int mi_row,
-//                           const int mi_col);
-//
+
+bool av2_build_morph_pred(const AV2_COMMON *const cm, MACROBLOCKD *const xd,
+                          const BLOCK_SIZE bsize, const int mi_row,
+                          const int mi_col);
+
 // static AVM_INLINE bool is_subblock_outside(int x, int y, int mi_cols,
 //                                            int mi_rows, int build_for_decode) {
 //   if (!build_for_decode) return 0;

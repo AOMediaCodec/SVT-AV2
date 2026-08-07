@@ -15,6 +15,7 @@
 
 #include "av2/common/mv2.h"
 #include "av2/encoder/block.h"
+#include "av2/common/mvref_common.h"
 #include "av2/common/reconinter.h"
 
 #include "avm_dsp/variance.h"
@@ -527,7 +528,7 @@ extern fractional_mv_step_fp av2_find_best_sub_pixel_tree_pruned_more;
 extern fractional_mv_step_fp av2_find_best_sub_pixel_tree_pruned_evenmore;
 extern fractional_mv_step_fp av2_return_max_sub_pixel_mv;
 extern fractional_mv_step_fp av2_return_min_sub_pixel_mv;
-//
+
 //int upsampled_pref_error(MACROBLOCKD *xd, const AV2_COMMON *cm,
 //                         const MV *this_mv,
 //                         const SUBPEL_SEARCH_VAR_PARAMS *var_params,
@@ -537,13 +538,13 @@ extern fractional_mv_step_fp av2_return_min_sub_pixel_mv;
 //    const SUBPEL_MOTION_SEARCH_PARAMS *ms_params, MV start_mv, MV *bestmv,
 //    int *distortion, unsigned int *sse1, FullMvLimits *full_pel_mv_limits,
 //    BLOCK_SIZE bsize);
-//// Refinement of MVs
-//int av2_refine_low_precision_intraBC_dv(
-//    MACROBLOCKD *xd, const AV2_COMMON *const cm,
-//    const SUBPEL_MOTION_SEARCH_PARAMS *ms_params, MV start_mv, MV *bestmv,
-//    int *distortion, unsigned int *sse1, FullMvLimits *full_pel_mv_limits,
-//    BLOCK_SIZE bsize);
-//
+// Refinement of MVs
+int av2_refine_low_precision_intraBC_dv(
+    MACROBLOCKD *xd, const AV2_COMMON *const cm,
+    const SUBPEL_MOTION_SEARCH_PARAMS *ms_params, MV start_mv, MV *bestmv,
+    int *distortion, unsigned int *sse1, FullMvLimits *full_pel_mv_limits,
+    BLOCK_SIZE bsize);
+
 //// Struct to store coding info for fast warp search
 //typedef struct {
 //  WarpedMotionParams prev_wm_params;
@@ -561,7 +562,7 @@ extern fractional_mv_step_fp av2_return_min_sub_pixel_mv;
 //void reset_warp_stats_buffer(warp_mode_info_array *warp_stats);
 //void update_warp_stats_buffer(const warp_mode_info *const this_warp_stats,
 //                              warp_mode_info_array *warp_stats);
-//
+
 unsigned int av2_refine_warped_mv(MACROBLOCKD *xd, const AV2_COMMON *const cm,
                                   const SUBPEL_MOTION_SEARCH_PARAMS *ms_params,
                                   BLOCK_SIZE bsize, const int *pts0,
@@ -595,13 +596,13 @@ void av2_refine_mv_for_warp_extend(const AV2_COMMON *cm, MACROBLOCKD *xd,
                                    const WarpedMotionParams *neighbor_params,
                                    WARP_SEARCH_METHOD search_method,
                                    int num_iterations);
-//
+
 static INLINE void av2_set_fractional_mv(int_mv *fractional_best_mv) {
   for (int z = 0; z < 3; z++) {
     fractional_best_mv[z].as_int = INVALID_MV;
   }
 }
-//
+
 //static INLINE int is_valid_sign_mvd_single(const MV mvd,
 //                                           MvSubpelPrecision precision,
 //                                           const int is_adaptive_mvd,
@@ -623,7 +624,7 @@ static INLINE void av2_set_fractional_mv(int_mv *fractional_best_mv) {
 //
 //  return (last_sign == (sum_mvd & 0x1));
 //}
-//
+
 // This function convert the mv value to the target precision.
 static INLINE int av2_lower_mv_limit(const int mv, const int shift) {
   int out = ((abs(mv) >> shift) << shift);
@@ -696,41 +697,43 @@ static INLINE void init_mv_cost_params(MV_COST_PARAMS *mv_cost_params,
   mv_cost_params->is_ibc_cost = is_ibc_cost;
 }
 
-//// Check if the MV is valid for IBC mode
-//static INLINE int is_sub_pel_bv_valid(const MV dv, const AV2_COMMON *cm,
-//                                      const MACROBLOCKD *xd, int mi_row,
-//                                      int mi_col, BLOCK_SIZE bsize,
-//                                      const SubpelMvLimits *sub_pel_mv_limits,
-//                                      const FullMvLimits *full_pel_mv_limits,
-//                                      MvSubpelPrecision pb_mv_precision) {
-//  return av2_is_fullmv_in_range(full_pel_mv_limits, get_fullmv_from_mv(&dv),
-//                                pb_mv_precision) &&
-//         av2_is_subpelmv_in_range(sub_pel_mv_limits, dv) &&
-//         av2_is_dv_valid(dv, cm, xd, mi_row, mi_col, bsize, cm->mib_size_log2);
-//}
+// Check if the MV is valid for IBC mode
+static INLINE int is_sub_pel_bv_valid(const MV dv, const AV2_COMMON *cm,
+                                      const MACROBLOCKD *xd, int mi_row,
+                                      int mi_col, BLOCK_SIZE bsize,
+                                      const SubpelMvLimits *sub_pel_mv_limits,
+                                      const FullMvLimits *full_pel_mv_limits,
+                                      MvSubpelPrecision pb_mv_precision) {
+  return av2_is_fullmv_in_range(full_pel_mv_limits, get_fullmv_from_mv(&dv),
+                                pb_mv_precision) &&
+         av2_is_subpelmv_in_range(sub_pel_mv_limits, dv) &&
+         av2_is_dv_valid(dv, cm, xd, mi_row, mi_col, bsize, cm->mib_size_log2);
+}
 
 // Returns the cost for signaling the index of compound weighted prediction
 int av2_get_cwp_idx_cost(int8_t cwp_idx, const AV2_COMMON *const cm,
                          MB_MODE_INFO* mi, const ModeCosts* mode_costs);
 
-//// Returns the cost of using the current mv during the motion search
-//int av2_get_mv_err_cost(const MV *mv, const MV_COST_PARAMS *mv_cost_params);
-//
-//// Set the reference MV for the motion search
-//void av2_init_ref_mv(MV_COST_PARAMS *mv_cost_params, const MV *ref_mv);
+// Returns the cost of using the current mv during the motion search
+int av2_get_mv_err_cost(const MV *mv, const MV_COST_PARAMS *mv_cost_params);
+
+// Set the reference MV for the motion search
+void get_default_ref_bv(int_mv *cur_ref_bv, const FULLPEL_MOTION_SEARCH_PARAMS *fullms_params);
+
+void av2_init_ref_mv(MV_COST_PARAMS *mv_cost_params, const MV *ref_mv);
 
 // Compute the cost for signalling the intrabc DRL index
 int av2_get_intrabc_drl_idx_cost(int max_ref_bv_num, int intrabc_drl_idx);
 
-//// Compute the cost for signalling the intrabc mode and intrabc DRL index. This
-//// is only used during the motion search
-//int av2_get_ref_bv_rate_cost(int intrabc_mode, int intrabc_drl_idx,
-//                             int max_bvp_drl_bits, MACROBLOCK *x,
-//                             int errorperbit, int ref_bv_cnt);
-//
-//// Pick the best reference BV for the current BV
-//int av2_pick_ref_bv(FULLPEL_MV *best_full_mv, int max_bvp_drl_bits,
-//                    const FULLPEL_MOTION_SEARCH_PARAMS *fullms_params);
+// Compute the cost for signalling the intrabc mode and intrabc DRL index. This
+// is only used during the motion search
+int av2_get_ref_bv_rate_cost(int intrabc_mode, int intrabc_drl_idx,
+                             int max_bvp_drl_bits, MACROBLOCK *x,
+                             int errorperbit, int ref_bv_cnt);
+
+// Pick the best reference BV for the current BV
+int av2_pick_ref_bv(FULLPEL_MV *best_full_mv, int max_bvp_drl_bits,
+                    const FULLPEL_MOTION_SEARCH_PARAMS *fullms_params);
 
 const search_site_config *svt_get_avm_search_sites(
     search_site_config sites[NUM_DISTINCT_SEARCH_METHODS], int *cached_stride,

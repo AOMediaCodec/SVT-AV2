@@ -41,6 +41,9 @@ static void mode_decision_context_dctor(Ptr p) {
     SVT_DELETE(obj->cand_bf_tx_depth_2);
     SVT_FREE_ALIGNED_ARRAY(obj->cfl_temp_luma_recon);
     SVT_FREE_ALIGNED_ARRAY(obj->cfl_temp_chroma_recon);
+    SVT_FREE(obj->ibc_recon_mirror_y);
+    SVT_FREE(obj->ibc_recon_mirror_u);
+    SVT_FREE(obj->ibc_recon_mirror_v);
     SVT_FREE_ARRAY(obj->fast_cand_array);
     SVT_FREE_2D(obj->injected_mvs);
     SVT_FREE_ARRAY(obj->injected_ref_types);
@@ -397,6 +400,14 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     max_nics += CAND_CLASS_TOTAL; //need one extra temp buffer for each fast loop call
     ctx->max_nics    = max_nics;
     ctx->max_nics_uv = max_nics + ind_uv_cands;
+    ctx->ibc_recon_mirror_y           = NULL;
+    ctx->ibc_recon_mirror_u           = NULL;
+    ctx->ibc_recon_mirror_v           = NULL;
+    ctx->ibc_recon_mirror_luma_size   = 0;
+    ctx->ibc_recon_mirror_chroma_size = 0;
+    ctx->ibc_recon_mirror_blk_x       = -1;
+    ctx->ibc_recon_mirror_blk_y       = -1;
+
     // Cfl scratch memory
     ctx->cfl_recon_staged = false;
     {

@@ -69,7 +69,6 @@ set(arch_neutral_files
     FilmGrainTest.cc
     FwdTxfm2dApproxTest.cc
     GlobalMotionUtilTest.cc
-    IntraBcUtilTest.cc
     TestEnv.c
     TxfmCommon.h
     acm_random.h

@@ -758,7 +758,7 @@ void* svt_aom_mode_decision_configuration_kernel(void* input_ptr) {
         svt_av2_qm_init(pcs->ppcs);
         // Initialize the rate estimation tables for the frame
         init_frame_rate_tables(pcs);
-        if (frm_hdr->allow_intrabc) {
+        if (pcs->ppcs->av2_cm->features.allow_intrabc) {
             IntrabcCtrls* intraBC_ctrls = &(pcs->ppcs->intrabc_ctrls);
             // Generate hash table for intra-Bc if max block size is set
             if (intraBC_ctrls->max_block_size_hash) {
