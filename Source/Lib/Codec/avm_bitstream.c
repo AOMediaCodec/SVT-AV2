@@ -1723,9 +1723,9 @@ static AVM_INLINE void write_frame_opfl_refine_type(AV2_COMMON* const cm, struct
     }
 }
 
-static AVM_INLINE void write_global_motion_params(const WarpedMotionParams*    params,
-                                                  const WarpedMotionParams*    ref_params,
-                                                  struct avm_write_bit_buffer* wb, MvSubpelPrecision precision) {
+static AVM_INLINE void write_global_motion_params(const WarpedMotionParams* params,
+                                                  const WarpedMotionParams* ref_params, struct avm_write_bit_buffer* wb,
+                                                  MvSubpelPrecision precision) {
     const int precision_loss = get_gm_precision_loss(precision);
     (void)precision_loss;
 
@@ -1810,8 +1810,9 @@ static AVM_INLINE void write_global_motion(AV2_COMMON* const cm, struct avm_writ
     int our_ref   = /*cpi->*/ cm->gm_info.base_model_our_ref;
     int their_ref = /*cpi->*/ cm->gm_info.base_model_their_ref;
     assert(IMPLIES(frame_is_sframe(cm), our_ref == num_total_refs));
-    if (!frame_is_sframe(cm))
+    if (!frame_is_sframe(cm)) {
         avm_wb_write_primitive_quniform(wb, num_total_refs + 1, our_ref);
+    }
     if (our_ref >= num_total_refs) {
         // Special case: Use IDENTITY model
         // Nothing more to code
@@ -1839,7 +1840,7 @@ static AVM_INLINE void write_global_motion(AV2_COMMON* const cm, struct avm_writ
         }
         const int ref_order_hint = ref_buf->display_order_hint;
         const int cur_order_hint = cm->cur_frame->display_order_hint;
-        temporal_distance = get_relative_dist(&seq_params->order_hint_info, cur_order_hint, ref_order_hint);
+        temporal_distance        = get_relative_dist(&seq_params->order_hint_info, cur_order_hint, ref_order_hint);
 
         if (temporal_distance == 0) {
             // Don't code global motion for frames at the same temporal instant

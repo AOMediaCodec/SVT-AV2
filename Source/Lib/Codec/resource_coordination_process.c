@@ -587,7 +587,7 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
         p->enable_six_param_warp_delta         = 0;
         p->seq_frame_motion_modes_present_flag = 0;
     }
-    uint8_t gm_level = svt_aom_get_gm_core_level(scs->static_config.enc_mode);
+    uint8_t gm_level                       = svt_aom_get_gm_core_level(scs->static_config.enc_mode);
     p->enable_global_motion                = !p->single_picture_header_flag && gm_level;
     p->reduced_tx_part_set                 = true;
 #if USE_FIXED_PTX_STX
@@ -708,7 +708,6 @@ static SvtErrorType reset_pcs_av1(PictureParentControlSet* pcs) {
     pcs->filt_to_unfilt_diff = (uint32_t)~0;
     pcs->gm_pp_detected      = false;
     pcs->gm_pp_enabled       = false;
-    pcs->is_gm_on            = -1;
     pcs->gf_interval         = 0;
 
     for (int ref = 0; ref < INTER_REFS_PER_FRAME; ++ref) {

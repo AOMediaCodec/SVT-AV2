@@ -79,9 +79,9 @@ bool svt_find_projection(int np, int* pts1, int* pts2, BlockSize bsize, const Mv
 
 int svt_get_shear_params(WarpedMotionParams* wm);
 
-void svt_warp_plane(WarpedMotionParams* wm, const uint8_t* const ref, int width, int height, int stride,
-                    uint8_t* pred, int p_col, int p_row, int p_width, int p_height, int p_stride, int subsampling_x,
-                    int subsampling_y, ConvolveParams* conv_params);
+void svt_warp_plane(WarpedMotionParams* wm, const uint8_t* const ref, int width, int height, int stride, uint8_t* pred,
+                    int p_col, int p_row, int p_width, int p_height, int p_stride, int subsampling_x, int subsampling_y,
+                    ConvolveParams* conv_params);
 
 uint8_t svt_aom_select_samples(const Mv mv, int* pts, int* pts_inref, int len, BlockSize bsize);
 

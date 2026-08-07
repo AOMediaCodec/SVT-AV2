@@ -114,12 +114,11 @@ static void force_wmtype(WarpedMotionParams* wm, TransformationType wmtype) {
     wm->wmtype = wmtype;
 }
 
-int64_t svt_av2_refine_integerized_param(GmControls* gm_ctrls, WarpedMotionParams* wm,
-                                         TransformationType wmtype, uint8_t* ref, int r_width, int r_height,
-                                         int r_stride, uint8_t* dst, int d_width, int d_height, int d_stride,
-                                         int n_refinements, uint8_t chess_refn, int64_t best_frame_error,
-                                         uint32_t pic_sad, int params_cost) {
-    static const int max_trans_model_params[TRANS_TYPES] = {0, 2, 4, 6};
+int64_t svt_av2_refine_integerized_param(GmControls* gm_ctrls, WarpedMotionParams* wm, TransformationType wmtype,
+                                         uint8_t* ref, int r_width, int r_height, int r_stride, uint8_t* dst,
+                                         int d_width, int d_height, int d_stride, int n_refinements, uint8_t chess_refn,
+                                         int64_t best_frame_error, uint32_t pic_sad, int params_cost) {
+    static const int max_trans_model_params[TRANS_TYPES]     = {0, 2, 4, 6};
     const int        border                                  = ERRORADV_BORDER;
     int              i                                       = 0, p;
     int              n_params                                = max_trans_model_params[wmtype];
