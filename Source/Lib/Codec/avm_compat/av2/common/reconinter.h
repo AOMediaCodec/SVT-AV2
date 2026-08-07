@@ -616,17 +616,17 @@ void av2_build_inter_predictors(const AV2_COMMON *cm, MACROBLOCKD *xd,
 //   }
 // }
 //
-// static INLINE int is_translational_refinement_allowed(const AV2_COMMON *cm,
-//                                                       BLOCK_SIZE bsize,
-//                                                       const MACROBLOCKD *xd,
-//                                                       const int mode) {
-//   assert(cm->seq_params.enable_opfl_refine);
-//   (void)cm;
-//   if (mode < NEAR_NEARMV_OPTFLOW) return 0;
-//   if (is_thin_4xn_nx4_block(bsize)) return 0;
-//   (void)xd;
-//   return 1;
-// }
+static INLINE int is_translational_refinement_allowed(const AV2_COMMON *cm,
+                                                      BLOCK_SIZE bsize,
+                                                      const MACROBLOCKD *xd,
+                                                      const int mode) {
+  assert(cm->seq_params.enable_opfl_refine);
+  (void)cm;
+  if (mode < NEAR_NEARMV_OPTFLOW) return 0;
+  if (is_thin_4xn_nx4_block(bsize)) return 0;
+  (void)xd;
+  return 1;
+}
 //
 // void highbd_build_mc_border(const uint16_t *src, int src_stride, uint16_t *dst,
 //                             int dst_stride, int x, int y, int b_w, int b_h,

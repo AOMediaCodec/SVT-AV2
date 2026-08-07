@@ -29,6 +29,7 @@
 #include "pack_unpack_c.h"
 #include "enc_inter_prediction.h"
 #include "avm_compat/av2/encoder/block.h"
+#include "avm_compat/av2/encoder/partition_search.h"
 #include "avm_compat/av2/common/mvref_common.h"
 #include "entropy_coding.h"
 
@@ -65,16 +66,6 @@ void svt_aom_residual_kernel(uint8_t* input, uint32_t input_offset, uint32_t inp
                                 area_width,
                                 area_height);
     }
-}
-
-/*******************************************************************************
- * Updates all the syntax stats/CDF for the current block
- ******************************************************************************/
-static void svt_aom_update_stats(PictureControlSet* pcs, BlkStruct* blk_ptr, int mi_row, int mi_col) {
-    UNUSED(pcs);
-    UNUSED(blk_ptr);
-    UNUSED(mi_row);
-    UNUSED(mi_col);
 }
 
 /*******************************************************************************
@@ -578,7 +569,27 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
                              !blk_ptr->block_has_coeff,
                              &pcs->ec_ctx_array[sb_index],
                              1 /*allow_update_cdf*/);
-        svt_aom_update_stats(pcs, blk_ptr, ctx->blk_org_y >> MI_SIZE_LOG2, ctx->blk_org_x >> MI_SIZE_LOG2);
+        MACROBLOCK*                       x         = md_ctx->av2x;
+        MACROBLOCKD*                      xd        = &x->e_mbd;
+        const CommonModeInfoParams* const mi_params = &cm->mi_params;
+        const int                         grid_idx  = mi_row * mi_params->mi_stride + mi_col;
+        xd->mi                                      = mi_params->mi_grid_base + grid_idx;
+        xd->mi_stride                               = mi_params->mi_stride;
+        xd->tile_ctx                                = &pcs->ec_ctx_array[sb_index];
+        x->mbmi_ext_frame                           = &blk_ptr->mbmi_ext_frame;
+        MB_MODE_INFO* const av2_mbmi                = xd->mi[0];
+        const BLOCK_SIZE    av2_bsize               = av2_mbmi->sb_type[xd->tree_type == CHROMA_PART];
+        set_mi_row_col(cm,
+                       xd,
+                       &xd->tile,
+                       mi_row,
+                       mi_size_high[av2_bsize],
+                       mi_col,
+                       mi_size_wide[av2_bsize],
+                       mi_params->mi_rows,
+                       mi_params->mi_cols,
+                       &av2_mbmi->chroma_ref_info);
+        update_stats(cm, x);
     }
 
     // Copy final symbols and mode info from MD array to SB ptr

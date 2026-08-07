@@ -22,6 +22,15 @@ extern "C" {
 #endif
 void av2_encode_mv(void* cpi, MV mv, avm_writer* w, nmv_context* mvctx, const MV mv_diff,
                    MvSubpelPrecision pb_mv_precision, int is_adaptive_mvd);
+void av2_update_mv_stats(nmv_context *mvctx, const MV mv_diff,
+                         MvSubpelPrecision pb_mv_precision,
+                         int is_adaptive_mvd);
+int_mv av2_get_ref_mv(const MACROBLOCK *x, int ref_idx);
+int_mv av2_get_ref_mv_from_stack(int ref_idx,
+                                 const MV_REFERENCE_FRAME *ref_frame,
+                                 int ref_mv_idx,
+                                 const MB_MODE_INFO_EXT_FRAME *mbmi_ext /*const MB_MODE_INFO_EXT *mbmi_ext*/,
+                                 const MB_MODE_INFO *mbmi);
 void svt_av2_build_vq_amvd_nmv_cost_table(MvCosts* mv_costs, const nmv_context* ctx);
 void svt_av2_build_vq_nmv_cost_table(MvCosts* mv_costs, const nmv_context* ctx, MvSubpelPrecision precision,
                                      IntraBCMvCosts* dv_costs, int is_ibc);
