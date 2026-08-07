@@ -1683,9 +1683,9 @@ static bool svt2_setup_warp_ms_params(PictureControlSet* pcs, ModeDecisionContex
 
 static void av2_inject_global_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t* cand_total_cnt,
                                          const bool allow_bipred) {
-    uint32_t               cand_idx   = *cand_total_cnt;
-    ModeDecisionCandidate* cand_array = ctx->fast_cand_array;
-    const AV2_COMMON* const cm = pcs->ppcs->av2_cm;
+    uint32_t                cand_idx   = *cand_total_cnt;
+    ModeDecisionCandidate*  cand_array = ctx->fast_cand_array;
+    const AV2_COMMON* const cm         = pcs->ppcs->av2_cm;
 
     for (uint32_t ref_it = 0; ref_it < ctx->tot_ref_frame_types; ++ref_it) {
         MvReferenceFrame ref_pair = ctx->ref_frame_type_arr[ref_it];
@@ -1733,8 +1733,8 @@ static void av2_inject_global_candidates(PictureControlSet* pcs, ModeDecisionCon
             cand->mbmi.ref_frame[1]    = NONE_FRAME;
             // GLOBALMV carries no DRL index (get_drl_refmv_count returns 1 for it).
             cand->mbmi.ref_mv_idx[0] = 0;
-            cand->mbmi.wm_params[0] = cm->global_motion[to_inject_ref_type2];
-            cand->mbmi.wm_params[1] = cm->global_motion[to_inject_ref_type2];
+            cand->mbmi.wm_params[0]  = cm->global_motion[to_inject_ref_type2];
+            cand->mbmi.wm_params[1]  = cm->global_motion[to_inject_ref_type2];
 
             cand->mbmi.max_mv_precision = pcs->ppcs->av2_cm->features.fr_mv_precision;
             cand->mbmi.pb_mv_precision  = pcs->ppcs->av2_cm->features.fr_mv_precision;
@@ -1797,8 +1797,8 @@ static void av2_inject_global_candidates(PictureControlSet* pcs, ModeDecisionCon
             cand->mbmi.ref_frame[1]  = to_inject_ref1;
             cand->mbmi.ref_mv_idx[0] = 0;
             cand->mbmi.ref_mv_idx[1] = 0;
-            cand->mbmi.wm_params[0] = cm->global_motion[to_inject_ref0];
-            cand->mbmi.wm_params[1] = cm->global_motion[to_inject_ref1];
+            cand->mbmi.wm_params[0]  = cm->global_motion[to_inject_ref0];
+            cand->mbmi.wm_params[1]  = cm->global_motion[to_inject_ref1];
 
             cand->mbmi.max_mv_precision = pcs->ppcs->av2_cm->features.fr_mv_precision;
             cand->mbmi.pb_mv_precision  = pcs->ppcs->av2_cm->features.fr_mv_precision;

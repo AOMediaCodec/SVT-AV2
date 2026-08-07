@@ -635,11 +635,13 @@ int64_t svt_aom_sse_c(const uint8_t* a, int a_stride, const uint8_t* b, int b_st
     return sse;
 }
 
-static void av1_make_masked_warp_inter_predictor(
-    uint8_t* src_ptr, uint8_t* src_2b_ptr, uint32_t src_stride, uint16_t buf_width, uint16_t buf_height,
-    uint8_t* dst_ptr, uint32_t dst_stride, const BlockSize bsize, uint8_t bwidth, uint8_t bheight,
-    ConvolveParams* conv_params, const InterInterCompoundData* const comp_data, uint8_t* seg_mask, uint8_t bitdepth,
-    uint8_t plane, uint16_t pu_origin_x, uint16_t pu_origin_y, WarpedMotionParams* wm_params_l1, bool is16bit) {
+static void av1_make_masked_warp_inter_predictor(uint8_t* src_ptr, uint8_t* src_2b_ptr, uint32_t src_stride,
+                                                 uint16_t buf_width, uint16_t buf_height, uint8_t* dst_ptr,
+                                                 uint32_t dst_stride, const BlockSize bsize, uint8_t bwidth,
+                                                 uint8_t bheight, ConvolveParams* conv_params,
+                                                 const InterInterCompoundData* const comp_data, uint8_t* seg_mask,
+                                                 uint8_t bitdepth, uint8_t plane, uint16_t pu_origin_x,
+                                                 uint16_t pu_origin_y, WarpedMotionParams* wm_params_l1, bool is16bit) {
     //We come here when we have a prediction done using regular path for the ref0 stored in conv_param.dst.
     //use regular path to generate a prediction for ref1 into  a temporary buffer,
     //then  blend that temporary buffer with that from  the first reference.

@@ -803,9 +803,6 @@ typedef struct PictureParentControlSet {
     uint32_t* me_32x32_distortion;
     uint32_t* me_16x16_distortion;
     uint32_t* me_8x8_distortion;
-    // Global motion estimation results
-    WarpedMotionParams global_motion_estimation[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
-    int8_t                 is_gm_on; //-1 invalid, 1: gm on in one of the ref frames,  0:gm off for all ref frames
     uint16_t               me_processed_b64_count;
     Handle                 me_processed_b64_mutex;
     double                 ts_duration;

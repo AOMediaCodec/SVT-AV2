@@ -37,15 +37,14 @@ static void compute_global_motion(PictureParentControlSet* pcs, int* frm_corners
                                   uint8_t chess_refn, WarpedMotionParams* best_wm, MvSubpelPrecision precision,
                                   uint8_t list_idx, uint8_t ref_idx);
 
-
 static int svt_aom_gm_get_params_cost(const WarpedMotionParams* gm, const WarpedMotionParams* ref_gm,
-    MvSubpelPrecision precision) {
+                                      MvSubpelPrecision precision) {
     const int precision_loss = get_gm_precision_loss(precision);
     (void)precision_loss;
-    int       params_cost = 0;
-    const int trans_bits = GM_ABS_TRANS_BITS;
+    int       params_cost     = 0;
+    const int trans_bits      = GM_ABS_TRANS_BITS;
     const int trans_prec_diff = GM_TRANS_PREC_DIFF;
-    const int trans_max = (1 << trans_bits) - 1;
+    const int trans_max       = (1 << trans_bits) - 1;
 
     switch (gm->wmtype) {
     case AFFINE:
@@ -56,28 +55,24 @@ static int svt_aom_gm_get_params_cost(const WarpedMotionParams* gm, const Warped
             (ref_gm->wmmat[2] >> GM_ALPHA_PREC_DIFF) - (1 << GM_ALPHA_PREC_BITS),
             (gm->wmmat[2] >> GM_ALPHA_PREC_DIFF) - (1 << GM_ALPHA_PREC_BITS));
         params_cost += avm_count_signed_primitive_refsubexpfin(GM_ALPHA_MAX + 1,
-            SUBEXPFIN_K,
-            (ref_gm->wmmat[3] >> GM_ALPHA_PREC_DIFF),
-            (gm->wmmat[3] >> GM_ALPHA_PREC_DIFF));
+                                                               SUBEXPFIN_K,
+                                                               (ref_gm->wmmat[3] >> GM_ALPHA_PREC_DIFF),
+                                                               (gm->wmmat[3] >> GM_ALPHA_PREC_DIFF));
         if (gm->wmtype >= AFFINE) {
             params_cost += avm_count_signed_primitive_refsubexpfin(GM_ALPHA_MAX + 1,
-                SUBEXPFIN_K,
-                (ref_gm->wmmat[4] >> GM_ALPHA_PREC_DIFF),
-                (gm->wmmat[4] >> GM_ALPHA_PREC_DIFF));
+                                                                   SUBEXPFIN_K,
+                                                                   (ref_gm->wmmat[4] >> GM_ALPHA_PREC_DIFF),
+                                                                   (gm->wmmat[4] >> GM_ALPHA_PREC_DIFF));
             params_cost += avm_count_signed_primitive_refsubexpfin(
                 GM_ALPHA_MAX + 1,
                 SUBEXPFIN_K,
                 (ref_gm->wmmat[5] >> GM_ALPHA_PREC_DIFF) - (1 << GM_ALPHA_PREC_BITS),
                 (gm->wmmat[5] >> GM_ALPHA_PREC_DIFF) - (1 << GM_ALPHA_PREC_BITS));
         }
-        params_cost += avm_count_signed_primitive_refsubexpfin(trans_max + 1,
-            SUBEXPFIN_K,
-            (ref_gm->wmmat[0] >> trans_prec_diff),
-            (gm->wmmat[0] >> trans_prec_diff));
-        params_cost += avm_count_signed_primitive_refsubexpfin(trans_max + 1,
-            SUBEXPFIN_K,
-            (ref_gm->wmmat[1] >> trans_prec_diff),
-            (gm->wmmat[1] >> trans_prec_diff));
+        params_cost += avm_count_signed_primitive_refsubexpfin(
+            trans_max + 1, SUBEXPFIN_K, (ref_gm->wmmat[0] >> trans_prec_diff), (gm->wmmat[0] >> trans_prec_diff));
+        params_cost += avm_count_signed_primitive_refsubexpfin(
+            trans_max + 1, SUBEXPFIN_K, (ref_gm->wmmat[1] >> trans_prec_diff), (gm->wmmat[1] >> trans_prec_diff));
         AOM_FALLTHROUGH_INTENDED;
     case IDENTITY:
         break;
@@ -191,10 +186,11 @@ void svt_aom_global_motion_estimation(PictureParentControlSet* pcs, PictureBuffe
     PaReferenceObject* pa_reference_object   = (PaReferenceObject*)pcs->pa_ref_pic_wrapper->object_ptr;
     PictureBufferDesc* quarter_picture_ptr   = pa_reference_object->quarter_downsampled_picture_ptr;
     PictureBufferDesc* sixteenth_picture_ptr = pa_reference_object->sixteenth_downsampled_picture_ptr;
+    WarpedMotionParams gm_params[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
     // Initilize wmtype to be IDENTITY for all references frames
     for (uint32_t list_index = REF_LIST_0; list_index < MAX_NUM_OF_REF_PIC_LIST; ++list_index) {
         for (uint32_t ref_pic_index = 0; ref_pic_index < REF_LIST_MAX_DEPTH; ++ref_pic_index) {
-            pcs->global_motion_estimation[list_index][ref_pic_index].wmtype = IDENTITY;
+            gm_params[list_index][ref_pic_index].wmtype = IDENTITY;
         }
     }
     // Derive total_me_sad
@@ -321,7 +317,7 @@ void svt_aom_global_motion_estimation(PictureParentControlSet* pcs, PictureBuffe
                                       ref_refinement,
                                       detect_refine_scale_factor,
                                       chess_refn,
-                                      &pcs->global_motion_estimation[list_index][ref_pic_index],
+                                      &gm_params[list_index][ref_pic_index],
                                       pcs->av2_cm->features.fr_mv_precision,
                                       list_index,
                                       ref_pic_index);
@@ -329,7 +325,7 @@ void svt_aom_global_motion_estimation(PictureParentControlSet* pcs, PictureBuffe
 
             if (pcs->gm_ctrls.identiy_exit) {
                 if (list_index == 0) {
-                    if (pcs->global_motion_estimation[0][0].wmtype == IDENTITY) {
+                    if (gm_params[0][0].wmtype == IDENTITY) {
                         break;
                     }
                 }
@@ -337,26 +333,21 @@ void svt_aom_global_motion_estimation(PictureParentControlSet* pcs, PictureBuffe
         }
     }
 
-    pcs->is_gm_on = 0;
     for (uint32_t list_index = REF_LIST_0; list_index < MAX_NUM_OF_REF_PIC_LIST; ++list_index) {
         const uint32_t num_of_ref_pic_to_search = list_index == REF_LIST_0 ? pcs->ref_list0_count
                                                                            : pcs->ref_list1_count;
         // Ref Picture Loop
         for (uint32_t ref_pic_index = 0; ref_pic_index < num_of_ref_pic_to_search; ++ref_pic_index) {
-            if (pcs->global_motion_estimation[list_index][ref_pic_index].wmtype == IDENTITY) {
+            if (gm_params[list_index][ref_pic_index].wmtype == IDENTITY) {
                 continue;
             }
-            pcs->is_gm_on                                    = 1;
 
-            const MV_REFERENCE_FRAME ref_frame = svt2_get_ref_frame_type((uint8_t)list_index,
-                                                                         (uint8_t)ref_pic_index);
+            const MV_REFERENCE_FRAME ref_frame = svt2_get_ref_frame_type((uint8_t)list_index, (uint8_t)ref_pic_index);
             if (ref_frame >= INTER_REFS_PER_FRAME) {
                 continue;
             }
-            WarpedMotionParams model = pcs->global_motion_estimation[list_index][ref_pic_index];
-            const uint8_t          sf    = pcs->gm_downsample_level == GM_DOWN ? 2
-                         : pcs->gm_downsample_level == GM_DOWN16               ? 4
-                                                                               : 1;
+            WarpedMotionParams model = gm_params[list_index][ref_pic_index];
+            const uint8_t sf = pcs->gm_downsample_level == GM_DOWN ? 2 : pcs->gm_downsample_level == GM_DOWN16 ? 4 : 1;
             svt_aom_upscale_wm_params(&model, sf);
 
             WarpedMotionParams* const gm = &pcs->av2_cm->global_motion[ref_frame];
@@ -499,10 +490,9 @@ static void compute_global_motion(PictureParentControlSet* pcs, int* frm_corners
 
         // If the best error advantage found doesn't meet the threshold for
         // this motion type, revert to IDENTITY.
-        if (!svt_av2_is_enough_erroradvantage(
-                (double)best_warp_error / ref_sad_error,
-                svt_aom_gm_get_params_cost(&global_motion, ref_params, precision),
-                GM_ERRORADV_TR_0)) {
+        if (!svt_av2_is_enough_erroradvantage((double)best_warp_error / ref_sad_error,
+                                              svt_aom_gm_get_params_cost(&global_motion, ref_params, precision),
+                                              GM_ERRORADV_TR_0)) {
             global_motion = default_warp_params;
         }
         if (global_motion.wmtype != IDENTITY) {
