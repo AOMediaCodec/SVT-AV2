@@ -5290,7 +5290,7 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         break;
     case 3:
         ctrls->use_sq_only                 = 0;
-        ctrls->enable_3way_parts           = 1;
+        ctrls->enable_3way_parts           = 0;
         ctrls->enable_4way_parts           = 0;
         ctrls->min_size                    = 8;
         ctrls->current_depth_split_cost_th = 50;
