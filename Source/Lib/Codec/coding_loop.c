@@ -224,7 +224,7 @@ static void copy_qcoeffs(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* 
     PictureBufferDesc* coeff_buffer_sb = pcs->ppcs->enc_dec_ptr->quantized_coeff[ctx->sb_index];
     const uint8_t      tx_depth        = blk_ptr->block_mi.tx_depth;
     const uint8_t      txb_itr         = ctx->txb_itr;
-    const uint8_t      uv_pass         = tx_depth && txb_itr ? 0 : 1; //NM: 128x128 exeption
+    const uint8_t      uv_pass         = txb_itr == 0;
 
     int32_t* ep_coeff = ((int32_t*)coeff_buffer_sb->y_buffer) + ctx->coded_area_sb;
     int32_t* md_coeff = ((int32_t*)blk_ptr->coeff_tmp->y_buffer) + blk_coded_area;
@@ -237,7 +237,7 @@ static void copy_qcoeffs(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* 
     }
 
     if (ctx->md_ctx->has_uv && uv_pass) {
-        const TxSize tx_size_uv   = av1_get_max_uv_txsize(blk_geom->bsize, 1, 1);
+        const TxSize tx_size_uv   = svt_av2_get_max_uv_txsize(blk_geom->bsize, 1, 1);
         const int    tx_width_uv  = SV1_tx_size_wide[tx_size_uv];
         const int    tx_height_uv = SV1_tx_size_high[tx_size_uv];
         int32_t*     ep_coeff_cb  = ((int32_t*)coeff_buffer_sb->u_buffer) + ctx->coded_area_sb_uv;
@@ -266,7 +266,7 @@ static void copy_coeff_eob_to_cb_buffer(PictureControlSet* pcs, EncDecContext* c
     CB_COEFF_BUFFER*   cb              = &pcs->coeff_buffer_base[ctx->sb_index];
     const uint8_t      tx_depth        = blk_ptr->block_mi.tx_depth;
     const uint8_t      txb_itr         = ctx->txb_itr;
-    const uint8_t      uv_pass         = tx_depth && txb_itr ? 0 : 1; //NM: 128x128 exeption
+    const uint8_t      uv_pass         = txb_itr == 0;
 
     const TxSize tx_size   = tx_depth_to_tx_size[tx_depth][blk_geom->bsize];
     const int    tx_width  = SV1_tx_size_wide[tx_size];
@@ -280,7 +280,7 @@ static void copy_coeff_eob_to_cb_buffer(PictureControlSet* pcs, EncDecContext* c
     cb->eobs[0][txb_off] = blk_ptr->eob.y[txb_itr];
 
     if (ctx->md_ctx->has_uv && uv_pass) {
-        const TxSize tx_size_uv     = av1_get_max_uv_txsize(blk_geom->bsize, 1, 1);
+        const TxSize tx_size_uv     = svt_av2_get_max_uv_txsize(blk_geom->bsize, 1, 1);
         const int    tx_width_uv    = SV1_tx_size_wide[tx_size_uv];
         const int    tx_height_uv   = SV1_tx_size_high[tx_size_uv];
         const int    chroma_src_off = (int)ctx->coded_area_sb_uv;
@@ -310,13 +310,13 @@ void update_coeff_cdf(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk
     PictureBufferDesc*   coeff_buffer_sb = pcs->ppcs->enc_dec_ptr->quantized_coeff[ctx->sb_index];
     const uint8_t        tx_depth        = blk_ptr->block_mi.tx_depth;
     const uint8_t        txb_itr         = ctx->txb_itr;
-    const uint8_t        uv_pass         = tx_depth && ctx->txb_itr ? 0 : 1; //NM: 128x128 exeption
+    const uint8_t        uv_pass         = ctx->txb_itr == 0;
     const uint16_t       tile_idx        = ctx->tile_index;
     const int            is_inter        = SV1_is_inter_block(&blk_ptr->block_mi);
     const TxSize         tx_size         = tx_depth_to_tx_size[tx_depth][blk_geom->bsize];
     const int            tx_width        = SV1_tx_size_wide[tx_size];
     const int            tx_height       = SV1_tx_size_high[tx_size];
-    const TxSize         tx_size_uv      = av1_get_max_uv_txsize(blk_geom->bsize, 1, 1);
+    const TxSize         tx_size_uv      = svt_av2_get_max_uv_txsize(blk_geom->bsize, 1, 1);
     const int            tx_width_uv     = SV1_tx_size_wide[tx_size_uv];
     const int            tx_height_uv    = SV1_tx_size_high[tx_size_uv];
     const uint16_t       txb_origin_x    = ctx->blk_org_x + tx_org[blk_geom->bsize][is_inter][tx_depth][txb_itr].x;
@@ -499,13 +499,13 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
     const TxSize   tx_size           = tx_depth_to_tx_size[tx_depth][blk_geom->bsize];
     const int      tx_width          = SV1_tx_size_wide[tx_size];
     const int      tx_height         = SV1_tx_size_high[tx_size];
-    const TxSize   tx_size_uv        = av1_get_max_uv_txsize(blk_geom->bsize, 1, 1);
+    const TxSize   tx_size_uv        = svt_av2_get_max_uv_txsize(blk_geom->bsize, 1, 1);
     const int      tx_width_uv       = SV1_tx_size_wide[tx_size_uv];
     const int      tx_height_uv      = SV1_tx_size_high[tx_size_uv];
     uint32_t       blk_coded_area    = 0;
     uint32_t       blk_coded_area_uv = 0;
     for (ctx->txb_itr = 0; ctx->txb_itr < txb_count; ctx->txb_itr++) {
-        const uint8_t uv_pass = tx_depth && ctx->txb_itr ? 0 : 1; //NM: 128x128 exeption
+        const uint8_t uv_pass = ctx->txb_itr == 0;
 
         // Copy quantized coeffs to EncDec buffers if EncDec was bypassed; if pred depth only was used
         // and NSQ is OFF data was copied directly to EncDec buffers in MD

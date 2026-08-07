@@ -119,6 +119,12 @@ static INLINE BlockSize SV1_get_plane_block_size(BlockSize bsize, int32_t subsam
     return svt_aom_ss_size_lookup[bsize][subsampling_x][subsampling_y];
 }
 
+// AV2 does not clamp the chroma TX size the way AV1 does: no av1_get_adjusted_tx_size here.
+static INLINE TxSize svt_av2_get_max_uv_txsize(BlockSize bsize, int32_t subsampling_x, int32_t subsampling_y) {
+    const BlockSize plane_bsize = SV1_get_plane_block_size(bsize, subsampling_x, subsampling_y);
+    return plane_bsize < SV1_BLOCK_SIZES_ALL ? blocksize_to_txsize[plane_bsize] : SV1_TX_INVALID;
+}
+
 static INLINE TxSize av1_get_max_uv_txsize(BlockSize bsize, int32_t subsampling_x, int32_t subsampling_y) {
     const BlockSize plane_bsize = SV1_get_plane_block_size(bsize, subsampling_x, subsampling_y);
     TxSize          uv_tx       = SV1_TX_INVALID;

@@ -2267,7 +2267,8 @@ void av2_predict_intra_block_facade(const AV2_COMMON *cm, MACROBLOCKD *xd,
   MB_MODE_INFO *const mbmi = xd->mi[0];
   const struct macroblockd_plane *pd = &xd->plane[plane];
   const int dst_stride = pd->dst.stride;
-  uint16_t *dst = (uint16_t *)pd->dst.buf;
+  uint16_t *dst =
+      &pd->dst.buf[(blk_row * dst_stride + blk_col) << MI_SIZE_LOG2];
   const PREDICTION_MODE mode =
       (plane == AVM_PLANE_Y) ? mbmi->mode : get_uv_mode(mbmi->uv_mode);
   const int use_palette =

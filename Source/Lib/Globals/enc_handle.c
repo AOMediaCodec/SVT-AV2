@@ -3678,6 +3678,7 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
 #if USE_SB64
     scs->super_block_size = 64;
 #endif
+    scs->super_block_size = 128;
     // Set config info related to SB size
     if (scs->super_block_size == 128) {
         scs->seq_header.sb_size      = SV1_BLOCK_128X128;
