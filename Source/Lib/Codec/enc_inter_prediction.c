@@ -13,8 +13,10 @@
 #include <stdlib.h>
 
 #include "enc_inter_prediction.h"
+#include "svt_av2_debug_macros.h"
 #include "enc_intra_prediction.h"
 #include "avm_compat/av2/encoder/interp_search.h"
+#include "avm_compat/av2/common/reconinter.h"
 #include "aom_dsp_rtcd.h"
 #include "rd_cost.h"
 #include "resize.h"
@@ -42,6 +44,85 @@ void svt_aom_get_recon_pic(PictureControlSet* pcs, PictureBufferDesc** recon_ptr
         (*recon_ptr)->width  = pcs->ppcs->render_width;
         (*recon_ptr)->height = pcs->ppcs->render_height;
     }
+}
+
+// Returns a frame-origin, 16-bit view of the current picture's in-progress reconstruction -- the shared
+// reference for IBC prediction and the sub-pel BV search, so both read exactly the pixels the decoder
+// will, with a full border for safe edge interpolation. 10/12-bit uses recon_pic_16bit directly; 8-bit
+// mirrors the recon into a per-context 16-bit scratch (reconverted once per block). Outputs plane
+// pointers, strides, and luma dims (NULLs if the recon is unavailable).
+//
+// NOTE: libavm keeps recon buffers 16-bit, so its IBC path reads the recon directly. SVT's 8-bit recon
+// requires mirroring into a 16-bit scratch for the ported convolve, so the 8-bit path diverges from the
+// libavm code here. TODO: force 16-bit recon buffers and drop this mirror.
+void svt_aom_ibc_get_recon_ref16(PictureControlSet* pcs, ModeDecisionContext* ctx, uint16_t** mirror_y,
+                                 uint16_t** mirror_u, uint16_t** mirror_v, int* y_stride, int* u_stride, int* v_stride,
+                                 int* width, int* height) {
+    *mirror_y = *mirror_u = *mirror_v = NULL;
+    *y_stride = *u_stride = *v_stride = *width = *height = 0;
+    if (ctx->hbd_md) {
+        PictureBufferDesc* recon16 = NULL;
+        svt_aom_get_recon_pic(pcs, &recon16, true);
+        if (recon16 && recon16->y_buffer) {
+            *mirror_y = (uint16_t*)recon16->y_buffer;
+            *mirror_u = (uint16_t*)recon16->u_buffer;
+            *mirror_v = (uint16_t*)recon16->v_buffer;
+            *y_stride = recon16->y_stride;
+            *u_stride = recon16->u_stride;
+            *v_stride = recon16->v_stride;
+            *width    = recon16->width;
+            *height   = recon16->height;
+        }
+        return;
+    }
+    PictureBufferDesc* recon8 = NULL;
+    svt_aom_get_recon_pic(pcs, &recon8, false);
+    if (!recon8 || !recon8->y_buffer) {
+        return;
+    }
+    if (ctx->ibc_recon_mirror_luma_size < recon8->luma_size) {
+        SVT_FREE(ctx->ibc_recon_mirror_y);
+        SVT_MALLOC_NO_CHECK(ctx->ibc_recon_mirror_y, (size_t)recon8->luma_size * sizeof(uint16_t));
+        ctx->ibc_recon_mirror_luma_size = recon8->luma_size;
+    }
+    if (ctx->ibc_recon_mirror_chroma_size < recon8->chroma_size) {
+        SVT_FREE(ctx->ibc_recon_mirror_u);
+        SVT_FREE(ctx->ibc_recon_mirror_v);
+        SVT_MALLOC_NO_CHECK(ctx->ibc_recon_mirror_u, (size_t)recon8->chroma_size * sizeof(uint16_t));
+        SVT_MALLOC_NO_CHECK(ctx->ibc_recon_mirror_v, (size_t)recon8->chroma_size * sizeof(uint16_t));
+        ctx->ibc_recon_mirror_chroma_size = recon8->chroma_size;
+    }
+    const int border = recon8->border, chroma_border = border >> 1;
+    if (ctx->ibc_recon_mirror_blk_x != (int)ctx->blk_org_x || ctx->ibc_recon_mirror_blk_y != (int)ctx->blk_org_y) {
+        ctx->ibc_recon_mirror_blk_x = (int)ctx->blk_org_x;
+        ctx->ibc_recon_mirror_blk_y = (int)ctx->blk_org_y;
+        svt_convert_8bit_to_16bit(recon8->y_buffer - border * recon8->y_stride - border,
+                                  recon8->y_stride,
+                                  ctx->ibc_recon_mirror_y,
+                                  recon8->y_stride,
+                                  recon8->y_stride,
+                                  recon8->luma_size / recon8->y_stride);
+        svt_convert_8bit_to_16bit(recon8->u_buffer - chroma_border * recon8->u_stride - chroma_border,
+                                  recon8->u_stride,
+                                  ctx->ibc_recon_mirror_u,
+                                  recon8->u_stride,
+                                  recon8->u_stride,
+                                  recon8->chroma_size / recon8->u_stride);
+        svt_convert_8bit_to_16bit(recon8->v_buffer - chroma_border * recon8->v_stride - chroma_border,
+                                  recon8->v_stride,
+                                  ctx->ibc_recon_mirror_v,
+                                  recon8->v_stride,
+                                  recon8->v_stride,
+                                  recon8->chroma_size / recon8->v_stride);
+    }
+    *mirror_y = ctx->ibc_recon_mirror_y + border * recon8->y_stride + border;
+    *mirror_u = ctx->ibc_recon_mirror_u + chroma_border * recon8->u_stride + chroma_border;
+    *mirror_v = ctx->ibc_recon_mirror_v + chroma_border * recon8->v_stride + chroma_border;
+    *y_stride = recon8->y_stride;
+    *u_stride = recon8->u_stride;
+    *v_stride = recon8->v_stride;
+    *width    = recon8->width;
+    *height   = recon8->height;
 }
 
 PictureBufferDesc* svt_aom_get_ref_pic_buffer(PictureControlSet* pcs, MvReferenceFrame rf) {
@@ -1894,6 +1975,90 @@ void av2_enc_build_inter_predictor(const AV2_COMMON* cm, MACROBLOCKD* xd, int mi
                                    BLOCK_SIZE bsize, int plane_from, int plane_to);
 void copy_cand_to_xd(ModeDecisionCandidateBuffer* cand_bf, MACROBLOCKD* xd);
 
+// Applies IBC morph/BAWP to the built luma prediction (cand_bf->pred_buf16[0]).
+// av2_build_morph_pred operates on a single 16-bit full-frame buffer, so the block's prediction
+// and its committed top/left recon neighbours (ctx->recon_neigh_y) are staged into the IBC recon
+// mirror, morphed in place, copied back to pred_buf16, and the mirror is then restored.
+static void apply_ibc_morph_pred(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
+                                 MACROBLOCKD* xd, BLOCK_SIZE bsize, uint16_t* ibc_mirror_y, int ibc_mirror_ys,
+                                 int ibc_mirror_w, int ibc_mirror_h) {
+    const int          blk_w       = block_size_wide[bsize];
+    const int          blk_h       = block_size_high[bsize];
+    const int          mir_stride  = ibc_mirror_ys;
+    const int          pred_stride = (int)cand_bf->pred_stride16;
+    const int          blk_x = (int)ctx->blk_org_x, blk_y = (int)ctx->blk_org_y;
+    const int          has_top     = (xd->mi_row > xd->tile.mi_row_start);
+    const int          has_left    = (xd->mi_col > xd->tile.mi_col_start);
+    const int          valid_w     = (blk_x + blk_w > ibc_mirror_w) ? (ibc_mirror_w - blk_x) : blk_w;
+    const int          valid_h     = (blk_y + blk_h > ibc_mirror_h) ? (ibc_mirror_h - blk_y) : blk_h;
+    uint16_t*          mir_blk     = ibc_mirror_y + (size_t)blk_y * mir_stride + blk_x;
+    uint16_t*          pred        = cand_bf->pred_buf16[0];
+    NeighborArrayUnit* recon_neigh = ctx->recon_neigh_y;
+    // 1) Copy the block prediction into the mirror (save the overwritten region).
+    uint16_t* saved_blk;
+    SVT_MALLOC_NO_CHECK(saved_blk, (size_t)blk_w * blk_h * sizeof(uint16_t));
+    for (int r = 0; r < blk_h; ++r) {
+        memcpy(saved_blk + (size_t)r * blk_w, mir_blk + (size_t)r * mir_stride, (size_t)blk_w * sizeof(uint16_t));
+        memcpy(mir_blk + (size_t)r * mir_stride, pred + (size_t)r * pred_stride, (size_t)blk_w * sizeof(uint16_t));
+    }
+    // 2) Write the committed top/left recon neighbours into the mirror border (save the originals).
+    uint16_t* saved_top  = NULL;
+    uint16_t* saved_left = NULL;
+    if (has_top) {
+        SVT_MALLOC_NO_CHECK(saved_top, (size_t)valid_w * sizeof(uint16_t));
+        uint16_t* top_row = mir_blk - mir_stride;
+        for (int i = 0; i < valid_w; ++i) {
+            saved_top[i] = top_row[i];
+            top_row[i]   = (uint16_t)recon_neigh->top_array[blk_x + i];
+        }
+    }
+    if (has_left) {
+        SVT_MALLOC_NO_CHECK(saved_left, (size_t)valid_h * sizeof(uint16_t));
+        for (int j = 0; j < valid_h; ++j) {
+            uint16_t* left_px = mir_blk + (size_t)j * mir_stride - 1;
+            saved_left[j]     = *left_px;
+            *left_px          = (uint16_t)recon_neigh->left_array[blk_y + j];
+        }
+    }
+    // 3) Redirect the luma plane dst to the mirror and run av2_build_morph_pred.
+    struct macroblockd_plane* luma_pd  = &xd->plane[0];
+    struct buf_2d             orig_dst = luma_pd->dst;
+    luma_pd->dst.buf                   = mir_blk;
+    luma_pd->dst.buf0                  = ibc_mirror_y;
+    luma_pd->dst.stride                = mir_stride;
+    luma_pd->dst.width                 = ibc_mirror_w;
+    luma_pd->dst.height                = ibc_mirror_h;
+    luma_pd->dst.crop_width            = ibc_mirror_w;
+    luma_pd->dst.crop_height           = ibc_mirror_h;
+    const int orig_up = xd->up_available, orig_left = xd->left_available;
+    xd->up_available   = has_top;
+    xd->left_available = has_left;
+    av2_build_morph_pred(pcs->ppcs->av2_cm, xd, bsize, xd->mi_row, xd->mi_col);
+    xd->up_available   = orig_up;
+    xd->left_available = orig_left;
+    // 4) Copy the morphed block to pred_buf16 and restore the mirror region.
+    for (int r = 0; r < blk_h; ++r) {
+        memcpy(pred + (size_t)r * pred_stride, mir_blk + (size_t)r * mir_stride, (size_t)blk_w * sizeof(uint16_t));
+        memcpy(mir_blk + (size_t)r * mir_stride, saved_blk + (size_t)r * blk_w, (size_t)blk_w * sizeof(uint16_t));
+    }
+    // 5) Restore the mirror border and the luma plane dst.
+    if (saved_top) {
+        uint16_t* top_row = mir_blk - mir_stride;
+        for (int i = 0; i < valid_w; ++i) {
+            top_row[i] = saved_top[i];
+        }
+        SVT_FREE(saved_top);
+    }
+    if (saved_left) {
+        for (int j = 0; j < valid_h; ++j) {
+            *(mir_blk + (size_t)j * mir_stride - 1) = saved_left[j];
+        }
+        SVT_FREE(saved_left);
+    }
+    SVT_FREE(saved_blk);
+    luma_pd->dst = orig_dst;
+}
+
 SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext* ctx, PictureControlSet* pcs,
                                              ModeDecisionCandidateBuffer* cand_bf) {
     ModeDecisionCandidate* const cand = cand_bf->cand;
@@ -1911,8 +2076,57 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
     PictureBufferDesc* ref_pic0   = svt_aom_get_ref_pic16b_buffer(pcs, cand->block_mi.ref_frame[0]);
     PictureBufferDesc* ref_pic1   = svt_aom_get_ref_pic16b_buffer(pcs, cand->block_mi.ref_frame[1]);
 
+    const int ibc_pred      = cand->mbmi.use_intrabc[xd->tree_type == CHROMA_PART];
+    uint16_t* ibc_mirror_y  = NULL;
+    uint16_t* ibc_mirror_u  = NULL;
+    uint16_t* ibc_mirror_v  = NULL;
+    int       ibc_mirror_ys = 0, ibc_mirror_us = 0, ibc_mirror_vs = 0, ibc_mirror_w = 0, ibc_mirror_h = 0;
+    if (ibc_pred) {
+        svt_aom_ibc_get_recon_ref16(pcs,
+                                    ctx,
+                                    &ibc_mirror_y,
+                                    &ibc_mirror_u,
+                                    &ibc_mirror_v,
+                                    &ibc_mirror_ys,
+                                    &ibc_mirror_us,
+                                    &ibc_mirror_vs,
+                                    &ibc_mirror_w,
+                                    &ibc_mirror_h);
+    }
+
     for (int plane = plane_from; plane <= plane_to; ++plane) {
         struct macroblockd_plane* pd = &xd->plane[plane];
+
+        if (ibc_pred) {
+            uint16_t* plane_buf;
+            int       plane_stride, plane_w, plane_h;
+            if (plane == 0) {
+                plane_buf    = ibc_mirror_y;
+                plane_stride = ibc_mirror_ys;
+                plane_w      = ibc_mirror_w;
+                plane_h      = ibc_mirror_h;
+            } else if (plane == 1) {
+                plane_buf    = ibc_mirror_u;
+                plane_stride = ibc_mirror_us;
+                plane_w      = ibc_mirror_w >> 1;
+                plane_h      = ibc_mirror_h >> 1;
+            } else {
+                plane_buf    = ibc_mirror_v;
+                plane_stride = ibc_mirror_vs;
+                plane_w      = ibc_mirror_w >> 1;
+                plane_h      = ibc_mirror_h >> 1;
+            }
+            pd->pre[0].buf0        = plane_buf;
+            pd->pre[0].buf         = plane_buf;
+            pd->pre[0].stride      = plane_stride;
+            pd->pre[0].width       = plane_w;
+            pd->pre[0].height      = plane_h;
+            pd->pre[0].crop_width  = plane_w;
+            pd->pre[0].crop_height = plane_h;
+            pd->dst.buf            = cand_bf->pred_buf16[plane];
+            pd->dst.stride         = (int)cand_bf->pred_stride16;
+            continue;
+        }
 
         // Wire the 16-bit reference buffer for this plane
         pd->pre[0].buf0   = (uint16_t*)(ref_pic0->buffer[plane]);
@@ -1966,6 +2180,12 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
     }
 
     av2_enc_build_inter_predictor(pcs->ppcs->av2_cm, xd, xd->mi_row, xd->mi_col, &dst, bsize, plane_from, plane_to);
+
+    // Morph pred done outside av2_enc_build_inter_predictor because we need to use temporary buffers for the neighbour
+    // recon (similar to CFL) as the prediction path is 16bit only and our recon is stored in 8bit.
+    if (ibc_pred && xd->mi[0]->morph_pred && ibc_mirror_y && !ctx->hbd_md && ctx->recon_neigh_y) {
+        apply_ibc_morph_pred(pcs, ctx, cand_bf, xd, bsize, ibc_mirror_y, ibc_mirror_ys, ibc_mirror_w, ibc_mirror_h);
+    }
 
     //Convert the 16-bit AVM prediction output back to the 8-bit SVT pred buffer
     //so that downstream rate/distortion logic can consume it normally.

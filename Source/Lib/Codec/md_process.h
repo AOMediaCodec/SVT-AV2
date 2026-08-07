@@ -754,6 +754,14 @@ typedef struct ModeDecisionContext {
     uint32_t          cfl_temp_luma_stride;
     uint16_t*         cfl_temp_chroma_recon;
     uint32_t          cfl_temp_chroma_stride;
+
+    uint16_t*         ibc_recon_mirror_y;
+    uint16_t*         ibc_recon_mirror_u;
+    uint16_t*         ibc_recon_mirror_v;
+    uint32_t          ibc_recon_mirror_luma_size;
+    uint32_t          ibc_recon_mirror_chroma_size;
+    int               ibc_recon_mirror_blk_x;
+    int               ibc_recon_mirror_blk_y;
     bool              cfl_recon_staged;
     bool              blk_skip_decision;
     Mv                sb_me_mv[MAX_NUM_OF_REF_PIC_LIST][MAX_REF_IDX];

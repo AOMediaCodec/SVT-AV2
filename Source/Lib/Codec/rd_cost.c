@@ -40,8 +40,6 @@
 
 #include <assert.h>
 
-int  svt_aom_allow_intrabc(const FrameHeader* frm_hdr, SliceType slice_type);
-
 MV_JOINT_TYPE svt_av2_get_mv_joint(const Mv* mv) {
     if (mv->y == 0) {
         return mv->x == 0 ? MV_JOINT_ZERO : MV_JOINT_HNZVZ;
@@ -507,7 +505,7 @@ int intra_frame_mode_info_rate(ModeDecisionContext* ctx, ModeDecisionCandidateBu
 
     if (use_intrabc) {
         const IntraBCMvCosts* dv_costs = &ctx->md_rate_est_ctx->dv_costs;
-        get_intrabc_info_rate(cm, xd, mbmi, mode_costs, dv_costs);
+        rate += get_intrabc_info_rate(cm, xd, mbmi, mode_costs, dv_costs);
     } else {
         // read_intra_y_mode()
         if (xd->tree_type != CHROMA_PART) {
@@ -1306,7 +1304,7 @@ void svt_aom_full_cost(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* ca
 void svt_aom_coding_loop_context_generation(PictureControlSet* pcs, ModeDecisionContext* ctx) {
     BlkStruct*   blk_ptr = ctx->blk_ptr;
     // Collect Neighbor ref cout
-    if (pcs->slice_type != I_SLICE || pcs->ppcs->frm_hdr.allow_intrabc) {
+    if (pcs->slice_type != I_SLICE || pcs->ppcs->av2_cm->features.allow_intrabc) {
         svt_aom_collect_neighbors_ref_counts_new(blk_ptr->av1xd);
     }
 }

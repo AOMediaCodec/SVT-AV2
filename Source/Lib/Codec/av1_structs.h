@@ -424,10 +424,6 @@ typedef struct FrameHeader {
      * be disabled */
     uint8_t disable_cdf_update;
 
-    /*!< 1: Indicates that intra blocks may use palette encoding
-     *   0: Indicates that palette encoding is never used */
-    uint8_t allow_screen_content_tools;
-
     /*!< 1: Specifies that motion vectors will always be integers
      *   0: Specifies that motion vectors can contain fractional bits */
     uint8_t force_integer_mv;
@@ -452,17 +448,6 @@ typedef struct FrameHeader {
 
     /*!< Specifies the expected output order hint for each reference frame */
     uint32_t ref_order_hint[SV1_REF_FRAMES];
-
-    /*!< 1: Indicates that intra block copy may be used in this frame.
-     *   0: Indicates that intra block copy is not allowed in this frame */
-    uint8_t allow_intrabc;
-
-#if CONFIG_IBC_SR_EXT
-    /*!< If true, intra block copy tool may use the global search range. */
-    bool allow_global_intrabc;
-    /*!< If true, intra block copy tool may use the local  search range. */
-    bool allow_local_intrabc;
-#endif
 
     /*!< Specifies which reference frames are used by inter frames */
     uint8_t ref_frame_idx[SV1_REF_FRAMES];

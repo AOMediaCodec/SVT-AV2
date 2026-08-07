@@ -4571,8 +4571,16 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
             svt_aom_get_av2_partition_subblock_info(
                 i, pc_tree->bsize, partition, &mi_row_offset, &mi_col_offset, &subsize);
 
-            // if block fully outside pic, don't process
+            // if block fully outside pic, don't process. Mark it 'pseudo coded' (is_mi_coded = 2)
+            // so the local IntraBC range check (av2_is_dv_valid) treats these boundary blocks as
+            // visited-but-not-coded, matching the AVM reference.
             if (mi_row + mi_row_offset >= mi_rows || mi_col + mi_col_offset >= mi_cols) {
+                MACROBLOCKD* xd        = &ctx->av2x->e_mbd;
+                xd->is_mi_coded[0]     = ctx->is_mi_coded[0];
+                xd->is_mi_coded[1]     = ctx->is_mi_coded[1];
+                xd->is_mi_coded_stride = ctx->is_mi_coded_stride;
+                av2_mark_block_as_pseudo_coded(
+                    xd, mi_row + mi_row_offset, mi_col + mi_col_offset, subsize, pcs->ppcs->av2_cm->sb_size);
                 continue;
             }
 

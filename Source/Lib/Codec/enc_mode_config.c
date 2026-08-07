@@ -1,4 +1,5 @@
 #include "enc_mode_config.h"
+#include "svt_av2_debug_macros.h"
 #include <stdlib.h>
 
 #include "rd_cost.h"
@@ -1342,21 +1343,16 @@ static void set_intrabc_level(PictureParentControlSet* pcs, uint8_t ibc_level) {
 
     switch (ibc_level) {
     case 0:
-        intrabc_ctrls->enabled = 0;
+        intrabc_ctrls->enabled                     = 0;
+        pcs->av2_cm->features.allow_global_intrabc = 0;
+        pcs->av2_cm->features.allow_local_intrabc  = 0;
+        pcs->av2_cm->features.max_bvp_drl_bits     = pcs->av2_cm->seq_params.def_max_bvp_drl_bits;
         break;
 
     case 1:
-        intrabc_ctrls->enabled = 1;
-
-        intrabc_ctrls->palette_hint      = 0;
-        intrabc_ctrls->nsq_parent_gating = 0;
-        intrabc_ctrls->b4_parent_gating  = 0;
-
-        // Hash search settings
-        intrabc_ctrls->max_block_size_hash = 64;
-        intrabc_ctrls->max_cand_per_bucket = 256;
-
-        // Mesh search settings
+        intrabc_ctrls->enabled                       = 1;
+        intrabc_ctrls->max_block_size_hash           = 64;
+        intrabc_ctrls->max_cand_per_bucket           = 256;
         intrabc_ctrls->exhaustive_mesh_thresh        = (1 << 20);
         intrabc_ctrls->mesh_search_mv_diff_threshold = -1;
         intrabc_ctrls->mesh_patterns[0]              = (MeshPattern){256, 1};
@@ -1364,24 +1360,15 @@ static void set_intrabc_level(PictureParentControlSet* pcs, uint8_t ibc_level) {
         intrabc_ctrls->mesh_patterns[2]              = (MeshPattern){0, 0};
         intrabc_ctrls->mesh_patterns[3]              = (MeshPattern){0, 0};
         intrabc_ctrls->mesh_qp_scaling               = 0;
-
-        // Search direction(s)
-        intrabc_ctrls->search_dir = 0;
-
+        pcs->av2_cm->features.allow_global_intrabc   = 1;
+        pcs->av2_cm->features.allow_local_intrabc    = 0;
+        pcs->av2_cm->features.max_bvp_drl_bits       = pcs->av2_cm->seq_params.def_max_bvp_drl_bits;
         break;
 
     case 2:
-        intrabc_ctrls->enabled = 1;
-
-        intrabc_ctrls->palette_hint      = 1;
-        intrabc_ctrls->nsq_parent_gating = 0;
-        intrabc_ctrls->b4_parent_gating  = 0;
-
-        // Hash search settings
-        intrabc_ctrls->max_block_size_hash = 64;
-        intrabc_ctrls->max_cand_per_bucket = 256;
-
-        // Mesh search settings
+        intrabc_ctrls->enabled                       = 1;
+        intrabc_ctrls->max_block_size_hash           = 64;
+        intrabc_ctrls->max_cand_per_bucket           = 256;
         intrabc_ctrls->exhaustive_mesh_thresh        = (1 << 20);
         intrabc_ctrls->mesh_search_mv_diff_threshold = -1;
         intrabc_ctrls->mesh_patterns[0]              = (MeshPattern){256, 8};
@@ -1389,24 +1376,15 @@ static void set_intrabc_level(PictureParentControlSet* pcs, uint8_t ibc_level) {
         intrabc_ctrls->mesh_patterns[2]              = (MeshPattern){0, 0};
         intrabc_ctrls->mesh_patterns[3]              = (MeshPattern){0, 0};
         intrabc_ctrls->mesh_qp_scaling               = 0;
-
-        // Search direction(s)
-        intrabc_ctrls->search_dir = 0;
-
+        pcs->av2_cm->features.allow_global_intrabc   = 1;
+        pcs->av2_cm->features.allow_local_intrabc    = 0;
+        pcs->av2_cm->features.max_bvp_drl_bits       = pcs->av2_cm->seq_params.def_max_bvp_drl_bits;
         break;
 
     case 3:
-        intrabc_ctrls->enabled = 1;
-
-        intrabc_ctrls->palette_hint      = 1;
-        intrabc_ctrls->nsq_parent_gating = 1;
-        intrabc_ctrls->b4_parent_gating  = 0;
-
-        // Hash search settings
-        intrabc_ctrls->max_block_size_hash = 64;
-        intrabc_ctrls->max_cand_per_bucket = 256;
-
-        // Mesh search settings
+        intrabc_ctrls->enabled                       = 1;
+        intrabc_ctrls->max_block_size_hash           = 64;
+        intrabc_ctrls->max_cand_per_bucket           = 256;
         intrabc_ctrls->exhaustive_mesh_thresh        = (1 << 20);
         intrabc_ctrls->mesh_search_mv_diff_threshold = 0;
         intrabc_ctrls->mesh_patterns[0]              = (MeshPattern){256, 8};
@@ -1414,25 +1392,15 @@ static void set_intrabc_level(PictureParentControlSet* pcs, uint8_t ibc_level) {
         intrabc_ctrls->mesh_patterns[2]              = (MeshPattern){0, 0};
         intrabc_ctrls->mesh_patterns[3]              = (MeshPattern){0, 0};
         intrabc_ctrls->mesh_qp_scaling               = 1;
-
-        // Search direction(s)
-        intrabc_ctrls->search_dir = 0;
-
+        pcs->av2_cm->features.allow_global_intrabc   = 1;
+        pcs->av2_cm->features.allow_local_intrabc    = 0;
+        pcs->av2_cm->features.max_bvp_drl_bits       = pcs->av2_cm->seq_params.def_max_bvp_drl_bits;
         break;
 
     case 4:
-
-        intrabc_ctrls->enabled = 1;
-
-        intrabc_ctrls->palette_hint      = 1;
-        intrabc_ctrls->nsq_parent_gating = 1;
-        intrabc_ctrls->b4_parent_gating  = 0;
-
-        // Hash search settings
-        intrabc_ctrls->max_block_size_hash = 64;
-        intrabc_ctrls->max_cand_per_bucket = 64;
-
-        // Mesh search settings
+        intrabc_ctrls->enabled                       = 1;
+        intrabc_ctrls->max_block_size_hash           = 64;
+        intrabc_ctrls->max_cand_per_bucket           = 64;
         intrabc_ctrls->exhaustive_mesh_thresh        = (1 << 24);
         intrabc_ctrls->mesh_search_mv_diff_threshold = 0;
         intrabc_ctrls->mesh_patterns[0]              = (MeshPattern){256, 8};
@@ -1440,25 +1408,15 @@ static void set_intrabc_level(PictureParentControlSet* pcs, uint8_t ibc_level) {
         intrabc_ctrls->mesh_patterns[2]              = (MeshPattern){0, 0};
         intrabc_ctrls->mesh_patterns[3]              = (MeshPattern){0, 0};
         intrabc_ctrls->mesh_qp_scaling               = 1;
-
-        // Search direction(s)
-        intrabc_ctrls->search_dir = 0;
-
+        pcs->av2_cm->features.allow_global_intrabc   = 1;
+        pcs->av2_cm->features.allow_local_intrabc    = 0;
+        pcs->av2_cm->features.max_bvp_drl_bits       = pcs->av2_cm->seq_params.def_max_bvp_drl_bits;
         break;
 
     case 5:
-
-        intrabc_ctrls->enabled = 1;
-
-        intrabc_ctrls->palette_hint      = 1;
-        intrabc_ctrls->nsq_parent_gating = 1;
-        intrabc_ctrls->b4_parent_gating  = 0;
-
-        // Hash search settings
-        intrabc_ctrls->max_block_size_hash = 8;
-        intrabc_ctrls->max_cand_per_bucket = 64;
-
-        // Mesh search settings
+        intrabc_ctrls->enabled                       = 1;
+        intrabc_ctrls->max_block_size_hash           = 8;
+        intrabc_ctrls->max_cand_per_bucket           = 64;
         intrabc_ctrls->exhaustive_mesh_thresh        = (1 << 24);
         intrabc_ctrls->mesh_search_mv_diff_threshold = 0;
         intrabc_ctrls->mesh_patterns[0]              = (MeshPattern){256, 8};
@@ -1466,50 +1424,9 @@ static void set_intrabc_level(PictureParentControlSet* pcs, uint8_t ibc_level) {
         intrabc_ctrls->mesh_patterns[2]              = (MeshPattern){0, 0};
         intrabc_ctrls->mesh_patterns[3]              = (MeshPattern){0, 0};
         intrabc_ctrls->mesh_qp_scaling               = 1;
-
-        // Search direction(s)
-        intrabc_ctrls->search_dir = 0;
-
-        break;
-
-    case 6:
-
-        intrabc_ctrls->enabled = 1;
-
-        intrabc_ctrls->palette_hint      = 1;
-        intrabc_ctrls->nsq_parent_gating = 1;
-        intrabc_ctrls->b4_parent_gating  = 0;
-
-        // Hash search settings
-        intrabc_ctrls->max_block_size_hash = 8;
-        intrabc_ctrls->max_cand_per_bucket = 32;
-
-        // Mesh search settings
-        intrabc_ctrls->exhaustive_mesh_thresh = (uint64_t)~0;
-
-        // Search direction(s)
-        intrabc_ctrls->search_dir = 0;
-
-        break;
-
-    case 7:
-
-        intrabc_ctrls->enabled = 1;
-
-        intrabc_ctrls->palette_hint      = 1;
-        intrabc_ctrls->nsq_parent_gating = 1;
-        intrabc_ctrls->b4_parent_gating  = 0;
-
-        // Hash search settings
-        intrabc_ctrls->max_block_size_hash = 8;
-        intrabc_ctrls->max_cand_per_bucket = 32;
-
-        // Mesh search settings
-        intrabc_ctrls->exhaustive_mesh_thresh = (uint64_t)~0;
-
-        // Search direction(s)
-        intrabc_ctrls->search_dir = 1;
-
+        pcs->av2_cm->features.allow_global_intrabc   = 1;
+        pcs->av2_cm->features.allow_local_intrabc    = 0;
+        pcs->av2_cm->features.max_bvp_drl_bits       = pcs->av2_cm->seq_params.def_max_bvp_drl_bits;
         break;
 
     default:
@@ -1592,7 +1509,6 @@ Input   : encoder mode and tune
 Output  : Multi-Processes signal(s)
 ******************************************************/
 void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureParentControlSet* pcs) {
-    FrameHeader*          frm_hdr           = &pcs->frm_hdr;
     EncMode               enc_mode          = pcs->enc_mode;
     const uint8_t         is_islice         = pcs->slice_type == I_SLICE;
     const uint8_t         is_base           = pcs->temporal_layer_index == 0;
@@ -1650,23 +1566,16 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
     uint8_t intrabc_level = 0;
     if (sc_class1) {
         if (is_islice) {
-            if (enc_mode <= ENC_M6) {
-                intrabc_level = 1;
-            } else if (enc_mode <= ENC_M7) {
-                intrabc_level = 5;
-            } else {
-                intrabc_level = 0;
-            }
+            intrabc_level = 1;
         } else {
             intrabc_level = 0;
         }
     }
     set_intrabc_level(pcs, intrabc_level);
-    frm_hdr->allow_intrabc = pcs->intrabc_ctrls.enabled;
-#if CONFIG_IBC_SR_EXT // Why always allow global intrabc?
-    frm_hdr->allow_global_intrabc = 1;
-    frm_hdr->allow_local_intrabc  = 0;
-#endif
+    pcs->av2_cm->features.allow_intrabc = pcs->intrabc_ctrls.enabled;
+    // IBC morph/BAWP: per-frame enable, 8-bit only (recon-neighbour template is 8-bit).
+    pcs->av2_cm->features.enable_intra_bawp = pcs->av2_cm->features.allow_intrabc &&
+        (pcs->scs->static_config.encoder_bit_depth == SVT_EIGHT_BIT);
 
     // Set palette level
     if (sc_class1) {
@@ -1683,13 +1592,11 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
 
     set_palette_level(pcs, pcs->palette_level);
 
-    frm_hdr->allow_screen_content_tools = (sc_class1 && (pcs->palette_level || frm_hdr->allow_intrabc)) ? 1 : 0;
-
-    pcs->av2_cm->features.allow_screen_content_tools = frm_hdr->allow_screen_content_tools;
+    pcs->av2_cm->features.allow_screen_content_tools = (pcs->palette_level || pcs->av2_cm->features.allow_intrabc);
 
     // Set CDEF level
     uint8_t cdef_search_level = 0;
-    if (!scs->seq_header.cdef_level || frm_hdr->allow_intrabc) {
+    if (!scs->seq_header.cdef_level || pcs->av2_cm->features.allow_intrabc) {
         cdef_search_level = 0;
     } else if (scs->static_config.cdef_level != DEFAULT) {
         cdef_search_level = (int8_t)(scs->static_config.cdef_level);
@@ -1772,7 +1679,6 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
 }
 
 void svt_aom_sig_deriv_multi_processes_rtc(SequenceControlSet* scs, PictureParentControlSet* pcs) {
-    FrameHeader*  frm_hdr           = &pcs->frm_hdr;
     EncMode       enc_mode          = pcs->enc_mode;
     const uint8_t is_islice         = pcs->slice_type == I_SLICE;
     const uint8_t is_base           = pcs->temporal_layer_index == 0;
@@ -1830,7 +1736,10 @@ void svt_aom_sig_deriv_multi_processes_rtc(SequenceControlSet* scs, PictureParen
     // Set intra-bc level
     uint8_t intrabc_level = 0;
     set_intrabc_level(pcs, intrabc_level);
-    frm_hdr->allow_intrabc = pcs->intrabc_ctrls.enabled;
+    pcs->av2_cm->features.allow_intrabc = pcs->intrabc_ctrls.enabled;
+    // IBC morph/BAWP: per-frame enable, 8-bit only (recon-neighbour template is 8-bit).
+    pcs->av2_cm->features.enable_intra_bawp = pcs->av2_cm->features.allow_intrabc &&
+        (pcs->scs->static_config.encoder_bit_depth == SVT_EIGHT_BIT);
 
     // Set palette level
     if (sc_class1) {
@@ -1841,13 +1750,11 @@ void svt_aom_sig_deriv_multi_processes_rtc(SequenceControlSet* scs, PictureParen
 
     set_palette_level(pcs, pcs->palette_level);
 
-    frm_hdr->allow_screen_content_tools = (sc_class1 && (pcs->palette_level || frm_hdr->allow_intrabc)) ? 1 : 0;
-
-    pcs->av2_cm->features.allow_screen_content_tools = frm_hdr->allow_screen_content_tools;
+    pcs->av2_cm->features.allow_screen_content_tools = (pcs->palette_level || pcs->av2_cm->features.allow_intrabc);
 
     // Set CDEF level
     uint8_t cdef_search_level = 0;
-    if (!scs->seq_header.cdef_level || frm_hdr->allow_intrabc) {
+    if (!scs->seq_header.cdef_level || pcs->av2_cm->features.allow_intrabc) {
         cdef_search_level = 0;
     } else if (scs->static_config.cdef_level != DEFAULT) {
         cdef_search_level = (int8_t)(scs->static_config.cdef_level);
@@ -1933,7 +1840,6 @@ void svt_aom_sig_deriv_multi_processes_rtc(SequenceControlSet* scs, PictureParen
 }
 
 void svt_aom_sig_deriv_multi_processes_allintra(SequenceControlSet* scs, PictureParentControlSet* pcs) {
-    FrameHeader*          frm_hdr          = &pcs->frm_hdr;
     EncMode               enc_mode         = pcs->enc_mode;
     const ResolutionRange input_resolution = pcs->input_resolution;
     const uint8_t         fast_decode      = scs->static_config.fast_decode;
@@ -1942,21 +1848,16 @@ void svt_aom_sig_deriv_multi_processes_allintra(SequenceControlSet* scs, Picture
     // Set intra-bc level
     uint8_t intrabc_level;
     if (sc_class1) {
-        // Use intrabc_level 1 or 2 to achieve maximum intra-BC coding gain (higher computational complexity)
-        if (enc_mode <= ENC_M3) {
-            intrabc_level = 3;
-        } else if (enc_mode <= ENC_M4) {
-            intrabc_level = 4;
-        } else if (enc_mode <= ENC_M5) {
-            intrabc_level = 5;
-        } else {
-            intrabc_level = 0;
-        }
+        intrabc_level = 1;
     } else {
         intrabc_level = 0;
     }
+
     set_intrabc_level(pcs, intrabc_level);
-    frm_hdr->allow_intrabc = pcs->intrabc_ctrls.enabled;
+    pcs->av2_cm->features.allow_intrabc = pcs->intrabc_ctrls.enabled;
+    // IBC morph/BAWP: per-frame enable, 8-bit only (recon-neighbour template is 8-bit).
+    pcs->av2_cm->features.enable_intra_bawp = pcs->av2_cm->features.allow_intrabc &&
+        (pcs->scs->static_config.encoder_bit_depth == SVT_EIGHT_BIT);
 
     // Set palette level
     if (sc_class1) {
@@ -1974,13 +1875,11 @@ void svt_aom_sig_deriv_multi_processes_allintra(SequenceControlSet* scs, Picture
     }
     set_palette_level(pcs, pcs->palette_level);
 
-    frm_hdr->allow_screen_content_tools = (pcs->palette_level || frm_hdr->allow_intrabc) ? 1 : 0;
-
-    pcs->av2_cm->features.allow_screen_content_tools = frm_hdr->allow_screen_content_tools;
+    pcs->av2_cm->features.allow_screen_content_tools = (pcs->palette_level || pcs->av2_cm->features.allow_intrabc);
 
     // Set CDEF level
     uint8_t cdef_search_level = 0;
-    if (!scs->seq_header.cdef_level || frm_hdr->allow_intrabc) {
+    if (!scs->seq_header.cdef_level || pcs->av2_cm->features.allow_intrabc) {
         cdef_search_level = 0;
     } else if (scs->static_config.cdef_level != DEFAULT) {
         cdef_search_level = (int8_t)(scs->static_config.cdef_level);
@@ -5429,7 +5328,7 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
     set_inter_intra_ctrls(ctx, pcs->inter_intra_level);
     set_txs_controls(pcs, ctx, pcs->txs_level);
     // Set md_allow_intrabc @ MD
-    ctx->md_allow_intrabc = pcs->ppcs->frm_hdr.allow_intrabc;
+    ctx->md_allow_intrabc = pcs->ppcs->av2_cm->features.allow_intrabc;
 
     // Set md_palette_level @ MD
     ctx->md_palette_level = pcs->ppcs->palette_level;
@@ -5534,7 +5433,7 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
     set_inter_intra_ctrls(ctx, pcs->inter_intra_level);
     set_txs_controls(pcs, ctx, pcs->txs_level);
     // Set md_allow_intrabc @ MD
-    ctx->md_allow_intrabc = pcs->ppcs->frm_hdr.allow_intrabc;
+    ctx->md_allow_intrabc = pcs->ppcs->av2_cm->features.allow_intrabc;
 
     // Set md_palette_level @ MD
     ctx->md_palette_level = pcs->ppcs->palette_level;
@@ -5637,7 +5536,7 @@ void svt_aom_sig_deriv_enc_dec_allintra(PictureControlSet* pcs, ModeDecisionCont
     set_inter_intra_ctrls(ctx, 0);
     set_txs_controls(pcs, ctx, pcs->txs_level);
     // Set md_allow_intrabc @ MD
-    ctx->md_allow_intrabc = pcs->ppcs->frm_hdr.allow_intrabc;
+    ctx->md_allow_intrabc = pcs->ppcs->av2_cm->features.allow_intrabc;
 
     // Set md_palette_level @ MD
     ctx->md_palette_level = pcs->ppcs->palette_level;
@@ -6320,7 +6219,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     }
 
     uint8_t dlf_level = 0;
-    if (pcs->scs->static_config.enable_dlf_flag && frm_hdr->allow_intrabc == 0) {
+    if (pcs->scs->static_config.enable_dlf_flag && pcs->ppcs->av2_cm->features.allow_intrabc == 0) {
         EncMode dlf_enc_mode = enc_mode;
 
         if (pcs->scs->static_config.enable_dlf_flag == 2) {
@@ -6620,7 +6519,7 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
     }
 
     uint8_t dlf_level = 0;
-    if (pcs->scs->static_config.enable_dlf_flag && frm_hdr->allow_intrabc == 0) {
+    if (pcs->scs->static_config.enable_dlf_flag && pcs->ppcs->av2_cm->features.allow_intrabc == 0) {
         EncMode dlf_enc_mode = enc_mode;
 
         if (pcs->scs->static_config.enable_dlf_flag == 2) {
@@ -6781,7 +6680,7 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
 
     // Set the dlf level
     uint8_t dlf_level = 0;
-    if (pcs->scs->static_config.enable_dlf_flag && frm_hdr->allow_intrabc == 0) {
+    if (pcs->scs->static_config.enable_dlf_flag && pcs->ppcs->av2_cm->features.allow_intrabc == 0) {
         EncMode dlf_enc_mode = enc_mode;
 
         if (pcs->scs->static_config.enable_dlf_flag == 2) {

@@ -299,12 +299,12 @@ typedef struct {
    BRU_ACTIVE_SB = 2,    //'10'
  } BruActiveMode;
 
-// typedef enum {
-//   INVALID_INTRABC_SB_PARTITION = 0,
-//   SB_VERT_PARTITION = 1,  // Superblock partition uses vertical split
-//   SB_HORZ_OR_QUAD_PARTITION =
-//       2,  // Superblock partition is horizontal split or quadtree split
-// } SB_ROOT_PARTITION_INFO;
+typedef enum {
+  INVALID_INTRABC_SB_PARTITION = 0,
+  SB_VERT_PARTITION = 1,  // Superblock partition uses vertical split
+  SB_HORZ_OR_QUAD_PARTITION =
+      2,  // Superblock partition is horizontal split or quadtree split
+} SB_ROOT_PARTITION_INFO;
 
 typedef struct RD_STATS {
   int rate;
@@ -3331,13 +3331,13 @@ void av2_mark_block_as_coded(MACROBLOCKD *xd, BLOCK_SIZE bsize,
                              BLOCK_SIZE sb_size);
 void av2_mark_block_as_not_coded(MACROBLOCKD *xd, int mi_row, int mi_col,
                                  BLOCK_SIZE bsize, BLOCK_SIZE sb_size);
-// // For a superblock partly outside the frame boundary,
-// // if a block in the superblock is outside the frame boundary and hence not
-// // coded, but it should have been visited before the current CU according to
-// // decoding/partitioning order, mark it as 'pseudo coded' to help determine
-// // local intraBC range
-// void av2_mark_block_as_pseudo_coded(MACROBLOCKD *xd, int mi_row, int mi_col,
-//                                     BLOCK_SIZE bsize, BLOCK_SIZE sb_size);
+// For a superblock partly outside the frame boundary,
+// if a block in the superblock is outside the frame boundary and hence not
+// coded, but it should have been visited before the current CU according to
+// decoding/partitioning order, mark it as 'pseudo coded' to help determine
+// local intraBC range
+void av2_mark_block_as_pseudo_coded(MACROBLOCKD *xd, int mi_row, int mi_col,
+                                    BLOCK_SIZE bsize, BLOCK_SIZE sb_size);
 // #define MAX_INTERINTRA_SB_SQUARE 64 * 64
 static INLINE int is_interintra_mode(const MB_MODE_INFO *mbmi) {
   return (mbmi->motion_mode >= WARP_CAUSAL && mbmi->warp_inter_intra) ||

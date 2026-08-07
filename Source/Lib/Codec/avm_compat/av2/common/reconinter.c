@@ -25,7 +25,7 @@
 
 #include "av2/common/av2_common_int.h"
 #include "av2/common/blockd.h"
-// #include "av2/common/cfl.h"
+#include "av2/common/cfl.h"
 #include "av2/common/mvref_common.h"
 // #include "av2/common/mv.h"
 #include "av2/common/reconinter.h"
@@ -1725,195 +1725,195 @@ void av2_build_one_inter_predictor(
   }
 }
 
-// // The bellow arrays are used to map the
-// // number of BAWP reference samples to a 2^N
-// // number for each side (left or above).
-// static const uint8_t blk_size_log2_bawp[BAWP_MAX_REF_NUMB + 1] = {
-//   0, 0, 0, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4
-// };
-// static const uint8_t log_to_blk_size[5] = { 0, 2, 4, 8, 16 };
-//
-// // The below function is used to allocate the
-// // number of reference samples for the left
-// // and above based on the availablity of the
-// // left and above and the total number of
-// // available samples. The final number should
-// // be 0, 4, 8, 16 or 32 in total.
-// static void derive_number_ref_samples_bawp(bool above_valid, bool left_valid,
-//                                            int width, int height, int *numb_up,
-//                                            int *numb_left) {
-//   // If the number of adjusted number of
-//   // samples is zero, set the availability to
-//   // be false
-//   const bool above_available = width ? above_valid : false;
-//   const bool left_available = height ? left_valid : false;
-//
-//   // If both left and above references are
-//   // availalbe, the numbers of reference
-//   // samples in each side are calculated based
-//   // on the clamped width and clamped height.
-//   // Else, only the reference samples in the
-//   // available side is used.
-//
-//   *numb_up = -1;
-//   *numb_left = -1;
-//   if (above_available && left_available) {
-//     if (width == 16 && height == 16) {
-//       *numb_up = 16;
-//       *numb_left = 16;  // Using 32 samples in
-//                         // total for 16x16
-//     } else if (width > 4 && height > 4) {
-//       *numb_up = 8;
-//       *numb_left = 8;  // (16) 8x8, 8x16, 16x8
-//     } else if (width < 16 && height < 16) {
-//       *numb_up = 4;
-//       *numb_left = 4;  // (8) 4x8, 8x4
-//     } else if (width == 16) {
-//       *numb_up = 16;
-//       *numb_left = 0;  // (16) 16x4
-//     } else {
-//       *numb_up = 0;
-//       *numb_left = 16;  // (16) 4x16
-//     }
-//   } else if (above_available) {
-//     *numb_up = width;
-//     *numb_left = 0;
-//   } else if (left_available) {
-//     *numb_up = 0;
-//     *numb_left = height;
-//   } else {
-//     *numb_up = 0;
-//     *numb_left = 0;
-//   }
-// }
-//
-// // Derive the scaling factor and offset of
-// // block adaptive weighted prediction mode.
-// // One row from the top boundary and one
-// // column from the left boundary are used in
-// // the less square error process.
-// static void derive_bawp_parameters(MACROBLOCKD *xd, uint16_t *recon_top,
-//                                    uint16_t *recon_left, int rec_stride,
-//                                    uint16_t *ref_top, uint16_t *ref_left,
-//                                    int ref_stride, int ref, int plane, int bw,
-//                                    int bh) {
-//   MB_MODE_INFO *mbmi = xd->mi[0];
-//   if (!mbmi->morph_pred) assert(mbmi->bawp_flag[0] >= 1);
-//   // only integer position of reference, may
-//   // need to consider fractional position of
-//   // ref samples
-//   int count = 0;
-//   int sum_x = 0, sum_y = 0, sum_xy = 0, sum_xx = 0;
-//
-//   const int max_numb_each_size =
-//       plane ? (BAWP_MAX_REF_NUMB >> 1) : BAWP_MAX_REF_NUMB;
-//   // Clamp the bw and bh to use up to 16
-//   // samples in the left and above
-//   bw = AVMMIN(bw, max_numb_each_size);
-//   bh = AVMMIN(bh, max_numb_each_size);
-//
-//   // Make the number of samples in each side
-//   // to 4, 8, or 16 by padding. If the number
-//   // of sample in a side is smaller than 3,
-//   // dont use the reference in this side (set
-//   // the corresponding elements in
-//   // blk_size_log2_bawp to zero).
-//   const int log2_width = blk_size_log2_bawp[bw];
-//   const int width = log_to_blk_size[log2_width];
-//
-//   const int log2_height = blk_size_log2_bawp[bh];
-//   const int height = log_to_blk_size[log2_height];
-//
-//   int numb_up = 0, numb_left = 0;
-//   derive_number_ref_samples_bawp(xd->up_available, xd->left_available, width,
-//                                  height, &numb_up, &numb_left);
-//
-//   uint16_t ref_pad[BAWP_MAX_REF_NUMB] = { 0 };
-//   uint16_t recon_pad[BAWP_MAX_REF_NUMB] = { 0 };
-//
-//   if (numb_up) {
-//     const int step = (int)width / numb_up;
-//     const int start = step == 1 ? 0 : step >> 1;
-//     const int delta_w = width - bw;
-//
-//     for (int i = 0; i < bw; ++i) {
-//       ref_pad[i] = ref_top[i];
-//       recon_pad[i] = recon_top[i];
-//     }
-//     // Padding
-//     if (delta_w > 0) {
-//       for (int i = 0; i < delta_w; i++) {
-//         ref_pad[i + bw] = ref_pad[i];
-//         recon_pad[i + bw] = recon_pad[i];
-//       }
-//     }
-//
-//     for (int i = start; i < width; i = i + step) {
-//       sum_x += ref_pad[i];
-//       sum_y += recon_pad[i];
-//       sum_xy += ref_pad[i] * recon_pad[i];
-//       sum_xx += ref_pad[i] * ref_pad[i];
-//     }
-//     count += numb_up;
-//   }
-//
-//   if (numb_left) {
-//     const int step_left = (int)height / numb_left;
-//     const int start_left = step_left == 1 ? 0 : step_left >> 1;
-//     const int delta = height - bh;
-//
-//     for (int i = 0; i < bh; ++i) {
-//       ref_pad[i] = ref_left[0];
-//       recon_pad[i] = recon_left[0];
-//
-//       recon_left += rec_stride;
-//       ref_left += ref_stride;
-//     }
-//     // Padding
-//     if (delta > 0) {
-//       for (int i = 0; i < delta; i++) {
-//         ref_pad[i + bh] = ref_pad[i];
-//         recon_pad[i + bh] = recon_pad[i];
-//       }
-//     }
-//     for (int i = start_left; i < height; i = i + step_left) {
-//       sum_x += ref_pad[i];
-//       sum_y += recon_pad[i];
-//       sum_xy += ref_pad[i] * recon_pad[i];
-//       sum_xx += ref_pad[i] * ref_pad[i];
-//     }
-//     count += numb_left;
-//   }
-//
-//   const int16_t shift = 8;  // maybe a smaller value can be used
-//
-//   if (mbmi->bawp_flag[0] > 1 && plane == 0) {
-//     if (count > 0) {
-//       const int beta = derive_linear_parameters_beta(
-//           sum_x, sum_y, count, shift, mbmi->bawp_alpha[plane][ref]);
-//       mbmi->bawp_beta[plane][ref] = beta;
-//     } else {
-//       mbmi->bawp_beta[plane][ref] = -(1 << (shift - 1));
-//     }
-//   } else {
-//     if (count > 0) {
-//       if (plane == 0) {
-//         const int16_t alpha = derive_linear_parameters_alpha(
-//             sum_x, sum_y, sum_xx, sum_xy, count, shift);
-//         mbmi->bawp_alpha[plane][ref] = (alpha == 0) ? (1 << shift) : alpha;
-//       } else {
-//         mbmi->bawp_alpha[plane][ref] = mbmi->bawp_alpha[0][ref];
-//       }
-//
-//       const int beta = derive_linear_parameters_beta(
-//           sum_x, sum_y, count, shift, mbmi->bawp_alpha[plane][ref]);
-//       mbmi->bawp_beta[plane][ref] = beta;
-//     } else {
-//       mbmi->bawp_alpha[plane][ref] = 1 << shift;
-//       mbmi->bawp_beta[plane][ref] = -(1 << (shift - 1));
-//     }
-//   }
-// }
+ // The bellow arrays are used to map the
+ // number of BAWP reference samples to a 2^N
+ // number for each side (left or above).
+ static const uint8_t blk_size_log2_bawp[BAWP_MAX_REF_NUMB + 1] = {
+   0, 0, 0, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4
+ };
+ static const uint8_t log_to_blk_size[5] = { 0, 2, 4, 8, 16 };
+
+ // The below function is used to allocate the
+ // number of reference samples for the left
+ // and above based on the availablity of the
+ // left and above and the total number of
+ // available samples. The final number should
+ // be 0, 4, 8, 16 or 32 in total.
+ static void derive_number_ref_samples_bawp(bool above_valid, bool left_valid,
+                                            int width, int height, int *numb_up,
+                                            int *numb_left) {
+   // If the number of adjusted number of
+   // samples is zero, set the availability to
+   // be false
+   const bool above_available = width ? above_valid : false;
+   const bool left_available = height ? left_valid : false;
+
+   // If both left and above references are
+   // availalbe, the numbers of reference
+   // samples in each side are calculated based
+   // on the clamped width and clamped height.
+   // Else, only the reference samples in the
+   // available side is used.
+
+   *numb_up = -1;
+   *numb_left = -1;
+   if (above_available && left_available) {
+     if (width == 16 && height == 16) {
+       *numb_up = 16;
+       *numb_left = 16;  // Using 32 samples in
+                         // total for 16x16
+     } else if (width > 4 && height > 4) {
+       *numb_up = 8;
+       *numb_left = 8;  // (16) 8x8, 8x16, 16x8
+     } else if (width < 16 && height < 16) {
+       *numb_up = 4;
+       *numb_left = 4;  // (8) 4x8, 8x4
+     } else if (width == 16) {
+       *numb_up = 16;
+       *numb_left = 0;  // (16) 16x4
+     } else {
+       *numb_up = 0;
+       *numb_left = 16;  // (16) 4x16
+     }
+   } else if (above_available) {
+     *numb_up = width;
+     *numb_left = 0;
+   } else if (left_available) {
+     *numb_up = 0;
+     *numb_left = height;
+   } else {
+     *numb_up = 0;
+     *numb_left = 0;
+   }
+ }
+
+ // Derive the scaling factor and offset of
+ // block adaptive weighted prediction mode.
+ // One row from the top boundary and one
+ // column from the left boundary are used in
+ // the less square error process.
+ static void derive_bawp_parameters(MACROBLOCKD *xd, uint16_t *recon_top,
+                                    uint16_t *recon_left, int rec_stride,
+                                    uint16_t *ref_top, uint16_t *ref_left,
+                                    int ref_stride, int ref, int plane, int bw,
+                                    int bh) {
+   MB_MODE_INFO *mbmi = xd->mi[0];
+   if (!mbmi->morph_pred) assert(mbmi->bawp_flag[0] >= 1);
+   // only integer position of reference, may
+   // need to consider fractional position of
+   // ref samples
+   int count = 0;
+   int sum_x = 0, sum_y = 0, sum_xy = 0, sum_xx = 0;
+
+   const int max_numb_each_size =
+       plane ? (BAWP_MAX_REF_NUMB >> 1) : BAWP_MAX_REF_NUMB;
+   // Clamp the bw and bh to use up to 16
+   // samples in the left and above
+   bw = AVMMIN(bw, max_numb_each_size);
+   bh = AVMMIN(bh, max_numb_each_size);
+
+   // Make the number of samples in each side
+   // to 4, 8, or 16 by padding. If the number
+   // of sample in a side is smaller than 3,
+   // dont use the reference in this side (set
+   // the corresponding elements in
+   // blk_size_log2_bawp to zero).
+   const int log2_width = blk_size_log2_bawp[bw];
+   const int width = log_to_blk_size[log2_width];
+
+   const int log2_height = blk_size_log2_bawp[bh];
+   const int height = log_to_blk_size[log2_height];
+
+   int numb_up = 0, numb_left = 0;
+   derive_number_ref_samples_bawp(xd->up_available, xd->left_available, width,
+                                  height, &numb_up, &numb_left);
+
+   uint16_t ref_pad[BAWP_MAX_REF_NUMB] = { 0 };
+   uint16_t recon_pad[BAWP_MAX_REF_NUMB] = { 0 };
+
+   if (numb_up) {
+     const int step = (int)width / numb_up;
+     const int start = step == 1 ? 0 : step >> 1;
+     const int delta_w = width - bw;
+
+     for (int i = 0; i < bw; ++i) {
+       ref_pad[i] = ref_top[i];
+       recon_pad[i] = recon_top[i];
+     }
+     // Padding
+     if (delta_w > 0) {
+       for (int i = 0; i < delta_w; i++) {
+         ref_pad[i + bw] = ref_pad[i];
+         recon_pad[i + bw] = recon_pad[i];
+       }
+     }
+
+     for (int i = start; i < width; i = i + step) {
+       sum_x += ref_pad[i];
+       sum_y += recon_pad[i];
+       sum_xy += ref_pad[i] * recon_pad[i];
+       sum_xx += ref_pad[i] * ref_pad[i];
+     }
+     count += numb_up;
+   }
+
+   if (numb_left) {
+     const int step_left = (int)height / numb_left;
+     const int start_left = step_left == 1 ? 0 : step_left >> 1;
+     const int delta = height - bh;
+
+     for (int i = 0; i < bh; ++i) {
+       ref_pad[i] = ref_left[0];
+       recon_pad[i] = recon_left[0];
+
+       recon_left += rec_stride;
+       ref_left += ref_stride;
+     }
+     // Padding
+     if (delta > 0) {
+       for (int i = 0; i < delta; i++) {
+         ref_pad[i + bh] = ref_pad[i];
+         recon_pad[i + bh] = recon_pad[i];
+       }
+     }
+     for (int i = start_left; i < height; i = i + step_left) {
+       sum_x += ref_pad[i];
+       sum_y += recon_pad[i];
+       sum_xy += ref_pad[i] * recon_pad[i];
+       sum_xx += ref_pad[i] * ref_pad[i];
+     }
+     count += numb_left;
+   }
+
+   const int16_t shift = 8;  // maybe a smaller value can be used
+
+   if (mbmi->bawp_flag[0] > 1 && plane == 0) {
+     if (count > 0) {
+       const int beta = derive_linear_parameters_beta(
+           sum_x, sum_y, count, shift, mbmi->bawp_alpha[plane][ref]);
+       mbmi->bawp_beta[plane][ref] = beta;
+     } else {
+       mbmi->bawp_beta[plane][ref] = -(1 << (shift - 1));
+     }
+   } else {
+     if (count > 0) {
+       if (plane == 0) {
+         const int16_t alpha = derive_linear_parameters_alpha(
+             sum_x, sum_y, sum_xx, sum_xy, count, shift);
+         mbmi->bawp_alpha[plane][ref] = (alpha == 0) ? (1 << shift) : alpha;
+       } else {
+         mbmi->bawp_alpha[plane][ref] = mbmi->bawp_alpha[0][ref];
+       }
+
+       const int beta = derive_linear_parameters_beta(
+           sum_x, sum_y, count, shift, mbmi->bawp_alpha[plane][ref]);
+       mbmi->bawp_beta[plane][ref] = beta;
+     } else {
+       mbmi->bawp_alpha[plane][ref] = 1 << shift;
+       mbmi->bawp_beta[plane][ref] = -(1 << (shift - 1));
+     }
+   }
+ }
 //
 // // Generate weighted prediction of the block.
 // void av2_make_bawp_block_c(uint16_t *dst, int dst_stride, int16_t alpha,
@@ -3283,6 +3283,7 @@ static void build_inter_predictors_8x8_and_bigger(
   const int is_compound = (!singleref_for_compound && has_second_ref(mi)) ||
                           (tip_ref_frame && tip_weight != TIP_SINGLE_WTD);
   const int is_intrabc = is_intrabc_block(mi, xd->tree_type);
+  (void)is_intrabc;
   assert(IMPLIES(is_intrabc, !is_compound));
   struct macroblockd_plane *const pd = &xd->plane[plane];
   const int ss_x = pd->subsampling_x;
@@ -3510,7 +3511,7 @@ static void build_inter_predictors_8x8_and_bigger(
         // tip_ref_frame ? cm->tip_ref.ref_scale_factor[ref]
         //               : (is_intrabc ? &cm->sf_identity
         //                             : xd->block_ref_scale_factors[ref]);
-    struct buf_2d *const pre_buf = is_intrabc ? &pd->dst : &pd->pre[ref];
+    struct buf_2d *const pre_buf = /* is_intrabc ? &pd->dst : */ &pd->pre[ref];
     MV mv = mi_mv[ref];
     const WarpTypesAllowed warp_types = { is_global[ref],
                                           is_warp_mode(mi->motion_mode) };
@@ -4108,47 +4109,47 @@ int is_pb_mv_precision_active(const AV2_COMMON *const cm,
 //     refinemv_subinfo += stride;
 //   }
 // }
-//
-// bool av2_build_morph_pred(const AV2_COMMON *const cm, MACROBLOCKD *const xd,
-//                           const BLOCK_SIZE bsize, const int mi_row,
-//                           const int mi_col) {
-//   (void)cm;
-//   // Predictor, i.e., the reconstructed block
-//   // found from intrabc.
-//   struct macroblockd_plane *const pd = &xd->plane[AVM_PLANE_Y];
-//   uint16_t *const dst = pd->dst.buf;
-//   const int dst_stride = pd->dst.stride;
-//   MB_MODE_INFO *mbmi = xd->mi[0];
-//   FULLPEL_MV dv = get_fullmv_from_mv(&mbmi->mv[0].as_mv);
-//   const int cur_x = mi_col * MI_SIZE;
-//   const int cur_y = mi_row * MI_SIZE;
-//   if (cur_x >= pd->dst.width || cur_y >= pd->dst.height) return false;
-//
-//   const int bw = block_size_wide[bsize];
-//   const int bh = block_size_high[bsize];
-//   int ref_w = bw;
-//   int ref_h = bh;
-//   if (cur_x + bw >= pd->dst.width) ref_w = pd->dst.width - cur_x;
-//   if (cur_y + bh >= pd->dst.height) ref_h = pd->dst.height - cur_y;
-//
-//   uint16_t *recon_buf = xd->plane[0].dst.buf;
-//   uint16_t *recon_top = dst - BAWP_REF_LINES * dst_stride;
-//   uint16_t *recon_left = dst - BAWP_REF_LINES;
-//   uint16_t *ref_buf = recon_buf + dv.row * dst_stride + dv.col;
-//   uint16_t *ref_top = ref_buf - BAWP_REF_LINES * dst_stride;
-//   uint16_t *ref_left = ref_buf - BAWP_REF_LINES;
-//   derive_bawp_parameters(xd, recon_top, recon_left, dst_stride, ref_top,
-//                          ref_left, dst_stride, /*ref=*/0, /*plane=*/0, ref_w,
-//                          ref_h);
-//   int16_t alpha = mbmi->bawp_alpha[0][0];
-//   int32_t beta = mbmi->bawp_beta[0][0];
-//   const int shift = 8;
-//   for (int j = 0; j < bh; ++j) {
-//     for (int i = 0; i < bw; ++i) {
-//       dst[j * dst_stride + i] = clip_pixel_highbd(
-//           (dst[j * dst_stride + i] * alpha + beta) >> shift, xd->bd);
-//     }
-//   }
-//   return true;
-// }
+
+ bool av2_build_morph_pred(const AV2_COMMON *const cm, MACROBLOCKD *const xd,
+                           const BLOCK_SIZE bsize, const int mi_row,
+                           const int mi_col) {
+   (void)cm;
+   // Predictor, i.e., the reconstructed block
+   // found from intrabc.
+   struct macroblockd_plane *const pd = &xd->plane[AVM_PLANE_Y];
+   uint16_t *const dst = pd->dst.buf;
+   const int dst_stride = pd->dst.stride;
+   MB_MODE_INFO *mbmi = xd->mi[0];
+   FULLPEL_MV dv = get_fullmv_from_mv(&mbmi->mv[0].as_mv);
+   const int cur_x = mi_col * MI_SIZE;
+   const int cur_y = mi_row * MI_SIZE;
+   if (cur_x >= pd->dst.width || cur_y >= pd->dst.height) return false;
+
+   const int bw = block_size_wide[bsize];
+   const int bh = block_size_high[bsize];
+   int ref_w = bw;
+   int ref_h = bh;
+   if (cur_x + bw >= pd->dst.width) ref_w = pd->dst.width - cur_x;
+   if (cur_y + bh >= pd->dst.height) ref_h = pd->dst.height - cur_y;
+
+   uint16_t *recon_buf = xd->plane[0].dst.buf;
+   uint16_t *recon_top = dst - BAWP_REF_LINES * dst_stride;
+   uint16_t *recon_left = dst - BAWP_REF_LINES;
+   uint16_t *ref_buf = recon_buf + dv.row * dst_stride + dv.col;
+   uint16_t *ref_top = ref_buf - BAWP_REF_LINES * dst_stride;
+   uint16_t *ref_left = ref_buf - BAWP_REF_LINES;
+   derive_bawp_parameters(xd, recon_top, recon_left, dst_stride, ref_top,
+                          ref_left, dst_stride, /*ref=*/0, /*plane=*/0, ref_w,
+                          ref_h);
+   int16_t alpha = mbmi->bawp_alpha[0][0];
+   int32_t beta = mbmi->bawp_beta[0][0];
+   const int shift = 8;
+   for (int j = 0; j < bh; ++j) {
+     for (int i = 0; i < bw; ++i) {
+       dst[j * dst_stride + i] = clip_pixel_highbd(
+           (dst[j * dst_stride + i] * alpha + beta) >> shift, xd->bd);
+     }
+   }
+   return true;
+ }
 /* clang-format on */

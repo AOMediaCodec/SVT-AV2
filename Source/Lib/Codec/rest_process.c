@@ -138,7 +138,6 @@ void* svt_aom_rest_kernel(void* input_ptr) {
         PictureControlSet*       pcs          = (PictureControlSet*)cdef_results->pcs_wrapper->object_ptr;
         PictureParentControlSet* ppcs         = pcs->ppcs;
         SequenceControlSet*      scs          = pcs->scs;
-        FrameHeader*             frm_hdr      = &ppcs->frm_hdr;
         bool                     is_16bit     = scs->is_16bit_pipeline;
         // The per-segment LR search is retired; the whole-frame search (svt_av2_lr_search) runs once
         // after all segments are counted. Per-segment steps here only advance the segment count.
@@ -156,8 +155,8 @@ void* svt_aom_rest_kernel(void* input_ptr) {
             // LR and GDF are separate tools with separate seq-level flags, so gate each on its own
             // flag rather than nesting GDF inside LR's enable_restoration (GDF must still run when
             // LR is disabled but enable_gdf is on).
-            bool run_lr  = ppcs->enable_restoration && frm_hdr->allow_intrabc == 0;
-            bool run_gdf = ppcs->av2_cm->seq_params.enable_gdf && frm_hdr->allow_intrabc == 0;
+            bool run_lr  = ppcs->enable_restoration && ppcs->av2_cm->features.allow_intrabc == 0;
+            bool run_gdf = ppcs->av2_cm->seq_params.enable_gdf && ppcs->av2_cm->features.allow_intrabc == 0;
             if (run_lr || run_gdf) {
                 // Whole-frame loop-restoration: the search fills av2_cm->rst_info, then the apply consumes it.
                 svt_aom_lr_build_shadows(scs, pcs);

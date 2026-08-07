@@ -83,7 +83,7 @@ static void reset_entropy_coding_picture(EntropyCodingContext* ctx, PictureContr
     for (uint16_t tile_idx = 0; tile_idx < tile_cnt; tile_idx++) {
         ppcs->prev_qindex[tile_idx] = entropy_coding_qp;
     }
-    if (frm_hdr->allow_intrabc) {
+    if (ppcs->av2_cm->features.allow_intrabc) {
         assert(frm_hdr->delta_lf_params.delta_lf_present == 0);
     }
     if (frm_hdr->delta_lf_params.delta_lf_present) {

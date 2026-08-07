@@ -17,6 +17,8 @@
 #include "encodemv.h"
 #include "../common/reconinter.h"
 #include "../../avm_dsp/binary_codes_writer.h"
+#include "../common/mvref_common.h" // av2_ref_frame_type, has_second_drl, is_inter/tip_ref_frame
+#include "block.h" // MB_MODE_INFO_EXT
 
 // static void update_truncated_unary(nmv_context *mvctx,
 //                                    const int max_coded_value, int coded_value,
@@ -332,18 +334,61 @@ void av2_encode_mv(void* cpi, MV mv, avm_writer* w, nmv_context* mvctx, const MV
 //   }
 // }
 
-// void av2_encode_dv(avm_writer *w, const MV *mv, const MV *ref,
-//                    nmv_context *mvctx, MvSubpelPrecision pb_mv_precision) {
-//   MV low_prec_ref_mv = *ref;
-//   if (pb_mv_precision < MV_PRECISION_HALF_PEL)
-//     lower_mv_precision(&low_prec_ref_mv, pb_mv_precision);
-//   const MV diff = { mv->row - low_prec_ref_mv.row,
-//                     mv->col - low_prec_ref_mv.col };
-//   assert(is_this_mv_precision_compliant(diff, pb_mv_precision));
+int_mv av2_get_ref_mv_from_ext_stack(int ref_idx, const MV_REFERENCE_FRAME* ref_frame, int ref_mv_idx,
+                                     const MB_MODE_INFO_EXT* mbmi_ext, const MB_MODE_INFO* mbmi) {
+    const int8_t        ref_frame_type    = av2_ref_frame_type(ref_frame);
+    const CANDIDATE_MV* curr_ref_mv_stack = has_second_drl(mbmi) ? mbmi_ext->ref_mv_stack[ref_frame[ref_idx]]
+                                                                 : mbmi_ext->ref_mv_stack[ref_frame_type];
 
-//   const MV dummy = { 0, 0 };
-//   av2_encode_mv(NULL, dummy, w, mvctx, diff, pb_mv_precision, 0);
-// }
+    if (is_inter_ref_frame(ref_frame[1])) {
+        assert(ref_idx == 0 || ref_idx == 1);
+        return ref_idx && !has_second_drl(mbmi) ? curr_ref_mv_stack[ref_mv_idx].comp_mv
+                                                : curr_ref_mv_stack[ref_mv_idx].this_mv;
+    }
+
+    assert(ref_idx == 0);
+    if (ref_mv_idx < mbmi_ext->ref_mv_count[ref_frame_type]) {
+        return curr_ref_mv_stack[ref_mv_idx].this_mv;
+    } else if (is_tip_ref_frame(ref_frame_type)) {
+        int_mv zero_mv;
+        zero_mv.as_int = 0;
+        return zero_mv;
+    } else {
+        return mbmi_ext->global_mvs[ref_frame_type];
+    }
+}
+
+int_mv av2_find_best_ref_mv_from_stack(const MB_MODE_INFO_EXT* mbmi_ext, const MB_MODE_INFO* mbmi,
+                                       MV_REFERENCE_FRAME ref_frame, MvSubpelPrecision precision) {
+    int_mv             mv;
+    bool               found_ref_mv  = false;
+    MV_REFERENCE_FRAME ref_frames[2] = {ref_frame, NONE_FRAME};
+    int                range         = AVMMIN(mbmi_ext->ref_mv_count[ref_frame], MAX_REF_MV_STACK_SIZE);
+    for (int i = 0; i < range; i++) {
+        mv = av2_get_ref_mv_from_ext_stack(0, ref_frames, i, mbmi_ext, mbmi);
+        if (mv.as_int != 0 && mv.as_int != INVALID_MV) {
+            found_ref_mv = true;
+            break;
+        }
+    }
+    lower_mv_precision(&mv.as_mv, precision);
+    if (!found_ref_mv) {
+        mv.as_int = INVALID_MV;
+    }
+    return mv;
+}
+
+void av2_encode_dv(avm_writer* w, const MV* mv, const MV* ref, nmv_context* mvctx, MvSubpelPrecision pb_mv_precision) {
+    MV low_prec_ref_mv = *ref;
+    if (pb_mv_precision < MV_PRECISION_HALF_PEL) {
+        lower_mv_precision(&low_prec_ref_mv, pb_mv_precision);
+    }
+    const MV diff = {mv->row - low_prec_ref_mv.row, mv->col - low_prec_ref_mv.col};
+    assert(is_this_mv_precision_compliant(diff, pb_mv_precision));
+
+    const MV dummy = {0, 0};
+    av2_encode_mv(NULL, dummy, w, mvctx, diff, pb_mv_precision, 0);
+}
 
 void svt_av2_build_vq_amvd_nmv_cost_table(MvCosts* mv_costs, const nmv_context* ctx) {
     int amvd_joints_costs[MV_JOINTS];

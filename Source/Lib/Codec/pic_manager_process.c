@@ -164,6 +164,13 @@ void svt_aom_init_enc_dec_segement(PictureParentControlSet* ppcs) {
     int              sb_size_log2        = scs->seq_header.sb_size_log2;
     uint32_t         enc_dec_seg_col_cnt = scs->enc_dec_segment_col_count_array;
     uint32_t         enc_dec_seg_row_cnt = scs->enc_dec_segment_row_count_array;
+    // AV2 global IntraBC can reference anywhere in the decoded frame; multi-segment MD reconstructs
+    // out of decode order, so a global BV may read a not-yet-built segment (stale recon_pic). Force
+    // one MD segment for IntraBC (I-slice only) to keep decode order.
+    if (ppcs->av2_cm->features.allow_intrabc) {
+        enc_dec_seg_col_cnt = 1;
+        enc_dec_seg_row_cnt = 1;
+    }
     Av1Common* const cm                  = ppcs->av1_cm;
     const int        tile_cols           = ppcs->av1_cm->tiles_info.tile_cols;
     const int        tile_rows           = ppcs->av1_cm->tiles_info.tile_rows;

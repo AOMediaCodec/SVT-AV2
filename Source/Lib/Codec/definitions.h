@@ -793,7 +793,7 @@ typedef struct {
 #endif
 
 //#define MAX_REF_MV_STACK_SIZE 8 // moved to enums.h
-#define REF_CAT_LEVEL 640
+#define SV1_REF_CAT_LEVEL 640
 
 // frame types
 enum {

@@ -635,6 +635,10 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     set_partition_ctrls(&part_ctrls, part_level);
     p->enable_ext_partitions         = part_ctrls.enable_3way_parts ? 1 : 0;
     p->enable_uneven_4way_partitions = part_ctrls.enable_4way_parts ? 1 : 0;
+    p->enable_bawp                   = (scs->static_config.encoder_bit_depth == SVT_EIGHT_BIT &&
+                                        scs->static_config.screen_content_mode != 0)
+        ? 1
+        : 0;
 
     // Number of frames a decoder must buffer before the first one is displayable, so players
     // do not start audio ahead of video after a seek. A hierarchical TU holds one frame per
@@ -710,7 +714,12 @@ static void av2_fill_common_from_svt2(AV2_COMMON* cm, PictureParentControlSet* p
     cm->features.allow_parity_hiding = cm->seq_params.enable_parity_hiding;
     cm->features.enable_cwp          = cm->seq_params.enable_cwp;
     cm->features.reduced_tx_set_used = 0;
-    cm->features.allow_intrabc       = 0;
+    // IBC signals are derived per-frame in set_intrabc_level (signal derivation); zero/default-init here.
+    cm->features.allow_intrabc        = 0;
+    cm->features.allow_global_intrabc = 0;
+    cm->features.allow_local_intrabc  = 0;
+    cm->features.max_bvp_drl_bits     = cm->seq_params.def_max_bvp_drl_bits;
+    cm->features.enable_intra_bawp    = 0;
     cm->features.max_drl_bits        = cm->seq_params.def_max_drl_bits;
     cm->features.fr_mv_precision     = cm->features.most_probable_fr_mv_precision =
         MV_PRECISION_ONE_EIGHTH_PEL; //MV_PRECISION_QTR_PEL;

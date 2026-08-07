@@ -1207,8 +1207,8 @@ void convolve_2d_for_intrabc(const uint8_t* src, int src_stride, uint8_t* dst, i
                                h,
                                (SV1_InterpFilterParams*)filter_params_x,
                                (SV1_InterpFilterParams*)filter_params_y,
-                               8,
-                               8,
+                               subpel_x_q4,
+                               subpel_y_q4,
                                conv_params);
     } else if (subpel_x_q4 != 0) {
         svt_av2_convolve_x_sr(src,
@@ -1219,8 +1219,8 @@ void convolve_2d_for_intrabc(const uint8_t* src, int src_stride, uint8_t* dst, i
                               h,
                               (SV1_InterpFilterParams*)filter_params_x,
                               (SV1_InterpFilterParams*)filter_params_y,
-                              8,
-                              0,
+                              subpel_x_q4,
+                              subpel_y_q4,
                               conv_params);
     } else {
         svt_av2_convolve_y_sr(src,
@@ -1231,8 +1231,8 @@ void convolve_2d_for_intrabc(const uint8_t* src, int src_stride, uint8_t* dst, i
                               h,
                               (SV1_InterpFilterParams*)filter_params_x,
                               (SV1_InterpFilterParams*)filter_params_y,
-                              0,
-                              8,
+                              subpel_x_q4,
+                              subpel_y_q4,
                               conv_params);
     }
 }
@@ -1242,14 +1242,44 @@ void highbd_convolve_2d_for_intrabc(const uint16_t* src, int src_stride, uint16_
     const SV1_InterpFilterParams* filter_params_x = subpel_x_q4 ? &av1_interp_filter_params_list[BILINEAR] : NULL;
     const SV1_InterpFilterParams* filter_params_y = subpel_y_q4 ? &av1_interp_filter_params_list[BILINEAR] : NULL;
     if (subpel_x_q4 != 0 && subpel_y_q4 != 0) {
-        svt_av2_highbd_convolve_2d_sr(
-            src, src_stride, dst, dst_stride, w, h, filter_params_x, filter_params_y, 8, 8, conv_params, bd);
+        svt_av2_highbd_convolve_2d_sr(src,
+                                      src_stride,
+                                      dst,
+                                      dst_stride,
+                                      w,
+                                      h,
+                                      filter_params_x,
+                                      filter_params_y,
+                                      subpel_x_q4,
+                                      subpel_y_q4,
+                                      conv_params,
+                                      bd);
     } else if (subpel_x_q4 != 0) {
-        svt_av2_highbd_convolve_x_sr(
-            src, src_stride, dst, dst_stride, w, h, filter_params_x, filter_params_y, 8, 0, conv_params, bd);
+        svt_av2_highbd_convolve_x_sr(src,
+                                     src_stride,
+                                     dst,
+                                     dst_stride,
+                                     w,
+                                     h,
+                                     filter_params_x,
+                                     filter_params_y,
+                                     subpel_x_q4,
+                                     subpel_y_q4,
+                                     conv_params,
+                                     bd);
     } else {
-        svt_av2_highbd_convolve_y_sr(
-            src, src_stride, dst, dst_stride, w, h, filter_params_x, filter_params_y, 0, 8, conv_params, bd);
+        svt_av2_highbd_convolve_y_sr(src,
+                                     src_stride,
+                                     dst,
+                                     dst_stride,
+                                     w,
+                                     h,
+                                     filter_params_x,
+                                     filter_params_y,
+                                     subpel_x_q4,
+                                     subpel_y_q4,
+                                     conv_params,
+                                     bd);
     }
 }
 

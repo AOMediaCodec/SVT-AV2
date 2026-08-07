@@ -9401,4 +9401,67 @@ EdgeInfo av2_edge_exists(const uint16_t *src, int src_stride, int w, int h,
   return prob;
 }
 #endif
+
+int av2_pick_ref_bv_subpel(const AV2_COMMON *cm, const MvCosts *mv_costs, BLOCK_SIZE bsize, const MV best_mv,
+                           int max_bvp_drl_bits, const FULLPEL_MOTION_SEARCH_PARAMS *fullms_params) {
+  MACROBLOCK *x = fullms_params->x;
+  const MACROBLOCKD *const xd = fullms_params->xd;
+  MB_MODE_INFO *const mbmi = xd->mi[0];
+  int ref_bv_cnt = fullms_params->ref_bv_cnt;
+  int cur_intrabc_drl_idx = 0;
+  int_mv cur_ref_bv;
+  cur_ref_bv.as_int = 0;
+  int cur_ref_bv_cost = INT_MAX;
+  int best_ref_bv_cost = INT_MAX;
+  FULLPEL_MOTION_SEARCH_PARAMS ref_bv_ms_params = *fullms_params;
+
+  for (cur_intrabc_drl_idx = 0; cur_intrabc_drl_idx < ref_bv_cnt;
+       cur_intrabc_drl_idx++) {
+    if (cur_intrabc_drl_idx > max_bvp_drl_bits) break;
+    cur_ref_bv = xd->ref_mv_stack[INTRA_FRAME][cur_intrabc_drl_idx].this_mv;
+    get_default_ref_bv(&cur_ref_bv, fullms_params);
+
+    ref_bv_ms_params.mv_limits = fullms_params->mv_limits;
+    av2_init_ref_mv(&ref_bv_ms_params.mv_cost_params, &cur_ref_bv.as_mv);
+
+    // ref_mv value is changed. mv_limits need to recalculate
+    av2_set_mv_search_range(&ref_bv_ms_params.mv_limits, &cur_ref_bv.as_mv,
+                            mbmi->pb_mv_precision);
+
+    SUBPEL_MOTION_SEARCH_PARAMS sub_pel_ms_params;
+    (void)mv_costs;  // mv_costs now derived from x->mv_costs inside av2_make_default_subpel_ms_params
+    av2_make_default_subpel_ms_params(&sub_pel_ms_params, cm, x, bsize,
+                                      &cur_ref_bv.as_mv, mbmi->pb_mv_precision,
+                                      1, NULL);
+    av2_set_subpel_mv_search_range(&sub_pel_ms_params.mv_limits,
+                                   &ref_bv_ms_params.mv_limits,
+                                   &cur_ref_bv.as_mv, mbmi->pb_mv_precision);
+
+    if (!is_sub_pel_bv_valid(best_mv, cm, xd, xd->mi_row, xd->mi_col, bsize,
+                             &sub_pel_ms_params.mv_limits,
+                             &ref_bv_ms_params.mv_limits,
+                             mbmi->pb_mv_precision))
+      continue;
+
+    cur_ref_bv_cost =
+        av2_get_ref_bv_rate_cost(
+            0, cur_intrabc_drl_idx, max_bvp_drl_bits, x,
+            sub_pel_ms_params.mv_cost_params.mv_costs->errorperbit,
+            ref_bv_cnt) +
+        av2_get_mv_err_cost(&best_mv, &sub_pel_ms_params.mv_cost_params);
+
+    if (cur_ref_bv_cost < best_ref_bv_cost) {
+      best_ref_bv_cost = cur_ref_bv_cost;
+      mbmi->intrabc_mode = 0;
+      mbmi->intrabc_drl_idx = cur_intrabc_drl_idx;
+      mbmi->ref_bv = cur_ref_bv;
+    }
+  }
+
+  if (best_ref_bv_cost != INT_MAX) {
+    assert(mbmi->intrabc_drl_idx >= 0);
+    return best_ref_bv_cost;
+  }
+  return INT_MAX;
+}
 /* clang-format on */

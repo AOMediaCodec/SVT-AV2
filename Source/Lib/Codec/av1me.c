@@ -20,6 +20,8 @@
 #include "aom_dsp_rtcd.h"
 #include "md_process.h"
 #include "adaptive_mv_pred.h"
+#include "definitions.h"
+#include "avm_compat/av2/common/mvref_common.h"
 
 AomVarianceFnPtr svt_aom_mefn_ptr[SV1_BLOCK_SIZES_ALL];
 
@@ -588,7 +590,7 @@ static int intrabc_full_pixel_exhaustive(PictureControlSet* pcs, IntraBcContext*
 
 void svt_av2_intrabc_hash_search(PictureControlSet* pcs, IntraBcContext* x, BlockSize bsize, int x_pos, int y_pos,
                                  const Mv* ref_mv, int intra, const AomVarianceFnPtr* fn_ptr, int* best_hash_cost,
-                                 Mv* best_hash_mv) {
+                                 Mv* best_hash_mv, const AV2_COMMON* av2cm, const MACROBLOCKD* av2xd) {
     const int block_width  = SV1_block_size_wide[bsize];
     const int block_height = SV1_block_size_high[bsize];
 
@@ -625,7 +627,14 @@ void svt_av2_intrabc_hash_search(PictureControlSet* pcs, IntraBcContext* x, Bloc
         if (intra) {
             Mv dv = {{8 * (ref_block_hash.x - x_pos), 8 * (ref_block_hash.y - y_pos)}};
 
-            if (!svt_aom_is_dv_valid(dv, x->xd, mi_row, mi_col, bsize, pcs->ppcs->scs->seq_header.sb_size_log2)) {
+            const MV dv_av2 = {(MV_COMP_DATA_TYPE)dv.y, (MV_COMP_DATA_TYPE)dv.x};
+            if (!av2_is_dv_valid(dv_av2,
+                                 av2cm,
+                                 av2xd,
+                                 mi_row,
+                                 mi_col,
+                                 av1_to_av2_bsize[bsize],
+                                 av2cm->mib_size_log2)) { // AV2: mib_size_log2 (SB size in MI), not seq sb_size_log2
                 continue;
             }
         }

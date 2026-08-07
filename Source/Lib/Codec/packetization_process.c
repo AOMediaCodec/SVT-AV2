@@ -744,7 +744,7 @@ void* svt_aom_packetization_kernel(void* input_ptr) {
         }
         // Post Rate Control Task. Be done after postig to PM as RC might release ppcs
         svt_post_full_object(rate_control_tasks_wrapper_ptr);
-        if (pcs->ppcs->frm_hdr.allow_intrabc) {
+        if (pcs->ppcs->av2_cm->features.allow_intrabc) {
             svt_av2_hash_table_destroy(&pcs->hash_table);
         }
         svt_release_object(pcs->ppcs->enc_dec_ptr->enc_dec_wrapper); // Child

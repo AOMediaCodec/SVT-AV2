@@ -588,411 +588,411 @@ uint8_t av2_findSamples(const AV2_COMMON *cm, MACROBLOCKD *xd, int *pts,
                         int *pts_inref, int ref_idx);
 
 // num of buffers for intraBC: left 3x64x64 + current 64x64 + partial reuse
-// #define INTRABC_BUFFER_NUM 4
+#define INTRABC_BUFFER_NUM 4
 // intraBC reference buffer size: INTRABC_BUFFER_NUM*64x64
-// #define INTRABC_BUFFER_SIZE_LOG2 6
-// #define INTRABC_DELAY_PIXELS 256  //  Delay of 256 pixels
-// #define INTRABC_DELAY_SB64 (INTRABC_DELAY_PIXELS / 64)
-//
-// static INLINE void av2_find_ref_dv(int_mv *ref_dv, const TileInfo *const tile,
-//                                    int mib_size, int mi_row) {
-//   if (mi_row - mib_size < tile->mi_row_start) {
-//     ref_dv->as_fullmv.row = 0;
-//     ref_dv->as_fullmv.col = -MI_SIZE * mib_size - INTRABC_DELAY_PIXELS;
-//   } else {
-//     ref_dv->as_fullmv.row = -MI_SIZE * mib_size;
-//     ref_dv->as_fullmv.col = 0;
-//   }
-//   convert_fullmv_to_mv(ref_dv);
-// }
-//
-// static INLINE int is_two_blk_overlap(int blk1_x_left, int blk1_x_right,
-//                                      int blk1_y_top, int blk1_y_bottom,
-//                                      int blk2_x_left, int blk2_x_right,
-//                                      int blk2_y_top, int blk2_y_bottom) {
-//   if (blk2_x_left > blk1_x_right || blk2_x_right < blk1_x_left) return 0;
-//   if (blk2_y_top > blk1_y_bottom || blk2_y_bottom < blk1_y_top) return 0;
-//   return 1;
-// }
-//
-// static INLINE int av2_is_dv_in_local_range(const AV2_COMMON *cm, const MV dv,
-//                                            const MACROBLOCKD *xd, int mi_row,
-//                                            int mi_col, int bh, int bw,
-//                                            int mib_size_log2) {
-//   int sb_root_partition_info = INVALID_INTRABC_SB_PARTITION;
-//   if (xd->mi && xd->mi[0]) {
-//     sb_root_partition_info = xd->mi[0]->sb_root_partition_info;
-//   }
-//   assert(((sb_root_partition_info == SB_VERT_PARTITION ||
-//            sb_root_partition_info == SB_HORZ_OR_QUAD_PARTITION) &&
-//           mib_size_log2 > mi_size_wide_log2[BLOCK_64X64]) ||
-//          mib_size_log2 == mi_size_wide_log2[BLOCK_64X64]);
-//   int has_col_offset = dv.col & 7;  // sub-pel col
-//   int has_row_offset = dv.row & 7;  // sub-pel col
-//   int left_interp_border = has_col_offset ? IBC_LEFT_INTERP_BORDER : 0;
-//   int right_interp_border = has_col_offset ? IBC_RIGHT_INTERP_BORDER : 0;
-//   int top_interp_border = has_row_offset ? IBC_TOP_INTERP_BORDER : 0;
-//   int bottom_interp_border = has_row_offset ? IBC_BOTTOM_INTERP_BORDER : 0;
-//   const int SCALE_PX_TO_MV = 8;
-//   const int src_top_edge = (mi_row * MI_SIZE) * SCALE_PX_TO_MV + dv.row;
-//   const int src_left_edge = (mi_col * MI_SIZE) * SCALE_PX_TO_MV + dv.col;
-//   const int src_bottom_edge = (mi_row * MI_SIZE + bh) * SCALE_PX_TO_MV + dv.row;
-//   const int src_right_edge = (mi_col * MI_SIZE + bw) * SCALE_PX_TO_MV + dv.col;
-//
-//   const int src_top_y = (src_top_edge >> 3) - top_interp_border;
-//   const int src_left_x = (src_left_edge >> 3) - left_interp_border;
-//   const int src_bottom_y = (src_bottom_edge >> 3) - 1 + bottom_interp_border;
-//   const int src_right_x = (src_right_edge >> 3) - 1 + right_interp_border;
-//   const int act_left_x = mi_col * MI_SIZE;  // active(current) coding blk
-//   const int act_top_y = mi_row * MI_SIZE;   // active(current) coding blk
-//   const int act_right_x = act_left_x + bw - 1;
-//   const int act_bottom_y = act_top_y + bh - 1;
-//   const int sb_size_log2 = mib_size_log2 + MI_SIZE_LOG2;
-//   // reference blk cannot be in bottom-right region of the top-left corner of
-//   // current block (uncoded region)
-//   if (((dv.col >> 3) + bw + right_interp_border) > 0 &&
-//       ((dv.row >> 3) + bh + bottom_interp_border) > 0)
-//     return 0;
-//   // reference blk must be in the same sb row
-//   if ((src_top_y >> sb_size_log2) < (act_top_y >> sb_size_log2)) return 0;
-//   if ((src_bottom_y >> sb_size_log2) > (act_top_y >> sb_size_log2)) return 0;
-//   // numLeftSB=round_up(num_samples_in_IBC_ref_buffer/num_samples_in_superblock)
-//   const int numLeftSB =
-//       (INTRABC_BUFFER_NUM * (1 << (2 * INTRABC_BUFFER_SIZE_LOG2)) +
-//        (1 << 2 * sb_size_log2) - 1) >>
-//       (2 * sb_size_log2);
-//   int numLeftActiveSB = numLeftSB;
-//   if (sb_size_log2 == (mi_size_wide_log2[BLOCK_64X64] + MI_SIZE_LOG2) &&
-//       cm->bru.enabled) {
-//     numLeftActiveSB = 1;
-//     const int sb_col = mi_col >> mib_size_log2;
-//     const int sb_row = mi_row >> mib_size_log2;
-//     while (numLeftActiveSB < numLeftSB) {
-//       // treat padding region as support
-//       if (sb_col - numLeftActiveSB - 1 >= 0) {
-//         SB_INFO *sbi =
-//             av2_get_sb_info(cm, sb_row << mib_size_log2,
-//                             (sb_col - numLeftActiveSB - 1) << mib_size_log2);
-//         if (sbi->sb_active_mode == BRU_INACTIVE_SB) {
-//           break;
-//         }
-//       }
-//       numLeftActiveSB++;
-//     }
-//   }
-//   const int valid_SB =
-//       ((src_right_x >> sb_size_log2) <= (act_left_x >> sb_size_log2)) &&
-//       ((src_left_x >> sb_size_log2) >=
-//        ((act_left_x >> sb_size_log2) - numLeftActiveSB));
-//   // reference blk must be in the current SB or left n SBs
-//   if (!valid_SB) return 0;
-//
-//   int TL_same_ref = -1;
-//   int BR_same_ref = -1;
-//   // 1: ref and curr blk in the same 128x128, no collocation shift required;
-//   // 0: ref and curr blk NOT in the same 128x128, shift required;
-//   //-1: no need to check, always valid
-//   int src_colo_left_x = src_left_x;
-//   int src_colo_top_y = src_top_y;
-//   int src_colo_right_x = src_right_x;
-//   int src_colo_bottom_y = src_bottom_y;
-//   if (mib_size_log2 == mi_size_wide_log2[BLOCK_64X64] ||
-//       mib_size_log2 == mi_size_wide_log2[BLOCK_128X128]) {
-//     const int sb_off =
-//         (act_left_x >> sb_size_log2) - (src_left_x >> sb_size_log2);
-//     if (sb_off == numLeftSB) {
-//       TL_same_ref = 0;
-//       BR_same_ref =
-//           (src_right_x >> sb_size_log2) == (act_left_x >> sb_size_log2);
-//       src_colo_left_x += sb_off * (1 << sb_size_log2);
-//       src_colo_right_x += sb_off * (1 << sb_size_log2);
-//     } else if (sb_off != 0) {
-//       TL_same_ref = -1;
-//       BR_same_ref =
-//           (src_right_x >> sb_size_log2) == (act_left_x >> sb_size_log2);
-//     } else {
-//       assert(sb_off == 0);
-//       TL_same_ref = 1;
-//       BR_same_ref =
-//           (src_right_x >> sb_size_log2) == (act_left_x >> sb_size_log2);
-//     }
-//   } else if (mib_size_log2 == mi_size_wide_log2[BLOCK_256X256]) {
-//     const int ref_log2 = mi_size_wide_log2[BLOCK_128X128] + MI_SIZE_LOG2;
-//     const int off_128_left =
-//         (act_left_x >> ref_log2) - (src_left_x >> ref_log2);
-//     const int off_128_right =
-//         (act_left_x >> ref_log2) - (src_right_x >> ref_log2);
-//     const int off_128_top = (act_top_y >> ref_log2) - (src_top_y >> ref_log2);
-//     const int off_128_bottom =
-//         (act_top_y >> ref_log2) - (src_bottom_y >> ref_log2);
-//     src_colo_left_x += (1 << ref_log2) * off_128_left;
-//     src_colo_right_x += (1 << ref_log2) * off_128_left;
-//     src_colo_top_y += (1 << ref_log2) * off_128_top;
-//     src_colo_bottom_y += (1 << ref_log2) * off_128_top;
-//     // |R|Q0|Q1|
-//     //------------
-//     // |P|Q2|Q3|
-//     if ((((act_left_x >> ref_log2) & 0x01) == 0) &&
-//         (((act_top_y >> ref_log2) & 0x01) == 0)) {  // Q0
-//       if (off_128_left == 0 && off_128_right == 0 && off_128_top == 0 &&
-//           off_128_bottom == 0) {
-//         // refer to Q0
-//         TL_same_ref = 1;
-//         BR_same_ref = 1;
-//       } else if (off_128_left == 1 && off_128_right == 1 && off_128_top == -1 &&
-//                  off_128_bottom == -1) {  // refer to P
-//         TL_same_ref = 0;
-//         BR_same_ref = 0;
-//       } else {
-//         return 0;
-//       }
-//     } else if ((((act_left_x >> ref_log2) & 0x01) == 0) &&
-//                (((act_top_y >> ref_log2) & 0x01) == 1)) {  // Q2
-//       if (off_128_left == 0 && off_128_right == 0 && off_128_top == 0 &&
-//           off_128_bottom == 0) {
-//         // refer to Q2 itself
-//         TL_same_ref = 1;
-//         BR_same_ref = 1;
-//       } else if (sb_root_partition_info == SB_HORZ_OR_QUAD_PARTITION &&
-//                  off_128_left == -1 && off_128_right == -1 &&
-//                  off_128_top == 1 && off_128_bottom == 1) {  // refer to Q1
-//         TL_same_ref = 0;
-//         BR_same_ref = 0;
-//       } else if (sb_root_partition_info == SB_VERT_PARTITION &&
-//                  off_128_left == 0 && off_128_right == 0 &&
-//                  off_128_top == 1) {  // refer to Q0 due to vertical split of SB
-//         TL_same_ref = 0;
-//         BR_same_ref = (src_bottom_y >> ref_log2) == (act_top_y >> ref_log2);
-//       } else {
-//         return 0;
-//       }
-//     } else if ((((act_left_x >> ref_log2) & 0x01) == 1) &&
-//                (((act_top_y >> ref_log2) & 0x01) == 0)) {  // Q1
-//       if (off_128_left == 0 && off_128_right == 0 && off_128_top == 0 &&
-//           off_128_bottom == 0) {
-//         // refer to Q1 itself
-//         TL_same_ref = 1;
-//         BR_same_ref = 1;
-//       } else if (sb_root_partition_info == SB_HORZ_OR_QUAD_PARTITION &&
-//                  off_128_left == 1 && off_128_top == 0 &&
-//                  off_128_bottom ==
-//                      0) {  // refer to Q0 due to quad/hor split of SB
-//         TL_same_ref = 0;
-//         BR_same_ref = (src_right_x >> ref_log2) == (act_left_x >> ref_log2);
-//       } else if (sb_root_partition_info == SB_VERT_PARTITION &&
-//                  off_128_left == 1 && off_128_right == 1 && off_128_top == -1 &&
-//                  off_128_bottom == -1) {  // refer to Q2 due to ver split of SB
-//         TL_same_ref = 0;
-//         BR_same_ref = 0;
-//       } else {
-//         return 0;
-//       }
-//     } else if ((((act_left_x >> ref_log2) & 0x01) == 1) &&
-//                (((act_top_y >> ref_log2) & 0x01) == 1)) {  // Q3
-//       if (off_128_left == 0 && off_128_right == 0 && off_128_top == 0 &&
-//           off_128_bottom == 0) {
-//         // refer to Q3 itself
-//         TL_same_ref = 1;
-//         BR_same_ref = 1;
-//       } else if (sb_root_partition_info == SB_HORZ_OR_QUAD_PARTITION &&
-//                  off_128_left == 1 && off_128_top == 0 &&
-//                  off_128_bottom ==
-//                      0) {  // refer to Q2 due to quad/hor split of SB
-//         TL_same_ref = 0;
-//         BR_same_ref = (src_right_x >> ref_log2) == (act_left_x >> ref_log2);
-//       } else if (sb_root_partition_info == SB_VERT_PARTITION &&
-//                  off_128_left == 0 && off_128_right == 0 &&
-//                  off_128_top == 1) {  // refer to Q1 due to ver split of SB
-//         TL_same_ref = 0;
-//         BR_same_ref = (src_bottom_y >> ref_log2) == (act_top_y >> ref_log2);
-//       } else {
-//         return 0;
-//       }
-//     }
-//   } else {
-//     assert(0);  // other SB_size not supported
-//   }
-//   const int sb_size = 1 << sb_size_log2;
-//   const int sb_mi_size = sb_size >> MI_SIZE_LOG2;
-//   const int is_chroma_tree = xd->tree_type == CHROMA_PART;
-//   const unsigned char *is_mi_coded_map = xd->is_mi_coded[is_chroma_tree];
-//   const int LT_mi_col_offset =
-//       (src_colo_left_x >> MI_SIZE_LOG2) & (sb_mi_size - 1);
-//   const int LT_mi_row_offset =
-//       (src_colo_top_y >> MI_SIZE_LOG2) & (sb_mi_size - 1);
-//   const int LT_pos =
-//       LT_mi_row_offset * xd->is_mi_coded_stride + LT_mi_col_offset;
-//   if (TL_same_ref == 1) {
-//     if (is_mi_coded_map[LT_pos] == 0) return 0;
-//   } else if (TL_same_ref == 0) {
-//     if (is_mi_coded_map[LT_pos] == 1 || is_mi_coded_map[LT_pos] == 2) return 0;
-//     if (is_two_blk_overlap(src_colo_left_x, src_colo_right_x, src_colo_top_y,
-//                            src_colo_bottom_y, act_left_x, act_right_x,
-//                            act_top_y, act_bottom_y))
-//       return 0;
-//   }
-//   if (BR_same_ref == 1) {
-//     const int BR_mi_col_offset =
-//         (src_right_x >> MI_SIZE_LOG2) & (sb_mi_size - 1);
-//     const int BR_mi_row_offset =
-//         (src_bottom_y >> MI_SIZE_LOG2) & (sb_mi_size - 1);
-//     const int BR_pos =
-//         BR_mi_row_offset * xd->is_mi_coded_stride + BR_mi_col_offset;
-//     if (is_mi_coded_map[BR_pos] == 0) return 0;
-//     assert(src_right_x < act_left_x || src_bottom_y < act_top_y);
-//   }
-//   return 1;
-// }
-//
-// static INLINE int av2_is_dv_valid(const MV dv, const AV2_COMMON *cm,
-//                                   const MACROBLOCKD *xd, int mi_row, int mi_col,
-//                                   BLOCK_SIZE bsize, int mib_size_log2) {
-//   const int bw = block_size_wide[bsize];
-//   const int bh = block_size_high[bsize];
-//   const int SCALE_PX_TO_MV = 8;
-//
-//   int has_col_offset = dv.col & 7;  // sub-pel col
-//   int has_row_offset = dv.row & 7;  // sub-pel row
-//   int left_interp_border = has_col_offset ? IBC_LEFT_INTERP_BORDER : 0;
-//   int right_interp_border = has_col_offset ? IBC_RIGHT_INTERP_BORDER : 0;
-//   int top_interp_border = has_row_offset ? IBC_TOP_INTERP_BORDER : 0;
-//   int bottom_interp_border = has_row_offset ? IBC_BOTTOM_INTERP_BORDER : 0;
-//
-//   const TileInfo *const tile = &xd->tile;
-//   // Is the source top-left inside the current tile?
-//   const int src_top_edge =
-//       (mi_row * MI_SIZE - top_interp_border) * SCALE_PX_TO_MV + dv.row;
-//   const int tile_top_edge = tile->mi_row_start * MI_SIZE * SCALE_PX_TO_MV;
-//   if (src_top_edge < tile_top_edge) return 0;
-//   const int src_left_edge =
-//       (mi_col * MI_SIZE - left_interp_border) * SCALE_PX_TO_MV + dv.col;
-//   const int tile_left_edge = tile->mi_col_start * MI_SIZE * SCALE_PX_TO_MV;
-//   if (src_left_edge < tile_left_edge) return 0;
-//   // Is the bottom right inside the current tile?
-//   const int src_bottom_edge =
-//       (mi_row * MI_SIZE + bh + bottom_interp_border) * SCALE_PX_TO_MV + dv.row -
-//       has_row_offset;
-//   const int tile_bottom_edge = tile->mi_row_end * MI_SIZE * SCALE_PX_TO_MV;
-//   if (src_bottom_edge > tile_bottom_edge) return 0;
-//   const int src_right_edge =
-//       (mi_col * MI_SIZE + bw + right_interp_border) * SCALE_PX_TO_MV + dv.col -
-//       has_col_offset;
-//   const int tile_right_edge = tile->mi_col_end * MI_SIZE * SCALE_PX_TO_MV;
-//   if (src_right_edge > tile_right_edge) return 0;
-//
-//   // Special case for sub 8x8 chroma cases, to prevent referring to chroma
-//   // pixels outside current tile.
-//   if (!cm->seq_params.enable_sdp || !frame_is_intra_only(cm)) {
-//     if (xd->is_chroma_ref && av2_num_planes(cm) > 1) {
-//       const struct macroblockd_plane *const pd = &xd->plane[1];
-//       if (xd->mi && xd->mi[0]) {
-//         const CHROMA_REF_INFO *chroma_ref_info = &xd->mi[0]->chroma_ref_info;
-//         const int src_left_edge_chroma =
-//             (chroma_ref_info->mi_col_chroma_base * MI_SIZE -
-//              left_interp_border) *
-//                 SCALE_PX_TO_MV +
-//             dv.col;
-//         const int src_top_edge_chroma =
-//             (chroma_ref_info->mi_row_chroma_base * MI_SIZE -
-//              top_interp_border) *
-//                 SCALE_PX_TO_MV +
-//             dv.row;
-//         if (src_left_edge_chroma < tile_left_edge) return 0;
-//         if (src_top_edge_chroma < tile_top_edge) return 0;
-//       } else {
-//         if (bw < 8 && pd->subsampling_x)
-//           if (src_left_edge < tile_left_edge + 4 * SCALE_PX_TO_MV) return 0;
-//         if (bh < 8 && pd->subsampling_y)
-//           if (src_top_edge < tile_top_edge + 4 * SCALE_PX_TO_MV) return 0;
-//       }
-//     }
-//   }
-//
-//   if (cm->features.allow_local_intrabc) {
-//     if (bw <= 64 || bh <= 64) {
-//       int valid = 0;
-//       int tmp_row = mi_row;
-//       int tmp_col = mi_col;
-//       int tmp_bh = bh;
-//       int tmp_bw = bw;
-//       if (!cm->seq_params.enable_sdp || !frame_is_intra_only(cm)) {
-//         if (xd->is_chroma_ref && av2_num_planes(cm) > 1) {
-//           if (xd->mi && xd->mi[0]) {
-//             const CHROMA_REF_INFO *chroma_ref_info =
-//                 &xd->mi[0]->chroma_ref_info;
-//             const BLOCK_SIZE bsize_base = chroma_ref_info->bsize_base;
-//             tmp_row = chroma_ref_info->mi_row_chroma_base;
-//             tmp_col = chroma_ref_info->mi_col_chroma_base;
-//             tmp_bh = block_size_high[bsize_base];
-//             tmp_bw = block_size_wide[bsize_base];
-//           }
-//         }
-//       }
-//       valid = av2_is_dv_in_local_range(cm, dv, xd, tmp_row, tmp_col, tmp_bh,
-//                                        tmp_bw, mib_size_log2);
-//       if (valid) return 1;
-//     }
-//   }
-//   if (!frame_is_intra_only(cm)) return 0;
-//
-//   if (!cm->features.allow_global_intrabc) return 0;
-//
-//   // Is the bottom right within an already coded SB? Also consider additional
-//   // constraints to facilitate HW decoder.
-//   const int max_mib_size = 1 << mib_size_log2;
-//   const int active_sb_row = mi_row >> mib_size_log2;
-//   const int active_sb64_col = mi_col >> mi_size_wide_log2[BLOCK_64X64];
-//   const int sb_size = max_mib_size * MI_SIZE;
-//   const int src_sb_row =
-//       ((src_bottom_edge >> 3) - 1) >> (mib_size_log2 + MI_SIZE_LOG2);
-//   const int src_sb64_col = ((src_right_edge >> 3) - 1) >>
-//                            (mi_size_wide_log2[BLOCK_64X64] + MI_SIZE_LOG2);
-//
-//   // Special case for 128x128 superblock with hor/quad split.
-//   const int active_sb64_row =
-//       (mi_row * MI_SIZE) >> (mi_size_high_log2[BLOCK_64X64] + MI_SIZE_LOG2);
-//   const int is_bottom_left =
-//       ((active_sb64_col & 0x01) == 0 && (active_sb64_row & 0x01) == 1);
-//   const int sb_64_residual =
-//       (sb_size == block_size_wide[BLOCK_128X128] && xd->mi && xd->mi[0] &&
-//        xd->mi[0]->sb_root_partition_info == SB_HORZ_OR_QUAD_PARTITION)
-//           ? (-1) * is_bottom_left
-//           : 0;
-//   const int total_sb64_per_row =
-//       (((tile->mi_col_end - tile->mi_col_start - 1) >>
-//         mi_size_high_log2[BLOCK_64X64]) +
-//        1);
-//   const int active_sb64 = active_sb_row * total_sb64_per_row + active_sb64_col;
-//   const int src_sb64 = src_sb_row * total_sb64_per_row + src_sb64_col;
-//   if (src_sb64 >= active_sb64 - INTRABC_DELAY_SB64 - sb_64_residual) return 0;
-//
-//   // Wavefront constraint: use only top left area of frame for reference.
-//   const int gradient = 1 + INTRABC_DELAY_SB64 +
-//                        (sb_size > block_size_wide[BLOCK_64X64]) +
-//                        2 * (sb_size > block_size_wide[BLOCK_128X128]);
-//   const int wf_offset = gradient * (active_sb_row - src_sb_row);
-//   if (src_sb_row > active_sb_row ||
-//       src_sb64_col >=
-//           active_sb64_col - INTRABC_DELAY_SB64 - sb_64_residual + wf_offset)
-//     return 0;
-//   return 1;
-// }
-//
-// static INLINE int is_bv_valid_for_morph(const MV sub_pel_dv,
-//                                         const AV2_COMMON *cm,
-//                                         const MACROBLOCKD *xd, int mi_row,
-//                                         int mi_col, BLOCK_SIZE bsize) {
-//   // Assumes the input sub_pel_dv is a valid bv for global (or local) intraBC
-//   const MV bv_to_tl_template = { sub_pel_dv.row - GET_MV_SUBPEL(BAWP_REF_LINES),
-//                                  sub_pel_dv.col -
-//                                      GET_MV_SUBPEL(BAWP_REF_LINES) };
-//   assert(BAWP_REF_LINES < 4);
-//   if (!av2_is_dv_valid(bv_to_tl_template, cm, xd, mi_row, mi_col, bsize,
-//                        cm->mib_size_log2)) {
-//     return false;
-//   }
-//   return true;
-// }
+#define INTRABC_BUFFER_SIZE_LOG2 6
+#define INTRABC_DELAY_PIXELS 256 //  Delay of 256 pixels
+#define INTRABC_DELAY_SB64 (INTRABC_DELAY_PIXELS / 64)
+
+static INLINE void av2_find_ref_dv(int_mv *ref_dv, const TileInfo *const tile,
+                                   int mib_size, int mi_row) {
+  if (mi_row - mib_size < tile->mi_row_start) {
+    ref_dv->as_fullmv.row = 0;
+    ref_dv->as_fullmv.col = -MI_SIZE * mib_size - INTRABC_DELAY_PIXELS;
+  } else {
+    ref_dv->as_fullmv.row = -MI_SIZE * mib_size;
+    ref_dv->as_fullmv.col = 0;
+  }
+  convert_fullmv_to_mv(ref_dv);
+}
+
+static INLINE int is_two_blk_overlap(int blk1_x_left, int blk1_x_right,
+                                     int blk1_y_top, int blk1_y_bottom,
+                                     int blk2_x_left, int blk2_x_right,
+                                     int blk2_y_top, int blk2_y_bottom) {
+  if (blk2_x_left > blk1_x_right || blk2_x_right < blk1_x_left) return 0;
+  if (blk2_y_top > blk1_y_bottom || blk2_y_bottom < blk1_y_top) return 0;
+  return 1;
+}
+
+static INLINE int av2_is_dv_in_local_range(const AV2_COMMON *cm, const MV dv,
+                                           const MACROBLOCKD *xd, int mi_row,
+                                           int mi_col, int bh, int bw,
+                                           int mib_size_log2) {
+  int sb_root_partition_info = INVALID_INTRABC_SB_PARTITION;
+  if (xd->mi && xd->mi[0]) {
+    sb_root_partition_info = xd->mi[0]->sb_root_partition_info;
+  }
+  assert(((sb_root_partition_info == SB_VERT_PARTITION ||
+           sb_root_partition_info == SB_HORZ_OR_QUAD_PARTITION) &&
+          mib_size_log2 > mi_size_wide_log2[BLOCK_64X64]) ||
+         mib_size_log2 == mi_size_wide_log2[BLOCK_64X64]);
+  int has_col_offset = dv.col & 7;  // sub-pel col
+  int has_row_offset = dv.row & 7;  // sub-pel col
+  int left_interp_border = has_col_offset ? IBC_LEFT_INTERP_BORDER : 0;
+  int right_interp_border = has_col_offset ? IBC_RIGHT_INTERP_BORDER : 0;
+  int top_interp_border = has_row_offset ? IBC_TOP_INTERP_BORDER : 0;
+  int bottom_interp_border = has_row_offset ? IBC_BOTTOM_INTERP_BORDER : 0;
+  const int SCALE_PX_TO_MV = 8;
+  const int src_top_edge = (mi_row * MI_SIZE) * SCALE_PX_TO_MV + dv.row;
+  const int src_left_edge = (mi_col * MI_SIZE) * SCALE_PX_TO_MV + dv.col;
+  const int src_bottom_edge = (mi_row * MI_SIZE + bh) * SCALE_PX_TO_MV + dv.row;
+  const int src_right_edge = (mi_col * MI_SIZE + bw) * SCALE_PX_TO_MV + dv.col;
+
+  const int src_top_y = (src_top_edge >> 3) - top_interp_border;
+  const int src_left_x = (src_left_edge >> 3) - left_interp_border;
+  const int src_bottom_y = (src_bottom_edge >> 3) - 1 + bottom_interp_border;
+  const int src_right_x = (src_right_edge >> 3) - 1 + right_interp_border;
+  const int act_left_x = mi_col * MI_SIZE;  // active(current) coding blk
+  const int act_top_y = mi_row * MI_SIZE;   // active(current) coding blk
+  const int act_right_x = act_left_x + bw - 1;
+  const int act_bottom_y = act_top_y + bh - 1;
+  const int sb_size_log2 = mib_size_log2 + MI_SIZE_LOG2;
+  // reference blk cannot be in bottom-right region of the top-left corner of
+  // current block (uncoded region)
+  if (((dv.col >> 3) + bw + right_interp_border) > 0 &&
+      ((dv.row >> 3) + bh + bottom_interp_border) > 0)
+    return 0;
+  // reference blk must be in the same sb row
+  if ((src_top_y >> sb_size_log2) < (act_top_y >> sb_size_log2)) return 0;
+  if ((src_bottom_y >> sb_size_log2) > (act_top_y >> sb_size_log2)) return 0;
+  // numLeftSB=round_up(num_samples_in_IBC_ref_buffer/num_samples_in_superblock)
+  const int numLeftSB =
+      (INTRABC_BUFFER_NUM * (1 << (2 * INTRABC_BUFFER_SIZE_LOG2)) +
+       (1 << 2 * sb_size_log2) - 1) >>
+      (2 * sb_size_log2);
+  int numLeftActiveSB = numLeftSB;
+  if (sb_size_log2 == (mi_size_wide_log2[BLOCK_64X64] + MI_SIZE_LOG2) &&
+      cm->bru.enabled) {
+    numLeftActiveSB = 1;
+    const int sb_col = mi_col >> mib_size_log2;
+    const int sb_row = mi_row >> mib_size_log2;
+    while (numLeftActiveSB < numLeftSB) {
+      // treat padding region as support
+      if (sb_col - numLeftActiveSB - 1 >= 0) {
+        SB_INFO *sbi =
+            av2_get_sb_info(cm, sb_row << mib_size_log2,
+                            (sb_col - numLeftActiveSB - 1) << mib_size_log2);
+        if (sbi->sb_active_mode == BRU_INACTIVE_SB) {
+          break;
+        }
+      }
+      numLeftActiveSB++;
+    }
+  }
+  const int valid_SB =
+      ((src_right_x >> sb_size_log2) <= (act_left_x >> sb_size_log2)) &&
+      ((src_left_x >> sb_size_log2) >=
+       ((act_left_x >> sb_size_log2) - numLeftActiveSB));
+  // reference blk must be in the current SB or left n SBs
+  if (!valid_SB) return 0;
+
+  int TL_same_ref = -1;
+  int BR_same_ref = -1;
+  // 1: ref and curr blk in the same 128x128, no collocation shift required;
+  // 0: ref and curr blk NOT in the same 128x128, shift required;
+  //-1: no need to check, always valid
+  int src_colo_left_x = src_left_x;
+  int src_colo_top_y = src_top_y;
+  int src_colo_right_x = src_right_x;
+  int src_colo_bottom_y = src_bottom_y;
+  if (mib_size_log2 == mi_size_wide_log2[BLOCK_64X64] ||
+      mib_size_log2 == mi_size_wide_log2[BLOCK_128X128]) {
+    const int sb_off =
+        (act_left_x >> sb_size_log2) - (src_left_x >> sb_size_log2);
+    if (sb_off == numLeftSB) {
+      TL_same_ref = 0;
+      BR_same_ref =
+          (src_right_x >> sb_size_log2) == (act_left_x >> sb_size_log2);
+      src_colo_left_x += sb_off * (1 << sb_size_log2);
+      src_colo_right_x += sb_off * (1 << sb_size_log2);
+    } else if (sb_off != 0) {
+      TL_same_ref = -1;
+      BR_same_ref =
+          (src_right_x >> sb_size_log2) == (act_left_x >> sb_size_log2);
+    } else {
+      assert(sb_off == 0);
+      TL_same_ref = 1;
+      BR_same_ref =
+          (src_right_x >> sb_size_log2) == (act_left_x >> sb_size_log2);
+    }
+  } else if (mib_size_log2 == mi_size_wide_log2[BLOCK_256X256]) {
+    const int ref_log2 = mi_size_wide_log2[BLOCK_128X128] + MI_SIZE_LOG2;
+    const int off_128_left =
+        (act_left_x >> ref_log2) - (src_left_x >> ref_log2);
+    const int off_128_right =
+        (act_left_x >> ref_log2) - (src_right_x >> ref_log2);
+    const int off_128_top = (act_top_y >> ref_log2) - (src_top_y >> ref_log2);
+    const int off_128_bottom =
+        (act_top_y >> ref_log2) - (src_bottom_y >> ref_log2);
+    src_colo_left_x += (1 << ref_log2) * off_128_left;
+    src_colo_right_x += (1 << ref_log2) * off_128_left;
+    src_colo_top_y += (1 << ref_log2) * off_128_top;
+    src_colo_bottom_y += (1 << ref_log2) * off_128_top;
+    // |R|Q0|Q1|
+    //------------
+    // |P|Q2|Q3|
+    if ((((act_left_x >> ref_log2) & 0x01) == 0) &&
+        (((act_top_y >> ref_log2) & 0x01) == 0)) {  // Q0
+      if (off_128_left == 0 && off_128_right == 0 && off_128_top == 0 &&
+          off_128_bottom == 0) {
+        // refer to Q0
+        TL_same_ref = 1;
+        BR_same_ref = 1;
+      } else if (off_128_left == 1 && off_128_right == 1 && off_128_top == -1 &&
+                 off_128_bottom == -1) {  // refer to P
+        TL_same_ref = 0;
+        BR_same_ref = 0;
+      } else {
+        return 0;
+      }
+    } else if ((((act_left_x >> ref_log2) & 0x01) == 0) &&
+               (((act_top_y >> ref_log2) & 0x01) == 1)) {  // Q2
+      if (off_128_left == 0 && off_128_right == 0 && off_128_top == 0 &&
+          off_128_bottom == 0) {
+        // refer to Q2 itself
+        TL_same_ref = 1;
+        BR_same_ref = 1;
+      } else if (sb_root_partition_info == SB_HORZ_OR_QUAD_PARTITION &&
+                 off_128_left == -1 && off_128_right == -1 &&
+                 off_128_top == 1 && off_128_bottom == 1) {  // refer to Q1
+        TL_same_ref = 0;
+        BR_same_ref = 0;
+      } else if (sb_root_partition_info == SB_VERT_PARTITION &&
+                 off_128_left == 0 && off_128_right == 0 &&
+                 off_128_top == 1) {  // refer to Q0 due to vertical split of SB
+        TL_same_ref = 0;
+        BR_same_ref = (src_bottom_y >> ref_log2) == (act_top_y >> ref_log2);
+      } else {
+        return 0;
+      }
+    } else if ((((act_left_x >> ref_log2) & 0x01) == 1) &&
+               (((act_top_y >> ref_log2) & 0x01) == 0)) {  // Q1
+      if (off_128_left == 0 && off_128_right == 0 && off_128_top == 0 &&
+          off_128_bottom == 0) {
+        // refer to Q1 itself
+        TL_same_ref = 1;
+        BR_same_ref = 1;
+      } else if (sb_root_partition_info == SB_HORZ_OR_QUAD_PARTITION &&
+                 off_128_left == 1 && off_128_top == 0 &&
+                 off_128_bottom ==
+                     0) {  // refer to Q0 due to quad/hor split of SB
+        TL_same_ref = 0;
+        BR_same_ref = (src_right_x >> ref_log2) == (act_left_x >> ref_log2);
+      } else if (sb_root_partition_info == SB_VERT_PARTITION &&
+                 off_128_left == 1 && off_128_right == 1 && off_128_top == -1 &&
+                 off_128_bottom == -1) {  // refer to Q2 due to ver split of SB
+        TL_same_ref = 0;
+        BR_same_ref = 0;
+      } else {
+        return 0;
+      }
+    } else if ((((act_left_x >> ref_log2) & 0x01) == 1) &&
+               (((act_top_y >> ref_log2) & 0x01) == 1)) {  // Q3
+      if (off_128_left == 0 && off_128_right == 0 && off_128_top == 0 &&
+          off_128_bottom == 0) {
+        // refer to Q3 itself
+        TL_same_ref = 1;
+        BR_same_ref = 1;
+      } else if (sb_root_partition_info == SB_HORZ_OR_QUAD_PARTITION &&
+                 off_128_left == 1 && off_128_top == 0 &&
+                 off_128_bottom ==
+                     0) {  // refer to Q2 due to quad/hor split of SB
+        TL_same_ref = 0;
+        BR_same_ref = (src_right_x >> ref_log2) == (act_left_x >> ref_log2);
+      } else if (sb_root_partition_info == SB_VERT_PARTITION &&
+                 off_128_left == 0 && off_128_right == 0 &&
+                 off_128_top == 1) {  // refer to Q1 due to ver split of SB
+        TL_same_ref = 0;
+        BR_same_ref = (src_bottom_y >> ref_log2) == (act_top_y >> ref_log2);
+      } else {
+        return 0;
+      }
+    }
+  } else {
+    assert(0);  // other SB_size not supported
+  }
+  const int sb_size = 1 << sb_size_log2;
+  const int sb_mi_size = sb_size >> MI_SIZE_LOG2;
+  const int is_chroma_tree = xd->tree_type == CHROMA_PART;
+  const unsigned char *is_mi_coded_map = xd->is_mi_coded[is_chroma_tree];
+  const int LT_mi_col_offset =
+      (src_colo_left_x >> MI_SIZE_LOG2) & (sb_mi_size - 1);
+  const int LT_mi_row_offset =
+      (src_colo_top_y >> MI_SIZE_LOG2) & (sb_mi_size - 1);
+  const int LT_pos =
+      LT_mi_row_offset * xd->is_mi_coded_stride + LT_mi_col_offset;
+  if (TL_same_ref == 1) {
+    if (is_mi_coded_map[LT_pos] == 0) return 0;
+  } else if (TL_same_ref == 0) {
+    if (is_mi_coded_map[LT_pos] == 1 || is_mi_coded_map[LT_pos] == 2) return 0;
+    if (is_two_blk_overlap(src_colo_left_x, src_colo_right_x, src_colo_top_y,
+                           src_colo_bottom_y, act_left_x, act_right_x,
+                           act_top_y, act_bottom_y))
+      return 0;
+  }
+  if (BR_same_ref == 1) {
+    const int BR_mi_col_offset =
+        (src_right_x >> MI_SIZE_LOG2) & (sb_mi_size - 1);
+    const int BR_mi_row_offset =
+        (src_bottom_y >> MI_SIZE_LOG2) & (sb_mi_size - 1);
+    const int BR_pos =
+        BR_mi_row_offset * xd->is_mi_coded_stride + BR_mi_col_offset;
+    if (is_mi_coded_map[BR_pos] == 0) return 0;
+    assert(src_right_x < act_left_x || src_bottom_y < act_top_y);
+  }
+  return 1;
+}
+
+static INLINE int av2_is_dv_valid(const MV dv, const AV2_COMMON *cm,
+                                  const MACROBLOCKD *xd, int mi_row, int mi_col,
+                                  BLOCK_SIZE bsize, int mib_size_log2) {
+  const int bw = block_size_wide[bsize];
+  const int bh = block_size_high[bsize];
+  const int SCALE_PX_TO_MV = 8;
+
+  int has_col_offset = dv.col & 7;  // sub-pel col
+  int has_row_offset = dv.row & 7;  // sub-pel row
+  int left_interp_border = has_col_offset ? IBC_LEFT_INTERP_BORDER : 0;
+  int right_interp_border = has_col_offset ? IBC_RIGHT_INTERP_BORDER : 0;
+  int top_interp_border = has_row_offset ? IBC_TOP_INTERP_BORDER : 0;
+  int bottom_interp_border = has_row_offset ? IBC_BOTTOM_INTERP_BORDER : 0;
+
+  const TileInfo *const tile = &xd->tile;
+  // Is the source top-left inside the current tile?
+  const int src_top_edge =
+      (mi_row * MI_SIZE - top_interp_border) * SCALE_PX_TO_MV + dv.row;
+  const int tile_top_edge = tile->mi_row_start * MI_SIZE * SCALE_PX_TO_MV;
+  if (src_top_edge < tile_top_edge) return 0;
+  const int src_left_edge =
+      (mi_col * MI_SIZE - left_interp_border) * SCALE_PX_TO_MV + dv.col;
+  const int tile_left_edge = tile->mi_col_start * MI_SIZE * SCALE_PX_TO_MV;
+  if (src_left_edge < tile_left_edge) return 0;
+  // Is the bottom right inside the current tile?
+  const int src_bottom_edge =
+      (mi_row * MI_SIZE + bh + bottom_interp_border) * SCALE_PX_TO_MV + dv.row -
+      has_row_offset;
+  const int tile_bottom_edge = tile->mi_row_end * MI_SIZE * SCALE_PX_TO_MV;
+  if (src_bottom_edge > tile_bottom_edge) return 0;
+  const int src_right_edge =
+      (mi_col * MI_SIZE + bw + right_interp_border) * SCALE_PX_TO_MV + dv.col -
+      has_col_offset;
+  const int tile_right_edge = tile->mi_col_end * MI_SIZE * SCALE_PX_TO_MV;
+  if (src_right_edge > tile_right_edge) return 0;
+
+  // Special case for sub 8x8 chroma cases, to prevent referring to chroma
+  // pixels outside current tile.
+  if (!cm->seq_params.enable_sdp || !frame_is_intra_only(cm)) {
+    if (xd->is_chroma_ref && av2_num_planes(cm) > 1) {
+      const struct macroblockd_plane *const pd = &xd->plane[1];
+      if (xd->mi && xd->mi[0]) {
+        const CHROMA_REF_INFO *chroma_ref_info = &xd->mi[0]->chroma_ref_info;
+        const int src_left_edge_chroma =
+            (chroma_ref_info->mi_col_chroma_base * MI_SIZE -
+             left_interp_border) *
+                SCALE_PX_TO_MV +
+            dv.col;
+        const int src_top_edge_chroma =
+            (chroma_ref_info->mi_row_chroma_base * MI_SIZE -
+             top_interp_border) *
+                SCALE_PX_TO_MV +
+            dv.row;
+        if (src_left_edge_chroma < tile_left_edge) return 0;
+        if (src_top_edge_chroma < tile_top_edge) return 0;
+      } else {
+        if (bw < 8 && pd->subsampling_x)
+          if (src_left_edge < tile_left_edge + 4 * SCALE_PX_TO_MV) return 0;
+        if (bh < 8 && pd->subsampling_y)
+          if (src_top_edge < tile_top_edge + 4 * SCALE_PX_TO_MV) return 0;
+      }
+    }
+  }
+
+  if (cm->features.allow_local_intrabc) {
+    if (bw <= 64 || bh <= 64) {
+      int valid = 0;
+      int tmp_row = mi_row;
+      int tmp_col = mi_col;
+      int tmp_bh = bh;
+      int tmp_bw = bw;
+      if (!cm->seq_params.enable_sdp || !frame_is_intra_only(cm)) {
+        if (xd->is_chroma_ref && av2_num_planes(cm) > 1) {
+          if (xd->mi && xd->mi[0]) {
+            const CHROMA_REF_INFO *chroma_ref_info =
+                &xd->mi[0]->chroma_ref_info;
+            const BLOCK_SIZE bsize_base = chroma_ref_info->bsize_base;
+            tmp_row = chroma_ref_info->mi_row_chroma_base;
+            tmp_col = chroma_ref_info->mi_col_chroma_base;
+            tmp_bh = block_size_high[bsize_base];
+            tmp_bw = block_size_wide[bsize_base];
+          }
+        }
+      }
+      valid = av2_is_dv_in_local_range(cm, dv, xd, tmp_row, tmp_col, tmp_bh,
+                                       tmp_bw, mib_size_log2);
+      if (valid) return 1;
+    }
+  }
+  if (!frame_is_intra_only(cm)) return 0;
+
+  if (!cm->features.allow_global_intrabc) return 0;
+
+  // Is the bottom right within an already coded SB? Also consider additional
+  // constraints to facilitate HW decoder.
+  const int max_mib_size = 1 << mib_size_log2;
+  const int active_sb_row = mi_row >> mib_size_log2;
+  const int active_sb64_col = mi_col >> mi_size_wide_log2[BLOCK_64X64];
+  const int sb_size = max_mib_size * MI_SIZE;
+  const int src_sb_row =
+      ((src_bottom_edge >> 3) - 1) >> (mib_size_log2 + MI_SIZE_LOG2);
+  const int src_sb64_col = ((src_right_edge >> 3) - 1) >>
+                           (mi_size_wide_log2[BLOCK_64X64] + MI_SIZE_LOG2);
+
+  // Special case for 128x128 superblock with hor/quad split.
+  const int active_sb64_row =
+      (mi_row * MI_SIZE) >> (mi_size_high_log2[BLOCK_64X64] + MI_SIZE_LOG2);
+  const int is_bottom_left =
+      ((active_sb64_col & 0x01) == 0 && (active_sb64_row & 0x01) == 1);
+  const int sb_64_residual =
+      (sb_size == block_size_wide[BLOCK_128X128] && xd->mi && xd->mi[0] &&
+       xd->mi[0]->sb_root_partition_info == SB_HORZ_OR_QUAD_PARTITION)
+          ? (-1) * is_bottom_left
+          : 0;
+  const int total_sb64_per_row =
+      (((tile->mi_col_end - tile->mi_col_start - 1) >>
+        mi_size_high_log2[BLOCK_64X64]) +
+       1);
+  const int active_sb64 = active_sb_row * total_sb64_per_row + active_sb64_col;
+  const int src_sb64 = src_sb_row * total_sb64_per_row + src_sb64_col;
+  if (src_sb64 >= active_sb64 - INTRABC_DELAY_SB64 - sb_64_residual) return 0;
+
+  // Wavefront constraint: use only top left area of frame for reference.
+  const int gradient = 1 + INTRABC_DELAY_SB64 +
+                       (sb_size > block_size_wide[BLOCK_64X64]) +
+                       2 * (sb_size > block_size_wide[BLOCK_128X128]);
+  const int wf_offset = gradient * (active_sb_row - src_sb_row);
+  if (src_sb_row > active_sb_row ||
+      src_sb64_col >=
+          active_sb64_col - INTRABC_DELAY_SB64 - sb_64_residual + wf_offset)
+    return 0;
+  return 1;
+}
+
+static INLINE int is_bv_valid_for_morph(const MV sub_pel_dv,
+                                        const AV2_COMMON *cm,
+                                        const MACROBLOCKD *xd, int mi_row,
+                                        int mi_col, BLOCK_SIZE bsize) {
+  // Assumes the input sub_pel_dv is a valid bv for global (or local) intraBC
+  const MV bv_to_tl_template = { sub_pel_dv.row - GET_MV_SUBPEL(BAWP_REF_LINES),
+                                 sub_pel_dv.col -
+                                     GET_MV_SUBPEL(BAWP_REF_LINES) };
+  assert(BAWP_REF_LINES < 4);
+  if (!av2_is_dv_valid(bv_to_tl_template, cm, xd, mi_row, mi_col, bsize,
+                       cm->mib_size_log2)) {
+    return false;
+  }
+  return true;
+}
 //
 // assign subblock mv from warp into submi
 void assign_warpmv(const AV2_COMMON *cm, SUBMB_INFO **submi, BLOCK_SIZE bsize,
