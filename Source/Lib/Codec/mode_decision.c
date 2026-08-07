@@ -1685,6 +1685,7 @@ static void av2_inject_global_candidates(PictureControlSet* pcs, ModeDecisionCon
                                          const bool allow_bipred) {
     uint32_t               cand_idx   = *cand_total_cnt;
     ModeDecisionCandidate* cand_array = ctx->fast_cand_array;
+    const AV2_COMMON* const cm = pcs->ppcs->av2_cm;
 
     for (uint32_t ref_it = 0; ref_it < ctx->tot_ref_frame_types; ++ref_it) {
         MvReferenceFrame ref_pair = ctx->ref_frame_type_arr[ref_it];
@@ -1703,40 +1704,6 @@ static void av2_inject_global_candidates(PictureControlSet* pcs, ModeDecisionCon
             const uint8_t to_inject_ref_type2 = svt2_get_ref_frame_type(list_idx, ref_idx);
             const int_mv  gmv                 = ctx->global_mvs[to_inject_ref_type2];
 
-            // AVM skip_repeated_mv (rdopt.c:820-876): drop a GLOBALMV that only duplicates NEARMV.
-            // AVM guards this with modelled_rd[compare_mode] == INT64_MAX, i.e. never skip when the
-            // compare mode has not been evaluated. SVT's analogue is whether NEARMV was injected for
-            // this reference at all: av2_inject_near_candidates filters on NRST_NEAR_GROUP, which is
-            // pruned more aggressively than GLOBAL_GROUP from dist_based_ref_pruning level 4 up, so
-            // GLOBALMV can reach references NEARMV never did.
-            const MACROBLOCKD* const  cmp_xd     = &ctx->av2x->e_mbd;
-            const MB_MODE_INFO* const cmp_mbmi   = cmp_xd->mi[0];
-            const int                 ref_mv_cnt = cmp_xd->ref_mv_count[to_inject_ref_type2];
-            const bool                nearmv_injected =
-                svt_aom_is_valid_unipred_ref(ctx, MIN(TOT_INTER_GROUP - 1, NRST_NEAR_GROUP), list_idx, ref_idx);
-            if (nearmv_injected && ref_mv_cnt <= 1) {
-                PREDICTION_MODE compare_mode = MB_MODE_COUNT;
-                if (ref_mv_cnt == 0 && pcs->ppcs->av2_cm->global_motion[to_inject_ref_type2].wmtype <= TRANSLATION) {
-                    compare_mode = NEARMV;
-                }
-                if (ref_mv_cnt == 1) {
-                    compare_mode = NEARMV;
-                }
-                if (compare_mode != MB_MODE_COUNT) {
-                    const MV_REFERENCE_FRAME cmp_rf[2]  = {to_inject_ref_type2, NONE_FRAME};
-                    const int16_t            cmp_ctx    = av2_mode_context_analyzer(ctx->mode_context, cmp_rf);
-                    const ModeCosts* const   cmp_costs  = &ctx->md_rate_est_ctx->mode_costs;
-                    const int                cmp_cost   = cost_prediction_mode(
-                        cmp_costs, compare_mode, pcs->ppcs->av2_cm, cmp_mbmi, cmp_xd, cmp_ctx);
-                    const int                this_cost = cost_prediction_mode(
-                        cmp_costs, GLOBALMV, pcs->ppcs->av2_cm, cmp_mbmi, cmp_xd, cmp_ctx);
-                    // Only skip if the mode cost is larger than compare mode cost
-                    if (this_cost > cmp_cost) {
-                        continue;
-                    }
-                }
-            }
-
             Mv to_inj_mv;
             to_inj_mv.x = gmv.as_mv.col;
             to_inj_mv.y = gmv.as_mv.row;
@@ -1754,8 +1721,8 @@ static void av2_inject_global_candidates(PictureControlSet* pcs, ModeDecisionCon
             cand->block_mi.num_proj_ref       = ctx->wm_sample_info[frame_type].num;
             // svt_aom_product_full_mode_decision copies wm_params_l0/l1 for every winning GLOBALMV
             // block; fast_cand_array is not zero-initialised, so seed them rather than read garbage.
-            cand->wm_params_l0 = default_warp_params;
-            cand->wm_params_l1 = default_warp_params;
+            cand->wm_params_l0 = cm->global_motion[to_inject_ref_type2];
+            cand->wm_params_l1 = cm->global_motion[to_inject_ref_type2];
             INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
 
             cand->mbmi                 = cand_array[0].mbmi;
@@ -1766,6 +1733,8 @@ static void av2_inject_global_candidates(PictureControlSet* pcs, ModeDecisionCon
             cand->mbmi.ref_frame[1]    = NONE_FRAME;
             // GLOBALMV carries no DRL index (get_drl_refmv_count returns 1 for it).
             cand->mbmi.ref_mv_idx[0] = 0;
+            cand->mbmi.wm_params[0] = cm->global_motion[to_inject_ref_type2];
+            cand->mbmi.wm_params[1] = cm->global_motion[to_inject_ref_type2];
 
             cand->mbmi.max_mv_precision = pcs->ppcs->av2_cm->features.fr_mv_precision;
             cand->mbmi.pb_mv_precision  = pcs->ppcs->av2_cm->features.fr_mv_precision;
@@ -1815,8 +1784,8 @@ static void av2_inject_global_candidates(PictureControlSet* pcs, ModeDecisionCon
             cand->block_mi.mv[1].as_int       = to_inj_mv1.as_int;
             cand->block_mi.ref_frame[0]       = rf[0];
             cand->block_mi.ref_frame[1]       = rf[1];
-            cand->wm_params_l0                = default_warp_params;
-            cand->wm_params_l1                = default_warp_params;
+            cand->wm_params_l0                = cm->global_motion[to_inject_ref0];
+            cand->wm_params_l1                = cm->global_motion[to_inject_ref1];
             determine_compound_mode(pcs, ctx, cand, MD_COMP_AVG);
             INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
 
@@ -1828,6 +1797,8 @@ static void av2_inject_global_candidates(PictureControlSet* pcs, ModeDecisionCon
             cand->mbmi.ref_frame[1]  = to_inject_ref1;
             cand->mbmi.ref_mv_idx[0] = 0;
             cand->mbmi.ref_mv_idx[1] = 0;
+            cand->mbmi.wm_params[0] = cm->global_motion[to_inject_ref0];
+            cand->mbmi.wm_params[1] = cm->global_motion[to_inject_ref1];
 
             cand->mbmi.max_mv_precision = pcs->ppcs->av2_cm->features.fr_mv_precision;
             cand->mbmi.pb_mv_precision  = pcs->ppcs->av2_cm->features.fr_mv_precision;

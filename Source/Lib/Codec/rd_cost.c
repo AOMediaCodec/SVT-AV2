@@ -567,7 +567,7 @@ static int get_ref_frame_rate(ModeDecisionContext* ctx, AV2_COMMON* cm, MACROBLO
     return rate;
 }
 
-int cost_prediction_mode(const ModeCosts* const mode_costs, PREDICTION_MODE mode, const AV2_COMMON* cm,
+static int cost_prediction_mode(const ModeCosts* const mode_costs, PREDICTION_MODE mode, const AV2_COMMON* cm,
                                 const MB_MODE_INFO* const mbmi, const MACROBLOCKD* xd, int16_t mode_context) {
     if (mbmi->skip_mode /*TODO: Add SEG_LVL_SKIP check*/) {
         return 0;
