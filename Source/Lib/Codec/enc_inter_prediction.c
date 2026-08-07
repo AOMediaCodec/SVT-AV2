@@ -1475,7 +1475,7 @@ SvtErrorType svt_aom_inter_prediction(SequenceControlSet* scs, PictureControlSet
             PictureBufferDesc*  ref_pic   = ref_itr ? ref_pic_1 : ref_pic_0;
             SV1_WarpedMotionParams* wm_params = ref_itr ? wm_params_1 : wm_params_0;
             bool                is_wm     = block_mi->motion_mode == SV1_WARPED_CAUSAL ||
-                SV1_is_global_mv_block(block_mi->mode, bsize, wm_params ? wm_params->wmtype : SV1_TRANSLATION);
+                SV1_is_global_mv_block(block_mi->mode, bsize, wm_params ? wm_params->wmtype : TRANSLATION);
             // for 4xN blocks, useWarp will be set to 0 (see section 7.11.3.1 of the AV1 spec)
             assert(IMPLIES(is_wm, bwidth >= 8 && bheight >= 8));
             if (ref_itr /*&& is_compound*/) {
@@ -1582,7 +1582,7 @@ SvtErrorType svt_aom_inter_prediction(SequenceControlSet* scs, PictureControlSet
                 // so use translation prediction for chroma
                 bool is_wm = (block_mi->motion_mode == SV1_WARPED_CAUSAL ||
                               SV1_is_global_mv_block(
-                                  block_mi->mode, bsize_uv, wm_params ? wm_params->wmtype : SV1_TRANSLATION)) &&
+                                  block_mi->mode, bsize_uv, wm_params ? wm_params->wmtype : TRANSLATION)) &&
                     bwidth_uv >= 8 && bheight_uv >= 8;
                 if (ref_itr /*&& is_compound*/) {
                     conv_params_cb.do_average            = 1;

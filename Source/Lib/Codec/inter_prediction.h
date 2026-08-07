@@ -403,8 +403,8 @@ static INLINE bool SV1_is_motion_variation_allowed_bsize(const BlockSize bsize) 
 }
 
 static INLINE int SV1_is_global_mv_block(const PredictionMode mode, const BlockSize bsize,
-                                         SV1_TransformationType type) {
-    return (mode == SV1_GLOBALMV || mode == SV1_GLOBAL_GLOBALMV) && type > SV1_TRANSLATION &&
+                                         TransformationType type) {
+    return (mode == SV1_GLOBALMV || mode == SV1_GLOBAL_GLOBALMV) && type > TRANSLATION &&
         SV1_is_motion_variation_allowed_bsize(bsize);
 }
 

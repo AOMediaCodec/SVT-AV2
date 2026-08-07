@@ -59,6 +59,6 @@ typedef struct {
     int minpts;
 } RansacModelInfo;
 
-bool svt_aom_ransac(const Correspondence* matched_points, int npoints, SV1_TransformationType type,
+bool svt_aom_ransac(const Correspondence* matched_points, int npoints, TransformationType type,
                     MotionModel* motion_models, int num_desired_motions, bool* mem_alloc_failed);
 #endif // AOM_AV1_ENCODER_RANSAC_H_

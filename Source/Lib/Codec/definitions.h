@@ -1131,14 +1131,6 @@ typedef struct LoopFilterInfoN {
 #define GM_TRANS_MIN -GM_TRANS_MAX
 #define GM_ALPHA_MIN -GM_ALPHA_MAX
 
-enum {
-    SV1_IDENTITY    = 0, // identity transformation, 0-parameter
-    SV1_TRANSLATION = 1, // translational motion 2-parameter
-    SV1_ROTZOOM     = 2, // simplified affine with rotation + zoom only, 4-parameter
-    SV1_AFFINE      = 3, // affine, 6-parameter
-    SV1_TRANS_TYPES,
-} UENUM1BYTE(SV1_TransformationType);
-
 #define MAX_PARAMDIM 6
 
 // The order of values in the wmmat matrix below is best described
@@ -1149,7 +1141,7 @@ enum {
 typedef struct {
     int32_t                wmmat[8];
     int16_t                alpha, beta, gamma, delta;
-    SV1_TransformationType wmtype;
+    TransformationType wmtype;
     int8_t                 invalid;
 } SV1_WarpedMotionParams;
 
@@ -1168,7 +1160,7 @@ typedef struct ScaleFactors {
 static const SV1_WarpedMotionParams SV1_default_warp_params = {
     {0, 0, (1 << WARPEDMODEL_PREC_BITS), 0, 0, (1 << WARPEDMODEL_PREC_BITS)},
     0, 0, 0, 0,
-    SV1_IDENTITY,
+    IDENTITY,
     0,
 };
 

@@ -413,21 +413,21 @@ finish_ransac:
     return ret_val;
 }
 
-static const RansacModelInfo ransac_model_info[SV1_TRANS_TYPES] = {
-    // SV1_IDENTITY
+static const RansacModelInfo ransac_model_info[TRANS_TYPES] = {
+    // IDENTITY
     {NULL, NULL, 0},
-    // SV1_TRANSLATION
+    // TRANSLATION
     {find_translation, score_translation, 1},
-    // SV1_ROTZOOM
+    // ROTZOOM
     {find_rotzoom, score_affine, 2},
-    // SV1_AFFINE
+    // AFFINE
     {find_affine, score_affine, 3},
 };
 
 // Returns true on success, false on error
-bool svt_aom_ransac(const Correspondence* matched_points, int npoints, SV1_TransformationType type,
+bool svt_aom_ransac(const Correspondence* matched_points, int npoints, TransformationType type,
                     MotionModel* motion_models, int num_desired_motions, bool* mem_alloc_failed) {
-    assert(type > SV1_IDENTITY && type < SV1_TRANS_TYPES);
+    assert(type > IDENTITY && type < TRANS_TYPES);
 
     return ransac_internal(
         matched_points, npoints, motion_models, num_desired_motions, &ransac_model_info[type], mem_alloc_failed);
