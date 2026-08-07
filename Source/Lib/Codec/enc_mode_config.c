@@ -1059,6 +1059,7 @@ static void svt_aom_set_wn_filter_ctrls(PictureParentControlSet* ppcs, uint8_t w
         ctrls->avm_search_chroma  = 1;
         ctrls->avm_refine_iters   = 0;
         ctrls->avm_forced_ru_size = 128;
+        break;
     case 4:
         ctrls->enabled            = 1;
         ctrls->avm_search_chroma  = 1;
