@@ -30,7 +30,7 @@ SvtErrorType svt_aom_simple_luma_unipred(SequenceControlSet* scs, ScaleFactors s
                                          PictureBufferDesc* prediction_ptr, uint16_t dst_origin_x,
                                          uint16_t dst_origin_y, uint8_t bit_depth, uint8_t subsampling_shift);
 SvtErrorType svt_aom_inter_prediction(SequenceControlSet* scs, PictureControlSet* pcs, BlockModeInfo* block_mi,
-                                      SV1_WarpedMotionParams* wm_params_0, SV1_WarpedMotionParams* wm_params_1,
+                                      WarpedMotionParams* wm_params_0, WarpedMotionParams* wm_params_1,
                                       BlkStruct* blk_ptr, const BlockSize bsize, const Part shape,
                                       bool use_precomputed_ii, struct ModeDecisionContext* ctx,
                                       NeighborArrayUnit* recon_neigh_y, NeighborArrayUnit* recon_neigh_cb,
@@ -58,7 +58,7 @@ void svt_aom_enc_make_inter_predictor(SequenceControlSet* scs, uint8_t* src_ptr,
                                       uint8_t blk_height, BlockSize bsize, MacroBlockD* av1xd, int32_t src_stride,
                                       int32_t dst_stride, uint8_t plane, const uint32_t ss_y, const uint32_t ss_x,
                                       uint8_t bit_depth, uint8_t use_intrabc, uint8_t is_masked_compound,
-                                      uint8_t is16bit, bool is_wm, SV1_WarpedMotionParams* wm_params);
+                                      uint8_t is16bit, bool is_wm, WarpedMotionParams* wm_params);
 
 PictureBufferDesc* svt_aom_get_ref_pic_buffer(PictureControlSet* pcs, MvReferenceFrame rf);
 void               svt_aom_get_recon_pic(PictureControlSet* pcs, PictureBufferDesc** recon_ptr, bool is_highbd);

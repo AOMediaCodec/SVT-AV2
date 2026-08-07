@@ -17,7 +17,7 @@
 #include "avm_compat/av2/common/mv2.h"
 #include "avm_compat/avm_dsp/binary_codes_writer.h"
 
-int svt_aom_gm_get_params_cost(const SV1_WarpedMotionParams* gm, const SV1_WarpedMotionParams* ref_gm,
+int svt_aom_gm_get_params_cost(const WarpedMotionParams* gm, const WarpedMotionParams* ref_gm,
                                MvSubpelPrecision precision) {
     const int precision_loss = get_gm_precision_loss(precision);
     (void)precision_loss;

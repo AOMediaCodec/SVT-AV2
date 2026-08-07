@@ -33,7 +33,7 @@ static void compute_global_motion(PictureParentControlSet* pcs, int* frm_corners
                                   PictureBufferDesc* input_pic, //src frame for refinement
                                   PictureBufferDesc* ref_pic, //ref frame for refinement
                                   uint8_t            sf, //downsacle factor between det and refinement
-                                  uint8_t chess_refn, SV1_WarpedMotionParams* best_wm, MvSubpelPrecision precision,
+                                  uint8_t chess_refn, WarpedMotionParams* best_wm, MvSubpelPrecision precision,
                                   uint8_t list_idx, uint8_t ref_idx);
 
 //gm pre-processing pass, is an analysis pass done at the same time TF to detect any GM activity in
@@ -43,7 +43,7 @@ MV_REFERENCE_FRAME svt2_get_ref_frame_type(uint8_t list, uint8_t ref_idx);
 void svt_aom_gm_pre_processor(PictureParentControlSet* pcs, PictureParentControlSet** pcs_list) {
     uint8_t            detect_refn_scale_factor;
     PictureBufferDesc *input_detection, *ref_detection, *input_refinement, *ref_refinement;
-    SV1_WarpedMotionParams wm_tmp[MAX_NUM_OF_REF_PIC_LIST];
+    WarpedMotionParams wm_tmp[MAX_NUM_OF_REF_PIC_LIST];
 
     //fill gm controls to be used locally for the preprocessor gm pass.
     //final gm controls will be set later for the final gm detection pass.
@@ -302,7 +302,7 @@ void svt_aom_global_motion_estimation(PictureParentControlSet* pcs, PictureBuffe
             if (ref_frame >= INTER_REFS_PER_FRAME) {
                 continue;
             }
-            SV1_WarpedMotionParams model = pcs->global_motion_estimation[list_index][ref_pic_index];
+            WarpedMotionParams model = pcs->global_motion_estimation[list_index][ref_pic_index];
             const uint8_t          sf    = pcs->gm_downsample_level == GM_DOWN ? 2
                          : pcs->gm_downsample_level == GM_DOWN16               ? 4
                                                                                : 1;
@@ -320,7 +320,7 @@ void svt_aom_global_motion_estimation(PictureParentControlSet* pcs, PictureBuffe
     }
 }
 
-void svt_aom_upscale_wm_params(SV1_WarpedMotionParams* wm_params, uint8_t scale_factor) {
+void svt_aom_upscale_wm_params(WarpedMotionParams* wm_params, uint8_t scale_factor) {
     // Upscale the translation parameters by 2 or 4,
     // because the search is done on a down-sampled
     // version of the source picture
@@ -341,10 +341,10 @@ static void compute_global_motion(PictureParentControlSet* pcs, int* frm_corners
                                   PictureBufferDesc* input_pic, //src frame for refinement
                                   PictureBufferDesc* ref_pic, //ref frame for refinement
                                   uint8_t            sf, //downsacle factor between det and refinement
-                                  uint8_t chess_refn, SV1_WarpedMotionParams* best_wm, MvSubpelPrecision precision,
+                                  uint8_t chess_refn, WarpedMotionParams* best_wm, MvSubpelPrecision precision,
                                   uint8_t list_idx, uint8_t ref_idx) {
-    SV1_WarpedMotionParams        global_motion = SV1_default_warp_params;
-    const SV1_WarpedMotionParams* ref_params    = &SV1_default_warp_params;
+    WarpedMotionParams        global_motion = default_warp_params;
+    const WarpedMotionParams* ref_params    = &default_warp_params;
     unsigned char*            frm_buffer    = input_pic->y_buffer;
     unsigned char*            ref_buffer    = ref_pic->y_buffer;
 
@@ -404,7 +404,7 @@ static void compute_global_motion(PictureParentControlSet* pcs, int* frm_corners
             if (params_by_motion[i].num_inliers == 0) {
                 continue;
             }
-            SV1_WarpedMotionParams tmp_wm_params;
+            WarpedMotionParams tmp_wm_params;
             svt_av2_convert_model_to_params(params_by_motion[i].params, &tmp_wm_params);
 
             //upscale the param before doing refinement
@@ -433,13 +433,13 @@ static void compute_global_motion(PictureParentControlSet* pcs, int* frm_corners
                     // Save the wm_params modified by
                     // svt_av2_refine_integerized_param() rather than motion index to
                     // avoid rerunning refine() below.
-                    svt_memcpy(&global_motion, &tmp_wm_params, sizeof(SV1_WarpedMotionParams));
+                    svt_memcpy(&global_motion, &tmp_wm_params, sizeof(WarpedMotionParams));
                 }
             }
         }
 
         if (!svt_get_shear_params(&global_motion) || global_motion.wmtype != model) {
-            global_motion = SV1_default_warp_params;
+            global_motion = default_warp_params;
         }
 
         if (global_motion.wmtype == IDENTITY) {
@@ -452,7 +452,7 @@ static void compute_global_motion(PictureParentControlSet* pcs, int* frm_corners
                 (double)best_warp_error / ref_sad_error,
                 svt_aom_gm_get_params_cost(&global_motion, ref_params, precision),
                 GM_ERRORADV_TR_0)) {
-            global_motion = SV1_default_warp_params;
+            global_motion = default_warp_params;
         }
         if (global_motion.wmtype != IDENTITY) {
             break;
