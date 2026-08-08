@@ -557,7 +557,12 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
                    : svt_aom_get_enable_restoration_default(init_data_ptr->enc_mode,
                                                             init_data_ptr->static_config.enable_restoration_filtering,
                                                             init_data_ptr->input_resolution);
-    if (enable_restoration) {
+    // GDF has its own seq-level flag and can run even when LR itself is off (see rest_process.c), but
+    // it reads the same stripe-boundary buffers LR's save step populates - allocate them whenever
+    // either tool needs them, not just when LR does.
+    const bool enable_gdf = svt_aom_get_enable_gdf_default(init_data_ptr->enc_mode,
+                                                            (int8_t)init_data_ptr->static_config.enable_gdf);
+    if (enable_restoration || enable_gdf) {
         return_error = svt_av2_alloc_restoration_buffers(object_ptr, init_data_ptr->av1_cm);
 
     }

@@ -164,11 +164,16 @@ void* svt_aom_cdef_kernel(void* input_ptr) {
 
             //restoration prep
             bool is_lr = ppcs->enable_restoration && frm_hdr->allow_intrabc == 0;
-            if (is_lr) {
+            // GDF has its own seq-level flag and can run even when LR's enable_restoration is off for
+            // this frame (see rest_process.c) - it still needs this same stripe-boundary context, so
+            // the save must fire for either tool, not just LR.
+            bool needs_boundary_save = (ppcs->enable_restoration || ppcs->av2_cm->seq_params.enable_gdf) &&
+                frm_hdr->allow_intrabc == 0;
+            if (needs_boundary_save) {
                 svt_av2_loop_restoration_save_boundary_lines(cm->frame_to_show, cm, 1);
-                if (is_16bit) {
-                    set_unscaled_input_16bit(pcs);
-                }
+            }
+            if (is_lr && is_16bit) {
+                set_unscaled_input_16bit(pcs);
             }
 
             if (scs->static_config.resize_mode != RESIZE_NONE) {
