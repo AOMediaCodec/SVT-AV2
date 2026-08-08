@@ -624,7 +624,8 @@ static void update_warp_delta_stats(const AV2_COMMON *cm,
                                             mbmi->pb_mv_precision));
       assert(is_this_mv_precision_compliant(mv_diff, mbmi->pb_mv_precision));
 
-      av2_update_mv_stats(&fc->ndvc, mv_diff, mbmi->pb_mv_precision, 0);
+      if (cm->update_mv_cdf)
+        av2_update_mv_stats(&fc->ndvc, mv_diff, mbmi->pb_mv_precision, 0);
     }
     if (use_intrabc) {
       update_cdf(fc->intrabc_mode_cdf, mbmi->intrabc_mode, 2);
@@ -1094,8 +1095,9 @@ static void update_warp_delta_stats(const AV2_COMMON *cm,
         get_mvd_from_ref_mv(mbmi->mv[0].as_mv, ref_mv.as_mv, is_adaptive_mvd,
                             mbmi->pb_mv_precision, &mv_diff[0]);
 
-        av2_update_mv_stats(&fc->nmvc, mv_diff[0], mbmi->pb_mv_precision,
-                            is_adaptive_mvd);
+        if (cm->update_mv_cdf)
+          av2_update_mv_stats(&fc->nmvc, mv_diff[0], mbmi->pb_mv_precision,
+                              is_adaptive_mvd);
       }
     } else {
       if (have_newmv_in_inter_mode(mbmi->mode) &&
@@ -1133,8 +1135,9 @@ static void update_warp_delta_stats(const AV2_COMMON *cm,
             get_mvd_from_ref_mv(mbmi->mv[ref].as_mv, ref_mv.as_mv,
                                 is_adaptive_mvd, pb_mv_precision,
                                 &mv_diff[ref]);
-            av2_update_mv_stats(&fc->nmvc, mv_diff[ref], pb_mv_precision,
-                                is_adaptive_mvd);
+            if (cm->update_mv_cdf)
+              av2_update_mv_stats(&fc->nmvc, mv_diff[ref], pb_mv_precision,
+                                  is_adaptive_mvd);
           }
         } else if (have_nearmv_newmv_in_inter_mode(mbmi->mode)) {
           const int ref = mbmi->mode == NEAR_NEWMV_OPTFLOW ||
@@ -1143,8 +1146,9 @@ static void update_warp_delta_stats(const AV2_COMMON *cm,
           get_mvd_from_ref_mv(mbmi->mv[ref].as_mv, ref_mv.as_mv,
                               is_adaptive_mvd, pb_mv_precision, &mv_diff[ref]);
 
-          av2_update_mv_stats(&fc->nmvc, mv_diff[ref], pb_mv_precision,
-                              is_adaptive_mvd);
+          if (cm->update_mv_cdf)
+            av2_update_mv_stats(&fc->nmvc, mv_diff[ref], pb_mv_precision,
+                                is_adaptive_mvd);
         }
       }
     }

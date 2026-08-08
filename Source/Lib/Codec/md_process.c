@@ -401,7 +401,7 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     }
     uint8_t use_update_cdf = 0;
     if (allintra) {
-        use_update_cdf = svt_aom_get_update_cdf_level_allintra(enc_mode);
+        use_update_cdf = svt_av2_get_update_cdf_level_allintra(enc_mode);
     } else if (rtc_tune) {
         for (uint8_t sc_class1 = 0; sc_class1 < 2; sc_class1++) {
             for (uint8_t is_islice = 0; is_islice < 2; is_islice++) {
@@ -409,7 +409,7 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
                     if (use_update_cdf) {
                         break;
                     }
-                    use_update_cdf |= svt_aom_get_update_cdf_level_rtc(enc_mode, is_islice, is_base, sc_class1);
+                    use_update_cdf |= svt_av2_get_update_cdf_level_rtc(enc_mode, is_islice, is_base, sc_class1);
                 }
             }
         }
@@ -420,7 +420,7 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
                     if (use_update_cdf) {
                         break;
                     }
-                    use_update_cdf |= svt_aom_get_update_cdf_level_default(enc_mode, is_islice, is_base, sc_class1);
+                    use_update_cdf |= svt_av2_get_update_cdf_level_default(enc_mode, is_islice, is_base, sc_class1);
                 }
             }
         }

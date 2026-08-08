@@ -5684,23 +5684,16 @@ static void set_cdf_controls(PictureControlSet* pcs, uint8_t update_cdf_level) {
         ctrl->update_se   = 1;
         ctrl->update_coef = 1;
         break;
-    case 2:
-        ctrl->update_mv   = 0;
-        ctrl->update_se   = 1;
-        ctrl->update_coef = 1;
-        break;
-    case 3:
-        ctrl->update_mv   = 0;
-        ctrl->update_se   = 1;
-        ctrl->update_coef = 0;
-        break;
     default:
         assert(0);
         break;
     }
 
+    // This also freezes the intrabc DV CDFs on I-slices, which AVM adapts; revisit when working on intrabc
     ctrl->update_mv = pcs->slice_type == I_SLICE ? 0 : ctrl->update_mv;
     ctrl->enabled   = ctrl->update_coef | ctrl->update_mv | ctrl->update_se;
+    // Hand the MV granularity to the vendored encode-pass replay, which reaches it through cm
+    pcs->ppcs->av2_cm->update_mv_cdf = ctrl->update_mv;
 }
 
 /******************************************************
@@ -5713,22 +5706,21 @@ static SvtErrorType rtime_alloc_ec_ctx_array(PictureControlSet* pcs, uint16_t al
     return SVT_ErrorNone;
 }
 
-uint8_t svt_aom_get_update_cdf_level_default(EncMode enc_mode, SliceType is_islice, uint8_t is_base,
+uint8_t svt_av2_get_update_cdf_level_default(EncMode enc_mode, SliceType is_islice, uint8_t is_base,
                                              uint8_t sc_class1) {
+    UNUSED(is_islice);
+    UNUSED(is_base);
+    UNUSED(sc_class1);
     uint8_t update_cdf_level;
     if (enc_mode <= ENC_M1) {
         update_cdf_level = 1;
-    } else if ((!sc_class1 && enc_mode <= ENC_M3) || (sc_class1 && enc_mode <= ENC_M4)) {
-        update_cdf_level = is_base ? 1 : 2;
-    } else if (enc_mode <= ENC_M8) {
-        update_cdf_level = is_islice ? 1 : 0;
     } else {
         update_cdf_level = 0;
     }
     return update_cdf_level;
 }
 
-uint8_t svt_aom_get_update_cdf_level_rtc(EncMode enc_mode, SliceType is_islice, uint8_t is_base, uint8_t sc_class1) {
+uint8_t svt_av2_get_update_cdf_level_rtc(EncMode enc_mode, SliceType is_islice, uint8_t is_base, uint8_t sc_class1) {
     uint8_t update_cdf_level;
     if (enc_mode <= ENC_M0) {
         update_cdf_level = 1;
@@ -5742,7 +5734,7 @@ uint8_t svt_aom_get_update_cdf_level_rtc(EncMode enc_mode, SliceType is_islice, 
     return update_cdf_level;
 }
 
-uint8_t svt_aom_get_update_cdf_level_allintra(EncMode enc_mode) {
+uint8_t svt_av2_get_update_cdf_level_allintra(EncMode enc_mode) {
     uint8_t update_cdf_level;
     if (enc_mode <= ENC_M3) {
         update_cdf_level = 1;
@@ -5920,7 +5912,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     }
     mfmv_controls(pcs, mfmv_level);
 
-    uint8_t update_cdf_level = svt_aom_get_update_cdf_level_default(enc_mode, is_islice, is_base, sc_class1);
+    uint8_t update_cdf_level = svt_av2_get_update_cdf_level_default(enc_mode, is_islice, is_base, sc_class1);
     set_cdf_controls(pcs, update_cdf_level);
     if (pcs->cdf_ctrl.enabled) {
         const uint16_t picture_sb_w = ppcs->picture_sb_width;
@@ -6298,7 +6290,7 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
     }
     mfmv_controls(pcs, mfmv_level);
 
-    uint8_t update_cdf_level = svt_aom_get_update_cdf_level_rtc(enc_mode, is_islice, is_base, sc_class1);
+    uint8_t update_cdf_level = svt_av2_get_update_cdf_level_rtc(enc_mode, is_islice, is_base, sc_class1);
     set_cdf_controls(pcs, update_cdf_level);
     if (pcs->cdf_ctrl.enabled) {
         const uint16_t picture_sb_w = ppcs->picture_sb_width;
@@ -6572,7 +6564,7 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
     //MFMV
     mfmv_controls(pcs, 0);
 
-    uint8_t update_cdf_level = svt_aom_get_update_cdf_level_allintra(enc_mode);
+    uint8_t update_cdf_level = svt_av2_get_update_cdf_level_allintra(enc_mode);
     set_cdf_controls(pcs, update_cdf_level);
     if (pcs->cdf_ctrl.enabled) {
         const uint16_t picture_sb_w = ppcs->picture_sb_width;

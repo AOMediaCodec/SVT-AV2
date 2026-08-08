@@ -3154,6 +3154,14 @@ typedef struct AV2Common {
    * with restricted references.
    */
   bool restricted_prediction_switch;
+
+  /*!
+   * Per-syntax-class CDF adaptation granularity. AVM adapts every syntax class
+   * together under tile_data->allow_update_cdf; SVT enables them independently
+   * (see CdfControls), so update_stats consults this for the MV classes. The
+   * syntax-element and coefficient classes are gated at their call sites.
+   */
+  uint8_t update_mv_cdf;
 } AV2_COMMON;
 
 /*!\cond */
