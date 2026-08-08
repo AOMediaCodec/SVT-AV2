@@ -699,7 +699,7 @@ jobs:
         uses: actions/cache/restore@v6.1.0
         with:
           path: .ccache
-          key: ${{ runner.os }}-svtav2-windows-ucrt64-release-${{ hashFiles('**/CMakeLists.txt','**/*.cmake','Source/**','test/**','third_party/**','**/*.patch') }}
+          key: ${{ runner.os }}-svtav2-windows-ucrt64-release-${{ hashFiles('**/CMakeLists.txt','**/*.cmake','Source/**','third_party/**','**/*.patch') }}
           restore-keys: ${{ runner.os }}-svtav2-windows-ucrt64-release-
       - name: Configure CMake
         env:

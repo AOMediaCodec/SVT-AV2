@@ -82,7 +82,7 @@ runs:
       id: cache
       with:
         path: .ccache
-        key: ${{ runner.os }}-svtav2-${{ inputs.cc }}-${{ inputs.cmake_build_type }}-${{ hashFiles('**/CMakeLists.txt','**/*.cmake','Source/**','test/**','third_party/**', '**/*.patch') }}
+        key: ${{ runner.os }}-svtav2-${{ inputs.cc }}-${{ inputs.cmake_build_type }}-${{ hashFiles('**/CMakeLists.txt','**/*.cmake','Source/**','third_party/**', '**/*.patch') }}
         restore-keys: ${{ runner.os }}-svtav2-${{ inputs.cc }}-${{ inputs.cmake_build_type }}-
     - name: Configure with CMake
       shell: bash
