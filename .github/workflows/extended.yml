@@ -244,7 +244,7 @@ jobs:
         uses: actions/cache/restore@v6.1.0
         with:
           path: ~/.cache/gtest-parallel
-          key: test-times-${{ runner.os }}-${{ hashFiles('**/CMakeLists.txt', '**/*.patch') }}-${{ matrix.shard }}
+          key: test-times-${{ runner.os }}-${{ hashFiles('**/CMakeLists.txt') }}-${{ matrix.shard }}
       - name: Download gtest_parallel.py
         uses: actions/cache/restore@v6.1.0
         with:
