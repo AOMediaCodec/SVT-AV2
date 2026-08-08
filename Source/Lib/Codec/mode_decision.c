@@ -3692,9 +3692,15 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
                 mbmi_ext_frame->warp_param_stack[warp_idx].wm_params = default_warp_params;
                 mbmi_ext_frame->warp_param_stack[warp_idx].proj_type = PROJ_DEFAULT;
             }
-            memcpy(mbmi_ext_frame->warp_param_stack,
-                   xd->warp_param_stack[ref_frame_type],
-                   sizeof(mbmi_ext_frame->warp_param_stack));
+            // xd->warp_param_stack is sized INTER_REFS_PER_FRAME; ref_frame_type is INTRA_FRAME (35)
+            // on intra blocks and >= INTER_REFS_PER_FRAME for compound. Leave the default-initialized
+            // stack above in place for those, as AVM does in av2_copy_mbmi_ext_to_mbmi_ext_frame()
+            // (av2/encoder/rdopt.h).
+            if (ref_frame_type < INTER_REFS_PER_FRAME) {
+                memcpy(mbmi_ext_frame->warp_param_stack,
+                       xd->warp_param_stack[ref_frame_type],
+                       sizeof(mbmi_ext_frame->warp_param_stack));
+            }
 
 #if !CONFIG_NEW_INTER_MODES
             // Store drl_ctx in blk to avoid storing final_ref_mv_stack for EC

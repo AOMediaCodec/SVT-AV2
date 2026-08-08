@@ -129,7 +129,10 @@ static void reset_encode_pass_neighbor_arrays(PictureControlSet* pcs, uint16_t t
     svt_aom_neighbor_array_unit_reset_zero(pcs->ep_luma_dc_sign_level_coeff_na_update[tile_idx]);
     svt_aom_neighbor_array_unit_reset_zero(pcs->ep_cb_dc_sign_level_coeff_na_update[tile_idx]);
     svt_aom_neighbor_array_unit_reset_zero(pcs->ep_cr_dc_sign_level_coeff_na_update[tile_idx]);
-    svt_aom_neighbor_array_unit_reset(pcs->ep_partition_context_na[tile_idx]);
+    // Zero-init so AVM's partition_plane_context() reads 0 (no-neighbor) at boundaries instead of
+    // the 0xFF sentinel used by SVT; same reasoning as the dc-sign-level-coeff arrays above, and
+    // as the MD and EC copies of this array (see md_process.c, ec_process.c).
+    svt_aom_neighbor_array_unit_reset_zero(pcs->ep_partition_context_na[tile_idx]);
     svt_aom_neighbor_array_unit_reset(pcs->ep_txfm_context_na[tile_idx]);
     // TODO(Joel): 8-bit ep_luma_recon_na (Cb,Cr) when is_16bit==0?
     if (pcs->ppcs->scs->is_16bit_pipeline) {
@@ -1807,18 +1810,26 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                         sb_ptr->ptree = av2_alloc_ptree_node(NULL, 0);
 
                         // Position the AVM-side MACROBLOCKD for the encode pass, after MD has
-                        // finished with it. Mirrors ec_process.c: the above partition context is
-                        // with respect to the frame, the left one with respect to the superblock,
-                        // and the left region is zeroed at the start of each SB row so the last
-                        // block of the previous row does not leak into this one.
+                        // finished with it. Mirrors ec_process.c: the above contexts are with
+                        // respect to the frame, the left entropy contexts with respect to the
+                        // superblock, and the left partition context is banded so that AVM's
+                        // (mi_row & MAX_MIB_MASK) indexing resolves to the absolute mi_row. The
+                        // left region is zeroed at the start of each SB row so the last block of
+                        // the previous row does not leak into this one.
                         if (pcs->cdf_ctrl.enabled) {
                             const uint16_t tile_idx = ed_ctx->tile_index;
                             MACROBLOCKD*   av2_xd   = &ed_ctx->md_ctx->av2x->e_mbd;
                             av2_xd->tile_ctx        = &pcs->ec_ctx_array[sb_index];
                             av2_xd->above_partition_context[0] =
                                 (PARTITION_CONTEXT*)pcs->ep_partition_context_na[tile_idx]->top_array;
+                            // AVM's partition_plane_context() indexes the left context with
+                            // (mi_row & MAX_MIB_MASK), while the neighbor array is written at the
+                            // absolute mi_row. Offset the base by the superblock band so the two
+                            // agree; MD applies the same band offset to its own partition-context
+                            // array (init_ctx_na_ptrs_from_pcs(), product_coding_loop.c).
                             av2_xd->left_partition_context[0] =
-                                (PARTITION_CONTEXT*)pcs->ep_partition_context_na[tile_idx]->left_array;
+                                (PARTITION_CONTEXT*)pcs->ep_partition_context_na[tile_idx]->left_array +
+                                ((sb_origin_y >> MI_SIZE_LOG2) & ~MAX_MIB_MASK);
                             av2_xd->above_entropy_context[0] =
                                 (ENTROPY_CONTEXT*)pcs->ep_luma_dc_sign_level_coeff_na_update[tile_idx]->top_array;
                             av2_xd->left_entropy_context[0] =

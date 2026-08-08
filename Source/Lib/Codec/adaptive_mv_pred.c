@@ -562,11 +562,17 @@ void svt_aom_update_mi_map(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_
             xd->ref_mv_count[ref_type] = blk_ptr->mbmi_ext_frame.ref_mv_count[0];
         }
 
-        memcpy(xd->warp_param_stack[ref_type],
-               blk_ptr->mbmi_ext_frame.warp_param_stack,
-               sizeof(blk_ptr->mbmi_ext_frame.warp_param_stack));
-        xd->valid_num_warp_candidates[ref_type] = AVMMAX(
-            1, AVMMIN((int)mbmi->max_num_warp_candidates, MAX_WARP_REF_CANDIDATES));
+        // warp_param_stack and valid_num_warp_candidates are sized INTER_REFS_PER_FRAME, so they
+        // are only indexable by a single-reference type; ref_frame[0] is INTRA_FRAME (35) on intra
+        // blocks. AVM guards the same copy-back in copy_mbmi_ext_frame_to_mbmi_ext()
+        // (av2/encoder/encodeframe_utils.c).
+        if (ref_type < INTER_REFS_PER_FRAME) {
+            memcpy(xd->warp_param_stack[ref_type],
+                   blk_ptr->mbmi_ext_frame.warp_param_stack,
+                   sizeof(blk_ptr->mbmi_ext_frame.warp_param_stack));
+            xd->valid_num_warp_candidates[ref_type] = AVMMAX(
+                1, AVMMIN((int)mbmi->max_num_warp_candidates, MAX_WARP_REF_CANDIDATES));
+        }
 
         if (is_warp_mode(mbmi->motion_mode) && !mbmi->wm_params[0].invalid) {
             assign_warpmv(cm, xd->submi, av2_bsize, &mbmi->wm_params[0], mi_row, mi_col, 0);
