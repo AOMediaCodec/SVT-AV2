@@ -367,8 +367,9 @@ jobs:
         include:
           - sanitizer: address
             artifact_suffix: address
-          - sanitizer: thread
-            artifact_suffix: thread
+          # Thread sanitizer disabled: the test matrix below does not run it.
+          # - sanitizer: thread
+          #   artifact_suffix: thread
           - sanitizer: "signed-integer-overflow,unsigned-integer-overflow"
             artifact_suffix: integer-overflow
     steps:
