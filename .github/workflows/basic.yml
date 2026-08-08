@@ -50,14 +50,21 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - name: Cache build directory
-        uses: actions/cache@v6.1.0
+      - name: Restore build directory cache
+        id: cache
+        uses: actions/cache/restore@v6.1.0
         with:
           path: ver
           key: version-check-${{ github.sha }}
           restore-keys: version-check-*
       - name: Configure CMake
         run: cmake -B ver -G Ninja -DCMAKE_BUILD_TYPE=Release
+      - name: Save build directory cache
+        if: always() && steps.cache.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: ver
+          key: ${{ steps.cache.outputs.cache-primary-key }}
       - name: Check version consistency
         run: |
           pkg_config_version=$(pkg-config --modversion ver/SvtAv2Enc.pc)
@@ -151,7 +158,7 @@ jobs:
         continue-on-error: true
       - name: Save cppcheck results to cache
         uses: actions/cache/save@v6.1.0
-        if: always() && steps.cache.outputs.cache-hit != 'true'
+        if: always() && steps.cache.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
         with:
           path: .cppcheck
           key: ${{ runner.os }}-cppcheck-${{ github.sha }}
@@ -218,9 +225,9 @@ jobs:
           ./Bin/Release/SvtAv2EncApp --preset 2 -i akiyo_cif.y4m -n 17 -b test-pr-Linux-Release-8bit-m2.ivf
           ./Bin/Release/SvtAv2EncApp --preset 8 -i akiyo_cif.y4m -n 120 -b test-pr-Linux-Release-8bit-m8.ivf
           # 10-bit encoding disabled: AV2 macros do not yet support 10-bit
-      - name: Cache AVM decoder
+      - name: Restore AVM decoder cache
         id: avm-cache
-        uses: actions/cache@v6.1.0
+        uses: actions/cache/restore@v6.1.0
         with:
           path: avm/install
           key: avm-decoder-${{ runner.os }}-${{ runner.arch }}-${{ env.AVM_TAG }}
@@ -239,6 +246,12 @@ jobs:
           cmake --build avm/build --target avmdec
           mkdir -p avm/install
           cp "$(find avm/build -name avmdec -type f -perm -u+x | head -1)" avm/install/avmdec
+      - name: Save AVM decoder cache
+        if: always() && steps.avm-cache.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: avm/install
+          key: ${{ steps.avm-cache.outputs.cache-primary-key }}
       - name: Decode bitstreams with AVM
         run: |
           chmod +x avm/install/avmdec
@@ -485,9 +498,9 @@ jobs:
           ./Bin/Release/SvtAv2EncApp --preset 2 -i akiyo_cif.y4m -n 17 -b test-pr-Darwin-Release-8bit-m2.ivf
           ./Bin/Release/SvtAv2EncApp --preset 8 -i akiyo_cif.y4m -n 120 -b test-pr-Darwin-Release-8bit-m8.ivf
           # 10-bit encoding disabled: AV2 macros do not yet support 10-bit
-      - name: Cache AVM decoder
+      - name: Restore AVM decoder cache
         id: avm-cache
-        uses: actions/cache@v6.1.0
+        uses: actions/cache/restore@v6.1.0
         with:
           path: avm/install
           key: avm-decoder-${{ runner.os }}-${{ runner.arch }}-${{ env.AVM_TAG }}
@@ -505,6 +518,12 @@ jobs:
           cmake --build avm/build --target avmdec
           mkdir -p avm/install
           cp "$(find avm/build -name avmdec -type f -perm -u+x | head -1)" avm/install/avmdec
+      - name: Save AVM decoder cache
+        if: always() && steps.avm-cache.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: avm/install
+          key: ${{ steps.avm-cache.outputs.cache-primary-key }}
       - name: Decode bitstreams with AVM
         run: |
           chmod +x avm/install/avmdec
@@ -612,15 +631,15 @@ jobs:
             Copy-Item akiyo_cif.y4m.zst $homeZst
           }
       - name: Cache akiyo input
-        if: steps.cache-akiyo.outputs.cache-hit != 'true'
+        if: steps.cache-akiyo.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
         uses: actions/cache/save@v6.1.0
         with:
           path: akiyo_cif.y4m.zst
           key: ${{ steps.cache-akiyo.outputs.cache-primary-key }}
           enableCrossOsArchive: true
-      - name: Cache AVM decoder
+      - name: Restore AVM decoder cache
         id: avm-cache
-        uses: actions/cache@v6.1.0
+        uses: actions/cache/restore@v6.1.0
         with:
           path: avm/install
           key: avm-decoder-${{ runner.os }}-${{ runner.arch }}-msvc-${{ env.AVM_TAG }}
@@ -640,6 +659,12 @@ jobs:
           New-Item -ItemType Directory -Path avm/install -Force | Out-Null
           $avmdec = Get-ChildItem -Path avm/build -Recurse -Filter avmdec.exe | Select-Object -First 1
           Copy-Item -Path $avmdec.FullName -Destination avm/install/avmdec.exe
+      - name: Save AVM decoder cache
+        if: always() && steps.avm-cache.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: avm/install
+          key: ${{ steps.avm-cache.outputs.cache-primary-key }}
       - name: Decode bitstreams with AVM
         run: |
           foreach ($bitstream in @("test-pr-Windows-Release-8bit-m2.ivf", "test-pr-Windows-Release-8bit-m8.ivf")) {
@@ -713,7 +738,7 @@ jobs:
           ccache -s
       - name: Save ccache
         uses: actions/cache/save@v6.1.0
-        if: always() && steps.cache.outputs.cache-hit != 'true'
+        if: always() && steps.cache.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
         with:
           path: .ccache
           key: ${{ steps.cache.outputs.cache-primary-key }}
@@ -782,7 +807,7 @@ jobs:
             Copy-Item akiyo_cif.y4m.zst $homeZst
           }
       - name: Cache akiyo input
-        if: steps.cache-akiyo.outputs.cache-hit != 'true'
+        if: steps.cache-akiyo.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
         uses: actions/cache/save@v6.1.0
         with:
           path: akiyo_cif.y4m.zst

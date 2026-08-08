@@ -138,7 +138,7 @@ runs:
         fi
         echo "ccache stats:" && ccache -s || true
     - name: Save build/cache
-      if: always() && steps.cache.outputs.cache-hit != 'true' && inputs.save_cache == 'true'
+      if: always() && steps.cache.outputs.cache-hit != 'true' && inputs.save_cache == 'true' && github.event_name != 'pull_request'
       uses: actions/cache/save@v6.1.0
       with:
         path: .ccache

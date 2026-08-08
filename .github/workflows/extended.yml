@@ -73,7 +73,7 @@ jobs:
           persist-credentials: false
       - name: Upload gtest_parallel.py
         uses: actions/cache/save@v6.1.0
-        if: steps.cache.outputs.cache-hit != 'true'
+        if: steps.cache.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
         with:
           key: ${{ steps.cache.outputs.cache-primary-key}}
           path: gtest_parallel.py
@@ -109,7 +109,7 @@ jobs:
           cmake --build vec --target TestVectors
       - name: Save test vectors cache
         uses: actions/cache/save@v6.1.0
-        if: steps.cache.outputs.cache-hit != 'true'
+        if: steps.cache.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
         with:
           path: vectors
           key: ${{ steps.cache.outputs.cache-primary-key }}
@@ -271,7 +271,7 @@ jobs:
             # Bin/RelWithDebInfo/SvtAv2ApiTests \ # Currently some tests fail.
       - name: Save test times cache
         uses: actions/cache/save@v6.1.0
-        if: always() && steps.cache.outputs.cache-hit != 'true'
+        if: always() && steps.cache.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
         with:
           path: ~/.cache/gtest-parallel
           key: ${{ steps.cache.outputs.cache-primary-key }}
@@ -342,7 +342,7 @@ jobs:
             # Bin/RelWithDebInfo/SvtAv2E2ETests \ # Currently some tests fail.
       - name: Save test times cache
         uses: actions/cache/save@v6.1.0
-        if: always() && steps.cache.outputs.cache-hit != 'true'
+        if: always() && steps.cache.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
         with:
           path: ~/.cache/gtest-parallel
           key: ${{ steps.cache.outputs.cache-primary-key }}
@@ -623,7 +623,7 @@ jobs:
             -- --gtest_output="xml:reports/{#}.xml"
       - name: Save test times cache
         uses: actions/cache/save@v6.1.0
-        if: always() && steps.cache.outputs.cache-hit != 'true'
+        if: always() && steps.cache.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
         with:
           path: ~/.cache/gtest-parallel
           key: ${{ steps.cache.outputs.cache-primary-key }}
