@@ -377,10 +377,19 @@ jobs:
         uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
+      - name: Restore ccache
+        id: cache
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: .ccache
+          key: ${{ runner.os }}-svtav2-clang-19-${{ matrix.artifact_suffix }}-${{ hashFiles('**/CMakeLists.txt','**/*.cmake','Source/**','third_party/**','**/*.patch') }}
+          restore-keys: ${{ runner.os }}-svtav2-clang-19-${{ matrix.artifact_suffix }}-
       - name: Build with ${{ matrix.artifact_suffix }} sanitizer
         env:
           SANITIZER: ${{ matrix.sanitizer }}
           OUTPUT_DIR: ${{ matrix.artifact_suffix }}
+          CCACHE_DIR: ${{ github.workspace }}/.ccache
+          CCACHE_COMPRESS: 1
         run: |
           cmake -B Build -G Ninja \
             -DCMAKE_BUILD_TYPE=Debug \
@@ -390,8 +399,17 @@ jobs:
             -DCMAKE_CXX_FLAGS="-pipe" \
             -DCMAKE_OUTPUT_DIRECTORY="$OUTPUT_DIR" \
             -DBUILD_SHARED_LIBS=OFF \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
             -DSANITIZER="$SANITIZER"
           cmake --build Build
+          ccache -s || true
+      - name: Save ccache
+        uses: actions/cache/save@v6.1.0
+        if: always() && steps.cache.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
+        with:
+          path: .ccache
+          key: ${{ steps.cache.outputs.cache-primary-key }}
       - name: Stage binary for upload
         env:
           OUTPUT_DIR: ${{ matrix.artifact_suffix }}
@@ -457,15 +475,34 @@ jobs:
         uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
+      - name: Restore ccache
+        id: cache
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: .ccache
+          key: ${{ runner.os }}-svtav2-valgrind-${{ hashFiles('**/CMakeLists.txt','**/*.cmake','Source/**','third_party/**','**/*.patch') }}
+          restore-keys: ${{ runner.os }}-svtav2-valgrind-
       - name: Build debug binary for valgrind
+        env:
+          CCACHE_DIR: ${{ github.workspace }}/.ccache
+          CCACHE_COMPRESS: 1
         run: |
           cmake -B Build -G Ninja \
             -DCMAKE_BUILD_TYPE=Debug \
             -DCMAKE_C_FLAGS="-Wno-error -pipe" \
             -DCMAKE_CXX_FLAGS="-Wno-error -pipe" \
             -DCMAKE_OUTPUT_DIRECTORY=valgrind \
-            -DBUILD_SHARED_LIBS=OFF
+            -DBUILD_SHARED_LIBS=OFF \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
           cmake --build Build
+          ccache -s || true
+      - name: Save ccache
+        uses: actions/cache/save@v6.1.0
+        if: always() && steps.cache.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
+        with:
+          path: .ccache
+          key: ${{ steps.cache.outputs.cache-primary-key }}
       - name: Upload valgrind binary
         uses: actions/upload-artifact@v7.0.0
         with:
