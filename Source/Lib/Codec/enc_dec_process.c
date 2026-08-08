@@ -123,12 +123,12 @@ static void reset_encode_pass_neighbor_arrays(PictureControlSet* pcs, uint16_t t
     svt_aom_neighbor_array_unit_reset(pcs->ep_luma_recon_na[tile_idx]);
     svt_aom_neighbor_array_unit_reset(pcs->ep_cb_recon_na[tile_idx]);
     svt_aom_neighbor_array_unit_reset(pcs->ep_cr_recon_na[tile_idx]);
-    svt_aom_neighbor_array_unit_reset(pcs->ep_luma_dc_sign_level_coeff_na[tile_idx]);
-    svt_aom_neighbor_array_unit_reset(pcs->ep_cb_dc_sign_level_coeff_na[tile_idx]);
-    svt_aom_neighbor_array_unit_reset(pcs->ep_cr_dc_sign_level_coeff_na[tile_idx]);
-    svt_aom_neighbor_array_unit_reset(pcs->ep_luma_dc_sign_level_coeff_na_update[tile_idx]);
-    svt_aom_neighbor_array_unit_reset(pcs->ep_cb_dc_sign_level_coeff_na_update[tile_idx]);
-    svt_aom_neighbor_array_unit_reset(pcs->ep_cr_dc_sign_level_coeff_na_update[tile_idx]);
+    svt_aom_neighbor_array_unit_reset_zero(pcs->ep_luma_dc_sign_level_coeff_na[tile_idx]);
+    svt_aom_neighbor_array_unit_reset_zero(pcs->ep_cb_dc_sign_level_coeff_na[tile_idx]);
+    svt_aom_neighbor_array_unit_reset_zero(pcs->ep_cr_dc_sign_level_coeff_na[tile_idx]);
+    svt_aom_neighbor_array_unit_reset_zero(pcs->ep_luma_dc_sign_level_coeff_na_update[tile_idx]);
+    svt_aom_neighbor_array_unit_reset_zero(pcs->ep_cb_dc_sign_level_coeff_na_update[tile_idx]);
+    svt_aom_neighbor_array_unit_reset_zero(pcs->ep_cr_dc_sign_level_coeff_na_update[tile_idx]);
     svt_aom_neighbor_array_unit_reset(pcs->ep_partition_context_na[tile_idx]);
     svt_aom_neighbor_array_unit_reset(pcs->ep_txfm_context_na[tile_idx]);
     // TODO(Joel): 8-bit ep_luma_recon_na (Cb,Cr) when is_16bit==0?
@@ -1812,17 +1812,40 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                         // and the left region is zeroed at the start of each SB row so the last
                         // block of the previous row does not leak into this one.
                         if (pcs->cdf_ctrl.enabled) {
-                            MACROBLOCKD* av2_xd     = &ed_ctx->md_ctx->av2x->e_mbd;
+                            const uint16_t tile_idx = ed_ctx->tile_index;
+                            MACROBLOCKD*   av2_xd   = &ed_ctx->md_ctx->av2x->e_mbd;
                             av2_xd->tile_ctx        = &pcs->ec_ctx_array[sb_index];
                             av2_xd->above_partition_context[0] =
-                                (PARTITION_CONTEXT*)pcs->ep_partition_context_na[ed_ctx->tile_index]->top_array;
+                                (PARTITION_CONTEXT*)pcs->ep_partition_context_na[tile_idx]->top_array;
                             av2_xd->left_partition_context[0] =
-                                (PARTITION_CONTEXT*)pcs->ep_partition_context_na[ed_ctx->tile_index]->left_array;
+                                (PARTITION_CONTEXT*)pcs->ep_partition_context_na[tile_idx]->left_array;
+                            av2_xd->above_entropy_context[0] =
+                                (ENTROPY_CONTEXT*)pcs->ep_luma_dc_sign_level_coeff_na_update[tile_idx]->top_array;
+                            av2_xd->left_entropy_context[0] =
+                                (ENTROPY_CONTEXT*)pcs->ep_luma_dc_sign_level_coeff_na_update[tile_idx]->left_array;
+                            av2_xd->above_entropy_context[1] =
+                                (ENTROPY_CONTEXT*)pcs->ep_cb_dc_sign_level_coeff_na_update[tile_idx]->top_array;
+                            av2_xd->left_entropy_context[1] =
+                                (ENTROPY_CONTEXT*)pcs->ep_cb_dc_sign_level_coeff_na_update[tile_idx]->left_array;
+                            av2_xd->above_entropy_context[2] =
+                                (ENTROPY_CONTEXT*)pcs->ep_cr_dc_sign_level_coeff_na_update[tile_idx]->top_array;
+                            av2_xd->left_entropy_context[2] =
+                                (ENTROPY_CONTEXT*)pcs->ep_cr_dc_sign_level_coeff_na_update[tile_idx]->left_array;
                             if (x_sb_index == 0) {
                                 const int mi_row_sb = sb_origin_y >> MI_SIZE_LOG2;
+                                const int bh        = mi_size_high[pcs->ppcs->av2_cm->sb_size];
                                 memset(av2_xd->left_partition_context[0] + (mi_row_sb & MAX_MIB_MASK),
                                        0,
-                                       mi_size_high[pcs->ppcs->av2_cm->sb_size] * sizeof(PARTITION_CONTEXT));
+                                       bh * sizeof(PARTITION_CONTEXT));
+                                memset(av2_xd->left_entropy_context[0] + (mi_row_sb & MAX_MIB_MASK),
+                                       0,
+                                       bh * sizeof(ENTROPY_CONTEXT));
+                                memset(av2_xd->left_entropy_context[1] + (mi_row_sb & MAX_MIB_MASK),
+                                       0,
+                                       bh * sizeof(ENTROPY_CONTEXT));
+                                memset(av2_xd->left_entropy_context[2] + (mi_row_sb & MAX_MIB_MASK),
+                                       0,
+                                       bh * sizeof(ENTROPY_CONTEXT));
                             }
                         }
                         svt_aom_encode_sb(scs,

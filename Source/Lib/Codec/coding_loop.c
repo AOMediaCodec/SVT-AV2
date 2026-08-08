@@ -31,6 +31,8 @@
 #include "avm_compat/av2/encoder/block.h"
 #include "avm_compat/av2/encoder/partition_search.h"
 #include "avm_compat/av2/common/mvref_common.h"
+#include "avm_compat/av2/encoder/encodetxb.h"
+#include "avm_compat/av2/encoder/tokenize.h"
 #include "entropy_coding.h"
 
 static SvtErrorType ec_rtime_alloc_palette_info(EcBlkStruct* md_blk_arr_nsq) {
@@ -279,129 +281,72 @@ static void copy_coeff_eob_to_cb_buffer(PictureControlSet* pcs, EncDecContext* c
 }
 #endif // USE_REAL_COEFFS
 
-// Perform CDF update (MD feature) for coeff-related CDFs
-void update_coeff_cdf(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_ptr) {
+static void update_coeff_cdf(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_ptr, uint32_t cb_offset_uv) {
     ModeDecisionContext* md_ctx          = ctx->md_ctx;
     const BlockGeom*     blk_geom        = ctx->blk_geom;
     PictureBufferDesc*   coeff_buffer_sb = pcs->ppcs->enc_dec_ptr->quantized_coeff[ctx->sb_index];
+    MACROBLOCK* const    x               = md_ctx->av2x;
+    MACROBLOCKD* const   xd              = &x->e_mbd;
+    MB_MODE_INFO* const  mbmi            = xd->mi[0];
     const uint8_t        tx_depth        = blk_ptr->block_mi.tx_depth;
     const uint8_t        txb_itr         = ctx->txb_itr;
     const uint8_t        uv_pass         = ctx->txb_itr == 0;
-    const uint16_t       tile_idx        = ctx->tile_index;
     const int            is_inter        = SV1_is_inter_block(&blk_ptr->block_mi);
     const TxSize         tx_size         = tx_depth_to_tx_size[tx_depth][blk_geom->bsize];
-    const int            tx_width        = SV1_tx_size_wide[tx_size];
-    const int            tx_height       = SV1_tx_size_high[tx_size];
     const TxSize         tx_size_uv      = svt_av2_get_max_uv_txsize(blk_geom->bsize, 1, 1);
-    const int            tx_width_uv     = SV1_tx_size_wide[tx_size_uv];
-    const int            tx_height_uv    = SV1_tx_size_high[tx_size_uv];
-    const uint16_t       txb_origin_x    = ctx->blk_org_x + tx_org[blk_geom->bsize][is_inter][tx_depth][txb_itr].x;
-    const uint16_t       txb_origin_y    = ctx->blk_org_y + tx_org[blk_geom->bsize][is_inter][tx_depth][txb_itr].y;
+    const int blk_col = tx_org[blk_geom->bsize][is_inter][tx_depth][txb_itr].x >> MI_SIZE_LOG2;
+    const int blk_row = tx_org[blk_geom->bsize][is_inter][tx_depth][txb_itr].y >> MI_SIZE_LOG2;
 
-    md_ctx->luma_txb_skip_context = 0;
-    md_ctx->luma_dc_sign_context  = 0;
-    svt_aom_get_txb_ctx(pcs,
-                        COMPONENT_LUMA,
-                        pcs->ep_luma_dc_sign_level_coeff_na_update[tile_idx],
-                        txb_origin_x,
-                        txb_origin_y,
-                        blk_geom->bsize,
-                        tx_size,
-                        &md_ctx->luma_txb_skip_context,
-                        &md_ctx->luma_dc_sign_context);
+    struct tokenize_b_args args = {pcs->ppcs->av2_cm, x, 0, 1 /*allow_update_cdf*/, OUTPUT_ENABLED};
 
-    if (md_ctx->has_uv && uv_pass) {
-        md_ctx->cb_txb_skip_context = 0;
-        md_ctx->cb_dc_sign_context  = 0;
-        svt_aom_get_txb_ctx(pcs,
-                            COMPONENT_CHROMA,
-                            pcs->ep_cb_dc_sign_level_coeff_na_update[tile_idx],
-                            ROUND_UV(txb_origin_x) >> 1,
-                            ROUND_UV(txb_origin_y) >> 1,
-                            blk_geom->bsize_uv,
-                            tx_size_uv,
-                            &md_ctx->cb_txb_skip_context,
-                            &md_ctx->cb_dc_sign_context);
-
-        md_ctx->cr_txb_skip_context = 0;
-        md_ctx->cr_dc_sign_context  = 0;
-        svt_aom_get_txb_ctx(pcs,
-                            COMPONENT_CHROMA,
-                            pcs->ep_cr_dc_sign_level_coeff_na_update[tile_idx],
-                            ROUND_UV(txb_origin_x) >> 1,
-                            ROUND_UV(txb_origin_y) >> 1,
-                            blk_geom->bsize_uv,
-                            tx_size_uv,
-                            &md_ctx->cr_txb_skip_context,
-                            &md_ctx->cr_dc_sign_context);
+    uint16_t eob_scratch[MAX_MB_PLANE];
+    uint16_t bob_scratch[MAX_MB_PLANE] = {0, 0, 0};
+    x->cb_coef_buff                    = &pcs->coeff_buffer_base[ctx->sb_index];
+    for (int plane = 0; plane < MAX_MB_PLANE; ++plane) {
+        x->plane[plane].eobs = &eob_scratch[plane];
+        x->plane[plane].bobs = &bob_scratch[plane];
     }
 
-    ModeDecisionCandidateBuffer** cand_bf_ptr_array_base = md_ctx->cand_bf_ptr_array;
-    ModeDecisionCandidateBuffer** cand_bf_ptr_array      = &(cand_bf_ptr_array_base[0]);
-    ModeDecisionCandidateBuffer*  cand_bf;
-
-    // Set the Candidate Buffer
-    cand_bf = cand_bf_ptr_array[0];
-    // Rate estimation function uses the values from CandidatePtr. The right values are copied from blk_ptr to CandidatePtr
-    cand_bf->cand->block_mi.mode = blk_ptr->block_mi.mode;
-    if (blk_ptr->block_has_coeff) {
-        uint64_t y_txb_coeff_bits;
-        uint64_t cb_txb_coeff_bits;
-        uint64_t cr_txb_coeff_bits;
-        svt_aom_txb_estimate_coeff_bits(md_ctx,
-                                        1, //allow_update_cdf,
-                                        &pcs->ec_ctx_array[ctx->sb_index],
-                                        pcs,
-                                        cand_bf,
-                                        ctx->coded_area_sb,
-                                        ctx->coded_area_sb_uv,
-                                        coeff_buffer_sb,
-                                        blk_ptr->eob.y[txb_itr],
-                                        blk_ptr->eob.u[txb_itr],
-                                        blk_ptr->eob.v[txb_itr],
-                                        &y_txb_coeff_bits,
-                                        &cb_txb_coeff_bits,
-                                        &cr_txb_coeff_bits,
-                                        tx_size,
-                                        tx_size_uv,
-                                        blk_ptr->tx_type[txb_itr],
-                                        blk_ptr->tx_type_uv,
-                                        (md_ctx->has_uv && uv_pass) ? COMPONENT_ALL : COMPONENT_LUMA);
+    if (!is_inter) {
+        mbmi->txb_idx = txb_itr;
     }
 
-    // Update the luma DC Sign Level Coeff Neighbor Array
-    uint8_t dc_sign_level_coeff = (uint8_t)blk_ptr->quant_dc.y[txb_itr];
-
-    svt_aom_neighbor_array_unit_mode_write(pcs->ep_luma_dc_sign_level_coeff_na_update[tile_idx],
-                                           (uint8_t*)&dc_sign_level_coeff,
-                                           txb_origin_x,
-                                           txb_origin_y,
-                                           tx_width,
-                                           tx_height,
-                                           NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
-
-    // Update the Cb DC Sign Level Coeff Neighbor Array
+    eob_scratch[AVM_PLANE_Y]                  = blk_ptr->eob.y[txb_itr];
+    x->plane[AVM_PLANE_Y].qcoeff              = (tran_low_t*)coeff_buffer_sb->y_buffer + ctx->coded_area_sb;
+    x->mbmi_ext_frame->cb_offset[AVM_PLANE_Y] = ctx->coded_area_sb;
     if (md_ctx->has_uv && uv_pass) {
-        dc_sign_level_coeff = (uint8_t)blk_ptr->quant_dc.u[txb_itr];
+        eob_scratch[AVM_PLANE_U]                  = blk_ptr->eob.u[txb_itr];
+        eob_scratch[AVM_PLANE_V]                  = blk_ptr->eob.v[txb_itr];
+        x->plane[AVM_PLANE_U].qcoeff              = (tran_low_t*)coeff_buffer_sb->u_buffer + ctx->coded_area_sb_uv;
+        x->plane[AVM_PLANE_V].qcoeff              = (tran_low_t*)coeff_buffer_sb->v_buffer + ctx->coded_area_sb_uv;
+        x->mbmi_ext_frame->cb_offset[AVM_PLANE_U] = cb_offset_uv;
+        x->mbmi_ext_frame->cb_offset[AVM_PLANE_V] = cb_offset_uv;
+    }
 
-        svt_aom_neighbor_array_unit_mode_write(pcs->ep_cb_dc_sign_level_coeff_na_update[tile_idx],
-                                               (uint8_t*)&dc_sign_level_coeff,
-                                               ROUND_UV(txb_origin_x) >> 1,
-                                               ROUND_UV(txb_origin_y) >> 1,
-                                               tx_width_uv,
-                                               tx_height_uv,
-                                               NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
-
-        // Update the Cr DC Sign Level Coeff Neighbor Array
-        dc_sign_level_coeff = (uint8_t)blk_ptr->quant_dc.v[txb_itr];
-
-        svt_aom_neighbor_array_unit_mode_write(pcs->ep_cr_dc_sign_level_coeff_na_update[tile_idx],
-                                               (uint8_t*)&dc_sign_level_coeff,
-                                               ROUND_UV(txb_origin_x) >> 1,
-                                               ROUND_UV(txb_origin_y) >> 1,
-                                               tx_width_uv,
-                                               tx_height_uv,
-                                               NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
+    av2_update_and_record_txb_context(AVM_PLANE_Y,
+                                      0 /*block*/,
+                                      blk_row,
+                                      blk_col,
+                                      get_mb_plane_block_size(xd, mbmi, AVM_PLANE_Y, 0, 0),
+                                      tx_size,
+                                      &args);
+    if (md_ctx->has_uv && uv_pass) {
+        const int ss_x = xd->plane[AVM_PLANE_U].subsampling_x;
+        const int ss_y = xd->plane[AVM_PLANE_U].subsampling_y;
+        av2_update_and_record_txb_context(AVM_PLANE_U,
+                                          0 /*block*/,
+                                          0 /*blk_row*/,
+                                          0 /*blk_col*/,
+                                          get_mb_plane_block_size(xd, mbmi, AVM_PLANE_U, ss_x, ss_y),
+                                          tx_size_uv,
+                                          &args);
+        av2_update_and_record_txb_context(AVM_PLANE_V,
+                                          0 /*block*/,
+                                          0 /*blk_row*/,
+                                          0 /*blk_col*/,
+                                          get_mb_plane_block_size(xd, mbmi, AVM_PLANE_V, ss_x, ss_y),
+                                          tx_size_uv,
+                                          &args);
     }
 }
 
@@ -469,6 +414,39 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
         copy_recon(pcs, md_ctx, blk_ptr);
     }
 
+    if (!md_ctx->bypass_encdec) {
+        md_ctx->blk_org_x = ctx->blk_org_x;
+        md_ctx->blk_org_y = ctx->blk_org_y;
+        md_ctx->blk_geom  = ctx->blk_geom;
+        svt_aom_update_mi_map_enc_dec(blk_ptr, md_ctx, pcs);
+    }
+
+    MACROBLOCK*                       x         = md_ctx->av2x;
+    MACROBLOCKD*                      xd        = &x->e_mbd;
+    const CommonModeInfoParams* const mi_params = &cm->mi_params;
+    if (pcs->cdf_ctrl.update_se || pcs->cdf_ctrl.update_coef) {
+        const int grid_idx     = mi_row * mi_params->mi_stride + mi_col;
+        xd->mi                 = mi_params->mi_grid_base + grid_idx;
+        xd->mi_stride          = mi_params->mi_stride;
+        xd->tx_type_map        = mi_params->tx_type_map + grid_idx;
+        xd->tx_type_map_stride = mi_params->mi_stride;
+        xd->tx_type_map[0]     = blk_ptr->tx_type[0];
+        x->mbmi_ext_frame      = &blk_ptr->mbmi_ext_frame;
+        MB_MODE_INFO* const av2_mbmi  = xd->mi[0];
+        const BLOCK_SIZE    av2_bsize = av2_mbmi->sb_type[xd->tree_type == CHROMA_PART];
+        set_mi_row_col(cm,
+                       xd,
+                       &xd->tile,
+                       mi_row,
+                       mi_size_high[av2_bsize],
+                       mi_col,
+                       mi_size_wide[av2_bsize],
+                       mi_params->mi_rows,
+                       mi_params->mi_cols,
+                       &av2_mbmi->chroma_ref_info);
+        set_entropy_context(xd, mi_row, mi_col, av2_num_planes(cm), &av2_mbmi->chroma_ref_info);
+    }
+
     // Initialize the Transform Loop
     const uint8_t  tx_depth          = blk_ptr->block_mi.tx_depth;
     const uint16_t txb_count         = tx_blocks_per_depth[blk_geom->bsize][tx_depth];
@@ -480,8 +458,13 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
     const int      tx_height_uv      = SV1_tx_size_high[tx_size_uv];
     uint32_t       blk_coded_area    = 0;
     uint32_t       blk_coded_area_uv = 0;
+    const int coef_replay_skip = pcs->cdf_ctrl.update_coef && xd->mi[0]->skip_txfm[xd->tree_type == CHROMA_PART];
+    if (coef_replay_skip) {
+        av2_reset_entropy_context(xd, xd->mi[0]->sb_type[xd->tree_type == CHROMA_PART], av2_num_planes(cm));
+    }
     for (ctx->txb_itr = 0; ctx->txb_itr < txb_count; ctx->txb_itr++) {
-        const uint8_t uv_pass = ctx->txb_itr == 0;
+        const uint8_t  uv_pass      = ctx->txb_itr == 0;
+        const uint32_t cb_offset_uv = ctx->coded_area_sb_cb_offset_uv;
 
         // Copy quantized coeffs to EncDec buffers if EncDec was bypassed; if pred depth only was used
         // and NSQ is OFF data was copied directly to EncDec buffers in MD
@@ -495,8 +478,8 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
 #endif
 
         // Perform CDF update (MD feature) if enabled
-        if (pcs->cdf_ctrl.update_coef) {
-            update_coeff_cdf(pcs, ctx, blk_ptr);
+        if (pcs->cdf_ctrl.update_coef && !coef_replay_skip) {
+            update_coeff_cdf(pcs, ctx, blk_ptr, cb_offset_uv);
         }
 
         blk_coded_area += tx_width * tx_height;
@@ -508,12 +491,6 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
         }
     }
 
-    if (!md_ctx->bypass_encdec) {
-        md_ctx->blk_org_x = ctx->blk_org_x;
-        md_ctx->blk_org_y = ctx->blk_org_y;
-        md_ctx->blk_geom  = ctx->blk_geom;
-        svt_aom_update_mi_map_enc_dec(blk_ptr, md_ctx, pcs);
-    }
     if (pcs->cdf_ctrl.update_se) {
         // Update the partition Neighbor Array
         PARTITION_CONTEXT above = partition_context_lookup[av1_to_av2_bsize[blk_geom->bsize]].above;
@@ -554,25 +531,10 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
                              !blk_ptr->block_has_coeff,
                              &pcs->ec_ctx_array[sb_index],
                              1 /*allow_update_cdf*/);
-        MACROBLOCK*                       x         = md_ctx->av2x;
-        MACROBLOCKD*                      xd        = &x->e_mbd;
-        const CommonModeInfoParams* const mi_params = &cm->mi_params;
-        const int                         grid_idx  = mi_row * mi_params->mi_stride + mi_col;
-        xd->mi                                      = mi_params->mi_grid_base + grid_idx;
-        xd->mi_stride                               = mi_params->mi_stride;
-        x->mbmi_ext_frame                           = &blk_ptr->mbmi_ext_frame;
-        MB_MODE_INFO* const av2_mbmi                = xd->mi[0];
-        const BLOCK_SIZE    av2_bsize               = av2_mbmi->sb_type[xd->tree_type == CHROMA_PART];
-        set_mi_row_col(cm,
-                       xd,
-                       &xd->tile,
-                       mi_row,
-                       mi_size_high[av2_bsize],
-                       mi_col,
-                       mi_size_wide[av2_bsize],
-                       mi_params->mi_rows,
-                       mi_params->mi_cols,
-                       &av2_mbmi->chroma_ref_info);
+        MB_MODE_INFO* const av2_mbmi = xd->mi[0];
+        if (!av2_mbmi->skip_mode && is_inter_block(av2_mbmi, xd->tree_type)) {
+            av2_collect_neighbors_ref_counts(xd);
+        }
         update_stats(cm, x);
     }
 

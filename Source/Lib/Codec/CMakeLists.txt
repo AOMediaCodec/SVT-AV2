@@ -415,6 +415,7 @@ set(avm_compat_files
         avm_compat/av2/encoder/rdopt.c
         avm_compat/av2/encoder/hybrid_fwd_txfm.h
         avm_compat/av2/encoder/hybrid_fwd_txfm.c
+        avm_compat/av2/encoder/tokenize.h
         avm_compat/av2/encoder/encodetxb.h
         avm_compat/av2/encoder/encodetxb.c
         avm_compat/av2/common/reconinter.h

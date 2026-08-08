@@ -389,9 +389,9 @@ uint8_t av2_get_txb_entropy_context(const tran_low_t* qcoeff, const SCAN_ORDER* 
  * \param[in]    arg          This parameter will be translated into
  * tokenize_b_args, in which RUN_TYPE indicates using regular mode or dry run.
  */
-//void av2_update_and_record_txb_context(int plane, int block, int blk_row,
-//                                       int blk_col, BLOCK_SIZE plane_bsize,
-//                                       TX_SIZE tx_size, void *arg);
+void av2_update_and_record_txb_context(int plane, int block, int blk_row,
+                                       int blk_col, BLOCK_SIZE plane_bsize,
+                                       TX_SIZE tx_size, void *arg);
 
 /*!\brief Update the probability model (cdf) and the entropy context related to
  * coefficient coding for a transform block when the transform type is 2D
@@ -429,9 +429,9 @@ uint8_t av2_get_txb_entropy_context(const tran_low_t* qcoeff, const SCAN_ORDER* 
  * \param[in]    arg          This parameter will be translated into
  * tokenize_b_args, in which RUN_TYPE indicates using regular mode or dry run.
  */
-//void av2_update_and_record_txb_skip_context(int plane, int block, int blk_row,
-//                                            int blk_col, BLOCK_SIZE plane_bsize,
-//                                            TX_SIZE tx_size, void *arg);
+void av2_update_and_record_txb_skip_context(int plane, int block, int blk_row,
+                                            int blk_col, BLOCK_SIZE plane_bsize,
+                                            TX_SIZE tx_size, void *arg);
 
 /*!\brief Adjust the magnitude of quantized coefficients to achieve better
  * rate-distortion (RD) trade-off if transform type is trigonomentic.
