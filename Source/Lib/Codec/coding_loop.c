@@ -29,7 +29,7 @@
 #include "pack_unpack_c.h"
 #include "enc_inter_prediction.h"
 #include "avm_compat/av2/encoder/block.h"
-#include "avm_compat/av2/encoder/partition_search.h"
+#include "avm_compat/av2/encoder/cdf_update.h"
 #include "avm_compat/av2/common/mvref_common.h"
 #include "avm_compat/av2/encoder/encodetxb.h"
 #include "avm_compat/av2/encoder/tokenize.h"

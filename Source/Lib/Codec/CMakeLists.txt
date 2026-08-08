@@ -408,10 +408,8 @@ set(avm_compat_files
         avm_compat/av2/encoder/enc_enums.h
         avm_compat/av2/encoder/tx_search.h
         avm_compat/av2/encoder/tx_search.c
-        avm_compat/av2/encoder/encodeframe_utils.h
-        avm_compat/av2/encoder/encodeframe_utils.c
-        avm_compat/av2/encoder/partition_search.h
-        avm_compat/av2/encoder/partition_search.c
+        avm_compat/av2/encoder/cdf_update.h
+        avm_compat/av2/encoder/cdf_update.c
         avm_compat/av2/encoder/rdopt.c
         avm_compat/av2/encoder/hybrid_fwd_txfm.h
         avm_compat/av2/encoder/hybrid_fwd_txfm.c
