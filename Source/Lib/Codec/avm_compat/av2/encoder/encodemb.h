@@ -90,8 +90,8 @@ void av2_setup_xform(const AV2_COMMON* cm, MACROBLOCK* x, int plane, TX_SIZE tx_
 void av2_setup_quant(TX_SIZE tx_size, int use_optimize_b, int xform_quant_idx, int use_quant_b_adapt,
                      QUANT_PARAM* qparam);
 
-void av2_update_trellisq(int use_optimize_b, int xform_quant_idx,
-                         int use_quant_b_adapt, QUANT_PARAM *qparam);
+// void av2_update_trellisq(int use_optimize_b, int xform_quant_idx,
+//                          int use_quant_b_adapt, QUANT_PARAM *qparam);
 
 // void av2_setup_qmatrix(const CommonQuantParams *quant_params,
 //                        const MACROBLOCKD *xd, int plane, TX_SIZE tx_size,

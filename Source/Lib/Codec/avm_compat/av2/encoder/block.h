@@ -19,7 +19,6 @@
 #include "../common/entropymode.h"
 #include "../common/enums.h"
 #include "../common/blockd.h"
-#include "enc_enums.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -285,148 +284,6 @@ typedef struct {
     WARP_CANDIDATE warp_param_stack[MAX_WARP_REF_CANDIDATES];
 
 } MB_MODE_INFO_EXT_FRAME;
-
-/*! \brief Defines the parameters used to perform txfm search.
- *
- * For the most part, this determines how various speed features are used.
- */
-typedef struct {
-    /*! \brief Whether to limit the intra txfm search type to the default txfm.
-   *
-   * This could either be a result of either sequence parameter or speed
-   * features.
-   */
-    //int use_default_intra_tx_type;
-    /*! \brief Whether to limit the inter txfm search type to the default txfm.
-   *
-   * \copydetails use_default_intra_tx_type
-   */
-    //int use_default_inter_tx_type;
-
-    //! Whether to prune 2d transforms based on 1d transform results.
-    //int prune_2d_txfm_mode;
-
-    /*! \brief Variable from \ref WinnerModeParams based on current eval mode.
-   *
-   * See the documentation for \ref WinnerModeParams for more detail.
-   */
-    //unsigned int coeff_opt_dist_threshold;
-    //! \copydoc coeff_opt_dist_threshold
-    //unsigned int coeff_opt_satd_threshold;
-    //! \copydoc coeff_opt_dist_threshold
-    //unsigned int tx_domain_dist_threshold;
-    //! \copydoc coeff_opt_dist_threshold
-    TX_SIZE_SEARCH_METHOD tx_size_search_method;
-    //! \copydoc coeff_opt_dist_threshold
-    //unsigned int use_transform_domain_distortion;
-    //! \copydoc coeff_opt_dist_threshold
-    unsigned int skip_txfm_level;
-
-    /*! \brief How to search for the optimal tx_size
-   *
-   * If ONLY_4X4, use TX_4X4; if TX_MODE_LARGEST, use the largest tx_size for
-   * the current partition block; if TX_MODE_SELECT, search through the whole
-   * tree.
-   *
-   * \attention
-   * Although this looks suspicious similar to a bitstream element, this
-   * tx_mode_search_type is only used internally by the encoder, and is *not*
-   * written to the bitstream. It determines what kind of tx_mode would be
-   * searched. For example, we might set it to TX_MODE_LARGEST to find a good
-   * candidate, then code it as TX_MODE_SELECT.
-   */
-    TX_MODE tx_mode_search_type;
-
-    /*!
-   * Flag to enable/disable DC block prediction.
-   */
-    //unsigned int predict_dc_level;
-} TxfmSearchParams;
-
-/*!\cond */
-//#define MAX_NUM_8X8_TXBS ((MAX_MIB_SIZE >> 1) * (MAX_MIB_SIZE >> 1))
-//#define MAX_NUM_16X16_TXBS ((MAX_MIB_SIZE >> 2) * (MAX_MIB_SIZE >> 2))
-//#define MAX_NUM_32X32_TXBS ((MAX_MIB_SIZE >> 3) * (MAX_MIB_SIZE >> 3))
-//#define MAX_NUM_64X64_TXBS ((MAX_MIB_SIZE >> 4) * (MAX_MIB_SIZE >> 4))
-/*!\endcond */
-
-/*! \brief Stores various encoding/search decisions related to txfm search.
- *
- * This struct contains a cache of previous txfm results, and some buffers for
- * the current txfm decision.
- */
-typedef struct {
-    //! Whether to skip transform and quantization on a partition block level.
-    //int skip_txfm;
-
-    /*! \brief Whether to skip transform and quantization on a txfm block level.
-   *
-   * Skips transform and quantization on a transform block level inside the
-   * current partition block. For each plane, when we are skipping transform and
-   * quantization, the last bit will be set to 1.
-   */
-    uint8_t blk_skip[MAX_MB_PLANE][MAX_MIB_SIZE * MAX_MIB_SIZE];
-
-    /*! \brief Transform types inside the partition block
-   *
-   * Keeps a record of what kind of transform to use for each of the transform
-   * block inside the partition block.
-   * \attention The buffer here is *never* directly used. Instead, this just
-   * allocates the memory for MACROBLOCKD::tx_type_map during rdopt on the
-   * partition block. So if we need to save memory, we could move the allocation
-   * to pick_sb_mode instead.
-   * If secondary transform in enabled (IST) each element of the array
-   * stores both primary and secondary transform types as shown below: Bits 4~5
-   * of each element stores secondary tx_type Bits 0~3 of each element stores
-   * primary tx_type
-   */
-    //TX_TYPE tx_type_map_[MAX_MIB_SIZE * MAX_MIB_SIZE];
-    //! \brief CCTX types inside the partition block.
-    //CctxType cctx_type_map_[MAX_MIB_SIZE * MAX_MIB_SIZE];
-
-    /** \name Txfm hash records
-   * Hash records of the transform search results based on the residue. There
-   * are two main types here:
-   * - MB_RD_RECORD: records a whole *partition block*'s inter-mode txfm result.
-   *   Since this operates on the partition block level, this can give us a
-   *   whole txfm partition tree.
-   * - TXB_RD_RECORD: records a txfm search result within a transform blcok
-   *   itself. This operates on txb level only and onlyt appplies to square
-   *   txfms.
-   */
-    /**@{*/
-    //! Txfm hash record for the whole coding block.
-    //MB_RD_RECORD mb_rd_record;
-
-    //! Inter mode txfm hash record for TX_8X8 blocks.
-    //TXB_RD_RECORD txb_rd_record_8X8[MAX_NUM_8X8_TXBS];
-    //! Inter mode txfm hash record for TX_16X16 blocks.
-    //TXB_RD_RECORD txb_rd_record_16X16[MAX_NUM_16X16_TXBS];
-    //! Inter mode txfm hash record for TX_32X32 blocks.
-    //TXB_RD_RECORD txb_rd_record_32X32[MAX_NUM_32X32_TXBS];
-    //! Inter mode txfm hash record for TX_64X64 blocks.
-    //TXB_RD_RECORD txb_rd_record_64X64[MAX_NUM_64X64_TXBS];
-    //! Intra mode txfm hash record for square tx blocks.
-    //TXB_RD_RECORD txb_rd_record_intra;
-    /**@}*/
-
-    /*! \brief Number of txb splits.
-   *
-   * Keep track of how many times we've used split tx partition for transform
-   * blocks. Somewhat misleadingly, this parameter doesn't actually keep track
-   * of the count of the current block. Instead, it's a cumulative count across
-   * of the whole frame. The main usage is that if txb_split_count is zero, then
-   * we can signal TX_MODE_LARGEST at frame level.
-   */
-    // TODO(chiyotsai@google.com): Move this to a more appropriate location such
-    // as ThreadData.
-    //unsigned int txb_split_count;
-} TxfmSearchInfo;
-
-//#undef MAX_NUM_8X8_TXBS
-//#undef MAX_NUM_16X16_TXBS
-//#undef MAX_NUM_32X32_TXBS
-//#undef MAX_NUM_64X64_TXBS
 
 /*! \brief Encoder's parameters related to the current coding block.
  *
@@ -1025,7 +882,7 @@ typedef struct macroblock {
    * search model to select prediction modes, or full complexity model
    * to select transform kernel.
    */
-    TXFM_RD_MODEL rd_model;
+    //TXFM_RD_MODEL rd_model;
 
     /*! \brief Stores the inter mode information needed to build an rd model.
    *
@@ -1089,14 +946,14 @@ typedef struct macroblock {
    * Stores various txfm search related parameters such as txfm_type, txfm_size,
    * trellis eob search, etc.
    */
-    TxfmSearchParams txfm_search_params;
+    //TxfmSearchParams txfm_search_params;
 
     /*! \brief Results of the txfm searches that have been done.
    *
    * Caches old txfm search results and keeps the current txfm decisions to
    * facilitate rdopt.
    */
-    TxfmSearchInfo txfm_search_info;
+    //TxfmSearchInfo txfm_search_info;
     /**@}*/
     /*****************************************************************************
    * \name Misc
@@ -1132,9 +989,9 @@ typedef struct macroblock {
    */
     //int palette_pixels;
     /*! \brief Whether to prune current transform partition search. */
-    int prune_tx_partition;
+    //int prune_tx_partition;
     /*! \brief Keep records of top rdcosts of transform partition search. */
-    int64_t top_tx_part_rd[TOP_TX_PART_COUNT];
+    //int64_t top_tx_part_rd[TOP_TX_PART_COUNT];
     /*! \brief Keep records of top rdcosts of transform partition search, which
    * are used for pruning transform partition type evaluation in inter mode
    * evaluation. */

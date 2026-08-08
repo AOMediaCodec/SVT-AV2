@@ -123,12 +123,14 @@ static void highbd_variance64(const uint16_t* a, int a_stride, const uint16_t* b
     *sse = tsse;
 }
 
-uint64_t avm_highbd_sse_odd_size(const uint16_t* a, int a_stride, const uint16_t* b, int b_stride, int w, int h) {
-    uint64_t sse;
-    int64_t  sum;
-    highbd_variance64(a, a_stride, b, b_stride, w, h, &sse, &sum);
-    return sse;
-}
+// uint64_t avm_highbd_sse_odd_size(const uint16_t *a, int a_stride,
+//                                  const uint16_t *b, int b_stride, int w,
+//                                  int h) {
+//   uint64_t sse;
+//   int64_t sum;
+//   highbd_variance64(a, a_stride, b, b_stride, w, h, &sse, &sum);
+//   return sse;
+// }
 
 static void highbd_8_variance(const uint16_t* a8, int a_stride, const uint16_t* b8, int b_stride, int w, int h,
                               uint32_t* sse, int* sum) {

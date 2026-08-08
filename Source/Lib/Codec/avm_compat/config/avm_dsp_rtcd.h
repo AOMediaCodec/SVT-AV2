@@ -37,13 +37,6 @@ void avm_highbd_upsampled_pred_c(struct macroblockd* xd, const struct AV2Common*
                                  int is_scaled_ref);
 #define avm_highbd_upsampled_pred avm_highbd_upsampled_pred_c
 
-void avm_highbd_convolve_copy_c(const uint16_t* src, ptrdiff_t src_stride, uint16_t* dst, ptrdiff_t dst_stride, int w,
-                                int h);
-#define avm_highbd_convolve_copy avm_highbd_convolve_copy_c
-
-uint64_t avm_sum_squares_2d_i16_c(const int16_t* src, int stride, int width, int height);
-#define avm_sum_squares_2d_i16 avm_sum_squares_2d_i16_c
-
 #ifdef __cplusplus
 } // extern "C"
 #endif

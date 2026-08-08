@@ -355,7 +355,6 @@ set(avm_compat_files
         avm_compat/avm_dsp/avm_dsp_common.h
         avm_compat/avm_dsp/quantize.h
         avm_compat/avm_dsp/quantize.c
-        avm_compat/avm_dsp/sum_squares.c
         avm_compat/avm_dsp/intrapred_common.h
         avm_compat/avm_dsp/intrapred.c
         avm_compat/avm_dsp/binary_codes_writer.h
@@ -405,12 +404,10 @@ set(avm_compat_files
         avm_compat/av2/encoder/encodemb.c
         avm_compat/av2/encoder/trellis_quant.h
         avm_compat/av2/encoder/trellis_quant.c
-        avm_compat/av2/encoder/enc_enums.h
-        avm_compat/av2/encoder/tx_search.h
-        avm_compat/av2/encoder/tx_search.c
+        avm_compat/av2/encoder/avm_tx_search.h
+        avm_compat/av2/encoder/avm_tx_search.c
         avm_compat/av2/encoder/cdf_update.h
         avm_compat/av2/encoder/cdf_update.c
-        avm_compat/av2/encoder/rdopt.c
         avm_compat/av2/encoder/hybrid_fwd_txfm.h
         avm_compat/av2/encoder/hybrid_fwd_txfm.c
         avm_compat/av2/encoder/tokenize.h
