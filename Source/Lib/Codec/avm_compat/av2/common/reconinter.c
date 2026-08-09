@@ -3597,15 +3597,15 @@ static void build_inter_predictors_8x8_and_bigger(
     //   inter_pred_params.mask_comp.seg_mask = xd->seg_mask;
     // }
 
-    // if (ref == 1 && inter_pred_params.conv_params.do_average == 1) {
-    //   if (get_cwp_idx(mi) != CWP_EQUAL) {
-    //     int8_t weight = get_cwp_idx(mi);
-    //     assert(mi->cwp_idx >= CWP_MIN && mi->cwp_idx <= CWP_MAX);
-    //     inter_pred_params.conv_params.fwd_offset = weight;
-    //     inter_pred_params.conv_params.bck_offset =
-    //         (1 << CWP_WEIGHT_BITS) - weight;
-    //   }
-    // }
+    if (ref == 1 && inter_pred_params.conv_params.do_average == 1) {
+      if (get_cwp_idx(mi) != CWP_EQUAL) {
+        int8_t weight = get_cwp_idx(mi);
+        assert(mi->cwp_idx >= CWP_MIN && mi->cwp_idx <= CWP_MAX);
+        inter_pred_params.conv_params.fwd_offset = weight;
+        inter_pred_params.conv_params.bck_offset =
+            (1 << CWP_WEIGHT_BITS) - weight;
+      }
+    }
 
     // if (use_optflow_refinement) {
     //   inter_pred_params.interp_filter_params[0] =

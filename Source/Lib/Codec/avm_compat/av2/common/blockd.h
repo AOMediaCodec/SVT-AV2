@@ -3545,11 +3545,11 @@ static INLINE int is_cwp_allowed(const MB_MODE_INFO *mbmi) {
   use_cwp &= (mbmi->jmvd_scale_mode == 0);
   return use_cwp;
 }
-// // Return the index for compound weighted prediction
-// static INLINE int8_t get_cwp_idx(const MB_MODE_INFO *mbmi) {
-//   assert(mbmi->cwp_idx <= CWP_MAX && mbmi->cwp_idx >= CWP_MIN);
-//   return mbmi->cwp_idx;
-// }
+// Return the index for compound weighted prediction
+static INLINE int8_t get_cwp_idx(const MB_MODE_INFO *mbmi) {
+  assert(mbmi->cwp_idx <= CWP_MAX && mbmi->cwp_idx >= CWP_MIN);
+  return mbmi->cwp_idx;
+}
 
 /*!\endcond */
 /* clang-format on */
