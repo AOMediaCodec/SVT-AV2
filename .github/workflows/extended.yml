@@ -70,7 +70,7 @@ jobs:
           cmake --build vec --target TestVectors
       - name: Save test vectors cache
         uses: actions/cache/save@v6.1.0
-        if: steps.cache.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
+        if: steps.cache.outputs.cache-hit != 'true' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
         with:
           path: vectors
           key: ${{ steps.cache.outputs.cache-primary-key }}
