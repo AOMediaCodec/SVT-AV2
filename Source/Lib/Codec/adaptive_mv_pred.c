@@ -223,7 +223,6 @@ void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_
         const int          x_mis  = AVMMIN(bw, cm->mi_params.mi_cols - mi_col);
         const int          y_mis  = AVMMIN(bh, cm->mi_params.mi_rows - mi_row);
         MACROBLOCKD* const xd     = &x->e_mbd;
-        x->svt_md_ctx             = ctx;
         xd->tree_type             = SHARED_PART;
         xd->is_cfl_allowed_in_sdp = CFL_ALLOWED_FOR_CHROMA;
         xd->global_motion         = cm->global_motion;

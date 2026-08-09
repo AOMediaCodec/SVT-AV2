@@ -640,6 +640,28 @@ typedef struct PC_TREE {
     CHROMA_REF_INFO chroma_ref_info;
 } PC_TREE;
 
+// Temporary buffers used by AVM encode path. The buffers are indexed by block offset (mi units) rather than
+// the SVT-style txb offset. Size will need to increase when additional TX blocks or larger SB size are added.
+#define MAX_TXB_BLOCK_INDEX 1024
+
+typedef struct AvmEobData {
+    uint16_t y[MAX_TXB_BLOCK_INDEX];
+    uint16_t u[MAX_TXB_COUNT_UV];
+    uint16_t v[MAX_TXB_COUNT_UV];
+} AvmEobData;
+
+typedef struct AvmBobData {
+    uint16_t y[MAX_TXB_BLOCK_INDEX];
+    uint16_t u[MAX_TXB_COUNT_UV];
+    uint16_t v[MAX_TXB_COUNT_UV];
+} AvmBobData;
+
+typedef struct AvmTxbCtxData {
+    uint8_t y[MAX_TXB_BLOCK_INDEX];
+    uint8_t u[MAX_TXB_COUNT_UV];
+    uint8_t v[MAX_TXB_COUNT_UV];
+} AvmTxbCtxData;
+
 typedef struct ModeDecisionContext {
     Dctor dctor;
 
@@ -843,6 +865,12 @@ typedef struct ModeDecisionContext {
     PartitionCtrls         part_ctrls;
     RdoqCtrls           rdoq_ctrls;
     uint8_t             sb_size;
+
+    // Data to store eob/bob/txb_ctx for avm encode paths. avm uses block offsets, rather than txb_itr to index the fields.
+    // Hence we add dedicated (larger) structs to use just for the avm encode paths (data copied to smaller svt structures after).
+    AvmEobData          avm_eob;
+    AvmBobData          avm_bob;
+    AvmTxbCtxData       avm_txb_ctx;
     PictureBufferDesc*  recon_coeff_ptr[TX_TYPES];
     PictureBufferDesc*  recon_ptr[TX_TYPES];
     PictureBufferDesc*  quant_coeff_ptr[TX_TYPES];

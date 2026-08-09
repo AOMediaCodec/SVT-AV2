@@ -6143,6 +6143,16 @@ static bool is_valid_av2_split_partition(PictureControlSet* pcs, ModeDecisionCon
         return partition == derived_partition;
     }
 
+    // split only allowed for 128x128 and 256x256
+    if (pcs->slice_type == I_SLICE && partition_allowed[PARTITION_SPLIT] && partition != PARTITION_SPLIT) {
+        assert(is_square_split_eligible(bsize, cm->sb_size));
+        return false;
+    }
+    const int max_dim = MAX(block_size_wide[subsize], block_size_high[subsize]);
+    if (pcs->slice_type == I_SLICE && partition == PARTITION_NONE && max_dim > 64) {
+        return false;
+    }
+
     if (ctx->part_ctrls.use_sq_only) {
         if ((partition == PARTITION_NONE && block_size_wide[subsize] != block_size_high[subsize]) ||
             (partition_allowed[PARTITION_SPLIT] && partition != PARTITION_SPLIT && partition != PARTITION_NONE) ||
@@ -6201,7 +6211,10 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
         if (!is_valid_av2_split_partition(pcs, ctx, pc_tree, partition, mi_row, mi_col)) {
             continue;
         }
-        if (ctx->part_ctrls.H_vs_V_split_rate_th) {
+        const int max_dim = MAX(block_size_wide[pc_tree->bsize], block_size_high[pc_tree->bsize]);
+        if (ctx->part_ctrls.H_vs_V_split_rate_th &&
+            (pcs->slice_type != I_SLICE || max_dim <= 64 ||
+             (partition_rates[PARTITION_HORZ] && partition_rates[PARTITION_VERT]))) {
             if (partition == PARTITION_HORZ &&
                 partition_rates[PARTITION_HORZ] * ctx->part_ctrls.H_vs_V_split_rate_th >
                     partition_rates[PARTITION_VERT] * 100) {
