@@ -38,6 +38,7 @@
 #include "utility.h"
 #include "adaptive_mv_pred.h"
 #include "recon_intra.h"
+
 #include "av1me.h"
 #include "avm_compat/av2/common/mvref_common.h"
 #include "avm_compat/av2/common/pred_common.h"
@@ -700,6 +701,38 @@ static void inj_comp_modes(PictureControlSet* pcs, ModeDecisionContext* ctx, uin
     *total_cand_count = cand_count;
 }
 
+static void av2_inject_cwp_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx,
+                                      const ModeDecisionCandidate* base_cand, uint32_t* cand_total_cnt) {
+    AV2_COMMON* const      cm         = pcs->ppcs->av2_cm;
+    ModeDecisionCandidate* cand_array = ctx->fast_cand_array;
+    uint32_t               cand_idx   = *cand_total_cnt;
+
+    if (!cm->features.enable_cwp || !is_cwp_allowed(&base_cand->mbmi)) {
+        return;
+    }
+
+    const int same_side = is_ref_frame_same_side(cm, &base_cand->mbmi);
+    for (int cwp_search_idx = 1; cwp_search_idx < MAX_CWP_NUM; cwp_search_idx++) {
+        const int8_t cwp_idx = cwp_weighting_factor[same_side][cwp_search_idx];
+        if (cwp_idx == -1) {
+            break;
+        }
+        if (cand_idx + 1 >= pcs->ppcs->max_can_count) {
+            break;
+        }
+        ModeDecisionCandidate* cand = &cand_array[cand_idx];
+        *cand                       = *base_cand;
+        /* AVM re-asserts these on every weight iteration (rdopt.c:5098-5103). */
+        cand->mbmi.interinter_comp.type = COMPOUND_AVERAGE;
+        cand->mbmi.comp_group_idx       = 0;
+        cand->mbmi.motion_mode          = SIMPLE_TRANSLATION;
+        cand->mbmi.cwp_idx              = cwp_idx;
+        INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
+    }
+
+    *cand_total_cnt = cand_idx;
+}
+
 static void av2_inject_near_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t* cand_total_cnt,
                                        const bool allow_bipred) {
     BlkStruct*             blk_ptr    = ctx->blk_ptr;
@@ -876,6 +909,8 @@ static void av2_inject_near_candidates(PictureControlSet* pcs, ModeDecisionConte
                         set_most_probable_mv_precision(NULL, &cand->mbmi, NOT_USED_VALUE);
 
                         INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
+
+                        av2_inject_cwp_candidates(pcs, ctx, cand, &cand_idx);
                         ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv0.as_int;
                         ctx->injected_mvs[ctx->injected_mv_count][1].as_int = to_inj_mv1.as_int;
                         ctx->injected_ref_types[ctx->injected_mv_count]     = ref_pair;
