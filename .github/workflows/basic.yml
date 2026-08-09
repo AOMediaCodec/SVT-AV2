@@ -712,7 +712,7 @@ jobs:
           CXXFLAGS: -Wshadow -pipe
           LDFLAGS: -static -static-libgcc -static-libstdc++ -Wshadow -pipe
         run: |
-          cmake -S . -B Build -G Ninja \
+          cmake -S ${GITHUB_WORKSPACE} -B ${GITHUB_WORKSPACE}/Build -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
             -DREPRODUCIBLE_BUILDS=ON \
             -DBUILD_SHARED_LIBS=OFF \
@@ -721,7 +721,7 @@ jobs:
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
       - name: Build
         run: |
-          cmake --build Build --parallel
+          cmake --build ${GITHUB_WORKSPACE}/Build --parallel
           ccache -s
       - name: Save ccache
         uses: actions/cache/save@v6.1.0
