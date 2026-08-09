@@ -237,11 +237,12 @@ void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_
         // This ensures warped MVs computed by assign_warpmv() start from a known state
         init_submi(xd, cm, mi_row, mi_col, bsize);
 
-        xd->mi[0]->motion_mode   = SIMPLE_TRANSLATION;
-        xd->mi[0]->interp_fltr   = 0;
-        xd->mi[0]->cwp_idx       = CWP_EQUAL;
-        xd->mi[0]->refinemv_flag = 0;
-        xd->mi[0]->region_type   = frame_is_intra_only(cm) ? INTRA_REGION : MIXED_INTER_INTRA_REGION;
+        xd->mi[0]->motion_mode     = SIMPLE_TRANSLATION;
+        xd->mi[0]->interp_fltr     = 0;
+        xd->mi[0]->cwp_idx         = CWP_EQUAL;
+        xd->mi[0]->refinemv_flag   = 0;
+        xd->mi[0]->jmvd_scale_mode = 0;
+        xd->mi[0]->region_type     = frame_is_intra_only(cm) ? INTRA_REGION : MIXED_INTER_INTRA_REGION;
 
         setup_src_planes(pcs, ctx);
         av2_frame_init_quantizer(cm, pcs->ppcs->scs->enc_ctx->enc_quant_dequant_params, x);
