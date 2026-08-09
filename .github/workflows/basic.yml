@@ -542,12 +542,12 @@ jobs:
       - name: Configure CMake
         run: |
           $env:PATH = "C:\Program Files\NASM;$env:PATH"
-          cmake -S . -B Build -G "Visual Studio 16 2019" -A x64 `
+          cmake -S ${env:GITHUB_WORKSPACE} -B ${env:GITHUB_WORKSPACE}/Build -G "Visual Studio 16 2019" -A x64 `
             -DREPRODUCIBLE_BUILDS=ON `
             -DBUILD_SHARED_LIBS=ON `
             -DBUILD_TESTING=OFF
       - name: Build
-        run: cmake --build Build --config Release --parallel
+        run: cmake --build ${env:GITHUB_WORKSPACE}/Build --config Release --parallel
       - name: Upload release artifacts
         uses: actions/upload-artifact@v7.0.0
         with:
