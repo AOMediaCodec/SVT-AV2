@@ -674,6 +674,9 @@ jobs:
     defaults:
       run:
         shell: msys2 {0}
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_COMPRESS: 1
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
@@ -709,8 +712,6 @@ jobs:
           CXXFLAGS: -Wshadow -pipe
           LDFLAGS: -static -static-libgcc -static-libstdc++ -Wshadow -pipe
         run: |
-          export CCACHE_DIR="$PWD/.ccache"
-          export CCACHE_COMPRESS=1
           cmake -S . -B Build -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
             -DREPRODUCIBLE_BUILDS=ON \
@@ -720,7 +721,6 @@ jobs:
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
       - name: Build
         run: |
-          export CCACHE_DIR="$PWD/.ccache"
           cmake --build Build --parallel
           ccache -s
       - name: Save ccache
