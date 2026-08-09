@@ -1105,21 +1105,21 @@ static void write_warpmv_with_mvd_flag(FRAME_CONTEXT* ec_ctx, const MB_MODE_INFO
 //                    jmvd_scale_cnt);
 // }
 
-// // Write the index for the weighting factor of compound weighted prediction
-// static AVM_INLINE void write_cwp_idx(MACROBLOCKD *xd, avm_writer *w,
-//                                      const AV2_COMMON *const cm,
-//                                      const MB_MODE_INFO *const mbmi) {
-//   const int8_t final_idx = get_cwp_coding_idx(mbmi->cwp_idx, 1, cm, mbmi);
+// Write the index for the weighting factor of compound weighted prediction
+static AVM_INLINE void write_cwp_idx(MACROBLOCKD* xd, avm_writer* w, const AV2_COMMON* const cm,
+                                     const MB_MODE_INFO* const mbmi) {
+    const int8_t final_idx = get_cwp_coding_idx(mbmi->cwp_idx, 1, cm, mbmi);
 
-//   int bit_cnt = 0;
-//   const int ctx = 0;
-//   for (int idx = 0; idx < MAX_CWP_NUM - 1; ++idx) {
-//     avm_write_symbol(w, final_idx != idx,
-//                      xd->tile_ctx->cwp_idx_cdf[ctx][bit_cnt], 2);
-//     if (final_idx == idx) break;
-//     ++bit_cnt;
-//   }
-// }
+    int       bit_cnt = 0;
+    const int ctx     = 0;
+    for (int idx = 0; idx < MAX_CWP_NUM - 1; ++idx) {
+        avm_write_symbol(w, final_idx != idx, xd->tile_ctx->cwp_idx_cdf[ctx][bit_cnt], 2);
+        if (final_idx == idx) {
+            break;
+        }
+        ++bit_cnt;
+    }
+}
 
 static AVM_INLINE void write_inter_compound_mode(MACROBLOCKD* xd, avm_writer* w, PREDICTION_MODE mode,
                                                  const AV2_COMMON* cm, const MB_MODE_INFO* const mbmi,
@@ -3046,8 +3046,9 @@ static AVM_INLINE void pack_inter_mode_mvs(AV2_COMMON* const cm, MACROBLOCK* x, 
         //     }
         //   }
         // }
-        // if (cm->features.enable_cwp && is_cwp_allowed(mbmi) && !mbmi->skip_mode)
-        //   write_cwp_idx(xd, w, cm, mbmi);
+        if (cm->features.enable_cwp && is_cwp_allowed(mbmi) && !mbmi->skip_mode) {
+            write_cwp_idx(xd, w, cm, mbmi);
+        }
 
         write_mb_interp_filter(cm, xd, w);
     }

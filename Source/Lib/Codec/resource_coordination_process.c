@@ -615,6 +615,7 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     p->enable_ibp = 1;
     p->order_hint_info.enable_ref_frame_mvs = 1;
     p->enable_mv_traj                       = 1;
+    p->enable_cwp = 1;
 #if CONFIG_CCSO
     p->enable_ccso               = scs->seq_header.enable_ccso;
     p->ccso_unit_matches_sb_size = 0; // Set to use default unit size
@@ -680,6 +681,7 @@ static void av2_fill_common_from_svt2(AV2_COMMON* cm, PictureParentControlSet* p
     cm->features.tcq_mode            = (cm->seq_params.enable_tcq == TCQ_DISABLE) ? TCQ_DISABLE : TCQ_8ST;
     // allow_parity_hiding mirrors the seq-level flag: PH is off when TCQ_8ST is active.
     cm->features.allow_parity_hiding = cm->seq_params.enable_parity_hiding;
+    cm->features.enable_cwp          = cm->seq_params.enable_cwp;
     cm->features.reduced_tx_set_used = 0;
     cm->features.allow_intrabc       = 0;
     cm->features.max_drl_bits        = cm->seq_params.def_max_drl_bits;
