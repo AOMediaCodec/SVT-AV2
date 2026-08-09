@@ -1,4 +1,4 @@
-/*
+﻿/*
 * Copyright(c) 2019 Intel Corporation
 * Copyright (c) 2016, Alliance for Open Media. All rights reserved
 *
@@ -46,6 +46,7 @@
 #include "avm_compat/av2/common/reconinter.h"
 #include "avm_compat/av2/common/warp_motion2.h"
 #include "avm_compat/av2/encoder/encoder_utils.h"
+#include "avm_compat/av2/encoder/palette2.h"
 #include "avm_compat/av2/encoder/mcomp2.h"
 #include "avm_compat/avm_dsp/variance.h"
 
@@ -3105,6 +3106,144 @@ int svt_av2_allow_palette(int allow_palette, BlockSize bsize) {
         bsize >= SV1_BLOCK_8X8;
 }
 
+#if EN_AV2_PALETTE
+// Bring-up only: rebuild the color map from the tokens exactly as the decoder does, and compare
+// against the map the encoder predicted from. Splits a recon mismatch into "tokenization wrong"
+// vs "prediction wrong" without needing to instrument the decoder.
+static void verify_palette_tok_roundtrip(ModeDecisionContext* ctx, BlkStruct* blk_ptr) {
+    MACROBLOCKD* const xd = &ctx->av2x->e_mbd;
+    int                plane_width, plane_height, rows, cols;
+    av2_get_block_dimensions(
+        blk_ptr->mbmi.sb_type[PLANE_TYPE_Y], 0, xd, &plane_width, &plane_height, &rows, &cols);
+
+    const uint8_t* const    src_map          = blk_ptr->color_index_map[0];
+    const TokenExtra*       p                = blk_ptr->palette_tok;
+    const int               n                = blk_ptr->mbmi.palette_mode_info.palette_size[0];
+    const bool              direction_allow  = plane_width < 64 && plane_height < 64;
+    const int               direction        = direction_allow ? p->direction : 0;
+    const int               ax1_limit        = direction ? rows : cols;
+    const int               ax2_limit        = direction ? cols : rows;
+    static uint8_t          rec[MAX_PALETTE_SQUARE];
+
+    for (int ax2 = 0; ax2 < ax2_limit; ++ax2) {
+        const int flag = p->identity_row_flag;
+        for (int ax1 = 0; ax1 < ax1_limit; ++ax1) {
+            const int y = direction ? ax1 : ax2;
+            const int x = direction ? ax2 : ax1;
+            if (ax2 == 0 && ax1 == 0) {
+                rec[y * plane_width + x] = p->token;
+            } else if (flag == 2) {
+                const int py = direction ? ax1 : ax2 - 1;
+                const int px = direction ? ax2 - 1 : ax1;
+                rec[y * plane_width + x] = rec[py * plane_width + px];
+            } else if (flag == 1 && ax1 > 0) {
+                const int fy = direction ? 0 : ax2;
+                const int fx = direction ? ax2 : 0;
+                rec[y * plane_width + x] = rec[fy * plane_width + fx];
+            } else {
+                uint8_t color_order[PALETTE_MAX_SIZE];
+                int     color_idx;
+                svt_av2_get_palette_color_index_context(rec, plane_width, y, x, color_order, &color_idx);
+                rec[y * plane_width + x] = color_order[p->token];
+            }
+            ++p;
+        }
+    }
+    if (xd->plane[0].width != plane_width || xd->plane[0].height != plane_height) {
+        SVT_ERROR("palette PD-DIM MISMATCH at (%d,%d): pd=%dx%d plane=%dx%d\n",
+                  ctx->blk_org_x,
+                  ctx->blk_org_y,
+                  xd->plane[0].width,
+                  xd->plane[0].height,
+                  plane_width,
+                  plane_height);
+    }
+    for (int r = 0; r < rows; ++r) {
+        for (int c = 0; c < cols; ++c) {
+            if (rec[r * plane_width + c] != src_map[r * plane_width + c]) {
+                SVT_ERROR("palette tok roundtrip MISMATCH: bsize=%d dir=%d %dx%d (rows=%d cols=%d) at r=%d c=%d\n",
+                          blk_ptr->mbmi.sb_type[PLANE_TYPE_Y],
+                          direction,
+                          plane_width,
+                          plane_height,
+                          rows,
+                          cols,
+                          r,
+                          c);
+                assert(0);
+                return;
+            }
+        }
+    }
+}
+
+// Bring-up only: force a trivial 2-color palette (block min/max luma) on the DC candidate so the
+// AV2 palette signalling, tokenization and reconstruction paths are exercised end-to-end.
+static void force_palette_2color(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidate* cand) {
+    const BlockGeom* blk_geom = ctx->blk_geom;
+    if (cand->mbmi.mode != DC_PRED || ctx->hbd_md) {
+        return;
+    }
+    // Use the exact gate EC uses to decide whether palette is signalled; the AV1-table gate
+    // (svt_av2_allow_palette) can disagree, which would leave MD reconstructing with a palette
+    // that never reaches the bitstream.
+    if (!ctx->md_palette_level ||
+        !av2_allow_palette(PLANE_TYPE_Y,
+                           pcs->ppcs->av2_cm->features.allow_screen_content_tools,
+                           cand->mbmi.sb_type[PLANE_TYPE_Y])) {
+        return;
+    }
+    uint8_t* const map = ctx->blk_ptr->color_index_map[0];
+    if (map == NULL) {
+        return;
+    }
+    // Use the same geometry the tokenizer (get_palette_params) and the predictor use, so the map
+    // stride is identical in all three places.
+    MACROBLOCKD* const xd = &ctx->av2x->e_mbd;
+    int                plane_width, plane_height, rows, cols;
+    av2_get_block_dimensions(
+        cand->mbmi.sb_type[PLANE_TYPE_Y], 0, xd, &plane_width, &plane_height, &rows, &cols);
+
+    // Only rows x cols is transmitted, so build the map over that region only, densely packed at
+    // stride 'cols' - this is the layout avm's k-means produces and that extend_palette_color_map()
+    // expects.
+    PictureBufferDesc* const in  = pcs->ppcs->enhanced_pic;
+    const uint8_t* const     src = in->y_buffer + (uint32_t)ctx->blk_org_y * in->y_stride + ctx->blk_org_x;
+    uint8_t                  lo = 255, hi = 0;
+    for (int r = 0; r < rows; ++r) {
+        for (int c = 0; c < cols; ++c) {
+            const uint8_t v = src[r * in->y_stride + c];
+            lo              = MIN(lo, v);
+            hi              = MAX(hi, v);
+        }
+    }
+    // Palette colors must be strictly increasing (delta_encode_palette_colors asserts delta >= 1)
+    if (hi <= lo) {
+        return;
+    }
+    const int mid = (lo + hi + 1) >> 1;
+    for (int r = 0; r < rows; ++r) {
+        for (int c = 0; c < cols; ++c) {
+            map[r * cols + c] = src[r * in->y_stride + c] >= mid ? 1 : 0;
+        }
+    }
+    // avm palette_rd_y(): replicate the last coded row/column into the out-of-bounds region, which
+    // is exactly what the decoder does after detokenizing (detokenize.c "Copy last column/row").
+    // Prediction reads the full block, so without this a clipped block diverges from the decoder.
+    extend_palette_color_map(map, cols, rows, plane_width, plane_height);
+    cand->mbmi.palette_mode_info.palette_size[0]   = 2;
+    cand->mbmi.palette_mode_info.palette_colors[0] = lo;
+    cand->mbmi.palette_mode_info.palette_colors[1] = hi;
+    // av2_predict_intra_block() resets these, but its palette branch returns before doing so, so a
+    // palette block would keep stale values. get_intra_mode() reads them to pick the TX set, so the
+    // encoder would signal a tx_type the decoder resolves differently.
+    for (int t = 0; t < MAX_TX_PARTITIONS; ++t) {
+        cand->mbmi.is_wide_angle[0][t]      = 0;
+        cand->mbmi.mapped_intra_mode[0][t]  = DC_PRED;
+    }
+}
+#endif
+
 static INLINE void eliminate_candidate_based_on_pme_me_results(ModeDecisionContext* ctx, uint8_t* dc_cand_only_flag) {
     if (ctx->md_pme_dist != (uint32_t)~0 || ctx->md_me_dist != (uint32_t)~0) {
         uint32_t th = ctx->cand_reduction_ctrls.cand_elimination_ctrls.dc_only_th;
@@ -3248,6 +3387,18 @@ SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContex
         }
     }
 
+#if EN_AV2_PALETTE
+    {
+        ModeDecisionCandidate* cand_array = ctx->fast_cand_array;
+        // Clear any palette inherited via the mi-grid memcpy or candidate copies
+        for (uint32_t ci = 0; ci < cand_total_cnt; ++ci) {
+            cand_array[ci].mbmi.palette_mode_info.palette_size[0] = 0;
+            cand_array[ci].mbmi.palette_mode_info.palette_size[1] = 0;
+        }
+        force_palette_2color(pcs, ctx, &cand_array[0]);
+    }
+#endif
+
     *candidate_total_count_ptr = cand_total_cnt;
 
     memset(ctx->md_stage_0_count, 0, CAND_CLASS_TOTAL * sizeof(uint32_t));
@@ -3379,6 +3530,30 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
         blk_ptr->mbmi.warpmv_with_mvd_flag = 0;
     }
 
+    // avm encode_superblock(): tokenize the palette color map once the winner is known. Done here
+    // (not in EncDec) because xd is set up for this block and x->mode_costs is populated, which
+    // cost_and_tokenize_map() needs to pick the scan direction. allow_update_cdf is 0 because EC
+    // owns the CDF update, via avm_write_symbol() in pack_map_tokens().
+    if (blk_ptr->mbmi.palette_mode_info.palette_size[0] > 0 && blk_ptr->palette_tok != NULL) {
+        MACROBLOCK* const  x  = ctx->av2x;
+        MACROBLOCKD* const xd = &x->e_mbd;
+        svt_memcpy(xd->mi[0], &blk_ptr->mbmi, sizeof(MB_MODE_INFO));
+        xd->plane[0].color_index_map  = blk_ptr->color_index_map[0];
+        xd->color_index_map_offset[0] = 0;
+        TokenExtra* t                 = blk_ptr->palette_tok;
+        av2_tokenize_color_map(x,
+                               0,
+                               &t,
+                               blk_ptr->mbmi.sb_type[PLANE_TYPE_Y],
+                               blk_ptr->mbmi.tx_size,
+                               PALETTE_MAP,
+                               0 /*allow_update_cdf*/,
+                               NULL);
+#if EN_AV2_PALETTE
+        verify_palette_tok_roundtrip(ctx, blk_ptr);
+#endif
+    }
+
     // Set INTER mode signals
     // INTER signals set first b/c INTER shuts Palette, so INTRA must overwrite if Palette + intrabc is used
     if (SV1_is_inter_block(&blk_ptr->block_mi)) {
@@ -3472,8 +3647,8 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
         if (!cand->palette_info) {
             blk_ptr->palette_size[0] = blk_ptr->palette_size[1] = 0;
         } else if (svt_av2_allow_palette(ctx->md_palette_level, ctx->blk_geom->bsize)) {
-            memcpy(&blk_ptr->palette_info->pmi, &cand->palette_info->pmi, sizeof(PaletteModeInfo));
-            memcpy(blk_ptr->palette_info->color_idx_map, cand->palette_info->color_idx_map, MAX_PALETTE_SQUARE);
+            memcpy(&blk_ptr->palette_info->pmi, &cand->palette_info->pmi, sizeof(SV1_PaletteModeInfo));
+            memcpy(blk_ptr->palette_info->color_idx_map, cand->palette_info->color_idx_map, SV1_MAX_PALETTE_SQUARE);
             blk_ptr->palette_size[0] = cand->palette_size[0];
             blk_ptr->palette_size[1] = cand->palette_size[1];
         }

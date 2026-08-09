@@ -39,6 +39,8 @@
 #include "recon_intra.h"
 #include "avm_compat/av2/encoder/encodetxb.h"
 #include "avm_compat/av2/encoder/encodemv.h"
+#include "avm_compat/av2/encoder/palette2.h"
+#include "avm_compat/av2/encoder/tokenize.h"
 #include "avm_compat/av2/encoder/pickrst.h"
 #include "avm_compat/av2/common/scan.h"
 #include "avm_compat/av2/common/secondary_tx.h"
@@ -974,17 +976,17 @@ void av2_write_intra_coeffs_mb(const AV2_COMMON* const cm, MACROBLOCK* x, avm_wr
 //------------- AV2 section ----------------------
 #define ENC_MISMATCH_DEBUG 0
 
-// static INLINE void write_uniform(avm_writer *w, int n, int v) {
-//   const int l = get_unsigned_bits(n);
-//   const int m = (1 << l) - n;
-//   if (l == 0) return;
-//   if (v < m) {
-//     avm_write_literal(w, v, l - 1);
-//   } else {
-//     avm_write_literal(w, m + ((v - m) >> 1), l - 1);
-//     avm_write_literal(w, (v - m) & 1, 1);
-//   }
-// }
+static INLINE void write_uniform(avm_writer *w, int n, int v) {
+  const int l = get_unsigned_bits(n);
+  const int m = (1 << l) - n;
+  if (l == 0) return;
+  if (v < m) {
+    avm_write_literal(w, v, l - 1);
+  } else {
+    avm_write_literal(w, m + ((v - m) >> 1), l - 1);
+    avm_write_literal(w, (v - m) & 1, 1);
+  }
+}
 
 static AVM_INLINE void loop_restoration_write_sb_coeffs(
     AV2_COMMON* cm, MACROBLOCKD* xd, const RestorationUnitInfo* rui, avm_writer* const w, int plane,
@@ -1461,55 +1463,55 @@ static AVM_INLINE void write_motion_mode(const AV2_COMMON* cm, MACROBLOCKD* xd, 
 //   }
 // }
 
-// static AVM_INLINE void pack_map_tokens(const MACROBLOCKD *xd, avm_writer *w,
-//                                        const TokenExtra **tp, int n, int cols,
-//                                        int rows, int plane,
-//                                        const bool direction_allowed
+static AVM_INLINE void pack_map_tokens(const MACROBLOCKD *xd, avm_writer *w,
+                                       const TokenExtra **tp, int n, int cols,
+                                       int rows, int plane,
+                                       const bool direction_allowed
 
-// ) {
-//   const TokenExtra *p = *tp;
-//   const int direction = (direction_allowed) ? p->direction : 0;
-//   if (direction_allowed) {
-//     avm_write_bit(w, p->direction);
-//   }
-//   const int ax1_limit = direction ? rows : cols;
-//   const int ax2_limit = direction ? cols : rows;
+) {
+  const TokenExtra *p = *tp;
+  const int direction = (direction_allowed) ? p->direction : 0;
+  if (direction_allowed) {
+    avm_write_bit(w, p->direction);
+  }
+  const int ax1_limit = direction ? rows : cols;
+  const int ax2_limit = direction ? cols : rows;
 
-//   // for (int y = 0; y < rows; y++) {
-//   for (int ax2 = 0; ax2 < ax2_limit; ax2++) {
-//     assert(p->identity_row_ctx >= 0 &&
-//            p->identity_row_ctx < PALETTE_ROW_FLAG_CONTEXTS);
-//     int identity_row_flag = p->identity_row_flag;
-//     const int ctx = p->identity_row_ctx;
-//     // Derive the cdf corresponding to identity_row using the context
-//     // (i.e.,identify_row_ctx) stored during the encoding.
-//     avm_cdf_prob *identity_row_cdf =
-//         plane ? xd->tile_ctx->identity_row_cdf_uv[ctx]
-//               : xd->tile_ctx->identity_row_cdf_y[ctx];
+  // for (int y = 0; y < rows; y++) {
+  for (int ax2 = 0; ax2 < ax2_limit; ax2++) {
+    assert(p->identity_row_ctx >= 0 &&
+           p->identity_row_ctx < PALETTE_ROW_FLAG_CONTEXTS);
+    int identity_row_flag = p->identity_row_flag;
+    const int ctx = p->identity_row_ctx;
+    // Derive the cdf corresponding to identity_row using the context
+    // (i.e.,identify_row_ctx) stored during the encoding.
+    avm_cdf_prob *identity_row_cdf =
+        plane ? xd->tile_ctx->identity_row_cdf_uv[ctx]
+              : xd->tile_ctx->identity_row_cdf_y[ctx];
 
-//     avm_write_symbol(w, identity_row_flag, identity_row_cdf, 3);
-//     // for (int x = 0; x < cols; x++) {
-//     for (int ax1 = 0; ax1 < ax1_limit; ax1++) {
-//       // if (y == 0 && x == 0) {
-//       if (ax2 == 0 && ax1 == 0) {
-//         write_uniform(w, n, p->token);
-//       } else {
-//         if (!(identity_row_flag == 2) &&
-//             (!(identity_row_flag == 1) || ax1 == 0)) {
-//           assert(p->color_map_palette_size_idx >= 0 &&
-//                  p->color_map_ctx_idx >= 0);
-//           avm_cdf_prob *color_map_pb_cdf =
-//               xd->tile_ctx
-//                   ->palette_y_color_index_cdf[p->color_map_palette_size_idx]
-//                                              [p->color_map_ctx_idx];
-//           avm_write_symbol(w, p->token, color_map_pb_cdf, n);
-//         }
-//       }
-//       p++;
-//     }
-//   }
-//   *tp = p;
-// }
+    avm_write_symbol(w, identity_row_flag, identity_row_cdf, 3);
+    // for (int x = 0; x < cols; x++) {
+    for (int ax1 = 0; ax1 < ax1_limit; ax1++) {
+      // if (y == 0 && x == 0) {
+      if (ax2 == 0 && ax1 == 0) {
+        write_uniform(w, n, p->token);
+      } else {
+        if (!(identity_row_flag == 2) &&
+            (!(identity_row_flag == 1) || ax1 == 0)) {
+          assert(p->color_map_palette_size_idx >= 0 &&
+                 p->color_map_ctx_idx >= 0);
+          avm_cdf_prob *color_map_pb_cdf =
+              xd->tile_ctx
+                  ->palette_y_color_index_cdf[p->color_map_palette_size_idx]
+                                             [p->color_map_ctx_idx];
+          avm_write_symbol(w, p->token, color_map_pb_cdf, n);
+        }
+      }
+      p++;
+    }
+  }
+  *tp = p;
+}
 
 static AVM_INLINE void av2_write_coeffs_txb_facade(avm_writer* w, AV2_COMMON* cm, MACROBLOCK* const x, MACROBLOCKD* xd,
                                                    MB_MODE_INFO* mbmi, int plane, int block, int blk_row, int blk_col,
@@ -1875,81 +1877,81 @@ static AVM_INLINE void write_mb_interp_filter(AV2_COMMON* const cm, const MACROB
     }
 }
 
-// // Transmit color values with delta encoding. Write the first value as
-// // literal, and the deltas between each value and the previous one. "min_val" is
-// // the smallest possible value of the deltas.
-// static AVM_INLINE void delta_encode_palette_colors(const int *colors, int num,
-//                                                    int bit_depth, int min_val,
-//                                                    avm_writer *w) {
-//   if (num <= 0) return;
-//   assert(colors[0] < (1 << bit_depth));
-//   avm_write_literal(w, colors[0], bit_depth);
-//   if (num == 1) return;
-//   int max_delta = 0;
-//   int deltas[PALETTE_MAX_SIZE];
-//   memset(deltas, 0, sizeof(deltas));
-//   for (int i = 1; i < num; ++i) {
-//     assert(colors[i] < (1 << bit_depth));
-//     const int delta = colors[i] - colors[i - 1];
-//     deltas[i - 1] = delta;
-//     assert(delta >= min_val);
-//     if (delta > max_delta) max_delta = delta;
-//   }
-//   const int min_bits = bit_depth - 3;
-//   int bits = AVMMAX(avm_ceil_log2(max_delta + 1 - min_val), min_bits);
-//   assert(bits <= bit_depth);
-//   int range = (1 << bit_depth) - colors[0] - min_val;
-//   avm_write_literal(w, bits - min_bits, 2);
-//   for (int i = 0; i < num - 1; ++i) {
-//     avm_write_literal(w, deltas[i] - min_val, bits);
-//     range -= deltas[i];
-//     bits = AVMMIN(bits, avm_ceil_log2(range));
-//   }
-// }
+// Transmit color values with delta encoding. Write the first value as
+// literal, and the deltas between each value and the previous one. "min_val" is
+// the smallest possible value of the deltas.
+static AVM_INLINE void delta_encode_palette_colors(const int *colors, int num,
+                                                   int bit_depth, int min_val,
+                                                   avm_writer *w) {
+  if (num <= 0) return;
+  assert(colors[0] < (1 << bit_depth));
+  avm_write_literal(w, colors[0], bit_depth);
+  if (num == 1) return;
+  int max_delta = 0;
+  int deltas[PALETTE_MAX_SIZE];
+  memset(deltas, 0, sizeof(deltas));
+  for (int i = 1; i < num; ++i) {
+    assert(colors[i] < (1 << bit_depth));
+    const int delta = colors[i] - colors[i - 1];
+    deltas[i - 1] = delta;
+    assert(delta >= min_val);
+    if (delta > max_delta) max_delta = delta;
+  }
+  const int min_bits = bit_depth - 3;
+  int bits = AVMMAX(avm_ceil_log2(max_delta + 1 - min_val), min_bits);
+  assert(bits <= bit_depth);
+  int range = (1 << bit_depth) - colors[0] - min_val;
+  avm_write_literal(w, bits - min_bits, 2);
+  for (int i = 0; i < num - 1; ++i) {
+    avm_write_literal(w, deltas[i] - min_val, bits);
+    range -= deltas[i];
+    bits = AVMMIN(bits, avm_ceil_log2(range));
+  }
+}
 
-// // Transmit luma palette color values. First signal if each color in the color
-// // cache is used. Those colors that are not in the cache are transmitted with
-// // delta encoding.
-// static AVM_INLINE void write_palette_colors_y(
-//     const MACROBLOCKD *const xd, const PALETTE_MODE_INFO *const pmi,
-//     int bit_depth, avm_writer *w) {
-//   const int n = pmi->palette_size[0];
-//   uint16_t color_cache[2 * PALETTE_MAX_SIZE];
-//   const int n_cache = av2_get_palette_cache(xd, 0, color_cache);
-//   int out_cache_colors[PALETTE_MAX_SIZE];
-//   uint8_t cache_color_found[2 * PALETTE_MAX_SIZE];
-//   const int n_out_cache =
-//       av2_index_color_cache(color_cache, n_cache, pmi->palette_colors, n,
-//                             cache_color_found, out_cache_colors);
-//   int n_in_cache = 0;
-//   for (int i = 0; i < n_cache && n_in_cache < n; ++i) {
-//     const int found = cache_color_found[i];
-//     avm_write_bit(w, found);
-//     n_in_cache += found;
-//   }
-//   assert(n_in_cache + n_out_cache == n);
-//   delta_encode_palette_colors(out_cache_colors, n_out_cache, bit_depth, 1, w);
-// }
+// Transmit luma palette color values. First signal if each color in the color
+// cache is used. Those colors that are not in the cache are transmitted with
+// delta encoding.
+static AVM_INLINE void write_palette_colors_y(
+    const MACROBLOCKD *const xd, const PALETTE_MODE_INFO *const pmi,
+    int bit_depth, avm_writer *w) {
+  const int n = pmi->palette_size[0];
+  uint16_t color_cache[2 * PALETTE_MAX_SIZE];
+  const int n_cache = av2_get_palette_cache(xd, 0, color_cache);
+  int out_cache_colors[PALETTE_MAX_SIZE];
+  uint8_t cache_color_found[2 * PALETTE_MAX_SIZE];
+  const int n_out_cache =
+      av2_index_color_cache(color_cache, n_cache, pmi->palette_colors, n,
+                            cache_color_found, out_cache_colors);
+  int n_in_cache = 0;
+  for (int i = 0; i < n_cache && n_in_cache < n; ++i) {
+    const int found = cache_color_found[i];
+    avm_write_bit(w, found);
+    n_in_cache += found;
+  }
+  assert(n_in_cache + n_out_cache == n);
+  delta_encode_palette_colors(out_cache_colors, n_out_cache, bit_depth, 1, w);
+}
 
-// static AVM_INLINE void write_palette_mode_info(const AV2_COMMON *cm,
-//                                                const MACROBLOCKD *xd,
-//                                                const MB_MODE_INFO *const mbmi,
-//                                                avm_writer *w) {
-//   const BLOCK_SIZE bsize = mbmi->sb_type[xd->tree_type == CHROMA_PART];
-//   assert(av2_allow_palette(PLANE_TYPE_Y,
-//                            cm->features.allow_screen_content_tools, bsize));
-//   (void)bsize;
-//   const PALETTE_MODE_INFO *const pmi = &mbmi->palette_mode_info;
-//   if (mbmi->mode == DC_PRED && xd->tree_type != CHROMA_PART) {
-//     const int n = pmi->palette_size[0];
-//     avm_write_symbol(w, n > 0, xd->tile_ctx->palette_y_mode_cdf, 2);
-//     if (n > 0) {
-//       avm_write_symbol(w, n - PALETTE_MIN_SIZE,
-//                        xd->tile_ctx->palette_y_size_cdf, PALETTE_SIZES);
-//       write_palette_colors_y(xd, pmi, cm->seq_params.bit_depth, w);
-//     }
-//   }
-// }
+static AVM_INLINE void write_palette_mode_info(const AV2_COMMON *cm,
+                                               const MACROBLOCKD *xd,
+                                               const MB_MODE_INFO *const mbmi,
+                                               avm_writer *w) {
+  const BLOCK_SIZE bsize = mbmi->sb_type[xd->tree_type == CHROMA_PART];
+  assert(av2_allow_palette(PLANE_TYPE_Y,
+                           cm->features.allow_screen_content_tools, bsize));
+  (void)bsize;
+  const PALETTE_MODE_INFO *const pmi = &mbmi->palette_mode_info;
+  if (mbmi->mode == DC_PRED && xd->tree_type != CHROMA_PART) {
+    const int n = pmi->palette_size[0];
+    avm_write_symbol(w, n > 0, xd->tile_ctx->palette_y_mode_cdf, 2);
+    if (n > 0) {
+      avm_write_symbol(w, n - PALETTE_MIN_SIZE,
+                       xd->tile_ctx->palette_y_size_cdf, PALETTE_SIZES);
+      write_palette_colors_y(xd, pmi, cm->seq_params.bit_depth, w);
+    }
+  }
+}
 
 // void av2_write_tx_type(const AV2_COMMON *const cm, const MACROBLOCKD *xd,
 //                        TX_TYPE tx_type, TX_SIZE tx_size, avm_writer *w,
@@ -2441,7 +2443,7 @@ static AVM_INLINE void write_intra_prediction_modes(const AV2_COMMON* const cm, 
     FRAME_CONTEXT*            ec_ctx = xd->tile_ctx;
     const MB_MODE_INFO* const mbmi   = xd->mi[0];
     //const PREDICTION_MODE mode = mbmi->mode;
-    //const BLOCK_SIZE bsize = mbmi->sb_type[xd->tree_type == CHROMA_PART];
+    const BLOCK_SIZE bsize = mbmi->sb_type[xd->tree_type == CHROMA_PART];
 
     // Y mode.
     if (xd->tree_type != CHROMA_PART) {
@@ -2530,11 +2532,11 @@ static AVM_INLINE void write_intra_prediction_modes(const AV2_COMMON* const cm, 
             }
         }
     }
-    //// Palette.
-    //if (av2_allow_palette(PLANE_TYPE_Y, cm->features.allow_screen_content_tools,
-    //    bsize)) {
-    //    write_palette_mode_info(cm, xd, mbmi, w);
-    //}
+    // Palette.
+    if (av2_allow_palette(PLANE_TYPE_Y, cm->features.allow_screen_content_tools,
+        bsize)) {
+        write_palette_mode_info(cm, xd, mbmi, w);
+    }
     //// Intra ML prediction
     //write_intra_dip_mode_info(cm, xd, mbmi, w);
 }
@@ -3582,36 +3584,38 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
     //else
     write_mbmi_b(cm, x, w);
 
-    //const int plane_start = get_partition_plane_start(xd->tree_type);
-    //const int plane_end =
-    //    get_partition_plane_end(xd->tree_type, AVMMIN(2, av2_num_planes(cm)));
-    //for (int plane = plane_start; plane < plane_end; ++plane) {
-    //    const uint8_t palette_size_plane =
-    //        mbmi->palette_mode_info.palette_size[plane];
-    //    assert(!mbmi->skip_mode || !palette_size_plane);
-    //    if (palette_size_plane > 0) {
-    //        assert(mbmi->use_intrabc[plane] == 0);
-    //        assert(av2_allow_palette(plane, cm->features.allow_screen_content_tools,
-    //            mbmi->sb_type[plane]));
-    //        assert(!plane || xd->is_chroma_ref);
-    //        int rows, cols;
-    //        av2_get_block_dimensions(mbmi->sb_type[plane], plane, xd, NULL, NULL,
-    //            &rows, &cols);
-    //        assert(*tok < tok_end);
+    // SVT: tokens are stored per block (blk_ptr->palette_tok), not as a per-tile stream
+    const TokenExtra* tok = blk_ptr->palette_tok;
+    const int plane_start = get_partition_plane_start(xd->tree_type);
+    const int plane_end =
+        get_partition_plane_end(xd->tree_type, AVMMIN(2, av2_num_planes(cm)));
+    for (int plane = plane_start; plane < plane_end; ++plane) {
+        const uint8_t palette_size_plane =
+            mbmi->palette_mode_info.palette_size[plane];
+        assert(!mbmi->skip_mode || !palette_size_plane);
+        if (palette_size_plane > 0) {
+            assert(mbmi->use_intrabc[plane] == 0);
+            assert(av2_allow_palette(plane, cm->features.allow_screen_content_tools,
+                mbmi->sb_type[plane]));
+            assert(!plane || xd->is_chroma_ref);
+            int rows, cols;
+            av2_get_block_dimensions(mbmi->sb_type[plane], plane, xd, NULL, NULL,
+                &rows, &cols);
+            assert(tok != NULL);
 
-    //        const struct macroblockd_plane* const pd = &xd->plane[plane];
-    //        assert(IMPLIES(plane == PLANE_TYPE_Y, pd->subsampling_x == 0));
-    //        assert(IMPLIES(plane == PLANE_TYPE_Y, pd->subsampling_y == 0));
-    //        const int block_height = block_size_high[bsize];
-    //        const int block_width = block_size_wide[bsize];
-    //        const int plane_block_width = block_width >> pd->subsampling_x;
-    //        const int plane_block_height = block_height >> pd->subsampling_y;
-    //        const bool direction_allowed =
-    //            plane_block_width < 64 && plane_block_height < 64;
-    //        pack_map_tokens(xd, w, tok, palette_size_plane, cols, rows, plane,
-    //            direction_allowed);
-    //    }
-    //}
+            const struct macroblockd_plane* const pd = &xd->plane[plane];
+            assert(IMPLIES(plane == PLANE_TYPE_Y, pd->subsampling_x == 0));
+            assert(IMPLIES(plane == PLANE_TYPE_Y, pd->subsampling_y == 0));
+            const int block_height = block_size_high[bsize];
+            const int block_width = block_size_wide[bsize];
+            const int plane_block_width = block_width >> pd->subsampling_x;
+            const int plane_block_height = block_height >> pd->subsampling_y;
+            const bool direction_allowed =
+                plane_block_width < 64 && plane_block_height < 64;
+            pack_map_tokens(xd, w, &tok, palette_size_plane, cols, rows, plane,
+                direction_allowed);
+        }
+    }
 
     //xd->reduced_tx_part_set = cm->seq_params.reduced_tx_part_set;
     //const int is_inter_tx = is_inter_block(mbmi, xd->tree_type);
@@ -3692,6 +3696,12 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
             SVT_FREE(blk_ptr->palette_info->color_idx_map);
             blk_ptr->palette_info->color_idx_map = NULL;
             SVT_FREE(blk_ptr->palette_info);
+            for (int pi = 0; pi < 2; ++pi) {
+                SVT_FREE(blk_ptr->color_index_map[pi]);
+                blk_ptr->color_index_map[pi] = NULL;
+            }
+            SVT_FREE(blk_ptr->palette_tok);
+            blk_ptr->palette_tok = NULL;
         }
     }
 }

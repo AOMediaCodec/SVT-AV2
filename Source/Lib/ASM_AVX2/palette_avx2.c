@@ -132,7 +132,7 @@ static INLINE int64_t av1_calc_indices_dist_dim1_avx2(const int* data, const int
 
 static INLINE void calc_centroids_1_avx2(const int* data, int* centroids, const uint8_t* indices, int n, int k) {
     int          i;
-    int          count[PALETTE_MAX_SIZE] = {0};
+    int          count[SV1_PALETTE_MAX_SIZE] = {0};
     unsigned int rand_state              = (unsigned int)data[0];
     assert(n <= 32768);
     memset(centroids, 0, sizeof(centroids[0]) * k);
@@ -154,7 +154,7 @@ static INLINE void calc_centroids_1_avx2(const int* data, int* centroids, const 
 }
 
 void svt_av2_k_means_dim1_avx2(const int* data, int* centroids, uint8_t* indices, int n, int k, int max_itr) {
-    int     pre_centroids[2 * PALETTE_MAX_SIZE];
+    int     pre_centroids[2 * SV1_PALETTE_MAX_SIZE];
     uint8_t pre_indices[MAX_SB_SQUARE];
     assert((n & 15) == 0);
 
@@ -339,7 +339,7 @@ static INLINE int64_t av1_calc_indices_dist_dim2_avx2(const int* data, const int
 
 static INLINE void calc_centroids_2_avx2(const int* data, int* centroids, const uint8_t* indices, int n, int k) {
     int          i;
-    int          count[PALETTE_MAX_SIZE] = {0};
+    int          count[SV1_PALETTE_MAX_SIZE] = {0};
     unsigned int rand_state              = (unsigned int)data[0];
     assert(n <= 32768);
     memset(centroids, 0, sizeof(centroids[0]) * k * 2);
@@ -364,7 +364,7 @@ static INLINE void calc_centroids_2_avx2(const int* data, int* centroids, const 
 }
 
 void svt_av2_k_means_dim2_avx2(const int* data, int* centroids, uint8_t* indices, int n, int k, int max_itr) {
-    int     pre_centroids[2 * PALETTE_MAX_SIZE];
+    int     pre_centroids[2 * SV1_PALETTE_MAX_SIZE];
     uint8_t pre_indices[MAX_SB_SQUARE];
 
     assert((n & 15) == 0);

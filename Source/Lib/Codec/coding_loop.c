@@ -34,7 +34,18 @@
 
 static SvtErrorType ec_rtime_alloc_palette_info(EcBlkStruct* md_blk_arr_nsq) {
     SVT_MALLOC_ARRAY(md_blk_arr_nsq->palette_info, 1);
-    SVT_MALLOC_ARRAY(md_blk_arr_nsq->palette_info->color_idx_map, MAX_PALETTE_SQUARE);
+    SVT_MALLOC_ARRAY(md_blk_arr_nsq->palette_info->color_idx_map, SV1_MAX_PALETTE_SQUARE);
+
+    return SVT_ErrorNone;
+}
+
+// AV2 color index map; sized per plane as in avm av2_alloc_pmc()
+static SvtErrorType ec_rtime_alloc_color_index_map(EcBlkStruct* md_blk_arr_nsq, int num_pix, int num_pix_bize_base) {
+    for (int i = 0; i < 2; ++i) {
+        const int color_map_size = (i == 0) ? num_pix : num_pix_bize_base;
+        SVT_MALLOC_ARRAY(md_blk_arr_nsq->color_index_map[i], color_map_size);
+    }
+    SVT_MALLOC_ARRAY(md_blk_arr_nsq->palette_tok, num_pix);
 
     return SVT_ErrorNone;
 }
@@ -443,6 +454,15 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
     ctx->blk_org_y = md_ctx->blk_org_y = mi_row << MI_SIZE_LOG2;
     md_ctx->has_uv                     = pc_tree->chroma_ref_info.is_chroma_ref;
 
+    // EncDec re-predicts, so aim the planes at this block's palette map (MD does the same in
+    // init_block_data); otherwise it would read whichever block MD touched last.
+    {
+        MACROBLOCKD* const xd = &md_ctx->av2x->e_mbd;
+        for (int pi = 0; pi < 2; ++pi) { xd->plane[pi].color_index_map = blk_ptr->color_index_map[pi]; }
+        xd->color_index_map_offset[0] = 0;
+        xd->color_index_map_offset[1] = 0;
+    }
+
     const BlockGeom* blk_geom = ctx->blk_geom;
     SuperBlock*      sb_ptr   = md_ctx->sb_ptr;
     int              sb_index = ctx->sb_index;
@@ -583,8 +603,30 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
 
     // Copy final symbols and mode info from MD array to SB ptr
     // ENCDEC palette info buffer
+    sb_ptr->final_blk_arr[sb_ptr->final_blk_cnt].color_index_map[0] = NULL;
+    sb_ptr->final_blk_arr[sb_ptr->final_blk_cnt].color_index_map[1] = NULL;
+    sb_ptr->final_blk_arr[sb_ptr->final_blk_cnt].palette_tok        = NULL;
     if (svt_av2_allow_palette(pcs->ppcs->palette_level, blk_geom->bsize)) {
         ec_rtime_alloc_palette_info(&sb_ptr->final_blk_arr[sb_ptr->final_blk_cnt]);
+        const int num_pix           = blk_geom->bwidth * blk_geom->bheight;
+        const int num_pix_bize_base = get_num_pix_bsize_base(pc_tree->bsize,
+                                                            SHARED_PART,
+                                                            &pc_tree->chroma_ref_info,
+                                                            av2_num_planes(pcs->ppcs->av2_cm));
+        if (num_pix <= MAX_PALETTE_SQUARE) {
+            EcBlkStruct* ec_blk = &sb_ptr->final_blk_arr[sb_ptr->final_blk_cnt];
+            ec_rtime_alloc_color_index_map(ec_blk, num_pix, num_pix_bize_base);
+            // avm av2_copy_pmc(): copy the color index map, sized per plane
+            for (int i = 0; i < 2; ++i) {
+                const int color_map_size = (i == 0) ? num_pix : num_pix_bize_base;
+                if (blk_ptr->color_index_map[i] != NULL) {
+                    svt_memcpy(ec_blk->color_index_map[i], blk_ptr->color_index_map[i], color_map_size);
+                }
+            }
+            if (blk_ptr->palette_tok != NULL) {
+                svt_memcpy(ec_blk->palette_tok, blk_ptr->palette_tok, num_pix * sizeof(TokenExtra));
+            }
+        }
     } else {
         sb_ptr->final_blk_arr[sb_ptr->final_blk_cnt].palette_info = NULL;
     }

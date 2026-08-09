@@ -21,7 +21,7 @@ static inline int32x4_t k_means_multiply_add_neon(const int16x8_t a) {
 }
 
 void svt_av2_calc_indices_dim1_neon(const int* data, const int* centroids, uint8_t* indices, int n, int k) {
-    int16x8_t cents[PALETTE_MAX_SIZE];
+    int16x8_t cents[SV1_PALETTE_MAX_SIZE];
 
     int j = 0;
     do {
@@ -65,7 +65,7 @@ void svt_av2_calc_indices_dim1_neon(const int* data, const int* centroids, uint8
 }
 
 void svt_av2_calc_indices_dim2_neon(const int* data, const int* centroids, uint8_t* indices, int n, int k) {
-    int16x8_t cents[PALETTE_MAX_SIZE];
+    int16x8_t cents[SV1_PALETTE_MAX_SIZE];
 
     int j = 0;
     do {

@@ -442,7 +442,7 @@ void svt_aom_update_mi_map_enc_dec(BlkStruct* blk_ptr, ModeDecisionContext* ctx,
         if (mbmi->palette_mode_info.palette_size) {
             svt_memcpy(mbmi->palette_mode_info.palette_colors,
                        blk_ptr->palette_info->pmi.palette_colors,
-                       sizeof(mbmi->palette_mode_info.palette_colors[0]) * PALETTE_MAX_SIZE);
+                       sizeof(mbmi->palette_mode_info.palette_colors[0]) * SV1_PALETTE_MAX_SIZE);
         }
     }
 }
@@ -609,7 +609,7 @@ void svt_aom_update_mi_map(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_
         mbmi->palette_mode_info.palette_size = blk_ptr->palette_size[0];
         svt_memcpy(mbmi->palette_mode_info.palette_colors,
                    blk_ptr->palette_info->pmi.palette_colors,
-                   sizeof(mbmi->palette_mode_info.palette_colors[0]) * PALETTE_MAX_SIZE);
+                   sizeof(mbmi->palette_mode_info.palette_colors[0]) * SV1_PALETTE_MAX_SIZE);
     } else {
         mbmi->palette_mode_info.palette_size = 0;
     }

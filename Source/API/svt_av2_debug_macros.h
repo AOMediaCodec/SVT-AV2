@@ -39,6 +39,7 @@ extern "C" {
 #define ALWAYS_USE_INTRA    1 // Stop intra from being skipped for non-ref pics (will break candidate injection, which relies on DC)
 #define MDS0_3_ONLY         1
 #define IND_UV_OFF          1 // Disable independent chroma search
+#define EN_AV2_PALETTE      0 // Enable the AV2 palette tool (bring-up: also forces screen-content tools on)
 #define SHUT_TXT_TXS        1
 #define SHUT_DLF            0 // Shut DLF
 #define SHUT_CDEF           0 // Shut CDEF

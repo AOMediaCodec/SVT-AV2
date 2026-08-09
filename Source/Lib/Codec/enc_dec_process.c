@@ -1470,7 +1470,7 @@ static SvtErrorType rtime_alloc_palette_search_buffers(ModeDecisionContext* ctx)
     if (!ctx->palette_cand_array) {
         SVT_MALLOC_ARRAY(ctx->palette_cand_array, MAX_PAL_CAND);
         for (int cd = 0; cd < MAX_PAL_CAND; cd++) {
-            SVT_MALLOC_ARRAY(ctx->palette_cand_array[cd].color_idx_map, MAX_PALETTE_SQUARE);
+            SVT_MALLOC_ARRAY(ctx->palette_cand_array[cd].color_idx_map, SV1_MAX_PALETTE_SQUARE);
         }
     }
 
@@ -1856,6 +1856,12 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                                 final_blk_arr->palette_info->color_idx_map = NULL;
                                 SVT_FREE(final_blk_arr->palette_info);
                             }
+                            for (int pi = 0; pi < 2; ++pi) {
+                                SVT_FREE(final_blk_arr->color_index_map[pi]);
+                                final_blk_arr->color_index_map[pi] = NULL;
+                            }
+                            SVT_FREE(final_blk_arr->palette_tok);
+                            final_blk_arr->palette_tok = NULL;
                         }
                     }
                     pcs->enc_dec_coded_sb_count = 0;

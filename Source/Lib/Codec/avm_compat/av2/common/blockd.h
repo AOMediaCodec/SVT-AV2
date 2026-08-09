@@ -278,16 +278,16 @@ static INLINE int is_masked_compound_type(COMPOUND_TYPE type) {
   return (type == COMPOUND_WEDGE || type == COMPOUND_DIFFWTD);
 }
 
-// /* For keyframes, intra block modes are predicted by the (already decoded)
-//    modes for the Y blocks to the left and above us; for interframes, there
-//    is a single probability table. */
+/* For keyframes, intra block modes are predicted by the (already decoded)
+   modes for the Y blocks to the left and above us; for interframes, there
+   is a single probability table. */
 
-// typedef struct {
-//   // Value of base colors for Y, U, and V
-//   uint16_t palette_colors[3 * PALETTE_MAX_SIZE];
-//   // Number of base colors for Y (0) and UV (1)
-//   uint8_t palette_size[2];
-// } PALETTE_MODE_INFO;
+typedef struct {
+  // Value of base colors for Y, U, and V
+  uint16_t palette_colors[3 * PALETTE_MAX_SIZE];
+  // Number of base colors for Y (0) and UV (1)
+  uint8_t palette_size[2];
+} PALETTE_MODE_INFO;
 
 // #if CONFIG_RD_DEBUG
 // #define TXB_COEFF_COST_MAP_SIZE (MAX_MIB_SIZE)
@@ -557,7 +557,7 @@ typedef struct MB_MODE_INFO {
   /*! \brief The filter direction of multi hypothesis*/
   uint8_t mh_dir;
   /*! \brief Stores the size and colors of palette mode */
-  //PALETTE_MODE_INFO palette_mode_info;
+  PALETTE_MODE_INFO palette_mode_info;
   /*! \brief Reference line index for multiple reference line selection. */
   uint8_t mrl_index;
   /*! \brief Enable or disable using more than one reference line for multiple
@@ -1538,7 +1538,7 @@ typedef struct macroblockd_plane {
   // Pointer to color index map of:
   // - Current coding block, on encoder side.
   // - Current superblock, on decoder side.
-  //uint8_t *color_index_map;
+  uint8_t *color_index_map;
 
   // block size in pixels
    uint16_t width, height;
@@ -3404,86 +3404,86 @@ static INLINE int is_motion_variation_allowed_compound(
   return !has_second_ref(mbmi);
 }
 
-// static INLINE int av2_allow_palette(int plane_type,
-//                                     int allow_screen_content_tools,
-//                                     BLOCK_SIZE sb_type) {
-//   assert(sb_type < BLOCK_SIZES_ALL);
-//   return plane_type == PLANE_TYPE_Y && allow_screen_content_tools &&
-//          block_size_wide[sb_type] <= 64 && block_size_high[sb_type] <= 64 &&
-//          sb_type >= BLOCK_8X8;
-// }
+static INLINE int av2_allow_palette(int plane_type,
+                                    int allow_screen_content_tools,
+                                    BLOCK_SIZE sb_type) {
+  assert(sb_type < BLOCK_SIZES_ALL);
+  return plane_type == PLANE_TYPE_Y && allow_screen_content_tools &&
+         block_size_wide[sb_type] <= 64 && block_size_high[sb_type] <= 64 &&
+         sb_type >= BLOCK_8X8;
+}
 
-// // Returns sub-sampled dimensions of the given block.
-// // The output values for 'rows_within_bounds' and 'cols_within_bounds' will
-// // differ from 'height' and 'width' when part of the block is outside the
-// // right
-// // and/or bottom image boundary.
-// static INLINE void av2_get_block_dimensions(BLOCK_SIZE bsize, int plane,
-//                                             const MACROBLOCKD *xd, int *width,
-//                                             int *height,
-//                                             int *rows_within_bounds,
-//                                             int *cols_within_bounds) {
-//   if (plane > 0) bsize = xd->mi[0]->chroma_ref_info.bsize_base;
-//   const int block_height = block_size_high[bsize];
-//   const int block_width = block_size_wide[bsize];
-//   const int block_rows = (xd->mb_to_bottom_edge >= 0)
-//                              ? block_height
-//                              : (xd->mb_to_bottom_edge >> 3) + block_height;
-//   const int block_cols = (xd->mb_to_right_edge >= 0)
-//                              ? block_width
-//                              : (xd->mb_to_right_edge >> 3) + block_width;
-//   const struct macroblockd_plane *const pd = &xd->plane[plane];
-//   assert(IMPLIES(plane == PLANE_TYPE_Y, pd->subsampling_x == 0));
-//   assert(IMPLIES(plane == PLANE_TYPE_Y, pd->subsampling_y == 0));
-//   assert(block_width >= block_cols);
-//   assert(block_height >= block_rows);
-//   const int plane_block_width = block_width >> pd->subsampling_x;
-//   const int plane_block_height = block_height >> pd->subsampling_y;
-//   // Special handling for chroma sub8x8.
-//   const int is_chroma_sub8_x = plane > 0 && plane_block_width < 4;
-//   const int is_chroma_sub8_y = plane > 0 && plane_block_height < 4;
-//   if (width) {
-//     *width = plane_block_width + 2 * is_chroma_sub8_x;
-//     assert(*width >= 0);
-//   }
-//   if (height) {
-//     *height = plane_block_height + 2 * is_chroma_sub8_y;
-//     assert(*height >= 0);
-//   }
-//   if (rows_within_bounds) {
-//     *rows_within_bounds =
-//         (block_rows >> pd->subsampling_y) + 2 * is_chroma_sub8_y;
-//     assert(*rows_within_bounds >= 0);
-//   }
-//   if (cols_within_bounds) {
-//     *cols_within_bounds =
-//         (block_cols >> pd->subsampling_x) + 2 * is_chroma_sub8_x;
-//     assert(*cols_within_bounds >= 0);
-//   }
-// }
+// Returns sub-sampled dimensions of the given block.
+// The output values for 'rows_within_bounds' and 'cols_within_bounds' will
+// differ from 'height' and 'width' when part of the block is outside the
+// right
+// and/or bottom image boundary.
+static INLINE void av2_get_block_dimensions(BLOCK_SIZE bsize, int plane,
+                                            const MACROBLOCKD *xd, int *width,
+                                            int *height,
+                                            int *rows_within_bounds,
+                                            int *cols_within_bounds) {
+  if (plane > 0) bsize = xd->mi[0]->chroma_ref_info.bsize_base;
+  const int block_height = block_size_high[bsize];
+  const int block_width = block_size_wide[bsize];
+  const int block_rows = (xd->mb_to_bottom_edge >= 0)
+                             ? block_height
+                             : (xd->mb_to_bottom_edge >> 3) + block_height;
+  const int block_cols = (xd->mb_to_right_edge >= 0)
+                             ? block_width
+                             : (xd->mb_to_right_edge >> 3) + block_width;
+  const struct macroblockd_plane *const pd = &xd->plane[plane];
+  assert(IMPLIES(plane == PLANE_TYPE_Y, pd->subsampling_x == 0));
+  assert(IMPLIES(plane == PLANE_TYPE_Y, pd->subsampling_y == 0));
+  assert(block_width >= block_cols);
+  assert(block_height >= block_rows);
+  const int plane_block_width = block_width >> pd->subsampling_x;
+  const int plane_block_height = block_height >> pd->subsampling_y;
+  // Special handling for chroma sub8x8.
+  const int is_chroma_sub8_x = plane > 0 && plane_block_width < 4;
+  const int is_chroma_sub8_y = plane > 0 && plane_block_height < 4;
+  if (width) {
+    *width = plane_block_width + 2 * is_chroma_sub8_x;
+    assert(*width >= 0);
+  }
+  if (height) {
+    *height = plane_block_height + 2 * is_chroma_sub8_y;
+    assert(*height >= 0);
+  }
+  if (rows_within_bounds) {
+    *rows_within_bounds =
+        (block_rows >> pd->subsampling_y) + 2 * is_chroma_sub8_y;
+    assert(*rows_within_bounds >= 0);
+  }
+  if (cols_within_bounds) {
+    *cols_within_bounds =
+        (block_cols >> pd->subsampling_x) + 2 * is_chroma_sub8_x;
+    assert(*cols_within_bounds >= 0);
+  }
+}
 
-// /* clang-format off */
-// typedef avm_cdf_prob (*MapCdf)[PALETTE_COLOR_INDEX_CONTEXTS]
-//                               [CDF_SIZE(PALETTE_COLORS)];
-// typedef const int (*ColorCost)[PALETTE_SIZES][PALETTE_COLOR_INDEX_CONTEXTS]
-//                               [PALETTE_COLORS];
-// /* clang-format on */
+/* clang-format off */
+typedef avm_cdf_prob (*MapCdf)[PALETTE_COLOR_INDEX_CONTEXTS]
+                              [CDF_SIZE(PALETTE_COLORS)];
+typedef const int (*ColorCost)[PALETTE_SIZES][PALETTE_COLOR_INDEX_CONTEXTS]
+                              [PALETTE_COLORS];
+/* clang-format on */
  /* clang-format off */
-// typedef avm_cdf_prob (*IdentityRowCdf)[CDF_SIZE(3)];
-// typedef const int (*IdentityRowCost)[PALETTE_ROW_FLAG_CONTEXTS][3];
+typedef avm_cdf_prob (*IdentityRowCdf)[CDF_SIZE(3)];
+typedef const int (*IdentityRowCost)[PALETTE_ROW_FLAG_CONTEXTS][3];
 
-// typedef struct {
-//   int rows;
-//   int cols;
-//   int n_colors;
-//   int plane_width;
-//   int plane_height;
-//   uint8_t *color_map;
-//   MapCdf map_cdf;
-//   ColorCost color_cost;
-//   IdentityRowCdf identity_row_cdf;
-//   IdentityRowCost identity_row_cost;
-// } Av2ColorMapParam;
+typedef struct {
+  int rows;
+  int cols;
+  int n_colors;
+  int plane_width;
+  int plane_height;
+  uint8_t *color_map;
+  MapCdf map_cdf;
+  ColorCost color_cost;
+  IdentityRowCdf identity_row_cdf;
+  IdentityRowCost identity_row_cost;
+} Av2ColorMapParam;
 
 static INLINE int is_nontrans_global_motion(const MACROBLOCKD *xd,
                                             const MB_MODE_INFO *mbmi) {

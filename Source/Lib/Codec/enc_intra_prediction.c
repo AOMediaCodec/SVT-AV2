@@ -408,7 +408,7 @@ static void build_intra_predictors_high(const MacroBlockD* xd,
 // bsize is luma bsize.
 // tx_size should be the proper size for the plane (chroma size for UV plane, luma size for Y plane).
 void svt_aom_predict_intra_block(MacroBlockD* xd, BlockSize bsize, TxSize tx_size, PredictionMode mode,
-                                 int32_t angle_delta, int32_t use_palette, PaletteInfo* palette_info,
+                                 int32_t angle_delta, int32_t use_palette, SV1_PaletteInfo* palette_info,
                                  uint8_t* top_neigh_array, uint8_t* left_neigh_array, PictureBufferDesc* recon_buffer,
                                  int32_t col_off, int32_t row_off, int32_t plane, Part shape, uint32_t dst_offset_x,
                                  uint32_t dst_offset_y, SeqHeader* seq_header_ptr, SvtBitDepth bit_depth) {
@@ -431,7 +431,7 @@ void svt_aom_predict_intra_block(MacroBlockD* xd, BlockSize bsize, TxSize tx_siz
     const int32_t y     = row_off << MI_SIZE_LOG2;
     if (use_palette) {
         const uint8_t* const  map     = palette_info->color_idx_map;
-        const uint16_t* const palette = palette_info->pmi.palette_colors + plane * PALETTE_MAX_SIZE;
+        const uint16_t* const palette = palette_info->pmi.palette_colors + plane * SV1_PALETTE_MAX_SIZE;
         if (is_16bit) {
             uint16_t* dst16 = (uint16_t*)dst;
             for (int r = 0; r < txhpx; ++r) {

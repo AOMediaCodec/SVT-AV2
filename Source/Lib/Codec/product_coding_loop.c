@@ -4316,10 +4316,10 @@ void svt_aom_move_blk_data(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct
     dst->palette_size[0] = src->palette_size[0];
     dst->palette_size[1] = src->palette_size[1];
     if (svt_av2_allow_palette(pcs->ppcs->palette_level, ctx->blk_geom->bsize)) {
-        svt_memcpy(&dst->palette_info->pmi, &src->palette_info->pmi, sizeof(PaletteModeInfo));
+        svt_memcpy(&dst->palette_info->pmi, &src->palette_info->pmi, sizeof(SV1_PaletteModeInfo));
         assert(dst->palette_info->color_idx_map != NULL && "palette: Not-Enough-Memory");
         if (dst->palette_info->color_idx_map != NULL) {
-            svt_memcpy(dst->palette_info->color_idx_map, src->palette_info->color_idx_map, MAX_PALETTE_SQUARE);
+            svt_memcpy(dst->palette_info->color_idx_map, src->palette_info->color_idx_map, SV1_MAX_PALETTE_SQUARE);
         } else {
             SVT_ERROR("palette: Not-Enough-Memory\n");
         }
@@ -5865,7 +5865,7 @@ static void init_ctx_na_ptrs_from_pcs(PictureControlSet* pcs, ModeDecisionContex
 
 static SvtErrorType md_rtime_alloc_palette_info(BlkStruct* md_blk_arr_nsq) {
     SVT_MALLOC_ARRAY(md_blk_arr_nsq->palette_info, 1);
-    SVT_MALLOC_ARRAY(md_blk_arr_nsq->palette_info->color_idx_map, MAX_PALETTE_SQUARE);
+    SVT_MALLOC_ARRAY(md_blk_arr_nsq->palette_info->color_idx_map, SV1_MAX_PALETTE_SQUARE);
 
     return SVT_ErrorNone;
 }
@@ -5899,6 +5899,12 @@ static void init_block_data(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
     }
     blk_ptr->palette_size[0] = 0;
     blk_ptr->palette_size[1] = 0;
+
+    // avm av2_update_state()/pick_sb_modes(): pd[i].color_index_map = ctx->color_index_map[i]
+    MACROBLOCKD* const xd = &ctx->av2x->e_mbd;
+    for (int pi = 0; pi < 2; ++pi) { xd->plane[pi].color_index_map = blk_ptr->color_index_map[pi]; }
+    xd->color_index_map_offset[0] = 0;
+    xd->color_index_map_offset[1] = 0;
 }
 
 void av2_reset_is_mi_coded_map_sb(ModeDecisionContext* ctx, int stride) {
@@ -6324,7 +6330,8 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
                 // Allocate the BlkStruct on the fly the first time this block (shape/nsi/depth combination)
                 // is tested; it will be freed once the SB has been encoded (see svt_aom_encode_sb call site).
                 if (pc_tree->blk_data == NULL) {
-                    svt_aom_alloc_blk_struct(ctx, ctx->blk_geom, &pc_tree->blk_data);
+                    svt_aom_alloc_blk_struct(
+                        ctx, ctx->blk_geom, pc_tree, av2_num_planes(pcs->ppcs->av2_cm), &pc_tree->blk_data);
                 }
                 ctx->blk_ptr = pc_tree->blk_data;
 
