@@ -89,11 +89,6 @@ typedef struct ModeDecisionCandidateBuffer {
     uint16_t    cnt_nz_coeff;
     QuantDcData quant_dc;
     EobData     eob;
-
-    EobData    eob2;
-    BobData    bob;
-    TxbCtxData txb_ctx;
-
     uint8_t  block_has_coeff;
     uint8_t  u_has_coeff;
     uint8_t  v_has_coeff;

@@ -855,75 +855,6 @@ static void av2_cfl_stage_neighbor_chroma(ModeDecisionContext* ctx, MACROBLOCKD*
     }
 }
 
-static void stage_intra_tu_neighbors(ModeDecisionContext* ctx, MACROBLOCKD* xd, int plane, int blk_row, int blk_col,
-                                     TxSize tx_size, uint16_t* top_neigh_array, uint16_t* left_neigh_array) {
-    NeighborArrayUnit* na = plane == 0 ? ctx->recon_neigh_y : plane == 1 ? ctx->recon_neigh_cb : ctx->recon_neigh_cr;
-    const int          blk_org_x  = plane ? (int)(ctx->round_origin_x >> 1) : (int)ctx->blk_org_x;
-    const int          blk_org_y  = plane ? (int)(ctx->round_origin_y >> 1) : (int)ctx->blk_org_y;
-    const int          bw         = plane ? ctx->blk_geom->bwidth_uv : ctx->blk_geom->bwidth;
-    const int          bh         = plane ? ctx->blk_geom->bheight_uv : ctx->blk_geom->bheight;
-    const int          txw        = tx_size_wide[tx_size];
-    const int          txh        = tx_size_high[tx_size];
-    const int          x0         = blk_col << MI_SIZE_LOG2;
-    const int          y0         = blk_row << MI_SIZE_LOG2;
-    const uint16_t*    dst        = xd->plane[plane].dst.buf;
-    const int          dst_stride = xd->plane[plane].dst.stride;
-
-    if (y0 == 0) {
-        if (blk_org_y != 0) {
-            for (int i = 0; i < (txw * 2); i++) {
-                top_neigh_array[1 + i] = (uint16_t)(na->top_array[blk_org_x + x0 + i]);
-            }
-        }
-    } else {
-        for (int i = 0; i < (txw * 2); i++) {
-            top_neigh_array[1 + i] = dst[(y0 - 1) * dst_stride + AOMMIN(x0 + i, bw - 1)];
-        }
-    }
-
-    if (x0 == 0) {
-        if (blk_org_x != 0) {
-            for (int i = 0; i < (txh * 2); i++) {
-                left_neigh_array[1 + i] = (uint16_t)(na->left_array[blk_org_y + y0 + i]);
-            }
-        }
-    } else {
-        for (int i = 0; i < (txh * 2); i++) {
-            left_neigh_array[1 + i] = dst[AOMMIN(y0 + i, bh - 1) * dst_stride + x0 - 1];
-        }
-    }
-
-    if (y0 == 0 && x0 == 0) {
-        if (blk_org_y != 0 && blk_org_x != 0) {
-            top_neigh_array[0] = left_neigh_array[0] =
-                (uint16_t)(na->top_left_array[na->max_pic_h + blk_org_x - blk_org_y]);
-        }
-    } else if (y0 == 0) {
-        if (blk_org_y != 0) {
-            top_neigh_array[0] = left_neigh_array[0] = (uint16_t)(na->top_array[blk_org_x + x0 - 1]);
-        }
-    } else if (x0 == 0) {
-        if (blk_org_x != 0) {
-            top_neigh_array[0] = left_neigh_array[0] = (uint16_t)(na->left_array[blk_org_y + y0 - 1]);
-        }
-    } else {
-        top_neigh_array[0] = left_neigh_array[0] = dst[(y0 - 1) * dst_stride + x0 - 1];
-    }
-}
-
-void svt2_predict_intra_tu(ModeDecisionContext* ctx, const AV2_COMMON* cm, MACROBLOCKD* xd, int plane, int blk_row,
-                           int blk_col, TxSize tx_size) {
-    // TU 0 is already predicted by svt2_build_av2_intra_prediction.
-    if (!blk_row && !blk_col) {
-        return;
-    }
-    uint16_t top_neigh_array[(64 * 2 + 1) * 2];
-    uint16_t left_neigh_array[(64 * 2 + 1) * 2];
-    stage_intra_tu_neighbors(ctx, xd, plane, blk_row, blk_col, tx_size, top_neigh_array, left_neigh_array);
-    av2_init_intra_predictors();
-    av2_predict_intra_block_facade(cm, xd, plane, blk_col, blk_row, tx_size, top_neigh_array, left_neigh_array);
-}
-
 void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, MACROBLOCKD* xd,
                                      ModeDecisionCandidateBuffer* cand_bf) {
     const MB_MODE_INFO* const mbmi = xd->mi[0];
@@ -962,23 +893,37 @@ void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, M
             tx_size = av2_get_tx_size(plane, xd);
         }
 
-        const int bwidth  = plane ? ctx->blk_geom->bwidth_uv : ctx->blk_geom->bwidth;
-        const int bheight = plane ? ctx->blk_geom->bheight_uv : ctx->blk_geom->bheight;
+        const int bwidth    = plane ? ctx->blk_geom->bwidth_uv : ctx->blk_geom->bwidth;
+        const int bheight   = plane ? ctx->blk_geom->bheight_uv : ctx->blk_geom->bheight;
+        const int blk_org_x = plane ? ctx->round_origin_x >> 1 : ctx->blk_org_x;
+        const int blk_org_y = plane ? ctx->round_origin_y >> 1 : ctx->blk_org_y;
+
+        NeighborArrayUnit* recon_neigh = plane == 0 ? (is_16bit ? ctx->luma_recon_na_16bit : ctx->recon_neigh_y)
+            : plane == 1                            ? (is_16bit ? ctx->cb_recon_na_16bit : ctx->recon_neigh_cb)
+                                                    : (is_16bit ? ctx->cr_recon_na_16bit : ctx->recon_neigh_cr);
+
+        // Copy neighbour arrays
+        if (blk_org_y != 0) {
+            for (int i = 0; i < (bwidth * 2); i++) {
+                top_neigh_array[1 + i] = (uint16_t)(recon_neigh->top_array[blk_org_x + i]);
+            }
+        }
+        if (blk_org_x != 0) {
+            for (int i = 0; i < (bheight * 2); i++) {
+                left_neigh_array[1 + i] = (uint16_t)(recon_neigh->left_array[blk_org_y + i]);
+            }
+        }
+        if (blk_org_y != 0 && blk_org_x != 0) {
+            top_neigh_array[0] = left_neigh_array[0] =
+                (uint16_t)(recon_neigh->top_left_array[recon_neigh->max_pic_h + blk_org_x - blk_org_y]);
+        }
 
         /* Ensure predictor dispatch tables are initialised (lazy, idempotent). */
         av2_init_intra_predictors();
 
-        const int tu_cols = AOMMAX(bwidth / tx_size_wide[tx_size], 1);
-        const int tu_rows = AOMMAX(bheight / tx_size_high[tx_size], 1);
-        for (int tu_r = 0; tu_r < tu_rows; tu_r++) {
-            for (int tu_c = 0; tu_c < tu_cols; tu_c++) {
-                const int blk_row = tu_r * tx_size_high_unit[tx_size];
-                const int blk_col = tu_c * tx_size_wide_unit[tx_size];
-                stage_intra_tu_neighbors(ctx, xd, plane, blk_row, blk_col, tx_size, top_neigh_array, left_neigh_array);
-                av2_predict_intra_block_facade(
-                    cm, xd, plane, blk_col, blk_row, tx_size, top_neigh_array, left_neigh_array);
-            }
-        }
+        int blk_col = 0; //0 for no TU splitting
+        int blk_row = 0; //0 for no TU splitting
+        av2_predict_intra_block_facade(cm, xd, plane, blk_col, blk_row, tx_size, top_neigh_array, left_neigh_array);
 
         // We are updating these fields, as they may be updated by intra pred in wide_angle_mapping
         const int wtxb                                         = get_tx_partition_idx(xd->mi[0], plane);
@@ -998,8 +943,8 @@ void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, M
         uint8_t* dst          = cand_bf->pred->buffer[plane] +
             ((dst_offset_x + (dst_offset_y)*cand_bf->pred->stride[plane]) << is_16bit);
         int32_t dst_stride = cand_bf->pred->stride[plane];
-        for (int r = 0; r < bheight; ++r) {
-            for (int c = 0; c < bwidth; ++c) {
+        for (int r = 0; r < tx_size_high[tx_size]; ++r) {
+            for (int c = 0; c < tx_size_wide[tx_size]; ++c) {
                 dst[r * dst_stride + c] = (uint8_t)cand_bf->pred_buf16[plane][r * cand_bf->pred_stride16 + c];
             }
         }

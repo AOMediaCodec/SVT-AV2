@@ -3260,13 +3260,6 @@ static void set_mrp_ctrl(SequenceControlSet* scs, uint8_t mrp_level) {
     } else {
         mrp_ctrl->ld_reduce_ref_buffs = 0;
     }
-
-#if MRP_FORCE_ONE_REF
-    mrp_ctrl->base_ref_list0_count     = 1;
-    mrp_ctrl->base_ref_list1_count     = 0;
-    mrp_ctrl->non_base_ref_list0_count = 1;
-    mrp_ctrl->non_base_ref_list1_count = 0;
-#endif
 }
 
 static uint8_t get_tpl(uint8_t pred_structure, uint8_t resize_mode, uint8_t aq_mode, bool allintra) {
@@ -3648,26 +3641,11 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
     }
     // when resize mode is used, use sb 64 because of a r2r when 128 is used
     // In low delay mode, sb size is set to 64
-    // in 240P resolution, sb size is set to 64
-    if ((scs->static_config.fast_decode && scs->static_config.qp <= 224 &&
-         !(scs->input_resolution <= INPUT_SIZE_360p_RANGE)) ||
-        scs->static_config.resize_mode > RESIZE_NONE || scs->static_config.rtc ||
-        (scs->input_resolution == INPUT_SIZE_240p_RANGE) || scs->static_config.enable_variance_boost) {
+    if (scs->static_config.resize_mode > RESIZE_NONE || scs->static_config.rtc ||
+        scs->static_config.enable_variance_boost) {
         scs->super_block_size = 64;
-    } else if (allintra) {
-        if (scs->static_config.enc_mode <= ENC_M1) {
-            scs->super_block_size = 128;
-        } else {
-            scs->super_block_size = 64;
-        }
-    } else if (scs->static_config.enc_mode <= ENC_MR) {
+    } else if (scs->static_config.enc_mode <= ENC_M1) {
         scs->super_block_size = 128;
-    } else if (scs->static_config.enc_mode <= ENC_M5) {
-        if (scs->static_config.qp <= 228) {
-            scs->super_block_size = 64;
-        } else {
-            scs->super_block_size = 128;
-        }
     } else {
         scs->super_block_size = 64;
     }
@@ -3675,10 +3653,7 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
     if (scs->static_config.sframe_dist != 0 || scs->static_config.sframe_posi.sframe_posis) {
         scs->super_block_size = 64;
     }
-#if USE_SB64
-    scs->super_block_size = 64;
-#endif
-    scs->super_block_size = 128;
+
     // Set config info related to SB size
     if (scs->super_block_size == 128) {
         scs->seq_header.sb_size      = SV1_BLOCK_128X128;

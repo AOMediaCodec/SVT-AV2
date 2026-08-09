@@ -43,7 +43,6 @@
 #if USE_FIXED_PTX_STX
 #include "av2/common/secondary_tx.h"
 #endif
-#include "enc_intra_prediction.h"
 
 //---From subtract.c
 void avm_highbd_subtract_block_c(int rows, int cols, int16_t* diff, ptrdiff_t diff_stride, const uint16_t* src,
@@ -1453,7 +1452,7 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
     const AV2_COMMON* const     cm   = args->cm;
     MACROBLOCK* const           x    = args->x;
     MACROBLOCKD* const          xd   = &x->e_mbd;
-    MB_MODE_INFO* const         mbmi = xd->mi[0];
+    //MB_MODE_INFO* const         mbmi = xd->mi[0];
     //const int is_inter = is_inter_block(mbmi, xd->tree_type);
     struct macroblock_plane* const  p          = &x->plane[plane];
     struct macroblockd_plane* const pd         = &xd->plane[plane];
@@ -1465,7 +1464,7 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
     uint16_t* dst        = &pd->dst.buf[(blk_row * dst_stride + blk_col) << MI_SIZE_LOG2];
     int       dummy_rate_cost = 0;
 
-    svt2_predict_intra_tu(x->svt_md_ctx, cm, xd, plane, blk_row, blk_col, tx_size);
+    //av2_predict_intra_block_facade(cm, xd, plane, blk_col, blk_row, tx_size);
 
 #if CONFIG_MISMATCH_DEBUG
     if (args->dry_run == OUTPUT_ENABLED) {
@@ -1545,34 +1544,38 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
         // be set.
         // TODO(yjshen): These settings are hard-coded and look okay for now. They
         // should be made configurable later.
-        // Blocks of key frames ONLY.
-        OPT_TYPE KEY_BLOCK_OPT_TYPE = TRELLIS_DROPOUT_OPT;
-        // Blocks of intra frames (key frames EXCLUSIVE).
-        OPT_TYPE INTRA_BLOCK_OPT_TYPE = TRELLIS_DROPOUT_OPT;
+        //// Blocks of key frames ONLY.
+        //OPT_TYPE KEY_BLOCK_OPT_TYPE = TRELLIS_DROPOUT_OPT;
+        //// Blocks of intra frames (key frames EXCLUSIVE).
+        //OPT_TYPE INTRA_BLOCK_OPT_TYPE = TRELLIS_DROPOUT_OPT;
 
-        const TX_CLASS tx_class = tx_type_to_class[get_primary_tx_type(tx_type)];
-        int            use_tcq  = tcq_enable(cm->features.tcq_mode, xd->lossless[mbmi->segment_id], plane, tx_class);
-        if (use_tcq) {
-            // Dropout setting should be disabled when Trellis Coded Quant is
-            // enabled.
-            KEY_BLOCK_OPT_TYPE = TRELLIS_OPT;
-            // Blocks of intra frames (key frames EXCLUSIVE).
-            INTRA_BLOCK_OPT_TYPE = TRELLIS_OPT;
-        }
+        //const TX_CLASS tx_class = tx_type_to_class[get_primary_tx_type(tx_type)];
+        //int use_tcq = tcq_enable(cm->features.tcq_mode,
+        //         xd->lossless[mbmi->segment_id], plane, tx_class);
+        //if (use_tcq) {
+        //    // Dropout setting should be disabled when Trellis Coded Quant is
+        //    // enabled.
+        //    KEY_BLOCK_OPT_TYPE = TRELLIS_OPT;
+        //    // Blocks of intra frames (key frames EXCLUSIVE).
+        //    INTRA_BLOCK_OPT_TYPE = TRELLIS_OPT;
+        //}
 
         // Whether trellis or dropout optimization is required for key frames and
         // intra frames.
-        const bool do_trellis = (frame_is_intra_only(cm) &&
-                                 (KEY_BLOCK_OPT_TYPE == TRELLIS_OPT || KEY_BLOCK_OPT_TYPE == TRELLIS_DROPOUT_OPT)) ||
-            (!frame_is_intra_only(cm) &&
-             (INTRA_BLOCK_OPT_TYPE == TRELLIS_OPT || INTRA_BLOCK_OPT_TYPE == TRELLIS_DROPOUT_OPT));
-        const bool do_dropout = (frame_is_intra_only(cm) &&
-                                 (KEY_BLOCK_OPT_TYPE == DROPOUT_OPT || KEY_BLOCK_OPT_TYPE == TRELLIS_DROPOUT_OPT)) ||
-            (!frame_is_intra_only(cm) &&
-             (INTRA_BLOCK_OPT_TYPE == DROPOUT_OPT || INTRA_BLOCK_OPT_TYPE == TRELLIS_DROPOUT_OPT));
-        const int fsc_mode = 0;
+        //const bool do_trellis = (frame_is_intra_only(cm) &&
+        //                         (KEY_BLOCK_OPT_TYPE == TRELLIS_OPT ||
+        //                          KEY_BLOCK_OPT_TYPE == TRELLIS_DROPOUT_OPT)) ||
+        //                        (!frame_is_intra_only(cm) &&
+        //                         (INTRA_BLOCK_OPT_TYPE == TRELLIS_OPT ||
+        //                          INTRA_BLOCK_OPT_TYPE == TRELLIS_DROPOUT_OPT));
+        //const bool do_dropout = (frame_is_intra_only(cm) &&
+        //                         (KEY_BLOCK_OPT_TYPE == DROPOUT_OPT ||
+        //                          KEY_BLOCK_OPT_TYPE == TRELLIS_DROPOUT_OPT)) ||
+        //                        (!frame_is_intra_only(cm) &&
+        //                         (INTRA_BLOCK_OPT_TYPE == DROPOUT_OPT ||
+        //                          INTRA_BLOCK_OPT_TYPE == TRELLIS_DROPOUT_OPT));
 
-        if (quant_param.use_optimize_b && do_trellis) {
+        if (quant_param.use_optimize_b /* && do_trellis */) {
             TXB_CTX txb_ctx;
             get_txb_ctx(plane_bsize, tx_size, plane, a, l, &txb_ctx,
                         0 /*mbmi->fsc_mode[xd->tree_type == CHROMA_PART] && cm->seq_params.enable_fsc; FSC not ported in SVT*/);
@@ -1585,7 +1588,7 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
             // }
         }
 
-        if (do_dropout && !fsc_mode && !enable_parity_hiding) {
+        if (/*do_dropout && !fsc_mode &&*/ !enable_parity_hiding) {
             av2_dropout_qcoeff(x, plane, block, tx_size, tx_type, cm->quant_params.base_qindex);
         }
         // make sure recon is correct at the encoder
@@ -1600,7 +1603,7 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
             /*av2_setup_qmatrix(&cm->quant_params, xd, plane, tx_size, tx_type,
                              &quant_param);*/
             av2_xform_quant(cm, x, plane, block, blk_row, blk_col, plane_bsize, &txfm_param, &quant_param);
-            if (quant_param.use_optimize_b && do_trellis) {
+            if (quant_param.use_optimize_b /* && do_trellis */) {
                 TXB_CTX txb_ctx;
                 get_txb_ctx(plane_bsize, tx_size, plane, a, l, &txb_ctx,
                             0 /*mbmi->fsc_mode[xd->tree_type == CHROMA_PART] && cm->seq_params.enable_fsc; FSC not ported in SVT*/);

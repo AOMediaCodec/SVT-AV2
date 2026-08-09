@@ -171,12 +171,8 @@ uint8_t svt_aom_get_enable_me_16x16(EncMode enc_mode) {
 }
 
 uint8_t svt_aom_get_gm_core_level(EncMode enc_mode) {
+    UNUSED(enc_mode);
     uint8_t gm_level = 0;
-    if (enc_mode <= ENC_M1) {
-        gm_level = 1;
-    } else {
-        gm_level = 0;
-    }
     return gm_level;
 }
 
@@ -3095,9 +3091,6 @@ static void md_subpel_me_controls(ModeDecisionContext* ctx, uint8_t md_subpel_me
         assert(0);
         break;
     }
-#if CAP_QUARTER_PEL
-    md_subpel_me_ctrls->max_precision = MAX(md_subpel_me_ctrls->max_precision, QUARTER_PEL);
-#endif
 }
 
 /*
@@ -3174,9 +3167,6 @@ static void md_subpel_pme_controls(ModeDecisionContext* ctx, uint8_t md_subpel_p
         assert(0);
         break;
     }
-#if CAP_QUARTER_PEL
-    md_subpel_pme_ctrls->max_precision = MAX(md_subpel_pme_ctrls->max_precision, QUARTER_PEL);
-#endif
 }
 
 /*
@@ -5313,6 +5303,9 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         ctrls->ext_part_rate_th    = 0;
         ctrls->prune_ext_part_none = 0;
     }
+#if DISALLOW_4X4
+    ctrls->enable_4xN_blocks = 0;
+#endif
 }
 
 void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionContext* ctx) {
@@ -5767,7 +5760,7 @@ uint8_t svt_aom_get_chroma_level_default(EncMode enc_mode, const uint8_t is_isli
     } else {
         chroma_level = 5;
     }
-#if INTRA_DC_ONLY // chroma_level default
+#if IND_UV_OFF // chroma_level default
     chroma_level = 5;
 #endif
 
@@ -5786,7 +5779,7 @@ uint8_t svt_aom_get_chroma_level_rtc(EncMode enc_mode, const uint8_t is_islice) 
     } else {
         chroma_level = 5;
     }
-#if INTRA_DC_ONLY // chroma_level rtc
+#if IND_UV_OFF // chroma_level rtc
     chroma_level = 5;
 #endif
 
@@ -5805,7 +5798,7 @@ uint8_t svt_aom_get_chroma_level_allintra(EncMode enc_mode) {
     } else {
         chroma_level = 5;
     }
-#if INTRA_DC_ONLY // chroma_level allintra
+#if IND_UV_OFF // chroma_level allintra
     chroma_level = 5;
 #endif
 
