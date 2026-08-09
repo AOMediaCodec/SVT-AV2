@@ -107,7 +107,7 @@ typedef struct MbModeInfo {
     BlockModeInfo       block_mi;
     BlockSize           bsize;
     uint8_t             segment_id;
-    PaletteLumaModeInfo palette_mode_info;
+    SV1_PaletteLumaModeInfo palette_mode_info;
     int8_t              cdef_strength;
 } MbModeInfo;
 

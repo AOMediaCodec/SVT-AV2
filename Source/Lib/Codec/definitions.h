@@ -80,7 +80,7 @@ typedef struct {
     avm_cdf_prob* identity_row_cdf;
     uint8_t       identity_row_flag;
 #endif
-} TOKENEXTRA;
+} SV1_TOKENEXTRA;
 
 typedef struct SharpnessCtrls {
     uint8_t scene_transition;
@@ -328,11 +328,11 @@ enum {
 #define MAX_VARTX_DEPTH 2
 #define MI_SIZE_64X64 (64 >> MI_SIZE_LOG2)
 #define MI_SIZE_128X128 (128 >> MI_SIZE_LOG2)
-#define MAX_PALETTE_SQUARE (64 * 64)
+#define SV1_MAX_PALETTE_SQUARE (64 * 64)
 // Maximum number of colors in a palette.
-#define PALETTE_MAX_SIZE 8
+#define SV1_PALETTE_MAX_SIZE 8
 // Minimum number of colors in a palette.
-#define PALETTE_MIN_SIZE 2
+#define SV1_PALETTE_MIN_SIZE 2
 #define FRAME_OFFSET_BITS 5
 #define MAX_FRAME_DISTANCE ((1 << FRAME_OFFSET_BITS) - 1)
 
@@ -1216,21 +1216,21 @@ typedef enum ATTRIBUTE_PACKED {
 
 typedef struct {
     // Value of base colors for Y only
-    uint16_t palette_colors[PALETTE_MAX_SIZE];
+    uint16_t palette_colors[SV1_PALETTE_MAX_SIZE];
     // Number of base colors for Y only
     uint8_t palette_size;
-} PaletteLumaModeInfo;
+} SV1_PaletteLumaModeInfo;
 
 typedef struct {
     // Value of base colors for Y, U, and V
-    uint16_t palette_colors[3 * PALETTE_MAX_SIZE];
+    uint16_t palette_colors[3 * SV1_PALETTE_MAX_SIZE];
     // Number of base colors for Y (0) and UV (1)
-} PaletteModeInfo;
+} SV1_PaletteModeInfo;
 
 typedef struct {
-    PaletteModeInfo pmi;
+    SV1_PaletteModeInfo pmi;
     uint8_t  *color_idx_map;
-} PaletteInfo;
+} SV1_PaletteInfo;
 /** The Handle type is used to define OS object handles for threads,
 semaphores, mutexs, etc.
 */

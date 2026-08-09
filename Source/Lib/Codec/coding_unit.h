@@ -19,6 +19,7 @@
 #include "mv.h"
 #include "avm_compat/av2/common/enums.h"
 #include "avm_compat/av2/encoder/block.h"
+#include "avm_compat/av2/encoder/tokenize.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -188,9 +189,13 @@ typedef struct BlkStruct {
     uint16_t           y_has_coeff;
     uint8_t            u_has_coeff;
     uint8_t            v_has_coeff;
-    PaletteInfo*       palette_info;
+    SV1_PaletteInfo*       palette_info;
     uint8_t            palette_mem; // status of palette info alloc
     uint8_t            palette_size[2];
+    // AV2 palette color index map (avm PICK_MODE_CONTEXT::color_index_map)
+    uint8_t* color_index_map[2];
+    // AV2 palette color map tokens; per-block instead of avm's per-tile stream
+    TokenExtra* palette_tok;
 
     BlockModeInfo block_mi;
     MB_MODE_INFO  mbmi;
@@ -220,8 +225,12 @@ typedef struct EcBlkStruct {
     EobData      eob;
     TxType       tx_type[MAX_TXB_COUNT];
     TxType       tx_type_uv;
-    PaletteInfo* palette_info;
+    SV1_PaletteInfo* palette_info;
     uint8_t      palette_size[2];
+    // AV2 palette color index map (avm PICK_MODE_CONTEXT::color_index_map)
+    uint8_t* color_index_map[2];
+    // AV2 palette color map tokens; per-block instead of avm's per-tile stream
+    TokenExtra* palette_tok;
     Mv           predmv[2];
     uint16_t               qindex;
     MB_MODE_INFO_EXT_FRAME mbmi_ext_frame;

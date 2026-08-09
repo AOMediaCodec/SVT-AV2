@@ -715,7 +715,7 @@ void* svt_aom_picture_manager_kernel(void* input_ptr) {
             //                        child_pcs->ppcs->av1_cm->pcs = child_pcs;
             // Palette
             rtime_alloc_palette_tokens(scs, child_pcs);
-            TOKENEXTRA*  pre_tok  = child_pcs->tile_tok[0][0];
+            SV1_TOKENEXTRA*  pre_tok  = child_pcs->tile_tok[0][0];
             unsigned int tile_tok = 0;
             // Tile Loop
             for (tile_row = 0; tile_row < tile_rows; tile_row++) {

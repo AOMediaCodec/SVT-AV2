@@ -526,8 +526,8 @@ int av2_get_pred_context_switchable_interp(const MACROBLOCKD *xd, int dir);
 // referred to as "color cache". The return value is the number of colors in the
 // cache (<= 2 * PALETTE_MAX_SIZE). The color values are stored in "cache"
 // in ascending order.
-//int av2_get_palette_cache(const MACROBLOCKD *const xd, int plane,
-//                          uint16_t *cache);
+int av2_get_palette_cache(const MACROBLOCKD *const xd, int plane,
+                          uint16_t *cache);
 
 int av2_get_intra_inter_context(const MACROBLOCKD *xd);
 

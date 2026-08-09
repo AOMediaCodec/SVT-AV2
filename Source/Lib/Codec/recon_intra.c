@@ -1793,17 +1793,17 @@ void av2_predict_intra_block(const AV2_COMMON *cm, const MACROBLOCKD *xd,
   const int y = row_off << MI_SIZE_LOG2;
 
   if (use_palette) {
-    // int r, c;
-    // const uint8_t *const map = xd->plane[plane != 0].color_index_map +
-    //                            xd->color_index_map_offset[plane != 0];
-    // const uint16_t *const palette =
-    //     mbmi->palette_mode_info.palette_colors + plane * PALETTE_MAX_SIZE;
-    // for (r = 0; r < txhpx; ++r) {
-    //   for (c = 0; c < txwpx; ++c) {
-    //     dst[r * dst_stride + c] = palette[map[(r + y) * wpx + c + x]];
-    //   }
-    // }
-    // return;
+    int r, c;
+    const uint8_t *const map = xd->plane[plane != 0].color_index_map +
+                               xd->color_index_map_offset[plane != 0];
+    const uint16_t *const palette =
+        mbmi->palette_mode_info.palette_colors + plane * PALETTE_MAX_SIZE;
+    for (r = 0; r < txhpx; ++r) {
+      for (c = 0; c < txwpx; ++c) {
+        dst[r * dst_stride + c] = palette[map[(r + y) * wpx + c + x]];
+      }
+    }
+    return;
   }
 
   const struct macroblockd_plane *const pd = &xd->plane[plane];
@@ -2268,8 +2268,7 @@ void av2_predict_intra_block_facade(const AV2_COMMON *cm, MACROBLOCKD *xd,
   uint16_t *dst = (uint16_t *)pd->dst.buf;
   const PREDICTION_MODE mode =
       (plane == AVM_PLANE_Y) ? mbmi->mode : get_uv_mode(mbmi->uv_mode);
-  const int use_palette =
-      0;  // mbmi->palette_mode_info.palette_size[plane != 0] > 0;
+  const int use_palette = mbmi->palette_mode_info.palette_size[plane != 0] > 0;
   const int angle_delta = mbmi->angle_delta[plane != AVM_PLANE_Y] * ANGLE_STEP;
 
   if (plane != AVM_PLANE_Y) mbmi->txb_idx = 0;

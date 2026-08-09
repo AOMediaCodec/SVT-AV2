@@ -373,7 +373,7 @@ typedef struct PictureControlSet {
     int          tpl_mvs_mem_size_row;
     int          tpl_mvs_mem_size_col;
 
-    TOKENEXTRA* tile_tok[64][64];
+    SV1_TOKENEXTRA* tile_tok[64][64];
     // Put it here for deinit, don't need to go pcs->ppcs->av1_cm which may already be released
     uint16_t tile_row_count;
     uint16_t tile_column_count;

@@ -31,7 +31,7 @@ typedef struct EntropyCodingContext {
 
     // MCP Context
     bool        is_16bit; //enable 10 bit encode in CL
-    TOKENEXTRA* tok;
+    SV1_TOKENEXTRA* tok;
     MbModeInfo* mbmi;
     int         sb_index;
     /*!
