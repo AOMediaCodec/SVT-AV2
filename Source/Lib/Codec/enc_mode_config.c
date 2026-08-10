@@ -3748,8 +3748,10 @@ uint8_t svt_aom_get_wm_level_default(EncMode enc_mode) {
 
 uint8_t svt_aom_get_cwp_level_default(EncMode enc_mode) {
     uint8_t cwp_level;
-    if (enc_mode <= ENC_M13) {
+    if (enc_mode <= ENC_M0) {
         cwp_level = 1;
+    } else if (enc_mode <= ENC_M1) {
+        cwp_level = 2;
     } else {
         cwp_level = 0;
     }
@@ -3761,10 +3763,16 @@ void svt_aom_set_cwp_controls(ModeDecisionContext* ctx, uint8_t cwp_level) {
 
     switch (cwp_level) {
     case 0:
-        cwp_ctrls->enabled = 0;
+        cwp_ctrls->enabled        = 0;
+        cwp_ctrls->first_drl_only = 0;
         break;
     case 1:
-        cwp_ctrls->enabled = 1;
+        cwp_ctrls->enabled        = 1;
+        cwp_ctrls->first_drl_only = 0;
+        break;
+    case 2:
+        cwp_ctrls->enabled        = 1;
+        cwp_ctrls->first_drl_only = 1;
         break;
     default:
         assert(0);
