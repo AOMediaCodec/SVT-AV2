@@ -478,6 +478,8 @@ typedef struct WmCtrls {
 
 typedef struct CwpCtrls {
     uint8_t enabled;
+    // search the weighting factors on the first DRL entry only
+    uint8_t first_drl_only;
 } CwpCtrls;
 
 typedef struct UvCtrls {

@@ -712,6 +712,10 @@ static void av2_inject_cwp_candidates(PictureControlSet* pcs, ModeDecisionContex
         return;
     }
 
+    if (ctx->cwp_ctrls.first_drl_only && (base_cand->mbmi.ref_mv_idx[0] > 0 || base_cand->mbmi.ref_mv_idx[1] > 0)) {
+        return;
+    }
+
     MACROBLOCK* const  x        = ctx->av2x;
     MACROBLOCKD* const xd       = &x->e_mbd;
     PictureBufferDesc* ref_pic0 = svt_aom_get_ref_pic16b_buffer(pcs, base_cand->block_mi.ref_frame[0]);
