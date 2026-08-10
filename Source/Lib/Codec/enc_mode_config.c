@@ -1681,15 +1681,9 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
         pcs->palette_level = 0;
     }
 
-#if EN_AV2_PALETTE
-    pcs->palette_level = 1;
-#endif
     set_palette_level(pcs, pcs->palette_level);
 
     frm_hdr->allow_screen_content_tools = (sc_class1 && (pcs->palette_level || frm_hdr->allow_intrabc)) ? 1 : 0;
-#if EN_AV2_PALETTE
-    frm_hdr->allow_screen_content_tools = 1;
-#endif
     // SVT: the AV2 common copy is what the palette write path reads
     pcs->av2_cm->features.allow_screen_content_tools = frm_hdr->allow_screen_content_tools;
 
@@ -1845,15 +1839,9 @@ void svt_aom_sig_deriv_multi_processes_rtc(SequenceControlSet* scs, PictureParen
         pcs->palette_level = 0;
     }
 
-#if EN_AV2_PALETTE
-    pcs->palette_level = 1;
-#endif
     set_palette_level(pcs, pcs->palette_level);
 
     frm_hdr->allow_screen_content_tools = (sc_class1 && (pcs->palette_level || frm_hdr->allow_intrabc)) ? 1 : 0;
-#if EN_AV2_PALETTE
-    frm_hdr->allow_screen_content_tools = 1;
-#endif
     // SVT: the AV2 common copy is what the palette write path reads
     pcs->av2_cm->features.allow_screen_content_tools = frm_hdr->allow_screen_content_tools;
 
@@ -1984,15 +1972,9 @@ void svt_aom_sig_deriv_multi_processes_allintra(SequenceControlSet* scs, Picture
     } else {
         pcs->palette_level = 0;
     }
-#if EN_AV2_PALETTE
-    pcs->palette_level = 1;
-#endif
     set_palette_level(pcs, pcs->palette_level);
 
     frm_hdr->allow_screen_content_tools = (pcs->palette_level || frm_hdr->allow_intrabc) ? 1 : 0;
-#if EN_AV2_PALETTE
-    frm_hdr->allow_screen_content_tools = 1;
-#endif
     // SVT: the AV2 common copy is what the palette write path reads
     pcs->av2_cm->features.allow_screen_content_tools = frm_hdr->allow_screen_content_tools;
 
