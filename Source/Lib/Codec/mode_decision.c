@@ -1048,10 +1048,7 @@ static void av2_inject_skip_mode_candidates(PictureControlSet* pcs, ModeDecision
             // Infer the index of compound weighted prediction from DRL list
             cand->mbmi.cwp_idx = xd->skip_mvp_candidate_list.ref_mv_stack[cand->mbmi.ref_mv_idx[0]].cwp_idx;
 
-            cand->mbmi.refinemv_flag = (cand->mbmi.cwp_idx == CWP_EQUAL &&
-                                        is_refinemv_allowed_skip_mode(cm, &cand->mbmi))
-                ? 1
-                : 0;
+            cand->mbmi.refinemv_flag = get_default_refinemv_flag(cm, &cand->mbmi);
 
             cand->mbmi.max_mv_precision = pcs->ppcs->av2_cm->features.fr_mv_precision;
             cand->mbmi.pb_mv_precision  = pcs->ppcs->av2_cm->features.fr_mv_precision;

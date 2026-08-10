@@ -23,12 +23,6 @@
 #include "av2/encoder/block.h"
 
 /* clang-format off */
-//---from scale.h
-// struct scale_factors, valid_ref_frame_size and av2_setup_scale_factors_for_frame
-// live in av2_common_int.h with the rest of the relocated scale.h content, so that
-// AV2_COMMON can embed sf_identity as a value field.
-//---
-
 // Work out how many pixels off the edge of a reference frame we're allowed
 // to go when forming an inter prediction.
 // The outermost row/col of each referernce frame is extended by
@@ -874,18 +868,18 @@ static INLINE int is_refinemv_allowed_skip_mode(const AV2_COMMON *const cm,
   (void)mbmi;
   return 0;
 }
-// static INLINE int get_default_refinemv_flag(const AV2_COMMON *const cm,
-//                                             const MB_MODE_INFO *mbmi) {
-//   if (!cm->seq_params.enable_refinemv) return 0;
-//   int is_refinemv =
-//       (mbmi->skip_mode
-//            ? is_refinemv_allowed_skip_mode(cm, mbmi)
-//            : is_refinemv_allowed(cm, mbmi, mbmi->sb_type[PLANE_TYPE_Y]));
-//   if (is_refinemv) {
-//     if (default_refinemv_modes(mbmi)) return 1;
-//   }
-//   return 0;
-// }
+static INLINE int get_default_refinemv_flag(const AV2_COMMON *const cm,
+                                            const MB_MODE_INFO *mbmi) {
+  if (!cm->seq_params.enable_refinemv) return 0;
+  int is_refinemv =
+      (mbmi->skip_mode
+           ? is_refinemv_allowed_skip_mode(cm, mbmi)
+           : is_refinemv_allowed(cm, mbmi, mbmi->sb_type[PLANE_TYPE_Y]));
+  if (is_refinemv) {
+    if (default_refinemv_modes(mbmi)) return 1;
+  }
+  return 0;
+}
 
 // check if the refinemv mode is switchable for a given block
 static INLINE int switchable_refinemv_flag(const AV2_COMMON *const cm,

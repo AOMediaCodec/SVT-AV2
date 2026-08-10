@@ -111,6 +111,10 @@ uint64_t avm_mse_wxh_16bit_highbd_sse2(uint16_t *dst, int dstride, uint16_t *src
 uint64_t avm_mse_wxh_16bit_highbd_avx2(uint16_t *dst, int dstride, uint16_t *src, int sstride, int w, int h);
 RTCD_EXTERN uint64_t(*avm_mse_wxh_16bit_highbd)(uint16_t *dst, int dstride, uint16_t *src, int sstride, int w, int h);
 
+uint64_t av2_cwp_sse_from_residuals_c(const int16_t *r1, const int16_t *d, const int8_t *m, int N);
+uint64_t av2_cwp_sse_from_residuals_avx2(const int16_t *r1, const int16_t *d, const int8_t *m, int N);
+RTCD_EXTERN uint64_t(*av2_cwp_sse_from_residuals)(const int16_t *r1, const int16_t *d, const int8_t *m, int N);
+
 void ccso_filter_block_hbd_wo_buf_bo_only_c(const uint16_t *src_y, uint16_t *dts_yuv, const int x, const int y, const int pic_width, const int pic_height, const int8_t *offset_buf, const int src_y_stride, const int dst_stride, const int y_uv_hscale, const int y_uv_vscale, const int max_val, const int blk_size_x, const int blk_size_y, const bool isSingleBand, const uint8_t shift_bits);
 void ccso_filter_block_hbd_wo_buf_bo_only_avx2(const uint16_t *src_y, uint16_t *dts_yuv, const int x, const int y, const int pic_width, const int pic_height, const int8_t *offset_buf, const int src_y_stride, const int dst_stride, const int y_uv_hscale, const int y_uv_vscale, const int max_val, const int blk_size_x, const int blk_size_y, const bool isSingleBand, const uint8_t shift_bits);
 RTCD_EXTERN void(*ccso_filter_block_hbd_wo_buf_bo_only)(const uint16_t *src_y, uint16_t *dts_yuv, const int x, const int y, const int pic_width, const int pic_height, const int8_t *offset_buf, const int src_y_stride, const int dst_stride, const int y_uv_hscale, const int y_uv_vscale, const int max_val, const int blk_size_x, const int blk_size_y, const bool isSingleBand, const uint8_t shift_bits);

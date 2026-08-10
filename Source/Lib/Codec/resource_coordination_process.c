@@ -615,10 +615,10 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     p->enable_ibp = 1;
     p->order_hint_info.enable_ref_frame_mvs = 1;
     p->enable_mv_traj                       = 1;
-    const uint8_t seq_cwp_level             = (scs->allintra || scs->static_config.rtc)
-        ? 0
-        : svt_aom_get_cwp_level_default((EncMode)scs->static_config.enc_mode);
-    p->enable_cwp                           = seq_cwp_level ? 1 : 0;
+    const uint8_t seq_cwp_level = scs->allintra ? svt_aom_get_cwp_level_allintra(scs->static_config.enc_mode)
+        : scs->static_config.rtc                ? svt_aom_get_cwp_level_rtc(scs->static_config.enc_mode)
+                                                : svt_aom_get_cwp_level_default(scs->static_config.enc_mode);
+    p->enable_cwp               = seq_cwp_level ? 1 : 0;
 #if CONFIG_CCSO
     p->enable_ccso               = scs->seq_header.enable_ccso;
     p->ccso_unit_matches_sb_size = 0; // Set to use default unit size

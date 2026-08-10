@@ -15,6 +15,8 @@ void    svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level);
 uint8_t svt_aom_get_wm_level_default(EncMode enc_mode);
 void    svt_aom_set_cwp_controls(ModeDecisionContext* ctx, uint8_t cwp_level);
 uint8_t svt_aom_get_cwp_level_default(EncMode enc_mode);
+uint8_t svt_aom_get_cwp_level_rtc(EncMode enc_mode);
+uint8_t svt_aom_get_cwp_level_allintra(EncMode enc_mode);
 uint8_t svt_aom_get_cfl_level_default(EncMode enc_mode);
 uint8_t svt_aom_get_mhccp_level_default(EncMode enc_mode);
 uint8_t svt_aom_set_nic_controls(ModeDecisionContext* ctx, uint8_t nic_level);

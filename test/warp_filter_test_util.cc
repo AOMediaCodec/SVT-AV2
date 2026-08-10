@@ -256,7 +256,8 @@ void AV1WarpFilterTest::RunCheckOutput(warp_affine_func test_impl) {
     uint8_t *output2 = new uint8_t[output_n];
     int32_t mat[8];
     int16_t alpha, beta, gamma, delta;
-    ConvolveParams conv_params = get_conv_params(ref, 0, 0, bd);
+    ConvolveParams conv_params =
+        SV1_get_conv_params_no_round(ref, 0, 0, NULL, 0, 0, bd);
     ConvBufType *dsta = new ConvBufType[output_n];
     ConvBufType *dstb = new ConvBufType[output_n];
     for (i = 0; i < output_n; ++i) {
@@ -295,7 +296,8 @@ void AV1WarpFilterTest::RunCheckOutput(warp_affine_func test_impl) {
                                 conv_params = SV1_get_conv_params_no_round(
                                     ref, do_average, 0, dsta, out_w, 1, bd);
                             } else {
-                                conv_params = get_conv_params(ref, 0, 0, bd);
+                                conv_params = SV1_get_conv_params_no_round(
+                                    ref, 0, 0, NULL, 0, 0, bd);
                             }
                             if (jj >= 4) {
                                 conv_params.use_jnt_comp_avg = 0;
@@ -448,7 +450,8 @@ void AV1HighbdWarpFilterTest::RunSpeedTest(highbd_warp_affine_func test_impl) {
     uint16_t *output = new uint16_t[output_n];
     int32_t mat[8];
     int16_t alpha, beta, gamma, delta;
-    ConvolveParams conv_params = get_conv_params(ref, 0, 0, bd);
+    ConvolveParams conv_params =
+        SV1_get_conv_params_no_round(ref, 0, 0, NULL, 0, 0, bd);
     ConvBufType *dsta = new ConvBufType[output_n];
 
     generate_warped_model(rnd_,
@@ -597,7 +600,8 @@ void AV1HighbdWarpFilterTest::RunCheckOutput(
     uint16_t *output2 = new uint16_t[output_n];
     int32_t mat[8];
     int16_t alpha, beta, gamma, delta;
-    ConvolveParams conv_params = get_conv_params(ref, 0, 0, bd);
+    ConvolveParams conv_params =
+        SV1_get_conv_params_no_round(ref, 0, 0, NULL, 0, 0, bd);
     ConvBufType *dsta = new ConvBufType[output_n];
     ConvBufType *dstb = new ConvBufType[output_n];
     for (i = 0; i < output_n; ++i) {
@@ -642,7 +646,8 @@ void AV1HighbdWarpFilterTest::RunCheckOutput(
                                 conv_params = SV1_get_conv_params_no_round(
                                     ref, do_average, 0, dsta, out_w, 1, bd);
                             } else {
-                                conv_params = get_conv_params(ref, 0, 0, bd);
+                                conv_params = SV1_get_conv_params_no_round(
+                                    ref, 0, 0, NULL, 0, 0, bd);
                             }
                             if (jj >= 4) {
                                 conv_params.use_jnt_comp_avg = 0;
