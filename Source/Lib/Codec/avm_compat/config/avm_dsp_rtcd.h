@@ -23,6 +23,9 @@ extern "C" {
 
 #define av2_highbd_fwht4x4 svt_av2_fwht4x4
 
+void avm_highbd_subtract_block_c(int rows, int cols, int16_t* diff, ptrdiff_t diff_stride, const uint16_t* src,
+                                 ptrdiff_t src_stride, const uint16_t* pred, ptrdiff_t pred_stride, int bd);
+
 void avm_highbd_convolve8_horiz_c(const uint16_t* src, ptrdiff_t src_stride, uint16_t* dst, ptrdiff_t dst_stride,
                                   const int16_t* filter_x, int x_step_q4, const int16_t* filter_y, int y_step_q4, int w,
                                   int h, int bd);

@@ -15,6 +15,7 @@
 #include "bitstream_unit.h"
 #include "definitions.h"
 #include "convolve.h"
+#include "av2/common/convolve2.h"
 
 #define SV1_WARP_ERROR_BLOCK 32
 
@@ -26,7 +27,7 @@ static int64_t warp_error(WarpedMotionParams* wm, const uint8_t* const ref, int 
     int            error_bsize_w = AOMMIN(p_width, SV1_WARP_ERROR_BLOCK);
     int            error_bsize_h = AOMMIN(p_height, SV1_WARP_ERROR_BLOCK);
     uint8_t        tmp[SV1_WARP_ERROR_BLOCK * SV1_WARP_ERROR_BLOCK];
-    ConvolveParams conv_params   = get_conv_params(0, 0, 0, 8);
+    ConvolveParams conv_params   = get_conv_params(0, 0, 8);
     conv_params.use_jnt_comp_avg = 0;
 
     int i_itr = 0;

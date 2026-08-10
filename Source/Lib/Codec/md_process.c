@@ -65,6 +65,10 @@ static void mode_decision_context_dctor(Ptr p) {
     if (obj->av2x) {
         SVT_FREE(obj->av2x->tmp_conv_dst);
         SVT_FREE(obj->av2x->upsample_pred);
+        SVT_FREE(obj->av2x->comp_rd_buffer.pred0);
+        SVT_FREE(obj->av2x->comp_rd_buffer.pred1);
+        SVT_FREE(obj->av2x->comp_rd_buffer.residual1);
+        SVT_FREE(obj->av2x->comp_rd_buffer.diff10);
     }
     SVT_FREE_ARRAY(obj->av2x);
 
@@ -494,6 +498,10 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     ctx->av2x->e_mbd.tmp_conv_dst = ctx->av2x->tmp_conv_dst;
     SVT_CALLOC(ctx->av2x->upsample_pred, ((MAX_SB_SIZE + 16) + 16) * MAX_SB_SIZE, sizeof(uint16_t));
     ctx->av2x->e_mbd.tmp_upsample_pred = ctx->av2x->upsample_pred;
+    SVT_CALLOC(ctx->av2x->comp_rd_buffer.pred0, MAX_SB_SQUARE, sizeof(uint16_t));
+    SVT_CALLOC(ctx->av2x->comp_rd_buffer.pred1, MAX_SB_SQUARE, sizeof(uint16_t));
+    SVT_CALLOC(ctx->av2x->comp_rd_buffer.residual1, MAX_SB_SQUARE, sizeof(int16_t));
+    SVT_CALLOC(ctx->av2x->comp_rd_buffer.diff10, MAX_SB_SQUARE, sizeof(int16_t));
 
     // pc_tree is allocated on the fly, one node at a time (see svt_aom_alloc_pc_tree_node/
     // svt_aom_free_pc_tree); the root is allocated before MD starts for each SB.

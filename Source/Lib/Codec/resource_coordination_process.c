@@ -615,7 +615,10 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     p->enable_ibp = 1;
     p->order_hint_info.enable_ref_frame_mvs = 1;
     p->enable_mv_traj                       = 1;
-    p->enable_cwp = 1;
+    const uint8_t seq_cwp_level             = (scs->allintra || scs->static_config.rtc)
+        ? 0
+        : svt_aom_get_cwp_level_default((EncMode)scs->static_config.enc_mode);
+    p->enable_cwp                           = seq_cwp_level ? 1 : 0;
 #if CONFIG_CCSO
     p->enable_ccso               = scs->seq_header.enable_ccso;
     p->ccso_unit_matches_sb_size = 0; // Set to use default unit size
@@ -648,6 +651,8 @@ static void av2_fill_common_from_svt2(AV2_COMMON* cm, PictureParentControlSet* p
     /* Frame dimensions — set equal to seq max so frame_size_override_flag = 0 */
     cm->width  = cm->seq_params.max_frame_width;
     cm->height = cm->seq_params.max_frame_height;
+
+    av2_setup_scale_factors_for_frame(&cm->sf_identity, cm->width, cm->height, cm->width, cm->height);
 
     /* Current frame */
     cm->current_frame.frame_type = KEY_FRAME;

@@ -38,6 +38,7 @@
 #include "utility.h"
 #include "adaptive_mv_pred.h"
 #include "recon_intra.h"
+#include "avm_compat/av2/encoder/rdopt.h"
 
 #include "av1me.h"
 #include "avm_compat/av2/common/mvref_common.h"
@@ -707,9 +708,55 @@ static void av2_inject_cwp_candidates(PictureControlSet* pcs, ModeDecisionContex
     ModeDecisionCandidate* cand_array = ctx->fast_cand_array;
     uint32_t               cand_idx   = *cand_total_cnt;
 
-    if (!cm->features.enable_cwp || !is_cwp_allowed(&base_cand->mbmi)) {
+    if (!ctx->cwp_ctrls.enabled || !cm->features.enable_cwp || !is_cwp_allowed(&base_cand->mbmi)) {
         return;
     }
+
+    MACROBLOCK* const  x        = ctx->av2x;
+    MACROBLOCKD* const xd       = &x->e_mbd;
+    PictureBufferDesc* ref_pic0 = svt_aom_get_ref_pic16b_buffer(pcs, base_cand->block_mi.ref_frame[0]);
+    PictureBufferDesc* ref_pic1 = svt_aom_get_ref_pic16b_buffer(pcs, base_cand->block_mi.ref_frame[1]);
+    if (!ref_pic0 || !ref_pic1) {
+        return;
+    }
+
+    const MB_MODE_INFO        saved_mi   = *xd->mi[0];
+    struct macroblockd_plane* pd         = &xd->plane[0];
+    const struct buf_2d       saved_pre0 = pd->pre[0];
+    const struct buf_2d       saved_pre1 = pd->pre[1];
+
+    *xd->mi[0] = base_cand->mbmi;
+
+    pd->pre[0].buf0        = (uint16_t*)ref_pic0->y_buffer;
+    pd->pre[0].buf         = (uint16_t*)ref_pic0->y_buffer;
+    pd->pre[0].stride      = (int)ref_pic0->y_stride;
+    pd->pre[0].width       = (int)ref_pic0->width;
+    pd->pre[0].height      = (int)ref_pic0->height;
+    pd->pre[0].crop_width  = (int)ref_pic0->width;
+    pd->pre[0].crop_height = (int)ref_pic0->height;
+    pd->pre[1].buf0        = (uint16_t*)ref_pic1->y_buffer;
+    pd->pre[1].buf         = (uint16_t*)ref_pic1->y_buffer;
+    pd->pre[1].stride      = (int)ref_pic1->y_stride;
+    pd->pre[1].width       = (int)ref_pic1->width;
+    pd->pre[1].height      = (int)ref_pic1->height;
+    pd->pre[1].crop_width  = (int)ref_pic1->width;
+    pd->pre[1].crop_height = (int)ref_pic1->height;
+
+    const BLOCK_SIZE bsize                        = av1_to_av2_bsize[ctx->blk_geom->bsize];
+    int              cwp_search_mask[MAX_CWP_NUM] = {0};
+    set_cwp_search_mask(cm,
+                        x,
+                        bsize,
+                        x->comp_rd_buffer.pred0,
+                        x->comp_rd_buffer.pred1,
+                        x->comp_rd_buffer.residual1,
+                        x->comp_rd_buffer.diff10,
+                        block_size_wide[bsize],
+                        cwp_search_mask);
+
+    *xd->mi[0] = saved_mi;
+    pd->pre[0] = saved_pre0;
+    pd->pre[1] = saved_pre1;
 
     const int same_side = is_ref_frame_same_side(cm, &base_cand->mbmi);
     for (int cwp_search_idx = 1; cwp_search_idx < MAX_CWP_NUM; cwp_search_idx++) {
@@ -717,12 +764,14 @@ static void av2_inject_cwp_candidates(PictureControlSet* pcs, ModeDecisionContex
         if (cwp_idx == -1) {
             break;
         }
+        if (cwp_search_mask[cwp_search_idx] == 0) {
+            continue;
+        }
         if (cand_idx + 1 >= pcs->ppcs->max_can_count) {
             break;
         }
-        ModeDecisionCandidate* cand = &cand_array[cand_idx];
-        *cand                       = *base_cand;
-        /* AVM re-asserts these on every weight iteration (rdopt.c:5098-5103). */
+        ModeDecisionCandidate* cand     = &cand_array[cand_idx];
+        *cand                           = *base_cand;
         cand->mbmi.interinter_comp.type = COMPOUND_AVERAGE;
         cand->mbmi.comp_group_idx       = 0;
         cand->mbmi.motion_mode          = SIMPLE_TRANSLATION;

@@ -3746,6 +3746,32 @@ uint8_t svt_aom_get_wm_level_default(EncMode enc_mode) {
     return wm_level;
 }
 
+uint8_t svt_aom_get_cwp_level_default(EncMode enc_mode) {
+    uint8_t cwp_level;
+    if (enc_mode <= ENC_M13) {
+        cwp_level = 1;
+    } else {
+        cwp_level = 0;
+    }
+    return cwp_level;
+}
+
+void svt_aom_set_cwp_controls(ModeDecisionContext* ctx, uint8_t cwp_level) {
+    CwpCtrls* cwp_ctrls = &ctx->cwp_ctrls;
+
+    switch (cwp_level) {
+    case 0:
+        cwp_ctrls->enabled = 0;
+        break;
+    case 1:
+        cwp_ctrls->enabled = 1;
+        break;
+    default:
+        assert(0);
+        break;
+    }
+}
+
 void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level) {
     WmCtrls* wm_ctrls = &ctx->wm_ctrls;
 
@@ -5374,6 +5400,7 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
 
     //set Warped-Motion controls from Picture level.
     svt_aom_set_wm_controls(ctx, pcs->wm_level);
+    svt_aom_set_cwp_controls(ctx, pcs->cwp_level);
 
     ctx->unipred3x3_injection = pcs->unipred3x3_injection;
     svt_aom_set_bipred3x3_controls(ctx, pcs->bipred3x3_injection);
@@ -5477,6 +5504,7 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
 
     //set Warped-Motion controls from Picture level.
     svt_aom_set_wm_controls(ctx, pcs->wm_level);
+    svt_aom_set_cwp_controls(ctx, pcs->cwp_level);
 
     ctx->unipred3x3_injection = pcs->unipred3x3_injection;
     svt_aom_set_bipred3x3_controls(ctx, pcs->bipred3x3_injection);
@@ -5578,6 +5606,7 @@ void svt_aom_sig_deriv_enc_dec_allintra(PictureControlSet* pcs, ModeDecisionCont
     ctx->new_nearest_injection           = 0;
     ctx->new_nearest_near_comb_injection = 0;
     svt_aom_set_wm_controls(ctx, 0);
+    svt_aom_set_cwp_controls(ctx, 0);
     ctx->unipred3x3_injection = 0;
     svt_aom_set_bipred3x3_controls(ctx, 0);
     set_inter_comp_controls(ctx, 0);
@@ -5972,6 +6001,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     } else {
         pcs->wm_level = svt_aom_get_wm_level_default(enc_mode);
     }
+    pcs->cwp_level = svt_aom_get_cwp_level_default(enc_mode);
 
     bool enable_wm = pcs->wm_level ? 1 : 0;
     if (av2_cm->seq_params.seq_frame_motion_modes_present_flag) {

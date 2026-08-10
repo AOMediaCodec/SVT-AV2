@@ -64,6 +64,22 @@ extern "C" {
 /* clang-format off */
 
 //--- From scale.h
+struct scale_factors {
+  int x_scale_fp;  // horizontal fixed point scale factor
+  int y_scale_fp;  // vertical fixed point scale factor
+  int x_step_q4;
+  int y_step_q4;
+
+  int (*scale_value_x)(int val, const struct scale_factors *sf);
+  int (*scale_value_y)(int val, const struct scale_factors *sf);
+  int64_t (*scale_value_warp_x)(int64_t val, const struct scale_factors *sf);
+  int64_t (*scale_value_warp_y)(int64_t val, const struct scale_factors *sf);
+};
+
+
+void av2_setup_scale_factors_for_frame(struct scale_factors *sf, int other_w,
+                                       int other_h, int this_w, int this_h);
+
 static INLINE int av2_is_scaled(const struct scale_factors *sf) {
   (void)sf;
   //assert(sf != NULL);
@@ -2589,7 +2605,7 @@ typedef struct AV2Common {
    * This is currently used for intra block copy, which behaves like an inter
    * prediction mode, where the reference frame is the current frame itself.
    */
-  //struct scale_factors sf_identity;
+  struct scale_factors sf_identity;
 
   /*!
    * Scale factors of the reference frame with respect to the current frame.

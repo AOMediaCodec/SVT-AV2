@@ -24,17 +24,9 @@
 
 /* clang-format off */
 //---from scale.h
-struct scale_factors {
-  int x_scale_fp;  // horizontal fixed point scale factor
-  int y_scale_fp;  // vertical fixed point scale factor
-  int x_step_q4;
-  int y_step_q4;
-
-  int (*scale_value_x)(int val, const struct scale_factors *sf);
-  int (*scale_value_y)(int val, const struct scale_factors *sf);
-  int64_t (*scale_value_warp_x)(int64_t val, const struct scale_factors *sf);
-  int64_t (*scale_value_warp_y)(int64_t val, const struct scale_factors *sf);
-};
+// struct scale_factors, valid_ref_frame_size and av2_setup_scale_factors_for_frame
+// live in av2_common_int.h with the rest of the relocated scale.h content, so that
+// AV2_COMMON can embed sf_identity as a value field.
 //---
 
 // Work out how many pixels off the edge of a reference frame we're allowed
@@ -281,12 +273,12 @@ typedef struct InterPredParams {
 // };
 // #endif
 //
-// void av2_init_inter_params(InterPredParams *inter_pred_params, int block_width,
-//                            int block_height, int pix_row, int pix_col,
-//                            int subsampling_x, int subsampling_y, int bit_depth,
-//                            int is_intrabc, const struct scale_factors *sf,
-//                            const struct buf_2d *ref_buf,
-//                            InterpFilter interp_filter);
+void av2_init_inter_params(InterPredParams *inter_pred_params, int block_width,
+                           int block_height, int pix_row, int pix_col,
+                           int subsampling_x, int subsampling_y, int bit_depth,
+                           int is_intrabc, const struct scale_factors *sf,
+                           const struct buf_2d *ref_buf,
+                           InterpFilter interp_filter);
 
 // Get the step size and maximum coded index of the warp block
 static INLINE void get_warp_model_steps(const MB_MODE_INFO *mbmi,
@@ -423,9 +415,9 @@ static INLINE int get_inter_compound_mode_is_joint_context(
 
 // void av2_init_comp_mode(InterPredParams *inter_pred_params);
 //
-// void av2_init_warp_params(InterPredParams *inter_pred_params,
-//                           const WarpTypesAllowed *warp_types, int ref,
-//                           const MACROBLOCKD *xd, const MB_MODE_INFO *mi);
+void av2_init_warp_params(InterPredParams *inter_pred_params,
+                          const WarpTypesAllowed *warp_types, int ref,
+                          const MACROBLOCKD *xd, const MB_MODE_INFO *mi);
 //
 // static INLINE int has_scale(int xs, int ys) {
 //   return xs != SCALE_SUBPEL_SHIFTS || ys != SCALE_SUBPEL_SHIFTS;
@@ -511,10 +503,10 @@ typedef void (*CalcSubpelParamsFunc)(const MV *const src_mv,
                                      SubpelParams *subpel_params,
                                      int *src_stride);
 
-// void av2_build_one_inter_predictor(
-//     uint16_t *dst, int dst_stride, const MV *const src_mv,
-//     InterPredParams *inter_pred_params, MACROBLOCKD *xd, int mi_x, int mi_y,
-//     int ref, uint16_t **mc_buf, CalcSubpelParamsFunc calc_subpel_params_func);
+void av2_build_one_inter_predictor(
+    uint16_t *dst, int dst_stride, const MV *const src_mv,
+    InterPredParams *inter_pred_params, MACROBLOCKD *xd, int mi_x, int mi_y,
+    int ref, uint16_t **mc_buf, CalcSubpelParamsFunc calc_subpel_params_func);
 
 void av2_build_inter_predictors(const AV2_COMMON *cm, MACROBLOCKD *xd,
                                 int plane, MB_MODE_INFO *mi,
@@ -1182,10 +1174,10 @@ static INLINE const uint8_t *av2_get_contiguous_soft_mask_decision(
 // const uint8_t *av2_get_compound_type_mask(
 //     const INTERINTER_COMPOUND_DATA *const comp_data, BLOCK_SIZE sb_type);
 //
-// // Init the masks for compound weighted prediction
-// void init_cwp_masks();
-// // Get the mask for compound weighted prediction
-// const int8_t *av2_get_cwp_mask(int list_idx, int idx);
+// Init the masks for compound weighted prediction
+void init_cwp_masks();
+// Get the mask for compound weighted prediction
+const int8_t *av2_get_cwp_mask(int list_idx, int idx);
 //
 // // build interintra_predictors for one plane
 // void av2_build_interintra_predictor(const AV2_COMMON *cm, MACROBLOCKD *xd,
