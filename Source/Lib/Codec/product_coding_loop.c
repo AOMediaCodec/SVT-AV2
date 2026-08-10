@@ -5853,11 +5853,10 @@ static void init_block_data(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
 
     blk_ptr->qindex = ctx->qp_index;
 
-    // avm av2_update_state()/pick_sb_modes(): pd[i].color_index_map = ctx->color_index_map[i]
-    MACROBLOCKD* const xd = &ctx->av2x->e_mbd;
-    for (int pi = 0; pi < 2; ++pi) { xd->plane[pi].color_index_map = blk_ptr->color_index_map[pi]; }
+    // avm av2_update_state()/pick_sb_modes(): pd[0].color_index_map = ctx->color_index_map[0]
+    MACROBLOCKD* const xd         = &ctx->av2x->e_mbd;
+    xd->plane[0].color_index_map  = blk_ptr->color_index_map;
     xd->color_index_map_offset[0] = 0;
-    xd->color_index_map_offset[1] = 0;
 }
 
 void av2_reset_is_mi_coded_map_sb(ModeDecisionContext* ctx, int stride) {
@@ -6283,8 +6282,7 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
                 // Allocate the BlkStruct on the fly the first time this block (shape/nsi/depth combination)
                 // is tested; it will be freed once the SB has been encoded (see svt_aom_encode_sb call site).
                 if (pc_tree->blk_data == NULL) {
-                    svt_aom_alloc_blk_struct(
-                        ctx, ctx->blk_geom, pc_tree, av2_num_planes(pcs->ppcs->av2_cm), &pc_tree->blk_data);
+                    svt_aom_alloc_blk_struct(ctx, ctx->blk_geom, &pc_tree->blk_data);
                 }
                 ctx->blk_ptr = pc_tree->blk_data;
 

@@ -1827,10 +1827,8 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                         sb_ptr = pcs->sb_ptr_array[sb_index];
                         for (uint16_t blk_cnt = 0; blk_cnt < sb_ptr->final_blk_cnt; blk_cnt++) {
                             EcBlkStruct* final_blk_arr = &(sb_ptr->final_blk_arr[blk_cnt]);
-                            for (int pi = 0; pi < 2; ++pi) {
-                                SVT_FREE(final_blk_arr->color_index_map[pi]);
-                                final_blk_arr->color_index_map[pi] = NULL;
-                            }
+                            SVT_FREE(final_blk_arr->color_index_map);
+                            final_blk_arr->color_index_map = NULL;
                             SVT_FREE(final_blk_arr->palette_tok);
                             final_blk_arr->palette_tok = NULL;
                         }
