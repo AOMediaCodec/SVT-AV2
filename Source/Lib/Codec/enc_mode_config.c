@@ -3758,6 +3758,20 @@ uint8_t svt_aom_get_cwp_level_default(EncMode enc_mode) {
     return cwp_level;
 }
 
+uint8_t svt_aom_get_cwp_level_rtc(EncMode enc_mode) {
+    (void)enc_mode;
+    // CWP is not used in the RTC path
+    uint8_t cwp_level = 0;
+    return cwp_level;
+}
+
+uint8_t svt_aom_get_cwp_level_allintra(EncMode enc_mode) {
+    (void)enc_mode;
+    // CWP is an inter tool, so it is not used in the all-intra path
+    uint8_t cwp_level = 0;
+    return cwp_level;
+}
+
 void svt_aom_set_cwp_controls(ModeDecisionContext* ctx, uint8_t cwp_level) {
     CwpCtrls* cwp_ctrls = &ctx->cwp_ctrls;
 
@@ -6378,6 +6392,8 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
     // Set Warped Motion level and enabled flag
     pcs->wm_level = 0;
 
+    pcs->cwp_level = svt_aom_get_cwp_level_rtc(enc_mode);
+
     frm_hdr->allow_warped_motion       = 0;
     frm_hdr->is_motion_mode_switchable = 0;
 
@@ -6643,6 +6659,8 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
     }
 
     pcs->wm_level = 0;
+
+    pcs->cwp_level = svt_aom_get_cwp_level_allintra(enc_mode);
 
     pcs->approx_inter_rate = 0;
 

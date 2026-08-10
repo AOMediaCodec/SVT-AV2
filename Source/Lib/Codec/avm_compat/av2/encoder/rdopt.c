@@ -4284,7 +4284,7 @@ uint64_t av2_cwp_sse_from_residuals_c(const int16_t *r1, const int16_t *d,
     tmp_mask = av2_get_cwp_mask(same_side, cwp_index);
 
     // compute rd for mask
-    uint64_t sse = av2_cwp_sse_from_residuals_c(residual1, diff10, tmp_mask, N);
+    uint64_t sse = av2_cwp_sse_from_residuals(residual1, diff10, tmp_mask, N);
     sse = ROUND_POWER_OF_TWO(sse, bd_round);
 
     model_rd_sse_fn[MODELRD_TYPE_MASKED_COMPOUND](/*cpi,*/ x, bsize, 0, sse, N,

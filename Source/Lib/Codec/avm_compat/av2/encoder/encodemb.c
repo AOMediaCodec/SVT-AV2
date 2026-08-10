@@ -44,25 +44,6 @@
 #include "av2/common/secondary_tx.h"
 #endif
 
-//---From subtract.c
-// void avm_highbd_subtract_block_c(int rows, int cols, int16_t* diff, ptrdiff_t diff_stride, const uint16_t* src,
-//                                  ptrdiff_t src_stride, const uint16_t* pred, ptrdiff_t pred_stride, int bd) {
-//     int r, c;
-//     (void)bd;
-//
-//     for (r = 0; r < rows; r++) {
-//         for (c = 0; c < cols; c++) {
-//             diff[c] = src[c] - pred[c];
-//         }
-//
-//         diff += diff_stride;
-//         pred += pred_stride;
-//         src += src_stride;
-//     }
-// }
-
-//---From subtract.c
-
 // Compute the average value of the wxh block.
 //static AVM_INLINE int16_t avg_wxh_block_c(const int16_t *diff,
 //                                          ptrdiff_t diff_stride, int w, int h) {

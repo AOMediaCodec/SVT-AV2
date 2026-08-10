@@ -550,6 +550,7 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_SSE41_AVX2(svt_full_distortion_kernel16_bits, svt_full_distortion_kernel16_bits_c, svt_full_distortion_kernel16_bits_sse4_1, svt_full_distortion_kernel16_bits_avx2);
     SET_SSE41_AVX2_AVX512(svt_residual_kernel8bit, svt_residual_kernel8bit_c, svt_residual_kernel8bit_sse4_1, svt_residual_kernel8bit_avx2, svt_residual_kernel8bit_avx512);
     SET_SSE2_AVX2(svt_residual_kernel16bit, svt_residual_kernel16bit_c, svt_residual_kernel16bit_sse2_intrin, svt_residual_kernel16bit_avx2);
+    SET_AVX2(av2_cwp_sse_from_residuals, av2_cwp_sse_from_residuals_c, av2_cwp_sse_from_residuals_avx2);
     SET_SSE41(svt_av2_convolve_2d_scale, svt_av2_convolve_2d_scale_c, svt_av2_convolve_2d_scale_sse4_1);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
     SET_SSSE3_AVX2(svt_av2_highbd_convolve_y_sr, svt_av2_highbd_convolve_y_sr_c, svt_av2_highbd_convolve_y_sr_ssse3, svt_av2_highbd_convolve_y_sr_avx2);
@@ -1481,6 +1482,7 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_NEON_SVE(svt_full_distortion_kernel16_bits, svt_full_distortion_kernel16_bits_c, svt_full_distortion_kernel16_bits_neon, svt_full_distortion_kernel16_bits_sve);
     SET_NEON(svt_residual_kernel8bit, svt_residual_kernel8bit_c, svt_residual_kernel8bit_neon);
     SET_NEON(svt_residual_kernel16bit, svt_residual_kernel16bit_c, svt_residual_kernel16bit_neon);
+    SET_ONLY_C(av2_cwp_sse_from_residuals, av2_cwp_sse_from_residuals_c);
     SET_NEON_NEON_DOTPROD_NEON_I8MM(svt_av2_convolve_2d_scale, svt_av2_convolve_2d_scale_c, svt_av2_convolve_2d_scale_neon, svt_av2_convolve_2d_scale_neon_dotprod, svt_av2_convolve_2d_scale_neon_i8mm);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
     SET_NEON_SVE2(svt_av2_highbd_convolve_2d_sr, svt_av2_highbd_convolve_2d_sr_c, svt_av2_highbd_convolve_2d_sr_neon, svt_av2_highbd_convolve_2d_sr_sve2);
@@ -2413,6 +2415,7 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(svt_full_distortion_kernel16_bits, svt_full_distortion_kernel16_bits_c);
     SET_ONLY_C(svt_residual_kernel8bit, svt_residual_kernel8bit_c);
     SET_ONLY_C(svt_residual_kernel16bit, svt_residual_kernel16bit_c);
+    SET_ONLY_C(av2_cwp_sse_from_residuals, av2_cwp_sse_from_residuals_c);
     SET_ONLY_C(svt_av2_convolve_2d_scale, svt_av2_convolve_2d_scale_c);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
     SET_ONLY_C(svt_av2_highbd_convolve_y_sr, svt_av2_highbd_convolve_y_sr_c);
