@@ -1080,6 +1080,22 @@ static void svt_aom_set_ccso_ctrls(PictureParentControlSet* ppcs, uint8_t ccso_l
     }
 }
 
+static void svt_aom_set_gdf_ctrls(PictureParentControlSet* ppcs, uint8_t gdf_level) {
+    GdfCtrls* ctrls = &ppcs->gdf_ctrls;
+
+    switch (gdf_level) {
+    case 0:
+        ctrls->enabled = 0;
+        break;
+    case 1:
+        ctrls->enabled = 1;
+        break;
+    default:
+        assert(0);
+        break;
+    }
+}
+
 // Returns the level for CCSO
 static uint8_t svt_aom_get_ccso_level_default(EncMode enc_mode) {
     uint8_t ccso_lvl;
@@ -1727,6 +1743,9 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
 
     svt_aom_set_ccso_ctrls(pcs, ccso_lvl);
 
+    const uint8_t gdf_level = svt_aom_get_gdf_level_default(enc_mode, (int8_t)scs->static_config.enable_gdf);
+    svt_aom_set_gdf_ctrls(pcs, gdf_level);
+
     // Set whether restoration filtering is enabled for this frame
     pcs->enable_restoration = (wn > 0);
 
@@ -2268,14 +2287,14 @@ uint8_t svt_aom_get_enable_restoration_allintra(EncMode enc_mode, int8_t config_
     return (wn > 0);
 }
 
-uint8_t svt_aom_get_enable_gdf_default(EncMode enc_mode, int8_t config_enable_gdf) {
+uint8_t svt_aom_get_gdf_level_default(EncMode enc_mode, int8_t config_enable_gdf) {
     if (config_enable_gdf != DEFAULT) {
         return config_enable_gdf > 0;
     }
     if (enc_mode <= ENC_M1) {
-        return 1; // this is where gdf is on
+        return 1;
     } else {
-        return 0; // this is where gdf is off
+        return 0;
     }
 }
 
@@ -2378,10 +2397,6 @@ void svt_aom_sig_deriv_pre_analysis_scs(SequenceControlSet* scs) {
         scs->seq_header.cdef_level = (uint8_t)(scs->static_config.cdef_level > 0);
     }
 #endif
-
-    scs->seq_header.enable_gdf = svt_aom_get_enable_gdf_default(scs->static_config.enc_mode,
-                                                                (int8_t)scs->static_config.enable_gdf);
-
 
 #if CONFIG_SDP
     if (scs->enable_sdp == DEFAULT) {

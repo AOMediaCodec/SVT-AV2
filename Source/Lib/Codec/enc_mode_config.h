@@ -60,7 +60,7 @@ uint8_t svt_aom_get_enable_restoration_default(EncMode enc_mode, int8_t config_e
 uint8_t svt_aom_get_enable_restoration_rtc(EncMode enc_mode, int8_t config_enable_restoration,
                                            uint8_t input_resolution);
 uint8_t svt_aom_get_enable_restoration_allintra(EncMode enc_mode, int8_t config_enable_restoration);
-uint8_t svt_aom_get_enable_gdf_default(EncMode enc_mode, int8_t config_enable_gdf);
+uint8_t svt_aom_get_gdf_level_default(EncMode enc_mode, int8_t config_enable_gdf);
 void    svt_aom_set_dist_based_ref_pruning_controls(ModeDecisionContext* ctx, uint8_t dist_based_ref_pruning_level);
 
 int     get_partition_level_default(EncMode enc_mode);

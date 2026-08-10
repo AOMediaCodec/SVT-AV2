@@ -5948,6 +5948,7 @@ void svt_aom_get_av2_partition_subblock_info(int index, BLOCK_SIZE bsize, PARTIT
 
     *mi_row_offset = 0;
     *mi_col_offset = 0;
+    *subsize       = BLOCK_INVALID;
 
     switch (partition) {
     case PARTITION_NONE:
@@ -5989,7 +5990,6 @@ void svt_aom_get_av2_partition_subblock_info(int index, BLOCK_SIZE bsize, PARTIT
             break;
         default:
             assert(0);
-            *subsize = BLOCK_INVALID;
             break;
         }
         break;
@@ -6015,7 +6015,6 @@ void svt_aom_get_av2_partition_subblock_info(int index, BLOCK_SIZE bsize, PARTIT
             break;
         default:
             assert(0);
-            *subsize = BLOCK_INVALID;
             break;
         }
         break;
@@ -6041,7 +6040,6 @@ void svt_aom_get_av2_partition_subblock_info(int index, BLOCK_SIZE bsize, PARTIT
             break;
         default:
             assert(0);
-            *subsize = BLOCK_INVALID;
             break;
         }
         break;
@@ -6067,7 +6065,6 @@ void svt_aom_get_av2_partition_subblock_info(int index, BLOCK_SIZE bsize, PARTIT
             break;
         default:
             assert(0);
-            *subsize = BLOCK_INVALID;
             break;
         }
         break;
@@ -6090,7 +6087,6 @@ void svt_aom_get_av2_partition_subblock_info(int index, BLOCK_SIZE bsize, PARTIT
         break;
     default:
         assert(0 && "invalid partition");
-        *subsize = BLOCK_INVALID;
         break;
     }
 }

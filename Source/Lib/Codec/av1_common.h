@@ -40,6 +40,10 @@ typedef struct CcsoCtrls {
     bool enabled; // 1: run the CCSO search + apply for this frame
 } CcsoCtrls;
 
+typedef struct GdfCtrls {
+    bool enabled;
+} GdfCtrls;
+
 typedef struct Av1Common {
     int32_t  mi_rows;
     int32_t  mi_cols;

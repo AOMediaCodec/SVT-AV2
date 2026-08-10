@@ -179,11 +179,10 @@ void* svt_aom_rest_kernel(void* input_ptr) {
                         svt_av2_lr_frame(scs, pcs);
                     }
                 } else {
-                    for (int _p = 0; _p < MAX_MB_PLANE; _p++) {
-                        ppcs->av2_cm->rst_info[_p].frame_restoration_type = RESTORE_NONE;
-                        av2_set_lr_tools(ppcs->av2_cm->seq_params.lr_tools_disable_mask[_p > 0 ? 1 : 0],
-                                         _p,
-                                         &ppcs->av2_cm->features);
+                    for (int p = 0; p < MAX_MB_PLANE; p++) {
+                        ppcs->av2_cm->rst_info[p].frame_restoration_type = RESTORE_NONE;
+                        av2_set_lr_tools(
+                            ppcs->av2_cm->seq_params.lr_tools_disable_mask[p > 0 ? 1 : 0], p, &ppcs->av2_cm->features);
                     }
                 }
                 if (run_gdf) {
@@ -196,10 +195,10 @@ void* svt_aom_rest_kernel(void* input_ptr) {
                 }
                 svt_aom_lr_free_shadows(pcs);
             } else {
-                for (int _p = 0; _p < MAX_MB_PLANE; _p++) {
-                    ppcs->av2_cm->rst_info[_p].frame_restoration_type = RESTORE_NONE;
+                for (int p = 0; p < MAX_MB_PLANE; p++) {
+                    ppcs->av2_cm->rst_info[p].frame_restoration_type = RESTORE_NONE;
                     av2_set_lr_tools(
-                        ppcs->av2_cm->seq_params.lr_tools_disable_mask[_p > 0 ? 1 : 0], _p, &ppcs->av2_cm->features);
+                        ppcs->av2_cm->seq_params.lr_tools_disable_mask[p > 0 ? 1 : 0], p, &ppcs->av2_cm->features);
                 }
                 ppcs->av2_cm->gdf_info.gdf_mode = 0;
             }

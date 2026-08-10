@@ -33,8 +33,8 @@
 static void gdf_plane_dims(AV2_COMMON* cm, int mi_cols, int mi_rows, int* stride, int* height) {
     (void)cm;
     const int luma_stride = ((mi_cols << MI_SIZE_LOG2) + 15) & ~15;
-    *stride                = GDF_SHADOW_PAD + luma_stride + GDF_SHADOW_PAD;
-    *height                = mi_rows << MI_SIZE_LOG2;
+    *stride               = GDF_SHADOW_PAD + luma_stride + GDF_SHADOW_PAD;
+    *height               = mi_rows << MI_SIZE_LOG2;
 }
 
 // Wrap the luma shadow buffer in a YV12_BUFFER_CONFIG for the GDF code (no pixel copy). GDF is
@@ -56,7 +56,7 @@ static void gdf_wrap_yv12(YV12_BUFFER_CONFIG* y, AV2_COMMON* cm, uint16_t* luma_
 // (gdf_copy_guided_frame/gdf_optimizer/gdf_filter_frame) reads/writes its input via cm->cur_frame.
 // Returns the previous cur_frame so the caller can restore it once done.
 static RefCntBuffer* gdf_enter_shadow(AV2_COMMON* av2cm, YV12_BUFFER_CONFIG* gdf_luma, RefCntBuffer* gdf_cur_frame,
-                                       uint16_t* luma_shadow, int mi_cols, int mi_rows) {
+                                      uint16_t* luma_shadow, int mi_cols, int mi_rows) {
     gdf_wrap_yv12(gdf_luma, av2cm, luma_shadow, mi_cols, mi_rows);
     memset(gdf_cur_frame, 0, sizeof(*gdf_cur_frame));
     gdf_cur_frame->buf            = *gdf_luma;
@@ -112,9 +112,9 @@ static void gdf_free_bridged_boundaries(AV2_COMMON* av2cm, bool is_16bit) {
 
 // Mirrors AVM's own frame-level use_gdf gate (encoder.c's loopfilter_frame): the sequence-level
 // flag is on, and this isn't a BRU-inactive, bridge, or all-lossless frame.
-static int gdf_frame_allowed(const AV2_COMMON* cm) {
-    return cm->seq_params.enable_gdf && !cm->bru.frame_inactive_flag && !cm->bridge_frame_info.is_bridge_frame &&
-        !cm->features.all_lossless;
+static int gdf_frame_allowed(const PictureParentControlSet* ppcs, const AV2_COMMON* cm) {
+    return ppcs->gdf_ctrls.enabled && cm->seq_params.enable_gdf && !cm->bru.frame_inactive_flag &&
+        !cm->bridge_frame_info.is_bridge_frame && !cm->features.all_lossless;
 }
 
 // Captures the guided-frame snapshot that GDF's search and apply both read, before loop
@@ -131,7 +131,7 @@ void svt_av2_gdf_prepare(SequenceControlSet* scs, PictureControlSet* pcs) {
     PictureParentControlSet* ppcs  = pcs->ppcs;
     AV2_COMMON*              av2cm = ppcs->av2_cm;
 
-    if (!gdf_frame_allowed(av2cm)) {
+    if (!gdf_frame_allowed(ppcs, av2cm)) {
         av2cm->gdf_info.gdf_mode = 0;
         return;
     }
@@ -140,13 +140,16 @@ void svt_av2_gdf_prepare(SequenceControlSet* scs, PictureControlSet* pcs) {
     const int mi_rows = av2cm->mi_params.mi_rows;
 
     YV12_BUFFER_CONFIG gdf_luma;
-    RefCntBuffer        gdf_cur_frame;
-    RefCntBuffer*       saved_cur_frame = gdf_enter_shadow(
+    RefCntBuffer       gdf_cur_frame;
+    RefCntBuffer*      saved_cur_frame = gdf_enter_shadow(
         av2cm, &gdf_luma, &gdf_cur_frame, pcs->lr_shadow_recon[0], mi_cols, mi_rows);
 
     init_gdf(av2cm);
-    alloc_gdf_buffers(&av2cm->gdf_info);
-    gdf_copy_guided_frame(av2cm);
+    if (alloc_gdf_buffers(&av2cm->gdf_info) != SVT_ErrorNone || gdf_copy_guided_frame(av2cm) != SVT_ErrorNone) {
+        av2cm->gdf_info.gdf_mode = 0;
+        av2cm->cur_frame         = saved_cur_frame;
+        return;
+    }
 
     av2cm->cur_frame = saved_cur_frame;
 }
@@ -163,7 +166,7 @@ void svt_av2_gdf_search(SequenceControlSet* scs, PictureControlSet* pcs) {
     PictureParentControlSet* ppcs  = pcs->ppcs;
     AV2_COMMON*              av2cm = ppcs->av2_cm;
 
-    if (!gdf_frame_allowed(av2cm)) {
+    if (!gdf_frame_allowed(ppcs, av2cm)) {
         return;
     }
 
@@ -176,8 +179,8 @@ void svt_av2_gdf_search(SequenceControlSet* scs, PictureControlSet* pcs) {
     gdf_bridge_boundaries(av2cm, pcs, is_16bit);
 
     YV12_BUFFER_CONFIG gdf_luma;
-    RefCntBuffer        gdf_cur_frame;
-    RefCntBuffer*       saved_cur_frame = gdf_enter_shadow(
+    RefCntBuffer       gdf_cur_frame;
+    RefCntBuffer*      saved_cur_frame = gdf_enter_shadow(
         av2cm, &gdf_luma, &gdf_cur_frame, pcs->lr_shadow_recon[0], mi_cols, mi_rows);
 
     gdf_optimizer(&gdf_src, av2cm);
@@ -200,7 +203,7 @@ void svt_av2_gdf_frame(SequenceControlSet* scs, PictureControlSet* pcs) {
     AV2_COMMON*              av2cm = ppcs->av2_cm;
 
     if (!is_gdf_enabled(av2cm)) {
-        if (gdf_frame_allowed(av2cm)) {
+        if (gdf_frame_allowed(ppcs, av2cm)) {
             gdf_free_guided_frame(av2cm);
         }
         return;
@@ -225,8 +228,8 @@ void svt_av2_gdf_frame(SequenceControlSet* scs, PictureControlSet* pcs) {
     gdf_bridge_boundaries(av2cm, pcs, is_16bit);
 
     YV12_BUFFER_CONFIG gdf_luma;
-    RefCntBuffer        gdf_cur_frame;
-    RefCntBuffer*       saved_cur_frame = gdf_enter_shadow(
+    RefCntBuffer       gdf_cur_frame;
+    RefCntBuffer*      saved_cur_frame = gdf_enter_shadow(
         av2cm, &gdf_luma, &gdf_cur_frame, pcs->lr_shadow_recon[0], mi_cols, mi_rows);
 
     gdf_filter_frame(av2cm);
@@ -237,7 +240,7 @@ void svt_av2_gdf_frame(SequenceControlSet* scs, PictureControlSet* pcs) {
 
     const int rec_stride = recon_pic->stride[0];
     const int store_w    = AOMMIN(stride, rec_stride);
-    uint16_t* src16       = gdf_luma.buffers[0];
+    uint16_t* src16      = gdf_luma.buffers[0];
     if (is_16bit) {
         uint16_t* d = (uint16_t*)recon_pic->buffer[0];
         for (int r = 0; r < height; r++) {
