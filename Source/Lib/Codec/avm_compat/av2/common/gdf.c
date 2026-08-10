@@ -9,7 +9,6 @@
  * source code in the PATENTS file, you can obtain it at
  * aomedia.org/license/patent-license/.
  */
-// clang-format off
 #include <assert.h>
 #include <float.h>
 
@@ -45,13 +44,13 @@ static int gdf_num_stripes_in_tile(int stripe_size, int tile_size) {
 // }
 
 void init_gdf(AV2_COMMON* cm) {
-    GdfInfo* gi           = &cm->gdf_info;
-    gi->gdf_mode          = 0;
-    gi->gdf_pic_qp_idx    = 0;
-    gi->gdf_pic_scale_idx = 0;
-    gi->gdf_block_size    = cm->seq_params.gdf_unit_matches_sb_size
-                                ? cm->mib_size << MI_SIZE_LOG2
-                                : AVMMAX(cm->mib_size << MI_SIZE_LOG2, GDF_TEST_BLK_SIZE);
+    GdfInfo* gi             = &cm->gdf_info;
+    gi->gdf_mode            = 0;
+    gi->gdf_pic_qp_idx      = 0;
+    gi->gdf_pic_scale_idx   = 0;
+    gi->gdf_block_size      = cm->seq_params.gdf_unit_matches_sb_size
+        ? cm->mib_size << MI_SIZE_LOG2
+        : AVMMAX(cm->mib_size << MI_SIZE_LOG2, GDF_TEST_BLK_SIZE);
     const int num_tile_rows = cm->tiles.rows;
     const int num_tile_cols = cm->tiles.cols;
 
@@ -77,9 +76,9 @@ void init_gdf(AV2_COMMON* cm) {
     gi->gdf_block_num_h = 0;
     gi->gdf_block_num_w = 0;
     if (num_tile_rows == 1 && num_tile_cols == 1) {
-        AV2PixelRect tile_rect  = av2_whole_frame_rect(cm, 0);
-        const int    tile_height = tile_rect.bottom - tile_rect.top;
-        const int    tile_width  = tile_rect.right - tile_rect.left;
+        AV2PixelRect tile_rect        = av2_whole_frame_rect(cm, 0);
+        const int    tile_height      = tile_rect.bottom - tile_rect.top;
+        const int    tile_width       = tile_rect.right - tile_rect.left;
         gi->gdf_vert_blks_per_tile[0] = 1 + ((tile_height - 1) / gi->gdf_block_size);
         gi->gdf_block_num_h += gi->gdf_vert_blks_per_tile[0];
         gi->gdf_horz_blks_per_tile[0] = 1 + ((tile_width - 1) / gi->gdf_block_size);
@@ -89,8 +88,8 @@ void init_gdf(AV2_COMMON* cm) {
         for (int tile_row = 0; tile_row < num_tile_rows; ++tile_row) {
             TileInfo tile_info;
             av2_tile_init(&tile_info, cm, tile_row, 0);
-            AV2PixelRect tile_rect  = av2_get_tile_rect(&tile_info, cm, 0);
-            const int    tile_height = tile_rect.bottom - tile_rect.top;
+            AV2PixelRect tile_rect               = av2_get_tile_rect(&tile_info, cm, 0);
+            const int    tile_height             = tile_rect.bottom - tile_rect.top;
             gi->gdf_vert_blks_per_tile[tile_row] = 1 + ((tile_height - 1) / gi->gdf_block_size);
             gi->gdf_block_num_h += gi->gdf_vert_blks_per_tile[tile_row];
             gi->gdf_vert_stripes_per_tile[tile_row] = gdf_num_stripes_in_tile(gi->gdf_stripe_size, tile_height);
@@ -98,8 +97,8 @@ void init_gdf(AV2_COMMON* cm) {
         for (int tile_col = 0; tile_col < num_tile_cols; ++tile_col) {
             TileInfo tile_info;
             av2_tile_init(&tile_info, cm, 0, tile_col);
-            AV2PixelRect tile_rect = av2_get_tile_rect(&tile_info, cm, 0);
-            const int    tile_width = tile_rect.right - tile_rect.left;
+            AV2PixelRect tile_rect               = av2_get_tile_rect(&tile_info, cm, 0);
+            const int    tile_width              = tile_rect.right - tile_rect.left;
             gi->gdf_horz_blks_per_tile[tile_col] = 1 + ((tile_width - 1) / gi->gdf_block_size);
             gi->gdf_block_num_w += gi->gdf_horz_blks_per_tile[tile_col];
         }
@@ -113,9 +112,9 @@ void init_gdf(AV2_COMMON* cm) {
 
 void alloc_gdf_buffers(GdfInfo* gi) {
     free_gdf_buffers(gi);
-    gi->lap_ptr                = (uint16_t**)svt_aom_malloc(GDF_NET_INP_GRD_NUM * sizeof(uint16_t*));
-    const int lap_buf_height   = (gi->err_height >> 1) + 2;
-    const int cls_buf_height   = (gi->err_height >> 1) + 2;
+    gi->lap_ptr              = (uint16_t**)svt_aom_malloc(GDF_NET_INP_GRD_NUM * sizeof(uint16_t*));
+    const int lap_buf_height = (gi->err_height >> 1) + 2;
+    const int cls_buf_height = (gi->err_height >> 1) + 2;
     for (int i = 0; i < GDF_NET_INP_GRD_NUM; i++) {
         gi->lap_ptr[i] = (uint16_t*)svt_aom_memalign(32, lap_buf_height * gi->lap_stride * sizeof(uint16_t));
         memset(gi->lap_ptr[i], 0, lap_buf_height * gi->lap_stride * sizeof(uint16_t));
@@ -128,9 +127,9 @@ void alloc_gdf_buffers(GdfInfo* gi) {
     memset(gi->gdf_block_flags, 0, gi->gdf_block_num * sizeof(int));
     gi->glbs           = (GDFLineBuffers*)svt_aom_malloc(sizeof(GDFLineBuffers));
     gi->tmp_save_left  = (uint16_t*)svt_aom_malloc((gi->gdf_unit_size + 2 * GDF_TEST_EXTRA_VER_BORDER) *
-                                               GDF_TEST_EXTRA_HOR_BORDER * sizeof(*gi->tmp_save_left));
+                                                   GDF_TEST_EXTRA_HOR_BORDER * sizeof(*gi->tmp_save_left));
     gi->tmp_save_right = (uint16_t*)svt_aom_malloc((gi->gdf_unit_size + 2 * GDF_TEST_EXTRA_VER_BORDER) *
-                                                GDF_TEST_EXTRA_HOR_BORDER * sizeof(*gi->tmp_save_right));
+                                                   GDF_TEST_EXTRA_HOR_BORDER * sizeof(*gi->tmp_save_right));
 }
 
 void free_gdf_buffers(GdfInfo* gi) {
@@ -198,6 +197,7 @@ void gdf_print_info(AV2_COMMON* cm, char* info, int poc) {
     }
     printf(" ]\n");
 }
+
 #undef GDF_PRINT_INT
 
 void gdf_extend_frame_highbd(uint16_t* data, int width, int height, int stride, int border_horz, int border_vert) {
@@ -229,8 +229,8 @@ void gdf_copy_guided_frame(AV2_COMMON* cm) {
     const int rec_stride = cm->cur_frame->buf.y_stride;
 
     const int input_stride = (((rec_width + GDF_TEST_STRIPE_SIZE) >> 4) << 4) +
-                              16; // GDF_TEST_STRIPE_SIZE: max unit size
-                                  // 16: AVX2 vector length
+        16; // GDF_TEST_STRIPE_SIZE: max unit size
+    // 16: AVX2 vector length
     cm->gdf_info.inp_stride = input_stride;
 
     cm->gdf_info.inp_pad_ptr = (uint16_t*)svt_aom_memalign(
@@ -241,19 +241,23 @@ void gdf_copy_guided_frame(AV2_COMMON* cm) {
                sizeof(uint16_t) * rec_width);
         if (cm->cur_frame->buf.bit_depth > GDF_TEST_INP_PREC) {
             const unsigned int diff_bit_depth = cm->cur_frame->buf.bit_depth - GDF_TEST_INP_PREC;
-            uint16_t*          cur_line = cm->gdf_info.inp_pad_ptr + i * input_stride + GDF_TEST_EXTRA_HOR_BORDER;
+            uint16_t*          cur_line       = cm->gdf_info.inp_pad_ptr + i * input_stride + GDF_TEST_EXTRA_HOR_BORDER;
             for (int j = 0; j < rec_width; j++) {
                 cur_line[j] >>= diff_bit_depth;
             }
         }
     }
     cm->gdf_info.inp_ptr = cm->gdf_info.inp_pad_ptr + top_buf * input_stride + GDF_TEST_EXTRA_HOR_BORDER;
-    gdf_extend_frame_highbd(
-        cm->gdf_info.inp_ptr, rec_width, rec_height, input_stride, GDF_TEST_EXTRA_HOR_BORDER, GDF_TEST_EXTRA_VER_BORDER);
+    gdf_extend_frame_highbd(cm->gdf_info.inp_ptr,
+                            rec_width,
+                            rec_height,
+                            input_stride,
+                            GDF_TEST_EXTRA_HOR_BORDER,
+                            GDF_TEST_EXTRA_VER_BORDER);
 }
 
 void gdf_setup_processing_stripe_leftright_boundary(GdfInfo* gdf, int i_min, int i_max, int j_min, int j_max,
-                                                     int tile_boundary_left, int tile_boundary_right) {
+                                                    int tile_boundary_left, int tile_boundary_right) {
     const int data_stride = gdf->inp_stride;
     const int h           = i_max - i_min;
     const int w           = j_max - j_min;
@@ -301,7 +305,7 @@ void gdf_setup_processing_stripe_leftright_boundary(GdfInfo* gdf, int i_min, int
 }
 
 void gdf_restore_processing_stripe_leftright_boundary(GdfInfo* gdf, int i_min, int i_max, int j_min, int j_max,
-                                                       int tile_boundary_left, int tile_boundary_right) {
+                                                      int tile_boundary_left, int tile_boundary_right) {
     const int data_stride = gdf->inp_stride;
     const int h           = i_max - i_min;
     const int w           = j_max - j_min;
@@ -324,8 +328,7 @@ void gdf_restore_processing_stripe_leftright_boundary(GdfInfo* gdf, int i_min, i
     }
 }
 
-void gdf_setup_reference_lines(AV2_COMMON* cm, int i_min, int i_max, int frame_stripe, int copy_above,
-                               int copy_below) {
+void gdf_setup_reference_lines(AV2_COMMON* cm, int i_min, int i_max, int frame_stripe, int copy_above, int copy_below) {
     const RestorationStripeBoundaries* rsb     = &cm->rst_info[0].boundaries;
     const int                          rsb_row = frame_stripe * RESTORATION_CTX_VERT;
 
@@ -365,7 +368,8 @@ void gdf_setup_reference_lines(AV2_COMMON* cm, int i_min, int i_max, int frame_s
             const uint16_t* src     = rsb->stripe_boundary_below + buf_off;
             uint16_t*       dst     = data_bl + i * data_stride;
             // Save old pixels, then replace with data from stripe_boundary_below
-            memcpy(cm->gdf_info.glbs->gdf_save_below[i], dst - GDF_TEST_EXTRA_HOR_BORDER,
+            memcpy(cm->gdf_info.glbs->gdf_save_below[i],
+                   dst - GDF_TEST_EXTRA_HOR_BORDER,
                    line_size + 4 * GDF_TEST_EXTRA_HOR_BORDER);
             memcpy(dst, src, line_size);
             if (cm->cur_frame->buf.bit_depth > GDF_TEST_INP_PREC) {
@@ -389,7 +393,8 @@ void gdf_unset_reference_lines(AV2_COMMON* cm, int i_min, int i_max, int copy_ab
         uint16_t* data_tl = cm->gdf_info.inp_ptr + i_min * data_stride;
         for (int i = -GDF_TEST_EXTRA_VER_BORDER; i < 0; ++i) {
             uint16_t* dst = data_tl + i * data_stride;
-            memcpy(dst - GDF_TEST_EXTRA_HOR_BORDER, cm->gdf_info.glbs->gdf_save_above[i + GDF_TEST_EXTRA_VER_BORDER],
+            memcpy(dst - GDF_TEST_EXTRA_HOR_BORDER,
+                   cm->gdf_info.glbs->gdf_save_above[i + GDF_TEST_EXTRA_VER_BORDER],
                    line_size + 4 * GDF_TEST_EXTRA_HOR_BORDER);
         }
     }
@@ -398,7 +403,8 @@ void gdf_unset_reference_lines(AV2_COMMON* cm, int i_min, int i_max, int copy_ab
         uint16_t* data_bl = cm->gdf_info.inp_ptr + i_max * data_stride;
         for (int i = 0; i < GDF_TEST_EXTRA_VER_BORDER; ++i) {
             uint16_t* dst = data_bl + i * data_stride;
-            memcpy(dst - GDF_TEST_EXTRA_HOR_BORDER, cm->gdf_info.glbs->gdf_save_below[i],
+            memcpy(dst - GDF_TEST_EXTRA_HOR_BORDER,
+                   cm->gdf_info.glbs->gdf_save_below[i],
                    line_size + 4 * GDF_TEST_EXTRA_HOR_BORDER);
         }
     }
@@ -459,11 +465,11 @@ int gdf_get_ref_dst_idx(const AV2_COMMON* cm) {
 }
 
 int gdf_get_qp_idx_base(const AV2_COMMON* cm) {
-    const int is_intra   = frame_is_intra_only(cm);
-    const int bit_depth  = cm->cur_frame->buf.bit_depth;
-    int       qp_base    = is_intra ? 85 : 110;
-    int       qp_offset  = 24 * (bit_depth - 8);
-    int       qp         = cm->quant_params.base_qindex;
+    const int is_intra  = frame_is_intra_only(cm);
+    const int bit_depth = cm->cur_frame->buf.bit_depth;
+    int       qp_base   = is_intra ? 85 : 110;
+    int       qp_offset = 24 * (bit_depth - 8);
+    int       qp        = cm->quant_params.base_qindex;
     int       qp_idx_avg, qp_idx_base;
     if (qp < (qp_base + 12 + qp_offset)) {
         qp_idx_avg = 0;
@@ -493,10 +499,10 @@ void gdf_optimizer(const YV12_BUFFER_CONFIG* src, AV2_COMMON* cm) {
     const int rec_width  = cm->cur_frame->buf.y_width;
     const int rec_stride = cm->cur_frame->buf.y_stride;
 
-    const int bit_depth = cm->seq_params.bit_depth;
-    const int pxl_max    = (1 << cm->cur_frame->buf.bit_depth) - 1;
-    const int pxl_shift  = GDF_TEST_INP_PREC - AVMMIN(cm->cur_frame->buf.bit_depth, GDF_TEST_INP_PREC);
-    const int err_shift  = GDF_RDO_SCALE_NUM_LOG2 + GDF_TEST_INP_PREC - cm->cur_frame->buf.bit_depth;
+    const int bit_depth           = cm->seq_params.bit_depth;
+    const int pxl_max             = (1 << cm->cur_frame->buf.bit_depth) - 1;
+    const int pxl_shift           = GDF_TEST_INP_PREC - AVMMIN(cm->cur_frame->buf.bit_depth, GDF_TEST_INP_PREC);
+    const int err_shift           = GDF_RDO_SCALE_NUM_LOG2 + GDF_TEST_INP_PREC - cm->cur_frame->buf.bit_depth;
     const int err_shift_half_pow2 = err_shift > 0 ? 1 << (err_shift - 1) : 0;
 
     int ref_dst_idx = gdf_get_ref_dst_idx(cm);
@@ -531,14 +537,14 @@ void gdf_optimizer(const YV12_BUFFER_CONFIG* src, AV2_COMMON* cm) {
             }
         }
     }
-    const int num_tile_rows = cm->tiles.rows;
-    const int num_tile_cols = cm->tiles.cols;
+    const int num_tile_rows    = cm->tiles.rows;
+    const int num_tile_cols    = cm->tiles.cols;
     int       blk_idx          = 0;
     int       tile_blk_stripe0 = 0;
     for (int tile_row = 0; tile_row < num_tile_rows; ++tile_row) {
         TileInfo tile_info;
         av2_tile_init(&tile_info, cm, tile_row, 0);
-        AV2PixelRect tile_rect  = av2_get_tile_rect(&tile_info, cm, 0);
+        AV2PixelRect tile_rect   = av2_get_tile_rect(&tile_info, cm, 0);
         const int    tile_height = tile_rect.bottom - tile_rect.top;
         for (int y_pos = -GDF_TEST_STRIPE_OFF, blk_idx_h = 0; y_pos < tile_height;
              y_pos += cm->gdf_info.gdf_block_size, blk_idx_h++) {
@@ -549,8 +555,8 @@ void gdf_optimizer(const YV12_BUFFER_CONFIG* src, AV2_COMMON* cm) {
             int blk_stripe = 0;
             for (int tile_col = 0; tile_col < num_tile_cols; ++tile_col) {
                 av2_tile_init(&tile_info, cm, tile_row, tile_col);
-                tile_rect               = av2_get_tile_rect(&tile_info, cm, 0);
-                const int tile_width    = tile_rect.right - tile_rect.left;
+                tile_rect            = av2_get_tile_rect(&tile_info, cm, 0);
+                const int tile_width = tile_rect.right - tile_rect.left;
                 for (int x_pos = 0; x_pos < tile_width; x_pos += cm->gdf_info.gdf_block_size) {
                     // mark skip flag for inactive FU
                     if (bru_is_fu_skipped_mbmi(
@@ -571,16 +577,18 @@ void gdf_optimizer(const YV12_BUFFER_CONFIG* src, AV2_COMMON* cm) {
                         int i_min = AVMMAX(v_pos, GDF_TEST_FRAME_BOUNDARY_SIZE) + tile_rect.top;
                         int i_max = AVMMIN(v_pos + cm->gdf_info.gdf_unit_size,
                                            tile_height - GDF_TEST_FRAME_BOUNDARY_SIZE) +
-                                    tile_rect.top;
+                            tile_rect.top;
 
                         int copy_above = 1, copy_below = 1;
                         if (cm->seq_params.disable_loopfilters_across_tiles == 0) {
                             // tile top but not picture top
-                            if (v_pos == -GDF_TEST_STRIPE_OFF && tile_row != 0)
+                            if (v_pos == -GDF_TEST_STRIPE_OFF && tile_row != 0) {
                                 copy_above = 0;
+                            }
                             // tile bottom but not picture bottom
-                            if (v_pos + cm->gdf_info.gdf_unit_size >= tile_height && tile_row != num_tile_rows - 1)
+                            if (v_pos + cm->gdf_info.gdf_unit_size >= tile_height && tile_row != num_tile_rows - 1) {
                                 copy_below = 0;
+                            }
                         }
                         gdf_setup_reference_lines(
                             cm, i_min, i_max, tile_blk_stripe0 + blk_stripe, copy_above, copy_below);
@@ -589,35 +597,35 @@ void gdf_optimizer(const YV12_BUFFER_CONFIG* src, AV2_COMMON* cm) {
                             int j_min = AVMMAX(u_pos, GDF_TEST_FRAME_BOUNDARY_SIZE) + tile_rect.left;
                             int j_max = AVMMIN(u_pos + cm->gdf_info.gdf_unit_size,
                                                tile_width - GDF_TEST_FRAME_BOUNDARY_SIZE) +
-                                        tile_rect.left;
+                                tile_rect.left;
                             // skip optimize on not active SB
                             // only matter if SB < 128
                             if (!bru_is_sb_active(cm, j_min >> MI_SIZE_LOG2, i_min >> MI_SIZE_LOG2)) {
                                 continue;
                             }
                             int tile_boundary_left  = cm->seq_params.disable_loopfilters_across_tiles
-                                                          ? (j_min == tile_rect.left)
-                                                          : (j_min == 0);
+                                ? (j_min == tile_rect.left)
+                                : (j_min == 0);
                             int tile_boundary_right = cm->seq_params.disable_loopfilters_across_tiles
-                                                           ? (j_max == tile_rect.right)
-                                                           : (j_max == cm->cur_frame->buf.y_width);
+                                ? (j_max == tile_rect.right)
+                                : (j_max == cm->cur_frame->buf.y_width);
 
                             gdf_setup_processing_stripe_leftright_boundary(
                                 &cm->gdf_info, i_min, i_max, j_min, j_max, tile_boundary_left, tile_boundary_right);
                             int use_gdf_local = gdf_block_adjust_and_validate(&i_min, &i_max, &j_min, &j_max);
                             if (use_gdf_local) {
-                                gdf_set_lap_and_cls_unit(i_min,
-                                                         i_max,
-                                                         j_min,
-                                                         j_max,
-                                                         cm->gdf_info.inp_ptr + cm->gdf_info.inp_stride * (i_min - 1) +
-                                                             (j_min - 1),
-                                                         cm->gdf_info.inp_stride,
-                                                         bit_depth,
-                                                         cm->gdf_info.lap_ptr,
-                                                         cm->gdf_info.lap_stride,
-                                                         cm->gdf_info.cls_ptr,
-                                                         cm->gdf_info.cls_stride);
+                                gdf_set_lap_and_cls_unit(
+                                    i_min,
+                                    i_max,
+                                    j_min,
+                                    j_max,
+                                    cm->gdf_info.inp_ptr + cm->gdf_info.inp_stride * (i_min - 1) + (j_min - 1),
+                                    cm->gdf_info.inp_stride,
+                                    bit_depth,
+                                    cm->gdf_info.lap_ptr,
+                                    cm->gdf_info.lap_stride,
+                                    cm->gdf_info.cls_ptr,
+                                    cm->gdf_info.cls_stride);
                             }
                             for (int qp_idx = 0; qp_idx < GDF_RDO_QP_NUM; qp_idx++) {
                                 if (use_gdf_local) {
@@ -683,20 +691,20 @@ void gdf_optimizer(const YV12_BUFFER_CONFIG* src, AV2_COMMON* cm) {
     for (blk_idx = 0; blk_idx < cm->gdf_info.gdf_block_num; blk_idx++) {
         slice_error += rec_pic_error[blk_idx];
     }
-    double best_cost = RDCOST_DBL_WITH_NATIVE_BD_DIST(rdmult, (double)slice_rate / 16, slice_error, bit_depth);
+    double best_cost      = RDCOST_DBL_WITH_NATIVE_BD_DIST(rdmult, (double)slice_rate / 16, slice_error, bit_depth);
     cm->gdf_info.gdf_mode = 0;
 
     int* block_flags;
     SVT_CALLOC_NO_CHECK(block_flags, AVMMAX(cm->gdf_info.gdf_block_num, 0), sizeof(int));
-    int gdf_enable_max_plus_1 = (cm->gdf_info.gdf_block_num <= 1) ? 2 : 3;
-    int gdf_block_enable_bit  = 1;
+    int          gdf_enable_max_plus_1 = (cm->gdf_info.gdf_block_num <= 1) ? 2 : 3;
+    int          gdf_block_enable_bit  = 1;
     avm_cdf_prob gdf_cdf[CDF_SIZE(2)];
     // BRU frame does not allow mode 1
     for (int gdf_mode = cm->bru.enabled ? 2 : 1; gdf_mode < gdf_enable_max_plus_1; gdf_mode++) {
         for (int scale_idx = 0; scale_idx < GDF_RDO_SCALE_NUM; scale_idx++) {
             for (int qp_idx = 0; qp_idx < GDF_RDO_QP_NUM; qp_idx++) {
                 slice_rate = (1 + gdf_block_enable_bit + GDF_RDO_QP_NUM_LOG2 + GDF_RDO_SCALE_NUM_LOG2)
-                             << AV2_PROB_COST_SHIFT;
+                    << AV2_PROB_COST_SHIFT;
                 slice_error = 0;
                 av2_copy(gdf_cdf, cm->fc->gdf_cdf);
                 for (int ci = 0; ci < cm->gdf_info.gdf_block_num; ci++) {
@@ -715,14 +723,14 @@ void gdf_optimizer(const YV12_BUFFER_CONFIG* src, AV2_COMMON* cm) {
                             int     block_rate  = cost_from_cdf[block_flag];
                             int64_t block_error = 0;
                             block_error += (block_flag == 0) ? rec_pic_error[blk_idx]
-                                                              : flg_pic_error[scale_idx][qp_idx][blk_idx];
+                                                             : flg_pic_error[scale_idx][qp_idx][blk_idx];
                             double block_cost = RDCOST_DBL_WITH_NATIVE_BD_DIST(
                                 rdmult, (double)block_rate / 16, block_error, bit_depth);
                             if (block_cost < best_block_cost) {
                                 block_flags[blk_idx] = block_flag;
-                                best_block_rate       = block_rate;
-                                best_block_error      = block_error;
-                                best_block_cost       = block_cost;
+                                best_block_rate      = block_rate;
+                                best_block_error     = block_error;
+                                best_block_cost      = block_cost;
                             }
                         }
                         slice_rate += best_block_rate;
@@ -768,23 +776,23 @@ void gdf_filter_frame(AV2_COMMON* cm) {
     if (cm->bridge_frame_info.is_bridge_frame) {
         return;
     }
-    const int bit_depth          = cm->cur_frame->buf.bit_depth;
-    const int pxl_max            = (1 << cm->cur_frame->buf.bit_depth) - 1;
-    const int pxl_shift          = GDF_TEST_INP_PREC - AVMMIN(bit_depth, GDF_TEST_INP_PREC);
-    const int err_shift          = GDF_RDO_SCALE_NUM_LOG2 + GDF_TEST_INP_PREC - bit_depth;
-    int       ref_dst_idx        = gdf_get_ref_dst_idx(cm);
-    int       qp_idx_min         = gdf_get_qp_idx_base(cm) + cm->gdf_info.gdf_pic_qp_idx;
-    int       qp_idx_max_plus_1  = qp_idx_min + 1;
-    int       scale_val          = cm->gdf_info.gdf_pic_scale_idx + 1;
+    const int bit_depth         = cm->cur_frame->buf.bit_depth;
+    const int pxl_max           = (1 << cm->cur_frame->buf.bit_depth) - 1;
+    const int pxl_shift         = GDF_TEST_INP_PREC - AVMMIN(bit_depth, GDF_TEST_INP_PREC);
+    const int err_shift         = GDF_RDO_SCALE_NUM_LOG2 + GDF_TEST_INP_PREC - bit_depth;
+    int       ref_dst_idx       = gdf_get_ref_dst_idx(cm);
+    int       qp_idx_min        = gdf_get_qp_idx_base(cm) + cm->gdf_info.gdf_pic_qp_idx;
+    int       qp_idx_max_plus_1 = qp_idx_min + 1;
+    int       scale_val         = cm->gdf_info.gdf_pic_scale_idx + 1;
 
-    const int num_tile_rows = cm->tiles.rows;
-    const int num_tile_cols = cm->tiles.cols;
+    const int num_tile_rows    = cm->tiles.rows;
+    const int num_tile_cols    = cm->tiles.cols;
     int       blk_idx          = 0;
     int       tile_blk_stripe0 = 0;
     for (int tile_row = 0; tile_row < num_tile_rows; ++tile_row) {
         TileInfo tile_info;
         av2_tile_init(&tile_info, cm, tile_row, 0);
-        AV2PixelRect tile_rect  = av2_get_tile_rect(&tile_info, cm, 0);
+        AV2PixelRect tile_rect   = av2_get_tile_rect(&tile_info, cm, 0);
         const int    tile_height = tile_rect.bottom - tile_rect.top;
         for (int y_pos = -GDF_TEST_STRIPE_OFF, blk_idx_h = 0; y_pos < tile_height;
              y_pos += cm->gdf_info.gdf_block_size, blk_idx_h++) {
@@ -794,8 +802,8 @@ void gdf_filter_frame(AV2_COMMON* cm) {
             int blk_stripe = 0;
             for (int tile_col = 0; tile_col < num_tile_cols; ++tile_col) {
                 av2_tile_init(&tile_info, cm, tile_row, tile_col);
-                tile_rect               = av2_get_tile_rect(&tile_info, cm, 0);
-                const int tile_width    = tile_rect.right - tile_rect.left;
+                tile_rect            = av2_get_tile_rect(&tile_info, cm, 0);
+                const int tile_width = tile_rect.right - tile_rect.left;
                 for (int x_pos = 0; x_pos < tile_width; x_pos += cm->gdf_info.gdf_block_size) {
                     blk_stripe = 0;
                     for (int v_pos = y_pos; v_pos < y_pos + cm->gdf_info.gdf_block_size && v_pos < tile_height;
@@ -803,7 +811,7 @@ void gdf_filter_frame(AV2_COMMON* cm) {
                         int i_min = AVMMAX(v_pos, GDF_TEST_FRAME_BOUNDARY_SIZE) + tile_rect.top;
                         int i_max = AVMMIN(v_pos + cm->gdf_info.gdf_unit_size,
                                            tile_height - GDF_TEST_FRAME_BOUNDARY_SIZE) +
-                                    tile_rect.top;
+                            tile_rect.top;
 
                         int copy_above = 1, copy_below = 1;
                         if (cm->seq_params.disable_loopfilters_across_tiles == 0) {
@@ -824,13 +832,13 @@ void gdf_filter_frame(AV2_COMMON* cm) {
                             int j_min = AVMMAX(u_pos, GDF_TEST_FRAME_BOUNDARY_SIZE) + tile_rect.left;
                             int j_max = AVMMIN(u_pos + cm->gdf_info.gdf_unit_size,
                                                tile_width - GDF_TEST_FRAME_BOUNDARY_SIZE) +
-                                        tile_rect.left;
+                                tile_rect.left;
                             int tile_boundary_left  = cm->seq_params.disable_loopfilters_across_tiles
-                                                          ? (j_min == tile_rect.left)
-                                                          : (j_min == 0);
+                                ? (j_min == tile_rect.left)
+                                : (j_min == 0);
                             int tile_boundary_right = cm->seq_params.disable_loopfilters_across_tiles
-                                                           ? (j_max == tile_rect.right)
-                                                           : (j_max == cm->cur_frame->buf.y_width);
+                                ? (j_max == tile_rect.right)
+                                : (j_max == cm->cur_frame->buf.y_width);
 
                             gdf_setup_processing_stripe_leftright_boundary(
                                 &cm->gdf_info, i_min, i_max, j_min, j_max, tile_boundary_left, tile_boundary_right);
@@ -867,22 +875,21 @@ void gdf_filter_frame(AV2_COMMON* cm) {
                                         cm->gdf_info.lap_stride,
                                         cm->gdf_info.cls_ptr,
                                         cm->gdf_info.cls_stride);
-                                    gdf_inference_unit(
-                                        i_min,
-                                        i_max,
-                                        j_min,
-                                        j_max,
-                                        qp_idx,
-                                        cm->gdf_info.inp_ptr + cm->gdf_info.inp_stride * i_min + j_min,
-                                        cm->gdf_info.inp_stride,
-                                        cm->gdf_info.lap_ptr,
-                                        cm->gdf_info.lap_stride,
-                                        cm->gdf_info.cls_ptr,
-                                        cm->gdf_info.cls_stride,
-                                        cm->gdf_info.err_ptr,
-                                        cm->gdf_info.err_stride,
-                                        pxl_shift,
-                                        ref_dst_idx);
+                                    gdf_inference_unit(i_min,
+                                                       i_max,
+                                                       j_min,
+                                                       j_max,
+                                                       qp_idx,
+                                                       cm->gdf_info.inp_ptr + cm->gdf_info.inp_stride * i_min + j_min,
+                                                       cm->gdf_info.inp_stride,
+                                                       cm->gdf_info.lap_ptr,
+                                                       cm->gdf_info.lap_stride,
+                                                       cm->gdf_info.cls_ptr,
+                                                       cm->gdf_info.cls_stride,
+                                                       cm->gdf_info.err_ptr,
+                                                       cm->gdf_info.err_stride,
+                                                       pxl_shift,
+                                                       ref_dst_idx);
                                     // If there is at-least 1 segment is lossless in a frame, we
                                     // have to do 4x4 processing, because minimum lossless block
                                     // can be 4x4 size. Although, regardless the value of
@@ -895,19 +902,19 @@ void gdf_filter_frame(AV2_COMMON* cm) {
                                         for (int i_pos_4x4 = i_min; i_pos_4x4 < i_max; i_pos_4x4 += min_b_size) {
                                             for (int j_pos_4x4 = j_min; j_pos_4x4 < j_max; j_pos_4x4 += min_b_size) {
                                                 const int mi_idx = get_mi_grid_idx(&cm->mi_params,
-                                                                                    i_pos_4x4 >> MI_SIZE_LOG2,
-                                                                                    j_pos_4x4 >> MI_SIZE_LOG2);
+                                                                                   i_pos_4x4 >> MI_SIZE_LOG2,
+                                                                                   j_pos_4x4 >> MI_SIZE_LOG2);
                                                 const int is_lossless =
                                                     cm->features.lossless_segment[cm->mi_params.mi_grid_base[mi_idx]
-                                                                                       ->segment_id];
+                                                                                      ->segment_id];
                                                 if (!is_lossless) {
-                                                    int height_4x4 = AVMMIN(min_b_size, i_max - i_pos_4x4);
-                                                    int width_4x4  = AVMMIN(min_b_size, j_max - j_pos_4x4);
+                                                    int       height_4x4  = AVMMIN(min_b_size, i_max - i_pos_4x4);
+                                                    int       width_4x4   = AVMMIN(min_b_size, j_max - j_pos_4x4);
                                                     uint16_t* rec_pnt_4x4 = rec_pnt + i_pos_4x4 * rec_stride +
-                                                                            j_pos_4x4;
+                                                        j_pos_4x4;
                                                     int16_t* errPnt = cm->gdf_info.err_ptr +
-                                                                      (i_pos_4x4 - i_min) * cm->gdf_info.err_stride +
-                                                                      (j_pos_4x4 - j_min);
+                                                        (i_pos_4x4 - i_min) * cm->gdf_info.err_stride +
+                                                        (j_pos_4x4 - j_min);
                                                     gdf_compensation_unit_c(rec_pnt_4x4,
                                                                             rec_stride,
                                                                             errPnt,
@@ -946,4 +953,3 @@ void gdf_filter_frame(AV2_COMMON* cm) {
         }
     }
 }
-
