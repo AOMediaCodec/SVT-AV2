@@ -2370,7 +2370,6 @@ static void pme_search(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
 
 
 
-int svt_aom_allow_palette(int allow_screen_content_tools, BlockSize bsize);
 
 static void av1_intra_luma_prediction(ModeDecisionContext* ctx, PictureControlSet* pcs,
                                       ModeDecisionCandidateBuffer* cand_bf) {
@@ -2424,8 +2423,6 @@ static void av1_intra_luma_prediction(ModeDecisionContext* ctx, PictureControlSe
                                 tx_size,
                                 mode,
                                 cand_bf->cand->block_mi.angle_delta[PLANE_TYPE_Y],
-                                cand_bf->cand->palette_info ? (cand_bf->cand->palette_size[0] > 0) : 0,
-                                cand_bf->cand->palette_info,
                                 top_neigh_array + ((uint64_t)1 << is_16bit),
                                 left_neigh_array + ((uint64_t)1 << is_16bit),
                                 cand_bf->pred,
@@ -4245,7 +4242,6 @@ static void update_intra_chroma_mode(PictureControlSet* pcs, ModeDecisionContext
     const uint8_t          is_inter = (is_inter_mode(cand->block_mi.mode) || cand->block_mi.use_intrabc);
     if (!is_inter && ctx->blk_geom->sq_size < 128 && ctx->has_uv) {
         // If palette is used for the chroma mode (currently not supported) the intra_chroma_mode must be UV_DC_PRED
-        assert(cand->palette_info == NULL || cand->palette_size[1] == 0);
 
         const UvPredictionMode intra_chroma_mode = ctx->best_uv_mode[cand->block_mi.mode];
         const int32_t          angle_delta       = ctx->best_uv_angle[cand->block_mi.mode];
@@ -4290,17 +4286,6 @@ static void md_stage_3(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
         uint32_t                     cand_bf_index = ctx->best_candidate_index_array[cand_cnt];
         ModeDecisionCandidateBuffer* cand_bf       = cand_bf_ptr_array[cand_bf_index];
         ModeDecisionCandidate*       cand          = cand_bf->cand;
-        if (cand_bf->cand->block_mi.mode == SV1_DC_PRED) {
-            if (ctx->scale_palette) {
-                if (cand->palette_info != NULL && cand->palette_size[0] > 0) {
-                    // if MD is done on 8bit( when HBD is 0 and bypass encdec is ON)
-                    // Scale  palette colors to 10bit
-                    for (uint8_t col = 0; col < cand->palette_size[0]; col++) {
-                        cand->palette_info->pmi.palette_colors[col] *= 4;
-                    }
-                }
-            }
-        }
         ctx->mds_do_txt = svt_av2_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) ? 0 : ctx->txt_ctrls.enabled;
 
         // If independent chroma search was performed before the last MD stage, update the chroma data
@@ -4313,18 +4298,6 @@ static void md_stage_3(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
 }
 
 void svt_aom_move_blk_data(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* src, EcBlkStruct* dst) {
-    dst->palette_size[0] = src->palette_size[0];
-    dst->palette_size[1] = src->palette_size[1];
-    if (svt_av2_allow_palette(pcs->ppcs->palette_level, ctx->blk_geom->bsize)) {
-        svt_memcpy(&dst->palette_info->pmi, &src->palette_info->pmi, sizeof(SV1_PaletteModeInfo));
-        assert(dst->palette_info->color_idx_map != NULL && "palette: Not-Enough-Memory");
-        if (dst->palette_info->color_idx_map != NULL) {
-            svt_memcpy(dst->palette_info->color_idx_map, src->palette_info->color_idx_map, SV1_MAX_PALETTE_SQUARE);
-        } else {
-            SVT_ERROR("palette: Not-Enough-Memory\n");
-        }
-    }
-
     svt_memcpy(&dst->eob, &src->eob, sizeof(EobData));
     svt_memcpy(dst->tx_type, src->tx_type, sizeof(src->tx_type[0]) * MAX_TXB_COUNT);
     dst->tx_type_uv = src->tx_type_uv;
@@ -4414,7 +4387,6 @@ static void search_best_mds3_uv_mode(PictureControlSet* pcs, PictureBufferDesc* 
         cand_array[uv_mode_total_count].block_mi.angle_delta[PLANE_TYPE_Y] = 0;
         cand_array[uv_mode_total_count].block_mi.mode                      = SV1_DC_PRED;
         cand_array[uv_mode_total_count].block_mi.tx_depth                  = 0;
-        cand_array[uv_mode_total_count].palette_info                       = NULL;
         cand_array[uv_mode_total_count].block_mi.cfl_alpha_signs           = 0;
         cand_array[uv_mode_total_count].block_mi.cfl_alpha_idx             = 0;
         cand_array[uv_mode_total_count].transform_type[0]                  = DCT_DCT;
@@ -4621,7 +4593,6 @@ static void search_best_independent_uv_mode(PictureControlSet* pcs, PictureBuffe
                 cand_array[uv_mode_total_count].block_mi.uv_mode                    = uv_mode;
                 cand_array[uv_mode_total_count].block_mi.angle_delta[PLANE_TYPE_UV] = uv_angle_delta;
                 cand_array[uv_mode_total_count].block_mi.tx_depth                   = 0;
-                cand_array[uv_mode_total_count].palette_info                        = NULL;
                 cand_array[uv_mode_total_count].block_mi.cfl_alpha_signs            = 0;
                 cand_array[uv_mode_total_count].block_mi.cfl_alpha_idx              = 0;
                 cand_array[uv_mode_total_count].transform_type[0]                   = DCT_DCT;
@@ -5702,7 +5673,6 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     if (ctx->encoder_bit_depth > SVT_EIGHT_BIT && ctx->bypass_encdec && !ctx->hbd_md && perform_md_recon) {
         ctx->hbd_md             = 2;
         ctx->need_hbd_comp_mds3 = 1;
-        ctx->scale_palette      = 1;
         // Set the new input picture and offsets
         input_pic                    = pcs->input_frame16bit;
         loc.input_cb_origin_in_index = ((ctx->round_origin_y >> 1)) * input_pic->u_stride +
@@ -5863,13 +5833,6 @@ static void init_ctx_na_ptrs_from_pcs(PictureControlSet* pcs, ModeDecisionContex
     ctx->txfm_context_array          = pcs->md_txfm_context_array[MD_NEIGHBOR_ARRAY_INDEX][tile_idx];
 }
 
-static SvtErrorType md_rtime_alloc_palette_info(BlkStruct* md_blk_arr_nsq) {
-    SVT_MALLOC_ARRAY(md_blk_arr_nsq->palette_info, 1);
-    SVT_MALLOC_ARRAY(md_blk_arr_nsq->palette_info->color_idx_map, SV1_MAX_PALETTE_SQUARE);
-
-    return SVT_ErrorNone;
-}
-
 /*
  * Initialize data needed for processing each block.  Update neighbour array if the block
  * is the first d1 block.  Called before process each block.
@@ -5879,7 +5842,6 @@ static void init_block_data(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
     const int        mi_col   = pc_tree->mi_col;
     const BlockGeom* blk_geom = ctx->blk_geom;
     BlkStruct*       blk_ptr  = ctx->blk_ptr;
-    ctx->scale_palette        = 0;
     ctx->blk_org_x            = mi_col << MI_SIZE_LOG2;
     ctx->blk_org_y            = mi_row << MI_SIZE_LOG2;
     ctx->round_origin_x       = ROUND_UV(ctx->blk_org_x);
@@ -5890,15 +5852,6 @@ static void init_block_data(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
     ctx->shape = (Part)PARTITION_NONE;
 
     blk_ptr->qindex = ctx->qp_index;
-    //  MD palette info buffer
-    if (svt_av2_allow_palette(pcs->ppcs->palette_level, blk_geom->bsize)) {
-        if (blk_ptr->palette_mem == 0) {
-            md_rtime_alloc_palette_info(blk_ptr);
-            blk_ptr->palette_mem = 1;
-        }
-    }
-    blk_ptr->palette_size[0] = 0;
-    blk_ptr->palette_size[1] = 0;
 
     // avm av2_update_state()/pick_sb_modes(): pd[i].color_index_map = ctx->color_index_map[i]
     MACROBLOCKD* const xd = &ctx->av2x->e_mbd;

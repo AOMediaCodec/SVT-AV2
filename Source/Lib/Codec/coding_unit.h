@@ -189,9 +189,6 @@ typedef struct BlkStruct {
     uint16_t           y_has_coeff;
     uint8_t            u_has_coeff;
     uint8_t            v_has_coeff;
-    SV1_PaletteInfo*       palette_info;
-    uint8_t            palette_mem; // status of palette info alloc
-    uint8_t            palette_size[2];
     // AV2 palette color index map (avm PICK_MODE_CONTEXT::color_index_map)
     uint8_t* color_index_map[2];
     // AV2 palette color map tokens; per-block instead of avm's per-tile stream
@@ -225,8 +222,6 @@ typedef struct EcBlkStruct {
     EobData      eob;
     TxType       tx_type[MAX_TXB_COUNT];
     TxType       tx_type_uv;
-    SV1_PaletteInfo* palette_info;
-    uint8_t      palette_size[2];
     // AV2 palette color index map (avm PICK_MODE_CONTEXT::color_index_map)
     uint8_t* color_index_map[2];
     // AV2 palette color map tokens; per-block instead of avm's per-tile stream

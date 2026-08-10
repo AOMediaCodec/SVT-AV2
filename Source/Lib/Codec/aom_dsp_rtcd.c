@@ -465,10 +465,6 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_SSE2_AVX2(svt_compute_interm_var_four8x8, svt_compute_interm_var_four8x8_c, svt_compute_interm_var_four8x8_helper_sse2, svt_compute_interm_var_four8x8_avx2_intrin);
     SET_AVX2(sad_16b_kernel, svt_aom_sad_16b_kernel_c, svt_aom_sad_16bit_kernel_avx2);
     SET_SSE41_AVX2(svt_av2_compute_cross_correlation, svt_av2_compute_cross_correlation_c, svt_av2_compute_cross_correlation_sse4_1, svt_av2_compute_cross_correlation_avx2);
-    SET_AVX2(svt_av2_k_means_dim1, svt_av2_k_means_dim1_c, svt_av2_k_means_dim1_avx2);
-    SET_AVX2(svt_av2_k_means_dim2, svt_av2_k_means_dim2_c, svt_av2_k_means_dim2_avx2);
-    SET_AVX2(svt_av2_calc_indices_dim1, svt_av2_calc_indices_dim1_c, svt_av2_calc_indices_dim1_avx2);
-    SET_AVX2(svt_av2_calc_indices_dim2, svt_av2_calc_indices_dim2_c, svt_av2_calc_indices_dim2_avx2);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
     SET_SSE41_AVX2(variance_highbd, svt_aom_variance_highbd_c, svt_aom_variance_highbd_sse4_1, svt_aom_variance_highbd_avx2);
 #endif
@@ -771,10 +767,6 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_NEON_NEON_DOTPROD(svt_compute_interm_var_four8x8, svt_compute_interm_var_four8x8_c, svt_compute_interm_var_four8x8_neon, svt_compute_interm_var_four8x8_neon_dotprod);
     SET_NEON(sad_16b_kernel, svt_aom_sad_16b_kernel_c, svt_aom_sad_16b_kernel_neon);
     SET_NEON_NEON_DOTPROD_SVE(svt_av2_compute_cross_correlation, svt_av2_compute_cross_correlation_c, svt_av2_compute_cross_correlation_neon, svt_av2_compute_cross_correlation_neon_dotprod, svt_av2_compute_cross_correlation_sve);
-    SET_ONLY_C(svt_av2_k_means_dim1, svt_av2_k_means_dim1_c);
-    SET_ONLY_C(svt_av2_k_means_dim2, svt_av2_k_means_dim2_c);
-    SET_NEON(svt_av2_calc_indices_dim1, svt_av2_calc_indices_dim1_c, svt_av2_calc_indices_dim1_neon);
-    SET_NEON(svt_av2_calc_indices_dim2, svt_av2_calc_indices_dim2_c, svt_av2_calc_indices_dim2_neon);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
     SET_ONLY_C(variance_highbd, svt_aom_variance_highbd_c);
 #endif
@@ -1073,10 +1065,6 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(svt_compute_interm_var_four8x8, svt_compute_interm_var_four8x8_c);
     SET_ONLY_C(sad_16b_kernel, svt_aom_sad_16b_kernel_c);
     SET_ONLY_C(svt_av2_compute_cross_correlation, svt_av2_compute_cross_correlation_c);
-    SET_ONLY_C(svt_av2_k_means_dim1, svt_av2_k_means_dim1_c);
-    SET_ONLY_C(svt_av2_k_means_dim2, svt_av2_k_means_dim2_c);
-    SET_ONLY_C(svt_av2_calc_indices_dim1, svt_av2_calc_indices_dim1_c);
-    SET_ONLY_C(svt_av2_calc_indices_dim2, svt_av2_calc_indices_dim2_c);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
     SET_ONLY_C(variance_highbd, svt_aom_variance_highbd_c);
 #endif

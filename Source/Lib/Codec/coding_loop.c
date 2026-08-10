@@ -32,13 +32,6 @@
 #include "avm_compat/av2/common/mvref_common.h"
 #include "entropy_coding.h"
 
-static SvtErrorType ec_rtime_alloc_palette_info(EcBlkStruct* md_blk_arr_nsq) {
-    SVT_MALLOC_ARRAY(md_blk_arr_nsq->palette_info, 1);
-    SVT_MALLOC_ARRAY(md_blk_arr_nsq->palette_info->color_idx_map, SV1_MAX_PALETTE_SQUARE);
-
-    return SVT_ErrorNone;
-}
-
 // AV2 color index map; sized per plane as in avm av2_alloc_pmc()
 static SvtErrorType ec_rtime_alloc_color_index_map(EcBlkStruct* md_blk_arr_nsq, int num_pix, int num_pix_bize_base) {
     for (int i = 0; i < 2; ++i) {
@@ -607,7 +600,6 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
     sb_ptr->final_blk_arr[sb_ptr->final_blk_cnt].color_index_map[1] = NULL;
     sb_ptr->final_blk_arr[sb_ptr->final_blk_cnt].palette_tok        = NULL;
     if (svt_av2_allow_palette(pcs->ppcs->palette_level, blk_geom->bsize)) {
-        ec_rtime_alloc_palette_info(&sb_ptr->final_blk_arr[sb_ptr->final_blk_cnt]);
         const int num_pix           = blk_geom->bwidth * blk_geom->bheight;
         const int num_pix_bize_base = get_num_pix_bsize_base(pc_tree->bsize,
                                                             SHARED_PART,
@@ -627,8 +619,6 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
                 svt_memcpy(ec_blk->palette_tok, blk_ptr->palette_tok, num_pix * sizeof(TokenExtra));
             }
         }
-    } else {
-        sb_ptr->final_blk_arr[sb_ptr->final_blk_cnt].palette_info = NULL;
     }
     BlkStruct*   src_cu = blk_ptr;
     EcBlkStruct* dst_cu = &sb_ptr->final_blk_arr[sb_ptr->final_blk_cnt];

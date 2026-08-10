@@ -671,14 +671,6 @@ void svt_av2_txb_init_levels_c(const TranLow *const coeff, const int32_t width, 
 RTCD_EXTERN void(*svt_av2_txb_init_levels)(const TranLow *const coeff, const int32_t width, const int32_t height, uint8_t *const levels);
 double svt_av2_compute_cross_correlation_c(unsigned char *im1, int stride1, int x1, int y1, unsigned char *im2, int stride2, int x2, int y2, uint8_t match_sz);
 RTCD_EXTERN double(*svt_av2_compute_cross_correlation)(unsigned char *im1, int stride1, int x1, int y1, unsigned char *im2, int stride2, int x2, int y2, uint8_t match_sz);
-void svt_av2_k_means_dim1_c(const int* data, int* centroids, uint8_t* indices, int n, int k, int max_itr);
-RTCD_EXTERN void(*svt_av2_k_means_dim1)(const int* data, int* centroids, uint8_t* indices, int n, int k, int max_itr);
-void svt_av2_k_means_dim2_c(const int* data, int* centroids, uint8_t* indices, int n, int k, int max_itr);
-RTCD_EXTERN void(*svt_av2_k_means_dim2)(const int* data, int* centroids, uint8_t* indices, int n, int k, int max_itr);
-void svt_av2_calc_indices_dim1_c(const int* data, const int* centroids, uint8_t* indices, int n, int k);
-RTCD_EXTERN void(*svt_av2_calc_indices_dim1)(const int* data, const int* centroids, uint8_t* indices, int n, int k);
-void svt_av2_calc_indices_dim2_c(const int* data, const int* centroids, uint8_t* indices, int n, int k);
-RTCD_EXTERN void(*svt_av2_calc_indices_dim2)(const int* data, const int* centroids, uint8_t* indices, int n, int k);
 
 struct MeContext;
 RTCD_EXTERN void(*svt_av2_apply_zz_based_temporal_filter_planewise_medium)(
@@ -802,8 +794,6 @@ RTCD_EXTERN double (*svt_ssim_4x4_hbd)(const uint16_t* s, uint32_t sp, const uin
 double svt_ssim_4x4_hbd_c(const uint16_t* s, uint32_t sp, const uint16_t* r, uint32_t rp);
 
 #ifdef ARCH_AARCH64
-void svt_av2_calc_indices_dim1_neon(const int* data, const int* centroids, uint8_t* indices, int n, int k);
-void svt_av2_calc_indices_dim2_neon(const int* data, const int* centroids, uint8_t* indices, int n, int k);
 void svt_compute_interm_var_four8x8_neon(uint8_t *input_samples, uint16_t input_stride, uint64_t *mean_of8x8_blocks, uint64_t *mean_of_squared8x8_blocks);
 void svt_compute_interm_var_four8x8_neon_dotprod(uint8_t *input_samples, uint16_t input_stride, uint64_t *mean_of8x8_blocks, uint64_t *mean_of_squared8x8_blocks);
 void svt_ext_sad_calculation_8x8_16x16_neon(uint8_t *src, uint32_t src_stride, uint8_t *ref,
@@ -1688,13 +1678,9 @@ int svt_aom_satd_avx2(const TranLow *coeff, int length);
 int64_t svt_av2_block_error_avx2(const TranLow *coeff, const TranLow *dqcoeff, intptr_t block_size, int64_t *ssz);
 double svt_av2_compute_cross_correlation_sse4_1(unsigned char *im1, int stride1, int x1, int y1, unsigned char *im2, int stride2, int x2, int y2, uint8_t match_sz);
 double svt_av2_compute_cross_correlation_avx2(unsigned char *im1, int stride1, int x1, int y1, unsigned char *im2, int stride2, int x2, int y2, uint8_t match_sz);
-void svt_av2_k_means_dim1_avx2(const int* data, int* centroids, uint8_t* indices, int n, int k, int max_itr);
 
-void svt_av2_k_means_dim2_avx2(const int* data, int* centroids, uint8_t* indices, int n, int k, int max_itr);
 
-void svt_av2_calc_indices_dim1_avx2(const int* data, const int* centroids, uint8_t* indices, int n, int k);
 
-void svt_av2_calc_indices_dim2_avx2(const int* data, const int* centroids, uint8_t* indices, int n, int k);
 
 void svt_ext_sad_calculation_8x8_16x16_avx2_intrin(uint8_t *src, uint32_t src_stride, uint8_t *ref,
     uint32_t ref_stride, uint32_t *p_best_sad_8x8,

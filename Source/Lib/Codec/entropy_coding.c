@@ -549,33 +549,6 @@ SvtErrorType svt_aom_write_metadata_av1(Bitstream* bitstream_ptr, SvtMetadataArr
     return return_error;
 }
 
-int svt_aom_allow_palette(int allow_screen_content_tools, BlockSize bsize) {
-    return allow_screen_content_tools && SV1_block_size_wide[bsize] <= 64 && SV1_block_size_high[bsize] <= 64 &&
-        bsize >= SV1_BLOCK_8X8;
-}
-
-int svt_aom_get_palette_bsize_ctx(BlockSize bsize) {
-    return svt_num_pels_log2_lookup[bsize] - svt_num_pels_log2_lookup[SV1_BLOCK_8X8];
-}
-
-void svt_aom_get_block_dimensions(BlockSize bsize, int plane, const MacroBlockD* xd, int* width, int* height,
-                                  int* rows_within_bounds, int* cols_within_bounds);
-int  svt_get_palette_cache_y(const MacroBlockD* const xd, uint16_t* cache);
-int  svt_av2_index_color_cache(const uint16_t* color_cache, int n_cache, const uint16_t* colors, int n_colors,
-                               uint8_t* cache_color_found, int* out_cache_colors);
-
-int svt_aom_get_palette_mode_ctx(const MacroBlockD* xd) {
-    const MbModeInfo* const above_mi = xd->above_mbmi;
-    const MbModeInfo* const left_mi  = xd->left_mbmi;
-    int                     ctx      = 0;
-    if (above_mi) {
-        ctx += (above_mi->palette_mode_info.palette_size > 0);
-    }
-    if (left_mi) {
-        ctx += (left_mi->palette_mode_info.palette_size > 0);
-    }
-    return ctx;
-}
 
 int svt_aom_allow_intrabc(const FrameHeader* frm_hdr, SliceType slice_type) {
     return (slice_type == I_SLICE && frm_hdr->allow_screen_content_tools && frm_hdr->allow_intrabc);
@@ -3692,10 +3665,6 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
         // TODO: Remove casting
         if (svt_av2_allow_palette(pcs->ppcs->palette_level, av2_to_av1_bsize[bsize])) {
             // free ENCDEC palette info buffer
-            assert(blk_ptr->palette_info->color_idx_map != NULL && "free palette:Null");
-            SVT_FREE(blk_ptr->palette_info->color_idx_map);
-            blk_ptr->palette_info->color_idx_map = NULL;
-            SVT_FREE(blk_ptr->palette_info);
             for (int pi = 0; pi < 2; ++pi) {
                 SVT_FREE(blk_ptr->color_index_map[pi]);
                 blk_ptr->color_index_map[pi] = NULL;

@@ -844,8 +844,6 @@ static void inter_intra_prediction(PictureControlSet* pcs, ModeDecisionContext* 
                                         plane ? tx_size_uv : tx_size,
                                         SV1_interintra_to_intra_mode[interintra_mode],
                                         0,
-                                        0,
-                                        NULL,
                                         topNeighArray + ((uint64_t)1 << is16bit),
                                         leftNeighArray + ((uint64_t)1 << is16bit),
                                         &intra_pred_desc,
