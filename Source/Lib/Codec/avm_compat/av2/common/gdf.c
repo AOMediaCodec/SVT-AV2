@@ -687,7 +687,7 @@ void gdf_optimizer(const YV12_BUFFER_CONFIG* src, AV2_COMMON* cm) {
     cm->gdf_info.gdf_mode = 0;
 
     int* block_flags;
-    SVT_CALLOC_NO_CHECK(block_flags, cm->gdf_info.gdf_block_num, sizeof(int));
+    SVT_CALLOC_NO_CHECK(block_flags, AVMMAX(cm->gdf_info.gdf_block_num, 0), sizeof(int));
     int gdf_enable_max_plus_1 = (cm->gdf_info.gdf_block_num <= 1) ? 2 : 3;
     int gdf_block_enable_bit  = 1;
     avm_cdf_prob gdf_cdf[CDF_SIZE(2)];
