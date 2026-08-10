@@ -110,61 +110,40 @@ void init_gdf(AV2_COMMON* cm) {
     gi->err_stride    = gi->gdf_unit_size + GDF_ERR_STRIDE_MARGIN;
 }
 
-void alloc_gdf_buffers(GdfInfo* gi) {
+SvtErrorType alloc_gdf_buffers(GdfInfo* gi) {
     free_gdf_buffers(gi);
-    gi->lap_ptr              = (uint16_t**)svt_aom_malloc(GDF_NET_INP_GRD_NUM * sizeof(uint16_t*));
+    SVT_MALLOC_ARRAY(gi->lap_ptr, GDF_NET_INP_GRD_NUM);
     const int lap_buf_height = (gi->err_height >> 1) + 2;
     const int cls_buf_height = (gi->err_height >> 1) + 2;
     for (int i = 0; i < GDF_NET_INP_GRD_NUM; i++) {
-        gi->lap_ptr[i] = (uint16_t*)svt_aom_memalign(32, lap_buf_height * gi->lap_stride * sizeof(uint16_t));
-        memset(gi->lap_ptr[i], 0, lap_buf_height * gi->lap_stride * sizeof(uint16_t));
+        SVT_CALLOC_ALIGNED_ARRAY(gi->lap_ptr[i], (size_t)lap_buf_height * gi->lap_stride);
     }
-    gi->cls_ptr = (uint32_t*)svt_aom_memalign(32, cls_buf_height * gi->cls_stride * sizeof(uint32_t));
-    memset(gi->cls_ptr, 0, cls_buf_height * gi->cls_stride * sizeof(uint32_t));
-    gi->err_ptr = (int16_t*)svt_aom_memalign(32, gi->err_height * gi->err_stride * sizeof(int16_t));
-    memset(gi->err_ptr, 0, gi->err_height * gi->err_stride * sizeof(int16_t));
-    gi->gdf_block_flags = (int32_t*)svt_aom_malloc(gi->gdf_block_num * sizeof(int));
-    memset(gi->gdf_block_flags, 0, gi->gdf_block_num * sizeof(int));
-    gi->glbs           = (GDFLineBuffers*)svt_aom_malloc(sizeof(GDFLineBuffers));
-    gi->tmp_save_left  = (uint16_t*)svt_aom_malloc((gi->gdf_unit_size + 2 * GDF_TEST_EXTRA_VER_BORDER) *
-                                                   GDF_TEST_EXTRA_HOR_BORDER * sizeof(*gi->tmp_save_left));
-    gi->tmp_save_right = (uint16_t*)svt_aom_malloc((gi->gdf_unit_size + 2 * GDF_TEST_EXTRA_VER_BORDER) *
-                                                   GDF_TEST_EXTRA_HOR_BORDER * sizeof(*gi->tmp_save_right));
+    SVT_CALLOC_ALIGNED_ARRAY(gi->cls_ptr, (size_t)cls_buf_height * gi->cls_stride);
+    SVT_CALLOC_ALIGNED_ARRAY(gi->err_ptr, (size_t)gi->err_height * gi->err_stride);
+    SVT_CALLOC_ARRAY(gi->gdf_block_flags, gi->gdf_block_num);
+    SVT_MALLOC(gi->glbs, sizeof(GDFLineBuffers));
+    SVT_MALLOC(gi->tmp_save_left,
+               (gi->gdf_unit_size + 2 * GDF_TEST_EXTRA_VER_BORDER) * GDF_TEST_EXTRA_HOR_BORDER *
+                   sizeof(*gi->tmp_save_left));
+    SVT_MALLOC(gi->tmp_save_right,
+               (gi->gdf_unit_size + 2 * GDF_TEST_EXTRA_VER_BORDER) * GDF_TEST_EXTRA_HOR_BORDER *
+                   sizeof(*gi->tmp_save_right));
+    return SVT_ErrorNone;
 }
 
 void free_gdf_buffers(GdfInfo* gi) {
     if (gi->lap_ptr != NULL) {
         for (int i = 0; i < GDF_NET_INP_GRD_NUM; i++) {
-            svt_aom_free(gi->lap_ptr[i]);
-            gi->lap_ptr[i] = NULL;
+            SVT_FREE_ALIGNED(gi->lap_ptr[i]);
         }
-        svt_aom_free(gi->lap_ptr);
-        gi->lap_ptr = NULL;
+        SVT_FREE(gi->lap_ptr);
     }
-    if (gi->cls_ptr != NULL) {
-        svt_aom_free(gi->cls_ptr);
-        gi->cls_ptr = NULL;
-    }
-    if (gi->err_ptr != NULL) {
-        svt_aom_free(gi->err_ptr);
-        gi->err_ptr = NULL;
-    }
-    if (gi->gdf_block_flags != NULL) {
-        svt_aom_free(gi->gdf_block_flags);
-        gi->gdf_block_flags = NULL;
-    }
-    if (gi->glbs != NULL) {
-        svt_aom_free(gi->glbs);
-        gi->glbs = NULL;
-    }
-    if (gi->tmp_save_left != NULL) {
-        svt_aom_free(gi->tmp_save_left);
-        gi->tmp_save_left = NULL;
-    }
-    if (gi->tmp_save_right != NULL) {
-        svt_aom_free(gi->tmp_save_right);
-        gi->tmp_save_right = NULL;
-    }
+    SVT_FREE_ALIGNED(gi->cls_ptr);
+    SVT_FREE_ALIGNED(gi->err_ptr);
+    SVT_FREE(gi->gdf_block_flags);
+    SVT_FREE(gi->glbs);
+    SVT_FREE(gi->tmp_save_left);
+    SVT_FREE(gi->tmp_save_right);
 }
 
 #define GDF_PRINT_INT(x) printf(#x " : %d\n", x)
@@ -221,7 +200,7 @@ void gdf_extend_frame_highbd(uint16_t* data, int width, int height, int stride, 
     }
 }
 
-void gdf_copy_guided_frame(AV2_COMMON* cm) {
+SvtErrorType gdf_copy_guided_frame(AV2_COMMON* cm) {
     int       top_buf    = GDF_TEST_EXTRA_VER_BORDER;
     int       bot_buf    = GDF_TEST_EXTRA_VER_BORDER;
     const int rec_height = cm->cur_frame->buf.y_height;
@@ -233,8 +212,8 @@ void gdf_copy_guided_frame(AV2_COMMON* cm) {
     // 16: AVX2 vector length
     cm->gdf_info.inp_stride = input_stride;
 
-    cm->gdf_info.inp_pad_ptr = (uint16_t*)svt_aom_memalign(
-        32, (top_buf + rec_height + bot_buf + 4) * input_stride * sizeof(uint16_t));
+    SVT_MALLOC_ALIGNED(cm->gdf_info.inp_pad_ptr,
+                       (size_t)(top_buf + rec_height + bot_buf + 4) * input_stride * sizeof(uint16_t));
     for (int i = top_buf; i < top_buf + rec_height; i++) {
         memcpy(cm->gdf_info.inp_pad_ptr + i * input_stride + GDF_TEST_EXTRA_HOR_BORDER,
                cm->cur_frame->buf.buffers[AVM_PLANE_Y] + (i - top_buf) * rec_stride,
@@ -254,6 +233,7 @@ void gdf_copy_guided_frame(AV2_COMMON* cm) {
                             input_stride,
                             GDF_TEST_EXTRA_HOR_BORDER,
                             GDF_TEST_EXTRA_VER_BORDER);
+    return SVT_ErrorNone;
 }
 
 void gdf_setup_processing_stripe_leftright_boundary(GdfInfo* gdf, int i_min, int i_max, int j_min, int j_max,
@@ -411,7 +391,7 @@ void gdf_unset_reference_lines(AV2_COMMON* cm, int i_min, int i_max, int copy_ab
 }
 
 void gdf_free_guided_frame(AV2_COMMON* cm) {
-    svt_aom_free(cm->gdf_info.inp_pad_ptr);
+    SVT_FREE_ALIGNED(cm->gdf_info.inp_pad_ptr);
 }
 
 int gdf_get_block_idx(const AV2_COMMON* cm, int y_h, int y_w) {

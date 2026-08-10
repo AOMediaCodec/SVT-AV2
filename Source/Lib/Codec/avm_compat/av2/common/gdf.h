@@ -34,7 +34,7 @@ void init_gdf(AV2_COMMON* cm);
 /*!\brief Function to allocate memory storing block's expected coding error of
  * GDF
  */
-void alloc_gdf_buffers(GdfInfo* gi);
+SvtErrorType alloc_gdf_buffers(GdfInfo* gi);
 
 /*!\brief Function to free memory storing block's expected coding error of GDF
  */
@@ -50,8 +50,7 @@ void gdf_extend_frame_highbd(uint16_t* data, int width, int height, int stride, 
 
 /*!\brief Function to setup reference lines for filtering stripe
  */
-void gdf_setup_reference_lines(AV2_COMMON* cm, int i_min, int i_max, int frame_stripe, int copy_above,
-                               int copy_below);
+void gdf_setup_reference_lines(AV2_COMMON* cm, int i_min, int i_max, int frame_stripe, int copy_above, int copy_below);
 
 /*!\brief Function to unset reference lines for filtering stripe
  */
@@ -59,7 +58,7 @@ void gdf_unset_reference_lines(AV2_COMMON* cm, int i_min, int i_max, int copy_ab
 
 /*!\brief Function to allocate memory and copy guided frame of GDF
  */
-void gdf_copy_guided_frame(AV2_COMMON* cm);
+SvtErrorType gdf_copy_guided_frame(AV2_COMMON* cm);
 /*!\brief Function to free memory for guided frame of GDF
  */
 void gdf_free_guided_frame(AV2_COMMON* cm);
@@ -120,13 +119,13 @@ static inline int gdf_block_adjust_and_validate(int* i_min, int* i_max, int* j_m
  * across tiles is desired.
  */
 void gdf_setup_processing_stripe_leftright_boundary(GdfInfo* gdf, int i_min, int i_max, int j_min, int j_max,
-                                                     int tile_boundary_left, int tile_boundary_right);
+                                                    int tile_boundary_left, int tile_boundary_right);
 
 /*!\brief Function to restore left/right buffers when disabling filtering
  * across tiles is desired.
  */
 void gdf_restore_processing_stripe_leftright_boundary(GdfInfo* gdf, int i_min, int i_max, int j_min, int j_max,
-                                                       int tile_boundary_left, int tile_boundary_right);
+                                                      int tile_boundary_left, int tile_boundary_right);
 
 #ifdef __cplusplus
 } // extern "C"

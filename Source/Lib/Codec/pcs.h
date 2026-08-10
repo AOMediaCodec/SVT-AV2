@@ -700,6 +700,7 @@ typedef struct PictureParentControlSet {
     AV2_COMMON*                av2_cm;
     WnFilterCtrls              wn_filter_ctrls;
     CcsoCtrls                  ccso_ctrls;
+    GdfCtrls                   gdf_ctrls;
 
     uint8_t hbd_md;
 
@@ -1127,6 +1128,7 @@ typedef struct PictureControlSetInitData {
     bool    allintra;
     bool    adaptive_film_grain;
     bool    use_flat_ipp;
+    GdfCtrls gdf_ctrls;
 } PictureControlSetInitData;
 
 /**************************************
