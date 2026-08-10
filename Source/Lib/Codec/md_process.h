@@ -58,11 +58,6 @@ typedef struct MdEncPassCuData {
     uint64_t chroma_distortion;
 } MdEncPassCuData;
 
-typedef struct SV1_PALETTE_BUFFER {
-    uint8_t best_palette_color_map[SV1_MAX_PALETTE_SQUARE];
-    int     kmeans_data_buf[2 * SV1_MAX_PALETTE_SQUARE];
-} SV1_PALETTE_BUFFER;
-
 typedef struct RefResults {
     // to process this ref or not
     uint8_t do_ref;
@@ -732,9 +727,6 @@ typedef struct ModeDecisionContext {
     BlkStruct*       blk_ptr;
     const BlockGeom* blk_geom;
     // MD palette search
-    SV1_PALETTE_BUFFER* palette_buffer;
-    SV1_PaletteInfo*    palette_cand_array;
-    uint8_t*        palette_size_array_0;
     uint32_t* best_candidate_index_array;
     uint16_t  blk_org_x;
     uint16_t  blk_org_y;
@@ -960,7 +952,6 @@ typedef struct ModeDecisionContext {
     uint8_t corrupted_mv_check;
     uint8_t pred_mode_depth_refine;
     // when MD is done on 8bit, scale palette colors to 10bit (valid when bypass is 1)
-    uint8_t  scale_palette;
     // used to signal when the N4 shortcut can be used for rtc, works in conjunction with use_tx_shortcuts_mds3 flag
     uint8_t rtc_use_N4_dct_dct_shortcut;
     // SSIM_LVL_0: off

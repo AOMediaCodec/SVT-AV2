@@ -37,18 +37,6 @@
 
 #include <assert.h>
 
-int  svt_aom_get_palette_bsize_ctx(BlockSize bsize);
-int  svt_aom_get_palette_mode_ctx(const MacroBlockD* xd);
-int  svt_aom_write_uniform_cost(int n, int v);
-int  svt_get_palette_cache_y(const MacroBlockD* const xd, uint16_t* cache);
-int  svt_av2_palette_color_cost_y(const SV1_PaletteModeInfo* const pmi, uint16_t* color_cache, const int palette_size,
-                                  int n_cache, int bit_depth);
-int  svt_av2_cost_color_map(ModeDecisionCandidate* cand, MdRateEstimationContext* rate_table,
-
-                            BlkStruct* blk_ptr, int plane, BlockSize bsize, COLOR_MAP_TYPE type);
-void svt_aom_get_block_dimensions(BlockSize bsize, int plane, const MacroBlockD* xd, int* width, int* height,
-                                  int* rows_within_bounds, int* cols_within_bounds);
-int  svt_aom_allow_palette(int allow_screen_content_tools, BlockSize bsize);
 int  svt_aom_allow_intrabc(const FrameHeader* frm_hdr, SliceType slice_type);
 
 MV_JOINT_TYPE svt_av2_get_mv_joint(const Mv* mv) {

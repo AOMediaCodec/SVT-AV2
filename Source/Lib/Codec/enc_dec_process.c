@@ -1462,25 +1462,6 @@ static void recode_loop_decision_maker(PictureControlSet* pcs, SequenceControlSe
     }
 }
 
-static SvtErrorType rtime_alloc_palette_search_buffers(ModeDecisionContext* ctx) {
-    if (!ctx->palette_buffer) {
-        SVT_MALLOC_OBJECT(ctx->palette_buffer);
-    }
-
-    if (!ctx->palette_cand_array) {
-        SVT_MALLOC_ARRAY(ctx->palette_cand_array, MAX_PAL_CAND);
-        for (int cd = 0; cd < MAX_PAL_CAND; cd++) {
-            SVT_MALLOC_ARRAY(ctx->palette_cand_array[cd].color_idx_map, SV1_MAX_PALETTE_SQUARE);
-        }
-    }
-
-    if (!ctx->palette_size_array_0) {
-        SVT_MALLOC_ARRAY(ctx->palette_size_array_0, MAX_PAL_CAND);
-    }
-
-    return SVT_ErrorNone;
-}
-
 #define AVG_CDF_WEIGHT_LEFT 3
 #define AVG_CDF_WEIGHT_TOP 1
 
@@ -1743,10 +1724,6 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                         // signals set once per SB (i.e. not per PD)
                         svt_aom_sig_deriv_enc_dec_common(scs, pcs, ed_ctx->md_ctx);
 
-                        if (pcs->ppcs->palette_level) {
-                            rtime_alloc_palette_search_buffers(md_ctx);
-                        }
-
                         // Signal initialized here; if needed, will be set in md_encode_block before MDS3
                         md_ctx->need_hbd_comp_mds3 = 0;
                         md_ctx->pred_depth_only    = 0;
@@ -1850,12 +1827,6 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                         sb_ptr = pcs->sb_ptr_array[sb_index];
                         for (uint16_t blk_cnt = 0; blk_cnt < sb_ptr->final_blk_cnt; blk_cnt++) {
                             EcBlkStruct* final_blk_arr = &(sb_ptr->final_blk_arr[blk_cnt]);
-                            if (final_blk_arr->palette_info != NULL) {
-                                assert(final_blk_arr->palette_info->color_idx_map != NULL && "free palette:Null");
-                                SVT_FREE(final_blk_arr->palette_info->color_idx_map);
-                                final_blk_arr->palette_info->color_idx_map = NULL;
-                                SVT_FREE(final_blk_arr->palette_info);
-                            }
                             for (int pi = 0; pi < 2; ++pi) {
                                 SVT_FREE(final_blk_arr->color_index_map[pi]);
                                 final_blk_arr->color_index_map[pi] = NULL;

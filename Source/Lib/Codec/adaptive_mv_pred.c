@@ -436,15 +436,6 @@ void svt_aom_update_mi_map_enc_dec(BlkStruct* blk_ptr, ModeDecisionContext* ctx,
         mbmi->segment_id = blk_ptr->segment_id;
     }
 
-    // update palette_colors mi map when input bit depth is 10bit and hbd mode decision is 0 (8bit MD)
-    // palette_colors were scaled to 10bit in svt_aom_encode_decode so here we need to update mi map for entropy coding
-    if (ctx->encoder_bit_depth > SVT_EIGHT_BIT && ctx->hbd_md == 0) {
-        if (mbmi->palette_mode_info.palette_size) {
-            svt_memcpy(mbmi->palette_mode_info.palette_colors,
-                       blk_ptr->palette_info->pmi.palette_colors,
-                       sizeof(mbmi->palette_mode_info.palette_colors[0]) * SV1_PALETTE_MAX_SIZE);
-        }
-    }
 }
 
 void svt_copy_mi_map_grid_c(MbModeInfo** mi_grid_ptr, uint32_t mi_stride, uint8_t num_rows, uint8_t num_cols) {
@@ -604,15 +595,6 @@ void svt_aom_update_mi_map(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_
 
     // copy mbmi data
     svt_memcpy(block_mi, &blk_ptr->block_mi, sizeof(BlockModeInfo));
-
-    if (svt_av2_allow_palette(pcs->ppcs->palette_level, av1_bsize)) {
-        mbmi->palette_mode_info.palette_size = blk_ptr->palette_size[0];
-        svt_memcpy(mbmi->palette_mode_info.palette_colors,
-                   blk_ptr->palette_info->pmi.palette_colors,
-                   sizeof(mbmi->palette_mode_info.palette_colors[0]) * SV1_PALETTE_MAX_SIZE);
-    } else {
-        mbmi->palette_mode_info.palette_size = 0;
-    }
 
     mbmi->bsize = av1_bsize;
     assert(IMPLIES(blk_ptr->block_mi.is_interintra_used, block_mi->ref_frame[1] == SV1_INTRA_FRAME));

@@ -114,10 +114,6 @@ static INLINE int32_t av1_is_directional_mode(PredictionMode mode) {
     return mode >= SV1_V_PRED && mode <= SV1_D67_PRED;
 }
 
-static INLINE int get_palette_bsize_ctx(BlockSize bsize) {
-    return svt_num_pels_log2_lookup[bsize] - svt_num_pels_log2_lookup[SV1_BLOCK_8X8];
-}
-
 static INLINE bool av1_use_angle_delta(BlockSize bsize) {
     return bsize >= SV1_BLOCK_8X8;
 }

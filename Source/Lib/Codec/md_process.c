@@ -26,23 +26,6 @@ const int percents[2][FIXED_QP_OFFSET_COUNT] = {
 static void mode_decision_context_dctor(Ptr p) {
     ModeDecisionContext* obj = (ModeDecisionContext*)p;
 
-    // MD palette search
-    if (obj->palette_buffer) {
-        SVT_FREE(obj->palette_buffer);
-    }
-    if (obj->palette_cand_array) {
-        // Free fields in palette_cand_array before freeing palette_cand_array
-        for (int cd = 0; cd < MAX_PAL_CAND; cd++) {
-            if (obj->palette_cand_array[cd].color_idx_map) {
-                SVT_FREE_ARRAY(obj->palette_cand_array[cd].color_idx_map);
-            }
-        }
-
-        SVT_FREE_ARRAY(obj->palette_cand_array);
-    }
-    if (obj->palette_size_array_0) {
-        SVT_FREE_ARRAY(obj->palette_size_array_0);
-    }
     for (CandClass cand_class_it = CAND_CLASS_0; cand_class_it < CAND_CLASS_TOTAL; cand_class_it++) {
         SVT_FREE_ARRAY(obj->cand_buff_indices[cand_class_it]);
     }
@@ -146,8 +129,6 @@ SvtErrorType svt_aom_alloc_blk_struct(ModeDecisionContext* ctx, const BlockGeom*
     SVT_MALLOC_ARRAY(blk_ptr, 1);
 
     blk_ptr->segment_id   = 0;
-    blk_ptr->palette_mem  = 0;
-    blk_ptr->palette_info = NULL;
 
     // avm av2_alloc_pmc(): palette color index map, sized per plane
     blk_ptr->color_index_map[0] = NULL;
@@ -247,12 +228,6 @@ void svt_aom_free_blk_struct(BlkStruct** blk_ptr_ptr) {
     BlkStruct* blk_ptr = *blk_ptr_ptr;
     if (!blk_ptr) {
         return;
-    }
-
-    if (blk_ptr->palette_mem) {
-        SVT_FREE_ARRAY(blk_ptr->palette_info->color_idx_map);
-        SVT_FREE_ARRAY(blk_ptr->palette_info);
-        blk_ptr->palette_mem = 0;
     }
 
     for (int pi = 0; pi < 2; ++pi) {
@@ -508,16 +483,12 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     SVT_MALLOC_ARRAY(ctx->fast_cand_array, max_can_count);
 
     for (cand_index = 0; cand_index < max_can_count; ++cand_index) {
-        ctx->fast_cand_array[cand_index].palette_info = NULL;
     }
     svt_aom_assert_err(max_can_count > ind_uv_cands, "Max. candidates is too low");
     SVT_MALLOC_2D(ctx->injected_mvs, (uint16_t)(max_can_count - ind_uv_cands), 2);
     SVT_MALLOC_ARRAY(ctx->injected_ref_types, (max_can_count - ind_uv_cands));
 
     // Set buffers for MD palette search to NULL; will be init'd at runtime if needed
-    ctx->palette_buffer       = NULL;
-    ctx->palette_cand_array   = NULL;
-    ctx->palette_size_array_0 = NULL;
 
     // Cost Arrays
     SVT_MALLOC_ARRAY(ctx->fast_cost_array, ctx->max_nics_uv);

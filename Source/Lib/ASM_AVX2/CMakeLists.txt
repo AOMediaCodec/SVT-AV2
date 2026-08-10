@@ -89,7 +89,6 @@ set(all_files
     memory_avx2.h
     noise_model_avx2.c
     pack_unpack_intrinsic_avx2.c
-    palette_avx2.c
     pic_operators_inline_avx2.h
     pic_operators_intrin_avx2.c
     resize_avx2.c

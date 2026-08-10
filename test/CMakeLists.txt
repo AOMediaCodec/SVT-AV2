@@ -93,7 +93,6 @@ set(multi_arch_files
     InvTxfm2dAsmTest.cc
     MemTest.cc
     PackUnPackTest.cc
-    PaletteModeUtilTest.cc
     PictureOperatorTest.cc
     QuantAsmTest.cc
     ResidualTest.cc

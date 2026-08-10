@@ -3031,7 +3031,6 @@ static void inject_intra_candidates(PictureControlSet* pcs, ModeDecisionContext*
 
     // Set generic fields in the AV1 struct for all intra candidates
     cand->skip_mode_allowed                   = false;
-    cand->palette_info                        = NULL;
     cand->block_mi.mode                       = 0;
     cand->block_mi.use_intrabc                = 0;
     cand->block_mi.angle_delta[PLANE_TYPE_Y]  = 0;
@@ -3407,7 +3406,7 @@ SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContex
         ModeDecisionCandidate* cand = &ctx->fast_cand_array[cand_i];
         if (is_intra_mode(cand->block_mi.mode)) {
             // Intra prediction
-            if ((cand->palette_info == NULL || cand->palette_size[0] == 0) && cand->block_mi.use_intrabc == 0) {
+            if (cand->block_mi.use_intrabc == 0) {
                 cand->cand_class = CAND_CLASS_0;
                 ctx->md_stage_0_count[CAND_CLASS_0]++;
             } else if (cand->block_mi.use_intrabc == 0) {
@@ -3567,7 +3566,6 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
                        (blk_ptr->block_mi.comp_group_idx == 0 && blk_ptr->block_mi.compound_idx == 1)));
 #endif
 
-        blk_ptr->palette_size[0] = blk_ptr->palette_size[1] = 0;
         // Set MVs
         blk_ptr->predmv[0].as_int = cand->pred_mv[0].as_int;
         if (SV1_has_second_ref(&blk_ptr->block_mi)) {
@@ -3644,14 +3642,6 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
 
     // Set INTRA mode signals
     if (is_intra_mode(blk_ptr->block_mi.mode)) {
-        if (!cand->palette_info) {
-            blk_ptr->palette_size[0] = blk_ptr->palette_size[1] = 0;
-        } else if (svt_av2_allow_palette(ctx->md_palette_level, ctx->blk_geom->bsize)) {
-            memcpy(&blk_ptr->palette_info->pmi, &cand->palette_info->pmi, sizeof(SV1_PaletteModeInfo));
-            memcpy(blk_ptr->palette_info->color_idx_map, cand->palette_info->color_idx_map, SV1_MAX_PALETTE_SQUARE);
-            blk_ptr->palette_size[0] = cand->palette_size[0];
-            blk_ptr->palette_size[1] = cand->palette_size[1];
-        }
 
         if (blk_ptr->block_mi.use_intrabc == 0) {
             cand->skip_mode_allowed = false;

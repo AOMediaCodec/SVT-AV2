@@ -169,7 +169,6 @@ set(all_files
         intra_prediction.h
         inv_transforms.c
         inv_transforms.h
-        k_means_template.h
         mathutils.h
         mcomp.c
         mcomp.h
@@ -203,7 +202,6 @@ set(all_files
         packetization_process.h
         packetization_reorder_queue.c
         packetization_reorder_queue.h
-        palette.c
         pass2_strategy.c
         pass2_strategy.h
         pic_analysis_process.c

@@ -408,7 +408,7 @@ static void build_intra_predictors_high(const MacroBlockD* xd,
 // bsize is luma bsize.
 // tx_size should be the proper size for the plane (chroma size for UV plane, luma size for Y plane).
 void svt_aom_predict_intra_block(MacroBlockD* xd, BlockSize bsize, TxSize tx_size, PredictionMode mode,
-                                 int32_t angle_delta, int32_t use_palette, SV1_PaletteInfo* palette_info,
+                                 int32_t angle_delta,
                                  uint8_t* top_neigh_array, uint8_t* left_neigh_array, PictureBufferDesc* recon_buffer,
                                  int32_t col_off, int32_t row_off, int32_t plane, Part shape, uint32_t dst_offset_x,
                                  uint32_t dst_offset_y, SeqHeader* seq_header_ptr, SvtBitDepth bit_depth) {
@@ -429,25 +429,6 @@ void svt_aom_predict_intra_block(MacroBlockD* xd, BlockSize bsize, TxSize tx_siz
     const int32_t txhpx = SV1_tx_size_high[tx_size];
     const int32_t x     = col_off << MI_SIZE_LOG2;
     const int32_t y     = row_off << MI_SIZE_LOG2;
-    if (use_palette) {
-        const uint8_t* const  map     = palette_info->color_idx_map;
-        const uint16_t* const palette = palette_info->pmi.palette_colors + plane * SV1_PALETTE_MAX_SIZE;
-        if (is_16bit) {
-            uint16_t* dst16 = (uint16_t*)dst;
-            for (int r = 0; r < txhpx; ++r) {
-                for (int c = 0; c < txwpx; ++c) {
-                    dst16[r * dst_stride + c] = palette[map[(r + y) * wpx + c + x]];
-                }
-            }
-        } else {
-            for (int r = 0; r < txhpx; ++r) {
-                for (int c = 0; c < txwpx; ++c) {
-                    dst[r * dst_stride + c] = (uint8_t)palette[map[(r + y) * wpx + c + x]];
-                }
-            }
-        }
-        return;
-    }
     const int32_t txw           = svt_tx_size_wide_unit[tx_size];
     const int32_t txh           = svt_tx_size_high_unit[tx_size];
     const int32_t have_top      = row_off || (ss_y ? xd->chroma_up_available : xd->up_available);
@@ -596,8 +577,6 @@ static void intra_luma_prediction_for_interintra(ModeDecisionContext* ctx, Pictu
                                 tx_size,
                                 mode,
                                 0,
-                                0,
-                                NULL,
                                 top_neigh_array + ((uint64_t)1 << is_16bit),
                                 left_neigh_array + ((uint64_t)1 << is_16bit),
                                 prediction_ptr,

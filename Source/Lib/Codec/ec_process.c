@@ -214,10 +214,6 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
 
                     const uint32_t sb_origin_x = (x_sb_index + tile_sb_start_x) << sb_size_log2;
                     const uint32_t sb_origin_y = (y_sb_index + tile_sb_start_y) << sb_size_log2;
-                    if (x_sb_index == 0 && y_sb_index == 0) {
-                        context_ptr->tok = pcs->tile_tok[tile_row][tile_col];
-                    }
-
                     //PictureBufferDesc* coeff_picture_ptr = pcs->ppcs->enc_dec_ptr->quantized_coeff[sb_index];
                     //context_ptr->coded_area_sb    = 0;
                     //context_ptr->coded_area_sb_uv = 0;
@@ -390,11 +386,6 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
                 if (pcs->ref_pic_ptr_array[list_idx][ref_idx] != NULL) {
                     svt_release_object(pcs->ref_pic_ptr_array[list_idx][ref_idx]);
                 }
-            }
-
-            //free palette data
-            if (pcs->tile_tok[0][0]) {
-                SVT_FREE_ARRAY(pcs->tile_tok[0][0]);
             }
             frame_entropy_done = true;
         }
