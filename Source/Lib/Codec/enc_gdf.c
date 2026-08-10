@@ -127,6 +127,7 @@ static int gdf_frame_allowed(const AV2_COMMON* cm) {
 //      and take the snapshot (gdf_copy_guided_frame);
 //   5. restore cm->cur_frame.
 void svt_av2_gdf_prepare(SequenceControlSet* scs, PictureControlSet* pcs) {
+    (void)scs;
     PictureParentControlSet* ppcs  = pcs->ppcs;
     AV2_COMMON*              av2cm = ppcs->av2_cm;
 
