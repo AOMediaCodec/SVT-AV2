@@ -245,7 +245,7 @@ DECLARE_ALIGNED(16, static uint8_t,
                 smooth_interintra_mask_buf[INTERINTRA_MODES][BLOCK_SIZES_ALL]
                                           [MAX_WEDGE_SQUARE]);
 
-// DECLARE_ALIGNED(16, static int8_t, cwp_mask[2][MAX_CWP_NUM][MAX_SB_SQUARE]);
+DECLARE_ALIGNED(16, static int8_t, cwp_mask[2][MAX_CWP_NUM][MAX_SB_SQUARE]);
 
 static all_wedge_masks_type all_wedge_masks[BLOCK_SIZES_ALL][2];
 
@@ -326,31 +326,31 @@ const wedge_params_type av2_wedge_params_lookup[BLOCK_SIZES_ALL] = {
     wedge_tmvp_decisions[BLOCK_64X8] },
 };
 
-// // Init the cwp masks, called by init_cwp_masks
-// static AVM_INLINE void build_cwp_mask(int8_t *mask, int stride,
-//                                       BLOCK_SIZE plane_bsize, int8_t w) {
-//   const int bw = block_size_wide[plane_bsize];
-//   const int bh = block_size_high[plane_bsize];
-//   for (int i = 0; i < bh; ++i) {
-//     for (int j = 0; j < bw; ++j) mask[j] = w;
-//     mask += stride;
-//   }
-// }
-// // Init the cwp masks
-// void init_cwp_masks() {
-//   const int bs = BLOCK_128X128;
-//   const int bw = block_size_wide[bs];
-//   for (int list_idx = 0; list_idx < 2; ++list_idx) {
-//     for (int idx = 0; idx < MAX_CWP_NUM; ++idx) {
-//       int8_t weight = cwp_weighting_factor[list_idx][idx] * 4;
-//       build_cwp_mask(cwp_mask[list_idx][idx], bw, bs, weight);
-//     }
-//   }
-// }
-// // Return the associated cwp mask
-// const int8_t *av2_get_cwp_mask(int list_idx, int idx) {
-//   return cwp_mask[list_idx][idx];
-// }
+// Init the cwp masks, called by init_cwp_masks
+static AVM_INLINE void build_cwp_mask(int8_t *mask, int stride,
+                                      BLOCK_SIZE plane_bsize, int8_t w) {
+  const int bw = block_size_wide[plane_bsize];
+  const int bh = block_size_high[plane_bsize];
+  for (int i = 0; i < bh; ++i) {
+    for (int j = 0; j < bw; ++j) mask[j] = w;
+    mask += stride;
+  }
+}
+// Init the cwp masks
+void init_cwp_masks() {
+  const int bs = BLOCK_128X128;
+  const int bw = block_size_wide[bs];
+  for (int list_idx = 0; list_idx < 2; ++list_idx) {
+    for (int idx = 0; idx < MAX_CWP_NUM; ++idx) {
+      int8_t weight = cwp_weighting_factor[list_idx][idx] * 4;
+      build_cwp_mask(cwp_mask[list_idx][idx], bw, bs, weight);
+    }
+  }
+}
+// Return the associated cwp mask
+const int8_t *av2_get_cwp_mask(int list_idx, int idx) {
+  return cwp_mask[list_idx][idx];
+}
 
 // get wedge masks for both boundaries
 static const uint8_t *get_wedge_allmask_inplace(int wedge_index,

@@ -285,6 +285,24 @@ typedef struct {
 
 } MB_MODE_INFO_EXT_FRAME;
 
+/*! \brief Contains buffers used by av2_compound_type_rd()
+ *
+ * For sizes and alignment of these arrays, refer to
+ * alloc_compound_type_rd_buffers() function.
+ */
+typedef struct {
+    //! First prediction.
+    uint16_t* pred0;
+    //! Second prediction.
+    uint16_t* pred1;
+    //! Source - first prediction.
+    int16_t* residual1;
+    //! Second prediction - first prediction.
+    int16_t* diff10;
+    //! Backup of the best segmentation mask.
+    uint8_t* tmp_best_mask_buf;
+} CompoundTypeRdBuffers;
+
 /*! \brief Encoder's parameters related to the current coding block.
  *
  * This struct contains most of the information the encoder needs to encode the
@@ -689,7 +707,7 @@ typedef struct macroblock {
     //! Buffer to store the best palette map.
     //PALETTE_BUFFER *palette_buffer;
     //! Buffer used for compound_type_rd().
-    //CompoundTypeRdBuffers comp_rd_buffer;
+    CompoundTypeRdBuffers comp_rd_buffer;
     //! Buffer to store convolution during averaging process in compound mode.
     CONV_BUF_TYPE* tmp_conv_dst;
 

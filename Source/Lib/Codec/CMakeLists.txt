@@ -318,6 +318,7 @@ set(avm_compat_files
         avm_compat/third_party/vector/vector.c
         avm_compat/third_party/vector/vector.h
         avm_compat/av2/common/pc_wiener_filters.h
+        avm_compat/av2/common/scale.c
         avm_compat/av2/common/mvref_common.c
         avm_compat/av2/common/mvref_common.h
         avm_compat/av2/common/common.h
@@ -358,6 +359,7 @@ set(avm_compat_files
         avm_compat/avm/avm_integer.h
         avm_compat/avm/avm_integer.c
         avm_compat/avm_dsp/avm_dsp_common.h
+        avm_compat/avm_dsp/subtract.c
         avm_compat/avm_dsp/quantize.h
         avm_compat/avm_dsp/quantize.c
         avm_compat/avm_dsp/intrapred_common.h
@@ -419,6 +421,8 @@ set(avm_compat_files
         avm_compat/av2/common/reconinter.c
         avm_compat/av2/encoder/reconinter_enc.h
         avm_compat/av2/encoder/reconinter_enc.c
+        avm_compat/av2/encoder/rdopt.h
+        avm_compat/av2/encoder/rdopt.c
         avm_compat/avm_scale/yv12config.h
         avm_compat/av2/common/cdef.h
         avm_compat/av2/common/cdef.c

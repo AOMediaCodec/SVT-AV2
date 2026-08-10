@@ -172,10 +172,10 @@ static INLINE ConvolveParams get_conv_params_no_round(int cmp_index, int plane,
   return conv_params;
 }
 
-// static INLINE ConvolveParams get_conv_params(int do_average, int plane,
-//                                              int bd) {
-//   return get_conv_params_no_round(do_average, plane, NULL, 0, 0, bd);
-// }
+static INLINE ConvolveParams get_conv_params(int do_average, int plane,
+                                             int bd) {
+  return get_conv_params_no_round(do_average, plane, NULL, 0, 0, bd);
+}
 //
 // static INLINE WienerConvolveParams get_conv_params_wiener(int bd) {
 //   WienerConvolveParams conv_params;

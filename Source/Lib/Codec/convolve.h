@@ -66,10 +66,6 @@ static INLINE ConvolveParams SV1_get_conv_params_no_round(int32_t ref, int32_t d
     return conv_params;
 }
 
-static INLINE ConvolveParams get_conv_params(int32_t ref, int32_t do_average, int32_t plane, int32_t bd) {
-    return SV1_get_conv_params_no_round(ref, do_average, plane, NULL, 0, 0, bd);
-}
-
 static INLINE ConvolveParams get_conv_params_wiener(int32_t bd) {
     ConvolveParams conv_params;
     (void)bd;

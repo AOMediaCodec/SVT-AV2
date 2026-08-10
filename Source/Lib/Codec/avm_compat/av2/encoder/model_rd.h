@@ -44,11 +44,11 @@ extern "C" {
 //                                      int64_t *out_dist_sum, int *skip_txfm_sb,
 //                                      int64_t *skip_sse_sb, int *plane_rate,
 //                                      int64_t *plane_sse, int64_t *plane_dist);
-// typedef void (*model_rd_from_sse_type)(const AV2_COMP *const cpi,
-//                                        const MACROBLOCK *const x,
-//                                        BLOCK_SIZE plane_bsize, int plane,
-//                                        int64_t sse, int num_samples, int *rate,
-//                                        int64_t *dist);
+typedef void (*model_rd_from_sse_type)(/*const AV2_COMP *const cpi,*/
+                                       const MACROBLOCK *const x,
+                                       BLOCK_SIZE plane_bsize, int plane,
+                                       int64_t sse, int num_samples, int *rate,
+                                       int64_t *dist);
 
 // static int64_t calculate_sse(MACROBLOCKD *const xd,
 //                              const struct macroblock_plane *p,
@@ -75,36 +75,36 @@ extern "C" {
 //   return sse;
 // }
 
-// static AVM_INLINE void model_rd_from_sse(const AV2_COMP *const cpi,
-//                                          const MACROBLOCK *const x,
-//                                          BLOCK_SIZE plane_bsize, int plane,
-//                                          int64_t sse, int num_samples,
-//                                          int *rate, int64_t *dist) {
-//   (void)num_samples;
-//   const MACROBLOCKD *const xd = &x->e_mbd;
-//   const struct macroblock_plane *const p = &x->plane[plane];
-//   const int dequant_shift = xd->bd - 5;
-//
-//   // Fast approximate the modelling function.
-//   if (cpi->sf.rd_sf.simple_model_rd_from_var) {
-//     const int64_t square_error = sse;
-//     int quantizer = ROUND_POWER_OF_TWO(p->dequant_QTX[1], QUANT_TABLE_BITS) >>
-//                     dequant_shift;
-//     if (quantizer < 120)
-//       *rate = (int)AVMMIN(
-//           (square_error * (280 - quantizer)) >> (16 - AV2_PROB_COST_SHIFT),
-//           INT_MAX);
-//     else
-//       *rate = 0;
-//     assert(*rate >= 0);
-//     *dist = (square_error * quantizer) >> 8;
-//   } else {
-//     av2_model_rd_from_var_lapndz(sse, num_pels_log2_lookup[plane_bsize],
-//                                  p->dequant_QTX[1] >> dequant_shift, rate,
-//                                  dist);
-//   }
-//   *dist <<= 4;
-// }
+static AVM_INLINE void model_rd_from_sse(/*const AV2_COMP *const cpi,*/
+                                         const MACROBLOCK *const x,
+                                         BLOCK_SIZE plane_bsize, int plane,
+                                         int64_t sse, int num_samples,
+                                         int *rate, int64_t *dist) {
+  (void)num_samples;
+  const MACROBLOCKD *const xd = &x->e_mbd;
+  const struct macroblock_plane *const p = &x->plane[plane];
+  const int dequant_shift = xd->bd - 5;
+
+  // Fast approximate the modelling function.
+  if (0 /*cpi->sf.rd_sf.simple_model_rd_from_var*/) {
+    const int64_t square_error = sse;
+    int quantizer = ROUND_POWER_OF_TWO(p->dequant_QTX[1], QUANT_TABLE_BITS) >>
+                    dequant_shift;
+    if (quantizer < 120)
+      *rate = (int)AVMMIN(
+          (square_error * (280 - quantizer)) >> (16 - AV2_PROB_COST_SHIFT),
+          INT_MAX);
+    else
+      *rate = 0;
+    assert(*rate >= 0);
+    *dist = (square_error * quantizer) >> 8;
+  } else {
+    av2_model_rd_from_var_lapndz(sse, num_pels_log2_lookup[plane_bsize],
+                                 p->dequant_QTX[1] >> dequant_shift, rate,
+                                 dist);
+  }
+  *dist <<= 4;
+}
 
 // Fits a curve for rate and distortion using as feature:
 // log2(sse_norm/qstep^2)
@@ -270,9 +270,9 @@ enum { MODELRD_LEGACY, MODELRD_CURVFIT, MODELRD_TYPES } UENUM1BYTE(ModelRdType);
 //   model_rd_for_sb, model_rd_for_sb_with_curvfit
 // };
 
-// static const model_rd_from_sse_type model_rd_sse_fn[MODELRD_TYPES] = {
-//   model_rd_from_sse, model_rd_with_curvfit
-// };
+static const model_rd_from_sse_type model_rd_sse_fn[MODELRD_TYPES] = {
+  model_rd_from_sse, model_rd_with_curvfit
+};
 
 #ifdef __cplusplus
 }  // extern "C"

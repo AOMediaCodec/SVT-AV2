@@ -40,16 +40,16 @@ void av2_enc_build_inter_predictor(const AV2_COMMON *cm, MACROBLOCKD *xd,
 //                                 int build_for_refine_mv_only, int bw, int bh,
 //                                 int mi_x, int mi_y);
 //
-// // Build one inter predictor. It is called for building predictor for single
-// // reference case, or just the 1st or 2nd reference in compound reference case.
-// // Can build both regular and masked predictors.
-// void av2_enc_build_one_inter_predictor(uint16_t *dst, int dst_stride,
-//                                        const MV *src_mv,
-//                                        InterPredParams *inter_pred_params);
-//
-// void av2_build_inter_predictor_single_buf_y(MACROBLOCKD *xd, BLOCK_SIZE bsize,
-//                                             int ref, uint16_t *ext_dst,
-//                                             int ext_dst_stride);
+// Build one inter predictor. It is called for building predictor for single
+// reference case, or just the 1st or 2nd reference in compound reference case.
+// Can build both regular and masked predictors.
+void av2_enc_build_one_inter_predictor(uint16_t *dst, int dst_stride,
+                                       const MV *src_mv,
+                                       InterPredParams *inter_pred_params);
+
+void av2_build_inter_predictor_single_buf_y(MACROBLOCKD *xd, BLOCK_SIZE bsize,
+                                            int ref, uint16_t *ext_dst,
+                                            int ext_dst_stride);
 //
 // void av2_build_wedge_inter_predictor_from_buf_y(
 //     MACROBLOCKD *xd, BLOCK_SIZE bsize, uint16_t *ext_dst0, int ext_dst_stride0,

@@ -147,6 +147,8 @@ void svt_av2_fill_mv_costs(const FRAME_CONTEXT* fc, int integer_mv, MvSubpelPrec
                            MvCosts* mv_costs);
 int  av2_compute_rd_mult(const AV2_COMMON* cm, int qindex);
 
+void av2_model_rd_from_var_lapndz(int64_t var, unsigned int n, unsigned int qstep, int* rate, int64_t* dist);
+
 // Fits a curve for rate and distortion using log2(sse_norm/qstep^2) as feature.
 void av2_model_rd_curvfit(BLOCK_SIZE bsize, double sse_norm, double xqr, double* rate_f, double* distbysse_f);
 
