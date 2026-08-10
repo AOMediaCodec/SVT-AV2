@@ -100,50 +100,23 @@ void svt_aom_set_nics(SequenceControlSet* scs, NicScalingCtrls* scaling_ctrls, u
                       uint32_t mds2_count[CAND_CLASS_TOTAL], uint32_t mds3_count[CAND_CLASS_TOTAL], uint8_t pic_type,
                       uint32_t qp);
 
-// Get base block size for pick mode context allocation.
-int get_num_pix_bsize_base(BLOCK_SIZE bsize, TREE_TYPE tree_type, const CHROMA_REF_INFO* const chroma_ref_info,
-                           int num_planes) {
-    if (num_planes == 1 || tree_type == LUMA_PART) {
-        // No chroma pixels required in this case. But we return value 1 to avoid
-        // special cases for malloc(), memcpy() etc.
-        return 1;
-    }
-    BLOCK_SIZE bsize_base = BLOCK_INVALID;
-    if (tree_type == SHARED_PART) {
-        bsize_base = chroma_ref_info->bsize_base;
-    } else {
-        assert(tree_type == CHROMA_PART);
-        bsize_base = bsize;
-    }
-    assert(bsize_base != BLOCK_INVALID);
-    return block_size_wide[bsize_base] * block_size_high[bsize_base];
-}
-
 /*
  * Allocate a BlkStruct on the fly, along with the MD-only sub-fields it needs (based on the current
  * ctx settings), when a block is first tested in MD (see pc_tree->block_data usage).
  */
-SvtErrorType svt_aom_alloc_blk_struct(ModeDecisionContext* ctx, const BlockGeom* blk_geom, const PC_TREE* pc_tree,
-                                      int num_planes, BlkStruct** blk_ptr_out) {
+SvtErrorType svt_aom_alloc_blk_struct(ModeDecisionContext* ctx, const BlockGeom* blk_geom, BlkStruct** blk_ptr_out) {
     BlkStruct* blk_ptr;
     SVT_MALLOC_ARRAY(blk_ptr, 1);
 
     blk_ptr->segment_id   = 0;
 
-    // avm av2_alloc_pmc(): palette color index map, sized per plane
-    blk_ptr->color_index_map[0] = NULL;
-    blk_ptr->color_index_map[1] = NULL;
-    blk_ptr->palette_tok        = NULL;
-    // SVT always codes with a shared luma/chroma tree (see xd->tree_type in svt_aom_update_mi_map)
-    const int num_pix           = blk_geom->bwidth * blk_geom->bheight;
-    const int num_pix_bize_base = get_num_pix_bsize_base(
-        pc_tree->bsize, SHARED_PART, &pc_tree->chroma_ref_info, num_planes);
+    // avm av2_alloc_pmc(): palette color index map and map tokens (luma only)
+    blk_ptr->color_index_map = NULL;
+    blk_ptr->palette_tok     = NULL;
+    const int num_pix        = blk_geom->bwidth * blk_geom->bheight;
     // SVT-only gate: avm allocates unconditionally, skip it entirely when palette is off
     if (ctx->md_palette_level && num_pix <= MAX_PALETTE_SQUARE) {
-        for (int i = 0; i < 2; ++i) {
-            const int color_map_size = (i == 0) ? num_pix : num_pix_bize_base;
-            SVT_MALLOC_ARRAY(blk_ptr->color_index_map[i], color_map_size);
-        }
+        SVT_MALLOC_ARRAY(blk_ptr->color_index_map, num_pix);
         SVT_MALLOC_ARRAY(blk_ptr->palette_tok, num_pix);
     }
 
@@ -230,10 +203,8 @@ void svt_aom_free_blk_struct(BlkStruct** blk_ptr_ptr) {
         return;
     }
 
-    for (int pi = 0; pi < 2; ++pi) {
-        SVT_FREE_ARRAY(blk_ptr->color_index_map[pi]);
-        blk_ptr->color_index_map[pi] = NULL;
-    }
+    SVT_FREE_ARRAY(blk_ptr->color_index_map);
+    blk_ptr->color_index_map = NULL;
     SVT_FREE_ARRAY(blk_ptr->palette_tok);
     blk_ptr->palette_tok = NULL;
 

@@ -3665,10 +3665,8 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
         // TODO: Remove casting
         if (svt_av2_allow_palette(pcs->ppcs->palette_level, av2_to_av1_bsize[bsize])) {
             // free ENCDEC palette info buffer
-            for (int pi = 0; pi < 2; ++pi) {
-                SVT_FREE(blk_ptr->color_index_map[pi]);
-                blk_ptr->color_index_map[pi] = NULL;
-            }
+            SVT_FREE(blk_ptr->color_index_map);
+            blk_ptr->color_index_map = NULL;
             SVT_FREE(blk_ptr->palette_tok);
             blk_ptr->palette_tok = NULL;
         }

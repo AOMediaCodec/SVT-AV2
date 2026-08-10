@@ -986,11 +986,7 @@ extern void svt_aom_reset_mode_decision(SequenceControlSet* scs, ModeDecisionCon
 
 // Allocate a BlkStruct (and the MD-only sub-fields it needs, based on the current ctx settings) on the fly.
 // *blk_ptr_out is set to the newly allocated BlkStruct.
-SvtErrorType svt_aom_alloc_blk_struct(ModeDecisionContext* ctx, const BlockGeom* blk_geom, const PC_TREE* pc_tree,
-                                      int num_planes, BlkStruct** blk_ptr_out);
-// avm context_tree.c; non-static here so the EC-side color index map is sized identically
-int get_num_pix_bsize_base(BLOCK_SIZE bsize, TREE_TYPE tree_type, const CHROMA_REF_INFO* const chroma_ref_info,
-                           int num_planes);
+SvtErrorType svt_aom_alloc_blk_struct(ModeDecisionContext* ctx, const BlockGeom* blk_geom, BlkStruct** blk_ptr_out);
 // Free a BlkStruct previously allocated by svt_aom_alloc_blk_struct (including its sub-fields).
 // *blk_ptr_ptr is set to NULL. Safe to call if *blk_ptr_ptr is already NULL.
 void svt_aom_free_blk_struct(BlkStruct** blk_ptr_ptr);

@@ -3115,7 +3115,7 @@ static void verify_palette_tok_roundtrip(ModeDecisionContext* ctx, BlkStruct* bl
     av2_get_block_dimensions(
         blk_ptr->mbmi.sb_type[PLANE_TYPE_Y], 0, xd, &plane_width, &plane_height, &rows, &cols);
 
-    const uint8_t* const    src_map          = blk_ptr->color_index_map[0];
+    const uint8_t* const    src_map          = blk_ptr->color_index_map;
     const TokenExtra*       p                = blk_ptr->palette_tok;
     const int               n                = blk_ptr->mbmi.palette_mode_info.palette_size[0];
     const bool              direction_allow  = plane_width < 64 && plane_height < 64;
@@ -3142,7 +3142,7 @@ static void verify_palette_tok_roundtrip(ModeDecisionContext* ctx, BlkStruct* bl
             } else {
                 uint8_t color_order[PALETTE_MAX_SIZE];
                 int     color_idx;
-                svt_av2_get_palette_color_index_context(rec, plane_width, y, x, color_order, &color_idx);
+                av2_get_palette_color_index_context(rec, plane_width, y, x, color_order, &color_idx);
                 rec[y * plane_width + x] = color_order[p->token];
             }
             ++p;
@@ -3192,7 +3192,7 @@ static void force_palette_2color(PictureControlSet* pcs, ModeDecisionContext* ct
                            cand->mbmi.sb_type[PLANE_TYPE_Y])) {
         return;
     }
-    uint8_t* const map = ctx->blk_ptr->color_index_map[0];
+    uint8_t* const map = ctx->blk_ptr->color_index_map;
     if (map == NULL) {
         return;
     }
@@ -3537,7 +3537,7 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
         MACROBLOCK* const  x  = ctx->av2x;
         MACROBLOCKD* const xd = &x->e_mbd;
         svt_memcpy(xd->mi[0], &blk_ptr->mbmi, sizeof(MB_MODE_INFO));
-        xd->plane[0].color_index_map  = blk_ptr->color_index_map[0];
+        xd->plane[0].color_index_map  = blk_ptr->color_index_map;
         xd->color_index_map_offset[0] = 0;
         TokenExtra* t                 = blk_ptr->palette_tok;
         av2_tokenize_color_map(x,
