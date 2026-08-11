@@ -528,6 +528,14 @@ SvtErrorType svt_av2_intra_prediction(uint8_t hbd_md, ModeDecisionContext* ctx, 
     MACROBLOCKD* xd = &ctx->av2x->e_mbd;
     copy_cand_to_xd(cand_bf, xd); //TODO CHKN: when is the best time to do xd <- cand
 
+    // Each palette candidate owns a map; aim the plane at this one's before predicting, or it would
+    // read whichever candidate was predicted last.
+    if (cand_bf->cand->mbmi.palette_mode_info.palette_size[0] > 0 && ctx->palette_cand_map != NULL) {
+        xd->plane[0].color_index_map = ctx->palette_cand_map +
+            (size_t)cand_bf->cand->palette_map_idx * MAX_PALETTE_SQUARE;
+        xd->color_index_map_offset[0] = 0;
+    }
+
     svt2_build_av2_intra_prediction(ctx, pcs->ppcs->av2_cm, xd, cand_bf);
     return SVT_ErrorNone;
 }

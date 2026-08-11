@@ -15,6 +15,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "avm_compat/av2/common/cost.h"
+#include "avm_compat/av2/common/pred_common.h"
 #include "avm_compat/av2/encoder/palette2.h"
 
 /* clang-format off */
@@ -595,3 +596,68 @@ void optimize_palette_colors(uint16_t *color_cache,
 //   }
 //   *mbmi = *best_mbmi;
 // }
+
+/* clang-format on */
+
+int svt_av2_count_colors(const uint8_t *src, int stride, int rows, int cols, int *val_count);
+
+// SVT: av2_rd_pick_palette_intra_sby() above, with the RD removed. avm evaluates each candidate
+// palette with av2_pick_uniform_tx_size_type_yrd(); here every candidate is emitted instead and
+// SVT's MD stages supply the real transform RD, as the AV1 palette path did.
+uint32_t svt_av2_search_palette_luma(const uint8_t *src, int src_stride, MACROBLOCKD *const xd, BLOCK_SIZE bsize,
+                                     int bit_depth, uint8_t kmean_color_step, uint8_t *cand_map, int cand_map_stride,
+                                     PALETTE_MODE_INFO *cand_pmi, uint32_t max_cands) {
+    int block_width, block_height, rows, cols;
+    av2_get_block_dimensions(bsize, 0, xd, &block_width, &block_height, &rows, &cols);
+
+    int count_buf[1 << 8];
+    const int colors = svt_av2_count_colors(src, src_stride, rows, cols, count_buf);
+    if (colors <= 1 || colors > 64) {
+        return 0;
+    }
+
+    int data[MAX_PALETTE_SQUARE];
+    int lb = src[0], ub = src[0];
+    for (int r = 0; r < rows; ++r) {
+        for (int c = 0; c < cols; ++c) {
+            const int val = src[r * src_stride + c];
+            data[r * cols + c] = val;
+            lb = AVMMIN(lb, val);
+            ub = AVMMAX(ub, val);
+        }
+    }
+
+    uint16_t color_cache[2 * PALETTE_MAX_SIZE];
+    const int n_cache = av2_get_palette_cache(xd, 0, color_cache);
+
+    const int max_n = AVMMIN(colors, PALETTE_MAX_SIZE);
+    const int min_n = PALETTE_MIN_SIZE;
+    const int step = AVMMAX(1, (int)kmean_color_step);
+
+    uint32_t n_cands = 0;
+    for (int n = max_n; n >= min_n && n_cands < max_cands; n -= step) {
+        uint8_t *const map = cand_map + (size_t)n_cands * cand_map_stride;
+        int centroids[PALETTE_MAX_SIZE];
+        if (colors == PALETTE_MIN_SIZE) {
+            centroids[0] = lb;
+            centroids[1] = ub;
+        } else {
+            for (int i = 0; i < n; ++i) { centroids[i] = lb + (2 * i + 1) * (ub - lb) / n / 2; }
+            av2_k_means(data, centroids, map, rows * cols, n, 1, 50);
+        }
+        // avm palette_rd_y(), generation half only
+        optimize_palette_colors(color_cache, n_cache, n, 1, centroids, bit_depth);
+        const int k = av2_remove_duplicates(centroids, n);
+        if (k < PALETTE_MIN_SIZE) {
+            continue;
+        }
+        PALETTE_MODE_INFO *const pmi = &cand_pmi[n_cands];
+        for (int i = 0; i < k; ++i) { pmi->palette_colors[i] = (uint16_t)clip_pixel_highbd(centroids[i], bit_depth); }
+        pmi->palette_size[0] = (uint8_t)k;
+        pmi->palette_size[1] = 0;
+        av2_calc_indices(data, centroids, map, rows * cols, k, 1);
+        extend_palette_color_map(map, cols, rows, block_width, block_height);
+        n_cands++;
+    }
+    return n_cands;
+}

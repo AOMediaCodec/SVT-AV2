@@ -54,6 +54,7 @@ typedef struct ModeDecisionCandidate {
 
     CandClass cand_class;
     bool      skip_mode_allowed;
+    uint8_t   palette_map_idx;
 } ModeDecisionCandidate;
 
 /**************************************

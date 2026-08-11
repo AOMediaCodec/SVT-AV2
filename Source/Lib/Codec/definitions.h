@@ -297,6 +297,7 @@ enum {
 #define TF_MAX_L1_REF_PICS_SUB_6L 1 // Max additional tf pics at each side for L1 for sub-6L hierarchy
 
 #define MAX_TXB_COUNT 16 // Maximum number of transform blocks per depth
+#define MAX_PAL_CAND 14 // 7 dominant-color + 7 k-means palette candidates per block
 #define MAX_TXB_COUNT_UV 4 // Maximum number of transform blocks per depth for chroma planes
 #define MAX_LAD 120 // max lookahead-distance 2x60fps
 #define ROUND_UV(x) (((x) >> 3) << 3)
