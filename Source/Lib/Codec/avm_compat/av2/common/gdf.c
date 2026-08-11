@@ -122,12 +122,12 @@ SvtErrorType alloc_gdf_buffers(GdfInfo* gi) {
     SVT_CALLOC_ALIGNED_ARRAY(gi->err_ptr, (size_t)gi->err_height * gi->err_stride);
     SVT_CALLOC_ARRAY(gi->gdf_block_flags, gi->gdf_block_num);
     SVT_MALLOC(gi->glbs, sizeof(GDFLineBuffers));
-    SVT_MALLOC(gi->tmp_save_left,
-               (gi->gdf_unit_size + 2 * GDF_TEST_EXTRA_VER_BORDER) * GDF_TEST_EXTRA_HOR_BORDER *
-                   sizeof(*gi->tmp_save_left));
-    SVT_MALLOC(gi->tmp_save_right,
-               (gi->gdf_unit_size + 2 * GDF_TEST_EXTRA_VER_BORDER) * GDF_TEST_EXTRA_HOR_BORDER *
-                   sizeof(*gi->tmp_save_right));
+    SVT_MALLOC(
+        gi->tmp_save_left,
+        (gi->gdf_unit_size + 2 * GDF_TEST_EXTRA_VER_BORDER) * GDF_TEST_EXTRA_HOR_BORDER * sizeof(*gi->tmp_save_left));
+    SVT_MALLOC(
+        gi->tmp_save_right,
+        (gi->gdf_unit_size + 2 * GDF_TEST_EXTRA_VER_BORDER) * GDF_TEST_EXTRA_HOR_BORDER * sizeof(*gi->tmp_save_right));
     return SVT_ErrorNone;
 }
 

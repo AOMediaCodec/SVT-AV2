@@ -1924,7 +1924,7 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
             // Wire the 16-bit reference buffer for this plane
             uint8_t* ref_buf0;
             uint32_t ref_stride0, ref_width0, ref_height0;
-            uint8_t* ref_buf1 = NULL;
+            uint8_t* ref_buf1    = NULL;
             uint32_t ref_stride1 = 0, ref_width1 = 0, ref_height1 = 0;
             if (plane == 0) {
                 ref_buf0    = ref_pic0->y_buffer;
