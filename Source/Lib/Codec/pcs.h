@@ -600,7 +600,7 @@ typedef struct PaletteCtrls {
     uint8_t enabled;
     uint8_t dominant_color_step;
     uint8_t kmean_color_step;
-    bool    centroid_refinement;
+    bool    coarse_sweep;
 } PaletteCtrls;
 
 /*!

@@ -182,9 +182,9 @@ int av2_palette_color_cost_y(const PALETTE_MODE_INFO *const pmi,
 // SVT: avm av2_rd_pick_palette_intra_sby() with the RD removed; emits every candidate
 // palette (colors + index map) and leaves the rate-distortion decision to MD.
 uint32_t svt_av2_search_palette_luma(const uint8_t *src, int src_stride, MACROBLOCKD *const xd,
-                                    BLOCK_SIZE bsize, int bit_depth, uint8_t kmean_color_step,
-                                    uint8_t *cand_map, int cand_map_stride, PALETTE_MODE_INFO *cand_pmi,
-                                    uint32_t max_cands);
+                                    BLOCK_SIZE bsize, int bit_depth, uint8_t dominant_color_step,
+                                    uint8_t kmean_color_step, bool coarse_sweep, uint8_t *cand_map,
+                                    int cand_map_stride, PALETTE_MODE_INFO *cand_pmi, uint32_t max_cands);
 
 #ifdef __cplusplus
 }  // extern "C"
