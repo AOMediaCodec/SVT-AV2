@@ -632,7 +632,7 @@ static const uint8_t pal_coarse_step[PALETTE_MAX_SIZE + 1]    = {0, 0, 0, 3, 3, 
 
 uint32_t svt_av2_search_palette_luma(const uint8_t *src, int src_stride, MACROBLOCKD *const xd, BLOCK_SIZE bsize,
                                      int bit_depth, uint8_t dominant_color_step, uint8_t kmean_color_step,
-                                     bool coarse_sweep, uint8_t *cand_map, int cand_map_stride,
+                                     bool coarse_sweep, int *data, uint8_t *cand_map, int cand_map_stride,
                                      PALETTE_MODE_INFO *cand_pmi, uint32_t max_cands) {
     int block_width, block_height, rows, cols;
     av2_get_block_dimensions(bsize, 0, xd, &block_width, &block_height, &rows, &cols);
@@ -643,7 +643,6 @@ uint32_t svt_av2_search_palette_luma(const uint8_t *src, int src_stride, MACROBL
         return 0;
     }
 
-    int data[MAX_PALETTE_SQUARE];
     int lb = src[0], ub = src[0];
     for (int r = 0; r < rows; ++r) {
         for (int c = 0; c < cols; ++c) {
