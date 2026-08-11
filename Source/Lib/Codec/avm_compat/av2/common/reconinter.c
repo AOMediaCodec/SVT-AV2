@@ -18,10 +18,11 @@
 #include "av2/common/enums.h"
 #include "config/avm_config.h"
 #include "config/avm_dsp_rtcd.h"
+#include "config/av2_rtcd.h"
 // #include "config/avm_scale_rtcd.h"
 
 #include "avm/avm_integer.h"
-// #include "avm_dsp/blend.h"
+#include "avm_dsp/blend.h"
 
 #include "av2/common/av2_common_int.h"
 #include "av2/common/blockd.h"
@@ -407,133 +408,133 @@ static void get_wedge_tmvp_decision(const uint8_t *mask, int mask_stride,
   }
 }
 
-// const uint8_t *av2_get_compound_type_mask(
-//     const INTERINTER_COMPOUND_DATA *const comp_data, BLOCK_SIZE sb_type) {
-//   (void)sb_type;
-//   switch (comp_data->type) {
-//     case COMPOUND_WEDGE:
-//       return av2_get_all_contiguous_soft_mask(comp_data->wedge_index,
-//                                               comp_data->wedge_sign, sb_type,
-//                                               comp_data->wedge_boundary_index);
-//     case COMPOUND_AVERAGE:
-//     case COMPOUND_DIFFWTD: return comp_data->seg_mask;
-//     default: assert(0); return NULL;
-//   }
-// }
+const uint8_t *av2_get_compound_type_mask(
+    const INTERINTER_COMPOUND_DATA *const comp_data, BLOCK_SIZE sb_type) {
+  (void)sb_type;
+  switch (comp_data->type) {
+    /*case COMPOUND_WEDGE:
+      return av2_get_all_contiguous_soft_mask(comp_data->wedge_index,
+                                              comp_data->wedge_sign, sb_type,
+                                              comp_data->wedge_boundary_index);*/
+    case COMPOUND_AVERAGE:
+    case COMPOUND_DIFFWTD: return comp_data->seg_mask;
+    default: assert(0); return NULL;
+  }
+}
+
+static AVM_INLINE void diffwtd_mask_d16(
+    uint8_t *mask, int which_inverse, int mask_base, const CONV_BUF_TYPE *src0,
+    int src0_stride, const CONV_BUF_TYPE *src1, int src1_stride, int h, int w,
+    ConvolveParams *conv_params, int bd) {
+  int round =
+      2 * FILTER_BITS - conv_params->round_0 - conv_params->round_1 + (bd - 8);
+  int i, j, m, diff;
+  for (i = 0; i < h; ++i) {
+    for (j = 0; j < w; ++j) {
+      diff = abs(src0[i * src0_stride + j] - src1[i * src1_stride + j]);
+      diff = ROUND_POWER_OF_TWO(diff, round);
+      m = clamp(mask_base + (diff / DIFF_FACTOR), 0, AVM_BLEND_A64_MAX_ALPHA);
+      mask[i * w + j] = which_inverse ? AVM_BLEND_A64_MAX_ALPHA - m : m;
+    }
+  }
+}
+
+void av2_build_compound_diffwtd_mask_d16_c(
+    uint8_t *mask, DIFFWTD_MASK_TYPE mask_type, const CONV_BUF_TYPE *src0,
+    int src0_stride, const CONV_BUF_TYPE *src1, int src1_stride, int h, int w,
+    ConvolveParams *conv_params, int bd) {
+  switch (mask_type) {
+    case DIFFWTD_38:
+      diffwtd_mask_d16(mask, 0, 38, src0, src0_stride, src1, src1_stride, h, w,
+                       conv_params, bd);
+      break;
+    case DIFFWTD_38_INV:
+      diffwtd_mask_d16(mask, 1, 38, src0, src0_stride, src1, src1_stride, h, w,
+                       conv_params, bd);
+      break;
+    default: assert(0);
+  }
+}
 //
-// static AVM_INLINE void diffwtd_mask_d16(
-//     uint8_t *mask, int which_inverse, int mask_base, const CONV_BUF_TYPE *src0,
-//     int src0_stride, const CONV_BUF_TYPE *src1, int src1_stride, int h, int w,
-//     ConvolveParams *conv_params, int bd) {
-//   int round =
-//       2 * FILTER_BITS - conv_params->round_0 - conv_params->round_1 + (bd - 8);
-//   int i, j, m, diff;
-//   for (i = 0; i < h; ++i) {
-//     for (j = 0; j < w; ++j) {
-//       diff = abs(src0[i * src0_stride + j] - src1[i * src1_stride + j]);
-//       diff = ROUND_POWER_OF_TWO(diff, round);
-//       m = clamp(mask_base + (diff / DIFF_FACTOR), 0, AVM_BLEND_A64_MAX_ALPHA);
-//       mask[i * w + j] = which_inverse ? AVM_BLEND_A64_MAX_ALPHA - m : m;
-//     }
-//   }
-// }
-//
-// void av2_build_compound_diffwtd_mask_d16_c(
-//     uint8_t *mask, DIFFWTD_MASK_TYPE mask_type, const CONV_BUF_TYPE *src0,
-//     int src0_stride, const CONV_BUF_TYPE *src1, int src1_stride, int h, int w,
-//     ConvolveParams *conv_params, int bd) {
-//   switch (mask_type) {
-//     case DIFFWTD_38:
-//       diffwtd_mask_d16(mask, 0, 38, src0, src0_stride, src1, src1_stride, h, w,
-//                        conv_params, bd);
-//       break;
-//     case DIFFWTD_38_INV:
-//       diffwtd_mask_d16(mask, 1, 38, src0, src0_stride, src1, src1_stride, h, w,
-//                        conv_params, bd);
-//       break;
-//     default: assert(0);
-//   }
-// }
-//
-// static AVM_FORCE_INLINE void diffwtd_mask_highbd(
-//     uint8_t *mask, int which_inverse, int mask_base, const uint16_t *src0,
-//     int src0_stride, const uint16_t *src1, int src1_stride, int h, int w,
-//     const unsigned int bd) {
-//   assert(bd >= 8);
-//   if (bd == 8) {
-//     if (which_inverse) {
-//       for (int i = 0; i < h; ++i) {
-//         for (int j = 0; j < w; ++j) {
-//           int diff = abs((int)src0[j] - (int)src1[j]) / DIFF_FACTOR;
-//           unsigned int m = negative_to_zero(mask_base + diff);
-//           m = AVMMIN(m, AVM_BLEND_A64_MAX_ALPHA);
-//           mask[j] = AVM_BLEND_A64_MAX_ALPHA - m;
-//         }
-//         src0 += src0_stride;
-//         src1 += src1_stride;
-//         mask += w;
-//       }
-//     } else {
-//       for (int i = 0; i < h; ++i) {
-//         for (int j = 0; j < w; ++j) {
-//           int diff = abs((int)src0[j] - (int)src1[j]) / DIFF_FACTOR;
-//           unsigned int m = negative_to_zero(mask_base + diff);
-//           m = AVMMIN(m, AVM_BLEND_A64_MAX_ALPHA);
-//           mask[j] = m;
-//         }
-//         src0 += src0_stride;
-//         src1 += src1_stride;
-//         mask += w;
-//       }
-//     }
-//   } else {
-//     const unsigned int bd_shift = bd - 8;
-//     if (which_inverse) {
-//       for (int i = 0; i < h; ++i) {
-//         for (int j = 0; j < w; ++j) {
-//           int diff =
-//               (abs((int)src0[j] - (int)src1[j]) >> bd_shift) / DIFF_FACTOR;
-//           unsigned int m = negative_to_zero(mask_base + diff);
-//           m = AVMMIN(m, AVM_BLEND_A64_MAX_ALPHA);
-//           mask[j] = AVM_BLEND_A64_MAX_ALPHA - m;
-//         }
-//         src0 += src0_stride;
-//         src1 += src1_stride;
-//         mask += w;
-//       }
-//     } else {
-//       for (int i = 0; i < h; ++i) {
-//         for (int j = 0; j < w; ++j) {
-//           int diff =
-//               (abs((int)src0[j] - (int)src1[j]) >> bd_shift) / DIFF_FACTOR;
-//           unsigned int m = negative_to_zero(mask_base + diff);
-//           m = AVMMIN(m, AVM_BLEND_A64_MAX_ALPHA);
-//           mask[j] = m;
-//         }
-//         src0 += src0_stride;
-//         src1 += src1_stride;
-//         mask += w;
-//       }
-//     }
-//   }
-// }
-//
-// void av2_build_compound_diffwtd_mask_highbd_c(
-//     uint8_t *mask, DIFFWTD_MASK_TYPE mask_type, const uint16_t *src0,
-//     int src0_stride, const uint16_t *src1, int src1_stride, int h, int w,
-//     int bd) {
-//   switch (mask_type) {
-//     case DIFFWTD_38:
-//       diffwtd_mask_highbd(mask, 0, 38, src0, src0_stride, src1, src1_stride, h,
-//                           w, bd);
-//       break;
-//     case DIFFWTD_38_INV:
-//       diffwtd_mask_highbd(mask, 1, 38, src0, src0_stride, src1, src1_stride, h,
-//                           w, bd);
-//       break;
-//     default: assert(0);
-//   }
-// }
+static AVM_FORCE_INLINE void diffwtd_mask_highbd(
+    uint8_t *mask, int which_inverse, int mask_base, const uint16_t *src0,
+    int src0_stride, const uint16_t *src1, int src1_stride, int h, int w,
+    const unsigned int bd) {
+  assert(bd >= 8);
+  if (bd == 8) {
+    if (which_inverse) {
+      for (int i = 0; i < h; ++i) {
+        for (int j = 0; j < w; ++j) {
+          int diff = abs((int)src0[j] - (int)src1[j]) / DIFF_FACTOR;
+          unsigned int m = negative_to_zero(mask_base + diff);
+          m = AVMMIN(m, AVM_BLEND_A64_MAX_ALPHA);
+          mask[j] = AVM_BLEND_A64_MAX_ALPHA - m;
+        }
+        src0 += src0_stride;
+        src1 += src1_stride;
+        mask += w;
+      }
+    } else {
+      for (int i = 0; i < h; ++i) {
+        for (int j = 0; j < w; ++j) {
+          int diff = abs((int)src0[j] - (int)src1[j]) / DIFF_FACTOR;
+          unsigned int m = negative_to_zero(mask_base + diff);
+          m = AVMMIN(m, AVM_BLEND_A64_MAX_ALPHA);
+          mask[j] = m;
+        }
+        src0 += src0_stride;
+        src1 += src1_stride;
+        mask += w;
+      }
+    }
+  } else {
+    const unsigned int bd_shift = bd - 8;
+    if (which_inverse) {
+      for (int i = 0; i < h; ++i) {
+        for (int j = 0; j < w; ++j) {
+          int diff =
+              (abs((int)src0[j] - (int)src1[j]) >> bd_shift) / DIFF_FACTOR;
+          unsigned int m = negative_to_zero(mask_base + diff);
+          m = AVMMIN(m, AVM_BLEND_A64_MAX_ALPHA);
+          mask[j] = AVM_BLEND_A64_MAX_ALPHA - m;
+        }
+        src0 += src0_stride;
+        src1 += src1_stride;
+        mask += w;
+      }
+    } else {
+      for (int i = 0; i < h; ++i) {
+        for (int j = 0; j < w; ++j) {
+          int diff =
+              (abs((int)src0[j] - (int)src1[j]) >> bd_shift) / DIFF_FACTOR;
+          unsigned int m = negative_to_zero(mask_base + diff);
+          m = AVMMIN(m, AVM_BLEND_A64_MAX_ALPHA);
+          mask[j] = m;
+        }
+        src0 += src0_stride;
+        src1 += src1_stride;
+        mask += w;
+      }
+    }
+  }
+}
+
+void av2_build_compound_diffwtd_mask_highbd_c(
+    uint8_t *mask, DIFFWTD_MASK_TYPE mask_type, const uint16_t *src0,
+    int src0_stride, const uint16_t *src1, int src1_stride, int h, int w,
+    int bd) {
+  switch (mask_type) {
+    case DIFFWTD_38:
+      diffwtd_mask_highbd(mask, 0, 38, src0, src0_stride, src1, src1_stride, h,
+                          w, bd);
+      break;
+    case DIFFWTD_38_INV:
+      diffwtd_mask_highbd(mask, 1, 38, src0, src0_stride, src1, src1_stride, h,
+                          w, bd);
+      break;
+    default: assert(0);
+  }
+}
 
 // initiate master wedge masks for both boundaries for extended wedges
 static AVM_INLINE void init_wedge_master_all_masks() {
