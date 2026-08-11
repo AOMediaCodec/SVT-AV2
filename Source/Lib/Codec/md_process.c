@@ -46,6 +46,7 @@ static void mode_decision_context_dctor(Ptr p) {
     SVT_FREE_ARRAY(obj->fast_cost_array);
     SVT_FREE_ARRAY(obj->full_cost_array);
     SVT_FREE_ARRAY(obj->palette_cand_map);
+    SVT_FREE_ARRAY(obj->palette_kmeans_data);
     if (obj->av2x) {
         SVT_FREE(obj->av2x->tmp_conv_dst);
         SVT_FREE(obj->av2x->upsample_pred);

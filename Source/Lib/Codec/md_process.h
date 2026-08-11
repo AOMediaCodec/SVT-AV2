@@ -844,6 +844,8 @@ typedef struct ModeDecisionContext {
     uint8_t              md_palette_level;
     // MAX_PAL_CAND maps of MAX_PALETTE_SQUARE, one per injected palette candidate
     uint8_t*             palette_cand_map;
+    // avm/SVT-AV1 PALETTE_BUFFER::kmeans_data_buf; too large for the stack
+    int*                 palette_kmeans_data;
     DepthRemovalCtrls    depth_removal_ctrls;
     PfCtrls              pf_ctrls;
     // Control signals for MD sparse search (used for increasing ME search for active clips)

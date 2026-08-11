@@ -3139,7 +3139,8 @@ static void inject_palette_candidates(PictureControlSet* pcs, ModeDecisionContex
     }
     if (ctx->palette_cand_map == NULL) {
         SVT_MALLOC_ARRAY(ctx->palette_cand_map, (size_t)MAX_PAL_CAND * MAX_PALETTE_SQUARE);
-        if (ctx->palette_cand_map == NULL) {
+        SVT_MALLOC_ARRAY(ctx->palette_kmeans_data, 2 * MAX_PALETTE_SQUARE);
+        if (ctx->palette_cand_map == NULL || ctx->palette_kmeans_data == NULL) {
             return;
         }
     }
@@ -3164,6 +3165,7 @@ static void inject_palette_candidates(PictureControlSet* pcs, ModeDecisionContex
                                                          pcs->ppcs->palette_ctrls.dominant_color_step,
                                                          pcs->ppcs->palette_ctrls.kmean_color_step,
                                                          pcs->ppcs->palette_ctrls.coarse_sweep,
+                                                         ctx->palette_kmeans_data,
                                                          ctx->palette_cand_map,
                                                          MAX_PALETTE_SQUARE,
                                                          pmi,
@@ -3338,7 +3340,7 @@ SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContex
         ModeDecisionCandidate* cand = &ctx->fast_cand_array[cand_i];
         if (is_intra_mode(cand->block_mi.mode)) {
             // Intra prediction
-            if (cand->block_mi.use_intrabc == 0) {
+            if (cand->mbmi.palette_mode_info.palette_size[0] == 0 && cand->block_mi.use_intrabc == 0) {
                 cand->cand_class = CAND_CLASS_0;
                 ctx->md_stage_0_count[CAND_CLASS_0]++;
             } else if (cand->block_mi.use_intrabc == 0) {
