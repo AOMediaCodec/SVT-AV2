@@ -1165,8 +1165,8 @@ static INLINE const uint8_t *av2_get_contiguous_soft_mask_decision(
       .tmvp_mv_decisions[wedge_sign][wedge_index][boundary_index];
 }
 
-// const uint8_t *av2_get_compound_type_mask(
-//     const INTERINTER_COMPOUND_DATA *const comp_data, BLOCK_SIZE sb_type);
+const uint8_t *av2_get_compound_type_mask(
+    const INTERINTER_COMPOUND_DATA *const comp_data, BLOCK_SIZE sb_type);
 //
 // Init the masks for compound weighted prediction
 void init_cwp_masks();
