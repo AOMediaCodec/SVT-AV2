@@ -681,6 +681,13 @@ void svt_aom_reset_mode_decision(SequenceControlSet* scs, ModeDecisionContext* c
     ctx->hbd_md         = pcs->hbd_md;
     // Reset MD rate Estimation table to initial values by copying from md_rate_est_ctx
     ctx->md_rate_est_ctx = pcs->md_rate_est_ctx;
+    if (ctx->av2x) {
+        const ModeCosts* const src = &ctx->md_rate_est_ctx->mode_costs;
+        ModeCosts* const       dst = &ctx->av2x->mode_costs;
+        svt_memcpy(dst->palette_y_color_cost, src->palette_y_color_cost, sizeof(dst->palette_y_color_cost));
+        svt_memcpy(dst->palette_y_row_flag_cost, src->palette_y_row_flag_cost, sizeof(dst->palette_y_row_flag_cost));
+        svt_memcpy(dst->palette_uv_row_flag_cost, src->palette_uv_row_flag_cost, sizeof(dst->palette_uv_row_flag_cost));
+    }
     // Reset CABAC Contexts
 
     // Reset Neighbor Arrays at start of new Segment / Picture
