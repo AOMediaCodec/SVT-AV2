@@ -2294,6 +2294,9 @@ uint8_t svt_aom_get_enable_restoration_allintra(EncMode enc_mode, int8_t config_
 }
 
 uint8_t svt_aom_get_gdf_level_default(EncMode enc_mode, int8_t config_enable_gdf) {
+#if SHUT_GDF
+    return 0;
+#endif
     if (config_enable_gdf != DEFAULT) {
         return config_enable_gdf > 0;
     }
