@@ -34,22 +34,6 @@
 // has valid context at stripe edges. Without it, the filter reads garbage at stripe borders.
 // ===================================================================================================
 
-// Frame rectangle for a plane (chroma subsampled); used to size the restoration-unit grid. Uses the
-// MI-aligned dimensions (matching av2_whole_frame_rect), not the true frame size - the coded frame
-// extends to the aligned size, and boundary-saving needs to agree with that, not the cropped size.
-static AV2PixelRect whole_frame_rect(Av1Common* cm, int32_t sub_x, int32_t sub_y, int32_t is_uv) {
-    AV2PixelRect rect;
-
-    int32_t ss_x = is_uv && sub_x;
-    int32_t ss_y = is_uv && sub_y;
-
-    rect.top    = 0;
-    rect.bottom = (cm->mi_rows << MI_SIZE_LOG2) >> ss_y;
-    rect.left   = 0;
-    rect.right  = (cm->mi_cols << MI_SIZE_LOG2) >> ss_x;
-    return rect;
-}
-
 // Pad a boundary line to the left and right so the filter can read past the frame edge.
 static void extend_lines(uint8_t* buf, int32_t width, int32_t height, int32_t stride, int32_t extend,
                          int32_t use_highbitdepth) {
@@ -124,10 +108,12 @@ static void svt_av2_save_tile_row_boundary_lines(uint8_t* src, int32_t src_strid
     const int32_t stripe_height = RESTORATION_PROC_UNIT_SIZE >> ss_y;
     const int32_t stripe_off    = RESTORATION_UNIT_OFFSET >> ss_y;
 
-    const AV2PixelRect tile_rect = whole_frame_rect(cm, cm->subsampling_x, cm->subsampling_y, is_uv);
+    AV2_COMMON* av2cm = cm->child_pcs->ppcs->av2_cm;
+
+    const AV2PixelRect tile_rect = av2_whole_frame_rect(av2cm, is_uv);
     const int32_t      stripe0   = 0;
 
-    int32_t plane_height = (cm->mi_rows << MI_SIZE_LOG2) >> ss_y;
+    int32_t plane_height = (av2cm->mi_params.mi_rows << MI_SIZE_LOG2) >> ss_y;
 
     int32_t tile_stripe;
     for (tile_stripe = 0;; ++tile_stripe) {

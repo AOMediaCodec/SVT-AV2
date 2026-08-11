@@ -115,7 +115,7 @@ void* svt_aom_dlf_kernel(void* input_ptr) {
             // GDF has its own seq-level flag and can run even when LR's enable_restoration is off for
             // this frame (see rest_process.c) - it still needs this same stripe-boundary context, so
             // the save must fire for either tool, not just LR.
-            if (ppcs->enable_restoration || pcs->ppcs->av2_cm->seq_params.enable_gdf) {
+            if (ppcs->enable_restoration || pcs->ppcs->gdf_ctrls.enabled) {
                 svt_aom_link_eb_to_aom_buffer_desc(
                     recon_pic, cm->frame_to_show, scs->max_input_pad_right, scs->max_input_pad_bottom, is_16bit);
                 svt_av2_loop_restoration_save_boundary_lines(cm->frame_to_show, cm, 0);

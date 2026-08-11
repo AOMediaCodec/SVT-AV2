@@ -44,6 +44,7 @@ extern "C" {
 #define SHUT_CDEF           0 // Shut CDEF
 #define SHUT_RESTORATION    0 // Shut Restoration
 #define SHUT_CCSO           0 // Shut CCSO
+#define SHUT_GDF            0 // Shut GDF
 #define SHUT_CCSO_REUSE     1 // Shuts off the reuse of CCSO frame level and block level parameters from selected reference frame index
 #define TEMP_NO_RECON       1 // Copy recon from TX path instead of regenerating - temprorary until inv TX is applied everywhere
 #define USE_REAL_COEFFS     1 // Copy coeffs for EC from encdec, otherwise send 0 coeffs to decoder (done to avoid CI issues)

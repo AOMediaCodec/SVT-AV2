@@ -1129,7 +1129,6 @@ typedef struct PictureControlSetInitData {
     bool    allintra;
     bool    adaptive_film_grain;
     bool    use_flat_ipp;
-    GdfCtrls gdf_ctrls;
 } PictureControlSetInitData;
 
 /**************************************

@@ -1436,8 +1436,6 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
         input_data.rtc_tune     = scs->static_config.rtc;
         input_data.allintra     = scs->allintra;
         input_data.use_flat_ipp = scs->use_flat_ipp;
-        input_data.gdf_ctrls.enabled = svt_aom_get_gdf_level_default(scs->static_config.enc_mode,
-                                                                     (int8_t)scs->static_config.enable_gdf) != 0;
         SVT_NEW(enc_handle_ptr->picture_control_set_pool_ptr,
                 svt_system_resource_ctor,
                 scs->picture_control_set_pool_init_count_child, //EB_PictureControlSetPoolInitCountChild,

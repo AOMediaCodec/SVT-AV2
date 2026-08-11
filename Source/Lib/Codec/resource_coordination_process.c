@@ -31,6 +31,7 @@
 #include "enc_mode_config.h"
 #include "avm_compat/av2/common/level.h"
 #include "avm_compat/av2/common/cfl.h"
+#include "svt_av2_debug_macros.h"
 
 typedef struct ResourceCoordinationContext {
     Fifo*                       input_cmd_fifo_ptr;
@@ -563,8 +564,12 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     p->max_pb_aspect_ratio_log2_m1      = 2;
     p->enable_cdef                      = (uint8_t)(scs->seq_header.cdef_level != 0);
     p->enable_restoration               = scs->seq_header.enable_restoration;
+#if SHUT_GDF
+    p->enable_gdf = 0;
+#else
     p->enable_gdf = svt_aom_get_gdf_level_default(scs->static_config.enc_mode, (int8_t)scs->static_config.enable_gdf) !=
         0;
+#endif
     p->lr_tools_disable_mask[0]         = 0;
     p->lr_tools_disable_mask[1]         = DEF_UV_LR_TOOLS_DISABLE_MASK;
     p->enable_cdef_on_skip_txfm         = (uint8_t)CDEF_ON_SKIP_TXFM_ALWAYS_ON;
