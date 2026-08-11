@@ -1902,6 +1902,9 @@ void svt_aom_sig_deriv_multi_processes_rtc(SequenceControlSet* scs, PictureParen
     svt_aom_set_wn_filter_ctrls(pcs, wn);
     svt_aom_set_ccso_ctrls(pcs, 0);
 
+    const uint8_t gdf_level = svt_aom_get_gdf_level_default(enc_mode, (int8_t)scs->static_config.enable_gdf);
+    svt_aom_set_gdf_ctrls(pcs, gdf_level);
+
     // Set whether restoration filtering is enabled for this frame
     pcs->enable_restoration = (wn > 0);
 
@@ -2036,6 +2039,9 @@ void svt_aom_sig_deriv_multi_processes_allintra(SequenceControlSet* scs, Picture
 
     svt_aom_set_wn_filter_ctrls(pcs, wn);
     svt_aom_set_ccso_ctrls(pcs, 0);
+
+    const uint8_t gdf_level = svt_aom_get_gdf_level_default(enc_mode, (int8_t)scs->static_config.enable_gdf);
+    svt_aom_set_gdf_ctrls(pcs, gdf_level);
 
     // Set whether restoration filtering is enabled for this frame
     pcs->enable_restoration = (wn > 0);
