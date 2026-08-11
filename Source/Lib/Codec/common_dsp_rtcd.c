@@ -21,6 +21,7 @@
 #define RTCD_C
 #include "common_dsp_rtcd.h"
 #include "config/av2_rtcd.h"
+#include "config/avm_dsp_rtcd.h"
 #include "pic_operators.h"
 #include "pack_unpack_c.h"
 #include "utility.h"
@@ -1396,6 +1397,8 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     // CDEF RD search MSE helper, ported from AVM.
     SET_SSE2_AVX2(avm_mse_wxh_16bit_highbd, avm_mse_wxh_16bit_highbd_c, avm_mse_wxh_16bit_highbd_sse2, avm_mse_wxh_16bit_highbd_avx2);
 
+    SET_SSE2(avm_highbd_subtract_block, avm_highbd_subtract_block_c, avm_highbd_subtract_block_sse2);
+
     SET_AVX2(ccso_filter_block_hbd_wo_buf_bo_only, ccso_filter_block_hbd_wo_buf_bo_only_c, ccso_filter_block_hbd_wo_buf_bo_only_avx2);
     SET_AVX2(ccso_filter_block_hbd_wo_buf, ccso_filter_block_hbd_wo_buf_c, ccso_filter_block_hbd_wo_buf_avx2);
     SET_AVX2(ccso_derive_src_block, ccso_derive_src_block_c, ccso_derive_src_block_avx2);
@@ -2329,6 +2332,7 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
 
     // CDEF RD search MSE helper, ported from AVM. No NEON kernel exists in AVM.
     SET_ONLY_C(avm_mse_wxh_16bit_highbd, avm_mse_wxh_16bit_highbd_c);
+    SET_ONLY_C(avm_highbd_subtract_block, avm_highbd_subtract_block_c);
 
     SET_ONLY_C(ccso_filter_block_hbd_wo_buf_bo_only, ccso_filter_block_hbd_wo_buf_bo_only_c);
     SET_ONLY_C(ccso_filter_block_hbd_wo_buf, ccso_filter_block_hbd_wo_buf_c);
@@ -3258,6 +3262,7 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
 
     // CDEF RD search MSE helper, ported from AVM.
     SET_ONLY_C(avm_mse_wxh_16bit_highbd, avm_mse_wxh_16bit_highbd_c);
+    SET_ONLY_C(avm_highbd_subtract_block, avm_highbd_subtract_block_c);
 
     SET_ONLY_C(ccso_filter_block_hbd_wo_buf_bo_only, ccso_filter_block_hbd_wo_buf_bo_only_c);
     SET_ONLY_C(ccso_filter_block_hbd_wo_buf, ccso_filter_block_hbd_wo_buf_c);

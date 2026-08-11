@@ -946,15 +946,15 @@ static void highbd_second_dr_predictor_idif(uint16_t *dst, ptrdiff_t stride,
     int dx = 1;
     left[max_base + 1] = left[max_base];
     left[max_base + 2] = left[max_base];
-    av2_highbd_dr_prediction_z3_idif_c(dst, stride, bw, bh, above, left, dx,
-                                       dy, bd, 0);
+    av2_highbd_dr_prediction_z3_idif(dst, stride, bw, bh, above, left, dx,
+                                     dy, bd, 0);
   } else if (angle > 180 && angle < 270) {
     int dx = dr_intra_derivative[angle - 180];
     int dy = 1;
     above[max_base + 1] = above[max_base];
     above[max_base + 2] = above[max_base];
-    av2_highbd_dr_prediction_z1_idif_c(dst, stride, bw, bh, above, left, dx,
-                                       dy, bd, 0);
+    av2_highbd_dr_prediction_z1_idif(dst, stride, bw, bh, above, left, dx,
+                                     dy, bd, 0);
   }
 }
 
@@ -1063,10 +1063,8 @@ static int intra_edge_filter_strength(int bs0, int bs1, int delta, int type) {
   return strength;
 }
 
-void av2_filter_intra_edge_high_c(uint16_t *p, int sz, int strength) {
-  if (!strength) {
-    return;
-  }
+void svt_av2_filter_intra_edge_high_c(uint16_t *p, int sz, int strength) {
+  if (!strength) return;
 
   const int kernel[INTRA_EDGE_FILT][INTRA_EDGE_TAPS] = { { 0, 4, 8, 4, 0 },
                                                          { 0, 5, 6, 5, 0 },
@@ -1698,13 +1696,13 @@ void av2_build_intra_predictors_high_default(
           const int strength = intra_edge_filter_strength(
               txwpx, txhpx, angle_above, filt_type_above);
           const int n_px = n_top_px + ab_le + (need_right ? txhpx : 0);
-          av2_filter_intra_edge_high_c(above_row_1st - ab_le, n_px, strength);
+          svt_av2_filter_intra_edge_high(above_row_1st - ab_le, n_px, strength);
         }
         if (need_left && n_left_px > 0) {
           const int strength = intra_edge_filter_strength(
               txhpx, txwpx, angle_left, filt_type_left);
           const int n_px = n_left_px + ab_le + (need_bottom ? txwpx : 0);
-          av2_filter_intra_edge_high_c(left_col_1st - ab_le, n_px, strength);
+          svt_av2_filter_intra_edge_high(left_col_1st - ab_le, n_px, strength);
         }
       }
     }

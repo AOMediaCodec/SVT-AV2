@@ -24,6 +24,7 @@
 #include "neighbor_arrays.h"
 #include "recon_intra.h"
 #include "avm_compat/av2/common/cfl.h"
+#include "config/av2_rtcd.h"
 #include "intra_prediction.h"
 #include "enc_intra_prediction.h"
 
@@ -275,8 +276,9 @@ static void cfl_predict_and_txfm_rd(ModeDecisionContext* ctx, AV2_COMMON* cm, BL
     MACROBLOCKD* const        xd       = &x->e_mbd;
     const MB_MODE_INFO* const mbmi     = xd->mi[0];
     const CFL_CTX* const      cfl      = &xd->cfl;
-    const int                 uv_w     = ctx->blk_geom->bwidth_uv;
-    const int                 uv_h     = ctx->blk_geom->bheight_uv;
+    const TX_SIZE             cfl_tx   = av2_get_tx_size(cfl_plane + 1, xd);
+    const int                 uv_w     = tx_size_wide[cfl_tx];
+    const int                 uv_h     = tx_size_high[cfl_tx];
     const int                 alpha_q3 = cfl_idx_to_alpha(mbmi->cfl_alpha_idx, mbmi->cfl_alpha_signs, cfl_plane) *
         (1 << CFL_ADD_BITS_ALPHA);
     uint16_t* const dst    = xd->plane[cfl_plane + 1].dst.buf;
@@ -284,7 +286,11 @@ static void cfl_predict_and_txfm_rd(ModeDecisionContext* ctx, AV2_COMMON* cm, BL
     for (int row = 0; row < uv_h; ++row) {
         memcpy(&dst[row * stride], cfl->dc_pred_cache[cfl_plane], (size_t)uv_w * sizeof(*dst));
     }
-    av2_cfl_predict_hbd_c(cfl->ac_buf_q3, dst, stride, alpha_q3, xd->bd, uv_w, uv_h);
+    if (AVMMAX(uv_w, uv_h) > 32) {
+        av2_cfl_predict_hbd_c(cfl->ac_buf_q3, dst, stride, alpha_q3, xd->bd, uv_w, uv_h);
+    } else {
+        av2_cfl_get_predict_hbd_fn(cfl_tx)(cfl->ac_buf_q3, dst, stride, alpha_q3, xd->bd);
+    }
     int64_t txfm_dist = 0;
     int     txfm_rate = 0;
     av2_txfm_rd_in_plane(cm, x, cfl_plane + 1, uv_bsize, INT64_MAX, 0, 0, &txfm_dist, &txfm_rate);

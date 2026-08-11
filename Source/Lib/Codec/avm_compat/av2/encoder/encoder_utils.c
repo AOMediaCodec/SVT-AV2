@@ -19,13 +19,10 @@
 
 /* clang-format off */
 
-// The RTCD variance_highbd SIMD kernels only accept w == 16 || w == 32, so use the C version.
-// cleanup TODO: declare all sizes in RTCD and wire each to the best available intrinsic,
-// falling back to C only where none exists (see init_fn_ptr in AV1).
 #define SVT_DECL_AVM_VARIANCE_WRAPPER(W, H, BS)                                                \
     static unsigned int svt_avm_variance_##W##x##H(                                            \
         const uint16_t* a, int a_stride, const uint16_t* b, int b_stride, unsigned int* sse) { \
-        return svt_aom_variance_highbd_c(a, a_stride, b, b_stride, W, H, sse);                 \
+        return variance_highbd(a, a_stride, b, b_stride, W, H, sse);                           \
     }
 
 SVT_AVM_BLOCK_SIZE_LIST(SVT_DECL_AVM_VARIANCE_WRAPPER)

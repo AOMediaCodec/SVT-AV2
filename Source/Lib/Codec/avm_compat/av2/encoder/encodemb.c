@@ -13,6 +13,7 @@
 #include "config/avm_config.h"
 // #include "config/av2_rtcd.h"
 #include "config/avm_dsp_rtcd.h"
+#include "common_dsp_rtcd.h"
 
 #include "avm_dsp/bitwriter.h"
 // #include "avm_dsp/quantize.h"
@@ -184,7 +185,7 @@ void av2_subtract_block(const MACROBLOCKD* xd, int rows, int cols, int16_t* diff
     UNUSED(blk_col);
     UNUSED(plane);
     assert(rows >= 4 && cols >= 4);
-    avm_highbd_subtract_block_c(rows, cols, diff, diff_stride, src, src_stride, pred, pred_stride, xd->bd);
+    avm_highbd_subtract_block(rows, cols, diff, diff_stride, src, src_stride, pred, pred_stride, xd->bd);
     // int visible_tx_cols, visible_tx_rows;
     // const int is_border_block = get_visible_dimensions(
     //     xd, plane, blk_col, blk_row, cols, rows, frame_width, frame_height,
