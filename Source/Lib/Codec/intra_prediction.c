@@ -2400,29 +2400,6 @@ void svt_aom_highbd_dr_predictor(uint16_t* dst, ptrdiff_t stride, TxSize tx_size
     }
 }
 
-void svt_av2_filter_intra_edge_high_c(uint16_t* p, int32_t sz, int32_t strength) {
-    if (!strength) {
-        return;
-    }
-
-    const int32_t kernel[INTRA_EDGE_FILT][INTRA_EDGE_TAPS] = {{0, 4, 8, 4, 0}, {0, 5, 6, 5, 0}, {2, 4, 4, 4, 2}};
-    const int32_t filt                                     = strength - 1;
-    uint16_t      edge[129];
-
-    svt_memcpy_c(edge, p, sz * sizeof(*p));
-    for (int32_t i = 1; i < sz; i++) {
-        int32_t s = 0;
-        for (unsigned j = 0; j < INTRA_EDGE_TAPS; j++) {
-            int32_t k = i - 2 + j;
-            k         = (k < 0) ? 0 : k;
-            k         = (k > sz - 1) ? sz - 1 : k;
-            s += edge[k] * kernel[filt][j];
-        }
-        s    = (s + 8) >> 4;
-        p[i] = (uint16_t)s;
-    }
-}
-
 void filter_intra_edge_corner_high(uint16_t* p_above, uint16_t* p_left) {
     const int32_t kernel[3] = {5, 6, 5};
 

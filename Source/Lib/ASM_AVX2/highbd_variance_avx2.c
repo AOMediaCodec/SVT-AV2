@@ -138,45 +138,77 @@ VAR_FN(64, 16, 16, 10);
 
 #undef VAR_FN
 
-/*
-* Compute variance for 16bit input, only for blocks 32x32
-* This kernel is only used by svt_aom_variance_highbd_avx2()
-* Return: SAD and sum of square differences
-*/
-static inline void variance_highbd_32x32_avx2(const uint16_t* src, int src_stride, const uint16_t* ref, int ref_stride,
-                                              uint32_t* sse, int* sum) {
-    uint32_t sse0;
-    int      sum0;
-
-    for (int i = 0; i < 32; i += 16) {
-        for (int j = 0; j < 32; j += 16) {
-            aom_highbd_calc16x16var_avx2(
-                src + src_stride * i + j, src_stride, ref + ref_stride * i + j, ref_stride, &sse0, &sum0);
-            *sum += sum0;
-            *sse += sse0;
-        }
-    }
-}
-
-/*
-* Helper function to compute variance with 16 bit input for square blocks of size 16 and 32
-*/
 uint32_t svt_aom_variance_highbd_avx2(const uint16_t* a, int a_stride, const uint16_t* b, int b_stride, int w, int h,
                                       uint32_t* sse) {
-    assert(w == h);
-    assert(w == 16 || w == 32);
+    // w must be 4, 8, or an exact multiple of 16: the w>=16 loop below steps j by 16 and assumes it
+    // divides w evenly, so e.g. w == 24 would read/write garbage in the last 8 columns.
+    assert(w == 4 || w == 8 || (w >= 16 && (w % 16) == 0));
+    // Each branch processes multiple rows per iteration, so h must be a multiple of that row count:
+    // w == 8 processes 2 rows/iteration, w == 4 processes 4 rows/iteration.
+    assert(w != 8 || (h % 2) == 0);
+    assert(w != 4 || (h % 4) == 0);
 
-    int sum = 0;
-    *sse    = 0;
+    const __m256i one     = _mm256_set1_epi16(1);
+    __m256i       v_sse_d = _mm256_setzero_si256();
+    __m256i       v_sum_d = _mm256_setzero_si256();
 
-    switch (w) {
-    case 16:
-        aom_highbd_calc16x16var_avx2(a, a_stride, b, b_stride, sse, &sum);
-        break;
-    case 32:
-        variance_highbd_32x32_avx2(a, a_stride, b, b_stride, sse, &sum);
-        break;
+    if (w >= 16) {
+        for (int i = 0; i < h; i++) {
+            for (int j = 0; j < w; j += 16) {
+                const __m256i v_a    = _mm256_loadu_si256((const __m256i*)(a + j));
+                const __m256i v_b    = _mm256_loadu_si256((const __m256i*)(b + j));
+                const __m256i v_diff = _mm256_sub_epi16(v_a, v_b);
+                v_sse_d              = _mm256_add_epi32(v_sse_d, _mm256_madd_epi16(v_diff, v_diff));
+                v_sum_d              = _mm256_add_epi32(v_sum_d, _mm256_madd_epi16(v_diff, one));
+            }
+            a += a_stride;
+            b += b_stride;
+        }
+    } else if (w == 8) {
+        for (int i = 0; i < h; i += 2) {
+            const __m128i a0     = _mm_loadu_si128((const __m128i*)a);
+            const __m128i a1     = _mm_loadu_si128((const __m128i*)(a + a_stride));
+            const __m128i b0     = _mm_loadu_si128((const __m128i*)b);
+            const __m128i b1     = _mm_loadu_si128((const __m128i*)(b + b_stride));
+            __m256i       v_a    = _mm256_inserti128_si256(_mm256_castsi128_si256(a0), a1, 1);
+            __m256i       v_b    = _mm256_inserti128_si256(_mm256_castsi128_si256(b0), b1, 1);
+            const __m256i v_diff = _mm256_sub_epi16(v_a, v_b);
+            v_sse_d              = _mm256_add_epi32(v_sse_d, _mm256_madd_epi16(v_diff, v_diff));
+            v_sum_d              = _mm256_add_epi32(v_sum_d, _mm256_madd_epi16(v_diff, one));
+            a += a_stride * 2;
+            b += b_stride * 2;
+        }
+    } else {
+        // w == 4: pack 4 rows (4 pixels each) per iteration instead of 2, filling the full 256-bit
+        // register and feeding the same v_sse_d/v_sum_d accumulators as the branches above.
+        for (int i = 0; i < h; i += 4) {
+            const __m128i a01    = _mm_unpacklo_epi64(_mm_loadl_epi64((const __m128i*)a),
+                                                      _mm_loadl_epi64((const __m128i*)(a + a_stride)));
+            const __m128i a23    = _mm_unpacklo_epi64(_mm_loadl_epi64((const __m128i*)(a + 2 * a_stride)),
+                                                      _mm_loadl_epi64((const __m128i*)(a + 3 * a_stride)));
+            const __m128i b01    = _mm_unpacklo_epi64(_mm_loadl_epi64((const __m128i*)b),
+                                                      _mm_loadl_epi64((const __m128i*)(b + b_stride)));
+            const __m128i b23    = _mm_unpacklo_epi64(_mm_loadl_epi64((const __m128i*)(b + 2 * b_stride)),
+                                                      _mm_loadl_epi64((const __m128i*)(b + 3 * b_stride)));
+            const __m256i v_a    = _mm256_inserti128_si256(_mm256_castsi128_si256(a01), a23, 1);
+            const __m256i v_b    = _mm256_inserti128_si256(_mm256_castsi128_si256(b01), b23, 1);
+            const __m256i v_diff = _mm256_sub_epi16(v_a, v_b);
+            v_sse_d              = _mm256_add_epi32(v_sse_d, _mm256_madd_epi16(v_diff, v_diff));
+            v_sum_d              = _mm256_add_epi32(v_sum_d, _mm256_madd_epi16(v_diff, one));
+            a += a_stride * 4;
+            b += b_stride * 4;
+        }
     }
 
-    return *sse - ((int64_t)sum * sum) / (w * h);
+    __m256i v_sum0   = _mm256_add_epi32(v_sum_d, _mm256_srli_si256(v_sum_d, 8));
+    __m256i v_sse0   = _mm256_add_epi32(v_sse_d, _mm256_srli_si256(v_sse_d, 8));
+    v_sum0           = _mm256_add_epi32(v_sum0, _mm256_srli_si256(v_sum0, 4));
+    v_sse0           = _mm256_add_epi32(v_sse0, _mm256_srli_si256(v_sse0, 4));
+    int      sum_lo  = _mm256_extract_epi32(v_sum0, 0);
+    int      sum_hi  = _mm256_extract_epi32(v_sum0, 4);
+    uint32_t sse_lo  = (uint32_t)_mm256_extract_epi32(v_sse0, 0);
+    uint32_t sse_hi  = (uint32_t)_mm256_extract_epi32(v_sse0, 4);
+    int      sum_val = sum_lo + sum_hi;
+    *sse             = sse_lo + sse_hi;
+    return *sse - (uint32_t)(((int64_t)sum_val * sum_val) / (w * h));
 }
