@@ -1532,25 +1532,25 @@ static void set_palette_level(PictureParentControlSet* pcs, uint8_t palette_leve
         palette_ctrls->enabled             = 1;
         palette_ctrls->dominant_color_step = 1;
         palette_ctrls->kmean_color_step    = 1;
-        palette_ctrls->centroid_refinement = 1;
+        palette_ctrls->coarse_sweep        = 0;
         break;
     case 2:
         palette_ctrls->enabled             = 1;
         palette_ctrls->dominant_color_step = 2;
         palette_ctrls->kmean_color_step    = 1;
-        palette_ctrls->centroid_refinement = 0;
+        palette_ctrls->coarse_sweep        = 0;
         break;
     case 3:
         palette_ctrls->enabled             = 1;
-        palette_ctrls->dominant_color_step = (uint8_t)~0;
+        palette_ctrls->dominant_color_step = 1;
         palette_ctrls->kmean_color_step    = 1;
-        palette_ctrls->centroid_refinement = 0;
+        palette_ctrls->coarse_sweep        = 1;
         break;
     case 4:
         palette_ctrls->enabled             = 1;
         palette_ctrls->dominant_color_step = (uint8_t)~0;
-        palette_ctrls->kmean_color_step    = 2;
-        palette_ctrls->centroid_refinement = 0;
+        palette_ctrls->kmean_color_step    = 1;
+        palette_ctrls->coarse_sweep        = 1;
         break;
     default:
         assert(0);

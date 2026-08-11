@@ -604,8 +604,35 @@ int svt_av2_count_colors(const uint8_t *src, int stride, int rows, int cols, int
 // SVT: av2_rd_pick_palette_intra_sby() above, with the RD removed. avm evaluates each candidate
 // palette with av2_pick_uniform_tx_size_type_yrd(); here every candidate is emitted instead and
 // SVT's MD stages supply the real transform RD, as the AV1 palette path did.
+// avm perform_top_color_palette_search()/perform_k_means_palette_search(), generation half only:
+// avm scores each palette with av2_pick_uniform_tx_size_type_yrd(), here every one is emitted and
+// SVT's MD stages supply the real transform RD, as the AV1 palette path did.
+static uint32_t emit_palette(const int *data, int *centroids, int n, int rows, int cols, int block_width,
+                             int block_height, uint16_t *color_cache, int n_cache, int bit_depth, bool opt_colors,
+                             uint8_t *map, PALETTE_MODE_INFO *pmi) {
+    if (opt_colors) {
+        optimize_palette_colors(color_cache, n_cache, n, 1, centroids, bit_depth);
+    }
+    const int k = av2_remove_duplicates(centroids, n);
+    if (k < PALETTE_MIN_SIZE) {
+        return 0;
+    }
+    for (int i = 0; i < k; ++i) { pmi->palette_colors[i] = (uint16_t)clip_pixel_highbd(centroids[i], bit_depth); }
+    pmi->palette_size[0] = (uint8_t)k;
+    pmi->palette_size[1] = 0;
+    av2_calc_indices(data, centroids, map, rows * cols, k, 1);
+    extend_palette_color_map(map, cols, rows, block_width, block_height);
+    return 1;
+}
+
+// avm's coarse schedule (prune_palette_search_level 1): which palette sizes are worth testing, given
+// the color count. Its refine pass and early-exit need RD feedback and have no place here.
+static const uint8_t pal_coarse_start_n[PALETTE_MAX_SIZE + 1] = {0, 0, 0, 3, 3, 2, 3, 3, 2};
+static const uint8_t pal_coarse_step[PALETTE_MAX_SIZE + 1]    = {0, 0, 0, 3, 3, 3, 3, 3, 3};
+
 uint32_t svt_av2_search_palette_luma(const uint8_t *src, int src_stride, MACROBLOCKD *const xd, BLOCK_SIZE bsize,
-                                     int bit_depth, uint8_t kmean_color_step, uint8_t *cand_map, int cand_map_stride,
+                                     int bit_depth, uint8_t dominant_color_step, uint8_t kmean_color_step,
+                                     bool coarse_sweep, uint8_t *cand_map, int cand_map_stride,
                                      PALETTE_MODE_INFO *cand_pmi, uint32_t max_cands) {
     int block_width, block_height, rows, cols;
     av2_get_block_dimensions(bsize, 0, xd, &block_width, &block_height, &rows, &cols);
@@ -631,33 +658,72 @@ uint32_t svt_av2_search_palette_luma(const uint8_t *src, int src_stride, MACROBL
     const int n_cache = av2_get_palette_cache(xd, 0, color_cache);
 
     const int max_n = AVMMIN(colors, PALETTE_MAX_SIZE);
-    const int min_n = PALETTE_MIN_SIZE;
-    const int step = AVMMAX(1, (int)kmean_color_step);
+    const int min_n = coarse_sweep ? AVMMAX((int)pal_coarse_start_n[max_n], PALETTE_MIN_SIZE)
+                                          : PALETTE_MIN_SIZE;
+    const int coarse_step = AVMMAX(1, (int)pal_coarse_step[max_n]);
 
     uint32_t n_cands = 0;
-    for (int n = max_n; n >= min_n && n_cands < max_cands; n -= step) {
-        uint8_t *const map = cand_map + (size_t)n_cands * cand_map_stride;
-        int centroids[PALETTE_MAX_SIZE];
-        if (colors == PALETTE_MIN_SIZE) {
-            centroids[0] = lb;
-            centroids[1] = ub;
-        } else {
-            for (int i = 0; i < n; ++i) { centroids[i] = lb + (2 * i + 1) * (ub - lb) / n / 2; }
-            av2_k_means(data, centroids, map, rows * cols, n, 1, 50);
+
+    // Dominant colors: the most used colors in the block, taken straight from the histogram
+    if (dominant_color_step != (uint8_t)~0) {
+        int top_colors[PALETTE_MAX_SIZE] = {0};
+        for (int i = 0; i < max_n; ++i) {
+            int max_count = 0;
+            for (int j = 0; j < (1 << 8); ++j) {
+                if (count_buf[j] > max_count) {
+                    max_count     = count_buf[j];
+                    top_colors[i] = j;
+                }
+            }
+            count_buf[top_colors[i]] = 0;
         }
-        // avm palette_rd_y(), generation half only
-        optimize_palette_colors(color_cache, n_cache, n, 1, centroids, bit_depth);
-        const int k = av2_remove_duplicates(centroids, n);
-        if (k < PALETTE_MIN_SIZE) {
-            continue;
+        const int step = coarse_sweep ? coarse_step : AVMMAX(1, (int)dominant_color_step);
+        for (int n = max_n; n >= min_n && n_cands < max_cands; n -= step) {
+            int centroids[PALETTE_MAX_SIZE];
+            for (int i = 0; i < n; ++i) { centroids[i] = top_colors[i]; }
+            n_cands += emit_palette(data,
+                                    centroids,
+                                    n,
+                                    rows,
+                                    cols,
+                                    block_width,
+                                    block_height,
+                                    color_cache,
+                                    n_cache,
+                                    bit_depth,
+                                    false,
+                                    cand_map + (size_t)n_cands * cand_map_stride,
+                                    &cand_pmi[n_cands]);
         }
-        PALETTE_MODE_INFO *const pmi = &cand_pmi[n_cands];
-        for (int i = 0; i < k; ++i) { pmi->palette_colors[i] = (uint16_t)clip_pixel_highbd(centroids[i], bit_depth); }
-        pmi->palette_size[0] = (uint8_t)k;
-        pmi->palette_size[1] = 0;
-        av2_calc_indices(data, centroids, map, rows * cols, k, 1);
-        extend_palette_color_map(map, cols, rows, block_width, block_height);
-        n_cands++;
+    }
+
+    // K-means clustering of the block's colors
+    if (kmean_color_step != (uint8_t)~0) {
+        const int step = coarse_sweep ? coarse_step : AVMMAX(1, (int)kmean_color_step);
+        for (int n = max_n; n >= min_n && n_cands < max_cands; n -= step) {
+            uint8_t *const map = cand_map + (size_t)n_cands * cand_map_stride;
+            int centroids[PALETTE_MAX_SIZE];
+            if (colors == PALETTE_MIN_SIZE) {
+                centroids[0] = lb;
+                centroids[1] = ub;
+            } else {
+                for (int i = 0; i < n; ++i) { centroids[i] = lb + (2 * i + 1) * (ub - lb) / n / 2; }
+                av2_k_means(data, centroids, map, rows * cols, n, 1, 50);
+            }
+            n_cands += emit_palette(data,
+                                    centroids,
+                                    n,
+                                    rows,
+                                    cols,
+                                    block_width,
+                                    block_height,
+                                    color_cache,
+                                    n_cache,
+                                    bit_depth,
+                                    true,
+                                    map,
+                                    &cand_pmi[n_cands]);
+        }
     }
     return n_cands;
 }
