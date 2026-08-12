@@ -54,6 +54,35 @@ static INLINE int get_map_shell_class(const int shell_class) {
     return shell_class >= MAX_NUM_SHELL_CLASS - 2 ? MAX_NUM_SHELL_CLASS - 2 : shell_class;
 }
 
+static INLINE int av2_check_newmv_joint_nonzero(const struct AV2Common*               cm /*const AV2_COMMON *cm*/,
+                                                MACROBLOCK* const                     x,
+                                                /*av2_get_ref_mv(x, 0)*/ const int_mv ref_mv_0,
+                                                /*av2_get_ref_mv(x, 1)*/ const int_mv ref_mv_1) {
+    (void)cm;
+    MACROBLOCKD*          xd        = &x->e_mbd;
+    MB_MODE_INFO*         mbmi      = xd->mi[0];
+    const PREDICTION_MODE this_mode = mbmi->mode;
+
+    if (this_mode == NEW_NEWMV || this_mode == NEW_NEWMV_OPTFLOW) {
+        if (mbmi->mv[0].as_int == ref_mv_0.as_int || mbmi->mv[1].as_int == ref_mv_1.as_int) {
+            return 0;
+        }
+    } else if (this_mode == NEAR_NEWMV || this_mode == NEAR_NEWMV_OPTFLOW) {
+        if (mbmi->mv[1].as_int == ref_mv_1.as_int) {
+            return 0;
+        }
+    } else if (this_mode == NEW_NEARMV || this_mode == NEW_NEARMV_OPTFLOW || is_joint_mvd_coding_mode(this_mode)) {
+        if (mbmi->mv[0].as_int == ref_mv_0.as_int) {
+            return 0;
+        }
+    } else if (this_mode == NEWMV || this_mode == WARP_NEWMV) {
+        if (mbmi->mv[0].as_int == ref_mv_0.as_int) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
 #ifdef __cplusplus
 } // extern "C"
 #endif

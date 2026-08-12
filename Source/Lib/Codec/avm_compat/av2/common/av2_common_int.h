@@ -64,6 +64,8 @@ extern "C" {
 /* clang-format off */
 
 //--- From scale.h
+#define REF_INVALID_SCALE -1
+
 struct scale_factors {
   int x_scale_fp;  // horizontal fixed point scale factor
   int y_scale_fp;  // vertical fixed point scale factor
@@ -79,6 +81,12 @@ struct scale_factors {
 
 void av2_setup_scale_factors_for_frame(struct scale_factors *sf, int other_w,
                                        int other_h, int this_w, int this_h);
+
+static INLINE int av2_is_valid_scale(const struct scale_factors *sf) {
+  assert(sf != NULL);
+  return sf->x_scale_fp != REF_INVALID_SCALE &&
+         sf->y_scale_fp != REF_INVALID_SCALE;
+}
 
 static INLINE int av2_is_scaled(const struct scale_factors *sf) {
   (void)sf;

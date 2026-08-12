@@ -40,6 +40,15 @@ void set_cwp_search_mask(const AV2_COMMON *const cm, MACROBLOCK *const x,
                          uint16_t *const p1, int16_t *residual1,
                          int16_t *diff10, int stride, int *mask);
 
+// Get the other non-signaled MVD for joint MVD mode
+int get_othermv_for_jointmv_mode(/*const AV2_COMP *const cpi,*/
+                                 const AV2_COMMON *cm, const MvCosts *mv_costs,
+                                 const FullMvLimits *mv_limits, BLOCK_SIZE bsize,
+                                 MACROBLOCK *x, MB_MODE_INFO *mbmi, MV this_mv,
+                                 MV *other_mv, MvSubpelPrecision precision,
+                                 int is_adaptive_mvd, int jmvd_base_ref_list,
+                                 const int_mv ref_mvs[2]);
+
 #if 0  // parked: declarations for AVM rdopt.c functions that are not ported yet
 struct TileInfo;
 struct macroblock;

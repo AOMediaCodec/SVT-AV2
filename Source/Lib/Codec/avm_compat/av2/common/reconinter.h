@@ -1243,7 +1243,7 @@ int av2_get_pb_mv_precision_down_context(const AV2_COMMON *cm,
 
 // // set the precision of a block to the precision
 // void set_mv_precision(MB_MODE_INFO *mbmi, MvSubpelPrecision precision);
-// void set_amvd_mv_precision(MB_MODE_INFO *mbmi, MvSubpelPrecision precision);
+void set_amvd_mv_precision(MB_MODE_INFO *mbmi, MvSubpelPrecision precision);
 
 // Function to check if precision need to be signaled or not
 int is_intraBC_bv_precision_active(const AV2_COMMON *const cm,
