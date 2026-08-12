@@ -3811,7 +3811,7 @@ void svt_aom_set_cwp_controls(ModeDecisionContext* ctx, uint8_t cwp_level) {
 uint8_t svt_aom_get_jmvd_level_default(EncMode enc_mode) {
     uint8_t jmvd_level;
 
-    if (enc_mode <= ENC_M0) {
+    if (enc_mode <= ENC_MR) {
         jmvd_level = 1;
     } else if (enc_mode <= ENC_M1) {
         jmvd_level = 2;
