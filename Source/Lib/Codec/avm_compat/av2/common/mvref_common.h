@@ -1296,11 +1296,10 @@ static AVM_INLINE void tip_get_mv_projection(MV *output, MV ref,
 //
 //   get_tip_mv(cm, &mv.as_mv, tpl_col, tpl_row, ref_mv);
 // }
-//
-// #ifdef __cplusplus
-// }  // extern "C"
-// #endif
-//
+
+#ifdef __cplusplus
+}  // extern "C"
+#endif
 
 /* clang-format on */
 #endif // AVM_AV2_COMMON_MVREF_COMMON_H_
