@@ -15,6 +15,8 @@
 #include <emmintrin.h>
 
 #include "synonyms.h"
+#include "config/avm_dsp_rtcd.h"
+#include "avm_compat/av2/common/blockd.h"
 
 static uint64_t avm_mse_4xh_16bit_highbd_sse2(uint16_t* dst, int dstride, uint16_t* src, int sstride, int h) {
     uint64_t      sum = 0;
@@ -102,5 +104,36 @@ uint64_t avm_mse_wxh_16bit_highbd_sse2(uint16_t* dst, int dstride, uint16_t* src
     default:
         assert(0 && "unsupported width");
         return 0;
+    }
+}
+
+void avm_highbd_comp_avg_upsampled_pred_sse2(MACROBLOCKD* xd, const struct AV2Common* const cm, int mi_row, int mi_col,
+                                             const MV* const mv, uint16_t* comp_pred16, const uint16_t* pred, int width,
+                                             int height, int subpel_x_q3, int subpel_y_q3, const uint16_t* ref,
+                                             int ref_stride, int bd, int subpel_search, int is_scaled_ref) {
+    avm_highbd_upsampled_pred(xd,
+                              cm,
+                              mi_row,
+                              mi_col,
+                              mv,
+                              comp_pred16,
+                              width,
+                              height,
+                              subpel_x_q3,
+                              subpel_y_q3,
+                              ref,
+                              ref_stride,
+                              bd,
+                              subpel_search,
+                              is_scaled_ref);
+    /*The total number of pixels must be a multiple of 8 (e.g., 4x4).*/
+    assert(!(width * height & 7));
+    int n = width * height >> 3;
+    for (int i = 0; i < n; i++) {
+        __m128i s0 = _mm_loadu_si128((const __m128i*)comp_pred16);
+        __m128i p0 = _mm_loadu_si128((const __m128i*)pred);
+        _mm_storeu_si128((__m128i*)comp_pred16, _mm_avg_epu16(s0, p0));
+        comp_pred16 += 8;
+        pred += 8;
     }
 }

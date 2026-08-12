@@ -22,7 +22,7 @@
 //
 // #include "config/avm_config.h"
 #include "config/avm_dsp_rtcd.h"
-// #include "config/av2_rtcd.h"
+#include "config/av2_rtcd.h"
 //
 // #include "avm/avm_integer.h"
 // #include "avm_ports/mem.h"
@@ -549,59 +549,70 @@ void avm_highbd_upsampled_pred_c(MACROBLOCKD* xd, const struct AV2Common* const 
         }
     } else if (!subpel_y_q3) {
         const int16_t* const kernel = av2_get_interp_filter_subpel_kernel(filter, subpel_x_q3 << 1);
-        avm_highbd_convolve8_horiz_c(ref, ref_stride, comp_pred, width, kernel, 16, NULL, -1, width, height, bd);
+        avm_highbd_convolve8_horiz(ref, ref_stride, comp_pred, width, kernel, 16, NULL, -1, width, height, bd);
     } else if (!subpel_x_q3) {
         const int16_t* const kernel = av2_get_interp_filter_subpel_kernel(filter, subpel_y_q3 << 1);
-        avm_highbd_convolve8_vert_c(ref, ref_stride, comp_pred, width, NULL, -1, kernel, 16, width, height, bd);
+        avm_highbd_convolve8_vert(ref, ref_stride, comp_pred, width, NULL, -1, kernel, 16, width, height, bd);
     } else {
         DECLARE_ALIGNED(16, uint16_t, temp[((MAX_SB_SIZE + 16) + 16) * MAX_SB_SIZE]);
         const int16_t* const kernel_x            = av2_get_interp_filter_subpel_kernel(filter, subpel_x_q3 << 1);
         const int16_t* const kernel_y            = av2_get_interp_filter_subpel_kernel(filter, subpel_y_q3 << 1);
         const int            intermediate_height = (((height - 1) * 8 + subpel_y_q3) >> 3) + filter->taps;
         assert(intermediate_height <= (MAX_SB_SIZE * 2 + 16) + 16);
-        avm_highbd_convolve8_horiz_c(ref - ref_stride * ((filter->taps >> 1) - 1),
-                                     ref_stride,
-                                     (temp),
-                                     MAX_SB_SIZE,
-                                     kernel_x,
-                                     16,
-                                     NULL,
-                                     -1,
-                                     width,
-                                     intermediate_height,
-                                     bd);
-        avm_highbd_convolve8_vert_c((temp + MAX_SB_SIZE * ((filter->taps >> 1) - 1)),
-                                    MAX_SB_SIZE,
-                                    comp_pred,
-                                    width,
-                                    NULL,
-                                    -1,
-                                    kernel_y,
-                                    16,
-                                    width,
-                                    height,
-                                    bd);
+        avm_highbd_convolve8_horiz(ref - ref_stride * ((filter->taps >> 1) - 1),
+                                   ref_stride,
+                                   (temp),
+                                   MAX_SB_SIZE,
+                                   kernel_x,
+                                   16,
+                                   NULL,
+                                   -1,
+                                   width,
+                                   intermediate_height,
+                                   bd);
+        avm_highbd_convolve8_vert((temp + MAX_SB_SIZE * ((filter->taps >> 1) - 1)),
+                                  MAX_SB_SIZE,
+                                  comp_pred,
+                                  width,
+                                  NULL,
+                                  -1,
+                                  kernel_y,
+                                  16,
+                                  width,
+                                  height,
+                                  bd);
     }
 }
 //
-// void avm_highbd_comp_avg_upsampled_pred_c(
-//     MACROBLOCKD *xd, const struct AV2Common *const cm, int mi_row, int mi_col,
-//     const MV *const mv, uint16_t *comp_pred, const uint16_t *pred, int width,
-//     int height, int subpel_x_q3, int subpel_y_q3, const uint16_t *ref,
-//     int ref_stride, int bd, int subpel_search, int is_scaled_ref) {
-//   int i, j;
-//
-//   avm_highbd_upsampled_pred(xd, cm, mi_row, mi_col, mv, comp_pred, width,
-//                             height, subpel_x_q3, subpel_y_q3, ref, ref_stride,
-//                             bd, subpel_search, is_scaled_ref);
-//   for (i = 0; i < height; ++i) {
-//     for (j = 0; j < width; ++j) {
-//       comp_pred[j] = ROUND_POWER_OF_TWO(pred[j] + comp_pred[j], 1);
-//     }
-//     comp_pred += width;
-//     pred += width;
-//   }
-// }
+void avm_highbd_comp_avg_upsampled_pred_c(MACROBLOCKD* xd, const struct AV2Common* const cm, int mi_row, int mi_col,
+                                          const MV* const mv, uint16_t* comp_pred, const uint16_t* pred, int width,
+                                          int height, int subpel_x_q3, int subpel_y_q3, const uint16_t* ref,
+                                          int ref_stride, int bd, int subpel_search, int is_scaled_ref) {
+    int i, j;
+
+    avm_highbd_upsampled_pred(xd,
+                              cm,
+                              mi_row,
+                              mi_col,
+                              mv,
+                              comp_pred,
+                              width,
+                              height,
+                              subpel_x_q3,
+                              subpel_y_q3,
+                              ref,
+                              ref_stride,
+                              bd,
+                              subpel_search,
+                              is_scaled_ref);
+    for (i = 0; i < height; ++i) {
+        for (j = 0; j < width; ++j) {
+            comp_pred[j] = ROUND_POWER_OF_TWO(pred[j] + comp_pred[j], 1);
+        }
+        comp_pred += width;
+        pred += width;
+    }
+}
 //
 // void avm_highbd_dist_wtd_comp_avg_pred_c(
 //     uint16_t *comp_pred, const uint16_t *pred, int width, int height,

@@ -117,6 +117,51 @@ RTCD_EXTERN void (*av2_highbd_convolve_y_sr)(const uint16_t* src, int src_stride
                                              int h, const InterpFilterParams* filter_params_y, const int subpel_y_qn,
                                              int bd);
 
+void avm_highbd_convolve8_horiz_c(const uint16_t* src, ptrdiff_t src_stride, uint16_t* dst, ptrdiff_t dst_stride,
+                                  const int16_t* filter_x, int x_step_q4, const int16_t* filter_y, int y_step_q4, int w,
+                                  int h, int bd);
+void avm_highbd_convolve8_horiz_avx2(const uint16_t* src, ptrdiff_t src_stride, uint16_t* dst, ptrdiff_t dst_stride,
+                                     const int16_t* filter_x, int x_step_q4, const int16_t* filter_y, int y_step_q4,
+                                     int w, int h, int bd);
+RTCD_EXTERN void (*avm_highbd_convolve8_horiz)(const uint16_t* src, ptrdiff_t src_stride, uint16_t* dst,
+                                               ptrdiff_t dst_stride, const int16_t* filter_x, int x_step_q4,
+                                               const int16_t* filter_y, int y_step_q4, int w, int h, int bd);
+
+void avm_highbd_convolve8_vert_c(const uint16_t* src, ptrdiff_t src_stride, uint16_t* dst, ptrdiff_t dst_stride,
+                                 const int16_t* filter_x, int x_step_q4, const int16_t* filter_y, int y_step_q4, int w,
+                                 int h, int bd);
+void avm_highbd_convolve8_vert_avx2(const uint16_t* src, ptrdiff_t src_stride, uint16_t* dst, ptrdiff_t dst_stride,
+                                    const int16_t* filter_x, int x_step_q4, const int16_t* filter_y, int y_step_q4,
+                                    int w, int h, int bd);
+RTCD_EXTERN void (*avm_highbd_convolve8_vert)(const uint16_t* src, ptrdiff_t src_stride, uint16_t* dst,
+                                              ptrdiff_t dst_stride, const int16_t* filter_x, int x_step_q4,
+                                              const int16_t* filter_y, int y_step_q4, int w, int h, int bd);
+
+void avm_highbd_convolve_copy_c(const uint16_t* src, ptrdiff_t src_stride, uint16_t* dst, ptrdiff_t dst_stride, int w,
+                                int h);
+void avm_highbd_convolve_copy_sse2(const uint16_t* src, ptrdiff_t src_stride, uint16_t* dst, ptrdiff_t dst_stride,
+                                   int w, int h);
+void avm_highbd_convolve_copy_avx2(const uint16_t* src, ptrdiff_t src_stride, uint16_t* dst, ptrdiff_t dst_stride,
+                                   int w, int h);
+RTCD_EXTERN void (*avm_highbd_convolve_copy)(const uint16_t* src, ptrdiff_t src_stride, uint16_t* dst,
+                                             ptrdiff_t dst_stride, int w, int h);
+
+void avm_highbd_comp_avg_upsampled_pred_c(struct macroblockd* xd, const struct AV2Common* const cm, int mi_row,
+                                          int mi_col, const struct mv* const mv, uint16_t* comp_pred,
+                                          const uint16_t* pred, int width, int height, int subpel_x_q3, int subpel_y_q3,
+                                          const uint16_t* ref, int ref_stride, int bd, int subpel_search,
+                                          int is_scaled_ref);
+void avm_highbd_comp_avg_upsampled_pred_sse2(struct macroblockd* xd, const struct AV2Common* const cm, int mi_row,
+                                             int mi_col, const struct mv* const mv, uint16_t* comp_pred,
+                                             const uint16_t* pred, int width, int height, int subpel_x_q3,
+                                             int subpel_y_q3, const uint16_t* ref, int ref_stride, int bd,
+                                             int subpel_search, int is_scaled_ref);
+RTCD_EXTERN void (*avm_highbd_comp_avg_upsampled_pred)(struct macroblockd* xd, const struct AV2Common* const cm,
+                                                       int mi_row, int mi_col, const struct mv* const mv,
+                                                       uint16_t* comp_pred, const uint16_t* pred, int width, int height,
+                                                       int subpel_x_q3, int subpel_y_q3, const uint16_t* ref,
+                                                       int ref_stride, int bd, int subpel_search, int is_scaled_ref);
+
 // CfL function-pointer typedefs (in avm these live in the av2_rtcd_defs.pl
 // prologue and land in the generated config/av2_rtcd.h).
 typedef void (*av2_cfl_subsample_hbd_fn)(const uint16_t* input, int input_stride, uint16_t* output_q3);

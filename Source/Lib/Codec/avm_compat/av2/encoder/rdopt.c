@@ -17,6 +17,7 @@
 #include "config/avm_config.h"
 #include "config/avm_dsp_rtcd.h"
 // #include "config/av2_rtcd.h"
+#include "common_dsp_rtcd.h"
 
 #include "avm_dsp/avm_dsp_common.h"
 // #include "avm_dsp/blend.h"
@@ -4251,9 +4252,9 @@ uint64_t av2_cwp_sse_from_residuals_c(const int16_t *r1, const int16_t *d,
   av2_build_inter_predictor_single_buf_y(xd, bsize, 1, p1, stride);
   const struct buf_2d *const src = &x->plane[0].src;
 
-  avm_highbd_subtract_block_c(bh, bw, residual1, bw, src->buf, src->stride, p1,
-                              bw, xd->bd);
-  avm_highbd_subtract_block_c(bh, bw, diff10, bw, p1, bw, p0, bw, xd->bd);
+  avm_highbd_subtract_block(bh, bw, residual1, bw, src->buf, src->stride, p1,
+                            bw, xd->bd);
+  avm_highbd_subtract_block(bh, bw, diff10, bw, p1, bw, p0, bw, xd->bd);
 
   MB_MODE_INFO *const mbmi = xd->mi[0];
 

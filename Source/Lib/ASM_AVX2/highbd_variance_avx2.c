@@ -142,11 +142,12 @@ uint32_t svt_aom_variance_highbd_avx2(const uint16_t* a, int a_stride, const uin
                                       uint32_t* sse) {
     // w must be 4, 8, or an exact multiple of 16: the w>=16 loop below steps j by 16 and assumes it
     // divides w evenly, so e.g. w == 24 would read/write garbage in the last 8 columns.
-    assert(w == 4 || w == 8 || (w >= 16 && (w % 16) == 0));
     // Each branch processes multiple rows per iteration, so h must be a multiple of that row count:
     // w == 8 processes 2 rows/iteration, w == 4 processes 4 rows/iteration.
-    assert(w != 8 || (h % 2) == 0);
-    assert(w != 4 || (h % 4) == 0);
+    const int size_supported = (w >= 16 && (w % 16) == 0) || (w == 8 && (h % 2) == 0) || (w == 4 && (h % 4) == 0);
+    if (!size_supported) {
+        return svt_aom_variance_highbd_c(a, a_stride, b, b_stride, w, h, sse);
+    }
 
     const __m256i one     = _mm256_set1_epi16(1);
     __m256i       v_sse_d = _mm256_setzero_si256();
