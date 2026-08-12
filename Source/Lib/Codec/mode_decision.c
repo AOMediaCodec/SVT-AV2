@@ -1823,8 +1823,9 @@ static void av2_inject_jmvd_candidates(PictureControlSet* pcs, ModeDecisionConte
 
         const uint8_t max_drl_index = (uint8_t)get_drl_refmv_count(
             cm->features.max_drl_bits, x, refs, JOINT_NEWMV, 0, 0, 0);
+        const uint8_t cap_max_drl_index = MIN(ctx->jmvd_ctrls.max_drl, max_drl_index);
 
-        for (uint8_t drli = 0; drli < max_drl_index; drli++) {
+        for (uint8_t drli = 0; drli < cap_max_drl_index; drli++) {
             const int_mv ref_mvs[2] = {xd->ref_mv_stack[ref_frame_type][drli].this_mv,
                                        xd->ref_mv_stack[ref_frame_type][drli].comp_mv};
 

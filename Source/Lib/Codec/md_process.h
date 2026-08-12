@@ -478,7 +478,8 @@ typedef struct CwpCtrls {
 } CwpCtrls;
 
 typedef struct JmvdCtrls {
-    bool enabled;
+    bool    enabled;
+    uint8_t max_drl;
 } JmvdCtrls;
 
 typedef struct UvCtrls {
