@@ -35,7 +35,7 @@ extern "C" {
 #endif // __cplusplus
 
 // Debugging macros
-#define DISALLOW_4X4        1 // Disallow 4xN blocks
+#define DISALLOW_4X4        0 // Disallow 4xN blocks
 #define ALWAYS_USE_INTRA    1 // Stop intra from being skipped for non-ref pics (will break candidate injection, which relies on DC)
 #define MDS0_3_ONLY         1
 #define IND_UV_OFF          1 // Disable independent chroma search
