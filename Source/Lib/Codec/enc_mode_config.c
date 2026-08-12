@@ -3811,8 +3811,10 @@ void svt_aom_set_cwp_controls(ModeDecisionContext* ctx, uint8_t cwp_level) {
 uint8_t svt_aom_get_jmvd_level_default(EncMode enc_mode) {
     uint8_t jmvd_level;
 
-    if (enc_mode <= ENC_M1) {
+    if (enc_mode <= ENC_M0) {
         jmvd_level = 1;
+    } else if (enc_mode <= ENC_M1) {
+        jmvd_level = 2;
     } else {
         jmvd_level = 0;
     }
@@ -3837,9 +3839,15 @@ void svt_aom_set_jmvd_controls(ModeDecisionContext* ctx, uint8_t jmvd_level) {
     switch (jmvd_level) {
     case 0:
         jmvd_ctrls->enabled = 0;
+        jmvd_ctrls->max_drl = 0;
         break;
     case 1:
         jmvd_ctrls->enabled = 1;
+        jmvd_ctrls->max_drl = DEF_MAX_DRL_REFMVS;
+        break;
+    case 2:
+        jmvd_ctrls->enabled = 1;
+        jmvd_ctrls->max_drl = 1;
         break;
     default:
         assert(0);
