@@ -477,6 +477,10 @@ typedef struct CwpCtrls {
     bool first_drl_only;
 } CwpCtrls;
 
+typedef struct JmvdCtrls {
+    bool enabled;
+} JmvdCtrls;
+
 typedef struct UvCtrls {
     uint8_t enabled;
     // Indicates the chroma search mode
@@ -773,6 +777,7 @@ typedef struct ModeDecisionContext {
     uint8_t           new_nearest_near_comb_injection;
     WmCtrls           wm_ctrls;
     CwpCtrls          cwp_ctrls;
+    JmvdCtrls         jmvd_ctrls;
     UvCtrls           uv_ctrls;
     uint8_t           unipred3x3_injection;
     Bipred3x3Controls bipred3x3_ctrls;

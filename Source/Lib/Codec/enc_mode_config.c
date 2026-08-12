@@ -3808,6 +3808,45 @@ void svt_aom_set_cwp_controls(ModeDecisionContext* ctx, uint8_t cwp_level) {
     }
 }
 
+uint8_t svt_aom_get_jmvd_level_default(EncMode enc_mode) {
+    uint8_t jmvd_level;
+
+    if (enc_mode <= ENC_M1) {
+        jmvd_level = 1;
+    } else {
+        jmvd_level = 0;
+    }
+    return jmvd_level;
+}
+
+uint8_t svt_aom_get_jmvd_level_rtc(EncMode enc_mode) {
+    (void)enc_mode;
+    uint8_t jmvd_level = 0;
+    return jmvd_level;
+}
+
+uint8_t svt_aom_get_jmvd_level_allintra(EncMode enc_mode) {
+    (void)enc_mode;
+    uint8_t jmvd_level = 0;
+    return jmvd_level;
+}
+
+void svt_aom_set_jmvd_controls(ModeDecisionContext* ctx, uint8_t jmvd_level) {
+    JmvdCtrls* jmvd_ctrls = &ctx->jmvd_ctrls;
+
+    switch (jmvd_level) {
+    case 0:
+        jmvd_ctrls->enabled = 0;
+        break;
+    case 1:
+        jmvd_ctrls->enabled = 1;
+        break;
+    default:
+        assert(0);
+        break;
+    }
+}
+
 void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level) {
     WmCtrls* wm_ctrls = &ctx->wm_ctrls;
 
@@ -5437,6 +5476,7 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
     //set Warped-Motion controls from Picture level.
     svt_aom_set_wm_controls(ctx, pcs->wm_level);
     svt_aom_set_cwp_controls(ctx, pcs->cwp_level);
+    svt_aom_set_jmvd_controls(ctx, pcs->jmvd_level);
 
     ctx->unipred3x3_injection = pcs->unipred3x3_injection;
     svt_aom_set_bipred3x3_controls(ctx, pcs->bipred3x3_injection);
@@ -5541,6 +5581,7 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
     //set Warped-Motion controls from Picture level.
     svt_aom_set_wm_controls(ctx, pcs->wm_level);
     svt_aom_set_cwp_controls(ctx, pcs->cwp_level);
+    svt_aom_set_jmvd_controls(ctx, pcs->jmvd_level);
 
     ctx->unipred3x3_injection = pcs->unipred3x3_injection;
     svt_aom_set_bipred3x3_controls(ctx, pcs->bipred3x3_injection);
@@ -5643,6 +5684,7 @@ void svt_aom_sig_deriv_enc_dec_allintra(PictureControlSet* pcs, ModeDecisionCont
     ctx->new_nearest_near_comb_injection = 0;
     svt_aom_set_wm_controls(ctx, 0);
     svt_aom_set_cwp_controls(ctx, 0);
+    svt_aom_set_jmvd_controls(ctx, pcs->jmvd_level);
     ctx->unipred3x3_injection = 0;
     svt_aom_set_bipred3x3_controls(ctx, 0);
     set_inter_comp_controls(ctx, 0);
@@ -6037,7 +6079,8 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     } else {
         pcs->wm_level = svt_aom_get_wm_level_default(enc_mode);
     }
-    pcs->cwp_level = svt_aom_get_cwp_level_default(enc_mode);
+    pcs->cwp_level  = svt_aom_get_cwp_level_default(enc_mode);
+    pcs->jmvd_level = svt_aom_get_jmvd_level_default(enc_mode);
 
     bool enable_wm = pcs->wm_level ? 1 : 0;
     if (av2_cm->seq_params.seq_frame_motion_modes_present_flag) {
@@ -6406,7 +6449,8 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
     // Set Warped Motion level and enabled flag
     pcs->wm_level = 0;
 
-    pcs->cwp_level = svt_aom_get_cwp_level_rtc(enc_mode);
+    pcs->cwp_level  = svt_aom_get_cwp_level_rtc(enc_mode);
+    pcs->jmvd_level = svt_aom_get_jmvd_level_rtc(enc_mode);
 
     frm_hdr->allow_warped_motion       = 0;
     frm_hdr->is_motion_mode_switchable = 0;
@@ -6674,7 +6718,8 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
 
     pcs->wm_level = 0;
 
-    pcs->cwp_level = svt_aom_get_cwp_level_allintra(enc_mode);
+    pcs->cwp_level  = svt_aom_get_cwp_level_allintra(enc_mode);
+    pcs->jmvd_level = svt_aom_get_jmvd_level_allintra(enc_mode);
 
     pcs->approx_inter_rate = 0;
 

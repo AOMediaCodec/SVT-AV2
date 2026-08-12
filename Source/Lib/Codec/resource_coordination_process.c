@@ -540,6 +540,10 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     p->def_max_bvp_drl_bits                    = 3;
     p->num_same_ref_compound                   = 0;
     p->enable_adaptive_mvd                     = 0;
+    const uint8_t seq_jmvd_level = scs->allintra ? svt_aom_get_jmvd_level_allintra(scs->static_config.enc_mode)
+        : scs->static_config.rtc                 ? svt_aom_get_jmvd_level_rtc(scs->static_config.enc_mode)
+                                                 : svt_aom_get_jmvd_level_default(scs->static_config.enc_mode);
+    p->enable_joint_mvd          = seq_jmvd_level ? 1 : 0;
     p->force_screen_content_tools              = 2; /* adaptive */
     p->force_integer_mv                        = 2; /* adaptive */
     //p->seq_seg_info_present_flag                = 1;
