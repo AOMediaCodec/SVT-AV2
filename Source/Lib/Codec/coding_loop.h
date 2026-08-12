@@ -43,7 +43,7 @@ void svt_aom_residual_kernel(uint8_t* input, uint32_t input_offset, uint32_t inp
                              uint32_t pred_offset, uint32_t pred_stride, int16_t* residual, uint32_t residual_offset,
                              uint32_t residual_stride, bool hbd, uint32_t area_width, uint32_t area_height);
 
-void svt_aom_move_blk_data(PictureControlSet* pcs, EncDecContext* ed_ctx, BlkStruct* src_cu, EcBlkStruct* dst_cu);
+void svt_aom_move_blk_data(BlkStruct* src_cu, EcBlkStruct* dst_cu);
 
 void chroma_complexity_check_pred(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_buffer,
                                   PictureBufferDesc* input_pic, BlockLocation* loc, uint8_t use_var);

@@ -3468,7 +3468,7 @@ typedef avm_cdf_prob (*MapCdf)[PALETTE_COLOR_INDEX_CONTEXTS]
 typedef const int (*ColorCost)[PALETTE_SIZES][PALETTE_COLOR_INDEX_CONTEXTS]
                               [PALETTE_COLORS];
 /* clang-format on */
- /* clang-format off */
+/* clang-format off */
 typedef avm_cdf_prob (*IdentityRowCdf)[CDF_SIZE(3)];
 typedef const int (*IdentityRowCost)[PALETTE_ROW_FLAG_CONTEXTS][3];
 

@@ -176,7 +176,6 @@ struct CodingLoopContext_s;
 MvReferenceFrame svt_get_ref_frame_type(uint8_t list, uint8_t ref_idx);
 int              svt_aom_get_sad_per_bit(int qidx, SvtBitDepth is_hbd);
 
-int  svt_av2_allow_palette(int allow_palette, BlockSize bsize);
 bool svt_av2_is_lossless_segment(PictureControlSet* pcs, int8_t segment_id);
 #ifdef __cplusplus
 }

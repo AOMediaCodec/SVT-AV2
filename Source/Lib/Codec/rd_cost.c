@@ -31,7 +31,7 @@
 #include "avm_compat/av2/common/reconinter.h"
 #include "avm_compat/av2/common/mvref_common.h"
 #include "avm_compat/av2/common/common.h"
-#include "avm_compat/av2/encoder/palette2.h"
+#include "avm_compat/av2/encoder/palette.h"
 #include "avm_compat/av2/encoder/tokenize.h"
 #include "avm_compat/av2/common/intra_dip.h"
 #include "avm_compat/av2/encoder/mcomp2.h"
@@ -457,16 +457,18 @@ static int get_dip_mode_cost(AV2_COMMON* cm, MACROBLOCKD* const xd, MB_MODE_INFO
 static AVM_INLINE int write_uniform_cost(int n, int v) {
     const int l = get_unsigned_bits(n);
     const int m = (1 << l) - n;
-    if (l == 0)
+    if (l == 0) {
         return 0;
-    if (v < m)
+    }
+    if (v < m) {
         return av2_cost_literal(l - 1);
-    else
+    } else {
         return av2_cost_literal(l);
+    }
 }
 
-int svt_av2_palette_y_rate(AV2_COMMON* cm, MACROBLOCK* x, MACROBLOCKD* const xd, MB_MODE_INFO* mbmi,
-                           BLOCK_SIZE bsize, const ModeCosts* mode_costs) {
+static int palette_y_rate(AV2_COMMON* cm, MACROBLOCK* x, MACROBLOCKD* const xd, MB_MODE_INFO* mbmi, BLOCK_SIZE bsize,
+                          const ModeCosts* mode_costs) {
     const int use_palette = mbmi->palette_mode_info.palette_size[0] > 0;
     const int try_palette = av2_allow_palette(
         PLANE_TYPE_Y, cm->features.allow_screen_content_tools, mbmi->sb_type[PLANE_TYPE_Y]);
@@ -479,16 +481,15 @@ int svt_av2_palette_y_rate(AV2_COMMON* cm, MACROBLOCK* x, MACROBLOCKD* const xd,
         int                  block_width, block_height, rows, cols;
         av2_get_block_dimensions(bsize, 0, xd, &block_width, &block_height, &rows, &cols);
         const int plt_size = mbmi->palette_mode_info.palette_size[0];
-        int       cost = mode_costs->palette_y_size_cost[plt_size - PALETTE_MIN_SIZE] +
+        rate += mode_costs->palette_y_size_cost[plt_size - PALETTE_MIN_SIZE] +
             write_uniform_cost(plt_size, color_map[0]);
         uint16_t  color_cache[2 * PALETTE_MAX_SIZE];
         const int n_cache = av2_get_palette_cache(xd, 0, color_cache);
-        cost += av2_palette_color_cost_y(&mbmi->palette_mode_info, color_cache, n_cache, cm->seq_params.bit_depth);
+        rate += av2_palette_color_cost_y(&mbmi->palette_mode_info, color_cache, n_cache, cm->seq_params.bit_depth);
         const PALETTE_MODE_INFO saved_pmi = xd->mi[0]->palette_mode_info;
         xd->mi[0]->palette_mode_info      = mbmi->palette_mode_info;
-        cost += av2_cost_color_map(x, 0, bsize, mbmi->tx_size, PALETTE_MAP);
+        rate += av2_cost_color_map(x, 0, bsize, mbmi->tx_size, PALETTE_MAP);
         xd->mi[0]->palette_mode_info = saved_pmi;
-        rate += cost;
     }
     return rate;
 }
@@ -519,7 +520,7 @@ int intra_frame_mode_info_rate(ModeDecisionContext* ctx, ModeDecisionCandidateBu
         }
 
         if (xd->tree_type != CHROMA_PART) {
-            rate += svt_av2_palette_y_rate(cm, ctx->av2x, xd, mbmi, bsize, mode_costs);
+            rate += palette_y_rate(cm, ctx->av2x, xd, mbmi, bsize, mode_costs);
         }
 
         // Intra dip cost
@@ -1077,8 +1078,7 @@ static int get_intra_block_mode_info_rate(ModeDecisionContext* ctx, ModeDecision
     }
 
     if (xd->tree_type != CHROMA_PART) {
-        rate += svt_av2_palette_y_rate(
-            cm, ctx->av2x, xd, mbmi, mbmi->sb_type[xd->tree_type == CHROMA_PART], mode_costs);
+        rate += palette_y_rate(cm, ctx->av2x, xd, mbmi, mbmi->sb_type[xd->tree_type == CHROMA_PART], mode_costs);
     }
 
     // Intra dip cost
