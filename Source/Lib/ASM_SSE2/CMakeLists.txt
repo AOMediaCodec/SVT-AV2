@@ -28,6 +28,7 @@ endif()
 
 set(all_files
     av1_txfm_sse2.h
+    avm_convolve_copy_sse2.c
     avm_encodetxb_sse2.c
     avm_highbd_intrapred_asm_sse2.asm
     avm_highbd_intrapred_sse2.c

@@ -46,40 +46,24 @@ static void aom_highbd_calc16x16var_sse4_1(const uint16_t* src, int src_stride, 
     *sse        = _mm_extract_epi32(v_d, 1);
 }
 
-static inline void variance_highbd_32x32_sse4_1(const uint16_t* src, int src_stride, const uint16_t* ref,
-                                                int ref_stride, uint32_t* sse, int* sum) {
-    uint32_t sse0;
-    int      sum0;
-
-    for (int i = 0; i < 32; i += 16) {
-        for (int j = 0; j < 32; j += 16) {
-            aom_highbd_calc16x16var_sse4_1(
-                src + src_stride * i + j, src_stride, ref + ref_stride * i + j, ref_stride, &sse0, &sum0);
-            *sum += sum0;
-            *sse += sse0;
-        }
-    }
-}
-
-/*
-* Helper function to compute variance with 16 bit input for square blocks of size 16 and 32
-*/
 uint32_t svt_aom_variance_highbd_sse4_1(const uint16_t* a, int a_stride, const uint16_t* b, int b_stride, int w, int h,
                                         uint32_t* sse) {
-    assert(w == h);
+    if ((w & 15) || (h & 15)) {
+        return svt_aom_variance_highbd_c(a, a_stride, b, b_stride, w, h, sse);
+    }
 
     int sum = 0;
     *sse    = 0;
 
-    switch (w) {
-    case 16:
-        aom_highbd_calc16x16var_sse4_1(a, a_stride, b, b_stride, sse, &sum);
-        break;
-    case 32:
-        variance_highbd_32x32_sse4_1(a, a_stride, b, b_stride, sse, &sum);
-        break;
-    default:
-        assert(0);
+    for (int i = 0; i < h; i += 16) {
+        for (int j = 0; j < w; j += 16) {
+            uint32_t sse0;
+            int      sum0;
+            aom_highbd_calc16x16var_sse4_1(
+                a + a_stride * i + j, a_stride, b + b_stride * i + j, b_stride, &sse0, &sum0);
+            *sse += sse0;
+            sum += sum0;
+        }
     }
 
     return *sse - ((int64_t)sum * sum) / (w * h);
