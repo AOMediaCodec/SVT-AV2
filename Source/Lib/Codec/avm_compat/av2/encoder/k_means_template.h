@@ -14,7 +14,7 @@
 #include <stdint.h>
 #include <string.h>
 
-#include "avm_compat/av2/encoder/palette2.h"
+#include "avm_compat/av2/encoder/palette.h"
 #include "random.h"
 
 /* clang-format off */

@@ -1671,7 +1671,7 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
     // Set palette level
     if (sc_class1) {
         if (enc_mode <= ENC_M2) {
-            pcs->palette_level = is_base ? 2 : 0;
+            pcs->palette_level = 1;
         } else if (enc_mode <= ENC_M9) {
             pcs->palette_level = is_islice ? 2 : 0;
         } else {
@@ -1684,7 +1684,7 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
     set_palette_level(pcs, pcs->palette_level);
 
     frm_hdr->allow_screen_content_tools = (sc_class1 && (pcs->palette_level || frm_hdr->allow_intrabc)) ? 1 : 0;
-    // SVT: the AV2 common copy is what the palette write path reads
+
     pcs->av2_cm->features.allow_screen_content_tools = frm_hdr->allow_screen_content_tools;
 
     // Set CDEF level
@@ -1842,7 +1842,7 @@ void svt_aom_sig_deriv_multi_processes_rtc(SequenceControlSet* scs, PictureParen
     set_palette_level(pcs, pcs->palette_level);
 
     frm_hdr->allow_screen_content_tools = (sc_class1 && (pcs->palette_level || frm_hdr->allow_intrabc)) ? 1 : 0;
-    // SVT: the AV2 common copy is what the palette write path reads
+
     pcs->av2_cm->features.allow_screen_content_tools = frm_hdr->allow_screen_content_tools;
 
     // Set CDEF level
@@ -1975,7 +1975,7 @@ void svt_aom_sig_deriv_multi_processes_allintra(SequenceControlSet* scs, Picture
     set_palette_level(pcs, pcs->palette_level);
 
     frm_hdr->allow_screen_content_tools = (pcs->palette_level || frm_hdr->allow_intrabc) ? 1 : 0;
-    // SVT: the AV2 common copy is what the palette write path reads
+
     pcs->av2_cm->features.allow_screen_content_tools = frm_hdr->allow_screen_content_tools;
 
     // Set CDEF level

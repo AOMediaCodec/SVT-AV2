@@ -4241,8 +4241,6 @@ static void update_intra_chroma_mode(PictureControlSet* pcs, ModeDecisionContext
     ModeDecisionCandidate* cand     = cand_bf->cand;
     const uint8_t          is_inter = (is_inter_mode(cand->block_mi.mode) || cand->block_mi.use_intrabc);
     if (!is_inter && ctx->blk_geom->sq_size < 128 && ctx->has_uv) {
-        // If palette is used for the chroma mode (currently not supported) the intra_chroma_mode must be UV_DC_PRED
-
         const UvPredictionMode intra_chroma_mode = ctx->best_uv_mode[cand->block_mi.mode];
         const int32_t          angle_delta       = ctx->best_uv_angle[cand->block_mi.mode];
 
@@ -4285,7 +4283,6 @@ static void md_stage_3(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
     for (uint32_t cand_cnt = 0; cand_cnt < cand_total_cnt; cand_cnt++) {
         uint32_t                     cand_bf_index = ctx->best_candidate_index_array[cand_cnt];
         ModeDecisionCandidateBuffer* cand_bf       = cand_bf_ptr_array[cand_bf_index];
-        ModeDecisionCandidate*       cand          = cand_bf->cand;
         ctx->mds_do_txt = svt_av2_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) ? 0 : ctx->txt_ctrls.enabled;
 
         // If independent chroma search was performed before the last MD stage, update the chroma data
@@ -4297,7 +4294,7 @@ static void md_stage_3(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
     }
 }
 
-void svt_aom_move_blk_data(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* src, EcBlkStruct* dst) {
+void svt_aom_move_blk_data(BlkStruct* src, EcBlkStruct* dst) {
     svt_memcpy(&dst->eob, &src->eob, sizeof(EobData));
     svt_memcpy(dst->tx_type, src->tx_type, sizeof(src->tx_type[0]) * MAX_TXB_COUNT);
     dst->tx_type_uv = src->tx_type_uv;
@@ -5837,11 +5834,10 @@ static void init_ctx_na_ptrs_from_pcs(PictureControlSet* pcs, ModeDecisionContex
  * Initialize data needed for processing each block.  Update neighbour array if the block
  * is the first d1 block.  Called before process each block.
  */
-static void init_block_data(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_TREE* pc_tree) {
-    const int        mi_row   = pc_tree->mi_row;
-    const int        mi_col   = pc_tree->mi_col;
-    const BlockGeom* blk_geom = ctx->blk_geom;
-    BlkStruct*       blk_ptr  = ctx->blk_ptr;
+static void init_block_data(ModeDecisionContext* ctx, PC_TREE* pc_tree) {
+    const int  mi_row         = pc_tree->mi_row;
+    const int  mi_col         = pc_tree->mi_col;
+    BlkStruct* blk_ptr        = ctx->blk_ptr;
     ctx->blk_org_x            = mi_col << MI_SIZE_LOG2;
     ctx->blk_org_y            = mi_row << MI_SIZE_LOG2;
     ctx->round_origin_x       = ROUND_UV(ctx->blk_org_x);
@@ -5853,7 +5849,6 @@ static void init_block_data(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
 
     blk_ptr->qindex = ctx->qp_index;
 
-    // avm av2_update_state()/pick_sb_modes(): pd[0].color_index_map = ctx->color_index_map[0]
     MACROBLOCKD* const xd         = &ctx->av2x->e_mbd;
     xd->plane[0].color_index_map  = blk_ptr->color_index_map;
     xd->color_index_map_offset[0] = 0;
@@ -6286,7 +6281,7 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
                 }
                 ctx->blk_ptr = pc_tree->blk_data;
 
-                init_block_data(pcs, ctx, pc_tree);
+                init_block_data(ctx, pc_tree);
 
                 // encode the current block
                 // TODO: Add check for redundant blocks, then copy the data from redundant blk

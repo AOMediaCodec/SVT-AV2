@@ -726,7 +726,6 @@ typedef struct ModeDecisionContext {
     SuperBlock*      sb_ptr;
     BlkStruct*       blk_ptr;
     const BlockGeom* blk_geom;
-    // MD palette search
     uint32_t* best_candidate_index_array;
     uint16_t  blk_org_x;
     uint16_t  blk_org_y;
@@ -843,9 +842,11 @@ typedef struct ModeDecisionContext {
     uint8_t              md_allow_intrabc;
     uint8_t              md_palette_level;
     // MAX_PAL_CAND maps of MAX_PALETTE_SQUARE, one per injected palette candidate
-    uint8_t*             palette_cand_map;
+    uint8_t* palette_cand_map;
     // avm/SVT-AV1 PALETTE_BUFFER::kmeans_data_buf; too large for the stack
-    int*                 palette_kmeans_data;
+    int* palette_kmeans_data;
+    // SVT-AV1 palette_cand_array/palette_size_array_0: one palette per injected candidate
+    PALETTE_MODE_INFO*   palette_cand_pmi;
     DepthRemovalCtrls    depth_removal_ctrls;
     PfCtrls              pf_ctrls;
     // Control signals for MD sparse search (used for increasing ME search for active clips)
@@ -955,7 +956,6 @@ typedef struct ModeDecisionContext {
     uint8_t cfl_complexity;
     uint8_t corrupted_mv_check;
     uint8_t pred_mode_depth_refine;
-    // when MD is done on 8bit, scale palette colors to 10bit (valid when bypass is 1)
     // used to signal when the N4 shortcut can be used for rtc, works in conjunction with use_tx_shortcuts_mds3 flag
     uint8_t rtc_use_N4_dct_dct_shortcut;
     // SSIM_LVL_0: off

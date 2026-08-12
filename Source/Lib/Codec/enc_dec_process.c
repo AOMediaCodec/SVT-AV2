@@ -1503,6 +1503,22 @@ static void recode_loop_decision_maker(PictureControlSet* pcs, SequenceControlSe
  *appropriate syntax elements to be sent to the entropy coding engine
  *
  ********************************************************************************/
+static SvtErrorType rtime_alloc_palette_search_buffers(ModeDecisionContext* ctx) {
+    if (!ctx->palette_cand_map) {
+        SVT_MALLOC_ARRAY(ctx->palette_cand_map, (size_t)MAX_PAL_CAND * MAX_PALETTE_SQUARE);
+    }
+
+    if (!ctx->palette_kmeans_data) {
+        SVT_MALLOC_ARRAY(ctx->palette_kmeans_data, 2 * MAX_PALETTE_SQUARE);
+    }
+
+    if (!ctx->palette_cand_pmi) {
+        SVT_MALLOC_ARRAY(ctx->palette_cand_pmi, MAX_PAL_CAND);
+    }
+
+    return SVT_ErrorNone;
+}
+
 void* svt_aom_mode_decision_kernel(void* input_ptr) {
     // Context & SCS & PCS
     ThreadContext* thread_ctx = (ThreadContext*)input_ptr;
@@ -1723,6 +1739,10 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                         svt_aom_mode_decision_configure_sb(ed_ctx->md_ctx, pcs, sb_ptr->qindex);
                         // signals set once per SB (i.e. not per PD)
                         svt_aom_sig_deriv_enc_dec_common(scs, pcs, ed_ctx->md_ctx);
+
+                        if (pcs->ppcs->palette_level) {
+                            rtime_alloc_palette_search_buffers(ed_ctx->md_ctx);
+                        }
 
                         // Signal initialized here; if needed, will be set in md_encode_block before MDS3
                         md_ctx->need_hbd_comp_mds3 = 0;

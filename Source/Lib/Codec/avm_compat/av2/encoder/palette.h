@@ -139,14 +139,6 @@ int av2_remove_duplicates(int *centroids, int num_centroids);
 int av2_index_color_cache(const uint16_t *color_cache, int n_cache,
                           const uint16_t *colors, int n_colors,
                           uint8_t *cache_color_found, int *out_cache_colors);
-
-// SVT: exported (static in avm) so MD can extend the map exactly as the decoder does
-void extend_palette_color_map(uint8_t *const color_map, int orig_width,
-                              int orig_height, int new_width, int new_height);
-
-// SVT: exported (static in avm) so the MD-side palette search can bias toward cached colours
-void optimize_palette_colors(uint16_t *color_cache, int n_cache, int n_colors,
-                             int stride, int *centroids, int bit_depth);
 //
 // /*!\brief Gets the rate cost for transmitting luma palette color values.
 //  *
@@ -181,13 +173,13 @@ int av2_palette_color_cost_y(const PALETTE_MODE_INFO *const pmi,
 /* clang-format on */
 // SVT: avm av2_rd_pick_palette_intra_sby() with the RD removed; emits every candidate
 // palette (colors + index map) and leaves the rate-distortion decision to MD.
-uint32_t svt_av2_search_palette_luma(const uint8_t *src, int src_stride, MACROBLOCKD *const xd,
-                                    BLOCK_SIZE bsize, int bit_depth, uint8_t dominant_color_step,
-                                    uint8_t kmean_color_step, bool coarse_sweep, int *data, uint8_t *cand_map,
-                                    int cand_map_stride, PALETTE_MODE_INFO *cand_pmi, uint32_t max_cands);
+uint32_t svt_av2_search_palette_luma(const uint8_t* src, int src_stride, MACROBLOCKD* const xd, BLOCK_SIZE bsize,
+                                     int bit_depth, uint8_t dominant_color_step, uint8_t kmean_color_step,
+                                     bool coarse_sweep, int* data, uint8_t* cand_map, int cand_map_stride,
+                                     PALETTE_MODE_INFO* cand_pmi, uint32_t max_cands);
 
 #ifdef __cplusplus
-}  // extern "C"
+} // extern "C"
 #endif
 
-#endif  // AVM_AV2_ENCODER_PALETTE_H_
+#endif // AVM_AV2_ENCODER_PALETTE_H_

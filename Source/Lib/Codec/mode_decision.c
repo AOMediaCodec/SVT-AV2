@@ -1,4 +1,4 @@
-﻿/*
+/*
 * Copyright(c) 2019 Intel Corporation
 * Copyright (c) 2016, Alliance for Open Media. All rights reserved
 *
@@ -46,7 +46,7 @@
 #include "avm_compat/av2/common/reconinter.h"
 #include "avm_compat/av2/common/warp_motion2.h"
 #include "avm_compat/av2/encoder/encoder_utils.h"
-#include "avm_compat/av2/encoder/palette2.h"
+#include "avm_compat/av2/encoder/palette.h"
 #include "avm_compat/av2/encoder/mcomp2.h"
 #include "avm_compat/avm_dsp/variance.h"
 
@@ -3099,64 +3099,27 @@ static void inject_intra_candidates(PictureControlSet* pcs, ModeDecisionContext*
     return;
 }
 
-int svt_av2_allow_palette(int allow_palette, BlockSize bsize) {
-    assert(bsize < SV1_BLOCK_SIZES_ALL);
-    return allow_palette && SV1_block_size_wide[bsize] <= 64 && SV1_block_size_high[bsize] <= 64 &&
-        bsize >= SV1_BLOCK_8X8;
-}
-
-// avm inject_palette_candidates()/av1 inject_palette_candidates(): every palette produced by the
-// generator becomes a DC_PRED candidate, so MDS0..MDS3 arbitrate them against every other mode.
 static void inject_palette_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t* cand_total_cnt) {
     ModeDecisionCandidate* const cand_array = ctx->fast_cand_array;
-    // A palette can reach a candidate through the mi-grid memcpy or a candidate copy; clear it so
-    // only the candidates injected below carry one.
-    for (uint32_t ci = 0; ci < *cand_total_cnt; ++ci) {
-        cand_array[ci].mbmi.palette_mode_info.palette_size[0] = 0;
-        cand_array[ci].mbmi.palette_mode_info.palette_size[1] = 0;
-    }
-
-    AV2_COMMON* const  cm = pcs->ppcs->av2_cm;
-    MACROBLOCKD* const xd = &ctx->av2x->e_mbd;
-    if (ctx->hbd_md || !ctx->md_palette_level || !ctx->blk_geom) {
-        return;
-    }
-    const BLOCK_SIZE bsize = av1_to_av2_bsize[ctx->blk_geom->bsize];
-    if (!av2_allow_palette(PLANE_TYPE_Y, cm->features.allow_screen_content_tools, bsize)) {
-        return;
-    }
-    // A DC_PRED candidate must already exist to clone; palette is signalled as a DC sub-mode.
-    const ModeDecisionCandidate* dc_cand = NULL;
-    for (uint32_t ci = 0; ci < *cand_total_cnt; ++ci) {
-        if (is_intra_mode(cand_array[ci].block_mi.mode) && cand_array[ci].mbmi.mode == DC_PRED &&
-            !cand_array[ci].block_mi.use_intrabc) {
-            dc_cand = &cand_array[ci];
+    AV2_COMMON* const            cm         = pcs->ppcs->av2_cm;
+    MACROBLOCKD* const           xd         = &ctx->av2x->e_mbd;
+    const BLOCK_SIZE             bsize      = av1_to_av2_bsize[ctx->blk_geom->bsize];
+    const ModeDecisionCandidate* dc_cand    = NULL;
+    PictureBufferDesc* const     in         = pcs->ppcs->enhanced_pic;
+    const uint8_t* const         src        = in->y_buffer + (uint32_t)ctx->blk_org_y * in->y_stride + ctx->blk_org_x;
+    PALETTE_MODE_INFO* const     pmi        = ctx->palette_cand_pmi;
+    for (uint32_t cand_i = 0; cand_i < *cand_total_cnt; ++cand_i) {
+        if (is_intra_mode(cand_array[cand_i].block_mi.mode) && cand_array[cand_i].mbmi.mode == DC_PRED &&
+            !cand_array[cand_i].block_mi.use_intrabc) {
+            dc_cand = &cand_array[cand_i];
             break;
         }
     }
-    if (dc_cand == NULL) {
-        return;
-    }
-    if (ctx->palette_cand_map == NULL) {
-        SVT_MALLOC_ARRAY(ctx->palette_cand_map, (size_t)MAX_PAL_CAND * MAX_PALETTE_SQUARE);
-        SVT_MALLOC_ARRAY(ctx->palette_kmeans_data, 2 * MAX_PALETTE_SQUARE);
-        if (ctx->palette_cand_map == NULL || ctx->palette_kmeans_data == NULL) {
-            return;
-        }
-    }
-
-    PictureBufferDesc* const in  = pcs->ppcs->enhanced_pic;
-    const uint8_t* const     src = in->y_buffer + (uint32_t)ctx->blk_org_y * in->y_stride + ctx->blk_org_x;
-    const uint32_t           room = pcs->ppcs->max_can_count > *cand_total_cnt
-                  ? pcs->ppcs->max_can_count - *cand_total_cnt
-                  : 0;
-    const uint32_t           max_cands = MIN((uint32_t)MAX_PAL_CAND, room);
-    if (max_cands == 0) {
+    if (dc_cand == NULL || ctx->palette_cand_map == NULL || ctx->palette_kmeans_data == NULL ||
+        ctx->palette_cand_pmi == NULL) {
         return;
     }
 
-    PALETTE_MODE_INFO pmi[MAX_PAL_CAND];
-    memset(pmi, 0, sizeof(pmi));
     const uint32_t n_cands = svt_av2_search_palette_luma(src,
                                                          in->y_stride,
                                                          xd,
@@ -3169,19 +3132,18 @@ static void inject_palette_candidates(PictureControlSet* pcs, ModeDecisionContex
                                                          ctx->palette_cand_map,
                                                          MAX_PALETTE_SQUARE,
                                                          pmi,
-                                                         max_cands);
+                                                         MAX_PAL_CAND);
 
-    for (uint32_t i = 0; i < n_cands; ++i) {
-        ModeDecisionCandidate* const cand = &cand_array[*cand_total_cnt];
-        *cand                             = *dc_cand;
-        cand->mbmi.palette_mode_info      = pmi[i];
-        cand->palette_map_idx             = (uint8_t)i;
+    for (uint32_t cand_i = 0; cand_i < n_cands; ++cand_i) {
+        ModeDecisionCandidate* const cand    = &cand_array[*cand_total_cnt];
+        *cand                                = *dc_cand;
+        cand->mbmi.palette_mode_info         = pmi[cand_i];
+        cand->palette_map_idx                = (uint8_t)cand_i;
         cand->mbmi.angle_delta[PLANE_TYPE_Y] = 0;
-        // av2_predict_intra_block() resets these, but its palette branch returns first, so a palette
-        // block would keep the previous candidate's values and pick a different TX set than the decoder.
-        for (int t = 0; t < MAX_TX_PARTITIONS; ++t) {
-            cand->mbmi.is_wide_angle[0][t]     = 0;
-            cand->mbmi.mapped_intra_mode[0][t] = DC_PRED;
+        // av2_predict_intra_block()'s palette branch returns before its own reset; stale values change the TX set
+        for (int i = 0; i < MAX_TX_PARTITIONS; ++i) {
+            cand->mbmi.is_wide_angle[0][i]     = 0;
+            cand->mbmi.mapped_intra_mode[0][i] = DC_PRED;
         }
         INC_MD_CAND_CNT((*cand_total_cnt), pcs->ppcs->max_can_count);
     }
@@ -3330,7 +3292,17 @@ SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContex
         }
     }
 
-    inject_palette_candidates(pcs, ctx, &cand_total_cnt);
+    // a candidate slot that carried a palette in an earlier block must not resurface as one here
+    for (uint32_t cand_i = 0; cand_i < cand_total_cnt; ++cand_i) {
+        ctx->fast_cand_array[cand_i].mbmi.palette_mode_info.palette_size[0] = 0;
+        ctx->fast_cand_array[cand_i].mbmi.palette_mode_info.palette_size[1] = 0;
+    }
+    if (!ctx->hbd_md && ctx->md_palette_level &&
+        av2_allow_palette(PLANE_TYPE_Y,
+                          pcs->ppcs->av2_cm->features.allow_screen_content_tools,
+                          av1_to_av2_bsize[ctx->blk_geom->bsize])) {
+        inject_palette_candidates(pcs, ctx, &cand_total_cnt);
+    }
 
     *candidate_total_count_ptr = cand_total_cnt;
 
@@ -3463,37 +3435,6 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
         blk_ptr->mbmi.warpmv_with_mvd_flag = 0;
     }
 
-    // avm encode_superblock(): tokenize the palette color map once the winner is known. Done here
-    // (not in EncDec) because xd is set up for this block and x->mode_costs is populated, which
-    // cost_and_tokenize_map() needs to pick the scan direction. allow_update_cdf is 0 because EC
-    // owns the CDF update, via avm_write_symbol() in pack_map_tokens().
-    if (blk_ptr->mbmi.palette_mode_info.palette_size[0] > 0 && blk_ptr->palette_tok != NULL) {
-        MACROBLOCK* const  x  = ctx->av2x;
-        MACROBLOCKD* const xd = &x->e_mbd;
-        // The winner's map lives in the per-candidate array; move it onto the block, which is what
-        // EncDec re-prediction and the EC-side copy read.
-        if (blk_ptr->color_index_map != NULL && ctx->palette_cand_map != NULL) {
-            int plane_width, plane_height, rows, cols;
-            av2_get_block_dimensions(
-                blk_ptr->mbmi.sb_type[PLANE_TYPE_Y], 0, xd, &plane_width, &plane_height, &rows, &cols);
-            svt_memcpy(blk_ptr->color_index_map,
-                       ctx->palette_cand_map + (size_t)cand->palette_map_idx * MAX_PALETTE_SQUARE,
-                       (size_t)plane_width * plane_height);
-        }
-        svt_memcpy(xd->mi[0], &blk_ptr->mbmi, sizeof(MB_MODE_INFO));
-        xd->plane[0].color_index_map  = blk_ptr->color_index_map;
-        xd->color_index_map_offset[0] = 0;
-        TokenExtra* t                 = blk_ptr->palette_tok;
-        av2_tokenize_color_map(x,
-                               0,
-                               &t,
-                               blk_ptr->mbmi.sb_type[PLANE_TYPE_Y],
-                               blk_ptr->mbmi.tx_size,
-                               PALETTE_MAP,
-                               0 /*allow_update_cdf*/,
-                               NULL);
-    }
-
     // Set INTER mode signals
     // INTER signals set first b/c INTER shuts Palette, so INTRA must overwrite if Palette + intrabc is used
     if (SV1_is_inter_block(&blk_ptr->block_mi)) {
@@ -3583,6 +3524,34 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
 
     // Set INTRA mode signals
     if (is_intra_mode(blk_ptr->block_mi.mode)) {
+        // tokenize the winner's color map here, where xd and x->mode_costs are valid
+        // allow_update_cdf is 0 because EC owns the CDF update, via avm_write_symbol() in pack_map_tokens()
+        if (blk_ptr->mbmi.palette_mode_info.palette_size[0] > 0 && blk_ptr->palette_tok != NULL) {
+            MACROBLOCK* const  x  = ctx->av2x;
+            MACROBLOCKD* const xd = &x->e_mbd;
+            // The winner's map lives in the per-candidate array; move it onto the block, which is what
+            // the EC-side copy reads.
+            if (blk_ptr->color_index_map != NULL && ctx->palette_cand_map != NULL) {
+                int plane_width, plane_height, rows, cols;
+                av2_get_block_dimensions(
+                    blk_ptr->mbmi.sb_type[PLANE_TYPE_Y], 0, xd, &plane_width, &plane_height, &rows, &cols);
+                svt_memcpy(blk_ptr->color_index_map,
+                           ctx->palette_cand_map + (size_t)cand->palette_map_idx * MAX_PALETTE_SQUARE,
+                           (size_t)plane_width * plane_height);
+            }
+            svt_memcpy(xd->mi[0], &blk_ptr->mbmi, sizeof(MB_MODE_INFO));
+            xd->plane[0].color_index_map  = blk_ptr->color_index_map;
+            xd->color_index_map_offset[0] = 0;
+            TokenExtra* t                 = blk_ptr->palette_tok;
+            av2_tokenize_color_map(x,
+                                   0,
+                                   &t,
+                                   blk_ptr->mbmi.sb_type[PLANE_TYPE_Y],
+                                   blk_ptr->mbmi.tx_size,
+                                   PALETTE_MAP,
+                                   0 /*allow_update_cdf*/,
+                                   NULL);
+        }
 
         if (blk_ptr->block_mi.use_intrabc == 0) {
             cand->skip_mode_allowed = false;

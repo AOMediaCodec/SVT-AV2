@@ -47,6 +47,7 @@ static void mode_decision_context_dctor(Ptr p) {
     SVT_FREE_ARRAY(obj->full_cost_array);
     SVT_FREE_ARRAY(obj->palette_cand_map);
     SVT_FREE_ARRAY(obj->palette_kmeans_data);
+    SVT_FREE_ARRAY(obj->palette_cand_pmi);
     if (obj->av2x) {
         SVT_FREE(obj->av2x->tmp_conv_dst);
         SVT_FREE(obj->av2x->upsample_pred);
@@ -299,7 +300,6 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     const bool allintra = scs->allintra;
     const bool rtc_tune = scs->static_config.rtc;
     uint32_t   buffer_index;
-    uint32_t   cand_index;
 
     ctx->sb_size = sb_size;
     (void)color_format;
@@ -455,8 +455,6 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     uint16_t max_can_count = svt_aom_get_max_can_count(enc_mode) + ind_uv_cands;
     SVT_MALLOC_ARRAY(ctx->fast_cand_array, max_can_count);
 
-    for (cand_index = 0; cand_index < max_can_count; ++cand_index) {
-    }
     svt_aom_assert_err(max_can_count > ind_uv_cands, "Max. candidates is too low");
     SVT_MALLOC_2D(ctx->injected_mvs, (uint16_t)(max_can_count - ind_uv_cands), 2);
     SVT_MALLOC_ARRAY(ctx->injected_ref_types, (max_can_count - ind_uv_cands));
@@ -683,13 +681,6 @@ void svt_aom_reset_mode_decision(SequenceControlSet* scs, ModeDecisionContext* c
     ctx->hbd_md         = pcs->hbd_md;
     // Reset MD rate Estimation table to initial values by copying from md_rate_est_ctx
     ctx->md_rate_est_ctx = pcs->md_rate_est_ctx;
-    if (ctx->av2x) {
-        const ModeCosts* const src = &ctx->md_rate_est_ctx->mode_costs;
-        ModeCosts* const       dst = &ctx->av2x->mode_costs;
-        svt_memcpy(dst->palette_y_color_cost, src->palette_y_color_cost, sizeof(dst->palette_y_color_cost));
-        svt_memcpy(dst->palette_y_row_flag_cost, src->palette_y_row_flag_cost, sizeof(dst->palette_y_row_flag_cost));
-        svt_memcpy(dst->palette_uv_row_flag_cost, src->palette_uv_row_flag_cost, sizeof(dst->palette_uv_row_flag_cost));
-    }
     // Reset CABAC Contexts
 
     // Reset Neighbor Arrays at start of new Segment / Picture
