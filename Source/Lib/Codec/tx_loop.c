@@ -292,60 +292,74 @@ static void cfl_predict_and_txfm_rd(ModeDecisionContext* ctx, AV2_COMMON* cm, BL
     *out_rate = txfm_rate;
 }
 
-static void av2_cfl_stage_neighbor_luma(PictureControlSet* pcs, ModeDecisionContext* ctx,
+static void av2_cfl_stage_neighbor_luma(PictureControlSet* pcs, ModeDecisionContext* ctx, MACROBLOCKD* xd,
                                         ModeDecisionCandidateBuffer* cand_bf) {
     PictureBufferDesc* recon_pic = NULL;
     svt_aom_get_recon_pic(pcs, &recon_pic, ctx->hbd_md /* 0 here */);
-    const int       frame_width    = (int)recon_pic->width;
-    const int       frame_height   = (int)recon_pic->height;
-    const int       blk_org_x      = (int)ctx->blk_org_x;
-    const int       blk_org_y      = (int)ctx->blk_org_y;
-    const int       blk_width      = ctx->blk_geom->bwidth;
-    const int       blk_height     = ctx->blk_geom->bheight;
+    const int frame_width  = (int)recon_pic->width;
+    const int frame_height = (int)recon_pic->height;
+
+    // chroma_bsize is the size in units of 4x4 luma samples of the chroma
+    // block represented as a BLOCK_SIZE
+    const BLOCK_SIZE chroma_bsize = get_bsize_base(xd, xd->mi[0], PLANE_TYPE_UV);
+    const int        mi_row       = -xd->mb_to_top_edge >> MI_SUBPEL_SIZE_LOG2;
+    const int        mi_col       = -xd->mb_to_left_edge >> MI_SUBPEL_SIZE_LOG2;
+
+    // 4xN blocks will have chroma at a different starting position than luma so must copy the
+    // luma pixels from the neighbouring block(s) (where is_chroma_ref was false) in addition to the
+    // current block's luma pixels. The neighbour pixels (from the block above/left of the chroma origin
+    // block are also necessary). For >4xN shapes, this is the neighbouring block; for 4xN shapes, the
+    // chroma neighbour may be beside the luma neighbour (and need the luma pixels from that chroma neighbour).
+    const int row_offset = mi_row - xd->mi[0]->chroma_ref_info.mi_row_chroma_base;
+    const int col_offset = mi_col - xd->mi[0]->chroma_ref_info.mi_col_chroma_base;
+
+    const int       blk_org_x      = (mi_col - col_offset) << MI_SIZE_LOG2;
+    const int       blk_org_y      = (mi_row - row_offset) << MI_SIZE_LOG2;
+    const int       blk_width      = block_size_wide[chroma_bsize];
+    const int       blk_height     = block_size_high[chroma_bsize];
     const int       margin         = CFL_NBR_LUMA_MARGIN;
-    const uint32_t  scratch_stride = ctx->cfl_temp_luma_stride;
-    uint16_t* const luma_scratch   = ctx->cfl_temp_luma_recon;
+    const int       scratch_stride = (int)ctx->cfl_temp_luma_stride;
+    uint16_t* const luma_scratch   = ctx->cfl_temp_luma_recon + CFL_NBR_LUMA_MARGIN * ctx->cfl_temp_luma_stride +
+        CFL_NBR_LUMA_MARGIN;
     // All neighbor lines (-1..-margin above and left, plus the above-left corner) are read by (x,y)
     // directly from the REAL recon picture, which MD commits block-by-block in decode order
     const uint8_t* const recon_frame = recon_pic->y_buffer;
     const uint32_t       rf_stride   = (uint32_t)recon_pic->y_stride;
     assert(luma_scratch && !ctx->hbd_md && recon_frame);
 
-    const int col_begin = AVMMAX(-margin, -blk_org_x);
-    const int col_end = AVMMIN(AVMMIN(blk_width + blk_width, frame_width - blk_org_x), (int)CFL_NBR_LUMA_DIM - margin);
-    for (int col_off = col_begin; col_off < col_end; ++col_off) {
-        const uint32_t frame_x = (uint32_t)(blk_org_x + col_off);
-        const uint32_t local_x = (uint32_t)(margin + col_off);
-        for (int d = 1; d <= margin; ++d) {
-            if (blk_org_y - d < 0) {
-                continue;
-            }
-            luma_scratch[(uint32_t)(margin - d) * scratch_stride + local_x] =
-                recon_frame[(uint32_t)(blk_org_y - d) * rf_stride + frame_x];
-        }
-    }
-
-    // Left band: cols -1..-margin down the block height (+ MHCCP bottom extension).
-    const int row_end = AVMMIN(AVMMIN(blk_height + blk_height, frame_height - blk_org_y),
-                               (int)CFL_NBR_LUMA_DIM - margin);
-    for (int row_off = 0; row_off < row_end; ++row_off) {
-        const uint32_t frame_y = (uint32_t)(blk_org_y + row_off);
-        const uint32_t local_y = (uint32_t)(margin + row_off);
-        for (int d = 1; d <= margin; ++d) {
-            if (blk_org_x - d < 0) {
-                continue;
-            }
-            luma_scratch[local_y * scratch_stride + (uint32_t)(margin - d)] =
-                recon_frame[frame_y * rf_stride + (uint32_t)(blk_org_x - d)];
+    // >64 dimensions not currently supported
+    assert(blk_height <= 64);
+    assert(blk_width <= 64);
+    // MHCCP requires up to bsize top right/bottom left pixels, so copy 2 * bwidth/bheight in the neighbour pixels
+    const int row_start   = MAX(-margin, -blk_org_y);
+    const int row_end     = MIN(blk_height * 2, frame_height - blk_org_y);
+    const int col_start   = MAX(-margin, -blk_org_x);
+    const int max_col_end = MIN(blk_width * 2, frame_width - blk_org_x);
+    for (int row = row_start; row < row_end; row++) {
+        // Copy the top and left neighbour pixels. Also copy the neighbour luma pixels if the luma neighbour is
+        // not a chroma neighbour (4xn blocks, where is_chroma_ref is false). The luma pixels of the current
+        // block are copied below (all prediction currently happens only for 16bit buffers so the current pred
+        // cannot be done in place in the recon frame buffer. The recon_frame buffer is 8bit, so cannot memcpy.
+        const int col_end = row < 0                              ? max_col_end
+            : row >= blk_height                                  ? 0
+            : (row_offset && row < (row_offset << MI_SIZE_LOG2)) ? MIN(blk_width, max_col_end)
+            : (col_offset)                                       ? MIN(blk_width >> 1, max_col_end)
+                                                                 : 0;
+        for (int col = col_start; col < col_end; col++) {
+            luma_scratch[row * scratch_stride + col] =
+                (uint16_t)(recon_frame[(row + blk_org_y) * rf_stride + (col + blk_org_x)]);
         }
     }
 
     // Block's own reconstructed luma (coded before chroma) -> the window interior.
     const uint16_t* const blk_recon = cand_bf->pred_buf16[0];
-    for (int r = 0; r < blk_height; ++r) {
-        memcpy(&luma_scratch[(uint32_t)(margin + r) * scratch_stride + (uint32_t)margin],
+    const BLOCK_SIZE      luma_bsize      = get_bsize_base(xd, xd->mi[0], PLANE_TYPE_Y);
+    const int             blk_width_luma  = block_size_wide[luma_bsize];
+    const int             blk_height_luma = block_size_high[luma_bsize];
+    for (int r = 0; r < blk_height_luma; ++r) {
+        memcpy(&luma_scratch[((row_offset << MI_SIZE_LOG2) + r) * scratch_stride + (col_offset << MI_SIZE_LOG2)],
                &blk_recon[(uint32_t)r * (uint32_t)cand_bf->pred_stride16],
-               (size_t)blk_width * sizeof(uint16_t));
+               (size_t)blk_width_luma * sizeof(uint16_t));
     }
 }
 
@@ -589,13 +603,20 @@ static void av2_cfl_prediction(PictureControlSet* pcs, ModeDecisionContext* ctx,
     const int           uv_w = ctx->blk_geom->bwidth_uv;
 
     // Stage the CfL mini-recon windows and aim pd->dst at them (un-staged at the end of the search).
-    av2_cfl_stage_neighbor_luma(pcs, ctx, cand_bf);
+    av2_cfl_stage_neighbor_luma(pcs, ctx, xd, cand_bf);
     {
         PictureBufferDesc* recon_pic = NULL;
         svt_aom_get_recon_pic(pcs, &recon_pic, ctx->hbd_md /* 0 here */);
+
+        // intra pred expects xd->plane[0].dst.buf to point at the origin of the current luma block. For 4xN blocks
+        // cfl_temp_luma_recon also has the pixels of the luma neighbour (where is_chroma_ref was false) so an
+        // additional offset into cfl_temp_luma_recon is necessary as those pixels were also copied in
+        // av2_cfl_stage_neighbor_luma.
+        const int row_dst = (xd->mi_row - xd->mi[0]->chroma_ref_info.mi_row_chroma_base) << MI_SIZE_LOG2;
+        const int col_dst = (xd->mi_col - xd->mi[0]->chroma_ref_info.mi_col_chroma_base) << MI_SIZE_LOG2;
         // Luma is aimed once and stays read-only: uv_intra_comp_only starts the facade at plane 1.
-        xd->plane[0].dst.buf = ctx->cfl_temp_luma_recon + CFL_NBR_LUMA_MARGIN * ctx->cfl_temp_luma_stride +
-            CFL_NBR_LUMA_MARGIN;
+        xd->plane[0].dst.buf = ctx->cfl_temp_luma_recon + (CFL_NBR_LUMA_MARGIN + row_dst) * ctx->cfl_temp_luma_stride +
+            CFL_NBR_LUMA_MARGIN + col_dst;
         xd->plane[0].dst.stride = (int)ctx->cfl_temp_luma_stride;
         // dst.width/height = frame plane dims: drive the frame-edge sample-repeat clamps, not the window size.
         xd->plane[0].dst.width  = (int)recon_pic->width;

@@ -5338,7 +5338,7 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         ctrls->use_sq_only                 = 0;
         ctrls->enable_3way_parts           = 1;
         ctrls->enable_4way_parts           = 0;
-        ctrls->enable_4xN_blocks           = 0;
+        ctrls->enable_4xN_blocks           = 1;
         ctrls->current_depth_split_cost_th = 50;
         ctrls->current_depth_early_exit_th = 0;
         ctrls->parent_depth_split_cost_th  = 50;
@@ -5351,7 +5351,7 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         ctrls->use_sq_only                 = 0;
         ctrls->enable_3way_parts           = 0;
         ctrls->enable_4way_parts           = 0;
-        ctrls->enable_4xN_blocks           = 0;
+        ctrls->enable_4xN_blocks           = 1;
         ctrls->current_depth_split_cost_th = 50;
         ctrls->current_depth_early_exit_th = 0;
         ctrls->parent_depth_split_cost_th  = 50;
@@ -5364,7 +5364,7 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         ctrls->use_sq_only                 = 0;
         ctrls->enable_3way_parts           = 0;
         ctrls->enable_4way_parts           = 0;
-        ctrls->enable_4xN_blocks           = 0;
+        ctrls->enable_4xN_blocks           = 1;
         ctrls->current_depth_split_cost_th = 50;
         ctrls->current_depth_early_exit_th = 0;
         ctrls->parent_depth_split_cost_th  = 50;

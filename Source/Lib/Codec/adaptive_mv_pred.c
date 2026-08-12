@@ -233,7 +233,7 @@ void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_
         x->mode_costs  = ctx->md_rate_est_ctx->mode_costs;
         x->rdmult      = (int)(ctx->hbd_md ? ctx->rdmult[SVT_10_BIT_MD] : ctx->rdmult[SVT_8_BIT_MD]);
         av2_tile_init(&xd->tile, cm, 0, 0); //TODO: get from sb
-        set_offsets(cm, xd, bsize, mi_row, mi_col, bw, bh, x_mis, y_mis, pc_tree->parent, 0);
+        set_offsets(cm, xd, bsize, mi_row, mi_col, bw, bh, x_mis, y_mis, pc_tree->parent, pc_tree->index);
 
         // Initialize submi grid with zero MVs for clean state during candidate evaluation
         // This ensures warped MVs computed by assign_warpmv() start from a known state
@@ -544,7 +544,7 @@ void svt_aom_update_mi_map(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_
         assert(IMPLIES(xd->tree_type == SHARED_PART && av2_num_planes(cm) > 1,
                        mbmi->sb_type[PLANE_TYPE_Y] == mbmi->sb_type[PLANE_TYPE_UV]));
         assert(av2_bsize <= cm->sb_size || (av2_bsize > BLOCK_LARGEST && av2_bsize < BLOCK_SIZES_ALL));
-        set_offsets(cm, xd, av2_bsize, mi_row, mi_col, bw, bh, x_mis, y_mis, pc_tree->parent, 0);
+        set_offsets(cm, xd, av2_bsize, mi_row, mi_col, bw, bh, x_mis, y_mis, pc_tree->parent, pc_tree->index);
         // copying all AV2 mi ptrs to top-left of block (equivalent of svt_copy_mi_map_grid) is done inside set_offsets()
 
         const MV_REFERENCE_FRAME rf[2]    = {mbmi->ref_frame[0], mbmi->ref_frame[1]};
