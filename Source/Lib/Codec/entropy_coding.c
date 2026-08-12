@@ -1066,21 +1066,18 @@ static void write_warpmv_with_mvd_flag(FRAME_CONTEXT* ec_ctx, const MB_MODE_INFO
     avm_write_symbol(w, mbmi->warpmv_with_mvd_flag, ec_ctx->warpmv_with_mvd_flag_cdf, 2);
 }
 
-// // Write scale mode flag for joint mvd coding mode
-// static AVM_INLINE void write_jmvd_scale_mode(MACROBLOCKD *xd, avm_writer *w,
-//                                              const MB_MODE_INFO *const mbmi) {
-//   if (!is_joint_mvd_coding_mode(mbmi->mode)) return;
-//   const int is_joint_amvd_mode =
-//       is_joint_amvd_coding_mode(mbmi->mode, mbmi->use_amvd);
-//   avm_cdf_prob *jmvd_scale_mode_cdf =
-//       is_joint_amvd_mode ? xd->tile_ctx->jmvd_amvd_scale_mode_cdf
-//                          : xd->tile_ctx->jmvd_scale_mode_cdf;
-//   const int jmvd_scale_cnt = is_joint_amvd_mode ? JOINT_AMVD_SCALE_FACTOR_CNT
-//                                                 : JOINT_NEWMV_SCALE_FACTOR_CNT;
+// Write scale mode flag for joint mvd coding mode
+static AVM_INLINE void write_jmvd_scale_mode(MACROBLOCKD* xd, avm_writer* w, const MB_MODE_INFO* const mbmi) {
+    if (!is_joint_mvd_coding_mode(mbmi->mode)) {
+        return;
+    }
+    const int     is_joint_amvd_mode  = is_joint_amvd_coding_mode(mbmi->mode, mbmi->use_amvd);
+    avm_cdf_prob* jmvd_scale_mode_cdf = is_joint_amvd_mode ? xd->tile_ctx->jmvd_amvd_scale_mode_cdf
+                                                           : xd->tile_ctx->jmvd_scale_mode_cdf;
+    const int     jmvd_scale_cnt      = is_joint_amvd_mode ? JOINT_AMVD_SCALE_FACTOR_CNT : JOINT_NEWMV_SCALE_FACTOR_CNT;
 
-//   avm_write_symbol(w, mbmi->jmvd_scale_mode, jmvd_scale_mode_cdf,
-//                    jmvd_scale_cnt);
-// }
+    avm_write_symbol(w, mbmi->jmvd_scale_mode, jmvd_scale_mode_cdf, jmvd_scale_cnt);
+}
 
 // Write the index for the weighting factor of compound weighted prediction
 static AVM_INLINE void write_cwp_idx(MACROBLOCKD* xd, avm_writer* w, const AV2_COMMON* const cm,
@@ -2772,7 +2769,7 @@ static AVM_INLINE void pack_inter_mode_mvs(AV2_COMMON* const cm, MACROBLOCK* x, 
 
         mode_ctx = mode_context_analyzer(mbmi_ext_frame->mode_context, mbmi->ref_frame);
 
-        const int jmvd_base_ref_list = 0; //CHKN TEMP  get_joint_mvd_base_ref_list(cm, mbmi);
+        const int jmvd_base_ref_list = get_joint_mvd_base_ref_list(cm, mbmi);
         // If segment skip is not enabled code the mode.
         if (!segfeature_active(seg, segment_id, SEG_LVL_SKIP)) {
             if (is_inter_compound_mode(mode)) {
@@ -2837,7 +2834,7 @@ static AVM_INLINE void pack_inter_mode_mvs(AV2_COMMON* const cm, MACROBLOCK* x, 
                 assert(mbmi->warpmv_with_mvd_flag == 0);
             }
 
-            //  write_jmvd_scale_mode(xd, w, mbmi);
+            write_jmvd_scale_mode(xd, w, mbmi);
 
             int max_drl_bits = cm->features.max_drl_bits;
             if (have_drl_index(mode)) {
