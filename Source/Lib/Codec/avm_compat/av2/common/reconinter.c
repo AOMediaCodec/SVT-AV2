@@ -3985,10 +3985,10 @@ int is_intraBC_bv_precision_active(const AV2_COMMON *const cm,
 //                 .precision[av2_intraBc_precision_sets.num_precisions - 1];
 // }
 //
-// // set the mv precision for amvd applied mode
-// void set_amvd_mv_precision(MB_MODE_INFO *mbmi, MvSubpelPrecision precision) {
-//   mbmi->pb_mv_precision = precision;
-// }
+// set the mv precision for amvd applied mode
+void set_amvd_mv_precision(MB_MODE_INFO *mbmi, MvSubpelPrecision precision) {
+  mbmi->pb_mv_precision = precision;
+}
 int av2_get_pb_mv_precision_index(const MB_MODE_INFO *mbmi) {
   const PRECISION_SET *precision_def =
       &av2_mv_precision_sets[mbmi->mb_precision_set];

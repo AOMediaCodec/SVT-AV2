@@ -15,7 +15,7 @@
 
 #include "av2/common/mv2.h"
 #include "av2/encoder/block.h"
-//#include "av2/common/reconinter.h"
+#include "av2/common/reconinter.h"
 
 #include "avm_dsp/variance.h"
 
@@ -471,14 +471,14 @@ typedef struct {
 //    const FULLPEL_MOTION_SEARCH_PARAMS *ms_params, MB_MODE_INFO *mbmi,
 //    const FULLPEL_MV *const smv, int_mv *mv_refined, BLOCK_SIZE bsize);
 //
-//// motion search for joint MVD coding
-//int joint_mvd_search(const AV2_COMMON *const cm, MACROBLOCKD *xd,
-//                     SUBPEL_MOTION_SEARCH_PARAMS *ms_params, MV ref_mv,
-//                     MV *start_mv, MV *bestmv, int *distortion,
-//                     unsigned int *sse1, int ref_idx, MV *other_mv,
-//                     MV *best_other_mv, uint16_t *second_pred,
-//                     InterPredParams *inter_pred_params,
-//                     int_mv *last_mv_search_list);
+// motion search for joint MVD coding
+int joint_mvd_search(const AV2_COMMON *const cm, MACROBLOCKD *xd,
+                     SUBPEL_MOTION_SEARCH_PARAMS *ms_params, MV ref_mv,
+                     MV *start_mv, MV *bestmv, int *distortion,
+                     unsigned int *sse1, int ref_idx, MV *other_mv,
+                     MV *best_other_mv, uint16_t *second_pred,
+                     InterPredParams *inter_pred_params,
+                     int_mv *last_mv_search_list);
 //
 //// motion search for 2/4/8 pel precision for joint MVD coding
 //int low_precision_joint_mvd_search(const AV2_COMMON *const cm, MACROBLOCKD *xd,

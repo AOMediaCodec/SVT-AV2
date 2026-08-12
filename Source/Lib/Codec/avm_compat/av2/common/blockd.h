@@ -232,37 +232,37 @@ static INLINE int is_joint_amvd_coding_mode(PREDICTION_MODE mode,
   return (mode == JOINT_NEWMV || mode == JOINT_NEWMV_OPTFLOW) && use_amvd;
 }
 
-// // Scale the MVD for joint MVD coding mode based on the jmvd_scale_mode.
-// // The supported scale modes for JOINT_NEWMV mode is 0, 1, 2, 3, and 4.
-// // The supported scale modes for JOINT_AMVDNEWMV mode is 0, 1, and 2.
-// static INLINE void scale_other_mvd(MV *other_mvd, int jmvd_scaled_mode,
-//                                    PREDICTION_MODE mode, int use_amvd) {
-//   // This scaling factor is only applied to joint mvd coding mode
-//   if (!is_joint_mvd_coding_mode(mode)) return;
-//   if (is_joint_amvd_coding_mode(mode, use_amvd)) {
-//     if (jmvd_scaled_mode == 1) {
-//       other_mvd->row = other_mvd->row * 2;
-//       other_mvd->col = other_mvd->col * 2;
-//     } else if (jmvd_scaled_mode == 2) {
-//       other_mvd->row = other_mvd->row / 2;
-//       other_mvd->col = other_mvd->col / 2;
-//     }
-//     assert(jmvd_scaled_mode < JOINT_AMVD_SCALE_FACTOR_CNT);
-//     return;
-//   }
-//   if (is_joint_mvd_coding_mode(mode)) {
-//     if (jmvd_scaled_mode == 1) {
-//       other_mvd->row = other_mvd->row * 2;
-//     } else if (jmvd_scaled_mode == 2) {
-//       other_mvd->col = other_mvd->col * 2;
-//     } else if (jmvd_scaled_mode == 3) {
-//       other_mvd->row = other_mvd->row / 2;
-//     } else if (jmvd_scaled_mode == 4) {
-//       other_mvd->col = other_mvd->col / 2;
-//     }
-//     assert(jmvd_scaled_mode < JOINT_NEWMV_SCALE_FACTOR_CNT);
-//   }
-// }
+// Scale the MVD for joint MVD coding mode based on the jmvd_scale_mode.
+// The supported scale modes for JOINT_NEWMV mode is 0, 1, 2, 3, and 4.
+// The supported scale modes for JOINT_AMVDNEWMV mode is 0, 1, and 2.
+static INLINE void scale_other_mvd(MV *other_mvd, int jmvd_scaled_mode,
+                                   PREDICTION_MODE mode, int use_amvd) {
+  // This scaling factor is only applied to joint mvd coding mode
+  if (!is_joint_mvd_coding_mode(mode)) return;
+  if (is_joint_amvd_coding_mode(mode, use_amvd)) {
+    if (jmvd_scaled_mode == 1) {
+      other_mvd->row = other_mvd->row * 2;
+      other_mvd->col = other_mvd->col * 2;
+    } else if (jmvd_scaled_mode == 2) {
+      other_mvd->row = other_mvd->row / 2;
+      other_mvd->col = other_mvd->col / 2;
+    }
+    assert(jmvd_scaled_mode < JOINT_AMVD_SCALE_FACTOR_CNT);
+    return;
+  }
+  if (is_joint_mvd_coding_mode(mode)) {
+    if (jmvd_scaled_mode == 1) {
+      other_mvd->row = other_mvd->row * 2;
+    } else if (jmvd_scaled_mode == 2) {
+      other_mvd->col = other_mvd->col * 2;
+    } else if (jmvd_scaled_mode == 3) {
+      other_mvd->row = other_mvd->row / 2;
+    } else if (jmvd_scaled_mode == 4) {
+      other_mvd->col = other_mvd->col / 2;
+    }
+    assert(jmvd_scaled_mode < JOINT_NEWMV_SCALE_FACTOR_CNT);
+  }
+}
 
 static INLINE int have_newmv_in_inter_mode(PREDICTION_MODE mode) {
   return (mode == NEWMV || mode == NEW_NEWMV || mode == NEAR_NEWMV ||
@@ -3333,10 +3333,10 @@ void av2_mark_block_as_not_coded(MACROBLOCKD *xd, int mi_row, int mi_col,
 // void av2_mark_block_as_pseudo_coded(MACROBLOCKD *xd, int mi_row, int mi_col,
 //                                     BLOCK_SIZE bsize, BLOCK_SIZE sb_size);
 // #define MAX_INTERINTRA_SB_SQUARE 64 * 64
-// static INLINE int is_interintra_mode(const MB_MODE_INFO *mbmi) {
-//   return (mbmi->motion_mode >= WARP_CAUSAL && mbmi->warp_inter_intra) ||
-//          (mbmi->motion_mode == INTERINTRA);
-// }
+static INLINE int is_interintra_mode(const MB_MODE_INFO *mbmi) {
+  return (mbmi->motion_mode >= WARP_CAUSAL && mbmi->warp_inter_intra) ||
+         (mbmi->motion_mode == INTERINTRA);
+}
 
 static INLINE int is_tip_allowed_bsize(const MB_MODE_INFO *mbmi) {
   const BLOCK_SIZE bsize = mbmi->sb_type[0];

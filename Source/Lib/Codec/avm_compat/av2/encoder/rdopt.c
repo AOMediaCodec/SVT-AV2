@@ -1616,17 +1616,20 @@ static INLINE int get_warp_ref_idx_cost(const MB_MODE_INFO *mbmi,
   return cost;
 }
 
-#define NUMBER_OF_ITER_PER_COMP 4
+#endif
+
 // Get the other non-signaled MVD for joint MVD mode
-static int get_othermv_for_jointmv_mode(
-    const AV2_COMP *const cpi, BLOCK_SIZE bsize, MACROBLOCK *x,
+int get_othermv_for_jointmv_mode(
+    /*const AV2_COMP *const cpi,*/ const AV2_COMMON *cm,
+    const MvCosts *mv_costs, const FullMvLimits *mv_limits,
+    BLOCK_SIZE bsize, MACROBLOCK *x,
     MB_MODE_INFO *mbmi, MV this_mv, MV *other_mv, MvSubpelPrecision precision,
-    int is_adaptive_mvd, int jmvd_base_ref_list) {
-  const AV2_COMMON *cm = &cpi->common;
+    int is_adaptive_mvd, int jmvd_base_ref_list, const int_mv ref_mvs[2]) {
+  //const AV2_COMMON *cm = &cpi->common;
   const int same_side = is_ref_frame_same_side(cm, mbmi);
   assert(jmvd_base_ref_list == get_joint_mvd_base_ref_list(cm, mbmi));
   assert(is_joint_mvd_coding_mode(mbmi->mode));
-  const int_mv ref_mvs[2] = { av2_get_ref_mv(x, 0), av2_get_ref_mv(x, 1) };
+  //const int_mv ref_mvs[2] = { av2_get_ref_mv(x, 0), av2_get_ref_mv(x, 1) };
 
   int first_ref_dist =
       cm->ref_frame_relative_dist[mbmi->ref_frame[jmvd_base_ref_list]];
@@ -1652,12 +1655,17 @@ static int get_othermv_for_jointmv_mode(
       (int)(ref_mvs[1 - jmvd_base_ref_list].as_mv.col + other_mvd.col);
 
   SUBPEL_MOTION_SEARCH_PARAMS ms_params;
-  av2_make_default_subpel_ms_params(&ms_params, cpi, x, bsize,
+  av2_make_default_subpel_ms_params(&ms_params, cm, mv_costs, mv_limits, x,
+                                    bsize,
                                     &ref_mvs[1 - jmvd_base_ref_list].as_mv,
                                     mbmi->pb_mv_precision, 0, NULL);
   const SubpelMvLimits *other_mv_limits = &ms_params.mv_limits;
   return av2_is_subpelmv_in_range(other_mv_limits, *other_mv);
 }
+
+#if 0
+
+#define NUMBER_OF_ITER_PER_COMP 4
 // Cost of signaling sign of last non-zero MVD component
 static int get_last_sign_cost(MACROBLOCK *x, int is_adaptive_mvd, MV mv_diff[2],
                               int start_signaled_mv_ref_idx,
