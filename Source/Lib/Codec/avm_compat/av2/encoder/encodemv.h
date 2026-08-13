@@ -26,6 +26,11 @@ void svt_av2_build_vq_amvd_nmv_cost_table(MvCosts* mv_costs, const nmv_context* 
 void svt_av2_build_vq_nmv_cost_table(MvCosts* mv_costs, const nmv_context* ctx, MvSubpelPrecision precision,
                                      IntraBCMvCosts* dv_costs, int is_ibc);
 
+int_mv av2_get_ref_mv(const MACROBLOCK* x, int ref_idx);
+int_mv av2_get_ref_mv_from_stack(int ref_idx, const MV_REFERENCE_FRAME* ref_frame, int ref_mv_idx,
+                                 /*const MB_MODE_INFO_EXT *mbmi_ext*/ const MACROBLOCKD* xd,
+                                 const MB_MODE_INFO* mbmi);
+
 static INLINE MV_JOINT_TYPE av2_get_mv_joint(const MV* mv) {
     // row:  Z  col:  Z  | MV_JOINT_ZERO   (0)
     // row:  Z  col: NZ  | MV_JOINT_HNZVZ  (1)
@@ -54,28 +59,32 @@ static INLINE int get_map_shell_class(const int shell_class) {
     return shell_class >= MAX_NUM_SHELL_CLASS - 2 ? MAX_NUM_SHELL_CLASS - 2 : shell_class;
 }
 
-static INLINE int av2_check_newmv_joint_nonzero(const struct AV2Common*               cm /*const AV2_COMMON *cm*/,
-                                                MACROBLOCK* const                     x,
-                                                /*av2_get_ref_mv(x, 0)*/ const int_mv ref_mv_0,
-                                                /*av2_get_ref_mv(x, 1)*/ const int_mv ref_mv_1) {
+static INLINE int av2_check_newmv_joint_nonzero(const struct AV2Common* cm /*const AV2_COMMON *cm*/,
+                                                MACROBLOCK* const       x) {
     (void)cm;
     MACROBLOCKD*          xd        = &x->e_mbd;
     MB_MODE_INFO*         mbmi      = xd->mi[0];
     const PREDICTION_MODE this_mode = mbmi->mode;
 
     if (this_mode == NEW_NEWMV || this_mode == NEW_NEWMV_OPTFLOW) {
+        const int_mv ref_mv_0 = av2_get_ref_mv(x, 0);
+        const int_mv ref_mv_1 = av2_get_ref_mv(x, 1);
         if (mbmi->mv[0].as_int == ref_mv_0.as_int || mbmi->mv[1].as_int == ref_mv_1.as_int) {
             return 0;
         }
     } else if (this_mode == NEAR_NEWMV || this_mode == NEAR_NEWMV_OPTFLOW) {
+        const int_mv ref_mv_1 = av2_get_ref_mv(x, 1);
+
         if (mbmi->mv[1].as_int == ref_mv_1.as_int) {
             return 0;
         }
     } else if (this_mode == NEW_NEARMV || this_mode == NEW_NEARMV_OPTFLOW || is_joint_mvd_coding_mode(this_mode)) {
+        const int_mv ref_mv_0 = av2_get_ref_mv(x, 0);
         if (mbmi->mv[0].as_int == ref_mv_0.as_int) {
             return 0;
         }
     } else if (this_mode == NEWMV || this_mode == WARP_NEWMV) {
+        const int_mv ref_mv_0 = av2_get_ref_mv(x, 0);
         if (mbmi->mv[0].as_int == ref_mv_0.as_int) {
             return 0;
         }
