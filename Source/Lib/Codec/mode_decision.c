@@ -1917,6 +1917,7 @@ static void av2_inject_global_candidates(PictureControlSet* pcs, ModeDecisionCon
     uint32_t                cand_idx   = *cand_total_cnt;
     ModeDecisionCandidate*  cand_array = ctx->fast_cand_array;
     const AV2_COMMON* const cm         = pcs->ppcs->av2_cm;
+    MACROBLOCKD* const      xd         = &ctx->av2x->e_mbd;
 
     for (uint32_t ref_it = 0; ref_it < ctx->tot_ref_frame_types; ++ref_it) {
         MvReferenceFrame ref_pair = ctx->ref_frame_type_arr[ref_it];
@@ -1933,7 +1934,7 @@ static void av2_inject_global_candidates(PictureControlSet* pcs, ModeDecisionCon
             }
 
             const uint8_t to_inject_ref_type2 = svt2_get_ref_frame_type(list_idx, ref_idx);
-            const int_mv  gmv                 = ctx->global_mvs[to_inject_ref_type2];
+            const int_mv  gmv                 = xd->global_mvs[to_inject_ref_type2];
 
             Mv to_inj_mv;
             to_inj_mv.x = gmv.as_mv.col;
@@ -1993,8 +1994,8 @@ static void av2_inject_global_candidates(PictureControlSet* pcs, ModeDecisionCon
             const MV_REFERENCE_FRAME to_inject_ref0 = svt2_get_ref_frame_type(list_idx_0, ref_idx_0);
             const MV_REFERENCE_FRAME to_inject_ref1 = svt2_get_ref_frame_type(list_idx_1, ref_idx_1);
 
-            const int_mv gmv0 = ctx->global_mvs[to_inject_ref0];
-            const int_mv gmv1 = ctx->global_mvs[to_inject_ref1];
+            const int_mv gmv0 = xd->global_mvs[to_inject_ref0];
+            const int_mv gmv1 = xd->global_mvs[to_inject_ref1];
 
             Mv to_inj_mv0, to_inj_mv1;
             to_inj_mv0.x = gmv0.as_mv.col;
@@ -3627,7 +3628,7 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
             const MV_REFERENCE_FRAME rf[2]          = {mbmi->ref_frame[0], mbmi->ref_frame[1]};
             const int8_t             ref_frame_type = av2_ref_frame_type(rf);
             mbmi_ext_frame->mode_context            = mbmi->skip_mode ? 0 : ctx->mode_context[ref_frame_type];
-            memcpy(mbmi_ext_frame->global_mvs, ctx->global_mvs, sizeof(mbmi_ext_frame->global_mvs));
+            memcpy(mbmi_ext_frame->global_mvs, xd->global_mvs, sizeof(mbmi_ext_frame->global_mvs));
 
             if (has_second_drl(mbmi)) {
                 memcpy(

@@ -2195,6 +2195,12 @@ typedef struct macroblockd {
   uint8_t ref_mv_count[MODE_CTX_REF_FRAMES];
 
   /*!
+   * Global motion vector for each reference frame. AVM keeps this on
+   * MB_MODE_INFO_EXT, which SVT does not port.
+   */
+  int_mv global_mvs[INTER_REFS_PER_FRAME];
+
+  /*!
    * weight[i][j] is the weight for ref_mv_stack[i][j] and used to compute the
    * DRL (dynamic reference list) mode contexts.
    */
