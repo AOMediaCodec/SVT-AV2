@@ -15,6 +15,7 @@
 #include "../common/cost.h"
 #include "../common/entropymv.h"
 #include "encodemv.h"
+#include "../common/reconinter.h"
 #include "../../avm_dsp/binary_codes_writer.h"
 
 // static void update_truncated_unary(nmv_context *mvctx,
@@ -541,4 +542,43 @@ void svt_av2_build_vq_nmv_cost_table(MvCosts* mv_costs, const nmv_context* ctx, 
             }
         }
     }
+}
+
+int_mv av2_get_ref_mv_from_stack(int ref_idx, const MV_REFERENCE_FRAME* ref_frame, int ref_mv_idx,
+                                 /*const MB_MODE_INFO_EXT *mbmi_ext*/ const MACROBLOCKD* xd,
+                                 const MB_MODE_INFO* mbmi) {
+    const int8_t        ref_frame_type    = av2_ref_frame_type(ref_frame);
+    const CANDIDATE_MV* curr_ref_mv_stack = has_second_drl(mbmi) ? xd->ref_mv_stack[ref_frame[ref_idx]]
+                                                                 : xd->ref_mv_stack[ref_frame_type];
+
+    if (is_inter_ref_frame(ref_frame[1])) {
+        assert(ref_idx == 0 || ref_idx == 1);
+        return ref_idx && !has_second_drl(mbmi) ? curr_ref_mv_stack[ref_mv_idx].comp_mv
+                                                : curr_ref_mv_stack[ref_mv_idx].this_mv;
+    }
+
+    assert(ref_idx == 0);
+    if (ref_mv_idx < xd->ref_mv_count[ref_frame_type]) {
+        return curr_ref_mv_stack[ref_mv_idx].this_mv;
+    } else if (is_tip_ref_frame(ref_frame_type)) {
+        int_mv zero_mv;
+        zero_mv.as_int = 0;
+        return zero_mv;
+    } else {
+        // return mbmi_ext->global_mvs[ref_frame_type];
+        assert(0);
+        int_mv zero_mv;
+        zero_mv.as_int = 0;
+        return zero_mv;
+    }
+}
+
+int_mv av2_get_ref_mv(const MACROBLOCK* x, int ref_idx) {
+    const MACROBLOCKD*  xd   = &x->e_mbd;
+    const MB_MODE_INFO* mbmi = xd->mi[0];
+    if (have_nearmv_newmv_in_inter_mode(mbmi->mode)) {
+        assert(has_second_ref(mbmi));
+    }
+    const int ref_mv_idx = get_ref_mv_idx(mbmi, ref_idx);
+    return av2_get_ref_mv_from_stack(ref_idx, mbmi->ref_frame, ref_mv_idx, /*x->mbmi_ext*/ xd, mbmi);
 }

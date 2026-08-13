@@ -1918,7 +1918,7 @@ static void av2_inject_jmvd_candidates(PictureControlSet* pcs, ModeDecisionConte
                 if (accept) {
                     cand->mbmi.mv[jmvd_base_ref_list]           = cur_mv[jmvd_base_ref_list];
                     cand->mbmi.mv[1 - jmvd_base_ref_list].as_mv = other_mv;
-                    accept = av2_check_newmv_joint_nonzero(cm, x, ref_mvs[0], ref_mvs[1]);
+                    accept = av2_check_newmv_joint_nonzero(cm, x);
                 }
                 xd->mi[0] = mi0org;
 
