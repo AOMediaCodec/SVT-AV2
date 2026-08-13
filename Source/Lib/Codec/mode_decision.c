@@ -1753,11 +1753,7 @@ static bool svt2_setup_subpel_ms_params(PictureControlSet* pcs, ModeDecisionCont
 }
 
 static void av2_inject_jmvd_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t* cand_total_cnt) {
-    AV2_COMMON* const cm = pcs->ppcs->av2_cm;
-    if (!ctx->jmvd_ctrls.enabled || !cm->seq_params.enable_joint_mvd) {
-        return;
-    }
-
+    AV2_COMMON* const      cm         = pcs->ppcs->av2_cm;
     MACROBLOCK* const      x          = ctx->av2x;
     MACROBLOCKD* const     xd         = &x->e_mbd;
     MB_MODE_INFO* const    mi0org     = xd->mi[0];
@@ -3468,7 +3464,9 @@ SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContex
             av2_inject_global_candidates(pcs, ctx, &cand_total_cnt, 1);
         }
         av2_inject_new_candidates(pcs, ctx, &cand_total_cnt, 1);
-        av2_inject_jmvd_candidates(pcs, ctx, &cand_total_cnt);
+        if (ctx->jmvd_ctrls.enabled && pcs->ppcs->av2_cm->seq_params.enable_joint_mvd) {
+            av2_inject_jmvd_candidates(pcs, ctx, &cand_total_cnt);
+        }
         av2_inject_new_near_candidates(pcs, ctx, &cand_total_cnt);
         if (ctx->wm_ctrls.enabled && is_warpmv_allowed_bsize(pc_tree->bsize)) {
             av2_inject_warp_candidates(pcs, ctx, &cand_total_cnt);
