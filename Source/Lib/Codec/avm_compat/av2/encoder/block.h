@@ -655,6 +655,55 @@ typedef struct ModeCosts {
     /**@}*/
 } ModeCosts;
 
+/*! \brief Holds mv costs for encoding and motion search.
+ */
+typedef struct {
+    /*****************************************************************************
+     * \name Rate to Distortion Multipliers
+     ****************************************************************************/
+    /**@{*/
+    //! A multiplier that converts mv cost to l2 error.
+    int errorperbit;
+    //! A multiplier that converts mv cost to l1 error.
+    int sadperbit;
+    /**@}*/
+    /*****************************************************************************
+     * \name Encoding Costs
+     * Here are the entropy costs needed to encode a given mv.
+     ****************************************************************************/
+    /**@{*/
+    /*! costs to code mvd shell index. */
+    int nmv_joint_shell_cost[NUM_MV_PRECISIONS][(2 * MV_MAX) + 1];
+
+    /*! costs to code col_mv_greater_flags. */
+    int col_mv_greater_flags_costs[NUM_MV_PRECISIONS][MAX_COL_TRUNCATED_UNARY_VAL + 1][MAX_COL_TRUNCATED_UNARY_VAL + 1];
+
+    /*! costs to code col_mv_index. */
+    int col_mv_index_cost[NUM_MV_PRECISIONS][NUM_CTX_COL_MV_INDEX][2];
+    /*! costs to code amvd mvd magnitude. */
+    int amvd_index_mag_cost[MAX_AMVD_INDEX + 1][MAX_AMVD_INDEX + 1];
+    /*! costs to code amvd mvd sign. */
+    int amvd_index_sign_cost[2][2];
+
+    /*! Costs for coding the sign components. */
+    int nmv_sign_cost[2][2];
+
+    /*! Costs for coding the shell cost of dv cost. */
+    int* dv_joint_shell_cost[NUM_MV_PRECISIONS];
+
+    /*! Costs for coding the col mv greater flags  of dv cost. */
+    int dv_col_mv_greater_flags_costs[NUM_MV_PRECISIONS][MAX_COL_TRUNCATED_UNARY_VAL + 1]
+                                     [MAX_COL_TRUNCATED_UNARY_VAL + 1];
+
+    /*! Costs for coding the col mv index  of dv cost. */
+    int dv_col_mv_index_cost[NUM_MV_PRECISIONS][NUM_CTX_COL_MV_INDEX][2];
+
+    /*! Costs for coding the sign of each component. */
+    int dv_sign_cost[NUM_MV_PRECISIONS][2][2];
+
+    /**@}*/
+} MvCosts;
+
 typedef struct macroblock {
     /*****************************************************************************
    * \name Source, Buffers and Decoder
@@ -776,7 +825,7 @@ typedef struct macroblock {
 
     //! The rate needed to encode a new motion vector to the bitstream and some
     //! multipliers for motion search.
-    //MvCosts mv_costs;
+    MvCosts* mv_costs; //MvCosts mv_costs;
 
     //! The rate needed to encode a new block vector to the bitstream and some
     //! multipliers for motion search.
@@ -952,7 +1001,7 @@ typedef struct macroblock {
    * These define limits to motion vector components to prevent them from
    * extending outside the UMV borders
    */
-    // FullMvLimits mv_limits;
+    FullMvLimits mv_limits;
     /**@}*/
 
     /*****************************************************************************
@@ -1097,55 +1146,6 @@ enum {
 } UENUM1BYTE(MV_COST_TYPE);
 
 /*!\endcond */
-
-/*! \brief Holds mv costs for encoding and motion search.
- */
-typedef struct {
-    /*****************************************************************************
-     * \name Rate to Distortion Multipliers
-     ****************************************************************************/
-    /**@{*/
-    //! A multiplier that converts mv cost to l2 error.
-    int errorperbit;
-    //! A multiplier that converts mv cost to l1 error.
-    int sadperbit;
-    /**@}*/
-    /*****************************************************************************
-     * \name Encoding Costs
-     * Here are the entropy costs needed to encode a given mv.
-     ****************************************************************************/
-    /**@{*/
-    /*! costs to code mvd shell index. */
-    int nmv_joint_shell_cost[NUM_MV_PRECISIONS][(2 * MV_MAX) + 1];
-
-    /*! costs to code col_mv_greater_flags. */
-    int col_mv_greater_flags_costs[NUM_MV_PRECISIONS][MAX_COL_TRUNCATED_UNARY_VAL + 1][MAX_COL_TRUNCATED_UNARY_VAL + 1];
-
-    /*! costs to code col_mv_index. */
-    int col_mv_index_cost[NUM_MV_PRECISIONS][NUM_CTX_COL_MV_INDEX][2];
-    /*! costs to code amvd mvd magnitude. */
-    int amvd_index_mag_cost[MAX_AMVD_INDEX + 1][MAX_AMVD_INDEX + 1];
-    /*! costs to code amvd mvd sign. */
-    int amvd_index_sign_cost[2][2];
-
-    /*! Costs for coding the sign components. */
-    int nmv_sign_cost[2][2];
-
-    /*! Costs for coding the shell cost of dv cost. */
-    int* dv_joint_shell_cost[NUM_MV_PRECISIONS];
-
-    /*! Costs for coding the col mv greater flags  of dv cost. */
-    int dv_col_mv_greater_flags_costs[NUM_MV_PRECISIONS][MAX_COL_TRUNCATED_UNARY_VAL + 1]
-                                     [MAX_COL_TRUNCATED_UNARY_VAL + 1];
-
-    /*! Costs for coding the col mv index  of dv cost. */
-    int dv_col_mv_index_cost[NUM_MV_PRECISIONS][NUM_CTX_COL_MV_INDEX][2];
-
-    /*! Costs for coding the sign of each component. */
-    int dv_sign_cost[NUM_MV_PRECISIONS][2][2];
-
-    /**@}*/
-} MvCosts;
 
 /*! \brief Holds mv costs for intrabc.
  */

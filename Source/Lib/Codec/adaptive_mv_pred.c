@@ -231,7 +231,12 @@ void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_
         // cost tables used for RDOQ/coeff rate est. and IFS (possibly other places as well)
         x->coeff_costs = ctx->md_rate_est_ctx->coeff_costs;
         x->mode_costs  = ctx->md_rate_est_ctx->mode_costs;
+        x->mv_costs          = &ctx->md_rate_est_ctx->mv_costs;
         x->rdmult      = (int)(ctx->hbd_md ? ctx->rdmult[SVT_10_BIT_MD] : ctx->rdmult[SVT_8_BIT_MD]);
+        x->mv_limits.row_min = -(((mi_row + bh) * MI_SIZE) + AOM_INTERP_EXTEND);
+        x->mv_limits.col_min = -(((mi_col + bw) * MI_SIZE) + AOM_INTERP_EXTEND);
+        x->mv_limits.row_max = (cm->mi_params.mi_rows - mi_row) * MI_SIZE + AOM_INTERP_EXTEND;
+        x->mv_limits.col_max = (cm->mi_params.mi_cols - mi_col) * MI_SIZE + AOM_INTERP_EXTEND;
         av2_tile_init(&xd->tile, cm, 0, 0); //TODO: get from sb
         set_offsets(cm, xd, bsize, mi_row, mi_col, bw, bh, x_mis, y_mis, pc_tree->parent, pc_tree->index);
 

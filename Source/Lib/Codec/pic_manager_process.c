@@ -735,7 +735,7 @@ void* svt_aom_picture_manager_kernel(void* input_ptr) {
                     // Update the RefFrameMapPair entries under av2cm which are used for the primary ref frame derivation
                     RefFrameMapPair* cur_ref = &ref_frame_map_pairs[get_ref_frame_map_idx(av2_cm, ref)];
                     cur_ref->base_qindex = ref_obj->base_q_idx;
-                    cur_ref->disp_order  = (int)ref_obj->ref_poc;
+                    cur_ref->disp_order      = (int)ref_obj->ref_poc;
                     cur_ref->frame_type  = ref_obj->frame_type;
                     cur_ref->height      = ref_obj->mi_rows << MI_SIZE_LOG2;
                     cur_ref->width       = ref_obj->mi_cols << MI_SIZE_LOG2;

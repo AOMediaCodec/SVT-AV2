@@ -28,8 +28,7 @@ void svt_av2_build_vq_nmv_cost_table(MvCosts* mv_costs, const nmv_context* ctx, 
 
 int_mv av2_get_ref_mv(const MACROBLOCK* x, int ref_idx);
 int_mv av2_get_ref_mv_from_stack(int ref_idx, const MV_REFERENCE_FRAME* ref_frame, int ref_mv_idx,
-                                 /*const MB_MODE_INFO_EXT *mbmi_ext*/ const MACROBLOCKD* xd,
-                                 const MB_MODE_INFO* mbmi);
+                                 /*const MB_MODE_INFO_EXT *mbmi_ext*/ const MACROBLOCKD* xd, const MB_MODE_INFO* mbmi);
 
 static INLINE MV_JOINT_TYPE av2_get_mv_joint(const MV* mv) {
     // row:  Z  col:  Z  | MV_JOINT_ZERO   (0)

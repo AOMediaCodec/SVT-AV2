@@ -42,8 +42,7 @@ void set_cwp_search_mask(const AV2_COMMON *const cm, MACROBLOCK *const x,
 
 // Get the other non-signaled MVD for joint MVD mode
 int get_othermv_for_jointmv_mode(/*const AV2_COMP *const cpi,*/
-                                 const AV2_COMMON *cm, const MvCosts *mv_costs,
-                                 const FullMvLimits *mv_limits, BLOCK_SIZE bsize,
+                                 const AV2_COMMON *cm, BLOCK_SIZE bsize,
                                  MACROBLOCK *x, MB_MODE_INFO *mbmi, MV this_mv,
                                  MV *other_mv, MvSubpelPrecision precision,
                                  int is_adaptive_mvd, int jmvd_base_ref_list);

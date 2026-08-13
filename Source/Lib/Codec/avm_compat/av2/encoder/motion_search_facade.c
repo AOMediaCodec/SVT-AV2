@@ -54,8 +54,6 @@ typedef struct {
 //
 void av2_single_motion_search(/*const AV2_COMP *const cpi,*/
                               const AV2_COMMON *const cm,
-                              const MvCosts *mv_costs,
-                              const FullMvLimits *mv_limits,
                               const search_site_config *search_sites,
                               MACROBLOCK *x,
                               BLOCK_SIZE bsize, int ref_idx, int *rate_mv,
@@ -89,7 +87,8 @@ void av2_single_motion_search(/*const AV2_COMP *const cpi,*/
   //    av2_get_scaled_ref_frame(cpi, ref);
   //const int mi_row = xd->mi_row;
   //const int mi_col = xd->mi_col;
-  //const MvCosts *mv_costs = &x->mv_costs;
+  const MvCosts *mv_costs = x->mv_costs; //= &x->mv_costs;
+  const FullMvLimits *mv_limits = &x->mv_limits;
   const int is_adaptive_mvd = enable_adaptive_mvd_resolution(cm, mbmi);
 
   //if (scaled_ref_frame) {
@@ -944,8 +943,6 @@ void av2_single_motion_search(/*const AV2_COMP *const cpi,*/
 // given that the other component is fixed.
 void av2_compound_single_motion_search(/*const AV2_COMP *cpi,*/
                                        const AV2_COMMON *const cm,
-                                       const MvCosts *mv_costs,
-                                       const FullMvLimits *mv_limits,
                                        MACROBLOCK *x,
                                        BLOCK_SIZE bsize, MV *this_mv,
                                        MV *other_mv, uint16_t *second_pred,
@@ -961,7 +958,8 @@ void av2_compound_single_motion_search(/*const AV2_COMP *cpi,*/
   //                                         : mbmi->ref_frame[1] };
   const int_mv ref_mv = av2_get_ref_mv(x, ref_idx);
   struct macroblockd_plane *const pd = &xd->plane[0];
-  //const MvCosts *mv_costs = &x->mv_costs;
+  const MvCosts *mv_costs = x->mv_costs; //= &x->mv_costs;
+  const FullMvLimits *mv_limits = &x->mv_limits;
   MvSubpelPrecision pb_mv_precision = mbmi->pb_mv_precision;
   //const int is_ibc_cost = 0;
 
@@ -1231,7 +1229,6 @@ static AVM_INLINE void build_second_inter_pred(/*const AV2_COMP *cpi,*/
 // where the second prediction is also an inter mode.
 void av2_compound_single_motion_search_interinter(
     /*const AV2_COMP *cpi,*/ const AV2_COMMON *const cm,
-    const MvCosts *mv_costs, const FullMvLimits *mv_limits,
     MACROBLOCK *x, BLOCK_SIZE bsize, int_mv *cur_mv,
     const uint8_t *mask, int mask_stride, int *rate_mv, int ref_idx) {
   MACROBLOCKD *xd = &x->e_mbd;
@@ -1248,7 +1245,7 @@ void av2_compound_single_motion_search_interinter(
   MV *other_mv = &cur_mv[!ref_idx].as_mv;
 
   build_second_inter_pred(cm, x, bsize, other_mv, ref_idx, second_pred);
-  av2_compound_single_motion_search(cm, mv_costs, mv_limits, x, bsize, this_mv,
+  av2_compound_single_motion_search(cm, x, bsize, this_mv,
                                     other_mv, second_pred, mask, mask_stride,
                                     rate_mv, ref_idx);
 }
