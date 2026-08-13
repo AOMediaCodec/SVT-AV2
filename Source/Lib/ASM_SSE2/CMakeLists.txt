@@ -30,6 +30,8 @@ set(all_files
     av1_txfm_sse2.h
     avm_convolve_copy_sse2.c
     avm_encodetxb_sse2.c
+    avm_high_subpixel_8t_sse2.asm
+    avm_high_subpixel_bilinear_sse2.asm
     avm_highbd_intrapred_asm_sse2.asm
     avm_highbd_intrapred_sse2.c
     avm_highbd_subtract_sse2.c
