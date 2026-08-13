@@ -225,8 +225,7 @@ typedef struct {
 
 void av2_make_default_fullpel_ms_params(
     FULLPEL_MOTION_SEARCH_PARAMS *ms_params, /*const struct AV2_COMP *cpi,*/
-    const AV2_COMMON *cm, const MvCosts *mv_costs,
-    const FullMvLimits *mv_limits,
+    const AV2_COMMON *cm,
     const MACROBLOCK *x, BLOCK_SIZE bsize, const MV *ref_mv,
     const MvSubpelPrecision pb_mv_precision, const int is_ibc_cost,
     const search_site_config search_sites[NUM_DISTINCT_SEARCH_METHODS],
@@ -509,8 +508,6 @@ int joint_mvd_search(const AV2_COMMON *const cm, MACROBLOCKD *xd,
 void av2_make_default_subpel_ms_params(SUBPEL_MOTION_SEARCH_PARAMS *ms_params,
                                        /*const struct AV2_COMP *cpi,*/
                                        const AV2_COMMON *cm,
-                                       const MvCosts *mv_costs,
-                                       const FullMvLimits *mv_limits,
                                        const MACROBLOCK *x, BLOCK_SIZE bsize,
                                        const MV *ref_mv,
                                        const MvSubpelPrecision pb_mv_precision,

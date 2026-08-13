@@ -88,7 +88,6 @@ void av2_single_motion_search(/*const AV2_COMP *const cpi,*/
   //const int mi_row = xd->mi_row;
   //const int mi_col = xd->mi_col;
   const MvCosts *mv_costs = x->mv_costs; //= &x->mv_costs;
-  const FullMvLimits *mv_limits = &x->mv_limits;
   const int is_adaptive_mvd = enable_adaptive_mvd_resolution(cm, mbmi);
 
   //if (scaled_ref_frame) {
@@ -227,8 +226,7 @@ void av2_single_motion_search(/*const AV2_COMP *const cpi,*/
   const int is_ibc_cost = 0;
 
   FULLPEL_MOTION_SEARCH_PARAMS full_ms_params;
-  av2_make_default_fullpel_ms_params(&full_ms_params, cm, mv_costs, mv_limits,
-                                     x, bsize, &ref_mv,
+  av2_make_default_fullpel_ms_params(&full_ms_params, cm, x, bsize, &ref_mv,
                                      pb_mv_precision, is_ibc_cost,
                                      src_search_sites, fine_search_interval);
 
@@ -376,7 +374,7 @@ void av2_single_motion_search(/*const AV2_COMP *const cpi,*/
     const int ref_pred = COMPACT_INDEX0_NRS(ref);
 
     SUBPEL_MOTION_SEARCH_PARAMS ms_params;
-    av2_make_default_subpel_ms_params(&ms_params, cm, mv_costs, mv_limits, x,
+    av2_make_default_subpel_ms_params(&ms_params, cm, x,
                                       bsize, &ref_mv,
                                       pb_mv_precision, 0, cost_list);
     MV subpel_start_mv = get_mv_from_fullmv(&best_mv->as_fullmv);
@@ -959,7 +957,6 @@ void av2_compound_single_motion_search(/*const AV2_COMP *cpi,*/
   const int_mv ref_mv = av2_get_ref_mv(x, ref_idx);
   struct macroblockd_plane *const pd = &xd->plane[0];
   const MvCosts *mv_costs = x->mv_costs; //= &x->mv_costs;
-  const FullMvLimits *mv_limits = &x->mv_limits;
   MvSubpelPrecision pb_mv_precision = mbmi->pb_mv_precision;
   //const int is_ibc_cost = 0;
 
@@ -1046,7 +1043,7 @@ void av2_compound_single_motion_search(/*const AV2_COMP *cpi,*/
     int dis; /* TODO: use dis in distortion calculation later. */
     unsigned int sse;
     SUBPEL_MOTION_SEARCH_PARAMS ms_params;
-    av2_make_default_subpel_ms_params(&ms_params, cm, mv_costs, mv_limits, x,
+    av2_make_default_subpel_ms_params(&ms_params, cm, x,
                                       bsize, &ref_mv.as_mv,
                                       pb_mv_precision, 0, NULL);
     av2_set_ms_compound_refs(&ms_params.var_params.ms_buffers, second_pred,
