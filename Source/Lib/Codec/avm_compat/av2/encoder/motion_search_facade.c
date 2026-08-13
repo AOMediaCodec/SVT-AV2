@@ -950,9 +950,7 @@ void av2_compound_single_motion_search(/*const AV2_COMP *cpi,*/
                                        BLOCK_SIZE bsize, MV *this_mv,
                                        MV *other_mv, uint16_t *second_pred,
                                        const uint8_t *mask, int mask_stride,
-                                       int *rate_mv, int ref_idx,
-                                       const int_mv *cand_ref_mv,
-                                       const int_mv *cand_ref_other_mv) {
+                                       int *rate_mv, int ref_idx) {
   //const AV2_COMMON *const cm = &cpi->common;
   //const int num_planes = av2_num_planes(cm);
   MACROBLOCKD *xd = &x->e_mbd;
@@ -961,7 +959,7 @@ void av2_compound_single_motion_search(/*const AV2_COMP *cpi,*/
   //                                     is_interintra_mode(mbmi)
   //                                         ? INTRA_FRAME
   //                                         : mbmi->ref_frame[1] };
-  const int_mv ref_mv = *cand_ref_mv;//av2_get_ref_mv(x, ref_idx);
+  const int_mv ref_mv = av2_get_ref_mv(x, ref_idx);
   struct macroblockd_plane *const pd = &xd->plane[0];
   //const MvCosts *mv_costs = &x->mv_costs;
   MvSubpelPrecision pb_mv_precision = mbmi->pb_mv_precision;
@@ -998,7 +996,7 @@ void av2_compound_single_motion_search(/*const AV2_COMP *cpi,*/
     const int ph = block_size_high[bsize];
     const int mi_row = xd->mi_row;
     const int mi_col = xd->mi_col;
-    const int_mv ref_other_mv = *cand_ref_other_mv;//av2_get_ref_mv(x, 1 - ref_idx);
+    const int_mv ref_other_mv = av2_get_ref_mv(x, 1 - ref_idx);
     other_mv->row = ref_other_mv.as_mv.row;
     other_mv->col = ref_other_mv.as_mv.col;
     struct buf_2d ref_yv12 = xd->plane[0].pre[!ref_idx];
@@ -1235,8 +1233,7 @@ void av2_compound_single_motion_search_interinter(
     /*const AV2_COMP *cpi,*/ const AV2_COMMON *const cm,
     const MvCosts *mv_costs, const FullMvLimits *mv_limits,
     MACROBLOCK *x, BLOCK_SIZE bsize, int_mv *cur_mv,
-    const uint8_t *mask, int mask_stride, int *rate_mv, int ref_idx,
-    const int_mv *cand_ref_mv, const int_mv *cand_ref_other_mv) {
+    const uint8_t *mask, int mask_stride, int *rate_mv, int ref_idx) {
   MACROBLOCKD *xd = &x->e_mbd;
   (void)xd;
   // This function should only ever be called for compound modes
@@ -1253,8 +1250,7 @@ void av2_compound_single_motion_search_interinter(
   build_second_inter_pred(cm, x, bsize, other_mv, ref_idx, second_pred);
   av2_compound_single_motion_search(cm, mv_costs, mv_limits, x, bsize, this_mv,
                                     other_mv, second_pred, mask, mask_stride,
-                                    rate_mv, ref_idx, cand_ref_mv,
-                                    cand_ref_other_mv);
+                                    rate_mv, ref_idx);
 }
 //
 //static AVM_INLINE void do_masked_motion_search_indexed(

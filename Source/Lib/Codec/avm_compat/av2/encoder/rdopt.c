@@ -51,7 +51,7 @@
 // #include "av2/common/cost.h"
 // #include "av2/encoder/compound_type.h"
 #include "av2/encoder/encodemb.h"
-// #include "av2/encoder/encodemv.h"
+#include "av2/encoder/encodemv.h"
 // #include "av2/encoder/encoder.h"
 // #include "av2/encoder/encodetxb.h"
 // #include "av2/encoder/hybrid_fwd_txfm.h"
@@ -1624,12 +1624,12 @@ int get_othermv_for_jointmv_mode(
     const MvCosts *mv_costs, const FullMvLimits *mv_limits,
     BLOCK_SIZE bsize, MACROBLOCK *x,
     MB_MODE_INFO *mbmi, MV this_mv, MV *other_mv, MvSubpelPrecision precision,
-    int is_adaptive_mvd, int jmvd_base_ref_list, const int_mv ref_mvs[2]) {
+    int is_adaptive_mvd, int jmvd_base_ref_list) {
   //const AV2_COMMON *cm = &cpi->common;
   const int same_side = is_ref_frame_same_side(cm, mbmi);
   assert(jmvd_base_ref_list == get_joint_mvd_base_ref_list(cm, mbmi));
   assert(is_joint_mvd_coding_mode(mbmi->mode));
-  //const int_mv ref_mvs[2] = { av2_get_ref_mv(x, 0), av2_get_ref_mv(x, 1) };
+  const int_mv ref_mvs[2] = { av2_get_ref_mv(x, 0), av2_get_ref_mv(x, 1) };
 
   int first_ref_dist =
       cm->ref_frame_relative_dist[mbmi->ref_frame[jmvd_base_ref_list]];
