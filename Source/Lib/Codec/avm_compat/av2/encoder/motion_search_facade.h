@@ -37,8 +37,6 @@ typedef struct {
 //
 void av2_single_motion_search(/*const AV2_COMP *const cpi,*/
                               const AV2_COMMON *const cm,
-                              const MvCosts *mv_costs,
-                              const FullMvLimits *mv_limits,
                               const search_site_config *search_sites,
                               MACROBLOCK *x,
                               BLOCK_SIZE bsize, int ref_idx, int *rate_mv,
@@ -69,14 +67,11 @@ void av2_single_motion_search(/*const AV2_COMP *const cpi,*/
 //
 void av2_compound_single_motion_search_interinter(
     /*const AV2_COMP *cpi,*/ const AV2_COMMON *const cm,
-    const MvCosts *mv_costs, const FullMvLimits *mv_limits,
     MACROBLOCK *x, BLOCK_SIZE bsize, int_mv *cur_mv,
     const uint8_t *mask, int mask_stride, int *rate_mv, int ref_idx);
 
 void av2_compound_single_motion_search(/*const AV2_COMP *cpi,*/
                                        const AV2_COMMON *const cm,
-                                       const MvCosts *mv_costs,
-                                       const FullMvLimits *mv_limits,
                                        MACROBLOCK *x,
                                        BLOCK_SIZE bsize, MV *this_mv,
                                        MV *other_mv, uint16_t *second_pred,

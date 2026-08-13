@@ -545,8 +545,7 @@ void svt_av2_build_vq_nmv_cost_table(MvCosts* mv_costs, const nmv_context* ctx, 
 }
 
 int_mv av2_get_ref_mv_from_stack(int ref_idx, const MV_REFERENCE_FRAME* ref_frame, int ref_mv_idx,
-                                 /*const MB_MODE_INFO_EXT *mbmi_ext*/ const MACROBLOCKD* xd,
-                                 const MB_MODE_INFO* mbmi) {
+                                 /*const MB_MODE_INFO_EXT *mbmi_ext*/ const MACROBLOCKD* xd, const MB_MODE_INFO* mbmi) {
     const int8_t        ref_frame_type    = av2_ref_frame_type(ref_frame);
     const CANDIDATE_MV* curr_ref_mv_stack = has_second_drl(mbmi) ? xd->ref_mv_stack[ref_frame[ref_idx]]
                                                                  : xd->ref_mv_stack[ref_frame_type];

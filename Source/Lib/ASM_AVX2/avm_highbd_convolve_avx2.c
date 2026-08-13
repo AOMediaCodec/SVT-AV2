@@ -1381,17 +1381,13 @@ static void avm_highbd_filter_block1d8_v2_avx2(const uint16_t* src_ptr, ptrdiff_
     } while (height > 0);
 }
 
-void avm_highbd_filter_block1d4_h8_sse2(const uint16_t *, ptrdiff_t, uint16_t *,
-                                        ptrdiff_t, uint32_t, const int16_t *,
+void avm_highbd_filter_block1d4_h8_sse2(const uint16_t*, ptrdiff_t, uint16_t*, ptrdiff_t, uint32_t, const int16_t*,
                                         int);
-void avm_highbd_filter_block1d4_h2_sse2(const uint16_t *, ptrdiff_t, uint16_t *,
-                                        ptrdiff_t, uint32_t, const int16_t *,
+void avm_highbd_filter_block1d4_h2_sse2(const uint16_t*, ptrdiff_t, uint16_t*, ptrdiff_t, uint32_t, const int16_t*,
                                         int);
-void avm_highbd_filter_block1d4_v8_sse2(const uint16_t *, ptrdiff_t, uint16_t *,
-                                        ptrdiff_t, uint32_t, const int16_t *,
+void avm_highbd_filter_block1d4_v8_sse2(const uint16_t*, ptrdiff_t, uint16_t*, ptrdiff_t, uint32_t, const int16_t*,
                                         int);
-void avm_highbd_filter_block1d4_v2_sse2(const uint16_t *, ptrdiff_t, uint16_t *,
-                                        ptrdiff_t, uint32_t, const int16_t *,
+void avm_highbd_filter_block1d4_v2_sse2(const uint16_t*, ptrdiff_t, uint16_t*, ptrdiff_t, uint32_t, const int16_t*,
                                         int);
 #define avm_highbd_filter_block1d4_h8_avx2 avm_highbd_filter_block1d4_h8_sse2
 #define avm_highbd_filter_block1d4_h2_avx2 avm_highbd_filter_block1d4_h2_sse2

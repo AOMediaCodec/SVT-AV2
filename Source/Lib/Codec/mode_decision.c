@@ -1390,8 +1390,7 @@ static int svt2_choose_best_warp_mvref(PictureControlSet* pcs, ModeDecisionConte
 
 static bool svt2_setup_subpel_ms_params(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                         const ModeDecisionCandidate* cand, const MV* ref_mv, BLOCK_SIZE bsize,
-                                        SUBPEL_MOTION_SEARCH_PARAMS* ms_params, struct buf_2d* src_struct,
-                                        FullMvLimits* full_mv_limits);
+                                        SUBPEL_MOTION_SEARCH_PARAMS* ms_params, struct buf_2d* src_struct);
 
 // Adds the non-SIMPLE_TRANSLATION motion modes, templated on the simple translation candidate.
 static void av2_inj_non_simple_modes(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t* cand_total_cnt) {
@@ -1458,7 +1457,7 @@ static void av2_inj_non_simple_modes(PictureControlSet* pcs, ModeDecisionContext
                 SUBPEL_MOTION_SEARCH_PARAMS ms_params = {0};
                 struct buf_2d               src_struct;
                 if (svt2_setup_subpel_ms_params(
-                        pcs, ctx, cand, &cand->av2_pred_mv[ref].as_mv, bsize, &ms_params, &src_struct, NULL) &&
+                        pcs, ctx, cand, &cand->av2_pred_mv[ref].as_mv, bsize, &ms_params, &src_struct) &&
                     av2_is_subpelmv_in_range(&ms_params.mv_limits, cand->mbmi.mv[ref].as_mv)) {
                     // Refine MV in a small range.
                     av2_refine_warped_mv(xd,
@@ -1680,8 +1679,7 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
 
 static bool svt2_setup_subpel_ms_params(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                         const ModeDecisionCandidate* cand, const MV* ref_mv, BLOCK_SIZE bsize,
-                                        SUBPEL_MOTION_SEARCH_PARAMS* ms_params, struct buf_2d* src_struct,
-                                        FullMvLimits* full_mv_limits) {
+                                        SUBPEL_MOTION_SEARCH_PARAMS* ms_params, struct buf_2d* src_struct) {
     AV2_COMMON*        cm = pcs->ppcs->av2_cm;
     MACROBLOCKD* const xd = &ctx->av2x->e_mbd;
 
@@ -1692,9 +1690,6 @@ static bool svt2_setup_subpel_ms_params(PictureControlSet* pcs, ModeDecisionCont
     mv_limits.col_min      = -(((xd->mi_col + mi_width) * MI_SIZE) + AOM_INTERP_EXTEND);
     mv_limits.row_max      = (cm->mi_params.mi_rows - xd->mi_row) * MI_SIZE + AOM_INTERP_EXTEND;
     mv_limits.col_max      = (cm->mi_params.mi_cols - xd->mi_col) * MI_SIZE + AOM_INTERP_EXTEND;
-    if (full_mv_limits) {
-        *full_mv_limits = mv_limits;
-    }
 
     PictureBufferDesc*        ref_pic0 = svt_aom_get_ref_pic16b_buffer(pcs, cand->block_mi.ref_frame[0]);
     struct macroblockd_plane* pd       = &xd->plane[0];
@@ -1760,7 +1755,6 @@ static void av2_inject_jmvd_candidates(PictureControlSet* pcs, ModeDecisionConte
     ModeDecisionCandidate* cand_array = ctx->fast_cand_array;
     uint32_t               cand_idx   = *cand_total_cnt;
     const BLOCK_SIZE       bsize      = av1_to_av2_bsize[ctx->blk_geom->bsize];
-    const MvCosts* const   mv_costs   = &ctx->md_rate_est_ctx->mv_costs;
 
     for (uint32_t ref_it = 0; ref_it < ctx->tot_ref_frame_types; ++ref_it) {
         MvReferenceFrame ref_pair = ctx->ref_frame_type_arr[ref_it];
@@ -1860,15 +1854,8 @@ static void av2_inject_jmvd_candidates(PictureControlSet* pcs, ModeDecisionConte
                 const struct buf_2d         saved_pre1 = xd->plane[0].pre[1];
                 SUBPEL_MOTION_SEARCH_PARAMS ms_params;
                 struct buf_2d               src_struct;
-                FullMvLimits                full_mv_limits;
-                if (!svt2_setup_subpel_ms_params(pcs,
-                                                 ctx,
-                                                 cand,
-                                                 &ref_mvs[jmvd_base_ref_list].as_mv,
-                                                 bsize,
-                                                 &ms_params,
-                                                 &src_struct,
-                                                 &full_mv_limits)) {
+                if (!svt2_setup_subpel_ms_params(
+                        pcs, ctx, cand, &ref_mvs[jmvd_base_ref_list].as_mv, bsize, &ms_params, &src_struct)) {
                     xd->plane[0].pre[0] = saved_pre0;
                     xd->plane[0].pre[1] = saved_pre1;
                     xd->mi[0]           = mi0org;
@@ -1879,22 +1866,12 @@ static void av2_inject_jmvd_candidates(PictureControlSet* pcs, ModeDecisionConte
                 base_pre->buf = base_pre->buf0 + (ptrdiff_t)ctx->blk_org_y * base_pre->stride + ctx->blk_org_x;
 
                 int rate_mv = 0;
-                av2_compound_single_motion_search_interinter(cm,
-                                                             mv_costs,
-                                                             &full_mv_limits,
-                                                             x,
-                                                             bsize,
-                                                             cur_mv,
-                                                             NULL,
-                                                             0,
-                                                             &rate_mv,
-                                                             jmvd_base_ref_list);
+                av2_compound_single_motion_search_interinter(
+                    cm, x, bsize, cur_mv, NULL, 0, &rate_mv, jmvd_base_ref_list);
 
                 MV        other_mv        = kZeroMv;
                 const int is_adaptive_mvd = enable_adaptive_mvd_resolution(cm, &cand->mbmi);
                 const int valid           = get_othermv_for_jointmv_mode(cm,
-                                                                         mv_costs,
-                                                                         &full_mv_limits,
                                                                          bsize,
                                                                          x,
                                                                          &cand->mbmi,
@@ -1911,7 +1888,7 @@ static void av2_inject_jmvd_candidates(PictureControlSet* pcs, ModeDecisionConte
                 if (accept) {
                     cand->mbmi.mv[jmvd_base_ref_list]           = cur_mv[jmvd_base_ref_list];
                     cand->mbmi.mv[1 - jmvd_base_ref_list].as_mv = other_mv;
-                    accept = av2_check_newmv_joint_nonzero(cm, x);
+                    accept                                      = av2_check_newmv_joint_nonzero(cm, x);
                 }
                 xd->mi[0] = mi0org;
 
@@ -2170,15 +2147,8 @@ static void av2_inject_warp_candidates(PictureControlSet* pcs, ModeDecisionConte
 
                                 SUBPEL_MOTION_SEARCH_PARAMS ms_params = {0};
                                 struct buf_2d               src_struct;
-                                FullMvLimits                full_mv_limits;
-                                if (!svt2_setup_subpel_ms_params(pcs,
-                                                                 ctx,
-                                                                 cand,
-                                                                 &cand->av2_pred_mv[0].as_mv,
-                                                                 bsize,
-                                                                 &ms_params,
-                                                                 &src_struct,
-                                                                 &full_mv_limits)) {
+                                if (!svt2_setup_subpel_ms_params(
+                                        pcs, ctx, cand, &cand->av2_pred_mv[0].as_mv, bsize, &ms_params, &src_struct)) {
                                     cand->mbmi.warpmv_with_mvd_flag = 0;
                                     continue;
                                 }
@@ -2189,8 +2159,6 @@ static void av2_inject_warp_candidates(PictureControlSet* pcs, ModeDecisionConte
                                         (ptrdiff_t)ctx->blk_org_y * saved_pre.stride + ctx->blk_org_x;
                                     av2_single_motion_search(
                                         cm,
-                                        &ctx->md_rate_est_ctx->mv_costs,
-                                        &full_mv_limits,
                                         svt_get_avm_search_sites(
                                             ctx->av2_search_sites, &ctx->av2_search_sites_stride, src_struct.stride),
                                         ctx->av2x,
@@ -2375,8 +2343,7 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
                     cand->mbmi.pb_mv_precision >= MV_PRECISION_ONE_PEL) {
                     SUBPEL_MOTION_SEARCH_PARAMS ms_params = {0};
                     struct buf_2d               src_struct;
-                    if (svt2_setup_subpel_ms_params(
-                            pcs, ctx, cand, &mvref.as_mv, bsize, &ms_params, &src_struct, NULL) &&
+                    if (svt2_setup_subpel_ms_params(pcs, ctx, cand, &mvref.as_mv, bsize, &ms_params, &src_struct) &&
                         av2_is_subpelmv_in_range(&ms_params.mv_limits,
                                                  cand->mbmi.mv[0].as_mv)) { // Refine MV in a small range.
                         av2_refine_warped_mv(xd,
@@ -2493,7 +2460,7 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
                             SUBPEL_MOTION_SEARCH_PARAMS ms_params = {0};
                             struct buf_2d               src_struct;
                             if (svt2_setup_subpel_ms_params(
-                                    pcs, ctx, cand, &mvref.as_mv, bsize, &ms_params, &src_struct, NULL)) {
+                                    pcs, ctx, cand, &mvref.as_mv, bsize, &ms_params, &src_struct)) {
                                 valid = av2_refine_mv_for_base_param_warp_model(cm,
                                                                                 xd,
                                                                                 &cand->mbmi,
@@ -2513,7 +2480,7 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
                             //                           cand->mbmi.pb_mv_precision, 0, NULL);
                             struct buf_2d src_struct;
                             if (svt2_setup_subpel_ms_params(
-                                    pcs, ctx, cand, &mvref.as_mv, bsize, &ms_params, &src_struct, NULL)) {
+                                    pcs, ctx, cand, &mvref.as_mv, bsize, &ms_params, &src_struct)) {
                                 valid = av2_pick_warp_delta(
                                     cm,
                                     xd,
@@ -2629,7 +2596,7 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
                 //                                     &ref_mv.as_mv,
                 //                                     mbmi->pb_mv_precision, 0, NULL);
                 struct buf_2d src_struct;
-                if (!svt2_setup_subpel_ms_params(pcs, ctx, cand, &ref_mv.as_mv, bsize, &ms_params, &src_struct, NULL)) {
+                if (!svt2_setup_subpel_ms_params(pcs, ctx, cand, &ref_mv.as_mv, bsize, &ms_params, &src_struct)) {
                     continue;
                 }
                 const SubpelMvLimits* mv_limits = &ms_params.mv_limits;

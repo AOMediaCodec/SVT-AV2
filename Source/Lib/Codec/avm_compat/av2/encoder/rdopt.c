@@ -1621,7 +1621,6 @@ static INLINE int get_warp_ref_idx_cost(const MB_MODE_INFO *mbmi,
 // Get the other non-signaled MVD for joint MVD mode
 int get_othermv_for_jointmv_mode(
     /*const AV2_COMP *const cpi,*/ const AV2_COMMON *cm,
-    const MvCosts *mv_costs, const FullMvLimits *mv_limits,
     BLOCK_SIZE bsize, MACROBLOCK *x,
     MB_MODE_INFO *mbmi, MV this_mv, MV *other_mv, MvSubpelPrecision precision,
     int is_adaptive_mvd, int jmvd_base_ref_list) {
@@ -1655,7 +1654,7 @@ int get_othermv_for_jointmv_mode(
       (int)(ref_mvs[1 - jmvd_base_ref_list].as_mv.col + other_mvd.col);
 
   SUBPEL_MOTION_SEARCH_PARAMS ms_params;
-  av2_make_default_subpel_ms_params(&ms_params, cm, mv_costs, mv_limits, x,
+  av2_make_default_subpel_ms_params(&ms_params, cm, x->mv_costs, &x->mv_limits, x,
                                     bsize,
                                     &ref_mvs[1 - jmvd_base_ref_list].as_mv,
                                     mbmi->pb_mv_precision, 0, NULL);
