@@ -564,11 +564,7 @@ int_mv av2_get_ref_mv_from_stack(int ref_idx, const MV_REFERENCE_FRAME* ref_fram
         zero_mv.as_int = 0;
         return zero_mv;
     } else {
-        // return mbmi_ext->global_mvs[ref_frame_type];
-        assert(0);
-        int_mv zero_mv;
-        zero_mv.as_int = 0;
-        return zero_mv;
+        return xd->global_mvs[ref_frame_type]; //mbmi_ext->global_mvs[ref_frame_type];
     }
 }
 

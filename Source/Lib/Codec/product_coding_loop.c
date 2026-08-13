@@ -5368,7 +5368,7 @@ void svt2_generate_mvp_table(ModeDecisionContext* ctx, PictureControlSet* pcs) {
                          xd->ref_mv_stack,
                          xd->weight,
                          NULL,
-                         ctx->global_mvs,
+                         xd->global_mvs,
                          xd->warp_param_stack,
                          ref_frame < SINGLE_REF_FRAMES ? MAX_WARP_REF_CANDIDATES : 0,
                          xd->valid_num_warp_candidates);

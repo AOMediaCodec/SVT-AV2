@@ -799,9 +799,6 @@ typedef struct ModeDecisionContext {
     // Store inter_mode_ctx for each reference during MD search - only ctx for winning ref frame is forwarded to encdec
     int16_t            SV1_inter_mode_ctx[SV1_MODE_CTX_REF_FRAMES];
     int16_t            mode_context[MODE_CTX_REF_FRAMES];
-    // AVM keeps global_mvs on MB_MODE_INFO_EXT, which SVT does not port; mode_context above
-    // is the same kind of member and lives here, so this one does too.
-    int_mv             global_mvs[INTER_REFS_PER_FRAME];
     PictureBufferDesc* input_sample16bit_buffer;
     // set to 1 once the packing of 10bit source is done for each SB
     uint8_t  hbd_pack_done;
