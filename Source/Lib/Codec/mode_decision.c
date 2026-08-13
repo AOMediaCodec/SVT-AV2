@@ -1683,14 +1683,6 @@ static bool svt2_setup_subpel_ms_params(PictureControlSet* pcs, ModeDecisionCont
     AV2_COMMON*        cm = pcs->ppcs->av2_cm;
     MACROBLOCKD* const xd = &ctx->av2x->e_mbd;
 
-    FullMvLimits mv_limits;
-    const int    mi_width  = mi_size_wide[bsize];
-    const int    mi_height = mi_size_high[bsize];
-    mv_limits.row_min      = -(((xd->mi_row + mi_height) * MI_SIZE) + AOM_INTERP_EXTEND);
-    mv_limits.col_min      = -(((xd->mi_col + mi_width) * MI_SIZE) + AOM_INTERP_EXTEND);
-    mv_limits.row_max      = (cm->mi_params.mi_rows - xd->mi_row) * MI_SIZE + AOM_INTERP_EXTEND;
-    mv_limits.col_max      = (cm->mi_params.mi_cols - xd->mi_col) * MI_SIZE + AOM_INTERP_EXTEND;
-
     PictureBufferDesc*        ref_pic0 = svt_aom_get_ref_pic16b_buffer(pcs, cand->block_mi.ref_frame[0]);
     struct macroblockd_plane* pd       = &xd->plane[0];
     pd->pre[0].buf0                    = (uint16_t*)ref_pic0->y_buffer;
@@ -1736,8 +1728,6 @@ static bool svt2_setup_subpel_ms_params(PictureControlSet* pcs, ModeDecisionCont
     // Buffers/limits are set up above; fill ms_params exactly the way avm does.
     av2_make_default_subpel_ms_params(ms_params,
                                       cm,
-                                      &ctx->md_rate_est_ctx->mv_costs,
-                                      &mv_limits,
                                       ctx->av2x,
                                       bsize,
                                       ref_mv,

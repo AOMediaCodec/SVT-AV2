@@ -1654,7 +1654,7 @@ int get_othermv_for_jointmv_mode(
       (int)(ref_mvs[1 - jmvd_base_ref_list].as_mv.col + other_mvd.col);
 
   SUBPEL_MOTION_SEARCH_PARAMS ms_params;
-  av2_make_default_subpel_ms_params(&ms_params, cm, x->mv_costs, &x->mv_limits, x,
+  av2_make_default_subpel_ms_params(&ms_params, cm, x,
                                     bsize,
                                     &ref_mvs[1 - jmvd_base_ref_list].as_mv,
                                     mbmi->pb_mv_precision, 0, NULL);

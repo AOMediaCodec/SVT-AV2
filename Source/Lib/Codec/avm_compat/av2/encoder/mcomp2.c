@@ -72,8 +72,7 @@ get_faster_search_method(SEARCH_METHODS search_method) {
 //
 void av2_make_default_fullpel_ms_params(
     FULLPEL_MOTION_SEARCH_PARAMS *ms_params, /*const struct AV2_COMP *cpi,*/
-    const AV2_COMMON *cm, const MvCosts *mv_costs,
-    const FullMvLimits *mv_limits,
+    const AV2_COMMON *cm,
     const MACROBLOCK *x, BLOCK_SIZE bsize, const MV *ref_mv,
     const MvSubpelPrecision pb_mv_precision, const int is_ibc_cost,
     const search_site_config search_sites[NUM_DISTINCT_SEARCH_METHODS],
@@ -132,20 +131,18 @@ void av2_make_default_fullpel_ms_params(
   ms_params->run_mesh_search = 0;
   ms_params->fine_search_interval = fine_search_interval;
   ms_params->is_intra_mode = 0;
-  ms_params->mv_limits = *mv_limits;//x->mv_limits;
+  ms_params->mv_limits = x->mv_limits;
   av2_set_mv_search_range(&ms_params->mv_limits, ref_mv, pb_mv_precision);
 
   // Mvcost params
-  init_mv_cost_params(&ms_params->mv_cost_params, mv_costs, is_adaptive_mvd,
+  init_mv_cost_params(&ms_params->mv_cost_params, x->mv_costs, is_adaptive_mvd,
                       ref_mv, pb_mv_precision, is_ibc_cost);
 }
 //
 void av2_make_default_subpel_ms_params(SUBPEL_MOTION_SEARCH_PARAMS *ms_params,
                                        /*const struct AV2_COMP *cpi,*/
                                        const AV2_COMMON *cm,
-                                       const MvCosts *mv_costs,
-                                       const FullMvLimits *mv_limits,
-                                       const MACROBLOCK *x, BLOCK_SIZE bsize,
+                                                                              const MACROBLOCK *x, BLOCK_SIZE bsize,
                                        const MV *ref_mv,
                                        const MvSubpelPrecision pb_mv_precision,
                                        const int is_ibc_cost,
@@ -166,11 +163,11 @@ void av2_make_default_subpel_ms_params(SUBPEL_MOTION_SEARCH_PARAMS *ms_params,
   ms_params->iters_per_step = 2;//cpi->sf.mv_sf.subpel_iters_per_step;
   ms_params->cost_list = NULL;//cond_cost_list_const(cpi, cost_list);
 
-  av2_set_subpel_mv_search_range(&ms_params->mv_limits, mv_limits, ref_mv,
+  av2_set_subpel_mv_search_range(&ms_params->mv_limits, &x->mv_limits, ref_mv,
                                  pb_mv_precision);
 
   // Mvcost params
-  init_mv_cost_params(&ms_params->mv_cost_params, mv_costs, is_adaptive_mvd,
+  init_mv_cost_params(&ms_params->mv_cost_params, x->mv_costs, is_adaptive_mvd,
                       ref_mv, pb_mv_precision, is_ibc_cost);
 
   // Subpel variance params
