@@ -1811,6 +1811,7 @@ static void av2_inject_jmvd_candidates(PictureControlSet* pcs, ModeDecisionConte
 
             for (uint8_t scale_mode = 0; scale_mode < JOINT_NEWMV_SCALE_FACTOR_CNT; scale_mode++) {
                 if (cand_idx + 1 >= pcs->ppcs->max_can_count) {
+                    SVT_ERROR("Mode decision candidate count exceeded");
                     break;
                 }
                 ModeDecisionCandidate* cand = &cand_array[cand_idx];
