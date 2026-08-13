@@ -1381,22 +1381,22 @@ static void avm_highbd_filter_block1d8_v2_avx2(const uint16_t* src_ptr, ptrdiff_
     } while (height > 0);
 }
 
-// void avm_highbd_filter_block1d4_h8_sse2(const uint16_t *, ptrdiff_t, uint16_t *,
-//                                         ptrdiff_t, uint32_t, const int16_t *,
-//                                         int);
-// void avm_highbd_filter_block1d4_h2_sse2(const uint16_t *, ptrdiff_t, uint16_t *,
-//                                         ptrdiff_t, uint32_t, const int16_t *,
-//                                         int);
-// void avm_highbd_filter_block1d4_v8_sse2(const uint16_t *, ptrdiff_t, uint16_t *,
-//                                         ptrdiff_t, uint32_t, const int16_t *,
-//                                         int);
-// void avm_highbd_filter_block1d4_v2_sse2(const uint16_t *, ptrdiff_t, uint16_t *,
-//                                         ptrdiff_t, uint32_t, const int16_t *,
-//                                         int);
-// #define avm_highbd_filter_block1d4_h8_avx2 avm_highbd_filter_block1d4_h8_sse2
-// #define avm_highbd_filter_block1d4_h2_avx2 avm_highbd_filter_block1d4_h2_sse2
-// #define avm_highbd_filter_block1d4_v8_avx2 avm_highbd_filter_block1d4_v8_sse2
-// #define avm_highbd_filter_block1d4_v2_avx2 avm_highbd_filter_block1d4_v2_sse2
+void avm_highbd_filter_block1d4_h8_sse2(const uint16_t *, ptrdiff_t, uint16_t *,
+                                        ptrdiff_t, uint32_t, const int16_t *,
+                                        int);
+void avm_highbd_filter_block1d4_h2_sse2(const uint16_t *, ptrdiff_t, uint16_t *,
+                                        ptrdiff_t, uint32_t, const int16_t *,
+                                        int);
+void avm_highbd_filter_block1d4_v8_sse2(const uint16_t *, ptrdiff_t, uint16_t *,
+                                        ptrdiff_t, uint32_t, const int16_t *,
+                                        int);
+void avm_highbd_filter_block1d4_v2_sse2(const uint16_t *, ptrdiff_t, uint16_t *,
+                                        ptrdiff_t, uint32_t, const int16_t *,
+                                        int);
+#define avm_highbd_filter_block1d4_h8_avx2 avm_highbd_filter_block1d4_h8_sse2
+#define avm_highbd_filter_block1d4_h2_avx2 avm_highbd_filter_block1d4_h2_sse2
+#define avm_highbd_filter_block1d4_v8_avx2 avm_highbd_filter_block1d4_v8_sse2
+#define avm_highbd_filter_block1d4_v2_avx2 avm_highbd_filter_block1d4_v2_sse2
 
 HIGH_FUN_CONV_1D(horiz, x_step_q4, filter_x, h, src, , avx2);
 HIGH_FUN_CONV_1D(vert, y_step_q4, filter_y, v, src - src_stride * 3, , avx2);

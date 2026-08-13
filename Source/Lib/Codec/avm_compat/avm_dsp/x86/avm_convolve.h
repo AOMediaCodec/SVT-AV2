@@ -22,7 +22,6 @@
 typedef void highbd_filter8_1dfunction(const uint16_t* src_ptr, const ptrdiff_t src_pitch, uint16_t* output_ptr,
                                        ptrdiff_t out_pitch, unsigned int output_height, const int16_t* filter, int bd);
 
-/* clang-format off */
 #define HIGH_FUN_CONV_1D(name, step_q4, filter, dir, src_start, avg, opt)                                             \
     void avm_highbd_convolve8_##name##_##opt(const uint16_t* src,                                                     \
                                              ptrdiff_t       src_stride,                                              \
@@ -73,13 +72,13 @@ typedef void highbd_filter8_1dfunction(const uint16_t* src_ptr, const ptrdiff_t 
                     dst += 8;                                                                                         \
                     w -= 8;                                                                                           \
                 }                                                                                                     \
-                /* while (w >= 4) {                                                                                   \
+                while (w >= 4) {                                                                                      \
                     avm_highbd_filter_block1d4_##dir##8_##avg##opt(                                                   \
                         src_start, src_stride, dst, dst_stride, h, filter, bd);                                       \
                     src += 4;                                                                                         \
                     dst += 4;                                                                                         \
                     w -= 4;                                                                                           \
-                } */                                                                                                  \
+                }                                                                                                     \
             } else {                                                                                                  \
                 while (w >= 16) {                                                                                     \
                     avm_highbd_filter_block1d16_##dir##2_##avg##opt(src, src_stride, dst, dst_stride, h, filter, bd); \
@@ -93,12 +92,12 @@ typedef void highbd_filter8_1dfunction(const uint16_t* src_ptr, const ptrdiff_t 
                     dst += 8;                                                                                         \
                     w -= 8;                                                                                           \
                 }                                                                                                     \
-                /* while (w >= 4) {                                                                                   \
+                while (w >= 4) {                                                                                      \
                     avm_highbd_filter_block1d4_##dir##2_##avg##opt(src, src_stride, dst, dst_stride, h, filter, bd);  \
                     src += 4;                                                                                         \
                     dst += 4;                                                                                         \
                     w -= 4;                                                                                           \
-                } */                                                                                                  \
+                }                                                                                                     \
             }                                                                                                         \
         }                                                                                                             \
         if (w) {                                                                                                      \
@@ -106,6 +105,5 @@ typedef void highbd_filter8_1dfunction(const uint16_t* src_ptr, const ptrdiff_t 
                 (src), src_stride, (dst), dst_stride, filter_x, x_step_q4, filter_y, y_step_q4, w, h, bd);            \
         }                                                                                                             \
     }
-/* clang-format on */
 
 #endif // AVM_AVM_DSP_X86_CONVOLVE_H_

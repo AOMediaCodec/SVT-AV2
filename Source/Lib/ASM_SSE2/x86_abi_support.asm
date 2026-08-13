@@ -200,6 +200,11 @@ HAVE_WXWIDGETS equ 0
   %define PRIVATE
 %endif
 
+; globalsym()
+; Return a global declaration with the proper decoration for the target ABI.
+;
+%define globalsym(x) global sym(x)
+
 ; arg()
 ; Return the address specification of the given argument
 ;
