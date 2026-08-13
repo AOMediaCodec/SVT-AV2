@@ -1888,9 +1888,7 @@ static void av2_inject_jmvd_candidates(PictureControlSet* pcs, ModeDecisionConte
                                                              NULL,
                                                              0,
                                                              &rate_mv,
-                                                             jmvd_base_ref_list,
-                                                             &ref_mvs[jmvd_base_ref_list],
-                                                             &ref_mvs[1 - jmvd_base_ref_list]);
+                                                             jmvd_base_ref_list);
 
                 MV        other_mv        = kZeroMv;
                 const int is_adaptive_mvd = enable_adaptive_mvd_resolution(cm, &cand->mbmi);
@@ -1904,8 +1902,7 @@ static void av2_inject_jmvd_candidates(PictureControlSet* pcs, ModeDecisionConte
                                                                          &other_mv,
                                                                          cand->mbmi.pb_mv_precision,
                                                                          is_adaptive_mvd,
-                                                                         jmvd_base_ref_list,
-                                                                         ref_mvs);
+                                                                         jmvd_base_ref_list);
 
                 xd->plane[0].pre[0] = saved_pre0;
                 xd->plane[0].pre[1] = saved_pre1;

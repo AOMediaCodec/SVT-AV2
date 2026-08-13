@@ -71,8 +71,7 @@ void av2_compound_single_motion_search_interinter(
     /*const AV2_COMP *cpi,*/ const AV2_COMMON *const cm,
     const MvCosts *mv_costs, const FullMvLimits *mv_limits,
     MACROBLOCK *x, BLOCK_SIZE bsize, int_mv *cur_mv,
-    const uint8_t *mask, int mask_stride, int *rate_mv, int ref_idx,
-    const int_mv *cand_ref_mv, const int_mv *cand_ref_other_mv);
+    const uint8_t *mask, int mask_stride, int *rate_mv, int ref_idx);
 
 void av2_compound_single_motion_search(/*const AV2_COMP *cpi,*/
                                        const AV2_COMMON *const cm,
@@ -82,9 +81,7 @@ void av2_compound_single_motion_search(/*const AV2_COMP *cpi,*/
                                        BLOCK_SIZE bsize, MV *this_mv,
                                        MV *other_mv, uint16_t *second_pred,
                                        const uint8_t *mask, int mask_stride,
-                                       int *rate_mv, int ref_idx,
-                                       const int_mv *cand_ref_mv,
-                                       const int_mv *cand_ref_other_mv);
+                                       int *rate_mv, int ref_idx);
 //
 //// Performs a motion search in SIMPLE_TRANSLATION mode using reference frame
 //// ref. Note that this sets the offset of mbmi, so we will need to reset it
