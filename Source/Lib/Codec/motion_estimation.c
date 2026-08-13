@@ -2574,7 +2574,8 @@ static void construct_me_candidate_array(PictureParentControlSet* pcs, MeContext
             // (LAST3,BWD), (LAST3,ALT), (LAST3,ALT2)
             // (GOLD ,BWD), (GOLD,ALT ), (GOLD,ALT2 )
             for (uint32_t first_list_ref_pict_idx = 0;
-                 first_list_ref_pict_idx < MAX(RANKED_REF0_TO_PRUNE, me_ctx->num_of_ref_pic_to_search[REF_LIST_0]);
+                 first_list_ref_pict_idx <
+                 (uint32_t)MAX(RANKED_REF0_TO_PRUNE, me_ctx->num_of_ref_pic_to_search[REF_LIST_0]);
                  first_list_ref_pict_idx++) {
                 for (uint32_t second_list_ref_pict_idx = 0;
                      second_list_ref_pict_idx < me_ctx->num_of_ref_pic_to_search[REF_LIST_1];
