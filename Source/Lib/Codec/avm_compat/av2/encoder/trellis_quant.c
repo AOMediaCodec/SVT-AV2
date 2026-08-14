@@ -17,7 +17,7 @@
 #include "av2/common/cost.h"
 #include "av2/common/idct.h"
 #include "av2/common/pred_common.h"
-//#include "av2/common/reconintra.h"
+#include "recon_intra.h"
 #include "av2/common/scan.h"
 //#include "av2/encoder/bitstream.h"
 //#include "av2/encoder/encodeframe.h"
@@ -1045,8 +1045,8 @@ int av2_trellis_quant(const AV2_COMMON *cm, MACROBLOCK *x, int plane,
   const int bob_code = p->bobs[block];
   const int is_fsc = ((cm->seq_params.enable_fsc &&
                        xd->mi[0]->fsc_mode[xd->tree_type == CHROMA_PART] &&
-                       plane == PLANE_TYPE_Y));// ||
-                      //use_inter_fsc(&cpi->common, plane, tx_type, is_inter));
+                       plane == PLANE_TYPE_Y) ||
+                      use_inter_fsc(cm, plane, tx_type, is_inter));
   const LV_MAP_COEFF_COST *txb_costs =
       &coeff_costs->coeff_costs[txs_ctx][plane_type];
 

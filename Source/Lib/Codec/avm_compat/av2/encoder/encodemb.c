@@ -28,7 +28,7 @@
 #include "av2/common/idct.h"
 #include "av2/common/pred_common.h"
 // #include "av2/common/reconinter.h"
-// #include "av2/common/reconintra.h"
+#include "recon_intra.h"
 #include "av2/common/scan.h"
 
 // #include "av2/encoder/av2_quantize.h"
@@ -621,9 +621,9 @@ static AV2_QUANT_FACADE quant_func_list[AV2_XFORM_QUANT_TYPES] = {
 void av2_xform_quant(const AV2_COMMON* cm, MACROBLOCK* x, int plane, int block, int blk_row, int blk_col,
                      BLOCK_SIZE plane_bsize, TxfmParam* txfm_param, QUANT_PARAM* qparam) {
     MACROBLOCKD* const xd = &x->e_mbd;
-    //MB_MODE_INFO* const mbmi = xd->mi[0];
-    //const struct macroblock_plane *const p = &x->plane[plane];
-    //const int is_inter = is_inter_block(mbmi, xd->tree_type);
+    MB_MODE_INFO* const                  mbmi     = xd->mi[0];
+    const struct macroblock_plane* const p        = &x->plane[plane];
+    const int                            is_inter = is_inter_block(mbmi, xd->tree_type);
     if (is_cctx_allowed(cm, xd)) {
         // In the pipeline of cross-chroma transform, the forward transform for
         // plane V is done earlier in plane U, followed by forward cross chroma
@@ -640,18 +640,18 @@ void av2_xform_quant(const AV2_COMMON* cm, MACROBLOCK* x, int plane, int block, 
     } else {
         av2_xform(x, plane, block, blk_row, blk_col, plane_bsize, txfm_param, 0, NULL);
     }
-    // const uint8_t fsc_mode =
-    //     ((cm->seq_params.enable_fsc &&
-    //       mbmi->fsc_mode[xd->tree_type == CHROMA_PART] &&
-    //       plane == PLANE_TYPE_Y) ||
-    //      use_inter_fsc(cm, plane, txfm_param->tx_type, is_inter));
+    const uint8_t fsc_mode = ((cm->seq_params.enable_fsc && mbmi->fsc_mode[xd->tree_type == CHROMA_PART] &&
+                               plane == PLANE_TYPE_Y) ||
+                              use_inter_fsc(cm, plane, txfm_param->tx_type, is_inter));
     av2_quant(x, plane, block, txfm_param, qparam);
-    // if (fsc_mode) {
-    //   if (get_primary_tx_type(txfm_param->tx_type) == IDTX) {
-    //     uint16_t *const eob = &p->eobs[block];
-    //     if (*eob != 0) *eob = av2_get_max_eob(txfm_param->tx_size);
-    //   }
-    // }
+    if (fsc_mode) {
+        if (get_primary_tx_type(txfm_param->tx_type) == IDTX) {
+            uint16_t* const eob = &p->eobs[block];
+            if (*eob != 0) {
+                *eob = av2_get_max_eob(txfm_param->tx_size);
+            }
+        }
+    }
 }
 
 void av2_xform(MACROBLOCK* x, int plane, int block, int blk_row, int blk_col, BLOCK_SIZE plane_bsize,
@@ -842,8 +842,6 @@ void av2_setup_xform(const AV2_COMMON* cm, MACROBLOCK* x, int plane, TX_SIZE tx_
 
 void av2_setup_quant(TX_SIZE tx_size, int use_optimize_b, int xform_quant_idx, int use_quant_b_adapt,
                      QUANT_PARAM* qparam) {
-    xform_quant_idx = AV2_XFORM_QUANT_FP; //TODO: FORCING FP for now
-
     qparam->log_scale = av2_get_tx_scale(tx_size);
     qparam->tx_size   = tx_size;
 
@@ -934,10 +932,9 @@ static void encode_block(int plane, int block, int blk_row, int blk_col,
     TxfmParam txfm_param;
     QUANT_PARAM quant_param;
     const int is_inter = is_inter_block(mbmi, xd->tree_type);
-    const int fsc_mode = 0;/*((cm->seq_params.enable_fsc &&
-                           mbmi->fsc_mode[xd->tree_type == CHROMA_PART] &&
-                           plane == PLANE_TYPE_Y) ||
-                          use_inter_fsc(cm, plane, tx_type, is_inter));*/
+    const int   fsc_mode = ((cm->seq_params.enable_fsc && mbmi->fsc_mode[xd->tree_type == CHROMA_PART] &&
+                             plane == PLANE_TYPE_Y) ||
+                            use_inter_fsc(cm, plane, tx_type, is_inter));
 #if USE_AV2_RDOQ
     // SVT: gate the inter trellis per-plane, mirroring the intra path in
     // tx_loop.c. Luma always trellises; chroma only when CCTX is on, because
@@ -1008,8 +1005,7 @@ static void encode_block(int plane, int block, int blk_row, int blk_col,
     }
     if (!quant_param.use_optimize_b && do_dropout && !fsc_mode &&
         !enable_parity_hiding) {
-      //av2_dropout_qcoeff(x, plane, block, tx_size, tx_type,
-      //                   cm->quant_params.base_qindex);
+        av2_dropout_qcoeff(x, plane, block, tx_size, tx_type, cm->quant_params.base_qindex);
     }
 
     if (!quant_param.use_optimize_b && enable_parity_hiding) {
@@ -1434,8 +1430,8 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
     const AV2_COMMON* const     cm   = args->cm;
     MACROBLOCK* const           x    = args->x;
     MACROBLOCKD* const          xd   = &x->e_mbd;
-    //MB_MODE_INFO* const         mbmi = xd->mi[0];
-    //const int is_inter = is_inter_block(mbmi, xd->tree_type);
+    MB_MODE_INFO* const             mbmi       = xd->mi[0];
+    const int                       is_inter   = is_inter_block(mbmi, xd->tree_type);
     struct macroblock_plane* const  p          = &x->plane[plane];
     struct macroblockd_plane* const pd         = &xd->plane[plane];
     tran_low_t*                     dqcoeff    = p->dqcoeff + BLOCK_OFFSET(block);
@@ -1497,10 +1493,9 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
 
         TxfmParam   txfm_param;
         QUANT_PARAM quant_param;
-        //const uint8_t fsc_mode = ((cm->seq_params.enable_fsc &&
-        //mbmi->fsc_mode[xd->tree_type == CHROMA_PART] &&
-        //plane == PLANE_TYPE_Y) ||
-        //use_inter_fsc(cm, plane, tx_type, is_inter));
+        const uint8_t fsc_mode = ((cm->seq_params.enable_fsc && mbmi->fsc_mode[xd->tree_type == CHROMA_PART] &&
+                                   plane == PLANE_TYPE_Y) ||
+                                  use_inter_fsc(cm, plane, tx_type, is_inter));
         int       quant_idx;
         if (use_trellis) {
             quant_idx = AV2_XFORM_QUANT_FP;
@@ -1526,38 +1521,33 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
         // be set.
         // TODO(yjshen): These settings are hard-coded and look okay for now. They
         // should be made configurable later.
-        //// Blocks of key frames ONLY.
-        //OPT_TYPE KEY_BLOCK_OPT_TYPE = TRELLIS_DROPOUT_OPT;
-        //// Blocks of intra frames (key frames EXCLUSIVE).
-        //OPT_TYPE INTRA_BLOCK_OPT_TYPE = TRELLIS_DROPOUT_OPT;
+        // Blocks of key frames ONLY.
+        OPT_TYPE KEY_BLOCK_OPT_TYPE = TRELLIS_DROPOUT_OPT;
+        // Blocks of intra frames (key frames EXCLUSIVE).
+        OPT_TYPE INTRA_BLOCK_OPT_TYPE = TRELLIS_DROPOUT_OPT;
 
-        //const TX_CLASS tx_class = tx_type_to_class[get_primary_tx_type(tx_type)];
-        //int use_tcq = tcq_enable(cm->features.tcq_mode,
-        //         xd->lossless[mbmi->segment_id], plane, tx_class);
-        //if (use_tcq) {
-        //    // Dropout setting should be disabled when Trellis Coded Quant is
-        //    // enabled.
-        //    KEY_BLOCK_OPT_TYPE = TRELLIS_OPT;
-        //    // Blocks of intra frames (key frames EXCLUSIVE).
-        //    INTRA_BLOCK_OPT_TYPE = TRELLIS_OPT;
-        //}
+        const TX_CLASS tx_class = tx_type_to_class[get_primary_tx_type(tx_type)];
+        int            use_tcq  = tcq_enable(cm->features.tcq_mode, xd->lossless[mbmi->segment_id], plane, tx_class);
+        if (use_tcq) {
+            // Dropout setting should be disabled when Trellis Coded Quant is
+            // enabled.
+            KEY_BLOCK_OPT_TYPE = TRELLIS_OPT;
+            // Blocks of intra frames (key frames EXCLUSIVE).
+            INTRA_BLOCK_OPT_TYPE = TRELLIS_OPT;
+        }
 
         // Whether trellis or dropout optimization is required for key frames and
         // intra frames.
-        //const bool do_trellis = (frame_is_intra_only(cm) &&
-        //                         (KEY_BLOCK_OPT_TYPE == TRELLIS_OPT ||
-        //                          KEY_BLOCK_OPT_TYPE == TRELLIS_DROPOUT_OPT)) ||
-        //                        (!frame_is_intra_only(cm) &&
-        //                         (INTRA_BLOCK_OPT_TYPE == TRELLIS_OPT ||
-        //                          INTRA_BLOCK_OPT_TYPE == TRELLIS_DROPOUT_OPT));
-        //const bool do_dropout = (frame_is_intra_only(cm) &&
-        //                         (KEY_BLOCK_OPT_TYPE == DROPOUT_OPT ||
-        //                          KEY_BLOCK_OPT_TYPE == TRELLIS_DROPOUT_OPT)) ||
-        //                        (!frame_is_intra_only(cm) &&
-        //                         (INTRA_BLOCK_OPT_TYPE == DROPOUT_OPT ||
-        //                          INTRA_BLOCK_OPT_TYPE == TRELLIS_DROPOUT_OPT));
+        const bool do_trellis = (frame_is_intra_only(cm) &&
+                                 (KEY_BLOCK_OPT_TYPE == TRELLIS_OPT || KEY_BLOCK_OPT_TYPE == TRELLIS_DROPOUT_OPT)) ||
+            (!frame_is_intra_only(cm) &&
+             (INTRA_BLOCK_OPT_TYPE == TRELLIS_OPT || INTRA_BLOCK_OPT_TYPE == TRELLIS_DROPOUT_OPT));
+        const bool do_dropout = (frame_is_intra_only(cm) &&
+                                 (KEY_BLOCK_OPT_TYPE == DROPOUT_OPT || KEY_BLOCK_OPT_TYPE == TRELLIS_DROPOUT_OPT)) ||
+            (!frame_is_intra_only(cm) &&
+             (INTRA_BLOCK_OPT_TYPE == DROPOUT_OPT || INTRA_BLOCK_OPT_TYPE == TRELLIS_DROPOUT_OPT));
 
-        if (quant_param.use_optimize_b /* && do_trellis */) {
+        if (quant_param.use_optimize_b && do_trellis) {
             TXB_CTX txb_ctx;
             get_txb_ctx(plane_bsize, tx_size, plane, a, l, &txb_ctx,
                         0 /*mbmi->fsc_mode[xd->tree_type == CHROMA_PART] && cm->seq_params.enable_fsc; FSC not ported in SVT*/);
@@ -1570,7 +1560,7 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
             // }
         }
 
-        if (/*do_dropout && !fsc_mode &&*/ !enable_parity_hiding) {
+        if (do_dropout && !fsc_mode && !enable_parity_hiding) {
             av2_dropout_qcoeff(x, plane, block, tx_size, tx_type, cm->quant_params.base_qindex);
         }
         // make sure recon is correct at the encoder
@@ -1585,7 +1575,7 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
             /*av2_setup_qmatrix(&cm->quant_params, xd, plane, tx_size, tx_type,
                              &quant_param);*/
             av2_xform_quant(cm, x, plane, block, blk_row, blk_col, plane_bsize, &txfm_param, &quant_param);
-            if (quant_param.use_optimize_b /* && do_trellis */) {
+            if (quant_param.use_optimize_b && do_trellis) {
                 TXB_CTX txb_ctx;
                 get_txb_ctx(plane_bsize, tx_size, plane, a, l, &txb_ctx,
                             0 /*mbmi->fsc_mode[xd->tree_type == CHROMA_PART] && cm->seq_params.enable_fsc; FSC not ported in SVT*/);
@@ -1597,10 +1587,9 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
                 av2_optimize_b(cm, x, plane, block, tx_size, tx_type, CCTX_NONE, &txb_ctx, &dummy_rate_cost);
                 // }
             }
-            // if (do_dropout && !fsc_mode && !enable_parity_hiding) {
-            //   av2_dropout_qcoeff(x, plane, block, tx_size, tx_type,
-            //                      cm->quant_params.base_qindex);
-            // }
+            if (do_dropout && !fsc_mode && !enable_parity_hiding) {
+                av2_dropout_qcoeff(x, plane, block, tx_size, tx_type, cm->quant_params.base_qindex);
+            }
         }
 #if USE_AV2_PH
         // Blocks the RDOQ trellis did NOT process (use_optimize_b == false) never
