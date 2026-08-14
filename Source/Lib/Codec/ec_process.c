@@ -175,7 +175,7 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
         SequenceControlSet* scs          = pcs->scs;
         // SB Constants
 
-        uint8_t sb_size = (uint8_t)scs->sb_size;
+        uint32_t sb_size = scs->sb_size;
 
         uint8_t          sb_size_log2    = (uint8_t)svt_log2f(sb_size);
         uint32_t         pic_width_in_sb = (pcs->ppcs->aligned_width + sb_size - 1) >> sb_size_log2;

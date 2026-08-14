@@ -538,8 +538,10 @@ SvtErrorType svt_aom_write_metadata_av1(Bitstream* bitstream_ptr, SvtMetadataArr
             curr_data_size += write_obu_metadata(current_metadata, data + curr_data_size);
             const uint32_t obu_payload_size  = curr_data_size - obu_header_size;
             const size_t   length_field_size = obu_mem_move(obu_header_size, obu_payload_size, data);
-            if (write_uleb_obu_size(obu_header_size, obu_payload_size, data) != SVT_AOM_CODEC_OK) {
-                assert(0);
+            const int32_t  ret               = write_uleb_obu_size(obu_header_size, obu_payload_size, data);
+            assert(ret == SVT_AOM_CODEC_OK);
+            if (ret != SVT_AOM_CODEC_OK) {
+                return SVT_ErrorBadParameter;
             }
             curr_data_size += (int32_t)length_field_size;
             data += curr_data_size;
