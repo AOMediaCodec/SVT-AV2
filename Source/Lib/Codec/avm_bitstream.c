@@ -893,7 +893,10 @@ SvtErrorType svt_avm_encode_sps(Bitstream* bitstream_ptr, SequenceControlSet* sc
     const uint32_t obu_payload_size = av2_write_sequence_header_obu(&seq_params, data + obu_header_size);
 
     const size_t length_field_size = obu_mem_move_avm(obu_header_size, obu_payload_size, data);
-    write_uleb_obu_size_avm(obu_header_size, obu_payload_size, data);
+    if (write_uleb_obu_size_avm(obu_header_size, obu_payload_size, data) != SVT_AOM_CODEC_OK) {
+        assert(0);
+        return SVT_ErrorBadParameter;
+    }
 
     data += obu_header_size + obu_payload_size + length_field_size;
     output_bitstream_ptr->buffer_av1 = data;
@@ -2648,7 +2651,10 @@ SvtErrorType svt_avm_write_frame_obu(Bitstream* bitstream_ptr, PictureControlSet
 
     const uint32_t obu_payload_size  = (uint32_t)curr_data_size - obu_header_size;
     const size_t   length_field_size = obu_mem_move_avm(obu_header_size, obu_payload_size, data);
-    write_uleb_obu_size_avm(obu_header_size, obu_payload_size, data);
+    if (write_uleb_obu_size_avm(obu_header_size, obu_payload_size, data) != SVT_AOM_CODEC_OK) {
+        assert(0);
+        return SVT_ErrorBadParameter;
+    }
 
     curr_data_size += (int32_t)length_field_size;
     data += curr_data_size;
