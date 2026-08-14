@@ -3579,8 +3579,8 @@ int av2_optimize_txb_new(const AV2_COMMON* cm, MACROBLOCK* x, int plane, int blo
     int       hr_level_avg = 0;
     const int is_fsc = ((cm->seq_params.enable_fsc &&
                        xd->mi[0]->fsc_mode[xd->tree_type == CHROMA_PART] &&
-                       plane == PLANE_TYPE_Y) /* ||
-                      use_inter_fsc(cm, plane, tx_type, is_inter) */);
+                       plane == PLANE_TYPE_Y) ||
+                      use_inter_fsc(cm, plane, tx_type, is_inter));
     const LV_MAP_COEFF_COST* txb_costs      = &coeff_costs->coeff_costs[txs_ctx][plane_type];
     const int                eob_multi_size = txsize_log2_minus4[tx_size];
     const LV_MAP_EOB_COST*   txb_eob_costs  = &coeff_costs->eob_costs[eob_multi_size][plane_type];
