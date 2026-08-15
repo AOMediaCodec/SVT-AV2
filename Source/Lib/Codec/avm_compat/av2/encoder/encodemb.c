@@ -756,7 +756,7 @@ void av2_quant(MACROBLOCK* x, int plane, int block, TxfmParam* txfm_param, QUANT
         if (LIKELY(!x->seg_skip_block)) {
             quant_func_list[qparam->xform_quant_idx](coeff, n_coeffs, p, qcoeff, dqcoeff, eob, scan_order, qparam);
         } else {
-            av2_quantize_skip(n_coeffs, qcoeff, dqcoeff, eob);
+            av2_quantize_skip(eob);
         }
     }
 

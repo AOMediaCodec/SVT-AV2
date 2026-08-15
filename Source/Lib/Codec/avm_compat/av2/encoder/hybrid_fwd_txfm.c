@@ -10,6 +10,8 @@
  * aomedia.org/license/patent-license/.
  */
 
+#include <assert.h>
+
 #include "config/avm_config.h"
 #include "config/av2_rtcd.h"
 #include "config/avm_dsp_rtcd.h"
@@ -934,6 +936,7 @@ void fwd_txfm_c(const int16_t* resi, tran_low_t* coeff, int diff_stride, TxfmPar
     int skipHeight = height > 32 ? height - 32 : 0;
 
     int buf[MAX_TX_SQUARE];
+    assert(width >= 4 && height >= 4);
 
     for (int y = 0; y < height; y++) {
         for (int x = 0; x < width; x++) {
