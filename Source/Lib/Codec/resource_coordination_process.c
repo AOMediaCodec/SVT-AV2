@@ -584,7 +584,7 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     p->seq_enabled_motion_modes = (1 << SIMPLE_TRANSLATION);
     const uint8_t seq_wm_level  = (scs->allintra || scs->static_config.rtc)
         ? 0
-        : svt_aom_get_wm_level_default((EncMode)scs->static_config.enc_mode);
+        : svt_aom_get_wm_level_default((EncMode)scs->static_config.enc_mode, 1);
     if (seq_wm_level) {
         p->seq_enabled_motion_modes |= (1 << WARP_CAUSAL) | (1 << WARP_DELTA) | (1 << WARP_EXTEND);
         p->enable_six_param_warp_delta         = 1;
