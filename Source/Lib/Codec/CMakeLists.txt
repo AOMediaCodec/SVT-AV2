@@ -357,6 +357,7 @@ set(avm_compat_files
         avm_compat/avm/avm_integer.c
         avm_compat/avm_dsp/avm_dsp_common.h
         avm_compat/avm_dsp/blend.h
+        avm_compat/avm_dsp/blend_a64_mask.c
         avm_compat/avm_dsp/subtract.c
         avm_compat/avm_dsp/quantize.h
         avm_compat/avm_dsp/quantize.c

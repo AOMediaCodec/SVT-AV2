@@ -1285,224 +1285,224 @@ void av2_init_wedge_masks() {
   init_smooth_interintra_masks();
 }
 
-// static AVM_INLINE void build_masked_compound_no_round(
-//     uint16_t *dst, int dst_stride, const CONV_BUF_TYPE *src0, int src0_stride,
-//     const CONV_BUF_TYPE *src1, int src1_stride,
-//     const INTERINTER_COMPOUND_DATA *const comp_data, BLOCK_SIZE sb_type, int h,
-//     int w, InterPredParams *inter_pred_params) {
-//   const int ssy = (inter_pred_params->conv_params.plane &&
-//                    comp_data->type == COMPOUND_AVERAGE)
-//                       ? 0
-//                       : inter_pred_params->subsampling_y;
-//   const int ssx = (inter_pred_params->conv_params.plane &&
-//                    comp_data->type == COMPOUND_AVERAGE)
-//                       ? 0
-//                       : inter_pred_params->subsampling_x;
-//   const uint8_t *mask = av2_get_compound_type_mask(comp_data, sb_type);
-//   const int mask_stride = block_size_wide[sb_type];
-//   avm_highbd_blend_a64_d16_mask(dst, dst_stride, src0, src0_stride, src1,
-//                                 src1_stride, mask, mask_stride, w, h, ssx, ssy,
-//                                 &inter_pred_params->conv_params,
-//                                 inter_pred_params->bit_depth);
-// }
-// static void handle_edge_cases(uint8_t *mask, int mask_stride, int block_width,
-//                               int block_height, int frame_width,
-//                               int frame_height, const BacpBlockData *b_data_0,
-//                               const BacpBlockData *b_data_1,
-//                               const INTERINTER_COMPOUND_DATA *comp_data) {
-//   // Edge case, just handle with naive masking method.
-//   for (int i = 0; i < block_height; ++i) {
-//     for (int j = 0; j < block_width; ++j) {
-//       int x = b_data_0->x0 + j;
-//       int y = b_data_0->y0 + i;
-//
-//       int p0_available =
-//           (x >= 0 && x < frame_width && y >= 0 && y < frame_height);
-//
-//       x = b_data_1->x0 + j;
-//       y = b_data_1->y0 + i;
-//       int p1_available =
-//           (x >= 0 && x < frame_width && y >= 0 && y < frame_height);
-//
-//       if (p0_available && !p1_available) {
-//         mask[j] = AVM_BLEND_A64_MAX_ALPHA - DEFAULT_IMP_MSK_WT;
-//       } else if (!p0_available && p1_available) {
-//         mask[j] = DEFAULT_IMP_MSK_WT;
-//       } else if (comp_data->type == COMPOUND_AVERAGE) {
-//         mask[j] = AVM_BLEND_A64_MAX_ALPHA >> 1;
-//       }
-//     }
-//     mask += mask_stride;
-//   }
-// }
-//
-// static void handle_general_cases(uint8_t *mask, int mask_stride,
-//                                  int block_width, int block_height,
-//                                  int frame_width, int frame_height,
-//                                  const BacpBlockData *b_data_0,
-//                                  const BacpBlockData *b_data_1) {
-//   int p0_x_start = b_data_0->x0 < 0 ? 0 : frame_width - b_data_0->x0;
-//   p0_x_start = AVMMIN(p0_x_start, block_width);
-//   p0_x_start = AVMMAX(p0_x_start, 0);
-//
-//   int p0_x_end = b_data_0->x1 > frame_width ? block_width : -b_data_0->x0;
-//   p0_x_end = AVMMAX(p0_x_end, 0);
-//   p0_x_end = AVMMIN(p0_x_end, block_width);
-//
-//   int p0_y_start = b_data_0->y0 < 0 ? 0 : frame_height - b_data_0->y0;
-//   p0_y_start = AVMMIN(p0_y_start, block_height);
-//   p0_y_start = AVMMAX(p0_y_start, 0);
-//   int p0_y_end = b_data_0->y1 > frame_height ? block_height : -b_data_0->y0;
-//   p0_y_end = AVMMAX(p0_y_end, 0);
-//   p0_y_end = AVMMIN(p0_y_end, block_height);
-//
-//   int p1_x_start = b_data_1->x0 < 0 ? 0 : frame_width - b_data_1->x0;
-//   p1_x_start = AVMMIN(p1_x_start, block_width);
-//   p1_x_start = AVMMAX(p1_x_start, 0);
-//   int p1_x_end = b_data_1->x1 > frame_width ? block_width : -b_data_1->x0;
-//   p1_x_end = AVMMAX(p1_x_end, 0);
-//   p1_x_end = AVMMIN(p1_x_end, block_width);
-//
-//   int p1_y_start = b_data_1->y0 < 0 ? 0 : frame_height - b_data_1->y0;
-//   p1_y_start = AVMMIN(p1_y_start, block_height);
-//   p1_y_start = AVMMAX(p1_y_start, 0);
-//   int p1_y_end = b_data_1->y1 > frame_height ? block_height : -b_data_1->y0;
-//   p1_y_end = AVMMAX(p1_y_end, 0);
-//   p1_y_end = AVMMIN(p1_y_end, block_height);
-//
-//   // Initialize the mask block
-//   for (int idy = 0; idy < block_height; ++idy)
-//     memset(mask + mask_stride * idy, AVM_BLEND_A64_MAX_ALPHA >> 1, block_width);
-//
-//   int line_start = (p1_x_start == 0) ? p1_x_end : 0;
-//   int line_end = (p1_x_start == 0) ? block_width : p1_x_start;
-//   int mem_width = line_end - line_start;
-//   int row_start = (p1_y_start == 0) ? AVMMAX(p0_y_start, p1_y_end) : p0_y_start;
-//   int row_end = (p1_y_start == 0) ? p0_y_end : AVMMIN(p0_y_end, p1_y_start);
-//
-//   if (mem_width > 0) {
-//     for (int idy = row_start; idy < row_end; ++idy) {
-//       memset(mask + mask_stride * idy + line_start, DEFAULT_IMP_MSK_WT,
-//              mem_width);
-//     }
-//   }
-//
-//   line_start = (p0_x_start == 0) ? p0_x_end : 0;
-//   line_end = (p0_x_start == 0) ? block_width : p0_x_start;
-//   mem_width = line_end - line_start;
-//   row_start = (p0_y_start == 0) ? AVMMAX(p1_y_start, p0_y_end) : p1_y_start;
-//   row_end = (p0_y_start == 0) ? p1_y_end : AVMMIN(p1_y_end, p0_y_start);
-//
-//   if (mem_width > 0) {
-//     for (int idy = row_start; idy < row_end; ++idy) {
-//       memset(mask + mask_stride * idy + line_start,
-//              AVM_BLEND_A64_MAX_ALPHA - DEFAULT_IMP_MSK_WT, mem_width);
-//     }
-//   }
-//
-//   int start_idx = (p1_x_start == 0) ? AVMMAX(p0_x_start, p1_x_end) : p0_x_start;
-//   int end_idx = (p1_x_start == 0) ? p0_x_end : AVMMIN(p0_x_end, p1_x_start);
-//   int len = end_idx - start_idx;
-//   if (len > 0) {
-//     for (int idy = 0; idy < block_height; ++idy) {
-//       int value = DEFAULT_IMP_MSK_WT;
-//       if (idy >= p1_y_start && idy < p1_y_end)
-//         value = AVM_BLEND_A64_MAX_ALPHA >> 1;
-//       memset(mask + mask_stride * idy + start_idx, value, len);
-//     }
-//   }
-//
-//   start_idx = (p0_x_start == 0) ? AVMMAX(p1_x_start, p0_x_end) : p1_x_start;
-//   end_idx = (p0_x_start == 0) ? p1_x_end : AVMMIN(p1_x_end, p0_x_start);
-//   len = end_idx - start_idx;
-//   if (len > 0) {
-//     for (int idy = 0; idy < block_height; ++idy) {
-//       int value = AVM_BLEND_A64_MAX_ALPHA - DEFAULT_IMP_MSK_WT;
-//       if (idy >= p0_y_start && idy < p0_y_end)
-//         value = AVM_BLEND_A64_MAX_ALPHA >> 1;
-//       memset(mask + mask_stride * idy + start_idx, value, len);
-//     }
-//   }
-// }
-//
-// void make_masked_inter_predictor(const uint16_t *pre, int pre_stride,
-//                                  uint16_t *dst, int dst_stride,
-//                                  InterPredParams *inter_pred_params,
-//                                  const SubpelParams *subpel_params,
-//                                  int use_bacp, int sub_block_id) {
-//   const INTERINTER_COMPOUND_DATA *comp_data = &inter_pred_params->mask_comp;
-//   BLOCK_SIZE sb_type = inter_pred_params->sb_type;
-//
-//   // We're going to call
-//   // av2_make_inter_predictor to generate a
-//   // prediction into a temporary buffer, then
-//   // will blend that temporary buffer with
-//   // that from the other reference.
-//   DECLARE_ALIGNED(32, uint16_t, tmp_buf[MAX_SB_SQUARE]);
-//
-//   const int tmp_buf_stride = MAX_SB_SIZE;
-//   CONV_BUF_TYPE *org_dst = inter_pred_params->conv_params.dst;
-//   int org_dst_stride = inter_pred_params->conv_params.dst_stride;
-//   CONV_BUF_TYPE *tmp_buf16 = (CONV_BUF_TYPE *)tmp_buf;
-//   inter_pred_params->conv_params.dst = tmp_buf16;
-//   inter_pred_params->conv_params.dst_stride = tmp_buf_stride;
-//   assert(inter_pred_params->conv_params.do_average == 0);
-//
-//   // This will generate a prediction in
-//   // tmp_buf for the second reference
-//   av2_make_inter_predictor(pre, pre_stride, tmp_buf, MAX_SB_SIZE,
-//                            inter_pred_params, subpel_params);
-//
-//   if (!inter_pred_params->conv_params.plane &&
-//       comp_data->type == COMPOUND_DIFFWTD) {
-//     av2_build_compound_diffwtd_mask_d16(
-//         comp_data->seg_mask, comp_data->mask_type, org_dst, org_dst_stride,
-//         tmp_buf16, tmp_buf_stride, inter_pred_params->block_height,
-//         inter_pred_params->block_width, &inter_pred_params->conv_params,
-//         inter_pred_params->bit_depth);
-//   }
-//
-//   // Mask is generated from luma and reuse for
-//   // chroma
-//   const int generate_mask_for_this_plane =
-//       (!inter_pred_params->conv_params.plane ||
-//        comp_data->type == COMPOUND_AVERAGE);
-//   if (use_bacp && generate_mask_for_this_plane) {
-//     uint8_t *mask = comp_data->seg_mask;
-//     int mask_stride = block_size_wide[sb_type];
-//     BacpBlockData *b_data_0 =
-//         &inter_pred_params->border_data.bacp_block_data[2 * sub_block_id + 0];
-//     BacpBlockData *b_data_1 =
-//         &inter_pred_params->border_data.bacp_block_data[2 * sub_block_id + 1];
-//
-//     // Take out this area in p0
-//     int frame_width = inter_pred_params->ref_frame_buf.width;
-//     int frame_height = inter_pred_params->ref_frame_buf.height;
-//     int block_width = inter_pred_params->block_width;
-//     int block_height = inter_pred_params->block_height;
-//
-//     if ((b_data_0->x0 < 0 && b_data_0->x1 > frame_width) ||
-//         (b_data_1->x0 < 0 && b_data_1->x1 > frame_width) ||
-//         (b_data_0->y0 < 0 && b_data_0->y1 > frame_height) ||
-//         (b_data_1->y0 < 0 && b_data_1->y1 > frame_height)) {
-//       handle_edge_cases(mask, mask_stride, block_width, block_height,
-//                         frame_width, frame_height, b_data_0, b_data_1,
-//                         comp_data);
-//     } else {
-//       handle_general_cases(mask, mask_stride, block_width, block_height,
-//                            frame_width, frame_height, b_data_0, b_data_1);
-//     }
-//   }
-//
-//   build_masked_compound_no_round(
-//       dst, dst_stride, org_dst, org_dst_stride, tmp_buf16, tmp_buf_stride,
-//       comp_data, sb_type, inter_pred_params->block_height,
-//       inter_pred_params->block_width, inter_pred_params);
-//
-//   // restore to previous state
-//   inter_pred_params->conv_params.dst = org_dst;
-//   inter_pred_params->conv_params.dst_stride = org_dst_stride;
-// }
+static AVM_INLINE void build_masked_compound_no_round(
+    uint16_t *dst, int dst_stride, const CONV_BUF_TYPE *src0, int src0_stride,
+    const CONV_BUF_TYPE *src1, int src1_stride,
+    const INTERINTER_COMPOUND_DATA *const comp_data, BLOCK_SIZE sb_type, int h,
+    int w, InterPredParams *inter_pred_params) {
+  const int ssy = (inter_pred_params->conv_params.plane &&
+                   comp_data->type == COMPOUND_AVERAGE)
+                      ? 0
+                      : inter_pred_params->subsampling_y;
+  const int ssx = (inter_pred_params->conv_params.plane &&
+                   comp_data->type == COMPOUND_AVERAGE)
+                      ? 0
+                      : inter_pred_params->subsampling_x;
+  const uint8_t *mask = av2_get_compound_type_mask(comp_data, sb_type);
+  const int mask_stride = block_size_wide[sb_type];
+  avm_highbd_blend_a64_d16_mask(dst, dst_stride, src0, src0_stride, src1,
+                                src1_stride, mask, mask_stride, w, h, ssx, ssy,
+                                &inter_pred_params->conv_params,
+                                inter_pred_params->bit_depth);
+}
+static void handle_edge_cases(uint8_t *mask, int mask_stride, int block_width,
+                              int block_height, int frame_width,
+                              int frame_height, const BacpBlockData *b_data_0,
+                              const BacpBlockData *b_data_1,
+                              const INTERINTER_COMPOUND_DATA *comp_data) {
+  // Edge case, just handle with naive masking method.
+  for (int i = 0; i < block_height; ++i) {
+    for (int j = 0; j < block_width; ++j) {
+      int x = b_data_0->x0 + j;
+      int y = b_data_0->y0 + i;
+
+      int p0_available =
+          (x >= 0 && x < frame_width && y >= 0 && y < frame_height);
+
+      x = b_data_1->x0 + j;
+      y = b_data_1->y0 + i;
+      int p1_available =
+          (x >= 0 && x < frame_width && y >= 0 && y < frame_height);
+
+      if (p0_available && !p1_available) {
+        mask[j] = AVM_BLEND_A64_MAX_ALPHA - DEFAULT_IMP_MSK_WT;
+      } else if (!p0_available && p1_available) {
+        mask[j] = DEFAULT_IMP_MSK_WT;
+      } else if (comp_data->type == COMPOUND_AVERAGE) {
+        mask[j] = AVM_BLEND_A64_MAX_ALPHA >> 1;
+      }
+    }
+    mask += mask_stride;
+  }
+}
+
+static void handle_general_cases(uint8_t *mask, int mask_stride,
+                                 int block_width, int block_height,
+                                 int frame_width, int frame_height,
+                                 const BacpBlockData *b_data_0,
+                                 const BacpBlockData *b_data_1) {
+  int p0_x_start = b_data_0->x0 < 0 ? 0 : frame_width - b_data_0->x0;
+  p0_x_start = AVMMIN(p0_x_start, block_width);
+  p0_x_start = AVMMAX(p0_x_start, 0);
+
+  int p0_x_end = b_data_0->x1 > frame_width ? block_width : -b_data_0->x0;
+  p0_x_end = AVMMAX(p0_x_end, 0);
+  p0_x_end = AVMMIN(p0_x_end, block_width);
+
+  int p0_y_start = b_data_0->y0 < 0 ? 0 : frame_height - b_data_0->y0;
+  p0_y_start = AVMMIN(p0_y_start, block_height);
+  p0_y_start = AVMMAX(p0_y_start, 0);
+  int p0_y_end = b_data_0->y1 > frame_height ? block_height : -b_data_0->y0;
+  p0_y_end = AVMMAX(p0_y_end, 0);
+  p0_y_end = AVMMIN(p0_y_end, block_height);
+
+  int p1_x_start = b_data_1->x0 < 0 ? 0 : frame_width - b_data_1->x0;
+  p1_x_start = AVMMIN(p1_x_start, block_width);
+  p1_x_start = AVMMAX(p1_x_start, 0);
+  int p1_x_end = b_data_1->x1 > frame_width ? block_width : -b_data_1->x0;
+  p1_x_end = AVMMAX(p1_x_end, 0);
+  p1_x_end = AVMMIN(p1_x_end, block_width);
+
+  int p1_y_start = b_data_1->y0 < 0 ? 0 : frame_height - b_data_1->y0;
+  p1_y_start = AVMMIN(p1_y_start, block_height);
+  p1_y_start = AVMMAX(p1_y_start, 0);
+  int p1_y_end = b_data_1->y1 > frame_height ? block_height : -b_data_1->y0;
+  p1_y_end = AVMMAX(p1_y_end, 0);
+  p1_y_end = AVMMIN(p1_y_end, block_height);
+
+  // Initialize the mask block
+  for (int idy = 0; idy < block_height; ++idy)
+    memset(mask + mask_stride * idy, AVM_BLEND_A64_MAX_ALPHA >> 1, block_width);
+
+  int line_start = (p1_x_start == 0) ? p1_x_end : 0;
+  int line_end = (p1_x_start == 0) ? block_width : p1_x_start;
+  int mem_width = line_end - line_start;
+  int row_start = (p1_y_start == 0) ? AVMMAX(p0_y_start, p1_y_end) : p0_y_start;
+  int row_end = (p1_y_start == 0) ? p0_y_end : AVMMIN(p0_y_end, p1_y_start);
+
+  if (mem_width > 0) {
+    for (int idy = row_start; idy < row_end; ++idy) {
+      memset(mask + mask_stride * idy + line_start, DEFAULT_IMP_MSK_WT,
+             mem_width);
+    }
+  }
+
+  line_start = (p0_x_start == 0) ? p0_x_end : 0;
+  line_end = (p0_x_start == 0) ? block_width : p0_x_start;
+  mem_width = line_end - line_start;
+  row_start = (p0_y_start == 0) ? AVMMAX(p1_y_start, p0_y_end) : p1_y_start;
+  row_end = (p0_y_start == 0) ? p1_y_end : AVMMIN(p1_y_end, p0_y_start);
+
+  if (mem_width > 0) {
+    for (int idy = row_start; idy < row_end; ++idy) {
+      memset(mask + mask_stride * idy + line_start,
+             AVM_BLEND_A64_MAX_ALPHA - DEFAULT_IMP_MSK_WT, mem_width);
+    }
+  }
+
+  int start_idx = (p1_x_start == 0) ? AVMMAX(p0_x_start, p1_x_end) : p0_x_start;
+  int end_idx = (p1_x_start == 0) ? p0_x_end : AVMMIN(p0_x_end, p1_x_start);
+  int len = end_idx - start_idx;
+  if (len > 0) {
+    for (int idy = 0; idy < block_height; ++idy) {
+      int value = DEFAULT_IMP_MSK_WT;
+      if (idy >= p1_y_start && idy < p1_y_end)
+        value = AVM_BLEND_A64_MAX_ALPHA >> 1;
+      memset(mask + mask_stride * idy + start_idx, value, len);
+    }
+  }
+
+  start_idx = (p0_x_start == 0) ? AVMMAX(p1_x_start, p0_x_end) : p1_x_start;
+  end_idx = (p0_x_start == 0) ? p1_x_end : AVMMIN(p1_x_end, p0_x_start);
+  len = end_idx - start_idx;
+  if (len > 0) {
+    for (int idy = 0; idy < block_height; ++idy) {
+      int value = AVM_BLEND_A64_MAX_ALPHA - DEFAULT_IMP_MSK_WT;
+      if (idy >= p0_y_start && idy < p0_y_end)
+        value = AVM_BLEND_A64_MAX_ALPHA >> 1;
+      memset(mask + mask_stride * idy + start_idx, value, len);
+    }
+  }
+}
+
+void make_masked_inter_predictor(const uint16_t *pre, int pre_stride,
+                                 uint16_t *dst, int dst_stride,
+                                 InterPredParams *inter_pred_params,
+                                 const SubpelParams *subpel_params,
+                                 int use_bacp, int sub_block_id) {
+  const INTERINTER_COMPOUND_DATA *comp_data = &inter_pred_params->mask_comp;
+  BLOCK_SIZE sb_type = inter_pred_params->sb_type;
+
+  // We're going to call
+  // av2_make_inter_predictor to generate a
+  // prediction into a temporary buffer, then
+  // will blend that temporary buffer with
+  // that from the other reference.
+  DECLARE_ALIGNED(32, uint16_t, tmp_buf[MAX_SB_SQUARE]);
+
+  const int tmp_buf_stride = MAX_SB_SIZE;
+  CONV_BUF_TYPE *org_dst = inter_pred_params->conv_params.dst;
+  int org_dst_stride = inter_pred_params->conv_params.dst_stride;
+  CONV_BUF_TYPE *tmp_buf16 = (CONV_BUF_TYPE *)tmp_buf;
+  inter_pred_params->conv_params.dst = tmp_buf16;
+  inter_pred_params->conv_params.dst_stride = tmp_buf_stride;
+  assert(inter_pred_params->conv_params.do_average == 0);
+
+  // This will generate a prediction in
+  // tmp_buf for the second reference
+  av2_make_inter_predictor(pre, pre_stride, tmp_buf, MAX_SB_SIZE,
+                           inter_pred_params, subpel_params);
+
+  if (!inter_pred_params->conv_params.plane &&
+      comp_data->type == COMPOUND_DIFFWTD) {
+    av2_build_compound_diffwtd_mask_d16(
+        comp_data->seg_mask, comp_data->mask_type, org_dst, org_dst_stride,
+        tmp_buf16, tmp_buf_stride, inter_pred_params->block_height,
+        inter_pred_params->block_width, &inter_pred_params->conv_params,
+        inter_pred_params->bit_depth);
+  }
+
+  // Mask is generated from luma and reuse for
+  // chroma
+  const int generate_mask_for_this_plane =
+      (!inter_pred_params->conv_params.plane ||
+       comp_data->type == COMPOUND_AVERAGE);
+  if (use_bacp && generate_mask_for_this_plane) {
+    uint8_t *mask = comp_data->seg_mask;
+    int mask_stride = block_size_wide[sb_type];
+    BacpBlockData *b_data_0 =
+        &inter_pred_params->border_data.bacp_block_data[2 * sub_block_id + 0];
+    BacpBlockData *b_data_1 =
+        &inter_pred_params->border_data.bacp_block_data[2 * sub_block_id + 1];
+
+    // Take out this area in p0
+    int frame_width = inter_pred_params->ref_frame_buf.width;
+    int frame_height = inter_pred_params->ref_frame_buf.height;
+    int block_width = inter_pred_params->block_width;
+    int block_height = inter_pred_params->block_height;
+
+    if ((b_data_0->x0 < 0 && b_data_0->x1 > frame_width) ||
+        (b_data_1->x0 < 0 && b_data_1->x1 > frame_width) ||
+        (b_data_0->y0 < 0 && b_data_0->y1 > frame_height) ||
+        (b_data_1->y0 < 0 && b_data_1->y1 > frame_height)) {
+      handle_edge_cases(mask, mask_stride, block_width, block_height,
+                        frame_width, frame_height, b_data_0, b_data_1,
+                        comp_data);
+    } else {
+      handle_general_cases(mask, mask_stride, block_width, block_height,
+                           frame_width, frame_height, b_data_0, b_data_1);
+    }
+  }
+
+  build_masked_compound_no_round(
+      dst, dst_stride, org_dst, org_dst_stride, tmp_buf16, tmp_buf_stride,
+      comp_data, sb_type, inter_pred_params->block_height,
+      inter_pred_params->block_width, inter_pred_params);
+
+  // restore to previous state
+  inter_pred_params->conv_params.dst = org_dst;
+  inter_pred_params->conv_params.dst_stride = org_dst_stride;
+}
 //
 // // Makes the interpredictor for the region by
 // // dividing it up into nxn blocks and running
@@ -1688,8 +1688,7 @@ void av2_build_one_inter_predictor(
                           1 /* is_mv_1_16th_pel  */, mc_buf, &src,
                           &subpel_params, &src_stride);
 
-  //int use_bacp = 0;
-  //int sub_block_id = 0;
+  int use_bacp = 0;
 //   if (inter_pred_params->border_data.enable_bacp) {
 //     inter_pred_params->border_data.bacp_block_data[2 * sub_block_id + ref].x0 =
 //         subpel_params.x0;
@@ -1711,18 +1710,18 @@ void av2_build_one_inter_predictor(
 //     }
 //   }
 
-  //assert(IMPLIES(ref == 0, !use_bacp));
+  assert(IMPLIES(ref == 0, !use_bacp));
 
   if (inter_pred_params->comp_mode == UNIFORM_SINGLE ||
       inter_pred_params->comp_mode == UNIFORM_COMP) {
     av2_make_inter_predictor(src, src_stride, dst, dst_stride,
                              inter_pred_params, &subpel_params);
-    //assert(IMPLIES(use_bacp, ref == 0));
-    //assert(use_bacp == 0);
+    assert(IMPLIES(use_bacp, ref == 0));
+    assert(use_bacp == 0);
   } else {
-    //make_masked_inter_predictor(src, src_stride, dst, dst_stride,
-    //                            inter_pred_params, &subpel_params, use_bacp, 0);
-    //assert(IMPLIES(inter_pred_params->border_data.enable_bacp, ref == 1));
+    make_masked_inter_predictor(src, src_stride, dst, dst_stride,
+                                inter_pred_params, &subpel_params, use_bacp, 0);
+    assert(IMPLIES(inter_pred_params->border_data.enable_bacp, ref == 1));
   }
 }
 
@@ -3590,14 +3589,14 @@ static void build_inter_predictors_8x8_and_bigger(
       inter_pred_params.mask_comp = mi->interinter_comp;    //CHKN ensure mi->interinter_comp.type = AVG
     }
 
-    // if (is_masked_compound_type(mi->interinter_comp.type)) {
-    //   if (ref == 1) {
-    //     inter_pred_params.conv_params.do_average = 0;
-    //     inter_pred_params.comp_mode = MASK_COMP;
-    //   }
-    //   // Assign physical buffer.
-    //   inter_pred_params.mask_comp.seg_mask = xd->seg_mask;
-    // }
+    if (is_masked_compound_type(mi->interinter_comp.type)) {
+      if (ref == 1) {
+        inter_pred_params.conv_params.do_average = 0;
+        inter_pred_params.comp_mode = MASK_COMP;
+      }
+      // Assign physical buffer.
+      inter_pred_params.mask_comp.seg_mask = xd->seg_mask;
+    }
 
     if (ref == 1 && inter_pred_params.conv_params.do_average == 1) {
       if (get_cwp_idx(mi) != CWP_EQUAL) {
