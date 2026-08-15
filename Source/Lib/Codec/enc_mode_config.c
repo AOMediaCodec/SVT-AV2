@@ -3749,12 +3749,14 @@ uint8_t svt_aom_set_chroma_controls(ModeDecisionContext* ctx, uint8_t uv_level) 
 
 #define MAX_WARP_LVL 4
 
-uint8_t svt_aom_get_wm_level_default(EncMode enc_mode) {
+uint8_t svt_aom_get_wm_level_default(EncMode enc_mode, uint8_t is_not_last_layer) {
     uint8_t wm_level;
     if (enc_mode <= ENC_MR) {
         wm_level = 1;
-    } else if (enc_mode <= ENC_M1) {
+    } else if (enc_mode <= ENC_M0) {
         wm_level = 2;
+    } else if (enc_mode <= ENC_M1) {
+        wm_level = is_not_last_layer ? 2 : 0;
     } else {
         wm_level = 0;
     }
@@ -6085,7 +6087,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
         pcs->ppcs->frame_resize_enabled) {
         pcs->wm_level = 0;
     } else {
-        pcs->wm_level = svt_aom_get_wm_level_default(enc_mode);
+        pcs->wm_level = svt_aom_get_wm_level_default(enc_mode, is_not_last_layer);
     }
     pcs->cwp_level  = svt_aom_get_cwp_level_default(enc_mode);
     pcs->jmvd_level = svt_aom_get_jmvd_level_default(enc_mode);
