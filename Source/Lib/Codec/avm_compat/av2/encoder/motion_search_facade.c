@@ -846,96 +846,98 @@ void av2_single_motion_search(/*const AV2_COMP *const cpi,*/
 //  }
 //}
 //
-//void av2_amvd_single_motion_search(const AV2_COMP *cpi, MACROBLOCK *x,
-//                                   BLOCK_SIZE bsize, MV *this_mv, int *rate_mv,
-//                                   int ref_idx) {
-//  const AV2_COMMON *const cm = &cpi->common;
-//  const int num_planes = av2_num_planes(cm);
-//  MACROBLOCKD *xd = &x->e_mbd;
-//  MB_MODE_INFO *mbmi = xd->mi[0];
-//  const int ref = mbmi->ref_frame[ref_idx];
-//  const int_mv ref_mv = av2_get_ref_mv(x, ref_idx);
-//  struct macroblockd_plane *const pd = &xd->plane[0];
-//  const MvCosts *mv_costs = &x->mv_costs;
-//
-//  assert(!is_pb_mv_precision_active(cm, mbmi, bsize));
-//  set_amvd_mv_precision(mbmi, mbmi->max_mv_precision);
-//
-//  struct buf_2d backup_yv12[MAX_MB_PLANE];
-//  const YV12_BUFFER_CONFIG *const scaled_ref_frame =
-//      av2_get_scaled_ref_frame(cpi, ref);
-//
-//  // Store the first prediction buffer.
-//  struct buf_2d orig_yv12;
-//  if (ref_idx) {
-//    orig_yv12 = pd->pre[0];
-//    pd->pre[0] = pd->pre[ref_idx];
-//    const struct scale_factors *tmp_sf = xd->block_ref_scale_factors[0];
-//    xd->block_ref_scale_factors[0] = xd->block_ref_scale_factors[ref_idx];
-//    xd->block_ref_scale_factors[ref_idx] = tmp_sf;
-//  }
-//
-//  if (scaled_ref_frame) {
-//    // Swap out the reference frame for a version that's been scaled to
-//    // match the resolution of the current frame, allowing the existing
-//    // full-pixel motion search code to be used without additional
-//    // modifications.
-//    for (int i = 0; i < num_planes; i++) {
-//      backup_yv12[i] = xd->plane[i].pre[0];
-//    }
-//    const int mi_row = xd->mi_row;
-//    const int mi_col = xd->mi_col;
-//    av2_setup_pre_planes(xd, 0, scaled_ref_frame, mi_row, mi_col, NULL,
-//                         num_planes, &mbmi->chroma_ref_info);
-//  }
-//
-//  int bestsme = INT_MAX;
-//  int_mv best_mv;
-//
-//  int dis; /* TODO: use dis in distortion calculation later. */
-//  unsigned int sse;
-//  SUBPEL_MOTION_SEARCH_PARAMS ms_params;
-//  av2_make_default_subpel_ms_params(&ms_params, cpi, x, bsize, &ref_mv.as_mv,
-//                                    mbmi->pb_mv_precision, 0, NULL);
-//  ms_params.forced_stop = EIGHTH_PEL;
-//
-//  bestsme = adaptive_mvd_search(cm, xd, &ms_params, ref_mv.as_mv,
-//                                &best_mv.as_mv, &dis, &sse);
-//
-//  if (bestsme == INT_MAX) best_mv.as_int = INVALID_MV;
-//
-//  if (scaled_ref_frame) {
-//    // Swap back the original buffers for subpel motion search.
-//    for (int i = 0; i < num_planes; i++) {
-//      xd->plane[i].pre[0] = backup_yv12[i];
-//    }
-//  }
-//  // Restore the pointer to the first unscaled prediction buffer.
-//  if (ref_idx) {
-//    pd->pre[ref_idx] = pd->pre[0];
-//    pd->pre[0] = orig_yv12;
-//    const struct scale_factors *tmp_sf = xd->block_ref_scale_factors[0];
-//    xd->block_ref_scale_factors[0] = xd->block_ref_scale_factors[ref_idx];
-//    xd->block_ref_scale_factors[ref_idx] = tmp_sf;
-//  }
-//
-//  if (bestsme < INT_MAX) {
-//    *this_mv = best_mv.as_mv;
-//    const MV diff = { best_mv.as_mv.row - ref_mv.as_mv.row,
-//                      best_mv.as_mv.col - ref_mv.as_mv.col };
-//    if (diff.row != 0 && diff.col != 0) {
-//      printf("assertion failure error! [%5d %5d ]\n", diff.row, diff.col);
-//    }
-//    assert(diff.row == 0 || diff.col == 0);
-//  } else {
-//    best_mv.as_int = INVALID_MV;
-//    return;
-//  }
-//  *rate_mv = 0;
-//  *rate_mv +=
-//      av2_mv_bit_cost(this_mv, &ref_mv.as_mv, mbmi->pb_mv_precision, mv_costs,
-//                      MV_COST_WEIGHT, ms_params.mv_cost_params.is_adaptive_mvd);
-//}
+void av2_amvd_single_motion_search(/*const AV2_COMP *cpi,*/
+                                   const AV2_COMMON *const cm,
+                                   MACROBLOCK *x,
+                                   BLOCK_SIZE bsize, MV *this_mv, int *rate_mv,
+                                   int ref_idx) {
+  //const AV2_COMMON *const cm = &cpi->common;
+  //const int num_planes = av2_num_planes(cm);
+  MACROBLOCKD *xd = &x->e_mbd;
+  MB_MODE_INFO *mbmi = xd->mi[0];
+  //const int ref = mbmi->ref_frame[ref_idx];
+  const int_mv ref_mv = av2_get_ref_mv(x, ref_idx);
+  struct macroblockd_plane *const pd = &xd->plane[0];
+  const MvCosts *mv_costs = x->mv_costs; //= &x->mv_costs;
+
+  assert(!is_pb_mv_precision_active(cm, mbmi, bsize));
+  set_amvd_mv_precision(mbmi, mbmi->max_mv_precision);
+
+  //struct buf_2d backup_yv12[MAX_MB_PLANE];
+  //const YV12_BUFFER_CONFIG *const scaled_ref_frame =
+  //    av2_get_scaled_ref_frame(cpi, ref);
+
+  // Store the first prediction buffer.
+  struct buf_2d orig_yv12;
+  if (ref_idx) {
+    orig_yv12 = pd->pre[0];
+    pd->pre[0] = pd->pre[ref_idx];
+    const struct scale_factors *tmp_sf = xd->block_ref_scale_factors[0];
+    xd->block_ref_scale_factors[0] = xd->block_ref_scale_factors[ref_idx];
+    xd->block_ref_scale_factors[ref_idx] = tmp_sf;
+  }
+
+  //if (scaled_ref_frame) {
+  //  // Swap out the reference frame for a version that's been scaled to
+  //  // match the resolution of the current frame, allowing the existing
+  //  // full-pixel motion search code to be used without additional
+  //  // modifications.
+  //  for (int i = 0; i < num_planes; i++) {
+  //    backup_yv12[i] = xd->plane[i].pre[0];
+  //  }
+  //  const int mi_row = xd->mi_row;
+  //  const int mi_col = xd->mi_col;
+  //  av2_setup_pre_planes(xd, 0, scaled_ref_frame, mi_row, mi_col, NULL,
+  //                       num_planes, &mbmi->chroma_ref_info);
+  //}
+
+  int bestsme = INT_MAX;
+  int_mv best_mv;
+
+  int dis; /* TODO: use dis in distortion calculation later. */
+  unsigned int sse;
+  SUBPEL_MOTION_SEARCH_PARAMS ms_params;
+  av2_make_default_subpel_ms_params(&ms_params, cm, x, bsize, &ref_mv.as_mv,
+                                    mbmi->pb_mv_precision, 0, NULL);
+  ms_params.forced_stop = EIGHTH_PEL;
+
+  bestsme = adaptive_mvd_search(cm, xd, &ms_params, ref_mv.as_mv,
+                                &best_mv.as_mv, &dis, &sse);
+
+  if (bestsme == INT_MAX) best_mv.as_int = INVALID_MV;
+
+  //if (scaled_ref_frame) {
+  //  // Swap back the original buffers for subpel motion search.
+  //  for (int i = 0; i < num_planes; i++) {
+  //    xd->plane[i].pre[0] = backup_yv12[i];
+  //  }
+  //}
+  // Restore the pointer to the first unscaled prediction buffer.
+  if (ref_idx) {
+    pd->pre[ref_idx] = pd->pre[0];
+    pd->pre[0] = orig_yv12;
+    const struct scale_factors *tmp_sf = xd->block_ref_scale_factors[0];
+    xd->block_ref_scale_factors[0] = xd->block_ref_scale_factors[ref_idx];
+    xd->block_ref_scale_factors[ref_idx] = tmp_sf;
+  }
+
+  if (bestsme < INT_MAX) {
+    *this_mv = best_mv.as_mv;
+    const MV diff = { best_mv.as_mv.row - ref_mv.as_mv.row,
+                      best_mv.as_mv.col - ref_mv.as_mv.col };
+    if (diff.row != 0 && diff.col != 0) {
+      printf("assertion failure error! [%5d %5d ]\n", diff.row, diff.col);
+    }
+    assert(diff.row == 0 || diff.col == 0);
+  } else {
+    best_mv.as_int = INVALID_MV;
+    return;
+  }
+  *rate_mv = 0;
+  *rate_mv +=
+      av2_mv_bit_cost(this_mv, &ref_mv.as_mv, mbmi->pb_mv_precision, mv_costs,
+                      MV_COST_WEIGHT, ms_params.mv_cost_params.is_adaptive_mvd);
+}
 //
 // Search for the best mv for one component of a compound,
 // given that the other component is fixed.

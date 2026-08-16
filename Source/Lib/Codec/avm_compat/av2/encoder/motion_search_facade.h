@@ -61,9 +61,11 @@ void av2_single_motion_search(/*const AV2_COMP *const cpi,*/
 //                                          const BLOCK_SIZE bsize,
 //                                          const PREDICTION_MODE this_mode);
 //
-//void av2_amvd_single_motion_search(const AV2_COMP *cpi, MACROBLOCK *x,
-//                                   BLOCK_SIZE bsize, MV *this_mv, int *rate_mv,
-//                                   int ref_idx);
+void av2_amvd_single_motion_search(/*const AV2_COMP *cpi,*/
+                                   const AV2_COMMON *const cm,
+                                   MACROBLOCK *x,
+                                   BLOCK_SIZE bsize, MV *this_mv, int *rate_mv,
+                                   int ref_idx);
 //
 void av2_compound_single_motion_search_interinter(
     /*const AV2_COMP *cpi,*/ const AV2_COMMON *const cm,
