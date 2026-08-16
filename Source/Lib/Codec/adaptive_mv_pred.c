@@ -246,6 +246,7 @@ void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_
         xd->mi[0]->cwp_idx         = CWP_EQUAL;
         xd->mi[0]->refinemv_flag   = 0;
         xd->mi[0]->jmvd_scale_mode = 0;
+        xd->mi[0]->use_amvd        = 0;
         xd->mi[0]->region_type     = frame_is_intra_only(cm) ? INTRA_REGION : MIXED_INTER_INTRA_REGION;
 
         setup_src_planes(pcs, ctx);

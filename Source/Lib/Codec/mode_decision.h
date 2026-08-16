@@ -120,6 +120,12 @@ uint32_t     svt_aom_product_full_mode_decision(PictureControlSet* pcs, struct M
 SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, struct ModeDecisionContext* ctx,
                                       const struct PC_TREE* const pc_tree, uint32_t* fast_candidate_total_count);
 
+bool av2_search_amvd_arm(PictureControlSet* pcs, struct ModeDecisionContext* ctx, const ModeDecisionCandidate* src,
+                         ModeDecisionCandidate* cand, uint8_t newmv_drl, uint8_t joint_scale, int8_t joint_cwp);
+
+uint8_t av2_amvd_cwp_weights(PictureControlSet* pcs, struct ModeDecisionContext* ctx,
+                             const ModeDecisionCandidate* equal_arm, int8_t* weights);
+
 static INLINE int svt_aom_is_interintra_allowed_bsize(const BlockSize bsize) {
     return (bsize >= SV1_BLOCK_8X8) && (bsize <= SV1_BLOCK_32X32);
 }

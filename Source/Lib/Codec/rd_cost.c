@@ -990,6 +990,19 @@ static INLINE int calc_masked_type_cost(AV2_COMMON* cm, MACROBLOCKD* const xd, M
     return rate;
 }
 
+bool av2_amvd_rate_breakout(ModeDecisionContext* ctx, AV2_COMMON* cm, MB_MODE_INFO* mbmi, uint32_t full_lambda,
+                            uint64_t bound) {
+    const ModeCosts* mode_costs = &ctx->md_rate_est_ctx->mode_costs;
+    MACROBLOCKD*     xd         = &ctx->av2x->e_mbd;
+    const int16_t    mode_ctx   = av2_mode_context_analyzer(ctx->mode_context, mbmi->ref_frame);
+    uint64_t         rate       = (uint64_t)get_ref_frame_rate(ctx, cm, xd, mbmi, mode_costs);
+    rate += (uint64_t)cost_prediction_mode(mode_costs, mbmi->mode, cm, mbmi, xd, mode_ctx);
+    rate += (uint64_t)get_motion_mode_rate(cm, xd, mbmi, mode_costs);
+    rate += (uint64_t)get_jmvd_scale_mode_cost(mbmi, mode_costs);
+    rate += (uint64_t)get_drl_cost(ctx, cm->features.max_drl_bits, mbmi, mode_costs);
+    return (uint64_t)RDCOST(full_lambda, rate, 0) > bound;
+}
+
 // inter_block_mode_info from section 5.20.7.6 in spec
 static int get_inter_block_mode_info_rate(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
                                           AV2_COMMON* cm, MACROBLOCKD* const xd, MB_MODE_INFO* mbmi,
