@@ -412,10 +412,10 @@ const uint8_t *av2_get_compound_type_mask(
     const INTERINTER_COMPOUND_DATA *const comp_data, BLOCK_SIZE sb_type) {
   (void)sb_type;
   switch (comp_data->type) {
-    /*case COMPOUND_WEDGE:
+    case COMPOUND_WEDGE:
       return av2_get_all_contiguous_soft_mask(comp_data->wedge_index,
                                               comp_data->wedge_sign, sb_type,
-                                              comp_data->wedge_boundary_index);*/
+                                              comp_data->wedge_boundary_index);
     case COMPOUND_AVERAGE:
     case COMPOUND_DIFFWTD: return comp_data->seg_mask;
     default: assert(0); return NULL;

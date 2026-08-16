@@ -1143,20 +1143,20 @@ static INLINE int av2_is_interp_needed(const AV2_COMMON *const cm,
 
 void av2_init_wedge_masks();
 
-// static INLINE const uint8_t *av2_get_all_contiguous_soft_mask(
-//     int8_t wedge_index, int8_t wedge_sign, BLOCK_SIZE sb_type,
-//     int boundary_index) {
-//   return av2_wedge_params_lookup[sb_type]
-//       .all_masks[wedge_sign][wedge_index][boundary_index];
-// }
-//
-// static INLINE int8_t get_wedge_boundary_type(BLOCK_SIZE bsize) {
-//   int8_t boundary_type = 1;  // smooth mask
-//   if (bsize <= BLOCK_16X16) {
-//     boundary_type = 0;  // sharp mask
-//   }
-//   return boundary_type;
-// }
+static INLINE const uint8_t *av2_get_all_contiguous_soft_mask(
+    int8_t wedge_index, int8_t wedge_sign, BLOCK_SIZE sb_type,
+    int boundary_index) {
+  return av2_wedge_params_lookup[sb_type]
+      .all_masks[wedge_sign][wedge_index][boundary_index];
+}
+
+static INLINE int8_t get_wedge_boundary_type(BLOCK_SIZE bsize) {
+  int8_t boundary_type = 1;  // smooth mask
+  if (bsize <= BLOCK_16X16) {
+    boundary_type = 0;  // sharp mask
+  }
+  return boundary_type;
+}
 
 static INLINE const uint8_t *av2_get_contiguous_soft_mask_decision(
     int8_t wedge_index, int8_t wedge_sign, int boundary_index,
