@@ -345,23 +345,23 @@ static INLINE int get_mvd_from_amvd_index(int index) {
   return this_mvd_comp;
 }
 
-// // Check if the MVD is valid for AMVD mode or not
-// static INLINE int is_valid_amvd_mvd(const MV mvd) {
-//   const MV mvd_index = { get_index_from_amvd_mvd(mvd.row),
-//                          get_index_from_amvd_mvd(mvd.col) };
+// Check if the MVD is valid for AMVD mode or not
+static INLINE int is_valid_amvd_mvd(const MV mvd) {
+  const MV mvd_index = { get_index_from_amvd_mvd(mvd.row),
+                         get_index_from_amvd_mvd(mvd.col) };
 
-//   assert(mvd.row == get_mvd_from_amvd_index(mvd_index.row));
-//   assert(mvd.col == get_mvd_from_amvd_index(mvd_index.col));
+  assert(mvd.row == get_mvd_from_amvd_index(mvd_index.row));
+  assert(mvd.col == get_mvd_from_amvd_index(mvd_index.col));
 
-//   return (abs(mvd_index.row) <= MAX_AMVD_INDEX &&
-//           abs(mvd_index.col) <= MAX_AMVD_INDEX);
-// }
+  return (abs(mvd_index.row) <= MAX_AMVD_INDEX &&
+          abs(mvd_index.col) <= MAX_AMVD_INDEX);
+}
 
-// // Compute the MVD value from the MV and refMV for AMVD mode
-// static INLINE void get_adaptive_mvd_from_ref_mv(MV mv, MV ref_mv, MV *mvd) {
-//   mvd->row = mv.row - ref_mv.row;
-//   mvd->col = mv.col - ref_mv.col;
-// }
+// Compute the MVD value from the MV and refMV for AMVD mode
+static INLINE void get_adaptive_mvd_from_ref_mv(MV mv, MV ref_mv, MV *mvd) {
+  mvd->row = mv.row - ref_mv.row;
+  mvd->col = mv.col - ref_mv.col;
+}
 
 static INLINE int16_t get_amvd_index_from_mvd(int mve) {
   int index;

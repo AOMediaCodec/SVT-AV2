@@ -3775,174 +3775,174 @@ int joint_mvd_search(const AV2_COMMON *const cm, MACROBLOCKD *xd,
 //
 //// motion search for near_new and new_near mode when adaptive MVD resolution is
 //// applied
-//int adaptive_mvd_search(const AV2_COMMON *const cm, MACROBLOCKD *xd,
-//                        SUBPEL_MOTION_SEARCH_PARAMS *ms_params, MV start_mv,
-//                        MV *bestmv, int *distortion, unsigned int *sse1) {
-//  // const int iters_per_step = ms_params->iters_per_step;
-//  MV_COST_PARAMS *mv_cost_params = &ms_params->mv_cost_params;
-//  const SUBPEL_SEARCH_VAR_PARAMS *var_params = &ms_params->var_params;
-//  const SUBPEL_SEARCH_TYPE subpel_search_type =
-//      ms_params->var_params.subpel_search_type;
-//  const SubpelMvLimits *mv_limits = &ms_params->mv_limits;
+int adaptive_mvd_search(const AV2_COMMON *const cm, MACROBLOCKD *xd,
+                        SUBPEL_MOTION_SEARCH_PARAMS *ms_params, MV start_mv,
+                        MV *bestmv, int *distortion, unsigned int *sse1) {
+  // const int iters_per_step = ms_params->iters_per_step;
+  MV_COST_PARAMS *mv_cost_params = &ms_params->mv_cost_params;
+  const SUBPEL_SEARCH_VAR_PARAMS *var_params = &ms_params->var_params;
+  //const SUBPEL_SEARCH_TYPE subpel_search_type =
+  //    ms_params->var_params.subpel_search_type;
+  const SubpelMvLimits *mv_limits = &ms_params->mv_limits;
+
+  MB_MODE_INFO *const mbmi = xd->mi[0];
+  set_amvd_mv_precision(mbmi, mbmi->max_mv_precision);
+  mv_cost_params->pb_mv_precision = mbmi->pb_mv_precision;
+
+  unsigned int besterr = INT_MAX;
+
+  MV this_mvd;
+  get_adaptive_mvd_from_ref_mv(start_mv, *ms_params->mv_cost_params.ref_mv,
+                               &this_mvd);
+  if (is_valid_amvd_mvd(this_mvd)) {
+    *bestmv = start_mv;
+
+    //if (subpel_search_type != FILTER_UNUSED) {
+      besterr = upsampled_setup_center_error(xd, cm, bestmv, var_params,
+                                             mv_cost_params, sse1, distortion);
+    //} else {
+    //  besterr = setup_center_error(xd, bestmv, var_params, mv_cost_params, sse1,
+    //                               distortion);
+    //}
+  }
+
+  MV iter_center_mv = start_mv;
+  const int cand_pos[4][2] = {
+    { 0, -1 },  // left
+    { 0, +1 },  // right
+    { -1, 0 },  // above
+    { +1, 0 }   // down
+  };
+
+  for (int curr_index = 1; curr_index <= MAX_AMVD_INDEX; curr_index++) {
+    MV candidate_mv[2];
+    int dummy = 0;
+    // loop 4 directions, left, right, above, and right
+    for (int i = 0; i < 4; ++i) {
+      const MV cur_mvd_idx = { cand_pos[i][0] * curr_index,
+                               cand_pos[i][1] * curr_index };
+      //  printf("curr_index = %d row = %d col = %d \n ", curr_index
+      //  ,cur_mvd_idx.row, cur_mvd_idx.col);
+
+      const MV cur_mvd = { get_mvd_from_amvd_index(cur_mvd_idx.row),
+                           get_mvd_from_amvd_index(cur_mvd_idx.col) };
+      candidate_mv[0].row = iter_center_mv.row + cur_mvd.row;
+      candidate_mv[0].col = iter_center_mv.col + cur_mvd.col;
+      assert(is_valid_amvd_mvd(cur_mvd));
+
+      check_better(xd, cm, &candidate_mv[0], bestmv, mv_limits, var_params,
+                   mv_cost_params, &besterr, sse1, distortion, &dummy);
+    }
+    int abs_mvd_from_idx = get_mvd_from_amvd_index(curr_index);
+
+    if (abs_mvd_from_idx >= 16) {
+      if (abs(bestmv->row - start_mv.row) <= abs_mvd_from_idx / 4 &&
+          abs(bestmv->col - start_mv.col) <= abs_mvd_from_idx / 4)
+        break;
+    }
+  }
+  return besterr;
+}
 //
-//  MB_MODE_INFO *const mbmi = xd->mi[0];
-//  set_amvd_mv_precision(mbmi, mbmi->max_mv_precision);
-//  mv_cost_params->pb_mv_precision = mbmi->pb_mv_precision;
-//
-//  unsigned int besterr = INT_MAX;
-//
-//  MV this_mvd;
-//  get_adaptive_mvd_from_ref_mv(start_mv, *ms_params->mv_cost_params.ref_mv,
-//                               &this_mvd);
-//  if (is_valid_amvd_mvd(this_mvd)) {
-//    *bestmv = start_mv;
-//
-//    if (subpel_search_type != FILTER_UNUSED) {
-//      besterr = upsampled_setup_center_error(xd, cm, bestmv, var_params,
-//                                             mv_cost_params, sse1, distortion);
-//    } else {
-//      besterr = setup_center_error(xd, bestmv, var_params, mv_cost_params, sse1,
-//                                   distortion);
-//    }
-//  }
-//
-//  MV iter_center_mv = start_mv;
-//  const int cand_pos[4][2] = {
-//    { 0, -1 },  // left
-//    { 0, +1 },  // right
-//    { -1, 0 },  // above
-//    { +1, 0 }   // down
-//  };
-//
-//  for (int curr_index = 1; curr_index <= MAX_AMVD_INDEX; curr_index++) {
-//    MV candidate_mv[2];
-//    int dummy = 0;
-//    // loop 4 directions, left, right, above, and right
-//    for (int i = 0; i < 4; ++i) {
-//      const MV cur_mvd_idx = { cand_pos[i][0] * curr_index,
-//                               cand_pos[i][1] * curr_index };
-//      //  printf("curr_index = %d row = %d col = %d \n ", curr_index
-//      //  ,cur_mvd_idx.row, cur_mvd_idx.col);
-//
-//      const MV cur_mvd = { get_mvd_from_amvd_index(cur_mvd_idx.row),
-//                           get_mvd_from_amvd_index(cur_mvd_idx.col) };
-//      candidate_mv[0].row = iter_center_mv.row + cur_mvd.row;
-//      candidate_mv[0].col = iter_center_mv.col + cur_mvd.col;
-//      assert(is_valid_amvd_mvd(cur_mvd));
-//
-//      check_better(xd, cm, &candidate_mv[0], bestmv, mv_limits, var_params,
-//                   mv_cost_params, &besterr, sse1, distortion, &dummy);
-//    }
-//    int abs_mvd_from_idx = get_mvd_from_amvd_index(curr_index);
-//
-//    if (abs_mvd_from_idx >= 16) {
-//      if (abs(bestmv->row - start_mv.row) <= abs_mvd_from_idx / 4 &&
-//          abs(bestmv->col - start_mv.col) <= abs_mvd_from_idx / 4)
-//        break;
-//    }
-//  }
-//  return besterr;
-//}
-//
-//int av2_joint_amvd_motion_search(const AV2_COMMON *const cm, MACROBLOCKD *xd,
-//                                 SUBPEL_MOTION_SEARCH_PARAMS *ms_params,
-//                                 const MV *start_mv, MV *bestmv,
-//                                 int *distortion, unsigned int *sse1,
-//                                 int ref_idx, MV *other_mv, MV *best_other_mv,
-//                                 uint16_t *second_pred,
-//                                 InterPredParams *inter_pred_params) {
-//  // const int iters_per_step = ms_params->iters_per_step;
-//  const MV_COST_PARAMS *mv_cost_params = &ms_params->mv_cost_params;
-//  const SUBPEL_SEARCH_VAR_PARAMS *var_params = &ms_params->var_params;
-//  const SUBPEL_SEARCH_TYPE subpel_search_type =
-//      ms_params->var_params.subpel_search_type;
-//  const SubpelMvLimits *mv_limits = &ms_params->mv_limits;
-//
-//  MB_MODE_INFO *const mbmi = xd->mi[0];
-//  // perform prediction for second MV
-//  const BLOCK_SIZE bsize = mbmi->sb_type[PLANE_TYPE_Y];
-//
-//  set_amvd_mv_precision(mbmi, mbmi->max_mv_precision);
-//
-//  unsigned int besterr = INT_MAX;
-//  MV this_mvd;
-//  get_adaptive_mvd_from_ref_mv(*start_mv, *mv_cost_params->ref_mv, &this_mvd);
-//  if (is_valid_amvd_mvd(this_mvd)) {
-//    *bestmv = *start_mv;
-//    *best_other_mv = *other_mv;
-//
-//    if (subpel_search_type != FILTER_UNUSED) {
-//      besterr = upsampled_setup_center_error(xd, cm, bestmv, var_params,
-//                                             mv_cost_params, sse1, distortion);
-//    } else {
-//      besterr = setup_center_error(xd, bestmv, var_params, mv_cost_params, sse1,
-//                                   distortion);
-//    }
-//  }
-//
-//  MV iter_center_mv = *start_mv;
-//  const int cand_pos[4][2] = {
-//    { 0, -1 },  // left
-//    { 0, +1 },  // right
-//    { -1, 0 },  // above
-//    { +1, 0 }   // down
-//  };
-//
-//  const int same_side = is_ref_frame_same_side(cm, mbmi);
-//
-//  const int cur_ref_dist =
-//      cm->ref_frame_relative_dist[mbmi->ref_frame[ref_idx]];
-//  int other_ref_dist =
-//      cm->ref_frame_relative_dist[mbmi->ref_frame[1 - ref_idx]];
-//
-//  other_ref_dist = same_side ? other_ref_dist : -other_ref_dist;
-//
-//  for (int curr_index = 1; curr_index <= MAX_AMVD_INDEX; curr_index++) {
-//    int dummy = 0;
-//    MV candidate_mv[2];
-//    // loop left, right, above, bottom directions
-//    for (int i = 0; i < 4; ++i) {
-//      const MV cur_mvd_idx = { cand_pos[i][0] * curr_index,
-//                               cand_pos[i][1] * curr_index };
-//      //  printf("curr_index = %d row = %d col = %d \n ", curr_index
-//      //  ,cur_mvd_idx.row, cur_mvd_idx.col);
-//      const MV cur_mvd = { get_mvd_from_amvd_index(cur_mvd_idx.row),
-//                           get_mvd_from_amvd_index(cur_mvd_idx.col) };
-//      assert(is_valid_amvd_mvd(cur_mvd));
-//
-//      MV other_mvd = { 0, 0 };
-//      candidate_mv[0].row = iter_center_mv.row + cur_mvd.row;
-//      candidate_mv[0].col = iter_center_mv.col + cur_mvd.col;
-//
-//      get_mv_projection(&other_mvd, cur_mvd, other_ref_dist, cur_ref_dist);
-//      scale_other_mvd(&other_mvd, mbmi->jmvd_scale_mode, mbmi->mode,
-//                      mbmi->use_amvd);
-//
-//      candidate_mv[1].row = (int)(other_mv->row + other_mvd.row);
-//      candidate_mv[1].col = (int)(other_mv->col + other_mvd.col);
-//      if (av2_is_subpelmv_in_range(mv_limits, candidate_mv[1]) == 0) continue;
-//      av2_enc_build_one_inter_predictor(second_pred, block_size_wide[bsize],
-//                                        &candidate_mv[1], inter_pred_params);
-//      check_better(xd, cm, &candidate_mv[0], bestmv, mv_limits, var_params,
-//                   mv_cost_params, &besterr, sse1, distortion, &dummy);
-//
-//      // best mv on the other reference list
-//      if (bestmv->row == candidate_mv[0].row &&
-//          bestmv->col == candidate_mv[0].col) {
-//        best_other_mv->row = candidate_mv[1].row;
-//        best_other_mv->col = candidate_mv[1].col;
-//      }
-//    }
-//    int abs_mvd_from_idx = get_mvd_from_amvd_index(curr_index);
-//
-//    if (abs_mvd_from_idx >= 16) {
-//      if (abs(bestmv->row - start_mv->row) <= abs_mvd_from_idx / 4 &&
-//          abs(bestmv->col - start_mv->col) <= abs_mvd_from_idx / 4)
-//        break;
-//    }
-//  }
-//  return besterr;
-//}
+int av2_joint_amvd_motion_search(const AV2_COMMON *const cm, MACROBLOCKD *xd,
+                                 SUBPEL_MOTION_SEARCH_PARAMS *ms_params,
+                                 const MV *start_mv, MV *bestmv,
+                                 int *distortion, unsigned int *sse1,
+                                 int ref_idx, MV *other_mv, MV *best_other_mv,
+                                 uint16_t *second_pred,
+                                 InterPredParams *inter_pred_params) {
+  // const int iters_per_step = ms_params->iters_per_step;
+  const MV_COST_PARAMS *mv_cost_params = &ms_params->mv_cost_params;
+  const SUBPEL_SEARCH_VAR_PARAMS *var_params = &ms_params->var_params;
+  //const SUBPEL_SEARCH_TYPE subpel_search_type =
+  //    ms_params->var_params.subpel_search_type;
+  const SubpelMvLimits *mv_limits = &ms_params->mv_limits;
+
+  MB_MODE_INFO *const mbmi = xd->mi[0];
+  // perform prediction for second MV
+  const BLOCK_SIZE bsize = mbmi->sb_type[PLANE_TYPE_Y];
+
+  set_amvd_mv_precision(mbmi, mbmi->max_mv_precision);
+
+  unsigned int besterr = INT_MAX;
+  MV this_mvd;
+  get_adaptive_mvd_from_ref_mv(*start_mv, *mv_cost_params->ref_mv, &this_mvd);
+  if (is_valid_amvd_mvd(this_mvd)) {
+    *bestmv = *start_mv;
+    *best_other_mv = *other_mv;
+
+    //if (subpel_search_type != FILTER_UNUSED) {
+      besterr = upsampled_setup_center_error(xd, cm, bestmv, var_params,
+                                             mv_cost_params, sse1, distortion);
+    //} else {
+    //  besterr = setup_center_error(xd, bestmv, var_params, mv_cost_params, sse1,
+    //                               distortion);
+    //}
+  }
+
+  MV iter_center_mv = *start_mv;
+  const int cand_pos[4][2] = {
+    { 0, -1 },  // left
+    { 0, +1 },  // right
+    { -1, 0 },  // above
+    { +1, 0 }   // down
+  };
+
+  const int same_side = is_ref_frame_same_side(cm, mbmi);
+
+  const int cur_ref_dist =
+      cm->ref_frame_relative_dist[mbmi->ref_frame[ref_idx]];
+  int other_ref_dist =
+      cm->ref_frame_relative_dist[mbmi->ref_frame[1 - ref_idx]];
+
+  other_ref_dist = same_side ? other_ref_dist : -other_ref_dist;
+
+  for (int curr_index = 1; curr_index <= MAX_AMVD_INDEX; curr_index++) {
+    int dummy = 0;
+    MV candidate_mv[2];
+    // loop left, right, above, bottom directions
+    for (int i = 0; i < 4; ++i) {
+      const MV cur_mvd_idx = { cand_pos[i][0] * curr_index,
+                               cand_pos[i][1] * curr_index };
+      //  printf("curr_index = %d row = %d col = %d \n ", curr_index
+      //  ,cur_mvd_idx.row, cur_mvd_idx.col);
+      const MV cur_mvd = { get_mvd_from_amvd_index(cur_mvd_idx.row),
+                           get_mvd_from_amvd_index(cur_mvd_idx.col) };
+      assert(is_valid_amvd_mvd(cur_mvd));
+
+      MV other_mvd = { 0, 0 };
+      candidate_mv[0].row = iter_center_mv.row + cur_mvd.row;
+      candidate_mv[0].col = iter_center_mv.col + cur_mvd.col;
+
+      get_mv_projection(&other_mvd, cur_mvd, other_ref_dist, cur_ref_dist);
+      scale_other_mvd(&other_mvd, mbmi->jmvd_scale_mode, mbmi->mode,
+                      mbmi->use_amvd);
+
+      candidate_mv[1].row = (int)(other_mv->row + other_mvd.row);
+      candidate_mv[1].col = (int)(other_mv->col + other_mvd.col);
+      if (av2_is_subpelmv_in_range(mv_limits, candidate_mv[1]) == 0) continue;
+      av2_enc_build_one_inter_predictor(second_pred, block_size_wide[bsize],
+                                        &candidate_mv[1], inter_pred_params);
+      check_better(xd, cm, &candidate_mv[0], bestmv, mv_limits, var_params,
+                   mv_cost_params, &besterr, sse1, distortion, &dummy);
+
+      // best mv on the other reference list
+      if (bestmv->row == candidate_mv[0].row &&
+          bestmv->col == candidate_mv[0].col) {
+        best_other_mv->row = candidate_mv[1].row;
+        best_other_mv->col = candidate_mv[1].col;
+      }
+    }
+    int abs_mvd_from_idx = get_mvd_from_amvd_index(curr_index);
+
+    if (abs_mvd_from_idx >= 16) {
+      if (abs(bestmv->row - start_mv->row) <= abs_mvd_from_idx / 4 &&
+          abs(bestmv->col - start_mv->col) <= abs_mvd_from_idx / 4)
+        break;
+    }
+  }
+  return besterr;
+}
 //
 //int av2_find_best_sub_pixel_tree_pruned_evenmore(
 //    MACROBLOCKD *xd, const AV2_COMMON *const cm,
