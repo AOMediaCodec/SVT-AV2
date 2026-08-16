@@ -488,22 +488,22 @@ int joint_mvd_search(const AV2_COMMON *const cm, MACROBLOCKD *xd,
 //                                   uint16_t *second_pred,
 //                                   InterPredParams *inter_pred_params);
 //
-//// motion search for near_new and new_near mode when adaptive MVD resolution is
-//// applied
-//int adaptive_mvd_search(const AV2_COMMON *const cm, MACROBLOCKD *xd,
-//                        SUBPEL_MOTION_SEARCH_PARAMS *ms_params, MV start_mv,
-//                        MV *bestmv, int *distortion, unsigned int *sse1);
+// motion search for near_new and new_near mode when adaptive MVD resolution is
+// applied
+int adaptive_mvd_search(const AV2_COMMON *const cm, MACROBLOCKD *xd,
+                        SUBPEL_MOTION_SEARCH_PARAMS *ms_params, MV start_mv,
+                        MV *bestmv, int *distortion, unsigned int *sse1);
 //void av2_amvd_joint_motion_search(const struct AV2_COMP *cpi, MACROBLOCK *x,
 //                                  BLOCK_SIZE bsize, int_mv *cur_mv,
 //                                  const uint8_t *mask, int mask_stride,
 //                                  int *rate_mv);
-//int av2_joint_amvd_motion_search(const AV2_COMMON *const cm, MACROBLOCKD *xd,
-//                                 SUBPEL_MOTION_SEARCH_PARAMS *ms_params,
-//                                 const MV *start_mv, MV *bestmv,
-//                                 int *distortion, unsigned int *sse1,
-//                                 int ref_idx, MV *other_mv, MV *best_other_mv,
-//                                 uint16_t *second_pred,
-//                                 InterPredParams *inter_pred_params);
+int av2_joint_amvd_motion_search(const AV2_COMMON *const cm, MACROBLOCKD *xd,
+                                 SUBPEL_MOTION_SEARCH_PARAMS *ms_params,
+                                 const MV *start_mv, MV *bestmv,
+                                 int *distortion, unsigned int *sse1,
+                                 int ref_idx, MV *other_mv, MV *best_other_mv,
+                                 uint16_t *second_pred,
+                                 InterPredParams *inter_pred_params);
 //
 void av2_make_default_subpel_ms_params(SUBPEL_MOTION_SEARCH_PARAMS *ms_params,
                                        /*const struct AV2_COMP *cpi,*/

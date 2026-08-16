@@ -1021,24 +1021,23 @@ void av2_compound_single_motion_search(/*const AV2_COMP *cpi,*/
     set_amvd_mv_precision(mbmi, mbmi->max_mv_precision);
     pb_mv_precision = mbmi->pb_mv_precision;
   }
-  //if (is_adaptive_mvd &&
-  //    !is_joint_amvd_coding_mode(mbmi->mode, mbmi->use_amvd)) {
-  //  int dis; /* TODO: use dis in distortion calculation later. */
-  //  unsigned int sse;
-  //  SUBPEL_MOTION_SEARCH_PARAMS ms_params;
-  //  av2_make_default_subpel_ms_params(&ms_params, cm, mv_costs, mv_limits, x,
-  //                                    bsize, &ref_mv.as_mv,
-  //                                    pb_mv_precision, 0, NULL);
-  //  av2_set_ms_compound_refs(&ms_params.var_params.ms_buffers, second_pred,
-  //                           mask, mask_stride, ref_idx);
-  //  ms_params.forced_stop = EIGHTH_PEL;
-  //
-  //  bestsme = adaptive_mvd_search(cm, xd, &ms_params, ref_mv.as_mv,
-  //                                &best_mv.as_mv, &dis, &sse);
-  //
-  //  if (bestsme == INT_MAX) best_mv.as_int = INVALID_MV;
-  //} else
-  if ((mbmi->mode == JOINT_NEWMV || mbmi->mode == JOINT_NEWMV_OPTFLOW) &&
+  if (is_adaptive_mvd &&
+      !is_joint_amvd_coding_mode(mbmi->mode, mbmi->use_amvd)) {
+    int dis; /* TODO: use dis in distortion calculation later. */
+    unsigned int sse;
+    SUBPEL_MOTION_SEARCH_PARAMS ms_params;
+    av2_make_default_subpel_ms_params(&ms_params, cm, x,
+                                      bsize, &ref_mv.as_mv,
+                                      pb_mv_precision, 0, NULL);
+    av2_set_ms_compound_refs(&ms_params.var_params.ms_buffers, second_pred,
+                             mask, mask_stride, ref_idx);
+    ms_params.forced_stop = EIGHTH_PEL;
+
+    bestsme = adaptive_mvd_search(cm, xd, &ms_params, ref_mv.as_mv,
+                                  &best_mv.as_mv, &dis, &sse);
+
+    if (bestsme == INT_MAX) best_mv.as_int = INVALID_MV;
+  } else if ((mbmi->mode == JOINT_NEWMV || mbmi->mode == JOINT_NEWMV_OPTFLOW) &&
              mbmi->use_amvd == 0) {
     int dis; /* TODO: use dis in distortion calculation later. */
     unsigned int sse;
@@ -1062,26 +1061,26 @@ void av2_compound_single_motion_search(/*const AV2_COMP *cpi,*/
                                  &best_other_mv.as_mv, second_pred,
                                  &inter_pred_params, NULL);
     //}
+  } else if ((mbmi->mode == JOINT_NEWMV || mbmi->mode == JOINT_NEWMV_OPTFLOW) &&
+             mbmi->use_amvd) {
+    int dis; /* TODO: use dis in distortion calculation later. */
+    unsigned int sse;
+    SUBPEL_MOTION_SEARCH_PARAMS ms_params;
+    av2_make_default_subpel_ms_params(&ms_params, cm, x,
+                                      bsize, &ref_mv.as_mv,
+                                      pb_mv_precision, 0, NULL);
+    av2_set_ms_compound_refs(&ms_params.var_params.ms_buffers, second_pred,
+                             mask, mask_stride, ref_idx);
+    ms_params.forced_stop = EIGHTH_PEL;
+
+    bestsme = av2_joint_amvd_motion_search(
+        cm, xd, &ms_params, &ref_mv.as_mv, &best_mv.as_mv, &dis, &sse, ref_idx,
+        other_mv, &best_other_mv.as_mv, second_pred, &inter_pred_params);
+    if (bestsme == INT_MAX) {
+      best_mv.as_int = INVALID_MV;
+      best_other_mv.as_int = INVALID_MV;
+    }
   }
-  //else if ((mbmi->mode == JOINT_NEWMV || mbmi->mode == JOINT_NEWMV_OPTFLOW) &&
-  //           mbmi->use_amvd) {
-  //  int dis; /* TODO: use dis in distortion calculation later. */
-  //  unsigned int sse;
-  //  SUBPEL_MOTION_SEARCH_PARAMS ms_params;
-  //  av2_make_default_subpel_ms_params(&ms_params, cm, mv_costs, mv_limits, x,
-  //                                    bsize, &ref_mv.as_mv,
-  //                                    pb_mv_precision, 0, NULL);
-  //  av2_set_ms_compound_refs(&ms_params.var_params.ms_buffers, second_pred,
-  //                           mask, mask_stride, ref_idx);
-  //  ms_params.forced_stop = EIGHTH_PEL;
-  //
-  //  bestsme = av2_joint_amvd_motion_search(
-  //      cm, xd, &ms_params, &ref_mv.as_mv, &best_mv.as_mv, &dis, &sse, ref_idx,
-  //      other_mv, &best_other_mv.as_mv, second_pred, &inter_pred_params);
-  //  if (bestsme == INT_MAX) {
-  //    best_mv.as_int = INVALID_MV;
-  //    best_other_mv.as_int = INVALID_MV;
-  //  }
   //} else {
   //  if (mbmi->use_amvd) assert(0);
 //    // Make motion search params
