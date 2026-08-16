@@ -280,6 +280,12 @@ static void determine_compound_mode(PictureControlSet* pcs, ModeDecisionContext*
         assert(0);
         break;
     }
+    cand->mbmi.interinter_comp.type                 = block_mi->interinter_comp.type;
+    cand->mbmi.interinter_comp.wedge_index          = block_mi->interinter_comp.wedge_index;
+    cand->mbmi.interinter_comp.wedge_sign           = block_mi->interinter_comp.wedge_sign;
+    cand->mbmi.interinter_comp.wedge_boundary_index = get_wedge_boundary_type(av1_to_av2_bsize[ctx->blk_geom->bsize]);
+    cand->mbmi.interinter_comp.mask_type            = block_mi->interinter_comp.mask_type;
+    cand->mbmi.comp_group_idx                       = block_mi->comp_group_idx;
 }
 
 // For subpel precision MVs, ensure the MV can be signaled with the set precision, based
