@@ -515,6 +515,7 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     memset(p, 0, sizeof(*p));
 
     p->seq_profile_idc   = MAIN_420_10_IP0; /* 0 */
+    p->single_picture_header_flag = 0;
     p->seq_max_level_idx = set_bitstream_level_tier(
         scs->seq_header.max_frame_width, scs->seq_header.max_frame_height, scs->frame_rate, NULL);
     p->bit_depth     = 8;
@@ -539,7 +540,10 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     p->def_max_drl_bits                        = 3;
     p->def_max_bvp_drl_bits                    = 3;
     p->num_same_ref_compound                   = 0;
-    p->enable_adaptive_mvd                     = 0;
+    const uint8_t seq_amvd_level = scs->allintra ? svt_aom_get_amvd_level_allintra(scs->static_config.enc_mode)
+        : scs->static_config.rtc                 ? svt_aom_get_amvd_level_rtc(scs->static_config.enc_mode)
+                                                 : svt_aom_get_amvd_level_default(scs->static_config.enc_mode);
+    p->enable_adaptive_mvd       = !p->single_picture_header_flag && seq_amvd_level;
     const uint8_t seq_jmvd_level = scs->allintra ? svt_aom_get_jmvd_level_allintra(scs->static_config.enc_mode)
         : scs->static_config.rtc                 ? svt_aom_get_jmvd_level_rtc(scs->static_config.enc_mode)
                                                  : svt_aom_get_jmvd_level_default(scs->static_config.enc_mode);

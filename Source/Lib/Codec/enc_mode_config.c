@@ -3793,6 +3793,54 @@ void svt_aom_set_jmvd_controls(ModeDecisionContext* ctx, uint8_t jmvd_level) {
     }
 }
 
+uint8_t svt_aom_get_amvd_level_default(EncMode enc_mode) {
+    uint8_t amvd_level;
+
+    if (enc_mode <= ENC_M1) {
+        amvd_level = 2;
+    } else {
+        amvd_level = 0;
+    }
+    return amvd_level;
+}
+
+uint8_t svt_aom_get_amvd_level_rtc(EncMode enc_mode) {
+    (void)enc_mode;
+    uint8_t amvd_level = 0;
+    return amvd_level;
+}
+
+uint8_t svt_aom_get_amvd_level_allintra(EncMode enc_mode) {
+    (void)enc_mode;
+    uint8_t amvd_level = 0;
+    return amvd_level;
+}
+
+void svt_aom_set_amvd_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, uint8_t amvd_level) {
+    AmvdCtrls* amvd_ctrls = &ctx->amvd_ctrls;
+
+    switch (amvd_level) {
+    case 0:
+        amvd_ctrls->enabled       = 0;
+        amvd_ctrls->skip_near_new = 0;
+        amvd_ctrls->rate_breakout = 0;
+        break;
+    case 1:
+        amvd_ctrls->enabled       = 1;
+        amvd_ctrls->skip_near_new = 0;
+        amvd_ctrls->rate_breakout = 1;
+        break;
+    case 2:
+        amvd_ctrls->enabled       = 1;
+        amvd_ctrls->skip_near_new = pcs->temporal_layer_index >= 3;
+        amvd_ctrls->rate_breakout = 1;
+        break;
+    default:
+        assert(0);
+        break;
+    }
+}
+
 void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level) {
     WmCtrls* wm_ctrls = &ctx->wm_ctrls;
 
@@ -5413,6 +5461,7 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
     svt_aom_set_wm_controls(ctx, pcs->wm_level);
     svt_aom_set_cwp_controls(ctx, pcs->cwp_level);
     svt_aom_set_jmvd_controls(ctx, pcs->jmvd_level);
+    svt_aom_set_amvd_controls(pcs, ctx, pcs->amvd_level);
 
     ctx->unipred3x3_injection = pcs->unipred3x3_injection;
     svt_aom_set_bipred3x3_controls(ctx, pcs->bipred3x3_injection);
@@ -5518,6 +5567,7 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
     svt_aom_set_wm_controls(ctx, pcs->wm_level);
     svt_aom_set_cwp_controls(ctx, pcs->cwp_level);
     svt_aom_set_jmvd_controls(ctx, pcs->jmvd_level);
+    svt_aom_set_amvd_controls(pcs, ctx, pcs->amvd_level);
 
     ctx->unipred3x3_injection = pcs->unipred3x3_injection;
     svt_aom_set_bipred3x3_controls(ctx, pcs->bipred3x3_injection);
@@ -5621,6 +5671,7 @@ void svt_aom_sig_deriv_enc_dec_allintra(PictureControlSet* pcs, ModeDecisionCont
     svt_aom_set_wm_controls(ctx, 0);
     svt_aom_set_cwp_controls(ctx, 0);
     svt_aom_set_jmvd_controls(ctx, pcs->jmvd_level);
+    svt_aom_set_amvd_controls(pcs, ctx, pcs->amvd_level);
     ctx->unipred3x3_injection = 0;
     svt_aom_set_bipred3x3_controls(ctx, 0);
     set_inter_comp_controls(ctx, 0);
@@ -6017,6 +6068,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     }
     pcs->cwp_level  = svt_aom_get_cwp_level_default(enc_mode);
     pcs->jmvd_level = svt_aom_get_jmvd_level_default(enc_mode);
+    pcs->amvd_level = svt_aom_get_amvd_level_default(enc_mode);
 
     bool enable_wm = pcs->wm_level ? 1 : 0;
     if (av2_cm->seq_params.seq_frame_motion_modes_present_flag) {
@@ -6387,6 +6439,7 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
 
     pcs->cwp_level  = svt_aom_get_cwp_level_rtc(enc_mode);
     pcs->jmvd_level = svt_aom_get_jmvd_level_rtc(enc_mode);
+    pcs->amvd_level = svt_aom_get_amvd_level_rtc(enc_mode);
 
     frm_hdr->allow_warped_motion       = 0;
     frm_hdr->is_motion_mode_switchable = 0;
@@ -6656,6 +6709,7 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
 
     pcs->cwp_level  = svt_aom_get_cwp_level_allintra(enc_mode);
     pcs->jmvd_level = svt_aom_get_jmvd_level_allintra(enc_mode);
+    pcs->amvd_level = svt_aom_get_amvd_level_allintra(enc_mode);
 
     pcs->approx_inter_rate = 0;
 

@@ -450,6 +450,15 @@ typedef struct JmvdCtrls {
     uint8_t max_drl;
 } JmvdCtrls;
 
+typedef struct AmvdCtrls {
+    bool enabled;
+    // Skip injecting the NEAR_NEWMV/NEW_NEARMV AMVD arms
+    bool skip_near_new;
+    // Skip the AMVD arm's motion search when its already-known rate (ref frame, mode, motion mode,
+    // jmvd scale, and DRL cost), priced at zero distortion, already exceeds the best MDS0 cost found so far
+    bool rate_breakout;
+} AmvdCtrls;
+
 typedef struct UvCtrls {
     uint8_t enabled;
     // Indicates the chroma search mode
@@ -747,6 +756,7 @@ typedef struct ModeDecisionContext {
     WmCtrls           wm_ctrls;
     CwpCtrls          cwp_ctrls;
     JmvdCtrls         jmvd_ctrls;
+    AmvdCtrls         amvd_ctrls;
     UvCtrls           uv_ctrls;
     uint8_t           unipred3x3_injection;
     Bipred3x3Controls bipred3x3_ctrls;
