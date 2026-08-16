@@ -1290,25 +1290,25 @@ static AVM_INLINE void write_is_inter(const AV2_COMMON* cm, const MACROBLOCKD* x
     avm_write_symbol(w, is_inter, ec_ctx->intra_inter_cdf[ctx], 2);
 }
 
-// static void write_wedge_mode(avm_writer *w, FRAME_CONTEXT *ec_ctx,
-//                              const BLOCK_SIZE bsize, const int8_t wedge_index) {
-//   (void)bsize;
-//   const int wedge_angle = wedge_index_2_angle[wedge_index];
-//   const int wedge_dist = wedge_index_2_dist[wedge_index];
-//   const int wedge_quad = (wedge_angle / QUAD_WEDGE_ANGLES);
-//   const int wedge_angle_in_quad = (wedge_angle % QUAD_WEDGE_ANGLES);
-//   avm_write_symbol(w, wedge_quad, ec_ctx->wedge_quad_cdf, WEDGE_QUADS);
-//   avm_write_symbol(w, wedge_angle_in_quad, ec_ctx->wedge_angle_cdf[wedge_quad],
-//                    QUAD_WEDGE_ANGLES);
-//   if ((wedge_angle >= H_WEDGE_ANGLES) ||
-//       (wedge_angle == WEDGE_90 || wedge_angle == WEDGE_0)) {
-//     assert(wedge_dist != 0);
-//     avm_write_symbol(w, wedge_dist - 1, ec_ctx->wedge_dist_cdf2,
-//                      NUM_WEDGE_DIST - 1);
-//   } else {
-//     avm_write_symbol(w, wedge_dist, ec_ctx->wedge_dist_cdf, NUM_WEDGE_DIST);
-//   }
-// }
+static void write_wedge_mode(avm_writer *w, FRAME_CONTEXT *ec_ctx,
+                             const BLOCK_SIZE bsize, const int8_t wedge_index) {
+  (void)bsize;
+  const int wedge_angle = wedge_index_2_angle[wedge_index];
+  const int wedge_dist = wedge_index_2_dist[wedge_index];
+  const int wedge_quad = (wedge_angle / QUAD_WEDGE_ANGLES);
+  const int wedge_angle_in_quad = (wedge_angle % QUAD_WEDGE_ANGLES);
+  avm_write_symbol(w, wedge_quad, ec_ctx->wedge_quad_cdf, WEDGE_QUADS);
+  avm_write_symbol(w, wedge_angle_in_quad, ec_ctx->wedge_angle_cdf[wedge_quad],
+                   QUAD_WEDGE_ANGLES);
+  if ((wedge_angle >= H_WEDGE_ANGLES) ||
+      (wedge_angle == WEDGE_90 || wedge_angle == WEDGE_0)) {
+    assert(wedge_dist != 0);
+    avm_write_symbol(w, wedge_dist - 1, ec_ctx->wedge_dist_cdf2,
+                     NUM_WEDGE_DIST - 1);
+  } else {
+    avm_write_symbol(w, wedge_dist, ec_ctx->wedge_dist_cdf, NUM_WEDGE_DIST);
+  }
+}
 
 static void write_warp_delta_param(const MACROBLOCKD* xd, int index, int coded_value, avm_writer* w,
                                    int max_coded_index) {
@@ -3019,48 +3019,48 @@ static AVM_INLINE void pack_inter_mode_mvs(AV2_COMMON* const cm, MACROBLOCK* x, 
         // group Group A (0): dist_wtd_comp, compound_average Group B (1):
         // interintra, compound_diffwtd, wedge
 
-        // if (has_second_ref(mbmi) && mbmi->mode < NEAR_NEARMV_OPTFLOW &&
-        //     (!mbmi->refinemv_flag || !switchable_refinemv_flag(cm, mbmi)) &&
-        //     !is_joint_amvd_coding_mode(mbmi->mode, mbmi->use_amvd)) {
-        //   const int masked_compound_used = is_any_masked_compound_used(bsize) &&
-        //                                    cm->seq_params.enable_masked_compound;
+        if (has_second_ref(mbmi) && mbmi->mode < NEAR_NEARMV_OPTFLOW &&
+            (!mbmi->refinemv_flag || !switchable_refinemv_flag(cm, mbmi)) &&
+            !is_joint_amvd_coding_mode(mbmi->mode, mbmi->use_amvd)) {
+          const int masked_compound_used = is_any_masked_compound_used(bsize) &&
+                                           cm->seq_params.enable_masked_compound;
 
-        //   if (masked_compound_used) {
-        //     const int ctx_comp_group_idx = get_comp_group_idx_context(cm, xd);
-        //     avm_write_symbol(w, mbmi->comp_group_idx,
-        //                      ec_ctx->comp_group_idx_cdf[ctx_comp_group_idx], 2);
-        //   } else {
-        //     assert(mbmi->comp_group_idx == 0);
-        //   }
+          if (masked_compound_used) {
+            const int ctx_comp_group_idx = get_comp_group_idx_context(cm, xd);
+            avm_write_symbol(w, mbmi->comp_group_idx,
+                             ec_ctx->comp_group_idx_cdf[ctx_comp_group_idx], 2);
+          } else {
+            assert(mbmi->comp_group_idx == 0);
+          }
 
-        //   if (mbmi->comp_group_idx == 0) {
-        //     assert(mbmi->interinter_comp.type == COMPOUND_AVERAGE);
-        //   } else {
-        //     assert(cpi->common.current_frame.reference_mode != SINGLE_REFERENCE &&
-        //            is_inter_compound_mode(mbmi->mode) &&
-        //            (mbmi->motion_mode == SIMPLE_TRANSLATION ||
-        //             is_compound_warp_causal_allowed(cm, xd, mbmi)));
-        //     assert(masked_compound_used);
-        //     // compound_diffwtd, wedge
-        //     assert(mbmi->interinter_comp.type == COMPOUND_WEDGE ||
-        //            mbmi->interinter_comp.type == COMPOUND_DIFFWTD);
+          if (mbmi->comp_group_idx == 0) {
+            assert(mbmi->interinter_comp.type == COMPOUND_AVERAGE);
+          } else {
+            assert(cm->current_frame.reference_mode != SINGLE_REFERENCE &&
+                   is_inter_compound_mode(mbmi->mode) &&
+                   (mbmi->motion_mode == SIMPLE_TRANSLATION ||
+                    is_compound_warp_causal_allowed(cm, xd, mbmi)));
+            assert(masked_compound_used);
+            // compound_diffwtd, wedge
+            assert(mbmi->interinter_comp.type == COMPOUND_WEDGE ||
+                   mbmi->interinter_comp.type == COMPOUND_DIFFWTD);
 
-        //     if (is_interinter_compound_used(COMPOUND_WEDGE, bsize)) {
-        //       avm_write_symbol(w, mbmi->interinter_comp.type - COMPOUND_WEDGE,
-        //                        ec_ctx->compound_type_cdf, MASKED_COMPOUND_TYPES);
-        //     }
+            if (is_interinter_compound_used(COMPOUND_WEDGE, bsize)) {
+              avm_write_symbol(w, mbmi->interinter_comp.type - COMPOUND_WEDGE,
+                               ec_ctx->compound_type_cdf, MASKED_COMPOUND_TYPES);
+            }
 
-        //     if (mbmi->interinter_comp.type == COMPOUND_WEDGE) {
-        //       assert(is_interinter_compound_used(COMPOUND_WEDGE, bsize));
-        //       write_wedge_mode(w, ec_ctx, bsize, mbmi->interinter_comp.wedge_index);
-        //       avm_write_bit(w, mbmi->interinter_comp.wedge_sign);
-        //     } else {
-        //       assert(mbmi->interinter_comp.type == COMPOUND_DIFFWTD);
-        //       avm_write_literal(w, mbmi->interinter_comp.mask_type,
-        //                         MAX_DIFFWTD_MASK_BITS);
-        //     }
-        //   }
-        // }
+            if (mbmi->interinter_comp.type == COMPOUND_WEDGE) {
+              assert(is_interinter_compound_used(COMPOUND_WEDGE, bsize));
+              write_wedge_mode(w, ec_ctx, bsize, mbmi->interinter_comp.wedge_index);
+              avm_write_bit(w, mbmi->interinter_comp.wedge_sign);
+            } else {
+              assert(mbmi->interinter_comp.type == COMPOUND_DIFFWTD);
+              avm_write_literal(w, mbmi->interinter_comp.mask_type,
+                                MAX_DIFFWTD_MASK_BITS);
+            }
+          }
+        }
         if (cm->features.enable_cwp && is_cwp_allowed(mbmi) && !mbmi->skip_mode) {
             write_cwp_idx(xd, w, cm, mbmi);
         }
