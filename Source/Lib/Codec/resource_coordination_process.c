@@ -618,6 +618,7 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
         : scs->static_config.rtc                ? svt_aom_get_cwp_level_rtc(scs->static_config.enc_mode)
                                                 : svt_aom_get_cwp_level_default(scs->static_config.enc_mode);
     p->enable_cwp               = seq_cwp_level ? 1 : 0;
+    p->enable_masked_compound   = get_inter_compound_level(scs->static_config.enc_mode) ? 1 : 0;
     // TODO: Set enable_ccso from get_ccso_level function
 #if SHUT_CCSO
     p->enable_ccso = 0;
