@@ -518,6 +518,24 @@ int8_t svt_av2_wedge_sign_from_residuals_c(const int16_t* ds, const uint8_t* m, 
     return acc > limit;
 }
 
+static int get_wedge_cost(BLOCK_SIZE bsize, int8_t wedge_index, const ModeCosts* mode_costs) {
+    (void)bsize;
+    assert(wedge_index >= 0 && wedge_index < MAX_WEDGE_TYPES);
+    const int wedge_angle         = wedge_index_2_angle[wedge_index];
+    const int wedge_dist          = wedge_index_2_dist[wedge_index];
+    const int wedge_quad          = (wedge_angle / QUAD_WEDGE_ANGLES);
+    const int wedge_angle_in_quad = (wedge_angle % QUAD_WEDGE_ANGLES);
+    int       wedge_cost          = mode_costs->wedge_quad_cost[wedge_quad];
+    wedge_cost += mode_costs->wedge_angle_cost[wedge_quad][wedge_angle_in_quad];
+    if ((wedge_angle >= H_WEDGE_ANGLES) || (wedge_angle == WEDGE_90 || wedge_angle == WEDGE_0)) {
+        assert(wedge_dist != 0);
+        wedge_cost += mode_costs->wedge_dist_cost2[wedge_dist - 1];
+    } else {
+        wedge_cost += mode_costs->wedge_dist_cost[wedge_dist];
+    }
+    return wedge_cost;
+}
+
 static void pick_wedge(PictureControlSet* pcs, ModeDecisionContext* ctx, const BlockSize bsize, const uint8_t* const p0,
                        const int16_t* const residual1, const int16_t* const diff10, int8_t* const best_wedge_sign,
                        int8_t* const best_wedge_index) {
@@ -528,10 +546,12 @@ static void pick_wedge(PictureControlSet* pcs, ModeDecisionContext* ctx, const B
     const int          bh          = SV1_block_size_high[bsize];
     const int          N           = bw * bh;
     assert(N >= 64);
+    const BLOCK_SIZE av2_bsize  = av1_to_av2_bsize[bsize];
+    const ModeCosts* mode_costs = &ctx->md_rate_est_ctx->mode_costs;
     int       rate;
     int64_t   dist;
     int64_t   best_rd     = INT64_MAX;
-    int8_t    wedge_types = (1 << svt_aom_get_wedge_bits_lookup(bsize));
+    int8_t    wedge_types = (int8_t)get_wedge_types_lookup(av2_bsize);
     const int bd_round    = 0;
     DECLARE_ALIGNED(32, int16_t, residual0[MAX_SB_SQUARE]); // src - pred0
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
@@ -560,17 +580,20 @@ static void pick_wedge(PictureControlSet* pcs, ModeDecisionContext* ctx, const B
     svt_av2_wedge_compute_delta_squares(ds, residual0, residual1, N);
 
     for (int8_t wedge_index = 0; wedge_index < wedge_types; ++wedge_index) {
-        const uint8_t* mask = svt_aom_get_contiguous_soft_mask(wedge_index, 0, bsize);
+        int8_t boundary_index = get_wedge_boundary_type(av2_bsize);
+
+        const uint8_t* mask = av2_get_all_contiguous_soft_mask(wedge_index, 0, av2_bsize, boundary_index);
 
         int8_t wedge_sign = svt_av2_wedge_sign_from_residuals(ds, mask, N, sign_limit);
 
-        mask         = svt_aom_get_contiguous_soft_mask(wedge_index, wedge_sign, bsize);
+        mask         = av2_get_all_contiguous_soft_mask(wedge_index, wedge_sign, av2_bsize, boundary_index);
         uint64_t sse = svt_av2_wedge_sse_from_residuals(residual1, diff10, mask, N);
         sse          = ROUND_POWER_OF_TWO(sse, bd_round);
 
         int64_t rd = sse;
         if (ctx->inter_comp_ctrls.use_rate) {
             model_rd_with_curvfit(pcs, bsize, sse, N, &rate, &dist, ctx, full_lambda);
+            rate += get_wedge_cost(av2_bsize, wedge_index, mode_costs);
 
             rd = RDCOST(full_lambda, rate, dist);
         }
@@ -593,19 +616,23 @@ int64_t pick_wedge_fixed_sign(PictureControlSet* pcs, ModeDecisionContext* ctx, 
     const int bh          = SV1_block_size_high[bsize];
     const int N           = bw * bh;
     assert(N >= 64);
+    const BLOCK_SIZE av2_bsize  = av1_to_av2_bsize[bsize];
+    const ModeCosts* mode_costs = &ctx->md_rate_est_ctx->mode_costs;
     int     rate;
     int64_t dist;
     int64_t best_rd     = INT64_MAX;
-    int8_t  wedge_types = (1 << svt_aom_get_wedge_bits_lookup(bsize));
+    int8_t  wedge_types = (int8_t)get_wedge_types_lookup(av2_bsize);
     //const int hbd = 0;// is_cur_buf_hbd(xd);
     const int bd_round = 0;
     for (int8_t wedge_index = 0; wedge_index < wedge_types; ++wedge_index) {
-        const uint8_t* mask = svt_aom_get_contiguous_soft_mask(wedge_index, wedge_sign, bsize);
+        int8_t         boundary_index = get_wedge_boundary_type(av2_bsize);
+        const uint8_t* mask           = av2_get_all_contiguous_soft_mask(wedge_index, wedge_sign, av2_bsize, boundary_index);
         uint64_t       sse  = svt_av2_wedge_sse_from_residuals(residual1, diff10, mask, N);
         sse                 = ROUND_POWER_OF_TWO(sse, bd_round);
         int64_t rd          = sse;
         if (ctx->inter_intra_comp_ctrls.use_rd_model) {
             model_rd_with_curvfit(pcs, bsize, sse, N, &rate, &dist, ctx, full_lambda);
+            rate += get_wedge_cost(av2_bsize, wedge_index, mode_costs);
             rd = RDCOST(full_lambda, rate, dist);
         }
         if (rd < best_rd) {
