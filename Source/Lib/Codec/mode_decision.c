@@ -269,7 +269,6 @@ static void determine_compound_mode(PictureControlSet* pcs, ModeDecisionContext*
 #if !CONFIG_REMOVE_DIST_WTD_COMP
         block_mi->compound_idx = 1;
 #endif
-        block_mi->interinter_comp.mask_type = 55;
         svt_aom_search_compound_diff_wedge(pcs, ctx, cand);
         break;
     case MD_COMP_WEDGE:
@@ -1501,12 +1500,6 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
 
                 determine_compound_mode(pcs, ctx, cand, MD_COMP_AVG);
 
-                // if (ctx->inter_comp_ctrls.do_me) {
-                //     ctx->cmp_store.pred0_cnt = 0;
-                //     ctx->cmp_store.pred1_cnt = 0;
-                //     inj_comp_modes(pcs, ctx, &cand_total_cnt);
-                // }
-
                 memcpy(&cand->mbmi, ctx->av2x->e_mbd.mi[0], sizeof(MB_MODE_INFO));
                 cand->mbmi.comp_group_idx = 0;
                 cand->mbmi.interinter_comp.type = COMPOUND_AVERAGE;
@@ -1540,6 +1533,13 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
                 }
 
                 INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
+
+                if (ctx->inter_comp_ctrls.do_me) {
+                    ctx->cmp_store.pred0_cnt = 0;
+                    ctx->cmp_store.pred1_cnt = 0;
+                    inj_comp_modes(pcs, ctx, &cand_total_cnt);
+                }
+
                 xd->mi[0] = mi0org;
 
                 av2_inj_non_simple_modes(pcs, ctx, &cand_total_cnt);
@@ -3025,6 +3025,13 @@ static void av2_inject_bipred3x3_candidates(PictureControlSet* pcs, ModeDecision
                         continue;
                     }
                     INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
+
+                    if (ctx->inter_comp_ctrls.do_3x3_bi) {
+                        ctx->cmp_store.pred0_cnt = 0;
+                        ctx->cmp_store.pred1_cnt = 0;
+                        inj_comp_modes(pcs, ctx, &cand_total_cnt);
+                    }
+
                     ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv0.as_int;
                     ctx->injected_mvs[ctx->injected_mv_count][1].as_int = to_inj_mv1.as_int;
                     ctx->injected_ref_types[ctx->injected_mv_count]     = ref_frame_type;
@@ -3091,6 +3098,13 @@ static void av2_inject_bipred3x3_candidates(PictureControlSet* pcs, ModeDecision
                         continue;
                     }
                     INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
+
+                    if (ctx->inter_comp_ctrls.do_3x3_bi) {
+                        ctx->cmp_store.pred0_cnt = 0;
+                        ctx->cmp_store.pred1_cnt = 0;
+                        inj_comp_modes(pcs, ctx, &cand_total_cnt);
+                    }
+
                     ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv0.as_int;
                     ctx->injected_mvs[ctx->injected_mv_count][1].as_int = to_inj_mv1.as_int;
                     ctx->injected_ref_types[ctx->injected_mv_count]     = ref_frame_type;
@@ -3215,6 +3229,12 @@ static void av2_inject_pme_candidates(PictureControlSet* pcs, ModeDecisionContex
                         continue;
                     }
                     INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
+
+                    if (ctx->inter_comp_ctrls.do_pme) {
+                        ctx->cmp_store.pred0_cnt = 0;
+                        ctx->cmp_store.pred1_cnt = 0;
+                        inj_comp_modes(pcs, ctx, &cand_total_cnt);
+                    }
 
                     ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv0.as_int;
                     ctx->injected_mvs[ctx->injected_mv_count][1].as_int = to_inj_mv1.as_int;
