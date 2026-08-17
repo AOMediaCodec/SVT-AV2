@@ -634,6 +634,23 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     set_partition_ctrls(&part_ctrls, part_level);
     p->enable_ext_partitions         = part_ctrls.enable_3way_parts ? 1 : 0;
     p->enable_uneven_4way_partitions = part_ctrls.enable_4way_parts ? 1 : 0;
+
+    // Number of frames a decoder must buffer before the first one is displayable, so players
+    // do not start audio ahead of video after a seek. A hierarchical TU holds one frame per
+    // temporal layer plus the first displayable leaf, hence hierarchical_levels + 1.
+    // Capped at 10: the field is 4 bits and carries delay - 1.
+    //
+    // Only signalled for prediction structures that actually reorder. Low delay and all intra
+    // code in display order, one frame per temporal unit, so nothing has to be buffered ahead
+    // of the first displayable frame. hierarchical_levels is not the reordering depth there --
+    // RTC resolves it to a non-zero value for temporal layer assignment even when the
+    // structure is flat -- so deriving a delay from it would signal a latency that is not real.
+    if (!p->single_picture_header_flag && scs->static_config.pred_structure != LOW_DELAY &&
+        scs->static_config.pred_structure != ALL_INTRA) {
+        const uint32_t display_delay               = MIN(scs->static_config.hierarchical_levels + 1, 10);
+        p->seq_max_display_model_info_present_flag = 1;
+        p->seq_max_initial_display_delay_minus_1   = (int)(display_delay - 1);
+    }
 }
 
 void av2_set_seq_tile_info(SequenceHeader* seq_params, int frame_width, int frame_height);
