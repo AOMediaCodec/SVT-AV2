@@ -16,6 +16,7 @@
 #include "rc_process.h"
 #include "enc_mode_config.h"
 #include "common_utils.h"
+#include "entropy_coding.h" // for av2_to_av1_bsize[]
 #include "avm_compat/av2/encoder/block.h"
 #include "avm_compat/av2/encoder/rd.h"
 
@@ -107,7 +108,8 @@ void svt_aom_set_nics(SequenceControlSet* scs, NicScalingCtrls* scaling_ctrls, u
  * Allocate a BlkStruct on the fly, along with the MD-only sub-fields it needs (based on the current
  * ctx settings), when a block is first tested in MD (see pc_tree->block_data usage).
  */
-SvtErrorType svt_aom_alloc_blk_struct(ModeDecisionContext* ctx, const BlockGeom* blk_geom, BlkStruct** blk_ptr_out) {
+SvtErrorType svt_aom_alloc_blk_struct(ModeDecisionContext* ctx, const BlockGeom* blk_geom,
+                                      const CHROMA_REF_INFO* chroma_ref_info, BlkStruct** blk_ptr_out) {
     BlkStruct* blk_ptr;
     SVT_MALLOC_ARRAY(blk_ptr, 1);
 
@@ -125,14 +127,26 @@ SvtErrorType svt_aom_alloc_blk_struct(ModeDecisionContext* ctx, const BlockGeom*
 
     SVT_MALLOC_ARRAY(blk_ptr->av1xd, 1);
 
+    // coeff_tmp/recon_tmp must be large enough to hold not just this leaf's own narrow area, but
+    // the full chroma-reference group's area when this leaf is the chroma-owning block of a merged
+    // (offset_started) group - e.g. a narrow 4xN/Nx4 block produced by a 3-way partition, whose real
+    // chroma reference spans multiple luma leaves. Using only the leaf's own bwidth/bheight here
+    // silently truncates the chroma recon/coeff data for such blocks.
+    uint16_t alloc_width  = blk_geom->bwidth;
+    uint16_t alloc_height = blk_geom->bheight;
+    if (chroma_ref_info && chroma_ref_info->offset_started) {
+        alloc_width  = MAX(alloc_width, block_size_wide[chroma_ref_info->bsize_base]);
+        alloc_height = MAX(alloc_height, block_size_high[chroma_ref_info->bsize_base]);
+    }
+
     if (ctx->bypass_encdec) {
         PictureBufferDescInitData init_data;
 
         init_data.buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK;
-        init_data.max_width          = blk_geom->bwidth;
-        init_data.max_height         = blk_geom->bheight;
+        init_data.max_width          = alloc_width;
+        init_data.max_height         = alloc_height;
         init_data.bit_depth          = SVT_THIRTYTWO_BIT;
-        init_data.color_format       = (blk_geom->bwidth > 4 && blk_geom->bheight > 4)
+        init_data.color_format       = (alloc_width > 4 && alloc_height > 4)
             ? SVT_YUV420
             : SVT_YUV444; // PW - must have at least 4x4 for chroma coeffs
         init_data.border             = 0;
@@ -151,10 +165,10 @@ SvtErrorType svt_aom_alloc_blk_struct(ModeDecisionContext* ctx, const BlockGeom*
         PictureBufferDescInitData init_data;
 
         init_data.buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK;
-        init_data.max_width          = blk_geom->bwidth;
-        init_data.max_height         = blk_geom->bheight;
+        init_data.max_width          = alloc_width;
+        init_data.max_height         = alloc_height;
         init_data.bit_depth          = ctx->encoder_bit_depth > SVT_EIGHT_BIT ? SVT_TEN_BIT : SVT_EIGHT_BIT;
-        init_data.color_format       = (blk_geom->bwidth > 4 && blk_geom->bheight > 4) ? SVT_YUV420 : SVT_YUV444;
+        init_data.color_format       = (alloc_width > 4 && alloc_height > 4) ? SVT_YUV420 : SVT_YUV444;
         init_data.border             = 0;
         init_data.split_mode         = false;
 
