@@ -29,7 +29,9 @@
 // #include "av2/encoder/encoder.h"
 // #include "av2/encoder/rd.h"
 
-void av2_quantize_skip(uint16_t* eob_ptr) {
+void av2_quantize_skip(intptr_t n_coeffs, tran_low_t* qcoeff_ptr, tran_low_t* dqcoeff_ptr, uint16_t* eob_ptr) {
+    memset(qcoeff_ptr, 0, n_coeffs * sizeof(*qcoeff_ptr));
+    memset(dqcoeff_ptr, 0, n_coeffs * sizeof(*dqcoeff_ptr));
     *eob_ptr = 0;
 }
 
@@ -260,11 +262,14 @@ void av2_highbd_quantize_b_facade(const tran_low_t* coeff_ptr, intptr_t n_coeffs
     }
 }
 
-static INLINE void highbd_quantize_dc(const tran_low_t* coeff_ptr, int skip_block, const int32_t* round_ptr,
-                                      const int32_t quant, tran_low_t* qcoeff_ptr, tran_low_t* dqcoeff_ptr,
-                                      const int32_t dequant_ptr, uint16_t* eob_ptr, const qm_val_t* qm_ptr,
-                                      const qm_val_t* iqm_ptr, const int log_scale) {
+static INLINE void highbd_quantize_dc(const tran_low_t* coeff_ptr, int n_coeffs, int skip_block,
+                                      const int32_t* round_ptr, const int32_t quant, tran_low_t* qcoeff_ptr,
+                                      tran_low_t* dqcoeff_ptr, const int32_t dequant_ptr, uint16_t* eob_ptr,
+                                      const qm_val_t* qm_ptr, const qm_val_t* iqm_ptr, const int log_scale) {
     int eob = -1;
+
+    memset(qcoeff_ptr, 0, n_coeffs * sizeof(*qcoeff_ptr));
+    memset(dqcoeff_ptr, 0, n_coeffs * sizeof(*dqcoeff_ptr));
 
     if (!skip_block) {
         const qm_val_t wt         = qm_ptr != NULL ? qm_ptr[0] : (1 << AVM_QM_BITS);
@@ -301,9 +306,9 @@ void av2_highbd_quantize_dc_facade(const tran_low_t* coeff_ptr, intptr_t n_coeff
     const qm_val_t* qm_ptr     = qparam->qmatrix;
     const qm_val_t* iqm_ptr    = qparam->iqmatrix;
     (void)sc;
-    (void)n_coeffs;
 
     highbd_quantize_dc(coeff_ptr,
+                       (int)n_coeffs,
                        skip_block,
                        p->round_QTX,
                        p->quant_fp_QTX[0],

@@ -935,8 +935,7 @@ void fwd_txfm_c(const int16_t* resi, tran_low_t* coeff, int diff_stride, TxfmPar
     int skipWidth  = width > 32 ? width - 32 : 0;
     int skipHeight = height > 32 ? height - 32 : 0;
 
-    int buf[MAX_TX_SQUARE];
-    assert(width >= 4 && height >= 4);
+    int buf[MAX_TX_SQUARE] = {0};
 
     for (int y = 0; y < height; y++) {
         for (int x = 0; x < width; x++) {
