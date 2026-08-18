@@ -350,10 +350,15 @@ SvtErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
         return_error = SVT_ErrorBadParameter;
     }
 
-    for (uint8_t i = 0; i < config->hierarchical_levels + 1; ++i) {
-        if (config->qindex_offsets[i] < -64 || config->qindex_offsets[i] > 63) {
-            SVT_ERROR("Invalid q_offsets. q_offsets must be [-64 - 63]\n");
-            return_error = SVT_ErrorBadParameter;
+    // Only index by hierarchical_levels once it is known valid: the arrays hold
+    // SVT_MAX_TEMPORAL_LAYERS entries, so an out-of-range level reads past the end and
+    // floods the log, hiding the invalid-level error that was already reported above.
+    if (config->hierarchical_levels <= 5) {
+        for (uint8_t i = 0; i < config->hierarchical_levels + 1; ++i) {
+            if (config->qindex_offsets[i] < -64 || config->qindex_offsets[i] > 63) {
+                SVT_ERROR("Invalid q_offsets. q_offsets must be [-64 - 63]\n");
+                return_error = SVT_ErrorBadParameter;
+            }
         }
     }
     if (config->key_frame_chroma_qindex_offset < -64 || config->key_frame_chroma_qindex_offset > 63) {
@@ -393,10 +398,13 @@ SvtErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
         return_error = SVT_ErrorBadParameter;
     }
 
-    for (uint8_t i = 0; i < config->hierarchical_levels + 1; ++i) {
-        if (config->chroma_qindex_offsets[i] < -64 || config->chroma_qindex_offsets[i] > 63) {
-            SVT_ERROR("Invalid chroma_q_offsets. chroma_q_offsets must be [-64 - 63]\n");
-            return_error = SVT_ErrorBadParameter;
+    // Same guard as for qindex_offsets above.
+    if (config->hierarchical_levels <= 5) {
+        for (uint8_t i = 0; i < config->hierarchical_levels + 1; ++i) {
+            if (config->chroma_qindex_offsets[i] < -64 || config->chroma_qindex_offsets[i] > 63) {
+                SVT_ERROR("Invalid chroma_q_offsets. chroma_q_offsets must be [-64 - 63]\n");
+                return_error = SVT_ErrorBadParameter;
+            }
         }
     }
     if (config->startup_qp_offset < -63 || config->startup_qp_offset > 63) {
