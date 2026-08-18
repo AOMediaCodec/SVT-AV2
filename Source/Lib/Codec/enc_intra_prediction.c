@@ -789,8 +789,11 @@ static void av2_cfl_stage_neighbor_chroma(ModeDecisionContext* ctx, MACROBLOCKD*
     const int            chroma_height  = (int)recon_pic->height >> 1;
     const int            chroma_org_x   = (int)ctx->round_origin_x >> 1; // block chroma origin
     const int            chroma_org_y   = (int)ctx->round_origin_y >> 1;
-    const int            blk_width_uv   = ctx->blk_geom->bwidth_uv;
-    const int            blk_height_uv  = ctx->blk_geom->bheight_uv;
+    const MB_MODE_INFO* const mbmi      = xd->mi[0];
+    const BLOCK_SIZE      plane_bsize_uv = get_mb_plane_block_size(
+        xd, mbmi, 1, xd->plane[1].subsampling_x, xd->plane[1].subsampling_y);
+    const int            blk_width_uv   = block_size_wide[plane_bsize_uv];
+    const int            blk_height_uv  = block_size_high[plane_bsize_uv];
     const int            margin         = CFL_NBR_CHROMA_MARGIN;
     const uint32_t       scratch_stride = ctx->cfl_temp_chroma_stride;
     uint16_t* const      chroma_scratch = ctx->cfl_temp_chroma_recon;
@@ -868,20 +871,26 @@ void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, M
             xd->plane[plane].dst.stride = cand_bf->pred_stride16;
         }
 
-        TX_SIZE tx_size;
+        // Use the chroma-reference-aware plane block size (get_mb_plane_block_size(), via
+        // get_bsize_base()) for BOTH the tx size lookup and the prediction extent below - for a
+        // merged/offset_started chroma-owning block (e.g. a narrow 4xN/Nx4 block from a 3-way
+        // partition), the real chroma area is the full chroma-reference group
+        // (chroma_ref_info.bsize_base), not this leaf's own size. For luma this is equivalent to
+        // this block's own size (no merging happens for luma).
+        const struct macroblockd_plane* const pd          = &xd->plane[plane];
+        const int                             ss_x        = pd->subsampling_x;
+        const int                             ss_y        = pd->subsampling_y;
+        const BLOCK_SIZE                      plane_bsize = get_mb_plane_block_size(xd, mbmi, plane, ss_x, ss_y);
+        TX_SIZE                               tx_size;
         if (plane == AVM_PLANE_Y) {
-            const struct macroblockd_plane* const pd          = &xd->plane[plane];
-            const int                             ss_x        = pd->subsampling_x;
-            const int                             ss_y        = pd->subsampling_y;
-            const BLOCK_SIZE                      plane_bsize = get_mb_plane_block_size(xd, mbmi, plane, ss_x, ss_y);
-            const TX_SIZE                         max_tx_size = max_txsize_rect_lookup[plane_bsize];
-            tx_size                                           = max_tx_size; //CHKN TODO: TXS is off now
+            const TX_SIZE max_tx_size = max_txsize_rect_lookup[plane_bsize];
+            tx_size                  = max_tx_size; //CHKN TODO: TXS is off now
         } else {
             tx_size = av2_get_tx_size(plane, xd);
         }
 
-        const int bwidth    = plane ? ctx->blk_geom->bwidth_uv : ctx->blk_geom->bwidth;
-        const int bheight   = plane ? ctx->blk_geom->bheight_uv : ctx->blk_geom->bheight;
+        const int bwidth    = block_size_wide[plane_bsize];
+        const int bheight   = block_size_high[plane_bsize];
         const int blk_org_x = plane ? ctx->round_origin_x >> 1 : ctx->blk_org_x;
         const int blk_org_y = plane ? ctx->round_origin_y >> 1 : ctx->blk_org_y;
 

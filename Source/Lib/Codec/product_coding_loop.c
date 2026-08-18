@@ -37,6 +37,7 @@
 #include "pack_unpack_c.h"
 #include "enc_inter_prediction.h"
 #include "enc_mode_config.h"
+#include "entropy_coding.h" // for av2_to_av1_bsize[]
 
 #include "inter_prediction.h"
 #include "enc_intra_prediction.h"
@@ -129,11 +130,11 @@ static void update_ctx_na_from_blk(PictureControlSet* pcs, ModeDecisionContext* 
     const int       bheight         = SV1_block_size_high[bsize];
     const int       org_x           = mi_col << MI_SIZE_LOG2;
     const int       org_y           = mi_row << MI_SIZE_LOG2;
-    const int       blk_origin_x_uv = ROUND_UV(org_x) >> 1;
-    const int       blk_origin_y_uv = ROUND_UV(org_y) >> 1;
-    const BlockSize bsize_uv        = SV1_get_plane_block_size(bsize, 1, 1);
-    const int       bwidth_uv       = SV1_block_size_wide[bsize_uv];
-    const int       bheight_uv      = SV1_block_size_high[bsize_uv];
+    const int       blk_origin_x_uv = (pc_tree->chroma_ref_info.mi_col_chroma_base << MI_SIZE_LOG2) >> 1;
+    const int       blk_origin_y_uv = (pc_tree->chroma_ref_info.mi_row_chroma_base << MI_SIZE_LOG2) >> 1;
+    const BLOCK_SIZE bsize_uv        = get_plane_block_size(pc_tree->chroma_ref_info.bsize_base, 1, 1);
+    const int       bwidth_uv       = block_size_wide[bsize_uv];
+    const int       bheight_uv      = block_size_high[bsize_uv];
     const bool      has_chroma      = pc_tree->chroma_ref_info.is_chroma_ref;
 
     const int is_inter = SV1_is_inter_block(&ctx->blk_ptr->block_mi);
@@ -177,12 +178,16 @@ static void update_ctx_na_from_blk(PictureControlSet* pcs, ModeDecisionContext* 
                 NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
 
             if (has_chroma && ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1 && (tx_depth == 0 || txb_itr == 0)) {
+                const int org_x_uv = pc_tree->chroma_ref_info.mi_col_chroma_base << MI_SIZE_LOG2;
+                const int org_y_uv = pc_tree->chroma_ref_info.mi_row_chroma_base << MI_SIZE_LOG2;
+                const Position txb_org = {org_x_uv + tx_org[bsize][is_inter][tx_depth][txb_itr].x,
+                                          org_y_uv + tx_org[bsize][is_inter][tx_depth][txb_itr].y};
                 //  Update chroma CB cbf and Dc context
                 uint8_t dc_sign_level_coeff_cb = (uint8_t)ctx->blk_ptr->quant_dc.u[txb_itr];
                 svt_aom_neighbor_array_unit_mode_write(ctx->cb_dc_sign_level_coeff_na,
                                                        (uint8_t*)&dc_sign_level_coeff_cb,
-                                                       ROUND_UV(txb_org.x) >> 1,
-                                                       ROUND_UV(txb_org.y) >> 1,
+                                                       txb_org.x >> 1,
+                                                       txb_org.y >> 1,
                                                        tx_width_uv,
                                                        tx_height_uv,
                                                        NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
@@ -191,8 +196,8 @@ static void update_ctx_na_from_blk(PictureControlSet* pcs, ModeDecisionContext* 
                 uint8_t dc_sign_level_coeff_cr = (uint8_t)ctx->blk_ptr->quant_dc.v[txb_itr];
                 svt_aom_neighbor_array_unit_mode_write(ctx->cr_dc_sign_level_coeff_na,
                                                        (uint8_t*)&dc_sign_level_coeff_cr,
-                                                       ROUND_UV(txb_org.x) >> 1,
-                                                       ROUND_UV(txb_org.y) >> 1,
+                                                       txb_org.x >> 1,
+                                                       txb_org.y >> 1,
                                                        tx_width_uv,
                                                        tx_height_uv,
                                                        NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
@@ -430,11 +435,11 @@ void svt_aom_copy_neighbour_arrays(PictureControlSet* pcs, ModeDecisionContext* 
     const int       bheight      = SV1_block_size_high[bsize];
     const int       blk_org_x    = mi_col << MI_SIZE_LOG2;
     const int       blk_org_y    = mi_row << MI_SIZE_LOG2;
-    const int       blk_org_x_uv = ROUND_UV(blk_org_x) >> 1;
-    const int       blk_org_y_uv = ROUND_UV(blk_org_y) >> 1;
-    const BlockSize bsize_uv     = SV1_get_plane_block_size(bsize, 1, 1);
-    const int       bwidth_uv    = SV1_block_size_wide[bsize_uv];
-    const int       bheight_uv   = SV1_block_size_high[bsize_uv];
+    const int       blk_org_x_uv = (pc_tree->chroma_ref_info.mi_col_chroma_base << MI_SIZE_LOG2) >> 1;
+    const int       blk_org_y_uv = (pc_tree->chroma_ref_info.mi_row_chroma_base << MI_SIZE_LOG2) >> 1;
+    const BLOCK_SIZE bsize_uv = get_plane_block_size(pc_tree->chroma_ref_info.bsize_base, 1, 1);
+    const int       bwidth_uv    = block_size_wide[bsize_uv];
+    const int       bheight_uv   = block_size_high[bsize_uv];
     const bool      has_chroma   = pc_tree->chroma_ref_info.is_chroma_ref;
 
     svt_aom_copy_neigh_arr(pcs->mdleaf_partition_na[src_idx][tile_idx],
@@ -3848,23 +3853,28 @@ void chroma_complexity_check_pred(ModeDecisionContext* ctx, ModeDecisionCandidat
 
     uint32_t y_dist = 0, cb_dist = 0, cr_dist = 0;
     uint8_t  shift = 0;
-    shift          = ctx->blk_geom->bheight_uv > 8 ? 2 : ctx->blk_geom->bheight_uv > 4 ? 1 : 0; // no shift for 4x4
+    const CHROMA_REF_INFO* cri            = &cand_buffer->cand->mbmi.chroma_ref_info;
+    const BlockSize        bsize_base_av1 = av2_to_av1_bsize[cri->bsize_base];
+    const BlockSize        plane_bsize_uv = SV1_get_plane_block_size(bsize_base_av1, 1, 1);
+    const int              uv_w           = SV1_block_size_wide[plane_bsize_uv];
+    const int              uv_h           = SV1_block_size_high[plane_bsize_uv];
+    shift          = uv_h > 8 ? 2 : uv_h > 4 ? 1 : 0; // no shift for 4x4
 
     if (!ctx->hbd_md) {
         y_dist = svt_nxm_sad_kernel(input_pic->y_buffer + loc->input_origin_index,
                                     input_pic->y_stride << shift,
                                     cand_buffer->pred->y_buffer,
                                     cand_buffer->pred->y_stride << shift,
-                                    ctx->blk_geom->bheight_uv >> shift,
-                                    ctx->blk_geom->bwidth_uv);
+                                    uv_h >> shift,
+                                    uv_w);
         // Only need to check Cb component if not already identified as complex
         if (ctx->chroma_complexity == COMPONENT_LUMA || ctx->chroma_complexity == COMPONENT_CHROMA_CR) {
             cb_dist = svt_nxm_sad_kernel(input_pic->u_buffer + loc->input_cb_origin_in_index,
                                          input_pic->u_stride << shift,
                                          cand_buffer->pred->u_buffer,
                                          cand_buffer->pred->u_stride << shift,
-                                         ctx->blk_geom->bheight_uv >> shift,
-                                         ctx->blk_geom->bwidth_uv);
+                                         uv_h >> shift,
+                                         uv_w);
         }
         // Only need to check Cr component if not already identified as complex
         if (ctx->chroma_complexity == COMPONENT_LUMA || ctx->chroma_complexity == COMPONENT_CHROMA_CB) {
@@ -3872,8 +3882,8 @@ void chroma_complexity_check_pred(ModeDecisionContext* ctx, ModeDecisionCandidat
                                          input_pic->v_stride << shift,
                                          cand_buffer->pred->v_buffer,
                                          cand_buffer->pred->v_stride << shift,
-                                         ctx->blk_geom->bheight_uv >> shift,
-                                         ctx->blk_geom->bwidth_uv);
+                                         uv_h >> shift,
+                                         uv_w);
         }
 
     } else {
@@ -3881,16 +3891,16 @@ void chroma_complexity_check_pred(ModeDecisionContext* ctx, ModeDecisionCandidat
                                 input_pic->y_stride << shift,
                                 (uint16_t*)cand_buffer->pred->y_buffer,
                                 cand_buffer->pred->y_stride << shift,
-                                ctx->blk_geom->bheight_uv >> shift,
-                                ctx->blk_geom->bwidth_uv);
+                                uv_h >> shift,
+                                uv_w);
         // Only need to check Cb component if not already identified as complex
         if (ctx->chroma_complexity == COMPONENT_LUMA || ctx->chroma_complexity == COMPONENT_CHROMA_CR) {
             cb_dist = sad_16b_kernel(((uint16_t*)input_pic->u_buffer) + loc->input_cb_origin_in_index,
                                      input_pic->u_stride << shift,
                                      (uint16_t*)cand_buffer->pred->u_buffer,
                                      cand_buffer->pred->u_stride << shift,
-                                     ctx->blk_geom->bheight_uv >> shift,
-                                     ctx->blk_geom->bwidth_uv);
+                                     uv_h >> shift,
+                                     uv_w);
         }
         // Only need to check Cr component if not already identified as complex
         if (ctx->chroma_complexity == COMPONENT_LUMA || ctx->chroma_complexity == COMPONENT_CHROMA_CB) {
@@ -3898,8 +3908,8 @@ void chroma_complexity_check_pred(ModeDecisionContext* ctx, ModeDecisionCandidat
                                      input_pic->v_stride << shift,
                                      (uint16_t*)cand_buffer->pred->v_buffer,
                                      cand_buffer->pred->v_stride << shift,
-                                     ctx->blk_geom->bheight_uv >> shift,
-                                     ctx->blk_geom->bwidth_uv);
+                                     uv_h >> shift,
+                                     uv_w);
         }
     }
     y_dist <<= 1;
@@ -3919,7 +3929,7 @@ void chroma_complexity_check_pred(ModeDecisionContext* ctx, ModeDecisionCandidat
     }
 
     if (use_var) {
-        const AomVarianceFnPtr* fn_ptr = &svt_aom_mefn_ptr[ctx->blk_geom->bsize_uv];
+        const AomVarianceFnPtr* fn_ptr = &svt_aom_mefn_ptr[plane_bsize_uv];
         unsigned int            sse;
         unsigned int            var_cb;
         unsigned int            var_cr;
@@ -3949,8 +3959,8 @@ void chroma_complexity_check_pred(ModeDecisionContext* ctx, ModeDecisionCandidat
                                 &sse);
         }
 
-        int block_var_cb = ROUND_POWER_OF_TWO(var_cb, svt_num_pels_log2_lookup[ctx->blk_geom->bsize_uv]);
-        int block_var_cr = ROUND_POWER_OF_TWO(var_cr, svt_num_pels_log2_lookup[ctx->blk_geom->bsize_uv]);
+        int block_var_cb = ROUND_POWER_OF_TWO(var_cb, svt_num_pels_log2_lookup[plane_bsize_uv]);
+        int block_var_cr = ROUND_POWER_OF_TWO(var_cr, svt_num_pels_log2_lookup[plane_bsize_uv]);
 
         // th controls how safe the detector is (can be changed in the future, or made a parameter)
         uint16_t th = 150;
@@ -4011,169 +4021,6 @@ static void get_start_end_tx_depth(PictureControlSet* pcs, ModeDecisionContext* 
     }
 }
 
-static void full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
-                           PictureBufferDesc* input_pic, BlockLocation* loc) {
-#if USE_AV2_FULL_LOOP
-    int use_new_full_loop = 1;
-#else
-    int use_new_full_loop = 0;
-#endif
-    if (use_new_full_loop) {
-        av2_full_loop_core(pcs, ctx, cand_bf, input_pic, loc);
-        return;
-    }
-
-    ModeDecisionCandidate* cand                     = cand_bf->cand;
-    const uint32_t         input_origin_index       = loc->input_origin_index;
-    const uint32_t         input_cb_origin_in_index = loc->input_cb_origin_in_index;
-
-    uint64_t y_full_distortion[DIST_TOTAL][DIST_CALC_TOTAL];
-    uint64_t cb_full_distortion[DIST_TOTAL][DIST_CALC_TOTAL];
-    uint64_t cr_full_distortion[DIST_TOTAL][DIST_CALC_TOTAL];
-    memset(y_full_distortion, 0, sizeof(y_full_distortion));
-    memset(cb_full_distortion, 0, sizeof(cb_full_distortion));
-    memset(cr_full_distortion, 0, sizeof(cr_full_distortion));
-
-    uint64_t      y_coeff_bits  = 0;
-    uint64_t      cb_coeff_bits = 0;
-    uint64_t      cr_coeff_bits = 0;
-    //uint32_t      full_lambda   = ctx->hbd_md ? ctx->full_lambda_md[SVT_10_BIT_MD] : ctx->full_lambda_md[SVT_8_BIT_MD];
-    const int32_t is_inter      = (is_inter_mode(cand->block_mi.mode) || cand->block_mi.use_intrabc) ? true : false;
-    cand_bf->full_dist          = 0;
-    // Set Skip Flag
-    cand->block_mi.skip_mode = false;
-    if (is_inter_mode(cand->block_mi.mode)) {
-        if (ctx->mds_do_chroma || ctx->mds_do_ifs || cand_bf->valid_luma_pred == 0 || ctx->need_hbd_comp_mds3) {
-            // Perform INTER prediction
-            product_prediction_fun_table[1](ctx->hbd_md, ctx, pcs, cand_bf);
-            cand_bf->valid_luma_pred = 1;
-        }
-    } else if (ctx->mds_do_chroma || ctx->need_hbd_comp_mds3) {
-        /* For intra, the luma pred should be valid from MDS0(there is no refinement - ifs, wm, etc. - that causes
-         * inter to sometimes be invalid. If the encoder is changed so that luma pred becomes invalid, we should add that
-         * check above to ensure the prediction is always valid before the transform.*/
-        assert(cand_bf->valid_luma_pred);
-        ctx->uv_intra_comp_only = ctx->need_hbd_comp_mds3 ? false : true;
-        // Here, the mode is INTRA, but if intra_bc is used, must use inter prediction function
-        product_prediction_fun_table[cand_bf->cand->block_mi.use_intrabc](ctx->hbd_md, ctx, pcs, cand_bf);
-    }
-    // Initialize luma CBF
-    cand_bf->y_has_coeff   = 0;
-    cand_bf->u_has_coeff   = 0;
-    cand_bf->v_has_coeff   = 0;
-    uint8_t start_tx_depth = 0;
-    uint8_t end_tx_depth   = 0;
-    get_start_end_tx_depth(pcs, ctx, cand_bf, &start_tx_depth, &end_tx_depth);
-    //Y Residual: residual for INTRA is computed inside the TU loop
-    if (is_inter) {
-        //Y Residual
-        svt_aom_residual_kernel(input_pic->y_buffer,
-                                input_origin_index,
-                                input_pic->y_stride,
-                                cand_bf->pred->y_buffer,
-                                0,
-                                cand_bf->pred->y_stride,
-                                (int16_t*)cand_bf->residual->y_buffer,
-                                0,
-                                cand_bf->residual->y_stride,
-                                ctx->hbd_md,
-                                ctx->blk_geom->bwidth,
-                                ctx->blk_geom->bheight);
-    }
-    // Check if should perform TX type search
-    if (ctx->blk_geom->sq_size <= 64 && start_tx_depth == 0 && end_tx_depth == 0 && // TXS off
-        !pcs->ppcs->sc_class1 && // Can't be SC b/c SC tries DCT_DCT and IDTX when only_dct_dct is 1
-        search_dct_dct_only(pcs,
-                            ctx,
-                            cand_bf,
-                            0 /*tx_depth*/,
-                            is_inter)) { // TXT off
-
-        uint8_t tx_search_skip_flag = 0;
-        if (ctx->perform_mds1 && ctx->md_stage == MD_STAGE_3 && ctx->tx_shortcut_ctrls.bypass_tx_th &&
-            !cand_bf->block_has_coeff &&
-            ((cand_bf->luma_fast_dist * ctx->tx_shortcut_ctrls.bypass_tx_th) <
-             (uint32_t)(ctx->blk_geom->bheight * ctx->blk_geom->bwidth * ctx->qp_index))) {
-            tx_search_skip_flag = 1;
-        }
-        perform_dct_dct_tx(
-            pcs, ctx, cand_bf, tx_search_skip_flag, ctx->blk_ptr->qindex, &y_coeff_bits, y_full_distortion);
-    } else {
-        perform_tx_partitioning(
-            cand_bf, ctx, pcs, start_tx_depth, end_tx_depth, ctx->blk_ptr->qindex, &y_coeff_bits, y_full_distortion);
-    }
-    // Update coeff info based on luma TX so that chroma can take advantage of most accurate info
-    cand_bf->block_has_coeff = (cand_bf->y_has_coeff) ? 1 : 0;
-
-    const uint16_t txb_count = tx_blocks_per_depth[ctx->blk_geom->bsize][cand->block_mi.tx_depth];
-    cand_bf->cnt_nz_coeff    = 0;
-    for (uint8_t txb_itr = 0; txb_itr < txb_count; txb_itr++) {
-        cand_bf->cnt_nz_coeff += cand_bf->eob.y[txb_itr];
-    }
-    //CHROMA
-    if (ctx->mds_do_chroma) {
-        assert(ctx->has_uv && ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1);
-        ctx->chroma_complexity = COMPONENT_LUMA;
-        ctx->cfl_complexity    = COMPONENT_LUMA;
-        if ((ctx->cfl_ctrls.enabled && ctx->cfl_ctrls.cplx_th) ||
-            (ctx->tx_shortcut_ctrls.chroma_detector_level && ctx->md_stage == MD_STAGE_3 &&
-             (ctx->tx_shortcut_ctrls.apply_pf_on_coeffs || ctx->use_tx_shortcuts_mds3))) {
-            chroma_complexity_check_pred(ctx, cand_bf, input_pic, loc, 1 /*use_var*/);
-        }
-
-        const uint16_t cb_qindex = ctx->qp_index;
-        //Cb Residual
-        svt_aom_residual_kernel(input_pic->u_buffer,
-                                input_cb_origin_in_index,
-                                input_pic->u_stride,
-                                cand_bf->pred->u_buffer,
-                                0,
-                                cand_bf->pred->u_stride,
-                                (int16_t*)cand_bf->residual->u_buffer,
-                                0,
-                                cand_bf->residual->u_stride,
-                                ctx->hbd_md,
-                                ctx->blk_geom->bwidth_uv,
-                                ctx->blk_geom->bheight_uv);
-
-        //Cr Residual
-        svt_aom_residual_kernel(input_pic->v_buffer,
-                                input_cb_origin_in_index,
-                                input_pic->v_stride,
-                                cand_bf->pred->v_buffer,
-                                0,
-                                cand_bf->pred->v_stride,
-                                (int16_t*)cand_bf->residual->v_buffer,
-                                0,
-                                cand_bf->residual->v_stride,
-                                ctx->hbd_md,
-                                ctx->blk_geom->bwidth_uv,
-                                ctx->blk_geom->bheight_uv);
-        svt_aom_full_loop_uv(pcs,
-                             ctx,
-                             cand_bf,
-                             input_pic,
-                             COMPONENT_CHROMA,
-                             cb_qindex,
-                             cb_full_distortion,
-                             cr_full_distortion,
-                             &cb_coeff_bits,
-                             &cr_coeff_bits,
-                             1);
-    }
-    cand_bf->block_has_coeff = (cand_bf->y_has_coeff || cand_bf->u_has_coeff || cand_bf->v_has_coeff) ? true : false;
-    //svt_aom_full_cost(pcs,
-    //                  ctx,
-    //                  cand_bf,
-    //                  full_lambda,
-    //                  y_full_distortion,
-    //                  cb_full_distortion,
-    //                  cr_full_distortion,
-    //                  &y_coeff_bits,
-    //                  &cb_coeff_bits,
-    //                  &cr_coeff_bits);
-}
-
 static void md_stage_1(PictureControlSet* pcs, ModeDecisionContext* ctx, PictureBufferDesc* input_pic,
                        BlockLocation* loc) {
 #if MDS0_3_ONLY
@@ -4193,7 +4040,7 @@ static void md_stage_1(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
     for (uint32_t cand_cnt = 0; cand_cnt < ctx->md_stage_1_count[ctx->target_class]; cand_cnt++) {
         const uint32_t               cand_bf_index = ctx->cand_buff_indices[ctx->target_class][cand_cnt];
         ModeDecisionCandidateBuffer* cand_bf       = cand_bf_ptr_array[cand_bf_index];
-        full_loop_core(pcs, ctx, cand_bf, input_pic, loc);
+        av2_full_loop_core(pcs, ctx, cand_bf, input_pic, loc);
     }
 }
 
@@ -4230,7 +4077,7 @@ static void md_stage_2(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
             : is_intra_mode(cand->block_mi.mode)                                     ? ctx->txt_ctrls.enabled
                                                                                      : 0;
 
-        full_loop_core(pcs, ctx, cand_bf, input_pic, loc);
+        av2_full_loop_core(pcs, ctx, cand_bf, input_pic, loc);
     }
 }
 
@@ -4288,7 +4135,7 @@ static void md_stage_3(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
             update_intra_chroma_mode(pcs, ctx, cand_bf);
         }
 
-        full_loop_core(pcs, ctx, cand_bf, input_pic, loc);
+        av2_full_loop_core(pcs, ctx, cand_bf, input_pic, loc);
     }
 }
 
@@ -4332,7 +4179,12 @@ static void search_best_mds3_uv_mode(PictureControlSet* pcs, PictureBufferDesc* 
     uint32_t               start_fast_buffer_index = ppcs->max_can_count;
     uint32_t               start_full_buffer_index = ctx->max_nics;
     unsigned int           uv_mode_total_count     = start_fast_buffer_index;
-    const TxSize           tx_size_uv              = av1_get_max_uv_txsize(ctx->blk_geom->bsize, 1, 1);
+    const CHROMA_REF_INFO* cri            = &ctx->av2x->e_mbd.mi[0]->chroma_ref_info;
+    const BlockSize        bsize_base_av1 = av2_to_av1_bsize[cri->bsize_base];
+    const BlockSize        plane_bsize_uv = SV1_get_plane_block_size(bsize_base_av1, 1, 1);
+    const int              uv_w           = SV1_block_size_wide[plane_bsize_uv];
+    const int              uv_h           = SV1_block_size_high[plane_bsize_uv];
+    const TxSize           tx_size_uv          = av1_get_max_uv_txsize(bsize_base_av1, 1, 1);
 
     ModeDecisionCandidateBuffer** cand_bf_ptr_array_base = ctx->cand_bf_ptr_array;
     ModeDecisionCandidateBuffer** cand_bf_ptr_array      = &(cand_bf_ptr_array_base[0]);
@@ -4430,8 +4282,8 @@ static void search_best_mds3_uv_mode(PictureControlSet* pcs, PictureBufferDesc* 
                                 cu_chroma_origin_index,
                                 cand_bf->residual->u_stride,
                                 ctx->hbd_md,
-                                ctx->blk_geom->bwidth_uv,
-                                ctx->blk_geom->bheight_uv);
+                                uv_w,
+                                uv_h);
 
         //Cr Residual
         svt_aom_residual_kernel(input_pic->v_buffer,
@@ -4444,8 +4296,8 @@ static void search_best_mds3_uv_mode(PictureControlSet* pcs, PictureBufferDesc* 
                                 cu_chroma_origin_index,
                                 cand_bf->residual->v_stride,
                                 ctx->hbd_md,
-                                ctx->blk_geom->bwidth_uv,
-                                ctx->blk_geom->bheight_uv);
+                                uv_w,
+                                uv_h);
 
         svt_aom_full_loop_uv(pcs,
                              ctx,
@@ -4538,7 +4390,10 @@ static void search_best_independent_uv_mode(PictureControlSet* pcs, PictureBuffe
     PictureParentControlSet* ppcs        = pcs->ppcs;
     FrameHeader*             frm_hdr     = &ppcs->frm_hdr;
     uint32_t                 full_lambda = ctx->rdmult[ctx->hbd_md ? SVT_10_BIT_MD : SVT_8_BIT_MD];
-    const TxSize             tx_size_uv  = av1_get_max_uv_txsize(ctx->blk_geom->bsize, 1, 1);
+    const CHROMA_REF_INFO* cri_uv         = &ctx->av2x->e_mbd.mi[0]->chroma_ref_info;
+    const BlockSize        bsize_base_av1_uv = av2_to_av1_bsize[cri_uv->bsize_base];
+    const BlockSize        plane_bsize_uv = SV1_get_plane_block_size(bsize_base_av1_uv, 1, 1);
+    const TxSize             tx_size_uv  = av1_get_max_uv_txsize(bsize_base_av1_uv, 1, 1);
 
     uint64_t coeff_rate[UV_PAETH_PRED + 1][(MAX_ANGLE_DELTA << 1) + 1];
     uint64_t distortion[UV_PAETH_PRED + 1][(MAX_ANGLE_DELTA << 1) + 1];
@@ -4622,7 +4477,7 @@ static void search_best_independent_uv_mode(PictureControlSet* pcs, PictureBuffe
         product_prediction_fun_table[is_inter_mode(cand_bf->cand->block_mi.mode)](ctx->hbd_md, ctx, pcs, cand_bf);
         uint32_t chroma_fast_distortion;
         if (!ctx->hbd_md) {
-            const AomVarianceFnPtr* fn_ptr = &svt_aom_mefn_ptr[ctx->blk_geom->bsize_uv];
+            const AomVarianceFnPtr* fn_ptr = &svt_aom_mefn_ptr[plane_bsize_uv];
             unsigned int            sse;
             uint8_t*                pred_cb = cand_bf->pred->u_buffer + cu_chroma_origin_index;
             uint8_t*                src_cb  = input_pic->u_buffer + input_cb_origin_in_index;
@@ -4632,7 +4487,7 @@ static void search_best_independent_uv_mode(PictureControlSet* pcs, PictureBuffe
             uint8_t* src_cr  = input_pic->v_buffer + input_cr_origin_in_index;
             chroma_fast_distortion += fn_ptr->vf(pred_cr, cand_bf->pred->v_stride, src_cr, input_pic->v_stride, &sse);
         } else {
-            const AomVarianceFnPtr* fn_ptr = &svt_aom_mefn_ptr[ctx->blk_geom->bsize_uv];
+            const AomVarianceFnPtr* fn_ptr = &svt_aom_mefn_ptr[plane_bsize_uv];
             unsigned int            sse;
             uint16_t*               pred_cb = ((uint16_t*)cand_bf->pred->u_buffer) + cu_chroma_origin_index;
             uint16_t*               src_cb  = ((uint16_t*)input_pic->u_buffer) + input_cb_origin_in_index;
@@ -4724,8 +4579,8 @@ static void search_best_independent_uv_mode(PictureControlSet* pcs, PictureBuffe
                                 cu_chroma_origin_index,
                                 cand_bf->residual->u_stride,
                                 ctx->hbd_md,
-                                ctx->blk_geom->bwidth_uv,
-                                ctx->blk_geom->bheight_uv);
+                                SV1_block_size_wide[plane_bsize_uv],
+                                SV1_block_size_high[plane_bsize_uv]);
 
         //Cr Residual
         svt_aom_residual_kernel(input_pic->v_buffer,
@@ -4738,8 +4593,8 @@ static void search_best_independent_uv_mode(PictureControlSet* pcs, PictureBuffe
                                 cu_chroma_origin_index,
                                 cand_bf->residual->v_stride,
                                 ctx->hbd_md,
-                                ctx->blk_geom->bwidth_uv,
-                                ctx->blk_geom->bheight_uv);
+                                SV1_block_size_wide[plane_bsize_uv],
+                                SV1_block_size_high[plane_bsize_uv]);
         svt_aom_full_loop_uv(pcs,
                              ctx,
                              cand_bf,
@@ -5035,6 +4890,9 @@ int svt_aom_get_comp_group_idx_context_enc(const MacroBlockD* xd);
 static void save_recon_to_blk_na(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                  ModeDecisionCandidateBuffer* cand_bf) {
     const BlockGeom* blk_geom = ctx->blk_geom;
+    const BLOCK_SIZE plane_bsize_uv = get_plane_block_size(cand_bf->cand->mbmi.chroma_ref_info.bsize_base, 1, 1);
+    const int        uv_w          = block_size_wide[plane_bsize_uv];
+    const int        uv_h          = block_size_high[plane_bsize_uv];
     //copy neigh recon data in blk_ptr
     PictureBufferDesc* recon_ptr       = cand_bf->recon;
     uint32_t           rec_luma_offset = 0;
@@ -5048,10 +4906,10 @@ static void save_recon_to_blk_na(PictureControlSet* pcs, ModeDecisionContext* ct
         if (ctx->fixed_partition) {
             svt_aom_get_recon_pic(pcs, &recon_ptr, ctx->hbd_md);
             rec_luma_offset = (ctx->blk_org_y) * recon_ptr->y_stride + (ctx->blk_org_x);
-
-            uint32_t round_origin_x = ROUND_UV(ctx->blk_org_x); // for Chroma blocks with size of 4
-            uint32_t round_origin_y = ROUND_UV(ctx->blk_org_y); // for Chroma blocks with size of 4
-            rec_cb_offset = rec_cr_offset = ((round_origin_x + (round_origin_y)*recon_ptr->u_stride) >> 1);
+            const CHROMA_REF_INFO* cri           = &cand_bf->cand->mbmi.chroma_ref_info;
+            uint32_t                chroma_org_x = cri->mi_col_chroma_base << MI_SIZE_LOG2;
+            uint32_t                chroma_org_y = cri->mi_row_chroma_base << MI_SIZE_LOG2;
+            rec_cb_offset = rec_cr_offset = ((chroma_org_x + (chroma_org_y)*recon_ptr->u_stride) >> 1);
         } else {
             recon_ptr       = ctx->blk_ptr->recon_tmp;
             rec_luma_offset = rec_cb_offset = rec_cr_offset = 0;
@@ -5073,12 +4931,12 @@ static void save_recon_to_blk_na(PictureControlSet* pcs, ModeDecisionContext* ct
 
         if (ctx->has_uv && ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1) {
             svt_memcpy(ctx->blk_ptr->neigh_top_recon_16bit[1],
-                       recon_ptr->u_buffer + sz * (rec_cb_offset + (blk_geom->bheight_uv - 1) * recon_ptr->u_stride),
-                       sz * blk_geom->bwidth_uv);
+                       recon_ptr->u_buffer + sz * (rec_cb_offset + (uv_h - 1) * recon_ptr->u_stride),
+                       sz * uv_w);
 
             svt_memcpy(ctx->blk_ptr->neigh_top_recon_16bit[2],
-                       recon_ptr->v_buffer + sz * (rec_cr_offset + (blk_geom->bheight_uv - 1) * recon_ptr->v_stride),
-                       sz * blk_geom->bwidth_uv);
+                       recon_ptr->v_buffer + sz * (rec_cr_offset + (uv_h - 1) * recon_ptr->v_stride),
+                       sz * uv_w);
         }
 
         // Copy right column (used for intra pred of the right block)
@@ -5088,11 +4946,11 @@ static void save_recon_to_blk_na(PictureControlSet* pcs, ModeDecisionContext* ct
         }
 
         if (ctx->has_uv && ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1) {
-            for (uint32_t j = 0; j < blk_geom->bheight_uv; ++j) {
+            for (uint32_t j = 0; j < (uint32_t)uv_h; ++j) {
                 ctx->blk_ptr->neigh_left_recon_16bit[1][j] =
-                    ((uint16_t*)recon_ptr->u_buffer)[rec_cb_offset + blk_geom->bwidth_uv - 1 + j * recon_ptr->u_stride];
+                    ((uint16_t*)recon_ptr->u_buffer)[rec_cb_offset + uv_w - 1 + j * recon_ptr->u_stride];
                 ctx->blk_ptr->neigh_left_recon_16bit[2][j] =
-                    ((uint16_t*)recon_ptr->v_buffer)[rec_cr_offset + blk_geom->bwidth_uv - 1 + j * recon_ptr->v_stride];
+                    ((uint16_t*)recon_ptr->v_buffer)[rec_cr_offset + uv_w - 1 + j * recon_ptr->v_stride];
             }
         }
 
@@ -5100,9 +4958,12 @@ static void save_recon_to_blk_na(PictureControlSet* pcs, ModeDecisionContext* ct
         // 8bit recon must be stored in the pic buffers, because the blk_ptr->recon_tmp contains the 10bit recon
         svt_aom_get_recon_pic(pcs, &recon_ptr, 0);
         rec_luma_offset         = (ctx->blk_org_y) * recon_ptr->y_stride + (ctx->blk_org_x);
-        uint32_t round_origin_x = (ctx->blk_org_x >> 3) << 3; // for Chroma blocks with size of 4
-        uint32_t round_origin_y = (ctx->blk_org_y >> 3) << 3; // for Chroma blocks with size of 4
-        rec_cb_offset = rec_cr_offset = ((round_origin_x + (round_origin_y)*recon_ptr->u_stride) >> 1);
+        // Use the chroma reference group's own origin (chroma_ref_info) rather than rounding this
+        // block's own origin - see comment above / in mode_decision.c's TEMP_NO_RECON commit block.
+        const CHROMA_REF_INFO* cri           = &cand_bf->cand->mbmi.chroma_ref_info;
+        uint32_t                chroma_org_x = cri->mi_col_chroma_base << MI_SIZE_LOG2;
+        uint32_t                chroma_org_y = cri->mi_row_chroma_base << MI_SIZE_LOG2;
+        rec_cb_offset = rec_cr_offset = ((chroma_org_x + (chroma_org_y)*recon_ptr->u_stride) >> 1);
 
         // Copy bottom row (used for intra pred of the below block)
         svt_memcpy(ctx->blk_ptr->neigh_top_recon[0],
@@ -5111,11 +4972,11 @@ static void save_recon_to_blk_na(PictureControlSet* pcs, ModeDecisionContext* ct
 
         if (ctx->has_uv && ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1) {
             svt_memcpy(ctx->blk_ptr->neigh_top_recon[1],
-                       recon_ptr->u_buffer + rec_cb_offset + (blk_geom->bheight_uv - 1) * recon_ptr->u_stride,
-                       blk_geom->bwidth_uv);
+                       recon_ptr->u_buffer + rec_cb_offset + (uv_h - 1) * recon_ptr->u_stride,
+                       uv_w);
             svt_memcpy(ctx->blk_ptr->neigh_top_recon[2],
-                       recon_ptr->v_buffer + rec_cr_offset + (blk_geom->bheight_uv - 1) * recon_ptr->v_stride,
-                       blk_geom->bwidth_uv);
+                       recon_ptr->v_buffer + rec_cr_offset + (uv_h - 1) * recon_ptr->v_stride,
+                       uv_w);
         }
 
         // Copy right column (used for intra pred of the right block)
@@ -5125,11 +4986,11 @@ static void save_recon_to_blk_na(PictureControlSet* pcs, ModeDecisionContext* ct
         }
 
         if (ctx->has_uv && ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1) {
-            for (uint32_t j = 0; j < blk_geom->bheight_uv; ++j) {
+            for (uint32_t j = 0; j < (uint32_t)uv_h; ++j) {
                 ctx->blk_ptr->neigh_left_recon[1][j] =
-                    recon_ptr->u_buffer[rec_cb_offset + blk_geom->bwidth_uv - 1 + j * recon_ptr->u_stride];
+                    recon_ptr->u_buffer[rec_cb_offset + uv_w - 1 + j * recon_ptr->u_stride];
                 ctx->blk_ptr->neigh_left_recon[2][j] =
-                    recon_ptr->v_buffer[rec_cr_offset + blk_geom->bwidth_uv - 1 + j * recon_ptr->v_stride];
+                    recon_ptr->v_buffer[rec_cr_offset + uv_w - 1 + j * recon_ptr->v_stride];
             }
         }
     } else if (!ctx->hbd_md) {
@@ -5141,11 +5002,11 @@ static void save_recon_to_blk_na(PictureControlSet* pcs, ModeDecisionContext* ct
 
         if (ctx->has_uv && ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1) {
             svt_memcpy(ctx->blk_ptr->neigh_top_recon[1],
-                       recon_ptr->u_buffer + rec_cb_offset + (blk_geom->bheight_uv - 1) * recon_ptr->u_stride,
-                       blk_geom->bwidth_uv);
+                       recon_ptr->u_buffer + rec_cb_offset + (uv_h - 1) * recon_ptr->u_stride,
+                       uv_w);
             svt_memcpy(ctx->blk_ptr->neigh_top_recon[2],
-                       recon_ptr->v_buffer + rec_cr_offset + (blk_geom->bheight_uv - 1) * recon_ptr->v_stride,
-                       blk_geom->bwidth_uv);
+                       recon_ptr->v_buffer + rec_cr_offset + (uv_h - 1) * recon_ptr->v_stride,
+                       uv_w);
         }
 
         // Copy right column (used for intra pred of the right block)
@@ -5155,11 +5016,11 @@ static void save_recon_to_blk_na(PictureControlSet* pcs, ModeDecisionContext* ct
         }
 
         if (ctx->has_uv && ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1) {
-            for (uint32_t j = 0; j < blk_geom->bheight_uv; ++j) {
+            for (uint32_t j = 0; j < (uint32_t)uv_h; ++j) {
                 ctx->blk_ptr->neigh_left_recon[1][j] =
-                    recon_ptr->u_buffer[rec_cb_offset + blk_geom->bwidth_uv - 1 + j * recon_ptr->u_stride];
+                    recon_ptr->u_buffer[rec_cb_offset + uv_w - 1 + j * recon_ptr->u_stride];
                 ctx->blk_ptr->neigh_left_recon[2][j] =
-                    recon_ptr->v_buffer[rec_cr_offset + blk_geom->bwidth_uv - 1 + j * recon_ptr->v_stride];
+                    recon_ptr->v_buffer[rec_cr_offset + uv_w - 1 + j * recon_ptr->v_stride];
             }
         }
     } else {
@@ -5173,11 +5034,11 @@ static void save_recon_to_blk_na(PictureControlSet* pcs, ModeDecisionContext* ct
 
         if (ctx->has_uv && ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1) {
             svt_memcpy(ctx->blk_ptr->neigh_top_recon_16bit[1],
-                       recon_ptr->u_buffer + sz * (rec_cb_offset + (blk_geom->bheight_uv - 1) * recon_ptr->u_stride),
-                       sz * blk_geom->bwidth_uv);
+                       recon_ptr->u_buffer + sz * (rec_cb_offset + (uv_h - 1) * recon_ptr->u_stride),
+                       sz * uv_w);
             svt_memcpy(ctx->blk_ptr->neigh_top_recon_16bit[2],
-                       recon_ptr->v_buffer + sz * (rec_cr_offset + (blk_geom->bheight_uv - 1) * recon_ptr->v_stride),
-                       sz * blk_geom->bwidth_uv);
+                       recon_ptr->v_buffer + sz * (rec_cr_offset + (uv_h - 1) * recon_ptr->v_stride),
+                       sz * uv_w);
         }
 
         // Copy right column (used for intra pred of the right block)
@@ -5187,11 +5048,11 @@ static void save_recon_to_blk_na(PictureControlSet* pcs, ModeDecisionContext* ct
         }
 
         if (ctx->has_uv && ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1) {
-            for (uint32_t j = 0; j < blk_geom->bheight_uv; ++j) {
+            for (uint32_t j = 0; j < (uint32_t)uv_h; ++j) {
                 ctx->blk_ptr->neigh_left_recon_16bit[1][j] =
-                    ((uint16_t*)recon_ptr->u_buffer)[rec_cb_offset + blk_geom->bwidth_uv - 1 + j * recon_ptr->u_stride];
+                    ((uint16_t*)recon_ptr->u_buffer)[rec_cb_offset + uv_w - 1 + j * recon_ptr->u_stride];
                 ctx->blk_ptr->neigh_left_recon_16bit[2][j] =
-                    ((uint16_t*)recon_ptr->v_buffer)[rec_cr_offset + blk_geom->bwidth_uv - 1 + j * recon_ptr->v_stride];
+                    ((uint16_t*)recon_ptr->v_buffer)[rec_cr_offset + uv_w - 1 + j * recon_ptr->v_stride];
             }
         }
     } // END RECON COPIES
@@ -5208,20 +5069,27 @@ static void convert_md_recon_16bit_to_8bit(PictureControlSet* pcs, ModeDecisionC
     uint32_t           pred_buf_x_offest_16bit_uv;
     uint32_t           pred_buf_y_offest_16bit_uv;
 
+    const CHROMA_REF_INFO* cri            = &ctx->blk_ptr->mbmi.chroma_ref_info;
+    const uint32_t          chroma_org_x  = cri->mi_col_chroma_base << MI_SIZE_LOG2;
+    const uint32_t          chroma_org_y  = cri->mi_row_chroma_base << MI_SIZE_LOG2;
+    const BLOCK_SIZE        plane_bsize_uv = get_plane_block_size(cri->bsize_base, 1, 1);
+    const int               uv_w          = block_size_wide[plane_bsize_uv];
+    const int               uv_h          = block_size_high[plane_bsize_uv];
+
     // 8bit recon must be stored under the pcs because the temp storage in the blk_ptr is used by the 16bit recon.
     // The 8bit recon picture is only needed temporarily to copy the pixels for intra prediction.
     svt_aom_get_recon_pic(pcs, &recon_buffer_8bit, 0);
     uint32_t pred_buf_x_offest_8bit    = ctx->blk_org_x;
     uint32_t pred_buf_y_offest_8bit    = ctx->blk_org_y;
-    uint32_t pred_buf_x_offest_8bit_uv = ROUND_UV(ctx->blk_org_x) >> 1;
-    uint32_t pred_buf_y_offest_8bit_uv = ROUND_UV(ctx->blk_org_y) >> 1;
+    uint32_t pred_buf_x_offest_8bit_uv = chroma_org_x >> 1;
+    uint32_t pred_buf_y_offest_8bit_uv = chroma_org_y >> 1;
 
     if (ctx->fixed_partition) {
         svt_aom_get_recon_pic(pcs, &recon_buffer_16bit, 1);
         pred_buf_x_offest_16bit    = ctx->blk_org_x;
         pred_buf_y_offest_16bit    = ctx->blk_org_y;
-        pred_buf_x_offest_16bit_uv = ROUND_UV(ctx->blk_org_x) >> 1;
-        pred_buf_y_offest_16bit_uv = ROUND_UV(ctx->blk_org_y) >> 1;
+        pred_buf_x_offest_16bit_uv = chroma_org_x >> 1;
+        pred_buf_y_offest_16bit_uv = chroma_org_y >> 1;
     } else {
         recon_buffer_16bit         = ctx->blk_ptr->recon_tmp;
         pred_buf_x_offest_16bit    = 0;
@@ -5275,8 +5143,8 @@ static void convert_md_recon_16bit_to_8bit(PictureControlSet* pcs, ModeDecisionC
                       dst_stride,
                       dst_nbit,
                       dst_nbit_stride,
-                      ctx->blk_geom->bwidth_uv,
-                      ctx->blk_geom->bheight_uv);
+                      uv_w,
+                      uv_h);
 
     // CR
     dst_16bit = (uint16_t*)(recon_buffer_16bit->v_buffer) +
@@ -5298,8 +5166,8 @@ static void convert_md_recon_16bit_to_8bit(PictureControlSet* pcs, ModeDecisionC
                       dst_stride,
                       dst_nbit,
                       dst_nbit_stride,
-                      ctx->blk_geom->bwidth_uv,
-                      ctx->blk_geom->bheight_uv);
+                      uv_w,
+                      uv_h);
 }
 
 static void tx_shortcut_detector(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer** cand_bf_ptr_array) {
@@ -5838,8 +5706,8 @@ static void init_block_data(ModeDecisionContext* ctx, PC_TREE* pc_tree) {
     BlkStruct* blk_ptr        = ctx->blk_ptr;
     ctx->blk_org_x            = mi_col << MI_SIZE_LOG2;
     ctx->blk_org_y            = mi_row << MI_SIZE_LOG2;
-    ctx->round_origin_x       = ROUND_UV(ctx->blk_org_x);
-    ctx->round_origin_y       = ROUND_UV(ctx->blk_org_y);
+    ctx->round_origin_x       = pc_tree->chroma_ref_info.mi_col_chroma_base << MI_SIZE_LOG2;
+    ctx->round_origin_y       = pc_tree->chroma_ref_info.mi_row_chroma_base << MI_SIZE_LOG2;
     ctx->has_uv               = pc_tree->chroma_ref_info.is_chroma_ref;
 
     // TODO: Remove ctx->shape; it is only present in unused AV1 paths
@@ -6280,7 +6148,7 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
                 // Allocate the BlkStruct on the fly the first time this block (shape/nsi/depth combination)
                 // is tested; it will be freed once the SB has been encoded (see svt_aom_encode_sb call site).
                 if (pc_tree->blk_data == NULL) {
-                    svt_aom_alloc_blk_struct(ctx, ctx->blk_geom, &pc_tree->blk_data);
+                    svt_aom_alloc_blk_struct(ctx, ctx->blk_geom, &pc_tree->chroma_ref_info, &pc_tree->blk_data);
                 }
                 ctx->blk_ptr = pc_tree->blk_data;
 

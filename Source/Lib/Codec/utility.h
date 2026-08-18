@@ -32,10 +32,7 @@ typedef struct BlockGeom {
 
     uint8_t   bwidth; // block width
     uint8_t   bheight; // block height
-    uint8_t   bwidth_uv; // block width for Chroma 4:2:0
-    uint8_t   bheight_uv; // block height for Chroma 4:2:0
     BlockSize bsize; // bloc size
-    BlockSize bsize_uv; // bloc size for Chroma 4:2:0
 } BlockGeom;
 
 // Builds a table of BlockGeom entries indexed directly by BlockSize (see get_blk_geom_mds), since all

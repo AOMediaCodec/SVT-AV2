@@ -18,6 +18,7 @@
 #include "sequence_control_set.h"
 #include "utility.h"
 #include "ac_bias.h"
+#include "entropy_coding.h" // for av2_to_av1_bsize[]
 
 const int av1_get_tx_scale_tab[SV1_TX_SIZES_ALL] = {0, 0, 0, 1, 2, 0, 0, 0, 0, 1, 1, 2, 2, 0, 0, 0, 0, 1, 1};
 
@@ -1292,9 +1293,14 @@ void svt_aom_full_loop_uv(PictureControlSet* pcs, ModeDecisionContext* ctx, Mode
         pcs->scs->static_config.ac_bias, pcs->slice_type == I_SLICE, pcs->temporal_layer_index);
     const uint8_t tx_depth     = cand_bf->cand->block_mi.tx_depth;
     const TxSize  tx_size      = av1_get_tx_size(ctx->blk_geom->bsize, tx_depth, PLANE_TYPE_Y);
-    const TxSize  tx_size_uv   = av1_get_max_uv_txsize(ctx->blk_geom->bsize, 1, 1);
+    const CHROMA_REF_INFO* cri            = &cand_bf->cand->mbmi.chroma_ref_info;
+    const BlockSize        bsize_base_av1 = av2_to_av1_bsize[cri->bsize_base];
+    const BlockSize        plane_bsize_uv = SV1_get_plane_block_size(bsize_base_av1, 1, 1);
+    const TxSize  tx_size_uv   = av1_get_max_uv_txsize(bsize_base_av1, 1, 1);
     const int     tx_width_uv  = SV1_tx_size_wide[tx_size_uv];
     const int     tx_height_uv = SV1_tx_size_high[tx_size_uv];
+    const uint32_t chroma_org_x = cri->mi_col_chroma_base << MI_SIZE_LOG2;
+    const uint32_t chroma_org_y = cri->mi_row_chroma_base << MI_SIZE_LOG2;
     const bool    is_inter = (is_inter_mode(cand_bf->cand->block_mi.mode) || cand_bf->cand->block_mi.use_intrabc) ? true
                                                                                                                   : false;
     const int     tu_count = tx_depth ? 1 : tx_blocks_per_depth[ctx->blk_geom->bsize][tx_depth]; //NM: 128x128 exeption
@@ -1304,11 +1310,14 @@ void svt_aom_full_loop_uv(PictureControlSet* pcs, ModeDecisionContext* ctx, Mode
     do {
         const uint32_t txb_origin_x        = tx_org[ctx->blk_geom->bsize][is_inter][tx_depth][txb_itr].x;
         const uint32_t txb_origin_y        = tx_org[ctx->blk_geom->bsize][is_inter][tx_depth][txb_itr].y;
+        // Chroma is only processed on the first (luma) txb pass, where txb_origin_x/y are 0 - use the
+        // chroma reference group's own origin (chroma_org_x/y) instead of this block's own origin,
+        // since it does not necessarily coincide with the group's (H3/V3 partitions).
         int32_t        cropped_tx_width_uv = MIN(
-            (uint32_t)tx_width_uv, (pcs->ppcs->aligned_width >> 1) - ((ROUND_UV(ctx->blk_org_x + txb_origin_x)) >> 1));
+            (uint32_t)tx_width_uv, (pcs->ppcs->aligned_width >> 1) - ((chroma_org_x + txb_origin_x) >> 1));
         int32_t cropped_tx_height_uv = MIN(
             (uint32_t)tx_height_uv,
-            (pcs->ppcs->aligned_height >> 1) - ((ROUND_UV(ctx->blk_org_y + txb_origin_y)) >> 1));
+            (pcs->ppcs->aligned_height >> 1) - ((chroma_org_y + txb_origin_y) >> 1));
         uint32_t tu_cb_origin_index = (ROUND_UV(txb_origin_x) +
                                        (ROUND_UV(txb_origin_y) * cand_bf->residual->u_stride)) >>
             1;
@@ -1342,9 +1351,9 @@ void svt_aom_full_loop_uv(PictureControlSet* pcs, ModeDecisionContext* ctx, Mode
                 svt_aom_get_txb_ctx(pcs,
                                     COMPONENT_CHROMA,
                                     ctx->cb_dc_sign_level_coeff_na,
-                                    ROUND_UV(ctx->blk_org_x + txb_origin_x) >> 1,
-                                    ROUND_UV(ctx->blk_org_y + txb_origin_y) >> 1,
-                                    ctx->blk_geom->bsize_uv,
+                                    (chroma_org_x + txb_origin_x) >> 1,
+                                    (chroma_org_y + txb_origin_y) >> 1,
+                                    plane_bsize_uv,
                                     tx_size_uv,
                                     &ctx->cb_txb_skip_context,
                                     &ctx->cb_dc_sign_context);
@@ -1418,8 +1427,8 @@ void svt_aom_full_loop_uv(PictureControlSet* pcs, ModeDecisionContext* ctx, Mode
                                             ctx->hbd_md);
                 }
 
-                const uint32_t input_chroma_txb_origin_index = ((ROUND_UV(ctx->blk_org_x + txb_origin_x)) >> 1) +
-                    ((ROUND_UV(ctx->blk_org_y + txb_origin_y)) >> 1) * input_pic->u_stride;
+                const uint32_t input_chroma_txb_origin_index = ((chroma_org_x + txb_origin_x) >> 1) +
+                    ((chroma_org_y + txb_origin_y) >> 1) * input_pic->u_stride;
                 const int32_t txb_uv_origin_index = (ROUND_UV(txb_origin_x) +
                                                      (ROUND_UV(txb_origin_y) * cand_bf->quant->u_stride)) >>
                     1;
@@ -1544,9 +1553,9 @@ void svt_aom_full_loop_uv(PictureControlSet* pcs, ModeDecisionContext* ctx, Mode
                 svt_aom_get_txb_ctx(pcs,
                                     COMPONENT_CHROMA,
                                     ctx->cr_dc_sign_level_coeff_na,
-                                    ROUND_UV(ctx->blk_org_x + txb_origin_x) >> 1,
-                                    ROUND_UV(ctx->blk_org_y + txb_origin_y) >> 1,
-                                    ctx->blk_geom->bsize_uv,
+                                    (chroma_org_x + txb_origin_x) >> 1,
+                                    (chroma_org_y + txb_origin_y) >> 1,
+                                    plane_bsize_uv,
                                     tx_size_uv,
                                     &ctx->cr_txb_skip_context,
                                     &ctx->cr_dc_sign_context);
@@ -1617,8 +1626,8 @@ void svt_aom_full_loop_uv(PictureControlSet* pcs, ModeDecisionContext* ctx, Mode
                                             tx_height_uv,
                                             ctx->hbd_md);
                 }
-                const uint32_t input_chroma_txb_origin_index = ((ROUND_UV(ctx->blk_org_x + txb_origin_x)) >> 1) +
-                    ((ROUND_UV(ctx->blk_org_y + txb_origin_y)) >> 1) * input_pic->v_stride;
+                const uint32_t input_chroma_txb_origin_index = ((chroma_org_x + txb_origin_x) >> 1) +
+                    ((chroma_org_y + txb_origin_y) >> 1) * input_pic->v_stride;
                 const int32_t txb_uv_origin_index = (ROUND_UV(txb_origin_x) +
                                                      (ROUND_UV(txb_origin_y) * cand_bf->quant->v_stride)) >>
                     1;

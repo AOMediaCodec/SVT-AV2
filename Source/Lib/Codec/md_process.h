@@ -41,15 +41,6 @@ extern "C" {
 #define CFL_NBR_LUMA_DIM (CFL_BUF_LINE + 2 * CFL_NBR_LUMA_MARGIN) // 136
 #define CFL_NBR_CHROMA_MARGIN 16
 #define CFL_NBR_CHROMA_DIM ((CFL_BUF_LINE >> 1) + 2 * CFL_NBR_CHROMA_MARGIN) // 96
-/**************************************
- * Macros
- **************************************/
-
-#define GROUP_OF_4_8x8_BLOCKS(org_x, org_y) (((org_x >> 3) & 0x1) && ((org_y >> 3) & 0x1) ? true : false)
-#define GROUP_OF_4_16x16_BLOCKS(org_x, org_y) \
-    (((((org_x >> 3) & 0x2) == 0x2) && (((org_y >> 3) & 0x2) == 0x2)) ? true : false)
-#define GROUP_OF_4_32x32_BLOCKS(org_x, org_y) \
-    (((((org_x >> 3) & 0x4) == 0x4) && (((org_y >> 3) & 0x4) == 0x4)) ? true : false)
 
 /**************************************
  * Coding Loop Context
@@ -993,7 +984,8 @@ extern void svt_aom_reset_mode_decision(SequenceControlSet* scs, ModeDecisionCon
 
 // Allocate a BlkStruct (and the MD-only sub-fields it needs, based on the current ctx settings) on the fly.
 // *blk_ptr_out is set to the newly allocated BlkStruct.
-SvtErrorType svt_aom_alloc_blk_struct(ModeDecisionContext* ctx, const BlockGeom* blk_geom, BlkStruct** blk_ptr_out);
+SvtErrorType svt_aom_alloc_blk_struct(ModeDecisionContext* ctx, const BlockGeom* blk_geom,
+                                      const CHROMA_REF_INFO* chroma_ref_info, BlkStruct** blk_ptr_out);
 // Free a BlkStruct previously allocated by svt_aom_alloc_blk_struct (including its sub-fields).
 // *blk_ptr_ptr is set to NULL. Safe to call if *blk_ptr_ptr is already NULL.
 void svt_aom_free_blk_struct(BlkStruct** blk_ptr_ptr);

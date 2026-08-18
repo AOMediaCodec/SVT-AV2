@@ -48,7 +48,6 @@ extern "C" {
 #define SHUT_CCSO_REUSE     1 // Shuts off the reuse of CCSO frame level and block level parameters from selected reference frame index
 #define TEMP_NO_RECON       1 // Copy recon from TX path instead of regenerating - temprorary until inv TX is applied everywhere
 #define USE_REAL_COEFFS     1 // Copy coeffs for EC from encdec, otherwise send 0 coeffs to decoder (done to avoid CI issues)
-#define USE_AV2_FULL_LOOP   1 // Use AV2 full loop
 #define USE_AV2_COEFF_COST  1 // Use AV2 transform-coeff rate-cost model (avm av2_cost_coeffs_txb) in MD
 #define USE_AV2_RDOQ        1 // Run AVM RDOQ trellis (av2_optimize_b -> av2_optimize_txb_new) after av2_xform_quant
 #define USE_AV2_PH          1 // Enable AV2 parity hiding (seq_params.enable_parity_hiding + features.allow_parity_hiding)

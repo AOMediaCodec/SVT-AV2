@@ -151,18 +151,22 @@ static void copy_recon(PictureControlSet* pcs, ModeDecisionContext* ctx, BlkStru
         }
 
         if (ctx->has_uv) {
-            uint32_t round_origin_x = ROUND_UV(ctx->blk_org_x); // for Chroma blocks with size of 4
-            uint32_t round_origin_y = ROUND_UV(ctx->blk_org_y); // for Chroma blocks with size of 4
+            const CHROMA_REF_INFO* cri             = &blk_ptr->mbmi.chroma_ref_info;
+            uint32_t                round_origin_x = cri->mi_col_chroma_base << MI_SIZE_LOG2;
+            uint32_t                round_origin_y = cri->mi_row_chroma_base << MI_SIZE_LOG2;
+            const BLOCK_SIZE plane_bsize_uv = get_plane_block_size(cri->bsize_base, 1, 1);
+            const int        uv_w           = block_size_wide[plane_bsize_uv];
+            const int        uv_h           = block_size_high[plane_bsize_uv];
 
             // Cr
             uint32_t  recon_cr_offset = ((round_origin_y >> 1) * recon_buffer->v_stride) + (round_origin_x >> 1);
             uint16_t* ep_recon_cr     = ((uint16_t*)(recon_buffer->v_buffer)) + recon_cr_offset;
             uint16_t* md_recon_cr     = (uint16_t*)(blk_ptr->recon_tmp->v_buffer);
 
-            for (uint32_t i = 0; i < ctx->blk_geom->bheight_uv; i++) {
+            for (int i = 0; i < uv_h; i++) {
                 svt_memcpy(ep_recon_cr + i * recon_buffer->v_stride,
                            md_recon_cr + i * blk_ptr->recon_tmp->v_stride,
-                           ctx->blk_geom->bwidth_uv * sizeof(uint16_t));
+                           uv_w * sizeof(uint16_t));
             }
 
             // Cb
@@ -170,10 +174,10 @@ static void copy_recon(PictureControlSet* pcs, ModeDecisionContext* ctx, BlkStru
             uint16_t* ep_recon_cb     = ((uint16_t*)(recon_buffer->u_buffer)) + recon_cb_offset;
             uint16_t* md_recon_cb     = (uint16_t*)(blk_ptr->recon_tmp->u_buffer);
 
-            for (uint32_t i = 0; i < ctx->blk_geom->bheight_uv; i++) {
+            for (int i = 0; i < uv_h; i++) {
                 svt_memcpy(ep_recon_cb + i * recon_buffer->u_stride,
                            md_recon_cb + i * blk_ptr->recon_tmp->u_stride,
-                           ctx->blk_geom->bwidth_uv * sizeof(uint16_t));
+                           uv_w * sizeof(uint16_t));
             }
         }
     } else {
@@ -188,18 +192,22 @@ static void copy_recon(PictureControlSet* pcs, ModeDecisionContext* ctx, BlkStru
         }
 
         if (ctx->has_uv) {
-            uint32_t round_origin_x = ROUND_UV(ctx->blk_org_x); // for Chroma blocks with size of 4
-            uint32_t round_origin_y = ROUND_UV(ctx->blk_org_y); // for Chroma blocks with size of 4
+            const CHROMA_REF_INFO* cri             = &blk_ptr->mbmi.chroma_ref_info;
+            uint32_t                round_origin_x = cri->mi_col_chroma_base << MI_SIZE_LOG2;
+            uint32_t                round_origin_y = cri->mi_row_chroma_base << MI_SIZE_LOG2;
+            const BLOCK_SIZE        plane_bsize_uv  = get_plane_block_size(cri->bsize_base, 1, 1);
+            const int               uv_w            = block_size_wide[plane_bsize_uv];
+            const int               uv_h            = block_size_high[plane_bsize_uv];
 
             // Cr
             uint32_t recon_cr_offset = ((round_origin_y >> 1) * recon_buffer->v_stride) + (round_origin_x >> 1);
             uint8_t* ep_recon_cr     = recon_buffer->v_buffer + recon_cr_offset;
             uint8_t* md_recon_cr     = blk_ptr->recon_tmp->v_buffer;
 
-            for (uint32_t i = 0; i < ctx->blk_geom->bheight_uv; i++) {
+            for (int i = 0; i < uv_h; i++) {
                 svt_memcpy(ep_recon_cr + i * recon_buffer->v_stride,
                            md_recon_cr + i * blk_ptr->recon_tmp->v_stride,
-                           ctx->blk_geom->bwidth_uv * sizeof(uint8_t));
+                           uv_w * sizeof(uint8_t));
             }
 
             // Cb
@@ -207,10 +215,10 @@ static void copy_recon(PictureControlSet* pcs, ModeDecisionContext* ctx, BlkStru
             uint8_t* ep_recon_cb     = recon_buffer->u_buffer + recon_cb_offset;
             uint8_t* md_recon_cb     = blk_ptr->recon_tmp->u_buffer;
 
-            for (uint32_t i = 0; i < ctx->blk_geom->bheight_uv; i++) {
+            for (int i = 0; i < uv_h; i++) {
                 svt_memcpy(ep_recon_cb + i * recon_buffer->u_stride,
                            md_recon_cb + i * blk_ptr->recon_tmp->u_stride,
-                           ctx->blk_geom->bwidth_uv * sizeof(uint8_t));
+                           uv_w * sizeof(uint8_t));
             }
         }
     }
@@ -237,7 +245,8 @@ static void copy_qcoeffs(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* 
     }
 
     if (ctx->md_ctx->has_uv && uv_pass) {
-        const TxSize tx_size_uv   = svt_av2_get_max_uv_txsize(blk_geom->bsize, 1, 1);
+        const BlockSize bsize_base_av1 = av2_to_av1_bsize[blk_ptr->mbmi.chroma_ref_info.bsize_base];
+        const TxSize tx_size_uv   = svt_av2_get_max_uv_txsize(bsize_base_av1, 1, 1);
         const int    tx_width_uv  = SV1_tx_size_wide[tx_size_uv];
         const int    tx_height_uv = SV1_tx_size_high[tx_size_uv];
         int32_t*     ep_coeff_cb  = ((int32_t*)coeff_buffer_sb->u_buffer) + ctx->coded_area_sb_uv;
@@ -280,7 +289,13 @@ static void copy_coeff_eob_to_cb_buffer(PictureControlSet* pcs, EncDecContext* c
     cb->eobs[0][txb_off] = blk_ptr->eob.y[txb_itr];
 
     if (ctx->md_ctx->has_uv && uv_pass) {
-        const TxSize tx_size_uv     = svt_av2_get_max_uv_txsize(blk_geom->bsize, 1, 1);
+        // Use the chroma-merged bsize_base here (not blk_geom->bsize, this block's own possibly
+        // narrow size) - matches av2_get_tx_size()'s chroma-ref-aware derivation used by entropy
+        // coding/the decoder to determine how many UV coefficients actually exist for this TXB.
+        // Using blk_geom->bsize under-copies (and mis-sizes) the UV coefficient area for a
+        // chroma-owning narrow (4xN/Nx4) block produced by a 3-way (or any) partition.
+        const BlockSize bsize_base_av1 = av2_to_av1_bsize[pc_tree->chroma_ref_info.bsize_base];
+        const TxSize tx_size_uv     = svt_av2_get_max_uv_txsize(bsize_base_av1, 1, 1);
         const int    tx_width_uv    = SV1_tx_size_wide[tx_size_uv];
         const int    tx_height_uv   = SV1_tx_size_high[tx_size_uv];
         const int    chroma_src_off = (int)ctx->coded_area_sb_uv;
@@ -316,11 +331,15 @@ void update_coeff_cdf(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk
     const TxSize         tx_size         = tx_depth_to_tx_size[tx_depth][blk_geom->bsize];
     const int            tx_width        = SV1_tx_size_wide[tx_size];
     const int            tx_height       = SV1_tx_size_high[tx_size];
-    const TxSize         tx_size_uv      = svt_av2_get_max_uv_txsize(blk_geom->bsize, 1, 1);
+    const BlockSize      bsize_base_av1  = av2_to_av1_bsize[blk_ptr->mbmi.chroma_ref_info.bsize_base];
+    const BlockSize      plane_bsize_uv  = SV1_get_plane_block_size(bsize_base_av1, 1, 1);
+    const TxSize         tx_size_uv      = svt_av2_get_max_uv_txsize(bsize_base_av1, 1, 1);
     const int            tx_width_uv     = SV1_tx_size_wide[tx_size_uv];
     const int            tx_height_uv    = SV1_tx_size_high[tx_size_uv];
     const uint16_t       txb_origin_x    = ctx->blk_org_x + tx_org[blk_geom->bsize][is_inter][tx_depth][txb_itr].x;
     const uint16_t       txb_origin_y    = ctx->blk_org_y + tx_org[blk_geom->bsize][is_inter][tx_depth][txb_itr].y;
+    const uint32_t       chroma_org_x    = blk_ptr->mbmi.chroma_ref_info.mi_col_chroma_base << MI_SIZE_LOG2;
+    const uint32_t       chroma_org_y    = blk_ptr->mbmi.chroma_ref_info.mi_row_chroma_base << MI_SIZE_LOG2;
 
     md_ctx->luma_txb_skip_context = 0;
     md_ctx->luma_dc_sign_context  = 0;
@@ -340,9 +359,9 @@ void update_coeff_cdf(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk
         svt_aom_get_txb_ctx(pcs,
                             COMPONENT_CHROMA,
                             pcs->ep_cb_dc_sign_level_coeff_na_update[tile_idx],
-                            ROUND_UV(txb_origin_x) >> 1,
-                            ROUND_UV(txb_origin_y) >> 1,
-                            blk_geom->bsize_uv,
+                            chroma_org_x >> 1,
+                            chroma_org_y >> 1,
+                            plane_bsize_uv,
                             tx_size_uv,
                             &md_ctx->cb_txb_skip_context,
                             &md_ctx->cb_dc_sign_context);
@@ -352,9 +371,9 @@ void update_coeff_cdf(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk
         svt_aom_get_txb_ctx(pcs,
                             COMPONENT_CHROMA,
                             pcs->ep_cr_dc_sign_level_coeff_na_update[tile_idx],
-                            ROUND_UV(txb_origin_x) >> 1,
-                            ROUND_UV(txb_origin_y) >> 1,
-                            blk_geom->bsize_uv,
+                            chroma_org_x >> 1,
+                            chroma_org_y >> 1,
+                            plane_bsize_uv,
                             tx_size_uv,
                             &md_ctx->cr_txb_skip_context,
                             &md_ctx->cr_dc_sign_context);
@@ -411,8 +430,8 @@ void update_coeff_cdf(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk
 
         svt_aom_neighbor_array_unit_mode_write(pcs->ep_cb_dc_sign_level_coeff_na_update[tile_idx],
                                                (uint8_t*)&dc_sign_level_coeff,
-                                               ROUND_UV(txb_origin_x) >> 1,
-                                               ROUND_UV(txb_origin_y) >> 1,
+                                               chroma_org_x >> 1,
+                                               chroma_org_y >> 1,
                                                tx_width_uv,
                                                tx_height_uv,
                                                NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
@@ -422,8 +441,8 @@ void update_coeff_cdf(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk
 
         svt_aom_neighbor_array_unit_mode_write(pcs->ep_cr_dc_sign_level_coeff_na_update[tile_idx],
                                                (uint8_t*)&dc_sign_level_coeff,
-                                               ROUND_UV(txb_origin_x) >> 1,
-                                               ROUND_UV(txb_origin_y) >> 1,
+                                               chroma_org_x >> 1,
+                                               chroma_org_y >> 1,
                                                tx_width_uv,
                                                tx_height_uv,
                                                NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
@@ -500,7 +519,12 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
     const TxSize   tx_size           = tx_depth_to_tx_size[tx_depth][blk_geom->bsize];
     const int      tx_width          = SV1_tx_size_wide[tx_size];
     const int      tx_height         = SV1_tx_size_high[tx_size];
-    const TxSize   tx_size_uv        = svt_av2_get_max_uv_txsize(blk_geom->bsize, 1, 1);
+    // Use the chroma-merged bsize_base (not this block's own, possibly narrow, blk_geom->bsize) to
+    // derive the UV TX size - matches av2_get_tx_size()'s chroma-ref-aware derivation used by
+    // entropy coding/the decoder. Using blk_geom->bsize here under-sizes the UV TX area for a
+    // chroma-owning narrow (4xN/Nx4) block produced by a 3-way (or any) partition.
+    const BlockSize uv_bsize_for_size = av2_to_av1_bsize[pc_tree->chroma_ref_info.bsize_base];
+    const TxSize   tx_size_uv        = svt_av2_get_max_uv_txsize(uv_bsize_for_size, 1, 1);
     const int      tx_width_uv       = SV1_tx_size_wide[tx_size_uv];
     const int      tx_height_uv      = SV1_tx_size_high[tx_size_uv];
     uint32_t       blk_coded_area    = 0;

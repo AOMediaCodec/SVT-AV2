@@ -193,8 +193,10 @@ const MiniGopStats* svt_aom_get_mini_gop_stats(const uint32_t mini_gop_index) {
   Build Block Geometry
 
   Populates a table of BlockGeom entries indexed directly by BlockSize (see get_blk_geom_mds), since all
-  BlockGeom fields (sq_size, bwidth/bheight, bwidth_uv/bheight_uv, bsize_uv) are purely a function of the
-  block size.
+  BlockGeom fields (sq_size, bwidth/bheight) are purely a function of the block size. Chroma dimensions
+  are NOT part of this table - they depend on the block's chroma_ref_info (which can differ from the
+  block's own size for a merged/offset_started chroma-owning block), so callers must derive chroma size
+  via get_bsize_base()/get_mb_plane_block_size() (blockd.h) instead.
 */
 void svt_aom_build_blk_geom(BlockGeom* blk_geom) {
     for (uint32_t bsize = 0; bsize < SV1_BLOCK_SIZES_ALL; bsize++) {
@@ -205,9 +207,6 @@ void svt_aom_build_blk_geom(BlockGeom* blk_geom) {
         blk_geom[bsize].bwidth     = bwidth;
         blk_geom[bsize].bheight    = bheight;
         blk_geom[bsize].bsize      = (BlockSize)bsize;
-        blk_geom[bsize].bwidth_uv  = MAX(4, bwidth >> 1);
-        blk_geom[bsize].bheight_uv = MAX(4, bheight >> 1);
-        blk_geom[bsize].bsize_uv   = SV1_get_plane_block_size(bsize, 1, 1);
     }
 }
 
