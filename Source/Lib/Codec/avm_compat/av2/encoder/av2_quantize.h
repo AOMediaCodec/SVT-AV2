@@ -117,7 +117,7 @@ void av2_init_quantizer(SequenceHeader* seq_params, EncQuantDequantParams* const
 
 // int av2_qindex_to_quantizer(int qindex, avm_bit_depth_t bit_depth);
 
-void av2_quantize_skip(uint16_t* eob_ptr);
+void av2_quantize_skip(intptr_t n_coeffs, tran_low_t* qcoeff_ptr, tran_low_t* dqcoeff_ptr, uint16_t* eob_ptr);
 
 void av2_highbd_quantize_fp_facade(const tran_low_t* coeff_ptr, intptr_t n_coeffs, const MACROBLOCK_PLANE* p,
                                    tran_low_t* qcoeff_ptr, tran_low_t* dqcoeff_ptr, uint16_t* eob_ptr,
