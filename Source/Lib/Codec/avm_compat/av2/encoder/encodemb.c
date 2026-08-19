@@ -829,9 +829,8 @@ void av2_setup_xform(const AV2_COMMON* cm, MACROBLOCK* x, int plane, TX_SIZE tx_
         txfm_param->sec_tx_type = get_secondary_tx_type(tx_type);
     }
     txfm_param->cctx_type = cctx_type;
-    txfm_param->use_ddt   = 0; // TODO
-    //replace_adst_by_ddt(cm->seq_params.enable_inter_ddt,
-    //                    cm->features.allow_screen_content_tools, xd),
+    txfm_param->use_ddt   = replace_adst_by_ddt(
+        cm->seq_params.enable_inter_ddt, cm->features.allow_screen_content_tools, xd);
     txfm_param->tx_size     = tx_size;
     txfm_param->lossless    = xd->lossless[mbmi->segment_id];
     txfm_param->tx_set_type = av2_get_ext_tx_set_type(

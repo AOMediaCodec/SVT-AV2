@@ -600,6 +600,7 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     p->enable_ist       = scs->seq_header.enable_ist;
     p->enable_inter_ist = scs->seq_header.enable_inter_ist;
 #endif
+    p->enable_inter_ddt = !p->single_picture_header_flag;
 
     // TCQ: enable 8-state trellis coded quantization (SVT-AV2 always uses TCQ_8ST;
     // lossless is not implemented and per-frame adaptive TCQ is not ported).
