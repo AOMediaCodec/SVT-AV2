@@ -39,8 +39,8 @@ typedef struct {
     int row_max;
 } SV1_FullMvLimits;
 
-#pragma pack(push, 1)
-
+// Keep natural alignment: x/y are read as int16_t through pointers into Mv arrays
+// (e.g. clip_mv_on_pic_boundary), so the type must not be byte-packed.
 typedef union Mv {
     struct {
         int16_t x;
@@ -49,8 +49,6 @@ typedef union Mv {
 
     uint32_t as_int; /* facilitates faster equality tests and copies */
 } Mv;
-
-#pragma pack(pop)
 
 #if CONFIG_SMVP_IMPROVEMENT
 typedef struct single_mv_candidate {
