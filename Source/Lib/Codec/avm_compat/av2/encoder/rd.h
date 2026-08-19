@@ -150,7 +150,9 @@ int  av2_compute_rd_mult(const AV2_COMMON* cm, int qindex);
 void av2_model_rd_from_var_lapndz(int64_t var, unsigned int n, unsigned int qstep, int* rate, int64_t* dist);
 
 // Fits a curve for rate and distortion using log2(sse_norm/qstep^2) as feature.
-void av2_model_rd_curvfit(BLOCK_SIZE bsize, double sse_norm, double xqr, double* rate_f, double* distbysse_f);
+// rate_dist_f[0] receives the estimated rate, rate_dist_f[1] the estimated
+// distortion by normalized SSE.
+void av2_model_rd_curvfit(BLOCK_SIZE bsize, double sse_norm, double xqr, double rate_dist_f[2]);
 
 #ifdef __cplusplus
 } // extern "C"

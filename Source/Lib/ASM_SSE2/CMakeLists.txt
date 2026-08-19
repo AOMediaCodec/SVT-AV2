@@ -53,6 +53,7 @@ set(all_files
     lpf_common_sse2.h
     mcp_sse2.h
     me_sad_calc_intrin_sse2.c
+    model_rd_sse2.c
     pack_unpack_intrin_sse2.c
     pic_operators_intrin_sse2.c
     picture_operators_sse2.h
