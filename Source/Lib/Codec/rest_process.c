@@ -73,14 +73,6 @@ static void copy_statistics_to_ref_obj_ect(PictureControlSet* pcs, SequenceContr
     const CdefInfo* const    cdef_info = &ppcs->av2_cm->cdef_info;
     ReferenceObject*         obj     = (ReferenceObject*)ppcs->ref_pic_wrapper->object_ptr;
 
-    pcs->intra_coded_area = (100 * pcs->intra_coded_area) / (ppcs->aligned_width * ppcs->aligned_height);
-    pcs->skip_coded_area  = (100 * pcs->skip_coded_area) / (ppcs->aligned_width * ppcs->aligned_height);
-    pcs->hp_coded_area    = (100 * pcs->hp_coded_area) / (ppcs->aligned_width * ppcs->aligned_height);
-    pcs->avg_cnt_zeromv   = (100 * pcs->avg_cnt_zeromv) / (ppcs->aligned_width * ppcs->aligned_height);
-    if (pcs->slice_type == I_SLICE) {
-        pcs->intra_coded_area = 0;
-    }
-
     // avm_ref_buf fields init'd in pic mgr
     //obj->avm_ref_buf.display_order_hint = pcs->picture_number;
     //obj->avm_ref_buf.frame_type = frm_hdr->frame_type;
@@ -205,6 +197,14 @@ void* svt_aom_rest_kernel(void* input_ptr) {
 
             // delete scaled_input_pic after lr finished
             SVT_DELETE(pcs->scaled_input_pic);
+
+            // normalize stats - RC uses these even for non-ref frames
+            int num_pixels        = ppcs->aligned_width * ppcs->aligned_height;
+            pcs->intra_coded_area = (pcs->slice_type == I_SLICE) ? 0 : 100 * pcs->intra_coded_area / num_pixels;
+            pcs->skip_coded_area  = 100 * pcs->skip_coded_area / num_pixels;
+            pcs->hp_coded_area    = 100 * pcs->hp_coded_area / num_pixels;
+            pcs->avg_cnt_zeromv   = 100 * pcs->avg_cnt_zeromv / num_pixels;
+
             if (ppcs->ref_pic_wrapper != NULL) {
                 // copy stat to ref object (intra_coded_area, Luminance, Scene change detection
                 // flags)
