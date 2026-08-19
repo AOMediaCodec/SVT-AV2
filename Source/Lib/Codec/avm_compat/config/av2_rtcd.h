@@ -162,6 +162,10 @@ RTCD_EXTERN void (*avm_highbd_comp_avg_upsampled_pred)(struct macroblockd* xd, c
                                                        int subpel_x_q3, int subpel_y_q3, const uint16_t* ref,
                                                        int ref_stride, int bd, int subpel_search, int is_scaled_ref);
 
+void av2_interp_cubic_rate_dist_c(const double* p1, const double* p2, double x, double rate_dist_f[2]);
+void av2_interp_cubic_rate_dist_sse2(const double* p1, const double* p2, double x, double rate_dist_f[2]);
+RTCD_EXTERN void (*av2_interp_cubic_rate_dist)(const double* p1, const double* p2, double x, double rate_dist_f[2]);
+
 // CfL function-pointer typedefs (in avm these live in the av2_rtcd_defs.pl
 // prologue and land in the generated config/av2_rtcd.h).
 typedef void (*av2_cfl_subsample_hbd_fn)(const uint16_t* input, int input_stride, uint16_t* output_q3);
