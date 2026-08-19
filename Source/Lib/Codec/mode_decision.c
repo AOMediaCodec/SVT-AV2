@@ -3239,9 +3239,8 @@ static void inject_intra_candidates(PictureControlSet* pcs, ModeDecisionContext*
                 mbmi.uv_intra_mode_list, cand_array[cand_total_cnt].mbmi.uv_mode);
             cand_array[cand_total_cnt].mbmi.tx_partition_type[0]       = TX_PARTITION_NONE;
             cand_array[cand_total_cnt].mbmi.angle_delta[PLANE_TYPE_Y]  = mbmi.angle_delta[PLANE_TYPE_Y];
-            cand_array[cand_total_cnt].mbmi.angle_delta[PLANE_TYPE_UV] = ctx->has_uv
-                ? mbmi.angle_delta[PLANE_TYPE_Y]
-                : 0;
+            cand_array[cand_total_cnt].mbmi.angle_delta[PLANE_TYPE_UV] = ctx->has_uv ? mbmi.angle_delta[PLANE_TYPE_Y]
+                                                                                     : 0;
             INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
         } else {
             continue;
@@ -3385,8 +3384,8 @@ static uint32_t reject_candidate_sframe(PictureControlSet* pcs, ModeDecisionCont
 
 SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_TREE* const pc_tree,
                                       uint32_t* candidate_total_count_ptr) {
-    const AV2_COMMON* const cm = pcs->ppcs->av2_cm;
-    MACROBLOCKD * xd = &ctx->av2x->e_mbd;
+    const AV2_COMMON* const cm             = pcs->ppcs->av2_cm;
+    MACROBLOCKD*            xd             = &ctx->av2x->e_mbd;
     const SliceType slice_type     = pcs->slice_type;
     uint32_t        cand_total_cnt = 0;
     // Reset duplicates variables
@@ -3410,8 +3409,7 @@ SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContex
     //----------------------
     // Intra
     int is_intra_mode_allowed = 1;
-    if (xd->mi[0]->tree_type == SHARED_PART &&
-        xd->mi[0]->region_type == MIXED_INTER_INTRA_REGION &&
+    if (xd->mi[0]->tree_type == SHARED_PART && xd->mi[0]->region_type == MIXED_INTER_INTRA_REGION &&
         xd->mi[0]->chroma_ref_info.offset_started) {
         is_intra_mode_allowed = 0;
     }
@@ -3433,7 +3431,7 @@ SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContex
     }
 
     if (slice_type != I_SLICE && MAX(block_size_wide[pc_tree->bsize], block_size_high[pc_tree->bsize]) > 4) {
-        const bool allow_bipred = pcs->ppcs->av2_cm->current_frame.reference_mode == REFERENCE_MODE_SELECT &&
+        const bool allow_bipred = cm->current_frame.reference_mode == REFERENCE_MODE_SELECT &&
             is_comp_ref_allowed(xd->mi[0]->sb_type[xd->tree_type == CHROMA_PART]);
         if (allow_bipred) {
             av2_inject_skip_mode_candidates(pcs, ctx, &cand_total_cnt);
@@ -3443,7 +3441,7 @@ SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContex
             av2_inject_global_candidates(pcs, ctx, &cand_total_cnt, allow_bipred);
         }
         av2_inject_new_candidates(pcs, ctx, &cand_total_cnt, allow_bipred);
-        if (allow_bipred && ctx->jmvd_ctrls.enabled && pcs->ppcs->av2_cm->seq_params.enable_joint_mvd) {
+        if (allow_bipred && ctx->jmvd_ctrls.enabled && cm->seq_params.enable_joint_mvd) {
             av2_inject_jmvd_candidates(pcs, ctx, &cand_total_cnt);
         }
         if (allow_bipred) {
@@ -3470,9 +3468,8 @@ SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContex
         ctx->fast_cand_array[cand_i].mbmi.palette_mode_info.palette_size[1] = 0;
     }
     if (!ctx->hbd_md && ctx->md_palette_level &&
-        av2_allow_palette(PLANE_TYPE_Y,
-                          pcs->ppcs->av2_cm->features.allow_screen_content_tools,
-                          av1_to_av2_bsize[ctx->blk_geom->bsize])) {
+        av2_allow_palette(
+            PLANE_TYPE_Y, cm->features.allow_screen_content_tools, av1_to_av2_bsize[ctx->blk_geom->bsize])) {
         inject_palette_candidates(pcs, ctx, &cand_total_cnt);
     }
 
@@ -3765,7 +3762,7 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
         const int      tx_width     = SV1_tx_size_wide[tx_size];
         const int      tx_height    = SV1_tx_size_high[tx_size];
         const BlockSize bsize_base_av1 = av2_to_av1_bsize[blk_ptr->mbmi.chroma_ref_info.bsize_base];
-        const TxSize   tx_size_uv   = svt_av2_get_max_uv_txsize(bsize_base_av1, 1, 1);
+        const TxSize    tx_size_uv     = svt_av2_get_max_uv_txsize(bsize_base_av1, 1, 1);
         const int      tx_width_uv  = SV1_tx_size_wide[tx_size_uv];
         const int      tx_height_uv = SV1_tx_size_high[tx_size_uv];
         for (uint16_t txb_itr = 0; txb_itr < tu_total_count; txb_itr++) {
@@ -3836,10 +3833,10 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
                  pcs->ppcs->av2_cm->seq_params.enable_mhccp)) {
                 if (ctx->fixed_partition) {
                     svt_aom_get_recon_pic(pcs, &dst_recon_buffer, ctx->hbd_md);
-                    rec_luma_offset            = ctx->blk_org_y * dst_recon_buffer->y_stride + ctx->blk_org_x;
-                    const CHROMA_REF_INFO* cri         = &blk_ptr->mbmi.chroma_ref_info;
-                    uint32_t                chroma_org_x = cri->mi_col_chroma_base << MI_SIZE_LOG2;
-                    uint32_t                chroma_org_y = cri->mi_row_chroma_base << MI_SIZE_LOG2;
+                    rec_luma_offset                     = ctx->blk_org_y * dst_recon_buffer->y_stride + ctx->blk_org_x;
+                    const CHROMA_REF_INFO* cri          = &blk_ptr->mbmi.chroma_ref_info;
+                    uint32_t               chroma_org_x = cri->mi_col_chroma_base << MI_SIZE_LOG2;
+                    uint32_t               chroma_org_y = cri->mi_row_chroma_base << MI_SIZE_LOG2;
                     rec_cb_offset = (((chroma_org_y) >> 1) * dst_recon_buffer->u_stride) + ((chroma_org_x) >> 1);
                     rec_cr_offset = (((chroma_org_y) >> 1) * dst_recon_buffer->v_stride) + ((chroma_org_x) >> 1);
                 } else {
@@ -3866,9 +3863,9 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
 
             if (ctx->has_uv) {
                 const CHROMA_REF_INFO* cri            = &blk_ptr->mbmi.chroma_ref_info;
-                const BLOCK_SIZE       plane_bsize_uv  = get_plane_block_size(cri->bsize_base, 1, 1);
-                const int              uv_w            = block_size_wide[plane_bsize_uv];
-                const int              uv_h            = block_size_high[plane_bsize_uv];
+                const BLOCK_SIZE       plane_bsize_uv = get_plane_block_size(cri->bsize_base, 1, 1);
+                const int              uv_w           = block_size_wide[plane_bsize_uv];
+                const int              uv_h           = block_size_high[plane_bsize_uv];
                 // Copy U plane recon
                 for (int row = 0; row < uv_h; ++row) {
                     svt_memcpy(dst_recon_buffer->u_buffer + rec_cb_offset + row * dst_recon_buffer->u_stride,

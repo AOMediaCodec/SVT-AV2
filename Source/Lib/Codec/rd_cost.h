@@ -48,12 +48,6 @@ static INLINE void av2_set_error_per_bit(MvCosts* mv_costs, int rdmult) {
 }
 void     svt_aom_full_cost(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf, uint64_t lambda,
                            uint64_t pred_dist);
-uint64_t svt_aom_tx_size_bits(PictureControlSet* pcs, uint8_t segment_id, MdRateEstimationContext* md_rate_est_ctx,
-                              MacroBlockD* xd, const MbModeInfo* mbmi, TxSize tx_size, TxMode tx_mode, BlockSize bsize,
-                              uint8_t skip, FRAME_CONTEXT* ec_ctx, uint8_t allow_update_cdf);
-
-uint64_t svt_aom_get_tx_size_bits(ModeDecisionCandidateBuffer* candidateBuffer, ModeDecisionContext* ctx,
-                                  PictureControlSet* pcs, uint8_t tx_depth, bool block_has_coeff);
 
 int get_drl_cost(ModeDecisionContext* ctx, int max_drl_bits, const MB_MODE_INFO* mbmi, const ModeCosts* mode_costs);
 

@@ -789,8 +789,8 @@ static void av2_cfl_stage_neighbor_chroma(ModeDecisionContext* ctx, MACROBLOCKD*
     const int            chroma_height  = (int)recon_pic->height >> 1;
     const int            chroma_org_x   = (int)ctx->round_origin_x >> 1; // block chroma origin
     const int            chroma_org_y   = (int)ctx->round_origin_y >> 1;
-    const MB_MODE_INFO* const mbmi      = xd->mi[0];
-    const BLOCK_SIZE      plane_bsize_uv = get_mb_plane_block_size(
+    const MB_MODE_INFO* const mbmi           = xd->mi[0];
+    const BLOCK_SIZE          plane_bsize_uv = get_mb_plane_block_size(
         xd, mbmi, 1, xd->plane[1].subsampling_x, xd->plane[1].subsampling_y);
     const int            blk_width_uv   = block_size_wide[plane_bsize_uv];
     const int            blk_height_uv  = block_size_high[plane_bsize_uv];
@@ -884,7 +884,7 @@ void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, M
         TX_SIZE                               tx_size;
         if (plane == AVM_PLANE_Y) {
             const TX_SIZE max_tx_size = max_txsize_rect_lookup[plane_bsize];
-            tx_size                  = max_tx_size; //CHKN TODO: TXS is off now
+            tx_size                   = max_tx_size; //CHKN TODO: TXS is off now
         } else {
             tx_size = av2_get_tx_size(plane, xd);
         }

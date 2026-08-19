@@ -3280,12 +3280,6 @@ void svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level) {
     switch (txt_level) {
     case 0:
         txt_ctrls->enabled = 0;
-
-        txt_ctrls->txt_group_inter_lt_16x16    = 1;
-        txt_ctrls->txt_group_inter_gt_eq_16x16 = 1;
-
-        txt_ctrls->txt_group_intra_lt_16x16    = 1;
-        txt_ctrls->txt_group_intra_gt_eq_16x16 = 1;
         txt_ctrls->early_exit_dist_th          = 0;
         txt_ctrls->early_exit_coeff_th         = 0;
         txt_ctrls->satd_early_exit_th_intra    = 0;
@@ -3295,11 +3289,6 @@ void svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level) {
         break;
     case 1:
         txt_ctrls->enabled = 1;
-
-        txt_ctrls->txt_group_inter_lt_16x16    = MAX_TX_TYPE_GROUP;
-        txt_ctrls->txt_group_inter_gt_eq_16x16 = MAX_TX_TYPE_GROUP;
-        txt_ctrls->txt_group_intra_lt_16x16    = MAX_TX_TYPE_GROUP;
-        txt_ctrls->txt_group_intra_gt_eq_16x16 = MAX_TX_TYPE_GROUP;
         txt_ctrls->early_exit_dist_th          = 0;
         txt_ctrls->early_exit_coeff_th         = 0;
         txt_ctrls->satd_early_exit_th_intra    = 0;
@@ -3309,11 +3298,6 @@ void svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level) {
         break;
     case 2:
         txt_ctrls->enabled = 1;
-
-        txt_ctrls->txt_group_inter_lt_16x16    = MAX_TX_TYPE_GROUP;
-        txt_ctrls->txt_group_inter_gt_eq_16x16 = MAX_TX_TYPE_GROUP;
-        txt_ctrls->txt_group_intra_lt_16x16    = MAX_TX_TYPE_GROUP;
-        txt_ctrls->txt_group_intra_gt_eq_16x16 = MAX_TX_TYPE_GROUP;
         txt_ctrls->early_exit_dist_th          = 0;
         txt_ctrls->early_exit_coeff_th         = 0;
         txt_ctrls->satd_early_exit_th_intra    = 20;
@@ -3323,12 +3307,6 @@ void svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level) {
         break;
     case 3:
         txt_ctrls->enabled = 1;
-
-        txt_ctrls->txt_group_inter_lt_16x16    = MAX_TX_TYPE_GROUP;
-        txt_ctrls->txt_group_inter_gt_eq_16x16 = MAX_TX_TYPE_GROUP;
-
-        txt_ctrls->txt_group_intra_lt_16x16    = MAX_TX_TYPE_GROUP;
-        txt_ctrls->txt_group_intra_gt_eq_16x16 = MAX_TX_TYPE_GROUP;
         txt_ctrls->early_exit_dist_th          = 0;
         txt_ctrls->early_exit_coeff_th         = 0;
         txt_ctrls->satd_early_exit_th_intra    = 15;
@@ -3338,12 +3316,6 @@ void svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level) {
         break;
     case 4:
         txt_ctrls->enabled = 1;
-
-        txt_ctrls->txt_group_inter_lt_16x16    = MAX_TX_TYPE_GROUP;
-        txt_ctrls->txt_group_inter_gt_eq_16x16 = MAX_TX_TYPE_GROUP;
-
-        txt_ctrls->txt_group_intra_lt_16x16    = MAX_TX_TYPE_GROUP;
-        txt_ctrls->txt_group_intra_gt_eq_16x16 = MAX_TX_TYPE_GROUP;
         txt_ctrls->early_exit_dist_th          = 0;
         txt_ctrls->early_exit_coeff_th         = 0;
         txt_ctrls->satd_early_exit_th_intra    = 10;
@@ -3353,11 +3325,6 @@ void svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level) {
         break;
     case 5:
         txt_ctrls->enabled                     = 1;
-        txt_ctrls->txt_group_inter_lt_16x16    = MAX_TX_TYPE_GROUP;
-        txt_ctrls->txt_group_inter_gt_eq_16x16 = MAX_TX_TYPE_GROUP;
-
-        txt_ctrls->txt_group_intra_lt_16x16    = MAX_TX_TYPE_GROUP;
-        txt_ctrls->txt_group_intra_gt_eq_16x16 = MAX_TX_TYPE_GROUP;
         txt_ctrls->early_exit_dist_th          = 0;
         txt_ctrls->early_exit_coeff_th         = 0;
         txt_ctrls->satd_early_exit_th_intra    = 10;
@@ -3368,12 +3335,6 @@ void svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level) {
         break;
     case 6:
         txt_ctrls->enabled = 1;
-
-        txt_ctrls->txt_group_inter_lt_16x16    = MAX_TX_TYPE_GROUP;
-        txt_ctrls->txt_group_inter_gt_eq_16x16 = 5;
-
-        txt_ctrls->txt_group_intra_lt_16x16    = MAX_TX_TYPE_GROUP;
-        txt_ctrls->txt_group_intra_gt_eq_16x16 = MAX_TX_TYPE_GROUP;
         txt_ctrls->early_exit_dist_th          = 0;
         txt_ctrls->early_exit_coeff_th         = 0;
         txt_ctrls->satd_early_exit_th_intra    = 10;
@@ -3384,12 +3345,6 @@ void svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level) {
     case 7:
         // ref lvl_5
         txt_ctrls->enabled = 1;
-
-        txt_ctrls->txt_group_inter_lt_16x16    = 5;
-        txt_ctrls->txt_group_inter_gt_eq_16x16 = 5;
-
-        txt_ctrls->txt_group_intra_lt_16x16    = MAX_TX_TYPE_GROUP;
-        txt_ctrls->txt_group_intra_gt_eq_16x16 = MAX_TX_TYPE_GROUP;
         txt_ctrls->early_exit_dist_th          = 0;
         txt_ctrls->early_exit_coeff_th         = 0;
         txt_ctrls->satd_early_exit_th_intra    = 10;
@@ -3399,12 +3354,6 @@ void svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level) {
         break;
     case 8:
         txt_ctrls->enabled = 1;
-
-        txt_ctrls->txt_group_inter_lt_16x16    = 4;
-        txt_ctrls->txt_group_inter_gt_eq_16x16 = 3;
-
-        txt_ctrls->txt_group_intra_lt_16x16    = 5;
-        txt_ctrls->txt_group_intra_gt_eq_16x16 = 4;
         txt_ctrls->early_exit_dist_th          = 0;
         txt_ctrls->early_exit_coeff_th         = 0;
         txt_ctrls->satd_early_exit_th_intra    = 10;
@@ -3414,13 +3363,6 @@ void svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level) {
         break;
     case 9:
         txt_ctrls->enabled = 1;
-
-        txt_ctrls->txt_group_inter_lt_16x16    = 3;
-        txt_ctrls->txt_group_inter_gt_eq_16x16 = 2;
-
-        txt_ctrls->txt_group_intra_lt_16x16    = 4;
-        txt_ctrls->txt_group_intra_gt_eq_16x16 = 3;
-
         txt_ctrls->early_exit_dist_th       = 0;
         txt_ctrls->early_exit_coeff_th      = 0;
         txt_ctrls->satd_early_exit_th_intra = 10;
@@ -3430,12 +3372,6 @@ void svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level) {
         break;
     case 10:
         txt_ctrls->enabled = 1;
-
-        txt_ctrls->txt_group_inter_lt_16x16    = 2;
-        txt_ctrls->txt_group_inter_gt_eq_16x16 = 1;
-
-        txt_ctrls->txt_group_intra_lt_16x16    = 3;
-        txt_ctrls->txt_group_intra_gt_eq_16x16 = 2;
         txt_ctrls->early_exit_dist_th          = 0;
         txt_ctrls->early_exit_coeff_th         = 0;
         txt_ctrls->satd_early_exit_th_intra    = 10;
@@ -4776,8 +4712,6 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
         txs_ctrls->intra_class_max_depth_nsq = 2;
         txs_ctrls->inter_class_max_depth_sq  = 2;
         txs_ctrls->inter_class_max_depth_nsq = 2;
-        txs_ctrls->depth1_txt_group_offset   = 0;
-        txs_ctrls->depth2_txt_group_offset   = 0;
         txs_ctrls->quadrant_th_sf            = 0;
         break;
     case 2:
@@ -4787,8 +4721,6 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
         txs_ctrls->intra_class_max_depth_nsq = 2;
         txs_ctrls->inter_class_max_depth_sq  = 1;
         txs_ctrls->inter_class_max_depth_nsq = 1;
-        txs_ctrls->depth1_txt_group_offset   = 0;
-        txs_ctrls->depth2_txt_group_offset   = 0;
         txs_ctrls->quadrant_th_sf            = 0;
         break;
     case 3:
@@ -4798,8 +4730,6 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
         txs_ctrls->intra_class_max_depth_nsq = 0;
         txs_ctrls->inter_class_max_depth_sq  = 1;
         txs_ctrls->inter_class_max_depth_nsq = 0;
-        txs_ctrls->depth1_txt_group_offset   = 3;
-        txs_ctrls->depth2_txt_group_offset   = 3;
         txs_ctrls->quadrant_th_sf            = 0;
         break;
     case 4:
@@ -4809,8 +4739,6 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
         txs_ctrls->intra_class_max_depth_nsq = 1;
         txs_ctrls->inter_class_max_depth_sq  = 0;
         txs_ctrls->inter_class_max_depth_nsq = 0;
-        txs_ctrls->depth1_txt_group_offset   = 4;
-        txs_ctrls->depth2_txt_group_offset   = 4;
         txs_ctrls->quadrant_th_sf            = 100;
         break;
     case 5:
@@ -4820,8 +4748,6 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
         txs_ctrls->intra_class_max_depth_nsq = 1;
         txs_ctrls->inter_class_max_depth_sq  = 0;
         txs_ctrls->inter_class_max_depth_nsq = 0;
-        txs_ctrls->depth1_txt_group_offset   = 4;
-        txs_ctrls->depth2_txt_group_offset   = 4;
         txs_ctrls->quadrant_th_sf            = 100;
         break;
     default:

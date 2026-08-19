@@ -1296,11 +1296,11 @@ void svt_aom_full_loop_uv(PictureControlSet* pcs, ModeDecisionContext* ctx, Mode
     const CHROMA_REF_INFO* cri            = &cand_bf->cand->mbmi.chroma_ref_info;
     const BlockSize        bsize_base_av1 = av2_to_av1_bsize[cri->bsize_base];
     const BlockSize        plane_bsize_uv = SV1_get_plane_block_size(bsize_base_av1, 1, 1);
-    const TxSize  tx_size_uv   = av1_get_max_uv_txsize(bsize_base_av1, 1, 1);
+    const TxSize           tx_size_uv     = av1_get_max_uv_txsize(bsize_base_av1, 1, 1);
     const int     tx_width_uv  = SV1_tx_size_wide[tx_size_uv];
     const int     tx_height_uv = SV1_tx_size_high[tx_size_uv];
-    const uint32_t chroma_org_x = cri->mi_col_chroma_base << MI_SIZE_LOG2;
-    const uint32_t chroma_org_y = cri->mi_row_chroma_base << MI_SIZE_LOG2;
+    const uint32_t         chroma_org_x   = cri->mi_col_chroma_base << MI_SIZE_LOG2;
+    const uint32_t         chroma_org_y   = cri->mi_row_chroma_base << MI_SIZE_LOG2;
     const bool    is_inter = (is_inter_mode(cand_bf->cand->block_mi.mode) || cand_bf->cand->block_mi.use_intrabc) ? true
                                                                                                                   : false;
     const int     tu_count = tx_depth ? 1 : tx_blocks_per_depth[ctx->blk_geom->bsize][tx_depth]; //NM: 128x128 exeption
@@ -1313,11 +1313,10 @@ void svt_aom_full_loop_uv(PictureControlSet* pcs, ModeDecisionContext* ctx, Mode
         // Chroma is only processed on the first (luma) txb pass, where txb_origin_x/y are 0 - use the
         // chroma reference group's own origin (chroma_org_x/y) instead of this block's own origin,
         // since it does not necessarily coincide with the group's (H3/V3 partitions).
-        int32_t        cropped_tx_width_uv = MIN(
-            (uint32_t)tx_width_uv, (pcs->ppcs->aligned_width >> 1) - ((chroma_org_x + txb_origin_x) >> 1));
-        int32_t cropped_tx_height_uv = MIN(
-            (uint32_t)tx_height_uv,
-            (pcs->ppcs->aligned_height >> 1) - ((chroma_org_y + txb_origin_y) >> 1));
+        int32_t  cropped_tx_width_uv  = MIN((uint32_t)tx_width_uv,
+                                            (pcs->ppcs->aligned_width >> 1) - ((chroma_org_x + txb_origin_x) >> 1));
+        int32_t  cropped_tx_height_uv = MIN((uint32_t)tx_height_uv,
+                                            (pcs->ppcs->aligned_height >> 1) - ((chroma_org_y + txb_origin_y) >> 1));
         uint32_t tu_cb_origin_index = (ROUND_UV(txb_origin_x) +
                                        (ROUND_UV(txb_origin_y) * cand_bf->residual->u_stride)) >>
             1;

@@ -108,11 +108,6 @@ static INLINE uint32_t get_neighbor_array_unit_top_index(NeighborArrayUnit* na_u
 
 uint32_t svt_aom_get_neighbor_array_unit_top_left_index(NeighborArrayUnit* na_unit_ptr, int32_t loc_x, int32_t loc_y);
 
-void svt_aom_neighbor_array_unit_sample_write(NeighborArrayUnit* na_unit_ptr, uint8_t* src_ptr, uint32_t stride,
-                                              uint32_t src_origin_x, uint32_t src_origin_y, uint32_t pic_origin_x,
-                                              uint32_t pic_origin_y, uint32_t block_width, uint32_t block_height,
-                                              uint8_t neighbor_array_type_mask);
-
 void svt_aom_update_recon_neighbor_array(NeighborArrayUnit* na_unit_ptr, uint8_t* src_ptr_top, uint8_t* src_ptr_left,
                                          uint32_t pic_origin_x, uint32_t pic_origin_y, uint32_t block_width,
                                          uint32_t block_height);
@@ -123,11 +118,6 @@ void svt_aom_update_recon_neighbor_array16bit(NeighborArrayUnit* na_unit_ptr, ui
 
 void svt_aom_copy_neigh_arr(NeighborArrayUnit* na_src, NeighborArrayUnit* na_dst, uint32_t org_x, uint32_t org_y,
                             uint32_t bw, uint32_t bh, uint8_t neighbor_array_type_mask);
-
-void svt_aom_neighbor_array_unit16bit_sample_write(NeighborArrayUnit* na_unit_ptr, uint16_t* src_ptr, uint32_t stride,
-                                                   uint32_t src_origin_x, uint32_t src_origin_y, uint32_t pic_origin_x,
-                                                   uint32_t pic_origin_y, uint32_t block_width, uint32_t block_height,
-                                                   uint8_t neighbor_array_type_mask);
 
 void svt_aom_neighbor_array_unit_mode_write32(NeighborArrayUnit32* na_unit_ptr, uint32_t value, uint32_t org_x,
                                               uint32_t org_y, uint32_t block_width, uint32_t block_height,

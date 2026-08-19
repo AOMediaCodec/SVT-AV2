@@ -120,16 +120,6 @@ typedef struct InterIntraCompCtrls {
 
 typedef struct TxtControls {
     uint8_t enabled;
-
-    // group to use when inter and tx block < 16x16
-    uint8_t txt_group_inter_lt_16x16;
-    // group to use when inter and tx block >= 16x16
-    uint8_t txt_group_inter_gt_eq_16x16;
-
-    // group to use when intra and tx block < 16x16
-    uint8_t txt_group_intra_lt_16x16;
-    // group to use when intra and tx block >= 16x16
-    uint8_t txt_group_intra_gt_eq_16x16;
     // Per unit distortion TH; if best TX distortion is below the TH, skip remaining TX types (0
     // OFF, higher = more aggressive)
     uint32_t early_exit_dist_th;
@@ -149,15 +139,6 @@ typedef struct TxtControls {
     // Whether to perform QP-based SATD-threshold pruning
     uint16_t satd_th_q_weight;
 } TxtControls;
-
-typedef struct TxsCycleRControls {
-    // On/Off feature control
-    uint8_t enabled;
-    // Threshold to bypass intra TXS <the higher th the higher speed>
-    uint16_t intra_th;
-    // Threshold to bypass inter TXS <the higher th the higher speed>
-    uint16_t inter_th;
-} TxsCycleRControls;
 
 typedef struct NearCountCtrls {
     uint8_t enabled;
@@ -427,10 +408,6 @@ typedef struct TxsControls {
     uint8_t inter_class_max_depth_sq;
     // Max number of depth(s) for INTER classes in NSQ blocks
     uint8_t inter_class_max_depth_nsq;
-    // Offset to be subtracted from default txt-group to derive the txt-group of depth-1
-    int depth1_txt_group_offset;
-    // Offset to be subtracted from default txt-group to derive the txt-group of depth-2
-    int depth2_txt_group_offset;
     //skip depth if cost of processed sublocks of curent depth > th% of normalized
     //parent cost. th is the smaller the faster (sf)
     int32_t quadrant_th_sf;
