@@ -664,22 +664,6 @@ typedef enum ATTRIBUTE_PACKED {
     TX_TYPES_1D,
 } TxType1D;
 
-#define MAX_TX_TYPE_GROUP 6
-static const TxType tx_type_group[MAX_TX_TYPE_GROUP][TX_TYPES] = {{DCT_DCT, INVALID_TX_TYPE},
-                                                                  {V_DCT, H_DCT, INVALID_TX_TYPE},
-                                                                  {ADST_ADST, INVALID_TX_TYPE},
-                                                                  {ADST_DCT, DCT_ADST, INVALID_TX_TYPE},
-                                                                  {FLIPADST_FLIPADST, IDTX, INVALID_TX_TYPE},
-                                                                  {FLIPADST_DCT,
-                                                                   DCT_FLIPADST,
-                                                                   ADST_FLIPADST,
-                                                                   FLIPADST_ADST,
-                                                                   V_ADST,
-                                                                   H_ADST,
-                                                                   V_FLIPADST,
-                                                                   H_FLIPADST,
-                                                                   INVALID_TX_TYPE}};
-
 typedef enum ATTRIBUTE_PACKED {
     // DCT only
     SV1_EXT_TX_SET_DCTONLY,

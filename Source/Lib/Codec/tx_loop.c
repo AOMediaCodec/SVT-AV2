@@ -609,9 +609,9 @@ static void av2_cfl_prediction(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                ModeDecisionCandidateBuffer* cand_bf) {
     MB_MODE_INFO* const mbmi = xd->mi[0];
     AV2_COMMON* const   cm   = pcs->ppcs->av2_cm;
-    const BLOCK_SIZE     plane_bsize_uv = get_mb_plane_block_size(
+    const BLOCK_SIZE    plane_bsize_uv = get_mb_plane_block_size(
         xd, mbmi, 1, xd->plane[1].subsampling_x, xd->plane[1].subsampling_y);
-    const int           uv_w = block_size_wide[plane_bsize_uv];
+    const int uv_w = block_size_wide[plane_bsize_uv];
 
     // Stage the CfL mini-recon windows and aim pd->dst at them (un-staged at the end of the search).
     av2_cfl_stage_neighbor_luma(pcs, ctx, xd, cand_bf);
@@ -1040,8 +1040,8 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
         // prediction, and the !block_has_coeff invariant needs the SSE of what was actually coded.
         const BLOCK_SIZE plane_bsize_uv = get_mb_plane_block_size(
             xd, xd->mi[0], 1, xd->plane[1].subsampling_x, xd->plane[1].subsampling_y);
-        const int        blk_width_uv   = block_size_wide[plane_bsize_uv];
-        const int        blk_height_uv  = block_size_high[plane_bsize_uv];
+        const int blk_width_uv  = block_size_wide[plane_bsize_uv];
+        const int blk_height_uv = block_size_high[plane_bsize_uv];
         uint64_t pred_sse = 0;
         {
             assert(ctx->hbd_md == 0); // temporary
