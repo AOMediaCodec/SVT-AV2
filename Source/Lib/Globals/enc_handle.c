@@ -4871,47 +4871,37 @@ static SvtErrorType validate_on_the_fly_settings(SvtBufferHeaderType* input_ptr,
         if (node->node_type == RES_CHANGE_EVENT) {
             SvtAv2InputPicDef* node_data = (SvtAv2InputPicDef*)node->data;
             if (input_ptr->pic_type != SVT_AV2_KEY_PICTURE) {
-                input_ptr->flags = SVT_BUFFERFLAG_EOS;
                 SVT_ERROR("Resolution change on the fly not supported for non key frames\n");
                 return SVT_ErrorBadParameter;
             } else if ((node_data->input_luma_height > scs->max_initial_input_luma_height) ||
                        (node_data->input_luma_width > scs->max_initial_input_luma_width)) {
-                input_ptr->flags = SVT_BUFFERFLAG_EOS;
                 SVT_ERROR(
                     "Resolution cannot be changed to anything greater than the original picture width and height\n");
                 return SVT_ErrorBadParameter;
             } else if (scs->static_config.resize_mode != RESIZE_NONE) {
-                input_ptr->flags = SVT_BUFFERFLAG_EOS;
                 SVT_ERROR("Resolution change on the fly is not supported when Reference Scaling mode is on\n");
                 return SVT_ErrorBadParameter;
             } else if (scs->static_config.pred_structure != LOW_DELAY) {
-                input_ptr->flags = SVT_BUFFERFLAG_EOS;
                 SVT_ERROR("Resolution change on the fly is only supported for Low-Delay mode\n");
                 return SVT_ErrorBadParameter;
             } else if (scs->static_config.pass != ENC_SINGLE_PASS) {
-                input_ptr->flags = SVT_BUFFERFLAG_EOS;
                 SVT_ERROR("Resolution change on the fly is only supported for single pass encoding\n");
                 return SVT_ErrorBadParameter;
             } else if (scs->static_config.tile_rows || scs->static_config.tile_columns) {
-                input_ptr->flags = SVT_BUFFERFLAG_EOS;
                 SVT_ERROR("Resolution change on the fly is not supported when tiles are being used\n");
                 return SVT_ErrorBadParameter;
             } else if (scs->static_config.aq_mode == 1) {
-                input_ptr->flags = SVT_BUFFERFLAG_EOS;
                 SVT_ERROR(
                     "Resolution change on the fly is not supported for segment based adaptive quantization (--aq-mode "
                     "== 1)\n");
                 return SVT_ErrorBadParameter;
             } else if (node_data->input_luma_width < 64) {
-                input_ptr->flags = SVT_BUFFERFLAG_EOS;
                 SVT_ERROR("Resolution change on the fly is not supported for luma width less than 64\n");
                 return SVT_ErrorBadParameter;
             } else if (node_data->input_luma_height < 64) {
-                input_ptr->flags = SVT_BUFFERFLAG_EOS;
                 SVT_ERROR("Resolution change on the fly is not supported for luma height less than 64\n");
                 return SVT_ErrorBadParameter;
             } else if (scs->static_config.encoder_bit_depth == SVT_TEN_BIT) {
-                input_ptr->flags = SVT_BUFFERFLAG_EOS;
                 SVT_ERROR("Resolution change on the fly is not supported for 10-bit encoding\n");
                 return SVT_ErrorBadParameter;
             } else {
@@ -4931,20 +4921,17 @@ static SvtErrorType validate_on_the_fly_settings(SvtBufferHeaderType* input_ptr,
             if ((scs->static_config.target_bit_rate != node_data->target_bit_rate) &&
                 !((scs->static_config.pred_structure == LOW_DELAY) &&
                   (scs->static_config.rate_control_mode == SVT_AV2_RC_MODE_CBR))) {
-                input_ptr->flags = SVT_BUFFERFLAG_EOS;
                 SVT_ERROR("TBR change on the fly not supported for any mode other than Low-Delay CBR\n");
                 return SVT_ErrorBadParameter;
             }
             if (node_data->seq_qp != 0) {
                 if (node_data->seq_qp > svt_av2_get_max_config_qindex()) {
-                    input_ptr->flags = SVT_BUFFERFLAG_EOS;
                     SVT_ERROR("Q-index change on the fly requires a value less than or equal to %d\n",
                               svt_av2_get_max_config_qindex());
                     return SVT_ErrorBadParameter;
                 }
             }
             if (node_data->target_bit_rate > 100000000) {
-                input_ptr->flags = SVT_BUFFERFLAG_EOS;
                 SVT_ERROR("TBR change on the fly requires that the target bit rate must be between [0, 100000] kbps\n");
                 return SVT_ErrorBadParameter;
             }
@@ -4952,12 +4939,10 @@ static SvtErrorType validate_on_the_fly_settings(SvtBufferHeaderType* input_ptr,
             SvtAv2FrameRateInfo* node_data = (SvtAv2FrameRateInfo*)node->data;
             if (!((scs->static_config.pred_structure == LOW_DELAY) &&
                   (scs->static_config.rate_control_mode == SVT_AV2_RC_MODE_CBR))) {
-                input_ptr->flags = SVT_BUFFERFLAG_EOS;
                 SVT_ERROR("Frame rate change on the fly not supported for any mode other than Low-Delay CBR\n");
                 return SVT_ErrorBadParameter;
             }
             if (node_data->frame_rate_numerator == 0 || node_data->frame_rate_denominator == 0) {
-                input_ptr->flags = SVT_BUFFERFLAG_EOS;
                 SVT_ERROR(
                     "Frame rate change on the fly requires that he frame_rate_numerator and frame_rate_denominator "
                     "must be greater than 0\n");
@@ -4999,14 +4984,19 @@ SVT_API SvtErrorType svt_av2_enc_send_picture(SvtComponentType* svt_enc_componen
         SVT_ERROR("Invalid API input buffer size detected. Please ignore the output stream\n");
     }
 
+    // Validate before acquiring pipeline buffers: a rejected setting change must leave the
+    // stream intact. EOS set here is the caller's own, so fall through and drain as before.
+    if (validate_on_the_fly_settings(p_buffer, scs, enc_handle_ptr->scs_instance->config_mutex)) {
+        return_val = SVT_ErrorBadParameter;
+        if (!(p_buffer->flags & SVT_BUFFERFLAG_EOS)) {
+            return SVT_ErrorBadParameter;
+        }
+        enc_handle_ptr->eos_received = 1;
+    }
+
     // Get new Luma-8b buffer & a new (Chroma-8b + Luma-Chroma-2bit) buffers; Lib will release once done.
     ObjectWrapper* y8b_wrapper;
     svt_get_empty_object(enc_handle_ptr->input_y8b_buffer_producer_fifo_ptr, &y8b_wrapper);
-    // Update the input picture definitions: resolution of the sequence
-    if (validate_on_the_fly_settings(p_buffer, scs, enc_handle_ptr->scs_instance->config_mutex)) {
-        return_val                   = SVT_ErrorBadParameter;
-        enc_handle_ptr->eos_received = 1;
-    }
     // if resolution has changed, and the y8b_wrapper settings do not match scs settings, update y8b_wrapper settings
     if (buffer_update_needed((SvtBufferHeaderType*)y8b_wrapper->object_ptr, scs)) {
         svt_input_y8b_update((SvtBufferHeaderType*)y8b_wrapper->object_ptr, scs);
