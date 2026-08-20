@@ -655,6 +655,9 @@ typedef uint8_t QmVal;
 #define AOMMIN(x, y) (((x) < (y)) ? (x) : (y))
 #define AOMMAX(x, y) (((x) > (y)) ? (x) : (y))
 
+// Offset a possibly-NULL pointer without forming NULL + offset (UB).
+#define ADD_OFFSET_OR_NULL(base, offset) ((base) ? (base) + (offset) : NULL)
+
 // 1D tx types
 typedef enum ATTRIBUTE_PACKED {
     DCT_1D,
