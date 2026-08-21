@@ -136,7 +136,8 @@ void* svt_aom_cdef_kernel(void* input_ptr) {
                 // Once all segments are searched: pick the frame's strengths (joint
                 // RD search, or the QP / reference shortcut) in a single call.
                 svt_av2_cdef_finish(pcs);
-                if (ppcs->enable_restoration || pcs->ppcs->is_ref || scs->static_config.recon_enabled) {
+                if (ppcs->enable_restoration || pcs->ppcs->is_ref || scs->static_config.recon_enabled ||
+                    scs->static_config.stat_report) {
                     // Do application iff there are non-zero filters
                     if (av2_cdef->cdef_strengths[0] != 0 || av2_cdef->cdef_uv_strengths[0] != 0 ||
                         av2_cdef->nb_cdef_strengths != 1) {
