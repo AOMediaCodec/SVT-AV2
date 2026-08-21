@@ -47,6 +47,31 @@ static const uint8_t ist_intra_stx_mapping_ADST_ADST[IST_SET_SIZE][IST_REDUCED_S
 };
 /* clang-format on */
 
+// Return 1 if primary FP-quant is guaranteed to produce eob = 0 across the
+// IST window, 0 otherwise. Uses an L-infinity scan of the post-primary
+// coefficients against the FP quantizer's kill threshold
+//   abs(coeff) < min(dequant[0], dequant[1]) >> (4 + log_scale)
+// which upper-bounds the per-position quantizer kill rule
+// (av2_highbd_quantize_fp_facade in av2_quantize.c).
+static INLINE int check_primary_quant_all_zero(const tran_low_t* coeff, const int32_t dequant_QTX[2], int width,
+                                               int height, int log_scale) {
+    const int     shift   = 4 + log_scale;
+    const int32_t deq_min = AVMMIN(dequant_QTX[0], dequant_QTX[1]);
+    const int32_t thr     = deq_min >> shift;
+    if (thr <= 0) {
+        return 0;
+    }
+    const uint32_t uthr = (uint32_t)thr;
+    const int      n    = width * height;
+    for (int i = 0; i < n; ++i) {
+        const int32_t a = (coeff[i] < 0) ? -coeff[i] : coeff[i];
+        if ((uint32_t)a >= uthr) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
 static int64_t txsearch_dist_px_domain(const AV2_COMMON* const cm, MACROBLOCKD* const xd,
                                        const struct macroblock_plane* const p, const struct macroblockd_plane* const pd,
                                        int plane, int block, int blk_row, int blk_col, TX_SIZE tx_size, TX_TYPE tx_type,
@@ -250,25 +275,51 @@ void search_tx_type(const AV2_COMMON* const cm, MACROBLOCK* const x, int plane, 
                 TxfmParam txfm_param;
                 av2_setup_xform(cm, x, plane, tx_size, cand, CCTX_NONE, &txfm_param);
                 const TX_CLASS tx_class_tcq = tx_type_to_class[t];
-                const int      use_tcq_x    = tcq_enable(cm->features.tcq_mode, xd->lossless[mbmi->segment_id], plane,
-                                                      tx_class_tcq);
+                const int      use_tcq_x    = tcq_enable(
+                    cm->features.tcq_mode, xd->lossless[mbmi->segment_id], plane, tx_class_tcq);
                 const int use_tcq_deadzone_boost = use_tcq_x && quant_param.use_optimize_b &&
                     cm->enable_adaptive_tcq_threshold && cm->quant_params.base_qindex < cm->adaptive_tcq_threshold_qidx;
-                av2_xform_quant(use_tcq_deadzone_boost, cm, x, plane, block, blk_row, blk_col, plane_bsize, &txfm_param,
-                                &quant_param);
 
-                int rate = 0;
-                if (quant_param.use_optimize_b) {
-                    av2_optimize_b(cm, x, plane, block, tx_size, cand, CCTX_NONE, &txb_ctx, &rate);
+                int quant_zero_pred = 0;
+                if (cm->prune_ist_stx_zero_eob && plane == PLANE_TYPE_Y && !is_inter && stx == 0 && xd->enable_ist) {
+                    av2_xform(x, plane, block, blk_row, blk_col, plane_bsize, &txfm_param, 0, NULL);
+                    const int tr_w      = AVMMIN(tx_size_wide[tx_size], 32);
+                    const int tr_h      = AVMMIN(tx_size_high[tx_size], 32);
+                    const int log_scale = av2_get_tx_scale(tx_size);
+                    if (check_primary_quant_all_zero(coeff, p->dequant_QTX, tr_w, tr_h, log_scale)) {
+                        p->eobs[block]  = 0;
+                        quant_zero_pred = 1;
+                    } else {
+                        av2_quant(use_tcq_deadzone_boost, x, plane, block, &txfm_param, &quant_param);
+                    }
                 } else {
-                    rate = av2_cost_coeffs_txb(cm, x, plane, block, tx_size, cand, CCTX_NONE, &txb_ctx, reduced);
+                    av2_xform_quant(use_tcq_deadzone_boost,
+                                    cm,
+                                    x,
+                                    plane,
+                                    block,
+                                    blk_row,
+                                    blk_col,
+                                    plane_bsize,
+                                    &txfm_param,
+                                    &quant_param);
                 }
 
-                if (*eob == 1 && plane == PLANE_TYPE_Y && !is_inter) {
+                int rate = 0;
+                if (!quant_zero_pred) {
+                    if (quant_param.use_optimize_b) {
+                        av2_optimize_b(cm, x, plane, block, tx_size, cand, CCTX_NONE, &txb_ctx, &rate);
+                    } else {
+                        rate = av2_cost_coeffs_txb(cm, x, plane, block, tx_size, cand, CCTX_NONE, &txb_ctx, reduced);
+                    }
+                }
+
+                if (plane == PLANE_TYPE_Y && !is_inter && (*eob == 1 || (cm->prune_ist_stx_zero_eob && *eob == 0))) {
                     if (t == DCT_DCT && stx == 0) {
                         eob_found = 1;
                     }
-                    if (t != DCT_DCT || stx != 0) {
+                    const int kill = (*eob == 1) ? (t != DCT_DCT || stx != 0) : (stx > 0);
+                    if (kill) {
                         continue;
                     }
                 }
@@ -323,9 +374,13 @@ void search_tx_type(const AV2_COMMON* const cm, MACROBLOCK* const x, int plane, 
                     break;
                 }
             }
-            if (skip_idx) break;
+            if (skip_idx) {
+                break;
+            }
         }
-        if (skip_idx) break;
+        if (skip_idx) {
+            break;
+        }
     }
 
     xd->tx_type_map[blk_row * xd->tx_type_map_stride + blk_col] = best_tx_type;
@@ -382,12 +437,12 @@ static void block_rd_txfm(int plane, int block, int blk_row, int blk_col, BLOCK_
         av2_setup_xform(cm, x, plane, tx_size, tx_type, CCTX_NONE, &txfm_param);
         av2_setup_quant(tx_size, args->use_trellis, quant_idx, 0, &quant_param);
         const TX_CLASS tx_class_tcq = tx_type_to_class[primary_tx_type];
-        const int      use_tcq_x    = tcq_enable(cm->features.tcq_mode, xd->lossless[xd->mi[0]->segment_id], plane,
-                                              tx_class_tcq);
+        const int      use_tcq_x    = tcq_enable(
+            cm->features.tcq_mode, xd->lossless[xd->mi[0]->segment_id], plane, tx_class_tcq);
         const int use_tcq_deadzone_boost = use_tcq_x && quant_param.use_optimize_b &&
             cm->enable_adaptive_tcq_threshold && cm->quant_params.base_qindex < cm->adaptive_tcq_threshold_qidx;
-        av2_xform_quant(use_tcq_deadzone_boost, cm, x, plane, block, blk_row, blk_col, plane_bsize, &txfm_param,
-                        &quant_param);
+        av2_xform_quant(
+            use_tcq_deadzone_boost, cm, x, plane, block, blk_row, blk_col, plane_bsize, &txfm_param, &quant_param);
 
         if (quant_param.use_optimize_b) {
             av2_optimize_b(cm, x, plane, block, tx_size, tx_type, CCTX_NONE, &txb_ctx, &this_rate);

@@ -743,7 +743,7 @@ void set_bob(MACROBLOCK* x, int plane, int block, TX_SIZE tx_size, TX_TYPE tx_ty
 }
 
 void av2_quant(const int use_tcq_deadzone_boost, MACROBLOCK* x, int plane, int block, TxfmParam* txfm_param,
-              QUANT_PARAM* qparam) {
+               QUANT_PARAM* qparam) {
     const struct macroblock_plane* const p            = &x->plane[plane];
     const SCAN_ORDER* const              scan_order   = get_scan(txfm_param->tx_size, txfm_param->tx_type);
     const int                            block_offset = BLOCK_OFFSET(block);
@@ -983,17 +983,14 @@ static void encode_block(int plane, int block, int blk_row, int blk_col,
                             INTER_BLOCK_OPT_TYPE == TRELLIS_DROPOUT_OPT;
     const bool do_dropout = INTER_BLOCK_OPT_TYPE == DROPOUT_OPT ||
                             INTER_BLOCK_OPT_TYPE == TRELLIS_DROPOUT_OPT;
-    const int use_tcq_deadzone_boost =
-        use_tcq && quant_param.use_optimize_b && do_trellis && !fsc_mode &&
-        cm->enable_adaptive_tcq_threshold &&
-        cm->quant_params.base_qindex < cm->adaptive_tcq_threshold_qidx;
-    av2_xform_quant(use_tcq_deadzone_boost, cm, x, plane, block, blk_row,
-                    blk_col, plane_bsize, &txfm_param, &quant_param);
+    const int use_tcq_deadzone_boost = use_tcq && quant_param.use_optimize_b && do_trellis && !fsc_mode &&
+        cm->enable_adaptive_tcq_threshold && cm->quant_params.base_qindex < cm->adaptive_tcq_threshold_qidx;
+    av2_xform_quant(
+        use_tcq_deadzone_boost, cm, x, plane, block, blk_row, blk_col, plane_bsize, &txfm_param, &quant_param);
 
 #if USE_AV2_PH
     bool enable_parity_hiding = cm->features.allow_parity_hiding && !xd->lossless[xd->mi[0]->segment_id] &&
-        plane == PLANE_TYPE_Y && ph_allowed_tx_types[get_primary_tx_type(tx_type)] &&
-        (p->eobs[block] > PHTHRESH);
+        plane == PLANE_TYPE_Y && ph_allowed_tx_types[get_primary_tx_type(tx_type)] && (p->eobs[block] > PHTHRESH);
 #else
     bool enable_parity_hiding = 0;
 #endif
@@ -1543,12 +1540,10 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
                                  (KEY_BLOCK_OPT_TYPE == DROPOUT_OPT || KEY_BLOCK_OPT_TYPE == TRELLIS_DROPOUT_OPT)) ||
             (!frame_is_intra_only(cm) &&
              (INTRA_BLOCK_OPT_TYPE == DROPOUT_OPT || INTRA_BLOCK_OPT_TYPE == TRELLIS_DROPOUT_OPT));
-        const int use_tcq_deadzone_boost =
-            use_tcq && quant_param.use_optimize_b && do_trellis && !fsc_mode &&
-            cm->enable_adaptive_tcq_threshold &&
-            cm->quant_params.base_qindex < cm->adaptive_tcq_threshold_qidx;
-        av2_xform_quant(use_tcq_deadzone_boost, cm, x, plane, block, blk_row,
-                        blk_col, plane_bsize, &txfm_param, &quant_param);
+        const int use_tcq_deadzone_boost = use_tcq && quant_param.use_optimize_b && do_trellis && !fsc_mode &&
+            cm->enable_adaptive_tcq_threshold && cm->quant_params.base_qindex < cm->adaptive_tcq_threshold_qidx;
+        av2_xform_quant(
+            use_tcq_deadzone_boost, cm, x, plane, block, blk_row, blk_col, plane_bsize, &txfm_param, &quant_param);
 
 #if USE_AV2_PH
         const bool enable_parity_hiding = cm->features.allow_parity_hiding && !xd->lossless[xd->mi[0]->segment_id] &&
@@ -1584,8 +1579,8 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
             av2_setup_quant(tx_size, use_trellis, quant_idx, 0 /*cpi->oxcf.q_cfg.quant_b_adapt*/, &quant_param);
             /*av2_setup_qmatrix(&cm->quant_params, xd, plane, tx_size, tx_type,
                              &quant_param);*/
-            av2_xform_quant(use_tcq_deadzone_boost, cm, x, plane, block, blk_row,
-                            blk_col, plane_bsize, &txfm_param, &quant_param);
+            av2_xform_quant(
+                use_tcq_deadzone_boost, cm, x, plane, block, blk_row, blk_col, plane_bsize, &txfm_param, &quant_param);
             if (quant_param.use_optimize_b && do_trellis) {
                 TXB_CTX txb_ctx;
                 get_txb_ctx(plane_bsize, tx_size, plane, a, l, &txb_ctx,
