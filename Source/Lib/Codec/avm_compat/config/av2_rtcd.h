@@ -146,6 +146,19 @@ void avm_highbd_convolve_copy_avx2(const uint16_t* src, ptrdiff_t src_stride, ui
 RTCD_EXTERN void (*avm_highbd_convolve_copy)(const uint16_t* src, ptrdiff_t src_stride, uint16_t* dst,
                                              ptrdiff_t dst_stride, int w, int h);
 
+void avm_highbd_upsampled_pred_c(struct macroblockd* xd, const struct AV2Common* const cm, int mi_row, int mi_col,
+                                 const struct mv* const mv, uint16_t* comp_pred, int width, int height, int subpel_x_q3,
+                                 int subpel_y_q3, const uint16_t* ref, int ref_stride, int bd, int subpel_search,
+                                 int is_scaled_ref);
+void avm_highbd_upsampled_pred_sse2(struct macroblockd* xd, const struct AV2Common* const cm, int mi_row, int mi_col,
+                                    const struct mv* const mv, uint16_t* comp_pred, int width, int height,
+                                    int subpel_x_q3, int subpel_y_q3, const uint16_t* ref, int ref_stride, int bd,
+                                    int subpel_search, int is_scaled_ref);
+RTCD_EXTERN void (*avm_highbd_upsampled_pred)(struct macroblockd* xd, const struct AV2Common* const cm, int mi_row,
+                                              int mi_col, const struct mv* const mv, uint16_t* comp_pred, int width,
+                                              int height, int subpel_x_q3, int subpel_y_q3, const uint16_t* ref,
+                                              int ref_stride, int bd, int subpel_search, int is_scaled_ref);
+
 void avm_highbd_comp_avg_upsampled_pred_c(struct macroblockd* xd, const struct AV2Common* const cm, int mi_row,
                                           int mi_col, const struct mv* const mv, uint16_t* comp_pred,
                                           const uint16_t* pred, int width, int height, int subpel_x_q3, int subpel_y_q3,

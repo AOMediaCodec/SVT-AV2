@@ -26,12 +26,6 @@ extern "C" {
 void avm_highbd_subtract_block_c(int rows, int cols, int16_t* diff, ptrdiff_t diff_stride, const uint16_t* src,
                                  ptrdiff_t src_stride, const uint16_t* pred, ptrdiff_t pred_stride, int bd);
 
-void avm_highbd_upsampled_pred_c(struct macroblockd* xd, const struct AV2Common* const cm, int mi_row, int mi_col,
-                                 const struct mv* const mv, uint16_t* comp_pred, int width, int height, int subpel_x_q3,
-                                 int subpel_y_q3, const uint16_t* ref, int ref_stride, int bd, int subpel_search,
-                                 int is_scaled_ref);
-#define avm_highbd_upsampled_pred avm_highbd_upsampled_pred_c
-
 #ifdef __cplusplus
 } // extern "C"
 #endif

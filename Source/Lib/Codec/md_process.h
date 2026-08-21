@@ -452,11 +452,10 @@ typedef struct JmvdCtrls {
 
 typedef struct AmvdCtrls {
     bool enabled;
-    // Skip injecting the NEAR_NEWMV/NEW_NEARMV AMVD arms
-    bool skip_near_new;
-    // Skip the AMVD arm's motion search when its already-known rate (ref frame, mode, motion mode,
-    // jmvd scale, and DRL cost), priced at zero distortion, already exceeds the best MDS0 cost found so far
-    bool rate_breakout;
+    // inject the NEAR_NEWMV/NEW_NEARMV AMVD cands
+    bool inj_near_new;
+    // inject the NEWMV AMVD
+    bool inj_new;
 } AmvdCtrls;
 
 typedef struct UvCtrls {
