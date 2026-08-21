@@ -5654,6 +5654,10 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     }
     mfmv_controls(pcs, mfmv_level);
 
+    av2_cm->skip_tx_search           = 1;
+    av2_cm->eob_adapt_skip_tx_search = true;
+    av2_cm->skip_tx_search_max_eob   = 256;
+
     uint8_t update_cdf_level = svt_aom_get_update_cdf_level_default(enc_mode, is_islice, is_base, sc_class1);
     set_cdf_controls(pcs, update_cdf_level);
     if (pcs->cdf_ctrl.enabled) {

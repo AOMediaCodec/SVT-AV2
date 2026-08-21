@@ -2520,6 +2520,14 @@ typedef struct {
 } GlobalMotionInfo;
 
 typedef struct AV2Common {
+  // skip remaining transform type search when we found the rdcost of skip is
+  // better than applying transform
+  // changed for svt-av2: lives on AV2_COMMON, not TX_SPEED_FEATURES (unused here)
+  int skip_tx_search;
+  // adaptively enable skip tx search based on block size
+  bool eob_adapt_skip_tx_search;
+  // Maximum block size used for skip tx search
+  int skip_tx_search_max_eob;
 #if CONFIG_THROUGHPUT_ANALYSIS
   /*!
    * Symbol stats.

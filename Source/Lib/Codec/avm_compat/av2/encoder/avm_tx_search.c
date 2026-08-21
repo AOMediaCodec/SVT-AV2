@@ -187,6 +187,7 @@ void search_tx_type(const AV2_COMMON* const cm, MACROBLOCK* const x, int plane, 
     static const int txk_map[TX_TYPES] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15};
     int64_t          best_rd           = INT64_MAX;
     TX_TYPE          best_tx_type      = DCT_DCT;
+    uint16_t         best_eob          = 0;
     int              eob_found         = 0;
     for (int idx = 0; idx < TX_TYPES; ++idx) {
         const TX_TYPE t = (TX_TYPE)txk_map[idx];
@@ -219,6 +220,7 @@ void search_tx_type(const AV2_COMMON* const cm, MACROBLOCK* const x, int plane, 
             max_set_id = (txw < 8 || txh < 8) ? IST_REDUCED_SEARCH_SET_SIZE : max_set_id_ptx_type[t];
         }
 
+        bool skip_idx = false;
         for (int set_idx = 0; set_idx < max_set_id; ++set_idx) {
             uint8_t set_id = (uint8_t)set_idx;
             if (!is_inter) {
@@ -304,9 +306,20 @@ void search_tx_type(const AV2_COMMON* const cm, MACROBLOCK* const x, int plane, 
                 if (rd < best_rd) {
                     best_rd      = rd;
                     best_tx_type = cand;
+                    best_eob     = *eob;
+                }
+
+                // Terminate transform type search if the block has been quantized to
+                // all zero.
+                if (cm->skip_tx_search && !best_eob &&
+                    (!cm->eob_adapt_skip_tx_search || max_eob <= cm->skip_tx_search_max_eob)) {
+                    skip_idx = true;
+                    break;
                 }
             }
+            if (skip_idx) break;
         }
+        if (skip_idx) break;
     }
 
     xd->tx_type_map[blk_row * xd->tx_type_map_stride + blk_col] = best_tx_type;
