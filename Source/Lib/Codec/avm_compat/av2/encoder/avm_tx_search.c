@@ -249,7 +249,13 @@ void search_tx_type(const AV2_COMMON* const cm, MACROBLOCK* const x, int plane, 
 
                 TxfmParam txfm_param;
                 av2_setup_xform(cm, x, plane, tx_size, cand, CCTX_NONE, &txfm_param);
-                av2_xform_quant(cm, x, plane, block, blk_row, blk_col, plane_bsize, &txfm_param, &quant_param);
+                const TX_CLASS tx_class_tcq = tx_type_to_class[t];
+                const int      use_tcq_x    = tcq_enable(cm->features.tcq_mode, xd->lossless[mbmi->segment_id], plane,
+                                                      tx_class_tcq);
+                const int use_tcq_deadzone_boost = use_tcq_x && quant_param.use_optimize_b &&
+                    cm->enable_adaptive_tcq_threshold && cm->quant_params.base_qindex < cm->adaptive_tcq_threshold_qidx;
+                av2_xform_quant(use_tcq_deadzone_boost, cm, x, plane, block, blk_row, blk_col, plane_bsize, &txfm_param,
+                                &quant_param);
 
                 int rate = 0;
                 if (quant_param.use_optimize_b) {
@@ -375,7 +381,13 @@ static void block_rd_txfm(int plane, int block, int blk_row, int blk_col, BLOCK_
                                                   : (USE_B_QUANT_NO_TRELLIS ? AV2_XFORM_QUANT_B : AV2_XFORM_QUANT_FP);
         av2_setup_xform(cm, x, plane, tx_size, tx_type, CCTX_NONE, &txfm_param);
         av2_setup_quant(tx_size, args->use_trellis, quant_idx, 0, &quant_param);
-        av2_xform_quant(cm, x, plane, block, blk_row, blk_col, plane_bsize, &txfm_param, &quant_param);
+        const TX_CLASS tx_class_tcq = tx_type_to_class[primary_tx_type];
+        const int      use_tcq_x    = tcq_enable(cm->features.tcq_mode, xd->lossless[xd->mi[0]->segment_id], plane,
+                                              tx_class_tcq);
+        const int use_tcq_deadzone_boost = use_tcq_x && quant_param.use_optimize_b &&
+            cm->enable_adaptive_tcq_threshold && cm->quant_params.base_qindex < cm->adaptive_tcq_threshold_qidx;
+        av2_xform_quant(use_tcq_deadzone_boost, cm, x, plane, block, blk_row, blk_col, plane_bsize, &txfm_param,
+                        &quant_param);
 
         if (quant_param.use_optimize_b) {
             av2_optimize_b(cm, x, plane, block, tx_size, tx_type, CCTX_NONE, &txb_ctx, &this_rate);

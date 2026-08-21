@@ -2528,6 +2528,12 @@ typedef struct AV2Common {
   bool eob_adapt_skip_tx_search;
   // Maximum block size used for skip tx search
   int skip_tx_search_max_eob;
+
+  // Enable adaptive TCQ threshold:
+  bool enable_adaptive_tcq_threshold;
+
+  // Base qindex upper bound for applying the adaptive TCQ threshold
+  int adaptive_tcq_threshold_qidx;
 #if CONFIG_THROUGHPUT_ANALYSIS
   /*!
    * Symbol stats.

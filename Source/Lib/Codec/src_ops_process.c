@@ -215,7 +215,8 @@ static AOM_INLINE void get_quantize_error(MacroblockPlane* p, const TranLow* coe
     const int              shift      = tx_size == SV1_TX_32X32 ? 0 : 2;
 
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
-    av2_highbd_quantize_fp(coeff,
+    av2_highbd_quantize_fp(0,
+                           coeff,
                            pix_num,
                            p->zbin_qtx,
                            p->round_fp_qtx,
