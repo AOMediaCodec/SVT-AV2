@@ -3816,24 +3816,24 @@ uint8_t svt_aom_get_amvd_level_allintra(EncMode enc_mode) {
     return amvd_level;
 }
 
-void svt_aom_set_amvd_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, uint8_t amvd_level) {
+static void set_amvd_controls(ModeDecisionContext* ctx, uint8_t amvd_level) {
     AmvdCtrls* amvd_ctrls = &ctx->amvd_ctrls;
 
     switch (amvd_level) {
     case 0:
-        amvd_ctrls->enabled       = 0;
-        amvd_ctrls->skip_near_new = 0;
-        amvd_ctrls->rate_breakout = 0;
+        amvd_ctrls->enabled      = 0;
+        amvd_ctrls->inj_near_new = 0;
+        amvd_ctrls->inj_new      = 0;
         break;
     case 1:
-        amvd_ctrls->enabled       = 1;
-        amvd_ctrls->skip_near_new = 0;
-        amvd_ctrls->rate_breakout = 1;
+        amvd_ctrls->enabled      = 1;
+        amvd_ctrls->inj_near_new = 1;
+        amvd_ctrls->inj_new      = 1;
         break;
     case 2:
-        amvd_ctrls->enabled       = 1;
-        amvd_ctrls->skip_near_new = pcs->temporal_layer_index >= 3;
-        amvd_ctrls->rate_breakout = 1;
+        amvd_ctrls->enabled      = 1;
+        amvd_ctrls->inj_near_new = 0;
+        amvd_ctrls->inj_new      = 1;
         break;
     default:
         assert(0);
@@ -5461,7 +5461,7 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
     svt_aom_set_wm_controls(ctx, pcs->wm_level);
     svt_aom_set_cwp_controls(ctx, pcs->cwp_level);
     svt_aom_set_jmvd_controls(ctx, pcs->jmvd_level);
-    svt_aom_set_amvd_controls(pcs, ctx, pcs->amvd_level);
+    set_amvd_controls(ctx, pcs->amvd_level);
 
     ctx->unipred3x3_injection = pcs->unipred3x3_injection;
     svt_aom_set_bipred3x3_controls(ctx, pcs->bipred3x3_injection);
@@ -5567,7 +5567,7 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
     svt_aom_set_wm_controls(ctx, pcs->wm_level);
     svt_aom_set_cwp_controls(ctx, pcs->cwp_level);
     svt_aom_set_jmvd_controls(ctx, pcs->jmvd_level);
-    svt_aom_set_amvd_controls(pcs, ctx, pcs->amvd_level);
+    set_amvd_controls(ctx, pcs->amvd_level);
 
     ctx->unipred3x3_injection = pcs->unipred3x3_injection;
     svt_aom_set_bipred3x3_controls(ctx, pcs->bipred3x3_injection);
@@ -5671,7 +5671,7 @@ void svt_aom_sig_deriv_enc_dec_allintra(PictureControlSet* pcs, ModeDecisionCont
     svt_aom_set_wm_controls(ctx, 0);
     svt_aom_set_cwp_controls(ctx, 0);
     svt_aom_set_jmvd_controls(ctx, pcs->jmvd_level);
-    svt_aom_set_amvd_controls(pcs, ctx, pcs->amvd_level);
+    set_amvd_controls(ctx, pcs->amvd_level);
     ctx->unipred3x3_injection = 0;
     svt_aom_set_bipred3x3_controls(ctx, 0);
     set_inter_comp_controls(ctx, 0);

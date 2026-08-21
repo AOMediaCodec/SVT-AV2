@@ -50,8 +50,6 @@ void     svt_aom_full_cost(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer
                            uint64_t pred_dist);
 
 int get_drl_cost(ModeDecisionContext* ctx, int max_drl_bits, const MB_MODE_INFO* mbmi, const ModeCosts* mode_costs);
-bool av2_amvd_rate_breakout(ModeDecisionContext* ctx, AV2_COMMON* cm, MB_MODE_INFO* mbmi, uint32_t full_lambda,
-                            uint64_t bound);
 
 MV_JOINT_TYPE svt_av2_get_mv_joint(const Mv* mv);
 int32_t       svt_av2_mv_bit_cost(const Mv* mv, const Mv* ref, const int32_t* mvjcost, const int32_t* const mvcost[2],

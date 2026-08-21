@@ -3214,140 +3214,6 @@ static void post_mds0_nic_pruning(PictureControlSet* pcs, ModeDecisionContext* c
     }
 }
 
-#define AMVD_MAX_ARM_KEYS 64
-
-static void post_mds0_amvd_search(PictureControlSet* pcs, ModeDecisionContext* ctx, PictureBufferDesc* input_pic,
-                                  BlockLocation* loc, uint32_t spare_bf_idx, uint32_t* fast_candidate_total_count,
-                                  uint64_t* best_md_stage_cost) {
-    ModeDecisionCandidateBuffer** cand_bf_ptr_array = ctx->cand_bf_ptr_array;
-    uint32_t* const               cand_buff_indices = ctx->cand_buff_indices[CAND_CLASS_2];
-    const uint32_t                base_cand_cnt     = ctx->md_stage_1_count[CAND_CLASS_2];
-    uint32_t                      spare             = spare_bf_idx;
-    int32_t                       arm_keys[AMVD_MAX_ARM_KEYS];
-    uint32_t                      arm_key_cnt = 0;
-    for (uint32_t cand_it = 0; cand_it < base_cand_cnt; cand_it++) {
-        const ModeDecisionCandidate* src      = cand_bf_ptr_array[cand_buff_indices[cand_it]]->cand;
-        const PREDICTION_MODE        src_mode = src->mbmi.mode;
-        if (src->mbmi.use_amvd || src->mbmi.skip_mode || src->mbmi.motion_mode != SIMPLE_TRANSLATION) {
-            continue;
-        }
-        if (src_mode != NEWMV && src_mode != NEW_NEWMV && src_mode != JOINT_NEWMV) {
-            continue;
-        }
-        if (src_mode == NEWMV && src->block_mi.ref_frame[1] != SV1_NONE_FRAME) {
-            continue;
-        }
-        const int32_t key = ((int32_t)src_mode << 20) | ((int32_t)(uint8_t)src->mbmi.ref_frame[0] << 12) |
-            ((int32_t)(uint8_t)src->mbmi.ref_frame[1] << 4) |
-            (int32_t)(src_mode == NEWMV ? 0 : src->mbmi.ref_mv_idx[0]);
-        bool dup = false;
-        for (uint32_t k = 0; k < arm_key_cnt; k++) {
-            if (arm_keys[k] == key) {
-                dup = true;
-                break;
-            }
-        }
-        if (dup) {
-            continue;
-        }
-        if (arm_key_cnt >= AMVD_MAX_ARM_KEYS) {
-            SVT_ERROR("AMVD arm key count exceeded");
-            break;
-        }
-        arm_keys[arm_key_cnt++] = key;
-
-        uint8_t variant_scale[JOINT_AMVD_SCALE_FACTOR_CNT + MAX_CWP_NUM];
-        uint8_t variant_drl[JOINT_AMVD_SCALE_FACTOR_CNT + MAX_CWP_NUM];
-        int8_t  variant_cwp[JOINT_AMVD_SCALE_FACTOR_CNT + MAX_CWP_NUM];
-        uint8_t variant_cnt = 0;
-        if (src_mode == JOINT_NEWMV) {
-            for (uint8_t s = 0; s < JOINT_AMVD_SCALE_FACTOR_CNT; s++) {
-                variant_scale[variant_cnt] = s;
-                variant_drl[variant_cnt]   = 0;
-                variant_cwp[variant_cnt]   = CWP_EQUAL;
-                variant_cnt++;
-            }
-        } else if (src_mode == NEWMV) {
-            for (uint8_t d = 0; d < 4; d++) {
-                variant_scale[variant_cnt] = 0;
-                variant_drl[variant_cnt]   = d;
-                variant_cwp[variant_cnt]   = CWP_EQUAL;
-                variant_cnt++;
-            }
-        } else {
-            variant_scale[variant_cnt] = 0;
-            variant_drl[variant_cnt]   = 0;
-            variant_cwp[variant_cnt]   = CWP_EQUAL;
-            variant_cnt++;
-        }
-        bool replaced    = false;
-        bool out_of_cand = false;
-        for (uint8_t v = 0; v < variant_cnt; v++) {
-            if (*fast_candidate_total_count + 1 >= pcs->ppcs->max_can_count) {
-                SVT_ERROR("Mode decision candidate count exceeded");
-                out_of_cand = true;
-                break;
-            }
-            ModeDecisionCandidate* arm = &ctx->fast_cand_array[*fast_candidate_total_count];
-            if (!av2_search_amvd_arm(pcs, ctx, src, arm, variant_drl[v], variant_scale[v], variant_cwp[v])) {
-                continue;
-            }
-            arm->cand_class        = CAND_CLASS_2;
-            arm->block_mi.tx_depth = 0;
-            set_default_interp_filters(
-                &arm->mbmi, pcs->ppcs->av2_cm, &ctx->av2x->e_mbd, pcs->ppcs->av2_cm->features.interp_filter);
-            arm->block_mi.interp_filters            = av1_broadcast_interp_filter(arm->mbmi.interp_fltr);
-            const uint32_t               arm_bf_idx = spare;
-            ModeDecisionCandidateBuffer* arm_bf     = cand_bf_ptr_array[arm_bf_idx];
-            arm_bf->cand                            = arm;
-            fast_loop_core(arm_bf, pcs, ctx, input_pic, loc);
-            if (src_mode == JOINT_NEWMV && variant_scale[v] == 0 && variant_cwp[v] == CWP_EQUAL) {
-                int8_t        cwp_weights[MAX_CWP_NUM];
-                const uint8_t cwp_cnt = av2_amvd_cwp_weights(pcs, ctx, arm, cwp_weights);
-                for (uint8_t w = 0; w < cwp_cnt; w++) {
-                    variant_scale[variant_cnt] = 0;
-                    variant_drl[variant_cnt]   = 0;
-                    variant_cwp[variant_cnt]   = cwp_weights[w];
-                    variant_cnt++;
-                }
-            }
-            if (*(arm_bf->fast_cost) == MAX_MODE_COST ||
-                *(arm_bf->fast_cost) >= *(cand_bf_ptr_array[cand_buff_indices[cand_it]]->fast_cost)) {
-                continue;
-            }
-            spare                      = cand_buff_indices[cand_it];
-            cand_buff_indices[cand_it] = arm_bf_idx;
-            (*fast_candidate_total_count)++;
-            replaced = true;
-            if (*(arm_bf->fast_cost) < ctx->mds0_best_cost_per_class[CAND_CLASS_2]) {
-                ctx->mds0_best_cost_per_class[CAND_CLASS_2] = *(arm_bf->fast_cost);
-            }
-            if (*(arm_bf->fast_cost) < ctx->mds0_best_cost) {
-                ctx->mds0_best_cost  = *(arm_bf->fast_cost);
-                ctx->mds0_best_class = CAND_CLASS_2;
-            }
-            if (*(arm_bf->fast_cost) < *best_md_stage_cost) {
-                *best_md_stage_cost     = *(arm_bf->fast_cost);
-                ctx->mds0_best_idx      = arm_bf_idx;
-                ctx->mds0_best_class_it = CAND_CLASS_2;
-            }
-        }
-        if (replaced) {
-            for (uint32_t k = cand_it; k > 0 &&
-                 *(cand_bf_ptr_array[cand_buff_indices[k]]->fast_cost) <
-                     *(cand_bf_ptr_array[cand_buff_indices[k - 1]]->fast_cost);
-                 k--) {
-                const uint32_t tmp       = cand_buff_indices[k];
-                cand_buff_indices[k]     = cand_buff_indices[k - 1];
-                cand_buff_indices[k - 1] = tmp;
-            }
-        }
-        if (out_of_cand) {
-            break;
-        }
-    }
-}
-
 // Perform the NIC class pruning and candidate pruning after MSD1
 static void post_mds1_nic_pruning(PictureControlSet* pcs, ModeDecisionContext* ctx, uint64_t best_md_stage_cost) {
     const struct NicPruningCtrls pruning_ctrls = ctx->nic_ctrls.pruning_ctrls;
@@ -3977,7 +3843,6 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     ctx->mds1_best_class_it    = 0;
     ctx->perform_mds1          = 1;
     ctx->use_tx_shortcuts_mds3 = 0;
-    uint32_t amvd_spare_bf_idx = (uint32_t)~0;
     for (cand_class_it = CAND_CLASS_0; cand_class_it < CAND_CLASS_TOTAL; cand_class_it++) {
         ctx->mds0_best_cost_per_class[cand_class_it] = (uint64_t)~0;
     }
@@ -4019,11 +3884,7 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
                         1, // # cands to sort. buffer_count_for_curr_class may be wrong when multiple iterations used at MDS0
                     ctx->cand_buff_indices[cand_class_it]);
             }
-            if (cand_class_it == CAND_CLASS_2) {
-                amvd_spare_bf_idx = ctx->md_stage_1_count[cand_class_it] == 1
-                    ? (cand_buff_indices[0] == buffer_start_idx ? buffer_start_idx + 1 : buffer_start_idx)
-                    : cand_buff_indices[ctx->md_stage_1_count[cand_class_it]];
-            }
+
             if (*(ctx->cand_bf_ptr_array[cand_buff_indices[0]]->fast_cost) < best_md_stage_cost) {
                 best_md_stage_cost      = *(ctx->cand_bf_ptr_array[cand_buff_indices[0]]->fast_cost);
                 ctx->mds0_best_idx      = cand_buff_indices[0];
@@ -4033,13 +3894,7 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
             buffer_start_idx += buffer_count_for_curr_class; //for next iteration.
         }
     }
-    if (pcs->slice_type != I_SLICE && ctx->amvd_ctrls.enabled && pcs->ppcs->av2_cm->seq_params.enable_adaptive_mvd &&
-        MAX(block_size_wide[pc_tree->bsize], block_size_high[pc_tree->bsize]) > 4 &&
-        ctx->md_stage_1_count[CAND_CLASS_2] > 0) {
-        assert(amvd_spare_bf_idx != (uint32_t)~0);
-        post_mds0_amvd_search(
-            pcs, ctx, input_pic, &loc, amvd_spare_bf_idx, &fast_candidate_total_count, &best_md_stage_cost);
-    }
+
     post_mds0_nic_pruning(pcs, ctx, best_md_stage_cost);
     // Use detector for applying TX shortcuts at MDS3; if MDS1 is performed, use that info to apply
     // shortcuts instead of MDS0 info
