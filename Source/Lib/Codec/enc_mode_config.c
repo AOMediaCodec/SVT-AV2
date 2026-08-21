@@ -5990,6 +5990,9 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
             pcs, dlf_enc_mode, is_not_last_layer, fast_decode, input_resolution, (pcs->temporal_layer_index == 0));
     }
     svt_aom_set_dlf_controls(pcs->ppcs, dlf_level);
+
+    av2_cm->enable_adaptive_tcq_threshold = true;
+    av2_cm->adaptive_tcq_threshold_qidx   = 185;
 }
 
 void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, PictureControlSet* pcs) {

@@ -543,7 +543,8 @@ void svt_av2_highbd_quantize_fp_facade(const TranLow* coeff_ptr, intptr_t n_coef
                                       iqm_ptr,
                                       qparam->log_scale);
     } else {
-        av2_highbd_quantize_fp(coeff_ptr,
+        av2_highbd_quantize_fp(0,
+                               coeff_ptr,
                                n_coeffs,
                                p->zbin_qtx,
                                p->round_fp_qtx,
