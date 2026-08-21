@@ -3188,6 +3188,14 @@ typedef struct AV2Common {
    * with restricted references.
    */
   bool restricted_prediction_switch;
+
+  // Skip IST/STX cascade for intra-luma candidates whose primary transform
+  // quantizes to zero. Extends the intra-luma pre-skip / post-trellis gates
+  // from eob == 1 to also cover eob == 0 (stx > 0 only, so skip-coded
+  // non-DCT winners survive) and adds a pre-quant L-infinity gate that
+  // predicts eob == 0 from the post-primary coefficients to skip
+  // av2_quant + trellis + cost_coeffs.
+  bool prune_ist_stx_zero_eob;
 } AV2_COMMON;
 
 /*!\cond */

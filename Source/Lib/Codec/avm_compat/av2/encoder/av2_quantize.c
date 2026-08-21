@@ -49,10 +49,10 @@ static void highbd_quantize_fp_helper_c(const int use_tcq_deadzone_boost, const 
     (void)zbin_ptr;
     (void)quant_shift_ptr;
     (void)iscan;
-    int abs_coeff_scale = 1;
+    int abs_coeff_scale   = 1;
     int dequant_ptr_scale = 1;
-    if (use_tcq_deadzone_boost == 1) {  // 5/9
-        abs_coeff_scale = 9;
+    if (use_tcq_deadzone_boost == 1) { // 5/9
+        abs_coeff_scale   = 9;
         dequant_ptr_scale = 10;
     }
     if (qm_ptr || iqm_ptr) {
@@ -337,8 +337,8 @@ void av2_highbd_quantize_dc_facade(const int use_tcq_deadzone_boost, const tran_
 void av2_highbd_quantize_fp_c(int use_tcq_deadzone_boost, const tran_low_t* coeff_ptr, intptr_t count,
                               const int32_t* zbin_ptr, const int32_t* round_ptr, const int32_t* quant_ptr,
                               const int32_t* quant_shift_ptr, tran_low_t* qcoeff_ptr, tran_low_t* dqcoeff_ptr,
-                              const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan,
-                              const int16_t* iscan, int16_t log_scale) {
+                              const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan,
+                              int16_t log_scale) {
     highbd_quantize_fp_helper_c(use_tcq_deadzone_boost,
                                 coeff_ptr,
                                 count,

@@ -265,14 +265,13 @@ RTCD_EXTERN void(*svt_av2_quantize_fp_qm)(const TranLow* coeff_ptr, intptr_t n_c
 void av2_highbd_quantize_fp_c(int use_tcq_deadzone_boost, const tran_low_t* coeff_ptr, intptr_t n_coeffs,
                               const int32_t* zbin_ptr, const int32_t* round_ptr, const int32_t* quant_ptr,
                               const int32_t* quant_shift_ptr, tran_low_t* qcoeff_ptr, tran_low_t* dqcoeff_ptr,
-                              const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan,
-                              const int16_t* iscan, int16_t log_scale);
-RTCD_EXTERN void (*av2_highbd_quantize_fp)(int use_tcq_deadzone_boost, const tran_low_t* coeff_ptr,
-                                           intptr_t n_coeffs, const int32_t* zbin_ptr, const int32_t* round_ptr,
-                                           const int32_t* quant_ptr, const int32_t* quant_shift_ptr,
-                                           tran_low_t* qcoeff_ptr, tran_low_t* dqcoeff_ptr,
-                                           const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan,
-                                           const int16_t* iscan, int16_t log_scale);
+                              const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan,
+                              int16_t log_scale);
+RTCD_EXTERN void (*av2_highbd_quantize_fp)(int use_tcq_deadzone_boost, const tran_low_t* coeff_ptr, intptr_t n_coeffs,
+                                           const int32_t* zbin_ptr, const int32_t* round_ptr, const int32_t* quant_ptr,
+                                           const int32_t* quant_shift_ptr, tran_low_t* qcoeff_ptr,
+                                           tran_low_t* dqcoeff_ptr, const int32_t* dequant_ptr, uint16_t* eob_ptr,
+                                           const int16_t* scan, const int16_t* iscan, int16_t log_scale);
 #endif
 void svt_av2_quantize_fp_32x32_c(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr, const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan);
 RTCD_EXTERN void(*svt_av2_quantize_fp_32x32)(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr, const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan);

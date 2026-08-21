@@ -470,11 +470,11 @@ static INLINE void quantize_highbd_fp(const __m256i* qp, __m256i* c, const int16
     q_hi                = _mm256_slli_epi64(q_hi, 32);
     q                   = _mm256_or_si256(q_lo, q_hi);
     const __m256i abs_s = _mm256_slli_epi32(abs_coeff, 1 + log_scale);
-    __m256i mask;
+    __m256i       mask;
     if (use_tcq_deadzone_boost == 1) {
         const __m256i abs_s9 = _mm256_add_epi32(_mm256_slli_epi32(abs_s, 3), abs_s);
         const __m256i dq10   = _mm256_add_epi32(_mm256_slli_epi32(qp[2], 3), _mm256_add_epi32(qp[2], qp[2]));
-        mask = _mm256_cmpgt_epi32(dq10, abs_s9);
+        mask                 = _mm256_cmpgt_epi32(dq10, abs_s9);
     } else {
         mask = _mm256_cmpgt_epi32(qp[2], abs_s);
     }

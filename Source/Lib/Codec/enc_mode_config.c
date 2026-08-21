@@ -5635,6 +5635,8 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     const bool               is_not_last_layer  = !ppcs->is_highest_layer;
     AV2_COMMON*              av2_cm             = ppcs->av2_cm;
 
+    av2_cm->prune_ist_stx_zero_eob = (enc_mode >= ENC_M1);
+
     //MFMV
     uint8_t mfmv_level = 0;
     if (is_islice || scs->mfmv_enabled == 0 || pcs->ppcs->frm_hdr.error_resilient_mode) {

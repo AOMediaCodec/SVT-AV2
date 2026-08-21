@@ -323,8 +323,7 @@ void svt_aom_quantize_b_sse4_1(const TranLow* coeff_ptr, intptr_t n_coeffs, cons
 // Coefficient quantization phase 1
 // param[0-2] : rounding/quan/dequan constants
 static INLINE void quantize_coeff_phase1(__m128i* coeff, const __m128i* param, const int shift, const int scale,
-                                         __m128i* qcoeff, __m128i* dquan, __m128i* sign,
-                                         int use_tcq_deadzone_boost) {
+                                         __m128i* qcoeff, __m128i* dquan, __m128i* sign, int use_tcq_deadzone_boost) {
     const __m128i zero = _mm_setzero_si128();
     const __m128i one  = _mm_set1_epi32(1);
 
@@ -479,10 +478,12 @@ void av2_highbd_quantize_fp_sse4_1(int use_tcq_deadzone_boost, const tran_low_t*
         coeff[0] = _mm_loadu_si128((__m128i const*)src);
         coeff[1] = _mm_loadu_si128((__m128i const*)(src + coeff_stride));
 
-        quantize_coeff_phase1(&coeff[0], qparam, shift, log_scale, qcoeff, dequant, &coeff_sign, use_tcq_deadzone_boost);
+        quantize_coeff_phase1(
+            &coeff[0], qparam, shift, log_scale, qcoeff, dequant, &coeff_sign, use_tcq_deadzone_boost);
         quantize_coeff_phase2(qcoeff, dequant, &coeff_sign, qparam, shift, log_scale, quanAddr, dquanAddr);
 
-        quantize_coeff_phase1(&coeff[1], qparam, shift, log_scale, qcoeff, dequant, &coeff_sign, use_tcq_deadzone_boost);
+        quantize_coeff_phase1(
+            &coeff[1], qparam, shift, log_scale, qcoeff, dequant, &coeff_sign, use_tcq_deadzone_boost);
         quantize_coeff_phase2(
             qcoeff, dequant, &coeff_sign, qparam, shift, log_scale, quanAddr + quan_stride, dquanAddr + quan_stride);
 
