@@ -166,7 +166,7 @@ void* svt_aom_rest_kernel(void* input_ptr) {
                 if (run_lr) {
                     svt_av2_lr_search(scs, pcs);
                     // Only need recon if REF pic or recon is output
-                    if (ppcs->is_ref || scs->static_config.recon_enabled) {
+                    if (ppcs->is_ref || scs->static_config.recon_enabled || scs->static_config.stat_report) {
                         svt_av2_lr_frame(scs, pcs);
                     }
                 } else {

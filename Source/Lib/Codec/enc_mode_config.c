@@ -2298,7 +2298,13 @@ void svt_aom_sig_deriv_pre_analysis_scs(SequenceControlSet* scs) {
             : svt_aom_get_enable_restoration_default(
                   scs->static_config.enc_mode, scs->static_config.enable_restoration_filtering, init_input_resolution);
     } else {
-        scs->seq_header.enable_restoration = (uint8_t)scs->static_config.enable_restoration_filtering;
+        ResolutionRange fr_res;
+        svt_aom_derive_input_resolution(&fr_res,
+                                        scs->max_initial_input_luma_width * scs->max_initial_input_luma_height);
+        const uint8_t auto_en = allintra ? svt_aom_get_enable_restoration_allintra(scs->static_config.enc_mode, DEFAULT)
+            : rtc_tune ? svt_aom_get_enable_restoration_rtc(scs->static_config.enc_mode, DEFAULT, fr_res)
+                       : svt_aom_get_enable_restoration_default(scs->static_config.enc_mode, DEFAULT, fr_res);
+        scs->seq_header.enable_restoration = (scs->static_config.enable_restoration_filtering && auto_en) ? 1 : 0;
     }
 #endif
 
