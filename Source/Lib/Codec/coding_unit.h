@@ -192,8 +192,6 @@ typedef struct BlkStruct {
     BlockModeInfo block_mi;
     MB_MODE_INFO  mbmi;
 
-    Mv predmv[2]; // unipred MV stored in idx 0
-
     uint16_t qindex;
     uint8_t segment_id;
 
@@ -214,7 +212,6 @@ typedef struct EcBlkStruct {
     uint8_t* color_index_map;
     // AV2 palette color map tokens; per-block instead of avm's per-tile stream
     TokenExtra*            palette_tok;
-    Mv           predmv[2];
     uint16_t               qindex;
     MB_MODE_INFO_EXT_FRAME mbmi_ext_frame;
 } EcBlkStruct;

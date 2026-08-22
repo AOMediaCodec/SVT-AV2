@@ -2626,8 +2626,6 @@ void svt_aom_move_blk_data(BlkStruct* src, EcBlkStruct* dst) {
 
     dst->qindex = src->qindex;
 
-    svt_memcpy(dst->predmv, src->predmv, 2 * sizeof(Mv));
-
     memcpy(&dst->mbmi_ext_frame, &src->mbmi_ext_frame, sizeof(MB_MODE_INFO_EXT_FRAME));
     memcpy(dst->mbmi_ext_frame.warp_param_stack,
            src->mbmi_ext_frame.warp_param_stack,
