@@ -132,8 +132,6 @@ void av2_write_sec_tx_type(const AV2_COMMON* const cm, const MACROBLOCKD* xd, TX
 // Loop-restoration frame-filters header (defined in entropy_coding.c; called cross-file from avm_bitstream.c).
 void write_wienerns_framefilters_hdr(AV2_COMMON* cm, int plane, struct avm_write_bit_buffer* wb);
 
-#if CONFIG_NEW_INTER_MODES
-#endif
 #ifdef __cplusplus
 }
 #endif

@@ -92,15 +92,6 @@ typedef struct BlockModeInfo {
     uint8_t skip_mode : 1;
     /*! \brief Whether intrabc is used. */
     uint8_t use_intrabc : 1;
-#if CONFIG_BVP_IMPROVEMENT
-    /*! \brief Intrabc BV prediction mode. */
-    uint8_t intrabc_mode;
-    /*! \brief Index of ref_bv. */
-    uint8_t intrabc_drl_idx;
-    /*! \brief Which ref_bv to use. */
-    int ref_bv;
-#endif
-
 } BlockModeInfo;
 
 typedef struct MbModeInfo {

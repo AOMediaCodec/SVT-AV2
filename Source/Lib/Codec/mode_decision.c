@@ -224,19 +224,6 @@ uint8_t svt_aom_is_me_data_present(uint32_t me_block_offset, uint32_t me_cand_of
     return 0;
 }
 
-#if CONFIG_NEW_INTER_MODES
-int32_t svt_aom_have_newmv_in_inter_mode(PredictionMode mode) {
-    return (mode == SV1_NEWMV || mode == SV1_NEW_NEWMV || mode == SV1_NEAR_NEWMV || mode == SV1_NEW_NEARMV);
-}
-#else
-//static uint32_t  AntiContouringIntraMode[11] = { EB_INTRA_PLANAR, EB_INTRA_DC, EB_INTRA_HORIZONTAL, EB_INTRA_VERTICAL,
-//EB_INTRA_MODE_2, EB_INTRA_MODE_6, EB_INTRA_MODE_14, EB_INTRA_MODE_18, EB_INTRA_MODE_22, EB_INTRA_MODE_30, EB_INTRA_MODE_34 };
-int32_t svt_aom_have_newmv_in_inter_mode(PredictionMode mode) {
-    return (mode == SV1_NEWMV || mode == SV1_NEW_NEWMV || mode == SV1_NEAREST_NEWMV || mode == SV1_NEW_NEARESTMV ||
-            mode == SV1_NEAR_NEWMV || mode == SV1_NEW_NEARMV);
-}
-#endif
-
 static MvReferenceFrame to_ref_frame[2][4] = {{SV1_LAST_FRAME, SV1_LAST2_FRAME, SV1_LAST3_FRAME, SV1_GOLDEN_FRAME},
                                               {SV1_BWDREF_FRAME, SV1_ALTREF2_FRAME, SV1_ALTREF_FRAME, INVALID_REF}};
 
@@ -244,7 +231,6 @@ MvReferenceFrame svt_get_ref_frame_type(uint8_t list, uint8_t ref_idx) {
     return to_ref_frame[list][ref_idx];
 };
 
-#if CONFIG_NEW_INTER_MODES
 uint8_t svt_aom_get_max_drl_index(uint8_t refmvCnt, PredictionMode mode) {
     uint8_t max_drl = 0;
 
@@ -255,33 +241,6 @@ uint8_t svt_aom_get_max_drl_index(uint8_t refmvCnt, PredictionMode mode) {
 
     return max_drl;
 }
-#else
-uint8_t svt_aom_get_max_drl_index(uint8_t refmvCnt, PredictionMode mode) {
-    uint8_t max_drl = 0;
-
-    if (mode == SV1_NEWMV || mode == SV1_NEW_NEWMV) {
-        if (refmvCnt < 2) {
-            max_drl = 1;
-        } else if (refmvCnt == 2) {
-            max_drl = 2;
-        } else {
-            max_drl = 3;
-        }
-    }
-
-    if (mode == SV1_NEARMV || mode == SV1_NEAR_NEARMV || mode == SV1_NEAR_NEWMV || mode == SV1_NEW_NEARMV) {
-        if (refmvCnt < 3) {
-            max_drl = 1;
-        } else if (refmvCnt == 3) {
-            max_drl = 2;
-        } else {
-            max_drl = 3;
-        }
-    }
-
-    return max_drl;
-}
-#endif
 
 #if CONFIG_REMOVE_DIST_WTD_COMP
 static COMPOUND_TYPE to_av1_compound_lut[] = {COMPOUND_AVERAGE, COMPOUND_DIFFWTD, COMPOUND_WEDGE};
@@ -796,12 +755,9 @@ static void av2_inject_near_candidates(PictureControlSet* pcs, ModeDecisionConte
     BlkStruct*             blk_ptr    = ctx->blk_ptr;
     uint32_t               cand_idx   = *cand_total_cnt;
     ModeDecisionCandidate* cand_array = ctx->fast_cand_array;
-    MacroBlockD*           xd         = blk_ptr->av1xd;
 
     MACROBLOCK* const  x   = ctx->av2x;
     MACROBLOCKD* const xd2 = &x->e_mbd;
-
-    Mv nearmv[2], ref_mv[2];
 
     //all of ref pairs: (1)single-ref List0  (2)single-ref List1  (3)compound Bi-Dir List0-List1  (4)compound Uni-Dir List0-List0  (5)compound Uni-Dir List1-List1
     for (uint32_t ref_it = 0; ref_it < ctx->tot_ref_frame_types; ++ref_it) {
@@ -820,25 +776,17 @@ static void av2_inject_near_candidates(PictureControlSet* pcs, ModeDecisionConte
             }
 
             //NEAR
-            const uint8_t max_drl_index     = svt_aom_get_max_drl_index(xd->ref_mv_count[frame_type], SV1_NEARMV);
-            uint8_t       cap_max_drl_index = 0;
-            if (ctx->cand_reduction_ctrls.near_count_ctrls.enabled) {
-                cap_max_drl_index = MIN(ctx->cand_reduction_ctrls.near_count_ctrls.near_count, max_drl_index);
-            }
-
             uint8_t            to_inject_ref_type2 = svt2_get_ref_frame_type(list_idx, ref_idx);
             MV_REFERENCE_FRAME av2_rf[2]           = {to_inject_ref_type2, NONE_FRAME};
 
-            cap_max_drl_index = (uint8_t)get_drl_refmv_count(
+            int cap_max_drl_index = get_drl_refmv_count(
                 ctx->pcs->ppcs->av2_cm->features.max_drl_bits, x, av2_rf, NEARMV, 0, 0, 0);
+            // TODO: Re-enable after testing
+            //if (ctx->cand_reduction_ctrls.near_count_ctrls.enabled) {
+            //    cap_max_drl_index = MIN(ctx->cand_reduction_ctrls.near_count_ctrls.near_count, cap_max_drl_index);
+            //}
 
             for (uint8_t drli = 0; drli < cap_max_drl_index; drli++) {
-#if CONFIG_NEW_INTER_MODES
-                svt_aom_get_av1_mv_pred_drl(ctx, blk_ptr, frame_type, 0, SV1_NEARMV, drli, nearmv, ref_mv);
-#else
-                svt_aom_get_av1_mv_pred_drl(ctx, blk_ptr, frame_type, 0, SV1_NEARMV, drli, nearestmv, nearmv, ref_mv);
-#endif
-
                 Mv to_inj_mv;
                 to_inj_mv.x = xd2->ref_mv_stack[to_inject_ref_type2][drli].this_mv.as_mv.col;
                 to_inj_mv.y = xd2->ref_mv_stack[to_inject_ref_type2][drli].this_mv.as_mv.row;
@@ -897,7 +845,6 @@ static void av2_inject_near_candidates(PictureControlSet* pcs, ModeDecisionConte
             }
 
             //NEAR_NEAR
-            //const uint8_t max_drl_index     = svt_aom_get_max_drl_index(xd->ref_mv_count[ref_pair], SV1_NEAR_NEARMV);
             const uint8_t max_drl_index0 = (uint8_t)get_drl_refmv_count(
                 ctx->pcs->ppcs->av2_cm->features.max_drl_bits, x, refs, NEAR_NEARMV, 0, 1, 0);
             uint8_t cap_max_drl_index0 = 0;
@@ -914,20 +861,10 @@ static void av2_inject_near_candidates(PictureControlSet* pcs, ModeDecisionConte
 
             for (uint8_t drli0 = 0; drli0 < cap_max_drl_index0; drli0++) {
                 for (uint8_t drli1 = 0; drli1 < cap_max_drl_index1; drli1++) {
-#if CONFIG_NEW_INTER_MODES
-                    svt_aom_get_av1_mv_pred_drl(ctx, blk_ptr, ref_pair, 1, SV1_NEAR_NEARMV, drli0, nearmv, ref_mv);
-#else
-                    svt_aom_get_av1_mv_pred_drl(
-                        ctx, blk_ptr, ref_pair, 1, SV1_NEAR_NEARMV, drli0, nearestmv, nearmv0, ref_mv);
-#endif
-
                     MV nearmv0 = xd2->ref_mv_stack[to_inject_ref0][drli0].this_mv.as_mv;
                     MV nearmv1 = xd2->ref_mv_stack[to_inject_ref1][drli1].this_mv.as_mv;
 
                     Mv to_inj_mv0, to_inj_mv1;
-                    //to_inj_mv0.as_int = nearmv[0].as_int;
-                    //to_inj_mv1.as_int = nearmv[1].as_int;
-
                     to_inj_mv0.x = nearmv0.col;
                     to_inj_mv0.y = nearmv0.row;
                     to_inj_mv1.x = nearmv1.col;
@@ -1078,11 +1015,6 @@ static void av2_inject_skip_mode_candidates(PictureControlSet* pcs, ModeDecision
 static void av2_inject_new_near_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t* cand_tot_cnt) {
     uint32_t               cand_idx   = *cand_tot_cnt;
     ModeDecisionCandidate* cand_array = ctx->fast_cand_array;
-#if CONFIG_NEW_INTER_MODES
-    Mv nearmv[2], ref_mv[2];
-#else
-    Mv nearestmv[2], nearmv[2], ref_mv[2];
-#endif
 
     MACROBLOCK* const  x   = ctx->av2x;
     MACROBLOCKD* const xd2 = &x->e_mbd;
@@ -1120,20 +1052,12 @@ static void av2_inject_new_near_candidates(PictureControlSet* pcs, ModeDecisionC
 
             //NEW_NEARMV
             if (1) {
-                //const uint8_t max_drl_index = svt_aom_get_max_drl_index(xd->ref_mv_count[ref_pair], SV1_NEW_NEARMV);
 
                 const uint8_t max_drl_index = (uint8_t)get_drl_refmv_count(
                     ctx->pcs->ppcs->av2_cm->features.max_drl_bits, x, refs, NEW_NEARMV, 0, 0, 0);
                 const int8_t ref_frame_type = av2_ref_frame_type(refs);
 
                 for (uint8_t drli = 0; drli < max_drl_index; drli++) {
-#if CONFIG_NEW_INTER_MODES
-                    svt_aom_get_av1_mv_pred_drl(ctx, ctx->blk_ptr, ref_pair, 1, SV1_NEW_NEARMV, drli, nearmv, ref_mv);
-#else
-                    svt_aom_get_av1_mv_pred_drl(
-                        ctx, ctx->blk_ptr, ref_pair, 1, SV1_NEW_NEARMV, drli, nearestmv, nearmv, ref_mv);
-#endif
-
                     //NEW_NEARMV
                     const MeSbResults* me_results = pcs->ppcs->pa_me_data->me_results[ctx->me_sb_addr];
                     Mv                 to_inj_mv0 = ctx->sb_me_mv[list_idx_0][ref_idx_0];
@@ -1160,7 +1084,8 @@ static void av2_inject_new_near_candidates(PictureControlSet* pcs, ModeDecisionC
                         cand->block_mi.mv[1].as_int       = to_inj_mv1.as_int;
                         cand->block_mi.ref_frame[0]       = rf[0];
                         cand->block_mi.ref_frame[1]       = rf[1];
-                        cand->pred_mv[0].as_int           = ref_mv[0].as_int;
+                        cand->pred_mv[0].x                = refmv.col;
+                        cand->pred_mv[0].y                = refmv.row;
                         determine_compound_mode(pcs, ctx, cand, MD_COMP_AVG);
 
                         if (ctx->inter_comp_ctrls.do_nearest_near_new) {
@@ -1194,18 +1119,10 @@ static void av2_inject_new_near_candidates(PictureControlSet* pcs, ModeDecisionC
             }
 
             {
-                //uint8_t max_drl_index = svt_aom_get_max_drl_index(xd->ref_mv_count[ref_pair], SV1_NEAR_NEWMV);
                 uint8_t max_drl_index = (uint8_t)get_drl_refmv_count(
                     ctx->pcs->ppcs->av2_cm->features.max_drl_bits, x, refs, NEAR_NEWMV, 0, 1, 0);
 
                 for (uint8_t drli = 0; drli < max_drl_index; drli++) {
-#if CONFIG_NEW_INTER_MODES
-                    svt_aom_get_av1_mv_pred_drl(ctx, ctx->blk_ptr, ref_pair, 1, SV1_NEAR_NEWMV, drli, nearmv, ref_mv);
-#else
-                    svt_aom_get_av1_mv_pred_drl(
-                        ctx, ctx->blk_ptr, ref_pair, 1, SV1_NEAR_NEWMV, drli, nearestmv, nearmv, ref_mv);
-#endif
-
                     MV av2_nearmv = xd2->ref_mv_stack[to_inject_ref0][drli].this_mv.as_mv;
 
                     //NEAR_NEWMV
@@ -1231,7 +1148,6 @@ static void av2_inject_new_near_candidates(PictureControlSet* pcs, ModeDecisionC
                         cand->block_mi.mv[1].as_int       = to_inj_mv1.as_int;
                         cand->block_mi.ref_frame[0]       = rf[0];
                         cand->block_mi.ref_frame[1]       = rf[1];
-                        cand->pred_mv[1].as_int           = ref_mv[1].as_int;
                         determine_compound_mode(pcs, ctx, cand, MD_COMP_AVG);
 
                         if (ctx->inter_comp_ctrls.do_nearest_near_new) {
@@ -1258,6 +1174,9 @@ static void av2_inject_new_near_candidates(PictureControlSet* pcs, ModeDecisionC
                         cand->mbmi.pb_mv_precision  = pcs->ppcs->av2_cm->features.fr_mv_precision;
                         set_precision_set(NULL, NULL, &cand->mbmi, NOT_USED_VALUE, NULL);
                         set_most_probable_mv_precision(NULL, &cand->mbmi, NOT_USED_VALUE);
+
+                        cand->pred_mv[1].x = xd2->ref_mv_stack[to_inject_ref1][mvp_idx].this_mv.as_mv.col;
+                        cand->pred_mv[1].y = xd2->ref_mv_stack[to_inject_ref1][mvp_idx].this_mv.as_mv.row;
 
                         INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
                         ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv0.as_int;
@@ -3792,7 +3711,6 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, co
 
     assert((dv_ref.x & 7) == 0);
     assert((dv_ref.y & 7) == 0);
-    ctx->ref_mv_stack[SV1_INTRA_FRAME][0].this_mv = dv_ref;
 
     const int ibc_ref_bv_cnt   = mbmi_ext.ref_mv_count[INTRA_FRAME];
     const int ibc_max_drl_bits = av2cm->features.max_bvp_drl_bits;
@@ -4470,10 +4388,6 @@ SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContex
     return SVT_ErrorNone;
 }
 
-#if !CONFIG_NEW_INTER_MODES
-uint8_t av1_drl_ctx(const CandidateMv* ref_mv_stack, int32_t ref_idx);
-#endif
-
 static INLINE double derive_ssim_threshold_factor_for_full_md(SequenceControlSet* scs) {
     return scs->input_resolution >= INPUT_SIZE_1080p_RANGE ? 1.02 : 1.03;
 }
@@ -4623,30 +4537,6 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
             memcpy(mbmi_ext_frame->warp_param_stack,
                    xd->warp_param_stack[ref_frame_type],
                    sizeof(mbmi_ext_frame->warp_param_stack));
-
-#if !CONFIG_NEW_INTER_MODES
-            // Store drl_ctx in blk to avoid storing final_ref_mv_stack for EC
-            if (blk_ptr->block_mi.mode == SV1_NEWMV || blk_ptr->block_mi.mode == SV1_NEW_NEWMV) {
-                for (uint8_t idx = 0; idx < 2; ++idx) {
-                    if (blk_ptr->av1xd->ref_mv_count[ref_frame_type] > idx + 1) {
-                        blk_ptr->drl_ctx[idx] = av1_drl_ctx(ctx->ref_mv_stack[ref_frame_type], idx);
-                    } else {
-                        blk_ptr->drl_ctx[idx] = -1;
-                    }
-                }
-            }
-
-            if (SV1_have_nearmv_in_inter_mode(blk_ptr->block_mi.mode)) {
-                // TODO(jingning): Temporary solution to compensate the SV1_NEARESTMV offset.
-                for (uint8_t idx = 1; idx < 3; ++idx) {
-                    if (blk_ptr->av1xd->ref_mv_count[ref_frame_type] > idx + 1) {
-                        blk_ptr->drl_ctx_near[idx - 1] = av1_drl_ctx(ctx->ref_mv_stack[ref_frame_type], idx);
-                    } else {
-                        blk_ptr->drl_ctx_near[idx - 1] = -1;
-                    }
-                }
-            }
-#endif
         }
     }
 

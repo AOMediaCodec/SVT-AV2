@@ -954,9 +954,6 @@ SvtErrorType svt_av2_set_default_params(SvtAv2EncConfiguration* config_ptr) {
     config_ptr->adaptive_film_grain               = true;
     config_ptr->max_tx_size                       = 64;
     config_ptr->ac_bias                           = 0.0;
-#if CONFIG_NEW_INTER_MODES
-    config_ptr->max_drl_refmvs = 0;
-#endif
     return return_error;
 }
 

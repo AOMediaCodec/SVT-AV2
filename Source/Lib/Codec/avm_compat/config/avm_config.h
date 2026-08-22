@@ -25,16 +25,6 @@
 #define CONFIG_ACCOUNTING 0
 #define CONFIG_QM_DEBUG 0
 
-/* AV2 codec tools — match what SVT2 avm_definitions.h enables */
-#define CONFIG_TIP_HOLE_FILL 1
-#define CONFIG_BRU 0
-#define CONFIG_GDF 0
-#define CONFIG_INTRA_DIP 0
-#define CONFIG_SECONDARY_TX 0
-#define CONFIG_EXTENDED_WARP_PREDICTION 0
-#define CONFIG_LCR 0
-#define CONFIG_PARAKIT 0
-
 /* Platform / capability flags — match SVT2 build system */
 #if defined ARCH_AARCH64
 #ifndef HAVE_NEON

@@ -3818,35 +3818,6 @@ static void copy_api_from_app(SequenceControlSet* scs, SvtAv2EncConfiguration* c
     scs->block_mean_calc_prec = BLOCK_MEAN_PREC_SUB;
     scs->speed_control_flag   = 0;
 
-#if CONFIG_SDP
-    scs->enable_sdp = DEFAULT;
-#endif
-#if CONFIG_IST
-#if USE_FIXED_PTX_STX
-    scs->enable_ist       = 1;
-    scs->enable_inter_ist = 1;
-#else
-    scs->enable_ist = DEFAULT;
-#endif
-#endif
-#if CONFIG_CCSO
-#if SHUT_CCSO
-    scs->enable_ccso = DEFAULT;
-#else
-    scs->enable_ccso = 1;
-#endif
-#endif
-#if CONFIG_ORIP
-    scs->enable_orip = DEFAULT;
-#endif
-#if CONFIG_OPTFLOW_REFINEMENT
-    scs->enable_opfl_refine = DEFAULT;
-#endif
-#if CONFIG_TIP
-    scs->enable_tip           = DEFAULT;
-    scs->enable_tip_hole_fill = DEFAULT;
-#endif
-
     // Padding Offsets
     scs->b64_size = 64;
 #if FORCE_ALL_INTRA

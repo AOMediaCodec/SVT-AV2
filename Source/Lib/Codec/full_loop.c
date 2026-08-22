@@ -1106,12 +1106,8 @@ uint8_t svt_aom_quantize_inv_quantize(PictureControlSet* pcs, ModeDecisionContex
     qparam.tx_size   = txsize;
     qparam.qmatrix   = q_matrix;
     qparam.iqmatrix  = iq_matrix;
-#if CONFIG_NEW_INTER_MODES
     // TODO: what about intrabc
-    bool is_inter = is_inter_mode(pred_mode);
-#else
-    bool is_inter = (pred_mode >= SV1_NEARESTMV);
-#endif
+    bool is_inter = SV1_is_inter_mode(pred_mode);
     bool perform_rdoq;
 
     // If rdoq_level is specified in the command line instruction, set perform_rdoq accordingly.
@@ -1301,8 +1297,9 @@ void svt_aom_full_loop_uv(PictureControlSet* pcs, ModeDecisionContext* ctx, Mode
     const int     tx_height_uv = SV1_tx_size_high[tx_size_uv];
     const uint32_t         chroma_org_x   = cri->mi_col_chroma_base << MI_SIZE_LOG2;
     const uint32_t         chroma_org_y   = cri->mi_row_chroma_base << MI_SIZE_LOG2;
-    const bool    is_inter = (is_inter_mode(cand_bf->cand->block_mi.mode) || cand_bf->cand->block_mi.use_intrabc) ? true
-                                                                                                                  : false;
+    const bool    is_inter = (SV1_is_inter_mode(cand_bf->cand->block_mi.mode) || cand_bf->cand->block_mi.use_intrabc)
+        ? true
+        : false;
     const int     tu_count = tx_depth ? 1 : tx_blocks_per_depth[ctx->blk_geom->bsize][tx_depth]; //NM: 128x128 exeption
     uint32_t      txb_1d_offset = 0;
 

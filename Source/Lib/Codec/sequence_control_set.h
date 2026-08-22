@@ -293,26 +293,6 @@ typedef struct SequenceControlSet {
     bool   fast_aa_aware_screen_detection_mode;
     int8_t base_y_dc_delta_q;
     int8_t base_uv_dc_delta_q;
-#if CONFIG_SDP
-    int8_t enable_sdp; // enables/disables semi-decoupled partitioning
-#endif
-#if CONFIG_IST
-    int8_t enable_ist; // enables/disables intra secondary transform
-    int8_t enable_inter_ist; // enables/disables inter secondary transform
-#endif
-#if CONFIG_CCSO
-    int8_t enable_ccso; // To turn on/off CCSO
-#endif
-#if CONFIG_ORIP
-    int8_t enable_orip; // To turn on/off sub-block based ORIP
-#endif
-#if CONFIG_OPTFLOW_REFINEMENT
-    int8_t enable_opfl_refine; // To turn on/off optical flow refinement
-#endif
-#if CONFIG_TIP
-    int8_t enable_tip; // To turn on/off TIP
-    int8_t enable_tip_hole_fill;
-#endif
     // AV2 CfL luma ds filter, auto-decided once from the first key picture and cached for all seq-header fills
     uint8_t cfl_ds_filter_index_auto;
     uint8_t cfl_ds_filter_decided;

@@ -315,20 +315,6 @@ static uint8_t get_delta_q_res(int32_t qindex, bool enable_variance_boost) {
     return res;
 }
 
-#if CONFIG_NEW_INTER_MODES
-static void assign_avm_parameters(PictureParentControlSet* pcs) {
-    FrameHeader*            frm_hdr    = &pcs->frm_hdr;
-    SvtAv2EncConfiguration* config_ptr = &pcs->scs->static_config;
-
-    if (config_ptr->max_drl_refmvs == 0) {
-        // TODO(any): Implement an auto mode that potentially adapts the parameter
-        frm_hdr->max_drl_bits = DEF_MAX_DRL_REFMVS - 1;
-    } else {
-        frm_hdr->max_drl_bits = config_ptr->max_drl_refmvs - 1;
-    }
-}
-#endif
-
 // Port of avm's av2_set_downsample_filter_options (av2/encoder/encoder.c) and its LOCAL
 // helpers, kept under their avm names: per-filter source-domain CfL SAD sweep, argmin wins.
 // SELECT_CFL_DS_FILTER: 0/1/2 = forced filter, 3 = auto (avm's default).
@@ -601,8 +587,11 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     p->enable_global_motion = !p->single_picture_header_flag && gm_level;
     p->reduced_tx_part_set  = true;
 #if USE_FIXED_PTX_STX
-    p->enable_ist       = scs->seq_header.enable_ist;
-    p->enable_inter_ist = scs->seq_header.enable_inter_ist;
+    p->enable_ist       = 1;
+    p->enable_inter_ist = 1;
+#else
+    p->enable_ist       = 0;
+    p->enable_inter_ist = 0;
 #endif
     p->enable_inter_ddt = !p->single_picture_header_flag;
 
@@ -628,10 +617,13 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
         : scs->static_config.rtc                ? svt_aom_get_cwp_level_rtc(scs->static_config.enc_mode)
                                                 : svt_aom_get_cwp_level_default(scs->static_config.enc_mode);
     p->enable_cwp               = seq_cwp_level ? 1 : 0;
-#if CONFIG_CCSO
-    p->enable_ccso               = scs->seq_header.enable_ccso;
-    p->ccso_unit_matches_sb_size = 0; // Set to use default unit size
+    // TODO: Set enable_ccso from get_ccso_level function
+#if SHUT_CCSO
+    p->enable_ccso = 0;
+#else
+    p->enable_ccso = 1;
 #endif
+    p->ccso_unit_matches_sb_size = 0; // Set to use default unit size
     const uint8_t seq_mrls_level = svt_aom_get_mrls_level_default(scs->static_config.enc_mode);
     p->enable_mrls               = seq_mrls_level ? 1 : 0;
     int            part_level    = scs->allintra ? get_partition_level_allintra(scs->static_config.enc_mode)
@@ -874,9 +866,6 @@ static SvtErrorType reset_pcs_av1(PictureParentControlSet* pcs) {
 
     pcs->tpl_src_data_ready  = 0;
     pcs->tf_motion_direction = -1;
-#if CONFIG_NEW_INTER_MODES
-    assign_avm_parameters(pcs);
-#endif
 
     // Assign the film-grain random-seed
     assign_film_grain_random_seed(pcs);
