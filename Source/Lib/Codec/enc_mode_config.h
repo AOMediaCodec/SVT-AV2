@@ -21,7 +21,6 @@ void    svt_aom_set_mrls_controls(ModeDecisionContext* ctx, uint8_t mrls_level);
 uint8_t svt_aom_get_mrls_level_default(EncMode enc_mode);
 uint8_t svt_aom_get_mrls_level_rtc(EncMode enc_mode);
 uint8_t svt_aom_get_mrls_level_allintra(EncMode enc_mode);
-void    svt_aom_set_jmvd_controls(ModeDecisionContext* ctx, uint8_t jmvd_level);
 uint8_t svt_aom_get_jmvd_level_default(EncMode enc_mode);
 uint8_t svt_aom_get_jmvd_level_rtc(EncMode enc_mode);
 uint8_t svt_aom_get_jmvd_level_allintra(EncMode enc_mode);

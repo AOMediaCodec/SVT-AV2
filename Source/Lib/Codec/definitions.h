@@ -44,9 +44,7 @@ extern "C" {
 void svt_aom_assert_err(uint32_t condition, char* err_msg);
 
 #define TPL_DEP_COST_SCALE_LOG2 4
-#define MAX_TX_WEIGHT 500
 #define MAX_TPL_LA_SW MAX_TPL_GROUP_SIZE // Max TPL look ahead sliding window size
-#define UPDATED_LINKS 100 //max number of pictures a dep-Cnt-cleanUp triggering picture can process
 #define MAX_TILE_CNTS 128 // Annex A.3
 
 #define ALT_REF_QP_THRESH 20
@@ -218,13 +216,6 @@ typedef enum GM_LEVEL {
     GM_ADAPT_1 = 4,
 } GM_LEVEL;
 
-typedef enum SqWeightOffsets {
-    CONSERVATIVE_OFFSET_0 = 5,
-    CONSERVATIVE_OFFSET_1 = 10,
-    AGGRESSIVE_OFFSET_0   = -5,
-    AGGRESSIVE_OFFSET_1   = -10
-} SqWeightOffsets;
-
 #define COEFF_LVL_INTRA_TH_0 25
 #define COEFF_LVL_INTRA_TH_1 50
 #define COEFF_LVL_INTRA_TH_2 150
@@ -255,11 +246,6 @@ typedef struct MvLimits {
     int row_min;
     int row_max;
 } MvLimits;
-
-typedef struct {
-    uint8_t by;
-    uint8_t bx;
-} CdefList;
 
 /*!\brief force enum to be unsigned 1 byte*/
 #define UENUM1BYTE(enumvar) \
@@ -512,10 +498,6 @@ typedef struct IntraSize {
     uint8_t left;
 } IntraSize;
 
-#define MI_SIZE_W_8X8 2
-#define MI_SIZE_W_16X16 4
-#define MI_SIZE_W_64X64 16
-
 //*********************************************************************************************************************//
 // enums.h
 
@@ -571,17 +553,6 @@ static const uint32_t MD_STAGE_NICS_SCAL_NUM[NICS_SCALING_LEVELS][MD_STAGE_TOTAL
     {0, 2, 0, 0}, // LEVEL 14
     {0, 0, 0, 0} // LEVEL 15
 };
-
-//typedef enum {
-//    EIGHTTAP_REGULAR,
-//    EIGHTTAP_SMOOTH,
-//    MULTITAP_SHARP,
-//    BILINEAR,
-//    INTERP_FILTERS_ALL,
-//    SWITCHABLE_FILTERS = BILINEAR,
-//    SWITCHABLE         = SWITCHABLE_FILTERS + 1, /* the last switchable one */
-//    EXTRA_FILTERS      = INTERP_FILTERS_ALL - SWITCHABLE_FILTERS,
-//} InterpFilter;
 
 enum {
     SPEL_ME, //ME
@@ -754,8 +725,6 @@ typedef struct {
     DIFFWTD_MASK_TYPE mask_type;
 } InterInterCompoundData;
 
-#define DEF_MAX_DRL_REFMVS 4 // TODO: Remove and use cm->features.max_drl_bits instead
-
 #define DEFAULT_DELTA_Q_RES 1
 
 #define SV1_REF_CAT_LEVEL 640
@@ -842,15 +811,6 @@ typedef enum ATTRIBUTE_PACKED {
 #define FRAME_ID_LENGTH 15
 #define DELTA_FRAME_ID_LENGTH 14
 
-#define DELTA_DCQUANT_BITS 5
-#define DELTA_DCQUANT_MAX (1 << (DELTA_DCQUANT_BITS - 2))
-#define DELTA_DCQUANT_MIN (DELTA_DCQUANT_MAX - (1 << DELTA_DCQUANT_BITS) + 1)
-
-#define MAX_NUM_TEMPORAL_LAYERS 8
-#define MAX_NUM_SPATIAL_LAYERS 4
-
-//#define MAX_NUM_OPERATING_POINTS (MAX_NUM_TEMPORAL_LAYERS * MAX_NUM_SPATIAL_LAYERS)
-
 /* clang-format off */
 static INLINE int32_t SV1_is_valid_seq_level_idx(uint8_t seq_level_idx) {
     return seq_level_idx == 31 ||
@@ -914,11 +874,6 @@ typedef enum AomCodecErr {
 
 /* clang-format on */
 
-typedef struct SgrParamsType {
-    int32_t r[2]; // radii
-    int32_t s[2]; // sgr parameters for r[0] and r[1], based on GenSgrprojVtable()
-} SgrParamsType;
-
 //**********************************************************************************************************************//
 // blockd.h
 
@@ -940,42 +895,11 @@ static INLINE int SV1_is_inter_singleref_mode(PredictionMode mode) {
 }
 
 //**********************************************************************************************************************//
-// encoder.h
-typedef enum FrameContextIndex {
-    // regular inter frame
-    REGULAR_FRAME = 0,
-    // alternate reference frame
-    ARF_FRAME = 1,
-    // overlay frame
-    OVERLAY_FRAME = 2,
-    // golden frame
-    GLD_FRAME = 3,
-    // backward reference frame
-    BRF_FRAME = 4,
-    // extra alternate reference frame
-    EXT_ARF_FRAME = 5,
-    FRAME_CONTEXT_INDEXES
-} FrameContextIndex;
-
-//**********************************************************************************************************************//
 // common.h
 #define av1_zero(dest) memset(&(dest), 0, sizeof(dest))
-//**********************************************************************************************************************//
-// alloccommon.h
-#define INVALID_IDX -1 // Invalid buffer index.
 
 //**********************************************************************************************************************//
 // quant_common.h
-//#define MINQ 0
-//#define QINDEX_BITS 9
-//#define QINDEX_BITS_UNEXT 8
-//#define MAXQ_8_BITS 255
-//#define MAXQ_OFFSET 24
-//#define MAXQ (255 + 4 * MAXQ_OFFSET)
-//#define MAXQ_10_BITS (255 + 2 * MAXQ_OFFSET)
-//#define QINDEX_RANGE (MAXQ - MINQ + 1)
-//#define QINDEX_RANGE_8_BITS (MAXQ_8_BITS - MINQ + 1)
-//#define QINDEX_RANGE_10_BITS (MAXQ_10_BITS - MINQ + 1)
 #define MIN_QINDEX_VALUE MINQ
 #define MAX_QINDEX_VALUE MAXQ
 
@@ -1029,11 +953,6 @@ typedef struct ScaleFactors {
 } ScaleFactors;
 
 /* clang-format off */
-/***********************************    AV1_OBU     ********************************/
-
-//**********************************************************************************************************************//
-//**********************************************************************************************************************//
-
 // ***************************** Definitions *****************************
 
 #define SC_FRAMES_TO_IGNORE         1000 // The speed control algorith starts after SC_FRAMES_TO_IGNORE number frames.
@@ -1103,8 +1022,7 @@ The pointer is word aligned and the buffer is byte aligned.
 /** The MD_BIT_DEPTH_MODE type is used to describe the bitdepth of MD path.
 */
 
-typedef enum MD_BIT_DEPTH_MODE
-{
+typedef enum MD_BIT_DEPTH_MODE {
     SVT_8_BIT_MD     = 0,    // 8bit mode decision
     SVT_10_BIT_MD    = 1,    // 10bit mode decision
     SVT_DUAL_BIT_MD  = 2     // Auto: 8bit & 10bit mode decision
@@ -1116,7 +1034,6 @@ typedef enum Tune {
     TUNE_SSIM = 2, // SSIM-optimized
     TUNE_IQ   = 3, // Image Quality
     TUNE_MS_SSIM = 4 // MS_SSIM and SSIMULACRA2 optimized
-
 } Tune;
 
 /*
@@ -1164,22 +1081,20 @@ object_init_data_ptr is a Ptr to a data structure used to initialize the object.
 typedef SvtErrorType(*Creator)(
     Ptr *object_dbl_ptr,
     Ptr object_init_data_ptr);
-typedef enum DistCalcType
-{
+
+typedef enum DistCalcType {
     DIST_CALC_RESIDUAL = 0,    // SSE(Coefficients - ReconCoefficients)
     DIST_CALC_PREDICTION = 1,    // SSE(Coefficients) *Note - useful in modes that don't send residual coeff bits
     DIST_CALC_TOTAL = 2
 } DistCalcType;
 
-typedef enum DistType
-{
+typedef enum DistType {
     DIST_SSD = 0,
     DIST_SSIM = 1,
     DIST_TOTAL = 2
 } DistType;
 
-typedef enum PtrType
-{
+typedef enum PtrType {
     SVT_N_PTR        = 0,     // malloc'd pointer
     SVT_C_PTR        = 1,     // calloc'd pointer
     SVT_A_PTR        = 2,     // malloc'd pointer aligned
@@ -1189,8 +1104,7 @@ typedef enum PtrType
     SVT_PTR_TYPE_TOTAL,
 } PtrType;
 
-typedef struct MemoryMapEntry
-{
+typedef struct MemoryMapEntry {
     Ptr                    ptr;            // points to a memory pointer
     PtrType                ptr_type;       // pointer type
     Ptr                    prev_entry;     // pointer to the prev entry
@@ -1234,8 +1148,7 @@ memset(dst, val, count)
 /**************************************
 * Callback Functions
 **************************************/
-typedef struct Callback
-{
+typedef struct Callback {
 Ptr app_private_data;
 Ptr handle;
 void(*error_handler)(
@@ -1247,7 +1160,6 @@ void(*error_handler)(
 #define BLOCK_SIZE_64                               64u
 #define LOG_MIN_BLOCK_SIZE                          3
 #define MIN_BLOCK_SIZE                              (1 << LOG_MIN_BLOCK_SIZE)
-
 
 // reference scaling definitions
 #define MIN_RESIZE_DENOM                            8
@@ -1381,8 +1293,7 @@ typedef struct StatStruct {
 extern const uint8_t me_idx_85_8x8_to_16x16_conversion[64];
 extern const uint8_t me_idx_16x16_to_parent_32x32_conversion[16];
 
-typedef enum IntrabcMotionDirection
-{
+typedef enum IntrabcMotionDirection {
     IBC_MOTION_ABOVE,
     IBC_MOTION_LEFT,
     IBC_MOTION_DIRECTIONS

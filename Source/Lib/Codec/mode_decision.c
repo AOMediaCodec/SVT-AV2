@@ -61,8 +61,8 @@ void               av2_set_y_mode_and_delta_angle(const int mode_idx, MB_MODE_IN
 int                get_uv_mode_idx_from_intra_list(const uint8_t* uv_intra_mode_list, UV_PREDICTION_MODE uv_mode);
 MV_REFERENCE_FRAME svt2_get_ref_frame_type(uint8_t list, uint8_t ref_idx);
 
-static int get_drl_refmv_count(int max_drl_bits, const MACROBLOCK* const x, const MV_REFERENCE_FRAME* ref_frame,
-                               PREDICTION_MODE mode, int ref_idx, int has_second_drl, int use_amvd) {
+int get_drl_refmv_count(int max_drl_bits, const MACROBLOCK* const x, const MV_REFERENCE_FRAME* ref_frame,
+                        PREDICTION_MODE mode, int ref_idx, int has_second_drl, int use_amvd, int skip_mode) {
     //MB_MODE_INFO_EXT *const mbmi_ext = x->mbmi_ext;
     //CHKN: there is too much memory reduandcy in mbmi_ext , xd, and  mbmi_ext_frame,
     //      for now there is no need to port mbmi_ext to svt
@@ -87,7 +87,7 @@ static int get_drl_refmv_count(int max_drl_bits, const MACROBLOCK* const x, cons
         ref_mv_count = AVMMIN(ref_mv_count, 4);
     }
 
-    if (x->e_mbd.mi[0]->skip_mode) {
+    if (/*x->e_mbd.mi[0]->*/ skip_mode) {
         ref_mv_count = x->e_mbd.skip_mvp_candidate_list.ref_mv_count;
     }
 
@@ -231,17 +231,6 @@ MvReferenceFrame svt_get_ref_frame_type(uint8_t list, uint8_t ref_idx) {
     return to_ref_frame[list][ref_idx];
 };
 
-uint8_t svt_aom_get_max_drl_index(uint8_t refmvCnt, PredictionMode mode) {
-    uint8_t max_drl = 0;
-
-    if (mode == SV1_NEWMV || mode == SV1_NEW_NEWMV || mode == SV1_NEARMV || mode == SV1_NEAR_NEARMV ||
-        mode == SV1_NEAR_NEWMV || mode == SV1_NEW_NEARMV) {
-        max_drl = AOMMIN(refmvCnt, DEF_MAX_DRL_REFMVS);
-    }
-
-    return max_drl;
-}
-
 #if CONFIG_REMOVE_DIST_WTD_COMP
 static COMPOUND_TYPE to_av1_compound_lut[] = {COMPOUND_AVERAGE, COMPOUND_DIFFWTD, COMPOUND_WEDGE};
 #else
@@ -297,8 +286,14 @@ int av2_choose_best_mvref(ModeDecisionContext* ctx, MB_MODE_INFO* mbmi, int idx)
     MV_REFERENCE_FRAME ref[2]       = {mbmi->ref_frame[0], mbmi->ref_frame[1]};
     uint32_t           best_mv_cost = 0xFFFFFFFF;
 
-    int32_t max_drl = get_drl_refmv_count(
-        ctx->pcs->ppcs->av2_cm->features.max_drl_bits, x, ref, mbmi->mode, idx, has_second_drl(mbmi), 0);
+    int32_t max_drl = get_drl_refmv_count(ctx->pcs->ppcs->av2_cm->features.max_drl_bits,
+                                          x,
+                                          ref,
+                                          mbmi->mode,
+                                          idx,
+                                          has_second_drl(mbmi),
+                                          mbmi->use_amvd,
+                                          mbmi->skip_mode);
 
     for (uint8_t drli = 0; drli < max_drl; drli++) {
         int_mv         mvref      = xd2->ref_mv_stack[ref[idx]][drli].this_mv;
@@ -778,11 +773,10 @@ static void av2_inject_near_candidates(PictureControlSet* pcs, ModeDecisionConte
             MV_REFERENCE_FRAME av2_rf[2]           = {to_inject_ref_type2, NONE_FRAME};
 
             int cap_max_drl_index = get_drl_refmv_count(
-                ctx->pcs->ppcs->av2_cm->features.max_drl_bits, x, av2_rf, NEARMV, 0, 0, 0);
-            // TODO: Re-enable after testing
-            //if (ctx->cand_reduction_ctrls.near_count_ctrls.enabled) {
-            //    cap_max_drl_index = MIN(ctx->cand_reduction_ctrls.near_count_ctrls.near_count, cap_max_drl_index);
-            //}
+                ctx->pcs->ppcs->av2_cm->features.max_drl_bits, x, av2_rf, NEARMV, 0, 0, 0, 0);
+            if (ctx->cand_reduction_ctrls.near_count_ctrls.enabled) {
+                cap_max_drl_index = MIN(ctx->cand_reduction_ctrls.near_count_ctrls.near_count, cap_max_drl_index);
+            }
 
             for (uint8_t drli = 0; drli < cap_max_drl_index; drli++) {
                 Mv to_inj_mv;
@@ -842,14 +836,14 @@ static void av2_inject_near_candidates(PictureControlSet* pcs, ModeDecisionConte
 
             //NEAR_NEAR
             const uint8_t max_drl_index0 = (uint8_t)get_drl_refmv_count(
-                ctx->pcs->ppcs->av2_cm->features.max_drl_bits, x, refs, NEAR_NEARMV, 0, 1, 0);
+                ctx->pcs->ppcs->av2_cm->features.max_drl_bits, x, refs, NEAR_NEARMV, 0, 1, 0, 0);
             uint8_t cap_max_drl_index0 = 0;
             if (ctx->cand_reduction_ctrls.near_count_ctrls.enabled) {
                 cap_max_drl_index0 = MIN(ctx->cand_reduction_ctrls.near_count_ctrls.near_near_count, max_drl_index0);
             }
 
             const uint8_t max_drl_index1 = (uint8_t)get_drl_refmv_count(
-                ctx->pcs->ppcs->av2_cm->features.max_drl_bits, x, refs, NEAR_NEARMV, 1, 1, 0);
+                ctx->pcs->ppcs->av2_cm->features.max_drl_bits, x, refs, NEAR_NEARMV, 1, 1, 0, 0);
             uint8_t cap_max_drl_index1 = 0;
             if (ctx->cand_reduction_ctrls.near_count_ctrls.enabled) {
                 cap_max_drl_index1 = MIN(ctx->cand_reduction_ctrls.near_count_ctrls.near_near_count, max_drl_index1);
@@ -945,7 +939,7 @@ static void av2_inject_skip_mode_candidates(PictureControlSet* pcs, ModeDecision
                      0,
                      NULL);
 
-    int ref_set = get_drl_refmv_count(cm->features.max_drl_bits, x, ref_frames, NEAR_NEARMV, 0, 0, 0);
+    int ref_set = get_drl_refmv_count(cm->features.max_drl_bits, x, ref_frames, NEAR_NEARMV, 0, 0, 0, 1);
 
     for (int ref_mv_idx = 0; ref_mv_idx < ref_set; ref_mv_idx++) {
         MV nearmv0 = xd->skip_mvp_candidate_list.ref_mv_stack[ref_mv_idx].this_mv.as_mv;
@@ -1045,10 +1039,9 @@ static void av2_inject_new_near_candidates(PictureControlSet* pcs, ModeDecisionC
             const MvReferenceFrame refs[2]        = {to_inject_ref0, to_inject_ref1};
 
             //NEW_NEARMV
-            if (1) {
-
+            {
                 const uint8_t max_drl_index = (uint8_t)get_drl_refmv_count(
-                    ctx->pcs->ppcs->av2_cm->features.max_drl_bits, x, refs, NEW_NEARMV, 0, 0, 0);
+                    ctx->pcs->ppcs->av2_cm->features.max_drl_bits, x, refs, NEW_NEARMV, 0, 0, 0, 0);
                 const int8_t ref_frame_type = av2_ref_frame_type(refs);
 
                 for (uint8_t drli = 0; drli < max_drl_index; drli++) {
@@ -1111,7 +1104,7 @@ static void av2_inject_new_near_candidates(PictureControlSet* pcs, ModeDecisionC
 
             {
                 uint8_t max_drl_index = (uint8_t)get_drl_refmv_count(
-                    ctx->pcs->ppcs->av2_cm->features.max_drl_bits, x, refs, NEAR_NEWMV, 0, 1, 0);
+                    ctx->pcs->ppcs->av2_cm->features.max_drl_bits, x, refs, NEAR_NEWMV, 0, 1, 0, 0);
 
                 for (uint8_t drli = 0; drli < max_drl_index; drli++) {
                     MV av2_nearmv = xd2->ref_mv_stack[to_inject_ref0][drli].this_mv.as_mv;
@@ -1259,7 +1252,8 @@ static int svt2_choose_best_warp_mvref(PictureControlSet* pcs, ModeDecisionConte
     MACROBLOCKD* const xd     = &x->e_mbd;
     MV_REFERENCE_FRAME ref[2] = {mbmi->ref_frame[0], mbmi->ref_frame[1]};
 
-    const int max_drl = get_drl_refmv_count(cm->features.max_drl_bits, x, ref, mbmi->mode, 0, has_second_drl(mbmi), 0);
+    const int max_drl = get_drl_refmv_count(
+        cm->features.max_drl_bits, x, ref, mbmi->mode, 0, has_second_drl(mbmi), mbmi->use_amvd, mbmi->skip_mode);
 
     const ModeCosts* mode_costs      = &ctx->md_rate_est_ctx->mode_costs;
     const MvCosts*   mv_costs        = &ctx->md_rate_est_ctx->mv_costs;
@@ -1698,7 +1692,7 @@ static void av2_inject_jmvd_candidates(PictureControlSet* pcs, ModeDecisionConte
         }
 
         const uint8_t max_drl_index = (uint8_t)get_drl_refmv_count(
-            cm->features.max_drl_bits, x, refs, JOINT_NEWMV, 0, 0, 0);
+            cm->features.max_drl_bits, x, refs, JOINT_NEWMV, 0, 0, 0, 0);
         const uint8_t cap_max_drl_index = MIN(ctx->jmvd_ctrls.max_drl, max_drl_index);
 
         for (uint8_t drli = 0; drli < cap_max_drl_index; drli++) {
@@ -1825,7 +1819,7 @@ static void av2_inject_amvd_candidates(PictureControlSet* pcs, ModeDecisionConte
             if (ctx->amvd_ctrls.inj_new) {
                 const MV_REFERENCE_FRAME refs[2]       = {to_inject_ref_type2, NONE_FRAME};
                 const int                max_drl_index = get_drl_refmv_count(
-                    pcs->ppcs->av2_cm->features.max_drl_bits, ctx->av2x, refs, NEWMV, 0, 0, 1);
+                    pcs->ppcs->av2_cm->features.max_drl_bits, ctx->av2x, refs, NEWMV, 0, 0, 1, 0);
                 for (int drl = 0; drl < max_drl_index; drl++) {
                     ModeDecisionCandidate* cand       = &cand_array[cand_idx];
                     cand->block_mi.use_intrabc        = 0;
@@ -1939,10 +1933,10 @@ static void av2_inject_amvd_candidates(PictureControlSet* pcs, ModeDecisionConte
                         continue;
                     }
                     const uint8_t max_drl_index = (uint8_t)get_drl_refmv_count(
-                        cm->features.max_drl_bits, x, refs, mode, 0, new_ref_idx, 1);
+                        cm->features.max_drl_bits, x, refs, mode, 0, new_ref_idx, 1, 0);
                     // NEAR_NEWMV has a second drl
                     const uint8_t max_drl_index_2nd = new_ref_idx
-                        ? (uint8_t)get_drl_refmv_count(cm->features.max_drl_bits, x, refs, mode, 1, new_ref_idx, 1)
+                        ? (uint8_t)get_drl_refmv_count(cm->features.max_drl_bits, x, refs, mode, 1, new_ref_idx, 1, 0)
                         : 1;
 
                     for (uint8_t drli = 0; drli < max_drl_index; drli++) {

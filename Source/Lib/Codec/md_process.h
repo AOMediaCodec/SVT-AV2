@@ -27,12 +27,7 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-/**************************************
- * Defines
- **************************************/
-#define MODE_DECISION_CANDIDATE_MAX_COUNT_Y 1855
-#define MODE_DECISION_CANDIDATE_MAX_COUNT (MODE_DECISION_CANDIDATE_MAX_COUNT_Y + 84)
-#define MAX_MVP_CANIDATES 4
+
 // CfL mini frame-recon windows: interior origin at (MARGIN, MARGIN), neighbor strips above/left.
 // Luma margin = deepest read (4: MHCCP reads 4 luma lines; CfL ds filters read 3); the luma
 // interior is memcpy-staged and C-read only. Chroma reads need 2 (MHCCP), but the margin is
@@ -889,7 +884,7 @@ typedef struct ModeDecisionContext {
     PictureBufferDesc* temp_residual;
     PictureBufferDesc* temp_recon_ptr;
     // Array for all nearest/near MVs for a block for single ref case
-    Mv mvp_array[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH][MAX_MVP_CANIDATES];
+    Mv mvp_array[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH][MAX_REF_MV_STACK_SIZE];
     // Count of all nearest/near MVs for a block for single ref case
     int8_t   mvp_count[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
     uint16_t best_fp_mvp_idx[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
