@@ -1851,6 +1851,7 @@ static void read_refine_me_mvs(PictureControlSet* pcs, ModeDecisionContext* ctx)
                     MB_MODE_INFO mbmi;
                     mbmi.mode            = NEWMV;
                     mbmi.skip_mode       = 0;
+                    mbmi.use_amvd        = 0;
                     mbmi.mv[0].as_mv.col = me_mv.x;
                     mbmi.mv[0].as_mv.row = me_mv.y;
                     mbmi.ref_frame[0]    = svt2_get_ref_frame_type(list, ref);
@@ -2093,7 +2094,6 @@ static void build_single_ref_mvp_array(PictureControlSet* pcs, ModeDecisionConte
 
             const MV_REFERENCE_FRAME frame_type = svt2_get_ref_frame_type(list, ref);
             const MACROBLOCKD* const xd         = &ctx->av2x->e_mbd;
-            const uint8_t            refmv_cnt  = xd->ref_mv_count[frame_type];
 
             ReferenceObject*   ref_obj = pcs->ref_pic_ptr_array[list][ref]->object_ptr;
             PictureBufferDesc* ref_pic = svt_aom_get_ref_pic_buffer(pcs, rf[0]);
@@ -2109,7 +2109,9 @@ static void build_single_ref_mvp_array(PictureControlSet* pcs, ModeDecisionConte
             int8_t mvp_count = 0;
 
             //NEAR
-            const uint8_t max_drl_index = svt_aom_get_max_drl_index(refmv_cnt, SV1_NEARMV);
+            MV_REFERENCE_FRAME av2_rf[2]     = {frame_type, NONE_FRAME};
+            int                max_drl_index = get_drl_refmv_count(
+                pcs->ppcs->av2_cm->features.max_drl_bits, ctx->av2x, av2_rf, NEARMV, 0, 0, 0, 0);
 
             for (int drli = 0; drli < max_drl_index; drli++) {
                 Mv nearmv;
@@ -2295,6 +2297,7 @@ static void pme_search(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
                 MB_MODE_INFO mbmi;
                 mbmi.mode            = NEWMV;
                 mbmi.skip_mode       = 0;
+                mbmi.use_amvd        = 0;
                 mbmi.mv[0].as_mv.col = best_mvp.x;
                 mbmi.mv[0].as_mv.row = best_mvp.y;
                 mbmi.ref_frame[0]    = svt2_get_ref_frame_type(list_idx, ref_idx);

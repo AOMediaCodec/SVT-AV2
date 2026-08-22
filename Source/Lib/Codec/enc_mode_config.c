@@ -3257,6 +3257,7 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
     CandReductionCtrls* cand_reduction_ctrls = &ctx->cand_reduction_ctrls;
     const bool          is_not_last_layer    = !pcs->ppcs->is_highest_layer;
     const uint32_t      normalized_qindex = normalize_qindex_to_8bit(qindex, pcs->scs->static_config.encoder_bit_depth);
+    const int           max_drl           = pcs->ppcs->av2_cm->features.max_drl_bits + 1;
     switch (cand_reduction_level) {
     case 0:
         // redundant_cand_level
@@ -3267,8 +3268,8 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
 
         // near_count_ctrls
         cand_reduction_ctrls->near_count_ctrls.enabled = 1;
-        cand_reduction_ctrls->near_count_ctrls.near_count      = DEF_MAX_DRL_REFMVS;
-        cand_reduction_ctrls->near_count_ctrls.near_near_count = DEF_MAX_DRL_REFMVS;
+        cand_reduction_ctrls->near_count_ctrls.near_count      = max_drl;
+        cand_reduction_ctrls->near_count_ctrls.near_near_count = max_drl;
 
         // cand_elimination_ctrls
         cand_reduction_ctrls->cand_elimination_ctrls.enabled = 0;
@@ -3287,8 +3288,8 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
 
         // near_count_ctrls
         cand_reduction_ctrls->near_count_ctrls.enabled = 1;
-        cand_reduction_ctrls->near_count_ctrls.near_count      = DEF_MAX_DRL_REFMVS;
-        cand_reduction_ctrls->near_count_ctrls.near_near_count = DEF_MAX_DRL_REFMVS;
+        cand_reduction_ctrls->near_count_ctrls.near_count      = max_drl;
+        cand_reduction_ctrls->near_count_ctrls.near_near_count = max_drl;
 
         // cand_elimination_ctrls
         cand_reduction_ctrls->cand_elimination_ctrls.enabled = 0;
@@ -3306,8 +3307,8 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
 
         // near_count_ctrls
         cand_reduction_ctrls->near_count_ctrls.enabled = 1;
-        cand_reduction_ctrls->near_count_ctrls.near_count      = DEF_MAX_DRL_REFMVS;
-        cand_reduction_ctrls->near_count_ctrls.near_near_count = DEF_MAX_DRL_REFMVS;
+        cand_reduction_ctrls->near_count_ctrls.near_count      = max_drl;
+        cand_reduction_ctrls->near_count_ctrls.near_near_count = max_drl;
 
         // cand_elimination_ctrls
         cand_reduction_ctrls->cand_elimination_ctrls.enabled    = 1;
@@ -3327,8 +3328,8 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
 
         // near_count_ctrls
         cand_reduction_ctrls->near_count_ctrls.enabled = 1;
-        cand_reduction_ctrls->near_count_ctrls.near_count      = 1;
-        cand_reduction_ctrls->near_count_ctrls.near_near_count = DEF_MAX_DRL_REFMVS;
+        cand_reduction_ctrls->near_count_ctrls.near_count      = MIN(1, max_drl);
+        cand_reduction_ctrls->near_count_ctrls.near_near_count = max_drl;
 
         // cand_elimination_ctrls
         cand_reduction_ctrls->cand_elimination_ctrls.enabled    = 1;
@@ -3349,8 +3350,8 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
 
         // near_count_ctrls
         cand_reduction_ctrls->near_count_ctrls.enabled = 1;
-        cand_reduction_ctrls->near_count_ctrls.near_count      = 1;
-        cand_reduction_ctrls->near_count_ctrls.near_near_count = 1;
+        cand_reduction_ctrls->near_count_ctrls.near_count      = MIN(1, max_drl);
+        cand_reduction_ctrls->near_count_ctrls.near_near_count = MIN(1, max_drl);
 
         // cand_elimination_ctrls
         cand_reduction_ctrls->cand_elimination_ctrls.enabled    = 1;
@@ -3371,8 +3372,8 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
 
         // near_count_ctrls
         cand_reduction_ctrls->near_count_ctrls.enabled = 1;
-        cand_reduction_ctrls->near_count_ctrls.near_count      = 1;
-        cand_reduction_ctrls->near_count_ctrls.near_near_count = 1;
+        cand_reduction_ctrls->near_count_ctrls.near_count      = MIN(1, max_drl);
+        cand_reduction_ctrls->near_count_ctrls.near_near_count = MIN(1, max_drl);
 
         // cand_elimination_ctrls
         cand_reduction_ctrls->cand_elimination_ctrls.enabled    = 1;
@@ -3398,7 +3399,7 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
         // near_count_ctrls
         cand_reduction_ctrls->near_count_ctrls.enabled = 1;
         cand_reduction_ctrls->near_count_ctrls.near_count      = 0;
-        cand_reduction_ctrls->near_count_ctrls.near_near_count = 1;
+        cand_reduction_ctrls->near_count_ctrls.near_near_count = MIN(1, max_drl);
 
         // cand_elimination_ctrls
         cand_reduction_ctrls->cand_elimination_ctrls.enabled    = 1;
@@ -3620,8 +3621,9 @@ uint8_t svt_aom_get_jmvd_level_allintra(EncMode enc_mode) {
     return jmvd_level;
 }
 
-void svt_aom_set_jmvd_controls(ModeDecisionContext* ctx, uint8_t jmvd_level) {
+static void set_jmvd_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, uint8_t jmvd_level) {
     JmvdCtrls* jmvd_ctrls = &ctx->jmvd_ctrls;
+    const int  max_drl    = pcs->ppcs->av2_cm->features.max_drl_bits + 1;
 
     switch (jmvd_level) {
     case 0:
@@ -3630,7 +3632,7 @@ void svt_aom_set_jmvd_controls(ModeDecisionContext* ctx, uint8_t jmvd_level) {
         break;
     case 1:
         jmvd_ctrls->enabled = 1;
-        jmvd_ctrls->max_drl = DEF_MAX_DRL_REFMVS;
+        jmvd_ctrls->max_drl = max_drl;
         break;
     case 2:
         jmvd_ctrls->enabled = 1;
@@ -5308,7 +5310,7 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
     svt_aom_set_wm_controls(ctx, pcs->wm_level);
     svt_aom_set_cwp_controls(ctx, pcs->cwp_level);
     svt_aom_set_mrls_controls(ctx, pcs->mrls_level);
-    svt_aom_set_jmvd_controls(ctx, pcs->jmvd_level);
+    set_jmvd_controls(pcs, ctx, pcs->jmvd_level);
     set_amvd_controls(ctx, pcs->amvd_level);
 
     ctx->unipred3x3_injection = pcs->unipred3x3_injection;
@@ -5415,7 +5417,7 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
     svt_aom_set_wm_controls(ctx, pcs->wm_level);
     svt_aom_set_cwp_controls(ctx, pcs->cwp_level);
     svt_aom_set_mrls_controls(ctx, pcs->mrls_level);
-    svt_aom_set_jmvd_controls(ctx, pcs->jmvd_level);
+    set_jmvd_controls(pcs, ctx, pcs->jmvd_level);
     set_amvd_controls(ctx, pcs->amvd_level);
 
     ctx->unipred3x3_injection = pcs->unipred3x3_injection;
@@ -5520,7 +5522,7 @@ void svt_aom_sig_deriv_enc_dec_allintra(PictureControlSet* pcs, ModeDecisionCont
     svt_aom_set_wm_controls(ctx, 0);
     svt_aom_set_cwp_controls(ctx, 0);
     svt_aom_set_mrls_controls(ctx, pcs->mrls_level);
-    svt_aom_set_jmvd_controls(ctx, pcs->jmvd_level);
+    set_jmvd_controls(pcs, ctx, pcs->jmvd_level);
     set_amvd_controls(ctx, pcs->amvd_level);
     ctx->unipred3x3_injection = 0;
     svt_aom_set_bipred3x3_controls(ctx, 0);

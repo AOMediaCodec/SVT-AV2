@@ -135,7 +135,8 @@ uint32_t svt_aom_get_me_block_offset(const uint32_t org_x, const uint32_t org_y,
 uint8_t  svt_aom_is_me_data_present(uint32_t me_block_offset, uint32_t me_cand_offset, const MeSbResults* me_results,
                                     uint8_t list_idx, uint8_t ref_idx);
 
-uint8_t svt_aom_get_max_drl_index(uint8_t refmvCnt, PredictionMode mode);
+int get_drl_refmv_count(int max_drl_bits, const MACROBLOCK* const x, const MV_REFERENCE_FRAME* ref_frame,
+                        PREDICTION_MODE mode, int ref_idx, int has_second_drl, int use_amvd, int skip_mode);
 /* For intra prediction, the chroma transform type may not follow the luma type.
 This function will return the intra chroma TX type to be used, which is based on TX size and chroma mode. */
 TxType svt_aom_get_intra_uv_tx_type(UvPredictionMode pred_mode_uv, TxSize tx_size, int32_t reduced_tx_set);
