@@ -1646,7 +1646,7 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
 
     uint8_t ccso_lvl = 0;
     // If CCSO is enabled at the sequence level, derive the level used for this frame
-    if (scs->seq_header.enable_ccso) {
+    if (pcs->av2_cm->seq_params.enable_ccso) {
         ccso_lvl = svt_aom_get_ccso_level_default(enc_mode);
     }
 
@@ -2309,57 +2309,6 @@ void svt_aom_sig_deriv_pre_analysis_scs(SequenceControlSet* scs) {
         scs->seq_header.cdef_level = 1;
     } else {
         scs->seq_header.cdef_level = (uint8_t)(scs->static_config.cdef_level > 0);
-    }
-#endif
-
-#if CONFIG_SDP
-    if (scs->enable_sdp == DEFAULT) {
-        scs->seq_header.enable_sdp = 0;
-    } else {
-        scs->seq_header.enable_sdp = (uint8_t)scs->enable_sdp;
-    }
-#endif
-#if CONFIG_IST
-    if (scs->enable_ist == DEFAULT) {
-        scs->seq_header.enable_ist = 0;
-    } else {
-        scs->seq_header.enable_ist = (uint8_t)scs->enable_ist;
-    }
-    if (scs->enable_inter_ist == DEFAULT) {
-        scs->seq_header.enable_inter_ist = 0;
-    } else {
-        scs->seq_header.enable_inter_ist = (uint8_t)scs->enable_inter_ist;
-    }
-#endif
-#if CONFIG_CCSO
-    if (scs->enable_ccso == DEFAULT) {
-        scs->seq_header.enable_ccso = 0;
-    } else {
-        scs->seq_header.enable_ccso = (uint8_t)scs->enable_ccso;
-    }
-#endif
-#if CONFIG_ORIP
-    if (scs->enable_orip == DEFAULT) {
-        scs->seq_header.enable_orip = 0;
-    } else {
-        scs->seq_header.enable_orip = (uint8_t)scs->enable_orip;
-    }
-#endif
-#if CONFIG_OPTFLOW_REFINEMENT
-    if (scs->enable_opfl_refine == DEFAULT) {
-        scs->seq_header.enable_opfl_refine = 0;
-    } else {
-        scs->seq_header.enable_opfl_refine = (uint8_t)scs->enable_opfl_refine;
-    }
-#endif
-#if CONFIG_TIP
-    if (scs->enable_tip == DEFAULT) {
-        scs->seq_header.enable_tip = 0;
-    } else {
-        scs->seq_header.enable_tip = (uint8_t)scs->enable_tip;
-        if (scs->enable_tip_hole_fill == DEFAULT) {
-            scs->seq_header.enable_tip_hole_fill = (uint8_t)scs->enable_tip_hole_fill;
-        }
     }
 #endif
 }
@@ -3318,13 +3267,8 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
 
         // near_count_ctrls
         cand_reduction_ctrls->near_count_ctrls.enabled = 1;
-#if CONFIG_NEW_INTER_MODES
         cand_reduction_ctrls->near_count_ctrls.near_count      = DEF_MAX_DRL_REFMVS;
         cand_reduction_ctrls->near_count_ctrls.near_near_count = DEF_MAX_DRL_REFMVS;
-#else
-        cand_reduction_ctrls->near_count_ctrls.near_count      = 3;
-        cand_reduction_ctrls->near_count_ctrls.near_near_count = 3;
-#endif
 
         // cand_elimination_ctrls
         cand_reduction_ctrls->cand_elimination_ctrls.enabled = 0;
@@ -3343,13 +3287,8 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
 
         // near_count_ctrls
         cand_reduction_ctrls->near_count_ctrls.enabled = 1;
-#if CONFIG_NEW_INTER_MODES
         cand_reduction_ctrls->near_count_ctrls.near_count      = DEF_MAX_DRL_REFMVS;
         cand_reduction_ctrls->near_count_ctrls.near_near_count = DEF_MAX_DRL_REFMVS;
-#else
-        cand_reduction_ctrls->near_count_ctrls.near_count      = 3;
-        cand_reduction_ctrls->near_count_ctrls.near_near_count = 3;
-#endif
 
         // cand_elimination_ctrls
         cand_reduction_ctrls->cand_elimination_ctrls.enabled = 0;
@@ -3367,13 +3306,8 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
 
         // near_count_ctrls
         cand_reduction_ctrls->near_count_ctrls.enabled = 1;
-#if CONFIG_NEW_INTER_MODES
         cand_reduction_ctrls->near_count_ctrls.near_count      = DEF_MAX_DRL_REFMVS;
         cand_reduction_ctrls->near_count_ctrls.near_near_count = DEF_MAX_DRL_REFMVS;
-#else
-        cand_reduction_ctrls->near_count_ctrls.near_count      = 3;
-        cand_reduction_ctrls->near_count_ctrls.near_near_count = 3;
-#endif
 
         // cand_elimination_ctrls
         cand_reduction_ctrls->cand_elimination_ctrls.enabled    = 1;
@@ -3393,13 +3327,8 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
 
         // near_count_ctrls
         cand_reduction_ctrls->near_count_ctrls.enabled = 1;
-#if CONFIG_NEW_INTER_MODES
         cand_reduction_ctrls->near_count_ctrls.near_count      = 1;
         cand_reduction_ctrls->near_count_ctrls.near_near_count = DEF_MAX_DRL_REFMVS;
-#else
-        cand_reduction_ctrls->near_count_ctrls.near_count      = 1;
-        cand_reduction_ctrls->near_count_ctrls.near_near_count = 3;
-#endif
 
         // cand_elimination_ctrls
         cand_reduction_ctrls->cand_elimination_ctrls.enabled    = 1;
@@ -3420,13 +3349,8 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
 
         // near_count_ctrls
         cand_reduction_ctrls->near_count_ctrls.enabled = 1;
-#if CONFIG_NEW_INTER_MODES
         cand_reduction_ctrls->near_count_ctrls.near_count      = 1;
         cand_reduction_ctrls->near_count_ctrls.near_near_count = 1;
-#else
-        cand_reduction_ctrls->near_count_ctrls.near_count      = 1;
-        cand_reduction_ctrls->near_count_ctrls.near_near_count = 1;
-#endif
 
         // cand_elimination_ctrls
         cand_reduction_ctrls->cand_elimination_ctrls.enabled    = 1;
@@ -3447,13 +3371,8 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
 
         // near_count_ctrls
         cand_reduction_ctrls->near_count_ctrls.enabled = 1;
-#if CONFIG_NEW_INTER_MODES
         cand_reduction_ctrls->near_count_ctrls.near_count      = 1;
         cand_reduction_ctrls->near_count_ctrls.near_near_count = 1;
-#else
-        cand_reduction_ctrls->near_count_ctrls.near_count      = 1;
-        cand_reduction_ctrls->near_count_ctrls.near_near_count = 1;
-#endif
 
         // cand_elimination_ctrls
         cand_reduction_ctrls->cand_elimination_ctrls.enabled    = 1;
@@ -3478,13 +3397,8 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
 
         // near_count_ctrls
         cand_reduction_ctrls->near_count_ctrls.enabled = 1;
-#if CONFIG_NEW_INTER_MODES
         cand_reduction_ctrls->near_count_ctrls.near_count      = 0;
         cand_reduction_ctrls->near_count_ctrls.near_near_count = 1;
-#else
-        cand_reduction_ctrls->near_count_ctrls.near_count      = 0;
-        cand_reduction_ctrls->near_count_ctrls.near_near_count = 1;
-#endif
 
         // cand_elimination_ctrls
         cand_reduction_ctrls->cand_elimination_ctrls.enabled    = 1;

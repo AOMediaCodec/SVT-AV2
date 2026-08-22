@@ -798,10 +798,6 @@ typedef struct ModeDecisionContext {
     uint32_t  post_subpel_me_mv_cost[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
     Mv        best_pme_mv[MAX_NUM_OF_REF_PIC_LIST][MAX_REF_IDX];
     int8_t    valid_pme_mv[MAX_NUM_OF_REF_PIC_LIST][MAX_REF_IDX];
-    // Store MVP during MD search - only results are forwarded to encdec
-    CandidateMv ref_mv_stack[SV1_MODE_CTX_REF_FRAMES][MAX_REF_MV_STACK_SIZE];
-    // Store inter_mode_ctx for each reference during MD search - only ctx for winning ref frame is forwarded to encdec
-    int16_t            SV1_inter_mode_ctx[SV1_MODE_CTX_REF_FRAMES];
     int16_t            mode_context[MODE_CTX_REF_FRAMES];
     PictureBufferDesc* input_sample16bit_buffer;
     // set to 1 once the packing of 10bit source is done for each SB

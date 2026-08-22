@@ -21,7 +21,6 @@
 #include "svt_av2.h"
 #include "svt_av2_enc.h"
 #include <stdbool.h>
-#include "avm_definitions.h"
 #include "avm_compat/avm_dsp/avm_dsp_common.h"
 #include "avm_compat/av2/common/blockd.h"
 #include "avm_compat/av2/common/enums.h"
@@ -755,47 +754,10 @@ typedef struct {
     DIFFWTD_MASK_TYPE mask_type;
 } InterInterCompoundData;
 
-#define DIRECTIONAL_MODES 8
-#define MAX_ANGLE_DELTA 3
-#define ANGLE_STEP 3
-#if CONFIG_NEW_INTER_MODES
-#define INTER_COMPOUND_MODES (1 + NEW_NEWMV - NEAR_NEARMV)
-#else
-#define INTER_COMPOUND_MODES (1 + NEW_NEWMV - NEAREST_NEARESTMV)
-#endif
-
-#define COMP_INDEX_CONTEXTS 6
-
-#define NEWMV_MODE_CONTEXTS 6
-#define GLOBALMV_MODE_CONTEXTS 2
-#define REFMV_MODE_CONTEXTS 6
-#if CONFIG_BVP_IMPROVEMENT // Moved to enums.h
-//#define MAX_REF_BV_STACK_SIZE 4
-#endif
-
-#define GLOBALMV_OFFSET 3
-#define REFMV_OFFSET 4
-
-#define NEWMV_CTX_MASK ((1 << GLOBALMV_OFFSET) - 1)
-#define GLOBALMV_CTX_MASK ((1 << (REFMV_OFFSET - GLOBALMV_OFFSET)) - 1)
-#define REFMV_CTX_MASK ((1 << (8 - REFMV_OFFSET)) - 1)
-
-#define COMP_NEWMV_CTXS 5
-#if CONFIG_OPTFLOW_REFINEMENT
-#define INTER_COMPOUND_MODE_CONTEXTS 8
-#endif
+#define DEF_MAX_DRL_REFMVS 4 // TODO: Remove and use cm->features.max_drl_bits instead
 
 #define DEFAULT_DELTA_Q_RES 1
-#define DELTA_LF_SMALL 3
-#define DELTA_LF_PROBS (DELTA_LF_SMALL)
 
-/* Segment Feature Masks */
-#define MAX_MV_REF_CANDIDATES 2
-#if CONFIG_SMVP_IMPROVEMENT
-#define USABLE_REF_MV_STACK_SIZE 4
-#endif
-
-//#define MAX_REF_MV_STACK_SIZE 8 // moved to enums.h
 #define SV1_REF_CAT_LEVEL 640
 
 // frame types
@@ -965,16 +927,12 @@ static INLINE bool is_intra_mode(PredictionMode mode) {
         SV1_INTRA_MODE_END; // && mode >= SV1_INTRA_MODE_START; // mode is always greater than SV1_INTRA_MODE_START
 }
 
-static INLINE bool is_inter_mode(PredictionMode mode) {
+static INLINE bool SV1_is_inter_mode(PredictionMode mode) {
     return mode >= SV1_SINGLE_INTER_MODE_START && mode < SV1_COMP_INTER_MODE_END;
 }
 
 static INLINE int32_t SV1_is_inter_compound_mode(PredictionMode mode) {
-#if CONFIG_NEW_INTER_MODES
     return mode >= SV1_COMP_INTER_MODE_START && mode <= SV1_COMP_INTER_MODE_END;
-#else
-    return mode >= SV1_NEAREST_NEARESTMV && mode <= SV1_NEW_NEWMV;
-#endif
 }
 
 static INLINE int SV1_is_inter_singleref_mode(PredictionMode mode) {

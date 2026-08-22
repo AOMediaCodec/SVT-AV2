@@ -35,66 +35,12 @@ int  svt_av2_get_spatial_seg_prediction(PictureControlSet* pcs, MacroBlockD* xd,
 void svt_av2_update_segmentation_map(PictureControlSet* pcs, BlockSize bsize, uint32_t blk_org_x, uint32_t blk_org_y,
                                      uint8_t segment_id);
 
-#if CONFIG_SMVP_IMPROVEMENT
-#define SV1_MVREF_ROWS 1
-#define SV1_MVREF_COLS 3
-#else
-#define SV1_MVREF_ROWS 3
-#define SV1_MVREF_COLS 3
-#endif
-
 typedef struct Pos {
     int32_t row;
     int32_t col;
 } Pos;
 
 // clang-format on
-
-#if CONFIG_SMVP_IMPROVEMENT
-// Fetch MVP candidates from derived SMVP into MVP candidate list
-// when there is no enough MVP candidates.
-static AOM_INLINE void fill_mvp_from_derived_smvp(const MvReferenceFrame rf[2], CandidateMv* ref_mv_stack,
-                                                  uint8_t* refmv_count, CandidateMv* derived_mv_stack,
-                                                  uint8_t derived_mv_count, const int max_ref_mv_count) {
-    int index       = 0;
-    int derived_idx = 0;
-
-    if (rf[1] == SV1_NONE_FRAME) {
-        for (derived_idx = 0; derived_idx < derived_mv_count; ++derived_idx) {
-            for (index = 0; index < *refmv_count; ++index) {
-                if (ref_mv_stack[index].this_mv.as_int == derived_mv_stack[derived_idx].this_mv.as_int) {
-                    break;
-                }
-            }
-
-            // Add a new item to the list.
-            if (index == *refmv_count && *refmv_count < max_ref_mv_count) {
-                ref_mv_stack[index].this_mv = derived_mv_stack[derived_idx].this_mv;
-                ref_mv_stack[index].weight  = SV1_REF_CAT_LEVEL;
-                ++(*refmv_count);
-            }
-        }
-    } else {
-        for (derived_idx = 0; derived_idx < derived_mv_count; ++derived_idx) {
-            for (index = 0; index < *refmv_count; ++index) {
-                if ((ref_mv_stack[index].this_mv.as_int == derived_mv_stack[derived_idx].this_mv.as_int) &&
-                    (ref_mv_stack[index].comp_mv.as_int == derived_mv_stack[derived_idx].comp_mv.as_int)) {
-                    break;
-                }
-            }
-
-            // Add a new item to the list.
-            if (index == *refmv_count && *refmv_count < max_ref_mv_count) {
-                ref_mv_stack[index].this_mv = derived_mv_stack[derived_idx].this_mv;
-                ref_mv_stack[index].comp_mv = derived_mv_stack[derived_idx].comp_mv;
-                ref_mv_stack[index].weight  = SV1_REF_CAT_LEVEL;
-                ++(*refmv_count);
-            }
-        }
-    }
-}
-#endif
-
 void av2_tile_init(TileInfo* tile, const AV2_COMMON* cm, int row, int col);
 
 static AVM_INLINE void set_offsets(AV2_COMMON* const cm, MACROBLOCKD* const xd, BLOCK_SIZE bsize, int mi_row,
@@ -322,83 +268,6 @@ void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_
         xd->chroma_left_mbmi = (xd->chroma_left_available && chroma_ref)
             ? xd->mi[base_mbmi_offset + ss_y * xd->mi_stride - 1]
             : NULL;
-    }
-}
-
-#if CONFIG_NEW_INTER_MODES
-void svt_aom_get_av1_mv_pred_drl(ModeDecisionContext* ctx, BlkStruct* blk_ptr, MvReferenceFrame ref_frame,
-                                 uint8_t is_compound, PredictionMode mode,
-                                 uint8_t drl_index, //valid value of drl_index
-                                 Mv nearmv[2], Mv ref_mv[2]) {
-#else
-void svt_aom_get_av1_mv_pred_drl(ModeDecisionContext* ctx, BlkStruct* blk_ptr, MvReferenceFrame ref_frame,
-                                 uint8_t is_compound, PredictionMode mode,
-                                 uint8_t drl_index, //valid value of drl_index
-                                 Mv nearestmv[2], Mv nearmv[2], Mv ref_mv[2]) {
-#endif
-    MacroBlockD* xd = blk_ptr->av1xd;
-
-    if (!is_compound && mode != SV1_GLOBALMV) {
-#if CONFIG_NEW_INTER_MODES
-        nearmv[0] = ctx->ref_mv_stack[ref_frame][0].this_mv;
-#else
-        nearestmv[0] = ctx->ref_mv_stack[ref_frame][0].this_mv;
-        nearmv[0]    = ctx->ref_mv_stack[ref_frame][1].this_mv;
-#endif
-    }
-
-    if (is_compound && mode != SV1_GLOBAL_GLOBALMV) {
-#if CONFIG_NEW_INTER_MODES
-        int32_t ref_mv_idx = drl_index;
-#else
-        int32_t ref_mv_idx = drl_index + 1;
-#endif
-#if !CONFIG_NEW_INTER_MODES
-        nearestmv[0] = ctx->ref_mv_stack[ref_frame][0].this_mv;
-        nearestmv[1] = ctx->ref_mv_stack[ref_frame][0].comp_mv;
-#endif
-        nearmv[0] = ctx->ref_mv_stack[ref_frame][ref_mv_idx].this_mv;
-        nearmv[1] = ctx->ref_mv_stack[ref_frame][ref_mv_idx].comp_mv;
-    } else if (drl_index > 0 && mode == SV1_NEARMV) {
-#if CONFIG_NEW_INTER_MODES
-        Mv cur_mv = ctx->ref_mv_stack[ref_frame][drl_index].this_mv;
-#else
-        assert((1 + drl_index) < MAX_REF_MV_STACK_SIZE);
-        Mv cur_mv = ctx->ref_mv_stack[ref_frame][1 + drl_index].this_mv;
-#endif
-        nearmv[0] = cur_mv;
-    }
-
-#if !CONFIG_NEW_INTER_MODES
-    ref_mv[0] = nearestmv[0];
-    ref_mv[1] = nearestmv[1];
-#endif
-
-    if (is_compound) {
-        int32_t ref_mv_idx = drl_index;
-
-#if !CONFIG_NEW_INTER_MODES
-        // Special case: SV1_NEAR_NEWMV and SV1_NEW_NEARMV modes use
-        // 1 + mbmi->ref_mv_idx (like SV1_NEARMV) instead of
-        // mbmi->ref_mv_idx (like SV1_NEWMV)
-        if (mode == SV1_NEAR_NEWMV || mode == SV1_NEW_NEARMV) {
-            ref_mv_idx = 1 + drl_index;
-        }
-#endif
-
-        if (SV1_compound_ref0_mode(mode) == SV1_NEWMV) {
-            ref_mv[0] = ctx->ref_mv_stack[ref_frame][ref_mv_idx].this_mv;
-        }
-
-        if (SV1_compound_ref1_mode(mode) == SV1_NEWMV) {
-            ref_mv[1] = ctx->ref_mv_stack[ref_frame][ref_mv_idx].comp_mv;
-        }
-    } else {
-        if (mode == SV1_NEWMV) {
-            if (xd->ref_mv_count[ref_frame] > 1) {
-                ref_mv[0] = ctx->ref_mv_stack[ref_frame][drl_index].this_mv;
-            }
-        }
     }
 }
 

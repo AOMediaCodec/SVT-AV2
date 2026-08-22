@@ -74,11 +74,6 @@ typedef struct MacroBlockD {
     // block dimension in the unit of mode_info.
     uint8_t n8_w, n8_h;
     uint8_t n4_w, n4_h; // for warped motion
-    uint8_t ref_mv_count[SV1_MODE_CTX_REF_FRAMES];
-#if CONFIG_SMVP_IMPROVEMENT
-    SINGLE_MV_CANDIDATE single_mv[MAX_REF_MV_STACK_SIZE];
-    CandidateMv         derived_mv_stack[MAX_REF_MV_STACK_SIZE];
-#endif
     uint8_t      is_sec_rect;
     int8_t       up_available;
     int8_t       left_available;
@@ -200,13 +195,6 @@ typedef struct BlkStruct {
     Mv predmv[2]; // unipred MV stored in idx 0
 
     uint16_t qindex;
-#if !CONFIG_NEW_INTER_MODES
-    // Store the drl ctx in coding loop to avoid storing final_ref_mv_stack and ref_mv_count for EC
-    int8_t drl_ctx[2];
-    // Store the drl ctx in coding loop to avoid storing final_ref_mv_stack and ref_mv_count for EC
-    int8_t drl_ctx_near[2];
-#endif
-
     uint8_t segment_id;
 
     // wm

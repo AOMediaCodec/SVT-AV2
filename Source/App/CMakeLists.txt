@@ -15,7 +15,6 @@
 include_directories(${PROJECT_SOURCE_DIR}/Source/API/)
 
 set(all_files
-    ../API/avm_definitions.h
     ../API/svt_av2_config_macros.h
     ../API/svt_av2_debug_macros.h
     ../API/svt_av2.h

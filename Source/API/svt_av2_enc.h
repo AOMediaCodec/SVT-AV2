@@ -22,7 +22,6 @@ extern "C" {
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdbool.h>
-#include "avm_definitions.h"
 /**
  * @brief SVT-AV2 encoder ABI version
  *
@@ -956,11 +955,6 @@ typedef struct SvtAv2EncConfiguration {
     // clang-format off
     /* Add 128 Byte Padding to Struct to avoid changing the size of the public configuration struct */
     uint8_t padding[128];
-
-    // AV2 related encoder configs
-#if CONFIG_NEW_INTER_MODES
-    uint8_t max_drl_refmvs;
-#endif
 
     // clang-format on
 } SvtAv2EncConfiguration;

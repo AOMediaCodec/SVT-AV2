@@ -31,15 +31,6 @@ void svt_aom_generate_av1_mvp_table(struct ModeDecisionContext* ctx, BlkStruct* 
                                     uint16_t blk_org_x, uint16_t blk_org_y, MvReferenceFrame* ref_frames,
                                     uint32_t tot_refs, PictureControlSet* pcs);
 
-#if CONFIG_NEW_INTER_MODES
-void svt_aom_get_av1_mv_pred_drl(struct ModeDecisionContext* ctx, BlkStruct* blk_ptr, MvReferenceFrame ref_frame,
-                                 uint8_t is_compound, PredictionMode mode, uint8_t drl_index, Mv nearmv[2],
-                                 Mv ref_mv[2]);
-#else
-void svt_aom_get_av1_mv_pred_drl(struct ModeDecisionContext* ctx, BlkStruct* blk_ptr, MvReferenceFrame ref_frame,
-                                 uint8_t is_compound, PredictionMode mode, uint8_t drl_index, Mv nearestmv[2],
-                                 Mv nearmv[2], Mv ref_mv[2]);
-#endif
 MbModeInfo* get_mbmi(PictureControlSet* pcs, uint32_t blk_org_x, uint32_t blk_org_y);
 void        svt_aom_update_mi_map(PictureControlSet* pcs, struct ModeDecisionContext* ctx, PC_TREE* pc_tree);
 

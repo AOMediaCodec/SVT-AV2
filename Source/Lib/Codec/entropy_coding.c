@@ -3207,6 +3207,12 @@ static int rd_token_stats_mismatch(RD_STATS* rd_stats, TOKEN_STATS* token_stats,
 #endif
 
 #if ENC_MISMATCH_DEBUG
+#define GLOBALMV_OFFSET 3
+#define REFMV_OFFSET 4
+
+#define NEWMV_CTX_MASK ((1 << GLOBALMV_OFFSET) - 1)
+#define GLOBALMV_CTX_MASK ((1 << (REFMV_OFFSET - GLOBALMV_OFFSET)) - 1)
+#define REFMV_CTX_MASK ((1 << (8 - REFMV_OFFSET)) - 1)
 static AVM_INLINE void enc_dump_logs(const AV2_COMMON* const cm, const MBMIExtFrameBufferInfo* const mbmi_ext_info,
                                      int mi_row, int mi_col) {
     const MB_MODE_INFO* const mbmi = *(cm->mi_params.mi_grid_base + (mi_row * cm->mi_params.mi_stride + mi_col));

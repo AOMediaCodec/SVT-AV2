@@ -942,11 +942,11 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
     MB_MODE_INFO*      mbmi = xd->mi[0];
 
     uint32_t      rdmult        = ctx->hbd_md ? ctx->rdmult[SVT_10_BIT_MD] : ctx->rdmult[SVT_8_BIT_MD];
-    const int32_t is_inter      = (is_inter_mode(cand->block_mi.mode) || cand->block_mi.use_intrabc) ? true : false;
+    const int32_t is_inter      = (SV1_is_inter_mode(cand->block_mi.mode) || cand->block_mi.use_intrabc) ? true : false;
     cand_bf->full_dist          = 0;
     // Set Skip Flag
     cand->block_mi.skip_mode = false;
-    if (is_inter_mode(cand->block_mi.mode)) {
+    if (SV1_is_inter_mode(cand->block_mi.mode)) {
         if (ctx->mds_do_chroma || ctx->mds_do_ifs || cand_bf->valid_luma_pred == 0 || ctx->need_hbd_comp_mds3) {
             // Perform INTER prediction
             product_prediction_fun_table[1](ctx->hbd_md, ctx, pcs, cand_bf);

@@ -708,7 +708,7 @@ static void av1_perform_inverse_transform_recon(PictureControlSet* pcs, ModeDeci
     const uint32_t tu_total_count = tx_blocks_per_depth[ctx->blk_geom->bsize][tx_depth];
     uint32_t       txb_itr        = 0;
     uint32_t       txb_1d_offset = 0, txb_1d_offset_uv = 0;
-    const bool     is_inter = is_inter_mode(cand_bf->cand->block_mi.mode) || cand_bf->cand->block_mi.use_intrabc;
+    const bool     is_inter = SV1_is_inter_mode(cand_bf->cand->block_mi.mode) || cand_bf->cand->block_mi.use_intrabc;
     do {
         const uint32_t txb_origin_x = tx_org[ctx->blk_geom->bsize][is_inter][tx_depth][txb_itr].x;
         const uint32_t txb_origin_y = tx_org[ctx->blk_geom->bsize][is_inter][tx_depth][txb_itr].y;
@@ -927,7 +927,7 @@ void fast_loop_core(ModeDecisionCandidateBuffer* cand_bf, PictureControlSet* pcs
     PictureBufferDesc*     pred        = cand_bf->pred;
     // Prediction
     ctx->uv_intra_comp_only = false;
-    product_prediction_fun_table[is_inter_mode(cand->block_mi.mode) || cand->block_mi.use_intrabc](
+    product_prediction_fun_table[SV1_is_inter_mode(cand->block_mi.mode) || cand->block_mi.use_intrabc](
         ctx->hbd_md, ctx, pcs, cand_bf);
     if (ctx->mds0_use_hadamard_blk) {
         uint32_t satd           = hadamard_path(cand_bf, ctx, input_pic, loc);
@@ -1127,7 +1127,7 @@ static bool perform_ind_uv_search_last_mds(ModeDecisionContext* ctx, ModeDecisio
     uint64_t       best_inter_cost  = MAX_MODE_COST;
     for (uint32_t i = 0; i < mds3_cand_count; ++i) {
         uint32_t   id       = best_cand_idx_array[i];
-        const bool is_inter = (is_inter_mode(buffer_ptr_array[id]->cand->block_mi.mode) ||
+        const bool is_inter = (SV1_is_inter_mode(buffer_ptr_array[id]->cand->block_mi.mode) ||
                                buffer_ptr_array[id]->cand->block_mi.use_intrabc);
         // If independent chroma search is to be skipped when there is only UV_DC_PRED modes, don't count UV_DC_PRED
         mds3_intra_count += !is_inter &&
@@ -2108,31 +2108,14 @@ static void build_single_ref_mvp_array(PictureControlSet* pcs, ModeDecisionConte
             }
             int8_t mvp_count = 0;
 
-#if !CONFIG_NEW_INTER_MODES
-            //NEAREST
-            const Mv as_mv                         = ctx->ref_mv_stack[frame_type][0].this_mv;
-            ctx->mvp_array[list][ref][mvp_count].x = (as_mv.x + 4) & ~0x07;
-            ctx->mvp_array[list][ref][mvp_count].y = (as_mv.y + 4) & ~0x07;
-            clip_mv_on_pic_boundary(ctx->blk_org_x,
-                                    ctx->blk_org_y,
-                                    blk_geom->bwidth,
-                                    blk_geom->bheight,
-                                    ref_pic,
-                                    &ctx->mvp_array[list][ref][mvp_count].x,
-                                    &ctx->mvp_array[list][ref][mvp_count].y);
-            mvp_count++;
-#endif
             //NEAR
             const uint8_t max_drl_index = svt_aom_get_max_drl_index(refmv_cnt, SV1_NEARMV);
 
             for (int drli = 0; drli < max_drl_index; drli++) {
-#if CONFIG_NEW_INTER_MODES
                 Mv nearmv;
                 nearmv.x = xd->ref_mv_stack[frame_type][drli].this_mv.as_mv.col;
                 nearmv.y = xd->ref_mv_stack[frame_type][drli].this_mv.as_mv.row;
-#else
-                Mv nearmv = ctx->ref_mv_stack[frame_type][1 + drli].this_mv;
-#endif
+
                 // cppcheck doesn't work well when the rhs and lhs have the same union
                 // store temp values before reassigning
                 const int16_t x = (nearmv.x + 4) & ~0x07;
@@ -2567,7 +2550,7 @@ static void md_stage_2(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
         // There is no difference between MDS1/MDS2 for inter candidates, so no need to recompute.
         // If spatial SSE is used in MDS2 (but not MDS1) we must check all candidates, otherwise the inter vs. intra cost
         // will be inaccurate. If IFS is performed in MDS2, we much test all inter candidates.
-        if (is_inter_mode(cand->block_mi.mode) && !ctx->mds_do_ifs && !first_ssse_mds) {
+        if (SV1_is_inter_mode(cand->block_mi.mode) && !ctx->mds_do_ifs && !first_ssse_mds) {
             continue;
         }
         ctx->mds_do_txt = svt_av2_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) ? 0
@@ -2581,7 +2564,7 @@ static void md_stage_2(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
 static void update_intra_chroma_mode(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                      ModeDecisionCandidateBuffer* cand_bf) {
     ModeDecisionCandidate* cand     = cand_bf->cand;
-    const uint8_t          is_inter = (is_inter_mode(cand->block_mi.mode) || cand->block_mi.use_intrabc);
+    const uint8_t          is_inter = (SV1_is_inter_mode(cand->block_mi.mode) || cand->block_mi.use_intrabc);
     if (!is_inter && ctx->blk_geom->sq_size < 128 && ctx->has_uv) {
         const UvPredictionMode intra_chroma_mode = ctx->best_uv_mode[cand->block_mi.mode];
         const int32_t          angle_delta       = ctx->best_uv_angle[cand->block_mi.mode];
@@ -2700,7 +2683,7 @@ static void search_best_mds3_uv_mode(PictureControlSet* pcs, PictureBufferDesc* 
 
             /* Don't consider candidate if it's inter. UV_DC_PRED will always be tested and will be injected automatically as the final
             candidate, so don't need to add it. */
-            if (is_inter_mode(full_cand->block_mi.mode) || full_cand->block_mi.use_intrabc ||
+            if (SV1_is_inter_mode(full_cand->block_mi.mode) || full_cand->block_mi.use_intrabc ||
                 full_cand->block_mi.uv_mode == UV_DC_PRED) {
                 continue;
             }
@@ -2760,7 +2743,7 @@ static void search_best_mds3_uv_mode(PictureControlSet* pcs, PictureBufferDesc* 
         ModeDecisionCandidateBuffer* cand_bf = ctx->cand_bf_ptr_array[uv_mode_count + start_full_buffer_index];
         ModeDecisionCandidate* cand = cand_bf->cand = &ctx->fast_cand_array[uv_mode_count + start_fast_buffer_index];
 
-        product_prediction_fun_table[is_inter_mode(cand->block_mi.mode)](ctx->hbd_md, ctx, pcs, cand_bf);
+        product_prediction_fun_table[SV1_is_inter_mode(cand->block_mi.mode)](ctx->hbd_md, ctx, pcs, cand_bf);
 
         uint16_t cb_qindex                                       = ctx->qp_index;
         uint64_t cb_coeff_bits                                   = 0;
@@ -2826,7 +2809,7 @@ static void search_best_mds3_uv_mode(PictureControlSet* pcs, PictureBufferDesc* 
         full_cand                = full_cand_bf->cand;
         /* Don't consider candidate if it's inter. UV_DC_PRED will always be tested and will be injected automatically as the final
         candidate, so don't need to add it. */
-        if (is_inter_mode(full_cand->block_mi.mode) || full_cand->block_mi.use_intrabc) {
+        if (SV1_is_inter_mode(full_cand->block_mi.mode) || full_cand->block_mi.use_intrabc) {
             continue;
         }
 
@@ -2971,7 +2954,7 @@ static void search_best_independent_uv_mode(PictureControlSet* pcs, PictureBuffe
     for (unsigned int uv_mode_count = 0; uv_mode_count < uv_mode_total_count; uv_mode_count++) {
         ModeDecisionCandidateBuffer* cand_bf = ctx->cand_bf_ptr_array[uv_mode_count + start_full_buffer_index];
         cand_bf->cand                        = &ctx->fast_cand_array[uv_mode_count + start_fast_buffer_index];
-        product_prediction_fun_table[is_inter_mode(cand_bf->cand->block_mi.mode)](ctx->hbd_md, ctx, pcs, cand_bf);
+        product_prediction_fun_table[SV1_is_inter_mode(cand_bf->cand->block_mi.mode)](ctx->hbd_md, ctx, pcs, cand_bf);
         uint32_t chroma_fast_distortion;
         if (!ctx->hbd_md) {
             const AomVarianceFnPtr* fn_ptr = &svt_aom_mefn_ptr[plane_bsize_uv];

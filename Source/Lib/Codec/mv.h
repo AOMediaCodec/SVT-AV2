@@ -17,7 +17,6 @@
 #include <string.h>
 #include <stddef.h>
 #include <assert.h>
-#include "avm_definitions.h"
 #include "avm_compat/config/avm_config.h"
 #include "avm_compat/avm_ports/mem.h"
 #include "avm_compat/av2/common/common_data.h"
@@ -49,13 +48,6 @@ typedef union Mv {
 
     uint32_t as_int; /* facilitates faster equality tests and copies */
 } Mv;
-
-#if CONFIG_SMVP_IMPROVEMENT
-typedef struct single_mv_candidate {
-    Mv               mv;
-    MvReferenceFrame ref_frame;
-} SINGLE_MV_CANDIDATE;
-#endif
 
 typedef struct CandidateMv {
     Mv      this_mv;

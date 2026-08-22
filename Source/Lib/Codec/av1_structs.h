@@ -231,31 +231,6 @@ typedef struct SeqHeader {
 
     /*!< Specifies whether film grain parameters are present in the coded video sequence*/
     uint8_t film_grain_params_present;
-
-    /*!< AVM related seuquence level flags defined here*/
-#if CONFIG_SDP
-    uint8_t enable_sdp; // enables/disables semi-decoupled partitioning
-#endif
-#if CONFIG_IST
-    uint8_t enable_ist; // enables/disables intra secondary transform
-    uint8_t enable_inter_ist; // enables/disables inter secondary transform
-#endif
-#if CONFIG_MRLS
-    uint8_t enable_mrls; // enables/disables multiple reference line selection
-#endif
-#if CONFIG_CCSO
-    uint8_t enable_ccso; // To turn on/off CCSO
-#endif
-#if CONFIG_ORIP
-    uint8_t enable_orip; // To turn on/off sub-block based ORIP
-#endif
-#if CONFIG_OPTFLOW_REFINEMENT
-    uint8_t enable_opfl_refine; // To turn on/off optical flow refinement
-#endif
-#if CONFIG_TIP
-    uint8_t enable_tip; // To turn on/off TIP
-    uint8_t enable_tip_hole_fill;
-#endif
 } SeqHeader;
 
 typedef struct FrameSize {
@@ -547,13 +522,6 @@ typedef struct FrameHeader {
     AomFilmGrain film_grain_params;
 
     int32_t frame_refs_short_signaling;
-#if CONFIG_NEW_INTER_MODES
-    /*!
-   * Max_drl_bits. Note number of ref MVs allowed is max_drl_bits + 1
-   */
-    int max_drl_bits;
-#endif
-
 } FrameHeader;
 
 typedef struct Dequant {
