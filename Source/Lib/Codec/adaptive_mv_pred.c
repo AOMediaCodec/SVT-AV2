@@ -275,8 +275,6 @@ void svt_aom_update_mi_map_enc_dec(BlkStruct* blk_ptr, ModeDecisionContext* ctx,
     // Update only the data in the top left block of the partition, because all other mi_blocks
     // point to the top left mi block of the partition
     MbModeInfo* mbmi         = blk_ptr->av1xd->mi[0];
-    mbmi->block_mi.skip      = blk_ptr->block_has_coeff ? false : true;
-    mbmi->block_mi.skip_mode = blk_ptr->block_mi.skip_mode;
 
     if (pcs->ppcs->frm_hdr.segmentation_params.segmentation_enabled) {
         int blk_org_x = ctx->blk_org_x;
