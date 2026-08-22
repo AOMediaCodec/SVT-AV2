@@ -54,8 +54,6 @@ typedef struct BlockModeInfo {
     InterInterCompoundData interinter_comp;
     /*! \brief The motion mode used by the inter prediction. */
     MotionMode motion_mode;
-    /*! \brief Number of samples used by warp causal */
-    uint8_t num_proj_ref;
     /*! \brief The type of intra mode used by inter-intra */
     InterIntraMode interintra_mode;
     /*! \brief The type of wedge used in interintra mode. */

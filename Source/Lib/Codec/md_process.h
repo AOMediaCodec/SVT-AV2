@@ -743,7 +743,6 @@ typedef struct ModeDecisionContext {
     int8_t           best_uv_angle[UV_PAETH_PRED + 1];
     uint64_t         best_uv_cost[UV_PAETH_PRED + 1];
 
-    WarpSampleInfo wm_sample_info[SV1_REF_FRAMES];
     // Track all MVs that are prepared for candidates prior to MDS0. Used to avoid MV duplication.
     Mv** injected_mvs;
     // Track the reference types for each MV

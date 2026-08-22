@@ -800,7 +800,6 @@ static void av2_inject_near_candidates(PictureControlSet* pcs, ModeDecisionConte
                     cand->block_mi.ref_frame[1]       = rf[1];
                     cand->block_mi.mv[0].as_int       = to_inj_mv.as_int;
                     cand->block_mi.is_interintra_used = 0;
-                    cand->block_mi.num_proj_ref       = ctx->wm_sample_info[frame_type].num;
 
                     memcpy(&cand->mbmi, ctx->av2x->e_mbd.mi[0], sizeof(MB_MODE_INFO));
                     cand->mbmi.mode            = NEARMV;
@@ -1450,7 +1449,6 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
                     cand->block_mi.ref_frame[1]       = SV1_NONE_FRAME;
                     cand->block_mi.is_interintra_used = 0;
                     cand->block_mi.motion_mode        = SV1_SIMPLE_TRANSLATION;
-                    cand->block_mi.num_proj_ref       = ctx->wm_sample_info[to_inject_ref_type].num;
 
                     memcpy(&cand->mbmi, ctx->av2x->e_mbd.mi[0], sizeof(MB_MODE_INFO));
                     cand->mbmi.mode             = NEWMV;
@@ -1726,7 +1724,6 @@ static void av2_inject_jmvd_candidates(PictureControlSet* pcs, ModeDecisionConte
                 cand->block_mi.is_interintra_used = 0;
                 cand->block_mi.ref_frame[0]       = rf[0];
                 cand->block_mi.ref_frame[1]       = rf[1];
-                cand->block_mi.num_proj_ref       = ctx->wm_sample_info[rf[0]].num;
 
                 int_mv cur_mv[2];
                 cur_mv[0].as_mv.col = ctx->sb_me_mv[list_idx_0][ref_idx_0].x;
@@ -1837,7 +1834,6 @@ static void av2_inject_amvd_candidates(PictureControlSet* pcs, ModeDecisionConte
                     cand->block_mi.ref_frame[1]       = SV1_NONE_FRAME;
                     cand->block_mi.is_interintra_used = 0;
                     cand->block_mi.motion_mode        = SV1_SIMPLE_TRANSLATION;
-                    cand->block_mi.num_proj_ref       = ctx->wm_sample_info[to_inject_ref_type].num;
 
                     memcpy(&cand->mbmi, ctx->av2x->e_mbd.mi[0], sizeof(MB_MODE_INFO));
                     cand->mbmi.mode            = NEWMV;
@@ -1982,7 +1978,6 @@ static void av2_inject_amvd_candidates(PictureControlSet* pcs, ModeDecisionConte
                             cand->block_mi.is_interintra_used = 0;
                             cand->block_mi.ref_frame[0]       = rf[0];
                             cand->block_mi.ref_frame[1]       = rf[1];
-                            cand->block_mi.num_proj_ref       = ctx->wm_sample_info[rf[0]].num;
 
                             xd->mi[0] = &cand->mbmi;
 
@@ -2158,7 +2153,6 @@ static void av2_inject_global_candidates(PictureControlSet* pcs, ModeDecisionCon
             cand->block_mi.ref_frame[1]       = rf[1];
             cand->block_mi.mv[0].as_int       = to_inj_mv.as_int;
             cand->block_mi.is_interintra_used = 0;
-            cand->block_mi.num_proj_ref       = ctx->wm_sample_info[frame_type].num;
             // svt_aom_product_full_mode_decision copies wm_params_l0/l1 for every winning GLOBALMV
             // block; fast_cand_array is not zero-initialised, so seed them rather than read garbage.
             cand->wm_params_l0 = cm->global_motion[to_inject_ref_type2];
@@ -2301,7 +2295,6 @@ static void av2_inject_warp_candidates(PictureControlSet* pcs, ModeDecisionConte
                         cand->block_mi.ref_frame[1] = rf[1];
 
                         cand->block_mi.is_interintra_used = 0;
-                        cand->block_mi.num_proj_ref       = ctx->wm_sample_info[frame_type].num;
 
                         memcpy(&cand->mbmi, ctx->av2x->e_mbd.mi[0], sizeof(MB_MODE_INFO));
                         xd->mi[0]                       = &cand->mbmi;
@@ -2964,7 +2957,6 @@ static void av2_unipred_3x3_candidates_injection(PictureControlSet* pcs, ModeDec
                     cand->block_mi.mv[0].as_int       = to_inj_mv.as_int;
                     cand->block_mi.ref_frame[0]       = rf[0];
                     cand->block_mi.ref_frame[1]       = rf[1];
-                    cand->block_mi.num_proj_ref       = ctx->wm_sample_info[to_inject_ref_type].num;
 
                     // Set AV2 mbmi on the primary candidate inline.
                     memcpy(&cand->mbmi, ctx->av2x->e_mbd.mi[0], sizeof(MB_MODE_INFO));
@@ -3208,7 +3200,6 @@ static void av2_inject_pme_candidates(PictureControlSet* pcs, ModeDecisionContex
                         cand->block_mi.mv[0].as_int       = to_inj_mv.as_int;
                         cand->block_mi.ref_frame[0]       = rf[0];
                         cand->block_mi.ref_frame[1]       = rf[1];
-                        cand->block_mi.num_proj_ref       = ctx->wm_sample_info[frame_type].num;
 
                         memcpy(&cand->mbmi, ctx->av2x->e_mbd.mi[0], sizeof(MB_MODE_INFO));
                         cand->mbmi.mode            = NEWMV;
@@ -4154,7 +4145,6 @@ static void inject_sframe_backup_candidate(PictureControlSet* pcs, ModeDecisionC
         cand->transform_type_uv           = DCT_DCT;
         cand->block_mi.is_interintra_used = 0;
         cand->block_mi.motion_mode        = SV1_SIMPLE_TRANSLATION;
-        cand->block_mi.num_proj_ref       = ctx->wm_sample_info[svt_get_ref_frame_type(REF_LIST_1, 0)].num;
         INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
         // update the total number of candidates injected
         (*candidate_total_cnt) = cand_total_cnt;
