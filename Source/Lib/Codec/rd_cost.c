@@ -22,6 +22,7 @@
 #include "full_loop.h"
 #include "entropy_coding.h"
 #include "avm_compat/av2/common/entropymode.h"
+#include "avm_compat/av2/encoder/encodemv.h"
 #include "svt_av2_debug_macros.h"
 #if USE_AV2_COEFF_COST
 #include "avm_compat/av2/encoder/encodetxb.h"
@@ -990,9 +991,8 @@ static INLINE int calc_masked_type_cost(AV2_COMMON* cm, MACROBLOCKD* const xd, M
 }
 
 // inter_block_mode_info from section 5.20.7.6 in spec
-static int get_inter_block_mode_info_rate(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
-                                          AV2_COMMON* cm, MACROBLOCKD* const xd, MB_MODE_INFO* mbmi,
-                                          const ModeCosts* mode_costs) {
+static int get_inter_block_mode_info_rate(ModeDecisionContext* ctx, AV2_COMMON* cm, MACROBLOCKD* const xd,
+                                          MB_MODE_INFO* mbmi, const ModeCosts* mode_costs) {
     int              rate  = 0;
     const BLOCK_SIZE bsize = mbmi->sb_type[PLANE_TYPE_Y];
 
@@ -1027,13 +1027,17 @@ static int get_inter_block_mode_info_rate(ModeDecisionContext* ctx, ModeDecision
     if ((mbmi->mode == WARPMV && mbmi->warpmv_with_mvd_flag) || have_newmv_in_each_reference(mbmi->mode) ||
         mbmi->mode == NEW_NEARMV || mbmi->mode == NEW_NEARMV_OPTFLOW ||
         (is_joint_mvd_coding_mode(mbmi->mode) && jmvd_base_ref_list == 0)) {
-        int_mv ref_mv = cand_bf->cand->av2_pred_mv[0];
+        // Get the ref_mv and compute the MV diff rate for the first ref
+        const int ref_mv_idx = get_ref_mv_idx(mbmi, 0);
+        int_mv ref_mv = av2_get_ref_mv_from_stack(0, mbmi->ref_frame, ref_mv_idx, /*x->mbmi_ext*/ xd, mbmi);
         rate += av2_mv_bit_cost(
             &mbmi->mv[0].as_mv, &ref_mv.as_mv, mbmi->pb_mv_precision, mv_costs, MV_COST_WEIGHT, is_adaptive_mvd);
     }
     if ((have_newmv_in_each_reference(mbmi->mode) && has_second_ref(mbmi)) || mbmi->mode == NEAR_NEWMV ||
         mbmi->mode == NEAR_NEWMV_OPTFLOW || (is_joint_mvd_coding_mode(mbmi->mode) && jmvd_base_ref_list == 1)) {
-        int_mv ref_mv = cand_bf->cand->av2_pred_mv[1];
+        // Get the ref_mv and compute the MV diff rate for the second ref
+        const int ref_mv_idx = get_ref_mv_idx(mbmi, 1);
+        int_mv ref_mv = av2_get_ref_mv_from_stack(1, mbmi->ref_frame, ref_mv_idx, /*x->mbmi_ext*/ xd, mbmi);
         rate += av2_mv_bit_cost(
             &mbmi->mv[1].as_mv, &ref_mv.as_mv, mbmi->pb_mv_precision, mv_costs, MV_COST_WEIGHT, is_adaptive_mvd);
     }
@@ -1110,7 +1114,7 @@ static int inter_frame_mode_info_rate(ModeDecisionContext* ctx, ModeDecisionCand
         const IntraBCMvCosts* dv_costs = &ctx->md_rate_est_ctx->dv_costs;
         rate += get_intrabc_info_rate(cm, xd, mbmi, mode_costs, dv_costs);
     } else if (is_inter) {
-        rate += get_inter_block_mode_info_rate(ctx, cand_bf, cm, xd, mbmi, mode_costs);
+        rate += get_inter_block_mode_info_rate(ctx, cm, xd, mbmi, mode_costs);
     } else {
         rate += get_intra_block_mode_info_rate(ctx, cand_bf, cm, xd, mbmi, mode_costs);
     }
