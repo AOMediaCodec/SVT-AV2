@@ -195,10 +195,6 @@ typedef struct BlkStruct {
     uint16_t qindex;
     uint8_t segment_id;
 
-    // wm
-    WarpedMotionParams wm_params_l0;
-    WarpedMotionParams wm_params_l1;
-
     unsigned cnt_nz_coeff : 12;
     // ec; skip coeff only. as defined in section 6.10.11 of the av1 text
     unsigned block_has_coeff : 1;
