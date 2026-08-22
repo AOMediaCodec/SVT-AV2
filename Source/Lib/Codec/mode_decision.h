@@ -25,16 +25,6 @@
 extern "C" {
 #endif
 
-/*! \brief Holds the motion samples for warp motion model estimation
- */
-typedef struct WarpSampleInfo {
-    //! Number of samples.
-    uint8_t num;
-    //! Sample locations in current frame.
-    int pts[SAMPLES_ARRAY_SIZE];
-    //! Sample location in the reference frame.
-    int pts_inref[SAMPLES_ARRAY_SIZE];
-} WarpSampleInfo;
 // Create incomplete struct definition for the following function pointer typedefs
 struct ModeDecisionContext;
 struct PC_TREE;
