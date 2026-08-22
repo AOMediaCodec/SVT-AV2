@@ -659,7 +659,6 @@ static void inj_comp_modes(PictureControlSet* pcs, ModeDecisionContext* ctx, uin
 #endif
         ModeDecisionCandidate* cand = &ctx->fast_cand_array[cand_count];
         svt_memcpy(cand, &ctx->fast_cand_array[avg_cand_idx], sizeof(ModeDecisionCandidate));
-        cand->skip_mode_allowed = false;
         determine_compound_mode(pcs, ctx, cand, cur_type);
         INC_MD_CAND_CNT(cand_count, pcs->ppcs->max_can_count);
     }
@@ -752,7 +751,6 @@ static void av2_inject_cwp_candidates(PictureControlSet* pcs, ModeDecisionContex
 
 static void av2_inject_near_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t* cand_total_cnt,
                                        const bool allow_bipred) {
-    BlkStruct*             blk_ptr    = ctx->blk_ptr;
     uint32_t               cand_idx   = *cand_total_cnt;
     ModeDecisionCandidate* cand_array = ctx->fast_cand_array;
 
@@ -798,7 +796,6 @@ static void av2_inject_near_candidates(PictureControlSet* pcs, ModeDecisionConte
                     cand->block_mi.mode               = SV1_NEARMV;
                     cand->block_mi.motion_mode        = SV1_SIMPLE_TRANSLATION;
                     cand->block_mi.use_intrabc        = 0;
-                    cand->skip_mode_allowed           = false;
                     cand->block_mi.ref_frame[0]       = rf[0];
                     cand->block_mi.ref_frame[1]       = rf[1];
                     cand->block_mi.mv[0].as_int       = to_inj_mv.as_int;
@@ -877,7 +874,6 @@ static void av2_inject_near_candidates(PictureControlSet* pcs, ModeDecisionConte
                         cand->block_mi.motion_mode        = SV1_SIMPLE_TRANSLATION;
                         cand->block_mi.is_interintra_used = 0;
                         cand->block_mi.use_intrabc        = 0;
-                        cand->skip_mode_allowed           = false;
                         cand->block_mi.mv[0].as_int       = to_inj_mv0.as_int;
                         cand->block_mi.mv[1].as_int       = to_inj_mv1.as_int;
                         cand->block_mi.ref_frame[0]       = rf[0];
@@ -969,7 +965,6 @@ static void av2_inject_skip_mode_candidates(PictureControlSet* pcs, ModeDecision
             cand->block_mi.motion_mode        = SV1_SIMPLE_TRANSLATION;
             cand->block_mi.is_interintra_used = 0;
             cand->block_mi.use_intrabc        = 0;
-            cand->skip_mode_allowed           = false;
             cand->block_mi.mv[0].as_int       = to_inj_mv0.as_int;
             cand->block_mi.mv[1].as_int       = to_inj_mv1.as_int;
             cand->block_mi.ref_frame[0]       = ref_frames[0] + SV1_LAST_FRAME;
@@ -1079,7 +1074,6 @@ static void av2_inject_new_near_candidates(PictureControlSet* pcs, ModeDecisionC
                         cand->block_mi.motion_mode        = SV1_SIMPLE_TRANSLATION;
                         cand->block_mi.is_interintra_used = 0;
                         cand->block_mi.use_intrabc        = 0;
-                        cand->skip_mode_allowed           = false;
                         cand->block_mi.mv[0].as_int       = to_inj_mv0.as_int;
                         cand->block_mi.mv[1].as_int       = to_inj_mv1.as_int;
                         cand->block_mi.ref_frame[0]       = rf[0];
@@ -1141,7 +1135,6 @@ static void av2_inject_new_near_candidates(PictureControlSet* pcs, ModeDecisionC
                         cand->block_mi.motion_mode        = SV1_SIMPLE_TRANSLATION;
                         cand->block_mi.is_interintra_used = 0;
                         cand->block_mi.use_intrabc        = 0;
-                        cand->skip_mode_allowed           = false;
                         cand->block_mi.mv[0].as_int       = to_inj_mv0.as_int;
                         cand->block_mi.mv[1].as_int       = to_inj_mv1.as_int;
                         cand->block_mi.ref_frame[0]       = rf[0];
@@ -1451,7 +1444,6 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
                 if (!ctx->corrupted_mv_check || is_valid_mv_diff(best_pred_mv, to_inj_mv, to_inj_mv, 0)) {
                     ModeDecisionCandidate* cand       = &cand_array[cand_total_cnt];
                     cand->block_mi.use_intrabc        = 0;
-                    cand->skip_mode_allowed           = false;
                     cand->block_mi.mode               = SV1_NEWMV;
                     cand->block_mi.mv[0].as_int       = to_inj_mv.as_int;
                     cand->block_mi.ref_frame[0]       = to_inject_ref_type;
@@ -1519,7 +1511,6 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
 
                     ModeDecisionCandidate* cand       = &cand_array[cand_total_cnt];
                     cand->block_mi.use_intrabc        = 0;
-                    cand->skip_mode_allowed           = false;
                     cand->block_mi.mv[0].as_int       = to_inj_mv0.as_int;
                     cand->block_mi.mv[1].as_int       = to_inj_mv1.as_int;
                     cand->block_mi.mode               = SV1_NEW_NEWMV;
@@ -1736,7 +1727,6 @@ static void av2_inject_jmvd_candidates(PictureControlSet* pcs, ModeDecisionConte
                 cand->block_mi.ref_frame[0]       = rf[0];
                 cand->block_mi.ref_frame[1]       = rf[1];
                 cand->block_mi.num_proj_ref       = ctx->wm_sample_info[rf[0]].num;
-                cand->skip_mode_allowed           = false;
 
                 int_mv cur_mv[2];
                 cur_mv[0].as_mv.col = ctx->sb_me_mv[list_idx_0][ref_idx_0].x;
@@ -1842,7 +1832,6 @@ static void av2_inject_amvd_candidates(PictureControlSet* pcs, ModeDecisionConte
                 for (int drl = 0; drl < max_drl_index; drl++) {
                     ModeDecisionCandidate* cand       = &cand_array[cand_idx];
                     cand->block_mi.use_intrabc        = 0;
-                    cand->skip_mode_allowed           = false;
                     cand->block_mi.mode               = SV1_NEWMV;
                     cand->block_mi.ref_frame[0]       = to_inject_ref_type;
                     cand->block_mi.ref_frame[1]       = SV1_NONE_FRAME;
@@ -1994,7 +1983,6 @@ static void av2_inject_amvd_candidates(PictureControlSet* pcs, ModeDecisionConte
                             cand->block_mi.ref_frame[0]       = rf[0];
                             cand->block_mi.ref_frame[1]       = rf[1];
                             cand->block_mi.num_proj_ref       = ctx->wm_sample_info[rf[0]].num;
-                            cand->skip_mode_allowed           = false;
 
                             xd->mi[0] = &cand->mbmi;
 
@@ -2166,7 +2154,6 @@ static void av2_inject_global_candidates(PictureControlSet* pcs, ModeDecisionCon
             cand->block_mi.mode               = SV1_GLOBALMV;
             cand->block_mi.motion_mode        = SV1_SIMPLE_TRANSLATION;
             cand->block_mi.use_intrabc        = 0;
-            cand->skip_mode_allowed           = false;
             cand->block_mi.ref_frame[0]       = rf[0];
             cand->block_mi.ref_frame[1]       = rf[1];
             cand->block_mi.mv[0].as_int       = to_inj_mv.as_int;
@@ -2232,7 +2219,6 @@ static void av2_inject_global_candidates(PictureControlSet* pcs, ModeDecisionCon
             cand->block_mi.motion_mode        = SV1_SIMPLE_TRANSLATION;
             cand->block_mi.is_interintra_used = 0;
             cand->block_mi.use_intrabc        = 0;
-            cand->skip_mode_allowed           = false;
             cand->block_mi.mv[0].as_int       = to_inj_mv0.as_int;
             cand->block_mi.mv[1].as_int       = to_inj_mv1.as_int;
             cand->block_mi.ref_frame[0]       = rf[0];
@@ -2311,7 +2297,6 @@ static void av2_inject_warp_candidates(PictureControlSet* pcs, ModeDecisionConte
                         cand->block_mi.mode         = SV1_NEARMV;
                         cand->block_mi.motion_mode  = SV1_SIMPLE_TRANSLATION;
                         cand->block_mi.use_intrabc  = 0;
-                        cand->skip_mode_allowed     = false;
                         cand->block_mi.ref_frame[0] = rf[0];
                         cand->block_mi.ref_frame[1] = rf[1];
 
@@ -2492,7 +2477,6 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
         if (ctx->wm_ctrls.warp_causal) {
             ModeDecisionCandidate* cand       = &cand_array[cand_total_cnt];
             cand->block_mi.use_intrabc        = 0;
-            cand->skip_mode_allowed           = false;
             cand->block_mi.mode               = SV1_NEWMV;
             cand->block_mi.mv[0].as_int       = to_inj_mv.as_int;
             cand->block_mi.ref_frame[0]       = to_inject_ref_type;
@@ -2592,7 +2576,6 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
         if (ctx->wm_ctrls.warp_newmv_delta) {
             ModeDecisionCandidate* cand0       = &cand_array[cand_total_cnt];
             cand0->block_mi.use_intrabc        = 0;
-            cand0->skip_mode_allowed           = false;
             cand0->block_mi.mode               = SV1_NEWMV;
             cand0->block_mi.mv[0].as_int       = to_inj_mv.as_int;
             cand0->block_mi.ref_frame[0]       = to_inject_ref_type;
@@ -2623,7 +2606,6 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
                          warp_precision_idx++) {
                         ModeDecisionCandidate* cand       = &cand_array[cand_total_cnt];
                         cand->block_mi.use_intrabc        = 0;
-                        cand->skip_mode_allowed           = false;
                         cand->block_mi.mode               = SV1_NEWMV;
                         cand->block_mi.mv[0].as_int       = to_inj_mv.as_int;
                         cand->block_mi.ref_frame[0]       = to_inject_ref_type;
@@ -2725,7 +2707,6 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
         if (ctx->wm_ctrls.warp_extend) {
             ModeDecisionCandidate* cand0       = &cand_array[cand_total_cnt];
             cand0->block_mi.use_intrabc        = 0;
-            cand0->skip_mode_allowed           = false;
             cand0->block_mi.mode               = SV1_NEWMV;
             cand0->block_mi.mv[0].as_int       = to_inj_mv.as_int;
             cand0->block_mi.ref_frame[0]       = to_inject_ref_type;
@@ -2748,7 +2729,6 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
             if ((allowed_motion_modes & (1 << WARP_EXTEND))) {
                 ModeDecisionCandidate* cand       = &cand_array[cand_total_cnt];
                 cand->block_mi.use_intrabc        = 0;
-                cand->skip_mode_allowed           = false;
                 cand->block_mi.mode               = SV1_NEWMV;
                 cand->block_mi.mv[0].as_int       = to_inj_mv.as_int;
                 cand->block_mi.ref_frame[0]       = to_inject_ref_type;
@@ -2978,7 +2958,6 @@ static void av2_unipred_3x3_candidates_injection(PictureControlSet* pcs, ModeDec
                 if (!ctx->corrupted_mv_check || is_valid_mv_diff(best_pred_mv, to_inj_mv, to_inj_mv, 0)) {
                     ModeDecisionCandidate* cand       = &cand_array[cand_total_cnt];
                     cand->block_mi.use_intrabc        = 0;
-                    cand->skip_mode_allowed           = false;
                     cand->block_mi.mode               = SV1_NEWMV;
                     cand->block_mi.motion_mode        = SV1_SIMPLE_TRANSLATION;
                     cand->block_mi.is_interintra_used = 0;
@@ -3091,7 +3070,6 @@ static void av2_bipred_3x3_candidates_injection(PictureControlSet* pcs, ModeDeci
                     if (!ctx->corrupted_mv_check || is_valid_mv_diff(best_pred_mv, to_inj_mv0, to_inj_mv1, 1)) {
                         ModeDecisionCandidate* cand       = &cand_array[cand_total_cnt];
                         cand->block_mi.use_intrabc        = 0;
-                        cand->skip_mode_allowed           = false;
                         cand->block_mi.mv[0].as_int       = to_inj_mv0.as_int;
                         cand->block_mi.mv[1].as_int       = to_inj_mv1.as_int;
                         cand->block_mi.mode               = SV1_NEW_NEWMV;
@@ -3151,7 +3129,6 @@ static void av2_bipred_3x3_candidates_injection(PictureControlSet* pcs, ModeDeci
                     if (!ctx->corrupted_mv_check || is_valid_mv_diff(best_pred_mv, to_inj_mv0, to_inj_mv1, 1)) {
                         ModeDecisionCandidate* cand       = &cand_array[cand_total_cnt];
                         cand->block_mi.use_intrabc        = 0;
-                        cand->skip_mode_allowed           = false;
                         cand->block_mi.mv[0].as_int       = to_inj_mv0.as_int;
                         cand->block_mi.mv[1].as_int       = to_inj_mv1.as_int;
                         cand->block_mi.mode               = SV1_NEW_NEWMV;
@@ -3225,7 +3202,6 @@ static void av2_inject_pme_candidates(PictureControlSet* pcs, ModeDecisionContex
                     if (!ctx->corrupted_mv_check || is_valid_mv_diff(best_pred_mv, to_inj_mv, to_inj_mv, 0)) {
                         ModeDecisionCandidate* cand       = &cand_array[cand_total_cnt];
                         cand->block_mi.use_intrabc        = 0;
-                        cand->skip_mode_allowed           = false;
                         cand->block_mi.mode               = SV1_NEWMV;
                         cand->block_mi.motion_mode        = SV1_SIMPLE_TRANSLATION;
                         cand->block_mi.is_interintra_used = 0;
@@ -3282,7 +3258,6 @@ static void av2_inject_pme_candidates(PictureControlSet* pcs, ModeDecisionContex
                     if (!ctx->corrupted_mv_check || is_valid_mv_diff(best_pred_mv, to_inj_mv0, to_inj_mv1, 1)) {
                         ModeDecisionCandidate* cand       = &cand_array[cand_total_cnt];
                         cand->block_mi.use_intrabc        = 0;
-                        cand->skip_mode_allowed           = false;
                         cand->block_mi.mv[0].as_int       = to_inj_mv0.as_int;
                         cand->block_mi.mv[1].as_int       = to_inj_mv1.as_int;
                         cand->block_mi.mode               = SV1_NEW_NEWMV;
@@ -3932,7 +3907,6 @@ static void inject_intra_bc_candidates(PictureControlSet* pcs, ModeDecisionConte
         cand->block_mi.mode                       = SV1_DC_PRED;
         cand->block_mi.motion_mode                = SV1_SIMPLE_TRANSLATION;
         cand->block_mi.is_interintra_used         = 0;
-        cand->skip_mode_allowed                   = false;
         cand->block_mi.mv[0].as_int               = dv_cand[dv_i].as_int;
         cand->block_mi.interp_filters             = av1_broadcast_interp_filter(BILINEAR);
 
@@ -3985,7 +3959,6 @@ static void inject_intra_candidates(PictureControlSet* pcs, ModeDecisionContext*
     cand->mbmi.skip_mode    = 0;
 
     // Set generic fields in the AV1 struct for all intra candidates
-    cand->skip_mode_allowed                   = false;
     cand->block_mi.mode                       = 0;
     cand->block_mi.use_intrabc                = 0;
     cand->block_mi.angle_delta[PLANE_TYPE_Y]  = 0;
@@ -4172,7 +4145,6 @@ static void inject_sframe_backup_candidate(PictureControlSet* pcs, ModeDecisionC
     if (!ctx->corrupted_mv_check || is_valid_mv_diff(best_pred_mv, (Mv){{0, 0}}, (Mv){{0, 0}}, 0)) {
         ModeDecisionCandidate* cand       = &cand_array[cand_total_cnt];
         cand->block_mi.use_intrabc        = 0;
-        cand->skip_mode_allowed           = false;
         cand->block_mi.mode               = SV1_NEWMV;
         cand->block_mi.motion_mode        = SV1_SIMPLE_TRANSLATION;
         cand->block_mi.mv[0]              = (Mv){{0, 0}};
@@ -4530,20 +4502,11 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
                                    0 /*allow_update_cdf*/,
                                    NULL);
         }
-
-        if (blk_ptr->block_mi.use_intrabc == 0) {
-            cand->skip_mode_allowed = false;
-        }
     }
 
     // Set TX and coeff-related data
     blk_ptr->block_has_coeff   = ((cand_bf->block_has_coeff) > 0) ? true : false;
     ctx->blk_ptr->cnt_nz_coeff = cand_bf->cnt_nz_coeff;
-
-    // If skip_mode is allowed, and block has no coeffs, use skip_mode
-    if (cand->skip_mode_allowed == true) {
-        blk_ptr->block_mi.skip_mode |= !blk_ptr->block_has_coeff;
-    }
 
     assert(IMPLIES(pcs->ppcs->av2_cm->features.interp_filter == SWITCHABLE && blk_ptr->block_mi.skip_mode,
                    cand->block_mi.interp_filters == 0));

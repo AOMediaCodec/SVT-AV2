@@ -52,7 +52,6 @@ typedef struct ModeDecisionCandidate {
     TxType             transform_type_uv;
 
     CandClass cand_class;
-    bool      skip_mode_allowed;
     uint8_t   palette_map_idx;
 } ModeDecisionCandidate;
 
