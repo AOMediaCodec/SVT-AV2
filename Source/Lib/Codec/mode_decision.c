@@ -4457,12 +4457,6 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
                        (blk_ptr->block_mi.comp_group_idx == 0 && blk_ptr->block_mi.compound_idx == 1)));
 #endif
 
-        if (blk_ptr->block_mi.motion_mode == SV1_WARPED_CAUSAL ||
-            (cand->block_mi.mode == SV1_GLOBALMV || cand->block_mi.mode == SV1_GLOBAL_GLOBALMV)) {
-            svt_memcpy(&ctx->blk_ptr->wm_params_l0, &cand->wm_params_l0, sizeof(WarpedMotionParams));
-            svt_memcpy(&ctx->blk_ptr->wm_params_l1, &cand->wm_params_l1, sizeof(WarpedMotionParams));
-        }
-
         {
             MACROBLOCKD* const      xd             = &ctx->av2x->e_mbd;
             MB_MODE_INFO* const     mbmi           = &blk_ptr->mbmi;
