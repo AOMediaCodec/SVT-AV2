@@ -46,6 +46,7 @@
 #include "segmentation.h"
 #include "avm_compat/av2/common/mvref_common.h"
 #include "avm_compat/av2/common/reconinter.h"
+#include "avm_compat/av2/encoder/encodemv.h"
 
 void av2_find_mv_refs(const AV2_COMMON* cm, const MACROBLOCKD* xd, MB_MODE_INFO* mi, MV_REFERENCE_FRAME ref_frame,
                       uint8_t ref_mv_count[MODE_CTX_REF_FRAMES], CANDIDATE_MV ref_mv_stack[][MAX_REF_MV_STACK_SIZE],
@@ -1797,8 +1798,6 @@ static int md_subpel_search(SUBPEL_STAGE       search_stage, //ME or PME
     return besterr;
 }
 
-int av2_choose_best_mvref(ModeDecisionContext* ctx, MB_MODE_INFO* mbmi, int idx);
-
 // Copy ME_MVs (generated @ PA) from input buffer (pcs-> .. ->me_results) to local
 // MD buffers (ctx->sb_me_mv)
 static void read_refine_me_mvs(PictureControlSet* pcs, ModeDecisionContext* ctx) {
@@ -1849,16 +1848,22 @@ static void read_refine_me_mvs(PictureControlSet* pcs, ModeDecisionContext* ctx)
                     MACROBLOCKD* xd2 = &ctx->av2x->e_mbd;
 
                     MB_MODE_INFO mbmi;
-                    mbmi.mode            = NEWMV;
-                    mbmi.skip_mode       = 0;
-                    mbmi.use_amvd        = 0;
-                    mbmi.mv[0].as_mv.col = me_mv.x;
-                    mbmi.mv[0].as_mv.row = me_mv.y;
-                    mbmi.ref_frame[0]    = svt2_get_ref_frame_type(list, ref);
-                    mbmi.ref_frame[1]    = NONE_FRAME;
-                    mbmi.ref_mv_idx[0]   = av2_choose_best_mvref(ctx, &mbmi, 0);
-                    int_mv mvref         = xd2->ref_mv_stack[mbmi.ref_frame[0]][mbmi.ref_mv_idx[0]].this_mv;
-                    ctx->ref_mv.as_int   = (uint32_t)mvref.as_int;
+                    mbmi.mode             = NEWMV;
+                    mbmi.skip_mode        = 0;
+                    mbmi.use_amvd         = 0;
+                    mbmi.mv[0].as_mv.col  = me_mv.x;
+                    mbmi.mv[0].as_mv.row  = me_mv.y;
+                    mbmi.ref_frame[0]     = svt2_get_ref_frame_type(list, ref);
+                    mbmi.ref_frame[1]     = NONE_FRAME;
+                    mbmi.max_mv_precision = pcs->ppcs->av2_cm->features.fr_mv_precision;
+                    mbmi.pb_mv_precision  = pcs->ppcs->av2_cm->features.fr_mv_precision;
+                    set_precision_set(NULL, NULL, &mbmi, NOT_USED_VALUE, NULL);
+                    set_most_probable_mv_precision(NULL, &mbmi, NOT_USED_VALUE);
+                    mbmi.ref_mv_idx[0]   = av2_choose_best_mvref(pcs->ppcs->av2_cm, ctx, &mbmi);
+                    const int ref_mv_idx = get_ref_mv_idx(&mbmi, 0);
+                    int_mv mvref         = av2_get_ref_mv_from_stack(0, mbmi.ref_frame, ref_mv_idx, /*x->mbmi_ext*/ xd2, &mbmi);
+                    ctx->ref_mv.x        = (uint16_t)mvref.as_mv.col;
+                    ctx->ref_mv.y        = (uint16_t)mvref.as_mv.row;
                 }
 
                 // TODO: Update search funcs to use int32_t mv components
@@ -2166,8 +2171,6 @@ static void build_single_ref_mvp_array(PictureControlSet* pcs, ModeDecisionConte
 
 bool svt_aom_is_valid_unipred_ref(ModeDecisionContext* ctx, uint8_t inter_cand_group, uint8_t list_idx,
                                   uint8_t ref_idx);
-int  av2_choose_best_mvref(ModeDecisionContext* ctx, MB_MODE_INFO* mbmi, int idx);
-
 /*
 * Performs an ME search around MVP(s)
 * For a given (block, list_idx, ref_idx), if PME search is skipped then set ME_MV=ME_MV to preserve PME candidate = (ME_MV, PME_MV)
@@ -2295,16 +2298,22 @@ static void pme_search(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
                 MACROBLOCKD* xd2 = &ctx->av2x->e_mbd;
 
                 MB_MODE_INFO mbmi;
-                mbmi.mode            = NEWMV;
-                mbmi.skip_mode       = 0;
-                mbmi.use_amvd        = 0;
-                mbmi.mv[0].as_mv.col = best_mvp.x;
-                mbmi.mv[0].as_mv.row = best_mvp.y;
-                mbmi.ref_frame[0]    = svt2_get_ref_frame_type(list_idx, ref_idx);
-                mbmi.ref_frame[1]    = NONE_FRAME;
-                mbmi.ref_mv_idx[0]   = av2_choose_best_mvref(ctx, &mbmi, 0);
-                int_mv mvref         = xd2->ref_mv_stack[mbmi.ref_frame[0]][mbmi.ref_mv_idx[0]].this_mv;
-                ctx->ref_mv.as_int   = (uint32_t)mvref.as_int;
+                mbmi.mode             = NEWMV;
+                mbmi.skip_mode        = 0;
+                mbmi.use_amvd         = 0;
+                mbmi.mv[0].as_mv.col  = best_mvp.x;
+                mbmi.mv[0].as_mv.row  = best_mvp.y;
+                mbmi.ref_frame[0]     = svt2_get_ref_frame_type(list_idx, ref_idx);
+                mbmi.ref_frame[1]     = NONE_FRAME;
+                mbmi.max_mv_precision = pcs->ppcs->av2_cm->features.fr_mv_precision;
+                mbmi.pb_mv_precision  = pcs->ppcs->av2_cm->features.fr_mv_precision;
+                set_precision_set(NULL, NULL, &mbmi, NOT_USED_VALUE, NULL);
+                set_most_probable_mv_precision(NULL, &mbmi, NOT_USED_VALUE);
+                mbmi.ref_mv_idx[0]   = av2_choose_best_mvref(pcs->ppcs->av2_cm, ctx, &mbmi);
+                const int ref_mv_idx = get_ref_mv_idx(&mbmi, 0);
+                int_mv mvref         = av2_get_ref_mv_from_stack(0, mbmi.ref_frame, ref_mv_idx, /*x->mbmi_ext*/ xd2, &mbmi);
+                ctx->ref_mv.x        = (uint16_t)mvref.as_mv.col;
+                ctx->ref_mv.y        = (uint16_t)mvref.as_mv.row;
             }
 
             md_full_pel_search(pcs,
