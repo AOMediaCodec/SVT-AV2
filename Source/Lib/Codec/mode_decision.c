@@ -2130,7 +2130,6 @@ static void av2_inject_global_candidates(PictureControlSet* pcs, ModeDecisionCon
 
         //single ref/list
         if (rf[1] == SV1_NONE_FRAME) {
-            const MvReferenceFrame frame_type = rf[0];
             const uint8_t          list_idx   = get_list_idx(rf[0]);
             const uint8_t          ref_idx    = get_ref_frame_idx(rf[0]);
             if (!svt_aom_is_valid_unipred_ref(ctx, GLOBAL_GROUP, list_idx, ref_idx)) {
@@ -2270,7 +2269,6 @@ static void av2_inject_warp_candidates(PictureControlSet* pcs, ModeDecisionConte
 
         //single ref/list
         if (rf[1] == SV1_NONE_FRAME) {
-            MvReferenceFrame frame_type = rf[0];
             uint8_t          list_idx   = get_list_idx(rf[0]);
             uint8_t          ref_idx    = get_ref_frame_idx(rf[0]);
             // Always consider the 2 closet ref frames (i.e. ref_idx=0) @ MVP cand generation
@@ -4498,16 +4496,6 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
     blk_ptr->block_has_coeff   = ((cand_bf->block_has_coeff) > 0) ? true : false;
     ctx->blk_ptr->cnt_nz_coeff = cand_bf->cnt_nz_coeff;
 
-    assert(IMPLIES(pcs->ppcs->av2_cm->features.interp_filter == SWITCHABLE && blk_ptr->block_mi.skip_mode,
-                   cand->block_mi.interp_filters == 0));
-    if (blk_ptr->block_mi.skip_mode) {
-        blk_ptr->block_has_coeff = 0;
-        cand_bf->y_has_coeff     = 0;
-        cand_bf->u_has_coeff     = 0;
-        cand_bf->v_has_coeff     = 0;
-    }
-
-    blk_ptr->block_mi.skip = !blk_ptr->block_has_coeff;
     blk_ptr->y_has_coeff   = cand_bf->y_has_coeff;
     blk_ptr->u_has_coeff   = cand_bf->u_has_coeff;
     blk_ptr->v_has_coeff   = cand_bf->v_has_coeff;

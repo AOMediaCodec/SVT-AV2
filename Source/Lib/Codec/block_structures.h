@@ -81,13 +81,6 @@ typedef struct BlockModeInfo {
      *   1 indicates that the averaging scheme should be used for blending.*/
     uint8_t compound_idx : 1;
 #endif
-    // possible values: 0,1; skip coeff only. as defined in section 6.10.11 of the av1 text
-    uint8_t skip : 1;
-
-    /*!< 1 indicates that this block will use some default settings and skip mode info.
-     * 0 indicates that the mode info is not skipped. */
-    // possible values: 0,1; skip mode_info + coeff. as defined in section 6.10.10 of the av1 text
-    uint8_t skip_mode : 1;
     /*! \brief Whether intrabc is used. */
     uint8_t use_intrabc : 1;
 } BlockModeInfo;
@@ -96,7 +89,6 @@ typedef struct MbModeInfo {
     BlockModeInfo       block_mi;
     BlockSize           bsize;
     uint8_t             segment_id;
-    int8_t              cdef_strength;
 } MbModeInfo;
 
 static AOM_INLINE int SV1_has_second_ref(const BlockModeInfo* block_mi) {
