@@ -276,24 +276,25 @@ static void determine_compound_mode(PictureControlSet* pcs, ModeDecisionContext*
     }
 }
 
-
 // For subpel precision MVs, ensure the MV can be signaled with the set precision, based
 // on the ref_mv. If not, adjust the MV so it can be signaled.  For example, (11, 5) could
 // not be signaled with ref_mv (10, 4) using quarter-pel precision. For fullpel (or lower)
 // precision, the ref_mvs will have their precision reduced via lower_mv_precision when
 // constructing the MVs at the decoder, so this padding is unnecessary (spec 5.20.7.13).
-static INLINE void make_mv_precision_compliant(MB_MODE_INFO* mbmi, int_mv ref_mv, int idx) {
+static INLINE void make_mv_precision_compliant(MACROBLOCKD* xd, MB_MODE_INFO* mbmi, int idx) {
+    const int    ref_mv_idx = get_ref_mv_idx(mbmi, idx);
+    const int_mv ref_mv     = av2_get_ref_mv_from_stack(idx, mbmi->ref_frame, ref_mv_idx, /*x->mbmi_ext*/ xd, mbmi);
+
     // Ensure the current MV can be signaled with the selected MV precision.
     if (mbmi->pb_mv_precision >= MV_PRECISION_HALF_PEL) {
-        MV sub_mv_offset = { 0, 0 };
+        MV sub_mv_offset = {0, 0};
         get_phase_from_mv(ref_mv.as_mv, &sub_mv_offset, mbmi->pb_mv_precision);
         mbmi->mv[idx].as_mv.row += sub_mv_offset.row;
         mbmi->mv[idx].as_mv.col += sub_mv_offset.col;
-    }
-    else {
+    } else {
         lower_mv_precision(&mbmi->mv[idx].as_mv, mbmi->pb_mv_precision);
         svt_aom_assert_err(is_this_mv_precision_compliant(mbmi->mv[idx].as_mv, mbmi->pb_mv_precision),
-            "Invalid MV precision");
+                           "Invalid MV precision");
     }
 }
 
@@ -307,19 +308,25 @@ static INLINE void make_mv_precision_compliant(MB_MODE_INFO* mbmi, int_mv ref_mv
 // second DRL, the mbmi->ref_mv_idx[0] - which is the DRL of the first ref - must be set before
 // calling this function.
 int av2_choose_best_mvref(const AV2_COMMON* const cm, ModeDecisionContext* ctx, MB_MODE_INFO* mbmi) {
-    MACROBLOCK* const  x     = ctx->av2x;
-    MACROBLOCKD* const xd    = &x->e_mbd;
-    const int ref_mv_idx_idx = has_second_drl(mbmi) ? 1 : 0;
-    const int max_drl_bits   = cm->features.max_drl_bits;
-    int best_drli            = 0;
-    int best_rate            = INT32_MAX;
+    MACROBLOCK* const  x              = ctx->av2x;
+    MACROBLOCKD* const xd             = &x->e_mbd;
+    const int          ref_mv_idx_idx = has_second_drl(mbmi) ? 1 : 0;
+    const int          max_drl_bits   = cm->features.max_drl_bits;
+    int                best_drli      = 0;
+    int                best_rate      = INT32_MAX;
 
-    const int max_drl = get_drl_refmv_count(max_drl_bits, x, mbmi->ref_frame,
-        mbmi->mode, ref_mv_idx_idx, has_second_drl(mbmi), mbmi->use_amvd,  mbmi->skip_mode);
+    const int max_drl = get_drl_refmv_count(max_drl_bits,
+                                            x,
+                                            mbmi->ref_frame,
+                                            mbmi->mode,
+                                            ref_mv_idx_idx,
+                                            has_second_drl(mbmi),
+                                            mbmi->use_amvd,
+                                            mbmi->skip_mode);
 
     for (int drli = 0; drli < max_drl; drli++) {
         mbmi->ref_mv_idx[ref_mv_idx_idx] = drli;
-        int rate = get_drl_cost(ctx, max_drl_bits, mbmi, &ctx->md_rate_est_ctx->mode_costs);
+        int rate                         = get_drl_cost(ctx, max_drl_bits, mbmi, &ctx->md_rate_est_ctx->mode_costs);
         rate += get_mv_diff_cost(cm, xd, mbmi, &ctx->md_rate_est_ctx->mv_costs);
 
         if (rate < best_rate) {
@@ -1023,12 +1030,12 @@ static void av2_inject_skip_mode_candidates(PictureControlSet* pcs, ModeDecision
 }
 
 static void av2_inject_new_near_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t* cand_tot_cnt) {
-    const AV2_COMMON* const cm = pcs->ppcs->av2_cm;
+    const AV2_COMMON* const cm         = pcs->ppcs->av2_cm;
     uint32_t               cand_idx   = *cand_tot_cnt;
     ModeDecisionCandidate* cand_array = ctx->fast_cand_array;
 
     MACROBLOCK* const  x   = ctx->av2x;
-    MACROBLOCKD* const xd = &x->e_mbd;
+    MACROBLOCKD* const xd  = &x->e_mbd;
 
     for (uint32_t ref_it = 0; ref_it < ctx->tot_ref_frame_types; ++ref_it) { //TODO use av2 equivalent
         MvReferenceFrame ref_pair = ctx->ref_frame_type_arr[ref_it];
@@ -1174,12 +1181,11 @@ static void av2_inject_new_near_candidates(PictureControlSet* pcs, ModeDecisionC
                         set_most_probable_mv_precision(NULL, &cand->mbmi, NOT_USED_VALUE);
 
                         cand->mbmi.ref_mv_idx[0] = drli; //which NEAR - first drl
-                        cand->mbmi.ref_mv_idx[1] = av2_choose_best_mvref(cm, ctx, &cand->mbmi); //which mvp for NEW - second drl
+                        cand->mbmi.ref_mv_idx[1] = av2_choose_best_mvref(
+                            cm, ctx, &cand->mbmi); //which mvp for NEW - second drl
 
                         // Ensure the current MV can be signaled with the MV precision
-                        const int ref_mv_idx = get_ref_mv_idx(&cand->mbmi, 1);
-                        int_mv mvref = av2_get_ref_mv_from_stack(1, cand->mbmi.ref_frame, ref_mv_idx, /*x->mbmi_ext*/ xd, &cand->mbmi);
-                        make_mv_precision_compliant(&cand->mbmi, mvref, 1);
+                        make_mv_precision_compliant(xd, &cand->mbmi, 1);
 
                         INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
                         ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv0.as_int;
@@ -1279,7 +1285,7 @@ static int svt2_choose_best_warp_mvref(PictureControlSet* pcs, ModeDecisionConte
         }
         const int_mv ref_mv = xd->ref_mv_stack[ref[0]][drli].this_mv;
         mbmi->mv[0]         = saved_mv;
-        make_mv_precision_compliant(mbmi, ref_mv, 0);
+        make_mv_precision_compliant(xd, mbmi, 0);
         const int cost =
             get_drl_cost(ctx, cm->features.max_drl_bits, mbmi, mode_costs) +
             av2_mv_bit_cost(
@@ -1363,10 +1369,10 @@ static void av2_inj_non_simple_modes(PictureControlSet* pcs, ModeDecisionContext
                 }
                 SUBPEL_MOTION_SEARCH_PARAMS ms_params = {0};
                 struct buf_2d               src_struct;
-                const int ref_mv_idx = get_ref_mv_idx(&cand->mbmi, ref);
-                int_mv ref_mv = av2_get_ref_mv_from_stack(ref, cand->mbmi.ref_frame, ref_mv_idx, /*x->mbmi_ext*/ xd, &cand->mbmi);
-                if (svt2_setup_subpel_ms_params(
-                        pcs, ctx, cand, &ref_mv.as_mv, bsize, &ms_params, &src_struct) &&
+                const int                   ref_mv_idx = get_ref_mv_idx(&cand->mbmi, ref);
+                int_mv                      ref_mv     = av2_get_ref_mv_from_stack(
+                    ref, cand->mbmi.ref_frame, ref_mv_idx, /*x->mbmi_ext*/ xd, &cand->mbmi);
+                if (svt2_setup_subpel_ms_params(pcs, ctx, cand, &ref_mv.as_mv, bsize, &ms_params, &src_struct) &&
                     av2_is_subpelmv_in_range(&ms_params.mv_limits, cand->mbmi.mv[ref].as_mv)) {
                     // Refine MV in a small range.
                     av2_refine_warped_mv(xd,
@@ -1403,7 +1409,7 @@ static void av2_inj_non_simple_modes(PictureControlSet* pcs, ModeDecisionContext
 
 static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t* candidate_total_cnt,
                                       const bool allow_bipred) {
-    const AV2_COMMON* const cm = pcs->ppcs->av2_cm;
+    const AV2_COMMON* const cm               = pcs->ppcs->av2_cm;
     const uint32_t         me_sb_addr       = ctx->me_sb_addr;
     const uint32_t         me_block_offset  = ctx->me_block_offset;
     ModeDecisionCandidate* cand_array       = ctx->fast_cand_array;
@@ -1467,9 +1473,7 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
                     cand->mbmi.ref_mv_idx[0] = av2_choose_best_mvref(cm, ctx, &cand->mbmi);
 
                     // Ensure the current MV can be signaled with the MV precision
-                    const int ref_mv_idx = get_ref_mv_idx(&cand->mbmi, 0);
-                    int_mv mvref = av2_get_ref_mv_from_stack(0, cand->mbmi.ref_frame, ref_mv_idx, /*x->mbmi_ext*/ xd, &cand->mbmi);
-                    make_mv_precision_compliant(&cand->mbmi, mvref, 0);
+                    make_mv_precision_compliant(xd, &cand->mbmi, 0);
 
                     INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
                     ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv.as_int;
@@ -1547,14 +1551,8 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
                     cand->mbmi.ref_mv_idx[1] = 0;
 
                     // Ensure the current MV can be signaled with the MV precision
-                    int ref_mv_idx = get_ref_mv_idx(&cand->mbmi, 0);
-                    int_mv mvref = av2_get_ref_mv_from_stack(0, cand->mbmi.ref_frame, ref_mv_idx, /*x->mbmi_ext*/ xd, &cand->mbmi);
-                    make_mv_precision_compliant(&cand->mbmi, mvref, 0);
-
-                    // Ensure the current MV can be signaled with the MV precision
-                    ref_mv_idx = get_ref_mv_idx(&cand->mbmi, 1);
-                    mvref = av2_get_ref_mv_from_stack(1, cand->mbmi.ref_frame, ref_mv_idx, /*x->mbmi_ext*/ xd, &cand->mbmi);
-                    make_mv_precision_compliant(&cand->mbmi, mvref, 1);
+                    make_mv_precision_compliant(xd, &cand->mbmi, 0);
+                    make_mv_precision_compliant(xd, &cand->mbmi, 1);
 
                     cand->mbmi.interinter_comp.type = COMPOUND_AVERAGE;
                     cand->mbmi.comp_group_idx       = 0;
@@ -1699,8 +1697,9 @@ static void av2_inject_jmvd_candidates(PictureControlSet* pcs, ModeDecisionConte
         const uint8_t cap_max_drl_index = MIN(ctx->jmvd_ctrls.max_drl, max_drl_index);
 
         for (uint8_t drli = 0; drli < cap_max_drl_index; drli++) {
-            const int_mv ref_mvs[2] = {av2_get_ref_mv_from_stack(0, base_mbmi.ref_frame, drli, /*x->mbmi_ext*/ xd, &base_mbmi),
-                                       av2_get_ref_mv_from_stack(1, base_mbmi.ref_frame, drli, /*x->mbmi_ext*/ xd, &base_mbmi)};
+            const int_mv ref_mvs[2] = {
+                av2_get_ref_mv_from_stack(0, base_mbmi.ref_frame, drli, /*x->mbmi_ext*/ xd, &base_mbmi),
+                av2_get_ref_mv_from_stack(1, base_mbmi.ref_frame, drli, /*x->mbmi_ext*/ xd, &base_mbmi)};
 
             for (uint8_t scale_mode = 0; scale_mode < JOINT_NEWMV_SCALE_FACTOR_CNT; scale_mode++) {
                 if (cand_idx + 1 >= pcs->ppcs->max_can_count) {
@@ -1840,18 +1839,19 @@ static void av2_inject_amvd_candidates(PictureControlSet* pcs, ModeDecisionConte
                     cand->mbmi.ref_mv_idx[1]   = 0;
                     cand->mbmi.use_amvd        = 1;
 
-                    int ref_mv_idx = get_ref_mv_idx(&cand->mbmi, 0);
-                    int_mv mvref = av2_get_ref_mv_from_stack(0, cand->mbmi.ref_frame, ref_mv_idx, /*x->mbmi_ext*/ xd, &cand->mbmi);
-
-                    // Ensure the current MV can be signaled with the MV precision
                     cand->mbmi.max_mv_precision = pcs->ppcs->av2_cm->features.fr_mv_precision;
                     cand->mbmi.pb_mv_precision  = pcs->ppcs->av2_cm->features.fr_mv_precision;
                     set_precision_set(NULL, NULL, &cand->mbmi, NOT_USED_VALUE, NULL);
                     set_most_probable_mv_precision(NULL, &cand->mbmi, NOT_USED_VALUE);
-                    make_mv_precision_compliant(&cand->mbmi, mvref, 0);
+
+                    // Ensure the current MV can be signaled with the MV precision
+                    make_mv_precision_compliant(xd, &cand->mbmi, 0);
 
                     xd->mi[0] = &cand->mbmi;
 
+                    int    ref_mv_idx = get_ref_mv_idx(&cand->mbmi, 0);
+                    int_mv mvref      = av2_get_ref_mv_from_stack(
+                        0, cand->mbmi.ref_frame, ref_mv_idx, /*x->mbmi_ext*/ xd, &cand->mbmi);
                     const struct buf_2d         saved_pre = xd->plane[0].pre[0];
                     SUBPEL_MOTION_SEARCH_PARAMS ms_params;
                     struct buf_2d               src_struct;
@@ -2502,10 +2502,8 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
                 cand->mbmi.wm_params[0].invalid = 1;
                 cand->mbmi.wm_params[1].invalid = 1;
 
-                int ref_mv_idx = get_ref_mv_idx(&cand->mbmi, 0);
-                int_mv mvref = av2_get_ref_mv_from_stack(0, cand->mbmi.ref_frame, ref_mv_idx, /*x->mbmi_ext*/ xd, &cand->mbmi);
-
-                make_mv_precision_compliant(&cand->mbmi, mvref, 0);
+                // Ensure the current MV can be signaled with the MV precision
+                make_mv_precision_compliant(xd, &cand->mbmi, 0);
 
                 // make_mv_precision_compliant may shift mv[0], and the refinement below
                 // evaluates wm_params[0] at mv[0], so project from the compliant MV.
@@ -2532,6 +2530,9 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
                     cand->mbmi.pb_mv_precision >= MV_PRECISION_ONE_PEL) {
                     SUBPEL_MOTION_SEARCH_PARAMS ms_params = {0};
                     struct buf_2d               src_struct;
+                    int                         ref_mv_idx = get_ref_mv_idx(&cand->mbmi, 0);
+                    int_mv                      mvref      = av2_get_ref_mv_from_stack(
+                        0, cand->mbmi.ref_frame, ref_mv_idx, /*x->mbmi_ext*/ xd, &cand->mbmi);
                     if (svt2_setup_subpel_ms_params(pcs, ctx, cand, &mvref.as_mv, bsize, &ms_params, &src_struct) &&
                         av2_is_subpelmv_in_range(&ms_params.mv_limits,
                                                  cand->mbmi.mv[0].as_mv)) { // Refine MV in a small range.
@@ -2624,12 +2625,13 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
                         set_most_probable_mv_precision(NULL, &cand->mbmi, NOT_USED_VALUE);
                         cand->mbmi.ref_mv_idx[0] = svt2_choose_best_warp_mvref(pcs, ctx, &cand->mbmi);
 
-                        int ref_mv_idx = get_ref_mv_idx(&cand->mbmi, 0);
-                        int_mv mvref = av2_get_ref_mv_from_stack(0, cand->mbmi.ref_frame, ref_mv_idx, /*x->mbmi_ext*/ xd, &cand->mbmi);
-                        make_mv_precision_compliant(&cand->mbmi, mvref, 0);
+                        // Ensure the current MV can be signaled with the MV precision
+                        make_mv_precision_compliant(xd, &cand->mbmi, 0);
 
+                        int    ref_mv_idx = get_ref_mv_idx(&cand->mbmi, 0);
+                        int_mv mvref      = av2_get_ref_mv_from_stack(
+                            0, cand->mbmi.ref_frame, ref_mv_idx, /*x->mbmi_ext*/ xd, &cand->mbmi);
                         int valid = 0;
-
                         if (!allow_warp_parameter_signaling(cm, &cand->mbmi)) {
                             if (cand->mbmi.warp_precision_idx) {
                                 continue;
@@ -2745,9 +2747,7 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
                 cand->mbmi.ref_mv_idx[0] = svt2_choose_best_warp_mvref(pcs, ctx, &cand->mbmi);
 
                 // Ensure the current MV can be signaled with the MV precision
-                int ref_mv_idx = get_ref_mv_idx(&cand->mbmi, 0);
-                int_mv mvref = av2_get_ref_mv_from_stack(0, cand->mbmi.ref_frame, ref_mv_idx, /*x->mbmi_ext*/ xd, &cand->mbmi);
-                make_mv_precision_compliant(&cand->mbmi, mvref, 0);
+                make_mv_precision_compliant(xd, &cand->mbmi, 0);
 
                 if (cand->mbmi.pb_mv_precision < MV_PRECISION_ONE_PEL) {
                     // Don't bother with warp modes for MV precisions >1px
@@ -2770,7 +2770,9 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
                 WarpedMotionParams neighbor_params;
                 av2_get_neighbor_warp_model(cm, xd, neighbor_mi, &neighbor_params);
 
-                const int_mv                ref_mv    = mvref; //av2_get_ref_mv(x, 0);
+                int          ref_mv_idx = get_ref_mv_idx(&cand->mbmi, 0);
+                const int_mv ref_mv     = av2_get_ref_mv_from_stack(
+                    0, cand->mbmi.ref_frame, ref_mv_idx, /*x->mbmi_ext*/ xd, &cand->mbmi);
                 SUBPEL_MOTION_SEARCH_PARAMS ms_params = {0};
                 //   av2_make_default_subpel_ms_params(&ms_params, cpi, x, bsize,
                 //                                     &ref_mv.as_mv,
@@ -2963,9 +2965,7 @@ static void av2_unipred_3x3_candidates_injection(PictureControlSet* pcs, ModeDec
                     cand->mbmi.ref_mv_idx[0] = av2_choose_best_mvref(cm, ctx, &cand->mbmi);
 
                     // Ensure the current MV can be signaled with the MV precision
-                    int ref_mv_idx = get_ref_mv_idx(&cand->mbmi, 0);
-                    int_mv mvref = av2_get_ref_mv_from_stack(0, cand->mbmi.ref_frame, ref_mv_idx, /*x->mbmi_ext*/ xd, &cand->mbmi);
-                    make_mv_precision_compliant(&cand->mbmi, mvref, 0);
+                    make_mv_precision_compliant(xd, &cand->mbmi, 0);
 
                     INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
 
@@ -3082,14 +3082,8 @@ static void av2_bipred_3x3_candidates_injection(PictureControlSet* pcs, ModeDeci
                         cand->mbmi.ref_mv_idx[1] = 0;
 
                         // Ensure the current MV can be signaled with the MV precision
-                        int ref_mv_idx = get_ref_mv_idx(&cand->mbmi, 0);
-                        int_mv mvref = av2_get_ref_mv_from_stack(0, cand->mbmi.ref_frame, ref_mv_idx, /*x->mbmi_ext*/ xd, &cand->mbmi);
-                        make_mv_precision_compliant(&cand->mbmi, mvref, 0);
-
-                        // Ensure the current MV can be signaled with the MV precision
-                        ref_mv_idx = get_ref_mv_idx(&cand->mbmi, 1);
-                        mvref = av2_get_ref_mv_from_stack(1, cand->mbmi.ref_frame, ref_mv_idx, /*x->mbmi_ext*/ xd, &cand->mbmi);
-                        make_mv_precision_compliant(&cand->mbmi, mvref, 1);
+                        make_mv_precision_compliant(xd, &cand->mbmi, 0);
+                        make_mv_precision_compliant(xd, &cand->mbmi, 1);
 
                         cand->mbmi.interinter_comp.type = COMPOUND_AVERAGE;
                         cand->mbmi.comp_group_idx       = 0;
@@ -3147,14 +3141,8 @@ static void av2_bipred_3x3_candidates_injection(PictureControlSet* pcs, ModeDeci
                         cand->mbmi.ref_mv_idx[1] = 0;
 
                         // Ensure the current MV can be signaled with the MV precision
-                        int ref_mv_idx = get_ref_mv_idx(&cand->mbmi, 0);
-                        int_mv mvref = av2_get_ref_mv_from_stack(0, cand->mbmi.ref_frame, ref_mv_idx, /*x->mbmi_ext*/ xd, &cand->mbmi);
-                        make_mv_precision_compliant(&cand->mbmi, mvref, 0);
-
-                        // Ensure the current MV can be signaled with the MV precision
-                        ref_mv_idx = get_ref_mv_idx(&cand->mbmi, 1);
-                        mvref = av2_get_ref_mv_from_stack(1, cand->mbmi.ref_frame, ref_mv_idx, /*x->mbmi_ext*/ xd, &cand->mbmi);
-                        make_mv_precision_compliant(&cand->mbmi, mvref, 1);
+                        make_mv_precision_compliant(xd, &cand->mbmi, 0);
+                        make_mv_precision_compliant(xd, &cand->mbmi, 1);
 
                         cand->mbmi.interinter_comp.type = COMPOUND_AVERAGE;
                         cand->mbmi.comp_group_idx       = 0;
@@ -3175,12 +3163,12 @@ static void av2_bipred_3x3_candidates_injection(PictureControlSet* pcs, ModeDeci
 
 static void av2_inject_pme_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t* candidate_total_cnt,
                                       const bool allow_bipred) {
-    const AV2_COMMON* const      cm = pcs->ppcs->av2_cm;
+    const AV2_COMMON* const cm              = pcs->ppcs->av2_cm;
     ModeDecisionCandidate* cand_array      = ctx->fast_cand_array;
     Mv                     best_pred_mv[2] = {{{0}}, {{0}}};
     uint32_t               cand_total_cnt  = (*candidate_total_cnt);
     MACROBLOCK* const      x               = ctx->av2x;
-    MACROBLOCKD* const     xd              = &x->e_mbd;
+    MACROBLOCKD* const      xd              = &x->e_mbd;
 
     for (uint32_t ref_it = 0; ref_it < ctx->tot_ref_frame_types; ++ref_it) {
         MvReferenceFrame ref_pair = ctx->ref_frame_type_arr[ref_it];
@@ -3221,9 +3209,7 @@ static void av2_inject_pme_candidates(PictureControlSet* pcs, ModeDecisionContex
                         cand->mbmi.ref_mv_idx[0] = av2_choose_best_mvref(cm, ctx, &cand->mbmi);
 
                         // Ensure the current MV can be signaled with the MV precision
-                        int ref_mv_idx = get_ref_mv_idx(&cand->mbmi, 0);
-                        int_mv mvref = av2_get_ref_mv_from_stack(0, cand->mbmi.ref_frame, ref_mv_idx, /*x->mbmi_ext*/ xd, &cand->mbmi);
-                        make_mv_precision_compliant(&cand->mbmi, mvref, 0);
+                        make_mv_precision_compliant(xd, &cand->mbmi, 0);
 
                         INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
 
@@ -3274,7 +3260,6 @@ static void av2_inject_pme_candidates(PictureControlSet* pcs, ModeDecisionContex
                         cand->mbmi.ref_frame[0]    = svt2_get_ref_frame_type(list_idx_0, ref_idx_0);
                         cand->mbmi.ref_frame[1]    = svt2_get_ref_frame_type(list_idx_1, ref_idx_1);
 
-
                         cand->mbmi.max_mv_precision = pcs->ppcs->av2_cm->features.fr_mv_precision;
                         cand->mbmi.pb_mv_precision  = pcs->ppcs->av2_cm->features.fr_mv_precision;
                         set_precision_set(NULL, NULL, &cand->mbmi, NOT_USED_VALUE, NULL);
@@ -3283,14 +3268,9 @@ static void av2_inject_pme_candidates(PictureControlSet* pcs, ModeDecisionContex
                         cand->mbmi.ref_mv_idx[1] = 0;
 
                         // Ensure the current MV can be signaled with the MV precision
-                        int ref_mv_idx = get_ref_mv_idx(&cand->mbmi, 0);
-                        int_mv mvref = av2_get_ref_mv_from_stack(0, cand->mbmi.ref_frame, ref_mv_idx, /*x->mbmi_ext*/ xd, &cand->mbmi);
-                        make_mv_precision_compliant(&cand->mbmi, mvref, 0);
+                        make_mv_precision_compliant(xd, &cand->mbmi, 0);
+                        make_mv_precision_compliant(xd, &cand->mbmi, 1);
 
-                        // Ensure the current MV can be signaled with the MV precision
-                        ref_mv_idx = get_ref_mv_idx(&cand->mbmi, 1);
-                        mvref = av2_get_ref_mv_from_stack(1, cand->mbmi.ref_frame, ref_mv_idx, /*x->mbmi_ext*/ xd, &cand->mbmi);
-                        make_mv_precision_compliant(&cand->mbmi, mvref, 1);
                         cand->mbmi.interinter_comp.type = COMPOUND_AVERAGE;
                         cand->mbmi.comp_group_idx       = 0;
 

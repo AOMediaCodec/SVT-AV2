@@ -1861,9 +1861,9 @@ static void read_refine_me_mvs(PictureControlSet* pcs, ModeDecisionContext* ctx)
                     set_most_probable_mv_precision(NULL, &mbmi, NOT_USED_VALUE);
                     mbmi.ref_mv_idx[0]   = av2_choose_best_mvref(pcs->ppcs->av2_cm, ctx, &mbmi);
                     const int ref_mv_idx = get_ref_mv_idx(&mbmi, 0);
-                    int_mv mvref         = av2_get_ref_mv_from_stack(0, mbmi.ref_frame, ref_mv_idx, /*x->mbmi_ext*/ xd2, &mbmi);
-                    ctx->ref_mv.x        = (uint16_t)mvref.as_mv.col;
-                    ctx->ref_mv.y        = (uint16_t)mvref.as_mv.row;
+                    int_mv mvref = av2_get_ref_mv_from_stack(0, mbmi.ref_frame, ref_mv_idx, /*x->mbmi_ext*/ xd2, &mbmi);
+                    ctx->ref_mv.x = (uint16_t)mvref.as_mv.col;
+                    ctx->ref_mv.y = (uint16_t)mvref.as_mv.row;
                 }
 
                 // TODO: Update search funcs to use int32_t mv components
@@ -2311,9 +2311,9 @@ static void pme_search(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
                 set_most_probable_mv_precision(NULL, &mbmi, NOT_USED_VALUE);
                 mbmi.ref_mv_idx[0]   = av2_choose_best_mvref(pcs->ppcs->av2_cm, ctx, &mbmi);
                 const int ref_mv_idx = get_ref_mv_idx(&mbmi, 0);
-                int_mv mvref         = av2_get_ref_mv_from_stack(0, mbmi.ref_frame, ref_mv_idx, /*x->mbmi_ext*/ xd2, &mbmi);
-                ctx->ref_mv.x        = (uint16_t)mvref.as_mv.col;
-                ctx->ref_mv.y        = (uint16_t)mvref.as_mv.row;
+                int_mv    mvref = av2_get_ref_mv_from_stack(0, mbmi.ref_frame, ref_mv_idx, /*x->mbmi_ext*/ xd2, &mbmi);
+                ctx->ref_mv.x   = (uint16_t)mvref.as_mv.col;
+                ctx->ref_mv.y   = (uint16_t)mvref.as_mv.row;
             }
 
             md_full_pel_search(pcs,
