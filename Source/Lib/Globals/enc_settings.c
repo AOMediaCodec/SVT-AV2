@@ -1033,15 +1033,17 @@ void svt_av2_print_lib_params(SequenceControlSet* scs) {
             case SVT_AV2_RC_MODE_CQP_OR_CRF:
                 if (config->max_bit_rate) {
                     SVT_INFO(
-                        "SVT [config]: BRC mode / %s / max bitrate (kbps)\t\t\t: %s / %.2f / "
+                        "SVT [config]: BRC mode / %s / max bitrate (kbps)\t\t\t: %s / %d / "
                         "%d\n",
                         scs->tpl || scs->static_config.enable_variance_boost ? "rate factor" : "CQP Assignment",
                         scs->tpl || scs->static_config.enable_variance_boost ? "capped CRF" : "CQP",
+                        config->qp,
                         (int)config->max_bit_rate / 1000);
                 } else {
-                    SVT_INFO("SVT [config]: BRC mode / %s \t\t\t\t\t: %s\n",
+                    SVT_INFO("SVT [config]: BRC mode / %s \t\t\t\t\t: %s / %d \n",
                              scs->tpl || scs->static_config.enable_variance_boost ? "rate factor" : "CQP Assignment",
-                             scs->tpl || scs->static_config.enable_variance_boost ? "CRF" : "CQP");
+                             scs->tpl || scs->static_config.enable_variance_boost ? "CRF" : "CQP",
+                             config->qp);
                 }
                 break;
             case SVT_AV2_RC_MODE_VBR:
