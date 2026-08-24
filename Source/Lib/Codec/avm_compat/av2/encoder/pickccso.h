@@ -28,7 +28,8 @@ void ccso_search(AV2_COMMON* cm, MACROBLOCKD* xd, YV12_BUFFER_CONFIG* frame, Ccs
                  ,
                  ThreadData* td
 #endif
-);
+                 ,
+                 const bool ccso_early_termination, const bool ccso_luma_bypass);
 
 #ifdef __cplusplus
 } // extern "C"
