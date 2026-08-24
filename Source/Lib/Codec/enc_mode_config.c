@@ -3107,6 +3107,9 @@ void svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level) {
         txt_ctrls->satd_early_exit_th_inter = 0;
         txt_ctrls->satd_th_q_weight         = 0;
         txt_ctrls->txt_rate_cost_th         = 0;
+        txt_ctrls->skip_tx_search           = 0;
+        txt_ctrls->eob_adapt_skip_tx_search = 0;
+        txt_ctrls->skip_tx_search_max_eob   = 0;
         break;
     case 1:
         txt_ctrls->enabled                  = 1;
@@ -3116,6 +3119,9 @@ void svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level) {
         txt_ctrls->satd_early_exit_th_inter = 0;
         txt_ctrls->satd_th_q_weight         = 0;
         txt_ctrls->txt_rate_cost_th         = 0;
+        txt_ctrls->skip_tx_search           = 0;
+        txt_ctrls->eob_adapt_skip_tx_search = 0;
+        txt_ctrls->skip_tx_search_max_eob   = 0;
         break;
     case 2:
         txt_ctrls->enabled                  = 1;
@@ -3125,6 +3131,9 @@ void svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level) {
         txt_ctrls->satd_early_exit_th_inter = 20;
         txt_ctrls->satd_th_q_weight         = 1;
         txt_ctrls->txt_rate_cost_th         = 250;
+        txt_ctrls->skip_tx_search           = 1;
+        txt_ctrls->eob_adapt_skip_tx_search = 1;
+        txt_ctrls->skip_tx_search_max_eob   = 256;
         break;
     case 3:
         txt_ctrls->enabled                  = 1;
@@ -3134,6 +3143,9 @@ void svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level) {
         txt_ctrls->satd_early_exit_th_inter = 15;
         txt_ctrls->satd_th_q_weight         = 1;
         txt_ctrls->txt_rate_cost_th         = 250;
+        txt_ctrls->skip_tx_search           = 1;
+        txt_ctrls->eob_adapt_skip_tx_search = 1;
+        txt_ctrls->skip_tx_search_max_eob   = 256;
         break;
     case 4:
         txt_ctrls->enabled                  = 1;
@@ -3143,6 +3155,9 @@ void svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level) {
         txt_ctrls->satd_early_exit_th_inter = 10;
         txt_ctrls->satd_th_q_weight         = 1;
         txt_ctrls->txt_rate_cost_th         = 250;
+        txt_ctrls->skip_tx_search           = 1;
+        txt_ctrls->eob_adapt_skip_tx_search = 1;
+        txt_ctrls->skip_tx_search_max_eob   = 256;
         break;
     case 5:
         txt_ctrls->enabled                  = 1;
@@ -3152,6 +3167,9 @@ void svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level) {
         txt_ctrls->satd_early_exit_th_inter = 5;
         txt_ctrls->satd_th_q_weight         = 1;
         txt_ctrls->txt_rate_cost_th         = 100;
+        txt_ctrls->skip_tx_search           = 1;
+        txt_ctrls->eob_adapt_skip_tx_search = 1;
+        txt_ctrls->skip_tx_search_max_eob   = 256;
 
         break;
     case 6:
@@ -3162,6 +3180,9 @@ void svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level) {
         txt_ctrls->satd_early_exit_th_inter = 5;
         txt_ctrls->satd_th_q_weight         = 1;
         txt_ctrls->txt_rate_cost_th         = 100;
+        txt_ctrls->skip_tx_search           = 1;
+        txt_ctrls->eob_adapt_skip_tx_search = 1;
+        txt_ctrls->skip_tx_search_max_eob   = 256;
         break;
     case 7:
         // ref lvl_5
@@ -3172,6 +3193,9 @@ void svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level) {
         txt_ctrls->satd_early_exit_th_inter = 5;
         txt_ctrls->satd_th_q_weight         = 1;
         txt_ctrls->txt_rate_cost_th         = 100;
+        txt_ctrls->skip_tx_search           = 1;
+        txt_ctrls->eob_adapt_skip_tx_search = 1;
+        txt_ctrls->skip_tx_search_max_eob   = 256;
         break;
     case 8:
         txt_ctrls->enabled                  = 1;
@@ -3181,6 +3205,9 @@ void svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level) {
         txt_ctrls->satd_early_exit_th_inter = 5;
         txt_ctrls->satd_th_q_weight         = 1;
         txt_ctrls->txt_rate_cost_th         = 100;
+        txt_ctrls->skip_tx_search           = 1;
+        txt_ctrls->eob_adapt_skip_tx_search = 1;
+        txt_ctrls->skip_tx_search_max_eob   = 256;
         break;
     case 9:
         txt_ctrls->enabled                  = 1;
@@ -3190,6 +3217,9 @@ void svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level) {
         txt_ctrls->satd_early_exit_th_inter = 5;
         txt_ctrls->satd_th_q_weight         = 1;
         txt_ctrls->txt_rate_cost_th         = 65;
+        txt_ctrls->skip_tx_search           = 1;
+        txt_ctrls->eob_adapt_skip_tx_search = 1;
+        txt_ctrls->skip_tx_search_max_eob   = 256;
         break;
     case 10:
         txt_ctrls->enabled                  = 1;
@@ -3199,6 +3229,9 @@ void svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level) {
         txt_ctrls->satd_early_exit_th_inter = 5;
         txt_ctrls->satd_th_q_weight         = 1;
         txt_ctrls->txt_rate_cost_th         = 50;
+        txt_ctrls->skip_tx_search           = 1;
+        txt_ctrls->eob_adapt_skip_tx_search = 1;
+        txt_ctrls->skip_tx_search_max_eob   = 256;
         break;
     default:
         assert(0);
@@ -5655,10 +5688,6 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
         }
     }
     mfmv_controls(pcs, mfmv_level);
-
-    av2_cm->skip_tx_search           = 1;
-    av2_cm->eob_adapt_skip_tx_search = true;
-    av2_cm->skip_tx_search_max_eob   = 256;
 
     uint8_t update_cdf_level = svt_aom_get_update_cdf_level_default(enc_mode, is_islice, is_base, sc_class1);
     set_cdf_controls(pcs, update_cdf_level);

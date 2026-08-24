@@ -900,8 +900,21 @@ static void encode_block(int plane, int block, int blk_row, int blk_col,
 
   if (plane == PLANE_TYPE_Y && mbmi->skip_mode != 1) {
       const int use_trellis_search = is_trellis_used(args->enable_optimize_b, dry_run);
-      search_tx_type(
-          cm, x, plane, pd->plane_type, block, tx_size, blk_row, blk_col, plane_bsize, a, l, use_trellis_search);
+      search_tx_type(cm,
+                     x,
+                     plane,
+                     pd->plane_type,
+                     block,
+                     tx_size,
+                     blk_row,
+                     blk_col,
+                     plane_bsize,
+                     a,
+                     l,
+                     use_trellis_search,
+                     args->skip_tx_search,
+                     args->eob_adapt_skip_tx_search,
+                     args->skip_tx_search_max_eob);
   }
 
   TX_TYPE tx_type =
@@ -1289,62 +1302,71 @@ void av2_foreach_transformed_block_in_plane(const MACROBLOCKD* const xd, BLOCK_S
 //                                          encode_block_pass1, &args);
 // }
 
-void av2_encode_sb( AV2_COMMON *cm, MACROBLOCK *x, BLOCK_SIZE bsize,
-                   RUN_TYPE dry_run, int plane_start, int plane_end) {
-  (void)bsize;
-  assert(bsize < BLOCK_SIZES_ALL);
-  MACROBLOCKD *const xd = &x->e_mbd;
-  MB_MODE_INFO *mbmi = xd->mi[0];
+void av2_encode_sb(AV2_COMMON* cm, MACROBLOCK* x, BLOCK_SIZE bsize, RUN_TYPE dry_run, int plane_start, int plane_end,
+                   uint8_t skip_tx_search, uint8_t eob_adapt_skip_tx_search, int skip_tx_search_max_eob) {
+    (void)bsize;
+    assert(bsize < BLOCK_SIZES_ALL);
+    MACROBLOCKD* const xd   = &x->e_mbd;
+    MB_MODE_INFO*      mbmi = xd->mi[0];
 
-  // Temporally set the skip_mode to 2, for the encoding trick to not skip the
-  // residual coding at RD stage. To be further refined
-  if (mbmi->skip_mode == 1 &&
-      mbmi->skip_txfm[xd->tree_type == CHROMA_PART] == 0) {
-    mbmi->skip_mode = 2;
-  }
+    // Temporally set the skip_mode to 2, for the encoding trick to not skip the
+    // residual coding at RD stage. To be further refined
+    if (mbmi->skip_mode == 1 && mbmi->skip_txfm[xd->tree_type == CHROMA_PART] == 0) {
+        mbmi->skip_mode = 2;
+    }
 
-//  mbmi->skip_txfm[xd->tree_type == CHROMA_PART] = 1;
-//   if (x->txfm_search_info.skip_txfm && dry_run == OUTPUT_ENABLED) {
-//     const AV2_COMMON *const cm = &cpi->common;
-//     const int sb_type = mbmi->sb_type[xd->tree_type == CHROMA_PART];
-//     av2_init_txk_skip_array(cm, xd->mi_row, xd->mi_col, sb_type, 1,
-//                             xd->tree_type, &mbmi->chroma_ref_info, plane_start,
-//                             plane_end);
+    //  mbmi->skip_txfm[xd->tree_type == CHROMA_PART] = 1;
+    //   if (x->txfm_search_info.skip_txfm && dry_run == OUTPUT_ENABLED) {
+    //     const AV2_COMMON *const cm = &cpi->common;
+    //     const int sb_type = mbmi->sb_type[xd->tree_type == CHROMA_PART];
+    //     av2_init_txk_skip_array(cm, xd->mi_row, xd->mi_col, sb_type, 1,
+    //                             xd->tree_type, &mbmi->chroma_ref_info, plane_start,
+    //                             plane_end);
 
-//     if (cpi->oxcf.q_cfg.aq_mode != NO_AQ) {
-//       int current_base_qindex = cpi->common.delta_q_info.delta_q_present_flag
-//                                     ? xd->current_base_qindex
-//                                     : cpi->common.quant_params.base_qindex;
-//       if (mbmi->skip_txfm[xd->tree_type == CHROMA_PART] &&
-//           !cm->features.has_lossless_segment && cm->seg.update_map) {
-//         assert(is_inter_block(mbmi, xd->tree_type));
-//         int cdf_num;
-//         int pred = av2_get_spatial_seg_pred(cm, xd, &cdf_num, 1);
-//         mbmi->segment_id = pred;
-//         int seg_qindex =
-//             av2_get_qindex(&cm->seg, mbmi->segment_id, current_base_qindex,
-//                            cm->seq_params.bit_depth);
-//         get_qindex_with_offsets(cm, seg_qindex, mbmi->final_qindex_dc,
-//                                 mbmi->final_qindex_ac);
-//       }
-//     }
-//   }
+    //     if (cpi->oxcf.q_cfg.aq_mode != NO_AQ) {
+    //       int current_base_qindex = cpi->common.delta_q_info.delta_q_present_flag
+    //                                     ? xd->current_base_qindex
+    //                                     : cpi->common.quant_params.base_qindex;
+    //       if (mbmi->skip_txfm[xd->tree_type == CHROMA_PART] &&
+    //           !cm->features.has_lossless_segment && cm->seg.update_map) {
+    //         assert(is_inter_block(mbmi, xd->tree_type));
+    //         int cdf_num;
+    //         int pred = av2_get_spatial_seg_pred(cm, xd, &cdf_num, 1);
+    //         mbmi->segment_id = pred;
+    //         int seg_qindex =
+    //             av2_get_qindex(&cm->seg, mbmi->segment_id, current_base_qindex,
+    //                            cm->seq_params.bit_depth);
+    //         get_qindex_with_offsets(cm, seg_qindex, mbmi->final_qindex_dc,
+    //                                 mbmi->final_qindex_ac);
+    //       }
+    //     }
+    //   }
 
-//   if (x->txfm_search_info.skip_txfm) return;
+    //   if (x->txfm_search_info.skip_txfm) return;
 
-  struct optimize_ctx ctx;
-  // SVT: enable the inter trellis at the SB level (AVM used cpi->optimize_seg_arr),
-  // guarded by USE_AV2_RDOQ so the RDOQ-off baseline stays trellis-free. Per-plane
-  // gating in encode_block() restricts it to luma unless CCTX is on, matching the
-  // intra path's FULL_TRELLIS_OPT-for-luma behavior.
-  struct encode_b_args arg = {
-    (const AV2_COMMON*)cm,  x,    &ctx,    &mbmi->skip_txfm[xd->tree_type == CHROMA_PART],
+    struct optimize_ctx ctx;
+    // SVT: enable the inter trellis at the SB level (AVM used cpi->optimize_seg_arr),
+    // guarded by USE_AV2_RDOQ so the RDOQ-off baseline stays trellis-free. Per-plane
+    // gating in encode_block() restricts it to luma unless CCTX is on, matching the
+    // intra path's FULL_TRELLIS_OPT-for-luma behavior.
+    struct encode_b_args arg = {(const AV2_COMMON*)cm,
+                                x,
+                                &ctx,
+                                &mbmi->skip_txfm[xd->tree_type == CHROMA_PART],
 #if USE_AV2_RDOQ
-    NULL, NULL, dry_run, FULL_TRELLIS_OPT/*cpi->optimize_seg_arr[mbmi->segment_id]*/
+                                NULL,
+                                NULL,
+                                dry_run,
+                                FULL_TRELLIS_OPT, /*cpi->optimize_seg_arr[mbmi->segment_id]*/
 #else
-    NULL, NULL, dry_run, NO_TRELLIS_OPT/*cpi->optimize_seg_arr[mbmi->segment_id]*/
+                                NULL,
+                                NULL,
+                                dry_run,
+                                NO_TRELLIS_OPT, /*cpi->optimize_seg_arr[mbmi->segment_id]*/
 #endif
-  };
+                                skip_tx_search,
+                                eob_adapt_skip_tx_search,
+                                skip_tx_search_max_eob};
 
   for (int plane = plane_start; plane < plane_end; ++plane) {
     const struct macroblockd_plane *const pd = &xd->plane[plane];
@@ -1487,7 +1509,21 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
         const ENTROPY_CONTEXT* a = &args->ta[blk_col];
         const ENTROPY_CONTEXT* l = &args->tl[blk_row];
         const int              use_trellis = is_trellis_used(args->enable_optimize_b, args->dry_run);
-        search_tx_type(cm, x, plane, plane_type, block, tx_size, blk_row, blk_col, plane_bsize, a, l, use_trellis);
+        search_tx_type(cm,
+                       x,
+                       plane,
+                       plane_type,
+                       block,
+                       tx_size,
+                       blk_row,
+                       blk_col,
+                       plane_bsize,
+                       a,
+                       l,
+                       use_trellis,
+                       args->skip_tx_search,
+                       args->eob_adapt_skip_tx_search,
+                       args->skip_tx_search_max_eob);
         tx_type = av2_get_tx_type(xd, plane_type, blk_row, blk_col, tx_size, is_reduced_tx_set_used(cm, plane_type));
         TX_TYPE primary_tx_type = get_primary_tx_type(tx_type);
         //is_stat_generation_stage(cpi) ? DCT_DCT : get_primary_tx_type(tx_type);
@@ -1684,7 +1720,8 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
 }
 
 void av2_encode_intra_block_plane(const AV2_COMMON* cm, MACROBLOCK* x, BLOCK_SIZE bsize, int plane, RUN_TYPE dry_run,
-                                  TRELLIS_OPT_TYPE enable_optimize_b) {
+                                  TRELLIS_OPT_TYPE enable_optimize_b, uint8_t skip_tx_search,
+                                  uint8_t eob_adapt_skip_tx_search, int skip_tx_search_max_eob) {
     const MACROBLOCKD* const xd = &x->e_mbd;
     if (plane && !xd->is_chroma_ref) {
         return;
@@ -1697,7 +1734,17 @@ void av2_encode_intra_block_plane(const AV2_COMMON* cm, MACROBLOCK* x, BLOCK_SIZ
     ENTROPY_CONTEXT                       tl[MAX_MIB_SIZE] = {0};
     int8_t*                               skip_txfm        = &(xd->mi[0]->skip_txfm[xd->tree_type == CHROMA_PART]);
 
-    struct encode_b_args arg         = {cm, x, NULL, skip_txfm, ta, tl, dry_run, enable_optimize_b};
+    struct encode_b_args arg         = {cm,
+                                        x,
+                                        NULL,
+                                        skip_txfm,
+                                        ta,
+                                        tl,
+                                        dry_run,
+                                        enable_optimize_b,
+                                        skip_tx_search,
+                                        eob_adapt_skip_tx_search,
+                                        skip_tx_search_max_eob};
     const BLOCK_SIZE     plane_bsize = get_mb_plane_block_size(xd, xd->mi[0], plane, ss_x, ss_y);
     (void)bsize;
     // Original AVM guard: if (enable_optimize_b)
