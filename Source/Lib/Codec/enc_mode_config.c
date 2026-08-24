@@ -3251,176 +3251,6 @@ static void set_interpolation_search_level_ctrls(ModeDecisionContext* ctx, uint8
     }
 }
 
-static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext* ctx, uint8_t cand_reduction_level,
-                                     const uint32_t qindex, uint32_t me_8x8_cost_variance, uint32_t me_64x64_distortion,
-                                     uint8_t l0_was_skip, uint8_t l1_was_skip, uint8_t ref_skip_perc) {
-    CandReductionCtrls* cand_reduction_ctrls = &ctx->cand_reduction_ctrls;
-    const bool          is_not_last_layer    = !pcs->ppcs->is_highest_layer;
-    const uint32_t      normalized_qindex = normalize_qindex_to_8bit(qindex, pcs->scs->static_config.encoder_bit_depth);
-    const int           max_drl           = pcs->ppcs->av2_cm->features.max_drl_bits + 1;
-    switch (cand_reduction_level) {
-    case 0:
-        // redundant_cand_level
-        cand_reduction_ctrls->redundant_cand_ctrls.score_th = 0;
-
-        // use_neighbouring_mode
-        cand_reduction_ctrls->use_neighbouring_mode_ctrls.enabled = 0;
-
-        // near_count_ctrls
-        cand_reduction_ctrls->near_count_ctrls.enabled = 1;
-        cand_reduction_ctrls->near_count_ctrls.near_count      = max_drl;
-        cand_reduction_ctrls->near_count_ctrls.near_near_count = max_drl;
-
-        // cand_elimination_ctrls
-        cand_reduction_ctrls->cand_elimination_ctrls.enabled = 0;
-
-        // reduce_unipred_candidates
-        cand_reduction_ctrls->reduce_unipred_candidates = 0;
-
-        break;
-
-    case 1:
-        // redundant_cand_level
-        cand_reduction_ctrls->redundant_cand_ctrls.score_th = 0;
-
-        // use_neighbouring_mode
-        cand_reduction_ctrls->use_neighbouring_mode_ctrls.enabled = 0;
-
-        // near_count_ctrls
-        cand_reduction_ctrls->near_count_ctrls.enabled = 1;
-        cand_reduction_ctrls->near_count_ctrls.near_count      = max_drl;
-        cand_reduction_ctrls->near_count_ctrls.near_near_count = max_drl;
-
-        // cand_elimination_ctrls
-        cand_reduction_ctrls->cand_elimination_ctrls.enabled = 0;
-
-        // reduce_unipred_candidates
-        cand_reduction_ctrls->reduce_unipred_candidates = 0;
-
-        break;
-    case 2:
-        // redundant_cand_level
-        cand_reduction_ctrls->redundant_cand_ctrls.score_th = 0;
-
-        // use_neighbouring_mode
-        cand_reduction_ctrls->use_neighbouring_mode_ctrls.enabled = 1;
-
-        // near_count_ctrls
-        cand_reduction_ctrls->near_count_ctrls.enabled = 1;
-        cand_reduction_ctrls->near_count_ctrls.near_count      = max_drl;
-        cand_reduction_ctrls->near_count_ctrls.near_near_count = max_drl;
-
-        // cand_elimination_ctrls
-        cand_reduction_ctrls->cand_elimination_ctrls.enabled    = 1;
-        cand_reduction_ctrls->cand_elimination_ctrls.dc_only_th = is_not_last_layer ? 10 : 200;
-
-        // reduce_unipred_candidates
-        cand_reduction_ctrls->reduce_unipred_candidates = 0;
-
-        break;
-
-    case 3:
-        // redundant_cand_level
-        cand_reduction_ctrls->redundant_cand_ctrls.score_th = 0;
-
-        // use_neighbouring_mode
-        cand_reduction_ctrls->use_neighbouring_mode_ctrls.enabled = 1;
-
-        // near_count_ctrls
-        cand_reduction_ctrls->near_count_ctrls.enabled = 1;
-        cand_reduction_ctrls->near_count_ctrls.near_count      = MIN(1, max_drl);
-        cand_reduction_ctrls->near_count_ctrls.near_near_count = max_drl;
-
-        // cand_elimination_ctrls
-        cand_reduction_ctrls->cand_elimination_ctrls.enabled    = 1;
-        cand_reduction_ctrls->cand_elimination_ctrls.dc_only_th = is_not_last_layer ? 10 : 200;
-
-        // reduce_unipred_candidates
-        cand_reduction_ctrls->reduce_unipred_candidates = 1;
-
-        break;
-
-    case 4:
-        // redundant_cand_level
-        cand_reduction_ctrls->redundant_cand_ctrls.score_th = 8;
-        cand_reduction_ctrls->redundant_cand_ctrls.mag_th   = 64;
-
-        // use_neighbouring_mode
-        cand_reduction_ctrls->use_neighbouring_mode_ctrls.enabled = 1;
-
-        // near_count_ctrls
-        cand_reduction_ctrls->near_count_ctrls.enabled = 1;
-        cand_reduction_ctrls->near_count_ctrls.near_count      = MIN(1, max_drl);
-        cand_reduction_ctrls->near_count_ctrls.near_near_count = MIN(1, max_drl);
-
-        // cand_elimination_ctrls
-        cand_reduction_ctrls->cand_elimination_ctrls.enabled    = 1;
-        cand_reduction_ctrls->cand_elimination_ctrls.dc_only_th = is_not_last_layer ? 10 : 200;
-
-        // reduce_unipred_candidates
-        cand_reduction_ctrls->reduce_unipred_candidates = 1;
-
-        break;
-
-    case 5:
-        // redundant_cand_level
-        cand_reduction_ctrls->redundant_cand_ctrls.score_th = 8;
-        cand_reduction_ctrls->redundant_cand_ctrls.mag_th   = 64;
-
-        // use_neighbouring_mode
-        cand_reduction_ctrls->use_neighbouring_mode_ctrls.enabled = 1;
-
-        // near_count_ctrls
-        cand_reduction_ctrls->near_count_ctrls.enabled = 1;
-        cand_reduction_ctrls->near_count_ctrls.near_count      = MIN(1, max_drl);
-        cand_reduction_ctrls->near_count_ctrls.near_near_count = MIN(1, max_drl);
-
-        // cand_elimination_ctrls
-        cand_reduction_ctrls->cand_elimination_ctrls.enabled    = 1;
-        cand_reduction_ctrls->cand_elimination_ctrls.dc_only_th = is_not_last_layer ? 10 : 200;
-
-        // reduce_unipred_candidates
-        cand_reduction_ctrls->reduce_unipred_candidates = (pcs->ppcs->is_highest_layer ||
-                                                           ((l0_was_skip && l1_was_skip && ref_skip_perc > 35) &&
-                                                            me_8x8_cost_variance < (125 * normalized_qindex) &&
-                                                            me_64x64_distortion < (125 * normalized_qindex)))
-            ? 2
-            : 1;
-        break;
-
-    case 6:
-        // redundant_cand_level
-        cand_reduction_ctrls->redundant_cand_ctrls.score_th = 8;
-        cand_reduction_ctrls->redundant_cand_ctrls.mag_th   = 64;
-
-        // use_neighbouring_mode
-        cand_reduction_ctrls->use_neighbouring_mode_ctrls.enabled = 1;
-
-        // near_count_ctrls
-        cand_reduction_ctrls->near_count_ctrls.enabled = 1;
-        cand_reduction_ctrls->near_count_ctrls.near_count      = 0;
-        cand_reduction_ctrls->near_count_ctrls.near_near_count = MIN(1, max_drl);
-
-        // cand_elimination_ctrls
-        cand_reduction_ctrls->cand_elimination_ctrls.enabled    = 1;
-        cand_reduction_ctrls->cand_elimination_ctrls.dc_only_th = is_not_last_layer ? 10 : 200;
-
-        // reduce_unipred_candidates
-        cand_reduction_ctrls->reduce_unipred_candidates = (pcs->ppcs->is_highest_layer ||
-                                                           ((l0_was_skip && l1_was_skip && ref_skip_perc > 35) &&
-                                                            me_8x8_cost_variance < (125 * normalized_qindex) &&
-                                                            me_64x64_distortion < (125 * normalized_qindex)))
-            ? 2
-            : 1;
-
-        break;
-
-    default:
-        assert(0);
-        break;
-    }
-}
-
 uint8_t svt_aom_set_chroma_controls(ModeDecisionContext* ctx, uint8_t uv_level) {
     UvCtrls* uv_ctrls = ctx ? &ctx->uv_ctrls : NULL;
     uint8_t  uv_mode  = 0;
@@ -5281,24 +5111,9 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
     EncMode                  enc_mode = pcs->enc_mode;
     PictureParentControlSet* ppcs     = pcs->ppcs;
 
-    uint32_t me_8x8_cost_variance = (uint32_t)~0;
-    uint32_t me_64x64_distortion  = (uint32_t)~0;
-    uint8_t  l0_was_skip = 0, l1_was_skip = 0;
-    uint8_t  ref_skip_perc = pcs->ref_skip_percentage;
-
     svt_aom_set_nic_controls(ctx, pcs->nic_level);
-    set_cand_reduction_ctrls(pcs,
-                             ctx,
-                             pcs->cand_reduction_level,
-                             ppcs->frm_hdr.quantization_params.base_q_idx,
-                             me_8x8_cost_variance,
-                             me_64x64_distortion,
-                             l0_was_skip,
-                             l1_was_skip,
-                             ref_skip_perc);
 
-    uint8_t txt_level = pcs->txt_level;
-    svt_aom_set_txt_controls(ctx, txt_level);
+    svt_aom_set_txt_controls(ctx, pcs->txt_level);
     set_tx_shortcut_ctrls(pcs, ctx, pcs->tx_shortcut_level);
 
     set_interpolation_search_level_ctrls(ctx, pcs->interpolation_search_level);
@@ -5383,29 +5198,14 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
 }
 
 void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* ctx) {
-    EncMode                  enc_mode  = pcs->enc_mode;
-    PictureParentControlSet* ppcs      = pcs->ppcs;
-    const uint8_t            sc_class1 = ppcs->sc_class1;
-
-    uint32_t   me_8x8_cost_variance = (uint32_t)~0;
-    uint32_t   me_64x64_distortion  = (uint32_t)~0;
-    uint8_t    l0_was_skip = 0, l1_was_skip = 0;
-    uint8_t    ref_skip_perc = pcs->ref_skip_percentage;
-    const bool flat_rtc      = pcs->scs->use_flat_ipp;
+    EncMode                  enc_mode      = pcs->enc_mode;
+    PictureParentControlSet* ppcs          = pcs->ppcs;
+    const uint8_t            sc_class1     = ppcs->sc_class1;
+    const bool               flat_rtc      = pcs->scs->use_flat_ipp;
 
     svt_aom_set_nic_controls(ctx, pcs->nic_level);
-    set_cand_reduction_ctrls(pcs,
-                             ctx,
-                             pcs->cand_reduction_level,
-                             ppcs->frm_hdr.quantization_params.base_q_idx,
-                             me_8x8_cost_variance,
-                             me_64x64_distortion,
-                             l0_was_skip,
-                             l1_was_skip,
-                             ref_skip_perc);
 
-    uint8_t txt_level = pcs->txt_level;
-    svt_aom_set_txt_controls(ctx, txt_level);
+    svt_aom_set_txt_controls(ctx, pcs->txt_level);
     set_tx_shortcut_ctrls(pcs, ctx, pcs->tx_shortcut_level);
 
     set_interpolation_search_level_ctrls(ctx, pcs->interpolation_search_level);
@@ -5492,26 +5292,10 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
 }
 
 void svt_aom_sig_deriv_enc_dec_allintra(PictureControlSet* pcs, ModeDecisionContext* ctx) {
-    PictureParentControlSet* ppcs = pcs->ppcs;
-
-    uint32_t me_8x8_cost_variance = (uint32_t)~0;
-    uint32_t me_64x64_distortion  = (uint32_t)~0;
-    uint8_t  l0_was_skip = 0, l1_was_skip = 0;
-    uint8_t  ref_skip_perc = pcs->ref_skip_percentage;
 
     svt_aom_set_nic_controls(ctx, pcs->nic_level);
-    set_cand_reduction_ctrls(pcs,
-                             ctx,
-                             pcs->cand_reduction_level,
-                             ppcs->frm_hdr.quantization_params.base_q_idx,
-                             me_8x8_cost_variance,
-                             me_64x64_distortion,
-                             l0_was_skip,
-                             l1_was_skip,
-                             ref_skip_perc);
 
-    uint8_t txt_level = pcs->txt_level;
-    svt_aom_set_txt_controls(ctx, txt_level);
+    svt_aom_set_txt_controls(ctx, pcs->txt_level);
     set_tx_shortcut_ctrls(pcs, ctx, pcs->tx_shortcut_level);
 
     set_interpolation_search_level_ctrls(ctx, 0);
@@ -5963,23 +5747,6 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
 
     pcs->intra_level                = intra_level;
     pcs->dist_based_ang_intra_level = dist_based_ang_intra_level;
-    // Set the level for the candidate(s) reduction feature
-    pcs->cand_reduction_level = 0;
-    if (is_islice) {
-        pcs->cand_reduction_level = 0;
-    } else if (enc_mode <= ENC_MR) {
-        pcs->cand_reduction_level = 0;
-    } else if (enc_mode <= ENC_M2) {
-        pcs->cand_reduction_level = is_base ? 0 : 1;
-    } else if (enc_mode <= ENC_M7) {
-        pcs->cand_reduction_level = 1;
-    } else {
-        pcs->cand_reduction_level = 2;
-    }
-
-    if (scs->rc_stat_gen_pass_mode) {
-        pcs->cand_reduction_level = 6;
-    }
 
     // Set the level for the txt search
     pcs->txt_level = 0;
@@ -6331,16 +6098,6 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
 
     pcs->intra_level                = intra_level;
     pcs->dist_based_ang_intra_level = dist_based_ang_intra_level;
-    // Set the level for the candidate(s) reduction feature
-    pcs->cand_reduction_level = 0;
-    if (is_islice) {
-        pcs->cand_reduction_level = 0;
-    } else {
-        pcs->cand_reduction_level = 1;
-    }
-    if (scs->rc_stat_gen_pass_mode) {
-        pcs->cand_reduction_level = 6;
-    }
 
     // Set the level for the txt search
     pcs->txt_level = 0;
@@ -6583,9 +6340,6 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
 
     pcs->intra_level                = intra_level;
     pcs->dist_based_ang_intra_level = dist_based_ang_intra_level;
-
-    // Set the level for the candidate(s) reduction feature
-    pcs->cand_reduction_level = 0;
 
     // Set the level for the txt search
     if (enc_mode <= ENC_M3) {

@@ -1774,12 +1774,12 @@ static int md_subpel_search(SUBPEL_STAGE       search_stage, //ME or PME
     SV1_fractional_mv_step_fp* subpel_search_method = md_subpel_ctrls.subpel_search_method == SUBPEL_TREE
         ? svt_av2_find_best_sub_pixel_tree
         : svt_av2_find_best_sub_pixel_tree_pruned;
-    ms_params->pred_variance_th                     = md_subpel_ctrls.pred_variance_th;
-    ms_params->abs_th_mult                          = md_subpel_ctrls.abs_th_mult;
-    ms_params->round_dev_th                         = md_subpel_ctrls.round_dev_th;
-    ms_params->skip_diag_refinement                 = md_subpel_ctrls.skip_diag_refinement;
-    uint8_t early_exit = (ctx->is_intra_bordered && ctx->cand_reduction_ctrls.use_neighbouring_mode_ctrls.enabled) ||
-        (md_subpel_ctrls.skip_zz_mv && best_mv.as_int == 0) || (ctx->blk_geom->sq_size <= md_subpel_ctrls.min_blk_sz);
+    ms_params->pred_variance_th                 = md_subpel_ctrls.pred_variance_th;
+    ms_params->abs_th_mult                      = md_subpel_ctrls.abs_th_mult;
+    ms_params->round_dev_th                     = md_subpel_ctrls.round_dev_th;
+    ms_params->skip_diag_refinement             = md_subpel_ctrls.skip_diag_refinement;
+    uint8_t early_exit                          = (md_subpel_ctrls.skip_zz_mv && best_mv.as_int == 0) ||
+        (ctx->blk_geom->sq_size <= md_subpel_ctrls.min_blk_sz);
     ms_params->var_params.bias_fp = md_subpel_ctrls.bias_fp;
     int besterr                   = subpel_search_method(ctx,
                                                          xd,
@@ -3353,25 +3353,6 @@ static void post_mds2_nic_pruning(PictureControlSet* pcs, ModeDecisionContext* c
     }
 }
 
-static uint8_t is_intra_bordered(const ModeDecisionContext* ctx) {
-    MacroBlockD* xd = ctx->blk_ptr->av1xd;
-
-    const MbModeInfo* const above_mbmi = xd->above_mbmi;
-    const MbModeInfo* const left_mbmi  = xd->left_mbmi;
-    const int               has_above  = xd->up_available;
-    const int               has_left   = xd->left_available;
-
-    if (has_above && has_left) {
-        if ((!SV1_is_inter_block(&above_mbmi->block_mi)) && (!SV1_is_inter_block(&left_mbmi->block_mi))) {
-            return 1;
-        } else {
-            return 0;
-        }
-    } else {
-        return 0;
-    }
-}
-
 #if !CONFIG_REMOVE_DIST_WTD_COMP
 int svt_aom_get_comp_group_idx_context_enc(const MacroBlockD* xd);
 #endif
@@ -3783,13 +3764,7 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
             pcs, input_pic, loc.input_cb_origin_in_index, loc.input_cb_origin_in_index, 0, ctx);
     }
     if (pcs->slice_type != I_SLICE) {
-        ctx->is_intra_bordered  = ctx->cand_reduction_ctrls.use_neighbouring_mode_ctrls.enabled ? is_intra_bordered(ctx)
-                                                                                                : 0;
         ctx->updated_enable_pme = ctx->md_pme_ctrls.enabled;
-        ctx->updated_enable_pme = ctx->is_intra_bordered &&
-                ctx->cand_reduction_ctrls.use_neighbouring_mode_ctrls.enabled
-            ? 0
-            : ctx->updated_enable_pme;
 
         // Read MVPs (rounded-up to the closest integer) for use in predictive_me_search() and/or perform_md_reference_pruning()
         if (((ctx->md_subpel_me_ctrls.enabled && ctx->md_subpel_me_ctrls.mvp_th > 0) || ctx->updated_enable_pme ||
