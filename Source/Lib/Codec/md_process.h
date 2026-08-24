@@ -139,6 +139,9 @@ typedef struct TxtControls {
     uint16_t txt_rate_cost_th;
     // Whether to perform QP-based SATD-threshold pruning
     uint16_t satd_th_q_weight;
+    uint8_t  skip_tx_search;
+    uint8_t  eob_adapt_skip_tx_search;
+    int      skip_tx_search_max_eob;
 } TxtControls;
 
 typedef struct Bipred3x3Controls {

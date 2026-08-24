@@ -34,9 +34,6 @@
 static const PredictionFunc product_prediction_fun_table[2] = {svt_av2_intra_prediction,
                                                                svt_aom_inter_pu_prediction_av1};
 
-void av2_encode_intra_block_plane(const AV2_COMMON* cm, MACROBLOCK* x, BLOCK_SIZE bsize, int plane, RUN_TYPE dry_run,
-                                  TRELLIS_OPT_TYPE enable_optimize_b);
-
 #if 0 // for debugging
 static void dump_16bit_block_to_file(const char* prefix,
                                      uint32_t    dump_idx,
@@ -842,11 +839,13 @@ static void av2_encode_intra_planes(PictureControlSet* pcs, ModeDecisionContext*
                                  start_plane,
                                  OUTPUT_ENABLED,
 #if USE_AV2_RDOQ
-                                 FULL_TRELLIS_OPT // plane 0 branch of the per-plane trellis choice
+                                 FULL_TRELLIS_OPT, // plane 0 branch of the per-plane trellis choice
 #else
-                                 NO_TRELLIS_OPT
+                                 NO_TRELLIS_OPT,
 #endif
-    );
+                                 ctx->txt_ctrls.skip_tx_search,
+                                 ctx->txt_ctrls.eob_adapt_skip_tx_search,
+                                 ctx->txt_ctrls.skip_tx_search_max_eob);
 
     ctx->chroma_complexity = COMPONENT_LUMA;
     ctx->cfl_complexity    = COMPONENT_LUMA;
@@ -893,11 +892,13 @@ static void av2_encode_intra_planes(PictureControlSet* pcs, ModeDecisionContext*
             plane,
             OUTPUT_ENABLED,
 #if USE_AV2_RDOQ
-            (plane == 0 || pcs->ppcs->av2_cm->seq_params.enable_cctx) ? FULL_TRELLIS_OPT : NO_TRELLIS_OPT
+            (plane == 0 || pcs->ppcs->av2_cm->seq_params.enable_cctx) ? FULL_TRELLIS_OPT : NO_TRELLIS_OPT,
 #else
-            NO_TRELLIS_OPT
+            NO_TRELLIS_OPT,
 #endif
-        );
+            ctx->txt_ctrls.skip_tx_search,
+            ctx->txt_ctrls.eob_adapt_skip_tx_search,
+            ctx->txt_ctrls.skip_tx_search_max_eob);
     }
 
 #if 0
@@ -1009,7 +1010,15 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
         memset(&ctx->avm_bob, 0, sizeof(ctx->avm_bob));
         memset(&ctx->avm_txb_ctx, 0, sizeof(ctx->avm_txb_ctx));
         if (is_inter) {
-            av2_encode_sb(pcs->ppcs->av2_cm, x, mbmi->sb_type[xd->tree_type == CHROMA_PART], OUTPUT_ENABLED, 0, 3);
+            av2_encode_sb(pcs->ppcs->av2_cm,
+                          x,
+                          mbmi->sb_type[xd->tree_type == CHROMA_PART],
+                          OUTPUT_ENABLED,
+                          0,
+                          3,
+                          ctx->txt_ctrls.skip_tx_search,
+                          ctx->txt_ctrls.eob_adapt_skip_tx_search,
+                          ctx->txt_ctrls.skip_tx_search_max_eob);
         } else {
             av2_encode_intra_planes(pcs, ctx, cand_bf, input_pic, loc);
         }

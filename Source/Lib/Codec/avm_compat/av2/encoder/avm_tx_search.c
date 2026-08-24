@@ -113,7 +113,8 @@ static int64_t txsearch_dist_px_domain(const AV2_COMMON* const cm, MACROBLOCKD* 
 
 void search_tx_type(const AV2_COMMON* const cm, MACROBLOCK* const x, int plane, PLANE_TYPE plane_type, int block,
                     TX_SIZE tx_size, int blk_row, int blk_col, BLOCK_SIZE plane_bsize, const ENTROPY_CONTEXT* a,
-                    const ENTROPY_CONTEXT* l, int use_trellis) {
+                    const ENTROPY_CONTEXT* l, int use_trellis, uint8_t skip_tx_search, uint8_t eob_adapt_skip_tx_search,
+                    int skip_tx_search_max_eob) {
     MACROBLOCKD* const        xd         = &x->e_mbd;
     const MB_MODE_INFO* const mbmi       = xd->mi[0];
     const PREDICTION_MODE     intra_mode = get_intra_mode(mbmi, plane);
@@ -368,8 +369,7 @@ void search_tx_type(const AV2_COMMON* const cm, MACROBLOCK* const x, int plane, 
 
                 // Terminate transform type search if the block has been quantized to
                 // all zero.
-                if (cm->skip_tx_search && !best_eob &&
-                    (!cm->eob_adapt_skip_tx_search || max_eob <= cm->skip_tx_search_max_eob)) {
+                if (skip_tx_search && !best_eob && (!eob_adapt_skip_tx_search || max_eob <= skip_tx_search_max_eob)) {
                     skip_idx = true;
                     break;
                 }
