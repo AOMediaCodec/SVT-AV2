@@ -141,15 +141,6 @@ typedef struct TxtControls {
     uint16_t satd_th_q_weight;
 } TxtControls;
 
-typedef struct NearCountCtrls {
-    uint8_t enabled;
-
-    // max # of near to consider
-    uint8_t near_count;
-    // max # of near_near to consider
-    uint8_t near_near_count;
-} NearCountCtrls;
-
 typedef struct Bipred3x3Controls {
     // Specifies whether to refine the ME-MV(s) of bipred @ mds0 or not (0: OFF, 1: ON)
     uint8_t enabled;
@@ -353,14 +344,6 @@ typedef struct NicCtrls {
     uint8_t md_staging_mode;
 } NicCtrls;
 
-typedef struct CandEliminationCtlrs {
-    uint32_t enabled;
-    // if inter distortion is below dc_only_th * block_area then test DC only for intra candidates
-    // inter distortion can be from pme/subpel
-    // 0: off, higher is more aggressive
-    uint16_t dc_only_th;
-} CandEliminationCtlrs;
-
 typedef struct PartitionCtrls {
     // If true, only allows partition combos that result in square blocks (except at picture boundary)
     bool use_sq_only;
@@ -495,15 +478,6 @@ typedef struct SpatialSSECtrls {
     SpatialSseLevel level;
 } SpatialSSECtrls;
 
-typedef struct RedundantCandCtrls {
-    int score_th;
-    int mag_th;
-} RedundantCandCtrls;
-
-typedef struct UseNeighbouringModeCtrls {
-    uint8_t enabled;
-} UseNeighbouringModeCtrls;
-
 typedef struct BlockLocation {
     // luma block location in picture
     uint32_t input_origin_index;
@@ -573,14 +547,6 @@ typedef struct Mds0Ctrls {
     uint16_t per_class_dist_to_cost_th[CAND_CLASS_TOTAL];
     uint16_t dist_to_cost_th;
 } Mds0Ctrls;
-
-typedef struct CandReductionCtrls {
-    RedundantCandCtrls       redundant_cand_ctrls;
-    NearCountCtrls           near_count_ctrls;
-    UseNeighbouringModeCtrls use_neighbouring_mode_ctrls;
-    CandEliminationCtlrs     cand_elimination_ctrls;
-    uint8_t                  reduce_unipred_candidates;
-} CandReductionCtrls;
 
 typedef struct CompoundPredictionStore {
     //avoid doing Unipred prediction for redundant MV
@@ -863,7 +829,6 @@ typedef struct ModeDecisionContext {
     MhccpCtrls             mhccp_ctrls;
     TxsControls            txs_ctrls;
     TxtControls            txt_ctrls;
-    CandReductionCtrls     cand_reduction_ctrls;
     PartitionCtrls         part_ctrls;
     RdoqCtrls              rdoq_ctrls;
     uint8_t                sb_size;
@@ -946,7 +911,6 @@ typedef struct ModeDecisionContext {
     // be removed)
     // 0: off, 1: on, 2: on (more aggressive)
     uint8_t approx_inter_rate;
-    uint8_t is_intra_bordered;
     uint8_t updated_enable_pme;
     // Indicates which chroma components (if any) are complex, relative to luma. Chroma TX shortcuts
     // based on luma should not be used when chroma is complex.

@@ -485,28 +485,10 @@ static bool mv_is_already_injected(ModeDecisionContext* ctx, Mv mv0, Mv mv1, uin
             return true;
         }
 
-        RedundantCandCtrls* redund_ctrls = &ctx->cand_reduction_ctrls.redundant_cand_ctrls;
-        if (redund_ctrls->score_th) {
-            uint8_t is_high_mag = (ABS(mv0.x) > redund_ctrls->mag_th) && (ABS(mv0.y) > redund_ctrls->mag_th) &&
-                (ABS(mv1.x) > redund_ctrls->mag_th) && (ABS(mv1.y) > redund_ctrls->mag_th);
-            for (int cand_idx = 0; cand_idx < ctx->injected_mv_count; cand_idx++) {
-                if (ctx->injected_ref_types[cand_idx] == ref_type) {
-                    int score = ABS(ctx->injected_mvs[cand_idx][0].x - mv0.x) +
-                        ABS(ctx->injected_mvs[cand_idx][0].y - mv0.y) + ABS(ctx->injected_mvs[cand_idx][1].x - mv1.x) +
-                        ABS(ctx->injected_mvs[cand_idx][1].y - mv1.y);
-
-                    if (score == 0 || (score < redund_ctrls->score_th && is_high_mag)) {
-                        return true;
-                    }
-                }
-            }
-        } else {
-            for (int cand_idx = 0; cand_idx < ctx->injected_mv_count; cand_idx++) {
-                if (ctx->injected_ref_types[cand_idx] == ref_type &&
-                    ctx->injected_mvs[cand_idx][0].as_int == mv0.as_int &&
-                    ctx->injected_mvs[cand_idx][1].as_int == mv1.as_int) {
-                    return true;
-                }
+        for (int cand_idx = 0; cand_idx < ctx->injected_mv_count; cand_idx++) {
+            if (ctx->injected_ref_types[cand_idx] == ref_type && ctx->injected_mvs[cand_idx][0].as_int == mv0.as_int &&
+                ctx->injected_mvs[cand_idx][1].as_int == mv1.as_int) {
+                return true;
             }
         }
     }
@@ -803,9 +785,6 @@ static void av2_inject_near_candidates(PictureControlSet* pcs, ModeDecisionConte
 
             int cap_max_drl_index = get_drl_refmv_count(
                 ctx->pcs->ppcs->av2_cm->features.max_drl_bits, x, av2_rf, NEARMV, 0, 0, 0, 0);
-            if (ctx->cand_reduction_ctrls.near_count_ctrls.enabled) {
-                cap_max_drl_index = MIN(ctx->cand_reduction_ctrls.near_count_ctrls.near_count, cap_max_drl_index);
-            }
 
             for (uint8_t drli = 0; drli < cap_max_drl_index; drli++) {
                 Mv to_inj_mv;
@@ -866,20 +845,11 @@ static void av2_inject_near_candidates(PictureControlSet* pcs, ModeDecisionConte
             //NEAR_NEAR
             const uint8_t max_drl_index0 = (uint8_t)get_drl_refmv_count(
                 ctx->pcs->ppcs->av2_cm->features.max_drl_bits, x, refs, NEAR_NEARMV, 0, 1, 0, 0);
-            uint8_t cap_max_drl_index0 = 0;
-            if (ctx->cand_reduction_ctrls.near_count_ctrls.enabled) {
-                cap_max_drl_index0 = MIN(ctx->cand_reduction_ctrls.near_count_ctrls.near_near_count, max_drl_index0);
-            }
-
             const uint8_t max_drl_index1 = (uint8_t)get_drl_refmv_count(
                 ctx->pcs->ppcs->av2_cm->features.max_drl_bits, x, refs, NEAR_NEARMV, 1, 1, 0, 0);
-            uint8_t cap_max_drl_index1 = 0;
-            if (ctx->cand_reduction_ctrls.near_count_ctrls.enabled) {
-                cap_max_drl_index1 = MIN(ctx->cand_reduction_ctrls.near_count_ctrls.near_near_count, max_drl_index1);
-            }
 
-            for (uint8_t drli0 = 0; drli0 < cap_max_drl_index0; drli0++) {
-                for (uint8_t drli1 = 0; drli1 < cap_max_drl_index1; drli1++) {
+            for (uint8_t drli0 = 0; drli0 < max_drl_index0; drli0++) {
+                for (uint8_t drli1 = 0; drli1 < max_drl_index1; drli1++) {
                     MV nearmv0 = xd2->ref_mv_stack[to_inject_ref0][drli0].this_mv.as_mv;
                     MV nearmv1 = xd2->ref_mv_stack[to_inject_ref1][drli1].this_mv.as_mv;
 
@@ -1427,12 +1397,6 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
         const uint8_t      list0_ref_index      = me_block_results_ptr->ref_idx_l0;
         const uint8_t      list1_ref_index      = me_block_results_ptr->ref_idx_l1;
 
-        if (ctx->cand_reduction_ctrls.reduce_unipred_candidates) {
-            if ((total_me_cnt > 3) && (inter_direction != 2)) {
-                continue;
-            }
-        }
-
         /**************
             SV1_NEWMV unipred
         ************* */
@@ -1481,8 +1445,7 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
                     ++ctx->injected_mv_count;
                 }
             }
-        } else if (allow_bipred &&
-                   !(ctx->is_intra_bordered && ctx->cand_reduction_ctrls.use_neighbouring_mode_ctrls.enabled)) {
+        } else if (allow_bipred) {
             assert(inter_direction == BI_PRED);
             /**************
                SV1_NEW_NEWMV
@@ -4088,17 +4051,6 @@ static void inject_palette_candidates(PictureControlSet* pcs, ModeDecisionContex
     }
 }
 
-static INLINE void eliminate_candidate_based_on_pme_me_results(ModeDecisionContext* ctx, uint8_t* dc_cand_only_flag) {
-    if (ctx->md_pme_dist != (uint32_t)~0 || ctx->md_me_dist != (uint32_t)~0) {
-        uint32_t th = ctx->cand_reduction_ctrls.cand_elimination_ctrls.dc_only_th;
-        th *= ctx->blk_geom->bheight * ctx->blk_geom->bwidth;
-        const uint32_t best_me_distotion = MIN(ctx->md_pme_dist, ctx->md_me_dist);
-        if (best_me_distotion < th) {
-            *dc_cand_only_flag = 1;
-        }
-    }
-}
-
 static bool valid_ref_frame_type(MvReferenceFrame rf[2], const MvReferenceFrame ref_frame_type_arr[],
                                  uint8_t tot_ref_frame_types) {
     // SV1_INTRA_FRAME is added in candidates sometimes, skip validation
@@ -4201,11 +4153,8 @@ SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContex
         is_intra_mode_allowed = 0;
     }
     if (is_intra_mode_allowed && ctx->intra_ctrls.enable_intra) {
-        uint8_t dc_cand_only_flag = ctx->intra_ctrls.intra_mode_end == SV1_DC_PRED;
-        if (ctx->cand_reduction_ctrls.cand_elimination_ctrls.enabled) {
-            eliminate_candidate_based_on_pme_me_results(ctx, &dc_cand_only_flag);
-        }
         if (ctx->blk_geom->sq_size < 128) {
+            uint8_t dc_cand_only_flag = ctx->intra_ctrls.intra_mode_end == SV1_DC_PRED;
             inject_intra_candidates(pcs, ctx, dc_cand_only_flag, &cand_total_cnt);
         } else {
             assert(slice_type != I_SLICE);
