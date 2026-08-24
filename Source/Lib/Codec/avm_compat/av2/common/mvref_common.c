@@ -4088,6 +4088,10 @@ static void setup_and_add_tip_ref(AV2_COMMON *cm, int cur_frame_sort_idx,
                                   struct ProcessRefTMVP *process_ref,
                                   int *process_count) {
   const OrderHintInfo *const order_hint_info = &cm->seq_params.order_hint_info;
+  // changed for svt-av2: no refs_restricted_status[] array (unported infra);
+  // use get_ref_frame_buf(cm, x)->is_restricted directly below.
+  //const int *const is_ref_restricted = cm->cur_frame->refs_restricted_status;
+  //(void)is_ref_restricted;
 
   if (!setup_tip_ref_frames(cm, sort_ref, cur_frame_sort_idx)) return;
 
@@ -4102,6 +4106,8 @@ static void setup_and_add_tip_ref(AV2_COMMON *cm, int cur_frame_sort_idx,
     start_frame = tip_ref_frame[1];
     target_frame = tip_ref_frame[0];
   }
+  //assert(!(is_ref_restricted[start_frame]) &&
+  //       !(is_ref_restricted[target_frame]));
   assert(!(get_ref_frame_buf(cm, start_frame)->is_restricted) &&
          !(get_ref_frame_buf(cm, target_frame)->is_restricted));
   const int dist_diff = get_relative_dist(
@@ -4115,14 +4121,15 @@ static void setup_and_add_tip_ref(AV2_COMMON *cm, int cur_frame_sort_idx,
 
 // Organizes reference frames using different sorting algorithms and updates the
 // necessary indices.
-// changed for svt-av2: no refs_restricted_status[] array (unported infra);
-// use get_ref_frame_buf(cm, x)->is_restricted directly, matching the rest of
-// this file.
 static int sort_and_update_ref_idx(
     const AV2_COMMON *cm, int sort_ref[INTER_REFS_PER_FRAME],
     int *nearest_past_sort_idx, int rf_stack[INTER_REFS_PER_FRAME],
     int *stack_count, int rf_topo_stack_idx[INTER_REFS_PER_FRAME]) {
   const OrderHintInfo *const order_hint_info = &cm->seq_params.order_hint_info;
+  // changed for svt-av2: no refs_restricted_status[] array (unported infra);
+  // use get_ref_frame_buf(cm, x)->is_restricted directly, matching the rest of
+  // this file.
+  //const int *const is_ref_restricted = cm->cur_frame->refs_restricted_status;
   const int8_t *const ref_frame_side = cm->ref_frame_side;
   const int num_total_refs = cm->ref_frames_info.num_total_refs;
 
@@ -4133,6 +4140,7 @@ static int sort_and_update_ref_idx(
     if (buf != NULL && buf->is_restricted) {
       continue;
     }
+    //if (!is_ref_restricted[rf] && is_ref_overlay(cm, rf) &&
     if (is_ref_overlay(cm, rf) &&
         get_ref_frame_buf(cm, rf)->frame_type != KEY_FRAME) {
       is_overlay[rf] = true;
@@ -4145,6 +4153,7 @@ static int sort_and_update_ref_idx(
   // Sort reference frames by their display order hint.
   for (int i = 0; i < num_total_refs; ++i) {
     for (int j = i + 1; j < num_total_refs; ++j) {
+      //if (!is_ref_restricted[sort_ref[j]] &&
       if (!get_ref_frame_buf(cm, sort_ref[j])->is_restricted &&
           get_relative_dist(order_hint_info, disp_order[j], disp_order[i]) <
               0) {
@@ -4160,6 +4169,7 @@ static int sort_and_update_ref_idx(
   }
   // Find the index of the closest past reference frame in sort_ref[].
   for (int rf_idx = 0; rf_idx < num_total_refs; ++rf_idx) {
+    //if (is_ref_restricted[sort_ref[rf_idx]]) continue;
     if (get_ref_frame_buf(cm, sort_ref[rf_idx])->is_restricted) continue;
 
     if (ref_frame_side[sort_ref[rf_idx]] == 0) {
@@ -4172,6 +4182,7 @@ static int sort_and_update_ref_idx(
   // Perform a topological sort on reference frames to build dependency stack.
   int visited[INTER_REFS_PER_FRAME] = { 0 };
   for (int rf = 0; rf < num_total_refs; ++rf) {
+    //if (!is_ref_restricted[rf] && visited[rf] == 0) {
     if (!get_ref_frame_buf(cm, rf)->is_restricted && visited[rf] == 0) {
       recur_topo_sort_refs(cm, is_overlay, rf_stack, visited, stack_count, rf);
     }
@@ -4183,6 +4194,7 @@ static int sort_and_update_ref_idx(
   // rf_stack[].
   for (int rf = 0; rf < num_total_refs; ++rf) {
     rf_topo_stack_idx[rf] = -1;
+    //if (is_ref_restricted[rf]) continue;
     if (get_ref_frame_buf(cm, rf)->is_restricted) continue;
     for (int stack_idx = 0; stack_idx < *stack_count; ++stack_idx) {
       if (rf_stack[stack_idx] == rf) {
