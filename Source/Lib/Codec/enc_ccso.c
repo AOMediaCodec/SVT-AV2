@@ -173,7 +173,9 @@ void svt_av2_ccso_search_and_frame(SequenceControlSet* scs, PictureControlSet* p
     CcsoInfo cur_frame_ccso_info;
     memset(&cur_frame_ccso_info, 0, sizeof(cur_frame_ccso_info));
 
-    const int full_lambda = av2_compute_rd_mult(av2cm, frm_hdr->quantization_params.base_q_idx);
+    const int  full_lambda            = av2_compute_rd_mult(av2cm, frm_hdr->quantization_params.base_q_idx);
+    const bool ccso_early_termination = pcs->ppcs->ccso_ctrls.ccso_early_termination;
+    const bool ccso_luma_bypass       = pcs->ppcs->ccso_ctrls.ccso_luma_bypass;
     ccso_search(av2cm,
                 xd,
                 &recon16,
@@ -182,7 +184,9 @@ void svt_av2_ccso_search_and_frame(SequenceControlSet* scs, PictureControlSet* p
                 pcs->ccso_ext_rec_y,
                 rec_uv,
                 org_uv,
-                (bool)frm_hdr->error_resilient_mode);
+                (bool)frm_hdr->error_resilient_mode,
+                ccso_early_termination,
+                ccso_luma_bypass);
 
     ccso_frame(&recon16, av2cm, xd, pcs->ccso_ext_rec_y);
 

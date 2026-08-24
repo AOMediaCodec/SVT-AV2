@@ -1056,10 +1056,14 @@ static void svt_aom_set_ccso_ctrls(PictureParentControlSet* ppcs, uint8_t ccso_l
 
     switch (ccso_lvl) {
     case 0:
-        ctrls->enabled = 0; // CCSO off
+        ctrls->enabled                = 0; // CCSO off
+        ctrls->ccso_early_termination = 0; // disable CCSO search early termination
+        ctrls->ccso_luma_bypass       = 0; // disable CCSO luma search skip based on chroma decision
         break;
     case 1:
-        ctrls->enabled = 1;
+        ctrls->enabled                = 1; // CCSO on
+        ctrls->ccso_early_termination = 1; // enable CCSO search early termination
+        ctrls->ccso_luma_bypass       = 1; // enable CCSO luma search skip based on chroma decision
         break;
     default:
         assert(0);
@@ -1086,7 +1090,7 @@ static void svt_aom_set_gdf_ctrls(PictureParentControlSet* ppcs, uint8_t gdf_lev
 // Returns the level for CCSO
 static uint8_t svt_aom_get_ccso_level_default(EncMode enc_mode) {
     uint8_t ccso_lvl;
-    if (enc_mode <= ENC_MR) {
+    if (enc_mode <= ENC_M0) {
         ccso_lvl = 1;
     } else {
         ccso_lvl = 0;
@@ -5209,7 +5213,6 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
 }
 
 void svt_aom_sig_deriv_enc_dec_allintra(PictureControlSet* pcs, ModeDecisionContext* ctx) {
-
     svt_aom_set_nic_controls(ctx, pcs->nic_level);
 
     svt_aom_set_txt_controls(ctx, pcs->txt_level);

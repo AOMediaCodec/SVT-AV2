@@ -1106,7 +1106,8 @@ static void derive_ccso_filter(CcsoCtx* ctx, AV2_COMMON* cm, const int plane, MA
                                ,
                                ThreadData* td
 #endif
-) {
+                               ,
+                               const bool ccso_early_termination) {
     const CommonModeInfoParams* const mi_params     = &cm->mi_params;
     const int                         ccso_blk_size = get_ccso_unit_size_log2_adaptive_tile(
         cm, cm->mib_size_log2 + MI_SIZE_LOG2, CCSO_BLK_SIZE);
@@ -1280,10 +1281,14 @@ static void derive_ccso_filter(CcsoCtx* ctx, AV2_COMMON* cm, const int plane, MA
             int num_filter_iter   = ccso_bo_only ? 1 : total_filter_support;
             int num_quant_iter    = ccso_bo_only ? 1 : total_quant_idx;
             int num_edge_clf_iter = ccso_bo_only ? 1 : total_edge_classifier;
+            // Early-termination counter for the ext_filter_support/quant_idx/edge_clf/
+            // max_band_log2 search
+            int ccso_early_termination_counter = 0;
             for (int ext_filter_support = 0; ext_filter_support < num_filter_iter; ext_filter_support++) {
                 for (int quant_idx = 0; quant_idx < num_quant_iter; quant_idx++) {
                     for (int edge_clf = 0; edge_clf < num_edge_clf_iter; edge_clf++) {
                         const int max_edge_interval = edge_clf_to_edge_interval[edge_clf];
+                        uint64_t  last_best_cost    = final_filtered_cost;
 
                         if (quant_sz[scale_idx][quant_idx] == 0 && edge_clf == 1) {
                             continue;
@@ -1680,9 +1685,21 @@ static void derive_ccso_filter(CcsoCtx* ctx, AV2_COMMON* cm, const int plane, MA
                            sizeof(*ctx->best_filter_control) * sb_count);
                 }
             }
+            // CCSO early termination based on cost threshold: checked once per edge_clf
+            // iteration, after the full max_band_log2 search
+            if (ccso_early_termination && final_filtered_cost != UINT64_MAX &&
+                1.001 * final_filtered_cost > last_best_cost) {
+                if (++ccso_early_termination_counter >= 3) {
+                    goto next_scale_bo_pair;
+                }
+            } else {
+                ccso_early_termination_counter = 0;
+            }
         }
     }
 }
+
+next_scale_bo_pair:;
 }
 }
 
@@ -1903,17 +1920,21 @@ void ccso_search(AV2_COMMON* cm, MACROBLOCKD* xd, YV12_BUFFER_CONFIG* frame, Ccs
                  ,
                  ThreadData* td
 #endif
-) {
-    int     rdmult_weight = clamp(cm->quant_params.base_qindex >> 3, 1, 37);
-    int64_t rdmult_temp   = (int64_t)rdmult * (int64_t)rdmult_weight;
+                 ,
+                 const bool ccso_early_termination, const bool ccso_luma_bypass) {
+    int rdmult_weight = clamp(cm->quant_params.base_qindex >> 3, 1, 37);
+    int rdmult_orig   = rdmult;
+
+    cm->ccso_info.ccso_frame_flag = false;
+    for (int plane = 0; plane < av2_num_planes(cm); plane++) {
+        cur_frame_ccso_info->ccso_enable[plane] = false;
+        cm->ccso_info.ccso_enable[plane]        = false;
+        cm->ccso_info.sb_reuse_ccso[plane]      = false;
+        cm->ccso_info.reuse_ccso[plane]         = false;
+    }
+
+    int64_t rdmult_temp = (int64_t)rdmult * (int64_t)rdmult_weight;
     if (rdmult_temp >= INT_MAX) {
-        cm->ccso_info.ccso_frame_flag = false;
-        cm->ccso_info.ccso_enable[0] = cm->ccso_info.ccso_enable[1] = cm->ccso_info.ccso_enable[2] = 0;
-        for (int plane = 0; plane < av2_num_planes(cm); plane++) {
-            cur_frame_ccso_info->ccso_enable[plane] = 0;
-            cm->ccso_info.sb_reuse_ccso[plane]      = false;
-            cm->ccso_info.reuse_ccso[plane]         = false;
-        }
         return;
     }
     const int num_planes = av2_num_planes(cm);
@@ -1924,57 +1945,48 @@ void ccso_search(AV2_COMMON* cm, MACROBLOCKD* xd, YV12_BUFFER_CONFIG* frame, Ccs
     SVT_CALLOC_NO_CHECK(ctx, 1, sizeof(CcsoCtx));
     ctx->ccso_stride     = xd->plane[0].dst.width;
     ctx->ccso_stride_ext = xd->plane[0].dst.width + (CCSO_PADDING_SIZE << 1);
-    derive_ccso_filter(ctx,
-                       cm,
-                       AVM_PLANE_Y,
-                       xd,
-                       org_uv[AVM_PLANE_Y],
-                       ext_rec_y,
-                       rec_uv[AVM_PLANE_Y],
-                       rdmult,
-                       cur_frame_ccso_info,
-                       error_resilient_frame_seen
+    for (int plane = AVM_PLANE_U; plane < num_planes; ++plane) {
+        if (plane == AVM_PLANE_U) {
+            rdmult = (rdmult * 7) >> 3;
+        }
+        derive_ccso_filter(ctx,
+                           cm,
+                           plane,
+                           xd,
+                           org_uv[plane],
+                           ext_rec_y,
+                           rec_uv[plane],
+                           rdmult,
+                           cur_frame_ccso_info,
+                           error_resilient_frame_seen
 #if CONFIG_ENTROPY_STATS
-                       ,
-                       td
+                           ,
+                           td
 #endif
-    );
+                           ,
+                           ccso_early_termination);
+        cm->ccso_info.ccso_frame_flag |= cm->ccso_info.ccso_enable[plane];
+    }
+    int check_luma_planes = (num_planes > 1) ? (cm->ccso_info.ccso_frame_flag || !ccso_luma_bypass) : 1;
+    if (check_luma_planes) {
+        derive_ccso_filter(ctx,
+                           cm,
+                           AVM_PLANE_Y,
+                           xd,
+                           org_uv[AVM_PLANE_Y],
+                           ext_rec_y,
+                           rec_uv[AVM_PLANE_Y],
+                           rdmult_orig,
+                           cur_frame_ccso_info,
+                           error_resilient_frame_seen
+#if CONFIG_ENTROPY_STATS
+                           ,
+                           td
+#endif
+                           ,
+                           ccso_early_termination);
 
-    cm->ccso_info.ccso_frame_flag = cm->ccso_info.ccso_enable[0];
-    if (num_planes > 1) {
-        rdmult = (rdmult * 7) >> 3;
-        derive_ccso_filter(ctx,
-                           cm,
-                           AVM_PLANE_U,
-                           xd,
-                           org_uv[AVM_PLANE_U],
-                           ext_rec_y,
-                           rec_uv[AVM_PLANE_U],
-                           rdmult,
-                           cur_frame_ccso_info,
-                           error_resilient_frame_seen
-#if CONFIG_ENTROPY_STATS
-                           ,
-                           td
-#endif
-        );
-        derive_ccso_filter(ctx,
-                           cm,
-                           AVM_PLANE_V,
-                           xd,
-                           org_uv[AVM_PLANE_V],
-                           ext_rec_y,
-                           rec_uv[AVM_PLANE_V],
-                           rdmult,
-                           cur_frame_ccso_info,
-                           error_resilient_frame_seen
-#if CONFIG_ENTROPY_STATS
-                           ,
-                           td
-#endif
-        );
-        cm->ccso_info.ccso_frame_flag |= cm->ccso_info.ccso_enable[1];
-        cm->ccso_info.ccso_frame_flag |= cm->ccso_info.ccso_enable[2];
+        cm->ccso_info.ccso_frame_flag |= cm->ccso_info.ccso_enable[0];
     }
     //avm_free(ctx);
     SVT_FREE(ctx);
