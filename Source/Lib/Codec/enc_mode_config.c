@@ -3641,7 +3641,7 @@ void svt_aom_set_cwp_controls(ModeDecisionContext* ctx, uint8_t cwp_level) {
 uint8_t svt_aom_get_mrls_level_default(EncMode enc_mode) {
     uint8_t mrls_level;
 
-    if (enc_mode <= ENC_M1) {
+    if (enc_mode <= ENC_M0) {
         mrls_level = 1;
     } else {
         mrls_level = 0;
@@ -3656,8 +3656,13 @@ uint8_t svt_aom_get_mrls_level_rtc(EncMode enc_mode) {
 }
 
 uint8_t svt_aom_get_mrls_level_allintra(EncMode enc_mode) {
-    (void)enc_mode;
-    uint8_t mrls_level = 1;
+    uint8_t mrls_level;
+
+    if (enc_mode <= ENC_M0) {
+        mrls_level = 1;
+    } else {
+        mrls_level = 0;
+    }
     return mrls_level;
 }
 
