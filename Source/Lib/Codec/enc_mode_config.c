@@ -6038,6 +6038,9 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
     const bool               transition_present = (ppcs->transition_present == 1);
     const bool               is_not_last_layer  = !ppcs->is_highest_layer;
     const bool               flat_rtc           = scs->use_flat_ipp;
+
+    ppcs->av2_cm->prune_ist_stx_zero_eob = (enc_mode >= ENC_M1);
+
     //MFMV
     uint8_t mfmv_level = 0;
     if (is_islice || scs->mfmv_enabled == 0 || pcs->ppcs->frm_hdr.error_resilient_mode) {
@@ -6323,6 +6326,9 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
     const ResolutionRange    input_resolution = ppcs->input_resolution;
     const uint8_t            fast_decode      = scs->static_config.fast_decode;
     FrameHeader*             frm_hdr          = &ppcs->frm_hdr;
+
+    ppcs->av2_cm->prune_ist_stx_zero_eob = (enc_mode >= ENC_M1);
+
     //MFMV
     mfmv_controls(pcs, 0);
 
