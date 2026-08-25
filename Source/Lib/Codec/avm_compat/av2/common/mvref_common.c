@@ -4088,8 +4088,6 @@ static void setup_and_add_tip_ref(AV2_COMMON *cm, int cur_frame_sort_idx,
                                   struct ProcessRefTMVP *process_ref,
                                   int *process_count) {
   const OrderHintInfo *const order_hint_info = &cm->seq_params.order_hint_info;
-  // changed for svt-av2: no refs_restricted_status[] array (unported infra);
-  // use get_ref_frame_buf(cm, x)->is_restricted directly below.
   //const int *const is_ref_restricted = cm->cur_frame->refs_restricted_status;
   //(void)is_ref_restricted;
 
@@ -4126,9 +4124,6 @@ static int sort_and_update_ref_idx(
     int *nearest_past_sort_idx, int rf_stack[INTER_REFS_PER_FRAME],
     int *stack_count, int rf_topo_stack_idx[INTER_REFS_PER_FRAME]) {
   const OrderHintInfo *const order_hint_info = &cm->seq_params.order_hint_info;
-  // changed for svt-av2: no refs_restricted_status[] array (unported infra);
-  // use get_ref_frame_buf(cm, x)->is_restricted directly, matching the rest of
-  // this file.
   //const int *const is_ref_restricted = cm->cur_frame->refs_restricted_status;
   const int8_t *const ref_frame_side = cm->ref_frame_side;
   const int num_total_refs = cm->ref_frames_info.num_total_refs;

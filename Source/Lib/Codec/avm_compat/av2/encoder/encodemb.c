@@ -1303,7 +1303,7 @@ void av2_foreach_transformed_block_in_plane(const MACROBLOCKD* const xd, BLOCK_S
 // }
 
 void av2_encode_sb(AV2_COMMON* cm, MACROBLOCK* x, BLOCK_SIZE bsize, RUN_TYPE dry_run, int plane_start, int plane_end,
-                   uint8_t skip_tx_search, uint8_t eob_adapt_skip_tx_search, int skip_tx_search_max_eob) {
+                   bool skip_tx_search, bool eob_adapt_skip_tx_search, int skip_tx_search_max_eob) {
     (void)bsize;
     assert(bsize < BLOCK_SIZES_ALL);
     MACROBLOCKD* const xd   = &x->e_mbd;
@@ -1720,8 +1720,8 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
 }
 
 void av2_encode_intra_block_plane(const AV2_COMMON* cm, MACROBLOCK* x, BLOCK_SIZE bsize, int plane, RUN_TYPE dry_run,
-                                  TRELLIS_OPT_TYPE enable_optimize_b, uint8_t skip_tx_search,
-                                  uint8_t eob_adapt_skip_tx_search, int skip_tx_search_max_eob) {
+                                  TRELLIS_OPT_TYPE enable_optimize_b, bool skip_tx_search,
+                                  bool eob_adapt_skip_tx_search, int skip_tx_search_max_eob) {
     const MACROBLOCKD* const xd = &x->e_mbd;
     if (plane && !xd->is_chroma_ref) {
         return;

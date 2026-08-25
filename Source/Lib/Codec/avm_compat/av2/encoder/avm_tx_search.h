@@ -23,7 +23,7 @@ extern "C" {
 
 void search_tx_type(const AV2_COMMON* const cm, MACROBLOCK* const x, int plane, PLANE_TYPE plane_type, int block,
                     TX_SIZE tx_size, int blk_row, int blk_col, BLOCK_SIZE plane_bsize, const ENTROPY_CONTEXT* a,
-                    const ENTROPY_CONTEXT* l, int use_trellis, uint8_t skip_tx_search, uint8_t eob_adapt_skip_tx_search,
+                    const ENTROPY_CONTEXT* l, int use_trellis, bool skip_tx_search, bool eob_adapt_skip_tx_search,
                     int skip_tx_search_max_eob);
 
 // Transform-RD measurement (SVT port of avm's av2_txfm_rd_in_plane): sums
