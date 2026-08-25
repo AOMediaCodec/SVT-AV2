@@ -63,11 +63,6 @@ SvtErrorType segmentation_map_ctor(SegmentationNeighborMap* seg_neighbor_map, ui
     return SVT_ErrorNone;
 }
 
-static void me_sb_results_dctor(Ptr p) {
-    MeSbResults* obj = (MeSbResults*)p;
-    SVT_FREE_ARRAY(obj->me_candidate_array);
-}
-
 /*
   controls how many references are needed for ME results allocation
 */
@@ -77,27 +72,6 @@ void svt_aom_get_max_allocated_me_refs(uint8_t ref_count_used_list0, uint8_t ref
     UNUSED(ref_count_used_list1);
     // TODO: Make this adaptive to the number of refs actually used
     *max_cand_to_alloc = INTER_REFS_PER_FRAME;
-}
-
-SvtErrorType svt_aom_me_sb_results_ctor(MeSbResults* obj_ptr, PictureControlSetInitData* init_data_ptr) {
-    obj_ptr->dctor = me_sb_results_dctor;
-
-    // TODO: Force allocation to be for 7 refs; to change when remove lists
-    uint8_t max_cand_to_alloc;
-    svt_aom_get_max_allocated_me_refs(init_data_ptr->ref_count_used_list0,
-                                      init_data_ptr->ref_count_used_list1,
-                                      &max_cand_to_alloc);
-    ResolutionRange resolution;
-    svt_aom_derive_input_resolution(&resolution, init_data_ptr->picture_width * init_data_ptr->picture_height);
-    uint8_t number_of_pus = svt_aom_get_enable_me_16x16(init_data_ptr->enc_mode)
-        ? svt_aom_get_enable_me_8x8(
-              init_data_ptr->enc_mode, resolution, init_data_ptr->static_config.rtc, init_data_ptr->use_flat_ipp)
-            ? SQUARE_PU_COUNT
-            : MAX_SB64_PU_COUNT_NO_8X8
-        : MAX_SB64_PU_COUNT_WO_16X16;
-
-    SVT_MALLOC_ARRAY(obj_ptr->me_candidate_array, number_of_pus * max_cand_to_alloc);
-    return SVT_ErrorNone;
 }
 
 void recon_coef_dctor(Ptr p) {
@@ -1471,7 +1445,7 @@ static SvtErrorType picture_parent_control_set_ctor(PictureParentControlSet* obj
 
 static void me_dctor(Ptr p) {
     MotionEstimationData* obj = (MotionEstimationData*)p;
-    SVT_DELETE_PTR_ARRAY(obj->me_results, obj->init_b64_total_count);
+    SVT_FREE_2D(obj->me_results);
     if (obj->tpl_stats) {
         SVT_FREE_2D(obj->tpl_stats);
     }
@@ -1516,11 +1490,20 @@ static SvtErrorType me_ctor(MotionEstimationData* object_ptr, Ptr object_init_da
     object_ptr->init_b64_total_count  = sb_total_count;
 
     if (!init_data_ptr->allintra) {
-        SVT_ALLOC_PTR_ARRAY(object_ptr->me_results, sb_total_count);
+        // TODO: Force allocation to be for 7 refs; to change when remove lists
+        uint8_t max_cand_to_alloc;
+        svt_aom_get_max_allocated_me_refs(
+            init_data_ptr->ref_count_used_list0, init_data_ptr->ref_count_used_list1, &max_cand_to_alloc);
+        ResolutionRange resolution;
+        svt_aom_derive_input_resolution(&resolution, init_data_ptr->picture_width * init_data_ptr->picture_height);
+        uint8_t number_of_pus = svt_aom_get_enable_me_16x16(init_data_ptr->enc_mode)
+            ? svt_aom_get_enable_me_8x8(
+                  init_data_ptr->enc_mode, resolution, init_data_ptr->static_config.rtc, init_data_ptr->use_flat_ipp)
+                ? SQUARE_PU_COUNT
+                : MAX_SB64_PU_COUNT_NO_8X8
+            : MAX_SB64_PU_COUNT_WO_16X16;
 
-        for (uint16_t sb_index = 0; sb_index < sb_total_count; ++sb_index) {
-            SVT_NEW(object_ptr->me_results[sb_index], svt_aom_me_sb_results_ctor, init_data_ptr);
-        }
+        SVT_MALLOC_2D(object_ptr->me_results, sb_total_count, number_of_pus * max_cand_to_alloc);
     }
     uint16_t adaptive_picture_width_in_mb  = (uint16_t)((init_data_ptr->picture_width + 15) / 16);
     uint16_t adaptive_picture_height_in_mb = (uint16_t)((init_data_ptr->picture_height + 15) / 16);

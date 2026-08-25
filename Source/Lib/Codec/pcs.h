@@ -440,9 +440,19 @@ typedef struct TileGroupInfo {
     uint16_t tile_group_tile_end_y;
 } TileGroupInfo;
 
+#define SQUARE_PU_COUNT 85
+#define MAX_SB64_PU_COUNT_NO_8X8 21 //num,ber of square PUs from 64x64 to 16x16
+#define MAX_SB64_PU_COUNT_WO_16X16 5 // number of square PUs for 64x64 and 32x32 block sizes
+
+typedef struct MeCandidate {
+    bool valid;
+    // ME MVs are stored in fullpel precision
+    Mv mv;
+} MeCandidate;
+
 typedef struct MotionEstimationData {
     Dctor         dctor;
-    MeSbResults** me_results;
+    MeCandidate** me_results; // [b64_idx][pu_idx * max_refs]
     uint16_t      b64_total_count;
     uint16_t      init_b64_total_count;
     uint8_t       max_cand; // total max me candidates given the active references
@@ -1135,7 +1145,6 @@ SvtErrorType svt_aom_picture_control_set_creator(Ptr* object_dbl_ptr, Ptr object
 SvtErrorType svt_aom_recon_coef_creator(Ptr* object_dbl_ptr, Ptr object_init_data_ptr);
 SvtErrorType svt_aom_picture_parent_control_set_creator(Ptr* object_dbl_ptr, Ptr object_init_data_ptr);
 SvtErrorType svt_aom_me_creator(Ptr* object_dbl_ptr, Ptr object_init_data_ptr);
-SvtErrorType svt_aom_me_sb_results_ctor(MeSbResults* obj_ptr, PictureControlSetInitData* init_data_ptr);
 SvtErrorType ppcs_update_param(PictureParentControlSet* ppcs);
 SvtErrorType pcs_update_param(PictureControlSet* pcs);
 SvtErrorType me_update_param(MotionEstimationData* me_data, struct SequenceControlSet* scs);

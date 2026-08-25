@@ -12,7 +12,6 @@
 #ifndef coding_unit_h
 #define coding_unit_h
 #include "block_structures.h"
-#include "me_sb_results.h"
 #include "pic_buffer_desc.h"
 #include "hash.h"
 #include "definitions.h"

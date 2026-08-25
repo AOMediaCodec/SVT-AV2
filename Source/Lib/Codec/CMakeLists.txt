@@ -188,7 +188,6 @@ set(all_files
         me_process.h
         me_results.c
         me_results.h
-        me_sb_results.h
         motion_vector_unit.h
         mv.h
         neighbor_arrays.c
