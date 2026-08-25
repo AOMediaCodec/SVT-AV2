@@ -1606,46 +1606,37 @@ static void prehme_b64(PictureParentControlSet* pcs, uint32_t org_x, uint32_t or
             PictureBufferDesc* sixteenth_ref_pic = get_me_reference(
                 pcs, me_ctx, list_i, ref_i, 0, &dist, input_ptr->width, input_ptr->height);
 
-            if (me_ctx->temporal_layer_index > 0 || list_i == 0) {
-                uint32_t hme_sr_factor = svt_aom_get_scaled_picture_distance(dist);
+            uint32_t hme_sr_factor = svt_aom_get_scaled_picture_distance(dist);
 
-                for (uint8_t sr_i = 0; sr_i < SEARCH_REGION_COUNT; sr_i++) {
-                    if (check_prehme_early_exit(me_ctx, list_i, ref_i, sr_i)) {
-                        continue;
-                    }
-
-                    SearchInfo* prehme_data = &me_ctx->prehme_data[list_i][ref_i][sr_i];
-                    if (!me_ctx->search_results[list_i][ref_i].do_ref) {
-                        prehme_data->best_mv.as_int = 0;
-                        prehme_data->sad            = MAX_U32;
-                        continue;
-                    }
-                    prehme_data->sa.width  = MIN((me_ctx->prehme_ctrl.prehme_sa_cfg[sr_i].sa_min.width * hme_sr_factor),
-                                                me_ctx->prehme_ctrl.prehme_sa_cfg[sr_i].sa_max.width);
-                    prehme_data->sa.height = MIN(
-                        (me_ctx->prehme_ctrl.prehme_sa_cfg[sr_i].sa_min.height * hme_sr_factor),
-                        me_ctx->prehme_ctrl.prehme_sa_cfg[sr_i].sa_max.height);
-
-                    prehme_core(me_ctx,
-                                ((int16_t)org_x) >> 2,
-                                ((int16_t)org_y) >> 2,
-                                block_width >> 2,
-                                block_height >> 2,
-                                sixteenth_ref_pic,
-                                prehme_data);
-                    me_ctx->performed_phme[list_i][ref_i][sr_i] = 1;
+            for (uint8_t sr_i = 0; sr_i < SEARCH_REGION_COUNT; sr_i++) {
+                if (check_prehme_early_exit(me_ctx, list_i, ref_i, sr_i)) {
+                    continue;
                 }
-                uint32_t min_sad = (uint32_t)MIN(me_ctx->prehme_data[list_i][ref_i][0].sad,
-                                                 me_ctx->prehme_data[list_i][ref_i][1].sad);
-                best_sad         = MIN(best_sad, min_sad);
-            } else {
-                // PW: Does this account for base pictures
-                for (uint8_t sr_i = 0; sr_i < SEARCH_REGION_COUNT; sr_i++) {
-                    me_ctx->prehme_data[1][ref_i][sr_i].best_mv.x = -me_ctx->prehme_data[0][ref_i][sr_i].best_mv.x;
-                    me_ctx->prehme_data[1][ref_i][sr_i].best_mv.y = -me_ctx->prehme_data[0][ref_i][sr_i].best_mv.y;
-                    me_ctx->prehme_data[1][ref_i][sr_i].sad       = me_ctx->prehme_data[0][ref_i][sr_i].sad;
+
+                SearchInfo* prehme_data = &me_ctx->prehme_data[list_i][ref_i][sr_i];
+                if (!me_ctx->search_results[list_i][ref_i].do_ref) {
+                    prehme_data->best_mv.as_int = 0;
+                    prehme_data->sad            = MAX_U32;
+                    continue;
                 }
+                prehme_data->sa.width  = MIN((me_ctx->prehme_ctrl.prehme_sa_cfg[sr_i].sa_min.width * hme_sr_factor),
+                                            me_ctx->prehme_ctrl.prehme_sa_cfg[sr_i].sa_max.width);
+                prehme_data->sa.height = MIN(
+                    (me_ctx->prehme_ctrl.prehme_sa_cfg[sr_i].sa_min.height * hme_sr_factor),
+                    me_ctx->prehme_ctrl.prehme_sa_cfg[sr_i].sa_max.height);
+
+                prehme_core(me_ctx,
+                            ((int16_t)org_x) >> 2,
+                            ((int16_t)org_y) >> 2,
+                            block_width >> 2,
+                            block_height >> 2,
+                            sixteenth_ref_pic,
+                            prehme_data);
+                me_ctx->performed_phme[list_i][ref_i][sr_i] = 1;
             }
+            uint32_t min_sad = (uint32_t)MIN(me_ctx->prehme_data[list_i][ref_i][0].sad,
+                                                me_ctx->prehme_data[list_i][ref_i][1].sad);
+            best_sad         = MIN(best_sad, min_sad);
         } // End ref pic loop
     } // End list loop
     if (me_ctx->temporal_layer_index > 0 && best_sad < me_ctx->me_hme_prune_ctrls.phme_sad_th) {
@@ -1833,56 +1824,54 @@ static void hme_level0_b64(PictureParentControlSet* pcs, uint32_t org_x, uint32_
             PictureBufferDesc* sixteenth_ref_pic = get_me_reference(
                 pcs, me_ctx, list_index, ref_pic_index, 0, &dist, input_ptr->width, input_ptr->height);
 
-            if (me_ctx->temporal_layer_index > 0 || list_index == 0) {
-                // Get the HME L0 search dimensions for the current frame
-                int16_t sa_width = 0, sa_height = 0;
-                get_hme_l0_search_area(me_ctx, list_index, ref_pic_index, dist, &sa_width, &sa_height);
-                for (uint8_t sr_h = 0; sr_h < me_ctx->num_hme_sa_h; sr_h++) {
-                    for (uint8_t sr_w = 0; sr_w < me_ctx->num_hme_sa_w; sr_w++) {
-                        hme_level_0(me_ctx,
-                                    ((int16_t)org_x) >> 2,
-                                    ((int16_t)org_y) >> 2,
-                                    block_width >> 2,
-                                    block_height >> 2,
-                                    sa_width,
-                                    sa_height,
-                                    sixteenth_ref_pic,
-                                    sr_w,
-                                    sr_h,
-                                    &(me_ctx->hme_level0_sad[list_index][ref_pic_index][sr_w][sr_h]),
-                                    &(me_ctx->x_hme_level0_search_center[list_index][ref_pic_index][sr_w][sr_h]),
-                                    &(me_ctx->y_hme_level0_search_center[list_index][ref_pic_index][sr_w][sr_h]));
-                    }
+            // Get the HME L0 search dimensions for the current frame
+            int16_t sa_width = 0, sa_height = 0;
+            get_hme_l0_search_area(me_ctx, list_index, ref_pic_index, dist, &sa_width, &sa_height);
+            for (uint8_t sr_h = 0; sr_h < me_ctx->num_hme_sa_h; sr_h++) {
+                for (uint8_t sr_w = 0; sr_w < me_ctx->num_hme_sa_w; sr_w++) {
+                    hme_level_0(me_ctx,
+                                ((int16_t)org_x) >> 2,
+                                ((int16_t)org_y) >> 2,
+                                block_width >> 2,
+                                block_height >> 2,
+                                sa_width,
+                                sa_height,
+                                sixteenth_ref_pic,
+                                sr_w,
+                                sr_h,
+                                &(me_ctx->hme_level0_sad[list_index][ref_pic_index][sr_w][sr_h]),
+                                &(me_ctx->x_hme_level0_search_center[list_index][ref_pic_index][sr_w][sr_h]),
+                                &(me_ctx->y_hme_level0_search_center[list_index][ref_pic_index][sr_w][sr_h]));
                 }
+            }
 
-                // reset base HME area
-                if (me_ctx->me_sr_adjustment_ctrls.enable_me_sr_adjustment &&
-                    me_ctx->me_sr_adjustment_ctrls.distance_based_hme_resizing) {
-                    me_ctx->hme_l0_sa.sa_min = base_hme_sa.sa_min;
-                    me_ctx->hme_l0_sa.sa_max = base_hme_sa.sa_max;
-                }
+            // reset base HME area
+            if (me_ctx->me_sr_adjustment_ctrls.enable_me_sr_adjustment &&
+                me_ctx->me_sr_adjustment_ctrls.distance_based_hme_resizing) {
+                me_ctx->hme_l0_sa.sa_min = base_hme_sa.sa_min;
+                me_ctx->hme_l0_sa.sa_max = base_hme_sa.sa_max;
+            }
 
-                if (me_ctx->prehme_ctrl.enable) {
-                    //get the worst quadrant
-                    uint8_t sr_h_max = 0, sr_w_max = 0;
-                    get_worst_quadrant(me_ctx, list_index, ref_pic_index, &sr_w_max, &sr_h_max);
+            if (me_ctx->prehme_ctrl.enable) {
+                //get the worst quadrant
+                uint8_t sr_h_max = 0, sr_w_max = 0;
+                get_worst_quadrant(me_ctx, list_index, ref_pic_index, &sr_w_max, &sr_h_max);
 
-                    uint8_t sr_i = me_ctx->prehme_data[list_index][ref_pic_index][0].sad <=
-                            me_ctx->prehme_data[list_index][ref_pic_index][1].sad
-                        ? 0
-                        : 1;
-                    //replace worst with pre-hme
-                    if (me_ctx->prehme_data[list_index][ref_pic_index][sr_i].sad <
-                        me_ctx->hme_level0_sad[list_index][ref_pic_index][sr_w_max][sr_h_max]) {
-                        me_ctx->hme_level0_sad[list_index][ref_pic_index][sr_w_max][sr_h_max] =
-                            me_ctx->prehme_data[list_index][ref_pic_index][sr_i].sad;
+                uint8_t sr_i = me_ctx->prehme_data[list_index][ref_pic_index][0].sad <=
+                        me_ctx->prehme_data[list_index][ref_pic_index][1].sad
+                    ? 0
+                    : 1;
+                //replace worst with pre-hme
+                if (me_ctx->prehme_data[list_index][ref_pic_index][sr_i].sad <
+                    me_ctx->hme_level0_sad[list_index][ref_pic_index][sr_w_max][sr_h_max]) {
+                    me_ctx->hme_level0_sad[list_index][ref_pic_index][sr_w_max][sr_h_max] =
+                        me_ctx->prehme_data[list_index][ref_pic_index][sr_i].sad;
 
-                        me_ctx->x_hme_level0_search_center[list_index][ref_pic_index][sr_w_max][sr_h_max] =
-                            me_ctx->prehme_data[list_index][ref_pic_index][sr_i].best_mv.x;
+                    me_ctx->x_hme_level0_search_center[list_index][ref_pic_index][sr_w_max][sr_h_max] =
+                        me_ctx->prehme_data[list_index][ref_pic_index][sr_i].best_mv.x;
 
-                        me_ctx->y_hme_level0_search_center[list_index][ref_pic_index][sr_w_max][sr_h_max] =
-                            me_ctx->prehme_data[list_index][ref_pic_index][sr_i].best_mv.y;
-                    }
+                    me_ctx->y_hme_level0_search_center[list_index][ref_pic_index][sr_w_max][sr_h_max] =
+                        me_ctx->prehme_data[list_index][ref_pic_index][sr_i].best_mv.y;
                 }
             }
         } // End ref pic loop
@@ -1907,59 +1896,57 @@ static void hme_level1_b64(PictureParentControlSet* pcs, uint32_t org_x, uint32_
             PictureBufferDesc* quarter_ref_pic = get_me_reference(
                 pcs, me_ctx, list_index, ref_pic_index, 1, &dist, input_ptr->width, input_ptr->height);
 
-            if (me_ctx->temporal_layer_index > 0 || list_index == 0) {
-                // If me_early_exit_th is enabled, skip HME L0 for the current block if the zero-zero SAD is low
-                if (me_ctx->me_early_exit_th) {
-                    if (me_ctx->zz_sad[list_index][ref_pic_index] < (me_ctx->me_early_exit_th >> 2)) {
-                        for (uint32_t sr_idx_y = 0; sr_idx_y < me_ctx->num_hme_sa_h; sr_idx_y++) {
-                            for (uint32_t sr_idx_x = 0; sr_idx_x < me_ctx->num_hme_sa_w; sr_idx_x++) {
-                                me_ctx->x_hme_level1_search_center[list_index][ref_pic_index][sr_idx_x][sr_idx_y] = 0;
-                                me_ctx->y_hme_level1_search_center[list_index][ref_pic_index][sr_idx_x][sr_idx_y] = 0;
-                                me_ctx->hme_level1_sad[list_index][ref_pic_index][sr_idx_x][sr_idx_y]             = 0;
-                            }
-                        }
-                        continue;
-                    }
-                }
-                if (!me_ctx->search_results[list_index][ref_pic_index].do_ref) {
+            // If me_early_exit_th is enabled, skip HME L0 for the current block if the zero-zero SAD is low
+            if (me_ctx->me_early_exit_th) {
+                if (me_ctx->zz_sad[list_index][ref_pic_index] < (me_ctx->me_early_exit_th >> 2)) {
                     for (uint32_t sr_idx_y = 0; sr_idx_y < me_ctx->num_hme_sa_h; sr_idx_y++) {
                         for (uint32_t sr_idx_x = 0; sr_idx_x < me_ctx->num_hme_sa_w; sr_idx_x++) {
                             me_ctx->x_hme_level1_search_center[list_index][ref_pic_index][sr_idx_x][sr_idx_y] = 0;
                             me_ctx->y_hme_level1_search_center[list_index][ref_pic_index][sr_idx_x][sr_idx_y] = 0;
-                            me_ctx->hme_level1_sad[list_index][ref_pic_index][sr_idx_x][sr_idx_y]             = MAX_U32;
+                            me_ctx->hme_level1_sad[list_index][ref_pic_index][sr_idx_x][sr_idx_y]             = 0;
                         }
                     }
                     continue;
                 }
-                for (uint8_t sr_h = 0; sr_h < me_ctx->num_hme_sa_h; sr_h++) {
-                    for (uint8_t sr_w = 0; sr_w < me_ctx->num_hme_sa_w; sr_w++) {
-                        if (me_ctx->prev_me_stage_based_exit_th) {
-                            if (me_ctx->hme_level0_sad[list_index][ref_pic_index][sr_w][sr_h] <
-                                (me_ctx->prev_me_stage_based_exit_th >> 5)) {
-                                me_ctx->x_hme_level1_search_center[list_index][ref_pic_index][sr_w][sr_h] =
-                                    me_ctx->x_hme_level0_search_center[list_index][ref_pic_index][sr_w][sr_h];
-                                me_ctx->y_hme_level1_search_center[list_index][ref_pic_index][sr_w][sr_h] =
-                                    me_ctx->y_hme_level0_search_center[list_index][ref_pic_index][sr_w][sr_h];
-                                me_ctx->hme_level1_sad[list_index][ref_pic_index][sr_w][sr_h] =
-                                    me_ctx->hme_level0_sad[list_index][ref_pic_index][sr_w][sr_h];
-                                continue;
-                            }
-                        }
-
-                        hme_level_1(me_ctx,
-                                    ((int16_t)org_x) >> 1,
-                                    ((int16_t)org_y) >> 1,
-                                    block_width >> 1,
-                                    block_height >> 1,
-                                    quarter_ref_pic,
-                                    (int16_t)me_ctx->hme_l1_sa.width,
-                                    (int16_t)me_ctx->hme_l1_sa.height,
-                                    me_ctx->x_hme_level0_search_center[list_index][ref_pic_index][sr_w][sr_h] >> 1,
-                                    me_ctx->y_hme_level0_search_center[list_index][ref_pic_index][sr_w][sr_h] >> 1,
-                                    &(me_ctx->hme_level1_sad[list_index][ref_pic_index][sr_w][sr_h]),
-                                    &(me_ctx->x_hme_level1_search_center[list_index][ref_pic_index][sr_w][sr_h]),
-                                    &(me_ctx->y_hme_level1_search_center[list_index][ref_pic_index][sr_w][sr_h]));
+            }
+            if (!me_ctx->search_results[list_index][ref_pic_index].do_ref) {
+                for (uint32_t sr_idx_y = 0; sr_idx_y < me_ctx->num_hme_sa_h; sr_idx_y++) {
+                    for (uint32_t sr_idx_x = 0; sr_idx_x < me_ctx->num_hme_sa_w; sr_idx_x++) {
+                        me_ctx->x_hme_level1_search_center[list_index][ref_pic_index][sr_idx_x][sr_idx_y] = 0;
+                        me_ctx->y_hme_level1_search_center[list_index][ref_pic_index][sr_idx_x][sr_idx_y] = 0;
+                        me_ctx->hme_level1_sad[list_index][ref_pic_index][sr_idx_x][sr_idx_y]             = MAX_U32;
                     }
+                }
+                continue;
+            }
+            for (uint8_t sr_h = 0; sr_h < me_ctx->num_hme_sa_h; sr_h++) {
+                for (uint8_t sr_w = 0; sr_w < me_ctx->num_hme_sa_w; sr_w++) {
+                    if (me_ctx->prev_me_stage_based_exit_th) {
+                        if (me_ctx->hme_level0_sad[list_index][ref_pic_index][sr_w][sr_h] <
+                            (me_ctx->prev_me_stage_based_exit_th >> 5)) {
+                            me_ctx->x_hme_level1_search_center[list_index][ref_pic_index][sr_w][sr_h] =
+                                me_ctx->x_hme_level0_search_center[list_index][ref_pic_index][sr_w][sr_h];
+                            me_ctx->y_hme_level1_search_center[list_index][ref_pic_index][sr_w][sr_h] =
+                                me_ctx->y_hme_level0_search_center[list_index][ref_pic_index][sr_w][sr_h];
+                            me_ctx->hme_level1_sad[list_index][ref_pic_index][sr_w][sr_h] =
+                                me_ctx->hme_level0_sad[list_index][ref_pic_index][sr_w][sr_h];
+                            continue;
+                        }
+                    }
+
+                    hme_level_1(me_ctx,
+                                ((int16_t)org_x) >> 1,
+                                ((int16_t)org_y) >> 1,
+                                block_width >> 1,
+                                block_height >> 1,
+                                quarter_ref_pic,
+                                (int16_t)me_ctx->hme_l1_sa.width,
+                                (int16_t)me_ctx->hme_l1_sa.height,
+                                me_ctx->x_hme_level0_search_center[list_index][ref_pic_index][sr_w][sr_h] >> 1,
+                                me_ctx->y_hme_level0_search_center[list_index][ref_pic_index][sr_w][sr_h] >> 1,
+                                &(me_ctx->hme_level1_sad[list_index][ref_pic_index][sr_w][sr_h]),
+                                &(me_ctx->x_hme_level1_search_center[list_index][ref_pic_index][sr_w][sr_h]),
+                                &(me_ctx->y_hme_level1_search_center[list_index][ref_pic_index][sr_w][sr_h]));
                 }
             }
         } // End ref pic loop
@@ -1983,36 +1970,34 @@ static void hme_level2_b64(PictureParentControlSet* pcs, uint32_t org_x, uint32_
             PictureBufferDesc* ref_pic = get_me_reference(
                 pcs, me_ctx, list_index, ref_pic_index, 2, &dist, input_ptr->width, input_ptr->height);
 
-            if (me_ctx->temporal_layer_index > 0 || list_index == 0) {
-                for (uint8_t sr_h = 0; sr_h < me_ctx->num_hme_sa_h; sr_h++) {
-                    for (uint8_t sr_w = 0; sr_w < me_ctx->num_hme_sa_w; sr_w++) {
-                        if (me_ctx->prev_me_stage_based_exit_th) {
-                            if (me_ctx->hme_level1_sad[list_index][ref_pic_index][sr_w][sr_h] <
-                                (me_ctx->prev_me_stage_based_exit_th >> 2)) {
-                                me_ctx->x_hme_level2_search_center[list_index][ref_pic_index][sr_w][sr_h] =
-                                    me_ctx->x_hme_level1_search_center[list_index][ref_pic_index][sr_w][sr_h];
-                                me_ctx->y_hme_level2_search_center[list_index][ref_pic_index][sr_w][sr_h] =
-                                    me_ctx->y_hme_level1_search_center[list_index][ref_pic_index][sr_w][sr_h];
-                                me_ctx->hme_level2_sad[list_index][ref_pic_index][sr_w][sr_h] =
-                                    me_ctx->hme_level1_sad[list_index][ref_pic_index][sr_w][sr_h];
-                                continue;
-                            }
+            for (uint8_t sr_h = 0; sr_h < me_ctx->num_hme_sa_h; sr_h++) {
+                for (uint8_t sr_w = 0; sr_w < me_ctx->num_hme_sa_w; sr_w++) {
+                    if (me_ctx->prev_me_stage_based_exit_th) {
+                        if (me_ctx->hme_level1_sad[list_index][ref_pic_index][sr_w][sr_h] <
+                            (me_ctx->prev_me_stage_based_exit_th >> 2)) {
+                            me_ctx->x_hme_level2_search_center[list_index][ref_pic_index][sr_w][sr_h] =
+                                me_ctx->x_hme_level1_search_center[list_index][ref_pic_index][sr_w][sr_h];
+                            me_ctx->y_hme_level2_search_center[list_index][ref_pic_index][sr_w][sr_h] =
+                                me_ctx->y_hme_level1_search_center[list_index][ref_pic_index][sr_w][sr_h];
+                            me_ctx->hme_level2_sad[list_index][ref_pic_index][sr_w][sr_h] =
+                                me_ctx->hme_level1_sad[list_index][ref_pic_index][sr_w][sr_h];
+                            continue;
                         }
-
-                        hme_level_2(me_ctx,
-                                    (int16_t)org_x,
-                                    (int16_t)org_y,
-                                    block_width,
-                                    block_height,
-                                    ref_pic,
-                                    (int16_t)me_ctx->hme_l2_sa.width,
-                                    (int16_t)me_ctx->hme_l2_sa.height,
-                                    me_ctx->x_hme_level1_search_center[list_index][ref_pic_index][sr_w][sr_h],
-                                    me_ctx->y_hme_level1_search_center[list_index][ref_pic_index][sr_w][sr_h],
-                                    &(me_ctx->hme_level2_sad[list_index][ref_pic_index][sr_w][sr_h]),
-                                    &(me_ctx->x_hme_level2_search_center[list_index][ref_pic_index][sr_w][sr_h]),
-                                    &(me_ctx->y_hme_level2_search_center[list_index][ref_pic_index][sr_w][sr_h]));
                     }
+
+                    hme_level_2(me_ctx,
+                                (int16_t)org_x,
+                                (int16_t)org_y,
+                                block_width,
+                                block_height,
+                                ref_pic,
+                                (int16_t)me_ctx->hme_l2_sa.width,
+                                (int16_t)me_ctx->hme_l2_sa.height,
+                                me_ctx->x_hme_level1_search_center[list_index][ref_pic_index][sr_w][sr_h],
+                                me_ctx->y_hme_level1_search_center[list_index][ref_pic_index][sr_w][sr_h],
+                                &(me_ctx->hme_level2_sad[list_index][ref_pic_index][sr_w][sr_h]),
+                                &(me_ctx->x_hme_level2_search_center[list_index][ref_pic_index][sr_w][sr_h]),
+                                &(me_ctx->y_hme_level2_search_center[list_index][ref_pic_index][sr_w][sr_h]));
                 }
             }
         } // End ref pic loop
@@ -2054,123 +2039,118 @@ void set_final_search_centre_sb(PictureParentControlSet* pcs, MeContext* me_ctx)
         uint8_t num_of_ref_pic_to_search = me_ctx->num_of_ref_pic_to_search[list_index];
         // Ref Picture Loop
         for (ref_pic_index = 0; ref_pic_index < num_of_ref_pic_to_search; ++ref_pic_index) {
-            if (me_ctx->temporal_layer_index > 0 || list_index == 0) {
-                if (me_ctx->enable_hme_flag) {
-                    // Hierarchical ME - Search Center
-                    if (enable_hme_level0_flag && !enable_hme_level1_flag && !enable_hme_level2_flag) {
-                        xHmeSearchCenter = me_ctx->x_hme_level0_search_center[list_index][ref_pic_index][0][0];
-                        yHmeSearchCenter = me_ctx->y_hme_level0_search_center[list_index][ref_pic_index][0][0];
-                        hmeMvSad         = me_ctx->hme_level0_sad[list_index][ref_pic_index][0][0];
+            if (me_ctx->enable_hme_flag) {
+                // Hierarchical ME - Search Center
+                if (enable_hme_level0_flag && !enable_hme_level1_flag && !enable_hme_level2_flag) {
+                    xHmeSearchCenter = me_ctx->x_hme_level0_search_center[list_index][ref_pic_index][0][0];
+                    yHmeSearchCenter = me_ctx->y_hme_level0_search_center[list_index][ref_pic_index][0][0];
+                    hmeMvSad         = me_ctx->hme_level0_sad[list_index][ref_pic_index][0][0];
 
-                        uint32_t search_region_number_in_width  = 1;
-                        uint32_t search_region_number_in_height = 0;
-                        while (search_region_number_in_height < me_ctx->num_hme_sa_h) {
-                            while (search_region_number_in_width < me_ctx->num_hme_sa_w) {
-                                xHmeSearchCenter =
-                                    (me_ctx->hme_level0_sad[list_index][ref_pic_index][search_region_number_in_width]
-                                                           [search_region_number_in_height] < hmeMvSad)
-                                    ? me_ctx->x_hme_level0_search_center[list_index][ref_pic_index]
-                                                                        [search_region_number_in_width]
-                                                                        [search_region_number_in_height]
-                                    : xHmeSearchCenter;
-                                yHmeSearchCenter =
-                                    (me_ctx->hme_level0_sad[list_index][ref_pic_index][search_region_number_in_width]
-                                                           [search_region_number_in_height] < hmeMvSad)
-                                    ? me_ctx->y_hme_level0_search_center[list_index][ref_pic_index]
-                                                                        [search_region_number_in_width]
-                                                                        [search_region_number_in_height]
-                                    : yHmeSearchCenter;
-                                hmeMvSad =
-                                    (me_ctx->hme_level0_sad[list_index][ref_pic_index][search_region_number_in_width]
-                                                           [search_region_number_in_height] < hmeMvSad)
-                                    ? me_ctx->hme_level0_sad[list_index][ref_pic_index][search_region_number_in_width]
-                                                            [search_region_number_in_height]
-                                    : hmeMvSad;
-                                search_region_number_in_width++;
-                            }
-                            search_region_number_in_width = 0;
-                            search_region_number_in_height++;
+                    uint32_t search_region_number_in_width  = 1;
+                    uint32_t search_region_number_in_height = 0;
+                    while (search_region_number_in_height < me_ctx->num_hme_sa_h) {
+                        while (search_region_number_in_width < me_ctx->num_hme_sa_w) {
+                            xHmeSearchCenter =
+                                (me_ctx->hme_level0_sad[list_index][ref_pic_index][search_region_number_in_width]
+                                                        [search_region_number_in_height] < hmeMvSad)
+                                ? me_ctx->x_hme_level0_search_center[list_index][ref_pic_index]
+                                                                    [search_region_number_in_width]
+                                                                    [search_region_number_in_height]
+                                : xHmeSearchCenter;
+                            yHmeSearchCenter =
+                                (me_ctx->hme_level0_sad[list_index][ref_pic_index][search_region_number_in_width]
+                                                        [search_region_number_in_height] < hmeMvSad)
+                                ? me_ctx->y_hme_level0_search_center[list_index][ref_pic_index]
+                                                                    [search_region_number_in_width]
+                                                                    [search_region_number_in_height]
+                                : yHmeSearchCenter;
+                            hmeMvSad =
+                                (me_ctx->hme_level0_sad[list_index][ref_pic_index][search_region_number_in_width]
+                                                        [search_region_number_in_height] < hmeMvSad)
+                                ? me_ctx->hme_level0_sad[list_index][ref_pic_index][search_region_number_in_width]
+                                                        [search_region_number_in_height]
+                                : hmeMvSad;
+                            search_region_number_in_width++;
                         }
+                        search_region_number_in_width = 0;
+                        search_region_number_in_height++;
                     }
-
-                    if (enable_hme_level1_flag && !enable_hme_level2_flag) {
-                        xHmeSearchCenter = me_ctx->x_hme_level1_search_center[list_index][ref_pic_index][0][0];
-                        yHmeSearchCenter = me_ctx->y_hme_level1_search_center[list_index][ref_pic_index][0][0];
-                        hmeMvSad         = me_ctx->hme_level1_sad[list_index][ref_pic_index][0][0];
-
-                        uint32_t search_region_number_in_width  = 1;
-                        uint32_t search_region_number_in_height = 0;
-                        while (search_region_number_in_height < me_ctx->num_hme_sa_h) {
-                            while (search_region_number_in_width < me_ctx->num_hme_sa_w) {
-                                xHmeSearchCenter =
-                                    (me_ctx->hme_level1_sad[list_index][ref_pic_index][search_region_number_in_width]
-                                                           [search_region_number_in_height] < hmeMvSad)
-                                    ? me_ctx->x_hme_level1_search_center[list_index][ref_pic_index]
-                                                                        [search_region_number_in_width]
-                                                                        [search_region_number_in_height]
-                                    : xHmeSearchCenter;
-                                yHmeSearchCenter =
-                                    (me_ctx->hme_level1_sad[list_index][ref_pic_index][search_region_number_in_width]
-                                                           [search_region_number_in_height] < hmeMvSad)
-                                    ? me_ctx->y_hme_level1_search_center[list_index][ref_pic_index]
-                                                                        [search_region_number_in_width]
-                                                                        [search_region_number_in_height]
-                                    : yHmeSearchCenter;
-                                hmeMvSad =
-                                    (me_ctx->hme_level1_sad[list_index][ref_pic_index][search_region_number_in_width]
-                                                           [search_region_number_in_height] < hmeMvSad)
-                                    ? me_ctx->hme_level1_sad[list_index][ref_pic_index][search_region_number_in_width]
-                                                            [search_region_number_in_height]
-                                    : hmeMvSad;
-                                search_region_number_in_width++;
-                            }
-                            search_region_number_in_width = 0;
-                            search_region_number_in_height++;
-                        }
-                    }
-
-                    if (enable_hme_level2_flag) {
-                        xHmeSearchCenter = me_ctx->x_hme_level2_search_center[list_index][ref_pic_index][0][0];
-                        yHmeSearchCenter = me_ctx->y_hme_level2_search_center[list_index][ref_pic_index][0][0];
-                        hmeMvSad         = me_ctx->hme_level2_sad[list_index][ref_pic_index][0][0];
-
-                        uint32_t search_region_number_in_width  = 1;
-                        uint32_t search_region_number_in_height = 0;
-                        while (search_region_number_in_height < me_ctx->num_hme_sa_h) {
-                            while (search_region_number_in_width < me_ctx->num_hme_sa_w) {
-                                xHmeSearchCenter =
-                                    (me_ctx->hme_level2_sad[list_index][ref_pic_index][search_region_number_in_width]
-                                                           [search_region_number_in_height] < hmeMvSad)
-                                    ? me_ctx->x_hme_level2_search_center[list_index][ref_pic_index]
-                                                                        [search_region_number_in_width]
-                                                                        [search_region_number_in_height]
-                                    : xHmeSearchCenter;
-                                yHmeSearchCenter =
-                                    (me_ctx->hme_level2_sad[list_index][ref_pic_index][search_region_number_in_width]
-                                                           [search_region_number_in_height] < hmeMvSad)
-                                    ? me_ctx->y_hme_level2_search_center[list_index][ref_pic_index]
-                                                                        [search_region_number_in_width]
-                                                                        [search_region_number_in_height]
-                                    : yHmeSearchCenter;
-                                hmeMvSad =
-                                    (me_ctx->hme_level2_sad[list_index][ref_pic_index][search_region_number_in_width]
-                                                           [search_region_number_in_height] < hmeMvSad)
-                                    ? me_ctx->hme_level2_sad[list_index][ref_pic_index][search_region_number_in_width]
-                                                            [search_region_number_in_height]
-                                    : hmeMvSad;
-                                search_region_number_in_width++;
-                            }
-                            search_region_number_in_width = 0;
-                            search_region_number_in_height++;
-                        }
-                    }
-
-                    x_search_center = xHmeSearchCenter;
-                    y_search_center = yHmeSearchCenter;
                 }
-            } else {
-                x_search_center = 0;
-                y_search_center = 0;
+
+                if (enable_hme_level1_flag && !enable_hme_level2_flag) {
+                    xHmeSearchCenter = me_ctx->x_hme_level1_search_center[list_index][ref_pic_index][0][0];
+                    yHmeSearchCenter = me_ctx->y_hme_level1_search_center[list_index][ref_pic_index][0][0];
+                    hmeMvSad         = me_ctx->hme_level1_sad[list_index][ref_pic_index][0][0];
+
+                    uint32_t search_region_number_in_width  = 1;
+                    uint32_t search_region_number_in_height = 0;
+                    while (search_region_number_in_height < me_ctx->num_hme_sa_h) {
+                        while (search_region_number_in_width < me_ctx->num_hme_sa_w) {
+                            xHmeSearchCenter =
+                                (me_ctx->hme_level1_sad[list_index][ref_pic_index][search_region_number_in_width]
+                                                        [search_region_number_in_height] < hmeMvSad)
+                                ? me_ctx->x_hme_level1_search_center[list_index][ref_pic_index]
+                                                                    [search_region_number_in_width]
+                                                                    [search_region_number_in_height]
+                                : xHmeSearchCenter;
+                            yHmeSearchCenter =
+                                (me_ctx->hme_level1_sad[list_index][ref_pic_index][search_region_number_in_width]
+                                                        [search_region_number_in_height] < hmeMvSad)
+                                ? me_ctx->y_hme_level1_search_center[list_index][ref_pic_index]
+                                                                    [search_region_number_in_width]
+                                                                    [search_region_number_in_height]
+                                : yHmeSearchCenter;
+                            hmeMvSad =
+                                (me_ctx->hme_level1_sad[list_index][ref_pic_index][search_region_number_in_width]
+                                                        [search_region_number_in_height] < hmeMvSad)
+                                ? me_ctx->hme_level1_sad[list_index][ref_pic_index][search_region_number_in_width]
+                                                        [search_region_number_in_height]
+                                : hmeMvSad;
+                            search_region_number_in_width++;
+                        }
+                        search_region_number_in_width = 0;
+                        search_region_number_in_height++;
+                    }
+                }
+
+                if (enable_hme_level2_flag) {
+                    xHmeSearchCenter = me_ctx->x_hme_level2_search_center[list_index][ref_pic_index][0][0];
+                    yHmeSearchCenter = me_ctx->y_hme_level2_search_center[list_index][ref_pic_index][0][0];
+                    hmeMvSad         = me_ctx->hme_level2_sad[list_index][ref_pic_index][0][0];
+
+                    uint32_t search_region_number_in_width  = 1;
+                    uint32_t search_region_number_in_height = 0;
+                    while (search_region_number_in_height < me_ctx->num_hme_sa_h) {
+                        while (search_region_number_in_width < me_ctx->num_hme_sa_w) {
+                            xHmeSearchCenter =
+                                (me_ctx->hme_level2_sad[list_index][ref_pic_index][search_region_number_in_width]
+                                                        [search_region_number_in_height] < hmeMvSad)
+                                ? me_ctx->x_hme_level2_search_center[list_index][ref_pic_index]
+                                                                    [search_region_number_in_width]
+                                                                    [search_region_number_in_height]
+                                : xHmeSearchCenter;
+                            yHmeSearchCenter =
+                                (me_ctx->hme_level2_sad[list_index][ref_pic_index][search_region_number_in_width]
+                                                        [search_region_number_in_height] < hmeMvSad)
+                                ? me_ctx->y_hme_level2_search_center[list_index][ref_pic_index]
+                                                                    [search_region_number_in_width]
+                                                                    [search_region_number_in_height]
+                                : yHmeSearchCenter;
+                            hmeMvSad =
+                                (me_ctx->hme_level2_sad[list_index][ref_pic_index][search_region_number_in_width]
+                                                        [search_region_number_in_height] < hmeMvSad)
+                                ? me_ctx->hme_level2_sad[list_index][ref_pic_index][search_region_number_in_width]
+                                                        [search_region_number_in_height]
+                                : hmeMvSad;
+                            search_region_number_in_width++;
+                        }
+                        search_region_number_in_width = 0;
+                        search_region_number_in_height++;
+                    }
+                }
+
+                x_search_center = xHmeSearchCenter;
+                y_search_center = yHmeSearchCenter;
             }
 
             //sc valid for all cases. 0,0 if hme not done.
@@ -2198,14 +2178,12 @@ static void init_zz_sad(PictureParentControlSet* pcs, MeContext* me_ctx, uint32_
     for (int list_i = REF_LIST_0; list_i < me_ctx->num_of_list_to_search; ++list_i) {
         // Ref Picture Loop
         for (uint8_t ref_i = 0; ref_i < me_ctx->num_of_ref_pic_to_search[list_i]; ++ref_i) {
-            if (me_ctx->temporal_layer_index > 0 || list_i == 0) {
-                PictureBufferDesc* ref_pic = me_ctx->me_ds_ref_array[list_i][ref_i].picture_ptr;
-                uint32_t           zz_sad  = get_zz_sad(ref_pic, me_ctx, org_x, org_y, block_width, block_height);
-                //normalize for incomplete b64
-                zz_sad                        = (zz_sad * 64 * 64) / (block_width * block_height);
-                me_ctx->zz_sad[list_i][ref_i] = zz_sad;
-                best_zz_sad                   = MIN(best_zz_sad, zz_sad);
-            }
+            PictureBufferDesc* ref_pic = me_ctx->me_ds_ref_array[list_i][ref_i].picture_ptr;
+            uint32_t           zz_sad  = get_zz_sad(ref_pic, me_ctx, org_x, org_y, block_width, block_height);
+            //normalize for incomplete b64
+            zz_sad                        = (zz_sad * 64 * 64) / (block_width * block_height);
+            me_ctx->zz_sad[list_i][ref_i] = zz_sad;
+            best_zz_sad                   = MIN(best_zz_sad, zz_sad);
         }
     }
     const uint32_t zz_th = me_ctx->me_hme_prune_ctrls.zz_sad_th;

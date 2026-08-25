@@ -1041,7 +1041,6 @@ typedef struct PictureParentControlSet {
     uint16_t                        max_can_count;
     uint8_t                         enable_me_8x8;
     uint8_t                         enable_me_16x16;
-    uint8_t                         use_best_me_unipred_cand_only; // if MRP is OFF, use one ME unipred candidate only
     IntrabcCtrls                    intrabc_ctrls;
     PaletteCtrls                    palette_ctrls;
 

@@ -464,7 +464,6 @@ typedef struct MeContext {
     uint32_t idx_32x32;
     uint16_t tf_mv_dist_th;
     int32_t  prune_me_candidates_th;
-    uint8_t  use_best_unipred_cand_only; // Use only the best unipred candidate when MRP is off
     uint8_t  sc_class_me_boost;
     uint8_t  reduce_hme_l0_sr_th_min;
     uint8_t  reduce_hme_l0_sr_th_max;
