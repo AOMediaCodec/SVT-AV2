@@ -236,7 +236,7 @@ static void init_frame_rate_tables(PictureControlSet* pcs) {
         // Therefore, add 1 to the primary ref frame (e.g. LAST --> SV1_LAST_FRAME)
         uint8_t          list_idx = get_list_idx(cm->features.primary_ref_frame + 1);
         uint8_t          ref_idx  = get_ref_frame_idx(cm->features.primary_ref_frame + 1);
-        ReferenceObject* ref      = (ReferenceObject*)pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
+        ReferenceObject* ref      = (ReferenceObject*)pcs->ref_pic_ptr_array[ME_REF_IDX(list_idx, ref_idx)]->object_ptr;
         svt_memcpy(&pcs->md_frame_context, &ref->frame_context, sizeof(FRAME_CONTEXT));
         cm->fc = &pcs->md_frame_context;
 
@@ -247,7 +247,7 @@ static void init_frame_rate_tables(PictureControlSet* pcs) {
         if (ref_frame_used != PRIMARY_REF_NONE) {
             list_idx = get_list_idx(ref_frame_used + 1); // offset b/c LAST --> SV1_LAST_FRAME
             ref_idx  = get_ref_frame_idx(ref_frame_used + 1);
-            ref      = (ReferenceObject*)pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
+            ref      = (ReferenceObject*)pcs->ref_pic_ptr_array[ME_REF_IDX(list_idx, ref_idx)]->object_ptr;
             avg_primary_secondary_references(cm, ref_frame_used, &ref->frame_context);
         }
     }
@@ -479,7 +479,7 @@ static void update_cdef_filters_on_ref_info(PictureControlSet* pcs) {
             uint8_t highest_sg = 0;
             // Determine luma pred filter
             // Add filter from list0
-            ReferenceObject* ref_obj_l0 = (ReferenceObject*)pcs->ref_pic_ptr_array[REF_LIST_0][0]->object_ptr;
+            ReferenceObject* ref_obj_l0 = (ReferenceObject*)pcs->ref_pic_ptr_array[ME_REF_IDX(REF_LIST_0, 0)]->object_ptr;
             for (uint8_t fs = 0; fs < ref_obj_l0->ref_cdef_strengths_num; fs++) {
                 if (ref_obj_l0->ref_cdef_strengths[0][fs] < lowest_sg) {
                     lowest_sg = ref_obj_l0->ref_cdef_strengths[0][fs];
@@ -490,7 +490,7 @@ static void update_cdef_filters_on_ref_info(PictureControlSet* pcs) {
             }
             if (pcs->slice_type == B_SLICE && pcs->ppcs->ref_list1_count_try) {
                 // Add filter from list1
-                ReferenceObject* ref_obj_l1 = (ReferenceObject*)pcs->ref_pic_ptr_array[REF_LIST_1][0]->object_ptr;
+                ReferenceObject* ref_obj_l1 = (ReferenceObject*)pcs->ref_pic_ptr_array[ME_REF_IDX(REF_LIST_1, 0)]->object_ptr;
                 for (uint8_t fs = 0; fs < ref_obj_l1->ref_cdef_strengths_num; fs++) {
                     if (ref_obj_l1->ref_cdef_strengths[0][fs] < lowest_sg) {
                         lowest_sg = ref_obj_l1->ref_cdef_strengths[0][fs];

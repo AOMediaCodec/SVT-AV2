@@ -718,8 +718,8 @@ void* svt_aom_packetization_kernel(void* input_ptr) {
 
         queue_entry_ptr->slice_type = pcs->slice_type;
 #if DETAILED_FRAME_OUTPUT
-        queue_entry_ptr->ref_poc_list0 = pcs->ppcs->ref_pic_poc_array[REF_LIST_0][0];
-        queue_entry_ptr->ref_poc_list1 = pcs->ppcs->ref_pic_poc_array[REF_LIST_1][0];
+        queue_entry_ptr->ref_poc_list0 = pcs->ppcs->ref_pic_poc_array[ME_REF_IDX(REF_LIST_0, 0)];
+        queue_entry_ptr->ref_poc_list1 = pcs->ppcs->ref_pic_poc_array[ME_REF_IDX(REF_LIST_1, 0)];
         svt_memcpy(queue_entry_ptr->ref_poc_array, pcs->ppcs->av1_ref_signal.ref_poc_array, 7 * sizeof(uint64_t));
 #endif
         queue_entry_ptr->show_frame          = frm_hdr->show_frame;

@@ -65,6 +65,14 @@ enum {
 
 #define AOM_QM_BITS 5
 
+// Combined [list][ref] index used to access the unified reference-indexed arrays below.
+// The "+ 1" is temporary and kept only so the array size matches the previous
+// MAX_NUM_OF_REF_PIC_LIST * MAX_REF_IDX size; it will be dropped once list/ref are fully merged.
+#ifndef ME_NUM_REFS
+#define ME_NUM_REFS (INTER_REFS_PER_FRAME + 1)
+#define ME_REF_IDX(list_idx, ref_idx) ((list_idx) * MAX_REF_IDX + (ref_idx))
+#endif
+
 typedef struct DownScaledBufDescPtrArray {
     PictureBufferDesc* picture_ptr;
     PictureBufferDesc* quarter_picture_ptr;
@@ -188,11 +196,11 @@ typedef struct PictureControlSet {
      */
     CommonModeInfoParams* mi_params;
     // Reference Lists
-    ObjectWrapper* ref_pic_ptr_array[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
+    ObjectWrapper* ref_pic_ptr_array[ME_NUM_REFS];
 
-    uint16_t  ref_base_q_idx[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
-    SliceType ref_slice_type[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
-    double    ref_pic_r0[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
+    uint16_t  ref_base_q_idx[ME_NUM_REFS];
+    SliceType ref_slice_type[ME_NUM_REFS];
+    double    ref_pic_r0[ME_NUM_REFS];
     // GOP
     uint64_t         picture_number;
     uint8_t          temporal_layer_index;
@@ -502,14 +510,14 @@ typedef struct {
     uint8_t   tpl_ref0_count;
     uint8_t   tpl_ref1_count;
     uint64_t  tpl_decode_order;
-    bool      ref_in_slide_window[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
+    bool      ref_in_slide_window[ME_NUM_REFS];
     // tpl group index of all ref pictures; -1 if the reference is not in the TPL group (aka sliding
     // window)
-    int32_t ref_tpl_group_idx[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
+    int32_t ref_tpl_group_idx[ME_NUM_REFS];
     // TPL base picture
     struct PictureParentControlSet* base_pcs;
     bool                            is_ref;
-    DownScaledBufDescPtrArray       tpl_ref_ds_ptr_array[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
+    DownScaledBufDescPtrArray       tpl_ref_ds_ptr_array[ME_NUM_REFS];
 } TPLData;
 
 typedef enum CorrespondenceMethod {
@@ -782,10 +790,10 @@ typedef struct PictureParentControlSet {
     DownScaledBufDescPtrArray ds_pics;
 
     TPLData        tpl_data;
-    ObjectWrapper* ref_y8b_array[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
+    ObjectWrapper* ref_y8b_array[ME_NUM_REFS];
     // Pre Analysis
-    ObjectWrapper* ref_pa_pic_ptr_array[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
-    uint64_t       ref_pic_poc_array[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
+    ObjectWrapper* ref_pa_pic_ptr_array[ME_NUM_REFS];
+    uint64_t       ref_pic_poc_array[ME_NUM_REFS];
     uint16_t**     variance;
     uint32_t       pre_assignment_buffer_count;
     uint16_t       pic_avg_variance;

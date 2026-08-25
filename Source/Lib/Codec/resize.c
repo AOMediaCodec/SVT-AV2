@@ -1364,9 +1364,9 @@ void scale_source_references(SequenceControlSet* scs, PictureParentControlSet* p
         const uint8_t num_of_ref_pic_to_search = (list_index == REF_LIST_0) ? pcs->ref_list0_count
                                                                             : pcs->ref_list1_count;
         for (uint8_t ref_pic_index = 0; ref_pic_index < num_of_ref_pic_to_search; ++ref_pic_index) {
-            ref_object = (PaReferenceObject*)pcs->ref_pa_pic_ptr_array[list_index][ref_pic_index]->object_ptr;
+            ref_object = (PaReferenceObject*)pcs->ref_pa_pic_ptr_array[ME_REF_IDX(list_index, ref_pic_index)]->object_ptr;
 
-            uint64_t ref_picture_number = pcs->ref_pic_poc_array[list_index][ref_pic_index];
+            uint64_t ref_picture_number = pcs->ref_pic_poc_array[ME_REF_IDX(list_index, ref_pic_index)];
 
             PictureBufferDesc* ref_pic_ptr = ref_object->input_padded_pic;
 
@@ -1500,9 +1500,9 @@ void svt_aom_scale_rec_references(PictureControlSet* pcs, PictureBufferDesc* inp
         const uint8_t num_of_ref_pic_to_search = (list_index == REF_LIST_0) ? ppcs->ref_list0_count
                                                                             : ppcs->ref_list1_count;
         for (uint8_t ref_pic_index = 0; ref_pic_index < num_of_ref_pic_to_search; ++ref_pic_index) {
-            ref_object = (ReferenceObject*)pcs->ref_pic_ptr_array[list_index][ref_pic_index]->object_ptr;
+            ref_object = (ReferenceObject*)pcs->ref_pic_ptr_array[ME_REF_IDX(list_index, ref_pic_index)]->object_ptr;
 
-            uint64_t ref_picture_number = ppcs->ref_pic_poc_array[list_index][ref_pic_index];
+            uint64_t ref_picture_number = ppcs->ref_pic_poc_array[ME_REF_IDX(list_index, ref_pic_index)];
 
             PictureBufferDesc* ref_pic_ptr = svt_aom_get_ref_pic_buffer(
                 pcs, svt_get_ref_frame_type(list_index, ref_pic_index));

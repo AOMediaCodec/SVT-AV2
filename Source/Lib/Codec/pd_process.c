@@ -3990,8 +3990,8 @@ static void mctf_frame(SequenceControlSet* scs, PictureParentControlSet* pcs, Pi
 bool get_similar_ref_brightness(PictureParentControlSet* pcs) {
     bool similar_brightness_refs = false;
     if (pcs->slice_type == B_SLICE && pcs->hierarchical_levels > 0 && pcs->ref_list1_count_try > 0) {
-        PaReferenceObject* ref_obj_0 = (PaReferenceObject*)pcs->ref_pa_pic_ptr_array[0][0]->object_ptr;
-        PaReferenceObject* ref_obj_1 = (PaReferenceObject*)pcs->ref_pa_pic_ptr_array[1][0]->object_ptr;
+        PaReferenceObject* ref_obj_0 = (PaReferenceObject*)pcs->ref_pa_pic_ptr_array[ME_REF_IDX(0, 0)]->object_ptr;
+        PaReferenceObject* ref_obj_1 = (PaReferenceObject*)pcs->ref_pa_pic_ptr_array[ME_REF_IDX(1, 0)]->object_ptr;
         if (ref_obj_0->avg_luma != INVALID_LUMA && ref_obj_1->avg_luma != INVALID_LUMA) {
             const int32_t luma_th = 5;
             if (ABS((int)ref_obj_0->avg_luma - (int)pcs->avg_luma) < luma_th &&
@@ -4753,12 +4753,12 @@ static void assign_and_release_pa_refs(EncodeContext* enc_ctx, PictureParentCont
                 PaReferenceEntry* pa_ref_entry = search_ref_in_ref_queue_pa(enc_ctx, ref_poc);
                 assert(pa_ref_entry != NULL);
                 // Set the Reference Object
-                pcs->ref_pa_pic_ptr_array[list_idx][ref_idx] = pa_ref_entry->input_object_ptr;
-                pcs->ref_pic_poc_array[list_idx][ref_idx]    = ref_poc;
+                pcs->ref_pa_pic_ptr_array[ME_REF_IDX(list_idx, ref_idx)] = pa_ref_entry->input_object_ptr;
+                pcs->ref_pic_poc_array[ME_REF_IDX(list_idx, ref_idx)]    = ref_poc;
                 // Increment the PA Reference's liveCount by the number of tiles in the input picture
                 svt_object_inc_live_count(pa_ref_entry->input_object_ptr, 1);
 
-                pcs->ref_y8b_array[list_idx][ref_idx] = pa_ref_entry->y8b_wrapper;
+                pcs->ref_y8b_array[ME_REF_IDX(list_idx, ref_idx)] = pa_ref_entry->y8b_wrapper;
 
                 if (pa_ref_entry->y8b_wrapper) {
                     //y8b follows longest life cycle of pa ref and input. so it needs to build on top of live count of pa ref
@@ -5418,14 +5418,9 @@ void* svt_aom_picture_decision_kernel(void* input_ptr) {
                         // Update the RC param queue
                         update_rc_param_queue(pcs, enc_ctx);
                         // Reset the PA Reference Lists
-                        SVT_MEMSET(
-                            pcs->ref_pa_pic_ptr_array[REF_LIST_0], 0, REF_LIST_MAX_DEPTH * sizeof(ObjectWrapper*));
-                        SVT_MEMSET(
-                            pcs->ref_pa_pic_ptr_array[REF_LIST_1], 0, REF_LIST_MAX_DEPTH * sizeof(ObjectWrapper*));
-                        SVT_MEMSET(pcs->ref_y8b_array[REF_LIST_0], 0, REF_LIST_MAX_DEPTH * sizeof(ObjectWrapper*));
-                        SVT_MEMSET(pcs->ref_y8b_array[REF_LIST_1], 0, REF_LIST_MAX_DEPTH * sizeof(ObjectWrapper*));
-                        SVT_MEMSET(pcs->ref_pic_poc_array[REF_LIST_0], 0, REF_LIST_MAX_DEPTH * sizeof(uint64_t));
-                        SVT_MEMSET(pcs->ref_pic_poc_array[REF_LIST_1], 0, REF_LIST_MAX_DEPTH * sizeof(uint64_t));
+                        SVT_MEMSET(pcs->ref_pa_pic_ptr_array, 0, sizeof(pcs->ref_pa_pic_ptr_array));
+                        SVT_MEMSET(pcs->ref_y8b_array, 0, sizeof(pcs->ref_y8b_array));
+                        SVT_MEMSET(pcs->ref_pic_poc_array, 0, sizeof(pcs->ref_pic_poc_array));
 
                         uint32_t pic_it                = pic_idx - ctx->mini_gop_start_index[mini_gop_index];
                         ctx->mg_pictures_array[pic_it] = pcs;

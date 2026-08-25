@@ -47,7 +47,7 @@ int svt_aom_frame_is_kf_gf_arf(PictureParentControlSet* ppcs) {
 }
 
 static ReferenceObject* get_ref_obj(PictureControlSet* pcs, RefList ref_list, int idx) {
-    return pcs->ref_pic_ptr_array[ref_list][idx]->object_ptr;
+    return pcs->ref_pic_ptr_array[ME_REF_IDX(ref_list, idx)]->object_ptr;
 }
 
 // intra_perc will be set to the % of intra area in two nearest ref frames

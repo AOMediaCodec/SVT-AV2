@@ -26,11 +26,8 @@ extern "C" {
 #define MEAN_PRECISION (VARIANCE_PRECISION >> 1)
 #define HME_DECIM_FILTER_TAP 9
 
-// Combined [list][ref] index used to access the unified reference-indexed arrays in MeContext below.
-// The "+ 1" is temporary and kept only so the array size matches the previous
-// MAX_NUM_OF_REF_PIC_LIST * MAX_REF_IDX size; it will be dropped once list/ref are fully merged.
-#define ME_NUM_REFS (INTER_REFS_PER_FRAME + 1)
-#define ME_REF_IDX(list_idx, ref_idx) ((list_idx) * MAX_REF_IDX + (ref_idx))
+// ME_NUM_REFS / ME_REF_IDX are defined in pcs.h (included above) and shared with the
+// reference-indexed arrays declared there.
 
 typedef struct MePredictionUnit {
     uint64_t distortion;

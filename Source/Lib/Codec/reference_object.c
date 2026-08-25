@@ -384,11 +384,11 @@ void svt_aom_release_pa_reference_objects(SequenceControlSet* scs, PictureParent
         for (REF_FRAME_MINUS1 ref = LAST; ref < ALT + 1; ref++) {
             const uint8_t list_idx = get_list_idx(ref + 1);
             const uint8_t ref_idx  = get_ref_frame_idx(ref + 1);
-            if (pcs->ref_pa_pic_ptr_array[list_idx][ref_idx] != NULL) {
-                svt_release_object(pcs->ref_pa_pic_ptr_array[list_idx][ref_idx]);
-                if (pcs->ref_y8b_array[list_idx][ref_idx]) {
+            if (pcs->ref_pa_pic_ptr_array[ME_REF_IDX(list_idx, ref_idx)] != NULL) {
+                svt_release_object(pcs->ref_pa_pic_ptr_array[ME_REF_IDX(list_idx, ref_idx)]);
+                if (pcs->ref_y8b_array[ME_REF_IDX(list_idx, ref_idx)]) {
                     //y8b  needs to get decremented at the same time of pa ref
-                    svt_release_object(pcs->ref_y8b_array[list_idx][ref_idx]);
+                    svt_release_object(pcs->ref_y8b_array[ME_REF_IDX(list_idx, ref_idx)]);
                 }
             }
         }

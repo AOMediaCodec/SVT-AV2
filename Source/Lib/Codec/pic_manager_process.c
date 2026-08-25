@@ -732,10 +732,10 @@ void* svt_aom_picture_manager_kernel(void* input_ptr) {
 
                     // Set the Reference Object
                     ReferenceObject* ref_obj = (ReferenceObject*)ref_entry->reference_object_ptr->object_ptr;
-                    child_pcs->ref_pic_ptr_array[list_idx][ref_idx] = ref_entry->reference_object_ptr;
-                    child_pcs->ref_base_q_idx[list_idx][ref_idx]    = ref_obj->base_q_idx;
-                    child_pcs->ref_slice_type[list_idx][ref_idx]    = ref_obj->slice_type;
-                    child_pcs->ref_pic_r0[list_idx][ref_idx]        = ref_obj->r0;
+                    child_pcs->ref_pic_ptr_array[ME_REF_IDX(list_idx, ref_idx)] = ref_entry->reference_object_ptr;
+                    child_pcs->ref_base_q_idx[ME_REF_IDX(list_idx, ref_idx)]    = ref_obj->base_q_idx;
+                    child_pcs->ref_slice_type[ME_REF_IDX(list_idx, ref_idx)]    = ref_obj->slice_type;
+                    child_pcs->ref_pic_r0[ME_REF_IDX(list_idx, ref_idx)]        = ref_obj->r0;
 
                     av2_cm->ref_frame_map[get_ref_frame_map_idx(av2_cm, ref)] = &ref_obj->avm_ref_buf;
 
@@ -759,7 +759,7 @@ void* svt_aom_picture_manager_kernel(void* input_ptr) {
                                 (int)child_pcs->picture_number,
                                 entry_ppcs->temporal_layer_index,
                                 entry_ppcs->ref_list0_count,
-                                (int)child_pcs->ppcs->ref_pic_poc_array[REF_LIST_0][ref_idx],
+                                (int)child_pcs->ppcs->ref_pic_poc_array[ME_REF_IDX(REF_LIST_0, ref_idx)],
                                 ref_entry->dependent_count);
                     }
 #endif
