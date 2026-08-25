@@ -32,7 +32,7 @@ static uint16_t NOINLINE clamp_qindex(SequenceControlSet* scs, int qindex) {
 }
 
 static ReferenceObject* get_ref_obj(PictureControlSet* pcs, RefList ref_list, int idx) {
-    return pcs->ref_pic_ptr_array[ref_list][idx]->object_ptr;
+    return pcs->ref_pic_ptr_array[ME_REF_IDX(ref_list, idx)]->object_ptr;
 }
 
 /******************************************************
@@ -405,9 +405,9 @@ static int crf_qindex_calc(PictureControlSet* pcs, RATE_CONTROL* rc, int qp) {
     bool use_qstep_based_q_calc = ppcs->r0_qps;
     // Since many frames can be processed at the same time, storing/using arf_q in rc param is not sufficient and will create a run to run.
     // So, for each frame, arf_q is updated based on the qp of its references.
-    rc->arf_q = MAX(rc->arf_q, pcs->ref_base_q_idx[REF_LIST_0][0]);
+    rc->arf_q = MAX(rc->arf_q, pcs->ref_base_q_idx[ME_REF_IDX(REF_LIST_0, 0)]);
     if (pcs->slice_type == B_SLICE && ppcs->ref_list1_count_try) {
-        rc->arf_q = MAX(rc->arf_q, pcs->ref_base_q_idx[REF_LIST_1][0]);
+        rc->arf_q = MAX(rc->arf_q, pcs->ref_base_q_idx[ME_REF_IDX(REF_LIST_1, 0)]);
     }
 #if DEBUG_QP_SCALING
     SVT_DEBUG("Frame %llu, temp. level %i, active worst quality %i, qstep based calc %i\n",
@@ -416,8 +416,8 @@ static int crf_qindex_calc(PictureControlSet* pcs, RATE_CONTROL* rc, int qp) {
               active_worst_quality,
               use_qstep_based_q_calc);
     SVT_DEBUG("  ref1 q %i, ref2 q %i, arf q %i\n",
-              pcs->ref_base_q_idx[REF_LIST_0][0],
-              (pcs->slice_type == B_SLICE) ? pcs->ref_base_q_idx[REF_LIST_1][0] : 0,
+              pcs->ref_base_q_idx[ME_REF_IDX(REF_LIST_0, 0)],
+              (pcs->slice_type == B_SLICE) ? pcs->ref_base_q_idx[ME_REF_IDX(REF_LIST_1, 0)] : 0,
               rc->arf_q);
 #endif
     // r0 scaling

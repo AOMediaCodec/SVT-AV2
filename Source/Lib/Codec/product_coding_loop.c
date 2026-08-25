@@ -1500,7 +1500,7 @@ static void md_nsq_motion_search(PictureControlSet* pcs, ModeDecisionContext* ct
     int16_t            search_center_mvy  = mvc_y_array[0];
     uint32_t           search_center_cost = (uint32_t)~0;
     uint8_t            hbd_md             = SVT_8_BIT_MD;
-    ReferenceObject*   ref_obj            = pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
+    ReferenceObject*   ref_obj            = pcs->ref_pic_ptr_array[ME_REF_IDX(list_idx, ref_idx)]->object_ptr;
     PictureBufferDesc* ref_pic            = svt_aom_get_ref_pic_buffer(pcs, rf);
     // -------
     // Use scaled references if resolution of the reference is different from that of the input
@@ -1678,7 +1678,7 @@ static int md_subpel_search(SUBPEL_STAGE       search_stage, //ME or PME
     SV1_MSBuffers* ms_buffers = &ms_params->var_params.ms_buffers;
 
     // Ref buffer
-    ReferenceObject*   ref_obj = pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
+    ReferenceObject*   ref_obj = pcs->ref_pic_ptr_array[ME_REF_IDX(list_idx, ref_idx)]->object_ptr;
     PictureBufferDesc* ref_pic = svt_aom_get_ref_pic_buffer(pcs, rf);
     // -------
     // Use scaled references if resolution of the reference is different from that of the input
@@ -1765,7 +1765,7 @@ static void read_refine_me_mvs(PictureControlSet* pcs, ModeDecisionContext* ctx)
         if (rf[1] == SV1_NONE_FRAME) {
             const uint8_t      list    = get_list_idx(rf[0]);
             const uint8_t      ref     = get_ref_frame_idx(rf[0]);
-            ReferenceObject*   ref_obj = pcs->ref_pic_ptr_array[list][ref]->object_ptr;
+            ReferenceObject*   ref_obj = pcs->ref_pic_ptr_array[ME_REF_IDX(list, ref)]->object_ptr;
             PictureBufferDesc* ref_pic = svt_aom_get_ref_pic_buffer(pcs, rf[0]);
             // -------
             // Use scaled references if resolution of the reference is different from that of the input
@@ -2038,7 +2038,7 @@ static void build_single_ref_mvp_array(PictureControlSet* pcs, ModeDecisionConte
             const MV_REFERENCE_FRAME frame_type = svt2_get_ref_frame_type(list, ref);
             const MACROBLOCKD* const xd         = &ctx->av2x->e_mbd;
 
-            ReferenceObject*   ref_obj = pcs->ref_pic_ptr_array[list][ref]->object_ptr;
+            ReferenceObject*   ref_obj = pcs->ref_pic_ptr_array[ME_REF_IDX(list, ref)]->object_ptr;
             PictureBufferDesc* ref_pic = svt_aom_get_ref_pic_buffer(pcs, rf[0]);
             // -------
             // Use scaled references if resolution of the reference is different from that of the input
@@ -2155,7 +2155,7 @@ static void pme_search(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
                 }
             }
 
-            ReferenceObject*   ref_obj = pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
+            ReferenceObject*   ref_obj = pcs->ref_pic_ptr_array[ME_REF_IDX(list_idx, ref_idx)]->object_ptr;
             PictureBufferDesc* ref_pic = svt_aom_get_ref_pic_buffer(pcs, rf[0]);
             // -------
             // Use scaled references if resolution of the reference is different from that of the input

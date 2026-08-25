@@ -131,7 +131,7 @@ PictureBufferDesc* svt_aom_get_ref_pic_buffer(PictureControlSet* pcs, MvReferenc
     }
     const uint8_t list_idx = get_list_idx(rf);
     const uint8_t ref_idx  = get_ref_frame_idx(rf);
-    return ((ReferenceObject*)(pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr))->reference_picture;
+    return ((ReferenceObject*)(pcs->ref_pic_ptr_array[ME_REF_IDX(list_idx, ref_idx)]->object_ptr))->reference_picture;
 }
 
 PictureBufferDesc* svt_aom_get_ref_pic16b_buffer(PictureControlSet* pcs, MvReferenceFrame rf) {
@@ -140,7 +140,7 @@ PictureBufferDesc* svt_aom_get_ref_pic16b_buffer(PictureControlSet* pcs, MvRefer
     }
     const uint8_t list_idx = get_list_idx(rf);
     const uint8_t ref_idx  = get_ref_frame_idx(rf);
-    return ((ReferenceObject*)(pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr))->reference_picture16b;
+    return ((ReferenceObject*)(pcs->ref_pic_ptr_array[ME_REF_IDX(list_idx, ref_idx)]->object_ptr))->reference_picture16b;
 }
 
 static INLINE Mv SV1_clamp_mv_to_umv_border_sb(const MacroBlockD* xd, const Mv* src_mv, int32_t bw, int32_t bh,

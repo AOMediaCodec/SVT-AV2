@@ -271,7 +271,7 @@ void svt_aom_global_motion_estimation(PictureParentControlSet* pcs, PictureBuffe
             // Ref Picture Loop
             for (uint32_t ref_pic_index = 0; ref_pic_index < num_of_ref_pic_to_search; ++ref_pic_index) {
                 PaReferenceObject* ref_object =
-                    (PaReferenceObject*)pcs->ref_pa_pic_ptr_array[list_index][ref_pic_index]->object_ptr;
+                    (PaReferenceObject*)pcs->ref_pa_pic_ptr_array[ME_REF_IDX(list_index, ref_pic_index)]->object_ptr;
 
                 uint8_t            detect_refine_scale_factor;
                 PictureBufferDesc *ref_detection, *ref_refinement;

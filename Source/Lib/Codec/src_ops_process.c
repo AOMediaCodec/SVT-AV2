@@ -125,25 +125,25 @@ static void tpl_regular_setup_me_refs(PictureParentControlSet* base_pcs, Picture
         }
 
         for (uint8_t ref_idx = 0; ref_idx < ref_list_count; ref_idx++) {
-            uint64_t ref_poc = cur_pcs->ref_pic_poc_array[list_index][ref_idx];
+            uint64_t ref_poc = cur_pcs->ref_pic_poc_array[ME_REF_IDX(list_index, ref_idx)];
 
-            cur_pcs->tpl_data.ref_tpl_group_idx[list_index][ref_idx] = -1;
+            cur_pcs->tpl_data.ref_tpl_group_idx[ME_REF_IDX(list_index, ref_idx)] = -1;
             for (uint32_t j = 0; j < base_pcs->tpl_group_size; j++) {
                 if (ref_poc == base_pcs->tpl_group[j]->picture_number) {
-                    cur_pcs->tpl_data.ref_in_slide_window[list_index][ref_idx] = true;
-                    cur_pcs->tpl_data.ref_tpl_group_idx[list_index][ref_idx]   = j;
+                    cur_pcs->tpl_data.ref_in_slide_window[ME_REF_IDX(list_index, ref_idx)] = true;
+                    cur_pcs->tpl_data.ref_tpl_group_idx[ME_REF_IDX(list_index, ref_idx)]   = j;
                     break;
                 }
             }
 
             PaReferenceObject* ref_obj =
-                (PaReferenceObject*)cur_pcs->ref_pa_pic_ptr_array[list_index][ref_idx]->object_ptr;
+                (PaReferenceObject*)cur_pcs->ref_pa_pic_ptr_array[ME_REF_IDX(list_index, ref_idx)]->object_ptr;
 
-            cur_pcs->tpl_data.tpl_ref_ds_ptr_array[list_index][ref_idx].picture_number = ref_obj->picture_number;
-            cur_pcs->tpl_data.tpl_ref_ds_ptr_array[list_index][ref_idx].picture_ptr    = ref_obj->input_padded_pic;
+            cur_pcs->tpl_data.tpl_ref_ds_ptr_array[ME_REF_IDX(list_index, ref_idx)].picture_number = ref_obj->picture_number;
+            cur_pcs->tpl_data.tpl_ref_ds_ptr_array[ME_REF_IDX(list_index, ref_idx)].picture_ptr    = ref_obj->input_padded_pic;
             //not needed for TPL but could be linked.
-            cur_pcs->tpl_data.tpl_ref_ds_ptr_array[list_index][ref_idx].sixteenth_picture_ptr = NULL;
-            cur_pcs->tpl_data.tpl_ref_ds_ptr_array[list_index][ref_idx].quarter_picture_ptr   = NULL;
+            cur_pcs->tpl_data.tpl_ref_ds_ptr_array[ME_REF_IDX(list_index, ref_idx)].sixteenth_picture_ptr = NULL;
+            cur_pcs->tpl_data.tpl_ref_ds_ptr_array[ME_REF_IDX(list_index, ref_idx)].quarter_picture_ptr   = NULL;
         }
     }
 }
@@ -157,14 +157,8 @@ static void tpl_prep_info(PictureParentControlSet* pcs) {
 
         pcs_tpl->tpl_data.tpl_ref0_count = 0;
         pcs_tpl->tpl_data.tpl_ref1_count = 0;
-        SVT_MEMSET(
-            pcs_tpl->tpl_data.ref_in_slide_window, 0, MAX_NUM_OF_REF_PIC_LIST * REF_LIST_MAX_DEPTH * sizeof(bool));
-        SVT_MEMSET(pcs_tpl->tpl_data.tpl_ref_ds_ptr_array[REF_LIST_0],
-                   0,
-                   REF_LIST_MAX_DEPTH * sizeof(DownScaledBufDescPtrArray));
-        SVT_MEMSET(pcs_tpl->tpl_data.tpl_ref_ds_ptr_array[REF_LIST_1],
-                   0,
-                   REF_LIST_MAX_DEPTH * sizeof(DownScaledBufDescPtrArray));
+        SVT_MEMSET(pcs_tpl->tpl_data.ref_in_slide_window, 0, sizeof(pcs_tpl->tpl_data.ref_in_slide_window));
+        SVT_MEMSET(pcs_tpl->tpl_data.tpl_ref_ds_ptr_array, 0, sizeof(pcs_tpl->tpl_data.tpl_ref_ds_ptr_array));
 
         pcs_tpl->tpl_data.tpl_slice_type           = pcs_tpl->slice_type;
         pcs_tpl->tpl_data.tpl_temporal_layer_index = pcs_tpl->temporal_layer_index;
@@ -774,7 +768,7 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
                 const uint32_t list_index    = i / 4;
                 const uint32_t ref_pic_index = i % 4;
                 //exclude this cand if the reference is within the sliding window and does not have valid TPL recon data
-                const int32_t ref_grp_idx = pcs->tpl_data.ref_tpl_group_idx[list_index][ref_pic_index];
+                const int32_t ref_grp_idx = pcs->tpl_data.ref_tpl_group_idx[ME_REF_IDX(list_index, ref_pic_index)];
                 if (ref_grp_idx > 0 && pcs->tpl_data.base_pcs->tpl_valid_pic[ref_grp_idx] == 0) {
                     continue;
                 }
@@ -783,7 +777,7 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
                 y_curr_mv                = (me_cand->mv.y) * 8;
 
                 ref_pic_ptr =
-                    (PictureBufferDesc*)pcs->tpl_data.tpl_ref_ds_ptr_array[list_index][ref_pic_index].picture_ptr;
+                    (PictureBufferDesc*)pcs->tpl_data.tpl_ref_ds_ptr_array[ME_REF_IDX(list_index, ref_pic_index)].picture_ptr;
 
                 if (((int)mb_origin_x + (x_curr_mv >> 3)) < -TPL_PAD) {
                     x_curr_mv = (-TPL_PAD - mb_origin_x) * 8;
@@ -877,7 +871,7 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
                         svt_memcpy(best_coeff, coeff, sizeof(best_coeff));
                     }
 
-                    best_ref_poc    = pcs->tpl_data.tpl_ref_ds_ptr_array[list_index][ref_pic_index].picture_number;
+                    best_ref_poc    = pcs->tpl_data.tpl_ref_ds_ptr_array[ME_REF_IDX(list_index, ref_pic_index)].picture_number;
                     best_rf_idx     = rf_idx;
                     best_inter_cost = inter_cost;
                     final_best_mv   = best_mv;
@@ -894,7 +888,7 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
                 if (pcs->tpl_ctrls.use_sad_in_src_search) {
                     uint32_t list_index    = best_rf_idx < 4 ? 0 : 1;
                     uint32_t ref_pic_index = best_rf_idx >= 4 ? (best_rf_idx - 4) : best_rf_idx;
-                    ref_pic_ptr            = pcs->tpl_data.tpl_ref_ds_ptr_array[list_index][ref_pic_index].picture_ptr;
+                    ref_pic_ptr            = pcs->tpl_data.tpl_ref_ds_ptr_array[ME_REF_IDX(list_index, ref_pic_index)].picture_ptr;
                     int32_t ref_origin_index = ((int32_t)mb_origin_x + (final_best_mv.x >> 3)) +
                         ((int32_t)mb_origin_y + (final_best_mv.y >> 3)) * (int32_t)ref_pic_ptr->y_stride;
                     // Need to do compensation for subpel, otherwise, can get pixels directly from REF picture
@@ -984,7 +978,7 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
             uint32_t list_index    = best_rf_idx < 4 ? 0 : 1;
             uint32_t ref_pic_index = best_rf_idx >= 4 ? (best_rf_idx - 4) : best_rf_idx;
 
-            if (pcs->tpl_data.ref_in_slide_window[list_index][ref_pic_index]) {
+            if (pcs->tpl_data.ref_in_slide_window[ME_REF_IDX(list_index, ref_pic_index)]) {
                 uint32_t ref_frame_idx = 0;
                 while (ref_frame_idx < MAX_TPL_LA_SW && enc_ctx->poc_map_idx[ref_frame_idx] != ref_poc) {
                     ref_frame_idx++;
@@ -993,7 +987,7 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
                 ref_pic_ptr = enc_ctx->mc_flow_rec_picture_buffer[ref_frame_idx];
             } else {
                 ref_pic_ptr =
-                    (PictureBufferDesc*)pcs->tpl_data.tpl_ref_ds_ptr_array[list_index][ref_pic_index].picture_ptr;
+                    (PictureBufferDesc*)pcs->tpl_data.tpl_ref_ds_ptr_array[ME_REF_IDX(list_index, ref_pic_index)].picture_ptr;
             }
 
             int32_t ref_origin_index = ((int32_t)mb_origin_x + (final_best_mv.x >> 3)) +

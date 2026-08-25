@@ -114,7 +114,7 @@ static void reset_entropy_coding_picture(EntropyCodingContext* ctx, PictureContr
             // Therefore, add 1 to the primary ref frame (e.g. LAST --> SV1_LAST_FRAME)
             uint8_t          list_idx = get_list_idx(cm->features.primary_ref_frame + 1);
             uint8_t          ref_idx  = get_ref_frame_idx(cm->features.primary_ref_frame + 1);
-            ReferenceObject* ref      = (ReferenceObject*)pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
+            ReferenceObject* ref      = (ReferenceObject*)pcs->ref_pic_ptr_array[ME_REF_IDX(list_idx, ref_idx)]->object_ptr;
             svt_memcpy(ec->fc, &ref->frame_context, sizeof(FRAME_CONTEXT));
             cm->fc = ec->fc;
 
@@ -125,7 +125,7 @@ static void reset_entropy_coding_picture(EntropyCodingContext* ctx, PictureContr
             if (ref_frame_used != PRIMARY_REF_NONE) {
                 list_idx = get_list_idx(ref_frame_used + 1); // offset b/c LAST --> SV1_LAST_FRAME
                 ref_idx  = get_ref_frame_idx(ref_frame_used + 1);
-                ref      = (ReferenceObject*)pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
+                ref      = (ReferenceObject*)pcs->ref_pic_ptr_array[ME_REF_IDX(list_idx, ref_idx)]->object_ptr;
                 avg_primary_secondary_references(cm, ref_frame_used, &ref->frame_context);
             }
         }
@@ -383,8 +383,8 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
             for (REF_FRAME_MINUS1 ref = LAST; ref < ALT + 1; ref++) {
                 const uint8_t list_idx = get_list_idx(ref + 1);
                 const uint8_t ref_idx  = get_ref_frame_idx(ref + 1);
-                if (pcs->ref_pic_ptr_array[list_idx][ref_idx] != NULL) {
-                    svt_release_object(pcs->ref_pic_ptr_array[list_idx][ref_idx]);
+                if (pcs->ref_pic_ptr_array[ME_REF_IDX(list_idx, ref_idx)] != NULL) {
+                    svt_release_object(pcs->ref_pic_ptr_array[ME_REF_IDX(list_idx, ref_idx)]);
                 }
             }
             frame_entropy_done = true;
