@@ -281,20 +281,17 @@ static void correspondence_from_mvs(PictureParentControlSet* pcs, Correspondence
                 // Find MV for the block for the appropriate reference frame
                 Mv   mv;
                 bool found_mv = false;
-                for (int i = 0; i < pcs->av2_cm->ref_frames_info.num_total_refs; i++) {
-                    const MeCandidate* me_cand = &me_cand_array[i];
+                for (int ref = 0; ref < pcs->av2_cm->ref_frames_info.num_total_refs; ref++) {
+                    const MeCandidate* me_cand = &me_cand_array[ref];
                     if (!me_cand->valid) {
                         continue;
                     }
 
-                    uint8_t cand_list_idx = i / 4;
-                    uint8_t cand_ref_idx = i % 4;
+                    uint8_t cand_list_idx = ref / 4;
+                    uint8_t cand_ref_idx  = ref % 4;
                     if (list_idx == cand_list_idx && ref_idx == cand_ref_idx) {
-                        mv.as_int = pcs->pa_me_data->me_results[b64_idx]
-                            ->me_mv_array[n_idx * pcs->pa_me_data->max_refs +
-                            (list_idx ? pcs->pa_me_data->max_l0 : 0) + ref_idx]
-                            .as_int;
-                        found_mv = true;
+                        mv.as_int = me_cand->mv.as_int;
+                        found_mv  = true;
                         break;
                     }
                 }

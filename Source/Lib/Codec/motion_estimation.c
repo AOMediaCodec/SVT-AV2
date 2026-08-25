@@ -2344,7 +2344,7 @@ static void construct_me_candidate_array(PictureParentControlSet* pcs, MeContext
         if (use_me_pu) {
             me_candidate_array =
                 &pcs->pa_me_data->me_results[sb_index]->me_candidate_array[pu_index * pcs->pa_me_data->max_cand];
-            for (int i = 0; i < INTER_REFS_PER_FRAME; i++) {
+            for (int i = 0; i < pcs->av2_cm->ref_frames_info.num_total_refs; i++) {
                 me_candidate_array[i].valid = 0;
             }
         }
@@ -2396,11 +2396,8 @@ static void construct_me_candidate_array(PictureParentControlSet* pcs, MeContext
                     assert(ref_pic_index <= 4);
                     assert(list_index * 4 + ref_pic_index < 7);
                     me_candidate_array[list_index * 4 + ref_pic_index].valid = 1;
-
-                    pcs->pa_me_data->me_results[sb_index]
-                        ->me_mv_array[pu_index * pcs->pa_me_data->max_refs +
-                                      (list_index ? pcs->pa_me_data->max_l0 : 0) + ref_pic_index]
-                        .as_int = me_ctx->p_sb_best_mv[list_index][ref_pic_index][n_idx];
+                    me_candidate_array[list_index * 4 + ref_pic_index].mv.as_int =
+                        me_ctx->p_sb_best_mv[list_index][ref_pic_index][n_idx];
                 }
                 me_cand_offset++;
             }
@@ -2435,11 +2432,11 @@ static void perform_gm_detection(
             MeCandidate* me_candidate = &(
                 pcs->pa_me_data->me_results[sb_index]->me_candidate_array[n_idx * pcs->pa_me_data->max_cand]);
 
-            uint32_t list_index = 0, ref_pic_index=0;
-            for (int i = 0; i < pcs->av2_cm->ref_frames_info.num_total_refs; i++) {
-                if (me_candidate[i].valid) {
-                    list_index = i / 4;
-                    ref_pic_index = i % 4;
+            uint32_t list_index = 0, ref_pic_index = 0;
+            for (int ref = 0; ref < pcs->av2_cm->ref_frames_info.num_total_refs; ref++) {
+                if (me_candidate[ref].valid) {
+                    list_index    = ref / 4;
+                    ref_pic_index = ref % 4;
                     break;
                 }
             }
@@ -2473,10 +2470,10 @@ static void perform_gm_detection(
                 pcs->pa_me_data->me_results[sb_index]->me_candidate_array[n_idx * pcs->pa_me_data->max_cand]);
 
             uint32_t list_index = 0, ref_pic_index = 0;
-            for (int i = 0; i < pcs->av2_cm->ref_frames_info.num_total_refs; i++) {
-                if (me_candidate[i].valid) {
-                    list_index = i / 4;
-                    ref_pic_index = i % 4;
+            for (int ref = 0; ref < pcs->av2_cm->ref_frames_info.num_total_refs; ref++) {
+                if (me_candidate[ref].valid) {
+                    list_index    = ref / 4;
+                    ref_pic_index = ref % 4;
                     break;
                 }
             }

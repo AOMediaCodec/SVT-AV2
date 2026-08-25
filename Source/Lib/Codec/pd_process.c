@@ -47,7 +47,7 @@
 #define LAY4_OFF 7
 
 void             svt_aom_get_max_allocated_me_refs(uint8_t ref_count_used_list0, uint8_t ref_count_used_list1,
-                                                   uint8_t* max_ref_to_alloc, uint8_t* max_cand_to_alloc);
+                                                   uint8_t* max_cand_to_alloc);
 void             svt_aom_init_resize_picture(SequenceControlSet* scs, PictureParentControlSet* pcs);
 MvReferenceFrame svt_get_ref_frame_type(uint8_t list, uint8_t ref_idx);
 
@@ -4033,14 +4033,10 @@ static void send_picture_out(SequenceControlSet* scs, PictureParentControlSet* p
 
     uint8_t ref_count_used_list1 = MAX(mrp_ctrl->base_ref_list1_count, mrp_ctrl->non_base_ref_list1_count);
 
-    uint8_t max_ref_to_alloc, max_cand_to_alloc;
-
-    svt_aom_get_max_allocated_me_refs(
-        ref_count_used_list0, ref_count_used_list1, &max_ref_to_alloc, &max_cand_to_alloc);
+    uint8_t max_cand_to_alloc;
+    svt_aom_get_max_allocated_me_refs(ref_count_used_list0, ref_count_used_list1, &max_cand_to_alloc);
 
     pcs->pa_me_data->max_cand = max_cand_to_alloc;
-    pcs->pa_me_data->max_refs = max_ref_to_alloc;
-    pcs->pa_me_data->max_l0   = ref_count_used_list0;
 
     //****************************************************
     // Picture resizing (reference scaling / frame resize)
