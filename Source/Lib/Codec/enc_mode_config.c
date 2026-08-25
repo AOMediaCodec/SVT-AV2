@@ -3562,7 +3562,7 @@ void svt_aom_set_cwp_controls(ModeDecisionContext* ctx, uint8_t cwp_level) {
 uint8_t svt_aom_get_mrls_level_default(EncMode enc_mode) {
     uint8_t mrls_level;
 
-    if (enc_mode <= ENC_M0) {
+    if (enc_mode <= ENC_MR) {
         mrls_level = 1;
     } else {
         mrls_level = 0;
@@ -3781,7 +3781,7 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level) {
 // Get the nic_level used for each preset (to be passed to setting function: svt_aom_set_nic_controls())
 uint8_t svt_aom_get_nic_level_default(EncMode enc_mode, uint8_t is_base, uint8_t sc_class1) {
     uint8_t nic_level;
-    if (enc_mode <= ENC_MR) {
+    if (enc_mode <= ENC_M0) {
         nic_level = is_base ? 1 : 2;
     } else if (enc_mode <= ENC_M1) {
         nic_level = is_base ? 2 : 4;
