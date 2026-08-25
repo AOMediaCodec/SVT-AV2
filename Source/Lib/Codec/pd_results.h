@@ -32,7 +32,7 @@ typedef struct PictureDecisionResults {
     uint8_t                   sc_class0;
     uint8_t                   sc_class1;
     uint8_t                   sc_class2;
-    DownScaledBufDescPtrArray ref_ds[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
+    DownScaledBufDescPtrArray ref_ds[ME_NUM_REFS];
 } PictureDecisionResults;
 
 typedef struct PictureDecisionResultInitData {

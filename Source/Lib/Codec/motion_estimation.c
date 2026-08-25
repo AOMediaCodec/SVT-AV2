@@ -2325,7 +2325,7 @@ static void construct_me_candidate_array(PictureParentControlSet* pcs, MeContext
                 me_candidate_array[i].valid = 0;
             }
         }
-        uint8_t        blk_do_ref[MAX_NUM_OF_REF_PIC_LIST][MAX_REF_IDX] = { 0 };
+        uint8_t        blk_do_ref[ME_NUM_REFS] = { 0 };
         uint32_t       current_to_best_dist_distance;
         const uint32_t me_prune_th  = me_ctx->prune_me_candidates_th; //to change to 32bit
         uint32_t       best_me_dist = (uint32_t)~0;
@@ -2334,8 +2334,8 @@ static void construct_me_candidate_array(PictureParentControlSet* pcs, MeContext
         for (uint32_t list_index = REF_LIST_0; list_index < num_of_list_to_search; list_index++) {
             const uint8_t num_of_ref_pic_to_search = me_ctx->num_of_ref_pic_to_search[list_index];
             for (uint32_t ref_pic = 0; ref_pic < num_of_ref_pic_to_search; ref_pic++) {
-                blk_do_ref[list_index][ref_pic] = me_ctx->search_results[ME_REF_IDX(list_index, ref_pic)].do_ref;
-                if (blk_do_ref[list_index][ref_pic] == 0) {
+                blk_do_ref[ME_REF_IDX(list_index, ref_pic)] = me_ctx->search_results[ME_REF_IDX(list_index, ref_pic)].do_ref;
+                if (blk_do_ref[ME_REF_IDX(list_index, ref_pic)] == 0) {
                     continue;
                 }
 
@@ -2355,7 +2355,7 @@ static void construct_me_candidate_array(PictureParentControlSet* pcs, MeContext
                  (ref_pic_index < num_of_ref_pic_to_search) && (use_me_pu || (me_cand_offset == 0));
                  ++ref_pic_index) {
                 //ME was skipped, so do not add this Unipred candidate
-                if (blk_do_ref[list_index][ref_pic_index] == 0) {
+                if (blk_do_ref[ME_REF_IDX(list_index, ref_pic_index)] == 0) {
                     continue;
                 }
 
@@ -2364,7 +2364,7 @@ static void construct_me_candidate_array(PictureParentControlSet* pcs, MeContext
                                                      best_me_dist) *
                         100;
                     if (current_to_best_dist_distance > (best_me_dist * me_prune_th)) {
-                        blk_do_ref[list_index][ref_pic_index] = 0;
+                        blk_do_ref[ME_REF_IDX(list_index, ref_pic_index)] = 0;
                         continue;
                     }
                 }
@@ -2389,7 +2389,7 @@ static void perform_gm_detection(
     MeContext*               me_ctx // input parameter, ME Context Ptr, used to store decimated/interpolated SB/SR
 ) {
     SequenceControlSet* scs = pcs->scs;
-    uint64_t            per_sig_cnt[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH][NUM_MV_COMPONENTS][NUM_MV_HIST];
+    uint64_t            per_sig_cnt[ME_NUM_REFS][NUM_MV_COMPONENTS][NUM_MV_HIST];
     uint64_t            tot_cnt = 0;
     svt_memset(per_sig_cnt, 0, sizeof(per_sig_cnt));
 
@@ -2421,15 +2421,15 @@ static void perform_gm_detection(
             const int active_th = 4;
             int       mx        = _MVXT(me_ctx->p_sb_best_mv[ME_REF_IDX(list_index, ref_pic_index)][n_idx]) * 4;
             if (mx < -active_th) {
-                per_sig_cnt[list_index][ref_pic_index][0][0]++;
+                per_sig_cnt[ME_REF_IDX(list_index, ref_pic_index)][0][0]++;
             } else if (mx > active_th) {
-                per_sig_cnt[list_index][ref_pic_index][0][1]++;
+                per_sig_cnt[ME_REF_IDX(list_index, ref_pic_index)][0][1]++;
             }
             int my = _MVYT(me_ctx->p_sb_best_mv[ME_REF_IDX(list_index, ref_pic_index)][n_idx]) * 4;
             if (my < -active_th) {
-                per_sig_cnt[list_index][ref_pic_index][1][0]++;
+                per_sig_cnt[ME_REF_IDX(list_index, ref_pic_index)][1][0]++;
             } else if (my > active_th) {
-                per_sig_cnt[list_index][ref_pic_index][1][1]++;
+                per_sig_cnt[ME_REF_IDX(list_index, ref_pic_index)][1][1]++;
             }
 
             tot_cnt++;
@@ -2457,15 +2457,15 @@ static void perform_gm_detection(
             const int active_th = 32;
             int       mx        = _MVXT(me_ctx->p_sb_best_mv[ME_REF_IDX(list_index, ref_pic_index)][n_idx]) * 4;
             if (mx < -active_th) {
-                per_sig_cnt[list_index][ref_pic_index][0][0]++;
+                per_sig_cnt[ME_REF_IDX(list_index, ref_pic_index)][0][0]++;
             } else if (mx > active_th) {
-                per_sig_cnt[list_index][ref_pic_index][0][1]++;
+                per_sig_cnt[ME_REF_IDX(list_index, ref_pic_index)][0][1]++;
             }
             int my = _MVYT(me_ctx->p_sb_best_mv[ME_REF_IDX(list_index, ref_pic_index)][n_idx]) * 4;
             if (my < -active_th) {
-                per_sig_cnt[list_index][ref_pic_index][1][0]++;
+                per_sig_cnt[ME_REF_IDX(list_index, ref_pic_index)][1][0]++;
             } else if (my > active_th) {
-                per_sig_cnt[list_index][ref_pic_index][1][1]++;
+                per_sig_cnt[ME_REF_IDX(list_index, ref_pic_index)][1][1]++;
             }
 
             tot_cnt++;
@@ -2476,7 +2476,7 @@ static void perform_gm_detection(
         for (int r = 0; r < REF_LIST_MAX_DEPTH; r++) {
             for (int c = 0; c < NUM_MV_COMPONENTS; c++) {
                 for (int s = 0; s < NUM_MV_HIST; s++) {
-                    if (per_sig_cnt[l][r][c][s] > (tot_cnt / 2)) {
+                    if (per_sig_cnt[ME_REF_IDX(l, r)][c][s] > (tot_cnt / 2)) {
                         pcs->rc_me_allow_gm[sb_index] = 1;
                         break;
                     }
