@@ -67,7 +67,6 @@ static void me_sb_results_dctor(Ptr p) {
     MeSbResults* obj = (MeSbResults*)p;
     SVT_FREE_ARRAY(obj->me_candidate_array);
     SVT_FREE_ARRAY(obj->me_mv_array);
-    SVT_FREE_ARRAY(obj->total_me_candidate_index);
 }
 
 /*
@@ -76,16 +75,16 @@ static void me_sb_results_dctor(Ptr p) {
 void svt_aom_get_max_allocated_me_refs(uint8_t ref_count_used_list0, uint8_t ref_count_used_list1,
                                        uint8_t* max_ref_to_alloc, uint8_t* max_cand_to_alloc) {
     *max_ref_to_alloc  = ref_count_used_list0 + ref_count_used_list1;
-    *max_cand_to_alloc = ref_count_used_list0 + ref_count_used_list1 + (ref_count_used_list0 * ref_count_used_list1) +
-        (ref_count_used_list0 - 1) + (ref_count_used_list1 == 3 ? 1 : 0);
+    *max_cand_to_alloc = ref_count_used_list0 + ref_count_used_list1;
 }
 
 SvtErrorType svt_aom_me_sb_results_ctor(MeSbResults* obj_ptr, PictureControlSetInitData* init_data_ptr) {
     obj_ptr->dctor = me_sb_results_dctor;
 
+    // TODO: Force allocation to be for 7 refs; to change when remove lists
     uint8_t max_ref_to_alloc, max_cand_to_alloc;
-    svt_aom_get_max_allocated_me_refs(init_data_ptr->ref_count_used_list0,
-                                      init_data_ptr->ref_count_used_list1,
+    svt_aom_get_max_allocated_me_refs(4,//init_data_ptr->ref_count_used_list0,
+                                      3,//init_data_ptr->ref_count_used_list1,
                                       &max_ref_to_alloc,
                                       &max_cand_to_alloc);
     ResolutionRange resolution;
@@ -99,8 +98,6 @@ SvtErrorType svt_aom_me_sb_results_ctor(MeSbResults* obj_ptr, PictureControlSetI
 
     SVT_MALLOC_ARRAY(obj_ptr->me_mv_array, number_of_pus * max_ref_to_alloc);
     SVT_MALLOC_ARRAY(obj_ptr->me_candidate_array, number_of_pus * max_cand_to_alloc);
-
-    SVT_MALLOC_ARRAY(obj_ptr->total_me_candidate_index, number_of_pus);
     return SVT_ErrorNone;
 }
 

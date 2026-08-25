@@ -67,59 +67,6 @@ void     aom_av1_set_ssim_rdmult(ModeDecisionContext* ctx, PictureControlSet* pc
 static const PredictionFunc product_prediction_fun_table[2] = {svt_av2_intra_prediction,
                                                                svt_aom_inter_pu_prediction_av1};
 
-static void determine_best_references(PictureControlSet* pcs, ModeDecisionContext* ctx, MvReferenceFrame* ref_arr,
-                                      uint8_t* tot_ref) {
-    const MeSbResults* sb_results   = pcs->ppcs->pa_me_data->me_results[ctx->me_sb_addr];
-    const uint8_t      total_me_cnt = sb_results->total_me_candidate_index[ctx->me_block_offset];
-    const MeCandidate* me_results   = &sb_results->me_candidate_array[ctx->me_cand_offset];
-
-    uint8_t is_last_added     = 0;
-    uint8_t is_bwd_added      = 0;
-    uint8_t is_last_bwd_added = 0;
-
-    uint8_t ri = 0;
-    for (uint8_t me_index = 0; me_index < total_me_cnt; ++me_index) {
-        const MeCandidate* cand = &me_results[me_index];
-        if (cand->direction == 0) {
-            ref_arr[ri++] = svt_get_ref_frame_type(REF_LIST_0, cand->ref_idx_l0);
-
-            is_last_added = (cand->ref_idx_l0 == 0) ? 1 : is_last_added;
-        }
-
-        else if (cand->direction == 1) {
-            ref_arr[ri++] = svt_get_ref_frame_type(REF_LIST_1, cand->ref_idx_l1);
-
-            is_bwd_added = (cand->ref_idx_l1 == 0) ? 1 : is_bwd_added;
-        }
-
-        else if (cand->direction == 2) {
-            MvReferenceFrame rf[2];
-            rf[0] = svt_get_ref_frame_type(cand->ref0_list, cand->ref_idx_l0);
-            rf[1] = svt_get_ref_frame_type(cand->ref1_list, cand->ref_idx_l1);
-
-            {
-                ref_arr[ri++]     = av1_ref_frame_type(rf);
-                is_last_bwd_added = (rf[0] == SV1_LAST_FRAME && rf[1] == SV1_BWDREF_FRAME) ? 1 : is_last_bwd_added;
-            }
-        } else {
-            svt_aom_assert_err(0, "corrupted me resutls");
-        }
-    }
-
-    if (pcs->slice_type == B_SLICE) {
-        if (!is_last_added && pcs->ppcs->ref_list0_count_try) {
-            ref_arr[ri++] = SV1_LAST_FRAME;
-        }
-        if (!is_bwd_added && pcs->ppcs->ref_list1_count_try) {
-            ref_arr[ri++] = SV1_BWDREF_FRAME;
-        }
-        if (!is_last_bwd_added && pcs->ppcs->ref_list0_count_try && pcs->ppcs->ref_list1_count_try) {
-            ref_arr[ri++] = LAST_BWD_FRAME;
-        }
-    }
-    *tot_ref = ri;
-}
-
 /***************************************************
 * Update Neighbor Arrays from blk_ptr  ->  ctx->na
 ***************************************************/
@@ -3635,40 +3582,6 @@ static void tx_shortcut_detector(ModeDecisionContext* ctx, ModeDecisionCandidate
         (ctx->tx_shortcut_ctrls.use_mds3_shortcuts_th * th_normalizer);
 }
 
-//determine condition to activate the use best me references speed feature
-static bool get_enable_use_best_me(PictureControlSet* pcs, ModeDecisionContext* ctx) {
-    bool enable_best_me = 0;
-    if (pcs->ppcs->scs->mrp_ctrls.use_best_references && pcs->temporal_layer_index > 0) {
-        if (pcs->ppcs->scs->mrp_ctrls.use_best_references == 1) {
-            uint32_t b64_x            = ctx->blk_org_x / 64;
-            uint32_t b64_y            = ctx->blk_org_y / 64;
-            uint32_t pic_width_in_b64 = (pcs->ppcs->aligned_width + pcs->ppcs->scs->b64_size - 1) /
-                pcs->ppcs->scs->b64_size;
-            uint32_t b64_idx = b64_y * pic_width_in_b64 + b64_x;
-            svt_aom_assert_err(b64_idx < pcs->b64_total_count, "out of range index");
-            uint32_t me_8x8_dist = pcs->ppcs->me_8x8_distortion[b64_idx];
-            if (me_8x8_dist > 45000) {
-                enable_best_me = 1;
-            }
-        } else if (pcs->ppcs->scs->mrp_ctrls.use_best_references == 2) {
-            if (pcs->ppcs->tpl_ctrls.enable) {
-                uint8_t sb_max_list0_ref_idx, sb_max_list1_ref_idx, sb_inter_selection;
-                if (get_sb_tpl_inter_stats(
-                        pcs, ctx, &sb_inter_selection, &sb_max_list0_ref_idx, &sb_max_list1_ref_idx)) {
-                    if (sb_max_list0_ref_idx == 0 && sb_max_list1_ref_idx == 0) {
-                        enable_best_me = 1;
-                    }
-                }
-            }
-        } else {
-            svt_aom_assert_err(pcs->ppcs->scs->mrp_ctrls.use_best_references == 3, "use best me err");
-            enable_best_me = 1;
-        }
-    }
-
-    return enable_best_me;
-}
-
 void svt2_generate_mvp_table(ModeDecisionContext* ctx, PictureControlSet* pcs) {
     //CHKN TODO Update function for  Global , WRL, Skip-mode, RefMV Bank, TMVP
 
@@ -3736,13 +3649,6 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
            sizeof(MV_REFERENCE_FRAME) * MODE_CTX_REF_FRAMES);
 
     derive_me_offsets(pcs->ppcs->scs, pcs, ctx);
-
-    // ref_frame_type_arr is pruned in PD for S-Frame RA mode,
-    // determine_best_references() may add back some ref frame types
-    // skip it to avoid pruned types
-    if (get_enable_use_best_me(pcs, ctx) && !pcs->ppcs->sframe_ref_pruned) {
-        determine_best_references(pcs, ctx, ctx->ref_frame_type_arr, &ctx->tot_ref_frame_types);
-    }
 
     svt_aom_init_xd(pcs, ctx, pc_tree);
     av2_set_error_per_bit(&ctx->md_rate_est_ctx->mv_costs,

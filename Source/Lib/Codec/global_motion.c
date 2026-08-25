@@ -275,19 +275,18 @@ static void correspondence_from_mvs(PictureParentControlSet* pcs, Correspondence
                     }
                 }
 
-                uint8_t      total_me_cnt  = pcs->pa_me_data->me_results[b64_idx]->total_me_candidate_index[n_idx];
                 MeCandidate* me_cand_array = &(
                     pcs->pa_me_data->me_results[b64_idx]->me_candidate_array[n_idx * pcs->pa_me_data->max_cand]);
 
                 // Find MV for the block for the appropriate reference frame
                 Mv   mv;
                 bool found_mv = false;
-                for (uint32_t me_cand_i = 0; me_cand_i < total_me_cnt; ++me_cand_i) {
-                    const MeCandidate* me_cand = &me_cand_array[me_cand_i];
+                for (int i = 0; i < pcs->av2_cm->ref_frames_info.num_total_refs; i++) {
+                    const MeCandidate* me_cand = &me_cand_array[i];
                     assert(me_cand->direction <= 2);
 
                     // don't consider bipred candidates
-                    if (me_cand->direction == 2) {
+                    if (me_cand->direction == 2 || !me_cand->valid) {
                         continue;
                     }
 

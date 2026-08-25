@@ -27,6 +27,7 @@ extern "C" {
 #define MAX_SB64_PU_COUNT_WO_16X16 5 // number of square PUs for 64x64 and 32x32 block sizes
 
 typedef struct MeCandidate {
+    bool valid;
     uint8_t direction : 2;
     uint8_t ref_idx_l0 : 2; // allows for up to 4 references
     uint8_t ref_idx_l1 : 2;
@@ -37,7 +38,6 @@ typedef struct MeCandidate {
 // move this to a new file with ctor & dtor
 typedef struct MeSbResults {
     Dctor    dctor;
-    uint8_t* total_me_candidate_index;
     // ME MVs are stored in fullpel precision
     Mv*          me_mv_array;
     MeCandidate* me_candidate_array;

@@ -205,10 +205,13 @@ uint32_t svt_aom_get_me_block_offset(const uint32_t org_x, const uint32_t org_y,
 //indicate if ME data is valid
 uint8_t svt_aom_is_me_data_present(uint32_t me_block_offset, uint32_t me_cand_offset, const MeSbResults* me_results,
                                    uint8_t list_idx, uint8_t ref_idx) {
-    uint8_t            total_me_cnt     = me_results->total_me_candidate_index[me_block_offset];
     const MeCandidate* me_block_results = &me_results->me_candidate_array[me_cand_offset];
-    for (uint32_t me_cand_i = 0; me_cand_i < total_me_cnt; ++me_cand_i) {
-        const MeCandidate* me_cand = &me_block_results[me_cand_i];
+    for (int i = 0; i < /*pcs->ppcs->av2_cm->ref_frames_info.num_total_refs*/INTER_REFS_PER_FRAME; i++) {
+        const MeCandidate* me_cand = &me_block_results[i];
+        // TODO: write data for each ref to that slot (use ref as index) so don't need to loop over whole list
+        if (!me_cand->valid) {
+            continue;
+        }
         assert(me_cand->direction <= 2);
         if (me_cand->direction == 0 || me_cand->direction == 2) {
             if (list_idx == me_cand->ref0_list && ref_idx == me_cand->ref_idx_l0) {

@@ -3079,7 +3079,6 @@ static void set_mrp_ctrl(SequenceControlSet* scs, uint8_t mrp_level) {
         mrp_ctrl->safe_limit_zz_th         = 0;
         mrp_ctrl->only_l_bwd               = 0;
         mrp_ctrl->pme_ref0_only            = 0;
-        mrp_ctrl->use_best_references      = 0;
         break;
 
     case 1:
@@ -3093,7 +3092,6 @@ static void set_mrp_ctrl(SequenceControlSet* scs, uint8_t mrp_level) {
         mrp_ctrl->safe_limit_zz_th         = 0;
         mrp_ctrl->only_l_bwd               = 0;
         mrp_ctrl->pme_ref0_only            = 0;
-        mrp_ctrl->use_best_references      = 0;
         break;
 
     case 2:
@@ -3107,7 +3105,6 @@ static void set_mrp_ctrl(SequenceControlSet* scs, uint8_t mrp_level) {
         mrp_ctrl->safe_limit_zz_th         = 0;
         mrp_ctrl->only_l_bwd               = 1;
         mrp_ctrl->pme_ref0_only            = 0;
-        mrp_ctrl->use_best_references      = 0;
         break;
     case 3:
         mrp_ctrl->referencing_scheme       = 1;
@@ -3120,7 +3117,6 @@ static void set_mrp_ctrl(SequenceControlSet* scs, uint8_t mrp_level) {
         mrp_ctrl->safe_limit_zz_th         = 0;
         mrp_ctrl->only_l_bwd               = 1;
         mrp_ctrl->pme_ref0_only            = 0;
-        mrp_ctrl->use_best_references      = 2;
         break;
     case 4:
         mrp_ctrl->referencing_scheme       = 1;
@@ -3133,7 +3129,6 @@ static void set_mrp_ctrl(SequenceControlSet* scs, uint8_t mrp_level) {
         mrp_ctrl->safe_limit_zz_th         = 60000;
         mrp_ctrl->only_l_bwd               = 1;
         mrp_ctrl->pme_ref0_only            = 1;
-        mrp_ctrl->use_best_references      = 3;
         break;
     case 5:
         mrp_ctrl->referencing_scheme       = 0;
@@ -3146,7 +3141,6 @@ static void set_mrp_ctrl(SequenceControlSet* scs, uint8_t mrp_level) {
         mrp_ctrl->safe_limit_zz_th         = 60000;
         mrp_ctrl->only_l_bwd               = 1;
         mrp_ctrl->pme_ref0_only            = 1;
-        mrp_ctrl->use_best_references      = 3;
         break;
     case 6:
         mrp_ctrl->referencing_scheme       = 0;
@@ -3159,7 +3153,6 @@ static void set_mrp_ctrl(SequenceControlSet* scs, uint8_t mrp_level) {
         mrp_ctrl->safe_limit_zz_th         = 60000;
         mrp_ctrl->only_l_bwd               = 1;
         mrp_ctrl->pme_ref0_only            = 1;
-        mrp_ctrl->use_best_references      = 3;
         break;
     case 7:
         mrp_ctrl->referencing_scheme       = 0;
@@ -3172,7 +3165,6 @@ static void set_mrp_ctrl(SequenceControlSet* scs, uint8_t mrp_level) {
         mrp_ctrl->safe_limit_zz_th         = 60000;
         mrp_ctrl->only_l_bwd               = 1;
         mrp_ctrl->pme_ref0_only            = 1;
-        mrp_ctrl->use_best_references      = 3;
         break;
     case 8:
         mrp_ctrl->referencing_scheme       = 0;
@@ -3185,7 +3177,6 @@ static void set_mrp_ctrl(SequenceControlSet* scs, uint8_t mrp_level) {
         mrp_ctrl->safe_limit_zz_th         = 60000;
         mrp_ctrl->only_l_bwd               = 1;
         mrp_ctrl->pme_ref0_only            = 1;
-        mrp_ctrl->use_best_references      = 3;
         break;
     case 9:
         mrp_ctrl->referencing_scheme       = 0;
@@ -3198,7 +3189,6 @@ static void set_mrp_ctrl(SequenceControlSet* scs, uint8_t mrp_level) {
         mrp_ctrl->safe_limit_zz_th         = 60000;
         mrp_ctrl->only_l_bwd               = 1;
         mrp_ctrl->pme_ref0_only            = 1;
-        mrp_ctrl->use_best_references      = 3;
         break;
     case 10:
         mrp_ctrl->referencing_scheme       = 0;
@@ -3211,7 +3201,6 @@ static void set_mrp_ctrl(SequenceControlSet* scs, uint8_t mrp_level) {
         mrp_ctrl->safe_limit_zz_th         = 60000;
         mrp_ctrl->only_l_bwd               = 1;
         mrp_ctrl->pme_ref0_only            = 1;
-        mrp_ctrl->use_best_references      = 3;
         break;
     case 11:
         mrp_ctrl->referencing_scheme       = 0;
@@ -3224,7 +3213,6 @@ static void set_mrp_ctrl(SequenceControlSet* scs, uint8_t mrp_level) {
         mrp_ctrl->safe_limit_zz_th         = 0;
         mrp_ctrl->only_l_bwd               = 0;
         mrp_ctrl->pme_ref0_only            = 0;
-        mrp_ctrl->use_best_references      = 0;
         break;
     default:
         assert(0);
@@ -3240,7 +3228,6 @@ static void set_mrp_ctrl(SequenceControlSet* scs, uint8_t mrp_level) {
             mrp_ctrl->safe_limit_nref     = 0;
             mrp_ctrl->only_l_bwd          = 0;
             mrp_ctrl->pme_ref0_only       = 0;
-            mrp_ctrl->use_best_references = 0;
         }
     }
     if (scs->static_config.pred_structure == LOW_DELAY) {
