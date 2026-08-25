@@ -752,12 +752,12 @@ typedef struct ModeDecisionContext {
     uint32_t  mrl_temp_luma_stride;
     bool      mrl_recon_staged;
     bool      blk_skip_decision;
-    Mv        sb_me_mv[MAX_NUM_OF_REF_PIC_LIST][MAX_REF_IDX];
-    Mv        fp_me_mv[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
-    Mv        sub_me_mv[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
-    uint32_t  post_subpel_me_mv_cost[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
-    Mv        best_pme_mv[MAX_NUM_OF_REF_PIC_LIST][MAX_REF_IDX];
-    int8_t    valid_pme_mv[MAX_NUM_OF_REF_PIC_LIST][MAX_REF_IDX];
+    Mv        sb_me_mv[ME_NUM_REFS];
+    Mv        fp_me_mv[ME_NUM_REFS];
+    Mv        sub_me_mv[ME_NUM_REFS];
+    uint32_t  post_subpel_me_mv_cost[ME_NUM_REFS];
+    Mv        best_pme_mv[ME_NUM_REFS];
+    int8_t    valid_pme_mv[ME_NUM_REFS];
     int16_t            mode_context[MODE_CTX_REF_FRAMES];
     PictureBufferDesc* input_sample16bit_buffer;
     // set to 1 once the packing of 10bit source is done for each SB
@@ -820,10 +820,10 @@ typedef struct ModeDecisionContext {
     MdSubPelSearchCtrls    md_subpel_pme_ctrls;
     search_site_config     av2_search_sites[NUM_DISTINCT_SEARCH_METHODS];
     int                    av2_search_sites_stride;
-    PmeResults             pme_res[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
+    PmeResults             pme_res[ME_NUM_REFS];
     InterCompCtrls         inter_comp_ctrls;
     InterIntraCompCtrls    inter_intra_comp_ctrls;
-    RefResults             ref_filtering_res[TOT_INTER_GROUP][MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
+    RefResults             ref_filtering_res[TOT_INTER_GROUP][ME_NUM_REFS];
     RefPruningControls     ref_pruning_ctrls;
     CflCtrls               cfl_ctrls;
     MhccpCtrls             mhccp_ctrls;
@@ -849,12 +849,12 @@ typedef struct ModeDecisionContext {
     PictureBufferDesc* temp_residual;
     PictureBufferDesc* temp_recon_ptr;
     // Array for all nearest/near MVs for a block for single ref case
-    Mv mvp_array[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH][MAX_REF_MV_STACK_SIZE];
+    Mv mvp_array[ME_NUM_REFS][MAX_REF_MV_STACK_SIZE];
     // Count of all nearest/near MVs for a block for single ref case
-    int8_t   mvp_count[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
-    uint16_t best_fp_mvp_idx[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
-    uint32_t best_fp_mvp_dist[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
-    uint32_t fp_me_dist[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
+    int8_t   mvp_count[ME_NUM_REFS];
+    uint16_t best_fp_mvp_idx[ME_NUM_REFS];
+    uint32_t best_fp_mvp_dist[ME_NUM_REFS];
+    uint32_t fp_me_dist[ME_NUM_REFS];
     // Start/end position for MD sparse search
     int16_t         sprs_lev0_start_x;
     int16_t         sprs_lev0_end_x;
