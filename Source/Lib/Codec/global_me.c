@@ -186,11 +186,11 @@ void svt_aom_global_motion_estimation(PictureParentControlSet* pcs, PictureBuffe
     PaReferenceObject* pa_reference_object   = (PaReferenceObject*)pcs->pa_ref_pic_wrapper->object_ptr;
     PictureBufferDesc* quarter_picture_ptr   = pa_reference_object->quarter_downsampled_picture_ptr;
     PictureBufferDesc* sixteenth_picture_ptr = pa_reference_object->sixteenth_downsampled_picture_ptr;
-    WarpedMotionParams gm_params[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
+    WarpedMotionParams gm_params[ME_NUM_REFS];
     // Initilize wmtype to be IDENTITY for all references frames
     for (uint32_t list_index = REF_LIST_0; list_index < MAX_NUM_OF_REF_PIC_LIST; ++list_index) {
         for (uint32_t ref_pic_index = 0; ref_pic_index < REF_LIST_MAX_DEPTH; ++ref_pic_index) {
-            gm_params[list_index][ref_pic_index].wmtype = IDENTITY;
+            gm_params[ME_REF_IDX(list_index, ref_pic_index)].wmtype = IDENTITY;
         }
     }
     // Derive total_me_sad
@@ -317,7 +317,7 @@ void svt_aom_global_motion_estimation(PictureParentControlSet* pcs, PictureBuffe
                                       ref_refinement,
                                       detect_refine_scale_factor,
                                       chess_refn,
-                                      &gm_params[list_index][ref_pic_index],
+                                      &gm_params[ME_REF_IDX(list_index, ref_pic_index)],
                                       pcs->av2_cm->features.fr_mv_precision,
                                       list_index,
                                       ref_pic_index);
@@ -325,7 +325,7 @@ void svt_aom_global_motion_estimation(PictureParentControlSet* pcs, PictureBuffe
 
             if (pcs->gm_ctrls.identiy_exit) {
                 if (list_index == 0) {
-                    if (gm_params[0][0].wmtype == IDENTITY) {
+                    if (gm_params[ME_REF_IDX(0, 0)].wmtype == IDENTITY) {
                         break;
                     }
                 }
@@ -338,7 +338,7 @@ void svt_aom_global_motion_estimation(PictureParentControlSet* pcs, PictureBuffe
                                                                            : pcs->ref_list1_count;
         // Ref Picture Loop
         for (uint32_t ref_pic_index = 0; ref_pic_index < num_of_ref_pic_to_search; ++ref_pic_index) {
-            if (gm_params[list_index][ref_pic_index].wmtype == IDENTITY) {
+            if (gm_params[ME_REF_IDX(list_index, ref_pic_index)].wmtype == IDENTITY) {
                 continue;
             }
 
@@ -346,7 +346,7 @@ void svt_aom_global_motion_estimation(PictureParentControlSet* pcs, PictureBuffe
             if (ref_frame >= INTER_REFS_PER_FRAME) {
                 continue;
             }
-            WarpedMotionParams model = gm_params[list_index][ref_pic_index];
+            WarpedMotionParams model = gm_params[ME_REF_IDX(list_index, ref_pic_index)];
             const uint8_t sf = pcs->gm_downsample_level == GM_DOWN ? 2 : pcs->gm_downsample_level == GM_DOWN16 ? 4 : 1;
             svt_aom_upscale_wm_params(&model, sf);
 

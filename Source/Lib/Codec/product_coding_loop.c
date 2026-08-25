@@ -1929,7 +1929,7 @@ static bool get_sb_tpl_inter_stats(PictureControlSet* pcs, ModeDecisionContext* 
 static void perform_md_reference_pruning(PictureControlSet* pcs, ModeDecisionContext* ctx) {
     uint32_t early_inter_distortion_array[MAX_NUM_OF_REF_PIC_LIST * REF_LIST_MAX_DEPTH];
     svt_memset(early_inter_distortion_array, 0xFE, sizeof(early_inter_distortion_array));
-    uint32_t offset_tab[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH] = {{0}};
+    uint32_t offset_tab[ME_NUM_REFS] = {0};
     svt_memset(ctx->ref_filtering_res, 0, sizeof(ctx->ref_filtering_res));
     uint32_t min_dist     = (uint32_t)~0;
     int      use_tpl_info = 0;
@@ -1954,7 +1954,7 @@ static void perform_md_reference_pruning(PictureControlSet* pcs, ModeDecisionCon
             if (use_tpl_info) {
                 if ((list_idx == 0 && ref_idx > sb_max_list0_ref_idx) ||
                     (list_idx == 1 && ref_idx > sb_max_list1_ref_idx)) {
-                    offset_tab[list_idx][ref_idx] += ctx->ref_pruning_ctrls.use_tpl_info_offset;
+                    offset_tab[ME_REF_IDX(list_idx, ref_idx)] += ctx->ref_pruning_ctrls.use_tpl_info_offset;
                 }
             }
             // Step 1: derive the best MVP in term of distortion
@@ -2001,7 +2001,7 @@ static void perform_md_reference_pruning(PictureControlSet* pcs, ModeDecisionCon
         for (unsigned li = 0; li < MAX_NUM_OF_REF_PIC_LIST; li++) {
             for (unsigned ri = 0; ri < REF_LIST_MAX_DEPTH; ri++) {
                 for (unsigned gi = 0; gi < TOT_INTER_GROUP; gi++) {
-                    uint32_t offset     = offset_tab[li][ri];
+                    uint32_t offset     = offset_tab[ME_REF_IDX(li, ri)];
                     uint32_t pruning_th = (offset == (uint32_t)~0 || ctx->ref_pruning_ctrls.max_dev_to_best[gi] == 0)
                         ? 0
                         : (ctx->ref_pruning_ctrls.max_dev_to_best[gi] == (uint32_t)~0)
