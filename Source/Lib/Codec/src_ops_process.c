@@ -762,9 +762,8 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
             //Inter Src path
             me_mb_offset = svt_aom_get_me_block_offset(
                 mb_origin_x, mb_origin_y, block_size, pcs->enable_me_8x8, pcs->enable_me_16x16);
-            const MeSbResults* me_results = pcs->pa_me_data->me_results[sb_index];
-            const MeCandidate* me_block_results =
-                &me_results->me_candidate_array[me_mb_offset * pcs->pa_me_data->max_cand];
+            const MeCandidate* me_results       = pcs->pa_me_data->me_results[sb_index];
+            const MeCandidate* me_block_results = &me_results[me_mb_offset * pcs->pa_me_data->max_cand];
             for (int i = 0; i < pcs->av2_cm->ref_frames_info.num_total_refs; i++) {
                 assert(pcs->slice_type != I_SLICE);
                 const MeCandidate* me_cand = &me_block_results[i];

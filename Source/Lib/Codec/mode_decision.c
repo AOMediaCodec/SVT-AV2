@@ -203,9 +203,9 @@ uint32_t svt_aom_get_me_block_offset(const uint32_t org_x, const uint32_t org_y,
 
 //Given one reference frame identified by the pair (list_index,ref_index)
 //indicate if ME data is valid
-uint8_t svt_aom_is_me_data_present(uint32_t me_cand_offset, const MeSbResults* me_results,
-                                   uint8_t list_idx, uint8_t ref_idx) {
-    const MeCandidate* me_block_results = &me_results->me_candidate_array[me_cand_offset];
+uint8_t svt_aom_is_me_data_present(uint32_t me_cand_offset, const MeCandidate* me_results, uint8_t list_idx,
+                                   uint8_t ref_idx) {
+    const MeCandidate* me_block_results = &me_results[me_cand_offset];
     return me_block_results[list_idx * 4 + ref_idx].valid;
 }
 
@@ -1031,7 +1031,7 @@ static void av2_inject_new_near_candidates(PictureControlSet* pcs, ModeDecisionC
 
                 for (uint8_t drli = 0; drli < max_drl_index; drli++) {
                     //NEW_NEARMV
-                    const MeSbResults* me_results = pcs->ppcs->pa_me_data->me_results[ctx->me_sb_addr];
+                    const MeCandidate* me_results = pcs->ppcs->pa_me_data->me_results[ctx->me_sb_addr];
                     Mv                 to_inj_mv0 = ctx->sb_me_mv[list_idx_0][ref_idx_0];
                     Mv                 to_inj_mv1; //= {.as_int = nearmv[1].as_int};
 
@@ -1042,8 +1042,7 @@ static void av2_inject_new_near_candidates(PictureControlSet* pcs, ModeDecisionC
 
                     uint8_t inj_mv = (ctx->injected_mv_count == 0 ||
                                       mv_is_already_injected(ctx, to_inj_mv0, to_inj_mv1, ref_pair) == false);
-                    inj_mv         = inj_mv &&
-                        svt_aom_is_me_data_present(ctx->me_cand_offset, me_results, 0, ref_idx_0);
+                    inj_mv = inj_mv && svt_aom_is_me_data_present(ctx->me_cand_offset, me_results, 0, ref_idx_0);
                     if (inj_mv) {
                         ModeDecisionCandidate* cand       = &cand_array[cand_idx];
                         cand->block_mi.mode               = SV1_NEW_NEARMV;
@@ -1093,7 +1092,7 @@ static void av2_inject_new_near_candidates(PictureControlSet* pcs, ModeDecisionC
                     MV av2_nearmv = xd->ref_mv_stack[to_inject_ref0][drli].this_mv.as_mv;
 
                     //NEAR_NEWMV
-                    const MeSbResults* me_results = pcs->ppcs->pa_me_data->me_results[ctx->me_sb_addr];
+                    const MeCandidate* me_results = pcs->ppcs->pa_me_data->me_results[ctx->me_sb_addr];
                     Mv                 to_inj_mv0;
                     to_inj_mv0.x       = av2_nearmv.col;
                     to_inj_mv0.y       = av2_nearmv.row;
@@ -1367,7 +1366,7 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
     ModeDecisionCandidate* cand_array       = ctx->fast_cand_array;
     Mv                     best_pred_mv[2]  = {{{0}}, {{0}}};
     uint32_t               cand_total_cnt   = (*candidate_total_cnt);
-    const MeSbResults*      me_results       = pcs->ppcs->pa_me_data->me_results[ctx->me_sb_addr];
+    const MeCandidate*      me_results       = pcs->ppcs->pa_me_data->me_results[ctx->me_sb_addr];
     MACROBLOCKD* const     xd               = &ctx->av2x->e_mbd;
     MB_MODE_INFO*          mi0org           = xd->mi[0];
 
@@ -1631,7 +1630,7 @@ static void av2_inject_jmvd_candidates(PictureControlSet* pcs, ModeDecisionConte
 
         const uint8_t      base_list_idx = jmvd_base_ref_list ? list_idx_1 : list_idx_0;
         const uint8_t      base_ref_idx  = jmvd_base_ref_list ? ref_idx_1 : ref_idx_0;
-        const MeSbResults* me_results    = pcs->ppcs->pa_me_data->me_results[ctx->me_sb_addr];
+        const MeCandidate* me_results    = pcs->ppcs->pa_me_data->me_results[ctx->me_sb_addr];
         if (!svt_aom_is_me_data_present(ctx->me_cand_offset, me_results, base_list_idx, base_ref_idx)) {
             continue;
         }
@@ -1742,7 +1741,7 @@ static void av2_inject_amvd_candidates(PictureControlSet* pcs, ModeDecisionConte
     ModeDecisionCandidate* cand_array = ctx->fast_cand_array;
     uint32_t               cand_idx   = *cand_total_cnt;
     const BLOCK_SIZE       bsize      = av1_to_av2_bsize[ctx->blk_geom->bsize];
-    const MeSbResults*     me_results = pcs->ppcs->pa_me_data->me_results[ctx->me_sb_addr];
+    const MeCandidate*     me_results = pcs->ppcs->pa_me_data->me_results[ctx->me_sb_addr];
 
     for (uint32_t ref_it = 0; ref_it < ctx->tot_ref_frame_types; ++ref_it) {
         MvReferenceFrame ref_pair = ctx->ref_frame_type_arr[ref_it];
@@ -2349,7 +2348,7 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
     ModeDecisionCandidate* cand_array      = ctx->fast_cand_array;
     Mv                     best_pred_mv[2] = {{{0}}, {{0}}};
     uint32_t               cand_total_cnt  = (*candidate_total_cnt);
-    const MeSbResults*     me_results      = pcs->ppcs->pa_me_data->me_results[ctx->me_sb_addr];
+    const MeCandidate*     me_results      = pcs->ppcs->pa_me_data->me_results[ctx->me_sb_addr];
 
     AV2_COMMON*        cm     = pcs->ppcs->av2_cm;
     MACROBLOCKD* const xd     = &ctx->av2x->e_mbd;
@@ -2845,7 +2844,7 @@ static void av2_inject_unipred3x3_candidates(PictureControlSet* pcs, ModeDecisio
     uint32_t               cand_total_cnt          = (*candidate_total_cnt);
     AV2_COMMON* const      cm                      = pcs->ppcs->av2_cm;
     const uint8_t          allow_high_precision_mv = cm->features.fr_mv_precision == MV_PRECISION_ONE_EIGHTH_PEL;
-    MeSbResults*           me_results              = pcs->ppcs->pa_me_data->me_results[ctx->me_sb_addr];
+    MeCandidate*           me_results              = pcs->ppcs->pa_me_data->me_results[ctx->me_sb_addr];
     ModeDecisionCandidate* cand_array              = ctx->fast_cand_array;
     MACROBLOCK* const      x                       = ctx->av2x;
     MACROBLOCKD* const     xd                      = &x->e_mbd;
@@ -2924,7 +2923,7 @@ static void av2_inject_bipred3x3_candidates(PictureControlSet* pcs, ModeDecision
     uint32_t               cand_total_cnt          = (*candidate_total_cnt);
     AV2_COMMON* const      cm                      = pcs->ppcs->av2_cm;
     const uint8_t          allow_high_precision_mv = cm->features.fr_mv_precision == MV_PRECISION_ONE_EIGHTH_PEL;
-    const MeSbResults*     me_results              = pcs->ppcs->pa_me_data->me_results[ctx->me_sb_addr];
+    const MeCandidate*     me_results              = pcs->ppcs->pa_me_data->me_results[ctx->me_sb_addr];
     ModeDecisionCandidate* cand_array              = ctx->fast_cand_array;
     Mv                     best_pred_mv[2]         = {{{0}}, {{0}}};
     MACROBLOCK* const      x                       = ctx->av2x;

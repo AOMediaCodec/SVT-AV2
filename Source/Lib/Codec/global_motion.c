@@ -275,8 +275,7 @@ static void correspondence_from_mvs(PictureParentControlSet* pcs, Correspondence
                     }
                 }
 
-                MeCandidate* me_cand_array = &(
-                    pcs->pa_me_data->me_results[b64_idx]->me_candidate_array[n_idx * pcs->pa_me_data->max_cand]);
+                MeCandidate* me_cand_array = &(pcs->pa_me_data->me_results[b64_idx][n_idx * pcs->pa_me_data->max_cand]);
 
                 // Find MV for the block for the appropriate reference frame
                 Mv   mv;
