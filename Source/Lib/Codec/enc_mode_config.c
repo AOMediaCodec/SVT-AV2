@@ -5198,10 +5198,10 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
 }
 
 void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* ctx) {
-    EncMode                  enc_mode      = pcs->enc_mode;
-    PictureParentControlSet* ppcs          = pcs->ppcs;
-    const uint8_t            sc_class1     = ppcs->sc_class1;
-    const bool               flat_rtc      = pcs->scs->use_flat_ipp;
+    EncMode                  enc_mode  = pcs->enc_mode;
+    PictureParentControlSet* ppcs      = pcs->ppcs;
+    const uint8_t            sc_class1 = ppcs->sc_class1;
+    const bool               flat_rtc  = pcs->scs->use_flat_ipp;
 
     svt_aom_set_nic_controls(ctx, pcs->nic_level);
 

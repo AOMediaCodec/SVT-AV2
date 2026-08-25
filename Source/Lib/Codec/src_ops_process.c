@@ -364,9 +364,8 @@ static void result_model_store(PictureParentControlSet* pcs, TplStats* tpl_stats
 /*
     TPL Dispenser SB based (sz 64x64)
 */
-static uint8_t tpl_blk_idx_tab[2][21] = {
-    /*CU index*/ {0, 1, 22, 43, 64, 2, 7, 12, 17, 23, 28, 33, 38, 44, 49, 54, 59, 65, 70, 75, 80},
-    /*ME index*/ {0, 1, 2, 3, 4, 5, 6, 9, 10, 7, 8, 11, 12, 13, 14, 17, 18, 15, 16, 19, 20}};
+static uint8_t tpl_blk_idx_tab[21] = {
+    /*CU index*/ 0, 1, 22, 43, 64, 2, 7, 12, 17, 23, 28, 33, 38, 44, 49, 54, 59, 65, 70, 75, 80};
 
 /*
 neigh array for DC prediction and avail references
@@ -583,7 +582,7 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
         pcs->tpl_ctrls.intra_mode_end == SV1_DC_PRED;
 
     for (uint32_t blk_index = blk_start; blk_index <= blk_end; blk_index++) {
-        uint32_t               z_blk_index   = tpl_blk_idx_tab[0][blk_index];
+        uint32_t               z_blk_index   = tpl_blk_idx_tab[blk_index];
         const CodedBlockStats* blk_stats_ptr = svt_aom_get_coded_blk_stats(z_blk_index);
         const uint8_t          bsize         = blk_stats_ptr->size;
         const BlockSize        block_size    = bsize == 8 ? SV1_BLOCK_8X8
@@ -761,10 +760,8 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
             }
 
             //Inter Src path
-            me_mb_offset = tpl_blk_idx_tab[1][blk_index];
-            if (!pcs->enable_me_16x16) {
-                me_mb_offset = (me_mb_offset - 1) / 4;
-            }
+            me_mb_offset = svt_aom_get_me_block_offset(
+                mb_origin_x, mb_origin_y, block_size, pcs->enable_me_8x8, pcs->enable_me_16x16);
             const MeSbResults* me_results = pcs->pa_me_data->me_results[sb_index];
             const MeCandidate* me_block_results =
                 &me_results->me_candidate_array[me_mb_offset * pcs->pa_me_data->max_cand];
@@ -783,10 +780,8 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
                     continue;
                 }
                 const uint32_t rf_idx    = svt_get_ref_frame_type(list_index, ref_pic_index) - 1;
-                const uint32_t me_offset = me_mb_offset * pcs->pa_me_data->max_refs +
-                    (list_index ? pcs->pa_me_data->max_l0 : 0) + ref_pic_index;
-                x_curr_mv = (me_results->me_mv_array[me_offset].x) * 8;
-                y_curr_mv = (me_results->me_mv_array[me_offset].y) * 8;
+                x_curr_mv                = (me_cand->mv.x) * 8;
+                y_curr_mv                = (me_cand->mv.y) * 8;
 
                 ref_pic_ptr =
                     (PictureBufferDesc*)pcs->tpl_data.tpl_ref_ds_ptr_array[list_index][ref_pic_index].picture_ptr;

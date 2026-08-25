@@ -66,26 +66,26 @@ SvtErrorType segmentation_map_ctor(SegmentationNeighborMap* seg_neighbor_map, ui
 static void me_sb_results_dctor(Ptr p) {
     MeSbResults* obj = (MeSbResults*)p;
     SVT_FREE_ARRAY(obj->me_candidate_array);
-    SVT_FREE_ARRAY(obj->me_mv_array);
 }
 
 /*
   controls how many references are needed for ME results allocation
 */
 void svt_aom_get_max_allocated_me_refs(uint8_t ref_count_used_list0, uint8_t ref_count_used_list1,
-                                       uint8_t* max_ref_to_alloc, uint8_t* max_cand_to_alloc) {
-    *max_ref_to_alloc  = ref_count_used_list0 + ref_count_used_list1;
-    *max_cand_to_alloc = ref_count_used_list0 + ref_count_used_list1;
+                                       uint8_t* max_cand_to_alloc) {
+    UNUSED(ref_count_used_list0);
+    UNUSED(ref_count_used_list1);
+    // TODO: Make this adaptive to the number of refs actually used
+    *max_cand_to_alloc = INTER_REFS_PER_FRAME;
 }
 
 SvtErrorType svt_aom_me_sb_results_ctor(MeSbResults* obj_ptr, PictureControlSetInitData* init_data_ptr) {
     obj_ptr->dctor = me_sb_results_dctor;
 
     // TODO: Force allocation to be for 7 refs; to change when remove lists
-    uint8_t max_ref_to_alloc, max_cand_to_alloc;
-    svt_aom_get_max_allocated_me_refs(4,//init_data_ptr->ref_count_used_list0,
-                                      3,//init_data_ptr->ref_count_used_list1,
-                                      &max_ref_to_alloc,
+    uint8_t max_cand_to_alloc;
+    svt_aom_get_max_allocated_me_refs(init_data_ptr->ref_count_used_list0,
+                                      init_data_ptr->ref_count_used_list1,
                                       &max_cand_to_alloc);
     ResolutionRange resolution;
     svt_aom_derive_input_resolution(&resolution, init_data_ptr->picture_width * init_data_ptr->picture_height);
@@ -96,7 +96,6 @@ SvtErrorType svt_aom_me_sb_results_ctor(MeSbResults* obj_ptr, PictureControlSetI
             : MAX_SB64_PU_COUNT_NO_8X8
         : MAX_SB64_PU_COUNT_WO_16X16;
 
-    SVT_MALLOC_ARRAY(obj_ptr->me_mv_array, number_of_pus * max_ref_to_alloc);
     SVT_MALLOC_ARRAY(obj_ptr->me_candidate_array, number_of_pus * max_cand_to_alloc);
     return SVT_ErrorNone;
 }

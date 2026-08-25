@@ -446,8 +446,6 @@ typedef struct MotionEstimationData {
     uint16_t      b64_total_count;
     uint16_t      init_b64_total_count;
     uint8_t       max_cand; // total max me candidates given the active references
-    uint8_t       max_refs; // total max active references
-    uint8_t       max_l0; // max active refs in L0
     TplStats**    tpl_stats;
 
     TplSrcStats* tpl_src_stats_buffer; // tpl src based stats

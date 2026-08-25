@@ -28,16 +28,14 @@ extern "C" {
 
 typedef struct MeCandidate {
     bool valid;
+    // ME MVs are stored in fullpel precision
+    Mv mv;
 } MeCandidate;
 
 // move this to a new file with ctor & dtor
 typedef struct MeSbResults {
     Dctor    dctor;
-    // ME MVs are stored in fullpel precision
-    Mv*          me_mv_array;
     MeCandidate* me_candidate_array;
-    // [PU][LAST, LAST2, LAST3, GOLD, BWD, ALT2, ALT] if MRP Mode 0,
-    // [PU][LAST, LAST2, BWD, ALT2] if MRP Mode 1,
 } MeSbResults;
 #ifdef __cplusplus
 }
