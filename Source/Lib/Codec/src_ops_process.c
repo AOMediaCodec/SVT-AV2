@@ -771,13 +771,12 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
             for (int i = 0; i < pcs->av2_cm->ref_frames_info.num_total_refs; i++) {
                 assert(pcs->slice_type != I_SLICE);
                 const MeCandidate* me_cand = &me_block_results[i];
-                //consider only single refs
-                if (me_cand->direction > 1 || !me_cand->valid) {
+                if (!me_cand->valid) {
                     continue;
                 }
 
-                const uint32_t list_index    = me_cand->direction;
-                const uint32_t ref_pic_index = list_index == 0 ? me_cand->ref_idx_l0 : me_cand->ref_idx_l1;
+                const uint32_t list_index    = i / 4;
+                const uint32_t ref_pic_index = i % 4;
                 //exclude this cand if the reference is within the sliding window and does not have valid TPL recon data
                 const int32_t ref_grp_idx = pcs->tpl_data.ref_tpl_group_idx[list_index][ref_pic_index];
                 if (ref_grp_idx > 0 && pcs->tpl_data.base_pcs->tpl_valid_pic[ref_grp_idx] == 0) {

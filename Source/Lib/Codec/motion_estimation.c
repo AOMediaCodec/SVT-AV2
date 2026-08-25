@@ -2392,12 +2392,10 @@ static void construct_me_candidate_array(PictureParentControlSet* pcs, MeContext
                     }
                 }
                 if (use_me_pu) {
-                    me_candidate_array[me_cand_offset].valid = 1;
-                    me_candidate_array[me_cand_offset].direction  = list_index;
-                    me_candidate_array[me_cand_offset].ref_idx_l0 = ref_pic_index;
-                    me_candidate_array[me_cand_offset].ref_idx_l1 = ref_pic_index;
-                    me_candidate_array[me_cand_offset].ref0_list  = list_index == 0 ? list_index : 24;
-                    me_candidate_array[me_cand_offset].ref1_list  = list_index == 1 ? list_index : 24;
+                    assert(list_index < 2);
+                    assert(ref_pic_index <= 4);
+                    assert(list_index * 4 + ref_pic_index < 7);
+                    me_candidate_array[list_index * 4 + ref_pic_index].valid = 1;
 
                     pcs->pa_me_data->me_results[sb_index]
                         ->me_mv_array[pu_index * pcs->pa_me_data->max_refs +
@@ -2437,12 +2435,14 @@ static void perform_gm_detection(
             MeCandidate* me_candidate = &(
                 pcs->pa_me_data->me_results[sb_index]->me_candidate_array[n_idx * pcs->pa_me_data->max_cand]);
 
-            uint32_t list_index    = (me_candidate->direction == 0 || me_candidate->direction == 2)
-                   ? me_candidate->ref0_list
-                   : me_candidate->ref1_list;
-            uint32_t ref_pic_index = (me_candidate->direction == 0 || me_candidate->direction == 2)
-                ? me_candidate->ref_idx_l0
-                : me_candidate->ref_idx_l1;
+            uint32_t list_index = 0, ref_pic_index=0;
+            for (int i = 0; i < pcs->av2_cm->ref_frames_info.num_total_refs; i++) {
+                if (me_candidate[i].valid) {
+                    list_index = i / 4;
+                    ref_pic_index = i % 4;
+                    break;
+                }
+            }
 
             // Active block detection
             const int active_th = 4;
@@ -2472,12 +2472,14 @@ static void perform_gm_detection(
             MeCandidate* me_candidate = &(
                 pcs->pa_me_data->me_results[sb_index]->me_candidate_array[n_idx * pcs->pa_me_data->max_cand]);
 
-            uint32_t list_index    = (me_candidate->direction == 0 || me_candidate->direction == 2)
-                   ? me_candidate->ref0_list
-                   : me_candidate->ref1_list;
-            uint32_t ref_pic_index = (me_candidate->direction == 0 || me_candidate->direction == 2)
-                ? me_candidate->ref_idx_l0
-                : me_candidate->ref_idx_l1;
+            uint32_t list_index = 0, ref_pic_index = 0;
+            for (int i = 0; i < pcs->av2_cm->ref_frames_info.num_total_refs; i++) {
+                if (me_candidate[i].valid) {
+                    list_index = i / 4;
+                    ref_pic_index = i % 4;
+                    break;
+                }
+            }
 
             // Active block detection
             const int active_th = 32;

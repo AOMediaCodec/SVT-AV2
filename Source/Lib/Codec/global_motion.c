@@ -283,32 +283,19 @@ static void correspondence_from_mvs(PictureParentControlSet* pcs, Correspondence
                 bool found_mv = false;
                 for (int i = 0; i < pcs->av2_cm->ref_frames_info.num_total_refs; i++) {
                     const MeCandidate* me_cand = &me_cand_array[i];
-                    assert(me_cand->direction <= 2);
-
-                    // don't consider bipred candidates
-                    if (me_cand->direction == 2 || !me_cand->valid) {
+                    if (!me_cand->valid) {
                         continue;
                     }
 
-                    if (me_cand->direction == 0) {
-                        if (list_idx == me_cand->ref0_list && ref_idx == me_cand->ref_idx_l0) {
-                            mv.as_int = pcs->pa_me_data->me_results[b64_idx]
-                                            ->me_mv_array[n_idx * pcs->pa_me_data->max_refs +
-                                                          (list_idx ? pcs->pa_me_data->max_l0 : 0) + ref_idx]
-                                            .as_int;
-                            found_mv = true;
-                            break;
-                        }
-                    }
-                    if (me_cand->direction == 1) {
-                        if (list_idx == me_cand->ref1_list && ref_idx == me_cand->ref_idx_l1) {
-                            mv.as_int = pcs->pa_me_data->me_results[b64_idx]
-                                            ->me_mv_array[n_idx * pcs->pa_me_data->max_refs +
-                                                          (list_idx ? pcs->pa_me_data->max_l0 : 0) + ref_idx]
-                                            .as_int;
-                            found_mv = true;
-                            break;
-                        }
+                    uint8_t cand_list_idx = i / 4;
+                    uint8_t cand_ref_idx = i % 4;
+                    if (list_idx == cand_list_idx && ref_idx == cand_ref_idx) {
+                        mv.as_int = pcs->pa_me_data->me_results[b64_idx]
+                            ->me_mv_array[n_idx * pcs->pa_me_data->max_refs +
+                            (list_idx ? pcs->pa_me_data->max_l0 : 0) + ref_idx]
+                            .as_int;
+                        found_mv = true;
+                        break;
                     }
                 }
 
