@@ -1817,14 +1817,14 @@ static void read_refine_me_mvs(PictureControlSet* pcs, ModeDecisionContext* ctx)
                                              (int16_t*)&me_mv.y);
                     }
                 }
-                ctx->post_subpel_me_mv_cost[list][ref] = (int32_t)~0;
-                ctx->fp_me_mv[list][ref].as_int        = me_mv.as_int;
+                ctx->post_subpel_me_mv_cost[ME_REF_IDX(list, ref)] = (int32_t)~0;
+                ctx->fp_me_mv[ME_REF_IDX(list, ref)].as_int        = me_mv.as_int;
 
                 if (do_subpel) {
-                    ctx->post_subpel_me_mv_cost[list][ref] = md_subpel_search(
+                    ctx->post_subpel_me_mv_cost[ME_REF_IDX(list, ref)] = md_subpel_search(
                         SPEL_ME, pcs, ctx, md_subpel_me_ctrls, rf[0], &me_mv);
-                    if (ctx->post_subpel_me_mv_cost[list][ref] < ctx->md_me_dist) {
-                        ctx->md_me_dist = ctx->post_subpel_me_mv_cost[list][ref];
+                    if (ctx->post_subpel_me_mv_cost[ME_REF_IDX(list, ref)] < ctx->md_me_dist) {
+                        ctx->md_me_dist = ctx->post_subpel_me_mv_cost[ME_REF_IDX(list, ref)];
                     }
                 } else if (ctx->updated_enable_pme || ctx->ref_pruning_ctrls.enabled) {
                     // If full-pel cost for ME MVs will be needed for other features, ensure it is computed when subpel is off
@@ -1834,7 +1834,7 @@ static void read_refine_me_mvs(PictureControlSet* pcs, ModeDecisionContext* ctx)
                     unsigned int            sse;
                     uint8_t*                pred_y = ref_pic->y_buffer + ref_origin_index;
                     uint8_t*                src_y  = input_pic->y_buffer + input_origin_index;
-                    ctx->fp_me_dist[list][ref]     = fn_ptr->vf(
+                    ctx->fp_me_dist[ME_REF_IDX(list, ref)]     = fn_ptr->vf(
                         pred_y, ref_pic->y_stride, src_y, input_pic->y_stride, &sse);
 
                     svt_mv_cost_param mv_cost_params;
@@ -1845,18 +1845,18 @@ static void read_refine_me_mvs(PictureControlSet* pcs, ModeDecisionContext* ctx)
                         &mv_cost_params, ctx, &ctx->ref_mv, frm_hdr->quantization_params.base_q_idx, rdmult, hbd_md);
                     Mv best_mv;
                     best_mv.as_int = me_mv.as_int;
-                    ctx->fp_me_dist[list][ref] += svt_aom_fp_mv_err_cost(&best_mv, &mv_cost_params);
+                    ctx->fp_me_dist[ME_REF_IDX(list, ref)] += svt_aom_fp_mv_err_cost(&best_mv, &mv_cost_params);
                 }
                 // Copy ME MV after subpel
-                ctx->sub_me_mv[list][ref].as_int = me_mv.as_int;
-                ctx->sb_me_mv[list][ref].as_int  = me_mv.as_int;
+                ctx->sub_me_mv[ME_REF_IDX(list, ref)].as_int = me_mv.as_int;
+                ctx->sb_me_mv[ME_REF_IDX(list, ref)].as_int  = me_mv.as_int;
                 clip_mv_on_pic_boundary(ctx->blk_org_x,
                                         ctx->blk_org_y,
                                         blk_geom->bwidth,
                                         blk_geom->bheight,
                                         ref_pic,
-                                        &ctx->sb_me_mv[list][ref].x,
-                                        &ctx->sb_me_mv[list][ref].y);
+                                        &ctx->sb_me_mv[ME_REF_IDX(list, ref)].x,
+                                        &ctx->sb_me_mv[ME_REF_IDX(list, ref)].y);
             }
         }
     }
@@ -1958,14 +1958,14 @@ static void perform_md_reference_pruning(PictureControlSet* pcs, ModeDecisionCon
                 }
             }
             // Step 1: derive the best MVP in term of distortion
-            best_mvp_distortion = ctx->best_fp_mvp_dist[list_idx][ref_idx];
+            best_mvp_distortion = ctx->best_fp_mvp_dist[ME_REF_IDX(list_idx, ref_idx)];
 
             // Evaluate the PA_ME MVs (if available)
             uint32_t           pa_me_distortion = (uint32_t)~0; //any non zero value
             const MeCandidate* me_results       = pcs->ppcs->pa_me_data->me_results[ctx->me_sb_addr];
             if (svt_aom_is_me_data_present(ctx->me_cand_offset, me_results, list_idx, ref_idx)) {
                 //uint32_t pa_me_distortion = ctx->post_subpel_me_mv_cost[][];
-                pa_me_distortion = ctx->fp_me_dist[list_idx][ref_idx];
+                pa_me_distortion = ctx->fp_me_dist[ME_REF_IDX(list_idx, ref_idx)];
             }
             // early_inter_distortion_array
             early_inter_distortion_array[list_idx * REF_LIST_MAX_DEPTH + ref_idx] = MIN(pa_me_distortion,
@@ -1985,7 +1985,7 @@ static void perform_md_reference_pruning(PictureControlSet* pcs, ModeDecisionCon
             for (unsigned ri = 0; ri < REF_LIST_MAX_DEPTH; ri++) {
                 for (unsigned gi = 0; gi < TOT_INTER_GROUP; gi++) {
                     if (ri == 0 || ctx->ref_pruning_ctrls.max_dev_to_best[gi] == (uint32_t)~0) {
-                        ctx->ref_filtering_res[gi][li][ri].do_ref = 1;
+                        ctx->ref_filtering_res[gi][ME_REF_IDX(li, ri)].do_ref = 1;
                     }
                 }
             }
@@ -2009,7 +2009,7 @@ static void perform_md_reference_pruning(PictureControlSet* pcs, ModeDecisionCon
                         : MAX(0, ((int64_t)ctx->ref_pruning_ctrls.max_dev_to_best[gi] - (int64_t)offset));
 
                     if (dev_to_the_best[li * REF_LIST_MAX_DEPTH + ri] < pruning_th) {
-                        ctx->ref_filtering_res[gi][li][ri].do_ref = 1;
+                        ctx->ref_filtering_res[gi][ME_REF_IDX(li, ri)].do_ref = 1;
                     }
                 }
             }
@@ -2045,8 +2045,8 @@ static void build_single_ref_mvp_array(PictureControlSet* pcs, ModeDecisionConte
             // -------
             svt_aom_use_scaled_rec_refs_if_needed(pcs, input_pic, ref_obj, &ref_pic, hbd_md);
             if (shut_fast_rate) {
-                ctx->mvp_array[list][ref][0].as_int = 0;
-                ctx->mvp_count[list][ref]           = 1;
+                ctx->mvp_array[ME_REF_IDX(list, ref)][0].as_int = 0;
+                ctx->mvp_count[ME_REF_IDX(list, ref)]           = 1;
                 continue;
             }
             int8_t mvp_count = 0;
@@ -2072,25 +2072,25 @@ static void build_single_ref_mvp_array(PictureControlSet* pcs, ModeDecisionConte
 
                 bool inj_near_mv = true;
                 for (int idx = 0; idx < mvp_count; idx++) {
-                    if (nearmv.as_int == ctx->mvp_array[list][ref][idx].as_int) {
+                    if (nearmv.as_int == ctx->mvp_array[ME_REF_IDX(list, ref)][idx].as_int) {
                         inj_near_mv = false;
                         break;
                     }
                 }
                 if (inj_near_mv) {
-                    ctx->mvp_array[list][ref][mvp_count].as_int = nearmv.as_int;
+                    ctx->mvp_array[ME_REF_IDX(list, ref)][mvp_count].as_int = nearmv.as_int;
                     mvp_count++;
                 }
             }
-            ctx->mvp_count[list][ref] = mvp_count;
+            ctx->mvp_count[ME_REF_IDX(list, ref)] = mvp_count;
 
             // Compute the best distortion and save the best MVP index (results used in subpel, PME, and ref pruning)
             uint32_t best_mvp_cost      = (int32_t)~0;
             uint32_t input_origin_index = (ctx->blk_org_y) * input_pic->y_stride + (ctx->blk_org_x);
 
-            for (int8_t mvp_index = 0; mvp_index < ctx->mvp_count[list][ref]; mvp_index++) {
-                int32_t ref_origin_index = (ctx->blk_org_x + (ctx->mvp_array[list][ref][mvp_index].x >> 3)) +
-                    (ctx->blk_org_y + (ctx->mvp_array[list][ref][mvp_index].y >> 3)) * ref_pic->y_stride;
+            for (int8_t mvp_index = 0; mvp_index < ctx->mvp_count[ME_REF_IDX(list, ref)]; mvp_index++) {
+                int32_t ref_origin_index = (ctx->blk_org_x + (ctx->mvp_array[ME_REF_IDX(list, ref)][mvp_index].x >> 3)) +
+                    (ctx->blk_org_y + (ctx->mvp_array[ME_REF_IDX(list, ref)][mvp_index].y >> 3)) * ref_pic->y_stride;
                 const AomVarianceFnPtr* fn_ptr = &svt_aom_mefn_ptr[ctx->blk_geom->bsize];
                 unsigned int            sse;
                 uint8_t*                pred_y = ref_pic->y_buffer + ref_origin_index;
@@ -2098,8 +2098,8 @@ static void build_single_ref_mvp_array(PictureControlSet* pcs, ModeDecisionConte
                 uint32_t mvp_cost = fn_ptr->vf(pred_y, ref_pic->y_stride, src_y, input_pic->y_stride, &sse);
 
                 if (mvp_cost < best_mvp_cost) {
-                    ctx->best_fp_mvp_idx[list][ref]  = mvp_index;
-                    ctx->best_fp_mvp_dist[list][ref] = mvp_cost;
+                    ctx->best_fp_mvp_idx[ME_REF_IDX(list, ref)]  = mvp_index;
+                    ctx->best_fp_mvp_dist[ME_REF_IDX(list, ref)] = mvp_cost;
                     best_mvp_cost                    = mvp_cost;
                 }
             }
@@ -2147,7 +2147,7 @@ static void pme_search(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
         if (rf[1] == SV1_NONE_FRAME) {
             uint8_t list_idx                     = get_list_idx(rf[0]);
             uint8_t ref_idx                      = get_ref_frame_idx(rf[0]);
-            ctx->valid_pme_mv[list_idx][ref_idx] = 0;
+            ctx->valid_pme_mv[ME_REF_IDX(list_idx, ref_idx)] = 0;
 
             if (pcs->ppcs->scs->mrp_ctrls.pme_ref0_only && pcs->temporal_layer_index > 0) {
                 if (ref_idx > 0) {
@@ -2173,8 +2173,8 @@ static void pme_search(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
                 // Early MVP vs. ME_MV check; do not perform PME search for blocks that have a valid ME_MV unless the ME_MV has a different direction than all MVP(s) and the ME_MV mag is higher than MV_TH (not around(0,0))
                 if (ctx->md_pme_ctrls.early_check_mv_th_multiplier != MIN_SIGNED_VALUE) {
                     uint8_t is_me_mv_different_than_mvp = 0;
-                    for (int8_t mvp_index = 0; mvp_index < ctx->mvp_count[list_idx][ref_idx]; mvp_index++) {
-                        Mv mvp = {.as_int = ctx->mvp_array[list_idx][ref_idx][mvp_index].as_int};
+                    for (int8_t mvp_index = 0; mvp_index < ctx->mvp_count[ME_REF_IDX(list_idx, ref_idx)]; mvp_index++) {
+                        Mv mvp = {.as_int = ctx->mvp_array[ME_REF_IDX(list_idx, ref_idx)][mvp_index].as_int};
 
                         int mv_th = (((pcs->ppcs->enhanced_pic->width * pcs->ppcs->enhanced_pic->height) >> 17) *
                                      ctx->md_pme_ctrls.early_check_mv_th_multiplier) /
@@ -2182,7 +2182,7 @@ static void pme_search(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
 
                         // Check x direction
                         if (ABS(mvp.x) > mv_th) {
-                            if (ctx->fp_me_mv[list_idx][ref_idx].x * mvp.x < 0) {
+                            if (ctx->fp_me_mv[ME_REF_IDX(list_idx, ref_idx)].x * mvp.x < 0) {
                                 is_me_mv_different_than_mvp = 1;
                                 break;
                             }
@@ -2190,7 +2190,7 @@ static void pme_search(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
 
                         // Check y direction
                         if (ABS(mvp.y) > mv_th) {
-                            if (ctx->fp_me_mv[list_idx][ref_idx].y * mvp.y < 0) {
+                            if (ctx->fp_me_mv[ME_REF_IDX(list_idx, ref_idx)].y * mvp.y < 0) {
                                 is_me_mv_different_than_mvp = 1;
                                 break;
                             }
@@ -2198,30 +2198,30 @@ static void pme_search(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
                     }
 
                     if (is_me_mv_different_than_mvp == 0) {
-                        ctx->valid_pme_mv[list_idx][ref_idx]       = 1;
-                        ctx->pme_res[list_idx][ref_idx].dist       = ctx->post_subpel_me_mv_cost[list_idx][ref_idx];
-                        ctx->best_pme_mv[list_idx][ref_idx].as_int = ctx->sub_me_mv[list_idx][ref_idx].as_int;
+                        ctx->valid_pme_mv[ME_REF_IDX(list_idx, ref_idx)]       = 1;
+                        ctx->pme_res[ME_REF_IDX(list_idx, ref_idx)].dist       = ctx->post_subpel_me_mv_cost[ME_REF_IDX(list_idx, ref_idx)];
+                        ctx->best_pme_mv[ME_REF_IDX(list_idx, ref_idx)].as_int = ctx->sub_me_mv[ME_REF_IDX(list_idx, ref_idx)].as_int;
                         continue;
                     }
                 }
 
-                me_mv_cost = ctx->fp_me_dist[list_idx][ref_idx];
+                me_mv_cost = ctx->fp_me_dist[ME_REF_IDX(list_idx, ref_idx)];
             }
 
             // Step 1: derive the best MVP in term of distortion
-            Mv best_mvp = {.as_int = ctx->mvp_array[list_idx][ref_idx][ctx->best_fp_mvp_idx[list_idx][ref_idx]].as_int};
-            best_mvp_cost = ctx->best_fp_mvp_dist[list_idx][ref_idx];
+            Mv best_mvp = {.as_int = ctx->mvp_array[ME_REF_IDX(list_idx, ref_idx)][ctx->best_fp_mvp_idx[ME_REF_IDX(list_idx, ref_idx)]].as_int};
+            best_mvp_cost = ctx->best_fp_mvp_dist[ME_REF_IDX(list_idx, ref_idx)];
             if (me_data_present) {
                 int64_t pme_to_me_cost_dev = (((int64_t)MAX(best_mvp_cost, 1) - (int64_t)MAX(me_mv_cost, 1)) * 100) /
                     (int64_t)MAX(me_mv_cost, 1);
 
-                if ((ABS(ctx->fp_me_mv[list_idx][ref_idx].x - best_mvp.x) <= ctx->md_pme_ctrls.pre_fp_pme_to_me_mv_th &&
-                     ABS(ctx->fp_me_mv[list_idx][ref_idx].y - best_mvp.y) <=
+                if ((ABS(ctx->fp_me_mv[ME_REF_IDX(list_idx, ref_idx)].x - best_mvp.x) <= ctx->md_pme_ctrls.pre_fp_pme_to_me_mv_th &&
+                     ABS(ctx->fp_me_mv[ME_REF_IDX(list_idx, ref_idx)].y - best_mvp.y) <=
                          ctx->md_pme_ctrls.pre_fp_pme_to_me_mv_th) ||
                     pme_to_me_cost_dev >= ctx->md_pme_ctrls.pre_fp_pme_to_me_cost_th) {
-                    ctx->valid_pme_mv[list_idx][ref_idx]       = 1;
-                    ctx->pme_res[list_idx][ref_idx].dist       = ctx->post_subpel_me_mv_cost[list_idx][ref_idx];
-                    ctx->best_pme_mv[list_idx][ref_idx].as_int = ctx->sub_me_mv[list_idx][ref_idx].as_int;
+                    ctx->valid_pme_mv[ME_REF_IDX(list_idx, ref_idx)]       = 1;
+                    ctx->pme_res[ME_REF_IDX(list_idx, ref_idx)].dist       = ctx->post_subpel_me_mv_cost[ME_REF_IDX(list_idx, ref_idx)];
+                    ctx->best_pme_mv[ME_REF_IDX(list_idx, ref_idx)].as_int = ctx->sub_me_mv[ME_REF_IDX(list_idx, ref_idx)].as_int;
                     continue;
                 }
             }
@@ -2276,14 +2276,14 @@ static void pme_search(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
                 int64_t pme_to_me_cost_dev = (((int64_t)MAX(pme_mv_cost, 1) - (int64_t)MAX(me_mv_cost, 1)) * 100) /
                     (int64_t)MAX(me_mv_cost, 1);
 
-                if ((ABS(ctx->fp_me_mv[list_idx][ref_idx].x - best_search_mv.x) <=
+                if ((ABS(ctx->fp_me_mv[ME_REF_IDX(list_idx, ref_idx)].x - best_search_mv.x) <=
                          ctx->md_pme_ctrls.post_fp_pme_to_me_mv_th &&
-                     ABS(ctx->fp_me_mv[list_idx][ref_idx].y - best_search_mv.y) <=
+                     ABS(ctx->fp_me_mv[ME_REF_IDX(list_idx, ref_idx)].y - best_search_mv.y) <=
                          ctx->md_pme_ctrls.post_fp_pme_to_me_mv_th) ||
                     pme_to_me_cost_dev >= ctx->md_pme_ctrls.post_fp_pme_to_me_cost_th) {
-                    ctx->valid_pme_mv[list_idx][ref_idx]       = 1;
-                    ctx->pme_res[list_idx][ref_idx].dist       = ctx->post_subpel_me_mv_cost[list_idx][ref_idx];
-                    ctx->best_pme_mv[list_idx][ref_idx].as_int = ctx->sub_me_mv[list_idx][ref_idx].as_int;
+                    ctx->valid_pme_mv[ME_REF_IDX(list_idx, ref_idx)]       = 1;
+                    ctx->pme_res[ME_REF_IDX(list_idx, ref_idx)].dist       = ctx->post_subpel_me_mv_cost[ME_REF_IDX(list_idx, ref_idx)];
+                    ctx->best_pme_mv[ME_REF_IDX(list_idx, ref_idx)].as_int = ctx->sub_me_mv[ME_REF_IDX(list_idx, ref_idx)].as_int;
                     continue;
                 }
             }
@@ -2291,15 +2291,15 @@ static void pme_search(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
                 post_subpel_pme_mv_cost = (uint32_t)md_subpel_search(
                     SPEL_PME, pcs, ctx, ctx->md_subpel_pme_ctrls, rf[0], &best_search_mv);
             }
-            ctx->best_pme_mv[list_idx][ref_idx].as_int = best_search_mv.as_int;
-            ctx->valid_pme_mv[list_idx][ref_idx]       = 1;
-            ctx->pme_res[list_idx][ref_idx].dist       = post_subpel_pme_mv_cost;
+            ctx->best_pme_mv[ME_REF_IDX(list_idx, ref_idx)].as_int = best_search_mv.as_int;
+            ctx->valid_pme_mv[ME_REF_IDX(list_idx, ref_idx)]       = 1;
+            ctx->pme_res[ME_REF_IDX(list_idx, ref_idx)].dist       = post_subpel_pme_mv_cost;
         }
     }
     for (uint8_t list_idx = 0; list_idx < MAX_NUM_OF_REF_PIC_LIST; list_idx++) {
         for (uint8_t ref_idx = 0; ref_idx < REF_LIST_MAX_DEPTH; ref_idx++) {
-            if (ctx->pme_res[list_idx][ref_idx].dist < ctx->md_pme_dist) {
-                ctx->md_pme_dist = ctx->pme_res[list_idx][ref_idx].dist;
+            if (ctx->pme_res[ME_REF_IDX(list_idx, ref_idx)].dist < ctx->md_pme_dist) {
+                ctx->md_pme_dist = ctx->pme_res[ME_REF_IDX(list_idx, ref_idx)].dist;
             }
         }
     }
@@ -3673,7 +3673,7 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
         ctx->md_pme_dist = (uint32_t)~0;
         for (uint8_t list_idx = 0; list_idx < MAX_NUM_OF_REF_PIC_LIST; list_idx++) {
             for (uint8_t ref_idx = 0; ref_idx < REF_LIST_MAX_DEPTH; ref_idx++) {
-                ctx->pme_res[list_idx][ref_idx].dist = (uint32_t)~0;
+                ctx->pme_res[ME_REF_IDX(list_idx, ref_idx)].dist = (uint32_t)~0;
             }
         }
         // Perform md reference pruning

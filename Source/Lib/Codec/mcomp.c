@@ -618,7 +618,7 @@ int svt_av2_find_best_sub_pixel_tree_pruned(void* ictx, MacroBlockD* xd, const s
 
     if (ictx != NULL && ms_params->search_stage == SPEL_ME) {
         ModeDecisionContext* ctx                                 = (ModeDecisionContext*)ictx;
-        ctx->fp_me_dist[ms_params->list_idx][ms_params->ref_idx] = besterr;
+        ctx->fp_me_dist[ME_REF_IDX(ms_params->list_idx, ms_params->ref_idx)] = besterr;
     }
 
     if (early_neigh_check_exit) {
@@ -711,18 +711,18 @@ int svt_av2_find_best_sub_pixel_tree(void* ictx, MacroBlockD* xd, const struct A
     const int is_scaled = 0;
     besterr = svt_upsampled_setup_center_error(bestmv, var_params, mv_cost_params, (unsigned int*)distortion);
     if (ctx != NULL && ms_params->search_stage == SPEL_ME) {
-        ctx->fp_me_dist[ms_params->list_idx][ms_params->ref_idx] = besterr;
+        ctx->fp_me_dist[ME_REF_IDX(ms_params->list_idx, ms_params->ref_idx)] = besterr;
         if (ctx->md_subpel_me_ctrls.mvp_th > 0) {
-            unsigned int  best_mvperr  = ctx->best_fp_mvp_dist[ms_params->list_idx][ms_params->ref_idx];
-            int           best_mvp_idx = ctx->best_fp_mvp_idx[ms_params->list_idx][ms_params->ref_idx];
+            unsigned int  best_mvperr  = ctx->best_fp_mvp_dist[ME_REF_IDX(ms_params->list_idx, ms_params->ref_idx)];
+            int           best_mvp_idx = ctx->best_fp_mvp_idx[ME_REF_IDX(ms_params->list_idx, ms_params->ref_idx)];
             const int     mvp_err      = best_mvperr + 1;
             const int     me_err       = besterr + 1;
             const int32_t deviation    = ((me_err - mvp_err) * 100) / me_err;
             if (deviation >= ctx->md_subpel_me_ctrls.mvp_th) {
                 round = 1;
-            } else if (ABS(bestmv->x - ctx->mvp_array[ms_params->list_idx][ms_params->ref_idx][best_mvp_idx].x) >
+            } else if (ABS(bestmv->x - ctx->mvp_array[ME_REF_IDX(ms_params->list_idx, ms_params->ref_idx)][best_mvp_idx].x) >
                            ctx->md_subpel_me_ctrls.hp_mv_th ||
-                       ABS(bestmv->y - ctx->mvp_array[ms_params->list_idx][ms_params->ref_idx][best_mvp_idx].y) >
+                       ABS(bestmv->y - ctx->mvp_array[ME_REF_IDX(ms_params->list_idx, ms_params->ref_idx)][best_mvp_idx].y) >
                            ctx->md_subpel_me_ctrls.hp_mv_th) {
                 round = MIN(round, 2);
             }
