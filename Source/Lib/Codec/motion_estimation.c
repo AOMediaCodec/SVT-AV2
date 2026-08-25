@@ -2344,6 +2344,9 @@ static void construct_me_candidate_array(PictureParentControlSet* pcs, MeContext
         if (use_me_pu) {
             me_candidate_array =
                 &pcs->pa_me_data->me_results[sb_index]->me_candidate_array[pu_index * pcs->pa_me_data->max_cand];
+            for (int i = 0; i < INTER_REFS_PER_FRAME; i++) {
+                me_candidate_array[i].valid = 0;
+            }
         }
         uint8_t        blk_do_ref[MAX_NUM_OF_REF_PIC_LIST][MAX_REF_IDX];
         uint32_t       current_to_best_dist_distance;
@@ -2389,6 +2392,7 @@ static void construct_me_candidate_array(PictureParentControlSet* pcs, MeContext
                     }
                 }
                 if (use_me_pu) {
+                    me_candidate_array[me_cand_offset].valid = 1;
                     me_candidate_array[me_cand_offset].direction  = list_index;
                     me_candidate_array[me_cand_offset].ref_idx_l0 = ref_pic_index;
                     me_candidate_array[me_cand_offset].ref_idx_l1 = ref_pic_index;
@@ -2402,11 +2406,6 @@ static void construct_me_candidate_array(PictureParentControlSet* pcs, MeContext
                 }
                 me_cand_offset++;
             }
-        }
-
-        // store total me candidate count
-        if (use_me_pu) {
-            pcs->pa_me_data->me_results[sb_index]->total_me_candidate_index[pu_index] = me_cand_offset;
         }
     }
 }

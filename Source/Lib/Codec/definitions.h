@@ -108,12 +108,6 @@ typedef struct MrpCtrls {
     bool only_l_bwd;
     // Limit PME to ref index 0 only
     bool pme_ref0_only;
-    // Use only best references decided by me in md
-    //0:speed feature off
-    //1:use with high me distortion constraint  fast
-    //2:use with TPL constraint                 faster
-    //3:use with no constraint                  fastest
-    uint8_t use_best_references;
     // When LD rtc is used, reduce the number of ref buffers based on the number of references used
     // and the known rps structure. Signal is set automatically based on refs used.
     // 0: off, use at least DPB ref buffers.
