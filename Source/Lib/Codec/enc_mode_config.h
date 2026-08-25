@@ -10,7 +10,7 @@
 uint16_t svt_aom_get_max_can_count(EncMode enc_mode);
 void     svt_aom_md_pme_search_controls(ModeDecisionContext* ctx, uint8_t md_pme_level);
 
-void    svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level);
+void    svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level, EncMode enc_mode);
 void    svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level);
 uint8_t svt_aom_get_wm_level_default(EncMode enc_mode, uint8_t is_not_last_layer);
 void    svt_aom_set_cwp_controls(ModeDecisionContext* ctx, uint8_t cwp_level);
