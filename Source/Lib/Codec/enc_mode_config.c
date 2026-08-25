@@ -841,7 +841,7 @@ void svt_aom_sig_deriv_me(SequenceControlSet* scs, PictureParentControlSet* pcs,
         if (enc_mode <= ENC_MR) {
             me_ref_prune_level = 0;
         } else if (enc_mode <= ENC_M1) {
-            me_ref_prune_level = is_base ? 1 : 4;
+            me_ref_prune_level = is_base ? 0 : 4;
         } else if (enc_mode <= ENC_M5) {
             me_ref_prune_level = is_base ? 1 : 5;
         } else if ((!rtc_tune && enc_mode <= ENC_M8) || (!scs->use_flat_ipp && rtc_tune && enc_mode <= ENC_M7) ||
@@ -905,8 +905,6 @@ void svt_aom_sig_deriv_me(SequenceControlSet* scs, PictureParentControlSet* pcs,
     } else {
         me_ctx->sc_class_me_boost = 0;
     }
-    // Set signal at picture level b/c may check signal in MD
-    me_ctx->use_best_unipred_cand_only = pcs->use_best_me_unipred_cand_only;
     if (rtc_tune && sc_class1) {
         me_ctx->me_early_exit_th = BLOCK_SIZE_64 * BLOCK_SIZE_64;
     } else {
@@ -1671,11 +1669,6 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
     }
 
     pcs->max_can_count = svt_aom_get_max_can_count(enc_mode);
-    if (enc_mode <= ENC_M1) {
-        pcs->use_best_me_unipred_cand_only = 0;
-    } else {
-        pcs->use_best_me_unipred_cand_only = 1;
-    }
 }
 
 void svt_aom_sig_deriv_multi_processes_rtc(SequenceControlSet* scs, PictureParentControlSet* pcs) {
@@ -1832,11 +1825,6 @@ void svt_aom_sig_deriv_multi_processes_rtc(SequenceControlSet* scs, PictureParen
     }
 
     pcs->max_can_count = svt_aom_get_max_can_count(enc_mode);
-    if (enc_mode <= ENC_M1) {
-        pcs->use_best_me_unipred_cand_only = 0;
-    } else {
-        pcs->use_best_me_unipred_cand_only = 1;
-    }
 }
 
 void svt_aom_sig_deriv_multi_processes_allintra(SequenceControlSet* scs, PictureParentControlSet* pcs) {
