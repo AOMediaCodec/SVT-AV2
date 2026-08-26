@@ -440,6 +440,10 @@ typedef struct MeContext {
 
     uint8_t num_of_list_to_search;
     uint8_t num_of_ref_pic_to_search[2];
+    // Total number of reference frames (flattened across both lists) to consider when looping
+    // over references with a single loop; combined with ME_REF_IDX()/num_of_ref_pic_to_search[]
+    // to derive/validate the (list, ref) pair for a given flat ref index.
+    uint8_t num_of_ref_to_search;
     uint8_t temporal_layer_index;
     // Flag will be true if the current frame is used as a reference picture by other frames.
     bool                      is_ref;
