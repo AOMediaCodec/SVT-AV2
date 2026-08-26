@@ -46,8 +46,7 @@
 #define LAY3_OFF 6
 #define LAY4_OFF 7
 
-void             svt_aom_get_max_allocated_me_refs(uint8_t ref_count_used_list0, uint8_t ref_count_used_list1,
-                                                   uint8_t* max_cand_to_alloc);
+void             svt_aom_get_max_allocated_me_refs(uint8_t ref_count_used, uint8_t* max_cand_to_alloc);
 void             svt_aom_init_resize_picture(SequenceControlSet* scs, PictureParentControlSet* pcs);
 MvReferenceFrame svt_get_ref_frame_type(uint8_t list, uint8_t ref_idx);
 
@@ -1552,7 +1551,7 @@ static void set_ref_list_counts(PictureParentControlSet* pcs) {
 
     pcs->ref_list0_count = (uint8_t)MIN(unique_count, 4);
     pcs->ref_list0_count = MIN(pcs->ref_list0_count,
-                               is_base ? mrp_ctrls->base_ref_list0_count : mrp_ctrls->non_base_ref_list0_count);
+                               is_base ? mrp_ctrls->base_ref_count : mrp_ctrls->non_base_ref_count);
     assert(pcs->ref_list0_count);
 
     if (svt_aom_is_incomp_mg_frame(pcs) || pcs->is_overlay) {
@@ -1562,7 +1561,7 @@ static void set_ref_list_counts(PictureParentControlSet* pcs) {
 
     pcs->ref_list1_count = (uint8_t)MIN(MAX(unique_count - 4, 0), 3);
     pcs->ref_list1_count = MIN(pcs->ref_list1_count,
-                               is_base ? mrp_ctrls->base_ref_list1_count : mrp_ctrls->non_base_ref_list1_count);
+                               is_base ? MAX(0, mrp_ctrls->base_ref_count - 4) : MAX(0, mrp_ctrls->non_base_ref_count - 4));
 }
 
 #if UPDATE_DPB
@@ -1691,13 +1690,8 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
 
         assert(!pcs->is_overlay && "overlays not supported in LD");
 
-        const MrpCtrls* const mrp_ctrls = &pcs->scs->mrp_ctrls;
-        const bool            is_base   = temporal_layer == 0;
-        uint8_t ref_list1_count = is_base ? mrp_ctrls->base_ref_list1_count : mrp_ctrls->non_base_ref_list1_count;
-
         const uint8_t lay1_pic_idx = (hierarchical_levels == 0) ? 0 : ((1 << (hierarchical_levels - 1)) - 1);
-        // When list1 is not used, the pics after the layer 1 pic should use the layer 1 pic as ref instead of previous base
-        ref_dpb_index[0] = (pic_idx > lay1_pic_idx) && !is_base && ref_list1_count == 0 ? lay1_2_idx : base2_idx; // LAST
+        ref_dpb_index[0] = base2_idx; // LAST
         ref_dpb_index[2] = lay1_1_idx; // LAST2
         ref_dpb_index[4] = long_base_idx; // LAST3
         ref_dpb_index[6] = base0_idx; // GOLD
@@ -3978,12 +3972,9 @@ static void send_picture_out(SequenceControlSet* scs, PictureParentControlSet* p
         me_update_param(pcs->pa_me_data, scs);
     }
 
-    uint8_t ref_count_used_list0 = MAX(mrp_ctrl->base_ref_list0_count, mrp_ctrl->non_base_ref_list0_count);
-
-    uint8_t ref_count_used_list1 = MAX(mrp_ctrl->base_ref_list1_count, mrp_ctrl->non_base_ref_list1_count);
-
+    uint8_t ref_count_used = MAX(mrp_ctrl->base_ref_count, mrp_ctrl->non_base_ref_count);
     uint8_t max_cand_to_alloc;
-    svt_aom_get_max_allocated_me_refs(ref_count_used_list0, ref_count_used_list1, &max_cand_to_alloc);
+    svt_aom_get_max_allocated_me_refs(ref_count_used, &max_cand_to_alloc);
 
     pcs->pa_me_data->max_cand = max_cand_to_alloc;
 
@@ -4154,11 +4145,11 @@ void svt_aom_is_screen_content_antialiasing_aware(PictureParentControlSet* pcs);
 void update_count_try(SequenceControlSet* scs, PictureParentControlSet* pcs) {
     MrpCtrls* mrp_ctrl = &scs->mrp_ctrls;
     if (pcs->temporal_layer_index == 0) {
-        pcs->ref_list0_count_try = MIN(pcs->ref_list0_count, mrp_ctrl->base_ref_list0_count);
-        pcs->ref_list1_count_try = MIN(pcs->ref_list1_count, mrp_ctrl->base_ref_list1_count);
+        pcs->ref_list0_count_try = MIN(pcs->ref_list0_count, mrp_ctrl->base_ref_count);
+        pcs->ref_list1_count_try = MIN(pcs->ref_list1_count, MAX(0, mrp_ctrl->base_ref_count - 4));
     } else {
-        pcs->ref_list0_count_try = MIN(pcs->ref_list0_count, mrp_ctrl->non_base_ref_list0_count);
-        pcs->ref_list1_count_try = MIN(pcs->ref_list1_count, mrp_ctrl->non_base_ref_list1_count);
+        pcs->ref_list0_count_try = MIN(pcs->ref_list0_count, mrp_ctrl->non_base_ref_count);
+        pcs->ref_list1_count_try = MIN(pcs->ref_list1_count, MAX(0, mrp_ctrl->non_base_ref_count - 4));
     }
 }
 

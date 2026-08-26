@@ -91,10 +91,8 @@ typedef struct MrpCtrls {
      */
     uint8_t referencing_scheme;
 
-    uint8_t base_ref_list0_count;
-    uint8_t base_ref_list1_count;
-    uint8_t non_base_ref_list0_count;
-    uint8_t non_base_ref_list1_count;
+    uint8_t base_ref_count;
+    uint8_t non_base_ref_count;
     // Use extra reference frames in the rps list for 5L.
     uint8_t more_5L_refs;
 

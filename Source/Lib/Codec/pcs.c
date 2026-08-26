@@ -66,12 +66,9 @@ SvtErrorType segmentation_map_ctor(SegmentationNeighborMap* seg_neighbor_map, ui
 /*
   controls how many references are needed for ME results allocation
 */
-void svt_aom_get_max_allocated_me_refs(uint8_t ref_count_used_list0, uint8_t ref_count_used_list1,
+void svt_aom_get_max_allocated_me_refs(uint8_t ref_count_used,
                                        uint8_t* max_cand_to_alloc) {
-    UNUSED(ref_count_used_list0);
-    UNUSED(ref_count_used_list1);
-    // TODO: Make this adaptive to the number of refs actually used
-    *max_cand_to_alloc = INTER_REFS_PER_FRAME;
+    *max_cand_to_alloc = MIN(ref_count_used, INTER_REFS_PER_FRAME);
 }
 
 void recon_coef_dctor(Ptr p) {
@@ -1490,10 +1487,8 @@ static SvtErrorType me_ctor(MotionEstimationData* object_ptr, Ptr object_init_da
     object_ptr->init_b64_total_count  = sb_total_count;
 
     if (!init_data_ptr->allintra) {
-        // TODO: Force allocation to be for 7 refs; to change when remove lists
         uint8_t max_cand_to_alloc;
-        svt_aom_get_max_allocated_me_refs(
-            init_data_ptr->ref_count_used_list0, init_data_ptr->ref_count_used_list1, &max_cand_to_alloc);
+        svt_aom_get_max_allocated_me_refs(init_data_ptr->ref_count_used, &max_cand_to_alloc);
         ResolutionRange resolution;
         svt_aom_derive_input_resolution(&resolution, init_data_ptr->picture_width * init_data_ptr->picture_height);
         uint8_t number_of_pus = svt_aom_get_enable_me_16x16(init_data_ptr->enc_mode)
