@@ -279,8 +279,6 @@ typedef struct SequenceControlSet {
     bool stats_based_sb_lambda_modulation;
     // Desired dimensions for an externally triggered resize
     ResizePendingParams resize_pending_params;
-    // Specifies whether to use List1 for BASE frame(s) or not
-    bool list0_only_base;
     // Control per tool whether we use the qp in calculating the scaling factors for the exponential QP-based function
     // 0: Automatically assign 1 to ret_q_weight and to ret_q_weight_denom.
     // 1: Use the qp to calculate ret_q_weight and to ret_q_weight_denom.

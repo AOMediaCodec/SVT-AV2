@@ -136,7 +136,6 @@ typedef struct PictureDecisionContext {
     int16_t  mv_in_out_count;
     bool     enable_startup_mg;
     uint32_t filt_to_unfilt_diff;
-    bool     list0_only;
     bool     is_startup_gop;
     int32_t  sframe_hier_lvls;
     uint64_t sframe_last_arf;

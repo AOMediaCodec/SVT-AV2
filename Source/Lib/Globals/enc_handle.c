@@ -3127,7 +3127,7 @@ static void set_mrp_ctrl(SequenceControlSet* scs, uint8_t mrp_level) {
         mrp_ctrl->base_ref_count           = 7;
         mrp_ctrl->non_base_ref_count       = 7;
         mrp_ctrl->more_5L_refs             = 0;
-        mrp_ctrl->safe_limit_nref          = 2;
+        mrp_ctrl->safe_limit_nref          = 1;
         mrp_ctrl->safe_limit_zz_th         = 60000;
         mrp_ctrl->only_l_bwd               = 1;
         mrp_ctrl->pme_ref0_only            = 1;
@@ -3137,7 +3137,7 @@ static void set_mrp_ctrl(SequenceControlSet* scs, uint8_t mrp_level) {
         mrp_ctrl->base_ref_count           = 5;
         mrp_ctrl->non_base_ref_count       = 5;
         mrp_ctrl->more_5L_refs             = 0;
-        mrp_ctrl->safe_limit_nref          = 2;
+        mrp_ctrl->safe_limit_nref          = 1;
         mrp_ctrl->safe_limit_zz_th         = 60000;
         mrp_ctrl->only_l_bwd               = 1;
         mrp_ctrl->pme_ref0_only            = 1;
@@ -3147,7 +3147,7 @@ static void set_mrp_ctrl(SequenceControlSet* scs, uint8_t mrp_level) {
         mrp_ctrl->base_ref_count           = 5;
         mrp_ctrl->non_base_ref_count       = 4;
         mrp_ctrl->more_5L_refs             = 0;
-        mrp_ctrl->safe_limit_nref          = 2;
+        mrp_ctrl->safe_limit_nref          = 1;
         mrp_ctrl->safe_limit_zz_th         = 60000;
         mrp_ctrl->only_l_bwd               = 1;
         mrp_ctrl->pme_ref0_only            = 1;
@@ -3157,7 +3157,7 @@ static void set_mrp_ctrl(SequenceControlSet* scs, uint8_t mrp_level) {
         mrp_ctrl->base_ref_count           = 4;
         mrp_ctrl->non_base_ref_count       = 4;
         mrp_ctrl->more_5L_refs             = 0;
-        mrp_ctrl->safe_limit_nref          = 2;
+        mrp_ctrl->safe_limit_nref          = 1;
         mrp_ctrl->safe_limit_zz_th         = 60000;
         mrp_ctrl->only_l_bwd               = 1;
         mrp_ctrl->pme_ref0_only            = 1;
@@ -3167,7 +3167,7 @@ static void set_mrp_ctrl(SequenceControlSet* scs, uint8_t mrp_level) {
         mrp_ctrl->base_ref_count           = 5;
         mrp_ctrl->non_base_ref_count       = 2;
         mrp_ctrl->more_5L_refs             = 0;
-        mrp_ctrl->safe_limit_nref          = 2;
+        mrp_ctrl->safe_limit_nref          = 1;
         mrp_ctrl->safe_limit_zz_th         = 60000;
         mrp_ctrl->only_l_bwd               = 1;
         mrp_ctrl->pme_ref0_only            = 1;
@@ -3177,7 +3177,7 @@ static void set_mrp_ctrl(SequenceControlSet* scs, uint8_t mrp_level) {
         mrp_ctrl->base_ref_count           = 4;
         mrp_ctrl->non_base_ref_count       = 2;
         mrp_ctrl->more_5L_refs             = 0;
-        mrp_ctrl->safe_limit_nref          = 2;
+        mrp_ctrl->safe_limit_nref          = 1;
         mrp_ctrl->safe_limit_zz_th         = 60000;
         mrp_ctrl->only_l_bwd               = 1;
         mrp_ctrl->pme_ref0_only            = 1;
@@ -3681,8 +3681,6 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
     }
 #endif
     svt_aom_set_mfmv_config(scs);
-
-    scs->list0_only_base = scs->static_config.enc_mode > ENC_M2;
 
     if (scs->static_config.rate_control_mode == SVT_AV2_RC_MODE_VBR ||
         scs->static_config.rate_control_mode == SVT_AV2_RC_MODE_CBR || scs->input_resolution >= INPUT_SIZE_4K_RANGE ||

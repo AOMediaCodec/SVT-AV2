@@ -97,7 +97,7 @@ typedef struct MrpCtrls {
     uint8_t more_5L_refs;
 
     // Limit references to (1,1) if it's safe to do so based on brightness and ME ZZ sad
-    // 0:off  1:brigthness + ME ZZ sad   2:brightness only. action taken at pic level in PD
+    // 0:off  1:brigthness + ME ZZ sad
     uint8_t safe_limit_nref;
     // used for mode 1 of safe_limit_nref. zz sad of closest references is smaller than this th
     // 0: feature off      non-zero-value: feature on
