@@ -197,9 +197,7 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
 
 #if defined ARCH_X86_64
     SET_AVX2(svt_aom_sse, svt_aom_sse_c, svt_aom_sse_avx2);
-#if CONFIG_ENABLE_HIGH_BIT_DEPTH
     SET_AVX2(svt_aom_highbd_sse, svt_aom_highbd_sse_c, svt_aom_highbd_sse_avx2);
-#endif
     SET_ONLY_C(svt_av2_get_crc32c_value, svt_av2_get_crc32c_value_c);
     SET_AVX2(svt_av2_wedge_compute_delta_squares, svt_av2_wedge_compute_delta_squares_c, svt_av2_wedge_compute_delta_squares_avx2);
     SET_SSE2_AVX2(svt_av2_wedge_sign_from_residuals, svt_av2_wedge_sign_from_residuals_c, svt_av2_wedge_sign_from_residuals_sse2, svt_av2_wedge_sign_from_residuals_avx2);
@@ -222,9 +220,7 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
     SET_AVX2(svt_av2_highbd_quantize_b_qm, svt_aom_highbd_quantize_b_c, svt_av2_highbd_quantize_b_qm_avx2);
 #endif
-#if CONFIG_ENABLE_HIGH_BIT_DEPTH
     SET_SSE41_AVX2(av2_highbd_quantize_fp, av2_highbd_quantize_fp_c, av2_highbd_quantize_fp_sse4_1, av2_highbd_quantize_fp_avx2);
-#endif
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
     SET_AVX2(svt_av2_highbd_quantize_fp_qm, svt_av2_highbd_quantize_fp_qm_c, svt_av2_highbd_quantize_fp_qm_avx2);
     SET_SSE2(svt_aom_highbd_mse16x16, svt_aom_highbd_mse16x16_c, svt_aom_highbd_mse16x16_sse2);
@@ -465,9 +461,7 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_SSE2_AVX2(svt_compute_interm_var_four8x8, svt_compute_interm_var_four8x8_c, svt_compute_interm_var_four8x8_helper_sse2, svt_compute_interm_var_four8x8_avx2_intrin);
     SET_AVX2(sad_16b_kernel, svt_aom_sad_16b_kernel_c, svt_aom_sad_16bit_kernel_avx2);
     SET_SSE41_AVX2(svt_av2_compute_cross_correlation, svt_av2_compute_cross_correlation_c, svt_av2_compute_cross_correlation_sse4_1, svt_av2_compute_cross_correlation_avx2);
-#if CONFIG_ENABLE_HIGH_BIT_DEPTH
     SET_SSE41_AVX2(variance_highbd, svt_aom_variance_highbd_c, svt_aom_variance_highbd_sse4_1, svt_aom_variance_highbd_avx2);
-#endif
     SET_SSE41_AVX2(svt_unpack_and_2bcompress, svt_unpack_and_2bcompress_c, svt_unpack_and_2bcompress_sse4_1, svt_unpack_and_2bcompress_avx2);
     SET_AVX2(svt_estimate_noise_fp16, svt_estimate_noise_fp16_c, svt_estimate_noise_fp16_avx2);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
@@ -496,9 +490,7 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_AVX2(svt_ssim_4x4_hbd, svt_ssim_4x4_hbd_c, svt_ssim_4x4_hbd_avx2);
 #elif defined ARCH_AARCH64
     SET_NEON_NEON_DOTPROD(svt_aom_sse, svt_aom_sse_c, svt_aom_sse_neon, svt_aom_sse_neon_dotprod);
-#if CONFIG_ENABLE_HIGH_BIT_DEPTH
     SET_NEON_SVE(svt_aom_highbd_sse, svt_aom_highbd_sse_c, svt_aom_highbd_sse_neon, svt_aom_highbd_sse_sve);
-#endif
     SET_ONLY_C(svt_av2_get_crc32c_value, svt_av2_get_crc32c_value_c);
     SET_NEON(svt_av2_wedge_compute_delta_squares, svt_av2_wedge_compute_delta_squares_c, svt_av2_wedge_compute_delta_squares_neon);
     SET_NEON_SVE(svt_av2_wedge_sign_from_residuals, svt_av2_wedge_sign_from_residuals_c, svt_av2_wedge_sign_from_residuals_neon, svt_av2_wedge_sign_from_residuals_sve);
@@ -528,9 +520,7 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(svt_av2_quantize_fp, svt_av2_quantize_fp_c);
     SET_ONLY_C(svt_av2_quantize_fp_32x32, svt_av2_quantize_fp_32x32_c);
     SET_ONLY_C(svt_av2_quantize_fp_64x64, svt_av2_quantize_fp_64x64_c);
-#if CONFIG_ENABLE_HIGH_BIT_DEPTH
     SET_ONLY_C(av2_highbd_quantize_fp, av2_highbd_quantize_fp_c);
-#endif
     SET_ONLY_C(svt_av2_quantize_fp_qm, svt_av2_quantize_fp_qm_c);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
     SET_ONLY_C(svt_av2_highbd_quantize_fp_qm, svt_av2_highbd_quantize_fp_qm_c);
@@ -767,9 +757,7 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_NEON_NEON_DOTPROD(svt_compute_interm_var_four8x8, svt_compute_interm_var_four8x8_c, svt_compute_interm_var_four8x8_neon, svt_compute_interm_var_four8x8_neon_dotprod);
     SET_NEON(sad_16b_kernel, svt_aom_sad_16b_kernel_c, svt_aom_sad_16b_kernel_neon);
     SET_NEON_NEON_DOTPROD_SVE(svt_av2_compute_cross_correlation, svt_av2_compute_cross_correlation_c, svt_av2_compute_cross_correlation_neon, svt_av2_compute_cross_correlation_neon_dotprod, svt_av2_compute_cross_correlation_sve);
-#if CONFIG_ENABLE_HIGH_BIT_DEPTH
     SET_ONLY_C(variance_highbd, svt_aom_variance_highbd_c);
-#endif
     SET_NEON(svt_unpack_and_2bcompress, svt_unpack_and_2bcompress_c, svt_unpack_and_2bcompress_neon);
     SET_NEON(svt_estimate_noise_fp16, svt_estimate_noise_fp16_c, svt_estimate_noise_fp16_neon);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
@@ -798,9 +786,7 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(svt_ssim_4x4_hbd, svt_ssim_4x4_hbd_c);
 #else
     SET_ONLY_C(svt_aom_sse, svt_aom_sse_c);
-#if CONFIG_ENABLE_HIGH_BIT_DEPTH
     SET_ONLY_C(svt_aom_highbd_sse, svt_aom_highbd_sse_c);
-#endif
     SET_ONLY_C(svt_av2_get_crc32c_value, svt_av2_get_crc32c_value_c);
     SET_ONLY_C(svt_av2_wedge_compute_delta_squares, svt_av2_wedge_compute_delta_squares_c);
     SET_ONLY_C(svt_av2_wedge_sign_from_residuals, svt_av2_wedge_sign_from_residuals_c);
@@ -828,9 +814,7 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(svt_av2_quantize_fp, svt_av2_quantize_fp_c);
     SET_ONLY_C(svt_av2_quantize_fp_32x32, svt_av2_quantize_fp_32x32_c);
     SET_ONLY_C(svt_av2_quantize_fp_64x64, svt_av2_quantize_fp_64x64_c);
-#if CONFIG_ENABLE_HIGH_BIT_DEPTH
     SET_ONLY_C(av2_highbd_quantize_fp, av2_highbd_quantize_fp_c);
-#endif
     SET_ONLY_C(svt_av2_quantize_fp_qm, svt_av2_quantize_fp_qm_c);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
     SET_ONLY_C(svt_av2_highbd_quantize_fp_qm, svt_av2_highbd_quantize_fp_qm_c);
@@ -1065,9 +1049,7 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(svt_compute_interm_var_four8x8, svt_compute_interm_var_four8x8_c);
     SET_ONLY_C(sad_16b_kernel, svt_aom_sad_16b_kernel_c);
     SET_ONLY_C(svt_av2_compute_cross_correlation, svt_av2_compute_cross_correlation_c);
-#if CONFIG_ENABLE_HIGH_BIT_DEPTH
     SET_ONLY_C(variance_highbd, svt_aom_variance_highbd_c);
-#endif
     SET_ONLY_C(svt_unpack_and_2bcompress, svt_unpack_and_2bcompress_c);
     SET_ONLY_C(svt_estimate_noise_fp16, svt_estimate_noise_fp16_c);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
