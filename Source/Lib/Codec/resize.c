@@ -1370,7 +1370,8 @@ void scale_source_references(SequenceControlSet* scs, PictureParentControlSet* p
         }
         // Ref Picture Loop
         {
-            ref_object = (PaReferenceObject*)pcs->ref_pa_pic_ptr_array[ME_REF_IDX(list_index, ref_pic_index)]->object_ptr;
+            ref_object =
+                (PaReferenceObject*)pcs->ref_pa_pic_ptr_array[ME_REF_IDX(list_index, ref_pic_index)]->object_ptr;
 
             uint64_t ref_picture_number = pcs->ref_pic_poc_array[ME_REF_IDX(list_index, ref_pic_index)];
 

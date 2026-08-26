@@ -3170,7 +3170,8 @@ static void av2_inject_pme_candidates(PictureControlSet* pcs, ModeDecisionContex
                 continue;
             }
 
-            if (ctx->valid_pme_mv[ME_REF_IDX(list_idx_0, ref_idx_0)] && ctx->valid_pme_mv[ME_REF_IDX(list_idx_1, ref_idx_1)]) {
+            if (ctx->valid_pme_mv[ME_REF_IDX(list_idx_0, ref_idx_0)] &&
+                ctx->valid_pme_mv[ME_REF_IDX(list_idx_1, ref_idx_1)]) {
                 Mv            to_inj_mv0         = ctx->best_pme_mv[ME_REF_IDX(list_idx_0, ref_idx_0)];
                 Mv            to_inj_mv1         = ctx->best_pme_mv[ME_REF_IDX(list_idx_1, ref_idx_1)];
                 const uint8_t to_inject_ref_type = av1_ref_frame_type((const MvReferenceFrame[]){

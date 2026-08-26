@@ -114,7 +114,7 @@ static void reset_entropy_coding_picture(EntropyCodingContext* ctx, PictureContr
             // Therefore, add 1 to the primary ref frame (e.g. LAST --> SV1_LAST_FRAME)
             uint8_t          list_idx = get_list_idx(cm->features.primary_ref_frame + 1);
             uint8_t          ref_idx  = get_ref_frame_idx(cm->features.primary_ref_frame + 1);
-            ReferenceObject* ref      = (ReferenceObject*)pcs->ref_pic_ptr_array[ME_REF_IDX(list_idx, ref_idx)]->object_ptr;
+            ReferenceObject* ref = (ReferenceObject*)pcs->ref_pic_ptr_array[ME_REF_IDX(list_idx, ref_idx)]->object_ptr;
             svt_memcpy(ec->fc, &ref->frame_context, sizeof(FRAME_CONTEXT));
             cm->fc = ec->fc;
 

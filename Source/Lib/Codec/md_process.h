@@ -752,12 +752,12 @@ typedef struct ModeDecisionContext {
     uint32_t  mrl_temp_luma_stride;
     bool      mrl_recon_staged;
     bool      blk_skip_decision;
-    Mv        sb_me_mv[ME_NUM_REFS];
-    Mv        fp_me_mv[ME_NUM_REFS];
-    Mv        sub_me_mv[ME_NUM_REFS];
-    uint32_t  post_subpel_me_mv_cost[ME_NUM_REFS];
-    Mv        best_pme_mv[ME_NUM_REFS];
-    int8_t    valid_pme_mv[ME_NUM_REFS];
+    Mv                 sb_me_mv[ME_NUM_REFS];
+    Mv                 fp_me_mv[ME_NUM_REFS];
+    Mv                 sub_me_mv[ME_NUM_REFS];
+    uint32_t           post_subpel_me_mv_cost[ME_NUM_REFS];
+    Mv                 best_pme_mv[ME_NUM_REFS];
+    int8_t             valid_pme_mv[ME_NUM_REFS];
     int16_t            mode_context[MODE_CTX_REF_FRAMES];
     PictureBufferDesc* input_sample16bit_buffer;
     // set to 1 once the packing of 10bit source is done for each SB

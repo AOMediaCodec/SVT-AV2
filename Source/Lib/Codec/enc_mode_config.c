@@ -2561,7 +2561,8 @@ static void set_depth_removal_level_controls(PictureControlSet* pcs, ModeDecisio
                 const bool is_ref_l1_avail = svt_aom_is_ref_same_size(pcs, REF_LIST_1, 0);
 
                 if (pcs->slice_type != I_SLICE && is_ref_l0_avail) {
-                    ReferenceObject* ref_obj_l0 = (ReferenceObject*)pcs->ref_pic_ptr_array[ME_REF_IDX(REF_LIST_0, 0)]->object_ptr;
+                    ReferenceObject* ref_obj_l0 =
+                        (ReferenceObject*)pcs->ref_pic_ptr_array[ME_REF_IDX(REF_LIST_0, 0)]->object_ptr;
 
                     uint8_t sb_min_sq_size = (uint8_t)~0;
 
@@ -5632,7 +5633,8 @@ static void mfmv_controls(PictureControlSet* pcs, uint8_t mfmv_level) {
             cm->features.allow_ref_frame_mvs = 1;
         }
         if (pcs->slice_type == B_SLICE && ppcs->ref_list1_count_try) {
-            ReferenceObject* ref_obj_l1 = (ReferenceObject*)pcs->ref_pic_ptr_array[ME_REF_IDX(REF_LIST_1, 0)]->object_ptr;
+            ReferenceObject* ref_obj_l1 =
+                (ReferenceObject*)pcs->ref_pic_ptr_array[ME_REF_IDX(REF_LIST_1, 0)]->object_ptr;
             if (ref_obj_l1->is_mfmv_used) {
                 cm->features.allow_ref_frame_mvs = 1;
             }
