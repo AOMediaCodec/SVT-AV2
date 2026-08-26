@@ -213,6 +213,8 @@ void* svt_aom_motion_estimation_kernel(void* input_ptr) {
 
                                 me_context_ptr->me_ctx->num_of_ref_pic_to_search[0] = pcs->ref_list0_count_try;
                                 me_context_ptr->me_ctx->num_of_ref_pic_to_search[1] = pcs->ref_list1_count_try;
+                                me_context_ptr->me_ctx->num_of_ref_to_search = pcs->av2_cm->ref_frames_info
+                                                                                  .num_total_refs;
                                 me_context_ptr->me_ctx->temporal_layer_index        = pcs->temporal_layer_index;
                                 me_context_ptr->me_ctx->is_ref                      = pcs->is_ref;
 
