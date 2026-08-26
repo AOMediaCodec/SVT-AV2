@@ -1981,12 +1981,11 @@ static void perform_md_reference_pruning(PictureControlSet* pcs, ModeDecisionCon
         24;
     if (ctx->ref_pruning_ctrls.check_closest_multiplier && early_inter_distortion_array[0] < th &&
         early_inter_distortion_array[REF_LIST_MAX_DEPTH] < th) {
-        for (unsigned li = 0; li < MAX_NUM_OF_REF_PIC_LIST; li++) {
-            for (unsigned ri = 0; ri < REF_LIST_MAX_DEPTH; ri++) {
-                for (unsigned gi = 0; gi < TOT_INTER_GROUP; gi++) {
-                    if (ri == 0 || ctx->ref_pruning_ctrls.max_dev_to_best[gi] == (uint32_t)~0) {
-                        ctx->ref_filtering_res[gi][ME_REF_IDX(li, ri)].do_ref = 1;
-                    }
+        for (int ref = 0; ref < pcs->ppcs->av2_cm->ref_frames_info.num_total_refs; ref++) {
+            unsigned ri = ref % MAX_REF_IDX;
+            for (unsigned gi = 0; gi < TOT_INTER_GROUP; gi++) {
+                if (ri == 0 || ctx->ref_pruning_ctrls.max_dev_to_best[gi] == (uint32_t)~0) {
+                    ctx->ref_filtering_res[gi][ref].do_ref = 1;
                 }
             }
         }
@@ -1998,19 +1997,17 @@ static void perform_md_reference_pruning(PictureControlSet* pcs, ModeDecisionCon
             dev_to_the_best[i] = (((int64_t)MAX(early_inter_distortion_array[i], 1) - MAX(min_dist, 1)) * 100) /
                 MAX(min_dist, 1);
         }
-        for (unsigned li = 0; li < MAX_NUM_OF_REF_PIC_LIST; li++) {
-            for (unsigned ri = 0; ri < REF_LIST_MAX_DEPTH; ri++) {
-                for (unsigned gi = 0; gi < TOT_INTER_GROUP; gi++) {
-                    uint32_t offset     = offset_tab[ME_REF_IDX(li, ri)];
-                    uint32_t pruning_th = (offset == (uint32_t)~0 || ctx->ref_pruning_ctrls.max_dev_to_best[gi] == 0)
-                        ? 0
-                        : (ctx->ref_pruning_ctrls.max_dev_to_best[gi] == (uint32_t)~0)
-                        ? (uint32_t)~0
-                        : MAX(0, ((int64_t)ctx->ref_pruning_ctrls.max_dev_to_best[gi] - (int64_t)offset));
+        for (int ref = 0; ref < pcs->ppcs->av2_cm->ref_frames_info.num_total_refs; ref++) {
+            for (unsigned gi = 0; gi < TOT_INTER_GROUP; gi++) {
+                uint32_t offset     = offset_tab[ref];
+                uint32_t pruning_th = (offset == (uint32_t)~0 || ctx->ref_pruning_ctrls.max_dev_to_best[gi] == 0)
+                    ? 0
+                    : (ctx->ref_pruning_ctrls.max_dev_to_best[gi] == (uint32_t)~0)
+                    ? (uint32_t)~0
+                    : MAX(0, ((int64_t)ctx->ref_pruning_ctrls.max_dev_to_best[gi] - (int64_t)offset));
 
-                    if (dev_to_the_best[li * REF_LIST_MAX_DEPTH + ri] < pruning_th) {
-                        ctx->ref_filtering_res[gi][ME_REF_IDX(li, ri)].do_ref = 1;
-                    }
+                if (dev_to_the_best[ref] < pruning_th) {
+                    ctx->ref_filtering_res[gi][ref].do_ref = 1;
                 }
             }
         }
@@ -2296,11 +2293,9 @@ static void pme_search(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
             ctx->pme_res[ME_REF_IDX(list_idx, ref_idx)].dist       = post_subpel_pme_mv_cost;
         }
     }
-    for (uint8_t list_idx = 0; list_idx < MAX_NUM_OF_REF_PIC_LIST; list_idx++) {
-        for (uint8_t ref_idx = 0; ref_idx < REF_LIST_MAX_DEPTH; ref_idx++) {
-            if (ctx->pme_res[ME_REF_IDX(list_idx, ref_idx)].dist < ctx->md_pme_dist) {
-                ctx->md_pme_dist = ctx->pme_res[ME_REF_IDX(list_idx, ref_idx)].dist;
-            }
+    for (int ref = 0; ref < pcs->ppcs->av2_cm->ref_frames_info.num_total_refs; ref++) {
+        if (ctx->pme_res[ref].dist < ctx->md_pme_dist) {
+            ctx->md_pme_dist = ctx->pme_res[ref].dist;
         }
     }
 }
@@ -3671,10 +3666,8 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
         read_refine_me_mvs(pcs, ctx);
 
         ctx->md_pme_dist = (uint32_t)~0;
-        for (uint8_t list_idx = 0; list_idx < MAX_NUM_OF_REF_PIC_LIST; list_idx++) {
-            for (uint8_t ref_idx = 0; ref_idx < REF_LIST_MAX_DEPTH; ref_idx++) {
-                ctx->pme_res[ME_REF_IDX(list_idx, ref_idx)].dist = (uint32_t)~0;
-            }
+        for (int ref = 0; ref < pcs->ppcs->av2_cm->ref_frames_info.num_total_refs; ref++) {
+            ctx->pme_res[ref].dist = (uint32_t)~0;
         }
         // Perform md reference pruning
         if (ctx->ref_pruning_ctrls.enabled) {
