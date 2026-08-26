@@ -65,8 +65,8 @@ static void get_ref_intra_percentage(PictureControlSet* pcs, uint8_t* intra_perc
         iperc = ref_obj_l0->intra_coded_area;
         ref_cnt++;
     }
-    if (pcs->slice_type == B_SLICE && pcs->ppcs->ref_list1_count_try) {
-        ReferenceObject* ref_obj_l1 = get_ref_obj(pcs, REF_LIST_1, 0);
+    if (pcs->slice_type == B_SLICE && pcs->ppcs->av2_cm->ref_frames_info.num_total_refs > 1) {
+        ReferenceObject* ref_obj_l1 = get_ref_obj(pcs, REF_LIST_0, 1);
         if (ref_obj_l1->slice_type != I_SLICE) {
             iperc += ref_obj_l1->intra_coded_area;
             ref_cnt++;
@@ -92,8 +92,8 @@ static void get_ref_skip_percentage(PictureControlSet* pcs, uint8_t* skip_area) 
 
     ReferenceObject* ref_obj_l0 = get_ref_obj(pcs, REF_LIST_0, 0);
     skip_perc += (ref_obj_l0->slice_type == I_SLICE) ? 0 : ref_obj_l0->skip_coded_area;
-    if (pcs->slice_type == B_SLICE && pcs->ppcs->ref_list1_count_try) {
-        ReferenceObject* ref_obj_l1 = get_ref_obj(pcs, REF_LIST_1, 0);
+    if (pcs->slice_type == B_SLICE && pcs->ppcs->av2_cm->ref_frames_info.num_total_refs > 1) {
+        ReferenceObject* ref_obj_l1 = get_ref_obj(pcs, REF_LIST_0, 1);
         skip_perc += (ref_obj_l1->slice_type == I_SLICE) ? 0 : ref_obj_l1->skip_coded_area;
 
         // if have two frames, divide the skip_perc by 2 to get the avg skip area
@@ -114,8 +114,8 @@ static void get_ref_hp_percentage(PictureControlSet* pcs, int16_t* hp_area) {
     int8_t           hp_perc_l0 = ref_obj_l0->slice_type == I_SLICE ? -1 : ref_obj_l0->hp_coded_area;
 
     int8_t hp_perc_l1 = -1;
-    if (pcs->slice_type == B_SLICE && pcs->ppcs->ref_list1_count_try) {
-        ReferenceObject* ref_obj_l1 = get_ref_obj(pcs, REF_LIST_1, 0);
+    if (pcs->slice_type == B_SLICE && pcs->ppcs->av2_cm->ref_frames_info.num_total_refs > 1) {
+        ReferenceObject* ref_obj_l1 = get_ref_obj(pcs, REF_LIST_0, 1);
         hp_perc_l1                  = ref_obj_l1->slice_type == I_SLICE ? -1 : ref_obj_l1->hp_coded_area;
     }
     if (hp_perc_l0 == -1 && hp_perc_l1 == -1) {

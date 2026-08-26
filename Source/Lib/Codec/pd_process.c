@@ -1007,20 +1007,20 @@ static void set_all_ref_frame_type(PictureDecisionContext* ctx, PictureParentCon
     //SVT_LOG("POC %i  totRef L0:%i   totRef L1: %i\n", ppcs->picture_number, ppcs->ref_list0_count, ppcs->ref_list1_count);
 
     //single ref - List0
-    for (uint8_t ref_idx0 = 0; ref_idx0 < ppcs->ref_list0_count_try; ++ref_idx0) {
+    for (uint8_t ref_idx0 = 0; ref_idx0 < ppcs->ref_list0_count; ++ref_idx0) {
         rf[0]                              = svt_get_ref_frame_type(REF_LIST_0, ref_idx0);
         ref_frame_arr[(*tot_ref_frames)++] = rf[0];
     }
 
     //single ref - List1
-    for (uint8_t ref_idx1 = 0; ref_idx1 < ppcs->ref_list1_count_try; ++ref_idx1) {
+    for (uint8_t ref_idx1 = 0; ref_idx1 < ppcs->ref_list1_count; ++ref_idx1) {
         rf[1]                              = svt_get_ref_frame_type(REF_LIST_1, ref_idx1);
         ref_frame_arr[(*tot_ref_frames)++] = rf[1];
     }
 
     //compound Bi-Dir
-    for (uint8_t ref_idx0 = 0; ref_idx0 < ppcs->ref_list0_count_try; ++ref_idx0) {
-        for (uint8_t ref_idx1 = 0; ref_idx1 < ppcs->ref_list1_count_try; ++ref_idx1) {
+    for (uint8_t ref_idx0 = 0; ref_idx0 < ppcs->ref_list0_count; ++ref_idx0) {
+        for (uint8_t ref_idx1 = 0; ref_idx1 < ppcs->ref_list1_count; ++ref_idx1) {
             rf[0]                              = svt_get_ref_frame_type(REF_LIST_0, ref_idx0);
             rf[1]                              = svt_get_ref_frame_type(REF_LIST_1, ref_idx1);
             ref_frame_arr[(*tot_ref_frames)++] = av1_ref_frame_type(rf);
@@ -1028,20 +1028,20 @@ static void set_all_ref_frame_type(PictureDecisionContext* ctx, PictureParentCon
     }
     if (ppcs->slice_type == B_SLICE) {
         //compound Uni-Dir
-        if (ppcs->ref_list0_count_try > 1) {
+        if (ppcs->ref_list0_count > 1) {
             rf[0]                              = SV1_LAST_FRAME;
             rf[1]                              = SV1_LAST2_FRAME;
             ref_frame_arr[(*tot_ref_frames)++] = av1_ref_frame_type(rf);
-            if (ppcs->ref_list0_count_try > 2) {
+            if (ppcs->ref_list0_count > 2) {
                 rf[1]                              = SV1_LAST3_FRAME;
                 ref_frame_arr[(*tot_ref_frames)++] = av1_ref_frame_type(rf);
-                if (ppcs->ref_list0_count_try > 3) {
+                if (ppcs->ref_list0_count > 3) {
                     rf[1]                              = SV1_GOLDEN_FRAME;
                     ref_frame_arr[(*tot_ref_frames)++] = av1_ref_frame_type(rf);
                 }
             }
         }
-        if (ppcs->ref_list1_count_try > 2) {
+        if (ppcs->ref_list1_count > 2) {
             rf[0]                              = SV1_BWDREF_FRAME;
             rf[1]                              = SV1_ALTREF_FRAME;
             ref_frame_arr[(*tot_ref_frames)++] = av1_ref_frame_type(rf);
@@ -1072,18 +1072,18 @@ static void av2_set_all_ref_frame_type(PictureDecisionContext* ctx, PictureParen
     //SVT_LOG("POC %i  totRef L0:%i   totRef L1: %i\n", ppcs->picture_number, ppcs->ref_list0_count, ppcs->ref_list1_count);
 
     //single ref - List0
-    for (uint8_t ref_idx0 = 0; ref_idx0 < ppcs->ref_list0_count_try; ++ref_idx0) {
+    for (uint8_t ref_idx0 = 0; ref_idx0 < ppcs->ref_list0_count; ++ref_idx0) {
         ref_frame_arr[tot++] = svt2_get_ref_frame_type(REF_LIST_0, ref_idx0);
     }
     //single ref - List1
-    for (uint8_t ref_idx1 = 0; ref_idx1 < ppcs->ref_list1_count_try; ++ref_idx1) {
+    for (uint8_t ref_idx1 = 0; ref_idx1 < ppcs->ref_list1_count; ++ref_idx1) {
         ref_frame_arr[tot++] = svt2_get_ref_frame_type(REF_LIST_1, ref_idx1);
     }
 
     //compound Bi-Dir
     //CHKN for BiPred ref0 can not exceed 2
-    for (uint8_t ref_idx0 = 0; ref_idx0 < MAX(RANKED_REF0_TO_PRUNE, ppcs->ref_list0_count_try); ++ref_idx0) {
-        for (uint8_t ref_idx1 = 0; ref_idx1 < ppcs->ref_list1_count_try; ++ref_idx1) {
+    for (uint8_t ref_idx0 = 0; ref_idx0 < MAX(RANKED_REF0_TO_PRUNE, ppcs->ref_list0_count); ++ref_idx0) {
+        for (uint8_t ref_idx1 = 0; ref_idx1 < ppcs->ref_list1_count; ++ref_idx1) {
             rf[0]                = svt2_get_ref_frame_type(REF_LIST_0, ref_idx0);
             rf[1]                = svt2_get_ref_frame_type(REF_LIST_1, ref_idx1);
             ref_frame_arr[tot++] = av2_ref_frame_type(rf);
@@ -1092,20 +1092,20 @@ static void av2_set_all_ref_frame_type(PictureDecisionContext* ctx, PictureParen
 
     if (ppcs->slice_type == B_SLICE) {
         //compound Uni-Dir
-        if (ppcs->ref_list0_count_try > 1) {
+        if (ppcs->ref_list0_count > 1) {
             rf[0]                = SV1_LAST_FRAME - 1;
             rf[1]                = SV1_LAST2_FRAME - 1;
             ref_frame_arr[tot++] = av2_ref_frame_type(rf);
-            if (ppcs->ref_list0_count_try > 2) {
+            if (ppcs->ref_list0_count > 2) {
                 rf[1]                = SV1_LAST3_FRAME - 1;
                 ref_frame_arr[tot++] = av2_ref_frame_type(rf);
-                if (ppcs->ref_list0_count_try > 3) {
+                if (ppcs->ref_list0_count > 3) {
                     rf[1]                = SV1_GOLDEN_FRAME - 1;
                     ref_frame_arr[tot++] = av2_ref_frame_type(rf);
                 }
             }
         }
-        // if (ppcs->ref_list1_count_try > 2) {
+        // if (ppcs->ref_list1_count > 2) {
         //     rf[0]                              = SV1_BWDREF_FRAME-1;
         //     rf[1]                              = SV1_ALTREF_FRAME-1;
         //     ref_frame_arr[tot++] = av2_ref_frame_type(rf);
@@ -3298,8 +3298,6 @@ void initialize_overlay_frame(PictureParentControlSet* pcs) {
     // set the overlay frame as non reference frame with max temporal layer index
     pcs->temporal_layer_index = (uint8_t)pcs->hierarchical_levels;
     pcs->is_highest_layer     = true;
-    pcs->ref_list0_count      = 1;
-    pcs->ref_list1_count      = 0;
 
     perform_simple_picture_analysis_for_overlay(pcs);
 }
@@ -3945,9 +3943,9 @@ static void mctf_frame(SequenceControlSet* scs, PictureParentControlSet* pcs, Pi
 
 bool get_similar_ref_brightness(PictureParentControlSet* pcs) {
     bool similar_brightness_refs = false;
-    if (pcs->slice_type == B_SLICE && pcs->hierarchical_levels > 0 && pcs->ref_list1_count_try > 0) {
+    if (pcs->slice_type == B_SLICE && pcs->hierarchical_levels > 0 && pcs->av2_cm->ref_frames_info.num_total_refs > 1) {
         PaReferenceObject* ref_obj_0 = (PaReferenceObject*)pcs->ref_pa_pic_ptr_array[ME_REF_IDX(0, 0)]->object_ptr;
-        PaReferenceObject* ref_obj_1 = (PaReferenceObject*)pcs->ref_pa_pic_ptr_array[ME_REF_IDX(1, 0)]->object_ptr;
+        PaReferenceObject* ref_obj_1 = (PaReferenceObject*)pcs->ref_pa_pic_ptr_array[ME_REF_IDX(0, 1)]->object_ptr;
         if (ref_obj_0->avg_luma != INVALID_LUMA && ref_obj_1->avg_luma != INVALID_LUMA) {
             const int32_t luma_th = 5;
             if (ABS((int)ref_obj_0->avg_luma - (int)pcs->avg_luma) < luma_th &&
@@ -4144,20 +4142,6 @@ static void copy_tf_params(SequenceControlSet* scs, PictureParentControlSet* pcs
 
 void svt_aom_is_screen_content(PictureParentControlSet* pcs);
 void svt_aom_is_screen_content_antialiasing_aware(PictureParentControlSet* pcs);
-
-/*
-* Update the list0 count try and the list1 count try based on the Enc-Mode, whether BASE or not, whether SC or not
-*/
-void update_count_try(SequenceControlSet* scs, PictureParentControlSet* pcs) {
-    MrpCtrls* mrp_ctrl = &scs->mrp_ctrls;
-    if (pcs->temporal_layer_index == 0) {
-        pcs->ref_list0_count_try = MIN(pcs->ref_list0_count, mrp_ctrl->base_ref_count);
-        pcs->ref_list1_count_try = MIN(pcs->ref_list1_count, MAX(0, mrp_ctrl->base_ref_count - 4));
-    } else {
-        pcs->ref_list0_count_try = MIN(pcs->ref_list0_count, mrp_ctrl->non_base_ref_count);
-        pcs->ref_list1_count_try = MIN(pcs->ref_list1_count, MAX(0, mrp_ctrl->non_base_ref_count - 4));
-    }
-}
 
 /*
 * Switch frame's pcs->dpb_order_hint[8] will be packed to uncompressed_header as ref_order_hint[8], ref to spec 5.9.2.
@@ -4585,17 +4569,12 @@ static void init_pic_settings(SequenceControlSet* scs, PictureParentControlSet* 
         : rtc_tune ? svt_aom_sig_deriv_multi_processes_rtc(scs, pcs)
                    : svt_aom_sig_deriv_multi_processes_default(scs, pcs);
 
-    update_count_try(scs, pcs);
-
     if (ctx->transition_detected == 1) {
         if (pcs->temporal_layer_index == 0) {
             pcs->transition_present  = 1;
             ctx->transition_detected = 0;
         }
     }
-
-    assert(pcs->ref_list0_count_try <= pcs->ref_list0_count);
-    assert(pcs->ref_list1_count_try <= pcs->ref_list1_count);
 
     // Setup the skip mode syntax, see: spec 5.9.22 - Skip mode params syntax
     SV1_setup_skip_mode_allowed(pcs);

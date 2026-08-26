@@ -406,8 +406,8 @@ static int crf_qindex_calc(PictureControlSet* pcs, RATE_CONTROL* rc, int qp) {
     // Since many frames can be processed at the same time, storing/using arf_q in rc param is not sufficient and will create a run to run.
     // So, for each frame, arf_q is updated based on the qp of its references.
     rc->arf_q = MAX(rc->arf_q, pcs->ref_base_q_idx[ME_REF_IDX(REF_LIST_0, 0)]);
-    if (pcs->slice_type == B_SLICE && ppcs->ref_list1_count_try) {
-        rc->arf_q = MAX(rc->arf_q, pcs->ref_base_q_idx[ME_REF_IDX(REF_LIST_1, 0)]);
+    if (pcs->slice_type == B_SLICE && pcs->ppcs->av2_cm->ref_frames_info.num_total_refs > 1) {
+        rc->arf_q = MAX(rc->arf_q, pcs->ref_base_q_idx[ME_REF_IDX(REF_LIST_0, 1)]);
     }
 #if DEBUG_QP_SCALING
     SVT_DEBUG("Frame %llu, temp. level %i, active worst quality %i, qstep based calc %i\n",
@@ -503,12 +503,9 @@ static int crf_qindex_calc(PictureControlSet* pcs, RATE_CONTROL* rc, int qp) {
         if (is_intrl_arf_boost && !SV1_frame_is_intra_only(ppcs) && !leaf_frame) {
             ReferenceObject* ref_obj_l0 = get_ref_obj(pcs, REF_LIST_0, 0);
             ReferenceObject* ref_obj_l1 = NULL;
-            if (pcs->slice_type == B_SLICE && ppcs->ref_list1_count_try) {
-                ref_obj_l1 = get_ref_obj(pcs, REF_LIST_1, 0);
-            }
-
             uint8_t ref_tmp_layer = ref_obj_l0->tmp_layer_idx;
-            if (pcs->slice_type == B_SLICE && ppcs->ref_list1_count_try) {
+            if (pcs->slice_type == B_SLICE && pcs->ppcs->av2_cm->ref_frames_info.num_total_refs > 1) {
+                ref_obj_l1 = get_ref_obj(pcs, REF_LIST_0, 1);
                 ref_tmp_layer = MAX(ref_tmp_layer, ref_obj_l1->tmp_layer_idx);
             }
             active_best_quality    = rc->arf_q;

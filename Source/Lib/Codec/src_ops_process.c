@@ -114,24 +114,9 @@ SvtErrorType svt_aom_tpl_disp_context_ctor(ThreadContext* thread_ctx, const EncH
 
 /* this function sets up ME refs for a regular pic*/
 static void tpl_regular_setup_me_refs(PictureParentControlSet* base_pcs, PictureParentControlSet* cur_pcs) {
-    for (int ref = 0; ref < INTER_REFS_PER_FRAME; ref++) {
+    for (int ref = 0; ref < cur_pcs->av2_cm->ref_frames_info.num_total_refs; ref++) {
         uint8_t list_index     = ref / MAX_REF_IDX;
         uint8_t ref_idx        = ref % MAX_REF_IDX;
-        uint8_t ref_list_count = (list_index == REF_LIST_0) ? cur_pcs->ref_list0_count_try
-                                                            : cur_pcs->ref_list1_count_try;
-
-        if (ref_idx == 0) {
-            if (list_index == REF_LIST_0) {
-                cur_pcs->tpl_data.tpl_ref0_count = ref_list_count;
-            } else {
-                cur_pcs->tpl_data.tpl_ref1_count = ref_list_count;
-            }
-        }
-
-        if (ref_idx >= ref_list_count) {
-            continue;
-        }
-
         // Ref Picture Loop
         {
             uint64_t ref_poc = cur_pcs->ref_pic_poc_array[ME_REF_IDX(list_index, ref_idx)];
@@ -166,8 +151,6 @@ static void tpl_prep_info(PictureParentControlSet* pcs) {
     for (uint32_t pic_i = 0; pic_i < pcs->tpl_group_size; ++pic_i) {
         PictureParentControlSet* pcs_tpl = pcs->tpl_group[pic_i];
 
-        pcs_tpl->tpl_data.tpl_ref0_count = 0;
-        pcs_tpl->tpl_data.tpl_ref1_count = 0;
         SVT_MEMSET(pcs_tpl->tpl_data.ref_in_slide_window, 0, sizeof(pcs_tpl->tpl_data.ref_in_slide_window));
         SVT_MEMSET(pcs_tpl->tpl_data.tpl_ref_ds_ptr_array, 0, sizeof(pcs_tpl->tpl_data.tpl_ref_ds_ptr_array));
 

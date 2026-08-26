@@ -435,8 +435,6 @@ typedef struct MeContext {
     // Open Loop ME
     MeType me_type;
 
-    uint8_t num_of_list_to_search;
-    uint8_t num_of_ref_pic_to_search[2];
     // Total number of reference frames (flattened across both lists) to consider when looping
     // over references with a single loop; combined with ME_REF_IDX()/num_of_ref_pic_to_search[]
     // to derive/validate the (list, ref) pair for a given flat ref index.

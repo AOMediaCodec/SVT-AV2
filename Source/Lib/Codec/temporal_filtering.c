@@ -2931,9 +2931,6 @@ static SvtErrorType produce_temporally_filtered_pic(PictureParentControlSet** pc
                                                               blk_col,
                                                               ss_x,
                                                               ss_y);
-                        ctx->num_of_list_to_search       = 1;
-                        ctx->num_of_ref_pic_to_search[0] = 1;
-                        ctx->num_of_ref_pic_to_search[1] = 0;
                         ctx->num_of_ref_to_search        = 1;
                         ctx->temporal_layer_index        = centre_pcs->temporal_layer_index;
                         ctx->is_ref                      = centre_pcs->is_ref;
@@ -3415,9 +3412,6 @@ static SvtErrorType produce_temporally_filtered_pic_ld(PictureParentControlSet**
                                                           blk_col,
                                                           ss_x,
                                                           ss_y);
-                    ctx->num_of_list_to_search       = 1;
-                    ctx->num_of_ref_pic_to_search[0] = 1;
-                    ctx->num_of_ref_pic_to_search[1] = 0;
                     ctx->num_of_ref_to_search        = 1;
                     ctx->temporal_layer_index        = centre_pcs->temporal_layer_index;
                     ctx->is_ref                      = centre_pcs->is_ref;
