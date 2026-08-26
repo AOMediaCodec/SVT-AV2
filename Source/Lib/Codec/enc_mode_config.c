@@ -5826,7 +5826,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     pcs->inter_compound_mode = get_inter_compound_level(enc_mode);
 
     // Set the level for the distance-based red pruning
-    if (pcs->ppcs->ref_list0_count_try > 1 || pcs->ppcs->ref_list1_count_try > 1) {
+    if (pcs->ppcs->av2_cm->ref_frames_info.num_total_refs > 2) {
         if (enc_mode <= ENC_MR) {
             pcs->dist_based_ref_pruning = 0;
         } else if (enc_mode <= ENC_M2) {
@@ -6185,7 +6185,7 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
     pcs->inter_compound_mode = get_inter_compound_level(enc_mode);
 
     // Set the level for the distance-based red pruning
-    if (pcs->ppcs->ref_list0_count_try > 1 || pcs->ppcs->ref_list1_count_try > 1) {
+    if (pcs->ppcs->av2_cm->ref_frames_info.num_total_refs > 2) {
         if (enc_mode <= ENC_MR) {
             pcs->dist_based_ref_pruning = 0;
         } else if (enc_mode <= ENC_M2) {

@@ -805,10 +805,6 @@ static void initialize_mini_gop_activity_array(SequenceControlSet* scs, PictureP
                                                ->object_ptr;
         eval_sub_mini_gop(ctx, enc_ctx, L6_INDEX, L5_0_INDEX, L5_1_INDEX, start_pcs, mid_pcs, end_pcs);
     }
-    ctx->list0_only = 0;
-    if (scs->list0_only_base) {
-        ctx->list0_only = 1;
-    }
 }
 
 /***************************************************************************************************
@@ -1497,6 +1493,7 @@ static void set_ref_list_counts(PictureParentControlSet* pcs) {
     if (pcs->slice_type == I_SLICE) {
         pcs->ref_list0_count = 0;
         pcs->ref_list1_count = 0;
+        pcs->av2_cm->ref_frames_info.num_total_refs = 0;
         return;
     }
 
@@ -1549,6 +1546,7 @@ static void set_ref_list_counts(PictureParentControlSet* pcs) {
         }
     }
 
+    pcs->av2_cm->ref_frames_info.num_total_refs = MIN(unique_count, is_base ? mrp_ctrls->base_ref_count : mrp_ctrls->non_base_ref_count);
     pcs->ref_list0_count = (uint8_t)MIN(unique_count, 4);
     pcs->ref_list0_count = MIN(pcs->ref_list0_count,
                                is_base ? mrp_ctrls->base_ref_count : mrp_ctrls->non_base_ref_count);
@@ -1603,6 +1601,12 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
             : svt_aom_is_pic_used_as_ref(
                   hierarchical_levels, temporal_layer, pic_idx, scs->mrp_ctrls.referencing_scheme, pcs->is_overlay);
     }
+
+    // Initialize ref frame count to 0. For ISLICE it will remain 0; for inter frames, it should be updated in
+    // set_ref_list_counts. There is a check below to ensure the count does not remain 0.
+    pcs->av2_cm->ref_frames_info.num_total_refs = 0;
+    pcs->av2_cm->ref_frames_info.num_valid_refs_with_restricted_ref = 0;
+    pcs->av2_cm->ref_frames_info.num_valid_refs_without_restricted_ref = 0;
 
     //Set frame type
     if (pcs->slice_type == I_SLICE) {
@@ -3164,6 +3168,15 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
     pcs->av2_cm->current_frame.refresh_frame_flags = av1_rps->refresh_frame_mask;
     pcs->av2_cm->immediate_output_picture          = frm_hdr->show_frame;
 
+    assert(IMPLIES(pcs->slice_type != I_SLICE, pcs->av2_cm->ref_frames_info.num_total_refs));
+    // Only exit for KEY_FRAME types; intra only frames could get here, but shouldn't have any ref frames
+    assert(IMPLIES(frame_is_intra_only(pcs->av2_cm), pcs->av2_cm->ref_frames_info.num_total_refs == 0));
+#if !UPDATE_DPB
+    pcs->av2_cm->ref_frames_info.num_total_refs = 1;
+#endif
+    pcs->av2_cm->ref_frames_info.num_valid_refs_with_restricted_ref = pcs->av2_cm->ref_frames_info.num_total_refs;
+    pcs->av2_cm->ref_frames_info.num_valid_refs_without_restricted_ref = pcs->av2_cm->ref_frames_info.num_total_refs;
+
 #if USE_IMPLICIT_OUTPUT
     // When frames are not implicit_output_picture, the decoder will not increase the
     // display_order_hint beyond 1 << order_hint_bits, which causes a crash after frame
@@ -3956,14 +3969,7 @@ static void send_picture_out(SequenceControlSet* scs, PictureParentControlSet* p
     MrpCtrls* mrp_ctrl       = &(scs->mrp_ctrls);
 
     pcs->similar_brightness_refs = get_similar_ref_brightness(pcs);
-    if (scs->mrp_ctrls.safe_limit_nref == 2 && pcs->slice_type == B_SLICE && pcs->hierarchical_levels > 0 &&
-        (pcs->temporal_layer_index >= pcs->hierarchical_levels - 1)) {
-        if (pcs->similar_brightness_refs) {
-            // TODO: The ref list counts should not be updated after set_all_ref_frame_type()
-            pcs->ref_list0_count_try = MIN(pcs->ref_list0_count_try, 1);
-            pcs->ref_list1_count_try = MIN(pcs->ref_list1_count_try, 1);
-        }
-    }
+
     //get a new ME data buffer
     if (pcs->me_data_wrapper == NULL) {
         svt_get_empty_object(ctx->me_fifo_ptr, &me_wrapper);
@@ -4588,9 +4594,6 @@ static void init_pic_settings(SequenceControlSet* scs, PictureParentControlSet* 
         }
     }
 
-    if (ctx->list0_only && pcs->slice_type == B_SLICE && pcs->temporal_layer_index == 0) {
-        pcs->ref_list1_count_try = 0;
-    }
     assert(pcs->ref_list0_count_try <= pcs->ref_list0_count);
     assert(pcs->ref_list1_count_try <= pcs->ref_list1_count);
 
@@ -4606,16 +4609,6 @@ static void init_pic_settings(SequenceControlSet* scs, PictureParentControlSet* 
     pcs->av2_cm->current_frame.display_order_hint = (unsigned int)pcs->picture_number;
 
     pcs->av2_cm->current_frame.reference_mode = REFERENCE_MODE_SELECT;
-
-#if UPDATE_DPB
-    // TODO: For now, set total refs to max. Change to adapt to actual number of refs.
-    pcs->av2_cm->ref_frames_info.num_total_refs                     = frame_is_intra_only(pcs->av2_cm) ? 0 : 7;
-    pcs->av2_cm->ref_frames_info.num_valid_refs_with_restricted_ref = frame_is_intra_only(pcs->av2_cm) ? 0 : 7;
-    pcs->av2_cm->ref_frames_info.num_valid_refs_without_restricted_ref = frame_is_intra_only(pcs->av2_cm) ? 0 : 7;
-#else
-    pcs->av2_cm->ref_frames_info.num_total_refs                     = 1;
-    pcs->av2_cm->ref_frames_info.num_valid_refs_with_restricted_ref = 1;
-#endif
 
     pcs->av2_cm->gm_info.base_model_our_ref   = pcs->av2_cm->ref_frames_info.num_total_refs;
     pcs->av2_cm->gm_info.base_model_their_ref = -1;
