@@ -213,8 +213,8 @@ void* svt_aom_motion_estimation_kernel(void* input_ptr) {
 
                                 me_context_ptr->me_ctx->num_of_ref_pic_to_search[0] = pcs->ref_list0_count_try;
                                 me_context_ptr->me_ctx->num_of_ref_pic_to_search[1] = pcs->ref_list1_count_try;
-                                me_context_ptr->me_ctx->num_of_ref_to_search = pcs->av2_cm->ref_frames_info
-                                                                                  .num_total_refs;
+                                me_context_ptr->me_ctx->num_of_ref_to_search =
+                                    pcs->av2_cm->ref_frames_info.num_total_refs;
                                 me_context_ptr->me_ctx->temporal_layer_index        = pcs->temporal_layer_index;
                                 me_context_ptr->me_ctx->is_ref                      = pcs->is_ref;
 
@@ -226,17 +226,16 @@ void* svt_aom_motion_estimation_kernel(void* input_ptr) {
                                             continue;
                                         }
                                         //assert((int)pcs->ref_pa_pic_ptr_array[ME_REF_IDX(i, j)]->live_count > 0);
-                                        uint8_t resize_denom_idx = svt_aom_get_denom_idx(pcs->resize_denom);
+                                        uint8_t            resize_denom_idx = svt_aom_get_denom_idx(pcs->resize_denom);
                                         PaReferenceObject* ref_object =
                                             (PaReferenceObject*)pcs->ref_pa_pic_ptr_array[ME_REF_IDX(i, j)]->object_ptr;
                                         me_context_ptr->me_ctx->me_ds_ref_array[ME_REF_IDX(i, j)].picture_ptr =
                                             ref_object->downscaled_input_padded_picture_ptr[resize_denom_idx];
                                         me_context_ptr->me_ctx->me_ds_ref_array[ME_REF_IDX(i, j)].quarter_picture_ptr =
-                                            ref_object
-                                                ->downscaled_quarter_downsampled_picture_ptr[resize_denom_idx];
-                                        me_context_ptr->me_ctx->me_ds_ref_array[ME_REF_IDX(i, j)].sixteenth_picture_ptr =
-                                            ref_object
-                                                ->downscaled_sixteenth_downsampled_picture_ptr[resize_denom_idx];
+                                            ref_object->downscaled_quarter_downsampled_picture_ptr[resize_denom_idx];
+                                        me_context_ptr->me_ctx->me_ds_ref_array[ME_REF_IDX(i, j)]
+                                            .sixteenth_picture_ptr =
+                                            ref_object->downscaled_sixteenth_downsampled_picture_ptr[resize_denom_idx];
                                         me_context_ptr->me_ctx->me_ds_ref_array[ME_REF_IDX(i, j)].picture_number =
                                             ref_object->picture_number;
                                     }
@@ -254,8 +253,8 @@ void* svt_aom_motion_estimation_kernel(void* input_ptr) {
                                             ref_object->input_padded_pic;
                                         me_context_ptr->me_ctx->me_ds_ref_array[ME_REF_IDX(i, j)].quarter_picture_ptr =
                                             ref_object->quarter_downsampled_picture_ptr;
-                                        me_context_ptr->me_ctx->me_ds_ref_array[ME_REF_IDX(i, j)].sixteenth_picture_ptr =
-                                            ref_object->sixteenth_downsampled_picture_ptr;
+                                        me_context_ptr->me_ctx->me_ds_ref_array[ME_REF_IDX(i, j)]
+                                            .sixteenth_picture_ptr = ref_object->sixteenth_downsampled_picture_ptr;
                                         me_context_ptr->me_ctx->me_ds_ref_array[ME_REF_IDX(i, j)].picture_number =
                                             ref_object->picture_number;
                                     }

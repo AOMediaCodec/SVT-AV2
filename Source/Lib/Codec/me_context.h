@@ -416,23 +416,20 @@ typedef struct MeContext {
     SearchInfo  prehme_data[ME_NUM_REFS][SEARCH_REGION_COUNT];
     PreHmeCtrls prehme_ctrl;
     int16_t     x_hme_level0_search_center[ME_NUM_REFS][SVT_HME_SEARCH_AREA_COLUMN_MAX_COUNT]
-                                      [SVT_HME_SEARCH_AREA_ROW_MAX_COUNT];
-    int16_t y_hme_level0_search_center[ME_NUM_REFS][SVT_HME_SEARCH_AREA_COLUMN_MAX_COUNT]
-                                      [SVT_HME_SEARCH_AREA_ROW_MAX_COUNT];
-    uint64_t hme_level0_sad[ME_NUM_REFS][SVT_HME_SEARCH_AREA_COLUMN_MAX_COUNT]
-                           [SVT_HME_SEARCH_AREA_ROW_MAX_COUNT];
-    int16_t x_hme_level1_search_center[ME_NUM_REFS][SVT_HME_SEARCH_AREA_COLUMN_MAX_COUNT]
-                                      [SVT_HME_SEARCH_AREA_ROW_MAX_COUNT];
-    int16_t y_hme_level1_search_center[ME_NUM_REFS][SVT_HME_SEARCH_AREA_COLUMN_MAX_COUNT]
-                                      [SVT_HME_SEARCH_AREA_ROW_MAX_COUNT];
-    uint64_t hme_level1_sad[ME_NUM_REFS][SVT_HME_SEARCH_AREA_COLUMN_MAX_COUNT]
-                           [SVT_HME_SEARCH_AREA_ROW_MAX_COUNT];
-    int16_t x_hme_level2_search_center[ME_NUM_REFS][SVT_HME_SEARCH_AREA_COLUMN_MAX_COUNT]
-                                      [SVT_HME_SEARCH_AREA_ROW_MAX_COUNT];
-    int16_t y_hme_level2_search_center[ME_NUM_REFS][SVT_HME_SEARCH_AREA_COLUMN_MAX_COUNT]
-                                      [SVT_HME_SEARCH_AREA_ROW_MAX_COUNT];
-    uint64_t hme_level2_sad[ME_NUM_REFS][SVT_HME_SEARCH_AREA_COLUMN_MAX_COUNT]
-                           [SVT_HME_SEARCH_AREA_ROW_MAX_COUNT];
+                                          [SVT_HME_SEARCH_AREA_ROW_MAX_COUNT];
+    int16_t     y_hme_level0_search_center[ME_NUM_REFS][SVT_HME_SEARCH_AREA_COLUMN_MAX_COUNT]
+                                          [SVT_HME_SEARCH_AREA_ROW_MAX_COUNT];
+    uint64_t    hme_level0_sad[ME_NUM_REFS][SVT_HME_SEARCH_AREA_COLUMN_MAX_COUNT][SVT_HME_SEARCH_AREA_ROW_MAX_COUNT];
+    int16_t     x_hme_level1_search_center[ME_NUM_REFS][SVT_HME_SEARCH_AREA_COLUMN_MAX_COUNT]
+                                          [SVT_HME_SEARCH_AREA_ROW_MAX_COUNT];
+    int16_t     y_hme_level1_search_center[ME_NUM_REFS][SVT_HME_SEARCH_AREA_COLUMN_MAX_COUNT]
+                                          [SVT_HME_SEARCH_AREA_ROW_MAX_COUNT];
+    uint64_t    hme_level1_sad[ME_NUM_REFS][SVT_HME_SEARCH_AREA_COLUMN_MAX_COUNT][SVT_HME_SEARCH_AREA_ROW_MAX_COUNT];
+    int16_t     x_hme_level2_search_center[ME_NUM_REFS][SVT_HME_SEARCH_AREA_COLUMN_MAX_COUNT]
+                                          [SVT_HME_SEARCH_AREA_ROW_MAX_COUNT];
+    int16_t     y_hme_level2_search_center[ME_NUM_REFS][SVT_HME_SEARCH_AREA_COLUMN_MAX_COUNT]
+                                          [SVT_HME_SEARCH_AREA_ROW_MAX_COUNT];
+    uint64_t    hme_level2_sad[ME_NUM_REFS][SVT_HME_SEARCH_AREA_COLUMN_MAX_COUNT][SVT_HME_SEARCH_AREA_ROW_MAX_COUNT];
     // ------- Context for Alt-Ref ME ------
     void* alt_ref_reference_ptr;
     // Open Loop ME

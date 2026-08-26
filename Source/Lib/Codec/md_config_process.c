@@ -479,7 +479,8 @@ static void update_cdef_filters_on_ref_info(PictureControlSet* pcs) {
             uint8_t highest_sg = 0;
             // Determine luma pred filter
             // Add filter from list0
-            ReferenceObject* ref_obj_l0 = (ReferenceObject*)pcs->ref_pic_ptr_array[ME_REF_IDX(REF_LIST_0, 0)]->object_ptr;
+            ReferenceObject* ref_obj_l0 =
+                (ReferenceObject*)pcs->ref_pic_ptr_array[ME_REF_IDX(REF_LIST_0, 0)]->object_ptr;
             for (uint8_t fs = 0; fs < ref_obj_l0->ref_cdef_strengths_num; fs++) {
                 if (ref_obj_l0->ref_cdef_strengths[0][fs] < lowest_sg) {
                     lowest_sg = ref_obj_l0->ref_cdef_strengths[0][fs];
@@ -490,7 +491,8 @@ static void update_cdef_filters_on_ref_info(PictureControlSet* pcs) {
             }
             if (pcs->slice_type == B_SLICE && pcs->ppcs->ref_list1_count_try) {
                 // Add filter from list1
-                ReferenceObject* ref_obj_l1 = (ReferenceObject*)pcs->ref_pic_ptr_array[ME_REF_IDX(REF_LIST_1, 0)]->object_ptr;
+                ReferenceObject* ref_obj_l1 =
+                    (ReferenceObject*)pcs->ref_pic_ptr_array[ME_REF_IDX(REF_LIST_1, 0)]->object_ptr;
                 for (uint8_t fs = 0; fs < ref_obj_l1->ref_cdef_strengths_num; fs++) {
                     if (ref_obj_l1->ref_cdef_strengths[0][fs] < lowest_sg) {
                         lowest_sg = ref_obj_l1->ref_cdef_strengths[0][fs];

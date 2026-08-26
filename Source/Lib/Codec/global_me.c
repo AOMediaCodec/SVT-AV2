@@ -339,8 +339,8 @@ void svt_aom_global_motion_estimation(PictureParentControlSet* pcs, PictureBuffe
     }
 
     for (int ref = 0; ref < pcs->av2_cm->ref_frames_info.num_total_refs; ++ref) {
-        uint32_t list_index    = ref / MAX_REF_IDX;
-        uint32_t ref_pic_index = ref % MAX_REF_IDX;
+        uint32_t       list_index               = ref / MAX_REF_IDX;
+        uint32_t       ref_pic_index            = ref % MAX_REF_IDX;
         const uint32_t num_of_ref_pic_to_search = list_index == REF_LIST_0 ? pcs->ref_list0_count
                                                                            : pcs->ref_list1_count;
         if (ref_pic_index >= num_of_ref_pic_to_search) {

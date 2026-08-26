@@ -720,9 +720,11 @@ int svt_av2_find_best_sub_pixel_tree(void* ictx, MacroBlockD* xd, const struct A
             const int32_t deviation    = ((me_err - mvp_err) * 100) / me_err;
             if (deviation >= ctx->md_subpel_me_ctrls.mvp_th) {
                 round = 1;
-            } else if (ABS(bestmv->x - ctx->mvp_array[ME_REF_IDX(ms_params->list_idx, ms_params->ref_idx)][best_mvp_idx].x) >
+            } else if (ABS(bestmv->x -
+                           ctx->mvp_array[ME_REF_IDX(ms_params->list_idx, ms_params->ref_idx)][best_mvp_idx].x) >
                            ctx->md_subpel_me_ctrls.hp_mv_th ||
-                       ABS(bestmv->y - ctx->mvp_array[ME_REF_IDX(ms_params->list_idx, ms_params->ref_idx)][best_mvp_idx].y) >
+                       ABS(bestmv->y -
+                           ctx->mvp_array[ME_REF_IDX(ms_params->list_idx, ms_params->ref_idx)][best_mvp_idx].y) >
                            ctx->md_subpel_me_ctrls.hp_mv_th) {
                 round = MIN(round, 2);
             }

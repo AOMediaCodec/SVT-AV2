@@ -2934,7 +2934,7 @@ static SvtErrorType produce_temporally_filtered_pic(PictureParentControlSet** pc
                         ctx->num_of_list_to_search       = 1;
                         ctx->num_of_ref_pic_to_search[0] = 1;
                         ctx->num_of_ref_pic_to_search[1] = 0;
-                        ctx->num_of_ref_to_search         = 1;
+                        ctx->num_of_ref_to_search        = 1;
                         ctx->temporal_layer_index        = centre_pcs->temporal_layer_index;
                         ctx->is_ref                      = centre_pcs->is_ref;
 
@@ -2942,8 +2942,9 @@ static SvtErrorType produce_temporally_filtered_pic(PictureParentControlSet** pc
                         ctx->me_ds_ref_array[ME_REF_IDX(0, 0)].picture_ptr = ref_object->input_padded_pic;
                         ctx->me_ds_ref_array[ME_REF_IDX(0, 0)].sixteenth_picture_ptr =
                             ref_object->sixteenth_downsampled_picture_ptr;
-                        ctx->me_ds_ref_array[ME_REF_IDX(0, 0)].quarter_picture_ptr = ref_object->quarter_downsampled_picture_ptr;
-                        ctx->me_ds_ref_array[ME_REF_IDX(0, 0)].picture_number      = ref_object->picture_number;
+                        ctx->me_ds_ref_array[ME_REF_IDX(0, 0)].quarter_picture_ptr =
+                            ref_object->quarter_downsampled_picture_ptr;
+                        ctx->me_ds_ref_array[ME_REF_IDX(0, 0)].picture_number = ref_object->picture_number;
                         ctx->tf_me_exit_th                             = centre_pcs->tf_ctrls.me_exit_th;
                         ;
                         ctx->tf_use_pred_64x64_only_th = centre_pcs->tf_ctrls.use_pred_64x64_only_th;
@@ -3417,20 +3418,22 @@ static SvtErrorType produce_temporally_filtered_pic_ld(PictureParentControlSet**
                     ctx->num_of_list_to_search       = 1;
                     ctx->num_of_ref_pic_to_search[0] = 1;
                     ctx->num_of_ref_pic_to_search[1] = 0;
-                    ctx->num_of_ref_to_search         = 1;
+                    ctx->num_of_ref_to_search        = 1;
                     ctx->temporal_layer_index        = centre_pcs->temporal_layer_index;
                     ctx->is_ref                      = centre_pcs->is_ref;
 
                     PaReferenceObject* ref_object                    = (PaReferenceObject*)ctx->alt_ref_reference_ptr;
-                    ctx->me_ds_ref_array[ME_REF_IDX(0, 0)].picture_ptr           = ref_object->input_padded_pic;
-                    ctx->me_ds_ref_array[ME_REF_IDX(0, 0)].sixteenth_picture_ptr = ref_object->sixteenth_downsampled_picture_ptr;
-                    ctx->me_ds_ref_array[ME_REF_IDX(0, 0)].quarter_picture_ptr   = ref_object->quarter_downsampled_picture_ptr;
-                    ctx->me_ds_ref_array[ME_REF_IDX(0, 0)].picture_number        = ref_object->picture_number;
+                    ctx->me_ds_ref_array[ME_REF_IDX(0, 0)].picture_ptr = ref_object->input_padded_pic;
+                    ctx->me_ds_ref_array[ME_REF_IDX(0, 0)].sixteenth_picture_ptr =
+                        ref_object->sixteenth_downsampled_picture_ptr;
+                    ctx->me_ds_ref_array[ME_REF_IDX(0, 0)].quarter_picture_ptr =
+                        ref_object->quarter_downsampled_picture_ptr;
+                    ctx->me_ds_ref_array[ME_REF_IDX(0, 0)].picture_number = ref_object->picture_number;
                     ctx->tf_me_exit_th                               = centre_pcs->tf_ctrls.me_exit_th;
                     ctx->tf_use_pred_64x64_only_th                   = centre_pcs->tf_ctrls.use_pred_64x64_only_th;
                     ctx->tf_subpel_early_exit_th                     = centre_pcs->tf_ctrls.subpel_early_exit_th;
-                    ctx->search_results[ME_REF_IDX(0, 0)].hme_sc_x               = 0;
-                    ctx->search_results[ME_REF_IDX(0, 0)].hme_sc_y               = 0;
+                    ctx->search_results[ME_REF_IDX(0, 0)].hme_sc_x        = 0;
+                    ctx->search_results[ME_REF_IDX(0, 0)].hme_sc_y        = 0;
 
                     ctx->tf_64x64_mv_x = 0;
                     ctx->tf_64x64_mv_y = 0;
