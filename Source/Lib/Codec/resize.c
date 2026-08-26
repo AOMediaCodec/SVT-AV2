@@ -1360,10 +1360,16 @@ void scale_source_references(SequenceControlSet* scs, PictureParentControlSet* p
     const int32_t  num_planes       = 0; // Y only
     const uint32_t ss_x             = scs->subsampling_x;
     const uint32_t ss_y             = scs->subsampling_y;
-    for (uint8_t list_index = REF_LIST_0; list_index < MAX_NUM_OF_REF_PIC_LIST; ++list_index) {
+    for (int ref = 0; ref < pcs->av2_cm->ref_frames_info.num_total_refs; ++ref) {
+        uint8_t       list_index               = ref / MAX_REF_IDX;
+        uint8_t       ref_pic_index            = ref % MAX_REF_IDX;
         const uint8_t num_of_ref_pic_to_search = (list_index == REF_LIST_0) ? pcs->ref_list0_count
                                                                             : pcs->ref_list1_count;
-        for (uint8_t ref_pic_index = 0; ref_pic_index < num_of_ref_pic_to_search; ++ref_pic_index) {
+        if (ref_pic_index >= num_of_ref_pic_to_search) {
+            continue;
+        }
+        // Ref Picture Loop
+        {
             ref_object = (PaReferenceObject*)pcs->ref_pa_pic_ptr_array[ME_REF_IDX(list_index, ref_pic_index)]->object_ptr;
 
             uint64_t ref_picture_number = pcs->ref_pic_poc_array[ME_REF_IDX(list_index, ref_pic_index)];
@@ -1496,10 +1502,16 @@ void svt_aom_scale_rec_references(PictureControlSet* pcs, PictureBufferDesc* inp
     const int32_t  num_planes       = av1_num_planes(&scs->seq_header.color_config);
     const uint32_t ss_x             = scs->subsampling_x;
     const uint32_t ss_y             = scs->subsampling_y;
-    for (uint8_t list_index = REF_LIST_0; list_index < MAX_NUM_OF_REF_PIC_LIST; ++list_index) {
+    for (int ref = 0; ref < ppcs->av2_cm->ref_frames_info.num_total_refs; ++ref) {
+        uint8_t       list_index               = ref / MAX_REF_IDX;
+        uint8_t       ref_pic_index            = ref % MAX_REF_IDX;
         const uint8_t num_of_ref_pic_to_search = (list_index == REF_LIST_0) ? ppcs->ref_list0_count
                                                                             : ppcs->ref_list1_count;
-        for (uint8_t ref_pic_index = 0; ref_pic_index < num_of_ref_pic_to_search; ++ref_pic_index) {
+        if (ref_pic_index >= num_of_ref_pic_to_search) {
+            continue;
+        }
+        // Ref Picture Loop
+        {
             ref_object = (ReferenceObject*)pcs->ref_pic_ptr_array[ME_REF_IDX(list_index, ref_pic_index)]->object_ptr;
 
             uint64_t ref_picture_number = ppcs->ref_pic_poc_array[ME_REF_IDX(list_index, ref_pic_index)];
