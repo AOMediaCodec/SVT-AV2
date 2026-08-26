@@ -206,8 +206,9 @@ static void print_detailed_frame_info(PacketizationContext*            context_p
                 showTab[queue_entry_ptr->show_frame],
                 (int32_t)context_ptr->tot_shown_frames);
     } else {
+        // ref_dpb_index slots (priority order): 0=LAST, 1=BWD, 2=LAST2, 3=ALT2, 4=LAST3, 5=ALT, 6=GOLD
         int32_t LASTrefIdx = queue_entry_ptr->av1_ref_signal.ref_dpb_index[0];
-        int32_t BWDrefIdx  = queue_entry_ptr->av1_ref_signal.ref_dpb_index[4];
+        int32_t BWDrefIdx  = queue_entry_ptr->av1_ref_signal.ref_dpb_index[1];
 
         if (queue_entry_ptr->frame_type == INTER_FRAME) {
             if (queue_entry_ptr->has_show_existing) {

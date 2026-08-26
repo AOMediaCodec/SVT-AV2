@@ -65,12 +65,17 @@ typedef enum { LAST = 0, LAST2 = 1, LAST3 = 2, GOLD = 3, BWD = 4, ALT2 = 5, ALT 
 typedef struct Av1RpsNode {
 #if UPDATE_DPB
     uint16_t refresh_frame_mask;
-    uint16_t ref_dpb_index[7]; //LAST-LAST2-LAST3-GOLDEN-BWD-ALT2-ALT
+    // Slots are in priority order (lowest slot = most important reference), NOT indexed by
+    // REF_FRAME_MINUS1: 0=LAST, 1=BWD, 2=LAST2, 3=ALT2, 4=LAST3, 5=ALT, 6=GOLD
+    uint16_t ref_dpb_index[7];
 #else
     uint8_t refresh_frame_mask;
-    uint8_t ref_dpb_index[7]; //LAST-LAST2-LAST3-GOLDEN-BWD-ALT2-ALT
+    // Slots are in priority order (lowest slot = most important reference), NOT indexed by
+    // REF_FRAME_MINUS1: 0=LAST, 1=BWD, 2=LAST2, 3=ALT2, 4=LAST3, 5=ALT, 6=GOLD
+    uint8_t ref_dpb_index[7];
 #endif
-    uint64_t ref_poc_array[7]; //decoder based ref poc array //LAST-LAST2-LAST3-GOLDEN-BWD-ALT2-ALT
+    // Same slot layout as ref_dpb_index above (decoder based ref poc array)
+    uint64_t ref_poc_array[7];
 } Av1RpsNode;
 
 #ifdef __cplusplus

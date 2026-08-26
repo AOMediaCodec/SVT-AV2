@@ -486,7 +486,7 @@ bool svt_aom_is_valid_unipred_ref(ModeDecisionContext* ctx, uint8_t inter_cand_g
         return true;
     }
     if (!ctx->ref_filtering_res[inter_cand_group][ME_REF_IDX(list_idx, ref_idx)].do_ref &&
-        (ref_idx || !ctx->ref_pruning_ctrls.closest_refs[inter_cand_group])) {
+        ((ref_idx > 1 || list_idx > 0) || !ctx->ref_pruning_ctrls.closest_refs[inter_cand_group])) {
         return false;
     } else {
         return true;
@@ -525,7 +525,7 @@ static bool is_valid_bipred_ref(ModeDecisionContext* ctx, uint8_t inter_cand_gro
         }
 
         // Else check if ref are LAST and BWD, if not then return false
-        if (ref_idx_0 || ref_idx_1) {
+        if ((ref_idx_0 > 1 || list_idx_0 > 0) || (ref_idx_1 > 1 || list_idx_1 > 0)) {
             return false;
         }
     }

@@ -1236,7 +1236,7 @@ static void integer_search_b64(PictureParentControlSet* pcs, MeContext* me_ctx, 
             }
             search_area_width  = MIN((search_area_width * dist), me_ctx->me_sa.sa_max.width);
             search_area_height = MIN((search_area_height * dist), me_ctx->me_sa.sa_max.height);
-            if (me_ctx->mv_based_sa_adj.enabled && (!me_ctx->mv_based_sa_adj.nearest_ref_only || ref_pic_index == 0)) {
+            if (me_ctx->mv_based_sa_adj.enabled && (!me_ctx->mv_based_sa_adj.nearest_ref_only || ref < 2)) {
                 if (ABS(x_search_center) > me_ctx->mv_based_sa_adj.mv_size_th) {
                     search_area_width *= me_ctx->mv_based_sa_adj.sa_multiplier;
                 }
@@ -1460,7 +1460,7 @@ static void me_prune_ref(MeContext* me_ctx) {
         }
         for (int ref = 0; ref < me_ctx->num_of_ref_to_search; ++ref) {
             // Never prune ref_idx 0 (nearest ref) of either list
-            if ((ref % MAX_REF_IDX) == 0) {
+            if (ref < 2) {
                 continue;
             }
             // Prune references based on ME sad
@@ -1670,7 +1670,7 @@ static void prehme_b64(PictureParentControlSet* pcs, uint32_t org_x, uint32_t or
             if (!me_ctx->search_results[ME_REF_IDX(list_i, ref_i)].do_ref) {
                 continue;
             }
-            if (ref_i == 0) {
+            if (ref < 2) {
                 continue;
             }
 
@@ -2255,7 +2255,7 @@ static void init_zz_sad(PictureParentControlSet* pcs, MeContext* me_ctx, uint32_
             if (ref_i >= me_ctx->num_of_ref_pic_to_search[list_i]) {
                 continue;
             }
-            if (ref_i == 0) {
+            if (ref < 2) {
                 continue;
             }
 
@@ -2346,7 +2346,7 @@ static void hme_prune_ref_and_adjust_sr(MeContext* me_ctx) {
         // Prune references based on HME sad
         for (int ref = 0; ref < me_ctx->num_of_ref_to_search; ++ref) {
             // Never prune ref_idx 0 (nearest ref) of either list
-            if ((ref % MAX_REF_IDX) == 0) {
+            if (ref < 2) {
                 continue;
             }
             if ((me_ctx->search_results[ref].hme_sad - best) * 100 > (prune_ref_th * best)) {
