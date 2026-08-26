@@ -29,9 +29,6 @@ SvtErrorType svt_aom_me_context_ctor(MeContext* object_ptr) {
 
     // Initialize Alt-Ref parameters
     object_ptr->me_type                     = ME_CLOSE_LOOP;
-    object_ptr->num_of_list_to_search       = 1;
-    object_ptr->num_of_ref_pic_to_search[0] = 0;
-    object_ptr->num_of_ref_pic_to_search[1] = 0;
     object_ptr->num_of_ref_to_search        = 0;
 
     return SVT_ErrorNone;

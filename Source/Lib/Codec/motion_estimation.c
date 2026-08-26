@@ -1212,9 +1212,6 @@ static void integer_search_b64(PictureParentControlSet* pcs, MeContext* me_ctx, 
     for (int ref = 0; ref < me_ctx->num_of_ref_to_search; ++ref) {
         list_index    = ref / MAX_REF_IDX;
         ref_pic_index = (uint8_t)(ref % MAX_REF_IDX);
-        if (ref_pic_index >= me_ctx->num_of_ref_pic_to_search[list_index]) {
-            continue;
-        }
 
         // Ref Picture Loop
         {
@@ -1433,9 +1430,7 @@ static void me_prune_ref(MeContext* me_ctx) {
     for (int ref = 0; ref < me_ctx->num_of_ref_to_search; ++ref) {
         uint32_t list_index    = ref / MAX_REF_IDX;
         uint8_t  ref_pic_index = (uint8_t)(ref % MAX_REF_IDX);
-        if (ref_pic_index >= me_ctx->num_of_ref_pic_to_search[list_index]) {
-            continue;
-        }
+
         me_ctx->search_results[ME_REF_IDX(list_index, ref_pic_index)].hme_sad = 0;
         // Get hme results
         if (me_ctx->search_results[ME_REF_IDX(list_index, ref_pic_index)].do_ref == 0) {
@@ -1619,9 +1614,6 @@ static void prehme_b64(PictureParentControlSet* pcs, uint32_t org_x, uint32_t or
     for (int ref = 0; ref < me_ctx->num_of_ref_to_search; ++ref) {
         int     list_i = ref / MAX_REF_IDX;
         uint8_t ref_i  = (uint8_t)(ref % MAX_REF_IDX);
-        if (ref_i >= me_ctx->num_of_ref_pic_to_search[list_i]) {
-            continue;
-        }
         // Ref Picture Loop
         {
             uint16_t           dist              = 0;
@@ -1664,9 +1656,6 @@ static void prehme_b64(PictureParentControlSet* pcs, uint32_t org_x, uint32_t or
         for (int ref = 0; ref < me_ctx->num_of_ref_to_search; ++ref) {
             int     list_i = ref / MAX_REF_IDX;
             uint8_t ref_i  = (uint8_t)(ref % MAX_REF_IDX);
-            if (ref_i >= me_ctx->num_of_ref_pic_to_search[list_i]) {
-                continue;
-            }
             if (!me_ctx->search_results[ME_REF_IDX(list_i, ref_i)].do_ref) {
                 continue;
             }
@@ -1797,9 +1786,6 @@ static void hme_level0_b64(PictureParentControlSet* pcs, uint32_t org_x, uint32_
     for (int ref = 0; ref < me_ctx->num_of_ref_to_search; ++ref) {
         uint8_t list_index    = (uint8_t)(ref / MAX_REF_IDX);
         uint8_t ref_pic_index = (uint8_t)(ref % MAX_REF_IDX);
-        if (ref_pic_index >= me_ctx->num_of_ref_pic_to_search[list_index]) {
-            continue;
-        }
         // Ref Picture Loop
         {
             // If me_early_exit_th is enabled, skip HME L0 for the current block if the zero-zero SAD is low
@@ -1926,9 +1912,6 @@ static void hme_level1_b64(PictureParentControlSet* pcs, uint32_t org_x, uint32_
     for (int ref = 0; ref < me_ctx->num_of_ref_to_search; ++ref) {
         uint32_t list_index    = ref / MAX_REF_IDX;
         uint8_t  ref_pic_index = (uint8_t)(ref % MAX_REF_IDX);
-        if (ref_pic_index >= me_ctx->num_of_ref_pic_to_search[list_index]) {
-            continue;
-        }
         // Ref Picture Loop
         {
             uint16_t           dist            = 0;
@@ -2008,9 +1991,6 @@ static void hme_level2_b64(PictureParentControlSet* pcs, uint32_t org_x, uint32_
     for (int ref = 0; ref < me_ctx->num_of_ref_to_search; ++ref) {
         int     list_index    = ref / MAX_REF_IDX;
         uint8_t ref_pic_index = (uint8_t)(ref % MAX_REF_IDX);
-        if (ref_pic_index >= me_ctx->num_of_ref_pic_to_search[list_index]) {
-            continue;
-        }
         // Ref Picture Loop
         {
             uint16_t           dist    = 0;
@@ -2084,9 +2064,6 @@ void set_final_search_centre_sb(PictureParentControlSet* pcs, MeContext* me_ctx)
     for (int ref = 0; ref < me_ctx->num_of_ref_to_search; ++ref) {
         list_index    = ref / MAX_REF_IDX;
         ref_pic_index = (uint8_t)(ref % MAX_REF_IDX);
-        if (ref_pic_index >= me_ctx->num_of_ref_pic_to_search[list_index]) {
-            continue;
-        }
         // Ref Picture Loop
         {
             if (me_ctx->enable_hme_flag) {
@@ -2237,9 +2214,6 @@ static void init_zz_sad(PictureParentControlSet* pcs, MeContext* me_ctx, uint32_
     for (int ref = 0; ref < me_ctx->num_of_ref_to_search; ++ref) {
         int     list_i = ref / MAX_REF_IDX;
         uint8_t ref_i  = (uint8_t)(ref % MAX_REF_IDX);
-        if (ref_i >= me_ctx->num_of_ref_pic_to_search[list_i]) {
-            continue;
-        }
         PictureBufferDesc* ref_pic = me_ctx->me_ds_ref_array[ME_REF_IDX(list_i, ref_i)].picture_ptr;
         uint32_t           zz_sad  = get_zz_sad(ref_pic, me_ctx, org_x, org_y, block_width, block_height);
         //normalize for incomplete b64
@@ -2252,9 +2226,6 @@ static void init_zz_sad(PictureParentControlSet* pcs, MeContext* me_ctx, uint32_
         for (int ref = 0; ref < me_ctx->num_of_ref_to_search; ++ref) {
             int     list_i = ref / MAX_REF_IDX;
             uint8_t ref_i  = (uint8_t)(ref % MAX_REF_IDX);
-            if (ref_i >= me_ctx->num_of_ref_pic_to_search[list_i]) {
-                continue;
-            }
             if (ref < 2) {
                 continue;
             }
@@ -2269,21 +2240,16 @@ static void init_zz_sad(PictureParentControlSet* pcs, MeContext* me_ctx, uint32_
     const uint32_t safe_limit_zz_th = me_ctx->me_safe_limit_zz_th;
     if (safe_limit_zz_th) {
         bool me_safe_limit_refs = false;
-        if (pcs->hierarchical_levels > 0 && me_ctx->num_of_list_to_search == 2 &&
+        if (pcs->hierarchical_levels > 0 && me_ctx->num_of_ref_to_search > 1 &&
             pcs->temporal_layer_index >= pcs->hierarchical_levels && pcs->similar_brightness_refs &&
-            me_ctx->zz_sad[ME_REF_IDX(0, 0)] < safe_limit_zz_th &&
-            me_ctx->zz_sad[ME_REF_IDX(1, 0)] < safe_limit_zz_th) {
+            me_ctx->zz_sad[0] < safe_limit_zz_th &&
+            me_ctx->zz_sad[1] < safe_limit_zz_th) {
             me_safe_limit_refs = true;
         }
 
         for (int ref = 0; ref < me_ctx->num_of_ref_to_search; ++ref) {
-            int     list_i = ref / MAX_REF_IDX;
-            uint8_t ref_i  = (uint8_t)(ref % MAX_REF_IDX);
-            if (ref_i >= me_ctx->num_of_ref_pic_to_search[list_i]) {
-                continue;
-            }
-            if (me_safe_limit_refs && ref_i > 0) {
-                me_ctx->search_results[ME_REF_IDX(list_i, ref_i)].do_ref = 0;
+            if (me_safe_limit_refs && ref > 1) {
+                me_ctx->search_results[ref].do_ref = 0;
             }
         }
     }
@@ -2400,9 +2366,6 @@ static void construct_me_candidate_array(PictureParentControlSet* pcs, MeContext
         for (int ref = 0; ref < me_ctx->num_of_ref_to_search; ref++) {
             uint32_t list_index = ref / MAX_REF_IDX;
             uint32_t ref_pic    = ref % MAX_REF_IDX;
-            if (ref_pic >= me_ctx->num_of_ref_pic_to_search[list_index]) {
-                continue;
-            }
             blk_do_ref[ME_REF_IDX(list_index, ref_pic)] =
                 me_ctx->search_results[ME_REF_IDX(list_index, ref_pic)].do_ref;
             if (blk_do_ref[ME_REF_IDX(list_index, ref_pic)] == 0) {
@@ -2424,9 +2387,7 @@ static void construct_me_candidate_array(PictureParentControlSet* pcs, MeContext
             }
             uint32_t list_index    = ref / MAX_REF_IDX;
             uint32_t ref_pic_index = ref % MAX_REF_IDX;
-            if (ref_pic_index >= me_ctx->num_of_ref_pic_to_search[list_index]) {
-                continue;
-            }
+
             //ME was skipped, so do not add this Unipred candidate
             if (blk_do_ref[ME_REF_IDX(list_index, ref_pic_index)] == 0) {
                 continue;

@@ -507,8 +507,6 @@ typedef struct TplControls {
 typedef struct {
     uint8_t   tpl_temporal_layer_index;
     SliceType tpl_slice_type;
-    uint8_t   tpl_ref0_count;
-    uint8_t   tpl_ref1_count;
     uint64_t  tpl_decode_order;
     bool      ref_in_slide_window[ME_NUM_REFS];
     // tpl group index of all ref pictures; -1 if the reference is not in the TPL group (aka sliding
@@ -559,8 +557,8 @@ typedef struct GmControls {
     uint8_t match_sz;
     //enable Pre-processor for GM
     bool pp_enabled;
-    //limit the search to ref index = 0 only
-    bool ref_idx0_only;
+    //limit the search to the first two ref frames (assumed to be the best refs)
+    bool best_ref_only;
     // 0: off, 1: enable early exit from parameter refinement
     uint8_t rfn_early_exit;
     // 0: Generate correspondence points using corners; 1: Generate correspondence points using ME MVs
@@ -757,10 +755,6 @@ typedef struct PictureParentControlSet {
     uint8_t reference_released;
     uint8_t ref_list0_count;
     uint8_t ref_list1_count;
-    // The number of references to try (in ME / MD) in list0.Should be <= ref_list0_count.
-    uint8_t ref_list0_count_try;
-    // The number of references to try (in ME/MD) in list1. Should be <= ref_list1_count.
-    uint8_t          ref_list1_count_try;
     MvReferenceFrame ref_frame_type_arr[SV1_MODE_CTX_REF_FRAMES];
     uint8_t          tot_ref_frame_types;
 

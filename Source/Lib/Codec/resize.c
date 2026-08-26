@@ -1363,11 +1363,6 @@ void scale_source_references(SequenceControlSet* scs, PictureParentControlSet* p
     for (int ref = 0; ref < pcs->av2_cm->ref_frames_info.num_total_refs; ++ref) {
         uint8_t       list_index               = ref / MAX_REF_IDX;
         uint8_t       ref_pic_index            = ref % MAX_REF_IDX;
-        const uint8_t num_of_ref_pic_to_search = (list_index == REF_LIST_0) ? pcs->ref_list0_count
-                                                                            : pcs->ref_list1_count;
-        if (ref_pic_index >= num_of_ref_pic_to_search) {
-            continue;
-        }
         // Ref Picture Loop
         {
             ref_object =
@@ -1506,11 +1501,6 @@ void svt_aom_scale_rec_references(PictureControlSet* pcs, PictureBufferDesc* inp
     for (int ref = 0; ref < ppcs->av2_cm->ref_frames_info.num_total_refs; ++ref) {
         uint8_t       list_index               = ref / MAX_REF_IDX;
         uint8_t       ref_pic_index            = ref % MAX_REF_IDX;
-        const uint8_t num_of_ref_pic_to_search = (list_index == REF_LIST_0) ? ppcs->ref_list0_count
-                                                                            : ppcs->ref_list1_count;
-        if (ref_pic_index >= num_of_ref_pic_to_search) {
-            continue;
-        }
         // Ref Picture Loop
         {
             ref_object = (ReferenceObject*)pcs->ref_pic_ptr_array[ME_REF_IDX(list_index, ref_pic_index)]->object_ptr;
