@@ -62,18 +62,20 @@ void svt_aom_log_set_callback(SvtAv2LogCallback callback, void* context);
 #define LOG_VA_ARGS(...) , ##__VA_ARGS__
 
 #define GET_MACRO_NAME(_0, _1, _2, _3, _4, _5, _6, _7, NAME, ...) NAME
-#define GET_MACRO_NAME2(...) GET_MACRO_NAME(__VA_ARGS__)
-#define MAYBE_UNUSED_ARGS(...)                  \
-    GET_MACRO_NAME2(x LOG_VA_ARGS(__VA_ARGS__), \
-                    CALL_MACRO_7,               \
-                    CALL_MACRO_6,               \
-                    CALL_MACRO_5,               \
-                    CALL_MACRO_4,               \
-                    CALL_MACRO_3,               \
-                    CALL_MACRO_2,               \
-                    CALL_MACRO_1,               \
-                    CALL_MACRO_0)               \
-    (__VA_ARGS__)
+// MSVC traditional preprocessor passes __VA_ARGS__ on as a single token, so the
+// argument count comes out wrong without this extra expansion.
+#define EXPAND_VA_ARGS(x) x
+#define GET_MACRO_NAME2(...) EXPAND_VA_ARGS(GET_MACRO_NAME(__VA_ARGS__))
+#define MAYBE_UNUSED_ARGS(...)                                 \
+    EXPAND_VA_ARGS(GET_MACRO_NAME2(x LOG_VA_ARGS(__VA_ARGS__), \
+                                   CALL_MACRO_7,               \
+                                   CALL_MACRO_6,               \
+                                   CALL_MACRO_5,               \
+                                   CALL_MACRO_4,               \
+                                   CALL_MACRO_3,               \
+                                   CALL_MACRO_2,               \
+                                   CALL_MACRO_1,               \
+                                   CALL_MACRO_0)(__VA_ARGS__))
 
 #define SVT_LOG(format, ...)            \
     do {                                \

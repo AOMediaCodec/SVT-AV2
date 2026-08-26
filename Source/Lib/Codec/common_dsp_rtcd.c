@@ -504,9 +504,7 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
 #endif
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
 #endif
-#if CONFIG_ENABLE_HIGH_BIT_DEPTH
     SET_SSE41(svt_av2_filter_intra_edge_high, svt_av2_filter_intra_edge_high_c, svt_av2_filter_intra_edge_high_sse4_1);
-#endif
     SET_SSE41(svt_av2_filter_intra_edge, svt_av2_filter_intra_edge_c, svt_av2_filter_intra_edge_sse4_1);
     SET_SSE41(svt_av2_upsample_intra_edge, svt_av2_upsample_intra_edge_c, svt_av2_upsample_intra_edge_sse4_1);
     SET_SSE41_AVX2(svt_av2_build_compound_diffwtd_mask_d16, svt_av2_build_compound_diffwtd_mask_d16_c, svt_av2_build_compound_diffwtd_mask_d16_sse4_1, svt_av2_build_compound_diffwtd_mask_d16_avx2);
@@ -1459,6 +1457,9 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
 #endif
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
     SET_NEON(svt_av2_filter_intra_edge_high, svt_av2_filter_intra_edge_high_c, svt_av2_filter_intra_edge_high_neon);
+#else
+    // highbd_intra_prediction_neon.c is compiled out here, so fall back to C.
+    SET_ONLY_C(svt_av2_filter_intra_edge_high, svt_av2_filter_intra_edge_high_c);
 #endif
     SET_NEON(svt_av2_filter_intra_edge, svt_av2_filter_intra_edge_c, svt_av2_filter_intra_edge_neon);
     SET_NEON(svt_av2_upsample_intra_edge, svt_av2_upsample_intra_edge_c, svt_av2_upsample_intra_edge_neon);
@@ -2398,9 +2399,7 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(svt_aom_highbd_blend_a64_mask, svt_aom_highbd_blend_a64_mask_c);
     SET_ONLY_C(svt_aom_highbd_blend_a64_d16_mask, svt_aom_highbd_blend_a64_d16_mask_c);
 #endif
-#if CONFIG_ENABLE_HIGH_BIT_DEPTH
     SET_ONLY_C(svt_av2_filter_intra_edge_high, svt_av2_filter_intra_edge_high_c);
-#endif
     SET_ONLY_C(svt_av2_filter_intra_edge, svt_av2_filter_intra_edge_c);
     SET_ONLY_C(svt_av2_upsample_intra_edge, svt_av2_upsample_intra_edge_c);
     SET_ONLY_C(svt_av2_build_compound_diffwtd_mask_d16, svt_av2_build_compound_diffwtd_mask_d16_c);
