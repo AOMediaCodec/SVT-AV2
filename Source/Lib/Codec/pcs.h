@@ -1126,8 +1126,7 @@ typedef struct PictureControlSetInitData {
     uint8_t    enable_tpl_la;
     uint8_t    tpl_synth_size;
     Av1Common* av1_cm;
-    uint8_t    ref_count_used_list0;
-    uint8_t    ref_count_used_list1;
+    uint8_t    ref_count_used;
 
     uint8_t aq_mode;
     uint8_t calc_hist;

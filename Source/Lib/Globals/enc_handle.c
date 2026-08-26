@@ -1285,9 +1285,7 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
         input_data.enc_dec_segment_col  = (uint16_t)scs->tpl_segment_col_count_array;
         input_data.enc_dec_segment_row  = (uint16_t)scs->tpl_segment_row_count_array;
         MrpCtrls* mrp_ctrl              = &(scs->mrp_ctrls);
-        input_data.ref_count_used_list0 = MAX(mrp_ctrl->base_ref_list0_count, mrp_ctrl->non_base_ref_list0_count);
-
-        input_data.ref_count_used_list1 = MAX(mrp_ctrl->base_ref_list1_count, mrp_ctrl->non_base_ref_list1_count);
+        input_data.ref_count_used       = MAX(mrp_ctrl->base_ref_count, mrp_ctrl->non_base_ref_count);
         input_data.tpl_synth_size = svt_aom_set_tpl_group(NULL,
                                                           svt_aom_get_tpl_group_level(1, scs->static_config.enc_mode),
                                                           input_data.picture_width,
@@ -3070,10 +3068,8 @@ static void set_mrp_ctrl(SequenceControlSet* scs, uint8_t mrp_level) {
     switch (mrp_level) {
     case 0:
         mrp_ctrl->referencing_scheme       = 0;
-        mrp_ctrl->base_ref_list0_count     = 1;
-        mrp_ctrl->base_ref_list1_count     = 0;
-        mrp_ctrl->non_base_ref_list0_count = 1;
-        mrp_ctrl->non_base_ref_list1_count = 0;
+        mrp_ctrl->base_ref_count           = 1;
+        mrp_ctrl->non_base_ref_count       = 1;
         mrp_ctrl->more_5L_refs             = 0;
         mrp_ctrl->safe_limit_nref          = 0;
         mrp_ctrl->safe_limit_zz_th         = 0;
@@ -3083,10 +3079,8 @@ static void set_mrp_ctrl(SequenceControlSet* scs, uint8_t mrp_level) {
 
     case 1:
         mrp_ctrl->referencing_scheme       = 1;
-        mrp_ctrl->base_ref_list0_count     = 4;
-        mrp_ctrl->base_ref_list1_count     = 3;
-        mrp_ctrl->non_base_ref_list0_count = 4;
-        mrp_ctrl->non_base_ref_list1_count = 3;
+        mrp_ctrl->base_ref_count           = 7;
+        mrp_ctrl->non_base_ref_count       = 7;
         mrp_ctrl->more_5L_refs             = 1;
         mrp_ctrl->safe_limit_nref          = 0;
         mrp_ctrl->safe_limit_zz_th         = 0;
@@ -3096,10 +3090,8 @@ static void set_mrp_ctrl(SequenceControlSet* scs, uint8_t mrp_level) {
 
     case 2:
         mrp_ctrl->referencing_scheme       = 1;
-        mrp_ctrl->base_ref_list0_count     = 4;
-        mrp_ctrl->base_ref_list1_count     = 3;
-        mrp_ctrl->non_base_ref_list0_count = 4;
-        mrp_ctrl->non_base_ref_list1_count = 3;
+        mrp_ctrl->base_ref_count           = 7;
+        mrp_ctrl->non_base_ref_count       = 7;
         mrp_ctrl->more_5L_refs             = 1;
         mrp_ctrl->safe_limit_nref          = 0;
         mrp_ctrl->safe_limit_zz_th         = 0;
@@ -3108,10 +3100,8 @@ static void set_mrp_ctrl(SequenceControlSet* scs, uint8_t mrp_level) {
         break;
     case 3:
         mrp_ctrl->referencing_scheme       = 1;
-        mrp_ctrl->base_ref_list0_count     = 4;
-        mrp_ctrl->base_ref_list1_count     = 3;
-        mrp_ctrl->non_base_ref_list0_count = 4;
-        mrp_ctrl->non_base_ref_list1_count = 3;
+        mrp_ctrl->base_ref_count           = 7;
+        mrp_ctrl->non_base_ref_count       = 7;
         mrp_ctrl->more_5L_refs             = 1;
         mrp_ctrl->safe_limit_nref          = 0;
         mrp_ctrl->safe_limit_zz_th         = 0;
@@ -3120,10 +3110,8 @@ static void set_mrp_ctrl(SequenceControlSet* scs, uint8_t mrp_level) {
         break;
     case 4:
         mrp_ctrl->referencing_scheme       = 1;
-        mrp_ctrl->base_ref_list0_count     = 4;
-        mrp_ctrl->base_ref_list1_count     = 3;
-        mrp_ctrl->non_base_ref_list0_count = 4;
-        mrp_ctrl->non_base_ref_list1_count = 3;
+        mrp_ctrl->base_ref_count           = 7;
+        mrp_ctrl->non_base_ref_count       = 7;
         mrp_ctrl->more_5L_refs             = 1;
         mrp_ctrl->safe_limit_nref          = 1;
         mrp_ctrl->safe_limit_zz_th         = 60000;
@@ -3132,10 +3120,8 @@ static void set_mrp_ctrl(SequenceControlSet* scs, uint8_t mrp_level) {
         break;
     case 5:
         mrp_ctrl->referencing_scheme       = 0;
-        mrp_ctrl->base_ref_list0_count     = 4;
-        mrp_ctrl->base_ref_list1_count     = 3;
-        mrp_ctrl->non_base_ref_list0_count = 4;
-        mrp_ctrl->non_base_ref_list1_count = 3;
+        mrp_ctrl->base_ref_count           = 7;
+        mrp_ctrl->non_base_ref_count       = 7;
         mrp_ctrl->more_5L_refs             = 0;
         mrp_ctrl->safe_limit_nref          = 2;
         mrp_ctrl->safe_limit_zz_th         = 60000;
@@ -3144,10 +3130,8 @@ static void set_mrp_ctrl(SequenceControlSet* scs, uint8_t mrp_level) {
         break;
     case 6:
         mrp_ctrl->referencing_scheme       = 0;
-        mrp_ctrl->base_ref_list0_count     = 3;
-        mrp_ctrl->base_ref_list1_count     = 2;
-        mrp_ctrl->non_base_ref_list0_count = 3;
-        mrp_ctrl->non_base_ref_list1_count = 2;
+        mrp_ctrl->base_ref_count           = 5;
+        mrp_ctrl->non_base_ref_count       = 5;
         mrp_ctrl->more_5L_refs             = 0;
         mrp_ctrl->safe_limit_nref          = 2;
         mrp_ctrl->safe_limit_zz_th         = 60000;
@@ -3156,10 +3140,8 @@ static void set_mrp_ctrl(SequenceControlSet* scs, uint8_t mrp_level) {
         break;
     case 7:
         mrp_ctrl->referencing_scheme       = 0;
-        mrp_ctrl->base_ref_list0_count     = 3;
-        mrp_ctrl->base_ref_list1_count     = 2;
-        mrp_ctrl->non_base_ref_list0_count = 2;
-        mrp_ctrl->non_base_ref_list1_count = 2;
+        mrp_ctrl->base_ref_count           = 5;
+        mrp_ctrl->non_base_ref_count       = 4;
         mrp_ctrl->more_5L_refs             = 0;
         mrp_ctrl->safe_limit_nref          = 2;
         mrp_ctrl->safe_limit_zz_th         = 60000;
@@ -3168,10 +3150,8 @@ static void set_mrp_ctrl(SequenceControlSet* scs, uint8_t mrp_level) {
         break;
     case 8:
         mrp_ctrl->referencing_scheme       = 0;
-        mrp_ctrl->base_ref_list0_count     = 2;
-        mrp_ctrl->base_ref_list1_count     = 2;
-        mrp_ctrl->non_base_ref_list0_count = 2;
-        mrp_ctrl->non_base_ref_list1_count = 2;
+        mrp_ctrl->base_ref_count           = 4;
+        mrp_ctrl->non_base_ref_count       = 4;
         mrp_ctrl->more_5L_refs             = 0;
         mrp_ctrl->safe_limit_nref          = 2;
         mrp_ctrl->safe_limit_zz_th         = 60000;
@@ -3180,10 +3160,8 @@ static void set_mrp_ctrl(SequenceControlSet* scs, uint8_t mrp_level) {
         break;
     case 9:
         mrp_ctrl->referencing_scheme       = 0;
-        mrp_ctrl->base_ref_list0_count     = 3;
-        mrp_ctrl->base_ref_list1_count     = 2;
-        mrp_ctrl->non_base_ref_list0_count = 1;
-        mrp_ctrl->non_base_ref_list1_count = 1;
+        mrp_ctrl->base_ref_count           = 5;
+        mrp_ctrl->non_base_ref_count       = 2;
         mrp_ctrl->more_5L_refs             = 0;
         mrp_ctrl->safe_limit_nref          = 2;
         mrp_ctrl->safe_limit_zz_th         = 60000;
@@ -3192,10 +3170,8 @@ static void set_mrp_ctrl(SequenceControlSet* scs, uint8_t mrp_level) {
         break;
     case 10:
         mrp_ctrl->referencing_scheme       = 0;
-        mrp_ctrl->base_ref_list0_count     = 2;
-        mrp_ctrl->base_ref_list1_count     = 2;
-        mrp_ctrl->non_base_ref_list0_count = 1;
-        mrp_ctrl->non_base_ref_list1_count = 1;
+        mrp_ctrl->base_ref_count           = 4;
+        mrp_ctrl->non_base_ref_count       = 2;
         mrp_ctrl->more_5L_refs             = 0;
         mrp_ctrl->safe_limit_nref          = 2;
         mrp_ctrl->safe_limit_zz_th         = 60000;
@@ -3204,10 +3180,8 @@ static void set_mrp_ctrl(SequenceControlSet* scs, uint8_t mrp_level) {
         break;
     case 11:
         mrp_ctrl->referencing_scheme       = 0;
-        mrp_ctrl->base_ref_list0_count     = 1;
-        mrp_ctrl->base_ref_list1_count     = 1;
-        mrp_ctrl->non_base_ref_list0_count = 1;
-        mrp_ctrl->non_base_ref_list1_count = 1;
+        mrp_ctrl->base_ref_count           = 2;
+        mrp_ctrl->non_base_ref_count       = 2;
         mrp_ctrl->more_5L_refs             = 0;
         mrp_ctrl->safe_limit_nref          = 0;
         mrp_ctrl->safe_limit_zz_th         = 0;
@@ -3220,8 +3194,6 @@ static void set_mrp_ctrl(SequenceControlSet* scs, uint8_t mrp_level) {
     }
     // For low delay mode, list1 references are not used
     if (scs->static_config.pred_structure == LOW_DELAY && scs->static_config.rate_control_mode == SVT_AV2_RC_MODE_CBR) {
-        mrp_ctrl->base_ref_list1_count     = 0;
-        mrp_ctrl->non_base_ref_list1_count = 0;
         if (scs->use_flat_ipp) {
             mrp_ctrl->referencing_scheme  = 0;
             mrp_ctrl->more_5L_refs        = 0;
@@ -3232,16 +3204,11 @@ static void set_mrp_ctrl(SequenceControlSet* scs, uint8_t mrp_level) {
     }
     if (scs->static_config.pred_structure == LOW_DELAY) {
         if (scs->use_flat_ipp) {
-            mrp_ctrl->flat_max_refs = MAX(
-                MAX(scs->mrp_ctrls.base_ref_list0_count, scs->mrp_ctrls.base_ref_list1_count),
-                MAX(scs->mrp_ctrls.non_base_ref_list0_count, scs->mrp_ctrls.non_base_ref_list1_count));
+            mrp_ctrl->flat_max_refs = MAX(scs->mrp_ctrls.base_ref_count, scs->mrp_ctrls.non_base_ref_count);
         }
-        mrp_ctrl->ld_reduce_ref_buffs = (mrp_ctrl->base_ref_list0_count <= 1 && mrp_ctrl->base_ref_list1_count <= 1 &&
-                                         mrp_ctrl->non_base_ref_list0_count <= 1 &&
-                                         mrp_ctrl->non_base_ref_list1_count <= 1)
+        mrp_ctrl->ld_reduce_ref_buffs = (mrp_ctrl->base_ref_count <= 2 && mrp_ctrl->non_base_ref_count <= 2)
             ? 2
-            : (mrp_ctrl->base_ref_list0_count <= 2 && mrp_ctrl->base_ref_list1_count <= 2 &&
-               mrp_ctrl->non_base_ref_list0_count <= 2 && mrp_ctrl->non_base_ref_list1_count <= 2)
+            : (mrp_ctrl->base_ref_count <= 4 && mrp_ctrl->non_base_ref_count <= 4)
             ? 1
             : 0;
     } else {
