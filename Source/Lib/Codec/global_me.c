@@ -188,10 +188,8 @@ void svt_aom_global_motion_estimation(PictureParentControlSet* pcs, PictureBuffe
     PictureBufferDesc* sixteenth_picture_ptr = pa_reference_object->sixteenth_downsampled_picture_ptr;
     WarpedMotionParams gm_params[ME_NUM_REFS];
     // Initilize wmtype to be IDENTITY for all references frames
-    for (uint32_t list_index = REF_LIST_0; list_index < MAX_NUM_OF_REF_PIC_LIST; ++list_index) {
-        for (uint32_t ref_pic_index = 0; ref_pic_index < REF_LIST_MAX_DEPTH; ++ref_pic_index) {
-            gm_params[ME_REF_IDX(list_index, ref_pic_index)].wmtype = IDENTITY;
-        }
+    for (int ref = 0; ref < pcs->av2_cm->ref_frames_info.num_total_refs; ++ref) {
+        gm_params[ref].wmtype = IDENTITY;
     }
     // Derive total_me_sad
     uint32_t total_me_sad = 0;
@@ -255,7 +253,18 @@ void svt_aom_global_motion_estimation(PictureParentControlSet* pcs, PictureBuffe
                                                          frm_corners,
                                                          MAX_CORNERS);
         }
-        for (uint32_t list_index = REF_LIST_0; list_index < MAX_NUM_OF_REF_PIC_LIST; ++list_index) {
+        for (int ref = 0; ref < pcs->av2_cm->ref_frames_info.num_total_refs; ++ref) {
+            uint32_t list_index    = ref / MAX_REF_IDX;
+            uint32_t ref_pic_index = ref % MAX_REF_IDX;
+
+            // After finishing list0, decide whether to skip list1 entirely (matches the original
+            // "if (list_index == 0) { ...; break; }" check that ran once, right after list0's loop).
+            if (list_index == 1 && ref_pic_index == 0 && pcs->gm_ctrls.identiy_exit) {
+                if (gm_params[ME_REF_IDX(0, 0)].wmtype == IDENTITY) {
+                    break;
+                }
+            }
+
             uint32_t num_of_ref_pic_to_search = list_index == REF_LIST_0 ? pcs->ref_list0_count_try
                                                                          : pcs->ref_list1_count_try;
             if (global_motion_estimation_level == 1) {
@@ -268,8 +277,12 @@ void svt_aom_global_motion_estimation(PictureParentControlSet* pcs, PictureBuffe
                 num_of_ref_pic_to_search = MIN(num_of_ref_pic_to_search, 1);
             }
 
+            if (ref_pic_index >= num_of_ref_pic_to_search) {
+                continue;
+            }
+
             // Ref Picture Loop
-            for (uint32_t ref_pic_index = 0; ref_pic_index < num_of_ref_pic_to_search; ++ref_pic_index) {
+            {
                 PaReferenceObject* ref_object =
                     (PaReferenceObject*)pcs->ref_pa_pic_ptr_array[ME_REF_IDX(list_index, ref_pic_index)]->object_ptr;
 
@@ -322,22 +335,19 @@ void svt_aom_global_motion_estimation(PictureParentControlSet* pcs, PictureBuffe
                                       list_index,
                                       ref_pic_index);
             }
-
-            if (pcs->gm_ctrls.identiy_exit) {
-                if (list_index == 0) {
-                    if (gm_params[ME_REF_IDX(0, 0)].wmtype == IDENTITY) {
-                        break;
-                    }
-                }
-            }
         }
     }
 
-    for (uint32_t list_index = REF_LIST_0; list_index < MAX_NUM_OF_REF_PIC_LIST; ++list_index) {
+    for (int ref = 0; ref < pcs->av2_cm->ref_frames_info.num_total_refs; ++ref) {
+        uint32_t list_index    = ref / MAX_REF_IDX;
+        uint32_t ref_pic_index = ref % MAX_REF_IDX;
         const uint32_t num_of_ref_pic_to_search = list_index == REF_LIST_0 ? pcs->ref_list0_count
                                                                            : pcs->ref_list1_count;
+        if (ref_pic_index >= num_of_ref_pic_to_search) {
+            continue;
+        }
         // Ref Picture Loop
-        for (uint32_t ref_pic_index = 0; ref_pic_index < num_of_ref_pic_to_search; ++ref_pic_index) {
+        {
             if (gm_params[ME_REF_IDX(list_index, ref_pic_index)].wmtype == IDENTITY) {
                 continue;
             }

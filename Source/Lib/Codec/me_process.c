@@ -219,39 +219,45 @@ void* svt_aom_motion_estimation_kernel(void* input_ptr) {
                                 me_context_ptr->me_ctx->is_ref                      = pcs->is_ref;
 
                                 if (pcs->frame_resize_enabled) {
-                                    for (int i = 0; i < me_context_ptr->me_ctx->num_of_list_to_search; i++) {
-                                        for (int j = 0; j < me_context_ptr->me_ctx->num_of_ref_pic_to_search[i]; j++) {
-                                            //assert((int)pcs->ref_pa_pic_ptr_array[ME_REF_IDX(i, j)]->live_count > 0);
-                                            uint8_t resize_denom_idx = svt_aom_get_denom_idx(pcs->resize_denom);
-                                            PaReferenceObject* ref_object =
-                                                (PaReferenceObject*)pcs->ref_pa_pic_ptr_array[ME_REF_IDX(i, j)]->object_ptr;
-                                            me_context_ptr->me_ctx->me_ds_ref_array[ME_REF_IDX(i, j)].picture_ptr =
-                                                ref_object->downscaled_input_padded_picture_ptr[resize_denom_idx];
-                                            me_context_ptr->me_ctx->me_ds_ref_array[ME_REF_IDX(i, j)].quarter_picture_ptr =
-                                                ref_object
-                                                    ->downscaled_quarter_downsampled_picture_ptr[resize_denom_idx];
-                                            me_context_ptr->me_ctx->me_ds_ref_array[ME_REF_IDX(i, j)].sixteenth_picture_ptr =
-                                                ref_object
-                                                    ->downscaled_sixteenth_downsampled_picture_ptr[resize_denom_idx];
-                                            me_context_ptr->me_ctx->me_ds_ref_array[ME_REF_IDX(i, j)].picture_number =
-                                                ref_object->picture_number;
+                                    for (int ref = 0; ref < me_context_ptr->me_ctx->num_of_ref_to_search; ref++) {
+                                        int i = ref / MAX_REF_IDX;
+                                        int j = ref % MAX_REF_IDX;
+                                        if (j >= me_context_ptr->me_ctx->num_of_ref_pic_to_search[i]) {
+                                            continue;
                                         }
+                                        //assert((int)pcs->ref_pa_pic_ptr_array[ME_REF_IDX(i, j)]->live_count > 0);
+                                        uint8_t resize_denom_idx = svt_aom_get_denom_idx(pcs->resize_denom);
+                                        PaReferenceObject* ref_object =
+                                            (PaReferenceObject*)pcs->ref_pa_pic_ptr_array[ME_REF_IDX(i, j)]->object_ptr;
+                                        me_context_ptr->me_ctx->me_ds_ref_array[ME_REF_IDX(i, j)].picture_ptr =
+                                            ref_object->downscaled_input_padded_picture_ptr[resize_denom_idx];
+                                        me_context_ptr->me_ctx->me_ds_ref_array[ME_REF_IDX(i, j)].quarter_picture_ptr =
+                                            ref_object
+                                                ->downscaled_quarter_downsampled_picture_ptr[resize_denom_idx];
+                                        me_context_ptr->me_ctx->me_ds_ref_array[ME_REF_IDX(i, j)].sixteenth_picture_ptr =
+                                            ref_object
+                                                ->downscaled_sixteenth_downsampled_picture_ptr[resize_denom_idx];
+                                        me_context_ptr->me_ctx->me_ds_ref_array[ME_REF_IDX(i, j)].picture_number =
+                                            ref_object->picture_number;
                                     }
                                 } else {
-                                    for (int i = 0; i < me_context_ptr->me_ctx->num_of_list_to_search; i++) {
-                                        for (int j = 0; j < me_context_ptr->me_ctx->num_of_ref_pic_to_search[i]; j++) {
-                                            //assert((int)pcs->ref_pa_pic_ptr_array[ME_REF_IDX(i, j)]->live_count > 0);
-                                            PaReferenceObject* ref_object =
-                                                (PaReferenceObject*)pcs->ref_pa_pic_ptr_array[ME_REF_IDX(i, j)]->object_ptr;
-                                            me_context_ptr->me_ctx->me_ds_ref_array[ME_REF_IDX(i, j)].picture_ptr =
-                                                ref_object->input_padded_pic;
-                                            me_context_ptr->me_ctx->me_ds_ref_array[ME_REF_IDX(i, j)].quarter_picture_ptr =
-                                                ref_object->quarter_downsampled_picture_ptr;
-                                            me_context_ptr->me_ctx->me_ds_ref_array[ME_REF_IDX(i, j)].sixteenth_picture_ptr =
-                                                ref_object->sixteenth_downsampled_picture_ptr;
-                                            me_context_ptr->me_ctx->me_ds_ref_array[ME_REF_IDX(i, j)].picture_number =
-                                                ref_object->picture_number;
+                                    for (int ref = 0; ref < me_context_ptr->me_ctx->num_of_ref_to_search; ref++) {
+                                        int i = ref / MAX_REF_IDX;
+                                        int j = ref % MAX_REF_IDX;
+                                        if (j >= me_context_ptr->me_ctx->num_of_ref_pic_to_search[i]) {
+                                            continue;
                                         }
+                                        //assert((int)pcs->ref_pa_pic_ptr_array[ME_REF_IDX(i, j)]->live_count > 0);
+                                        PaReferenceObject* ref_object =
+                                            (PaReferenceObject*)pcs->ref_pa_pic_ptr_array[ME_REF_IDX(i, j)]->object_ptr;
+                                        me_context_ptr->me_ctx->me_ds_ref_array[ME_REF_IDX(i, j)].picture_ptr =
+                                            ref_object->input_padded_pic;
+                                        me_context_ptr->me_ctx->me_ds_ref_array[ME_REF_IDX(i, j)].quarter_picture_ptr =
+                                            ref_object->quarter_downsampled_picture_ptr;
+                                        me_context_ptr->me_ctx->me_ds_ref_array[ME_REF_IDX(i, j)].sixteenth_picture_ptr =
+                                            ref_object->sixteenth_downsampled_picture_ptr;
+                                        me_context_ptr->me_ctx->me_ds_ref_array[ME_REF_IDX(i, j)].picture_number =
+                                            ref_object->picture_number;
                                     }
                                 }
                             }
