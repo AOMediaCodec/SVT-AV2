@@ -785,8 +785,6 @@ typedef struct ModeDecisionContext {
     bool mds_do_chroma;
     // Store intra prediction for inter-intra
     uint8_t**      intrapred_buf;
-    TXFM_CONTEXT*  above_txfm_context;
-    TXFM_CONTEXT*  left_txfm_context;
     IntraCtrls     intra_ctrls;
     MrlCtrls       mrls_ctrls;
     MdRateEstCtrls rate_est_ctrls;

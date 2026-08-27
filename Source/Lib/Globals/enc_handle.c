@@ -3768,7 +3768,6 @@ static void copy_api_from_app(SequenceControlSet* scs, SvtAv2EncConfiguration* c
         ? HIGHER_THAN_CLASS_1_REGION_SPLIT_PER_HEIGHT
         : 1;
 
-    scs->pic_based_rate_est   = false;
     scs->block_mean_calc_prec = BLOCK_MEAN_PREC_SUB;
     scs->speed_control_flag   = 0;
 

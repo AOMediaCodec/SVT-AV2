@@ -95,8 +95,6 @@ typedef struct MacroBlockD {
     MbModeInfo*    chroma_above_mbmi;
     MbModeInfo*    chroma_left_mbmi;
     FRAME_CONTEXT* tile_ctx;
-    TXFM_CONTEXT*  above_txfm_context;
-    TXFM_CONTEXT*  left_txfm_context;
     BlockSize      bsize;
 } MacroBlockD;
 

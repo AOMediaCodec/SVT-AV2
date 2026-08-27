@@ -287,7 +287,6 @@ typedef struct PictureControlSet {
     NeighborArrayUnit** ep_cr_dc_sign_level_coeff_na_update;
     NeighborArrayUnit** ep_cb_dc_sign_level_coeff_na_update;
     NeighborArrayUnit** ep_partition_context_na;
-    NeighborArrayUnit** ep_txfm_context_na;
 
     // Entropy Coding Neighbor Arrays
     NeighborArrayUnit** partition_context_na;

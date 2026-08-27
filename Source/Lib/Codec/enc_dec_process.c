@@ -182,7 +182,6 @@ static void reset_encode_pass_neighbor_arrays(PictureControlSet* pcs, uint16_t t
     svt_aom_neighbor_array_unit_reset(pcs->ep_cb_dc_sign_level_coeff_na_update[tile_idx]);
     svt_aom_neighbor_array_unit_reset(pcs->ep_cr_dc_sign_level_coeff_na_update[tile_idx]);
     svt_aom_neighbor_array_unit_reset(pcs->ep_partition_context_na[tile_idx]);
-    svt_aom_neighbor_array_unit_reset(pcs->ep_txfm_context_na[tile_idx]);
     // TODO(Joel): 8-bit ep_luma_recon_na (Cb,Cr) when is_16bit==0?
     if (pcs->ppcs->scs->is_16bit_pipeline) {
         svt_aom_neighbor_array_unit_reset(pcs->ep_luma_recon_na_16bit[tile_idx]);
@@ -1730,37 +1729,28 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                                              sb_origin_x / 4);
 
                         if (pcs->cdf_ctrl.enabled) {
-                            if (scs->pic_based_rate_est && scs->enc_dec_segment_row_count_array == 1 &&
-                                scs->enc_dec_segment_col_count_array == 1) {
-                                if (sb_index == 0) {
-                                    pcs->ec_ctx_array[sb_index] = pcs->md_frame_context;
-                                } else {
-                                    pcs->ec_ctx_array[sb_index] = pcs->ec_ctx_array[sb_index - 1];
-                                }
+                            // Use the latest available CDF for the current SB
+                            // Use the weighted average of left (3x) and top right (1x) if available.
+                            int8_t top_right_available = ((int32_t)(sb_origin_y >> MI_SIZE_LOG2) >
+                                                          sb_ptr->tile_info.mi_row_start) &&
+                                ((int32_t)((sb_origin_x + (1 << sb_size_log2)) >> MI_SIZE_LOG2) <
+                                 sb_ptr->tile_info.mi_col_end);
+
+                            int8_t left_available = ((int32_t)(sb_origin_x >> MI_SIZE_LOG2) >
+                                                     sb_ptr->tile_info.mi_col_start);
+
+                            if (!left_available && !top_right_available) {
+                                pcs->ec_ctx_array[sb_index] = pcs->md_frame_context;
+                            } else if (!left_available) {
+                                pcs->ec_ctx_array[sb_index] = pcs->ec_ctx_array[sb_index - pic_width_in_sb + 1];
+                            } else if (!top_right_available) {
+                                pcs->ec_ctx_array[sb_index] = pcs->ec_ctx_array[sb_index - 1];
                             } else {
-                                // Use the latest available CDF for the current SB
-                                // Use the weighted average of left (3x) and top right (1x) if available.
-                                int8_t top_right_available = ((int32_t)(sb_origin_y >> MI_SIZE_LOG2) >
-                                                              sb_ptr->tile_info.mi_row_start) &&
-                                    ((int32_t)((sb_origin_x + (1 << sb_size_log2)) >> MI_SIZE_LOG2) <
-                                     sb_ptr->tile_info.mi_col_end);
-
-                                int8_t left_available = ((int32_t)(sb_origin_x >> MI_SIZE_LOG2) >
-                                                         sb_ptr->tile_info.mi_col_start);
-
-                                if (!left_available && !top_right_available) {
-                                    pcs->ec_ctx_array[sb_index] = pcs->md_frame_context;
-                                } else if (!left_available) {
-                                    pcs->ec_ctx_array[sb_index] = pcs->ec_ctx_array[sb_index - pic_width_in_sb + 1];
-                                } else if (!top_right_available) {
-                                    pcs->ec_ctx_array[sb_index] = pcs->ec_ctx_array[sb_index - 1];
-                                } else {
-                                    pcs->ec_ctx_array[sb_index] = pcs->ec_ctx_array[sb_index - 1];
-                                    svt_av2_avg_cdf_symbols(&pcs->ec_ctx_array[sb_index],
-                                                            &pcs->ec_ctx_array[sb_index - pic_width_in_sb + 1],
-                                                            AVG_CDF_WEIGHT_LEFT,
-                                                            AVG_CDF_WEIGHT_TOP);
-                                }
+                                pcs->ec_ctx_array[sb_index] = pcs->ec_ctx_array[sb_index - 1];
+                                svt_av2_avg_cdf_symbols(&pcs->ec_ctx_array[sb_index],
+                                                        &pcs->ec_ctx_array[sb_index - pic_width_in_sb + 1],
+                                                        AVG_CDF_WEIGHT_LEFT,
+                                                        AVG_CDF_WEIGHT_TOP);
                             }
                             // Initial Rate Estimation of the syntax elements
                             if (pcs->cdf_ctrl.update_se) {

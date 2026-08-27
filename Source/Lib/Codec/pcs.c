@@ -117,7 +117,6 @@ static void picture_control_set_dctor(Ptr p) {
     SVT_DELETE_PTR_ARRAY(obj->ep_cr_recon_na_16bit, tile_cnt);
     // SVT_DELETE(obj->ep_partition_context_na); //Jing: Double check here
     SVT_DELETE_PTR_ARRAY(obj->ep_partition_context_na, tile_cnt);
-    SVT_DELETE_PTR_ARRAY(obj->ep_txfm_context_na, tile_cnt);
 
     for (depth = 0; depth < NA_TOT_CNT; depth++) {
         SVT_DELETE_PTR_ARRAY(obj->mdleaf_partition_na[depth], tile_cnt);
@@ -823,7 +822,6 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
     SVT_ALLOC_PTR_ARRAY(object_ptr->ep_cb_dc_sign_level_coeff_na_update, total_tile_cnt);
     SVT_ALLOC_PTR_ARRAY(object_ptr->ep_cr_dc_sign_level_coeff_na_update, total_tile_cnt);
     SVT_ALLOC_PTR_ARRAY(object_ptr->ep_partition_context_na, total_tile_cnt);
-    SVT_ALLOC_PTR_ARRAY(object_ptr->ep_txfm_context_na, total_tile_cnt);
     // Entropy
     SVT_ALLOC_PTR_ARRAY(object_ptr->partition_context_na, total_tile_cnt);
     SVT_ALLOC_PTR_ARRAY(object_ptr->luma_dc_sign_level_coeff_na, total_tile_cnt);
@@ -932,16 +930,6 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
                 na_max_pic_w,
                 na_max_pic_h,
                 sizeof(PARTITION_CONTEXT),
-                PU_NEIGHBOR_ARRAY_GRANULARITY,
-                PU_NEIGHBOR_ARRAY_GRANULARITY,
-                NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK,
-            },
-            // Encode pass txfm neighbor array
-            {
-                &object_ptr->ep_txfm_context_na[tile_idx],
-                na_max_pic_w,
-                na_max_pic_h,
-                sizeof(TXFM_CONTEXT),
                 PU_NEIGHBOR_ARRAY_GRANULARITY,
                 PU_NEIGHBOR_ARRAY_GRANULARITY,
                 NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK,
