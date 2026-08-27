@@ -505,7 +505,7 @@ static int crf_qindex_calc(PictureControlSet* pcs, RATE_CONTROL* rc, int qp) {
             ReferenceObject* ref_obj_l1 = NULL;
             uint8_t ref_tmp_layer = ref_obj_l0->tmp_layer_idx;
             if (pcs->slice_type == B_SLICE && pcs->ppcs->av2_cm->ref_frames_info.num_total_refs > 1) {
-                ref_obj_l1 = get_ref_obj(pcs, REF_LIST_0, 1);
+                ref_obj_l1    = get_ref_obj(pcs, REF_LIST_0, 1);
                 ref_tmp_layer = MAX(ref_tmp_layer, ref_obj_l1->tmp_layer_idx);
             }
             active_best_quality    = rc->arf_q;

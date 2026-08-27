@@ -1982,7 +1982,6 @@ static void perform_md_reference_pruning(PictureControlSet* pcs, ModeDecisionCon
     if (ctx->ref_pruning_ctrls.check_closest_multiplier && early_inter_distortion_array[0] < th &&
         early_inter_distortion_array[REF_LIST_MAX_DEPTH] < th) {
         for (int ref = 0; ref < pcs->ppcs->av2_cm->ref_frames_info.num_total_refs; ref++) {
-            unsigned ri = ref % MAX_REF_IDX;
             for (unsigned gi = 0; gi < TOT_INTER_GROUP; gi++) {
                 if (ref < 2 || ctx->ref_pruning_ctrls.max_dev_to_best[gi] == (uint32_t)~0) {
                     ctx->ref_filtering_res[gi][ref].do_ref = 1;

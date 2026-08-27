@@ -115,8 +115,8 @@ SvtErrorType svt_aom_tpl_disp_context_ctor(ThreadContext* thread_ctx, const EncH
 /* this function sets up ME refs for a regular pic*/
 static void tpl_regular_setup_me_refs(PictureParentControlSet* base_pcs, PictureParentControlSet* cur_pcs) {
     for (int ref = 0; ref < cur_pcs->av2_cm->ref_frames_info.num_total_refs; ref++) {
-        uint8_t list_index     = ref / MAX_REF_IDX;
-        uint8_t ref_idx        = ref % MAX_REF_IDX;
+        uint8_t list_index = ref / MAX_REF_IDX;
+        uint8_t ref_idx    = ref % MAX_REF_IDX;
         // Ref Picture Loop
         {
             uint64_t ref_poc = cur_pcs->ref_pic_poc_array[ME_REF_IDX(list_index, ref_idx)];

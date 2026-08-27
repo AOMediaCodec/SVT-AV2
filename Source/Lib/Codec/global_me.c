@@ -265,14 +265,15 @@ void svt_aom_global_motion_estimation(PictureParentControlSet* pcs, PictureBuffe
                 }
             }
 
-            uint32_t max_ref_to_search = pcs->av2_cm->ref_frames_info.num_total_refs;
+            int max_ref_to_search = pcs->av2_cm->ref_frames_info.num_total_refs;
             if (global_motion_estimation_level == 1) {
                 max_ref_to_search = MIN(max_ref_to_search, 2);
             } else if (global_motion_estimation_level == 2) {
                 max_ref_to_search = MIN(max_ref_to_search, 4);
             }
 
-            if (ref >= max_ref_to_search || pcs->temporal_layer_index > 0 && pcs->gm_ctrls.best_ref_only && ref > 1) {
+            if ((ref >= max_ref_to_search) ||
+                (pcs->temporal_layer_index > 0 && pcs->gm_ctrls.best_ref_only && ref > 1)) {
                 continue;
             }
 
@@ -334,8 +335,8 @@ void svt_aom_global_motion_estimation(PictureParentControlSet* pcs, PictureBuffe
     }
 
     for (int ref = 0; ref < pcs->av2_cm->ref_frames_info.num_total_refs; ++ref) {
-        uint32_t       list_index               = ref / MAX_REF_IDX;
-        uint32_t       ref_pic_index            = ref % MAX_REF_IDX;
+        uint32_t list_index    = ref / MAX_REF_IDX;
+        uint32_t ref_pic_index = ref % MAX_REF_IDX;
         // Ref Picture Loop
         {
             if (gm_params[ME_REF_IDX(list_index, ref_pic_index)].wmtype == IDENTITY) {

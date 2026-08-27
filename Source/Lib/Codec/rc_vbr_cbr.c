@@ -918,17 +918,17 @@ static int calc_active_best_quality_no_stats_cbr(PictureControlSet* pcs, int act
             }
         } else {
             // Inherit qp from reference qps. Derive the temporal layer of the reference pictures
-            ReferenceObject* ref_obj = get_ref_obj(pcs, REF_LIST_0, 0);
+            ReferenceObject* ref_obj        = get_ref_obj(pcs, REF_LIST_0, 0);
             uint16_t         ref_base_q_idx = pcs->ref_base_q_idx[ME_REF_IDX(REF_LIST_0, 0)];
-            uint8_t max_tmp_layer  = ref_obj->tmp_layer_idx;
-            int     dist           = abs((int)pcs->picture_number - (int)ref_obj->ref_poc);
-            bool    best_is_islice = ref_obj->slice_type == I_SLICE;
+            uint8_t          max_tmp_layer  = ref_obj->tmp_layer_idx;
+            int              dist           = abs((int)pcs->picture_number - (int)ref_obj->ref_poc);
+            bool             best_is_islice = ref_obj->slice_type == I_SLICE;
 
             // Check remaining list0 refs
             for (int i = 1; i < ppcs->av2_cm->ref_frames_info.num_total_refs; i++) {
                 int list_idx = i / 4;
-                int ref_idx = i % 4;
-                ref_obj = get_ref_obj(pcs, list_idx, ref_idx);
+                int ref_idx  = i % 4;
+                ref_obj      = get_ref_obj(pcs, list_idx, ref_idx);
                 if (ref_obj->slice_type != I_SLICE) {
                     // If ref is from lower temporal layer(or the same but a temporally closer ref), or the
                     // first ref was an I_SLICE, update the QP info
@@ -1227,8 +1227,8 @@ static int NOINLINE find_min_ref_base_q_idx(PictureControlSet* pcs) {
     int ref_base_q_idx = INT_MAX;
     int cnt            = pcs->ppcs->av2_cm->ref_frames_info.num_total_refs;
     for (int i = 0; i < cnt; i++) {
-        int list_idx = i / 4;
-        int ref_idx = i % 4;
+        int              list_idx = i / 4;
+        int              ref_idx  = i % 4;
         ReferenceObject* ref_obj  = get_ref_obj(pcs, list_idx, ref_idx);
         bool             pic_used = ref_obj->tmp_layer_idx < pcs->temporal_layer_index || pcs->scs->use_flat_ipp;
         if (pcs->ref_slice_type[ME_REF_IDX(list_idx, ref_idx)] != I_SLICE && pic_used) {
