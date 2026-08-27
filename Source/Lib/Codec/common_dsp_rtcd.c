@@ -483,7 +483,7 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_AVX2(avm_highbd_convolve8_vert, avm_highbd_convolve8_vert_c, avm_highbd_convolve8_vert_avx2);
     SET_SSE2_AVX2(avm_highbd_convolve_copy, avm_highbd_convolve_copy_c, avm_highbd_convolve_copy_sse2, avm_highbd_convolve_copy_avx2);
     SET_SSE2(avm_highbd_upsampled_pred, avm_highbd_upsampled_pred_c, avm_highbd_upsampled_pred_sse2);
-    SET_SSE2(avm_highbd_comp_avg_upsampled_pred, avm_highbd_comp_avg_upsampled_pred_c, avm_highbd_comp_avg_upsampled_pred_sse2);
+    SET_SSE2_AVX2(avm_highbd_comp_avg_upsampled_pred, avm_highbd_comp_avg_upsampled_pred_c, avm_highbd_comp_avg_upsampled_pred_sse2, avm_highbd_comp_avg_upsampled_pred_avx2);
     SET_SSE2(av2_interp_cubic_rate_dist, av2_interp_cubic_rate_dist_c, av2_interp_cubic_rate_dist_sse2);
     SET_AVX2(calc_wienerns_ds_luma_420, calc_wienerns_ds_luma_420_c, calc_wienerns_ds_luma_420_avx2);
     SET_AVX2(av2_convolve_symmetric_highbd, av2_convolve_symmetric_highbd_c, av2_convolve_symmetric_highbd_avx2);
