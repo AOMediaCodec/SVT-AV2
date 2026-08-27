@@ -77,21 +77,6 @@ static void svt_aom_update_stats(PictureControlSet* pcs, BlkStruct* blk_ptr, int
     UNUSED(mi_col);
 }
 
-/*******************************************************************************
- * Updates the partition stats/CDF for the current block
- ******************************************************************************/
-static void svt_aom_update_part_stats(PictureControlSet* pcs, const PartitionType partition, const BlockSize bsize,
-                                      const uint16_t tile_idx, const uint32_t sb_index, const int mi_row,
-                                      const int mi_col) {
-    UNUSED(pcs);
-    UNUSED(partition);
-    UNUSED(bsize);
-    UNUSED(tile_idx);
-    UNUSED(sb_index);
-    UNUSED(mi_row);
-    UNUSED(mi_col);
-}
-
 void svt_aom_store16bit_input_src(PictureBufferDesc* input_sample16bit_buffer, PictureControlSet* pcs, uint32_t sb_x,
                                   uint32_t sb_y, uint32_t sb_w, uint32_t sb_h) {
     uint32_t  row_it;
@@ -466,7 +451,6 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
     const BlockGeom* blk_geom = ctx->blk_geom;
     SuperBlock*      sb_ptr   = md_ctx->sb_ptr;
     int              sb_index = ctx->sb_index;
-    const uint16_t   tile_idx = ctx->tile_index;
     AV2_COMMON*      cm       = pcs->ppcs->av2_cm;
 
     if (!pcs->scs->allintra) {
@@ -565,34 +549,8 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
         svt_aom_update_mi_map_enc_dec(blk_ptr, md_ctx, pcs);
     }
     if (pcs->cdf_ctrl.update_se) {
-        // Update the partition Neighbor Array
-        PARTITION_CONTEXT above = partition_context_lookup[av1_to_av2_bsize[blk_geom->bsize]].above;
-        PARTITION_CONTEXT left  = partition_context_lookup[av1_to_av2_bsize[blk_geom->bsize]].left;
-        svt_aom_neighbor_array_unit_mode_write(pcs->ep_partition_context_na[tile_idx],
-                                               (uint8_t*)&above,
-                                               ctx->blk_org_x,
-                                               ctx->blk_org_y,
-                                               blk_geom->bwidth,
-                                               blk_geom->bheight,
-                                               NEIGHBOR_ARRAY_UNIT_TOP_MASK);
-        svt_aom_neighbor_array_unit_mode_write(pcs->ep_partition_context_na[tile_idx],
-                                               (uint8_t*)&left,
-                                               ctx->blk_org_x,
-                                               ctx->blk_org_y,
-                                               blk_geom->bwidth,
-                                               blk_geom->bheight,
-                                               NEIGHBOR_ARRAY_UNIT_LEFT_MASK);
-
         // Update the CDFs based on the current block
-        blk_ptr->av1xd->tile_ctx           = &pcs->ec_ctx_array[sb_index];
-        uint32_t txfm_context_left_index   = get_neighbor_array_unit_left_index(pcs->ep_txfm_context_na[tile_idx],
-                                                                                ctx->blk_org_y);
-        uint32_t txfm_context_above_index  = get_neighbor_array_unit_top_index(pcs->ep_txfm_context_na[tile_idx],
-                                                                               ctx->blk_org_x);
-        blk_ptr->av1xd->above_txfm_context = (TXFM_CONTEXT*)&(
-            pcs->ep_txfm_context_na[tile_idx]->top_array[txfm_context_above_index]);
-        blk_ptr->av1xd->left_txfm_context = (TXFM_CONTEXT*)&(
-            pcs->ep_txfm_context_na[tile_idx]->left_array[txfm_context_left_index]);
+        blk_ptr->av1xd->tile_ctx = &pcs->ec_ctx_array[sb_index];
         svt_aom_update_stats(pcs, blk_ptr, ctx->blk_org_y >> MI_SIZE_LOG2, ctx->blk_org_x >> MI_SIZE_LOG2);
     }
 
@@ -687,11 +645,8 @@ void svt_aom_encode_sb(SequenceControlSet* scs, PictureControlSet* pcs, EncDecCo
     // TODO: Remove ctx->shape; it is only present in unused AV1 paths
     ctx->md_ctx->shape = (Part)PARTITION_NONE;
 
-    if (pcs->cdf_ctrl.update_se) {
-        // Update the partition stats
-        svt_aom_update_part_stats(
-            pcs, SV1_PARTITION_NONE, av2_to_av1_bsize[bsize], ctx->tile_index, ctx->sb_index, mi_row, mi_col);
-    }
+    // TODO: per-SB CDF - update the AV2 partition CDFs here (do_split / do_square_split /
+    // rect_type / do_ext_partition / do_uneven_4way), mirroring the cost path in rd_cost.c.
 
     if (partition == PARTITION_NONE) {
         update_b(pcs, ctx, pc_tree->blk_data, &ptree->blk_data, pc_tree);

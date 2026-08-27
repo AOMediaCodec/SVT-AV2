@@ -35,8 +35,6 @@ static void mode_decision_context_dctor(Ptr p) {
     }
     SVT_FREE_ARRAY(obj->best_candidate_index_array);
 
-    SVT_FREE_ARRAY(obj->above_txfm_context);
-    SVT_FREE_ARRAY(obj->left_txfm_context);
     SVT_DELETE_PTR_ARRAY(obj->cand_bf_ptr_array, obj->max_nics_uv);
     SVT_FREE_ARRAY(obj->cand_bf_tx_depth_1->cand);
     SVT_DELETE(obj->cand_bf_tx_depth_1);
@@ -539,8 +537,6 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     }
 
     SVT_MALLOC_ARRAY(ctx->best_candidate_index_array, ctx->max_nics_uv);
-    SVT_MALLOC_ARRAY(ctx->above_txfm_context, (sb_size >> MI_SIZE_LOG2));
-    SVT_MALLOC_ARRAY(ctx->left_txfm_context, (sb_size >> MI_SIZE_LOG2));
     PictureBufferDescInitData thirty_two_width_picture_buffer_desc_init_data;
     PictureBufferDescInitData picture_buffer_desc_init_data;
 
