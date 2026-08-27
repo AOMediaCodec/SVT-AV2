@@ -214,7 +214,7 @@ static SvtErrorType enc_context_ctor(EncApp* enc_app, EncContext* enc_context, i
         if (c->return_error == SVT_ErrorNone) {
             c->return_error = init_encoder(app_cfg);
         }
-        return_error = (SvtErrorType)(return_error | c->return_error);
+        return_error = c->return_error;
     } else {
         c->active = false;
     }
