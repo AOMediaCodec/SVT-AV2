@@ -176,7 +176,8 @@ static AVM_FORCE_INLINE void highbd_comp_avg_pred_128(const uint16_t* src, uint1
     _mm256_storeu_si256((__m256i*)(dst + 7 * 16), _mm256_avg_epu16(pred0[7], pred1[7]));
 }
 
-static AVM_FORCE_INLINE void highbd_comp_avg_pred_avx2(uint16_t* comp_pred, const uint16_t* pred, int width, int height) {
+static AVM_FORCE_INLINE void highbd_comp_avg_pred_avx2(uint16_t* comp_pred, const uint16_t* pred, int width,
+                                                       int height) {
     assert(!(width * height & 15));
     int h = height;
     if (width == 4) {
