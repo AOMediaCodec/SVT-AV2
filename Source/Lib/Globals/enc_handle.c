@@ -3210,11 +3210,9 @@ static void set_mrp_ctrl(SequenceControlSet* scs, uint8_t mrp_level) {
         if (scs->use_flat_ipp) {
             mrp_ctrl->flat_max_refs = MAX(scs->mrp_ctrls.base_ref_count, scs->mrp_ctrls.non_base_ref_count);
         }
-        mrp_ctrl->ld_reduce_ref_buffs = (mrp_ctrl->base_ref_count <= 2 && mrp_ctrl->non_base_ref_count <= 2)
-            ? 2
-            : (mrp_ctrl->base_ref_count <= 4 && mrp_ctrl->non_base_ref_count <= 4)
-            ? 1
-            : 0;
+        mrp_ctrl->ld_reduce_ref_buffs = (mrp_ctrl->base_ref_count <= 2 && mrp_ctrl->non_base_ref_count <= 2) ? 2
+            : (mrp_ctrl->base_ref_count <= 4 && mrp_ctrl->non_base_ref_count <= 4)                           ? 1
+                                                                                                             : 0;
     } else {
         mrp_ctrl->ld_reduce_ref_buffs = 0;
     }

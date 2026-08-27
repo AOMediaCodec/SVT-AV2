@@ -1477,12 +1477,12 @@ bool svt_aom_is_pic_used_as_ref(uint32_t hierarchical_levels, uint32_t temporal_
 
 /*
 * Remove duplicates from av1_rps. Cap the number of references based on MRP settings.
-* 
+*
 * TODO: [PW] Add a check so that if we try accessing a top-layer pic when top-layer pics
 * are not allowed (e.g. ref scheme 0) then we breakout.  A check to ensure that the picture
 * being referenced is actually the picture intended to be referenced would also be useful
 * for debugging.
-* 
+*
 * For example, if top-layer refs are disallowed and prev. MG is 4L and current MG is 5L
 * then pics may try to access layer 3 pics from previous MG.  However, those pics won't
 * be from the previous MG as expected, since they would not have been added to the DPB.
@@ -1497,10 +1497,10 @@ static void set_ref_list_counts(PictureParentControlSet* pcs) {
         return;
     }
 
-    Av1RpsNode* av1_rps       = &pcs->av1_ref_signal;
+    Av1RpsNode*           av1_rps        = &pcs->av1_ref_signal;
     const MrpCtrls* const mrp_ctrls = &pcs->scs->mrp_ctrls;
-    const bool            is_base = pcs->temporal_layer_index == 0;
-    const int   num_total_refs = INTER_REFS_PER_FRAME;
+    const bool            is_base        = pcs->temporal_layer_index == 0;
+    const int             num_total_refs = INTER_REFS_PER_FRAME;
 
     // ref_dpb_index/ref_poc_array are laid out in priority order (lowest slot = most
     // important reference): 0=LAST, 1=BWD, 2=LAST2, 3=ALT2, 4=LAST3, 5=ALT, 6=GOLD.
@@ -1546,7 +1546,8 @@ static void set_ref_list_counts(PictureParentControlSet* pcs) {
         }
     }
 
-    pcs->av2_cm->ref_frames_info.num_total_refs = MIN(unique_count, is_base ? mrp_ctrls->base_ref_count : mrp_ctrls->non_base_ref_count);
+    pcs->av2_cm->ref_frames_info.num_total_refs = MIN(
+        unique_count, is_base ? mrp_ctrls->base_ref_count : mrp_ctrls->non_base_ref_count);
     pcs->ref_list0_count = (uint8_t)MIN(unique_count, 4);
     pcs->ref_list0_count = MIN(pcs->ref_list0_count,
                                is_base ? mrp_ctrls->base_ref_count : mrp_ctrls->non_base_ref_count);
@@ -1558,8 +1559,9 @@ static void set_ref_list_counts(PictureParentControlSet* pcs) {
     }
 
     pcs->ref_list1_count = (uint8_t)MIN(MAX(unique_count - 4, 0), 3);
-    pcs->ref_list1_count = MIN(pcs->ref_list1_count,
-                               is_base ? MAX(0, mrp_ctrls->base_ref_count - 4) : MAX(0, mrp_ctrls->non_base_ref_count - 4));
+    pcs->ref_list1_count = MIN(
+        pcs->ref_list1_count,
+        is_base ? MAX(0, mrp_ctrls->base_ref_count - 4) : MAX(0, mrp_ctrls->non_base_ref_count - 4));
 }
 
 #if UPDATE_DPB
@@ -1604,8 +1606,8 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
 
     // Initialize ref frame count to 0. For ISLICE it will remain 0; for inter frames, it should be updated in
     // set_ref_list_counts. There is a check below to ensure the count does not remain 0.
-    pcs->av2_cm->ref_frames_info.num_total_refs = 0;
-    pcs->av2_cm->ref_frames_info.num_valid_refs_with_restricted_ref = 0;
+    pcs->av2_cm->ref_frames_info.num_total_refs                        = 0;
+    pcs->av2_cm->ref_frames_info.num_valid_refs_with_restricted_ref    = 0;
     pcs->av2_cm->ref_frames_info.num_valid_refs_without_restricted_ref = 0;
 
     //Set frame type
@@ -1694,7 +1696,6 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
 
         assert(!pcs->is_overlay && "overlays not supported in LD");
 
-        const uint8_t lay1_pic_idx = (hierarchical_levels == 0) ? 0 : ((1 << (hierarchical_levels - 1)) - 1);
         ref_dpb_index[0] = base2_idx; // LAST
         ref_dpb_index[2] = lay1_1_idx; // LAST2
         ref_dpb_index[4] = long_base_idx; // LAST3
@@ -3174,7 +3175,7 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
 #if !UPDATE_DPB
     pcs->av2_cm->ref_frames_info.num_total_refs = 1;
 #endif
-    pcs->av2_cm->ref_frames_info.num_valid_refs_with_restricted_ref = pcs->av2_cm->ref_frames_info.num_total_refs;
+    pcs->av2_cm->ref_frames_info.num_valid_refs_with_restricted_ref    = pcs->av2_cm->ref_frames_info.num_total_refs;
     pcs->av2_cm->ref_frames_info.num_valid_refs_without_restricted_ref = pcs->av2_cm->ref_frames_info.num_total_refs;
 
 #if USE_IMPLICIT_OUTPUT

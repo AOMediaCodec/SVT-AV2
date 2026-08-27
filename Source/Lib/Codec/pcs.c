@@ -66,8 +66,7 @@ SvtErrorType segmentation_map_ctor(SegmentationNeighborMap* seg_neighbor_map, ui
 /*
   controls how many references are needed for ME results allocation
 */
-void svt_aom_get_max_allocated_me_refs(uint8_t ref_count_used,
-                                       uint8_t* max_cand_to_alloc) {
+void svt_aom_get_max_allocated_me_refs(uint8_t ref_count_used, uint8_t* max_cand_to_alloc) {
     *max_cand_to_alloc = MIN(ref_count_used, INTER_REFS_PER_FRAME);
 }
 

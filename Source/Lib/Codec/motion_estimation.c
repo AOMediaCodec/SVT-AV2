@@ -2212,8 +2212,8 @@ static void init_zz_sad(PictureParentControlSet* pcs, MeContext* me_ctx, uint32_
     uint32_t       best_zz_sad  = MAX_U32;
     // Flattened List/Ref Loop
     for (int ref = 0; ref < me_ctx->num_of_ref_to_search; ++ref) {
-        int     list_i = ref / MAX_REF_IDX;
-        uint8_t ref_i  = (uint8_t)(ref % MAX_REF_IDX);
+        int                list_i  = ref / MAX_REF_IDX;
+        uint8_t            ref_i   = (uint8_t)(ref % MAX_REF_IDX);
         PictureBufferDesc* ref_pic = me_ctx->me_ds_ref_array[ME_REF_IDX(list_i, ref_i)].picture_ptr;
         uint32_t           zz_sad  = get_zz_sad(ref_pic, me_ctx, org_x, org_y, block_width, block_height);
         //normalize for incomplete b64
@@ -2242,8 +2242,7 @@ static void init_zz_sad(PictureParentControlSet* pcs, MeContext* me_ctx, uint32_
         bool me_safe_limit_refs = false;
         if (pcs->hierarchical_levels > 0 && me_ctx->num_of_ref_to_search > 1 &&
             pcs->temporal_layer_index >= pcs->hierarchical_levels && pcs->similar_brightness_refs &&
-            me_ctx->zz_sad[0] < safe_limit_zz_th &&
-            me_ctx->zz_sad[1] < safe_limit_zz_th) {
+            me_ctx->zz_sad[0] < safe_limit_zz_th && me_ctx->zz_sad[1] < safe_limit_zz_th) {
             me_safe_limit_refs = true;
         }
 

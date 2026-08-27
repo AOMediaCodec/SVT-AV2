@@ -2558,8 +2558,9 @@ static void set_depth_removal_level_controls(PictureControlSet* pcs, ModeDecisio
             bool use_ref_info = true;
             if (use_ref_info) {
                 const bool is_ref_l0_avail = svt_aom_is_ref_same_size(pcs, REF_LIST_0, 0);
-                const bool is_ref_l1_avail = pcs->ppcs->av2_cm->ref_frames_info.num_total_refs > 1 ?
-                    svt_aom_is_ref_same_size(pcs, REF_LIST_0, 1) : 0;
+                const bool is_ref_l1_avail = pcs->ppcs->av2_cm->ref_frames_info.num_total_refs > 1
+                    ? svt_aom_is_ref_same_size(pcs, REF_LIST_0, 1)
+                    : 0;
 
                 if (pcs->slice_type != I_SLICE && is_ref_l0_avail) {
                     ReferenceObject* ref_obj_l0 =
