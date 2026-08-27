@@ -1062,7 +1062,7 @@ uint32_t check_00_center(PictureBufferDesc* ref_pic_ptr, MeContext* me_ctx, uint
                          uint32_t zz_sad)
 
 {
-    uint32_t zero_mv_sad, hme_mv_sad;
+    uint64_t zero_mv_sad, hme_mv_sad;
     uint64_t hme_mv_cost, zero_mv_cost, search_center_cost;
     int16_t  org_x         = (int16_t)sb_origin_x;
     int16_t  org_y         = (int16_t)sb_origin_y;
@@ -1120,7 +1120,7 @@ uint32_t check_00_center(PictureBufferDesc* ref_pic_ptr, MeContext* me_ctx, uint
 
     *x_search_center = (search_center_cost == zero_mv_cost) ? 0 : *x_search_center;
     *y_search_center = (search_center_cost == zero_mv_cost) ? 0 : *y_search_center;
-    return hme_mv_sad;
+    return (uint32_t)hme_mv_sad;
 }
 
 // get ME references based on level:
