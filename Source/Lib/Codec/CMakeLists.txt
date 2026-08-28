@@ -419,6 +419,8 @@ set(avm_compat_files
         avm_compat/av2/encoder/hybrid_fwd_txfm.c
         avm_compat/av2/encoder/encodetxb.h
         avm_compat/av2/encoder/encodetxb.c
+        avm_compat/av2/encoder/cdf_update.h
+        avm_compat/av2/encoder/cdf_update.c
         avm_compat/av2/common/reconinter.h
         avm_compat/av2/common/reconinter.c
         avm_compat/av2/encoder/reconinter_enc.h
