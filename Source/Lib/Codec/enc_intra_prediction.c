@@ -922,7 +922,7 @@ void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, M
     uint16_t                  left_neigh_array[(64 * 2 + 1) * 2];
     const int                 is_16bit    = 0;
     int32_t                   start_plane = (ctx->uv_intra_comp_only) ? 1 : 0;
-    int32_t                   end_plane   = ctx->mds_do_chroma ? MAX_PLANES : 1;
+    int32_t                   end_plane   = ctx->mds_do_chroma && xd->is_chroma_ref ? MAX_PLANES : 1;
 
     for (int32_t plane = start_plane; plane < end_plane; ++plane) {
         //TODO CHKN: when is the best time to do xd <- cand

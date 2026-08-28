@@ -2069,7 +2069,7 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
     };
 
     int                plane_from = 0;
-    int                plane_to   = 2;
+    int                plane_to   = ctx->mds_do_chroma && xd->is_chroma_ref ? 2 : 0;
     PictureBufferDesc* ref_pic0   = svt_aom_get_ref_pic16b_buffer(pcs, cand->block_mi.ref_frame[0]);
     PictureBufferDesc* ref_pic1   = svt_aom_get_ref_pic16b_buffer(pcs, cand->block_mi.ref_frame[1]);
 
