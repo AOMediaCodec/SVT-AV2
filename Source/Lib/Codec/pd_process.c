@@ -958,103 +958,6 @@ bool svt_aom_is_pic_skipped(PictureParentControlSet* pcs) {
     return false;
 }
 
-static void prune_sframe_refs(PictureDecisionContext* ctx, PictureParentControlSet* ppcs,
-                              MvReferenceFrame ref_frame_arr[], uint8_t* tot_ref_frames) {
-    if (ctx->sframe_poc > 0 && ppcs->picture_number < ctx->sframe_poc && ppcs->scs->mfmv_enabled) {
-#if DEBUG_SFRAME
-        fprintf(stderr, "frame[%u] ref before prune:\t", ppcs->picture_number);
-        for (uint8_t i = 0; i < *tot_ref_frames; i++) {
-            fprintf(stderr, "%u\t", ref_frame_arr[i]);
-        }
-#endif
-
-        // check every reference frames, if it's in ref_list0 and direct to S-Frame, remove it from array
-        int     sframe_poc = ctx->sframe_poc % ((uint64_t)1 << (ppcs->scs->seq_header.order_hint_info.order_hint_bits));
-        uint8_t ref_idx = 0;
-        while (ref_idx < *tot_ref_frames) {
-            MvReferenceFrame rf[2];
-            av1_set_ref_frame(rf, ref_frame_arr[ref_idx]);
-            if ((rf[0] < SV1_BWDREF_FRAME && ppcs->ref_order_hint[rf[0]] == sframe_poc) ||
-                (rf[1] < SV1_BWDREF_FRAME && ppcs->ref_order_hint[rf[1]] == sframe_poc)) {
-                (*tot_ref_frames)--;
-                for (uint8_t i = ref_idx; i < *tot_ref_frames; i++) {
-                    ref_frame_arr[i] = ref_frame_arr[i + 1];
-                }
-                ppcs->sframe_ref_pruned = true;
-                // ref_idx not increase to prevent skipping next item
-                continue;
-            }
-            ref_idx++;
-        };
-        // only prune ref_list0 will not make the array zero item, but still add assertion here
-        assert(*tot_ref_frames > 0);
-#if DEBUG_SFRAME
-        fprintf(stderr, "\nframe[%u] ref after prune:\t", ppcs->picture_number);
-        for (uint8_t i = 0; i < *tot_ref_frames; i++) {
-            fprintf(stderr, "%u\t", ref_frame_arr[i]);
-        }
-        fprintf(stderr, "\n");
-#endif // DEBUG_SFRAME
-    }
-}
-
-//set the ref frame types used for this picture,
-static void set_all_ref_frame_type(PictureDecisionContext* ctx, PictureParentControlSet* ppcs,
-                                   MvReferenceFrame ref_frame_arr[], uint8_t* tot_ref_frames) {
-    MvReferenceFrame rf[2];
-    *tot_ref_frames = 0;
-
-    //SVT_LOG("POC %i  totRef L0:%i   totRef L1: %i\n", ppcs->picture_number, ppcs->ref_list0_count, ppcs->ref_list1_count);
-
-    //single ref - List0
-    for (uint8_t ref_idx0 = 0; ref_idx0 < ppcs->ref_list0_count; ++ref_idx0) {
-        rf[0]                              = svt_get_ref_frame_type(REF_LIST_0, ref_idx0);
-        ref_frame_arr[(*tot_ref_frames)++] = rf[0];
-    }
-
-    //single ref - List1
-    for (uint8_t ref_idx1 = 0; ref_idx1 < ppcs->ref_list1_count; ++ref_idx1) {
-        rf[1]                              = svt_get_ref_frame_type(REF_LIST_1, ref_idx1);
-        ref_frame_arr[(*tot_ref_frames)++] = rf[1];
-    }
-
-    //compound Bi-Dir
-    for (uint8_t ref_idx0 = 0; ref_idx0 < ppcs->ref_list0_count; ++ref_idx0) {
-        for (uint8_t ref_idx1 = 0; ref_idx1 < ppcs->ref_list1_count; ++ref_idx1) {
-            rf[0]                              = svt_get_ref_frame_type(REF_LIST_0, ref_idx0);
-            rf[1]                              = svt_get_ref_frame_type(REF_LIST_1, ref_idx1);
-            ref_frame_arr[(*tot_ref_frames)++] = av1_ref_frame_type(rf);
-        }
-    }
-    if (ppcs->slice_type == B_SLICE) {
-        //compound Uni-Dir
-        if (ppcs->ref_list0_count > 1) {
-            rf[0]                              = SV1_LAST_FRAME;
-            rf[1]                              = SV1_LAST2_FRAME;
-            ref_frame_arr[(*tot_ref_frames)++] = av1_ref_frame_type(rf);
-            if (ppcs->ref_list0_count > 2) {
-                rf[1]                              = SV1_LAST3_FRAME;
-                ref_frame_arr[(*tot_ref_frames)++] = av1_ref_frame_type(rf);
-                if (ppcs->ref_list0_count > 3) {
-                    rf[1]                              = SV1_GOLDEN_FRAME;
-                    ref_frame_arr[(*tot_ref_frames)++] = av1_ref_frame_type(rf);
-                }
-            }
-        }
-        if (ppcs->ref_list1_count > 2) {
-            rf[0]                              = SV1_BWDREF_FRAME;
-            rf[1]                              = SV1_ALTREF_FRAME;
-            ref_frame_arr[(*tot_ref_frames)++] = av1_ref_frame_type(rf);
-        }
-    }
-
-    // The S-Frame feature in RA mode refreshes all reference frames at the S-Frame position (ARF).
-    // However, in decode order, the remaining frames in this mini-GOP reference the S-Frame through
-    // [LAST, LAST2, LAST3, GOLD]. When MFMV is enabled, the reference MVs to the S-Frame are duplicated
-    // and have reversed direction. Prune the S-Frame reference types from ref_list0 to avoid conflicts.
-    prune_sframe_refs(ctx, ppcs, ref_frame_arr, tot_ref_frames);
-}
-
 MV_REFERENCE_FRAME svt2_get_ref_frame_type(uint8_t list, uint8_t ref_idx) {
     if (list == REF_LIST_0) {
         return ref_idx;
@@ -1115,6 +1018,9 @@ static void av2_set_all_ref_frame_type(PictureDecisionContext* ctx, PictureParen
     //CHKN TODO add more compound uni-dir
     //it seems there is no restriction on the number of the compound uni-dir reference frame type in AV2
     *tot_ref_frames = tot;
+
+    // TODO: AV1 style pruning for S frames was removed. To recheck when S frame support is added for AV2
+    //prune_sframe_refs(ctx, ppcs, ref_frame_arr, tot_ref_frames);
 }
 
 // Set the show_frame and show_existing_frame for current picture if it's:
@@ -1548,6 +1454,7 @@ static void set_ref_list_counts(PictureParentControlSet* pcs) {
 
     pcs->av2_cm->ref_frames_info.num_total_refs = MIN(
         unique_count, is_base ? mrp_ctrls->base_ref_count : mrp_ctrls->non_base_ref_count);
+    assert(IMPLIES(pcs->is_overlay, pcs->av2_cm->ref_frames_info.num_total_refs == 1));
     pcs->ref_list0_count = (uint8_t)MIN(unique_count, 4);
     pcs->ref_list0_count = MIN(pcs->ref_list0_count,
                                is_base ? mrp_ctrls->base_ref_count : mrp_ctrls->non_base_ref_count);
@@ -1592,6 +1499,7 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
     Av1RpsNode*         av1_rps             = &pcs->av1_ref_signal;
     FrameHeader*        frm_hdr             = &pcs->frm_hdr;
     SequenceControlSet* scs                 = pcs->scs;
+    AV2_COMMON*         cm                  = pcs->av2_cm;
     const uint8_t       hierarchical_levels = pcs->hierarchical_levels;
     const uint8_t       temporal_layer      = pcs->temporal_layer_index;
     const uint8_t       more_5L_refs        = pcs->scs->mrp_ctrls.more_5L_refs;
@@ -3210,7 +3118,8 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
     pcs->av2_cm->ref_frames_info.ref_frame_distance[4] = (int)pcs->picture_number - (int)ref_poc_array[4]; // BWD
     pcs->av2_cm->ref_frames_info.ref_frame_distance[5] = (int)pcs->picture_number - (int)ref_poc_array[5]; // ALT2
     pcs->av2_cm->ref_frames_info.ref_frame_distance[6] = (int)pcs->picture_number - (int)ref_poc_array[6]; // ALT
-    pcs->av2_cm->ref_frames_info.num_same_ref_compound = 0;
+    pcs->av2_cm->ref_frames_info.num_same_ref_compound = MIN(cm->seq_params.num_same_ref_compound,
+                                                             cm->ref_frames_info.num_total_refs);
 
     pcs->av2_cm->ref_frames_info.ref_display_order_hint[0] = (int)ref_poc_array[0]; // LAST
     pcs->av2_cm->ref_frames_info.ref_display_order_hint[1] = (int)ref_poc_array[1]; // LAST2
@@ -4580,9 +4489,6 @@ static void init_pic_settings(SequenceControlSet* scs, PictureParentControlSet* 
     // Setup the skip mode syntax, see: spec 5.9.22 - Skip mode params syntax
     SV1_setup_skip_mode_allowed(pcs);
     frm_hdr->skip_mode_params.skip_mode_flag = frm_hdr->skip_mode_params.skip_mode_allowed;
-
-    //set the ref frame types used for this picture,
-    set_all_ref_frame_type(ctx, pcs, pcs->ref_frame_type_arr, &pcs->tot_ref_frame_types);
 
     av2_set_all_ref_frame_type(ctx, pcs, pcs->av2_ref_frame_type_arr, &pcs->av2_tot_ref_frame_types);
     pcs->av2_cm->current_frame.order_hint         = pcs->cur_order_hint;

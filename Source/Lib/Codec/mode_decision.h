@@ -165,6 +165,7 @@ struct CodingLoopContext_s;
     */
 #define INVALID_REF 0xF
 MvReferenceFrame svt_get_ref_frame_type(uint8_t list, uint8_t ref_idx);
+MvReferenceFrame av2_ref_to_av1_ref(MV_REFERENCE_FRAME rf_av2);
 int              svt_aom_get_sad_per_bit(int qidx, SvtBitDepth is_hbd);
 
 bool svt_av2_is_lossless_segment(PictureControlSet* pcs, int8_t segment_id);

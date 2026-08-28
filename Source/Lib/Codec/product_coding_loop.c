@@ -1757,10 +1757,10 @@ static void read_refine_me_mvs(PictureControlSet* pcs, ModeDecisionContext* ctx)
     const bool          do_subpel          = md_subpel_me_ctrls.enabled;
 
     ctx->md_me_dist = (uint32_t)~0;
-    for (uint32_t ref_it = 0; ref_it < ctx->tot_ref_frame_types; ++ref_it) {
-        const MvReferenceFrame ref_pair = ctx->ref_frame_type_arr[ref_it];
-        MvReferenceFrame       rf[2];
-        av1_set_ref_frame(rf, ref_pair);
+    for (uint32_t ref_it = 0; ref_it < ctx->av2_tot_ref_frame_types; ++ref_it) {
+        MV_REFERENCE_FRAME rf_av2[2];
+        av2_set_ref_frame(rf_av2, ctx->av2_ref_frame_type_arr[ref_it]);
+        const MvReferenceFrame rf[2] = {av2_ref_to_av1_ref(rf_av2[0]), av2_ref_to_av1_ref(rf_av2[1])};
 
         if (rf[1] == SV1_NONE_FRAME) {
             const uint8_t      list    = get_list_idx(rf[0]);
@@ -1941,10 +1941,10 @@ static void perform_md_reference_pruning(PictureControlSet* pcs, ModeDecisionCon
             use_tpl_info = 1;
         }
     }
-    for (uint32_t ref_it = 0; ref_it < ctx->tot_ref_frame_types; ++ref_it) {
-        MvReferenceFrame ref_pair = ctx->ref_frame_type_arr[ref_it];
-        MvReferenceFrame rf[2];
-        av1_set_ref_frame(rf, ref_pair);
+    for (uint32_t ref_it = 0; ref_it < ctx->av2_tot_ref_frame_types; ++ref_it) {
+        MV_REFERENCE_FRAME rf_av2[2];
+        av2_set_ref_frame(rf_av2, ctx->av2_ref_frame_type_arr[ref_it]);
+        MvReferenceFrame rf[2] = {av2_ref_to_av1_ref(rf_av2[0]), av2_ref_to_av1_ref(rf_av2[1])};
 
         if (rf[1] == SV1_NONE_FRAME) {
             uint32_t best_mvp_distortion = (int32_t)~0;
@@ -2020,11 +2020,11 @@ static void build_single_ref_mvp_array(PictureControlSet* pcs, ModeDecisionConte
     PictureBufferDesc* input_pic      = pcs->ppcs->enhanced_pic;
     const BlockGeom*   blk_geom       = ctx->blk_geom;
     const bool         shut_fast_rate = ctx->shut_fast_rate;
-    for (int ref_it = 0; ref_it < ctx->tot_ref_frame_types; ++ref_it) {
-        const MvReferenceFrame ref_pair = ctx->ref_frame_type_arr[ref_it];
+    for (int ref_it = 0; ref_it < ctx->av2_tot_ref_frame_types; ++ref_it) {
+        MV_REFERENCE_FRAME rf_av2[2];
+        av2_set_ref_frame(rf_av2, ctx->av2_ref_frame_type_arr[ref_it]);
 
-        MvReferenceFrame rf[2];
-        av1_set_ref_frame(rf, ref_pair);
+        const MvReferenceFrame rf[2] = {av2_ref_to_av1_ref(rf_av2[0]), av2_ref_to_av1_ref(rf_av2[1])};
         // Single ref
         if (rf[1] == SV1_NONE_FRAME) {
             const uint8_t list = get_list_idx(rf[0]);
@@ -2129,10 +2129,10 @@ static void pme_search(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
 
     uint32_t input_origin_index = (ctx->blk_org_y) * input_pic->y_stride + (ctx->blk_org_x);
 
-    for (uint32_t ref_it = 0; ref_it < ctx->tot_ref_frame_types; ++ref_it) {
-        MvReferenceFrame ref_pair = ctx->ref_frame_type_arr[ref_it];
-        MvReferenceFrame rf[2];
-        av1_set_ref_frame(rf, ref_pair);
+    for (uint32_t ref_it = 0; ref_it < ctx->av2_tot_ref_frame_types; ++ref_it) {
+        MV_REFERENCE_FRAME rf_av2[2];
+        av2_set_ref_frame(rf_av2, ctx->av2_ref_frame_type_arr[ref_it]);
+        MvReferenceFrame rf[2] = {av2_ref_to_av1_ref(rf_av2[0]), av2_ref_to_av1_ref(rf_av2[1])};
 
         // Reset search variable(s)
         uint32_t best_mvp_cost           = (int32_t)~0;
@@ -3636,8 +3636,7 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
         int mi_col = ctx->blk_org_x / 4;
         aom_av1_set_ssim_rdmult(ctx, pcs, mi_row, mi_col);
     }
-    ctx->tot_ref_frame_types = pcs->ppcs->tot_ref_frame_types;
-    memcpy(ctx->ref_frame_type_arr, pcs->ppcs->ref_frame_type_arr, sizeof(MvReferenceFrame) * SV1_MODE_CTX_REF_FRAMES);
+    ctx->av2_tot_ref_frame_types = pcs->ppcs->av2_tot_ref_frame_types;
     memcpy(ctx->av2_ref_frame_type_arr,
            pcs->ppcs->av2_ref_frame_type_arr,
            sizeof(MV_REFERENCE_FRAME) * MODE_CTX_REF_FRAMES);

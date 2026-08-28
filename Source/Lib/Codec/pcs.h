@@ -755,8 +755,6 @@ typedef struct PictureParentControlSet {
     uint8_t reference_released;
     uint8_t ref_list0_count;
     uint8_t ref_list1_count;
-    MvReferenceFrame ref_frame_type_arr[SV1_MODE_CTX_REF_FRAMES];
-    uint8_t          tot_ref_frame_types;
 
     MV_REFERENCE_FRAME av2_ref_frame_type_arr[MODE_CTX_REF_FRAMES];
     uint8_t            av2_tot_ref_frame_types;

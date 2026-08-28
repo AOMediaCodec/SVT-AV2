@@ -216,6 +216,19 @@ MvReferenceFrame svt_get_ref_frame_type(uint8_t list, uint8_t ref_idx) {
     return to_ref_frame[list][ref_idx];
 };
 
+// Convert an AV2-style single reference frame value (0-based LAST..ALTREF, NONE_FRAME, or
+// INTRA_FRAME) into the equivalent AV1-style value (SV1_LAST_FRAME..SV1_ALTREF_FRAME,
+// SV1_NONE_FRAME, or SV1_INTRA_FRAME) used throughout the rest of MD candidate injection.
+MvReferenceFrame av2_ref_to_av1_ref(MV_REFERENCE_FRAME rf_av2) {
+    if (rf_av2 == NONE_FRAME) {
+        return SV1_NONE_FRAME;
+    }
+    if (rf_av2 == INTRA_FRAME) {
+        return SV1_INTRA_FRAME;
+    }
+    return (MvReferenceFrame)(rf_av2 + SV1_LAST_FRAME);
+}
+
 #if CONFIG_REMOVE_DIST_WTD_COMP
 static COMPOUND_TYPE to_av1_compound_lut[] = {COMPOUND_AVERAGE, COMPOUND_DIFFWTD, COMPOUND_WEDGE};
 #else
@@ -749,10 +762,11 @@ static void av2_inject_near_candidates(PictureControlSet* pcs, ModeDecisionConte
     MACROBLOCKD* const xd2 = &x->e_mbd;
 
     //all of ref pairs: (1)single-ref List0  (2)single-ref List1  (3)compound Bi-Dir List0-List1  (4)compound Uni-Dir List0-List0  (5)compound Uni-Dir List1-List1
-    for (uint32_t ref_it = 0; ref_it < ctx->tot_ref_frame_types; ++ref_it) {
-        MvReferenceFrame ref_pair = ctx->ref_frame_type_arr[ref_it];
-        MvReferenceFrame rf[2];
-        av1_set_ref_frame(rf, ref_pair);
+    for (uint32_t ref_it = 0; ref_it < ctx->av2_tot_ref_frame_types; ++ref_it) {
+        MV_REFERENCE_FRAME rf_av2[2];
+        av2_set_ref_frame(rf_av2, ctx->av2_ref_frame_type_arr[ref_it]);
+        MvReferenceFrame rf[2]    = {av2_ref_to_av1_ref(rf_av2[0]), av2_ref_to_av1_ref(rf_av2[1])};
+        MvReferenceFrame ref_pair = av1_ref_frame_type(rf);
 
         //single ref/list
         if (rf[1] == SV1_NONE_FRAME) {
@@ -992,10 +1006,11 @@ static void av2_inject_new_near_candidates(PictureControlSet* pcs, ModeDecisionC
     MACROBLOCK* const  x   = ctx->av2x;
     MACROBLOCKD* const xd  = &x->e_mbd;
 
-    for (uint32_t ref_it = 0; ref_it < ctx->tot_ref_frame_types; ++ref_it) { //TODO use av2 equivalent
-        MvReferenceFrame ref_pair = ctx->ref_frame_type_arr[ref_it];
-        MvReferenceFrame rf[2];
-        av1_set_ref_frame(rf, ref_pair);
+    for (uint32_t ref_it = 0; ref_it < ctx->av2_tot_ref_frame_types; ++ref_it) {
+        MV_REFERENCE_FRAME rf_av2[2];
+        av2_set_ref_frame(rf_av2, ctx->av2_ref_frame_type_arr[ref_it]);
+        MvReferenceFrame rf[2]    = {av2_ref_to_av1_ref(rf_av2[0]), av2_ref_to_av1_ref(rf_av2[1])};
+        MvReferenceFrame ref_pair = av1_ref_frame_type(rf);
         if (rf[1] != SV1_NONE_FRAME) {
             const uint8_t ref_idx_0  = get_ref_frame_idx(rf[0]);
             const uint8_t ref_idx_1  = get_ref_frame_idx(rf[1]);
@@ -1370,10 +1385,10 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
     MACROBLOCKD* const     xd               = &ctx->av2x->e_mbd;
     MB_MODE_INFO*          mi0org           = xd->mi[0];
 
-    for (uint32_t ref_it = 0; ref_it < ctx->tot_ref_frame_types; ++ref_it) {
-        MvReferenceFrame ref_pair = ctx->ref_frame_type_arr[ref_it];
-        MvReferenceFrame rf[2];
-        av1_set_ref_frame(rf, ref_pair);
+    for (uint32_t ref_it = 0; ref_it < ctx->av2_tot_ref_frame_types; ++ref_it) {
+        MV_REFERENCE_FRAME rf_av2[2];
+        av2_set_ref_frame(rf_av2, ctx->av2_ref_frame_type_arr[ref_it]);
+        MvReferenceFrame rf[2] = {av2_ref_to_av1_ref(rf_av2[0]), av2_ref_to_av1_ref(rf_av2[1])};
         if (rf[1] == SV1_NONE_FRAME) {
             const uint8_t list_idx = get_list_idx(rf[0]);
             const uint8_t ref_idx  = get_ref_frame_idx(rf[0]);
@@ -1582,10 +1597,10 @@ static void av2_inject_jmvd_candidates(PictureControlSet* pcs, ModeDecisionConte
     uint32_t               cand_idx   = *cand_total_cnt;
     const BLOCK_SIZE       bsize      = av1_to_av2_bsize[ctx->blk_geom->bsize];
 
-    for (uint32_t ref_it = 0; ref_it < ctx->tot_ref_frame_types; ++ref_it) {
-        MvReferenceFrame ref_pair = ctx->ref_frame_type_arr[ref_it];
-        MvReferenceFrame rf[2];
-        av1_set_ref_frame(rf, ref_pair);
+    for (uint32_t ref_it = 0; ref_it < ctx->av2_tot_ref_frame_types; ++ref_it) {
+        MV_REFERENCE_FRAME rf_av2[2];
+        av2_set_ref_frame(rf_av2, ctx->av2_ref_frame_type_arr[ref_it]);
+        MvReferenceFrame rf[2] = {av2_ref_to_av1_ref(rf_av2[0]), av2_ref_to_av1_ref(rf_av2[1])};
         if (rf[1] == SV1_NONE_FRAME) {
             continue;
         }
@@ -1743,10 +1758,10 @@ static void av2_inject_amvd_candidates(PictureControlSet* pcs, ModeDecisionConte
     const BLOCK_SIZE       bsize      = av1_to_av2_bsize[ctx->blk_geom->bsize];
     const MeCandidate*     me_results = pcs->ppcs->pa_me_data->me_results[ctx->me_sb_addr];
 
-    for (uint32_t ref_it = 0; ref_it < ctx->tot_ref_frame_types; ++ref_it) {
-        MvReferenceFrame ref_pair = ctx->ref_frame_type_arr[ref_it];
-        MvReferenceFrame rf[2];
-        av1_set_ref_frame(rf, ref_pair);
+    for (uint32_t ref_it = 0; ref_it < ctx->av2_tot_ref_frame_types; ++ref_it) {
+        MV_REFERENCE_FRAME rf_av2[2];
+        av2_set_ref_frame(rf_av2, ctx->av2_ref_frame_type_arr[ref_it]);
+        MvReferenceFrame rf[2] = {av2_ref_to_av1_ref(rf_av2[0]), av2_ref_to_av1_ref(rf_av2[1])};
         if (rf[1] == SV1_NONE_FRAME) {
             const uint8_t list_idx = get_list_idx(rf[0]);
             const uint8_t ref_idx  = get_ref_frame_idx(rf[0]);
@@ -2058,10 +2073,10 @@ static void av2_inject_global_candidates(PictureControlSet* pcs, ModeDecisionCon
     const AV2_COMMON* const cm         = pcs->ppcs->av2_cm;
     MACROBLOCKD* const      xd         = &ctx->av2x->e_mbd;
 
-    for (uint32_t ref_it = 0; ref_it < ctx->tot_ref_frame_types; ++ref_it) {
-        MvReferenceFrame ref_pair = ctx->ref_frame_type_arr[ref_it];
-        MvReferenceFrame rf[2];
-        av1_set_ref_frame(rf, ref_pair);
+    for (uint32_t ref_it = 0; ref_it < ctx->av2_tot_ref_frame_types; ++ref_it) {
+        MV_REFERENCE_FRAME rf_av2[2];
+        av2_set_ref_frame(rf_av2, ctx->av2_ref_frame_type_arr[ref_it]);
+        MvReferenceFrame rf[2] = {av2_ref_to_av1_ref(rf_av2[0]), av2_ref_to_av1_ref(rf_av2[1])};
 
         //single ref/list
         if (rf[1] == SV1_NONE_FRAME) {
@@ -2197,10 +2212,10 @@ static void av2_inject_warp_candidates(PictureControlSet* pcs, ModeDecisionConte
     int                    mi_col     = xd->mi_col;
     BLOCK_SIZE             bsize      = mi0org->sb_type[xd->tree_type == CHROMA_PART];
 
-    for (uint32_t ref_it = 0; ref_it < ctx->tot_ref_frame_types; ++ref_it) {
-        MvReferenceFrame ref_pair = ctx->ref_frame_type_arr[ref_it];
-        MvReferenceFrame rf[2];
-        av1_set_ref_frame(rf, ref_pair);
+    for (uint32_t ref_it = 0; ref_it < ctx->av2_tot_ref_frame_types; ++ref_it) {
+        MV_REFERENCE_FRAME rf_av2[2];
+        av2_set_ref_frame(rf_av2, ctx->av2_ref_frame_type_arr[ref_it]);
+        MvReferenceFrame rf[2] = {av2_ref_to_av1_ref(rf_av2[0]), av2_ref_to_av1_ref(rf_av2[1])};
 
         //single ref/list
         if (rf[1] == SV1_NONE_FRAME) {
@@ -2360,10 +2375,10 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
     // Source pass 0 injects the PA-ME MVs, pass 1 the PME MVs
     const int num_mv_src = 2;
     for (int mv_src = 0; mv_src < num_mv_src; mv_src++) {
-        for (uint32_t ref_it = 0; ref_it < ctx->tot_ref_frame_types; ++ref_it) {
-            MvReferenceFrame ref_pair = ctx->ref_frame_type_arr[ref_it];
-            MvReferenceFrame rf[2];
-            av1_set_ref_frame(rf, ref_pair);
+        for (uint32_t ref_it = 0; ref_it < ctx->av2_tot_ref_frame_types; ++ref_it) {
+            MV_REFERENCE_FRAME rf_av2[2];
+            av2_set_ref_frame(rf_av2, ctx->av2_ref_frame_type_arr[ref_it]);
+            MvReferenceFrame rf[2] = {av2_ref_to_av1_ref(rf_av2[0]), av2_ref_to_av1_ref(rf_av2[1])};
             if (rf[1] != SV1_NONE_FRAME) {
                 continue;
             }
@@ -2849,10 +2864,10 @@ static void av2_inject_unipred3x3_candidates(PictureControlSet* pcs, ModeDecisio
     MACROBLOCK* const      x                       = ctx->av2x;
     MACROBLOCKD* const     xd                      = &x->e_mbd;
 
-    for (uint32_t ref_it = 0; ref_it < ctx->tot_ref_frame_types; ++ref_it) {
-        MvReferenceFrame ref_pair = ctx->ref_frame_type_arr[ref_it];
-        MvReferenceFrame rf[2];
-        av1_set_ref_frame(rf, ref_pair);
+    for (uint32_t ref_it = 0; ref_it < ctx->av2_tot_ref_frame_types; ++ref_it) {
+        MV_REFERENCE_FRAME rf_av2[2];
+        av2_set_ref_frame(rf_av2, ctx->av2_ref_frame_type_arr[ref_it]);
+        MvReferenceFrame rf[2] = {av2_ref_to_av1_ref(rf_av2[0]), av2_ref_to_av1_ref(rf_av2[1])};
         if (rf[1] != SV1_NONE_FRAME) {
             continue;
         }
@@ -2929,10 +2944,10 @@ static void av2_inject_bipred3x3_candidates(PictureControlSet* pcs, ModeDecision
     MACROBLOCK* const      x                       = ctx->av2x;
     MACROBLOCKD* const     xd                      = &x->e_mbd;
 
-    for (uint32_t ref_it = 0; ref_it < ctx->tot_ref_frame_types; ++ref_it) {
-        MvReferenceFrame ref_pair = ctx->ref_frame_type_arr[ref_it];
-        MvReferenceFrame rf[2];
-        av1_set_ref_frame(rf, ref_pair);
+    for (uint32_t ref_it = 0; ref_it < ctx->av2_tot_ref_frame_types; ++ref_it) {
+        MV_REFERENCE_FRAME rf_av2[2];
+        av2_set_ref_frame(rf_av2, ctx->av2_ref_frame_type_arr[ref_it]);
+        MvReferenceFrame rf[2] = {av2_ref_to_av1_ref(rf_av2[0]), av2_ref_to_av1_ref(rf_av2[1])};
         if (rf[1] == SV1_NONE_FRAME) {
             continue;
         }
@@ -3110,10 +3125,10 @@ static void av2_inject_pme_candidates(PictureControlSet* pcs, ModeDecisionContex
     MACROBLOCK* const      x               = ctx->av2x;
     MACROBLOCKD* const      xd              = &x->e_mbd;
 
-    for (uint32_t ref_it = 0; ref_it < ctx->tot_ref_frame_types; ++ref_it) {
-        MvReferenceFrame ref_pair = ctx->ref_frame_type_arr[ref_it];
-        MvReferenceFrame rf[2];
-        av1_set_ref_frame(rf, ref_pair);
+    for (uint32_t ref_it = 0; ref_it < ctx->av2_tot_ref_frame_types; ++ref_it) {
+        MV_REFERENCE_FRAME rf_av2[2];
+        av2_set_ref_frame(rf_av2, ctx->av2_ref_frame_type_arr[ref_it]);
+        MvReferenceFrame rf[2] = {av2_ref_to_av1_ref(rf_av2[0]), av2_ref_to_av1_ref(rf_av2[1])};
 
         // single ref/list
         if (rf[1] == SV1_NONE_FRAME) {
@@ -4026,71 +4041,6 @@ static void inject_palette_candidates(PictureControlSet* pcs, ModeDecisionContex
     }
 }
 
-static bool valid_ref_frame_type(MvReferenceFrame rf[2], const MvReferenceFrame ref_frame_type_arr[],
-                                 uint8_t tot_ref_frame_types) {
-    // SV1_INTRA_FRAME is added in candidates sometimes, skip validation
-    if (rf[0] == SV1_INTRA_FRAME) {
-        return true;
-    }
-
-    for (uint8_t i = 0; i < tot_ref_frame_types; i++) {
-        MvReferenceFrame rf_in_arr[2];
-        av1_set_ref_frame(rf_in_arr, ref_frame_type_arr[i]);
-        if (rf[0] == rf_in_arr[0] && rf[1] == rf_in_arr[1]) {
-            return true;
-        }
-    }
-    return false;
-}
-
-// refer to inject_zz_backup_candidate, but use BWD ref instead of LAST
-static void inject_sframe_backup_candidate(PictureControlSet* pcs, ModeDecisionContext* ctx,
-                                           uint32_t* candidate_total_cnt) {
-    ModeDecisionCandidate* cand_array      = ctx->fast_cand_array;
-    Mv                     best_pred_mv[2] = {{{0}}, {{0}}};
-    uint32_t               cand_total_cnt  = (*candidate_total_cnt);
-
-    if (!ctx->corrupted_mv_check || is_valid_mv_diff(best_pred_mv, (Mv){{0, 0}}, (Mv){{0, 0}}, 0)) {
-        ModeDecisionCandidate* cand       = &cand_array[cand_total_cnt];
-        cand->block_mi.use_intrabc        = 0;
-        cand->block_mi.mode               = SV1_NEWMV;
-        cand->block_mi.motion_mode        = SV1_SIMPLE_TRANSLATION;
-        cand->block_mi.mv[0]              = (Mv){{0, 0}};
-        cand->block_mi.ref_frame[0]       = svt_get_ref_frame_type(REF_LIST_1, 0);
-        cand->block_mi.ref_frame[1]       = SV1_NONE_FRAME;
-        cand->transform_type[0]           = DCT_DCT;
-        cand->transform_type_uv           = DCT_DCT;
-        cand->block_mi.is_interintra_used = 0;
-        cand->block_mi.motion_mode        = SV1_SIMPLE_TRANSLATION;
-        INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
-        // update the total number of candidates injected
-        (*candidate_total_cnt) = cand_total_cnt;
-    }
-}
-
-// in MD stage 0, candidates are injected by different tools, but for S-Frame in RA mode
-// the ref frame types in ref_list0 has be pruned in PD for the reversed direction of ref MVs
-// here to check and reject the candidates if mismatches the available frame types array
-static uint32_t reject_candidate_sframe(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t cand_total_cnt) {
-    for (uint32_t i = 0; i < cand_total_cnt;) {
-        if (!valid_ref_frame_type(
-                ctx->fast_cand_array[i].block_mi.ref_frame, ctx->ref_frame_type_arr, ctx->tot_ref_frame_types)) {
-            for (uint32_t j = i; j < cand_total_cnt; j++) {
-                memcpy(&ctx->fast_cand_array[j], &ctx->fast_cand_array[j + 1], sizeof(ModeDecisionCandidate));
-            }
-            cand_total_cnt--;
-            continue;
-        }
-        i++;
-    }
-    // zero candidate in fast cand array risks in md stage 0, add a candidate from ref list1 as backup
-    if (cand_total_cnt == 0) {
-        inject_sframe_backup_candidate(pcs, ctx, &cand_total_cnt);
-    }
-    assert(cand_total_cnt > 0);
-    return cand_total_cnt;
-}
-
 SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_TREE* const pc_tree,
                                       uint32_t* candidate_total_count_ptr) {
     const AV2_COMMON* const cm             = pcs->ppcs->av2_cm;
@@ -4131,10 +4081,6 @@ SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContex
         }
     }
 
-    if (pcs->ppcs->sframe_ref_pruned) {
-        cand_total_cnt = reject_candidate_sframe(pcs, ctx, cand_total_cnt);
-    }
-
     if (slice_type != I_SLICE && MAX(block_size_wide[pc_tree->bsize], block_size_high[pc_tree->bsize]) > 4) {
         const bool allow_bipred = cm->current_frame.reference_mode == REFERENCE_MODE_SELECT &&
             is_comp_ref_allowed(xd->mi[0]->sb_type[xd->tree_type == CHROMA_PART]);
@@ -4169,6 +4115,11 @@ SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContex
             av2_inject_pme_candidates(pcs, ctx, &cand_total_cnt, allow_bipred);
         }
     }
+
+    // TODO: AV1 ref frame based pruning was removed. When support for S frames is added, need to re-check this
+    //if (pcs->ppcs->sframe_ref_pruned) {
+    //    cand_total_cnt = reject_candidate_sframe(pcs, ctx, cand_total_cnt);
+    //}
 
     *candidate_total_count_ptr = cand_total_cnt;
 
