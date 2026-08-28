@@ -4063,41 +4063,41 @@ static INLINE void set_mi_row_col(const AV2_COMMON *const cm, MACROBLOCKD *xd,
    return ctx_idx;
  }
 
-// static INLINE int get_fsc_mode_ctx(const MACROBLOCKD *xd, const int is_key) {
-//   int ctx = 0;
-//   if (is_key) {
-//     for (int i = 0; i < MAX_NUM_NEIGHBORS; ++i) {
-//       const MB_MODE_INFO *const neighbor = xd->neighbors[i];
-//       if (neighbor != NULL) {
-//         ctx += neighbor->fsc_mode[PLANE_TYPE_Y];
-//       }
-//     }
-//   } else {
-//     ctx = 3;
-//   }
+static INLINE int get_fsc_mode_ctx(const MACROBLOCKD *xd, const int is_key) {
+  int ctx = 0;
+  if (is_key) {
+    for (int i = 0; i < MAX_NUM_NEIGHBORS; ++i) {
+      const MB_MODE_INFO *const neighbor = xd->neighbors[i];
+      if (neighbor != NULL) {
+        ctx += neighbor->fsc_mode[PLANE_TYPE_Y];
+      }
+    }
+  } else {
+    ctx = 3;
+  }
 
-//   return ctx;
-// }
+  return ctx;
+}
 
 // Get multi hypothesis cross component prediction context
-// static INLINE avm_cdf_prob *get_mhccp_dir_cdf(const MACROBLOCKD *xd,
-//                                               const BLOCK_SIZE bsize) {
-//   FRAME_CONTEXT *tile_ctx = xd->tile_ctx;
-//   assert(bsize != BLOCK_INVALID);
-//   const uint8_t mhccp_size_group = size_group_lookup[bsize];
-//   assert(mhccp_size_group < MHCCP_CONTEXT_GROUP_SIZE);
-//   return tile_ctx->filter_dir_cdf[mhccp_size_group];
-// }
+static INLINE avm_cdf_prob *get_mhccp_dir_cdf(const MACROBLOCKD *xd,
+                                              const BLOCK_SIZE bsize) {
+  FRAME_CONTEXT *tile_ctx = xd->tile_ctx;
+  assert(bsize != BLOCK_INVALID);
+  const uint8_t mhccp_size_group = size_group_lookup[bsize];
+  assert(mhccp_size_group < MHCCP_CONTEXT_GROUP_SIZE);
+  return tile_ctx->filter_dir_cdf[mhccp_size_group];
+}
 
-// static INLINE avm_cdf_prob *get_fsc_mode_cdf(const MACROBLOCKD *xd,
-//                                              const BLOCK_SIZE bsize,
-//                                              const int is_key) {
-//   FRAME_CONTEXT *tile_ctx = xd->tile_ctx;
-//   const uint8_t fsc_size_group = fsc_bsize_groups[bsize];
-//   assert(fsc_size_group < FSC_BSIZE_CONTEXTS);
-//   const int ctx = get_fsc_mode_ctx(xd, is_key);
-//   return tile_ctx->fsc_mode_cdf[ctx][fsc_size_group];
-// }
+static INLINE avm_cdf_prob *get_fsc_mode_cdf(const MACROBLOCKD *xd,
+                                             const BLOCK_SIZE bsize,
+                                             const int is_key) {
+  FRAME_CONTEXT *tile_ctx = xd->tile_ctx;
+  const uint8_t fsc_size_group = fsc_bsize_groups[bsize];
+  assert(fsc_size_group < FSC_BSIZE_CONTEXTS);
+  const int ctx = get_fsc_mode_ctx(xd, is_key);
+  return tile_ctx->fsc_mode_cdf[ctx][fsc_size_group];
+}
 
 static INLINE int get_mrl_index_ctx(const MB_MODE_INFO *neighbor0,
                                     const MB_MODE_INFO *neighbor1) {
