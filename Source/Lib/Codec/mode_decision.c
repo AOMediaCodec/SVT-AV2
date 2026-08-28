@@ -1001,11 +1001,17 @@ static void av2_inject_new_near_candidates(PictureControlSet* pcs, ModeDecisionC
             const uint8_t ref_idx_1  = get_ref_frame_idx(rf[1]);
             const uint8_t list_idx_0 = get_list_idx(rf[0]);
             const uint8_t list_idx_1 = get_list_idx(rf[1]);
-            if (!svt_aom_is_valid_unipred_ref(
-                    ctx, MIN(TOT_INTER_GROUP - 1, NRST_NEW_NEAR_GROUP), list_idx_0, ref_idx_0) ||
-                !svt_aom_is_valid_unipred_ref(
-                    ctx, MIN(TOT_INTER_GROUP - 1, NRST_NEW_NEAR_GROUP), list_idx_1, ref_idx_1)) {
-                continue;
+            if (list_idx_0 != INVALID_REF) {
+                if (!svt_aom_is_valid_unipred_ref(
+                        ctx, MIN(TOT_INTER_GROUP - 1, NRST_NEW_NEAR_GROUP), list_idx_0, ref_idx_0)) {
+                    continue;
+                }
+            }
+            if (list_idx_1 != INVALID_REF) {
+                if (!svt_aom_is_valid_unipred_ref(
+                        ctx, MIN(TOT_INTER_GROUP - 1, NRST_NEW_NEAR_GROUP), list_idx_1, ref_idx_1)) {
+                    continue;
+                }
             }
 
             //avoid non allowed ref combinations
