@@ -387,7 +387,6 @@ static int crf_qindex_calc(PictureControlSet* pcs, RATE_CONTROL* rc, int qp) {
     int                      cq_level             = qp;
     int                      active_best_quality  = 0;
     int                      active_worst_quality = qp;
-    rc->arf_q                                     = 0;
 
     uint8_t temporal_layer      = ppcs->temporal_layer_index;
     uint8_t hierarchical_levels = ppcs->hierarchical_levels;
@@ -405,7 +404,8 @@ static int crf_qindex_calc(PictureControlSet* pcs, RATE_CONTROL* rc, int qp) {
     bool use_qstep_based_q_calc = ppcs->r0_qps;
     // Since many frames can be processed at the same time, storing/using arf_q in rc param is not sufficient and will create a run to run.
     // So, for each frame, arf_q is updated based on the qp of its references.
-    rc->arf_q = MAX(rc->arf_q, pcs->ref_base_q_idx[ME_REF_IDX(REF_LIST_0, 0)]);
+    // rc->arf_q = 0;
+    rc->arf_q = pcs->ref_base_q_idx[ME_REF_IDX(REF_LIST_0, 0)];
     if (pcs->slice_type == B_SLICE && pcs->ppcs->av2_cm->ref_frames_info.num_total_refs > 1) {
         rc->arf_q = MAX(rc->arf_q, pcs->ref_base_q_idx[ME_REF_IDX(REF_LIST_0, 1)]);
     }
