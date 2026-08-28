@@ -1030,6 +1030,11 @@ void process_output_stream_buffer(EncChannel* channel, EncApp* enc_app, int32_t*
                     }
                     fwrite(header_ptr->p_buffer, 1, header_ptr->n_filled_len, stream_file);
                 }
+#if USE_IMPLICIT_OUTPUT
+                else if (stream_file) {
+                    app_cfg->ivf_count++;
+                }
+#endif
 
                 app_cfg->performance_context.byte_count += header_ptr->n_filled_len;
 
