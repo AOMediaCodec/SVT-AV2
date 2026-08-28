@@ -172,6 +172,7 @@ void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_
         // This ensures warped MVs computed by assign_warpmv() start from a known state
         init_submi(xd, cm, mi_row, mi_col, bsize);
 
+        xd->mi[0]->segment_id = 0;
         xd->mi[0]->motion_mode     = SIMPLE_TRANSLATION;
         xd->mi[0]->interp_fltr     = 0;
         xd->mi[0]->cwp_idx         = CWP_EQUAL;
@@ -179,6 +180,30 @@ void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_
         xd->mi[0]->jmvd_scale_mode = 0;
         xd->mi[0]->use_amvd        = 0;
         xd->mi[0]->region_type     = frame_is_intra_only(cm) ? INTRA_REGION : MIXED_INTER_INTRA_REGION;
+        xd->mi[0]->joint_y_mode_delta_angle = 0;
+        xd->mi[0]->use_intra_dip = 0;
+        xd->mi[0]->ref_frame[0] = NONE_FRAME;
+        xd->mi[0]->ref_frame[1] = NONE_FRAME;
+        xd->mi[0]->morph_pred = 0;
+        // Some mbmi partitioning-related fields are set in set_offsets(). Those bsize settings
+        // are the same for all candidates of this block, so they must be copied/updated for
+        // every candidate. They include mbmi.sb_type[PLANE_TYPE_Y], mbmi.sb_type[PLANE_TYPE_UV],
+        // and mbmi.chroma_ref_info.bsize_base. More may be updated/added in the future.
+        // Set other fields to be copied to mbmi of all candidates from xd->mi[0].
+        xd->mi[0]->tx_partition_type[0] = TX_PARTITION_NONE;
+        xd->mi[0]->skip_txfm[0] = 0;
+        xd->mi[0]->skip_txfm[1] = 0;
+        xd->mi[0]->skip_mode = 0;
+        // get_cfl_ctx will check if the neighbour blocks have uv_mode == UV_CFL_PRED. Therefore, set
+        // uv_mode for all candidates (even for inter).
+        xd->mi[0]->uv_mode = UV_DC_PRED;
+        // Setting mrl_index and multi_line_mrl for all candidates
+        xd->mi[0]->mrl_index = 0;
+        xd->mi[0]->multi_line_mrl = 0;
+        xd->mi[0]->use_intrabc[0] = 0;
+        xd->mi[0]->use_intrabc[1] = 0;
+        xd->mi[0]->palette_mode_info.palette_size[0] = 0;
+        xd->mi[0]->palette_mode_info.palette_size[1] = 0;
 
         setup_src_planes(pcs, ctx);
 
