@@ -3876,9 +3876,6 @@ static void inject_intra_candidates(PictureControlSet* pcs, ModeDecisionContext*
     memcpy(&cand->mbmi, ctx->av2x->e_mbd.mi[0], sizeof(MB_MODE_INFO));
     cand->mbmi.ref_frame[0] = INTRA_FRAME;
     cand->mbmi.ref_frame[1] = NONE_FRAME;
-    cand->mbmi.skip_txfm[0] = 0;
-    cand->mbmi.skip_txfm[1] = 0;
-    cand->mbmi.skip_mode    = 0;
 
     // Set generic fields in the AV1 struct for all intra candidates
     cand->block_mi.mode                       = 0;
@@ -4105,24 +4102,6 @@ SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContex
     ctx->inject_new_me     = 1;
     ctx->inject_new_pme    = 1;
 
-    // Some mbmi partitioning-related fields are set in set_offsets(). Those bsize settings
-    // are the same for all candidates of this block, so they must be copied/updated for
-    // every candidate. They include mbmi.sb_type[PLANE_TYPE_Y], mbmi.sb_type[PLANE_TYPE_UV],
-    // and mbmi.chroma_ref_info.bsize_base. More may be updated/added in the future.
-    // Set other fields to be copied to mbmi of all candidates from xd->mi[0].
-    xd->mi[0]->tx_partition_type[0] = TX_PARTITION_NONE;
-    xd->mi[0]->skip_txfm[0]         = 0;
-    xd->mi[0]->skip_txfm[1]         = 0;
-    xd->mi[0]->skip_mode            = 0;
-    // get_cfl_ctx will check if the neighbour blocks have uv_mode == UV_CFL_PRED. Therefore, set
-    // uv_mode for all candidates (even for inter).
-    xd->mi[0]->uv_mode = UV_DC_PRED;
-    // Setting mrl_index and multi_line_mrl for all candidates
-    xd->mi[0]->mrl_index      = 0;
-    xd->mi[0]->multi_line_mrl = 0;
-    xd->mi[0]->use_intrabc[0] = 0;
-    xd->mi[0]->use_intrabc[1] = 0;
-
     //----------------------
     // Intra
     int is_intra_mode_allowed = 1;
@@ -4136,6 +4115,12 @@ SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContex
             inject_intra_candidates(pcs, ctx, dc_cand_only_flag, &cand_total_cnt);
         } else {
             assert(slice_type != I_SLICE);
+        }
+
+        if (!ctx->hbd_md && ctx->md_palette_level &&
+            av2_allow_palette(
+                PLANE_TYPE_Y, cm->features.allow_screen_content_tools, av1_to_av2_bsize[ctx->blk_geom->bsize])) {
+            inject_palette_candidates(pcs, ctx, &cand_total_cnt);
         }
 
         // TODO: skip sub-8x8 (4xN/Nx4) blocks (NOT a normative restriction), just unsupported
@@ -4183,17 +4168,6 @@ SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContex
         if (ctx->inject_new_pme && ctx->updated_enable_pme) {
             av2_inject_pme_candidates(pcs, ctx, &cand_total_cnt, allow_bipred);
         }
-    }
-
-    // a candidate slot that carried a palette in an earlier block must not resurface as one here
-    for (uint32_t cand_i = 0; cand_i < cand_total_cnt; ++cand_i) {
-        ctx->fast_cand_array[cand_i].mbmi.palette_mode_info.palette_size[0] = 0;
-        ctx->fast_cand_array[cand_i].mbmi.palette_mode_info.palette_size[1] = 0;
-    }
-    if (!ctx->hbd_md && ctx->md_palette_level &&
-        av2_allow_palette(
-            PLANE_TYPE_Y, cm->features.allow_screen_content_tools, av1_to_av2_bsize[ctx->blk_geom->bsize])) {
-        inject_palette_candidates(pcs, ctx, &cand_total_cnt);
     }
 
     *candidate_total_count_ptr = cand_total_cnt;
