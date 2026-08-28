@@ -71,11 +71,40 @@ void svt_aom_residual_kernel(uint8_t* input, uint32_t input_offset, uint32_t inp
 /*******************************************************************************
  * Updates all the syntax stats/CDF for the current block
  ******************************************************************************/
-static void svt_aom_update_stats(PictureControlSet* pcs, BlkStruct* blk_ptr, int mi_row, int mi_col) {
-    UNUSED(pcs);
-    UNUSED(blk_ptr);
-    UNUSED(mi_row);
-    UNUSED(mi_col);
+static void svt_aom_update_stats(PictureControlSet* pcs, EncDecContext* ctx, int mi_row, int mi_col) {
+    AV2_COMMON* const                 cm        = pcs->ppcs->av2_cm;
+    const CommonModeInfoParams* const mi_params = &cm->mi_params;
+    MACROBLOCKD* const                xd        = &ctx->md_ctx->av2x->e_mbd;
+
+    if (mi_row >= mi_params->mi_rows || mi_col >= mi_params->mi_cols) {
+        return;
+    }
+
+    // Point xd at the current block and rebuild its spatial neighbour state. The encode pass
+    // shares a single xd with MD, and svt_aom_update_mi_map() only runs during the partition
+    // search, so on entry xd still describes the last block MD tried. This mirrors the preamble
+    // of the EC pass (write_modes_b in entropy_coding.c); av2_sum_intra_stats() reads
+    // xd->neighbors[], xd->is_chroma_ref and xd->lossless[], all filled by set_mi_row_col().
+    xd->mi        = mi_params->mi_grid_base + get_mi_grid_idx(mi_params, mi_row, mi_col);
+    xd->mi_stride = mi_params->mi_stride;
+
+    MB_MODE_INFO* const mbmi  = xd->mi[0];
+    const BLOCK_SIZE    bsize = mbmi->sb_type[xd->tree_type == CHROMA_PART];
+
+    set_mi_row_col(cm,
+                   xd,
+                   &xd->tile,
+                   mi_row,
+                   mi_size_high[bsize],
+                   mi_col,
+                   mi_size_wide[bsize],
+                   mi_params->mi_rows,
+                   mi_params->mi_cols,
+                   &mbmi->chroma_ref_info);
+
+    if (!is_inter_block(mbmi, xd->tree_type)) {
+        av2_sum_intra_stats(cm, /*counts=*/NULL, xd, mbmi);
+    }
 }
 
 void svt_aom_store16bit_input_src(PictureBufferDesc* input_sample16bit_buffer, PictureControlSet* pcs, uint32_t sb_x,
@@ -551,8 +580,8 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
     }
     if (pcs->cdf_ctrl.update_se) {
         // Update the CDFs based on the current block
-        blk_ptr->av1xd->tile_ctx = &pcs->ec_ctx_array[sb_index];
-        svt_aom_update_stats(pcs, blk_ptr, ctx->blk_org_y >> MI_SIZE_LOG2, ctx->blk_org_x >> MI_SIZE_LOG2);
+        ctx->md_ctx->av2x->e_mbd.tile_ctx = &pcs->ec_ctx_array[sb_index];
+        svt_aom_update_stats(pcs, ctx, ctx->blk_org_y >> MI_SIZE_LOG2, ctx->blk_org_x >> MI_SIZE_LOG2);
     }
 
     // Copy final symbols and mode info from MD array to SB ptr
