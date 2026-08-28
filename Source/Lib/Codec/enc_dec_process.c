@@ -181,7 +181,10 @@ static void reset_encode_pass_neighbor_arrays(PictureControlSet* pcs, uint16_t t
     svt_aom_neighbor_array_unit_reset(pcs->ep_luma_dc_sign_level_coeff_na_update[tile_idx]);
     svt_aom_neighbor_array_unit_reset(pcs->ep_cb_dc_sign_level_coeff_na_update[tile_idx]);
     svt_aom_neighbor_array_unit_reset(pcs->ep_cr_dc_sign_level_coeff_na_update[tile_idx]);
-    svt_aom_neighbor_array_unit_reset(pcs->ep_partition_context_na[tile_idx]);
+    // AVM's partition context is consumed by raw bit-shift/compare ops in
+    // partition_plane_context(), which need a 0 baseline rather than SVT's 0xFF
+    // INVALID_NEIGHBOR_DATA fill (see svt_aom_reset_mode_decision_neighbor_arrays).
+    svt_aom_neighbor_array_unit_reset_zero(pcs->ep_partition_context_na[tile_idx]);
     // TODO(Joel): 8-bit ep_luma_recon_na (Cb,Cr) when is_16bit==0?
     if (pcs->ppcs->scs->is_16bit_pipeline) {
         svt_aom_neighbor_array_unit_reset(pcs->ep_luma_recon_na_16bit[tile_idx]);
@@ -1843,6 +1846,33 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                             pcs->sb_max_sq_size[sb_index] = 0;
                         }
                         sb_ptr->final_blk_cnt = 0;
+
+                        // Assign the encode-pass partition neighbour arrays, mirroring the EC pass (see
+                        // ec_process.c). This must happen AFTER svt_aom_init_sb_data(), which points the
+                        // same xd at the MD-owned mdleaf_partition_na; the encode pass keeps its own copy
+                        // in ep_partition_context_na so that update_ext_partition_context() does not
+                        // clobber MD's array. The above partition context is with respect to the frame.
+                        // The left partition context is with respect to the superblock, and is reset at
+                        // the start of each new SB row (av2_zero_left_context equivalent) because
+                        // partition_plane_context() indexes it at (mi_row & MAX_MIB_MASK), not 0.
+                        {
+                            MACROBLOCKD*   xd     = &ed_ctx->md_ctx->av2x->e_mbd;
+                            const int      mi_row = md_ctx->sb_origin_y >> MI_SIZE_LOG2;
+                            const uint16_t tile_i = ed_ctx->tile_index;
+
+                            xd->above_partition_context[/*plane*/ 0] =
+                                (PARTITION_CONTEXT*)pcs->ep_partition_context_na[tile_i]->top_array;
+                            xd->left_partition_context[/*plane*/ 0] =
+                                (PARTITION_CONTEXT*)(pcs->ep_partition_context_na[tile_i]->left_array);
+
+                            if (x_sb_index == 0) {
+                                int bh = mi_size_high[pcs->ppcs->av2_cm->sb_size];
+                                memset(xd->left_partition_context[0] + (mi_row & MAX_MIB_MASK),
+                                       0,
+                                       bh * sizeof(PARTITION_CONTEXT));
+                            }
+                        }
+
                         // Allocate the root ptree node on the fly; child nodes are allocated as
                         // needed for each split partition (see svt_aom_encode_sb).
                         sb_ptr->ptree = av2_alloc_ptree_node(NULL, 0);

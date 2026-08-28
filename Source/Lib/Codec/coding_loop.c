@@ -30,6 +30,7 @@
 #include "enc_inter_prediction.h"
 #include "avm_compat/av2/encoder/block.h"
 #include "avm_compat/av2/common/mvref_common.h"
+#include "avm_compat/av2/encoder/cdf_update.h"
 #include "entropy_coding.h"
 
 static SvtErrorType ec_rtime_alloc_color_index_map(EcBlkStruct* md_blk_arr_nsq, int num_pix) {
@@ -645,25 +646,50 @@ void svt_aom_encode_sb(SequenceControlSet* scs, PictureControlSet* pcs, EncDecCo
     // TODO: Remove ctx->shape; it is only present in unused AV1 paths
     ctx->md_ctx->shape = (Part)PARTITION_NONE;
 
-    // TODO: per-SB CDF - update the AV2 partition CDFs here (do_split / do_square_split /
-    // rect_type / do_ext_partition / do_uneven_4way), mirroring the cost path in rd_cost.c.
+    MACROBLOCKD* const xd      = &ctx->md_ctx->av2x->e_mbd;
+    const BLOCK_SIZE   subsize = get_partition_subsize(bsize, partition);
 
-    if (partition == PARTITION_NONE) {
-        update_b(pcs, ctx, pc_tree->blk_data, &ptree->blk_data, pc_tree);
+    if (subsize == BLOCK_INVALID) {
         return;
     }
 
-    // Recurse into whichever sub-blocks are populated for the CHOSEN partition.
-    const int num_children = svt_aom_num_av2_partition_subblocks(partition);
-    for (int i = 0; i < num_children; ++i) {
-        PC_TREE* child = pc_tree->split[partition][i];
-        if (!child) {
-            continue;
-        }
-        // Allocate the child ptree node on the fly, the first time it's needed.
-        if (!ptree->sub_tree[i]) {
-            ptree->sub_tree[i] = av2_alloc_ptree_node(ptree, i);
-        }
-        svt_aom_encode_sb(scs, pcs, ctx, sb_ptr, child, ptree->sub_tree[i], child->mi_row, child->mi_col);
+    if (pcs->cdf_ctrl.update_se && is_partition_point(bsize)) {
+        AV2_COMMON* const                 cm        = pcs->ppcs->av2_cm;
+        const CommonModeInfoParams* const mi_params = &cm->mi_params;
+
+        xd->tile_ctx = &pcs->ec_ctx_array[ctx->sb_index];
+        update_partition_stats(cm,
+                               xd,
+                               (pc_tree->parent ? pc_tree->parent->region_type : INTRA_REGION),
+                               /*allow_update_cdf=*/1,
+                               mi_params,
+                               /*ptree_luma=*/NULL,
+                               &pc_tree->chroma_ref_info,
+                               partition,
+                               mi_row,
+                               mi_col,
+                               bsize,
+                               /*ctx=*/0);
     }
+
+    if (partition == PARTITION_NONE) {
+        update_b(pcs, ctx, pc_tree->blk_data, &ptree->blk_data, pc_tree);
+    } else {
+        // Recurse into whichever sub-blocks are populated for the CHOSEN partition.
+        const int num_children = svt_aom_num_av2_partition_subblocks(partition);
+        for (int i = 0; i < num_children; ++i) {
+            PC_TREE* child = pc_tree->split[partition][i];
+            if (!child) {
+                continue;
+            }
+            // Allocate the child ptree node on the fly, the first time it's needed.
+            if (!ptree->sub_tree[i]) {
+                ptree->sub_tree[i] = av2_alloc_ptree_node(ptree, i);
+            }
+            svt_aom_encode_sb(scs, pcs, ctx, sb_ptr, child, ptree->sub_tree[i], child->mi_row, child->mi_col);
+        }
+    }
+
+    // update partition context
+    update_ext_partition_context(xd, mi_row, mi_col, subsize, bsize, partition);
 }
