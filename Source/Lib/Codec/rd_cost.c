@@ -536,11 +536,14 @@ static int is_inter_rate(AV2_COMMON* cm, MACROBLOCKD* const xd, MB_MODE_INFO* mb
     int rate     = 0;
     int is_inter = 0;
     if (mbmi->region_type == INTRA_REGION || xd->mi[0]->sb_type[PLANE_TYPE_Y] == BLOCK_4X4) {
+        assert(IMPLIES(is_inter_block(mbmi, xd->tree_type), is_intrabc_block(mbmi, xd->tree_type)));
         is_inter = 0;
     } else if (mbmi->skip_mode ||
                //av2_enable_segfeature(&cm->seg, mbmi->segment_id, SEG_LVL_GLOBALMV) ||
                (mbmi->tree_type == SHARED_PART && mbmi->region_type == MIXED_INTER_INTRA_REGION &&
                 mbmi->chroma_ref_info.offset_started)) {
+        // intra pred not allowed for these cases, so block must be an inter mode
+        assert(is_inter_block(mbmi, xd->tree_type) && !is_intrabc_block(mbmi, xd->tree_type));
         is_inter = 1;
     } else {
         int       intra_inter_ctx = av2_get_intra_inter_context(xd);
@@ -1103,8 +1106,6 @@ static int inter_frame_mode_info_rate(ModeDecisionContext* ctx, ModeDecisionCand
                                       MACROBLOCKD* const xd, MB_MODE_INFO* mbmi, const ModeCosts* mode_costs) {
     int rate = 0;
 
-    // TODO: always using mode_costs->skip_mode_cost[skip_mode_ctx][0] as the rate
-    // inexplicably gave a 0.5% BD-rate gain. To debug/retest later.
     if (is_skip_mode_allowed(cm, xd)) {
         // read_skip_mode()
         const int skip_mode_ctx = av2_get_skip_mode_context(xd);
