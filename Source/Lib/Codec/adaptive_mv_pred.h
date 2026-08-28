@@ -33,6 +33,8 @@ void svt_aom_generate_av1_mvp_table(struct ModeDecisionContext* ctx, BlkStruct* 
 
 MbModeInfo* get_mbmi(PictureControlSet* pcs, uint32_t blk_org_x, uint32_t blk_org_y);
 void        svt_aom_update_mi_map(PictureControlSet* pcs, struct ModeDecisionContext* ctx, PC_TREE* pc_tree);
+void        svt_aom_restore_ref_mv_stack(MACROBLOCKD* xd, const MB_MODE_INFO_EXT_FRAME* mbmi_ext_frame,
+                                         const MB_MODE_INFO* mbmi);
 
 #ifdef __cplusplus
 }
