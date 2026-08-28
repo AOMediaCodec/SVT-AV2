@@ -32,6 +32,7 @@
 #include "avm_compat/av2/common/mvref_common.h"
 #include "avm_compat/av2/encoder/cdf_update.h"
 #include "entropy_coding.h"
+#include "adaptive_mv_pred.h"
 
 static SvtErrorType ec_rtime_alloc_color_index_map(EcBlkStruct* md_blk_arr_nsq, int num_pix) {
     SVT_MALLOC_ARRAY(md_blk_arr_nsq->color_index_map, num_pix);
@@ -74,7 +75,9 @@ void svt_aom_residual_kernel(uint8_t* input, uint32_t input_offset, uint32_t inp
 static void svt_aom_update_stats(PictureControlSet* pcs, EncDecContext* ctx, int mi_row, int mi_col) {
     AV2_COMMON* const                 cm        = pcs->ppcs->av2_cm;
     const CommonModeInfoParams* const mi_params = &cm->mi_params;
-    MACROBLOCKD* const                xd        = &ctx->md_ctx->av2x->e_mbd;
+    MACROBLOCK* const                 x         = ctx->md_ctx->av2x;
+    MACROBLOCKD* const                xd        = &x->e_mbd;
+    BlkStruct* const                  blk_ptr   = ctx->blk_ptr;
 
     if (mi_row >= mi_params->mi_rows || mi_col >= mi_params->mi_cols) {
         return;
@@ -83,13 +86,20 @@ static void svt_aom_update_stats(PictureControlSet* pcs, EncDecContext* ctx, int
     // Point xd at the current block and rebuild its spatial neighbour state. The encode pass
     // shares a single xd with MD, and svt_aom_update_mi_map() only runs during the partition
     // search, so on entry xd still describes the last block MD tried. This mirrors the preamble
-    // of the EC pass (write_modes_b in entropy_coding.c); av2_sum_intra_stats() reads
-    // xd->neighbors[], xd->is_chroma_ref and xd->lossless[], all filled by set_mi_row_col().
-    xd->mi        = mi_params->mi_grid_base + get_mi_grid_idx(mi_params, mi_row, mi_col);
-    xd->mi_stride = mi_params->mi_stride;
+    // of the EC pass (write_modes_b in entropy_coding.c); update_stats() reads xd->neighbors[],
+    // xd->is_chroma_ref, xd->mi_row/mi_col and x->mbmi_ext_frame, none of which are otherwise
+    // valid here. Note x->mbmi_ext_frame is only ever assigned in the EC pass, so it is NULL on
+    // the MACROBLOCK owned by MD; point it at the block's own copy (update_stats only reads it).
+    xd->mi            = mi_params->mi_grid_base + get_mi_grid_idx(mi_params, mi_row, mi_col);
+    xd->mi_stride     = mi_params->mi_stride;
+    x->mbmi_ext_frame = &blk_ptr->mbmi_ext_frame;
 
     MB_MODE_INFO* const mbmi  = xd->mi[0];
     const BLOCK_SIZE    bsize = mbmi->sb_type[xd->tree_type == CHROMA_PART];
+
+    // Give the vendored AVM helpers (av2_get_ref_mv() and friends) the finalized stack back; the one
+    // left in xd by MD describes the last candidate it tried.
+    svt_aom_restore_ref_mv_stack(xd, &blk_ptr->mbmi_ext_frame, mbmi);
 
     set_mi_row_col(cm,
                    xd,
@@ -102,9 +112,7 @@ static void svt_aom_update_stats(PictureControlSet* pcs, EncDecContext* ctx, int
                    mi_params->mi_cols,
                    &mbmi->chroma_ref_info);
 
-    if (!is_inter_block(mbmi, xd->tree_type)) {
-        av2_sum_intra_stats(cm, /*counts=*/NULL, xd, mbmi);
-    }
+    update_stats(cm, x);
 }
 
 void svt_aom_store16bit_input_src(PictureBufferDesc* input_sample16bit_buffer, PictureControlSet* pcs, uint32_t sb_x,

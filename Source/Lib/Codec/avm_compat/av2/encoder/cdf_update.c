@@ -22,15 +22,8 @@
 
 #include "av2/encoder/cdf_update.h"
 #include "av2/encoder/encodemv.h"
-/* clang-format off */
-// TODO: per-SB CDF - the inter/DRL/MV stat sinks below are ported verbatim from
-// AVM but are not built yet: they call AVM helpers that are still commented out in
-// the vendored headers (is_translational_refinement_allowed in reconinter.h,
-// av2_update_mv_stats in encodemv.c). Enable the remaining blocks one CDF family
-// at a time (inter/DRL, then MV) together with the corresponding helpers.
-// The intra sink (update_fsc_cdf / av2_sum_intra_stats) is enabled.
-#if 0
 
+/* clang-format off */
 // From av2/encoder/encodeframe_utils.c
 
 void av2_update_inter_mode_stats(FRAME_CONTEXT *fc, void *counts /*FRAME_COUNTS *counts*/,
@@ -76,8 +69,6 @@ void av2_update_inter_mode_stats(FRAME_CONTEXT *fc, void *counts /*FRAME_COUNTS 
   update_cdf(fc->inter_single_mode_cdf[ismode_ctx],
              mode - SINGLE_INTER_MODE_START, INTER_SINGLE_MODES);
 }
-
-#endif  // 0 -- end of the not-yet-enabled inter mode stat sink
 
 static INLINE void update_fsc_cdf(const AV2_COMMON *const cm, MACROBLOCKD *xd,
 #if CONFIG_ENTROPY_STATS
@@ -348,8 +339,6 @@ void av2_sum_intra_stats(const AV2_COMMON *const cm, void *counts /*FRAME_COUNTS
 }
 
 // From av2/encoder/partition_search.c
-
-#if 0
 
 static void update_skip_drl_index_stats(int max_drl_bits, FRAME_CONTEXT *fc,
                                         void *counts /*FRAME_COUNTS *counts*/,
@@ -1162,8 +1151,6 @@ static void update_warp_delta_stats(const AV2_COMMON *cm,
     }
   }
 }
-
-#endif  // 0 -- end of the not-yet-enabled inter/DRL/MV stat sinks
 
 /*static*/ void update_partition_stats(
     const AV2_COMMON *const cm, MACROBLOCKD *const xd,

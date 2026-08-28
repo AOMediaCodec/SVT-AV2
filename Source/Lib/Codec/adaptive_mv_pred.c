@@ -324,6 +324,27 @@ void svt_aom_update_mi_map_enc_dec(BlkStruct* blk_ptr, ModeDecisionContext* ctx,
 
 }
 
+// Restores the block's reference MV stack into xd so AVM update_stats()
+// can be called unmodified.
+void svt_aom_restore_ref_mv_stack(MACROBLOCKD* xd, const MB_MODE_INFO_EXT_FRAME* mbmi_ext_frame,
+                                  const MB_MODE_INFO* mbmi) {
+    if (has_second_drl(mbmi)) {
+        for (int ref_idx = 0; ref_idx < 2; ++ref_idx) {
+            const MV_REFERENCE_FRAME rf = mbmi->ref_frame[ref_idx];
+            svt_memcpy(xd->ref_mv_stack[rf], mbmi_ext_frame->ref_mv_stack[ref_idx],
+                       sizeof(mbmi_ext_frame->ref_mv_stack[ref_idx]));
+            xd->ref_mv_count[rf] = mbmi_ext_frame->ref_mv_count[ref_idx];
+        }
+    } else {
+        const int8_t ref_frame_type = av2_ref_frame_type(mbmi->ref_frame);
+        svt_memcpy(xd->ref_mv_stack[ref_frame_type], mbmi_ext_frame->ref_mv_stack[0],
+                   sizeof(mbmi_ext_frame->ref_mv_stack[0]));
+        xd->ref_mv_count[ref_frame_type] = mbmi_ext_frame->ref_mv_count[0];
+    }
+
+    svt_memcpy(xd->global_mvs, mbmi_ext_frame->global_mvs, sizeof(mbmi_ext_frame->global_mvs));
+}
+
 void svt_copy_mi_map_grid_c(MbModeInfo** mi_grid_ptr, uint32_t mi_stride, uint8_t num_rows, uint8_t num_cols) {
     MbModeInfo* target = mi_grid_ptr[0];
     if (num_cols == 1) {
