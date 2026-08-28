@@ -1352,10 +1352,11 @@ static uint8_t inter_chroma_4xn_pred(PictureControlSet* pcs, MacroBlockD* xd, Bl
     if (!block_mi->use_intrabc && !pcs->ppcs->is_not_scaled) {
         // Generate all possible scale factors since we will loop over the neighbours, which could use any of the ref pics
         // TODO: generate scale factors in the loop only for needed refs, and save results to avoid redoing
-        for (uint32_t ref_it = 0; ref_it < pcs->ppcs->tot_ref_frame_types; ++ref_it) {
-            MvReferenceFrame ref_pair = pcs->ppcs->ref_frame_type_arr[ref_it];
-            MvReferenceFrame rf[2];
-            av1_set_ref_frame(rf, ref_pair);
+        for (uint32_t ref_it = 0; ref_it < pcs->ppcs->av2_tot_ref_frame_types; ++ref_it) {
+            MV_REFERENCE_FRAME rf_av2[2];
+            av2_set_ref_frame(rf_av2, pcs->ppcs->av2_ref_frame_type_arr[ref_it]);
+            MvReferenceFrame rf[2] = {av2_ref_to_av1_ref(rf_av2[0]), av2_ref_to_av1_ref(rf_av2[1])};
+
             //single ref/list
             if (rf[1] != SV1_NONE_FRAME) {
                 continue;

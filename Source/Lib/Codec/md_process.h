@@ -642,9 +642,6 @@ typedef struct ModeDecisionContext {
     // svt_aom_alloc_pc_tree_node/svt_aom_free_pc_tree), NULL when not in use.
     PC_TREE*         pc_tree;
     bool             copied_neigh_arrays;
-    MvReferenceFrame ref_frame_type_arr[SV1_MODE_CTX_REF_FRAMES];
-    uint8_t          tot_ref_frame_types;
-
     MV_REFERENCE_FRAME av2_ref_frame_type_arr[MODE_CTX_REF_FRAMES];
     uint8_t            av2_tot_ref_frame_types;
     NeighborArrayUnit* recon_neigh_y;
