@@ -1539,12 +1539,12 @@ class SADTestSubSample16bit
                                                         finish_time_seconds,
                                                         finish_time_useconds);
             printf("Average Nanoseconds per Function Call\n");
-            printf("    svt_aom_sad_16b_kernel_c  (%dx%d) : %6.2f\n",
+            printf("    svt_aom_sad_16b_kernel_c  (%ux%u) : %6.2f\n",
                    area_width,
                    area_height,
                    1000000 * time_c / num_loops);
             printf(
-                "    svt_aom_sad_16bit_kernel_opt(%dx%d) : %6.2f   "
+                "    svt_aom_sad_16bit_kernel_opt(%ux%u) : %6.2f   "
                 "(Comparison: %5.2fx)\n",
                 area_width,
                 area_height,

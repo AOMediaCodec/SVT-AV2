@@ -262,12 +262,12 @@ void sadMxNx4d_speed_test(const AomSadMultiDFn *const func_table) {
             EXPECT_EQ(sad_array_org[l], sad_array_opt[l]);
 
         printf("Average Nanoseconds per Function Call\n");
-        printf("    aom_sad%2dx%2d_c()   : %6.2f\n",
+        printf("    aom_sad%2ux%2u_c()   : %6.2f\n",
                width,
                height,
                1000000 * time_c / num_loop);
         printf(
-            "    aom_sad%2dx%2d_opt() : %6.2f   (Comparison: "
+            "    aom_sad%2ux%2u_opt() : %6.2f   (Comparison: "
             "%5.2fx)\n",
             width,
             height,

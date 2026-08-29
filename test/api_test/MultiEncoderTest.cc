@@ -165,8 +165,7 @@ static void shutdown_encoder(SvtComponentType *encoder_handle) {
 static bool encode_frames(SvtComponentType *encoder_handle,
                           DummyVideoSource &video_source, int num_frames,
                           int id) {
-    SvtBufferHeaderType input_header;
-    memset(&input_header, 0, sizeof(input_header));
+    SvtBufferHeaderType input_header{};
     input_header.size = sizeof(SvtBufferHeaderType);
 
     // Encode frames
@@ -206,8 +205,7 @@ static bool encode_frames(SvtComponentType *encoder_handle,
 
 // Send EOS and drain remaining packets
 static void flush_encoder(SvtComponentType *encoder_handle) {
-    SvtBufferHeaderType eos_header;
-    memset(&eos_header, 0, sizeof(eos_header));
+    SvtBufferHeaderType eos_header{};
     eos_header.size = sizeof(SvtBufferHeaderType);
     eos_header.flags = SVT_BUFFERFLAG_EOS;
     eos_header.pic_type = SVT_AV2_INVALID_PICTURE;
@@ -220,7 +218,7 @@ static void flush_encoder(SvtComponentType *encoder_handle) {
         SvtErrorType ret =
             svt_av2_enc_get_packet(encoder_handle, &output_header, 1);
 
-        if (ret == SVT_NoErrorEmptyQueue || ret != SVT_ErrorNone) {
+        if (ret != SVT_ErrorNone) {
             break;
         }
 
@@ -287,8 +285,7 @@ TEST(MultiEncoderTest, ConcurrentEncoders) {
         }
 
         SvtComponentType *encoder_handle = nullptr;
-        SvtAv2EncConfiguration config;
-        memset(&config, 0, sizeof(config));
+        SvtAv2EncConfiguration config{};
 
         if (!init_encoder(&encoder_handle, &config, encoder_id)) {
             video_source.close_source();
@@ -334,8 +331,7 @@ TEST(MultiEncoderTest, RepeatedInitDeinit) {
         }
 
         SvtComponentType *encoder_handle = nullptr;
-        SvtAv2EncConfiguration config;
-        memset(&config, 0, sizeof(config));
+        SvtAv2EncConfiguration config{};
 
         if (!init_encoder(&encoder_handle, &config, encoder_id)) {
             video_source.close_source();
@@ -393,8 +389,7 @@ TEST(MultiEncoderTest, UnsynchronizedRecreation) {
             }
 
             SvtComponentType *encoder_handle = nullptr;
-            SvtAv2EncConfiguration config;
-            memset(&config, 0, sizeof(config));
+            SvtAv2EncConfiguration config{};
 
             // Add delay to desynchronize threads
             int delay_ms = (thread_id * 7 + cycle * 3) % 50;
@@ -460,8 +455,7 @@ TEST(MultiEncoderTest, VaryingBlockGeometrySizes) {
             }
 
             SvtComponentType *encoder_handle = nullptr;
-            SvtAv2EncConfiguration config;
-            memset(&config, 0, sizeof(config));
+            SvtAv2EncConfiguration config{};
 
             // Add delay to desynchronize threads
             int delay_ms = (thread_id * 11 + cycle * 7) % 30;

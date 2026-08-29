@@ -141,7 +141,7 @@ uint32_t svt_create_random_aligned_stride(const uint32_t width,
                                                                  \
         for (uint32_t i = 0; i < bufSize; i++) {                 \
             if (buf1[i] != buf2[i]) {                            \
-                printf("\nbuf1[%3d] = 0x%8x\tbuf2[%3d] = 0x%8x", \
+                printf("\nbuf1[%3u] = 0x%8x\tbuf2[%3u] = 0x%8x", \
                        i,                                        \
                        buf1[i],                                  \
                        i,                                        \
