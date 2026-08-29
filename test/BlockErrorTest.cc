@@ -73,7 +73,7 @@ TEST_P(BlockErrorTest, OperationCheck) {
         ref_ret = svt_av2_block_error_c(coeff, dqcoeff, block_size, &ref_ssz);
         ret = test_func_(coeff, dqcoeff, block_size, &ssz);
 
-        err_count += (ref_ret != ret) | (ref_ssz != ssz);
+        err_count += (ref_ret != ret) || (ref_ssz != ssz);
         if (err_count && !err_count_total) {
             first_failure = i;
         }
@@ -130,7 +130,7 @@ TEST_P(BlockErrorTest, ExtremeValues) {
         }
         ref_ret = svt_av2_block_error_c(coeff, dqcoeff, block_size, &ref_ssz);
         ret = test_func_(coeff, dqcoeff, block_size, &ssz);
-        err_count += (ref_ret != ret) | (ref_ssz != ssz);
+        err_count += (ref_ret != ret) || (ref_ssz != ssz);
         if (err_count && !err_count_total) {
             first_failure = i;
         }

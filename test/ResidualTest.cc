@@ -206,7 +206,7 @@ class ResidualKernel8BitTest
                                                          finish_time_seconds,
                                                          finish_time_useconds);
 
-        printf("svt_residual_kernel8bit(%3dx%3d): %6.2f\n",
+        printf("svt_residual_kernel8bit(%3ux%3u): %6.2f\n",
                area_width_,
                area_height_,
                time_c / time_o);
