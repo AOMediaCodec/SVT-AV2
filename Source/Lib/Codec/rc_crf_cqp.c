@@ -169,11 +169,11 @@ static void adjust_active_best_and_worst_quality(PictureParentControlSet* ppcs, 
     int                 active_best_quality  = *active_best;
     int                 active_worst_quality = *active_worst;
     SequenceControlSet* scs                  = ppcs->scs;
-    int                 bit_depth            = scs->static_config.encoder_bit_depth;
 
     // Static forced key frames Q restrictions dealt with elsewhere.
     if (!SV1_frame_is_intra_only(ppcs)) {
-        int qdelta = svt_av2_frame_type_qdelta(rc, rf_level, active_worst_quality, bit_depth, ppcs->sc_class1);
+        int bit_depth = scs->static_config.encoder_bit_depth;
+        int qdelta    = svt_av2_frame_type_qdelta(rc, rf_level, active_worst_quality, bit_depth, ppcs->sc_class1);
         active_worst_quality = AOMMAX(active_worst_quality + qdelta, active_best_quality);
     }
 
@@ -501,8 +501,8 @@ static int crf_qindex_calc(PictureControlSet* pcs, RATE_CONTROL* rc, int qp) {
         active_best_quality = cq_level;
 
         if (is_intrl_arf_boost && !SV1_frame_is_intra_only(ppcs) && !leaf_frame) {
-            ReferenceObject* ref_obj_l0 = get_ref_obj(pcs, REF_LIST_0, 0);
-            ReferenceObject* ref_obj_l1 = NULL;
+            const ReferenceObject* ref_obj_l0    = get_ref_obj(pcs, REF_LIST_0, 0);
+            const ReferenceObject* ref_obj_l1    = NULL;
             uint8_t ref_tmp_layer = ref_obj_l0->tmp_layer_idx;
             if (pcs->slice_type == B_SLICE && pcs->ppcs->av2_cm->ref_frames_info.num_total_refs > 1) {
                 ref_obj_l1    = get_ref_obj(pcs, REF_LIST_0, 1);
