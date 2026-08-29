@@ -753,11 +753,9 @@ typedef struct PictureParentControlSet {
     bool     is_highest_layer;
     // status of PA reference 0: Not release; 1: Released
     uint8_t reference_released;
-    uint8_t ref_list0_count;
-    uint8_t ref_list1_count;
 
     MV_REFERENCE_FRAME av2_ref_frame_type_arr[MODE_CTX_REF_FRAMES];
-    uint8_t            av2_tot_ref_frame_types;
+    int                av2_tot_ref_frame_types;
 
     // Rate Control
     uint64_t                                total_num_bits;

@@ -966,57 +966,29 @@ MV_REFERENCE_FRAME svt2_get_ref_frame_type(uint8_t list, uint8_t ref_idx) {
     }
 };
 
-static void av2_set_all_ref_frame_type(PictureDecisionContext* ctx, PictureParentControlSet* ppcs,
-                                       MV_REFERENCE_FRAME ref_frame_arr[], uint8_t* tot_ref_frames) {
-    UNUSED(ctx);
-    MV_REFERENCE_FRAME rf[2];
-    uint32_t           tot = 0;
-
-    //SVT_LOG("POC %i  totRef L0:%i   totRef L1: %i\n", ppcs->picture_number, ppcs->ref_list0_count, ppcs->ref_list1_count);
-
-    //single ref - List0
-    for (uint8_t ref_idx0 = 0; ref_idx0 < ppcs->ref_list0_count; ++ref_idx0) {
-        ref_frame_arr[tot++] = svt2_get_ref_frame_type(REF_LIST_0, ref_idx0);
-    }
-    //single ref - List1
-    for (uint8_t ref_idx1 = 0; ref_idx1 < ppcs->ref_list1_count; ++ref_idx1) {
-        ref_frame_arr[tot++] = svt2_get_ref_frame_type(REF_LIST_1, ref_idx1);
+static void av2_set_all_ref_frame_type(PictureParentControlSet* ppcs, MV_REFERENCE_FRAME ref_frame_arr[],
+                                       int* tot_ref_frames) {
+    AV2_COMMON* cm = ppcs->av2_cm;
+    if (ppcs->slice_type == I_SLICE) {
+        assert(cm->ref_frames_info.num_total_refs == 0);
+        *tot_ref_frames = 0;
+        return;
     }
 
-    //compound Bi-Dir
-    //CHKN for BiPred ref0 can not exceed 2
-    for (uint8_t ref_idx0 = 0; ref_idx0 < MAX(RANKED_REF0_TO_PRUNE, ppcs->ref_list0_count); ++ref_idx0) {
-        for (uint8_t ref_idx1 = 0; ref_idx1 < ppcs->ref_list1_count; ++ref_idx1) {
-            rf[0]                = svt2_get_ref_frame_type(REF_LIST_0, ref_idx0);
-            rf[1]                = svt2_get_ref_frame_type(REF_LIST_1, ref_idx1);
+    int tot = 0;
+    for (MV_REFERENCE_FRAME ref = 0; ref < cm->ref_frames_info.num_total_refs; ref++) {
+        ref_frame_arr[tot++] = ref;
+    }
+
+    // For bipred, ref0 can not exceed 2
+    for (MV_REFERENCE_FRAME ref0 = 0; ref0 < MIN(RANKED_REF0_TO_PRUNE, cm->ref_frames_info.num_total_refs); ref0++) {
+        for (MV_REFERENCE_FRAME ref1 = (ref0 < cm->ref_frames_info.num_same_ref_compound) ? ref0 : ref0 + 1;
+             ref1 < cm->ref_frames_info.num_total_refs;
+             ref1++) {
+            MV_REFERENCE_FRAME rf[2] = {ref0, ref1};
             ref_frame_arr[tot++] = av2_ref_frame_type(rf);
         }
     }
-
-    if (ppcs->slice_type == B_SLICE) {
-        //compound Uni-Dir
-        if (ppcs->ref_list0_count > 1) {
-            rf[0]                = SV1_LAST_FRAME - 1;
-            rf[1]                = SV1_LAST2_FRAME - 1;
-            ref_frame_arr[tot++] = av2_ref_frame_type(rf);
-            if (ppcs->ref_list0_count > 2) {
-                rf[1]                = SV1_LAST3_FRAME - 1;
-                ref_frame_arr[tot++] = av2_ref_frame_type(rf);
-                if (ppcs->ref_list0_count > 3) {
-                    rf[1]                = SV1_GOLDEN_FRAME - 1;
-                    ref_frame_arr[tot++] = av2_ref_frame_type(rf);
-                }
-            }
-        }
-        // if (ppcs->ref_list1_count > 2) {
-        //     rf[0]                              = SV1_BWDREF_FRAME-1;
-        //     rf[1]                              = SV1_ALTREF_FRAME-1;
-        //     ref_frame_arr[tot++] = av2_ref_frame_type(rf);
-        // }
-    }
-
-    //CHKN TODO add more compound uni-dir
-    //it seems there is no restriction on the number of the compound uni-dir reference frame type in AV2
     *tot_ref_frames = tot;
 
     // TODO: AV1 style pruning for S frames was removed. To recheck when S frame support is added for AV2
@@ -1397,8 +1369,6 @@ bool svt_aom_is_pic_used_as_ref(uint32_t hierarchical_levels, uint32_t temporal_
 */
 static void set_ref_list_counts(PictureParentControlSet* pcs) {
     if (pcs->slice_type == I_SLICE) {
-        pcs->ref_list0_count = 0;
-        pcs->ref_list1_count = 0;
         pcs->av2_cm->ref_frames_info.num_total_refs = 0;
         return;
     }
@@ -1455,20 +1425,6 @@ static void set_ref_list_counts(PictureParentControlSet* pcs) {
     pcs->av2_cm->ref_frames_info.num_total_refs = MIN(
         unique_count, is_base ? mrp_ctrls->base_ref_count : mrp_ctrls->non_base_ref_count);
     assert(IMPLIES(pcs->is_overlay, pcs->av2_cm->ref_frames_info.num_total_refs == 1));
-    pcs->ref_list0_count = (uint8_t)MIN(unique_count, 4);
-    pcs->ref_list0_count = MIN(pcs->ref_list0_count,
-                               is_base ? mrp_ctrls->base_ref_count : mrp_ctrls->non_base_ref_count);
-    assert(pcs->ref_list0_count);
-
-    if (svt_aom_is_incomp_mg_frame(pcs) || pcs->is_overlay) {
-        pcs->ref_list1_count = 0;
-        return;
-    }
-
-    pcs->ref_list1_count = (uint8_t)MIN(MAX(unique_count - 4, 0), 3);
-    pcs->ref_list1_count = MIN(
-        pcs->ref_list1_count,
-        is_base ? MAX(0, mrp_ctrls->base_ref_count - 4) : MAX(0, mrp_ctrls->non_base_ref_count - 4));
 }
 
 #if UPDATE_DPB
@@ -4490,7 +4446,7 @@ static void init_pic_settings(SequenceControlSet* scs, PictureParentControlSet* 
     SV1_setup_skip_mode_allowed(pcs);
     frm_hdr->skip_mode_params.skip_mode_flag = frm_hdr->skip_mode_params.skip_mode_allowed;
 
-    av2_set_all_ref_frame_type(ctx, pcs, pcs->av2_ref_frame_type_arr, &pcs->av2_tot_ref_frame_types);
+    av2_set_all_ref_frame_type(pcs, pcs->av2_ref_frame_type_arr, &pcs->av2_tot_ref_frame_types);
     pcs->av2_cm->current_frame.order_hint         = pcs->cur_order_hint;
     pcs->av2_cm->current_frame.display_order_hint = (unsigned int)pcs->picture_number;
 

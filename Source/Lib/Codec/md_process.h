@@ -643,7 +643,7 @@ typedef struct ModeDecisionContext {
     PC_TREE*         pc_tree;
     bool             copied_neigh_arrays;
     MV_REFERENCE_FRAME av2_ref_frame_type_arr[MODE_CTX_REF_FRAMES];
-    uint8_t            av2_tot_ref_frame_types;
+    int                av2_tot_ref_frame_types;
     NeighborArrayUnit* recon_neigh_y;
     NeighborArrayUnit* recon_neigh_cb;
     NeighborArrayUnit* recon_neigh_cr;

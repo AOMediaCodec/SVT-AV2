@@ -1757,7 +1757,7 @@ static void read_refine_me_mvs(PictureControlSet* pcs, ModeDecisionContext* ctx)
     const bool          do_subpel          = md_subpel_me_ctrls.enabled;
 
     ctx->md_me_dist = (uint32_t)~0;
-    for (uint32_t ref_it = 0; ref_it < ctx->av2_tot_ref_frame_types; ++ref_it) {
+    for (int ref_it = 0; ref_it < ctx->av2_tot_ref_frame_types; ++ref_it) {
         MV_REFERENCE_FRAME rf_av2[2];
         av2_set_ref_frame(rf_av2, ctx->av2_ref_frame_type_arr[ref_it]);
         const MvReferenceFrame rf[2] = {av2_ref_to_av1_ref(rf_av2[0]), av2_ref_to_av1_ref(rf_av2[1])};
@@ -1941,7 +1941,7 @@ static void perform_md_reference_pruning(PictureControlSet* pcs, ModeDecisionCon
             use_tpl_info = 1;
         }
     }
-    for (uint32_t ref_it = 0; ref_it < ctx->av2_tot_ref_frame_types; ++ref_it) {
+    for (int ref_it = 0; ref_it < ctx->av2_tot_ref_frame_types; ++ref_it) {
         MV_REFERENCE_FRAME rf_av2[2];
         av2_set_ref_frame(rf_av2, ctx->av2_ref_frame_type_arr[ref_it]);
         MvReferenceFrame rf[2] = {av2_ref_to_av1_ref(rf_av2[0]), av2_ref_to_av1_ref(rf_av2[1])};
@@ -2129,7 +2129,7 @@ static void pme_search(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
 
     uint32_t input_origin_index = (ctx->blk_org_y) * input_pic->y_stride + (ctx->blk_org_x);
 
-    for (uint32_t ref_it = 0; ref_it < ctx->av2_tot_ref_frame_types; ++ref_it) {
+    for (int ref_it = 0; ref_it < ctx->av2_tot_ref_frame_types; ++ref_it) {
         MV_REFERENCE_FRAME rf_av2[2];
         av2_set_ref_frame(rf_av2, ctx->av2_ref_frame_type_arr[ref_it]);
         MvReferenceFrame rf[2] = {av2_ref_to_av1_ref(rf_av2[0]), av2_ref_to_av1_ref(rf_av2[1])};
@@ -3588,7 +3588,7 @@ void svt2_generate_mvp_table(ModeDecisionContext* ctx, PictureControlSet* pcs) {
     MB_MODE_INFO* mbmi = xd->mi[0];
     mbmi->mode         = NEWMV; //intentially to not trigegring second_drl
     mbmi->skip_mode    = 0; //intentially to not form skip mode table.
-    for (uint32_t ref_it = 0; ref_it < pcs->ppcs->av2_tot_ref_frame_types; ++ref_it) {
+    for (int ref_it = 0; ref_it < pcs->ppcs->av2_tot_ref_frame_types; ++ref_it) {
         MV_REFERENCE_FRAME ref_frame = ctx->av2_ref_frame_type_arr[ref_it];
         av2_find_mv_refs(pcs->ppcs->av2_cm,
                          xd,
