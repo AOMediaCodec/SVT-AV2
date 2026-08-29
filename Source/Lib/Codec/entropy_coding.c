@@ -784,6 +784,16 @@ void av2_write_intra_coeffs_mb(const AV2_COMMON* const cm, MACROBLOCK* x, avm_wr
                                 uint8_t* const entropy_ctx = cb_coef_buff->entropy_ctx[plane] + txb_offset;
                                 entropy_ctx[block[plane]]  = (uint8_t)((txb_ctx.txb_skip_ctx & TXB_SKIP_CTX_MASK) |
                                                                        (txb_ctx.dc_sign_ctx << DC_SIGN_CTX_SHIFT));
+#if CDFDBG
+                                fprintf(stderr,
+                                        "EC p=%d bs=%d tx=%d eob=%d skipctx=%d dcctx=%d\n",
+                                        plane,
+                                        (int)plane_bsize,
+                                        (int)tx_size,
+                                        (int)cb_coef_buff->eobs[plane][txb_offset + block[plane]],
+                                        txb_ctx.txb_skip_ctx,
+                                        txb_ctx.dc_sign_ctx);
+#endif
 
                                 const int code_rest = av2_write_sig_txtype(
                                     cm, x, w, blk_row, blk_col, plane, block[plane], tx_size);
@@ -881,6 +891,16 @@ void av2_write_intra_coeffs_mb(const AV2_COMMON* const cm, MACROBLOCK* x, avm_wr
                                     uint8_t* const entropy_ctx = cb_coef_buff->entropy_ctx[plane] + txb_offset;
                                     entropy_ctx[block[plane]]  = (uint8_t)((txb_ctx.txb_skip_ctx & TXB_SKIP_CTX_MASK) |
                                                                            (txb_ctx.dc_sign_ctx << DC_SIGN_CTX_SHIFT));
+#if CDFDBG
+                                    fprintf(stderr,
+                                            "EC p=%d bs=%d tx=%d eob=%d skipctx=%d dcctx=%d\n",
+                                            plane,
+                                            (int)plane_bsize,
+                                            (int)tx_size,
+                                            (int)cb_coef_buff->eobs[plane][txb_offset + block[plane]],
+                                            txb_ctx.txb_skip_ctx,
+                                            txb_ctx.dc_sign_ctx);
+#endif
 
                                     const int code_rest = av2_write_sig_txtype(
                                         cm, x, w, blk_row, blk_col, plane, block[plane], tx_size);
@@ -1497,6 +1517,16 @@ static AVM_INLINE void av2_write_coeffs_txb_facade(avm_writer* w, AV2_COMMON* cm
     uint8_t* const   entropy_ctx  = cb_coef_buff->entropy_ctx[plane] + txb_offset;
     entropy_ctx[block]            = (uint8_t)((txb_ctx.txb_skip_ctx & TXB_SKIP_CTX_MASK) |
                                               (txb_ctx.dc_sign_ctx << DC_SIGN_CTX_SHIFT));
+#if CDFDBG
+    fprintf(stderr,
+            "EC p=%d bs=%d tx=%d eob=%d skipctx=%d dcctx=%d\n",
+            plane,
+            (int)plane_bsize,
+            (int)tx_size,
+            (int)cb_coef_buff->eobs[plane][txb_offset + block],
+            txb_ctx.txb_skip_ctx,
+            txb_ctx.dc_sign_ctx);
+#endif
 
     // code significance and TXB
     const int     code_rest = av2_write_sig_txtype(cm, x, w, blk_row, blk_col, plane, block, tx_size);

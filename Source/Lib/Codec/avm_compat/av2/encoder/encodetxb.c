@@ -219,98 +219,98 @@ static AVM_FORCE_INLINE int get_eob_pos_token(const int eob, int* const extra) {
     return t;
 }
 
-//#if CONFIG_ENTROPY_STATS
-//void av2_update_eob_context(int cdf_idx, int eob, TX_SIZE tx_size, int is_inter,
-//                            PLANE_TYPE plane, FRAME_CONTEXT *ec_ctx,
-//                            FRAME_COUNTS *counts, uint8_t allow_update_cdf) {
-//#else
-//void av2_update_eob_context(int eob, TX_SIZE tx_size, int is_inter,
-//                            PLANE_TYPE plane, FRAME_CONTEXT *ec_ctx,
-//                            uint8_t allow_update_cdf) {
-//#endif
-//  int eob_extra;
-//  const int eob_pt = get_eob_pos_token(eob, &eob_extra);
-//  const int eob_multi_size = txsize_log2_minus4[tx_size];
-//  const int pl_ctx = get_eob_plane_ctx(plane, is_inter);
-//  switch (eob_multi_size) {
-//    case 0:
-//#if CONFIG_ENTROPY_STATS
-//      ++counts->eob_multi16[cdf_idx][pl_ctx][eob_pt - 1];
-//#endif
-//      if (allow_update_cdf) {
-//        update_cdf(ec_ctx->eob_flag_cdf16[pl_ctx], eob_pt - 1,
-//                   EOB_MAX_SYMS - 6);
-//      }
-//      break;
-//    case 1:
-//#if CONFIG_ENTROPY_STATS
-//      ++counts->eob_multi32[cdf_idx][pl_ctx][eob_pt - 1];
-//#endif
-//      if (allow_update_cdf)
-//        update_cdf(ec_ctx->eob_flag_cdf32[pl_ctx], eob_pt - 1,
-//                   EOB_MAX_SYMS - 5);
-//      break;
-//    case 2:
-//#if CONFIG_ENTROPY_STATS
-//      ++counts->eob_multi64[cdf_idx][pl_ctx][eob_pt - 1];
-//#endif
-//      if (allow_update_cdf)
-//        update_cdf(ec_ctx->eob_flag_cdf64[pl_ctx], eob_pt - 1,
-//                   EOB_MAX_SYMS - 4);
-//      break;
-//    case 3:
-//#if CONFIG_ENTROPY_STATS
-//      ++counts->eob_multi128[cdf_idx][pl_ctx][eob_pt - 1];
-//#endif
-//      if (allow_update_cdf) {
-//        update_cdf(ec_ctx->eob_flag_cdf128[pl_ctx], eob_pt - 1,
-//                   EOB_MAX_SYMS - 3);
-//      }
-//      break;
-//    case 4:
-//      if (allow_update_cdf) {
-//        int eob_pt_low = AVMMIN(eob_pt - 1, EOB_PT_INDEX_COUNT - 1);
-//        update_cdf(ec_ctx->eob_flag_cdf256[pl_ctx], eob_pt_low,
-//                   EOB_MAX_SYMS - 3);
-//#if CONFIG_ENTROPY_STATS
-//        ++counts->eob_multi256[cdf_idx][pl_ctx][eob_pt_low];
-//#endif
-//      }
-//      break;
-//    case 5:
-//      if (allow_update_cdf) {
-//        int eob_pt_low = AVMMIN(eob_pt - 1, EOB_PT_INDEX_COUNT - 1);
-//        update_cdf(ec_ctx->eob_flag_cdf512[pl_ctx], eob_pt_low,
-//                   EOB_MAX_SYMS - 3);
-//#if CONFIG_ENTROPY_STATS
-//        ++counts->eob_multi512[cdf_idx][pl_ctx][eob_pt_low];
-//#endif
-//      }
-//      break;
-//    case 6:
-//    default:
-//      if (allow_update_cdf) {
-//        int eob_pt_low = AVMMIN(eob_pt - 1, EOB_PT_INDEX_COUNT - 1);
-//        update_cdf(ec_ctx->eob_flag_cdf1024[pl_ctx], eob_pt_low,
-//                   EOB_MAX_SYMS - 3);
-//#if CONFIG_ENTROPY_STATS
-//        ++counts->eob_multi1024[cdf_idx][pl_ctx][eob_pt_low];
-//#endif
-//      }
-//      break;
-//  }
-//
-//  const int eob_offset_bits = av2_eob_offset_bits[eob_pt];
-//  if (eob_offset_bits > 0) {
-//    int eob_shift = eob_offset_bits - 1;
-//    int bit = (eob_extra & (1 << eob_shift)) ? 1 : 0;
-//#if CONFIG_ENTROPY_STATS
-//    counts->eob_extra[cdf_idx][bit]++;
-//#endif  // CONFIG_ENTROPY_STATS
-//    if (allow_update_cdf) update_cdf(ec_ctx->eob_extra_cdf, bit, 2);
-//  }
-//}
-//
+#if CONFIG_ENTROPY_STATS
+void av2_update_eob_context(int cdf_idx, int eob, TX_SIZE tx_size, int is_inter,
+                            PLANE_TYPE plane, FRAME_CONTEXT *ec_ctx,
+                            FRAME_COUNTS *counts, uint8_t allow_update_cdf) {
+#else
+void av2_update_eob_context(int eob, TX_SIZE tx_size, int is_inter,
+                            PLANE_TYPE plane, FRAME_CONTEXT *ec_ctx,
+                            uint8_t allow_update_cdf) {
+#endif
+  int eob_extra;
+  const int eob_pt = get_eob_pos_token(eob, &eob_extra);
+  const int eob_multi_size = txsize_log2_minus4[tx_size];
+  const int pl_ctx = get_eob_plane_ctx(plane, is_inter);
+  switch (eob_multi_size) {
+    case 0:
+#if CONFIG_ENTROPY_STATS
+      ++counts->eob_multi16[cdf_idx][pl_ctx][eob_pt - 1];
+#endif
+      if (allow_update_cdf) {
+        update_cdf(ec_ctx->eob_flag_cdf16[pl_ctx], eob_pt - 1,
+                   EOB_MAX_SYMS - 6);
+      }
+      break;
+    case 1:
+#if CONFIG_ENTROPY_STATS
+      ++counts->eob_multi32[cdf_idx][pl_ctx][eob_pt - 1];
+#endif
+      if (allow_update_cdf)
+        update_cdf(ec_ctx->eob_flag_cdf32[pl_ctx], eob_pt - 1,
+                   EOB_MAX_SYMS - 5);
+      break;
+    case 2:
+#if CONFIG_ENTROPY_STATS
+      ++counts->eob_multi64[cdf_idx][pl_ctx][eob_pt - 1];
+#endif
+      if (allow_update_cdf)
+        update_cdf(ec_ctx->eob_flag_cdf64[pl_ctx], eob_pt - 1,
+                   EOB_MAX_SYMS - 4);
+      break;
+    case 3:
+#if CONFIG_ENTROPY_STATS
+      ++counts->eob_multi128[cdf_idx][pl_ctx][eob_pt - 1];
+#endif
+      if (allow_update_cdf) {
+        update_cdf(ec_ctx->eob_flag_cdf128[pl_ctx], eob_pt - 1,
+                   EOB_MAX_SYMS - 3);
+      }
+      break;
+    case 4:
+      if (allow_update_cdf) {
+        int eob_pt_low = AVMMIN(eob_pt - 1, EOB_PT_INDEX_COUNT - 1);
+        update_cdf(ec_ctx->eob_flag_cdf256[pl_ctx], eob_pt_low,
+                   EOB_MAX_SYMS - 3);
+#if CONFIG_ENTROPY_STATS
+        ++counts->eob_multi256[cdf_idx][pl_ctx][eob_pt_low];
+#endif
+      }
+      break;
+    case 5:
+      if (allow_update_cdf) {
+        int eob_pt_low = AVMMIN(eob_pt - 1, EOB_PT_INDEX_COUNT - 1);
+        update_cdf(ec_ctx->eob_flag_cdf512[pl_ctx], eob_pt_low,
+                   EOB_MAX_SYMS - 3);
+#if CONFIG_ENTROPY_STATS
+        ++counts->eob_multi512[cdf_idx][pl_ctx][eob_pt_low];
+#endif
+      }
+      break;
+    case 6:
+    default:
+      if (allow_update_cdf) {
+        int eob_pt_low = AVMMIN(eob_pt - 1, EOB_PT_INDEX_COUNT - 1);
+        update_cdf(ec_ctx->eob_flag_cdf1024[pl_ctx], eob_pt_low,
+                   EOB_MAX_SYMS - 3);
+#if CONFIG_ENTROPY_STATS
+        ++counts->eob_multi1024[cdf_idx][pl_ctx][eob_pt_low];
+#endif
+      }
+      break;
+  }
+
+  const int eob_offset_bits = av2_eob_offset_bits[eob_pt];
+  if (eob_offset_bits > 0) {
+    int eob_shift = eob_offset_bits - 1;
+    int bit = (eob_extra & (1 << eob_shift)) ? 1 : 0;
+#if CONFIG_ENTROPY_STATS
+    counts->eob_extra[cdf_idx][bit]++;
+#endif  // CONFIG_ENTROPY_STATS
+    if (allow_update_cdf) update_cdf(ec_ctx->eob_extra_cdf, bit, 2);
+  }
+}
+
 static int get_eob_cost(int eob, const LV_MAP_EOB_COST* txb_eob_costs, const LV_MAP_COEFF_COST* txb_costs,
                         const int is_inter, TX_SIZE tx_size) {
     int       eob_cost = 0;
@@ -520,45 +520,45 @@ static INLINE int get_nz_map_ctx(const uint8_t* const levels, const int coeff_id
     }
 }
 
-//static INLINE int get_nz_map_ctx_skip(const uint8_t *const levels,
-//                                      const int height, const int scan_idx,
-//                                      const int is_bob, const int coeff_idx,
-//                                      const int bwl) {
-//  if (is_bob) {
-//    return get_lower_levels_ctx_bob(bwl, height, scan_idx);
-//  }
-//  return get_nz_mag_skip(levels + get_padded_idx_left(coeff_idx, bwl), bwl);
-//}
-//
-//void av2_txb_init_levels_signs_c(const tran_low_t *const coeff, const int width,
-//                                 const int height, uint8_t *const levels,
-//                                 int8_t *const signs) {
-//  const int stride = width + TX_PAD_LEFT;
-//  int8_t *si = signs;
-//  uint8_t *ls = levels;
-//  // bottom 4 pad
-//  memset(levels + stride * (height + TX_PAD_TOP), 0,
-//         sizeof(*levels) * (TX_PAD_BOTTOM * stride + TX_PAD_END));
-//  memset(signs + stride * (height + TX_PAD_TOP), 0,
-//         sizeof(*signs) * (TX_PAD_BOTTOM * stride + TX_PAD_END));
-//  // top 4 pad
-//  memset(levels, 0, sizeof(*levels) * (TX_PAD_TOP * stride));
-//  ls += TX_PAD_TOP * stride;
-//  memset(signs, 0, sizeof(*signs) * (TX_PAD_TOP * stride));
-//  si += TX_PAD_TOP * stride;
-//  for (int i = 0; i < height; i++) {
-//    // left 4 pad
-//    for (int j = 0; j < TX_PAD_LEFT; j++) {
-//      *ls++ = 0;
-//      *si++ = 0;
-//    }
-//    for (int j = 0; j < width; j++) {
-//      *si++ = (int8_t)(coeff[i * width + j] > 0) ? 1 : -1;
-//      *ls++ = (uint8_t)clamp(abs(coeff[i * width + j]), 0, INT8_MAX);
-//    }
-//  }
-//}
-//
+static INLINE int get_nz_map_ctx_skip(const uint8_t *const levels,
+                                      const int height, const int scan_idx,
+                                      const int is_bob, const int coeff_idx,
+                                      const int bwl) {
+  if (is_bob) {
+    return get_lower_levels_ctx_bob(bwl, height, scan_idx);
+  }
+  return get_nz_mag_skip(levels + get_padded_idx_left(coeff_idx, bwl), bwl);
+}
+
+void av2_txb_init_levels_signs_c(const tran_low_t *const coeff, const int width,
+                                 const int height, uint8_t *const levels,
+                                 int8_t *const signs) {
+  const int stride = width + TX_PAD_LEFT;
+  int8_t *si = signs;
+  uint8_t *ls = levels;
+  // bottom 4 pad
+  memset(levels + stride * (height + TX_PAD_TOP), 0,
+         sizeof(*levels) * (TX_PAD_BOTTOM * stride + TX_PAD_END));
+  memset(signs + stride * (height + TX_PAD_TOP), 0,
+         sizeof(*signs) * (TX_PAD_BOTTOM * stride + TX_PAD_END));
+  // top 4 pad
+  memset(levels, 0, sizeof(*levels) * (TX_PAD_TOP * stride));
+  ls += TX_PAD_TOP * stride;
+  memset(signs, 0, sizeof(*signs) * (TX_PAD_TOP * stride));
+  si += TX_PAD_TOP * stride;
+  for (int i = 0; i < height; i++) {
+    // left 4 pad
+    for (int j = 0; j < TX_PAD_LEFT; j++) {
+      *ls++ = 0;
+      *si++ = 0;
+    }
+    for (int j = 0; j < width; j++) {
+      *si++ = (int8_t)(coeff[i * width + j] > 0) ? 1 : -1;
+      *ls++ = (uint8_t)clamp(abs(coeff[i * width + j]), 0, INT8_MAX);
+    }
+  }
+}
+
 //void av2_txb_init_levels_skip_c(const tran_low_t *const coeff, const int width,
 //                                const int height, uint8_t *const levels) {
 //  const int stride = width + TX_PAD_LEFT;
@@ -667,19 +667,19 @@ static INLINE void code_eob(MACROBLOCK* const x, avm_writer* w, int plane, TX_SI
     }
 }
 
-//void av2_get_nz_map_contexts_skip_c(const uint8_t *const levels,
-//                                    const int16_t *const scan,
-//                                    const uint16_t bob, const uint16_t eob,
-//                                    const TX_SIZE tx_size,
-//                                    int8_t *const coeff_contexts) {
-//  const int bwl = get_txb_bwl(tx_size);
-//  const int height = get_txb_high(tx_size);
-//  for (int i = bob; i < eob; ++i) {
-//    const int pos = scan[i];
-//    coeff_contexts[pos] =
-//        get_nz_map_ctx_skip(levels, height, i, bob == i, pos, bwl);
-//  }
-//}
+void av2_get_nz_map_contexts_skip_c(const uint8_t *const levels,
+                                    const int16_t *const scan,
+                                    const uint16_t bob, const uint16_t eob,
+                                    const TX_SIZE tx_size,
+                                    int8_t *const coeff_contexts) {
+  const int bwl = get_txb_bwl(tx_size);
+  const int height = get_txb_high(tx_size);
+  for (int i = bob; i < eob; ++i) {
+    const int pos = scan[i];
+    coeff_contexts[pos] =
+        get_nz_map_ctx_skip(levels, height, i, bob == i, pos, bwl);
+  }
+}
 
 int av2_write_sig_txtype(const AV2_COMMON* const cm, MACROBLOCK* const x, avm_writer* w, int blk_row, int blk_col,
                          int plane, int block, TX_SIZE tx_size) {
@@ -3825,1007 +3825,1027 @@ uint8_t av2_get_txb_entropy_context(const tran_low_t* qcoeff, const SCAN_ORDER* 
     return (uint8_t)cul_level;
 }
 
-//// Update counts of cctx types
-//static void update_cctx_type_count(const AV2_COMMON *cm, MACROBLOCKD *xd,
-//                                   int blk_row, int blk_col, TX_SIZE tx_size,
-//                                   FRAME_COUNTS *counts,
-//                                   uint8_t allow_update_cdf) {
-//  const MB_MODE_INFO *mbmi = xd->mi[0];
-//  FRAME_CONTEXT *fc = xd->tile_ctx;
-//#if !CONFIG_ENTROPY_STATS
-//  (void)counts;
-//#endif  // !CONFIG_ENTROPY_STATS
-//  if (!xd->lossless[mbmi->segment_id] &&
-//      !mbmi->skip_txfm[xd->tree_type == CHROMA_PART] &&
-//      !segfeature_active(&cm->seg, mbmi->segment_id, SEG_LVL_SKIP)) {
-//    const CctxType cctx_type = av2_get_cctx_type(xd, blk_row, blk_col);
-//    (void)tx_size;
-//    if (allow_update_cdf) update_cdf(fc->cctx_type_cdf, cctx_type, CCTX_TYPES);
-//#if CONFIG_ENTROPY_STATS
-//    ++counts->cctx_type[cctx_type];
-//#endif  // CONFIG_ENTROPY_STATS
-//  }
-//}
-//
-//// This function updates the cdf for a 'secondary tx set'
-//static void update_sec_tx_set_cdf(MACROBLOCKD *xd, FRAME_CONTEXT *fc,
-//                                  MB_MODE_INFO *mbmi, TX_SIZE tx_size,
-//                                  TX_TYPE tx_type) {
-//  uint8_t stx_set_flag = get_secondary_tx_set(tx_type);
-//  if (get_primary_tx_type(tx_type) == ADST_ADST) stx_set_flag -= IST_SET_SIZE;
-//  assert(stx_set_flag < IST_SET_SIZE);
-//  uint8_t intra_mode = get_intra_mode(mbmi, PLANE_TYPE_Y);
-//  if (!is_inter_block(mbmi, xd->tree_type) && tx_size_wide[tx_size] >= 8 &&
-//      tx_size_high[tx_size] >= 8 && get_primary_tx_type(tx_type) == ADST_ADST) {
-//    update_cdf(fc->most_probable_stx_set_cdf_ADST_ADST,
-//               most_probable_stx_mapping_ADST_ADST[intra_mode][stx_set_flag],
-//               IST_REDUCED_SET_SIZE);
-//  } else {
-//    update_cdf(fc->most_probable_stx_set_cdf,
-//               most_probable_stx_mapping[intra_mode][stx_set_flag],
-//               IST_SET_SIZE);
-//  }
-//}
-//
-//static void update_tx_type_count(const AV2_COMP *cpi, const AV2_COMMON *cm,
-//                                 MACROBLOCKD *xd, int blk_row, int blk_col,
-//                                 int plane, TX_SIZE tx_size,
-//                                 FRAME_COUNTS *counts, uint8_t allow_update_cdf,
-//                                 int eob, int bob_code, int is_fsc) {
-//  MB_MODE_INFO *mbmi = xd->mi[0];
-//  int is_inter = is_inter_block(mbmi, xd->tree_type);
-//  const int reduced_tx_set_used =
-//      is_reduced_tx_set_used(cm, get_plane_type(plane));
-//  FRAME_CONTEXT *fc = xd->tile_ctx;
-//#if !CONFIG_ENTROPY_STATS
-//  (void)counts;
-//#endif  // !CONFIG_ENTROPY_STATS
-//
-//  // Only y plane's tx_type is updated
-//  if (plane > 0) return;
-//  const TX_TYPE tx_type = av2_get_tx_type(xd, PLANE_TYPE_Y, blk_row, blk_col,
-//                                          tx_size, reduced_tx_set_used);
-//  if (is_inter) {
-//    if (cpi->oxcf.txfm_cfg.use_inter_dct_only) {
-//      assert(tx_type == DCT_DCT);
-//    }
-//  } else {
-//    if (cpi->oxcf.txfm_cfg.use_intra_dct_only) {
-//      assert(get_primary_tx_type(tx_type) == DCT_DCT ||
-//             (cm->seq_params.enable_idtx_intra &&
-//              get_primary_tx_type(tx_type) == IDTX));
-//    } else if (cpi->oxcf.txfm_cfg.use_intra_default_tx_only) {
-//      const TX_TYPE default_type = get_default_tx_type(
-//          PLANE_TYPE_Y, xd, tx_size, cpi->is_screen_content_type);
-//      (void)default_type;
-//      // assert(get_primary_tx_type(tx_type) == default_type);
-//    }
-//  }
-//
-//  if (xd->lossless[mbmi->segment_id]) {
-//    if (is_inter && tx_size == TX_4X4) {
-//      update_cdf(xd->tile_ctx->lossless_inter_tx_type_cdf,
-//                 get_primary_tx_type(tx_type) == IDTX, 2);
-//    }
-//    return;
-//  }
-//
-//  if (get_ext_tx_types(tx_size, is_inter, reduced_tx_set_used) > 1 &&
-//      !mbmi->skip_txfm[xd->tree_type == CHROMA_PART] &&
-//      !segfeature_active(&cm->seg, mbmi->segment_id, SEG_LVL_SKIP)) {
-//    const int eset = get_ext_tx_set(tx_size, is_inter, reduced_tx_set_used);
-//    if (eset > 0) {
-//      const TxSetType tx_set_type =
-//          av2_get_ext_tx_set_type(tx_size, is_inter, reduced_tx_set_used);
-//      const TX_SIZE tx_size_sqr_up = txsize_sqr_up_map[tx_size];
-//      if (is_inter) {
-//        const int esc_eob = is_fsc ? bob_code : eob;
-//        const int eob_tx_ctx =
-//            get_lp2tx_ctx(tx_size, get_txb_bwl(tx_size), esc_eob);
-//        if (tx_set_type != EXT_TX_SET_LONG_SIDE_64 &&
-//            tx_set_type != EXT_TX_SET_LONG_SIDE_32) {
-//          if (allow_update_cdf) {
-//            int tx_type_idx =
-//                av2_ext_tx_ind[tx_set_type][get_primary_tx_type(tx_type)];
-//            if (eset == 1 || eset == 2) {
-//              int tx_set = tx_type_idx < INTER_TX_TYPE_INDEX_COUNT ? 0 : 1;
-//              update_cdf(fc->inter_tx_type_set[eset - 1][eob_tx_ctx]
-//                                              [txsize_sqr_map[tx_size]],
-//                         tx_set, 2);
-//#if CONFIG_ENTROPY_STATS
-//              ++counts->inter_tx_type_set[eset - 1][eob_tx_ctx]
-//                                         [txsize_sqr_map[tx_size]][tx_set];
-//#endif
-//              if (tx_set == 0) {
-//                update_cdf(fc->inter_tx_type_idx[eset - 1][eob_tx_ctx],
-//                           tx_type_idx, INTER_TX_TYPE_INDEX_COUNT);
-//#if CONFIG_ENTROPY_STATS
-//                ++counts->inter_tx_type_idx[eset - 1][eob_tx_ctx][tx_type_idx];
-//#endif
-//              } else {
-//                (eset == 1)
-//                    ? update_cdf(fc->inter_tx_type_offset_1[eob_tx_ctx],
-//                                 tx_type_idx - INTER_TX_TYPE_INDEX_COUNT,
-//                                 INTER_TX_TYPE_OFFSET1_COUNT)
-//                    : update_cdf(fc->inter_tx_type_offset_2[eob_tx_ctx],
-//                                 tx_type_idx - INTER_TX_TYPE_INDEX_COUNT,
-//                                 INTER_TX_TYPE_OFFSET2_COUNT);
-//#if CONFIG_ENTROPY_STATS
-//                (eset == 1)
-//                    ? ++counts
-//                            ->inter_tx_type_offset_1[eob_tx_ctx]
-//                                                    [tx_type_idx -
-//                                                     INTER_TX_TYPE_INDEX_COUNT]
-//                    : ++counts
-//                            ->inter_tx_type_offset_2[eob_tx_ctx]
-//                                                    [tx_type_idx -
-//                                                     INTER_TX_TYPE_INDEX_COUNT];
-//#endif
-//              }
-//            } else {
-//              update_cdf(fc->inter_ext_tx_cdf[eset][eob_tx_ctx]
-//                                             [txsize_sqr_map[tx_size]],
-//                         tx_type_idx, av2_num_ext_tx_set[tx_set_type]);
-//#if CONFIG_ENTROPY_STATS
-//              ++counts->inter_ext_tx[eset][eob_tx_ctx][txsize_sqr_map[tx_size]]
-//                                    [tx_type_idx];
-//#endif
-//            }
-//          }
-//        } else {
-//          bool is_long_side_dct =
-//              is_dct_type(tx_size, get_primary_tx_type(tx_type));
-//          if (tx_size_sqr_up == TX_32X32) {
-//            if (allow_update_cdf) {
-//              update_cdf(fc->tx_ext_32_cdf[is_inter], is_long_side_dct, 2);
-//            }
-//#if CONFIG_ENTROPY_STATS
-//            ++counts->tx_ext_32[is_inter][is_long_side_dct];
-//#endif  // CONFIG_ENTROPY_STATS
-//          }
-//
-//          int tx_type_idx = get_idx_from_txtype_for_large_txfm(
-//              tx_set_type, get_primary_tx_type(tx_type),
-//              is_long_side_dct);  // 0: DCT_DCT, 1: ADST, 2: FLIPADST,
-//                                  // 3: Identity
-//          if (allow_update_cdf) {
-//            update_cdf(fc->inter_ext_tx_short_side_cdf[eob_tx_ctx]
-//                                                      [txsize_sqr_map[tx_size]],
-//                       tx_type_idx, 4);
-//          }
-//#if CONFIG_ENTROPY_STATS
-//          ++counts->inter_ext_tx_short_side[eob_tx_ctx][txsize_sqr_map[tx_size]]
-//                                           [tx_type_idx];
-//#endif  // CONFIG_ENTROPY_STATS
-//        }
-//        // Modified condition for CDF update
-//        if (allow_update_cdf && cm->seq_params.enable_inter_ist &&
-//            block_signals_sec_tx_type(xd, tx_size, tx_type, eob)) {
-//          update_cdf(fc->stx_cdf[is_inter][txsize_sqr_map[tx_size]],
-//                     (int8_t)get_secondary_tx_type(tx_type), STX_TYPES);
-//        }
-//      } else {
-//        if (mbmi->fsc_mode[xd->tree_type == CHROMA_PART] && allow_update_cdf) {
-//          return;
-//        }
-//        if (cm->features.reduced_tx_set_used == 2 && allow_update_cdf) {
-//          return;
-//        }
-//
-//        if (eob == 1 && allow_update_cdf) return;
-//        PREDICTION_MODE intra_dir;
-//        if (mbmi->is_wide_angle[0][mbmi->txb_idx])
-//          intra_dir = mbmi->mapped_intra_mode[0][mbmi->txb_idx];
-//        else
-//          intra_dir = mbmi->mode;
-//        if (tx_set_type != EXT_TX_SET_LONG_SIDE_64 &&
-//            tx_set_type != EXT_TX_SET_LONG_SIDE_32) {
-//#if CONFIG_ENTROPY_STATS
-//          const TX_TYPE primary_tx_type = get_primary_tx_type(tx_type);
-//          ++counts->intra_ext_tx[eset][txsize_sqr_map[tx_size]]
-//                                [av2_tx_type_to_idx(primary_tx_type,
-//                                                    tx_set_type, intra_dir,
-//                                                    av2_size_class[tx_size])];
-//#endif  // CONFIG_ENTROPY_STATS
-//          if (allow_update_cdf) {
-//            update_cdf(
-//                fc->intra_ext_tx_cdf[eset +
-//                                     (cm->features.reduced_tx_set_used ? 1 : 0)]
-//                                    [txsize_sqr_map[tx_size]],
-//                av2_tx_type_to_idx(get_primary_tx_type(tx_type), tx_set_type,
-//                                   intra_dir, av2_size_class[tx_size]),
-//                cm->features.reduced_tx_set_used
-//                    ? av2_num_reduced_tx_set[cm->features.reduced_tx_set_used -
-//                                             1]
-//                    : av2_num_ext_tx_set_intra[tx_set_type]);
-//          }
-//        } else {
-//          bool is_long_side_dct =
-//              is_dct_type(tx_size, get_primary_tx_type(tx_type));
-//          if (tx_size_sqr_up == TX_32X32) {
-//            if (allow_update_cdf) {
-//              update_cdf(fc->tx_ext_32_cdf[is_inter], is_long_side_dct, 2);
-//            }
-//#if CONFIG_ENTROPY_STATS
-//            ++counts->tx_ext_32[is_inter][is_long_side_dct];
-//#endif  // CONFIG_ENTROPY_STATS
-//          }
-//          int tx_type_idx = get_idx_from_txtype_for_large_txfm(
-//              tx_set_type, get_primary_tx_type(tx_type),
-//              is_long_side_dct);  // 0: DCT_DCT, 1: ADST, 2: FLIPADST,
-//                                  // 3: Identity
-//          if (allow_update_cdf) {
-//            update_cdf(fc->intra_ext_tx_short_side_cdf[txsize_sqr_map[tx_size]],
-//                       tx_type_idx, 4);
-//          }
-//#if CONFIG_ENTROPY_STATS
-//          ++counts
-//                ->intra_ext_tx_short_side[txsize_sqr_map[tx_size]][tx_type_idx];
-//#endif  // CONFIG_ENTROPY_STATS
-//        }
-//        //  Modified condition for CDF update
-//        if (allow_update_cdf && cm->seq_params.enable_ist &&
-//            block_signals_sec_tx_type(xd, tx_size, tx_type, eob)) {
-//          update_cdf(fc->stx_cdf[is_inter][txsize_sqr_map[tx_size]],
-//                     (int8_t)get_secondary_tx_type(tx_type), STX_TYPES);
-//          if (get_secondary_tx_type(tx_type) > 0)
-//            update_sec_tx_set_cdf(xd, fc, mbmi, tx_size, tx_type);
-//        }
-//      }
-//    }
-//  }
-//  // CDF update for txsize_sqr_up_map[tx_size] >= TX_32X32
-//  else if (!mbmi->skip_txfm[xd->tree_type == CHROMA_PART] &&
-//           !segfeature_active(&cm->seg, mbmi->segment_id, SEG_LVL_SKIP) &&
-//           (is_inter ? cm->seq_params.enable_inter_ist
-//                     : cm->seq_params.enable_ist) &&
-//           block_signals_sec_tx_type(xd, tx_size, tx_type, eob)) {
-//    if (eob == 1 && !is_inter && allow_update_cdf) return;
-//    if (allow_update_cdf) {
-//      update_cdf(fc->stx_cdf[is_inter][txsize_sqr_map[tx_size]],
-//                 (int8_t)get_secondary_tx_type(tx_type), STX_TYPES);
-//      if (get_secondary_tx_type(tx_type) > 0 && !is_inter)
-//        update_sec_tx_set_cdf(xd, fc, mbmi, tx_size, tx_type);
-//    }
-//  }
-//}
-//
-//void av2_update_and_record_txb_skip_context(int plane, int block, int blk_row,
-//                                            int blk_col, BLOCK_SIZE plane_bsize,
-//                                            TX_SIZE tx_size, void *arg) {
-//  struct tokenize_b_args *const args = arg;
-//  const AV2_COMP *cpi = args->cpi;
-//  const AV2_COMMON *cm = &cpi->common;
-//  ThreadData *const td = args->td;
-//  MACROBLOCK *const x = &td->mb;
-//  MACROBLOCKD *const xd = &x->e_mbd;
-//  struct macroblock_plane *p = &x->plane[plane];
-//  struct macroblockd_plane *pd = &xd->plane[plane];
-//  const int eob = p->eobs[block];
-//  const int bob_code = p->bobs[block];
-//  const int block_offset = BLOCK_OFFSET(block);
-//  tran_low_t *qcoeff = p->qcoeff + block_offset;
-//  const PLANE_TYPE plane_type = pd->plane_type;
-//  const TX_TYPE tx_type =
-//      av2_get_tx_type(xd, plane_type, blk_row, blk_col, tx_size,
-//                      is_reduced_tx_set_used(cm, plane_type));
-//  const SCAN_ORDER *const scan_order = get_scan(tx_size, tx_type);
-//  tran_low_t *tcoeff;
-//  MB_MODE_INFO *mbmi = xd->mi[0];
-//  int is_inter = is_inter_block(mbmi, xd->tree_type);
-//  assert(args->dry_run != DRY_RUN_COSTCOEFFS);
-//  if (args->dry_run == OUTPUT_ENABLED) {
-//    TXB_CTX txb_ctx;
-//    get_txb_ctx(plane_bsize, tx_size, plane,
-//                pd->above_entropy_context + blk_col,
-//                pd->left_entropy_context + blk_row, &txb_ctx,
-//                mbmi->fsc_mode[xd->tree_type == CHROMA_PART] &&
-//                    cm->seq_params.enable_fsc);
-//    const int bwl = get_txb_bwl(tx_size);
-//    const int width = get_txb_wide(tx_size);
-//    const int height = get_txb_high(tx_size);
-//    const uint8_t allow_update_cdf = args->allow_update_cdf;
-//    const TX_SIZE txsize_ctx = get_txsize_entropy_ctx(tx_size);
-//    FRAME_CONTEXT *ec_ctx = xd->tile_ctx;
-//#if CONFIG_ENTROPY_STATS
-//    int cdf_idx = cm->coef_cdf_category;
-//    ++td->counts->txb_skip[cdf_idx][txsize_ctx][txb_ctx.txb_skip_ctx][eob == 0];
-//#endif  // CONFIG_ENTROPY_STATS
-//    if (allow_update_cdf) {
-//      const int pred_mode_ctx =
-//          (is_inter || mbmi->fsc_mode[xd->tree_type == CHROMA_PART]) ? 1 : 0;
-//      update_cdf(
-//          ec_ctx->txb_skip_cdf[pred_mode_ctx][txsize_ctx][txb_ctx.txb_skip_ctx],
-//          eob == 0, 2);
-//    }
-//    CB_COEFF_BUFFER *cb_coef_buff = x->cb_coef_buff;
-//    const int txb_offset =
-//        x->mbmi_ext_frame->cb_offset[plane] / (TX_SIZE_W_MIN * TX_SIZE_H_MIN);
-//    uint16_t *eob_txb = cb_coef_buff->eobs[plane] + txb_offset;
-//    uint8_t *const entropy_ctx = cb_coef_buff->entropy_ctx[plane] + txb_offset;
-//    entropy_ctx[block] = txb_ctx.txb_skip_ctx;
-//    eob_txb[block] = eob;
-//    uint16_t *bob_txb = cb_coef_buff->bobs[plane] + txb_offset;
-//    bob_txb[block] = bob_code;
-//
-//    if (eob == 0) {
-//      av2_set_entropy_contexts(xd, pd, plane, plane_bsize, tx_size, 0, blk_col,
-//                               blk_row);
-//      return;
-//    }
-//    assert(eob == av2_get_max_eob(tx_size));
-//    const int segment_id = mbmi->segment_id;
-//    const int seg_eob = av2_get_tx_eob(&cpi->common.seg, segment_id, tx_size);
-//    tran_low_t *tcoeff_txb =
-//        cb_coef_buff->tcoeff[plane] + x->mbmi_ext_frame->cb_offset[plane];
-//    tcoeff = tcoeff_txb + block_offset;
-//    memcpy(tcoeff, qcoeff, sizeof(*tcoeff) * seg_eob);
-//
-//    uint8_t levels_buf[TX_PAD_2D];
-//    uint8_t *const levels = set_levels(levels_buf, width);
-//    int8_t signs_buf[TX_PAD_2D];
-//    int8_t *const signs = set_signs(signs_buf, width);
-//    av2_txb_init_levels_signs(tcoeff, width, height, levels_buf, signs_buf);
-//    update_tx_type_count(cpi, cm, xd, blk_row, blk_col, plane, tx_size,
-//                         td->counts, allow_update_cdf, eob, bob_code,
-//                         1 /* is_fsc */);
-//    const int16_t *const scan = scan_order->scan;
-//    // record tx type usage
-//    td->rd_counts.tx_type_used[tx_size][get_primary_tx_type(tx_type)]++;
-//    int bob = av2_get_max_eob(tx_size) - bob_code;
-//#if CONFIG_ENTROPY_STATS
-//    av2_update_eob_context(cdf_idx, bob_code, tx_size, is_inter, plane_type,
-//                           ec_ctx, td->counts, allow_update_cdf);
-//#else
-//    av2_update_eob_context(bob_code, tx_size, is_inter, plane_type, ec_ctx,
-//                           allow_update_cdf);
-//#endif
-//    DECLARE_ALIGNED(16, int8_t, coeff_contexts[MAX_TX_SQUARE]);
-//    av2_get_nz_map_contexts_skip_c(levels, scan, bob, eob, tx_size,
-//                                   coeff_contexts);
-//    const TX_SIZE txs_ctx = get_txsize_entropy_ctx(tx_size);
-//    const int size_ctx = AVMMIN(txs_ctx, TX_16X16);
-//    for (int c = bob; c < eob; ++c) {
-//      const int pos = scan[c];
-//      const int coeff_ctx = coeff_contexts[pos];
-//      const tran_low_t v = qcoeff[pos];
-//      const tran_low_t level = abs(v);
-//      if (allow_update_cdf) {
-//        if (c == bob) {
-//          update_cdf(ec_ctx->coeff_base_bob_cdf[size_ctx][coeff_ctx],
-//                     AVMMIN(level, 3) - 1, 3);
-//        } else {
-//          update_cdf(ec_ctx->coeff_base_cdf_idtx[size_ctx][coeff_ctx],
-//                     AVMMIN(level, 3), 4);
-//        }
-//      }
-//#if CONFIG_ENTROPY_STATS
-//      if (c == bob) {
-//        ++td->counts->coeff_base_bob_multi[cdf_idx][size_ctx][coeff_ctx]
-//                                          [AVMMIN(level, 3) - 1];
-//      } else {
-//        ++td->counts->coeff_base_multi_skip[cdf_idx][size_ctx][coeff_ctx]
-//                                           [AVMMIN(level, 3)];
-//      }
-//#endif
-//      if (level > NUM_BASE_LEVELS) {
-//        const int base_range = level - 1 - NUM_BASE_LEVELS;
-//        const int br_ctx = get_br_ctx_skip(levels, pos, bwl);
-//        for (int idx = 0; idx < COEFF_BASE_RANGE; idx += BR_CDF_SIZE - 1) {
-//          const int k = AVMMIN(base_range - idx, BR_CDF_SIZE - 1);
-//          if (allow_update_cdf) {
-//            update_cdf(ec_ctx->coeff_br_cdf_idtx[size_ctx][br_ctx], k,
-//                       BR_CDF_SIZE);
-//          }
-//          for (int lps = 0; lps < BR_CDF_SIZE - 1; lps++) {
-//#if CONFIG_ENTROPY_STATS
-//            ++td->counts->coeff_lps_skip[size_ctx][lps][br_ctx][lps == k];
-//#endif  // CONFIG_ENTROPY_STATS
-//            if (lps == k) break;
-//          }
-//#if CONFIG_ENTROPY_STATS
-//          ++td->counts->coeff_lps_multi_skip[cdf_idx][size_ctx][br_ctx][k];
-//#endif  // CONFIG_ENTROPY_STATS
-//          if (k < BR_CDF_SIZE - 1) break;
-//        }
-//      }
-//    }
-//    for (int c = bob; c < eob; c++) {
-//      const int pos = scan[c];
-//      const tran_low_t v = qcoeff[pos];
-//      const tran_low_t level = abs(v);
-//      const int idtx_sign = (v < 0) ? 1 : 0;
-//      if (level) {
-//        int idtx_sign_ctx = get_sign_ctx_skip(signs, levels, pos, bwl);
-//#if CONFIG_ENTROPY_STATS
-//        ++td->counts->idtx_sign[cdf_idx][size_ctx][idtx_sign_ctx][idtx_sign];
-//#endif  // CONFIG_ENTROPY_STATS
-//        if (allow_update_cdf)
-//          update_cdf(ec_ctx->idtx_sign_cdf[size_ctx][idtx_sign_ctx], idtx_sign,
-//                     2);
-//      }
-//    }
-//  } else {
-//    tcoeff = qcoeff;
-//  }
-//  const uint8_t cul_level =
-//      av2_get_txb_entropy_context(tcoeff, scan_order, eob);
-//  av2_set_entropy_contexts(xd, pd, plane, plane_bsize, tx_size, cul_level,
-//                           blk_col, blk_row);
-//}
-//
-//void update_coeff_ctx_hiden(TX_CLASS tx_class, const int16_t *scan, int bwl,
-//                            uint8_t *levels, int level,
-//                            base_ph_cdf_arr base_cdf_ph
-//#if CONFIG_ENTROPY_STATS
-//                            ,
-//                            ThreadData *const td, int cdf_idx
-//#endif  // CONFIG_ENTROPY_STATS
-//) {
-//  const int q_index = (level >> 1);
-//  const int pos = scan[0];
-//  int coeff_ctx = get_base_ctx_ph(levels, pos, bwl, tx_class);
-//  update_cdf(base_cdf_ph[coeff_ctx], AVMMIN(q_index, 3), 4);
-//#if CONFIG_ENTROPY_STATS
-//  ++td->counts->coeff_base_ph_multi[cdf_idx][coeff_ctx][AVMMIN(level, 3)];
-//#endif  // CONFIG_ENTROPY_STATS
-//}
-//void av2_update_and_record_txb_context(int plane, int block, int blk_row,
-//                                       int blk_col, BLOCK_SIZE plane_bsize,
-//                                       TX_SIZE tx_size, void *arg) {
-//  struct tokenize_b_args *const args = arg;
-//  const AV2_COMP *cpi = args->cpi;
-//  const AV2_COMMON *cm = &cpi->common;
-//  ThreadData *const td = args->td;
-//  MACROBLOCK *const x = &td->mb;
-//  MACROBLOCKD *const xd = &x->e_mbd;
-//  struct macroblock_plane *p = &x->plane[plane];
-//  struct macroblockd_plane *pd = &xd->plane[plane];
-//  const int eob = p->eobs[block];
-//  const int bob_code = p->bobs[block];
-//  const int block_offset = BLOCK_OFFSET(block);
-//  tran_low_t *qcoeff = p->qcoeff + block_offset;
-//  const PLANE_TYPE plane_type = pd->plane_type;
-//  const int is_inter = is_inter_block(xd->mi[0], xd->tree_type);
-//  if (eob == 1 && plane_type == 0 &&
-//      !xd->mi[0]->fsc_mode[xd->tree_type == CHROMA_PART] && !is_inter) {
-//    update_txk_array(xd, blk_row, blk_col, tx_size, DCT_DCT);
-//  }
-//  const TX_TYPE tx_type =
-//      av2_get_tx_type(xd, plane_type, blk_row, blk_col, tx_size,
-//                      is_reduced_tx_set_used(cm, plane_type));
-//  if (((cm->seq_params.enable_fsc &&
-//        xd->mi[0]->fsc_mode[xd->tree_type == CHROMA_PART] &&
-//        get_primary_tx_type(tx_type) == IDTX && plane == PLANE_TYPE_Y) ||
-//       use_inter_fsc(cm, plane, tx_type,
-//                     is_inter_block(xd->mi[0], xd->tree_type)))) {
-//    av2_update_and_record_txb_skip_context(plane, block, blk_row, blk_col,
-//                                           plane_bsize, tx_size, arg);
-//    return;
-//  }
-//  const SCAN_ORDER *const scan_order = get_scan(tx_size, tx_type);
-//  tran_low_t *tcoeff;
-//  assert(args->dry_run != DRY_RUN_COSTCOEFFS);
-//  if (args->dry_run == OUTPUT_ENABLED) {
-//    MB_MODE_INFO *mbmi = xd->mi[0];
-//    TXB_CTX txb_ctx;
-//    get_txb_ctx(plane_bsize, tx_size, plane,
-//                pd->above_entropy_context + blk_col,
-//                pd->left_entropy_context + blk_row, &txb_ctx,
-//                xd->mi[0]->fsc_mode[xd->tree_type == CHROMA_PART] &&
-//                    cm->seq_params.enable_fsc);
-//    const int bwl = get_txb_bwl(tx_size);
-//    const int width = get_txb_wide(tx_size);
-//    const int height = get_txb_high(tx_size);
-//    const uint8_t allow_update_cdf = args->allow_update_cdf;
-//    const TX_SIZE txsize_ctx = get_txsize_entropy_ctx(tx_size);
-//    FRAME_CONTEXT *ec_ctx = xd->tile_ctx;
-//#if CONFIG_ENTROPY_STATS
-//    int cdf_idx = cm->coef_cdf_category;
-//    if (plane == AVM_PLANE_Y || plane == AVM_PLANE_U) {
-//      ++td->counts
-//            ->txb_skip[cdf_idx][txsize_ctx][txb_ctx.txb_skip_ctx][eob == 0];
-//    } else {
-//      ++td->counts->v_txb_skip[cdf_idx][txb_ctx.txb_skip_ctx][eob == 0];
-//    }
-//#endif  // CONFIG_ENTROPY_STATS
-//    if (allow_update_cdf) {
-//      int txb_skip_ctx = txb_ctx.txb_skip_ctx;
-//      if (plane == AVM_PLANE_Y || plane == AVM_PLANE_U) {
-//        const int pred_mode_ctx =
-//            (is_inter || mbmi->fsc_mode[xd->tree_type == CHROMA_PART]) ? 1 : 0;
-//        update_cdf(
-//            ec_ctx->txb_skip_cdf[pred_mode_ctx][txsize_ctx][txb_skip_ctx],
-//            eob == 0, 2);
-//      } else {
-//        txb_skip_ctx +=
-//            (x->plane[AVM_PLANE_U].eobs[block] ? V_TXB_SKIP_CONTEXT_OFFSET : 0);
-//        update_cdf(ec_ctx->v_txb_skip_cdf[txb_skip_ctx], eob == 0, 2);
-//      }
-//    }
-//
-//    CB_COEFF_BUFFER *cb_coef_buff = x->cb_coef_buff;
-//    const int txb_offset =
-//        x->mbmi_ext_frame->cb_offset[plane] / (TX_SIZE_W_MIN * TX_SIZE_H_MIN);
-//    uint16_t *eob_txb = cb_coef_buff->eobs[plane] + txb_offset;
-//    uint8_t *const entropy_ctx = cb_coef_buff->entropy_ctx[plane] + txb_offset;
-//    entropy_ctx[block] = txb_ctx.txb_skip_ctx;
-//    eob_txb[block] = eob;
-//    uint16_t *bob_txb = cb_coef_buff->bobs[plane] + txb_offset;
-//    bob_txb[block] = bob_code;
-//
-//    const int skip_cctx = is_inter ? 0 : (eob == 1);
-//    if (is_cctx_allowed(cm, xd) && plane == AVM_PLANE_U && !skip_cctx &&
-//        eob > 0)
-//      update_cctx_type_count(cm, xd, blk_row, blk_col, tx_size, td->counts,
-//                             allow_update_cdf);
-//    if (eob == 0) {
-//      av2_set_entropy_contexts(xd, pd, plane, plane_bsize, tx_size, 0, blk_col,
-//                               blk_row);
-//      return;
-//    }
-//    const int segment_id = mbmi->segment_id;
-//    const int seg_eob = av2_get_tx_eob(&cpi->common.seg, segment_id, tx_size);
-//    tran_low_t *tcoeff_txb =
-//        cb_coef_buff->tcoeff[plane] + x->mbmi_ext_frame->cb_offset[plane];
-//    tcoeff = tcoeff_txb + block_offset;
-//    memcpy(tcoeff, qcoeff, sizeof(*tcoeff) * seg_eob);
-//
-//    uint8_t levels_buf[TX_PAD_2D];
-//    uint8_t *const levels = set_levels(levels_buf, width);
-//    av2_txb_init_levels(tcoeff, width, height, levels);
-//    update_tx_type_count(cpi, cm, xd, blk_row, blk_col, plane, tx_size,
-//                         td->counts, allow_update_cdf, eob, bob_code,
-//                         0 /* is_fsc */);
-//    const TX_CLASS tx_class = tx_type_to_class[get_primary_tx_type(tx_type)];
-//    const int16_t *const scan = scan_order->scan;
-//
-//    // record tx type usage
-//    td->rd_counts.tx_type_used[tx_size][get_primary_tx_type(tx_type)]++;
-//
-//#if CONFIG_ENTROPY_STATS
-//    av2_update_eob_context(cdf_idx, eob, tx_size, is_inter, plane_type, ec_ctx,
-//                           td->counts, allow_update_cdf);
-//#else
-//    av2_update_eob_context(eob, tx_size, is_inter, plane_type, ec_ctx,
-//                           allow_update_cdf);
-//#endif
-//
-//    DECLARE_ALIGNED(16, int8_t, coeff_contexts[MAX_TX_SQUARE]);
-//    av2_get_nz_map_contexts(levels, scan, eob, tx_size, tx_class,
-//                            coeff_contexts, plane);
-//
-//    // select quantizer when TCQ is on, 0 for Q0 and 1 for Q1
-//    bool enable_parity_hiding =
-//        cm->features.allow_parity_hiding &&
-//        !xd->lossless[xd->mi[0]->segment_id] && plane == PLANE_TYPE_Y &&
-//        ph_allowed_tx_types[get_primary_tx_type(tx_type)] && (eob > PHTHRESH);
-//    int tcq_mode =
-//        tcq_enable(cm->features.tcq_mode, xd->lossless[xd->mi[0]->segment_id],
-//                   plane, tx_class);
-//    int state = tcq_init_state(tcq_mode);
-//
-//    for (int c = eob - 1; c > 0; --c) {
-//      const int pos = scan[c];
-//      const int coeff_ctx = coeff_contexts[pos];
-//      const tran_low_t v = qcoeff[pos];
-//      const tran_low_t level = abs(v);
-//      const int q_i = tcq_quant(state);
-//      if (allow_update_cdf) {
-//        if (c == eob - 1) {
-//          assert(coeff_ctx < 4);
-//          const int row = pos >> bwl;
-//          const int col = pos - (row << bwl);
-//          int limits = get_lf_limits(row, col, tx_class, plane);
-//          if (plane > 0) {
-//            if (limits) {
-//              update_cdf(ec_ctx->coeff_base_lf_eob_uv_cdf[coeff_ctx],
-//                         AVMMIN(level, LF_BASE_SYMBOLS - 1) - 1,
-//                         LF_BASE_SYMBOLS - 1);
-//            } else {
-//              update_cdf(ec_ctx->coeff_base_eob_uv_cdf[coeff_ctx],
-//                         AVMMIN(level, 3) - 1, 3);
-//            }
-//          } else {
-//            if (limits) {
-//              update_cdf(ec_ctx->coeff_base_lf_eob_cdf[txsize_ctx][coeff_ctx],
-//                         AVMMIN(level, LF_BASE_SYMBOLS - 1) - 1,
-//                         LF_BASE_SYMBOLS - 1);
-//            } else {
-//              update_cdf(ec_ctx->coeff_base_eob_cdf[txsize_ctx][coeff_ctx],
-//                         AVMMIN(level, 3) - 1, 3);
-//            }
-//          }
-//        } else {
-//          const int row = pos >> bwl;
-//          const int col = pos - (row << bwl);
-//          int limits = get_lf_limits(row, col, tx_class, plane);
-//          if (plane > 0) {
-//            if (limits) {
-//              update_cdf(ec_ctx->coeff_base_lf_uv_cdf[coeff_ctx],
-//                         AVMMIN(level, LF_BASE_SYMBOLS - 1), LF_BASE_SYMBOLS);
-//            } else {
-//              update_cdf(ec_ctx->coeff_base_uv_cdf[coeff_ctx], AVMMIN(level, 3),
-//                         4);
-//            }
-//          } else {
-//            if (limits) {
-//              update_cdf(ec_ctx->coeff_base_lf_cdf[txsize_ctx][coeff_ctx][q_i],
-//                         AVMMIN(level, LF_BASE_SYMBOLS - 1), LF_BASE_SYMBOLS);
-//            } else {
-//              update_cdf(ec_ctx->coeff_base_cdf[txsize_ctx][coeff_ctx][q_i],
-//                         AVMMIN(level, 3), 4);
-//            }
-//          }
-//        }
-//      }
-//      if (c == eob - 1) {
-//        assert(coeff_ctx < 4);
-//        assert(level > 0);
-//#if CONFIG_ENTROPY_STATS
-//        const int row = pos >> bwl;
-//        const int col = pos - (row << bwl);
-//        int limits = get_lf_limits(row, col, tx_class, plane);
-//        if (plane > 0) {
-//          if (limits) {
-//            ++td->counts->coeff_base_lf_eob_multi_uv
-//                  [cdf_idx][coeff_ctx][AVMMIN(level, LF_BASE_SYMBOLS - 1) - 1];
-//          } else {
-//            ++td->counts->coeff_base_eob_multi_uv[cdf_idx][coeff_ctx]
-//                                                 [AVMMIN(level, 3) - 1];
-//          }
-//        } else {
-//          if (limits) {
-//            ++td->counts
-//                  ->coeff_base_lf_eob_multi[cdf_idx][txsize_ctx][coeff_ctx]
-//                                           [AVMMIN(level, LF_BASE_SYMBOLS - 1) -
-//                                            1];
-//          } else {
-//            ++td->counts->coeff_base_eob_multi[cdf_idx][txsize_ctx][coeff_ctx]
-//                                              [AVMMIN(level, 3) - 1];
-//          }
-//        }
-//      } else {
-//        const int row = pos >> bwl;
-//        const int col = pos - (row << bwl);
-//        int limits = get_lf_limits(row, col, tx_class, plane);
-//        if (plane > 0) {
-//          if (limits) {
-//            ++td->counts->coeff_base_lf_multi_uv[cdf_idx][coeff_ctx][AVMMIN(
-//                level, LF_BASE_SYMBOLS - 1)];
-//          } else {
-//            ++td->counts
-//                  ->coeff_base_multi_uv[cdf_idx][coeff_ctx][AVMMIN(level, 3)];
-//          }
-//        } else {
-//          if (limits) {
-//            ++td->counts
-//                  ->coeff_base_lf_multi[cdf_idx][txsize_ctx][coeff_ctx][q_i]
-//                                       [AVMMIN(level, LF_BASE_SYMBOLS - 1)];
-//          } else {
-//            ++td->counts->coeff_base_multi[cdf_idx][txsize_ctx][coeff_ctx][q_i]
-//                                          [AVMMIN(level, 3)];
-//          }
-//        }
-//#endif
-//      }
-//      const int row = pos >> bwl;
-//      const int col = pos - (row << bwl);
-//      int limits = get_lf_limits(row, col, tx_class, plane);
-//      if (plane > 0) {
-//        if (!limits) {
-//          if (level > NUM_BASE_LEVELS) {
-//            const int base_range = level - 1 - NUM_BASE_LEVELS;
-//            const int br_ctx = get_br_ctx_chroma(levels, pos, bwl, tx_class);
-//            for (int idx = 0; idx < COEFF_BASE_RANGE; idx += BR_CDF_SIZE - 1) {
-//              const int k = AVMMIN(base_range - idx, BR_CDF_SIZE - 1);
-//              if (allow_update_cdf) {
-//                update_cdf(ec_ctx->coeff_br_uv_cdf[br_ctx], k, BR_CDF_SIZE);
-//              }
-//              for (int lps = 0; lps < BR_CDF_SIZE - 1; lps++) {
-//#if CONFIG_ENTROPY_STATS
-//                ++td->counts->coeff_lps[AVMMIN(txsize_ctx, TX_32X32)][lps]
-//                                       [br_ctx][lps == k];
-//#endif  // CONFIG_ENTROPY_STATS
-//                if (lps == k) break;
-//              }
-//#if CONFIG_ENTROPY_STATS
-//              ++td->counts->coeff_lps_multi_uv[cdf_idx][br_ctx][k];
-//#endif
-//              if (k < BR_CDF_SIZE - 1) break;
-//            }
-//          }
-//        }
-//      } else {
-//        if (limits) {
-//          if (level > LF_NUM_BASE_LEVELS) {
-//            const int base_range = level - 1 - LF_NUM_BASE_LEVELS;
-//            const int br_ctx = get_br_lf_ctx(levels, pos, bwl, tx_class);
-//            for (int idx = 0; idx < COEFF_BASE_RANGE; idx += BR_CDF_SIZE - 1) {
-//              const int k = AVMMIN(base_range - idx, BR_CDF_SIZE - 1);
-//              if (allow_update_cdf) {
-//                update_cdf(ec_ctx->coeff_br_lf_cdf[br_ctx], k, BR_CDF_SIZE);
-//              }
-//              for (int lps = 0; lps < BR_CDF_SIZE - 1; lps++) {
-//#if CONFIG_ENTROPY_STATS
-//                ++td->counts->coeff_lps_lf[lps][br_ctx][lps == k];
-//#endif  // CONFIG_ENTROPY_STATS
-//                if (lps == k) break;
-//              }
-//#if CONFIG_ENTROPY_STATS
-//              ++td->counts->coeff_lps_lf_multi[cdf_idx][br_ctx][k];
-//#endif
-//              if (k < BR_CDF_SIZE - 1) break;
-//            }
-//          }
-//        } else {
-//          if (level > NUM_BASE_LEVELS) {
-//            const int base_range = level - 1 - NUM_BASE_LEVELS;
-//            const int br_ctx = get_br_ctx(levels, pos, bwl, tx_class);
-//            for (int idx = 0; idx < COEFF_BASE_RANGE; idx += BR_CDF_SIZE - 1) {
-//              const int k = AVMMIN(base_range - idx, BR_CDF_SIZE - 1);
-//              if (allow_update_cdf) {
-//                update_cdf(ec_ctx->coeff_br_cdf[br_ctx], k, BR_CDF_SIZE);
-//              }
-//              for (int lps = 0; lps < BR_CDF_SIZE - 1; lps++) {
-//#if CONFIG_ENTROPY_STATS
-//                ++td->counts->coeff_lps[AVMMIN(txsize_ctx, TX_32X32)][lps]
-//                                       [br_ctx][lps == k];
-//#endif  // CONFIG_ENTROPY_STATS
-//                if (lps == k) break;
-//              }
-//#if CONFIG_ENTROPY_STATS
-//              ++td->counts->coeff_lps_multi[cdf_idx][br_ctx][k];
-//#endif
-//              if (k < BR_CDF_SIZE - 1) break;
-//            }
-//          }
-//        }
-//      }
-//      state = tcq_next_state(state, level);
-//    }
-//
-//    bool is_hidden = false;
-//    int num_nz = 0;
-//    for (int c = eob - 1; c > 0; --c) {
-//      const int pos = scan[c];
-//      num_nz += !!qcoeff[pos];
-//    }
-//    is_hidden = enable_parity_hiding && num_nz >= PHTHRESH;
-//    if (is_hidden) {
-//      if (allow_update_cdf) {
-//        const int level = abs(qcoeff[scan[0]]);
-//        update_coeff_ctx_hiden(tx_class, scan, bwl, levels, level,
-//                               ec_ctx->coeff_base_ph_cdf
-//#if CONFIG_ENTROPY_STATS
-//                               ,
-//                               td, cdf_idx
-//#endif  // CONFIG_ENTROPY_STATS
-//        );
-//      }
-//    } else {
-//      int c = 0;
-//      const int pos = scan[c];
-//      const int coeff_ctx = coeff_contexts[pos];
-//      const tran_low_t v = qcoeff[pos];
-//      const tran_low_t level = abs(v);
-//
-//      if (allow_update_cdf) {
-//        if (c == eob - 1) {
-//          assert(coeff_ctx < 4);
-//          const int row = pos >> bwl;
-//          const int col = pos - (row << bwl);
-//          int limits = get_lf_limits(row, col, tx_class, plane);
-//          if (plane > 0) {
-//            if (limits) {
-//              update_cdf(ec_ctx->coeff_base_lf_eob_uv_cdf[coeff_ctx],
-//                         AVMMIN(level, LF_BASE_SYMBOLS - 1) - 1,
-//                         LF_BASE_SYMBOLS - 1);
-//            } else {
-//              update_cdf(ec_ctx->coeff_base_eob_uv_cdf[coeff_ctx],
-//                         AVMMIN(level, 3) - 1, 3);
-//            }
-//          } else {
-//            if (limits) {
-//              update_cdf(ec_ctx->coeff_base_lf_eob_cdf[txsize_ctx][coeff_ctx],
-//                         AVMMIN(level, LF_BASE_SYMBOLS - 1) - 1,
-//                         LF_BASE_SYMBOLS - 1);
-//            } else {
-//              update_cdf(ec_ctx->coeff_base_eob_cdf[txsize_ctx][coeff_ctx],
-//                         AVMMIN(level, 3) - 1, 3);
-//            }
-//          }
-//        } else {
-//          const int row = pos >> bwl;
-//          const int col = pos - (row << bwl);
-//          int limits = get_lf_limits(row, col, tx_class, plane);
-//          int q_i = tcq_quant(state);
-//          if (plane > 0) {
-//            if (limits) {
-//              update_cdf(ec_ctx->coeff_base_lf_uv_cdf[coeff_ctx],
-//                         AVMMIN(level, LF_BASE_SYMBOLS - 1), LF_BASE_SYMBOLS);
-//            } else {
-//              update_cdf(ec_ctx->coeff_base_uv_cdf[coeff_ctx], AVMMIN(level, 3),
-//                         4);
-//            }
-//          } else {
-//            if (limits) {
-//              update_cdf(ec_ctx->coeff_base_lf_cdf[txsize_ctx][coeff_ctx][q_i],
-//                         AVMMIN(level, LF_BASE_SYMBOLS - 1), LF_BASE_SYMBOLS);
-//            } else {
-//              update_cdf(ec_ctx->coeff_base_cdf[txsize_ctx][coeff_ctx][q_i],
-//                         AVMMIN(level, 3), 4);
-//            }
-//          }
-//        }
-//      }
-//      if (c == eob - 1) {
-//        assert(coeff_ctx < 4);
-//#if CONFIG_ENTROPY_STATS
-//        const int row = pos >> bwl;
-//        const int col = pos - (row << bwl);
-//        int limits = get_lf_limits(row, col, tx_class, plane);
-//        if (plane > 0) {
-//          if (limits) {
-//            ++td->counts->coeff_base_lf_eob_multi_uv
-//                  [cdf_idx][coeff_ctx][AVMMIN(level, LF_BASE_SYMBOLS - 1) - 1];
-//          } else {
-//            ++td->counts->coeff_base_eob_multi_uv[cdf_idx][coeff_ctx]
-//                                                 [AVMMIN(level, 3) - 1];
-//          }
-//        } else {
-//          if (limits) {
-//            ++td->counts
-//                  ->coeff_base_lf_eob_multi[cdf_idx][txsize_ctx][coeff_ctx]
-//                                           [AVMMIN(level, LF_BASE_SYMBOLS - 1) -
-//                                            1];
-//          } else {
-//            ++td->counts->coeff_base_eob_multi[cdf_idx][txsize_ctx][coeff_ctx]
-//                                              [AVMMIN(level, 3) - 1];
-//          }
-//        }
-//      } else {
-//        const int row = pos >> bwl;
-//        const int col = pos - (row << bwl);
-//        int limits = get_lf_limits(row, col, tx_class, plane);
-//        int q_i = tcq_quant(state);
-//        if (plane > 0) {
-//          if (limits) {
-//            ++td->counts->coeff_base_lf_multi_uv[cdf_idx][coeff_ctx][AVMMIN(
-//                level, LF_BASE_SYMBOLS - 1)];
-//          } else {
-//            ++td->counts
-//                  ->coeff_base_multi_uv[cdf_idx][coeff_ctx][AVMMIN(level, 3)];
-//          }
-//        } else {
-//          if (limits) {
-//            ++td->counts
-//                  ->coeff_base_lf_multi[cdf_idx][txsize_ctx][coeff_ctx][q_i]
-//                                       [AVMMIN(level, LF_BASE_SYMBOLS - 1)];
-//          } else {
-//            ++td->counts->coeff_base_multi[cdf_idx][txsize_ctx][coeff_ctx][q_i]
-//                                          [AVMMIN(level, 3)];
-//          }
-//        }
-//#endif
-//      }
-//      const int row = pos >> bwl;
-//      const int col = pos - (row << bwl);
-//      int limits = get_lf_limits(row, col, tx_class, plane);
-//      if (plane > 0) {
-//        if (!limits) {
-//          if (level > NUM_BASE_LEVELS) {
-//            const int base_range = level - 1 - NUM_BASE_LEVELS;
-//            const int br_ctx = get_br_ctx_chroma(levels, pos, bwl, tx_class);
-//            for (int idx = 0; idx < COEFF_BASE_RANGE; idx += BR_CDF_SIZE - 1) {
-//              const int k = AVMMIN(base_range - idx, BR_CDF_SIZE - 1);
-//              if (allow_update_cdf) {
-//                update_cdf(ec_ctx->coeff_br_uv_cdf[br_ctx], k, BR_CDF_SIZE);
-//              }
-//              for (int lps = 0; lps < BR_CDF_SIZE - 1; lps++) {
-//#if CONFIG_ENTROPY_STATS
-//                ++td->counts->coeff_lps[AVMMIN(txsize_ctx, TX_32X32)][lps]
-//                                       [br_ctx][lps == k];
-//#endif  // CONFIG_ENTROPY_STATS
-//                if (lps == k) break;
-//              }
-//#if CONFIG_ENTROPY_STATS
-//              ++td->counts->coeff_lps_multi_uv[cdf_idx][br_ctx][k];
-//#endif
-//              if (k < BR_CDF_SIZE - 1) break;
-//            }
-//          }
-//        }
-//      } else {
-//        if (limits) {
-//          if (level > LF_NUM_BASE_LEVELS) {
-//            const int base_range = level - 1 - LF_NUM_BASE_LEVELS;
-//            const int br_ctx = get_br_lf_ctx(levels, pos, bwl, tx_class);
-//            for (int idx = 0; idx < COEFF_BASE_RANGE; idx += BR_CDF_SIZE - 1) {
-//              const int k = AVMMIN(base_range - idx, BR_CDF_SIZE - 1);
-//              if (allow_update_cdf) {
-//                update_cdf(ec_ctx->coeff_br_lf_cdf[br_ctx], k, BR_CDF_SIZE);
-//              }
-//              for (int lps = 0; lps < BR_CDF_SIZE - 1; lps++) {
-//#if CONFIG_ENTROPY_STATS
-//                ++td->counts->coeff_lps_lf[lps][br_ctx][lps == k];
-//#endif  // CONFIG_ENTROPY_STATS
-//                if (lps == k) break;
-//              }
-//#if CONFIG_ENTROPY_STATS
-//              ++td->counts->coeff_lps_lf_multi[cdf_idx][br_ctx][k];
-//#endif
-//              if (k < BR_CDF_SIZE - 1) break;
-//            }
-//          }
-//        } else {
-//          if (level > NUM_BASE_LEVELS) {
-//            const int base_range = level - 1 - NUM_BASE_LEVELS;
-//            const int br_ctx = get_br_ctx(levels, pos, bwl, tx_class);
-//            for (int idx = 0; idx < COEFF_BASE_RANGE; idx += BR_CDF_SIZE - 1) {
-//              const int k = AVMMIN(base_range - idx, BR_CDF_SIZE - 1);
-//              if (allow_update_cdf) {
-//                update_cdf(ec_ctx->coeff_br_cdf[br_ctx], k, BR_CDF_SIZE);
-//              }
-//              for (int lps = 0; lps < BR_CDF_SIZE - 1; lps++) {
-//#if CONFIG_ENTROPY_STATS
-//                ++td->counts->coeff_lps[AVMMIN(txsize_ctx, TX_32X32)][lps]
-//                                       [br_ctx][lps == k];
-//#endif  // CONFIG_ENTROPY_STATS
-//                if (lps == k) break;
-//              }
-//#if CONFIG_ENTROPY_STATS
-//              ++td->counts->coeff_lps_multi[cdf_idx][br_ctx][k];
-//#endif
-//              if (k < BR_CDF_SIZE - 1) break;
-//            }
-//          }
-//        }
-//      }
-//    }
-//    for (int c = 0; c < eob; ++c) {
-//      const tran_low_t v = tcoeff[scan[c]];
-//      const tran_low_t level = abs(v);
-//      const int dc_sign = (v < 0) ? 1 : 0;
-//      if (level) {
-//        const int pos = scan[c];
-//        const int row = pos >> bwl;
-//        const int col = pos - (row << bwl);
-//        const bool dc_2dtx = (c == 0);
-//        const bool dc_hor = (col == 0) && tx_class == TX_CLASS_HORIZ;
-//        const bool dc_ver = (row == 0) && tx_class == TX_CLASS_VERT;
-//        if (dc_2dtx || dc_hor || dc_ver) {
-//          const int dc_sign_ctx = dc_2dtx ? txb_ctx.dc_sign_ctx : 0;
-//#if CONFIG_ENTROPY_STATS
-//          if (allow_update_cdf) {
-//            const int dc_ph_group = is_hidden ? 1 : 0;
-//            if (plane != AVM_PLANE_V) {
-//              ++td->counts->dc_sign[cdf_idx][plane_type][dc_ph_group]
-//                                   [dc_sign_ctx][dc_sign];
-//            }
-//          }
-//#endif  // CONFIG_ENTROPY_STATS
-//          if (allow_update_cdf) {
-//            if (plane != AVM_PLANE_V) {
-//              const int dc_ph_group = is_hidden ? 1 : 0;
-//              update_cdf(
-//                  ec_ctx->dc_sign_cdf[plane_type][dc_ph_group][dc_sign_ctx],
-//                  dc_sign, 2);
-//            }
-//          }
-//          if (dc_2dtx) entropy_ctx[block] |= dc_sign_ctx << DC_SIGN_CTX_SHIFT;
-//        }
-//      }
-//    }
-//  } else {
-//    tcoeff = qcoeff;
-//  }
-//  const uint8_t cul_level =
-//      av2_get_txb_entropy_context(tcoeff, scan_order, eob);
-//  av2_set_entropy_contexts(xd, pd, plane, plane_bsize, tx_size, cul_level,
-//                           blk_col, blk_row);
-//}
-//
+// Update counts of cctx types
+static void update_cctx_type_count(const AV2_COMMON *cm, MACROBLOCKD *xd,
+                                   int blk_row, int blk_col, TX_SIZE tx_size,
+                                   FRAME_COUNTS *counts,
+                                   uint8_t allow_update_cdf) {
+  const MB_MODE_INFO *mbmi = xd->mi[0];
+  FRAME_CONTEXT *fc = xd->tile_ctx;
+#if !CONFIG_ENTROPY_STATS
+  (void)counts;
+#endif  // !CONFIG_ENTROPY_STATS
+  if (!xd->lossless[mbmi->segment_id] &&
+      !mbmi->skip_txfm[xd->tree_type == CHROMA_PART] &&
+      !segfeature_active(&cm->seg, mbmi->segment_id, SEG_LVL_SKIP)) {
+    const CctxType cctx_type = av2_get_cctx_type(xd, blk_row, blk_col);
+    (void)tx_size;
+    if (allow_update_cdf) update_cdf(fc->cctx_type_cdf, cctx_type, CCTX_TYPES);
+#if CONFIG_ENTROPY_STATS
+    ++counts->cctx_type[cctx_type];
+#endif  // CONFIG_ENTROPY_STATS
+  }
+}
+
+// This function updates the cdf for a 'secondary tx set'
+static void update_sec_tx_set_cdf(MACROBLOCKD *xd, FRAME_CONTEXT *fc,
+                                  MB_MODE_INFO *mbmi, TX_SIZE tx_size,
+                                  TX_TYPE tx_type) {
+  uint8_t stx_set_flag = get_secondary_tx_set(tx_type);
+  if (get_primary_tx_type(tx_type) == ADST_ADST) stx_set_flag -= IST_SET_SIZE;
+  assert(stx_set_flag < IST_SET_SIZE);
+  uint8_t intra_mode = get_intra_mode(mbmi, PLANE_TYPE_Y);
+  if (!is_inter_block(mbmi, xd->tree_type) && tx_size_wide[tx_size] >= 8 &&
+      tx_size_high[tx_size] >= 8 && get_primary_tx_type(tx_type) == ADST_ADST) {
+    update_cdf(fc->most_probable_stx_set_cdf_ADST_ADST,
+               most_probable_stx_mapping_ADST_ADST[intra_mode][stx_set_flag],
+               IST_REDUCED_SET_SIZE);
+  } else {
+    update_cdf(fc->most_probable_stx_set_cdf,
+               most_probable_stx_mapping[intra_mode][stx_set_flag],
+               IST_SET_SIZE);
+  }
+}
+
+static void update_tx_type_count(/*const AV2_COMP *cpi,*/ const AV2_COMMON *cm,
+                                 MACROBLOCKD *xd, int blk_row, int blk_col,
+                                 int plane, TX_SIZE tx_size,
+                                 FRAME_COUNTS *counts, uint8_t allow_update_cdf,
+                                 int eob, int bob_code, int is_fsc) {
+  MB_MODE_INFO *mbmi = xd->mi[0];
+  int is_inter = is_inter_block(mbmi, xd->tree_type);
+  const int reduced_tx_set_used =
+      is_reduced_tx_set_used(cm, get_plane_type(plane));
+  FRAME_CONTEXT *fc = xd->tile_ctx;
+#if !CONFIG_ENTROPY_STATS
+  (void)counts;
+#endif  // !CONFIG_ENTROPY_STATS
+
+  // Only y plane's tx_type is updated
+  if (plane > 0) return;
+  const TX_TYPE tx_type = av2_get_tx_type(xd, PLANE_TYPE_Y, blk_row, blk_col,
+                                          tx_size, reduced_tx_set_used);
+  //if (is_inter) {
+  //  if (cpi->oxcf.txfm_cfg.use_inter_dct_only) {
+  //    assert(tx_type == DCT_DCT);
+  //  }
+  //} else {
+  //  if (cpi->oxcf.txfm_cfg.use_intra_dct_only) {
+  //    assert(get_primary_tx_type(tx_type) == DCT_DCT ||
+  //           (cm->seq_params.enable_idtx_intra &&
+  //            get_primary_tx_type(tx_type) == IDTX));
+  //  } else if (cpi->oxcf.txfm_cfg.use_intra_default_tx_only) {
+  //    const TX_TYPE default_type = get_default_tx_type(
+  //        PLANE_TYPE_Y, xd, tx_size, cpi->is_screen_content_type);
+  //    (void)default_type;
+  //    // assert(get_primary_tx_type(tx_type) == default_type);
+  //  }
+  //}
+
+  if (xd->lossless[mbmi->segment_id]) {
+    if (is_inter && tx_size == TX_4X4) {
+      update_cdf(xd->tile_ctx->lossless_inter_tx_type_cdf,
+                 get_primary_tx_type(tx_type) == IDTX, 2);
+    }
+    return;
+  }
+
+  if (get_ext_tx_types(tx_size, is_inter, reduced_tx_set_used) > 1 &&
+      !mbmi->skip_txfm[xd->tree_type == CHROMA_PART] &&
+      !segfeature_active(&cm->seg, mbmi->segment_id, SEG_LVL_SKIP)) {
+    const int eset = get_ext_tx_set(tx_size, is_inter, reduced_tx_set_used);
+    if (eset > 0) {
+      const TxSetType tx_set_type =
+          av2_get_ext_tx_set_type(tx_size, is_inter, reduced_tx_set_used);
+      const TX_SIZE tx_size_sqr_up = txsize_sqr_up_map[tx_size];
+      if (is_inter) {
+        const int esc_eob = is_fsc ? bob_code : eob;
+        const int eob_tx_ctx =
+            get_lp2tx_ctx(tx_size, get_txb_bwl(tx_size), esc_eob);
+        if (tx_set_type != EXT_TX_SET_LONG_SIDE_64 &&
+            tx_set_type != EXT_TX_SET_LONG_SIDE_32) {
+          if (allow_update_cdf) {
+            int tx_type_idx =
+                av2_ext_tx_ind[tx_set_type][get_primary_tx_type(tx_type)];
+            if (eset == 1 || eset == 2) {
+              int tx_set = tx_type_idx < INTER_TX_TYPE_INDEX_COUNT ? 0 : 1;
+              update_cdf(fc->inter_tx_type_set[eset - 1][eob_tx_ctx]
+                                              [txsize_sqr_map[tx_size]],
+                         tx_set, 2);
+#if CONFIG_ENTROPY_STATS
+              ++counts->inter_tx_type_set[eset - 1][eob_tx_ctx]
+                                         [txsize_sqr_map[tx_size]][tx_set];
+#endif
+              if (tx_set == 0) {
+                update_cdf(fc->inter_tx_type_idx[eset - 1][eob_tx_ctx],
+                           tx_type_idx, INTER_TX_TYPE_INDEX_COUNT);
+#if CONFIG_ENTROPY_STATS
+                ++counts->inter_tx_type_idx[eset - 1][eob_tx_ctx][tx_type_idx];
+#endif
+              } else {
+                (eset == 1)
+                    ? update_cdf(fc->inter_tx_type_offset_1[eob_tx_ctx],
+                                 tx_type_idx - INTER_TX_TYPE_INDEX_COUNT,
+                                 INTER_TX_TYPE_OFFSET1_COUNT)
+                    : update_cdf(fc->inter_tx_type_offset_2[eob_tx_ctx],
+                                 tx_type_idx - INTER_TX_TYPE_INDEX_COUNT,
+                                 INTER_TX_TYPE_OFFSET2_COUNT);
+#if CONFIG_ENTROPY_STATS
+                (eset == 1)
+                    ? ++counts
+                            ->inter_tx_type_offset_1[eob_tx_ctx]
+                                                    [tx_type_idx -
+                                                     INTER_TX_TYPE_INDEX_COUNT]
+                    : ++counts
+                            ->inter_tx_type_offset_2[eob_tx_ctx]
+                                                    [tx_type_idx -
+                                                     INTER_TX_TYPE_INDEX_COUNT];
+#endif
+              }
+            } else {
+              update_cdf(fc->inter_ext_tx_cdf[eset][eob_tx_ctx]
+                                             [txsize_sqr_map[tx_size]],
+                         tx_type_idx, av2_num_ext_tx_set[tx_set_type]);
+#if CONFIG_ENTROPY_STATS
+              ++counts->inter_ext_tx[eset][eob_tx_ctx][txsize_sqr_map[tx_size]]
+                                    [tx_type_idx];
+#endif
+            }
+          }
+        } else {
+          bool is_long_side_dct =
+              is_dct_type(tx_size, get_primary_tx_type(tx_type));
+          if (tx_size_sqr_up == TX_32X32) {
+            if (allow_update_cdf) {
+              update_cdf(fc->tx_ext_32_cdf[is_inter], is_long_side_dct, 2);
+            }
+#if CONFIG_ENTROPY_STATS
+            ++counts->tx_ext_32[is_inter][is_long_side_dct];
+#endif  // CONFIG_ENTROPY_STATS
+          }
+
+          int tx_type_idx = get_idx_from_txtype_for_large_txfm(
+              tx_set_type, get_primary_tx_type(tx_type),
+              is_long_side_dct);  // 0: DCT_DCT, 1: ADST, 2: FLIPADST,
+                                  // 3: Identity
+          if (allow_update_cdf) {
+            update_cdf(fc->inter_ext_tx_short_side_cdf[eob_tx_ctx]
+                                                      [txsize_sqr_map[tx_size]],
+                       tx_type_idx, 4);
+          }
+#if CONFIG_ENTROPY_STATS
+          ++counts->inter_ext_tx_short_side[eob_tx_ctx][txsize_sqr_map[tx_size]]
+                                           [tx_type_idx];
+#endif  // CONFIG_ENTROPY_STATS
+        }
+        // Modified condition for CDF update
+        if (allow_update_cdf && cm->seq_params.enable_inter_ist &&
+            block_signals_sec_tx_type(xd, tx_size, tx_type, eob)) {
+          update_cdf(fc->stx_cdf[is_inter][txsize_sqr_map[tx_size]],
+                     (int8_t)get_secondary_tx_type(tx_type), STX_TYPES);
+        }
+      } else {
+        if (mbmi->fsc_mode[xd->tree_type == CHROMA_PART] && allow_update_cdf) {
+          return;
+        }
+        if (cm->features.reduced_tx_set_used == 2 && allow_update_cdf) {
+          return;
+        }
+
+        if (eob == 1 && allow_update_cdf) return;
+        PREDICTION_MODE intra_dir;
+        if (mbmi->is_wide_angle[0][mbmi->txb_idx])
+          intra_dir = mbmi->mapped_intra_mode[0][mbmi->txb_idx];
+        else
+          intra_dir = mbmi->mode;
+        if (tx_set_type != EXT_TX_SET_LONG_SIDE_64 &&
+            tx_set_type != EXT_TX_SET_LONG_SIDE_32) {
+#if CONFIG_ENTROPY_STATS
+          const TX_TYPE primary_tx_type = get_primary_tx_type(tx_type);
+          ++counts->intra_ext_tx[eset][txsize_sqr_map[tx_size]]
+                                [av2_tx_type_to_idx(primary_tx_type,
+                                                    tx_set_type, intra_dir,
+                                                    av2_size_class[tx_size])];
+#endif  // CONFIG_ENTROPY_STATS
+          if (allow_update_cdf) {
+            update_cdf(
+                fc->intra_ext_tx_cdf[eset +
+                                     (cm->features.reduced_tx_set_used ? 1 : 0)]
+                                    [txsize_sqr_map[tx_size]],
+                av2_tx_type_to_idx(get_primary_tx_type(tx_type), tx_set_type,
+                                   intra_dir, av2_size_class[tx_size]),
+                cm->features.reduced_tx_set_used
+                    ? av2_num_reduced_tx_set[cm->features.reduced_tx_set_used -
+                                             1]
+                    : av2_num_ext_tx_set_intra[tx_set_type]);
+          }
+        } else {
+          bool is_long_side_dct =
+              is_dct_type(tx_size, get_primary_tx_type(tx_type));
+          if (tx_size_sqr_up == TX_32X32) {
+            if (allow_update_cdf) {
+              update_cdf(fc->tx_ext_32_cdf[is_inter], is_long_side_dct, 2);
+            }
+#if CONFIG_ENTROPY_STATS
+            ++counts->tx_ext_32[is_inter][is_long_side_dct];
+#endif  // CONFIG_ENTROPY_STATS
+          }
+          int tx_type_idx = get_idx_from_txtype_for_large_txfm(
+              tx_set_type, get_primary_tx_type(tx_type),
+              is_long_side_dct);  // 0: DCT_DCT, 1: ADST, 2: FLIPADST,
+                                  // 3: Identity
+          if (allow_update_cdf) {
+            update_cdf(fc->intra_ext_tx_short_side_cdf[txsize_sqr_map[tx_size]],
+                       tx_type_idx, 4);
+          }
+#if CONFIG_ENTROPY_STATS
+          ++counts
+                ->intra_ext_tx_short_side[txsize_sqr_map[tx_size]][tx_type_idx];
+#endif  // CONFIG_ENTROPY_STATS
+        }
+        //  Modified condition for CDF update
+        if (allow_update_cdf && cm->seq_params.enable_ist &&
+            block_signals_sec_tx_type(xd, tx_size, tx_type, eob)) {
+          update_cdf(fc->stx_cdf[is_inter][txsize_sqr_map[tx_size]],
+                     (int8_t)get_secondary_tx_type(tx_type), STX_TYPES);
+          if (get_secondary_tx_type(tx_type) > 0)
+            update_sec_tx_set_cdf(xd, fc, mbmi, tx_size, tx_type);
+        }
+      }
+    }
+  }
+  // CDF update for txsize_sqr_up_map[tx_size] >= TX_32X32
+  else if (!mbmi->skip_txfm[xd->tree_type == CHROMA_PART] &&
+           !segfeature_active(&cm->seg, mbmi->segment_id, SEG_LVL_SKIP) &&
+           (is_inter ? cm->seq_params.enable_inter_ist
+                     : cm->seq_params.enable_ist) &&
+           block_signals_sec_tx_type(xd, tx_size, tx_type, eob)) {
+    if (eob == 1 && !is_inter && allow_update_cdf) return;
+    if (allow_update_cdf) {
+      update_cdf(fc->stx_cdf[is_inter][txsize_sqr_map[tx_size]],
+                 (int8_t)get_secondary_tx_type(tx_type), STX_TYPES);
+      if (get_secondary_tx_type(tx_type) > 0 && !is_inter)
+        update_sec_tx_set_cdf(xd, fc, mbmi, tx_size, tx_type);
+    }
+  }
+}
+
+
+void av2_update_txb_tx_type_stats(const AV2_COMMON *cm, MACROBLOCKD *xd,
+                                  int blk_row, int blk_col, int plane,
+                                  TX_SIZE tx_size, int eob, int bob_code,
+                                  int is_fsc) {
+  if (plane == AVM_PLANE_Y) {
+    update_tx_type_count(cm, xd, blk_row, blk_col, plane, tx_size,
+                         NULL /*counts*/, 1 /*allow_update_cdf*/, eob, bob_code,
+                         is_fsc);
+  } else if (plane == AVM_PLANE_U) {
+    update_cctx_type_count(cm, xd, blk_row, blk_col, tx_size, NULL /*counts*/,
+                           1 /*allow_update_cdf*/);
+  }
+}
+
+void av2_update_and_record_txb_skip_context(int plane, int block, int blk_row,
+                                            int blk_col, BLOCK_SIZE plane_bsize,
+                                            TX_SIZE tx_size, void *arg) {
+  struct tokenize_b_args *const args = arg;
+  //const AV2_COMP *cpi = args->cpi;
+  const AV2_COMMON *cm = args->cm;//&cpi->common;
+  //ThreadData *const td = args->td;
+  MACROBLOCK *const x = args->x;//&td->mb;
+  MACROBLOCKD *const xd = &x->e_mbd;
+  struct macroblock_plane *p = &x->plane[plane];
+  struct macroblockd_plane *pd = &xd->plane[plane];
+  const int eob = p->eobs[block];
+  const int bob_code = p->bobs[block];
+  const int block_offset = BLOCK_OFFSET(block);
+  tran_low_t *qcoeff = p->qcoeff + block_offset;
+  const PLANE_TYPE plane_type = pd->plane_type;
+  const TX_TYPE tx_type =
+      av2_get_tx_type(xd, plane_type, blk_row, blk_col, tx_size,
+                      is_reduced_tx_set_used(cm, plane_type));
+  const SCAN_ORDER *const scan_order = get_scan(tx_size, tx_type);
+  tran_low_t *tcoeff;
+  MB_MODE_INFO *mbmi = xd->mi[0];
+  int is_inter = is_inter_block(mbmi, xd->tree_type);
+  //assert(args->dry_run != DRY_RUN_COSTCOEFFS);
+  //if (args->dry_run == OUTPUT_ENABLED) {
+    TXB_CTX txb_ctx;
+    get_txb_ctx(plane_bsize, tx_size, plane,
+                pd->above_entropy_context + blk_col,
+                pd->left_entropy_context + blk_row, &txb_ctx,
+                mbmi->fsc_mode[xd->tree_type == CHROMA_PART] &&
+                    cm->seq_params.enable_fsc);
+    const int bwl = get_txb_bwl(tx_size);
+    const int width = get_txb_wide(tx_size);
+    const int height = get_txb_high(tx_size);
+    const uint8_t allow_update_cdf = args->allow_update_cdf;
+    const TX_SIZE txsize_ctx = get_txsize_entropy_ctx(tx_size);
+    FRAME_CONTEXT *ec_ctx = xd->tile_ctx;
+#if CONFIG_ENTROPY_STATS
+    int cdf_idx = cm->coef_cdf_category;
+    ++td->counts->txb_skip[cdf_idx][txsize_ctx][txb_ctx.txb_skip_ctx][eob == 0];
+#endif  // CONFIG_ENTROPY_STATS
+    if (allow_update_cdf) {
+      const int pred_mode_ctx =
+          (is_inter || mbmi->fsc_mode[xd->tree_type == CHROMA_PART]) ? 1 : 0;
+      update_cdf(
+          ec_ctx->txb_skip_cdf[pred_mode_ctx][txsize_ctx][txb_ctx.txb_skip_ctx],
+          eob == 0, 2);
+    }
+    CB_COEFF_BUFFER *cb_coef_buff = x->cb_coef_buff;
+    const int txb_offset =
+        x->mbmi_ext_frame->cb_offset[plane] / (TX_SIZE_W_MIN * TX_SIZE_H_MIN);
+    uint16_t *eob_txb = cb_coef_buff->eobs[plane] + txb_offset;
+    uint8_t *const entropy_ctx = cb_coef_buff->entropy_ctx[plane] + txb_offset;
+    entropy_ctx[block] = txb_ctx.txb_skip_ctx;
+    eob_txb[block] = eob;
+    uint16_t *bob_txb = cb_coef_buff->bobs[plane] + txb_offset;
+    bob_txb[block] = bob_code;
+
+    if (eob == 0) {
+      av2_set_entropy_contexts(xd, pd, plane, plane_bsize, tx_size, 0, blk_col,
+                               blk_row);
+      return;
+    }
+    assert(eob == av2_get_max_eob(tx_size));
+    const int segment_id = mbmi->segment_id;
+    const int seg_eob = av2_get_tx_eob(&cm->seg/*&cpi->common.seg*/, segment_id, tx_size);
+    tran_low_t *tcoeff_txb =
+        cb_coef_buff->tcoeff[plane] + x->mbmi_ext_frame->cb_offset[plane];
+    tcoeff = tcoeff_txb + block_offset;
+    memcpy(tcoeff, qcoeff, sizeof(*tcoeff) * seg_eob);
+
+    uint8_t levels_buf[TX_PAD_2D];
+    uint8_t *const levels = set_levels(levels_buf, width);
+    int8_t signs_buf[TX_PAD_2D];
+    int8_t *const signs = set_signs(signs_buf, width);
+    av2_txb_init_levels_signs_c(tcoeff, width, height, levels_buf, signs_buf);
+    update_tx_type_count(cm/*cpi*/, xd, blk_row, blk_col, plane, tx_size,
+                         NULL/*td->counts*/, allow_update_cdf, eob, bob_code,
+                         1 /* is_fsc */);
+    const int16_t *const scan = scan_order->scan;
+    // record tx type usage
+    //td->rd_counts.tx_type_used[tx_size][get_primary_tx_type(tx_type)]++;
+    int bob = av2_get_max_eob(tx_size) - bob_code;
+#if CONFIG_ENTROPY_STATS
+    av2_update_eob_context(cdf_idx, bob_code, tx_size, is_inter, plane_type,
+                           ec_ctx, td->counts, allow_update_cdf);
+#else
+    av2_update_eob_context(bob_code, tx_size, is_inter, plane_type, ec_ctx,
+                           allow_update_cdf);
+#endif
+    DECLARE_ALIGNED(16, int8_t, coeff_contexts[MAX_TX_SQUARE]);
+    av2_get_nz_map_contexts_skip_c(levels, scan, bob, eob, tx_size,
+                                   coeff_contexts);
+    const TX_SIZE txs_ctx = get_txsize_entropy_ctx(tx_size);
+    const int size_ctx = AVMMIN(txs_ctx, TX_16X16);
+    for (int c = bob; c < eob; ++c) {
+      const int pos = scan[c];
+      const int coeff_ctx = coeff_contexts[pos];
+      const tran_low_t v = qcoeff[pos];
+      const tran_low_t level = abs(v);
+      if (allow_update_cdf) {
+        if (c == bob) {
+          update_cdf(ec_ctx->coeff_base_bob_cdf[size_ctx][coeff_ctx],
+                     AVMMIN(level, 3) - 1, 3);
+        } else {
+          update_cdf(ec_ctx->coeff_base_cdf_idtx[size_ctx][coeff_ctx],
+                     AVMMIN(level, 3), 4);
+        }
+      }
+#if CONFIG_ENTROPY_STATS
+      if (c == bob) {
+        ++td->counts->coeff_base_bob_multi[cdf_idx][size_ctx][coeff_ctx]
+                                          [AVMMIN(level, 3) - 1];
+      } else {
+        ++td->counts->coeff_base_multi_skip[cdf_idx][size_ctx][coeff_ctx]
+                                           [AVMMIN(level, 3)];
+      }
+#endif
+      if (level > NUM_BASE_LEVELS) {
+        const int base_range = level - 1 - NUM_BASE_LEVELS;
+        const int br_ctx = get_br_ctx_skip(levels, pos, bwl);
+        for (int idx = 0; idx < COEFF_BASE_RANGE; idx += BR_CDF_SIZE - 1) {
+          const int k = AVMMIN(base_range - idx, BR_CDF_SIZE - 1);
+          if (allow_update_cdf) {
+            update_cdf(ec_ctx->coeff_br_cdf_idtx[size_ctx][br_ctx], k,
+                       BR_CDF_SIZE);
+          }
+          for (int lps = 0; lps < BR_CDF_SIZE - 1; lps++) {
+#if CONFIG_ENTROPY_STATS
+            ++td->counts->coeff_lps_skip[size_ctx][lps][br_ctx][lps == k];
+#endif  // CONFIG_ENTROPY_STATS
+            if (lps == k) break;
+          }
+#if CONFIG_ENTROPY_STATS
+          ++td->counts->coeff_lps_multi_skip[cdf_idx][size_ctx][br_ctx][k];
+#endif  // CONFIG_ENTROPY_STATS
+          if (k < BR_CDF_SIZE - 1) break;
+        }
+      }
+    }
+    for (int c = bob; c < eob; c++) {
+      const int pos = scan[c];
+      const tran_low_t v = qcoeff[pos];
+      const tran_low_t level = abs(v);
+      const int idtx_sign = (v < 0) ? 1 : 0;
+      if (level) {
+        int idtx_sign_ctx = get_sign_ctx_skip(signs, levels, pos, bwl);
+#if CONFIG_ENTROPY_STATS
+        ++td->counts->idtx_sign[cdf_idx][size_ctx][idtx_sign_ctx][idtx_sign];
+#endif  // CONFIG_ENTROPY_STATS
+        if (allow_update_cdf)
+          update_cdf(ec_ctx->idtx_sign_cdf[size_ctx][idtx_sign_ctx], idtx_sign,
+                     2);
+      }
+    }
+  //} else {
+  //  tcoeff = qcoeff;
+  //}
+  const uint8_t cul_level =
+      av2_get_txb_entropy_context(tcoeff, scan_order, eob);
+  av2_set_entropy_contexts(xd, pd, plane, plane_bsize, tx_size, cul_level,
+                           blk_col, blk_row);
+}
+
+void update_coeff_ctx_hiden(TX_CLASS tx_class, const int16_t *scan, int bwl,
+                            uint8_t *levels, int level,
+                            base_ph_cdf_arr base_cdf_ph
+#if CONFIG_ENTROPY_STATS
+                            ,
+                            ThreadData *const td, int cdf_idx
+#endif  // CONFIG_ENTROPY_STATS
+) {
+  const int q_index = (level >> 1);
+  const int pos = scan[0];
+  int coeff_ctx = get_base_ctx_ph(levels, pos, bwl, tx_class);
+  update_cdf(base_cdf_ph[coeff_ctx], AVMMIN(q_index, 3), 4);
+#if CONFIG_ENTROPY_STATS
+  ++td->counts->coeff_base_ph_multi[cdf_idx][coeff_ctx][AVMMIN(level, 3)];
+#endif  // CONFIG_ENTROPY_STATS
+}
+void av2_update_and_record_txb_context(int plane, int block, int blk_row,
+                                       int blk_col, BLOCK_SIZE plane_bsize,
+                                       TX_SIZE tx_size, void *arg) {
+  struct tokenize_b_args *const args = arg;
+  //const AV2_COMP *cpi = args->cpi;
+  const AV2_COMMON *cm = args->cm;//&cpi->common;
+  //ThreadData *const td = args->td;
+  MACROBLOCK *const x = args->x;//&td->mb;
+  MACROBLOCKD *const xd = &x->e_mbd;
+  struct macroblock_plane *p = &x->plane[plane];
+  struct macroblockd_plane *pd = &xd->plane[plane];
+  const int eob = p->eobs[block];
+  const int bob_code = p->bobs[block];
+  const int block_offset = BLOCK_OFFSET(block);
+  tran_low_t *qcoeff = p->qcoeff + block_offset;
+  const PLANE_TYPE plane_type = pd->plane_type;
+  const int is_inter = is_inter_block(xd->mi[0], xd->tree_type);
+  if (eob == 1 && plane_type == 0 &&
+      !xd->mi[0]->fsc_mode[xd->tree_type == CHROMA_PART] && !is_inter) {
+    update_txk_array(xd, blk_row, blk_col, tx_size, DCT_DCT);
+  }
+  const TX_TYPE tx_type =
+      av2_get_tx_type(xd, plane_type, blk_row, blk_col, tx_size,
+                      is_reduced_tx_set_used(cm, plane_type));
+  if (((cm->seq_params.enable_fsc &&
+        xd->mi[0]->fsc_mode[xd->tree_type == CHROMA_PART] &&
+        get_primary_tx_type(tx_type) == IDTX && plane == PLANE_TYPE_Y) ||
+       use_inter_fsc(cm, plane, tx_type,
+                     is_inter_block(xd->mi[0], xd->tree_type)))) {
+    av2_update_and_record_txb_skip_context(plane, block, blk_row, blk_col,
+                                           plane_bsize, tx_size, arg);
+    return;
+  }
+  const SCAN_ORDER *const scan_order = get_scan(tx_size, tx_type);
+  tran_low_t *tcoeff;
+  //assert(args->dry_run != DRY_RUN_COSTCOEFFS);
+  //if (args->dry_run == OUTPUT_ENABLED) {
+    MB_MODE_INFO *mbmi = xd->mi[0];
+    TXB_CTX txb_ctx;
+    get_txb_ctx(plane_bsize, tx_size, plane,
+                pd->above_entropy_context + blk_col,
+                pd->left_entropy_context + blk_row, &txb_ctx,
+                xd->mi[0]->fsc_mode[xd->tree_type == CHROMA_PART] &&
+                    cm->seq_params.enable_fsc);
+    const int bwl = get_txb_bwl(tx_size);
+    const int width = get_txb_wide(tx_size);
+    const int height = get_txb_high(tx_size);
+    const uint8_t allow_update_cdf = args->allow_update_cdf;
+    const TX_SIZE txsize_ctx = get_txsize_entropy_ctx(tx_size);
+    FRAME_CONTEXT *ec_ctx = xd->tile_ctx;
+#if CDFDBG
+    fprintf(stderr, "MD p=%d bs=%d tx=%d eob=%d skipctx=%d dcctx=%d\n", plane,
+            (int)plane_bsize, (int)tx_size, (int)eob, txb_ctx.txb_skip_ctx,
+            txb_ctx.dc_sign_ctx);
+#endif
+#if CONFIG_ENTROPY_STATS
+    int cdf_idx = cm->coef_cdf_category;
+    if (plane == AVM_PLANE_Y || plane == AVM_PLANE_U) {
+      ++td->counts
+            ->txb_skip[cdf_idx][txsize_ctx][txb_ctx.txb_skip_ctx][eob == 0];
+    } else {
+      ++td->counts->v_txb_skip[cdf_idx][txb_ctx.txb_skip_ctx][eob == 0];
+    }
+#endif  // CONFIG_ENTROPY_STATS
+    if (allow_update_cdf) {
+      int txb_skip_ctx = txb_ctx.txb_skip_ctx;
+      if (plane == AVM_PLANE_Y || plane == AVM_PLANE_U) {
+        const int pred_mode_ctx =
+            (is_inter || mbmi->fsc_mode[xd->tree_type == CHROMA_PART]) ? 1 : 0;
+        update_cdf(
+            ec_ctx->txb_skip_cdf[pred_mode_ctx][txsize_ctx][txb_skip_ctx],
+            eob == 0, 2);
+      } else {
+        txb_skip_ctx +=
+            (x->plane[AVM_PLANE_U].eobs[block] ? V_TXB_SKIP_CONTEXT_OFFSET : 0);
+        update_cdf(ec_ctx->v_txb_skip_cdf[txb_skip_ctx], eob == 0, 2);
+      }
+    }
+
+    CB_COEFF_BUFFER *cb_coef_buff = x->cb_coef_buff;
+    const int txb_offset =
+        x->mbmi_ext_frame->cb_offset[plane] / (TX_SIZE_W_MIN * TX_SIZE_H_MIN);
+    uint16_t *eob_txb = cb_coef_buff->eobs[plane] + txb_offset;
+    uint8_t *const entropy_ctx = cb_coef_buff->entropy_ctx[plane] + txb_offset;
+    entropy_ctx[block] = txb_ctx.txb_skip_ctx;
+    eob_txb[block] = eob;
+    uint16_t *bob_txb = cb_coef_buff->bobs[plane] + txb_offset;
+    bob_txb[block] = bob_code;
+
+    const int skip_cctx = is_inter ? 0 : (eob == 1);
+    if (is_cctx_allowed(cm, xd) && plane == AVM_PLANE_U && !skip_cctx &&
+        eob > 0)
+      update_cctx_type_count(cm, xd, blk_row, blk_col, tx_size, NULL/*td->counts*/,
+                             allow_update_cdf);
+    if (eob == 0) {
+      av2_set_entropy_contexts(xd, pd, plane, plane_bsize, tx_size, 0, blk_col,
+                               blk_row);
+      return;
+    }
+    const int segment_id = mbmi->segment_id;
+    const int seg_eob = av2_get_tx_eob(&cm->seg/*&cpi->common.seg*/, segment_id, tx_size);
+    tran_low_t *tcoeff_txb =
+        cb_coef_buff->tcoeff[plane] + x->mbmi_ext_frame->cb_offset[plane];
+    tcoeff = tcoeff_txb + block_offset;
+    memcpy(tcoeff, qcoeff, sizeof(*tcoeff) * seg_eob);
+
+    uint8_t levels_buf[TX_PAD_2D];
+    uint8_t *const levels = set_levels(levels_buf, width);
+    av2_txb_init_levels(tcoeff, width, height, levels);
+    update_tx_type_count(/*cpi,*/ cm, xd, blk_row, blk_col, plane, tx_size,
+                         NULL/*td->counts*/, allow_update_cdf, eob, bob_code,
+                         0 /* is_fsc */);
+    const TX_CLASS tx_class = tx_type_to_class[get_primary_tx_type(tx_type)];
+    const int16_t *const scan = scan_order->scan;
+
+    // record tx type usage
+    //td->rd_counts.tx_type_used[tx_size][get_primary_tx_type(tx_type)]++;
+
+#if CONFIG_ENTROPY_STATS
+    av2_update_eob_context(cdf_idx, eob, tx_size, is_inter, plane_type, ec_ctx,
+                           td->counts, allow_update_cdf);
+#else
+    av2_update_eob_context(eob, tx_size, is_inter, plane_type, ec_ctx,
+                           allow_update_cdf);
+#endif
+
+    DECLARE_ALIGNED(16, int8_t, coeff_contexts[MAX_TX_SQUARE]);
+    av2_get_nz_map_contexts(levels, scan, eob, tx_size, tx_class,
+                            coeff_contexts, plane);
+
+    // select quantizer when TCQ is on, 0 for Q0 and 1 for Q1
+    bool enable_parity_hiding =
+        cm->features.allow_parity_hiding &&
+        !xd->lossless[xd->mi[0]->segment_id] && plane == PLANE_TYPE_Y &&
+        ph_allowed_tx_types[get_primary_tx_type(tx_type)] && (eob > PHTHRESH);
+    int tcq_mode =
+        tcq_enable(cm->features.tcq_mode, xd->lossless[xd->mi[0]->segment_id],
+                   plane, tx_class);
+    int state = tcq_init_state(tcq_mode);
+
+    for (int c = eob - 1; c > 0; --c) {
+      const int pos = scan[c];
+      const int coeff_ctx = coeff_contexts[pos];
+      const tran_low_t v = qcoeff[pos];
+      const tran_low_t level = abs(v);
+      const int q_i = tcq_quant(state);
+      if (allow_update_cdf) {
+        if (c == eob - 1) {
+          assert(coeff_ctx < 4);
+          const int row = pos >> bwl;
+          const int col = pos - (row << bwl);
+          int limits = get_lf_limits(row, col, tx_class, plane);
+          if (plane > 0) {
+            if (limits) {
+              update_cdf(ec_ctx->coeff_base_lf_eob_uv_cdf[coeff_ctx],
+                         AVMMIN(level, LF_BASE_SYMBOLS - 1) - 1,
+                         LF_BASE_SYMBOLS - 1);
+            } else {
+              update_cdf(ec_ctx->coeff_base_eob_uv_cdf[coeff_ctx],
+                         AVMMIN(level, 3) - 1, 3);
+            }
+          } else {
+            if (limits) {
+              update_cdf(ec_ctx->coeff_base_lf_eob_cdf[txsize_ctx][coeff_ctx],
+                         AVMMIN(level, LF_BASE_SYMBOLS - 1) - 1,
+                         LF_BASE_SYMBOLS - 1);
+            } else {
+              update_cdf(ec_ctx->coeff_base_eob_cdf[txsize_ctx][coeff_ctx],
+                         AVMMIN(level, 3) - 1, 3);
+            }
+          }
+        } else {
+          const int row = pos >> bwl;
+          const int col = pos - (row << bwl);
+          int limits = get_lf_limits(row, col, tx_class, plane);
+          if (plane > 0) {
+            if (limits) {
+              update_cdf(ec_ctx->coeff_base_lf_uv_cdf[coeff_ctx],
+                         AVMMIN(level, LF_BASE_SYMBOLS - 1), LF_BASE_SYMBOLS);
+            } else {
+              update_cdf(ec_ctx->coeff_base_uv_cdf[coeff_ctx], AVMMIN(level, 3),
+                         4);
+            }
+          } else {
+            if (limits) {
+              update_cdf(ec_ctx->coeff_base_lf_cdf[txsize_ctx][coeff_ctx][q_i],
+                         AVMMIN(level, LF_BASE_SYMBOLS - 1), LF_BASE_SYMBOLS);
+            } else {
+              update_cdf(ec_ctx->coeff_base_cdf[txsize_ctx][coeff_ctx][q_i],
+                         AVMMIN(level, 3), 4);
+            }
+          }
+        }
+      }
+      if (c == eob - 1) {
+        assert(coeff_ctx < 4);
+        assert(level > 0);
+#if CONFIG_ENTROPY_STATS
+        const int row = pos >> bwl;
+        const int col = pos - (row << bwl);
+        int limits = get_lf_limits(row, col, tx_class, plane);
+        if (plane > 0) {
+          if (limits) {
+            ++td->counts->coeff_base_lf_eob_multi_uv
+                  [cdf_idx][coeff_ctx][AVMMIN(level, LF_BASE_SYMBOLS - 1) - 1];
+          } else {
+            ++td->counts->coeff_base_eob_multi_uv[cdf_idx][coeff_ctx]
+                                                 [AVMMIN(level, 3) - 1];
+          }
+        } else {
+          if (limits) {
+            ++td->counts
+                  ->coeff_base_lf_eob_multi[cdf_idx][txsize_ctx][coeff_ctx]
+                                           [AVMMIN(level, LF_BASE_SYMBOLS - 1) -
+                                            1];
+          } else {
+            ++td->counts->coeff_base_eob_multi[cdf_idx][txsize_ctx][coeff_ctx]
+                                              [AVMMIN(level, 3) - 1];
+          }
+        }
+      } else {
+        const int row = pos >> bwl;
+        const int col = pos - (row << bwl);
+        int limits = get_lf_limits(row, col, tx_class, plane);
+        if (plane > 0) {
+          if (limits) {
+            ++td->counts->coeff_base_lf_multi_uv[cdf_idx][coeff_ctx][AVMMIN(
+                level, LF_BASE_SYMBOLS - 1)];
+          } else {
+            ++td->counts
+                  ->coeff_base_multi_uv[cdf_idx][coeff_ctx][AVMMIN(level, 3)];
+          }
+        } else {
+          if (limits) {
+            ++td->counts
+                  ->coeff_base_lf_multi[cdf_idx][txsize_ctx][coeff_ctx][q_i]
+                                       [AVMMIN(level, LF_BASE_SYMBOLS - 1)];
+          } else {
+            ++td->counts->coeff_base_multi[cdf_idx][txsize_ctx][coeff_ctx][q_i]
+                                          [AVMMIN(level, 3)];
+          }
+        }
+#endif
+      }
+      const int row = pos >> bwl;
+      const int col = pos - (row << bwl);
+      int limits = get_lf_limits(row, col, tx_class, plane);
+      if (plane > 0) {
+        if (!limits) {
+          if (level > NUM_BASE_LEVELS) {
+            const int base_range = level - 1 - NUM_BASE_LEVELS;
+            const int br_ctx = get_br_ctx_chroma(levels, pos, bwl, tx_class);
+            for (int idx = 0; idx < COEFF_BASE_RANGE; idx += BR_CDF_SIZE - 1) {
+              const int k = AVMMIN(base_range - idx, BR_CDF_SIZE - 1);
+              if (allow_update_cdf) {
+                update_cdf(ec_ctx->coeff_br_uv_cdf[br_ctx], k, BR_CDF_SIZE);
+              }
+              for (int lps = 0; lps < BR_CDF_SIZE - 1; lps++) {
+#if CONFIG_ENTROPY_STATS
+                ++td->counts->coeff_lps[AVMMIN(txsize_ctx, TX_32X32)][lps]
+                                       [br_ctx][lps == k];
+#endif  // CONFIG_ENTROPY_STATS
+                if (lps == k) break;
+              }
+#if CONFIG_ENTROPY_STATS
+              ++td->counts->coeff_lps_multi_uv[cdf_idx][br_ctx][k];
+#endif
+              if (k < BR_CDF_SIZE - 1) break;
+            }
+          }
+        }
+      } else {
+        if (limits) {
+          if (level > LF_NUM_BASE_LEVELS) {
+            const int base_range = level - 1 - LF_NUM_BASE_LEVELS;
+            const int br_ctx = get_br_lf_ctx(levels, pos, bwl, tx_class);
+            for (int idx = 0; idx < COEFF_BASE_RANGE; idx += BR_CDF_SIZE - 1) {
+              const int k = AVMMIN(base_range - idx, BR_CDF_SIZE - 1);
+              if (allow_update_cdf) {
+                update_cdf(ec_ctx->coeff_br_lf_cdf[br_ctx], k, BR_CDF_SIZE);
+              }
+              for (int lps = 0; lps < BR_CDF_SIZE - 1; lps++) {
+#if CONFIG_ENTROPY_STATS
+                ++td->counts->coeff_lps_lf[lps][br_ctx][lps == k];
+#endif  // CONFIG_ENTROPY_STATS
+                if (lps == k) break;
+              }
+#if CONFIG_ENTROPY_STATS
+              ++td->counts->coeff_lps_lf_multi[cdf_idx][br_ctx][k];
+#endif
+              if (k < BR_CDF_SIZE - 1) break;
+            }
+          }
+        } else {
+          if (level > NUM_BASE_LEVELS) {
+            const int base_range = level - 1 - NUM_BASE_LEVELS;
+            const int br_ctx = get_br_ctx(levels, pos, bwl, tx_class);
+            for (int idx = 0; idx < COEFF_BASE_RANGE; idx += BR_CDF_SIZE - 1) {
+              const int k = AVMMIN(base_range - idx, BR_CDF_SIZE - 1);
+              if (allow_update_cdf) {
+                update_cdf(ec_ctx->coeff_br_cdf[br_ctx], k, BR_CDF_SIZE);
+              }
+              for (int lps = 0; lps < BR_CDF_SIZE - 1; lps++) {
+#if CONFIG_ENTROPY_STATS
+                ++td->counts->coeff_lps[AVMMIN(txsize_ctx, TX_32X32)][lps]
+                                       [br_ctx][lps == k];
+#endif  // CONFIG_ENTROPY_STATS
+                if (lps == k) break;
+              }
+#if CONFIG_ENTROPY_STATS
+              ++td->counts->coeff_lps_multi[cdf_idx][br_ctx][k];
+#endif
+              if (k < BR_CDF_SIZE - 1) break;
+            }
+          }
+        }
+      }
+      state = tcq_next_state(state, level);
+    }
+
+    bool is_hidden = false;
+    int num_nz = 0;
+    for (int c = eob - 1; c > 0; --c) {
+      const int pos = scan[c];
+      num_nz += !!qcoeff[pos];
+    }
+    is_hidden = enable_parity_hiding && num_nz >= PHTHRESH;
+    if (is_hidden) {
+      if (allow_update_cdf) {
+        const int level = abs(qcoeff[scan[0]]);
+        update_coeff_ctx_hiden(tx_class, scan, bwl, levels, level,
+                               ec_ctx->coeff_base_ph_cdf
+#if CONFIG_ENTROPY_STATS
+                               ,
+                               td, cdf_idx
+#endif  // CONFIG_ENTROPY_STATS
+        );
+      }
+    } else {
+      int c = 0;
+      const int pos = scan[c];
+      const int coeff_ctx = coeff_contexts[pos];
+      const tran_low_t v = qcoeff[pos];
+      const tran_low_t level = abs(v);
+
+      if (allow_update_cdf) {
+        if (c == eob - 1) {
+          assert(coeff_ctx < 4);
+          const int row = pos >> bwl;
+          const int col = pos - (row << bwl);
+          int limits = get_lf_limits(row, col, tx_class, plane);
+          if (plane > 0) {
+            if (limits) {
+              update_cdf(ec_ctx->coeff_base_lf_eob_uv_cdf[coeff_ctx],
+                         AVMMIN(level, LF_BASE_SYMBOLS - 1) - 1,
+                         LF_BASE_SYMBOLS - 1);
+            } else {
+              update_cdf(ec_ctx->coeff_base_eob_uv_cdf[coeff_ctx],
+                         AVMMIN(level, 3) - 1, 3);
+            }
+          } else {
+            if (limits) {
+              update_cdf(ec_ctx->coeff_base_lf_eob_cdf[txsize_ctx][coeff_ctx],
+                         AVMMIN(level, LF_BASE_SYMBOLS - 1) - 1,
+                         LF_BASE_SYMBOLS - 1);
+            } else {
+              update_cdf(ec_ctx->coeff_base_eob_cdf[txsize_ctx][coeff_ctx],
+                         AVMMIN(level, 3) - 1, 3);
+            }
+          }
+        } else {
+          const int row = pos >> bwl;
+          const int col = pos - (row << bwl);
+          int limits = get_lf_limits(row, col, tx_class, plane);
+          int q_i = tcq_quant(state);
+          if (plane > 0) {
+            if (limits) {
+              update_cdf(ec_ctx->coeff_base_lf_uv_cdf[coeff_ctx],
+                         AVMMIN(level, LF_BASE_SYMBOLS - 1), LF_BASE_SYMBOLS);
+            } else {
+              update_cdf(ec_ctx->coeff_base_uv_cdf[coeff_ctx], AVMMIN(level, 3),
+                         4);
+            }
+          } else {
+            if (limits) {
+              update_cdf(ec_ctx->coeff_base_lf_cdf[txsize_ctx][coeff_ctx][q_i],
+                         AVMMIN(level, LF_BASE_SYMBOLS - 1), LF_BASE_SYMBOLS);
+            } else {
+              update_cdf(ec_ctx->coeff_base_cdf[txsize_ctx][coeff_ctx][q_i],
+                         AVMMIN(level, 3), 4);
+            }
+          }
+        }
+      }
+      if (c == eob - 1) {
+        assert(coeff_ctx < 4);
+#if CONFIG_ENTROPY_STATS
+        const int row = pos >> bwl;
+        const int col = pos - (row << bwl);
+        int limits = get_lf_limits(row, col, tx_class, plane);
+        if (plane > 0) {
+          if (limits) {
+            ++td->counts->coeff_base_lf_eob_multi_uv
+                  [cdf_idx][coeff_ctx][AVMMIN(level, LF_BASE_SYMBOLS - 1) - 1];
+          } else {
+            ++td->counts->coeff_base_eob_multi_uv[cdf_idx][coeff_ctx]
+                                                 [AVMMIN(level, 3) - 1];
+          }
+        } else {
+          if (limits) {
+            ++td->counts
+                  ->coeff_base_lf_eob_multi[cdf_idx][txsize_ctx][coeff_ctx]
+                                           [AVMMIN(level, LF_BASE_SYMBOLS - 1) -
+                                            1];
+          } else {
+            ++td->counts->coeff_base_eob_multi[cdf_idx][txsize_ctx][coeff_ctx]
+                                              [AVMMIN(level, 3) - 1];
+          }
+        }
+      } else {
+        const int row = pos >> bwl;
+        const int col = pos - (row << bwl);
+        int limits = get_lf_limits(row, col, tx_class, plane);
+        int q_i = tcq_quant(state);
+        if (plane > 0) {
+          if (limits) {
+            ++td->counts->coeff_base_lf_multi_uv[cdf_idx][coeff_ctx][AVMMIN(
+                level, LF_BASE_SYMBOLS - 1)];
+          } else {
+            ++td->counts
+                  ->coeff_base_multi_uv[cdf_idx][coeff_ctx][AVMMIN(level, 3)];
+          }
+        } else {
+          if (limits) {
+            ++td->counts
+                  ->coeff_base_lf_multi[cdf_idx][txsize_ctx][coeff_ctx][q_i]
+                                       [AVMMIN(level, LF_BASE_SYMBOLS - 1)];
+          } else {
+            ++td->counts->coeff_base_multi[cdf_idx][txsize_ctx][coeff_ctx][q_i]
+                                          [AVMMIN(level, 3)];
+          }
+        }
+#endif
+      }
+      const int row = pos >> bwl;
+      const int col = pos - (row << bwl);
+      int limits = get_lf_limits(row, col, tx_class, plane);
+      if (plane > 0) {
+        if (!limits) {
+          if (level > NUM_BASE_LEVELS) {
+            const int base_range = level - 1 - NUM_BASE_LEVELS;
+            const int br_ctx = get_br_ctx_chroma(levels, pos, bwl, tx_class);
+            for (int idx = 0; idx < COEFF_BASE_RANGE; idx += BR_CDF_SIZE - 1) {
+              const int k = AVMMIN(base_range - idx, BR_CDF_SIZE - 1);
+              if (allow_update_cdf) {
+                update_cdf(ec_ctx->coeff_br_uv_cdf[br_ctx], k, BR_CDF_SIZE);
+              }
+              for (int lps = 0; lps < BR_CDF_SIZE - 1; lps++) {
+#if CONFIG_ENTROPY_STATS
+                ++td->counts->coeff_lps[AVMMIN(txsize_ctx, TX_32X32)][lps]
+                                       [br_ctx][lps == k];
+#endif  // CONFIG_ENTROPY_STATS
+                if (lps == k) break;
+              }
+#if CONFIG_ENTROPY_STATS
+              ++td->counts->coeff_lps_multi_uv[cdf_idx][br_ctx][k];
+#endif
+              if (k < BR_CDF_SIZE - 1) break;
+            }
+          }
+        }
+      } else {
+        if (limits) {
+          if (level > LF_NUM_BASE_LEVELS) {
+            const int base_range = level - 1 - LF_NUM_BASE_LEVELS;
+            const int br_ctx = get_br_lf_ctx(levels, pos, bwl, tx_class);
+            for (int idx = 0; idx < COEFF_BASE_RANGE; idx += BR_CDF_SIZE - 1) {
+              const int k = AVMMIN(base_range - idx, BR_CDF_SIZE - 1);
+              if (allow_update_cdf) {
+                update_cdf(ec_ctx->coeff_br_lf_cdf[br_ctx], k, BR_CDF_SIZE);
+              }
+              for (int lps = 0; lps < BR_CDF_SIZE - 1; lps++) {
+#if CONFIG_ENTROPY_STATS
+                ++td->counts->coeff_lps_lf[lps][br_ctx][lps == k];
+#endif  // CONFIG_ENTROPY_STATS
+                if (lps == k) break;
+              }
+#if CONFIG_ENTROPY_STATS
+              ++td->counts->coeff_lps_lf_multi[cdf_idx][br_ctx][k];
+#endif
+              if (k < BR_CDF_SIZE - 1) break;
+            }
+          }
+        } else {
+          if (level > NUM_BASE_LEVELS) {
+            const int base_range = level - 1 - NUM_BASE_LEVELS;
+            const int br_ctx = get_br_ctx(levels, pos, bwl, tx_class);
+            for (int idx = 0; idx < COEFF_BASE_RANGE; idx += BR_CDF_SIZE - 1) {
+              const int k = AVMMIN(base_range - idx, BR_CDF_SIZE - 1);
+              if (allow_update_cdf) {
+                update_cdf(ec_ctx->coeff_br_cdf[br_ctx], k, BR_CDF_SIZE);
+              }
+              for (int lps = 0; lps < BR_CDF_SIZE - 1; lps++) {
+#if CONFIG_ENTROPY_STATS
+                ++td->counts->coeff_lps[AVMMIN(txsize_ctx, TX_32X32)][lps]
+                                       [br_ctx][lps == k];
+#endif  // CONFIG_ENTROPY_STATS
+                if (lps == k) break;
+              }
+#if CONFIG_ENTROPY_STATS
+              ++td->counts->coeff_lps_multi[cdf_idx][br_ctx][k];
+#endif
+              if (k < BR_CDF_SIZE - 1) break;
+            }
+          }
+        }
+      }
+    }
+    for (int c = 0; c < eob; ++c) {
+      const tran_low_t v = tcoeff[scan[c]];
+      const tran_low_t level = abs(v);
+      const int dc_sign = (v < 0) ? 1 : 0;
+      if (level) {
+        const int pos = scan[c];
+        const int row = pos >> bwl;
+        const int col = pos - (row << bwl);
+        const bool dc_2dtx = (c == 0);
+        const bool dc_hor = (col == 0) && tx_class == TX_CLASS_HORIZ;
+        const bool dc_ver = (row == 0) && tx_class == TX_CLASS_VERT;
+        if (dc_2dtx || dc_hor || dc_ver) {
+          const int dc_sign_ctx = dc_2dtx ? txb_ctx.dc_sign_ctx : 0;
+#if CONFIG_ENTROPY_STATS
+          if (allow_update_cdf) {
+            const int dc_ph_group = is_hidden ? 1 : 0;
+            if (plane != AVM_PLANE_V) {
+              ++td->counts->dc_sign[cdf_idx][plane_type][dc_ph_group]
+                                   [dc_sign_ctx][dc_sign];
+            }
+          }
+#endif  // CONFIG_ENTROPY_STATS
+          if (allow_update_cdf) {
+            if (plane != AVM_PLANE_V) {
+              const int dc_ph_group = is_hidden ? 1 : 0;
+              update_cdf(
+                  ec_ctx->dc_sign_cdf[plane_type][dc_ph_group][dc_sign_ctx],
+                  dc_sign, 2);
+            }
+          }
+          if (dc_2dtx) entropy_ctx[block] |= dc_sign_ctx << DC_SIGN_CTX_SHIFT;
+        }
+      }
+    }
+  //} else {
+    //tcoeff = qcoeff;
+  //}
+  const uint8_t cul_level =
+      av2_get_txb_entropy_context(tcoeff, scan_order, eob);
+  av2_set_entropy_contexts(xd, pd, plane, plane_bsize, tx_size, cul_level,
+                           blk_col, blk_row);
+}
+
 //// Update context for each intra txfm block. We put Luma plane handling
 //// separately because the txfm block derivation is different from Chroma plane.
 //void av2_update_intra_mb_txb_context(const AV2_COMP *cpi, ThreadData *td,

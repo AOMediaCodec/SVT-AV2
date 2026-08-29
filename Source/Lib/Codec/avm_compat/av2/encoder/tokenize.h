@@ -303,13 +303,13 @@ struct FRAME_COUNTS;
 //   DRY_RUN_COSTCOEFFS,
 // } UENUM1BYTE(RUN_TYPE);
 //
-// struct tokenize_b_args {
-//   const struct AV2_COMP *cpi;
-//   struct ThreadData *td;
-//   int this_rate;
-//   uint8_t allow_update_cdf;
-//   RUN_TYPE dry_run;
-// };
+struct tokenize_b_args {
+   const struct AV2Common *cm;//const struct AV2_COMP *cpi;
+   struct macroblock *x;//struct ThreadData *td;
+   //int this_rate;
+   uint8_t allow_update_cdf;
+   //RUN_TYPE dry_run;
+};
 //
 // // Note in all the tokenize functions rate if non NULL is incremented
 // // with the coefficient token cost only if dry_run = DRY_RUN_COSTCOEFS,
@@ -326,12 +326,12 @@ void av2_tokenize_color_map(const MACROBLOCK *const x, int plane,
                             TokenExtra **t, BLOCK_SIZE bsize, TX_SIZE tx_size,
                             COLOR_MAP_TYPE type, int allow_update_cdf,
                             struct FRAME_COUNTS *counts);
-//
-// static INLINE int av2_get_tx_eob(const struct segmentation *seg, int segment_id,
-//                                  TX_SIZE tx_size) {
-//   const int eob_max = av2_get_max_eob(tx_size);
-//   return segfeature_active(seg, segment_id, SEG_LVL_SKIP) ? 0 : eob_max;
-// }
+
+static INLINE int av2_get_tx_eob(const struct segmentation *seg, int segment_id,
+                                 TX_SIZE tx_size) {
+  const int eob_max = av2_get_max_eob(tx_size);
+  return segfeature_active(seg, segment_id, SEG_LVL_SKIP) ? 0 : eob_max;
+}
 //
 // // Token buffer is only used for palette tokens.
 // static INLINE unsigned int get_token_alloc(int mb_rows, int mb_cols,
