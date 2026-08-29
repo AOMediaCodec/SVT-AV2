@@ -61,6 +61,15 @@ void               av2_set_y_mode_and_delta_angle(const int mode_idx, MB_MODE_IN
 int                get_uv_mode_idx_from_intra_list(const uint8_t* uv_intra_mode_list, UV_PREDICTION_MODE uv_mode);
 MV_REFERENCE_FRAME svt2_get_ref_frame_type(uint8_t list, uint8_t ref_idx);
 
+// From rdopt.c
+static INLINE int is_compound_mode_disallowed(PREDICTION_MODE mode, int ref_frame0, int ref_frame1) {
+    if (ref_frame0 == ref_frame1 && (mode == NEW_NEARMV || mode == NEW_NEARMV_OPTFLOW)) {
+        return 1;
+    }
+
+    return 0;
+}
+
 int get_drl_refmv_count(int max_drl_bits, const MACROBLOCK* const x, const MV_REFERENCE_FRAME* ref_frame,
                         PREDICTION_MODE mode, int ref_idx, int has_second_drl, int use_amvd, int skip_mode) {
     //MB_MODE_INFO_EXT *const mbmi_ext = x->mbmi_ext;
@@ -840,8 +849,12 @@ static void av2_inject_near_candidates(PictureControlSet* pcs, ModeDecisionConte
             const uint8_t max_drl_index1 = (uint8_t)get_drl_refmv_count(
                 ctx->pcs->ppcs->av2_cm->features.max_drl_bits, x, rf, NEAR_NEARMV, 1, 1, 0, 0);
 
+            // For same-ref compound (rf[0] == rf[1]), the second drl idx must be greater than the first
+            // for NEAR_NEARMV blocks. See write_drl_idx()
+            const bool is_same_ref_compound = (rf[0] == rf[1]);
             for (uint8_t drli0 = 0; drli0 < max_drl_index0; drli0++) {
-                for (uint8_t drli1 = 0; drli1 < max_drl_index1; drli1++) {
+                const uint8_t drli1_start = is_same_ref_compound ? (uint8_t)(drli0 + 1) : 0;
+                for (uint8_t drli1 = drli1_start; drli1 < max_drl_index1; drli1++) {
                     int_mv nearmv0 = xd->ref_mv_stack[rf[0]][drli0].this_mv;
                     int_mv nearmv1 = xd->ref_mv_stack[rf[1]][drli1].this_mv;
 
@@ -1007,7 +1020,7 @@ static void av2_inject_new_near_candidates(PictureControlSet* pcs, ModeDecisionC
         }
 
         //NEW_NEARMV
-        {
+        if (!is_compound_mode_disallowed(NEW_NEARMV, rf[0], rf[1])) {
             const uint8_t max_drl_index = (uint8_t)get_drl_refmv_count(
                 ctx->pcs->ppcs->av2_cm->features.max_drl_bits, x, rf, NEW_NEARMV, 0, 0, 0, 0);
 
@@ -1064,6 +1077,7 @@ static void av2_inject_new_near_candidates(PictureControlSet* pcs, ModeDecisionC
             }
         }
 
+        // NEAR_NEWMV
         {
             uint8_t max_drl_index = (uint8_t)get_drl_refmv_count(
                 ctx->pcs->ppcs->av2_cm->features.max_drl_bits, x, rf, NEAR_NEWMV, 0, 1, 0, 0);
@@ -1563,6 +1577,11 @@ static void av2_inject_jmvd_candidates(PictureControlSet* pcs, ModeDecisionConte
             continue;
         }
 
+        // jmvd not valid when each ref is the same
+        if (rf[0] == rf[1]) {
+            continue;
+        }
+
         const uint8_t list_idx_0 = rf[0] / 4;
         const uint8_t ref_idx_0  = rf[0] % 4;
         const uint8_t list_idx_1 = rf[1] / 4;
@@ -1818,6 +1837,9 @@ static void av2_inject_amvd_candidates(PictureControlSet* pcs, ModeDecisionConte
                 for (uint8_t new_ref_idx = 0; new_ref_idx < 2; new_ref_idx++) {
                     const int             near_ref_idx = 1 - new_ref_idx;
                     const PREDICTION_MODE mode         = new_ref_idx ? NEAR_NEWMV : NEW_NEARMV;
+                    if (is_compound_mode_disallowed(mode, rf[0], rf[1])) {
+                        continue;
+                    }
                     if (!svt_aom_is_me_data_present(ctx->me_cand_offset,
                                                     me_results,
                                                     new_ref_idx ? list_idx_0 : list_idx_1,
