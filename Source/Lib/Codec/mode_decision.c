@@ -948,7 +948,8 @@ static void av2_inject_skip_mode_candidates(PictureControlSet* pcs, ModeDecision
         to_inj_mv0.y              = nearmv0.row;
         to_inj_mv1.x              = nearmv1.col;
         to_inj_mv1.y              = nearmv1.row;
-        MvReferenceFrame ref_pair = av1_ref_frame_type(ref_frames); //TODO: use av2
+        MvReferenceFrame rf[2] = { av2_ref_to_av1_ref(ref_frames[0]), av2_ref_to_av1_ref(ref_frames[1]) };
+        MvReferenceFrame ref_pair = av1_ref_frame_type(rf);
 
         if ((ctx->injected_mv_count == 0 || mv_is_already_injected(ctx, to_inj_mv0, to_inj_mv1, ref_pair) == false)) {
             ModeDecisionCandidate* cand       = &cand_array[cand_idx];
@@ -1057,7 +1058,7 @@ static void av2_inject_new_near_candidates(PictureControlSet* pcs, ModeDecisionC
 
                     uint8_t inj_mv = (ctx->injected_mv_count == 0 ||
                                       mv_is_already_injected(ctx, to_inj_mv0, to_inj_mv1, ref_pair) == false);
-                    inj_mv = inj_mv && svt_aom_is_me_data_present(ctx->me_cand_offset, me_results, 0, ref_idx_0);
+                    inj_mv = inj_mv && svt_aom_is_me_data_present(ctx->me_cand_offset, me_results, list_idx_0, ref_idx_0);
                     if (inj_mv) {
                         ModeDecisionCandidate* cand       = &cand_array[cand_idx];
                         cand->block_mi.mode               = SV1_NEW_NEARMV;
