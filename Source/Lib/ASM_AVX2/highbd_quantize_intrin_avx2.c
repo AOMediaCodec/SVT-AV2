@@ -509,11 +509,11 @@ static INLINE void update_qp_fp(__m256i* qp) {
     qp[2] = _mm256_permute2x128_si256(qp[2], qp[2], 0x11);
 }
 
-void av2_highbd_quantize_fp_avx2(int use_tcq_deadzone_boost, const tran_low_t* coeff_ptr, intptr_t n_coeffs,
-                                 const int32_t* zbin_ptr, const int32_t* round_ptr, const int32_t* quant_ptr,
-                                 const int32_t* quant_shift_ptr, tran_low_t* qcoeff_ptr, tran_low_t* dqcoeff_ptr,
-                                 const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan,
-                                 const int16_t* iscan, int16_t log_scale) {
+void av2_highbd_quantize_fp_avx2(const tran_low_t* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
+                                 const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr,
+                                 tran_low_t* qcoeff_ptr, tran_low_t* dqcoeff_ptr, const int32_t* dequant_ptr,
+                                 uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan, int16_t log_scale,
+                                 int use_tcq_deadzone_boost) {
     (void)scan;
     (void)zbin_ptr;
     (void)quant_shift_ptr;

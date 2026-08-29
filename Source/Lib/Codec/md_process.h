@@ -121,30 +121,14 @@ typedef struct InterIntraCompCtrls {
 
 typedef struct TxtControls {
     uint8_t enabled;
-    // Per unit distortion TH; if best TX distortion is below the TH, skip remaining TX types (0
-    // OFF, higher = more aggressive)
-    uint32_t early_exit_dist_th;
-    // If best TX number of coeffs is less than the TH, skip remaining TX types (0 OFF, higher =
-    // more aggressive)
-    uint32_t early_exit_coeff_th;
-    // If dev. of satd of current tx_type to best is greater than TH, exit early from testing
-    // current tx_type. 0: off; larger value is safer
-    uint16_t satd_early_exit_th_intra;
-    // If dev. of satd of current tx_type to best is greater than TH, exit early from testing
-    // current tx_type. 0: off; larger value is safer
-    uint16_t satd_early_exit_th_inter;
-    // If the rate cost of using a TX type is greater than the percentage threshold of the cost of the best TX type (actual cost, not just rate cost),
-    // skip testing the TX type. txt_rate_cost_th is specified as a perentage * 10 (i.e. a value of 70 corresponds to skipping the TX type if the
-    // txt rate cost is > 7% of the best TX type cost). 0 is off.  Lower values are more aggressive.
-    uint16_t txt_rate_cost_th;
-    // Whether to perform QP-based SATD-threshold pruning
-    uint16_t satd_th_q_weight;
     // Skip remaining TX types once the block is all zero. On/off.
     bool skip_tx_search;
     // Only apply skip_tx_search when max_eob is below skip_tx_search_max_eob. On/off.
     bool eob_adapt_skip_tx_search;
     // max_eob threshold for eob_adapt_skip_tx_search; higher is more aggressive.
     int skip_tx_search_max_eob;
+    // Prune non-DCT IST/STX candidates once the primary transform is predicted eob == 0. On/off.
+    bool prune_ist_stx_zero_eob;
 } TxtControls;
 
 typedef struct Bipred3x3Controls {
@@ -277,6 +261,11 @@ typedef struct RdoqCtrls {
     uint8_t eob_th;
     uint8_t eob_fast_th;
 } RdoqCtrls;
+
+typedef struct TcqCtrls {
+    uint8_t enabled;
+    int     dead_zoning_q_th;
+} TcqCtrls;
 
 typedef struct NicScalingCtrls {
     // Scaling numerator for post-stage 0 NICS: <x>/16
@@ -834,6 +823,7 @@ typedef struct ModeDecisionContext {
     TxtControls            txt_ctrls;
     PartitionCtrls         part_ctrls;
     RdoqCtrls              rdoq_ctrls;
+    TcqCtrls               tcq_ctrls;
     uint8_t                sb_size;
 
     // Data to store eob/bob/txb_ctx for avm encode paths. avm uses block offsets, rather than txb_itr to index the fields.

@@ -262,8 +262,8 @@ static void cfl_uv_txfm_rd(ModeDecisionContext* ctx, AV2_COMMON* cm, BLOCK_SIZE 
     MACROBLOCK* const x  = ctx->av2x;
     int64_t           du = 0, dv = 0;
     int               ru = 0, rv = 0;
-    av2_txfm_rd_in_plane(cm, x, AVM_PLANE_U, uv_bsize, INT64_MAX, 0, 0, &du, &ru);
-    av2_txfm_rd_in_plane(cm, x, AVM_PLANE_V, uv_bsize, INT64_MAX, 0, 0, &dv, &rv);
+    av2_txfm_rd_in_plane(ctx, cm, x, AVM_PLANE_U, uv_bsize, INT64_MAX, 0, 0, &du, &ru);
+    av2_txfm_rd_in_plane(ctx, cm, x, AVM_PLANE_V, uv_bsize, INT64_MAX, 0, 0, &dv, &rv);
     *out_dist = (uint64_t)(du + dv);
     *out_rate = ru + rv;
 }
@@ -293,7 +293,7 @@ static void cfl_predict_and_txfm_rd(ModeDecisionContext* ctx, AV2_COMMON* cm, BL
     }
     int64_t txfm_dist = 0;
     int     txfm_rate = 0;
-    av2_txfm_rd_in_plane(cm, x, cfl_plane + 1, uv_bsize, INT64_MAX, 0, 0, &txfm_dist, &txfm_rate);
+    av2_txfm_rd_in_plane(ctx, cm, x, cfl_plane + 1, uv_bsize, INT64_MAX, 0, 0, &txfm_dist, &txfm_rate);
     *out_dist = (uint64_t)txfm_dist;
     *out_rate = txfm_rate;
 }
@@ -833,19 +833,18 @@ static void av2_encode_intra_planes(PictureControlSet* pcs, ModeDecisionContext*
                              ctx->blk_geom->bheight_uv);
 #endif
     // Code luma first: CFL predicts chroma from the *reconstructed* luma.
-    av2_encode_intra_block_plane(pcs->ppcs->av2_cm,
+    av2_encode_intra_block_plane(ctx,
+                                 pcs->ppcs->av2_cm,
                                  x,
                                  bsize,
                                  start_plane,
                                  OUTPUT_ENABLED,
 #if USE_AV2_RDOQ
-                                 FULL_TRELLIS_OPT, // plane 0 branch of the per-plane trellis choice
+                                 FULL_TRELLIS_OPT // plane 0 branch of the per-plane trellis choice
 #else
-                                 NO_TRELLIS_OPT,
+                                 NO_TRELLIS_OPT
 #endif
-                                 ctx->txt_ctrls.skip_tx_search,
-                                 ctx->txt_ctrls.eob_adapt_skip_tx_search,
-                                 ctx->txt_ctrls.skip_tx_search_max_eob);
+    );
 
     ctx->chroma_complexity = COMPONENT_LUMA;
     ctx->cfl_complexity    = COMPONENT_LUMA;
@@ -886,19 +885,18 @@ static void av2_encode_intra_planes(PictureControlSet* pcs, ModeDecisionContext*
         }
 #endif
         av2_encode_intra_block_plane(
+            ctx,
             pcs->ppcs->av2_cm,
             x,
             bsize,
             plane,
             OUTPUT_ENABLED,
 #if USE_AV2_RDOQ
-            (plane == 0 || pcs->ppcs->av2_cm->seq_params.enable_cctx) ? FULL_TRELLIS_OPT : NO_TRELLIS_OPT,
+            (plane == 0 || pcs->ppcs->av2_cm->seq_params.enable_cctx) ? FULL_TRELLIS_OPT : NO_TRELLIS_OPT
 #else
-            NO_TRELLIS_OPT,
+            NO_TRELLIS_OPT
 #endif
-            ctx->txt_ctrls.skip_tx_search,
-            ctx->txt_ctrls.eob_adapt_skip_tx_search,
-            ctx->txt_ctrls.skip_tx_search_max_eob);
+        );
     }
 
 #if 0
@@ -1010,15 +1008,7 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
         memset(&ctx->avm_bob, 0, sizeof(ctx->avm_bob));
         memset(&ctx->avm_txb_ctx, 0, sizeof(ctx->avm_txb_ctx));
         if (is_inter) {
-            av2_encode_sb(pcs->ppcs->av2_cm,
-                          x,
-                          mbmi->sb_type[xd->tree_type == CHROMA_PART],
-                          OUTPUT_ENABLED,
-                          0,
-                          3,
-                          ctx->txt_ctrls.skip_tx_search,
-                          ctx->txt_ctrls.eob_adapt_skip_tx_search,
-                          ctx->txt_ctrls.skip_tx_search_max_eob);
+            av2_encode_sb(ctx, pcs->ppcs->av2_cm, x, mbmi->sb_type[xd->tree_type == CHROMA_PART], OUTPUT_ENABLED, 0, 3);
         } else {
             av2_encode_intra_planes(pcs, ctx, cand_bf, input_pic, loc);
         }

@@ -61,6 +61,7 @@ extern "C" {
 struct AV2Common;
 struct CommonQuantParams;
 struct macroblockd;
+struct ModeDecisionContext;
 
 // Trellis codec quant modes, only 8-state scheme is supported
 enum {
@@ -75,13 +76,9 @@ static INLINE bool tcq_quant(const int state) {
     return state & 2;
 }
 
-// Determine whether to run tcq or regular quant in a block
-static INLINE bool tcq_enable(int enable_tcq, int lossless, int plane, TX_CLASS tx_class) {
-    int dq_en = (!lossless && enable_tcq != 0);
-    dq_en &= plane == 0;
-    dq_en &= tx_class == TX_CLASS_2D;
-    return dq_en;
-}
+// Determine whether to run tcq or regular quant in a block. md_ctx may be NULL
+// (e.g. at bitstream-write time) to skip the MD-level enable check.
+bool tcq_enable(const struct ModeDecisionContext* md_ctx, int enable_tcq, int lossless, int plane, TX_CLASS tx_class);
 
 // Find parity of absLevel. Used to find the next state in trellis coded quant
 int tcq_parity(int absLevel);

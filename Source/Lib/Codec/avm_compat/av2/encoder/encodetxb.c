@@ -911,7 +911,7 @@ void av2_write_coeffs_txb(const AV2_COMMON* const cm, MACROBLOCK* const x, avm_w
         xd, plane_type, blk_row, blk_col, tx_size, is_reduced_tx_set_used(cm, plane_type));
 
     const TX_CLASS tx_class = tx_type_to_class[get_primary_tx_type(tx_type)];
-    const int      tcq_mode = tcq_enable(cm->features.tcq_mode, xd->lossless[xd->mi[0]->segment_id], plane, tx_class);
+    const int      tcq_mode = tcq_enable(NULL, cm->features.tcq_mode, xd->lossless[xd->mi[0]->segment_id], plane, tx_class);
 
     // write sec_tx_type here
     // Only y plane's sec_tx_type is transmitted
