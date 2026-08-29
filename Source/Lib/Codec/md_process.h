@@ -702,9 +702,9 @@ typedef struct ModeDecisionContext {
     uint64_t         best_uv_cost[UV_PAETH_PRED + 1];
 
     // Track all MVs that are prepared for candidates prior to MDS0. Used to avoid MV duplication.
-    Mv** injected_mvs;
+    int_mv** injected_mvs;
     // Track the reference types for each MV
-    MvReferenceFrame* injected_ref_types;
+    MV_REFERENCE_FRAME* injected_ref_types;
     uint16_t          injected_mv_count;
     uint32_t          me_block_offset;
     uint32_t          me_cand_offset;
