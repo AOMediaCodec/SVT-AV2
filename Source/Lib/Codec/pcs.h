@@ -348,6 +348,7 @@ typedef struct PictureControlSet {
     uint8_t md_pme_level;
     uint8_t mds0_level;
     uint8_t rdoq_level;
+    uint8_t tcq_level;
     uint8_t rate_est_level;
     uint8_t intra_level;
     uint8_t dist_based_ang_intra_level;

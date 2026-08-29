@@ -35,12 +35,12 @@ void av2_quantize_skip(intptr_t n_coeffs, tran_low_t* qcoeff_ptr, tran_low_t* dq
     *eob_ptr = 0;
 }
 
-static void highbd_quantize_fp_helper_c(const int use_tcq_deadzone_boost, const tran_low_t* coeff_ptr, intptr_t count,
-                                        const int32_t* zbin_ptr, const int32_t* round_ptr, const int32_t* quant_ptr,
+static void highbd_quantize_fp_helper_c(const tran_low_t* coeff_ptr, intptr_t count, const int32_t* zbin_ptr,
+                                        const int32_t* round_ptr, const int32_t* quant_ptr,
                                         const int32_t* quant_shift_ptr, tran_low_t* qcoeff_ptr, tran_low_t* dqcoeff_ptr,
                                         const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan,
                                         const int16_t* iscan, const qm_val_t* qm_ptr, const qm_val_t* iqm_ptr,
-                                        int log_scale) {
+                                        int log_scale, const int use_tcq_deadzone_boost) {
     int       i;
     int       eob   = -1;
     const int shift = 16 - log_scale + QUANT_FP_BITS;
@@ -127,14 +127,13 @@ static void highbd_quantize_fp_helper_c(const int use_tcq_deadzone_boost, const 
     *eob_ptr = eob + 1;
 }
 
-void av2_highbd_quantize_fp_facade(const int use_tcq_deadzone_boost, const tran_low_t* coeff_ptr, intptr_t n_coeffs,
-                                   const MACROBLOCK_PLANE* p, tran_low_t* qcoeff_ptr, tran_low_t* dqcoeff_ptr,
-                                   uint16_t* eob_ptr, const SCAN_ORDER* sc, const QUANT_PARAM* qparam) {
+void av2_highbd_quantize_fp_facade(const tran_low_t* coeff_ptr, intptr_t n_coeffs, const MACROBLOCK_PLANE* p,
+                                   tran_low_t* qcoeff_ptr, tran_low_t* dqcoeff_ptr, uint16_t* eob_ptr,
+                                   const SCAN_ORDER* sc, const QUANT_PARAM* qparam, const int use_tcq_deadzone_boost) {
     const qm_val_t* qm_ptr  = qparam->qmatrix;
     const qm_val_t* iqm_ptr = qparam->iqmatrix;
     if (qm_ptr != NULL && iqm_ptr != NULL) {
-        highbd_quantize_fp_helper_c(use_tcq_deadzone_boost,
-                                    coeff_ptr,
+        highbd_quantize_fp_helper_c(coeff_ptr,
                                     n_coeffs,
                                     p->zbin_QTX,
                                     p->round_fp_QTX,
@@ -148,10 +147,10 @@ void av2_highbd_quantize_fp_facade(const int use_tcq_deadzone_boost, const tran_
                                     sc->iscan,
                                     qm_ptr,
                                     iqm_ptr,
-                                    qparam->log_scale);
+                                    qparam->log_scale,
+                                    use_tcq_deadzone_boost);
     } else {
-        av2_highbd_quantize_fp(use_tcq_deadzone_boost,
-                               coeff_ptr,
+        av2_highbd_quantize_fp(coeff_ptr,
                                n_coeffs,
                                p->zbin_QTX,
                                p->round_fp_QTX,
@@ -163,13 +162,14 @@ void av2_highbd_quantize_fp_facade(const int use_tcq_deadzone_boost, const tran_
                                eob_ptr,
                                sc->scan,
                                sc->iscan,
-                               qparam->log_scale);
+                               qparam->log_scale,
+                               use_tcq_deadzone_boost);
     }
 }
 
-void av2_highbd_quantize_b_facade(const int use_tcq_deadzone_boost, const tran_low_t* coeff_ptr, intptr_t n_coeffs,
-                                  const MACROBLOCK_PLANE* p, tran_low_t* qcoeff_ptr, tran_low_t* dqcoeff_ptr,
-                                  uint16_t* eob_ptr, const SCAN_ORDER* sc, const QUANT_PARAM* qparam) {
+void av2_highbd_quantize_b_facade(const tran_low_t* coeff_ptr, intptr_t n_coeffs, const MACROBLOCK_PLANE* p,
+                                  tran_low_t* qcoeff_ptr, tran_low_t* dqcoeff_ptr, uint16_t* eob_ptr,
+                                  const SCAN_ORDER* sc, const QUANT_PARAM* qparam, const int use_tcq_deadzone_boost) {
     (void)use_tcq_deadzone_boost;
     const qm_val_t* qm_ptr  = qparam->qmatrix;
     const qm_val_t* iqm_ptr = qparam->iqmatrix;
@@ -310,9 +310,9 @@ static INLINE void highbd_quantize_dc(const tran_low_t* coeff_ptr, int n_coeffs,
     *eob_ptr = eob + 1;
 }
 
-void av2_highbd_quantize_dc_facade(const int use_tcq_deadzone_boost, const tran_low_t* coeff_ptr, intptr_t n_coeffs,
-                                   const MACROBLOCK_PLANE* p, tran_low_t* qcoeff_ptr, tran_low_t* dqcoeff_ptr,
-                                   uint16_t* eob_ptr, const SCAN_ORDER* sc, const QUANT_PARAM* qparam) {
+void av2_highbd_quantize_dc_facade(const tran_low_t* coeff_ptr, intptr_t n_coeffs, const MACROBLOCK_PLANE* p,
+                                   tran_low_t* qcoeff_ptr, tran_low_t* dqcoeff_ptr, uint16_t* eob_ptr,
+                                   const SCAN_ORDER* sc, const QUANT_PARAM* qparam, const int use_tcq_deadzone_boost) {
     // obsolete skip_block
     const int       skip_block = 0;
     const qm_val_t* qm_ptr     = qparam->qmatrix;
@@ -334,13 +334,12 @@ void av2_highbd_quantize_dc_facade(const int use_tcq_deadzone_boost, const tran_
                        qparam->log_scale);
 }
 
-void av2_highbd_quantize_fp_c(int use_tcq_deadzone_boost, const tran_low_t* coeff_ptr, intptr_t count,
-                              const int32_t* zbin_ptr, const int32_t* round_ptr, const int32_t* quant_ptr,
-                              const int32_t* quant_shift_ptr, tran_low_t* qcoeff_ptr, tran_low_t* dqcoeff_ptr,
-                              const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan,
-                              int16_t log_scale) {
-    highbd_quantize_fp_helper_c(use_tcq_deadzone_boost,
-                                coeff_ptr,
+void av2_highbd_quantize_fp_c(const tran_low_t* coeff_ptr, intptr_t count, const int32_t* zbin_ptr,
+                              const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr,
+                              tran_low_t* qcoeff_ptr, tran_low_t* dqcoeff_ptr, const int32_t* dequant_ptr,
+                              uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan, int16_t log_scale,
+                              int use_tcq_deadzone_boost) {
+    highbd_quantize_fp_helper_c(coeff_ptr,
                                 count,
                                 zbin_ptr,
                                 round_ptr,
@@ -354,7 +353,8 @@ void av2_highbd_quantize_fp_c(int use_tcq_deadzone_boost, const tran_low_t* coef
                                 iscan,
                                 NULL,
                                 NULL,
-                                log_scale);
+                                log_scale,
+                                use_tcq_deadzone_boost);
 }
 
 static void invert_quant(int32_t* quant, int32_t* shift, int d) {

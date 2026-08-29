@@ -855,13 +855,12 @@ const QuantizeParam kQParamArrayAvx2[] = {
                static_cast<TxSize>(SV1_TX_64X64), TYPE_FP, SVT_EIGHT_BIT)};
 
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
-// av2_highbd_quantize_fp_{c,sse4_1,avx2} take a leading use_tcq_deadzone_boost
+// av2_highbd_quantize_fp_{c,sse4_1,avx2} take a trailing use_tcq_deadzone_boost
 // param that the other QuantizeHbdFunc implementations don't; adapt them to
 // the common signature with the boost disabled, matching this test's original
 // (pre-boost) intent of checking SIMD vs. C equivalence.
 static void av2_highbd_quantize_fp_c_test(QUAN_PARAM_LIST, QUAN_HBD_PARAM) {
-    av2_highbd_quantize_fp_c(0,
-                             coeff_ptr,
+    av2_highbd_quantize_fp_c(coeff_ptr,
                              n_coeffs,
                              zbin_ptr,
                              round_ptr,
@@ -873,12 +872,12 @@ static void av2_highbd_quantize_fp_c_test(QUAN_PARAM_LIST, QUAN_HBD_PARAM) {
                              eob_ptr,
                              scan,
                              iscan,
-                             log_scale);
+                             log_scale,
+                             0);
 }
 static void av2_highbd_quantize_fp_sse4_1_test(QUAN_PARAM_LIST,
                                                QUAN_HBD_PARAM) {
-    av2_highbd_quantize_fp_sse4_1(0,
-                                  coeff_ptr,
+    av2_highbd_quantize_fp_sse4_1(coeff_ptr,
                                   n_coeffs,
                                   zbin_ptr,
                                   round_ptr,
@@ -890,11 +889,11 @@ static void av2_highbd_quantize_fp_sse4_1_test(QUAN_PARAM_LIST,
                                   eob_ptr,
                                   scan,
                                   iscan,
-                                  log_scale);
+                                  log_scale,
+                                  0);
 }
 static void av2_highbd_quantize_fp_avx2_test(QUAN_PARAM_LIST, QUAN_HBD_PARAM) {
-    av2_highbd_quantize_fp_avx2(0,
-                                coeff_ptr,
+    av2_highbd_quantize_fp_avx2(coeff_ptr,
                                 n_coeffs,
                                 zbin_ptr,
                                 round_ptr,
@@ -906,7 +905,8 @@ static void av2_highbd_quantize_fp_avx2_test(QUAN_PARAM_LIST, QUAN_HBD_PARAM) {
                                 eob_ptr,
                                 scan,
                                 iscan,
-                                log_scale);
+                                log_scale,
+                                0);
 }
 
 const QuantizeHbdParam kQHbdParamArraySse41[] = {
