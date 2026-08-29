@@ -1776,7 +1776,11 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
 
                             if (pcs->cdf_ctrl.update_coef) {
                                 svt_av2_fill_coeff_costs(&ed_ctx->md_ctx->rate_est_table->coeff_costs,
+#if CDF_COEF_COST_PER_SB
                                                          &pcs->ec_ctx_array[sb_index],
+#else
+                                                         &pcs->md_frame_context,
+#endif
                                                          av2_num_planes(ppcs->av2_cm));
                             }
                             ed_ctx->md_ctx->md_rate_est_ctx = ed_ctx->md_ctx->rate_est_table;
