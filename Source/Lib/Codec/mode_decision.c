@@ -775,7 +775,7 @@ static void av2_inject_near_candidates(PictureControlSet* pcs, ModeDecisionConte
     MACROBLOCK* const  x   = ctx->av2x;
     MACROBLOCKD* const xd  = &x->e_mbd;
 
-    //all of ref pairs: (1)single-ref List0  (2)single-ref List1  (3)compound Bi-Dir List0-List1  (4)compound Uni-Dir List0-List0  (5)compound Uni-Dir List1-List1
+    // Loop over all ref frames (single ref and bipred)
     for (int ref_it = 0; ref_it < ctx->av2_tot_ref_frame_types; ref_it++) {
         const MV_REFERENCE_FRAME ref_frame_type = ctx->av2_ref_frame_type_arr[ref_it];
         MV_REFERENCE_FRAME       rf[2];
@@ -785,8 +785,7 @@ static void av2_inject_near_candidates(PictureControlSet* pcs, ModeDecisionConte
         if (rf[1] == NONE_FRAME) {
             uint8_t list_idx = rf[0] / 4;
             uint8_t ref_idx  = rf[0] % 4;
-            // Always consider the 2 closet ref frames (i.e. ref_idx=0) @ MVP cand generation
-            if (!svt_aom_is_valid_unipred_ref(ctx, MIN(TOT_INTER_GROUP - 1, NRST_NEAR_GROUP), list_idx, ref_idx)) {
+            if (!svt_aom_is_valid_unipred_ref(ctx, NRST_NEAR_GROUP, list_idx, ref_idx)) {
                 continue;
             }
 
@@ -828,15 +827,9 @@ static void av2_inject_near_candidates(PictureControlSet* pcs, ModeDecisionConte
             const uint8_t ref_idx_0  = rf[0] % 4;
             const uint8_t ref_idx_1  = rf[1] % 4;
 
-            //avoid non allowed ref combinations
-            if ((list_idx_0 == 0 && ref_idx_0 > 2) || (list_idx_0 == 1 && list_idx_1 == 1)) {
-                continue;
-            }
-
             ctx->cmp_store.pred0_cnt = 0;
             ctx->cmp_store.pred1_cnt = 0;
 
-            // Always consider the 2 closet ref frames (i.e. ref_idx=0) @ MVP cand generation
             if (!is_valid_bipred_ref(ctx, NRST_NEAR_GROUP, list_idx_0, ref_idx_0, list_idx_1, ref_idx_1)) {
                 continue;
             }
@@ -1008,13 +1001,8 @@ static void av2_inject_new_near_candidates(PictureControlSet* pcs, ModeDecisionC
         const uint8_t list_idx_1 = rf[1] / 4;
         const uint8_t ref_idx_0  = rf[0] % 4;
         const uint8_t ref_idx_1  = rf[1] % 4;
-        if (!svt_aom_is_valid_unipred_ref(ctx, MIN(TOT_INTER_GROUP - 1, NRST_NEW_NEAR_GROUP), list_idx_0, ref_idx_0) ||
-            !svt_aom_is_valid_unipred_ref(ctx, MIN(TOT_INTER_GROUP - 1, NRST_NEW_NEAR_GROUP), list_idx_1, ref_idx_1)) {
-            continue;
-        }
-
-        //avoid non allowed ref combinations
-        if ((list_idx_0 == 0 && ref_idx_0 > 2) || (list_idx_0 == 1 && list_idx_1 == 1)) {
+        if (!svt_aom_is_valid_unipred_ref(ctx, NRST_NEW_NEAR_GROUP, list_idx_0, ref_idx_0) ||
+            !svt_aom_is_valid_unipred_ref(ctx, NRST_NEW_NEAR_GROUP, list_idx_1, ref_idx_1)) {
             continue;
         }
 
@@ -1369,7 +1357,7 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
             if (!svt_aom_is_me_data_present(ctx->me_cand_offset, me_results, list_idx, ref_idx)) {
                 continue;
             }
-            if (!svt_aom_is_valid_unipred_ref(ctx, MIN(TOT_INTER_GROUP - 1, PA_ME_GROUP), list_idx, ref_idx)) {
+            if (!svt_aom_is_valid_unipred_ref(ctx, PA_ME_GROUP, list_idx, ref_idx)) {
                 continue;
             }
 
@@ -1423,15 +1411,10 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
                 !svt_aom_is_me_data_present(ctx->me_cand_offset, me_results, list_idx_1, ref_idx_1)) {
                 continue;
             }
-            if (pcs->scs->mrp_ctrls.only_l_bwd && (ref_idx_0 > 0 || ref_idx_1 > 0)) {
+            if (pcs->scs->mrp_ctrls.only_l_bwd && (rf[0] > 1 || rf[1] > 1)) {
                 continue;
             }
             if (!is_valid_bipred_ref(ctx, PA_ME_GROUP, list_idx_0, ref_idx_0, list_idx_1, ref_idx_1)) {
-                continue;
-            }
-
-            //avoid non allowed ref combinations
-            if ((list_idx_0 == 0 && ref_idx_0 > 2) || (list_idx_0 == 1 && list_idx_1 == 1)) {
                 continue;
             }
 
@@ -1587,10 +1570,6 @@ static void av2_inject_jmvd_candidates(PictureControlSet* pcs, ModeDecisionConte
         if (!is_valid_bipred_ref(ctx, PA_ME_GROUP, list_idx_0, ref_idx_0, list_idx_1, ref_idx_1)) {
             continue;
         }
-        // avoid non allowed ref combinations
-        if ((list_idx_0 == 0 && ref_idx_0 > 2) || (list_idx_0 == 1 && list_idx_1 == 1)) {
-            continue;
-        }
 
         MB_MODE_INFO base_mbmi         = *mi0org;
         base_mbmi.mode                 = JOINT_NEWMV;
@@ -1738,7 +1717,7 @@ static void av2_inject_amvd_candidates(PictureControlSet* pcs, ModeDecisionConte
         if (rf[1] == NONE_FRAME) {
             const uint8_t list_idx = rf[0] / 4;
             const uint8_t ref_idx  = rf[0] % 4;
-            if (!svt_aom_is_valid_unipred_ref(ctx, MIN(TOT_INTER_GROUP - 1, PA_ME_GROUP), list_idx, ref_idx)) {
+            if (!svt_aom_is_valid_unipred_ref(ctx, PA_ME_GROUP, list_idx, ref_idx)) {
                 continue;
             }
             if (!svt_aom_is_me_data_present(ctx->me_cand_offset, me_results, list_idx, ref_idx)) {
@@ -1830,18 +1809,9 @@ static void av2_inject_amvd_candidates(PictureControlSet* pcs, ModeDecisionConte
             const uint8_t list_idx_1 = rf[1] / 4;
             const uint8_t ref_idx_1  = rf[1] % 4;
 
-            // avoid non allowed ref combinations
-            if ((list_idx_0 == 0 && ref_idx_0 > 2) || (list_idx_0 == 1 && list_idx_1 == 1)) {
-                continue;
-            }
-
             if (ctx->amvd_ctrls.inj_near_new) {
-                if (!svt_aom_is_valid_unipred_ref(
-                        ctx, MIN(TOT_INTER_GROUP - 1, NRST_NEW_NEAR_GROUP), list_idx_0, ref_idx_0)) {
-                    continue;
-                }
-                if (!svt_aom_is_valid_unipred_ref(
-                        ctx, MIN(TOT_INTER_GROUP - 1, NRST_NEW_NEAR_GROUP), list_idx_1, ref_idx_1)) {
+                if (!svt_aom_is_valid_unipred_ref(ctx, NRST_NEW_NEAR_GROUP, list_idx_0, ref_idx_0) ||
+                    !svt_aom_is_valid_unipred_ref(ctx, NRST_NEW_NEAR_GROUP, list_idx_1, ref_idx_1)) {
                     continue;
                 }
 
@@ -2091,11 +2061,6 @@ static void av2_inject_global_candidates(PictureControlSet* pcs, ModeDecisionCon
             const uint8_t list_idx_1 = rf[1] / 4;
             const uint8_t ref_idx_0  = rf[0] % 4;
             const uint8_t ref_idx_1  = rf[1] % 4;
-
-            //avoid non allowed ref combinations
-            if ((list_idx_0 == 0 && ref_idx_0 > 2) || (list_idx_0 == 1 && list_idx_1 == 1)) {
-                continue;
-            }
             if (!is_valid_bipred_ref(ctx, GLOBAL_GROUP, list_idx_0, ref_idx_0, list_idx_1, ref_idx_1)) {
                 continue;
             }
@@ -2175,8 +2140,7 @@ static void av2_inject_warp_candidates(PictureControlSet* pcs, ModeDecisionConte
         uint8_t list_idx = rf[0] / 4;
         uint8_t ref_idx  = rf[0] % 4;
         assert(list_idx == 0 || list_idx == 1);
-        // Always consider the 2 closet ref frames (i.e. ref_idx=0) @ MVP cand generation
-        if (!svt_aom_is_valid_unipred_ref(ctx, MIN(TOT_INTER_GROUP - 1, NRST_NEAR_GROUP), list_idx, ref_idx)) {
+        if (!svt_aom_is_valid_unipred_ref(ctx, WARP_GROUP, list_idx, ref_idx)) {
             continue;
         }
 
@@ -2331,7 +2295,7 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
             if (!svt_aom_is_me_data_present(ctx->me_cand_offset, me_results, list_idx, ref_idx)) {
                 continue;
             }
-            if (!svt_aom_is_valid_unipred_ref(ctx, MIN(TOT_INTER_GROUP - 1, PA_ME_GROUP), list_idx, ref_idx)) {
+            if (!svt_aom_is_valid_unipred_ref(ctx, WARP_GROUP, list_idx, ref_idx)) {
                 continue;
             }
 
@@ -2830,7 +2794,7 @@ static void av2_inject_unipred3x3_candidates(PictureControlSet* pcs, ModeDecisio
         if (!svt_aom_is_me_data_present(ctx->me_cand_offset, me_results, list_idx, ref_idx)) {
             continue;
         }
-        if (!svt_aom_is_valid_unipred_ref(ctx, MIN(TOT_INTER_GROUP - 1, UNI_3x3_GROUP), list_idx, ref_idx)) {
+        if (!svt_aom_is_valid_unipred_ref(ctx, UNI_3x3_GROUP, list_idx, ref_idx)) {
             continue;
         }
         for (int unipred_index = 0; unipred_index < BIPRED_3x3_REFINMENT_POSITIONS; ++unipred_index) {
@@ -2913,11 +2877,7 @@ static void av2_inject_bipred3x3_candidates(PictureControlSet* pcs, ModeDecision
             !svt_aom_is_me_data_present(ctx->me_cand_offset, me_results, list_idx_1, ref_idx_1)) {
             continue;
         }
-        if (pcs->scs->mrp_ctrls.only_l_bwd && (ref_idx_0 > 0 || ref_idx_1 > 0)) {
-            continue;
-        }
-        //avoid non allowed ref combinations
-        if ((list_idx_0 == 0 && ref_idx_0 > 2) || (list_idx_0 == 1 && list_idx_0 == 1)) {
+        if (pcs->scs->mrp_ctrls.only_l_bwd && (rf[0] > 1 || rf[1] > 1)) {
             continue;
         }
 
@@ -3142,11 +3102,6 @@ static void av2_inject_pme_candidates(PictureControlSet* pcs, ModeDecisionContex
             uint8_t list_idx_1 = rf[1] / 4;
             uint8_t ref_idx_0  = rf[0] % 4;
             uint8_t ref_idx_1  = rf[1] % 4;
-
-            //avoid non allowed ref combinations
-            if ((list_idx_0 == 0 && ref_idx_0 > 2) || (list_idx_0 == 1 && list_idx_1 == 1)) {
-                continue;
-            }
 
             if (ctx->valid_pme_mv[ME_REF_IDX(list_idx_0, ref_idx_0)] &&
                 ctx->valid_pme_mv[ME_REF_IDX(list_idx_1, ref_idx_1)]) {
