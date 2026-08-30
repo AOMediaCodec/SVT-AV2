@@ -33,7 +33,16 @@ void av2_build_compound_diffwtd_mask_highbd_c(uint8_t* mask, DIFFWTD_MASK_TYPE m
 void av2_build_compound_diffwtd_mask_d16_c(uint8_t* mask, DIFFWTD_MASK_TYPE mask_type, const CONV_BUF_TYPE* src0,
                                            int src0_stride, const CONV_BUF_TYPE* src1, int src1_stride, int h, int w,
                                            ConvolveParams* conv_params, int bd);
-#define av2_build_compound_diffwtd_mask_d16 av2_build_compound_diffwtd_mask_d16_c
+void av2_build_compound_diffwtd_mask_d16_sse4_1(uint8_t* mask, DIFFWTD_MASK_TYPE mask_type, const CONV_BUF_TYPE* src0,
+                                                int src0_stride, const CONV_BUF_TYPE* src1, int src1_stride, int h,
+                                                int w, ConvolveParams* conv_params, int bd);
+void av2_build_compound_diffwtd_mask_d16_avx2(uint8_t* mask, DIFFWTD_MASK_TYPE mask_type, const CONV_BUF_TYPE* src0,
+                                              int src0_stride, const CONV_BUF_TYPE* src1, int src1_stride, int h,
+                                              int w, ConvolveParams* conv_params, int bd);
+RTCD_EXTERN void (*av2_build_compound_diffwtd_mask_d16)(uint8_t* mask, DIFFWTD_MASK_TYPE mask_type,
+                                                        const CONV_BUF_TYPE* src0, int src0_stride,
+                                                        const CONV_BUF_TYPE* src1, int src1_stride, int h, int w,
+                                                        ConvolveParams* conv_params, int bd);
 
 void av2_highbd_convolve_2d_sr_c(const uint16_t* src, int src_stride, uint16_t* dst, int dst_stride, int w, int h,
                                  const InterpFilterParams* filter_params_x, const InterpFilterParams* filter_params_y,

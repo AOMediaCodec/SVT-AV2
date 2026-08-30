@@ -473,6 +473,7 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
 
 #ifdef ARCH_X86_64
     SET_SSSE3_AVX2(av2_highbd_convolve_2d_sr, av2_highbd_convolve_2d_sr_c, av2_highbd_convolve_2d_sr_ssse3, av2_highbd_convolve_2d_sr_avx2);
+    SET_SSE41_AVX2(av2_build_compound_diffwtd_mask_d16, av2_build_compound_diffwtd_mask_d16_c, av2_build_compound_diffwtd_mask_d16_sse4_1, av2_build_compound_diffwtd_mask_d16_avx2);
     SET_SSE41_AVX2(av2_highbd_dist_wtd_convolve_2d, av2_highbd_dist_wtd_convolve_2d_c, av2_highbd_dist_wtd_convolve_2d_sse4_1, av2_highbd_dist_wtd_convolve_2d_avx2);
     SET_SSE41_AVX2(av2_highbd_dist_wtd_convolve_2d_copy, av2_highbd_dist_wtd_convolve_2d_copy_c, av2_highbd_dist_wtd_convolve_2d_copy_sse4_1, av2_highbd_dist_wtd_convolve_2d_copy_avx2);
     SET_SSE41_AVX2(av2_highbd_dist_wtd_convolve_x, av2_highbd_dist_wtd_convolve_x_c, av2_highbd_dist_wtd_convolve_x_sse4_1, av2_highbd_dist_wtd_convolve_x_avx2);
@@ -1427,6 +1428,7 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_AVX2(inv_txfm, inv_txfm_c, inv_txfm_avx2);
 #elif defined ARCH_AARCH64
     SET_ONLY_C(av2_highbd_convolve_2d_sr, av2_highbd_convolve_2d_sr_c);
+    SET_ONLY_C(av2_build_compound_diffwtd_mask_d16, av2_build_compound_diffwtd_mask_d16_c);
     SET_ONLY_C(av2_highbd_dist_wtd_convolve_2d, av2_highbd_dist_wtd_convolve_2d_c);
     SET_ONLY_C(av2_highbd_dist_wtd_convolve_2d_copy, av2_highbd_dist_wtd_convolve_2d_copy_c);
     SET_ONLY_C(av2_highbd_dist_wtd_convolve_x, av2_highbd_dist_wtd_convolve_x_c);
@@ -2372,6 +2374,7 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(inv_txfm, inv_txfm_c);
 #else
     SET_ONLY_C(av2_highbd_convolve_2d_sr, av2_highbd_convolve_2d_sr_c);
+    SET_ONLY_C(av2_build_compound_diffwtd_mask_d16, av2_build_compound_diffwtd_mask_d16_c);
     SET_ONLY_C(av2_highbd_dist_wtd_convolve_2d, av2_highbd_dist_wtd_convolve_2d_c);
     SET_ONLY_C(av2_highbd_dist_wtd_convolve_2d_copy, av2_highbd_dist_wtd_convolve_2d_copy_c);
     SET_ONLY_C(av2_highbd_dist_wtd_convolve_x, av2_highbd_dist_wtd_convolve_x_c);
