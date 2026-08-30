@@ -169,6 +169,24 @@ RTCD_EXTERN void (*avm_highbd_upsampled_pred)(struct macroblockd* xd, const stru
                                               int height, int subpel_x_q3, int subpel_y_q3, const uint16_t* ref,
                                               int ref_stride, int bd, int subpel_search, int is_scaled_ref);
 
+void avm_highbd_blend_a64_d16_mask_c(uint16_t* dst, uint32_t dst_stride, const CONV_BUF_TYPE* src0,
+                                     uint32_t src0_stride, const CONV_BUF_TYPE* src1, uint32_t src1_stride,
+                                     const uint8_t* mask, uint32_t mask_stride, int w, int h, int subw, int subh,
+                                     ConvolveParams* conv_params, const int bd);
+void avm_highbd_blend_a64_d16_mask_sse4_1(uint16_t* dst, uint32_t dst_stride, const CONV_BUF_TYPE* src0,
+                                          uint32_t src0_stride, const CONV_BUF_TYPE* src1, uint32_t src1_stride,
+                                          const uint8_t* mask, uint32_t mask_stride, int w, int h, int subw, int subh,
+                                          ConvolveParams* conv_params, const int bd);
+void avm_highbd_blend_a64_d16_mask_avx2(uint16_t* dst, uint32_t dst_stride, const CONV_BUF_TYPE* src0,
+                                        uint32_t src0_stride, const CONV_BUF_TYPE* src1, uint32_t src1_stride,
+                                        const uint8_t* mask, uint32_t mask_stride, int w, int h, int subw, int subh,
+                                        ConvolveParams* conv_params, const int bd);
+RTCD_EXTERN void (*avm_highbd_blend_a64_d16_mask)(uint16_t* dst, uint32_t dst_stride, const CONV_BUF_TYPE* src0,
+                                                  uint32_t src0_stride, const CONV_BUF_TYPE* src1,
+                                                  uint32_t src1_stride, const uint8_t* mask, uint32_t mask_stride,
+                                                  int w, int h, int subw, int subh, ConvolveParams* conv_params,
+                                                  const int bd);
+
 void avm_highbd_comp_avg_upsampled_pred_c(struct macroblockd* xd, const struct AV2Common* const cm, int mi_row,
                                           int mi_col, const struct mv* const mv, uint16_t* comp_pred,
                                           const uint16_t* pred, int width, int height, int subpel_x_q3, int subpel_y_q3,
