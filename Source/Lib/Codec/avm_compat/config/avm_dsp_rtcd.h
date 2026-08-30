@@ -30,7 +30,6 @@ void avm_highbd_blend_a64_d16_mask_c(uint16_t* dst, uint32_t dst_stride, const C
                                      uint32_t src0_stride, const CONV_BUF_TYPE* src1, uint32_t src1_stride,
                                      const uint8_t* mask, uint32_t mask_stride, int w, int h, int subw, int subh,
                                      ConvolveParams* conv_params, const int bd);
-#define avm_highbd_blend_a64_d16_mask avm_highbd_blend_a64_d16_mask_c
 
 // void avm_highbd_blend_a64_mask_c(uint16_t* dst, uint32_t dst_stride, const uint16_t* src0, uint32_t src0_stride,
 //                                  const uint16_t* src1, uint32_t src1_stride, const uint8_t* mask, uint32_t mask_stride,

@@ -45,6 +45,7 @@ set(all_files
     av1_quantize_avx2.c
     av2_cwp_sse_avx2.c
     avm_av2_fwd_txfm2d_avx2.c
+    avm_blend_a64_mask_avx2.c
     avm_convolve_copy_avx2.c
     avm_encodetxb_avx2.c
     avm_highbd_ccso_avx2.c

@@ -497,6 +497,7 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_AVX2(av2_fill_tskip_feature_accumulator, av2_fill_tskip_feature_accumulator_c, av2_fill_tskip_feature_accumulator_avx2);
     SET_AVX2(av2_fill_tskip_sum_buffer, av2_fill_tskip_sum_buffer_c, av2_fill_tskip_sum_buffer_avx2);
     SET_SSE41_AVX2(svt_aom_blend_a64_mask, svt_aom_blend_a64_mask_c, svt_aom_blend_a64_mask_sse4_1, svt_aom_blend_a64_mask_avx2);
+    SET_SSE41_AVX2(avm_highbd_blend_a64_d16_mask, avm_highbd_blend_a64_d16_mask_c, avm_highbd_blend_a64_d16_mask_sse4_1, avm_highbd_blend_a64_d16_mask_avx2);
     SET_SSE41_AVX2(svt_aom_lowbd_blend_a64_d16_mask, svt_aom_lowbd_blend_a64_d16_mask_c, svt_aom_lowbd_blend_a64_d16_mask_sse4_1, svt_aom_lowbd_blend_a64_d16_mask_avx2);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
     SET_SSE41(svt_aom_highbd_blend_a64_mask, svt_aom_highbd_blend_a64_mask_c, svt_aom_highbd_blend_a64_mask_8bit_sse4_1);
@@ -1437,6 +1438,7 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(avm_highbd_convolve_copy, avm_highbd_convolve_copy_c);
     SET_ONLY_C(avm_highbd_upsampled_pred, avm_highbd_upsampled_pred_c);
     SET_ONLY_C(avm_highbd_comp_avg_upsampled_pred, avm_highbd_comp_avg_upsampled_pred_c);
+    SET_ONLY_C(avm_highbd_blend_a64_d16_mask, avm_highbd_blend_a64_d16_mask_c);
     SET_ONLY_C(av2_interp_cubic_rate_dist, av2_interp_cubic_rate_dist_c);
     SET_ONLY_C(calc_wienerns_ds_luma_420, calc_wienerns_ds_luma_420_c);
     SET_ONLY_C(av2_convolve_symmetric_highbd, av2_convolve_symmetric_highbd_c);
@@ -2381,6 +2383,7 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(avm_highbd_convolve_copy, avm_highbd_convolve_copy_c);
     SET_ONLY_C(avm_highbd_upsampled_pred, avm_highbd_upsampled_pred_c);
     SET_ONLY_C(avm_highbd_comp_avg_upsampled_pred, avm_highbd_comp_avg_upsampled_pred_c);
+    SET_ONLY_C(avm_highbd_blend_a64_d16_mask, avm_highbd_blend_a64_d16_mask_c);
     SET_ONLY_C(av2_interp_cubic_rate_dist, av2_interp_cubic_rate_dist_c);
     SET_ONLY_C(calc_wienerns_ds_luma_420, calc_wienerns_ds_luma_420_c);
     SET_ONLY_C(av2_convolve_symmetric_highbd, av2_convolve_symmetric_highbd_c);

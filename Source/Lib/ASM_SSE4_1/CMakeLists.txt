@@ -34,6 +34,7 @@ set(all_files
     av1_quantize_sse4_1.c
     av1_txfm_sse4.h
     av1_txfm1d_sse4.h
+    avm_blend_a64_mask_sse4.c
     avm_encodetxb_sse4_1.c
     avm_highbd_convolve_2d_sse4_1.c
     avm_highbd_fwd_txfm_sse4_1.c
