@@ -1605,8 +1605,7 @@ static void prehme_b64(PictureParentControlSet* pcs, uint32_t org_x, uint32_t or
 
 // Set the HME L0 search area.  Perform scaling based on list index and ref index.
 // HME L0 search area should be the same for each search region
-static void get_hme_l0_search_area(MeContext* me_ctx, int ref, uint16_t dist, int16_t* sa_width,
-                                   int16_t* sa_height) {
+static void get_hme_l0_search_area(MeContext* me_ctx, int ref, uint16_t dist, int16_t* sa_width, int16_t* sa_height) {
     // Reduce HME search area for higher ref indices
     if (me_ctx->me_sr_adjustment_ctrls.enable_me_sr_adjustment &&
         me_ctx->me_sr_adjustment_ctrls.distance_based_hme_resizing) {

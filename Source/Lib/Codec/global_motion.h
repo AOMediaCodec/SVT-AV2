@@ -54,9 +54,9 @@ int64_t svt_av2_refine_integerized_param(GmControls* gm_ctrls, WarpedMotionParam
                                          int64_t best_frame_error, uint32_t pic_sad, int params_cost);
 
 void gm_compute_correspondence(PictureParentControlSet* pcs, uint8_t* frm_buffer, int frm_width, int frm_height,
-                               int frm_stride, int* frm_corners, int num_frm_corners, uint8_t* ref, int ref_stride,
-                               Correspondence* correspondences, int* num_correspondences, uint8_t list_idx,
-                               uint8_t ref_idx);
+                               int frm_stride, int* frm_corners, int num_frm_corners, uint8_t* ref_pic,
+                               int ref_pic_stride, Correspondence* correspondences, int* num_correspondences,
+                               MV_REFERENCE_FRAME ref_idx);
 /*
   Computes "num_motions" candidate global motion parameters between two frames.
   The array "params_by_motion" should be length 6 * "num_motions". The ordering

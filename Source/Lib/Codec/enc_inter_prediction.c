@@ -127,6 +127,7 @@ void svt_aom_ibc_get_recon_ref16(PictureControlSet* pcs, ModeDecisionContext* ct
 
 // Convert from AV1 list_idx/ref_idx style to AV2 style ref
 // TODO: Replace AV1 ref types with AV2 types and remove this conversion
+#define MAX_REF_IDX 4
 #define AV1_TO_AV2_REF_IDX(list_idx, ref_idx) ((list_idx) * MAX_REF_IDX + (ref_idx))
 
 PictureBufferDesc* svt_aom_get_ref_pic_buffer(PictureControlSet* pcs, MvReferenceFrame rf) {

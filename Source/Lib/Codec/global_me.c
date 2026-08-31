@@ -35,7 +35,7 @@ static void compute_global_motion(PictureParentControlSet* pcs, int* frm_corners
                                   PictureBufferDesc* ref_pic, //ref frame for refinement
                                   uint8_t            sf, //downsacle factor between det and refinement
                                   uint8_t chess_refn, WarpedMotionParams* best_wm, MvSubpelPrecision precision,
-                                  uint8_t list_idx, uint8_t ref_idx);
+                                  MV_REFERENCE_FRAME ref);
 
 static int svt_aom_gm_get_params_cost(const WarpedMotionParams* gm, const WarpedMotionParams* ref_gm,
                                       MvSubpelPrecision precision) {
@@ -171,8 +171,7 @@ void svt_aom_gm_pre_processor(PictureParentControlSet* pcs, PictureParentControl
             pcs->gm_ctrls.chess_rfn,
             &wm_tmp,
             pcs->av2_cm->features.fr_mv_precision,
-            0, //list_idx/ref_idx used for generating correspondences when correspondence_method is MV-based. That is incompatable with pp, so just send 0; it won't be used
-            0);
+            0); // ref_idx is used for generating correspondences when correspondence_method is MV-based. That is incompatable with pp, so just send 0; it won't be used
 
         if (wm_tmp.wmtype != IDENTITY) {
             pcs->gm_pp_detected = true;
@@ -229,107 +228,101 @@ void svt_aom_global_motion_estimation(PictureParentControlSet* pcs, PictureBuffe
             global_motion_estimation_level = 0;
         }
     }
-    if (global_motion_estimation_level) {
-        PictureBufferDesc* input_detection;
+
+    // Exit GM early based on above speed features
+    if (!global_motion_estimation_level) {
+        return;
+    }
+
+    PictureBufferDesc* input_detection;
+    if (pcs->gm_downsample_level == GM_DOWN16) {
+        input_detection = sixteenth_picture_ptr;
+    } else if (pcs->gm_downsample_level == GM_DOWN) {
+        input_detection = quarter_picture_ptr;
+    } else {
+        input_detection = input_pic;
+    }
+
+    int frm_corners[2 * MAX_CORNERS];
+    int num_frm_corners = 0;
+    // If generating the correspondences from corners, search for the current frame's corners outside the loop over all ref pics
+    if (pcs->gm_ctrls.correspondence_method == CORNERS) {
+        num_frm_corners = svt_av2_fast_corner_detect(input_detection->y_buffer,
+                                                     input_detection->width,
+                                                     input_detection->height,
+                                                     input_detection->y_stride,
+                                                     frm_corners,
+                                                     MAX_CORNERS);
+    }
+
+    int max_ref_to_search = pcs->av2_cm->ref_frames_info.num_total_refs;
+    if (global_motion_estimation_level == 1) {
+        max_ref_to_search = MIN(max_ref_to_search, 2);
+    } else if (global_motion_estimation_level == 2) {
+        max_ref_to_search = MIN(max_ref_to_search, 4);
+    }
+    for (int ref = 0; ref < max_ref_to_search; ref++) {
+        if (ref > 1 && pcs->gm_ctrls.identity_exit) {
+            if (gm_params[0].wmtype == IDENTITY && gm_params[1].wmtype == IDENTITY) {
+                break;
+            }
+        }
+
+        if (pcs->temporal_layer_index > 0 && pcs->gm_ctrls.best_ref_only && ref > 1) {
+            break;
+        }
+
+        PaReferenceObject* ref_object = (PaReferenceObject*)pcs->ref_pa_pic_ptr_array[ref]->object_ptr;
+
+        uint8_t            detect_refine_scale_factor;
+        PictureBufferDesc *ref_detection, *ref_refinement;
+        uint8_t            chess_refn;
+        PictureBufferDesc* ref_picture_ptr       = ref_object->input_padded_pic;
+        PictureBufferDesc* quarter_ref_pic_ptr   = ref_object->quarter_downsampled_picture_ptr;
+        PictureBufferDesc* sixteenth_ref_pic_ptr = ref_object->sixteenth_downsampled_picture_ptr;
+
+        PictureBufferDesc* input_refinement;
+
         if (pcs->gm_downsample_level == GM_DOWN16) {
             input_detection = sixteenth_picture_ptr;
+            ref_detection   = sixteenth_ref_pic_ptr;
+
+            input_refinement = sixteenth_picture_ptr;
+            ref_refinement   = sixteenth_ref_pic_ptr;
+
+            detect_refine_scale_factor = 1;
+            chess_refn                 = 0;
         } else if (pcs->gm_downsample_level == GM_DOWN) {
             input_detection = quarter_picture_ptr;
+            ref_detection   = quarter_ref_pic_ptr;
+
+            input_refinement = quarter_picture_ptr;
+            ref_refinement   = quarter_ref_pic_ptr;
+
+            detect_refine_scale_factor = 1;
+            chess_refn                 = GM_ADAPT_1 ? pcs->gm_ctrls.chess_rfn : 0;
         } else {
             input_detection = input_pic;
+            ref_detection   = ref_picture_ptr;
+
+            input_refinement = input_pic;
+            ref_refinement   = ref_picture_ptr;
+
+            detect_refine_scale_factor = 1;
+            chess_refn                 = pcs->gm_ctrls.chess_rfn;
         }
-
-        int frm_corners[2 * MAX_CORNERS];
-        int num_frm_corners = 0;
-        // If generating the correspondences from corners, search for the current frame's corners outside the loop over all ref pics
-        if (pcs->gm_ctrls.correspondence_method == CORNERS) {
-            num_frm_corners = svt_av2_fast_corner_detect(input_detection->y_buffer,
-                                                         input_detection->width,
-                                                         input_detection->height,
-                                                         input_detection->y_stride,
-                                                         frm_corners,
-                                                         MAX_CORNERS);
-        }
-        for (int ref = 0; ref < pcs->av2_cm->ref_frames_info.num_total_refs; ref++) {
-            uint32_t list_index    = ref / MAX_REF_IDX;
-            uint32_t ref_pic_index = ref % MAX_REF_IDX;
-
-            // After finishing list0, decide whether to skip list1 entirely (matches the original
-            // "if (list_index == 0) { ...; break; }" check that ran once, right after list0's loop).
-            if (list_index == 1 && ref_pic_index == 0 && pcs->gm_ctrls.identity_exit) {
-                if (gm_params[0].wmtype == IDENTITY) {
-                    break;
-                }
-            }
-
-            int max_ref_to_search = pcs->av2_cm->ref_frames_info.num_total_refs;
-            if (global_motion_estimation_level == 1) {
-                max_ref_to_search = MIN(max_ref_to_search, 2);
-            } else if (global_motion_estimation_level == 2) {
-                max_ref_to_search = MIN(max_ref_to_search, 4);
-            }
-
-            if ((ref >= max_ref_to_search) ||
-                (pcs->temporal_layer_index > 0 && pcs->gm_ctrls.best_ref_only && ref > 1)) {
-                continue;
-            }
-
-            // Ref Picture Loop
-            {
-                PaReferenceObject* ref_object = (PaReferenceObject*)pcs->ref_pa_pic_ptr_array[ref]->object_ptr;
-
-                uint8_t            detect_refine_scale_factor;
-                PictureBufferDesc *ref_detection, *ref_refinement;
-                uint8_t            chess_refn;
-                PictureBufferDesc* ref_picture_ptr       = ref_object->input_padded_pic;
-                PictureBufferDesc* quarter_ref_pic_ptr   = ref_object->quarter_downsampled_picture_ptr;
-                PictureBufferDesc* sixteenth_ref_pic_ptr = ref_object->sixteenth_downsampled_picture_ptr;
-
-                PictureBufferDesc* input_refinement;
-
-                if (pcs->gm_downsample_level == GM_DOWN16) {
-                    input_detection = sixteenth_picture_ptr;
-                    ref_detection   = sixteenth_ref_pic_ptr;
-
-                    input_refinement = sixteenth_picture_ptr;
-                    ref_refinement   = sixteenth_ref_pic_ptr;
-
-                    detect_refine_scale_factor = 1;
-                    chess_refn                 = 0;
-                } else if (pcs->gm_downsample_level == GM_DOWN) {
-                    input_detection = quarter_picture_ptr;
-                    ref_detection   = quarter_ref_pic_ptr;
-
-                    input_refinement = quarter_picture_ptr;
-                    ref_refinement   = quarter_ref_pic_ptr;
-
-                    detect_refine_scale_factor = 1;
-                    chess_refn                 = GM_ADAPT_1 ? pcs->gm_ctrls.chess_rfn : 0;
-                } else {
-                    input_detection = input_pic;
-                    ref_detection   = ref_picture_ptr;
-
-                    input_refinement = input_pic;
-                    ref_refinement   = ref_picture_ptr;
-
-                    detect_refine_scale_factor = 1;
-                    chess_refn                 = pcs->gm_ctrls.chess_rfn;
-                }
-                compute_global_motion(pcs,
-                                      frm_corners,
-                                      num_frm_corners,
-                                      input_detection,
-                                      ref_detection,
-                                      input_refinement,
-                                      ref_refinement,
-                                      detect_refine_scale_factor,
-                                      chess_refn,
-                                      &gm_params[ref],
-                                      pcs->av2_cm->features.fr_mv_precision,
-                                      list_index,
-                                      ref_pic_index);
-            }
-        }
+        compute_global_motion(pcs,
+                              frm_corners,
+                              num_frm_corners,
+                              input_detection,
+                              ref_detection,
+                              input_refinement,
+                              ref_refinement,
+                              detect_refine_scale_factor,
+                              chess_refn,
+                              &gm_params[ref],
+                              pcs->av2_cm->features.fr_mv_precision,
+                              ref);
     }
 
     for (int ref = 0; ref < pcs->av2_cm->ref_frames_info.num_total_refs; ref++) {
@@ -373,7 +366,7 @@ static void compute_global_motion(PictureParentControlSet* pcs, int* frm_corners
                                   PictureBufferDesc* ref_pic, //ref frame for refinement
                                   uint8_t            sf, //downsacle factor between det and refinement
                                   uint8_t chess_refn, WarpedMotionParams* best_wm, MvSubpelPrecision precision,
-                                  uint8_t list_idx, uint8_t ref_idx) {
+                                  MV_REFERENCE_FRAME ref) {
     WarpedMotionParams        global_motion = default_warp_params;
     const WarpedMotionParams* ref_params    = &default_warp_params;
     unsigned char*            frm_buffer    = input_pic->y_buffer;
@@ -411,8 +404,7 @@ static void compute_global_motion(PictureParentControlSet* pcs, int* frm_corners
                               det_ref_pic->y_stride,
                               correspondences,
                               &num_correspondences,
-                              list_idx,
-                              ref_idx);
+                              ref);
 
     MotionModel params_by_motion[RANSAC_NUM_MOTIONS];
     for (int m = 0; m < RANSAC_NUM_MOTIONS; m++) {
@@ -437,6 +429,9 @@ static void compute_global_motion(PictureParentControlSet* pcs, int* frm_corners
             }
             WarpedMotionParams tmp_wm_params;
             svt_av2_convert_model_to_params(params_by_motion[i].params, &tmp_wm_params);
+            if (tmp_wm_params.wmtype <= TRANSLATION) {
+                continue;
+            }
 
             //upscale the param before doing refinement
             svt_aom_upscale_wm_params(&tmp_wm_params, sf);
@@ -459,6 +454,11 @@ static void compute_global_motion(PictureParentControlSet* pcs, int* frm_corners
                                                                             best_warp_error,
                                                                             ref_sad_error,
                                                                             params_cost);
+                // av2_refine_integerized_param() can return a simpler model type than
+                // its input, so re-check model type here
+                if (tmp_wm_params.wmtype <= TRANSLATION) {
+                    continue;
+                }
                 if (warp_error < best_warp_error) {
                     best_warp_error = warp_error;
                     // Save the wm_params modified by
@@ -473,7 +473,7 @@ static void compute_global_motion(PictureParentControlSet* pcs, int* frm_corners
             global_motion = default_warp_params;
         }
 
-        if (global_motion.wmtype == IDENTITY) {
+        if (global_motion.wmtype <= TRANSLATION) {
             continue;
         }
 
@@ -484,7 +484,7 @@ static void compute_global_motion(PictureParentControlSet* pcs, int* frm_corners
                                               GM_ERRORADV_TR_0)) {
             global_motion = default_warp_params;
         }
-        if (global_motion.wmtype != IDENTITY) {
+        if (global_motion.wmtype > TRANSLATION) {
             break;
         }
     }
