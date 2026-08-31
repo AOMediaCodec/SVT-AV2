@@ -4140,25 +4140,25 @@ void svt_aom_set_bipred3x3_controls(ModeDecisionContext* ctx, uint8_t bipred3x3_
     case 1:
         bipred3x3_ctrls->enabled       = 1;
         bipred3x3_ctrls->search_diag   = 1;
-        bipred3x3_ctrls->use_best_list = 0;
+        bipred3x3_ctrls->use_best_ref  = 0;
         bipred3x3_ctrls->use_l0_l1_dev = (uint8_t)~0;
         break;
     case 2:
         bipred3x3_ctrls->enabled       = 1;
         bipred3x3_ctrls->search_diag   = 0;
-        bipred3x3_ctrls->use_best_list = 0;
+        bipred3x3_ctrls->use_best_ref  = 0;
         bipred3x3_ctrls->use_l0_l1_dev = (uint8_t)~0;
         break;
     case 3:
         bipred3x3_ctrls->enabled       = 1;
         bipred3x3_ctrls->search_diag   = 0;
-        bipred3x3_ctrls->use_best_list = 1;
+        bipred3x3_ctrls->use_best_ref  = 1;
         bipred3x3_ctrls->use_l0_l1_dev = (uint8_t)~0;
         break;
     case 4:
         bipred3x3_ctrls->enabled       = 1;
         bipred3x3_ctrls->search_diag   = 0;
-        bipred3x3_ctrls->use_best_list = 1;
+        bipred3x3_ctrls->use_best_ref  = 1;
         bipred3x3_ctrls->use_l0_l1_dev = 20;
         break;
     default:

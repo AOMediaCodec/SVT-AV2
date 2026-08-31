@@ -1464,7 +1464,7 @@ static void md_nsq_motion_search(PictureControlSet* pcs, ModeDecisionContext* ct
                 ((pu_search_index_map[block_index][1] >= (unsigned)blk_geom_offset.y) &&
                  (pu_search_index_map[block_index][1] < (unsigned)blk_geom_offset.y + ctx->blk_geom->bheight)) &&
                 svt_aom_is_me_data_present(
-                    block_index * pcs->ppcs->pa_me_data->max_cand, me_results, list_idx, ref_idx)) {
+                    block_index * pcs->ppcs->pa_me_data->max_cand, me_results, ME_REF_IDX(list_idx, ref_idx))) {
                 const MeCandidate* me_block_results = &me_results[block_index * pcs->ppcs->pa_me_data->max_cand];
                 mvc_x_array[mvc_count]              = (me_block_results[list_idx * 4 + ref_idx].mv.x) * 8;
                 mvc_y_array[mvc_count]              = (me_block_results[list_idx * 4 + ref_idx].mv.y) * 8;
@@ -1773,7 +1773,7 @@ static void read_refine_me_mvs(PictureControlSet* pcs, ModeDecisionContext* ctx)
             svt_aom_use_scaled_rec_refs_if_needed(pcs, input_pic, ref_obj, &ref_pic, hbd_md);
 
             // Get the ME MV
-            if (svt_aom_is_me_data_present(ctx->me_cand_offset, me_results, list, ref)) {
+            if (svt_aom_is_me_data_present(ctx->me_cand_offset, me_results, rf_av2[0])) {
                 Mv        me_mv;
                 const MeCandidate* me_block_results = &me_results[ctx->me_cand_offset];
                 const Mv           mv_cand          = me_block_results[list * 4 + ref].mv;
@@ -1963,7 +1963,7 @@ static void perform_md_reference_pruning(PictureControlSet* pcs, ModeDecisionCon
             // Evaluate the PA_ME MVs (if available)
             uint32_t           pa_me_distortion = (uint32_t)~0; //any non zero value
             const MeCandidate* me_results       = pcs->ppcs->pa_me_data->me_results[ctx->me_sb_addr];
-            if (svt_aom_is_me_data_present(ctx->me_cand_offset, me_results, list_idx, ref_idx)) {
+            if (svt_aom_is_me_data_present(ctx->me_cand_offset, me_results, rf_av2[0])) {
                 //uint32_t pa_me_distortion = ctx->post_subpel_me_mv_cost[][];
                 pa_me_distortion = ctx->fp_me_dist[ME_REF_IDX(list_idx, ref_idx)];
             }
@@ -2103,8 +2103,7 @@ static void build_single_ref_mvp_array(PictureControlSet* pcs, ModeDecisionConte
     }
 }
 
-bool svt_aom_is_valid_unipred_ref(ModeDecisionContext* ctx, uint8_t inter_cand_group, uint8_t list_idx,
-                                  uint8_t ref_idx);
+bool svt_aom_is_valid_unipred_ref(ModeDecisionContext* ctx, uint8_t inter_cand_group, int ref);
 /*
 * Performs an ME search around MVP(s)
 * For a given (block, list_idx, ref_idx), if PME search is skipped then set ME_MV=ME_MV to preserve PME candidate = (ME_MV, PME_MV)
@@ -2157,13 +2156,13 @@ static void pme_search(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
             // Use scaled references if resolution of the reference is different from that of the input
             // -------
             svt_aom_use_scaled_rec_refs_if_needed(pcs, input_pic, ref_obj, &ref_pic, hbd_md);
-            if (!svt_aom_is_valid_unipred_ref(ctx, PRED_ME_GROUP, list_idx, ref_idx)) {
+            if (!svt_aom_is_valid_unipred_ref(ctx, PRED_ME_GROUP, rf_av2[0])) {
                 continue;
             }
             // Get the ME MV
             const MeCandidate* me_results = pcs->ppcs->pa_me_data->me_results[ctx->me_sb_addr];
 
-            uint8_t me_data_present = svt_aom_is_me_data_present(ctx->me_cand_offset, me_results, list_idx, ref_idx);
+            uint8_t me_data_present = svt_aom_is_me_data_present(ctx->me_cand_offset, me_results, rf_av2[0]);
 
             if (me_data_present) {
                 // Early MVP vs. ME_MV check; do not perform PME search for blocks that have a valid ME_MV unless the ME_MV has a different direction than all MVP(s) and the ME_MV mag is higher than MV_TH (not around(0,0))
