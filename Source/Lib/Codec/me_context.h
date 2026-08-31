@@ -327,7 +327,6 @@ typedef struct PreHmeCtrls {
     uint8_t          enable;
     SearchAreaMinMax prehme_sa_cfg[SEARCH_REGION_COUNT];
     uint8_t          skip_search_line; //if 1 skips every other search region line
-    uint8_t          l1_early_exit;
 } PreHmeCtrls;
 
 typedef struct SearchResults {
@@ -399,8 +398,6 @@ typedef struct MeContext {
     Me8x8VarCtrls      me_8x8_var_ctrls;
     MvBasedSearchAdj   mv_based_sa_adj;
     // ME
-    uint8_t          best_list_idx;
-    uint8_t          best_ref_idx;
     SearchAreaMinMax me_sa;
 
     // HME

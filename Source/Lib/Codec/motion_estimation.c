@@ -405,8 +405,7 @@ void svt_ext_eight_sad_calculation_32x32_64x64_c(const uint32_t p_sad16x16[16][8
  *******************************************/
 static void open_loop_me_get_eight_search_point_results_block(
     MeContext* me_ctx, // input parameter, ME context Ptr, used to get SB Ptr
-    uint32_t   list_index, // input parameter, reference list index
-    uint32_t   ref_pic_index,
+    int        ref, // input parameter, ref pic
     int32_t    search_region_index, // input parameter, search area origin, used to
     // point to reference samples
     int32_t x_search_index, // input parameter, search region position in the
@@ -417,10 +416,9 @@ static void open_loop_me_get_eight_search_point_results_block(
     // uint32_t ref_luma_stride = ref_pic_ptr->y_stride; // NADER
     // uint8_t  *ref_ptr = ref_pic_ptr->y_buffer; // NADER
     const bool sub_sad         = (me_ctx->me_search_method == SUB_SAD_SEARCH);
-    uint32_t   ref_luma_stride = me_ctx->interpolated_full_stride[ME_REF_IDX(list_index, ref_pic_index)];
-    uint8_t*   ref_ptr         = me_ctx->integer_buffer_ptr[ME_REF_IDX(list_index, ref_pic_index)] +
-        ((ME_FILTER_TAP >> 1) * me_ctx->interpolated_full_stride[ME_REF_IDX(list_index, ref_pic_index)]) +
-        (ME_FILTER_TAP >> 1) + search_region_index;
+    uint32_t   ref_luma_stride = me_ctx->interpolated_full_stride[ref];
+    uint8_t*   ref_ptr         = me_ctx->integer_buffer_ptr[ref] +
+        ((ME_FILTER_TAP >> 1) * me_ctx->interpolated_full_stride[ref]) + (ME_FILTER_TAP >> 1) + search_region_index;
 
     uint32_t curr_mv_1 = (((uint32_t)y_search_index) << 16);
     uint16_t curr_mv_2 = ((uint16_t)x_search_index);
@@ -453,8 +451,7 @@ static void open_loop_me_get_eight_search_point_results_block(
  *******************************************/
 static void open_loop_me_get_search_point_results_block(
     MeContext* me_ctx, // input parameter, ME context Ptr, used to get SB Ptr
-    uint32_t   list_index, // input parameter, reference list index
-    uint32_t   ref_pic_index,
+    uint32_t   ref, // input parameter, flattened list/ref index (see ME_REF_IDX)
     int32_t    search_region_index, // input parameter, search area origin, used to
     // point to reference samples
     int32_t x_search_index, // input parameter, search region position in the
@@ -466,10 +463,10 @@ static void open_loop_me_get_search_point_results_block(
     uint8_t*   src_ptr = me_ctx->b64_src_ptr;
 
     // uint8_t  *ref_ptr = ref_pic_ptr->y_buffer; // NADER
-    uint8_t* ref_ptr = me_ctx->integer_buffer_ptr[ME_REF_IDX(list_index, ref_pic_index)] + (ME_FILTER_TAP >> 1) +
-        ((ME_FILTER_TAP >> 1) * me_ctx->interpolated_full_stride[ME_REF_IDX(list_index, ref_pic_index)]);
+    uint8_t* ref_ptr = me_ctx->integer_buffer_ptr[ref] + (ME_FILTER_TAP >> 1) +
+        ((ME_FILTER_TAP >> 1) * me_ctx->interpolated_full_stride[ref]);
     // uint32_t ref_luma_stride = ref_pic_ptr->y_stride; // NADER
-    uint32_t ref_luma_stride          = me_ctx->interpolated_full_stride[ME_REF_IDX(list_index, ref_pic_index)];
+    uint32_t ref_luma_stride          = me_ctx->interpolated_full_stride[ref];
     int32_t  search_position_tl_index = search_region_index;
     int32_t  search_position_index;
     int32_t  block_index;
@@ -750,9 +747,9 @@ static void open_loop_me_get_search_point_results_block(
 /*******************************************
  * open_loop_me_fullpel_search_sblock
  *******************************************/
-static void open_loop_me_fullpel_search_sblock(MeContext* me_ctx, uint32_t list_index, uint32_t ref_pic_index,
-                                               int16_t x_search_area_origin, int16_t y_search_area_origin,
-                                               uint32_t search_area_width, uint32_t search_area_height) {
+static void open_loop_me_fullpel_search_sblock(MeContext* me_ctx, int ref, int16_t x_search_area_origin,
+                                               int16_t y_search_area_origin, uint32_t search_area_width,
+                                               uint32_t search_area_height) {
     uint32_t x_search_index, y_search_index;
     uint32_t search_area_width_rest_8 = search_area_width & 7;
     uint32_t search_area_width_mult_8 = search_area_width - search_area_width_rest_8;
@@ -762,10 +759,8 @@ static void open_loop_me_fullpel_search_sblock(MeContext* me_ctx, uint32_t list_
             // this function will do:  x_search_index, +1, +2, ..., +7
             open_loop_me_get_eight_search_point_results_block(
                 me_ctx,
-                list_index,
-                ref_pic_index,
-                x_search_index +
-                    y_search_index * me_ctx->interpolated_full_stride[ME_REF_IDX(list_index, ref_pic_index)],
+                ref,
+                x_search_index + y_search_index * me_ctx->interpolated_full_stride[ref],
                 (int32_t)x_search_index + x_search_area_origin,
                 (int32_t)y_search_index + y_search_area_origin);
         }
@@ -773,10 +768,8 @@ static void open_loop_me_fullpel_search_sblock(MeContext* me_ctx, uint32_t list_
         for (x_search_index = search_area_width_mult_8; x_search_index < search_area_width; x_search_index++) {
             open_loop_me_get_search_point_results_block(
                 me_ctx,
-                list_index,
-                ref_pic_index,
-                x_search_index +
-                    y_search_index * me_ctx->interpolated_full_stride[ME_REF_IDX(list_index, ref_pic_index)],
+                ref,
+                x_search_index + y_search_index * me_ctx->interpolated_full_stride[ref],
                 (int32_t)x_search_index + x_search_area_origin,
                 (int32_t)y_search_index + y_search_area_origin);
         }
@@ -1126,13 +1119,12 @@ uint32_t check_00_center(PictureBufferDesc* ref_pic_ptr, MeContext* me_ctx, uint
 // get ME references based on level:
 // level: 0 => sixteenth, 1 => quarter, 2 => original
 
-static PictureBufferDesc* get_me_reference(PictureParentControlSet* pcs, MeContext* me_ctx, uint8_t list_index,
-                                           uint8_t ref_pic_index, uint8_t level, uint16_t* dist, uint16_t input_width,
-                                           uint16_t input_height) {
+static PictureBufferDesc* get_me_reference(PictureParentControlSet* pcs, MeContext* me_ctx, int ref, uint8_t level,
+                                           uint16_t* dist, uint16_t input_width, uint16_t input_height) {
     PictureBufferDesc* ref_pic_ptr;
-    ref_pic_ptr = level == 0 ? me_ctx->me_ds_ref_array[ME_REF_IDX(list_index, ref_pic_index)].sixteenth_picture_ptr
-        : level == 1         ? me_ctx->me_ds_ref_array[ME_REF_IDX(list_index, ref_pic_index)].quarter_picture_ptr
-                             : me_ctx->me_ds_ref_array[ME_REF_IDX(list_index, ref_pic_index)].picture_ptr;
+    ref_pic_ptr = level == 0 ? me_ctx->me_ds_ref_array[ref].sixteenth_picture_ptr
+        : level == 1         ? me_ctx->me_ds_ref_array[ref].quarter_picture_ptr
+                             : me_ctx->me_ds_ref_array[ref].picture_ptr;
 
     if ((input_width >> (2 - level)) != ref_pic_ptr->width || (input_height >> (2 - level)) != ref_pic_ptr->height) {
         SVT_WARN("picture %3llu: HME level%d resolution mismatch! input (%dx%d) != (%dx%d) pa ref. \n",
@@ -1144,8 +1136,7 @@ static PictureBufferDesc* get_me_reference(PictureParentControlSet* pcs, MeConte
                  ref_pic_ptr->height);
     }
 
-    *dist = (int16_t)ABS((int64_t)pcs->picture_number -
-                         (int64_t)me_ctx->me_ds_ref_array[ME_REF_IDX(list_index, ref_pic_index)].picture_number);
+    *dist = (int16_t)ABS((int64_t)pcs->picture_number - (int64_t)me_ctx->me_ds_ref_array[ref].picture_number);
     return ref_pic_ptr;
 }
 
@@ -1193,232 +1184,195 @@ static void integer_search_b64(PictureParentControlSet* pcs, MeContext* me_ctx, 
     int16_t  pad_height     = (int16_t)BLOCK_SIZE_64 - 1;
     int16_t  org_x          = (int16_t)b64_origin_x;
     int16_t  org_y          = (int16_t)b64_origin_y;
-    int16_t  search_area_width;
-    int16_t  search_area_height;
     int16_t  x_search_area_origin;
     int16_t  y_search_area_origin;
     int16_t  x_top_left_search_region;
     int16_t  y_top_left_search_region;
     int32_t  search_region_index;
-    uint32_t list_index;
-    uint8_t  ref_pic_index;
-    // Final ME Search Center
-    int16_t            x_search_center = 0;
-    int16_t            y_search_center = 0;
-    PictureBufferDesc* ref_pic_ptr;
 
     // Uni-Prediction motion estimation loop
-    // Flattened List/Ref Loop
-    for (int ref = 0; ref < me_ctx->num_of_ref_to_search; ++ref) {
-        list_index    = ref / MAX_REF_IDX;
-        ref_pic_index = (uint8_t)(ref % MAX_REF_IDX);
+    for (int ref = 0; ref < me_ctx->num_of_ref_to_search; ref++) {
+        uint16_t           dist        = 0;
+        PictureBufferDesc* ref_pic_ptr = get_me_reference(
+            pcs, me_ctx, ref, 2, &dist, input_ptr->width, input_ptr->height);
+        // Get hme results
+        if (me_ctx->search_results[ref].do_ref == 0) {
+            continue; //so will not get ME results for those references.
+        }
+        int16_t x_search_center    = me_ctx->search_results[ref].hme_sc_x;
+        int16_t y_search_center    = me_ctx->search_results[ref].hme_sc_y;
+        int16_t search_area_width  = me_ctx->me_sa.sa_min.width;
+        int16_t search_area_height = me_ctx->me_sa.sa_min.height;
 
-        // Ref Picture Loop
-        {
-            uint16_t dist = 0;
-            ref_pic_ptr   = get_me_reference(
-                pcs, me_ctx, list_index, ref_pic_index, 2, &dist, input_ptr->width, input_ptr->height);
-            // Get hme results
-            if (me_ctx->search_results[ME_REF_IDX(list_index, ref_pic_index)].do_ref == 0) {
-                continue; //so will not get ME results for those references.
+        // factor to slowdown the ME search region growth to MAX
+        if (me_ctx->me_type != ME_MCTF) {
+            dist = svt_aom_get_scaled_picture_distance(dist);
+        }
+        search_area_width  = MIN((search_area_width * dist), me_ctx->me_sa.sa_max.width);
+        search_area_height = MIN((search_area_height * dist), me_ctx->me_sa.sa_max.height);
+        if (me_ctx->mv_based_sa_adj.enabled && (!me_ctx->mv_based_sa_adj.nearest_ref_only || ref < 2)) {
+            if (ABS(x_search_center) > me_ctx->mv_based_sa_adj.mv_size_th) {
+                search_area_width *= me_ctx->mv_based_sa_adj.sa_multiplier;
             }
-            x_search_center    = me_ctx->search_results[ME_REF_IDX(list_index, ref_pic_index)].hme_sc_x;
-            y_search_center    = me_ctx->search_results[ME_REF_IDX(list_index, ref_pic_index)].hme_sc_y;
-            search_area_width  = me_ctx->me_sa.sa_min.width;
-            search_area_height = me_ctx->me_sa.sa_min.height;
+            if (ABS(y_search_center) > me_ctx->mv_based_sa_adj.mv_size_th) {
+                search_area_height *= me_ctx->mv_based_sa_adj.sa_multiplier;
+            }
+        }
+        if (me_ctx->sc_class_me_boost &&
+            (pcs->ahd_error == (uint32_t)~0 || // Use ahd_error only when it is derived
+             pcs->ahd_error <
+                 ((((20 * pcs->enhanced_pic->width * pcs->enhanced_pic->height) / 128)) *
+                  (uint32_t)(INPUT_SIZE_COUNT -
+                             pcs->input_resolution)))) { // Only if there are low temporal variations between frames
+            const uint64_t hme_sad = me_ctx->search_results[ref].hme_sad;
+            apply_me_sa_boost(&search_area_width, &search_area_height, hme_sad, me_ctx->sc_class_me_boost);
+        }
+        // Constrain x_ME to be a multiple of 8 (round up)
+        // Update ME search reagion size based on hme-data
+        search_area_width  = (MAX(1, (search_area_width / me_ctx->reduce_me_sr_divisor[ref])) + 7) & ~0x07;
+        search_area_height = MAX(3, (search_area_height / me_ctx->reduce_me_sr_divisor[ref]));
+        int16_t  search_area_height_before_sr_reduction = search_area_height;
+        uint64_t best_hme_sad                           = (uint64_t)~0;
+        if (me_ctx->me_early_exit_th) {
+            if (me_ctx->zz_sad[ref] < (me_ctx->me_early_exit_th / 6)) {
+                search_area_width  = 1;
+                search_area_height = 1;
+            }
+        } else {
+            uint8_t hme_is_accuarte = 1;
+            if ((x_search_center != 0 || y_search_center != 0) && (me_ctx->is_ref == true)) {
+                best_hme_sad = check_00_center(ref_pic_ptr,
+                                               me_ctx,
+                                               b64_origin_x,
+                                               b64_origin_y,
+                                               b64_width,
+                                               b64_height,
+                                               &x_search_center,
+                                               &y_search_center,
+                                               me_ctx->zz_sad[ref]);
 
-            // factor to slowdown the ME search region growth to MAX
-            if (me_ctx->me_type != ME_MCTF) {
-                dist = svt_aom_get_scaled_picture_distance(dist);
-            }
-            search_area_width  = MIN((search_area_width * dist), me_ctx->me_sa.sa_max.width);
-            search_area_height = MIN((search_area_height * dist), me_ctx->me_sa.sa_max.height);
-            if (me_ctx->mv_based_sa_adj.enabled && (!me_ctx->mv_based_sa_adj.nearest_ref_only || ref < 2)) {
-                if (ABS(x_search_center) > me_ctx->mv_based_sa_adj.mv_size_th) {
-                    search_area_width *= me_ctx->mv_based_sa_adj.sa_multiplier;
-                }
-                if (ABS(y_search_center) > me_ctx->mv_based_sa_adj.mv_size_th) {
-                    search_area_height *= me_ctx->mv_based_sa_adj.sa_multiplier;
+                if (x_search_center == 0 && y_search_center == 0) {
+                    hme_is_accuarte = 0;
                 }
             }
-            if (me_ctx->sc_class_me_boost &&
-                (pcs->ahd_error == (uint32_t)~0 || // Use ahd_error only when it is derived
-                 pcs->ahd_error <
-                     ((((20 * pcs->enhanced_pic->width * pcs->enhanced_pic->height) / 128)) *
-                      (uint32_t)(INPUT_SIZE_COUNT -
-                                 pcs->input_resolution)))) { // Only if there are low temporal variations between frames
-                const uint64_t hme_sad = me_ctx->search_results[ME_REF_IDX(list_index, ref_pic_index)].hme_sad;
-                apply_me_sa_boost(&search_area_width, &search_area_height, hme_sad, me_ctx->sc_class_me_boost);
-            }
-            // Constrain x_ME to be a multiple of 8 (round up)
-            // Update ME search reagion size based on hme-data
-            search_area_width =
-                (MAX(1, (search_area_width / me_ctx->reduce_me_sr_divisor[ME_REF_IDX(list_index, ref_pic_index)])) +
-                 7) &
-                ~0x07;
-            search_area_height = MAX(
-                3, (search_area_height / me_ctx->reduce_me_sr_divisor[ME_REF_IDX(list_index, ref_pic_index)]));
-            int16_t  search_area_height_before_sr_reduction = search_area_height;
-            uint64_t best_hme_sad                           = (uint64_t)~0;
-            if (me_ctx->me_early_exit_th) {
-                if (me_ctx->zz_sad[ME_REF_IDX(list_index, ref_pic_index)] < (me_ctx->me_early_exit_th / 6)) {
-                    search_area_width  = 1;
-                    search_area_height = 1;
+            if (me_ctx->me_sr_adjustment_ctrls.enable_me_sr_adjustment == 2) {
+                if ((hme_is_accuarte && (best_hme_sad < (24 * 24))) ||
+                    (me_ctx->is_ref && me_ctx->search_results[ref].hme_sad < (24 * 24))) {
+                    search_area_height = search_area_height / 2;
                 }
-            } else {
-                uint8_t hme_is_accuarte = 1;
-                if ((x_search_center != 0 || y_search_center != 0) && (me_ctx->is_ref == true)) {
-                    best_hme_sad = check_00_center(ref_pic_ptr,
-                                                   me_ctx,
-                                                   b64_origin_x,
-                                                   b64_origin_y,
-                                                   b64_width,
-                                                   b64_height,
-                                                   &x_search_center,
-                                                   &y_search_center,
-                                                   me_ctx->zz_sad[ME_REF_IDX(list_index, ref_pic_index)]);
-
-                    if (x_search_center == 0 && y_search_center == 0) {
-                        hme_is_accuarte = 0;
-                    }
-                }
-                if (me_ctx->me_sr_adjustment_ctrls.enable_me_sr_adjustment == 2) {
-                    if ((hme_is_accuarte && (best_hme_sad < (24 * 24))) ||
-                        (me_ctx->is_ref &&
-                         me_ctx->search_results[ME_REF_IDX(list_index, ref_pic_index)].hme_sad < (24 * 24))) {
-                        search_area_height = search_area_height / 2;
-                    }
-                    if (list_index || ref_pic_index) {
-                        if (me_ctx->p_sb_best_sad[ME_REF_IDX(0, 0)][0] < 5000) {
-                            if (search_area_height == search_area_height_before_sr_reduction) {
-                                search_area_height = search_area_height >> 1;
-                                search_area_width  = search_area_width >> 1;
-                            }
+                if (ref != 0) {
+                    if (me_ctx->p_sb_best_sad[0][0] < 5000) {
+                        if (search_area_height == search_area_height_before_sr_reduction) {
+                            search_area_height = search_area_height >> 1;
+                            search_area_width  = search_area_width >> 1;
                         }
                     }
                 }
             }
-            svt_initialize_buffer_32bits(
-                me_ctx->p_sb_best_sad[ME_REF_IDX(list_index, ref_pic_index)], 21, 1, MAX_SAD_VALUE);
-            me_ctx->p_best_sad_64x64 = &(
-                me_ctx->p_sb_best_sad[ME_REF_IDX(list_index, ref_pic_index)][ME_TIER_ZERO_PU_64x64]);
-            me_ctx->p_best_sad_32x32 = &(
-                me_ctx->p_sb_best_sad[ME_REF_IDX(list_index, ref_pic_index)][ME_TIER_ZERO_PU_32x32_0]);
-            me_ctx->p_best_sad_16x16 = &(
-                me_ctx->p_sb_best_sad[ME_REF_IDX(list_index, ref_pic_index)][ME_TIER_ZERO_PU_16x16_0]);
-            me_ctx->p_best_sad_8x8 = &(
-                me_ctx->p_sb_best_sad[ME_REF_IDX(list_index, ref_pic_index)][ME_TIER_ZERO_PU_8x8_0]);
+        }
+        svt_initialize_buffer_32bits(me_ctx->p_sb_best_sad[ref], 21, 1, MAX_SAD_VALUE);
+        me_ctx->p_best_sad_64x64 = &(me_ctx->p_sb_best_sad[ref][ME_TIER_ZERO_PU_64x64]);
+        me_ctx->p_best_sad_32x32 = &(me_ctx->p_sb_best_sad[ref][ME_TIER_ZERO_PU_32x32_0]);
+        me_ctx->p_best_sad_16x16 = &(me_ctx->p_sb_best_sad[ref][ME_TIER_ZERO_PU_16x16_0]);
+        me_ctx->p_best_sad_8x8   = &(me_ctx->p_sb_best_sad[ref][ME_TIER_ZERO_PU_8x8_0]);
 
-            me_ctx->p_best_mv64x64 = &(
-                me_ctx->p_sb_best_mv[ME_REF_IDX(list_index, ref_pic_index)][ME_TIER_ZERO_PU_64x64]);
-            me_ctx->p_best_mv32x32 = &(
-                me_ctx->p_sb_best_mv[ME_REF_IDX(list_index, ref_pic_index)][ME_TIER_ZERO_PU_32x32_0]);
-            me_ctx->p_best_mv16x16 = &(
-                me_ctx->p_sb_best_mv[ME_REF_IDX(list_index, ref_pic_index)][ME_TIER_ZERO_PU_16x16_0]);
-            me_ctx->p_best_mv8x8 = &(
-                me_ctx->p_sb_best_mv[ME_REF_IDX(list_index, ref_pic_index)][ME_TIER_ZERO_PU_8x8_0]);
+        me_ctx->p_best_mv64x64 = &(me_ctx->p_sb_best_mv[ref][ME_TIER_ZERO_PU_64x64]);
+        me_ctx->p_best_mv32x32 = &(me_ctx->p_sb_best_mv[ref][ME_TIER_ZERO_PU_32x32_0]);
+        me_ctx->p_best_mv16x16 = &(me_ctx->p_sb_best_mv[ref][ME_TIER_ZERO_PU_16x16_0]);
+        me_ctx->p_best_mv8x8   = &(me_ctx->p_sb_best_mv[ref][ME_TIER_ZERO_PU_8x8_0]);
 
-            /* If search area is large enough, check the ME 8x8 SAD variance, and if low, reduce search area
-            * (as the 64x64 MVs are likely good for all the 8x8 blocks that make it up).  If the search area
-            * is already low, the overhead of searching one additional point will be high (and fruitless, since
-            * the minimum search size that will be set by the 8x8 SAD variance algorithm is 8x3.
-            */
-            if (me_ctx->me_8x8_var_ctrls.enabled && (search_area_width * search_area_height > 24)) {
-                x_search_area_origin     = x_search_center;
-                y_search_area_origin     = y_search_center;
-                x_top_left_search_region = (int16_t)(b64_origin_x) - (ME_FILTER_TAP >> 1) + x_search_area_origin;
-                y_top_left_search_region = (int16_t)(b64_origin_y) - (ME_FILTER_TAP >> 1) + y_search_area_origin;
-                search_region_index = (x_top_left_search_region) + (y_top_left_search_region)*ref_pic_ptr->y_stride;
-                me_ctx->integer_buffer_ptr[ME_REF_IDX(list_index, ref_pic_index)] = &(
-                    ref_pic_ptr->y_buffer[search_region_index]);
-                me_ctx->interpolated_full_stride[ME_REF_IDX(list_index, ref_pic_index)] = ref_pic_ptr->y_stride;
-
-                open_loop_me_fullpel_search_sblock(
-                    me_ctx, list_index, ref_pic_index, x_search_center, y_search_center, 1, 1);
-
-                // Since only one point was searched, the 64x64 SAD will be the same as the sum of the 8x8 SADs
-                const uint32_t mean_dist_8x8     = me_ctx->p_best_sad_64x64[0] / 64;
-                uint32_t       sum_ofsq_dist_8x8 = 0;
-                for (unsigned i = 0; i < 64; i++) {
-                    const int32_t diff = ((int32_t)me_ctx->p_best_sad_8x8[i] - (int32_t)mean_dist_8x8);
-                    sum_ofsq_dist_8x8 += diff * diff;
-                }
-
-                uint32_t me_8x8_cost_var = (uint32_t)(sum_ofsq_dist_8x8 / 64);
-
-                if (me_8x8_cost_var > me_ctx->me_8x8_var_ctrls.me_sr_mult2_th) {
-                    search_area_width  = (MAX(1, search_area_width * 3 / 2) + 7) & ~0x7;
-                    search_area_height = MAX(1, search_area_height * 3 / 2);
-                }
-
-                if (me_8x8_cost_var < me_ctx->me_8x8_var_ctrls.me_sr_div4_th) {
-                    search_area_width  = (MAX(1, search_area_width >> 2) + 7) & ~0x7;
-                    search_area_height = MAX(1, search_area_height >> 2);
-                    search_area_height = MAX(3, search_area_height);
-                } else if (me_8x8_cost_var < me_ctx->me_8x8_var_ctrls.me_sr_div2_th) {
-                    search_area_width  = (MIN(search_area_width, search_area_width >> 1) + 7) & ~0x7;
-                    search_area_height = MIN(search_area_height, search_area_height >> 1);
-                    search_area_height = MAX(3, search_area_height);
-                }
-            }
-            x_search_area_origin = x_search_center - (search_area_width >> 1);
-            y_search_area_origin = y_search_center - (search_area_height >> 1);
-
-            // Correct the left edge of the Search Area if it is not on the
-            // reference Picture
-            x_search_area_origin = ((org_x + x_search_area_origin) < -pad_width) ? -pad_width - org_x
-                                                                                 : x_search_area_origin;
-            search_area_width    = ((org_x + x_search_area_origin) < -pad_width)
-                   ? search_area_width - (-pad_width - (org_x + x_search_area_origin))
-                   : search_area_width;
-            // Correct the right edge of the Search Area if its not on the
-            // reference Picture
-            x_search_area_origin = ((org_x + x_search_area_origin) > picture_width - 1)
-                ? x_search_area_origin - ((org_x + x_search_area_origin) - (picture_width - 1))
-                : x_search_area_origin;
-
-            search_area_width = ((org_x + x_search_area_origin + search_area_width) > picture_width)
-                ? MAX(1, search_area_width - ((org_x + x_search_area_origin + search_area_width) - picture_width))
-                : search_area_width;
-
-            // Constrain x_ME to be a multiple of 8 (round down as cropping
-            // already performed)
-            search_area_width = (search_area_width < 8) ? search_area_width : search_area_width & ~0x07;
-
-            // Correct the top edge of the Search Area if it is not on the
-            // reference Picture
-            y_search_area_origin = ((org_y + y_search_area_origin) < -pad_height) ? -pad_height - org_y
-                                                                                  : y_search_area_origin;
-            search_area_height   = ((org_y + y_search_area_origin) < -pad_height)
-                  ? search_area_height - (-pad_height - (org_y + y_search_area_origin))
-                  : search_area_height;
-            // Correct the bottom edge of the Search Area if its not on the
-            // reference Picture
-            y_search_area_origin = ((org_y + y_search_area_origin) > picture_height - 1)
-                ? y_search_area_origin - ((org_y + y_search_area_origin) - (picture_height - 1))
-                : y_search_area_origin;
-            search_area_height   = (org_y + y_search_area_origin + search_area_height > picture_height)
-                  ? MAX(1, search_area_height - ((org_y + y_search_area_origin + search_area_height) - picture_height))
-                  : search_area_height;
-
+        /* If search area is large enough, check the ME 8x8 SAD variance, and if low, reduce search area
+        * (as the 64x64 MVs are likely good for all the 8x8 blocks that make it up).  If the search area
+        * is already low, the overhead of searching one additional point will be high (and fruitless, since
+        * the minimum search size that will be set by the 8x8 SAD variance algorithm is 8x3.
+        */
+        if (me_ctx->me_8x8_var_ctrls.enabled && (search_area_width * search_area_height > 24)) {
+            x_search_area_origin     = x_search_center;
+            y_search_area_origin     = y_search_center;
             x_top_left_search_region = (int16_t)(b64_origin_x) - (ME_FILTER_TAP >> 1) + x_search_area_origin;
             y_top_left_search_region = (int16_t)(b64_origin_y) - (ME_FILTER_TAP >> 1) + y_search_area_origin;
             search_region_index      = (x_top_left_search_region) + (y_top_left_search_region)*ref_pic_ptr->y_stride;
-            me_ctx->integer_buffer_ptr[ME_REF_IDX(list_index, ref_pic_index)] = &(
-                ref_pic_ptr->y_buffer[search_region_index]);
-            me_ctx->interpolated_full_stride[ME_REF_IDX(list_index, ref_pic_index)] = ref_pic_ptr->y_stride;
+            me_ctx->integer_buffer_ptr[ref]       = &(ref_pic_ptr->y_buffer[search_region_index]);
+            me_ctx->interpolated_full_stride[ref] = ref_pic_ptr->y_stride;
 
-            // Move to the top left of the search region
-            x_top_left_search_region = (int16_t)(b64_origin_x) + x_search_area_origin;
-            y_top_left_search_region = (int16_t)(b64_origin_y) + y_search_area_origin;
-            open_loop_me_fullpel_search_sblock(me_ctx,
-                                               list_index,
-                                               ref_pic_index,
-                                               x_search_area_origin,
-                                               y_search_area_origin,
-                                               search_area_width,
-                                               search_area_height);
+            open_loop_me_fullpel_search_sblock(me_ctx, ref, x_search_center, y_search_center, 1, 1);
+
+            // Since only one point was searched, the 64x64 SAD will be the same as the sum of the 8x8 SADs
+            const uint32_t mean_dist_8x8     = me_ctx->p_best_sad_64x64[0] / 64;
+            uint32_t       sum_ofsq_dist_8x8 = 0;
+            for (unsigned i = 0; i < 64; i++) {
+                const int32_t diff = ((int32_t)me_ctx->p_best_sad_8x8[i] - (int32_t)mean_dist_8x8);
+                sum_ofsq_dist_8x8 += diff * diff;
+            }
+
+            uint32_t me_8x8_cost_var = (uint32_t)(sum_ofsq_dist_8x8 / 64);
+
+            if (me_8x8_cost_var > me_ctx->me_8x8_var_ctrls.me_sr_mult2_th) {
+                search_area_width  = (MAX(1, search_area_width * 3 / 2) + 7) & ~0x7;
+                search_area_height = MAX(1, search_area_height * 3 / 2);
+            }
+
+            if (me_8x8_cost_var < me_ctx->me_8x8_var_ctrls.me_sr_div4_th) {
+                search_area_width  = (MAX(1, search_area_width >> 2) + 7) & ~0x7;
+                search_area_height = MAX(1, search_area_height >> 2);
+                search_area_height = MAX(3, search_area_height);
+            } else if (me_8x8_cost_var < me_ctx->me_8x8_var_ctrls.me_sr_div2_th) {
+                search_area_width  = (MIN(search_area_width, search_area_width >> 1) + 7) & ~0x7;
+                search_area_height = MIN(search_area_height, search_area_height >> 1);
+                search_area_height = MAX(3, search_area_height);
+            }
         }
+        x_search_area_origin = x_search_center - (search_area_width >> 1);
+        y_search_area_origin = y_search_center - (search_area_height >> 1);
+
+        // Correct the left edge of the Search Area if it is not on the
+        // reference Picture
+        x_search_area_origin = ((org_x + x_search_area_origin) < -pad_width) ? -pad_width - org_x
+                                                                             : x_search_area_origin;
+        search_area_width    = ((org_x + x_search_area_origin) < -pad_width)
+            ? search_area_width - (-pad_width - (org_x + x_search_area_origin))
+            : search_area_width;
+        // Correct the right edge of the Search Area if its not on the
+        // reference Picture
+        x_search_area_origin = ((org_x + x_search_area_origin) > picture_width - 1)
+            ? x_search_area_origin - ((org_x + x_search_area_origin) - (picture_width - 1))
+            : x_search_area_origin;
+
+        search_area_width = ((org_x + x_search_area_origin + search_area_width) > picture_width)
+            ? MAX(1, search_area_width - ((org_x + x_search_area_origin + search_area_width) - picture_width))
+            : search_area_width;
+
+        // Constrain x_ME to be a multiple of 8 (round down as cropping
+        // already performed)
+        search_area_width = (search_area_width < 8) ? search_area_width : search_area_width & ~0x07;
+
+        // Correct the top edge of the Search Area if it is not on the
+        // reference Picture
+        y_search_area_origin = ((org_y + y_search_area_origin) < -pad_height) ? -pad_height - org_y
+                                                                              : y_search_area_origin;
+        search_area_height   = ((org_y + y_search_area_origin) < -pad_height)
+            ? search_area_height - (-pad_height - (org_y + y_search_area_origin))
+            : search_area_height;
+        // Correct the bottom edge of the Search Area if its not on the
+        // reference Picture
+        y_search_area_origin = ((org_y + y_search_area_origin) > picture_height - 1)
+            ? y_search_area_origin - ((org_y + y_search_area_origin) - (picture_height - 1))
+            : y_search_area_origin;
+        search_area_height   = (org_y + y_search_area_origin + search_area_height > picture_height)
+            ? MAX(1, search_area_height - ((org_y + y_search_area_origin + search_area_height) - picture_height))
+            : search_area_height;
+
+        x_top_left_search_region        = (int16_t)(b64_origin_x) - (ME_FILTER_TAP >> 1) + x_search_area_origin;
+        y_top_left_search_region        = (int16_t)(b64_origin_y) - (ME_FILTER_TAP >> 1) + y_search_area_origin;
+        search_region_index             = (x_top_left_search_region) + (y_top_left_search_region)*ref_pic_ptr->y_stride;
+        me_ctx->integer_buffer_ptr[ref] = &(ref_pic_ptr->y_buffer[search_region_index]);
+        me_ctx->interpolated_full_stride[ref] = ref_pic_ptr->y_stride;
+
+        // Move to the top left of the search region
+        x_top_left_search_region = (int16_t)(b64_origin_x) + x_search_area_origin;
+        y_top_left_search_region = (int16_t)(b64_origin_y) + y_search_area_origin;
+        open_loop_me_fullpel_search_sblock(
+            me_ctx, ref, x_search_area_origin, y_search_area_origin, search_area_width, search_area_height);
     }
 }
 
@@ -1427,33 +1381,30 @@ static void integer_search_b64(PictureParentControlSet* pcs, MeContext* me_ctx, 
   frame. keep only the references that are close to the best reference.
 */
 static void me_prune_ref(MeContext* me_ctx) {
-    for (int ref = 0; ref < me_ctx->num_of_ref_to_search; ++ref) {
-        uint32_t list_index    = ref / MAX_REF_IDX;
-        uint8_t  ref_pic_index = (uint8_t)(ref % MAX_REF_IDX);
-
-        me_ctx->search_results[ME_REF_IDX(list_index, ref_pic_index)].hme_sad = 0;
+    for (int ref = 0; ref < me_ctx->num_of_ref_to_search; ref++) {
+        me_ctx->search_results[ref].hme_sad = 0;
         // Get hme results
-        if (me_ctx->search_results[ME_REF_IDX(list_index, ref_pic_index)].do_ref == 0) {
-            me_ctx->search_results[ME_REF_IDX(list_index, ref_pic_index)].hme_sad = MAX_SAD_VALUE * 64;
+        if (me_ctx->search_results[ref].do_ref == 0) {
+            me_ctx->search_results[ref].hme_sad = MAX_SAD_VALUE * 64;
             continue;
         }
-        me_ctx->p_best_sad_8x8 = &(me_ctx->p_sb_best_sad[ME_REF_IDX(list_index, ref_pic_index)][ME_TIER_ZERO_PU_8x8_0]);
+        me_ctx->p_best_sad_8x8 = &(me_ctx->p_sb_best_sad[ref][ME_TIER_ZERO_PU_8x8_0]);
         // 8x8   [64 partitions]
         for (uint32_t pu_index = 0; pu_index < 64; ++pu_index) {
             uint32_t idx = tab8x8[pu_index];
-            me_ctx->search_results[ME_REF_IDX(list_index, ref_pic_index)].hme_sad += me_ctx->p_best_sad_8x8[idx];
+            me_ctx->search_results[ref].hme_sad += me_ctx->p_best_sad_8x8[idx];
         }
     }
 
     uint16_t prune_ref_th = me_ctx->me_hme_prune_ctrls.prune_ref_if_me_sad_dev_bigger_than_th;
     if (me_ctx->me_hme_prune_ctrls.enable_me_hme_ref_pruning && prune_ref_th != (uint16_t)~0) {
         uint64_t best = (uint64_t)~0;
-        for (int ref = 0; ref < me_ctx->num_of_ref_to_search; ++ref) {
+        for (int ref = 0; ref < me_ctx->num_of_ref_to_search; ref++) {
             if (me_ctx->search_results[ref].hme_sad < best) {
                 best = me_ctx->search_results[ref].hme_sad;
             }
         }
-        for (int ref = 0; ref < me_ctx->num_of_ref_to_search; ++ref) {
+        for (int ref = 0; ref < me_ctx->num_of_ref_to_search; ref++) {
             // Never prune ref_idx 0 (nearest ref) of either list
             if (ref < 2) {
                 continue;
@@ -1577,27 +1528,14 @@ static uint32_t get_zz_sad(PictureBufferDesc* ref_pic_ptr, MeContext* me_ctx, ui
 // Determine if pre-HME for the current picture and search region should be skipped.
 // Return 1 if can early exit (i.e. skip pre-hme for current frame and search region)
 // Return 0 if can't skip
-static bool check_prehme_early_exit(MeContext* me_ctx, uint8_t list_i, uint8_t ref_i, uint8_t sr_i) {
-    SearchInfo* prehme_data = &me_ctx->prehme_data[ME_REF_IDX(list_i, ref_i)][sr_i];
+static bool check_prehme_early_exit(MeContext* me_ctx, uint32_t ref, uint8_t sr_i) {
+    SearchInfo* prehme_data = &me_ctx->prehme_data[ref][sr_i];
 
     if (me_ctx->me_early_exit_th) {
-        if (me_ctx->zz_sad[ME_REF_IDX(list_i, ref_i)] < me_ctx->me_early_exit_th) {
+        if (me_ctx->zz_sad[ref] < me_ctx->me_early_exit_th) {
             prehme_data->best_mv.as_int = 0;
             prehme_data->sad            = 0;
             prehme_data->valid          = 1;
-            return 1;
-        }
-    }
-
-    if (me_ctx->prehme_ctrl.l1_early_exit) {
-        if (list_i == 1 && me_ctx->prehme_data[ME_REF_IDX(0, ref_i)][sr_i].valid &&
-            ((me_ctx->prehme_data[ME_REF_IDX(0, ref_i)][sr_i].sad < (32 * 32)) ||
-             ((ABS(me_ctx->prehme_data[ME_REF_IDX(0, ref_i)][sr_i].best_mv.x) < 16) &&
-              (ABS(me_ctx->prehme_data[ME_REF_IDX(0, ref_i)][sr_i].best_mv.y) < 16)))) {
-            prehme_data->best_mv.x = -me_ctx->prehme_data[ME_REF_IDX(0, ref_i)][sr_i].best_mv.x;
-            prehme_data->best_mv.y = -me_ctx->prehme_data[ME_REF_IDX(0, ref_i)][sr_i].best_mv.y;
-            prehme_data->sad       = me_ctx->prehme_data[ME_REF_IDX(0, ref_i)][sr_i].sad;
-            prehme_data->valid     = 1;
             return 1;
         }
     }
@@ -1610,53 +1548,46 @@ static void prehme_b64(PictureParentControlSet* pcs, uint32_t org_x, uint32_t or
     const uint32_t block_width  = me_ctx->b64_width;
     const uint32_t block_height = me_ctx->b64_height;
     uint32_t       best_sad     = MAX_U32;
-    // Flattened List/Ref Loop
-    for (int ref = 0; ref < me_ctx->num_of_ref_to_search; ++ref) {
-        int     list_i = ref / MAX_REF_IDX;
-        uint8_t ref_i  = (uint8_t)(ref % MAX_REF_IDX);
-        // Ref Picture Loop
-        {
-            uint16_t           dist              = 0;
-            PictureBufferDesc* sixteenth_ref_pic = get_me_reference(
-                pcs, me_ctx, list_i, ref_i, 0, &dist, input_ptr->width, input_ptr->height);
 
-            uint32_t hme_sr_factor = svt_aom_get_scaled_picture_distance(dist);
+    for (int ref = 0; ref < me_ctx->num_of_ref_to_search; ref++) {
+        uint16_t           dist              = 0;
+        PictureBufferDesc* sixteenth_ref_pic = get_me_reference(
+            pcs, me_ctx, ref, 0, &dist, input_ptr->width, input_ptr->height);
 
-            for (uint8_t sr_i = 0; sr_i < SEARCH_REGION_COUNT; sr_i++) {
-                if (check_prehme_early_exit(me_ctx, list_i, ref_i, sr_i)) {
-                    continue;
-                }
+        uint32_t hme_sr_factor = svt_aom_get_scaled_picture_distance(dist);
 
-                SearchInfo* prehme_data = &me_ctx->prehme_data[ME_REF_IDX(list_i, ref_i)][sr_i];
-                if (!me_ctx->search_results[ME_REF_IDX(list_i, ref_i)].do_ref) {
-                    prehme_data->best_mv.as_int = 0;
-                    prehme_data->sad            = MAX_U32;
-                    continue;
-                }
-                prehme_data->sa.width  = MIN((me_ctx->prehme_ctrl.prehme_sa_cfg[sr_i].sa_min.width * hme_sr_factor),
-                                             me_ctx->prehme_ctrl.prehme_sa_cfg[sr_i].sa_max.width);
-                prehme_data->sa.height = MIN((me_ctx->prehme_ctrl.prehme_sa_cfg[sr_i].sa_min.height * hme_sr_factor),
-                                             me_ctx->prehme_ctrl.prehme_sa_cfg[sr_i].sa_max.height);
-
-                prehme_core(me_ctx,
-                            ((int16_t)org_x) >> 2,
-                            ((int16_t)org_y) >> 2,
-                            block_width >> 2,
-                            block_height >> 2,
-                            sixteenth_ref_pic,
-                            prehme_data);
-                me_ctx->performed_phme[ME_REF_IDX(list_i, ref_i)][sr_i] = 1;
+        for (uint8_t sr_i = 0; sr_i < SEARCH_REGION_COUNT; sr_i++) {
+            if (check_prehme_early_exit(me_ctx, ref, sr_i)) {
+                continue;
             }
-            uint32_t min_sad = (uint32_t)MIN(me_ctx->prehme_data[ME_REF_IDX(list_i, ref_i)][0].sad,
-                                             me_ctx->prehme_data[ME_REF_IDX(list_i, ref_i)][1].sad);
-            best_sad         = MIN(best_sad, min_sad);
-        } // End ref pic loop
-    } // End list loop
+
+            SearchInfo* prehme_data = &me_ctx->prehme_data[ref][sr_i];
+            if (!me_ctx->search_results[ref].do_ref) {
+                prehme_data->best_mv.as_int = 0;
+                prehme_data->sad            = MAX_U32;
+                continue;
+            }
+            prehme_data->sa.width  = MIN((me_ctx->prehme_ctrl.prehme_sa_cfg[sr_i].sa_min.width * hme_sr_factor),
+                                         me_ctx->prehme_ctrl.prehme_sa_cfg[sr_i].sa_max.width);
+            prehme_data->sa.height = MIN((me_ctx->prehme_ctrl.prehme_sa_cfg[sr_i].sa_min.height * hme_sr_factor),
+                                         me_ctx->prehme_ctrl.prehme_sa_cfg[sr_i].sa_max.height);
+
+            prehme_core(me_ctx,
+                        ((int16_t)org_x) >> 2,
+                        ((int16_t)org_y) >> 2,
+                        block_width >> 2,
+                        block_height >> 2,
+                        sixteenth_ref_pic,
+                        prehme_data);
+            me_ctx->performed_phme[ref][sr_i] = 1;
+        }
+        uint32_t min_sad = (uint32_t)MIN(me_ctx->prehme_data[ref][0].sad, me_ctx->prehme_data[ref][1].sad);
+        best_sad         = MIN(best_sad, min_sad);
+    } // End ref pic loop
+
     if (me_ctx->temporal_layer_index > 0 && best_sad < me_ctx->me_hme_prune_ctrls.phme_sad_th) {
-        for (int ref = 0; ref < me_ctx->num_of_ref_to_search; ++ref) {
-            int     list_i = ref / MAX_REF_IDX;
-            uint8_t ref_i  = (uint8_t)(ref % MAX_REF_IDX);
-            if (!me_ctx->search_results[ME_REF_IDX(list_i, ref_i)].do_ref) {
+        for (int ref = 0; ref < me_ctx->num_of_ref_to_search; ref++) {
+            if (!me_ctx->search_results[ref].do_ref) {
                 continue;
             }
             if (ref < 2) {
@@ -1664,10 +1595,9 @@ static void prehme_b64(PictureParentControlSet* pcs, uint32_t org_x, uint32_t or
             }
 
             const uint32_t prhme_th   = me_ctx->me_hme_prune_ctrls.phme_sad_pct;
-            uint32_t       prehme_sad = (uint32_t)MIN(me_ctx->prehme_data[ME_REF_IDX(list_i, ref_i)][0].sad,
-                                                      me_ctx->prehme_data[ME_REF_IDX(list_i, ref_i)][1].sad);
+            uint32_t       prehme_sad = (uint32_t)MIN(me_ctx->prehme_data[ref][0].sad, me_ctx->prehme_data[ref][1].sad);
             if ((prehme_sad - best_sad) * 100 > (prhme_th * best_sad)) {
-                me_ctx->search_results[ME_REF_IDX(list_i, ref_i)].do_ref = 0;
+                me_ctx->search_results[ref].do_ref = 0;
             }
         }
     }
@@ -1675,8 +1605,8 @@ static void prehme_b64(PictureParentControlSet* pcs, uint32_t org_x, uint32_t or
 
 // Set the HME L0 search area.  Perform scaling based on list index and ref index.
 // HME L0 search area should be the same for each search region
-static void get_hme_l0_search_area(MeContext* me_ctx, uint8_t list_index, uint8_t ref_pic_index, uint16_t dist,
-                                   int16_t* sa_width, int16_t* sa_height) {
+static void get_hme_l0_search_area(MeContext* me_ctx, uint32_t ref, uint16_t dist, int16_t* sa_width,
+                                   int16_t* sa_height) {
     // Reduce HME search area for higher ref indices
     if (me_ctx->me_sr_adjustment_ctrls.enable_me_sr_adjustment &&
         me_ctx->me_sr_adjustment_ctrls.distance_based_hme_resizing) {
@@ -1685,11 +1615,9 @@ static void get_hme_l0_search_area(MeContext* me_ctx, uint8_t list_index, uint8_
         uint8_t is_still = 0;
 
         if (me_ctx->reduce_hme_l0_sr_th_min && me_ctx->reduce_hme_l0_sr_th_max) {
-            if (list_index || ref_pic_index) {
-                int16_t l0_mvx =
-                    me_ctx->x_hme_level0_search_center[ME_REF_IDX(0, 0)][0 /*quadrant-x*/][0 /*quadrant-y*/];
-                int16_t l0_mvy =
-                    me_ctx->y_hme_level0_search_center[ME_REF_IDX(0, 0)][0 /*quadrant-x*/][0 /*quadrant-y*/];
+            if (ref != 0) {
+                int16_t l0_mvx = me_ctx->x_hme_level0_search_center[0][0 /*quadrant-x*/][0 /*quadrant-y*/];
+                int16_t l0_mvy = me_ctx->y_hme_level0_search_center[0][0 /*quadrant-x*/][0 /*quadrant-y*/];
 
                 // Determine whether the computed motion from list0/ref_index0 is in vertical or horizintal direction
                 is_ver   = ((ABS(l0_mvx) < me_ctx->reduce_hme_l0_sr_th_min) &&
@@ -1717,6 +1645,8 @@ static void get_hme_l0_search_area(MeContext* me_ctx, uint8_t list_index, uint8_
             }
         }
 
+        // ref index within the reference's own list, used to scale the search area down for higher ref indices
+        const uint32_t ref_pic_index    = ref % MAX_REF_IDX;
         me_ctx->hme_l0_sa.sa_min.width  = me_ctx->hme_l0_sa.sa_min.width / (x_offset + ref_pic_index);
         me_ctx->hme_l0_sa.sa_min.height = me_ctx->hme_l0_sa.sa_min.height / (y_offset + ref_pic_index);
         me_ctx->hme_l0_sa.sa_max.width  = me_ctx->hme_l0_sa.sa_max.width / (x_offset + ref_pic_index);
@@ -1740,30 +1670,29 @@ static void get_hme_l0_search_area(MeContext* me_ctx, uint8_t list_index, uint8_
 //this functions returns the worst quadrant in terms of sad.
 //it is implemented w/o for loops to get away from a VS2022 compiler issue.
 //it then assumes a fixed quadrant sizes of 2 each direction.
-static void get_worst_quadrant(MeContext* me_ctx, uint32_t list_index, uint32_t ref_pic_index, uint8_t* best_w,
-                               uint8_t* best_h) {
+static void get_worst_quadrant(MeContext* me_ctx, uint32_t ref, uint8_t* best_w, uint8_t* best_h) {
     if (me_ctx->num_hme_sa_w != 2 || me_ctx->num_hme_sa_h != 2) {
         svt_aom_assert_err(0, "update other quadrant sizes");
         return;
     }
     uint64_t max_sad = 0;
 
-    if (me_ctx->hme_level0_sad[ME_REF_IDX(list_index, ref_pic_index)][0][0] > max_sad) {
-        max_sad = me_ctx->hme_level0_sad[ME_REF_IDX(list_index, ref_pic_index)][0][0];
+    if (me_ctx->hme_level0_sad[ref][0][0] > max_sad) {
+        max_sad = me_ctx->hme_level0_sad[ref][0][0];
         *best_w = 0;
         *best_h = 0;
     }
-    if (me_ctx->hme_level0_sad[ME_REF_IDX(list_index, ref_pic_index)][1][0] > max_sad) {
-        max_sad = me_ctx->hme_level0_sad[ME_REF_IDX(list_index, ref_pic_index)][1][0];
+    if (me_ctx->hme_level0_sad[ref][1][0] > max_sad) {
+        max_sad = me_ctx->hme_level0_sad[ref][1][0];
         *best_w = 1;
         *best_h = 0;
     }
-    if (me_ctx->hme_level0_sad[ME_REF_IDX(list_index, ref_pic_index)][0][1] > max_sad) {
-        max_sad = me_ctx->hme_level0_sad[ME_REF_IDX(list_index, ref_pic_index)][0][1];
+    if (me_ctx->hme_level0_sad[ref][0][1] > max_sad) {
+        max_sad = me_ctx->hme_level0_sad[ref][0][1];
         *best_w = 0;
         *best_h = 1;
     }
-    if (me_ctx->hme_level0_sad[ME_REF_IDX(list_index, ref_pic_index)][1][1] > max_sad) {
+    if (me_ctx->hme_level0_sad[ref][1][1] > max_sad) {
         *best_w = 1;
         *best_h = 1;
     }
@@ -1782,122 +1711,97 @@ static void hme_level0_b64(PictureParentControlSet* pcs, uint32_t org_x, uint32_
     base_hme_sa.sa_min = (SearchArea){me_ctx->hme_l0_sa.sa_min.width, me_ctx->hme_l0_sa.sa_min.height};
     base_hme_sa.sa_max = (SearchArea){me_ctx->hme_l0_sa.sa_max.width, me_ctx->hme_l0_sa.sa_max.height};
 
-    // Flattened List/Ref Loop
-    for (int ref = 0; ref < me_ctx->num_of_ref_to_search; ++ref) {
-        uint8_t list_index    = (uint8_t)(ref / MAX_REF_IDX);
-        uint8_t ref_pic_index = (uint8_t)(ref % MAX_REF_IDX);
-        // Ref Picture Loop
-        {
-            // If me_early_exit_th is enabled, skip HME L0 for the current block if the zero-zero SAD is low
-            if (me_ctx->me_early_exit_th) {
-                if (me_ctx->zz_sad[ME_REF_IDX(list_index, ref_pic_index)] < (me_ctx->me_early_exit_th >> 2)) {
+    for (int ref = 0; ref < me_ctx->num_of_ref_to_search; ref++) {
+        // If me_early_exit_th is enabled, skip HME L0 for the current block if the zero-zero SAD is low
+        if (me_ctx->me_early_exit_th) {
+            if (me_ctx->zz_sad[ref] < (me_ctx->me_early_exit_th >> 2)) {
+                for (uint32_t sr_idx_y = 0; sr_idx_y < me_ctx->num_hme_sa_h; sr_idx_y++) {
+                    for (uint32_t sr_idx_x = 0; sr_idx_x < me_ctx->num_hme_sa_w; sr_idx_x++) {
+                        me_ctx->x_hme_level0_search_center[ref][sr_idx_x][sr_idx_y] = 0;
+                        me_ctx->y_hme_level0_search_center[ref][sr_idx_x][sr_idx_y] = 0;
+                        me_ctx->hme_level0_sad[ref][sr_idx_x][sr_idx_y]             = 0;
+                    }
+                }
+                continue;
+            }
+        }
+        if (me_ctx->prev_me_stage_based_exit_th) {
+            uint8_t sr_i = me_ctx->prehme_data[ref][0].sad <= me_ctx->prehme_data[ref][1].sad ? 0 : 1;
+            if (me_ctx->performed_phme[ref][sr_i]) {
+                if (me_ctx->prehme_data[ref][sr_i].sad < (me_ctx->prev_me_stage_based_exit_th >> 4)) {
                     for (uint32_t sr_idx_y = 0; sr_idx_y < me_ctx->num_hme_sa_h; sr_idx_y++) {
                         for (uint32_t sr_idx_x = 0; sr_idx_x < me_ctx->num_hme_sa_w; sr_idx_x++) {
-                            me_ctx->x_hme_level0_search_center[ME_REF_IDX(list_index, ref_pic_index)][sr_idx_x]
-                                                              [sr_idx_y] = 0;
-                            me_ctx->y_hme_level0_search_center[ME_REF_IDX(list_index, ref_pic_index)][sr_idx_x]
-                                                              [sr_idx_y]                                      = 0;
-                            me_ctx->hme_level0_sad[ME_REF_IDX(list_index, ref_pic_index)][sr_idx_x][sr_idx_y] = 0;
+                            me_ctx->x_hme_level0_search_center[ref][sr_idx_x][sr_idx_y] =
+                                me_ctx->prehme_data[ref][sr_i].best_mv.x;
+                            me_ctx->y_hme_level0_search_center[ref][sr_idx_x][sr_idx_y] =
+                                me_ctx->prehme_data[ref][sr_i].best_mv.y;
+                            me_ctx->hme_level0_sad[ref][sr_idx_x][sr_idx_y] = me_ctx->prehme_data[ref][sr_i].sad;
                         }
                     }
                     continue;
                 }
             }
-            if (me_ctx->prev_me_stage_based_exit_th) {
-                uint8_t sr_i = me_ctx->prehme_data[ME_REF_IDX(list_index, ref_pic_index)][0].sad <=
-                        me_ctx->prehme_data[ME_REF_IDX(list_index, ref_pic_index)][1].sad
-                    ? 0
-                    : 1;
-                if (me_ctx->performed_phme[ME_REF_IDX(list_index, ref_pic_index)][sr_i]) {
-                    if (me_ctx->prehme_data[ME_REF_IDX(list_index, ref_pic_index)][sr_i].sad <
-                        (me_ctx->prev_me_stage_based_exit_th >> 4)) {
-                        for (uint32_t sr_idx_y = 0; sr_idx_y < me_ctx->num_hme_sa_h; sr_idx_y++) {
-                            for (uint32_t sr_idx_x = 0; sr_idx_x < me_ctx->num_hme_sa_w; sr_idx_x++) {
-                                me_ctx->x_hme_level0_search_center[ME_REF_IDX(list_index, ref_pic_index)][sr_idx_x]
-                                                                  [sr_idx_y] =
-                                    me_ctx->prehme_data[ME_REF_IDX(list_index, ref_pic_index)][sr_i].best_mv.x;
-                                me_ctx->y_hme_level0_search_center[ME_REF_IDX(list_index, ref_pic_index)][sr_idx_x]
-                                                                  [sr_idx_y] =
-                                    me_ctx->prehme_data[ME_REF_IDX(list_index, ref_pic_index)][sr_i].best_mv.y;
-                                me_ctx->hme_level0_sad[ME_REF_IDX(list_index, ref_pic_index)][sr_idx_x][sr_idx_y] =
-                                    me_ctx->prehme_data[ME_REF_IDX(list_index, ref_pic_index)][sr_i].sad;
-                            }
-                        }
-                        continue;
-                    }
+        }
+
+        if (!me_ctx->search_results[ref].do_ref) {
+            for (uint32_t sr_idx_y = 0; sr_idx_y < me_ctx->num_hme_sa_h; sr_idx_y++) {
+                for (uint32_t sr_idx_x = 0; sr_idx_x < me_ctx->num_hme_sa_w; sr_idx_x++) {
+                    me_ctx->x_hme_level0_search_center[ref][sr_idx_x][sr_idx_y] = 0;
+                    me_ctx->y_hme_level0_search_center[ref][sr_idx_x][sr_idx_y] = 0;
+                    me_ctx->hme_level0_sad[ref][sr_idx_x][sr_idx_y]             = MAX_U32;
                 }
             }
+            continue;
+        }
+        // Get the sixteenth downsampled reference picture
+        uint16_t           dist              = 0;
+        PictureBufferDesc* sixteenth_ref_pic = get_me_reference(
+            pcs, me_ctx, ref, 0, &dist, input_ptr->width, input_ptr->height);
 
-            if (!me_ctx->search_results[ME_REF_IDX(list_index, ref_pic_index)].do_ref) {
-                for (uint32_t sr_idx_y = 0; sr_idx_y < me_ctx->num_hme_sa_h; sr_idx_y++) {
-                    for (uint32_t sr_idx_x = 0; sr_idx_x < me_ctx->num_hme_sa_w; sr_idx_x++) {
-                        me_ctx->x_hme_level0_search_center[ME_REF_IDX(list_index, ref_pic_index)][sr_idx_x][sr_idx_y] =
-                            0;
-                        me_ctx->y_hme_level0_search_center[ME_REF_IDX(list_index, ref_pic_index)][sr_idx_x][sr_idx_y] =
-                            0;
-                        me_ctx->hme_level0_sad[ME_REF_IDX(list_index, ref_pic_index)][sr_idx_x][sr_idx_y] = MAX_U32;
-                    }
-                }
-                continue;
+        // Get the HME L0 search dimensions for the current frame
+        int16_t sa_width = 0, sa_height = 0;
+        get_hme_l0_search_area(me_ctx, ref, dist, &sa_width, &sa_height);
+        for (uint8_t sr_h = 0; sr_h < me_ctx->num_hme_sa_h; sr_h++) {
+            for (uint8_t sr_w = 0; sr_w < me_ctx->num_hme_sa_w; sr_w++) {
+                hme_level_0(me_ctx,
+                            ((int16_t)org_x) >> 2,
+                            ((int16_t)org_y) >> 2,
+                            block_width >> 2,
+                            block_height >> 2,
+                            sa_width,
+                            sa_height,
+                            sixteenth_ref_pic,
+                            sr_w,
+                            sr_h,
+                            &(me_ctx->hme_level0_sad[ref][sr_w][sr_h]),
+                            &(me_ctx->x_hme_level0_search_center[ref][sr_w][sr_h]),
+                            &(me_ctx->y_hme_level0_search_center[ref][sr_w][sr_h]));
             }
-            // Get the sixteenth downsampled reference picture
-            uint16_t           dist              = 0;
-            PictureBufferDesc* sixteenth_ref_pic = get_me_reference(
-                pcs, me_ctx, list_index, ref_pic_index, 0, &dist, input_ptr->width, input_ptr->height);
+        }
 
-            // Get the HME L0 search dimensions for the current frame
-            int16_t sa_width = 0, sa_height = 0;
-            get_hme_l0_search_area(me_ctx, list_index, ref_pic_index, dist, &sa_width, &sa_height);
-            for (uint8_t sr_h = 0; sr_h < me_ctx->num_hme_sa_h; sr_h++) {
-                for (uint8_t sr_w = 0; sr_w < me_ctx->num_hme_sa_w; sr_w++) {
-                    hme_level_0(
-                        me_ctx,
-                        ((int16_t)org_x) >> 2,
-                        ((int16_t)org_y) >> 2,
-                        block_width >> 2,
-                        block_height >> 2,
-                        sa_width,
-                        sa_height,
-                        sixteenth_ref_pic,
-                        sr_w,
-                        sr_h,
-                        &(me_ctx->hme_level0_sad[ME_REF_IDX(list_index, ref_pic_index)][sr_w][sr_h]),
-                        &(me_ctx->x_hme_level0_search_center[ME_REF_IDX(list_index, ref_pic_index)][sr_w][sr_h]),
-                        &(me_ctx->y_hme_level0_search_center[ME_REF_IDX(list_index, ref_pic_index)][sr_w][sr_h]));
-                }
+        // reset base HME area
+        if (me_ctx->me_sr_adjustment_ctrls.enable_me_sr_adjustment &&
+            me_ctx->me_sr_adjustment_ctrls.distance_based_hme_resizing) {
+            me_ctx->hme_l0_sa.sa_min = base_hme_sa.sa_min;
+            me_ctx->hme_l0_sa.sa_max = base_hme_sa.sa_max;
+        }
+
+        if (me_ctx->prehme_ctrl.enable) {
+            //get the worst quadrant
+            uint8_t sr_h_max = 0, sr_w_max = 0;
+            get_worst_quadrant(me_ctx, ref, &sr_w_max, &sr_h_max);
+
+            uint8_t sr_i = me_ctx->prehme_data[ref][0].sad <= me_ctx->prehme_data[ref][1].sad ? 0 : 1;
+            //replace worst with pre-hme
+            if (me_ctx->prehme_data[ref][sr_i].sad < me_ctx->hme_level0_sad[ref][sr_w_max][sr_h_max]) {
+                me_ctx->hme_level0_sad[ref][sr_w_max][sr_h_max] = me_ctx->prehme_data[ref][sr_i].sad;
+
+                me_ctx->x_hme_level0_search_center[ref][sr_w_max][sr_h_max] = me_ctx->prehme_data[ref][sr_i].best_mv.x;
+
+                me_ctx->y_hme_level0_search_center[ref][sr_w_max][sr_h_max] = me_ctx->prehme_data[ref][sr_i].best_mv.y;
             }
-
-            // reset base HME area
-            if (me_ctx->me_sr_adjustment_ctrls.enable_me_sr_adjustment &&
-                me_ctx->me_sr_adjustment_ctrls.distance_based_hme_resizing) {
-                me_ctx->hme_l0_sa.sa_min = base_hme_sa.sa_min;
-                me_ctx->hme_l0_sa.sa_max = base_hme_sa.sa_max;
-            }
-
-            if (me_ctx->prehme_ctrl.enable) {
-                //get the worst quadrant
-                uint8_t sr_h_max = 0, sr_w_max = 0;
-                get_worst_quadrant(me_ctx, list_index, ref_pic_index, &sr_w_max, &sr_h_max);
-
-                uint8_t sr_i = me_ctx->prehme_data[ME_REF_IDX(list_index, ref_pic_index)][0].sad <=
-                        me_ctx->prehme_data[ME_REF_IDX(list_index, ref_pic_index)][1].sad
-                    ? 0
-                    : 1;
-                //replace worst with pre-hme
-                if (me_ctx->prehme_data[ME_REF_IDX(list_index, ref_pic_index)][sr_i].sad <
-                    me_ctx->hme_level0_sad[ME_REF_IDX(list_index, ref_pic_index)][sr_w_max][sr_h_max]) {
-                    me_ctx->hme_level0_sad[ME_REF_IDX(list_index, ref_pic_index)][sr_w_max][sr_h_max] =
-                        me_ctx->prehme_data[ME_REF_IDX(list_index, ref_pic_index)][sr_i].sad;
-
-                    me_ctx->x_hme_level0_search_center[ME_REF_IDX(list_index, ref_pic_index)][sr_w_max][sr_h_max] =
-                        me_ctx->prehme_data[ME_REF_IDX(list_index, ref_pic_index)][sr_i].best_mv.x;
-
-                    me_ctx->y_hme_level0_search_center[ME_REF_IDX(list_index, ref_pic_index)][sr_w_max][sr_h_max] =
-                        me_ctx->prehme_data[ME_REF_IDX(list_index, ref_pic_index)][sr_i].best_mv.y;
-                }
-            }
-        } // End ref pic loop
-    } // End list loop
+        }
+    } // End ref pic loop
 }
 
 /*******************************************
@@ -1908,76 +1812,63 @@ static void hme_level1_b64(PictureParentControlSet* pcs, uint32_t org_x, uint32_
     const uint32_t block_width  = me_ctx->b64_width;
     const uint32_t block_height = me_ctx->b64_height;
 
-    // Flattened List/Ref Loop
-    for (int ref = 0; ref < me_ctx->num_of_ref_to_search; ++ref) {
-        uint32_t list_index    = ref / MAX_REF_IDX;
-        uint8_t  ref_pic_index = (uint8_t)(ref % MAX_REF_IDX);
-        // Ref Picture Loop
-        {
-            uint16_t           dist            = 0;
-            PictureBufferDesc* quarter_ref_pic = get_me_reference(
-                pcs, me_ctx, list_index, ref_pic_index, 1, &dist, input_ptr->width, input_ptr->height);
+    for (int ref = 0; ref < me_ctx->num_of_ref_to_search; ref++) {
+        uint16_t           dist            = 0;
+        PictureBufferDesc* quarter_ref_pic = get_me_reference(
+            pcs, me_ctx, ref, 1, &dist, input_ptr->width, input_ptr->height);
 
-            // If me_early_exit_th is enabled, skip HME L0 for the current block if the zero-zero SAD is low
-            if (me_ctx->me_early_exit_th) {
-                if (me_ctx->zz_sad[ME_REF_IDX(list_index, ref_pic_index)] < (me_ctx->me_early_exit_th >> 2)) {
-                    for (uint32_t sr_idx_y = 0; sr_idx_y < me_ctx->num_hme_sa_h; sr_idx_y++) {
-                        for (uint32_t sr_idx_x = 0; sr_idx_x < me_ctx->num_hme_sa_w; sr_idx_x++) {
-                            me_ctx->x_hme_level1_search_center[ME_REF_IDX(list_index, ref_pic_index)][sr_idx_x]
-                                                              [sr_idx_y] = 0;
-                            me_ctx->y_hme_level1_search_center[ME_REF_IDX(list_index, ref_pic_index)][sr_idx_x]
-                                                              [sr_idx_y]                                      = 0;
-                            me_ctx->hme_level1_sad[ME_REF_IDX(list_index, ref_pic_index)][sr_idx_x][sr_idx_y] = 0;
-                        }
-                    }
-                    continue;
-                }
-            }
-            if (!me_ctx->search_results[ME_REF_IDX(list_index, ref_pic_index)].do_ref) {
+        // If me_early_exit_th is enabled, skip HME L0 for the current block if the zero-zero SAD is low
+        if (me_ctx->me_early_exit_th) {
+            if (me_ctx->zz_sad[ref] < (me_ctx->me_early_exit_th >> 2)) {
                 for (uint32_t sr_idx_y = 0; sr_idx_y < me_ctx->num_hme_sa_h; sr_idx_y++) {
                     for (uint32_t sr_idx_x = 0; sr_idx_x < me_ctx->num_hme_sa_w; sr_idx_x++) {
-                        me_ctx->x_hme_level1_search_center[ME_REF_IDX(list_index, ref_pic_index)][sr_idx_x][sr_idx_y] =
-                            0;
-                        me_ctx->y_hme_level1_search_center[ME_REF_IDX(list_index, ref_pic_index)][sr_idx_x][sr_idx_y] =
-                            0;
-                        me_ctx->hme_level1_sad[ME_REF_IDX(list_index, ref_pic_index)][sr_idx_x][sr_idx_y] = MAX_U32;
+                        me_ctx->x_hme_level1_search_center[ref][sr_idx_x][sr_idx_y] = 0;
+                        me_ctx->y_hme_level1_search_center[ref][sr_idx_x][sr_idx_y] = 0;
+                        me_ctx->hme_level1_sad[ref][sr_idx_x][sr_idx_y]             = 0;
                     }
                 }
                 continue;
             }
-            for (uint8_t sr_h = 0; sr_h < me_ctx->num_hme_sa_h; sr_h++) {
-                for (uint8_t sr_w = 0; sr_w < me_ctx->num_hme_sa_w; sr_w++) {
-                    if (me_ctx->prev_me_stage_based_exit_th) {
-                        if (me_ctx->hme_level0_sad[ME_REF_IDX(list_index, ref_pic_index)][sr_w][sr_h] <
-                            (me_ctx->prev_me_stage_based_exit_th >> 5)) {
-                            me_ctx->x_hme_level1_search_center[ME_REF_IDX(list_index, ref_pic_index)][sr_w][sr_h] =
-                                me_ctx->x_hme_level0_search_center[ME_REF_IDX(list_index, ref_pic_index)][sr_w][sr_h];
-                            me_ctx->y_hme_level1_search_center[ME_REF_IDX(list_index, ref_pic_index)][sr_w][sr_h] =
-                                me_ctx->y_hme_level0_search_center[ME_REF_IDX(list_index, ref_pic_index)][sr_w][sr_h];
-                            me_ctx->hme_level1_sad[ME_REF_IDX(list_index, ref_pic_index)][sr_w][sr_h] =
-                                me_ctx->hme_level0_sad[ME_REF_IDX(list_index, ref_pic_index)][sr_w][sr_h];
-                            continue;
-                        }
-                    }
-
-                    hme_level_1(
-                        me_ctx,
-                        ((int16_t)org_x) >> 1,
-                        ((int16_t)org_y) >> 1,
-                        block_width >> 1,
-                        block_height >> 1,
-                        quarter_ref_pic,
-                        (int16_t)me_ctx->hme_l1_sa.width,
-                        (int16_t)me_ctx->hme_l1_sa.height,
-                        me_ctx->x_hme_level0_search_center[ME_REF_IDX(list_index, ref_pic_index)][sr_w][sr_h] >> 1,
-                        me_ctx->y_hme_level0_search_center[ME_REF_IDX(list_index, ref_pic_index)][sr_w][sr_h] >> 1,
-                        &(me_ctx->hme_level1_sad[ME_REF_IDX(list_index, ref_pic_index)][sr_w][sr_h]),
-                        &(me_ctx->x_hme_level1_search_center[ME_REF_IDX(list_index, ref_pic_index)][sr_w][sr_h]),
-                        &(me_ctx->y_hme_level1_search_center[ME_REF_IDX(list_index, ref_pic_index)][sr_w][sr_h]));
+        }
+        if (!me_ctx->search_results[ref].do_ref) {
+            for (uint32_t sr_idx_y = 0; sr_idx_y < me_ctx->num_hme_sa_h; sr_idx_y++) {
+                for (uint32_t sr_idx_x = 0; sr_idx_x < me_ctx->num_hme_sa_w; sr_idx_x++) {
+                    me_ctx->x_hme_level1_search_center[ref][sr_idx_x][sr_idx_y] = 0;
+                    me_ctx->y_hme_level1_search_center[ref][sr_idx_x][sr_idx_y] = 0;
+                    me_ctx->hme_level1_sad[ref][sr_idx_x][sr_idx_y]             = MAX_U32;
                 }
             }
-        } // End ref pic loop
-    } // End list loop
+            continue;
+        }
+        for (uint8_t sr_h = 0; sr_h < me_ctx->num_hme_sa_h; sr_h++) {
+            for (uint8_t sr_w = 0; sr_w < me_ctx->num_hme_sa_w; sr_w++) {
+                if (me_ctx->prev_me_stage_based_exit_th) {
+                    if (me_ctx->hme_level0_sad[ref][sr_w][sr_h] < (me_ctx->prev_me_stage_based_exit_th >> 5)) {
+                        me_ctx->x_hme_level1_search_center[ref][sr_w][sr_h] =
+                            me_ctx->x_hme_level0_search_center[ref][sr_w][sr_h];
+                        me_ctx->y_hme_level1_search_center[ref][sr_w][sr_h] =
+                            me_ctx->y_hme_level0_search_center[ref][sr_w][sr_h];
+                        me_ctx->hme_level1_sad[ref][sr_w][sr_h] = me_ctx->hme_level0_sad[ref][sr_w][sr_h];
+                        continue;
+                    }
+                }
+
+                hme_level_1(me_ctx,
+                            ((int16_t)org_x) >> 1,
+                            ((int16_t)org_y) >> 1,
+                            block_width >> 1,
+                            block_height >> 1,
+                            quarter_ref_pic,
+                            (int16_t)me_ctx->hme_l1_sa.width,
+                            (int16_t)me_ctx->hme_l1_sa.height,
+                            me_ctx->x_hme_level0_search_center[ref][sr_w][sr_h] >> 1,
+                            me_ctx->y_hme_level0_search_center[ref][sr_w][sr_h] >> 1,
+                            &(me_ctx->hme_level1_sad[ref][sr_w][sr_h]),
+                            &(me_ctx->x_hme_level1_search_center[ref][sr_w][sr_h]),
+                            &(me_ctx->y_hme_level1_search_center[ref][sr_w][sr_h]));
+            }
+        }
+    } // End ref pic loop
 }
 
 /*******************************************
@@ -1987,49 +1878,39 @@ static void hme_level2_b64(PictureParentControlSet* pcs, uint32_t org_x, uint32_
                            PictureBufferDesc* input_ptr) {
     const uint32_t block_width  = me_ctx->b64_width;
     const uint32_t block_height = me_ctx->b64_height;
-    // Flattened List/Ref Loop
-    for (int ref = 0; ref < me_ctx->num_of_ref_to_search; ++ref) {
-        int     list_index    = ref / MAX_REF_IDX;
-        uint8_t ref_pic_index = (uint8_t)(ref % MAX_REF_IDX);
-        // Ref Picture Loop
-        {
-            uint16_t           dist    = 0;
-            PictureBufferDesc* ref_pic = get_me_reference(
-                pcs, me_ctx, list_index, ref_pic_index, 2, &dist, input_ptr->width, input_ptr->height);
+    for (int ref = 0; ref < me_ctx->num_of_ref_to_search; ref++) {
+        uint16_t           dist    = 0;
+        PictureBufferDesc* ref_pic = get_me_reference(pcs, me_ctx, ref, 2, &dist, input_ptr->width, input_ptr->height);
 
-            for (uint8_t sr_h = 0; sr_h < me_ctx->num_hme_sa_h; sr_h++) {
-                for (uint8_t sr_w = 0; sr_w < me_ctx->num_hme_sa_w; sr_w++) {
-                    if (me_ctx->prev_me_stage_based_exit_th) {
-                        if (me_ctx->hme_level1_sad[ME_REF_IDX(list_index, ref_pic_index)][sr_w][sr_h] <
-                            (me_ctx->prev_me_stage_based_exit_th >> 2)) {
-                            me_ctx->x_hme_level2_search_center[ME_REF_IDX(list_index, ref_pic_index)][sr_w][sr_h] =
-                                me_ctx->x_hme_level1_search_center[ME_REF_IDX(list_index, ref_pic_index)][sr_w][sr_h];
-                            me_ctx->y_hme_level2_search_center[ME_REF_IDX(list_index, ref_pic_index)][sr_w][sr_h] =
-                                me_ctx->y_hme_level1_search_center[ME_REF_IDX(list_index, ref_pic_index)][sr_w][sr_h];
-                            me_ctx->hme_level2_sad[ME_REF_IDX(list_index, ref_pic_index)][sr_w][sr_h] =
-                                me_ctx->hme_level1_sad[ME_REF_IDX(list_index, ref_pic_index)][sr_w][sr_h];
-                            continue;
-                        }
+        for (uint8_t sr_h = 0; sr_h < me_ctx->num_hme_sa_h; sr_h++) {
+            for (uint8_t sr_w = 0; sr_w < me_ctx->num_hme_sa_w; sr_w++) {
+                if (me_ctx->prev_me_stage_based_exit_th) {
+                    if (me_ctx->hme_level1_sad[ref][sr_w][sr_h] < (me_ctx->prev_me_stage_based_exit_th >> 2)) {
+                        me_ctx->x_hme_level2_search_center[ref][sr_w][sr_h] =
+                            me_ctx->x_hme_level1_search_center[ref][sr_w][sr_h];
+                        me_ctx->y_hme_level2_search_center[ref][sr_w][sr_h] =
+                            me_ctx->y_hme_level1_search_center[ref][sr_w][sr_h];
+                        me_ctx->hme_level2_sad[ref][sr_w][sr_h] = me_ctx->hme_level1_sad[ref][sr_w][sr_h];
+                        continue;
                     }
-
-                    hme_level_2(
-                        me_ctx,
-                        (int16_t)org_x,
-                        (int16_t)org_y,
-                        block_width,
-                        block_height,
-                        ref_pic,
-                        (int16_t)me_ctx->hme_l2_sa.width,
-                        (int16_t)me_ctx->hme_l2_sa.height,
-                        me_ctx->x_hme_level1_search_center[ME_REF_IDX(list_index, ref_pic_index)][sr_w][sr_h],
-                        me_ctx->y_hme_level1_search_center[ME_REF_IDX(list_index, ref_pic_index)][sr_w][sr_h],
-                        &(me_ctx->hme_level2_sad[ME_REF_IDX(list_index, ref_pic_index)][sr_w][sr_h]),
-                        &(me_ctx->x_hme_level2_search_center[ME_REF_IDX(list_index, ref_pic_index)][sr_w][sr_h]),
-                        &(me_ctx->y_hme_level2_search_center[ME_REF_IDX(list_index, ref_pic_index)][sr_w][sr_h]));
                 }
+
+                hme_level_2(me_ctx,
+                            (int16_t)org_x,
+                            (int16_t)org_y,
+                            block_width,
+                            block_height,
+                            ref_pic,
+                            (int16_t)me_ctx->hme_l2_sa.width,
+                            (int16_t)me_ctx->hme_l2_sa.height,
+                            me_ctx->x_hme_level1_search_center[ref][sr_w][sr_h],
+                            me_ctx->y_hme_level1_search_center[ref][sr_w][sr_h],
+                            &(me_ctx->hme_level2_sad[ref][sr_w][sr_h]),
+                            &(me_ctx->x_hme_level2_search_center[ref][sr_w][sr_h]),
+                            &(me_ctx->y_hme_level2_search_center[ref][sr_w][sr_h]));
             }
-        } // End ref pic loop
-    } // End list loop
+        }
+    } // End ref pic loop
 }
 
 /*******************************************
@@ -2048,160 +1929,115 @@ void set_final_search_centre_sb(PictureParentControlSet* pcs, MeContext* me_ctx)
 
     // Search Center SADs
     uint64_t hmeMvSad = 0;
-    uint32_t list_index;
-    uint8_t  ref_pic_index;
     // Configure HME level 0, level 1 and level 2 from static config parameters
     bool enable_hme_level0_flag = me_ctx->enable_hme_level0_flag;
     bool enable_hme_level1_flag = me_ctx->enable_hme_level1_flag;
     bool enable_hme_level2_flag = me_ctx->enable_hme_level2_flag;
 
-    uint64_t best_cost    = (uint64_t)~0;
-    me_ctx->best_list_idx = 0;
-    me_ctx->best_ref_idx  = 0;
-
     // Uni-Prediction motion estimation loop
-    // Flattened List/Ref Loop
-    for (int ref = 0; ref < me_ctx->num_of_ref_to_search; ++ref) {
-        list_index    = ref / MAX_REF_IDX;
-        ref_pic_index = (uint8_t)(ref % MAX_REF_IDX);
-        // Ref Picture Loop
-        {
-            if (me_ctx->enable_hme_flag) {
-                // Hierarchical ME - Search Center
-                if (enable_hme_level0_flag && !enable_hme_level1_flag && !enable_hme_level2_flag) {
-                    xHmeSearchCenter = me_ctx->x_hme_level0_search_center[ME_REF_IDX(list_index, ref_pic_index)][0][0];
-                    yHmeSearchCenter = me_ctx->y_hme_level0_search_center[ME_REF_IDX(list_index, ref_pic_index)][0][0];
-                    hmeMvSad         = me_ctx->hme_level0_sad[ME_REF_IDX(list_index, ref_pic_index)][0][0];
+    for (int ref = 0; ref < me_ctx->num_of_ref_to_search; ref++) {
+        if (me_ctx->enable_hme_flag) {
+            // Hierarchical ME - Search Center
+            if (enable_hme_level0_flag && !enable_hme_level1_flag && !enable_hme_level2_flag) {
+                xHmeSearchCenter = me_ctx->x_hme_level0_search_center[ref][0][0];
+                yHmeSearchCenter = me_ctx->y_hme_level0_search_center[ref][0][0];
+                hmeMvSad         = me_ctx->hme_level0_sad[ref][0][0];
 
-                    uint32_t search_region_number_in_width  = 1;
-                    uint32_t search_region_number_in_height = 0;
-                    while (search_region_number_in_height < me_ctx->num_hme_sa_h) {
-                        while (search_region_number_in_width < me_ctx->num_hme_sa_w) {
-                            xHmeSearchCenter =
-                                (me_ctx->hme_level0_sad[ME_REF_IDX(list_index, ref_pic_index)]
-                                                       [search_region_number_in_width][search_region_number_in_height] <
-                                 hmeMvSad)
-                                ? me_ctx->x_hme_level0_search_center[ME_REF_IDX(list_index, ref_pic_index)]
-                                                                    [search_region_number_in_width]
-                                                                    [search_region_number_in_height]
-                                : xHmeSearchCenter;
-                            yHmeSearchCenter =
-                                (me_ctx->hme_level0_sad[ME_REF_IDX(list_index, ref_pic_index)]
-                                                       [search_region_number_in_width][search_region_number_in_height] <
-                                 hmeMvSad)
-                                ? me_ctx->y_hme_level0_search_center[ME_REF_IDX(list_index, ref_pic_index)]
-                                                                    [search_region_number_in_width]
-                                                                    [search_region_number_in_height]
-                                : yHmeSearchCenter;
-                            hmeMvSad =
-                                (me_ctx->hme_level0_sad[ME_REF_IDX(list_index, ref_pic_index)]
-                                                       [search_region_number_in_width][search_region_number_in_height] <
-                                 hmeMvSad)
-                                ? me_ctx->hme_level0_sad[ME_REF_IDX(list_index, ref_pic_index)]
-                                                        [search_region_number_in_width][search_region_number_in_height]
-                                : hmeMvSad;
-                            search_region_number_in_width++;
-                        }
-                        search_region_number_in_width = 0;
-                        search_region_number_in_height++;
+                uint32_t search_region_number_in_width  = 1;
+                uint32_t search_region_number_in_height = 0;
+                while (search_region_number_in_height < me_ctx->num_hme_sa_h) {
+                    while (search_region_number_in_width < me_ctx->num_hme_sa_w) {
+                        xHmeSearchCenter = (me_ctx->hme_level0_sad[ref][search_region_number_in_width]
+                                                                  [search_region_number_in_height] < hmeMvSad)
+                            ? me_ctx->x_hme_level0_search_center[ref][search_region_number_in_width]
+                                                                [search_region_number_in_height]
+                            : xHmeSearchCenter;
+                        yHmeSearchCenter = (me_ctx->hme_level0_sad[ref][search_region_number_in_width]
+                                                                  [search_region_number_in_height] < hmeMvSad)
+                            ? me_ctx->y_hme_level0_search_center[ref][search_region_number_in_width]
+                                                                [search_region_number_in_height]
+                            : yHmeSearchCenter;
+                        hmeMvSad         = (me_ctx->hme_level0_sad[ref][search_region_number_in_width]
+                                                                  [search_region_number_in_height] < hmeMvSad)
+                            ? me_ctx->hme_level0_sad[ref][search_region_number_in_width][search_region_number_in_height]
+                            : hmeMvSad;
+                        search_region_number_in_width++;
                     }
+                    search_region_number_in_width = 0;
+                    search_region_number_in_height++;
                 }
-
-                if (enable_hme_level1_flag && !enable_hme_level2_flag) {
-                    xHmeSearchCenter = me_ctx->x_hme_level1_search_center[ME_REF_IDX(list_index, ref_pic_index)][0][0];
-                    yHmeSearchCenter = me_ctx->y_hme_level1_search_center[ME_REF_IDX(list_index, ref_pic_index)][0][0];
-                    hmeMvSad         = me_ctx->hme_level1_sad[ME_REF_IDX(list_index, ref_pic_index)][0][0];
-
-                    uint32_t search_region_number_in_width  = 1;
-                    uint32_t search_region_number_in_height = 0;
-                    while (search_region_number_in_height < me_ctx->num_hme_sa_h) {
-                        while (search_region_number_in_width < me_ctx->num_hme_sa_w) {
-                            xHmeSearchCenter =
-                                (me_ctx->hme_level1_sad[ME_REF_IDX(list_index, ref_pic_index)]
-                                                       [search_region_number_in_width][search_region_number_in_height] <
-                                 hmeMvSad)
-                                ? me_ctx->x_hme_level1_search_center[ME_REF_IDX(list_index, ref_pic_index)]
-                                                                    [search_region_number_in_width]
-                                                                    [search_region_number_in_height]
-                                : xHmeSearchCenter;
-                            yHmeSearchCenter =
-                                (me_ctx->hme_level1_sad[ME_REF_IDX(list_index, ref_pic_index)]
-                                                       [search_region_number_in_width][search_region_number_in_height] <
-                                 hmeMvSad)
-                                ? me_ctx->y_hme_level1_search_center[ME_REF_IDX(list_index, ref_pic_index)]
-                                                                    [search_region_number_in_width]
-                                                                    [search_region_number_in_height]
-                                : yHmeSearchCenter;
-                            hmeMvSad =
-                                (me_ctx->hme_level1_sad[ME_REF_IDX(list_index, ref_pic_index)]
-                                                       [search_region_number_in_width][search_region_number_in_height] <
-                                 hmeMvSad)
-                                ? me_ctx->hme_level1_sad[ME_REF_IDX(list_index, ref_pic_index)]
-                                                        [search_region_number_in_width][search_region_number_in_height]
-                                : hmeMvSad;
-                            search_region_number_in_width++;
-                        }
-                        search_region_number_in_width = 0;
-                        search_region_number_in_height++;
-                    }
-                }
-
-                if (enable_hme_level2_flag) {
-                    xHmeSearchCenter = me_ctx->x_hme_level2_search_center[ME_REF_IDX(list_index, ref_pic_index)][0][0];
-                    yHmeSearchCenter = me_ctx->y_hme_level2_search_center[ME_REF_IDX(list_index, ref_pic_index)][0][0];
-                    hmeMvSad         = me_ctx->hme_level2_sad[ME_REF_IDX(list_index, ref_pic_index)][0][0];
-
-                    uint32_t search_region_number_in_width  = 1;
-                    uint32_t search_region_number_in_height = 0;
-                    while (search_region_number_in_height < me_ctx->num_hme_sa_h) {
-                        while (search_region_number_in_width < me_ctx->num_hme_sa_w) {
-                            xHmeSearchCenter =
-                                (me_ctx->hme_level2_sad[ME_REF_IDX(list_index, ref_pic_index)]
-                                                       [search_region_number_in_width][search_region_number_in_height] <
-                                 hmeMvSad)
-                                ? me_ctx->x_hme_level2_search_center[ME_REF_IDX(list_index, ref_pic_index)]
-                                                                    [search_region_number_in_width]
-                                                                    [search_region_number_in_height]
-                                : xHmeSearchCenter;
-                            yHmeSearchCenter =
-                                (me_ctx->hme_level2_sad[ME_REF_IDX(list_index, ref_pic_index)]
-                                                       [search_region_number_in_width][search_region_number_in_height] <
-                                 hmeMvSad)
-                                ? me_ctx->y_hme_level2_search_center[ME_REF_IDX(list_index, ref_pic_index)]
-                                                                    [search_region_number_in_width]
-                                                                    [search_region_number_in_height]
-                                : yHmeSearchCenter;
-                            hmeMvSad =
-                                (me_ctx->hme_level2_sad[ME_REF_IDX(list_index, ref_pic_index)]
-                                                       [search_region_number_in_width][search_region_number_in_height] <
-                                 hmeMvSad)
-                                ? me_ctx->hme_level2_sad[ME_REF_IDX(list_index, ref_pic_index)]
-                                                        [search_region_number_in_width][search_region_number_in_height]
-                                : hmeMvSad;
-                            search_region_number_in_width++;
-                        }
-                        search_region_number_in_width = 0;
-                        search_region_number_in_height++;
-                    }
-                }
-
-                x_search_center = xHmeSearchCenter;
-                y_search_center = yHmeSearchCenter;
             }
 
-            //sc valid for all cases. 0,0 if hme not done.
-            me_ctx->search_results[ME_REF_IDX(list_index, ref_pic_index)].hme_sc_x = x_search_center;
-            me_ctx->search_results[ME_REF_IDX(list_index, ref_pic_index)].hme_sc_y = y_search_center;
+            if (enable_hme_level1_flag && !enable_hme_level2_flag) {
+                xHmeSearchCenter = me_ctx->x_hme_level1_search_center[ref][0][0];
+                yHmeSearchCenter = me_ctx->y_hme_level1_search_center[ref][0][0];
+                hmeMvSad         = me_ctx->hme_level1_sad[ref][0][0];
 
-            me_ctx->search_results[ME_REF_IDX(list_index, ref_pic_index)].hme_sad =
-                hmeMvSad; //this is not valid in all cases. only when HME is done, and when HMELevel2 is done
-            //also for base layer some references are redundant!!
-            if (hmeMvSad < best_cost) {
-                best_cost             = hmeMvSad;
-                me_ctx->best_list_idx = list_index;
-                me_ctx->best_ref_idx  = ref_pic_index;
+                uint32_t search_region_number_in_width  = 1;
+                uint32_t search_region_number_in_height = 0;
+                while (search_region_number_in_height < me_ctx->num_hme_sa_h) {
+                    while (search_region_number_in_width < me_ctx->num_hme_sa_w) {
+                        xHmeSearchCenter = (me_ctx->hme_level1_sad[ref][search_region_number_in_width]
+                                                                  [search_region_number_in_height] < hmeMvSad)
+                            ? me_ctx->x_hme_level1_search_center[ref][search_region_number_in_width]
+                                                                [search_region_number_in_height]
+                            : xHmeSearchCenter;
+                        yHmeSearchCenter = (me_ctx->hme_level1_sad[ref][search_region_number_in_width]
+                                                                  [search_region_number_in_height] < hmeMvSad)
+                            ? me_ctx->y_hme_level1_search_center[ref][search_region_number_in_width]
+                                                                [search_region_number_in_height]
+                            : yHmeSearchCenter;
+                        hmeMvSad         = (me_ctx->hme_level1_sad[ref][search_region_number_in_width]
+                                                                  [search_region_number_in_height] < hmeMvSad)
+                            ? me_ctx->hme_level1_sad[ref][search_region_number_in_width][search_region_number_in_height]
+                            : hmeMvSad;
+                        search_region_number_in_width++;
+                    }
+                    search_region_number_in_width = 0;
+                    search_region_number_in_height++;
+                }
             }
+
+            if (enable_hme_level2_flag) {
+                xHmeSearchCenter = me_ctx->x_hme_level2_search_center[ref][0][0];
+                yHmeSearchCenter = me_ctx->y_hme_level2_search_center[ref][0][0];
+                hmeMvSad         = me_ctx->hme_level2_sad[ref][0][0];
+
+                uint32_t search_region_number_in_width  = 1;
+                uint32_t search_region_number_in_height = 0;
+                while (search_region_number_in_height < me_ctx->num_hme_sa_h) {
+                    while (search_region_number_in_width < me_ctx->num_hme_sa_w) {
+                        xHmeSearchCenter = (me_ctx->hme_level2_sad[ref][search_region_number_in_width]
+                                                                  [search_region_number_in_height] < hmeMvSad)
+                            ? me_ctx->x_hme_level2_search_center[ref][search_region_number_in_width]
+                                                                [search_region_number_in_height]
+                            : xHmeSearchCenter;
+                        yHmeSearchCenter = (me_ctx->hme_level2_sad[ref][search_region_number_in_width]
+                                                                  [search_region_number_in_height] < hmeMvSad)
+                            ? me_ctx->y_hme_level2_search_center[ref][search_region_number_in_width]
+                                                                [search_region_number_in_height]
+                            : yHmeSearchCenter;
+                        hmeMvSad         = (me_ctx->hme_level2_sad[ref][search_region_number_in_width]
+                                                                  [search_region_number_in_height] < hmeMvSad)
+                            ? me_ctx->hme_level2_sad[ref][search_region_number_in_width][search_region_number_in_height]
+                            : hmeMvSad;
+                        search_region_number_in_width++;
+                    }
+                    search_region_number_in_width = 0;
+                    search_region_number_in_height++;
+                }
+            }
+
+            x_search_center = xHmeSearchCenter;
+            y_search_center = yHmeSearchCenter;
         }
+
+        // search centre valid for all cases. (0,0) if hme not done.
+        me_ctx->search_results[ref].hme_sc_x = x_search_center;
+        me_ctx->search_results[ref].hme_sc_y = y_search_center;
+
+        // this is not valid in all cases. only when HME is done, and when HMELevel2 is done
+        me_ctx->search_results[ref].hme_sad = hmeMvSad;
     }
 }
 
@@ -2210,29 +2046,24 @@ static void init_zz_sad(PictureParentControlSet* pcs, MeContext* me_ctx, uint32_
     const uint32_t block_width  = me_ctx->b64_width;
     const uint32_t block_height = me_ctx->b64_height;
     uint32_t       best_zz_sad  = MAX_U32;
-    // Flattened List/Ref Loop
-    for (int ref = 0; ref < me_ctx->num_of_ref_to_search; ++ref) {
-        int                list_i  = ref / MAX_REF_IDX;
-        uint8_t            ref_i   = (uint8_t)(ref % MAX_REF_IDX);
-        PictureBufferDesc* ref_pic = me_ctx->me_ds_ref_array[ME_REF_IDX(list_i, ref_i)].picture_ptr;
+    for (int ref = 0; ref < me_ctx->num_of_ref_to_search; ref++) {
+        PictureBufferDesc* ref_pic = me_ctx->me_ds_ref_array[ref].picture_ptr;
         uint32_t           zz_sad  = get_zz_sad(ref_pic, me_ctx, org_x, org_y, block_width, block_height);
         //normalize for incomplete b64
-        zz_sad                                    = (zz_sad * 64 * 64) / (block_width * block_height);
-        me_ctx->zz_sad[ME_REF_IDX(list_i, ref_i)] = zz_sad;
-        best_zz_sad                               = MIN(best_zz_sad, zz_sad);
+        zz_sad              = (zz_sad * 64 * 64) / (block_width * block_height);
+        me_ctx->zz_sad[ref] = zz_sad;
+        best_zz_sad         = MIN(best_zz_sad, zz_sad);
     }
     const uint32_t zz_th = me_ctx->me_hme_prune_ctrls.zz_sad_th;
     if (me_ctx->temporal_layer_index > 0 && best_zz_sad < zz_th) {
-        for (int ref = 0; ref < me_ctx->num_of_ref_to_search; ++ref) {
-            int     list_i = ref / MAX_REF_IDX;
-            uint8_t ref_i  = (uint8_t)(ref % MAX_REF_IDX);
+        for (int ref = 0; ref < me_ctx->num_of_ref_to_search; ref++) {
             if (ref < 2) {
                 continue;
             }
 
             const uint32_t zz_sad_pct = me_ctx->me_hme_prune_ctrls.zz_sad_pct;
-            if ((me_ctx->zz_sad[ME_REF_IDX(list_i, ref_i)] - best_zz_sad) * 100 > (zz_sad_pct * best_zz_sad)) {
-                me_ctx->search_results[ME_REF_IDX(list_i, ref_i)].do_ref = 0;
+            if ((me_ctx->zz_sad[ref] - best_zz_sad) * 100 > (zz_sad_pct * best_zz_sad)) {
+                me_ctx->search_results[ref].do_ref = 0;
             }
         }
     }
@@ -2246,7 +2077,7 @@ static void init_zz_sad(PictureParentControlSet* pcs, MeContext* me_ctx, uint32_
             me_safe_limit_refs = true;
         }
 
-        for (int ref = 0; ref < me_ctx->num_of_ref_to_search; ++ref) {
+        for (int ref = 0; ref < me_ctx->num_of_ref_to_search; ref++) {
             if (me_safe_limit_refs && ref > 1) {
                 me_ctx->search_results[ref].do_ref = 0;
             }
@@ -2290,8 +2121,7 @@ static void hme_b64(PictureParentControlSet* pcs, uint32_t org_x, uint32_t org_y
     set_final_search_centre_sb(pcs, me_ctx);
 
     if (me_ctx->me_type == ME_MCTF) {
-        if (ABS(me_ctx->search_results[ME_REF_IDX(0, 0)].hme_sc_x) >
-            ABS(me_ctx->search_results[ME_REF_IDX(0, 0)].hme_sc_y)) {
+        if (ABS(me_ctx->search_results[0].hme_sc_x) > ABS(me_ctx->search_results[0].hme_sc_y)) {
             me_ctx->tf_tot_horz_blks++;
         } else {
             me_ctx->tf_tot_vert_blks++;
@@ -2303,13 +2133,13 @@ static void hme_prune_ref_and_adjust_sr(MeContext* me_ctx) {
     uint16_t prune_ref_th = me_ctx->me_hme_prune_ctrls.prune_ref_if_hme_sad_dev_bigger_than_th;
     if (me_ctx->me_hme_prune_ctrls.enable_me_hme_ref_pruning && (prune_ref_th != (uint16_t)~0)) {
         uint64_t best = (uint64_t)~0;
-        for (int ref = 0; ref < me_ctx->num_of_ref_to_search; ++ref) {
+        for (int ref = 0; ref < me_ctx->num_of_ref_to_search; ref++) {
             if (me_ctx->search_results[ref].hme_sad < best) {
                 best = me_ctx->search_results[ref].hme_sad;
             }
         }
         // Prune references based on HME sad
-        for (int ref = 0; ref < me_ctx->num_of_ref_to_search; ++ref) {
+        for (int ref = 0; ref < me_ctx->num_of_ref_to_search; ref++) {
             // Never prune ref_idx 0 (nearest ref) of either list
             if (ref < 2) {
                 continue;
@@ -2325,7 +2155,7 @@ static void hme_prune_ref_and_adjust_sr(MeContext* me_ctx) {
         uint16_t reduce_me_sr_based_on_hme_sad_abs_th =
             me_ctx->me_sr_adjustment_ctrls.reduce_me_sr_based_on_hme_sad_abs_th;
         // Reduce the ME search region if the hme sad is low
-        for (int ref = 0; ref < me_ctx->num_of_ref_to_search; ++ref) {
+        for (int ref = 0; ref < me_ctx->num_of_ref_to_search; ref++) {
             if (ABS(me_ctx->search_results[ref].hme_sc_x) <= mv_length_th &&
                 ABS(me_ctx->search_results[ref].hme_sc_y) <= mv_length_th &&
                 me_ctx->search_results[ref].hme_sad < stationary_hme_sad_abs_th) {
@@ -2363,51 +2193,40 @@ static void construct_me_candidate_array(PictureParentControlSet* pcs, MeContext
 
         // Determine the best ME distortion
         for (int ref = 0; ref < me_ctx->num_of_ref_to_search; ref++) {
-            uint32_t list_index = ref / MAX_REF_IDX;
-            uint32_t ref_pic    = ref % MAX_REF_IDX;
-            blk_do_ref[ME_REF_IDX(list_index, ref_pic)] =
-                me_ctx->search_results[ME_REF_IDX(list_index, ref_pic)].do_ref;
-            if (blk_do_ref[ME_REF_IDX(list_index, ref_pic)] == 0) {
+            blk_do_ref[ref] = me_ctx->search_results[ref].do_ref;
+            if (blk_do_ref[ref] == 0) {
                 continue;
             }
 
-            best_me_dist = me_ctx->p_sb_best_sad[ME_REF_IDX(list_index, ref_pic)][n_idx] < best_me_dist
-                ? me_ctx->p_sb_best_sad[ME_REF_IDX(list_index, ref_pic)][n_idx]
-                : best_me_dist;
+            best_me_dist = me_ctx->p_sb_best_sad[ref][n_idx] < best_me_dist ? me_ctx->p_sb_best_sad[ref][n_idx]
+                                                                            : best_me_dist;
         }
 
         me_ctx->me_distortion[pu_index] = best_me_dist;
         // Unipred candidates
-        for (int ref = 0; ref < me_ctx->num_of_ref_to_search; ++ref) {
+        for (int ref = 0; ref < me_ctx->num_of_ref_to_search; ref++) {
             // Once a Unipred candidate has been added and PU-level candidates aren't needed,
             // stop considering additional references (matches original nested-loop condition).
             if (!use_me_pu && me_cand_offset != 0) {
                 break;
             }
-            uint32_t list_index    = ref / MAX_REF_IDX;
-            uint32_t ref_pic_index = ref % MAX_REF_IDX;
 
             //ME was skipped, so do not add this Unipred candidate
-            if (blk_do_ref[ME_REF_IDX(list_index, ref_pic_index)] == 0) {
+            if (blk_do_ref[ref] == 0) {
                 continue;
             }
 
             if (me_prune_th > 0) {
-                current_to_best_dist_distance = (me_ctx->p_sb_best_sad[ME_REF_IDX(list_index, ref_pic_index)][n_idx] -
-                                                 best_me_dist) *
-                    100;
+                current_to_best_dist_distance = (me_ctx->p_sb_best_sad[ref][n_idx] - best_me_dist) * 100;
                 if (current_to_best_dist_distance > (best_me_dist * me_prune_th)) {
-                    blk_do_ref[ME_REF_IDX(list_index, ref_pic_index)] = 0;
+                    blk_do_ref[ref] = 0;
                     continue;
                 }
             }
             if (use_me_pu) {
-                assert(list_index < 2);
-                assert(ref_pic_index <= 4);
-                assert(list_index * 4 + ref_pic_index < 7);
-                me_candidate_array[list_index * 4 + ref_pic_index].valid = 1;
-                me_candidate_array[list_index * 4 + ref_pic_index].mv.as_int =
-                    me_ctx->p_sb_best_mv[ME_REF_IDX(list_index, ref_pic_index)][n_idx];
+                assert(ref < 7);
+                me_candidate_array[ref].valid     = 1;
+                me_candidate_array[ref].mv.as_int = me_ctx->p_sb_best_mv[ref][n_idx];
             }
             me_cand_offset++;
         }
@@ -2440,28 +2259,27 @@ static void perform_gm_detection(
             }
             MeCandidate* me_candidate = &(pcs->pa_me_data->me_results[sb_index][n_idx * pcs->pa_me_data->max_cand]);
 
-            uint32_t list_index = 0, ref_pic_index = 0;
+            uint32_t valid_ref = 0;
             for (int ref = 0; ref < pcs->av2_cm->ref_frames_info.num_total_refs; ref++) {
                 if (me_candidate[ref].valid) {
-                    list_index    = ref / 4;
-                    ref_pic_index = ref % 4;
+                    valid_ref = ref;
                     break;
                 }
             }
 
             // Active block detection
             const int active_th = 4;
-            int       mx        = _MVXT(me_ctx->p_sb_best_mv[ME_REF_IDX(list_index, ref_pic_index)][n_idx]) * 4;
+            int       mx        = _MVXT(me_ctx->p_sb_best_mv[valid_ref][n_idx]) * 4;
             if (mx < -active_th) {
-                per_sig_cnt[ME_REF_IDX(list_index, ref_pic_index)][0][0]++;
+                per_sig_cnt[valid_ref][0][0]++;
             } else if (mx > active_th) {
-                per_sig_cnt[ME_REF_IDX(list_index, ref_pic_index)][0][1]++;
+                per_sig_cnt[valid_ref][0][1]++;
             }
-            int my = _MVYT(me_ctx->p_sb_best_mv[ME_REF_IDX(list_index, ref_pic_index)][n_idx]) * 4;
+            int my = _MVYT(me_ctx->p_sb_best_mv[valid_ref][n_idx]) * 4;
             if (my < -active_th) {
-                per_sig_cnt[ME_REF_IDX(list_index, ref_pic_index)][1][0]++;
+                per_sig_cnt[valid_ref][1][0]++;
             } else if (my > active_th) {
-                per_sig_cnt[ME_REF_IDX(list_index, ref_pic_index)][1][1]++;
+                per_sig_cnt[valid_ref][1][1]++;
             }
 
             tot_cnt++;
@@ -2476,28 +2294,27 @@ static void perform_gm_detection(
             }
             MeCandidate* me_candidate = &(pcs->pa_me_data->me_results[sb_index][n_idx * pcs->pa_me_data->max_cand]);
 
-            uint32_t list_index = 0, ref_pic_index = 0;
+            uint32_t valid_ref = 0;
             for (int ref = 0; ref < pcs->av2_cm->ref_frames_info.num_total_refs; ref++) {
                 if (me_candidate[ref].valid) {
-                    list_index    = ref / 4;
-                    ref_pic_index = ref % 4;
+                    valid_ref = ref;
                     break;
                 }
             }
 
             // Active block detection
             const int active_th = 32;
-            int       mx        = _MVXT(me_ctx->p_sb_best_mv[ME_REF_IDX(list_index, ref_pic_index)][n_idx]) * 4;
+            int       mx        = _MVXT(me_ctx->p_sb_best_mv[valid_ref][n_idx]) * 4;
             if (mx < -active_th) {
-                per_sig_cnt[ME_REF_IDX(list_index, ref_pic_index)][0][0]++;
+                per_sig_cnt[valid_ref][0][0]++;
             } else if (mx > active_th) {
-                per_sig_cnt[ME_REF_IDX(list_index, ref_pic_index)][0][1]++;
+                per_sig_cnt[valid_ref][0][1]++;
             }
-            int my = _MVYT(me_ctx->p_sb_best_mv[ME_REF_IDX(list_index, ref_pic_index)][n_idx]) * 4;
+            int my = _MVYT(me_ctx->p_sb_best_mv[valid_ref][n_idx]) * 4;
             if (my < -active_th) {
-                per_sig_cnt[ME_REF_IDX(list_index, ref_pic_index)][1][0]++;
+                per_sig_cnt[valid_ref][1][0]++;
             } else if (my > active_th) {
-                per_sig_cnt[ME_REF_IDX(list_index, ref_pic_index)][1][1]++;
+                per_sig_cnt[valid_ref][1][1]++;
             }
 
             tot_cnt++;
@@ -2633,7 +2450,7 @@ SvtErrorType svt_aom_motion_estimation_b64(
     // HME: Perform Hierarchical Motion Estimation for all reference frames for the current 64x64 block.
     hme_b64(pcs, b64_origin_x, b64_origin_y, me_ctx, input_ptr);
 
-    if (me_ctx->me_type == ME_MCTF && me_ctx->search_results[ME_REF_IDX(0, 0)].hme_sad < me_ctx->tf_me_exit_th) {
+    if (me_ctx->me_type == ME_MCTF && me_ctx->search_results[0].hme_sad < me_ctx->tf_me_exit_th) {
         me_ctx->tf_use_pred_64x64_only_th = (uint8_t)~0;
         return return_error;
     }

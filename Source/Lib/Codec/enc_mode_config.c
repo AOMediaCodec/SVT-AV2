@@ -626,7 +626,6 @@ static void svt_aom_set_prehme_ctrls(MeContext* me_ctx, uint8_t level) {
         ctrl->prehme_sa_cfg[1].sa_min = (SearchArea){144, 3};
         ctrl->prehme_sa_cfg[1].sa_max = (SearchArea){496, 3};
         ctrl->skip_search_line        = 0;
-        ctrl->l1_early_exit           = 0;
         break;
     case 2:
         ctrl->enable = 1;
@@ -637,7 +636,6 @@ static void svt_aom_set_prehme_ctrls(MeContext* me_ctx, uint8_t level) {
         ctrl->prehme_sa_cfg[1].sa_min = (SearchArea){96, 3};
         ctrl->prehme_sa_cfg[1].sa_max = (SearchArea){384, 3};
         ctrl->skip_search_line        = 0;
-        ctrl->l1_early_exit           = 0;
         break;
     case 3:
         ctrl->enable = 1;
@@ -646,20 +644,8 @@ static void svt_aom_set_prehme_ctrls(MeContext* me_ctx, uint8_t level) {
         ctrl->prehme_sa_cfg[0].sa_max = (SearchArea){8, 350};
         // horizontal shape search region
         ctrl->prehme_sa_cfg[1].sa_min = (SearchArea){32, 7};
-        ctrl->prehme_sa_cfg[1].sa_max = (SearchArea){200, 7};
-        ctrl->skip_search_line        = 1;
-        ctrl->l1_early_exit           = 0;
-        break;
-    case 4:
-        ctrl->enable = 1;
-        // vertical shape search region
-        ctrl->prehme_sa_cfg[0].sa_min = (SearchArea){8, 100};
-        ctrl->prehme_sa_cfg[0].sa_max = (SearchArea){8, 350};
-        // horizontal shape search region
-        ctrl->prehme_sa_cfg[1].sa_min = (SearchArea){32, 7};
         ctrl->prehme_sa_cfg[1].sa_max = (SearchArea){128, 7};
         ctrl->skip_search_line        = 1;
-        ctrl->l1_early_exit           = 1;
         break;
     default:
         assert(0);
@@ -790,7 +776,7 @@ void svt_aom_sig_deriv_me(SequenceControlSet* scs, PictureParentControlSet* pcs,
         me_ctx->reduce_hme_l0_sr_th_min = 0;
         me_ctx->reduce_hme_l0_sr_th_max = 0;
     }
-    // Set pre-hme level (0-2)
+    // Set pre-hme level
     uint8_t prehme_level = 0;
     if (sc_class1) {
         prehme_level = rtc_tune ? 1 : 2;
@@ -798,7 +784,7 @@ void svt_aom_sig_deriv_me(SequenceControlSet* scs, PictureParentControlSet* pcs,
         if (enc_mode <= ENC_M8) {
             prehme_level = 2;
         } else if (enc_mode <= ENC_M11) {
-            prehme_level = 4;
+            prehme_level = 3;
         } else {
             prehme_level = 0;
         }
@@ -806,7 +792,7 @@ void svt_aom_sig_deriv_me(SequenceControlSet* scs, PictureParentControlSet* pcs,
         if (enc_mode <= ENC_M8) {
             prehme_level = 2;
         } else if (enc_mode <= ENC_M10) {
-            prehme_level = 4;
+            prehme_level = 3;
         } else {
             prehme_level = 0;
         }
@@ -814,7 +800,7 @@ void svt_aom_sig_deriv_me(SequenceControlSet* scs, PictureParentControlSet* pcs,
         if (enc_mode <= ENC_M7) {
             prehme_level = 2;
         } else if (enc_mode <= ENC_M11) {
-            prehme_level = 4;
+            prehme_level = 3;
         } else {
             prehme_level = 0;
         }
@@ -825,10 +811,8 @@ void svt_aom_sig_deriv_me(SequenceControlSet* scs, PictureParentControlSet* pcs,
 
     svt_aom_set_prehme_ctrls(me_ctx, prehme_level);
 
-    // Set hme/me based reference pruning level (0-4)
-
+    // Set hme/me based reference pruning level
     uint8_t me_ref_prune_level = 0;
-
     if (sc_class1) {
         if (enc_mode <= ENC_M2) {
             me_ref_prune_level = 1;
@@ -956,7 +940,7 @@ void svt_aom_sig_deriv_me_tf(PictureParentControlSet* pcs, MeContext* me_ctx) {
     uint8_t prehme_level = 0;
     svt_aom_set_prehme_ctrls(me_ctx, prehme_level);
 
-    // Set hme/me based reference pruning level (0-4)
+    // Set hme/me based reference pruning level
     // Ref pruning is disallowed for TF in motion_estimate_sb()
     svt_aom_set_me_hme_ref_prune_ctrls(me_ctx, 0);
 
