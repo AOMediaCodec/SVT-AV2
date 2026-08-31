@@ -1367,7 +1367,7 @@ bool svt_aom_is_pic_used_as_ref(uint32_t hierarchical_levels, uint32_t temporal_
 * Note that the reference in the DPB will be valid, but the actual picture being referenced
 * will be different than expected.
 */
-static void set_ref_list_counts(PictureParentControlSet* pcs) {
+static void set_ref_count(PictureParentControlSet* pcs) {
     if (pcs->slice_type == I_SLICE) {
         pcs->av2_cm->ref_frames_info.num_total_refs = 0;
         return;
@@ -1425,11 +1425,17 @@ static void set_ref_list_counts(PictureParentControlSet* pcs) {
     pcs->av2_cm->ref_frames_info.num_total_refs = MIN(
         unique_count, is_base ? mrp_ctrls->base_ref_count : mrp_ctrls->non_base_ref_count);
     assert(IMPLIES(pcs->is_overlay, pcs->av2_cm->ref_frames_info.num_total_refs == 1));
+
+    // For unused ref slots, set them to follow the first ref. Should still be unused
+    for (int i = pcs->av2_cm->ref_frames_info.num_total_refs; i < INTER_REFS_PER_FRAME; i++) {
+        av1_rps->ref_dpb_index[i] = av1_rps->ref_dpb_index[0];
+        av1_rps->ref_poc_array[i] = av1_rps->ref_poc_array[0];
+    }
 }
 
 #if UPDATE_DPB
 static INLINE void update_ref_poc_array(uint16_t* ref_dpb_idx, uint64_t* ref_poc_array, DpbEntry* dpb) {
-    for (int i = 0; i < 7; i++) {
+    for (int i = 0; i < INTER_REFS_PER_FRAME; i++) {
         // If DPB entry is invalid, set ref to 0th ref (which is always valid)
         if (!dpb[ref_dpb_idx[i]].ref_valid) {
             ref_dpb_idx[i] = 0;
@@ -1469,7 +1475,7 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
     }
 
     // Initialize ref frame count to 0. For ISLICE it will remain 0; for inter frames, it should be updated in
-    // set_ref_list_counts. There is a check below to ensure the count does not remain 0.
+    // set_ref_count. There is a check below to ensure the count does not remain 0.
     pcs->av2_cm->ref_frames_info.num_total_refs                        = 0;
     pcs->av2_cm->ref_frames_info.num_valid_refs_with_restricted_ref    = 0;
     pcs->av2_cm->ref_frames_info.num_valid_refs_without_restricted_ref = 0;
@@ -1483,7 +1489,7 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
 #endif
         if (frm_hdr->frame_type == KEY_FRAME) {
             set_key_frame_rps(pcs, ctx);
-            set_ref_list_counts(pcs);
+            set_ref_count(pcs);
             if (IS_SFRAME_FLEXIBLE_INSERT(scs->static_config.sframe_mode)) {
                 decide_sframe_mg(pcs, enc_ctx, ctx);
             }
@@ -1534,7 +1540,7 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
         }
 
         update_ref_poc_array(ref_dpb_index, ref_poc_array, ctx->dpb);
-        set_ref_list_counts(pcs);
+        set_ref_count(pcs);
         set_frame_display_params(pcs, ctx, mg_idx);
     } else if (scs->static_config.pred_structure == LOW_DELAY &&
                scs->static_config.rate_control_mode == SVT_AV2_RC_MODE_CQP_OR_CRF) {
@@ -1595,7 +1601,7 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
 
         update_ref_poc_array(ref_dpb_index, ref_poc_array, ctx->dpb);
 
-        set_ref_list_counts(pcs);
+        set_ref_count(pcs);
         // to make sure the long base reference is in base layer
         if (/*scs->static_config.pred_structure == LOW_DELAY &&*/ (pcs->picture_number - ctx->last_long_base_pic) >=
                 long_base_pic &&
@@ -1764,7 +1770,7 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
 
         update_ref_poc_array(ref_dpb_index, ref_poc_array, ctx->dpb);
 
-        set_ref_list_counts(pcs);
+        set_ref_count(pcs);
         // to make sure the long base reference is in base layer
         if (scs->static_config.pred_structure == LOW_DELAY &&
             (pcs->picture_number - ctx->last_long_base_pic) >= long_base_pic && pcs->temporal_layer_index == 0) {
@@ -1791,7 +1797,7 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
         ref_dpb_index[6] = base7_idx;
 
         update_ref_poc_array(ref_dpb_index, ref_poc_array, ctx->dpb);
-        set_ref_list_counts(pcs);
+        set_ref_count(pcs);
 
         ctx->lay0_toggle            = CIRC_INC(ctx->lay0_toggle, 0, 7);
         av1_rps->refresh_frame_mask = 1 << ctx->lay0_toggle;
@@ -1874,7 +1880,7 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
             break;
         }
         update_ref_poc_array(ref_dpb_index, ref_poc_array, ctx->dpb);
-        set_ref_list_counts(pcs);
+        set_ref_count(pcs);
 
         if (!set_frame_display_params(pcs, ctx, mg_idx)) {
             if (temporal_layer < hierarchical_levels) {
@@ -1998,7 +2004,7 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
 
         update_ref_poc_array(ref_dpb_index, ref_poc_array, ctx->dpb);
 
-        set_ref_list_counts(pcs);
+        set_ref_count(pcs);
         // to make sure the long base reference is in base layer
         if (scs->static_config.pred_structure == LOW_DELAY &&
             (pcs->picture_number - ctx->last_long_base_pic) >= long_base_pic && pcs->temporal_layer_index == 0) {
@@ -2183,7 +2189,7 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
         }
 
         update_ref_poc_array(ref_dpb_index, ref_poc_array, ctx->dpb);
-        set_ref_list_counts(pcs);
+        set_ref_count(pcs);
 
         if (!set_frame_display_params(pcs, ctx, mg_idx)) {
             if (temporal_layer < hierarchical_levels) {
@@ -2452,7 +2458,7 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
         }
 
         update_ref_poc_array(ref_dpb_index, ref_poc_array, ctx->dpb);
-        set_ref_list_counts(pcs);
+        set_ref_count(pcs);
 
         if (!set_frame_display_params(pcs, ctx, mg_idx)) {
             if (temporal_layer < hierarchical_levels) {
@@ -2867,7 +2873,7 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
         }
 
         update_ref_poc_array(ref_dpb_index, ref_poc_array, ctx->dpb);
-        set_ref_list_counts(pcs);
+        set_ref_count(pcs);
 
         if (!set_frame_display_params(pcs, ctx, mg_idx)) {
             if (temporal_layer < hierarchical_levels) {
