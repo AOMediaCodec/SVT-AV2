@@ -1939,7 +1939,7 @@ void svt_aom_set_gm_controls(PictureParentControlSet* pcs, uint8_t gm_level) {
 
     case 1:
         gm_ctrls->enabled                 = 1;
-        gm_ctrls->identiy_exit            = 0;
+        gm_ctrls->identity_exit           = 0;
         gm_ctrls->search_start_model      = ROTZOOM;
         gm_ctrls->search_end_model        = AFFINE;
         gm_ctrls->skip_identity           = 0;
@@ -1957,7 +1957,7 @@ void svt_aom_set_gm_controls(PictureParentControlSet* pcs, uint8_t gm_level) {
         break;
     case 2:
         gm_ctrls->enabled                 = 1;
-        gm_ctrls->identiy_exit            = 1;
+        gm_ctrls->identity_exit           = 1;
         gm_ctrls->search_start_model      = ROTZOOM;
         gm_ctrls->search_end_model        = ROTZOOM;
         gm_ctrls->skip_identity           = 0;
@@ -1974,7 +1974,7 @@ void svt_aom_set_gm_controls(PictureParentControlSet* pcs, uint8_t gm_level) {
         break;
     case 3:
         gm_ctrls->enabled                 = 1;
-        gm_ctrls->identiy_exit            = 1;
+        gm_ctrls->identity_exit           = 1;
         gm_ctrls->search_start_model      = ROTZOOM;
         gm_ctrls->search_end_model        = ROTZOOM;
         gm_ctrls->skip_identity           = 0;
@@ -1993,7 +1993,7 @@ void svt_aom_set_gm_controls(PictureParentControlSet* pcs, uint8_t gm_level) {
         break;
     case 4:
         gm_ctrls->enabled                 = 1;
-        gm_ctrls->identiy_exit            = 1;
+        gm_ctrls->identity_exit           = 1;
         gm_ctrls->search_start_model      = ROTZOOM;
         gm_ctrls->search_end_model        = ROTZOOM;
         gm_ctrls->skip_identity           = 1;
@@ -2296,7 +2296,10 @@ void svt_aom_sig_deriv_pre_analysis_scs(SequenceControlSet* scs) {
 * true -- in same frame size
 * false -- reference picture not exist or in difference frame size
 */
-bool svt_aom_is_ref_same_size(PictureControlSet* pcs, uint8_t list_idx, uint8_t ref_idx) {
+static bool svt_aom_is_ref_same_size(PictureControlSet* pcs, MV_REFERENCE_FRAME ref) {
+    if (ref >= pcs->ppcs->av2_cm->ref_frames_info.num_total_refs) {
+        return false;
+    }
     // skip the checking if reference scaling is disabled
     if (pcs->ppcs->is_not_scaled) {
         return true;
@@ -2304,11 +2307,11 @@ bool svt_aom_is_ref_same_size(PictureControlSet* pcs, uint8_t list_idx, uint8_t 
     if (pcs->slice_type != B_SLICE) {
         return false;
     }
-    if (pcs->ref_pic_ptr_array[ME_REF_IDX(list_idx, ref_idx)] == NULL) {
+    if (pcs->ref_pic_ptr_array[ref] == NULL) {
         return false;
     }
 
-    ReferenceObject* ref_obj = (ReferenceObject*)pcs->ref_pic_ptr_array[ME_REF_IDX(list_idx, ref_idx)]->object_ptr;
+    ReferenceObject* ref_obj = (ReferenceObject*)pcs->ref_pic_ptr_array[ref]->object_ptr;
     if (ref_obj == NULL || ref_obj->reference_picture == NULL) {
         return false;
     }
@@ -2541,14 +2544,11 @@ static void set_depth_removal_level_controls(PictureControlSet* pcs, ModeDecisio
             // Use info from ref. frames (if available)
             bool use_ref_info = true;
             if (use_ref_info) {
-                const bool is_ref_l0_avail = svt_aom_is_ref_same_size(pcs, REF_LIST_0, 0);
-                const bool is_ref_l1_avail = pcs->ppcs->av2_cm->ref_frames_info.num_total_refs > 1
-                    ? svt_aom_is_ref_same_size(pcs, REF_LIST_0, 1)
-                    : 0;
+                const bool is_ref_l0_avail = svt_aom_is_ref_same_size(pcs, 0);
+                const bool is_ref_l1_avail = svt_aom_is_ref_same_size(pcs, 1);
 
                 if (pcs->slice_type != I_SLICE && is_ref_l0_avail) {
-                    ReferenceObject* ref_obj_l0 =
-                        (ReferenceObject*)pcs->ref_pic_ptr_array[ME_REF_IDX(REF_LIST_0, 0)]->object_ptr;
+                    ReferenceObject* ref_obj_l0 = (ReferenceObject*)pcs->ref_pic_ptr_array[0]->object_ptr;
 
                     uint8_t sb_min_sq_size = (uint8_t)~0;
 
@@ -2557,8 +2557,7 @@ static void set_depth_removal_level_controls(PictureControlSet* pcs, ModeDecisio
                     }
 
                     if (pcs->slice_type == B_SLICE && is_ref_l1_avail) {
-                        ReferenceObject* ref_obj_l1 =
-                            (ReferenceObject*)pcs->ref_pic_ptr_array[ME_REF_IDX(REF_LIST_0, 1)]->object_ptr;
+                        ReferenceObject* ref_obj_l1 = (ReferenceObject*)pcs->ref_pic_ptr_array[1]->object_ptr;
 
                         if (abs((int)(pcs->picture_number - ref_obj_l1->ref_poc)) <= 1) {
                             sb_min_sq_size = MIN(sb_min_sq_size, ref_obj_l1->sb_min_sq_size[ctx->sb_index]);
@@ -5614,13 +5613,12 @@ static void mfmv_controls(PictureControlSet* pcs, uint8_t mfmv_level) {
         }
         assert(pcs->slice_type != I_SLICE);
         // Maintain using mfmv if at least 1 of the closest refefrace frame(s) has mfmv enabled
-        ReferenceObject* ref_obj_l0 = (ReferenceObject*)pcs->ref_pic_ptr_array[ME_REF_IDX(REF_LIST_0, 0)]->object_ptr;
+        ReferenceObject* ref_obj_l0 = (ReferenceObject*)pcs->ref_pic_ptr_array[0]->object_ptr;
         if (ref_obj_l0->is_mfmv_used) {
             cm->features.allow_ref_frame_mvs = 1;
         }
         if (pcs->slice_type == B_SLICE && ppcs->av2_cm->ref_frames_info.num_total_refs > 1) {
-            ReferenceObject* ref_obj_l1 =
-                (ReferenceObject*)pcs->ref_pic_ptr_array[ME_REF_IDX(REF_LIST_0, 1)]->object_ptr;
+            ReferenceObject* ref_obj_l1 = (ReferenceObject*)pcs->ref_pic_ptr_array[1]->object_ptr;
             if (ref_obj_l1->is_mfmv_used) {
                 cm->features.allow_ref_frame_mvs = 1;
             }
