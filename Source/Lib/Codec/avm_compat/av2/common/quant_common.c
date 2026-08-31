@@ -128,11 +128,7 @@ int av2_q_clamped(int qindex, int delta, int base_dc_delta_q, avm_bit_depth_t bi
     if ((qindex == 0) && (delta + base_dc_delta_q <= 0)) {
         q_clamped = 0;
     } else {
-        q_clamped = clamp(qindex + base_dc_delta_q + delta,
-                          1,
-                          bit_depth == AVM_BITS_8        ? MAXQ_8_BITS
-                              : bit_depth == AVM_BITS_10 ? MAXQ_10_BITS
-                                                         : MAXQ);
+        q_clamped = clamp(qindex + base_dc_delta_q + delta, 1, MAXQ_FOR_GIVEN_BIT_DEPTH(bit_depth));
     }
     return q_clamped;
 }
@@ -163,11 +159,7 @@ int32_t av2_dc_quant_QTX(int qindex, int delta, int base_dc_delta_q, avm_bit_dep
     if ((qindex == 0) && (delta + base_dc_delta_q <= 0)) {
         q_clamped = 0;
     } else {
-        q_clamped = clamp(qindex + base_dc_delta_q + delta,
-                          1,
-                          bit_depth == AVM_BITS_8        ? MAXQ_8_BITS
-                              : bit_depth == AVM_BITS_10 ? MAXQ_10_BITS
-                                                         : MAXQ);
+        q_clamped = clamp(qindex + base_dc_delta_q + delta, 1, MAXQ_FOR_GIVEN_BIT_DEPTH(bit_depth));
     }
 
     if (q_clamped == 0) {
@@ -225,11 +217,7 @@ int32_t av2_ac_quant_QTX(int qindex, int delta, int base_ac_delta_q, avm_bit_dep
     if ((qindex == 0) && (delta + base_ac_delta_q <= 0)) {
         q_clamped = 0;
     } else {
-        q_clamped = clamp(qindex + base_ac_delta_q + delta,
-                          1,
-                          bit_depth == AVM_BITS_8        ? MAXQ_8_BITS
-                              : bit_depth == AVM_BITS_10 ? MAXQ_10_BITS
-                                                         : MAXQ);
+        q_clamped = clamp(qindex + base_ac_delta_q + delta, 1, MAXQ_FOR_GIVEN_BIT_DEPTH(bit_depth));
     }
 
     if (q_clamped == 0) {
