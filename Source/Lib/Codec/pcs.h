@@ -521,8 +521,8 @@ typedef enum CorrespondenceMethod {
 typedef struct GmControls {
     // 0: disable GM, 1: Enable GM
     uint8_t enabled;
-    // 0: generate GM params for both list_0 and list_1, 1: do not generate GM params for list_1 if
-    // list_0/ref_idx_0 is id
+    // 0: generate GM params for all refs, 1: do not generate GM params for ref > 1 if
+    // ref 0 and 1 are identity
     uint8_t identity_exit;
     // GM supports three models: TRANSLATION, ROTZOOM, AFFINE. Set the start and end models to be searched
     // Set the starting model to be searched for GM (TRANSLATION, ROTZOOM, AFFINE)

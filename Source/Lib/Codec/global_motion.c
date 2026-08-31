@@ -237,7 +237,7 @@ static void correspondence_from_corners(GmControls* gm_ctrls, uint8_t* frm_buffe
 }
 
 static void correspondence_from_mvs(PictureParentControlSet* pcs, Correspondence* correspondences,
-                                    int* num_correspondences, uint8_t list_idx, uint8_t ref_idx) {
+                                    int* num_correspondences, MV_REFERENCE_FRAME ref) {
     int count_correspondences = 0;
     // 0: 64x64, 1: 32x32, 2: 16x16, 3: 8x8
     const CorrespondenceMethod mv_search_lvl = pcs->gm_ctrls.correspondence_method;
@@ -275,43 +275,26 @@ static void correspondence_from_mvs(PictureParentControlSet* pcs, Correspondence
                     }
                 }
 
-                MeCandidate* me_cand_array = &(pcs->pa_me_data->me_results[b64_idx][n_idx * pcs->pa_me_data->max_cand]);
-
-                // Find MV for the block for the appropriate reference frame
-                Mv   mv;
-                bool found_mv = false;
-                for (int ref = 0; ref < pcs->av2_cm->ref_frames_info.num_total_refs; ref++) {
-                    const MeCandidate* me_cand = &me_cand_array[ref];
-                    if (!me_cand->valid) {
-                        continue;
-                    }
-
-                    uint8_t cand_list_idx = ref / 4;
-                    uint8_t cand_ref_idx  = ref % 4;
-                    if (list_idx == cand_list_idx && ref_idx == cand_ref_idx) {
-                        mv.as_int = me_cand->mv.as_int;
-                        found_mv  = true;
-                        break;
-                    }
+                MeCandidate* me_cand = &(pcs->pa_me_data->me_results[b64_idx][n_idx * pcs->pa_me_data->max_cand + ref]);
+                if (!me_cand->valid) {
+                    continue;
                 }
 
-                if (found_mv) {
-                    // clang-format off
-                    const int shift = pcs->gm_downsample_level == GM_DOWN ? 1
-                                    : pcs->gm_downsample_level == GM_DOWN16 ? 2
-                                    : 0;
-                    const uint8_t b64_size = pcs->scs->b64_size;
-                    correspondences[count_correspondences].x =
-                        ((b64_x * b64_size) + (i % blocks_per_line) * block_size) >> shift; // x
-                    correspondences[count_correspondences].y =
-                        ((b64_y * b64_size) + (i / blocks_per_line) * block_size) >> shift; // y
-                    correspondences[count_correspondences].rx =
-                        ((b64_x * b64_size) + (i % blocks_per_line) * block_size + mv.x) >> shift; // rx
-                    correspondences[count_correspondences].ry =
-                        ((b64_y * b64_size) + (i / blocks_per_line) * block_size + mv.y) >> shift; // ry
-                    count_correspondences++;
-                    // clang-format on
-                }
+                // clang-format off
+                const int shift = pcs->gm_downsample_level == GM_DOWN ? 1
+                    : pcs->gm_downsample_level == GM_DOWN16 ? 2
+                    : 0;
+                const uint8_t b64_size = pcs->scs->b64_size;
+                correspondences[count_correspondences].x =
+                    ((b64_x * b64_size) + (i % blocks_per_line) * block_size) >> shift; // x
+                correspondences[count_correspondences].y =
+                    ((b64_y * b64_size) + (i / blocks_per_line) * block_size) >> shift; // y
+                correspondences[count_correspondences].rx =
+                    ((b64_x * b64_size) + (i % blocks_per_line) * block_size + me_cand->mv.x) >> shift; // rx
+                correspondences[count_correspondences].ry =
+                    ((b64_y * b64_size) + (i / blocks_per_line) * block_size + me_cand->mv.y) >> shift; // ry
+                count_correspondences++;
+                // clang-format on
             }
         }
     }
@@ -321,9 +304,9 @@ static void correspondence_from_mvs(PictureParentControlSet* pcs, Correspondence
 // Generate the corresponding points for the current ref frame. The corners of the current frame are input.
 // The function will compute the corners of the ref frame and then generate the correspondence points.
 void gm_compute_correspondence(PictureParentControlSet* pcs, uint8_t* frm_buffer, int frm_width, int frm_height,
-                               int frm_stride, int* frm_corners, int num_frm_corners, uint8_t* ref, int ref_stride,
-                               Correspondence* correspondences, int* num_correspondences, uint8_t list_idx,
-                               uint8_t ref_idx) {
+                               int frm_stride, int* frm_corners, int num_frm_corners, uint8_t* ref_pic,
+                               int ref_pic_stride, Correspondence* correspondences, int* num_correspondences,
+                               MV_REFERENCE_FRAME ref_idx) {
     if (pcs->gm_ctrls.correspondence_method == CORNERS) {
         correspondence_from_corners(&pcs->gm_ctrls,
                                     frm_buffer,
@@ -332,13 +315,13 @@ void gm_compute_correspondence(PictureParentControlSet* pcs, uint8_t* frm_buffer
                                     frm_stride,
                                     frm_corners,
                                     num_frm_corners,
-                                    ref,
-                                    ref_stride,
+                                    ref_pic,
+                                    ref_pic_stride,
                                     correspondences,
                                     num_correspondences);
     } else {
         assert(pcs->gm_ctrls.correspondence_method <= MV_8x8 && pcs->gm_ctrls.correspondence_method >= MV_64x64);
-        correspondence_from_mvs(pcs, correspondences, num_correspondences, list_idx, ref_idx);
+        correspondence_from_mvs(pcs, correspondences, num_correspondences, ref_idx);
     }
 }
 
