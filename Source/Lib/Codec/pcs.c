@@ -529,7 +529,9 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
     bool gdf_enabled = svt_aom_get_gdf_level_default(init_data_ptr->enc_mode,
                                                      (int8_t)init_data_ptr->static_config.enable_gdf) != 0;
     if (enable_restoration || gdf_enabled) {
-        return_error = svt_av2_alloc_restoration_buffers(object_ptr, init_data_ptr->av1_cm);
+        if (svt_av2_alloc_restoration_buffers(object_ptr, init_data_ptr->av1_cm) != SVT_ErrorNone) {
+            return SVT_ErrorInsufficientResources;
+        }
     }
 
     //if ((is_16bit) || (init_data_ptr->is_16bit_pipeline))

@@ -936,7 +936,6 @@ void svt_av2_coded_frames_stat_calc(PictureParentControlSet* ppcs) {
                 ? 0
                 : rc->coded_frames_stat_queue_head_index + 1;
 
-            queue_entry_ptr = (rc->coded_frames_stat_queue[rc->coded_frames_stat_queue_head_index]);
         }
     }
 }

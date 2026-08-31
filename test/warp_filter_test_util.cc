@@ -256,8 +256,7 @@ void AV1WarpFilterTest::RunCheckOutput(warp_affine_func test_impl) {
     uint8_t *output2 = new uint8_t[output_n];
     int32_t mat[8];
     int16_t alpha, beta, gamma, delta;
-    ConvolveParams conv_params =
-        SV1_get_conv_params_no_round(ref, 0, 0, NULL, 0, 0, bd);
+    ConvolveParams conv_params;
     ConvBufType *dsta = new ConvBufType[output_n];
     ConvBufType *dstb = new ConvBufType[output_n];
     for (i = 0; i < output_n; ++i) {
@@ -600,8 +599,7 @@ void AV1HighbdWarpFilterTest::RunCheckOutput(
     uint16_t *output2 = new uint16_t[output_n];
     int32_t mat[8];
     int16_t alpha, beta, gamma, delta;
-    ConvolveParams conv_params =
-        SV1_get_conv_params_no_round(ref, 0, 0, NULL, 0, 0, bd);
+    ConvolveParams conv_params;
     ConvBufType *dsta = new ConvBufType[output_n];
     ConvBufType *dstb = new ConvBufType[output_n];
     for (i = 0; i < output_n; ++i) {

@@ -658,8 +658,6 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
                     uint8_t* left0_col;
                     above0_row = above0_data + MAX_TPL_SIZE;
                     left0_col  = left0_data + MAX_TPL_SIZE;
-                    above_row  = above_data + MAX_TPL_SIZE;
-                    left_col   = left_data + MAX_TPL_SIZE;
 
                     // Fill Neighbor Arrays
                     svt_aom_update_neighbor_samples_array_open_loop_mb(1,
