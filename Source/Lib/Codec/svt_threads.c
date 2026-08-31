@@ -431,8 +431,6 @@ SvtErrorType svt_set_cond_var(CondVar* cond_var, int32_t newval) {
 */
 
 SvtErrorType svt_wait_cond_var(CondVar* cond_var, int32_t input) {
-    SvtErrorType return_error;
-
 #ifdef _WIN32
 
     EnterCriticalSection(&cond_var->cs);
@@ -440,15 +438,21 @@ SvtErrorType svt_wait_cond_var(CondVar* cond_var, int32_t input) {
         SleepConditionVariableCS(&cond_var->cv, &cond_var->cs, INFINITE);
     }
     LeaveCriticalSection(&cond_var->cs);
-    return_error = SVT_ErrorNone;
 #else
-    return_error = pthread_mutex_lock(&cond_var->m_mutex);
-    while (cond_var->val == input) {
-        return_error = pthread_cond_wait(&cond_var->m_cond, &cond_var->m_mutex);
+    if (pthread_mutex_lock(&cond_var->m_mutex)) {
+        return SVT_ErrorMutexUnresponsive;
     }
-    return_error = pthread_mutex_unlock(&cond_var->m_mutex);
+    while (cond_var->val == input) {
+        if (pthread_cond_wait(&cond_var->m_cond, &cond_var->m_mutex)) {
+            (void)pthread_mutex_unlock(&cond_var->m_mutex);
+            return SVT_ErrorMutexUnresponsive;
+        }
+    }
+    if (pthread_mutex_unlock(&cond_var->m_mutex)) {
+        return SVT_ErrorMutexUnresponsive;
+    }
 #endif
-    return return_error;
+    return SVT_ErrorNone;
 }
 
 void svt_run_once(OnceType* once_control, OnceFn init_routine) {
