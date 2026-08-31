@@ -594,9 +594,9 @@ static int get_ref_frame_rate(ModeDecisionContext* ctx, AV2_COMMON* cm, MACROBLO
         ctx->ref_costs_initialized = 1;
     }
     if (is_inter_ref_frame(mbmi->ref_frame[1])) {
-        rate += ctx->ref_costs_comp[mbmi->ref_frame[0]][mbmi->ref_frame[1]];
+        rate += ctx->ref_costs_comp[COMPACT_INDEX0_NRS(mbmi->ref_frame[0])][COMPACT_INDEX1_NRS(mbmi->ref_frame[1])];
     } else {
-        rate += ctx->ref_costs_single[mbmi->ref_frame[0]];
+        rate += ctx->ref_costs_single[COMPACT_INDEX0_NRS(mbmi->ref_frame[0])];
     }
 
     return rate;
