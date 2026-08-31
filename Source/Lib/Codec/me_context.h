@@ -337,7 +337,7 @@ typedef struct MvBasedSearchAdj {
 typedef struct MeContext {
     Dctor dctor;
     // Search region stride
-    uint32_t interpolated_full_stride[ME_NUM_REFS];
+    uint32_t interpolated_full_stride[INTER_REFS_PER_FRAME];
     uint32_t me_distortion[SQUARE_PU_COUNT];
 
     uint32_t   tf_decay_factor_fp16[MAX_PLANES];
@@ -351,7 +351,7 @@ typedef struct MeContext {
     uint32_t           quarter_b64_buffer_stride;
     uint8_t*           sixteenth_b64_buffer;
     uint32_t           sixteenth_b64_buffer_stride;
-    uint8_t*           integer_buffer_ptr[ME_NUM_REFS];
+    uint8_t*           integer_buffer_ptr[INTER_REFS_PER_FRAME];
     uint32_t*          p_best_sad_8x8;
     uint32_t*          p_best_sad_16x16;
     uint32_t*          p_best_sad_32x32;
@@ -363,8 +363,8 @@ typedef struct MeContext {
     uint32_t           p_sad32x32[4];
     uint32_t           p_sad16x16[16];
     uint32_t           p_sad8x8[64];
-    uint32_t           p_sb_best_sad[ME_NUM_REFS][SQUARE_PU_COUNT];
-    uint32_t           p_sb_best_mv[ME_NUM_REFS][SQUARE_PU_COUNT];
+    uint32_t           p_sb_best_sad[INTER_REFS_PER_FRAME][SQUARE_PU_COUNT];
+    uint32_t           p_sb_best_mv[INTER_REFS_PER_FRAME][SQUARE_PU_COUNT];
     uint32_t*          p_best_full_pel_mv8x8;
     uint32_t*          p_best_full_pel_mv16x16;
     uint32_t*          p_best_full_pel_mv32x32;
@@ -393,26 +393,29 @@ typedef struct MeContext {
     SearchAreaMinMax hme_l0_sa_default_tf; // Total HME Level-0 search area TF
     SearchArea       hme_l1_sa; // HME Level-1 search area per HME-L0 search centre
     SearchArea       hme_l2_sa; // HME Level-2 search area per HME-L1 search centre
-    SearchResults    search_results[ME_NUM_REFS];
-    uint32_t         reduce_me_sr_divisor[ME_NUM_REFS];
+    SearchResults    search_results[INTER_REFS_PER_FRAME];
+    uint32_t         reduce_me_sr_divisor[INTER_REFS_PER_FRAME];
 
-    SearchInfo  prehme_data[ME_NUM_REFS][SEARCH_REGION_COUNT];
+    SearchInfo  prehme_data[INTER_REFS_PER_FRAME][SEARCH_REGION_COUNT];
     PreHmeCtrls prehme_ctrl;
-    int16_t     x_hme_level0_search_center[ME_NUM_REFS][SVT_HME_SEARCH_AREA_COLUMN_MAX_COUNT]
+    int16_t     x_hme_level0_search_center[INTER_REFS_PER_FRAME][SVT_HME_SEARCH_AREA_COLUMN_MAX_COUNT]
                                           [SVT_HME_SEARCH_AREA_ROW_MAX_COUNT];
-    int16_t     y_hme_level0_search_center[ME_NUM_REFS][SVT_HME_SEARCH_AREA_COLUMN_MAX_COUNT]
+    int16_t     y_hme_level0_search_center[INTER_REFS_PER_FRAME][SVT_HME_SEARCH_AREA_COLUMN_MAX_COUNT]
                                           [SVT_HME_SEARCH_AREA_ROW_MAX_COUNT];
-    uint64_t    hme_level0_sad[ME_NUM_REFS][SVT_HME_SEARCH_AREA_COLUMN_MAX_COUNT][SVT_HME_SEARCH_AREA_ROW_MAX_COUNT];
-    int16_t     x_hme_level1_search_center[ME_NUM_REFS][SVT_HME_SEARCH_AREA_COLUMN_MAX_COUNT]
+    uint64_t    hme_level0_sad[INTER_REFS_PER_FRAME][SVT_HME_SEARCH_AREA_COLUMN_MAX_COUNT]
+                              [SVT_HME_SEARCH_AREA_ROW_MAX_COUNT];
+    int16_t     x_hme_level1_search_center[INTER_REFS_PER_FRAME][SVT_HME_SEARCH_AREA_COLUMN_MAX_COUNT]
                                           [SVT_HME_SEARCH_AREA_ROW_MAX_COUNT];
-    int16_t     y_hme_level1_search_center[ME_NUM_REFS][SVT_HME_SEARCH_AREA_COLUMN_MAX_COUNT]
+    int16_t     y_hme_level1_search_center[INTER_REFS_PER_FRAME][SVT_HME_SEARCH_AREA_COLUMN_MAX_COUNT]
                                           [SVT_HME_SEARCH_AREA_ROW_MAX_COUNT];
-    uint64_t    hme_level1_sad[ME_NUM_REFS][SVT_HME_SEARCH_AREA_COLUMN_MAX_COUNT][SVT_HME_SEARCH_AREA_ROW_MAX_COUNT];
-    int16_t     x_hme_level2_search_center[ME_NUM_REFS][SVT_HME_SEARCH_AREA_COLUMN_MAX_COUNT]
+    uint64_t    hme_level1_sad[INTER_REFS_PER_FRAME][SVT_HME_SEARCH_AREA_COLUMN_MAX_COUNT]
+                              [SVT_HME_SEARCH_AREA_ROW_MAX_COUNT];
+    int16_t     x_hme_level2_search_center[INTER_REFS_PER_FRAME][SVT_HME_SEARCH_AREA_COLUMN_MAX_COUNT]
                                           [SVT_HME_SEARCH_AREA_ROW_MAX_COUNT];
-    int16_t     y_hme_level2_search_center[ME_NUM_REFS][SVT_HME_SEARCH_AREA_COLUMN_MAX_COUNT]
+    int16_t     y_hme_level2_search_center[INTER_REFS_PER_FRAME][SVT_HME_SEARCH_AREA_COLUMN_MAX_COUNT]
                                           [SVT_HME_SEARCH_AREA_ROW_MAX_COUNT];
-    uint64_t    hme_level2_sad[ME_NUM_REFS][SVT_HME_SEARCH_AREA_COLUMN_MAX_COUNT][SVT_HME_SEARCH_AREA_ROW_MAX_COUNT];
+    uint64_t    hme_level2_sad[INTER_REFS_PER_FRAME][SVT_HME_SEARCH_AREA_COLUMN_MAX_COUNT]
+                              [SVT_HME_SEARCH_AREA_ROW_MAX_COUNT];
     // ------- Context for Alt-Ref ME ------
     void* alt_ref_reference_ptr;
     // Open Loop ME
@@ -423,7 +426,7 @@ typedef struct MeContext {
     uint8_t temporal_layer_index;
     // Flag will be true if the current frame is used as a reference picture by other frames.
     bool                      is_ref;
-    DownScaledBufDescPtrArray me_ds_ref_array[ME_NUM_REFS];
+    DownScaledBufDescPtrArray me_ds_ref_array[INTER_REFS_PER_FRAME];
     // tf
     uint8_t  tf_chroma;
     int      tf_frame_index;
@@ -453,14 +456,14 @@ typedef struct MeContext {
     uint32_t tf_me_exit_th;
     uint8_t  tf_use_pred_64x64_only_th;
     uint8_t  tf_subpel_early_exit_th;
-    uint32_t zz_sad[ME_NUM_REFS];
+    uint32_t zz_sad[INTER_REFS_PER_FRAME];
     uint32_t me_early_exit_th;
     uint32_t me_safe_limit_zz_th;
     uint32_t tf_tot_vert_blks; //total vertical motion blocks in TF
     uint32_t tf_tot_horz_blks; //total horizontal motion blocks in TF
     uint32_t b64_width;
     uint32_t b64_height;
-    uint8_t  performed_phme[ME_NUM_REFS][2];
+    uint8_t  performed_phme[INTER_REFS_PER_FRAME][2];
     uint32_t prev_me_stage_based_exit_th;
 } MeContext;
 

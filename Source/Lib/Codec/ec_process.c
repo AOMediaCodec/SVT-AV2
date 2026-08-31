@@ -379,11 +379,9 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
         svt_release_mutex(pcs->entropy_coding_pic_mutex);
         if (pic_ready) {
             // Release the reference Pictures from both lists
-            for (REF_FRAME_MINUS1 ref = LAST; ref < ALT + 1; ref++) {
-                const uint8_t list_idx = get_list_idx(ref + 1);
-                const uint8_t ref_idx  = get_ref_frame_idx(ref + 1);
-                if (pcs->ref_pic_ptr_array[ME_REF_IDX(list_idx, ref_idx)] != NULL) {
-                    svt_release_object(pcs->ref_pic_ptr_array[ME_REF_IDX(list_idx, ref_idx)]);
+            for (int ref = 0; ref < pcs->ppcs->av2_cm->ref_frames_info.num_total_refs; ref++) {
+                if (pcs->ref_pic_ptr_array[ref] != NULL) {
+                    svt_release_object(pcs->ref_pic_ptr_array[ref]);
                 }
             }
             frame_entropy_done = true;

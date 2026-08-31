@@ -25,8 +25,8 @@ static uint16_t NOINLINE clamp_qindex(SequenceControlSet* scs, int qindex) {
     return (uint16_t)CLIP3(qmin, qmax, qindex);
 }
 
-static ReferenceObject* get_ref_obj(PictureControlSet* pcs, RefList ref_list, int idx) {
-    return pcs->ref_pic_ptr_array[ME_REF_IDX(ref_list, idx)]->object_ptr;
+static ReferenceObject* get_ref_obj(PictureControlSet* pcs, int ref) {
+    return pcs->ref_pic_ptr_array[ref]->object_ptr;
 }
 
 static int get_active_quality(int q, int boost, int low, int high, const int* low_motion_minq,
@@ -918,7 +918,7 @@ static int calc_active_best_quality_no_stats_cbr(PictureControlSet* pcs, int act
             }
         } else {
             // Inherit qp from reference qps. Derive the temporal layer of the reference pictures
-            ReferenceObject* ref_obj        = get_ref_obj(pcs, REF_LIST_0, 0);
+            ReferenceObject* ref_obj        = get_ref_obj(pcs, 0);
             uint16_t         ref_base_q_idx = pcs->ref_base_q_idx[0];
             uint8_t          max_tmp_layer  = ref_obj->tmp_layer_idx;
             int              dist           = abs((int)pcs->picture_number - (int)ref_obj->ref_poc);
@@ -926,9 +926,7 @@ static int calc_active_best_quality_no_stats_cbr(PictureControlSet* pcs, int act
 
             // Check remaining list0 refs
             for (int i = 1; i < ppcs->av2_cm->ref_frames_info.num_total_refs; i++) {
-                int list_idx = i / 4;
-                int ref_idx  = i % 4;
-                ref_obj      = get_ref_obj(pcs, list_idx, ref_idx);
+                ref_obj = get_ref_obj(pcs, i);
                 if (ref_obj->slice_type != I_SLICE) {
                     // If ref is from lower temporal layer(or the same but a temporally closer ref), or the
                     // first ref was an I_SLICE, update the QP info
@@ -1223,9 +1221,7 @@ static int rc_pick_q_and_bounds(PictureControlSet* pcs) {
 static int NOINLINE find_min_ref_base_q_idx(PictureControlSet* pcs) {
     int ref_base_q_idx = INT_MAX;
     for (int i = 0; i < pcs->ppcs->av2_cm->ref_frames_info.num_total_refs; i++) {
-        int              list_idx = i / 4;
-        int              ref_idx  = i % 4;
-        ReferenceObject* ref_obj  = get_ref_obj(pcs, list_idx, ref_idx);
+        ReferenceObject* ref_obj  = get_ref_obj(pcs, i);
         bool             pic_used = ref_obj->tmp_layer_idx < pcs->temporal_layer_index || pcs->scs->use_flat_ipp;
         if (pcs->ref_slice_type[i] != I_SLICE && pic_used) {
             ref_base_q_idx = MIN(ref_base_q_idx, pcs->ref_base_q_idx[i]);
@@ -1267,7 +1263,7 @@ void svt_av2_rc_calc_qindex_rate_control(PictureControlSet* pcs, SequenceControl
         if (!scs->static_config.gop_constraint_rc) {
             uint64_t cur_dist = 0, ref_dist = 0;
 
-            ReferenceObject* ref_obj_l0 = get_ref_obj(pcs, REF_LIST_0, 0);
+            ReferenceObject* ref_obj_l0 = get_ref_obj(pcs, 0);
             for (uint32_t sb_index = 0; sb_index < pcs->b64_total_count; ++sb_index) {
                 ref_dist += ref_obj_l0->sb_me_64x64_dist[sb_index];
                 cur_dist += ppcs->me_64x64_distortion[sb_index];

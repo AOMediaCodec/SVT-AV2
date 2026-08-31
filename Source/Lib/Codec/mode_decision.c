@@ -637,12 +637,7 @@ static void inj_comp_modes(PictureControlSet* pcs, ModeDecisionContext* ctx, uin
 #endif
 
     // Distortion-based ref pruning for compound types
-    const uint8_t ref_idx_0  = get_ref_frame_idx(avg_cand->block_mi.ref_frame[0]);
-    const uint8_t ref_idx_1  = get_ref_frame_idx(avg_cand->block_mi.ref_frame[1]);
-    const uint8_t list_idx_0 = get_list_idx(avg_cand->block_mi.ref_frame[0]);
-    const uint8_t list_idx_1 = get_list_idx(avg_cand->block_mi.ref_frame[1]);
-    if (!is_valid_bipred_ref(
-            ctx, INTER_COMP_GROUP, ME_REF_IDX(list_idx_0, ref_idx_0), ME_REF_IDX(list_idx_1, ref_idx_1))) {
+    if (!is_valid_bipred_ref(ctx, INTER_COMP_GROUP, avg_cand->mbmi.ref_frame[0], avg_cand->mbmi.ref_frame[1])) {
         return;
     }
 

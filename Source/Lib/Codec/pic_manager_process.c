@@ -718,13 +718,10 @@ void* svt_aom_picture_manager_kernel(void* input_ptr) {
 
             RefFrameMapPair* ref_frame_map_pairs = av2_cm->ref_frame_map_pairs;
             if (entry_ppcs->slice_type == B_SLICE) {
-                for (REF_FRAME_MINUS1 ref = LAST; ref < ALT + 1; ref++) {
+                for (int ref = 0; ref < av2_cm->ref_frames_info.num_total_refs; ref++) {
                     // hardcode the reference for the overlay frame
                     uint64_t ref_poc = entry_ppcs->is_overlay ? entry_ppcs->picture_number
                                                               : entry_ppcs->av1_ref_signal.ref_poc_array[ref];
-
-                    uint8_t list_idx = get_list_idx(ref + 1);
-                    uint8_t ref_idx  = get_ref_frame_idx(ref + 1);
 
                     ref_entry = search_ref_in_ref_queue(enc_ctx, ref_poc);
                     assert(ref_entry != 0);
@@ -732,10 +729,12 @@ void* svt_aom_picture_manager_kernel(void* input_ptr) {
 
                     // Set the Reference Object
                     ReferenceObject* ref_obj = (ReferenceObject*)ref_entry->reference_object_ptr->object_ptr;
-                    child_pcs->ref_pic_ptr_array[ME_REF_IDX(list_idx, ref_idx)] = ref_entry->reference_object_ptr;
-                    child_pcs->ref_base_q_idx[ME_REF_IDX(list_idx, ref_idx)]    = ref_obj->base_q_idx;
-                    child_pcs->ref_slice_type[ME_REF_IDX(list_idx, ref_idx)]    = ref_obj->slice_type;
-                    child_pcs->ref_pic_r0[ME_REF_IDX(list_idx, ref_idx)]        = ref_obj->r0;
+                    // Increment the reference's live_count b/c current pic will use it as a ref
+                    svt_object_inc_live_count(ref_entry->reference_object_ptr, 1);
+                    child_pcs->ref_pic_ptr_array[ref] = ref_entry->reference_object_ptr;
+                    child_pcs->ref_base_q_idx[ref]    = ref_obj->base_q_idx;
+                    child_pcs->ref_slice_type[ref]    = ref_obj->slice_type;
+                    child_pcs->ref_pic_r0[ref]        = ref_obj->r0;
 
                     av2_cm->ref_frame_map[get_ref_frame_map_idx(av2_cm, ref)] = &ref_obj->avm_ref_buf;
 
@@ -747,10 +746,6 @@ void* svt_aom_picture_manager_kernel(void* input_ptr) {
                     cur_ref->height      = ref_obj->mi_rows << MI_SIZE_LOG2;
                     cur_ref->width       = ref_obj->mi_cols << MI_SIZE_LOG2;
 
-                    // Increment the Reference's liveCount by the number of tiles in the
-                    // input picture
-                    svt_object_inc_live_count(ref_entry->reference_object_ptr, 1);
-
 #if DEBUG_SFRAME
                     if (scs->static_config.pass != ENC_FIRST_PASS) {
                         fprintf(stderr,
@@ -758,7 +753,7 @@ void* svt_aom_picture_manager_kernel(void* input_ptr) {
                                 "frame %d, ref frame remain dep count %d\n",
                                 (int)child_pcs->picture_number,
                                 entry_ppcs->temporal_layer_index,
-                                (int)child_pcs->ppcs->ref_pic_poc_array[ME_REF_IDX(REF_LIST_0, ref_idx)],
+                                (int)child_pcs->ppcs->ref_pic_poc_array[ref],
                                 ref_entry->dependent_count);
                     }
 #endif

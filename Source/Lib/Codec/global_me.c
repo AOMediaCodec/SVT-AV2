@@ -186,7 +186,7 @@ void svt_aom_global_motion_estimation(PictureParentControlSet* pcs, PictureBuffe
     PaReferenceObject* pa_reference_object   = (PaReferenceObject*)pcs->pa_ref_pic_wrapper->object_ptr;
     PictureBufferDesc* quarter_picture_ptr   = pa_reference_object->quarter_downsampled_picture_ptr;
     PictureBufferDesc* sixteenth_picture_ptr = pa_reference_object->sixteenth_downsampled_picture_ptr;
-    WarpedMotionParams gm_params[ME_NUM_REFS];
+    WarpedMotionParams gm_params[INTER_REFS_PER_FRAME];
     // Initilize wmtype to be IDENTITY for all references frames
     for (int ref = 0; ref < pcs->av2_cm->ref_frames_info.num_total_refs; ++ref) {
         gm_params[ref].wmtype = IDENTITY;
