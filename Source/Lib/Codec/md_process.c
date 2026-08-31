@@ -27,6 +27,9 @@ const int percents[2][FIXED_QP_OFFSET_COUNT] = {
 static void mode_decision_context_dctor(Ptr p) {
     ModeDecisionContext* obj = (ModeDecisionContext*)p;
 
+    SVT_FREE_ALIGNED_ARRAY(obj->tmp_conv_buf);
+    SVT_FREE_ALIGNED_ARRAY(obj->seg_mask_buf);
+
     for (CandClass cand_class_it = CAND_CLASS_0; cand_class_it < CAND_CLASS_TOTAL; cand_class_it++) {
         SVT_FREE_ARRAY(obj->cand_buff_indices[cand_class_it]);
     }
@@ -320,6 +323,10 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     uint32_t   buffer_index;
 
     ctx->sb_size = sb_size;
+
+    memset(ctx->md_levels_buf, 0, sizeof(ctx->md_levels_buf));
+    SVT_MALLOC_ALIGNED_ARRAY(ctx->tmp_conv_buf, MAX_SB_SQUARE);
+    SVT_MALLOC_ALIGNED_ARRAY(ctx->seg_mask_buf, 2 * MAX_SB_SQUARE);
     (void)color_format;
     UNUSED(encoder_bit_depth);
 
