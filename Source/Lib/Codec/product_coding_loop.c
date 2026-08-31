@@ -1856,7 +1856,7 @@ sb_max_rf_idx: The maximum rf_idx selected by any TPL block in the SB
 */
 
 static bool get_sb_tpl_inter_stats(PictureControlSet* pcs, ModeDecisionContext* ctx, uint8_t* sb_inter_selection,
-                                   uint8_t* sb_max_list0_ref_idx, uint8_t* sb_max_list1_ref_idx) {
+                                   uint8_t* sb_max_ref_idx) {
     PictureParentControlSet* ppcs = pcs->ppcs;
 
     // Check that TPL data is available and that INTRA was tested in TPL.
@@ -1880,9 +1880,9 @@ static bool get_sb_tpl_inter_stats(PictureControlSet* pcs, ModeDecisionContext* 
         const int sb_cols = MAX(1, sb_geom->width / tpl_blk_size);
         const int sb_rows = MAX(1, sb_geom->height / tpl_blk_size);
 
-        uint8_t tot_cnt             = 0;
-        uint8_t inter_cnt           = 0;
-        uint8_t max_list_ref_idx[2] = {0};
+        int tot_cnt     = 0;
+        int inter_cnt   = 0;
+        int max_ref_idx = 0;
 
         // Loop over all blocks in the SB
         for (int i = 0; i < sb_rows; i++) {
@@ -1892,12 +1892,7 @@ static bool get_sb_tpl_inter_stats(PictureControlSet* pcs, ModeDecisionContext* 
             for (int j = 0; j < sb_cols; j++) {
                 tot_cnt++;
                 if (!is_intra_mode(tpl_src_stats_buffer->best_mode)) {
-                    uint8_t list_index    = tpl_src_stats_buffer->best_rf_idx < 4 ? 0 : 1;
-                    uint8_t ref_pic_index = tpl_src_stats_buffer->best_rf_idx >= 4
-                        ? (tpl_src_stats_buffer->best_rf_idx - 4)
-                        : tpl_src_stats_buffer->best_rf_idx;
-
-                    max_list_ref_idx[list_index] = MAX(max_list_ref_idx[list_index], ref_pic_index);
+                    max_ref_idx = MAX(max_ref_idx, tpl_src_stats_buffer->best_rf_idx);
                     inter_cnt++;
                 }
 
@@ -1906,38 +1901,32 @@ static bool get_sb_tpl_inter_stats(PictureControlSet* pcs, ModeDecisionContext* 
         }
 
         *sb_inter_selection   = (inter_cnt * 100) / tot_cnt;
-        *sb_max_list0_ref_idx = max_list_ref_idx[0];
-        *sb_max_list1_ref_idx = max_list_ref_idx[1];
+        *sb_max_ref_idx       = max_ref_idx;
         return 1;
     }
     return 0;
 }
 
 static void perform_md_reference_pruning(PictureControlSet* pcs, ModeDecisionContext* ctx) {
-    uint32_t early_inter_distortion_array[MAX_NUM_OF_REF_PIC_LIST * REF_LIST_MAX_DEPTH];
+    uint32_t early_inter_distortion_array[INTER_REFS_PER_FRAME];
     svt_memset(early_inter_distortion_array, 0xFE, sizeof(early_inter_distortion_array));
     uint32_t offset_tab[INTER_REFS_PER_FRAME] = {0};
     svt_memset(ctx->ref_filtering_res, 0, sizeof(ctx->ref_filtering_res));
     uint32_t min_dist     = (uint32_t)~0;
     int      use_tpl_info = 0;
-    uint8_t  sb_max_list0_ref_idx;
-    uint8_t  sb_max_list1_ref_idx;
+    uint8_t  sb_max_ref_idx;
     uint8_t  sb_inter_selection;
     if (ctx->ref_pruning_ctrls.use_tpl_info_offset && pcs->ppcs->tpl_ctrls.enable) {
-        if (get_sb_tpl_inter_stats(pcs, ctx, &sb_inter_selection, &sb_max_list0_ref_idx, &sb_max_list1_ref_idx)) {
+        if (get_sb_tpl_inter_stats(pcs, ctx, &sb_inter_selection, &sb_max_ref_idx)) {
             use_tpl_info = 1;
         }
     }
     for (int ref = 0; ref < pcs->ppcs->av2_cm->ref_frames_info.num_total_refs; ++ref) {
-        const MvReferenceFrame rf = av2_ref_to_av1_ref(ref);
 
         uint32_t best_mvp_distortion = (int32_t)~0;
-        uint8_t  list_idx            = get_list_idx(rf);
-        uint8_t  ref_idx             = get_ref_frame_idx(rf);
         // Only use TPL info if all references are tested
         if (use_tpl_info) {
-            if ((list_idx == 0 && ref_idx > sb_max_list0_ref_idx) ||
-                (list_idx == 1 && ref_idx > sb_max_list1_ref_idx)) {
+            if (ref > sb_max_ref_idx) {
                 offset_tab[ref] += ctx->ref_pruning_ctrls.use_tpl_info_offset;
             }
         }
@@ -1952,18 +1941,17 @@ static void perform_md_reference_pruning(PictureControlSet* pcs, ModeDecisionCon
             pa_me_distortion = ctx->fp_me_dist[ref];
         }
         // early_inter_distortion_array
-        early_inter_distortion_array[list_idx * REF_LIST_MAX_DEPTH + ref_idx] = MIN(pa_me_distortion,
-                                                                                    best_mvp_distortion);
-        if (early_inter_distortion_array[list_idx * REF_LIST_MAX_DEPTH + ref_idx] < min_dist) {
-            min_dist = early_inter_distortion_array[list_idx * REF_LIST_MAX_DEPTH + ref_idx];
+        early_inter_distortion_array[ref] = MIN(pa_me_distortion, best_mvp_distortion);
+        if (early_inter_distortion_array[ref] < min_dist) {
+            min_dist = early_inter_distortion_array[ref];
         }
     }
     const uint32_t blk_area = ctx->blk_geom->bheight * ctx->blk_geom->bwidth;
-    uint32_t       th       = (ctx->ref_pruning_ctrls.check_closest_multiplier * blk_area *
+    const uint32_t th       = (ctx->ref_pruning_ctrls.check_closest_multiplier * blk_area *
                                pcs->ppcs->frm_hdr.quantization_params.base_q_idx) /
         24;
     if (ctx->ref_pruning_ctrls.check_closest_multiplier && early_inter_distortion_array[0] < th &&
-        early_inter_distortion_array[REF_LIST_MAX_DEPTH] < th) {
+        early_inter_distortion_array[1] < th) {
         for (int ref = 0; ref < pcs->ppcs->av2_cm->ref_frames_info.num_total_refs; ref++) {
             for (unsigned gi = 0; gi < TOT_INTER_GROUP; gi++) {
                 if (ref < 2 || ctx->ref_pruning_ctrls.max_dev_to_best[gi] == (uint32_t)~0) {
@@ -1973,11 +1961,9 @@ static void perform_md_reference_pruning(PictureControlSet* pcs, ModeDecisionCon
         }
     } else {
         // Sort early_inter_distortion_array
-        unsigned num_of_cand_to_sort = MAX_NUM_OF_REF_PIC_LIST * REF_LIST_MAX_DEPTH;
-        uint32_t dev_to_the_best[MAX_NUM_OF_REF_PIC_LIST * REF_LIST_MAX_DEPTH] = {0};
-        for (unsigned i = 0; i < num_of_cand_to_sort - 1; ++i) {
-            dev_to_the_best[i] = (((int64_t)MAX(early_inter_distortion_array[i], 1) - MAX(min_dist, 1)) * 100) /
-                MAX(min_dist, 1);
+        uint32_t dev_to_the_best[INTER_REFS_PER_FRAME] = {0};
+        for (int i = 0; i < pcs->ppcs->av2_cm->ref_frames_info.num_total_refs; ++i) {
+            dev_to_the_best[i] = (((int64_t)early_inter_distortion_array[i] - min_dist) * 100) / MAX(min_dist, 1);
         }
         for (int ref = 0; ref < pcs->ppcs->av2_cm->ref_frames_info.num_total_refs; ref++) {
             for (unsigned gi = 0; gi < TOT_INTER_GROUP; gi++) {
