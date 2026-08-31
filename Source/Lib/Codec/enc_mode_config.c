@@ -5596,10 +5596,6 @@ static void mfmv_controls(PictureControlSet* pcs, uint8_t mfmv_level) {
     const uint8_t            is_base = ppcs->temporal_layer_index == 0;
     double                   r0_th   = 0;
     AV2_COMMON*              cm      = ppcs->av2_cm;
-    // Signalled only for SB > 64, and SVT has no sub-sampled motion field (av2_fill_tpl_mvs_sample_gap
-    // is not ported), so pin it rather than write an uninitialised value.
-    cm->tmvp_sample_step             = 1;
-    cm->tmvp_sample_stepl2           = 0;
     cm->features.allow_ref_frame_mvs = 0;
     switch (mfmv_level) {
     case 0:
