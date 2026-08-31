@@ -45,6 +45,11 @@ extern "C" {
 #define QINDEX_RANGE_8_BITS (MAXQ_8_BITS - MINQ + 1)
 #define QINDEX_RANGE_10_BITS (MAXQ_10_BITS - MINQ + 1)
 
+#define MAXQ_FOR_GIVEN_BIT_DEPTH(bit_depth)    \
+    ((bit_depth) == AVM_BITS_8    ? MAXQ_8_BITS  \
+     : (bit_depth) == AVM_BITS_10 ? MAXQ_10_BITS \
+                                   : MAXQ)
+
 // Total number of QM sets stored
 #define QM_LEVEL_BITS 4
 #define NUM_QM_LEVELS (1 << QM_LEVEL_BITS)
