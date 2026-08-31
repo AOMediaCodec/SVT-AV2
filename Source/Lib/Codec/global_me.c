@@ -89,7 +89,7 @@ MV_REFERENCE_FRAME svt2_get_ref_frame_type(uint8_t list, uint8_t ref_idx);
 void svt_aom_gm_pre_processor(PictureParentControlSet* pcs, PictureParentControlSet** pcs_list) {
     uint8_t            detect_refn_scale_factor;
     PictureBufferDesc *input_detection, *ref_detection, *input_refinement, *ref_refinement;
-    WarpedMotionParams wm_tmp[MAX_NUM_OF_REF_PIC_LIST];
+    WarpedMotionParams wm_tmp;
 
     //fill gm controls to be used locally for the preprocessor gm pass.
     //final gm controls will be set later for the final gm detection pass.
@@ -169,12 +169,12 @@ void svt_aom_gm_pre_processor(PictureParentControlSet* pcs, PictureParentControl
             ref_refinement,
             detect_refn_scale_factor,
             pcs->gm_ctrls.chess_rfn,
-            &wm_tmp[0],
+            &wm_tmp,
             pcs->av2_cm->features.fr_mv_precision,
             0, //list_idx/ref_idx used for generating correspondences when correspondence_method is MV-based. That is incompatable with pp, so just send 0; it won't be used
             0);
 
-        if (wm_tmp[0].wmtype != IDENTITY) {
+        if (wm_tmp.wmtype != IDENTITY) {
             pcs->gm_pp_detected = true;
             break;
         }
