@@ -4019,9 +4019,6 @@ void av2_setup_motion_field(AV2_COMMON *cm) {
     tpl_mvs_base[idx].ref_frame_offset = 0;
   }
 
-  // cm->ref_frame_side[]/cm->ref_frame_relative_dist[] are now populated by
-  // the caller's unconditional av2_setup_ref_frame_sides() call, so the
-  // duplicate computation that used to live here has been removed.
   cm->has_both_sides_refs = (cm->ref_frames_info.num_future_refs > 0) &&
                             (cm->ref_frames_info.num_past_refs > 0);
 

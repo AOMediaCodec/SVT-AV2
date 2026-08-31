@@ -369,8 +369,8 @@ int av2_optimize_b(const AV2_COMMON* cm, MACROBLOCK* x, int plane, int block, TX
     int use_tcq = tcq_enable(cm->features.tcq_mode,
                              xd->lossless[segment_id], plane, tx_class);
     if (use_tcq) {
-      return av2_trellis_quant(/*cpi*/cm, x, plane, block, tx_size, tx_type, cctx_type,
-                               txb_ctx, rate_cost, 0 /*cpi->oxcf.algo_cfg.sharpness*/);
+        return av2_trellis_quant(
+            /*cpi*/ cm, x, plane, block, tx_size, tx_type, txb_ctx, rate_cost, 0 /*cpi->oxcf.algo_cfg.sharpness*/);
     } else {
     return av2_optimize_txb_new(
         cm, x, plane, block, tx_size, tx_type, cctx_type, txb_ctx, rate_cost, 0 /*cpi->oxcf.algo_cfg.sharpness*/);
