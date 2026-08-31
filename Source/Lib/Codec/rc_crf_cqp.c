@@ -31,8 +31,8 @@ static uint16_t NOINLINE clamp_qindex(SequenceControlSet* scs, int qindex) {
     return (uint16_t)CLIP3(qmin, qmax, qindex);
 }
 
-static ReferenceObject* get_ref_obj(PictureControlSet* pcs, RefList ref_list, int idx) {
-    return pcs->ref_pic_ptr_array[ME_REF_IDX(ref_list, idx)]->object_ptr;
+static ReferenceObject* get_ref_obj(PictureControlSet* pcs, int ref) {
+    return pcs->ref_pic_ptr_array[ref]->object_ptr;
 }
 
 /******************************************************
@@ -501,11 +501,11 @@ static int crf_qindex_calc(PictureControlSet* pcs, RATE_CONTROL* rc, int qp) {
         active_best_quality = cq_level;
 
         if (is_intrl_arf_boost && !SV1_frame_is_intra_only(ppcs) && !leaf_frame) {
-            const ReferenceObject* ref_obj_l0    = get_ref_obj(pcs, REF_LIST_0, 0);
+            const ReferenceObject* ref_obj_l0    = get_ref_obj(pcs, 0);
             const ReferenceObject* ref_obj_l1    = NULL;
             uint8_t ref_tmp_layer = ref_obj_l0->tmp_layer_idx;
             if (pcs->slice_type == B_SLICE && pcs->ppcs->av2_cm->ref_frames_info.num_total_refs > 1) {
-                ref_obj_l1    = get_ref_obj(pcs, REF_LIST_0, 1);
+                ref_obj_l1    = get_ref_obj(pcs, 1);
                 ref_tmp_layer = MAX(ref_tmp_layer, ref_obj_l1->tmp_layer_idx);
             }
             active_best_quality    = rc->arf_q;
@@ -558,7 +558,7 @@ static int crf_qindex_calc(PictureControlSet* pcs, RATE_CONTROL* rc, int qp) {
  ******************************************************/
 static int8_t non_base_boost(PictureControlSet* pcs) {
     int8_t           q_boost      = 0;
-    ReferenceObject* ref_obj_l0   = get_ref_obj(pcs, REF_LIST_0, 0);
+    ReferenceObject* ref_obj_l0   = get_ref_obj(pcs, 0);
     uint32_t         l0_was_intra = 0;
     if (ref_obj_l0->slice_type != I_SLICE) {
         for (uint32_t sb_index = 0; sb_index < pcs->sb_total_count; sb_index++) {

@@ -1626,10 +1626,7 @@ static int md_subpel_search(SUBPEL_STAGE       search_stage, //ME or PME
     int16_t                me_mv_x   = me_mv->x;
     int16_t                me_mv_y   = me_mv->y;
     PictureBufferDesc*     input_pic = pcs->ppcs->enhanced_pic;
-    const MvReferenceFrame rf        = av2_ref_to_av1_ref(ref);
-    assert(rf < SV1_REF_FRAMES); // Must be unipred
-    const uint8_t list_idx = get_list_idx(rf);
-    const uint8_t ref_idx  = get_ref_frame_idx(rf);
+    assert(ref < INTER_REFS_PER_FRAME); // Must be unipred
     FrameHeader*  frm_hdr  = &pcs->ppcs->frm_hdr;
 
     const Av1Common* const cm = pcs->ppcs->av1_cm;
@@ -1640,8 +1637,7 @@ static int md_subpel_search(SUBPEL_STAGE       search_stage, //ME or PME
     SV1_SUBPEL_MOTION_SEARCH_PARAMS  ms_params_struct;
     SV1_SUBPEL_MOTION_SEARCH_PARAMS* ms_params = &ms_params_struct;
     ms_params->search_stage                    = search_stage;
-    ms_params->list_idx                        = list_idx;
-    ms_params->ref_idx                         = ref_idx;
+    ms_params->ref                             = ref;
     ms_params->allow_hp                        = pcs->ppcs->frm_hdr.allow_high_precision_mv;
     ms_params->forced_stop                     = md_subpel_ctrls.max_precision;
     // Maximum number of steps in logarithmic subpel search before giving up.
@@ -1678,7 +1674,7 @@ static int md_subpel_search(SUBPEL_STAGE       search_stage, //ME or PME
 
     // Ref buffer
     ReferenceObject*   ref_obj = pcs->ref_pic_ptr_array[ref]->object_ptr;
-    PictureBufferDesc* ref_pic = svt_aom_get_ref_pic_buffer(pcs, rf);
+    PictureBufferDesc* ref_pic = svt_aom_get_ref_pic_buffer(pcs, av2_ref_to_av1_ref(ref));
     // -------
     // Use scaled references if resolution of the reference is different from that of the input
     // -------
@@ -1920,7 +1916,7 @@ static bool get_sb_tpl_inter_stats(PictureControlSet* pcs, ModeDecisionContext* 
 static void perform_md_reference_pruning(PictureControlSet* pcs, ModeDecisionContext* ctx) {
     uint32_t early_inter_distortion_array[MAX_NUM_OF_REF_PIC_LIST * REF_LIST_MAX_DEPTH];
     svt_memset(early_inter_distortion_array, 0xFE, sizeof(early_inter_distortion_array));
-    uint32_t offset_tab[ME_NUM_REFS] = {0};
+    uint32_t offset_tab[INTER_REFS_PER_FRAME] = {0};
     svt_memset(ctx->ref_filtering_res, 0, sizeof(ctx->ref_filtering_res));
     uint32_t min_dist     = (uint32_t)~0;
     int      use_tpl_info = 0;

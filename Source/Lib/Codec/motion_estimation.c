@@ -2186,7 +2186,7 @@ static void construct_me_candidate_array(PictureParentControlSet* pcs, MeContext
                 me_candidate_array[i].valid = 0;
             }
         }
-        uint8_t        blk_do_ref[ME_NUM_REFS] = {0};
+        uint8_t        blk_do_ref[INTER_REFS_PER_FRAME] = {0};
         uint32_t       current_to_best_dist_distance;
         const uint32_t me_prune_th  = me_ctx->prune_me_candidates_th; //to change to 32bit
         uint32_t       best_me_dist = (uint32_t)~0;
@@ -2240,7 +2240,7 @@ static void perform_gm_detection(
     MeContext*               me_ctx // input parameter, ME Context Ptr, used to store decimated/interpolated SB/SR
 ) {
     SequenceControlSet* scs = pcs->scs;
-    uint64_t            per_sig_cnt[ME_NUM_REFS][NUM_MV_COMPONENTS][NUM_MV_HIST];
+    uint64_t            per_sig_cnt[INTER_REFS_PER_FRAME][NUM_MV_COMPONENTS][NUM_MV_HIST];
     uint64_t            tot_cnt = 0;
     svt_memset(per_sig_cnt, 0, sizeof(per_sig_cnt));
 

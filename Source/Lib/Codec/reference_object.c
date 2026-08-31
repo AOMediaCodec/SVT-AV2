@@ -381,14 +381,12 @@ void svt_aom_release_pa_reference_objects(SequenceControlSet* scs, PictureParent
     // PA Reference Pictures
     if (pcs->slice_type != I_SLICE) {
         // Release the PA reference Pictures from both lists
-        for (REF_FRAME_MINUS1 ref = LAST; ref < ALT + 1; ref++) {
-            const uint8_t list_idx = get_list_idx(ref + 1);
-            const uint8_t ref_idx  = get_ref_frame_idx(ref + 1);
-            if (pcs->ref_pa_pic_ptr_array[ME_REF_IDX(list_idx, ref_idx)] != NULL) {
-                svt_release_object(pcs->ref_pa_pic_ptr_array[ME_REF_IDX(list_idx, ref_idx)]);
-                if (pcs->ref_y8b_array[ME_REF_IDX(list_idx, ref_idx)]) {
+        for (int ref = 0; ref < pcs->av2_cm->ref_frames_info.num_total_refs; ref++) {
+            if (pcs->ref_pa_pic_ptr_array[ref] != NULL) {
+                svt_release_object(pcs->ref_pa_pic_ptr_array[ref]);
+                if (pcs->ref_y8b_array[ref]) {
                     //y8b  needs to get decremented at the same time of pa ref
-                    svt_release_object(pcs->ref_y8b_array[ME_REF_IDX(list_idx, ref_idx)]);
+                    svt_release_object(pcs->ref_y8b_array[ref]);
                 }
             }
         }

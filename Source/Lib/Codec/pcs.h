@@ -65,14 +65,6 @@ enum {
 
 #define AOM_QM_BITS 5
 
-// Combined [list][ref] index used to access the unified reference-indexed arrays below.
-// The "+ 1" is temporary and kept only so the array size matches the previous
-// MAX_NUM_OF_REF_PIC_LIST * MAX_REF_IDX size; it will be dropped once list/ref are fully merged.
-#ifndef ME_NUM_REFS
-#define ME_NUM_REFS (INTER_REFS_PER_FRAME + 1)
-#define ME_REF_IDX(list_idx, ref_idx) ((list_idx) * MAX_REF_IDX + (ref_idx))
-#endif
-
 typedef struct DownScaledBufDescPtrArray {
     PictureBufferDesc* picture_ptr;
     PictureBufferDesc* quarter_picture_ptr;
@@ -196,11 +188,11 @@ typedef struct PictureControlSet {
      */
     CommonModeInfoParams* mi_params;
     // Reference Lists
-    ObjectWrapper* ref_pic_ptr_array[ME_NUM_REFS];
+    ObjectWrapper* ref_pic_ptr_array[INTER_REFS_PER_FRAME];
 
-    uint16_t  ref_base_q_idx[ME_NUM_REFS];
-    SliceType ref_slice_type[ME_NUM_REFS];
-    double    ref_pic_r0[ME_NUM_REFS];
+    uint16_t  ref_base_q_idx[INTER_REFS_PER_FRAME];
+    SliceType ref_slice_type[INTER_REFS_PER_FRAME];
+    double    ref_pic_r0[INTER_REFS_PER_FRAME];
     // GOP
     uint64_t         picture_number;
     uint8_t          temporal_layer_index;
@@ -508,14 +500,14 @@ typedef struct {
     uint8_t   tpl_temporal_layer_index;
     SliceType tpl_slice_type;
     uint64_t  tpl_decode_order;
-    bool      ref_in_slide_window[ME_NUM_REFS];
+    bool      ref_in_slide_window[INTER_REFS_PER_FRAME];
     // tpl group index of all ref pictures; -1 if the reference is not in the TPL group (aka sliding
     // window)
-    int32_t ref_tpl_group_idx[ME_NUM_REFS];
+    int32_t ref_tpl_group_idx[INTER_REFS_PER_FRAME];
     // TPL base picture
     struct PictureParentControlSet* base_pcs;
     bool                            is_ref;
-    DownScaledBufDescPtrArray       tpl_ref_ds_ptr_array[ME_NUM_REFS];
+    DownScaledBufDescPtrArray       tpl_ref_ds_ptr_array[INTER_REFS_PER_FRAME];
 } TPLData;
 
 typedef enum CorrespondenceMethod {
@@ -780,10 +772,10 @@ typedef struct PictureParentControlSet {
     DownScaledBufDescPtrArray ds_pics;
 
     TPLData        tpl_data;
-    ObjectWrapper* ref_y8b_array[ME_NUM_REFS];
+    ObjectWrapper* ref_y8b_array[INTER_REFS_PER_FRAME];
     // Pre Analysis
-    ObjectWrapper* ref_pa_pic_ptr_array[ME_NUM_REFS];
-    uint64_t       ref_pic_poc_array[ME_NUM_REFS];
+    ObjectWrapper* ref_pa_pic_ptr_array[INTER_REFS_PER_FRAME];
+    uint64_t       ref_pic_poc_array[INTER_REFS_PER_FRAME];
     uint16_t**     variance;
     uint32_t       pre_assignment_buffer_count;
     uint16_t       pic_avg_variance;

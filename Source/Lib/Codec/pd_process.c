@@ -4417,23 +4417,24 @@ static void assign_and_release_pa_refs(EncodeContext* enc_ctx, PictureParentCont
     const unsigned int mg_size = ctx->mg_size;
     for (uint32_t pic_i = 0; pic_i < mg_size; ++pic_i) {
         pcs = ctx->mg_pictures_array[pic_i];
+        memset(pcs->ref_pa_pic_ptr_array, 0, sizeof(pcs->ref_pa_pic_ptr_array));
+        memset(pcs->ref_pic_poc_array, 0, sizeof(pcs->ref_pic_poc_array));
+        memset(pcs->ref_y8b_array, 0, sizeof(pcs->ref_y8b_array));
         if (pcs->slice_type == B_SLICE) {
-            for (REF_FRAME_MINUS1 ref = LAST; ref < ALT + 1; ref++) {
+            for (int ref = 0; ref < pcs->av2_cm->ref_frames_info.num_total_refs; ref++) {
                 // hardcode the reference for the overlay frame
                 uint64_t ref_poc = pcs->is_overlay ? pcs->picture_number : pcs->av1_ref_signal.ref_poc_array[ref];
 
-                uint8_t list_idx = get_list_idx(ref + 1);
-                uint8_t ref_idx  = get_ref_frame_idx(ref + 1);
                 svt_block_on_mutex(enc_ctx->pd_dpb_mutex);
                 PaReferenceEntry* pa_ref_entry = search_ref_in_ref_queue_pa(enc_ctx, ref_poc);
                 assert(pa_ref_entry != NULL);
                 // Set the Reference Object
-                pcs->ref_pa_pic_ptr_array[ME_REF_IDX(list_idx, ref_idx)] = pa_ref_entry->input_object_ptr;
-                pcs->ref_pic_poc_array[ME_REF_IDX(list_idx, ref_idx)]    = ref_poc;
+                pcs->ref_pa_pic_ptr_array[ref] = pa_ref_entry->input_object_ptr;
+                pcs->ref_pic_poc_array[ref]    = ref_poc;
                 // Increment the PA Reference's liveCount by the number of tiles in the input picture
                 svt_object_inc_live_count(pa_ref_entry->input_object_ptr, 1);
 
-                pcs->ref_y8b_array[ME_REF_IDX(list_idx, ref_idx)] = pa_ref_entry->y8b_wrapper;
+                pcs->ref_y8b_array[ref] = pa_ref_entry->y8b_wrapper;
 
                 if (pa_ref_entry->y8b_wrapper) {
                     //y8b follows longest life cycle of pa ref and input. so it needs to build on top of live count of pa ref

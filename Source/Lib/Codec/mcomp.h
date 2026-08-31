@@ -94,8 +94,7 @@ typedef struct {
     int               round_dev_th;
     uint8_t           skip_diag_refinement;
     SUBPEL_STAGE      search_stage; //0: ME  1: PME
-    uint8_t           list_idx;
-    uint8_t           ref_idx;
+    MV_REFERENCE_FRAME ref; // Which ref is being tested; used to access ref info. [0, num_total_refs - 1]
     SubpelMvLimits    mv_limits;
     // For calculating mv cost
     svt_mv_cost_param mv_cost_params;
