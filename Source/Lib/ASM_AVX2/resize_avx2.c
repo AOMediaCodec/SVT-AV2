@@ -2141,9 +2141,6 @@ static SvtErrorType svt_av2_highbd_down2_symeven_col_avx2(const uint16_t* const 
             highbd_down2_symeven_mm_gather_load_8x8(in, &vec_src[8], vindex_pos5);
 
             highbd_down2_symeven_output_4x8_kernel(vec_src, filter_2x, base_sum, min, max, optr, out_stride);
-
-            optr += steps / 2 * out_stride;
-            in += steps * in_stride;
         }
     }
 
@@ -2200,9 +2197,6 @@ static SvtErrorType svt_av2_highbd_down2_symeven_col_avx2(const uint16_t* const 
             highbd_down2_symeven_mm_gather_load_16x2(in, in_stride, vec_src, vindex_0, vindex_pos5, 8);
 
             highbd_down2_symeven_output_4x2_kernel(vec_src, filter_2x, base_sum, min, max, optr, out_stride);
-
-            optr += 2 * out_stride;
-            in += 4 * in_stride;
         }
     }
 
@@ -2435,9 +2429,6 @@ static SvtErrorType svt_av2_down2_symeven_col_avx2(const uint8_t* const input, i
             down2_symeven_mm_gather_load_8x16(in, vindex_pos5, &vec_src[16]);
 
             down2_symeven_output_4x16_kernel(vec_src, filter_2x, base_sum, min, max, optr, out_stride);
-
-            optr += 4 * out_stride;
-            in += 8 * in_stride;
         }
     }
 
@@ -2505,9 +2496,6 @@ static SvtErrorType svt_av2_down2_symeven_col_avx2(const uint8_t* const input, i
             down2_symeven_gather_load_8x4(in, vindex_pos5, &vec_src[4]);
 
             down2_symeven_output_4x4_kernel(vec_src, filter_2x, base_sum, min, max, optr, out_stride);
-
-            optr += 4 * out_stride; // steps 4 rows
-            in += 8 * in_stride; // steps 8 rows
         }
     }
     // up to two columns left
