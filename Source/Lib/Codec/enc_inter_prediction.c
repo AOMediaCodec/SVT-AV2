@@ -1489,14 +1489,14 @@ SvtErrorType svt_aom_inter_prediction(SequenceControlSet* scs, PictureControlSet
     const uint8_t is16bit     = bit_depth > SVT_EIGHT_BIT || is_16bit_pipeline;
     const uint8_t is_compound = SV1_has_second_ref(block_mi);
 
-    // Move these to context if stack does not hold.
-    // Process chroma after luma to re-use buffer.
-    DECLARE_ALIGNED(32, uint16_t, tmp_dst_y[128 * 128]);
+    // Process chroma after luma to re-use buffer. ctx is NULL only on the temporal-filtering
+    // path, which is single-ref and so never dereferences these.
+    uint16_t* tmp_dst_y  = ctx ? ctx->tmp_conv_buf : NULL;
     uint16_t* tmp_dst_cb = tmp_dst_y;
-    uint16_t* tmp_dst_cr = &tmp_dst_y[64 * 64];
+    uint16_t* tmp_dst_cr = ctx ? &ctx->tmp_conv_buf[64 * 64] : NULL;
 
     // seg_mask is computed for luma and used for chroma
-    DECLARE_ALIGNED(16, uint8_t, seg_mask[2 * MAX_SB_SQUARE]);
+    uint8_t* seg_mask = ctx ? ctx->seg_mask_buf : NULL;
 
     uint8_t* src_ptr;
     uint8_t* src_ptr_2b = NULL;
