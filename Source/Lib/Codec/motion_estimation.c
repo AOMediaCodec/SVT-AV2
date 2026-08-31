@@ -1605,7 +1605,7 @@ static void prehme_b64(PictureParentControlSet* pcs, uint32_t org_x, uint32_t or
 
 // Set the HME L0 search area.  Perform scaling based on list index and ref index.
 // HME L0 search area should be the same for each search region
-static void get_hme_l0_search_area(MeContext* me_ctx, uint32_t ref, uint16_t dist, int16_t* sa_width,
+static void get_hme_l0_search_area(MeContext* me_ctx, int ref, uint16_t dist, int16_t* sa_width,
                                    int16_t* sa_height) {
     // Reduce HME search area for higher ref indices
     if (me_ctx->me_sr_adjustment_ctrls.enable_me_sr_adjustment &&
@@ -1645,12 +1645,11 @@ static void get_hme_l0_search_area(MeContext* me_ctx, uint32_t ref, uint16_t dis
             }
         }
 
-        // ref index within the reference's own list, used to scale the search area down for higher ref indices
-        const uint32_t ref_pic_index    = ref % MAX_REF_IDX;
-        me_ctx->hme_l0_sa.sa_min.width  = me_ctx->hme_l0_sa.sa_min.width / (x_offset + ref_pic_index);
-        me_ctx->hme_l0_sa.sa_min.height = me_ctx->hme_l0_sa.sa_min.height / (y_offset + ref_pic_index);
-        me_ctx->hme_l0_sa.sa_max.width  = me_ctx->hme_l0_sa.sa_max.width / (x_offset + ref_pic_index);
-        me_ctx->hme_l0_sa.sa_max.height = me_ctx->hme_l0_sa.sa_max.height / (y_offset + ref_pic_index);
+        // ref index is used to scale the search area down for higher (i.e. less likely) ref indices
+        me_ctx->hme_l0_sa.sa_min.width  = me_ctx->hme_l0_sa.sa_min.width / (x_offset + ref);
+        me_ctx->hme_l0_sa.sa_min.height = me_ctx->hme_l0_sa.sa_min.height / (y_offset + ref);
+        me_ctx->hme_l0_sa.sa_max.width  = me_ctx->hme_l0_sa.sa_max.width / (x_offset + ref);
+        me_ctx->hme_l0_sa.sa_max.height = me_ctx->hme_l0_sa.sa_max.height / (y_offset + ref);
     }
 
     int32_t hme_sr_factor = svt_aom_get_scaled_picture_distance(dist);
@@ -2402,12 +2401,6 @@ static INLINE void init_me_hme_data(MeContext* me_ctx) {
 
     //init hme results buffer
     for (int ref = 0; ref < me_ctx->num_of_ref_to_search; ref++) {
-        uint32_t li = ref / MAX_REF_IDX;
-        uint32_t ri = ref % MAX_REF_IDX;
-        if (me_ctx->me_type != ME_MCTF) {
-            me_ctx->search_results[ref].list_i = li;
-        }
-        me_ctx->search_results[ref].ref_i   = ri;
         me_ctx->search_results[ref].do_ref  = 1;
         me_ctx->search_results[ref].hme_sad = MAX_U32;
         me_ctx->reduce_me_sr_divisor[ref]   = 1;
