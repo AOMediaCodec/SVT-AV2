@@ -738,10 +738,12 @@ void* svt_aom_mode_decision_configuration_kernel(void* input_ptr) {
             svt_aom_sig_deriv_mode_decision_config_default(scs, pcs);
         }
 
+        // av2_setup_ref_frame_sides() always populates ref_frame_side[]/ref_frame_relative_dist[];
+        // av2_setup_motion_field() no longer duplicates that computation, so it is called
+        // unconditionally first, matching upstream AVM (#5096).
+        av2_setup_ref_frame_sides(pcs->ppcs->av2_cm);
         if (pcs->slice_type != I_SLICE && pcs->ppcs->av2_cm->features.allow_ref_frame_mvs) {
             av2_setup_motion_field(pcs->ppcs->av2_cm);
-        } else {
-            av2_setup_ref_frame_sides(pcs->ppcs->av2_cm);
         }
 
         pcs->intra_coded_area = 0;
