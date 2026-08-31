@@ -19,22 +19,8 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-// 1-D interpolation shift value
-#define if_shift 6
-#define NUMBER_OF_SB_QUAD 4
+
 #define VARIANCE_PRECISION 16
-#define MEAN_PRECISION (VARIANCE_PRECISION >> 1)
-#define HME_DECIM_FILTER_TAP 9
-
-// ME_NUM_REFS / ME_REF_IDX are defined in pcs.h (included above) and shared with the
-// reference-indexed arrays declared there.
-
-typedef struct MePredictionUnit {
-    uint64_t distortion;
-    int16_t  x_mv;
-    int16_t  y_mv;
-    uint32_t sub_pel_direction;
-} MePredictionUnit;
 
 typedef enum MeType {
     ME_CLOSE_LOOP  = 0,

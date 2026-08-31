@@ -31,8 +31,6 @@
 #include "resize.h"
 #include "av1me.h"
 
-#define VARIANCE_PRECISION 16
-
 /**************************************
  * Context
  **************************************/
