@@ -451,7 +451,7 @@ static void open_loop_me_get_eight_search_point_results_block(
  *******************************************/
 static void open_loop_me_get_search_point_results_block(
     MeContext* me_ctx, // input parameter, ME context Ptr, used to get SB Ptr
-    uint32_t   ref, // input parameter, flattened list/ref index (see ME_REF_IDX)
+    int   ref, // input parameter, ref pic
     int32_t    search_region_index, // input parameter, search area origin, used to
     // point to reference samples
     int32_t x_search_index, // input parameter, search region position in the

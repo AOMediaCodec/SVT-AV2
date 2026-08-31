@@ -146,8 +146,8 @@ typedef struct Bipred3x3Controls {
     uint8_t enabled;
     // Specifies whether to search the diagonal position(s) or not (0: OFF, 1: ON)
     uint8_t search_diag;
-    // Specifies whether to refine the MV(s) of only the best List (in terms of pred-error) or both (0: OFF, 1: ON)
-    uint8_t use_best_list;
+    // Specifies whether to refine the MV(s) of only the best ref (in terms of pred-error) or both (0: OFF, 1: ON)
+    uint8_t use_best_ref;
     // Specifies whether to skip the refinement when the List0-to-List1 pred-error deviation is higher than use_best_list or not
     uint8_t use_l0_l1_dev;
 
