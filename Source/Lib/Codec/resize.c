@@ -1360,70 +1360,63 @@ void scale_source_references(SequenceControlSet* scs, PictureParentControlSet* p
     const int32_t  num_planes       = 0; // Y only
     const uint32_t ss_x             = scs->subsampling_x;
     const uint32_t ss_y             = scs->subsampling_y;
-    for (int ref = 0; ref < pcs->av2_cm->ref_frames_info.num_total_refs; ++ref) {
-        uint8_t list_index    = ref / MAX_REF_IDX;
-        uint8_t ref_pic_index = ref % MAX_REF_IDX;
-        // Ref Picture Loop
-        {
-            ref_object =
-                (PaReferenceObject*)pcs->ref_pa_pic_ptr_array[ME_REF_IDX(list_index, ref_pic_index)]->object_ptr;
+    for (int ref = 0; ref < pcs->av2_cm->ref_frames_info.num_total_refs; ref++) {
+        ref_object = (PaReferenceObject*)pcs->ref_pa_pic_ptr_array[ref]->object_ptr;
 
-            uint64_t ref_picture_number = pcs->ref_pic_poc_array[ME_REF_IDX(list_index, ref_pic_index)];
+        uint64_t ref_picture_number = pcs->ref_pic_poc_array[ref];
 
-            PictureBufferDesc* ref_pic_ptr = ref_object->input_padded_pic;
+        PictureBufferDesc* ref_pic_ptr = ref_object->input_padded_pic;
 
-            // if the size of the reference pic is different than the size of the input pic, then scale references
-            if (ref_pic_ptr->width != input_pic->width) {
-                bool do_resize = false;
+        // if the size of the reference pic is different than the size of the input pic, then scale references
+        if (ref_pic_ptr->width != input_pic->width) {
+            bool do_resize = false;
 
-                svt_block_on_mutex(ref_object->resize_mutex[resize_denom_idx]);
-                if (ref_object->downscaled_input_padded_picture_ptr[resize_denom_idx] == NULL) {
-                    resize_params_type spr_params = {pcs->frame_width, // aligned_width
-                                                     pcs->frame_height}; // aligned_height
+            svt_block_on_mutex(ref_object->resize_mutex[resize_denom_idx]);
+            if (ref_object->downscaled_input_padded_picture_ptr[resize_denom_idx] == NULL) {
+                resize_params_type spr_params = {pcs->frame_width, // aligned_width
+                                                 pcs->frame_height}; // aligned_height
 
-                    // Allocate downsampled reference picture buffer descriptors
-                    allocate_downscaled_source_reference_pics(
-                        &ref_object->downscaled_input_padded_picture_ptr[resize_denom_idx],
-                        &ref_object->downscaled_quarter_downsampled_picture_ptr[resize_denom_idx],
-                        &ref_object->downscaled_sixteenth_downsampled_picture_ptr[resize_denom_idx],
-                        ref_pic_ptr,
-                        spr_params);
+                // Allocate downsampled reference picture buffer descriptors
+                allocate_downscaled_source_reference_pics(
+                    &ref_object->downscaled_input_padded_picture_ptr[resize_denom_idx],
+                    &ref_object->downscaled_quarter_downsampled_picture_ptr[resize_denom_idx],
+                    &ref_object->downscaled_sixteenth_downsampled_picture_ptr[resize_denom_idx],
+                    ref_pic_ptr,
+                    spr_params);
 
-                    do_resize = true;
-                }
-
-                // skip the duplicated scaling on the same reference picture
-                if (ref_object->downscaled_picture_number[resize_denom_idx] != ref_picture_number) {
-                    do_resize = true;
-                }
-
-                if (do_resize) {
-                    PictureBufferDesc* down_ref_pic_ptr =
-                        ref_object->downscaled_input_padded_picture_ptr[resize_denom_idx];
-
-                    // downsample input padded picture buffer
-                    svt_aom_resize_frame(ref_pic_ptr,
-                                         down_ref_pic_ptr,
-                                         8, // only 8-bit buffer needed for open-loop processing
-                                         num_planes,
-                                         ss_x,
-                                         ss_y,
-                                         0, // is_packed
-                                         PICTURE_BUFFER_DESC_LUMA_MASK, // buffer_enable_mask
-                                         0); // is_2bcompress
-
-                    // 1/4 & 1/16 input picture downsampling
-                    svt_aom_downsample_filtering_input_picture(
-                        pcs,
-                        down_ref_pic_ptr,
-                        ref_object->downscaled_quarter_downsampled_picture_ptr[resize_denom_idx],
-                        ref_object->downscaled_sixteenth_downsampled_picture_ptr[resize_denom_idx]);
-
-                    ref_object->downscaled_picture_number[resize_denom_idx] = ref_picture_number;
-                }
-
-                svt_release_mutex(ref_object->resize_mutex[resize_denom_idx]);
+                do_resize = true;
             }
+
+            // skip the duplicated scaling on the same reference picture
+            if (ref_object->downscaled_picture_number[resize_denom_idx] != ref_picture_number) {
+                do_resize = true;
+            }
+
+            if (do_resize) {
+                PictureBufferDesc* down_ref_pic_ptr = ref_object->downscaled_input_padded_picture_ptr[resize_denom_idx];
+
+                // downsample input padded picture buffer
+                svt_aom_resize_frame(ref_pic_ptr,
+                                     down_ref_pic_ptr,
+                                     8, // only 8-bit buffer needed for open-loop processing
+                                     num_planes,
+                                     ss_x,
+                                     ss_y,
+                                     0, // is_packed
+                                     PICTURE_BUFFER_DESC_LUMA_MASK, // buffer_enable_mask
+                                     0); // is_2bcompress
+
+                // 1/4 & 1/16 input picture downsampling
+                svt_aom_downsample_filtering_input_picture(
+                    pcs,
+                    down_ref_pic_ptr,
+                    ref_object->downscaled_quarter_downsampled_picture_ptr[resize_denom_idx],
+                    ref_object->downscaled_sixteenth_downsampled_picture_ptr[resize_denom_idx]);
+
+                ref_object->downscaled_picture_number[resize_denom_idx] = ref_picture_number;
+            }
+
+            svt_release_mutex(ref_object->resize_mutex[resize_denom_idx]);
         }
     }
 }
@@ -1498,66 +1491,60 @@ void svt_aom_scale_rec_references(PictureControlSet* pcs, PictureBufferDesc* inp
     const int32_t  num_planes       = av1_num_planes(&scs->seq_header.color_config);
     const uint32_t ss_x             = scs->subsampling_x;
     const uint32_t ss_y             = scs->subsampling_y;
-    for (int ref = 0; ref < ppcs->av2_cm->ref_frames_info.num_total_refs; ++ref) {
-        uint8_t list_index    = ref / MAX_REF_IDX;
-        uint8_t ref_pic_index = ref % MAX_REF_IDX;
-        // Ref Picture Loop
-        {
-            ref_object = (ReferenceObject*)pcs->ref_pic_ptr_array[ME_REF_IDX(list_index, ref_pic_index)]->object_ptr;
+    for (int ref = 0; ref < ppcs->av2_cm->ref_frames_info.num_total_refs; ref++) {
+        ref_object = (ReferenceObject*)pcs->ref_pic_ptr_array[ref]->object_ptr;
 
-            uint64_t ref_picture_number = ppcs->ref_pic_poc_array[ME_REF_IDX(list_index, ref_pic_index)];
+        uint64_t ref_picture_number = ppcs->ref_pic_poc_array[ref];
 
-            PictureBufferDesc* ref_pic_ptr = svt_aom_get_ref_pic_buffer(
-                pcs, svt_get_ref_frame_type(list_index, ref_pic_index));
-            // if the size of the reference pic is different than the size of the input pic, then scale references
-            if (ref_pic_ptr->width != input_pic->width) {
-                bool do_resize = false;
+        PictureBufferDesc* ref_pic_ptr = svt_aom_get_ref_pic_buffer(pcs, av2_ref_to_av1_ref(ref));
+        // if the size of the reference pic is different than the size of the input pic, then scale references
+        if (ref_pic_ptr->width != input_pic->width) {
+            bool do_resize = false;
 
-                svt_block_on_mutex(ref_object->resize_mutex[resize_denom_idx]);
+            svt_block_on_mutex(ref_object->resize_mutex[resize_denom_idx]);
 
-                PictureBufferDesc* down_ref_pic8bit = ref_object->downscaled_reference_picture[resize_denom_idx];
+            PictureBufferDesc* down_ref_pic8bit = ref_object->downscaled_reference_picture[resize_denom_idx];
 
-                PictureBufferDesc* down_ref_pic_ptr = down_ref_pic8bit;
+            PictureBufferDesc* down_ref_pic_ptr = down_ref_pic8bit;
 
-                if (down_ref_pic_ptr != NULL) {
-                    if (ref_pic_ptr->bit_depth != down_ref_pic_ptr->bit_depth) {
-                        SVT_DELETE(ref_object->downscaled_reference_picture[resize_denom_idx]);
-                        down_ref_pic8bit = NULL;
-                        down_ref_pic_ptr = NULL;
-                    }
+            if (down_ref_pic_ptr != NULL) {
+                if (ref_pic_ptr->bit_depth != down_ref_pic_ptr->bit_depth) {
+                    SVT_DELETE(ref_object->downscaled_reference_picture[resize_denom_idx]);
+                    down_ref_pic8bit = NULL;
+                    down_ref_pic_ptr = NULL;
                 }
-
-                if (down_ref_pic_ptr == NULL) {
-                    // Allocate downsampled reference picture buffer descriptors
-                    allocate_downscaled_reference_pics(
-                        &ref_object->downscaled_reference_picture[resize_denom_idx], ref_pic_ptr, ppcs);
-
-                    down_ref_pic8bit = ref_object->downscaled_reference_picture[resize_denom_idx];
-                    do_resize        = true;
-                }
-
-                // skip the duplicated scaling on the same reference picture
-                if (ref_object->downscaled_picture_number[resize_denom_idx] != ref_picture_number) {
-                    do_resize = true;
-                }
-
-                if (do_resize) {
-                    // downsample input padded picture buffer
-                    svt_aom_resize_frame(ref_object->reference_picture,
-                                         down_ref_pic8bit,
-                                         down_ref_pic8bit->bit_depth,
-                                         num_planes,
-                                         ss_x,
-                                         ss_y,
-                                         down_ref_pic8bit->packed_flag,
-                                         PICTURE_BUFFER_DESC_FULL_MASK, // buffer_enable_mask
-                                         0); // is_2bcompress
-
-                    ref_object->downscaled_picture_number[resize_denom_idx] = ref_picture_number;
-                }
-
-                svt_release_mutex(ref_object->resize_mutex[resize_denom_idx]);
             }
+
+            if (down_ref_pic_ptr == NULL) {
+                // Allocate downsampled reference picture buffer descriptors
+                allocate_downscaled_reference_pics(
+                    &ref_object->downscaled_reference_picture[resize_denom_idx], ref_pic_ptr, ppcs);
+
+                down_ref_pic8bit = ref_object->downscaled_reference_picture[resize_denom_idx];
+                do_resize        = true;
+            }
+
+            // skip the duplicated scaling on the same reference picture
+            if (ref_object->downscaled_picture_number[resize_denom_idx] != ref_picture_number) {
+                do_resize = true;
+            }
+
+            if (do_resize) {
+                // downsample input padded picture buffer
+                svt_aom_resize_frame(ref_object->reference_picture,
+                                     down_ref_pic8bit,
+                                     down_ref_pic8bit->bit_depth,
+                                     num_planes,
+                                     ss_x,
+                                     ss_y,
+                                     down_ref_pic8bit->packed_flag,
+                                     PICTURE_BUFFER_DESC_FULL_MASK, // buffer_enable_mask
+                                     0); // is_2bcompress
+
+                ref_object->downscaled_picture_number[resize_denom_idx] = ref_picture_number;
+            }
+
+            svt_release_mutex(ref_object->resize_mutex[resize_denom_idx]);
         }
     }
 }

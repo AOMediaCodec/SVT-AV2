@@ -1730,12 +1730,10 @@ static void tf_64x64_sub_pel_search(PictureParentControlSet* pcs, MeContext* me_
 
     // Set the starting MV and distortion
     me_ctx->tf_64x64_block_error = INT_MAX;
-    me_ctx->tf_64x64_mv_x        = (me_ctx->tf_use_pred_64x64_only_th == (uint8_t)~0)
-        ? me_ctx->search_results[ME_REF_IDX(0, 0)].hme_sc_x * 8
-        : (_MVXT(me_ctx->p_best_mv64x64[0])) * 8;
-    me_ctx->tf_64x64_mv_y        = (me_ctx->tf_use_pred_64x64_only_th == (uint8_t)~0)
-        ? me_ctx->search_results[ME_REF_IDX(0, 0)].hme_sc_y * 8
-        : (_MVYT(me_ctx->p_best_mv64x64[0])) * 8;
+    me_ctx->tf_64x64_mv_x = (me_ctx->tf_use_pred_64x64_only_th == (uint8_t)~0) ? me_ctx->search_results[0].hme_sc_x * 8
+                                                                               : (_MVXT(me_ctx->p_best_mv64x64[0])) * 8;
+    me_ctx->tf_64x64_mv_y = (me_ctx->tf_use_pred_64x64_only_th == (uint8_t)~0) ? me_ctx->search_results[0].hme_sc_y * 8
+                                                                               : (_MVYT(me_ctx->p_best_mv64x64[0])) * 8;
 
     TF_SUBPEL_SEARCH_PARAMS tf_sp_param;
     tf_sp_param.subsampling_shift = pcs->tf_ctrls.sub_sampling_shift;
@@ -2936,12 +2934,10 @@ static SvtErrorType produce_temporally_filtered_pic(PictureParentControlSet** pc
                         ctx->is_ref                      = centre_pcs->is_ref;
 
                         PaReferenceObject* ref_object          = (PaReferenceObject*)ctx->alt_ref_reference_ptr;
-                        ctx->me_ds_ref_array[ME_REF_IDX(0, 0)].picture_ptr = ref_object->input_padded_pic;
-                        ctx->me_ds_ref_array[ME_REF_IDX(0, 0)].sixteenth_picture_ptr =
-                            ref_object->sixteenth_downsampled_picture_ptr;
-                        ctx->me_ds_ref_array[ME_REF_IDX(0, 0)].quarter_picture_ptr =
-                            ref_object->quarter_downsampled_picture_ptr;
-                        ctx->me_ds_ref_array[ME_REF_IDX(0, 0)].picture_number = ref_object->picture_number;
+                        ctx->me_ds_ref_array[0].picture_ptr            = ref_object->input_padded_pic;
+                        ctx->me_ds_ref_array[0].sixteenth_picture_ptr  = ref_object->sixteenth_downsampled_picture_ptr;
+                        ctx->me_ds_ref_array[0].quarter_picture_ptr    = ref_object->quarter_downsampled_picture_ptr;
+                        ctx->me_ds_ref_array[0].picture_number         = ref_object->picture_number;
                         ctx->tf_me_exit_th                             = centre_pcs->tf_ctrls.me_exit_th;
                         ;
                         ctx->tf_use_pred_64x64_only_th = centre_pcs->tf_ctrls.use_pred_64x64_only_th;
@@ -3417,17 +3413,15 @@ static SvtErrorType produce_temporally_filtered_pic_ld(PictureParentControlSet**
                     ctx->is_ref                      = centre_pcs->is_ref;
 
                     PaReferenceObject* ref_object                    = (PaReferenceObject*)ctx->alt_ref_reference_ptr;
-                    ctx->me_ds_ref_array[ME_REF_IDX(0, 0)].picture_ptr = ref_object->input_padded_pic;
-                    ctx->me_ds_ref_array[ME_REF_IDX(0, 0)].sixteenth_picture_ptr =
-                        ref_object->sixteenth_downsampled_picture_ptr;
-                    ctx->me_ds_ref_array[ME_REF_IDX(0, 0)].quarter_picture_ptr =
-                        ref_object->quarter_downsampled_picture_ptr;
-                    ctx->me_ds_ref_array[ME_REF_IDX(0, 0)].picture_number = ref_object->picture_number;
+                    ctx->me_ds_ref_array[0].picture_ptr              = ref_object->input_padded_pic;
+                    ctx->me_ds_ref_array[0].sixteenth_picture_ptr    = ref_object->sixteenth_downsampled_picture_ptr;
+                    ctx->me_ds_ref_array[0].quarter_picture_ptr      = ref_object->quarter_downsampled_picture_ptr;
+                    ctx->me_ds_ref_array[0].picture_number           = ref_object->picture_number;
                     ctx->tf_me_exit_th                               = centre_pcs->tf_ctrls.me_exit_th;
                     ctx->tf_use_pred_64x64_only_th                   = centre_pcs->tf_ctrls.use_pred_64x64_only_th;
                     ctx->tf_subpel_early_exit_th                     = centre_pcs->tf_ctrls.subpel_early_exit_th;
-                    ctx->search_results[ME_REF_IDX(0, 0)].hme_sc_x        = 0;
-                    ctx->search_results[ME_REF_IDX(0, 0)].hme_sc_y        = 0;
+                    ctx->search_results[0].hme_sc_x                  = 0;
+                    ctx->search_results[0].hme_sc_y                  = 0;
 
                     ctx->tf_64x64_mv_x = 0;
                     ctx->tf_64x64_mv_y = 0;

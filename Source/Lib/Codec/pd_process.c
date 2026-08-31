@@ -3810,8 +3810,8 @@ static void mctf_frame(SequenceControlSet* scs, PictureParentControlSet* pcs, Pi
 bool get_similar_ref_brightness(PictureParentControlSet* pcs) {
     bool similar_brightness_refs = false;
     if (pcs->slice_type == B_SLICE && pcs->hierarchical_levels > 0 && pcs->av2_cm->ref_frames_info.num_total_refs > 1) {
-        PaReferenceObject* ref_obj_0 = (PaReferenceObject*)pcs->ref_pa_pic_ptr_array[ME_REF_IDX(0, 0)]->object_ptr;
-        PaReferenceObject* ref_obj_1 = (PaReferenceObject*)pcs->ref_pa_pic_ptr_array[ME_REF_IDX(0, 1)]->object_ptr;
+        PaReferenceObject* ref_obj_0 = (PaReferenceObject*)pcs->ref_pa_pic_ptr_array[0]->object_ptr;
+        PaReferenceObject* ref_obj_1 = (PaReferenceObject*)pcs->ref_pa_pic_ptr_array[1]->object_ptr;
         if (ref_obj_0->avg_luma != INVALID_LUMA && ref_obj_1->avg_luma != INVALID_LUMA) {
             const int32_t luma_th = 5;
             if (ABS((int)ref_obj_0->avg_luma - (int)pcs->avg_luma) < luma_th &&

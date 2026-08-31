@@ -94,7 +94,7 @@ void svt_aom_gm_pre_processor(PictureParentControlSet* pcs, PictureParentControl
     //fill gm controls to be used locally for the preprocessor gm pass.
     //final gm controls will be set later for the final gm detection pass.
     pcs->gm_ctrls.enabled                 = 1;
-    pcs->gm_ctrls.identiy_exit            = 1;
+    pcs->gm_ctrls.identity_exit           = 1;
     pcs->gm_ctrls.search_start_model      = ROTZOOM;
     pcs->gm_ctrls.search_end_model        = ROTZOOM;
     pcs->gm_ctrls.bypass_based_on_me      = 1;
@@ -253,14 +253,14 @@ void svt_aom_global_motion_estimation(PictureParentControlSet* pcs, PictureBuffe
                                                          frm_corners,
                                                          MAX_CORNERS);
         }
-        for (int ref = 0; ref < pcs->av2_cm->ref_frames_info.num_total_refs; ++ref) {
+        for (int ref = 0; ref < pcs->av2_cm->ref_frames_info.num_total_refs; ref++) {
             uint32_t list_index    = ref / MAX_REF_IDX;
             uint32_t ref_pic_index = ref % MAX_REF_IDX;
 
             // After finishing list0, decide whether to skip list1 entirely (matches the original
             // "if (list_index == 0) { ...; break; }" check that ran once, right after list0's loop).
-            if (list_index == 1 && ref_pic_index == 0 && pcs->gm_ctrls.identiy_exit) {
-                if (gm_params[ME_REF_IDX(0, 0)].wmtype == IDENTITY) {
+            if (list_index == 1 && ref_pic_index == 0 && pcs->gm_ctrls.identity_exit) {
+                if (gm_params[0].wmtype == IDENTITY) {
                     break;
                 }
             }
@@ -279,8 +279,7 @@ void svt_aom_global_motion_estimation(PictureParentControlSet* pcs, PictureBuffe
 
             // Ref Picture Loop
             {
-                PaReferenceObject* ref_object =
-                    (PaReferenceObject*)pcs->ref_pa_pic_ptr_array[ME_REF_IDX(list_index, ref_pic_index)]->object_ptr;
+                PaReferenceObject* ref_object = (PaReferenceObject*)pcs->ref_pa_pic_ptr_array[ref]->object_ptr;
 
                 uint8_t            detect_refine_scale_factor;
                 PictureBufferDesc *ref_detection, *ref_refinement;
@@ -326,7 +325,7 @@ void svt_aom_global_motion_estimation(PictureParentControlSet* pcs, PictureBuffe
                                       ref_refinement,
                                       detect_refine_scale_factor,
                                       chess_refn,
-                                      &gm_params[ME_REF_IDX(list_index, ref_pic_index)],
+                                      &gm_params[ref],
                                       pcs->av2_cm->features.fr_mv_precision,
                                       list_index,
                                       ref_pic_index);
@@ -334,32 +333,22 @@ void svt_aom_global_motion_estimation(PictureParentControlSet* pcs, PictureBuffe
         }
     }
 
-    for (int ref = 0; ref < pcs->av2_cm->ref_frames_info.num_total_refs; ++ref) {
-        uint32_t list_index    = ref / MAX_REF_IDX;
-        uint32_t ref_pic_index = ref % MAX_REF_IDX;
-        // Ref Picture Loop
-        {
-            if (gm_params[ME_REF_IDX(list_index, ref_pic_index)].wmtype == IDENTITY) {
-                continue;
-            }
-
-            const MV_REFERENCE_FRAME ref_frame = svt2_get_ref_frame_type((uint8_t)list_index, (uint8_t)ref_pic_index);
-            if (ref_frame >= INTER_REFS_PER_FRAME) {
-                continue;
-            }
-            WarpedMotionParams model = gm_params[ME_REF_IDX(list_index, ref_pic_index)];
-            const uint8_t sf = pcs->gm_downsample_level == GM_DOWN ? 2 : pcs->gm_downsample_level == GM_DOWN16 ? 4 : 1;
-            svt_aom_upscale_wm_params(&model, sf);
-
-            WarpedMotionParams* const gm = &pcs->av2_cm->global_motion[ref_frame];
-            *gm                          = default_warp_params;
-            for (int i = 0; i < MAX_PARAMDIM; ++i) {
-                gm->wmmat[i] = model.wmmat[i];
-            }
-            gm->wmtype  = (TransformationType)model.wmtype;
-            gm->invalid = model.invalid;
-            av2_get_shear_params(gm, NULL);
+    for (int ref = 0; ref < pcs->av2_cm->ref_frames_info.num_total_refs; ref++) {
+        if (gm_params[ref].wmtype == IDENTITY) {
+            continue;
         }
+        WarpedMotionParams model = gm_params[ref];
+        const uint8_t      sf = pcs->gm_downsample_level == GM_DOWN ? 2 : pcs->gm_downsample_level == GM_DOWN16 ? 4 : 1;
+        svt_aom_upscale_wm_params(&model, sf);
+
+        WarpedMotionParams* const gm = &pcs->av2_cm->global_motion[ref];
+        *gm                          = default_warp_params;
+        for (int i = 0; i < MAX_PARAMDIM; ++i) {
+            gm->wmmat[i] = model.wmmat[i];
+        }
+        gm->wmtype  = (TransformationType)model.wmtype;
+        gm->invalid = model.invalid;
+        av2_get_shear_params(gm, NULL);
     }
 }
 

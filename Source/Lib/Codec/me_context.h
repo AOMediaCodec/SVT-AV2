@@ -418,9 +418,7 @@ typedef struct MeContext {
     // Open Loop ME
     MeType me_type;
 
-    // Total number of reference frames (flattened across both lists) to consider when looping
-    // over references with a single loop; combined with ME_REF_IDX()/num_of_ref_pic_to_search[]
-    // to derive/validate the (list, ref) pair for a given flat ref index.
+    // Total number of reference frames to consider. Needed b/c TF doesn't search num_total_refs
     uint8_t num_of_ref_to_search;
     uint8_t temporal_layer_index;
     // Flag will be true if the current frame is used as a reference picture by other frames.
