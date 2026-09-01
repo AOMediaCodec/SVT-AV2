@@ -147,8 +147,34 @@ static MD_COMP_TYPE get_tot_comp_types_bsize(MD_COMP_TYPE tot_comp_types, BlockS
     return (svt_aom_get_wedge_params_bits(bsize) == 0) ? MIN(tot_comp_types, MD_COMP_WEDGE) : tot_comp_types;
 }
 
+// Collapse a fine-grained ME block index (in MeBlockIdx space) up to the coarsest ME
+// granularity enabled for the current config (8x8 -> 16x16 -> 32x32). Since MeBlockIdx
+// is a recursive quad-tree index (parent = base + (child - child_base) / 4), no lookup
+// table is needed to walk up to the enclosing parent block.
+static INLINE uint32_t svt_aom_collapse_me_block_idx(uint32_t me_idx, uint8_t enable_me_8x8, uint8_t enable_me_16x16) {
+    if (!enable_me_8x8) {
+        if (me_idx >= ME_BLOCK_COUNT_NO_8X8) {
+            me_idx = ME_BLOCK_16x16_0 + (me_idx - ME_BLOCK_COUNT_NO_8X8) / 4;
+        }
+        assert(me_idx < ME_BLOCK_COUNT_NO_8X8);
+        if (!enable_me_16x16) {
+            if (me_idx >= ME_BLOCK_COUNT_NO_16X16) {
+                me_idx = ME_BLOCK_32x32_0 + (me_idx - ME_BLOCK_COUNT_NO_16X16) / 4;
+            }
+            assert(me_idx < ME_BLOCK_COUNT_NO_16X16);
+        }
+    }
+    return me_idx;
+}
+
 /*
 Get the ME offset for a given block (the offset used to locate the PA MVs from the parent PCS).
+
+The returned value is a MeBlockIdx (see pcs.h): a recursive quad-tree index where, at every
+recursion level, the quadrant occupied by the block within its parent is numbered in raster
+order (TL = 0, TR = 1, BL = 2, BR = 3). This is the same index used to store/look-up ME search
+results in me_ctx->p_sb_best_sad/p_sb_best_mv and in pcs->pa_me_data->me_results (see
+construct_me_candidate_array), so no lookup table is needed to convert between index spaces.
 */
 uint32_t svt_aom_get_me_block_offset(const uint32_t org_x, const uint32_t org_y, const BlockSize bsize,
                                      const uint8_t enable_me_8x8, const uint8_t enable_me_16x16) {
@@ -156,57 +182,29 @@ uint32_t svt_aom_get_me_block_offset(const uint32_t org_x, const uint32_t org_y,
     const int      bheight    = SV1_block_size_high[bsize];
     const uint32_t max_length = MIN(bwidth, bheight);
 
-    uint32_t me_idx = 0;
+    // Quadrant occupied by the block within its parent, at each recursion level.
+    const uint32_t quad_32x32 = ((org_y & 32) ? 2 : 0) + ((org_x & 32) ? 1 : 0);
+    const uint32_t quad_16x16 = ((org_y & 16) ? 2 : 0) + ((org_x & 16) ? 1 : 0);
+    const uint32_t quad_8x8   = ((org_y & 8) ? 2 : 0) + ((org_x & 8) ? 1 : 0);
+
+    uint32_t me_idx;
     switch (max_length) {
     case 4:
     case 8:
-        me_idx++;
-        if (org_x & 8) { // (org_x % 16) / 8
-            me_idx += 1;
-        }
-        if (org_y & 8) { // (org_y % 16) / 8
-            me_idx += 2;
-        }
-        AOM_FALLTHROUGH_INTENDED;
+        me_idx = ME_BLOCK_8x8_0 + quad_32x32 * 16 + quad_16x16 * 4 + quad_8x8;
+        break;
     case 16:
-        me_idx++;
-        if (org_x & 16) { // (org_x % 32) / 16
-            me_idx += 5;
-        }
-        if (org_y & 16) { // (org_y % 32) / 16
-            me_idx += 10;
-        }
-        AOM_FALLTHROUGH_INTENDED;
+        me_idx = ME_BLOCK_16x16_0 + quad_32x32 * 4 + quad_16x16;
+        break;
     case 32:
-        me_idx++;
-        if (org_x & 32) { // (org_x % 64) / 32
-            me_idx += 21;
-        }
-        if (org_y & 32) { // (org_y % 64) / 32
-            me_idx += 42;
-        }
+        me_idx = ME_BLOCK_32x32_0 + quad_32x32;
         break;
     default:
-        // me_idx = 0;
+        me_idx = ME_BLOCK_64x64;
         break;
     }
 
-    uint32_t me_block_offset = me_idx_85[me_idx]; // convert idx to me_idx
-
-    if (!enable_me_8x8) {
-        if (me_block_offset >= ME_BLOCK_COUNT_NO_8X8) {
-            me_block_offset = me_idx_85_8x8_to_16x16_conversion[me_block_offset - ME_BLOCK_COUNT_NO_8X8];
-        }
-        assert(me_block_offset < 21);
-        if (!enable_me_16x16) {
-            if (me_block_offset >= ME_BLOCK_COUNT_NO_16X16) {
-                assert(me_block_offset < 21);
-                me_block_offset = me_idx_16x16_to_parent_32x32_conversion[me_block_offset - ME_BLOCK_COUNT_NO_16X16];
-            }
-        }
-    }
-
-    return me_block_offset;
+    return svt_aom_collapse_me_block_idx(me_idx, enable_me_8x8, enable_me_16x16);
 }
 
 // Given one reference frame, indicate if ME data is valid
