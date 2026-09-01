@@ -113,7 +113,20 @@ static void svt_aom_update_stats(PictureControlSet* pcs, EncDecContext* ctx, int
                    mi_params->mi_cols,
                    &mbmi->chroma_ref_info);
 
-    update_stats(cm, x);
+    // update_stats() always modifies MV CDFs; preserve them when MV updates are disabled.
+    if (pcs->cdf_ctrl.update_mv) {
+        update_stats(cm, x);
+    } else {
+        nmv_context pre_stats_nmvc = xd->tile_ctx->nmvc;
+        nmv_context pre_stats_ndvc = xd->tile_ctx->ndvc;
+
+        update_stats(cm, x);
+
+        xd->tile_ctx->nmvc = pre_stats_nmvc;
+        xd->tile_ctx->ndvc = pre_stats_ndvc;
+    }
+
+    av2_update_txfm_stats(cm, x, pcs->cdf_ctrl.update_se /*allow_update_cdf*/);
 }
 
 void svt_aom_store16bit_input_src(PictureBufferDesc* input_sample16bit_buffer, PictureControlSet* pcs, uint32_t sb_x,
@@ -342,6 +355,81 @@ static void copy_coeff_eob_to_cb_buffer(PictureControlSet* pcs, EncDecContext* c
 }
 #endif // USE_REAL_COEFFS
 
+// update_coeff_cdf() uses md_ctx->av2x, the SB-wide MACROBLOCK/MACROBLOCKD instance,
+// as scratch when calling AVM's av2_update_and_record_txb_context(). Unlike AVM, SVT
+// reuses xd/x for other MD work, so their state must be restored exactly after the call.
+typedef struct Av2xMdCtx {
+    MB_MODE_INFO**          mi;
+    int                     mi_stride;
+    TX_TYPE*                tx_type_map;
+    int                     tx_type_map_stride;
+    FRAME_CONTEXT*          tile_ctx;
+    CB_COEFF_BUFFER*        cb_coef_buff;
+    MB_MODE_INFO_EXT_FRAME* mbmi_ext_frame;
+    int                     mb_to_top_edge;
+    int                     mb_to_bottom_edge;
+    int                     mb_to_left_edge;
+    int                     mb_to_right_edge;
+    int                     mi_row;
+    int                     mi_col;
+    ENTROPY_CONTEXT*        above_ctx[MAX_MB_PLANE];
+    ENTROPY_CONTEXT*        left_ctx[MAX_MB_PLANE];
+    PLANE_TYPE              plane_type[MAX_MB_PLANE];
+    tran_low_t*             qcoeff[MAX_MB_PLANE];
+    uint16_t*               eobs[MAX_MB_PLANE];
+    uint16_t*               bobs[MAX_MB_PLANE];
+} Av2xMdCtx;
+
+static void save_av2x_txb_ctx(MACROBLOCK* x, Av2xMdCtx* md_state) {
+    MACROBLOCKD* xd              = &x->e_mbd;
+    md_state->mi                 = xd->mi;
+    md_state->mi_stride          = xd->mi_stride;
+    md_state->tx_type_map        = xd->tx_type_map;
+    md_state->tx_type_map_stride = xd->tx_type_map_stride;
+    md_state->tile_ctx           = xd->tile_ctx;
+    md_state->cb_coef_buff       = x->cb_coef_buff;
+    md_state->mbmi_ext_frame     = x->mbmi_ext_frame;
+    md_state->mb_to_top_edge     = xd->mb_to_top_edge;
+    md_state->mb_to_bottom_edge  = xd->mb_to_bottom_edge;
+    md_state->mb_to_left_edge    = xd->mb_to_left_edge;
+    md_state->mb_to_right_edge   = xd->mb_to_right_edge;
+    md_state->mi_row             = xd->mi_row;
+    md_state->mi_col             = xd->mi_col;
+    for (int plane = 0; plane < MAX_MB_PLANE; ++plane) {
+        md_state->above_ctx[plane]  = xd->plane[plane].above_entropy_context;
+        md_state->left_ctx[plane]   = xd->plane[plane].left_entropy_context;
+        md_state->plane_type[plane] = xd->plane[plane].plane_type;
+        md_state->qcoeff[plane]     = x->plane[plane].qcoeff;
+        md_state->eobs[plane]       = x->plane[plane].eobs;
+        md_state->bobs[plane]       = x->plane[plane].bobs;
+    }
+}
+
+static void restore_av2x_txb_ctx(MACROBLOCK* x, const Av2xMdCtx* md_state) {
+    MACROBLOCKD* xd        = &x->e_mbd;
+    xd->mi                 = md_state->mi;
+    xd->mi_stride          = md_state->mi_stride;
+    xd->tx_type_map        = md_state->tx_type_map;
+    xd->tx_type_map_stride = md_state->tx_type_map_stride;
+    xd->tile_ctx           = md_state->tile_ctx;
+    x->cb_coef_buff        = md_state->cb_coef_buff;
+    x->mbmi_ext_frame      = md_state->mbmi_ext_frame;
+    xd->mb_to_top_edge     = md_state->mb_to_top_edge;
+    xd->mb_to_bottom_edge  = md_state->mb_to_bottom_edge;
+    xd->mb_to_left_edge    = md_state->mb_to_left_edge;
+    xd->mb_to_right_edge   = md_state->mb_to_right_edge;
+    xd->mi_row             = md_state->mi_row;
+    xd->mi_col             = md_state->mi_col;
+    for (int plane = 0; plane < MAX_MB_PLANE; ++plane) {
+        xd->plane[plane].above_entropy_context = md_state->above_ctx[plane];
+        xd->plane[plane].left_entropy_context  = md_state->left_ctx[plane];
+        xd->plane[plane].plane_type            = md_state->plane_type[plane];
+        x->plane[plane].qcoeff                 = md_state->qcoeff[plane];
+        x->plane[plane].eobs                   = md_state->eobs[plane];
+        x->plane[plane].bobs                   = md_state->bobs[plane];
+    }
+}
+
 // Perform CDF update (MD feature) for coeff-related CDFs
 void update_coeff_cdf(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_ptr) {
     ModeDecisionContext* md_ctx          = ctx->md_ctx;
@@ -407,42 +495,15 @@ void update_coeff_cdf(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk
     ModeDecisionCandidateBuffer** cand_bf_ptr_array      = &(cand_bf_ptr_array_base[0]);
     ModeDecisionCandidateBuffer*  cand_bf;
 
-    // Coefficient CDFs (to clean-up!!)
     {
         AV2_COMMON* const  cm = pcs->ppcs->av2_cm;
         MACROBLOCK* const  x  = md_ctx->av2x;
         MACROBLOCKD* const xd = &x->e_mbd;
 
-        // xd/x are shared with MD and with the rate estimation below, and everything this block
-        // points them at is scratch that dies with this scope, so snapshot what is overwritten and
-        // put it back before returning.
-        MB_MODE_INFO** const     saved_mi                = xd->mi;
-        const int                saved_mi_stride         = xd->mi_stride;
-        uint8_t* const           saved_tx_type_map       = xd->tx_type_map;
-        const int                saved_tx_type_map_strd  = xd->tx_type_map_stride;
-        FRAME_CONTEXT* const     saved_tile_ctx          = xd->tile_ctx;
-        CB_COEFF_BUFFER* const   saved_cb_coef_buff      = x->cb_coef_buff;
-        MB_MODE_INFO_EXT_FRAME*  saved_mbmi_ext_frame    = x->mbmi_ext_frame;
-        const int                saved_mb_to_top          = xd->mb_to_top_edge;
-        const int                saved_mb_to_bottom       = xd->mb_to_bottom_edge;
-        const int                saved_mb_to_left         = xd->mb_to_left_edge;
-        const int                saved_mb_to_right        = xd->mb_to_right_edge;
-        const int                saved_mi_row             = xd->mi_row;
-        const int                saved_mi_col             = xd->mi_col;
-        ENTROPY_CONTEXT*         saved_above_ctx[MAX_MB_PLANE];
-        ENTROPY_CONTEXT*         saved_left_ctx[MAX_MB_PLANE];
-        PLANE_TYPE               saved_plane_type[MAX_MB_PLANE];
-        tran_low_t*              saved_qcoeff[MAX_MB_PLANE];
-        uint16_t*                saved_eobs[MAX_MB_PLANE];
-        uint16_t*                saved_bobs[MAX_MB_PLANE];
-        for (int plane = 0; plane < MAX_MB_PLANE; ++plane) {
-            saved_above_ctx[plane]  = xd->plane[plane].above_entropy_context;
-            saved_left_ctx[plane]   = xd->plane[plane].left_entropy_context;
-            saved_plane_type[plane] = xd->plane[plane].plane_type;
-            saved_qcoeff[plane]     = x->plane[plane].qcoeff;
-            saved_eobs[plane]       = x->plane[plane].eobs;
-            saved_bobs[plane]       = x->plane[plane].bobs;
-        }
+        // xd/x are shared with MD and rate estimation, so save the TXB context before
+        // overwriting it and restore it before returning.
+        Av2xMdCtx saved_txb_ctx;
+        save_av2x_txb_ctx(x, &saved_txb_ctx);
 
         // The mi grid is only refreshed by svt_aom_update_mi_map_enc_dec() after the transform-block
         // loop, so at this point cm->mi_params.mi_grid_base still describes the last block MD tried.
@@ -450,9 +511,9 @@ void update_coeff_cdf(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk
         // xd->mi[0], never its neighbours.
         MB_MODE_INFO* mi_scratch[1] = {&blk_ptr->mbmi};
 
-        xd->mi                 = mi_scratch;
-        xd->mi_stride          = cm->mi_params.mi_stride;
-        xd->tx_type_map        = cm->mi_params.tx_type_map +
+        xd->mi          = mi_scratch;
+        xd->mi_stride   = cm->mi_params.mi_stride;
+        xd->tx_type_map = cm->mi_params.tx_type_map +
             get_mi_grid_idx(&cm->mi_params, txb_origin_y >> MI_SIZE_LOG2, txb_origin_x >> MI_SIZE_LOG2);
         xd->tx_type_map_stride = cm->mi_params.mi_stride;
         xd->tile_ctx           = &pcs->ec_ctx_array[ctx->sb_index];
@@ -490,49 +551,51 @@ void update_coeff_cdf(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk
         ENTROPY_CONTEXT ta[MAX_MB_PLANE][16];
         ENTROPY_CONTEXT tl[MAX_MB_PLANE][16];
         for (int plane = 0; plane < MAX_MB_PLANE; ++plane) {
-            NeighborArrayUnit* na = (plane == 0) ? pcs->ep_luma_dc_sign_level_coeff_na_update[tile_idx]
-                : (plane == 1)                   ? pcs->ep_cb_dc_sign_level_coeff_na_update[tile_idx]
-                                                 : pcs->ep_cr_dc_sign_level_coeff_na_update[tile_idx];
-            struct macroblockd_plane* pd    = &xd->plane[plane];
-            pd->plane_type                  = plane > 0 ? PLANE_TYPE_UV : PLANE_TYPE_Y;
-            const uint32_t            org_x = (plane == 0) ? txb_origin_x : (chroma_org_x >> 1);
-            const uint32_t            org_y = (plane == 0) ? txb_origin_y : (chroma_org_y >> 1);
-            const TxSize              tx    = (plane == 0) ? tx_size : tx_size_uv;
-            const uint8_t*            top   = na->top_array + get_neighbor_array_unit_top_index(na, org_x);
-            const uint8_t*            left  = na->left_array + get_neighbor_array_unit_left_index(na, org_y);
+            NeighborArrayUnit*        na = (plane == 0) ? pcs->ep_luma_dc_sign_level_coeff_na_update[tile_idx]
+                : (plane == 1)                          ? pcs->ep_cb_dc_sign_level_coeff_na_update[tile_idx]
+                                                        : pcs->ep_cr_dc_sign_level_coeff_na_update[tile_idx];
+            struct macroblockd_plane* pd = &xd->plane[plane];
+            pd->plane_type               = plane > 0 ? PLANE_TYPE_UV : PLANE_TYPE_Y;
+            const uint32_t org_x         = (plane == 0) ? txb_origin_x : (chroma_org_x >> 1);
+            const uint32_t org_y         = (plane == 0) ? txb_origin_y : (chroma_org_y >> 1);
+            const TxSize   tx            = (plane == 0) ? tx_size : tx_size_uv;
+            const uint8_t* top           = na->top_array + get_neighbor_array_unit_top_index(na, org_x);
+            const uint8_t* left          = na->left_array + get_neighbor_array_unit_left_index(na, org_y);
             memset(ta[plane], 0, sizeof(ta[plane]));
             memset(tl[plane], 0, sizeof(tl[plane]));
             const int w = MIN(svt_tx_size_wide_unit[tx], 16);
             const int h = MIN(svt_tx_size_high_unit[tx], 16);
-            for (int k = 0; k < w; ++k)
+            for (int k = 0; k < w; ++k) {
                 ta[plane][k] = (top[k] == INVALID_NEIGHBOR_DATA) ? 0 : (ENTROPY_CONTEXT)top[k];
-            for (int k = 0; k < h; ++k)
+            }
+            for (int k = 0; k < h; ++k) {
                 tl[plane][k] = (left[k] == INVALID_NEIGHBOR_DATA) ? 0 : (ENTROPY_CONTEXT)left[k];
+            }
             pd->above_entropy_context = ta[plane];
             pd->left_entropy_context  = tl[plane];
         }
 
         // SVT keeps one transform block per plane per call, so the AVM block index is always 0 and
         // cb_offset[] carries this transform block's offset into the superblock coefficient buffer.
-        uint16_t eob_scratch[MAX_MB_PLANE];
-        uint16_t bob_scratch[MAX_MB_PLANE] = {0, 0, 0};
-        struct tokenize_b_args args        = {cm, x, 1 /*allow_update_cdf*/};
+        uint16_t               eob_scratch[MAX_MB_PLANE];
+        uint16_t               bob_scratch[MAX_MB_PLANE] = {0, 0, 0};
+        struct tokenize_b_args args                      = {cm, x, pcs->cdf_ctrl.update_coef /*allow_update_cdf*/};
 
-        xd->tx_type_map[0]                         = blk_ptr->tx_type[txb_itr];
-        eob_scratch[AVM_PLANE_Y]                   = blk_ptr->eob.y[txb_itr];
-        x->plane[AVM_PLANE_Y].qcoeff               = ((tran_low_t*)coeff_buffer_sb->y_buffer) + ctx->coded_area_sb;
-        x->plane[AVM_PLANE_Y].eobs                 = &eob_scratch[AVM_PLANE_Y];
-        x->plane[AVM_PLANE_Y].bobs                 = &bob_scratch[AVM_PLANE_Y];
-        x->mbmi_ext_frame->cb_offset[AVM_PLANE_Y]  = (int)ctx->coded_area_sb;
+        xd->tx_type_map[0]                        = blk_ptr->tx_type[txb_itr];
+        eob_scratch[AVM_PLANE_Y]                  = blk_ptr->eob.y[txb_itr];
+        x->plane[AVM_PLANE_Y].qcoeff              = ((tran_low_t*)coeff_buffer_sb->y_buffer) + ctx->coded_area_sb;
+        x->plane[AVM_PLANE_Y].eobs                = &eob_scratch[AVM_PLANE_Y];
+        x->plane[AVM_PLANE_Y].bobs                = &bob_scratch[AVM_PLANE_Y];
+        x->mbmi_ext_frame->cb_offset[AVM_PLANE_Y] = (int)ctx->coded_area_sb;
         av2_update_and_record_txb_context(
             AVM_PLANE_Y, 0 /*block*/, 0 /*blk_row*/, 0 /*blk_col*/, bsize, tx_size, &args);
 
         if (md_ctx->has_uv && uv_pass) {
             const BLOCK_SIZE plane_bsize_av2 = get_mb_plane_block_size(xd, mbmi, AVM_PLANE_U, 1, 1);
             for (int plane = AVM_PLANE_U; plane <= AVM_PLANE_V; ++plane) {
-                eob_scratch[plane] = (plane == AVM_PLANE_U) ? blk_ptr->eob.u[txb_itr] : blk_ptr->eob.v[txb_itr];
+                eob_scratch[plane]     = (plane == AVM_PLANE_U) ? blk_ptr->eob.u[txb_itr] : blk_ptr->eob.v[txb_itr];
                 x->plane[plane].qcoeff = ((tran_low_t*)((plane == AVM_PLANE_U) ? coeff_buffer_sb->u_buffer
-                                                                              : coeff_buffer_sb->v_buffer)) +
+                                                                               : coeff_buffer_sb->v_buffer)) +
                     ctx->coded_area_sb_uv;
                 x->plane[plane].eobs                = &eob_scratch[plane];
                 x->plane[plane].bobs                = &bob_scratch[plane];
@@ -542,27 +605,7 @@ void update_coeff_cdf(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk
             }
         }
 
-        xd->mi                 = saved_mi;
-        xd->mi_stride          = saved_mi_stride;
-        xd->tx_type_map        = saved_tx_type_map;
-        xd->tx_type_map_stride = saved_tx_type_map_strd;
-        xd->tile_ctx           = saved_tile_ctx;
-        x->cb_coef_buff        = saved_cb_coef_buff;
-        x->mbmi_ext_frame      = saved_mbmi_ext_frame;
-        xd->mb_to_top_edge     = saved_mb_to_top;
-        xd->mb_to_bottom_edge  = saved_mb_to_bottom;
-        xd->mb_to_left_edge    = saved_mb_to_left;
-        xd->mb_to_right_edge   = saved_mb_to_right;
-        xd->mi_row             = saved_mi_row;
-        xd->mi_col             = saved_mi_col;
-        for (int plane = 0; plane < MAX_MB_PLANE; ++plane) {
-            xd->plane[plane].above_entropy_context = saved_above_ctx[plane];
-            xd->plane[plane].left_entropy_context  = saved_left_ctx[plane];
-            xd->plane[plane].plane_type            = saved_plane_type[plane];
-            x->plane[plane].qcoeff                 = saved_qcoeff[plane];
-            x->plane[plane].eobs                   = saved_eobs[plane];
-            x->plane[plane].bobs                   = saved_bobs[plane];
-        }
+        restore_av2x_txb_ctx(x, &saved_txb_ctx);
     }
 
     // Set the Candidate Buffer
@@ -574,7 +617,7 @@ void update_coeff_cdf(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk
         uint64_t cb_txb_coeff_bits;
         uint64_t cr_txb_coeff_bits;
         svt_aom_txb_estimate_coeff_bits(md_ctx,
-                                        1, //allow_update_cdf,
+                                        pcs->cdf_ctrl.update_coef, //allow_update_cdf,
                                         &pcs->ec_ctx_array[ctx->sb_index],
                                         pcs,
                                         cand_bf,

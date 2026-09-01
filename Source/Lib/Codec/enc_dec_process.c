@@ -175,15 +175,12 @@ static void reset_encode_pass_neighbor_arrays(PictureControlSet* pcs, uint16_t t
     svt_aom_neighbor_array_unit_reset(pcs->ep_luma_recon_na[tile_idx]);
     svt_aom_neighbor_array_unit_reset(pcs->ep_cb_recon_na[tile_idx]);
     svt_aom_neighbor_array_unit_reset(pcs->ep_cr_recon_na[tile_idx]);
-    svt_aom_neighbor_array_unit_reset(pcs->ep_luma_dc_sign_level_coeff_na[tile_idx]);
-    svt_aom_neighbor_array_unit_reset(pcs->ep_cb_dc_sign_level_coeff_na[tile_idx]);
-    svt_aom_neighbor_array_unit_reset(pcs->ep_cr_dc_sign_level_coeff_na[tile_idx]);
-    svt_aom_neighbor_array_unit_reset(pcs->ep_luma_dc_sign_level_coeff_na_update[tile_idx]);
-    svt_aom_neighbor_array_unit_reset(pcs->ep_cb_dc_sign_level_coeff_na_update[tile_idx]);
-    svt_aom_neighbor_array_unit_reset(pcs->ep_cr_dc_sign_level_coeff_na_update[tile_idx]);
-    // AVM's partition context is consumed by raw bit-shift/compare ops in
-    // partition_plane_context(), which need a 0 baseline rather than SVT's 0xFF
-    // INVALID_NEIGHBOR_DATA fill (see svt_aom_reset_mode_decision_neighbor_arrays).
+    svt_aom_neighbor_array_unit_reset_zero(pcs->ep_luma_dc_sign_level_coeff_na[tile_idx]);
+    svt_aom_neighbor_array_unit_reset_zero(pcs->ep_cb_dc_sign_level_coeff_na[tile_idx]);
+    svt_aom_neighbor_array_unit_reset_zero(pcs->ep_cr_dc_sign_level_coeff_na[tile_idx]);
+    svt_aom_neighbor_array_unit_reset_zero(pcs->ep_luma_dc_sign_level_coeff_na_update[tile_idx]);
+    svt_aom_neighbor_array_unit_reset_zero(pcs->ep_cb_dc_sign_level_coeff_na_update[tile_idx]);
+    svt_aom_neighbor_array_unit_reset_zero(pcs->ep_cr_dc_sign_level_coeff_na_update[tile_idx]);
     svt_aom_neighbor_array_unit_reset_zero(pcs->ep_partition_context_na[tile_idx]);
     // TODO(Joel): 8-bit ep_luma_recon_na (Cb,Cr) when is_16bit==0?
     if (pcs->ppcs->scs->is_16bit_pipeline) {
@@ -1519,7 +1516,7 @@ static void recode_loop_decision_maker(PictureControlSet* pcs, SequenceControlSe
 }
 
 #define AVG_CDF_WEIGHT_LEFT 3
-#define AVG_CDF_WEIGHT_TOP 1
+#define AVG_CDF_WEIGHT_TOP_RIGHT 1
 
 /* EncDec (Encode Decode) Kernel */
 /*********************************************************************************
@@ -1573,6 +1570,114 @@ static SvtErrorType rtime_alloc_palette_search_buffers(ModeDecisionContext* ctx)
     }
 
     return SVT_ErrorNone;
+}
+
+static void update_sb_cdf_and_rate_est(PictureControlSet* pcs, EncDecContext* ed_ctx, SuperBlock* sb_ptr,
+                                       uint16_t sb_index, uint32_t sb_origin_x, uint32_t sb_origin_y,
+                                       uint32_t pic_width_in_sb, uint8_t sb_size_log2) {
+    PictureParentControlSet* ppcs = pcs->ppcs;
+#if 0
+    int8_t top_right_available = ((int32_t)(sb_origin_y >> MI_SIZE_LOG2) >
+        sb_ptr->tile_info.mi_row_start) &&
+        ((int32_t)((sb_origin_x + (1 << sb_size_log2)) >> MI_SIZE_LOG2) <
+            sb_ptr->tile_info.mi_col_end);
+
+    int8_t left_available = ((int32_t)(sb_origin_x >> MI_SIZE_LOG2) >
+        sb_ptr->tile_info.mi_col_start);
+
+    if (!left_available && !top_right_available) {
+        pcs->ec_ctx_array[sb_index] = pcs->md_frame_context;
+    }
+    else if (!left_available) {
+        pcs->ec_ctx_array[sb_index] = pcs->ec_ctx_array[sb_index - pic_width_in_sb + 1];
+    }
+    else if (!top_right_available) {
+        pcs->ec_ctx_array[sb_index] = pcs->ec_ctx_array[sb_index - 1];
+    }
+    else {
+        pcs->ec_ctx_array[sb_index] = pcs->ec_ctx_array[sb_index - 1];
+        svt_av2_avg_cdf_symbols(&pcs->ec_ctx_array[sb_index],
+            &pcs->ec_ctx_array[sb_index - pic_width_in_sb + 1],
+            AVG_CDF_WEIGHT_LEFT,
+            AVG_CDF_WEIGHT_TOP_RIGHT);
+    }
+#else
+    const int32_t mib_size      = (1 << sb_size_log2) >> MI_SIZE_LOG2;
+    const int8_t  first_sb_row  = (int32_t)(sb_origin_y >> MI_SIZE_LOG2) == sb_ptr->tile_info.mi_row_start;
+    const int8_t  first_sb_col  = (int32_t)(sb_origin_x >> MI_SIZE_LOG2) == sb_ptr->tile_info.mi_col_start;
+    const int8_t  has_top_right = sb_ptr->tile_info.mi_col_end > ((int32_t)(sb_origin_x >> MI_SIZE_LOG2) + mib_size);
+    // row context of this column: above-right SB, or above at the last column
+    const uint32_t row_ctx_index = sb_index - pic_width_in_sb + (has_top_right ? 1 : 0);
+
+    if (first_sb_row) {
+        pcs->ec_ctx_array[sb_index] = first_sb_col ? pcs->md_frame_context : pcs->ec_ctx_array[sb_index - 1];
+    } else if (first_sb_col) {
+        // restore the row context at the 1st column sb
+        pcs->ec_ctx_array[sb_index] = pcs->ec_ctx_array[row_ctx_index];
+    } else {
+        pcs->ec_ctx_array[sb_index] = pcs->ec_ctx_array[sb_index - 1];
+        svt_av2_avg_cdf_symbols(&pcs->ec_ctx_array[sb_index],
+                                &pcs->ec_ctx_array[row_ctx_index],
+                                AVG_CDF_WEIGHT_LEFT,
+                                AVG_CDF_WEIGHT_TOP_RIGHT);
+    }
+#endif
+    // Per-SB rate-est refresh of the syntax elements (adaptive: uses this SB's propagated CDF context)
+    if (pcs->cdf_ctrl.update_se) {
+        svt_av2_fill_mode_rates(
+            ppcs->av2_cm, &ed_ctx->md_ctx->rate_est_table->mode_costs, &pcs->ec_ctx_array[sb_index]);
+    }
+    // Per-SB rate-est refresh of the Motion vectors (adaptive: uses this SB's propagated CDF context)
+    if (pcs->cdf_ctrl.update_mv) {
+        svt_av2_fill_mv_costs(&pcs->ec_ctx_array[sb_index],
+                              ppcs->av2_cm->features.cur_frame_force_integer_mv,
+                              ppcs->av2_cm->features.fr_mv_precision,
+                              &ed_ctx->md_ctx->rate_est_table->mv_costs);
+        if (ppcs->av2_cm->features.allow_intrabc) {
+            svt_av2_fill_dv_costs(&ed_ctx->md_ctx->rate_est_table->dv_costs,
+                                  &pcs->ec_ctx_array[sb_index],
+                                  &ed_ctx->md_ctx->rate_est_table->mv_costs);
+        }
+    }
+    // Per-SB rate-est refresh of the coeff costs (adaptive: uses this SB's propagated CDF context)
+    if (pcs->cdf_ctrl.update_coef) {
+        svt_av2_fill_coeff_costs(
+            &ed_ctx->md_ctx->rate_est_table->coeff_costs, &pcs->ec_ctx_array[sb_index], av2_num_planes(ppcs->av2_cm));
+    }
+
+    ed_ctx->md_ctx->md_rate_est_ctx = ed_ctx->md_ctx->rate_est_table;
+}
+
+static void assign_ep_neighbor_arrays(PictureControlSet* pcs, EncDecContext* ed_ctx, uint16_t sb_index,
+                                      uint32_t x_sb_index) {
+    ModeDecisionContext* md_ctx = ed_ctx->md_ctx;
+    MACROBLOCKD*         xd     = &md_ctx->av2x->e_mbd;
+    const int            mi_row = md_ctx->sb_origin_y >> MI_SIZE_LOG2;
+    const uint16_t       tile_i = ed_ctx->tile_index;
+
+    xd->tile_ctx = &pcs->ec_ctx_array[sb_index];
+
+    xd->above_partition_context[/*plane*/ 0] = (PARTITION_CONTEXT*)pcs->ep_partition_context_na[tile_i]->top_array;
+    xd->left_partition_context[/*plane*/ 0]  = (PARTITION_CONTEXT*)(pcs->ep_partition_context_na[tile_i]->left_array) +
+        (mi_row & ~MAX_MIB_MASK);
+
+    xd->above_entropy_context[0] = (ENTROPY_CONTEXT*)pcs->ep_luma_dc_sign_level_coeff_na_update[tile_i]->top_array;
+    xd->left_entropy_context[0]  = (ENTROPY_CONTEXT*)(pcs->ep_luma_dc_sign_level_coeff_na_update[tile_i]->left_array) +
+        (mi_row & ~MAX_MIB_MASK);
+    xd->above_entropy_context[1] = (ENTROPY_CONTEXT*)pcs->ep_cb_dc_sign_level_coeff_na_update[tile_i]->top_array;
+    xd->left_entropy_context[1]  = (ENTROPY_CONTEXT*)(pcs->ep_cb_dc_sign_level_coeff_na_update[tile_i]->left_array) +
+        ((mi_row & ~MAX_MIB_MASK) >> 1);
+    xd->above_entropy_context[2] = (ENTROPY_CONTEXT*)pcs->ep_cr_dc_sign_level_coeff_na_update[tile_i]->top_array;
+    xd->left_entropy_context[2]  = (ENTROPY_CONTEXT*)(pcs->ep_cr_dc_sign_level_coeff_na_update[tile_i]->left_array) +
+        ((mi_row & ~MAX_MIB_MASK) >> 1);
+
+    if (x_sb_index == 0) {
+        int bh = mi_size_high[pcs->ppcs->av2_cm->sb_size];
+        memset(xd->left_partition_context[0] + (mi_row & MAX_MIB_MASK), 0, bh * sizeof(PARTITION_CONTEXT));
+        memset(xd->left_entropy_context[0] + (mi_row & MAX_MIB_MASK), 0, bh * sizeof(ENTROPY_CONTEXT));
+        memset(xd->left_entropy_context[1] + ((mi_row & MAX_MIB_MASK) >> 1), 0, (bh >> 1) * sizeof(ENTROPY_CONTEXT));
+        memset(xd->left_entropy_context[2] + ((mi_row & MAX_MIB_MASK) >> 1), 0, (bh >> 1) * sizeof(ENTROPY_CONTEXT));
+    }
 }
 
 void* svt_aom_mode_decision_kernel(void* input_ptr) {
@@ -1648,8 +1753,15 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
             svt_post_full_object(enc_dec_results_wrapper);
         } else {
             if (pcs->cdf_ctrl.enabled) {
+                // Initialize static syntax-element rate costs once before the SB loop
+                // Only OFF sub-flags need this; ON sub-flags are refreshed per SB in update_sb_cdf_and_rate_est()
+                // Initialize static syntax-element rate costs
+                if (!pcs->cdf_ctrl.update_se) {
+                    svt_av2_fill_mode_rates(
+                        ppcs->av2_cm, &ed_ctx->md_ctx->rate_est_table->mode_costs, &pcs->md_frame_context);
+                }
+                // Initialize static Motion vector rate-est costs
                 if (!pcs->cdf_ctrl.update_mv) {
-                    // Initial Rate Estimation of the Motion vectors
                     svt_av2_fill_mv_costs(&pcs->md_frame_context,
                                           ppcs->av2_cm->features.cur_frame_force_integer_mv,
                                           ppcs->av2_cm->features.fr_mv_precision,
@@ -1660,10 +1772,7 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                                               &ed_ctx->md_ctx->rate_est_table->mv_costs);
                     }
                 }
-                if (!pcs->cdf_ctrl.update_se) {
-                    svt_av2_fill_mode_rates(
-                        ppcs->av2_cm, &ed_ctx->md_ctx->rate_est_table->mode_costs, &pcs->md_frame_context);
-                }
+                // Initialize coeff rate-est costs
                 if (!pcs->cdf_ctrl.update_coef) {
                     svt_av2_fill_coeff_costs(&ed_ctx->md_ctx->rate_est_table->coeff_costs,
                                              &pcs->md_frame_context,
@@ -1731,59 +1840,10 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                                              sb_origin_y / 4,
                                              sb_origin_x / 4);
 
+                        pcs->ec_ctx_array[sb_index] = pcs->md_frame_context;
                         if (pcs->cdf_ctrl.enabled) {
-                            // Use the latest available CDF for the current SB
-                            // Use the weighted average of left (3x) and top right (1x) if available.
-                            int8_t top_right_available = ((int32_t)(sb_origin_y >> MI_SIZE_LOG2) >
-                                                          sb_ptr->tile_info.mi_row_start) &&
-                                ((int32_t)((sb_origin_x + (1 << sb_size_log2)) >> MI_SIZE_LOG2) <
-                                 sb_ptr->tile_info.mi_col_end);
-
-                            int8_t left_available = ((int32_t)(sb_origin_x >> MI_SIZE_LOG2) >
-                                                     sb_ptr->tile_info.mi_col_start);
-
-                            if (!left_available && !top_right_available) {
-                                pcs->ec_ctx_array[sb_index] = pcs->md_frame_context;
-                            } else if (!left_available) {
-                                pcs->ec_ctx_array[sb_index] = pcs->ec_ctx_array[sb_index - pic_width_in_sb + 1];
-                            } else if (!top_right_available) {
-                                pcs->ec_ctx_array[sb_index] = pcs->ec_ctx_array[sb_index - 1];
-                            } else {
-                                pcs->ec_ctx_array[sb_index] = pcs->ec_ctx_array[sb_index - 1];
-                                svt_av2_avg_cdf_symbols(&pcs->ec_ctx_array[sb_index],
-                                                        &pcs->ec_ctx_array[sb_index - pic_width_in_sb + 1],
-                                                        AVG_CDF_WEIGHT_LEFT,
-                                                        AVG_CDF_WEIGHT_TOP);
-                            }
-                            // Initial Rate Estimation of the syntax elements
-                            if (pcs->cdf_ctrl.update_se) {
-                                svt_av2_fill_mode_rates(ppcs->av2_cm,
-                                                        &ed_ctx->md_ctx->rate_est_table->mode_costs,
-                                                        &pcs->ec_ctx_array[sb_index]);
-                            }
-                            // Initial Rate Estimation of the Motion vectors
-                            if (pcs->cdf_ctrl.update_mv) {
-                                svt_av2_fill_mv_costs(&pcs->ec_ctx_array[sb_index],
-                                                      ppcs->av2_cm->features.cur_frame_force_integer_mv,
-                                                      ppcs->av2_cm->features.fr_mv_precision,
-                                                      &ed_ctx->md_ctx->rate_est_table->mv_costs);
-                                if (ppcs->av2_cm->features.allow_intrabc) {
-                                    svt_av2_fill_dv_costs(&ed_ctx->md_ctx->rate_est_table->dv_costs,
-                                                          &pcs->ec_ctx_array[sb_index],
-                                                          &ed_ctx->md_ctx->rate_est_table->mv_costs);
-                                }
-                            }
-
-                            if (pcs->cdf_ctrl.update_coef) {
-                                svt_av2_fill_coeff_costs(&ed_ctx->md_ctx->rate_est_table->coeff_costs,
-#if CDF_COEF_COST_PER_SB
-                                                         &pcs->ec_ctx_array[sb_index],
-#else
-                                                         &pcs->md_frame_context,
-#endif
-                                                         av2_num_planes(ppcs->av2_cm));
-                            }
-                            ed_ctx->md_ctx->md_rate_est_ctx = ed_ctx->md_ctx->rate_est_table;
+                            update_sb_cdf_and_rate_est(
+                                pcs, ed_ctx, sb_ptr, sb_index, sb_origin_x, sb_origin_y, pic_width_in_sb, sb_size_log2);
                         }
 
                         // Configure the SB
@@ -1851,31 +1911,8 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                         }
                         sb_ptr->final_blk_cnt = 0;
 
-                        // Assign the encode-pass partition neighbour arrays, mirroring the EC pass (see
-                        // ec_process.c). This must happen AFTER svt_aom_init_sb_data(), which points the
-                        // same xd at the MD-owned mdleaf_partition_na; the encode pass keeps its own copy
-                        // in ep_partition_context_na so that update_ext_partition_context() does not
-                        // clobber MD's array. The above partition context is with respect to the frame.
-                        // The left partition context is with respect to the superblock, and is reset at
-                        // the start of each new SB row (av2_zero_left_context equivalent) because
-                        // partition_plane_context() indexes it at (mi_row & MAX_MIB_MASK), not 0.
-                        {
-                            MACROBLOCKD*   xd     = &ed_ctx->md_ctx->av2x->e_mbd;
-                            const int      mi_row = md_ctx->sb_origin_y >> MI_SIZE_LOG2;
-                            const uint16_t tile_i = ed_ctx->tile_index;
-
-                            xd->above_partition_context[/*plane*/ 0] =
-                                (PARTITION_CONTEXT*)pcs->ep_partition_context_na[tile_i]->top_array;
-                            xd->left_partition_context[/*plane*/ 0] =
-                                (PARTITION_CONTEXT*)(pcs->ep_partition_context_na[tile_i]->left_array);
-
-                            if (x_sb_index == 0) {
-                                int bh = mi_size_high[pcs->ppcs->av2_cm->sb_size];
-                                memset(xd->left_partition_context[0] + (mi_row & MAX_MIB_MASK),
-                                       0,
-                                       bh * sizeof(PARTITION_CONTEXT));
-                            }
-                        }
+                        // Assign the encode-pass partition/entropy neighbour arrays for this SB, mirroring the EC pass
+                        assign_ep_neighbor_arrays(pcs, ed_ctx, sb_index, x_sb_index);
 
                         // Allocate the root ptree node on the fly; child nodes are allocated as
                         // needed for each split partition (see svt_aom_encode_sb).

@@ -331,14 +331,15 @@ void svt_aom_restore_ref_mv_stack(MACROBLOCKD* xd, const MB_MODE_INFO_EXT_FRAME*
     if (has_second_drl(mbmi)) {
         for (int ref_idx = 0; ref_idx < 2; ++ref_idx) {
             const MV_REFERENCE_FRAME rf = mbmi->ref_frame[ref_idx];
-            svt_memcpy(xd->ref_mv_stack[rf], mbmi_ext_frame->ref_mv_stack[ref_idx],
+            svt_memcpy(xd->ref_mv_stack[rf],
+                       mbmi_ext_frame->ref_mv_stack[ref_idx],
                        sizeof(mbmi_ext_frame->ref_mv_stack[ref_idx]));
             xd->ref_mv_count[rf] = mbmi_ext_frame->ref_mv_count[ref_idx];
         }
     } else {
         const int8_t ref_frame_type = av2_ref_frame_type(mbmi->ref_frame);
-        svt_memcpy(xd->ref_mv_stack[ref_frame_type], mbmi_ext_frame->ref_mv_stack[0],
-                   sizeof(mbmi_ext_frame->ref_mv_stack[0]));
+        svt_memcpy(
+            xd->ref_mv_stack[ref_frame_type], mbmi_ext_frame->ref_mv_stack[0], sizeof(mbmi_ext_frame->ref_mv_stack[0]));
         xd->ref_mv_count[ref_frame_type] = mbmi_ext_frame->ref_mv_count[0];
     }
 

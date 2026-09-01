@@ -5597,12 +5597,12 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
 
     uint8_t update_cdf_level = svt_aom_get_update_cdf_level_default(enc_mode, is_islice, is_base, sc_class1);
     set_cdf_controls(pcs, update_cdf_level);
-    if (pcs->cdf_ctrl.enabled) {
-        const uint16_t picture_sb_w = ppcs->picture_sb_width;
-        const uint16_t picture_sb_h = ppcs->picture_sb_height;
-        const uint16_t all_sb       = picture_sb_w * picture_sb_h;
-        rtime_alloc_ec_ctx_array(pcs, all_sb);
-    }
+    //if (pcs->cdf_ctrl.enabled) { xd->tile_ctx is wired to ec_ctx_array unconditionally
+    const uint16_t picture_sb_w = ppcs->picture_sb_width;
+    const uint16_t picture_sb_h = ppcs->picture_sb_height;
+    const uint16_t all_sb       = picture_sb_w * picture_sb_h;
+    rtime_alloc_ec_ctx_array(pcs, all_sb);
+    //}
 
     // In SVT-AV2, allow_high_precision_mv is temporarily retained here to control
     // the 1/8-pel sub-pel search and is not used for normative operation.
@@ -5962,12 +5962,12 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
 
     uint8_t update_cdf_level = svt_aom_get_update_cdf_level_rtc(enc_mode, is_islice, is_base, sc_class1);
     set_cdf_controls(pcs, update_cdf_level);
-    if (pcs->cdf_ctrl.enabled) {
-        const uint16_t picture_sb_w = ppcs->picture_sb_width;
-        const uint16_t picture_sb_h = ppcs->picture_sb_height;
-        const uint16_t all_sb       = picture_sb_w * picture_sb_h;
-        rtime_alloc_ec_ctx_array(pcs, all_sb);
-    }
+    //if (pcs->cdf_ctrl.enabled) { xd->tile_ctx is wired to ec_ctx_array unconditionally
+    const uint16_t picture_sb_w = ppcs->picture_sb_width;
+    const uint16_t picture_sb_h = ppcs->picture_sb_height;
+    const uint16_t all_sb       = picture_sb_w * picture_sb_h;
+    rtime_alloc_ec_ctx_array(pcs, all_sb);
+    //}
 
     FrameHeader* frm_hdr             = &ppcs->frm_hdr;
     frm_hdr->allow_high_precision_mv = (frm_hdr->quantization_params.base_q_idx < HIGH_PRECISION_MV_QTHRESH_0 ||
@@ -6232,12 +6232,12 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
 
     uint8_t update_cdf_level = svt_aom_get_update_cdf_level_allintra(enc_mode);
     set_cdf_controls(pcs, update_cdf_level);
-    if (pcs->cdf_ctrl.enabled) {
-        const uint16_t picture_sb_w = ppcs->picture_sb_width;
-        const uint16_t picture_sb_h = ppcs->picture_sb_height;
-        const uint16_t all_sb       = picture_sb_w * picture_sb_h;
-        rtime_alloc_ec_ctx_array(pcs, all_sb);
-    }
+    //if (pcs->cdf_ctrl.enabled) { xd->tile_ctx is wired to ec_ctx_array unconditionally
+    const uint16_t picture_sb_w = ppcs->picture_sb_width;
+    const uint16_t picture_sb_h = ppcs->picture_sb_height;
+    const uint16_t all_sb       = picture_sb_w * picture_sb_h;
+    rtime_alloc_ec_ctx_array(pcs, all_sb);
+    //}
 
     pcs->wm_level = 0;
 

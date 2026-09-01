@@ -1273,4 +1273,135 @@ static void update_warp_delta_stats(const AV2_COMMON *cm,
   }
 }
 
+// TODO: Add AVM files for these.
+static void update_partition_cdfs_and_counts(MACROBLOCKD *xd, int blk_col,
+                                             int blk_row, TX_SIZE max_tx_size,
+                                             int allow_update_cdf,
+                                             void *counts) {
+  (void)counts;
+  MB_MODE_INFO *mbmi = xd->mi[0];
+  const BLOCK_SIZE bsize = mbmi->sb_type[xd->tree_type == CHROMA_PART];
+  const int is_inter = is_inter_block(mbmi, xd->tree_type);
+  const int txb_size_index =
+      is_inter ? av2_get_txb_size_index(bsize, blk_row, blk_col) : 0;
+  const TX_PARTITION_TYPE partition = mbmi->tx_partition_type[txb_size_index];
+  const int allow_horz = allow_tx_horz_split(bsize, max_tx_size);
+  const int allow_vert = allow_tx_vert_split(bsize, max_tx_size);
+  const int plane_type = xd->tree_type == CHROMA_PART;
+  const int is_fsc = (xd->mi[0]->fsc_mode[xd->tree_type == CHROMA_PART] &&
+                      plane_type == PLANE_TYPE_Y);
+  const int bsize_group = size_to_tx_part_group_lookup[bsize];
+  const int txsize_group_h_and_v = get_vert_and_horz_group(bsize);
+  const int txsize_group_h_or_v = get_vert_or_horz_group(bsize);
+  assert(!(txsize_group_h_and_v == BLOCK_INVALID &&
+           txsize_group_h_or_v == BLOCK_INVALID));
+  int do_partition = 0;
+  if (allow_horz || allow_vert) {
+    do_partition = (partition != TX_PARTITION_NONE);
+    if (allow_update_cdf) {
+      avm_cdf_prob *do_partition_cdf =
+          xd->tile_ctx->txfm_do_partition_cdf[is_fsc][is_inter][bsize_group];
+      update_cdf(do_partition_cdf, do_partition, 2);
+    }
+  }
+
+  if (do_partition) {
+    if (allow_horz && allow_vert) {
+      assert(txsize_group_h_or_v > 0);
+      const TX_PARTITION_TYPE split4_partition =
+          get_split4_partition(partition);
+      if (allow_update_cdf) {
+        avm_cdf_prob *partition_type_cdf =
+            xd->tile_ctx->txfm_4way_partition_type_cdf[is_fsc][is_inter]
+                                                      [txsize_group_h_and_v];
+        update_cdf(partition_type_cdf, split4_partition - 1,
+                   TX_PARTITION_TYPE_NUM);
+      }
+    } else if (allow_horz || allow_vert) {
+      int has_first_split = 0;
+      if (partition == TX_PARTITION_VERT4 || partition == TX_PARTITION_HORZ4)
+        has_first_split = 1;
+
+      if (allow_update_cdf && txsize_group_h_or_v) {
+        avm_cdf_prob *partition_type_cdf =
+            xd->tile_ctx
+                ->txfm_2or3_way_partition_type_cdf[is_fsc][is_inter]
+                                                  [txsize_group_h_or_v - 1];
+        update_cdf(partition_type_cdf, has_first_split, 2);
+      }
+    }
+  }
+}
+
+static void update_txfm_count(MACROBLOCK *x, MACROBLOCKD *xd, void *counts,
+                              TX_SIZE tx_size, int depth, int blk_row,
+                              int blk_col, uint8_t allow_update_cdf) {
+  MB_MODE_INFO *mbmi = xd->mi[0];
+  const BLOCK_SIZE bsize = mbmi->sb_type[xd->tree_type == CHROMA_PART];
+  const int max_blocks_high = max_block_high(xd, bsize, 0);
+  const int max_blocks_wide = max_block_wide(xd, bsize, 0);
+  const int txb_size_index = av2_get_txb_size_index(bsize, blk_row, blk_col);
+
+  if (blk_row >= max_blocks_high || blk_col >= max_blocks_wide) return;
+  assert(tx_size > TX_4X4);
+  (void)x;
+  (void)depth;
+  get_tx_partition_sizes(mbmi->tx_partition_type[txb_size_index], tx_size,
+                         &mbmi->txb_pos, mbmi->sub_txs /*, xd->error_info*/);
+
+  update_partition_cdfs_and_counts(xd, blk_col, blk_row, tx_size,
+                                   allow_update_cdf, counts);
+}
+
+static void tx_partition_count_update(MACROBLOCK *x, BLOCK_SIZE plane_bsize,
+                                      void *td_counts,
+                                      uint8_t allow_update_cdf) {
+  MACROBLOCKD *xd = &x->e_mbd;
+  const int mi_width = mi_size_wide[plane_bsize];
+  const int mi_height = mi_size_high[plane_bsize];
+  const TX_SIZE max_tx_size = get_vartx_max_txsize(xd, plane_bsize, 0);
+  const int bh = tx_size_high_unit[max_tx_size];
+  const int bw = tx_size_wide_unit[max_tx_size];
+
+  for (int idy = 0; idy < mi_height; idy += bh) {
+    for (int idx = 0; idx < mi_width; idx += bw) {
+      update_txfm_count(x, xd, td_counts, max_tx_size, 0, idy, idx,
+                        allow_update_cdf);
+    }
+  }
+}
+
+void av2_update_txfm_stats(const AV2_COMMON *const cm, MACROBLOCK *x,
+                           uint8_t allow_update_cdf) {
+  MACROBLOCKD *const xd = &x->e_mbd;
+  MB_MODE_INFO *const mbmi = xd->mi[0];
+  const BLOCK_SIZE bsize = mbmi->sb_type[xd->tree_type == CHROMA_PART];
+  const int is_inter = is_inter_block(mbmi, xd->tree_type);
+  const int seg_skip =
+      segfeature_active(&cm->seg, mbmi->segment_id, SEG_LVL_SKIP);
+
+  if (cm->features.tx_mode == TX_MODE_SELECT &&
+      !xd->lossless[mbmi->segment_id] && bsize > BLOCK_4X4 &&
+      !(is_inter && (mbmi->skip_txfm[xd->tree_type == CHROMA_PART] ||
+                     seg_skip))) {
+    if (is_inter) {
+      tx_partition_count_update(x, bsize, NULL /*counts*/, allow_update_cdf);
+    } else if (block_signals_txsize(bsize) && xd->tree_type != CHROMA_PART) {
+      const TX_SIZE max_tx_size = max_txsize_rect_lookup[bsize];
+        update_partition_cdfs_and_counts(xd, 0, 0, max_tx_size,
+                         allow_update_cdf, NULL /*counts*/);
+    }
+  }
+
+  if (xd->lossless[mbmi->segment_id]) {
+    if (bsize > BLOCK_4X4) {
+      const bool is_fsc = mbmi->fsc_mode[xd->tree_type == CHROMA_PART];
+      const int bsize_group = size_group_lookup[bsize];
+      if (is_inter || (!is_inter && is_fsc))
+        update_cdf(xd->tile_ctx->lossless_tx_size_cdf[bsize_group][is_inter],
+                   mbmi->tx_size != TX_4X4, 2);
+    }
+  }
+}
+
 /* clang-format on */
