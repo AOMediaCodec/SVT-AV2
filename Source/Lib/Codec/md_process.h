@@ -773,6 +773,7 @@ typedef struct ModeDecisionContext {
     uint8_t*  pred1;
     int16_t*  residual1;
     int16_t*  diff10;
+    uint8_t*  diffwtd_seg_mask;
     MdStage   md_stage;
     uint32_t* cand_buff_indices[CAND_CLASS_TOTAL];
     uint8_t   bypass_md_stage_1;
