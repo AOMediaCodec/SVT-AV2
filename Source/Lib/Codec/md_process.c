@@ -474,6 +474,7 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
         }
         SVT_MALLOC(ctx->residual1, sb_size * sb_size * sizeof(ctx->residual1[0]));
         SVT_MALLOC(ctx->diff10, sb_size * sb_size * sizeof(ctx->diff10[0]));
+        SVT_MALLOC(ctx->diffwtd_seg_mask, sb_size * sb_size * sizeof(ctx->diffwtd_seg_mask[0]));
     }
 
     // Allocate buffer for inter-intra prediction
