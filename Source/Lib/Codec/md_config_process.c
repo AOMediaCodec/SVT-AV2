@@ -739,16 +739,13 @@ void* svt_aom_mode_decision_configuration_kernel(void* input_ptr) {
         }
 
         // av2_setup_ref_frame_sides() is called unconditionally first.
+        // Pinned to the fully-sampled step (not -1) since av2_fill_tpl_mvs_sample_gap,
+        // needed for step == 2, isn't ported here.
         pcs->ppcs->av2_cm->tmvp_sample_step   = 1;
         pcs->ppcs->av2_cm->tmvp_sample_stepl2 = 0;
         av2_setup_ref_frame_sides(pcs->ppcs->av2_cm);
         if (pcs->slice_type != I_SLICE && pcs->ppcs->av2_cm->features.allow_ref_frame_mvs) {
-            pcs->ppcs->av2_cm->tmvp_sample_step = -1;
             av2_setup_motion_field(pcs->ppcs->av2_cm);
-            if (pcs->ppcs->av2_cm->tmvp_sample_step < 0) {
-                pcs->ppcs->av2_cm->tmvp_sample_step   = 1;
-                pcs->ppcs->av2_cm->tmvp_sample_stepl2 = 0;
-            }
         }
 
         pcs->intra_coded_area = 0;
