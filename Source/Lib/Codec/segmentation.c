@@ -28,48 +28,48 @@ static uint16_t get_variance_for_cu(const BlockSize bsize, const int org_x, cons
     case SV1_BLOCK_4X8:
     case SV1_BLOCK_8X4:
     case SV1_BLOCK_8X8:
-        index0 = index1 = ME_TIER_ZERO_PU_8x8_0 + ((org_x >> 3) + org_y);
+        index0 = index1 = ME_BLOCK_8x8_0 + ((org_x >> 3) + org_y);
         break;
 
     case SV1_BLOCK_8X16:
-        index0 = ME_TIER_ZERO_PU_8x8_0 + ((org_x >> 3) + org_y);
+        index0 = ME_BLOCK_8x8_0 + ((org_x >> 3) + org_y);
         index1 = index0 + 1;
         break;
 
     case SV1_BLOCK_16X8:
-        index0 = ME_TIER_ZERO_PU_8x8_0 + ((org_x >> 3) + org_y);
+        index0 = ME_BLOCK_8x8_0 + ((org_x >> 3) + org_y);
         index1 = index0 + org_y;
         break;
 
     case SV1_BLOCK_4X16:
     case SV1_BLOCK_16X4:
     case SV1_BLOCK_16X16:
-        index0 = index1 = ME_TIER_ZERO_PU_16x16_0 + ((org_x >> 4) + (org_y >> 2));
+        index0 = index1 = ME_BLOCK_16x16_0 + ((org_x >> 4) + (org_y >> 2));
         break;
 
     case SV1_BLOCK_16X32:
-        index0 = ME_TIER_ZERO_PU_16x16_0 + ((org_x >> 4) + (org_y >> 2));
+        index0 = ME_BLOCK_16x16_0 + ((org_x >> 4) + (org_y >> 2));
         index1 = index0 + 1;
         break;
 
     case SV1_BLOCK_32X16:
-        index0 = ME_TIER_ZERO_PU_16x16_0 + ((org_x >> 4) + (org_y >> 2));
+        index0 = ME_BLOCK_16x16_0 + ((org_x >> 4) + (org_y >> 2));
         index1 = index0 + (org_y >> 2);
         break;
 
     case SV1_BLOCK_8X32:
     case SV1_BLOCK_32X8:
     case SV1_BLOCK_32X32:
-        index0 = index1 = ME_TIER_ZERO_PU_32x32_0 + ((org_x >> 5) + (org_y >> 4));
+        index0 = index1 = ME_BLOCK_32x32_0 + ((org_x >> 5) + (org_y >> 4));
         break;
 
     case SV1_BLOCK_32X64:
-        index0 = ME_TIER_ZERO_PU_32x32_0 + ((org_x >> 5) + (org_y >> 4));
+        index0 = ME_BLOCK_32x32_0 + ((org_x >> 5) + (org_y >> 4));
         index1 = index0 + 1;
         break;
 
     case SV1_BLOCK_64X32:
-        index0 = ME_TIER_ZERO_PU_32x32_0 + ((org_x >> 5) + (org_y >> 4));
+        index0 = ME_BLOCK_32x32_0 + ((org_x >> 5) + (org_y >> 4));
         index1 = index0 + (org_y >> 4);
         break;
 
@@ -218,7 +218,7 @@ void find_segment_qps(SegmentationParams* segmentation_params,
         uint16_t* variance_ptr = pcs->ppcs->variance[sb_idx];
         uint32_t  var_index, local_avg = 0;
         // Loop over all 8x8s in a 64x64
-        for (var_index = ME_TIER_ZERO_PU_8x8_0; var_index <= ME_TIER_ZERO_PU_8x8_63; var_index++) {
+        for (var_index = ME_BLOCK_8x8_0; var_index <= ME_BLOCK_8x8_63; var_index++) {
             max_var = MAX(max_var, variance_ptr[var_index]);
             min_var = MIN(min_var, variance_ptr[var_index]);
             local_avg += variance_ptr[var_index];

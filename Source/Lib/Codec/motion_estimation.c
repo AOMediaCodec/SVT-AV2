@@ -1271,15 +1271,15 @@ static void integer_search_b64(PictureParentControlSet* pcs, MeContext* me_ctx, 
             }
         }
         svt_initialize_buffer_32bits(me_ctx->p_sb_best_sad[ref], 21, 1, MAX_SAD_VALUE);
-        me_ctx->p_best_sad_64x64 = &(me_ctx->p_sb_best_sad[ref][ME_TIER_ZERO_PU_64x64]);
-        me_ctx->p_best_sad_32x32 = &(me_ctx->p_sb_best_sad[ref][ME_TIER_ZERO_PU_32x32_0]);
-        me_ctx->p_best_sad_16x16 = &(me_ctx->p_sb_best_sad[ref][ME_TIER_ZERO_PU_16x16_0]);
-        me_ctx->p_best_sad_8x8   = &(me_ctx->p_sb_best_sad[ref][ME_TIER_ZERO_PU_8x8_0]);
+        me_ctx->p_best_sad_64x64 = &(me_ctx->p_sb_best_sad[ref][ME_BLOCK_64x64]);
+        me_ctx->p_best_sad_32x32 = &(me_ctx->p_sb_best_sad[ref][ME_BLOCK_32x32_0]);
+        me_ctx->p_best_sad_16x16 = &(me_ctx->p_sb_best_sad[ref][ME_BLOCK_16x16_0]);
+        me_ctx->p_best_sad_8x8   = &(me_ctx->p_sb_best_sad[ref][ME_BLOCK_8x8_0]);
 
-        me_ctx->p_best_mv64x64 = &(me_ctx->p_sb_best_mv[ref][ME_TIER_ZERO_PU_64x64]);
-        me_ctx->p_best_mv32x32 = &(me_ctx->p_sb_best_mv[ref][ME_TIER_ZERO_PU_32x32_0]);
-        me_ctx->p_best_mv16x16 = &(me_ctx->p_sb_best_mv[ref][ME_TIER_ZERO_PU_16x16_0]);
-        me_ctx->p_best_mv8x8   = &(me_ctx->p_sb_best_mv[ref][ME_TIER_ZERO_PU_8x8_0]);
+        me_ctx->p_best_mv64x64 = &(me_ctx->p_sb_best_mv[ref][ME_BLOCK_64x64]);
+        me_ctx->p_best_mv32x32 = &(me_ctx->p_sb_best_mv[ref][ME_BLOCK_32x32_0]);
+        me_ctx->p_best_mv16x16 = &(me_ctx->p_sb_best_mv[ref][ME_BLOCK_16x16_0]);
+        me_ctx->p_best_mv8x8   = &(me_ctx->p_sb_best_mv[ref][ME_BLOCK_8x8_0]);
 
         /* If search area is large enough, check the ME 8x8 SAD variance, and if low, reduce search area
         * (as the 64x64 MVs are likely good for all the 8x8 blocks that make it up).  If the search area
@@ -1388,7 +1388,7 @@ static void me_prune_ref(MeContext* me_ctx) {
             me_ctx->search_results[ref].hme_sad = MAX_SAD_VALUE * 64;
             continue;
         }
-        me_ctx->p_best_sad_8x8 = &(me_ctx->p_sb_best_sad[ref][ME_TIER_ZERO_PU_8x8_0]);
+        me_ctx->p_best_sad_8x8 = &(me_ctx->p_sb_best_sad[ref][ME_BLOCK_8x8_0]);
         // 8x8   [64 partitions]
         for (uint32_t pu_index = 0; pu_index < 64; ++pu_index) {
             uint32_t idx = tab8x8[pu_index];
@@ -2175,8 +2175,8 @@ static void construct_me_candidate_array(PictureParentControlSet* pcs, MeContext
         uint8_t pu_index       = (n_idx > 4) ? z_to_raster[n_idx] : n_idx;
         uint8_t me_cand_offset = 0;
 
-        uint8_t      use_me_pu          = pcs->enable_me_16x16 ? pcs->enable_me_8x8 || n_idx < MAX_SB64_PU_COUNT_NO_8X8
-                                                               : n_idx < MAX_SB64_PU_COUNT_WO_16X16;
+        uint8_t      use_me_pu          = pcs->enable_me_16x16 ? pcs->enable_me_8x8 || n_idx < ME_BLOCK_COUNT_NO_8X8
+                                                               : n_idx < ME_BLOCK_COUNT_NO_16X16;
         MeCandidate* me_candidate_array = NULL;
         if (use_me_pu) {
             me_candidate_array = &pcs->pa_me_data->me_results[sb_index][pu_index * pcs->pa_me_data->max_cand];
@@ -2246,12 +2246,12 @@ static void perform_gm_detection(
         for (unsigned i = 0; i < 64; i++) {
             uint8_t n_idx = 21 + i;
             if (!pcs->enable_me_8x8) {
-                if (n_idx >= MAX_SB64_PU_COUNT_NO_8X8) {
-                    n_idx = me_idx_85_8x8_to_16x16_conversion[n_idx - MAX_SB64_PU_COUNT_NO_8X8];
+                if (n_idx >= ME_BLOCK_COUNT_NO_8X8) {
+                    n_idx = me_idx_85_8x8_to_16x16_conversion[n_idx - ME_BLOCK_COUNT_NO_8X8];
                 }
                 if (!pcs->enable_me_16x16) {
-                    if (n_idx >= MAX_SB64_PU_COUNT_WO_16X16) {
-                        n_idx = me_idx_16x16_to_parent_32x32_conversion[n_idx - MAX_SB64_PU_COUNT_WO_16X16];
+                    if (n_idx >= ME_BLOCK_COUNT_NO_16X16) {
+                        n_idx = me_idx_16x16_to_parent_32x32_conversion[n_idx - ME_BLOCK_COUNT_NO_16X16];
                     }
                 }
             }
@@ -2286,8 +2286,8 @@ static void perform_gm_detection(
         for (unsigned i = 0; i < 16; i++) {
             uint8_t n_idx = 5 + i;
             if (!pcs->enable_me_16x16) {
-                if (n_idx >= MAX_SB64_PU_COUNT_WO_16X16) {
-                    n_idx = me_idx_16x16_to_parent_32x32_conversion[n_idx - MAX_SB64_PU_COUNT_WO_16X16];
+                if (n_idx >= ME_BLOCK_COUNT_NO_16X16) {
+                    n_idx = me_idx_16x16_to_parent_32x32_conversion[n_idx - ME_BLOCK_COUNT_NO_16X16];
                 }
             }
             MeCandidate* me_candidate = &(pcs->pa_me_data->me_results[sb_index][n_idx * pcs->pa_me_data->max_cand]);

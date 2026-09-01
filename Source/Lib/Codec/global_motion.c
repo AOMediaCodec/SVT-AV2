@@ -265,12 +265,12 @@ static void correspondence_from_mvs(PictureParentControlSet* pcs, Correspondence
                 uint8_t n_idx = starting_n_idx + i;
 
                 if (!pcs->enable_me_8x8) {
-                    if (n_idx >= MAX_SB64_PU_COUNT_NO_8X8) {
-                        n_idx = me_idx_85_8x8_to_16x16_conversion[n_idx - MAX_SB64_PU_COUNT_NO_8X8];
+                    if (n_idx >= ME_BLOCK_COUNT_NO_8X8) {
+                        n_idx = me_idx_85_8x8_to_16x16_conversion[n_idx - ME_BLOCK_COUNT_NO_8X8];
                     }
                     if (!pcs->enable_me_16x16) {
-                        if (n_idx >= MAX_SB64_PU_COUNT_WO_16X16) {
-                            n_idx = me_idx_16x16_to_parent_32x32_conversion[n_idx - MAX_SB64_PU_COUNT_WO_16X16];
+                        if (n_idx >= ME_BLOCK_COUNT_NO_16X16) {
+                            n_idx = me_idx_16x16_to_parent_32x32_conversion[n_idx - ME_BLOCK_COUNT_NO_16X16];
                         }
                     }
                 }

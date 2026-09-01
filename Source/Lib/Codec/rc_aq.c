@@ -86,7 +86,7 @@ static int av1_get_deltaq_sb_variance_boost(uint16_t base_q_idx, uint16_t* varia
 
     // copy sb 8x8 variance values to an array for ordering
     uint16_t ordered_variances[64];
-    memcpy(&ordered_variances, variances + ME_TIER_ZERO_PU_8x8_0, sizeof(uint16_t) * 64);
+    memcpy(&ordered_variances, variances + ME_BLOCK_8x8_0, sizeof(uint16_t) * 64);
     qsort(&ordered_variances, 64, sizeof(uint16_t), variance_comp_int);
 
     // Sample three 8x8 variance values: at the specified octile, previous octile,
@@ -103,14 +103,14 @@ static int av1_get_deltaq_sb_variance_boost(uint16_t base_q_idx, uint16_t* varia
     int variance = (ordered_variances[low_idx] + ordered_variances[mid_idx] * 2 + ordered_variances[upp_idx] + 2) / 4;
 
 #if DEBUG_VAR_BOOST
-    SVT_INFO("64x64 variance: %d\n", variances[ME_TIER_ZERO_PU_64x64]);
+    SVT_INFO("64x64 variance: %d\n", variances[ME_BLOCK_64x64]);
     SVT_INFO("8x8 min %d, 1st oct %d, median %d, max %d\n",
              ordered_variances[0],
              ordered_variances[7],
              ordered_variances[31],
              ordered_variances[63]);
     SVT_INFO("8x8 variances\n");
-    uint16_t* variances_row = variances + ME_TIER_ZERO_PU_8x8_0;
+    uint16_t* variances_row = variances + ME_BLOCK_8x8_0;
 
     for (int row = 0; row < 8; row++) {
         SVT_INFO("%5d %5d %5d %5d %5d %5d %5d %5d\n",
