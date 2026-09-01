@@ -406,8 +406,7 @@ static void compute_b64_variance(SequenceControlSet* scs, PictureParentControlSe
         }
 
         // 16x16 variances
-        for (int blk_16x16_idx = 0, me_pu_idx = ME_BLOCK_16x16_0; blk_16x16_idx < 16;
-             blk_16x16_idx++, me_pu_idx++) {
+        for (int blk_16x16_idx = 0, me_pu_idx = ME_BLOCK_16x16_0; blk_16x16_idx < 16; blk_16x16_idx++, me_pu_idx++) {
             sb_var[me_pu_idx] = (uint16_t)((mean_of16x16_squared_values_blocks[blk_16x16_idx] -
                                             (mean_of_16x16_blocks[blk_16x16_idx] *
                                              mean_of_16x16_blocks[blk_16x16_idx])) >>
@@ -415,8 +414,7 @@ static void compute_b64_variance(SequenceControlSet* scs, PictureParentControlSe
         }
 
         // 32x32 variances
-        for (int blk_32x32_idx = 0, me_pu_idx = ME_BLOCK_32x32_0; blk_32x32_idx < 4;
-             blk_32x32_idx++, me_pu_idx++) {
+        for (int blk_32x32_idx = 0, me_pu_idx = ME_BLOCK_32x32_0; blk_32x32_idx < 4; blk_32x32_idx++, me_pu_idx++) {
             sb_var[me_pu_idx] = (uint16_t)((mean_of32x32_squared_values_blocks[blk_32x32_idx] -
                                             (mean_of_32x32_blocks[blk_32x32_idx] *
                                              mean_of_32x32_blocks[blk_32x32_idx])) >>
@@ -425,8 +423,8 @@ static void compute_b64_variance(SequenceControlSet* scs, PictureParentControlSe
     }
     // 64x64 variance
     sb_var[ME_BLOCK_64x64] = (uint16_t)((mean_of64x64_squared_values_blocks -
-                                                (mean_of_64x64_blocks * mean_of_64x64_blocks)) >>
-                                               VARIANCE_PRECISION);
+                                         (mean_of_64x64_blocks * mean_of_64x64_blocks)) >>
+                                        VARIANCE_PRECISION);
 }
 
 #if CONFIG_ENABLE_FILM_GRAIN

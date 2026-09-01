@@ -2165,24 +2165,11 @@ static void hme_prune_ref_and_adjust_sr(MeContext* me_ctx) {
     }
 }
 
-static const uint8_t z_to_raster[85] = {
-    0,  1,  2,  3,  4,  5,  6,  9,  10, 7,  8,  11, 12, 13, 14, 17, 18, 15, 16, 19, 20, 21, 22, 29, 30, 23, 24, 31, 32,
-    37, 38, 45, 46, 39, 40, 47, 48, 25, 26, 33, 34, 27, 28, 35, 36, 41, 42, 49, 50, 43, 44, 51, 52, 53, 54, 61, 62, 55,
-    56, 63, 64, 69, 70, 77, 78, 71, 72, 79, 80, 57, 58, 65, 66, 59, 60, 67, 68, 73, 74, 81, 82, 75, 76, 83, 84};
-
 static void construct_me_candidate_array(PictureParentControlSet* pcs, MeContext* me_ctx, uint32_t sb_index) {
     for (uint32_t n_idx = 0; n_idx < pcs->max_number_of_pus_per_sb; ++n_idx) {
-        uint8_t pu_index       = (n_idx > 4) ? z_to_raster[n_idx] : n_idx;
-        uint8_t me_cand_offset = 0;
-
-        uint8_t      use_me_pu          = pcs->enable_me_16x16 ? pcs->enable_me_8x8 || n_idx < ME_BLOCK_COUNT_NO_8X8
-                                                               : n_idx < ME_BLOCK_COUNT_NO_16X16;
-        MeCandidate* me_candidate_array = NULL;
-        if (use_me_pu) {
-            me_candidate_array = &pcs->pa_me_data->me_results[sb_index][pu_index * pcs->pa_me_data->max_cand];
-            for (int i = 0; i < pcs->av2_cm->ref_frames_info.num_total_refs; i++) {
-                me_candidate_array[i].valid = 0;
-            }
+        MeCandidate* me_candidate_array = &pcs->pa_me_data->me_results[sb_index][n_idx * pcs->pa_me_data->max_cand];
+        for (int i = 0; i < pcs->av2_cm->ref_frames_info.num_total_refs; i++) {
+            me_candidate_array[i].valid = 0;
         }
         uint8_t        blk_do_ref[INTER_REFS_PER_FRAME] = {0};
         uint32_t       current_to_best_dist_distance;
@@ -2200,15 +2187,10 @@ static void construct_me_candidate_array(PictureParentControlSet* pcs, MeContext
                                                                             : best_me_dist;
         }
 
-        me_ctx->me_distortion[pu_index] = best_me_dist;
+        me_ctx->me_distortion[n_idx] = best_me_dist;
         // Unipred candidates
         for (int ref = 0; ref < me_ctx->num_of_ref_to_search; ref++) {
-            // Once a Unipred candidate has been added and PU-level candidates aren't needed,
-            // stop considering additional references (matches original nested-loop condition).
-            if (!use_me_pu && me_cand_offset != 0) {
-                break;
-            }
-
+            assert(ref < INTER_REFS_PER_FRAME);
             //ME was skipped, so do not add this Unipred candidate
             if (blk_do_ref[ref] == 0) {
                 continue;
@@ -2221,102 +2203,52 @@ static void construct_me_candidate_array(PictureParentControlSet* pcs, MeContext
                     continue;
                 }
             }
-            if (use_me_pu) {
-                assert(ref < 7);
-                me_candidate_array[ref].valid     = 1;
-                me_candidate_array[ref].mv.as_int = me_ctx->p_sb_best_mv[ref][n_idx];
-            }
-            me_cand_offset++;
+            me_candidate_array[ref].valid     = 1;
+            me_candidate_array[ref].mv.as_int = me_ctx->p_sb_best_mv[ref][n_idx];
         }
     }
 }
 
 // Active and stationary detection for global motion
-static void perform_gm_detection(
-    PictureParentControlSet* pcs, // input parameter, Picture Control Set Ptr
-    uint32_t                 sb_index, // input parameter, SB Index
-    MeContext*               me_ctx // input parameter, ME Context Ptr, used to store decimated/interpolated SB/SR
-) {
-    SequenceControlSet* scs = pcs->scs;
-    uint64_t            per_sig_cnt[INTER_REFS_PER_FRAME][NUM_MV_COMPONENTS][NUM_MV_HIST];
-    uint64_t            tot_cnt = 0;
+static void perform_gm_detection(PictureParentControlSet* pcs, uint32_t sb_index, MeContext* me_ctx) {
+    ResolutionRange resolution = pcs->scs->input_resolution;
+    uint64_t        per_sig_cnt[INTER_REFS_PER_FRAME][NUM_MV_COMPONENTS][NUM_MV_HIST];
+    uint64_t        tot_cnt = 0;
     svt_memset(per_sig_cnt, 0, sizeof(per_sig_cnt));
 
-    if (scs->input_resolution <= INPUT_SIZE_480p_RANGE) {
-        for (unsigned i = 0; i < 64; i++) {
-            uint8_t n_idx = 21 + i;
-            if (!pcs->enable_me_8x8) {
-                if (n_idx >= ME_BLOCK_COUNT_NO_8X8) {
-                    n_idx = me_idx_85_8x8_to_16x16_conversion[n_idx - ME_BLOCK_COUNT_NO_8X8];
-                }
-                if (!pcs->enable_me_16x16) {
-                    if (n_idx >= ME_BLOCK_COUNT_NO_16X16) {
-                        n_idx = me_idx_16x16_to_parent_32x32_conversion[n_idx - ME_BLOCK_COUNT_NO_16X16];
-                    }
-                }
-            }
-            MeCandidate* me_candidate = &(pcs->pa_me_data->me_results[sb_index][n_idx * pcs->pa_me_data->max_cand]);
+    int start_n_idx = !pcs->enable_me_16x16                           ? ME_BLOCK_32x32_0
+        : !pcs->enable_me_8x8 || (resolution > INPUT_SIZE_480p_RANGE) ? ME_BLOCK_16x16_0
+                                                                      : ME_BLOCK_8x8_0;
+    int end_n_idx   = !pcs->enable_me_16x16                           ? ME_BLOCK_32x32_3
+        : !pcs->enable_me_8x8 || (resolution > INPUT_SIZE_480p_RANGE) ? ME_BLOCK_16x16_15
+                                                                      : ME_BLOCK_8x8_63;
+    for (int n_idx = start_n_idx; n_idx <= end_n_idx; n_idx++) {
+        MeCandidate* me_candidate = &(pcs->pa_me_data->me_results[sb_index][n_idx * pcs->pa_me_data->max_cand]);
 
-            uint32_t valid_ref = 0;
-            for (int ref = 0; ref < pcs->av2_cm->ref_frames_info.num_total_refs; ref++) {
-                if (me_candidate[ref].valid) {
-                    valid_ref = ref;
-                    break;
-                }
+        uint32_t valid_ref = 0;
+        for (int ref = 0; ref < pcs->av2_cm->ref_frames_info.num_total_refs; ref++) {
+            if (me_candidate[ref].valid) {
+                valid_ref = ref;
+                break;
             }
-
-            // Active block detection
-            const int active_th = 4;
-            int       mx        = _MVXT(me_ctx->p_sb_best_mv[valid_ref][n_idx]) * 4;
-            if (mx < -active_th) {
-                per_sig_cnt[valid_ref][0][0]++;
-            } else if (mx > active_th) {
-                per_sig_cnt[valid_ref][0][1]++;
-            }
-            int my = _MVYT(me_ctx->p_sb_best_mv[valid_ref][n_idx]) * 4;
-            if (my < -active_th) {
-                per_sig_cnt[valid_ref][1][0]++;
-            } else if (my > active_th) {
-                per_sig_cnt[valid_ref][1][1]++;
-            }
-
-            tot_cnt++;
         }
-    } else {
-        for (unsigned i = 0; i < 16; i++) {
-            uint8_t n_idx = 5 + i;
-            if (!pcs->enable_me_16x16) {
-                if (n_idx >= ME_BLOCK_COUNT_NO_16X16) {
-                    n_idx = me_idx_16x16_to_parent_32x32_conversion[n_idx - ME_BLOCK_COUNT_NO_16X16];
-                }
-            }
-            MeCandidate* me_candidate = &(pcs->pa_me_data->me_results[sb_index][n_idx * pcs->pa_me_data->max_cand]);
 
-            uint32_t valid_ref = 0;
-            for (int ref = 0; ref < pcs->av2_cm->ref_frames_info.num_total_refs; ref++) {
-                if (me_candidate[ref].valid) {
-                    valid_ref = ref;
-                    break;
-                }
-            }
-
-            // Active block detection
-            const int active_th = 32;
-            int       mx        = _MVXT(me_ctx->p_sb_best_mv[valid_ref][n_idx]) * 4;
-            if (mx < -active_th) {
-                per_sig_cnt[valid_ref][0][0]++;
-            } else if (mx > active_th) {
-                per_sig_cnt[valid_ref][0][1]++;
-            }
-            int my = _MVYT(me_ctx->p_sb_best_mv[valid_ref][n_idx]) * 4;
-            if (my < -active_th) {
-                per_sig_cnt[valid_ref][1][0]++;
-            } else if (my > active_th) {
-                per_sig_cnt[valid_ref][1][1]++;
-            }
-
-            tot_cnt++;
+        // Active block detection
+        const int active_th = (resolution <= INPUT_SIZE_480p_RANGE) ? 4 : 32;
+        int       mx        = _MVXT(me_ctx->p_sb_best_mv[valid_ref][n_idx]) * 4;
+        if (mx < -active_th) {
+            per_sig_cnt[valid_ref][0][0]++;
+        } else if (mx > active_th) {
+            per_sig_cnt[valid_ref][0][1]++;
         }
+        int my = _MVYT(me_ctx->p_sb_best_mv[valid_ref][n_idx]) * 4;
+        if (my < -active_th) {
+            per_sig_cnt[valid_ref][1][0]++;
+        } else if (my > active_th) {
+            per_sig_cnt[valid_ref][1][1]++;
+        }
+
+        tot_cnt++;
     }
 
     for (int ref = 0; ref < me_ctx->num_of_ref_to_search; ref++) {
