@@ -94,7 +94,7 @@ static const uint32_t tab8x8[64] = {
     40, 41, 44, 45, 56, 57, 60, 61,
     42, 43, 46, 47, 58, 59, 62, 63
 };
-static const uint32_t partition_width[SQUARE_PU_COUNT] = {
+static const uint32_t partition_width[ME_BLOCK_COUNT] = {
     64,                                                                          // (1)
     32, 32, 32, 32,                                                              // (4)
     16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16,              // (16)
@@ -103,7 +103,7 @@ static const uint32_t partition_width[SQUARE_PU_COUNT] = {
     8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8,                              // (16)
     8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8,                              // (16)
 };
-static const uint32_t partition_height[SQUARE_PU_COUNT] = {
+static const uint32_t partition_height[ME_BLOCK_COUNT] = {
     64,                                                                          // (1)
     32, 32, 32, 32,                                                              // (4)
     16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16,              // (16)
@@ -112,7 +112,7 @@ static const uint32_t partition_height[SQUARE_PU_COUNT] = {
     8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8,                              // (16)
     8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8,                              // (16)
 };
-static const uint32_t pu_search_index_map[SQUARE_PU_COUNT][2] = {
+static const uint32_t pu_search_index_map[ME_BLOCK_COUNT][2] = {
     { 0, 0 },
     { 0, 0 }, { 32, 0 }, { 0, 32 }, { 32, 32 },
     { 0, 0 }, { 16, 0 }, { 32, 0 }, { 48, 0 },

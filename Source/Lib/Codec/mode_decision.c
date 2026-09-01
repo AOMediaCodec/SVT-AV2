@@ -194,14 +194,14 @@ uint32_t svt_aom_get_me_block_offset(const uint32_t org_x, const uint32_t org_y,
     uint32_t me_block_offset = me_idx_85[me_idx]; // convert idx to me_idx
 
     if (!enable_me_8x8) {
-        if (me_block_offset >= MAX_SB64_PU_COUNT_NO_8X8) {
-            me_block_offset = me_idx_85_8x8_to_16x16_conversion[me_block_offset - MAX_SB64_PU_COUNT_NO_8X8];
+        if (me_block_offset >= ME_BLOCK_COUNT_NO_8X8) {
+            me_block_offset = me_idx_85_8x8_to_16x16_conversion[me_block_offset - ME_BLOCK_COUNT_NO_8X8];
         }
         assert(me_block_offset < 21);
         if (!enable_me_16x16) {
-            if (me_block_offset >= MAX_SB64_PU_COUNT_WO_16X16) {
+            if (me_block_offset >= ME_BLOCK_COUNT_NO_16X16) {
                 assert(me_block_offset < 21);
-                me_block_offset = me_idx_16x16_to_parent_32x32_conversion[me_block_offset - MAX_SB64_PU_COUNT_WO_16X16];
+                me_block_offset = me_idx_16x16_to_parent_32x32_conversion[me_block_offset - ME_BLOCK_COUNT_NO_16X16];
             }
         }
     }

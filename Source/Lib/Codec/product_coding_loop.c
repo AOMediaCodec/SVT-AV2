@@ -1450,8 +1450,8 @@ static void md_nsq_motion_search(PictureControlSet* pcs, ModeDecisionContext* ct
     if ((ctx->blk_geom->bwidth != 4 && ctx->blk_geom->bheight != 4) && ctx->blk_geom->sq_size >= 16) {
         uint8_t       min_size      = MIN(ctx->blk_geom->bwidth, ctx->blk_geom->bheight);
         const uint8_t number_of_pus = pcs->ppcs->enable_me_16x16
-            ? pcs->ppcs->enable_me_8x8 ? pcs->ppcs->max_number_of_pus_per_sb : MAX_SB64_PU_COUNT_NO_8X8
-            : MAX_SB64_PU_COUNT_WO_16X16;
+            ? pcs->ppcs->enable_me_8x8 ? pcs->ppcs->max_number_of_pus_per_sb : ME_BLOCK_COUNT_NO_8X8
+            : ME_BLOCK_COUNT_NO_16X16;
         // Origin of the current block relative to its parent 64x64 block
         const Position blk_geom_offset = {.x = ctx->blk_org_x - ctx->sb_origin_x - ctx->geom_offset_x,
                                           .y = ctx->blk_org_y - ctx->sb_origin_y - ctx->geom_offset_y};

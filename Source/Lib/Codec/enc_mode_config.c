@@ -127,18 +127,18 @@ static void get_sb128_variance(PictureControlSet* pcs, ModeDecisionContext* ctx,
     uint32_t b64_x          = (ctx->sb_origin_x / b64_size);
     uint32_t b64_y          = (ctx->sb_origin_y / b64_size);
     uint32_t b64_index      = b64_x + b64_y * b64_pic_width;
-    uint16_t var_64         = pcs->ppcs->variance[b64_index][ME_TIER_ZERO_PU_64x64];
+    uint16_t var_64         = pcs->ppcs->variance[b64_index][ME_BLOCK_64x64];
     uint8_t  count          = 1;
     if (b64_x + 1 < b64_pic_width) {
-        var_64 += pcs->ppcs->variance[b64_index + 1][ME_TIER_ZERO_PU_64x64];
+        var_64 += pcs->ppcs->variance[b64_index + 1][ME_BLOCK_64x64];
         count++;
     }
     if (b64_y + 1 < b64_pic_height) {
-        var_64 += pcs->ppcs->variance[b64_index + b64_pic_width][ME_TIER_ZERO_PU_64x64];
+        var_64 += pcs->ppcs->variance[b64_index + b64_pic_width][ME_BLOCK_64x64];
         count++;
     }
     if (b64_x + 1 < b64_pic_width && b64_y + 1 < b64_pic_height) {
-        var_64 += pcs->ppcs->variance[b64_index + b64_pic_width + 1][ME_TIER_ZERO_PU_64x64];
+        var_64 += pcs->ppcs->variance[b64_index + b64_pic_width + 1][ME_BLOCK_64x64];
         count++;
     }
     var_64 /= count;
@@ -4912,7 +4912,7 @@ static void get_max_block_size_allintra(PictureControlSet* pcs, ModeDecisionCont
     // Get variance
     uint16_t variance;
     if (pcs->scs->super_block_size == 64) {
-        variance = pcs->ppcs->variance[ctx->sb_index][ME_TIER_ZERO_PU_64x64];
+        variance = pcs->ppcs->variance[ctx->sb_index][ME_BLOCK_64x64];
     } else {
         get_sb128_variance(pcs, ctx, &variance);
     }
