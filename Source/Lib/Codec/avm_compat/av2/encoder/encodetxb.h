@@ -334,13 +334,6 @@ int av2_write_sig_txtype(const AV2_COMMON* const cm, MACROBLOCK* const x, avm_wr
  */
 uint8_t av2_get_txb_entropy_context(const tran_low_t* qcoeff, const SCAN_ORDER* scan_order, int eob);
 
-/*!\brief Update the probability model (cdf) of the transform-type families for
- * one transform block. See the comment on the definition in encodetxb.c for why
- * SVT exposes this separately from av2_update_and_record_txb_context().
- */
-void av2_update_txb_tx_type_stats(const AV2_COMMON* cm, MACROBLOCKD* xd, int blk_row, int blk_col, int plane,
-                                  TX_SIZE tx_size, int eob, int bob_code, int is_fsc);
-
 /*!\brief Update the probability model (cdf) and the entropy context related to
  * coefficient coding for all transform blocks in the intra macroblock.
  *

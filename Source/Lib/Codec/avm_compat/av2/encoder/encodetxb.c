@@ -4090,21 +4090,6 @@ static void update_tx_type_count(/*const AV2_COMP *cpi,*/ const AV2_COMMON *cm,
   }
 }
 
-
-void av2_update_txb_tx_type_stats(const AV2_COMMON *cm, MACROBLOCKD *xd,
-                                  int blk_row, int blk_col, int plane,
-                                  TX_SIZE tx_size, int eob, int bob_code,
-                                  int is_fsc) {
-  if (plane == AVM_PLANE_Y) {
-    update_tx_type_count(cm, xd, blk_row, blk_col, plane, tx_size,
-                         NULL /*counts*/, 1 /*allow_update_cdf*/, eob, bob_code,
-                         is_fsc);
-  } else if (plane == AVM_PLANE_U) {
-    update_cctx_type_count(cm, xd, blk_row, blk_col, tx_size, NULL /*counts*/,
-                           1 /*allow_update_cdf*/);
-  }
-}
-
 void av2_update_and_record_txb_skip_context(int plane, int block, int blk_row,
                                             int blk_col, BLOCK_SIZE plane_bsize,
                                             TX_SIZE tx_size, void *arg) {
@@ -4335,11 +4320,6 @@ void av2_update_and_record_txb_context(int plane, int block, int blk_row,
     const uint8_t allow_update_cdf = args->allow_update_cdf;
     const TX_SIZE txsize_ctx = get_txsize_entropy_ctx(tx_size);
     FRAME_CONTEXT *ec_ctx = xd->tile_ctx;
-#if CDFDBG
-    fprintf(stderr, "MD p=%d bs=%d tx=%d eob=%d skipctx=%d dcctx=%d\n", plane,
-            (int)plane_bsize, (int)tx_size, (int)eob, txb_ctx.txb_skip_ctx,
-            txb_ctx.dc_sign_ctx);
-#endif
 #if CONFIG_ENTROPY_STATS
     int cdf_idx = cm->coef_cdf_category;
     if (plane == AVM_PLANE_Y || plane == AVM_PLANE_U) {
@@ -4421,7 +4401,7 @@ void av2_update_and_record_txb_context(int plane, int block, int blk_row,
         !xd->lossless[xd->mi[0]->segment_id] && plane == PLANE_TYPE_Y &&
         ph_allowed_tx_types[get_primary_tx_type(tx_type)] && (eob > PHTHRESH);
     int tcq_mode =
-        tcq_enable(cm->features.tcq_mode, xd->lossless[xd->mi[0]->segment_id],
+        tcq_enable(NULL, cm->features.tcq_mode, xd->lossless[xd->mi[0]->segment_id],
                    plane, tx_class);
     int state = tcq_init_state(tcq_mode);
 

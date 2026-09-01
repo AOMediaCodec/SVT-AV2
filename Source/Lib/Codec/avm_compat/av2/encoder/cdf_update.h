@@ -102,6 +102,9 @@ void update_partition_stats(
     PARTITION_TYPE partition, const int mi_row, const int mi_col,
     BLOCK_SIZE bsize, int ctx);
 
+void av2_update_txfm_stats(const AV2_COMMON *const cm, MACROBLOCK *x,
+                           uint8_t allow_update_cdf);
+
 #ifdef __cplusplus
 }  // extern "C"
 #endif
