@@ -302,7 +302,6 @@ typedef struct PictureControlSet {
     NeighborArrayUnit** cb_dc_sign_level_coeff_na;
     NeighborArrayUnit** txfm_context_array;
 
-    NeighborArrayUnit**      segmentation_id_pred_array;
     SegmentationNeighborMap* segmentation_neighbor_map;
 
     // Use this buffer for av2_cm->cur_frame for non-ref pics (i.e. when that buffer
