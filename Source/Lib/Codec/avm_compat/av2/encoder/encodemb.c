@@ -1359,7 +1359,7 @@ void av2_encode_sb(ModeDecisionContext* md_ctx, AV2_COMMON* cm, MACROBLOCK* x, B
         NULL,
         NULL,
         dry_run,
-        FULL_TRELLIS_OPT, /*cpi->optimize_seg_arr[mbmi->segment_id]*/
+        md_ctx->mds_do_rdoq ? FULL_TRELLIS_OPT : NO_TRELLIS_OPT, /*cpi->optimize_seg_arr[mbmi->segment_id]*/
 #else
         NULL,
         NULL,

@@ -3523,28 +3523,14 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level) {
 
 // Get the nic_level used for each preset (to be passed to setting function: svt_aom_set_nic_controls())
 uint8_t svt_aom_get_nic_level_default(EncMode enc_mode, uint8_t is_base, uint8_t sc_class1) {
+    (void)sc_class1;
     uint8_t nic_level;
     if (enc_mode <= ENC_M0) {
-        nic_level = is_base ? 1 : 2;
-    } else if (enc_mode <= ENC_M1) {
-        nic_level = is_base ? 2 : 4;
-    } else if (enc_mode <= ENC_M3) {
-        nic_level = is_base ? 5 : 6;
-    } else if (!sc_class1 && enc_mode <= ENC_M4) {
-        nic_level = 7;
-    } else if (enc_mode <= ENC_M6) {
-        nic_level = 8;
-    } else if (enc_mode <= ENC_M7) {
-        nic_level = is_base ? 8 : 9;
-    } else if (enc_mode <= ENC_M8) {
-        nic_level = 9;
-    } else if (enc_mode <= ENC_M9) {
-        nic_level = is_base ? 9 : 11;
-    } else if (enc_mode <= ENC_M10) {
-        nic_level = is_base ? 10 : 11;
+        nic_level = is_base ? 4 : 6;
     } else {
-        nic_level = 11;
+        nic_level = is_base ? 5 : 8;
     }
+
     return nic_level;
 }
 
@@ -5781,9 +5767,6 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
         pcs->txs_level = 0;
     }
 
-#if SHUT_TXS // txs default
-    pcs->txs_level = 0;
-#endif
     // Set tx_mode for the frame header
     frm_hdr->tx_mode = (pcs->txs_level) ? TX_MODE_SELECT : TX_MODE_LARGEST;
     // Set the level for nic
@@ -6143,9 +6126,6 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
         pcs->txs_level = is_islice ? 4 : 0;
     }
 
-#if SHUT_TXS // txs rtc
-    pcs->txs_level = 0;
-#endif
     // Set tx_mode for the frame header
     frm_hdr->tx_mode = (pcs->txs_level) ? TX_MODE_SELECT : TX_MODE_LARGEST;
     // Set the level for nic
@@ -6329,9 +6309,6 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
         pcs->txs_level = 5;
     }
 
-#if SHUT_TXS // txs allintra
-    pcs->txs_level = 0;
-#endif
     // Set tx_mode for the frame header
     frm_hdr->tx_mode = (pcs->txs_level) ? TX_MODE_SELECT : TX_MODE_LARGEST;
 

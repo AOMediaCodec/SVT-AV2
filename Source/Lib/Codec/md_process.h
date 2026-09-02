@@ -781,6 +781,7 @@ typedef struct ModeDecisionContext {
     bool mds_do_txs;
     bool mds_do_txt;
     bool mds_do_rdoq;
+    bool mds_do_tcq;
     bool mds_do_spatial_sse;
     bool mds_do_chroma;
     // Store intra prediction for inter-intra
