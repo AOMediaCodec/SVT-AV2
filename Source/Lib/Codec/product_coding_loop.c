@@ -4024,8 +4024,11 @@ void av2_reset_is_mi_coded_map_sb(ModeDecisionContext* ctx, int stride) {
 }
 
 void svt_aom_init_sb_data(SequenceControlSet* scs, PictureControlSet* pcs, ModeDecisionContext* ctx) {
-    //CHKN TODO: where do need to call av2_mark_block_as_not_coded?
     av2_reset_is_mi_coded_map_sb(ctx, pcs->ppcs->av2_cm->mib_size);
+    MACROBLOCKD* xd        = &ctx->av2x->e_mbd;
+    xd->is_mi_coded[0]     = ctx->is_mi_coded[0];
+    xd->is_mi_coded[1]     = ctx->is_mi_coded[1];
+    xd->is_mi_coded_stride = ctx->is_mi_coded_stride;
 
     // Update neighbour arrays for the SB
     init_ctx_na_ptrs_from_pcs(pcs, ctx);
@@ -4213,12 +4216,61 @@ int svt_aom_num_av2_partition_subblocks(PARTITION_TYPE partition) {
     return partition == PARTITION_NONE ? 1 : partition <= PARTITION_VERT ? 2 : 4;
 }
 
+// Update partition_allowed to be true for allowable partitions, false otherwise.
+// Return the number of allowed partitions
+static int get_allowed_partitions(const AV2_COMMON* const cm, const PC_TREE* pc_tree,
+                                  bool partition_allowed[ALL_PARTITION_TYPES]) {
+    const BLOCK_SIZE bsize  = pc_tree->bsize;
+    const int        mi_row = pc_tree->mi_row;
+    const int        mi_col = pc_tree->mi_col;
+    const int        ssx    = cm->seq_params.subsampling_x;
+    const int        ssy    = cm->seq_params.subsampling_y;
+
+    PARTITION_TYPE derived_partition = av2_get_normative_forced_partition_type(
+        &cm->mi_params, SHARED_PART, ssx, ssy, mi_row, mi_col, bsize, /*ptree_luma*/ NULL);
+
+    init_allowed_partitions_for_signaling(partition_allowed,
+                                          cm,
+                                          SHARED_PART,
+                                          (pc_tree->parent ? pc_tree->parent->region_type : INTRA_REGION),
+                                          mi_row,
+                                          mi_col,
+                                          ssx,
+                                          ssy,
+                                          bsize,
+                                          &pc_tree->chroma_ref_info);
+    if (derived_partition != PARTITION_INVALID && partition_allowed[derived_partition]) {
+        memset(partition_allowed, 0, sizeof(*partition_allowed) * ALL_PARTITION_TYPES);
+        partition_allowed[derived_partition] = 1;
+        return 1;
+    }
+    derived_partition = only_allowed_partition(partition_allowed);
+    if (derived_partition != PARTITION_INVALID) {
+        memset(partition_allowed, 0, sizeof(*partition_allowed) * ALL_PARTITION_TYPES);
+        partition_allowed[derived_partition] = 1;
+        return 1;
+    }
+
+    int allowed_part_count = 0;
+    for (PARTITION_TYPE part = 0; part < ALL_PARTITION_TYPES; part++) {
+        allowed_part_count += partition_allowed[part];
+    }
+    return allowed_part_count;
+}
+
 /*
  * Returns true if partition at (mi_row, mi_col) for pc_tree (bsize/region_type/chroma_ref_info) is
  * valid. Considers normative restrictions and MD speed features.
  */
 static bool is_valid_av2_split_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_TREE* pc_tree,
-                                         PARTITION_TYPE partition, int mi_row, int mi_col) {
+                                         PARTITION_TYPE partition, int mi_row, int mi_col, int allowed_part_count,
+                                         const bool           partition_allowed[ALL_PARTITION_TYPES],
+                                         const PARTITION_TYPE best_partition,
+                                         const int            partition_rates[ALL_PARTITION_TYPES]) {
+    if (!partition_allowed[partition]) {
+        return false;
+    }
+    const AV2_COMMON* const cm    = pcs->ppcs->av2_cm;
     const BLOCK_SIZE bsize = pc_tree->bsize;
     // TODO: This needs modifying for uneven-4way partitions
     const BLOCK_SIZE subsize = get_partition_subsize(bsize, partition);
@@ -4241,37 +4293,19 @@ static bool is_valid_av2_split_partition(PictureControlSet* pcs, ModeDecisionCon
         return false;
     }
 
-    const AV2_COMMON* const cm  = pcs->ppcs->av2_cm;
-    const int               ssx = cm->seq_params.subsampling_x;
-    const int               ssy = cm->seq_params.subsampling_y;
+    // Intra prediction not supported for >64x64 blocks
+    const int max_dim = MAX(block_size_wide[subsize], block_size_high[subsize]);
+    if (pcs->slice_type == I_SLICE && partition == PARTITION_NONE && max_dim > 64) {
+        return false;
+    }
 
-    const PARTITION_TYPE derived_partition = av2_get_normative_forced_partition_type(
-        &cm->mi_params, SHARED_PART, ssx, ssy, mi_row, mi_col, bsize, NULL);
-
-    bool partition_allowed[ALL_PARTITION_TYPES];
-    init_allowed_partitions_for_signaling(partition_allowed,
-                                          cm,
-                                          SHARED_PART,
-                                          pc_tree->region_type,
-                                          mi_row,
-                                          mi_col,
-                                          ssx,
-                                          ssy,
-                                          bsize,
-                                          &pc_tree->chroma_ref_info);
-
-    if (derived_partition != PARTITION_INVALID && partition_allowed[derived_partition]) {
-        // Partition is forced (boundary/SDP); only the forced type may be selected/tested.
-        return partition == derived_partition;
+    if (allowed_part_count == 1 && partition_allowed[partition]) {
+        return true;
     }
 
     // split only allowed for 128x128 and 256x256
     if (pcs->slice_type == I_SLICE && partition_allowed[PARTITION_SPLIT] && partition != PARTITION_SPLIT) {
         assert(is_square_split_eligible(bsize, cm->sb_size));
-        return false;
-    }
-    const int max_dim = MAX(block_size_wide[subsize], block_size_high[subsize]);
-    if (pcs->slice_type == I_SLICE && partition == PARTITION_NONE && max_dim > 64) {
         return false;
     }
 
@@ -4288,13 +4322,51 @@ static bool is_valid_av2_split_partition(PictureControlSet* pcs, ModeDecisionCon
         }
     }
 
+    if (ctx->part_ctrls.H_vs_V_split_rate_th &&
+        (pcs->slice_type != I_SLICE || max_dim <= 64 ||
+         (partition_rates[PARTITION_HORZ] && partition_rates[PARTITION_VERT]))) {
+        if (partition == PARTITION_HORZ &&
+            partition_rates[PARTITION_HORZ] * ctx->part_ctrls.H_vs_V_split_rate_th >
+                partition_rates[PARTITION_VERT] * 100) {
+            return false;
+        }
+
+        if (partition == PARTITION_VERT &&
+            partition_rates[PARTITION_VERT] * ctx->part_ctrls.H_vs_V_split_rate_th >
+                partition_rates[PARTITION_HORZ] * 100) {
+            return false;
+        }
+    }
+    // The two prunes below only ever skip extended (3-way and uneven 4-way) partitions, so the
+    // square/H/V search is unchanged. Only NONE/H/V have been tested when an extended shape is
+    // reached, so best_partition is the best of those and is used as the reference (libavm
+    // prune_ext_partitions_3way/prune_ext_partitions_4way key off the same speed features).
+    const bool is_ext_part = partition >= PARTITION_HORZ_3 && partition < PARTITION_SPLIT;
+    // Skip extended shapes when the square is already winning the node
+    if (ctx->part_ctrls.prune_ext_part_none && is_ext_part && best_partition == PARTITION_NONE &&
+        pcs->slice_type != I_SLICE) {
+        return false;
+    }
+    // Skip an extended shape that costs much more to signal than the shape currently winning
+    if (ctx->part_ctrls.ext_part_rate_th && is_ext_part && best_partition != PARTITION_INVALID) {
+        // A partition that won the RD comparison was signalable, so its rate cannot be 0: the
+        // all-zero-rate paths in svt_aom_init_partition_costs leave only one legal partition,
+        // and reaching here means an extended shape and best_partition were both legal.
+        assert(partition_rates[best_partition] != 0);
+        if (partition_rates[partition] * ctx->part_ctrls.ext_part_rate_th > partition_rates[best_partition] * 100) {
+            return false;
+        }
+    }
+
     return partition_allowed[partition];
 }
 
 bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_TREE* pc_tree, int mi_row, int mi_col,
                             int parent_partition_rate) {
-    const int mi_rows = pcs->ppcs->av1_cm->mi_rows;
-    const int mi_cols = pcs->ppcs->av1_cm->mi_cols;
+    AV2_COMMON*  cm      = pcs->ppcs->av2_cm;
+    MACROBLOCKD* xd      = &ctx->av2x->e_mbd;
+    const int    mi_rows = cm->mi_params.mi_rows;
+    const int    mi_cols = cm->mi_params.mi_cols;
     // This should never be true for a properly bounded recursion. This check is added as a
     // safeguard, in case we try testing a block that is completely outside the picture boundaries.
     if (mi_row >= mi_rows || mi_col >= mi_cols) {
@@ -4302,15 +4374,26 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
     }
 
     // Pre-compute the rates for all partitions
-    int partition_rates[ALL_PARTITION_TYPES];
-    svt_aom_init_partition_costs(pcs->ppcs->av2_cm,
-                                 &ctx->av2x->e_mbd,
-                                 pc_tree,
-                                 SHARED_PART,
-                                 (pc_tree->parent ? pc_tree->parent->region_type : INTRA_REGION),
-                                 &ctx->md_rate_est_ctx->mode_costs,
-                                 partition_rates);
+    bool partition_allowed[ALL_PARTITION_TYPES] = {0};
+    int  allowed_part_count                     = get_allowed_partitions(cm, pc_tree, partition_allowed);
 
+    // Pre-compute the rates for all partitions
+    int partition_rates[ALL_PARTITION_TYPES] = {0};
+    if (allowed_part_count > 1) {
+        svt_aom_init_partition_costs(&ctx->av2x->e_mbd,
+                                     pc_tree,
+                                     SHARED_PART,
+                                     &ctx->md_rate_est_ctx->mode_costs,
+                                     allowed_part_count,
+                                     partition_allowed,
+                                     partition_rates);
+    }
+
+    // if hbd_md is 0, we may still use 10bit lambda to generate final costs if we are bypassing encdec for 10bit content.
+    const bool      used_10bit_at_mds3      = (ctx->encoder_bit_depth > SVT_EIGHT_BIT && ctx->bypass_encdec &&
+                                               svt_aom_do_md_recon(pcs->ppcs, ctx));
+    const uint32_t  full_lambda             = ctx->hbd_md || used_10bit_at_mds3 ? ctx->rdmult_sb[SVT_10_BIT_MD]
+                                                                                : ctx->rdmult_sb[SVT_8_BIT_MD];
     PARTITION_TYPE  best_partition          = PARTITION_INVALID;
     bool            first_shape_tested      = false;
     WARP_PARAM_BANK warp_bank_before_shapes = ctx->av2x->e_mbd.warp_param_bank;
@@ -4328,55 +4411,21 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
     // clean state needed to reset before trying the next shape.
     svt_aom_copy_neighbour_arrays(pcs, ctx, MD_NEIGHBOR_ARRAY_INDEX, scratch_na_idx, pc_tree);
     for (PARTITION_TYPE partition = PARTITION_NONE; partition < ALL_PARTITION_TYPES; partition++) {
-        // Skip partitions that are not conformant or not yet supported by MD at this node before
-        // touching any state (neighbour arrays, warp bank, etc.) - see is_valid_av2_split_partition.
-        if (!is_valid_av2_split_partition(pcs, ctx, pc_tree, partition, mi_row, mi_col)) {
+        // Check if partition is allowed to be tested. Could be disallowed normatively or by speed features
+        if (!is_valid_av2_split_partition(pcs,
+                                          ctx,
+                                          pc_tree,
+                                          partition,
+                                          mi_row,
+                                          mi_col,
+                                          allowed_part_count,
+                                          partition_allowed,
+                                          best_partition,
+                                          partition_rates)) {
             continue;
-        }
-        const int max_dim = MAX(block_size_wide[pc_tree->bsize], block_size_high[pc_tree->bsize]);
-        if (ctx->part_ctrls.H_vs_V_split_rate_th &&
-            (pcs->slice_type != I_SLICE || max_dim <= 64 ||
-             (partition_rates[PARTITION_HORZ] && partition_rates[PARTITION_VERT]))) {
-            if (partition == PARTITION_HORZ &&
-                partition_rates[PARTITION_HORZ] * ctx->part_ctrls.H_vs_V_split_rate_th >
-                    partition_rates[PARTITION_VERT] * 100) {
-                continue;
-            }
-
-            if (partition == PARTITION_VERT &&
-                partition_rates[PARTITION_VERT] * ctx->part_ctrls.H_vs_V_split_rate_th >
-                    partition_rates[PARTITION_HORZ] * 100) {
-                continue;
-            }
-        }
-        // The two prunes below only ever skip extended (3-way and uneven 4-way) partitions, so the
-        // square/H/V search is unchanged. Only NONE/H/V have been tested when an extended shape is
-        // reached, so best_partition is the best of those and is used as the reference (libavm
-        // prune_ext_partitions_3way/prune_ext_partitions_4way key off the same speed features).
-        const bool is_ext_part = partition >= PARTITION_HORZ_3 && partition < PARTITION_SPLIT;
-        // Skip extended shapes when the square is already winning the node
-        if (ctx->part_ctrls.prune_ext_part_none && is_ext_part && best_partition == PARTITION_NONE &&
-            pcs->slice_type != I_SLICE) {
-            continue;
-        }
-        // Skip an extended shape that costs much more to signal than the shape currently winning
-        if (ctx->part_ctrls.ext_part_rate_th && is_ext_part && best_partition != PARTITION_INVALID) {
-            // A partition that won the RD comparison was signalable, so its rate cannot be 0: the
-            // all-zero-rate paths in svt_aom_init_partition_costs leave only one legal partition,
-            // and reaching here means an extended shape and best_partition were both legal.
-            assert(partition_rates[best_partition] != 0);
-            if (partition_rates[partition] * ctx->part_ctrls.ext_part_rate_th > partition_rates[best_partition] * 100) {
-                continue;
-            }
         }
         pc_tree->partition = partition;
-        // if hbd_md is 0, we may still use 10bit lambda to generate final costs if we are bypassing encdec for 10bit content.
-        const bool     used_10bit_at_mds3 = (ctx->encoder_bit_depth > SVT_EIGHT_BIT && ctx->bypass_encdec &&
-                                             svt_aom_do_md_recon(pcs->ppcs, ctx));
-        const uint32_t full_lambda        = ctx->hbd_md || used_10bit_at_mds3 ? ctx->rdmult_sb[SVT_10_BIT_MD]
-                                                                              : ctx->rdmult_sb[SVT_8_BIT_MD];
-        int            partition_rate     = partition_rates[partition];
-
+        int     partition_rate = partition_rates[partition];
         int64_t partition_cost = RDCOST(full_lambda, partition_rate, 0);
 
         bool      valid_partition = true;
@@ -4392,12 +4441,8 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
             // so the local IntraBC range check (av2_is_dv_valid) treats these boundary blocks as
             // visited-but-not-coded, matching the AVM reference.
             if (mi_row + mi_row_offset >= mi_rows || mi_col + mi_col_offset >= mi_cols) {
-                MACROBLOCKD* xd        = &ctx->av2x->e_mbd;
-                xd->is_mi_coded[0]     = ctx->is_mi_coded[0];
-                xd->is_mi_coded[1]     = ctx->is_mi_coded[1];
-                xd->is_mi_coded_stride = ctx->is_mi_coded_stride;
                 av2_mark_block_as_pseudo_coded(
-                    xd, mi_row + mi_row_offset, mi_col + mi_col_offset, subsize, pcs->ppcs->av2_cm->sb_size);
+                    xd, mi_row + mi_row_offset, mi_col + mi_col_offset, subsize, cm->sb_size);
                 continue;
             }
 
@@ -4439,11 +4484,7 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
                     MD_NEIGHBOR_ARRAY_INDEX,
                     pc_tree);
 
-                MACROBLOCKD* xd        = &ctx->av2x->e_mbd;
-                xd->is_mi_coded[0]     = ctx->is_mi_coded[0];
-                xd->is_mi_coded[1]     = ctx->is_mi_coded[1];
-                xd->is_mi_coded_stride = ctx->is_mi_coded_stride;
-                av2_mark_block_as_not_coded(xd, mi_row, mi_col, pc_tree->bsize, pcs->ppcs->av2_cm->sb_size);
+                av2_mark_block_as_not_coded(xd, mi_row, mi_col, pc_tree->bsize, cm->sb_size);
             }
 
             if (partition == PARTITION_NONE) {
@@ -4470,7 +4511,7 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
                 // Allocate the child pc_tree node on the fly, the first time it's tested.
                 if (!pc_tree->split[partition][i]) {
                     pc_tree->split[partition][i] = svt_aom_alloc_pc_tree_node(
-                        pcs->ppcs->av2_cm, pc_tree, i, subsize, mi_row + mi_row_offset, mi_col + mi_col_offset);
+                        cm, pc_tree, i, subsize, mi_row + mi_row_offset, mi_col + mi_col_offset);
                 }
                 const bool valid_subblock = svt_av2_pick_partition(pcs,
                                                                    ctx,

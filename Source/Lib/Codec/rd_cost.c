@@ -1326,41 +1326,22 @@ void svt_aom_coding_loop_context_generation(PictureControlSet* pcs, ModeDecision
  * Computes the rate of signalling each partition type for the given block. Returns the rates in partition_cost.
  * Invalid partitions will have a rate of 0. Function is a copy of init_partition_costs in libavm.
  * Neighbour array are under xd->above_partition_context/left_partition_context.
+ * partition_allowed is computed before calling this function, instead of in the function, and it is expected
+ * to be derived normatively (rather than having non-normative features disallow partitions). If there's only one
+ * valid partition, the costs will remain 0 because the partition is derived implicitly, rather than signalled.
  *
  * TODO: Pass ptree_luma after adding SDP.
  */
-void svt_aom_init_partition_costs(const AV2_COMMON* const cm, const MACROBLOCKD* xd, const PC_TREE* pc_tree,
-                                  TREE_TYPE tree_type, REGION_TYPE parent_region_type,
-                                  const ModeCosts* const mode_costs, int partition_cost[ALL_PARTITION_TYPES]) {
+void svt_aom_init_partition_costs(const MACROBLOCKD* xd, const PC_TREE* pc_tree, TREE_TYPE tree_type,
+                                  const ModeCosts* const mode_costs, int allowed_part_count,
+                                  bool partition_allowed[ALL_PARTITION_TYPES],
+                                  int  partition_cost[ALL_PARTITION_TYPES]) {
+    if (allowed_part_count <= 1) {
+        return;
+    }
     const BLOCK_SIZE bsize  = pc_tree->bsize;
     const int        mi_row = pc_tree->mi_row;
     const int        mi_col = pc_tree->mi_col;
-    const int        ssx    = cm->seq_params.subsampling_x;
-    const int        ssy    = cm->seq_params.subsampling_y;
-
-    memset(partition_cost, 0, ALL_PARTITION_TYPES * sizeof(*partition_cost));
-
-    PARTITION_TYPE derived_partition = av2_get_normative_forced_partition_type(
-        &cm->mi_params, tree_type, ssx, ssy, mi_row, mi_col, bsize, /*ptree_luma*/ NULL);
-
-    bool partition_allowed[ALL_PARTITION_TYPES];
-    init_allowed_partitions_for_signaling(partition_allowed,
-                                          cm,
-                                          tree_type,
-                                          parent_region_type,
-                                          mi_row,
-                                          mi_col,
-                                          ssx,
-                                          ssy,
-                                          bsize,
-                                          &pc_tree->chroma_ref_info);
-    if (derived_partition != PARTITION_INVALID && partition_allowed[derived_partition]) {
-        return; // keep signaling costs zero.
-    }
-    derived_partition = only_allowed_partition(partition_allowed);
-    if (derived_partition != PARTITION_INVALID) {
-        return; // keep signaling costs zero.
-    }
 
     // Partitioning is allowed: compute costs for each partition type.
     const int plane_index = (tree_type == CHROMA_PART);
