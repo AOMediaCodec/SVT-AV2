@@ -36,6 +36,57 @@ void avm_highbd_blend_a64_d16_mask_c(uint16_t* dst, uint32_t dst_stride, const C
 //                                  int w, int h, int subw, int subh, int bd);
 // #define avm_highbd_blend_a64_mask avm_highbd_blend_a64_mask_c
 
+unsigned int avm_highbd_sad8x8_c(const uint16_t *src, int src_stride,
+                                 const uint16_t *ref, int ref_stride);
+unsigned int avm_highbd_sad16x8_c(const uint16_t *src, int src_stride,
+                                  const uint16_t *ref, int ref_stride);
+unsigned int avm_highbd_sad8x16_c(const uint16_t *src, int src_stride,
+                                  const uint16_t *ref, int ref_stride);
+unsigned int avm_highbd_sad16x16_c(const uint16_t *src, int src_stride,
+                                   const uint16_t *ref, int ref_stride);
+unsigned int avm_highbd_sad12x12_c(const uint16_t *src, int src_stride,
+                                   const uint16_t *ref, int ref_stride);
+unsigned int avm_highbd_sad20x12_c(const uint16_t *src, int src_stride,
+                                   const uint16_t *ref, int ref_stride);
+unsigned int avm_highbd_sad12x20_c(const uint16_t *src, int src_stride,
+                                   const uint16_t *ref, int ref_stride);
+unsigned int avm_highbd_sad20x20_c(const uint16_t *src, int src_stride,
+                                   const uint16_t *ref, int ref_stride);
+
+unsigned int avm_highbd_sad8x8_ds_c(const uint16_t *src, int src_stride,
+                                    const uint16_t *ref, int ref_stride);
+unsigned int avm_highbd_sad16x8_ds_c(const uint16_t *src, int src_stride,
+                                     const uint16_t *ref, int ref_stride);
+unsigned int avm_highbd_sad8x16_ds_c(const uint16_t *src, int src_stride,
+                                     const uint16_t *ref, int ref_stride);
+unsigned int avm_highbd_sad16x16_ds_c(const uint16_t *src, int src_stride,
+                                      const uint16_t *ref, int ref_stride);
+unsigned int avm_highbd_sad12x12_ds_c(const uint16_t *src, int src_stride,
+                                      const uint16_t *ref, int ref_stride);
+unsigned int avm_highbd_sad20x12_ds_c(const uint16_t *src, int src_stride,
+                                      const uint16_t *ref, int ref_stride);
+unsigned int avm_highbd_sad12x20_ds_c(const uint16_t *src, int src_stride,
+                                      const uint16_t *ref, int ref_stride);
+unsigned int avm_highbd_sad20x20_ds_c(const uint16_t *src, int src_stride,
+                                      const uint16_t *ref, int ref_stride);
+
+#define avm_highbd_sad8x8 avm_highbd_sad8x8_c
+#define avm_highbd_sad16x8 avm_highbd_sad16x8_c
+#define avm_highbd_sad8x16 avm_highbd_sad8x16_c
+#define avm_highbd_sad16x16 avm_highbd_sad16x16_c
+#define avm_highbd_sad12x12 avm_highbd_sad12x12_c
+#define avm_highbd_sad20x12 avm_highbd_sad20x12_c
+#define avm_highbd_sad12x20 avm_highbd_sad12x20_c
+#define avm_highbd_sad20x20 avm_highbd_sad20x20_c
+
+#define avm_highbd_sad8x8_ds avm_highbd_sad8x8_ds_c
+#define avm_highbd_sad16x8_ds avm_highbd_sad16x8_ds_c
+#define avm_highbd_sad8x16_ds avm_highbd_sad8x16_ds_c
+#define avm_highbd_sad16x16_ds avm_highbd_sad16x16_ds_c
+#define avm_highbd_sad12x12_ds avm_highbd_sad12x12_ds_c
+#define avm_highbd_sad20x12_ds avm_highbd_sad20x12_ds_c
+#define avm_highbd_sad12x20_ds avm_highbd_sad12x20_ds_c
+#define avm_highbd_sad20x20_ds avm_highbd_sad20x20_ds_c
 #ifdef __cplusplus
 } // extern "C"
 #endif

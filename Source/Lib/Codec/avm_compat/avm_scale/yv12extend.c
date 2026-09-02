@@ -12,84 +12,85 @@
 /*clang-format off*/
 
 #include <string.h>
-// #include <assert.h>
+#include <assert.h>
 
 // #include "config/avm_config.h"
 #include "avm_compat/config/avm_scale_rtcd.h"
+#include "avm_compat/avm_dsp/avm_dsp_common.h"
 
 // #include "avm/avm_integer.h"
 // #include "avm_mem/avm_mem.h"
 // #include "avm_ports/mem.h"
 #include "avm_compat/avm_scale/yv12config.h"
 
-// static void extend_plane_high(uint16_t *const src, int src_stride, int width,
-//                               int height, int extend_top, int extend_left,
-//                               int extend_bottom, int extend_right) {
-//   int i;
-//   const int linesize = extend_left + extend_right + width;
-//
-//   /* copy the left and right most columns out */
-//   uint16_t *src_ptr1 = src;
-//   uint16_t *src_ptr2 = src + width - 1;
-//   uint16_t *dst_ptr1 = src - extend_left;
-//   uint16_t *dst_ptr2 = src + width;
-//
-//   for (i = 0; i < height; ++i) {
-//     avm_memset16(dst_ptr1, src_ptr1[0], extend_left);
-//     avm_memset16(dst_ptr2, src_ptr2[0], extend_right);
-//     src_ptr1 += src_stride;
-//     src_ptr2 += src_stride;
-//     dst_ptr1 += src_stride;
-//     dst_ptr2 += src_stride;
-//   }
-//
-//   /* Now copy the top and bottom lines into each line of the respective
-//    * borders
-//    */
-//   src_ptr1 = src - extend_left;
-//   src_ptr2 = src + src_stride * (height - 1) - extend_left;
-//   dst_ptr1 = src + src_stride * -extend_top - extend_left;
-//   dst_ptr2 = src + src_stride * height - extend_left;
-//
-//   for (i = 0; i < extend_top; ++i) {
-//     memcpy(dst_ptr1, src_ptr1, linesize * sizeof(uint16_t));
-//     dst_ptr1 += src_stride;
-//   }
-//
-//   for (i = 0; i < extend_bottom; ++i) {
-//     memcpy(dst_ptr2, src_ptr2, linesize * sizeof(uint16_t));
-//     dst_ptr2 += src_stride;
-//   }
-// }
+static void extend_plane_high(uint16_t *const src, int src_stride, int width,
+                              int height, int extend_top, int extend_left,
+                              int extend_bottom, int extend_right) {
+  int i;
+  const int linesize = extend_left + extend_right + width;
 
-// static void extend_frame(YV12_BUFFER_CONFIG *const ybf, int ext_size,
-//                          const int num_planes) {
-//   const int ss_x = ybf->uv_width < ybf->y_width;
-//   const int ss_y = ybf->uv_height < ybf->y_height;
-//
-//   assert(ybf->y_height - ybf->y_crop_height < 16);
-//   assert(ybf->y_width - ybf->y_crop_width < 16);
-//   assert(ybf->y_height - ybf->y_crop_height >= 0);
-//   assert(ybf->y_width - ybf->y_crop_width >= 0);
-//
-//   for (int plane = 0; plane < num_planes; ++plane) {
-//     const int is_uv = plane > 0;
-//     const int top = ext_size >> (is_uv ? ss_y : 0);
-//     const int left = ext_size >> (is_uv ? ss_x : 0);
-//     const int bottom = top;
-//     const int right = left;
-//     extend_plane_high(ybf->buffers[plane], ybf->strides[is_uv],
-//                       ybf->widths[is_uv], ybf->heights[is_uv], top, left,
-//                       bottom, right);
-//   }
-// }
+  /* copy the left and right most columns out */
+  uint16_t *src_ptr1 = src;
+  uint16_t *src_ptr2 = src + width - 1;
+  uint16_t *dst_ptr1 = src - extend_left;
+  uint16_t *dst_ptr2 = src + width;
 
-// void avm_extend_frame_borders_c(YV12_BUFFER_CONFIG *ybf, const int num_planes,
-//                                 bool decoding) {
-//   (void)decoding;
-//   // if (decoding) return;
-//   extend_frame(ybf, ybf->border, num_planes);
-// }
+  for (i = 0; i < height; ++i) {
+    avm_memset16(dst_ptr1, src_ptr1[0], extend_left);
+    avm_memset16(dst_ptr2, src_ptr2[0], extend_right);
+    src_ptr1 += src_stride;
+    src_ptr2 += src_stride;
+    dst_ptr1 += src_stride;
+    dst_ptr2 += src_stride;
+  }
+
+  /* Now copy the top and bottom lines into each line of the respective
+   * borders
+   */
+  src_ptr1 = src - extend_left;
+  src_ptr2 = src + src_stride * (height - 1) - extend_left;
+  dst_ptr1 = src + src_stride * -extend_top - extend_left;
+  dst_ptr2 = src + src_stride * height - extend_left;
+
+  for (i = 0; i < extend_top; ++i) {
+    memcpy(dst_ptr1, src_ptr1, linesize * sizeof(uint16_t));
+    dst_ptr1 += src_stride;
+  }
+
+  for (i = 0; i < extend_bottom; ++i) {
+    memcpy(dst_ptr2, src_ptr2, linesize * sizeof(uint16_t));
+    dst_ptr2 += src_stride;
+  }
+}
+
+static void extend_frame(YV12_BUFFER_CONFIG *const ybf, int ext_size,
+                         const int num_planes) {
+  const int ss_x = ybf->uv_width < ybf->y_width;
+  const int ss_y = ybf->uv_height < ybf->y_height;
+
+  assert(ybf->y_height - ybf->y_crop_height < 16);
+  assert(ybf->y_width - ybf->y_crop_width < 16);
+  assert(ybf->y_height - ybf->y_crop_height >= 0);
+  assert(ybf->y_width - ybf->y_crop_width >= 0);
+
+  for (int plane = 0; plane < num_planes; ++plane) {
+    const int is_uv = plane > 0;
+    const int top = ext_size >> (is_uv ? ss_y : 0);
+    const int left = ext_size >> (is_uv ? ss_x : 0);
+    const int bottom = top;
+    const int right = left;
+    extend_plane_high(ybf->buffers[plane], ybf->strides[is_uv],
+                      ybf->widths[is_uv], ybf->heights[is_uv], top, left,
+                      bottom, right);
+  }
+}
+
+void avm_extend_frame_borders_c(YV12_BUFFER_CONFIG *ybf, const int num_planes,
+                                bool decoding) {
+  (void)decoding;
+  // if (decoding) return;
+  extend_frame(ybf, ybf->border, num_planes);
+}
 
 // void avm_extend_frame_inner_borders_c(YV12_BUFFER_CONFIG *ybf,
 //                                       const int num_planes) {

@@ -350,7 +350,7 @@ typedef struct {
   uint8_t enable_bacp;  // enable boundary aware compound prediction
   BacpBlockData *bacp_block_data;
 } INTERINTER_COMPOUND_BORDER_DATA;
- /*
+
 #define REF_BUFFER_WIDTH                                                   \
     (REFINEMV_SUBBLOCK_WIDTH + (AVM_INTERP_EXTEND - 1) + AVM_INTERP_EXTEND + \
     2 * (SUBBLK_REF_EXT_LINES + DMVR_SEARCH_EXT_LINES))
@@ -358,7 +358,7 @@ typedef struct {
 #define REF_BUFFER_HEIGHT                                                   \
     (REFINEMV_SUBBLOCK_HEIGHT + (AVM_INTERP_EXTEND - 1) + AVM_INTERP_EXTEND + \
     2 * (SUBBLK_REF_EXT_LINES + DMVR_SEARCH_EXT_LINES))
-*/
+
 typedef struct PadOffset {
   int left;
   int right;
@@ -373,11 +373,11 @@ typedef struct PadBlock {
   int y1;
 } PadBlock;
 
-// typedef struct PadArea {
-//   PadBlock pad_block;
-//   uint16_t paded_ref_buf[(REF_BUFFER_WIDTH) * (REF_BUFFER_HEIGHT)];
-//   int paded_ref_buf_stride;
-// } ReferenceArea;
+typedef struct PadArea {
+  PadBlock pad_block;
+  uint16_t paded_ref_buf[(REF_BUFFER_WIDTH) * (REF_BUFFER_HEIGHT)];
+  int paded_ref_buf_stride;
+} ReferenceArea;
 
 // Macros for optical flow experiment where offsets are added in nXn blocks
 // rather than adding a single offset to the entire prediction unit.
@@ -1961,7 +1961,7 @@ typedef struct macroblockd {
   /*!
    * TIP Info specific to each plane.
    */
-  //TIP_PLANE tip_plane[MAX_MB_PLANE];
+  TIP_PLANE tip_plane[MAX_MB_PLANE];
 
   /*!
    * Tile related info.

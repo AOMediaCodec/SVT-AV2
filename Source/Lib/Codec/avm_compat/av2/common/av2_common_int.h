@@ -5830,14 +5830,14 @@ static INLINE int opfl_allowed_cur_pred_mode(const AV2_COMMON *cm,
 
 // Check if the optical flow MV refinement is disabled in the TIP-direct block
 // case.
-// static AVM_INLINE bool disable_opfl_for_tip_direct(
-//     TIP_FRAME_MODE tip_frame_mode, InterpFilter tip_interp_filter,
-//     int enable_tip_refinemv) {
-//   if (!enable_tip_refinemv && tip_frame_mode == TIP_FRAME_AS_OUTPUT)
-//     return true;
-//   return (tip_frame_mode == TIP_FRAME_AS_OUTPUT &&
-//           tip_interp_filter != MULTITAP_SHARP);
-// }
+static AVM_INLINE bool disable_opfl_for_tip_direct(
+    TIP_FRAME_MODE tip_frame_mode, InterpFilter tip_interp_filter,
+    int enable_tip_refinemv) {
+  if (!enable_tip_refinemv && tip_frame_mode == TIP_FRAME_AS_OUTPUT)
+    return true;
+  return (tip_frame_mode == TIP_FRAME_AS_OUTPUT &&
+          tip_interp_filter != MULTITAP_SHARP);
+}
 
 // Obtain the tip block size based on block width and height.
 static AVM_INLINE BLOCK_SIZE get_tip_bsize_from_bw_bh(int bw, int bh) {
@@ -5867,16 +5867,16 @@ static AVM_INLINE BLOCK_SIZE get_tip_bsize_from_bw_bh(int bw, int bh) {
 // }
 
 // Obtain the tip block size of a TIP-direct block.
-// static AVM_INLINE BLOCK_SIZE get_unit_bsize_for_tip_frame(
-//     TIP_FRAME_MODE tip_frame_mode, InterpFilter tip_interp_filter,
-//     int enable_tip_refinemv) {
-//   if (disable_opfl_for_tip_direct(tip_frame_mode, tip_interp_filter,
-//                                   enable_tip_refinemv)) {
-//     return BLOCK_16X16;
-//   } else {
-//     return BLOCK_8X8;
-//   }
-// }
+static AVM_INLINE BLOCK_SIZE get_unit_bsize_for_tip_frame(
+    TIP_FRAME_MODE tip_frame_mode, InterpFilter tip_interp_filter,
+    int enable_tip_refinemv) {
+  if (disable_opfl_for_tip_direct(tip_frame_mode, tip_interp_filter,
+                                  enable_tip_refinemv)) {
+    return BLOCK_16X16;
+  } else {
+    return BLOCK_8X8;
+  }
+}
 
 // Check if the optical flow MV refinement is enabled for a given block.
 static AVM_INLINE int is_optflow_refinement_enabled(const AV2_COMMON *cm,

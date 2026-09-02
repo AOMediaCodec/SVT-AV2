@@ -1146,8 +1146,8 @@ bool is_warp_candidate_inside_of_frame(const AV2_COMMON *cm,
 int16_t inter_warpmv_mode_ctx(const AV2_COMMON *cm, const MACROBLOCKD *xd,
                               const MB_MODE_INFO *mbmi);
 
-// void av2_fill_tpl_mvs_sample_gap(AV2_COMMON *cm);
-//
+void av2_fill_tpl_mvs_sample_gap(AV2_COMMON *cm);
+
 // Check if motion field is eligible based on reference frame type.
 static INLINE int is_ref_motion_field_eligible_by_frame_type(
     const RefCntBuffer *const start_frame_buf) {
@@ -1199,21 +1199,21 @@ static AVM_INLINE void tip_get_mv_projection(MV *output, MV ref,
 }
 
 // Compute TMVP col offset related to block mv
-// static AVM_INLINE int derive_col_mv_tpl_offset(const AV2_COMMON *const cm,
-//                                                int blk_tpl_col) {
-//   const int frame_mvs_tpl_cols =
-//       ROUND_POWER_OF_TWO(cm->mi_params.mi_cols, TMVP_SHIFT_BITS);
-//
-//   int tpl_col_offset = 0;
-//   if (blk_tpl_col + tpl_col_offset >= frame_mvs_tpl_cols) {
-//     tpl_col_offset = frame_mvs_tpl_cols - 1 - blk_tpl_col;
-//   } else if (blk_tpl_col + tpl_col_offset < 0) {
-//     tpl_col_offset = -blk_tpl_col;
-//   }
-//
-//   return tpl_col_offset;
-// }
-//
+static AVM_INLINE int derive_col_mv_tpl_offset(const AV2_COMMON *const cm,
+                                               int blk_tpl_col) {
+  const int frame_mvs_tpl_cols =
+      ROUND_POWER_OF_TWO(cm->mi_params.mi_cols, TMVP_SHIFT_BITS);
+
+  int tpl_col_offset = 0;
+  if (blk_tpl_col + tpl_col_offset >= frame_mvs_tpl_cols) {
+    tpl_col_offset = frame_mvs_tpl_cols - 1 - blk_tpl_col;
+  } else if (blk_tpl_col + tpl_col_offset < 0) {
+    tpl_col_offset = -blk_tpl_col;
+  }
+
+  return tpl_col_offset;
+}
+
 // Compute TMVP row offset related to block mv
 // static AVM_INLINE int derive_row_mv_tpl_offset(const AV2_COMMON *const cm,
 //                                                int blk_tpl_row) {

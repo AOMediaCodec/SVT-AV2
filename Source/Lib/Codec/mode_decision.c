@@ -4099,34 +4099,34 @@ SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContex
         }
         av2_inject_near_candidates(pcs, ctx, &cand_total_cnt, allow_bipred);
         if (ctx->global_mv_injection) {
-            av2_inject_global_candidates(pcs, ctx, &cand_total_cnt, allow_bipred);
+            //av2_inject_global_candidates(pcs, ctx, &cand_total_cnt, allow_bipred); //CHKN_TIP_TEMP
         }
         if (ctx->amvd_ctrls.enabled && cm->seq_params.enable_adaptive_mvd) {
-            av2_inject_amvd_candidates(pcs, ctx, &cand_total_cnt, allow_bipred);
+            //av2_inject_amvd_candidates(pcs, ctx, &cand_total_cnt, allow_bipred); //CHKN_TIP_TEMP
         }
         if (allow_bipred) {
-            av2_inject_new_near_candidates(pcs, ctx, &cand_total_cnt);
+            //av2_inject_new_near_candidates(pcs, ctx, &cand_total_cnt);  //CHKN_TIP_TEMP
         }
         av2_inject_new_candidates(pcs, ctx, &cand_total_cnt, allow_bipred);
         if (allow_bipred && ctx->jmvd_ctrls.enabled && cm->seq_params.enable_joint_mvd) {
-            av2_inject_jmvd_candidates(pcs, ctx, &cand_total_cnt);
+            //av2_inject_jmvd_candidates(pcs, ctx, &cand_total_cnt);   //CHKN_TIP_TEMP
         }
         if (ctx->wm_ctrls.enabled && is_warpmv_allowed_bsize(pc_tree->bsize)) {
             if (ctx->wm_ctrls.warpmv) {
-                av2_inject_warp_candidates(pcs, ctx, &cand_total_cnt);
+                //av2_inject_warp_candidates(pcs, ctx, &cand_total_cnt);  //CHKN_TIP_TEMP
             }
             if (ctx->wm_ctrls.warp_newmv) {
-                av2_inject_warp_new_candidates(pcs, ctx, &cand_total_cnt);
+               // av2_inject_warp_new_candidates(pcs, ctx, &cand_total_cnt); //CHKN_TIP_TEMP
             }
         }
         if (allow_bipred && ctx->bipred3x3_ctrls.enabled) {
-            av2_inject_bipred3x3_candidates(pcs, ctx, &cand_total_cnt);
+            //av2_inject_bipred3x3_candidates(pcs, ctx, &cand_total_cnt); //CHKN_TIP_TEMP
         }
         if (ctx->unipred3x3_injection) {
-            av2_inject_unipred3x3_candidates(pcs, ctx, &cand_total_cnt);
+            //av2_inject_unipred3x3_candidates(pcs, ctx, &cand_total_cnt); //CHKN_TIP_TEMP
         }
         if (ctx->inject_new_pme && ctx->updated_enable_pme) {
-            av2_inject_pme_candidates(pcs, ctx, &cand_total_cnt, allow_bipred);
+           // av2_inject_pme_candidates(pcs, ctx, &cand_total_cnt, allow_bipred);  //CHKN_TIP_TEMP
         }
     }
 
