@@ -611,17 +611,15 @@ typedef enum CorrespondenceMethod {
 
 typedef struct GmControls {
     // 0: disable GM, 1: Enable GM
-    uint8_t enabled;
-    // 0: generate GM params for all refs, 1: do not generate GM params for ref > 1 if
-    // ref 0 and 1 are identity
-    uint8_t identity_exit;
+    bool enabled;
+    // max number of ref frames to do GM search for. Kept at 2 b/c enabling for more references increases
+    // signalling overhead for diminishing returns. If 1, then GLOBAL_GLOBAL won't be used. Libavm does the same.
+    int max_ref_frames;
     // GM supports three models: TRANSLATION, ROTZOOM, AFFINE. Set the start and end models to be searched
     // Set the starting model to be searched for GM (TRANSLATION, ROTZOOM, AFFINE)
     uint8_t search_start_model;
     // Set the end model to be searched for GM (TRANSLATION, ROTZOOM, AFFINE)
     uint8_t search_end_model;
-    // when true, don't inject GM candidates if one or both of the GM types is IDENTITY. When false, allow IDENTITY to be tested
-    uint8_t skip_identity;
     // 0: Do not bypass GM search based on the uniformity of motion estimation MVs. 1 : Enable bypass of GM search on ME MVs
     uint8_t bypass_based_on_me;
     // The number of refinement steps to use in the GM params refinement
@@ -640,8 +638,6 @@ typedef struct GmControls {
     uint8_t match_sz;
     //enable Pre-processor for GM
     bool pp_enabled;
-    //limit the search to the first two ref frames (assumed to be the best refs)
-    bool best_ref_only;
     // 0: off, 1: enable early exit from parameter refinement
     uint8_t rfn_early_exit;
     // 0: Generate correspondence points using corners; 1: Generate correspondence points using ME MVs

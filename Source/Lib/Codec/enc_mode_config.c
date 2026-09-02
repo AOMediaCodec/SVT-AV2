@@ -173,7 +173,7 @@ uint8_t svt_aom_get_enable_me_16x16(EncMode enc_mode) {
 
 uint8_t svt_aom_get_gm_core_level(EncMode enc_mode) {
     UNUSED(enc_mode);
-    uint8_t gm_level = 0;
+    uint8_t gm_level = 3;
     return gm_level;
 }
 
@@ -1939,28 +1939,24 @@ void svt_aom_set_gm_controls(PictureParentControlSet* pcs, uint8_t gm_level) {
 
     case 1:
         gm_ctrls->enabled                 = 1;
-        gm_ctrls->identity_exit           = 0;
+        gm_ctrls->max_ref_frames          = 2;
         gm_ctrls->search_start_model      = ROTZOOM;
         gm_ctrls->search_end_model        = AFFINE;
-        gm_ctrls->skip_identity           = 0;
         gm_ctrls->bypass_based_on_me      = 0;
         gm_ctrls->params_refinement_steps = 5;
         gm_ctrls->downsample_level        = GM_FULL;
-
-        gm_ctrls->corners               = 4;
-        gm_ctrls->chess_rfn             = 0;
-        gm_ctrls->match_sz              = 13;
-        gm_ctrls->pp_enabled            = 0;
-        gm_ctrls->best_ref_only         = 0;
-        gm_ctrls->rfn_early_exit        = 0;
-        gm_ctrls->correspondence_method = CORNERS;
+        gm_ctrls->corners                 = 4;
+        gm_ctrls->chess_rfn               = 0;
+        gm_ctrls->match_sz                = 13;
+        gm_ctrls->pp_enabled              = 0;
+        gm_ctrls->rfn_early_exit          = 0;
+        gm_ctrls->correspondence_method   = CORNERS;
         break;
     case 2:
         gm_ctrls->enabled                 = 1;
-        gm_ctrls->identity_exit           = 1;
+        gm_ctrls->max_ref_frames          = 2;
         gm_ctrls->search_start_model      = ROTZOOM;
         gm_ctrls->search_end_model        = ROTZOOM;
-        gm_ctrls->skip_identity           = 0;
         gm_ctrls->bypass_based_on_me      = 0;
         gm_ctrls->params_refinement_steps = 5;
         gm_ctrls->downsample_level        = GM_FULL;
@@ -1968,16 +1964,14 @@ void svt_aom_set_gm_controls(PictureParentControlSet* pcs, uint8_t gm_level) {
         gm_ctrls->chess_rfn               = 0;
         gm_ctrls->match_sz                = 7;
         gm_ctrls->pp_enabled              = 1;
-        gm_ctrls->best_ref_only           = 0;
         gm_ctrls->rfn_early_exit          = 0;
         gm_ctrls->correspondence_method   = CORNERS;
         break;
     case 3:
         gm_ctrls->enabled                 = 1;
-        gm_ctrls->identity_exit           = 1;
+        gm_ctrls->max_ref_frames          = 2;
         gm_ctrls->search_start_model      = ROTZOOM;
         gm_ctrls->search_end_model        = ROTZOOM;
-        gm_ctrls->skip_identity           = 0;
         gm_ctrls->bypass_based_on_me      = 1;
         gm_ctrls->params_refinement_steps = 5;
         gm_ctrls->downsample_level        = GM_FULL;
@@ -1985,7 +1979,6 @@ void svt_aom_set_gm_controls(PictureParentControlSet* pcs, uint8_t gm_level) {
         gm_ctrls->chess_rfn               = 1;
         gm_ctrls->match_sz                = 7;
         gm_ctrls->pp_enabled              = 0;
-        gm_ctrls->best_ref_only           = 1;
         gm_ctrls->rfn_early_exit          = 1;
         gm_ctrls->correspondence_method   = pcs->input_resolution <= INPUT_SIZE_480p_RANGE ? MV_8x8
             : pcs->input_resolution <= INPUT_SIZE_1080p_RANGE                              ? MV_16x16
@@ -1993,10 +1986,9 @@ void svt_aom_set_gm_controls(PictureParentControlSet* pcs, uint8_t gm_level) {
         break;
     case 4:
         gm_ctrls->enabled                 = 1;
-        gm_ctrls->identity_exit           = 1;
+        gm_ctrls->max_ref_frames          = 2;
         gm_ctrls->search_start_model      = ROTZOOM;
         gm_ctrls->search_end_model        = ROTZOOM;
-        gm_ctrls->skip_identity           = 1;
         gm_ctrls->bypass_based_on_me      = 1;
         gm_ctrls->params_refinement_steps = 5;
         gm_ctrls->downsample_level        = GM_FULL;
@@ -2004,7 +1996,6 @@ void svt_aom_set_gm_controls(PictureParentControlSet* pcs, uint8_t gm_level) {
         gm_ctrls->chess_rfn               = 1;
         gm_ctrls->match_sz                = 7;
         gm_ctrls->pp_enabled              = 0;
-        gm_ctrls->best_ref_only           = 1;
         gm_ctrls->rfn_early_exit          = 1;
         gm_ctrls->correspondence_method   = pcs->input_resolution <= INPUT_SIZE_480p_RANGE ? MV_8x8
             : pcs->input_resolution <= INPUT_SIZE_1080p_RANGE                              ? MV_16x16
