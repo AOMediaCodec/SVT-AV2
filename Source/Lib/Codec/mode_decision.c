@@ -3410,7 +3410,6 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     IntraBcContext  ibc_ctx_st;
     IntraBcContext* ibc_ctx     = &ibc_ctx_st;
     uint32_t        full_lambda = ctx->hbd_md ? ctx->rdmult[SVT_10_BIT_MD] : ctx->rdmult[SVT_8_BIT_MD];
-    svt_memcpy(&ibc_ctx->crc_calculator, &pcs->crc_calculator, sizeof(pcs->crc_calculator));
     ibc_ctx->approx_inter_rate = ctx->approx_inter_rate;
     ibc_ctx->xd                = blk_ptr->av1xd;
     ibc_ctx->nmv_vec_cost      = NULL;
