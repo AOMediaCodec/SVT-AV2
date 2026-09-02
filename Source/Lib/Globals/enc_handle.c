@@ -57,6 +57,7 @@
 #include "metadata_handle.h"
 #include "pack_unpack_c.h"
 #include "enc_mode_config.h"
+#include "hash.h"
 #include "avm_bitstream.h"
 #include "utility.h"
 
@@ -1225,6 +1226,7 @@ static ONCE_ROUTINE(init_global_tables) {
     init_fn_ptr();
     svt_av2_init_wedge_masks();
     init_ii_masks();
+    svt_av2_crc32c_table_init();
 
     // INIT AV2 tables
     av2_init_wedge_masks();
