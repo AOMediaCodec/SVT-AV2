@@ -1187,6 +1187,7 @@ void svt_aom_enc_make_inter_predictor(SequenceControlSet* scs, uint8_t* src_ptr,
                                                    is16bit);
             return;
         }
+#if CONFIG_ENABLE_HIGH_BIT_DEPTH
         if (is16bit) {
             // for reference scaling, the reference frame block might be up to 4x the predictor
             // (both width and height can be scaled 2x), so pack enough buffer for the scaled reference
@@ -1234,7 +1235,9 @@ void svt_aom_enc_make_inter_predictor(SequenceControlSet* scs, uint8_t* src_ptr,
                                        interp_filters,
                                        use_intrabc,
                                        bit_depth);
-        } else {
+        } else
+#endif
+        {
             svt_inter_predictor(src_mod,
                                 src_stride,
                                 dst_ptr,
