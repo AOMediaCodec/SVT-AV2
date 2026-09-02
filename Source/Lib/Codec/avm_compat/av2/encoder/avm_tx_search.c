@@ -120,7 +120,7 @@ void search_tx_type(ModeDecisionContext* md_ctx, const AV2_COMMON* const cm, MAC
     const MB_MODE_INFO* const mbmi       = xd->mi[0];
     const PREDICTION_MODE     intra_mode = get_intra_mode(mbmi, plane);
     const int                 is_inter   = is_inter_block(mbmi, xd->tree_type);
-    xd->enable_ist                       = (is_inter ? cm->seq_params.enable_inter_ist : cm->seq_params.enable_ist) &&
+    xd->enable_ist = md_ctx->mds_do_txt && (is_inter ? cm->seq_params.enable_inter_ist : cm->seq_params.enable_ist) &&
         !mbmi->fsc_mode[xd->tree_type == CHROMA_PART] && !xd->lossless[mbmi->segment_id];
     if (plane != PLANE_TYPE_Y) {
         return;
@@ -133,7 +133,8 @@ void search_tx_type(ModeDecisionContext* md_ctx, const AV2_COMMON* const cm, MAC
         adjust_ext_tx_used_flag(tx_size, tx_set_type, &ext_tx_used_flag);
     }
     const int force_dct = xd->lossless[mbmi->segment_id] ||
-        (txsize_sqr_up_map[tx_size] > TX_32X32 && txsize_sqr_map[tx_size] == TX_32X32) || ext_tx_used_flag == 0x0001;
+        (txsize_sqr_up_map[tx_size] > TX_32X32 && txsize_sqr_map[tx_size] == TX_32X32) || ext_tx_used_flag == 0x0001 ||
+        !md_ctx->mds_do_txt;
     if (!is_inter) {
         uint16_t mdtx_mask = av2_md_trfm_used_flag[av2_size_class[tx_size]][av2_md_class[intra_mode]];
         ext_tx_used_flag &= mdtx_mask;

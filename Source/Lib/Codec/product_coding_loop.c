@@ -2410,6 +2410,7 @@ static void md_stage_1(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
     ctx->mds_do_chroma            = false;
     ctx->mds_do_ifs               = (ctx->ifs_ctrls.level == IFS_MDS1);
     ctx->mds_do_rdoq              = false;
+    ctx->mds_do_tcq               = false;
     for (uint32_t cand_cnt = 0; cand_cnt < ctx->md_stage_1_count[ctx->target_class]; cand_cnt++) {
         const uint32_t               cand_bf_index = ctx->cand_buff_indices[ctx->target_class][cand_cnt];
         ModeDecisionCandidateBuffer* cand_bf       = cand_bf_ptr_array[cand_bf_index];
@@ -2429,6 +2430,7 @@ static void md_stage_2(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
                                (ctx->ifs_ctrls.level == IFS_MDS1 && (!ctx->perform_mds1 || ctx->bypass_md_stage_1)));
     ctx->mds_do_txs         = false;
     ctx->mds_do_rdoq        = false;
+    ctx->mds_do_tcq         = false;
     ctx->mds_do_spatial_sse = ctx->spatial_sse_ctrls.level <= SSSE_MDS2;
     // If MDS2 is the first MD stage to use spatial SSE, we must test every candidate (typically
     // inter candidates are skipped in MDS2 because the features are the same as those used in MDS1.
@@ -2494,7 +2496,10 @@ static void md_stage_3(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
                                 (!ctx->perform_mds1 || (ctx->bypass_md_stage_1 && ctx->bypass_md_stage_2))) ||
                                (ctx->ifs_ctrls.level == IFS_MDS2 && (!ctx->perform_mds1 || ctx->bypass_md_stage_2)));
     ctx->mds_do_txs         = ctx->txs_ctrls.enabled;
-    ctx->mds_do_rdoq        = true;
+    ctx->mds_do_rdoq = svt_av2_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) ? false : ctx->rdoq_ctrls.enabled;
+    // TCQ is only used when RDOQ is enabled
+    ctx->mds_do_tcq = ctx->mds_do_rdoq && ctx->tcq_ctrls.enabled;
+
     ctx->mds_do_spatial_sse = ctx->spatial_sse_ctrls.level <= SSSE_MDS3;
     ctx->mds_fast_coeff_est_level = 1;
     ctx->mds_do_chroma            = (ctx->has_uv && ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1) ? true : false;
@@ -2624,6 +2629,7 @@ static void search_best_mds3_uv_mode(PictureControlSet* pcs, PictureBufferDesc* 
     ctx->mds_do_rdoq              = true;
     ctx->mds_do_spatial_sse       = ctx->spatial_sse_ctrls.level <= SSSE_MDS3;
     ctx->mds_fast_coeff_est_level = 1;
+    ctx->mds_do_txt = svt_av2_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) ? 0 : ctx->txt_ctrls.enabled;
     ctx->uv_intra_comp_only       = true;
     // This function is only for searching chroma, so it is expected that chroma is valid for this block
     assert(ctx->has_uv && ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1);
@@ -2836,6 +2842,7 @@ static void search_best_independent_uv_mode(PictureControlSet* pcs, PictureBuffe
     ctx->mds_do_rdoq              = true;
     ctx->mds_do_spatial_sse       = ctx->spatial_sse_ctrls.level <= SSSE_MDS3;
     ctx->mds_fast_coeff_est_level = 1;
+    ctx->mds_do_txt = svt_av2_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) ? 0 : ctx->txt_ctrls.enabled;
     ctx->uv_intra_comp_only       = true;
     // This function is only for searching chroma, so it is expected that chroma is valid for this block
     assert(ctx->has_uv && ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1);

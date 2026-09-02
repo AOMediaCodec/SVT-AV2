@@ -125,6 +125,10 @@ static void copy_xd_recon_to_cand_buffer(MACROBLOCKD* xd, ModeDecisionContext* c
     const int y_dst_stride = cand_bf->recon->y_stride;
     svt_convert_16bit_to_8bit(src_y, y_src_stride, dst_y, y_dst_stride, y_w, y_h);
 
+    if (!ctx->mds_do_chroma) {
+        return;
+    }
+
     const BLOCK_SIZE plane_bsize_uv = get_mb_plane_block_size(
         xd, xd->mi[0], 1, xd->plane[1].subsampling_x, xd->plane[1].subsampling_y);
     const int uv_w = block_size_wide[plane_bsize_uv];
@@ -141,6 +145,17 @@ static void copy_xd_recon_to_cand_buffer(MACROBLOCKD* xd, ModeDecisionContext* c
     const int v_src_stride = xd->plane[2].dst.stride;
     const int v_dst_stride = cand_bf->recon->v_stride;
     svt_convert_16bit_to_8bit(src_v, v_src_stride, dst_v, v_dst_stride, uv_w, uv_h);
+}
+
+static void copy_cand_luma_pred_to_xd_dst_buffer(MACROBLOCKD* xd, ModeDecisionContext* ctx,
+                                                 ModeDecisionCandidateBuffer* cand_bf) {
+    const uint8_t*  src_y        = cand_bf->pred->y_buffer;
+    uint16_t* const dst_y        = xd->plane[0].dst.buf;
+    const int       y_w          = ctx->blk_geom->bwidth;
+    const int       y_h          = ctx->blk_geom->bheight;
+    const int       y_src_stride = cand_bf->pred->y_stride;
+    const int       y_dst_stride = xd->plane[0].dst.stride;
+    svt_convert_8bit_to_16bit((uint8_t*)src_y, y_src_stride, dst_y, y_dst_stride, y_w, y_h);
 }
 
 #if 0 // not needed
@@ -799,7 +814,7 @@ static void av2_encode_intra_planes(PictureControlSet* pcs, ModeDecisionContext*
     MACROBLOCK*  x  = ctx->av2x;
     MACROBLOCKD* xd = &x->e_mbd;
     const int        start_plane = 0;
-    const int        end_plane   = MAX_MB_PLANE;
+    const int        end_plane   = ctx->mds_do_chroma ? MAX_MB_PLANE : 1;
     const BLOCK_SIZE bsize       = av1_to_av2_bsize[ctx->blk_geom->bsize];
 
 #if 0
@@ -833,22 +848,23 @@ static void av2_encode_intra_planes(PictureControlSet* pcs, ModeDecisionContext*
                              ctx->blk_geom->bheight_uv);
 #endif
     // Code luma first: CFL predicts chroma from the *reconstructed* luma.
-    av2_encode_intra_block_plane(ctx,
-                                 pcs->ppcs->av2_cm,
-                                 x,
-                                 bsize,
-                                 start_plane,
-                                 OUTPUT_ENABLED,
+    av2_encode_intra_block_plane(
+        ctx,
+        pcs->ppcs->av2_cm,
+        x,
+        bsize,
+        start_plane,
+        OUTPUT_ENABLED,
 #if USE_AV2_RDOQ
-                                 FULL_TRELLIS_OPT // plane 0 branch of the per-plane trellis choice
+        ctx->mds_do_rdoq ? FULL_TRELLIS_OPT : NO_TRELLIS_OPT // plane 0 branch of the per-plane trellis choice
 #else
-                                 NO_TRELLIS_OPT
+        NO_TRELLIS_OPT
 #endif
     );
 
     ctx->chroma_complexity = COMPONENT_LUMA;
     ctx->cfl_complexity    = COMPONENT_LUMA;
-    if (ctx->cfl_ctrls.enabled && ctx->cfl_ctrls.cplx_th) {
+    if (ctx->mds_do_chroma && ctx->cfl_ctrls.enabled && ctx->cfl_ctrls.cplx_th) {
         chroma_complexity_check_pred(ctx, cand_bf, input_pic, loc, 1 /*use_var*/);
     }
 
@@ -892,7 +908,8 @@ static void av2_encode_intra_planes(PictureControlSet* pcs, ModeDecisionContext*
             plane,
             OUTPUT_ENABLED,
 #if USE_AV2_RDOQ
-            (plane == 0 || pcs->ppcs->av2_cm->seq_params.enable_cctx) ? FULL_TRELLIS_OPT : NO_TRELLIS_OPT
+            (ctx->mds_do_rdoq && (plane == 0 || pcs->ppcs->av2_cm->seq_params.enable_cctx)) ? FULL_TRELLIS_OPT
+                                                                                            : NO_TRELLIS_OPT
 #else
             NO_TRELLIS_OPT
 #endif
@@ -950,14 +967,24 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
             product_prediction_fun_table[1](ctx->hbd_md, ctx, pcs, cand_bf);
             cand_bf->valid_luma_pred = 1;
         }
-    } else if (ctx->mds_do_chroma || ctx->need_hbd_comp_mds3) {
-        /* For intra, the luma pred should be valid from MDS0(there is no refinement - ifs, wm, etc. - that causes
-         * inter to sometimes be invalid. If the encoder is changed so that luma pred becomes invalid, we should add that
-         * check above to ensure the prediction is always valid before the transform.*/
-        assert(cand_bf->valid_luma_pred);
-        ctx->uv_intra_comp_only = ctx->need_hbd_comp_mds3 ? false : true;
-        // Here, the mode is INTRA, but if intra_bc is used, must use inter prediction function
-        product_prediction_fun_table[cand_bf->cand->block_mi.use_intrabc](ctx->hbd_md, ctx, pcs, cand_bf);
+    } else if (ctx->mds_do_chroma || ctx->need_hbd_comp_mds3 || cand_bf->valid_luma_pred == 0) {
+        if (ctx->need_hbd_comp_mds3) {
+            // Needs a full, precise re-prediction (including luma) for hbd compensation accuracy.
+            ctx->uv_intra_comp_only = false;
+            product_prediction_fun_table[cand_bf->cand->block_mi.use_intrabc](ctx->hbd_md, ctx, pcs, cand_bf);
+            cand_bf->valid_luma_pred = 1;
+        } else {
+            if (!cand_bf->valid_luma_pred) {
+                // Restore the overwritten luma prediction from cand_bf->pred instead of recomputing it.
+                copy_cand_luma_pred_to_xd_dst_buffer(xd, ctx, cand_bf);
+                cand_bf->valid_luma_pred = 1;
+            }
+            if (ctx->mds_do_chroma) {
+                ctx->uv_intra_comp_only = true;
+                // Here, the mode is INTRA, but if intra_bc is used, must use inter prediction function
+                product_prediction_fun_table[cand_bf->cand->block_mi.use_intrabc](ctx->hbd_md, ctx, pcs, cand_bf);
+            }
+        }
     }
 
     // Initialize luma CBF
@@ -1008,10 +1035,20 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
         memset(&ctx->avm_bob, 0, sizeof(ctx->avm_bob));
         memset(&ctx->avm_txb_ctx, 0, sizeof(ctx->avm_txb_ctx));
         if (is_inter) {
-            av2_encode_sb(ctx, pcs->ppcs->av2_cm, x, mbmi->sb_type[xd->tree_type == CHROMA_PART], OUTPUT_ENABLED, 0, 3);
+            av2_encode_sb(ctx,
+                          pcs->ppcs->av2_cm,
+                          x,
+                          mbmi->sb_type[xd->tree_type == CHROMA_PART],
+                          OUTPUT_ENABLED,
+                          0,
+                          ctx->mds_do_chroma ? MAX_MB_PLANE : 1);
         } else {
             av2_encode_intra_planes(pcs, ctx, cand_bf, input_pic, loc);
         }
+
+        // Encoding overwrites xd->plane[0].dst with the reconstruction, so the cached luma prediction is no longer valid.
+        // Mark it as invalid so the next av2_full_loop_core() call restores it from cand_bf->pred.
+        cand_bf->valid_luma_pred = 0;
 
         copy_xd_recon_to_cand_buffer(xd, ctx, cand_bf);
 
@@ -1056,7 +1093,7 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
                                                              cand_bf->pred->y_stride,
                                                              y_w,
                                                              y_h);
-            if (ctx->has_uv && blk_width_uv) {
+            if (ctx->mds_do_chroma && ctx->has_uv && blk_width_uv) {
                 const uint32_t uv_w = MIN((uint32_t)blk_width_uv,
                                           (pcs->ppcs->aligned_width >> 1) - (ctx->round_origin_x >> 1));
                 const uint32_t uv_h = MIN((uint32_t)blk_height_uv,
@@ -1098,7 +1135,7 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
                                                                            cand_bf->recon->y_stride,
                                                                            y_w,
                                                                            y_h);
-            if (ctx->has_uv && blk_width_uv) {
+            if (ctx->mds_do_chroma && ctx->has_uv && blk_width_uv) {
                 const uint32_t uv_w = MIN((uint32_t)blk_width_uv,
                                           (pcs->ppcs->aligned_width >> 1) - (ctx->round_origin_x >> 1));
                 const uint32_t uv_h = MIN((uint32_t)blk_height_uv,
@@ -1146,12 +1183,17 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
                 cand_bf->quant_dc.y[txb_itr] = (int8_t)svt_av2_compute_cul_level(
                     so_y->scan, (const int32_t*)x_fb->plane[0].qcoeff + BLOCK_OFFSET(block), &eob_y);
             }
-            uint16_t eob_u         = x_fb->plane[1].eobs[0];
-            uint16_t eob_v         = x_fb->plane[2].eobs[0];
-            cand_bf->quant_dc.u[0] = (int8_t)svt_av2_compute_cul_level(
-                so_uv->scan, (const int32_t*)x_fb->plane[1].qcoeff, &eob_u);
-            cand_bf->quant_dc.v[0] = (int8_t)svt_av2_compute_cul_level(
-                so_uv->scan, (const int32_t*)x_fb->plane[2].qcoeff, &eob_v);
+            uint16_t eob_u = x_fb->plane[1].eobs[0];
+            uint16_t eob_v = x_fb->plane[2].eobs[0];
+            if (ctx->mds_do_chroma) {
+                cand_bf->quant_dc.u[0] = (int8_t)svt_av2_compute_cul_level(
+                    so_uv->scan, (const int32_t*)x_fb->plane[1].qcoeff, &eob_u);
+                cand_bf->quant_dc.v[0] = (int8_t)svt_av2_compute_cul_level(
+                    so_uv->scan, (const int32_t*)x_fb->plane[2].qcoeff, &eob_v);
+            } else {
+                cand_bf->quant_dc.u[0] = 0;
+                cand_bf->quant_dc.v[0] = 0;
+            }
         }
 
         assert(IMPLIES(!cand_bf->block_has_coeff, pred_sse == cand_bf->full_dist));

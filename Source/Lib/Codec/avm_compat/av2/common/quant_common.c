@@ -23,7 +23,7 @@
 // Determine whether to run tcq or regular quant in a block. md_ctx may be NULL
 // (e.g. at bitstream-write time) to skip the MD-level enable check.
 bool tcq_enable(const struct ModeDecisionContext* md_ctx, int enable_tcq, int lossless, int plane, TX_CLASS tx_class) {
-    int dq_en = (!lossless && enable_tcq != 0 && (md_ctx == NULL || md_ctx->tcq_ctrls.enabled));
+    int dq_en = (!lossless && enable_tcq != 0 && (md_ctx == NULL || md_ctx->mds_do_tcq));
     dq_en &= plane == 0;
     dq_en &= tx_class == TX_CLASS_2D;
     return dq_en;
