@@ -94,7 +94,7 @@ void svt_aom_gm_pre_processor(PictureParentControlSet* pcs, PictureParentControl
     //fill gm controls to be used locally for the preprocessor gm pass.
     //final gm controls will be set later for the final gm detection pass.
     pcs->gm_ctrls.enabled                 = 1;
-    pcs->gm_ctrls.identity_exit           = 1;
+    pcs->gm_ctrls.max_ref_frames          = 2; // not used in this path
     pcs->gm_ctrls.search_start_model      = ROTZOOM;
     pcs->gm_ctrls.search_end_model        = ROTZOOM;
     pcs->gm_ctrls.bypass_based_on_me      = 1;
@@ -173,7 +173,7 @@ void svt_aom_gm_pre_processor(PictureParentControlSet* pcs, PictureParentControl
             pcs->av2_cm->features.fr_mv_precision,
             0); // ref_idx is used for generating correspondences when correspondence_method is MV-based. That is incompatable with pp, so just send 0; it won't be used
 
-        if (wm_tmp.wmtype != IDENTITY) {
+        if (wm_tmp.wmtype > TRANSLATION) {
             pcs->gm_pp_detected = true;
             break;
         }
@@ -187,7 +187,7 @@ void svt_aom_global_motion_estimation(PictureParentControlSet* pcs, PictureBuffe
     PictureBufferDesc* sixteenth_picture_ptr = pa_reference_object->sixteenth_downsampled_picture_ptr;
     WarpedMotionParams gm_params[INTER_REFS_PER_FRAME];
     // Initilize wmtype to be IDENTITY for all references frames
-    for (int ref = 0; ref < pcs->av2_cm->ref_frames_info.num_total_refs; ++ref) {
+    for (int ref = 0; ref < pcs->av2_cm->ref_frames_info.num_total_refs; ref++) {
         gm_params[ref].wmtype = IDENTITY;
     }
     // Derive total_me_sad
@@ -197,22 +197,15 @@ void svt_aom_global_motion_estimation(PictureParentControlSet* pcs, PictureBuffe
         total_me_sad += pcs->rc_me_distortion[b64_index];
         total_gm_sbs += pcs->rc_me_allow_gm[b64_index];
     }
-    uint32_t average_me_sad = total_me_sad / (input_pic->width * input_pic->height);
-    // Derive global_motion_estimation level
+    const uint32_t average_me_sad = total_me_sad / (input_pic->width * input_pic->height);
 
-    uint8_t global_motion_estimation_level;
-    // 0: skip GMV params derivation
-    // 1: use up to 1 ref per list @ the GMV params derivation
-    // 2: use up to 2 ref per list @ the GMV params derivation
-    // 3: all refs @ the GMV params derivation
-    if (average_me_sad < (GMV_ME_SAD_TH_0)) {
-        global_motion_estimation_level = 0;
-    } else if (average_me_sad < (GMV_ME_SAD_TH_1)) {
-        global_motion_estimation_level = 1;
-    } else if (average_me_sad < (GMV_ME_SAD_TH_2)) {
-        global_motion_estimation_level = 2;
-    } else {
-        global_motion_estimation_level = 3;
+    if (pcs->gm_ctrls.bypass_based_on_me) {
+        if (average_me_sad < (GMV_ME_SAD_TH_0)) {
+            return;
+        }
+        if ((total_gm_sbs < (uint32_t)(pcs->b64_total_count >> 1))) {
+            return;
+        }
     }
 
     if (pcs->gm_ctrls.downsample_level == GM_ADAPT_0) {
@@ -223,30 +216,13 @@ void svt_aom_global_motion_estimation(PictureParentControlSet* pcs, PictureBuffe
         pcs->gm_downsample_level = pcs->gm_ctrls.downsample_level;
     }
 
-    if (pcs->gm_ctrls.bypass_based_on_me) {
-        if ((total_gm_sbs < (uint32_t)(pcs->b64_total_count >> 1))) {
-            global_motion_estimation_level = 0;
-        }
-    }
-
-    // Exit GM early based on above speed features
-    if (!global_motion_estimation_level) {
-        return;
-    }
-
-    PictureBufferDesc* input_detection;
-    if (pcs->gm_downsample_level == GM_DOWN16) {
-        input_detection = sixteenth_picture_ptr;
-    } else if (pcs->gm_downsample_level == GM_DOWN) {
-        input_detection = quarter_picture_ptr;
-    } else {
-        input_detection = input_pic;
-    }
-
     int frm_corners[2 * MAX_CORNERS];
     int num_frm_corners = 0;
     // If generating the correspondences from corners, search for the current frame's corners outside the loop over all ref pics
     if (pcs->gm_ctrls.correspondence_method == CORNERS) {
+        PictureBufferDesc* input_detection = pcs->gm_downsample_level == GM_DOWN16 ? sixteenth_picture_ptr
+            : pcs->gm_downsample_level == GM_DOWN                                  ? quarter_picture_ptr
+                                                                                   : input_pic;
         num_frm_corners = svt_av2_fast_corner_detect(input_detection->y_buffer,
                                                      input_detection->width,
                                                      input_detection->height,
@@ -255,23 +231,8 @@ void svt_aom_global_motion_estimation(PictureParentControlSet* pcs, PictureBuffe
                                                      MAX_CORNERS);
     }
 
-    int max_ref_to_search = pcs->av2_cm->ref_frames_info.num_total_refs;
-    if (global_motion_estimation_level == 1) {
-        max_ref_to_search = MIN(max_ref_to_search, 2);
-    } else if (global_motion_estimation_level == 2) {
-        max_ref_to_search = MIN(max_ref_to_search, 4);
-    }
+    const int max_ref_to_search = MIN(pcs->av2_cm->ref_frames_info.num_total_refs, pcs->gm_ctrls.max_ref_frames);
     for (int ref = 0; ref < max_ref_to_search; ref++) {
-        if (ref > 1 && pcs->gm_ctrls.identity_exit) {
-            if (gm_params[0].wmtype == IDENTITY && gm_params[1].wmtype == IDENTITY) {
-                break;
-            }
-        }
-
-        if (pcs->temporal_layer_index > 0 && pcs->gm_ctrls.best_ref_only && ref > 1) {
-            break;
-        }
-
         PaReferenceObject* ref_object = (PaReferenceObject*)pcs->ref_pa_pic_ptr_array[ref]->object_ptr;
 
         uint8_t            detect_refine_scale_factor;
@@ -281,6 +242,7 @@ void svt_aom_global_motion_estimation(PictureParentControlSet* pcs, PictureBuffe
         PictureBufferDesc* quarter_ref_pic_ptr   = ref_object->quarter_downsampled_picture_ptr;
         PictureBufferDesc* sixteenth_ref_pic_ptr = ref_object->sixteenth_downsampled_picture_ptr;
 
+        PictureBufferDesc* input_detection;
         PictureBufferDesc* input_refinement;
 
         if (pcs->gm_downsample_level == GM_DOWN16) {
@@ -323,10 +285,9 @@ void svt_aom_global_motion_estimation(PictureParentControlSet* pcs, PictureBuffe
                               &gm_params[ref],
                               pcs->av2_cm->features.fr_mv_precision,
                               ref);
-    }
 
-    for (int ref = 0; ref < pcs->av2_cm->ref_frames_info.num_total_refs; ref++) {
-        if (gm_params[ref].wmtype == IDENTITY) {
+        // Only ROTZOOM and AFFINE are valid for GM
+        if (gm_params[ref].wmtype <= TRANSLATION) {
             continue;
         }
         WarpedMotionParams model = gm_params[ref];
@@ -412,7 +373,7 @@ static void compute_global_motion(PictureParentControlSet* pcs, int* frm_corners
         SVT_MALLOC_ARRAY_NO_CHECK(params_by_motion[m].inliers, 2 * size_correspondence);
     }
 
-    assert(pcs->gm_ctrls.search_start_model > IDENTITY);
+    assert(pcs->gm_ctrls.search_start_model > TRANSLATION); // TRANSLATION GM not allowed for AV2
     assert(pcs->gm_ctrls.search_end_model <= AFFINE);
     assert(pcs->gm_ctrls.search_start_model <= pcs->gm_ctrls.search_end_model);
     for (TransformationType model = pcs->gm_ctrls.search_start_model; model <= pcs->gm_ctrls.search_end_model;
@@ -428,7 +389,11 @@ static void compute_global_motion(PictureParentControlSet* pcs, int* frm_corners
                 continue;
             }
             WarpedMotionParams tmp_wm_params;
-            svt_av2_convert_model_to_params(params_by_motion[i].params, &tmp_wm_params);
+            memcpy(tmp_wm_params.wmmat, params_by_motion[i].params, MAX_PARAMDIM * sizeof(*tmp_wm_params.wmmat));
+            tmp_wm_params.wmtype  = get_wmtype(&tmp_wm_params);
+            tmp_wm_params.invalid = 0;
+            av2_get_shear_params(&tmp_wm_params, NULL /*scale_factors*/);
+
             if (tmp_wm_params.wmtype <= TRANSLATION) {
                 continue;
             }
@@ -469,21 +434,19 @@ static void compute_global_motion(PictureParentControlSet* pcs, int* frm_corners
             }
         }
 
-        if (!svt_get_shear_params(&global_motion) || global_motion.wmtype != model) {
-            global_motion = default_warp_params;
-        }
-
-        if (global_motion.wmtype <= TRANSLATION) {
-            continue;
-        }
-
         // If the best error advantage found doesn't meet the threshold for
-        // this motion type, revert to IDENTITY.
-        if (!svt_av2_is_enough_erroradvantage((double)best_warp_error / ref_sad_error,
+        // this motion type, revert to IDENTITY. Revert to identity if the found
+        // model is not the one being searched, or if the model is <= TRANSLATION
+        // which are not allowed for AV2 GM.
+        if (global_motion.wmtype <= TRANSLATION || global_motion.wmtype != model ||
+            !svt_av2_is_enough_erroradvantage((double)best_warp_error / ref_sad_error,
                                               svt_aom_gm_get_params_cost(&global_motion, ref_params, precision),
                                               GM_ERRORADV_TR_0)) {
             global_motion = default_warp_params;
+            continue;
         }
+
+        // If found a valid model, no need to search other models
         if (global_motion.wmtype > TRANSLATION) {
             break;
         }

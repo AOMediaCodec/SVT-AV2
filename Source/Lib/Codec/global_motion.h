@@ -36,12 +36,10 @@ enum {
 } UENUM1BYTE(GM_ERRORADV_TYPE);
 
 typedef struct {
-    double params[MAX_PARAMDIM];
+    int32_t params[MAX_PARAMDIM];
     int*   inliers;
     int    num_inliers;
 } MotionModel;
-
-void svt_av2_convert_model_to_params(const double* params, WarpedMotionParams* model);
 
 int svt_av2_is_enough_erroradvantage(double best_erroradvantage, int params_cost, int erroradv_type);
 

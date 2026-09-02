@@ -34,39 +34,6 @@ int svt_av2_is_enough_erroradvantage(double best_erroradvantage, int params_cost
         best_erroradvantage * params_cost < erroradv_prod_tr[erroradv_type];
 }
 
-static void convert_to_params(const double* params, int32_t* model) {
-    int i;
-    model[0] = (int32_t)floor(params[0] * (1 << GM_TRANS_PREC_BITS) + 0.5);
-    model[1] = (int32_t)floor(params[1] * (1 << GM_TRANS_PREC_BITS) + 0.5);
-    model[0] = (int32_t)clamp(model[0], GM_TRANS_MIN, GM_TRANS_MAX) * GM_TRANS_DECODE_FACTOR;
-    model[1] = (int32_t)clamp(model[1], GM_TRANS_MIN, GM_TRANS_MAX) * GM_TRANS_DECODE_FACTOR;
-
-    for (i = 2; i < 6; ++i) {
-        const int diag_value = ((i == 2 || i == 5) ? (1 << GM_ALPHA_PREC_BITS) : 0);
-        model[i]             = (int32_t)floor(params[i] * (1 << GM_ALPHA_PREC_BITS) + 0.5);
-        model[i]             = (int32_t)clamp(model[i] - diag_value, GM_ALPHA_MIN, GM_ALPHA_MAX);
-        model[i]             = (model[i] + diag_value) * GM_ALPHA_DECODE_FACTOR;
-    }
-}
-
-static INLINE TransformationType SV1_get_wmtype(const WarpedMotionParams* gm) {
-    if (gm->wmmat[5] == (1 << WARPEDMODEL_PREC_BITS) && !gm->wmmat[4] && gm->wmmat[2] == (1 << WARPEDMODEL_PREC_BITS) &&
-        !gm->wmmat[3]) {
-        return ((!gm->wmmat[1] && !gm->wmmat[0]) ? IDENTITY : TRANSLATION);
-    }
-    if (gm->wmmat[2] == gm->wmmat[5] && gm->wmmat[3] == -gm->wmmat[4]) {
-        return ROTZOOM;
-    } else {
-        return AFFINE;
-    }
-}
-
-void svt_av2_convert_model_to_params(const double* params, WarpedMotionParams* model) {
-    convert_to_params(params, model->wmmat);
-    model->wmtype  = SV1_get_wmtype(model);
-    model->invalid = 0;
-}
-
 // Adds some offset to a global motion parameter and handles
 // all of the necessary precision shifts, clamping, and
 // zero-centering.
@@ -131,6 +98,7 @@ int64_t svt_av2_refine_integerized_param(GmControls* gm_ctrls, WarpedMotionParam
     int32_t          best_param;
 
     force_wmtype(wm, wmtype);
+    wm->wmtype = get_wmtype(wm);
     best_error = svt_av2_warp_error(wm,
                                     ref,
                                     r_width,
@@ -160,6 +128,7 @@ int64_t svt_av2_refine_integerized_param(GmControls* gm_ctrls, WarpedMotionParam
             best_param = curr_param;
             // look to the left
             *param     = add_param_offset(p, curr_param, -step);
+            force_wmtype(wm, wmtype);
             step_error = svt_av2_warp_error(wm,
                                             ref,
                                             r_width,
@@ -182,6 +151,7 @@ int64_t svt_av2_refine_integerized_param(GmControls* gm_ctrls, WarpedMotionParam
 
             // look to the right
             *param     = add_param_offset(p, curr_param, step);
+            force_wmtype(wm, wmtype);
             step_error = svt_av2_warp_error(wm,
                                             ref,
                                             r_width,
@@ -202,10 +172,12 @@ int64_t svt_av2_refine_integerized_param(GmControls* gm_ctrls, WarpedMotionParam
                 best_param = *param;
             }
             *param = best_param;
+            force_wmtype(wm, wmtype);
         }
     }
-    force_wmtype(wm, wmtype);
-    wm->wmtype = SV1_get_wmtype(wm);
+    wm->wmtype = get_wmtype(wm);
+    // Recompute shear params for the refined model
+    av2_get_shear_params(wm, NULL);
     return best_error;
 }
 

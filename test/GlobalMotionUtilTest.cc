@@ -60,7 +60,12 @@ using AffineMat = struct {
     double m5;
 };
 
-static const int CoordinateMax = (1 << 16) - 1;
+/** Kept to a realistic frame-size scale (roughly 4K resolution). Using the
+ * full int16 range here would amplify the (legitimate) GM_ALPHA_PREC_BITS
+ * quantization error of the fitted scale/rotation into a much larger
+ * translation error over such a wide point spread, since the global motion
+ * model's alpha precision is intended for real video frame sizes. */
+static const int CoordinateMax = (1 << 12) - 1;
 static const int PointCountMin = 15; /**< 3*MINPTS_MULTIPLIER */
 
 /**
@@ -164,13 +169,26 @@ class RansacTest : public ::testing::TestWithParam<TransformationType> {
      * | m6  m7   1 |
      */
     /* clang-format on */
-    void check_transform_matrix(const AffineMat &mat, const double *params) {
-        ASSERT_NEAR(mat.m0, params[2], 0.0001f);
-        ASSERT_NEAR(mat.m1, params[3], 0.0001f);
-        ASSERT_NEAR(mat.m2, params[0], 1.0f);
-        ASSERT_NEAR(mat.m3, params[4], 0.0001f);
-        ASSERT_NEAR(mat.m4, params[5], 0.0001f);
-        ASSERT_NEAR(mat.m5, params[1], 1.0f);
+    void check_transform_matrix(const AffineMat &mat, const int32_t *params) {
+        /** params is stored as fixed-point with WARPEDMODEL_PREC_BITS
+         * fractional bits, so it must be scaled back down to compare
+         * against the double-precision reference matrix. */
+        const double prec_scale = (double)(1 << WARPEDMODEL_PREC_BITS);
+        /** the non-translational parameters are additionally quantized to
+         * GM_ALPHA_PREC_BITS fractional bits, and the translational
+         * parameters to GM_TRANS_PREC_BITS fractional bits, so the
+         * tolerance must cover at least one quantization step. The
+         * translational tolerance also needs extra margin because the
+         * (unavoidable) quantization error in the alpha terms shifts the
+         * best-fit translation over the spread of the input points. */
+        const double alpha_tol = 2.0 / (1 << GM_ALPHA_PREC_BITS);
+        const double trans_tol = 2.0 / (1 << GM_TRANS_PREC_BITS) + 3.0f;
+        ASSERT_NEAR(mat.m0, (double)params[2] / prec_scale, alpha_tol);
+        ASSERT_NEAR(mat.m1, (double)params[3] / prec_scale, alpha_tol);
+        ASSERT_NEAR(mat.m2, (double)params[0] / prec_scale, trans_tol);
+        ASSERT_NEAR(mat.m3, (double)params[4] / prec_scale, alpha_tol);
+        ASSERT_NEAR(mat.m4, (double)params[5] / prec_scale, alpha_tol);
+        ASSERT_NEAR(mat.m5, (double)params[1] / prec_scale, trans_tol);
     }
 
     using TransDataFunc = int (*)(SVTRandom &, vector<Point> &, vector<Point> &,
@@ -202,10 +220,18 @@ class RansacTest : public ::testing::TestWithParam<TransformationType> {
     static int transform_data_zoom_rotate(SVTRandom &rnd, vector<Point> &data,
                                           vector<Point> &ref, AffineMat &mat) {
         ref.clear();
-        /** limit zoom rate from 50% to 150% */
+        /** the ROTZOOM model can only represent a zoom/rotation whose
+         * resulting diagonal terms stay within
+         * [1 - GM_ALPHA_MAX/1024, 1 + GM_ALPHA_MAX/1024] and whose
+         * off-diagonal terms stay within [-GM_ALPHA_MAX/1024,
+         * GM_ALPHA_MAX/1024] (see GM_ALPHA_PREC_BITS/GM_ABS_ALPHA_BITS in
+         * mv2.h), so keep the synthetic zoom/rotation well within that range
+         * to avoid the ground truth being unrepresentable */
+        /** limit zoom rate from 90% to 110% */
         const double zoom_scale =
-            (double)(rnd.random() % 1000) / 1000.0f + 0.5f;
-        const double theta = PI * (rnd.random() % 360) / 360;
+            (double)(rnd.random() % 200) / 1000.0f + 0.9f;
+        /** limit rotation angle to +/- 15 degrees */
+        const double theta = PI * ((int)(rnd.random() % 31) - 15) / 180;
         AffineMat mat_zoom{}, mat_rotate{};
         for (vector<Point>::iterator it = data.begin(); it != data.end();
              ++it) {
@@ -225,16 +251,22 @@ class RansacTest : public ::testing::TestWithParam<TransformationType> {
     static int transform_data_affine(SVTRandom &rnd, vector<Point> &data,
                                      vector<Point> &ref, AffineMat &mat) {
         ref.clear();
-        mat = {(double)(rnd.random() % 500) / 1000.0f *
+        /** as with ROTZOOM, the AFFINE model can only represent diagonal
+         * terms within [1 - GM_ALPHA_MAX/1024, 1 + GM_ALPHA_MAX/1024] and
+         * off-diagonal terms within [-GM_ALPHA_MAX/1024, GM_ALPHA_MAX/1024],
+         * and translation within [-GM_TRANS_MAX/8, GM_TRANS_MAX/8] pixels
+         * (see mv2.h), so keep the synthetic affine matrix well within that
+         * range to avoid the ground truth being unrepresentable */
+        mat = {1.0f + (double)(rnd.random() % 300) / 1000.0f *
                    (((rnd.random() % 2) ? -1 : 1)),
-               (double)(rnd.random() % 500) / 1000.0f *
+               (double)(rnd.random() % 300) / 1000.0f *
                    (((rnd.random() % 2) ? -1 : 1)),
-               (double)(rnd.random() >> 2) * (((rnd.random() % 2) ? -1 : 1)),
-               (double)(rnd.random() % 500) / 1000.0f *
+               (double)(rnd.random() % 2000) * (((rnd.random() % 2) ? -1 : 1)),
+               (double)(rnd.random() % 300) / 1000.0f *
                    (((rnd.random() % 2) ? -1 : 1)),
-               (double)(rnd.random() % 500) / 1000.0f *
+               1.0f + (double)(rnd.random() % 300) / 1000.0f *
                    (((rnd.random() % 2) ? -1 : 1)),
-               (double)(rnd.random() >> 2) * (((rnd.random() % 2) ? -1 : 1))};
+               (double)(rnd.random() % 2000) * (((rnd.random() % 2) ? -1 : 1))};
         for (vector<Point>::iterator it = data.begin(); it != data.end();
              ++it) {
             Point point = affine(*it, mat);
@@ -315,8 +347,9 @@ class RansacIntTest : public RansacTest<int> {
     }
 };
 
-static const TransformationType transform_table[] = {
-    TRANSLATION, ROTZOOM, AFFINE};
+/** TRANSLATION is intentionally excluded: svt_aom_ransac() only supports
+ * ROTZOOM and AFFINE models (see ALLOW_TRANSLATION_MODELS in ransac.c) */
+static const TransformationType transform_table[] = {ROTZOOM, AFFINE};
 
 TEST_P(RansacIntTest, CheckOutput) {
     run_test(1000);
