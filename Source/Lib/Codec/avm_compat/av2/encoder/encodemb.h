@@ -21,7 +21,7 @@
 #include "av2/encoder/block.h"
 // #include "av2/encoder/tokenize.h"
 
-typedef struct ModeDecisionContext ModeDecisionContext;
+struct ModeDecisionContext;
 
 #include "avm_dsp/txfm_common.h" //CHKN TEMP
 
@@ -81,10 +81,10 @@ struct encode_b_args {
 // Carries md_ctx alongside encode_b_args for the intra path's visitor callback.
 struct encode_intra_b_args {
     struct encode_b_args args;
-    ModeDecisionContext* md_ctx;
+    struct ModeDecisionContext* md_ctx;
 };
 
-void av2_encode_sb(ModeDecisionContext* md_ctx, AV2_COMMON *cm, MACROBLOCK *x, BLOCK_SIZE bsize,
+void av2_encode_sb(struct ModeDecisionContext* md_ctx, AV2_COMMON *cm, MACROBLOCK *x, BLOCK_SIZE bsize,
                    RUN_TYPE dry_run, int plane_start, int plane_end);
 
 void av2_foreach_transformed_block_in_plane(const MACROBLOCKD* const xd, BLOCK_SIZE plane_bsize, int plane,
@@ -132,7 +132,7 @@ void av2_quant(const int use_tcq_deadzone_boost, MACROBLOCK* x, int plane, int b
 //                    CctxType cctx_type, const TXB_CTX *const txb_ctx,
 //                    int *rate_cost);
 // changed signature: dropped `const struct AV2_COMP *cpi`, added `const AV2_COMMON *cm` and `md_ctx`.
-int av2_optimize_b(const ModeDecisionContext* md_ctx, const AV2_COMMON* cm, MACROBLOCK* mb, int plane, int block,
+int av2_optimize_b(const struct ModeDecisionContext* md_ctx, const AV2_COMMON* cm, MACROBLOCK* mb, int plane, int block,
                    TX_SIZE tx_size, TX_TYPE tx_type, CctxType cctx_type, const TXB_CTX* const txb_ctx,
                    int* rate_cost);
 // This function tunes the coefficients when trellis quantization is off.
@@ -206,7 +206,7 @@ static INLINE void av2_set_txb_context(MACROBLOCK* x, int plane, int block, TX_S
 void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOCK_SIZE plane_bsize, TX_SIZE tx_size,
                             void* arg);
 
-void av2_encode_intra_block_plane(ModeDecisionContext* md_ctx, const AV2_COMMON* cm, MACROBLOCK* x, BLOCK_SIZE bsize,
+void av2_encode_intra_block_plane(struct ModeDecisionContext* md_ctx, const AV2_COMMON* cm, MACROBLOCK* x, BLOCK_SIZE bsize,
                                   int plane, RUN_TYPE dry_run, TRELLIS_OPT_TYPE enable_optimize_b);
 
 // void av2_encode_intra_block_joint_uv(const struct AV2_COMP *cpi, MACROBLOCK *x,

@@ -172,8 +172,12 @@ uint8_t svt_aom_get_enable_me_16x16(EncMode enc_mode) {
 }
 
 uint8_t svt_aom_get_gm_core_level(EncMode enc_mode) {
-    UNUSED(enc_mode);
-    uint8_t gm_level = 3;
+    uint8_t gm_level = 0;
+    if (enc_mode <= ENC_M2) {
+        gm_level = 3;
+    } else {
+        gm_level = 0;
+    }
     return gm_level;
 }
 
@@ -5660,14 +5664,12 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
 
     // Set the level for the txt search
     pcs->txt_level = 0;
-    if (enc_mode <= ENC_M0) {
+    if (enc_mode <= ENC_M1) {
         pcs->txt_level = 1;
     } else {
         pcs->txt_level = 2;
     }
-#if SHUT_TXT_TXS // txt default
-    pcs->txt_level = 0;
-#endif
+
     // Set the level for the txt shortcut feature
     // Any tx_shortcut_level having the chroma detector off in REF frames should be reserved for M13+
     pcs->tx_shortcut_level = 0;
@@ -5690,7 +5692,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     }
 
     // Set TCQ level
-    if (enc_mode <= ENC_M0) {
+    if (enc_mode <= ENC_M1) {
         pcs->tcq_level = 1;
     } else {
         pcs->tcq_level = 2;
@@ -5783,7 +5785,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
         pcs->txs_level = 0;
     }
 
-#if SHUT_TXT_TXS // txs default
+#if SHUT_TXS // txs default
     pcs->txs_level = 0;
 #endif
     // Set tx_mode for the frame header
@@ -6017,9 +6019,7 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
     } else {
         pcs->txt_level = 2;
     }
-#if SHUT_TXT_TXS // txt rtc
-    pcs->txt_level = 0;
-#endif
+
     // Set the level for the txt shortcut feature
     // Any tx_shortcut_level having the chroma detector off in REF frames should be reserved for M13+
     pcs->tx_shortcut_level = 0;
@@ -6147,7 +6147,7 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
         pcs->txs_level = is_islice ? 4 : 0;
     }
 
-#if SHUT_TXT_TXS // txs rtc
+#if SHUT_TXS // txs rtc
     pcs->txs_level = 0;
 #endif
     // Set tx_mode for the frame header
@@ -6262,9 +6262,6 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
     } else {
         pcs->txt_level = 2;
     }
-#if SHUT_TXT_TXS // txt allintra
-    pcs->txt_level = 0;
-#endif
 
     // Set the level for the txt shortcut feature
     pcs->tx_shortcut_level = 0;
@@ -6336,7 +6333,7 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
         pcs->txs_level = 5;
     }
 
-#if SHUT_TXT_TXS // txs allintra
+#if SHUT_TXS // txs allintra
     pcs->txs_level = 0;
 #endif
     // Set tx_mode for the frame header
