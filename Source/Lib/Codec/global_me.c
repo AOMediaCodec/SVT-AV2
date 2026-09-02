@@ -94,7 +94,7 @@ void svt_aom_gm_pre_processor(PictureParentControlSet* pcs, PictureParentControl
     //fill gm controls to be used locally for the preprocessor gm pass.
     //final gm controls will be set later for the final gm detection pass.
     pcs->gm_ctrls.enabled                 = 1;
-    pcs->gm_ctrls.max_ref_frames          = 2; // not used in this path
+    pcs->gm_ctrls.max_ref_frames          = NOT_USED_VALUE;
     pcs->gm_ctrls.search_start_model      = ROTZOOM;
     pcs->gm_ctrls.search_end_model        = ROTZOOM;
     pcs->gm_ctrls.bypass_based_on_me      = 1;

@@ -228,8 +228,7 @@ class RansacTest : public ::testing::TestWithParam<TransformationType> {
          * mv2.h), so keep the synthetic zoom/rotation well within that range
          * to avoid the ground truth being unrepresentable */
         /** limit zoom rate from 90% to 110% */
-        const double zoom_scale =
-            (double)(rnd.random() % 200) / 1000.0f + 0.9f;
+        const double zoom_scale = (double)(rnd.random() % 200) / 1000.0f + 0.9f;
         /** limit rotation angle to +/- 15 degrees */
         const double theta = PI * ((int)(rnd.random() % 31) - 15) / 180;
         AffineMat mat_zoom{}, mat_rotate{};
@@ -258,14 +257,14 @@ class RansacTest : public ::testing::TestWithParam<TransformationType> {
          * (see mv2.h), so keep the synthetic affine matrix well within that
          * range to avoid the ground truth being unrepresentable */
         mat = {1.0f + (double)(rnd.random() % 300) / 1000.0f *
-                   (((rnd.random() % 2) ? -1 : 1)),
+                          (((rnd.random() % 2) ? -1 : 1)),
                (double)(rnd.random() % 300) / 1000.0f *
                    (((rnd.random() % 2) ? -1 : 1)),
                (double)(rnd.random() % 2000) * (((rnd.random() % 2) ? -1 : 1)),
                (double)(rnd.random() % 300) / 1000.0f *
                    (((rnd.random() % 2) ? -1 : 1)),
                1.0f + (double)(rnd.random() % 300) / 1000.0f *
-                   (((rnd.random() % 2) ? -1 : 1)),
+                          (((rnd.random() % 2) ? -1 : 1)),
                (double)(rnd.random() % 2000) * (((rnd.random() % 2) ? -1 : 1))};
         for (vector<Point>::iterator it = data.begin(); it != data.end();
              ++it) {

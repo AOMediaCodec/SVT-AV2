@@ -43,7 +43,7 @@ extern "C" {
 #define ALWAYS_USE_INTRA    1 // Stop intra from being skipped for non-ref pics (will break candidate injection, which relies on DC)
 #define MDS0_3_ONLY         1
 #define IND_UV_OFF          1 // Disable independent chroma search
-#define SHUT_TXT_TXS        1
+#define SHUT_TXS            1
 #define SHUT_DLF            0 // Shut DLF
 #define SHUT_CDEF           0 // Shut CDEF
 #define SHUT_RESTORATION    0 // Shut Restoration
