@@ -318,6 +318,8 @@ set(avm_compat_files
         avm_compat/av2/common/scale.c
         avm_compat/av2/common/mvref_common.c
         avm_compat/av2/common/mvref_common.h
+        avm_compat/av2/common/tip.c
+        avm_compat/av2/common/tip.h
         avm_compat/av2/common/common.h
         avm_compat/av2/common/common_data.h
         avm_compat/av2/common/level.h
@@ -356,6 +358,7 @@ set(avm_compat_files
         avm_compat/avm/avm_integer.h
         avm_compat/avm/avm_integer.c
         avm_compat/avm_dsp/avm_dsp_common.h
+         avm_compat/avm_dsp/sad.c
         avm_compat/avm_dsp/blend.h
         avm_compat/avm_dsp/blend_a64_mask.c
         avm_compat/avm_dsp/subtract.c

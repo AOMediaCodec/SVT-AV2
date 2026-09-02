@@ -3725,159 +3725,159 @@ void determine_tmvp_sample_step(AV2_COMMON *cm,
 }
 
 // Interpolate the sampled tpl_mvs.
-// void av2_fill_tpl_mvs_sample_gap(AV2_COMMON *cm) {
-//   assert(cm->tmvp_sample_step > 0);
-//   if (cm->tmvp_sample_step != 2) {
-//     return;
-//   }
-//   const int mvs_rows =
-//       ROUND_POWER_OF_TWO(cm->mi_params.mi_rows, TMVP_SHIFT_BITS);
-//   const int mvs_cols =
-//       ROUND_POWER_OF_TWO(cm->mi_params.mi_cols, TMVP_SHIFT_BITS);
-//
-//   const SequenceHeader *const seq_params = &cm->seq_params;
-//   const int sb_size = block_size_high[seq_params->sb_size];
-//   const int mf_sb_size_log2 =
-//       get_mf_sb_size_log2(sb_size, cm->mib_size_log2, cm->tmvp_sample_step);
-//   const int mf_sb_size = (1 << mf_sb_size_log2);
-//   const int sb_tmvp_size = (mf_sb_size >> TMVP_MI_SZ_LOG2);
-//   const int sb_tmvp_size_log2 = mf_sb_size_log2 - TMVP_MI_SZ_LOG2;
-//
-//   for (int r = 0; r < mvs_rows; r += cm->tmvp_sample_step) {
-//     for (int c = 0; c < mvs_cols; c += cm->tmvp_sample_step) {
-//       if (cm->tpl_mvs_rows[r][c].mfmv0.as_int == INVALID_MV) continue;
-//
-//       int count[3] = { 0 };   // [hor, ver, diag]
-//       int avg[3][2] = { 0 };  // [hor, ver, diag][row, col]
-//       int norm_ref_offset = -1;
-//
-//       // this
-//       if (cm->tpl_mvs_rows[r][c].mfmv0.as_int != INVALID_MV) {
-//         norm_ref_offset = cm->tpl_mvs_rows[r][c].ref_frame_offset;
-//
-//         count[0]++;
-//         count[1]++;
-//         count[2]++;
-//
-//         avg[0][0] += cm->tpl_mvs_rows[r][c].mfmv0.as_mv.row;
-//         avg[1][0] += cm->tpl_mvs_rows[r][c].mfmv0.as_mv.row;
-//         avg[2][0] += cm->tpl_mvs_rows[r][c].mfmv0.as_mv.row;
-//
-//         avg[0][1] += cm->tpl_mvs_rows[r][c].mfmv0.as_mv.col;
-//         avg[1][1] += cm->tpl_mvs_rows[r][c].mfmv0.as_mv.col;
-//         avg[2][1] += cm->tpl_mvs_rows[r][c].mfmv0.as_mv.col;
-//       }
-//
-//       if (DO_AVG_FILL) {
-//         const int base_blk_row = (r >> sb_tmvp_size_log2) << sb_tmvp_size_log2;
-//         const int base_blk_col = (c >> sb_tmvp_size_log2) << sb_tmvp_size_log2;
-//
-//         int_mv tmp_mv;
-//         // right
-//         const int c_right_step = c + cm->tmvp_sample_step;
-//         if (c_right_step < mvs_cols &&
-//             c_right_step < base_blk_col + sb_tmvp_size &&
-//             cm->tpl_mvs_rows[r][c_right_step].mfmv0.as_int != INVALID_MV) {
-//           if (norm_ref_offset == -1)
-//             norm_ref_offset =
-//                 cm->tpl_mvs_rows[r][c_right_step].ref_frame_offset;
-//
-//           get_mv_projection_clamp(
-//               &tmp_mv.as_mv, cm->tpl_mvs_rows[r][c_right_step].mfmv0.as_mv,
-//               norm_ref_offset,
-//               cm->tpl_mvs_rows[r][c_right_step].ref_frame_offset, -REFMVS_LIMIT,
-//               REFMVS_LIMIT);
-//
-//           count[0]++;
-//           count[2]++;
-//
-//           avg[0][0] += tmp_mv.as_mv.row;
-//           avg[2][0] += tmp_mv.as_mv.row;
-//
-//           avg[0][1] += tmp_mv.as_mv.col;
-//           avg[2][1] += tmp_mv.as_mv.col;
-//         }
-//
-//         // lower
-//         const int r_lower_step = r + cm->tmvp_sample_step;
-//         if (r_lower_step < mvs_rows &&
-//             r_lower_step < base_blk_row + sb_tmvp_size &&
-//             cm->tpl_mvs_rows[r_lower_step][c].mfmv0.as_int != INVALID_MV) {
-//           if (norm_ref_offset == -1)
-//             norm_ref_offset =
-//                 cm->tpl_mvs_rows[r_lower_step][c].ref_frame_offset;
-//
-//           get_mv_projection_clamp(
-//               &tmp_mv.as_mv, cm->tpl_mvs_rows[r_lower_step][c].mfmv0.as_mv,
-//               norm_ref_offset,
-//               cm->tpl_mvs_rows[r_lower_step][c].ref_frame_offset, -REFMVS_LIMIT,
-//               REFMVS_LIMIT);
-//
-//           count[1]++;
-//           count[2]++;
-//
-//           avg[1][0] += tmp_mv.as_mv.row;
-//           avg[2][0] += tmp_mv.as_mv.row;
-//
-//           avg[1][1] += tmp_mv.as_mv.col;
-//           avg[2][1] += tmp_mv.as_mv.col;
-//         }
-//
-//         // lower_right
-//         if (r_lower_step < mvs_rows &&
-//             r_lower_step < base_blk_row + sb_tmvp_size &&
-//             c_right_step < mvs_cols &&
-//             c_right_step < base_blk_col + sb_tmvp_size &&
-//             cm->tpl_mvs_rows[r_lower_step][c_right_step].mfmv0.as_int !=
-//                 INVALID_MV) {
-//           if (norm_ref_offset == -1)
-//             norm_ref_offset =
-//                 cm->tpl_mvs_rows[r_lower_step][c_right_step].ref_frame_offset;
-//
-//           get_mv_projection_clamp(
-//               &tmp_mv.as_mv,
-//               cm->tpl_mvs_rows[r_lower_step][c_right_step].mfmv0.as_mv,
-//               norm_ref_offset,
-//               cm->tpl_mvs_rows[r_lower_step][c_right_step].ref_frame_offset,
-//               -REFMVS_LIMIT, REFMVS_LIMIT);
-//
-//           count[2]++;
-//
-//           avg[2][0] += tmp_mv.as_mv.row;
-//           avg[2][1] += tmp_mv.as_mv.col;
-//         }
-//       }
-//
-//       const int c_right = c + 1;
-//       const int r_lower = r + 1;
-//       if (c_right < mvs_cols && count[0] > 0) {
-//         assert(cm->tpl_mvs_rows[r][c_right].mfmv0.as_int == INVALID_MV);
-//         cm->tpl_mvs_rows[r][c_right].mfmv0.as_mv.row =
-//             calc_avg(avg[0][0], count[0]);
-//         cm->tpl_mvs_rows[r][c_right].mfmv0.as_mv.col =
-//             calc_avg(avg[0][1], count[0]);
-//         cm->tpl_mvs_rows[r][c_right].ref_frame_offset = norm_ref_offset;
-//       }
-//       if (r_lower < mvs_rows && count[1] > 0) {
-//         assert(cm->tpl_mvs_rows[r_lower][c].mfmv0.as_int == INVALID_MV);
-//         cm->tpl_mvs_rows[r_lower][c].mfmv0.as_mv.row =
-//             calc_avg(avg[1][0], count[1]);
-//         cm->tpl_mvs_rows[r_lower][c].mfmv0.as_mv.col =
-//             calc_avg(avg[1][1], count[1]);
-//         cm->tpl_mvs_rows[r_lower][c].ref_frame_offset = norm_ref_offset;
-//       }
-//       if (r_lower < mvs_rows && c_right < mvs_cols && count[2] > 0) {
-//         assert(cm->tpl_mvs_rows[r_lower][c_right].mfmv0.as_int == INVALID_MV);
-//         cm->tpl_mvs_rows[r_lower][c_right].mfmv0.as_mv.row =
-//             calc_avg(avg[2][0], count[2]);
-//         cm->tpl_mvs_rows[r_lower][c_right].mfmv0.as_mv.col =
-//             calc_avg(avg[2][1], count[2]);
-//         cm->tpl_mvs_rows[r_lower][c_right].ref_frame_offset = norm_ref_offset;
-//       }
-//     }
-//   }
-// }
-//
+void av2_fill_tpl_mvs_sample_gap(AV2_COMMON *cm) {
+  assert(cm->tmvp_sample_step > 0);
+  if (cm->tmvp_sample_step != 2) {
+    return;
+  }
+  const int mvs_rows =
+      ROUND_POWER_OF_TWO(cm->mi_params.mi_rows, TMVP_SHIFT_BITS);
+  const int mvs_cols =
+      ROUND_POWER_OF_TWO(cm->mi_params.mi_cols, TMVP_SHIFT_BITS);
+
+  const SequenceHeader *const seq_params = &cm->seq_params;
+  const int sb_size = block_size_high[seq_params->sb_size];
+  const int mf_sb_size_log2 =
+      get_mf_sb_size_log2(sb_size, cm->mib_size_log2, cm->tmvp_sample_step);
+  const int mf_sb_size = (1 << mf_sb_size_log2);
+  const int sb_tmvp_size = (mf_sb_size >> TMVP_MI_SZ_LOG2);
+  const int sb_tmvp_size_log2 = mf_sb_size_log2 - TMVP_MI_SZ_LOG2;
+
+  for (int r = 0; r < mvs_rows; r += cm->tmvp_sample_step) {
+    for (int c = 0; c < mvs_cols; c += cm->tmvp_sample_step) {
+      if (cm->tpl_mvs_rows[r][c].mfmv0.as_int == INVALID_MV) continue;
+
+      int count[3] = { 0 };   // [hor, ver, diag]
+      int avg[3][2] = { 0 };  // [hor, ver, diag][row, col]
+      int norm_ref_offset = -1;
+
+      // this
+      if (cm->tpl_mvs_rows[r][c].mfmv0.as_int != INVALID_MV) {
+        norm_ref_offset = cm->tpl_mvs_rows[r][c].ref_frame_offset;
+
+        count[0]++;
+        count[1]++;
+        count[2]++;
+
+        avg[0][0] += cm->tpl_mvs_rows[r][c].mfmv0.as_mv.row;
+        avg[1][0] += cm->tpl_mvs_rows[r][c].mfmv0.as_mv.row;
+        avg[2][0] += cm->tpl_mvs_rows[r][c].mfmv0.as_mv.row;
+
+        avg[0][1] += cm->tpl_mvs_rows[r][c].mfmv0.as_mv.col;
+        avg[1][1] += cm->tpl_mvs_rows[r][c].mfmv0.as_mv.col;
+        avg[2][1] += cm->tpl_mvs_rows[r][c].mfmv0.as_mv.col;
+      }
+
+      if (DO_AVG_FILL) {
+        const int base_blk_row = (r >> sb_tmvp_size_log2) << sb_tmvp_size_log2;
+        const int base_blk_col = (c >> sb_tmvp_size_log2) << sb_tmvp_size_log2;
+
+        int_mv tmp_mv;
+        // right
+        const int c_right_step = c + cm->tmvp_sample_step;
+        if (c_right_step < mvs_cols &&
+            c_right_step < base_blk_col + sb_tmvp_size &&
+            cm->tpl_mvs_rows[r][c_right_step].mfmv0.as_int != INVALID_MV) {
+          if (norm_ref_offset == -1)
+            norm_ref_offset =
+                cm->tpl_mvs_rows[r][c_right_step].ref_frame_offset;
+
+          get_mv_projection_clamp(
+              &tmp_mv.as_mv, cm->tpl_mvs_rows[r][c_right_step].mfmv0.as_mv,
+              norm_ref_offset,
+              cm->tpl_mvs_rows[r][c_right_step].ref_frame_offset, -REFMVS_LIMIT,
+              REFMVS_LIMIT);
+
+          count[0]++;
+          count[2]++;
+
+          avg[0][0] += tmp_mv.as_mv.row;
+          avg[2][0] += tmp_mv.as_mv.row;
+
+          avg[0][1] += tmp_mv.as_mv.col;
+          avg[2][1] += tmp_mv.as_mv.col;
+        }
+
+        // lower
+        const int r_lower_step = r + cm->tmvp_sample_step;
+        if (r_lower_step < mvs_rows &&
+            r_lower_step < base_blk_row + sb_tmvp_size &&
+            cm->tpl_mvs_rows[r_lower_step][c].mfmv0.as_int != INVALID_MV) {
+          if (norm_ref_offset == -1)
+            norm_ref_offset =
+                cm->tpl_mvs_rows[r_lower_step][c].ref_frame_offset;
+
+          get_mv_projection_clamp(
+              &tmp_mv.as_mv, cm->tpl_mvs_rows[r_lower_step][c].mfmv0.as_mv,
+              norm_ref_offset,
+              cm->tpl_mvs_rows[r_lower_step][c].ref_frame_offset, -REFMVS_LIMIT,
+              REFMVS_LIMIT);
+
+          count[1]++;
+          count[2]++;
+
+          avg[1][0] += tmp_mv.as_mv.row;
+          avg[2][0] += tmp_mv.as_mv.row;
+
+          avg[1][1] += tmp_mv.as_mv.col;
+          avg[2][1] += tmp_mv.as_mv.col;
+        }
+
+        // lower_right
+        if (r_lower_step < mvs_rows &&
+            r_lower_step < base_blk_row + sb_tmvp_size &&
+            c_right_step < mvs_cols &&
+            c_right_step < base_blk_col + sb_tmvp_size &&
+            cm->tpl_mvs_rows[r_lower_step][c_right_step].mfmv0.as_int !=
+                INVALID_MV) {
+          if (norm_ref_offset == -1)
+            norm_ref_offset =
+                cm->tpl_mvs_rows[r_lower_step][c_right_step].ref_frame_offset;
+
+          get_mv_projection_clamp(
+              &tmp_mv.as_mv,
+              cm->tpl_mvs_rows[r_lower_step][c_right_step].mfmv0.as_mv,
+              norm_ref_offset,
+              cm->tpl_mvs_rows[r_lower_step][c_right_step].ref_frame_offset,
+              -REFMVS_LIMIT, REFMVS_LIMIT);
+
+          count[2]++;
+
+          avg[2][0] += tmp_mv.as_mv.row;
+          avg[2][1] += tmp_mv.as_mv.col;
+        }
+      }
+
+      const int c_right = c + 1;
+      const int r_lower = r + 1;
+      if (c_right < mvs_cols && count[0] > 0) {
+        assert(cm->tpl_mvs_rows[r][c_right].mfmv0.as_int == INVALID_MV);
+        cm->tpl_mvs_rows[r][c_right].mfmv0.as_mv.row =
+            calc_avg(avg[0][0], count[0]);
+        cm->tpl_mvs_rows[r][c_right].mfmv0.as_mv.col =
+            calc_avg(avg[0][1], count[0]);
+        cm->tpl_mvs_rows[r][c_right].ref_frame_offset = norm_ref_offset;
+      }
+      if (r_lower < mvs_rows && count[1] > 0) {
+        assert(cm->tpl_mvs_rows[r_lower][c].mfmv0.as_int == INVALID_MV);
+        cm->tpl_mvs_rows[r_lower][c].mfmv0.as_mv.row =
+            calc_avg(avg[1][0], count[1]);
+        cm->tpl_mvs_rows[r_lower][c].mfmv0.as_mv.col =
+            calc_avg(avg[1][1], count[1]);
+        cm->tpl_mvs_rows[r_lower][c].ref_frame_offset = norm_ref_offset;
+      }
+      if (r_lower < mvs_rows && c_right < mvs_cols && count[2] > 0) {
+        assert(cm->tpl_mvs_rows[r_lower][c_right].mfmv0.as_int == INVALID_MV);
+        cm->tpl_mvs_rows[r_lower][c_right].mfmv0.as_mv.row =
+            calc_avg(avg[2][0], count[2]);
+        cm->tpl_mvs_rows[r_lower][c_right].mfmv0.as_mv.col =
+            calc_avg(avg[2][1], count[2]);
+        cm->tpl_mvs_rows[r_lower][c_right].ref_frame_offset = norm_ref_offset;
+      }
+    }
+  }
+}
+
 // Interpolate the sampled id_offset_map.
 static void fill_id_offset_sample_gap(AV2_COMMON *cm) {
   assert(cm->tmvp_sample_step > 0);

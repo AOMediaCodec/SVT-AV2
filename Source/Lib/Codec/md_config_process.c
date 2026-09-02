@@ -626,6 +626,7 @@ static void set_primary_ref_frame(AV2_COMMON* const cm) {
     //}
 }
 
+
 /* Mode Decision Configuration Kernel */
 
 /*********************************************************************************

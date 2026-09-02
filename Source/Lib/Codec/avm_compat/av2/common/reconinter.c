@@ -673,15 +673,15 @@ static AVM_INLINE void init_smooth_interintra_masks() {
   }
 }
 
-// MAKE_BFP_SAD_WRAPPER_COMMON(avm_highbd_sad8x8_ds)
-// MAKE_BFP_SAD_WRAPPER_COMMON(avm_highbd_sad16x8_ds)
-// MAKE_BFP_SAD_WRAPPER_COMMON(avm_highbd_sad8x16_ds)
-// MAKE_BFP_SAD_WRAPPER_COMMON(avm_highbd_sad16x16_ds)
-// MAKE_BFP_SAD_WRAPPER_COMMON(avm_highbd_sad12x12_ds)
-// MAKE_BFP_SAD_WRAPPER_COMMON(avm_highbd_sad20x12_ds)
-// MAKE_BFP_SAD_WRAPPER_COMMON(avm_highbd_sad12x20_ds)
-// MAKE_BFP_SAD_WRAPPER_COMMON(avm_highbd_sad20x20_ds)
-//
+MAKE_BFP_SAD_WRAPPER_COMMON(avm_highbd_sad8x8_ds)
+MAKE_BFP_SAD_WRAPPER_COMMON(avm_highbd_sad16x8_ds)
+MAKE_BFP_SAD_WRAPPER_COMMON(avm_highbd_sad8x16_ds)
+MAKE_BFP_SAD_WRAPPER_COMMON(avm_highbd_sad16x16_ds)
+MAKE_BFP_SAD_WRAPPER_COMMON(avm_highbd_sad12x12_ds)
+MAKE_BFP_SAD_WRAPPER_COMMON(avm_highbd_sad20x12_ds)
+MAKE_BFP_SAD_WRAPPER_COMMON(avm_highbd_sad12x20_ds)
+MAKE_BFP_SAD_WRAPPER_COMMON(avm_highbd_sad20x20_ds)
+
 // unsigned int get_highbd_sad_ds(const uint16_t *src_ptr, int source_stride,
 //                                const uint16_t *ref_ptr, int ref_stride, int bd,
 //                                int bw, int bh) {

@@ -219,7 +219,7 @@ typedef struct InterPredParams {
   BLOCK_SIZE sb_type;
   int is_intrabc;
   int use_ref_padding;
-  //ReferenceArea *ref_area;
+  ReferenceArea *ref_area;
 
   int use_warp_bd_box;
   PadBlock *warp_bd_box;
@@ -762,14 +762,14 @@ static INLINE int is_refinemv_allowed(const AV2_COMMON *const cm,
          is_refinemv_allowed_reference(cm, mbmi);
 }
 
-// // check if any mv refinement mode is allowed in TIP at frame level
-// static INLINE int is_any_mv_refinement_allowed_in_tip(
-//     const AV2_COMMON *const cm) {
+// check if any mv refinement mode is allowed in TIP at frame level
+static INLINE int is_any_mv_refinement_allowed_in_tip(
+     const AV2_COMMON *const cm) {
 //   if (!cm->has_both_sides_refs) return 0;
 //
 //   if (cm->features.opfl_refine_type == REFINE_NONE &&
 //       !cm->seq_params.enable_refinemv)
-//     return 0;
+     return 0;
 //
 //   if (!cm->seq_params.enable_tip_refinemv) return 0;
 //
@@ -778,7 +778,7 @@ static INLINE int is_refinemv_allowed(const AV2_COMMON *const cm,
 //   if (tip_weight != TIP_EQUAL_WTD) return 0;
 //
 //   return 1;
-// }
+ }
 //
 // // check if any refinement algorithm is applied in TIP at block level
 // static INLINE int is_tip_block_with_mv_refinement(const AV2_COMMON *const cm,
@@ -823,43 +823,43 @@ static INLINE int is_refinemv_allowed(const AV2_COMMON *const cm,
 //       cm->seq_params.enable_tip_refinemv);
 //   return is_tip_16_16;
 // }
-//
-// // check if unequal weight is allowed for TIP at frame level
-// static INLINE int is_unequal_weighted_tip_allowed(const AV2_COMMON *const cm) {
-//   if (!cm->has_both_sides_refs) return 1;
-//
-//   if (!cm->seq_params.enable_tip_refinemv) return 1;
-//
-//   if (cm->features.opfl_refine_type == REFINE_NONE &&
-//       !cm->seq_params.enable_refinemv)
-//     return 1;
-//
-//   return 0;
-// }
-//
-// // set the weighting factor of TIP frame
-// static INLINE void set_tip_interp_weight_factor(
-//     const AV2_COMMON *const cm, const int ref_index,
-//     InterPredParams *const inter_pred_params) {
-//   if (ref_index == 1 && inter_pred_params->conv_params.do_average == 1 &&
-//       !is_any_mv_refinement_allowed_in_tip(cm)) {
-//     const int tip_wtd_index = cm->tip_global_wtd_index;
-//     const int8_t tip_weight = tip_weighting_factors[tip_wtd_index];
-//     assert(tip_wtd_index >= 0 && tip_wtd_index < MAX_TIP_WTD_NUM);
-//     inter_pred_params->conv_params.fwd_offset = tip_weight;
-//     inter_pred_params->conv_params.bck_offset =
-//         (1 << DIST_PRECISION_BITS) - tip_weight;
-//   }
-// }
-//
-// // check if the refinemv mode is allowed for a given block for TIP mode
-// static INLINE int is_refinemv_allowed_tip_blocks(const AV2_COMMON *const cm,
-//                                                  const MB_MODE_INFO *mbmi) {
-//   assert(is_tip_ref_frame(mbmi->ref_frame[0]));
-//   return cm->seq_params.enable_refinemv && cm->seq_params.enable_tip_refinemv &&
-//          is_refinemv_allowed_reference(cm, mbmi) &&
-//          (cm->features.tip_frame_mode != TIP_FRAME_AS_OUTPUT);
-// }
+
+// check if unequal weight is allowed for TIP at frame level
+static INLINE int is_unequal_weighted_tip_allowed(const AV2_COMMON *const cm) {
+  if (!cm->has_both_sides_refs) return 1;
+
+  if (!cm->seq_params.enable_tip_refinemv) return 1;
+
+  if (cm->features.opfl_refine_type == REFINE_NONE &&
+      !cm->seq_params.enable_refinemv)
+    return 1;
+
+  return 0;
+}
+
+// set the weighting factor of TIP frame
+static INLINE void set_tip_interp_weight_factor(
+    const AV2_COMMON *const cm, const int ref_index,
+    InterPredParams *const inter_pred_params) {
+  if (ref_index == 1 && inter_pred_params->conv_params.do_average == 1 &&
+      !is_any_mv_refinement_allowed_in_tip(cm)) {
+    const int tip_wtd_index = cm->tip_global_wtd_index;
+    const int8_t tip_weight = tip_weighting_factors[tip_wtd_index];
+    assert(tip_wtd_index >= 0 && tip_wtd_index < MAX_TIP_WTD_NUM);
+    inter_pred_params->conv_params.fwd_offset = tip_weight;
+    inter_pred_params->conv_params.bck_offset =
+        (1 << DIST_PRECISION_BITS) - tip_weight;
+  }
+}
+
+// check if the refinemv mode is allowed for a given block for TIP mode
+static INLINE int is_refinemv_allowed_tip_blocks(const AV2_COMMON *const cm,
+                                                 const MB_MODE_INFO *mbmi) {
+  assert(is_tip_ref_frame(mbmi->ref_frame[0]));
+  return 0;//cm->seq_params.enable_refinemv && cm->seq_params.enable_tip_refinemv &&
+         //is_refinemv_allowed_reference(cm, mbmi) &&
+         //(cm->features.tip_frame_mode != TIP_FRAME_AS_OUTPUT);
+}
 
 // check if the refinemv mode is allowed for a given block for skip mode
 static INLINE int is_refinemv_allowed_skip_mode(const AV2_COMMON *const cm,
@@ -897,17 +897,18 @@ static INLINE int switchable_refinemv_flag(const AV2_COMMON *const cm,
   return 0;
 }
 
-// // Check if refined MV needs to be stored in the TMVP list.
-// static INLINE int enable_refined_mvs_in_tmvp(const AV2_COMMON *cm,
-//                                              const MACROBLOCKD *xd,
-//                                              const MB_MODE_INFO *mbmi) {
-//   return (
-//       opfl_allowed_cur_pred_mode(cm, xd, mbmi) ||
-//       (mbmi->refinemv_flag && mbmi->interinter_comp.type == COMPOUND_AVERAGE) ||
-//       (is_tip_ref_frame(mbmi->ref_frame[0]) &&
-//        is_tip_block_with_mv_refinement(cm, xd)));
-// }
-//
+// Check if refined MV needs to be stored in the TMVP list.
+static INLINE int enable_refined_mvs_in_tmvp(const AV2_COMMON *cm,
+                                             const MACROBLOCKD *xd,
+                                             const MB_MODE_INFO *mbmi) {
+  return 0;  // Disabled for now
+  // return (
+  //     opfl_allowed_cur_pred_mode(cm, xd, mbmi) ||
+  //     (mbmi->refinemv_flag && mbmi->interinter_comp.type == COMPOUND_AVERAGE) ||
+  //     (is_tip_ref_frame(mbmi->ref_frame[0]) &&
+  //      is_tip_block_with_mv_refinement(cm, xd)));
+}
+
 // // This function conduct the SAD search between two predictors and find the best
 // // MVs
 // void apply_mv_refinement(const AV2_COMMON *cm, MACROBLOCKD *xd, int plane,
@@ -938,7 +939,7 @@ static INLINE int switchable_refinemv_flag(const AV2_COMMON *const cm,
 //     MACROBLOCKD *const xd, int mi_x, int mi_y, int ref,
 //     int use_optflow_refinement, uint16_t **mc_buf, uint16_t **pre,
 //     SubpelParams *subpel_params, int *src_stride);
-/*
+
  #define MAKE_BFP_SAD_WRAPPER_COMMON(fnname)                                   \
    static unsigned int fnname##_8(const uint16_t *src_ptr, int source_stride,  \
                                   const uint16_t *ref_ptr, int ref_stride) {   \
@@ -952,7 +953,7 @@ static INLINE int switchable_refinemv_flag(const AV2_COMMON *const cm,
                                    const uint16_t *ref_ptr, int ref_stride) {  \
      return fnname(src_ptr, source_stride, ref_ptr, ref_stride) >> 4;          \
    }
-*/
+
 // unsigned int get_highbd_sad(const uint16_t *src_ptr, int source_stride,
 //                             const uint16_t *ref_ptr, int ref_stride, int bd,
 //                             int bw, int bh);
@@ -1083,28 +1084,28 @@ static INLINE MV clamp_mv_to_umv_border_sb(const MACROBLOCKD *xd,
 //                           const YV12_BUFFER_CONFIG *src, int mi_row, int mi_col,
 //                           const struct scale_factors *sf, const int num_planes,
 //                           const CHROMA_REF_INFO *chroma_ref_info);
-//
-// static AVM_INLINE void setup_pred_planes_for_tip(const TIP *tip_ref,
-//                                                  MACROBLOCKD *xd,
-//                                                  int plane_start, int plane_end,
-//                                                  int mi_col, int mi_row) {
-//   for (int plane = plane_start; plane < AVMMIN(plane_end, MAX_MB_PLANE);
-//        ++plane) {
-//     struct macroblockd_plane *const pd = &xd->plane[plane];
-//     int is_uv = plane > 0;
-//
-//     for (int ref = 0; ref < 2; ++ref) {
-//       const YV12_BUFFER_CONFIG *ref_buf = &tip_ref->ref_frame_buffer[ref]->buf;
-//       setup_pred_plane(&pd->pre[ref], ref_buf->buffers[plane],
-//                        ref_buf->widths[is_uv], ref_buf->heights[is_uv],
-//                        ref_buf->crop_widths[is_uv],
-//                        ref_buf->crop_heights[is_uv], ref_buf->strides[is_uv],
-//                        mi_row, mi_col, tip_ref->ref_scale_factor[ref],
-//                        pd->subsampling_x, pd->subsampling_y, NULL);
-//     }
-//   }
-// }
-//
+
+static AVM_INLINE void setup_pred_planes_for_tip(const TIP *tip_ref,
+                                                 MACROBLOCKD *xd,
+                                                 int plane_start, int plane_end,
+                                                 int mi_col, int mi_row) {
+  for (int plane = plane_start; plane < AVMMIN(plane_end, MAX_MB_PLANE);
+       ++plane) {
+    struct macroblockd_plane *const pd = &xd->plane[plane];
+    int is_uv = plane > 0;
+
+    for (int ref = 0; ref < 2; ++ref) {
+      const YV12_BUFFER_CONFIG *ref_buf = &tip_ref->ref_frame_buffer[ref]->buf;
+      setup_pred_plane(&pd->pre[ref], ref_buf->buffers[plane],
+                       ref_buf->widths[is_uv], ref_buf->heights[is_uv],
+                       ref_buf->crop_widths[is_uv],
+                       ref_buf->crop_heights[is_uv], ref_buf->strides[is_uv],
+                       mi_row, mi_col, tip_ref->ref_scale_factor[ref],
+                       pd->subsampling_x, pd->subsampling_y, NULL);
+    }
+  }
+}
+
 
 static INLINE void set_default_interp_filters(
     MB_MODE_INFO *const mbmi, const AV2_COMMON *cm, const MACROBLOCKD *xd,

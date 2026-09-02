@@ -1880,23 +1880,6 @@ static AVM_INLINE void write_global_motion(AV2_COMMON* const cm, struct avm_writ
     }
 }
 
-// From reconinter.h
-// check if unequal weight is allowed for TIP at frame level
-static INLINE int is_unequal_weighted_tip_allowed(const AV2_COMMON* const cm) {
-    if (!cm->has_both_sides_refs) {
-        return 1;
-    }
-
-    if (!cm->seq_params.enable_tip_refinemv) {
-        return 1;
-    }
-
-    if (cm->features.opfl_refine_type == REFINE_NONE && !cm->seq_params.enable_refinemv) {
-        return 1;
-    }
-
-    return 0;
-}
 
 // New function based on HLS R18
 static AVM_INLINE void write_uncompressed_header(
