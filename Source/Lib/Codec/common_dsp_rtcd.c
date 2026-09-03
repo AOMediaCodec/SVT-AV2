@@ -1518,7 +1518,7 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_NEON_NEON_DOTPROD_NEON_I8MM(svt_av2_convolve_2d_sr, svt_av2_convolve_2d_sr_c, svt_av2_convolve_2d_sr_neon, svt_av2_convolve_2d_sr_neon_dotprod, svt_av2_convolve_2d_sr_neon_i8mm);
     SET_NEON(svt_av2_convolve_2d_copy_sr, svt_av2_convolve_2d_copy_sr_c, svt_av2_convolve_2d_copy_sr_neon);
     SET_NEON_NEON_DOTPROD_NEON_I8MM(svt_av2_convolve_x_sr, svt_av2_convolve_x_sr_c, svt_av2_convolve_x_sr_neon, svt_av2_convolve_x_sr_neon_dotprod, svt_av2_convolve_x_sr_neon_i8mm);
-    SET_NEON_NEON_DOTPROD_NEON_I8MM(svt_av2_convolve_y_sr, svt_av2_convolve_y_sr_c, svt_av2_convolve_y_sr_neon, svt_av2_convolve_y_sr_neon_dotprod, svt_av2_convolve_y_sr_neon_i8mm);
+    SET_NEON_NEON_DOTPROD_NEON_I8MM(svt_av2_convolve_y_sr, svt_av2_convolve_y_sr_c, svt_av2_convolve_y_sr_neon, svt_av2_convolve_y_sr_neon, svt_av2_convolve_y_sr_neon_i8mm);
     SET_NEON_NEON_DOTPROD_NEON_I8MM(svt_av2_jnt_convolve_2d, svt_av2_jnt_convolve_2d_c, svt_av2_jnt_convolve_2d_neon, svt_av2_jnt_convolve_2d_neon_dotprod, svt_av2_jnt_convolve_2d_neon_i8mm);
     SET_NEON(svt_av2_jnt_convolve_2d_copy, svt_av2_jnt_convolve_2d_copy_c, svt_av2_jnt_convolve_2d_copy_neon);
     SET_NEON_NEON_DOTPROD_NEON_I8MM(svt_av2_jnt_convolve_x, svt_av2_jnt_convolve_x_c, svt_av2_jnt_convolve_x_neon, svt_av2_jnt_convolve_x_neon_dotprod, svt_av2_jnt_convolve_x_neon_i8mm);
