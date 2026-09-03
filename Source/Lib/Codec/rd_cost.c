@@ -995,8 +995,8 @@ static INLINE int get_interinter_compound_mask_rate(const MB_MODE_INFO* const mb
 }
 
 // Calculates the cost for compound type mask
-static INLINE int calc_masked_type_cost(AV2_COMMON* cm, MACROBLOCKD* const xd, MB_MODE_INFO* mbmi,
-                                        const ModeCosts* mode_costs) {
+int svt_aom_calc_masked_type_cost(AV2_COMMON* cm, MACROBLOCKD* const xd, MB_MODE_INFO* mbmi,
+                                  const ModeCosts* mode_costs) {
     int       rate               = 0;
     const int comp_group_idx_ctx = get_comp_group_idx_context(cm, xd);
 
@@ -1063,7 +1063,7 @@ static int get_inter_block_mode_info_rate(ModeDecisionContext* ctx, AV2_COMMON* 
         !is_joint_mvd_coding_mode(mbmi->mode) && (!mbmi->refinemv_flag || !switchable_refinemv_flag(cm, mbmi)) &&
         !opfl_allowed_cur_pred_mode(cm, xd, mbmi);
     if (masked_compound_used) {
-        rate += calc_masked_type_cost(cm, xd, mbmi, mode_costs);
+        rate += svt_aom_calc_masked_type_cost(cm, xd, mbmi, mode_costs);
     }
 
     if (cm->features.enable_cwp && is_cwp_allowed(mbmi) && !mbmi->skip_mode) {
