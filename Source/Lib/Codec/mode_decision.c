@@ -566,6 +566,41 @@ static bool is_valid_bipred_ref(ModeDecisionContext* ctx, uint8_t inter_cand_gro
     return true;
 }
 
+// Compound reference pairs ranked by selection frequency
+static const int comp_ref_priority[15][2] = {
+    {0, 1},
+    {0, 2},
+    {0, 3},
+    {1, 2},
+    {0, 4},
+    {0, 5},
+    {2, 3},
+    {1, 4},
+    {1, 3},
+    {1, 5},
+    {2, 5},
+    {0, 6},
+    {1, 6},
+    {2, 4},
+    {2, 6},
+};
+
+// False if (ref_0, ref_1) should be pruned per reduce_comp_refs (NEAR_NEARMV is always exempt)
+static bool is_valid_comp_ref_priority(RefPruningControls* ref_pruning_ctrls, PREDICTION_MODE mode, int ref_0,
+                                       int ref_1) {
+    const uint8_t reduce_comp_refs = ref_pruning_ctrls->reduce_comp_refs;
+    if (!reduce_comp_refs || ref_0 == ref_1 || mode == NEAR_NEARMV) {
+        return true;
+    }
+    const int limit = AVMMIN(reduce_comp_refs, 15);
+    for (int idx = 0; idx < limit; idx++) {
+        if (comp_ref_priority[idx][0] == ref_0 && comp_ref_priority[idx][1] == ref_1) {
+            return true;
+        }
+    }
+    return false;
+}
+
 #define BIPRED_3x3_REFINMENT_POSITIONS 8
 
 static int8_t allow_refinement_flag[BIPRED_3x3_REFINMENT_POSITIONS] = {1, 0, 1, 0, 1, 0, 1, 0};
@@ -1407,6 +1442,9 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
             if (!is_valid_bipred_ref(ctx, PA_ME_GROUP, rf[0], rf[1])) {
                 continue;
             }
+            if (!is_valid_comp_ref_priority(&ctx->ref_pruning_ctrls, NEW_NEWMV, rf[0], rf[1])) {
+                continue;
+            }
 
             int_mv to_inj_mv0;
             to_inj_mv0.as_mv.col = ctx->sb_me_mv[rf[0]].x;
@@ -1559,6 +1597,9 @@ static void av2_inject_jmvd_candidates(PictureControlSet* pcs, ModeDecisionConte
             continue;
         }
         if (!is_valid_bipred_ref(ctx, PA_ME_GROUP, rf[0], rf[1])) {
+            continue;
+        }
+        if (!is_valid_comp_ref_priority(&ctx->ref_pruning_ctrls, JOINT_NEWMV, rf[0], rf[1])) {
             continue;
         }
 
@@ -2040,6 +2081,9 @@ static void av2_inject_global_candidates(PictureControlSet* pcs, ModeDecisionCon
             // NEWMV (0,0) in av2_inject_new_candidates and everything it seeds.
         } else if (allow_bipred) {
             if (!is_valid_bipred_ref(ctx, GLOBAL_GROUP, rf[0], rf[1])) {
+                continue;
+            }
+            if (!is_valid_comp_ref_priority(&ctx->ref_pruning_ctrls, GLOBAL_GLOBALMV, rf[0], rf[1])) {
                 continue;
             }
 
@@ -2844,6 +2888,9 @@ static void av2_inject_bipred3x3_candidates(PictureControlSet* pcs, ModeDecision
             continue;
         }
         if (!is_valid_bipred_ref(ctx, BI_3x3_GROUP, rf[0], rf[1])) {
+            continue;
+        }
+        if (!is_valid_comp_ref_priority(&ctx->ref_pruning_ctrls, NEW_NEWMV, rf[0], rf[1])) {
             continue;
         }
 

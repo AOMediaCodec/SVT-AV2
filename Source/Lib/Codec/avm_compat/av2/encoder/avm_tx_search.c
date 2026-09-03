@@ -157,9 +157,9 @@ static int64_t get_tx_blk_distortion(const AV2_COMMON* const cm, MACROBLOCKD* co
     if (tx_size == TX_64X64 || is_high_energy) {
         int64_t       ssz;
         const int64_t err = svt_av2_block_error((const TranLow*)coeff, (const TranLow*)dqcoeff, max_eob, &ssz);
-        tx_dom_dist        = ((err + bd_round) >> bd_shift) >> shift;
-        this_sse           = ((ssz + bd_round) >> bd_shift) >> shift;
-        sse_diff           = block_sse - this_sse;
+        tx_dom_dist       = ((err + bd_round) >> bd_shift) >> shift;
+        this_sse          = ((ssz + bd_round) >> bd_shift) >> shift;
+        sse_diff          = block_sse - this_sse;
     }
     if (tx_size != TX_64X64 || !is_high_energy || (sse_diff * 2) < this_sse) {
         int64_t dist = txsearch_dist_px_domain(
@@ -308,7 +308,7 @@ void search_tx_type(ModeDecisionContext* md_ctx, const AV2_COMMON* const cm, MAC
 
         bool skip_idx = false;
         for (int set_idx = 0; set_idx < max_set_id; ++set_idx) {
-            const uint8_t set_id = get_ist_set_id(set_idx, is_inter, intra_mode, txw, txh, t);
+            const uint8_t set_id  = get_ist_set_id(set_idx, is_inter, intra_mode, txw, txh, t);
             const int max_stx = (xd->enable_ist && !eob_found) ? STX_TYPES : 1;
             for (int stx = 0; stx < max_stx; ++stx) {
                 if (set_idx && !stx) {
