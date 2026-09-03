@@ -464,6 +464,27 @@ static __inline void mem_put_le32(void* vmem, MEM_VALUE_T val) {
     mem[3] = (MAU_T)((val >> 24) & 0xff);
 }
 
+// Count trailing zeros. Only valid for x != 0, like the optimized get_msb() variants.
+// get_msb() itself is NOT defined here: SVT-AV2 takes it from avm_compat/avm_ports/bitops.h.
+#if defined(__GNUC__) && ((__GNUC__ == 3 && __GNUC_MINOR__ >= 4) || __GNUC__ >= 4)
+#define svt_ctz(x) __builtin_ctz(x)
+#define svt_ctzll(x) __builtin_ctzll(x)
+#elif defined(_MSC_VER)
+#include <intrin.h>
+
+static inline int svt_ctz(unsigned long x) {
+    unsigned long k;
+    _BitScanForward(&k, x);
+    return k;
+}
+
+static inline int svt_ctzll(unsigned __int64 x) {
+    unsigned long k;
+    _BitScanForward64(&k, x);
+    return k;
+}
+#endif
+
 /* clang-format on */
 
 typedef uint16_t ConvBufType;

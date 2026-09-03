@@ -85,8 +85,10 @@ set(multi_arch_files
     AdaptiveScanTest.cc
     BlockErrorTest.cc
     CompoundUtilTest.cc
+    Convolve2dSrPerfTest.cc
     Convolve8Test.cc
     EncodeTxbAsmTest.cc
+    FullDistortionPerfTest.cc
     FwdTxfm2dAsmTest.cc
     HbdVarianceTest.cc
     InvTxfm2dAsmTest.cc
@@ -98,7 +100,9 @@ set(multi_arch_files
     SadTest.cc
     SatdTest.cc
     SpatialFullDistortionTest.cc
+    SubpelVariancePerfTest.cc
     TemporalFilterTestPlanewise.cc
+    VariancePerfTest.cc
     VarianceTest.cc
     WedgeUtilTest.cc
     av1_convolve_scale_test.cc

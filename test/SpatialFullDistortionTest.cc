@@ -489,9 +489,8 @@ INSTANTIATE_TEST_SUITE_P(
 #endif
 
 typedef void (*FullDistortionKernel32BitsFunc)(
-    int32_t *coeff, uint32_t coeff_stride, int32_t *recon_coeff,
-    uint32_t recon_coeff_stride, uint64_t distortion_result[DIST_CALC_TOTAL],
-    uint32_t area_width, uint32_t area_height);
+    int32_t *coeff, int32_t *recon_coeff, uint32_t stride, uint32_t area_width,
+    uint32_t area_height, uint64_t distortion_result[DIST_CALC_TOTAL]);
 
 class FullDistortionKernel32Bits
     : public ::testing::TestWithParam<FullDistortionKernel32BitsFunc> {
@@ -502,12 +501,11 @@ class FullDistortionKernel32Bits
     ~FullDistortionKernel32Bits() {};
 
     void SetUp() {
-        coeff_stride_ = svt_create_random_aligned_stride(MAX_SB_SIZE, 64);
-        recon_stride_ = svt_create_random_aligned_stride(MAX_SB_SIZE, 64);
+        stride_ = svt_create_random_aligned_stride(MAX_SB_SIZE, 64);
         coeff = reinterpret_cast<int32_t *>(
-            malloc(sizeof(*coeff) * MAX_SB_SIZE * coeff_stride_));
+            malloc(sizeof(*coeff) * MAX_SB_SIZE * stride_));
         recon = reinterpret_cast<int32_t *>(
-            malloc(sizeof(*recon) * MAX_SB_SIZE * recon_stride_));
+            malloc(sizeof(*recon) * MAX_SB_SIZE * stride_));
     }
     void TearDown() {
         free(recon);
@@ -517,11 +515,18 @@ class FullDistortionKernel32Bits
   protected:
     void RunCheckOutput();
 
+    // Only the coefficient magnitude differs by bit depth: 8-bit fits int16,
+    // HBD spans "bd + 8".
+#if CONFIG_ENABLE_HIGH_BIT_DEPTH
+    static const int32_t max_abs_ = 1 << 17;
+#else
+    // int16 range so (coeff - recon)^2 stays < 2^32 for the 8-bit kernel.
+    static const int32_t max_abs_ = (1 << 15) - 1;
+#endif
+
     void init_data() {
-        svt_buf_random_s32_with_max(
-            coeff, MAX_SB_SIZE * coeff_stride_, (1 << 17));
-        svt_buf_random_s32_with_max(
-            recon, MAX_SB_SIZE * recon_stride_, (1 << 17));
+        svt_buf_random_s32_with_max(coeff, MAX_SB_SIZE * stride_, max_abs_);
+        svt_buf_random_s32_with_max(recon, MAX_SB_SIZE * stride_, max_abs_);
     }
 
     uint64_t result_ref[DIST_CALC_TOTAL];
@@ -529,30 +534,29 @@ class FullDistortionKernel32Bits
     FullDistortionKernel32BitsFunc func_;
     int32_t *coeff;
     int32_t *recon;
-    uint32_t coeff_stride_;
-    uint32_t recon_stride_;
+    uint32_t stride_;
 };
 
 void FullDistortionKernel32Bits::RunCheckOutput() {
+    // The kernel is only ever called with AV1 transform widths 4/8/16/32
+    // (64-wide transforms pass 32) -- independent of bit depth. Heights are
+    // the same set, but pf_shape (N2/N4) can additionally halve/quarter the
+    // height (no clamp), so heights of 1 and 2 also occur.
+    const uint32_t widths[] = {4, 8, 16, 32};
+    const uint32_t heights[] = {1, 2, 4, 8, 16, 32};
     for (int i = 0; i < 10; i++) {
         init_data();
-        for (uint32_t area_width = 4; area_width <= 128; area_width += 4) {
-            for (uint32_t area_height = 4; area_height <= 128;
-                 area_height += 4) {
-                svt_full_distortion_kernel32_bits_c(coeff,
-                                                    coeff_stride_,
-                                                    recon,
-                                                    recon_stride_,
-                                                    result_ref,
-                                                    area_width,
-                                                    area_height);
-                func_(coeff,
-                      coeff_stride_,
-                      recon,
-                      recon_stride_,
-                      result_mod,
-                      area_width,
-                      area_height);
+        for (uint32_t area_width : widths) {
+            for (uint32_t area_height : heights) {
+                // Height is always a power of two, so the only odd height is
+                // 1, and it only occurs for width 4 (a 4-tall TX reduced by
+                // pf_shape N4). Width 8/16/32 always get an even height >= 2.
+                if (area_height == 1 && area_width != 4)
+                    continue;
+                svt_full_distortion_kernel32_bits_c(
+                    coeff, recon, stride_, area_width, area_height, result_ref);
+                func_(
+                    coeff, recon, stride_, area_width, area_height, result_mod);
 
                 EXPECT_EQ(memcmp(result_ref, result_mod, sizeof(result_ref)),
                           0);
