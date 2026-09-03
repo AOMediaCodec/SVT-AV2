@@ -656,6 +656,9 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
         p->seq_max_display_model_info_present_flag = 1;
         p->seq_max_initial_display_delay_minus_1   = (int)(display_delay - 1);
     }
+
+    p->enable_tip = 1;
+    p->enable_tip_hole_fill = 0; //CHKN_TIP_TODO
 }
 
 void av2_set_seq_tile_info(SequenceHeader* seq_params, int frame_width, int frame_height);

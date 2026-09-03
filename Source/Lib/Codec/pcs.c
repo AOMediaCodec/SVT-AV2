@@ -1195,14 +1195,20 @@ static void picture_parent_control_set_dctor(Ptr ptr) {
     // TIP ref buffers are allocated outside the regular ref frame map pool.
     if (obj->av2_cm->tip_ref.tip_frame != NULL) {
         for (int plane = 0; plane < MAX_MB_PLANE; ++plane) {
-            SVT_FREE(obj->av2_cm->tip_ref.tip_frame->buf.buffers[plane]);
+            uint16_t *tip_buf = obj->av2_cm->tip_ref.tip_frame->buf.store_buf_adr[plane]
+                                    ? obj->av2_cm->tip_ref.tip_frame->buf.store_buf_adr[plane]
+                                    : obj->av2_cm->tip_ref.tip_frame->buf.buffers[plane];
+            SVT_FREE(tip_buf);
         }
         svt_aom_free(obj->av2_cm->tip_ref.tip_frame);
         obj->av2_cm->tip_ref.tip_frame = NULL;
     }
     if (obj->av2_cm->tip_ref.tmp_tip_frame != NULL) {
         for (int plane = 0; plane < MAX_MB_PLANE; ++plane) {
-            SVT_FREE(obj->av2_cm->tip_ref.tmp_tip_frame->buf.buffers[plane]);
+            uint16_t *tip_buf = obj->av2_cm->tip_ref.tmp_tip_frame->buf.store_buf_adr[plane]
+                                    ? obj->av2_cm->tip_ref.tmp_tip_frame->buf.store_buf_adr[plane]
+                                    : obj->av2_cm->tip_ref.tmp_tip_frame->buf.buffers[plane];
+            SVT_FREE(tip_buf);
         }
         svt_aom_free(obj->av2_cm->tip_ref.tmp_tip_frame);
         obj->av2_cm->tip_ref.tmp_tip_frame = NULL;
@@ -1274,29 +1280,29 @@ SvtErrorType ppcs_update_param(PictureParentControlSet* ppcs) {
     av2_cm->seq_params.subsampling_x = (scs->static_config.encoder_color_format == SVT_YUV444 ? 0 : 1);
     av2_cm->seq_params.subsampling_y = (scs->static_config.encoder_color_format >= SVT_YUV422 ? 0 : 1);
 
-    avm_realloc_frame_buffer(&av2_cm->tip_ref.tip_frame->buf,
-                             av2_cm->width,
-                             av2_cm->height,
-                             av2_cm->seq_params.subsampling_x,
-                             av2_cm->seq_params.subsampling_y,
-                             AOM_BORDER_IN_PIXELS,
-                             32,
-                             NULL,
-                             NULL,
-                             NULL,
-                             av2_cm->features.allow_screen_content_tools);
+    avm_realloc_tip_frame_buffer(&av2_cm->tip_ref.tip_frame->buf,
+                                 av2_cm->width,
+                                 av2_cm->height,
+                                 av2_cm->seq_params.subsampling_x,
+                                 av2_cm->seq_params.subsampling_y,
+                                 AOM_BORDER_IN_PIXELS,
+                                 32,
+                                 NULL,
+                                 NULL,
+                                 NULL,
+                                 av2_cm->features.allow_screen_content_tools);
 
-    avm_realloc_frame_buffer(&av2_cm->tip_ref.tmp_tip_frame->buf,
-                             av2_cm->width,
-                             av2_cm->height,
-                             av2_cm->seq_params.subsampling_x,
-                             av2_cm->seq_params.subsampling_y,
-                             AOM_BORDER_IN_PIXELS,
-                             32,
-                             NULL,
-                             NULL,
-                             NULL,
-                             av2_cm->features.allow_screen_content_tools);
+    avm_realloc_tip_frame_buffer(&av2_cm->tip_ref.tmp_tip_frame->buf,
+                                 av2_cm->width,
+                                 av2_cm->height,
+                                 av2_cm->seq_params.subsampling_x,
+                                 av2_cm->seq_params.subsampling_y,
+                                 AOM_BORDER_IN_PIXELS,
+                                 32,
+                                 NULL,
+                                 NULL,
+                                 NULL,
+                                 av2_cm->features.allow_screen_content_tools);
 
     return return_error;
 }
@@ -1313,28 +1319,28 @@ static INLINE void init_tip_ref_frame(AV2_COMMON *const cm) {
 }
 
 static void setup_tip_frame_size(AV2_COMMON *cm) {
-    avm_realloc_frame_buffer(&cm->tip_ref.tip_frame->buf,
-                             cm->width,
-                             cm->height,
-                             cm->seq_params.subsampling_x,
-                             cm->seq_params.subsampling_y,
-                             AOM_BORDER_IN_PIXELS,
-                             32,
-                             NULL,
-                             NULL,
-                             NULL,
-                             cm->features.allow_screen_content_tools);
-    avm_realloc_frame_buffer(&cm->tip_ref.tmp_tip_frame->buf,
-                             cm->width,
-                             cm->height,
-                             cm->seq_params.subsampling_x,
-                             cm->seq_params.subsampling_y,
-                             AOM_BORDER_IN_PIXELS,
-                             32,
-                             NULL,
-                             NULL,
-                             NULL,
-                             cm->features.allow_screen_content_tools);
+    avm_realloc_tip_frame_buffer(&cm->tip_ref.tip_frame->buf,
+                                 cm->width,
+                                 cm->height,
+                                 cm->seq_params.subsampling_x,
+                                 cm->seq_params.subsampling_y,
+                                 AOM_BORDER_IN_PIXELS,
+                                 32,
+                                 NULL,
+                                 NULL,
+                                 NULL,
+                                 cm->features.allow_screen_content_tools);
+    avm_realloc_tip_frame_buffer(&cm->tip_ref.tmp_tip_frame->buf,
+                                 cm->width,
+                                 cm->height,
+                                 cm->seq_params.subsampling_x,
+                                 cm->seq_params.subsampling_y,
+                                 AOM_BORDER_IN_PIXELS,
+                                 32,
+                                 NULL,
+                                 NULL,
+                                 NULL,
+                                 cm->features.allow_screen_content_tools);
 }
 
 static void init_av2_cm_data(AV2_COMMON* cm) {

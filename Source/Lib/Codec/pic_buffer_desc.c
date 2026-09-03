@@ -481,7 +481,6 @@ void svt_aom_link_eb_to_aom_buffer_desc(PictureBufferDesc* picBuffDsc, Yv12Buffe
     (void)is_16bit;
 
     const int32_t ss_x = 1, ss_y = 1;
-    //NOTe:  Not all fileds are connected. add more connections as needed.
     if (picBuffDsc->bit_depth == SVT_EIGHT_BIT) {
         aomBuffDsc->y_buffer = picBuffDsc->y_buffer;
         aomBuffDsc->u_buffer = picBuffDsc->u_buffer;
@@ -506,6 +505,23 @@ void svt_aom_link_eb_to_aom_buffer_desc(PictureBufferDesc* picBuffDsc, Yv12Buffe
         aomBuffDsc->y_crop_height  = aomBuffDsc->y_height - pad_bottom;
         aomBuffDsc->uv_crop_height = (aomBuffDsc->y_crop_height + ss_y) >> ss_y;
 
+        aomBuffDsc->widths[0]       = aomBuffDsc->y_width;
+        aomBuffDsc->widths[1]       = aomBuffDsc->uv_width;
+        aomBuffDsc->heights[0]      = aomBuffDsc->y_height;
+        aomBuffDsc->heights[1]      = aomBuffDsc->uv_height;
+        aomBuffDsc->crop_widths[0]  = aomBuffDsc->y_crop_width;
+        aomBuffDsc->crop_widths[1]  = aomBuffDsc->uv_crop_width;
+        aomBuffDsc->crop_heights[0] = aomBuffDsc->y_crop_height;
+        aomBuffDsc->crop_heights[1] = aomBuffDsc->uv_crop_height;
+        aomBuffDsc->strides[0]      = aomBuffDsc->y_stride;
+        aomBuffDsc->strides[1]      = aomBuffDsc->uv_stride;
+        aomBuffDsc->buffers[0]      = aomBuffDsc->y_buffer;
+        aomBuffDsc->buffers[1]      = aomBuffDsc->u_buffer;
+        aomBuffDsc->buffers[2]      = aomBuffDsc->v_buffer;
+
+        aomBuffDsc->bit_depth     = 8;
+        aomBuffDsc->render_width  = aomBuffDsc->y_crop_width;
+        aomBuffDsc->render_height = aomBuffDsc->y_crop_height;
         aomBuffDsc->flags = 0;
     } else {
         /*
@@ -556,6 +572,22 @@ void svt_aom_link_eb_to_aom_buffer_desc(PictureBufferDesc* picBuffDsc, Yv12Buffe
         aomBuffDsc->uv_crop_width  = (aomBuffDsc->y_crop_width + ss_x) >> ss_x;
         aomBuffDsc->y_crop_height  = aomBuffDsc->y_height - pad_bottom;
         aomBuffDsc->uv_crop_height = (aomBuffDsc->y_crop_height + ss_y) >> ss_y;
+        aomBuffDsc->widths[0]       = aomBuffDsc->y_width;
+        aomBuffDsc->widths[1]       = aomBuffDsc->uv_width;
+        aomBuffDsc->heights[0]      = aomBuffDsc->y_height;
+        aomBuffDsc->heights[1]      = aomBuffDsc->uv_height;
+        aomBuffDsc->crop_widths[0]  = aomBuffDsc->y_crop_width;
+        aomBuffDsc->crop_widths[1]  = aomBuffDsc->uv_crop_width;
+        aomBuffDsc->crop_heights[0] = aomBuffDsc->y_crop_height;
+        aomBuffDsc->crop_heights[1] = aomBuffDsc->uv_crop_height;
+        aomBuffDsc->strides[0]      = aomBuffDsc->y_stride;
+        aomBuffDsc->strides[1]      = aomBuffDsc->uv_stride;
+        aomBuffDsc->buffers[0]      = aomBuffDsc->y_buffer;
+        aomBuffDsc->buffers[1]      = aomBuffDsc->u_buffer;
+        aomBuffDsc->buffers[2]      = aomBuffDsc->v_buffer;
+        aomBuffDsc->bit_depth       = picBuffDsc->bit_depth;
+        aomBuffDsc->render_width    = aomBuffDsc->y_crop_width;
+        aomBuffDsc->render_height   = aomBuffDsc->y_crop_height;
         aomBuffDsc->flags          = YV12_FLAG_HIGHBITDEPTH;
     }
 }
@@ -601,6 +633,7 @@ void svt_av2_link_svt_to_avm_buffers(PictureBufferDesc* ref_buf, YV12_BUFFER_CON
     avm_buf->bit_depth  = bit_depth;
     avm_buf->monochrome = (ref_buf->color_format == SVT_YUV400);
     avm_buf->flags      = 0;
+   //CHKN_TIP_TODO
 }
 
 #define yv12_align_addr(addr, align) (void*)(((size_t)(addr) + ((align) - 1)) & (size_t)-(align))

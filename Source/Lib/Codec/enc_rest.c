@@ -426,6 +426,35 @@ int avm_realloc_frame_buffer(YV12_BUFFER_CONFIG* ybf, int width, int height, int
     return 0;
 }
 
+int avm_realloc_tip_frame_buffer(YV12_BUFFER_CONFIG* ybf, int width, int height, int ss_x, int ss_y, int border,
+                                 int byte_alignment, void* fb, void* cb, void* cb_priv, bool alloc_pyramid) {
+    int return_error;
+
+    if (!ybf) {
+        return -1;
+    }
+
+    for (int p = 0; p < 3; ++p) {
+        if (ybf->store_buf_adr[p]) {
+            ybf->buffers[p] = ybf->store_buf_adr[p];
+        }
+    }
+
+    return_error = avm_realloc_frame_buffer(
+        ybf, width, height, ss_x, ss_y, border, byte_alignment, fb, cb, cb_priv, alloc_pyramid);
+    if (return_error) {
+        return return_error;
+    }
+
+    ybf->store_buf_adr[0] = ybf->buffers[0];
+    ybf->store_buf_adr[1] = ybf->buffers[1];
+    ybf->store_buf_adr[2] = ybf->buffers[2];
+    ybf->buffers[0] += (size_t)border * ybf->y_stride + border;
+    ybf->buffers[1] += (size_t)border * ybf->uv_stride + border;
+    ybf->buffers[2] += (size_t)border * ybf->uv_stride + border;
+    return 0;
+}
+
 // Set up the MACROBLOCK the LR search needs: plane subsampling, frame entropy context, RD
 // multiplier, and LR mode costs (svt_av2_fill_lr_rates).
 static void lr_setup_x(MACROBLOCK* x, PictureControlSet* pcs, AV2_COMMON* cm, int num_planes, int rdmult) {
