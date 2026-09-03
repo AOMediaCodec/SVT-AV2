@@ -935,7 +935,6 @@ static void av2_inject_near_candidates(PictureControlSet* pcs, ModeDecisionConte
                         INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
 
                         if (ctx->inter_comp_ctrls.do_near_near) {
-                            // Don't reset ctx->cmp_store.pred0_cnt for MVP
                             inj_comp_modes(pcs, ctx, &cand_idx);
                         }
 
