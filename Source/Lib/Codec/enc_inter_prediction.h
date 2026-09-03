@@ -42,6 +42,8 @@ void         svt_aom_search_compound_diff_wedge(PictureControlSet* pcs, struct M
                                                 ModeDecisionCandidate* cand);
 bool         svt_aom_calc_pred_masked_compound(PictureControlSet* pcs, struct ModeDecisionContext* ctx,
                                                ModeDecisionCandidate* cand);
+MD_COMP_TYPE svt_aom_determine_best_compound_type(PictureControlSet* pcs, struct ModeDecisionContext* ctx,
+                                                  MD_COMP_TYPE tot_comp_types);
 
 SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, struct ModeDecisionContext* ctx, PictureControlSet* pcs,
                                              ModeDecisionCandidateBuffer* cand_bf);

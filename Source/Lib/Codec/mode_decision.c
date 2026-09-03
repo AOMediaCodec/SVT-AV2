@@ -717,22 +717,25 @@ static void inj_comp_modes(PictureControlSet* pcs, ModeDecisionContext* ctx, uin
         }
     }
 
+#if CONFIG_REMOVE_DIST_WTD_COMP
+    MD_COMP_TYPE best_type = svt_aom_determine_best_compound_type(pcs, ctx, tot_comp_types);
+    if (best_type != MD_COMP_AVG) {
+        determine_compound_mode(pcs, ctx, avg_cand, best_type);
+    }
+#else
     // The candidate count to be used to track number of inj cands, and the index of fast_cand_array for new candidates
     uint32_t cand_count = *total_cand_count;
-#if CONFIG_REMOVE_DIST_WTD_COMP
-    for (MD_COMP_TYPE cur_type = MD_COMP_DIFF0; cur_type < tot_comp_types; cur_type++) {
-#else
     for (MD_COMP_TYPE cur_type = MD_COMP_DIST; cur_type < tot_comp_types; cur_type++) {
         if (ctx->inter_comp_ctrls.no_sym_dist && cur_type == MD_COMP_DIST && ref_idx_0 == 0 && ref_idx_1 == 0) {
             continue;
         }
-#endif
         ModeDecisionCandidate* cand = &ctx->fast_cand_array[cand_count];
         svt_memcpy(cand, &ctx->fast_cand_array[avg_cand_idx], sizeof(ModeDecisionCandidate));
         determine_compound_mode(pcs, ctx, cand, cur_type);
         INC_MD_CAND_CNT(cand_count, pcs->ppcs->max_can_count);
     }
     *total_cand_count = cand_count;
+#endif
 }
 
 static void av2_inject_cwp_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx,

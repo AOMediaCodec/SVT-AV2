@@ -408,6 +408,8 @@ static void av1_model_rd_curvfit(BlockSize bsize, double sse_norm, double xqr, d
     *distbysse_f        = pdist[1];
 }
 
+#define MAX_MASK_VALUE (1 << WEDGE_WEIGHT_BITS)
+
 // Fits a curve for rate and distortion using as feature:
 // log2(sse_norm/qstep^2)
 static void model_rd_with_curvfit(PictureControlSet* pcs, BlockSize plane_bsize, int64_t sse, int num_samples,
@@ -536,9 +538,9 @@ static int get_wedge_cost(BLOCK_SIZE bsize, int8_t wedge_index, const ModeCosts*
     return wedge_cost;
 }
 
-static void pick_wedge(PictureControlSet* pcs, ModeDecisionContext* ctx, const BlockSize bsize, const uint8_t* const p0,
-                       const int16_t* const residual1, const int16_t* const diff10, int8_t* const best_wedge_sign,
-                       int8_t* const best_wedge_index) {
+static int64_t pick_wedge(PictureControlSet* pcs, ModeDecisionContext* ctx, const BlockSize bsize, const uint8_t* const p0,
+                          const int16_t* const residual1, const int16_t* const diff10, int8_t* const best_wedge_sign,
+                          int8_t* const best_wedge_index) {
     uint8_t            hbd_md      = ctx->hbd_md == SVT_DUAL_BIT_MD ? SVT_8_BIT_MD : ctx->hbd_md;
     uint32_t           full_lambda = hbd_md ? ctx->rdmult[SVT_10_BIT_MD] : ctx->rdmult[SVT_8_BIT_MD];
     PictureBufferDesc* src_pic     = hbd_md ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
@@ -603,6 +605,7 @@ static void pick_wedge(PictureControlSet* pcs, ModeDecisionContext* ctx, const B
             best_rd           = rd;
         }
     }
+    return best_rd;
 }
 
 // Choose the best wedge index the specified sign
@@ -643,24 +646,25 @@ int64_t pick_wedge_fixed_sign(PictureControlSet* pcs, ModeDecisionContext* ctx, 
     return best_rd; //- RDCOST(x->rdmult, x->wedge_idx_cost[bsize][*best_wedge_index], 0);
 }
 
-static void pick_interinter_wedge(PictureControlSet* pcs, ModeDecisionContext* ctx,
-                                  InterInterCompoundData* interinter_comp, const BlockSize bsize,
-                                  const uint8_t* const p0, const int16_t* const residual1,
-                                  const int16_t* const diff10) {
+static int64_t pick_interinter_wedge(PictureControlSet* pcs, ModeDecisionContext* ctx,
+                                     InterInterCompoundData* interinter_comp, const BlockSize bsize,
+                                     const uint8_t* const p0, const int16_t* const residual1,
+                                     const int16_t* const diff10) {
     int8_t wedge_index = -1;
     int8_t wedge_sign  = 0;
 
     assert(SV1_is_interinter_compound_used(COMPOUND_WEDGE, bsize));
     //TODO: OMK+CHKN to check on FIX_RATE_E_WEDGE
 
-    pick_wedge(pcs, ctx, bsize, p0, residual1, diff10, &wedge_sign, &wedge_index);
+    int64_t best_rd              = pick_wedge(pcs, ctx, bsize, p0, residual1, diff10, &wedge_sign, &wedge_index);
     interinter_comp->wedge_sign  = wedge_sign;
     interinter_comp->wedge_index = wedge_index;
+    return best_rd;
 }
 
-static void pick_interinter_seg(PictureControlSet* pcs, ModeDecisionContext* ctx,
-                                InterInterCompoundData* interinter_comp, const BlockSize bsize, const uint8_t* const p0,
-                                const uint8_t* const p1, const int16_t* const residual1, const int16_t* const diff10) {
+static int64_t pick_interinter_seg(PictureControlSet* pcs, ModeDecisionContext* ctx,
+                                   InterInterCompoundData* interinter_comp, const BlockSize bsize, const uint8_t* const p0,
+                                   const uint8_t* const p1, const int16_t* const residual1, const int16_t* const diff10) {
     uint8_t           hbd_md      = ctx->hbd_md == SVT_DUAL_BIT_MD ? SVT_8_BIT_MD : ctx->hbd_md;
     uint32_t          full_lambda = hbd_md ? ctx->rdmult[SVT_10_BIT_MD] : ctx->rdmult[SVT_8_BIT_MD];
     const int         bw          = SV1_block_size_wide[bsize];
@@ -701,6 +705,7 @@ static void pick_interinter_seg(PictureControlSet* pcs, ModeDecisionContext* ctx
     }
 
     interinter_comp->mask_type = best_mask_type;
+    return best_rd;
 }
 
 static void pick_interinter_mask(PictureControlSet* pcs, ModeDecisionContext* ctx,
@@ -714,6 +719,72 @@ static void pick_interinter_mask(PictureControlSet* pcs, ModeDecisionContext* ct
     } else {
         assert(0);
     }
+}
+
+MD_COMP_TYPE svt_aom_determine_best_compound_type(PictureControlSet* pcs, ModeDecisionContext* ctx,
+                                                  MD_COMP_TYPE tot_comp_types) {
+    AV2_COMMON* const  cm          = pcs->ppcs->av2_cm;
+    MACROBLOCKD* const xd          = &ctx->av2x->e_mbd;
+    const BlockSize    bsize       = ctx->blk_geom->bsize;
+    const BLOCK_SIZE   av2_bsize   = av1_to_av2_bsize[bsize];
+    const int          n           = 1 << svt_num_pels_log2_lookup[bsize];
+    uint8_t            hbd_md      = ctx->hbd_md == SVT_DUAL_BIT_MD ? SVT_8_BIT_MD : ctx->hbd_md;
+    uint32_t           full_lambda = hbd_md ? ctx->rdmult[SVT_10_BIT_MD] : ctx->rdmult[SVT_8_BIT_MD];
+    const ModeCosts*   mode_costs  = &ctx->md_rate_est_ctx->mode_costs;
+
+    MB_MODE_INFO tmp_mbmi;
+    memset(&tmp_mbmi, 0, sizeof(tmp_mbmi));
+    tmp_mbmi.sb_type[PLANE_TYPE_Y] = av2_bsize;
+
+    DECLARE_ALIGNED(16, uint8_t, avg_mask[MAX_SB_SQUARE]);
+    memset(avg_mask, MAX_MASK_VALUE / 2, n);
+    uint64_t avg_sse  = svt_av2_wedge_sse_from_residuals(ctx->residual1, ctx->diff10, avg_mask, n);
+    int      avg_rate = 0;
+    int64_t  avg_dist = (int64_t)avg_sse;
+    if (ctx->inter_comp_ctrls.use_rate) {
+        model_rd_with_curvfit(pcs, bsize, avg_sse, n, &avg_rate, &avg_dist, ctx, full_lambda);
+    }
+    tmp_mbmi.comp_group_idx       = 0;
+    tmp_mbmi.interinter_comp.type = COMPOUND_AVERAGE;
+    avg_rate += svt_aom_calc_masked_type_cost(cm, xd, &tmp_mbmi, mode_costs);
+
+    int64_t      best_rd   = RDCOST(full_lambda, avg_rate, avg_dist);
+    MD_COMP_TYPE best_type = MD_COMP_AVG;
+
+#if CONFIG_REMOVE_DIST_WTD_COMP
+    if (tot_comp_types > MD_COMP_AVG + 1) {
+#else
+    if (tot_comp_types > MD_COMP_DIST) {
+#endif
+        if (!is_thin_4xn_nx4_block(av2_bsize)) {
+            InterInterCompoundData diff_scratch;
+            memset(&diff_scratch, 0, sizeof(diff_scratch));
+            int64_t diff_rd = pick_interinter_seg(
+                pcs, ctx, &diff_scratch, bsize, ctx->pred0, ctx->pred1, ctx->residual1, ctx->diff10);
+            tmp_mbmi.comp_group_idx       = 1;
+            tmp_mbmi.interinter_comp.type = COMPOUND_DIFFWTD;
+            diff_rd += RDCOST(full_lambda, svt_aom_calc_masked_type_cost(cm, xd, &tmp_mbmi, mode_costs), 0);
+            if (diff_rd < best_rd) {
+                best_rd   = diff_rd;
+                best_type = MD_COMP_DIFF0;
+            }
+        }
+
+        if (tot_comp_types == MD_COMP_TYPES && get_wedge_types_lookup(av2_bsize) > 0) {
+            InterInterCompoundData wedge_scratch;
+            memset(&wedge_scratch, 0, sizeof(wedge_scratch));
+            int64_t wedge_rd = pick_interinter_wedge(pcs, ctx, &wedge_scratch, bsize, ctx->pred0, ctx->residual1, ctx->diff10);
+            tmp_mbmi.comp_group_idx              = 1;
+            tmp_mbmi.interinter_comp.type        = COMPOUND_WEDGE;
+            tmp_mbmi.interinter_comp.wedge_index = wedge_scratch.wedge_index;
+            wedge_rd += RDCOST(full_lambda, svt_aom_calc_masked_type_cost(cm, xd, &tmp_mbmi, mode_costs), 0);
+            if (wedge_rd < best_rd) {
+                best_rd   = wedge_rd;
+                best_type = MD_COMP_WEDGE;
+            }
+        }
+    }
+    return best_type;
 }
 
 //
