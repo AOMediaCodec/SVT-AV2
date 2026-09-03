@@ -78,6 +78,7 @@ bool svt_find_projection(int np, int* pts1, int* pts2, BlockSize bsize, const Mv
                          int mi_row, int mi_col);
 
 int svt_get_shear_params(WarpedMotionParams* wm);
+int svt_is_affine_shear_allowed(int16_t alpha, int16_t beta, int16_t gamma, int16_t delta);
 
 void svt_warp_plane(WarpedMotionParams* wm, const uint8_t* const ref, int width, int height, int stride, uint8_t* pred,
                     int p_col, int p_row, int p_width, int p_height, int p_stride, int subsampling_x, int subsampling_y,
