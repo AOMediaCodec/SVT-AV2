@@ -302,6 +302,9 @@ void svt_aom_global_motion_estimation(PictureParentControlSet* pcs, PictureBuffe
         gm->wmtype  = (TransformationType)model.wmtype;
         gm->invalid = model.invalid;
         av2_get_shear_params(gm, NULL);
+        if (!svt_is_affine_shear_allowed(gm->alpha, gm->beta, gm->gamma, gm->delta)) {
+            *gm = default_warp_params;
+        }
     }
 }
 
