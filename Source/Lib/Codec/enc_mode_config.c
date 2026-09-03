@@ -4099,7 +4099,8 @@ void svt_aom_set_dist_based_ref_pruning_controls(ModeDecisionContext* ctx, uint8
         ref_pruning_ctrls->enabled = 0;
         break;
     case 1:
-        ref_pruning_ctrls->enabled = 1;
+        ref_pruning_ctrls->enabled          = 1;
+        ref_pruning_ctrls->reduce_comp_refs = 2;
 
         ref_pruning_ctrls->max_dev_to_best[PA_ME_GROUP]         = (uint32_t)~0;
         ref_pruning_ctrls->max_dev_to_best[UNI_3x3_GROUP]       = (uint32_t)~0;
@@ -4129,7 +4130,8 @@ void svt_aom_set_dist_based_ref_pruning_controls(ModeDecisionContext* ctx, uint8
         break;
 
     case 2:
-        ref_pruning_ctrls->enabled = 1;
+        ref_pruning_ctrls->enabled          = 1;
+        ref_pruning_ctrls->reduce_comp_refs = 2;
 
         ref_pruning_ctrls->max_dev_to_best[PA_ME_GROUP]         = (uint32_t)~0;
         ref_pruning_ctrls->max_dev_to_best[UNI_3x3_GROUP]       = (uint32_t)~0;
@@ -4158,7 +4160,8 @@ void svt_aom_set_dist_based_ref_pruning_controls(ModeDecisionContext* ctx, uint8
 
         break;
     case 3:
-        ref_pruning_ctrls->enabled = 1;
+        ref_pruning_ctrls->enabled          = 1;
+        ref_pruning_ctrls->reduce_comp_refs = 2;
 
         ref_pruning_ctrls->max_dev_to_best[PA_ME_GROUP]         = 30;
         ref_pruning_ctrls->max_dev_to_best[UNI_3x3_GROUP]       = 30;
@@ -4187,7 +4190,8 @@ void svt_aom_set_dist_based_ref_pruning_controls(ModeDecisionContext* ctx, uint8
 
         break;
     case 4:
-        ref_pruning_ctrls->enabled = 1;
+        ref_pruning_ctrls->enabled          = 1;
+        ref_pruning_ctrls->reduce_comp_refs = 2;
 
         ref_pruning_ctrls->max_dev_to_best[PA_ME_GROUP]         = 30;
         ref_pruning_ctrls->max_dev_to_best[UNI_3x3_GROUP]       = 30;
@@ -4217,6 +4221,7 @@ void svt_aom_set_dist_based_ref_pruning_controls(ModeDecisionContext* ctx, uint8
         break;
     case 5:
         ref_pruning_ctrls->enabled                              = 1;
+        ref_pruning_ctrls->reduce_comp_refs                     = 2;
         ref_pruning_ctrls->max_dev_to_best[PA_ME_GROUP]         = 30;
         ref_pruning_ctrls->max_dev_to_best[UNI_3x3_GROUP]       = 0;
         ref_pruning_ctrls->max_dev_to_best[BI_3x3_GROUP]        = 30;
@@ -4245,6 +4250,7 @@ void svt_aom_set_dist_based_ref_pruning_controls(ModeDecisionContext* ctx, uint8
         break;
     case 6:
         ref_pruning_ctrls->enabled                              = 1;
+        ref_pruning_ctrls->reduce_comp_refs                     = 2;
         ref_pruning_ctrls->max_dev_to_best[PA_ME_GROUP]         = 30;
         ref_pruning_ctrls->max_dev_to_best[UNI_3x3_GROUP]       = 0;
         ref_pruning_ctrls->max_dev_to_best[BI_3x3_GROUP]        = 30;
@@ -4272,6 +4278,7 @@ void svt_aom_set_dist_based_ref_pruning_controls(ModeDecisionContext* ctx, uint8
         break;
     case 7:
         ref_pruning_ctrls->enabled                              = 1;
+        ref_pruning_ctrls->reduce_comp_refs                     = 2;
         ref_pruning_ctrls->max_dev_to_best[PA_ME_GROUP]         = 10;
         ref_pruning_ctrls->max_dev_to_best[UNI_3x3_GROUP]       = 0;
         ref_pruning_ctrls->max_dev_to_best[BI_3x3_GROUP]        = 10;
@@ -4299,7 +4306,8 @@ void svt_aom_set_dist_based_ref_pruning_controls(ModeDecisionContext* ctx, uint8
 
         break;
     case 8:
-        ref_pruning_ctrls->enabled = 1;
+        ref_pruning_ctrls->enabled          = 1;
+        ref_pruning_ctrls->reduce_comp_refs = 2;
 
         ref_pruning_ctrls->max_dev_to_best[PA_ME_GROUP]         = 0;
         ref_pruning_ctrls->max_dev_to_best[UNI_3x3_GROUP]       = 0;

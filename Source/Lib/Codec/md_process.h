@@ -152,6 +152,8 @@ typedef struct RefPruningControls {
     uint8_t  check_closest_multiplier;
     // 0: OFF; 1: limit the injection to the closest references based on distance (LAST/BWD)
     uint8_t closest_refs[TOT_INTER_GROUP];
+    // 0: OFF; N>0: restrict non-NEAR_NEARMV compound ref pairs to the top N of comp_ref_priority
+    uint8_t reduce_comp_refs;
 } RefPruningControls;
 
 typedef struct DepthRemovalCtrls {
