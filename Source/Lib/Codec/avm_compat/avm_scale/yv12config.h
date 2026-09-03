@@ -183,6 +183,9 @@ typedef struct yv12_buffer_config {
 int avm_realloc_frame_buffer(YV12_BUFFER_CONFIG* ybf, int width, int height, int ss_x, int ss_y, int border,
                              int byte_alignment, void* fb, void* cb, void* cb_priv, bool alloc_pyramid);
 
+int avm_realloc_tip_frame_buffer(YV12_BUFFER_CONFIG* ybf, int width, int height, int ss_x, int ss_y, int border,
+                                 int byte_alignment, void* fb, void* cb, void* cb_priv, bool alloc_pyramid);
+
 // int avm_free_frame_buffer(YV12_BUFFER_CONFIG *ybf);
 
 /*!\endcond */

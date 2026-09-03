@@ -15,6 +15,8 @@
 #include "config/avm_dsp_rtcd.h"
 #include "av2/common/reconinter.h"
 #include "pic_buffer_desc.h"
+#include "svt_malloc.h"
+#include "avm_compat/avm_dsp/psnr.h"
 
 void av2_enc_calc_subpel_params(const MV *const src_mv,
                                 InterPredParams *const inter_pred_params,
@@ -982,7 +984,7 @@ static AVM_INLINE void tip_setup_tip_frame_planes(
                             blk_col_end, mvs_stride, unit_blk_size,
                             MAX_BLOCK_SIZE_WITH_SAME_MV, mc_buf, tmp_conv_dst,
                             calc_subpel_params_func, copy_refined_mvs);
-  //CHKN_TIP_TEMP
+  //CHKN_TIP_TEMP  +  TODO
   avm_extend_frame_borders_c(&cm->tip_ref.tip_frame->buf, av2_num_planes(cm),
                            cm->decoding);
 }
@@ -1004,26 +1006,42 @@ void av2_setup_tip_frame(AV2_COMMON *cm, MACROBLOCKD *xd, uint16_t **mc_buf,
 static AVM_INLINE void decide_tip_setting_and_setup_tip_frame(
     AV2_COMMON *const cm, PictureBufferDesc *source_pic) {
 
-      //CHKN adapt
   MACROBLOCKD xd_local;
-  CONV_BUF_TYPE tmp_conv_dst[MAX_SB_SQUARE];
-  int opfl_vxy_bufs[4 * N_OF_OFFSETS];
-  int16_t opfl_gxy_bufs[4 * MAX_SB_SQUARE];
-  uint16_t opfl_dst_bufs[2 * MAX_SB_SQUARE];
+  CONV_BUF_TYPE *tmp_conv_dst =
+      (CONV_BUF_TYPE *)svt_aom_malloc(sizeof(*tmp_conv_dst) * MAX_SB_SQUARE);
+  int *opfl_vxy_bufs =
+      (int *)svt_aom_malloc(sizeof(*opfl_vxy_bufs) * 4 * N_OF_OFFSETS);
+  int16_t *opfl_gxy_bufs = (int16_t *)svt_aom_malloc(sizeof(*opfl_gxy_bufs) *
+                                                     4 * MAX_SB_SQUARE);
+  uint16_t *opfl_dst_bufs = (uint16_t *)svt_aom_malloc(sizeof(*opfl_dst_bufs) *
+                                                       2 * MAX_SB_SQUARE);
+
+  if (!tmp_conv_dst || !opfl_vxy_bufs || !opfl_gxy_bufs || !opfl_dst_bufs) {
+    svt_aom_free(tmp_conv_dst);
+    svt_aom_free(opfl_vxy_bufs);
+    svt_aom_free(opfl_gxy_bufs);
+    svt_aom_free(opfl_dst_bufs);
+    cm->tip_global_wtd_index = 0;
+    return;
+  }
 
   memset(&xd_local, 0, sizeof(xd_local));
+  av2_setup_block_planes(&xd_local, cm->seq_params.subsampling_x,
+                         cm->seq_params.subsampling_y, av2_num_planes(cm));
+  xd_local.bd = cm->seq_params.bit_depth;
+  xd_local.mi_stride = cm->mi_params.mi_stride;
+  xd_local.tmp_conv_dst = tmp_conv_dst;
   xd_local.opfl_vxy_bufs = opfl_vxy_bufs;
   xd_local.opfl_gxy_bufs = opfl_gxy_bufs;
   xd_local.opfl_dst_bufs = opfl_dst_bufs;
 
-  Yv12BufferConfig svt_source;
+  YV12_BUFFER_CONFIG svt_source;
+  const YV12_BUFFER_CONFIG *svt_source_yv12 = NULL;
   const int have_source_pic = (source_pic != NULL);
   if (have_source_pic) {
-    svt_aom_link_eb_to_aom_buffer_desc(source_pic, &svt_source, 0, 0,
-                                       cm->seq_params.bit_depth > 8);
+    svt_aom_link_eb_to_avm_buffer_desc(source_pic, &svt_source, 0, 0);
+    svt_source_yv12 = &svt_source;
   }
-  //adapt
-
   if (cm->features.tip_frame_mode) {
     if (is_unequal_weighted_tip_allowed(cm)) {
       int64_t best_sse = INT64_MAX;
@@ -1037,9 +1055,9 @@ static AVM_INLINE void decide_tip_setting_and_setup_tip_frame(
 
         if (!have_source_pic) continue;
 
-        int64_t this_sse = avm_highbd_get_y_sse(&svt_source, tip_frame_buf);
-        this_sse += avm_highbd_get_u_sse(&svt_source, tip_frame_buf);
-        this_sse += avm_highbd_get_v_sse(&svt_source, tip_frame_buf);  //CHKN_TIP_TODO avm_highbd_sse
+        int64_t this_sse = avm_highbd_get_y_sse(svt_source_yv12, tip_frame_buf);
+        this_sse += avm_highbd_get_u_sse(svt_source_yv12, tip_frame_buf);
+        this_sse += avm_highbd_get_v_sse(svt_source_yv12, tip_frame_buf);
         if (this_sse < best_sse) {
           best_wtd_index = wtd_index;
           best_sse = this_sse;
@@ -1054,6 +1072,11 @@ static AVM_INLINE void decide_tip_setting_and_setup_tip_frame(
                         av2_enc_calc_subpel_params, 0 /* copy_refined_mvs */
     );
   }
+
+  svt_aom_free(tmp_conv_dst);
+  svt_aom_free(opfl_vxy_bufs);
+  svt_aom_free(opfl_gxy_bufs);
+  svt_aom_free(opfl_dst_bufs);
 }
 #define TIP_COUNT_THRESHOLD 6
 // This is an encoder-only function:
@@ -1096,8 +1119,8 @@ static AVM_INLINE int could_tip_mode_be_selected(AV2_COMMON *const cm) {
 
   return 0;
 }
-static AVM_INLINE void av2_enc_setup_tip_frame(AV2_COMMON *const cm,
-                                               PictureBufferDesc *source_pic) {
+void av2_enc_setup_tip_frame(AV2_COMMON *const cm,
+                             PictureBufferDesc *source_pic) {
 
   cm->tip_global_motion.as_int = 0;
   cm->tip_interp_filter = MULTITAP_SHARP;
