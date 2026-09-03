@@ -113,6 +113,65 @@ static int64_t txsearch_dist_px_domain(const AV2_COMMON* const cm, MACROBLOCKD* 
     return 16 * sse;
 }
 
+// Returns the number of IST set candidates to evaluate for the current primary tx type.
+static int get_ist_max_set_id(bool skip_stx, bool is_inter, int txw, int txh, TX_TYPE primary_tx_type) {
+    if (skip_stx || is_inter) {
+        return 1;
+    }
+    assert(primary_tx_type == DCT_DCT || primary_tx_type == ADST_ADST);
+    static const int max_set_id_ptx_type[4] = {IST_REDUCED_SEARCH_SET_SIZE, 1, 1, IST_REDUCED_SET_SIZE};
+    return (txw < 8 || txh < 8) ? IST_REDUCED_SEARCH_SET_SIZE : max_set_id_ptx_type[primary_tx_type];
+}
+
+// Maps a candidate search set index to the actual IST set ID.
+static uint8_t get_ist_set_id(int set_idx, bool is_inter, PREDICTION_MODE intra_mode, int txw, int txh,
+                              TX_TYPE primary_tx_type) {
+    if (is_inter) {
+        return (uint8_t)set_idx;
+    }
+    const int istm = stx_transpose_mapping[AVMMIN(intra_mode, SMOOTH_H_PRED)];
+    if (txw < 8 || txh < 8) {
+        return ist_intra_stx_mapping[istm][set_idx];
+    } else if (primary_tx_type == ADST_ADST) {
+        return ist_intra_stx_mapping_ADST_ADST[istm][set_idx];
+    } else {
+        return ist_intra_stx_mapping[istm][set_idx];
+    }
+}
+
+// Calculate distortion for a given transform candidate.
+static int64_t get_tx_blk_distortion(const AV2_COMMON* const cm, MACROBLOCKD* const xd,
+                                     const struct macroblock_plane* const p, const struct macroblockd_plane* const pd,
+                                     int plane, int block, int blk_row, int blk_col, TX_SIZE tx_size, TX_TYPE tx_type,
+                                     int visible_cols, int visible_rows, int64_t block_sse, uint16_t eob, int max_eob,
+                                     int64_t bd_round, int bd_shift, int shift, const tran_low_t* coeff,
+                                     const tran_low_t* dqcoeff) {
+    if (eob == 0) {
+        return block_sse;
+    }
+    int64_t       tx_dom_dist        = 0;
+    int64_t       this_sse           = INT64_MAX;
+    int64_t       sse_diff           = INT64_MAX;
+    const int64_t high_energy_thresh = (int64_t)128 * 128 * tx_size_2d[tx_size];
+    const int     is_high_energy     = (block_sse >= high_energy_thresh);
+    if (tx_size == TX_64X64 || is_high_energy) {
+        int64_t       ssz;
+        const int64_t err = svt_av2_block_error((const TranLow*)coeff, (const TranLow*)dqcoeff, max_eob, &ssz);
+        tx_dom_dist        = ((err + bd_round) >> bd_shift) >> shift;
+        this_sse           = ((ssz + bd_round) >> bd_shift) >> shift;
+        sse_diff           = block_sse - this_sse;
+    }
+    if (tx_size != TX_64X64 || !is_high_energy || (sse_diff * 2) < this_sse) {
+        int64_t dist = txsearch_dist_px_domain(
+            cm, xd, p, pd, plane, block, blk_row, blk_col, tx_size, tx_type, visible_cols, visible_rows);
+        if (is_high_energy && dist < tx_dom_dist) {
+            dist = tx_dom_dist;
+        }
+        return dist;
+    }
+    return tx_dom_dist + sse_diff;
+}
+
 void search_tx_type(ModeDecisionContext* md_ctx, const AV2_COMMON* const cm, MACROBLOCK* const x, int plane,
                     PLANE_TYPE plane_type, int block, TX_SIZE tx_size, int blk_row, int blk_col, BLOCK_SIZE plane_bsize,
                     const ENTROPY_CONTEXT* a, const ENTROPY_CONTEXT* l, int use_trellis) {
@@ -245,25 +304,11 @@ void search_tx_type(ModeDecisionContext* md_ctx, const AV2_COMMON* const cm, MAC
         const bool skip_stx = (t != DCT_DCT && t != ADST_ADST) ||
             (is_inter ? (t != DCT_DCT || txw < 16 || txh < 16) : (intra_mode >= PAETH_PRED)) || eob_found ||
             !xd->enable_ist;
-        int       max_set_id             = (skip_stx || is_inter) ? 1 : IST_SET_SIZE;
-        const int max_set_id_ptx_type[4] = {IST_REDUCED_SEARCH_SET_SIZE, 1, 1, IST_REDUCED_SET_SIZE};
-        if (max_set_id == IST_SET_SIZE) {
-            max_set_id = (txw < 8 || txh < 8) ? IST_REDUCED_SEARCH_SET_SIZE : max_set_id_ptx_type[t];
-        }
+        const int max_set_id = get_ist_max_set_id(skip_stx, is_inter, txw, txh, t);
 
         bool skip_idx = false;
         for (int set_idx = 0; set_idx < max_set_id; ++set_idx) {
-            uint8_t set_id = (uint8_t)set_idx;
-            if (!is_inter) {
-                const int istm = stx_transpose_mapping[AVMMIN(intra_mode, SMOOTH_H_PRED)];
-                if (txw < 8 || txh < 8) {
-                    set_id = ist_intra_stx_mapping[istm][set_idx];
-                } else if (t == ADST_ADST) {
-                    set_id = ist_intra_stx_mapping_ADST_ADST[istm][set_idx];
-                } else {
-                    set_id = ist_intra_stx_mapping[istm][set_idx];
-                }
-            }
+            const uint8_t set_id = get_ist_set_id(set_idx, is_inter, intra_mode, txw, txh, t);
             const int max_stx = (xd->enable_ist && !eob_found) ? STX_TYPES : 1;
             for (int stx = 0; stx < max_stx; ++stx) {
                 if (set_idx && !stx) {
@@ -339,33 +384,26 @@ void search_tx_type(ModeDecisionContext* md_ctx, const AV2_COMMON* const cm, MAC
                     continue;
                 }
 
-                int64_t dist;
-                if (*eob == 0) {
-                    dist = block_sse;
-                } else {
-                    int64_t       tx_dom_dist        = 0;
-                    int64_t       this_sse           = INT64_MAX;
-                    int64_t       sse_diff           = INT64_MAX;
-                    const int64_t high_energy_thresh = (int64_t)128 * 128 * tx_size_2d[tx_size];
-                    const int     is_high_energy     = (block_sse >= high_energy_thresh);
-                    if (tx_size == TX_64X64 || is_high_energy) {
-                        int64_t       ssz;
-                        const int64_t err = svt_av2_block_error(
-                            (const TranLow*)coeff, (const TranLow*)dqcoeff, max_eob, &ssz);
-                        tx_dom_dist = ((err + bd_round) >> bd_shift) >> shift;
-                        this_sse    = ((ssz + bd_round) >> bd_shift) >> shift;
-                        sse_diff    = block_sse - this_sse;
-                    }
-                    if (tx_size != TX_64X64 || !is_high_energy || (sse_diff * 2) < this_sse) {
-                        dist = txsearch_dist_px_domain(
-                            cm, xd, p, pd, plane, block, blk_row, blk_col, tx_size, cand, visible_cols, visible_rows);
-                        if (is_high_energy && dist < tx_dom_dist) {
-                            dist = tx_dom_dist;
-                        }
-                    } else {
-                        dist = tx_dom_dist + sse_diff;
-                    }
-                }
+                const int64_t dist = get_tx_blk_distortion(cm,
+                                                           xd,
+                                                           p,
+                                                           pd,
+                                                           plane,
+                                                           block,
+                                                           blk_row,
+                                                           blk_col,
+                                                           tx_size,
+                                                           cand,
+                                                           visible_cols,
+                                                           visible_rows,
+                                                           block_sse,
+                                                           *eob,
+                                                           max_eob,
+                                                           bd_round,
+                                                           bd_shift,
+                                                           shift,
+                                                           coeff,
+                                                           dqcoeff);
 
                 const int64_t rd = RDCOST(x->rdmult, rate, dist);
                 if (rd < best_rd) {
