@@ -4351,6 +4351,15 @@ static bool is_valid_av2_split_partition(PictureControlSet* pcs, ModeDecisionCon
         }
     }
 
+    if (pc_tree->tested_blk) {
+        // distortion/rate are scaled by block size; distortion is shifted by 4 b/c blk_data->full_dist is shifted by 4 in MD
+        if (pc_tree->blk_data->full_dist <
+                (uint64_t)((block_size_wide[bsize] * block_size_high[bsize] * ctx->part_ctrls.dist_exit_th) << 4) &&
+            pc_tree->blk_data->total_rate < (uint64_t)(ctx->part_ctrls.rate_exit_th * num_pels_log2_lookup[bsize])) {
+            return false;
+        }
+    }
+
     return partition_allowed[partition];
 }
 

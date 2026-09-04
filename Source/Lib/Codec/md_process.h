@@ -373,6 +373,10 @@ typedef struct PartitionCtrls {
     uint16_t ext_part_rate_th;
     // If true, skip testing extended partitions when NONE is the best partition so far (inter frames only)
     bool prune_ext_part_none;
+    // Skip testing the recursive blocks if the distortion and the rate of the NONE block are below the thresholds (thresholds are scaled by bsize info).
+    // 0: off, higher is more aggressive
+    uint32_t dist_exit_th;
+    uint32_t rate_exit_th;
 } PartitionCtrls;
 
 typedef struct TxsControls {
