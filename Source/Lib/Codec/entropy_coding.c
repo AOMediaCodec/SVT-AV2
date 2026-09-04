@@ -2657,6 +2657,15 @@ static AVM_INLINE void pack_inter_mode_mvs(AV2_COMMON* const cm, MACROBLOCK* x, 
     const BLOCK_SIZE                    bsize           = mbmi->sb_type[PLANE_TYPE_Y];
     const MvSubpelPrecision             pb_mv_precision = mbmi->pb_mv_precision;
 
+    //CHKN_TIP_TEMP
+    if (mbmi->ref_frame[0] == TIP_FRAME) {
+        //printf("TIP at EC\n");
+    }
+    if(cm->cur_frame->display_order_hint==2 && mbmi->mode == NEWMV && bsize==BLOCK_8X8 &&  xd->mi_row == 0 && xd->mi_col==4){
+      //printf("");
+    }
+   
+
     const int is_intrabc  = is_intrabc_block(mbmi, xd->tree_type);
     const int is_inter    = is_inter_block(mbmi, xd->tree_type) && !is_intrabc;
     const int is_compound = has_second_ref(mbmi);
@@ -2804,11 +2813,11 @@ static AVM_INLINE void pack_inter_mode_mvs(AV2_COMMON* const cm, MACROBLOCK* x, 
 
         av2_collect_neighbors_ref_counts(xd);
 
-        // if (is_tip_allowed(cm, xd)) {
-        //   const int tip_ctx = get_tip_ctx(xd);
-        //   avm_write_symbol(w, is_tip_ref_frame(mbmi->ref_frame[0]),
-        //                    ec_ctx->tip_cdf[tip_ctx], 2);
-        // }
+        if (is_tip_allowed(cm, xd)) {
+          const int tip_ctx = get_tip_ctx(xd);
+          avm_write_symbol(w, is_tip_ref_frame(mbmi->ref_frame[0]),
+                           ec_ctx->tip_cdf[tip_ctx], 2);
+        }
 
         if (!is_tip_ref_frame(mbmi->ref_frame[0])) {
             write_ref_frames(cm, xd, w);

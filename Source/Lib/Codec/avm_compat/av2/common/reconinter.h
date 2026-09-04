@@ -765,64 +765,64 @@ static INLINE int is_refinemv_allowed(const AV2_COMMON *const cm,
 // check if any mv refinement mode is allowed in TIP at frame level
 static INLINE int is_any_mv_refinement_allowed_in_tip(
      const AV2_COMMON *const cm) {
-//   if (!cm->has_both_sides_refs) return 0;
-//
-//   if (cm->features.opfl_refine_type == REFINE_NONE &&
-//       !cm->seq_params.enable_refinemv)
+  if (!cm->has_both_sides_refs) return 0;
+
+  if (cm->features.opfl_refine_type == REFINE_NONE &&
+      !cm->seq_params.enable_refinemv)
      return 0;
-//
-//   if (!cm->seq_params.enable_tip_refinemv) return 0;
-//
-//   const int tip_wtd_index = cm->tip_global_wtd_index;
-//   const int8_t tip_weight = tip_weighting_factors[tip_wtd_index];
-//   if (tip_weight != TIP_EQUAL_WTD) return 0;
-//
-//   return 1;
+
+  if (!cm->seq_params.enable_tip_refinemv) return 0;
+
+  const int tip_wtd_index = cm->tip_global_wtd_index;
+  const int8_t tip_weight = tip_weighting_factors[tip_wtd_index];
+  if (tip_weight != TIP_EQUAL_WTD) return 0;
+
+  return 1;
  }
-//
-// // check if any refinement algorithm is applied in TIP at block level
-// static INLINE int is_tip_block_with_mv_refinement(const AV2_COMMON *const cm,
-//                                                   const MACROBLOCKD *xd) {
-//   if (!is_any_mv_refinement_allowed_in_tip(cm)) return 0;
-//
-//   if (cm->features.tip_frame_mode == TIP_FRAME_AS_OUTPUT) {
-//     // No OPFL and subblock MV refinement on TIP direct output mode when
-//     // the interpolation filter is not MULTITAP_SHARP
-//     if (cm->tip_interp_filter != MULTITAP_SHARP) return 0;
-//
-//     // No subblock MV refinement on TIP direct output mode when the
-//     // interpolation filter is MULTITAP_SHARP
-//     if (cm->seq_params.enable_opfl_refine == AVM_OPFL_REFINE_NONE) return 0;
-//   }
-//
-//   if (cm->features.tip_frame_mode == TIP_FRAME_AS_REF) {
-//     // No OPFL MV refinement on TIP reference mode when the coding block
-//     // is 256x256
-//     const MB_MODE_INFO *mi = xd->mi[0];
-//
-//     const int bw = block_size_wide[mi->sb_type[xd->tree_type == CHROMA_PART]];
-//     const int bh = block_size_high[mi->sb_type[xd->tree_type == CHROMA_PART]];
-//     if (bw >= 256 && bh >= 256 && !cm->seq_params.enable_refinemv) return 0;
-//   }
-//
-//   return 1;
-// }
-//
-// // Is the coding block a TIP 16x16 coding block.
-// static AVM_INLINE bool is_tip_coded_as_16x16_block(const AV2_COMMON *cm,
-//                                                    const MB_MODE_INFO *mi) {
-//   if (!is_tip_ref_frame(mi->ref_frame[0])) return false;
-//
-//   const int bw = block_size_wide[mi->sb_type[0]];
-//   const int bh = block_size_high[mi->sb_type[0]];
-//
-//   bool is_tip_16_16 = disable_opfl_for_16x16_tip_ref(
-//       cm->features.tip_frame_mode, bw, bh, cm->seq_params.enable_tip_refinemv);
-//   is_tip_16_16 |= disable_opfl_for_tip_direct(
-//       cm->features.tip_frame_mode, cm->tip_interp_filter,
-//       cm->seq_params.enable_tip_refinemv);
-//   return is_tip_16_16;
-// }
+
+// check if any refinement algorithm is applied in TIP at block level
+static INLINE int is_tip_block_with_mv_refinement(const AV2_COMMON *const cm,
+                                                  const MACROBLOCKD *xd) {
+  if (!is_any_mv_refinement_allowed_in_tip(cm)) return 0;
+
+  if (cm->features.tip_frame_mode == TIP_FRAME_AS_OUTPUT) {
+    // No OPFL and subblock MV refinement on TIP direct output mode when
+    // the interpolation filter is not MULTITAP_SHARP
+    if (cm->tip_interp_filter != MULTITAP_SHARP) return 0;
+
+    // No subblock MV refinement on TIP direct output mode when the
+    // interpolation filter is MULTITAP_SHARP
+    if (cm->seq_params.enable_opfl_refine == AVM_OPFL_REFINE_NONE) return 0;
+  }
+
+  if (cm->features.tip_frame_mode == TIP_FRAME_AS_REF) {
+    // No OPFL MV refinement on TIP reference mode when the coding block
+    // is 256x256
+    const MB_MODE_INFO *mi = xd->mi[0];
+
+    const int bw = block_size_wide[mi->sb_type[xd->tree_type == CHROMA_PART]];
+    const int bh = block_size_high[mi->sb_type[xd->tree_type == CHROMA_PART]];
+    if (bw >= 256 && bh >= 256 && !cm->seq_params.enable_refinemv) return 0;
+  }
+
+  return 1;
+}
+
+// Is the coding block a TIP 16x16 coding block.
+static AVM_INLINE bool is_tip_coded_as_16x16_block(const AV2_COMMON *cm,
+                                                   const MB_MODE_INFO *mi) {
+  if (!is_tip_ref_frame(mi->ref_frame[0])) return false;
+
+  const int bw = block_size_wide[mi->sb_type[0]];
+  const int bh = block_size_high[mi->sb_type[0]];
+
+  bool is_tip_16_16 = disable_opfl_for_16x16_tip_ref(
+      cm->features.tip_frame_mode, bw, bh, cm->seq_params.enable_tip_refinemv);
+  is_tip_16_16 |= disable_opfl_for_tip_direct(
+      cm->features.tip_frame_mode, cm->tip_interp_filter,
+      cm->seq_params.enable_tip_refinemv);
+  return is_tip_16_16;
+}
 
 // check if unequal weight is allowed for TIP at frame level
 static INLINE int is_unequal_weighted_tip_allowed(const AV2_COMMON *const cm) {
@@ -856,9 +856,9 @@ static INLINE void set_tip_interp_weight_factor(
 static INLINE int is_refinemv_allowed_tip_blocks(const AV2_COMMON *const cm,
                                                  const MB_MODE_INFO *mbmi) {
   assert(is_tip_ref_frame(mbmi->ref_frame[0]));
-  return 0;//cm->seq_params.enable_refinemv && cm->seq_params.enable_tip_refinemv &&
-         //is_refinemv_allowed_reference(cm, mbmi) &&
-         //(cm->features.tip_frame_mode != TIP_FRAME_AS_OUTPUT);
+  return cm->seq_params.enable_refinemv && cm->seq_params.enable_tip_refinemv &&
+         is_refinemv_allowed_reference(cm, mbmi) &&
+         (cm->features.tip_frame_mode != TIP_FRAME_AS_OUTPUT);
 }
 
 // check if the refinemv mode is allowed for a given block for skip mode
@@ -1350,11 +1350,11 @@ bool av2_build_morph_pred(const AV2_COMMON *const cm, MACROBLOCKD *const xd,
                           const BLOCK_SIZE bsize, const int mi_row,
                           const int mi_col);
 
-// static AVM_INLINE bool is_subblock_outside(int x, int y, int mi_cols,
-//                                            int mi_rows, int build_for_decode) {
-//   if (!build_for_decode) return 0;
-//   return (x >= mi_cols * MI_SIZE || y >= mi_rows * MI_SIZE);
-// }
+static AVM_INLINE bool is_subblock_outside(int x, int y, int mi_cols,
+                                           int mi_rows, int build_for_decode) {
+  if (!build_for_decode) return 0;
+  return (x >= mi_cols * MI_SIZE || y >= mi_rows * MI_SIZE);
+}
 
 /* clang-format on */
 #ifdef __cplusplus

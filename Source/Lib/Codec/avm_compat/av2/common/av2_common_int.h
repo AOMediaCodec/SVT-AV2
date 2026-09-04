@@ -5820,13 +5820,13 @@ static INLINE int opfl_allowed_cur_pred_mode(const AV2_COMMON *cm,
 
 // Check if the optical flow MV refinement is disabled and 16x16 TIP block can
 // be used in the TIP-ref block case.
-// static AVM_INLINE bool disable_opfl_for_16x16_tip_ref(
-//     TIP_FRAME_MODE tip_frame_mode, int bw, int bh, int enable_tip_refinemv) {
-//   if (!enable_tip_refinemv && tip_frame_mode == TIP_FRAME_AS_REF && bw >= 16 &&
-//       bh >= 16)
-//     return true;
-//   return (tip_frame_mode == TIP_FRAME_AS_REF && bw >= 256 && bh >= 256);
-// }
+static AVM_INLINE bool disable_opfl_for_16x16_tip_ref(
+    TIP_FRAME_MODE tip_frame_mode, int bw, int bh, int enable_tip_refinemv) {
+  if (!enable_tip_refinemv && tip_frame_mode == TIP_FRAME_AS_REF && bw >= 16 &&
+      bh >= 16)
+    return true;
+  return (tip_frame_mode == TIP_FRAME_AS_REF && bw >= 256 && bh >= 256);
+}
 
 // Check if the optical flow MV refinement is disabled in the TIP-direct block
 // case.
@@ -5856,15 +5856,15 @@ static AVM_INLINE BLOCK_SIZE get_tip_bsize_from_bw_bh(int bw, int bh) {
 }
 
 // Obtain the tip block size of a TIP-ref block.
-// static AVM_INLINE BLOCK_SIZE get_unit_bsize_for_tip_ref(
-//     TIP_FRAME_MODE tip_frame_mode, int bw, int bh, int enable_tip_refinemv) {
-//   if (disable_opfl_for_16x16_tip_ref(tip_frame_mode, bw, bh,
-//                                      enable_tip_refinemv)) {
-//     return BLOCK_16X16;
-//   } else {
-//     return BLOCK_8X8;
-//   }
-// }
+static AVM_INLINE BLOCK_SIZE get_unit_bsize_for_tip_ref(
+    TIP_FRAME_MODE tip_frame_mode, int bw, int bh, int enable_tip_refinemv) {
+  if (disable_opfl_for_16x16_tip_ref(tip_frame_mode, bw, bh,
+                                     enable_tip_refinemv)) {
+    return BLOCK_16X16;
+  } else {
+    return BLOCK_8X8;
+  }
+}
 
 // Obtain the tip block size of a TIP-direct block.
 static AVM_INLINE BLOCK_SIZE get_unit_bsize_for_tip_frame(

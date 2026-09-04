@@ -824,17 +824,29 @@ static void av2_inject_cwp_candidates(PictureControlSet* pcs, ModeDecisionContex
 
 static void av2_inject_near_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t* cand_total_cnt,
                                        const bool allow_bipred) {
+    const AV2_COMMON* const cm        = pcs->ppcs->av2_cm;
     uint32_t               cand_idx   = *cand_total_cnt;
     ModeDecisionCandidate* cand_array = ctx->fast_cand_array;
 
     MACROBLOCK* const  x   = ctx->av2x;
     MACROBLOCKD* const xd  = &x->e_mbd;
 
+    int is_tip = is_tip_allowed(cm, xd) ? 1 : 0;
+
+    //if(is_tip)
+    //printf("TIP at inj\n");
+
     // Loop over all ref frames (single ref and bipred)
-    for (int ref_it = 0; ref_it < ctx->av2_tot_ref_frame_types; ref_it++) {
-        const MV_REFERENCE_FRAME ref_frame_type = ctx->av2_ref_frame_type_arr[ref_it];
+    for (int ref_it = 0; ref_it < ctx->av2_tot_ref_frame_types + is_tip; ref_it++) {
+        const MV_REFERENCE_FRAME ref_frame_type =  
+        (ref_it == ctx->av2_tot_ref_frame_types) ? TIP_FRAME : ctx->av2_ref_frame_type_arr[ref_it];
+      
         MV_REFERENCE_FRAME       rf[2];
         av2_set_ref_frame(rf, ref_frame_type);
+
+         if(rf[0]==TIP_FRAME){
+          //printf("TIP at inj\n");
+         }
 
         //single ref/list
         if (rf[1] == NONE_FRAME) {
@@ -850,7 +862,7 @@ static void av2_inject_near_candidates(PictureControlSet* pcs, ModeDecisionConte
                 int_mv to_inj_mv = xd->ref_mv_stack[rf[0]][drli].this_mv;
 
                 if (!mv_is_already_injected(ctx, to_inj_mv, to_inj_mv, ref_frame_type)) {
-                    assert(rf[0] < INTER_REFS_PER_FRAME);
+                    assert(rf[0] < INTER_REFS_PER_FRAME || rf[0] == TIP_FRAME);
                     ModeDecisionCandidate* cand       = &cand_array[cand_idx];
                     cand->block_mi.mode               = SV1_NEARMV;
                     cand->block_mi.motion_mode        = SV1_SIMPLE_TRANSLATION;
@@ -1412,8 +1424,11 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
     MACROBLOCKD* const     xd               = &ctx->av2x->e_mbd;
     MB_MODE_INFO*          mi0org           = xd->mi[0];
 
-    for (int ref_it = 0; ref_it < ctx->av2_tot_ref_frame_types; ref_it++) {
-        const MV_REFERENCE_FRAME ref_frame_type = ctx->av2_ref_frame_type_arr[ref_it];
+    int is_tip = 0;//is_tip_allowed(cm, xd) ? 1 : 0;
+
+    for (int ref_it = 0; ref_it < ctx->av2_tot_ref_frame_types + is_tip; ref_it++) {
+        const MV_REFERENCE_FRAME ref_frame_type =
+           (ref_it == ctx->av2_tot_ref_frame_types) ? TIP_FRAME : ctx->av2_ref_frame_type_arr[ref_it];
         MV_REFERENCE_FRAME       rf[2];
         av2_set_ref_frame(rf, ref_frame_type);
 
@@ -4249,6 +4264,13 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
     // Set common signals (INTER/INTRA)
     svt_memcpy(&blk_ptr->block_mi, &cand->block_mi, sizeof(BlockModeInfo));
     svt_memcpy(&blk_ptr->mbmi, &cand->mbmi, sizeof(MB_MODE_INFO));
+
+    //CHKN_TIP_TEMP
+    if (blk_ptr->mbmi.ref_frame[0] == TIP_FRAME) {
+        //printf("TIP at MD\n");
+    }
+
+
     if (blk_ptr->mbmi.mode != WARPMV) {
         blk_ptr->mbmi.warpmv_with_mvd_flag = 0;
     }
