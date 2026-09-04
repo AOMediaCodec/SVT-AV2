@@ -144,10 +144,10 @@ typedef struct MeshPattern {
 } MeshPattern;
 
 typedef struct CdfControls {
-    uint8_t enabled; // 1 if mv, or se, or coeff is ON
-    uint8_t update_mv; // cdf update for mv
-    uint8_t update_se; // cdf update for various syntax elements
+    uint8_t enabled; // 1 if se, or coeff is ON
+    uint8_t update_se; // cdf update for syntax elements
     uint8_t update_coef; // cdf update for coeffs
+    uint8_t use_stats; // use stats
 } CdfControls;
 
 typedef struct EncDecSet {

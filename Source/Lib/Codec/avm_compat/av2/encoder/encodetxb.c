@@ -4320,6 +4320,11 @@ void av2_update_and_record_txb_context(int plane, int block, int blk_row,
     const uint8_t allow_update_cdf = args->allow_update_cdf;
     const TX_SIZE txsize_ctx = get_txsize_entropy_ctx(tx_size);
     FRAME_CONTEXT *ec_ctx = xd->tile_ctx;
+#if CDF_MD_EC_DBG
+    fprintf(stderr, "MD p=%d bs=%d tx=%d eob=%d skipctx=%d dcctx=%d\n", plane,
+            (int)plane_bsize, (int)tx_size, (int)eob, txb_ctx.txb_skip_ctx,
+            txb_ctx.dc_sign_ctx);
+#endif
 #if CONFIG_ENTROPY_STATS
     int cdf_idx = cm->coef_cdf_category;
     if (plane == AVM_PLANE_Y || plane == AVM_PLANE_U) {
