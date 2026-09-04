@@ -57,6 +57,7 @@ target_sources(
   PUBLIC picture_operators_intrinsic_neon.c
   PUBLIC sad_neon.c
   PUBLIC sse_neon.c
+  PUBLIC ssim_neon.c
   PUBLIC subtract_block_neon.c
   PUBLIC temporal_filtering_neon.c
   PUBLIC transforms_intrin_neon.c
