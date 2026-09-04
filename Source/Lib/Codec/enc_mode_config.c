@@ -5058,6 +5058,8 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
     svt_aom_set_bipred3x3_controls(ctx, pcs->bipred3x3_injection);
     set_inter_comp_controls(ctx, pcs->inter_compound_mode);
     svt_aom_set_dist_based_ref_pruning_controls(ctx, pcs->dist_based_ref_pruning);
+    // Only prune NEAR_NEARMV compound candidates at M1 and up
+    ctx->ref_pruning_ctrls.reduce_comp_refs_near_near = enc_mode >= ENC_M1;
     set_spatial_sse_full_loop_level(ctx, pcs->spatial_sse_full_loop_level);
     if (ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1) {
         ctx->blk_skip_decision = true;
@@ -5151,6 +5153,8 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
     svt_aom_set_bipred3x3_controls(ctx, pcs->bipred3x3_injection);
     set_inter_comp_controls(ctx, pcs->inter_compound_mode);
     svt_aom_set_dist_based_ref_pruning_controls(ctx, pcs->dist_based_ref_pruning);
+    // Only prune NEAR_NEARMV compound candidates at M1 and up
+    ctx->ref_pruning_ctrls.reduce_comp_refs_near_near = enc_mode >= ENC_M1;
     set_spatial_sse_full_loop_level(ctx, pcs->spatial_sse_full_loop_level);
     if (ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1) {
         ctx->blk_skip_decision = true;
@@ -5239,6 +5243,7 @@ void svt_aom_sig_deriv_enc_dec_allintra(PictureControlSet* pcs, ModeDecisionCont
     svt_aom_set_bipred3x3_controls(ctx, 0);
     set_inter_comp_controls(ctx, 0);
     svt_aom_set_dist_based_ref_pruning_controls(ctx, 0);
+    ctx->ref_pruning_ctrls.reduce_comp_refs_near_near = 0;
 
     set_spatial_sse_full_loop_level(ctx, pcs->spatial_sse_full_loop_level);
     if (ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1) {

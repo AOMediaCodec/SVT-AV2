@@ -585,11 +585,14 @@ static const int comp_ref_priority[15][2] = {
     {2, 6},
 };
 
-// False if (ref_0, ref_1) should be pruned per reduce_comp_refs (NEAR_NEARMV is always exempt)
+// False if (ref_0, ref_1) should be pruned per reduce_comp_refs
 static bool is_valid_comp_ref_priority(RefPruningControls* ref_pruning_ctrls, PREDICTION_MODE mode, int ref_0,
                                        int ref_1) {
     const uint8_t reduce_comp_refs = ref_pruning_ctrls->reduce_comp_refs;
-    if (!reduce_comp_refs || ref_0 == ref_1 || mode == NEAR_NEARMV) {
+    if (!reduce_comp_refs || ref_0 == ref_1) {
+        return true;
+    }
+    if (mode == NEAR_NEARMV && !ref_pruning_ctrls->reduce_comp_refs_near_near) {
         return true;
     }
     const int limit = AVMMIN(reduce_comp_refs, 15);
@@ -864,6 +867,9 @@ static void av2_inject_near_candidates(PictureControlSet* pcs, ModeDecisionConte
             if (!is_valid_bipred_ref(ctx, NRST_NEAR_GROUP, rf[0], rf[1])) {
                 continue;
             }
+            if (!is_valid_comp_ref_priority(&ctx->ref_pruning_ctrls, NEAR_NEARMV, rf[0], rf[1])) {
+                continue;
+            }
 
             //NEAR_NEAR
             const uint8_t max_drl_index0 = (uint8_t)get_drl_refmv_count(
@@ -1034,6 +1040,9 @@ static void av2_inject_new_near_candidates(PictureControlSet* pcs, ModeDecisionC
         }
         if (!svt_aom_is_valid_unipred_ref(ctx, NRST_NEW_NEAR_GROUP, rf[0]) ||
             !svt_aom_is_valid_unipred_ref(ctx, NRST_NEW_NEAR_GROUP, rf[1])) {
+            continue;
+        }
+        if (!is_valid_comp_ref_priority(&ctx->ref_pruning_ctrls, NEW_NEARMV, rf[0], rf[1])) {
             continue;
         }
 
@@ -1837,6 +1846,9 @@ static void av2_inject_amvd_candidates(PictureControlSet* pcs, ModeDecisionConte
             if (ctx->amvd_ctrls.inj_near_new) {
                 if (!svt_aom_is_valid_unipred_ref(ctx, NRST_NEW_NEAR_GROUP, rf[0]) ||
                     !svt_aom_is_valid_unipred_ref(ctx, NRST_NEW_NEAR_GROUP, rf[1])) {
+                    continue;
+                }
+                if (!is_valid_comp_ref_priority(&ctx->ref_pruning_ctrls, NEW_NEARMV, rf[0], rf[1])) {
                     continue;
                 }
 
@@ -3100,6 +3112,9 @@ static void av2_inject_pme_candidates(PictureControlSet* pcs, ModeDecisionContex
                 }
             }
         } else if (allow_bipred) {
+            if (!is_valid_comp_ref_priority(&ctx->ref_pruning_ctrls, NEW_NEWMV, rf[0], rf[1])) {
+                continue;
+            }
             if (ctx->valid_pme_mv[rf[0]] && ctx->valid_pme_mv[rf[1]]) {
                 int_mv to_inj_mv0;
                 to_inj_mv0.as_mv.col = ctx->best_pme_mv[rf[0]].x;
