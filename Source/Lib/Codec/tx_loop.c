@@ -1193,8 +1193,8 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
             }
 
             if (ctx->mds_do_chroma) {
-                uint16_t eob_u = x_fb->plane[1].eobs[0];
-                uint16_t eob_v = x_fb->plane[2].eobs[0];
+                uint16_t eob_u         = x_fb->plane[1].eobs[0];
+                uint16_t eob_v         = x_fb->plane[2].eobs[0];
                 cand_bf->quant_dc.u[0] = (int8_t)svt_av2_compute_cul_level(
                     so_uv->scan, (const int32_t*)x_fb->plane[1].qcoeff, &eob_u);
                 cand_bf->quant_dc.v[0] = (int8_t)svt_av2_compute_cul_level(
