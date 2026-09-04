@@ -113,18 +113,7 @@ static void svt_aom_update_stats(PictureControlSet* pcs, EncDecContext* ctx, int
                    mi_params->mi_cols,
                    &mbmi->chroma_ref_info);
 
-    // update_stats() always modifies MV CDFs; preserve them when MV updates are disabled.
-    if (pcs->cdf_ctrl.update_mv) {
-        update_stats(cm, x);
-    } else {
-        nmv_context pre_stats_nmvc = xd->tile_ctx->nmvc;
-        nmv_context pre_stats_ndvc = xd->tile_ctx->ndvc;
-
-        update_stats(cm, x);
-
-        xd->tile_ctx->nmvc = pre_stats_nmvc;
-        xd->tile_ctx->ndvc = pre_stats_ndvc;
-    }
+    update_stats(cm, x);
 
     av2_update_txfm_stats(cm, x, pcs->cdf_ctrl.update_se /*allow_update_cdf*/);
 }
@@ -444,7 +433,6 @@ void update_coeff_cdf(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk
     const int            tx_width        = SV1_tx_size_wide[tx_size];
     const int            tx_height       = SV1_tx_size_high[tx_size];
     const BlockSize      bsize_base_av1  = av2_to_av1_bsize[blk_ptr->mbmi.chroma_ref_info.bsize_base];
-    const BlockSize      plane_bsize_uv  = SV1_get_plane_block_size(bsize_base_av1, 1, 1);
     const TxSize         tx_size_uv      = svt_av2_get_max_uv_txsize(bsize_base_av1, 1, 1);
     const int            tx_width_uv     = SV1_tx_size_wide[tx_size_uv];
     const int            tx_height_uv    = SV1_tx_size_high[tx_size_uv];
@@ -453,49 +441,7 @@ void update_coeff_cdf(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk
     const uint32_t       chroma_org_x    = blk_ptr->mbmi.chroma_ref_info.mi_col_chroma_base << MI_SIZE_LOG2;
     const uint32_t       chroma_org_y    = blk_ptr->mbmi.chroma_ref_info.mi_row_chroma_base << MI_SIZE_LOG2;
 
-    md_ctx->luma_txb_skip_context = 0;
-    md_ctx->luma_dc_sign_context  = 0;
-    svt_aom_get_txb_ctx(pcs,
-                        COMPONENT_LUMA,
-                        pcs->ep_luma_dc_sign_level_coeff_na_update[tile_idx],
-                        txb_origin_x,
-                        txb_origin_y,
-                        blk_geom->bsize,
-                        tx_size,
-                        &md_ctx->luma_txb_skip_context,
-                        &md_ctx->luma_dc_sign_context);
-
-    if (md_ctx->has_uv && uv_pass) {
-        md_ctx->cb_txb_skip_context = 0;
-        md_ctx->cb_dc_sign_context  = 0;
-        svt_aom_get_txb_ctx(pcs,
-                            COMPONENT_CHROMA,
-                            pcs->ep_cb_dc_sign_level_coeff_na_update[tile_idx],
-                            chroma_org_x >> 1,
-                            chroma_org_y >> 1,
-                            plane_bsize_uv,
-                            tx_size_uv,
-                            &md_ctx->cb_txb_skip_context,
-                            &md_ctx->cb_dc_sign_context);
-
-        md_ctx->cr_txb_skip_context = 0;
-        md_ctx->cr_dc_sign_context  = 0;
-        svt_aom_get_txb_ctx(pcs,
-                            COMPONENT_CHROMA,
-                            pcs->ep_cr_dc_sign_level_coeff_na_update[tile_idx],
-                            chroma_org_x >> 1,
-                            chroma_org_y >> 1,
-                            plane_bsize_uv,
-                            tx_size_uv,
-                            &md_ctx->cr_txb_skip_context,
-                            &md_ctx->cr_dc_sign_context);
-    }
-
-    ModeDecisionCandidateBuffer** cand_bf_ptr_array_base = md_ctx->cand_bf_ptr_array;
-    ModeDecisionCandidateBuffer** cand_bf_ptr_array      = &(cand_bf_ptr_array_base[0]);
-    ModeDecisionCandidateBuffer*  cand_bf;
-
-    {
+    if (pcs->cdf_ctrl.use_stats) {
         AV2_COMMON* const  cm = pcs->ppcs->av2_cm;
         MACROBLOCK* const  x  = md_ctx->av2x;
         MACROBLOCKD* const xd = &x->e_mbd;
@@ -606,36 +552,6 @@ void update_coeff_cdf(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk
         }
 
         restore_av2x_txb_ctx(x, &saved_txb_ctx);
-    }
-
-    // Set the Candidate Buffer
-    cand_bf = cand_bf_ptr_array[0];
-    // Rate estimation function uses the values from CandidatePtr. The right values are copied from blk_ptr to CandidatePtr
-    cand_bf->cand->block_mi.mode = blk_ptr->block_mi.mode;
-    if (blk_ptr->block_has_coeff) {
-        uint64_t y_txb_coeff_bits;
-        uint64_t cb_txb_coeff_bits;
-        uint64_t cr_txb_coeff_bits;
-        svt_aom_txb_estimate_coeff_bits(md_ctx,
-                                        pcs->cdf_ctrl.update_coef, //allow_update_cdf,
-                                        &pcs->ec_ctx_array[ctx->sb_index],
-                                        pcs,
-                                        cand_bf,
-                                        ctx->coded_area_sb,
-                                        ctx->coded_area_sb_uv,
-                                        coeff_buffer_sb,
-                                        blk_ptr->eob.y[txb_itr],
-                                        // clamp chroma index: eob.u/v are [MAX_TXB_COUNT_UV], only used when in range
-                                        blk_ptr->eob.u[txb_itr < MAX_TXB_COUNT_UV ? txb_itr : 0],
-                                        blk_ptr->eob.v[txb_itr < MAX_TXB_COUNT_UV ? txb_itr : 0],
-                                        &y_txb_coeff_bits,
-                                        &cb_txb_coeff_bits,
-                                        &cr_txb_coeff_bits,
-                                        tx_size,
-                                        tx_size_uv,
-                                        blk_ptr->tx_type[txb_itr],
-                                        blk_ptr->tx_type_uv,
-                                        (md_ctx->has_uv && uv_pass) ? COMPONENT_ALL : COMPONENT_LUMA);
     }
 
     // Update the luma DC Sign Level Coeff Neighbor Array
@@ -787,7 +703,7 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
         md_ctx->blk_geom  = ctx->blk_geom;
         svt_aom_update_mi_map_enc_dec(blk_ptr, md_ctx, pcs);
     }
-    if (pcs->cdf_ctrl.update_se) {
+    if (pcs->cdf_ctrl.update_se && pcs->cdf_ctrl.use_stats) {
         // Update the CDFs based on the current block
         ctx->md_ctx->av2x->e_mbd.tile_ctx = &pcs->ec_ctx_array[sb_index];
         svt_aom_update_stats(pcs, ctx, ctx->blk_org_y >> MI_SIZE_LOG2, ctx->blk_org_x >> MI_SIZE_LOG2);
@@ -887,11 +803,7 @@ void svt_aom_encode_sb(SequenceControlSet* scs, PictureControlSet* pcs, EncDecCo
     MACROBLOCKD* const xd      = &ctx->md_ctx->av2x->e_mbd;
     const BLOCK_SIZE   subsize = get_partition_subsize(bsize, partition);
 
-    if (subsize == BLOCK_INVALID) {
-        return;
-    }
-
-    if (pcs->cdf_ctrl.update_se && is_partition_point(bsize)) {
+    if (pcs->cdf_ctrl.update_se && pcs->cdf_ctrl.use_stats && is_partition_point(bsize)) {
         AV2_COMMON* const                 cm        = pcs->ppcs->av2_cm;
         const CommonModeInfoParams* const mi_params = &cm->mi_params;
 

@@ -5354,32 +5354,25 @@ static void set_cdf_controls(PictureControlSet* pcs, uint8_t update_cdf_level) {
     CdfControls* ctrl = &pcs->cdf_ctrl;
     switch (update_cdf_level) {
     case 0:
-        ctrl->update_mv   = 0;
         ctrl->update_se   = 0;
         ctrl->update_coef = 0;
+        ctrl->use_stats   = 0;
         break;
     case 1:
-        ctrl->update_mv   = 1;
         ctrl->update_se   = 1;
         ctrl->update_coef = 1;
+        ctrl->use_stats   = 1;
         break;
     case 2:
-        ctrl->update_mv   = 0;
         ctrl->update_se   = 1;
         ctrl->update_coef = 1;
-        break;
-    case 3:
-        ctrl->update_mv   = 0;
-        ctrl->update_se   = 1;
-        ctrl->update_coef = 0;
+        ctrl->use_stats   = 0;
         break;
     default:
         assert(0);
         break;
     }
-
-    ctrl->update_mv = pcs->slice_type == I_SLICE ? 0 : ctrl->update_mv;
-    ctrl->enabled   = ctrl->update_coef | ctrl->update_mv | ctrl->update_se;
+    ctrl->enabled = ctrl->update_se | ctrl->update_coef;
 }
 
 /******************************************************
@@ -5394,15 +5387,15 @@ static SvtErrorType rtime_alloc_ec_ctx_array(PictureControlSet* pcs, uint16_t al
 
 uint8_t svt_aom_get_update_cdf_level_default(EncMode enc_mode, SliceType is_islice, uint8_t is_base,
                                              uint8_t sc_class1) {
+    (void)is_islice;
+    (void)is_base;
+    (void)sc_class1;
+
     uint8_t update_cdf_level;
-    if (enc_mode <= ENC_M1) {
+    if (enc_mode <= ENC_M0) {
         update_cdf_level = 1;
-    } else if ((!sc_class1 && enc_mode <= ENC_M3) || (sc_class1 && enc_mode <= ENC_M4)) {
-        update_cdf_level = is_base ? 1 : 2;
-    } else if (enc_mode <= ENC_M8) {
-        update_cdf_level = is_islice ? 1 : 0;
     } else {
-        update_cdf_level = 0;
+        update_cdf_level = 2;
     }
     return update_cdf_level;
 }

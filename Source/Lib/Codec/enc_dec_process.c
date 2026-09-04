@@ -1576,67 +1576,50 @@ static void update_sb_cdf_and_rate_est(PictureControlSet* pcs, EncDecContext* ed
                                        uint16_t sb_index, uint32_t sb_origin_x, uint32_t sb_origin_y,
                                        uint32_t pic_width_in_sb, uint8_t sb_size_log2) {
     PictureParentControlSet* ppcs = pcs->ppcs;
-#if 0
-    int8_t top_right_available = ((int32_t)(sb_origin_y >> MI_SIZE_LOG2) >
-        sb_ptr->tile_info.mi_row_start) &&
-        ((int32_t)((sb_origin_x + (1 << sb_size_log2)) >> MI_SIZE_LOG2) <
-            sb_ptr->tile_info.mi_col_end);
-
-    int8_t left_available = ((int32_t)(sb_origin_x >> MI_SIZE_LOG2) >
-        sb_ptr->tile_info.mi_col_start);
-
-    if (!left_available && !top_right_available) {
-        pcs->ec_ctx_array[sb_index] = pcs->md_frame_context;
-    }
-    else if (!left_available) {
-        pcs->ec_ctx_array[sb_index] = pcs->ec_ctx_array[sb_index - pic_width_in_sb + 1];
-    }
-    else if (!top_right_available) {
-        pcs->ec_ctx_array[sb_index] = pcs->ec_ctx_array[sb_index - 1];
-    }
-    else {
-        pcs->ec_ctx_array[sb_index] = pcs->ec_ctx_array[sb_index - 1];
-        svt_av2_avg_cdf_symbols(&pcs->ec_ctx_array[sb_index],
-            &pcs->ec_ctx_array[sb_index - pic_width_in_sb + 1],
-            AVG_CDF_WEIGHT_LEFT,
-            AVG_CDF_WEIGHT_TOP_RIGHT);
-    }
-#else
-    const int32_t mib_size      = (1 << sb_size_log2) >> MI_SIZE_LOG2;
-    const int8_t  first_sb_row  = (int32_t)(sb_origin_y >> MI_SIZE_LOG2) == sb_ptr->tile_info.mi_row_start;
-    const int8_t  first_sb_col  = (int32_t)(sb_origin_x >> MI_SIZE_LOG2) == sb_ptr->tile_info.mi_col_start;
-    const int8_t  has_top_right = sb_ptr->tile_info.mi_col_end > ((int32_t)(sb_origin_x >> MI_SIZE_LOG2) + mib_size);
-    // row context of this column: above-right SB, or above at the last column
-    const uint32_t row_ctx_index = sb_index - pic_width_in_sb + (has_top_right ? 1 : 0);
-
-    if (first_sb_row) {
-        pcs->ec_ctx_array[sb_index] = first_sb_col ? pcs->md_frame_context : pcs->ec_ctx_array[sb_index - 1];
-    } else if (first_sb_col) {
-        // restore the row context at the 1st column sb
-        pcs->ec_ctx_array[sb_index] = pcs->ec_ctx_array[row_ctx_index];
+    SequenceControlSet*      scs  = pcs->scs;
+    if (scs->pic_based_rate_est && scs->enc_dec_segment_row_count_array == 1 &&
+        scs->enc_dec_segment_col_count_array == 1) {
+        if (sb_index == 0) {
+            pcs->ec_ctx_array[sb_index] = pcs->md_frame_context;
+        } else {
+            pcs->ec_ctx_array[sb_index] = pcs->ec_ctx_array[sb_index - 1];
+        }
     } else {
-        pcs->ec_ctx_array[sb_index] = pcs->ec_ctx_array[sb_index - 1];
-        svt_av2_avg_cdf_symbols(&pcs->ec_ctx_array[sb_index],
-                                &pcs->ec_ctx_array[row_ctx_index],
-                                AVG_CDF_WEIGHT_LEFT,
-                                AVG_CDF_WEIGHT_TOP_RIGHT);
+        const int32_t mib_size     = (1 << sb_size_log2) >> MI_SIZE_LOG2;
+        const int8_t  first_sb_row = (int32_t)(sb_origin_y >> MI_SIZE_LOG2) == sb_ptr->tile_info.mi_row_start;
+        const int8_t  first_sb_col = (int32_t)(sb_origin_x >> MI_SIZE_LOG2) == sb_ptr->tile_info.mi_col_start;
+        const int8_t has_top_right = sb_ptr->tile_info.mi_col_end > ((int32_t)(sb_origin_x >> MI_SIZE_LOG2) + mib_size);
+        // row context of this column: above-right SB, or above at the last column
+        const uint32_t row_ctx_index = sb_index - pic_width_in_sb + (has_top_right ? 1 : 0);
+
+        if (first_sb_row) {
+            pcs->ec_ctx_array[sb_index] = first_sb_col ? pcs->md_frame_context : pcs->ec_ctx_array[sb_index - 1];
+        } else if (first_sb_col) {
+            // restore the row context at the 1st column sb
+            pcs->ec_ctx_array[sb_index] = pcs->ec_ctx_array[row_ctx_index];
+        } else {
+            pcs->ec_ctx_array[sb_index] = pcs->ec_ctx_array[sb_index - 1];
+            svt_av2_avg_cdf_symbols(&pcs->ec_ctx_array[sb_index],
+                                    &pcs->ec_ctx_array[row_ctx_index],
+                                    AVG_CDF_WEIGHT_LEFT,
+                                    AVG_CDF_WEIGHT_TOP_RIGHT);
+        }
     }
-#endif
     // Per-SB rate-est refresh of the syntax elements (adaptive: uses this SB's propagated CDF context)
     if (pcs->cdf_ctrl.update_se) {
         svt_av2_fill_mode_rates(
             ppcs->av2_cm, &ed_ctx->md_ctx->rate_est_table->mode_costs, &pcs->ec_ctx_array[sb_index]);
-    }
-    // Per-SB rate-est refresh of the Motion vectors (adaptive: uses this SB's propagated CDF context)
-    if (pcs->cdf_ctrl.update_mv) {
-        svt_av2_fill_mv_costs(&pcs->ec_ctx_array[sb_index],
-                              ppcs->av2_cm->features.cur_frame_force_integer_mv,
-                              ppcs->av2_cm->features.fr_mv_precision,
-                              &ed_ctx->md_ctx->rate_est_table->mv_costs);
-        if (ppcs->av2_cm->features.allow_intrabc) {
-            svt_av2_fill_dv_costs(&ed_ctx->md_ctx->rate_est_table->dv_costs,
-                                  &pcs->ec_ctx_array[sb_index],
+
+        if (pcs->slice_type != I_SLICE) {
+            svt_av2_fill_mv_costs(&pcs->ec_ctx_array[sb_index],
+                                  ppcs->av2_cm->features.cur_frame_force_integer_mv,
+                                  ppcs->av2_cm->features.fr_mv_precision,
                                   &ed_ctx->md_ctx->rate_est_table->mv_costs);
+            if (ppcs->av2_cm->features.allow_intrabc) {
+                svt_av2_fill_dv_costs(&ed_ctx->md_ctx->rate_est_table->dv_costs,
+                                      &pcs->ec_ctx_array[sb_index],
+                                      &ed_ctx->md_ctx->rate_est_table->mv_costs);
+            }
         }
     }
     // Per-SB rate-est refresh of the coeff costs (adaptive: uses this SB's propagated CDF context)
@@ -1759,17 +1742,17 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                 if (!pcs->cdf_ctrl.update_se) {
                     svt_av2_fill_mode_rates(
                         ppcs->av2_cm, &ed_ctx->md_ctx->rate_est_table->mode_costs, &pcs->md_frame_context);
-                }
-                // Initialize static Motion vector rate-est costs
-                if (!pcs->cdf_ctrl.update_mv) {
-                    svt_av2_fill_mv_costs(&pcs->md_frame_context,
-                                          ppcs->av2_cm->features.cur_frame_force_integer_mv,
-                                          ppcs->av2_cm->features.fr_mv_precision,
-                                          &ed_ctx->md_ctx->rate_est_table->mv_costs);
-                    if (ppcs->av2_cm->features.allow_intrabc) {
-                        svt_av2_fill_dv_costs(&ed_ctx->md_ctx->rate_est_table->dv_costs,
-                                              &pcs->md_frame_context,
+
+                    if (pcs->slice_type != I_SLICE) {
+                        svt_av2_fill_mv_costs(&pcs->md_frame_context,
+                                              ppcs->av2_cm->features.cur_frame_force_integer_mv,
+                                              ppcs->av2_cm->features.fr_mv_precision,
                                               &ed_ctx->md_ctx->rate_est_table->mv_costs);
+                        if (ppcs->av2_cm->features.allow_intrabc) {
+                            svt_av2_fill_dv_costs(&ed_ctx->md_ctx->rate_est_table->dv_costs,
+                                                  &pcs->md_frame_context,
+                                                  &ed_ctx->md_ctx->rate_est_table->mv_costs);
+                        }
                     }
                 }
                 // Initialize coeff rate-est costs

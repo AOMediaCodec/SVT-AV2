@@ -242,6 +242,10 @@ typedef struct SequenceControlSet {
     *
     * Default is 128. */
     uint32_t super_block_size;
+    /* Picture based rate estimation
+    *
+    * Default is false. */
+    bool pic_based_rate_est;
 
     // MD Parameters
     /* Enable the use of HBD (10-bit) for 10 bit content at the mode decision step
