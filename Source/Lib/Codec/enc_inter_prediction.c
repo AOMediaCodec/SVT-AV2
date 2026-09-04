@@ -2180,8 +2180,16 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
 
     int                plane_from = 0;
     int                plane_to   = ctx->mds_do_chroma && xd->is_chroma_ref ? 2 : 0;
-    PictureBufferDesc* ref_pic0   = svt_aom_get_ref_pic16b_buffer(pcs, cand->block_mi.ref_frame[0]);
-    PictureBufferDesc* ref_pic1   = svt_aom_get_ref_pic16b_buffer(pcs, cand->block_mi.ref_frame[1]);
+    const int          is_tip_pred = is_tip_ref_frame(cand->mbmi.ref_frame[0]);
+
+    //CHKN_TIP_TEMP
+    //if(pcs->picture_number==4 && cand->mbmi.mode == NEW_NEWMV && bsize==BLOCK_8X8 &&  xd->mi_row == 6 && xd->mi_col==8)
+    //  printf("");
+    //if(pcs->picture_number==4 && cand->mbmi.mode == NEW_NEWMV && bsize==BLOCK_8X8 &&  ctx->blk_org_y == 6*4 && ctx->blk_org_x==8*4)
+    //  printf("");
+
+    PictureBufferDesc* ref_pic0   = is_tip_pred ? NULL : svt_aom_get_ref_pic16b_buffer(pcs, cand->block_mi.ref_frame[0]);
+    PictureBufferDesc* ref_pic1   = is_tip_pred ? NULL : svt_aom_get_ref_pic16b_buffer(pcs, cand->block_mi.ref_frame[1]);
 
     const int ibc_pred      = cand->mbmi.use_intrabc[xd->tree_type == CHROMA_PART];
     uint16_t* ibc_mirror_y  = NULL;
@@ -2199,6 +2207,10 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
                                     &ibc_mirror_vs,
                                     &ibc_mirror_w,
                                     &ibc_mirror_h);
+    }
+
+    if (!ibc_pred && is_tip_pred) {
+        setup_pred_planes_for_tip(&pcs->ppcs->av2_cm->tip_ref, xd, plane_from, plane_to + 1, xd->mi_col, xd->mi_row);
     }
 
     for (int plane = plane_from; plane <= plane_to; ++plane) {
@@ -2232,6 +2244,12 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
             pd->pre[0].crop_height = plane_h;
             pd->dst.buf            = cand_bf->pred_buf16[plane];
             pd->dst.stride         = (int)cand_bf->pred_stride16;
+            continue;
+        }
+
+        if (is_tip_pred) {
+            pd->dst.buf    = cand_bf->pred_buf16[plane];
+            pd->dst.stride = (int)cand_bf->pred_stride16;
             continue;
         }
 

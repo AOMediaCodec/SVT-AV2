@@ -267,119 +267,119 @@ static INLINE MV get_sub_block_warp_mv(const WarpedMotionParams *warp_params,
 // }
 //
 // Copy the MVs into the TMVP list (for TIP frame mode)
-// void av2_copy_frame_mvs_tip_frame_mode(const AV2_COMMON *const cm,
-//                                        const MACROBLOCKD *const xd,
-//                                        const MB_MODE_INFO *const mi, int mi_row,
-//                                        int mi_col, int x_inside_boundary,
-//                                        int y_inside_boundary) {
-//   const int frame_mvs_stride =
-//       ROUND_POWER_OF_TWO(cm->mi_params.mi_cols, TMVP_SHIFT_BITS);
-//   const int cur_tpl_row = (mi_row >> TMVP_SHIFT_BITS);
-//   const int cur_tpl_col = (mi_col >> TMVP_SHIFT_BITS);
-//   const int offset = cur_tpl_row * frame_mvs_stride + cur_tpl_col;
-//   MV_REF *frame_mvs = cm->cur_frame->mvs + offset;
-//   const TIP *tip_ref = &cm->tip_ref;
-//   x_inside_boundary = ROUND_POWER_OF_TWO(x_inside_boundary, TMVP_SHIFT_BITS);
-//   y_inside_boundary = ROUND_POWER_OF_TWO(y_inside_boundary, TMVP_SHIFT_BITS);
-//
-//   const uint8_t *decisions = NULL;
-//   const BLOCK_SIZE bsize = mi->sb_type[xd->tree_type == CHROMA_PART];
-//   const int bw = block_size_wide[bsize];
-//   const bool is_wedge = is_inter_ref_frame(mi->ref_frame[0]) &&
-//                         is_inter_ref_frame(mi->ref_frame[1]) &&
-//                         !is_tip_ref_frame(mi->ref_frame[0]) &&
-//                         !is_tip_ref_frame(mi->ref_frame[1]) &&
-//                         mi->interinter_comp.type == COMPOUND_WEDGE;
-//   if (is_wedge) {
-//     decisions = av2_get_contiguous_soft_mask_decision(
-//         mi->interinter_comp.wedge_index, mi->interinter_comp.wedge_sign,
-//         mi->interinter_comp.wedge_boundary_index, bsize);
-//   }
-//
-//   int is_tip_two_refs = 1;
-//   if (is_tip_ref_frame(mi->ref_frame[0])) {
-//     const int tip_wtd_index = cm->tip_global_wtd_index;
-//     const int8_t tip_weight = tip_weighting_factors[tip_wtd_index];
-//     is_tip_two_refs = tip_weight != TIP_SINGLE_WTD;
-//   }
-//
-//   WarpedMotionParams warp_params[2];
-//   int is_warp[2] = { 0 };
-//   for (int idx = 0; idx < 2; idx++) {
-//     is_warp[idx] = is_warp_affine_block(xd, mi, idx, &warp_params[idx]);
-//   }
-//
-//   const int is_tip_16_16 = is_tip_coded_as_16x16_block(cm, mi);
-//
-//   for (int h = 0; h < y_inside_boundary; h++) {
-//     MV_REF *mv = frame_mvs;
-//     for (int w = 0; w < x_inside_boundary; w++) {
-//       for (int idx = 0; idx < 2; ++idx) {
-//         mv->ref_frame[idx] = NONE_FRAME;
-//         mv->mv[idx].as_int = 0;
-//       }
-//
-//       for (int idx = 0; idx < 2; ++idx) {
-//         MV_REFERENCE_FRAME ref_frame = mi->ref_frame[idx];
-//         if (is_inter_ref_frame(ref_frame) && !is_tip_ref_frame(ref_frame)) {
-//           int_mv sub_block_mv;
-//           if (is_wedge) {
-//             const int this_decision =
-//                 decisions[h * TMVP_MI_SIZE * bw + w * TMVP_MI_SIZE];
-//
-//             if (this_decision == 0 && idx == 1) continue;
-//             if (this_decision == 1 && idx == 0) continue;
-//           }
-//           if (is_warp[idx]) {
-//             const int32_t pixel_x = mi_col * MI_SIZE + w * TMVP_MI_SIZE;
-//             const int32_t pixel_y = mi_row * MI_SIZE + h * TMVP_MI_SIZE;
-//             sub_block_mv.as_mv =
-//                 get_sub_block_warp_mv(&warp_params[idx], pixel_x, pixel_y,
-//                                       TMVP_MI_SIZE, TMVP_MI_SIZE);
-//           } else {
-//             sub_block_mv.as_mv = mi->mv[idx].as_mv;
-//           }
-//           if ((abs(sub_block_mv.as_mv.row) > REFMVS_LIMIT) ||
-//               (abs(sub_block_mv.as_mv.col) > REFMVS_LIMIT))
-//             continue;
-//           mv->ref_frame[idx] = ref_frame;
-//           mv->mv[idx].as_int = sub_block_mv.as_int;
-//           process_mv_for_tmvp(&mv->mv[idx].as_mv);
-//         } else if (is_tip_ref_frame(ref_frame)) {
-//           if (is_tip_16_16 && ((h % 2) || (w % 2))) {
-//             const int col_offset = (w % 2) ? -1 : 0;
-//             const int row_offset = (h % 2) ? -1 : 0;
-//             *mv = mv[row_offset * frame_mvs_stride + col_offset];
-//           } else {
-//             int_mv this_mv[2] = { { 0 } };
-//             const MV *blk_mv = &mi->mv[idx].as_mv;
-//             get_tip_mv(cm, blk_mv, cur_tpl_col + w, cur_tpl_row + h, this_mv);
-//             if ((abs(this_mv[0].as_mv.row) <= REFMVS_LIMIT) &&
-//                 (abs(this_mv[0].as_mv.col) <= REFMVS_LIMIT)) {
-//               mv->ref_frame[0] = tip_ref->ref_frame[0];
-//               mv->mv[0].as_int = this_mv[0].as_int;
-//               process_mv_for_tmvp(&mv->mv[0].as_mv);
-//             }
-//
-//             if (is_tip_two_refs) {
-//               if ((abs(this_mv[1].as_mv.row) <= REFMVS_LIMIT) &&
-//                   (abs(this_mv[1].as_mv.col) <= REFMVS_LIMIT)) {
-//                 mv->ref_frame[1] = tip_ref->ref_frame[1];
-//                 mv->mv[1].as_int = this_mv[1].as_int;
-//                 process_mv_for_tmvp(&mv->mv[1].as_mv);
-//               }
-//             }
-//           }
-//           break;
-//         }
-//       }
-//       check_frame_mv_slot(cm, mv);
-//       mv++;
-//     }
-//     frame_mvs += frame_mvs_stride;
-//   }
-// }
-//
+void av2_copy_frame_mvs_tip_frame_mode(const AV2_COMMON *const cm,
+                                       const MACROBLOCKD *const xd,
+                                       const MB_MODE_INFO *const mi, int mi_row,
+                                       int mi_col, int x_inside_boundary,
+                                       int y_inside_boundary) {
+  const int frame_mvs_stride =
+      ROUND_POWER_OF_TWO(cm->mi_params.mi_cols, TMVP_SHIFT_BITS);
+  const int cur_tpl_row = (mi_row >> TMVP_SHIFT_BITS);
+  const int cur_tpl_col = (mi_col >> TMVP_SHIFT_BITS);
+  const int offset = cur_tpl_row * frame_mvs_stride + cur_tpl_col;
+  MV_REF *frame_mvs = cm->cur_frame->mvs + offset;
+  const TIP *tip_ref = &cm->tip_ref;
+  x_inside_boundary = ROUND_POWER_OF_TWO(x_inside_boundary, TMVP_SHIFT_BITS);
+  y_inside_boundary = ROUND_POWER_OF_TWO(y_inside_boundary, TMVP_SHIFT_BITS);
+
+  const uint8_t *decisions = NULL;
+  const BLOCK_SIZE bsize = mi->sb_type[xd->tree_type == CHROMA_PART];
+  const int bw = block_size_wide[bsize];
+  const bool is_wedge = is_inter_ref_frame(mi->ref_frame[0]) &&
+                        is_inter_ref_frame(mi->ref_frame[1]) &&
+                        !is_tip_ref_frame(mi->ref_frame[0]) &&
+                        !is_tip_ref_frame(mi->ref_frame[1]) &&
+                        mi->interinter_comp.type == COMPOUND_WEDGE;
+  if (is_wedge) {
+    decisions = av2_get_contiguous_soft_mask_decision(
+        mi->interinter_comp.wedge_index, mi->interinter_comp.wedge_sign,
+        mi->interinter_comp.wedge_boundary_index, bsize);
+  }
+
+  int is_tip_two_refs = 1;
+  if (is_tip_ref_frame(mi->ref_frame[0])) {
+    const int tip_wtd_index = cm->tip_global_wtd_index;
+    const int8_t tip_weight = tip_weighting_factors[tip_wtd_index];
+    is_tip_two_refs = tip_weight != TIP_SINGLE_WTD;
+  }
+
+  WarpedMotionParams warp_params[2];
+  int is_warp[2] = { 0 };
+  for (int idx = 0; idx < 2; idx++) {
+    is_warp[idx] = is_warp_affine_block(xd, mi, idx, &warp_params[idx]);
+  }
+
+  const int is_tip_16_16 = is_tip_coded_as_16x16_block(cm, mi);
+
+  for (int h = 0; h < y_inside_boundary; h++) {
+    MV_REF *mv = frame_mvs;
+    for (int w = 0; w < x_inside_boundary; w++) {
+      for (int idx = 0; idx < 2; ++idx) {
+        mv->ref_frame[idx] = NONE_FRAME;
+        mv->mv[idx].as_int = 0;
+      }
+
+      for (int idx = 0; idx < 2; ++idx) {
+        MV_REFERENCE_FRAME ref_frame = mi->ref_frame[idx];
+        if (is_inter_ref_frame(ref_frame) && !is_tip_ref_frame(ref_frame)) {
+          int_mv sub_block_mv;
+          if (is_wedge) {
+            const int this_decision =
+                decisions[h * TMVP_MI_SIZE * bw + w * TMVP_MI_SIZE];
+
+            if (this_decision == 0 && idx == 1) continue;
+            if (this_decision == 1 && idx == 0) continue;
+          }
+          if (is_warp[idx]) {
+            const int32_t pixel_x = mi_col * MI_SIZE + w * TMVP_MI_SIZE;
+            const int32_t pixel_y = mi_row * MI_SIZE + h * TMVP_MI_SIZE;
+            sub_block_mv.as_mv =
+                get_sub_block_warp_mv(&warp_params[idx], pixel_x, pixel_y,
+                                      TMVP_MI_SIZE, TMVP_MI_SIZE);
+          } else {
+            sub_block_mv.as_mv = mi->mv[idx].as_mv;
+          }
+          if ((abs(sub_block_mv.as_mv.row) > REFMVS_LIMIT) ||
+              (abs(sub_block_mv.as_mv.col) > REFMVS_LIMIT))
+            continue;
+          mv->ref_frame[idx] = ref_frame;
+          mv->mv[idx].as_int = sub_block_mv.as_int;
+          process_mv_for_tmvp(&mv->mv[idx].as_mv);
+        } else if (is_tip_ref_frame(ref_frame)) {
+          if (is_tip_16_16 && ((h % 2) || (w % 2))) {
+            const int col_offset = (w % 2) ? -1 : 0;
+            const int row_offset = (h % 2) ? -1 : 0;
+            *mv = mv[row_offset * frame_mvs_stride + col_offset];
+          } else {
+            int_mv this_mv[2] = { { 0 } };
+            const MV *blk_mv = &mi->mv[idx].as_mv;
+            get_tip_mv(cm, blk_mv, cur_tpl_col + w, cur_tpl_row + h, this_mv);
+            if ((abs(this_mv[0].as_mv.row) <= REFMVS_LIMIT) &&
+                (abs(this_mv[0].as_mv.col) <= REFMVS_LIMIT)) {
+              mv->ref_frame[0] = tip_ref->ref_frame[0];
+              mv->mv[0].as_int = this_mv[0].as_int;
+              process_mv_for_tmvp(&mv->mv[0].as_mv);
+            }
+
+            if (is_tip_two_refs) {
+              if ((abs(this_mv[1].as_mv.row) <= REFMVS_LIMIT) &&
+                  (abs(this_mv[1].as_mv.col) <= REFMVS_LIMIT)) {
+                mv->ref_frame[1] = tip_ref->ref_frame[1];
+                mv->mv[1].as_int = this_mv[1].as_int;
+                process_mv_for_tmvp(&mv->mv[1].as_mv);
+              }
+            }
+          }
+          break;
+        }
+      }
+      check_frame_mv_slot(cm, mv);
+      mv++;
+    }
+    frame_mvs += frame_mvs_stride;
+  }
+}
+
 // Overwrite the MVs in TMVP list by optical flow refined MVs
 // void av2_copy_frame_refined_mvs(const AV2_COMMON *const cm,
 //                                 const MACROBLOCKD *xd,
@@ -566,11 +566,11 @@ static INLINE MV get_sub_block_warp_mv(const WarpedMotionParams *warp_params,
 void av2_copy_frame_mvs(const AV2_COMMON *const cm, const MACROBLOCKD *const xd,
                         const MB_MODE_INFO *const mi, int mi_row, int mi_col,
                         int x_inside_boundary, int y_inside_boundary) {
-  //if (cm->seq_params.enable_tip && cm->features.tip_frame_mode) {
-  //  av2_copy_frame_mvs_tip_frame_mode(cm, xd, mi, mi_row, mi_col,
-  //                                    x_inside_boundary, y_inside_boundary);
-  //  return;
-  //}
+  if (cm->seq_params.enable_tip && cm->features.tip_frame_mode) {
+   av2_copy_frame_mvs_tip_frame_mode(cm, xd, mi, mi_row, mi_col,
+                                     x_inside_boundary, y_inside_boundary);
+   return;
+  }
 
   const int frame_mvs_stride = ROUND_POWER_OF_TWO(cm->mi_params.mi_cols, 1);
   MV_REF *frame_mvs =
@@ -737,53 +737,53 @@ static AVM_INLINE void fill_mvp_from_derived_smvp(const MV_REFERENCE_FRAME rf[2]
     }
 }
 
-// static AVM_INLINE void derive_ref_mv_candidate_from_tip_mode(
-//     const AV2_COMMON *cm, int mi_row_cand, int mi_col_cand,
-//     const MB_MODE_INFO *const candidate, uint8_t *refmv_count,
-//     uint8_t *ref_match_count, uint8_t *newmv_count, CANDIDATE_MV *ref_mv_stack,
-//     uint16_t *ref_mv_weight, uint16_t weight, int *drl_pr_count) {
-//   int index = 0;
-//
-//   int_mv ref_mv[2];
-//   derive_non_tip_mode_smvp_from_tip(cm, candidate, mi_row_cand, mi_col_cand,
-//                                     is_tip_coded_as_16x16_block(cm, candidate),
-//                                     ref_mv);
-//
-//   if (*drl_pr_count < MAX_PR_NUM) {
-//     for (index = 0; index < *refmv_count; ++index) {
-//       ++(*drl_pr_count);
-//       if ((ref_mv_stack[index].this_mv.as_int == ref_mv[0].as_int) &&
-//           (ref_mv_stack[index].comp_mv.as_int == ref_mv[1].as_int)) {
-//         ref_mv_weight[index] += weight;
-//         break;
-//       }
-//     }
-//
-//     // Add a new item to the list.
-//     if (index == *refmv_count && index < MAX_REF_MV_STACK_SIZE) {
-//       ref_mv_stack[index].this_mv = ref_mv[0];
-//       ref_mv_stack[index].comp_mv = ref_mv[1];
-//       ref_mv_weight[index] = weight;
-//       ref_mv_stack[index].row_offset = OFFSET_NONSPATIAL;
-//       ref_mv_stack[index].col_offset = OFFSET_NONSPATIAL;
-//       ref_mv_stack[index].cwp_idx = CWP_EQUAL;
-//       ++(*refmv_count);
-//     }
-//   } else {
-//     if (*refmv_count < MAX_REF_MV_STACK_SIZE) {
-//       ref_mv_stack[*refmv_count].this_mv = ref_mv[0];
-//       ref_mv_stack[*refmv_count].comp_mv = ref_mv[1];
-//       ref_mv_weight[*refmv_count] = weight;
-//       ref_mv_stack[*refmv_count].row_offset = OFFSET_NONSPATIAL;
-//       ref_mv_stack[*refmv_count].col_offset = OFFSET_NONSPATIAL;
-//       ref_mv_stack[*refmv_count].cwp_idx = CWP_EQUAL;
-//       ++(*refmv_count);
-//     }
-//   }
-//
-//   if (have_newmv_in_inter_mode(candidate->mode)) ++*newmv_count;
-//   ++*ref_match_count;
-// }
+static AVM_INLINE void derive_ref_mv_candidate_from_tip_mode(
+    const AV2_COMMON *cm, int mi_row_cand, int mi_col_cand,
+    const MB_MODE_INFO *const candidate, uint8_t *refmv_count,
+    uint8_t *ref_match_count, uint8_t *newmv_count, CANDIDATE_MV *ref_mv_stack,
+    uint16_t *ref_mv_weight, uint16_t weight, int *drl_pr_count) {
+  int index = 0;
+
+  int_mv ref_mv[2];
+  derive_non_tip_mode_smvp_from_tip(cm, candidate, mi_row_cand, mi_col_cand,
+                                    is_tip_coded_as_16x16_block(cm, candidate),
+                                    ref_mv);
+
+  if (*drl_pr_count < MAX_PR_NUM) {
+    for (index = 0; index < *refmv_count; ++index) {
+      ++(*drl_pr_count);
+      if ((ref_mv_stack[index].this_mv.as_int == ref_mv[0].as_int) &&
+          (ref_mv_stack[index].comp_mv.as_int == ref_mv[1].as_int)) {
+        ref_mv_weight[index] += weight;
+        break;
+      }
+    }
+
+    // Add a new item to the list.
+    if (index == *refmv_count && index < MAX_REF_MV_STACK_SIZE) {
+      ref_mv_stack[index].this_mv = ref_mv[0];
+      ref_mv_stack[index].comp_mv = ref_mv[1];
+      ref_mv_weight[index] = weight;
+      ref_mv_stack[index].row_offset = OFFSET_NONSPATIAL;
+      ref_mv_stack[index].col_offset = OFFSET_NONSPATIAL;
+      ref_mv_stack[index].cwp_idx = CWP_EQUAL;
+      ++(*refmv_count);
+    }
+  } else {
+    if (*refmv_count < MAX_REF_MV_STACK_SIZE) {
+      ref_mv_stack[*refmv_count].this_mv = ref_mv[0];
+      ref_mv_stack[*refmv_count].comp_mv = ref_mv[1];
+      ref_mv_weight[*refmv_count] = weight;
+      ref_mv_stack[*refmv_count].row_offset = OFFSET_NONSPATIAL;
+      ref_mv_stack[*refmv_count].col_offset = OFFSET_NONSPATIAL;
+      ref_mv_stack[*refmv_count].cwp_idx = CWP_EQUAL;
+      ++(*refmv_count);
+    }
+  }
+
+  if (have_newmv_in_inter_mode(candidate->mode)) ++*newmv_count;
+  ++*ref_match_count;
+}
 
 // add neighbor info to inter mode contexts
 static AVM_INLINE void add_ref_mv_candidate_ctx(const MB_MODE_INFO* const candidate, uint8_t* ref_match_count,
@@ -854,9 +854,9 @@ static AVM_INLINE void add_ref_mv_candidate(
         int_mv             cand_tip_mvs[2];
         MV_REFERENCE_FRAME cand_tip_ref_frames[2];
         if (is_tip_ref_frame(candidate->ref_frame[0])) {
-            // derive_non_tip_mode_smvp_from_tip(
-            //     cm, candidate, mi_row_cand, mi_col_cand,
-            //     is_tip_coded_as_16x16_block(cm, candidate), cand_tip_mvs);
+            derive_non_tip_mode_smvp_from_tip(
+                cm, candidate, mi_row_cand, mi_col_cand,
+                is_tip_coded_as_16x16_block(cm, candidate), cand_tip_mvs);
 
             cand_tip_ref_frames[0] = cm->tip_ref.ref_frame[0];
             cand_tip_ref_frames[1] = cm->tip_ref.ref_frame[1];
@@ -962,14 +962,13 @@ static AVM_INLINE void add_ref_mv_candidate(
                     cand_mvs[cand_ref] = get_block_mv(candidate, submi, cand_ref);
                 }
 
-                //int_mv cand_linear_mv;
-                //cand_linear_mv.as_mv.row = cand_mvs[0].as_mv.row - cand_mvs[1].as_mv.row;
-                //cand_linear_mv.as_mv.col = cand_mvs[0].as_mv.col - cand_mvs[1].as_mv.col;
+                int_mv cand_linear_mv;
+                cand_linear_mv.as_mv.row = cand_mvs[0].as_mv.row - cand_mvs[1].as_mv.row;
+                cand_linear_mv.as_mv.col = cand_mvs[0].as_mv.col - cand_mvs[1].as_mv.col;
 
-                int_mv cand_projected_mv_0;
-                cand_projected_mv_0.as_int = 0; //CHKN TEMP remove when below function is on
-                //tip_get_mv_projection(&cand_projected_mv_0.as_mv, cand_linear_mv.as_mv,
-                //                      tip_ref->ref_frames_offset_sf[0]);
+                int_mv cand_projected_mv_0;               
+                tip_get_mv_projection(&cand_projected_mv_0.as_mv, cand_linear_mv.as_mv,
+                                     tip_ref->ref_frames_offset_sf[0]);
 
                 int_mv derived_mv;
                 derived_mv.as_mv.row = cand_mvs[0].as_mv.row - cand_projected_mv_0.as_mv.row;
@@ -1140,9 +1139,9 @@ static AVM_INLINE void add_ref_mv_candidate(
     } else {
         if (is_tip_ref_frame(candidate->ref_frame[0]) && candidate->ref_frame[1] == NONE_FRAME &&
             rf[0] == tip_ref->ref_frame[0] && rf[1] == tip_ref->ref_frame[1] && cm->features.tip_frame_mode) {
-            // derive_ref_mv_candidate_from_tip_mode(
-            //     cm, mi_row_cand, mi_col_cand, candidate, refmv_count, ref_match_count,
-            //     newmv_count, ref_mv_stack, ref_mv_weight, weight, drl_pr_count);
+            derive_ref_mv_candidate_from_tip_mode(
+                cm, mi_row_cand, mi_col_cand, candidate, refmv_count, ref_match_count,
+                newmv_count, ref_mv_stack, ref_mv_weight, weight, drl_pr_count);
         } else {
             // compound reference frame
             if (candidate->ref_frame[0] == rf[0] && candidate->ref_frame[1] == rf[1]) {

@@ -43,6 +43,7 @@
 #include "mode_decision.h"
 #include "adaptive_mv_pred.h"
 #include "segmentation.h"
+#include "avm_compat/av2/common/pred_common.h"
 #include "avm_compat/av2/common/mvref_common.h"
 #include "avm_compat/av2/common/reconinter.h"
 #include "avm_compat/av2/encoder/encodemv.h"
@@ -901,6 +902,12 @@ void fast_loop_core(ModeDecisionCandidateBuffer* cand_bf, PictureControlSet* pcs
         // and full lambda is set with the expectation the variance is a squared metric shifted by 4 (the same
         // shift is applied to sse in the full loop)
         luma_fast_dist = cand_bf->luma_fast_dist << 4;
+
+        //CHKN_TIP_TEMP
+        if (cand->mbmi.ref_frame[0] == TIP_FRAME) {
+            luma_fast_dist = luma_fast_dist /4;
+        }
+
     }
     if (ctx->mds0_ctrls.pruning_method_th) {
         if (ctx->mds0_ctrls.pruning_method_th != (uint8_t)~0 &&
@@ -3525,7 +3532,7 @@ static void tx_shortcut_detector(ModeDecisionContext* ctx, ModeDecisionCandidate
 
 void svt2_generate_mvp_table(ModeDecisionContext* ctx, PictureControlSet* pcs) {
     //CHKN TODO Update function for  Global , WRL, Skip-mode, RefMV Bank, TMVP
-
+    const AV2_COMMON* const cm   = pcs->ppcs->av2_cm;
     MACROBLOCK* const  x  = ctx->av2x;
     MACROBLOCKD* const xd = &x->e_mbd;
 
@@ -3533,10 +3540,16 @@ void svt2_generate_mvp_table(ModeDecisionContext* ctx, PictureControlSet* pcs) {
     ctx->blk_ptr->initial_warp_param_bank = xd->warp_param_bank;
 
     MB_MODE_INFO* mbmi = xd->mi[0];
-    mbmi->mode         = NEWMV; //intentially to not trigegring second_drl
+    mbmi->mode         = NEWMV; //intentially to not triggering second_drl
     mbmi->skip_mode    = 0; //intentially to not form skip mode table.
-    for (int ref_it = 0; ref_it < pcs->ppcs->av2_tot_ref_frame_types; ++ref_it) {
-        MV_REFERENCE_FRAME ref_frame = ctx->av2_ref_frame_type_arr[ref_it];
+
+    int is_tip = is_tip_allowed(cm, xd) ? 1 : 0;
+   
+    for (int ref_it = 0; ref_it < pcs->ppcs->av2_tot_ref_frame_types + is_tip; ++ref_it) {
+        MV_REFERENCE_FRAME ref_frame = 
+        (ref_it == pcs->ppcs->av2_tot_ref_frame_types) ? TIP_FRAME : ctx->av2_ref_frame_type_arr[ref_it];
+      
+
         av2_find_mv_refs(pcs->ppcs->av2_cm,
                          xd,
                          mbmi,
