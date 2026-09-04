@@ -125,6 +125,10 @@ void search_tx_type(ModeDecisionContext* md_ctx, const AV2_COMMON* const cm, MAC
     if (plane != PLANE_TYPE_Y) {
         return;
     }
+    if (!md_ctx->mds_do_txt) {
+        xd->tx_type_map[blk_row * xd->tx_type_map_stride + blk_col] = DCT_DCT;
+        return;
+    }
 
     const TxSetType tx_set_type = av2_get_ext_tx_set_type(
         tx_size, is_inter_block(mbmi, xd->tree_type), is_reduced_tx_set_used(cm, plane_type));
@@ -133,8 +137,7 @@ void search_tx_type(ModeDecisionContext* md_ctx, const AV2_COMMON* const cm, MAC
         adjust_ext_tx_used_flag(tx_size, tx_set_type, &ext_tx_used_flag);
     }
     const int force_dct = xd->lossless[mbmi->segment_id] ||
-        (txsize_sqr_up_map[tx_size] > TX_32X32 && txsize_sqr_map[tx_size] == TX_32X32) || ext_tx_used_flag == 0x0001 ||
-        !md_ctx->mds_do_txt;
+        (txsize_sqr_up_map[tx_size] > TX_32X32 && txsize_sqr_map[tx_size] == TX_32X32) || ext_tx_used_flag == 0x0001;
     if (!is_inter) {
         uint16_t mdtx_mask = av2_md_trfm_used_flag[av2_size_class[tx_size]][av2_md_class[intra_mode]];
         ext_tx_used_flag &= mdtx_mask;
