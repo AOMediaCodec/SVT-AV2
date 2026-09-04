@@ -5495,7 +5495,7 @@ uint8_t svt_aom_get_chroma_level_allintra(EncMode enc_mode) {
 uint8_t get_inter_compound_level(EncMode enc_mode) {
     uint8_t comp_level;
 
-    if (enc_mode <= ENC_M1) {
+    if (enc_mode <= ENC_M0) {
         comp_level = 1;
     } else {
         comp_level = 0;
