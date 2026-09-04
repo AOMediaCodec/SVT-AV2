@@ -962,10 +962,18 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
     cand_bf->full_dist          = 0;
     mbmi->skip_txfm[xd->tree_type == CHROMA_PART] = 0;
     if (SV1_is_inter_mode(cand->block_mi.mode)) {
-        if (ctx->mds_do_chroma || ctx->mds_do_ifs || cand_bf->valid_luma_pred == 0 || ctx->need_hbd_comp_mds3) {
-            // Perform INTER prediction
+        if (ctx->mds_do_ifs || ctx->need_hbd_comp_mds3) {
             product_prediction_fun_table[1](ctx->hbd_md, ctx, pcs, cand_bf);
             cand_bf->valid_luma_pred = 1;
+        } else if (ctx->mds_do_chroma || cand_bf->valid_luma_pred == 0) {
+            if (!cand_bf->valid_luma_pred) {
+                // Restore the overwritten luma prediction from cand_bf->pred instead of recomputing it.
+                copy_cand_luma_pred_to_xd_dst_buffer(xd, ctx, cand_bf);
+                cand_bf->valid_luma_pred = 1;
+            }
+            if (ctx->mds_do_chroma) {
+                product_prediction_fun_table[1](ctx->hbd_md, ctx, pcs, cand_bf);
+            }
         }
     } else if (ctx->mds_do_chroma || ctx->need_hbd_comp_mds3 || cand_bf->valid_luma_pred == 0) {
         if (ctx->need_hbd_comp_mds3) {
@@ -1183,9 +1191,10 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
                 cand_bf->quant_dc.y[txb_itr] = (int8_t)svt_av2_compute_cul_level(
                     so_y->scan, (const int32_t*)x_fb->plane[0].qcoeff + BLOCK_OFFSET(block), &eob_y);
             }
-            uint16_t eob_u = x_fb->plane[1].eobs[0];
-            uint16_t eob_v = x_fb->plane[2].eobs[0];
+
             if (ctx->mds_do_chroma) {
+                uint16_t eob_u = x_fb->plane[1].eobs[0];
+                uint16_t eob_v = x_fb->plane[2].eobs[0];
                 cand_bf->quant_dc.u[0] = (int8_t)svt_av2_compute_cul_level(
                     so_uv->scan, (const int32_t*)x_fb->plane[1].qcoeff, &eob_u);
                 cand_bf->quant_dc.v[0] = (int8_t)svt_av2_compute_cul_level(
