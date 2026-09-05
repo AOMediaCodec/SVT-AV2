@@ -758,7 +758,7 @@ void av2_quant(const int use_tcq_deadzone_boost, MACROBLOCK* x, int plane, int b
             quant_func_list[qparam->xform_quant_idx](
                 coeff, n_coeffs, p, qcoeff, dqcoeff, eob, scan_order, qparam, use_tcq_deadzone_boost);
         } else {
-            av2_quantize_skip(n_coeffs, qcoeff, dqcoeff, eob);
+            av2_quantize_skip(eob);
         }
     }
 
