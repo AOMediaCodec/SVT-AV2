@@ -20,7 +20,7 @@
 /**************************************
  * Defines
  **************************************/
-#define DEFAULT_QP 128
+#define DEFAULT_QP 140
 // Have an unusual magic number to reduce probablity of user using them
 #define DEFAULT_TBR 2000513
 

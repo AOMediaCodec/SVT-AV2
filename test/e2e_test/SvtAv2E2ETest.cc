@@ -122,13 +122,13 @@ static const std::vector<EncTestSetting> default_enc_settings = {
 
     // TODO: add intra_refresh_type, hierarchical_levels, pred_structure
 
-    // test qps, default is 50
+    // test qps, default is 200
     {"QpTest1", {{"RateControlMode", "0"}, {"QP", "0"}}, default_test_vectors},
-    {"QpTest2", {{"RateControlMode", "0"}, {"QP", "10"}}, default_test_vectors},
-    {"QpTest3", {{"RateControlMode", "0"}, {"QP", "20"}}, default_test_vectors},
-    {"QpTest4", {{"RateControlMode", "0"}, {"QP", "32"}}, default_test_vectors},
-    {"QpTest5", {{"RateControlMode", "0"}, {"QP", "44"}}, default_test_vectors},
-    {"QpTest6", {{"RateControlMode", "0"}, {"QP", "63"}}, default_test_vectors},
+    {"QpTest2", {{"RateControlMode", "0"}, {"QP", "40"}}, default_test_vectors},
+    {"QpTest3", {{"RateControlMode", "0"}, {"QP", "80"}}, default_test_vectors},
+    {"QpTest4", {{"RateControlMode", "0"}, {"QP", "128"}}, default_test_vectors},
+    {"QpTest5", {{"RateControlMode", "0"}, {"QP", "176"}}, default_test_vectors},
+    {"QpTest6", {{"RateControlMode", "0"}, {"QP", "255"}}, default_test_vectors},
 
     // test enable_dlf_flag, default is 1
     {"DlfTest1", {{"LoopFilterEnable", "0"}}, default_test_vectors},
@@ -583,10 +583,10 @@ static const std::vector<EncTestSetting> generate_aq_mode_1_settings() {
     int count = 0;
     static const EncSetting param_vecs[] = {
         {{"AdaptiveQuantization", "1"}, {"QP", "1"}, {"EncoderMode", "7"}},
-        {{"AdaptiveQuantization", "1"}, {"QP", "63"}, {"EncoderMode", "7"}},
+        {{"AdaptiveQuantization", "1"}, {"QP", "255"}, {"EncoderMode", "7"}},
         // target M12 to test light PD1 path
         {{"AdaptiveQuantization", "1"}, {"QP", "1"}, {"EncoderMode", "10"}},
-        {{"AdaptiveQuantization", "1"}, {"QP", "63"}, {"EncoderMode", "10"}}};
+        {{"AdaptiveQuantization", "1"}, {"QP", "255"}, {"EncoderMode", "10"}}};
     // segment
     for (const EncSetting &param : param_vecs) {
         string name = test_prefix + std::to_string(count);

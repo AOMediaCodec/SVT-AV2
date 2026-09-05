@@ -103,7 +103,7 @@ static void configure_encoder(
 
         config.rate_control_mode = SVT_AV2_RC_MODE_CBR;
         config.target_bit_rate = kTargetBitrateKbps * 1000;
-        config.max_qp_allowed = 63;
+        config.max_qp_allowed = 255;
         config.min_qp_allowed = 4;
     } else {
         // Slow preset, non-RTC mode - all block partitions enabled (large
@@ -117,7 +117,7 @@ static void configure_encoder(
 
         config.rate_control_mode = SVT_AV2_RC_MODE_CQP_OR_CRF;
         config.qp = 30;
-        config.max_qp_allowed = 63;
+        config.max_qp_allowed = 255;
         config.min_qp_allowed = 1;
     }
 }

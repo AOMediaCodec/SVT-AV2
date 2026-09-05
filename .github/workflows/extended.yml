@@ -492,7 +492,7 @@ jobs:
           # rc: "--rc 1 --tbr 500"
           # ref_scale: "--resize-mode 3"
           - passes: ""
-            rc: "-q 35"
+            rc: "-q 140"
             ref_scale: "--resize-mode 0"
     steps:
       - name: Extract input vectors
