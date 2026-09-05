@@ -786,8 +786,7 @@ void av2_quant(const int use_tcq_deadzone_boost, MACROBLOCK* x, int plane, int b
     if (qparam->use_optimize_b) {
         p->txb_entropy_ctx[block] = 0;
     } else {
-        //p->txb_entropy_ctx[block] =   //TODO
-        //    av2_get_txb_entropy_context(qcoeff, scan_order, *eob);
+        p->txb_entropy_ctx[block] = av2_get_txb_entropy_context(qcoeff, scan_order, *eob);
     }
 }
 
