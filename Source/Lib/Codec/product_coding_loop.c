@@ -4322,9 +4322,13 @@ static bool is_valid_av2_split_partition(PictureControlSet* pcs, ModeDecisionCon
         }
     }
 
-    if (ctx->part_ctrls.H_vs_V_split_rate_th &&
-        (pcs->slice_type != I_SLICE || max_dim <= 64 ||
-         (partition_rates[PARTITION_HORZ] && partition_rates[PARTITION_VERT]))) {
+    // Only skip on H/V rates if both shapes are allowed. Don't skip for ISLICE when max_dim > 64
+    // b/c ISLICE doesn't support those larger dims and split must be performed (will use split, unless
+    // it's not available, e.g. at pic boundary)
+    if (ctx->part_ctrls.H_vs_V_split_rate_th && (pcs->slice_type != I_SLICE || max_dim <= 64) &&
+        (partition_rates[PARTITION_HORZ] && partition_rates[PARTITION_VERT])) {
+        // partition rates should only be non-zero when both partitions are allowed
+        assert(partition_allowed[PARTITION_HORZ] && partition_allowed[PARTITION_VERT]);
         if (partition == PARTITION_HORZ &&
             partition_rates[PARTITION_HORZ] * ctx->part_ctrls.H_vs_V_split_rate_th >
                 partition_rates[PARTITION_VERT] * 100) {
@@ -4337,6 +4341,16 @@ static bool is_valid_av2_split_partition(PictureControlSet* pcs, ModeDecisionCon
             return false;
         }
     }
+
+    // When a valid parent is available, skip further splitting the block when splitting
+    // in one direction is disallowed.
+    if (ctx->part_ctrls.exit_when_split_disallowed &&
+        (pc_tree->rdc.valid || (pc_tree->parent && pc_tree->parent->rdc.valid)) &&
+        (partition == PARTITION_HORZ || partition == PARTITION_VERT) &&
+        (!partition_rates[PARTITION_HORZ] || !partition_rates[PARTITION_VERT])) {
+        return false;
+    }
+
     // The two prunes below only ever skip extended (3-way and uneven 4-way) partitions, so the
     // square/H/V search is unchanged. Only NONE/H/V have been tested when an extended shape is
     // reached, so best_partition is the best of those and is used as the reference (libavm
@@ -4457,7 +4471,6 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
 
             // Check current depth cost; if larger than parent, exit early
             if (pc_tree->rdc.valid) {
-                assert(!ctx->pred_depth_only && "If PD1 and pred depth only, parent depth cost should be unavailable");
                 const uint32_t th = (i == 0)
                     ? (ctx->part_ctrls.current_depth_split_cost_th == 0 ? 1000
                                                                         : ctx->part_ctrls.current_depth_split_cost_th)
@@ -4470,7 +4483,6 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
             }
             if (pc_tree->parent && pc_tree->parent->rdc.valid) {
                 int64_t parent_partition_cost = RDCOST(full_lambda, parent_partition_rate, 0);
-                assert(!ctx->pred_depth_only && "If PD1 and pred depth only, parent depth cost should be unavailable");
                 const uint32_t th = (i == 0)
                     ? (ctx->part_ctrls.parent_depth_split_cost_th == 0 ? 1000
                                                                        : ctx->part_ctrls.parent_depth_split_cost_th)

@@ -4859,9 +4859,6 @@ void svt_aom_sig_deriv_enc_dec_common(SequenceControlSet* scs, PictureControlSet
                               : get_partition_level_default(enc_mode);
     set_partition_ctrls(&ctx->part_ctrls, part_level);
 
-    // pic_pred_depth_only shouldn't be changed after this point
-    ctx->pred_depth_only = ctx->pic_pred_depth_only = 0;
-
     B64Geom* b64_geom                             = &pcs->ppcs->b64_geom[ctx->sb_index];
     ctx->depth_removal_ctrls.disallow_below_64x64 = 0;
     ctx->depth_removal_ctrls.disallow_below_32x32 = 0;
@@ -4953,6 +4950,7 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         ctrls->prune_ext_part_none         = 0;
         ctrls->dist_exit_th                = 2;
         ctrls->rate_exit_th                = 2500;
+        ctrls->exit_when_split_disallowed  = 1;
         break;
     case 1:
         ctrls->use_sq_only                 = 0;
@@ -4968,6 +4966,7 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         ctrls->prune_ext_part_none         = 0;
         ctrls->dist_exit_th                = 0;
         ctrls->rate_exit_th                = 0;
+        ctrls->exit_when_split_disallowed  = 0;
         break;
     case 2:
         ctrls->use_sq_only                 = 0;
@@ -4983,6 +4982,7 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         ctrls->prune_ext_part_none         = 0;
         ctrls->dist_exit_th                = 1;
         ctrls->rate_exit_th                = 2500;
+        ctrls->exit_when_split_disallowed  = 1;
         break;
     case 3:
         ctrls->use_sq_only                 = 0;
@@ -4998,6 +4998,7 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         ctrls->prune_ext_part_none         = 0;
         ctrls->dist_exit_th                = 2;
         ctrls->rate_exit_th                = 2500;
+        ctrls->exit_when_split_disallowed  = 1;
         break;
     default:
         assert(0);

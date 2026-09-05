@@ -377,6 +377,9 @@ typedef struct PartitionCtrls {
     // 0: off, higher is more aggressive
     uint32_t dist_exit_th;
     uint32_t rate_exit_th;
+    // When a valid parent is available, skip further splitting (H/V) the block when splitting
+    // in one direction (H/V) is disallowed.
+    bool exit_when_split_disallowed;
 } PartitionCtrls;
 
 typedef struct TxsControls {
@@ -886,16 +889,11 @@ typedef struct ModeDecisionContext {
     InterpolationSearchCtrls ifs_ctrls;
     // If enabled, will bypass EncDec and copy recon/quant coeffs from MD
     bool bypass_encdec;
-    // Indicates whether only pred depth refinement is used in PD1 (set per SB)
-    bool pred_depth_only;
     // If true, indicates that there is a fixed partition structure for the current PD pass. When
     // the partition strucutre is fixed, there is no SQ/NSQ (d1) decision and no inter-depth (d2) decision.
     // When the partition structure in PD1 is fixed and EncDec is bypassed, the recon pic and QP info
     // can be written directly to final buffers instead of temporary buffers to be copied in EncDec.
     bool fixed_partition;
-    // Indicates whether only pred depth refinement is used in PD1 (set per frame) Per frame is
-    // necessary because some shortcuts can only be taken if the whole frame uses pred depth only
-    bool            pic_pred_depth_only;
     uint16_t        coded_area_sb;
     uint16_t        coded_area_sb_uv;
     SpatialSSECtrls spatial_sse_ctrls;
