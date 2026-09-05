@@ -269,6 +269,13 @@ static void init_x_from_cand_bf(MACROBLOCK* x, ModeDecisionContext* ctx, ModeDec
         xd->plane[plane].dst.stride = cand_bf->pred_stride16;
     }
 
+    // RDOQ needs a scratch coef_info buffer on the MACROBLOCK.
+    // coef_info is a per-coefficient parity-hiding scratch buffer
+    // sized for MAX_TX_SQUARE (64x64 = 4096 entries). The init loop in
+    // av2_optimize_txb_new clears coef_info[0..eob) unconditionally even
+    // though parity hiding is off in SVT, so the pointer must be valid.
+    x->coef_info = ctx->rdoq_coef_info_buf;
+
     copy_cand_to_xd(cand_bf, xd);
 }
 
@@ -1001,13 +1008,6 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
     cand_bf->v_has_coeff = 0;
 
 #if USE_AV2_RDOQ
-    // RDOQ needs a scratch coef_info buffer on the MACROBLOCK.
-    // coef_info is a per-coefficient parity-hiding scratch buffer
-    // sized for MAX_TX_SQUARE (64x64 = 4096 entries). The init loop in
-    // av2_optimize_txb_new clears coef_info[0..eob) unconditionally even
-    // though parity hiding is off in SVT, so the pointer must be valid.
-    x->coef_info   = ctx->rdoq_coef_info_buf;
-
     // Point pd->above/left_entropy_context at SVT's MD neighbor arrays
     // so the vendored av2_get_entropy_contexts (restored in rd.c) can
     // memcpy real neighbor context into local ta[]/tl[]. The vendored
@@ -1031,10 +1031,6 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
             }
         }
     }
-    // Ensure xd->is_chroma_ref is set so av2_encode_intra_block_plane runs the
-    // chroma planes. Without this, the vendored function returns early at
-    // `if (plane && !xd->is_chroma_ref) return;`, skipping U/V RDOQ entirely.
-    x->e_mbd.is_chroma_ref = ctx->has_uv ? 1 : 0;
     memset(x->svt_rdoq_rate, 0, sizeof(x->svt_rdoq_rate));
 #endif
 
@@ -1188,17 +1184,21 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
             for (uint16_t txb_itr = 0; txb_itr < txb_count_y; txb_itr++) {
                 const int block              = txb_itr * step_y;
                 uint16_t  eob_y              = x_fb->plane[0].eobs[block];
-                cand_bf->quant_dc.y[txb_itr] = (int8_t)svt_av2_compute_cul_level(
-                    so_y->scan, (const int32_t*)x_fb->plane[0].qcoeff + BLOCK_OFFSET(block), &eob_y);
+                cand_bf->quant_dc.y[txb_itr] = eob_y
+                    ? (int8_t)svt_av2_compute_cul_level(
+                          so_y->scan, (const int32_t*)x_fb->plane[0].qcoeff + BLOCK_OFFSET(block), &eob_y)
+                    : 0;
             }
 
             if (ctx->mds_do_chroma) {
                 uint16_t eob_u         = x_fb->plane[1].eobs[0];
                 uint16_t eob_v         = x_fb->plane[2].eobs[0];
-                cand_bf->quant_dc.u[0] = (int8_t)svt_av2_compute_cul_level(
-                    so_uv->scan, (const int32_t*)x_fb->plane[1].qcoeff, &eob_u);
-                cand_bf->quant_dc.v[0] = (int8_t)svt_av2_compute_cul_level(
-                    so_uv->scan, (const int32_t*)x_fb->plane[2].qcoeff, &eob_v);
+                cand_bf->quant_dc.u[0] = eob_u
+                    ? (int8_t)svt_av2_compute_cul_level(so_uv->scan, (const int32_t*)x_fb->plane[1].qcoeff, &eob_u)
+                    : 0;
+                cand_bf->quant_dc.v[0] = eob_v
+                    ? (int8_t)svt_av2_compute_cul_level(so_uv->scan, (const int32_t*)x_fb->plane[2].qcoeff, &eob_v)
+                    : 0;
             } else {
                 cand_bf->quant_dc.u[0] = 0;
                 cand_bf->quant_dc.v[0] = 0;
