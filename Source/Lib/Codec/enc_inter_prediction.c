@@ -538,9 +538,9 @@ static int get_wedge_cost(BLOCK_SIZE bsize, int8_t wedge_index, const ModeCosts*
     return wedge_cost;
 }
 
-static int64_t pick_wedge(PictureControlSet* pcs, ModeDecisionContext* ctx, const BlockSize bsize, const uint8_t* const p0,
-                          const int16_t* const residual1, const int16_t* const diff10, int8_t* const best_wedge_sign,
-                          int8_t* const best_wedge_index) {
+static int64_t pick_wedge(PictureControlSet* pcs, ModeDecisionContext* ctx, const BlockSize bsize,
+                          const uint8_t* const p0, const int16_t* const residual1, const int16_t* const diff10,
+                          int8_t* const best_wedge_sign, int8_t* const best_wedge_index) {
     uint8_t            hbd_md      = ctx->hbd_md == SVT_DUAL_BIT_MD ? SVT_8_BIT_MD : ctx->hbd_md;
     uint32_t           full_lambda = hbd_md ? ctx->rdmult[SVT_10_BIT_MD] : ctx->rdmult[SVT_8_BIT_MD];
     PictureBufferDesc* src_pic     = hbd_md ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
@@ -553,7 +553,7 @@ static int64_t pick_wedge(PictureControlSet* pcs, ModeDecisionContext* ctx, cons
     int       rate;
     int64_t   dist;
     int64_t   best_rd     = INT64_MAX;
-    int8_t    wedge_types = (int8_t)get_wedge_types_lookup(av2_bsize);
+    int8_t           wedge_types = (int8_t)get_wedge_types_lookup(av2_bsize);
     const int bd_round    = 0;
     DECLARE_ALIGNED(32, int16_t, residual0[MAX_SB_SQUARE]); // src - pred0
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
@@ -624,12 +624,12 @@ int64_t pick_wedge_fixed_sign(PictureControlSet* pcs, ModeDecisionContext* ctx, 
     int     rate;
     int64_t dist;
     int64_t best_rd     = INT64_MAX;
-    int8_t  wedge_types = (int8_t)get_wedge_types_lookup(av2_bsize);
+    int8_t           wedge_types = (int8_t)get_wedge_types_lookup(av2_bsize);
     //const int hbd = 0;// is_cur_buf_hbd(xd);
     const int bd_round = 0;
     for (int8_t wedge_index = 0; wedge_index < wedge_types; ++wedge_index) {
         int8_t         boundary_index = get_wedge_boundary_type(av2_bsize);
-        const uint8_t* mask           = av2_get_all_contiguous_soft_mask(wedge_index, wedge_sign, av2_bsize, boundary_index);
+        const uint8_t* mask = av2_get_all_contiguous_soft_mask(wedge_index, wedge_sign, av2_bsize, boundary_index);
         uint64_t       sse  = svt_av2_wedge_sse_from_residuals(residual1, diff10, mask, N);
         sse                 = ROUND_POWER_OF_TWO(sse, bd_round);
         int64_t rd          = sse;
@@ -663,8 +663,9 @@ static int64_t pick_interinter_wedge(PictureControlSet* pcs, ModeDecisionContext
 }
 
 static int64_t pick_interinter_seg(PictureControlSet* pcs, ModeDecisionContext* ctx,
-                                   InterInterCompoundData* interinter_comp, const BlockSize bsize, const uint8_t* const p0,
-                                   const uint8_t* const p1, const int16_t* const residual1, const int16_t* const diff10) {
+                                   InterInterCompoundData* interinter_comp, const BlockSize bsize,
+                                   const uint8_t* const p0, const uint8_t* const p1, const int16_t* const residual1,
+                                   const int16_t* const diff10) {
     uint8_t           hbd_md      = ctx->hbd_md == SVT_DUAL_BIT_MD ? SVT_8_BIT_MD : ctx->hbd_md;
     uint32_t          full_lambda = hbd_md ? ctx->rdmult[SVT_10_BIT_MD] : ctx->rdmult[SVT_8_BIT_MD];
     const int         bw          = SV1_block_size_wide[bsize];
@@ -773,7 +774,8 @@ MD_COMP_TYPE svt_aom_determine_best_compound_type(PictureControlSet* pcs, ModeDe
         if (tot_comp_types == MD_COMP_TYPES && get_wedge_types_lookup(av2_bsize) > 0) {
             InterInterCompoundData wedge_scratch;
             memset(&wedge_scratch, 0, sizeof(wedge_scratch));
-            int64_t wedge_rd = pick_interinter_wedge(pcs, ctx, &wedge_scratch, bsize, ctx->pred0, ctx->residual1, ctx->diff10);
+            int64_t wedge_rd = pick_interinter_wedge(
+                pcs, ctx, &wedge_scratch, bsize, ctx->pred0, ctx->residual1, ctx->diff10);
             tmp_mbmi.comp_group_idx              = 1;
             tmp_mbmi.interinter_comp.type        = COMPOUND_WEDGE;
             tmp_mbmi.interinter_comp.wedge_index = wedge_scratch.wedge_index;

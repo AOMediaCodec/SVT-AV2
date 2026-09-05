@@ -34,103 +34,101 @@
 // In contrast, the output of the non-d16 functions will not be further rounded,
 // so we *should* use ROUND_POWER_OF_TWO there.
 
-void avm_highbd_blend_a64_d16_mask_c(
-    uint16_t *dst, uint32_t dst_stride, const CONV_BUF_TYPE *src0,
-    uint32_t src0_stride, const CONV_BUF_TYPE *src1, uint32_t src1_stride,
-    const uint8_t *mask, uint32_t mask_stride, int w, int h, int subw, int subh,
-    ConvolveParams *conv_params, const int bd) {
-  const int offset_bits = bd + 2 * FILTER_BITS - conv_params->round_0;
-  const int round_offset = (1 << (offset_bits - conv_params->round_1)) +
-                           (1 << (offset_bits - conv_params->round_1 - 1));
-  const int round_bits =
-      2 * FILTER_BITS - conv_params->round_0 - conv_params->round_1;
+void avm_highbd_blend_a64_d16_mask_c(uint16_t* dst, uint32_t dst_stride, const CONV_BUF_TYPE* src0,
+                                     uint32_t src0_stride, const CONV_BUF_TYPE* src1, uint32_t src1_stride,
+                                     const uint8_t* mask, uint32_t mask_stride, int w, int h, int subw, int subh,
+                                     ConvolveParams* conv_params, const int bd) {
+    const int offset_bits  = bd + 2 * FILTER_BITS - conv_params->round_0;
+    const int round_offset = (1 << (offset_bits - conv_params->round_1)) +
+        (1 << (offset_bits - conv_params->round_1 - 1));
+    const int round_bits = 2 * FILTER_BITS - conv_params->round_0 - conv_params->round_1;
 
-  assert(IMPLIES(src0 == dst, src0_stride == dst_stride));
-  assert(IMPLIES(src1 == dst, src1_stride == dst_stride));
+    assert(IMPLIES(src0 == dst, src0_stride == dst_stride));
+    assert(IMPLIES(src1 == dst, src1_stride == dst_stride));
 
-  assert(h >= 1);
-  assert(w >= 1);
-  assert(IS_POWER_OF_TWO(h));
-  assert(IS_POWER_OF_TWO(w));
+    assert(h >= 1);
+    assert(w >= 1);
+    assert(IS_POWER_OF_TWO(h));
+    assert(IS_POWER_OF_TWO(w));
 
-  // excerpt from clip_pixel_highbd()
-  // set saturation_value to (1 << bd) - 1
-  unsigned int saturation_value;
-  switch (bd) {
+    // excerpt from clip_pixel_highbd()
+    // set saturation_value to (1 << bd) - 1
+    unsigned int saturation_value;
+    switch (bd) {
     case 8:
-    default: saturation_value = 255; break;
-    case 10: saturation_value = 1023; break;
-    case 12: saturation_value = 4095; break;
-  }
+    default:
+        saturation_value = 255;
+        break;
+    case 10:
+        saturation_value = 1023;
+        break;
+    case 12:
+        saturation_value = 4095;
+        break;
+    }
 
-  if (subw == 0 && subh == 0) {
-    for (int i = 0; i < h; ++i) {
-      for (int j = 0; j < w; ++j) {
-        int32_t res;
-        const int m = mask[j];
-        res = ((m * src0[j] + (AVM_BLEND_A64_MAX_ALPHA - m) * src1[j]) >>
-               AVM_BLEND_A64_ROUND_BITS);
-        res -= round_offset;
-        unsigned int v = negative_to_zero(ROUND_POWER_OF_TWO(res, round_bits));
-        dst[j] = AVMMIN(v, saturation_value);
-      }
-      mask += mask_stride;
-      src0 += src0_stride;
-      src1 += src1_stride;
-      dst += dst_stride;
+    if (subw == 0 && subh == 0) {
+        for (int i = 0; i < h; ++i) {
+            for (int j = 0; j < w; ++j) {
+                int32_t   res;
+                const int m = mask[j];
+                res         = ((m * src0[j] + (AVM_BLEND_A64_MAX_ALPHA - m) * src1[j]) >> AVM_BLEND_A64_ROUND_BITS);
+                res -= round_offset;
+                unsigned int v = negative_to_zero(ROUND_POWER_OF_TWO(res, round_bits));
+                dst[j]         = AVMMIN(v, saturation_value);
+            }
+            mask += mask_stride;
+            src0 += src0_stride;
+            src1 += src1_stride;
+            dst += dst_stride;
+        }
+    } else if (subw == 1 && subh == 1) {
+        for (int i = 0; i < h; ++i) {
+            for (int j = 0; j < w; ++j) {
+                int32_t   res;
+                const int m = ROUND_POWER_OF_TWO(
+                    mask[2 * j] + mask[mask_stride + 2 * j] + mask[2 * j + 1] + mask[mask_stride + 2 * j + 1], 2);
+                res = (m * src0[j] + (AVM_BLEND_A64_MAX_ALPHA - m) * src1[j]) >> AVM_BLEND_A64_ROUND_BITS;
+                res -= round_offset;
+                unsigned int v = negative_to_zero(ROUND_POWER_OF_TWO(res, round_bits));
+                dst[j]         = AVMMIN(v, saturation_value);
+            }
+            mask += 2 * mask_stride;
+            src0 += src0_stride;
+            src1 += src1_stride;
+            dst += dst_stride;
+        }
+    } else if (subw == 1 && subh == 0) {
+        for (int i = 0; i < h; ++i) {
+            for (int j = 0; j < w; ++j) {
+                int32_t   res;
+                const int m = AVM_BLEND_AVG(mask[2 * j], mask[2 * j + 1]);
+                res         = (m * src0[j] + (AVM_BLEND_A64_MAX_ALPHA - m) * src1[j]) >> AVM_BLEND_A64_ROUND_BITS;
+                res -= round_offset;
+                unsigned int v = negative_to_zero(ROUND_POWER_OF_TWO(res, round_bits));
+                dst[j]         = AVMMIN(v, saturation_value);
+            }
+            mask += mask_stride;
+            src0 += src0_stride;
+            src1 += src1_stride;
+            dst += dst_stride;
+        }
+    } else {
+        for (int i = 0; i < h; ++i) {
+            for (int j = 0; j < w; ++j) {
+                int32_t   res;
+                const int m = AVM_BLEND_AVG(mask[j], mask[mask_stride + j]);
+                res         = (m * src0[j] + (AVM_BLEND_A64_MAX_ALPHA - m) * src1[j]) >> AVM_BLEND_A64_ROUND_BITS;
+                res -= round_offset;
+                unsigned int v = negative_to_zero(ROUND_POWER_OF_TWO(res, round_bits));
+                dst[j]         = AVMMIN(v, saturation_value);
+            }
+            mask += 2 * mask_stride;
+            src0 += src0_stride;
+            src1 += src1_stride;
+            dst += dst_stride;
+        }
     }
-  } else if (subw == 1 && subh == 1) {
-    for (int i = 0; i < h; ++i) {
-      for (int j = 0; j < w; ++j) {
-        int32_t res;
-        const int m = ROUND_POWER_OF_TWO(
-            mask[2 * j] + mask[mask_stride + 2 * j] + mask[2 * j + 1] +
-                mask[mask_stride + 2 * j + 1],
-            2);
-        res = (m * src0[j] + (AVM_BLEND_A64_MAX_ALPHA - m) * src1[j]) >>
-              AVM_BLEND_A64_ROUND_BITS;
-        res -= round_offset;
-        unsigned int v = negative_to_zero(ROUND_POWER_OF_TWO(res, round_bits));
-        dst[j] = AVMMIN(v, saturation_value);
-      }
-      mask += 2 * mask_stride;
-      src0 += src0_stride;
-      src1 += src1_stride;
-      dst += dst_stride;
-    }
-  } else if (subw == 1 && subh == 0) {
-    for (int i = 0; i < h; ++i) {
-      for (int j = 0; j < w; ++j) {
-        int32_t res;
-        const int m = AVM_BLEND_AVG(mask[2 * j], mask[2 * j + 1]);
-        res = (m * src0[j] + (AVM_BLEND_A64_MAX_ALPHA - m) * src1[j]) >>
-              AVM_BLEND_A64_ROUND_BITS;
-        res -= round_offset;
-        unsigned int v = negative_to_zero(ROUND_POWER_OF_TWO(res, round_bits));
-        dst[j] = AVMMIN(v, saturation_value);
-      }
-      mask += mask_stride;
-      src0 += src0_stride;
-      src1 += src1_stride;
-      dst += dst_stride;
-    }
-  } else {
-    for (int i = 0; i < h; ++i) {
-      for (int j = 0; j < w; ++j) {
-        int32_t res;
-        const int m = AVM_BLEND_AVG(mask[j], mask[mask_stride + j]);
-        res = (m * src0[j] + (AVM_BLEND_A64_MAX_ALPHA - m) * src1[j]) >>
-              AVM_BLEND_A64_ROUND_BITS;
-        res -= round_offset;
-        unsigned int v = negative_to_zero(ROUND_POWER_OF_TWO(res, round_bits));
-        dst[j] = AVMMIN(v, saturation_value);
-      }
-      mask += 2 * mask_stride;
-      src0 += src0_stride;
-      src1 += src1_stride;
-      dst += dst_stride;
-    }
-  }
 }
 
 // Blending with alpha mask. Mask values come from the range [0, 64],
