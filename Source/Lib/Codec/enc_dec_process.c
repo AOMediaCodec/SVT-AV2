@@ -1840,7 +1840,6 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
 
                         // Signal initialized here; if needed, will be set in md_encode_block before MDS3
                         md_ctx->need_hbd_comp_mds3 = 0;
-                        md_ctx->pred_depth_only    = 0;
 
                         // Signal(s) derivation
                         if (scs->allintra) {
@@ -1876,6 +1875,9 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                             : MIXED_INTER_INTRA_REGION;
                         svt_av2_pick_partition(
                             pcs, md_ctx, md_ctx->pc_tree, md_ctx->sb_origin_y >> 2, md_ctx->sb_origin_x >> 2, 0);
+                        // Check that the first partition isn't invalid. A valid first partition doesn't guarantee
+                        // the whole tree is valid, but will catch an obviously wrong tree.
+                        assert(md_ctx->pc_tree->partition != PARTITION_INVALID);
                         //  Encode Pass
                         if (!ed_ctx->md_ctx->bypass_encdec) {
                             ed_ctx->input_samples    = pcs->ppcs->enhanced_pic;
