@@ -37,8 +37,8 @@ void av2_build_compound_diffwtd_mask_d16_sse4_1(uint8_t* mask, DIFFWTD_MASK_TYPE
                                                 int src0_stride, const CONV_BUF_TYPE* src1, int src1_stride, int h,
                                                 int w, ConvolveParams* conv_params, int bd);
 void av2_build_compound_diffwtd_mask_d16_avx2(uint8_t* mask, DIFFWTD_MASK_TYPE mask_type, const CONV_BUF_TYPE* src0,
-                                              int src0_stride, const CONV_BUF_TYPE* src1, int src1_stride, int h,
-                                              int w, ConvolveParams* conv_params, int bd);
+                                              int src0_stride, const CONV_BUF_TYPE* src1, int src1_stride, int h, int w,
+                                              ConvolveParams* conv_params, int bd);
 RTCD_EXTERN void (*av2_build_compound_diffwtd_mask_d16)(uint8_t* mask, DIFFWTD_MASK_TYPE mask_type,
                                                         const CONV_BUF_TYPE* src0, int src0_stride,
                                                         const CONV_BUF_TYPE* src1, int src1_stride, int h, int w,
@@ -191,10 +191,9 @@ void avm_highbd_blend_a64_d16_mask_avx2(uint16_t* dst, uint32_t dst_stride, cons
                                         const uint8_t* mask, uint32_t mask_stride, int w, int h, int subw, int subh,
                                         ConvolveParams* conv_params, const int bd);
 RTCD_EXTERN void (*avm_highbd_blend_a64_d16_mask)(uint16_t* dst, uint32_t dst_stride, const CONV_BUF_TYPE* src0,
-                                                  uint32_t src0_stride, const CONV_BUF_TYPE* src1,
-                                                  uint32_t src1_stride, const uint8_t* mask, uint32_t mask_stride,
-                                                  int w, int h, int subw, int subh, ConvolveParams* conv_params,
-                                                  const int bd);
+                                                  uint32_t src0_stride, const CONV_BUF_TYPE* src1, uint32_t src1_stride,
+                                                  const uint8_t* mask, uint32_t mask_stride, int w, int h, int subw,
+                                                  int subh, ConvolveParams* conv_params, const int bd);
 
 void avm_highbd_comp_avg_upsampled_pred_c(struct macroblockd* xd, const struct AV2Common* const cm, int mi_row,
                                           int mi_col, const struct mv* const mv, uint16_t* comp_pred,
