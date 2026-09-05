@@ -318,7 +318,7 @@ SvtErrorType VideoFileSource::open_source(const uint32_t init_pos,
 
     // generate frame qp from random if failed from file
     if (true /* TODO: first from qp file */) {
-        svt_av2_test_tool::SVTRandom rnd(1, 63);
+        svt_av2_test_tool::SVTRandom rnd(1, 255);
         for (uint32_t i = 0; i < frame_count_; i++) {
             frame_qp_list_.push_back(rnd.random());
         }

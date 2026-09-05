@@ -50,34 +50,12 @@ using std::stoul;
 using std::string;
 using std::to_string;
 
-/** copied from EbRateControlProcess.c */
-static const uint8_t quantizer_to_qindex[] = {
-    0,   4,   8,   12,  16,  20,  24,  28,  32,  36,  40,  44,  48,
-    52,  56,  60,  64,  68,  72,  76,  80,  84,  88,  92,  96,  100,
-    104, 108, 112, 116, 120, 124, 128, 132, 136, 140, 144, 148, 152,
-    156, 160, 164, 168, 172, 176, 180, 184, 188, 192, 196, 200, 204,
-    208, 212, 216, 220, 224, 228, 232, 236, 240, 244, 249, 255,
-};
-
-/** get qp value with the given qindex */
+/** AV2's QP config fields (min_qp_allowed/max_qp_allowed) are already
+ *  expressed directly in q-index units (0-255), unlike legacy AV1 where
+ *  QP (0-63) needed conversion to q-index via a lookup table. So this is
+ *  now just an identity passthrough. */
 static uint32_t get_qp(const int16_t qindex) {
-    if (qindex > 255) {
-        printf("qindex is larger than 255!\n");
-        return 63;
-    }
-
-    uint32_t qp = 0;
-    for (const uint8_t index : quantizer_to_qindex) {
-        if (index == qindex)
-            return qp;
-        else if (index > qindex) {
-            if ((index - qindex) > (qindex - quantizer_to_qindex[qp - 1]))
-                return qp - 1;
-            break;
-        }
-        qp++;
-    }
-    return qp;
+    return static_cast<uint32_t>(qindex);
 }
 
 /* clang-format off */
@@ -87,11 +65,11 @@ static const std::vector<EncTestSetting> default_enc_settings = {
 
     // test different qp
     {"QpTest1",
-     {{"RateControlMode", "0"}, {"QP", "20"}}, default_test_vectors},
+     {{"RateControlMode", "0"}, {"QP", "80"}}, default_test_vectors},
     {"QpTest2",
-     {{"RateControlMode", "0"}, {"QP", "32"}}, default_test_vectors},
+     {{"RateControlMode", "0"}, {"QP", "128"}}, default_test_vectors},
     {"QpTest3",
-     {{"RateControlMode", "0"}, {"QP", "44"}}, default_test_vectors},
+     {{"RateControlMode", "0"}, {"QP", "176"}}, default_test_vectors},
 
     // test rc mode {2, 3}, with {1Mbps, 0.75Mbps, 0.5Mbps} setting with
     // 480p
@@ -107,13 +85,13 @@ static const std::vector<EncTestSetting> default_enc_settings = {
 
     // test high bitrate with big min_qp, or low bitrate with small max_qp
     {"RcQpTest4",
-     {{"RateControlMode", "1"}, {"TargetBitRate", "1000000"}, {"MinQpAllowed", "20"}},
+     {{"RateControlMode", "1"}, {"TargetBitRate", "1000000"}, {"MinQpAllowed", "80"}},
      res_480p_test_vectors},
     {"RcQpTest5",
-     {{"RateControlMode", "1"}, {"TargetBitRate", "500000"}, {"MaxQpAllowed", "50"}},
+     {{"RateControlMode", "1"}, {"TargetBitRate", "500000"}, {"MaxQpAllowed", "200"}},
      res_480p_test_vectors},
     {"RcQpTest6",
-     {{"RateControlMode", "1"}, {"TargetBitRate", "750000"}, {"MaxQpAllowed", "50"}, {"MinQpAllowed", "20"}},
+     {{"RateControlMode", "1"}, {"TargetBitRate", "750000"}, {"MaxQpAllowed", "200"}, {"MinQpAllowed", "80"}},
      res_480p_test_vectors},
 };
 /* clang-format on */

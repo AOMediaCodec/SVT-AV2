@@ -383,20 +383,20 @@ static const vector<uint32_t> invalid_super_block_size = {
 /* Initial quantization parameter for the Intra pictures used under constant
  * qp rate control mode.
  *
- * Default is 50. */
+ * Default is 200. */
 static const vector<int32_t> default_qp = {
-    50,
+    200,
 };
 static const vector<int32_t> valid_qp = {
     0,
     1,
-    2,
-    10,
-    25,
-    32,
-    50,
-    56,
-    62,
+    8,
+    40,
+    100,
+    128,
+    200,
+    224,
+    248,
     255,
 };
 static const vector<int32_t> invalid_qp = {
@@ -650,20 +650,20 @@ static const vector<uint32_t> invalid_target_bit_rate = {
 /* Maxium QP value allowed for rate control use, only applicable when rate
  * control mode is set to 1. It has to be greater or equal to minQpAllowed.
  *
- * Default is 63. */
+ * Default is 255. */
 static const vector<int32_t> default_max_qp_allowed = {
     255,
 };
 static const vector<int32_t> valid_max_qp_allowed = {
     0,
     1,
-    2,
-    10,
-    25,
-    32,
-    50,
-    56,
-    62,
+    8,
+    40,
+    100,
+    128,
+    200,
+    224,
+    248,
     255,
 };
 static const vector<int32_t> invalid_max_qp_allowed = {
@@ -684,17 +684,17 @@ static const vector<int32_t> invalid_max_qp_allowed = {
  * The maximum valid value should be MAX_QP_VALUE - 10.
  */
 static const vector<int32_t> default_min_qp_allowed = {
-    10,
+    40,
 };
 static const vector<int32_t> valid_min_qp_allowed = {
     0,
     1,
-    2,
-    10,
-    25,
-    32,
-    50,
-    56,
+    8,
+    40,
+    100,
+    128,
+    200,
+    224,
     255 - 1,
 };
 static const vector<int32_t> invalid_min_qp_allowed = {
