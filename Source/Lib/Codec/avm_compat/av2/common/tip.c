@@ -821,7 +821,7 @@ void av2_tip_setup_tip_frame_row(AV2_COMMON *cm, MACROBLOCKD *xd, int blk_row,
                                  CalcSubpelParamsFunc calc_subpel_params_func,
                                  int copy_refined_mvs) {
   
-  // Ensure xd has the per-frame/per-plane state required by TIP predictor setup.
+  // //CHKN_TIP_TODO Ensure xd has the per-frame/per-plane state required by TIP predictor setup.
   const int num_planes = av2_num_planes(cm);
   av2_setup_block_planes(
       xd, cm->seq_params.subsampling_x, cm->seq_params.subsampling_y, num_planes);
@@ -848,7 +848,7 @@ void av2_tip_setup_tip_frame_row(AV2_COMMON *cm, MACROBLOCKD *xd, int blk_row,
   assert(cm->tip_ref.tip_frame != NULL);
   assert(cm->tip_ref.ref_frame_buffer[0] != NULL);
   assert(cm->tip_ref.ref_frame_buffer[1] != NULL);
-//CHKN check above
+//CHKN check above //CHKN_TIP_TODO
 
   TIP *tip_ref = &cm->tip_ref;
   const TPL_MV_REF *tpl_mvs_base = cm->tpl_mvs;
@@ -984,7 +984,7 @@ static AVM_INLINE void tip_setup_tip_frame_planes(
                             blk_col_end, mvs_stride, unit_blk_size,
                             MAX_BLOCK_SIZE_WITH_SAME_MV, mc_buf, tmp_conv_dst,
                             calc_subpel_params_func, copy_refined_mvs);
-  //CHKN_TIP_TEMP  +  TODO
+  //CHKN_TIP_TODO
   avm_extend_frame_borders_c(&cm->tip_ref.tip_frame->buf, av2_num_planes(cm),
                            cm->decoding);
 }

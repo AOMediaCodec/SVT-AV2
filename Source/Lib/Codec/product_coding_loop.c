@@ -905,7 +905,7 @@ void fast_loop_core(ModeDecisionCandidateBuffer* cand_bf, PictureControlSet* pcs
 
         //CHKN_TIP_TEMP
         if (cand->mbmi.ref_frame[0] == TIP_FRAME) {
-            luma_fast_dist = luma_fast_dist /4;
+           // luma_fast_dist = luma_fast_dist /4;
         }
 
     }
