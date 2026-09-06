@@ -111,10 +111,10 @@ void av2_single_motion_search(/*const AV2_COMP *const cpi,*/
     step_param = av2_init_search_range(AVMMAX(cm->width, cm->height), 0);
   //}
 
-  assert(mbmi->mode == WARPMV);
+  //assert(mbmi->mode == WARPMV);
   MV ref_mv_low_prec = warp_ref_mv->as_mv;
-      //(mbmi->mode == WARPMV) ? warp_ref_mv->as_mv
-      //                       : av2_get_ref_mv(x, ref_idx).as_mv;
+      (mbmi->mode == WARPMV) ? warp_ref_mv->as_mv
+                             : av2_get_ref_mv(x, ref_idx).as_mv;
   MV sub_mv_offset = { 0, 0 };
   get_phase_from_mv(ref_mv_low_prec, &sub_mv_offset, mbmi->pb_mv_precision);
   if (mbmi->pb_mv_precision < MV_PRECISION_HALF_PEL)

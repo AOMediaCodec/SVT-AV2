@@ -611,13 +611,13 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
         p->enable_parity_hiding = 0;
     }
 #endif
-    p->enable_ibp                           = 0;//CHKN_TIP_TEMP 1;
+    p->enable_ibp                           = 1;//CHKN_TIP_TEMP 1;
     p->order_hint_info.enable_ref_frame_mvs = 1;
-    p->enable_mv_traj                       = 0;//CHKN_TIP_TEMP1;
+    p->enable_mv_traj                       = 1;//CHKN_TIP_TEMP1;
     const uint8_t seq_cwp_level = scs->allintra ? svt_aom_get_cwp_level_allintra(scs->static_config.enc_mode)
         : scs->static_config.rtc                ? svt_aom_get_cwp_level_rtc(scs->static_config.enc_mode)
                                                 : svt_aom_get_cwp_level_default(scs->static_config.enc_mode);
-    p->enable_cwp               = 0;//CHKN_TIP_TEMP seq_cwp_level ? 1 : 0;
+    p->enable_cwp               =  seq_cwp_level ? 1 : 0; //1;//CHKN_TIP_TEMP
     p->enable_masked_compound               = get_inter_compound_level(scs->static_config.enc_mode) ? 1 : 0;
     // TODO: Set enable_ccso from get_ccso_level function
 #if SHUT_CCSO
