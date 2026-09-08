@@ -4949,6 +4949,7 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         ctrls->enable_3way_parts           = 0;
         ctrls->enable_4way_parts           = 0;
         ctrls->enable_4xN_blocks           = 0;
+        ctrls->bslice_4xN_level            = 0;
         ctrls->current_depth_split_cost_th = 50;
         ctrls->current_depth_early_exit_th = 0;
         ctrls->parent_depth_split_cost_th  = 50;
@@ -4965,6 +4966,7 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         ctrls->enable_3way_parts           = 1;
         ctrls->enable_4way_parts           = 0;
         ctrls->enable_4xN_blocks           = 1;
+        ctrls->bslice_4xN_level            = 1;
         ctrls->current_depth_split_cost_th = 50;
         ctrls->current_depth_early_exit_th = 0;
         ctrls->parent_depth_split_cost_th  = 50;
@@ -4981,13 +4983,14 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         ctrls->enable_3way_parts           = 0;
         ctrls->enable_4way_parts           = 0;
         ctrls->enable_4xN_blocks           = 1;
+        ctrls->bslice_4xN_level            = 2;
         ctrls->current_depth_split_cost_th = 50;
         ctrls->current_depth_early_exit_th = 0;
         ctrls->parent_depth_split_cost_th  = 50;
         ctrls->parent_depth_early_exit_th  = 0;
         ctrls->H_vs_V_split_rate_th        = 20;
-        ctrls->ext_part_rate_th            = 0;
-        ctrls->prune_ext_part_none         = 0;
+        ctrls->ext_part_rate_th            = 10;
+        ctrls->prune_ext_part_none         = 1;
         ctrls->dist_exit_th                = 1;
         ctrls->rate_exit_th                = 2500;
         ctrls->exit_when_split_disallowed  = 1;
@@ -4997,13 +5000,14 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         ctrls->enable_3way_parts           = 0;
         ctrls->enable_4way_parts           = 0;
         ctrls->enable_4xN_blocks           = 1;
+        ctrls->bslice_4xN_level            = 2;
         ctrls->current_depth_split_cost_th = 50;
         ctrls->current_depth_early_exit_th = 0;
         ctrls->parent_depth_split_cost_th  = 50;
         ctrls->parent_depth_early_exit_th  = 0;
         ctrls->H_vs_V_split_rate_th        = 75;
-        ctrls->ext_part_rate_th            = 0;
-        ctrls->prune_ext_part_none         = 0;
+        ctrls->ext_part_rate_th            = 10;
+        ctrls->prune_ext_part_none         = 1;
         ctrls->dist_exit_th                = 2;
         ctrls->rate_exit_th                = 2500;
         ctrls->exit_when_split_disallowed  = 1;
@@ -5018,11 +5022,6 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
     // being properly tested
     if (ctrls->use_sq_only) {
         ctrls->H_vs_V_split_rate_th = 0;
-    }
-    // 3-way shapes are not tested when they are disabled, so the prune is moot
-    if (!ctrls->enable_3way_parts) {
-        ctrls->ext_part_rate_th    = 0;
-        ctrls->prune_ext_part_none = 0;
     }
 #if DISALLOW_4X4
     ctrls->enable_4xN_blocks = 0;

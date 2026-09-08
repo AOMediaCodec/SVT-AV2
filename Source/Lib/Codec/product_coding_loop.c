@@ -4283,6 +4283,18 @@ static bool is_valid_av2_split_partition(PictureControlSet* pcs, ModeDecisionCon
         return false;
     }
 
+    // Shortcuts for 4xN blocks for inter frames
+    if (min_dim <= 4 && pcs->slice_type != I_SLICE) {
+        if (!ctx->part_ctrls.bslice_4xN_level) {
+            return false;
+        }
+        if (ctx->part_ctrls.bslice_4xN_level == 2 && pc_tree->tested_blk) {
+            if (is_inter_mode(pc_tree->blk_data->mbmi.mode)) {
+                return false;
+            }
+        }
+    }
+
     // TODO: still rely on blk_geom which uses AV1 bsizes
     if (av2_to_av1_bsize[subsize] == SV1_BLOCK_INVALID) {
         return false;
@@ -4352,8 +4364,7 @@ static bool is_valid_av2_split_partition(PictureControlSet* pcs, ModeDecisionCon
     // prune_ext_partitions_3way/prune_ext_partitions_4way key off the same speed features).
     const bool is_ext_part = partition >= PARTITION_HORZ_3 && partition < PARTITION_SPLIT;
     // Skip extended shapes when the square is already winning the node
-    if (ctx->part_ctrls.prune_ext_part_none && is_ext_part && best_partition == PARTITION_NONE &&
-        pcs->slice_type != I_SLICE) {
+    if (ctx->part_ctrls.prune_ext_part_none && is_ext_part && best_partition == PARTITION_NONE) {
         return false;
     }
     // Skip an extended shape that costs much more to signal than the shape currently winning
