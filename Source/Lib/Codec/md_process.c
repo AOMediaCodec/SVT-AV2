@@ -698,8 +698,10 @@ static void set_md_sb_lambda(PictureControlSet* pcs, ModeDecisionContext* ctx) {
     if (!pcs->scs->static_config.rtc && pcs->scs->stats_based_sb_lambda_modulation) {
         if (pcs->temporal_layer_index > 0) {
             if (pcs->ref_intra_percentage < LAMBDA_MOD_INTRA_TH) {
-                ctx->rdmult[0] = (ctx->rdmult[0] * LAMBDA_MOD_INTRA_SCALING_FACTOR) >> 7;
-                ctx->rdmult[1] = (ctx->rdmult[1] * LAMBDA_MOD_INTRA_SCALING_FACTOR) >> 7;
+                // 64-bit intermediates: at AV2 q-indices >= 227 the 8-bit rdmult exceeds
+                // 2^32 / 138, so a 32-bit multiply wraps and collapses the lambda.
+                ctx->rdmult[0] = (uint32_t)(((uint64_t)ctx->rdmult[0] * LAMBDA_MOD_INTRA_SCALING_FACTOR) >> 7);
+                ctx->rdmult[1] = (uint32_t)(((uint64_t)ctx->rdmult[1] * LAMBDA_MOD_INTRA_SCALING_FACTOR) >> 7);
             }
         }
     }
