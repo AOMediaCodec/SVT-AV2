@@ -1472,9 +1472,6 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
                 !svt_aom_is_me_data_present(ctx->me_cand_offset, me_results, rf[1])) {
                 continue;
             }
-            if (pcs->scs->mrp_ctrls.only_l_bwd && (rf[0] > 1 || rf[1] > 1)) {
-                continue;
-            }
             if (!is_valid_bipred_ref(ctx, PA_ME_GROUP, rf[0], rf[1])) {
                 continue;
             }
@@ -2941,9 +2938,6 @@ static void av2_inject_bipred3x3_candidates(PictureControlSet* pcs, ModeDecision
         }
         if (!svt_aom_is_me_data_present(ctx->me_cand_offset, me_results, rf[0]) ||
             !svt_aom_is_me_data_present(ctx->me_cand_offset, me_results, rf[1])) {
-            continue;
-        }
-        if (pcs->scs->mrp_ctrls.only_l_bwd && (rf[0] > 1 || rf[1] > 1)) {
             continue;
         }
         if (!is_valid_bipred_ref(ctx, BI_3x3_GROUP, rf[0], rf[1])) {

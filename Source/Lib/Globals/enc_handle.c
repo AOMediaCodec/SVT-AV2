@@ -3079,7 +3079,6 @@ static void set_mrp_ctrl(SequenceControlSet* scs, uint8_t mrp_level) {
         mrp_ctrl->more_5L_refs             = 0;
         mrp_ctrl->safe_limit_nref          = 0;
         mrp_ctrl->safe_limit_zz_th         = 0;
-        mrp_ctrl->only_l_bwd               = 0;
         mrp_ctrl->pme_ref0_only            = 0;
         break;
 
@@ -3090,7 +3089,6 @@ static void set_mrp_ctrl(SequenceControlSet* scs, uint8_t mrp_level) {
         mrp_ctrl->more_5L_refs             = 1;
         mrp_ctrl->safe_limit_nref          = 0;
         mrp_ctrl->safe_limit_zz_th         = 0;
-        mrp_ctrl->only_l_bwd               = 0;
         mrp_ctrl->pme_ref0_only            = 0;
         break;
 
@@ -3101,7 +3099,6 @@ static void set_mrp_ctrl(SequenceControlSet* scs, uint8_t mrp_level) {
         mrp_ctrl->more_5L_refs             = 1;
         mrp_ctrl->safe_limit_nref          = 0;
         mrp_ctrl->safe_limit_zz_th         = 0;
-        mrp_ctrl->only_l_bwd               = 1;
         mrp_ctrl->pme_ref0_only            = 0;
         break;
     case 3:
@@ -3111,7 +3108,6 @@ static void set_mrp_ctrl(SequenceControlSet* scs, uint8_t mrp_level) {
         mrp_ctrl->more_5L_refs             = 1;
         mrp_ctrl->safe_limit_nref          = 0;
         mrp_ctrl->safe_limit_zz_th         = 0;
-        mrp_ctrl->only_l_bwd               = 1;
         mrp_ctrl->pme_ref0_only            = 0;
         break;
     case 4:
@@ -3121,7 +3117,6 @@ static void set_mrp_ctrl(SequenceControlSet* scs, uint8_t mrp_level) {
         mrp_ctrl->more_5L_refs             = 1;
         mrp_ctrl->safe_limit_nref          = 1;
         mrp_ctrl->safe_limit_zz_th         = 60000;
-        mrp_ctrl->only_l_bwd               = 1;
         mrp_ctrl->pme_ref0_only            = 1;
         break;
     case 5:
@@ -3131,7 +3126,6 @@ static void set_mrp_ctrl(SequenceControlSet* scs, uint8_t mrp_level) {
         mrp_ctrl->more_5L_refs             = 0;
         mrp_ctrl->safe_limit_nref          = 1;
         mrp_ctrl->safe_limit_zz_th         = 60000;
-        mrp_ctrl->only_l_bwd               = 1;
         mrp_ctrl->pme_ref0_only            = 1;
         break;
     case 6:
@@ -3141,7 +3135,6 @@ static void set_mrp_ctrl(SequenceControlSet* scs, uint8_t mrp_level) {
         mrp_ctrl->more_5L_refs             = 0;
         mrp_ctrl->safe_limit_nref          = 1;
         mrp_ctrl->safe_limit_zz_th         = 60000;
-        mrp_ctrl->only_l_bwd               = 1;
         mrp_ctrl->pme_ref0_only            = 1;
         break;
     case 7:
@@ -3151,7 +3144,6 @@ static void set_mrp_ctrl(SequenceControlSet* scs, uint8_t mrp_level) {
         mrp_ctrl->more_5L_refs             = 0;
         mrp_ctrl->safe_limit_nref          = 1;
         mrp_ctrl->safe_limit_zz_th         = 60000;
-        mrp_ctrl->only_l_bwd               = 1;
         mrp_ctrl->pme_ref0_only            = 1;
         break;
     case 8:
@@ -3161,7 +3153,6 @@ static void set_mrp_ctrl(SequenceControlSet* scs, uint8_t mrp_level) {
         mrp_ctrl->more_5L_refs             = 0;
         mrp_ctrl->safe_limit_nref          = 1;
         mrp_ctrl->safe_limit_zz_th         = 60000;
-        mrp_ctrl->only_l_bwd               = 1;
         mrp_ctrl->pme_ref0_only            = 1;
         break;
     case 9:
@@ -3171,7 +3162,6 @@ static void set_mrp_ctrl(SequenceControlSet* scs, uint8_t mrp_level) {
         mrp_ctrl->more_5L_refs             = 0;
         mrp_ctrl->safe_limit_nref          = 1;
         mrp_ctrl->safe_limit_zz_th         = 60000;
-        mrp_ctrl->only_l_bwd               = 1;
         mrp_ctrl->pme_ref0_only            = 1;
         break;
     case 10:
@@ -3181,7 +3171,6 @@ static void set_mrp_ctrl(SequenceControlSet* scs, uint8_t mrp_level) {
         mrp_ctrl->more_5L_refs             = 0;
         mrp_ctrl->safe_limit_nref          = 1;
         mrp_ctrl->safe_limit_zz_th         = 60000;
-        mrp_ctrl->only_l_bwd               = 1;
         mrp_ctrl->pme_ref0_only            = 1;
         break;
     case 11:
@@ -3191,7 +3180,6 @@ static void set_mrp_ctrl(SequenceControlSet* scs, uint8_t mrp_level) {
         mrp_ctrl->more_5L_refs             = 0;
         mrp_ctrl->safe_limit_nref          = 0;
         mrp_ctrl->safe_limit_zz_th         = 0;
-        mrp_ctrl->only_l_bwd               = 0;
         mrp_ctrl->pme_ref0_only            = 0;
         break;
     default:
@@ -3204,7 +3192,6 @@ static void set_mrp_ctrl(SequenceControlSet* scs, uint8_t mrp_level) {
             mrp_ctrl->referencing_scheme  = 0;
             mrp_ctrl->more_5L_refs        = 0;
             mrp_ctrl->safe_limit_nref     = 0;
-            mrp_ctrl->only_l_bwd          = 0;
             mrp_ctrl->pme_ref0_only       = 0;
         }
     }

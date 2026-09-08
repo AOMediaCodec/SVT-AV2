@@ -101,8 +101,6 @@ typedef struct MrpCtrls {
     // used for mode 1 of safe_limit_nref. zz sad of closest references is smaller than this th
     // 0: feature off      non-zero-value: feature on
     uint32_t safe_limit_zz_th;
-    // Limit candidate types to LAST, BWD and LAST-BWD
-    bool only_l_bwd;
     // Limit PME to ref index 0 only
     bool pme_ref0_only;
     // When LD rtc is used, reduce the number of ref buffers based on the number of references used
