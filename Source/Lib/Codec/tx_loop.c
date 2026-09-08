@@ -1052,13 +1052,14 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
 
         // Encoding overwrites xd->plane[0].dst with the reconstruction, so the cached luma prediction is no longer valid.
         // Mark it as invalid so the next av2_full_loop_core() call restores it from cand_bf->pred.
-        cand_bf->valid_luma_pred = 0;
+        const uint16_t y_has_coeff = av2_luma_has_coeff(ctx, cand->block_mi.tx_depth);
+        cand_bf->valid_luma_pred   = y_has_coeff ? 0 : 1;
 
         copy_xd_recon_to_cand_buffer(xd, ctx, cand_bf);
 
         cand_bf->eob.u[0]          = ctx->avm_eob.u[0];
         cand_bf->eob.v[0]          = ctx->avm_eob.v[0];
-        cand_bf->y_has_coeff       = av2_luma_has_coeff(ctx, cand->block_mi.tx_depth);
+        cand_bf->y_has_coeff       = y_has_coeff;
         cand_bf->u_has_coeff       = ctx->avm_eob.u[0] ? 1 : 0;
         cand_bf->v_has_coeff       = ctx->avm_eob.v[0] ? 1 : 0;
         cand_bf->block_has_coeff   = (cand_bf->y_has_coeff || cand_bf->u_has_coeff || cand_bf->v_has_coeff) ? true
