@@ -217,6 +217,9 @@ RTCD_EXTERN void (*av2_get_rate_dist_def_luma)(const struct tcq_param_t* p, cons
 void av2_get_rate_dist_lf_luma_c(const struct tcq_param_t* p, const struct prequant_t* pq, const struct tcq_coeff_ctx_t* coeff_ctx, int blk_pos, int diag_ctx, int eob_rate, int coeff_sign, struct tcq_rate_t* rd);
 void av2_get_rate_dist_lf_luma_avx2(const struct tcq_param_t* p, const struct prequant_t* pq, const struct tcq_coeff_ctx_t* coeff_ctx, int blk_pos, int diag_ctx, int eob_rate, int coeff_sign, struct tcq_rate_t* rd);
 RTCD_EXTERN void (*av2_get_rate_dist_lf_luma)(const struct tcq_param_t* p, const struct prequant_t* pq, const struct tcq_coeff_ctx_t* coeff_ctx, int blk_pos, int diag_ctx, int eob_rate, int coeff_sign, struct tcq_rate_t* rd);
+void av2_trellis_loop_diagonal_st8_c(const struct tcq_param_t* p, int scan_hi, int scan_lo, struct tcq_ctx_t* tcq_ctx, struct tcq_node_t* trellis);
+void av2_trellis_loop_diagonal_st8_avx2(const struct tcq_param_t* p, int scan_hi, int scan_lo, struct tcq_ctx_t* tcq_ctx, struct tcq_node_t* trellis);
+RTCD_EXTERN void (*av2_trellis_loop_diagonal_st8)(const struct tcq_param_t* p, int scan_hi, int scan_lo, struct tcq_ctx_t* tcq_ctx, struct tcq_node_t* trellis);
 void av2_calc_block_eob_rate_c(struct macroblock* x, int plane, TX_SIZE tx_size, int eob, uint16_t* block_eob_rate);
 void av2_calc_block_eob_rate_avx2(struct macroblock* x, int plane, TX_SIZE tx_size, int eob, uint16_t* block_eob_rate);
 RTCD_EXTERN void (*av2_calc_block_eob_rate)(struct macroblock* x, int plane, TX_SIZE tx_size, int eob, uint16_t* block_eob_rate);

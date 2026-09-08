@@ -65,11 +65,10 @@ static const uint8_t kConst[4][16] = {
   { 0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7 },
 };
 
-void av2_decide_states_avx2(const struct tcq_node_t *prev,
-                            const struct tcq_rate_t *rd,
-                            const struct prequant_t *pq, int limits,
-                            int try_eob, int64_t rdmult,
-                            struct tcq_node_t *decision) {
+static AVM_FORCE_INLINE void decide_states_avx2_impl(
+    const struct tcq_node_t *prev, const struct tcq_rate_t *rd,
+    const struct prequant_t *pq, int limits, int try_eob, int64_t rdmult,
+    struct tcq_node_t *decision) {
   (void)limits;
   assert((rdmult >> 32) == 0);
   //static_assert(sizeof(tcq_node_t) == 16, "");
@@ -188,6 +187,18 @@ void av2_decide_states_avx2(const struct tcq_node_t *prev,
   }
 }
 
+// Keep the RTCD entry point for unit tests and non-fused callers. The block
+// loop below (av2_trellis_loop_diagonal_st8_avx2) uses the inline
+// implementation directly so its per-coefficient kernels can be optimized
+// together instead of paying per-call indirection overhead.
+void av2_decide_states_avx2(const struct tcq_node_t *prev,
+                            const struct tcq_rate_t *rd,
+                            const struct prequant_t *pq, int limits,
+                            int try_eob, int64_t rdmult,
+                            struct tcq_node_t *decision) {
+  decide_states_avx2_impl(prev, rd, pq, limits, try_eob, rdmult, decision);
+}
+
 void av2_pre_quant_avx2(tran_low_t tqc, struct prequant_t *pqData,
                         const int32_t *quant_ptr, int dqv, int log_scale,
                         int scan_pos) {
@@ -234,8 +245,8 @@ void av2_pre_quant_avx2(tran_low_t tqc, struct prequant_t *pqData,
   _mm256_storeu_si256((__m256i *)pqData->deltaDist, dist);
 }
 
-void av2_update_states_avx2(const tcq_node_t *decision, int col,
-                            struct tcq_ctx_t *tcq_ctx) {
+static AVM_FORCE_INLINE void update_states_avx2_impl(
+    const tcq_node_t *decision, int col, struct tcq_ctx_t *tcq_ctx) {
   // Extract prevId, absLevel from decision[]
   __m256i dec01 = _mm256_lddqu_si256((__m256i *)&decision[0]);
   __m256i dec23 = _mm256_lddqu_si256((__m256i *)&decision[2]);
@@ -269,6 +280,11 @@ void av2_update_states_avx2(const tcq_node_t *decision, int col,
   orig_st = _mm_shuffle_epi8(orig_st, prev_st);
   orig_st = _mm_blendv_epi8(orig_st, prev_st, prev_st);
   _mm_storeu_si64(tcq_ctx->orig_st, orig_st);
+}
+
+void av2_update_states_avx2(const tcq_node_t *decision, int col,
+                            struct tcq_ctx_t *tcq_ctx) {
+  update_states_avx2_impl(decision, col, tcq_ctx);
 }
 
 void av2_get_coeff_ctx_avx2(const struct tcq_ctx_t *tcq_ctx, int col,
@@ -320,11 +336,10 @@ static int get_mid_cost_lf_dc(tran_low_t abs_qc, int sign, int coeff_ctx,
   return cost;
 }
 
-void av2_get_rate_dist_def_luma_avx2(const struct tcq_param_t *p,
-                                     const struct prequant_t *pq,
-                                     const struct tcq_coeff_ctx_t *coeff_ctx,
-                                     int blk_pos, int diag_ctx, int eob_rate,
-                                     struct tcq_rate_t *rd) {
+static AVM_FORCE_INLINE void get_rate_dist_def_luma_avx2_impl(
+    const struct tcq_param_t *p, const struct prequant_t *pq,
+    const struct tcq_coeff_ctx_t *coeff_ctx, int blk_pos, int diag_ctx,
+    int eob_rate, struct tcq_rate_t *rd) {
   const LV_MAP_COEFF_COST *txb_costs = p->txb_costs;
   (void)blk_pos;
   const int32_t(*cost_zero)[SIG_COEF_CONTEXTS] = txb_costs->base_cost_zero;
@@ -472,6 +487,15 @@ void av2_get_rate_dist_def_luma_avx2(const struct tcq_param_t *p,
   }
 }
 
+void av2_get_rate_dist_def_luma_avx2(const struct tcq_param_t *p,
+                                     const struct prequant_t *pq,
+                                     const struct tcq_coeff_ctx_t *coeff_ctx,
+                                     int blk_pos, int diag_ctx, int eob_rate,
+                                     struct tcq_rate_t *rd) {
+  get_rate_dist_def_luma_avx2_impl(p, pq, coeff_ctx, blk_pos, diag_ctx,
+                                   eob_rate, rd);
+}
+
 static __m128i map_state(__m128i state, __m128i prev_st) {
   // Track previous states.
   __m128i map_st = _mm_shuffle_epi8(state, prev_st);
@@ -569,11 +593,10 @@ void av2_update_nbr_diagonal_avx2(struct tcq_ctx_t *tcq_ctx, int row, int col,
   }
 }
 
-void av2_get_rate_dist_lf_luma_avx2(const struct tcq_param_t *p,
-                                    const struct prequant_t *pq,
-                                    const struct tcq_coeff_ctx_t *coeff_ctx,
-                                    int blk_pos, int diag_ctx, int eob_rate,
-                                    int coeff_sign, struct tcq_rate_t *rd) {
+static AVM_FORCE_INLINE void get_rate_dist_lf_luma_avx2_impl(
+    const struct tcq_param_t *p, const struct prequant_t *pq,
+    const struct tcq_coeff_ctx_t *coeff_ctx, int blk_pos, int diag_ctx,
+    int eob_rate, int coeff_sign, struct tcq_rate_t *rd) {
   const LV_MAP_COEFF_COST *txb_costs = p->txb_costs;
   static const int8_t kShuf[2][32] = {
     { 0, 2, 4, 6, 8, 10, 12, 14, 1, 3, 5, 7, 9, 11, 13, 15,
@@ -741,6 +764,15 @@ void av2_get_rate_dist_lf_luma_avx2(const struct tcq_param_t *p,
       }
     }
   }
+}
+
+void av2_get_rate_dist_lf_luma_avx2(const struct tcq_param_t *p,
+                                    const struct prequant_t *pq,
+                                    const struct tcq_coeff_ctx_t *coeff_ctx,
+                                    int blk_pos, int diag_ctx, int eob_rate,
+                                    int coeff_sign, struct tcq_rate_t *rd) {
+  get_rate_dist_lf_luma_avx2_impl(p, pq, coeff_ctx, blk_pos, diag_ctx,
+                                  eob_rate, coeff_sign, rd);
 }
 
 // Pre-calculate eob bits (rate) for each EOB candidate position from 1
@@ -924,4 +956,137 @@ int av2_find_best_path_avx2(const struct tcq_node_t *trellis,
   *min_rate = trel_min_rate;
   *min_cost = min_path_cost;
   return eob;
+}
+
+// Local copy of trellis_quant.c's get_diag_ctx(): that one is file-static, so
+// this translation unit needs its own copy to avoid the per-coefficient RTCD
+// indirection below.
+static AVM_FORCE_INLINE int get_diag_ctx_avx2(int lf, int blk_pos,
+                                              int scan_pos, int bwl) {
+  int diag_ctx;
+  if (lf) {
+    diag_ctx = get_nz_map_ctx_from_stats_lf(0, blk_pos, bwl, TX_CLASS_2D);
+    if (scan_pos > 0) {
+      diag_ctx += 7 << 8;
+    }
+  } else {
+    diag_ctx = get_nz_map_ctx_from_stats(0, blk_pos, bwl, TX_CLASS_2D, 0);
+  }
+  return diag_ctx;
+}
+
+// TCQ 8-state for a 2D luma block, AVX2 dispatch. Same computation as
+// av2_trellis_loop_diagonal_st8_c(), but the per-coefficient kernels are
+// called directly (or through their _impl variants) instead of through the
+// RTCD function pointers, so the whole diagonal loop can be scheduled by the
+// compiler without the per-coefficient indirect-call/register-spill overhead.
+void av2_trellis_loop_diagonal_st8_avx2(const tcq_param_t *p, int scan_hi,
+                                        int scan_lo, tcq_ctx_t *tcq_ctx,
+                                        tcq_node_t *trellis) {
+  int log_scale = p->log_scale;
+  int try_eob = p->sharpness == 0;
+  int64_t rdmult = p->rdmult;
+  const int16_t *scan = p->scan;
+  const tran_low_t *tcoeff = p->tcoeff;
+  const int32_t *quant = p->quant;
+  const int32_t *dequant = p->dequant;
+  const qm_val_t *iqmatrix = p->iqmatrix;
+  const uint16_t *block_eob_rate = p->block_eob_rate;
+  int bwl = p->bwl;
+  int height = p->txb_height;
+  assert(p->plane == 0);
+  assert(p->tx_class == TX_CLASS_2D);
+
+  int dc_coeff_sign = tcoeff[0] < 0;
+  int blk_pos_inc = (1 << bwl) - 1;
+  int blk_pos, row, col;
+
+  // Handle default region.
+  while (scan_hi >= 10) {
+    blk_pos = scan[scan_hi];
+    row = blk_pos >> bwl;
+    col = blk_pos - (row << bwl);
+    int inc = AVMMIN(height - 1 - row, col);
+    scan_lo = scan_hi - inc;
+    int lf = 0;
+    int diag_ctx = get_diag_ctx_avx2(lf, blk_pos, scan_lo, bwl);
+    assert(scan_lo >= 0);
+
+    for (int scan_pos = scan_hi; scan_pos >= scan_lo; scan_pos--) {
+      tcq_node_t *decision = &trellis[scan_pos << TCQ_N_STATES_LOG];
+      tcq_node_t *prev_decision = &decision[TCQ_N_STATES];
+
+      prequant_t pqData;
+      int tempdqv = get_dqv(dequant, scan[scan_pos], iqmatrix);
+      av2_pre_quant_avx2(tcoeff[blk_pos], &pqData, quant, tempdqv, log_scale,
+                        scan_pos);
+
+      // Get coeff contexts
+      tcq_coeff_ctx_t coeff_ctx;
+      av2_get_coeff_ctx_avx2(tcq_ctx, col, &coeff_ctx);
+      coeff_ctx.coef_eob = get_lower_levels_ctx_eob(bwl, height, scan_pos);
+      int eob_rate = block_eob_rate[scan_pos];
+
+      // Calculate rate and distortion.
+      tcq_rate_t rd;
+      get_rate_dist_def_luma_avx2_impl(p, &pqData, &coeff_ctx, blk_pos,
+                                       diag_ctx, eob_rate, &rd);
+
+      decide_states_avx2_impl(prev_decision, &rd, &pqData, lf, try_eob,
+                              rdmult, decision);
+
+      update_states_avx2_impl(decision, col, tcq_ctx);
+
+      blk_pos += blk_pos_inc;
+      col--;
+      row++;
+    }
+    av2_update_nbr_diagonal_avx2(tcq_ctx, row - 1, col + 1, bwl);
+    scan_hi = scan_lo - 1;
+  }
+  // Handle LF region.
+  while (scan_hi >= 0) {
+    blk_pos = scan[scan_hi];
+    row = blk_pos >> bwl;
+    col = blk_pos - (row << bwl);
+    int inc = AVMMIN(height - 1 - row, col);
+    scan_lo = scan_hi - inc;
+    int lf = 1;
+    int diag_ctx = get_diag_ctx_avx2(lf, blk_pos, scan_lo, bwl);
+    assert(scan_lo >= 0);
+
+    for (int scan_pos = scan_hi; scan_pos >= scan_lo; scan_pos--) {
+      tcq_node_t *decision = &trellis[scan_pos << TCQ_N_STATES_LOG];
+      tcq_node_t *prev_decision = &decision[TCQ_N_STATES];
+
+      prequant_t pqData;
+      int tempdqv = get_dqv(dequant, scan[scan_pos], iqmatrix);
+      av2_pre_quant_avx2(tcoeff[blk_pos], &pqData, quant, tempdqv, log_scale,
+                        scan_pos);
+
+      // Get coeff contexts
+      tcq_coeff_ctx_t coeff_ctx;
+      av2_get_coeff_ctx_avx2(tcq_ctx, col, &coeff_ctx);
+      coeff_ctx.coef_eob = get_lower_levels_ctx_eob(bwl, height, scan_pos);
+      int eob_rate = block_eob_rate[scan_pos];
+
+      // Calculate rate and distortion.
+      tcq_rate_t rd;
+      get_rate_dist_lf_luma_avx2_impl(p, &pqData, &coeff_ctx, blk_pos,
+                                      diag_ctx, eob_rate, dc_coeff_sign, &rd);
+
+      decide_states_avx2_impl(prev_decision, &rd, &pqData, lf, try_eob,
+                              rdmult, decision);
+
+      update_states_avx2_impl(decision, col, tcq_ctx);
+
+      blk_pos += blk_pos_inc;
+      col--;
+      row++;
+    }
+    if (scan_hi != 0) {
+      av2_update_nbr_diagonal_avx2(tcq_ctx, row - 1, col + 1, bwl);
+    }
+    scan_hi = scan_lo - 1;
+  }
 }
