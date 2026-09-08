@@ -109,5 +109,6 @@ void         svt_aom_release_pa_reference_objects(SequenceControlSet* scs, Pictu
 SvtErrorType svt_pa_reference_param_update(PaReferenceObject* pa_ref_obj_, SequenceControlSet* scs);
 SvtErrorType svt_tpl_reference_param_update(TplReferenceObject* tpl_ref_obj, SequenceControlSet* scs);
 SvtErrorType svt_reference_param_update(ReferenceObject* ref_object, SequenceControlSet* scs);
+void         svt_av2_link_ref_frame_pixel_buffers(ReferenceObject* ref_obj, uint32_t bit_depth);
 
 #endif //reference_object_h

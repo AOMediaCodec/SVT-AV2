@@ -2042,148 +2042,148 @@ static bool is_sub8x8_inter(const AV2_COMMON *cm, const MACROBLOCKD *xd,
   return true;
 }
 
-// static void build_inter_predictors_sub8x8(
-//     const AV2_COMMON *cm, MACROBLOCKD *xd, int plane, const MB_MODE_INFO *mi,
-//     int mi_x, int mi_y, uint16_t **mc_buf,
-//     CalcSubpelParamsFunc calc_subpel_params_func) {
-//   struct macroblockd_plane *const pd = &xd->plane[plane];
-//   const bool ss_x = pd->subsampling_x;
-//   const bool ss_y = pd->subsampling_y;
-//   const BLOCK_SIZE plane_bsize =
-//       plane ? mi->chroma_ref_info.bsize_base : mi->sb_type[PLANE_TYPE_Y];
-//   const int plane_mi_height = mi_size_high[plane_bsize];
-//   const int plane_mi_width = mi_size_wide[plane_bsize];
-//   assert(!is_intrabc_block(mi, xd->tree_type));
-//
-//   // For sub8x8 chroma blocks, we may be
-//   // covering more than one luma block's worth
-//   // of pixels. Thus (mi_x, mi_y) may not be
-//   // the correct coordinates for the top-left
-//   // corner of the prediction source - the
-//   // correct top-left corner is at (pre_x,
-//   // pre_y).
-//   const int row_start =
-//       plane ? (mi->chroma_ref_info.mi_row_chroma_base - xd->mi_row) : 0;
-//   const int col_start =
-//       plane ? (mi->chroma_ref_info.mi_col_chroma_base - xd->mi_col) : 0;
-//   const int pre_x = (mi_x + MI_SIZE * col_start) >> ss_x;
-//   const int pre_y = (mi_y + MI_SIZE * row_start) >> ss_y;
-//   const int mi_stride = xd->mi_stride;
-//   const int mi_rows = cm->mi_params.mi_rows;
-//   const int mi_cols = cm->mi_params.mi_cols;
-//
-//   const int mb_to_top_edge_start = xd->mb_to_top_edge;
-//   const int mb_to_left_edge_start = xd->mb_to_left_edge;
-//   const int mb_to_bottom_edge_start = xd->mb_to_bottom_edge;
-//   const int mb_to_right_edge_start = xd->mb_to_right_edge;
-//
-//   // Row progress keeps track of which mi
-//   // block in the row has been set.
-//   SUB_8_BITMASK_T row_progress[MAX_MI_LUMA_SIZE_FOR_SUB_8] = { 0 };
-//   assert(plane_mi_height <= MAX_MI_LUMA_SIZE_FOR_SUB_8);
-//   assert(plane_mi_width <= MAX_MI_LUMA_SIZE_FOR_SUB_8);
-//   assert(MAX_MI_LUMA_SIZE_FOR_SUB_8 == SUB_8_BITMASK_SIZE);
-//   for (int mi_row = 0; mi_row < plane_mi_height; mi_row++) {
-//     if (xd->mi_row + row_start + mi_row >= mi_rows) break;
-//     for (int mi_col = 0; mi_col < plane_mi_width; mi_col++) {
-//       if (xd->mi_col + col_start + mi_col >= mi_cols) break;
-//       const SUB_8_BITMASK_T check_flag = 1 << (SUB_8_BITMASK_SIZE - 1 - mi_col);
-//       if (row_progress[mi_row] & check_flag) {
-//         continue;
-//       }
-//
-//       const MB_MODE_INFO *this_mbmi =
-//           xd->mi[(row_start + mi_row) * mi_stride + (col_start + mi_col)];
-//       assert(this_mbmi != NULL);
-//
-//       const BLOCK_SIZE bsize = this_mbmi->sb_type[PLANE_TYPE_Y];
-//       const int mi_width = mi_size_wide[bsize];
-//       const int mi_height = mi_size_high[bsize];
-//
-//       int row = row_start + mi_row + xd->mi_row;
-//       int col = col_start + mi_col + xd->mi_col;
-//       xd->mb_to_top_edge = -GET_MV_SUBPEL(row * MI_SIZE);
-//       xd->mb_to_bottom_edge =
-//           GET_MV_SUBPEL((cm->mi_params.mi_rows - mi_height - row) * MI_SIZE);
-//       xd->mb_to_left_edge = -GET_MV_SUBPEL((col * MI_SIZE));
-//       xd->mb_to_right_edge =
-//           GET_MV_SUBPEL((cm->mi_params.mi_cols - mi_width - col) * MI_SIZE);
-//
-//       // The flag here is a block of mi_width
-//       // many 1s offset by the mi_col. For
-//       // example, if the current mi_col is 2,
-//       // and the mi_width is 2, then the flag
-//       // will be 00110000. We or this with
-//       // row_progress to update the blocks
-//       // that have been coded. Note that
-//       // because we are always coding in a
-//       // causal order, we could technically
-//       // simplify the bitwise operation, and
-//       // use the flag 11110000 in the above
-//       // example instead. However, we are not
-//       // taking this approach here to keep the
-//       // logic simpler.
-//       const SUB_8_BITMASK_T set_flag =
-//           ((SUB_8_BITMASK_ON << (SUB_8_BITMASK_SIZE - mi_width)) &
-//            SUB_8_BITMASK_ON) >>
-//           mi_col;
-//       for (int mi_row_offset = 0; mi_row_offset < mi_height; mi_row_offset++) {
-//         row_progress[mi_row + mi_row_offset] |= set_flag;
-//       }
-//
-//       assert(is_inter_block(this_mbmi, xd->tree_type));
-//       const int chroma_width = block_size_wide[bsize] >> ss_x;
-//       const int chroma_height = block_size_high[bsize] >> ss_y;
-//       const int pixel_row = (MI_SIZE * mi_row >> ss_y);
-//       const int pixel_col = (MI_SIZE * mi_col >> ss_x);
-//       // TODO(yuec): enabling compound
-//       // prediction in none sub8x8 mbs in the
-//       // group
-//       bool is_compound = 0;
-//       struct buf_2d *const dst_buf = &pd->dst;
-//       uint16_t *dst = dst_buf->buf + dst_buf->stride * pixel_row + pixel_col;
-//       int ref = 0;
-//       const RefCntBuffer *ref_buf =
-//           get_ref_frame_buf(cm, this_mbmi->ref_frame[ref]);
-//       const struct scale_factors *ref_scale_factors =
-//           get_ref_scale_factors_const(cm, this_mbmi->ref_frame[ref]);
-//       const struct scale_factors *const sf = ref_scale_factors;
-//       const struct buf_2d pre_buf = {
-//         NULL,
-//         (plane == 1) ? ref_buf->buf.u_buffer : ref_buf->buf.v_buffer,
-//         ref_buf->buf.uv_width,
-//         ref_buf->buf.uv_height,
-//         ref_buf->buf.uv_crop_width,
-//         ref_buf->buf.uv_crop_height,
-//         ref_buf->buf.uv_stride,
-//       };
-//
-//       const MV mv = this_mbmi->mv[ref].as_mv;
-//       InterPredParams inter_pred_params;
-//       av2_init_inter_params(
-//           &inter_pred_params, chroma_width, chroma_height, pre_y + pixel_row,
-//           pre_x + pixel_col, pd->subsampling_x, pd->subsampling_y, xd->bd,
-//           mi->use_intrabc[0], sf, &pre_buf, this_mbmi->interp_fltr);
-//       inter_pred_params.conv_params =
-//           get_conv_params_no_round(ref, plane, NULL, 0, is_compound, xd->bd);
-//
-//       if (is_thin_4xn_nx4_block(bsize) && has_second_ref(this_mbmi)) {
-//         assert(this_mbmi->interinter_comp.type != COMPOUND_DIFFWTD);
-//       }
-//
-//       const MV mv_1_16th_pel = convert_mv_to_1_16th_pel(&mv);
-//       av2_build_one_inter_predictor(dst, dst_buf->stride, &mv_1_16th_pel,
-//                                     &inter_pred_params, xd, mi_x + pixel_col,
-//                                     mi_y + pixel_row, ref, mc_buf,
-//                                     calc_subpel_params_func);
-//     }
-//   }
-//   xd->mb_to_top_edge = mb_to_top_edge_start;
-//   xd->mb_to_bottom_edge = mb_to_bottom_edge_start;
-//   xd->mb_to_left_edge = mb_to_left_edge_start;
-//   xd->mb_to_right_edge = mb_to_right_edge_start;
-// }
-//
+static void build_inter_predictors_sub8x8(
+    const AV2_COMMON *cm, MACROBLOCKD *xd, int plane, const MB_MODE_INFO *mi,
+    int mi_x, int mi_y, uint16_t **mc_buf,
+    CalcSubpelParamsFunc calc_subpel_params_func) {
+  struct macroblockd_plane *const pd = &xd->plane[plane];
+  const bool ss_x = pd->subsampling_x;
+  const bool ss_y = pd->subsampling_y;
+  const BLOCK_SIZE plane_bsize =
+      plane ? mi->chroma_ref_info.bsize_base : mi->sb_type[PLANE_TYPE_Y];
+  const int plane_mi_height = mi_size_high[plane_bsize];
+  const int plane_mi_width = mi_size_wide[plane_bsize];
+  assert(!is_intrabc_block(mi, xd->tree_type));
+
+  // For sub8x8 chroma blocks, we may be
+  // covering more than one luma block's worth
+  // of pixels. Thus (mi_x, mi_y) may not be
+  // the correct coordinates for the top-left
+  // corner of the prediction source - the
+  // correct top-left corner is at (pre_x,
+  // pre_y).
+  const int row_start =
+      plane ? (mi->chroma_ref_info.mi_row_chroma_base - xd->mi_row) : 0;
+  const int col_start =
+      plane ? (mi->chroma_ref_info.mi_col_chroma_base - xd->mi_col) : 0;
+  const int pre_x = (mi_x + MI_SIZE * col_start) >> ss_x;
+  const int pre_y = (mi_y + MI_SIZE * row_start) >> ss_y;
+  const int mi_stride = xd->mi_stride;
+  const int mi_rows = cm->mi_params.mi_rows;
+  const int mi_cols = cm->mi_params.mi_cols;
+
+  const int mb_to_top_edge_start = xd->mb_to_top_edge;
+  const int mb_to_left_edge_start = xd->mb_to_left_edge;
+  const int mb_to_bottom_edge_start = xd->mb_to_bottom_edge;
+  const int mb_to_right_edge_start = xd->mb_to_right_edge;
+
+  // Row progress keeps track of which mi
+  // block in the row has been set.
+  SUB_8_BITMASK_T row_progress[MAX_MI_LUMA_SIZE_FOR_SUB_8] = { 0 };
+  assert(plane_mi_height <= MAX_MI_LUMA_SIZE_FOR_SUB_8);
+  assert(plane_mi_width <= MAX_MI_LUMA_SIZE_FOR_SUB_8);
+  assert(MAX_MI_LUMA_SIZE_FOR_SUB_8 == SUB_8_BITMASK_SIZE);
+  for (int mi_row = 0; mi_row < plane_mi_height; mi_row++) {
+    if (xd->mi_row + row_start + mi_row >= mi_rows) break;
+    for (int mi_col = 0; mi_col < plane_mi_width; mi_col++) {
+      if (xd->mi_col + col_start + mi_col >= mi_cols) break;
+      const SUB_8_BITMASK_T check_flag = 1 << (SUB_8_BITMASK_SIZE - 1 - mi_col);
+      if (row_progress[mi_row] & check_flag) {
+        continue;
+      }
+
+      const MB_MODE_INFO *this_mbmi =
+          xd->mi[(row_start + mi_row) * mi_stride + (col_start + mi_col)];
+      assert(this_mbmi != NULL);
+
+      const BLOCK_SIZE bsize = this_mbmi->sb_type[PLANE_TYPE_Y];
+      const int mi_width = mi_size_wide[bsize];
+      const int mi_height = mi_size_high[bsize];
+
+      int row = row_start + mi_row + xd->mi_row;
+      int col = col_start + mi_col + xd->mi_col;
+      xd->mb_to_top_edge = -GET_MV_SUBPEL(row * MI_SIZE);
+      xd->mb_to_bottom_edge =
+          GET_MV_SUBPEL((cm->mi_params.mi_rows - mi_height - row) * MI_SIZE);
+      xd->mb_to_left_edge = -GET_MV_SUBPEL((col * MI_SIZE));
+      xd->mb_to_right_edge =
+          GET_MV_SUBPEL((cm->mi_params.mi_cols - mi_width - col) * MI_SIZE);
+
+      // The flag here is a block of mi_width
+      // many 1s offset by the mi_col. For
+      // example, if the current mi_col is 2,
+      // and the mi_width is 2, then the flag
+      // will be 00110000. We or this with
+      // row_progress to update the blocks
+      // that have been coded. Note that
+      // because we are always coding in a
+      // causal order, we could technically
+      // simplify the bitwise operation, and
+      // use the flag 11110000 in the above
+      // example instead. However, we are not
+      // taking this approach here to keep the
+      // logic simpler.
+      const SUB_8_BITMASK_T set_flag =
+          ((SUB_8_BITMASK_ON << (SUB_8_BITMASK_SIZE - mi_width)) &
+           SUB_8_BITMASK_ON) >>
+          mi_col;
+      for (int mi_row_offset = 0; mi_row_offset < mi_height; mi_row_offset++) {
+        row_progress[mi_row + mi_row_offset] |= set_flag;
+      }
+
+      assert(is_inter_block(this_mbmi, xd->tree_type));
+      const int chroma_width = block_size_wide[bsize] >> ss_x;
+      const int chroma_height = block_size_high[bsize] >> ss_y;
+      const int pixel_row = (MI_SIZE * mi_row >> ss_y);
+      const int pixel_col = (MI_SIZE * mi_col >> ss_x);
+      // TODO(yuec): enabling compound
+      // prediction in none sub8x8 mbs in the
+      // group
+      bool is_compound = 0;
+      struct buf_2d *const dst_buf = &pd->dst;
+      uint16_t *dst = dst_buf->buf + dst_buf->stride * pixel_row + pixel_col;
+      int ref = 0;
+      const RefCntBuffer *ref_buf =
+          get_ref_frame_buf(cm, this_mbmi->ref_frame[ref]);
+      //const struct scale_factors *ref_scale_factors =
+      //    get_ref_scale_factors_const(cm, this_mbmi->ref_frame[ref]);
+      const struct scale_factors* const sf = NULL;// ref_scale_factors;
+      const struct buf_2d pre_buf = {
+        NULL,
+        (plane == 1) ? ref_buf->buf.u_buffer : ref_buf->buf.v_buffer,
+        ref_buf->buf.uv_width,
+        ref_buf->buf.uv_height,
+        ref_buf->buf.uv_crop_width,
+        ref_buf->buf.uv_crop_height,
+        ref_buf->buf.uv_stride,
+      };
+
+      const MV mv = this_mbmi->mv[ref].as_mv;
+      InterPredParams inter_pred_params;
+      av2_init_inter_params(
+          &inter_pred_params, chroma_width, chroma_height, pre_y + pixel_row,
+          pre_x + pixel_col, pd->subsampling_x, pd->subsampling_y, xd->bd,
+          mi->use_intrabc[0], sf, &pre_buf, this_mbmi->interp_fltr);
+      inter_pred_params.conv_params =
+          get_conv_params_no_round(ref, plane, NULL, 0, is_compound, xd->bd);
+
+      if (is_thin_4xn_nx4_block(bsize) && has_second_ref(this_mbmi)) {
+        assert(this_mbmi->interinter_comp.type != COMPOUND_DIFFWTD);
+      }
+
+      const MV mv_1_16th_pel = convert_mv_to_1_16th_pel(&mv);
+      av2_build_one_inter_predictor(dst, dst_buf->stride, &mv_1_16th_pel,
+                                    &inter_pred_params, xd, mi_x + pixel_col,
+                                    mi_y + pixel_row, ref, mc_buf,
+                                    calc_subpel_params_func);
+    }
+  }
+  xd->mb_to_top_edge = mb_to_top_edge_start;
+  xd->mb_to_bottom_edge = mb_to_bottom_edge_start;
+  xd->mb_to_left_edge = mb_to_left_edge_start;
+  xd->mb_to_right_edge = mb_to_right_edge_start;
+}
+
 // // TODO(any): make a simd function for this.
 // static inline void avm_memset16_optimized(uint16_t *dst, uint16_t value,
 //                                           int count) {
@@ -3792,8 +3792,8 @@ void av2_build_inter_predictors(const AV2_COMMON *cm, MACROBLOCKD *xd,
   }
 
   if (is_sub8x8_inter(cm, xd, mi, plane, is_intrabc_block(mi, xd->tree_type))) {
-    //build_inter_predictors_sub8x8(cm, xd, plane, mi, mi_x, mi_y, mc_buf,
-    //                              calc_subpel_params_func);
+    build_inter_predictors_sub8x8(cm, xd, plane, mi, mi_x, mi_y, mc_buf,
+                                  calc_subpel_params_func);
   } else {
     build_inter_predictors_8x8_and_bigger_facade(
         cm, xd, plane, mi, dst_orig, build_for_decode, bw, bh, mi_x, mi_y,

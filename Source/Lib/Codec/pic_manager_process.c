@@ -745,6 +745,9 @@ void* svt_aom_picture_manager_kernel(void* input_ptr) {
                     cur_ref->frame_type  = ref_obj->frame_type;
                     cur_ref->height      = ref_obj->mi_rows << MI_SIZE_LOG2;
                     cur_ref->width       = ref_obj->mi_cols << MI_SIZE_LOG2;
+                    // Point avm_ref_buf.buf at the actual reference pixel data (reference_picture16b)
+                    // so AVM inter prediction can read real samples through cm->ref_frame_map[].
+                    svt_av2_link_ref_frame_pixel_buffers(ref_obj, av2_cm->seq_params.bit_depth);
 
 #if DEBUG_SFRAME
                     if (scs->static_config.pass != ENC_FIRST_PASS) {
