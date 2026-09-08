@@ -591,7 +591,8 @@ void svt_av2_lr_search(SequenceControlSet* scs, PictureControlSet* pcs) {
                              NULL,
                              NULL,
                              false);
-    SVT_CALLOC_NO_CHECK(av2cm->rlbs, 1, sizeof(RestorationLineBuffers));
+    av2cm->rlbs = NULL;
+    av2_alloc_restoration_line_buffers(av2cm, &av2cm->rlbs);
     lr_alloc_wiener_class_id(av2cm);
     allocate_frame_filter_dictionary(av2cm);
     translate_pcwiener_filters_to_wienerns(av2cm);
@@ -605,7 +606,8 @@ void svt_av2_lr_search(SequenceControlSet* scs, PictureControlSet* pcs) {
         SVT_FREE(av2cm->rst_frame.buffers[p]);
     }
     memset(&av2cm->rst_frame, 0, sizeof(av2cm->rst_frame));
-    SVT_FREE(av2cm->rlbs);
+    av2_free_restoration_line_buffers(av2cm->rlbs);
+    av2cm->rlbs = NULL;
     lr_free_wiener_class_id(av2cm);
     free_frame_filter_dictionary(av2cm);
     lr_free_bridged_boundaries(av2cm, num_planes, is_16bit);
@@ -653,7 +655,8 @@ void svt_av2_lr_frame(SequenceControlSet* scs, PictureControlSet* pcs) {
     av2cm->cur_frame              = &lr_cur_frame;
 
     // 4. Apply scratch: rlbs, wiener_class_id, and lru_stripe_buf (per-stripe filter input; NULL otherwise -> crash).
-    SVT_CALLOC_NO_CHECK(av2cm->rlbs, 1, sizeof(RestorationLineBuffers));
+    av2cm->rlbs = NULL;
+    av2_alloc_restoration_line_buffers(av2cm, &av2cm->rlbs);
     lr_alloc_wiener_class_id(av2cm);
     {
         const int lru_stride = RESTORATION_WIDTH_MAX + 2 * RESTORATION_BORDER_HORZ;
@@ -687,7 +690,8 @@ void svt_av2_lr_frame(SequenceControlSet* scs, PictureControlSet* pcs) {
     memset(&lr_ctxt, 0, sizeof(lr_ctxt));
     av2_loop_restoration_filter_frame(&recon16, av2cm, /*optimized_lr=*/0, &lr_ctxt);
     av2cm->cur_frame = saved_cur_frame;
-    SVT_FREE(av2cm->rlbs);
+    av2_free_restoration_line_buffers(av2cm->rlbs);
+    av2cm->rlbs = NULL;
     lr_free_wiener_class_id(av2cm);
     SVT_FREE(av2cm->lru_stripe_buf);
 

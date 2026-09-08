@@ -253,18 +253,12 @@ typedef struct {
 #define MAX_SUPPORTED_PIC_WIDTH_IN_CCALF_IMP (8192 * 8)
 #define RESTORATION_LINEBUFFER_WIDTH (MAX_SUPPORTED_PIC_WIDTH_IN_CCALF_IMP * 3 / 2 + 2 * RESTORATION_BORDER_HORZ)
 
-// Similarly, the column buffers (used when we're at a vertical tile edge
-// that we can't filter across) need space for one processing unit's worth
-// of pixels, plus the top/bottom border width
-#define RESTORATION_COLBUFFER_HEIGHT (RESTORATION_PROC_UNIT_SIZE + 2 * RESTORATION_BORDER_VERT)
-
-typedef struct {
+typedef struct RestorationLineBuffers {
     // Temporary buffers to save/restore 3 lines above/below the restoration
     // stripe.
-    uint16_t tmp_save_above[2][RESTORATION_BORDER_VERT][RESTORATION_LINEBUFFER_WIDTH];
-    uint16_t tmp_save_below[2][RESTORATION_BORDER_VERT][RESTORATION_LINEBUFFER_WIDTH];
-    uint16_t tmp_save_left[2][RESTORATION_COLBUFFER_HEIGHT][RESTORATION_BORDER_HORZ];
-    uint16_t tmp_save_right[2][RESTORATION_COLBUFFER_HEIGHT][RESTORATION_BORDER_HORZ];
+    uint16_t* tmp_save_above[PLANE_TYPES][RESTORATION_BORDER_VERT];
+    uint16_t* tmp_save_below[PLANE_TYPES][RESTORATION_BORDER_VERT];
+    int       line_stride[PLANE_TYPES];
 } RestorationLineBuffers;
 
 /*!\endcond */
@@ -497,6 +491,9 @@ uint16_t* wienerns_copy_luma_with_virtual_lines(struct AV2Common* cm, uint16_t**
 
 void av2_alloc_restoration_struct(struct AV2Common* cm, RestorationInfo* rsi, int is_uv);
 void av2_free_restoration_struct(RestorationInfo* rst_info);
+
+void av2_alloc_restoration_line_buffers(struct AV2Common* const cm, RestorationLineBuffers** rlbs_ptr);
+void av2_free_restoration_line_buffers(RestorationLineBuffers* rlbs);
 
 void av2_extend_frame(uint16_t* data, int width, int height, int stride, int border_horz, int border_vert);
 

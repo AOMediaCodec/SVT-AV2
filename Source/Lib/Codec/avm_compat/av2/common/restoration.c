@@ -345,6 +345,49 @@ void av2_free_restoration_struct(RestorationInfo* rst_info) {
     rst_info->unit_info = NULL;
 }
 
+// Allocates (or grows) the line buffers used by the restoration search/apply to save/restore the
+// pixel rows straddling a stripe boundary. Sized from the actual frame width (rather than a fixed
+// worst-case maximum) and reused across restoration units within the frame instead of being
+// allocated/freed per unit.
+void av2_alloc_restoration_line_buffers(AV2_COMMON* const cm, RestorationLineBuffers** rlbs_ptr) {
+    if (!*rlbs_ptr) {
+        SVT_CALLOC_NO_CHECK(*rlbs_ptr, 1, sizeof(**rlbs_ptr));
+    }
+
+    RestorationLineBuffers* rlbs    = *rlbs_ptr;
+    const int                frame_w = cm->mi_params.mi_cols << MI_SIZE_LOG2;
+    for (PLANE_TYPE ptype = PLANE_TYPE_Y; ptype <= (cm->seq_params.monochrome ? PLANE_TYPE_Y : PLANE_TYPE_UV);
+         ++ptype) {
+        // allocate for line buffer width.
+        const int ss_x    = ptype && cm->seq_params.subsampling_x;
+        const int plane_w = ((frame_w + ss_x) >> ss_x) + 2 * RESTORATION_BORDER_HORZ;
+        const int stride  = ALIGN_POWER_OF_TWO(plane_w, 5);
+
+        if (stride > rlbs->line_stride[ptype]) {
+            for (int i = 0; i < RESTORATION_BORDER_VERT; ++i) {
+                SVT_FREE(rlbs->tmp_save_above[ptype][i]);
+                SVT_MALLOC_NO_CHECK(rlbs->tmp_save_above[ptype][i], stride * sizeof(*rlbs->tmp_save_above[ptype][i]));
+
+                SVT_FREE(rlbs->tmp_save_below[ptype][i]);
+                SVT_MALLOC_NO_CHECK(rlbs->tmp_save_below[ptype][i], stride * sizeof(*rlbs->tmp_save_below[ptype][i]));
+            }
+            rlbs->line_stride[ptype] = stride;
+        }
+    }
+}
+
+void av2_free_restoration_line_buffers(RestorationLineBuffers* rlbs) {
+    if (rlbs) {
+        for (PLANE_TYPE ptype = PLANE_TYPE_Y; ptype < PLANE_TYPES; ++ptype) {
+            for (int i = 0; i < RESTORATION_BORDER_VERT; ++i) {
+                SVT_FREE(rlbs->tmp_save_above[ptype][i]);
+                SVT_FREE(rlbs->tmp_save_below[ptype][i]);
+            }
+        }
+        SVT_FREE(rlbs);
+    }
+}
+
 // Set up the minimum and maximum RU size for the encoder search:
 // minimum RU size is RESTORATION_UNITSIZE_MAX >> 3, maximum RU size is RESTORATION_UNITSIZE_MAX.
 // If forced_ru_size is non-zero (WN speed feature), luma is pinned to that single size (clamped into the
@@ -1695,10 +1738,6 @@ uint16_t* wienerns_copy_luma_with_virtual_lines(struct AV2Common* cm, uint16_t**
     int       height_y  = frame_buf->heights[AVM_PLANE_Y];
     int       width_uv  = frame_buf->widths[1];
     int       height_uv = frame_buf->heights[1];
-
-    svt_aom_assert_err(width_y <= RESTORATION_LINEBUFFER_WIDTH,
-                       "picture width is larger than 8192 * 8, need to disable "
-                       "cross-component wienerns in this software implementation");
 
     int in_stride           = frame_buf->strides[AVM_PLANE_Y];
     int border              = WIENERNS_UV_BRD;

@@ -142,6 +142,7 @@ typedef struct {
 
     int luma_stride;
 
+    RestorationLineBuffers* rlbs;
     // Temporary storage used by *wienerns_filter* functions.
     double* wienerns_tmpbuf;
 
@@ -303,16 +304,12 @@ static AVM_INLINE void init_rsc(const YV12_BUFFER_CONFIG* src, const AV2_COMMON*
 
 static int64_t try_restoration_unit(const RestSearchCtxt* rsc, const RestorationTileLimits* limits,
                                     const AV2PixelRect* tile_rect, const RestorationUnitInfo* rui) {
-    const AV2_COMMON* const cm    = rsc->cm;
-    const int               plane = rsc->plane;
-    const int               is_uv = plane > 0;
-    const RestorationInfo*  rsi   = &cm->rst_info[plane];
-    RestorationLineBuffers* rlbs;
-    SVT_MALLOC_NO_CHECK(rlbs, sizeof(RestorationLineBuffers));
-    if (rlbs == NULL) {
-        fprintf(stderr, "rlbs buffer does not allocate successfully\n");
-    }
-    const int bit_depth = cm->seq_params.bit_depth;
+    const AV2_COMMON* const cm        = rsc->cm;
+    const int               plane     = rsc->plane;
+    const int               is_uv     = plane > 0;
+    const RestorationInfo*  rsi       = &cm->rst_info[plane];
+    RestorationLineBuffers* rlbs      = rsc->rlbs;
+    const int               bit_depth = cm->seq_params.bit_depth;
 
     const YV12_BUFFER_CONFIG* fts = &cm->cur_frame->buf;
     // TODO(yunqing): For now, only use optimized LR filter in decoder. Can be
@@ -335,9 +332,6 @@ static int64_t try_restoration_unit(const RestSearchCtxt* rsc, const Restoration
                                      cm->seq_params.disable_loopfilters_across_tiles,
                                      optimized_lr);
 
-    if (rlbs != NULL) {
-        SVT_FREE(rlbs);
-    }
     return sse_restoration_unit(limits, rsc->src, rsc->dst, plane);
 }
 
@@ -3794,6 +3788,9 @@ void av2_pick_filter_restoration(const YV12_BUFFER_CONFIG* src, AV2_COMMON* cm, 
     luma_virtual_buf = wienerns_copy_luma_with_virtual_lines(cm, &luma_virtual);
     rsc.luma         = luma_virtual;
 
+    rsc.rlbs = NULL;
+    av2_alloc_restoration_line_buffers(cm, &rsc.rlbs);
+
     SVT_MALLOC_NO_CHECK(rsc.wienerns_tmpbuf, WIENERNS_TMPBUF_SIZE * sizeof(*rsc.wienerns_tmpbuf));
 
     for (int plane = plane_start; plane <= plane_end; ++plane) {
@@ -3950,6 +3947,7 @@ void av2_pick_filter_restoration(const YV12_BUFFER_CONFIG* src, AV2_COMMON* cm, 
     SVT_FREE(rusi);
     free(luma_buf);
     free(luma_virtual_buf);
+    av2_free_restoration_line_buffers(rsc.rlbs);
     SVT_FREE(rsc.wienerns_tmpbuf);
     avm_vector_destroy(&wienerns_stats);
     avm_vector_destroy(&unit_stack);
