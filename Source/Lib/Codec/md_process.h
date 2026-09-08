@@ -384,6 +384,11 @@ typedef struct PartitionCtrls {
     // When a valid parent is available, skip further splitting (H/V) the block when splitting
     // in one direction (H/V) is disallowed.
     bool exit_when_split_disallowed;
+    // Level for 4xN blocks in inter frames (only applicable when enable_4xN_blocks is true)
+    // 0: No 4xN blocks for inter frames
+    // 1: Use 4xN blocks in inter frames (no restrictions)
+    // 2: Use 4xN blocks in inter frames when the parent block uses intra prediction
+    int bslice_4xN_level;
 } PartitionCtrls;
 
 typedef struct TxsControls {
