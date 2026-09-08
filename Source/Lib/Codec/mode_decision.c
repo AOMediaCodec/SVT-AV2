@@ -2536,12 +2536,21 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
                             cand->mbmi.ref_frame[0]    = rf[0];
                             cand->mbmi.ref_frame[1]    = NONE_FRAME;
 
-                            cand->mbmi.motion_mode               = WARP_DELTA;
-                            cand->mbmi.warp_ref_idx              = warp_ref_idx;
-                            cand->mbmi.max_num_warp_candidates   = MAX_WARP_REF_CANDIDATES;
-                            cand->mbmi.warpmv_with_mvd_flag      = 0;
-                            cand->mbmi.warp_inter_intra          = 0;
-                            cand->mbmi.six_param_warp_model_flag = 0;
+                            cand->mbmi.motion_mode             = WARP_DELTA;
+                            cand->mbmi.warp_ref_idx            = warp_ref_idx;
+                            cand->mbmi.max_num_warp_candidates = MAX_WARP_REF_CANDIDATES;
+                            cand->mbmi.warpmv_with_mvd_flag    = 0;
+                            cand->mbmi.warp_inter_intra        = 0;
+                            // six_param_warp_model_flag is bitstream-inferred (both encoder and decoder
+                            // derive it independently via get_default_six_param_flag()), never a free
+                            // encoder choice: it must never be gated by an encoder-only speed feature
+                            // like wm_ctrls.six_param_warp_delta. If the search isn't configured to
+                            // explore six-param deltas, skip the candidate outright instead of
+                            // mis-flagging it (see project_svt_av2_warp_delta_conformance_bug memory).
+                            if (get_default_six_param_flag(cm, &cand->mbmi) && !ctx->wm_ctrls.six_param_warp_delta) {
+                                continue;
+                            }
+                            cand->mbmi.six_param_warp_model_flag = get_default_six_param_flag(cm, &cand->mbmi);
                             cand->mbmi.warp_precision_idx        = warp_precision_idx;
                             if (cand->mbmi.warp_precision_idx && !allow_warp_parameter_signaling(cm, &cand->mbmi)) {
                                 continue;
@@ -2585,9 +2594,8 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
                                         ctx->wm_ctrls.refinement_iterations);
                                 }
                             } else {
-                                cand->mbmi.six_param_warp_model_flag = ctx->wm_ctrls.six_param_warp_delta
-                                    ? get_default_six_param_flag(cm, &cand->mbmi)
-                                    : 0;
+                                // six_param_warp_model_flag already set correctly (and unconditionally)
+                                // above, right after warp_ref_idx was assigned.
 
                                 SUBPEL_MOTION_SEARCH_PARAMS ms_params = {0};
                                 //av2_make_default_subpel_ms_params(&ms_params, cpi, x, bsize,
@@ -2602,7 +2610,8 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
                                         &cand->mbmi,
                                         &ms_params,
                                         &ctx->md_rate_est_ctx->mode_costs, /*&prev_best_models,*/
-                                        xd->warp_param_stack[ref_frame_type]);
+                                        xd->warp_param_stack[ref_frame_type],
+                                        ctx->wm_ctrls.fast_warp_delta_decoupled_search);
                                 }
                             }
 

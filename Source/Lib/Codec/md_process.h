@@ -432,6 +432,10 @@ typedef struct WmCtrls {
     uint8_t warpmv_mvd_fullpel;
     // Search the two extra six-parameter warp delta params (WARP_NEWMV + WARP_DELTA only)
     uint8_t six_param_warp_delta;
+    // Decouple the translational-MV and per-parameter warp delta searches (each converges on
+    // its own before moving to the next) and add a cost-ratio early-out to each; faster but
+    // less thorough than jointly refining all of them together each pass
+    uint8_t fast_warp_delta_decoupled_search;
 } WmCtrls;
 
 typedef struct CwpCtrls {

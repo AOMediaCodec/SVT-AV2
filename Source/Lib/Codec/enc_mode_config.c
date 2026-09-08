@@ -3462,6 +3462,7 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level) {
         wm_ctrls->warpmv_mvd_refs       = 0;
         wm_ctrls->warpmv_mvd_fullpel    = 0;
         wm_ctrls->six_param_warp_delta  = 0;
+        wm_ctrls->fast_warp_delta_decoupled_search = 0;
         break;
     case 1:
         wm_ctrls->enabled               = 1;
@@ -3475,19 +3476,21 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level) {
         wm_ctrls->warpmv_mvd_refs       = 4;
         wm_ctrls->warpmv_mvd_fullpel    = 1;
         wm_ctrls->six_param_warp_delta  = 1;
+        wm_ctrls->fast_warp_delta_decoupled_search = 0;
         break;
     case 2:
         wm_ctrls->enabled               = 1;
         wm_ctrls->warpmv                = 1;
         wm_ctrls->warp_newmv            = 1;
         wm_ctrls->warp_causal           = 1;
-        wm_ctrls->warp_newmv_delta      = 0;
+        wm_ctrls->warp_newmv_delta      = 1;
         wm_ctrls->warp_extend           = 0;
         wm_ctrls->refinement_iterations = 8;
         wm_ctrls->warp_search_method    = WARP_SEARCH_DIAMOND;
         wm_ctrls->warpmv_mvd_refs       = 0;
         wm_ctrls->warpmv_mvd_fullpel    = 0;
         wm_ctrls->six_param_warp_delta  = 0;
+        wm_ctrls->fast_warp_delta_decoupled_search = 1;
         break;
     case 3:
         wm_ctrls->enabled               = 1;
@@ -3501,6 +3504,7 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level) {
         wm_ctrls->warpmv_mvd_refs       = 0;
         wm_ctrls->warpmv_mvd_fullpel    = 0;
         wm_ctrls->six_param_warp_delta  = 0;
+        wm_ctrls->fast_warp_delta_decoupled_search = 1;
         break;
     case MAX_WARP_LVL:
         wm_ctrls->enabled               = 1;
@@ -3514,6 +3518,7 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level) {
         wm_ctrls->warpmv_mvd_refs       = 0;
         wm_ctrls->warpmv_mvd_fullpel    = 0;
         wm_ctrls->six_param_warp_delta  = 0;
+        wm_ctrls->fast_warp_delta_decoupled_search = 1;
         break;
     default:
         assert(0);
