@@ -405,3 +405,48 @@ void svt_aom_release_pa_reference_objects(SequenceControlSet* scs, PictureParent
     pcs->reference_released = 1;
     return;
 }
+
+/*
+svt_av2_link_ref_frame_pixel_buffers: point the AVM/AV2 YV12_BUFFER_CONFIG (avm_ref_buf.buf) at
+the already-padded 16-bit pixel data in reference_picture16b.
+
+av2_cm->ref_frame_map[] entries point at ref_obj->avm_ref_buf (a RefCntBuffer), but its buf
+field (the YV12_BUFFER_CONFIG consumed by AVM inter-prediction code, e.g.
+build_inter_predictors_sub8x8() in reconinter.c via ref_buf->buf.u_buffer/v_buffer) is never
+populated on its own, so it stays zero-initialized. reference_picture16b already holds a
+properly padded 16-bit (uint16_t per sample) copy of the reconstructed reference picture, so we
+just need to wire its buffers/strides/dimensions into avm_ref_buf.buf - no pixel copy needed.
+*/
+void svt_av2_link_ref_frame_pixel_buffers(ReferenceObject* ref_obj, uint32_t bit_depth) {
+    PictureBufferDesc*  ref16 = ref_obj->reference_picture16b;
+    YV12_BUFFER_CONFIG* buf   = &ref_obj->avm_ref_buf.buf;
+
+    const int ss_x = (ref16->color_format == SVT_YUV444) ? 0 : 1;
+    const int ss_y = (ref16->color_format >= SVT_YUV422) ? 0 : 1;
+
+    // ref16's y/u/v_buffer already point past the border to sample (0,0); negative indexing
+    // (used for sub-pel filter taps and mv-driven border reads) accesses the padding.
+    buf->y_buffer = (uint16_t*)ref16->y_buffer;
+    buf->u_buffer = (uint16_t*)ref16->u_buffer;
+    buf->v_buffer = (uint16_t*)ref16->v_buffer;
+
+    buf->y_width  = ref16->width;
+    buf->uv_width = ref16->width >> ss_x;
+
+    buf->y_height  = ref16->height;
+    buf->uv_height = ref16->height >> ss_y;
+
+    buf->y_crop_width   = buf->y_width;
+    buf->uv_crop_width  = buf->uv_width;
+    buf->y_crop_height  = buf->y_height;
+    buf->uv_crop_height = buf->uv_height;
+
+    buf->y_stride  = ref16->y_stride;
+    buf->uv_stride = ref16->u_stride;
+
+    buf->border        = ref16->border;
+    buf->subsampling_x = ss_x;
+    buf->subsampling_y = ss_y;
+    buf->bit_depth     = bit_depth;
+    buf->monochrome    = (ref16->color_format == SVT_YUV400);
+}

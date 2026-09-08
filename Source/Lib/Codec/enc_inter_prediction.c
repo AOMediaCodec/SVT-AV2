@@ -2297,12 +2297,13 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
     //Convert the 16-bit AVM prediction output back to the 8-bit SVT pred buffer
     //so that downstream rate/distortion logic can consume it normally.
     {
-        const int bw = block_size_wide[bsize];
-        const int bh = block_size_high[bsize];
         for (int plane = plane_from; plane <= plane_to; ++plane) {
-            const int ss = (plane > 0) ? 1 : 0;
-            const int pw = bw >> ss;
-            const int ph = bh >> ss;
+            // Use the same per-plane footprint the prediction was built with
+            // (av2_enc_build_inter_predictor() passes xd->plane[plane].width/height). For a chroma
+            // reference block whose chroma is merged with earlier sub-8x8 siblings, this is derived
+            // from chroma_ref_info.bsize_base and is LARGER than the block's own bsize >> ss.
+            const int pw = xd->plane[plane].width;
+            const int ph = xd->plane[plane].height;
             svt_convert_16bit_to_8bit(cand_bf->pred_buf16[plane],
                                       (uint32_t)cand_bf->pred_stride16,
                                       cand_bf->pred->buffer[plane],

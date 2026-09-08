@@ -4283,11 +4283,6 @@ static bool is_valid_av2_split_partition(PictureControlSet* pcs, ModeDecisionCon
         return false;
     }
 
-    // 4xN inter prediction not yet supported
-    if (pcs->slice_type != I_SLICE && min_dim <= 4) {
-        return false;
-    }
-
     // TODO: still rely on blk_geom which uses AV1 bsizes
     if (av2_to_av1_bsize[subsize] == SV1_BLOCK_INVALID) {
         return false;
