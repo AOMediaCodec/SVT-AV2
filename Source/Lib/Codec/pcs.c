@@ -107,9 +107,6 @@ static void picture_control_set_dctor(Ptr p) {
     SVT_DELETE_PTR_ARRAY(obj->ep_luma_recon_na, tile_cnt);
     SVT_DELETE_PTR_ARRAY(obj->ep_cb_recon_na, tile_cnt);
     SVT_DELETE_PTR_ARRAY(obj->ep_cr_recon_na, tile_cnt);
-    SVT_DELETE_PTR_ARRAY(obj->ep_luma_dc_sign_level_coeff_na, tile_cnt);
-    SVT_DELETE_PTR_ARRAY(obj->ep_cb_dc_sign_level_coeff_na, tile_cnt);
-    SVT_DELETE_PTR_ARRAY(obj->ep_cr_dc_sign_level_coeff_na, tile_cnt);
     SVT_DELETE_PTR_ARRAY(obj->ep_luma_dc_sign_level_coeff_na_update, tile_cnt);
     SVT_DELETE_PTR_ARRAY(obj->ep_cb_dc_sign_level_coeff_na_update, tile_cnt);
     SVT_DELETE_PTR_ARRAY(obj->ep_cr_dc_sign_level_coeff_na_update, tile_cnt);
@@ -835,9 +832,6 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
     SVT_ALLOC_PTR_ARRAY(object_ptr->ep_luma_recon_na, total_tile_cnt);
     SVT_ALLOC_PTR_ARRAY(object_ptr->ep_cb_recon_na, total_tile_cnt);
     SVT_ALLOC_PTR_ARRAY(object_ptr->ep_cr_recon_na, total_tile_cnt);
-    SVT_ALLOC_PTR_ARRAY(object_ptr->ep_luma_dc_sign_level_coeff_na, total_tile_cnt);
-    SVT_ALLOC_PTR_ARRAY(object_ptr->ep_cb_dc_sign_level_coeff_na, total_tile_cnt);
-    SVT_ALLOC_PTR_ARRAY(object_ptr->ep_cr_dc_sign_level_coeff_na, total_tile_cnt);
     SVT_ALLOC_PTR_ARRAY(object_ptr->ep_luma_dc_sign_level_coeff_na_update, total_tile_cnt);
     SVT_ALLOC_PTR_ARRAY(object_ptr->ep_cb_dc_sign_level_coeff_na_update, total_tile_cnt);
     SVT_ALLOC_PTR_ARRAY(object_ptr->ep_cr_dc_sign_level_coeff_na_update, total_tile_cnt);
@@ -883,36 +877,6 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
                 SAMPLE_NEIGHBOR_ARRAY_GRANULARITY,
                 SAMPLE_NEIGHBOR_ARRAY_GRANULARITY,
                 NEIGHBOR_ARRAY_UNIT_FULL_MASK,
-            },
-            // for each 4x4
-            {
-                &object_ptr->ep_luma_dc_sign_level_coeff_na[tile_idx],
-                na_max_pic_w,
-                na_max_pic_h,
-                sizeof(uint8_t),
-                PU_NEIGHBOR_ARRAY_GRANULARITY,
-                PU_NEIGHBOR_ARRAY_GRANULARITY,
-                NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK,
-            },
-            // for each 4x4
-            {
-                &object_ptr->ep_cb_dc_sign_level_coeff_na[tile_idx],
-                na_max_pic_w,
-                na_max_pic_h,
-                sizeof(uint8_t),
-                PU_NEIGHBOR_ARRAY_GRANULARITY,
-                PU_NEIGHBOR_ARRAY_GRANULARITY,
-                NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK,
-            },
-            // for each 4x4
-            {
-                &object_ptr->ep_cr_dc_sign_level_coeff_na[tile_idx],
-                na_max_pic_w,
-                na_max_pic_h,
-                sizeof(uint8_t),
-                PU_NEIGHBOR_ARRAY_GRANULARITY,
-                PU_NEIGHBOR_ARRAY_GRANULARITY,
-                NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK,
             },
             // for each 4x4
             {
