@@ -87,6 +87,10 @@ static void mode_decision_context_dctor(Ptr p) {
         SVT_FREE(obj->diff10);
     }
 
+    if (obj->diffwtd_seg_mask) {
+        SVT_FREE(obj->diffwtd_seg_mask);
+    }
+
     if (obj->intrapred_buf) {
         SVT_FREE_2D(obj->intrapred_buf);
     }
@@ -118,7 +122,7 @@ SvtErrorType svt_aom_alloc_blk_struct(ModeDecisionContext* ctx, const BlockGeom*
     BlkStruct* blk_ptr;
     SVT_MALLOC_ARRAY(blk_ptr, 1);
 
-    blk_ptr->segment_id   = 0;
+    blk_ptr->segment_id = 0;
 
     // avm av2_alloc_pmc(): palette color index map and map tokens (luma only)
     blk_ptr->color_index_map = NULL;
@@ -404,8 +408,8 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     }
     const uint8_t ind_uv_cands = is_chroma_mode_0 ? 84 : 0;
     max_nics += CAND_CLASS_TOTAL; //need one extra temp buffer for each fast loop call
-    ctx->max_nics    = max_nics;
-    ctx->max_nics_uv = max_nics + ind_uv_cands;
+    ctx->max_nics                     = max_nics;
+    ctx->max_nics_uv                  = max_nics + ind_uv_cands;
     ctx->ibc_recon_mirror_y           = NULL;
     ctx->ibc_recon_mirror_u           = NULL;
     ctx->ibc_recon_mirror_v           = NULL;
