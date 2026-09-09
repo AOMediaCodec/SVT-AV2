@@ -175,9 +175,6 @@ static void reset_encode_pass_neighbor_arrays(PictureControlSet* pcs, uint16_t t
     svt_aom_neighbor_array_unit_reset(pcs->ep_luma_recon_na[tile_idx]);
     svt_aom_neighbor_array_unit_reset(pcs->ep_cb_recon_na[tile_idx]);
     svt_aom_neighbor_array_unit_reset(pcs->ep_cr_recon_na[tile_idx]);
-    svt_aom_neighbor_array_unit_reset_zero(pcs->ep_luma_dc_sign_level_coeff_na[tile_idx]);
-    svt_aom_neighbor_array_unit_reset_zero(pcs->ep_cb_dc_sign_level_coeff_na[tile_idx]);
-    svt_aom_neighbor_array_unit_reset_zero(pcs->ep_cr_dc_sign_level_coeff_na[tile_idx]);
     svt_aom_neighbor_array_unit_reset_zero(pcs->ep_luma_dc_sign_level_coeff_na_update[tile_idx]);
     svt_aom_neighbor_array_unit_reset_zero(pcs->ep_cb_dc_sign_level_coeff_na_update[tile_idx]);
     svt_aom_neighbor_array_unit_reset_zero(pcs->ep_cr_dc_sign_level_coeff_na_update[tile_idx]);
