@@ -303,41 +303,48 @@ static void copy_coeff_eob_to_cb_buffer(PictureControlSet* pcs, EncDecContext* c
     const uint8_t      txb_itr         = ctx->txb_itr;
     const uint8_t      uv_pass         = txb_itr == 0;
 
-    const TxSize tx_size   = tx_depth_to_tx_size[tx_depth][blk_geom->bsize];
-    const int    tx_width  = SV1_tx_size_wide[tx_size];
-    const int    tx_height = SV1_tx_size_high[tx_size];
-    const int    luma_off  = (int)ctx->coded_area_sb;
-    const int    txb_off   = luma_off / (TX_SIZE_W_MIN * TX_SIZE_H_MIN);
+    // Avoid duplicating tcoeff/eobs already written by update_coeff_cdf()'s AVM stats path
+    // (cdf_ctrl.use_stats). The chroma offset below still advances unconditionally, as this
+    // function is its only updater.
+    if (!pcs->cdf_ctrl.use_stats) {
+        const TxSize tx_size   = tx_depth_to_tx_size[tx_depth][blk_geom->bsize];
+        const int    tx_width  = SV1_tx_size_wide[tx_size];
+        const int    tx_height = SV1_tx_size_high[tx_size];
+        const int    luma_off  = (int)ctx->coded_area_sb;
+        const int    txb_off   = luma_off / (TX_SIZE_W_MIN * TX_SIZE_H_MIN);
 
-    svt_memcpy(cb->tcoeff[0] + luma_off,
-               (const int32_t*)coeff_buffer_sb->y_buffer + luma_off,
-               (size_t)tx_width * tx_height * sizeof(int32_t));
-    cb->eobs[0][txb_off] = blk_ptr->eob.y[txb_itr];
+        svt_memcpy(cb->tcoeff[0] + luma_off,
+                   (const int32_t*)coeff_buffer_sb->y_buffer + luma_off,
+                   (size_t)tx_width * tx_height * sizeof(int32_t));
+        cb->eobs[0][txb_off] = blk_ptr->eob.y[txb_itr];
+
+        if (ctx->md_ctx->has_uv && uv_pass) {
+            // Use the chroma-merged bsize_base here (not blk_geom->bsize, this block's own possibly
+            // narrow size) - matches av2_get_tx_size()'s chroma-ref-aware derivation used by entropy
+            // coding/the decoder to determine how many UV coefficients actually exist for this TXB.
+            // Using blk_geom->bsize under-copies (and mis-sizes) the UV coefficient area for a
+            // chroma-owning narrow (4xN/Nx4) block produced by a 3-way (or any) partition.
+            const BlockSize bsize_base_av1 = av2_to_av1_bsize[pc_tree->chroma_ref_info.bsize_base];
+            const TxSize    tx_size_uv     = svt_av2_get_max_uv_txsize(bsize_base_av1, 1, 1);
+            const int       tx_width_uv    = SV1_tx_size_wide[tx_size_uv];
+            const int       tx_height_uv   = SV1_tx_size_high[tx_size_uv];
+            const int       chroma_src_off = (int)ctx->coded_area_sb_uv;
+            const int       cb_offset_uv   = (int)ctx->coded_area_sb_cb_offset_uv;
+            const int       txb_off_uv     = cb_offset_uv / (TX_SIZE_W_MIN * TX_SIZE_H_MIN);
+
+            svt_memcpy(cb->tcoeff[1] + cb_offset_uv,
+                       (const int32_t*)coeff_buffer_sb->u_buffer + chroma_src_off,
+                       (size_t)tx_width_uv * tx_height_uv * sizeof(int32_t));
+            svt_memcpy(cb->tcoeff[2] + cb_offset_uv,
+                       (const int32_t*)coeff_buffer_sb->v_buffer + chroma_src_off,
+                       (size_t)tx_width_uv * tx_height_uv * sizeof(int32_t));
+
+            cb->eobs[1][txb_off_uv] = blk_ptr->eob.u[txb_itr];
+            cb->eobs[2][txb_off_uv] = blk_ptr->eob.v[txb_itr];
+        }
+    }
 
     if (ctx->md_ctx->has_uv && uv_pass) {
-        // Use the chroma-merged bsize_base here (not blk_geom->bsize, this block's own possibly
-        // narrow size) - matches av2_get_tx_size()'s chroma-ref-aware derivation used by entropy
-        // coding/the decoder to determine how many UV coefficients actually exist for this TXB.
-        // Using blk_geom->bsize under-copies (and mis-sizes) the UV coefficient area for a
-        // chroma-owning narrow (4xN/Nx4) block produced by a 3-way (or any) partition.
-        const BlockSize bsize_base_av1 = av2_to_av1_bsize[pc_tree->chroma_ref_info.bsize_base];
-        const TxSize    tx_size_uv     = svt_av2_get_max_uv_txsize(bsize_base_av1, 1, 1);
-        const int       tx_width_uv    = SV1_tx_size_wide[tx_size_uv];
-        const int       tx_height_uv   = SV1_tx_size_high[tx_size_uv];
-        const int       chroma_src_off = (int)ctx->coded_area_sb_uv;
-        const int       cb_offset_uv   = (int)ctx->coded_area_sb_cb_offset_uv;
-        const int       txb_off_uv     = cb_offset_uv / (TX_SIZE_W_MIN * TX_SIZE_H_MIN);
-
-        svt_memcpy(cb->tcoeff[1] + cb_offset_uv,
-                   (const int32_t*)coeff_buffer_sb->u_buffer + chroma_src_off,
-                   (size_t)tx_width_uv * tx_height_uv * sizeof(int32_t));
-        svt_memcpy(cb->tcoeff[2] + cb_offset_uv,
-                   (const int32_t*)coeff_buffer_sb->v_buffer + chroma_src_off,
-                   (size_t)tx_width_uv * tx_height_uv * sizeof(int32_t));
-
-        cb->eobs[1][txb_off_uv] = blk_ptr->eob.u[txb_itr];
-        cb->eobs[2][txb_off_uv] = blk_ptr->eob.v[txb_itr];
-
         const BLOCK_SIZE bsize_base = pc_tree->chroma_ref_info.bsize_base;
         ctx->coded_area_sb_cb_offset_uv += (uint16_t)(block_size_wide[bsize_base] * block_size_high[bsize_base]);
     }
