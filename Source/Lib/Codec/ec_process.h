@@ -28,6 +28,7 @@ typedef struct EntropyCodingContext {
     Dctor dctor;
     Fifo* enc_dec_input_fifo_ptr;
     Fifo* entropy_coding_output_fifo_ptr; // to packetization
+    Fifo* picture_demux_fifo_ptr; // to picture manager process
 
     // MCP Context
     bool        is_16bit; //enable 10 bit encode in CL
@@ -61,7 +62,8 @@ typedef struct EntropyCodingContext {
 /**************************************
  * Extern Function Declarations
  **************************************/
-SvtErrorType svt_aom_entropy_coding_context_ctor(ThreadContext* thread_ctx, const EncHandle* enc_handle_ptr, int index);
+SvtErrorType svt_aom_entropy_coding_context_ctor(ThreadContext* thread_ctx, const EncHandle* enc_handle_ptr,
+                                               int index, int demux_index);
 
 void* svt_aom_entropy_coding_kernel(void* input_ptr);
 

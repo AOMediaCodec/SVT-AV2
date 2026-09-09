@@ -22,4 +22,8 @@ SvtErrorType svt_aom_rest_context_ctor(ThreadContext* thread_ctx, const EncHandl
 
 void* svt_aom_rest_kernel(void* input_ptr);
 
+struct PictureControlSet;
+struct Fifo;
+void svt_av2_publish_reconstruction(struct PictureControlSet* pcs, struct Fifo* picture_demux_fifo);
+
 #endif
