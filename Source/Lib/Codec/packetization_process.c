@@ -602,19 +602,6 @@ void* svt_aom_packetization_kernel(void* input_ptr) {
         rc_tasks->pcs_wrapper      = pcs->ppcs_wrapper;
         rc_tasks->task_type        = RC_PACKETIZATION_FEEDBACK_RESULT;
         if (scs->enable_dec_order || (pcs->ppcs->is_ref == true && pcs->ppcs->ref_pic_wrapper)) {
-#if 0 //TIP
-            // Each frame must update their data so future frames can use it,
-            // even if the current frame did not use it. Each frame can choose
-            // whether to use the data (see CROSS_FRAME_CONTEXT_FORWARD) so the
-            // data for all refs must be available.
-            if (pcs->ppcs->is_ref == true && pcs->ppcs->ref_pic_wrapper) {
-                for (uint16_t tile_idx = 0; tile_idx < tile_cnt; tile_idx++) {
-                    svt_av2_reset_cdf_symbol_counters(pcs->ec_info[tile_idx]->ec->fc);
-                    ((ReferenceObject*)pcs->ppcs->ref_pic_wrapper->object_ptr)->frame_context =
-                        (*pcs->ec_info[tile_idx]->ec->fc);
-                }
-            }
-#endif
             // Get Empty Results Object
             svt_get_empty_object(context_ptr->picture_demux_fifo_ptr, &picture_manager_results_wrapper_ptr);
             PictureDemuxResults* picture_manager_results_ptr = (PictureDemuxResults*)
