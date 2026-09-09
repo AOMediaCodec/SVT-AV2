@@ -1041,11 +1041,12 @@ static AVM_INLINE void decide_tip_setting_and_setup_tip_frame(
   xd_local.opfl_gxy_bufs = opfl_gxy_bufs;
   xd_local.opfl_dst_bufs = opfl_dst_bufs;
 
-  YV12_BUFFER_CONFIG svt_source;
+  YV12_BUFFER_CONFIG svt_source = { 0 };
   const YV12_BUFFER_CONFIG *svt_source_yv12 = NULL;
   const int have_source_pic = (source_pic != NULL);
-  if (have_source_pic) {
-    svt_aom_link_eb_to_avm_buffer_desc(source_pic, &svt_source, 0, 0);
+  if (have_source_pic) {   
+    svt_av2_link_svt_to_avm_buffers(source_pic, &svt_source,
+                                   cm->seq_params.bit_depth);
     svt_source_yv12 = &svt_source;
   }
   if (cm->features.tip_frame_mode) {

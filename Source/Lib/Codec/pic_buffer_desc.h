@@ -199,9 +199,6 @@ typedef struct Yv12BufferConfig {
 void svt_aom_link_eb_to_aom_buffer_desc(PictureBufferDesc* picBuffDsc, Yv12BufferConfig* aomBuffDsc, uint16_t pad_right,
                                         uint16_t pad_bottom, bool is_16bit);
 
-void svt_aom_link_eb_to_avm_buffer_desc(PictureBufferDesc* picBuffDsc, YV12_BUFFER_CONFIG* avmBuffDsc,
-                                        uint16_t pad_right, uint16_t pad_bottom);
-
 void svt_aom_link_eb_to_aom_buffer_desc_8bit(PictureBufferDesc* picBuffDsc, Yv12BufferConfig* aomBuffDsc);
 void svt_av2_link_svt_to_avm_buffers(PictureBufferDesc* ref_buf, YV12_BUFFER_CONFIG* avm_buf, uint32_t bit_depth);
 
