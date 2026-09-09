@@ -3252,7 +3252,6 @@ uint8_t svt_aom_get_wm_level_default(EncMode enc_mode, uint8_t is_not_last_layer
     } else {
         wm_level = 0;
     }
-    //wm_level = 0; //CHKN_TIP_TEMP
     return wm_level;
 }
 
@@ -3264,7 +3263,7 @@ uint8_t svt_aom_get_cwp_level_default(EncMode enc_mode) {
     } else {
         cwp_level = 0;
     }
-    //cwp_level = 0; //CHKN_TIP_TEMP
+
     return cwp_level;
 }
 
@@ -3362,7 +3361,7 @@ uint8_t svt_aom_get_jmvd_level_default(EncMode enc_mode) {
     } else {
         jmvd_level = 0;
     }
-    // jmvd_level = 0; //CHKN_TIP_TEMP
+
     return jmvd_level;
 }
 
@@ -3409,7 +3408,7 @@ uint8_t svt_aom_get_amvd_level_default(EncMode enc_mode) {
     } else {
         amvd_level = 0;
     }
-    //amvd_level = 0; //CHKN_TIP_TEMP
+
     return amvd_level;
 }
 
@@ -5027,8 +5026,6 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         assert(0);
         break;
     }
-
-    //  ctrls->use_sq_only = 1; //CHKN_TIP_TEMP
 
     // If only using square blocks, don't skip testing H/V based on their relative rates
     // because only one should be tested anyway and skipping may result in some depths not

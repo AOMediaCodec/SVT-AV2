@@ -647,7 +647,6 @@ void svt_av2_link_svt_to_avm_buffers(PictureBufferDesc* ref_buf, YV12_BUFFER_CON
     avm_buf->bit_depth  = bit_depth;
     avm_buf->monochrome = (ref_buf->color_format == SVT_YUV400);
     avm_buf->flags      = 0;
-    
 }
 
 #define yv12_align_addr(addr, align) (void*)(((size_t)(addr) + ((align) - 1)) & (size_t)-(align))

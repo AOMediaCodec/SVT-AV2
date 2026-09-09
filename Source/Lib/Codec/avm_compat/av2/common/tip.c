@@ -828,7 +828,7 @@ void av2_tip_setup_tip_frame_row(AV2_COMMON *cm, MACROBLOCKD *xd, int blk_row,
                                  CalcSubpelParamsFunc calc_subpel_params_func,
                                  int copy_refined_mvs) {
 
-  // //CHKN_TIP_TODO Ensure xd has the per-frame/per-plane state required by TIP predictor setup.
+
   const int num_planes = av2_num_planes(cm);
   av2_setup_block_planes(
       xd, cm->seq_params.subsampling_x, cm->seq_params.subsampling_y, num_planes);
@@ -855,7 +855,7 @@ void av2_tip_setup_tip_frame_row(AV2_COMMON *cm, MACROBLOCKD *xd, int blk_row,
   assert(cm->tip_ref.tip_frame != NULL);
   assert(cm->tip_ref.ref_frame_buffer[0] != NULL);
   assert(cm->tip_ref.ref_frame_buffer[1] != NULL);
-//CHKN check above //CHKN_TIP_TODO
+
 
   TIP *tip_ref = &cm->tip_ref;
   const TPL_MV_REF *tpl_mvs_base = cm->tpl_mvs;
@@ -1109,7 +1109,7 @@ static AVM_INLINE int could_tip_mode_be_selected(AV2_COMMON *const cm) {
   if (cm->has_both_sides_refs) return 1;
   if (cur_order_hint < INTER_REFS_PER_FRAME) return 1;
 
-  //TODO TO Enanble  CHKN_TIP_TODO
+  //CHKN_TIP_TODO
 
 //   if (cur_order_hint >= INTER_REFS_PER_FRAME) {
 //     const int mvs_rows = cm->mi_params.mi_rows;
@@ -1472,7 +1472,7 @@ void svt_av2_tip_prepare_output_state(AV2_COMMON *cm) {
       rdmult, tip->rate, tip->sse, cm->seq_params.bit_depth);
 
 
-     //tip_cost = (3*tip_cost) /4; //CHKN_TIP_TEMP
+    //tip_cost = (3*tip_cost) /4; //CHKN_TIP_TEMP
 
     if (!(tip_cost < normal_cost) || (cm->features.coded_lossless && tip->sse != 0)) {
       cm->tip_global_motion.as_int = 0;
@@ -1556,7 +1556,7 @@ void svt_av2_tip_prepare_output_state(AV2_COMMON *cm) {
     pcs->skip_coded_area = (uint32_t)(pcs->ppcs->aligned_width * pcs->ppcs->aligned_height);
     //SVT_LOG("TIP OUTPUT poc=%llu normal_sse=%lld tip_sse=%lld normal_rate=%lld tip_rate=%lld normal_rd=%.3f tip_rd=%.3f\n",
     //    (unsigned long long)pcs->picture_number, (long long)normal_sse, (long long)tip->sse,
-    //    (long long)normal_rate, (long long)tip->rate, normal_cost, tip_cost); //CHKN_TIP_TEMP
+    //    (long long)normal_rate, (long long)tip->rate, normal_cost, tip_cost);
     return 1;
   }
 

@@ -902,8 +902,6 @@ void fast_loop_core(ModeDecisionCandidateBuffer* cand_bf, PictureControlSet* pcs
         // and full lambda is set with the expectation the variance is a squared metric shifted by 4 (the same
         // shift is applied to sse in the full loop)
         luma_fast_dist = cand_bf->luma_fast_dist << 4;
-
-        
     }
     if (ctx->mds0_ctrls.pruning_method_th) {
         if (ctx->mds0_ctrls.pruning_method_th != (uint8_t)~0 &&

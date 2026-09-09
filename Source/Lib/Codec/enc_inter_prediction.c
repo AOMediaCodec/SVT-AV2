@@ -2182,12 +2182,6 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
     int                plane_to   = ctx->mds_do_chroma && xd->is_chroma_ref ? 2 : 0;
     const int          is_tip_pred = is_tip_ref_frame(cand->mbmi.ref_frame[0]);
 
-    //CHKN_TIP_TEMP
-    //if(pcs->picture_number==4 && cand->mbmi.mode == NEW_NEWMV && bsize==BLOCK_8X8 &&  xd->mi_row == 6 && xd->mi_col==8)
-    //  printf("");
-    //if(pcs->picture_number==4 && cand->mbmi.mode == NEW_NEWMV && bsize==BLOCK_8X8 &&  ctx->blk_org_y == 6*4 && ctx->blk_org_x==8*4)
-    //  printf("");
-
     PictureBufferDesc* ref_pic0 = is_tip_pred ? NULL : svt_aom_get_ref_pic16b_buffer(pcs, cand->block_mi.ref_frame[0]);
     PictureBufferDesc* ref_pic1 = is_tip_pred ? NULL : svt_aom_get_ref_pic16b_buffer(pcs, cand->block_mi.ref_frame[1]);
 
