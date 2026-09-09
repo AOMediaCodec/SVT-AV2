@@ -355,7 +355,7 @@ void av2_alloc_restoration_line_buffers(AV2_COMMON* const cm, RestorationLineBuf
     }
 
     RestorationLineBuffers* rlbs    = *rlbs_ptr;
-    const int                frame_w = cm->mi_params.mi_cols << MI_SIZE_LOG2;
+    const int               frame_w = cm->mi_params.mi_cols << MI_SIZE_LOG2;
     for (PLANE_TYPE ptype = PLANE_TYPE_Y; ptype <= (cm->seq_params.monochrome ? PLANE_TYPE_Y : PLANE_TYPE_UV);
          ++ptype) {
         // allocate for line buffer width.
