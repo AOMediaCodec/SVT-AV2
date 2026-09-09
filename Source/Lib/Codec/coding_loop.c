@@ -518,11 +518,19 @@ void update_coeff_cdf(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk
             memset(tl[plane], 0, sizeof(tl[plane]));
             const int w = MIN(svt_tx_size_wide_unit[tx], 16);
             const int h = MIN(svt_tx_size_high_unit[tx], 16);
+            // Clamp to the in-picture extent for this plane. A TXB near the right/bottom edge of a
+            // frame whose dimensions aren't a multiple of the block size can extend past mi_cols /
+            // mi_rows; entries beyond that must read as "no neighbour" (0), matching what
+            // av2_set_entropy_contexts() enforces on the encode side via mb_to_right/bottom_edge.
+            const int plane_w_px = (int)(cm->mi_params.mi_cols << MI_SIZE_LOG2) >> pd->subsampling_x;
+            const int plane_h_px = (int)(cm->mi_params.mi_rows << MI_SIZE_LOG2) >> pd->subsampling_y;
+            const int valid_w    = MAX(0, (plane_w_px - (int)org_x) >> MI_SIZE_LOG2);
+            const int valid_h    = MAX(0, (plane_h_px - (int)org_y) >> MI_SIZE_LOG2);
             for (int k = 0; k < w; ++k) {
-                ta[plane][k] = (top[k] == INVALID_NEIGHBOR_DATA) ? 0 : (ENTROPY_CONTEXT)top[k];
+                ta[plane][k] = (k >= valid_w || top[k] == INVALID_NEIGHBOR_DATA) ? 0 : (ENTROPY_CONTEXT)top[k];
             }
             for (int k = 0; k < h; ++k) {
-                tl[plane][k] = (left[k] == INVALID_NEIGHBOR_DATA) ? 0 : (ENTROPY_CONTEXT)left[k];
+                tl[plane][k] = (k >= valid_h || left[k] == INVALID_NEIGHBOR_DATA) ? 0 : (ENTROPY_CONTEXT)left[k];
             }
             pd->above_entropy_context = ta[plane];
             pd->left_entropy_context  = tl[plane];
@@ -687,7 +695,26 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
         }
         // Perform coeff CDF update
         if (pcs->cdf_ctrl.update_coef) {
-            update_coeff_cdf(pcs, ctx, blk_ptr);
+            if (!blk_ptr->mbmi.skip_txfm[PLANE_TYPE_Y]) {
+                update_coeff_cdf(pcs, ctx, blk_ptr);
+            } else if (ctx->txb_itr == 0) {
+                // update_coeff_cdf() (and its write into ep_luma_dc_sign_level_coeff_na_update)
+                // never runs for a skip_txfm block, so the persisted DC-sign-level neighbor array
+                // would otherwise retain stale data from an earlier block at this position. EC
+                // visits every block (including skip ones) and explicitly zeroes the equivalent
+                // above/left context for the whole block footprint via av2_reset_entropy_context()
+                // (see av2_set_entropy_contexts()/av2_reset_entropy_context() in
+                // avm_compat/av2/common/blockd.c) - mirror that here so MD's and EC's dc_sign_ctx
+                // computations stay consistent for neighbors of this block.
+                uint8_t zero_dc_sign = 0;
+                svt_aom_neighbor_array_unit_mode_write(pcs->ep_luma_dc_sign_level_coeff_na_update[ctx->tile_index],
+                                                       &zero_dc_sign,
+                                                       ctx->blk_org_x,
+                                                       ctx->blk_org_y,
+                                                       blk_geom->bwidth,
+                                                       blk_geom->bheight,
+                                                       NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
+            }
         }
 #if USE_REAL_COEFFS
         // Copy coeffs from SVT-style buffer (pcs->ppcs->enc_dec_ptr->quantized_coeff) to

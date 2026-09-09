@@ -19,6 +19,165 @@
 #include "filter.h"
 #include "seg_common.h"
 //#include "avm_dsp/avm_filter.h"
+#include "../../../../../API/svt_av2_debug_macros.h"
+#if CDF_MD_EC_DBG
+#include <stdio.h>
+
+#define DC_SIGN_DBG_CAP (1 << 16)
+
+typedef struct DcSignDbgFifo {
+    int16_t val[DC_SIGN_DBG_CAP];
+    int32_t widx;
+    int32_t ridx;
+} DcSignDbgFifo;
+
+extern DcSignDbgFifo g_dc_sign_dbg;
+
+// Cumulative MATCH/MISMATCH tallies, used to print a final pass/fail summary
+// across the whole encode
+typedef struct CdfDbgStats {
+    int64_t match;
+    int64_t mismatch;
+} CdfDbgStats;
+
+extern CdfDbgStats g_dc_sign_dbg_stats;
+void               cdf_dbg_register_summary_atexit(void);
+
+static INLINE void dc_sign_dbg_reset_write(void) {
+    g_dc_sign_dbg.widx = 0;
+}
+
+static INLINE void dc_sign_dbg_reset_read(void) {
+    g_dc_sign_dbg.ridx = 0;
+}
+
+static INLINE void dc_sign_dbg_push(int val) {
+    if (g_dc_sign_dbg.widx < DC_SIGN_DBG_CAP) {
+        g_dc_sign_dbg.val[g_dc_sign_dbg.widx] = (int16_t)val;
+    }
+    g_dc_sign_dbg.widx++;
+}
+
+static INLINE void dc_sign_dbg_check(int ec_val, int mi_row, int mi_col, int site) {
+    cdf_dbg_register_summary_atexit();
+    int md_val = (g_dc_sign_dbg.ridx < DC_SIGN_DBG_CAP) ? g_dc_sign_dbg.val[g_dc_sign_dbg.ridx] : -2;
+    g_dc_sign_dbg.ridx++;
+    const int is_match = (md_val == ec_val);
+    if (is_match) {
+        g_dc_sign_dbg_stats.match++;
+    } else {
+        g_dc_sign_dbg_stats.mismatch++;
+    }
+    fprintf(stderr,
+            "%s dc_sign site=%d r=%d c=%d md=%d ec=%d\n",
+            is_match ? "MATCH" : "MISMATCH",
+            site,
+            mi_row,
+            mi_col,
+            md_val,
+            ec_val);
+}
+
+// Generalized version of the dc_sign FIFO above, covering the 16 syntax-element
+// contexts previously (and incorrectly) tracked via CdfDbgCtx embedded in
+// FRAME_CONTEXT. Same standalone-FIFO-with-explicit-reset-hooks design;
+// single-threaded/one-picture-at-a-time debugging only (--lp 1).
+typedef enum {
+    CDF_DBG_SKIP_MODE = 0,
+    CDF_DBG_INTRA_INTER,
+    CDF_DBG_INTRABC,
+    CDF_DBG_SKIP_TXFM,
+    CDF_DBG_MORPH_PRED,
+    CDF_DBG_WARP_EXTEND,
+    CDF_DBG_WARP_CAUSAL,
+    CDF_DBG_Y_MODE_IDX,
+    CDF_DBG_MRL,
+    CDF_DBG_MULTI_LINE_MRL,
+    CDF_DBG_CFL,
+    CDF_DBG_DO_SPLIT,
+    CDF_DBG_SQUARE_SPLIT,
+    CDF_DBG_RECT_TYPE,
+    CDF_DBG_EXT_PARTITION,
+    CDF_DBG_FOUR_WAY,
+    CDF_DBG_NUM_CTX
+} CdfDbg2Id;
+
+static const char* const g_cdf_dbg2_tag[CDF_DBG_NUM_CTX] = {
+    "skip_mode",
+    "intra_inter",
+    "intrabc",
+    "skip_txfm",
+    "morph_pred",
+    "warp_extend",
+    "warp_causal",
+    "y_mode_idx",
+    "mrl",
+    "multi_line_mrl",
+    "cfl",
+    "do_split",
+    "square_split",
+    "rect_type",
+    "ext_partition",
+    "four_way",
+};
+
+#define CDF_DBG2_CAP (1 << 16)
+
+typedef struct CdfDbg2Fifo {
+    int16_t val[CDF_DBG2_CAP];
+    int32_t widx;
+    int32_t ridx;
+} CdfDbg2Fifo;
+
+extern CdfDbg2Fifo g_cdf_dbg2[CDF_DBG_NUM_CTX];
+extern CdfDbgStats g_cdf_dbg2_stats[CDF_DBG_NUM_CTX];
+
+static INLINE void cdf_dbg2_reset_write_all(void) {
+    for (int i = 0; i < CDF_DBG_NUM_CTX; i++) {
+        g_cdf_dbg2[i].widx = 0;
+    }
+}
+
+static INLINE void cdf_dbg2_reset_read_all(void) {
+    for (int i = 0; i < CDF_DBG_NUM_CTX; i++) {
+        g_cdf_dbg2[i].ridx = 0;
+    }
+}
+
+static INLINE void cdf_dbg2_push(CdfDbg2Id id, int val) {
+    CdfDbg2Fifo* f = &g_cdf_dbg2[id];
+    if (f->widx < CDF_DBG2_CAP) {
+        f->val[f->widx] = (int16_t)val;
+    }
+    f->widx++;
+}
+
+static INLINE void cdf_dbg2_check(CdfDbg2Id id, int ec_val, int mi_row, int mi_col) {
+    cdf_dbg_register_summary_atexit();
+    CdfDbg2Fifo* f      = &g_cdf_dbg2[id];
+    int          md_val = (f->ridx < CDF_DBG2_CAP) ? f->val[f->ridx] : -2;
+    f->ridx++;
+    const int is_match = (md_val == ec_val);
+    if (is_match) {
+        g_cdf_dbg2_stats[id].match++;
+    } else {
+        g_cdf_dbg2_stats[id].mismatch++;
+    }
+    fprintf(stderr,
+            "%s %s r=%d c=%d md=%d ec=%d\n",
+            is_match ? "MATCH" : "MISMATCH",
+            g_cdf_dbg2_tag[id],
+            mi_row,
+            mi_col,
+            md_val,
+            ec_val);
+}
+
+// Prints a final per-context and overall MATCH/MISMATCH summary (e.g. "17/17 MATCH,
+// 0/17 FAILED") covering all CDF_DBG_NUM_CTX contexts. Registered
+// once via atexit() so it fires at the end of the encode run.
+void cdf_dbg_print_summary(void);
+#endif // CDF_MD_EC_DBG
 
 #ifdef __cplusplus
 extern "C" {
