@@ -2188,8 +2188,8 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
     //if(pcs->picture_number==4 && cand->mbmi.mode == NEW_NEWMV && bsize==BLOCK_8X8 &&  ctx->blk_org_y == 6*4 && ctx->blk_org_x==8*4)
     //  printf("");
 
-    PictureBufferDesc* ref_pic0   = is_tip_pred ? NULL : svt_aom_get_ref_pic16b_buffer(pcs, cand->block_mi.ref_frame[0]);
-    PictureBufferDesc* ref_pic1   = is_tip_pred ? NULL : svt_aom_get_ref_pic16b_buffer(pcs, cand->block_mi.ref_frame[1]);
+    PictureBufferDesc* ref_pic0 = is_tip_pred ? NULL : svt_aom_get_ref_pic16b_buffer(pcs, cand->block_mi.ref_frame[0]);
+    PictureBufferDesc* ref_pic1 = is_tip_pred ? NULL : svt_aom_get_ref_pic16b_buffer(pcs, cand->block_mi.ref_frame[1]);
 
     const int ibc_pred      = cand->mbmi.use_intrabc[xd->tree_type == CHROMA_PART];
     uint16_t* ibc_mirror_y  = NULL;

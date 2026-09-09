@@ -17,53 +17,50 @@
 
 #include "avm/avm_integer.h"
 #include "avm_ports/mem.h"
+
 // #include "avm_dsp/blend.h"
 
-static INLINE unsigned int highbd_sad(const uint16_t *a, int a_stride,
-                                      const uint16_t *b, int b_stride,
-                                      int width, int height) {
-  int y, x;
-  unsigned int sad = 0;
-  for (y = 0; y < height; y++) {
-    for (x = 0; x < width; x++) {
-      sad += abs(a[x] - b[x]);
-    }
+static INLINE unsigned int highbd_sad(const uint16_t* a, int a_stride, const uint16_t* b, int b_stride, int width,
+                                      int height) {
+    int          y, x;
+    unsigned int sad = 0;
+    for (y = 0; y < height; y++) {
+        for (x = 0; x < width; x++) {
+            sad += abs(a[x] - b[x]);
+        }
 
-    a += a_stride;
-    b += b_stride;
-  }
-  return sad;
+        a += a_stride;
+        b += b_stride;
+    }
+    return sad;
 }
 
-static INLINE unsigned int highbd_sad_ds(const uint16_t *a, int a_stride,
-                                         const uint16_t *b, int b_stride,
-                                         int width, int height) {
-  int y, x;
-  unsigned int sad = 0;
-  for (y = 0; y < height; y += 2) {
-    for (x = 0; x < width; x++) {
-      sad += abs(a[x] - b[x]);
-    }
+static INLINE unsigned int highbd_sad_ds(const uint16_t* a, int a_stride, const uint16_t* b, int b_stride, int width,
+                                         int height) {
+    int          y, x;
+    unsigned int sad = 0;
+    for (y = 0; y < height; y += 2) {
+        for (x = 0; x < width; x++) {
+            sad += abs(a[x] - b[x]);
+        }
 
-    a += a_stride << 1;
-    b += b_stride << 1;
-  }
-  return sad;
+        a += a_stride << 1;
+        b += b_stride << 1;
+    }
+    return sad;
 }
 
-#define highbd_sadMxN(m, n)                                     \
-  unsigned int avm_highbd_sad##m##x##n##_c(                     \
-      const uint16_t *src, int src_stride, const uint16_t *ref, \
-      int ref_stride) {                                          \
-    return highbd_sad(src, src_stride, ref, ref_stride, m, n);  \
-  }
+#define highbd_sadMxN(m, n)                                                         \
+    unsigned int avm_highbd_sad##m##x##n##_c(                                       \
+        const uint16_t* src, int src_stride, const uint16_t* ref, int ref_stride) { \
+        return highbd_sad(src, src_stride, ref, ref_stride, m, n);                  \
+    }
 
-#define highbd_sadMxN_ds(m, n)                                    \
-  unsigned int avm_highbd_sad##m##x##n##_ds_c(                    \
-      const uint16_t *src, int src_stride, const uint16_t *ref,   \
-      int ref_stride) {                                            \
-    return highbd_sad_ds(src, src_stride, ref, ref_stride, m, n); \
-  }
+#define highbd_sadMxN_ds(m, n)                                                      \
+    unsigned int avm_highbd_sad##m##x##n##_ds_c(                                    \
+        const uint16_t* src, int src_stride, const uint16_t* ref, int ref_stride) { \
+        return highbd_sad_ds(src, src_stride, ref, ref_stride, m, n);               \
+    }
 
 highbd_sadMxN_ds(16, 16);
 highbd_sadMxN_ds(16, 8);

@@ -9,6 +9,7 @@
  * this source code in the PATENTS file, you can obtain it at
  * aomedia.org/license/patent-license/.
  */
+// clang-format off
 
 #ifndef AVM_AV2_COMMON_TIP_H_
 #define AVM_AV2_COMMON_TIP_H_
@@ -101,3 +102,4 @@ static AVM_INLINE int tip_derive_scale_factor(int num, int den_signed) {
 #endif
 
 #endif  // AVM_AV2_COMMON_TIP_H_
+// clang-format on

@@ -967,7 +967,7 @@ static AVM_INLINE void add_ref_mv_candidate(
                 cand_linear_mv.as_mv.row = cand_mvs[0].as_mv.row - cand_mvs[1].as_mv.row;
                 cand_linear_mv.as_mv.col = cand_mvs[0].as_mv.col - cand_mvs[1].as_mv.col;
 
-                int_mv cand_projected_mv_0;               
+                int_mv cand_projected_mv_0;
                 tip_get_mv_projection(&cand_projected_mv_0.as_mv, cand_linear_mv.as_mv,
                                      tip_ref->ref_frames_offset_sf[0]);
 

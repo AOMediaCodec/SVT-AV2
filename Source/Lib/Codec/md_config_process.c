@@ -34,8 +34,7 @@
 #include "avm_compat/av2/common/mvref_common.h"
 #include "avm_compat/av2/common/pred_common.h"
 
-void av2_enc_setup_tip_frame(AV2_COMMON *const cm,
-                             PictureBufferDesc *source_pic);
+void        av2_enc_setup_tip_frame(AV2_COMMON* const cm, PictureBufferDesc* source_pic);
 void        enc_setup_mi(CommonModeInfoParams* mi_params);
 void svt_av2_build_quantizer(SvtBitDepth bit_depth, int32_t y_dc_delta_q,
                              int32_t u_dc_delta_q, int32_t u_ac_delta_q, int32_t v_dc_delta_q, int32_t v_ac_delta_q,
@@ -628,7 +627,6 @@ static void set_primary_ref_frame(AV2_COMMON* const cm) {
     //}
 }
 
-
 /* Mode Decision Configuration Kernel */
 
 /*********************************************************************************
@@ -749,7 +747,7 @@ void* svt_aom_mode_decision_configuration_kernel(void* input_ptr) {
             av2_setup_motion_field(pcs->ppcs->av2_cm);
         }
 
-       av2_enc_setup_tip_frame(pcs->ppcs->av2_cm,pcs->input_frame16bit);
+        av2_enc_setup_tip_frame(pcs->ppcs->av2_cm, pcs->input_frame16bit);
 
         pcs->intra_coded_area = 0;
         pcs->skip_coded_area  = 0;

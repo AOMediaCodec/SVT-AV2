@@ -901,6 +901,9 @@ static INLINE int switchable_refinemv_flag(const AV2_COMMON *const cm,
 static INLINE int enable_refined_mvs_in_tmvp(const AV2_COMMON *cm,
                                              const MACROBLOCKD *xd,
                                              const MB_MODE_INFO *mbmi) {
+  (void)cm;
+  (void)xd;
+  (void)mbmi;
   return 0;  // Disabled for now
   // return (
   //     opfl_allowed_cur_pred_mode(cm, xd, mbmi) ||

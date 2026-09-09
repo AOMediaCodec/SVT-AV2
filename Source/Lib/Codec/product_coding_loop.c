@@ -903,11 +903,7 @@ void fast_loop_core(ModeDecisionCandidateBuffer* cand_bf, PictureControlSet* pcs
         // shift is applied to sse in the full loop)
         luma_fast_dist = cand_bf->luma_fast_dist << 4;
 
-        //CHKN_TIP_TEMP
-        if (cand->mbmi.ref_frame[0] == TIP_FRAME) {
-           // luma_fast_dist = luma_fast_dist /4;
-        }
-
+        
     }
     if (ctx->mds0_ctrls.pruning_method_th) {
         if (ctx->mds0_ctrls.pruning_method_th != (uint8_t)~0 &&
@@ -3532,7 +3528,7 @@ static void tx_shortcut_detector(ModeDecisionContext* ctx, ModeDecisionCandidate
 
 void svt2_generate_mvp_table(ModeDecisionContext* ctx, PictureControlSet* pcs) {
     //CHKN TODO Update function for  Global , WRL, Skip-mode, RefMV Bank, TMVP
-    const AV2_COMMON* const cm   = pcs->ppcs->av2_cm;
+    const AV2_COMMON* const cm = pcs->ppcs->av2_cm;
     MACROBLOCK* const  x  = ctx->av2x;
     MACROBLOCKD* const xd = &x->e_mbd;
 
@@ -3544,11 +3540,11 @@ void svt2_generate_mvp_table(ModeDecisionContext* ctx, PictureControlSet* pcs) {
     mbmi->skip_mode    = 0; //intentially to not form skip mode table.
 
     int is_tip = is_tip_allowed(cm, xd) ? 1 : 0;
-   
+
     for (int ref_it = 0; ref_it < pcs->ppcs->av2_tot_ref_frame_types + is_tip; ++ref_it) {
-        MV_REFERENCE_FRAME ref_frame = 
-        (ref_it == pcs->ppcs->av2_tot_ref_frame_types) ? TIP_FRAME : ctx->av2_ref_frame_type_arr[ref_it];
-      
+        MV_REFERENCE_FRAME ref_frame = (ref_it == pcs->ppcs->av2_tot_ref_frame_types)
+            ? TIP_FRAME
+            : ctx->av2_ref_frame_type_arr[ref_it];
 
         av2_find_mv_refs(pcs->ppcs->av2_cm,
                          xd,

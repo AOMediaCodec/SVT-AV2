@@ -9,6 +9,7 @@
  * this source code in the PATENTS file, you can obtain it at
  * aomedia.org/license/patent-license/.
  */
+// clang-format off
 
 #include "av2/common/tip.h"
 #include "config/avm_scale_rtcd.h"
@@ -419,6 +420,9 @@ static AVM_INLINE void tip_build_inter_predictors_8x8(
     CONV_BUF_TYPE *tmp_conv_dst, CalcSubpelParamsFunc calc_subpel_params_func,
     uint16_t *dst, int dst_stride, uint16_t *dst0_16_refinemv,
     uint16_t *dst1_16_refinemv, ReferenceArea ref_area[2]) {
+  // MV refinement is disabled; retain the scratch-buffer interface.
+  (void)dst0_16_refinemv;
+  (void)dst1_16_refinemv;
   // TODO(any): currently this only works for y plane
   assert(plane == 0);
 
@@ -458,9 +462,6 @@ static AVM_INLINE void tip_build_inter_predictors_8x8(
   mbmi->pb_mv_precision = MV_PRECISION_ONE_EIGHTH_PEL;
   mbmi->morph_pred = 0;
 
-  uint16_t *refinemv_ref0 = NULL;
-  uint16_t *refinemv_ref1 = NULL;
-
   MV best_mv_ref[2] = { { mbmi->mv[0].as_mv.row, mbmi->mv[0].as_mv.col },
                         { mbmi->mv[1].as_mv.row, mbmi->mv[1].as_mv.col } };
 
@@ -495,32 +496,32 @@ static AVM_INLINE void tip_build_inter_predictors_8x8(
   int *vy1 = vxy_bufs + (4 * 3);
 
   // Pointers to gradient and dst buffers
-  int16_t *gx0 = xd->opfl_gxy_bufs,
-          *gy0 = xd->opfl_gxy_bufs + (MAX_SB_SQUARE * 1),
-          *gx1 = xd->opfl_gxy_bufs + (MAX_SB_SQUARE * 2),
-          *gy1 = xd->opfl_gxy_bufs + (MAX_SB_SQUARE * 3);
-  uint16_t *dst0 = NULL, *dst1 = NULL;
+  // int16_t *gx0 = xd->opfl_gxy_bufs,
+  //         *gy0 = xd->opfl_gxy_bufs + (MAX_SB_SQUARE * 1),
+  //         *gx1 = xd->opfl_gxy_bufs + (MAX_SB_SQUARE * 2),
+  //         *gy1 = xd->opfl_gxy_bufs + (MAX_SB_SQUARE * 3);
+  // uint16_t *dst0 = NULL, *dst1 = NULL;
 
-  dst0 = xd->opfl_dst_bufs;
-  dst1 = xd->opfl_dst_bufs + MAX_SB_SQUARE;
-  int do_pred = 1;
-  int opfl_dst_stride = bw;
-  if (refinemv_ref0 != NULL && refinemv_ref1 != NULL) {
-    dst0 = refinemv_ref0;
-    dst1 = refinemv_ref1;
-    opfl_dst_stride = REFINEMV_SUBBLOCK_WIDTH +
-                      2 * (SUBBLK_REF_EXT_LINES + DMVR_SEARCH_EXT_LINES);
-    do_pred = 0;
-  }
+  // dst0 = xd->opfl_dst_bufs;
+  // dst1 = xd->opfl_dst_bufs + MAX_SB_SQUARE;
+  // int do_pred = 1;
+  // int opfl_dst_stride = bw;
+  // if (refinemv_ref0 != NULL && refinemv_ref1 != NULL) {
+  //   dst0 = refinemv_ref0;
+  //   dst1 = refinemv_ref1;
+  //   opfl_dst_stride = REFINEMV_SUBBLOCK_WIDTH +
+  //                     2 * (SUBBLK_REF_EXT_LINES + DMVR_SEARCH_EXT_LINES);
+  //   do_pred = 0;
+  // }
 
   int do_opfl =
       is_optflow_refinement_enabled(cm, xd, mbmi, plane, 1 /* tip_ref_frame */);
   assert(IMPLIES(bw > 8, !do_opfl));
 
-  const unsigned int sad_thres =
-      cm->features.tip_frame_mode == TIP_FRAME_AS_OUTPUT ? 15 : 6;
+  // const unsigned int sad_thres =
+  //     cm->features.tip_frame_mode == TIP_FRAME_AS_OUTPUT ? 15 : 6;
 
-  const int use_4x4 = 0;
+  // const int use_4x4 = 0;
   if (do_opfl) {
     // if (do_pred) {
     //   assert(opfl_dst_stride == bw);
@@ -826,7 +827,7 @@ void av2_tip_setup_tip_frame_row(AV2_COMMON *cm, MACROBLOCKD *xd, int blk_row,
                                  uint16_t **mc_buf, CONV_BUF_TYPE *tmp_conv_dst,
                                  CalcSubpelParamsFunc calc_subpel_params_func,
                                  int copy_refined_mvs) {
-  
+
   // //CHKN_TIP_TODO Ensure xd has the per-frame/per-plane state required by TIP predictor setup.
   const int num_planes = av2_num_planes(cm);
   av2_setup_block_planes(
@@ -867,8 +868,7 @@ void av2_tip_setup_tip_frame_row(AV2_COMMON *cm, MACROBLOCKD *xd, int blk_row,
   for (int blk_col = blk_col_start; blk_col < blk_col_end; blk_col += step) {
     const int tpl_offset = blk_row * mvs_stride;
     const TPL_MV_REF *tpl_mvs = tpl_mvs_base + tpl_offset;
-    const int tpl_row = blk_row << TMVP_MI_SZ_LOG2;
-    const int tpl_col = blk_col << TMVP_MI_SZ_LOG2;
+    const int current_tpl_col = blk_col << TMVP_MI_SZ_LOG2;
 
     int blk_width = unit_blk_size;
     int blk_height = unit_blk_size;
@@ -910,13 +910,13 @@ void av2_tip_setup_tip_frame_row(AV2_COMMON *cm, MACROBLOCKD *xd, int blk_row,
       }
 
       setup_pred_planes_for_tip(&cm->tip_ref, xd, plane, plane + 1,
-                                tpl_col >> MI_SIZE_LOG2,
+                                current_tpl_col >> MI_SIZE_LOG2,
                                 tpl_row >> MI_SIZE_LOG2);
 
       tip_component_setup_dst_planes(cm, xd->tip_plane, plane, tpl_row,
-                                     tpl_col);
+                                     current_tpl_col);
       tip_component_build_inter_predictors(
-          cm, xd, plane, xd->tip_plane, mv, blk_width, blk_height, tpl_col,
+          cm, xd, plane, xd->tip_plane, mv, blk_width, blk_height, current_tpl_col,
           tpl_row, mc_buf, tmp_conv_dst, calc_subpel_params_func);
 
       if (plane == 0 && copy_refined_mvs) {
@@ -1044,7 +1044,7 @@ static AVM_INLINE void decide_tip_setting_and_setup_tip_frame(
   YV12_BUFFER_CONFIG svt_source = { 0 };
   const YV12_BUFFER_CONFIG *svt_source_yv12 = NULL;
   const int have_source_pic = (source_pic != NULL);
-  if (have_source_pic) {   
+  if (have_source_pic) {
     svt_av2_link_svt_to_avm_buffers(source_pic, &svt_source,
                                    cm->seq_params.bit_depth);
     svt_source_yv12 = &svt_source;
@@ -1109,7 +1109,7 @@ static AVM_INLINE int could_tip_mode_be_selected(AV2_COMMON *const cm) {
   if (cm->has_both_sides_refs) return 1;
   if (cur_order_hint < INTER_REFS_PER_FRAME) return 1;
 
-  //TODO TO Enanble  CHKN_TIP_TODO 
+  //TODO TO Enanble  CHKN_TIP_TODO
 
 //   if (cur_order_hint >= INTER_REFS_PER_FRAME) {
 //     const int mvs_rows = cm->mi_params.mi_rows;
@@ -1234,7 +1234,7 @@ int compute_tip_direct_output_mode_RD(AV2_COMMON *cm,
   xd_local.opfl_gxy_bufs = opfl_gxy_bufs;
   xd_local.opfl_dst_bufs = opfl_dst_bufs;
 
-  const TIP_FRAME_MODE saved_mode = cm->features.tip_frame_mode;   
+  const TIP_FRAME_MODE saved_mode = cm->features.tip_frame_mode;
   const int_mv saved_mv = cm->tip_global_motion;
   const InterpFilter saved_filter = cm->tip_interp_filter;
   {
@@ -1257,7 +1257,7 @@ int compute_tip_direct_output_mode_RD(AV2_COMMON *cm,
     const int64_t rdmult =
       av2_compute_rd_mult(cm, cm->quant_params.base_qindex);
 
-    
+
     if (cm->seq_params.enable_lf_sub_pu && cm->features.allow_lf_sub_pu) {
     //  const int u_ac_delta_q_backup = cm->quant_params.u_ac_delta_q;
     //  const int v_ac_delta_q_backup = cm->quant_params.v_ac_delta_q;
@@ -1377,7 +1377,7 @@ int compute_tip_direct_output_mode_RD(AV2_COMMON *cm,
 
   cm->tip_global_motion = saved_mv;
   cm->tip_interp_filter = saved_filter;
-  
+
   svt_aom_free(tmp_conv_dst);
   svt_aom_free(opfl_vxy_bufs);
   svt_aom_free(opfl_gxy_bufs);
@@ -1455,7 +1455,7 @@ void svt_av2_tip_prepare_output_state(AV2_COMMON *cm) {
     const TipDirectOutputRD *tip = &pcs->tip_direct_output_rd;
     if (!tip->valid || !allow_tip_direct_output(cm)) return 0;
 
-    // Measure the normal frame OBU only when we have a valid  TIP candidate.   
+    // Measure the normal frame OBU only when we have a valid  TIP candidate.
     svt_aom_bitstream_reset(pcs->bitstream_ptr);
     if (svt_avm_write_frame_obu(pcs->bitstream_ptr, pcs, 0) != SVT_ErrorNone)
       return -1;
@@ -1470,7 +1470,7 @@ void svt_av2_tip_prepare_output_state(AV2_COMMON *cm) {
       rdmult, normal_rate, normal_sse, cm->seq_params.bit_depth);
      double tip_cost = RDCOST_DBL_WITH_NATIVE_BD_DIST(
       rdmult, tip->rate, tip->sse, cm->seq_params.bit_depth);
-        
+
 
      //tip_cost = (3*tip_cost) /4; //CHKN_TIP_TEMP
 
@@ -1478,7 +1478,7 @@ void svt_av2_tip_prepare_output_state(AV2_COMMON *cm) {
       cm->tip_global_motion.as_int = 0;
       cm->tip_interp_filter = MULTITAP_SHARP;
       return 0;  //final TIP=OFF decision
-    }    
+    }
 
     // Allocate every scratch buffer before changing live state. Allocation
     // failure therefore leaves the normal reconstruction, CDF and TMVP intact.
@@ -1521,7 +1521,7 @@ void svt_av2_tip_prepare_output_state(AV2_COMMON *cm) {
     svt_aom_free(xd.opfl_gxy_bufs);
     svt_aom_free(xd.opfl_dst_bufs);
 
-   
+
     PictureBufferDesc *recon16, *recon8;
     svt_aom_get_recon_pic(pcs, &recon16, true);
     svt_aom_get_recon_pic(pcs, &recon8, false);
@@ -1559,3 +1559,5 @@ void svt_av2_tip_prepare_output_state(AV2_COMMON *cm) {
     //    (long long)normal_rate, (long long)tip->rate, normal_cost, tip_cost); //CHKN_TIP_TEMP
     return 1;
   }
+
+// clang-format on

@@ -673,15 +673,6 @@ static AVM_INLINE void init_smooth_interintra_masks() {
   }
 }
 
-MAKE_BFP_SAD_WRAPPER_COMMON(avm_highbd_sad8x8_ds)
-MAKE_BFP_SAD_WRAPPER_COMMON(avm_highbd_sad16x8_ds)
-MAKE_BFP_SAD_WRAPPER_COMMON(avm_highbd_sad8x16_ds)
-MAKE_BFP_SAD_WRAPPER_COMMON(avm_highbd_sad16x16_ds)
-MAKE_BFP_SAD_WRAPPER_COMMON(avm_highbd_sad12x12_ds)
-MAKE_BFP_SAD_WRAPPER_COMMON(avm_highbd_sad20x12_ds)
-MAKE_BFP_SAD_WRAPPER_COMMON(avm_highbd_sad12x20_ds)
-MAKE_BFP_SAD_WRAPPER_COMMON(avm_highbd_sad20x20_ds)
-
 // unsigned int get_highbd_sad_ds(const uint16_t *src_ptr, int source_stride,
 //                                const uint16_t *ref_ptr, int ref_stride, int bd,
 //                                int bw, int bh) {
@@ -3699,13 +3690,13 @@ static void build_inter_predictors_8x8_and_bigger_facade(
         const int col_offset = (pixel_col - mi_x) >> TMVP_MI_SZ_LOG2;
         const int tip_mv_offset = (row_offset * TIP_MV_STRIDE + col_offset)
                                   << 1;
-        const int refinemv_offset =
-            ((pixel_row - mi_y) >> MI_SIZE_LOG2) * MAX_MIB_SIZE +
-            ((pixel_col - mi_x) >> MI_SIZE_LOG2);
-        const int opfl_vxy_offset =
-            ((pixel_row - mi_y) >> OF_BSIZE_LOG2) *
-                (xd->width >> (OF_BSIZE_LOG2 - MI_SIZE_LOG2)) +
-            ((pixel_col - mi_x) >> OF_BSIZE_LOG2);
+        // const int refinemv_offset =
+        //     ((pixel_row - mi_y) >> MI_SIZE_LOG2) * MAX_MIB_SIZE +
+        //     ((pixel_col - mi_x) >> MI_SIZE_LOG2);
+        // const int opfl_vxy_offset =
+        //     ((pixel_row - mi_y) >> OF_BSIZE_LOG2) *
+        //         (xd->width >> (OF_BSIZE_LOG2 - MI_SIZE_LOG2)) +
+        //     ((pixel_col - mi_x) >> OF_BSIZE_LOG2);
         const int ss_x = pd->subsampling_x;
         const int ss_y = pd->subsampling_y;
         MV tip_mv[2];

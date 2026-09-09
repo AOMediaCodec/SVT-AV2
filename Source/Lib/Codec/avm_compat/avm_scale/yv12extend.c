@@ -9,7 +9,7 @@
  * source code in the PATENTS file, you can obtain it at
  * aomedia.org/license/patent-license/.
  */
-/*clang-format off*/
+// clang-format off
 
 #include <string.h>
 #include <assert.h>
@@ -244,3 +244,4 @@ void avm_yv12_partial_coloc_copy_v_c(const YV12_BUFFER_CONFIG* src_bc, YV12_BUFF
 //   }
 //   return -2;
 // }
+// clang-format on
