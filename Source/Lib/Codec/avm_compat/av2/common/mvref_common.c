@@ -134,7 +134,8 @@ static INLINE int is_warp_affine_block(const MACROBLOCKD *xd,
   *warp_params = default_warp_params;
   MV_REFERENCE_FRAME ref_frame = mi->ref_frame[ref_idx];
 
-  if (!is_inter_ref_frame(ref_frame)) return 0;
+
+  if (!is_inter_ref_frame(ref_frame) || is_tip_ref_frame(ref_frame)) return 0;
 
   if (xd->cur_frame_force_integer_mv) return 0;
 

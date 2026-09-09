@@ -2235,16 +2235,16 @@ static AVM_INLINE void write_uncompressed_header(
 
                 if (features->tip_frame_mode == TIP_FRAME_AS_OUTPUT) {
                     avm_wb_write_bit(wb, cm->tip_global_motion.as_int == 0);
-                    // if (cm->tip_global_motion.as_int != 0) {
-                    //     avm_wb_write_literal(wb, abs(cm->tip_global_motion.y), 4);
-                    //     avm_wb_write_literal(wb, abs(cm->tip_global_motion.x), 4);
-                    //     if (cm->tip_global_motion.y != 0) {
-                    //         avm_wb_write_bit(wb, cm->tip_global_motion.y < 0);
-                    //     }
-                    //     if (cm->tip_global_motion.x != 0) {
-                    //         avm_wb_write_bit(wb, cm->tip_global_motion.x < 0);
-                    //     }
-                    // }
+                    if (cm->tip_global_motion.as_int != 0) {
+                        avm_wb_write_literal(wb, abs(cm->tip_global_motion.as_mv.row), 4);
+                        avm_wb_write_literal(wb, abs(cm->tip_global_motion.as_mv.col), 4);
+                        if (cm->tip_global_motion.as_mv.row != 0) {
+                            avm_wb_write_bit(wb, cm->tip_global_motion.as_mv.row < 0);
+                        }
+                        if (cm->tip_global_motion.as_mv.col != 0) {
+                            avm_wb_write_bit(wb, cm->tip_global_motion.as_mv.col < 0);
+                        }
+                    }
                     avm_wb_write_bit(wb, cm->tip_interp_filter == MULTITAP_SHARP);
                     if (cm->tip_interp_filter != MULTITAP_SHARP) {
                         avm_wb_write_bit(wb, cm->tip_interp_filter == EIGHTTAP_REGULAR);
@@ -2579,9 +2579,11 @@ SvtErrorType svt_avm_write_frame_obu(Bitstream* bitstream_ptr, PictureControlSet
 
     /* Select AVM OBU type based on frame role. A show-existing output must be
      * emitted as SEF OBU, not as a regular tile-group OBU. */
+    const bool tip_output = !show_existing && ppcs->av2_cm->features.tip_frame_mode == TIP_FRAME_AS_OUTPUT;
     const ObuType obu_type = show_existing
         ? (ppcs->av2_cm->is_leading_picture ? OBU_LEADING_SEF : OBU_REGULAR_SEF)
-        : ((frm_hdr->frame_type == KEY_FRAME) ? OBU_CLOSED_LOOP_KEY : OBU_REGULAR_TILE_GROUP);
+        : (tip_output ? (ppcs->av2_cm->is_leading_picture ? OBU_LEADING_TIP : OBU_REGULAR_TIP)
+                      : ((frm_hdr->frame_type == KEY_FRAME) ? OBU_CLOSED_LOOP_KEY : OBU_REGULAR_TILE_GROUP));
 
     if (show_existing) {
         /* Map AV1-style show_existing_frame index to AV2 SEF syntax fields. */
@@ -2603,7 +2605,7 @@ SvtErrorType svt_avm_write_frame_obu(Bitstream* bitstream_ptr, PictureControlSet
                                                       /*start_tile=*/0,
                                                       /*end_tile=*/0);
 
-    if (!show_existing) {
+    if (!show_existing && !tip_output) {
         for (int tile_idx = 0; tile_idx < tile_cnt; tile_idx++) {
             const int32_t tile_size       = pcs->ec_info[tile_idx]->ec->ec_writer.pos;
             uint8_t       tile_size_bytes = 0;
@@ -2644,4 +2646,41 @@ SvtErrorType svt_avm_write_frame_obu(Bitstream* bitstream_ptr, PictureControlSet
 
     output_bitstream_ptr->buffer_av1 = data;
     return SVT_ErrorNone;
+}
+
+int64_t get_tip_output_rate(const AV2_COMMON* cm, int_mv motion, InterpFilter filter) {
+    if (!allow_tip_direct_output(cm) || !cm->cur_frame ||
+        abs(motion.as_mv.row) > 15 || abs(motion.as_mv.col) > 15 ||
+        filter < EIGHTTAP_REGULAR || filter > MULTITAP_SHARP) {
+        return -1;
+    }
+
+    AV2_COMMON* cm_tmp = (AV2_COMMON*)svt_aom_malloc(sizeof(*cm_tmp));
+    RefCntBuffer* frame = (RefCntBuffer*)svt_aom_malloc(sizeof(*frame));
+    if (!cm_tmp || !frame) {
+        svt_aom_free(cm_tmp);
+        svt_aom_free(frame);
+        return -1;
+    }
+    *cm_tmp = *cm;
+    *frame = *cm->cur_frame;
+    cm_tmp->cur_frame = frame;
+    svt_av2_tip_prepare_output_state(cm_tmp);
+    cm_tmp->features.coded_lossless = cm_tmp->features.all_lossless = 0;
+    cm_tmp->tip_global_motion = motion;
+    cm_tmp->tip_interp_filter = filter;
+
+    // A TIP header has no tile data 
+    // 4 KiB comfortably bounds its fixed syntax and max references.
+    uint8_t data[4096] = {0};
+    struct avm_write_bit_buffer saved_wb = {data, 0};
+    const ObuType type = cm_tmp->is_leading_picture ? OBU_LEADING_TIP : OBU_REGULAR_TIP;
+    const uint32_t header_size = write_obu_header_avm(type, 0, data);
+    const uint32_t payload_size = write_tilegroup_header(
+        cm_tmp, type, &saved_wb, data + header_size, 1, 0, 0);
+    const size_t obu_size = header_size + payload_size;   
+    const int64_t rate = (int64_t)(obu_size + avm_uleb_size_in_bytes(obu_size)) << 8;
+    svt_aom_free(frame);
+    svt_aom_free(cm_tmp);
+    return rate;
 }

@@ -26,7 +26,6 @@
 #include "rc_process.h"
 #include "enc_mode_config.h"
 #include "avm_bitstream.h"
-#include "avm_compat/av2/encoder/rd.h"
 
 /**************************************
  * Context
@@ -513,9 +512,9 @@ void* svt_aom_packetization_kernel(void* input_ptr) {
         SequenceControlSet*      scs      = pcs->scs;
         EncodeContext*           enc_ctx  = scs->enc_ctx;
         FrameHeader*             frm_hdr  = &pcs->ppcs->frm_hdr;
-        Av1Common* const         cm       = pcs->ppcs->av1_cm;
-        uint16_t                 tile_cnt = cm->tiles_info.tile_rows * cm->tiles_info.tile_cols;
         PictureParentControlSet* ppcs     = (PictureParentControlSet*)pcs->ppcs;
+        AV2_COMMON* av2cm = ppcs->av2_cm;
+
         if (!(pcs->ppcs->compute_psnr || pcs->ppcs->compute_ssim)) {
             free_temporal_filtering_buffer(pcs);
         }
@@ -603,6 +602,7 @@ void* svt_aom_packetization_kernel(void* input_ptr) {
         rc_tasks->pcs_wrapper      = pcs->ppcs_wrapper;
         rc_tasks->task_type        = RC_PACKETIZATION_FEEDBACK_RESULT;
         if (scs->enable_dec_order || (pcs->ppcs->is_ref == true && pcs->ppcs->ref_pic_wrapper)) {
+#if 0 //TIP           
             // Each frame must update their data so future frames can use it,
             // even if the current frame did not use it. Each frame can choose
             // whether to use the data (see CROSS_FRAME_CONTEXT_FORWARD) so the
@@ -614,7 +614,7 @@ void* svt_aom_packetization_kernel(void* input_ptr) {
                         (*pcs->ec_info[tile_idx]->ec->fc);
                 }
             }
-
+#endif
             // Get Empty Results Object
             svt_get_empty_object(context_ptr->picture_demux_fifo_ptr, &picture_manager_results_wrapper_ptr);
             PictureDemuxResults* picture_manager_results_ptr = (PictureDemuxResults*)
@@ -688,6 +688,14 @@ void* svt_aom_packetization_kernel(void* input_ptr) {
             svt_metadata_array_free(&temp_entry->metadata);
         }
 #endif
+
+        // Retain references through final OBU packing      
+        for (int ref = 0; ref < av2cm->ref_frames_info.num_total_refs; ++ref) {
+            if (pcs->ref_pic_ptr_array[ref]) {
+                svt_release_object(pcs->ref_pic_ptr_array[ref]);
+                pcs->ref_pic_ptr_array[ref] = NULL;
+            }
+        }
 
         // Send the number of bytes per frame to RC
         pcs->ppcs->total_num_bits = (uint64_t)output_stream_ptr->n_filled_len << 3;

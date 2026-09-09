@@ -471,9 +471,10 @@ typedef struct RefCntBuffer {
 
   RestorationInfo rst_info[MAX_MB_PLANE];
 
-  //int base_qindex;
-  //int u_ac_delta_q;
-  //int v_ac_delta_q;
+  
+  int base_qindex;
+  int u_ac_delta_q;
+  int v_ac_delta_q;
 
   //FrameHash raw_frame_hash;
   //FrameHash grain_frame_hash;

@@ -17,6 +17,12 @@
 #include "pic_buffer_desc.h"
 #include "svt_malloc.h"
 #include "avm_compat/avm_dsp/psnr.h"
+#include "av2/encoder/rd.h"
+#include "pcs.h"
+#include "enc_inter_prediction.h"
+#include "reference_object.h"
+#include "av2/common/pred_common.h"
+#include "avm_bitstream.h"
 
 void av2_enc_calc_subpel_params(const MV *const src_mv,
                                 InterPredParams *const inter_pred_params,
@@ -1154,3 +1160,401 @@ void av2_enc_setup_tip_frame(AV2_COMMON *const cm,
   //  cpi->tip_mode_count[cur_order_hint] = 0;
   //}
 }
+
+// Compare only visible samples. The source always stores uint16_t samples,
+// including when the coded bit depth is 8.
+static int64_t tip_source_sse(const AV2_COMMON *cm,
+                              const PictureBufferDesc *source) {
+  const YV12_BUFFER_CONFIG *tip = &cm->tip_ref.tip_frame->buf;
+  int64_t sse = 0;
+  for (int p = 0; p < av2_num_planes(cm); ++p) {
+    const int ss_x = p ? cm->seq_params.subsampling_x : 0;
+    const int ss_y = p ? cm->seq_params.subsampling_y : 0;
+    const int width = (cm->width + (1 << ss_x) - 1) >> ss_x;
+    const int height = (cm->height + (1 << ss_y) - 1) >> ss_y;
+    const int src_stride = source->stride[p];
+    const int tip_stride = tip->strides[p != 0];
+    const uint16_t *src = (const uint16_t *)source->buffer[p];
+    for (int y = 0; y < height; ++y) {
+      for (int x = 0; x < width; ++x) {
+        const int diff = src[(size_t)y * src_stride + x] -
+                         tip->buffers[p][(size_t)y * tip_stride + x];
+        sse += (int64_t)diff * diff;
+      }
+    }
+  }
+  return sse;
+}
+
+bool allow_tip_direct_output(const AV2_COMMON *cm) {
+  if (!frame_is_intra_only(cm) && cm->seq_params.enable_tip == 1 &&
+      cm->features.tip_frame_mode && !cm->bru.enabled) {
+    return true;
+  }
+
+  return false;
+}
+
+int compute_tip_direct_output_mode_RD(AV2_COMMON *cm,
+                                      const PictureBufferDesc *source_pic,
+                                      TipDirectOutputRD *result) {
+
+  memset(result, 0, sizeof(*result));
+  result->sse = result->rate = INT64_MAX;
+
+  if (!allow_tip_direct_output(cm)) return 0;
+
+  MACROBLOCKD xd_local;
+  CONV_BUF_TYPE *tmp_conv_dst =
+      (CONV_BUF_TYPE *)svt_aom_malloc(sizeof(*tmp_conv_dst) * MAX_SB_SQUARE);
+  int *opfl_vxy_bufs =
+      (int *)svt_aom_malloc(sizeof(*opfl_vxy_bufs) * 4 * N_OF_OFFSETS);
+  int16_t *opfl_gxy_bufs = (int16_t *)svt_aom_malloc(sizeof(*opfl_gxy_bufs) *
+                                                     4 * MAX_SB_SQUARE);
+  uint16_t *opfl_dst_bufs = (uint16_t *)svt_aom_malloc(sizeof(*opfl_dst_bufs) *
+                                                       2 * MAX_SB_SQUARE);
+
+  if (!tmp_conv_dst || !opfl_vxy_bufs || !opfl_gxy_bufs || !opfl_dst_bufs) {
+    svt_aom_free(tmp_conv_dst);
+    svt_aom_free(opfl_vxy_bufs);
+    svt_aom_free(opfl_gxy_bufs);
+    svt_aom_free(opfl_dst_bufs);
+    return -1;
+  }
+
+  //CHKN_TIP_TODO refactor in a func
+  memset(&xd_local, 0, sizeof(xd_local));
+  av2_setup_block_planes(&xd_local, cm->seq_params.subsampling_x,
+                         cm->seq_params.subsampling_y, av2_num_planes(cm));
+  xd_local.bd = cm->seq_params.bit_depth;
+  xd_local.mi_stride = cm->mi_params.mi_stride;
+  xd_local.tmp_conv_dst = tmp_conv_dst;
+  xd_local.opfl_vxy_bufs = opfl_vxy_bufs;
+  xd_local.opfl_gxy_bufs = opfl_gxy_bufs;
+  xd_local.opfl_dst_bufs = opfl_dst_bufs;
+
+  const TIP_FRAME_MODE saved_mode = cm->features.tip_frame_mode;   
+  const int_mv saved_mv = cm->tip_global_motion;
+  const InterpFilter saved_filter = cm->tip_interp_filter;
+  {
+    cm->features.tip_frame_mode = TIP_FRAME_AS_OUTPUT;
+
+    // These two variables must be false when using TIP_FRAME_AS_OUTPUT.
+    // So, we first backup the original values, then set them to false and
+    // restore original values after the search.
+    const int backup_coded_lossless = cm->features.coded_lossless;
+    const int backup_all_lossless = cm->features.all_lossless;
+    cm->features.coded_lossless = 0;
+    cm->features.all_lossless = 0;
+
+    cm->tip_global_motion.as_int = 0;
+    cm->tip_interp_filter = MULTITAP_SHARP;
+    av2_setup_tip_frame(cm, &xd_local, NULL, tmp_conv_dst,
+                        av2_enc_calc_subpel_params, 0 /* copy_refined_mvs */
+    );
+
+    const int64_t rdmult =
+      av2_compute_rd_mult(cm, cm->quant_params.base_qindex);
+
+    
+    if (cm->seq_params.enable_lf_sub_pu && cm->features.allow_lf_sub_pu) {
+    //  const int u_ac_delta_q_backup = cm->quant_params.u_ac_delta_q;
+    //  const int v_ac_delta_q_backup = cm->quant_params.v_ac_delta_q;
+    //  const int base_qindex_backup = cm->quant_params.base_qindex;
+    //  if (cm->seq_params.enable_tip_explicit_qp == 0) {
+    //    const int avg_u_ac_delta_q =
+    //        (cm->tip_ref.ref_frame_buffer[0]->u_ac_delta_q +
+    //         cm->tip_ref.ref_frame_buffer[1]->u_ac_delta_q + 1) >>
+    //        1;
+    //    const int avg_v_ac_delta_q =
+    //        (cm->tip_ref.ref_frame_buffer[0]->v_ac_delta_q +
+    //         cm->tip_ref.ref_frame_buffer[1]->v_ac_delta_q + 1) >>
+    //        1;
+    //    const int avg_base_qindex =
+    //        (cm->tip_ref.ref_frame_buffer[0]->base_qindex +
+    //         cm->tip_ref.ref_frame_buffer[1]->base_qindex + 1) >>
+    //        1;
+    //    cm->cur_frame->u_ac_delta_q = cm->quant_params.u_ac_delta_q =
+    //        avg_u_ac_delta_q;
+    //    cm->cur_frame->v_ac_delta_q = cm->quant_params.v_ac_delta_q =
+    //        avg_v_ac_delta_q;
+    //    cm->cur_frame->base_qindex = cm->quant_params.base_qindex =
+    //        avg_base_qindex;
+    //  }
+    //  search_tip_filter_level(cpi, cm);
+    //  init_tip_lf_parameter(cm, 0, av2_num_planes(cm));
+    //  loop_filter_tip_frame(cm, &td->mb.e_mbd, 0, av2_num_planes(cm));
+    //  if (cm->seq_params.enable_tip_explicit_qp == 0) {
+    //    cm->cur_frame->u_ac_delta_q = cm->quant_params.u_ac_delta_q =
+    //        u_ac_delta_q_backup;
+    //    cm->cur_frame->v_ac_delta_q = cm->quant_params.v_ac_delta_q =
+    //        v_ac_delta_q_backup;
+    //    cm->cur_frame->base_qindex = cm->quant_params.base_qindex =
+    //        base_qindex_backup;
+    //  }
+    //  avm_extend_frame_borders(&cm->tip_ref.tip_frame->buf, av2_num_planes(cm),
+    //                           0);
+    }
+
+      // Compute sse and rate.
+    const int search_dir[8][2] = {
+      { -1, -1 }, { -1, 0 }, { -1, 1 }, { 0, -1 },
+      { 0, 1 },   { 1, -1 }, { 1, 0 },  { 1, 1 },
+    };
+    int64_t best_sse = tip_source_sse(cm, source_pic);
+    int_mv ref_mv;
+    ref_mv.as_int = 0;
+
+    int sym_rate_cost = 1;
+    int_mv best_mv = ref_mv;
+    best_sse = (int64_t)RDCOST_DBL_WITH_NATIVE_BD_DIST(
+        rdmult, (sym_rate_cost << 5), best_sse, cm->seq_params.bit_depth);
+    int best_center[2] = { 0, 0 };
+
+    int search_step = 8;
+    while (search_step > 0) {
+      for (int idx = 0; idx < 8; ++idx) {
+        ref_mv.as_mv.row = best_center[0] + search_dir[idx][0] * search_step;
+        ref_mv.as_mv.col = best_center[1] + search_dir[idx][1] * search_step;
+
+        if (abs(ref_mv.as_mv.row) > 15 || abs(ref_mv.as_mv.col) > 15) continue;
+
+        cm->tip_global_motion.as_int = ref_mv.as_int;
+        av2_setup_tip_frame(cm, &xd_local, NULL, tmp_conv_dst,
+                            av2_enc_calc_subpel_params, 0 /* copy_refined_mvs */
+        );
+        if (cm->seq_params.enable_lf_sub_pu && cm->features.allow_lf_sub_pu) {
+          //loop_filter_tip_frame(cm, &td->mb.e_mbd, 0, av2_num_planes(cm));
+        }
+
+        int64_t this_sse = tip_source_sse(cm, source_pic);
+
+        sym_rate_cost = 13;
+        this_sse = (int64_t)RDCOST_DBL_WITH_NATIVE_BD_DIST(
+            rdmult, (sym_rate_cost << 5), this_sse, cm->seq_params.bit_depth);
+        if (this_sse < best_sse) {
+          best_mv = ref_mv;
+          best_sse = this_sse;
+        }
+      }
+      best_center[0] = best_mv.as_mv.row;
+      best_center[1] = best_mv.as_mv.col;
+      search_step >>= 1;
+    }
+
+    cm->tip_global_motion = best_mv;
+
+    best_sse = INT64_MAX;
+    InterpFilter best_interp_filter = MULTITAP_SHARP;
+
+    for (InterpFilter interp_filter = EIGHTTAP_REGULAR;
+         interp_filter <= MULTITAP_SHARP; ++interp_filter) {
+      cm->tip_interp_filter = interp_filter;
+      av2_setup_tip_frame(cm, &xd_local, NULL, tmp_conv_dst,
+                          av2_enc_calc_subpel_params, 0 /* copy_refined_mvs */
+      );
+      if (cm->seq_params.enable_lf_sub_pu && cm->features.allow_lf_sub_pu) {
+        //loop_filter_tip_frame(cm, &td->mb.e_mbd, 0, av2_num_planes(cm));
+      }
+
+      int64_t this_sse = tip_source_sse(cm, source_pic);
+
+      if (this_sse < best_sse) {
+        best_interp_filter = interp_filter;
+        best_sse = this_sse;
+      }
+    }
+    result->sse = best_sse;
+    result->global_motion = best_mv;
+    result->interp_filter = best_interp_filter;
+
+    // Restore.
+    cm->features.coded_lossless = backup_coded_lossless;
+    cm->features.all_lossless = backup_all_lossless;
+    cm->features.tip_frame_mode = saved_mode;
+  }
+
+  cm->tip_global_motion = saved_mv;
+  cm->tip_interp_filter = saved_filter;
+  
+  svt_aom_free(tmp_conv_dst);
+  svt_aom_free(opfl_vxy_bufs);
+  svt_aom_free(opfl_gxy_bufs);
+  svt_aom_free(opfl_dst_bufs);
+  const int64_t tip_rate = get_tip_output_rate(
+      cm, result->global_motion, result->interp_filter);
+  if (tip_rate < 0) return -1;
+  result->rate = tip_rate;
+  result->valid = true;
+  return 0;
+}
+
+void svt_av2_tip_prepare_output_state(AV2_COMMON *cm) {
+    cm->features.tip_frame_mode = TIP_FRAME_AS_OUTPUT;
+    if (!cm->seq_params.enable_tip_explicit_qp) {
+      const RefCntBuffer *ref0 = cm->tip_ref.ref_frame_buffer[0];
+      const RefCntBuffer *ref1 = cm->tip_ref.ref_frame_buffer[1];
+      cm->quant_params.base_qindex = (ref0->base_qindex + ref1->base_qindex + 1) >> 1;
+      cm->quant_params.u_ac_delta_q = (ref0->u_ac_delta_q + ref1->u_ac_delta_q + 1) >> 1;
+      cm->quant_params.v_ac_delta_q = (ref0->v_ac_delta_q + ref1->v_ac_delta_q + 1) >> 1;
+    }
+    cm->cur_frame->base_qindex = cm->quant_params.base_qindex;
+    cm->cur_frame->u_ac_delta_q = cm->quant_params.u_ac_delta_q;
+    cm->cur_frame->v_ac_delta_q = cm->quant_params.v_ac_delta_q;
+
+    // Derivation must run again with the inherited TIP QP (AVM finalize_tip_mode).
+    int refs[2] = {0};
+    choose_primary_secondary_ref_frame(cm, refs, 0);
+    cm->features.signal_primary_ref_frame = 0;
+    cm->features.primary_ref_frame = cm->features.derived_primary_ref_frame = refs[0];
+    cm->features.derived_secondary_ref_frame = refs[1];
+
+    cm->lf.apply_deblocking_filter[0] = cm->lf.apply_deblocking_filter[1] = 0;
+    cm->cdef_info.cdef_frame_enable = 0;
+    cm->gdf_info.gdf_mode = 0;
+    for (int p = 0; p < av2_num_planes(cm); ++p) {
+      cm->ccso_info.ccso_enable[p] = 0;
+      cm->rst_info[p].frame_restoration_type = RESTORE_NONE;
+      cm->rst_info[p].frame_filters_on = 0;
+      cm->rst_info[p].temporal_pred_flag = 0;
+      cm->cur_frame->rst_info[p].frame_filters_on = 0;
+      cm->cur_frame->rst_info[p].temporal_pred_flag = 0;
+    }
+    for (int ref = 0; ref < INTER_REFS_PER_FRAME; ++ref) {
+      cm->global_motion[ref] = default_warp_params;
+      cm->cur_frame->global_motion[ref] = default_warp_params;
+    }
+  }
+
+  static int64_t normal_source_sse(const PictureControlSet *pcs, const PictureBufferDesc *recon) {
+    const AV2_COMMON *cm = pcs->ppcs->av2_cm;
+    const PictureBufferDesc *source = pcs->input_frame16bit;
+    int64_t sse = 0;
+    for (int p = 0; p < av2_num_planes(cm); ++p) {
+      const int ss_x = p ? cm->seq_params.subsampling_x : 0;
+      const int ss_y = p ? cm->seq_params.subsampling_y : 0;
+      const int width = (cm->width + (1 << ss_x) - 1) >> ss_x;
+      const int height = (cm->height + (1 << ss_y) - 1) >> ss_y;
+      const uint16_t *src = (const uint16_t *)source->buffer[p];
+      for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
+          const size_t pos = (size_t)y * recon->stride[p] + x;
+          const int rec = pcs->scs->is_16bit_pipeline
+            ? ((const uint16_t *)recon->buffer[p])[pos] : recon->buffer[p][pos];
+          const int diff = src[(size_t)y * source->stride[p] + x] - rec;
+          sse += (int64_t)diff * diff;
+        }
+      }
+    }
+    return sse;
+  }
+
+  int svt_av2_finalize_tip_mode(PictureControlSet *pcs) {
+    AV2_COMMON *cm = pcs->ppcs->av2_cm;
+    const TipDirectOutputRD *tip = &pcs->tip_direct_output_rd;
+    if (!tip->valid || !allow_tip_direct_output(cm)) return 0;
+
+    // Measure the normal frame OBU only when we have a valid  TIP candidate.   
+    svt_aom_bitstream_reset(pcs->bitstream_ptr);
+    if (svt_avm_write_frame_obu(pcs->bitstream_ptr, pcs, 0) != SVT_ErrorNone)
+      return -1;
+    const int64_t normal_rate =
+        (int64_t)svt_aom_bitstream_get_bytes_count(pcs->bitstream_ptr) << 8;
+
+    PictureBufferDesc *recon;
+    svt_aom_get_recon_pic(pcs, &recon, pcs->scs->is_16bit_pipeline);
+    const int64_t normal_sse = normal_source_sse(pcs, recon);
+    const int64_t rdmult = av2_compute_rd_mult(cm, cm->quant_params.base_qindex);
+    const double normal_cost = RDCOST_DBL_WITH_NATIVE_BD_DIST(
+      rdmult, normal_rate, normal_sse, cm->seq_params.bit_depth);
+     double tip_cost = RDCOST_DBL_WITH_NATIVE_BD_DIST(
+      rdmult, tip->rate, tip->sse, cm->seq_params.bit_depth);
+        
+
+     //tip_cost = (3*tip_cost) /4; //CHKN_TIP_TEMP
+
+    if (!(tip_cost < normal_cost) || (cm->features.coded_lossless && tip->sse != 0)) {
+      cm->tip_global_motion.as_int = 0;
+      cm->tip_interp_filter = MULTITAP_SHARP;
+      return 0;  //final TIP=OFF decision
+    }    
+
+    // Allocate every scratch buffer before changing live state. Allocation
+    // failure therefore leaves the normal reconstruction, CDF and TMVP intact.
+    MACROBLOCKD xd;
+    memset(&xd, 0, sizeof(xd));
+    xd.tmp_conv_dst = svt_aom_malloc(sizeof(*xd.tmp_conv_dst) * MAX_SB_SQUARE);
+    xd.opfl_vxy_bufs = svt_aom_malloc(sizeof(*xd.opfl_vxy_bufs) * 4 * N_OF_OFFSETS);
+    xd.opfl_gxy_bufs = svt_aom_malloc(sizeof(*xd.opfl_gxy_bufs) * 4 * MAX_SB_SQUARE);
+    xd.opfl_dst_bufs = svt_aom_malloc(sizeof(*xd.opfl_dst_bufs) * 2 * MAX_SB_SQUARE);
+    if (!xd.tmp_conv_dst || !xd.opfl_vxy_bufs || !xd.opfl_gxy_bufs || !xd.opfl_dst_bufs) {
+      svt_aom_free(xd.tmp_conv_dst);
+      svt_aom_free(xd.opfl_vxy_bufs);
+      svt_aom_free(xd.opfl_gxy_bufs);
+      svt_aom_free(xd.opfl_dst_bufs);
+      return -1;
+    }
+
+    svt_av2_tip_prepare_output_state(cm);
+    cm->tip_global_motion = tip->global_motion;
+    cm->tip_interp_filter = tip->interp_filter;
+    if (cm->features.primary_ref_frame == PRIMARY_REF_NONE ||
+      cm->features.cross_frame_context == CROSS_FRAME_CONTEXT_DISABLED) {
+      svt_av2_set_default_frame_contexts(cm);
+    } else {
+      const ReferenceObject *ref = pcs->ref_pic_ptr_array[cm->features.primary_ref_frame]->object_ptr;
+      *cm->fc = ref->frame_context;
+    }
+    assert(cm->fc->initialized);
+
+    av2_setup_block_planes(&xd, cm->seq_params.subsampling_x, cm->seq_params.subsampling_y, av2_num_planes(cm));
+    xd.bd = cm->seq_params.bit_depth;
+    xd.mi_stride = cm->mi_params.mi_stride;
+    xd.global_motion = cm->global_motion;
+    xd.cur_frame_force_integer_mv = cm->features.cur_frame_force_integer_mv;
+    // Non-reference pictures have no persistent TMVP allocation in SVT.
+    av2_setup_tip_frame(cm, &xd, NULL, xd.tmp_conv_dst, av2_enc_calc_subpel_params,
+               cm->cur_frame->mvs != NULL);
+    svt_aom_free(xd.tmp_conv_dst);
+    svt_aom_free(xd.opfl_vxy_bufs);
+    svt_aom_free(xd.opfl_gxy_bufs);
+    svt_aom_free(xd.opfl_dst_bufs);
+
+   
+    PictureBufferDesc *recon16, *recon8;
+    svt_aom_get_recon_pic(pcs, &recon16, true);
+    svt_aom_get_recon_pic(pcs, &recon8, false);
+    const YV12_BUFFER_CONFIG *src = &cm->tip_ref.tip_frame->buf;
+    // Copy the entire coded picture, including samples outside the display
+    // crop. These samples are generated by TIP and used by later reference
+    // interpolation; leaving the discarded normal reconstruction there causes
+    // encoder/decoder drift at non-block-aligned picture boundaries.
+    for (int p = 0; p < av2_num_planes(cm); ++p) {
+      const int width = src->widths[p != 0];
+      const int height = src->heights[p != 0];
+      for (int y = 0; y < height; ++y) {
+        const uint16_t *row = src->buffers[p] + (size_t)y * src->strides[p != 0];
+        if (recon16 && recon16->buffer[p]) {
+          memcpy((uint16_t *)recon16->buffer[p] + (size_t)y * recon16->stride[p], row, width * sizeof(*row));
+        }
+        if (cm->seq_params.bit_depth == SVT_EIGHT_BIT) {
+          for (int x = 0; x < width; ++x)
+            recon8->buffer[p][(size_t)y * recon8->stride[p] + x] = (uint8_t)row[x];
+        }
+      }
+    }
+
+    FrameHeader *hdr = &pcs->ppcs->frm_hdr;
+    hdr->quantization_params.base_q_idx = cm->quant_params.base_qindex;
+    hdr->quantization_params.delta_q_ac[1] = cm->quant_params.u_ac_delta_q;
+    hdr->quantization_params.delta_q_ac[2] = cm->quant_params.v_ac_delta_q;
+    memset(&hdr->loop_filter_params, 0, sizeof(hdr->loop_filter_params));
+    pcs->ppcs->avg_qp = (cm->quant_params.base_qindex + 2) >> 2;
+    pcs->intra_coded_area = 0;
+    pcs->hp_coded_area = 0;
+    pcs->skip_coded_area = (uint32_t)(pcs->ppcs->aligned_width * pcs->ppcs->aligned_height);
+    //SVT_LOG("TIP OUTPUT poc=%llu normal_sse=%lld tip_sse=%lld normal_rate=%lld tip_rate=%lld normal_rd=%.3f tip_rd=%.3f\n",
+    //    (unsigned long long)pcs->picture_number, (long long)normal_sse, (long long)tip->sse,
+    //    (long long)normal_rate, (long long)tip->rate, normal_cost, tip_cost); //CHKN_TIP_TEMP
+    return 1;
+  }

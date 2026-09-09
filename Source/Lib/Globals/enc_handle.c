@@ -1436,6 +1436,7 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
         {PIC_MGR_INPUT_PORT_SOP,           scs->source_based_operations_process_init_count},
         {PIC_MGR_INPUT_PORT_PACKETIZATION, EB_PacketizationProcessInitCount},
         {PIC_MGR_INPUT_PORT_REST,          scs->rest_process_init_count},
+        {PIC_MGR_INPUT_PORT_EC,            scs->entropy_coding_process_init_count},
         {PIC_MGR_INPUT_PORT_INVALID,       0}
     };
     const RateControlPorts rate_control_ports[] = {
@@ -1908,7 +1909,8 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
         SVT_NEW(enc_handle_ptr->entropy_coding_context_ptr_array[process_index],
                 svt_aom_entropy_coding_context_ctor,
                 enc_handle_ptr,
-                process_index);
+                process_index,
+                pic_mgr_port_lookup(pic_mgr_ports, PIC_MGR_INPUT_PORT_EC, process_index));
     }
 
     // Packetization Context
