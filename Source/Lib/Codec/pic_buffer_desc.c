@@ -560,6 +560,49 @@ void svt_aom_link_eb_to_aom_buffer_desc(PictureBufferDesc* picBuffDsc, Yv12Buffe
     }
 }
 
+/*
+point the AVM/AV2 YV12_BUFFER_CONFIG (avm_ref_buf.buf) at the already-padded 16-bit pixel data in ref_buf (svt-style).
+
+Pass bit_depth separately because the SVT buffers have the bitdepth at which the buffers are allocated
+while libavm expects the bitdepth of the actual picture (and always packs the data as 16bit).
+*/
+void svt_av2_link_svt_to_avm_buffers(PictureBufferDesc* ref_buf, YV12_BUFFER_CONFIG* avm_buf, uint32_t bit_depth) {
+    const int ss_x = (ref_buf->color_format == SVT_YUV444) ? 0 : 1;
+    const int ss_y = (ref_buf->color_format >= SVT_YUV422) ? 0 : 1;
+
+    // ref_buf's y/u/v_buffer already point past the border to sample (0,0); negative indexing
+    // (used for sub-pel filter taps and mv-driven border reads) accesses the padding.
+    avm_buf->y_buffer = (uint16_t*)ref_buf->y_buffer;
+    avm_buf->u_buffer = (uint16_t*)ref_buf->u_buffer;
+    avm_buf->v_buffer = (uint16_t*)ref_buf->v_buffer;
+
+    avm_buf->y_stride  = ref_buf->y_stride;
+    avm_buf->uv_stride = ref_buf->u_stride;
+
+    avm_buf->y_width   = ref_buf->width;
+    avm_buf->uv_width  = (ref_buf->width + ss_x) >> ss_x;
+    avm_buf->y_height  = ref_buf->height;
+    avm_buf->uv_height = (ref_buf->height + ss_y) >> ss_y;
+
+    avm_buf->y_crop_width   = avm_buf->y_width;
+    avm_buf->uv_crop_width  = avm_buf->uv_width;
+    avm_buf->y_crop_height  = avm_buf->y_height;
+    avm_buf->uv_crop_height = avm_buf->uv_height;
+
+    avm_buf->render_width  = avm_buf->y_crop_width;
+    avm_buf->render_height = avm_buf->y_crop_height;
+
+    avm_buf->border        = ref_buf->border;
+    avm_buf->subsampling_x = ss_x;
+    avm_buf->subsampling_y = ss_y;
+
+    // Pass bit_depth separately because the SVT buffers have the bitdepth at which the buffers are allocated
+    // while libavm expects the bitdepth of the actual picture (and always packs the data as 16bit).
+    avm_buf->bit_depth  = bit_depth;
+    avm_buf->monochrome = (ref_buf->color_format == SVT_YUV400);
+    avm_buf->flags      = 0;
+}
+
 #define yv12_align_addr(addr, align) (void*)(((size_t)(addr) + ((align) - 1)) & (size_t)-(align))
 
 int32_t svt_aom_realloc_frame_buffer(Yv12BufferConfig* ybf, int32_t width, int32_t height, int32_t ss_x, int32_t ss_y,

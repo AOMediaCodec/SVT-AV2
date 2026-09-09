@@ -199,6 +199,7 @@ void svt_aom_link_eb_to_aom_buffer_desc(PictureBufferDesc* picBuffDsc, Yv12Buffe
                                         uint16_t pad_bottom, bool is_16bit);
 
 void svt_aom_link_eb_to_aom_buffer_desc_8bit(PictureBufferDesc* picBuffDsc, Yv12BufferConfig* aomBuffDsc);
+void svt_av2_link_svt_to_avm_buffers(PictureBufferDesc* ref_buf, YV12_BUFFER_CONFIG* avm_buf, uint32_t bit_depth);
 
 typedef struct AomCodecFrameBuffer {
     uint8_t* data; /**< pointer to the data buffer */
