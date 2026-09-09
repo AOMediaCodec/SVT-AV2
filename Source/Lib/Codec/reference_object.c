@@ -18,6 +18,17 @@
 #include "utility.h"
 #include "enc_mode_config.h"
 
+// Link avm_ref_buf to the actual ref pic buffers
+static void sync_avm_ref_buf(ReferenceObject* ref_object, uint32_t bit_depth) {
+    svt_memset(&ref_object->avm_ref_buf, 0, sizeof(ref_object->avm_ref_buf));
+    svt_av2_link_svt_to_avm_buffers(ref_object->reference_picture16b, &ref_object->avm_ref_buf.buf, bit_depth);
+    ref_object->avm_ref_buf.width   = ref_object->reference_picture16b->width;
+    ref_object->avm_ref_buf.height  = ref_object->reference_picture16b->height;
+    ref_object->avm_ref_buf.mi_rows = ref_object->mi_rows;
+    ref_object->avm_ref_buf.mi_cols = ref_object->mi_cols;
+    ref_object->avm_ref_buf.mvs     = ref_object->mvs;
+}
+
 static void initialize_samples_neighboring_reference_picture_8bit(Byte recon_samples_buffer_ptr, uint16_t stride,
                                                                   uint16_t recon_width, uint16_t recon_height) {
     uint8_t* recon_samples_ptr;
@@ -116,6 +127,8 @@ SvtErrorType svt_reference_param_update(ReferenceObject* ref_object, SequenceCon
 
     ref_object->mi_rows = ref_object->reference_picture->height >> MI_SIZE_LOG2;
     ref_object->mi_cols = ref_object->reference_picture->width >> MI_SIZE_LOG2;
+    sync_avm_ref_buf(ref_object, scs->encoder_bit_depth);
+
     return SVT_ErrorNone;
 }
 
@@ -182,6 +195,7 @@ SvtErrorType svt_reference_object_ctor(ReferenceObject* ref_object, Ptr object_i
     SVT_MALLOC_ARRAY(ref_object->sb_me_8x8_cost_var, picture_buffer_desc_init_data_ptr->sb_total_count);
     SVT_MALLOC_ARRAY(ref_object->sb_min_sq_size, picture_buffer_desc_init_data_ptr->sb_total_count);
     SVT_MALLOC_ARRAY(ref_object->sb_max_sq_size, picture_buffer_desc_init_data_ptr->sb_total_count);
+    sync_avm_ref_buf(ref_object, picture_buffer_desc_init_data_ptr->bit_depth);
     return SVT_ErrorNone;
 }
 
@@ -198,6 +212,7 @@ SvtErrorType svt_reference_object_creator(Ptr* object_dbl_ptr, Ptr object_init_d
 SvtErrorType svt_reference_object_reset(ReferenceObject* ref_object, SequenceControlSet* scs) {
     ref_object->mi_rows = scs->max_input_luma_height >> MI_SIZE_LOG2;
     ref_object->mi_cols = scs->max_input_luma_width >> MI_SIZE_LOG2;
+    sync_avm_ref_buf(ref_object, scs->static_config.encoder_bit_depth);
 
     return SVT_ErrorNone;
 }
@@ -404,49 +419,4 @@ void svt_aom_release_pa_reference_objects(SequenceControlSet* scs, PictureParent
     // Mark that the PCS released PA references
     pcs->reference_released = 1;
     return;
-}
-
-/*
-svt_av2_link_ref_frame_pixel_buffers: point the AVM/AV2 YV12_BUFFER_CONFIG (avm_ref_buf.buf) at
-the already-padded 16-bit pixel data in reference_picture16b.
-
-av2_cm->ref_frame_map[] entries point at ref_obj->avm_ref_buf (a RefCntBuffer), but its buf
-field (the YV12_BUFFER_CONFIG consumed by AVM inter-prediction code, e.g.
-build_inter_predictors_sub8x8() in reconinter.c via ref_buf->buf.u_buffer/v_buffer) is never
-populated on its own, so it stays zero-initialized. reference_picture16b already holds a
-properly padded 16-bit (uint16_t per sample) copy of the reconstructed reference picture, so we
-just need to wire its buffers/strides/dimensions into avm_ref_buf.buf - no pixel copy needed.
-*/
-void svt_av2_link_ref_frame_pixel_buffers(ReferenceObject* ref_obj, uint32_t bit_depth) {
-    PictureBufferDesc*  ref16 = ref_obj->reference_picture16b;
-    YV12_BUFFER_CONFIG* buf   = &ref_obj->avm_ref_buf.buf;
-
-    const int ss_x = (ref16->color_format == SVT_YUV444) ? 0 : 1;
-    const int ss_y = (ref16->color_format >= SVT_YUV422) ? 0 : 1;
-
-    // ref16's y/u/v_buffer already point past the border to sample (0,0); negative indexing
-    // (used for sub-pel filter taps and mv-driven border reads) accesses the padding.
-    buf->y_buffer = (uint16_t*)ref16->y_buffer;
-    buf->u_buffer = (uint16_t*)ref16->u_buffer;
-    buf->v_buffer = (uint16_t*)ref16->v_buffer;
-
-    buf->y_width  = ref16->width;
-    buf->uv_width = ref16->width >> ss_x;
-
-    buf->y_height  = ref16->height;
-    buf->uv_height = ref16->height >> ss_y;
-
-    buf->y_crop_width   = buf->y_width;
-    buf->uv_crop_width  = buf->uv_width;
-    buf->y_crop_height  = buf->y_height;
-    buf->uv_crop_height = buf->uv_height;
-
-    buf->y_stride  = ref16->y_stride;
-    buf->uv_stride = ref16->u_stride;
-
-    buf->border        = ref16->border;
-    buf->subsampling_x = ss_x;
-    buf->subsampling_y = ss_y;
-    buf->bit_depth     = bit_depth;
-    buf->monochrome    = (ref16->color_format == SVT_YUV400);
 }
