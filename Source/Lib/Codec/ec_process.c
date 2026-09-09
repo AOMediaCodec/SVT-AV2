@@ -98,6 +98,12 @@ static void reset_entropy_coding_picture(EntropyCodingContext* ctx, PictureContr
 
     // pass the ent
     for (uint16_t tile_idx = 0; tile_idx < tile_cnt; tile_idx++) {
+#if CDF_MD_EC_DBG
+        if (tile_idx == 0) {
+            dc_sign_dbg_reset_read();
+            cdf_dbg2_reset_read_all();
+        }
+#endif
         EntropyCoder*        ec                   = pcs->ec_info[tile_idx]->ec;
         OutputBitstreamUnit* output_bitstream_ptr = ec->ec_output_bitstream_ptr;
         //****************************************************************//

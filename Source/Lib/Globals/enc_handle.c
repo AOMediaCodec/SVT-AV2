@@ -3761,8 +3761,11 @@ static void copy_api_from_app(SequenceControlSet* scs, SvtAv2EncConfiguration* c
 
     scs->block_mean_calc_prec = BLOCK_MEAN_PREC_SUB;
     scs->speed_control_flag   = 0;
+#if CDF_MD_EC_DBG
+    scs->pic_based_rate_est = true;
+#else
     scs->pic_based_rate_est   = false;
-
+#endif
     // Padding Offsets
     scs->b64_size = 64;
 #if FORCE_ALL_INTRA

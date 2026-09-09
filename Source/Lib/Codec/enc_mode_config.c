@@ -5414,6 +5414,9 @@ uint8_t svt_aom_get_update_cdf_level_default(EncMode enc_mode, SliceType is_isli
     } else {
         update_cdf_level = 2;
     }
+#if CDF_MD_EC_DBG
+    update_cdf_level = 1;
+#endif
     return update_cdf_level;
 }
 
@@ -5428,6 +5431,9 @@ uint8_t svt_aom_get_update_cdf_level_rtc(EncMode enc_mode, SliceType is_islice, 
     } else {
         update_cdf_level = 0;
     }
+#if CDF_MD_EC_DBG
+    update_cdf_level = 1;
+#endif
     return update_cdf_level;
 }
 
@@ -5440,7 +5446,9 @@ uint8_t svt_aom_get_update_cdf_level_allintra(EncMode enc_mode) {
     } else {
         update_cdf_level = 0;
     }
-
+#if CDF_MD_EC_DBG
+    update_cdf_level = 1;
+#endif
     return update_cdf_level;
 }
 
