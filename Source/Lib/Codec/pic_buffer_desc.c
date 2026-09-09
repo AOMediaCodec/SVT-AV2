@@ -628,6 +628,20 @@ void svt_av2_link_svt_to_avm_buffers(PictureBufferDesc* ref_buf, YV12_BUFFER_CON
     avm_buf->subsampling_x = ss_x;
     avm_buf->subsampling_y = ss_y;
 
+    avm_buf->widths[0]       = avm_buf->y_width;
+    avm_buf->widths[1]       = avm_buf->uv_width;
+    avm_buf->heights[0]      = avm_buf->y_height;
+    avm_buf->heights[1]      = avm_buf->uv_height;
+    avm_buf->crop_widths[0]  = avm_buf->y_crop_width;
+    avm_buf->crop_widths[1]  = avm_buf->uv_crop_width;
+    avm_buf->crop_heights[0] = avm_buf->y_crop_height;
+    avm_buf->crop_heights[1] = avm_buf->uv_crop_height;
+    avm_buf->strides[0]      = avm_buf->y_stride;
+    avm_buf->strides[1]      = avm_buf->uv_stride;
+    avm_buf->buffers[0]      = avm_buf->y_buffer;
+    avm_buf->buffers[1]      = avm_buf->u_buffer;
+    avm_buf->buffers[2]      = avm_buf->v_buffer;
+
     // Pass bit_depth separately because the SVT buffers have the bitdepth at which the buffers are allocated
     // while libavm expects the bitdepth of the actual picture (and always packs the data as 16bit).
     avm_buf->bit_depth  = bit_depth;
