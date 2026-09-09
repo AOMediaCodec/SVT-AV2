@@ -2657,7 +2657,6 @@ static AVM_INLINE void pack_inter_mode_mvs(AV2_COMMON* const cm, MACROBLOCK* x, 
     const BLOCK_SIZE                    bsize           = mbmi->sb_type[PLANE_TYPE_Y];
     const MvSubpelPrecision             pb_mv_precision = mbmi->pb_mv_precision;
 
-    
     const int is_intrabc  = is_intrabc_block(mbmi, xd->tree_type);
     const int is_inter    = is_inter_block(mbmi, xd->tree_type) && !is_intrabc;
     const int is_compound = has_second_ref(mbmi);

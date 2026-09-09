@@ -833,8 +833,6 @@ static void av2_inject_near_candidates(PictureControlSet* pcs, ModeDecisionConte
 
     int is_tip = is_tip_allowed(cm, xd) ? 1 : 0;
 
-    
-
     // Loop over all ref frames (single ref and bipred)
     for (int ref_it = 0; ref_it < ctx->av2_tot_ref_frame_types + is_tip; ref_it++) {
         const MV_REFERENCE_FRAME ref_frame_type = (ref_it == ctx->av2_tot_ref_frame_types)
@@ -843,8 +841,6 @@ static void av2_inject_near_candidates(PictureControlSet* pcs, ModeDecisionConte
 
         MV_REFERENCE_FRAME       rf[2];
         av2_set_ref_frame(rf, ref_frame_type);
-
-      
 
         //single ref/list
         if (rf[1] == NONE_FRAME) {
@@ -4179,10 +4175,10 @@ SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContex
         }
         av2_inject_near_candidates(pcs, ctx, &cand_total_cnt, allow_bipred);
         if (ctx->global_mv_injection) {
-            av2_inject_global_candidates(pcs, ctx, &cand_total_cnt, allow_bipred); //CHKN_TIP_TEMP
+            av2_inject_global_candidates(pcs, ctx, &cand_total_cnt, allow_bipred);
         }
         if (ctx->amvd_ctrls.enabled && cm->seq_params.enable_adaptive_mvd) {
-            av2_inject_amvd_candidates(pcs, ctx, &cand_total_cnt, allow_bipred); //CHKN_TIP_TEMP
+            av2_inject_amvd_candidates(pcs, ctx, &cand_total_cnt, allow_bipred);
         }
         if (allow_bipred) {
             av2_inject_new_near_candidates(pcs, ctx, &cand_total_cnt);
@@ -4339,7 +4335,6 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
     svt_memcpy(&blk_ptr->block_mi, &cand->block_mi, sizeof(BlockModeInfo));
     svt_memcpy(&blk_ptr->mbmi, &cand->mbmi, sizeof(MB_MODE_INFO));
 
-   
     if (blk_ptr->mbmi.mode != WARPMV) {
         blk_ptr->mbmi.warpmv_with_mvd_flag = 0;
     }

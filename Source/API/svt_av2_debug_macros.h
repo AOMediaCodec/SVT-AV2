@@ -33,7 +33,7 @@
 #ifdef __cplusplus
 extern "C" {
 #endif // __cplusplus
-//CHKN_TIP_TEMP
+
 // TODO: Remove enable_jnt_comp in order_hint_info, fwd_offset, bwd_offset, and
 // use_dist_wtd_comp_avg, and use_jnt_comp_avg in ConvolveParams
 #define CONFIG_REMOVE_DIST_WTD_COMP 1
@@ -43,11 +43,11 @@ extern "C" {
 #define ALWAYS_USE_INTRA    1 // Stop intra from being skipped for non-ref pics (will break candidate injection, which relies on DC)
 #define MDS0_3_ONLY         0
 #define IND_UV_OFF          1 // Disable independent chroma search
-#define SHUT_DLF            0 // Shut DLF          CHKN_TIP_TEMP
-#define SHUT_CDEF           0 // Shut CDEF         CHKN_TIP_TEMP
-#define SHUT_RESTORATION    0 // Shut Restoration  CHKN_TIP_TEMP
-#define SHUT_CCSO           0 // Shut CCSO         CHKN_TIP_TEMP
-#define SHUT_GDF            0 // Shut GDF          CHKN_TIP_TEMP
+#define SHUT_DLF            0 // Shut DLF
+#define SHUT_CDEF           0 // Shut CDEF
+#define SHUT_RESTORATION    0 // Shut Restoration
+#define SHUT_CCSO           0 // Shut CCSO
+#define SHUT_GDF            0 // Shut GDF
 #define SHUT_CCSO_REUSE     1 // Shuts off the reuse of CCSO frame level and block level parameters from selected reference frame index
 #define TEMP_NO_RECON       1 // Copy recon from TX path instead of regenerating - temprorary until inv TX is applied everywhere
 #define USE_REAL_COEFFS     1 // Copy coeffs for EC from encdec, otherwise send 0 coeffs to decoder (done to avoid CI issues)
