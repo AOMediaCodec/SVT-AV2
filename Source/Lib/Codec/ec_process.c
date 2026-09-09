@@ -35,8 +35,8 @@ static void rest_context_dctor(Ptr p) {
 /******************************************************
  * Enc Dec Context Constructor
  ******************************************************/
-SvtErrorType svt_aom_entropy_coding_context_ctor(ThreadContext* thread_ctx, const EncHandle* enc_handle_ptr,
-                                                 int index, int demux_index) {
+SvtErrorType svt_aom_entropy_coding_context_ctor(ThreadContext* thread_ctx, const EncHandle* enc_handle_ptr, int index,
+                                                 int demux_index) {
     EntropyCodingContext* context_ptr;
     SVT_CALLOC_ARRAY(context_ptr, 1);
     thread_ctx->priv  = context_ptr;
@@ -379,7 +379,6 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
         }
         svt_release_mutex(pcs->entropy_coding_pic_mutex);
         if (pic_ready) {
-           
             frame_entropy_done = true;
         }
 
@@ -387,15 +386,15 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
             if (pcs->ppcs->valid_qindex_area) {
                 pcs->ppcs->avg_qp = ((pcs->ppcs->tot_qindex / pcs->ppcs->valid_qindex_area) + 2) >> 2;
             }
-            
-//------------- TIP start
-            PictureParentControlSet* ppcs = pcs->ppcs;
-            AV2_COMMON* av2cm = ppcs->av2_cm;
-            const int tip_selected = svt_av2_finalize_tip_mode(pcs);
+
+            //------------- TIP start
+            PictureParentControlSet* ppcs         = pcs->ppcs;
+            AV2_COMMON*              av2cm        = ppcs->av2_cm;
+            const int                tip_selected = svt_av2_finalize_tip_mode(pcs);
             if (tip_selected < 0) {
                 SVT_LOG("TIP output finalization failed; retaining normal coding.\n");
             }
-           
+
             if (tip_selected <= 0) {
                 for (uint16_t tile = 0; tile < tile_cnt; ++tile) {
                     svt_av2_reset_cdf_symbol_counters(pcs->ec_info[tile]->ec->fc);
@@ -404,17 +403,17 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
             }
             if (ppcs->is_ref && ppcs->ref_pic_wrapper) {
                 ReferenceObject* ref = ppcs->ref_pic_wrapper->object_ptr;
-                ref->frame_context = *av2cm->fc;
+                ref->frame_context   = *av2cm->fc;
             }
 
-            av2cm->cur_frame->base_qindex = av2cm->quant_params.base_qindex;
+            av2cm->cur_frame->base_qindex  = av2cm->quant_params.base_qindex;
             av2cm->cur_frame->u_ac_delta_q = av2cm->quant_params.u_ac_delta_q;
             av2cm->cur_frame->v_ac_delta_q = av2cm->quant_params.v_ac_delta_q;
-            
+
             if (av2cm->seq_params.enable_tip) {
                 svt_av2_publish_reconstruction(pcs, context_ptr->picture_demux_fifo_ptr);
             }
-//------------- TIP done
+            //------------- TIP done
 
             // Get Empty Entropy Coding Results
             svt_get_empty_object(context_ptr->entropy_coding_output_fifo_ptr, &entropy_coding_results_wrapper_ptr);

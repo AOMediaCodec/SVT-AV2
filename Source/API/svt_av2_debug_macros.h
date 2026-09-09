@@ -33,7 +33,7 @@
 #ifdef __cplusplus
 extern "C" {
 #endif // __cplusplus
-//CHKN_TIP_TEMP 
+//CHKN_TIP_TEMP
 // TODO: Remove enable_jnt_comp in order_hint_info, fwd_offset, bwd_offset, and
 // use_dist_wtd_comp_avg, and use_jnt_comp_avg in ConvolveParams
 #define CONFIG_REMOVE_DIST_WTD_COMP 1

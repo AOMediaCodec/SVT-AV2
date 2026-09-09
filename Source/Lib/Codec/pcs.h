@@ -42,23 +42,20 @@ extern "C" {
 // Rate is the TIP OBU bit count << 5; SSE is native-bit-depth distortion.
 // valid is set by the evaluator only after both search and rate measurement.
 typedef struct TipDirectOutputRD {
-    int64_t sse;
-    int64_t rate;
-    int_mv global_motion;
+    int64_t      sse;
+    int64_t      rate;
+    int_mv       global_motion;
     InterpFilter interp_filter;
-    bool valid;
+    bool         valid;
 } TipDirectOutputRD;
 
 struct PictureControlSet;
-bool allow_tip_direct_output(const AV2_COMMON *cm);
-void svt_av2_tip_prepare_output_state(AV2_COMMON *cm);
+bool allow_tip_direct_output(const AV2_COMMON* cm);
+void svt_av2_tip_prepare_output_state(AV2_COMMON* cm);
 
+int svt_av2_finalize_tip_mode(struct PictureControlSet* pcs);
 
-int svt_av2_finalize_tip_mode(struct PictureControlSet *pcs);
-
-int compute_tip_direct_output_mode_RD(AV2_COMMON *cm,
-                                      const PictureBufferDesc *source_pic,
-                                      TipDirectOutputRD *result);
+int compute_tip_direct_output_mode_RD(AV2_COMMON* cm, const PictureBufferDesc* source_pic, TipDirectOutputRD* result);
 
 #define HISTOGRAM_NUMBER_OF_BINS 256
 #define MAX_NUMBER_OF_REGIONS_IN_WIDTH 4
@@ -252,7 +249,7 @@ typedef struct PictureControlSet {
     uint16_t*    dlf_shadow_bak[3];
     uint16_t*    lr_shadow_recon[3];
     uint16_t*    lr_shadow_src[3];
-    
+
     TipDirectOutputRD tip_direct_output_rd;
     uint32_t     tot_seg_searched_rest;
     Handle       rest_search_mutex;

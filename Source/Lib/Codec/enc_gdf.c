@@ -208,11 +208,11 @@ void svt_av2_gdf_frame(SequenceControlSet* scs, PictureControlSet* pcs) {
         }
         return;
     }
-    
+
     // Local recon is only needed if this frame is a reference or the user asked for recon output
     // (the same condition LR's own apply is gated on) - otherwise nothing reads these pixels, so
     // just release the guided-frame snapshot svt_av2_gdf_prepare captured and skip the filtering.
-    // TIP-vs-normal decision also consume filtered recon.    
+    // TIP-vs-normal decision also consume filtered recon.
     if (!(ppcs->is_ref || scs->static_config.recon_enabled || scs->static_config.stat_report ||
           allow_tip_direct_output(av2cm))) {
         gdf_free_guided_frame(av2cm);

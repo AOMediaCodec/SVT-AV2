@@ -62,8 +62,8 @@ typedef struct EntropyCodingContext {
 /**************************************
  * Extern Function Declarations
  **************************************/
-SvtErrorType svt_aom_entropy_coding_context_ctor(ThreadContext* thread_ctx, const EncHandle* enc_handle_ptr,
-                                               int index, int demux_index);
+SvtErrorType svt_aom_entropy_coding_context_ctor(ThreadContext* thread_ctx, const EncHandle* enc_handle_ptr, int index,
+                                                 int demux_index);
 
 void* svt_aom_entropy_coding_kernel(void* input_ptr);
 

@@ -513,7 +513,7 @@ void* svt_aom_packetization_kernel(void* input_ptr) {
         EncodeContext*           enc_ctx  = scs->enc_ctx;
         FrameHeader*             frm_hdr  = &pcs->ppcs->frm_hdr;
         PictureParentControlSet* ppcs     = (PictureParentControlSet*)pcs->ppcs;
-        AV2_COMMON* av2cm = ppcs->av2_cm;
+        AV2_COMMON*              av2cm    = ppcs->av2_cm;
 
         if (!(pcs->ppcs->compute_psnr || pcs->ppcs->compute_ssim)) {
             free_temporal_filtering_buffer(pcs);
@@ -602,7 +602,7 @@ void* svt_aom_packetization_kernel(void* input_ptr) {
         rc_tasks->pcs_wrapper      = pcs->ppcs_wrapper;
         rc_tasks->task_type        = RC_PACKETIZATION_FEEDBACK_RESULT;
         if (scs->enable_dec_order || (pcs->ppcs->is_ref == true && pcs->ppcs->ref_pic_wrapper)) {
-#if 0 //TIP           
+#if 0 //TIP
             // Each frame must update their data so future frames can use it,
             // even if the current frame did not use it. Each frame can choose
             // whether to use the data (see CROSS_FRAME_CONTEXT_FORWARD) so the
@@ -689,7 +689,7 @@ void* svt_aom_packetization_kernel(void* input_ptr) {
         }
 #endif
 
-        // Retain references through final OBU packing      
+        // Retain references through final OBU packing
         for (int ref = 0; ref < av2cm->ref_frames_info.num_total_refs; ++ref) {
             if (pcs->ref_pic_ptr_array[ref]) {
                 svt_release_object(pcs->ref_pic_ptr_array[ref]);

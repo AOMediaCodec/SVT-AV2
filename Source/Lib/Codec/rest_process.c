@@ -125,218 +125,212 @@ static void copy_statistics_to_ref_obj_ect(PictureControlSet* pcs, SequenceContr
 // With TIP disabled, publish from restoration as in the original pipeline.
 // With TIP enabled, entropy publishes after  TIP-vs-normal decision.
 void svt_av2_publish_reconstruction(PictureControlSet* pcs, Fifo* picture_demux_fifo) {
-    PictureParentControlSet* ppcs = pcs->ppcs;
-    SequenceControlSet* scs = pcs->scs;
-    const bool is_16bit = scs->is_16bit_pipeline;
-            // normalize stats - RC uses these even for non-ref frames
-            int num_pixels        = ppcs->aligned_width * ppcs->aligned_height;
-            pcs->intra_coded_area = (pcs->slice_type == I_SLICE) ? 0 : 100 * pcs->intra_coded_area / num_pixels;
-            pcs->skip_coded_area  = 100 * pcs->skip_coded_area / num_pixels;
-            pcs->hp_coded_area    = 100 * pcs->hp_coded_area / num_pixels;
-            pcs->avg_cnt_zeromv   = 100 * pcs->avg_cnt_zeromv / num_pixels;
+    PictureParentControlSet* ppcs     = pcs->ppcs;
+    SequenceControlSet*      scs      = pcs->scs;
+    const bool               is_16bit = scs->is_16bit_pipeline;
+    // normalize stats - RC uses these even for non-ref frames
+    int num_pixels        = ppcs->aligned_width * ppcs->aligned_height;
+    pcs->intra_coded_area = (pcs->slice_type == I_SLICE) ? 0 : 100 * pcs->intra_coded_area / num_pixels;
+    pcs->skip_coded_area  = 100 * pcs->skip_coded_area / num_pixels;
+    pcs->hp_coded_area    = 100 * pcs->hp_coded_area / num_pixels;
+    pcs->avg_cnt_zeromv   = 100 * pcs->avg_cnt_zeromv / num_pixels;
 
-            if (ppcs->ref_pic_wrapper != NULL) {
-                // copy stat to ref object (intra_coded_area, Luminance, Scene change detection
-                // flags)
-                copy_statistics_to_ref_obj_ect(pcs, scs);
-            }
+    if (ppcs->ref_pic_wrapper != NULL) {
+        // copy stat to ref object (intra_coded_area, Luminance, Scene change detection
+        // flags)
+        copy_statistics_to_ref_obj_ect(pcs, scs);
+    }
 
-            // Pad the reference picture and set ref POC
-            {
-                if (ppcs->is_ref == true) {
-                    pad_ref_and_set_flags(pcs, scs);
+    // Pad the reference picture and set ref POC
+    {
+        if (ppcs->is_ref == true) {
+            pad_ref_and_set_flags(pcs, scs);
 
-                    // For 8-bit encoding: upscale the padded reference picture to 16-bit so that
-                    // AVM inter prediction (which works exclusively with uint16_t samples) can
-                    // access a properly-padded 16-bit reference buffer via reference_picture16b.
-                    if (scs->static_config.encoder_bit_depth == SVT_EIGHT_BIT && ppcs->ref_pic_wrapper != NULL) {
-                        ReferenceObject*   ref_obj      = (ReferenceObject*)ppcs->ref_pic_wrapper->object_ptr;
-                        PictureBufferDesc* ref8         = ref_obj->reference_picture;
-                        PictureBufferDesc* ref16        = ref_obj->reference_picture16b;
-                        const uint32_t     color_format = ref8->color_format;
-                        const uint32_t     ss_x         = (color_format == SVT_YUV444 ? 0 : 1);
-                        const uint32_t     ss_y         = (color_format >= SVT_YUV422 ? 0 : 1);
+            // For 8-bit encoding: upscale the padded reference picture to 16-bit so that
+            // AVM inter prediction (which works exclusively with uint16_t samples) can
+            // access a properly-padded 16-bit reference buffer via reference_picture16b.
+            if (scs->static_config.encoder_bit_depth == SVT_EIGHT_BIT && ppcs->ref_pic_wrapper != NULL) {
+                ReferenceObject*   ref_obj      = (ReferenceObject*)ppcs->ref_pic_wrapper->object_ptr;
+                PictureBufferDesc* ref8         = ref_obj->reference_picture;
+                PictureBufferDesc* ref16        = ref_obj->reference_picture16b;
+                const uint32_t     color_format = ref8->color_format;
+                const uint32_t     ss_x         = (color_format == SVT_YUV444 ? 0 : 1);
+                const uint32_t     ss_y         = (color_format >= SVT_YUV422 ? 0 : 1);
 
-                        // Y — convert full padded region so border samples are valid for sub-pel filter taps
-                        {
-                            const uint32_t brd = ref8->border;
-                            uint8_t*       src = ref8->y_buffer - brd - brd * (int)ref8->y_stride;
-                            uint16_t*      dst = (uint16_t*)ref16->y_buffer - brd - brd * (int)ref16->y_stride;
-                            svt_convert_8bit_to_16bit(src,
-                                                      ref8->y_stride,
-                                                      dst,
-                                                      ref16->y_stride,
-                                                      ref8->width + 2 * brd,
-                                                      ref8->height + 2 * brd);
-                        }
-                        // U
-                        {
-                            const uint32_t brd_w = (ref8->border + ss_x) >> ss_x;
-                            const uint32_t brd_h = (ref8->border + ss_y) >> ss_y;
-                            uint8_t*       src   = ref8->u_buffer - brd_w - brd_h * (int)ref8->u_stride;
-                            uint16_t*      dst   = (uint16_t*)ref16->u_buffer - brd_w - brd_h * (int)ref16->u_stride;
-                            svt_convert_8bit_to_16bit(src,
-                                                      ref8->u_stride,
-                                                      dst,
-                                                      ref16->u_stride,
-                                                      (ref8->width >> ss_x) + 2 * brd_w,
-                                                      (ref8->height >> ss_y) + 2 * brd_h);
-                        }
-                        // V
-                        {
-                            const uint32_t brd_w = (ref8->border + ss_x) >> ss_x;
-                            const uint32_t brd_h = (ref8->border + ss_y) >> ss_y;
-                            uint8_t*       src   = ref8->v_buffer - brd_w - brd_h * (int)ref8->v_stride;
-                            uint16_t*      dst   = (uint16_t*)ref16->v_buffer - brd_w - brd_h * (int)ref16->v_stride;
-                            svt_convert_8bit_to_16bit(src,
-                                                      ref8->v_stride,
-                                                      dst,
-                                                      ref16->v_stride,
-                                                      (ref8->width >> ss_x) + 2 * brd_w,
-                                                      (ref8->height >> ss_y) + 2 * brd_h);
-                        }
+                // Y — convert full padded region so border samples are valid for sub-pel filter taps
+                {
+                    const uint32_t brd = ref8->border;
+                    uint8_t*       src = ref8->y_buffer - brd - brd * (int)ref8->y_stride;
+                    uint16_t*      dst = (uint16_t*)ref16->y_buffer - brd - brd * (int)ref16->y_stride;
+                    svt_convert_8bit_to_16bit(
+                        src, ref8->y_stride, dst, ref16->y_stride, ref8->width + 2 * brd, ref8->height + 2 * brd);
+                }
+                // U
+                {
+                    const uint32_t brd_w = (ref8->border + ss_x) >> ss_x;
+                    const uint32_t brd_h = (ref8->border + ss_y) >> ss_y;
+                    uint8_t*       src   = ref8->u_buffer - brd_w - brd_h * (int)ref8->u_stride;
+                    uint16_t*      dst   = (uint16_t*)ref16->u_buffer - brd_w - brd_h * (int)ref16->u_stride;
+                    svt_convert_8bit_to_16bit(src,
+                                              ref8->u_stride,
+                                              dst,
+                                              ref16->u_stride,
+                                              (ref8->width >> ss_x) + 2 * brd_w,
+                                              (ref8->height >> ss_y) + 2 * brd_h);
+                }
+                // V
+                {
+                    const uint32_t brd_w = (ref8->border + ss_x) >> ss_x;
+                    const uint32_t brd_h = (ref8->border + ss_y) >> ss_y;
+                    uint8_t*       src   = ref8->v_buffer - brd_w - brd_h * (int)ref8->v_stride;
+                    uint16_t*      dst   = (uint16_t*)ref16->v_buffer - brd_w - brd_h * (int)ref16->v_stride;
+                    svt_convert_8bit_to_16bit(src,
+                                              ref8->v_stride,
+                                              dst,
+                                              ref16->v_stride,
+                                              (ref8->width >> ss_x) + 2 * brd_w,
+                                              (ref8->height >> ss_y) + 2 * brd_h);
+                }
 
-                        //add a pixel per pixel compare to verify 16b vs 8bit
-                        {
-                            static const char* plane_name[3] = {"Y", "U", "V"};
-                            const uint8_t*     src8[3]       = {ref8->y_buffer, ref8->u_buffer, ref8->v_buffer};
-                            const uint16_t*    src16[3]      = {
-                                (uint16_t*)ref16->y_buffer, (uint16_t*)ref16->u_buffer, (uint16_t*)ref16->v_buffer};
-                            const uint32_t strd8[3]  = {ref8->y_stride, ref8->u_stride, ref8->v_stride};
-                            const uint32_t strd16[3] = {ref16->y_stride, ref16->u_stride, ref16->v_stride};
-                            const uint32_t w[3]      = {ref8->width, ref8->width >> ss_x, ref8->width >> ss_x};
-                            const uint32_t h[3]      = {ref8->height, ref8->height >> ss_y, ref8->height >> ss_y};
+                //add a pixel per pixel compare to verify 16b vs 8bit
+                {
+                    static const char* plane_name[3] = {"Y", "U", "V"};
+                    const uint8_t*     src8[3]       = {ref8->y_buffer, ref8->u_buffer, ref8->v_buffer};
+                    const uint16_t*    src16[3]      = {
+                        (uint16_t*)ref16->y_buffer, (uint16_t*)ref16->u_buffer, (uint16_t*)ref16->v_buffer};
+                    const uint32_t strd8[3]  = {ref8->y_stride, ref8->u_stride, ref8->v_stride};
+                    const uint32_t strd16[3] = {ref16->y_stride, ref16->u_stride, ref16->v_stride};
+                    const uint32_t w[3]      = {ref8->width, ref8->width >> ss_x, ref8->width >> ss_x};
+                    const uint32_t h[3]      = {ref8->height, ref8->height >> ss_y, ref8->height >> ss_y};
 
-                            for (int pl = 0; pl < 3; ++pl) {
-                                for (uint32_t row = 0; row < h[pl]; ++row) {
-                                    for (uint32_t col = 0; col < w[pl]; ++col) {
-                                        uint8_t  v8  = src8[pl][row * strd8[pl] + col];
-                                        uint16_t v16 = src16[pl][row * strd16[pl] + col];
-                                        if ((uint16_t)v8 != v16) {
-                                            SVT_LOG("[REF16_VERIFY] plane=%s row=%u col=%u  8b=%u  16b=%u\n",
-                                                    plane_name[pl],
-                                                    row,
-                                                    col,
-                                                    v8,
-                                                    v16);
-                                        }
-                                    }
+                    for (int pl = 0; pl < 3; ++pl) {
+                        for (uint32_t row = 0; row < h[pl]; ++row) {
+                            for (uint32_t col = 0; col < w[pl]; ++col) {
+                                uint8_t  v8  = src8[pl][row * strd8[pl] + col];
+                                uint16_t v16 = src16[pl][row * strd16[pl] + col];
+                                if ((uint16_t)v8 != v16) {
+                                    SVT_LOG("[REF16_VERIFY] plane=%s row=%u col=%u  8b=%u  16b=%u\n",
+                                            plane_name[pl],
+                                            row,
+                                            col,
+                                            v8,
+                                            v16);
                                 }
                             }
                         }
                     }
-                } else {
-                    // convert non-reference frame buffer from 16-bit to 8-bit, to export recon and
-                    // psnr/ssim calculation
-                    if (is_16bit && scs->static_config.encoder_bit_depth == SVT_EIGHT_BIT) {
-                        PictureBufferDesc* ref_pic_ptr       = ppcs->enc_dec_ptr->recon_pic;
-                        PictureBufferDesc* ref_pic_16bit_ptr = ppcs->enc_dec_ptr->recon_pic_16bit;
-                        // Y
-                        uint16_t* buf_16bit = (uint16_t*)(ref_pic_16bit_ptr->y_buffer) -
-                            (ref_pic_16bit_ptr->border + (ref_pic_16bit_ptr->border * ref_pic_16bit_ptr->y_stride));
-                        uint8_t* buf_8bit = ref_pic_ptr->y_buffer -
-                            (ref_pic_ptr->border + (ref_pic_ptr->border * ref_pic_ptr->y_stride));
-                        svt_convert_16bit_to_8bit(buf_16bit,
-                                                  ref_pic_16bit_ptr->y_stride,
-                                                  buf_8bit,
-                                                  ref_pic_ptr->y_stride,
-                                                  ref_pic_16bit_ptr->width + (ref_pic_ptr->border << 1),
-                                                  ref_pic_16bit_ptr->height + (ref_pic_ptr->border << 1));
-
-                        //CB
-                        buf_16bit = (uint16_t*)(ref_pic_16bit_ptr->u_buffer) -
-                            ((ref_pic_16bit_ptr->border >> scs->subsampling_x) +
-                             ((ref_pic_16bit_ptr->border >> scs->subsampling_y) * ref_pic_16bit_ptr->u_stride));
-                        buf_8bit = ref_pic_ptr->u_buffer -
-                            ((ref_pic_ptr->border >> scs->subsampling_x) +
-                             ((ref_pic_ptr->border >> scs->subsampling_y) * ref_pic_ptr->u_stride));
-                        svt_convert_16bit_to_8bit(
-                            buf_16bit,
-                            ref_pic_16bit_ptr->u_stride,
-                            buf_8bit,
-                            ref_pic_ptr->u_stride,
-                            (ref_pic_16bit_ptr->width + (ref_pic_ptr->border << 1)) >> scs->subsampling_x,
-                            (ref_pic_16bit_ptr->height + (ref_pic_ptr->border << 1)) >> scs->subsampling_y);
-
-                        //CR
-                        buf_16bit = (uint16_t*)(ref_pic_16bit_ptr->v_buffer) -
-                            ((ref_pic_16bit_ptr->border >> scs->subsampling_x) +
-                             ((ref_pic_16bit_ptr->border >> scs->subsampling_y) * ref_pic_16bit_ptr->v_stride));
-                        buf_8bit = ref_pic_ptr->v_buffer -
-                            ((ref_pic_ptr->border >> scs->subsampling_x) +
-                             ((ref_pic_ptr->border >> scs->subsampling_y) * ref_pic_ptr->v_stride));
-                        svt_convert_16bit_to_8bit(
-                            buf_16bit,
-                            ref_pic_16bit_ptr->v_stride,
-                            buf_8bit,
-                            ref_pic_ptr->v_stride,
-                            (ref_pic_16bit_ptr->width + (ref_pic_ptr->border << 1)) >> scs->subsampling_x,
-                            (ref_pic_16bit_ptr->height + (ref_pic_ptr->border << 1)) >> scs->subsampling_y);
-                    }
                 }
             }
+        } else {
+            // convert non-reference frame buffer from 16-bit to 8-bit, to export recon and
+            // psnr/ssim calculation
+            if (is_16bit && scs->static_config.encoder_bit_depth == SVT_EIGHT_BIT) {
+                PictureBufferDesc* ref_pic_ptr       = ppcs->enc_dec_ptr->recon_pic;
+                PictureBufferDesc* ref_pic_16bit_ptr = ppcs->enc_dec_ptr->recon_pic_16bit;
+                // Y
+                uint16_t* buf_16bit = (uint16_t*)(ref_pic_16bit_ptr->y_buffer) -
+                    (ref_pic_16bit_ptr->border + (ref_pic_16bit_ptr->border * ref_pic_16bit_ptr->y_stride));
+                uint8_t* buf_8bit = ref_pic_ptr->y_buffer -
+                    (ref_pic_ptr->border + (ref_pic_ptr->border * ref_pic_ptr->y_stride));
+                svt_convert_16bit_to_8bit(buf_16bit,
+                                          ref_pic_16bit_ptr->y_stride,
+                                          buf_8bit,
+                                          ref_pic_ptr->y_stride,
+                                          ref_pic_16bit_ptr->width + (ref_pic_ptr->border << 1),
+                                          ref_pic_16bit_ptr->height + (ref_pic_ptr->border << 1));
 
-            // PSNR and SSIM Calculation.
-            {
-                SvtErrorType return_error = SVT_ErrorNone;
-                if (pcs->ppcs->compute_psnr) {
-                    // Note: if temporal_filtering is used, memory needs to be freed in the last of these calls
-                    return_error = psnr_calculations(pcs, scs, !pcs->ppcs->compute_ssim);
-                    if (return_error != SVT_ErrorNone) {
-                        svt_aom_assert_err(0,
-                                           "Couldn't allocate memory for uncompressed 10bit buffers for PSNR "
-                                           "calculations");
-                    }
-                }
-                if (pcs->ppcs->compute_ssim) {
-                    return_error = svt_aom_ssim_calculations(pcs, scs, true /* free memory here */);
-                    if (return_error != SVT_ErrorNone) {
-                        svt_aom_assert_err(0,
-                                           "Couldn't allocate memory for uncompressed 10bit buffers for SSIM "
-                                           "calculations");
-                    }
-                }
+                //CB
+                buf_16bit = (uint16_t*)(ref_pic_16bit_ptr->u_buffer) -
+                    ((ref_pic_16bit_ptr->border >> scs->subsampling_x) +
+                     ((ref_pic_16bit_ptr->border >> scs->subsampling_y) * ref_pic_16bit_ptr->u_stride));
+                buf_8bit = ref_pic_ptr->u_buffer -
+                    ((ref_pic_ptr->border >> scs->subsampling_x) +
+                     ((ref_pic_ptr->border >> scs->subsampling_y) * ref_pic_ptr->u_stride));
+                svt_convert_16bit_to_8bit(
+                    buf_16bit,
+                    ref_pic_16bit_ptr->u_stride,
+                    buf_8bit,
+                    ref_pic_ptr->u_stride,
+                    (ref_pic_16bit_ptr->width + (ref_pic_ptr->border << 1)) >> scs->subsampling_x,
+                    (ref_pic_16bit_ptr->height + (ref_pic_ptr->border << 1)) >> scs->subsampling_y);
+
+                //CR
+                buf_16bit = (uint16_t*)(ref_pic_16bit_ptr->v_buffer) -
+                    ((ref_pic_16bit_ptr->border >> scs->subsampling_x) +
+                     ((ref_pic_16bit_ptr->border >> scs->subsampling_y) * ref_pic_16bit_ptr->v_stride));
+                buf_8bit = ref_pic_ptr->v_buffer -
+                    ((ref_pic_ptr->border >> scs->subsampling_x) +
+                     ((ref_pic_ptr->border >> scs->subsampling_y) * ref_pic_ptr->v_stride));
+                svt_convert_16bit_to_8bit(
+                    buf_16bit,
+                    ref_pic_16bit_ptr->v_stride,
+                    buf_8bit,
+                    ref_pic_ptr->v_stride,
+                    (ref_pic_16bit_ptr->width + (ref_pic_ptr->border << 1)) >> scs->subsampling_x,
+                    (ref_pic_16bit_ptr->height + (ref_pic_ptr->border << 1)) >> scs->subsampling_y);
             }
+        }
+    }
 
-            {
-                if (scs->static_config.recon_enabled) {
-                    svt_aom_recon_output(pcs, scs);
-                }
-                if (ppcs->is_ref) {
-                    // Get Empty PicMgr Results
-                    ObjectWrapper* picture_demux_results_wrapper_ptr;
-                    svt_get_empty_object(picture_demux_fifo, &picture_demux_results_wrapper_ptr);
-
-                    PictureDemuxResults* picture_demux_results_rtr = (PictureDemuxResults*)
-                                                                         picture_demux_results_wrapper_ptr->object_ptr;
-                    picture_demux_results_rtr->ref_pic_wrapper = ppcs->ref_pic_wrapper;
-                    picture_demux_results_rtr->scs             = pcs->scs;
-                    picture_demux_results_rtr->picture_number  = pcs->picture_number;
-                    picture_demux_results_rtr->picture_type    = SVT_PIC_REFERENCE;
-
-                    // Post Reference Picture
-                    svt_post_full_object(picture_demux_results_wrapper_ptr);
-                }
+    // PSNR and SSIM Calculation.
+    {
+        SvtErrorType return_error = SVT_ErrorNone;
+        if (pcs->ppcs->compute_psnr) {
+            // Note: if temporal_filtering is used, memory needs to be freed in the last of these calls
+            return_error = psnr_calculations(pcs, scs, !pcs->ppcs->compute_ssim);
+            if (return_error != SVT_ErrorNone) {
+                svt_aom_assert_err(0,
+                                   "Couldn't allocate memory for uncompressed 10bit buffers for PSNR "
+                                   "calculations");
             }
+        }
+        if (pcs->ppcs->compute_ssim) {
+            return_error = svt_aom_ssim_calculations(pcs, scs, true /* free memory here */);
+            if (return_error != SVT_ErrorNone) {
+                svt_aom_assert_err(0,
+                                   "Couldn't allocate memory for uncompressed 10bit buffers for SSIM "
+                                   "calculations");
+            }
+        }
+    }
 
+    {
+        if (scs->static_config.recon_enabled) {
+            svt_aom_recon_output(pcs, scs);
+        }
+        if (ppcs->is_ref) {
+            // Get Empty PicMgr Results
+            ObjectWrapper* picture_demux_results_wrapper_ptr;
+            svt_get_empty_object(picture_demux_fifo, &picture_demux_results_wrapper_ptr);
+
+            PictureDemuxResults* picture_demux_results_rtr = (PictureDemuxResults*)
+                                                                 picture_demux_results_wrapper_ptr->object_ptr;
+            picture_demux_results_rtr->ref_pic_wrapper     = ppcs->ref_pic_wrapper;
+            picture_demux_results_rtr->scs                 = pcs->scs;
+            picture_demux_results_rtr->picture_number      = pcs->picture_number;
+            picture_demux_results_rtr->picture_type        = SVT_PIC_REFERENCE;
+
+            // Post Reference Picture
+            svt_post_full_object(picture_demux_results_wrapper_ptr);
+        }
+    }
 }
 
 /******************************************************
  * Rest Kernel
  ******************************************************/
 void* svt_aom_rest_kernel(void* input_ptr) {
-    ThreadContext* thread_ctx = (ThreadContext*)input_ptr;
-    RestContext* context_ptr = (RestContext*)thread_ctx->priv;
+    ThreadContext* thread_ctx  = (ThreadContext*)input_ptr;
+    RestContext*   context_ptr = (RestContext*)thread_ctx->priv;
 
     for (;;) {
         // Get Cdef Results
         ObjectWrapper* cdef_results_wrapper;
         SVT_GET_FULL_OBJECT(context_ptr->rest_input_fifo_ptr, &cdef_results_wrapper);
-        CdefResults* cdef_results = (CdefResults*)cdef_results_wrapper->object_ptr;
-        PictureControlSet* pcs = (PictureControlSet*)cdef_results->pcs_wrapper->object_ptr;
-        PictureParentControlSet* ppcs = pcs->ppcs;
-        SequenceControlSet* scs = pcs->scs;
-        bool                     is_16bit     = scs->is_16bit_pipeline;
+        CdefResults*             cdef_results = (CdefResults*)cdef_results_wrapper->object_ptr;
+        PictureControlSet*       pcs          = (PictureControlSet*)cdef_results->pcs_wrapper->object_ptr;
+        PictureParentControlSet* ppcs         = pcs->ppcs;
+        SequenceControlSet*      scs          = pcs->scs;
         // The per-segment LR search is retired; the whole-frame search (svt_av2_lr_search) runs once
         // after all segments are counted. Per-segment steps here only advance the segment count.
 
@@ -361,9 +355,9 @@ void* svt_aom_rest_kernel(void* input_ptr) {
                 }
                 if (run_lr) {
                     svt_av2_lr_search(scs, pcs);
-		    
-                // Only need recon if REF pic or recon is output, or TIP OUTPUT is enabled
-		        if (ppcs->is_ref || scs->static_config.recon_enabled || scs->static_config.stat_report ||
+
+                    // Only need recon if REF pic or recon is output, or TIP OUTPUT is enabled
+                    if (ppcs->is_ref || scs->static_config.recon_enabled || scs->static_config.stat_report ||
                         allow_tip_direct_output(ppcs->av2_cm)) {
                         svt_av2_lr_frame(scs, pcs);
                     }
@@ -392,14 +386,12 @@ void* svt_aom_rest_kernel(void* input_ptr) {
                 ppcs->av2_cm->gdf_info.gdf_mode = 0;
             }
 
-
-            if (compute_tip_direct_output_mode_RD(ppcs->av2_cm, pcs->input_frame16bit,
-                                                  &pcs->tip_direct_output_rd) != 0) {
+            if (compute_tip_direct_output_mode_RD(ppcs->av2_cm, pcs->input_frame16bit, &pcs->tip_direct_output_rd) !=
+                0) {
                 SVT_LOG("TIP direct-output evaluation failed; retaining normal coding.\n");
             }
             SVT_DELETE(pcs->scaled_input_pic);
 
-            
             if (!ppcs->av2_cm->seq_params.enable_tip) {
                 svt_av2_publish_reconstruction(pcs, context_ptr->picture_demux_fifo_ptr);
             }

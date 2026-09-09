@@ -5023,7 +5023,7 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         break;
     }
 
-  //  ctrls->use_sq_only = 1; //CHKN_TIP_TEMP
+    //  ctrls->use_sq_only = 1; //CHKN_TIP_TEMP
 
     // If only using square blocks, don't skip testing H/V based on their relative rates
     // because only one should be tested anyway and skipping may result in some depths not
@@ -5034,7 +5034,6 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
 #if DISALLOW_4X4
     ctrls->enable_4xN_blocks = 0;
 #endif
-
 }
 
 void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionContext* ctx) {

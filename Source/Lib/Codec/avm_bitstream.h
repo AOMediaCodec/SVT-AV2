@@ -59,7 +59,6 @@ SvtErrorType svt_avm_encode_sps(Bitstream* bitstream_ptr, SequenceControlSet* sc
  */
 SvtErrorType svt_avm_write_frame_obu(Bitstream* bitstream_ptr, PictureControlSet* pcs, uint8_t show_existing);
 
-
 int64_t get_tip_output_rate(const AV2_COMMON* cm, int_mv motion, InterpFilter filter);
 
 void av2_write_tx_type(const AV2_COMMON* const cm, const MACROBLOCKD* xd, TX_TYPE tx_type, TX_SIZE tx_size,

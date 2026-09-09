@@ -1195,9 +1195,9 @@ static void picture_parent_control_set_dctor(Ptr ptr) {
     // TIP ref buffers are allocated outside the regular ref frame map pool.
     if (obj->av2_cm->tip_ref.tip_frame != NULL) {
         for (int plane = 0; plane < MAX_MB_PLANE; ++plane) {
-            uint16_t *tip_buf = obj->av2_cm->tip_ref.tip_frame->buf.store_buf_adr[plane]
-                                    ? obj->av2_cm->tip_ref.tip_frame->buf.store_buf_adr[plane]
-                                    : obj->av2_cm->tip_ref.tip_frame->buf.buffers[plane];
+            uint16_t* tip_buf = obj->av2_cm->tip_ref.tip_frame->buf.store_buf_adr[plane]
+                ? obj->av2_cm->tip_ref.tip_frame->buf.store_buf_adr[plane]
+                : obj->av2_cm->tip_ref.tip_frame->buf.buffers[plane];
             SVT_FREE(tip_buf);
         }
         svt_aom_free(obj->av2_cm->tip_ref.tip_frame);
@@ -1205,9 +1205,9 @@ static void picture_parent_control_set_dctor(Ptr ptr) {
     }
     if (obj->av2_cm->tip_ref.tmp_tip_frame != NULL) {
         for (int plane = 0; plane < MAX_MB_PLANE; ++plane) {
-            uint16_t *tip_buf = obj->av2_cm->tip_ref.tmp_tip_frame->buf.store_buf_adr[plane]
-                                    ? obj->av2_cm->tip_ref.tmp_tip_frame->buf.store_buf_adr[plane]
-                                    : obj->av2_cm->tip_ref.tmp_tip_frame->buf.buffers[plane];
+            uint16_t* tip_buf = obj->av2_cm->tip_ref.tmp_tip_frame->buf.store_buf_adr[plane]
+                ? obj->av2_cm->tip_ref.tmp_tip_frame->buf.store_buf_adr[plane]
+                : obj->av2_cm->tip_ref.tmp_tip_frame->buf.buffers[plane];
             SVT_FREE(tip_buf);
         }
         svt_aom_free(obj->av2_cm->tip_ref.tmp_tip_frame);
@@ -1274,9 +1274,9 @@ SvtErrorType ppcs_update_param(PictureParentControlSet* ppcs) {
     ppcs->render_width   = scs->max_input_luma_width;
     ppcs->render_height  = scs->max_input_luma_height;
 
-    AV2_COMMON *const av2_cm = ppcs->av2_cm;
-    av2_cm->width            = scs->max_input_luma_width;
-    av2_cm->height           = scs->max_input_luma_height;
+    AV2_COMMON* const av2_cm         = ppcs->av2_cm;
+    av2_cm->width                    = scs->max_input_luma_width;
+    av2_cm->height                   = scs->max_input_luma_height;
     av2_cm->seq_params.subsampling_x = (scs->static_config.encoder_color_format == SVT_YUV444 ? 0 : 1);
     av2_cm->seq_params.subsampling_y = (scs->static_config.encoder_color_format >= SVT_YUV422 ? 0 : 1);
 
@@ -1307,18 +1307,18 @@ SvtErrorType ppcs_update_param(PictureParentControlSet* ppcs) {
     return return_error;
 }
 
-static INLINE void init_tip_ref_frame(AV2_COMMON *const cm) {
+static INLINE void init_tip_ref_frame(AV2_COMMON* const cm) {
     cm->tip_ref.ref_frame[0] = NONE_FRAME;
     cm->tip_ref.ref_frame[1] = NONE_FRAME;
 
-    cm->tip_ref.tip_frame = (RefCntBuffer *)svt_aom_memalign(32, sizeof(*cm->tip_ref.tip_frame));
+    cm->tip_ref.tip_frame = (RefCntBuffer*)svt_aom_memalign(32, sizeof(*cm->tip_ref.tip_frame));
     memset(cm->tip_ref.tip_frame, 0, sizeof(*cm->tip_ref.tip_frame));
 
-    cm->tip_ref.tmp_tip_frame = (RefCntBuffer *)svt_aom_memalign(32, sizeof(*cm->tip_ref.tmp_tip_frame));
+    cm->tip_ref.tmp_tip_frame = (RefCntBuffer*)svt_aom_memalign(32, sizeof(*cm->tip_ref.tmp_tip_frame));
     memset(cm->tip_ref.tmp_tip_frame, 0, sizeof(*cm->tip_ref.tmp_tip_frame));
 }
 
-static void setup_tip_frame_size(AV2_COMMON *cm) {
+static void setup_tip_frame_size(AV2_COMMON* cm) {
     avm_realloc_tip_frame_buffer(&cm->tip_ref.tip_frame->buf,
                                  cm->width,
                                  cm->height,
@@ -1467,8 +1467,8 @@ static SvtErrorType picture_parent_control_set_ctor(PictureParentControlSet* obj
     object_ptr->av1_cm->byte_alignment = 0;
     memset(&object_ptr->av1_cm->rst_frame, 0, sizeof(Yv12BufferConfig));
 
-    object_ptr->av2_cm->width                  = init_data_ptr->picture_width;
-    object_ptr->av2_cm->height                 = init_data_ptr->picture_height;
+    object_ptr->av2_cm->width                    = init_data_ptr->picture_width;
+    object_ptr->av2_cm->height                   = init_data_ptr->picture_height;
     object_ptr->av2_cm->seq_params.subsampling_x = subsampling_x;
     object_ptr->av2_cm->seq_params.subsampling_y = subsampling_y;
 
