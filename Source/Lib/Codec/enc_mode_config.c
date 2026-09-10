@@ -5002,7 +5002,6 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         ctrls->dist_exit_th                = 150;
         ctrls->rate_exit_th                = 2500;
         ctrls->exit_when_split_disallowed  = 1;
-        ctrls->exit_when_split_disallowed  = 1;
         break;
     case 3:
         ctrls->use_sq_only                 = 0;
@@ -5019,7 +5018,6 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         ctrls->prune_ext_part_none         = 1;
         ctrls->dist_exit_th                = 300;
         ctrls->rate_exit_th                = 3000;
-        ctrls->exit_when_split_disallowed  = 1;
         ctrls->exit_when_split_disallowed  = 1;
         break;
     default:
