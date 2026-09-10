@@ -40,6 +40,7 @@ extern "C" {
 // Tuning macros
 #define TUNE_M1_RA          1 // Tune M1 for RA and shift the M1 old levels to M2
 // Debugging macros
+#define OPT_PADDING                1 // Rewrite svt_aom_generate_padding: use svt_memset per-row for horizontal padding and svt_memcpy for vertical row replication; reduces 4 temp pointers to 2, eliminates sizeof(uint8_t) multiplier.
 #define DISALLOW_4X4        0 // Disallow 4xN blocks
 #define ALWAYS_USE_INTRA    1 // Stop intra from being skipped for non-ref pics (will break candidate injection, which relies on DC)
 #define MDS0_3_ONLY         0
