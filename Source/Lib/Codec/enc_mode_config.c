@@ -5377,17 +5377,10 @@ static void set_cdf_controls(PictureControlSet* pcs, uint8_t update_cdf_level) {
     case 0:
         ctrl->update_se   = 0;
         ctrl->update_coef = 0;
-        ctrl->use_stats   = 0;
         break;
     case 1:
         ctrl->update_se   = 1;
         ctrl->update_coef = 1;
-        ctrl->use_stats   = 1;
-        break;
-    case 2:
-        ctrl->update_se   = 1;
-        ctrl->update_coef = 1;
-        ctrl->use_stats   = 0;
         break;
     default:
         assert(0);
@@ -5416,7 +5409,7 @@ uint8_t svt_aom_get_update_cdf_level_default(EncMode enc_mode, SliceType is_isli
     if (enc_mode <= ENC_M0) {
         update_cdf_level = 1;
     } else {
-        update_cdf_level = 2;
+        update_cdf_level = 0;
     }
 #if CDF_MD_EC_DBG
     update_cdf_level = 1;
@@ -5429,7 +5422,7 @@ uint8_t svt_aom_get_update_cdf_level_rtc(EncMode enc_mode, SliceType is_islice, 
     if (enc_mode <= ENC_M0) {
         update_cdf_level = 1;
     } else if ((!sc_class1 && enc_mode <= ENC_M3) || (sc_class1 && enc_mode <= ENC_M4)) {
-        update_cdf_level = is_base ? 1 : 2;
+        update_cdf_level = is_base ? 1 : 0;
     } else if (enc_mode <= ENC_M8) {
         update_cdf_level = is_islice ? 1 : 0;
     } else {
@@ -5445,8 +5438,6 @@ uint8_t svt_aom_get_update_cdf_level_allintra(EncMode enc_mode) {
     uint8_t update_cdf_level;
     if (enc_mode <= ENC_M3) {
         update_cdf_level = 1;
-    } else if (enc_mode <= ENC_M6) {
-        update_cdf_level = 2;
     } else {
         update_cdf_level = 0;
     }
