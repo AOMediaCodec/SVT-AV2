@@ -582,9 +582,6 @@ static void update_warp_delta_stats(const AV2_COMMON *cm,
         mbmi->region_type != INTRA_REGION &&
         mbmi->sb_type[PLANE_TYPE_Y] != BLOCK_4X4) {
       const int intra_inter_ctx = av2_get_intra_inter_context(xd);
-#if CDF_MD_EC_DBG
-      cdf_dbg2_push(CDF_DBG_INTRA_INTER, intra_inter_ctx);
-#endif
 #if CONFIG_ENTROPY_STATS
       td->counts->intra_inter[intra_inter_ctx][inter_block]++;
 #endif  // CONFIG_ENTROPY_STATS
@@ -594,6 +591,11 @@ static void update_warp_delta_stats(const AV2_COMMON *cm,
           mbmi->chroma_ref_info.offset_started) {
         update_inter_intra_cdf_flag = 0;
       }
+#if CDF_MD_EC_DBG
+      if (update_inter_intra_cdf_flag) {
+        cdf_dbg2_push(CDF_DBG_INTRA_INTER, intra_inter_ctx);
+      }
+#endif
       if (update_inter_intra_cdf_flag)
         update_cdf(fc->intra_inter_cdf[intra_inter_ctx], inter_block, 2);
     }

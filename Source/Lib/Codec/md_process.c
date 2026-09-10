@@ -438,37 +438,8 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
         ctx->mrl_temp_luma_stride = mrl_w;
         SVT_MALLOC_ALIGNED(ctx->mrl_temp_luma_recon, sizeof(uint16_t) * mrl_w * mrl_h);
     }
-    uint8_t use_update_cdf = 0;
-    if (allintra) {
-        use_update_cdf = svt_aom_get_update_cdf_level_allintra(enc_mode);
-    } else if (rtc_tune) {
-        for (uint8_t sc_class1 = 0; sc_class1 < 2; sc_class1++) {
-            for (uint8_t is_islice = 0; is_islice < 2; is_islice++) {
-                for (uint8_t is_base = 0; is_base < 2; is_base++) {
-                    if (use_update_cdf) {
-                        break;
-                    }
-                    use_update_cdf |= svt_aom_get_update_cdf_level_rtc(enc_mode, is_islice, is_base, sc_class1);
-                }
-            }
-        }
-    } else {
-        for (uint8_t sc_class1 = 0; sc_class1 < 2; sc_class1++) {
-            for (uint8_t is_islice = 0; is_islice < 2; is_islice++) {
-                for (uint8_t is_base = 0; is_base < 2; is_base++) {
-                    if (use_update_cdf) {
-                        break;
-                    }
-                    use_update_cdf |= svt_aom_get_update_cdf_level_default(enc_mode, is_islice, is_base, sc_class1);
-                }
-            }
-        }
-    }
-    if (use_update_cdf) {
-        SVT_CALLOC_ARRAY(ctx->rate_est_table, 1);
-    } else {
-        ctx->rate_est_table = NULL;
-    }
+    // MD rate estimation memory
+    SVT_CALLOC_ARRAY(ctx->rate_est_table, 1);
     // Allocate buffer for inter-inter compound prediction
     if (get_inter_compound_level(enc_mode)) {
         const uint8_t bits = ctx->hbd_md > SVT_8_BIT_MD ? 2 : 1;

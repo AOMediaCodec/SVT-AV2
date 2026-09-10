@@ -1630,8 +1630,6 @@ static void update_sb_cdf_and_rate_est(PictureControlSet* pcs, EncDecContext* ed
         svt_av2_fill_coeff_costs(
             &ed_ctx->md_ctx->rate_est_table->coeff_costs, &pcs->ec_ctx_array[sb_index], av2_num_planes(ppcs->av2_cm));
     }
-
-    ed_ctx->md_ctx->md_rate_est_ctx = ed_ctx->md_ctx->rate_est_table;
 }
 
 static void assign_ep_neighbor_arrays(PictureControlSet* pcs, EncDecContext* ed_ctx, uint16_t sb_index,
@@ -1738,32 +1736,28 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
             // Post EncDec Results
             svt_post_full_object(enc_dec_results_wrapper);
         } else {
-            if (pcs->cdf_ctrl.enabled) {
-                // Initialize static syntax-element rate costs once before the SB loop
-                // Only OFF sub-flags need this; ON sub-flags are refreshed per SB in update_sb_cdf_and_rate_est()
-                // Initialize static syntax-element rate costs
-                if (!pcs->cdf_ctrl.update_se) {
-                    svt_av2_fill_mode_rates(
-                        ppcs->av2_cm, &ed_ctx->md_ctx->rate_est_table->mode_costs, &pcs->md_frame_context);
+            // Initialize non-adaptive rate costs independently of CDF updates.
+            // Enabled sub-flags are refreshed per SB in update_sb_cdf_and_rate_est().
+            if (!pcs->cdf_ctrl.update_se) {
+                svt_av2_fill_mode_rates(
+                    ppcs->av2_cm, &ed_ctx->md_ctx->rate_est_table->mode_costs, &pcs->md_frame_context);
 
-                    if (pcs->slice_type != I_SLICE) {
-                        svt_av2_fill_mv_costs(&pcs->md_frame_context,
-                                              ppcs->av2_cm->features.cur_frame_force_integer_mv,
-                                              ppcs->av2_cm->features.fr_mv_precision,
+                if (pcs->slice_type != I_SLICE) {
+                    svt_av2_fill_mv_costs(&pcs->md_frame_context,
+                                          ppcs->av2_cm->features.cur_frame_force_integer_mv,
+                                          ppcs->av2_cm->features.fr_mv_precision,
+                                          &ed_ctx->md_ctx->rate_est_table->mv_costs);
+                    if (ppcs->av2_cm->features.allow_intrabc) {
+                        svt_av2_fill_dv_costs(&ed_ctx->md_ctx->rate_est_table->dv_costs,
+                                              &pcs->md_frame_context,
                                               &ed_ctx->md_ctx->rate_est_table->mv_costs);
-                        if (ppcs->av2_cm->features.allow_intrabc) {
-                            svt_av2_fill_dv_costs(&ed_ctx->md_ctx->rate_est_table->dv_costs,
-                                                  &pcs->md_frame_context,
-                                                  &ed_ctx->md_ctx->rate_est_table->mv_costs);
-                        }
                     }
                 }
-                // Initialize coeff rate-est costs
-                if (!pcs->cdf_ctrl.update_coef) {
-                    svt_av2_fill_coeff_costs(&ed_ctx->md_ctx->rate_est_table->coeff_costs,
-                                             &pcs->md_frame_context,
-                                             av2_num_planes(ppcs->av2_cm));
-                }
+            }
+            if (!pcs->cdf_ctrl.update_coef) {
+                svt_av2_fill_coeff_costs(&ed_ctx->md_ctx->rate_est_table->coeff_costs,
+                                         &pcs->md_frame_context,
+                                         av2_num_planes(ppcs->av2_cm));
             }
             // Segment-loop
             while (assign_enc_dec_segments(
@@ -1831,6 +1825,7 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                             update_sb_cdf_and_rate_est(
                                 pcs, ed_ctx, sb_ptr, sb_index, sb_origin_x, sb_origin_y, pic_width_in_sb, sb_size_log2);
                         }
+                        ed_ctx->md_ctx->md_rate_est_ctx = ed_ctx->md_ctx->rate_est_table;
 
                         // Configure the SB
                         svt_aom_mode_decision_configure_sb(ed_ctx->md_ctx, pcs, sb_ptr->qindex);
