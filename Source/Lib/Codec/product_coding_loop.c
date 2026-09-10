@@ -4357,8 +4357,11 @@ static bool is_valid_av2_split_partition(PictureControlSet* pcs, ModeDecisionCon
     }
 
     // When a valid parent is available, skip further splitting the block when splitting
-    // in one direction is disallowed.
+    // in one direction is disallowed. Skipped for incomplete SBs due to large loss from not
+    // splitting when edge blocks are normatively disallowed.
     if (ctx->part_ctrls.exit_when_split_disallowed &&
+        (pcs->ppcs->sb_geom[ctx->sb_index].height == pcs->scs->super_block_size &&
+         pcs->ppcs->sb_geom[ctx->sb_index].width == pcs->scs->super_block_size) &&
         (pc_tree->rdc.valid || (pc_tree->parent && pc_tree->parent->rdc.valid)) &&
         (partition == PARTITION_HORZ || partition == PARTITION_VERT) &&
         (!partition_rates[PARTITION_HORZ] || !partition_rates[PARTITION_VERT])) {
@@ -4388,7 +4391,7 @@ static bool is_valid_av2_split_partition(PictureControlSet* pcs, ModeDecisionCon
     if (pc_tree->tested_blk) {
         // distortion/rate are scaled by block size; distortion is shifted by 4 b/c blk_data->full_dist is shifted by 4 in MD
         if (pc_tree->blk_data->full_dist <
-                (uint64_t)((block_size_wide[bsize] * block_size_high[bsize] * ctx->part_ctrls.dist_exit_th) << 4) &&
+                (uint64_t)((ctx->part_ctrls.dist_exit_th * num_pels_log2_lookup[bsize]) << 4) &&
             pc_tree->blk_data->total_rate < (uint64_t)(ctx->part_ctrls.rate_exit_th * num_pels_log2_lookup[bsize])) {
             return false;
         }
