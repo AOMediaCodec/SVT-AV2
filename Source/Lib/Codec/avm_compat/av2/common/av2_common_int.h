@@ -2137,10 +2137,10 @@ typedef struct TIP_Buffer {
    * related info.
    */
   RefCntBuffer *tip_frame;
-  /*!
-   * Buffer to store temporary frame when doing frame motion compensation.
-   */
-  RefCntBuffer *tmp_tip_frame;
+  // /*!
+  //  * Buffer to store temporary frame when doing frame motion compensation.
+  //  */
+  // RefCntBuffer *tmp_tip_frame;
   /*!
    * Offset of TIP frame to its reference frame.
    */
