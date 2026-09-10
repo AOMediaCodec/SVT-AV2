@@ -54,6 +54,8 @@ int av2_cdef_find_dir_sse2(const uint16_t *img, int stride, int32_t *var, int co
 int av2_cdef_find_dir_ssse3(const uint16_t *img, int stride, int32_t *var, int coeff_shift);
 int av2_cdef_find_dir_sse4_1(const uint16_t *img, int stride, int32_t *var, int coeff_shift);
 int av2_cdef_find_dir_avx2(const uint16_t *img, int stride, int32_t *var, int coeff_shift);
+void svt_convert_8bit_to_16bit_neon(uint8_t* src, uint32_t src_stride, uint16_t* dst, uint32_t dst_stride, uint32_t width, uint32_t height);
+void svt_convert_16bit_to_8bit_neon(uint16_t* src, uint32_t src_stride, uint8_t* dst, uint32_t dst_stride, uint32_t width, uint32_t height);
 int av2_cdef_find_dir_neon(const uint16_t *img, int stride, int32_t *var, int coeff_shift);
 RTCD_EXTERN int(*av2_cdef_find_dir)(const uint16_t *img, int stride, int32_t *var, int coeff_shift);
 
