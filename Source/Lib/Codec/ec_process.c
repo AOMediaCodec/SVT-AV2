@@ -189,8 +189,6 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
                                       cm->tiles_info.tile_row_start_mi[tile_row]) >>
             scs->seq_header.sb_size_log2;
 
-        bool frame_entropy_done = false;
-
         svt_block_on_mutex(pcs->entropy_coding_pic_mutex);
         if (pcs->entropy_coding_pic_reset_flag) {
             pcs->entropy_coding_pic_reset_flag = false;
@@ -379,10 +377,6 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
         }
         svt_release_mutex(pcs->entropy_coding_pic_mutex);
         if (pic_ready) {
-            frame_entropy_done = true;
-        }
-
-        if (frame_entropy_done) {
             if (pcs->ppcs->valid_qindex_area) {
                 pcs->ppcs->avg_qp = ((pcs->ppcs->tot_qindex / pcs->ppcs->valid_qindex_area) + 2) >> 2;
             }
