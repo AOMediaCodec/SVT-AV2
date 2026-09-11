@@ -100,7 +100,6 @@ static void reset_entropy_coding_picture(EntropyCodingContext* ctx, PictureContr
     for (uint16_t tile_idx = 0; tile_idx < tile_cnt; tile_idx++) {
 #if CDF_MD_EC_DBG
         if (tile_idx == 0) {
-            dc_sign_dbg_reset_read();
             cdf_dbg2_reset_read_all();
         }
 #endif

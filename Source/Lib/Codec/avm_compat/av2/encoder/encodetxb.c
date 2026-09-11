@@ -1152,6 +1152,11 @@ void av2_write_coeffs_txb(const AV2_COMMON* const cm, MACROBLOCK* const x, avm_w
                     avm_write_literal(w, sign, 1);
                 } else {
                     if (plane == AVM_PLANE_Y) {
+#if CDF_MD_EC_DBG
+                        cdf_dbg2_check(CDF_DBG_DC_SIGN, dc_sign_ctx,
+                                       ec_ctx->dc_sign_cdf[plane_type][is_hidden ? 1 : 0][dc_sign_ctx],
+                                       2, sign, xd->mi_row, xd->mi_col);
+#endif
                         avm_write_symbol(w, sign, ec_ctx->dc_sign_cdf[plane_type][is_hidden ? 1 : 0][dc_sign_ctx], 2);
                     } else {
                         avm_write_literal(w, sign, 1);
@@ -4320,9 +4325,6 @@ void av2_update_and_record_txb_context(int plane, int block, int blk_row,
     const uint8_t allow_update_cdf = args->allow_update_cdf;
     const TX_SIZE txsize_ctx = get_txsize_entropy_ctx(tx_size);
     FRAME_CONTEXT *ec_ctx = xd->tile_ctx;
-#if CDF_MD_EC_DBG
-    if (plane == 0) dc_sign_dbg_push(txb_ctx.dc_sign_ctx);
-#endif
 #if CONFIG_ENTROPY_STATS
     int cdf_idx = cm->coef_cdf_category;
     if (plane == AVM_PLANE_Y || plane == AVM_PLANE_U) {
@@ -4811,6 +4813,12 @@ void av2_update_and_record_txb_context(int plane, int block, int blk_row,
           if (allow_update_cdf) {
             if (plane != AVM_PLANE_V) {
               const int dc_ph_group = is_hidden ? 1 : 0;
+#if CDF_MD_EC_DBG
+                            if (plane == AVM_PLANE_Y) {
+                                cdf_dbg2_push(CDF_DBG_DC_SIGN, dc_sign_ctx,
+                                                            ec_ctx->dc_sign_cdf[plane_type][dc_ph_group][dc_sign_ctx], 2, dc_sign);
+                            }
+#endif
               update_cdf(
                   ec_ctx->dc_sign_cdf[plane_type][dc_ph_group][dc_sign_ctx],
                   dc_sign, 2);
