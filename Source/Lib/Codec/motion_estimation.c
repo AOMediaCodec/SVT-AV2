@@ -2347,6 +2347,65 @@ static INLINE void init_me_hme_data(MeContext* me_ctx) {
 *   performs ME on 64x64 blocks
 *******************************************/
 
+#if OPT_ME_STATIC_B64
+// Early-exit path for static 64x64 blocks. If the ref0 (0,0) SAD is below
+// me_ctx->me_static_b64_th, populate the minimal set of outputs that downstream
+// consumers (construct_me_candidate_array, compute_distortion) need and return
+// true so the caller can skip HME + integer ME.
+//
+// SVT-AV2 indexes references as one flat [INTER_REFS_PER_FRAME] array, where
+// SVT-AV1 used [list][ref]; upstream list0/ref0 is ref 0 here, and the nested
+// list/ref loop collapses to a single loop over num_of_ref_to_search.
+static bool me_static_b64_bypass(MeContext* me_ctx, uint32_t b64_origin_x, uint32_t b64_origin_y) {
+    if (!me_ctx->me_static_b64_th) {
+        return false;
+    }
+
+    // The bypass decision uses the ref0 zero-motion SAD: if the block is static against the
+    // primary reference, skip the full ME pipeline (HME + integer search).
+    const uint32_t r0_raw = get_zz_sad(me_ctx->me_ds_ref_array[0].picture_ptr,
+                                       me_ctx,
+                                       b64_origin_x,
+                                       b64_origin_y,
+                                       me_ctx->b64_width,
+                                       me_ctx->b64_height);
+    if ((uint64_t)r0_raw * 64 * 64 >= (uint64_t)me_ctx->me_static_b64_th * me_ctx->b64_width * me_ctx->b64_height) {
+        return false;
+    }
+
+    // Static against ref0. Fill the zero-MV ME result for ref0 only and disable every farther
+    // reference (do_ref = 0) so mode decision skips it entirely. Disabling them is what keeps
+    // this deterministic: the other slots still hold a stale per-ref best-SAD from a previously
+    // processed b64, and which b64s a thread picks up depends on ME segment scheduling, so
+    // reading them would make the bitstream thread-count dependent. do_ref is re-initialised to
+    // 1 for every reference by init_me_hme_data() at the top of each b64, so this is per-b64 safe.
+    const uint32_t zz_sad = (uint32_t)((uint64_t)r0_raw * 64 * 64 / (me_ctx->b64_width * me_ctx->b64_height));
+    me_ctx->zz_sad[0]     = zz_sad;
+    me_ctx->search_results[0].do_ref = 1;
+    // 64x64
+    me_ctx->p_sb_best_sad[0][RASTER_SCAN_CU_INDEX_64x64] = zz_sad;
+    // 32x32
+    const uint32_t sad32 = zz_sad >> 2;
+    for (int i = RASTER_SCAN_CU_INDEX_32x32_0; i <= RASTER_SCAN_CU_INDEX_32x32_3; i++) {
+        me_ctx->p_sb_best_sad[0][i] = sad32;
+    }
+    // 16x16
+    const uint32_t sad16 = zz_sad >> 4;
+    for (int i = RASTER_SCAN_CU_INDEX_16x16_0; i <= RASTER_SCAN_CU_INDEX_16x16_15; i++) {
+        me_ctx->p_sb_best_sad[0][i] = sad16;
+    }
+    // 8x8
+    const uint32_t sad8 = zz_sad >> 6;
+    for (int i = RASTER_SCAN_CU_INDEX_8x8_0; i < ME_BLOCK_COUNT; i++) {
+        me_ctx->p_sb_best_sad[0][i] = sad8;
+    }
+    // Disable every farther reference: do_ref = 0 => skipped in MD, stale SAD never read.
+    for (int ref = 1; ref < me_ctx->num_of_ref_to_search; ref++) {
+        me_ctx->search_results[ref].do_ref = 0;
+    }
+    return true;
+}
+#endif
 SvtErrorType svt_aom_motion_estimation_b64(
     PictureParentControlSet* pcs, // input parameter, Picture Control Set Ptr
     uint32_t                 b64_index, // input parameter, SB Index
@@ -2371,24 +2430,30 @@ SvtErrorType svt_aom_motion_estimation_b64(
     uint8_t prune_ref = me_ctx->enable_hme_flag && me_ctx->me_type != ME_MCTF;
     // Initialize ME/HME buffers
     init_me_hme_data(me_ctx);
-    // HME: Perform Hierarchical Motion Estimation for all reference frames for the current 64x64 block.
-    hme_b64(pcs, b64_origin_x, b64_origin_y, me_ctx, input_ptr);
+#if OPT_ME_STATIC_B64
+    if (!me_static_b64_bypass(me_ctx, b64_origin_x, b64_origin_y)) {
+#endif
+        // HME: Perform Hierarchical Motion Estimation for all reference frames for the current 64x64 block.
+        hme_b64(pcs, b64_origin_x, b64_origin_y, me_ctx, input_ptr);
 
-    if (me_ctx->me_type == ME_MCTF && me_ctx->search_results[0].hme_sad < me_ctx->tf_me_exit_th) {
-        me_ctx->tf_use_pred_64x64_only_th = (uint8_t)~0;
-        return return_error;
-    }
-    // prune the reference frames based on the HME outputs.
-    if (prune_ref) {
-        hme_prune_ref_and_adjust_sr(me_ctx);
-    }
-    // Full pel: Perform the Integer Motion Estimation on the allowed reference frames.
-    integer_search_b64(pcs, me_ctx, b64_origin_x, b64_origin_y, input_ptr);
+        if (me_ctx->me_type == ME_MCTF && me_ctx->search_results[0].hme_sad < me_ctx->tf_me_exit_th) {
+            me_ctx->tf_use_pred_64x64_only_th = (uint8_t)~0;
+            return return_error;
+        }
+        // prune the reference frames based on the HME outputs.
+        if (prune_ref) {
+            hme_prune_ref_and_adjust_sr(me_ctx);
+        }
+        // Full pel: Perform the Integer Motion Estimation on the allowed reference frames.
+        integer_search_b64(pcs, me_ctx, b64_origin_x, b64_origin_y, input_ptr);
 
-    // prune the reference frames
-    if (prune_ref && me_ctx->me_hme_prune_ctrls.enable_me_hme_ref_pruning) {
-        me_prune_ref(me_ctx);
+        // prune the reference frames
+        if (prune_ref && me_ctx->me_hme_prune_ctrls.enable_me_hme_ref_pruning) {
+            me_prune_ref(me_ctx);
+        }
+#if OPT_ME_STATIC_B64
     }
+#endif
 
     if (me_ctx->me_type != ME_MCTF) {
         construct_me_candidate_array(pcs, me_ctx, b64_index);
