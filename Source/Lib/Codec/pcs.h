@@ -327,6 +327,7 @@ typedef struct PictureControlSet {
     // Use this buffer for av2_cm->cur_frame for non-ref pics (i.e. when that buffer
     // cannot be assigned to the corresponding buffer in the ref object).
     RefCntBuffer avm_ref_buf;
+    RefCntBuffer tip_ref_buf;
     MbModeInfo** mi_grid_base;
     MbModeInfo*  mip;
 

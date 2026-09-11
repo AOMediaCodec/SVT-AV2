@@ -90,6 +90,11 @@ static void picture_control_set_dctor(Ptr p) {
     svt_av2_hash_table_destroy(&obj->hash_table);
     SVT_FREE(obj->tpl_mvs);
     SVT_FREE(obj->tpl_mvs_rows);
+    for (int plane = 0; plane < MAX_MB_PLANE; ++plane) {
+        uint16_t* tip_buf = obj->tip_ref_buf.buf.store_buf_adr[plane] ? obj->tip_ref_buf.buf.store_buf_adr[plane]
+                                                                      : obj->tip_ref_buf.buf.buffers[plane];
+        SVT_FREE(tip_buf);
+    }
     for (int rf = 0; rf < INTER_REFS_PER_FRAME; rf++) {
         SVT_FREE(obj->id_offset_map[rf]);
         SVT_FREE(obj->id_offset_map_rows[rf]);
@@ -463,6 +468,17 @@ SvtErrorType pcs_update_param(PictureControlSet* pcs) {
         }
     }
     pcs->mi_stride = picture_sb_w * (scs->sb_size >> MI_SIZE_LOG2);
+    avm_realloc_tip_frame_buffer(&pcs->tip_ref_buf.buf,
+                                 scs->max_input_luma_width,
+                                 scs->max_input_luma_height,
+                                 (scs->static_config.encoder_color_format == SVT_YUV444 ? 0 : 1),
+                                 (scs->static_config.encoder_color_format >= SVT_YUV422 ? 0 : 1),
+                                 AVM_ENC_NO_SCALE_BORDER,
+                                 32,
+                                 NULL,
+                                 NULL,
+                                 NULL,
+                                 false);
     return SVT_ErrorNone;
 }
 
@@ -1123,6 +1139,19 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
             }
         }
     }
+    //TODO allocate only when tip is on
+    memset(&object_ptr->tip_ref_buf, 0, sizeof(object_ptr->tip_ref_buf));
+    avm_realloc_tip_frame_buffer(&object_ptr->tip_ref_buf.buf,
+                                 init_data_ptr->picture_width,
+                                 init_data_ptr->picture_height,
+                                 subsampling_x,
+                                 subsampling_y,
+                                 AVM_ENC_NO_SCALE_BORDER,
+                                 32,
+                                 NULL,
+                                 NULL,
+                                 NULL,
+                                 false);
 
     return SVT_ErrorNone;
 }
@@ -1192,17 +1221,6 @@ static void picture_parent_control_set_dctor(Ptr ptr) {
         // LR unit_info: allocated lazily in av2_reset_restoration_struct.
         SVT_FREE(obj->av2_cm->rst_info[plane].unit_info);
     }
-    // TIP ref buffers are allocated outside the regular ref frame map pool.
-    if (obj->av2_cm->tip_ref.tip_frame != NULL) {
-        for (int plane = 0; plane < MAX_MB_PLANE; ++plane) {
-            uint16_t* tip_buf = obj->av2_cm->tip_ref.tip_frame->buf.store_buf_adr[plane]
-                ? obj->av2_cm->tip_ref.tip_frame->buf.store_buf_adr[plane]
-                : obj->av2_cm->tip_ref.tip_frame->buf.buffers[plane];
-            SVT_FREE(tip_buf);
-        }
-        svt_aom_free(obj->av2_cm->tip_ref.tip_frame);
-        obj->av2_cm->tip_ref.tip_frame = NULL;
-    }
     // GDF scratch: (re)allocated every frame in alloc_gdf_buffers; free_gdf_buffers is defensive
     // (NULL-checks each pointer), so it's safe here whether or not GDF ran on this ppcs's last frame.
     free_gdf_buffers(&obj->av2_cm->gdf_info);
@@ -1270,41 +1288,12 @@ SvtErrorType ppcs_update_param(PictureParentControlSet* ppcs) {
     av2_cm->seq_params.subsampling_x = (scs->static_config.encoder_color_format == SVT_YUV444 ? 0 : 1);
     av2_cm->seq_params.subsampling_y = (scs->static_config.encoder_color_format >= SVT_YUV422 ? 0 : 1);
 
-    avm_realloc_tip_frame_buffer(&av2_cm->tip_ref.tip_frame->buf,
-                                 av2_cm->width,
-                                 av2_cm->height,
-                                 av2_cm->seq_params.subsampling_x,
-                                 av2_cm->seq_params.subsampling_y,
-                                 AVM_ENC_NO_SCALE_BORDER,
-                                 32,
-                                 NULL,
-                                 NULL,
-                                 NULL,
-                                 av2_cm->features.allow_screen_content_tools);
-
     return return_error;
 }
 
 static INLINE void init_tip_ref_frame(AV2_COMMON* const cm) {
     cm->tip_ref.ref_frame[0] = NONE_FRAME;
     cm->tip_ref.ref_frame[1] = NONE_FRAME;
-
-    cm->tip_ref.tip_frame = (RefCntBuffer*)svt_aom_memalign(32, sizeof(*cm->tip_ref.tip_frame));
-    memset(cm->tip_ref.tip_frame, 0, sizeof(*cm->tip_ref.tip_frame));
-}
-
-static void setup_tip_frame_size(AV2_COMMON* cm) {
-    avm_realloc_tip_frame_buffer(&cm->tip_ref.tip_frame->buf,
-                                 cm->width,
-                                 cm->height,
-                                 cm->seq_params.subsampling_x,
-                                 cm->seq_params.subsampling_y,
-                                 AVM_ENC_NO_SCALE_BORDER,
-                                 32,
-                                 NULL,
-                                 NULL,
-                                 NULL,
-                                 cm->features.allow_screen_content_tools);
 }
 
 static void init_av2_cm_data(AV2_COMMON* cm) {
@@ -1437,8 +1426,6 @@ static SvtErrorType picture_parent_control_set_ctor(PictureParentControlSet* obj
     object_ptr->av2_cm->seq_params.subsampling_y = subsampling_y;
 
     init_av2_cm_data(object_ptr->av2_cm);
-    //TODO allocate only when tip is on
-    setup_tip_frame_size(object_ptr->av2_cm);
 
     SVT_MALLOC_ARRAY(object_ptr->av1x, 1);
 
