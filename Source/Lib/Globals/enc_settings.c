@@ -245,6 +245,11 @@ SvtErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
 
     const int32_t min_config_qindex = svt_av2_get_min_config_qindex(config->encoder_bit_depth);
     const int32_t max_config_qindex = (int32_t)svt_av2_get_max_config_qindex();
+
+    config->max_qp_allowed               = svt_av2_get_max_config_qindex();
+    config->min_qp_allowed               = svt_av2_get_min_config_qindex(config->encoder_bit_depth);
+
+
     if (config->qp < min_config_qindex || config->qp > max_config_qindex) {
         SVT_ERROR("%s must be [%d - %d]\n", config->aq_mode ? "CRF" : "QIndex", min_config_qindex, max_config_qindex);
         return_error = SVT_ErrorBadParameter;

@@ -115,15 +115,30 @@ static void dump_8bit_block_to_file(const char* prefix,
 }
 #endif
 
+// Copy a plane of the (always 16-bit) AVM xd recon into cand_bf->recon, which is 16-bit when MD runs
+// high bit depth and 8-bit otherwise.
+static void copy_xd_plane_to_recon(const uint16_t* src, int src_stride, uint8_t* dst, int dst_stride, int w, int h,
+                                   bool hbd) {
+    if (hbd) {
+        uint16_t* dst16 = (uint16_t*)dst;
+        for (int r = 0; r < h; ++r) {
+            svt_memcpy(&dst16[r * dst_stride], &src[r * src_stride], (size_t)w * sizeof(uint16_t));
+        }
+    } else {
+        svt_convert_16bit_to_8bit((uint16_t*)src, src_stride, dst, dst_stride, w, h);
+    }
+}
+
 static void copy_xd_recon_to_cand_buffer(MACROBLOCKD* xd, ModeDecisionContext* ctx,
                                          ModeDecisionCandidateBuffer* cand_bf) {
+    const bool hbd         = ctx->hbd_md != 0;
     uint8_t*  dst_y        = cand_bf->recon->y_buffer;
     uint16_t* src_y        = xd->plane[0].dst.buf;
     const int y_w          = ctx->blk_geom->bwidth;
     const int y_h          = ctx->blk_geom->bheight;
     const int y_src_stride = xd->plane[0].dst.stride;
     const int y_dst_stride = cand_bf->recon->y_stride;
-    svt_convert_16bit_to_8bit(src_y, y_src_stride, dst_y, y_dst_stride, y_w, y_h);
+    copy_xd_plane_to_recon(src_y, y_src_stride, dst_y, y_dst_stride, y_w, y_h, hbd);
 
     if (!ctx->mds_do_chroma) {
         return;
@@ -138,13 +153,13 @@ static void copy_xd_recon_to_cand_buffer(MACROBLOCKD* xd, ModeDecisionContext* c
     uint16_t* src_u        = xd->plane[1].dst.buf;
     const int u_src_stride = xd->plane[1].dst.stride;
     const int u_dst_stride = cand_bf->recon->u_stride;
-    svt_convert_16bit_to_8bit(src_u, u_src_stride, dst_u, u_dst_stride, uv_w, uv_h);
+    copy_xd_plane_to_recon(src_u, u_src_stride, dst_u, u_dst_stride, uv_w, uv_h, hbd);
 
     uint8_t*  dst_v        = cand_bf->recon->v_buffer;
     uint16_t* src_v        = xd->plane[2].dst.buf;
     const int v_src_stride = xd->plane[2].dst.stride;
     const int v_dst_stride = cand_bf->recon->v_stride;
-    svt_convert_16bit_to_8bit(src_v, v_src_stride, dst_v, v_dst_stride, uv_w, uv_h);
+    copy_xd_plane_to_recon(src_v, v_src_stride, dst_v, v_dst_stride, uv_w, uv_h, hbd);
 }
 
 static void copy_cand_luma_pred_to_xd_dst_buffer(MACROBLOCKD* xd, ModeDecisionContext* ctx,
@@ -155,7 +170,15 @@ static void copy_cand_luma_pred_to_xd_dst_buffer(MACROBLOCKD* xd, ModeDecisionCo
     const int       y_h          = ctx->blk_geom->bheight;
     const int       y_src_stride = cand_bf->pred->y_stride;
     const int       y_dst_stride = xd->plane[0].dst.stride;
-    svt_convert_8bit_to_16bit((uint8_t*)src_y, y_src_stride, dst_y, y_dst_stride, y_w, y_h);
+    if (ctx->hbd_md) {
+        // cand_bf->pred already holds 16-bit samples; plain copy, no expansion
+        const uint16_t* const src16 = (const uint16_t*)src_y;
+        for (int r = 0; r < y_h; ++r) {
+            svt_memcpy(&dst_y[r * y_dst_stride], &src16[r * y_src_stride], (size_t)y_w * sizeof(uint16_t));
+        }
+    } else {
+        svt_convert_8bit_to_16bit((uint8_t*)src_y, y_src_stride, dst_y, y_dst_stride, y_w, y_h);
+    }
 }
 
 #if 0 // not needed
@@ -320,10 +343,16 @@ static void cfl_predict_and_txfm_rd(ModeDecisionContext* ctx, AV2_COMMON* cm, BL
     *out_rate = txfm_rate;
 }
 
+// Read one sample from a recon plane that is 8-bit or 16-bit depending on the MD bit depth.
+// 16-bit picture buffers keep their strides in samples but expose a byte-typed pointer.
+static INLINE uint16_t recon_sample(const uint8_t* plane, uint32_t stride, uint32_t x, uint32_t y, bool hbd) {
+    return hbd ? ((const uint16_t*)plane)[(size_t)y * stride + x] : plane[(size_t)y * stride + x];
+}
+
 static void av2_cfl_stage_neighbor_luma(PictureControlSet* pcs, ModeDecisionContext* ctx, MACROBLOCKD* xd,
                                         ModeDecisionCandidateBuffer* cand_bf) {
     PictureBufferDesc* recon_pic = NULL;
-    svt_aom_get_recon_pic(pcs, &recon_pic, ctx->hbd_md /* 0 here */);
+    svt_aom_get_recon_pic(pcs, &recon_pic, ctx->hbd_md);
     const int frame_width  = (int)recon_pic->width;
     const int frame_height = (int)recon_pic->height;
 
@@ -353,7 +382,8 @@ static void av2_cfl_stage_neighbor_luma(PictureControlSet* pcs, ModeDecisionCont
     // directly from the REAL recon picture, which MD commits block-by-block in decode order
     const uint8_t* const recon_frame = recon_pic->y_buffer;
     const uint32_t       rf_stride   = (uint32_t)recon_pic->y_stride;
-    assert(luma_scratch && !ctx->hbd_md && recon_frame);
+    const bool           hbd         = ctx->hbd_md != 0;
+    assert(luma_scratch && recon_frame);
 
     // >64 dimensions not currently supported
     assert(blk_height <= 64);
@@ -367,15 +397,15 @@ static void av2_cfl_stage_neighbor_luma(PictureControlSet* pcs, ModeDecisionCont
         // Copy the top and left neighbour pixels. Also copy the neighbour luma pixels if the luma neighbour is
         // not a chroma neighbour (4xn blocks, where is_chroma_ref is false). The luma pixels of the current
         // block are copied below (all prediction currently happens only for 16bit buffers so the current pred
-        // cannot be done in place in the recon frame buffer. The recon_frame buffer is 8bit, so cannot memcpy.
+        // cannot be done in place in the recon frame buffer. The recon_frame buffer may be 8bit, so cannot memcpy.
         const int col_end = row < 0                              ? max_col_end
             : row >= blk_height                                  ? 0
             : (row_offset && row < (row_offset << MI_SIZE_LOG2)) ? MIN(blk_width, max_col_end)
             : (col_offset)                                       ? MIN((col_offset << MI_SIZE_LOG2), max_col_end)
                                                                  : 0;
         for (int col = col_start; col < col_end; col++) {
-            luma_scratch[row * scratch_stride + col] =
-                (uint16_t)(recon_frame[(row + blk_org_y) * rf_stride + (col + blk_org_x)]);
+            luma_scratch[row * scratch_stride + col] = recon_sample(
+                recon_frame, rf_stride, (uint32_t)(col + blk_org_x), (uint32_t)(row + blk_org_y), hbd);
         }
     }
 
@@ -636,7 +666,7 @@ static void av2_cfl_prediction(PictureControlSet* pcs, ModeDecisionContext* ctx,
     av2_cfl_stage_neighbor_luma(pcs, ctx, xd, cand_bf);
     {
         PictureBufferDesc* recon_pic = NULL;
-        svt_aom_get_recon_pic(pcs, &recon_pic, ctx->hbd_md /* 0 here */);
+        svt_aom_get_recon_pic(pcs, &recon_pic, ctx->hbd_md);
 
         // intra pred expects xd->plane[0].dst.buf to point at the origin of the current luma block. For 4xN blocks
         // cfl_temp_luma_recon also has the pixels of the luma neighbour (where is_chroma_ref was false) so an
@@ -1084,7 +1114,6 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
         const int blk_height_uv = block_size_high[plane_bsize_uv];
         uint64_t pred_sse = 0;
         {
-            assert(ctx->hbd_md == 0); // temporary
             SpatialFullDistType spatial_full_dist_type_fun = ctx->hbd_md ? svt_full_distortion_kernel16_bits
                                                                          : svt_spatial_full_distortion_kernel;
             PictureBufferDesc*  src = ctx->hbd_md ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
@@ -1122,11 +1151,9 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
             }
         }
 
-        // Pixel-domain distortion: cand_bf->recon is always 8-bit after av2_encode_intra_planes
-        // (copy_xd_recon_to_cand_buffer converts 16-bit xd recon to 8-bit). Use the 8-bit
-        // enhanced_pic as source regardless of hbd_md, since strides are sample-equivalent.
+        // Pixel-domain distortion: copy_xd_recon_to_cand_buffer() writes cand_bf->recon at the MD
+        // buffer depth (16-bit when hbd_md, 8-bit otherwise), so source and kernel follow hbd_md.
         {
-            assert(ctx->hbd_md == 0); // temporary
             SpatialFullDistType spatial_full_dist_type_fun = ctx->hbd_md ? svt_full_distortion_kernel16_bits
                                                                          : svt_spatial_full_distortion_kernel;
             PictureBufferDesc*  src = ctx->hbd_md ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;

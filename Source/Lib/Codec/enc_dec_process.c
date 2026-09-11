@@ -124,7 +124,11 @@ SvtErrorType svt_aom_enc_dec_context_ctor(ThreadContext* thread_ctx, const EncHa
         enc_handle_ptr->enc_dec_tasks_resource_ptr, tasks_index);
 
     // Prediction Buffer
+    // NOTE: pcs->input_frame16bit is now packed once per picture in prepare_input_picture16b()
+    // (md_config_process.c), so the per-SB input_sample16bit_buffer scratch is no longer needed and is
+    // left NULL. Its allocation is kept (under #if 0) for reference.
     ed_ctx->input_sample16bit_buffer = NULL;
+#if 0
     if (ed_ctx->is_16bit) {
         SVT_NEW(ed_ctx->input_sample16bit_buffer,
                 svt_picture_buffer_desc_ctor,
@@ -138,6 +142,7 @@ SvtErrorType svt_aom_enc_dec_context_ctor(ThreadContext* thread_ctx, const EncHa
                     .color_format       = color_format,
                 });
     }
+#endif
     // Mode Decision Context
     SVT_NEW(ed_ctx->md_ctx,
             svt_aom_mode_decision_context_ctor,
@@ -1300,6 +1305,16 @@ void pad_ref_and_set_flags(PictureControlSet* pcs, SequenceControlSet* scs) {
  */
 static void prepare_input_picture(SequenceControlSet* scs, PictureControlSet* pcs, EncDecContext* ctx,
                                   PictureBufferDesc* input_pic, uint32_t sb_org_x, uint32_t sb_org_y) {
+    // NOTE: pcs->input_frame16bit is now constructed once per picture in prepare_input_picture16b()
+    // (md_config_process.c). The per-SB packing below used ctx->input_sample16bit_buffer, which is now
+    // NULL, so it is disabled; kept here (under #if 0) for reference.
+    (void)scs;
+    (void)pcs;
+    (void)ctx;
+    (void)input_pic;
+    (void)sb_org_x;
+    (void)sb_org_y;
+#if 0
     bool     is_16bit  = ctx->is_16bit;
     uint32_t sb_width  = MIN(scs->sb_size, pcs->ppcs->aligned_width - sb_org_x);
     uint32_t sb_height = MIN(scs->sb_size, pcs->ppcs->aligned_height - sb_org_y);
@@ -1412,6 +1427,7 @@ static void prepare_input_picture(SequenceControlSet* scs, PictureControlSet* pc
                                   sb_width >> 1,
                                   sb_height >> 1);
     }
+#endif
 }
 
 /* Derive the min/max SQ block size (in luma samples) that MD is allowed to test for the current

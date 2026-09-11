@@ -67,6 +67,47 @@ void     aom_av1_set_ssim_rdmult(ModeDecisionContext* ctx, PictureControlSet* pc
 static const PredictionFunc product_prediction_fun_table[2] = {svt_av2_intra_prediction,
                                                                svt_aom_inter_pu_prediction_av1};
 
+// AV2 CfL/MHCCP/MRLS: commit this block's final recon (luma + chroma) from blk_ptr->recon_tmp into the
+// REAL recon picture as we go, in decode order. CfL and MRLS both read their neighbor samples directly
+// from the recon pic during MD (av2_cfl_stage_neighbor_luma / av2_mrl_stage_neighbor_luma), so no
+// separate frame buffer is needed. This mirrors copy_recon (coding_loop.c) but runs at the MD commit
+// point; the post-MD bypass copy_recon is skipped when cfl/mhccp/mrls is on so the pic is written
+// exactly once. Skipped for fixed_partition: there MD writes the pic directly (mode_decision.c) and
+// recon_tmp is not populated.
+// recon_tmp and the selected recon pic are both at the encoder bit depth, so this is a plain copy;
+// bytes_per_sample follows hbd_md.
+static void copy_blk_recon_to_recon_pic(PictureControlSet* pcs, ModeDecisionContext* ctx, int org_x, int org_y,
+                                          int bwidth, int bheight, int org_x_uv, int org_y_uv, int bwidth_uv,
+                                          int bheight_uv, bool has_chroma) {
+    if (ctx->fixed_partition || !ctx->blk_ptr->recon_tmp) {
+        return;
+    }
+    if (!(pcs->ppcs->av2_cm->seq_params.enable_cfl_intra || pcs->ppcs->av2_cm->seq_params.enable_mhccp ||
+          pcs->ppcs->av2_cm->seq_params.enable_mrls)) {
+        return;
+    }
+    PictureBufferDesc* recon_pic = NULL;
+    svt_aom_get_recon_pic(pcs, &recon_pic, ctx->hbd_md);
+    const PictureBufferDesc* const rt = ctx->blk_ptr->recon_tmp;
+    const size_t                   bps = ctx->hbd_md ? sizeof(uint16_t) : sizeof(uint8_t);
+
+    uint8_t* const yp = recon_pic->y_buffer + ((size_t)org_y * recon_pic->y_stride + (size_t)org_x) * bps;
+    for (int r = 0; r < bheight; ++r) {
+        svt_memcpy(yp + (size_t)r * recon_pic->y_stride * bps, rt->y_buffer + (size_t)r * rt->y_stride * bps,
+                   (size_t)bwidth * bps);
+    }
+    if (has_chroma) {
+        uint8_t* const up = recon_pic->u_buffer + ((size_t)org_y_uv * recon_pic->u_stride + (size_t)org_x_uv) * bps;
+        uint8_t* const vp = recon_pic->v_buffer + ((size_t)org_y_uv * recon_pic->v_stride + (size_t)org_x_uv) * bps;
+        for (int r = 0; r < bheight_uv; ++r) {
+            svt_memcpy(up + (size_t)r * recon_pic->u_stride * bps, rt->u_buffer + (size_t)r * rt->u_stride * bps,
+                       (size_t)bwidth_uv * bps);
+            svt_memcpy(vp + (size_t)r * recon_pic->v_stride * bps, rt->v_buffer + (size_t)r * rt->v_stride * bps,
+                       (size_t)bwidth_uv * bps);
+        }
+    }
+}
+
 /***************************************************
 * Update Neighbor Arrays from blk_ptr  ->  ctx->na
 ***************************************************/
@@ -260,41 +301,9 @@ static void update_ctx_na_from_blk(PictureControlSet* pcs, ModeDecisionContext* 
                                                 org_y,
                                                 bwidth,
                                                 bheight);
-            // AV2 CfL/MHCCP/MRLS: commit this block's final recon (luma + chroma) into the REAL recon
-            // picture as we go, in decode order. CfL and MRLS both read their neighbor luma directly
-            // from the recon pic during MD (av2_cfl_stage_neighbor_luma / av2_mrl_stage_neighbor_luma),
-            // so no separate frame buffer is needed. This mirrors copy_recon (coding_loop.c) but runs
-            // here at the MD commit point; the post-MD bypass copy_recon is skipped when cfl/mhccp/mrls
-            // is on so the pic is written exactly once.
-            // Skipped for fixed_partition: there MD writes the pic directly (mode_decision.c) and
-            // recon_tmp is not populated.
-            if (!ctx->fixed_partition && ctx->blk_ptr->recon_tmp &&
-                (pcs->ppcs->av2_cm->seq_params.enable_cfl_intra || pcs->ppcs->av2_cm->seq_params.enable_mhccp ||
-                 pcs->ppcs->av2_cm->seq_params.enable_mrls)) {
-                PictureBufferDesc* recon_pic = NULL;
-                svt_aom_get_recon_pic(pcs, &recon_pic, 0);
-                const PictureBufferDesc* const rt = ctx->blk_ptr->recon_tmp;
-                uint8_t* const yp = recon_pic->y_buffer + (uint32_t)org_y * recon_pic->y_stride + (uint32_t)org_x;
-                for (int r = 0; r < bheight; ++r) {
-                    svt_memcpy(yp + (uint32_t)r * recon_pic->y_stride,
-                               rt->y_buffer + (uint32_t)r * rt->y_stride,
-                               (size_t)bwidth * sizeof(uint8_t));
-                }
-                if (has_chroma) {
-                    uint8_t* const up = recon_pic->u_buffer + (uint32_t)blk_origin_y_uv * recon_pic->u_stride +
-                        (uint32_t)blk_origin_x_uv;
-                    uint8_t* const vp = recon_pic->v_buffer + (uint32_t)blk_origin_y_uv * recon_pic->v_stride +
-                        (uint32_t)blk_origin_x_uv;
-                    for (int r = 0; r < bheight_uv; ++r) {
-                        svt_memcpy(up + (uint32_t)r * recon_pic->u_stride,
-                                   rt->u_buffer + (uint32_t)r * rt->u_stride,
-                                   (size_t)bwidth_uv * sizeof(uint8_t));
-                        svt_memcpy(vp + (uint32_t)r * recon_pic->v_stride,
-                                   rt->v_buffer + (uint32_t)r * rt->v_stride,
-                                   (size_t)bwidth_uv * sizeof(uint8_t));
-                    }
-                }
-            }
+            copy_blk_recon_to_recon_pic(
+                pcs, ctx, org_x, org_y, bwidth, bheight, blk_origin_x_uv, blk_origin_y_uv, bwidth_uv, bheight_uv,
+                has_chroma);
             if (ctx->txs_ctrls.enabled) {
                 svt_aom_update_recon_neighbor_array(pcs->md_tx_depth_1_luma_recon_na[MD_NEIGHBOR_ARRAY_INDEX][tile_idx],
                                                     ctx->blk_ptr->neigh_top_recon[0],
@@ -335,6 +344,9 @@ static void update_ctx_na_from_blk(PictureControlSet* pcs, ModeDecisionContext* 
                                                      org_y,
                                                      bwidth,
                                                      bheight);
+            copy_blk_recon_to_recon_pic(
+                pcs, ctx, org_x, org_y, bwidth, bheight, blk_origin_x_uv, blk_origin_y_uv, bwidth_uv, bheight_uv,
+                has_chroma);
             if (ctx->txs_ctrls.enabled) {
                 svt_aom_update_recon_neighbor_array16bit(
                     pcs->md_tx_depth_1_luma_recon_na_16bit[MD_NEIGHBOR_ARRAY_INDEX][tile_idx],
@@ -3889,6 +3901,13 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
  */
 static PictureBufferDesc* pad_hbd_pictures(SequenceControlSet* scs, PictureControlSet* pcs, ModeDecisionContext* ctx,
                                            PictureBufferDesc* in_pic) {
+    (void)scs;
+    (void)ctx;
+    (void)in_pic;
+    // NOTE: pcs->input_frame16bit is now constructed once per picture in prepare_input_picture16b()
+    // (md_config_process.c), packing the true high-bit-depth samples for the whole frame. The per-SB
+    // packing below is therefore redundant and disabled; kept here (under #if 0) for reference.
+#if 0
     uint32_t sb_org_x = ctx->sb_origin_x;
     uint32_t sb_org_y = ctx->sb_origin_y;
     //perform the packing of 10bit if not done in previous PD passes
@@ -3962,6 +3981,7 @@ static PictureBufferDesc* pad_hbd_pictures(SequenceControlSet* scs, PictureContr
 
         ctx->hbd_pack_done = 1;
     }
+#endif
     return pcs->input_frame16bit;
 }
 

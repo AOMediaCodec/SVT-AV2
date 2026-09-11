@@ -1380,7 +1380,8 @@ static SvtErrorType picture_parent_control_set_ctor(PictureParentControlSet* obj
     object_ptr->av2_cm->width                    = init_data_ptr->picture_width;
     object_ptr->av2_cm->height                   = init_data_ptr->picture_height;
     object_ptr->av2_cm->seq_params.subsampling_x = subsampling_x;
-    object_ptr->av2_cm->seq_params.subsampling_y = subsampling_y;
+    object_ptr->av2_cm->seq_params.subsampling_y = subsampling_y;   
+    object_ptr->av2_cm->seq_params.bit_depth = (int)init_data_ptr->bit_depth;
 
     init_av2_cm_data(object_ptr->av2_cm);
 

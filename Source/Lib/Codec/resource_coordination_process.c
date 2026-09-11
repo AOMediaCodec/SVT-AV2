@@ -504,7 +504,8 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     p->single_picture_header_flag = 0;
     p->seq_max_level_idx          = set_bitstream_level_tier(
         scs->seq_header.max_frame_width, scs->seq_header.max_frame_height, scs->frame_rate, NULL);
-    p->bit_depth     = 8;
+
+    p->bit_depth     = (int)scs->static_config.encoder_bit_depth;
     p->subsampling_x = 1; /* 4:2:0 */
     p->subsampling_y = 1;
     //p->num_bits_width                          = 8;
