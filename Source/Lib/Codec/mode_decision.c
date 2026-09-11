@@ -823,8 +823,7 @@ static void av2_inject_cwp_candidates(PictureControlSet* pcs, ModeDecisionContex
     *cand_total_cnt = cand_idx;
 }
 
-static void av2_inject_tip_near_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx,
-                                           uint32_t* cand_total_cnt) {
+static void av2_inject_tip_near_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t* cand_total_cnt) {
     const AV2_COMMON* const cm         = pcs->ppcs->av2_cm;
     uint32_t                cand_idx   = *cand_total_cnt;
     ModeDecisionCandidate*  cand_array = ctx->fast_cand_array;
@@ -834,27 +833,14 @@ static void av2_inject_tip_near_candidates(PictureControlSet* pcs, ModeDecisionC
     if (!is_tip_allowed(cm, xd)) {
         return;
     }
-    const MV_REFERENCE_FRAME rf[2]             = {TIP_FRAME, NONE_FRAME};
-    const int                cap_max_drl_index = get_drl_refmv_count(cm->features.max_drl_bits, x, rf, NEARMV, 0, 0, 0, 0);
-    int_mv                   injected_mvs[MAX_REF_MV_STACK_SIZE];
-    uint8_t                  injected_mv_count = 0;
+    const MV_REFERENCE_FRAME rf[2] = {TIP_FRAME, NONE_FRAME};
+    const int cap_max_drl_index    = get_drl_refmv_count(cm->features.max_drl_bits, x, rf, NEARMV, 0, 0, 0, 0);
 
     for (uint8_t drli = 0; drli < cap_max_drl_index; drli++) {
         const int_mv to_inj_mv = xd->ref_mv_stack[rf[0]][drli].this_mv;
         if (ctx->corrupted_mv_check && !check_mv_validity(to_inj_mv)) {
             continue;
         }
-        bool already_injected = false;
-        for (uint8_t i = 0; i < injected_mv_count; i++) {
-            if (injected_mvs[i].as_int == to_inj_mv.as_int) {
-                already_injected = true;
-                break;
-            }
-        }
-        if (already_injected) {
-            continue;
-        }
-        injected_mvs[injected_mv_count++] = to_inj_mv;
 
         ModeDecisionCandidate* cand       = &cand_array[cand_idx];
         cand->block_mi.mode               = SV1_NEARMV;
@@ -882,7 +868,6 @@ static void av2_inject_tip_near_candidates(PictureControlSet* pcs, ModeDecisionC
 
 static void av2_inject_near_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t* cand_total_cnt,
                                        const bool allow_bipred) {
-    const AV2_COMMON* const cm         = pcs->ppcs->av2_cm;
     uint32_t               cand_idx   = *cand_total_cnt;
     ModeDecisionCandidate* cand_array = ctx->fast_cand_array;
 
@@ -1464,8 +1449,7 @@ static void av2_inj_non_simple_modes(PictureControlSet* pcs, ModeDecisionContext
     *cand_total_cnt = cand_count;
 }
 
-static void av2_inject_tip_new_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx,
-                                          uint32_t* cand_total_cnt) {
+static void av2_inject_tip_new_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t* cand_total_cnt) {
     const AV2_COMMON* const cm         = pcs->ppcs->av2_cm;
     uint32_t                cand_idx   = *cand_total_cnt;
     ModeDecisionCandidate*  cand_array = ctx->fast_cand_array;
@@ -1549,7 +1533,6 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
     const MeCandidate*      me_results       = pcs->ppcs->pa_me_data->me_results[ctx->me_sb_addr];
     MACROBLOCKD* const     xd               = &ctx->av2x->e_mbd;
     MB_MODE_INFO*          mi0org           = xd->mi[0];
-    BLOCK_SIZE              bsize            = xd->mi[0]->sb_type[xd->tree_type == CHROMA_PART];
 
     SAVE_MI(mi0org, xd->mi[0]);
 
@@ -1565,7 +1548,7 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
             if (!svt_aom_is_valid_unipred_ref(ctx, PA_ME_GROUP, rf[0])) {
                 continue;
             }
-            int_mv to_inj_mv = {0};
+            int_mv to_inj_mv    = {0};
             to_inj_mv.as_mv.col = ctx->sb_me_mv[rf[0]].x;
             to_inj_mv.as_mv.row = ctx->sb_me_mv[rf[0]].y;
 

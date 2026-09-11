@@ -579,7 +579,7 @@ void* svt_aom_picture_manager_kernel(void* input_ptr) {
                 av2_cm->cur_frame      = &child_pcs->avm_ref_buf;
                 av2_cm->cur_frame->mvs = NULL;
             }
-            av2_cm->tip_ref.tip_frame = &child_pcs->tip_ref_buf;
+            av2_cm->tip_ref.tip_frame = &child_pcs->tip_frame;
             { // init cur_frame fields
                 av2_cm->cur_frame->display_order_hint = (unsigned int)entry_ppcs->picture_number;
                 av2_cm->cur_frame->frame_type         = entry_ppcs->frm_hdr.frame_type;
