@@ -38,6 +38,9 @@ void avm_yv12_partial_coloc_copy_v_c(const YV12_BUFFER_CONFIG* src_bc, YV12_BUFF
                                      int vstart, int vend);
 #define avm_yv12_partial_coloc_copy_v avm_yv12_partial_coloc_copy_v_c
 
+void avm_extend_frame_borders_c(YV12_BUFFER_CONFIG* ybf, const int num_planes, bool decoding);
+#define avm_extend_frame_borders avm_extend_frame_borders_c
+
 #ifdef __cplusplus
 }
 #endif

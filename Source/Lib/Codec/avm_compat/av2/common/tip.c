@@ -14,6 +14,7 @@
 #include "av2/common/tip.h"
 #include "config/avm_scale_rtcd.h"
 #include "config/avm_dsp_rtcd.h"
+#include "config/av2_rtcd.h"
 #include "av2/common/reconinter.h"
 #include "pic_buffer_desc.h"
 #include "svt_malloc.h"
@@ -990,8 +991,7 @@ static AVM_INLINE void tip_setup_tip_frame_planes(
                             blk_col_end, mvs_stride, unit_blk_size,
                             MAX_BLOCK_SIZE_WITH_SAME_MV, mc_buf, tmp_conv_dst,
                             calc_subpel_params_func, copy_refined_mvs);
-  //CHKN_TIP_TODO
-  avm_extend_frame_borders_c(&cm->tip_ref.tip_frame->buf, av2_num_planes(cm),
+  avm_extend_frame_borders(&cm->tip_ref.tip_frame->buf, av2_num_planes(cm),
                            cm->decoding);
 }
 
