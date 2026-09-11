@@ -539,18 +539,42 @@ static bool me_based_cdef_skip(PictureControlSet* pcs) {
  ******************************************************/
 static void prepare_input_picture16b(SequenceControlSet* scs, PictureControlSet* pcs, PictureBufferDesc* input_pic_8bit,
                                      PictureBufferDesc* input_pic_16bit) {
-    (void)scs;
     (void)pcs;
+
+    // For a genuine high-bit-depth source, enhanced_pic stores the samples as an 8-bit MSB plane
+    // (y/u/v_buffer) plus a compressed 2-bit LSB plane (*_buffer_bit_inc, 4 pixels packed per byte).
+    // A plain 8->16 widen (svt_convert_8bit_to_16bit) drops the 2 low bits and yields only
+    // 8-bit-precision samples. Combine both planes here so pcs->input_frame16bit holds the true
+    // high-bit-depth input for the entire frame - this is now the single point of construction and
+    // replaces the per-SB packing that pad_hbd_pictures / EncDec prepare_input_picture used to do.
+    const bool is_hbd = scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT;
+
+    // svt_compressed_packmsb consumes (width / 4) bytes of the 2-bit plane per row, so round the
+    // packed width up to a multiple of 4. The extra (<4) columns fall inside the border region that
+    // the padding step below overwrites, so no stale samples remain inside [0, width).
+    const uint32_t y_w  = is_hbd ? ((input_pic_8bit->width + 3) & ~3u) : input_pic_8bit->width;
+    const uint32_t uv_w = is_hbd ? (((input_pic_8bit->width >> 1) + 3) & ~3u) : (input_pic_8bit->width >> 1);
 
     // Convert Y plane (luma)
     uint8_t*  buf_8bit_y  = input_pic_8bit->y_buffer;
     uint16_t* buf_16bit_y = (uint16_t*)input_pic_16bit->y_buffer;
-    svt_convert_8bit_to_16bit(buf_8bit_y,
-                              input_pic_8bit->y_stride,
-                              buf_16bit_y,
-                              input_pic_16bit->y_stride,
-                              input_pic_8bit->width,
-                              input_pic_8bit->height);
+    if (is_hbd) {
+        svt_aom_compressed_pack_sb(buf_8bit_y,
+                                   input_pic_8bit->y_stride,
+                                   input_pic_8bit->y_buffer_bit_inc,
+                                   input_pic_8bit->y_stride / 4,
+                                   buf_16bit_y,
+                                   input_pic_16bit->y_stride,
+                                   y_w,
+                                   input_pic_8bit->height);
+    } else {
+        svt_convert_8bit_to_16bit(buf_8bit_y,
+                                  input_pic_8bit->y_stride,
+                                  buf_16bit_y,
+                                  input_pic_16bit->y_stride,
+                                  y_w,
+                                  input_pic_8bit->height);
+    }
 
     // Generate padding separately in case input_pic_8bit/input_pic_16bit have different border sizes
     svt_aom_generate_padding16_bit(buf_16bit_y,
@@ -563,12 +587,23 @@ static void prepare_input_picture16b(SequenceControlSet* scs, PictureControlSet*
     // Convert U plane (Cb chroma)
     uint8_t*  buf_8bit_u  = input_pic_8bit->u_buffer;
     uint16_t* buf_16bit_u = (uint16_t*)input_pic_16bit->u_buffer;
-    svt_convert_8bit_to_16bit(buf_8bit_u,
-                              input_pic_8bit->u_stride,
-                              buf_16bit_u,
-                              input_pic_16bit->u_stride,
-                              input_pic_8bit->width >> 1,
-                              input_pic_8bit->height >> 1);
+    if (is_hbd) {
+        svt_aom_compressed_pack_sb(buf_8bit_u,
+                                   input_pic_8bit->u_stride,
+                                   input_pic_8bit->u_buffer_bit_inc,
+                                   input_pic_8bit->u_stride / 4,
+                                   buf_16bit_u,
+                                   input_pic_16bit->u_stride,
+                                   uv_w,
+                                   input_pic_8bit->height >> 1);
+    } else {
+        svt_convert_8bit_to_16bit(buf_8bit_u,
+                                  input_pic_8bit->u_stride,
+                                  buf_16bit_u,
+                                  input_pic_16bit->u_stride,
+                                  uv_w,
+                                  input_pic_8bit->height >> 1);
+    }
 
     // Generate padding separately in case input_pic_8bit/input_pic_16bit have different border sizes
     svt_aom_generate_padding16_bit(buf_16bit_u,
@@ -581,12 +616,23 @@ static void prepare_input_picture16b(SequenceControlSet* scs, PictureControlSet*
     // Convert V plane (Cr chroma)
     uint8_t*  buf_8bit_v  = input_pic_8bit->v_buffer;
     uint16_t* buf_16bit_v = (uint16_t*)input_pic_16bit->v_buffer;
-    svt_convert_8bit_to_16bit(buf_8bit_v,
-                              input_pic_8bit->v_stride,
-                              buf_16bit_v,
-                              input_pic_16bit->v_stride,
-                              input_pic_8bit->width >> 1,
-                              input_pic_8bit->height >> 1);
+    if (is_hbd) {
+        svt_aom_compressed_pack_sb(buf_8bit_v,
+                                   input_pic_8bit->v_stride,
+                                   input_pic_8bit->v_buffer_bit_inc,
+                                   input_pic_8bit->v_stride / 4,
+                                   buf_16bit_v,
+                                   input_pic_16bit->v_stride,
+                                   uv_w,
+                                   input_pic_8bit->height >> 1);
+    } else {
+        svt_convert_8bit_to_16bit(buf_8bit_v,
+                                  input_pic_8bit->v_stride,
+                                  buf_16bit_v,
+                                  input_pic_16bit->v_stride,
+                                  uv_w,
+                                  input_pic_8bit->height >> 1);
+    }
 
     // Generate padding separately in case input_pic_8bit/input_pic_16bit have different border sizes
     svt_aom_generate_padding16_bit(buf_16bit_v,

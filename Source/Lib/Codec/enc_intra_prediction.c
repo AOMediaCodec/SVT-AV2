@@ -782,9 +782,14 @@ SvtErrorType svt_aom_update_neighbor_samples_array_open_loop_mb_recon(
     return return_error;
 }
 
+// Read one sample from a recon plane that is 8-bit or 16-bit depending on the MD bit depth.
+static INLINE uint16_t recon_sample(const uint8_t* plane, uint32_t stride, uint32_t x, uint32_t y, bool hbd) {
+    return hbd ? ((const uint16_t*)plane)[(size_t)y * stride + x] : plane[(size_t)y * stride + x];
+}
+
 static void av2_cfl_stage_neighbor_chroma(ModeDecisionContext* ctx, MACROBLOCKD* xd, int32_t plane) {
     PictureBufferDesc* recon_pic = NULL;
-    svt_aom_get_recon_pic(ctx->pcs, &recon_pic, ctx->hbd_md /* 0 here */);
+    svt_aom_get_recon_pic(ctx->pcs, &recon_pic, ctx->hbd_md);
     const int            chroma_width   = (int)recon_pic->width >> 1; // 4:2:0 chroma frame dims: edge clamps only
     const int            chroma_height  = (int)recon_pic->height >> 1;
     const int            chroma_org_x   = (int)ctx->round_origin_x >> 1; // block chroma origin
@@ -799,7 +804,8 @@ static void av2_cfl_stage_neighbor_chroma(ModeDecisionContext* ctx, MACROBLOCKD*
     uint16_t* const      chroma_scratch = ctx->cfl_temp_chroma_recon;
     const uint8_t* const recon_frame    = (plane == 1) ? recon_pic->u_buffer : recon_pic->v_buffer;
     const uint32_t       rf_stride      = (plane == 1) ? (uint32_t)recon_pic->u_stride : (uint32_t)recon_pic->v_stride;
-    assert(chroma_scratch && recon_frame && !ctx->hbd_md); // enforced by the CfL gate
+    const bool           hbd            = ctx->hbd_md != 0;
+    assert(chroma_scratch && recon_frame);
     (void)xd;
 
     // Above band: rows -1..-margin across the block width (+ MHCCP right extension) and the corner
@@ -819,8 +825,8 @@ static void av2_cfl_stage_neighbor_chroma(ModeDecisionContext* ctx, MACROBLOCKD*
             if (chroma_org_y - d < 0) {
                 continue;
             }
-            chroma_scratch[(uint32_t)(margin - d) * scratch_stride + local_x] =
-                recon_frame[(uint32_t)(chroma_org_y - d) * rf_stride + frame_x];
+            chroma_scratch[(uint32_t)(margin - d) * scratch_stride + local_x] = recon_sample(
+                recon_frame, rf_stride, frame_x, (uint32_t)(chroma_org_y - d), hbd);
         }
     }
 
@@ -839,8 +845,8 @@ static void av2_cfl_stage_neighbor_chroma(ModeDecisionContext* ctx, MACROBLOCKD*
             if (chroma_org_x - d < 0) {
                 continue;
             }
-            chroma_scratch[local_y * scratch_stride + (uint32_t)(margin - d)] =
-                recon_frame[frame_y * rf_stride + (uint32_t)(chroma_org_x - d)];
+            chroma_scratch[local_y * scratch_stride + (uint32_t)(margin - d)] = recon_sample(
+                recon_frame, rf_stride, (uint32_t)(chroma_org_x - d), frame_y, hbd);
         }
     }
 }
@@ -849,7 +855,7 @@ static void av2_cfl_stage_neighbor_chroma(ModeDecisionContext* ctx, MACROBLOCKD*
 // into ctx->mrl_temp_luma_recon, for MRLS (mrl_index != 0) prediction.
 static void av2_mrl_stage_neighbor_luma(ModeDecisionContext* ctx) {
     PictureBufferDesc* recon_pic = NULL;
-    svt_aom_get_recon_pic(ctx->pcs, &recon_pic, ctx->hbd_md /* 0 here */);
+    svt_aom_get_recon_pic(ctx->pcs, &recon_pic, ctx->hbd_md);
     const int            frame_width    = (int)recon_pic->width;
     const int            frame_height   = (int)recon_pic->height;
     const int            blk_org_x      = (int)ctx->blk_org_x;
@@ -860,7 +866,8 @@ static void av2_mrl_stage_neighbor_luma(ModeDecisionContext* ctx) {
     uint16_t* const      luma_scratch   = ctx->mrl_temp_luma_recon;
     const uint8_t* const recon_frame    = recon_pic->y_buffer;
     const uint32_t       rf_stride      = (uint32_t)recon_pic->y_stride;
-    assert(luma_scratch && !ctx->hbd_md && recon_frame);
+    const bool           hbd            = ctx->hbd_md != 0;
+    assert(luma_scratch && recon_frame);
 
     // SB-row-boundary clamp.
     const bool is_sb_boundary = (blk_org_y % ctx->sb_size) == 0;
@@ -876,8 +883,8 @@ static void av2_mrl_stage_neighbor_luma(ModeDecisionContext* ctx) {
             if (blk_org_y - d < 0) {
                 continue;
             }
-            luma_scratch[(uint32_t)(align_margin - d) * scratch_stride + local_x] =
-                recon_frame[(uint32_t)(blk_org_y - d) * rf_stride + frame_x];
+            luma_scratch[(uint32_t)(align_margin - d) * scratch_stride + local_x] = recon_sample(
+                recon_frame, rf_stride, frame_x, (uint32_t)(blk_org_y - d), hbd);
         }
     }
 
@@ -890,8 +897,8 @@ static void av2_mrl_stage_neighbor_luma(ModeDecisionContext* ctx) {
             if (blk_org_x - d < 0) {
                 continue;
             }
-            luma_scratch[local_y * scratch_stride + (uint32_t)(align_margin - d)] =
-                recon_frame[frame_y * rf_stride + (uint32_t)(blk_org_x - d)];
+            luma_scratch[local_y * scratch_stride + (uint32_t)(align_margin - d)] = recon_sample(
+                recon_frame, rf_stride, (uint32_t)(blk_org_x - d), frame_y, hbd);
         }
     }
 
@@ -904,8 +911,8 @@ static void av2_mrl_stage_neighbor_luma(ModeDecisionContext* ctx) {
             if (blk_org_x - dx < 0) {
                 continue;
             }
-            luma_scratch[(uint32_t)(align_margin - dy) * scratch_stride + (uint32_t)(align_margin - dx)] =
-                recon_frame[(uint32_t)(blk_org_y - dy) * rf_stride + (uint32_t)(blk_org_x - dx)];
+            luma_scratch[(uint32_t)(align_margin - dy) * scratch_stride + (uint32_t)(align_margin - dx)] = recon_sample(
+                recon_frame, rf_stride, (uint32_t)(blk_org_x - dx), (uint32_t)(blk_org_y - dy), hbd);
         }
     }
 }
@@ -920,7 +927,7 @@ void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, M
     xd->cfl.dc_pred_is_cached[CFL_PRED_V] = 0;
     uint16_t                  top_neigh_array[(64 * 2 + 1) * 2];
     uint16_t                  left_neigh_array[(64 * 2 + 1) * 2];
-    const int                 is_16bit    = 0;
+    const int                 is_16bit    = !!ctx->hbd_md;
     int32_t                   start_plane = (ctx->uv_intra_comp_only) ? 1 : 0;
     int32_t                   end_plane   = ctx->mds_do_chroma && xd->is_chroma_ref ? MAX_PLANES : 1;
 
@@ -977,20 +984,26 @@ void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, M
             : plane == 1                            ? (is_16bit ? ctx->cb_recon_na_16bit : ctx->recon_neigh_cb)
                                                     : (is_16bit ? ctx->cr_recon_na_16bit : ctx->recon_neigh_cr);
 
-        // Copy neighbour arrays
+
+        const uint16_t* const top_16      = (const uint16_t*)recon_neigh->top_array;
+        const uint16_t* const left_16     = (const uint16_t*)recon_neigh->left_array;
+        const uint16_t* const top_left_16 = (const uint16_t*)recon_neigh->top_left_array;
         if (blk_org_y != 0) {
             for (int i = 0; i < (bwidth * 2); i++) {
-                top_neigh_array[1 + i] = (uint16_t)(recon_neigh->top_array[blk_org_x + i]);
+                top_neigh_array[1 + i] = is_16bit ? top_16[blk_org_x + i]
+                                                  : (uint16_t)(recon_neigh->top_array[blk_org_x + i]);
             }
         }
         if (blk_org_x != 0) {
             for (int i = 0; i < (bheight * 2); i++) {
-                left_neigh_array[1 + i] = (uint16_t)(recon_neigh->left_array[blk_org_y + i]);
+                left_neigh_array[1 + i] = is_16bit ? left_16[blk_org_y + i]
+                                                   : (uint16_t)(recon_neigh->left_array[blk_org_y + i]);
             }
         }
         if (blk_org_y != 0 && blk_org_x != 0) {
-            top_neigh_array[0] = left_neigh_array[0] =
-                (uint16_t)(recon_neigh->top_left_array[recon_neigh->max_pic_h + blk_org_x - blk_org_y]);
+            const int tl_idx   = recon_neigh->max_pic_h + blk_org_x - blk_org_y;
+            top_neigh_array[0] = left_neigh_array[0] = is_16bit ? top_left_16[tl_idx]
+                                                                : (uint16_t)(recon_neigh->top_left_array[tl_idx]);
         }
 
         /* Ensure predictor dispatch tables are initialised (lazy, idempotent). */
@@ -1026,15 +1039,27 @@ void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, M
             ctx->mrl_recon_staged             = false;
         }
 
-        //convert result from pred_buf16 to pred_buf
-        int      dst_offset_x = 0;
-        int      dst_offset_y = 0;
-        uint8_t* dst          = cand_bf->pred->buffer[plane] +
-            ((dst_offset_x + (dst_offset_y)*cand_bf->pred->stride[plane]) << is_16bit);
-        int32_t dst_stride = cand_bf->pred->stride[plane];
-        for (int r = 0; r < tx_size_high[tx_size]; ++r) {
-            for (int c = 0; c < tx_size_wide[tx_size]; ++c) {
-                dst[r * dst_stride + c] = (uint8_t)cand_bf->pred_buf16[plane][r * cand_bf->pred_stride16 + c];
+        //copy result from pred_buf16 to pred_buf
+        const int dst_offset_x = 0;
+        const int dst_offset_y = 0;
+        const int32_t dst_stride = cand_bf->pred->stride[plane];
+        const int     copy_w     = tx_size_wide[tx_size];
+        const int     copy_h     = tx_size_high[tx_size];
+        uint8_t*      dst        = cand_bf->pred->buffer[plane] +
+            ((dst_offset_x + (dst_offset_y)*dst_stride) << is_16bit);
+        if (is_16bit) {
+            //CHKN_10B_TODO: remove the copy
+            uint16_t* dst16 = (uint16_t*)dst;
+            for (int r = 0; r < copy_h; ++r) {
+                svt_memcpy(&dst16[r * dst_stride],
+                           &cand_bf->pred_buf16[plane][r * cand_bf->pred_stride16],
+                           (size_t)copy_w * sizeof(uint16_t));
+            }
+        } else {
+            for (int r = 0; r < copy_h; ++r) {
+                for (int c = 0; c < copy_w; ++c) {
+                    dst[r * dst_stride + c] = (uint8_t)cand_bf->pred_buf16[plane][r * cand_bf->pred_stride16 + c];
+                }
             }
         }
     }

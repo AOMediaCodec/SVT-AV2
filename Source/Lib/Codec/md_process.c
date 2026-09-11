@@ -371,9 +371,13 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
         uint32_t mds1_count[CAND_CLASS_TOTAL];
         uint32_t mds2_count[CAND_CLASS_TOTAL];
         uint32_t mds3_count[CAND_CLASS_TOTAL];
+
+        const int32_t min_qp_allowed = scs->static_config.min_qp_allowed;
+        const int32_t max_qp_allowed = scs->static_config.max_qp_allowed;
         for (uint8_t pic_type = 0; pic_type < NICS_PIC_TYPE; pic_type++) {
-            for (uint16_t qp = scs->static_config.min_qp_allowed; qp <= scs->static_config.max_qp_allowed; qp++) {
-                svt_aom_set_nics(scs, &scaling_ctrls, mds1_count, mds2_count, mds3_count, pic_type, qp);
+            for (int32_t qp = min_qp_allowed; qp <= max_qp_allowed; qp++) {
+                svt_aom_set_nics(
+                    scs, &scaling_ctrls, mds1_count, mds2_count, mds3_count, pic_type, (uint32_t)MAX(0, qp)); //CHKN_10B_TODO
 
                 uint32_t nics = 0;
                 for (CandClass cidx = CAND_CLASS_0; cidx < CAND_CLASS_TOTAL; cidx++) {
