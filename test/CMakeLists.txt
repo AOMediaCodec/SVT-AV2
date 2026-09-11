@@ -83,6 +83,7 @@ set(arch_neutral_files
 
 set(multi_arch_files
     AdaptiveScanTest.cc
+    AvmHbdSadTest.cc
     BlockErrorTest.cc
     CompoundUtilTest.cc
     Convolve2dSrPerfTest.cc

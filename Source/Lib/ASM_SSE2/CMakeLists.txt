@@ -34,6 +34,7 @@ set(all_files
     avm_high_subpixel_bilinear_sse2.asm
     avm_highbd_intrapred_asm_sse2.asm
     avm_highbd_intrapred_sse2.c
+    avm_highbd_sad_sse2.asm
     avm_highbd_subtract_sse2.c
     avm_highbd_variance_sse2.c
     cdef_block_sse2.c
