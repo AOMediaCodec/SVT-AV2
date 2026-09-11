@@ -57,15 +57,15 @@ typedef enum {
     CDF_DBG_Y_MODE_SET,
     CDF_DBG_Y_MODE_OFFSET,
     CDF_DBG_NUM_CTX
-} CdfDbg2Id;
+} CdfDbgId;
 
-static const char* const g_cdf_dbg2_tag[CDF_DBG_NUM_CTX] = {
+static const char* const g_cdf_dbg_tag[CDF_DBG_NUM_CTX] = {
     "skip_mode",     "intra_inter", "intrabc",        "skip_txfm",  "morph_pred",    "warp_extend",  "warp_causal",
     "y_mode_idx",    "mrl",         "multi_line_mrl", "cfl",        "do_split",      "square_split", "rect_type",
     "ext_partition", "four_way",    "dc_sign",        "y_mode_set", "y_mode_offset",
 };
 
-#define CDF_DBG2_CAP (1 << 16)
+#define CDF_DBG_CAP (1 << 16)
 #define CDF_DBG_MAX_SYMBOLS 16 // update_cdf() supports at most 16 symbols.
 
 typedef struct CdfDbgSnapshot {
@@ -76,55 +76,55 @@ typedef struct CdfDbgSnapshot {
     int          symbol;
 } CdfDbgSnapshot;
 
-typedef struct CdfDbg2Fifo {
-    CdfDbgSnapshot val[CDF_DBG2_CAP];
+typedef struct CdfDbgFifo {
+    CdfDbgSnapshot val[CDF_DBG_CAP];
     int64_t        widx;
     int64_t        ridx;
-} CdfDbg2Fifo;
+} CdfDbgFifo;
 
-extern CdfDbg2Fifo g_cdf_dbg2[CDF_DBG_NUM_CTX];
-extern CdfDbgStats g_cdf_dbg2_stats[CDF_DBG_NUM_CTX];
+extern CdfDbgFifo  g_cdf_dbg[CDF_DBG_NUM_CTX];
+extern CdfDbgStats g_cdf_dbg_stats[CDF_DBG_NUM_CTX];
 
-static INLINE void cdf_dbg2_finish_all(void) {
+static INLINE void cdf_dbg_finish_all(void) {
     for (int i = 0; i < CDF_DBG_NUM_CTX; i++) {
-        CdfDbg2Fifo* f = &g_cdf_dbg2[i];
+        CdfDbgFifo* f = &g_cdf_dbg[i];
         if (f->widx > f->ridx) {
             fprintf(stderr,
                     "CDF_TRACE_ERROR %s: %lld MD events not consumed by EC\n",
-                    g_cdf_dbg2_tag[i],
+                    g_cdf_dbg_tag[i],
                     (long long)(f->widx - f->ridx));
-            g_cdf_dbg2_stats[i].errors += f->widx - f->ridx;
+            g_cdf_dbg_stats[i].errors += f->widx - f->ridx;
             f->ridx = f->widx;
         }
     }
 }
 
-static INLINE void cdf_dbg2_reset_write_all(void) {
-    cdf_dbg2_finish_all();
+static INLINE void cdf_dbg_reset_write_all(void) {
+    cdf_dbg_finish_all();
     for (int i = 0; i < CDF_DBG_NUM_CTX; i++) {
-        g_cdf_dbg2[i].widx = 0;
-        g_cdf_dbg2[i].ridx = 0;
+        g_cdf_dbg[i].widx = 0;
+        g_cdf_dbg[i].ridx = 0;
     }
 }
 
-static INLINE void cdf_dbg2_reset_read_all(void) {
+static INLINE void cdf_dbg_reset_read_all(void) {
     for (int i = 0; i < CDF_DBG_NUM_CTX; i++) {
-        g_cdf_dbg2[i].ridx = 0;
+        g_cdf_dbg[i].ridx = 0;
     }
 }
 
-static INLINE void cdf_dbg2_push(CdfDbg2Id id, int context, const avm_cdf_prob* cdf, int nsymbs, int symbol) {
+static INLINE void cdf_dbg_push(CdfDbgId id, int context, const avm_cdf_prob* cdf, int nsymbs, int symbol) {
     cdf_dbg_register_summary_atexit();
-    CdfDbg2Fifo*  f     = &g_cdf_dbg2[id];
+    CdfDbgFifo*   f     = &g_cdf_dbg[id];
     const int64_t index = f->widx++;
-    if (index >= CDF_DBG2_CAP || nsymbs < 2 || nsymbs > CDF_DBG_MAX_SYMBOLS) {
-        g_cdf_dbg2_stats[id].errors++;
+    if (index >= CDF_DBG_CAP || nsymbs < 2 || nsymbs > CDF_DBG_MAX_SYMBOLS) {
+        g_cdf_dbg_stats[id].errors++;
         fprintf(stderr,
                 "CDF_TRACE_ERROR %s: snapshot overflow/invalid size at event=%lld nsymbs=%d\n",
-                g_cdf_dbg2_tag[id],
+                g_cdf_dbg_tag[id],
                 (long long)index,
                 nsymbs);
-        if (index < CDF_DBG2_CAP) {
+        if (index < CDF_DBG_CAP) {
             f->val[index].nsymbs = 0;
         }
         return;
@@ -136,7 +136,7 @@ static INLINE void cdf_dbg2_push(CdfDbg2Id id, int context, const avm_cdf_prob* 
     memcpy(snapshot->cdf, cdf, CDF_SIZE(nsymbs) * sizeof(*cdf));
 }
 
-static INLINE void cdf_dbg2_print_values(const char* label, const avm_cdf_prob* cdf, int nsymbs) {
+static INLINE void cdf_dbg_print_values(const char* label, const avm_cdf_prob* cdf, int nsymbs) {
     fprintf(stderr, "  %s icdf=[", label);
     for (int i = 0; i < nsymbs; i++) {
         fprintf(stderr, "%s%u", i ? "," : "", (unsigned)cdf[i]);
@@ -149,16 +149,16 @@ static INLINE void cdf_dbg2_print_values(const char* label, const avm_cdf_prob* 
             (unsigned)cdf[nsymbs + 3]);
 }
 
-static INLINE void cdf_dbg2_check(CdfDbg2Id id, int context, const avm_cdf_prob* cdf, int nsymbs, int symbol,
-                                  int mi_row, int mi_col) {
+static INLINE void cdf_dbg_check(CdfDbgId id, int context, const avm_cdf_prob* cdf, int nsymbs, int symbol, int mi_row,
+                                 int mi_col) {
     cdf_dbg_register_summary_atexit();
-    CdfDbg2Fifo*  f     = &g_cdf_dbg2[id];
+    CdfDbgFifo*   f     = &g_cdf_dbg[id];
     const int64_t index = f->ridx++;
-    if (index >= f->widx || index >= CDF_DBG2_CAP || nsymbs < 2 || nsymbs > CDF_DBG_MAX_SYMBOLS) {
-        g_cdf_dbg2_stats[id].errors++;
+    if (index >= f->widx || index >= CDF_DBG_CAP || nsymbs < 2 || nsymbs > CDF_DBG_MAX_SYMBOLS) {
+        g_cdf_dbg_stats[id].errors++;
         fprintf(stderr,
                 "CDF_TRACE_ERROR %s: missing MD snapshot/invalid EC size event=%lld r=%d c=%d\n",
-                g_cdf_dbg2_tag[id],
+                g_cdf_dbg_tag[id],
                 (long long)index,
                 mi_row,
                 mi_col);
@@ -166,10 +166,10 @@ static INLINE void cdf_dbg2_check(CdfDbg2Id id, int context, const avm_cdf_prob*
     }
     const CdfDbgSnapshot* md = &f->val[index];
     if (md->nsymbs != nsymbs || md->symbol != symbol) {
-        g_cdf_dbg2_stats[id].errors++;
+        g_cdf_dbg_stats[id].errors++;
         fprintf(stderr,
                 "CDF_EVENT_MISMATCH %s event=%lld r=%d c=%d nsymbs=%d/%d symbol=%d/%d\n",
-                g_cdf_dbg2_tag[id],
+                g_cdf_dbg_tag[id],
                 (long long)index,
                 mi_row,
                 mi_col,
@@ -179,12 +179,12 @@ static INLINE void cdf_dbg2_check(CdfDbg2Id id, int context, const avm_cdf_prob*
                 symbol);
     }
     if (md->nsymbs == nsymbs && !memcmp(md->cdf, cdf, CDF_SIZE(nsymbs) * sizeof(*cdf))) {
-        g_cdf_dbg2_stats[id].match++;
+        g_cdf_dbg_stats[id].match++;
     } else {
-        g_cdf_dbg2_stats[id].mismatch++;
+        g_cdf_dbg_stats[id].mismatch++;
         fprintf(stderr,
                 "CDF_MISMATCH %s event=%lld r=%d c=%d ctx=%d/%d symbol=%d/%d\n",
-                g_cdf_dbg2_tag[id],
+                g_cdf_dbg_tag[id],
                 (long long)index,
                 mi_row,
                 mi_col,
@@ -193,9 +193,9 @@ static INLINE void cdf_dbg2_check(CdfDbg2Id id, int context, const avm_cdf_prob*
                 md->symbol,
                 symbol);
         if (md->nsymbs >= 2 && md->nsymbs <= CDF_DBG_MAX_SYMBOLS) {
-            cdf_dbg2_print_values("MD", md->cdf, md->nsymbs);
+            cdf_dbg_print_values("MD", md->cdf, md->nsymbs);
         }
-        cdf_dbg2_print_values("EC", cdf, nsymbs);
+        cdf_dbg_print_values("EC", cdf, nsymbs);
     }
 }
 

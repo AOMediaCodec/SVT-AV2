@@ -1576,7 +1576,7 @@ static void update_sb_cdf_and_rate_est(PictureControlSet* pcs, EncDecContext* ed
     SequenceControlSet*      scs  = pcs->scs;
 #if CDF_MD_EC_DBG
     if (sb_index == 0) {
-        cdf_dbg2_reset_write_all();
+        cdf_dbg_reset_write_all();
     }
 #endif
     if (scs->pic_based_rate_est && scs->enc_dec_segment_row_count_array == 1 &&
