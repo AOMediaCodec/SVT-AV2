@@ -15,6 +15,7 @@
  * Includes
  **************************************/
 #include <stdlib.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdint.h>
 
@@ -3073,12 +3074,14 @@ static void set_tip_ctrls(SequenceControlSet* scs, uint8_t tip_level) {
 
     switch (tip_level) {
     case 0:
-        tip_ctrl->enabled   = 0;
-        tip_ctrl->hole_fill = 0;
+        tip_ctrl->enabled            = 0;
+        tip_ctrl->hole_fill          = 0;
+        tip_ctrl->newmv_search_range = 0;
         break;
     case 1:
-        tip_ctrl->enabled   = 1;
-        tip_ctrl->hole_fill = 1;
+        tip_ctrl->enabled            = 1;
+        tip_ctrl->hole_fill          = 1;
+        tip_ctrl->newmv_search_range = 16;
         break;
     default:
         assert(0);

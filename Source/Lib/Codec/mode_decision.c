@@ -1507,7 +1507,7 @@ static void av2_inject_tip_new_candidates(PictureControlSet* pcs, ModeDecisionCo
             bsize,
             0,
             &seed_rate_mv,
-            WARPMV_MVD_SEARCH_RANGE, //CHKN_TIP_TODO
+            pcs->scs->tip_ctrls.newmv_search_range,
             NULL,
             &cand->mbmi.mv[0],
             &refmv);

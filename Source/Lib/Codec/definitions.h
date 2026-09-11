@@ -119,6 +119,8 @@ typedef struct MrpCtrls {
 typedef struct TipCtrls {
     uint8_t enabled;
     uint8_t hole_fill;
+    // Full-pel cap for the TIP NEWMV search; INT_MAX = no cap
+    int32_t newmv_search_range;
 } TipCtrls;
 
 typedef struct TfControls {
