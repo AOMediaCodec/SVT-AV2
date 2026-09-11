@@ -605,7 +605,6 @@ void update_coeff_cdf(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk
     }
 }
 
-
 static void update_dc_sign_neighbor_arrays(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_ptr) {
     ModeDecisionContext* md_ctx         = ctx->md_ctx;
     const BlockGeom*     blk_geom       = ctx->blk_geom;

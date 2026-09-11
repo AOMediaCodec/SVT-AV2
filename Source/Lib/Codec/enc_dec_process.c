@@ -1576,7 +1576,6 @@ static void update_sb_cdf_and_rate_est(PictureControlSet* pcs, EncDecContext* ed
     SequenceControlSet*      scs  = pcs->scs;
 #if CDF_MD_EC_DBG
     if (sb_index == 0) {
-        dc_sign_dbg_reset_write();
         cdf_dbg2_reset_write_all();
     }
 #endif
@@ -1755,9 +1754,8 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                 }
             }
             if (!pcs->cdf_ctrl.update_coef) {
-                svt_av2_fill_coeff_costs(&ed_ctx->md_ctx->rate_est_table->coeff_costs,
-                                         &pcs->md_frame_context,
-                                         av2_num_planes(ppcs->av2_cm));
+                svt_av2_fill_coeff_costs(
+                    &ed_ctx->md_ctx->rate_est_table->coeff_costs, &pcs->md_frame_context, av2_num_planes(ppcs->av2_cm));
             }
             // Segment-loop
             while (assign_enc_dec_segments(

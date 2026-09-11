@@ -103,14 +103,14 @@ void av2_sum_intra_stats(const AV2_COMMON *const cm, void *counts /*FRAME_COUNTS
       update_cdf(fc->dpcm_cdf, mbmi->use_dpcm_y, 2);
       if (mbmi->use_dpcm_y == 0) {
         const int context = get_y_mode_idx_ctx(xd);
-#if CDF_MD_EC_DBG
-        cdf_dbg2_push(CDF_DBG_Y_MODE_IDX, context);
-#endif
         const int mode_idx = mbmi->y_mode_idx;
         int mode_set_index = mode_idx < FIRST_MODE_COUNT ? 0 : 1;
         mode_set_index += ((mode_idx - FIRST_MODE_COUNT) / SECOND_MODE_COUNT);
 #if CONFIG_ENTROPY_STATS
         ++counts->y_mode_set_idx[mode_set_index];
+#endif
+#if CDF_MD_EC_DBG
+        cdf_dbg2_push(CDF_DBG_Y_MODE_SET, -1, fc->y_mode_set_cdf, INTRA_MODE_SETS, mode_set_index);
 #endif
         update_cdf(fc->y_mode_set_cdf, mode_set_index, INTRA_MODE_SETS);
         if (mode_set_index == 0) {
@@ -118,11 +118,19 @@ void av2_sum_intra_stats(const AV2_COMMON *const cm, void *counts /*FRAME_COUNTS
 #if CONFIG_ENTROPY_STATS
           ++counts->y_mode_idx[context][mode_set_low];
 #endif
+#if CDF_MD_EC_DBG
+          cdf_dbg2_push(CDF_DBG_Y_MODE_IDX, context, fc->y_mode_idx_cdf[context],
+                        LUMA_INTRA_MODE_INDEX_COUNT, mode_set_low);
+#endif
           update_cdf(fc->y_mode_idx_cdf[context], mode_set_low,
                      LUMA_INTRA_MODE_INDEX_COUNT);
           if (mode_set_low == (LUMA_INTRA_MODE_INDEX_COUNT - 1)) {
 #if CONFIG_ENTROPY_STATS
             ++counts->y_mode_idx_offset[context][mode_idx - mode_set_low];
+#endif
+#if CDF_MD_EC_DBG
+            cdf_dbg2_push(CDF_DBG_Y_MODE_OFFSET, context, fc->y_mode_idx_offset_cdf[context],
+                          LUMA_INTRA_MODE_OFFSET_COUNT, mode_idx - mode_set_low);
 #endif
             update_cdf(fc->y_mode_idx_offset_cdf[context],
                        mode_idx - mode_set_low, LUMA_INTRA_MODE_OFFSET_COUNT);
@@ -133,14 +141,14 @@ void av2_sum_intra_stats(const AV2_COMMON *const cm, void *counts /*FRAME_COUNTS
       }
     } else {
       const int context = get_y_mode_idx_ctx(xd);
-#if CDF_MD_EC_DBG
-      cdf_dbg2_push(CDF_DBG_Y_MODE_IDX, context);
-#endif
       const int mode_idx = mbmi->y_mode_idx;
       int mode_set_index = mode_idx < FIRST_MODE_COUNT ? 0 : 1;
       mode_set_index += ((mode_idx - FIRST_MODE_COUNT) / SECOND_MODE_COUNT);
 #if CONFIG_ENTROPY_STATS
       ++counts->y_mode_set_idx[mode_set_index];
+#endif
+#if CDF_MD_EC_DBG
+      cdf_dbg2_push(CDF_DBG_Y_MODE_SET, -1, fc->y_mode_set_cdf, INTRA_MODE_SETS, mode_set_index);
 #endif
       update_cdf(fc->y_mode_set_cdf, mode_set_index, INTRA_MODE_SETS);
       if (mode_set_index == 0) {
@@ -148,11 +156,19 @@ void av2_sum_intra_stats(const AV2_COMMON *const cm, void *counts /*FRAME_COUNTS
 #if CONFIG_ENTROPY_STATS
         ++counts->y_mode_idx[context][mode_set_low];
 #endif
+#if CDF_MD_EC_DBG
+        cdf_dbg2_push(CDF_DBG_Y_MODE_IDX, context, fc->y_mode_idx_cdf[context],
+                      LUMA_INTRA_MODE_INDEX_COUNT, mode_set_low);
+#endif
         update_cdf(fc->y_mode_idx_cdf[context], mode_set_low,
                    LUMA_INTRA_MODE_INDEX_COUNT);
         if (mode_set_low == (LUMA_INTRA_MODE_INDEX_COUNT - 1)) {
 #if CONFIG_ENTROPY_STATS
           ++counts->y_mode_idx_offset[context][mode_idx - mode_set_low];
+#endif
+#if CDF_MD_EC_DBG
+          cdf_dbg2_push(CDF_DBG_Y_MODE_OFFSET, context, fc->y_mode_idx_offset_cdf[context],
+                        LUMA_INTRA_MODE_OFFSET_COUNT, mode_idx - mode_set_low);
 #endif
           update_cdf(fc->y_mode_idx_offset_cdf[context],
                      mode_idx - mode_set_low, LUMA_INTRA_MODE_OFFSET_COUNT);
@@ -170,7 +186,7 @@ void av2_sum_intra_stats(const AV2_COMMON *const cm, void *counts /*FRAME_COUNTS
         if (mbmi->use_dpcm_y == 0) {
           int mrl_ctx = get_mrl_index_ctx(xd->neighbors[0], xd->neighbors[1]);
 #if CDF_MD_EC_DBG
-          cdf_dbg2_push(CDF_DBG_MRL, mrl_ctx);
+          cdf_dbg2_push(CDF_DBG_MRL, mrl_ctx, fc->mrl_index_cdf[mrl_ctx], MRL_LINE_NUMBER, mbmi->mrl_index);
 #endif
           update_cdf(fc->mrl_index_cdf[mrl_ctx], mbmi->mrl_index,
                      MRL_LINE_NUMBER);
@@ -178,7 +194,8 @@ void av2_sum_intra_stats(const AV2_COMMON *const cm, void *counts /*FRAME_COUNTS
             int multi_line_mrl_ctx = get_multi_line_mrl_index_ctx(
                 xd->neighbors[0], xd->neighbors[1]);
 #if CDF_MD_EC_DBG
-            cdf_dbg2_push(CDF_DBG_MULTI_LINE_MRL, multi_line_mrl_ctx);
+            cdf_dbg2_push(CDF_DBG_MULTI_LINE_MRL, multi_line_mrl_ctx,
+                          fc->multi_line_mrl_cdf[multi_line_mrl_ctx], 2, mbmi->multi_line_mrl);
 #endif
             update_cdf(fc->multi_line_mrl_cdf[multi_line_mrl_ctx],
                        mbmi->multi_line_mrl, 2);
@@ -195,7 +212,7 @@ void av2_sum_intra_stats(const AV2_COMMON *const cm, void *counts /*FRAME_COUNTS
       } else {
         int mrl_ctx = get_mrl_index_ctx(xd->neighbors[0], xd->neighbors[1]);
 #if CDF_MD_EC_DBG
-        cdf_dbg2_push(CDF_DBG_MRL, mrl_ctx);
+        cdf_dbg2_push(CDF_DBG_MRL, mrl_ctx, fc->mrl_index_cdf[mrl_ctx], MRL_LINE_NUMBER, mbmi->mrl_index);
 #endif
         update_cdf(fc->mrl_index_cdf[mrl_ctx], mbmi->mrl_index,
                    MRL_LINE_NUMBER);
@@ -203,7 +220,8 @@ void av2_sum_intra_stats(const AV2_COMMON *const cm, void *counts /*FRAME_COUNTS
           int multi_line_mrl_ctx =
               get_multi_line_mrl_index_ctx(xd->neighbors[0], xd->neighbors[1]);
 #if CDF_MD_EC_DBG
-          cdf_dbg2_push(CDF_DBG_MULTI_LINE_MRL, multi_line_mrl_ctx);
+          cdf_dbg2_push(CDF_DBG_MULTI_LINE_MRL, multi_line_mrl_ctx,
+                        fc->multi_line_mrl_cdf[multi_line_mrl_ctx], 2, mbmi->multi_line_mrl);
 #endif
           update_cdf(fc->multi_line_mrl_cdf[multi_line_mrl_ctx],
                      mbmi->multi_line_mrl, 2);
@@ -258,7 +276,7 @@ void av2_sum_intra_stats(const AV2_COMMON *const cm, void *counts /*FRAME_COUNTS
     if (cfl_allowed) {
       const int cfl_ctx = get_cfl_ctx(xd);
 #if CDF_MD_EC_DBG
-      cdf_dbg2_push(CDF_DBG_CFL, cfl_ctx);
+      cdf_dbg2_push(CDF_DBG_CFL, cfl_ctx, fc->cfl_cdf[cfl_ctx], 2, mbmi->uv_mode == UV_CFL_PRED);
 #endif
       update_cdf(fc->cfl_cdf[cfl_ctx], mbmi->uv_mode == UV_CFL_PRED, 2);
       if (mbmi->uv_mode != UV_CFL_PRED) {
@@ -568,7 +586,7 @@ static void update_warp_delta_stats(const AV2_COMMON *cm,
   if (mbmi->region_type != INTRA_REGION && is_skip_mode_allowed(cm, xd)) {
     const int skip_mode_ctx = av2_get_skip_mode_context(xd);
 #if CDF_MD_EC_DBG
-    cdf_dbg2_push(CDF_DBG_SKIP_MODE, skip_mode_ctx);
+    cdf_dbg2_push(CDF_DBG_SKIP_MODE, skip_mode_ctx, fc->skip_mode_cdfs[skip_mode_ctx], 2, mbmi->skip_mode);
 #endif
 #if CONFIG_ENTROPY_STATS
     td->counts->skip_mode_cnts[skip_mode_ctx][mbmi->skip_mode]++;
@@ -593,7 +611,7 @@ static void update_warp_delta_stats(const AV2_COMMON *cm,
       }
 #if CDF_MD_EC_DBG
       if (update_inter_intra_cdf_flag) {
-        cdf_dbg2_push(CDF_DBG_INTRA_INTER, intra_inter_ctx);
+        cdf_dbg2_push(CDF_DBG_INTRA_INTER, intra_inter_ctx, fc->intra_inter_cdf[intra_inter_ctx], 2, inter_block);
       }
 #endif
       if (update_inter_intra_cdf_flag)
@@ -603,7 +621,7 @@ static void update_warp_delta_stats(const AV2_COMMON *cm,
         xd->tree_type != CHROMA_PART) {
       const int intrabc_ctx = get_intrabc_ctx(xd);
 #if CDF_MD_EC_DBG
-      cdf_dbg2_push(CDF_DBG_INTRABC, intrabc_ctx);
+      cdf_dbg2_push(CDF_DBG_INTRABC, intrabc_ctx, fc->intrabc_cdf[intrabc_ctx], 2, use_intrabc);
 #endif
       update_cdf(fc->intrabc_cdf[intrabc_ctx], use_intrabc, 2);
 #if CONFIG_ENTROPY_STATS
@@ -614,7 +632,8 @@ static void update_warp_delta_stats(const AV2_COMMON *cm,
     if (inter_block || (!inter_block && use_intrabc)) {
       const int skip_ctx = av2_get_skip_txfm_context(xd);
 #if CDF_MD_EC_DBG
-      cdf_dbg2_push(CDF_DBG_SKIP_TXFM, skip_ctx);
+      cdf_dbg2_push(CDF_DBG_SKIP_TXFM, skip_ctx, fc->skip_txfm_cdfs[skip_ctx],
+            2, mbmi->skip_txfm[xd->tree_type == CHROMA_PART]);
 #endif
 #if CONFIG_ENTROPY_STATS
       td->counts->skip_txfm[skip_ctx]
@@ -681,7 +700,7 @@ static void update_warp_delta_stats(const AV2_COMMON *cm,
       if (av2_allow_intrabc_morph_pred(cm)) {
         const int morph_pred_ctx = get_morph_pred_ctx(xd);
 #if CDF_MD_EC_DBG
-        cdf_dbg2_push(CDF_DBG_MORPH_PRED, morph_pred_ctx);
+        cdf_dbg2_push(CDF_DBG_MORPH_PRED, morph_pred_ctx, fc->morph_pred_cdf[morph_pred_ctx], 2, mbmi->morph_pred);
 #endif
         update_cdf(fc->morph_pred_cdf[morph_pred_ctx], mbmi->morph_pred, 2);
 #if CONFIG_ENTROPY_STATS
@@ -847,7 +866,7 @@ static void update_warp_delta_stats(const AV2_COMMON *cm,
             allowed_motion_modes & (1 << WARP_EXTEND)) {
           const int ctx = av2_get_warp_extend_ctx(xd);
 #if CDF_MD_EC_DBG
-          cdf_dbg2_push(CDF_DBG_WARP_EXTEND, ctx);
+          cdf_dbg2_push(CDF_DBG_WARP_EXTEND, ctx, fc->warp_extend_cdf[ctx], 2, mbmi->motion_mode == WARP_EXTEND);
 #endif
 #if CONFIG_ENTROPY_STATS
           counts->warp_extend[ctx][mbmi->motion_mode == WARP_EXTEND]++;
@@ -864,7 +883,7 @@ static void update_warp_delta_stats(const AV2_COMMON *cm,
             (allowed_motion_modes & (1 << WARP_CAUSAL))) {
           const int ctx = av2_get_warp_causal_ctx(xd);
 #if CDF_MD_EC_DBG
-          cdf_dbg2_push(CDF_DBG_WARP_CAUSAL, ctx);
+          cdf_dbg2_push(CDF_DBG_WARP_CAUSAL, ctx, fc->warp_causal_cdf[ctx], 2, mbmi->motion_mode == WARP_CAUSAL);
 #endif
           const int use_warp_causal = (mbmi->motion_mode == WARP_CAUSAL);
 #if CONFIG_ENTROPY_STATS
@@ -913,7 +932,7 @@ static void update_warp_delta_stats(const AV2_COMMON *cm,
           (allowed_motion_modes & (1 << WARP_CAUSAL))) {
         const int ctx = av2_get_warp_causal_ctx(xd);
 #if CDF_MD_EC_DBG
-        cdf_dbg2_push(CDF_DBG_WARP_CAUSAL, ctx);
+        cdf_dbg2_push(CDF_DBG_WARP_CAUSAL, ctx, fc->warp_causal_cdf[ctx], 2, mbmi->motion_mode == WARP_CAUSAL);
 #endif
         const int use_warp_causal = (mbmi->motion_mode == WARP_CAUSAL);
 #if CONFIG_ENTROPY_STATS
@@ -1245,7 +1264,7 @@ static void update_warp_delta_stats(const AV2_COMMON *cm,
       ctx =
           partition_plane_context(xd, mi_row, mi_col, bsize, 0, SPLIT_CTX_MODE);
 #if CDF_MD_EC_DBG
-      cdf_dbg2_push(CDF_DBG_DO_SPLIT, ctx);
+      cdf_dbg2_push(CDF_DBG_DO_SPLIT, ctx, fc->do_split_cdf[plane_index][ctx], 2, do_split);
 #endif
 #if CONFIG_ENTROPY_STATS
       counts->do_split[plane_index][ctx][do_split]++;
@@ -1262,7 +1281,8 @@ static void update_warp_delta_stats(const AV2_COMMON *cm,
     const int square_split_ctx = partition_plane_context(
         xd, mi_row, mi_col, bsize, 0, SQUARE_SPLIT_CTX_MODE);
 #if CDF_MD_EC_DBG
-    cdf_dbg2_push(CDF_DBG_SQUARE_SPLIT, square_split_ctx);
+    cdf_dbg2_push(CDF_DBG_SQUARE_SPLIT, square_split_ctx,
+            fc->do_square_split_cdf[plane_index][square_split_ctx], 2, do_square_split);
 #endif
 #if CONFIG_ENTROPY_STATS
     counts->do_square_split[plane_index][square_split_ctx][do_square_split]++;
@@ -1283,7 +1303,7 @@ static void update_warp_delta_stats(const AV2_COMMON *cm,
     const int rect_type_ctx = partition_plane_context(xd, mi_row, mi_col, bsize,
                                                       0, RECT_TYPE_CTX_MODE);
 #if CDF_MD_EC_DBG
-    cdf_dbg2_push(CDF_DBG_RECT_TYPE, rect_type_ctx);
+    cdf_dbg2_push(CDF_DBG_RECT_TYPE, rect_type_ctx, fc->rect_type_cdf[plane_index][rect_type_ctx], 2, rect_type);
 #endif
 #if CONFIG_ENTROPY_STATS
     counts->rect_type[plane_index][rect_type_ctx][rect_type]++;
@@ -1303,7 +1323,8 @@ static void update_warp_delta_stats(const AV2_COMMON *cm,
     ctx = partition_plane_context(xd, mi_row, mi_col, bsize, rect_type,
                                   EXT_PART_CTX_MODE);
 #if CDF_MD_EC_DBG
-    cdf_dbg2_push(CDF_DBG_EXT_PARTITION, ctx);
+    cdf_dbg2_push(CDF_DBG_EXT_PARTITION, ctx,
+            fc->do_ext_partition_cdf[plane_index][rect_type_context][ctx], 2, do_ext_partition);
 #endif
 #if CONFIG_ENTROPY_STATS
     counts->do_ext_partition[plane_index][rect_type_context][ctx]
@@ -1322,7 +1343,8 @@ static void update_warp_delta_stats(const AV2_COMMON *cm,
       ctx = partition_plane_context(xd, mi_row, mi_col, bsize, rect_type,
                                     FOUR_WAY_CTX_MODE);
 #if CDF_MD_EC_DBG
-      cdf_dbg2_push(CDF_DBG_FOUR_WAY, ctx);
+      cdf_dbg2_push(CDF_DBG_FOUR_WAY, ctx,
+            fc->do_uneven_4way_partition_cdf[plane_index][rect_type_context][ctx], 2, do_uneven_4way_partition);
 #endif
 #if CONFIG_ENTROPY_STATS
       counts->do_uneven_4way_partition[plane_index][rect_type_context][ctx]

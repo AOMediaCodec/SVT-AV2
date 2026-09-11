@@ -63,7 +63,8 @@ extern "C" {
 #define USE_IMPLICIT_OUTPUT 1 // Use implicit_output_picture logic. Avoid signaling SEF.
 #define UPDATE_DPB          1 // Update frames in DPB and add check when accessing those frames
 #define AVM_Q_QPS_CORE      1 // Use AVM's Q-index hierarchy (QPS) for CQP without stats-based boost enhancements
-#define CDF_MD_EC_DBG       0 // Trace CDF-update driver/EC pass consistency: per-TXB entropy context (MD vs EC), plus automated MATCH/MISMATCH checks for skip/inter/intrabc/warp/intra-mode/partition contexts
+#define CDF_MD_EC_DBG       0 // Compare MD/EC pre-update CDF values and adaptation state (--lp 1, single tile).
+
 
 //FOR DEBUGGING - Do not remove
 #define LOG_ENC_DONE            0 // log encoder job one
