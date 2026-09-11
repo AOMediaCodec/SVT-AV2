@@ -118,6 +118,7 @@ typedef struct MrpCtrls {
 
 typedef struct TipCtrls {
     uint8_t enabled;
+    uint8_t hole_fill;
 } TipCtrls;
 
 typedef struct TfControls {

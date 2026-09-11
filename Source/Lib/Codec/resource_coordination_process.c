@@ -658,7 +658,7 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     }
 
     p->enable_tip           = scs->tip_ctrls.enabled;
-    p->enable_tip_hole_fill = 0; //CHKN_TIP_TODO
+    p->enable_tip_hole_fill = scs->tip_ctrls.hole_fill;
 }
 
 void av2_set_seq_tile_info(SequenceHeader* seq_params, int frame_width, int frame_height);

@@ -91,8 +91,8 @@ static void picture_control_set_dctor(Ptr p) {
     SVT_FREE(obj->tpl_mvs);
     SVT_FREE(obj->tpl_mvs_rows);
     for (int plane = 0; plane < MAX_MB_PLANE; ++plane) {
-        uint16_t* tip_buf = obj->tip_ref_buf.buf.store_buf_adr[plane] ? obj->tip_ref_buf.buf.store_buf_adr[plane]
-                                                                      : obj->tip_ref_buf.buf.buffers[plane];
+        uint16_t* tip_buf = obj->tip_frame.buf.store_buf_adr[plane] ? obj->tip_frame.buf.store_buf_adr[plane]
+                                                                    : obj->tip_frame.buf.buffers[plane];
         SVT_FREE(tip_buf);
     }
     for (int rf = 0; rf < INTER_REFS_PER_FRAME; rf++) {
@@ -468,8 +468,8 @@ SvtErrorType pcs_update_param(PictureControlSet* pcs) {
         }
     }
     pcs->mi_stride = picture_sb_w * (scs->sb_size >> MI_SIZE_LOG2);
-    if (scs->tip_ctrls.enabled) {
-        avm_realloc_tip_frame_buffer(&pcs->tip_ref_buf.buf,
+    if (svt_aom_get_tip_level(scs->static_config.enc_mode)) {
+        avm_realloc_tip_frame_buffer(&pcs->tip_frame.buf,
                                      scs->max_input_luma_width,
                                      scs->max_input_luma_height,
                                      (scs->static_config.encoder_color_format == SVT_YUV444 ? 0 : 1),
@@ -1141,9 +1141,9 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
             }
         }
     }
-    memset(&object_ptr->tip_ref_buf, 0, sizeof(object_ptr->tip_ref_buf));
+    memset(&object_ptr->tip_frame, 0, sizeof(object_ptr->tip_frame));
     if (init_data_ptr->tip_enabled) {
-        avm_realloc_tip_frame_buffer(&object_ptr->tip_ref_buf.buf,
+        avm_realloc_tip_frame_buffer(&object_ptr->tip_frame.buf,
                                      init_data_ptr->picture_width,
                                      init_data_ptr->picture_height,
                                      subsampling_x,
