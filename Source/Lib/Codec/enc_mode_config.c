@@ -913,6 +913,14 @@ void svt_aom_sig_deriv_me(SequenceControlSet* scs, PictureParentControlSet* pcs,
 
     me_ctx->me_safe_limit_zz_th = scs->mrp_ctrls.safe_limit_nref == 1 ? scs->mrp_ctrls.safe_limit_zz_th : 0;
 
+#if OPT_ME_STATIC_B64
+    // Complete ME bypass for static 64x64 blocks: if ref0 zero-MV SAD < threshold,
+    // skip all HME + integer ME, set all MVs to (0,0), approximate sub-block SADs.
+    // Unlike me_early_exit_th which only shrinks search range per-reference.
+    // Non-RTC (M0/M1 random access included) gets 0, i.e. the bypass never fires.
+    me_ctx->me_static_b64_th = rtc_tune ? BLOCK_SIZE_64 * BLOCK_SIZE_64 : 0;
+#endif
+
     me_ctx->prev_me_stage_based_exit_th = 0;
     if (rtc_tune && sc_class1) {
         me_ctx->prev_me_stage_based_exit_th = BLOCK_SIZE_64 * BLOCK_SIZE_64 * 4;

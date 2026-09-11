@@ -204,6 +204,9 @@ typedef struct MeContext {
 
     // Total number of reference frames to consider. Needed b/c TF doesn't search num_total_refs
     uint8_t num_of_ref_to_search;
+#if OPT_ME_STATIC_B64
+    uint32_t me_static_b64_th; // zz_sad threshold for skipping integer ME on static 64x64 blocks
+#endif
     uint8_t temporal_layer_index;
     // Flag will be true if the current frame is used as a reference picture by other frames.
     bool                      is_ref;
