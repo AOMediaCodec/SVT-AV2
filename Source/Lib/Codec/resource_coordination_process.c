@@ -657,7 +657,7 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
         p->seq_max_initial_display_delay_minus_1   = (int)(display_delay - 1);
     }
 
-    p->enable_tip           = 1;
+    p->enable_tip           = scs->tip_ctrls.enabled;
     p->enable_tip_hole_fill = 0; //CHKN_TIP_TODO
 }
 

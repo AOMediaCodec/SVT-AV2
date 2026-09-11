@@ -1197,6 +1197,7 @@ typedef struct PictureControlSetInitData {
     SvtAv2EncConfiguration static_config;
     int8_t                 hbd_md;
     uint8_t                mfmv;
+    uint8_t                tip_enabled;
     // init value for child pcs
     uint8_t tile_row_count;
     uint8_t tile_column_count;
