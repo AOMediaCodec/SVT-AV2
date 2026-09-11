@@ -1398,6 +1398,7 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
         input_data.sb_size             = scs->super_block_size;
         input_data.hbd_md              = scs->enable_hbd_mode_decision;
         input_data.mfmv                = scs->mfmv_enabled;
+        input_data.tip_enabled         = scs->tip_ctrls.enabled;
         //Jing: Get tile info from parent_pcs
         PictureParentControlSet* parent_pcs =
             (PictureParentControlSet*)enc_handle_ptr->picture_parent_control_set_pool_ptr->wrapper_ptr_pool[0]
@@ -3067,6 +3068,22 @@ static void derive_tf_params(SequenceControlSet* scs) {
     tf_controls(scs, tf_level);
 }
 
+static void set_tip_ctrls(SequenceControlSet* scs, uint8_t tip_level) {
+    TipCtrls* tip_ctrl = &scs->tip_ctrls;
+
+    switch (tip_level) {
+    case 0:
+        tip_ctrl->enabled = 0;
+        break;
+    case 1:
+        tip_ctrl->enabled = 1;
+        break;
+    default:
+        assert(0);
+        break;
+    }
+}
+
 /*
  * Set the MRP control
  */
@@ -3719,6 +3736,7 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
     }
     //mrp_level = 1;
     set_mrp_ctrl(scs, mrp_level);
+    set_tip_ctrls(scs, svt_aom_get_tip_level(scs->static_config.enc_mode));
     scs->is_short_clip = scs->static_config.gop_constraint_rc
         ? 1
         : 0; // set to 1 if multipass and less than 200 frames in resourcecordination

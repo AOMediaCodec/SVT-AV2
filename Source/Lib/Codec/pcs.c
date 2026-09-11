@@ -468,17 +468,19 @@ SvtErrorType pcs_update_param(PictureControlSet* pcs) {
         }
     }
     pcs->mi_stride = picture_sb_w * (scs->sb_size >> MI_SIZE_LOG2);
-    avm_realloc_tip_frame_buffer(&pcs->tip_ref_buf.buf,
-                                 scs->max_input_luma_width,
-                                 scs->max_input_luma_height,
-                                 (scs->static_config.encoder_color_format == SVT_YUV444 ? 0 : 1),
-                                 (scs->static_config.encoder_color_format >= SVT_YUV422 ? 0 : 1),
-                                 AVM_ENC_NO_SCALE_BORDER,
-                                 32,
-                                 NULL,
-                                 NULL,
-                                 NULL,
-                                 false);
+    if (scs->tip_ctrls.enabled) {
+        avm_realloc_tip_frame_buffer(&pcs->tip_ref_buf.buf,
+                                     scs->max_input_luma_width,
+                                     scs->max_input_luma_height,
+                                     (scs->static_config.encoder_color_format == SVT_YUV444 ? 0 : 1),
+                                     (scs->static_config.encoder_color_format >= SVT_YUV422 ? 0 : 1),
+                                     AVM_ENC_NO_SCALE_BORDER,
+                                     32,
+                                     NULL,
+                                     NULL,
+                                     NULL,
+                                     false);
+    }
     return SVT_ErrorNone;
 }
 
@@ -1139,19 +1141,20 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
             }
         }
     }
-    //TODO allocate only when tip is on
     memset(&object_ptr->tip_ref_buf, 0, sizeof(object_ptr->tip_ref_buf));
-    avm_realloc_tip_frame_buffer(&object_ptr->tip_ref_buf.buf,
-                                 init_data_ptr->picture_width,
-                                 init_data_ptr->picture_height,
-                                 subsampling_x,
-                                 subsampling_y,
-                                 AVM_ENC_NO_SCALE_BORDER,
-                                 32,
-                                 NULL,
-                                 NULL,
-                                 NULL,
-                                 false);
+    if (init_data_ptr->tip_enabled) {
+        avm_realloc_tip_frame_buffer(&object_ptr->tip_ref_buf.buf,
+                                     init_data_ptr->picture_width,
+                                     init_data_ptr->picture_height,
+                                     subsampling_x,
+                                     subsampling_y,
+                                     AVM_ENC_NO_SCALE_BORDER,
+                                     32,
+                                     NULL,
+                                     NULL,
+                                     NULL,
+                                     false);
+    }
 
     return SVT_ErrorNone;
 }

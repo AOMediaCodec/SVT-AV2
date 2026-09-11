@@ -219,6 +219,7 @@ typedef struct SequenceControlSet {
     uint8_t      calc_hist;
     TfControls   tf_params_per_type[3]; // [I_SLICE][BASE][L1]
     MrpCtrls     mrp_ctrls;
+    TipCtrls     tip_ctrls;
     /*!< The RC stat generation pass mode (0: The default, 1: optimized)*/
     uint8_t rc_stat_gen_pass_mode;
 #if TUNE_CQP_CHROMA_SSIM

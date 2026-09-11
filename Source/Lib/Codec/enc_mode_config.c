@@ -3281,6 +3281,12 @@ uint8_t svt_aom_get_cwp_level_allintra(EncMode enc_mode) {
     return cwp_level;
 }
 
+uint8_t svt_aom_get_tip_level(EncMode enc_mode) {
+    (void)enc_mode;
+    uint8_t tip_level = 1;
+    return tip_level;
+}
+
 void svt_aom_set_cwp_controls(ModeDecisionContext* ctx, uint8_t cwp_level) {
     CwpCtrls* cwp_ctrls = &ctx->cwp_ctrls;
 

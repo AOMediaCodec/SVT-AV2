@@ -116,6 +116,10 @@ typedef struct MrpCtrls {
 
 } MrpCtrls;
 
+typedef struct TipCtrls {
+    uint8_t enabled;
+} TipCtrls;
+
 typedef struct TfControls {
     // Filtering set
     uint8_t enabled; // Specifies whether the current input will be filtered or not (0: OFF, 1: ON)
