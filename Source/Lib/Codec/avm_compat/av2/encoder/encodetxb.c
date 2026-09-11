@@ -1153,7 +1153,7 @@ void av2_write_coeffs_txb(const AV2_COMMON* const cm, MACROBLOCK* const x, avm_w
                 } else {
                     if (plane == AVM_PLANE_Y) {
 #if CDF_MD_EC_DBG
-                        cdf_dbg2_check(CDF_DBG_DC_SIGN, dc_sign_ctx,
+                        cdf_dbg_check(CDF_DBG_DC_SIGN, dc_sign_ctx,
                                        ec_ctx->dc_sign_cdf[plane_type][is_hidden ? 1 : 0][dc_sign_ctx],
                                        2, sign, xd->mi_row, xd->mi_col);
 #endif
@@ -4815,7 +4815,7 @@ void av2_update_and_record_txb_context(int plane, int block, int blk_row,
               const int dc_ph_group = is_hidden ? 1 : 0;
 #if CDF_MD_EC_DBG
                             if (plane == AVM_PLANE_Y) {
-                                cdf_dbg2_push(CDF_DBG_DC_SIGN, dc_sign_ctx,
+                                cdf_dbg_push(CDF_DBG_DC_SIGN, dc_sign_ctx,
                                                             ec_ctx->dc_sign_cdf[plane_type][dc_ph_group][dc_sign_ctx], 2, dc_sign);
                             }
 #endif

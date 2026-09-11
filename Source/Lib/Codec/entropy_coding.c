@@ -46,16 +46,16 @@
 #include "avm_compat/av2/common/secondary_tx.h"
 #include "avm_compat/av2/common/reconinter.h"
 #if CDF_MD_EC_DBG
-CdfDbg2Fifo g_cdf_dbg2[CDF_DBG_NUM_CTX];
-CdfDbgStats g_cdf_dbg2_stats[CDF_DBG_NUM_CTX];
+CdfDbgFifo  g_cdf_dbg[CDF_DBG_NUM_CTX];
+CdfDbgStats g_cdf_dbg_stats[CDF_DBG_NUM_CTX];
 
 void cdf_dbg_print_summary(void) {
-    cdf_dbg2_finish_all();
+    cdf_dbg_finish_all();
     int num_match    = 0;
     int num_failed   = 0;
     int num_untested = 0;
     for (int i = 0; i < CDF_DBG_NUM_CTX; i++) {
-        const CdfDbgStats* stats  = &g_cdf_dbg2_stats[i];
+        const CdfDbgStats* stats  = &g_cdf_dbg_stats[i];
         const int          failed = stats->mismatch != 0 || stats->errors != 0;
         const int          tested = stats->match != 0 || failed;
         num_match += tested && !failed;
@@ -63,7 +63,7 @@ void cdf_dbg_print_summary(void) {
         num_untested += !tested;
         fprintf(stderr,
                 "%-15s: %-8s (%lld CDF checks, %lld CDF mismatches, %lld trace errors)\n",
-                g_cdf_dbg2_tag[i],
+                g_cdf_dbg_tag[i],
                 failed       ? "FAILED"
                     : tested ? "MATCH"
                              : "UNTESTED",
@@ -1246,7 +1246,7 @@ static int write_skip(const AV2_COMMON* cm, const MACROBLOCKD* xd, int segment_i
         const int      ctx       = av2_get_skip_txfm_context(xd);
         FRAME_CONTEXT* ec_ctx    = xd->tile_ctx;
 #if CDF_MD_EC_DBG
-        cdf_dbg2_check(CDF_DBG_SKIP_TXFM, ctx, ec_ctx->skip_txfm_cdfs[ctx], 2, skip_txfm, xd->mi_row, xd->mi_col);
+        cdf_dbg_check(CDF_DBG_SKIP_TXFM, ctx, ec_ctx->skip_txfm_cdfs[ctx], 2, skip_txfm, xd->mi_row, xd->mi_col);
 #endif
         avm_write_symbol(w, skip_txfm, ec_ctx->skip_txfm_cdfs[ctx], 2);
         return skip_txfm;
@@ -1278,7 +1278,7 @@ static int write_skip_mode(const AV2_COMMON* cm, const MACROBLOCKD* xd, const MB
 
     const int ctx = av2_get_skip_mode_context(xd);
 #if CDF_MD_EC_DBG
-    cdf_dbg2_check(CDF_DBG_SKIP_MODE, ctx, xd->tile_ctx->skip_mode_cdfs[ctx], 2, skip_mode, xd->mi_row, xd->mi_col);
+    cdf_dbg_check(CDF_DBG_SKIP_MODE, ctx, xd->tile_ctx->skip_mode_cdfs[ctx], 2, skip_mode, xd->mi_row, xd->mi_col);
 #endif
     avm_write_symbol(w, skip_mode, xd->tile_ctx->skip_mode_cdfs[ctx], 2);
     return skip_mode;
@@ -1306,7 +1306,7 @@ static AVM_INLINE void write_is_inter(const AV2_COMMON* cm, const MACROBLOCKD* x
     const int      ctx    = av2_get_intra_inter_context(xd);
     FRAME_CONTEXT* ec_ctx = xd->tile_ctx;
 #if CDF_MD_EC_DBG
-    cdf_dbg2_check(CDF_DBG_INTRA_INTER, ctx, ec_ctx->intra_inter_cdf[ctx], 2, is_inter, xd->mi_row, xd->mi_col);
+    cdf_dbg_check(CDF_DBG_INTRA_INTER, ctx, ec_ctx->intra_inter_cdf[ctx], 2, is_inter, xd->mi_row, xd->mi_col);
 #endif
     avm_write_symbol(w, is_inter, ec_ctx->intra_inter_cdf[ctx], 2);
 }
@@ -1405,13 +1405,13 @@ static AVM_INLINE void write_motion_mode(const AV2_COMMON* cm, MACROBLOCKD* xd, 
         if (allowed_motion_modes & (1 << WARP_EXTEND)) {
             const int ctx = av2_get_warp_extend_ctx(xd);
 #if CDF_MD_EC_DBG
-            cdf_dbg2_check(CDF_DBG_WARP_EXTEND,
-                           ctx,
-                           xd->tile_ctx->warp_extend_cdf[ctx],
-                           2,
-                           motion_mode == WARP_EXTEND,
-                           xd->mi_row,
-                           xd->mi_col);
+            cdf_dbg_check(CDF_DBG_WARP_EXTEND,
+                          ctx,
+                          xd->tile_ctx->warp_extend_cdf[ctx],
+                          2,
+                          motion_mode == WARP_EXTEND,
+                          xd->mi_row,
+                          xd->mi_col);
 #endif
             avm_write_symbol(w, motion_mode == WARP_EXTEND, xd->tile_ctx->warp_extend_cdf[ctx], 2);
             if (motion_mode == WARP_EXTEND) {
@@ -1426,13 +1426,13 @@ static AVM_INLINE void write_motion_mode(const AV2_COMMON* cm, MACROBLOCKD* xd, 
         if (allowed_motion_modes & (1 << WARP_CAUSAL)) {
             const int ctx = av2_get_warp_causal_ctx(xd);
 #if CDF_MD_EC_DBG
-            cdf_dbg2_check(CDF_DBG_WARP_CAUSAL,
-                           ctx,
-                           xd->tile_ctx->warp_causal_cdf[ctx],
-                           2,
-                           motion_mode == WARP_CAUSAL,
-                           xd->mi_row,
-                           xd->mi_col);
+            cdf_dbg_check(CDF_DBG_WARP_CAUSAL,
+                          ctx,
+                          xd->tile_ctx->warp_causal_cdf[ctx],
+                          2,
+                          motion_mode == WARP_CAUSAL,
+                          xd->mi_row,
+                          xd->mi_col);
 #endif
             avm_write_symbol(w, motion_mode == WARP_CAUSAL, xd->tile_ctx->warp_causal_cdf[ctx], 2);
             if (motion_mode == WARP_CAUSAL) {
@@ -1466,13 +1466,13 @@ static AVM_INLINE void write_motion_mode(const AV2_COMMON* cm, MACROBLOCKD* xd, 
     if (allowed_motion_modes & (1 << WARP_CAUSAL)) {
         const int ctx = av2_get_warp_causal_ctx(xd);
 #if CDF_MD_EC_DBG
-        cdf_dbg2_check(CDF_DBG_WARP_CAUSAL,
-                       ctx,
-                       xd->tile_ctx->warp_causal_cdf[ctx],
-                       2,
-                       motion_mode == WARP_CAUSAL,
-                       xd->mi_row,
-                       xd->mi_col);
+        cdf_dbg_check(CDF_DBG_WARP_CAUSAL,
+                      ctx,
+                      xd->tile_ctx->warp_causal_cdf[ctx],
+                      2,
+                      motion_mode == WARP_CAUSAL,
+                      xd->mi_row,
+                      xd->mi_col);
 #endif
         avm_write_symbol(w, motion_mode == WARP_CAUSAL, xd->tile_ctx->warp_causal_cdf[ctx], 2);
 
@@ -2183,7 +2183,7 @@ static AVM_INLINE void write_mrl_index(FRAME_CONTEXT* ec_ctx, const MB_MODE_INFO
                                        const MB_MODE_INFO* neighbor1, uint8_t mrl_index, avm_writer* w) {
     int           ctx     = get_mrl_index_ctx(neighbor0, neighbor1);
 #if CDF_MD_EC_DBG
-    cdf_dbg2_check(CDF_DBG_MRL, ctx, ec_ctx->mrl_index_cdf[ctx], MRL_LINE_NUMBER, mrl_index, -1, -1);
+    cdf_dbg_check(CDF_DBG_MRL, ctx, ec_ctx->mrl_index_cdf[ctx], MRL_LINE_NUMBER, mrl_index, -1, -1);
 #endif
     avm_cdf_prob* mrl_cdf = ec_ctx->mrl_index_cdf[ctx];
     avm_write_symbol(w, mrl_index, mrl_cdf, MRL_LINE_NUMBER);
@@ -2193,13 +2193,13 @@ static AVM_INLINE void write_multi_line_mrl(FRAME_CONTEXT* ec_ctx, const MB_MODE
                                             const MB_MODE_INFO* neighbor1, bool multi_line_mrl, avm_writer* w) {
     int           multi_line_mrl_ctx = get_multi_line_mrl_index_ctx(neighbor0, neighbor1);
 #if CDF_MD_EC_DBG
-    cdf_dbg2_check(CDF_DBG_MULTI_LINE_MRL,
-                   multi_line_mrl_ctx,
-                   ec_ctx->multi_line_mrl_cdf[multi_line_mrl_ctx],
-                   2,
-                   multi_line_mrl,
-                   -1,
-                   -1);
+    cdf_dbg_check(CDF_DBG_MULTI_LINE_MRL,
+                  multi_line_mrl_ctx,
+                  ec_ctx->multi_line_mrl_cdf[multi_line_mrl_ctx],
+                  2,
+                  multi_line_mrl,
+                  -1,
+                  -1);
 #endif
     avm_cdf_prob* multi_line_mrl_cdf = ec_ctx->multi_line_mrl_cdf[multi_line_mrl_ctx];
     avm_write_symbol(w, multi_line_mrl, multi_line_mrl_cdf, 2);
@@ -2440,31 +2440,31 @@ static AVM_INLINE void write_intra_luma_mode(MACROBLOCKD* const xd, avm_writer* 
     int       mode_set_index = mode_idx < FIRST_MODE_COUNT ? 0 : 1;
     mode_set_index += ((mode_idx - FIRST_MODE_COUNT) / SECOND_MODE_COUNT);
 #if CDF_MD_EC_DBG
-    cdf_dbg2_check(
+    cdf_dbg_check(
         CDF_DBG_Y_MODE_SET, -1, ec_ctx->y_mode_set_cdf, INTRA_MODE_SETS, mode_set_index, xd->mi_row, xd->mi_col);
 #endif
     avm_write_symbol(w, mode_set_index, ec_ctx->y_mode_set_cdf, INTRA_MODE_SETS);
     if (mode_set_index == 0) {
         int mode_set_low = AVMMIN(mode_idx, LUMA_INTRA_MODE_INDEX_COUNT - 1);
 #if CDF_MD_EC_DBG
-        cdf_dbg2_check(CDF_DBG_Y_MODE_IDX,
-                       context,
-                       ec_ctx->y_mode_idx_cdf[context],
-                       LUMA_INTRA_MODE_INDEX_COUNT,
-                       mode_set_low,
-                       xd->mi_row,
-                       xd->mi_col);
+        cdf_dbg_check(CDF_DBG_Y_MODE_IDX,
+                      context,
+                      ec_ctx->y_mode_idx_cdf[context],
+                      LUMA_INTRA_MODE_INDEX_COUNT,
+                      mode_set_low,
+                      xd->mi_row,
+                      xd->mi_col);
 #endif
         avm_write_symbol(w, mode_set_low, ec_ctx->y_mode_idx_cdf[context], LUMA_INTRA_MODE_INDEX_COUNT);
         if (mode_set_low == (LUMA_INTRA_MODE_INDEX_COUNT - 1)) {
 #if CDF_MD_EC_DBG
-            cdf_dbg2_check(CDF_DBG_Y_MODE_OFFSET,
-                           context,
-                           ec_ctx->y_mode_idx_offset_cdf[context],
-                           LUMA_INTRA_MODE_OFFSET_COUNT,
-                           mode_idx - mode_set_low,
-                           xd->mi_row,
-                           xd->mi_col);
+            cdf_dbg_check(CDF_DBG_Y_MODE_OFFSET,
+                          context,
+                          ec_ctx->y_mode_idx_offset_cdf[context],
+                          LUMA_INTRA_MODE_OFFSET_COUNT,
+                          mode_idx - mode_set_low,
+                          xd->mi_row,
+                          xd->mi_col);
 #endif
             avm_write_symbol(
                 w, mode_idx - mode_set_low, ec_ctx->y_mode_idx_offset_cdf[context], LUMA_INTRA_MODE_OFFSET_COUNT);
@@ -2483,7 +2483,7 @@ static AVM_INLINE void write_intra_uv_mode(MACROBLOCKD* const xd, CFL_ALLOWED_TY
     if (cfl_allowed) {
         const int cfl_ctx = get_cfl_ctx(xd);
 #if CDF_MD_EC_DBG
-        cdf_dbg2_check(
+        cdf_dbg_check(
             CDF_DBG_CFL, cfl_ctx, ec_ctx->cfl_cdf[cfl_ctx], 2, mbmi->uv_mode == UV_CFL_PRED, xd->mi_row, xd->mi_col);
 #endif
         avm_write_symbol(w, mbmi->uv_mode == UV_CFL_PRED, ec_ctx->cfl_cdf[cfl_ctx], 2);
@@ -2735,7 +2735,7 @@ static AVM_INLINE void pack_inter_mode_mvs(AV2_COMMON* const cm, MACROBLOCK* x, 
             }
             const int intrabc_ctx = get_intrabc_ctx(xd);
 #if CDF_MD_EC_DBG
-            cdf_dbg2_check(
+            cdf_dbg_check(
                 CDF_DBG_INTRABC, intrabc_ctx, ec_ctx->intrabc_cdf[intrabc_ctx], 2, use_intrabc, xd->mi_row, xd->mi_col);
 #endif
             avm_write_symbol(w, use_intrabc, ec_ctx->intrabc_cdf[intrabc_ctx], 2);
@@ -3183,13 +3183,13 @@ static AVM_INLINE void write_intrabc_info(int max_bvp_drl_bits, const AV2_COMMON
         if (av2_allow_intrabc_morph_pred(cm)) {
             const int morph_pred_ctx = get_morph_pred_ctx(xd);
 #if CDF_MD_EC_DBG
-            cdf_dbg2_check(CDF_DBG_MORPH_PRED,
-                           morph_pred_ctx,
-                           ec_ctx->morph_pred_cdf[morph_pred_ctx],
-                           2,
-                           mbmi->morph_pred,
-                           xd->mi_row,
-                           xd->mi_col);
+            cdf_dbg_check(CDF_DBG_MORPH_PRED,
+                          morph_pred_ctx,
+                          ec_ctx->morph_pred_cdf[morph_pred_ctx],
+                          2,
+                          mbmi->morph_pred,
+                          xd->mi_row,
+                          xd->mi_col);
 #endif
             avm_write_symbol(w, mbmi->morph_pred, ec_ctx->morph_pred_cdf[morph_pred_ctx], 2);
         } else {
@@ -3216,7 +3216,7 @@ static AVM_INLINE void write_mb_modes_kf(AV2_COMMON* const cm, MACROBLOCK* const
         }
         const int intrabc_ctx = get_intrabc_ctx(xd);
 #if CDF_MD_EC_DBG
-        cdf_dbg2_check(
+        cdf_dbg_check(
             CDF_DBG_INTRABC, intrabc_ctx, ec_ctx->intrabc_cdf[intrabc_ctx], 2, use_intrabc, xd->mi_row, xd->mi_col);
 #endif
         avm_write_symbol(w, use_intrabc, ec_ctx->intrabc_cdf[intrabc_ctx], 2);
@@ -3827,7 +3827,7 @@ static AVM_INLINE PARTITION_TYPE write_partition(const AV2_COMMON* const cm, con
         } else {
             const int ctx = partition_plane_context(xd, mi_row, mi_col, bsize, 0, SPLIT_CTX_MODE);
 #if CDF_MD_EC_DBG
-            cdf_dbg2_check(CDF_DBG_DO_SPLIT, ctx, ec_ctx->do_split_cdf[plane][ctx], 2, do_split, mi_row, mi_col);
+            cdf_dbg_check(CDF_DBG_DO_SPLIT, ctx, ec_ctx->do_split_cdf[plane][ctx], 2, do_split, mi_row, mi_col);
 #endif
             avm_write_symbol(w, do_split, ec_ctx->do_split_cdf[plane][ctx], 2);
         }
@@ -3840,13 +3840,13 @@ static AVM_INLINE PARTITION_TYPE write_partition(const AV2_COMMON* const cm, con
     if (partition_allowed[PARTITION_SPLIT]) {
         const int square_split_ctx = partition_plane_context(xd, mi_row, mi_col, bsize, 0, SQUARE_SPLIT_CTX_MODE);
 #if CDF_MD_EC_DBG
-        cdf_dbg2_check(CDF_DBG_SQUARE_SPLIT,
-                       square_split_ctx,
-                       ec_ctx->do_square_split_cdf[plane][square_split_ctx],
-                       2,
-                       do_square_split,
-                       mi_row,
-                       mi_col);
+        cdf_dbg_check(CDF_DBG_SQUARE_SPLIT,
+                      square_split_ctx,
+                      ec_ctx->do_square_split_cdf[plane][square_split_ctx],
+                      2,
+                      do_square_split,
+                      mi_row,
+                      mi_col);
 #endif
         avm_write_symbol(w, do_square_split, ec_ctx->do_square_split_cdf[plane][square_split_ctx], 2);
     }
@@ -3862,7 +3862,7 @@ static AVM_INLINE PARTITION_TYPE write_partition(const AV2_COMMON* const cm, con
         rect_type     = get_rect_part_type(p);
         const int ctx = partition_plane_context(xd, mi_row, mi_col, bsize, 0, RECT_TYPE_CTX_MODE);
 #if CDF_MD_EC_DBG
-        cdf_dbg2_check(
+        cdf_dbg_check(
             CDF_DBG_RECT_TYPE, ctx, ec_ctx->rect_type_cdf[plane][ctx], NUM_RECT_PARTS, rect_type, mi_row, mi_col);
 #endif
         avm_write_symbol(w, rect_type, ec_ctx->rect_type_cdf[plane][ctx], NUM_RECT_PARTS);
@@ -3877,13 +3877,13 @@ static AVM_INLINE PARTITION_TYPE write_partition(const AV2_COMMON* const cm, con
     } else {
         const int ctx = partition_plane_context(xd, mi_row, mi_col, bsize, rect_type, EXT_PART_CTX_MODE);
 #if CDF_MD_EC_DBG
-        cdf_dbg2_check(CDF_DBG_EXT_PARTITION,
-                       ctx,
-                       ec_ctx->do_ext_partition_cdf[plane][0][ctx],
-                       2,
-                       do_ext_partition,
-                       mi_row,
-                       mi_col);
+        cdf_dbg_check(CDF_DBG_EXT_PARTITION,
+                      ctx,
+                      ec_ctx->do_ext_partition_cdf[plane][0][ctx],
+                      2,
+                      do_ext_partition,
+                      mi_row,
+                      mi_col);
 #endif
         avm_write_symbol(w, do_ext_partition, ec_ctx->do_ext_partition_cdf[plane][0][ctx], 2);
     }
@@ -3895,13 +3895,13 @@ static AVM_INLINE PARTITION_TYPE write_partition(const AV2_COMMON* const cm, con
         } else {
             const int ctx = partition_plane_context(xd, mi_row, mi_col, bsize, rect_type, FOUR_WAY_CTX_MODE);
 #if CDF_MD_EC_DBG
-            cdf_dbg2_check(CDF_DBG_FOUR_WAY,
-                           ctx,
-                           ec_ctx->do_uneven_4way_partition_cdf[plane][0][ctx],
-                           2,
-                           do_uneven_4way_partition,
-                           mi_row,
-                           mi_col);
+            cdf_dbg_check(CDF_DBG_FOUR_WAY,
+                          ctx,
+                          ec_ctx->do_uneven_4way_partition_cdf[plane][0][ctx],
+                          2,
+                          do_uneven_4way_partition,
+                          mi_row,
+                          mi_col);
 #endif
             avm_write_symbol(w, do_uneven_4way_partition, ec_ctx->do_uneven_4way_partition_cdf[plane][0][ctx], 2);
         }
