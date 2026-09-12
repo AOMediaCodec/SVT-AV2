@@ -14,6 +14,7 @@ import numpy as np
 import os
 
 import pathlib
+import struct
 import subprocess
 from logging import Logger
 from typing import Dict, List, Optional, Union
@@ -51,9 +52,53 @@ class VbvMetric(QualityMetric):
         self.artifacts_path = artifacts_path
         self.logger = logger
 
+    IVF_STREAM_HEADER_SIZE = 32
+    IVF_FRAME_HEADER_SIZE = 12
+
+    def _read_ivf_packets(self) -> Optional[List[tuple]]:
+        """Return [(timestamp, payload_size)] from the IVF frame headers, or None."""
+        with open(self.ref_file, "rb") as handle:
+            data = handle.read()
+        if data[:4] != b"DKIF":
+            return None
+        packets = []
+        offset = self.IVF_STREAM_HEADER_SIZE
+        while offset + self.IVF_FRAME_HEADER_SIZE <= len(data):
+            size, timestamp = struct.unpack_from("<IQ", data, offset)
+            offset += self.IVF_FRAME_HEADER_SIZE + size
+            packets.append((timestamp, size))
+        return packets if offset == len(data) else None
+
+    def _vbv_stats(self, packets: List[tuple]) -> Dict[str, float]:
+        frame_duration = 1.0 / self.frame_rate
+        vbv_delays = []
+        current_buffer = 0.0
+        prev_timestamp = None
+
+        for timestamp, frame_size_bytes in packets:
+            # Implicit-output frames emit no packet, so gaps span several periods.
+            span = 1 if prev_timestamp is None else timestamp - prev_timestamp
+            prev_timestamp = timestamp
+            bits_sent = self.target_bitrate_bps * frame_duration * span
+            current_buffer = max(current_buffer + frame_size_bytes * 8 - bits_sent, 0)
+
+            delay_seconds = current_buffer / self.target_bitrate_bps
+            vbv_delays.append(delay_seconds * 1000)
+
+        return {
+            "vbv_delay_max": np.max(vbv_delays),
+            "vbv_delay_p95": np.percentile(vbv_delays, 95),
+            "vbv_delay_p50": np.percentile(vbv_delays, 50),
+            "vbv_delay_mean": np.mean(vbv_delays),
+        }
+
     def calculate(self) -> Optional[Dict[str, float]]:
         msg = ""
         try:
+            packets = self._read_ivf_packets()
+            if packets is not None:
+                return self._vbv_stats(packets)
+
             # Get stream information for frame rate and frame sizes
             cmd_frames = [
                 "ffprobe",
@@ -74,30 +119,9 @@ class VbvMetric(QualityMetric):
             )
             info = json.loads(result.stdout)
 
-            # IVF container adds 2 bytes overhead per frame, subtract it
-            overhead = 2
-            frame_sizes = [int(packet["size"]) - overhead for packet in info["packets"]]
-            frame_duration = 1.0 / self.frame_rate
-
-            vbv_delays = []
-            current_buffer = 0.0
-
-            for frame_size_bytes in frame_sizes:
-                bits_sent = self.target_bitrate_bps * frame_duration
-                current_buffer = max(
-                    current_buffer + frame_size_bytes * 8 - bits_sent, 0
-                )
-
-                delay_seconds = current_buffer / self.target_bitrate_bps
-                vbv_delays.append(delay_seconds * 1000)
-
-            stats = {
-                "vbv_delay_max": np.max(vbv_delays),
-                "vbv_delay_p95": np.percentile(vbv_delays, 95),
-                "vbv_delay_p50": np.percentile(vbv_delays, 50),
-                "vbv_delay_mean": np.mean(vbv_delays),
-            }
-            return stats
+            return self._vbv_stats(
+                [(i, int(p["size"])) for i, p in enumerate(info["packets"])]
+            )
 
         except subprocess.CalledProcessError as e:
             msg = f"Error running ffprobe: {e}"
