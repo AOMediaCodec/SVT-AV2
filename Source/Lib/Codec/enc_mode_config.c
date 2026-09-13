@@ -850,8 +850,13 @@ void svt_aom_sig_deriv_me(SequenceControlSet* scs, PictureParentControlSet* pcs,
         } else {
             me_sr_adj_lvl = 5;
         }
+#if TUNE_M1_RA
+    } else if (enc_mode <= ENC_M1) {
+        me_sr_adj_lvl = 1;
+#else
     } else if (enc_mode <= ENC_M0) {
         me_sr_adj_lvl = 0;
+#endif
     } else {
         me_sr_adj_lvl = 3;
     }
@@ -1101,7 +1106,11 @@ static uint8_t svt_aom_get_ccso_level_default(EncMode enc_mode) {
 
 uint8_t svt_aom_get_cfl_level_default(EncMode enc_mode) {
     uint8_t cfl_level;
+#if TUNE_M1_RA
+    if (enc_mode <= ENC_M1) {
+#else
     if (enc_mode <= ENC_M0) {
+#endif
         cfl_level = 1;
     } else {
         cfl_level = 0;
@@ -1125,9 +1134,17 @@ static uint8_t svt_aom_get_wn_filter_level_default(EncMode enc_mode, uint8_t inp
 
     if (enc_mode <= ENC_MR) {
         wn_filter_lvl = 1;
-    } else if (enc_mode <= ENC_M0) {
-        wn_filter_lvl = 4;
+#if TUNE_M1_RA
     } else if (enc_mode <= ENC_M1) {
+#else
+    } else if (enc_mode <= ENC_M0) {
+#endif
+        wn_filter_lvl = 4;
+#if TUNE_M1_RA
+    } else if (enc_mode <= ENC_M2) {
+#else
+    } else if (enc_mode <= ENC_M1) {
+#endif
         wn_filter_lvl = is_not_last_layer ? 4 : 0;
     } else {
         wn_filter_lvl = 0;
@@ -3966,7 +3983,11 @@ void svt_aom_get_intra_mode_levels_default(EncMode enc_mode, bool is_islice, boo
     uint32_t intra_level;
     uint32_t dist_based_ang_intra_level;
 
+#if TUNE_M1_RA
+    if (enc_mode <= ENC_M1) {
+#else
     if (enc_mode <= ENC_M0) {
+#endif
         intra_level                = 1;
         dist_based_ang_intra_level = 0;
     } else if (enc_mode <= ENC_M2) {
