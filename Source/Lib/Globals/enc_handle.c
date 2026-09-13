@@ -3077,11 +3077,15 @@ static void set_tip_ctrls(SequenceControlSet* scs, uint8_t tip_level) {
         tip_ctrl->enabled            = 0;
         tip_ctrl->hole_fill          = 0;
         tip_ctrl->newmv_search_range = 0;
+        tip_ctrl->refinemv           = 0;
+        tip_ctrl->tip_refinemv       = 0;
         break;
     case 1:
         tip_ctrl->enabled            = 1;
         tip_ctrl->hole_fill          = 1;
         tip_ctrl->newmv_search_range = 4;
+        tip_ctrl->refinemv           = 0;
+        tip_ctrl->tip_refinemv       = 0;
         break;
     default:
         assert(0);

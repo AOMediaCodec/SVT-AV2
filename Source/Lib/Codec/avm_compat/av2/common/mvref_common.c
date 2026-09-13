@@ -171,101 +171,101 @@ static INLINE MV get_sub_block_warp_mv(const WarpedMotionParams *warp_params,
   return submv;
 }
 
-// #define OPFL_MVS_CLAMPED 0
+#define OPFL_MVS_CLAMPED 0
 // Overwrite the MVs in TMVP list by optical flow refined MVs (for TIP frame
 // mode)
-// void av2_copy_frame_refined_mvs_tip_frame_mode(const AV2_COMMON *const cm,
-//                                                const MACROBLOCKD *xd,
-//                                                const MB_MODE_INFO *const mi,
-//                                                int mi_row, int mi_col,
-//                                                int x_inside_boundary,
-//                                                int y_inside_boundary) {
-//   const int frame_mvs_stride =
-//       ROUND_POWER_OF_TWO(cm->mi_params.mi_cols, TMVP_SHIFT_BITS);
-//   const int cur_tpl_row = (mi_row >> TMVP_SHIFT_BITS);
-//   const int cur_tpl_col = (mi_col >> TMVP_SHIFT_BITS);
-//   const int offset = cur_tpl_row * frame_mvs_stride + cur_tpl_col;
-//   MV_REF *frame_mvs = cm->cur_frame->mvs + offset;
-//   x_inside_boundary = ROUND_POWER_OF_TWO(x_inside_boundary, TMVP_SHIFT_BITS);
-//   y_inside_boundary = ROUND_POWER_OF_TWO(y_inside_boundary, TMVP_SHIFT_BITS);
-//   int bw = block_size_wide[mi->sb_type[xd->tree_type == CHROMA_PART]];
-//   int bh = block_size_high[mi->sb_type[xd->tree_type == CHROMA_PART]];
-//   const int tip_ref_frame = is_tip_ref_frame(mi->ref_frame[0]);
-//   const int use_4x4 = !tip_ref_frame;
-//   const bool is_opfl_mode =
-//       is_optflow_refinement_enabled(cm, xd, mi, AVM_PLANE_Y, tip_ref_frame);
-//   int n = opfl_get_subblock_size(bw, bh, AVM_PLANE_Y, use_4x4);
-//
-//   // Pointers to hold optical flow MV offsets.
-//   int *vx0 = xd->opfl_vxy_bufs;
-//   int *vx1 = xd->opfl_vxy_bufs + (N_OF_OFFSETS * 1);
-//   int *vy0 = xd->opfl_vxy_bufs + (N_OF_OFFSETS * 2);
-//   int *vy1 = xd->opfl_vxy_bufs + (N_OF_OFFSETS * 3);
-//
-//   int apply_sub_block_refinemv = tip_ref_frame || mi->refinemv_flag;
-//
-//   // If this is a TIP block and a refinement algorithm is applied,
-//   // no special handling is needed for TIP 16x16 blocks, because refined MVs
-//   // are used for TMVP in this case, and they are stored at a finer granularity.
-//
-//   for (int h = 0; h < y_inside_boundary; h++) {
-//     MV_REF *mv = frame_mvs;
-//     for (int w = 0; w < x_inside_boundary; w++) {
-//       for (int idx = 0; idx < 2; ++idx) {
-//         mv->ref_frame[idx] = NONE_FRAME;
-//         mv->mv[idx].as_int = 0;
-//         MV_REFERENCE_FRAME ref_frame = mi->ref_frame[idx];
-//         if (!is_inter_ref_frame(ref_frame) && !tip_ref_frame) continue;
-//
-//         int_mv refined_mv;
-//         // Refined MVs are stored per 4x4 in refinemv_subinfo, but h and
-//         // w for TMVP are per 8x8, so (h<<1) and (w<<1) are used here.
-//         if (apply_sub_block_refinemv)
-//           refined_mv.as_mv =
-//               xd->refinemv_subinfo[(h << 1) * MAX_MIB_SIZE + (w << 1)]
-//                   .refinemv[idx]
-//                   .as_mv;
-//         else
-//           refined_mv.as_mv = mi->mv[idx].as_mv;
-//         if (is_opfl_mode) {
-//           int *vy = idx ? vy1 : vy0;
-//           int *vx = idx ? vx1 : vx0;
-//           if (n == 4) {
-//             // Since TMVP is stored per 8x8 unit, for refined MV with 4x4
-//             // subblock, take the average of 4 refined MVs
-//             refined_mv.as_mv.row += ROUND_POWER_OF_TWO_SIGNED(
-//                 vy[0] + vy[1] + vy[2] + vy[3], 2 + MV_REFINE_PREC_BITS - 3);
-//             refined_mv.as_mv.col += ROUND_POWER_OF_TWO_SIGNED(
-//                 vx[0] + vx[1] + vx[2] + vx[3], 2 + MV_REFINE_PREC_BITS - 3);
-//           } else {
-//             int sbmv_stride = bw >> 3;
-//             refined_mv.as_mv.row += ROUND_POWER_OF_TWO_SIGNED(
-//                 vy[h * sbmv_stride + w], MV_REFINE_PREC_BITS - 3);
-//             refined_mv.as_mv.col += ROUND_POWER_OF_TWO_SIGNED(
-//                 vx[h * sbmv_stride + w], MV_REFINE_PREC_BITS - 3);
-//           }
-//         }
-// #if OPFL_MVS_CLAMPED
-//         refined_mv.as_mv.row =
-//             clamp(refined_mv.as_mv.row, -REFMVS_LIMIT, REFMVS_LIMIT);
-//         refined_mv.as_mv.col =
-//             clamp(refined_mv.as_mv.col, -REFMVS_LIMIT, REFMVS_LIMIT);
-// #else
-//         if ((abs(refined_mv.as_mv.row) > REFMVS_LIMIT) ||
-//             (abs(refined_mv.as_mv.col) > REFMVS_LIMIT))
-//           continue;
-// #endif
-//         mv->ref_frame[idx] =
-//             tip_ref_frame ? cm->tip_ref.ref_frame[idx] : ref_frame;
-//         mv->mv[idx].as_int = refined_mv.as_int;
-//         process_mv_for_tmvp(&mv->mv[idx].as_mv);
-//       }
-//       check_frame_mv_slot(cm, mv);
-//       mv++;
-//     }
-//     frame_mvs += frame_mvs_stride;
-//   }
-// }
+void av2_copy_frame_refined_mvs_tip_frame_mode(const AV2_COMMON *const cm,
+                                               const MACROBLOCKD *xd,
+                                               const MB_MODE_INFO *const mi,
+                                               int mi_row, int mi_col,
+                                               int x_inside_boundary,
+                                               int y_inside_boundary) {
+  const int frame_mvs_stride =
+      ROUND_POWER_OF_TWO(cm->mi_params.mi_cols, TMVP_SHIFT_BITS);
+  const int cur_tpl_row = (mi_row >> TMVP_SHIFT_BITS);
+  const int cur_tpl_col = (mi_col >> TMVP_SHIFT_BITS);
+  const int offset = cur_tpl_row * frame_mvs_stride + cur_tpl_col;
+  MV_REF *frame_mvs = cm->cur_frame->mvs + offset;
+  x_inside_boundary = ROUND_POWER_OF_TWO(x_inside_boundary, TMVP_SHIFT_BITS);
+  y_inside_boundary = ROUND_POWER_OF_TWO(y_inside_boundary, TMVP_SHIFT_BITS);
+  int bw = block_size_wide[mi->sb_type[xd->tree_type == CHROMA_PART]];
+  int bh = block_size_high[mi->sb_type[xd->tree_type == CHROMA_PART]];
+  const int tip_ref_frame = is_tip_ref_frame(mi->ref_frame[0]);
+  const int use_4x4 = !tip_ref_frame;
+  const bool is_opfl_mode =
+      is_optflow_refinement_enabled(cm, xd, mi, AVM_PLANE_Y, tip_ref_frame);
+  int n = opfl_get_subblock_size(bw, bh, AVM_PLANE_Y, use_4x4);
+
+  // Pointers to hold optical flow MV offsets.
+  int *vx0 = xd->opfl_vxy_bufs;
+  int *vx1 = xd->opfl_vxy_bufs + (N_OF_OFFSETS * 1);
+  int *vy0 = xd->opfl_vxy_bufs + (N_OF_OFFSETS * 2);
+  int *vy1 = xd->opfl_vxy_bufs + (N_OF_OFFSETS * 3);
+
+  int apply_sub_block_refinemv = tip_ref_frame || mi->refinemv_flag;
+
+  // If this is a TIP block and a refinement algorithm is applied,
+  // no special handling is needed for TIP 16x16 blocks, because refined MVs
+  // are used for TMVP in this case, and they are stored at a finer granularity.
+
+  for (int h = 0; h < y_inside_boundary; h++) {
+    MV_REF *mv = frame_mvs;
+    for (int w = 0; w < x_inside_boundary; w++) {
+      for (int idx = 0; idx < 2; ++idx) {
+        mv->ref_frame[idx] = NONE_FRAME;
+        mv->mv[idx].as_int = 0;
+        MV_REFERENCE_FRAME ref_frame = mi->ref_frame[idx];
+        if (!is_inter_ref_frame(ref_frame) && !tip_ref_frame) continue;
+
+        int_mv refined_mv;
+        // Refined MVs are stored per 4x4 in refinemv_subinfo, but h and
+        // w for TMVP are per 8x8, so (h<<1) and (w<<1) are used here.
+        if (apply_sub_block_refinemv)
+          refined_mv.as_mv =
+              xd->refinemv_subinfo[(h << 1) * MAX_MIB_SIZE + (w << 1)]
+                  .refinemv[idx]
+                  .as_mv;
+        else
+          refined_mv.as_mv = mi->mv[idx].as_mv;
+        if (is_opfl_mode) {
+          int *vy = idx ? vy1 : vy0;
+          int *vx = idx ? vx1 : vx0;
+          if (n == 4) {
+            // Since TMVP is stored per 8x8 unit, for refined MV with 4x4
+            // subblock, take the average of 4 refined MVs
+            refined_mv.as_mv.row += ROUND_POWER_OF_TWO_SIGNED(
+                vy[0] + vy[1] + vy[2] + vy[3], 2 + MV_REFINE_PREC_BITS - 3);
+            refined_mv.as_mv.col += ROUND_POWER_OF_TWO_SIGNED(
+                vx[0] + vx[1] + vx[2] + vx[3], 2 + MV_REFINE_PREC_BITS - 3);
+          } else {
+            int sbmv_stride = bw >> 3;
+            refined_mv.as_mv.row += ROUND_POWER_OF_TWO_SIGNED(
+                vy[h * sbmv_stride + w], MV_REFINE_PREC_BITS - 3);
+            refined_mv.as_mv.col += ROUND_POWER_OF_TWO_SIGNED(
+                vx[h * sbmv_stride + w], MV_REFINE_PREC_BITS - 3);
+          }
+        }
+#if OPFL_MVS_CLAMPED
+        refined_mv.as_mv.row =
+            clamp(refined_mv.as_mv.row, -REFMVS_LIMIT, REFMVS_LIMIT);
+        refined_mv.as_mv.col =
+            clamp(refined_mv.as_mv.col, -REFMVS_LIMIT, REFMVS_LIMIT);
+#else
+        if ((abs(refined_mv.as_mv.row) > REFMVS_LIMIT) ||
+            (abs(refined_mv.as_mv.col) > REFMVS_LIMIT))
+          continue;
+#endif
+        mv->ref_frame[idx] =
+            tip_ref_frame ? cm->tip_ref.ref_frame[idx] : ref_frame;
+        mv->mv[idx].as_int = refined_mv.as_int;
+        process_mv_for_tmvp(&mv->mv[idx].as_mv);
+      }
+      check_frame_mv_slot(cm, mv);
+      mv++;
+    }
+    frame_mvs += frame_mvs_stride;
+  }
+}
 //
 // Copy the MVs into the TMVP list (for TIP frame mode)
 void av2_copy_frame_mvs_tip_frame_mode(const AV2_COMMON *const cm,
@@ -382,94 +382,94 @@ void av2_copy_frame_mvs_tip_frame_mode(const AV2_COMMON *const cm,
 }
 
 // Overwrite the MVs in TMVP list by optical flow refined MVs
-// void av2_copy_frame_refined_mvs(const AV2_COMMON *const cm,
-//                                 const MACROBLOCKD *xd,
-//                                 const MB_MODE_INFO *const mi, int mi_row,
-//                                 int mi_col, int x_inside_boundary,
-//                                 int y_inside_boundary) {
-//   if (cm->seq_params.enable_tip && cm->features.tip_frame_mode) {
-//     av2_copy_frame_refined_mvs_tip_frame_mode(
-//         cm, xd, mi, mi_row, mi_col, x_inside_boundary, y_inside_boundary);
-//     return;
-//   }
-//
-//   const int frame_mvs_stride = ROUND_POWER_OF_TWO(cm->mi_params.mi_cols, 1);
-//   MV_REF *frame_mvs =
-//       cm->cur_frame->mvs + (mi_row >> 1) * frame_mvs_stride + (mi_col >> 1);
-//   x_inside_boundary = ROUND_POWER_OF_TWO(x_inside_boundary, 1);
-//   y_inside_boundary = ROUND_POWER_OF_TWO(y_inside_boundary, 1);
-//   int bw = block_size_wide[mi->sb_type[xd->tree_type == CHROMA_PART]];
-//   int bh = block_size_high[mi->sb_type[xd->tree_type == CHROMA_PART]];
-//   const bool is_opfl_mode = opfl_allowed_cur_pred_mode(cm, xd, mi);
-//   int n = opfl_get_subblock_size(bw, bh, AVM_PLANE_Y, 1);
-//   int w, h;
-//
-//   // Pointers to hold optical flow MV offsets.
-//   int *vx0 = xd->opfl_vxy_bufs;
-//   int *vx1 = xd->opfl_vxy_bufs + (N_OF_OFFSETS * 1);
-//   int *vy0 = xd->opfl_vxy_bufs + (N_OF_OFFSETS * 2);
-//   int *vy1 = xd->opfl_vxy_bufs + (N_OF_OFFSETS * 3);
-//
-//   int apply_sub_block_refinemv =
-//       mi->refinemv_flag && !is_tip_ref_frame(mi->ref_frame[0]);
-//
-//   for (h = 0; h < y_inside_boundary; h++) {
-//     MV_REF *mv = frame_mvs;
-//     for (w = 0; w < x_inside_boundary; w++) {
-//       for (int idx = 0; idx < 2; ++idx) {
-//         mv->ref_frame[idx] = NONE_FRAME;
-//         mv->mv[idx].as_int = 0;
-//         MV_REFERENCE_FRAME ref_frame = mi->ref_frame[idx];
-//         if (is_inter_ref_frame(ref_frame)) {
-//           int_mv refined_mv;
-//           // Refined MVs are stored per 4x4 in refinemv_subinfo, but h and
-//           // w for TMVP are per 8x8, so (h<<1) and (w<<1) are used here.
-//           if (apply_sub_block_refinemv)
-//             refined_mv.as_mv =
-//                 xd->refinemv_subinfo[(h << 1) * MAX_MIB_SIZE + (w << 1)]
-//                     .refinemv[idx]
-//                     .as_mv;
-//           else
-//             refined_mv.as_mv = mi->mv[idx].as_mv;
-//           if (is_opfl_mode) {
-//             int *vy = idx ? vy1 : vy0;
-//             int *vx = idx ? vx1 : vx0;
-//             if (n == 4) {
-//               // Since TMVP is stored per 8x8 unit, for refined MV with 4x4
-//               // subblock, take the average of 4 refined MVs
-//               refined_mv.as_mv.row += ROUND_POWER_OF_TWO_SIGNED(
-//                   vy[0] + vy[1] + vy[2] + vy[3], 2 + MV_REFINE_PREC_BITS - 3);
-//               refined_mv.as_mv.col += ROUND_POWER_OF_TWO_SIGNED(
-//                   vx[0] + vx[1] + vx[2] + vx[3], 2 + MV_REFINE_PREC_BITS - 3);
-//             } else {
-//               int sbmv_stride = bw >> 3;
-//               refined_mv.as_mv.row += ROUND_POWER_OF_TWO_SIGNED(
-//                   vy[h * sbmv_stride + w], MV_REFINE_PREC_BITS - 3);
-//               refined_mv.as_mv.col += ROUND_POWER_OF_TWO_SIGNED(
-//                   vx[h * sbmv_stride + w], MV_REFINE_PREC_BITS - 3);
-//             }
-//           }
-// #if OPFL_MVS_CLAMPED
-//           refined_mv.as_mv.row =
-//               clamp(refined_mv.as_mv.row, -REFMVS_LIMIT, REFMVS_LIMIT);
-//           refined_mv.as_mv.col =
-//               clamp(refined_mv.as_mv.col, -REFMVS_LIMIT, REFMVS_LIMIT);
-// #else
-//           if ((abs(refined_mv.as_mv.row) > REFMVS_LIMIT) ||
-//               (abs(refined_mv.as_mv.col) > REFMVS_LIMIT))
-//             continue;
-// #endif
-//           mv->ref_frame[idx] = ref_frame;
-//           mv->mv[idx].as_int = refined_mv.as_int;
-//           process_mv_for_tmvp(&mv->mv[idx].as_mv);
-//         }
-//       }
-//       check_frame_mv_slot(cm, mv);
-//       mv++;
-//     }
-//     frame_mvs += frame_mvs_stride;
-//   }
-// }
+void av2_copy_frame_refined_mvs(const AV2_COMMON *const cm,
+                                const MACROBLOCKD *xd,
+                                const MB_MODE_INFO *const mi, int mi_row,
+                                int mi_col, int x_inside_boundary,
+                                int y_inside_boundary) {
+  if (cm->seq_params.enable_tip && cm->features.tip_frame_mode) {
+    av2_copy_frame_refined_mvs_tip_frame_mode(
+        cm, xd, mi, mi_row, mi_col, x_inside_boundary, y_inside_boundary);
+    return;
+  }
+
+  const int frame_mvs_stride = ROUND_POWER_OF_TWO(cm->mi_params.mi_cols, 1);
+  MV_REF *frame_mvs =
+      cm->cur_frame->mvs + (mi_row >> 1) * frame_mvs_stride + (mi_col >> 1);
+  x_inside_boundary = ROUND_POWER_OF_TWO(x_inside_boundary, 1);
+  y_inside_boundary = ROUND_POWER_OF_TWO(y_inside_boundary, 1);
+  int bw = block_size_wide[mi->sb_type[xd->tree_type == CHROMA_PART]];
+  int bh = block_size_high[mi->sb_type[xd->tree_type == CHROMA_PART]];
+  const bool is_opfl_mode = opfl_allowed_cur_pred_mode(cm, xd, mi);
+  int n = opfl_get_subblock_size(bw, bh, AVM_PLANE_Y, 1);
+  int w, h;
+
+  // Pointers to hold optical flow MV offsets.
+  int *vx0 = xd->opfl_vxy_bufs;
+  int *vx1 = xd->opfl_vxy_bufs + (N_OF_OFFSETS * 1);
+  int *vy0 = xd->opfl_vxy_bufs + (N_OF_OFFSETS * 2);
+  int *vy1 = xd->opfl_vxy_bufs + (N_OF_OFFSETS * 3);
+
+  int apply_sub_block_refinemv =
+      mi->refinemv_flag && !is_tip_ref_frame(mi->ref_frame[0]);
+
+  for (h = 0; h < y_inside_boundary; h++) {
+    MV_REF *mv = frame_mvs;
+    for (w = 0; w < x_inside_boundary; w++) {
+      for (int idx = 0; idx < 2; ++idx) {
+        mv->ref_frame[idx] = NONE_FRAME;
+        mv->mv[idx].as_int = 0;
+        MV_REFERENCE_FRAME ref_frame = mi->ref_frame[idx];
+        if (is_inter_ref_frame(ref_frame)) {
+          int_mv refined_mv;
+          // Refined MVs are stored per 4x4 in refinemv_subinfo, but h and
+          // w for TMVP are per 8x8, so (h<<1) and (w<<1) are used here.
+          if (apply_sub_block_refinemv)
+            refined_mv.as_mv =
+                xd->refinemv_subinfo[(h << 1) * MAX_MIB_SIZE + (w << 1)]
+                    .refinemv[idx]
+                    .as_mv;
+          else
+            refined_mv.as_mv = mi->mv[idx].as_mv;
+          if (is_opfl_mode) {
+            int *vy = idx ? vy1 : vy0;
+            int *vx = idx ? vx1 : vx0;
+            if (n == 4) {
+              // Since TMVP is stored per 8x8 unit, for refined MV with 4x4
+              // subblock, take the average of 4 refined MVs
+              refined_mv.as_mv.row += ROUND_POWER_OF_TWO_SIGNED(
+                  vy[0] + vy[1] + vy[2] + vy[3], 2 + MV_REFINE_PREC_BITS - 3);
+              refined_mv.as_mv.col += ROUND_POWER_OF_TWO_SIGNED(
+                  vx[0] + vx[1] + vx[2] + vx[3], 2 + MV_REFINE_PREC_BITS - 3);
+            } else {
+              int sbmv_stride = bw >> 3;
+              refined_mv.as_mv.row += ROUND_POWER_OF_TWO_SIGNED(
+                  vy[h * sbmv_stride + w], MV_REFINE_PREC_BITS - 3);
+              refined_mv.as_mv.col += ROUND_POWER_OF_TWO_SIGNED(
+                  vx[h * sbmv_stride + w], MV_REFINE_PREC_BITS - 3);
+            }
+          }
+#if OPFL_MVS_CLAMPED
+          refined_mv.as_mv.row =
+              clamp(refined_mv.as_mv.row, -REFMVS_LIMIT, REFMVS_LIMIT);
+          refined_mv.as_mv.col =
+              clamp(refined_mv.as_mv.col, -REFMVS_LIMIT, REFMVS_LIMIT);
+#else
+          if ((abs(refined_mv.as_mv.row) > REFMVS_LIMIT) ||
+              (abs(refined_mv.as_mv.col) > REFMVS_LIMIT))
+            continue;
+#endif
+          mv->ref_frame[idx] = ref_frame;
+          mv->mv[idx].as_int = refined_mv.as_int;
+          process_mv_for_tmvp(&mv->mv[idx].as_mv);
+        }
+      }
+      check_frame_mv_slot(cm, mv);
+      mv++;
+    }
+    frame_mvs += frame_mvs_stride;
+  }
+}
 //
 // Copy mvs from bru ref frame to cur frame
 // Used for keeping the old ref frame mvs in the cur frame

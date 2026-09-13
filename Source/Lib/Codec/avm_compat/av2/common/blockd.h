@@ -353,11 +353,11 @@ typedef struct {
 
 #define REF_BUFFER_WIDTH                                                   \
     (REFINEMV_SUBBLOCK_WIDTH + (AVM_INTERP_EXTEND - 1) + AVM_INTERP_EXTEND + \
-    2 * (SUBBLK_REF_EXT_LINES + DMVR_SEARCH_EXT_LINES))
+    2 * (SUBBLK_REF_EXT_LINES + SMVR_SEARCH_EXT_LINES))
 
 #define REF_BUFFER_HEIGHT                                                   \
     (REFINEMV_SUBBLOCK_HEIGHT + (AVM_INTERP_EXTEND - 1) + AVM_INTERP_EXTEND + \
-    2 * (SUBBLK_REF_EXT_LINES + DMVR_SEARCH_EXT_LINES))
+    2 * (SUBBLK_REF_EXT_LINES + SMVR_SEARCH_EXT_LINES))
 
 typedef struct PadOffset {
   int left;
@@ -703,10 +703,10 @@ typedef struct SUBMB_INFO {
 
 /*! \brief Stores the subblock refinemv motion info of the current coding block
  */
-// typedef struct REFINEMV_SUBMB_INFO {
-//   /*! \brief Stored subblock mv for reference. */
-//   int_mv refinemv[2];
-// } REFINEMV_SUBMB_INFO;
+typedef struct REFINEMV_SUBMB_INFO {
+  /*! \brief Stored subblock mv for reference. */
+  int_mv refinemv[2];
+} REFINEMV_SUBMB_INFO;
 
 /*!\cond */
 // Get the start plane for semi-decoupled partitioning
@@ -2368,7 +2368,7 @@ typedef struct macroblockd {
   uint8_t eob_u_flag;
 
   /** block level storage to store luma refined MVs for chroma use */
-  //REFINEMV_SUBMB_INFO refinemv_subinfo[MAX_MIB_SIZE * MAX_MIB_SIZE];
+  REFINEMV_SUBMB_INFO refinemv_subinfo[MAX_MIB_SIZE * MAX_MIB_SIZE];
 
   /** variable to store optical flow refined MVs per subblock */
   int_mv mv_refined[2 * N_OF_OFFSETS];
@@ -3377,10 +3377,10 @@ static INLINE int is_interintra_allowed(const MB_MODE_INFO *mbmi) {
          is_interintra_allowed_ref(mbmi->ref_frame) && mbmi->bawp_flag[0] == 0;
 }
 
-// static INLINE int is_interintra_pred(const MB_MODE_INFO *mbmi) {
-//   assert(IMPLIES(is_interintra_mode(mbmi), mbmi->ref_frame[1] == NONE_FRAME));
-//   return is_interintra_mode(mbmi);
-// }
+static INLINE int is_interintra_pred(const MB_MODE_INFO *mbmi) {
+  assert(IMPLIES(is_interintra_mode(mbmi), mbmi->ref_frame[1] == NONE_FRAME));
+  return is_interintra_mode(mbmi);
+}
 
  static INLINE int get_vartx_max_txsize(const MACROBLOCKD *xd, BLOCK_SIZE bsize,
                                         int plane) {

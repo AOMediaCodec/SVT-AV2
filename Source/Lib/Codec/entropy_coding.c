@@ -2641,24 +2641,20 @@ static INLINE int_mv get_ref_mv(const MACROBLOCK* x, int ref_idx) {
     return get_ref_mv_from_stack(ref_idx, mbmi->ref_frame, ref_mv_idx, x->mbmi_ext_frame, mbmi);
 }
 
-// // This function write the refinemv_flag ( if require) to the bitstream
-// static void write_refinemv_flag(const AV2_COMMON *const cm,
-//                                 MACROBLOCKD *const xd, avm_writer *w,
-//                                 BLOCK_SIZE bsize) {
-//   const MB_MODE_INFO *const mbmi = xd->mi[0];
-//   int signal_refinemv = switchable_refinemv_flag(cm, mbmi);
+// This function write the refinemv_flag ( if require) to the bitstream
+static void write_refinemv_flag(const AV2_COMMON* const cm, MACROBLOCKD* const xd, avm_writer* w, BLOCK_SIZE bsize) {
+    const MB_MODE_INFO* const mbmi            = xd->mi[0];
+    int                       signal_refinemv = switchable_refinemv_flag(cm, mbmi);
 
-//   if (signal_refinemv) {
-//     const int refinemv_ctx = av2_get_refinemv_context(cm, xd, bsize);
-//     assert(mbmi->refinemv_flag < REFINEMV_NUM_MODES);
-//     avm_write_symbol(w, mbmi->refinemv_flag,
-//                      xd->tile_ctx->refinemv_flag_cdf[refinemv_ctx],
-//                      REFINEMV_NUM_MODES);
+    if (signal_refinemv) {
+        const int refinemv_ctx = av2_get_refinemv_context(cm, xd, bsize);
+        assert(mbmi->refinemv_flag < REFINEMV_NUM_MODES);
+        avm_write_symbol(w, mbmi->refinemv_flag, xd->tile_ctx->refinemv_flag_cdf[refinemv_ctx], REFINEMV_NUM_MODES);
 
-//   } else {
-//     assert(mbmi->refinemv_flag == get_default_refinemv_flag(cm, mbmi));
-//   }
-// }
+    } else {
+        assert(mbmi->refinemv_flag == get_default_refinemv_flag(cm, mbmi));
+    }
+}
 
 // static void write_pb_mv_precision(const AV2_COMMON *const cm,
 //                                   MACROBLOCKD *const xd, avm_writer *w) {
@@ -2822,15 +2818,14 @@ static AVM_INLINE void pack_inter_mode_mvs(AV2_COMMON* const cm, MACROBLOCK* x, 
   }
 #endif // NDEBUG
 
-    //   assert(IMPLIES(mbmi->refinemv_flag,
-    //                  mbmi->skip_mode ? is_refinemv_allowed_skip_mode(cm, mbmi)
-    //                                  : is_refinemv_allowed(cm, mbmi, bsize)));
-    //   if (mbmi->refinemv_flag && switchable_refinemv_flag(cm, mbmi)) {
-    //     assert(mbmi->interinter_comp.type == COMPOUND_AVERAGE);
-    //     assert(mbmi->comp_group_idx == 0);
-    //     assert(mbmi->bawp_flag[0] == 0);
-    //   }
-    //   assert(IMPLIES(mbmi->refinemv_flag, mbmi->cwp_idx == CWP_EQUAL));
+    assert(IMPLIES(mbmi->refinemv_flag,
+                   mbmi->skip_mode ? is_refinemv_allowed_skip_mode(cm, mbmi) : is_refinemv_allowed(cm, mbmi, bsize)));
+    if (mbmi->refinemv_flag && switchable_refinemv_flag(cm, mbmi)) {
+        assert(mbmi->interinter_comp.type == COMPOUND_AVERAGE);
+        assert(mbmi->comp_group_idx == 0);
+        assert(mbmi->bawp_flag[0] == 0);
+    }
+    assert(IMPLIES(mbmi->refinemv_flag, mbmi->cwp_idx == CWP_EQUAL));
     //   // Just for debugging purpose
     //   if (mbmi->mode == WARPMV) {
     //     assert(mbmi->skip_mode == 0);
@@ -3065,9 +3060,9 @@ static AVM_INLINE void pack_inter_mode_mvs(AV2_COMMON* const cm, MACROBLOCK* x, 
             }
         }
 
-        // if (!mbmi->skip_mode) {
-        //   write_refinemv_flag(cm, xd, w, bsize);
-        // }
+        if (!mbmi->skip_mode) {
+            write_refinemv_flag(cm, xd, w, bsize);
+        }
 
         // First write idx to indicate current compound inter prediction mode
         // group Group A (0): dist_wtd_comp, compound_average Group B (1):

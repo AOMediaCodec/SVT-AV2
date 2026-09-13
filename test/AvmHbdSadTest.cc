@@ -16,6 +16,7 @@
  * @brief Unit test for the avm high bit-depth SAD kernels used by TIP:
  * - avm_highbd_sad{8x8,8x16}_sse2
  * - avm_highbd_sad{16x8,16x16,12x12,20x12,12x20,20x20}_avx2
+ * - avm_highbd_sad{8x8,16x8,8x16,16x16,12x12,20x12,12x20,20x20}_ds_avx2
  *
  ******************************************************************************/
 
@@ -154,6 +155,14 @@ TEST(AvmHbdSadDispatch, FollowsCpuFlags) {
     EXPECT_EQ(avm_highbd_sad20x12, &avm_highbd_sad20x12_c);
     EXPECT_EQ(avm_highbd_sad12x20, &avm_highbd_sad12x20_c);
     EXPECT_EQ(avm_highbd_sad20x20, &avm_highbd_sad20x20_c);
+    EXPECT_EQ(avm_highbd_sad8x8_ds, &avm_highbd_sad8x8_ds_c);
+    EXPECT_EQ(avm_highbd_sad16x8_ds, &avm_highbd_sad16x8_ds_c);
+    EXPECT_EQ(avm_highbd_sad8x16_ds, &avm_highbd_sad8x16_ds_c);
+    EXPECT_EQ(avm_highbd_sad16x16_ds, &avm_highbd_sad16x16_ds_c);
+    EXPECT_EQ(avm_highbd_sad12x12_ds, &avm_highbd_sad12x12_ds_c);
+    EXPECT_EQ(avm_highbd_sad20x12_ds, &avm_highbd_sad20x12_ds_c);
+    EXPECT_EQ(avm_highbd_sad12x20_ds, &avm_highbd_sad12x20_ds_c);
+    EXPECT_EQ(avm_highbd_sad20x20_ds, &avm_highbd_sad20x20_ds_c);
 
     const SvtCpuFlags caps = svt_aom_get_cpu_flags_to_use();
     svt_aom_setup_common_rtcd_internal(caps);
@@ -169,6 +178,14 @@ TEST(AvmHbdSadDispatch, FollowsCpuFlags) {
         EXPECT_EQ(avm_highbd_sad20x12, &avm_highbd_sad20x12_avx2);
         EXPECT_EQ(avm_highbd_sad12x20, &avm_highbd_sad12x20_avx2);
         EXPECT_EQ(avm_highbd_sad20x20, &avm_highbd_sad20x20_avx2);
+        EXPECT_EQ(avm_highbd_sad8x8_ds, &avm_highbd_sad8x8_ds_avx2);
+        EXPECT_EQ(avm_highbd_sad16x8_ds, &avm_highbd_sad16x8_ds_avx2);
+        EXPECT_EQ(avm_highbd_sad8x16_ds, &avm_highbd_sad8x16_ds_avx2);
+        EXPECT_EQ(avm_highbd_sad16x16_ds, &avm_highbd_sad16x16_ds_avx2);
+        EXPECT_EQ(avm_highbd_sad12x12_ds, &avm_highbd_sad12x12_ds_avx2);
+        EXPECT_EQ(avm_highbd_sad20x12_ds, &avm_highbd_sad20x12_ds_avx2);
+        EXPECT_EQ(avm_highbd_sad12x20_ds, &avm_highbd_sad12x20_ds_avx2);
+        EXPECT_EQ(avm_highbd_sad20x20_ds, &avm_highbd_sad20x20_ds_avx2);
     }
 #endif  // ARCH_X86_64
 }
@@ -190,6 +207,19 @@ static const AvmHbdSadParam kAvmHbdSadVector_avx2[] = {
     AvmHbdSadParam(20, 12, avm_highbd_sad20x12_c, avm_highbd_sad20x12_avx2),
     AvmHbdSadParam(12, 20, avm_highbd_sad12x20_c, avm_highbd_sad12x20_avx2),
     AvmHbdSadParam(20, 20, avm_highbd_sad20x20_c, avm_highbd_sad20x20_avx2),
+    AvmHbdSadParam(8, 8, avm_highbd_sad8x8_ds_c, avm_highbd_sad8x8_ds_avx2),
+    AvmHbdSadParam(16, 8, avm_highbd_sad16x8_ds_c, avm_highbd_sad16x8_ds_avx2),
+    AvmHbdSadParam(8, 16, avm_highbd_sad8x16_ds_c, avm_highbd_sad8x16_ds_avx2),
+    AvmHbdSadParam(16, 16, avm_highbd_sad16x16_ds_c,
+                   avm_highbd_sad16x16_ds_avx2),
+    AvmHbdSadParam(12, 12, avm_highbd_sad12x12_ds_c,
+                   avm_highbd_sad12x12_ds_avx2),
+    AvmHbdSadParam(20, 12, avm_highbd_sad20x12_ds_c,
+                   avm_highbd_sad20x12_ds_avx2),
+    AvmHbdSadParam(12, 20, avm_highbd_sad12x20_ds_c,
+                   avm_highbd_sad12x20_ds_avx2),
+    AvmHbdSadParam(20, 20, avm_highbd_sad20x20_ds_c,
+                   avm_highbd_sad20x20_ds_avx2),
 };
 
 INSTANTIATE_TEST_SUITE_P(AVX2, AvmHbdSadTest,

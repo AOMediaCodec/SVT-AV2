@@ -41,20 +41,20 @@ static AVM_FORCE_INLINE unsigned int get_sad_from_mm256_epi32(
   return (unsigned int)_mm_cvtsi128_si32(lo128);
 }
 
-// static AVM_FORCE_INLINE void highbd_sad16x4_core_ds_avx2(__m256i *s, __m256i *r,
-//                                                          __m256i *sad_acc) {
-//   const __m256i ones = _mm256_set1_epi16(1);
-//   int i;
-//   for (i = 0; i < 2; i++) {
-//     s[i] = _mm256_sub_epi16(s[i], r[i]);
-//     s[i] = _mm256_abs_epi16(s[i]);
-//   }
+static AVM_FORCE_INLINE void highbd_sad16x4_core_ds_avx2(__m256i *s, __m256i *r,
+                                                         __m256i *sad_acc) {
+  const __m256i ones = _mm256_set1_epi16(1);
+  int i;
+  for (i = 0; i < 2; i++) {
+    s[i] = _mm256_sub_epi16(s[i], r[i]);
+    s[i] = _mm256_abs_epi16(s[i]);
+  }
 
-//   s[0] = _mm256_add_epi16(s[0], s[1]);
+  s[0] = _mm256_add_epi16(s[0], s[1]);
 
-//   const __m256i sad = _mm256_madd_epi16(s[0], ones);
-//   *sad_acc = _mm256_add_epi32(*sad_acc, sad);
-// }
+  const __m256i sad = _mm256_madd_epi16(s[0], ones);
+  *sad_acc = _mm256_add_epi32(*sad_acc, sad);
+}
 
 static AVM_FORCE_INLINE void highbd_sad16x4_core_avx2(__m256i *s, __m256i *r,
                                                       __m256i *sad_acc) {
@@ -90,36 +90,36 @@ static AVM_FORCE_INLINE void highbd_sad16x4_core_avx2(__m256i *s, __m256i *r,
 //   *sad_acc = _mm256_add_epi32(*sad_acc, sad);
 // }
 
-// static AVM_FORCE_INLINE void highbd_sad20x4_core_ds_avx2(__m256i *s, __m256i *r,
-//                                                          __m256i *sad_acc) {
-//   const __m256i ones = _mm256_set1_epi16(1);
-//   int i;
-//   for (i = 0; i < 3; i++) {
-//     s[i] = _mm256_sub_epi16(s[i], r[i]);
-//     s[i] = _mm256_abs_epi16(s[i]);
-//   }
+static AVM_FORCE_INLINE void highbd_sad20x4_core_ds_avx2(__m256i *s, __m256i *r,
+                                                         __m256i *sad_acc) {
+  const __m256i ones = _mm256_set1_epi16(1);
+  int i;
+  for (i = 0; i < 3; i++) {
+    s[i] = _mm256_sub_epi16(s[i], r[i]);
+    s[i] = _mm256_abs_epi16(s[i]);
+  }
 
-//   s[0] = _mm256_add_epi16(s[0], s[1]);
-//   s[0] = _mm256_add_epi16(s[0], s[2]);
+  s[0] = _mm256_add_epi16(s[0], s[1]);
+  s[0] = _mm256_add_epi16(s[0], s[2]);
 
-//   const __m256i sad = _mm256_madd_epi16(s[0], ones);
-//   *sad_acc = _mm256_add_epi32(*sad_acc, sad);
-// }
+  const __m256i sad = _mm256_madd_epi16(s[0], ones);
+  *sad_acc = _mm256_add_epi32(*sad_acc, sad);
+}
 
-// static AVM_FORCE_INLINE void highbd_sad12x4_core_ds_avx2(__m256i *s, __m256i *r,
-//                                                          __m256i *sad_acc) {
-//   const __m256i ones = _mm256_set1_epi16(1);
-//   int i;
-//   for (i = 0; i < 2; i++) {
-//     s[i] = _mm256_sub_epi16(s[i], r[i]);
-//     s[i] = _mm256_abs_epi16(s[i]);
-//   }
+static AVM_FORCE_INLINE void highbd_sad12x4_core_ds_avx2(__m256i *s, __m256i *r,
+                                                         __m256i *sad_acc) {
+  const __m256i ones = _mm256_set1_epi16(1);
+  int i;
+  for (i = 0; i < 2; i++) {
+    s[i] = _mm256_sub_epi16(s[i], r[i]);
+    s[i] = _mm256_abs_epi16(s[i]);
+  }
 
-//   s[0] = _mm256_add_epi16(s[0], s[1]);
+  s[0] = _mm256_add_epi16(s[0], s[1]);
 
-//   const __m256i sad = _mm256_madd_epi16(s[0], ones);
-//   *sad_acc = _mm256_add_epi32(*sad_acc, sad);
-// }
+  const __m256i sad = _mm256_madd_epi16(s[0], ones);
+  *sad_acc = _mm256_add_epi32(*sad_acc, sad);
+}
 static AVM_FORCE_INLINE void highbd_sad20x4_core_avx2(__m256i *s, __m256i *r,
                                                       __m256i *sad_acc) {
   const __m256i ones = _mm256_set1_epi16(1);
@@ -154,39 +154,39 @@ static AVM_FORCE_INLINE void highbd_sad12x4_core_avx2(__m256i *s, __m256i *r,
   *sad_acc = _mm256_add_epi32(*sad_acc, sad);
 }
 
-// static AVM_FORCE_INLINE void sad16x4_ds(const uint16_t *src_ptr, int src_stride,
-//                                         const uint16_t *ref_ptr, int ref_stride,
-//                                         __m256i *sad_acc) {
-//   __m256i s[2], r[2];
-//   s[0] = _mm256_loadu_si256((const __m256i *)src_ptr);
-//   s[1] = _mm256_loadu_si256((const __m256i *)(src_ptr + 2 * src_stride));
+static AVM_FORCE_INLINE void sad16x4_ds(const uint16_t *src_ptr, int src_stride,
+                                        const uint16_t *ref_ptr, int ref_stride,
+                                        __m256i *sad_acc) {
+  __m256i s[2], r[2];
+  s[0] = _mm256_loadu_si256((const __m256i *)src_ptr);
+  s[1] = _mm256_loadu_si256((const __m256i *)(src_ptr + 2 * src_stride));
 
-//   r[0] = _mm256_loadu_si256((const __m256i *)ref_ptr);
-//   r[1] = _mm256_loadu_si256((const __m256i *)(ref_ptr + 2 * ref_stride));
+  r[0] = _mm256_loadu_si256((const __m256i *)ref_ptr);
+  r[1] = _mm256_loadu_si256((const __m256i *)(ref_ptr + 2 * ref_stride));
 
-//   highbd_sad16x4_core_ds_avx2(s, r, sad_acc);
-// }
+  highbd_sad16x4_core_ds_avx2(s, r, sad_acc);
+}
 
-// static AVM_FORCE_INLINE void sad8x4_ds(const uint16_t *src_ptr, int src_stride,
-//                                        const uint16_t *ref_ptr, int ref_stride,
-//                                        __m256i *sad_acc) {
-//   __m128i tmp[2];
-//   __m256i s, r;
-//   tmp[0] = _mm_loadu_si128((const __m128i *)src_ptr);
-//   tmp[1] = _mm_loadu_si128((const __m128i *)(src_ptr + 2 * src_stride));
-//   s = _mm256_insertf128_si256(_mm256_castsi128_si256(tmp[0]), tmp[1], 1);
+static AVM_FORCE_INLINE void sad8x4_ds(const uint16_t *src_ptr, int src_stride,
+                                       const uint16_t *ref_ptr, int ref_stride,
+                                       __m256i *sad_acc) {
+  __m128i tmp[2];
+  __m256i s, r;
+  tmp[0] = _mm_loadu_si128((const __m128i *)src_ptr);
+  tmp[1] = _mm_loadu_si128((const __m128i *)(src_ptr + 2 * src_stride));
+  s = _mm256_insertf128_si256(_mm256_castsi128_si256(tmp[0]), tmp[1], 1);
 
-//   tmp[0] = _mm_loadu_si128((const __m128i *)ref_ptr);
-//   tmp[1] = _mm_loadu_si128((const __m128i *)(ref_ptr + 2 * ref_stride));
-//   r = _mm256_insertf128_si256(_mm256_castsi128_si256(tmp[0]), tmp[1], 1);
+  tmp[0] = _mm_loadu_si128((const __m128i *)ref_ptr);
+  tmp[1] = _mm_loadu_si128((const __m128i *)(ref_ptr + 2 * ref_stride));
+  r = _mm256_insertf128_si256(_mm256_castsi128_si256(tmp[0]), tmp[1], 1);
 
-//   const __m256i ones = _mm256_set1_epi16(1);
-//   s = _mm256_sub_epi16(s, r);
-//   s = _mm256_abs_epi16(s);
+  const __m256i ones = _mm256_set1_epi16(1);
+  s = _mm256_sub_epi16(s, r);
+  s = _mm256_abs_epi16(s);
 
-//   const __m256i sad = _mm256_madd_epi16(s, ones);
-//   *sad_acc = _mm256_add_epi32(*sad_acc, sad);
-// }
+  const __m256i sad = _mm256_madd_epi16(s, ones);
+  *sad_acc = _mm256_add_epi32(*sad_acc, sad);
+}
 
 // // If sec_ptr = 0, calculate regular SAD. Otherwise, calculate average SAD.
 static AVM_FORCE_INLINE void sad16x4(const uint16_t *src_ptr, int src_stride,
@@ -262,54 +262,54 @@ static AVM_FORCE_INLINE void sad16x4(const uint16_t *src_ptr, int src_stride,
 //   highbd_sad16x2_core_avx2(s, r, sad_acc);
 // }
 
-// static AVM_FORCE_INLINE void sad20x4_ds(const uint16_t *src_ptr, int src_stride,
-//                                         const uint16_t *ref_ptr, int ref_stride,
-//                                         __m256i *sad_acc) {
-//   __m256i s[3], r[3];
-//   s[0] = _mm256_loadu_si256((const __m256i *)src_ptr);
-//   s[1] = _mm256_loadu_si256((const __m256i *)(src_ptr + 2 * src_stride));
-//   const __m256i s_1 =
-//       _mm256_castsi128_si256(_mm_loadl_epi64((const __m128i *)(&src_ptr[16])));
-//   const __m128i s_2 =
-//       _mm_loadl_epi64((const __m128i *)(&src_ptr[16 + 2 * src_stride]));
-//   s[2] = _mm256_inserti128_si256(s_1, s_2, 1);
-//   r[0] = _mm256_loadu_si256((const __m256i *)ref_ptr);
-//   r[1] = _mm256_loadu_si256((const __m256i *)(ref_ptr + 2 * ref_stride));
-//   const __m256i r_1 =
-//       _mm256_castsi128_si256(_mm_loadl_epi64((const __m128i *)(&ref_ptr[16])));
-//   const __m128i r_2 =
-//       _mm_loadl_epi64((const __m128i *)(&ref_ptr[16 + 2 * ref_stride]));
-//   r[2] = _mm256_inserti128_si256(r_1, r_2, 1);
-//   highbd_sad20x4_core_ds_avx2(s, r, sad_acc);
-// }
+static AVM_FORCE_INLINE void sad20x4_ds(const uint16_t *src_ptr, int src_stride,
+                                        const uint16_t *ref_ptr, int ref_stride,
+                                        __m256i *sad_acc) {
+  __m256i s[3], r[3];
+  s[0] = _mm256_loadu_si256((const __m256i *)src_ptr);
+  s[1] = _mm256_loadu_si256((const __m256i *)(src_ptr + 2 * src_stride));
+  const __m256i s_1 =
+      _mm256_castsi128_si256(_mm_loadl_epi64((const __m128i *)(&src_ptr[16])));
+  const __m128i s_2 =
+      _mm_loadl_epi64((const __m128i *)(&src_ptr[16 + 2 * src_stride]));
+  s[2] = _mm256_inserti128_si256(s_1, s_2, 1);
+  r[0] = _mm256_loadu_si256((const __m256i *)ref_ptr);
+  r[1] = _mm256_loadu_si256((const __m256i *)(ref_ptr + 2 * ref_stride));
+  const __m256i r_1 =
+      _mm256_castsi128_si256(_mm_loadl_epi64((const __m128i *)(&ref_ptr[16])));
+  const __m128i r_2 =
+      _mm_loadl_epi64((const __m128i *)(&ref_ptr[16 + 2 * ref_stride]));
+  r[2] = _mm256_inserti128_si256(r_1, r_2, 1);
+  highbd_sad20x4_core_ds_avx2(s, r, sad_acc);
+}
 
-// static AVM_FORCE_INLINE void sad12x4_ds(const uint16_t *src_ptr, int src_stride,
-//                                         const uint16_t *ref_ptr, int ref_stride,
-//                                         __m256i *sad_acc) {
-//   __m128i tmp[2];
-//   __m256i s[2], r[2];
-//   tmp[0] = _mm_loadu_si128((const __m128i *)src_ptr);
-//   tmp[1] = _mm_loadu_si128((const __m128i *)(src_ptr + 2 * src_stride));
-//   s[0] = _mm256_castsi128_si256(tmp[0]);
-//   s[0] = _mm256_insertf128_si256(s[0], tmp[1], 1);
-//   const __m256i s_1 =
-//       _mm256_castsi128_si256(_mm_loadl_epi64((const __m128i *)(&src_ptr[8])));
-//   const __m128i s_2 =
-//       _mm_loadl_epi64((const __m128i *)(&src_ptr[8 + 2 * src_stride]));
-//   s[1] = _mm256_inserti128_si256(s_1, s_2, 1);
+static AVM_FORCE_INLINE void sad12x4_ds(const uint16_t *src_ptr, int src_stride,
+                                        const uint16_t *ref_ptr, int ref_stride,
+                                        __m256i *sad_acc) {
+  __m128i tmp[2];
+  __m256i s[2], r[2];
+  tmp[0] = _mm_loadu_si128((const __m128i *)src_ptr);
+  tmp[1] = _mm_loadu_si128((const __m128i *)(src_ptr + 2 * src_stride));
+  s[0] = _mm256_castsi128_si256(tmp[0]);
+  s[0] = _mm256_insertf128_si256(s[0], tmp[1], 1);
+  const __m256i s_1 =
+      _mm256_castsi128_si256(_mm_loadl_epi64((const __m128i *)(&src_ptr[8])));
+  const __m128i s_2 =
+      _mm_loadl_epi64((const __m128i *)(&src_ptr[8 + 2 * src_stride]));
+  s[1] = _mm256_inserti128_si256(s_1, s_2, 1);
 
-//   tmp[0] = _mm_loadu_si128((const __m128i *)ref_ptr);
-//   tmp[1] = _mm_loadu_si128((const __m128i *)(ref_ptr + 2 * ref_stride));
-//   r[0] = _mm256_castsi128_si256(tmp[0]);
-//   r[0] = _mm256_insertf128_si256(r[0], tmp[1], 1);
-//   const __m256i r_1 =
-//       _mm256_castsi128_si256(_mm_loadl_epi64((const __m128i *)(&ref_ptr[8])));
-//   const __m128i r_2 =
-//       _mm_loadl_epi64((const __m128i *)(&ref_ptr[8 + 2 * ref_stride]));
-//   r[1] = _mm256_inserti128_si256(r_1, r_2, 1);
+  tmp[0] = _mm_loadu_si128((const __m128i *)ref_ptr);
+  tmp[1] = _mm_loadu_si128((const __m128i *)(ref_ptr + 2 * ref_stride));
+  r[0] = _mm256_castsi128_si256(tmp[0]);
+  r[0] = _mm256_insertf128_si256(r[0], tmp[1], 1);
+  const __m256i r_1 =
+      _mm256_castsi128_si256(_mm_loadl_epi64((const __m128i *)(&ref_ptr[8])));
+  const __m128i r_2 =
+      _mm_loadl_epi64((const __m128i *)(&ref_ptr[8 + 2 * ref_stride]));
+  r[1] = _mm256_inserti128_si256(r_1, r_2, 1);
 
-//   highbd_sad12x4_core_ds_avx2(s, r, sad_acc);
-// }
+  highbd_sad12x4_core_ds_avx2(s, r, sad_acc);
+}
 static AVM_FORCE_INLINE void sad20x4(const uint16_t *src_ptr, int src_stride,
                                      const uint16_t *ref_ptr, int ref_stride,
                                      __m256i *sad_acc) {
@@ -420,57 +420,57 @@ static AVM_FORCE_INLINE unsigned int avm_highbd_sad16xN_avx2(
 //   return (unsigned int)get_sad_from_mm256_epi32(&sad);
 // }
 
-// static AVM_FORCE_INLINE unsigned int avm_highbd_sad16xN_ds_avx2(
-//     int N, const uint16_t *src_ptr, int src_stride, const uint16_t *ref_ptr,
-//     int ref_stride) {
-//   int i;
-//   __m256i sad = _mm256_setzero_si256();
-//   for (i = 0; i < N; i += 4) {
-//     sad16x4_ds(src_ptr, src_stride, ref_ptr, ref_stride, &sad);
-//     src_ptr += src_stride << 2;
-//     ref_ptr += ref_stride << 2;
-//   }
-//   return (unsigned int)get_sad_from_mm256_epi32(&sad);
-// }
+static AVM_FORCE_INLINE unsigned int avm_highbd_sad16xN_ds_avx2(
+    int N, const uint16_t *src_ptr, int src_stride, const uint16_t *ref_ptr,
+    int ref_stride) {
+  int i;
+  __m256i sad = _mm256_setzero_si256();
+  for (i = 0; i < N; i += 4) {
+    sad16x4_ds(src_ptr, src_stride, ref_ptr, ref_stride, &sad);
+    src_ptr += src_stride << 2;
+    ref_ptr += ref_stride << 2;
+  }
+  return (unsigned int)get_sad_from_mm256_epi32(&sad);
+}
 
-// static AVM_FORCE_INLINE unsigned int avm_highbd_sad8xN_ds_avx2(
-//     int N, const uint16_t *src_ptr, int src_stride, const uint16_t *ref_ptr,
-//     int ref_stride) {
-//   int i;
-//   __m256i sad = _mm256_setzero_si256();
-//   for (i = 0; i < N; i += 4) {
-//     sad8x4_ds(src_ptr, src_stride, ref_ptr, ref_stride, &sad);
-//     src_ptr += src_stride << 2;
-//     ref_ptr += ref_stride << 2;
-//   }
-//   return (unsigned int)get_sad_from_mm256_epi32(&sad);
-// }
+static AVM_FORCE_INLINE unsigned int avm_highbd_sad8xN_ds_avx2(
+    int N, const uint16_t *src_ptr, int src_stride, const uint16_t *ref_ptr,
+    int ref_stride) {
+  int i;
+  __m256i sad = _mm256_setzero_si256();
+  for (i = 0; i < N; i += 4) {
+    sad8x4_ds(src_ptr, src_stride, ref_ptr, ref_stride, &sad);
+    src_ptr += src_stride << 2;
+    ref_ptr += ref_stride << 2;
+  }
+  return (unsigned int)get_sad_from_mm256_epi32(&sad);
+}
 
-// static AVM_FORCE_INLINE unsigned int avm_highbd_sad20xN_ds_avx2(
-//     int N, const uint16_t *src_ptr, int src_stride, const uint16_t *ref_ptr,
-//     int ref_stride) {
-//   int i;
-//   __m256i sad = _mm256_setzero_si256();
-//   for (i = 0; i < N; i += 4) {
-//     sad20x4_ds(src_ptr, src_stride, ref_ptr, ref_stride, &sad);
-//     src_ptr += src_stride << 2;
-//     ref_ptr += ref_stride << 2;
-//   }
-//   return (unsigned int)get_sad_from_mm256_epi32(&sad);
-// }
+static AVM_FORCE_INLINE unsigned int avm_highbd_sad20xN_ds_avx2(
+    int N, const uint16_t *src_ptr, int src_stride, const uint16_t *ref_ptr,
+    int ref_stride) {
+  int i;
+  __m256i sad = _mm256_setzero_si256();
+  for (i = 0; i < N; i += 4) {
+    sad20x4_ds(src_ptr, src_stride, ref_ptr, ref_stride, &sad);
+    src_ptr += src_stride << 2;
+    ref_ptr += ref_stride << 2;
+  }
+  return (unsigned int)get_sad_from_mm256_epi32(&sad);
+}
 
-// static AVM_FORCE_INLINE unsigned int avm_highbd_sad12xN_ds_avx2(
-//     int N, const uint16_t *src_ptr, int src_stride, const uint16_t *ref_ptr,
-//     int ref_stride) {
-//   int i;
-//   __m256i sad = _mm256_setzero_si256();
-//   for (i = 0; i < N; i += 4) {
-//     sad12x4_ds(src_ptr, src_stride, ref_ptr, ref_stride, &sad);
-//     src_ptr += src_stride << 2;
-//     ref_ptr += ref_stride << 2;
-//   }
-//   return (unsigned int)get_sad_from_mm256_epi32(&sad);
-// }
+static AVM_FORCE_INLINE unsigned int avm_highbd_sad12xN_ds_avx2(
+    int N, const uint16_t *src_ptr, int src_stride, const uint16_t *ref_ptr,
+    int ref_stride) {
+  int i;
+  __m256i sad = _mm256_setzero_si256();
+  for (i = 0; i < N; i += 4) {
+    sad12x4_ds(src_ptr, src_stride, ref_ptr, ref_stride, &sad);
+    src_ptr += src_stride << 2;
+    ref_ptr += ref_stride << 2;
+  }
+  return (unsigned int)get_sad_from_mm256_epi32(&sad);
+}
 
 static AVM_FORCE_INLINE unsigned int avm_highbd_sad20xN_avx2(
     int N, const uint16_t *src_ptr, int src_stride, const uint16_t *ref_ptr,
@@ -765,14 +765,12 @@ static AVM_FORCE_INLINE unsigned int avm_highbd_sad12xN_avx2(
     return avm_highbd_sad##m##xN_avx2(n, src, src_stride, ref, ref_stride); \
   }
 
-/*
 #define highbd_sadMxN_ds_avx2(m, n)                                            \
   unsigned int avm_highbd_sad##m##x##n##_ds_avx2(                              \
       const uint16_t *src, int src_stride, const uint16_t *ref,                \
       int ref_stride) {                                                        \
     return avm_highbd_sad##m##xN_ds_avx2(n, src, src_stride, ref, ref_stride); \
   }
-*/
 
 /*
 #define highbd_sad_skip_MxN_avx2(m, n)                                       \
@@ -801,14 +799,14 @@ highbd_sadMxN_avx2(16, 16);
 // highbd_sadMxN_avx2(16, 32);
 // highbd_sadMxN_avx2(16, 64);
 
-// highbd_sadMxN_ds_avx2(16, 8);
-// highbd_sadMxN_ds_avx2(16, 16);
-// highbd_sadMxN_ds_avx2(8, 8);
-// highbd_sadMxN_ds_avx2(8, 16);
-// highbd_sadMxN_ds_avx2(12, 20);
-// highbd_sadMxN_ds_avx2(20, 12);
-// highbd_sadMxN_ds_avx2(12, 12);
-// highbd_sadMxN_ds_avx2(20, 20);
+highbd_sadMxN_ds_avx2(16, 8);
+highbd_sadMxN_ds_avx2(16, 16);
+highbd_sadMxN_ds_avx2(8, 8);
+highbd_sadMxN_ds_avx2(8, 16);
+highbd_sadMxN_ds_avx2(12, 20);
+highbd_sadMxN_ds_avx2(20, 12);
+highbd_sadMxN_ds_avx2(12, 12);
+highbd_sadMxN_ds_avx2(20, 20);
 
 highbd_sadMxN_avx2(20, 20);
 highbd_sadMxN_avx2(20, 12);

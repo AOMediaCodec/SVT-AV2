@@ -16,6 +16,7 @@
 #include "config/avm_dsp_rtcd.h"
 #include "config/av2_rtcd.h"
 #include "av2/common/reconinter.h"
+// #include "avm_mem/avm_mem.h"
 #include "pic_buffer_desc.h"
 #include "svt_malloc.h"
 #include "avm_compat/avm_dsp/psnr.h"
@@ -248,8 +249,8 @@ static void tip_config_tip_parameter(AV2_COMMON *cm) {
   }
   tip_ref->ref_frame_buffer[0] = ref0_frame_buf;
   tip_ref->ref_frame_buffer[1] = ref1_frame_buf;
-  tip_ref->ref_scale_factor[0] = NULL;//get_ref_scale_factors_const(cm, nearest_rf[0]);
-  tip_ref->ref_scale_factor[1] = NULL;//get_ref_scale_factors_const(cm, nearest_rf[1]);
+  tip_ref->ref_scale_factor[0] = &cm->sf_identity;//get_ref_scale_factors_const(cm, nearest_rf[0]);
+  tip_ref->ref_scale_factor[1] = &cm->sf_identity;//get_ref_scale_factors_const(cm, nearest_rf[1]);
   tip_ref->ref_frames_offset_sf[0] =
       tip_derive_scale_factor(cur_to_ref0_offset, ref_frames_offset);
   tip_ref->ref_frames_offset_sf[1] =
@@ -422,8 +423,6 @@ static AVM_INLINE void tip_build_inter_predictors_8x8(
     uint16_t *dst, int dst_stride, uint16_t *dst0_16_refinemv,
     uint16_t *dst1_16_refinemv, ReferenceArea ref_area[2]) {
   // MV refinement is disabled; retain the scratch-buffer interface.
-  (void)dst0_16_refinemv;
-  (void)dst1_16_refinemv;
   // TODO(any): currently this only works for y plane
   assert(plane == 0);
 
@@ -463,6 +462,9 @@ static AVM_INLINE void tip_build_inter_predictors_8x8(
   mbmi->pb_mv_precision = MV_PRECISION_ONE_EIGHTH_PEL;
   mbmi->morph_pred = 0;
 
+  uint16_t *refinemv_ref0 = NULL;
+  uint16_t *refinemv_ref1 = NULL;
+
   MV best_mv_ref[2] = { { mbmi->mv[0].as_mv.row, mbmi->mv[0].as_mv.col },
                         { mbmi->mv[1].as_mv.row, mbmi->mv[1].as_mv.col } };
 
@@ -470,18 +472,18 @@ static AVM_INLINE void tip_build_inter_predictors_8x8(
   assert(IMPLIES(bw > 16, !apply_refinemv));
 
   if (apply_refinemv) {
-    // uint16_t *dst_ref0 = NULL, *dst_ref1 = NULL;
-    // dst_ref0 = &dst0_16_refinemv[0];
-    // dst_ref1 = &dst1_16_refinemv[0];
-    // mbmi->refinemv_flag = 1;
+    uint16_t *dst_ref0 = NULL, *dst_ref1 = NULL;
+    dst_ref0 = &dst0_16_refinemv[0];
+    dst_ref1 = &dst1_16_refinemv[0];
+    mbmi->refinemv_flag = 1;
 
-    // apply_mv_refinement(cm, xd, plane, mbmi, bw, bh, mi_x, mi_y, mc_buf, mv,
-    //                     calc_subpel_params_func, comp_pixel_x, comp_pixel_y,
-    //                     dst_ref0, dst_ref1, &refinemv_ref0, &refinemv_ref1,
-    //                     best_mv_ref, bw, bh, ref_area);
-    // REFINEMV_SUBMB_INFO *refinemv_subinfo = &xd->refinemv_subinfo[0];
-    // fill_subblock_refine_mv(refinemv_subinfo, bw, bh, best_mv_ref[0],
-    //                         best_mv_ref[1]);
+    apply_mv_refinement(cm, xd, plane, mbmi, bw, bh, mi_x, mi_y, mc_buf, mv,
+                        calc_subpel_params_func, comp_pixel_x, comp_pixel_y,
+                        dst_ref0, dst_ref1, &refinemv_ref0, &refinemv_ref1,
+                        best_mv_ref, bw, bh, ref_area);
+    REFINEMV_SUBMB_INFO *refinemv_subinfo = &xd->refinemv_subinfo[0];
+    fill_subblock_refine_mv(refinemv_subinfo, bw, bh, best_mv_ref[0],
+                            best_mv_ref[1]);
   }
 
   if (plane == 0) {
@@ -511,7 +513,7 @@ static AVM_INLINE void tip_build_inter_predictors_8x8(
   //   dst0 = refinemv_ref0;
   //   dst1 = refinemv_ref1;
   //   opfl_dst_stride = REFINEMV_SUBBLOCK_WIDTH +
-  //                     2 * (SUBBLK_REF_EXT_LINES + DMVR_SEARCH_EXT_LINES);
+  //                     2 * (SUBBLK_REF_EXT_LINES + SMVR_SEARCH_EXT_LINES);
   //   do_pred = 0;
   // }
 
@@ -648,15 +650,15 @@ static AVM_INLINE void tip_build_inter_predictors_8x8_and_bigger(
   uint16_t
       dst0_16_refinemv[2 *
                        (REFINEMV_SUBBLOCK_WIDTH +
-                        2 * (SUBBLK_REF_EXT_LINES + DMVR_SEARCH_EXT_LINES)) *
+                        2 * (SUBBLK_REF_EXT_LINES + SMVR_SEARCH_EXT_LINES)) *
                        (REFINEMV_SUBBLOCK_HEIGHT +
-                        2 * (SUBBLK_REF_EXT_LINES + DMVR_SEARCH_EXT_LINES))];
+                        2 * (SUBBLK_REF_EXT_LINES + SMVR_SEARCH_EXT_LINES))];
   uint16_t
       dst1_16_refinemv[2 *
                        (REFINEMV_SUBBLOCK_WIDTH +
-                        2 * (SUBBLK_REF_EXT_LINES + DMVR_SEARCH_EXT_LINES)) *
+                        2 * (SUBBLK_REF_EXT_LINES + SMVR_SEARCH_EXT_LINES)) *
                        (REFINEMV_SUBBLOCK_HEIGHT +
-                        2 * (SUBBLK_REF_EXT_LINES + DMVR_SEARCH_EXT_LINES))];
+                        2 * (SUBBLK_REF_EXT_LINES + SMVR_SEARCH_EXT_LINES))];
 
   const int apply_refinemv =
       (cm->seq_params.enable_refinemv && cm->seq_params.enable_tip_refinemv &&
@@ -675,28 +677,29 @@ static AVM_INLINE void tip_build_inter_predictors_8x8_and_bigger(
                               cm->has_both_sides_refs &&
                               !is_tip_mv_refine_disabled_for_unit_size_16x16;
   if (do_ref_area_pad) {
-    // MB_MODE_INFO *mbmi = avm_calloc(1, sizeof(*mbmi));
-    // mbmi->mv[0].as_mv = mv[0];
-    // mbmi->mv[1].as_mv = mv[1];
-    // mbmi->ref_frame[0] = TIP_FRAME;
-    // mbmi->ref_frame[1] = NONE_FRAME;
-    // mbmi->interp_fltr = EIGHTTAP_REGULAR;
-    // mbmi->use_intrabc[xd->tree_type == CHROMA_PART] = 0;
-    // mbmi->use_intrabc[0] = 0;
-    // mbmi->morph_pred = 0;
-    // mbmi->motion_mode = SIMPLE_TRANSLATION;
-    // mbmi->sb_type[PLANE_TYPE_Y] = unit_bsize;
-    // mbmi->interinter_comp.type = COMPOUND_AVERAGE;
-    // mbmi->max_mv_precision = MV_PRECISION_ONE_EIGHTH_PEL;
-    // mbmi->pb_mv_precision = MV_PRECISION_ONE_EIGHTH_PEL;
-    // const int mi_row = -xd->mb_to_top_edge >> MI_SUBPEL_SIZE_LOG2;
-    // const int mi_col = -xd->mb_to_left_edge >> MI_SUBPEL_SIZE_LOG2;
-    // mbmi->chroma_ref_info.mi_row_chroma_base = mi_row;
-    // mbmi->chroma_ref_info.mi_col_chroma_base = mi_col;
-    // av2_get_reference_area_with_padding(cm, xd, plane, mbmi, mv, comp_bw,
-    //                                     comp_bh, mi_x, mi_y, ref_area, comp_bw,
-    //                                     comp_bh);
-    // avm_free(mbmi);
+    MB_MODE_INFO *mbmi;
+    SVT_CALLOC_NO_CHECK(mbmi, 1, sizeof(*mbmi));
+    mbmi->mv[0].as_mv = mv[0];
+    mbmi->mv[1].as_mv = mv[1];
+    mbmi->ref_frame[0] = TIP_FRAME;
+    mbmi->ref_frame[1] = NONE_FRAME;
+    mbmi->interp_fltr = EIGHTTAP_REGULAR;
+    mbmi->use_intrabc[xd->tree_type == CHROMA_PART] = 0;
+    mbmi->use_intrabc[0] = 0;
+    mbmi->morph_pred = 0;
+    mbmi->motion_mode = SIMPLE_TRANSLATION;
+    mbmi->sb_type[PLANE_TYPE_Y] = unit_bsize;
+    mbmi->interinter_comp.type = COMPOUND_AVERAGE;
+    mbmi->max_mv_precision = MV_PRECISION_ONE_EIGHTH_PEL;
+    mbmi->pb_mv_precision = MV_PRECISION_ONE_EIGHTH_PEL;
+    const int mi_row = -xd->mb_to_top_edge >> MI_SUBPEL_SIZE_LOG2;
+    const int mi_col = -xd->mb_to_left_edge >> MI_SUBPEL_SIZE_LOG2;
+    mbmi->chroma_ref_info.mi_row_chroma_base = mi_row;
+    mbmi->chroma_ref_info.mi_col_chroma_base = mi_col;
+    av2_get_reference_area_with_padding(cm, xd, plane, mbmi, mv, comp_bw,
+                                        comp_bh, mi_x, mi_y, ref_area, comp_bw,
+                                        comp_bh);
+    SVT_FREE(mbmi);
   }
 
   int dst_stride = dst_buf->stride;
@@ -901,9 +904,9 @@ void av2_tip_setup_tip_frame_row(AV2_COMMON *cm, MACROBLOCKD *xd, int blk_row,
 
     for (int plane = 0; plane < av2_num_planes(cm); plane++) {
       if (plane == 0 && copy_refined_mvs) {
-        //REFINEMV_SUBMB_INFO *refinemv_subinfo = &xd->refinemv_subinfo[0];
-        //fill_subblock_refine_mv(refinemv_subinfo, blk_width, blk_height, mv[0],
-        //                        mv[1]);
+        REFINEMV_SUBMB_INFO *refinemv_subinfo = &xd->refinemv_subinfo[0];
+        fill_subblock_refine_mv(refinemv_subinfo, blk_width, blk_height, mv[0],
+                                mv[1]);
         xd->opfl_vxy_bufs[0] = 0;
         xd->opfl_vxy_bufs[N_OF_OFFSETS * 1] = 0;
         xd->opfl_vxy_bufs[N_OF_OFFSETS * 2] = 0;
