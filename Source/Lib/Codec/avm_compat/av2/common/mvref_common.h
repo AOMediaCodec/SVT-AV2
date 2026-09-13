@@ -165,10 +165,10 @@ static INLINE void clamp_mv_ref(MV* mv, int bw, int bh, const MACROBLOCKD* xd) {
     clamp_mv(mv, &mv_limits);
 }
 
-// static INLINE int opfl_get_subblock_size(int bw, int bh, int plane,
-//                                          int use_4x4) {
-//   return ((plane || (bh <= 8 && bw <= 8)) && use_4x4) ? OF_MIN_BSIZE : OF_BSIZE;
-// }
+static INLINE int opfl_get_subblock_size(int bw, int bh, int plane,
+                                         int use_4x4) {
+  return ((plane || (bh <= 8 && bw <= 8)) && use_4x4) ? OF_MIN_BSIZE : OF_BSIZE;
+}
 
 // Get the OPFL sub-block size based on luma component and derive
 // sub-block size for chroma based on sub-sampling.
@@ -549,11 +549,11 @@ static INLINE int get_amvd_context(const MACROBLOCKD *const xd) {
   return ctx;
 }
 
-// void av2_copy_frame_refined_mvs(const AV2_COMMON *const cm,
-//                                 const MACROBLOCKD *xd,
-//                                 const MB_MODE_INFO *const mi, int mi_row,
-//                                 int mi_col, int x_inside_boundary,
-//                                 int y_inside_boundary);
+void av2_copy_frame_refined_mvs(const AV2_COMMON *const cm,
+                                const MACROBLOCKD *xd,
+                                const MB_MODE_INFO *const mi, int mi_row,
+                                int mi_col, int x_inside_boundary,
+                                int y_inside_boundary);
 //
 // void bru_copy_sb_mvs(const AV2_COMMON *const cm, int src_ref_idx,
 //                      int dst_ref_idx, int mi_row, int mi_col,

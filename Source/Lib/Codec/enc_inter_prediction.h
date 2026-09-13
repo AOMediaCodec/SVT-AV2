@@ -47,6 +47,7 @@ MD_COMP_TYPE svt_aom_determine_best_compound_type(PictureControlSet* pcs, struct
 
 SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, struct ModeDecisionContext* ctx, PictureControlSet* pcs,
                                              ModeDecisionCandidateBuffer* cand_bf);
+void svt_refinemv_rebuild_subblock_mvs(PictureControlSet* pcs, struct ModeDecisionContext* ctx, BlkStruct* blk_ptr);
 
 int64_t pick_wedge_fixed_sign(PictureControlSet* pcs, struct ModeDecisionContext* ctx, const BlockSize bsize,
                               const int16_t* const residual1, const int16_t* const diff10, const int8_t wedge_sign,

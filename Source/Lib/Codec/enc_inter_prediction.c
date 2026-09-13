@@ -2326,3 +2326,53 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
     }
     return SVT_ErrorNone;
 }
+
+// RefineMV: the decoder derives the refined sub-block MVs of a block while building its luma prediction
+// and stores them in the TMVP list (av2_copy_frame_refined_mvs). MD leaves xd->refinemv_subinfo holding
+// the last candidate it predicted, not the final mode of this block, so rebuild the luma prediction of
+// the final block to regenerate them before the TMVP update.
+void svt_refinemv_rebuild_subblock_mvs(PictureControlSet* pcs, ModeDecisionContext* ctx, BlkStruct* blk_ptr) {
+    AV2_COMMON* const  cm = pcs->ppcs->av2_cm;
+    MACROBLOCKD* const xd = &ctx->av2x->e_mbd;
+
+    // xd still describes the last block MD tried; describe this block instead (the TIP path walks the block
+    // through xd->width/height). The one-element mi scratch has no neighbours, so the geometry is set here
+    // rather than through set_mi_row_col().
+    MB_MODE_INFO         mbmi          = blk_ptr->mbmi;
+    MB_MODE_INFO*        mi_scratch[1] = {&mbmi};
+    MB_MODE_INFO** const saved_mi      = xd->mi;
+    const BLOCK_SIZE     bsize         = mbmi.sb_type[PLANE_TYPE_Y];
+    const int            mi_row        = ctx->blk_org_y >> MI_SIZE_LOG2;
+    const int            mi_col        = ctx->blk_org_x >> MI_SIZE_LOG2;
+    const int            bw            = mi_size_wide[bsize];
+    const int            bh            = mi_size_high[bsize];
+    xd->mi                             = mi_scratch;
+    xd->mi_row                         = mi_row;
+    xd->mi_col                         = mi_col;
+    xd->width                          = bw;
+    xd->height                         = bh;
+    xd->mb_to_top_edge                 = -GET_MV_SUBPEL(mi_row * MI_SIZE);
+    xd->mb_to_bottom_edge              = GET_MV_SUBPEL((cm->mi_params.mi_rows - bh - mi_row) * MI_SIZE);
+    xd->mb_to_left_edge                = -GET_MV_SUBPEL(mi_col * MI_SIZE);
+    xd->mb_to_right_edge               = GET_MV_SUBPEL((cm->mi_params.mi_cols - bw - mi_col) * MI_SIZE);
+    xd->is_chroma_ref                  = mbmi.chroma_ref_info.is_chroma_ref;
+    set_plane_n4(xd, bw, bh, av2_num_planes(cm), &mbmi.chroma_ref_info);
+
+    // Predict luma only through the MD prediction path, using the first candidate buffer as scratch
+    ModeDecisionCandidateBuffer* const cand_bf    = ctx->cand_bf_ptr_array[0];
+    ModeDecisionCandidate* const       saved_cand = cand_bf->cand;
+    ModeDecisionCandidate              cand;
+    memset(&cand, 0, sizeof(cand));
+    cand.block_mi              = blk_ptr->block_mi;
+    cand.mbmi                  = blk_ptr->mbmi;
+    cand_bf->cand              = &cand;
+    const bool saved_do_chroma = ctx->mds_do_chroma;
+    const bool saved_do_ifs    = ctx->mds_do_ifs;
+    ctx->mds_do_chroma         = 0;
+    ctx->mds_do_ifs            = 0;
+    svt_aom_inter_pu_prediction_av1(ctx->hbd_md, ctx, pcs, cand_bf);
+    ctx->mds_do_chroma = saved_do_chroma;
+    ctx->mds_do_ifs    = saved_do_ifs;
+    cand_bf->cand      = saved_cand;
+    xd->mi             = saved_mi;
+}

@@ -976,6 +976,7 @@ static void av2_inject_near_candidates(PictureControlSet* pcs, ModeDecisionConte
                         cand->mbmi.pb_mv_precision  = pcs->ppcs->av2_cm->features.fr_mv_precision;
                         set_precision_set(NULL, NULL, &cand->mbmi, NOT_USED_VALUE, NULL);
                         set_most_probable_mv_precision(NULL, &cand->mbmi, NOT_USED_VALUE);
+                        cand->mbmi.refinemv_flag = get_default_refinemv_flag(pcs->ppcs->av2_cm, &cand->mbmi);
 
                         INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
 

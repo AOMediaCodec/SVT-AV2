@@ -248,6 +248,45 @@ unsigned int avm_highbd_sad20x20_avx2(const uint16_t* src_ptr, int src_stride, c
 RTCD_EXTERN unsigned int (*avm_highbd_sad20x20)(const uint16_t* src_ptr, int src_stride, const uint16_t* ref_ptr,
                                                 int ref_stride);
 
+unsigned int avm_highbd_sad8x8_ds_avx2(const uint16_t* src_ptr, int src_stride, const uint16_t* ref_ptr, int ref_stride);
+RTCD_EXTERN unsigned int (*avm_highbd_sad8x8_ds)(const uint16_t* src_ptr, int src_stride, const uint16_t* ref_ptr,
+                                                 int ref_stride);
+
+unsigned int avm_highbd_sad16x8_ds_avx2(const uint16_t* src_ptr, int src_stride, const uint16_t* ref_ptr, int ref_stride);
+RTCD_EXTERN unsigned int (*avm_highbd_sad16x8_ds)(const uint16_t* src_ptr, int src_stride, const uint16_t* ref_ptr,
+                                                  int ref_stride);
+
+unsigned int avm_highbd_sad8x16_ds_avx2(const uint16_t* src_ptr, int src_stride, const uint16_t* ref_ptr, int ref_stride);
+RTCD_EXTERN unsigned int (*avm_highbd_sad8x16_ds)(const uint16_t* src_ptr, int src_stride, const uint16_t* ref_ptr,
+                                                  int ref_stride);
+
+unsigned int avm_highbd_sad16x16_ds_avx2(const uint16_t* src_ptr, int src_stride, const uint16_t* ref_ptr, int ref_stride);
+RTCD_EXTERN unsigned int (*avm_highbd_sad16x16_ds)(const uint16_t* src_ptr, int src_stride, const uint16_t* ref_ptr,
+                                                   int ref_stride);
+
+unsigned int avm_highbd_sad12x12_ds_avx2(const uint16_t* src_ptr, int src_stride, const uint16_t* ref_ptr, int ref_stride);
+RTCD_EXTERN unsigned int (*avm_highbd_sad12x12_ds)(const uint16_t* src_ptr, int src_stride, const uint16_t* ref_ptr,
+                                                   int ref_stride);
+
+unsigned int avm_highbd_sad20x12_ds_avx2(const uint16_t* src_ptr, int src_stride, const uint16_t* ref_ptr, int ref_stride);
+RTCD_EXTERN unsigned int (*avm_highbd_sad20x12_ds)(const uint16_t* src_ptr, int src_stride, const uint16_t* ref_ptr,
+                                                   int ref_stride);
+
+unsigned int avm_highbd_sad12x20_ds_avx2(const uint16_t* src_ptr, int src_stride, const uint16_t* ref_ptr, int ref_stride);
+RTCD_EXTERN unsigned int (*avm_highbd_sad12x20_ds)(const uint16_t* src_ptr, int src_stride, const uint16_t* ref_ptr,
+                                                   int ref_stride);
+
+unsigned int avm_highbd_sad20x20_ds_avx2(const uint16_t* src_ptr, int src_stride, const uint16_t* ref_ptr, int ref_stride);
+RTCD_EXTERN unsigned int (*avm_highbd_sad20x20_ds)(const uint16_t* src_ptr, int src_stride, const uint16_t* ref_ptr,
+                                                   int ref_stride);
+
+void refinemv_highbd_pad_mc_border_c(const uint16_t* src, int src_stride, uint16_t* dst, int dst_stride, int x0, int y0,
+                                     int b_w, int b_h, const ReferenceArea* ref_area);
+void refinemv_highbd_pad_mc_border_avx2(const uint16_t* src, int src_stride, uint16_t* dst, int dst_stride, int x0,
+                                        int y0, int b_w, int b_h, const ReferenceArea* ref_area);
+RTCD_EXTERN void (*refinemv_highbd_pad_mc_border)(const uint16_t* src, int src_stride, uint16_t* dst, int dst_stride,
+                                                  int x0, int y0, int b_w, int b_h, const ReferenceArea* ref_area);
+
 void av2_interp_cubic_rate_dist_c(const double* p1, const double* p2, double x, double rate_dist_f[2]);
 void av2_interp_cubic_rate_dist_sse2(const double* p1, const double* p2, double x, double rate_dist_f[2]);
 RTCD_EXTERN void (*av2_interp_cubic_rate_dist)(const double* p1, const double* p2, double x, double rate_dist_f[2]);

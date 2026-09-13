@@ -837,13 +837,12 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
         const int                 bh                = mi_size_high[mi->sb_type[xd->tree_type == CHROMA_PART]];
         const int                 x_inside_boundary = AVMMIN(bw, cm->mi_params.mi_cols - mi_col);
         const int                 y_inside_boundary = AVMMIN(bh, cm->mi_params.mi_rows - mi_row);
-        //if (enable_refined_mvs_in_tmvp(cm, xd, mi)) {
-        //    av2_copy_frame_refined_mvs(cm, xd, mi, mi_row, mi_col, x_inside_boundary,
-        //        y_inside_boundary);
-        //}
-        //else {
-        av2_copy_frame_mvs(cm, xd, mi, mi_row, mi_col, x_inside_boundary, y_inside_boundary);
-        //}
+        if (enable_refined_mvs_in_tmvp(cm, xd, mi)) {
+            svt_refinemv_rebuild_subblock_mvs(pcs, md_ctx, blk_ptr);
+            av2_copy_frame_refined_mvs(cm, xd, mi, mi_row, mi_col, x_inside_boundary, y_inside_boundary);
+        } else {
+            av2_copy_frame_mvs(cm, xd, mi, mi_row, mi_col, x_inside_boundary, y_inside_boundary);
+        }
     }
 }
 

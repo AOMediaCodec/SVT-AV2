@@ -619,15 +619,15 @@ static INLINE int is_translational_refinement_allowed(const AV2_COMMON *cm,
 //                             int w, int h);
 //
 // // Compute the SAD between the two predictors when refinemv is ON
-// int get_refinemv_sad(uint16_t *src1, uint16_t *src2, int stride, int width,
-//                      int height, int bd);
+int get_refinemv_sad(uint16_t *src1, uint16_t *src2, int stride, int width,
+                     int height, int bd);
 // // Generate two prediction signals of a given mv0 and mv1
-// void av2_refinemv_build_predictors(MACROBLOCKD *xd, int mi_x, int mi_y,
-//                                    uint16_t **mc_buf,
-//                                    CalcSubpelParamsFunc calc_subpel_params_func,
-//                                    uint16_t *dst_ref0, uint16_t *dst_ref1,
-//                                    int dst_stride, MV mv0, MV mv1,
-//                                    InterPredParams *inter_pred_params);
+void av2_refinemv_build_predictors(MACROBLOCKD *xd, int mi_x, int mi_y,
+                                   uint16_t **mc_buf,
+                                   CalcSubpelParamsFunc calc_subpel_params_func,
+                                   uint16_t *dst_ref0, uint16_t *dst_ref1,
+                                   int dst_stride, MV mv0, MV mv1,
+                                   InterPredParams *inter_pred_params);
 //
 // Get the context index to code refinemv flag
 int av2_get_refinemv_context(const AV2_COMMON *cm, const MACROBLOCKD *xd,
@@ -635,8 +635,8 @@ int av2_get_refinemv_context(const AV2_COMMON *cm, const MACROBLOCKD *xd,
 
 // // Full blocks refine MVs are stored in 4x4 grid so that the MVs can be reused
 // // for chroma
-// void fill_subblock_refine_mv(REFINEMV_SUBMB_INFO *refinemv_subinfo, int bw,
-//                              int bh, MV mv0, MV mv1);
+void fill_subblock_refine_mv(REFINEMV_SUBMB_INFO *refinemv_subinfo, int bw,
+                             int bh, MV mv0, MV mv1);
 //
 // void av2_get_reference_area_with_padding_single(
 //     const AV2_COMMON *cm, MACROBLOCKD *xd, int plane, const MB_MODE_INFO *mi,
@@ -644,12 +644,12 @@ int av2_get_refinemv_context(const AV2_COMMON *cm, const MACROBLOCKD *xd,
 //     int pu_width, int pu_height, int ref, int is_warp);
 //
 // // Generate the reference area (bounding box) based on the signaled MV
-// void av2_get_reference_area_with_padding(const AV2_COMMON *cm, MACROBLOCKD *xd,
-//                                          int plane, MB_MODE_INFO *mi,
-//                                          const MV mv[2], int bw, int bh,
-//                                          int mi_x, int mi_y,
-//                                          ReferenceArea ref_area[2],
-//                                          int pu_width, int pu_height);
+void av2_get_reference_area_with_padding(const AV2_COMMON *cm, MACROBLOCKD *xd,
+                                         int plane, MB_MODE_INFO *mi,
+                                         const MV mv[2], int bw, int bh,
+                                         int mi_x, int mi_y,
+                                         ReferenceArea ref_area[2],
+                                         int pu_width, int pu_height);
 //
 // // Derive the sub-pixel related parameters of non-TIP blocks
 // // Sub-pel related parameters are stored in the structures pointed by
@@ -764,12 +764,12 @@ static INLINE int is_refinemv_allowed(const AV2_COMMON *const cm,
 
 // check if any mv refinement mode is allowed in TIP at frame level
 static INLINE int is_any_mv_refinement_allowed_in_tip(
-     const AV2_COMMON *const cm) {
+    const AV2_COMMON *const cm) {
   if (!cm->has_both_sides_refs) return 0;
 
   if (cm->features.opfl_refine_type == REFINE_NONE &&
       !cm->seq_params.enable_refinemv)
-     return 0;
+    return 0;
 
   if (!cm->seq_params.enable_tip_refinemv) return 0;
 
@@ -778,7 +778,7 @@ static INLINE int is_any_mv_refinement_allowed_in_tip(
   if (tip_weight != TIP_EQUAL_WTD) return 0;
 
   return 1;
- }
+}
 
 // check if any refinement algorithm is applied in TIP at block level
 static INLINE int is_tip_block_with_mv_refinement(const AV2_COMMON *const cm,
@@ -910,34 +910,34 @@ static INLINE int enable_refined_mvs_in_tmvp(const AV2_COMMON *cm,
 
 // // This function conduct the SAD search between two predictors and find the best
 // // MVs
-// void apply_mv_refinement(const AV2_COMMON *cm, MACROBLOCKD *xd, int plane,
-//                          MB_MODE_INFO *mi, int bw, int bh, int mi_x, int mi_y,
-//                          uint16_t **mc_buf, const MV mv[2],
-//                          CalcSubpelParamsFunc calc_subpel_params_func,
-//                          int pre_x, int pre_y, uint16_t *dst_ref0,
-//                          uint16_t *dst_ref1, uint16_t **dst_ref0_ptr,
-//                          uint16_t **dst_ref1_ptr, MV *best_mv_ref, int pu_width,
-//                          int pu_height, ReferenceArea ref_area[2]);
+void apply_mv_refinement(const AV2_COMMON *cm, MACROBLOCKD *xd, int plane,
+                         MB_MODE_INFO *mi, int bw, int bh, int mi_x, int mi_y,
+                         uint16_t **mc_buf, const MV mv[2],
+                         CalcSubpelParamsFunc calc_subpel_params_func,
+                         int pre_x, int pre_y, uint16_t *dst_ref0,
+                         uint16_t *dst_ref1, uint16_t **dst_ref0_ptr,
+                         uint16_t **dst_ref1_ptr, MV *best_mv_ref, int pu_width,
+                         int pu_height, ReferenceArea ref_area[2]);
 //
 // // check if padding is required during motion compensation
 // // return 1 means reference pixel is outside of the reference range and padding
 // // is required return 0 means no padding.
-// int update_extend_mc_border_params(const struct scale_factors *const sf,
-//                                    struct buf_2d *const pre_buf, MV32 scaled_mv,
-//                                    PadBlock *block, int subpel_x_mv,
-//                                    int subpel_y_mv, int do_warp, int is_intrabc,
-//                                    int *x_pad, int *y_pad,
-//                                    const ReferenceArea *ref_area);
+int update_extend_mc_border_params(const struct scale_factors *const sf,
+                                   struct buf_2d *const pre_buf, MV32 scaled_mv,
+                                   PadBlock *block, int subpel_x_mv,
+                                   int subpel_y_mv, int do_warp, int is_intrabc,
+                                   int *x_pad, int *y_pad,
+                                   const ReferenceArea *ref_area);
 //
 // // Derive the sub-pixel related parameters of refinemv non-TIP blocks
 // // Sub-pel related parameters are stored in the structures pointed by
 // // "subpel_params" Also do padding if required This function is used for
 // // both encoder and decoder
-// void common_calc_subpel_params_and_extend(
-//     const MV *const src_mv, InterPredParams *const inter_pred_params,
-//     MACROBLOCKD *const xd, int mi_x, int mi_y, int ref,
-//     int use_optflow_refinement, uint16_t **mc_buf, uint16_t **pre,
-//     SubpelParams *subpel_params, int *src_stride);
+void common_calc_subpel_params_and_extend(
+    const MV *const src_mv, InterPredParams *const inter_pred_params,
+    MACROBLOCKD *const xd, int mi_x, int mi_y, int ref,
+    int use_optflow_refinement, uint16_t **mc_buf, uint16_t **pre,
+    SubpelParams *subpel_params, int *src_stride);
 
  #define MAKE_BFP_SAD_WRAPPER_COMMON(fnname)                                   \
    static unsigned int fnname##_8(const uint16_t *src_ptr, int source_stride,  \
@@ -957,9 +957,9 @@ static INLINE int enable_refined_mvs_in_tmvp(const AV2_COMMON *cm,
 //                             const uint16_t *ref_ptr, int ref_stride, int bd,
 //                             int bw, int bh);
 //
-// unsigned int get_highbd_sad_ds(const uint16_t *src_ptr, int source_stride,
-//                                const uint16_t *ref_ptr, int ref_stride, int bd,
-//                                int bw, int bh);
+unsigned int get_highbd_sad_ds(const uint16_t *src_ptr, int source_stride,
+                               const uint16_t *ref_ptr, int ref_stride, int bd,
+                               int bw, int bh);
 //
 // void calc_mv_process(int32_t su2, int32_t sv2, int32_t suv, int32_t suw,
 //                      int32_t svw, const int d0, const int d1, const int bits,

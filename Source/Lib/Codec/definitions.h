@@ -121,6 +121,10 @@ typedef struct TipCtrls {
     uint8_t hole_fill;
     // Full-pel cap for the TIP NEWMV search; INT_MAX = no cap
     int32_t newmv_search_range;
+    // RefineMV (SAD-based sub-block MV refinement) on compound blocks; sets enable_refinemv
+    uint8_t refinemv;
+    // RefineMV on TIP blocks; sets enable_tip_refinemv (avm requires refinemv to be on as well)
+    uint8_t tip_refinemv;
 } TipCtrls;
 
 typedef struct TfControls {
