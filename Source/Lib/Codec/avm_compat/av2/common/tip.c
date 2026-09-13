@@ -1025,14 +1025,15 @@ static void tip_free_xd_scratch(MACROBLOCKD *xd) {
 
 static int tip_init_xd(const AV2_COMMON *cm, MACROBLOCKD *xd) {
   memset(xd, 0, sizeof(*xd));
-  xd->tmp_conv_dst =
-      (CONV_BUF_TYPE *)svt_aom_malloc(sizeof(*xd->tmp_conv_dst) * MAX_SB_SQUARE);
-  xd->opfl_vxy_bufs =
-      (int *)svt_aom_malloc(sizeof(*xd->opfl_vxy_bufs) * 4 * N_OF_OFFSETS);
-  xd->opfl_gxy_bufs = (int16_t *)svt_aom_malloc(sizeof(*xd->opfl_gxy_bufs) *
-                                                 4 * MAX_SB_SQUARE);
-  xd->opfl_dst_bufs = (uint16_t *)svt_aom_malloc(sizeof(*xd->opfl_dst_bufs) *
-                                                  2 * MAX_SB_SQUARE);
+  // 32-byte aligned as avm_memalign(32, ...) in avm: the AVX2 optical-flow kernels use aligned loads on them
+  xd->tmp_conv_dst = (CONV_BUF_TYPE *)svt_aom_memalign(
+      32, sizeof(*xd->tmp_conv_dst) * MAX_SB_SQUARE);
+  xd->opfl_vxy_bufs = (int *)svt_aom_memalign(
+      32, sizeof(*xd->opfl_vxy_bufs) * 4 * N_OF_OFFSETS);
+  xd->opfl_gxy_bufs = (int16_t *)svt_aom_memalign(
+      32, sizeof(*xd->opfl_gxy_bufs) * 4 * MAX_SB_SQUARE);
+  xd->opfl_dst_bufs = (uint16_t *)svt_aom_memalign(
+      32, sizeof(*xd->opfl_dst_bufs) * 2 * MAX_SB_SQUARE);
   if (!xd->tmp_conv_dst || !xd->opfl_vxy_bufs || !xd->opfl_gxy_bufs ||
       !xd->opfl_dst_bufs) {
     tip_free_xd_scratch(xd);
