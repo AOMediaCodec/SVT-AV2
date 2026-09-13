@@ -37,7 +37,8 @@ extern "C" {
 // TODO: Remove enable_jnt_comp in order_hint_info, fwd_offset, bwd_offset, and
 // use_dist_wtd_comp_avg, and use_jnt_comp_avg in ConvolveParams
 #define CONFIG_REMOVE_DIST_WTD_COMP 1
-
+// Tuning macros
+#define TUNE_M1_RA          1 // Tune M1 for RA and shift the M1 old levels to M2
 // Debugging macros
 #define DISALLOW_4X4        0 // Disallow 4xN blocks
 #define ALWAYS_USE_INTRA    1 // Stop intra from being skipped for non-ref pics (will break candidate injection, which relies on DC)
