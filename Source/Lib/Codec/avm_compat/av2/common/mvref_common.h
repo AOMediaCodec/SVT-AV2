@@ -172,18 +172,18 @@ static INLINE int opfl_get_subblock_size(int bw, int bh, int plane,
 
 // Get the OPFL sub-block size based on luma component and derive
 // sub-block size for chroma based on sub-sampling.
-// static INLINE void opfl_subblock_size_plane(const MACROBLOCKD *xd, int plane,
-//                                             int use_4x4, int *opfl_sub_bw,
-//                                             int *opfl_sub_bh) {
-//   const int width_y = xd->plane[AVM_PLANE_Y].width;
-//   const int height_y = xd->plane[AVM_PLANE_Y].height;
-//   const int sub_bsize_y =
-//       opfl_get_subblock_size(width_y, height_y, AVM_PLANE_Y, use_4x4);
-//   *opfl_sub_bw =
-//       AVMMAX((sub_bsize_y >> xd->plane[plane].subsampling_x), OF_MIN_BSIZE);
-//   *opfl_sub_bh =
-//       AVMMAX((sub_bsize_y >> xd->plane[plane].subsampling_y), OF_MIN_BSIZE);
-// }
+static INLINE void opfl_subblock_size_plane(const MACROBLOCKD *xd, int plane,
+                                            int use_4x4, int *opfl_sub_bw,
+                                            int *opfl_sub_bh) {
+  const int width_y = xd->plane[AVM_PLANE_Y].width;
+  const int height_y = xd->plane[AVM_PLANE_Y].height;
+  const int sub_bsize_y =
+      opfl_get_subblock_size(width_y, height_y, AVM_PLANE_Y, use_4x4);
+  *opfl_sub_bw =
+      AVMMAX((sub_bsize_y >> xd->plane[plane].subsampling_x), OF_MIN_BSIZE);
+  *opfl_sub_bh =
+      AVMMAX((sub_bsize_y >> xd->plane[plane].subsampling_y), OF_MIN_BSIZE);
+}
 
 static INLINE int32_t get_subblk_offset_x_hp(const int32_t *wmmat,
                                              int subblk_center_x,

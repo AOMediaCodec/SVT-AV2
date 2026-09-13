@@ -5815,6 +5815,7 @@ static INLINE int opfl_allowed_cur_pred_mode(const AV2_COMMON *cm,
            mbmi->motion_mode == SIMPLE_TRANSLATION &&
            mbmi->interinter_comp.type == COMPOUND_AVERAGE;
 
+  assert(0);
   return 0;
 }
 
@@ -5884,33 +5885,28 @@ static AVM_INLINE int is_optflow_refinement_enabled(const AV2_COMMON *cm,
                                                     const MB_MODE_INFO *mi,
                                                     int plane,
                                                     int tip_ref_frame) {
-    UNUSED(cm);
-    UNUSED(xd);
-    UNUSED(mi);
-    UNUSED(plane);
-    UNUSED(tip_ref_frame);
-   //if (cm->seq_params.enable_opfl_refine == AVM_OPFL_REFINE_NONE ||
-   //    cm->features.opfl_refine_type == REFINE_NONE)
-     return 0;
+  if (cm->seq_params.enable_opfl_refine == AVM_OPFL_REFINE_NONE ||
+      cm->features.opfl_refine_type == REFINE_NONE)
+    return 0;
 
-  // if (tip_ref_frame) {
-  //   const int bw = block_size_wide[mi->sb_type[xd->tree_type == CHROMA_PART]];
-  //   const int bh = block_size_high[mi->sb_type[xd->tree_type == CHROMA_PART]];
-  //   bool disable_opfl =
-  //       disable_opfl_for_16x16_tip_ref(cm->features.tip_frame_mode, bw, bh,
-  //                                      cm->seq_params.enable_tip_refinemv);
-  //   disable_opfl |= disable_opfl_for_tip_direct(
-  //       cm->features.tip_frame_mode, cm->tip_interp_filter,
-  //       cm->seq_params.enable_tip_refinemv);
-  //   if (disable_opfl) return 0;
+  if (tip_ref_frame) {
+    const int bw = block_size_wide[mi->sb_type[xd->tree_type == CHROMA_PART]];
+    const int bh = block_size_high[mi->sb_type[xd->tree_type == CHROMA_PART]];
+    bool disable_opfl =
+        disable_opfl_for_16x16_tip_ref(cm->features.tip_frame_mode, bw, bh,
+                                       cm->seq_params.enable_tip_refinemv);
+    disable_opfl |= disable_opfl_for_tip_direct(
+        cm->features.tip_frame_mode, cm->tip_interp_filter,
+        cm->seq_params.enable_tip_refinemv);
+    if (disable_opfl) return 0;
 
-  //   const int tip_wtd_index = cm->tip_global_wtd_index;
-  //   const int8_t tip_weight = tip_weighting_factors[tip_wtd_index];
-  //   if (tip_weight != TIP_EQUAL_WTD) return 0;
-  //   return (opfl_allowed_cur_refs_bsize(cm, xd, mi) && plane == 0);
-  // } else {
-  //   return (opfl_allowed_cur_pred_mode(cm, xd, mi));
-  // }
+    const int tip_wtd_index = cm->tip_global_wtd_index;
+    const int8_t tip_weight = tip_weighting_factors[tip_wtd_index];
+    if (tip_weight != TIP_EQUAL_WTD) return 0;
+    return (opfl_allowed_cur_refs_bsize(cm, xd, mi) && plane == 0);
+  } else {
+    return (opfl_allowed_cur_pred_mode(cm, xd, mi));
+  }
 }
 
 /*!\endcond */

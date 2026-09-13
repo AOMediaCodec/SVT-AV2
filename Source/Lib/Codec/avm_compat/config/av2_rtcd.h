@@ -293,6 +293,56 @@ void refinemv_highbd_pad_mc_border_avx2(const uint16_t* src, int src_stride, uin
 RTCD_EXTERN void (*refinemv_highbd_pad_mc_border)(const uint16_t* src, int src_stride, uint16_t* dst, int dst_stride,
                                                   int x0, int y0, int b_w, int b_h, const ReferenceArea* ref_area);
 
+void av2_bicubic_grad_interpolation_highbd_c(const int16_t* pred_src, int16_t* x_grad, int16_t* y_grad, const int stride,
+                                             const int blk_width, const int blk_height);
+void av2_bicubic_grad_interpolation_highbd_sse4_1(const int16_t* pred_src, int16_t* x_grad, int16_t* y_grad, const int stride, const int blk_width,
+    const int blk_height);
+void av2_bicubic_grad_interpolation_highbd_avx2(const int16_t* pred_src, int16_t* x_grad, int16_t* y_grad, const int stride, const int blk_width,
+    const int blk_height);
+void av2_bicubic_grad_interpolation_highbd_avx512(const int16_t* pred_src, int16_t* x_grad, int16_t* y_grad, const int stride, const int blk_width,
+    const int blk_height);
+RTCD_EXTERN void (*av2_bicubic_grad_interpolation_highbd)(const int16_t* pred_src, int16_t* x_grad, int16_t* y_grad, const int stride, const int blk_width,
+    const int blk_height);
+
+int av2_opfl_mv_refinement_nxn_c(const int16_t* pdiff, int pstride, const int16_t* gx, const int16_t* gy, int gstride,
+                                 int bw, int bh, int n, int d0, int d1, int grad_prec_bits, int mv_prec_bits, int mi_x,
+                                 int mi_y, int mi_cols, int mi_rows, int is_decode, int* vx0, int* vy0, int* vx1, int* vy1);
+int av2_opfl_mv_refinement_nxn_sse4_1(const int16_t* pdiff, int pstride, const int16_t* gx, const int16_t* gy, int gstride, int bw, int bh, int n,
+    int d0, int d1, int grad_prec_bits, int mv_prec_bits, int mi_x, int mi_y, int mi_cols, int mi_rows, int is_decode,
+    int* vx0, int* vy0, int* vx1, int* vy1);
+int av2_opfl_mv_refinement_nxn_avx2(const int16_t* pdiff, int pstride, const int16_t* gx, const int16_t* gy, int gstride, int bw, int bh, int n,
+    int d0, int d1, int grad_prec_bits, int mv_prec_bits, int mi_x, int mi_y, int mi_cols, int mi_rows, int is_decode,
+    int* vx0, int* vy0, int* vx1, int* vy1);
+int av2_opfl_mv_refinement_nxn_avx512(const int16_t* pdiff, int pstride, const int16_t* gx, const int16_t* gy, int gstride, int bw, int bh, int n,
+    int d0, int d1, int grad_prec_bits, int mv_prec_bits, int mi_x, int mi_y, int mi_cols, int mi_rows, int is_decode,
+    int* vx0, int* vy0, int* vx1, int* vy1);
+RTCD_EXTERN int (*av2_opfl_mv_refinement_nxn)(const int16_t* pdiff, int pstride, const int16_t* gx, const int16_t* gy, int gstride, int bw, int bh, int n,
+    int d0, int d1, int grad_prec_bits, int mv_prec_bits, int mi_x, int mi_y, int mi_cols, int mi_rows, int is_decode,
+    int* vx0, int* vy0, int* vx1, int* vy1);
+
+void av2_opfl_mv_refinement_8x8_c(const int16_t* pdiff, int pstride, const int16_t* gx, const int16_t* gy, int gstride,
+                                  int d0, int d1, int grad_prec_bits, int mv_prec_bits, int* vx0, int* vy0, int* vx1,
+                                  int* vy1);
+void av2_opfl_mv_refinement_8x8_sse4_1(const int16_t* pdiff, int pstride, const int16_t* gx, const int16_t* gy, int gstride, int d0, int d1,
+    int grad_prec_bits, int mv_prec_bits, int* vx0, int* vy0, int* vx1, int* vy1);
+RTCD_EXTERN void (*av2_opfl_mv_refinement_8x8)(const int16_t* pdiff, int pstride, const int16_t* gx, const int16_t* gy, int gstride, int d0, int d1,
+    int grad_prec_bits, int mv_prec_bits, int* vx0, int* vy0, int* vx1, int* vy1);
+
+void av2_copy_pred_array_highbd_c(const uint16_t* src1, const uint16_t* src2, int src_stride, int16_t* dst1,
+                                  int16_t* dst2, int bw, int bh, int d0, int d1, int bd, int centered);
+void av2_copy_pred_array_highbd_sse4_1(const uint16_t* src1, const uint16_t* src2, int src_stride, int16_t* dst1, int16_t* dst2, int bw, int bh,
+    int d0, int d1, int bd, int centered);
+void av2_copy_pred_array_highbd_avx2(const uint16_t* src1, const uint16_t* src2, int src_stride, int16_t* dst1, int16_t* dst2, int bw, int bh,
+    int d0, int d1, int bd, int centered);
+void av2_copy_pred_array_highbd_avx512(const uint16_t* src1, const uint16_t* src2, int src_stride, int16_t* dst1, int16_t* dst2, int bw, int bh,
+    int d0, int d1, int bd, int centered);
+RTCD_EXTERN void (*av2_copy_pred_array_highbd)(const uint16_t* src1, const uint16_t* src2, int src_stride, int16_t* dst1, int16_t* dst2, int bw, int bh,
+    int d0, int d1, int bd, int centered);
+
+void av2_avg_pooling_pdiff_gradients_c(int16_t* pdiff, const int pstride, int16_t* gx, int16_t* gy, const int gstride,
+                                       const int bw, const int bh, const int n);
+#define av2_avg_pooling_pdiff_gradients av2_avg_pooling_pdiff_gradients_c
+
 void av2_interp_cubic_rate_dist_c(const double* p1, const double* p2, double x, double rate_dist_f[2]);
 void av2_interp_cubic_rate_dist_sse2(const double* p1, const double* p2, double x, double rate_dist_f[2]);
 RTCD_EXTERN void (*av2_interp_cubic_rate_dist)(const double* p1, const double* p2, double x, double rate_dist_f[2]);

@@ -227,45 +227,45 @@ typedef struct InterPredParams {
   INTERINTER_COMPOUND_BORDER_DATA border_data;
 } InterPredParams;
 //
-// // Apply bilinear and bicubic interpolation for subpel gradient to avoid
-// // calls of build_one_inter_predictor function. Bicubic interpolation
-// // brings better quality but the speed results are neutral. As such, bilinear
-// // interpolation is used by default for a better trade-off between quality
-// // and complexity.
-// #define OPFL_BILINEAR_GRAD 0
-// #define OPFL_BICUBIC_GRAD 1
-//
-// // Delta to use for computing gradients in bits, with 0 referring to
-// // integer-pel. The actual delta value used from the 1/8-pel original MVs
-// // is 2^(3 - SUBPEL_GRAD_DELTA_BITS). The max value of this macro is 3.
-// #define SUBPEL_GRAD_DELTA_BITS 2
-//
-// // Bilinear and bicubic coefficients. Note that, at boundary, we apply
-// // coefficients that are doubled because spatial distance between the two
-// // interpolated pixels is halved. In other words, instead of computing
-// //   coeff * (v[delta] - v[-delta]) / (2 * delta),
-// // we are practically computing
-// //   coeff * (v[delta] - v[0]) / (2 * delta).
-// // Thus, coeff is doubled to get a better gradient quality.
-// #if OPFL_BILINEAR_GRAD
-// static const int bilinear_bits = 3;
-// static const int32_t coeffs_bilinear[4][2] = {
-//   { 8, 16 },  // delta = 1 (SUBPEL_GRAD_DELTA_BITS = 0)
-//   { 4, 8 },   // delta = 0.5 (SUBPEL_GRAD_DELTA_BITS = 1)
-//   { 2, 4 },   // delta = 0.25 (SUBPEL_GRAD_DELTA_BITS = 2)
-//   { 1, 2 },   // delta = 0.125 (SUBPEL_GRAD_DELTA_BITS = 3)
-// };
-// #endif
-//
-// #if OPFL_BICUBIC_GRAD
-// static const int bicubic_bits = 7;
-// static const int32_t coeffs_bicubic[4][2][2] = {
-//   { { 128, 256 }, { 0, 0 } },    // delta = 1 (SUBPEL_GRAD_DELTA_BITS = 0)
-//   { { 80, 160 }, { -8, -16 } },  // delta = 0.5 (SUBPEL_GRAD_DELTA_BITS = 1)
-//   { { 42, 84 }, { -5, -10 } },   // delta = 0.25 (SUBPEL_GRAD_DELTA_BITS = 2)
-//   { { 21, 42 }, { -3, -6 } },    // delta = 0.125 (SUBPEL_GRAD_DELTA_BITS = 3)
-// };
-// #endif
+// Apply bilinear and bicubic interpolation for subpel gradient to avoid
+// calls of build_one_inter_predictor function. Bicubic interpolation
+// brings better quality but the speed results are neutral. As such, bilinear
+// interpolation is used by default for a better trade-off between quality
+// and complexity.
+#define OPFL_BILINEAR_GRAD 0
+#define OPFL_BICUBIC_GRAD 1
+
+// Delta to use for computing gradients in bits, with 0 referring to
+// integer-pel. The actual delta value used from the 1/8-pel original MVs
+// is 2^(3 - SUBPEL_GRAD_DELTA_BITS). The max value of this macro is 3.
+#define SUBPEL_GRAD_DELTA_BITS 2
+
+// Bilinear and bicubic coefficients. Note that, at boundary, we apply
+// coefficients that are doubled because spatial distance between the two
+// interpolated pixels is halved. In other words, instead of computing
+//   coeff * (v[delta] - v[-delta]) / (2 * delta),
+// we are practically computing
+//   coeff * (v[delta] - v[0]) / (2 * delta).
+// Thus, coeff is doubled to get a better gradient quality.
+#if OPFL_BILINEAR_GRAD
+static const int bilinear_bits = 3;
+static const int32_t coeffs_bilinear[4][2] = {
+  { 8, 16 },  // delta = 1 (SUBPEL_GRAD_DELTA_BITS = 0)
+  { 4, 8 },   // delta = 0.5 (SUBPEL_GRAD_DELTA_BITS = 1)
+  { 2, 4 },   // delta = 0.25 (SUBPEL_GRAD_DELTA_BITS = 2)
+  { 1, 2 },   // delta = 0.125 (SUBPEL_GRAD_DELTA_BITS = 3)
+};
+#endif
+
+#if OPFL_BICUBIC_GRAD
+static const int bicubic_bits = 7;
+static const int32_t coeffs_bicubic[4][2][2] = {
+  { { 128, 256 }, { 0, 0 } },    // delta = 1 (SUBPEL_GRAD_DELTA_BITS = 0)
+  { { 80, 160 }, { -8, -16 } },  // delta = 0.5 (SUBPEL_GRAD_DELTA_BITS = 1)
+  { { 42, 84 }, { -5, -10 } },   // delta = 0.25 (SUBPEL_GRAD_DELTA_BITS = 2)
+  { { 21, 42 }, { -3, -6 } },    // delta = 0.125 (SUBPEL_GRAD_DELTA_BITS = 3)
+};
+#endif
 //
 void av2_init_inter_params(InterPredParams *inter_pred_params, int block_width,
                            int block_height, int pix_row, int pix_col,
@@ -514,98 +514,98 @@ void av2_build_inter_predictors(const AV2_COMMON *cm, MACROBLOCKD *xd,
 // 1/16-pel can be used.
 #define MV_REFINE_PREC_BITS 4  // (1/16-pel)
 
-// #define OPFL_PRED_MAX ((1 << 10) - 1)
+#define OPFL_PRED_MAX ((1 << 10) - 1)
+
+// Apply regularized least squares (RLS). The RLS parameter is bw * bh * 2^(b-4)
+// where b = OPFL_RLS_PARAM.
+#define OPFL_REGULARIZED_LS 1
+#define OPFL_RLS_PARAM 16
+
+// Number of bits allowed for all intermediate results of covariance matrix
+// filling
+#define MAX_OPFL_AUTOCORR_BITS 24
+// Clamp range for u/v/w. If it uses h unsigned bits, then u2/v2 uses 2h
+// unsigned bits. Every sum of 8 u2/v2 use at most 2h+3 unsigned bits, and
+// must not exceed max bd of su2/sv2 minus 2. Thus, 2h+3 <= H-2
+#define OPFL_GRAD_CLAMP_VAL ((1 << ((MAX_OPFL_AUTOCORR_BITS - 6) >> 1)) - 1)
 //
-// // Apply regularized least squares (RLS). The RLS parameter is bw * bh * 2^(b-4)
-// // where b = OPFL_RLS_PARAM.
-// #define OPFL_REGULARIZED_LS 1
-// #define OPFL_RLS_PARAM 16
+void reduce_temporal_dist(int *d0, int *d1);
 //
-// // Number of bits allowed for all intermediate results of covariance matrix
-// // filling
-// #define MAX_OPFL_AUTOCORR_BITS 24
-// // Clamp range for u/v/w. If it uses h unsigned bits, then u2/v2 uses 2h
-// // unsigned bits. Every sum of 8 u2/v2 use at most 2h+3 unsigned bits, and
-// // must not exceed max bd of su2/sv2 minus 2. Thus, 2h+3 <= H-2
-// #define OPFL_GRAD_CLAMP_VAL ((1 << ((MAX_OPFL_AUTOCORR_BITS - 6) >> 1)) - 1)
+void av2_opfl_build_inter_predictor(
+    const AV2_COMMON *cm, MACROBLOCKD *xd, int plane, const MB_MODE_INFO *mi,
+    int bw, int bh, int mi_x, int mi_y, uint16_t **mc_buf,
+    InterPredParams *inter_pred_params,
+    CalcSubpelParamsFunc calc_subpel_params_func, int ref, uint16_t *pred_dst,
+    const MV *const src_mv, int pu_width, int pu_height);
 //
-// void reduce_temporal_dist(int *d0, int *d1);
-//
-// void av2_opfl_build_inter_predictor(
-//     const AV2_COMMON *cm, MACROBLOCKD *xd, int plane, const MB_MODE_INFO *mi,
-//     int bw, int bh, int mi_x, int mi_y, uint16_t **mc_buf,
-//     InterPredParams *inter_pred_params,
-//     CalcSubpelParamsFunc calc_subpel_params_func, int ref, uint16_t *pred_dst,
-//     const MV *const src_mv, int pu_width, int pu_height);
-//
-// // Generate refined MVs using optflow refinement
-// void av2_get_optflow_based_mv(const AV2_COMMON *cm, MACROBLOCKD *xd, int plane,
-//                               const MB_MODE_INFO *mbmi, int_mv *mv_refined,
-//                               int bw, int bh, int mi_x, int mi_y,
-//                               int build_for_decode, uint16_t **mc_buf,
-//                               CalcSubpelParamsFunc calc_subpel_params_func,
-//                               int16_t *gx0, int16_t *gy0, int16_t *gx1,
-//                               int16_t *gy1, int *vx0, int *vy0, int *vx1,
-//                               int *vy1, uint16_t *dst0, uint16_t *dst1,
-//                               int dst_stride, int do_pred, int use_4x4,
-//                               MV *best_mv_ref, int pu_width, int pu_height);
+// Generate refined MVs using optflow refinement
+void av2_get_optflow_based_mv(const AV2_COMMON *cm, MACROBLOCKD *xd, int plane,
+                              const MB_MODE_INFO *mbmi, int_mv *mv_refined,
+                              int bw, int bh, int mi_x, int mi_y,
+                              int build_for_decode, uint16_t **mc_buf,
+                              CalcSubpelParamsFunc calc_subpel_params_func,
+                              int16_t *gx0, int16_t *gy0, int16_t *gx1,
+                              int16_t *gy1, int *vx0, int *vy0, int *vx1,
+                              int *vy1, uint16_t *dst0, uint16_t *dst1,
+                              int dst_stride, int do_pred, int use_4x4,
+                              MV *best_mv_ref, int pu_width, int pu_height);
 //
 // // With the refined MVs, generate the inter prediction for the block.
-// void av2_opfl_rebuild_inter_predictor(
-//     uint16_t *dst, int dst_stride, int plane, int_mv *const mv_refined,
-//     InterPredParams *inter_pred_params, MACROBLOCKD *xd, int mi_x, int mi_y,
-//     int build_for_decode, const AV2_COMMON *cm, int pu_width, int ref,
-//     uint16_t **mc_buf, CalcSubpelParamsFunc calc_subpel_params_func,
-//     int use_4x4, MB_MODE_INFO *mi, int pu_height, const MV mi_mv[2],
-//     int use_sub_pad);
+void av2_opfl_rebuild_inter_predictor(
+    uint16_t *dst, int dst_stride, int plane, int_mv *const mv_refined,
+    InterPredParams *inter_pred_params, MACROBLOCKD *xd, int mi_x, int mi_y,
+    int build_for_decode, const AV2_COMMON *cm, int pu_width, int ref,
+    uint16_t **mc_buf, CalcSubpelParamsFunc calc_subpel_params_func,
+    int use_4x4, MB_MODE_INFO *mi, int pu_height, const MV mi_mv[2],
+    int use_sub_pad);
 //
-// // We consider this tunable number K=MAX_LS_BITS-1 (sign bit excluded)
-// // as the target maximum bit depth of all intermediate results for LS problem.
-// #define MAX_LS_BITS 26
-//
-// // Divide all elements of a vector by a common factor, and apply shifts.
-// // The integer division is based on lookup table.
-// // sol: numerator (will be updated to the solution)
-// // den: denominator
-// // out: output result (sol / den)
-// static INLINE void divide_and_round_array(int32_t *sol, int32_t den,
-//                                           const int dim, int *shifts) {
-//   assert(den != 0);
-//   if (den < 0) {
-//     for (int i = 0; i < dim; i++) sol[i] = -sol[i];
-//     divide_and_round_array(sol, -den, dim, shifts);
-//     return;
-//   }
-//   int16_t den_shift = 0;
-//   int16_t inv_den =
-//       (den == 1) ? 1 : resolve_divisor_32((uint32_t)den, &den_shift);
-//   int inv_den_msb = get_msb_signed(inv_den);
-//
-//   // Apply shifts to sol[i] and den to keep both bit depths within K.
-//   for (int i = 0; i < dim; i++) {
-//     if (sol[i] == 0) continue;
-//     int sign = sol[i] > 0;
-//     sol[i] = sign ? sol[i] : -sol[i];
-//     int num_red_bits =
-//         AVMMAX(0, get_msb_signed(sol[i]) + inv_den_msb + 4 - MAX_LS_BITS);
-//     if (num_red_bits > 0) sol[i] = ROUND_POWER_OF_TWO(sol[i], num_red_bits);
-//
-//     int inc_bits = shifts[i] + num_red_bits - den_shift;
-//     if (inc_bits >= 0)
-//       sol[i] = sol[i] * inv_den * (1 << inc_bits);
-//     else if (-inc_bits >= 31)  // ROUND_POWER_OF_TWO can only handle n<=30
-//       sol[i] = ROUND_POWER_OF_TWO(
-//           ROUND_POWER_OF_TWO(sol[i], -inc_bits - 30) * inv_den, 30);
-//     else
-//       sol[i] = ROUND_POWER_OF_TWO(sol[i] * inv_den, -inc_bits);
-//     sol[i] = sign ? sol[i] : -sol[i];
-//   }
-// }
+// We consider this tunable number K=MAX_LS_BITS-1 (sign bit excluded)
+// as the target maximum bit depth of all intermediate results for LS problem.
+#define MAX_LS_BITS 26
+
+// Divide all elements of a vector by a common factor, and apply shifts.
+// The integer division is based on lookup table.
+// sol: numerator (will be updated to the solution)
+// den: denominator
+// out: output result (sol / den)
+static INLINE void divide_and_round_array(int32_t *sol, int32_t den,
+                                          const int dim, int *shifts) {
+  assert(den != 0);
+  if (den < 0) {
+    for (int i = 0; i < dim; i++) sol[i] = -sol[i];
+    divide_and_round_array(sol, -den, dim, shifts);
+    return;
+  }
+  int16_t den_shift = 0;
+  int16_t inv_den =
+      (den == 1) ? 1 : resolve_divisor_32((uint32_t)den, &den_shift);
+  int inv_den_msb = get_msb_signed(inv_den);
+
+  // Apply shifts to sol[i] and den to keep both bit depths within K.
+  for (int i = 0; i < dim; i++) {
+    if (sol[i] == 0) continue;
+    int sign = sol[i] > 0;
+    sol[i] = sign ? sol[i] : -sol[i];
+    int num_red_bits =
+        AVMMAX(0, get_msb_signed(sol[i]) + inv_den_msb + 4 - MAX_LS_BITS);
+    if (num_red_bits > 0) sol[i] = ROUND_POWER_OF_TWO(sol[i], num_red_bits);
+
+    int inc_bits = shifts[i] + num_red_bits - den_shift;
+    if (inc_bits >= 0)
+      sol[i] = sol[i] * inv_den * (1 << inc_bits);
+    else if (-inc_bits >= 31)  // ROUND_POWER_OF_TWO can only handle n<=30
+      sol[i] = ROUND_POWER_OF_TWO(
+          ROUND_POWER_OF_TWO(sol[i], -inc_bits - 30) * inv_den, 30);
+    else
+      sol[i] = ROUND_POWER_OF_TWO(sol[i] * inv_den, -inc_bits);
+    sol[i] = sign ? sol[i] : -sol[i];
+  }
+}
 //
 static INLINE int is_translational_refinement_allowed(const AV2_COMMON *cm,
-                                                     BLOCK_SIZE bsize,
-                                                     const MACROBLOCKD *xd,
-                                                     const int mode) {
+                                                      BLOCK_SIZE bsize,
+                                                      const MACROBLOCKD *xd,
+                                                      const int mode) {
   assert(cm->seq_params.enable_opfl_refine);
   (void)cm;
   if (mode < NEAR_NEARMV_OPTFLOW) return 0;
@@ -638,10 +638,10 @@ int av2_get_refinemv_context(const AV2_COMMON *cm, const MACROBLOCKD *xd,
 void fill_subblock_refine_mv(REFINEMV_SUBMB_INFO *refinemv_subinfo, int bw,
                              int bh, MV mv0, MV mv1);
 //
-// void av2_get_reference_area_with_padding_single(
-//     const AV2_COMMON *cm, MACROBLOCKD *xd, int plane, const MB_MODE_INFO *mi,
-//     const MV mv, int bw, int bh, int mi_x, int mi_y, PadBlock *ref_area,
-//     int pu_width, int pu_height, int ref, int is_warp);
+void av2_get_reference_area_with_padding_single(
+    const AV2_COMMON *cm, MACROBLOCKD *xd, int plane, const MB_MODE_INFO *mi,
+    const MV mv, int bw, int bh, int mi_x, int mi_y, PadBlock *ref_area,
+    int pu_width, int pu_height, int ref, int is_warp);
 //
 // // Generate the reference area (bounding box) based on the signaled MV
 void av2_get_reference_area_with_padding(const AV2_COMMON *cm, MACROBLOCKD *xd,
@@ -953,23 +953,23 @@ void common_calc_subpel_params_and_extend(
      return fnname(src_ptr, source_stride, ref_ptr, ref_stride) >> 4;          \
    }
 
-// unsigned int get_highbd_sad(const uint16_t *src_ptr, int source_stride,
-//                             const uint16_t *ref_ptr, int ref_stride, int bd,
-//                             int bw, int bh);
+unsigned int get_highbd_sad(const uint16_t *src_ptr, int source_stride,
+                            const uint16_t *ref_ptr, int ref_stride, int bd,
+                            int bw, int bh);
 //
 unsigned int get_highbd_sad_ds(const uint16_t *src_ptr, int source_stride,
                                const uint16_t *ref_ptr, int ref_stride, int bd,
                                int bw, int bh);
 //
-// void calc_mv_process(int32_t su2, int32_t sv2, int32_t suv, int32_t suw,
-//                      int32_t svw, const int d0, const int d1, const int bits,
-//                      const int rls_alpha, int *vx0, int *vy0, int *vx1,
-//                      int *vy1);
-// void av2_opfl_mv_refinement(const int16_t *pdiff, int pstride0,
-//                             const int16_t *gx, const int16_t *gy, int gstride,
-//                             int bw, int bh, int d0, int d1, int grad_prec_bits,
-//                             int mv_prec_bits, int *vx0, int *vy0, int *vx1,
-//                             int *vy1);
+void calc_mv_process(int32_t su2, int32_t sv2, int32_t suv, int32_t suw,
+                     int32_t svw, const int d0, const int d1, const int bits,
+                     const int rls_alpha, int *vx0, int *vy0, int *vx1,
+                     int *vy1);
+void av2_opfl_mv_refinement(const int16_t *pdiff, int pstride0,
+                            const int16_t *gx, const int16_t *gy, int gstride,
+                            int bw, int bh, int d0, int d1, int grad_prec_bits,
+                            int mv_prec_bits, int *vx0, int *vy0, int *vx1,
+                            int *vy1);
 // void av2_compute_subpel_gradients_interp(int16_t *pred_dst, int bw, int bh,
 //                                          int *grad_prec_bits, int16_t *x_grad,
 //                                          int16_t *y_grad);
@@ -1018,27 +1018,27 @@ static INLINE MV clamp_mv_to_umv_border_sb(const MACROBLOCKD *xd,
 //                                  const SubpelParams *subpel_params,
 //                                  int use_bacp, int sub_block_id);
 //
-// static INLINE int use_border_aware_compound(const AV2_COMMON *cm,
-//                                             MACROBLOCKD *xd,
-//                                             const MB_MODE_INFO *mbmi) {
-//   if (is_masked_compound_type(mbmi->interinter_comp.type) ||
-//       mbmi->mode == GLOBAL_GLOBALMV)
-//     return 0;
-//
-//   if (mbmi->mode == NEW_NEWMV && mbmi->motion_mode == WARP_CAUSAL) return 0;
-//
-//   (void)cm;
-//   const struct scale_factors *const sf0 = xd->block_ref_scale_factors[0];
-//   const struct scale_factors *const sf1 = xd->block_ref_scale_factors[1];
-//   return has_second_ref(mbmi) &&
-//          (mbmi->mode >= COMP_INTER_MODE_START &&
-//           mbmi->mode < COMP_INTER_MODE_END) &&
-//          !av2_is_scaled(sf0) && !av2_is_scaled(sf1) &&
-//          (mbmi->interinter_comp.type == COMPOUND_DIFFWTD ||
-//           mbmi->interinter_comp.type == COMPOUND_AVERAGE);
-// }
-// int is_out_of_frame_block(InterPredParams const *inter_pred_params,
-//                           int frame_width, int frame_height, int sub_block_id);
+static INLINE int use_border_aware_compound(const AV2_COMMON *cm,
+                                            MACROBLOCKD *xd,
+                                            const MB_MODE_INFO *mbmi) {
+  if (is_masked_compound_type(mbmi->interinter_comp.type) ||
+      mbmi->mode == GLOBAL_GLOBALMV)
+    return 0;
+
+  if (mbmi->mode == NEW_NEWMV && mbmi->motion_mode == WARP_CAUSAL) return 0;
+
+  (void)cm;
+  const struct scale_factors *const sf0 = xd->block_ref_scale_factors[0];
+  const struct scale_factors *const sf1 = xd->block_ref_scale_factors[1];
+  return has_second_ref(mbmi) &&
+         (mbmi->mode >= COMP_INTER_MODE_START &&
+          mbmi->mode < COMP_INTER_MODE_END) &&
+         !av2_is_scaled(sf0) && !av2_is_scaled(sf1) &&
+         (mbmi->interinter_comp.type == COMPOUND_DIFFWTD ||
+          mbmi->interinter_comp.type == COMPOUND_AVERAGE);
+}
+int is_out_of_frame_block(InterPredParams const *inter_pred_params,
+                          int frame_width, int frame_height, int sub_block_id);
 //
   static INLINE int64_t scaled_buffer_offset(int x_offset, int y_offset,
                                              int stride,

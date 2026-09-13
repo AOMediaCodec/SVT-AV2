@@ -1167,20 +1167,15 @@ static AVM_INLINE void write_inter_compound_mode(MACROBLOCKD* xd, avm_writer* w,
         }
     }
 
-    //   if (cm->features.opfl_refine_type == REFINE_SWITCHABLE &&
-    //       opfl_allowed_cur_refs_bsize(cm, xd, mbmi)) {
-    //     const int use_optical_flow = mode >= NEAR_NEARMV_OPTFLOW;
-    //     const int allow_translational_refinement =
-    //         is_translational_refinement_allowed(
-    //             cm, mbmi->sb_type[xd->tree_type == CHROMA_PART], xd,
-    //             comp_idx_to_opfl_mode[comp_mode_idx]);
-    //     if (allow_translational_refinement) {
-    //       const int opfl_ctx =
-    //           get_optflow_context(comp_idx_to_opfl_mode[comp_mode_idx]);
-    //       avm_write_symbol(w, use_optical_flow,
-    //                        xd->tile_ctx->use_optflow_cdf[opfl_ctx], 2);
-    //     }
-    //   }
+    if (cm->features.opfl_refine_type == REFINE_SWITCHABLE && opfl_allowed_cur_refs_bsize(cm, xd, mbmi)) {
+        const int use_optical_flow               = mode >= NEAR_NEARMV_OPTFLOW;
+        const int allow_translational_refinement = is_translational_refinement_allowed(
+            cm, mbmi->sb_type[xd->tree_type == CHROMA_PART], xd, comp_idx_to_opfl_mode[comp_mode_idx]);
+        if (allow_translational_refinement) {
+            const int opfl_ctx = get_optflow_context(comp_idx_to_opfl_mode[comp_mode_idx]);
+            avm_write_symbol(w, use_optical_flow, xd->tile_ctx->use_optflow_cdf[opfl_ctx], 2);
+        }
+    }
 }
 
 // static void write_tx_partition(MACROBLOCKD *xd, const MB_MODE_INFO *mbmi,

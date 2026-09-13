@@ -41,6 +41,7 @@ set(all_files
     avm_highbd_inv_txfm_sse4_1.c
     avm_highbd_jnt_convolve_sse4_1.c
     avm_highbd_warp_plane_sse4.c
+    avm_optflow_refine_sse4.c
     avm_reconinter_sse4.c
     blend_a64_mask_sse4.c
     blend_sse4.h
