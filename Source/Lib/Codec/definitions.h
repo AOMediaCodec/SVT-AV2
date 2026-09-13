@@ -123,6 +123,9 @@ typedef struct TipCtrls {
     int32_t newmv_search_range;
     // RefineMV on TIP blocks; sets enable_tip_refinemv (only signalled when refinemv_ctrls.enabled)
     uint8_t tip_refinemv;
+    // Optical-flow MV refinement: 0 off, 1 switchable per block, 2 on for all eligible compound blocks; sets
+    // enable_opfl_refine (also enables TIP refinement together with tip_refinemv)
+    uint8_t opfl_refine;
 } TipCtrls;
 
 typedef struct RefinemvCtrls {

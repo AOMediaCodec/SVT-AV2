@@ -499,48 +499,48 @@ static AVM_INLINE void tip_build_inter_predictors_8x8(
   int *vy1 = vxy_bufs + (4 * 3);
 
   // Pointers to gradient and dst buffers
-  // int16_t *gx0 = xd->opfl_gxy_bufs,
-  //         *gy0 = xd->opfl_gxy_bufs + (MAX_SB_SQUARE * 1),
-  //         *gx1 = xd->opfl_gxy_bufs + (MAX_SB_SQUARE * 2),
-  //         *gy1 = xd->opfl_gxy_bufs + (MAX_SB_SQUARE * 3);
-  // uint16_t *dst0 = NULL, *dst1 = NULL;
+  int16_t *gx0 = xd->opfl_gxy_bufs,
+          *gy0 = xd->opfl_gxy_bufs + (MAX_SB_SQUARE * 1),
+          *gx1 = xd->opfl_gxy_bufs + (MAX_SB_SQUARE * 2),
+          *gy1 = xd->opfl_gxy_bufs + (MAX_SB_SQUARE * 3);
+  uint16_t *dst0 = NULL, *dst1 = NULL;
 
-  // dst0 = xd->opfl_dst_bufs;
-  // dst1 = xd->opfl_dst_bufs + MAX_SB_SQUARE;
-  // int do_pred = 1;
-  // int opfl_dst_stride = bw;
-  // if (refinemv_ref0 != NULL && refinemv_ref1 != NULL) {
-  //   dst0 = refinemv_ref0;
-  //   dst1 = refinemv_ref1;
-  //   opfl_dst_stride = REFINEMV_SUBBLOCK_WIDTH +
-  //                     2 * (SUBBLK_REF_EXT_LINES + SMVR_SEARCH_EXT_LINES);
-  //   do_pred = 0;
-  // }
+  dst0 = xd->opfl_dst_bufs;
+  dst1 = xd->opfl_dst_bufs + MAX_SB_SQUARE;
+  int do_pred = 1;
+  int opfl_dst_stride = bw;
+  if (refinemv_ref0 != NULL && refinemv_ref1 != NULL) {
+    dst0 = refinemv_ref0;
+    dst1 = refinemv_ref1;
+    opfl_dst_stride = REFINEMV_SUBBLOCK_WIDTH +
+                      2 * (SUBBLK_REF_EXT_LINES + SMVR_SEARCH_EXT_LINES);
+    do_pred = 0;
+  }
 
   int do_opfl =
       is_optflow_refinement_enabled(cm, xd, mbmi, plane, 1 /* tip_ref_frame */);
   assert(IMPLIES(bw > 8, !do_opfl));
 
-  // const unsigned int sad_thres =
-  //     cm->features.tip_frame_mode == TIP_FRAME_AS_OUTPUT ? 15 : 6;
+  const unsigned int sad_thres =
+      cm->features.tip_frame_mode == TIP_FRAME_AS_OUTPUT ? 15 : 6;
 
-  // const int use_4x4 = 0;
+  const int use_4x4 = 0;
   if (do_opfl) {
-    // if (do_pred) {
-    //   assert(opfl_dst_stride == bw);
-    //   InterPredParams params0, params1;
-    //   av2_opfl_build_inter_predictor(cm, xd, plane, mbmi, bw, bh, mi_x, mi_y,
-    //                                  mc_buf, &params0, calc_subpel_params_func,
-    //                                  0, dst0, &best_mv_ref[0], bw, bh);
-    //   av2_opfl_build_inter_predictor(cm, xd, plane, mbmi, bw, bh, mi_x, mi_y,
-    //                                  mc_buf, &params1, calc_subpel_params_func,
-    //                                  1, dst1, &best_mv_ref[1], bw, bh);
-    // }
-    // const unsigned int sad = get_highbd_sad(dst0, opfl_dst_stride, dst1,
-    //                                         opfl_dst_stride, bd, bw, bh);
-    // if (sad < sad_thres) {
-    //   do_opfl = 0;
-    // }
+    if (do_pred) {
+      assert(opfl_dst_stride == bw);
+      InterPredParams params0, params1;
+      av2_opfl_build_inter_predictor(cm, xd, plane, mbmi, bw, bh, mi_x, mi_y,
+                                     mc_buf, &params0, calc_subpel_params_func,
+                                     0, dst0, &best_mv_ref[0], bw, bh);
+      av2_opfl_build_inter_predictor(cm, xd, plane, mbmi, bw, bh, mi_x, mi_y,
+                                     mc_buf, &params1, calc_subpel_params_func,
+                                     1, dst1, &best_mv_ref[1], bw, bh);
+    }
+    const unsigned int sad = get_highbd_sad(dst0, opfl_dst_stride, dst1,
+                                            opfl_dst_stride, bd, bw, bh);
+    if (sad < sad_thres) {
+      do_opfl = 0;
+    }
   }
 
   if (do_opfl) {
@@ -554,11 +554,11 @@ static AVM_INLINE void tip_build_inter_predictors_8x8(
     }
     // Refine MV using optical flow. The final output MV will be in 1/16
     // precision.
-    // av2_get_optflow_based_mv(cm, xd, plane, mbmi, mv_refined, bw, bh, mi_x,
-    //                          mi_y, 0 /* build_for_decode */, mc_buf,
-    //                          calc_subpel_params_func, gx0, gy0, gx1, gy1, vx0,
-    //                          vy0, vx1, vy1, dst0, dst1, opfl_dst_stride, 0,
-    //                          use_4x4, best_mv_ref, bw, bh);
+    av2_get_optflow_based_mv(cm, xd, plane, mbmi, mv_refined, bw, bh, mi_x,
+                             mi_y, 0 /* build_for_decode */, mc_buf,
+                             calc_subpel_params_func, gx0, gy0, gx1, gy1, vx0,
+                             vy0, vx1, vy1, dst0, dst1, opfl_dst_stride, 0,
+                             use_4x4, best_mv_ref, bw, bh);
     xd->opfl_vxy_bufs[0] = *vx0;
     xd->opfl_vxy_bufs[N_OF_OFFSETS * 1] = *vx1;
     xd->opfl_vxy_bufs[N_OF_OFFSETS * 2] = *vy0;
@@ -602,10 +602,10 @@ static AVM_INLINE void tip_build_inter_predictors_8x8(
         get_conv_params_no_round(ref, plane, tmp_conv_dst, MAX_SB_SIZE, 1, bd);
 
     if (do_opfl) {
-      // av2_opfl_rebuild_inter_predictor(
-      //     dst, dst_stride, plane, mv_refined, &inter_pred_params, xd, mi_x,
-      //     mi_y, 0 /* build_for_decode */, cm, bw, ref, mc_buf,
-      //     calc_subpel_params_func, use_4x4, mbmi, bh, mv, 0);
+      av2_opfl_rebuild_inter_predictor(
+          dst, dst_stride, plane, mv_refined, &inter_pred_params, xd, mi_x,
+          mi_y, 0 /* build_for_decode */, cm, bw, ref, mc_buf,
+          calc_subpel_params_func, use_4x4, mbmi, bh, mv, 0);
     } else {
       const MV mv_1_16th_pel = convert_mv_to_1_16th_pel(&best_mv_ref[ref]);
       av2_build_one_inter_predictor(dst, dst_stride, &mv_1_16th_pel,
@@ -1042,6 +1042,8 @@ static int tip_init_xd(const AV2_COMMON *cm, MACROBLOCKD *xd) {
                          cm->seq_params.subsampling_y, av2_num_planes(cm));
   xd->bd = cm->seq_params.bit_depth;
   xd->mi_stride = cm->mi_params.mi_stride;
+  // as x->e_mbd.global_motion = cm->global_motion in the avm encoder (encoder.c)
+  xd->global_motion = cm->global_motion;
   return 0;
 }
 

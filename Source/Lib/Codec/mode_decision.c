@@ -823,6 +823,55 @@ static void av2_inject_cwp_candidates(PictureControlSet* pcs, ModeDecisionContex
     *cand_total_cnt = cand_idx;
 }
 
+// avm evaluates the optical-flow compound modes (NEAR_NEARMV_OPTFLOW .. JOINT_NEWMV_OPTFLOW) as separate entries of
+// its mode list and reuses the MVs found for the base mode (reuse_comp_mv_for_opfl). Mirror that by appending, for
+// every injected compound-average candidate that may signal use_optflow, a copy carrying the optical-flow mode.
+static void av2_inject_optflow_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t* cand_total_cnt) {
+    const AV2_COMMON* const cm = pcs->ppcs->av2_cm;
+    if (cm->features.opfl_refine_type != REFINE_SWITCHABLE) {
+        return;
+    }
+    const MACROBLOCKD* const xd         = &ctx->av2x->e_mbd;
+    const BLOCK_SIZE         bsize      = av1_to_av2_bsize[ctx->blk_geom->bsize];
+    ModeDecisionCandidate*   cand_array = ctx->fast_cand_array;
+    uint32_t                 cand_idx   = *cand_total_cnt;
+    const uint32_t           base_cnt   = cand_idx;
+
+    for (uint32_t i = 0; i < base_cnt; i++) {
+        const ModeDecisionCandidate* base_cand = &cand_array[i];
+        const MB_MODE_INFO*          mbmi      = &base_cand->mbmi;
+        if (is_intra_mode(base_cand->block_mi.mode) || base_cand->block_mi.use_intrabc || mbmi->skip_mode) {
+            continue;
+        }
+        // Only the explicit compound-average, equal-weight, translational modes have an optical-flow variant
+        // NEAR_NEARMV and NEAR_NEWMV signal a second DRL index that their optical-flow variants do not have, so
+        // those variants are built from the compound MV stack in their injectors instead of copied here
+        if (!has_second_ref(mbmi) || is_tip_ref_frame(mbmi->ref_frame[0]) || mbmi->mode < NEAR_NEARMV ||
+            mbmi->mode >= NEAR_NEARMV_OPTFLOW || mbmi->mode == GLOBAL_GLOBALMV || mbmi->mode == NEAR_NEARMV ||
+            mbmi->mode == NEAR_NEWMV) {
+            continue;
+        }
+        if (mbmi->interinter_comp.type != COMPOUND_AVERAGE || mbmi->cwp_idx != CWP_EQUAL ||
+            mbmi->motion_mode != SIMPLE_TRANSLATION || base_cand->block_mi.is_interintra_used) {
+            continue;
+        }
+        const PREDICTION_MODE opfl_mode = comp_idx_to_opfl_mode[opfl_get_comp_idx(mbmi->mode)];
+        if (!opfl_allowed_cur_refs_bsize(cm, xd, mbmi) ||
+            !is_translational_refinement_allowed(cm, bsize, xd, opfl_mode)) {
+            continue;
+        }
+        if (cand_idx + 1 >= pcs->ppcs->max_can_count) {
+            break;
+        }
+        ModeDecisionCandidate* cand = &cand_array[cand_idx];
+        *cand                       = *base_cand;
+        cand->mbmi.mode             = opfl_mode;
+        cand->mbmi.refinemv_flag    = get_default_refinemv_flag(cm, &cand->mbmi);
+        INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
+    }
+    *cand_total_cnt = cand_idx;
+}
+
 static void av2_inject_tip_near_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t* cand_total_cnt) {
     const AV2_COMMON* const cm         = pcs->ppcs->av2_cm;
     uint32_t                cand_idx   = *cand_total_cnt;
@@ -990,6 +1039,53 @@ static void av2_inject_near_candidates(PictureControlSet* pcs, ModeDecisionConte
                         ctx->injected_ref_types[ctx->injected_mv_count]     = ref_frame_type;
                         ++ctx->injected_mv_count;
                     }
+                }
+            }
+            // NEAR_NEARMV_OPTFLOW: as in the avm mode list, the MVs come from the compound MV stack with a single DRL
+            // index (has_second_drl() is false for the optical-flow modes); no masked/weighted variants are allowed
+            if (pcs->ppcs->av2_cm->features.opfl_refine_type == REFINE_SWITCHABLE) {
+                const AV2_COMMON* const cm            = pcs->ppcs->av2_cm;
+                const BLOCK_SIZE        bsize         = av1_to_av2_bsize[ctx->blk_geom->bsize];
+                const uint8_t           max_drl_index = (uint8_t)get_drl_refmv_count(
+                    cm->features.max_drl_bits, x, rf, NEAR_NEARMV_OPTFLOW, 0, 0, 0, 0);
+                for (uint8_t drli = 0; drli < max_drl_index; drli++) {
+                    const int_mv           nearmv0    = xd->ref_mv_stack[ref_frame_type][drli].this_mv;
+                    const int_mv           nearmv1    = xd->ref_mv_stack[ref_frame_type][drli].comp_mv;
+                    ModeDecisionCandidate* cand       = &cand_array[cand_idx];
+                    cand->block_mi.mode               = SV1_NEAR_NEARMV;
+                    cand->block_mi.motion_mode        = SV1_SIMPLE_TRANSLATION;
+                    cand->block_mi.is_interintra_used = 0;
+                    cand->block_mi.use_intrabc        = 0;
+                    cand->block_mi.mv[0].x            = nearmv0.as_mv.col;
+                    cand->block_mi.mv[0].y            = nearmv0.as_mv.row;
+                    cand->block_mi.mv[1].x            = nearmv1.as_mv.col;
+                    cand->block_mi.mv[1].y            = nearmv1.as_mv.row;
+                    cand->block_mi.ref_frame[0]       = av2_ref_to_av1_ref(rf[0]);
+                    cand->block_mi.ref_frame[1]       = av2_ref_to_av1_ref(rf[1]);
+                    determine_compound_mode(pcs, ctx, cand, MD_COMP_AVG);
+
+                    memcpy(&cand->mbmi, ctx->av2x->e_mbd.mi[0], sizeof(MB_MODE_INFO));
+                    cand->mbmi.comp_group_idx       = 0;
+                    cand->mbmi.interinter_comp.type = COMPOUND_AVERAGE;
+                    cand->mbmi.cwp_idx              = CWP_EQUAL;
+                    cand->mbmi.mode                 = NEAR_NEARMV_OPTFLOW;
+                    cand->mbmi.mv[0].as_int         = nearmv0.as_int;
+                    cand->mbmi.mv[1].as_int         = nearmv1.as_int;
+                    cand->mbmi.ref_frame[0]         = rf[0];
+                    cand->mbmi.ref_frame[1]         = rf[1];
+                    cand->mbmi.ref_mv_idx[0]        = drli;
+                    cand->mbmi.ref_mv_idx[1]        = 0;
+                    if (!opfl_allowed_cur_refs_bsize(cm, xd, &cand->mbmi) ||
+                        !is_translational_refinement_allowed(cm, bsize, xd, NEAR_NEARMV_OPTFLOW)) {
+                        break;
+                    }
+                    cand->mbmi.max_mv_precision = cm->features.fr_mv_precision;
+                    cand->mbmi.pb_mv_precision  = cm->features.fr_mv_precision;
+                    set_precision_set(NULL, NULL, &cand->mbmi, NOT_USED_VALUE, NULL);
+                    set_most_probable_mv_precision(NULL, &cand->mbmi, NOT_USED_VALUE);
+                    cand->mbmi.refinemv_flag = get_default_refinemv_flag(cm, &cand->mbmi);
+
+                    INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
                 }
             }
         }
@@ -1237,6 +1333,60 @@ static void av2_inject_new_near_candidates(PictureControlSet* pcs, ModeDecisionC
                     ctx->injected_ref_types[ctx->injected_mv_count]     = ref_frame_type;
                     ++ctx->injected_mv_count;
                 }
+            }
+        }
+        // NEAR_NEWMV_OPTFLOW: as in the avm mode list, the near MV comes from the compound MV stack with a single DRL
+        // index (has_second_drl() is false for the optical-flow modes); the NEW MV is the ME MV of rf[1]
+        if (cm->features.opfl_refine_type == REFINE_SWITCHABLE) {
+            const BLOCK_SIZE bsize         = av1_to_av2_bsize[ctx->blk_geom->bsize];
+            const uint8_t    max_drl_index = (uint8_t)get_drl_refmv_count(
+                cm->features.max_drl_bits, x, rf, NEAR_NEWMV_OPTFLOW, 0, 0, 0, 0);
+            const MeCandidate* me_results = pcs->ppcs->pa_me_data->me_results[ctx->me_sb_addr];
+            int_mv             to_inj_mv1;
+            to_inj_mv1.as_mv.col  = ctx->sb_me_mv[rf[1]].x;
+            to_inj_mv1.as_mv.row  = ctx->sb_me_mv[rf[1]].y;
+            const bool me_present = svt_aom_is_me_data_present(ctx->me_cand_offset, me_results, rf[1]);
+
+            for (uint8_t drli = 0; drli < max_drl_index && me_present; drli++) {
+                const int_mv           av2_nearmv = xd->ref_mv_stack[ref_frame_type][drli].this_mv;
+                ModeDecisionCandidate* cand       = &cand_array[cand_idx];
+                cand->block_mi.mode               = SV1_NEAR_NEWMV;
+                cand->block_mi.motion_mode        = SV1_SIMPLE_TRANSLATION;
+                cand->block_mi.is_interintra_used = 0;
+                cand->block_mi.use_intrabc        = 0;
+                cand->block_mi.mv[0].x            = av2_nearmv.as_mv.col;
+                cand->block_mi.mv[0].y            = av2_nearmv.as_mv.row;
+                cand->block_mi.mv[1].x            = to_inj_mv1.as_mv.col;
+                cand->block_mi.mv[1].y            = to_inj_mv1.as_mv.row;
+                cand->block_mi.ref_frame[0]       = av2_ref_to_av1_ref(rf[0]);
+                cand->block_mi.ref_frame[1]       = av2_ref_to_av1_ref(rf[1]);
+                determine_compound_mode(pcs, ctx, cand, MD_COMP_AVG);
+
+                memcpy(&cand->mbmi, ctx->av2x->e_mbd.mi[0], sizeof(MB_MODE_INFO));
+                cand->mbmi.comp_group_idx       = 0;
+                cand->mbmi.interinter_comp.type = COMPOUND_AVERAGE;
+                cand->mbmi.cwp_idx              = CWP_EQUAL;
+                cand->mbmi.mode                 = NEAR_NEWMV_OPTFLOW;
+                cand->mbmi.mv[0].as_int         = av2_nearmv.as_int;
+                cand->mbmi.mv[1].as_int         = to_inj_mv1.as_int;
+                cand->mbmi.ref_frame[0]         = rf[0];
+                cand->mbmi.ref_frame[1]         = rf[1];
+                cand->mbmi.ref_mv_idx[0]        = drli;
+                cand->mbmi.ref_mv_idx[1]        = 0;
+                if (!opfl_allowed_cur_refs_bsize(cm, xd, &cand->mbmi) ||
+                    !is_translational_refinement_allowed(cm, bsize, xd, NEAR_NEWMV_OPTFLOW)) {
+                    break;
+                }
+                cand->mbmi.max_mv_precision = cm->features.fr_mv_precision;
+                cand->mbmi.pb_mv_precision  = cm->features.fr_mv_precision;
+                set_precision_set(NULL, NULL, &cand->mbmi, NOT_USED_VALUE, NULL);
+                set_most_probable_mv_precision(NULL, &cand->mbmi, NOT_USED_VALUE);
+                cand->mbmi.refinemv_flag = get_default_refinemv_flag(cm, &cand->mbmi);
+
+                // Ensure the current MV can be signaled with the MV precision
+                make_mv_precision_compliant(xd, &cand->mbmi, 1);
+
+                INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
             }
         }
     }
@@ -4328,6 +4478,7 @@ SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContex
         if (ctx->inject_new_pme && ctx->updated_enable_pme) {
             av2_inject_pme_candidates(pcs, ctx, &cand_total_cnt, allow_bipred);
         }
+        av2_inject_optflow_candidates(pcs, ctx, &cand_total_cnt);
     }
 
     // TODO: AV1 ref frame based pruning was removed. When support for S frames is added, need to re-check this

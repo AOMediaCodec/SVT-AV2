@@ -42,6 +42,7 @@ if(CMAKE_C_COMPILER_ID STREQUAL "Intel")
 endif()
 
 set(all_files
+    avm_affine_optflow_refine_avx512.c
     compute_sad_intrin_avx512.c
     convolve_2d_avx512.c
     convolve_avx512.c

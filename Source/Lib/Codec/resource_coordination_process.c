@@ -661,7 +661,8 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     p->enable_tip           = scs->tip_ctrls.enabled;
     p->enable_tip_hole_fill = scs->tip_ctrls.hole_fill;
     p->enable_refinemv      = scs->refinemv_ctrls.enabled;
-    p->enable_tip_refinemv  = scs->refinemv_ctrls.enabled && scs->tip_ctrls.tip_refinemv;
+    p->enable_opfl_refine   = scs->tip_ctrls.opfl_refine;
+    p->enable_tip_refinemv  = (scs->refinemv_ctrls.enabled || scs->tip_ctrls.opfl_refine) && scs->tip_ctrls.tip_refinemv;
 }
 
 void av2_set_seq_tile_info(SequenceHeader* seq_params, int frame_width, int frame_height);
@@ -713,6 +714,8 @@ static void av2_fill_common_from_svt2(AV2_COMMON* cm, PictureParentControlSet* p
     cm->features.tx_mode            = TX_MODE_LARGEST;
     cm->features.disable_cdf_update = 0;
     cm->features.tip_frame_mode     = 0; /* not TIP_FRAME_AS_OUTPUT */
+    // As av2_encode_frame() in avm for the non-AUTO case: the frame-level type follows the sequence flag
+    cm->features.opfl_refine_type   = cm->seq_params.enable_opfl_refine;
     cm->features.coded_lossless     = 0;
     cm->features.all_lossless       = 0;
     cm->features.tcq_mode           = (cm->seq_params.enable_tcq == TCQ_DISABLE) ? TCQ_DISABLE : TCQ_8ST;
