@@ -984,7 +984,7 @@ void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, M
             : plane == 1                            ? (is_16bit ? ctx->cb_recon_na_16bit : ctx->recon_neigh_cb)
                                                     : (is_16bit ? ctx->cr_recon_na_16bit : ctx->recon_neigh_cr);
 
-
+        //CHKN_10B_TODO  memcopy for 10bit
         const uint16_t* const top_16      = (const uint16_t*)recon_neigh->top_array;
         const uint16_t* const left_16     = (const uint16_t*)recon_neigh->left_array;
         const uint16_t* const top_left_16 = (const uint16_t*)recon_neigh->top_left_array;

@@ -3853,6 +3853,8 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     if (ctx->encoder_bit_depth > SVT_EIGHT_BIT && ctx->bypass_encdec && !ctx->hbd_md && perform_md_recon) {
         ctx->hbd_md             = 2;
         ctx->need_hbd_comp_mds3 = 1;
+        //CHKN_10B_TODO //not active for now hbd_md = 2
+
         // Set the new input picture and offsets
         input_pic                    = pcs->input_frame16bit;
         loc.input_cb_origin_in_index = ((ctx->round_origin_y >> 1)) * input_pic->u_stride +
@@ -3888,6 +3890,7 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
         }
         ctx->hbd_md             = 0;
         ctx->need_hbd_comp_mds3 = 0;
+        //ctx->av2x->rdmult       = (int)ctx->rdmult[SVT_8_BIT_MD]; //CHKN_10B_TODO
     }
 
     if (!ctx->skip_intra || ctx->inter_intra_comp_ctrls.enabled) {
