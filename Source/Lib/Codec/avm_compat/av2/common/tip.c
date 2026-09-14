@@ -949,10 +949,10 @@ void av2_tip_setup_tip_frame_row(AV2_COMMON *cm, MACROBLOCKD *xd, int blk_row,
                                                 << TMVP_SHIFT_BITS);
         if (cm->seq_params.order_hint_info.enable_ref_frame_mvs) {
           if (enable_refined_mvs_in_tmvp(cm, xd, &mbmi)) {
-            // av2_copy_frame_refined_mvs(cm, xd, &mbmi,
-            //                            blk_row << TMVP_SHIFT_BITS,
-            //                            blk_col << TMVP_SHIFT_BITS,
-            //                            x_inside_boundary, y_inside_boundary);
+            av2_copy_frame_refined_mvs(cm, xd, &mbmi,
+                                       blk_row << TMVP_SHIFT_BITS,
+                                       blk_col << TMVP_SHIFT_BITS,
+                                       x_inside_boundary, y_inside_boundary);
           } else {
             av2_copy_frame_mvs(cm, xd, &mbmi, blk_row << TMVP_SHIFT_BITS,
                                blk_col << TMVP_SHIFT_BITS, x_inside_boundary,
