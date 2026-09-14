@@ -3204,6 +3204,7 @@ static void set_interpolation_search_level_ctrls(ModeDecisionContext* ctx, uint8
         assert(0);
         break;
     }
+    ifs_ctrls->level = IFS_OFF; //CHKN_10B_TEMP
 }
 
 uint8_t svt_aom_set_chroma_controls(ModeDecisionContext* ctx, uint8_t uv_level) {
@@ -3288,6 +3289,7 @@ uint8_t svt_aom_get_wm_level_default(EncMode enc_mode, uint8_t is_not_last_layer
     } else {
         wm_level = 0;
     }
+    wm_level = 0;   //CHKN_10B_TEMP
     return wm_level;
 }
 
@@ -3320,6 +3322,7 @@ uint8_t svt_aom_get_cwp_level_allintra(EncMode enc_mode) {
 uint8_t svt_aom_get_tip_level(EncMode enc_mode) {
     (void)enc_mode;
     uint8_t tip_level = 1;
+    tip_level = 0;  //CHKN_10B_TEMP
     return tip_level;
 }
 
@@ -5106,6 +5109,8 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         assert(0);
         break;
     }
+
+    ctrls->use_sq_only                 = 1; //CHKN_10B_TEMP
 
     // If only using square blocks, don't skip testing H/V based on their relative rates
     // because only one should be tested anyway and skipping may result in some depths not

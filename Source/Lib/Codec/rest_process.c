@@ -19,6 +19,7 @@
 #include "svt_threads.h"
 #include "pic_demux_results.h"
 #include "reference_object.h"
+#include "pic_operators.h"
 #include "pcs.h"
 #include "resource_coordination_process.h"
 #include "resize.h"
@@ -191,7 +192,7 @@ void svt_av2_publish_reconstruction(PictureControlSet* pcs, Fifo* picture_demux_
                                               (ref8->width >> ss_x) + 2 * brd_w,
                                               (ref8->height >> ss_y) + 2 * brd_h);
                 }
-
+#if 0
                 //add a pixel per pixel compare to verify 16b vs 8bit
                 {
                     static const char* plane_name[3] = {"Y", "U", "V"};
@@ -219,6 +220,35 @@ void svt_av2_publish_reconstruction(PictureControlSet* pcs, Fifo* picture_demux_
                             }
                         }
                     }
+                }
+#endif
+            }
+
+            // 10-bit: AVM inter prediction reads  samples from reference_picture16b            
+            if (scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT && ppcs->ref_pic_wrapper != NULL) {
+                ReferenceObject*   ref_obj      = (ReferenceObject*)ppcs->ref_pic_wrapper->object_ptr;
+                PictureBufferDesc* ref16        = ref_obj->reference_picture16b;
+                PictureBufferDesc* recon16      = ppcs->enc_dec_ptr->recon_pic_16bit;
+                const uint32_t     color_format = ref16->color_format;
+                const uint32_t     ss_x         = (color_format == SVT_YUV444 ? 0 : 1);
+                const uint32_t     ss_y         = (color_format >= SVT_YUV422 ? 0 : 1);
+                const uint32_t     w[3]    = {ref16->width, ref16->width >> ss_x, ref16->width >> ss_x};
+                const uint32_t     h[3]    = {ref16->height, ref16->height >> ss_y, ref16->height >> ss_y};
+
+                const uint32_t brd      = AOMMIN(recon16->border, ref16->border);
+                const uint32_t brd_x[3] = {brd, brd >> ss_x, brd >> ss_x};
+                const uint32_t brd_y[3] = {brd, brd >> ss_y, brd >> ss_y};
+                for (int pl = 0; pl < 3; ++pl) {
+                    const uint32_t cols = w[pl] + 2 * brd_x[pl];
+                    const uint32_t rows = h[pl] + 2 * brd_y[pl];
+                    assert(cols <= recon16->stride[pl] && cols <= ref16->stride[pl]);
+                    const uint16_t* src = (const uint16_t*)recon16->buffer[pl] - brd_x[pl] -
+                        (size_t)brd_y[pl] * recon16->stride[pl];
+                    uint16_t* dst = (uint16_t*)ref16->buffer[pl] - brd_x[pl] - (size_t)brd_y[pl] * ref16->stride[pl];
+                    for (uint32_t r = 0; r < rows; ++r)
+                        svt_memcpy(dst + (size_t)r * ref16->stride[pl],
+                                   src + (size_t)r * recon16->stride[pl],
+                                   (size_t)cols * sizeof(uint16_t));
                 }
             }
         } else {

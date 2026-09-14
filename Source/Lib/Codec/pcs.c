@@ -279,6 +279,7 @@ static SvtErrorType recon_coef_ctor(EncDecSet* object_ptr, Ptr object_init_data_
         // Need 8bit NREF recon buffer if bypassing EncDec when using 8bit MD to store RECON for
         // NREF picture INTRA prediction
         // TODO: Copy to a local buffer in MD instead
+        //CHKN_10B_TODO  1) what's the purpose   2) allocated in 10bit also!
         SVT_NEW(object_ptr->recon_pic, svt_recon_picture_buffer_desc_ctor, (Ptr)&input_pic_buf_desc_init_data);
     } else {
         SVT_NEW(object_ptr->recon_pic, // OMK

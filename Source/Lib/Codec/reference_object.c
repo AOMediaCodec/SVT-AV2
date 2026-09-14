@@ -148,6 +148,8 @@ SvtErrorType svt_reference_object_ctor(ReferenceObject* ref_object, Ptr object_i
     if (picture_buffer_desc_init_data_16bit_ptr.bit_depth == SVT_TEN_BIT) {
         // Hsan: set split_mode to 0 to construct the packed reference buffer (used @ EP)
         // Use 10bit here to use in MD
+        //CHKN_10B_TODO: don't allocate the 2b plane. svt_aom_pack_block is not active.
+
         picture_buffer_desc_init_data_16bit_ptr.split_mode = true;
         picture_buffer_desc_init_data_16bit_ptr.bit_depth  = SVT_TEN_BIT;
         SVT_NEW(

@@ -2306,9 +2306,11 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
         apply_ibc_morph_pred(pcs, ctx, cand_bf, xd, bsize, ibc_mirror_y, ibc_mirror_ys, ibc_mirror_w, ibc_mirror_h);
     }
 
-    //Convert the 16-bit AVM prediction output back to the 8-bit SVT pred buffer
+    //for 8b: Convert the 16-bit AVM prediction output  to the 8-bit  cand pred buffer
+    //for 10b:Copy    the 16-bit AVM prediction output  to the 16-bit cand pred buffer
     //so that downstream rate/distortion logic can consume it normally.
     {
+        const int is_16bit = !!hbd_md;
         for (int plane = plane_from; plane <= plane_to; ++plane) {
             // Use the same per-plane footprint the prediction was built with
             // (av2_enc_build_inter_predictor() passes xd->plane[plane].width/height). For a chroma
@@ -2316,12 +2318,23 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
             // from chroma_ref_info.bsize_base and is LARGER than the block's own bsize >> ss.
             const int pw = xd->plane[plane].width;
             const int ph = xd->plane[plane].height;
-            svt_convert_16bit_to_8bit(cand_bf->pred_buf16[plane],
-                                      (uint32_t)cand_bf->pred_stride16,
-                                      cand_bf->pred->buffer[plane],
-                                      (uint32_t)cand_bf->pred->stride[plane],
-                                      (uint32_t)pw,
-                                      (uint32_t)ph);
+            if (is_16bit) {
+                //CHKN_10B_TODO: remove the copy
+                uint16_t*     dst16      = (uint16_t*)cand_bf->pred->buffer[plane];
+                const int32_t dst_stride = cand_bf->pred->stride[plane];
+                for (int r = 0; r < ph; ++r) {
+                    svt_memcpy(&dst16[r * dst_stride],
+                               &cand_bf->pred_buf16[plane][r * cand_bf->pred_stride16],
+                               (size_t)pw * sizeof(uint16_t));
+                }
+            } else {
+                svt_convert_16bit_to_8bit(cand_bf->pred_buf16[plane],
+                                          (uint32_t)cand_bf->pred_stride16,
+                                          cand_bf->pred->buffer[plane],
+                                          (uint32_t)cand_bf->pred->stride[plane],
+                                          (uint32_t)pw,
+                                          (uint32_t)ph);
+            }
         }
     }
     return SVT_ErrorNone;
