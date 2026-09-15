@@ -248,35 +248,43 @@ unsigned int avm_highbd_sad20x20_avx2(const uint16_t* src_ptr, int src_stride, c
 RTCD_EXTERN unsigned int (*avm_highbd_sad20x20)(const uint16_t* src_ptr, int src_stride, const uint16_t* ref_ptr,
                                                 int ref_stride);
 
-unsigned int avm_highbd_sad8x8_ds_avx2(const uint16_t* src_ptr, int src_stride, const uint16_t* ref_ptr, int ref_stride);
+unsigned int avm_highbd_sad8x8_ds_avx2(const uint16_t* src_ptr, int src_stride, const uint16_t* ref_ptr,
+                                       int ref_stride);
 RTCD_EXTERN unsigned int (*avm_highbd_sad8x8_ds)(const uint16_t* src_ptr, int src_stride, const uint16_t* ref_ptr,
                                                  int ref_stride);
 
-unsigned int avm_highbd_sad16x8_ds_avx2(const uint16_t* src_ptr, int src_stride, const uint16_t* ref_ptr, int ref_stride);
+unsigned int avm_highbd_sad16x8_ds_avx2(const uint16_t* src_ptr, int src_stride, const uint16_t* ref_ptr,
+                                        int ref_stride);
 RTCD_EXTERN unsigned int (*avm_highbd_sad16x8_ds)(const uint16_t* src_ptr, int src_stride, const uint16_t* ref_ptr,
                                                   int ref_stride);
 
-unsigned int avm_highbd_sad8x16_ds_avx2(const uint16_t* src_ptr, int src_stride, const uint16_t* ref_ptr, int ref_stride);
+unsigned int avm_highbd_sad8x16_ds_avx2(const uint16_t* src_ptr, int src_stride, const uint16_t* ref_ptr,
+                                        int ref_stride);
 RTCD_EXTERN unsigned int (*avm_highbd_sad8x16_ds)(const uint16_t* src_ptr, int src_stride, const uint16_t* ref_ptr,
                                                   int ref_stride);
 
-unsigned int avm_highbd_sad16x16_ds_avx2(const uint16_t* src_ptr, int src_stride, const uint16_t* ref_ptr, int ref_stride);
+unsigned int avm_highbd_sad16x16_ds_avx2(const uint16_t* src_ptr, int src_stride, const uint16_t* ref_ptr,
+                                         int ref_stride);
 RTCD_EXTERN unsigned int (*avm_highbd_sad16x16_ds)(const uint16_t* src_ptr, int src_stride, const uint16_t* ref_ptr,
                                                    int ref_stride);
 
-unsigned int avm_highbd_sad12x12_ds_avx2(const uint16_t* src_ptr, int src_stride, const uint16_t* ref_ptr, int ref_stride);
+unsigned int avm_highbd_sad12x12_ds_avx2(const uint16_t* src_ptr, int src_stride, const uint16_t* ref_ptr,
+                                         int ref_stride);
 RTCD_EXTERN unsigned int (*avm_highbd_sad12x12_ds)(const uint16_t* src_ptr, int src_stride, const uint16_t* ref_ptr,
                                                    int ref_stride);
 
-unsigned int avm_highbd_sad20x12_ds_avx2(const uint16_t* src_ptr, int src_stride, const uint16_t* ref_ptr, int ref_stride);
+unsigned int avm_highbd_sad20x12_ds_avx2(const uint16_t* src_ptr, int src_stride, const uint16_t* ref_ptr,
+                                         int ref_stride);
 RTCD_EXTERN unsigned int (*avm_highbd_sad20x12_ds)(const uint16_t* src_ptr, int src_stride, const uint16_t* ref_ptr,
                                                    int ref_stride);
 
-unsigned int avm_highbd_sad12x20_ds_avx2(const uint16_t* src_ptr, int src_stride, const uint16_t* ref_ptr, int ref_stride);
+unsigned int avm_highbd_sad12x20_ds_avx2(const uint16_t* src_ptr, int src_stride, const uint16_t* ref_ptr,
+                                         int ref_stride);
 RTCD_EXTERN unsigned int (*avm_highbd_sad12x20_ds)(const uint16_t* src_ptr, int src_stride, const uint16_t* ref_ptr,
                                                    int ref_stride);
 
-unsigned int avm_highbd_sad20x20_ds_avx2(const uint16_t* src_ptr, int src_stride, const uint16_t* ref_ptr, int ref_stride);
+unsigned int avm_highbd_sad20x20_ds_avx2(const uint16_t* src_ptr, int src_stride, const uint16_t* ref_ptr,
+                                         int ref_stride);
 RTCD_EXTERN unsigned int (*avm_highbd_sad20x20_ds)(const uint16_t* src_ptr, int src_stride, const uint16_t* ref_ptr,
                                                    int ref_stride);
 

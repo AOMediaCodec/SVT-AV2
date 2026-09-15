@@ -3069,30 +3069,6 @@ static void derive_tf_params(SequenceControlSet* scs) {
     tf_controls(scs, tf_level);
 }
 
-static void set_tip_ctrls(SequenceControlSet* scs, uint8_t tip_level) {
-    TipCtrls* tip_ctrl = &scs->tip_ctrls;
-
-    switch (tip_level) {
-    case 0:
-        tip_ctrl->enabled            = 0;
-        tip_ctrl->hole_fill          = 0;
-        tip_ctrl->newmv_search_range = 0;
-        tip_ctrl->refinemv           = 0;
-        tip_ctrl->tip_refinemv       = 0;
-        break;
-    case 1:
-        tip_ctrl->enabled            = 1;
-        tip_ctrl->hole_fill          = 1;
-        tip_ctrl->newmv_search_range = 4;
-        tip_ctrl->refinemv           = 0;
-        tip_ctrl->tip_refinemv       = 0;
-        break;
-    default:
-        assert(0);
-        break;
-    }
-}
-
 /*
  * Set the MRP control
  */
@@ -3745,7 +3721,7 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
     }
     //mrp_level = 1;
     set_mrp_ctrl(scs, mrp_level);
-    set_tip_ctrls(scs, svt_aom_get_tip_level(scs->static_config.enc_mode));
+    set_tip_ctrls(&scs->tip_ctrls, svt_aom_get_tip_level(scs->static_config.enc_mode));
     scs->is_short_clip = scs->static_config.gop_constraint_rc
         ? 1
         : 0; // set to 1 if multipass and less than 200 frames in resourcecordination
