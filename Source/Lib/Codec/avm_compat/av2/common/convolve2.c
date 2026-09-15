@@ -156,7 +156,7 @@ void av2_highbd_convolve_2d_sr_c(const uint16_t *src, int src_stride,
   }
 }
 
-void av2_highbd_dist_wtd_convolve_2d_c(
+void av2_highbd_cwp_convolve_2d_c(
     const uint16_t *src, int src_stride, uint16_t *dst, int dst_stride, int w,
     int h, const InterpFilterParams *filter_params_x,
     const InterpFilterParams *filter_params_y, const int subpel_x_qn,
@@ -224,7 +224,7 @@ void av2_highbd_dist_wtd_convolve_2d_c(
   }
 }
 
-void av2_highbd_dist_wtd_convolve_x_c(const uint16_t *src, int src_stride,
+void av2_highbd_cwp_convolve_x_c(const uint16_t *src, int src_stride,
                                       uint16_t *dst, int dst_stride, int w,
                                       int h,
                                       const InterpFilterParams *filter_params_x,
@@ -274,7 +274,7 @@ void av2_highbd_dist_wtd_convolve_x_c(const uint16_t *src, int src_stride,
   }
 }
 
-void av2_highbd_dist_wtd_convolve_y_c(const uint16_t *src, int src_stride,
+void av2_highbd_cwp_convolve_y_c(const uint16_t *src, int src_stride,
                                       uint16_t *dst, int dst_stride, int w,
                                       int h,
                                       const InterpFilterParams *filter_params_y,
@@ -323,7 +323,7 @@ void av2_highbd_dist_wtd_convolve_y_c(const uint16_t *src, int src_stride,
   }
 }
 
-void av2_highbd_dist_wtd_convolve_2d_copy_c(const uint16_t *src, int src_stride,
+void av2_highbd_cwp_convolve_2d_copy_c(const uint16_t *src, int src_stride,
                                             uint16_t *dst, int dst_stride,
                                             int w, int h,
                                             ConvolveParams *conv_params,
@@ -456,19 +456,19 @@ static void highbd_convolve_2d_facade_compound(
   const bool need_x = subpel_x_qn != 0;
   const bool need_y = subpel_y_qn != 0;
   if (!need_x && !need_y) {
-    av2_highbd_dist_wtd_convolve_2d_copy(src, src_stride, dst, dst_stride, w, h,
+    av2_highbd_cwp_convolve_2d_copy(src, src_stride, dst, dst_stride, w, h,
                                          conv_params, bd);
   } else if (need_x && !need_y) {
-    av2_highbd_dist_wtd_convolve_x(src, src_stride, dst, dst_stride, w, h,
+    av2_highbd_cwp_convolve_x(src, src_stride, dst, dst_stride, w, h,
                                    filter_params_x, subpel_x_qn, conv_params,
                                    bd);
   } else if (!need_x && need_y) {
-    av2_highbd_dist_wtd_convolve_y(src, src_stride, dst, dst_stride, w, h,
+    av2_highbd_cwp_convolve_y(src, src_stride, dst, dst_stride, w, h,
                                    filter_params_y, subpel_y_qn, conv_params,
                                    bd);
   } else {
     assert(need_x && need_y);
-    av2_highbd_dist_wtd_convolve_2d(src, src_stride, dst, dst_stride, w, h,
+    av2_highbd_cwp_convolve_2d(src, src_stride, dst, dst_stride, w, h,
                                     filter_params_x, filter_params_y,
                                     subpel_x_qn, subpel_y_qn, conv_params, bd);
   }
