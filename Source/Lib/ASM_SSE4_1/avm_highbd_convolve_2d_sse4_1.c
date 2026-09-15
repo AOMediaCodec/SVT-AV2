@@ -22,8 +22,8 @@
 #include "avm_dsp/x86/avm_convolve_sse4_1.h"
 #include "av2/common/convolve2.h"
 
-void av2_highbd_dist_wtd_convolve_2d_copy_sse4_1(const uint16_t* src, int src_stride, uint16_t* dst0, int dst_stride0,
-                                                 int w, int h, ConvolveParams* conv_params, int bd) {
+void av2_highbd_cwp_convolve_2d_copy_sse4_1(const uint16_t* src, int src_stride, uint16_t* dst0, int dst_stride0, int w,
+                                            int h, ConvolveParams* conv_params, int bd) {
     CONV_BUF_TYPE* dst        = conv_params->dst;
     int            dst_stride = conv_params->dst_stride;
 
@@ -139,10 +139,10 @@ void av2_highbd_dist_wtd_convolve_2d_copy_sse4_1(const uint16_t* src, int src_st
     }
 }
 
-void av2_highbd_dist_wtd_convolve_2d_sse4_1(const uint16_t* src, int src_stride, uint16_t* dst0, int dst_stride0, int w,
-                                            int h, const InterpFilterParams* filter_params_x,
-                                            const InterpFilterParams* filter_params_y, const int subpel_x_qn,
-                                            const int subpel_y_qn, ConvolveParams* conv_params, int bd) {
+void av2_highbd_cwp_convolve_2d_sse4_1(const uint16_t* src, int src_stride, uint16_t* dst0, int dst_stride0, int w,
+                                       int h, const InterpFilterParams* filter_params_x,
+                                       const InterpFilterParams* filter_params_y, const int subpel_x_qn,
+                                       const int subpel_y_qn, ConvolveParams* conv_params, int bd) {
     DECLARE_ALIGNED(16, int16_t, im_block[(MAX_SB_SIZE + MAX_FILTER_TAP - 1) * MAX_SB_SIZE]);
     CONV_BUF_TYPE*        dst        = conv_params->dst;
     int                   dst_stride = conv_params->dst_stride;
