@@ -136,6 +136,7 @@ int av2_choose_best_mvref(const AV2_COMMON* const cm, struct ModeDecisionContext
 This function will return the intra chroma TX type to be used, which is based on TX size and chroma mode. */
 TxType svt_aom_get_intra_uv_tx_type(UvPredictionMode pred_mode_uv, TxSize tx_size, int32_t reduced_tx_set);
 void   svt_aom_set_tuned_blk_lambda(struct ModeDecisionContext* ctx, PictureControlSet* pcs);
+void   svt_refinemv_rebuild_subblock_mvs(PictureControlSet* pcs, struct ModeDecisionContext* ctx, BlkStruct* blk_ptr);
 
 typedef SvtErrorType (*SVT_INTRA_4x4_FAST_LUMA_COST_FUNC)(struct ModeDecisionContext* ctx, uint32_t pu_index,
                                                           ModeDecisionCandidateBuffer* cand_bf,

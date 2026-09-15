@@ -3004,6 +3004,51 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
     RESTORE_MI(xd->mi[0], mi0org);
 }
 
+void svt_refinemv_rebuild_subblock_mvs(PictureControlSet* pcs, ModeDecisionContext* ctx, BlkStruct* blk_ptr) {
+    AV2_COMMON* const  cm = pcs->ppcs->av2_cm;
+    MACROBLOCKD* const xd = &ctx->av2x->e_mbd;
+    MB_MODE_INFO*      mi0org;
+    SAVE_MI(mi0org, xd->mi[0]);
+
+    // Predict luma only through the MD prediction path, using the first candidate buffer as scratch
+    ModeDecisionCandidateBuffer* const cand_bf    = ctx->cand_bf_ptr_array[0];
+    ModeDecisionCandidate* const       saved_cand = cand_bf->cand;
+    ModeDecisionCandidate              cand;
+    memset(&cand, 0, sizeof(cand));
+    cand.block_mi = blk_ptr->block_mi;
+    cand.mbmi     = blk_ptr->mbmi;
+    cand_bf->cand = &cand;
+    SET_MI(xd->mi[0], &cand.mbmi);
+
+    // xd still describes the last block MD tried; give it this block's geometry (the TIP path walks the block
+    // through xd->width/height)
+    const BLOCK_SIZE bsize  = cand.mbmi.sb_type[PLANE_TYPE_Y];
+    const int        mi_row = ctx->blk_org_y >> MI_SIZE_LOG2;
+    const int        mi_col = ctx->blk_org_x >> MI_SIZE_LOG2;
+    const int        bw     = mi_size_wide[bsize];
+    const int        bh     = mi_size_high[bsize];
+    xd->mi_row              = mi_row;
+    xd->mi_col              = mi_col;
+    xd->width               = bw;
+    xd->height              = bh;
+    xd->mb_to_top_edge      = -GET_MV_SUBPEL(mi_row * MI_SIZE);
+    xd->mb_to_bottom_edge   = GET_MV_SUBPEL((cm->mi_params.mi_rows - bh - mi_row) * MI_SIZE);
+    xd->mb_to_left_edge     = -GET_MV_SUBPEL(mi_col * MI_SIZE);
+    xd->mb_to_right_edge    = GET_MV_SUBPEL((cm->mi_params.mi_cols - bw - mi_col) * MI_SIZE);
+    xd->is_chroma_ref       = cand.mbmi.chroma_ref_info.is_chroma_ref;
+    set_plane_n4(xd, bw, bh, av2_num_planes(cm), &cand.mbmi.chroma_ref_info);
+
+    const bool saved_do_chroma = ctx->mds_do_chroma;
+    const bool saved_do_ifs    = ctx->mds_do_ifs;
+    ctx->mds_do_chroma         = 0;
+    ctx->mds_do_ifs            = 0;
+    svt_aom_inter_pu_prediction_av1(ctx->hbd_md, ctx, pcs, cand_bf);
+    ctx->mds_do_chroma = saved_do_chroma;
+    ctx->mds_do_ifs    = saved_do_ifs;
+    cand_bf->cand      = saved_cand;
+    RESTORE_MI(xd->mi[0], mi0org);
+}
+
 static void av2_inject_unipred3x3_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                              uint32_t* candidate_total_cnt) {
     uint32_t               cand_total_cnt          = (*candidate_total_cnt);
