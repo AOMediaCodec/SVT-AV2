@@ -3310,15 +3310,33 @@ void set_tip_ctrls(TipCtrls* ctrls, uint8_t tip_level) {
         ctrls->enabled            = 0;
         ctrls->hole_fill          = 0;
         ctrls->newmv_search_range = 0;
-        ctrls->refinemv           = 0;
         ctrls->tip_refinemv       = 0;
         break;
     case 1:
         ctrls->enabled            = 1;
         ctrls->hole_fill          = 1;
         ctrls->newmv_search_range = 4;
-        ctrls->refinemv           = 1;
         ctrls->tip_refinemv       = 1;
+        break;
+    default:
+        assert(0);
+        break;
+    }
+}
+
+uint8_t svt_aom_get_refinemv_level(EncMode enc_mode) {
+    (void)enc_mode;
+    uint8_t refinemv_level = 1;
+    return refinemv_level;
+}
+
+void set_refinemv_ctrls(RefinemvCtrls* ctrls, uint8_t refinemv_level) {
+    switch (refinemv_level) {
+    case 0:
+        ctrls->enabled = 0;
+        break;
+    case 1:
+        ctrls->enabled = 1;
         break;
     default:
         assert(0);

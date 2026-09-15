@@ -3722,6 +3722,7 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
     //mrp_level = 1;
     set_mrp_ctrl(scs, mrp_level);
     set_tip_ctrls(&scs->tip_ctrls, svt_aom_get_tip_level(scs->static_config.enc_mode));
+    set_refinemv_ctrls(&scs->refinemv_ctrls, svt_aom_get_refinemv_level(scs->static_config.enc_mode));
     scs->is_short_clip = scs->static_config.gop_constraint_rc
         ? 1
         : 0; // set to 1 if multipass and less than 200 frames in resourcecordination
