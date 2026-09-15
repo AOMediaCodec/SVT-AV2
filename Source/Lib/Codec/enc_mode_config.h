@@ -18,6 +18,7 @@ uint8_t svt_aom_get_cwp_level_default(EncMode enc_mode);
 uint8_t svt_aom_get_cwp_level_rtc(EncMode enc_mode);
 uint8_t svt_aom_get_cwp_level_allintra(EncMode enc_mode);
 uint8_t svt_aom_get_tip_level(EncMode enc_mode);
+uint8_t svt_aom_get_refinemv_level(EncMode enc_mode);
 void    svt_aom_set_mrls_controls(ModeDecisionContext* ctx, uint8_t mrls_level);
 uint8_t svt_aom_get_mrls_level_default(EncMode enc_mode);
 uint8_t svt_aom_get_mrls_level_rtc(EncMode enc_mode);
@@ -83,6 +84,7 @@ int     get_partition_level_rtc(EncMode enc_mode);
 int     get_partition_level_allintra(EncMode enc_mode);
 void    set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level);
 void    set_tip_ctrls(TipCtrls* ctrls, uint8_t tip_level);
+void    set_refinemv_ctrls(RefinemvCtrls* ctrls, uint8_t refinemv_level);
 uint8_t get_inter_compound_level(EncMode enc_mode);
 uint8_t svt_aom_get_inter_intra_level(EncMode enc_mode, uint8_t transition_present);
 void    svt_aom_get_intra_mode_levels_default(EncMode enc_mode, bool is_islice, bool is_base, int transition_present,
