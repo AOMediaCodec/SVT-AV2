@@ -98,15 +98,15 @@ void av2_setup_xform(const AV2_COMMON* cm, MACROBLOCK* x, int plane, TX_SIZE tx_
 void av2_setup_quant(TX_SIZE tx_size, int use_optimize_b, int xform_quant_idx, int use_quant_b_adapt,
                      QUANT_PARAM* qparam);
 
-// void av2_update_trellisq(int use_optimize_b, int xform_quant_idx,
-//                          int use_quant_b_adapt, QUANT_PARAM *qparam);
+void av2_update_trellisq(int use_optimize_b, int xform_quant_idx,
+                         int use_quant_b_adapt, QUANT_PARAM *qparam);
 
-// void av2_setup_qmatrix(const CommonQuantParams *quant_params,
-//                        const MACROBLOCKD *xd, int plane, TX_SIZE tx_size,
-//                        TX_TYPE tx_type, QUANT_PARAM *qparam);
+void av2_setup_qmatrix(const CommonQuantParams *quant_params,
+                       const MACROBLOCKD *xd, int plane, TX_SIZE tx_size,
+                       PRIMARY_TX_TYPE primary_tx_type, QUANT_PARAM *qparam);
 
-// void av2_xform_dc_only(MACROBLOCK *x, int plane, int block,
-//                        TxfmParam *txfm_param, int64_t per_px_mean);
+void av2_xform_dc_only(MACROBLOCK *x, int plane, int block,
+                       TxfmParam *txfm_param, int64_t per_px_mean);
 
 void av2_xform_quant(const int use_tcq_deadzone_boost, const AV2_COMMON* cm, MACROBLOCK* x, int plane, int block,
                      int blk_row, int blk_col, BLOCK_SIZE plane_bsize, TxfmParam* txfm_param, QUANT_PARAM* qparam);
@@ -117,7 +117,8 @@ void av2_xform(MACROBLOCK* x, int plane, int block, int blk_row, int blk_col, BL
 void forward_cross_chroma_transform(MACROBLOCK* x, int block, TX_SIZE tx_size, CctxType cctx_type);
 
 // This function sets the first position index in a TU.
-void set_bob(MACROBLOCK* x, int plane, int block, TX_SIZE tx_size, TX_TYPE tx_type);
+void set_bob(MACROBLOCK *x, int plane, int block, TX_SIZE tx_size,
+             PRIMARY_TX_TYPE primary_tx_type);
 
 void av2_quant(const int use_tcq_deadzone_boost, MACROBLOCK* x, int plane, int block, TxfmParam* txfm_param,
                QUANT_PARAM* qparam);
@@ -138,6 +139,8 @@ int av2_optimize_b(const struct ModeDecisionContext* md_ctx, const AV2_COMMON* c
 // This function tunes the coefficients when trellis quantization is off.
 // void parity_hiding_trellis_off(MACROBLOCK *mb, const int plane_type, int block,
 //                                TX_SIZE tx_size, TX_TYPE tx_type);
+void parity_hiding_trellis_off(const AV2_COMMON* cm, MACROBLOCK* mb, const int plane_type, int block,
+                               TX_SIZE tx_size, TX_TYPE tx_type);
 
 // This function can be used as (i) a further optimization to reduce the
 // redundancy of quantized coefficients (a.k.a., `qcoeff`) after trellis
@@ -190,8 +193,10 @@ int av2_optimize_b(const struct ModeDecisionContext* md_ctx, const AV2_COMMON* c
 //                              const uint16_t *src, ptrdiff_t src_stride,
 //                              const uint16_t *pred, ptrdiff_t pred_stride);
 
-void av2_subtract_txb(MACROBLOCK* x, int plane, BLOCK_SIZE plane_bsize, int blk_col, int blk_row, TX_SIZE tx_size,
-                      int frame_width, int frame_height, TX_TYPE tx_type);
+void av2_subtract_txb(MACROBLOCK *x, int plane, BLOCK_SIZE plane_bsize,
+                      int blk_col, int blk_row, TX_SIZE tx_size,
+                      int frame_width, int frame_height,
+                      PRIMARY_TX_TYPE primary_tx_type);
 
 // void av2_subtract_plane(MACROBLOCK *x, BLOCK_SIZE plane_bsize, int plane,
 //                         int frame_width, int frame_height);

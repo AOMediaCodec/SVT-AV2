@@ -470,18 +470,18 @@ static const BLOCK_SIZE
 //       // 8x64,   64x8
 //       TX_8X32,   TX_32X8,
 // };
-// static const TX_TYPE_1D vtx_tab[TX_TYPES] = {
-//   DCT_1D,      ADST_1D, DCT_1D,      ADST_1D,
-//   FLIPADST_1D, DCT_1D,  FLIPADST_1D, ADST_1D, FLIPADST_1D, IDTX_1D,
-//   DCT_1D,      IDTX_1D, ADST_1D,     IDTX_1D, FLIPADST_1D, IDTX_1D,
-// };
-// static const TX_TYPE_1D htx_tab[TX_TYPES] = {
-//   DCT_1D,  DCT_1D,      ADST_1D,     ADST_1D,
-//   DCT_1D,  FLIPADST_1D, FLIPADST_1D, FLIPADST_1D, ADST_1D, IDTX_1D,
-//   IDTX_1D, DCT_1D,      IDTX_1D,     ADST_1D,     IDTX_1D, FLIPADST_1D,
-// };
-/* clang-format on */
-/* clang-format off */
+static const TX_TYPE_1D vtx_tab[PRIMARY_TX_TYPES] = {
+  DCT_1D,      ADST_1D, DCT_1D,      ADST_1D,
+  FLIPADST_1D, DCT_1D,  FLIPADST_1D, ADST_1D, FLIPADST_1D, IDTX_1D,
+  DCT_1D,      IDTX_1D, ADST_1D,     IDTX_1D, FLIPADST_1D, IDTX_1D,
+};
+static const TX_TYPE_1D htx_tab[PRIMARY_TX_TYPES] = {
+  DCT_1D,  DCT_1D,      ADST_1D,     ADST_1D,
+  DCT_1D,  FLIPADST_1D, FLIPADST_1D, FLIPADST_1D, ADST_1D, IDTX_1D,
+  IDTX_1D, DCT_1D,      IDTX_1D,     ADST_1D,     IDTX_1D, FLIPADST_1D,
+};
+ /* clang-format on */
+ /* clang-format off */
 #if CONFIG_INSPECTION
 // Smallest sub_tx size units. Used to compute the index in the
 // tx type map.

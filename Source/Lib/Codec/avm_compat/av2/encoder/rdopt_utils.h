@@ -58,41 +58,41 @@ static AVM_INLINE void restore_dst_buf(MACROBLOCKD *xd, const BUFFER_SET dst,
 //   return 1;
 // }
 //
-// // Get transform block visible dimensions cropped to the MI units.
-// static AVM_INLINE void get_txb_dimensions(const MACROBLOCKD *xd, int plane,
-//                                           BLOCK_SIZE plane_bsize, int blk_row,
-//                                           int blk_col, int txb_width,
-//                                           int txb_height, int *width,
-//                                           int *height, int *visible_width,
-//                                           int *visible_height) {
-//   assert(txb_height <= block_size_high[plane_bsize]);
-//   assert(txb_width <= block_size_wide[plane_bsize]);
-//   const struct macroblockd_plane *const pd = &xd->plane[plane];
-//
-//   // TODO(aconverse@google.com): Investigate using crop_width/height here rather
-//   // than the MI size
-//   if (xd->mb_to_bottom_edge >= 0) {
-//     *visible_height = txb_height;
-//   } else {
-//     const int block_height = block_size_high[plane_bsize];
-//     const int block_rows =
-//         (xd->mb_to_bottom_edge >> (3 + pd->subsampling_y)) + block_height;
-//     *visible_height =
-//         clamp(block_rows - (blk_row << MI_SIZE_LOG2), 0, txb_height);
-//   }
-//   if (height) *height = txb_height;
-//
-//   if (xd->mb_to_right_edge >= 0) {
-//     *visible_width = txb_width;
-//   } else {
-//     const int block_width = block_size_wide[plane_bsize];
-//     const int block_cols =
-//         (xd->mb_to_right_edge >> (3 + pd->subsampling_x)) + block_width;
-//     *visible_width =
-//         clamp(block_cols - (blk_col << MI_SIZE_LOG2), 0, txb_width);
-//   }
-//   if (width) *width = txb_width;
-// }
+// Get transform block visible dimensions cropped to the MI units.
+static AVM_INLINE void get_txb_dimensions(const MACROBLOCKD *xd, int plane,
+                                          BLOCK_SIZE plane_bsize, int blk_row,
+                                          int blk_col, int txb_width,
+                                          int txb_height, int *width,
+                                          int *height, int *visible_width,
+                                          int *visible_height) {
+  assert(txb_height <= block_size_high[plane_bsize]);
+  assert(txb_width <= block_size_wide[plane_bsize]);
+  const struct macroblockd_plane *const pd = &xd->plane[plane];
+
+  // TODO(aconverse@google.com): Investigate using crop_width/height here rather
+  // than the MI size
+  if (xd->mb_to_bottom_edge >= 0) {
+    *visible_height = txb_height;
+  } else {
+    const int block_height = block_size_high[plane_bsize];
+    const int block_rows =
+        (xd->mb_to_bottom_edge >> (3 + pd->subsampling_y)) + block_height;
+    *visible_height =
+        clamp(block_rows - (blk_row << MI_SIZE_LOG2), 0, txb_height);
+  }
+  if (height) *height = txb_height;
+
+  if (xd->mb_to_right_edge >= 0) {
+    *visible_width = txb_width;
+  } else {
+    const int block_width = block_size_wide[plane_bsize];
+    const int block_cols =
+        (xd->mb_to_right_edge >> (3 + pd->subsampling_x)) + block_width;
+    *visible_width =
+        clamp(block_cols - (blk_col << MI_SIZE_LOG2), 0, txb_width);
+  }
+  if (width) *width = txb_width;
+}
 //
 static AVM_INLINE int get_visible_dimensions(const MACROBLOCKD *xd, int plane,
                                              int blk_col, int blk_row, int cols,

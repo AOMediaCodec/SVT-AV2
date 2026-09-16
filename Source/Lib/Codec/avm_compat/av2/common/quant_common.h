@@ -95,9 +95,11 @@ void get_qindex_with_offsets(const struct AV2Common* cm, int current_qindex, int
 
 int av2_get_qindex(const struct segmentation* seg, int segment_id, int base_qindex, avm_bit_depth_t bit_depth);
 
+/* clang-format off */
 // Returns true if we are using quantization matrix.
-// bool av2_use_qmatrix(const struct CommonQuantParams *quant_params,
-//                      const struct macroblockd *xd, int segment_id);
+bool av2_use_qmatrix(const struct CommonQuantParams *quant_params,
+                     const struct macroblockd *xd, int segment_id);
+/* clang-format on */
 
 // Reduce the large number of quantizers to a smaller number of levels for which
 // different matrices may be defined
@@ -125,17 +127,23 @@ static INLINE int avm_get_qmlevel(int qindex, int first, int last, avm_bit_depth
 //                              int qmlevel, int plane, TX_SIZE tx_size);
 // // Get global quant matrix.
 // const qm_val_t *av2_qmatrix(const struct CommonQuantParams *quant_params,
+/* clang-format off */
 //                             int qmlevel, int plane, TX_SIZE tx_size);
 
 // // Get either local / global dequant matrix as appropriate.
-const qm_val_t* av2_get_iqmatrix(const struct CommonQuantParams* quant_params, const struct macroblockd* xd, int plane,
-                                 TX_SIZE tx_size, TX_TYPE tx_type);
+const qm_val_t *av2_get_iqmatrix(const struct CommonQuantParams *quant_params,
+                                 const struct macroblockd *xd, int plane,
+                                 TX_SIZE tx_size,
+                                 PRIMARY_TX_TYPE primary_tx_type);
 // // Get either local / global quant matrix as appropriate.
-const qm_val_t* av2_get_qmatrix(const struct CommonQuantParams* quant_params, const struct macroblockd* xd, int plane,
-                                TX_SIZE tx_size, TX_TYPE tx_type);
+const qm_val_t *av2_get_qmatrix(const struct CommonQuantParams *quant_params,
+                                const struct macroblockd *xd, int plane,
+                                TX_SIZE tx_size,
+                                PRIMARY_TX_TYPE primary_tx_type);
 
 // extern const qm_val_t predefined_iwt_matrix_ref[NUM_QM_LEVELS - 1][2]
 //                                                [QM_TOTAL_SIZE];
+/* clang-format on */
 // extern const qm_val_t predefined_wt_matrix_ref[NUM_QM_LEVELS - 1][2]
 //                                               [QM_TOTAL_SIZE];
 

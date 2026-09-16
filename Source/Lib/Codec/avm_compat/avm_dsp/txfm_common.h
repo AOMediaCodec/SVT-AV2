@@ -13,6 +13,7 @@
 #ifndef AVM_AVM_DSP_TXFM_COMMON_H_
 #define AVM_AVM_DSP_TXFM_COMMON_H_
 
+/* clang-format off */
 #include "avm_dsp/avm_dsp_common.h"
 #include "av2/common/enums.h"
 
@@ -24,20 +25,20 @@
 #define UNIT_QUANT_FACTOR (1 << UNIT_QUANT_SHIFT)
 
 typedef struct txfm_param {
-    // for both forward and inverse transforms
-    // Primary transform set used for the current tx block.
-    TX_TYPE tx_type;
-    // for both forward and inverse secondary transforms
-    // mapping of sec_tx_set to an index
-    TX_TYPE sec_tx_set_idx;
-    // for both forward and inverse secondary transforms
-    // Secondary transform set used for the current tx block.
-    TX_TYPE sec_tx_set;
-    // for both forward and inverse secondary transforms
-    // Secondary transform type used for the current tx block.
-    TX_TYPE sec_tx_type;
-    // intra prediction mode used for the current tx block
-    PREDICTION_MODE intra_mode;
+  // for both forward and inverse transforms
+  // Primary transform type used for the current tx block.
+  PRIMARY_TX_TYPE primary_tx_type;
+  // for both forward and inverse secondary transforms
+  // mapping of sec_tx_set to an index
+  uint8_t sec_tx_set_idx;
+  // for both forward and inverse secondary transforms
+  // Secondary transform set used for the current tx block.
+  SEC_TX_SET sec_tx_set;
+  // for both forward and inverse secondary transforms
+  // Secondary transform type used for the current tx block.
+  SEC_TX_TYPE sec_tx_type;
+  // intra prediction mode used for the current tx block
+  PREDICTION_MODE intra_mode;
     int             is_inter;
     int             use_ddt;
     CctxType        cctx_type;
@@ -45,8 +46,8 @@ typedef struct txfm_param {
     int             lossless;
     int             bd;
     TxSetType       tx_set_type;
-    // for inverse transforms only
-    int eob;
+  // for inverse transforms only
+  int eob;
 } TxfmParam;
 
 // Constants:
@@ -97,8 +98,9 @@ static const tran_high_t Sqrt2    = 23170;
 static const tran_high_t InvSqrt2 = 11585;
 
 static INLINE tran_high_t fdct_round_shift(tran_high_t input) {
-    tran_high_t rv = ROUND_POWER_OF_TWO(input, DCT_CONST_BITS);
-    return rv;
+  tran_high_t rv = ROUND_POWER_OF_TWO(input, DCT_CONST_BITS);
+  return rv;
 }
 
 #endif // AVM_AVM_DSP_TXFM_COMMON_H_
+/* clang-format on */

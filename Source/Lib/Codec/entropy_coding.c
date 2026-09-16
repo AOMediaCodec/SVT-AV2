@@ -857,7 +857,7 @@ void av2_write_intra_coeffs_mb(const AV2_COMMON* const cm, MACROBLOCK* x, avm_wr
                                     if (eob > 0) {
                                         const tran_low_t* tc = cb_coef_buff->tcoeff[plane] +
                                             x->mbmi_ext_frame->cb_offset[plane] + BLOCK_OFFSET(block[plane]);
-                                        const SCAN_ORDER* const scan_order = get_scan(tx_size, tx_type);
+                                        const SCAN_ORDER* const scan_order = get_scan(tx_size, tx_type.primary_tx);
                                         cul_level = av2_get_txb_entropy_context(tc, scan_order, eob);
                                     }
                                     av2_set_entropy_contexts(
@@ -954,7 +954,7 @@ void av2_write_intra_coeffs_mb(const AV2_COMMON* const cm, MACROBLOCK* x, avm_wr
                                         if (eob > 0) {
                                             const tran_low_t* tc = cb_coef_buff->tcoeff[plane] +
                                                 x->mbmi_ext_frame->cb_offset[plane] + BLOCK_OFFSET(block[plane]);
-                                            const SCAN_ORDER* const scan_order = get_scan(tx_size, tx_type);
+                                            const SCAN_ORDER* const scan_order = get_scan(tx_size, tx_type.primary_tx);
                                             cul_level = av2_get_txb_entropy_context(tc, scan_order, eob);
                                         }
                                         av2_set_entropy_contexts(
@@ -1593,7 +1593,7 @@ static AVM_INLINE void av2_write_coeffs_txb_facade(avm_writer* w, AV2_COMMON* cm
         if (eob > 0) {
             const tran_low_t* tc = cb_coef_buff->tcoeff[plane] + x->mbmi_ext_frame->cb_offset[plane] +
                 BLOCK_OFFSET(block);
-            const SCAN_ORDER* const scan_order = get_scan(tx_size, tx_type);
+            const SCAN_ORDER* const scan_order = get_scan(tx_size, tx_type.primary_tx);
             cul_level                          = av2_get_txb_entropy_context(tc, scan_order, eob);
         }
         av2_set_entropy_contexts(xd, pd, plane, plane_bsize, tx_size, cul_level, blk_col, blk_row);
@@ -2119,12 +2119,12 @@ static AVM_INLINE void write_palette_mode_info(const AV2_COMMON* cm, const MACRO
 // This function writes a 'secondary tx set' onto the bitstream
 static void write_sec_tx_set(FRAME_CONTEXT* ec_ctx, avm_writer* w, MB_MODE_INFO* mbmi, TX_SIZE tx_size,
                              TX_TYPE tx_type) {
-    TX_TYPE stx_set_flag = get_secondary_tx_set(tx_type);
-    if (get_primary_tx_type(tx_type) == ADST_ADST) {
+    SEC_TX_SET stx_set_flag = tx_type.sec_set;
+    if (tx_type.primary_tx == ADST_ADST) {
         stx_set_flag -= IST_SET_SIZE;
     }
     uint8_t intra_mode = get_intra_mode(mbmi, PLANE_TYPE_Y);
-    if (get_primary_tx_type(tx_type) == ADST_ADST && tx_size_wide[tx_size] >= 8 && tx_size_high[tx_size] >= 8) {
+    if (tx_type.primary_tx == ADST_ADST && tx_size_wide[tx_size] >= 8 && tx_size_high[tx_size] >= 8) {
         uint8_t stx_set_in_bitstream = most_probable_stx_mapping_ADST_ADST[intra_mode][stx_set_flag];
         assert(stx_set_flag < IST_REDUCED_SET_SIZE);
         assert(stx_set_in_bitstream < IST_REDUCED_SET_SIZE);
@@ -2150,11 +2150,11 @@ void av2_write_sec_tx_type(const AV2_COMMON* const cm, const MACROBLOCKD* xd, TX
     if (get_ext_tx_types(tx_size, is_inter, features->reduced_tx_set_used) > 1 &&
         !mbmi->skip_txfm[xd->tree_type == CHROMA_PART] &&
         !segfeature_active(&cm->seg, mbmi->segment_id, SEG_LVL_SKIP)) {
-        FRAME_CONTEXT* ec_ctx         = xd->tile_ctx;
-        const TX_SIZE  square_tx_size = txsize_sqr_map[tx_size];
-        const TX_TYPE  stx_flag       = get_secondary_tx_type(tx_type);
+        FRAME_CONTEXT*    ec_ctx         = xd->tile_ctx;
+        const TX_SIZE     square_tx_size = txsize_sqr_map[tx_size];
+        const SEC_TX_TYPE stx_flag       = tx_type.sec_tx;
         assert(stx_flag <= STX_TYPES - 1);
-        if (block_signals_sec_tx_type(xd, tx_size, tx_type, eob)) {
+        if (block_signals_sec_tx_type(xd, tx_size, tx_type.primary_tx, eob)) {
             avm_write_symbol(w, stx_flag, ec_ctx->stx_cdf[is_inter][square_tx_size], STX_TYPES);
             if (stx_flag > 0 && !is_inter) {
                 write_sec_tx_set(ec_ctx, w, mbmi, tx_size, tx_type);
@@ -2163,9 +2163,9 @@ void av2_write_sec_tx_type(const AV2_COMMON* const cm, const MACROBLOCKD* xd, TX
     } else {
         FRAME_CONTEXT* ec_ctx         = xd->tile_ctx;
         const TX_SIZE  square_tx_size = txsize_sqr_map[tx_size];
-        TX_TYPE        stx_flag       = get_secondary_tx_type(tx_type);
+        SEC_TX_TYPE    stx_flag       = tx_type.sec_tx;
         assert(stx_flag <= STX_TYPES - 1);
-        if (block_signals_sec_tx_type(xd, tx_size, tx_type, eob)) {
+        if (block_signals_sec_tx_type(xd, tx_size, tx_type.primary_tx, eob)) {
             avm_write_symbol(w, stx_flag, ec_ctx->stx_cdf[is_inter][square_tx_size], STX_TYPES);
             if (stx_flag > 0 && !is_inter) {
                 write_sec_tx_set(ec_ctx, w, mbmi, tx_size, tx_type);

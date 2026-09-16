@@ -4195,7 +4195,7 @@ static void inject_intra_bc_candidates(PictureControlSet* pcs, ModeDecisionConte
         cand->block_mi.uv_mode                    = UV_DC_PRED;
         cand->block_mi.cfl_alpha_signs            = 0;
         cand->block_mi.cfl_alpha_idx              = 0;
-        cand->transform_type[0]                   = DCT_DCT;
+        cand->transform_type[0]                   = MAKE_TX_TYPE_FROM_PRIMARY_TX_TYPE(DCT_DCT);
         cand->transform_type_uv                   = DCT_DCT;
         cand->block_mi.ref_frame[0]               = SV1_INTRA_FRAME;
         cand->block_mi.ref_frame[1]               = SV1_NONE_FRAME;
@@ -4260,7 +4260,7 @@ static void inject_intra_candidates(PictureControlSet* pcs, ModeDecisionContext*
     cand->block_mi.angle_delta[PLANE_TYPE_UV] = 0;
     cand->block_mi.cfl_alpha_signs            = 0;
     cand->block_mi.cfl_alpha_idx              = 0;
-    cand->transform_type[0]                   = DCT_DCT;
+    cand->transform_type[0]                   = MAKE_TX_TYPE_FROM_PRIMARY_TX_TYPE(DCT_DCT);
     cand->transform_type_uv                   = DCT_DCT;
     cand->block_mi.ref_frame[0]               = SV1_INTRA_FRAME;
     cand->block_mi.ref_frame[1]               = SV1_NONE_FRAME;
@@ -4709,7 +4709,7 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
     blk_ptr->y_has_coeff   = cand_bf->y_has_coeff;
     blk_ptr->u_has_coeff   = cand_bf->u_has_coeff;
     blk_ptr->v_has_coeff   = cand_bf->v_has_coeff;
-    svt_memcpy(blk_ptr->tx_type, cand->transform_type, sizeof(TxType) * MAX_TXB_COUNT);
+    svt_memcpy(blk_ptr->tx_type, cand->transform_type, sizeof(blk_ptr->tx_type[0]) * MAX_TXB_COUNT);
     blk_ptr->tx_type_uv = cand->transform_type_uv;
     svt_memcpy(&blk_ptr->quant_dc, &cand_bf->quant_dc, sizeof(QuantDcData));
     svt_memcpy(&blk_ptr->eob, &cand_bf->eob, sizeof(EobData));

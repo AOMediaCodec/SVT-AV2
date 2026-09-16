@@ -1764,7 +1764,7 @@ void svt_aom_full_loop_uv(PictureControlSet* pcs, ModeDecisionContext* ctx, Mode
                                         &cr_txb_coeff_bits,
                                         tx_size,
                                         tx_size_uv,
-                                        cand_bf->cand->transform_type[txb_itr],
+                                        cand_bf->cand->transform_type[txb_itr].primary_tx,
                                         cand_bf->cand->transform_type_uv,
                                         component_type);
 

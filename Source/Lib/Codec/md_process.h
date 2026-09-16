@@ -129,6 +129,7 @@ typedef struct TxtControls {
     int skip_tx_search_max_eob;
     // Prune non-DCT IST/STX candidates once the primary transform is predicted eob == 0. On/off.
     bool prune_ist_stx_zero_eob;
+    bool intra_idtx_off;
 } TxtControls;
 
 typedef struct Bipred3x3Controls {

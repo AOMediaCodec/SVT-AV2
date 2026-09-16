@@ -28,7 +28,7 @@
 #include "intra_prediction.h"
 #include "enc_intra_prediction.h"
 
-#include "avm_compat/av2/encoder/avm_tx_search.h"
+#include "avm_compat/av2/encoder/tx_search.h"
 #include "avm_compat/av2/encoder/encodemb.h"
 
 static const PredictionFunc product_prediction_fun_table[2] = {svt_av2_intra_prediction,
@@ -304,13 +304,14 @@ static void init_x_from_cand_bf(MACROBLOCK* x, ModeDecisionContext* ctx, ModeDec
 
 static void cfl_uv_txfm_rd(ModeDecisionContext* ctx, AV2_COMMON* cm, BLOCK_SIZE uv_bsize, uint64_t* out_dist,
                            int* out_rate) {
-    MACROBLOCK* const x  = ctx->av2x;
-    int64_t           du = 0, dv = 0;
-    int               ru = 0, rv = 0;
-    av2_txfm_rd_in_plane(ctx, cm, x, AVM_PLANE_U, uv_bsize, INT64_MAX, 0, 0, &du, &ru);
-    av2_txfm_rd_in_plane(ctx, cm, x, AVM_PLANE_V, uv_bsize, INT64_MAX, 0, 0, &dv, &rv);
-    *out_dist = (uint64_t)(du + dv);
-    *out_rate = ru + rv;
+    MACROBLOCK* const x                = ctx->av2x;
+    const uint8_t     saved_enable_ist = x->e_mbd.enable_ist;
+    RD_STATS          rd_stats_u, rd_stats_v;
+    av2_txfm_rd_in_plane(x, cm, &rd_stats_u, INT64_MAX, 0, AVM_PLANE_U, uv_bsize, FTXS_NONE, 1 /*skip_trellis*/);
+    av2_txfm_rd_in_plane(x, cm, &rd_stats_v, INT64_MAX, 0, AVM_PLANE_V, uv_bsize, FTXS_NONE, 1 /*skip_trellis*/);
+    x->e_mbd.enable_ist = saved_enable_ist;
+    *out_dist           = (uint64_t)(rd_stats_u.dist + rd_stats_v.dist);
+    *out_rate           = rd_stats_u.rate + rd_stats_v.rate;
 }
 
 // Can't use av2_cfl_predict_block in the per-alpha search: it recomputes the AC params every call,
@@ -336,11 +337,12 @@ static void cfl_predict_and_txfm_rd(ModeDecisionContext* ctx, AV2_COMMON* cm, BL
     } else {
         av2_cfl_get_predict_hbd_fn(cfl_tx)(cfl->ac_buf_q3, dst, stride, alpha_q3, xd->bd);
     }
-    int64_t txfm_dist = 0;
-    int     txfm_rate = 0;
-    av2_txfm_rd_in_plane(ctx, cm, x, cfl_plane + 1, uv_bsize, INT64_MAX, 0, 0, &txfm_dist, &txfm_rate);
-    *out_dist = (uint64_t)txfm_dist;
-    *out_rate = txfm_rate;
+    RD_STATS      txfm_rd_stats;
+    const uint8_t saved_enable_ist = xd->enable_ist;
+    av2_txfm_rd_in_plane(x, cm, &txfm_rd_stats, INT64_MAX, 0, cfl_plane + 1, uv_bsize, FTXS_NONE, 1 /*skip_trellis*/);
+    xd->enable_ist = saved_enable_ist;
+    *out_dist      = (uint64_t)txfm_rd_stats.dist;
+    *out_rate      = txfm_rd_stats.rate;
 }
 
 static void av2_cfl_stage_neighbor_luma(PictureControlSet* pcs, ModeDecisionContext* ctx, MACROBLOCKD* xd,
@@ -1056,6 +1058,12 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
         }
     }
     memset(x->svt_rdoq_rate, 0, sizeof(x->svt_rdoq_rate));
+    x->svt_txt_skip_tx_search           = ctx->txt_ctrls.skip_tx_search;
+    x->svt_txt_eob_adapt_skip_tx_search = ctx->txt_ctrls.eob_adapt_skip_tx_search;
+    x->svt_txt_skip_tx_search_max_eob   = ctx->txt_ctrls.skip_tx_search_max_eob;
+    x->svt_txt_prune_ist_stx_zero_eob   = ctx->txt_ctrls.prune_ist_stx_zero_eob;
+    x->svt_txt_intra_idtx_off           = ctx->txt_ctrls.intra_idtx_off;
+    x->svt_tcq_dead_zoning_q_th         = ctx->tcq_ctrls.dead_zoning_q_th;
 #endif
 
     {
@@ -1198,7 +1206,7 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
             const TX_SIZE     tx_size_y_fb  = (TX_SIZE)tx_depth_to_tx_size[0][ctx->blk_geom->bsize];
             const TX_SIZE     tx_size_uv_fb = (TX_SIZE)av1_get_max_uv_txsize(ctx->blk_geom->bsize, 1, 1);
             MACROBLOCK*       x_fb          = ctx->av2x;
-            const TxType      primary_ty    = (TxType)get_primary_tx_type(x_fb->e_mbd.tx_type_map[0]);
+            const TxType      primary_ty    = x_fb->e_mbd.tx_type_map[0].primary_tx;
             const SCAN_ORDER* so_y          = get_scan(tx_size_y_fb, primary_ty);
             const SCAN_ORDER* so_uv         = get_scan(tx_size_uv_fb, DCT_DCT);
             const uint16_t    txb_count_y   = tx_blocks_per_depth[ctx->blk_geom->bsize][cand->block_mi.tx_depth];

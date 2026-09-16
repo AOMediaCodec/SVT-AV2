@@ -3236,6 +3236,7 @@ void svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level) {
         txt_ctrls->eob_adapt_skip_tx_search = 0;
         txt_ctrls->skip_tx_search_max_eob   = 0;
         txt_ctrls->prune_ist_stx_zero_eob   = 0;
+        txt_ctrls->intra_idtx_off           = 1;
         break;
     case 2:
         txt_ctrls->enabled                  = 1;
@@ -3243,6 +3244,7 @@ void svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level) {
         txt_ctrls->eob_adapt_skip_tx_search = 1;
         txt_ctrls->skip_tx_search_max_eob   = 256;
         txt_ctrls->prune_ist_stx_zero_eob   = 1;
+        txt_ctrls->intra_idtx_off           = 1;
         break;
     default:
         assert(0);

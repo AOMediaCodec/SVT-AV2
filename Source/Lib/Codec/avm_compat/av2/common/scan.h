@@ -23,25 +23,28 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+/* clang-format off */
 
 enum {
-    SCAN_MODE_ZIG_ZAG,
-    SCAN_MODE_COL_DIAG,
-    SCAN_MODE_ROW_DIAG,
-    SCAN_MODE_COL_1D,
-    SCAN_MODE_ROW_1D,
-    SCAN_MODES
+  SCAN_MODE_ZIG_ZAG,
+  SCAN_MODE_COL_DIAG,
+  SCAN_MODE_ROW_DIAG,
+  SCAN_MODE_COL_1D,
+  SCAN_MODE_ROW_1D,
+  SCAN_MODES
 } UENUM1BYTE(SCAN_MODE);
 
 extern const SCAN_ORDER av2_default_scan_orders[TX_SIZES];
-extern const SCAN_ORDER av2_scan_orders[TX_SIZES_ALL][TX_TYPES];
+extern const SCAN_ORDER av2_scan_orders[TX_SIZES_ALL][PRIMARY_TX_TYPES];
 
-static INLINE const SCAN_ORDER* get_default_scan(TX_SIZE tx_size, TX_TYPE tx_type) {
-    return &av2_scan_orders[tx_size][get_primary_tx_type(tx_type)];
+static INLINE const SCAN_ORDER *get_default_scan(
+    TX_SIZE tx_size, PRIMARY_TX_TYPE primary_tx_type) {
+  return &av2_scan_orders[tx_size][primary_tx_type];
 }
 
-static INLINE const SCAN_ORDER* get_scan(TX_SIZE tx_size, TX_TYPE tx_type) {
-    return get_default_scan(tx_size, tx_type);
+static INLINE const SCAN_ORDER *get_scan(TX_SIZE tx_size,
+                                         PRIMARY_TX_TYPE primary_tx_type) {
+  return get_default_scan(tx_size, primary_tx_type);
 }
 
 #ifdef __cplusplus
@@ -49,3 +52,4 @@ static INLINE const SCAN_ORDER* get_scan(TX_SIZE tx_size, TX_TYPE tx_type) {
 #endif
 
 #endif // AVM_AV2_COMMON_SCAN_H_
+/* clang-format on */

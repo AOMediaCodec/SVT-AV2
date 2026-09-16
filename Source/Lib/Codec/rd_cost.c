@@ -148,7 +148,7 @@ static uint64_t av2_coeff_cost_marshal(ModeDecisionContext* ctx, PictureControlS
                                          plane,
                                          /*block=*/0,
                                          transform_size,
-                                         transform_type,
+                                         MAKE_TX_TYPE_FROM_PRIMARY_TX_TYPE(transform_type),
                                          CCTX_NONE,
                                          &txb_ctx,
                                          reduced_transform_set_flag ? 1 : 0);

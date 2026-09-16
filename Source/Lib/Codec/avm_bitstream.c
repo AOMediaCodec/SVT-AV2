@@ -85,7 +85,7 @@ void av2_write_tx_type(const AV2_COMMON* const cm, const MACROBLOCKD* xd, TX_TYP
     const int                 is_inter = is_inter_block(mbmi, xd->tree_type);
     if (xd->lossless[mbmi->segment_id]) {
         if (is_inter && tx_size == TX_4X4) {
-            int lossless_inter_tx_type = get_primary_tx_type(tx_type) == IDTX;
+            int lossless_inter_tx_type = tx_type.primary_tx == IDTX;
             avm_write_symbol(w, lossless_inter_tx_type, xd->tile_ctx->lossless_inter_tx_type_cdf, 2);
         }
         return;
@@ -107,13 +107,13 @@ void av2_write_tx_type(const AV2_COMMON* const cm, const MACROBLOCKD* xd, TX_TYP
         assert(eset > 0);
         const int size_info = av2_size_class[tx_size];
         if (!is_inter) {
-            assert(av2_ext_tx_used[tx_set_type][get_primary_tx_type(tx_type)]);
+            assert(av2_ext_tx_used[tx_set_type][tx_type.primary_tx]);
         }
 
         if (is_inter) {
             const int eob_tx_ctx = get_lp2tx_ctx(tx_size, get_txb_bwl(tx_size), eob);
             if (tx_set_type != EXT_TX_SET_LONG_SIDE_64 && tx_set_type != EXT_TX_SET_LONG_SIDE_32) {
-                int tx_type_idx = av2_ext_tx_ind[tx_set_type][get_primary_tx_type(tx_type)];
+                int tx_type_idx = av2_ext_tx_ind[tx_set_type][tx_type.primary_tx];
                 if (eset == 1 || eset == 2) {
                     int tx_set = tx_type_idx < INTER_TX_TYPE_INDEX_COUNT ? 0 : 1;
                     avm_write_symbol(w, tx_set, ec_ctx->inter_tx_type_set[eset - 1][eob_tx_ctx][square_tx_size], 2);
@@ -137,13 +137,13 @@ void av2_write_tx_type(const AV2_COMMON* const cm, const MACROBLOCKD* xd, TX_TYP
                                      av2_num_ext_tx_set[tx_set_type]);
                 }
             } else {
-                bool is_long_side_dct = is_dct_type(tx_size, get_primary_tx_type(tx_type));
+                bool is_long_side_dct = is_dct_type(tx_size, tx_type.primary_tx);
                 if (tx_size_sqr_up == TX_32X32) {
                     avm_write_symbol(w, is_long_side_dct, ec_ctx->tx_ext_32_cdf[is_inter], 2);
                 }
                 int tx_type_idx = get_idx_from_txtype_for_large_txfm(
                     tx_set_type,
-                    get_primary_tx_type(tx_type),
+                    tx_type.primary_tx,
                     is_long_side_dct); // 0: DCT_DCT, 1: ADST, 2: FLIPADST,
                 // 3: Identity
 
@@ -151,25 +151,25 @@ void av2_write_tx_type(const AV2_COMMON* const cm, const MACROBLOCKD* xd, TX_TYP
             }
         } else {
             if (cm->features.reduced_tx_set_used == 2) {
-                assert(get_primary_tx_type(tx_type) == DCT_DCT);
+                assert(tx_type.primary_tx == DCT_DCT);
                 return;
             }
             if (tx_set_type != EXT_TX_SET_LONG_SIDE_64 && tx_set_type != EXT_TX_SET_LONG_SIDE_32) {
                 avm_write_symbol(
                     w,
-                    av2_tx_type_to_idx(get_primary_tx_type(tx_type), tx_set_type, intra_dir, size_info),
+                    av2_tx_type_to_idx(tx_type.primary_tx, tx_set_type, intra_dir, size_info),
                     ec_ctx->intra_ext_tx_cdf[eset + (features->reduced_tx_set_used ? 1 : 0)][square_tx_size],
                     features->reduced_tx_set_used ? av2_num_reduced_tx_set[features->reduced_tx_set_used - 1]
                                                   : av2_num_ext_tx_set_intra[tx_set_type]);
             } else {
-                int is_long_side_dct = is_dct_type(tx_size, get_primary_tx_type(tx_type));
+                int is_long_side_dct = is_dct_type(tx_size, tx_type.primary_tx);
                 if (tx_size_sqr_up == TX_32X32) {
                     avm_write_symbol(w, is_long_side_dct, ec_ctx->tx_ext_32_cdf[is_inter], 2);
                 }
 
                 int tx_type_idx = get_idx_from_txtype_for_large_txfm(
                     tx_set_type,
-                    get_primary_tx_type(tx_type),
+                    tx_type.primary_tx,
                     is_long_side_dct); // 0: DCT_DCT, 1: ADST, 2: FLIPADST,
                 // 3: Identity
                 avm_write_symbol(w, tx_type_idx, ec_ctx->intra_ext_tx_short_side_cdf[square_tx_size], 4);
