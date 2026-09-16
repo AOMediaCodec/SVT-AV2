@@ -1252,9 +1252,8 @@ void scale_pcs_params(SequenceControlSet* scs, PictureParentControlSet* pcs, res
 
     svt_aom_derive_input_resolution(&pcs->input_resolution, spr_params.encoding_width * spr_params.encoding_height);
 
-    // create new picture level sb_params and sb_geom
+    // create new picture level sb_params
     b64_geom_init(scs, pcs->aligned_width, pcs->aligned_height, &pcs->b64_geom);
-    sb_geom_init(scs, pcs->aligned_width, pcs->aligned_height, &pcs->sb_geom);
 
     if (pcs->frame_resize_enabled == true) {
         pcs->av2_cm->features.allow_ref_frame_mvs = 0;

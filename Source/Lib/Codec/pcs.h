@@ -435,13 +435,6 @@ typedef struct B64Geom {
     uint8_t  is_complete_b64;
 } B64Geom;
 
-typedef struct SbGeom {
-    uint16_t org_x;
-    uint16_t org_y;
-    uint8_t  width;
-    uint8_t  height;
-} SbGeom;
-
 typedef struct TileGroupInfo {
     uint16_t tile_group_sb_start_x;
     uint16_t tile_group_sb_start_y;
@@ -1033,10 +1026,9 @@ typedef struct PictureParentControlSet {
     uint16_t*   altref_buffer_highbd[3];
 
     bool is_pcs_sb_params;
-    // Contains info for 64x64 blocks, NOT SB info.  Should not be used in MD; use sb_geom instead.
-    B64Geom* b64_geom;
-    // Contains SB info (adapts automatically when SB 128x128 is used). This should be used in MD.
-    SbGeom*         sb_geom;
+    // Contains info for 64x64 blocks, NOT SB info.  Should not be used in MD; use
+    // get_visible_sb_width()/get_visible_sb_height() instead.
+    B64Geom*        b64_geom;
     ResolutionRange input_resolution;
     uint16_t        picture_sb_width;
     uint16_t        picture_sb_height;
@@ -1164,6 +1156,20 @@ typedef struct PictureParentControlSet {
     int8_t sframe_qp_offset;
 } PictureParentControlSet;
 
+/*
+ * Dimensions of the SB whose top-left corner is the mi unit (mi_row, mi_col). SBs on the right/
+ * bottom picture edge are incomplete, so the SB size is clipped against the picture's mi grid.
+ * aligned_width/aligned_height are multiples of 8 luma samples, so shifting them by MI_SIZE_LOG2
+ * gives exactly av2_cm->mi_params.mi_cols/mi_rows (see set_mb_mi()).
+ */
+static INLINE uint16_t get_visible_sb_width(const PictureParentControlSet* ppcs, int sb_org_x) {
+    return AVMMIN(ppcs->aligned_width - sb_org_x, block_size_wide[ppcs->av2_cm->sb_size]);
+}
+
+static INLINE uint16_t get_visible_sb_height(const PictureParentControlSet* ppcs, int sb_org_y) {
+    return AVMMIN(ppcs->aligned_height - sb_org_y, block_size_high[ppcs->av2_cm->sb_size]);
+}
+
 typedef struct TplDispResults {
     Dctor                    dctor;
     ObjectWrapper*           pcs_wrapper;
@@ -1244,10 +1250,6 @@ bool         svt_aom_is_pic_skipped(PictureParentControlSet* pcs);
 void svt_aom_get_gm_needed_resolutions(uint8_t ds_lvl, bool* gm_need_full, bool* gm_need_quart, bool* gm_need_sixteen);
 
 SvtErrorType b64_geom_init(struct SequenceControlSet* scs, uint16_t width, uint16_t height, B64Geom** b64_geoms);
-SvtErrorType sb_geom_init(struct SequenceControlSet* scs, uint16_t width, uint16_t height, SbGeom** sb_geoms);
-SvtErrorType alloc_sb_geoms(SbGeom** geom, int width, int height);
-void         free_sb_geoms(SbGeom* geom);
-void         copy_sb_geoms(SbGeom* dst_geom, SbGeom* src_geom, uint16_t width, uint16_t height);
 
 #ifdef __cplusplus
 }

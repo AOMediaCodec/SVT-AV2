@@ -1036,10 +1036,6 @@ static SvtErrorType realloc_sb_param(SequenceControlSet* scs, PictureParentContr
     SVT_FREE_ARRAY(pcs->b64_geom);
     SVT_MALLOC_ARRAY(pcs->b64_geom, scs->b64_total_count);
     memcpy(pcs->b64_geom, scs->b64_geom, sizeof(B64Geom) * scs->b64_total_count);
-    free_sb_geoms(pcs->sb_geom);
-    // allocate buffers and copy data preserving dst pointers
-    alloc_sb_geoms(&pcs->sb_geom, scs->picture_width_in_sb, scs->picture_height_in_sb);
-    copy_sb_geoms(pcs->sb_geom, scs->sb_geom, scs->picture_width_in_sb, scs->picture_height_in_sb);
     pcs->is_pcs_sb_params = true;
     return SVT_ErrorNone;
 }
@@ -1400,7 +1396,6 @@ void* svt_aom_resource_coordination_kernel(void* input_ptr) {
             scs->sb_total_count       = scs->picture_width_in_sb * scs->picture_height_in_sb;
 
             b64_geom_init(scs, scs->max_input_luma_width, scs->max_input_luma_height, &scs->b64_geom);
-            sb_geom_init(scs, scs->max_input_luma_width, scs->max_input_luma_height, &scs->sb_geom);
 
             // sf_identity
             svt_av2_setup_scale_factors_for_frame(&scs->sf_identity,
@@ -1489,12 +1484,11 @@ void* svt_aom_resource_coordination_kernel(void* input_ptr) {
             //     to avoid recycling overlay candidate's ppcs to empty fifo too early.
             pcs->p_pcs_wrapper_ptr = pcs_wrapper;
 
-            // reallocate sb_param_array and sb_geom for reference scaling mode on
+            // reallocate sb_param_array for reference scaling mode on
             if (scs->static_config.resize_mode > RESIZE_NONE) {
                 realloc_sb_param(scs, pcs);
             } else {
                 pcs->b64_geom         = scs->b64_geom;
-                pcs->sb_geom          = scs->sb_geom;
                 pcs->is_pcs_sb_params = false;
             }
             pcs->input_resolution  = scs->input_resolution;

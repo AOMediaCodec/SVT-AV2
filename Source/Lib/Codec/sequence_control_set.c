@@ -27,7 +27,6 @@ static void svt_sequence_control_set_dctor(Ptr p) {
         return;
     }
     SVT_FREE_ARRAY(obj->b64_geom);
-    free_sb_geoms(obj->sb_geom);
     free_scale_evts(&obj->static_config.frame_scale_evts);
     SVT_FREE_ARRAY(obj->static_config.sframe_posi.sframe_qps);
     SVT_FREE_ARRAY(obj->static_config.sframe_posi.sframe_qp_offsets);
@@ -157,21 +156,15 @@ SvtErrorType svt_sequence_control_set_instance_ctor(SequenceControlSetInstance* 
  * Sequence Control Set Copy
  ************************************************/
 SvtErrorType copy_sequence_control_set(SequenceControlSet* dst, SequenceControlSet* src) {
-    if (dst->sb_geom != NULL) {
-        free_sb_geoms(dst->sb_geom);
-    }
     if (dst->b64_geom != NULL) {
         SVT_FREE_ARRAY(dst->b64_geom);
     }
     // Copy the non-pointer members
     *dst = *src;
 
+    // allocate buffer and copy data preserving dst pointer
     SVT_MALLOC_ARRAY(dst->b64_geom, dst->b64_total_count);
     memcpy(dst->b64_geom, src->b64_geom, sizeof(B64Geom) * dst->b64_total_count);
-
-    // allocate buffers and copy data preserving dst pointers
-    alloc_sb_geoms(&dst->sb_geom, dst->picture_width_in_sb, dst->picture_height_in_sb);
-    copy_sb_geoms(dst->sb_geom, src->sb_geom, dst->picture_width_in_sb, dst->picture_height_in_sb);
 
     if (src->static_config.frame_scale_evts.start_frame_nums) {
         SVT_NO_THROW_MALLOC(dst->static_config.frame_scale_evts.start_frame_nums,

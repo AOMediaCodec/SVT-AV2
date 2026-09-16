@@ -52,7 +52,6 @@ static void segmentation_map_dctor(Ptr p) {
 static void svt_pcs_sb_structs_dctor(Ptr p) {
     PictureParentControlSet* obj = (PictureParentControlSet*)p;
     SVT_FREE_ARRAY(obj->b64_geom);
-    free_sb_geoms(obj->sb_geom);
 }
 
 SvtErrorType segmentation_map_ctor(SegmentationNeighborMap* seg_neighbor_map, uint16_t pic_width, uint16_t pic_height) {
@@ -1560,48 +1559,6 @@ SvtErrorType b64_geom_init(SequenceControlSet* scs, uint16_t width, uint16_t hei
     }
 
     return return_error;
-}
-
-SvtErrorType alloc_sb_geoms(SbGeom** geom, int width, int height) {
-    SbGeom* tmp;
-    SVT_MALLOC_ARRAY(tmp, width * height);
-    *geom = tmp;
-
-    return SVT_ErrorNone;
-}
-
-void free_sb_geoms(SbGeom* geom) {
-    if (geom) {
-        SVT_FREE_ARRAY(geom);
-    }
-}
-
-void copy_sb_geoms(SbGeom* dst_geom, SbGeom* src_geom, uint16_t width, uint16_t height) {
-    for (int i = 0; i < width * height; i++) {
-        dst_geom[i] = src_geom[i];
-    }
-}
-
-SvtErrorType sb_geom_init(SequenceControlSet* scs, uint16_t width, uint16_t height, SbGeom** sb_geoms) {
-    uint16_t picture_sb_width  = DIVIDE_AND_CEIL(width, scs->sb_size);
-    uint16_t picture_sb_height = DIVIDE_AND_CEIL(height, scs->sb_size);
-    free_sb_geoms(*sb_geoms);
-    SvtErrorType ret = alloc_sb_geoms(sb_geoms, picture_sb_width, picture_sb_height);
-    if (ret != SVT_ErrorNone) {
-        return ret;
-    }
-
-    for (int sb_index = 0; sb_index < picture_sb_width * picture_sb_height; ++sb_index) {
-        SbGeom*  sb_geom   = &(*sb_geoms)[sb_index];
-        uint16_t hor_index = sb_index % picture_sb_width;
-        uint16_t ver_index = sb_index / picture_sb_width;
-        sb_geom->org_x     = hor_index * scs->sb_size;
-        sb_geom->org_y     = ver_index * scs->sb_size;
-        sb_geom->width     = (uint8_t)MIN(width - sb_geom->org_x, scs->sb_size);
-        sb_geom->height    = (uint8_t)MIN(height - sb_geom->org_y, scs->sb_size);
-    }
-
-    return SVT_ErrorNone;
 }
 
 SvtErrorType svt_aom_picture_parent_control_set_creator(Ptr* object_dbl_ptr, Ptr object_init_data_ptr) {

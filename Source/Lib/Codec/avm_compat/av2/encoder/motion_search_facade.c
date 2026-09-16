@@ -110,7 +110,7 @@ void av2_single_motion_search(/*const AV2_COMP *const cpi,*/
   //} else {
     step_param = av2_init_search_range(AVMMAX(cm->width, cm->height), 0);
   //}
-  
+
   MV ref_mv_low_prec = (mbmi->mode == WARPMV)
                            ? warp_ref_mv->as_mv
                            : av2_get_ref_mv(x, ref_idx).as_mv;
