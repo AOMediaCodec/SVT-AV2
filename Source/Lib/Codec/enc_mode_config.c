@@ -5035,7 +5035,8 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         ctrls->dist_exit_th                = 2;
         ctrls->rate_exit_th                = 2500;
         ctrls->exit_when_split_disallowed  = 1;
-        ctrls->part_rate_vs_none_rate_th   = 100;
+        ctrls->part_rate_vs_none_rate_th     = 200;
+        ctrls->part_rate_vs_none_rate_th_tip = 15;
         break;
     case 1:
         ctrls->use_sq_only                 = 0;
@@ -5054,6 +5055,7 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         ctrls->rate_exit_th                = 0;
         ctrls->exit_when_split_disallowed  = 0;
         ctrls->part_rate_vs_none_rate_th   = 0;
+        ctrls->part_rate_vs_none_rate_th_tip = 0;
         break;
     case 2:
         ctrls->use_sq_only                 = 0;
@@ -5071,7 +5073,8 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         ctrls->dist_exit_th                = 150;
         ctrls->rate_exit_th                = 2500;
         ctrls->exit_when_split_disallowed  = 1;
-        ctrls->part_rate_vs_none_rate_th   = 100;
+        ctrls->part_rate_vs_none_rate_th     = 200;
+        ctrls->part_rate_vs_none_rate_th_tip = 0;
         break;
     case 3:
         ctrls->use_sq_only                 = 0;
@@ -5089,7 +5092,8 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         ctrls->dist_exit_th                = 300;
         ctrls->rate_exit_th                = 3000;
         ctrls->exit_when_split_disallowed  = 1;
-        ctrls->part_rate_vs_none_rate_th   = 100;
+        ctrls->part_rate_vs_none_rate_th     = 200;
+        ctrls->part_rate_vs_none_rate_th_tip = 15;
         break;
     default:
         assert(0);

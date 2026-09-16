@@ -4402,6 +4402,11 @@ static bool is_valid_av2_split_partition(PictureControlSet* pcs, ModeDecisionCon
              partition_rates[partition] * ctx->part_ctrls.part_rate_vs_none_rate_th)) {
             return false;
         }
+        if (pc_tree->blk_data->mbmi.ref_frame[0] == TIP_FRAME &&
+            (pc_tree->blk_data->total_rate * 100 <
+             partition_rates[partition] * ctx->part_ctrls.part_rate_vs_none_rate_th_tip)) {
+            return false;
+        }
     }
 
     return partition_allowed[partition];
