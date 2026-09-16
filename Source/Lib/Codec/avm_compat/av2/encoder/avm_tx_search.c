@@ -76,6 +76,17 @@ static INLINE int check_primary_quant_all_zero(const tran_low_t* coeff, const in
     return 1;
 }
 
+// SSE over the visible part of a TX block. Edge-clipped blocks use the C avm_highbd_sse_odd_size() because
+// the svt_aom_highbd_sse() intrinsics only handle full transform sizes and would read past the visible region.
+static int64_t pixel_sse_visible_only(const uint16_t* src, int src_stride, const uint16_t* dst, int dst_stride,
+                                      int txb_cols, int txb_rows, int visible_cols, int visible_rows) {
+    if (visible_cols == txb_cols && visible_rows == txb_rows) {
+        return svt_aom_highbd_sse(
+            (const uint8_t*)src, src_stride, (const uint8_t*)dst, dst_stride, visible_cols, visible_rows);
+    }
+    return (int64_t)avm_highbd_sse_odd_size(src, src_stride, dst, dst_stride, visible_cols, visible_rows);
+}
+
 static int64_t txsearch_dist_px_domain(const AV2_COMMON* const cm, MACROBLOCKD* const xd,
                                        const struct macroblock_plane* const p, const struct macroblockd_plane* const pd,
                                        int plane, int block, int blk_row, int blk_col, TX_SIZE tx_size, TX_TYPE tx_type,
@@ -105,10 +116,7 @@ static int64_t txsearch_dist_px_domain(const AV2_COMMON* const cm, MACROBLOCKD* 
         eob,
         replace_adst_by_ddt(cm->seq_params.enable_inter_ddt, cm->features.allow_screen_content_tools, xd),
         cm->features.reduced_tx_set_used);
-    int64_t sse = (visible_cols != bsw || visible_rows != bsh)
-        ? (int64_t)avm_highbd_sse_odd_size(src, src_stride, recon, MAX_TX_SIZE, visible_cols, visible_rows)
-        : svt_aom_highbd_sse(
-              (const uint8_t*)src, src_stride, (const uint8_t*)recon, MAX_TX_SIZE, visible_cols, visible_rows);
+    int64_t sse = pixel_sse_visible_only(src, src_stride, recon, MAX_TX_SIZE, bsw, bsh, visible_cols, visible_rows);
     if (visible_cols != bsw || visible_rows != bsh) {
         const int     bd_shift = 2 * (xd->bd - 8);
         const int64_t bd_round = bd_shift > 0 ? ((int64_t)1 << (bd_shift - 1)) : 0;
@@ -253,10 +261,8 @@ void search_tx_type(ModeDecisionContext* md_ctx, const AV2_COMMON* const cm, MAC
         const int       dst_stride = pd->dst.stride;
         const uint16_t* src        = &p->src.buf[(blk_row * src_stride + blk_col) << MI_SIZE_LOG2];
         const uint16_t* pred       = &pd->dst.buf[(blk_row * dst_stride + blk_col) << MI_SIZE_LOG2];
-        const int64_t   raw        = (visible_cols != txw || visible_rows != txh)
-            ? (int64_t)avm_highbd_sse_odd_size(src, src_stride, pred, dst_stride, visible_cols, visible_rows)
-            : svt_aom_highbd_sse(
-                  (const uint8_t*)src, src_stride, (const uint8_t*)pred, dst_stride, visible_cols, visible_rows);
+        const int64_t   raw        = pixel_sse_visible_only(
+            src, src_stride, pred, dst_stride, txw, txh, visible_cols, visible_rows);
         block_sse = ((raw + bd_round) >> bd_shift) * 16;
     }
 
@@ -494,17 +500,11 @@ static void block_rd_txfm(int plane, int block, int blk_row, int blk_col, BLOCK_
                 cm, x, plane, block, tx_size, tx_type, CCTX_NONE, &txb_ctx, is_reduced_tx_set_used(cm, plane_type));
         }
 
-        int visible_cols, visible_rows;
-        get_visible_dimensions(xd,
-                               plane,
-                               blk_col,
-                               blk_row,
-                               tx_size_wide[tx_size],
-                               tx_size_high[tx_size],
-                               cm->width,
-                               cm->height,
-                               &visible_cols,
-                               &visible_rows);
+        const int txw = tx_size_wide[tx_size];
+        const int txh = tx_size_high[tx_size];
+        int       visible_cols, visible_rows;
+        get_visible_dimensions(
+            xd, plane, blk_col, blk_row, txw, txh, cm->width, cm->height, &visible_cols, &visible_rows);
         // Prediction SSE (mirrors search_tx_type's block_sse; 16*SSE scale).
         {
             const int       bd_shift   = 2 * (xd->bd - 8);
@@ -513,10 +513,8 @@ static void block_rd_txfm(int plane, int block, int blk_row, int blk_col, BLOCK_
             const int       dst_stride = pd->dst.stride;
             const uint16_t* src        = &p->src.buf[(blk_row * src_stride + blk_col) << MI_SIZE_LOG2];
             const uint16_t* pred       = &pd->dst.buf[(blk_row * dst_stride + blk_col) << MI_SIZE_LOG2];
-            const int64_t   raw = (visible_cols != tx_size_wide[tx_size] || visible_rows != tx_size_high[tx_size])
-                ? (int64_t)avm_highbd_sse_odd_size(src, src_stride, pred, dst_stride, visible_cols, visible_rows)
-                : svt_aom_highbd_sse(
-                      (const uint8_t*)src, src_stride, (const uint8_t*)pred, dst_stride, visible_cols, visible_rows);
+            const int64_t   raw        = pixel_sse_visible_only(
+                src, src_stride, pred, dst_stride, txw, txh, visible_cols, visible_rows);
             this_sse = ((raw + bd_round) >> bd_shift) * 16;
         }
         this_dist = txsearch_dist_px_domain(
