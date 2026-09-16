@@ -22,6 +22,8 @@
 #include "av2/encoder/encodemb.h"
 #include "av2/encoder/encodetxb.h"
 #include "av2/encoder/rd.h"
+#include "av2/encoder/rdopt_utils.h"
+#include "avm_dsp/variance.h"
 #include "aom_dsp_rtcd.h"
 
 #define IST_REDUCED_SEARCH_SET_SIZE 4
@@ -103,8 +105,10 @@ static int64_t txsearch_dist_px_domain(const AV2_COMMON* const cm, MACROBLOCKD* 
         eob,
         replace_adst_by_ddt(cm->seq_params.enable_inter_ddt, cm->features.allow_screen_content_tools, xd),
         cm->features.reduced_tx_set_used);
-    int64_t sse = svt_aom_highbd_sse(
-        (const uint8_t*)src, src_stride, (const uint8_t*)recon, MAX_TX_SIZE, visible_cols, visible_rows);
+    int64_t sse = (visible_cols != bsw || visible_rows != bsh)
+        ? (int64_t)avm_highbd_sse_odd_size(src, src_stride, recon, MAX_TX_SIZE, visible_cols, visible_rows)
+        : svt_aom_highbd_sse(
+              (const uint8_t*)src, src_stride, (const uint8_t*)recon, MAX_TX_SIZE, visible_cols, visible_rows);
     if (visible_cols != bsw || visible_rows != bsh) {
         const int     bd_shift = 2 * (xd->bd - 8);
         const int64_t bd_round = bd_shift > 0 ? ((int64_t)1 << (bd_shift - 1)) : 0;
@@ -241,28 +245,18 @@ void search_tx_type(ModeDecisionContext* md_ctx, const AV2_COMMON* const cm, MAC
     const uint8_t                   txw          = tx_size_wide[tx_size];
     const uint8_t                   txh          = tx_size_high[tx_size];
 
-    int visible_cols = tx_size_wide[tx_size];
-    int visible_rows = tx_size_high[tx_size];
-    {
-        const int mi_x = (xd->mi_col + blk_col) << MI_SIZE_LOG2;
-        const int mi_y = (xd->mi_row + blk_row) << MI_SIZE_LOG2;
-        if (mi_x + visible_cols > cm->width) {
-            const int v  = cm->width - mi_x;
-            visible_cols = v < 0 ? 0 : v;
-        }
-        if (mi_y + visible_rows > cm->height) {
-            const int v  = cm->height - mi_y;
-            visible_rows = v < 0 ? 0 : v;
-        }
-    }
+    int visible_cols, visible_rows;
+    get_visible_dimensions(xd, plane, blk_col, blk_row, txw, txh, cm->width, cm->height, &visible_cols, &visible_rows);
     int64_t block_sse;
     {
         const int       src_stride = p->src.stride;
         const int       dst_stride = pd->dst.stride;
         const uint16_t* src        = &p->src.buf[(blk_row * src_stride + blk_col) << MI_SIZE_LOG2];
         const uint16_t* pred       = &pd->dst.buf[(blk_row * dst_stride + blk_col) << MI_SIZE_LOG2];
-        const int64_t   raw        = svt_aom_highbd_sse(
-            (const uint8_t*)src, src_stride, (const uint8_t*)pred, dst_stride, visible_cols, visible_rows);
+        const int64_t   raw        = (visible_cols != txw || visible_rows != txh)
+            ? (int64_t)avm_highbd_sse_odd_size(src, src_stride, pred, dst_stride, visible_cols, visible_rows)
+            : svt_aom_highbd_sse(
+                  (const uint8_t*)src, src_stride, (const uint8_t*)pred, dst_stride, visible_cols, visible_rows);
         block_sse = ((raw + bd_round) >> bd_shift) * 16;
     }
 
@@ -500,18 +494,17 @@ static void block_rd_txfm(int plane, int block, int blk_row, int blk_col, BLOCK_
                 cm, x, plane, block, tx_size, tx_type, CCTX_NONE, &txb_ctx, is_reduced_tx_set_used(cm, plane_type));
         }
 
-        int       visible_cols = tx_size_wide[tx_size];
-        int       visible_rows = tx_size_high[tx_size];
-        const int mi_x         = (xd->mi_col + blk_col) << MI_SIZE_LOG2;
-        const int mi_y         = (xd->mi_row + blk_row) << MI_SIZE_LOG2;
-        if (mi_x + visible_cols > cm->width) {
-            const int v  = cm->width - mi_x;
-            visible_cols = v < 0 ? 0 : v;
-        }
-        if (mi_y + visible_rows > cm->height) {
-            const int v  = cm->height - mi_y;
-            visible_rows = v < 0 ? 0 : v;
-        }
+        int visible_cols, visible_rows;
+        get_visible_dimensions(xd,
+                               plane,
+                               blk_col,
+                               blk_row,
+                               tx_size_wide[tx_size],
+                               tx_size_high[tx_size],
+                               cm->width,
+                               cm->height,
+                               &visible_cols,
+                               &visible_rows);
         // Prediction SSE (mirrors search_tx_type's block_sse; 16*SSE scale).
         {
             const int       bd_shift   = 2 * (xd->bd - 8);
@@ -520,8 +513,10 @@ static void block_rd_txfm(int plane, int block, int blk_row, int blk_col, BLOCK_
             const int       dst_stride = pd->dst.stride;
             const uint16_t* src        = &p->src.buf[(blk_row * src_stride + blk_col) << MI_SIZE_LOG2];
             const uint16_t* pred       = &pd->dst.buf[(blk_row * dst_stride + blk_col) << MI_SIZE_LOG2];
-            const int64_t   raw        = svt_aom_highbd_sse(
-                (const uint8_t*)src, src_stride, (const uint8_t*)pred, dst_stride, visible_cols, visible_rows);
+            const int64_t   raw = (visible_cols != tx_size_wide[tx_size] || visible_rows != tx_size_high[tx_size])
+                ? (int64_t)avm_highbd_sse_odd_size(src, src_stride, pred, dst_stride, visible_cols, visible_rows)
+                : svt_aom_highbd_sse(
+                      (const uint8_t*)src, src_stride, (const uint8_t*)pred, dst_stride, visible_cols, visible_rows);
             this_sse = ((raw + bd_round) >> bd_shift) * 16;
         }
         this_dist = txsearch_dist_px_domain(
