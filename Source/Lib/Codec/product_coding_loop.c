@@ -4395,6 +4395,13 @@ static bool is_valid_av2_split_partition(PictureControlSet* pcs, ModeDecisionCon
             pc_tree->blk_data->total_rate < (uint64_t)(ctx->part_ctrls.rate_exit_th * num_pels_log2_lookup[bsize])) {
             return false;
         }
+
+        // TODO: applying part_rate_vs_none_rate_th to TIP blocks gives large BD-rate loss
+        if (pc_tree->blk_data->mbmi.ref_frame[0] != TIP_FRAME &&
+            (pc_tree->blk_data->total_rate * 100 <
+             partition_rates[partition] * ctx->part_ctrls.part_rate_vs_none_rate_th)) {
+            return false;
+        }
     }
 
     return partition_allowed[partition];
