@@ -531,19 +531,19 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(av2_calc_block_eob_rate, av2_calc_block_eob_rate_c);
     SET_ONLY_C(av2_find_best_path, av2_find_best_path_c);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
-    SET_ONLY_C(svt_av2_highbd_quantize_b_qm, svt_aom_highbd_quantize_b_c);
+    SET_NEON(svt_av2_highbd_quantize_b_qm, svt_aom_highbd_quantize_b_c, svt_av2_highbd_quantize_b_qm_neon);
 #endif
     // @Madhu Currently SIMD is supported only for highbd quant_b abd quant_fp functions.
     // SIMD needs to be supported for quant_b and quant_fp functions.
     SET_ONLY_C(svt_aom_quantize_b, svt_aom_quantize_b_c);
-    SET_ONLY_C(svt_av2_quantize_b_qm, svt_aom_quantize_b_c);
+    SET_NEON(svt_av2_quantize_b_qm, svt_aom_quantize_b_c, svt_av2_quantize_b_qm_neon);
     SET_ONLY_C(svt_av2_quantize_fp, svt_av2_quantize_fp_c);
     SET_ONLY_C(svt_av2_quantize_fp_32x32, svt_av2_quantize_fp_32x32_c);
     SET_ONLY_C(svt_av2_quantize_fp_64x64, svt_av2_quantize_fp_64x64_c);
     SET_ONLY_C(av2_highbd_quantize_fp, av2_highbd_quantize_fp_c);
-    SET_ONLY_C(svt_av2_quantize_fp_qm, svt_av2_quantize_fp_qm_c);
+    SET_NEON(svt_av2_quantize_fp_qm, svt_av2_quantize_fp_qm_c, svt_av2_quantize_fp_qm_neon);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
-    SET_ONLY_C(svt_av2_highbd_quantize_fp_qm, svt_av2_highbd_quantize_fp_qm_c);
+    SET_NEON(svt_av2_highbd_quantize_fp_qm, svt_av2_highbd_quantize_fp_qm_c, svt_av2_highbd_quantize_fp_qm_neon);
     SET_NEON(svt_aom_highbd_mse16x16, svt_aom_highbd_mse16x16_c, svt_aom_highbd_mse16x16_neon);
 #endif
 

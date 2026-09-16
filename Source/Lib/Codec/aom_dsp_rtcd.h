@@ -1280,6 +1280,30 @@ void svt_lbd_fwd_txfm2d_4x8_neon(int16_t* input, int32_t* coeff, uint32_t stride
 void svt_lbd_fwd_txfm2d_8x4_neon(int16_t* input, int32_t* coeff, uint32_t stride, TxType tx_type);
 void svt_lbd_fwd_txfm2d_4x16_neon(int16_t* input, int32_t* coeff, uint32_t stride, TxType tx_type);
 void svt_lbd_fwd_txfm2d_16x4_neon(int16_t* input, int32_t* coeff, uint32_t stride, TxType tx_type);
+
+/* Neon quantize-matrix kernels. */
+void svt_av2_quantize_fp_qm_neon(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
+                                 const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr,
+                                 TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr,
+                                 uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan, const QmVal* qm_ptr,
+                                 const QmVal* iqm_ptr, int16_t log_scale);
+void svt_av2_highbd_quantize_fp_qm_neon(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
+                                        const int32_t* round_ptr, const int32_t* quant_ptr,
+                                        const int32_t* quant_shift_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr,
+                                        const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan,
+                                        const int16_t* iscan, const QmVal* qm_ptr, const QmVal* iqm_ptr,
+                                        int16_t log_scale);
+void svt_av2_quantize_b_qm_neon(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
+                                const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr,
+                                TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr,
+                                uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan, const QmVal* qm_ptr,
+                                const QmVal* iqm_ptr, const int32_t log_scale);
+void svt_av2_highbd_quantize_b_qm_neon(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
+                                       const int32_t* round_ptr, const int32_t* quant_ptr,
+                                       const int32_t* quant_shift_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr,
+                                       const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan,
+                                       const int16_t* iscan, const QmVal* qm_ptr, const QmVal* iqm_ptr,
+                                       const int32_t log_scale);
 #endif
 
 #ifdef ARCH_X86_64
