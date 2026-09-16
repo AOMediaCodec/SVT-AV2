@@ -2307,8 +2307,7 @@ void svt_aom_sig_deriv_pre_analysis_pcs(PictureParentControlSet* pcs) {
 Input   : encoder mode and tune
 Output  : Pre-Analysis signal(s)
 ******************************************************/
-void svt_aom_sig_deriv_pre_analysis_scs(SequenceControlSet* scs) {
-    const int8_t enc_mode   = scs->static_config.enc_mode;
+void svt_aom_sig_deriv_pre_analysis_scs(SequenceControlSet* scs, int8_t enc_mode) {
     const bool   allintra   = scs->allintra;
     const bool   rtc_tune   = scs->static_config.rtc;
     uint8_t      ii_allowed = 0;
@@ -2359,20 +2358,23 @@ void svt_aom_sig_deriv_pre_analysis_scs(SequenceControlSet* scs) {
         svt_aom_derive_input_resolution(&init_input_resolution,
                                         scs->max_initial_input_luma_width * scs->max_initial_input_luma_height);
         scs->seq_header.enable_restoration = allintra
-            ? svt_aom_get_enable_restoration_allintra(scs->static_config.enc_mode,
-                                                      scs->static_config.enable_restoration_filtering)
-            : rtc_tune
-            ? svt_aom_get_enable_restoration_rtc(
-                  scs->static_config.enc_mode, scs->static_config.enable_restoration_filtering, init_input_resolution)
-            : svt_aom_get_enable_restoration_default(
-                  scs->static_config.enc_mode, scs->static_config.enable_restoration_filtering, init_input_resolution);
+            ? svt_aom_get_enable_restoration_allintra(enc_mode, scs->static_config.enable_restoration_filtering)
+            : rtc_tune ? svt_aom_get_enable_restoration_rtc(
+                             enc_mode, scs->static_config.enable_restoration_filtering, init_input_resolution)
+                       : svt_aom_get_enable_restoration_default(
+                             enc_mode, scs->static_config.enable_restoration_filtering, init_input_resolution);
     } else {
         ResolutionRange fr_res;
         svt_aom_derive_input_resolution(&fr_res,
                                         scs->max_initial_input_luma_width * scs->max_initial_input_luma_height);
-        const uint8_t auto_en = allintra ? svt_aom_get_enable_restoration_allintra(scs->static_config.enc_mode, DEFAULT)
-            : rtc_tune ? svt_aom_get_enable_restoration_rtc(scs->static_config.enc_mode, DEFAULT, fr_res)
-                       : svt_aom_get_enable_restoration_default(scs->static_config.enc_mode, DEFAULT, fr_res);
+        uint8_t auto_en;
+        if (allintra) {
+            auto_en = svt_aom_get_enable_restoration_allintra(enc_mode, DEFAULT);
+        } else if (rtc_tune) {
+            auto_en = svt_aom_get_enable_restoration_rtc(enc_mode, DEFAULT, fr_res);
+        } else {
+            auto_en = svt_aom_get_enable_restoration_default(enc_mode, DEFAULT, fr_res);
+        }
         scs->seq_header.enable_restoration = (scs->static_config.enable_restoration_filtering && auto_en) ? 1 : 0;
     }
 #endif
@@ -6665,13 +6667,13 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
 /****************************************************
 * svt_aom_set_mfmv_config: enable/disable mfmv based on the enc_mode, input_res and pred_structure at sequence level
 ****************************************************/
-void svt_aom_set_mfmv_config(SequenceControlSet* scs) {
+void svt_aom_set_mfmv_config(SequenceControlSet* scs, int8_t enc_mode) {
     if (scs->static_config.enable_mfmv == DEFAULT) {
         const bool rtc_tune = scs->static_config.rtc;
         if (rtc_tune) {
             scs->mfmv_enabled = 0;
         } else {
-            if (scs->static_config.enc_mode <= ENC_M10) {
+            if (enc_mode <= ENC_M10) {
                 scs->mfmv_enabled = 1;
             } else {
                 scs->mfmv_enabled = 0;

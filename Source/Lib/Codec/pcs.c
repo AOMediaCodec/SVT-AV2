@@ -404,7 +404,7 @@ static int alloc_mi(CommonModeInfoParams* mi_params, AV2_COMMON* cm, int height)
 /*
 pcs_update_param: update the parameters in PictureParentControlSet for changing the resolution on the fly
 */
-SvtErrorType pcs_update_param(PictureControlSet* pcs) {
+SvtErrorType pcs_update_param(PictureControlSet* pcs, int8_t enc_mode) {
     SequenceControlSet* scs = pcs->scs;
     // Max/Min CU Sizes
     const uint32_t max_blk_size = scs->super_block_size;
@@ -463,7 +463,7 @@ SvtErrorType pcs_update_param(PictureControlSet* pcs) {
         }
     }
     pcs->mi_stride = picture_sb_w * (scs->sb_size >> MI_SIZE_LOG2);
-    if (svt_aom_get_tip_level(scs->static_config.enc_mode)) {
+    if (svt_aom_get_tip_level(enc_mode)) {
         avm_realloc_tip_frame_buffer(&pcs->tip_frame.buf,
                                      scs->max_input_luma_width,
                                      scs->max_input_luma_height,
