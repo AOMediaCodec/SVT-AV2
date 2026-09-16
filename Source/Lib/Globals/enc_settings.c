@@ -245,12 +245,11 @@ SvtErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
 
     const int32_t min_config_qindex = svt_av2_get_min_config_qindex(config->encoder_bit_depth);
     const int32_t max_config_qindex = (int32_t)svt_av2_get_max_config_qindex();
+    const int32_t qindex_offset = svt_av2_get_qindex_bit_depth_offset(config->encoder_bit_depth);
+    const int32_t min_qindex    = min_config_qindex + qindex_offset;
+    const int32_t max_qindex    = max_config_qindex + qindex_offset;
 
-    config->max_qp_allowed               = svt_av2_get_max_config_qindex();
-    config->min_qp_allowed               = svt_av2_get_min_config_qindex(config->encoder_bit_depth);
-
-
-    if (config->qp < min_config_qindex || config->qp > max_config_qindex) {
+    if (config->qp < min_qindex || config->qp > max_qindex) {
         SVT_ERROR("%s must be [%d - %d]\n", config->aq_mode ? "CRF" : "QIndex", min_config_qindex, max_config_qindex);
         return_error = SVT_ErrorBadParameter;
     }
@@ -335,15 +334,18 @@ SvtErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
         SVT_ERROR("MaxTiles is 128 and MaxTileCols is 16 (Annex A.3) \n");
         return_error = SVT_ErrorBadParameter;
     }
-    if (config->max_qp_allowed < min_config_qindex || config->max_qp_allowed > max_config_qindex) {
-        SVT_ERROR("MaxQIndexAllowed must be [%d - %d]\n", min_config_qindex, max_config_qindex);
-        return_error = SVT_ErrorBadParameter;
-    } else if (config->min_qp_allowed < min_config_qindex || config->min_qp_allowed > max_config_qindex) {
-        SVT_ERROR("MinQIndexAllowed must be [%d - %d]\n", min_config_qindex, max_config_qindex);
-        return_error = SVT_ErrorBadParameter;
-    } else if (config->min_qp_allowed > config->max_qp_allowed) {
-        SVT_ERROR("MinQIndexAllowed must be smaller than or equal to MaxQIndexAllowed\n");
-        return_error = SVT_ErrorBadParameter;
+    
+    if (!config->lossless) {
+        if (config->max_qp_allowed < min_qindex || config->max_qp_allowed > max_qindex) {
+            SVT_ERROR("MaxQIndexAllowed must be [%d - %d]\n", min_config_qindex, max_config_qindex);
+            return_error = SVT_ErrorBadParameter;
+        } else if (config->min_qp_allowed < min_qindex || config->min_qp_allowed > max_qindex) {
+            SVT_ERROR("MinQIndexAllowed must be [%d - %d]\n", min_config_qindex, max_config_qindex);
+            return_error = SVT_ErrorBadParameter;
+        } else if (config->min_qp_allowed > config->max_qp_allowed) {
+            SVT_ERROR("MinQIndexAllowed must be smaller than or equal to MaxQIndexAllowed\n");
+            return_error = SVT_ErrorBadParameter;
+        }
     }
     if (config->use_fixed_qindex_offsets > 2) {
         SVT_ERROR("The use_fixed_q_offsets must be [0 - 2] \n");
@@ -849,7 +851,7 @@ SvtErrorType svt_av2_set_default_params(SvtAv2EncConfiguration* config_ptr) {
     config_ptr->target_bit_rate              = DEFAULT_TBR;
     config_ptr->max_bit_rate                 = 0;
     config_ptr->max_qp_allowed               = svt_av2_get_max_config_qindex();
-    config_ptr->min_qp_allowed               = svt_av2_get_min_config_qindex(config_ptr->encoder_bit_depth);
+    config_ptr->min_qp_allowed               = SVT_AV2_MIN_QP_AUTO;
     config_ptr->aq_mode                      = 2;
     config_ptr->enc_mode                     = ENC_M8;
     config_ptr->intra_period_length          = -2;

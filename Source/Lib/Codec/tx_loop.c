@@ -476,7 +476,7 @@ static void av2_cfl_rd_pick_alpha(ModeDecisionContext* ctx, AV2_COMMON* cm, BLOC
                                   uint64_t best_dist[CFL_PRED_PLANES], int best_coeff_rate[CFL_PRED_PLANES]) {
     MACROBLOCKD* const     xd         = &ctx->av2x->e_mbd;
     MB_MODE_INFO* const    mbmi       = xd->mi[0];
-    const uint32_t         rdmult     = ctx->rdmult[SVT_8_BIT_MD];
+    const uint32_t         rdmult     = ctx->rdmult[ctx->hbd_md ? SVT_10_BIT_MD : SVT_8_BIT_MD];
     const ModeCosts* const mode_costs = &ctx->md_rate_est_ctx->mode_costs;
     const int              cfl_ctx    = get_cfl_ctx(xd);
     // CfL-flag signaling cost; constant across joint signs
@@ -630,7 +630,8 @@ static void av2_compute_cfl_mhccp(PictureControlSet* pcs, ModeDecisionContext* c
 static uint64_t av2_cfl_rd_pick_mh_dir(PictureControlSet* pcs, ModeDecisionContext* ctx, MACROBLOCKD* xd,
                                        ModeDecisionCandidateBuffer* cand_bf, AV2_COMMON* cm, BLOCK_SIZE uv_bsize,
                                        uint8_t mh_size_group, uint8_t* best_mh_dir, int* out_coeff_rate) {
-    const uint32_t         rdmult     = ctx->rdmult[SVT_8_BIT_MD];
+    
+    const uint32_t         rdmult     = ctx->rdmult[ctx->hbd_md ? SVT_10_BIT_MD : SVT_8_BIT_MD];
     const ModeCosts* const mode_costs = &ctx->md_rate_est_ctx->mode_costs;
     uint64_t               best_dist  = 0;
     int                    best_coeff = 0;
@@ -742,8 +743,8 @@ static void av2_cfl_prediction(PictureControlSet* pcs, ModeDecisionContext* ctx,
         mhccp_dist = av2_cfl_rd_pick_mh_dir(
             pcs, ctx, xd, cand_bf, cm, cfl_uv_bsize, mh_size_group, &best_mh_dir, &mhccp_coeff_rate);
     }
-
-    const uint32_t         rdmult     = ctx->rdmult[SVT_8_BIT_MD];
+    
+    const uint32_t         rdmult     = ctx->rdmult[ctx->hbd_md ? SVT_10_BIT_MD : SVT_8_BIT_MD];
     const ModeCosts* const mode_costs = &ctx->md_rate_est_ctx->mode_costs;
 
     // non-CFL: restore its mode-info, then measure (CfL-off flag + uv-mode rate).

@@ -1263,7 +1263,9 @@ void svt_aom_full_cost(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* ca
     MACROBLOCKD* const xd            = &x->e_mbd;
     MB_MODE_INFO*      mbmi          = &cand_bf->cand->mbmi;
     const int          skip_txfm_ctx = av2_get_skip_txfm_context(xd);
-    int64_t            recon_dist    = (int64_t)cand_bf->full_dist << 4;
+
+    const uint64_t     pred_dist_rd  = svt_aom_sse_to_8bit(pred_dist << 4, ctx->hbd_md);
+    int64_t            recon_dist    = (int64_t)svt_aom_sse_to_8bit((uint64_t)cand_bf->full_dist << 4, ctx->hbd_md);
     int                coeff_rate    = x->svt_rdoq_rate[0] + x->svt_rdoq_rate[1] + x->svt_rdoq_rate[2];
     if (is_inter_block(mbmi, xd->tree_type)) {
         // Decide if block should be signalled as skip_txfm (send no coeffs)
@@ -1272,12 +1274,12 @@ void svt_aom_full_cost(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* ca
                 lambda, (coeff_rate + ctx->md_rate_est_ctx->mode_costs.skip_txfm_cost[skip_txfm_ctx][0]), recon_dist);
 
             const uint64_t skip_cost = RDCOST(
-                lambda, ctx->md_rate_est_ctx->mode_costs.skip_txfm_cost[skip_txfm_ctx][1], pred_dist << 4);
+                lambda, ctx->md_rate_est_ctx->mode_costs.skip_txfm_cost[skip_txfm_ctx][1], pred_dist_rd);
 
             // Update signals to correspond to skip_txfm values (no coeffs, etc.)
             if (skip_cost < non_skip_cost) {
                 coeff_rate                                    = 0;
-                recon_dist                                    = pred_dist << 4;
+                recon_dist                                    = (int64_t)pred_dist_rd;
                 cand_bf->block_has_coeff                      = 0;
                 cand_bf->y_has_coeff                          = 0;
                 cand_bf->u_has_coeff                          = 0;

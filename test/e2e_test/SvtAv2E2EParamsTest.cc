@@ -25,6 +25,7 @@
 #include "SvtAv2E2EFramework.h"
 #include "../api_test/params.h"
 #include "RefDecoder.h"
+#include "utility.h"
 
 /**
  * @brief SVT-AV2 encoder parameter coverage E2E test
@@ -139,15 +140,23 @@ class CodingOptionTest : public SvtAv2E2ETestFramework {
                 << " got " << stream_info->max_intra_period;
         }
 
-        // verify QP Setting
-        uint32_t actual_min_qp = get_qp(stream_info->min_qindex);
-        uint32_t actual_max_qp = get_qp(stream_info->max_qindex);
-        EXPECT_LE(config->min_qp_allowed, actual_min_qp)
-            << "Min qp allowd " << config->min_qp_allowed << " actual "
-            << actual_min_qp;
-        EXPECT_GE(config->max_qp_allowed, actual_max_qp)
-            << "Max qp allowd " << config->max_qp_allowed << " actual "
-            << actual_max_qp;
+        // verify QP Setting. The config fields are user facing, so shift them
+        // into the internal q-index domain the bitstream is written in, and
+        // resolve the bit-depth dependent minimum first.
+        const int32_t qindex_offset =
+            svt_av2_get_qindex_bit_depth_offset(config->encoder_bit_depth);
+        const int32_t expect_min_qp =
+            (config->min_qp_allowed == SVT_AV2_MIN_QP_AUTO
+                 ? svt_av2_get_min_config_qindex(config->encoder_bit_depth)
+                 : config->min_qp_allowed) +
+            qindex_offset;
+        const int32_t expect_max_qp = config->max_qp_allowed + qindex_offset;
+        int32_t actual_min_qp = (int32_t)get_qp(stream_info->min_qindex);
+        int32_t actual_max_qp = (int32_t)get_qp(stream_info->max_qindex);
+        EXPECT_LE(expect_min_qp, actual_min_qp)
+            << "Min qp allowd " << expect_min_qp << " actual " << actual_min_qp;
+        EXPECT_GE(expect_max_qp, actual_max_qp)
+            << "Max qp allowd " << expect_max_qp << " actual " << actual_max_qp;
         if (config->rate_control_mode == SVT_AV2_RC_MODE_CQP_OR_CRF) {
             EXPECT_EQ(actual_min_qp, actual_max_qp)
                 << "QP fluctuate in const qp mode";

@@ -1677,9 +1677,9 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
         if (enc_mode <= ENC_MR) {
             pcs->hbd_md = 1;
         } else if (enc_mode <= ENC_M5) {
-            pcs->hbd_md = is_base ? 2 : 0;
+            pcs->hbd_md = 1;//is_base ? 2 : 0;    //forcing full 10b for now
         } else {
-            pcs->hbd_md = is_islice ? 2 : 0;
+            pcs->hbd_md =  1;// is_islice ? 2 : 0;
         }
     } else {
         pcs->hbd_md = scs->enable_hbd_mode_decision;
@@ -3122,7 +3122,7 @@ static void set_rdoq_controls(ModeDecisionContext* ctx, uint8_t rdoq_level) {
 /*
  * Control TCQ
 */
-static void set_tcq_controls(ModeDecisionContext* ctx, uint8_t tcq_level) {
+static void set_tcq_controls(ModeDecisionContext* ctx, uint8_t tcq_level, uint32_t encoder_bit_depth) {
     TcqCtrls* tcq_ctrls = &ctx->tcq_ctrls;
 
     switch (tcq_level) {
@@ -3140,6 +3140,11 @@ static void set_tcq_controls(ModeDecisionContext* ctx, uint8_t tcq_level) {
     default:
         assert(0);
         break;
+    }
+   
+    // Adjust the the th for 10b - Revist for  SVT_8_BIT_MD  CHKN_TODO_10B
+    if (tcq_ctrls->enabled && tcq_ctrls->dead_zoning_q_th) {
+        tcq_ctrls->dead_zoning_q_th += svt_av2_get_qindex_bit_depth_offset(encoder_bit_depth);
     }
 }
 
@@ -3193,7 +3198,7 @@ static void set_interpolation_search_level_ctrls(ModeDecisionContext* ctx, uint8
         assert(0);
         break;
     }
-    ifs_ctrls->level = IFS_OFF; //CHKN_10B_TEMP
+    //ifs_ctrls->level = IFS_OFF; //CHKN_10B_TEMP
 }
 
 uint8_t svt_aom_set_chroma_controls(ModeDecisionContext* ctx, uint8_t uv_level) {
@@ -3278,7 +3283,7 @@ uint8_t svt_aom_get_wm_level_default(EncMode enc_mode, uint8_t is_not_last_layer
     } else {
         wm_level = 0;
     }
-    wm_level = 0;   //CHKN_10B_TEMP
+    //wm_level = 0;   //CHKN_10B_TEMP
     return wm_level;
 }
 
@@ -3311,7 +3316,7 @@ uint8_t svt_aom_get_cwp_level_allintra(EncMode enc_mode) {
 uint8_t svt_aom_get_tip_level(EncMode enc_mode) {
     (void)enc_mode;
     uint8_t tip_level = 1;
-    tip_level = 0;  //CHKN_10B_TEMP
+    //tip_level = 0;  //CHKN_10B_TEMP
     return tip_level;
 }
 
@@ -5111,7 +5116,7 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         break;
     }
 
-    ctrls->use_sq_only                 = 1; //CHKN_10B_TEMP
+    //ctrls->use_sq_only                 = 1; //CHKN_10B_TEMP
 
     // If only using square blocks, don't skip testing H/V based on their relative rates
     // because only one should be tested anyway and skipping may result in some depths not
@@ -5164,7 +5169,7 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
     }
 
     set_rdoq_controls(ctx, pcs->rdoq_level);
-    set_tcq_controls(ctx, pcs->tcq_level);
+    set_tcq_controls(ctx, pcs->tcq_level, pcs->scs->static_config.encoder_bit_depth);
     set_inter_intra_ctrls(ctx, pcs->inter_intra_level);
     set_txs_controls(pcs, ctx, pcs->txs_level);
     // Set md_allow_intrabc @ MD
@@ -5259,7 +5264,7 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
     }
 
     set_rdoq_controls(ctx, pcs->rdoq_level);
-    set_tcq_controls(ctx, pcs->tcq_level);
+    set_tcq_controls(ctx, pcs->tcq_level, pcs->scs->static_config.encoder_bit_depth);
     set_inter_intra_ctrls(ctx, pcs->inter_intra_level);
     set_txs_controls(pcs, ctx, pcs->txs_level);
     // Set md_allow_intrabc @ MD
@@ -5349,7 +5354,7 @@ void svt_aom_sig_deriv_enc_dec_allintra(PictureControlSet* pcs, ModeDecisionCont
     }
 
     set_rdoq_controls(ctx, pcs->rdoq_level);
-    set_tcq_controls(ctx, pcs->tcq_level);
+    set_tcq_controls(ctx, pcs->tcq_level, pcs->scs->static_config.encoder_bit_depth);
     set_inter_intra_ctrls(ctx, 0);
     set_txs_controls(pcs, ctx, pcs->txs_level);
     // Set md_allow_intrabc @ MD
