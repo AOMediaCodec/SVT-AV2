@@ -46,8 +46,8 @@ double get_scale_factor(const Txfm2dFlipCfg &cfg, const int tx_width,
 void reference_txfm_2d(const double *in, double *out, TxType tx_type,
                        TxSize tx_size, double scale_factor) {
     // Get transform type and size of each dimension.
-    const TxType1D column_type = vtx_tab[tx_type];
-    const TxType1D row_type = htx_tab[tx_type];
+    const TX_TYPE_1D column_type = vtx_tab[tx_type];
+    const TX_TYPE_1D row_type = htx_tab[tx_type];
     const int tx_width = tx_size_wide[tx_size];
     const int tx_height = tx_size_high[tx_size];
     double *tmp_input = new double[tx_width * tx_height];
@@ -186,7 +186,8 @@ void reference_adst_1d(const double *in, double *out, int size) {
     }
 }
 
-void reference_txfm_1d(TxType1D type, const double *in, double *out, int size) {
+void reference_txfm_1d(TX_TYPE_1D type, const double *in, double *out,
+                       int size) {
     switch (type) {
     case DCT_1D: reference_dct_1d(in, out, size); break;
     case ADST_1D:
@@ -196,7 +197,7 @@ void reference_txfm_1d(TxType1D type, const double *in, double *out, int size) {
     }
 }
 
-TxType1D get_txfm1d_types(TxfmType txfm_type) {
+TX_TYPE_1D get_txfm1d_types(TxfmType txfm_type) {
     switch (txfm_type) {
     case TXFM_TYPE_DCT4:
     case TXFM_TYPE_DCT8:

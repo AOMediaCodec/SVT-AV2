@@ -359,6 +359,7 @@ set(avm_compat_files
         avm_compat/avm/avm_integer.c
         avm_compat/avm_dsp/avm_dsp_common.h
          avm_compat/avm_dsp/sad.c
+         avm_compat/avm_dsp/sum_squares.c
         avm_compat/avm_dsp/blend.h
         avm_compat/avm_dsp/blend_a64_mask.c
         avm_compat/avm_dsp/subtract.c
@@ -418,8 +419,10 @@ set(avm_compat_files
         avm_compat/av2/encoder/encodemb.c
         avm_compat/av2/encoder/trellis_quant.h
         avm_compat/av2/encoder/trellis_quant.c
-        avm_compat/av2/encoder/avm_tx_search.h
-        avm_compat/av2/encoder/avm_tx_search.c
+        avm_compat/av2/encoder/tx_search.h
+        avm_compat/av2/encoder/tx_search.c
+        avm_compat/av2/encoder/tx_cache.h
+        avm_compat/av2/encoder/tx_cache.c
         avm_compat/av2/encoder/hybrid_fwd_txfm.h
         avm_compat/av2/encoder/hybrid_fwd_txfm.c
         avm_compat/av2/encoder/encodetxb.h

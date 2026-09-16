@@ -581,8 +581,8 @@ void inv_transform_1d_c(const int* src, int* dst, int shift, int line, int skip_
 }
 
 void inv_txfm_c(const tran_low_t* input, uint16_t* dest, int stride, const TxfmParam* txfm_param) {
-    const TX_SIZE tx_size = txfm_param->tx_size;
-    TX_TYPE       tx_type = txfm_param->tx_type;
+    const TX_SIZE   tx_size         = txfm_param->tx_size;
+    PRIMARY_TX_TYPE primary_tx_type = txfm_param->primary_tx_type;
 
     int            width         = AVMMIN(MAX_TX_SIZE >> 1, tx_size_wide[tx_size]);
     int            height        = AVMMIN(MAX_TX_SIZE >> 1, tx_size_high[tx_size]);
@@ -597,13 +597,13 @@ void inv_txfm_c(const tran_low_t* input, uint16_t* dest, int stride, const TxfmP
     const int col_rng_max = (1 << txfm_param->bd) - 1;
 
     if (txfm_param->lossless) {
-        assert(tx_type == DCT_DCT);
+        assert(primary_tx_type == DCT_DCT);
         av2_highbd_iwht4x4_add(input, dest, stride, txfm_param->eob, txfm_param->bd);
         return;
     }
 
-    int tx_type_row = g_hor_tx_type[tx_type];
-    int tx_type_col = g_ver_tx_type[tx_type];
+    int tx_type_row = g_hor_tx_type[primary_tx_type];
+    int tx_type_col = g_ver_tx_type[primary_tx_type];
 
     if (txfm_param->use_ddt) {
         const int use_ddt_row = (width == 4 && REPLACE_ADST4) || (width == 8 && REPLACE_ADST8) ||
@@ -775,14 +775,14 @@ void av2_highbd_iwht4x4_horz_add(const tran_low_t* input, uint16_t* dest, int st
 // inverse transform for 4x4 dpcm lossless vertical mode
 void av2_highbd_inv_txfm_add_4x4_vert_c(const tran_low_t* input, uint16_t* dest, int stride,
                                         const TxfmParam* txfm_param) {
-    assert(av2_ext_tx_used[txfm_param->tx_set_type][txfm_param->tx_type]);
-    int           eob      = txfm_param->eob;
-    int           bd       = txfm_param->bd;
-    int           lossless = txfm_param->lossless;
-    const TX_TYPE tx_type  = txfm_param->tx_type;
+    assert(av2_ext_tx_used[txfm_param->tx_set_type][txfm_param->primary_tx_type]);
+    int                   eob             = txfm_param->eob;
+    int                   bd              = txfm_param->bd;
+    int                   lossless        = txfm_param->lossless;
+    const PRIMARY_TX_TYPE primary_tx_type = txfm_param->primary_tx_type;
     if (lossless) {
-        assert(tx_type == DCT_DCT);
-        (void)tx_type;
+        assert(primary_tx_type == DCT_DCT);
+        (void)primary_tx_type;
         av2_highbd_iwht4x4_vert_add(input, dest, stride, eob, bd);
         return;
     }
@@ -791,14 +791,14 @@ void av2_highbd_inv_txfm_add_4x4_vert_c(const tran_low_t* input, uint16_t* dest,
 // inverse transform for 4x4 dpcm lossless horizontal mode
 void av2_highbd_inv_txfm_add_4x4_horz_c(const tran_low_t* input, uint16_t* dest, int stride,
                                         const TxfmParam* txfm_param) {
-    assert(av2_ext_tx_used[txfm_param->tx_set_type][txfm_param->tx_type]);
-    int           eob      = txfm_param->eob;
-    int           bd       = txfm_param->bd;
-    int           lossless = txfm_param->lossless;
-    const TX_TYPE tx_type  = txfm_param->tx_type;
+    assert(av2_ext_tx_used[txfm_param->tx_set_type][txfm_param->primary_tx_type]);
+    int                   eob             = txfm_param->eob;
+    int                   bd              = txfm_param->bd;
+    int                   lossless        = txfm_param->lossless;
+    const PRIMARY_TX_TYPE primary_tx_type = txfm_param->primary_tx_type;
     if (lossless) {
-        assert(tx_type == DCT_DCT);
-        (void)tx_type;
+        assert(primary_tx_type == DCT_DCT);
+        (void)primary_tx_type;
         av2_highbd_iwht4x4_horz_add(input, dest, stride, eob, bd);
         return;
     }
@@ -808,7 +808,7 @@ static void init_txfm_param(const MACROBLOCKD* xd, int plane, TX_SIZE tx_size, T
                             int reduced_tx_set, int use_ddt, TxfmParam* txfm_param) {
     (void)plane;
     MB_MODE_INFO* const mbmi           = xd->mi[0];
-    txfm_param->tx_type                = get_primary_tx_type(tx_type);
+    txfm_param->primary_tx_type        = tx_type.primary_tx;
     txfm_param->sec_tx_set             = 0;
     txfm_param->sec_tx_type            = 0;
     txfm_param->intra_mode             = get_intra_mode(mbmi, plane);
@@ -816,18 +816,18 @@ static void init_txfm_param(const MACROBLOCKD* xd, int plane, TX_SIZE tx_size, T
     const int width                    = tx_size_wide[tx_size];
     const int height                   = tx_size_high[tx_size];
     bool      mode_dependent_condition = (txfm_param->is_inter
-                                              ? (txfm_param->tx_type == DCT_DCT && width >= 16 && height >= 16)
+                                              ? (txfm_param->primary_tx_type == DCT_DCT && width >= 16 && height >= 16)
                                               : txfm_param->intra_mode < PAETH_PRED);
     if (mode_dependent_condition && !xd->lossless[mbmi->segment_id]) {
         // updated EOB condition
-        txfm_param->sec_tx_type = get_secondary_tx_type(tx_type);
-        txfm_param->sec_tx_set  = get_secondary_tx_set(tx_type);
+        txfm_param->sec_tx_type = tx_type.sec_tx;
+        txfm_param->sec_tx_set  = tx_type.sec_set;
     }
     txfm_param->tx_size = tx_size;
     // EOB needs to adjusted after inverse IST
     if (txfm_param->sec_tx_type) {
-        const int st_size_class = (width == 8 && height == 8 && txfm_param->tx_type == DCT_DCT) ? 1
-            : (width >= 8 && height >= 8) ? (txfm_param->tx_type == DCT_DCT ? 2 : 3)
+        const int st_size_class = (width == 8 && height == 8 && txfm_param->primary_tx_type == DCT_DCT) ? 1
+            : (width >= 8 && height >= 8) ? (txfm_param->primary_tx_type == DCT_DCT ? 2 : 3)
                                           : 0;
         txfm_param->eob         = (st_size_class == 0) ? IST_4x4_HEIGHT
                     : (st_size_class == 1)             ? IST_8x8_HEIGHT_RED
@@ -843,16 +843,16 @@ static void init_txfm_param(const MACROBLOCKD* xd, int plane, TX_SIZE tx_size, T
 }
 
 void av2_highbd_inv_txfm_add_c(const tran_low_t* input, uint16_t* dest, int stride, const TxfmParam* txfm_param) {
-    assert(av2_ext_tx_used[txfm_param->tx_set_type][txfm_param->tx_type]);
+    assert(av2_ext_tx_used[txfm_param->tx_set_type][txfm_param->primary_tx_type]);
     inv_txfm(input, dest, stride, txfm_param);
 }
 
 // inverse transform for dpcm lossless horizontal mode
 void av2_highbd_inv_txfm_add_horz_c(const tran_low_t* input, uint16_t* dest, int stride, const TxfmParam* txfm_param) {
-    assert(av2_ext_tx_used[txfm_param->tx_set_type][txfm_param->tx_type]);
+    assert(av2_ext_tx_used[txfm_param->tx_set_type][txfm_param->primary_tx_type]);
     const TX_SIZE tx_size = txfm_param->tx_size;
     assert(txfm_param->lossless);
-    if (txfm_param->tx_type == IDTX) {
+    if (txfm_param->primary_tx_type == IDTX) {
         av2_lossless_inv_idtx_add_horz(input, dest, stride, txfm_param);
         return;
     }
@@ -868,10 +868,10 @@ void av2_highbd_inv_txfm_add_horz_c(const tran_low_t* input, uint16_t* dest, int
 
 // inverse transform for dpcm lossless vertical mode
 void av2_highbd_inv_txfm_add_vert_c(const tran_low_t* input, uint16_t* dest, int stride, const TxfmParam* txfm_param) {
-    assert(av2_ext_tx_used[txfm_param->tx_set_type][txfm_param->tx_type]);
+    assert(av2_ext_tx_used[txfm_param->tx_set_type][txfm_param->primary_tx_type]);
     const TX_SIZE tx_size = txfm_param->tx_size;
     assert(txfm_param->lossless);
-    if (txfm_param->tx_type == IDTX) {
+    if (txfm_param->primary_tx_type == IDTX) {
         av2_lossless_inv_idtx_add_vert(input, dest, stride, txfm_param);
         return;
     }
@@ -912,7 +912,7 @@ void av2_inv_cross_chroma_tx_block(tran_low_t* dqcoeff_c1, tran_low_t* dqcoeff_c
 static void av2_highbd_inv_txfm_add_master(const tran_low_t* input, uint16_t* dest, int stride,
                                            const TxfmParam* txfm_param) {
     if (txfm_param->lossless) {
-        if (txfm_param->tx_type == IDTX) {
+        if (txfm_param->primary_tx_type == IDTX) {
             av2_lossless_inv_idtx_add(input, dest, stride, txfm_param);
             return;
         }
@@ -930,8 +930,9 @@ void av2_inverse_transform_block(const MACROBLOCKD* xd, const tran_low_t* dqcoef
 
     TxfmParam txfm_param;
     init_txfm_param(xd, plane, tx_size, tx_type, eob, reduced_tx_set, use_ddt, &txfm_param);
-    assert(av2_ext_tx_used[txfm_param.tx_set_type][txfm_param.tx_type]);
-    assert(IMPLIES(txfm_param.sec_tx_type, block_signals_sec_tx_type(xd, tx_size, txfm_param.tx_type, txfm_param.eob)));
+    assert(av2_ext_tx_used[txfm_param.tx_set_type][txfm_param.primary_tx_type]);
+    assert(IMPLIES(txfm_param.sec_tx_type,
+                   block_signals_sec_tx_type(xd, tx_size, txfm_param.primary_tx_type, txfm_param.eob)));
 
     // Work buffer for secondary transform
     DECLARE_ALIGNED(32, tran_low_t, temp_dqcoeff[MAX_TX_SQUARE]);
@@ -986,7 +987,7 @@ void inv_stxfm_c(tran_low_t* src, tran_low_t* dst, const PREDICTION_MODE mode, c
 }
 
 void av2_inv_stxfm(tran_low_t* coeff, TxfmParam* txfm_param) {
-    const TX_TYPE stx_type = txfm_param->sec_tx_type;
+    const SEC_TX_TYPE stx_type = txfm_param->sec_tx_type;
 
     const int width  = tx_size_wide[txfm_param->tx_size] <= 32 ? tx_size_wide[txfm_param->tx_size] : 32;
     const int height = tx_size_high[txfm_param->tx_size] <= 32 ? tx_size_high[txfm_param->tx_size] : 32;
@@ -999,7 +1000,7 @@ void av2_inv_stxfm(tran_low_t* coeff, TxfmParam* txfm_param) {
         const int      sb_size = (width >= 8 && height >= 8) ? 8 : 4;
         const int16_t* scan_order_out;
         // Align scan order of IST with primary transform scan order
-        const SCAN_ORDER*    scan_order_in = get_scan(txfm_param->tx_size, txfm_param->tx_type);
+        const SCAN_ORDER*    scan_order_in = get_scan(txfm_param->tx_size, txfm_param->primary_tx_type);
         const int16_t* const scan          = scan_order_in->scan;
         tran_low_t           buf0[64] = {0}, buf1[64] = {0};
         tran_low_t*          tmp = buf0;
@@ -1021,7 +1022,7 @@ void av2_inv_stxfm(tran_low_t* coeff, TxfmParam* txfm_param) {
                 "[inv stx] inter %d ptx %d txs %dx%d tp %d stx_set %d stx_type %d\n"
                 "(stx coeff)\n",
                 txfm_param->is_inter,
-                get_primary_tx_type(txfm_param->tx_type),
+                txfm_param->primary_tx_type,
                 width,
                 height,
                 transpose,
@@ -1046,8 +1047,8 @@ void av2_inv_stxfm(tran_low_t* coeff, TxfmParam* txfm_param) {
         } else {
             scan_order_out = (sb_size == 4) ? stx_scan_orders_4x4[log2width - 2] : stx_scan_orders_8x8[log2width - 2];
         }
-        const int st_size_class = (width == 8 && height == 8 && txfm_param->tx_type == DCT_DCT) ? 1
-            : (width >= 8 && height >= 8) ? (txfm_param->tx_type == DCT_DCT ? 2 : 3)
+        const int st_size_class = (width == 8 && height == 8 && txfm_param->primary_tx_type == DCT_DCT) ? 1
+            : (width >= 8 && height >= 8) ? (txfm_param->primary_tx_type == DCT_DCT ? 2 : 3)
                                           : 0;
         inv_stxfm(buf0, buf1, mode_t, stx_type - 1, st_size_class, txfm_param->bd);
         tmp = buf1;

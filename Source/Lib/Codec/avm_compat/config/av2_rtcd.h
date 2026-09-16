@@ -30,6 +30,18 @@ void av2_build_compound_diffwtd_mask_highbd_c(uint8_t* mask, DIFFWTD_MASK_TYPE m
                                               int bd);
 #define av2_build_compound_diffwtd_mask_highbd av2_build_compound_diffwtd_mask_highbd_c
 
+void av2_fwd_cross_chroma_tx_block_c(tran_low_t* coeff_c1, tran_low_t* coeff_c2, TX_SIZE tx_size, CctxType cctx_type,
+                                     int bd);
+#define av2_fwd_cross_chroma_tx_block av2_fwd_cross_chroma_tx_block_c
+
+int64_t av2_highbd_block_error_c(const tran_low_t* coeff, const tran_low_t* dqcoeff, intptr_t block_size, int64_t* ssz,
+                                 int bd);
+#define av2_highbd_block_error av2_highbd_block_error_c
+
+uint64_t av2_tx_cache_hash_c(const int16_t* residual, int stride, int tx_w, int tx_h, int qindex, int txb_skip_ctx,
+                             int dc_sign_ctx);
+#define av2_tx_cache_hash av2_tx_cache_hash_c
+
 void av2_build_compound_diffwtd_mask_d16_c(uint8_t* mask, DIFFWTD_MASK_TYPE mask_type, const CONV_BUF_TYPE* src0,
                                            int src0_stride, const CONV_BUF_TYPE* src1, int src1_stride, int h, int w,
                                            ConvolveParams* conv_params, int bd);

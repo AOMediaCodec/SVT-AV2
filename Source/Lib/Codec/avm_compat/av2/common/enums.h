@@ -24,6 +24,8 @@
 #ifndef AVM_COMPAT_AV2_COMMON_ENUMS_H_
 #define AVM_COMPAT_AV2_COMMON_ENUMS_H_
 
+#include <assert.h>
+#include <stdbool.h>
 #include <stdint.h>
 #include "../../avm/avm_integer.h"
 #include "../../avm_ports/mem.h"
@@ -319,9 +321,9 @@ enum {
 #define JOINT_AMVD_SCALE_FACTOR_CNT 3
 
 // Max superblock size
- #define MAX_SB_SIZE_LOG2 8
- #define MAX_SB_SIZE (1 << MAX_SB_SIZE_LOG2)
- #define MAX_SB_SQUARE (MAX_SB_SIZE * MAX_SB_SIZE)
+#define MAX_SB_SIZE_LOG2 8
+#define MAX_SB_SIZE (1 << MAX_SB_SIZE_LOG2)
+#define MAX_SB_SQUARE (MAX_SB_SIZE * MAX_SB_SIZE)
 #define BLOCK_128_MI_SIZE_LOG2 5
 
 // Cross-Component Sample Offset (CCSO)
@@ -864,15 +866,16 @@ enum {
 } UENUM1BYTE(TX_MODE);
 typedef TX_MODE TxMode;
 // 1D tx types
-// enum {
-//   DCT_1D,
-//   ADST_1D,
-//   FLIPADST_1D,
-//   IDTX_1D,
-//   DDT_1D,
-//   TX_TYPES_1D,
-// } UENUM1BYTE(TX_TYPE_1D);
+enum {
+  DCT_1D,
+  ADST_1D,
+  FLIPADST_1D,
+  IDTX_1D,
+  DDT_1D,
+  TX_TYPES_1D,
+} UENUM1BYTE(TX_TYPE_1D);
 
+// Primary 2D Transform Types
 enum {
   DCT_DCT,            // DCT in both horizontal and vertical
   ADST_DCT,           // ADST in vertical, DCT in horizontal
@@ -890,11 +893,89 @@ enum {
   H_ADST,             // Identity in vertical, ADST in horizontal
   V_FLIPADST,         // FLIPADST in vertical, identity in horizontal
   H_FLIPADST,         // Identity in vertical, FLIPADST in horizontal
-  TX_TYPES,
-  INVALID_TX_TYPE,
+  PRIMARY_TX_TYPES,
   DCT_ADST_TX_MASK = 0x000F,  // Either DCT or ADST in each direction
-} UENUM2BYTE(TX_TYPE);
-typedef TX_TYPE TxType;  //SV1_
+} UENUM1BYTE(PRIMARY_TX_TYPE);
+
+// Secondary Transform Types / Kernels
+enum {
+  SEC_TX_NONE,
+  SEC_TX_KERNEL_1,
+  SEC_TX_KERNEL_2,
+  SEC_TX_KERNEL_3,
+  SEC_TX_TYPES_COUNT,
+} UENUM1BYTE(SEC_TX_TYPE);
+
+// Secondary Transform Sets
+enum {
+  SEC_TX_SET_0,
+  SEC_TX_SET_1,
+  SEC_TX_SET_2,
+  SEC_TX_SET_3,
+  SEC_TX_SET_4,
+  SEC_TX_SET_5,
+  SEC_TX_SET_6,
+  SEC_TX_SET_COUNT,
+} UENUM1BYTE(SEC_TX_SET);
+
+/*
+ * Unified transform type.
+ *
+ * Access the components through the named fields:
+ *   .primary_tx  primary transform type                (PRIMARY_TX_TYPE)
+ *   .sec_set  secondary transform set,   IST only   (SEC_TX_SET)
+ *   .sec_tx   secondary transform type,  IST only   (SEC_TX_TYPE)
+ * .sec_tx and .sec_set are SEC_TX_NONE / SEC_TX_SET_0 when IST is disabled.
+ *
+ * packed_tx_type aliases all three. It exists only for zero-initialisation
+ * and the size/range asserts. Its layout follows the field order below:
+ * Bits 8~9 of packed_tx_type stores secondary tx_type
+ * Bits 4~7 of packed_tx_type stores secondary tx_set
+ * Bits 0~3 of packed_tx_type stores primary tx_type
+ */
+typedef union {
+  uint16_t packed_tx_type;
+  struct {
+    PRIMARY_TX_TYPE primary_tx : 4;
+    SEC_TX_SET sec_set : 4;
+    SEC_TX_TYPE sec_tx : 2;
+  };
+} TX_TYPE;
+
+// static_assert(sizeof(TX_TYPE) == sizeof(uint16_t),
+//               "TX_TYPE size must exactly be sizeof(uint16_t)");
+
+static AVM_INLINE TX_TYPE pack_tx_type(PRIMARY_TX_TYPE primary_tx,
+                                       SEC_TX_TYPE sec_tx, SEC_TX_SET sec_set) {
+  TX_TYPE tx;
+  tx.packed_tx_type = 0;
+  tx.primary_tx = primary_tx;
+  tx.sec_tx = sec_tx;
+  tx.sec_set = sec_set;
+  return tx;
+}
+
+#define MAKE_TX_TYPE_FROM_PRIMARY_TX_TYPE(primary_tx) \
+  pack_tx_type((primary_tx), SEC_TX_NONE, SEC_TX_SET_0)
+
+/*
+ * Returns Ture if the transform type components are within their valid ranges.
+ */
+static AVM_INLINE bool av2_tx_type_in_range(PRIMARY_TX_TYPE primary_tx,
+                                            SEC_TX_TYPE sec_tx,
+                                            SEC_TX_SET sec_set, int tx_w,
+                                            int tx_h) {
+  const int max_sec_set = (primary_tx != ADST_ADST) ? SEC_TX_SET_COUNT
+                          : (tx_w >= 8 && tx_h >= 8)
+                              ? SEC_TX_SET_COUNT + IST_REDUCED_SET_SIZE
+                              : SEC_TX_SET_COUNT + IST_SET_SIZE;
+  return primary_tx < PRIMARY_TX_TYPES && sec_tx < SEC_TX_TYPES_COUNT &&
+         sec_set < max_sec_set;
+}
+
+typedef PRIMARY_TX_TYPE TxType;  //SV1_
+#define TX_TYPES PRIMARY_TX_TYPES  //SV1_
+
 
 enum {
   DCT2,
@@ -1275,7 +1356,7 @@ typedef uint8_t TXFM_CONTEXT;
 // NOTE: A limited number of unidirectional reference pairs can be signalled for
 //       compound prediction. The use of skip mode, on the other hand, makes it
 //       possible to have a reference pair not listed for explicit signaling.
- #define MODE_CTX_REF_FRAMES                                \
+#define MODE_CTX_REF_FRAMES                                \
    (INTER_REFS_PER_FRAME * (INTER_REFS_PER_FRAME + 3) / 2 + \
     2)  // additional combinations for the same reference of compound mode
 
@@ -1283,7 +1364,7 @@ typedef uint8_t TXFM_CONTEXT;
 // references. The next k(k-1)/2 indices are left for compound reference types
 // (there are k choose 2 compound combinations). Then, index for intra frame is
 // defined as k+k(k-1)/2.
- #define INTRA_FRAME                                    \
+#define INTRA_FRAME                                    \
    (INTER_REFS_PER_FRAME * (INTER_REFS_PER_FRAME + 3) / \
     2)  // additional combinations for the same reference of compound mode
 // Used for indexing into arrays that contain reference data for
@@ -1296,7 +1377,7 @@ typedef uint8_t TXFM_CONTEXT;
 // frame in cm->cur_frame, INTER_REFS_PER_FRAME for scaled references on the
 // encoder in the cpi->scaled_ref_buf array.
 // Each substream has its own sub-DPB.
- #define FRAME_BUFFERS \
+#define FRAME_BUFFERS \
    (REF_FRAMES + 1 + INTER_REFS_PER_FRAME) * AVM_MAX_NUM_STREAMS
 
 #define TIP_FRAME (MODE_CTX_REF_FRAMES - 1)

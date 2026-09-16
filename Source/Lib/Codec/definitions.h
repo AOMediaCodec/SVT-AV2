@@ -658,14 +658,6 @@ typedef uint8_t QmVal;
 // Offset a possibly-NULL pointer without forming NULL + offset (UB).
 #define ADD_OFFSET_OR_NULL(base, offset) ((base) ? (base) + (offset) : NULL)
 
-// 1D tx types
-typedef enum ATTRIBUTE_PACKED {
-    DCT_1D,
-    ADST_1D,
-    FLIPADST_1D,
-    IDTX_1D,
-    TX_TYPES_1D,
-} TxType1D;
 
 typedef enum ATTRIBUTE_PACKED {
     // DCT only

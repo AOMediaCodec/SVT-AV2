@@ -735,7 +735,7 @@ static void av1_perform_inverse_transform_recon(PictureControlSet* pcs, ModeDeci
                                                 txb_1d_offset,
                                                 ctx->hbd_md,
                                                 tx_size,
-                                                cand_bf->cand->transform_type[txb_itr],
+                                                cand_bf->cand->transform_type[txb_itr].primary_tx,
                                                 PLANE_TYPE_Y,
                                                 (uint32_t)cand_bf->eob.y[txb_itr]);
         } else {
@@ -2687,7 +2687,7 @@ static void search_best_mds3_uv_mode(PictureControlSet* pcs, PictureBufferDesc* 
         cand_array[uv_mode_total_count].block_mi.tx_depth                  = 0;
         cand_array[uv_mode_total_count].block_mi.cfl_alpha_signs           = 0;
         cand_array[uv_mode_total_count].block_mi.cfl_alpha_idx             = 0;
-        cand_array[uv_mode_total_count].transform_type[0]                  = DCT_DCT;
+        cand_array[uv_mode_total_count].transform_type[0]                  = MAKE_TX_TYPE_FROM_PRIMARY_TX_TYPE(DCT_DCT);
         cand_array[uv_mode_total_count].block_mi.ref_frame[0]              = SV1_INTRA_FRAME;
         cand_array[uv_mode_total_count].block_mi.ref_frame[1]              = SV1_NONE_FRAME;
         cand_array[uv_mode_total_count].block_mi.motion_mode               = SV1_SIMPLE_TRANSLATION;
@@ -2897,7 +2897,7 @@ static void search_best_independent_uv_mode(PictureControlSet* pcs, PictureBuffe
                 cand_array[uv_mode_total_count].block_mi.tx_depth                   = 0;
                 cand_array[uv_mode_total_count].block_mi.cfl_alpha_signs            = 0;
                 cand_array[uv_mode_total_count].block_mi.cfl_alpha_idx              = 0;
-                cand_array[uv_mode_total_count].transform_type[0]                   = DCT_DCT;
+                cand_array[uv_mode_total_count].transform_type[0] = MAKE_TX_TYPE_FROM_PRIMARY_TX_TYPE(DCT_DCT);
                 cand_array[uv_mode_total_count].block_mi.ref_frame[0]               = SV1_INTRA_FRAME;
                 cand_array[uv_mode_total_count].block_mi.ref_frame[1]               = SV1_NONE_FRAME;
                 cand_array[uv_mode_total_count].block_mi.motion_mode                = SV1_SIMPLE_TRANSLATION;

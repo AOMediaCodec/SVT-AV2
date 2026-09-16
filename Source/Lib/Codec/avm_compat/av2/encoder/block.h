@@ -1051,6 +1051,12 @@ typedef struct macroblock {
     // SVT integration hook: per-plane coefficient rate accumulated by RDOQ
     // (av2_encode_block_intra), read by av2_full_loop_core (tx_loop.c).
     int svt_rdoq_rate[MAX_MB_PLANE];
+    bool svt_txt_skip_tx_search;
+    bool svt_txt_eob_adapt_skip_tx_search;
+    int  svt_txt_skip_tx_search_max_eob;
+    bool svt_txt_prune_ist_stx_zero_eob;
+    bool svt_txt_intra_idtx_off;
+    int  svt_tcq_dead_zoning_q_th;
     /*!\brief Number of pixels in current thread that choose palette mode in the
    * fast encoding stage for screen content tool detemination.
    */

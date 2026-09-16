@@ -3075,8 +3075,8 @@ void svt_aom_transform_config(TxType tx_type, TxSize tx_size, Txfm2dFlipCfg* cfg
     assert(cfg != NULL);
     cfg->tx_size = tx_size;
     set_flip_cfg(tx_type, cfg);
-    const TxType1D tx_type_1d_col = vtx_tab[tx_type];
-    const TxType1D tx_type_1d_row = htx_tab[tx_type];
+    const TX_TYPE_1D tx_type_1d_col = vtx_tab[tx_type];
+    const TX_TYPE_1D tx_type_1d_row = htx_tab[tx_type];
     const int32_t  txw_idx        = SV1_tx_size_wide_log2[tx_size] - SV1_tx_size_wide_log2[0];
     const int32_t  txh_idx        = SV1_tx_size_high_log2[tx_size] - SV1_tx_size_high_log2[0];
     cfg->shift                    = fwd_txfm_shift_ls[tx_size];

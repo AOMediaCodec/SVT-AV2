@@ -451,6 +451,7 @@ static int64_t get_sse(const AV2_COMP *cpi, const MACROBLOCK *x,
   return total_sse;
 }
 
+#endif
 int64_t av2_highbd_block_error_c(const tran_low_t *coeff,
                                  const tran_low_t *dqcoeff, intptr_t block_size,
                                  int64_t *ssz, int bd) {
@@ -471,6 +472,7 @@ int64_t av2_highbd_block_error_c(const tran_low_t *coeff,
   *ssz = sqcoeff;
   return error;
 }
+#if 0
 
 static int cost_prediction_mode(const ModeCosts *const mode_costs,
                                 PREDICTION_MODE mode, const AV2_COMMON *cm,

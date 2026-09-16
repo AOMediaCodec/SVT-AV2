@@ -36,6 +36,15 @@ void avm_highbd_blend_a64_d16_mask_c(uint16_t* dst, uint32_t dst_stride, const C
 //                                  int w, int h, int subw, int subh, int bd);
 // #define avm_highbd_blend_a64_mask avm_highbd_blend_a64_mask_c
 
+uint64_t avm_sum_squares_2d_i16_c(const int16_t* src, int src_stride, int width, int height);
+#define avm_sum_squares_2d_i16 avm_sum_squares_2d_i16_c
+
+uint64_t avm_sum_squares_i32_c(const int32_t* src, int32_t n);
+#define avm_sum_squares_i32 avm_sum_squares_i32_c
+
+uint64_t avm_sum_sse_2d_i16_c(const int16_t* src, int src_stride, int width, int height, int* sum);
+#define avm_sum_sse_2d_i16 avm_sum_sse_2d_i16_c
+
 unsigned int avm_highbd_sad8x8_c(const uint16_t* src, int src_stride, const uint16_t* ref, int ref_stride);
 unsigned int avm_highbd_sad16x8_c(const uint16_t* src, int src_stride, const uint16_t* ref, int ref_stride);
 unsigned int avm_highbd_sad8x16_c(const uint16_t* src, int src_stride, const uint16_t* ref, int ref_stride);

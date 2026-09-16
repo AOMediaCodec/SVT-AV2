@@ -51,9 +51,10 @@ void reference_adst_1d(const double *in, double *out, int size);
 
 void reference_idtx_1d(const double *in, double *out, int size);
 
-void reference_txfm_1d(TxType1D type, const double *in, double *out, int size);
+void reference_txfm_1d(TX_TYPE_1D type, const double *in, double *out,
+                       int size);
 
-TxType1D get_txfm1d_types(TxfmType txfm_type);
+TX_TYPE_1D get_txfm1d_types(TxfmType txfm_type);
 
 // forward transform 2d reference
 void reference_txfm_2d(const double *in, double *out, TxType tx_type,

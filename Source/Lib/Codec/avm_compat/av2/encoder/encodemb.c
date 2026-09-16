@@ -10,6 +10,7 @@
  * aomedia.org/license/patent-license/.
  */
 
+/* clang-format off */
 #include "config/avm_config.h"
 // #include "config/av2_rtcd.h"
 #include "config/avm_dsp_rtcd.h"
@@ -33,7 +34,7 @@
 
 // #include "av2/encoder/av2_quantize.h"
 #include "encodemb.h"
-#include "avm_tx_search.h"
+#include "tx_search.h"
 #include "md_process.h"
 #include "av2/encoder/encodetxb.h"
 #include "av2/encoder/hybrid_fwd_txfm.h"
@@ -178,8 +179,9 @@ static const uint8_t inv_ist_intra_stx_mapping_ADST_ADST[IST_SET_SIZE][IST_REDUC
 
 void av2_subtract_block(const MACROBLOCKD* xd, int rows, int cols, int16_t* diff, ptrdiff_t diff_stride,
                         const uint16_t* src, ptrdiff_t src_stride, const uint16_t* pred, ptrdiff_t pred_stride,
-                        int plane, int blk_col, int blk_row, int frame_width, int frame_height, TX_TYPE tx_type) {
-    UNUSED(tx_type);
+                        int plane, int blk_col, int blk_row, int frame_width, int frame_height,
+                        PRIMARY_TX_TYPE primary_tx_type) {
+    UNUSED(primary_tx_type);
     UNUSED(frame_height);
     UNUSED(frame_width);
     UNUSED(blk_row);
@@ -194,7 +196,7 @@ void av2_subtract_block(const MACROBLOCKD* xd, int rows, int cols, int16_t* diff
 
     // if (is_border_block) {
     //   fill_residue_outside_frame(diff, diff_stride, cols, rows, visible_tx_cols,
-    //                              visible_tx_rows, tx_type);
+    //                              visible_tx_rows, primary_tx_type);
     // }
 }
 
@@ -205,7 +207,7 @@ void av2_subtract_block(const MACROBLOCKD* xd, int rows, int cols, int16_t* diff
 //                              const uint16_t *pred, ptrdiff_t pred_stride,
 //                              int plane, int blk_col, int blk_row,
 //                              int frame_width, int frame_height,
-//                              TX_TYPE tx_type) {
+//                              PRIMARY_TX_TYPE primary_tx_type) {
 //   assert(rows >= 4 && cols >= 4);
 //   const MB_MODE_INFO *const mbmi = xd->mi[0];
 //   if (xd->lossless[mbmi->segment_id]) {
@@ -235,7 +237,7 @@ void av2_subtract_block(const MACROBLOCKD* xd, int rows, int cols, int16_t* diff
 //       &visible_tx_cols, &visible_tx_rows);
 //   if (border_block) {
 //     fill_residue_outside_frame(diff, diff_stride, cols, rows, visible_tx_cols,
-//                                visible_tx_rows, tx_type);
+//                                visible_tx_rows, primary_tx_type);
 //   }
 // }
 
@@ -260,7 +262,7 @@ void av2_subtract_block(const MACROBLOCKD* xd, int rows, int cols, int16_t* diff
 // }
 
 void av2_subtract_txb(MACROBLOCK* x, int plane, BLOCK_SIZE plane_bsize, int blk_col, int blk_row, TX_SIZE tx_size,
-                      int frame_width, int frame_height, TX_TYPE tx_type) {
+                      int frame_width, int frame_height, PRIMARY_TX_TYPE primary_tx_type) {
     MACROBLOCKD* const                    xd          = &x->e_mbd;
     struct macroblock_plane* const        p           = &x->plane[plane];
     const struct macroblockd_plane* const pd          = &x->e_mbd.plane[plane];
@@ -275,7 +277,6 @@ void av2_subtract_txb(MACROBLOCK* x, int plane, BLOCK_SIZE plane_bsize, int blk_
     // if (xd->lossless[xd->mi[0]->segment_id]) {
     //   av2_subtract_block_dpcm(xd, tx1d_height, tx1d_width, src_diff, diff_stride,
     //                           src, src_stride, dst, dst_stride, plane, blk_col,
-    //                           blk_row, frame_width, frame_height, tx_type);
     // } else
     {
         av2_subtract_block(xd,
@@ -292,7 +293,7 @@ void av2_subtract_txb(MACROBLOCK* x, int plane, BLOCK_SIZE plane_bsize, int blk_
                            blk_row,
                            frame_width,
                            frame_height,
-                           tx_type);
+                           primary_tx_type);
     }
 }
 
@@ -366,7 +367,7 @@ int av2_optimize_b(const ModeDecisionContext* md_ctx, const AV2_COMMON* cm, MACR
         *rate_cost += get_cctx_type_cost(cm, x, xd, plane, tx_size, block, cctx_type);
         return eob;
     }
-    const TX_CLASS tx_class = tx_type_to_class[get_primary_tx_type(tx_type)];
+    const TX_CLASS tx_class = tx_type_to_class[tx_type.primary_tx];
     int            use_tcq  = tcq_enable(md_ctx, cm->features.tcq_mode, xd->lossless[segment_id], plane, tx_class);
     if (use_tcq) {
         return av2_trellis_quant(
@@ -400,7 +401,7 @@ void parity_hiding_trellis_off(const AV2_COMMON *cm, MACROBLOCK *mb,
   const struct macroblock_plane *const p = &mb->plane[plane_type];
   const int32_t *dequant = p->dequant_QTX;
   const qm_val_t *iqmatrix = av2_get_iqmatrix(&cm->quant_params, xd,
-                                              plane_type, tx_size, tx_type);
+                                              plane_type, tx_size, tx_type.primary_tx);
   const int shift = av2_get_tx_scale(tx_size);
   tran_low_t *const qcoeff = p->qcoeff + BLOCK_OFFSET(block);
   tran_low_t *const dqcoeff = p->dqcoeff + BLOCK_OFFSET(block);
@@ -411,7 +412,7 @@ void parity_hiding_trellis_off(const AV2_COMMON *cm, MACROBLOCK *mb,
     return;
   }
 
-  const SCAN_ORDER *const scan_order = get_scan(tx_size, tx_type);
+  const SCAN_ORDER *const scan_order = get_scan(tx_size, tx_type.primary_tx);
   const int16_t *const scan = scan_order->scan;
 
   int nz = 0, sum_abs1 = 0;
@@ -514,7 +515,7 @@ void av2_dropout_qcoeff(MACROBLOCK* mb, int plane, int block, TX_SIZE tx_size, T
     const int                            tx_width   = tx_size_wide[tx_size];
     const int                            tx_height  = tx_size_high[tx_size];
     const int                            max_eob    = av2_get_max_eob(tx_size);
-    const SCAN_ORDER* const              scan_order = get_scan(tx_size, tx_type);
+    const SCAN_ORDER* const              scan_order = get_scan(tx_size, tx_type.primary_tx);
 
     // Early return if `qindex` is out of range.
     if (qindex > DROPOUT_Q_MAX || qindex < DROPOUT_Q_MIN) {
@@ -604,19 +605,20 @@ static AV2_QUANT_FACADE quant_func_list[AV2_XFORM_QUANT_TYPES] = {
     NULL,
 };
 
-//
-// // Computes the transform for DC only blocks
-// void av2_xform_dc_only(MACROBLOCK *x, int plane, int block,
-//                        TxfmParam *txfm_param, int64_t per_px_mean) {
-//   assert(per_px_mean != INT64_MAX);
-//   const struct macroblock_plane *const p = &x->plane[plane];
-//   const int block_offset = BLOCK_OFFSET(block);
-//   tran_low_t *const coeff = p->coeff + block_offset;
-//   const int n_coeffs = av2_get_max_eob(txfm_param->tx_size);
-//   memset(coeff, 0, sizeof(*coeff) * n_coeffs);
-//   coeff[0] =
-//       (tran_low_t)((per_px_mean * dc_coeff_scale[txfm_param->tx_size]) >> 12);
-// }
+// Computes the transform for DC only blocks
+void av2_xform_dc_only(MACROBLOCK *x, int plane, int block,
+                       TxfmParam *txfm_param, int64_t per_px_mean) {
+  assert(per_px_mean != INT64_MAX);
+  const struct macroblock_plane *const p = &x->plane[plane];
+  const int block_offset = BLOCK_OFFSET(block);
+  tran_low_t *const coeff = p->coeff + block_offset;
+  const int n_coeffs = av2_get_max_eob(txfm_param->tx_size);
+  memset(coeff, 0, sizeof(*coeff) * n_coeffs);
+  coeff[0] =
+      (tran_low_t)((per_px_mean * dc_coeff_scale[txfm_param->tx_size]) >> 12);
+}
+
+
 //
 void av2_xform_quant(const int use_tcq_deadzone_boost, const AV2_COMMON* cm, MACROBLOCK* x, int plane, int block,
                      int blk_row, int blk_col, BLOCK_SIZE plane_bsize, TxfmParam* txfm_param, QUANT_PARAM* qparam) {
@@ -642,10 +644,10 @@ void av2_xform_quant(const int use_tcq_deadzone_boost, const AV2_COMMON* cm, MAC
     }
     const uint8_t fsc_mode = ((cm->seq_params.enable_fsc && mbmi->fsc_mode[xd->tree_type == CHROMA_PART] &&
                                plane == PLANE_TYPE_Y) ||
-                              use_inter_fsc(cm, plane, txfm_param->tx_type, is_inter));
+                              use_inter_fsc(cm, plane, txfm_param->primary_tx_type, is_inter));
     av2_quant(use_tcq_deadzone_boost, x, plane, block, txfm_param, qparam);
     if (fsc_mode) {
-        if (get_primary_tx_type(txfm_param->tx_type) == IDTX) {
+        if (txfm_param->primary_tx_type == IDTX) {
             uint16_t* const eob = &p->eobs[block];
             if (*eob != 0) {
                 *eob = av2_get_max_eob(txfm_param->tx_size);
@@ -707,24 +709,25 @@ void av2_xform(MACROBLOCK* x, int plane, int block, int blk_row, int blk_col, BL
 #endif
 }
 
-// // Facade function for forward cross chroma component transform
-// void forward_cross_chroma_transform(MACROBLOCK *x, int block, TX_SIZE tx_size,
-//                                     CctxType cctx_type) {
-//   struct macroblock_plane *const p_c1 = &x->plane[AVM_PLANE_U];
-//   struct macroblock_plane *const p_c2 = &x->plane[AVM_PLANE_V];
-//   const int block_offset = BLOCK_OFFSET(block);
-//   tran_low_t *coeff_c1 = p_c1->coeff + block_offset;
-//   tran_low_t *coeff_c2 = p_c2->coeff + block_offset;
-//   av2_fwd_cross_chroma_tx_block(coeff_c1, coeff_c2, tx_size, cctx_type,
-//                                 x->e_mbd.bd);
-// }
+// Facade function for forward cross chroma component transform
+void forward_cross_chroma_transform(MACROBLOCK *x, int block, TX_SIZE tx_size,
+                                    CctxType cctx_type) {
+  struct macroblock_plane *const p_c1 = &x->plane[AVM_PLANE_U];
+  struct macroblock_plane *const p_c2 = &x->plane[AVM_PLANE_V];
+  const int block_offset = BLOCK_OFFSET(block);
+  tran_low_t *coeff_c1 = p_c1->coeff + block_offset;
+  tran_low_t *coeff_c2 = p_c2->coeff + block_offset;
+  av2_fwd_cross_chroma_tx_block(coeff_c1, coeff_c2, tx_size, cctx_type,
+                                x->e_mbd.bd);
+}
+
 
 // Finds and sets the first position (BOB) index.
 // To make sure the BOB value is statistically similar to EOB
 // for arithmetic coding efficiency performs a simple rotation.
-void set_bob(MACROBLOCK* x, int plane, int block, TX_SIZE tx_size, TX_TYPE tx_type) {
+void set_bob(MACROBLOCK* x, int plane, int block, TX_SIZE tx_size, PRIMARY_TX_TYPE primary_tx_type) {
     const struct macroblock_plane* const p            = &x->plane[plane];
-    const SCAN_ORDER* const              scan_order   = get_scan(tx_size, tx_type);
+    const SCAN_ORDER* const              scan_order   = get_scan(tx_size, primary_tx_type);
     const int                            block_offset = BLOCK_OFFSET(block);
     tran_low_t* const                    qcoeff       = p->qcoeff + block_offset;
     uint16_t* const                      eob          = &p->eobs[block];
@@ -745,7 +748,7 @@ void set_bob(MACROBLOCK* x, int plane, int block, TX_SIZE tx_size, TX_TYPE tx_ty
 void av2_quant(const int use_tcq_deadzone_boost, MACROBLOCK* x, int plane, int block, TxfmParam* txfm_param,
                QUANT_PARAM* qparam) {
     const struct macroblock_plane* const p            = &x->plane[plane];
-    const SCAN_ORDER* const              scan_order   = get_scan(txfm_param->tx_size, txfm_param->tx_type);
+    const SCAN_ORDER* const              scan_order   = get_scan(txfm_param->tx_size, txfm_param->primary_tx_type);
     const int                            block_offset = BLOCK_OFFSET(block);
     tran_low_t* const                    coeff        = p->coeff + block_offset;
     tran_low_t* const                    qcoeff       = p->qcoeff + block_offset;
@@ -762,7 +765,7 @@ void av2_quant(const int use_tcq_deadzone_boost, MACROBLOCK* x, int plane, int b
         }
     }
 
-    set_bob(x, plane, block, txfm_param->tx_size, txfm_param->tx_type);
+    set_bob(x, plane, block, txfm_param->tx_size, txfm_param->primary_tx_type);
 
     MACROBLOCKD* const   xd   = &x->e_mbd;
     const int16_t* const scan = scan_order->scan;
@@ -795,7 +798,7 @@ void av2_setup_xform(const AV2_COMMON* cm, MACROBLOCK* x, int plane, TX_SIZE tx_
     MACROBLOCKD* const  xd   = &x->e_mbd;
     MB_MODE_INFO* const mbmi = xd->mi[0];
 
-    txfm_param->tx_type                = get_primary_tx_type(tx_type);
+    txfm_param->primary_tx_type        = tx_type.primary_tx;
     txfm_param->sec_tx_set             = 0;
     txfm_param->sec_tx_set_idx         = 0;
     txfm_param->sec_tx_type            = 0;
@@ -803,18 +806,18 @@ void av2_setup_xform(const AV2_COMMON* cm, MACROBLOCK* x, int plane, TX_SIZE tx_
     txfm_param->is_inter               = is_inter_block(xd->mi[0], xd->tree_type);
     const int width                    = tx_size_wide[tx_size];
     const int height                   = tx_size_high[tx_size];
-    bool      mode_dependent_condition = (txfm_param->is_inter
-                                              ? (txfm_param->tx_type == DCT_DCT && width >= 16 && height >= 16 &&
-                                                 cm->seq_params.enable_inter_ist)
-                                              : (txfm_param->intra_mode < PAETH_PRED && cm->seq_params.enable_ist));
+    bool mode_dependent_condition = (txfm_param->is_inter
+                                         ? (txfm_param->primary_tx_type == DCT_DCT && width >= 16 && height >= 16 &&
+                                            cm->seq_params.enable_inter_ist)
+                                         : (txfm_param->intra_mode < PAETH_PRED && cm->seq_params.enable_ist));
     if (mode_dependent_condition && !xd->lossless[mbmi->segment_id] &&
         !(mbmi->fsc_mode[xd->tree_type == CHROMA_PART])) {
-        txfm_param->sec_tx_set     = get_secondary_tx_set(tx_type);
+        txfm_param->sec_tx_set     = tx_type.sec_set;
         txfm_param->sec_tx_set_idx = txfm_param->sec_tx_set;
         if (!is_inter_block(xd->mi[0], xd->tree_type)) {
             int     intra_stx_mode = stx_transpose_mapping[AVMMIN(txfm_param->intra_mode, SMOOTH_H_PRED)];
             uint8_t stx_id = 0, stx_idx;
-            if (txfm_param->tx_type == ADST_ADST) {
+            if (txfm_param->primary_tx_type == ADST_ADST) {
                 stx_id = AVMMAX(txfm_param->sec_tx_set - IST_SET_SIZE, 0);
                 if (width < 8 || height < 8) {
                     stx_idx = inv_ist_intra_stx_mapping[intra_stx_mode][stx_id];
@@ -827,7 +830,7 @@ void av2_setup_xform(const AV2_COMMON* cm, MACROBLOCK* x, int plane, TX_SIZE tx_
             }
             txfm_param->sec_tx_set_idx = stx_idx;
         }
-        txfm_param->sec_tx_type = get_secondary_tx_type(tx_type);
+        txfm_param->sec_tx_type = tx_type.sec_tx;
     }
     txfm_param->cctx_type = cctx_type;
     txfm_param->use_ddt   = replace_adst_by_ddt(
@@ -859,20 +862,21 @@ void av2_setup_quant(TX_SIZE tx_size, int use_optimize_b, int xform_quant_idx, i
 }
 
 //
-// void av2_update_trellisq(int use_optimize_b, int xform_quant_idx,
-//                          int use_quant_b_adapt, QUANT_PARAM *qparam) {
-//   qparam->use_quant_b_adapt = use_quant_b_adapt;
-//   qparam->use_optimize_b = use_optimize_b;
-//   qparam->xform_quant_idx = xform_quant_idx;
-// }
-//
-// void av2_setup_qmatrix(const CommonQuantParams *quant_params,
-//                        const MACROBLOCKD *xd, int plane, TX_SIZE tx_size,
-//                        TX_TYPE tx_type, QUANT_PARAM *qparam) {
-//   qparam->qmatrix = av2_get_qmatrix(quant_params, xd, plane, tx_size, tx_type);
-//   qparam->iqmatrix =
-//       av2_get_iqmatrix(quant_params, xd, plane, tx_size, tx_type);
-// }
+void av2_update_trellisq(int use_optimize_b, int xform_quant_idx,
+                         int use_quant_b_adapt, QUANT_PARAM *qparam) {
+  qparam->use_quant_b_adapt = use_quant_b_adapt;
+  qparam->use_optimize_b = use_optimize_b;
+  qparam->xform_quant_idx = xform_quant_idx;
+}
+void av2_setup_qmatrix(const CommonQuantParams *quant_params,
+                       const MACROBLOCKD *xd, int plane, TX_SIZE tx_size,
+                       PRIMARY_TX_TYPE primary_tx_type, QUANT_PARAM *qparam) {
+  qparam->qmatrix =
+      av2_get_qmatrix(quant_params, xd, plane, tx_size, primary_tx_type);
+  qparam->iqmatrix =
+      av2_get_iqmatrix(quant_params, xd, plane, tx_size, primary_tx_type);
+}
+
 
 static void encode_block(ModeDecisionContext* md_ctx, int plane, int block, int blk_row, int blk_col,
                          BLOCK_SIZE plane_bsize, TX_SIZE tx_size, void* arg, RUN_TYPE dry_run) {
@@ -898,19 +902,37 @@ static void encode_block(ModeDecisionContext* md_ctx, int plane, int block, int 
 
     if (plane == PLANE_TYPE_Y && mbmi->skip_mode != 1) {
         const int use_trellis_search = is_trellis_used(args->enable_optimize_b, dry_run);
-        search_tx_type(md_ctx,
-                       cm,
-                       x,
-                       plane,
-                       pd->plane_type,
-                       block,
-                       tx_size,
-                       blk_row,
-                       blk_col,
-                       plane_bsize,
-                       a,
-                       l,
-                       use_trellis_search);
+        if (!md_ctx->mds_do_txt) {
+            xd->enable_ist                                              = 0;
+            xd->tx_type_map[blk_row * xd->tx_type_map_stride + blk_col] = MAKE_TX_TYPE_FROM_PRIMARY_TX_TYPE(DCT_DCT);
+        } else {
+            av2_subtract_txb(x, plane, plane_bsize, blk_col, blk_row, tx_size, cm->width, cm->height, DCT_DCT);
+            TXB_CTX txb_ctx_search;
+            get_txb_ctx(
+                plane_bsize,
+                tx_size,
+                plane,
+                a,
+                l,
+                &txb_ctx_search,
+                0 /*mbmi->fsc_mode[xd->tree_type == CHROMA_PART] && cm->seq_params.enable_fsc; FSC not ported in SVT*/);
+            RD_STATS tx_rd_stats;
+            int      coeffs_available = 0;
+            search_tx_type(cm,
+                           x,
+                           plane,
+                           block,
+                           blk_row,
+                           blk_col,
+                           plane_bsize,
+                           tx_size,
+                           &coeffs_available,
+                           &txb_ctx_search,
+                           FTXS_NONE,
+                           !use_trellis_search,
+                           INT64_MAX,
+                           &tx_rd_stats);
+        }
     }
 
     TX_TYPE tx_type = av2_get_tx_type(
@@ -933,7 +955,7 @@ static void encode_block(ModeDecisionContext* md_ctx, int plane, int block, int 
                          tx_size,
                          cm->width,
                          cm->height,
-                         get_primary_tx_type(plane_tx_type));
+                         plane_tx_type.primary_tx);
     }
     CctxType cctx_type = CCTX_NONE;
     //plane ? av2_get_cctx_type(xd, blk_row, blk_col) : CCTX_NONE;
@@ -948,9 +970,8 @@ static void encode_block(ModeDecisionContext* md_ctx, int plane, int block, int 
         const int   is_inter = is_inter_block(mbmi, xd->tree_type);
         const int   fsc_mode = ((cm->seq_params.enable_fsc && mbmi->fsc_mode[xd->tree_type == CHROMA_PART] &&
                                  plane == PLANE_TYPE_Y) ||
-                                use_inter_fsc(cm, plane, tx_type, is_inter));
+                                use_inter_fsc(cm, plane, tx_type.primary_tx, is_inter));
 #if USE_AV2_RDOQ
-    // SVT: gate the inter trellis per-plane, mirroring the intra path in
     // tx_loop.c. Luma always trellises; chroma only when CCTX is on, because
     // the UV coeff CDFs are CCTX-biased. When CCTX is off (SVT bring-up) this
     // keeps chroma's quant_idx/use_optimize_b exactly as before (no trellis).
@@ -980,7 +1001,7 @@ static void encode_block(ModeDecisionContext* md_ctx, int plane, int block, int 
     // default if trellis optimization is on for inter frames.)
     OPT_TYPE INTER_BLOCK_OPT_TYPE = TRELLIS_DROPOUT_OPT;
 
-    const TX_CLASS tx_class = tx_type_to_class[get_primary_tx_type(tx_type)];
+    const TX_CLASS tx_class = tx_type_to_class[tx_type.primary_tx];
     int            use_tcq = tcq_enable(md_ctx, cm->features.tcq_mode, xd->lossless[mbmi->segment_id], plane, tx_class);
     if (use_tcq) {
       // Dropout setting should be disabled when Trellis Coded Quant is
@@ -1002,7 +1023,7 @@ static void encode_block(ModeDecisionContext* md_ctx, int plane, int block, int 
 
 #if USE_AV2_PH
     bool enable_parity_hiding = cm->features.allow_parity_hiding && !xd->lossless[xd->mi[0]->segment_id] &&
-        plane == PLANE_TYPE_Y && ph_allowed_tx_types[get_primary_tx_type(tx_type)] && (p->eobs[block] > PHTHRESH);
+        plane == PLANE_TYPE_Y && ph_allowed_tx_types[tx_type.primary_tx] && (p->eobs[block] > PHTHRESH);
 #else
     bool enable_parity_hiding = 0;
 #endif
@@ -1033,17 +1054,17 @@ static void encode_block(ModeDecisionContext* md_ctx, int plane, int block, int 
     // (1) Secondary tx type is disabled when eob doesn't allow it.
     // (2) make sure cctx_type is always CCTX_NONE when eob of U is 0.
     // See similar logic in `search_tx_type` and `search_cctx_type`.
-    const TX_TYPE primary_tx_type = get_primary_tx_type(tx_type);
-    const TX_TYPE stx = get_secondary_tx_type(tx_type);
+    const PRIMARY_TX_TYPE primary_tx_type = tx_type.primary_tx;
+    const SEC_TX_TYPE stx = tx_type.sec_tx;
     if (p->eobs[block] == 1 && plane == PLANE_TYPE_Y && !is_inter) {
-      if (tx_type != DCT_DCT || (stx && primary_tx_type)) {
-        update_txk_array(xd, blk_row, blk_col, tx_size, DCT_DCT);
-        tx_type = DCT_DCT;
+      if (tx_type.primary_tx != DCT_DCT || stx > 0) {
+        tx_type = MAKE_TX_TYPE_FROM_PRIMARY_TX_TYPE(DCT_DCT);
+        update_txk_array(xd, blk_row, blk_col, tx_size, tx_type);
       }
     }
     if (p->eobs[block] <= 3 && plane == PLANE_TYPE_Y && is_inter && stx) {
-      update_txk_array(xd, blk_row, blk_col, tx_size, primary_tx_type);
-      tx_type = primary_tx_type;
+      tx_type = MAKE_TX_TYPE_FROM_PRIMARY_TX_TYPE(primary_tx_type);
+      update_txk_array(xd, blk_row, blk_col, tx_size, tx_type);
     }
     if (is_cctx_allowed(cm, xd) && plane == AVM_PLANE_U &&
         (p->eobs[block] == 0 || skip_cctx)) {
@@ -1129,7 +1150,7 @@ static void encode_block(ModeDecisionContext* md_ctx, int plane, int block, int 
   }
 
   if (p->eobs[block] == 0 && plane == 0) {
-      tx_type = DCT_DCT;
+      tx_type = MAKE_TX_TYPE_FROM_PRIMARY_TX_TYPE(DCT_DCT);
   }
   if (plane == PLANE_TYPE_Y) {
       update_txk_array(xd, blk_row, blk_col, tx_size, tx_type);
@@ -1345,8 +1366,6 @@ void av2_encode_sb(ModeDecisionContext* md_ctx, AV2_COMMON* cm, MACROBLOCK* x, B
     //   if (x->txfm_search_info.skip_txfm) return;
 
     struct optimize_ctx ctx;
-    // SVT: enable the inter trellis at the SB level (AVM used cpi->optimize_seg_arr),
-    // guarded by USE_AV2_RDOQ so the RDOQ-off baseline stays trellis-free. Per-plane
     // gating in encode_block() restricts it to luma unless CCTX is on, matching the
     // intra path's FULL_TRELLIS_OPT-for-luma behavior.
     struct encode_b_args arg = {
@@ -1384,7 +1403,6 @@ void av2_encode_sb(ModeDecisionContext* md_ctx, AV2_COMMON* cm, MACROBLOCK* x, B
     int block = 0;
     const int step = bw * bh;
 #if USE_AV2_RDOQ
-    // SVT: populate ta/tl from the neighbor entropy context (set on
     // pd->above/left_entropy_context in tx_loop.c before av2_encode_sb) so the
     // inter trellis/rate get_txb_ctx reads valid DC-sign context. Mirrors the
     // intra path (av2_encode_intra_block_plane). Without this, ctx.ta/ctx.tl are
@@ -1494,7 +1512,7 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
     }
 #endif // CONFIG_MISMATCH_DEBUG
 
-    TX_TYPE tx_type = DCT_DCT;
+    TX_TYPE tx_type = MAKE_TX_TYPE_FROM_PRIMARY_TX_TYPE(DCT_DCT);
     //const int bw = mi_size_wide[plane_bsize];
     //TODO: consider skip option
     // if (plane == 0 && is_blk_skip(x->txfm_search_info.blk_skip[plane],
@@ -1508,10 +1526,45 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
         const ENTROPY_CONTEXT* a = &args->ta[blk_col];
         const ENTROPY_CONTEXT* l = &args->tl[blk_row];
         const int              use_trellis = is_trellis_used(args->enable_optimize_b, args->dry_run);
-        search_tx_type(
-            md_ctx, cm, x, plane, plane_type, block, tx_size, blk_row, blk_col, plane_bsize, a, l, use_trellis);
+        if (!md_ctx->mds_do_txt) {
+            xd->enable_ist = 0;
+            if (plane == PLANE_TYPE_Y) {
+                xd->tx_type_map[blk_row * xd->tx_type_map_stride + blk_col] =
+                    MAKE_TX_TYPE_FROM_PRIMARY_TX_TYPE(DCT_DCT);
+            }
+        } else if (plane != PLANE_TYPE_Y) {
+            xd->enable_ist = (is_inter ? cm->seq_params.enable_inter_ist : cm->seq_params.enable_ist) &&
+                !mbmi->fsc_mode[xd->tree_type == CHROMA_PART] && !xd->lossless[mbmi->segment_id];
+        } else {
+            av2_subtract_txb(x, plane, plane_bsize, blk_col, blk_row, tx_size, cm->width, cm->height, DCT_DCT);
+            TXB_CTX txb_ctx_search;
+            get_txb_ctx(
+                plane_bsize,
+                tx_size,
+                plane,
+                a,
+                l,
+                &txb_ctx_search,
+                0 /*mbmi->fsc_mode[xd->tree_type == CHROMA_PART] && cm->seq_params.enable_fsc; FSC not ported in SVT*/);
+            RD_STATS tx_rd_stats;
+            int      coeffs_available = 0;
+            search_tx_type(cm,
+                           x,
+                           plane,
+                           block,
+                           blk_row,
+                           blk_col,
+                           plane_bsize,
+                           tx_size,
+                           &coeffs_available,
+                           &txb_ctx_search,
+                           FTXS_NONE,
+                           !use_trellis,
+                           INT64_MAX,
+                           &tx_rd_stats);
+        }
         tx_type = av2_get_tx_type(xd, plane_type, blk_row, blk_col, tx_size, is_reduced_tx_set_used(cm, plane_type));
-        TX_TYPE primary_tx_type = get_primary_tx_type(tx_type);
+        PRIMARY_TX_TYPE primary_tx_type = tx_type.primary_tx;
         //is_stat_generation_stage(cpi) ? DCT_DCT : get_primary_tx_type(tx_type);
         av2_subtract_txb(x, plane, plane_bsize, blk_col, blk_row, tx_size, cm->width, cm->height, primary_tx_type);
 
@@ -1519,7 +1572,7 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
         QUANT_PARAM quant_param;
         const uint8_t fsc_mode = ((cm->seq_params.enable_fsc && mbmi->fsc_mode[xd->tree_type == CHROMA_PART] &&
                                    plane == PLANE_TYPE_Y) ||
-                                  use_inter_fsc(cm, plane, tx_type, is_inter));
+                                  use_inter_fsc(cm, plane, tx_type.primary_tx, is_inter));
         int       quant_idx;
         if (use_trellis) {
             quant_idx = AV2_XFORM_QUANT_FP;
@@ -1542,7 +1595,7 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
         // Blocks of intra frames (key frames EXCLUSIVE).
         OPT_TYPE INTRA_BLOCK_OPT_TYPE = TRELLIS_DROPOUT_OPT;
 
-        const TX_CLASS tx_class = tx_type_to_class[get_primary_tx_type(tx_type)];
+        const TX_CLASS tx_class = tx_type_to_class[tx_type.primary_tx];
         int use_tcq = tcq_enable(md_ctx, cm->features.tcq_mode, xd->lossless[mbmi->segment_id], plane, tx_class);
         if (use_tcq) {
             // Dropout setting should be disabled when Trellis Coded Quant is
@@ -1569,7 +1622,7 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
 
 #if USE_AV2_PH
         const bool enable_parity_hiding = cm->features.allow_parity_hiding && !xd->lossless[xd->mi[0]->segment_id] &&
-            plane == PLANE_TYPE_Y && ph_allowed_tx_types[get_primary_tx_type(tx_type)] && (*eob > PHTHRESH);
+            plane == PLANE_TYPE_Y && ph_allowed_tx_types[tx_type.primary_tx] && (*eob > PHTHRESH);
 #else
         const bool enable_parity_hiding = false;
 #endif
@@ -1591,12 +1644,12 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
             av2_dropout_qcoeff(x, plane, block, tx_size, tx_type, cm->quant_params.base_qindex);
         }
         // make sure recon is correct at the encoder
-        if (*eob == 1 && tx_type != 0 && plane == 0) {
-            xd->tx_type_map[blk_row * xd->tx_type_map_stride + blk_col] = DCT_DCT;
+        if (*eob == 1 && (tx_type.primary_tx != DCT_DCT || tx_type.sec_tx > 0) && plane == 0) {
+            xd->tx_type_map[blk_row * xd->tx_type_map_stride + blk_col] = MAKE_TX_TYPE_FROM_PRIMARY_TX_TYPE(DCT_DCT);
             tx_type                                                     = av2_get_tx_type(
                 xd, plane_type, blk_row, blk_col, tx_size, is_reduced_tx_set_used(cm, plane_type));
             av2_subtract_txb(
-                x, plane, plane_bsize, blk_col, blk_row, tx_size, cm->width, cm->height, get_primary_tx_type(tx_type));
+                x, plane, plane_bsize, blk_col, blk_row, tx_size, cm->width, cm->height, tx_type.primary_tx);
             av2_setup_xform(cm, x, plane, tx_size, tx_type, CCTX_NONE, &txfm_param);
             av2_setup_quant(tx_size, use_trellis, quant_idx, 0 /*cpi->oxcf.q_cfg.quant_b_adapt*/, &quant_param);
             /*av2_setup_qmatrix(&cm->quant_params, xd, plane, tx_size, tx_type,
@@ -1664,7 +1717,7 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
      }*/
 #if USE_FIXED_PTX_STX
     if (*eob == 0 && plane == 0) {
-        tx_type = DCT_DCT;
+        tx_type = MAKE_TX_TYPE_FROM_PRIMARY_TX_TYPE(DCT_DCT);
     }
     if (plane == PLANE_TYPE_Y) {
         update_txk_array(xd, blk_row, blk_col, tx_size, tx_type);
@@ -2081,3 +2134,5 @@ void av2_encode_intra_block_plane(ModeDecisionContext* md_ctx, const AV2_COMMON*
 //       xd, plane_bsize, AVM_PLANE_U, encode_block_intra_and_set_context_joint_uv,
 //       &arg);
 // }
+
+/* clang-format on */
