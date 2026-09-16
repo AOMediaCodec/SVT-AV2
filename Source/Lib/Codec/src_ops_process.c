@@ -1608,8 +1608,8 @@ void svt_aom_generate_r0beta(PictureParentControlSet* pcs) {
     const int32_t  mi_wide           = sb_mi_sz;
     for (uint32_t sb_y = 0; sb_y < picture_sb_height; ++sb_y) {
         for (uint32_t sb_x = 0; sb_x < picture_sb_width; ++sb_x) {
-            uint16_t  mi_row           = pcs->sb_geom[sb_y * picture_sb_width + sb_x].org_y >> 2;
-            uint16_t  mi_col           = pcs->sb_geom[sb_y * picture_sb_width + sb_x].org_x >> 2;
+            uint16_t  mi_row           = (uint16_t)(sb_y * sb_mi_sz);
+            uint16_t  mi_col           = (uint16_t)(sb_x * sb_mi_sz);
             int64_t   recrf_dist_sum   = 0;
             int64_t   mc_dep_delta_sum = 0;
             const int mi_col_sr        = mi_col;

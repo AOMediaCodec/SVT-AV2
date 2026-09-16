@@ -63,8 +63,6 @@ typedef struct SequenceControlSet {
     /*!< 2ndpass enc mode, available at firstpass encoder */
     /*!< API structure */
     SvtAv2EncConfiguration static_config;
-    /*!< Super block geomerty pointer */
-    SbGeom* sb_geom;
     /*!< Array of superblock parameters computed at the resource coordination stage */
     B64Geom* b64_geom;
     /*!< Bitstream level */

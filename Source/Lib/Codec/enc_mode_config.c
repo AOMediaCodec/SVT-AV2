@@ -2563,7 +2563,9 @@ static void set_depth_removal_level_controls(PictureControlSet* pcs, ModeDecisio
             break;
         }
         if (depth_removal_ctrls->enabled) {
-            SbGeom* sb_geom = &pcs->ppcs->sb_geom[ctx->sb_index];
+            // Actual SB dimensions (SBs at the picture edges may be incomplete)
+            const uint16_t sb_width  = get_visible_sb_width(pcs->ppcs, ctx->sb_origin_x);
+            const uint16_t sb_height = get_visible_sb_height(pcs->ppcs, ctx->sb_origin_y);
 
             // Use info from ref. frames (if available)
             bool use_ref_info = true;
@@ -2653,13 +2655,13 @@ static void set_depth_removal_level_controls(PictureControlSet* pcs, ModeDecisio
 
             // Enable depth removal at a given depth if the entire SB can be covered by blocks of that size (to avoid
             // disallowing necessary blocks).
-            depth_removal_ctrls->disallow_below_64x64 = (((sb_geom->width % 64) == 0 || (sb_geom->width % 64) > 32) &&
-                                                         ((sb_geom->height % 64) == 0 || (sb_geom->height % 64) > 32))
+            depth_removal_ctrls->disallow_below_64x64 = (((sb_width % 64) == 0 || (sb_width % 64) > 32) &&
+                                                         ((sb_height % 64) == 0 || (sb_height % 64) > 32))
                 ? (depth_removal_ctrls->disallow_below_64x64 || cost_64x64 < disallow_below_64x64_cost_th)
                 : 0;
 
-            depth_removal_ctrls->disallow_below_32x32 = (((sb_geom->width % 32) == 0 || (sb_geom->width % 32) > 16) &&
-                                                         ((sb_geom->height % 32) == 0 || (sb_geom->height % 32) > 16))
+            depth_removal_ctrls->disallow_below_32x32 = (((sb_width % 32) == 0 || (sb_width % 32) > 16) &&
+                                                         ((sb_height % 32) == 0 || (sb_height % 32) > 16))
                 ? (depth_removal_ctrls->disallow_below_32x32 || cost_32x32 < disallow_below_32x32_cost_th ||
                    (dev_32x32_to_16x16 < dev_32x32_to_16x16_th && dev_32x32_to_8x8 < dev_32x32_to_8x8_th))
                 : 0;
@@ -2668,7 +2670,7 @@ static void set_depth_removal_level_controls(PictureControlSet* pcs, ModeDecisio
             // picture edge if the SB width/height is <=8 (to ensure that there is a conformant block to encode
             // for those dimensions). Use the SB width/height so that 8x8 can still be skipped for all complete
             // SBs and used only for the incomplete blocks that require 8x8 for conformance.
-            depth_removal_ctrls->disallow_below_16x16 = (!dimensions_require_8x8(sb_geom->width, sb_geom->height))
+            depth_removal_ctrls->disallow_below_16x16 = (!dimensions_require_8x8(sb_width, sb_height))
                 ? (depth_removal_ctrls->disallow_below_16x16 || cost_16x16 < disallow_below_16x16_cost_th ||
                    dev_16x16_to_8x8 < dev_16x16_to_8x8_th)
                 : 0;
@@ -4622,9 +4624,8 @@ static bool get_sb_tpl_intra_stats(PictureControlSet* pcs, ModeDecisionContext* 
                                                                              : 4;
 
         // Get actual SB width (for cases of incomplete SBs)
-        SbGeom* sb_geom = &ppcs->sb_geom[ctx->sb_index];
-        int     sb_cols = MAX(1, sb_geom->width / tpl_blk_size);
-        int     sb_rows = MAX(1, sb_geom->height / tpl_blk_size);
+        int sb_cols = MAX(1, get_visible_sb_width(ppcs, mb_origin_x) / tpl_blk_size);
+        int sb_rows = MAX(1, get_visible_sb_height(ppcs, mb_origin_y) / tpl_blk_size);
 
         int            ang_intra_count = 0;
         PredictionMode max_intra       = SV1_DC_PRED;
@@ -4737,9 +4738,8 @@ static void set_intra_ctrls(PictureControlSet* pcs, ModeDecisionContext* ctx, ui
                     : ppcs->tpl_ctrls.dispenser_search_level == 1              ? 32
                                                                                : 64;
                 // Get actual SB width (for cases of incomplete SBs)
-                SbGeom* sb_geom = &ppcs->sb_geom[ctx->sb_index];
-                int     sb_cols = sb_geom->width / tpl_blk_size;
-                int     sb_rows = sb_geom->height / tpl_blk_size;
+                int sb_cols = get_visible_sb_width(ppcs, ctx->sb_origin_x) / tpl_blk_size;
+                int sb_rows = get_visible_sb_height(ppcs, ctx->sb_origin_y) / tpl_blk_size;
 
                 // if more than a quarter of SB is angular, use safe intra_level
                 if (sb_ang_intra_count > ((sb_rows * sb_cols) >> 2)) {

@@ -1877,9 +1877,8 @@ static bool get_sb_tpl_inter_stats(PictureControlSet* pcs, ModeDecisionContext* 
                                                                              : 4;
 
         // Get actual SB width (for cases of incomplete SBs)
-        SbGeom*   sb_geom = &ppcs->sb_geom[ctx->sb_index];
-        const int sb_cols = MAX(1, sb_geom->width / tpl_blk_size);
-        const int sb_rows = MAX(1, sb_geom->height / tpl_blk_size);
+        const int sb_cols = MAX(1, get_visible_sb_width(ppcs, mb_origin_x) / tpl_blk_size);
+        const int sb_rows = MAX(1, get_visible_sb_height(ppcs, mb_origin_y) / tpl_blk_size);
 
         int tot_cnt     = 0;
         int inter_cnt   = 0;
@@ -4360,8 +4359,8 @@ static bool is_valid_av2_split_partition(PictureControlSet* pcs, ModeDecisionCon
     // in one direction is disallowed. Skipped for incomplete SBs due to large loss from not
     // splitting when edge blocks are normatively disallowed.
     if (ctx->part_ctrls.exit_when_split_disallowed &&
-        (pcs->ppcs->sb_geom[ctx->sb_index].height == pcs->scs->super_block_size &&
-         pcs->ppcs->sb_geom[ctx->sb_index].width == pcs->scs->super_block_size) &&
+        (get_visible_sb_height(pcs->ppcs, ctx->sb_origin_y) == pcs->scs->super_block_size &&
+         get_visible_sb_width(pcs->ppcs, ctx->sb_origin_x) == pcs->scs->super_block_size) &&
         (pc_tree->rdc.valid || (pc_tree->parent && pc_tree->parent->rdc.valid)) &&
         (partition == PARTITION_HORZ || partition == PARTITION_VERT) &&
         (!partition_rates[PARTITION_HORZ] || !partition_rates[PARTITION_VERT])) {
