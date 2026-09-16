@@ -1255,7 +1255,7 @@ SvtErrorType svt_aom_recon_coef_creator(Ptr* object_dbl_ptr, Ptr object_init_dat
 SvtErrorType svt_aom_picture_parent_control_set_creator(Ptr* object_dbl_ptr, Ptr object_init_data_ptr);
 SvtErrorType svt_aom_me_creator(Ptr* object_dbl_ptr, Ptr object_init_data_ptr);
 SvtErrorType ppcs_update_param(PictureParentControlSet* ppcs);
-SvtErrorType pcs_update_param(PictureControlSet* pcs);
+SvtErrorType pcs_update_param(PictureControlSet* pcs, int8_t enc_mode);
 SvtErrorType me_update_param(MotionEstimationData* me_data, struct SequenceControlSet* scs);
 SvtErrorType recon_coef_update_param(EncDecSet* recon_coef, struct SequenceControlSet* scs);
 bool         svt_aom_is_pic_skipped(PictureParentControlSet* pcs);

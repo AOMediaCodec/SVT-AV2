@@ -3685,7 +3685,7 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
         scs->enable_dec_order = 0;
     }
 #endif
-    svt_aom_set_mfmv_config(scs);
+    svt_aom_set_mfmv_config(scs, scs->static_config.enc_mode);
 
     if (scs->static_config.rate_control_mode == SVT_AV2_RC_MODE_VBR ||
         scs->static_config.rate_control_mode == SVT_AV2_RC_MODE_CBR || scs->input_resolution >= INPUT_SIZE_4K_RANGE ||

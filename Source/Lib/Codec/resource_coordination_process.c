@@ -1116,7 +1116,7 @@ static SvtErrorType svt_overlay_buffer_header_update(SvtBufferHeaderType* input_
 /***********************************************************************
 * update_new_param: Update the parameters based on the on the fly changes
 ************************************************************************/
-static void update_new_param(SequenceControlSet* scs) {
+static void update_new_param(SequenceControlSet* scs, int8_t enc_mode) {
     uint16_t subsampling_x = scs->subsampling_x;
     uint16_t subsampling_y = scs->subsampling_y;
     // Update picture width, and picture height
@@ -1149,7 +1149,7 @@ static void update_new_param(SequenceControlSet* scs) {
 
     svt_aom_derive_input_resolution(&scs->input_resolution, scs->max_input_luma_width * scs->max_input_luma_height);
 
-    svt_aom_set_mfmv_config(scs);
+    svt_aom_set_mfmv_config(scs, enc_mode);
 
     // Update the number of segments based on the new resolution
     set_segments_numbers(scs);
@@ -1172,7 +1172,8 @@ static void update_input_pic_def(ResourceCoordinationContext* ctx, SvtBufferHead
                 scs->max_input_pad_bottom  = input_pic_def->input_pad_bottom;
                 ctx->seq_param_change      = true;
                 ctx->video_res_change      = true;
-                update_new_param(scs);
+                const EncMode enc_mode = scs->speed_control_flag ? scs->enc_ctx->enc_mode : scs->static_config.enc_mode;
+                update_new_param(scs, enc_mode);
             }
         }
         node = node->next;
@@ -1379,7 +1380,8 @@ void* svt_aom_resource_coordination_kernel(void* input_ptr) {
             scs->pad_bottom = scs->max_input_pad_bottom;
 
             // Pre-Analysis Signal(s) derivation
-            svt_aom_sig_deriv_pre_analysis_scs(scs);
+            const EncMode enc_mode = scs->speed_control_flag ? scs->enc_ctx->enc_mode : scs->static_config.enc_mode;
+            svt_aom_sig_deriv_pre_analysis_scs(scs, enc_mode);
 
             // Init SB Params
             const uint32_t input_size = scs->max_input_luma_width * scs->max_input_luma_height;
