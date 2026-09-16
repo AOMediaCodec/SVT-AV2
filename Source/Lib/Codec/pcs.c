@@ -1204,7 +1204,6 @@ static void picture_parent_control_set_dctor(Ptr ptr) {
     SVT_DESTROY_MUTEX(obj->tpl_disp_mutex);
     uint16_t tile_cnt = 1; /*obj->tile_row_count * obj->tile_column_count;*/
     SVT_DELETE_PTR_ARRAY(obj->tpl_disp_segment_ctrl, tile_cnt);
-    SVT_DESTROY_MUTEX(obj->pcs_total_rate_mutex);
     if (obj->dg_detector) {
         SVT_DELETE(obj->dg_detector);
     }
@@ -1414,7 +1413,6 @@ static SvtErrorType picture_parent_control_set_ctor(PictureParentControlSet* obj
     object_ptr->overshoot_seen  = 0;
     object_ptr->undershoot_seen = 0;
     object_ptr->low_cr_seen     = 0;
-    SVT_CREATE_MUTEX(object_ptr->pcs_total_rate_mutex);
     ResolutionRange resolution;
     svt_aom_derive_input_resolution(&resolution, init_data_ptr->picture_width * init_data_ptr->picture_height);
     object_ptr->enable_me_16x16 = svt_aom_get_enable_me_16x16(init_data_ptr->enc_mode);
