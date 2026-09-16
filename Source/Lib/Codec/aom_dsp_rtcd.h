@@ -1196,6 +1196,90 @@ double svt_ssim_8x8_neon_dotprod(const uint8_t* s, uint32_t sp, const uint8_t* r
 double svt_ssim_4x4_neon_dotprod(const uint8_t* s, uint32_t sp, const uint8_t* r, uint32_t rp);
 double svt_ssim_8x8_hbd_neon(const uint16_t* s, uint32_t sp, const uint16_t* r, uint32_t rp);
 double svt_ssim_4x4_hbd_neon(const uint16_t* s, uint32_t sp, const uint16_t* r, uint32_t rp);
+
+/* Neon SAD kernels (single- and 4-reference). */
+uint32_t svt_aom_sad128x128_neon(const uint8_t* src_ptr, int src_stride, const uint8_t* ref_ptr, int ref_stride);
+uint32_t svt_aom_sad128x64_neon(const uint8_t* src_ptr, int src_stride, const uint8_t* ref_ptr, int ref_stride);
+uint32_t svt_aom_sad64x128_neon(const uint8_t* src_ptr, int src_stride, const uint8_t* ref_ptr, int ref_stride);
+uint32_t svt_aom_sad64x64_neon(const uint8_t* src_ptr, int src_stride, const uint8_t* ref_ptr, int ref_stride);
+uint32_t svt_aom_sad64x32_neon(const uint8_t* src_ptr, int src_stride, const uint8_t* ref_ptr, int ref_stride);
+uint32_t svt_aom_sad64x16_neon(const uint8_t* src_ptr, int src_stride, const uint8_t* ref_ptr, int ref_stride);
+uint32_t svt_aom_sad32x64_neon(const uint8_t* src_ptr, int src_stride, const uint8_t* ref_ptr, int ref_stride);
+uint32_t svt_aom_sad32x32_neon(const uint8_t* src_ptr, int src_stride, const uint8_t* ref_ptr, int ref_stride);
+uint32_t svt_aom_sad32x16_neon(const uint8_t* src_ptr, int src_stride, const uint8_t* ref_ptr, int ref_stride);
+uint32_t svt_aom_sad32x8_neon(const uint8_t* src_ptr, int src_stride, const uint8_t* ref_ptr, int ref_stride);
+uint32_t svt_aom_sad16x64_neon(const uint8_t* src_ptr, int src_stride, const uint8_t* ref_ptr, int ref_stride);
+uint32_t svt_aom_sad16x32_neon(const uint8_t* src_ptr, int src_stride, const uint8_t* ref_ptr, int ref_stride);
+uint32_t svt_aom_sad16x16_neon(const uint8_t* src_ptr, int src_stride, const uint8_t* ref_ptr, int ref_stride);
+uint32_t svt_aom_sad16x8_neon(const uint8_t* src_ptr, int src_stride, const uint8_t* ref_ptr, int ref_stride);
+uint32_t svt_aom_sad16x4_neon(const uint8_t* src_ptr, int src_stride, const uint8_t* ref_ptr, int ref_stride);
+uint32_t svt_aom_sad8x32_neon(const uint8_t* src_ptr, int src_stride, const uint8_t* ref_ptr, int ref_stride);
+uint32_t svt_aom_sad8x16_neon(const uint8_t* src_ptr, int src_stride, const uint8_t* ref_ptr, int ref_stride);
+uint32_t svt_aom_sad8x8_neon(const uint8_t* src_ptr, int src_stride, const uint8_t* ref_ptr, int ref_stride);
+uint32_t svt_aom_sad8x4_neon(const uint8_t* src_ptr, int src_stride, const uint8_t* ref_ptr, int ref_stride);
+uint32_t svt_aom_sad4x16_neon(const uint8_t* src_ptr, int src_stride, const uint8_t* ref_ptr, int ref_stride);
+uint32_t svt_aom_sad4x8_neon(const uint8_t* src_ptr, int src_stride, const uint8_t* ref_ptr, int ref_stride);
+uint32_t svt_aom_sad4x4_neon(const uint8_t* src_ptr, int src_stride, const uint8_t* ref_ptr, int ref_stride);
+void svt_aom_sad128x128x4d_neon(const uint8_t* src_ptr, int src_stride, const uint8_t* const ref_ptr[], int ref_stride,
+                                uint32_t* sad_array);
+void svt_aom_sad128x64x4d_neon(const uint8_t* src_ptr, int src_stride, const uint8_t* const ref_ptr[], int ref_stride,
+                               uint32_t* sad_array);
+void svt_aom_sad64x128x4d_neon(const uint8_t* src_ptr, int src_stride, const uint8_t* const ref_ptr[], int ref_stride,
+                               uint32_t* sad_array);
+void svt_aom_sad64x64x4d_neon(const uint8_t* src_ptr, int src_stride, const uint8_t* const ref_ptr[], int ref_stride,
+                              uint32_t* sad_array);
+void svt_aom_sad64x32x4d_neon(const uint8_t* src_ptr, int src_stride, const uint8_t* const ref_ptr[], int ref_stride,
+                              uint32_t* sad_array);
+void svt_aom_sad64x16x4d_neon(const uint8_t* src_ptr, int src_stride, const uint8_t* const ref_ptr[], int ref_stride,
+                              uint32_t* sad_array);
+void svt_aom_sad32x64x4d_neon(const uint8_t* src_ptr, int src_stride, const uint8_t* const ref_ptr[], int ref_stride,
+                              uint32_t* sad_array);
+void svt_aom_sad32x32x4d_neon(const uint8_t* src_ptr, int src_stride, const uint8_t* const ref_ptr[], int ref_stride,
+                              uint32_t* sad_array);
+void svt_aom_sad32x16x4d_neon(const uint8_t* src_ptr, int src_stride, const uint8_t* const ref_ptr[], int ref_stride,
+                              uint32_t* sad_array);
+void svt_aom_sad32x8x4d_neon(const uint8_t* src_ptr, int src_stride, const uint8_t* const ref_ptr[], int ref_stride,
+                             uint32_t* sad_array);
+void svt_aom_sad16x64x4d_neon(const uint8_t* src_ptr, int src_stride, const uint8_t* const ref_ptr[], int ref_stride,
+                              uint32_t* sad_array);
+void svt_aom_sad16x32x4d_neon(const uint8_t* src_ptr, int src_stride, const uint8_t* const ref_ptr[], int ref_stride,
+                              uint32_t* sad_array);
+void svt_aom_sad16x16x4d_neon(const uint8_t* src_ptr, int src_stride, const uint8_t* const ref_ptr[], int ref_stride,
+                              uint32_t* sad_array);
+void svt_aom_sad16x8x4d_neon(const uint8_t* src_ptr, int src_stride, const uint8_t* const ref_ptr[], int ref_stride,
+                             uint32_t* sad_array);
+void svt_aom_sad16x4x4d_neon(const uint8_t* src_ptr, int src_stride, const uint8_t* const ref_ptr[], int ref_stride,
+                             uint32_t* sad_array);
+void svt_aom_sad8x32x4d_neon(const uint8_t* src_ptr, int src_stride, const uint8_t* const ref_ptr[], int ref_stride,
+                             uint32_t* sad_array);
+void svt_aom_sad8x16x4d_neon(const uint8_t* src_ptr, int src_stride, const uint8_t* const ref_ptr[], int ref_stride,
+                             uint32_t* sad_array);
+void svt_aom_sad8x8x4d_neon(const uint8_t* src_ptr, int src_stride, const uint8_t* const ref_ptr[], int ref_stride,
+                            uint32_t* sad_array);
+void svt_aom_sad8x4x4d_neon(const uint8_t* src_ptr, int src_stride, const uint8_t* const ref_ptr[], int ref_stride,
+                            uint32_t* sad_array);
+void svt_aom_sad4x16x4d_neon(const uint8_t* src_ptr, int src_stride, const uint8_t* const ref_ptr[], int ref_stride,
+                             uint32_t* sad_array);
+void svt_aom_sad4x8x4d_neon(const uint8_t* src_ptr, int src_stride, const uint8_t* const ref_ptr[], int ref_stride,
+                            uint32_t* sad_array);
+void svt_aom_sad4x4x4d_neon(const uint8_t* src_ptr, int src_stride, const uint8_t* const ref_ptr[], int ref_stride,
+                            uint32_t* sad_array);
+
+/* Low-bit-depth (8-bit) Neon forward transforms. */
+void svt_lbd_fwd_txfm2d_4x4_neon(int16_t* input, int32_t* coeff, uint32_t stride, TxType tx_type);
+void svt_lbd_fwd_txfm2d_8x8_neon(int16_t* input, int32_t* coeff, uint32_t stride, TxType tx_type);
+void svt_lbd_fwd_txfm2d_16x16_neon(int16_t* input, int32_t* coeff, uint32_t stride, TxType tx_type);
+void svt_lbd_fwd_txfm2d_32x32_neon(int16_t* input, int32_t* coeff, uint32_t stride, TxType tx_type);
+void svt_lbd_fwd_txfm2d_8x16_neon(int16_t* input, int32_t* coeff, uint32_t stride, TxType tx_type);
+void svt_lbd_fwd_txfm2d_16x8_neon(int16_t* input, int32_t* coeff, uint32_t stride, TxType tx_type);
+void svt_lbd_fwd_txfm2d_8x32_neon(int16_t* input, int32_t* coeff, uint32_t stride, TxType tx_type);
+void svt_lbd_fwd_txfm2d_32x8_neon(int16_t* input, int32_t* coeff, uint32_t stride, TxType tx_type);
+void svt_lbd_fwd_txfm2d_16x32_neon(int16_t* input, int32_t* coeff, uint32_t stride, TxType tx_type);
+void svt_lbd_fwd_txfm2d_32x16_neon(int16_t* input, int32_t* coeff, uint32_t stride, TxType tx_type);
+void svt_lbd_fwd_txfm2d_4x8_neon(int16_t* input, int32_t* coeff, uint32_t stride, TxType tx_type);
+void svt_lbd_fwd_txfm2d_8x4_neon(int16_t* input, int32_t* coeff, uint32_t stride, TxType tx_type);
+void svt_lbd_fwd_txfm2d_4x16_neon(int16_t* input, int32_t* coeff, uint32_t stride, TxType tx_type);
+void svt_lbd_fwd_txfm2d_16x4_neon(int16_t* input, int32_t* coeff, uint32_t stride, TxType tx_type);
 #endif
 
 #ifdef ARCH_X86_64
