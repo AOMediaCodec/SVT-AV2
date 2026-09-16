@@ -3264,6 +3264,7 @@ static void build_inter_predictors_8x8_and_bigger(
     int pu_width, int pu_height, int build_for_refine_mv_only,
     bool *ext_warp_used, int_mv *mv_refined,
     REFINEMV_SUBMB_INFO *block_refinemv_subinfo, int *opfl_vxy_bufs) {
+  (void)dst_orig;
   // In case of chroma, even for 4xN and Nx4
   // blocks, single prediction is used.
   int singleref_for_compound =
