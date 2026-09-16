@@ -390,8 +390,11 @@ typedef struct PartitionCtrls {
     // 2: Use 4xN blocks in inter frames when the parent block uses intra prediction
     int bslice_4xN_level;
     // Skip testing a partition if the signalling rate of that partition is larger than th% of the
-    // rate of the NONE partition. 0 is off. Higher is more aggressive.
+    // rate of the NONE partition. 0 is off. Higher is more aggressive. Applies when NONE did not use TIP.
     uint32_t part_rate_vs_none_rate_th;
+    // Skip testing a partition if the signalling rate of that partition is larger than th% of the
+    // rate of the NONE partition. 0 is off. Higher is more aggressive. Applies when NONE uses TIP.
+    uint32_t part_rate_vs_none_rate_th_tip;
 } PartitionCtrls;
 
 typedef struct TxsControls {
