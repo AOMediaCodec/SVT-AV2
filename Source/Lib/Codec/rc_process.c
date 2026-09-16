@@ -326,29 +326,6 @@ int svt_av2_get_q_index_from_qstep_ratio(int leaf_qindex, double qstep_ratio, in
     return qindex;
 }
 
-/******************************************************************************
-* svt_av2_compute_deltaq
-* Compute delta-q based on the q, bitdepth and cyclic refresh parameters
-*******************************************************************************/
-int svt_av2_compute_deltaq(PictureParentControlSet* ppcs, int q, double rate_ratio_qdelta) {
-    SequenceControlSet* scs       = ppcs->scs;
-    RATE_CONTROL*       rc        = &scs->enc_ctx->rc;
-    int                 bit_depth = scs->static_config.encoder_bit_depth;
-
-    rate_factor_level rf_lvl     = svt_av2_rate_factor_levels[ppcs->update_type];
-    FrameType         frame_type = (rf_lvl == KF_STD) ? KEY_FRAME : INTER_FRAME;
-
-    int deltaq = svt_av2_compute_qdelta_by_rate(rc, frame_type, q, rate_ratio_qdelta, bit_depth, ppcs->sc_class1);
-    deltaq     = AOMMAX(deltaq, -ppcs->cyclic_refresh.max_qdelta_perc * q / 100);
-
-    if (scs->enc_ctx->rc_cfg.mode != AOM_CBR) {
-        // RA uses a scale factor of 4 for the deltaQ range. Found it beneficial for low delay to have a larger deltaQ range, so we scale by 8
-        deltaq = AOMMIN(deltaq, 9 * 8 - 1);
-        deltaq = AOMMAX(deltaq, -9 * 8 + 1);
-    }
-    return deltaq;
-}
-
 void svt_av2_rc_init(SequenceControlSet* scs) {
     EncodeContext*  enc_ctx = scs->enc_ctx;
     RATE_CONTROL*   rc      = &enc_ctx->rc;
@@ -567,6 +544,18 @@ static void rc_process_packetization_feedback(PictureParentControlSet* ppcs,
     svt_release_object(rc_tasks->pcs_wrapper);
 }
 
+static void generate_sb_qindex(PictureControlSet* pcs) {
+    PictureParentControlSet* ppcs = pcs->ppcs;
+    SequenceControlSet*      scs  = pcs->scs;
+
+    svt_av2_rc_init_sb_qindex(pcs, scs);
+
+    if (ppcs->av2_cm->delta_q_info.delta_q_present_flag && ppcs->av2_cm->delta_q_info.delta_q_res != 1) {
+        // adjust delta q res and normalize superblock delta q values to reduce signaling overhead
+        svt_av2_normalize_sb_delta_q(pcs);
+    }
+}
+
 void* svt_aom_rate_control_kernel(void* input_ptr) {
     // Context
     ThreadContext*           thread_ctx  = (ThreadContext*)input_ptr;
@@ -613,7 +602,7 @@ void* svt_aom_rate_control_kernel(void* input_ptr) {
                 overlay_ppcs->frm_hdr.quantization_params = ppcs->frm_hdr.quantization_params;
             }
 
-            svt_av2_rc_init_sb_qindex(pcs, scs);
+            generate_sb_qindex(pcs);
 
             // Update AV2 struct with proper base_qindex
             pcs->ppcs->av2_cm->quant_params.base_qindex = pcs->ppcs->frm_hdr.quantization_params.base_q_idx;
