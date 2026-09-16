@@ -667,12 +667,11 @@ static void set_md_sb_lambda(PictureControlSet* pcs, ModeDecisionContext* ctx) {
         pcs->scs->static_config.pred_structure == 1 ? 0 : 1,
         SVT_EIGHT_BIT);
     ctx->rdmult[1] = (uint32_t)av2_compute_rd_mult_based_on_qindex_bit_depth(
-                         pcs->ppcs->av2_cm,
-                         ctx->qp_index,
-                         pcs->scs->allintra ? 0 : 1,
-                         pcs->scs->static_config.pred_structure == 1 ? 0 : 1,
-                         SVT_TEN_BIT)
-        << 4;
+        pcs->ppcs->av2_cm,
+        ctx->qp_index,
+        pcs->scs->allintra ? 0 : 1,
+        pcs->scs->static_config.pred_structure == 1 ? 0 : 1,
+        SVT_TEN_BIT);
 
     if (!pcs->scs->static_config.rtc && pcs->scs->stats_based_sb_lambda_modulation) {
         if (pcs->temporal_layer_index > 0) {

@@ -62,6 +62,8 @@ typedef enum ATTRIBUTE_PACKED {
 
 #define DEFAULT -1
 
+#define SVT_AV2_MIN_QP_AUTO INT32_MIN
+
 #define SVT_BUFFERFLAG_EOS 0x00000001 // signals the last packet of the stream
 #define SVT_BUFFERFLAG_SHOW_EXT 0x00000002 // signals that the packet contains a show existing frame at the end
 #define SVT_BUFFERFLAG_HAS_TD 0x00000004 // signals that the packet contains a TD

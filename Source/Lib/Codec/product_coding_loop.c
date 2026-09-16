@@ -892,7 +892,7 @@ void fast_loop_core(ModeDecisionCandidateBuffer* cand_bf, PictureControlSet* pcs
     if (ctx->mds0_use_hadamard_blk) {
         uint32_t satd           = hadamard_path(cand_bf, ctx, input_pic, loc);
         cand_bf->luma_fast_dist = satd;
-
+        //CHKN_10B_TODO: Verify that the SATD calculation is correctly normalized for 8/10-bit input.
         luma_fast_dist = cand_bf->luma_fast_dist << 4;
     } else {
         // Distortion
@@ -907,6 +907,7 @@ void fast_loop_core(ModeDecisionCandidateBuffer* cand_bf, PictureControlSet* pcs
             unsigned int            sse;
             uint16_t*               pred_y = ((uint16_t*)pred->y_buffer);
             uint16_t*               src_y  = ((uint16_t*)input_pic->y_buffer) + input_origin_index;
+            // vf_hbd_10  scales the bit depth internally.
             cand_bf->luma_fast_dist        = fn_ptr->vf_hbd_10(
                 CONVERT_TO_BYTEPTR(pred_y), pred->y_stride, CONVERT_TO_BYTEPTR(src_y), input_pic->y_stride, &sse);
         }
@@ -3889,7 +3890,7 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
         }
         ctx->hbd_md             = 0;
         ctx->need_hbd_comp_mds3 = 0;
-        //ctx->av2x->rdmult       = (int)ctx->rdmult[SVT_8_BIT_MD]; //CHKN_10B_TODO
+        //ctx->av2x->rdmult       = (int)ctx->rdmult[SVT_8_BIT_MD]; //NOT ACTIVE
     }
 
     if (!ctx->skip_intra || ctx->inter_intra_comp_ctrls.enabled) {

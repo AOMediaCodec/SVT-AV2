@@ -441,14 +441,16 @@ static void model_rd_with_curvfit(PictureControlSet* pcs, BlockSize plane_bsize,
 
     const double dist_f = dist_by_sse_norm_f * sse_norm;
     int          rate_i = (int)((rate_f * num_samples) + 0.5);
-    int64_t      dist_i = (int64_t)((dist_f * num_samples) + 0.5);
+    // CHKN_10B_TODO : temp  fix for 10-bit content. whole function need to be ported from avm
+    const int64_t skip_dist = (int64_t)svt_aom_sse_to_8bit((uint64_t)sse << 4, ctx->hbd_md);
+    int64_t       dist_i    = (int64_t)svt_aom_sse_to_8bit((uint64_t)((dist_f * num_samples) + 0.5), ctx->hbd_md);
 
     // Check if skip is better
     if (rate_i == 0) {
-        dist_i = sse << 4;
-    } else if (RDCOST(rdmult, rate_i, dist_i) >= RDCOST(rdmult, 0, sse << 4)) {
+        dist_i = skip_dist;
+    } else if (RDCOST(rdmult, rate_i, dist_i) >= RDCOST(rdmult, 0, skip_dist)) {
         rate_i = 0;
-        dist_i = sse << 4;
+        dist_i = skip_dist;
     }
 
     if (rate) {
@@ -592,7 +594,8 @@ static int64_t pick_wedge(PictureControlSet* pcs, ModeDecisionContext* ctx, cons
         uint64_t sse = svt_av2_wedge_sse_from_residuals(residual1, diff10, mask, N);
         sse          = ROUND_POWER_OF_TWO(sse, bd_round);
 
-        int64_t rd = sse;
+        // CHKN_10B_TODO : temp  fix for 10-bit content. whole function need to be ported from avm
+        int64_t rd = (int64_t)svt_aom_sse_to_8bit(sse, hbd_md);
         if (ctx->inter_comp_ctrls.use_rate) {
             model_rd_with_curvfit(pcs, bsize, sse, N, &rate, &dist, ctx, full_lambda);
             rate += get_wedge_cost(av2_bsize, wedge_index, mode_costs);
@@ -632,7 +635,8 @@ int64_t pick_wedge_fixed_sign(PictureControlSet* pcs, ModeDecisionContext* ctx, 
         const uint8_t* mask = av2_get_all_contiguous_soft_mask(wedge_index, wedge_sign, av2_bsize, boundary_index);
         uint64_t       sse  = svt_av2_wedge_sse_from_residuals(residual1, diff10, mask, N);
         sse                 = ROUND_POWER_OF_TWO(sse, bd_round);
-        int64_t rd          = sse;
+        // 8-bit scale, to stay comparable with the RDCOST() branch below (see pick_wedge).
+        int64_t rd          = (int64_t)svt_aom_sse_to_8bit(sse, ctx->hbd_md);
         if (ctx->inter_intra_comp_ctrls.use_rd_model) {
             model_rd_with_curvfit(pcs, bsize, sse, N, &rate, &dist, ctx, full_lambda);
             rate += get_wedge_cost(av2_bsize, wedge_index, mode_costs);
@@ -697,7 +701,9 @@ static int64_t pick_interinter_seg(PictureControlSet* pcs, ModeDecisionContext* 
 
             rd0 = RDCOST(full_lambda, rate, dist);
         } else {
-            rd0 = sse;
+            // CHKN_10B_TODO : temp  fix for 10-bit content. whole function need to be ported from avm
+            // 8-bit scale, to stay comparable with the RDCOST() branch above
+            rd0 = (int64_t)svt_aom_sse_to_8bit(sse, hbd_md);
         }
         if (rd0 < best_rd) {
             best_mask_type = cur_mask_type;
@@ -741,7 +747,9 @@ MD_COMP_TYPE svt_aom_determine_best_compound_type(PictureControlSet* pcs, ModeDe
     memset(avg_mask, MAX_MASK_VALUE / 2, n);
     uint64_t avg_sse  = svt_av2_wedge_sse_from_residuals(ctx->residual1, ctx->diff10, avg_mask, n);
     int      avg_rate = 0;
-    int64_t  avg_dist = (int64_t)avg_sse;
+   
+    // 8-bit scale: avg_dist is paired with avg_rate in the RDCOST() below (see pick_wedge).
+    int64_t  avg_dist = (int64_t)svt_aom_sse_to_8bit(avg_sse, hbd_md);
     if (ctx->inter_comp_ctrls.use_rate) {
         model_rd_with_curvfit(pcs, bsize, avg_sse, n, &avg_rate, &avg_dist, ctx, full_lambda);
     }
@@ -2273,7 +2281,7 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
         MACROBLOCK*         x = ctx->av2x;
         HandleInterModeArgs ifs_args;
         ifs_args.interp_filter_stats_idx = 0;
-        x->rdmult                        = hbd_md ? (ctx->rdmult[SVT_10_BIT_MD] >> 4) : ctx->rdmult[SVT_8_BIT_MD];
+        x->rdmult                        = hbd_md ? ctx->rdmult[SVT_10_BIT_MD] : ctx->rdmult[SVT_8_BIT_MD];
         int64_t ifs_rd                   = INT64_MAX;
         int     ifs_switchable_rate      = 0;
         int     ifs_skip_build_pred      = 0;
@@ -2293,8 +2301,6 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
         cand->block_mi.interp_filters = av1_broadcast_interp_filter(ifs_best);
         cand->mbmi.interp_fltr        = ifs_best;
         cand_bf->fast_luma_rate += ifs_switchable_rate;
-        // rdmult may be scaled for 10bit because the search scales the SSE range, while most other parts
-        // of MD do not. Reset to the original value to avoid issues.
         x->rdmult = (int)(ctx->hbd_md ? ctx->rdmult[SVT_10_BIT_MD] : ctx->rdmult[SVT_8_BIT_MD]);
     }
 
