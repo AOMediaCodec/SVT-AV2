@@ -38,6 +38,7 @@ target_sources(
   PUBLIC highbd_convolve_neon.c
   PUBLIC highbd_convolve_scale_neon.c
   PUBLIC highbd_fwd_txfm_neon.c
+  PUBLIC lowbd_fwd_txfm2d_neon.c
   PUBLIC highbd_hadamard_neon.c
   PUBLIC highbd_inter_prediction_neon.c
   PUBLIC highbd_intra_prediction_neon.c
@@ -56,6 +57,7 @@ target_sources(
   PUBLIC pic_analysis_neon.c
   PUBLIC picture_operators_intrinsic_neon.c
   PUBLIC sad_neon.c
+  PUBLIC sad_x4d_neon.c
   PUBLIC sse_neon.c
   PUBLIC ssim_neon.c
   PUBLIC subtract_block_neon.c
