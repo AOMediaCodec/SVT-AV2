@@ -509,27 +509,6 @@ static uint32_t write_obu_header(ObuType obu_type, int32_t obuExtension, uint8_t
     return size;
 }
 
-static int32_t write_uleb_obu_size(uint32_t obu_header_size, uint32_t obu_payload_size, uint8_t* dest) {
-    const uint32_t obu_size       = obu_payload_size;
-    const uint32_t offset         = obu_header_size;
-    size_t         coded_obu_size = 0;
-
-    if (avm_uleb_encode(obu_size, sizeof(obu_size), dest + offset, &coded_obu_size) != 0) {
-        return SVT_AOM_CODEC_ERROR;
-    }
-
-    return SVT_AOM_CODEC_OK;
-}
-
-static size_t obu_mem_move(uint32_t obu_header_size, uint32_t obu_payload_size, uint8_t* data) {
-    const size_t   length_field_size = avm_uleb_size_in_bytes(obu_payload_size);
-    const uint32_t move_dst_offset   = (uint32_t)length_field_size + obu_header_size;
-    const uint32_t move_src_offset   = obu_header_size;
-    const uint32_t move_size         = obu_payload_size;
-    memmove(data + move_dst_offset, data + move_src_offset, move_size);
-    return length_field_size;
-}
-
 static void add_trailing_bits(struct avm_write_bit_buffer* wb) {
     if (avm_wb_is_byte_aligned(wb)) {
         avm_wb_write_literal(wb, 0x80, 8);
@@ -568,24 +547,23 @@ SvtErrorType svt_aom_write_metadata_av1(Bitstream* bitstream_ptr, SvtMetadataArr
     for (size_t i = 0; i < metadata->sz; i++) {
         SvtMetadataT* current_metadata = metadata->metadata_array[i];
         if (current_metadata && current_metadata->payload && current_metadata->type == type) {
-            uint32_t      obu_header_size      = 0;
-            int32_t       curr_data_size       = 0;
             const uint8_t obu_extension_header = 0;
-            // A new tile group begins at this tile.  Write the obu header and
-            // tile group header
-            const ObuType obu_type = OBU_METADATA;
-            curr_data_size         = write_obu_header(obu_type, obu_extension_header, data);
-            obu_header_size        = curr_data_size;
-            curr_data_size += write_obu_metadata(current_metadata, data + curr_data_size);
-            const uint32_t obu_payload_size  = curr_data_size - obu_header_size;
-            const size_t   length_field_size = obu_mem_move(obu_header_size, obu_payload_size, data);
-            const int32_t  ret               = write_uleb_obu_size(obu_header_size, obu_payload_size, data);
-            assert(ret == SVT_AOM_CODEC_OK);
-            if (ret != SVT_AOM_CODEC_OK) {
+            const ObuType obu_type             = OBU_METADATA;
+
+            // Measure the payload before writing it at its final offset after the ULEB size field.
+            const uint32_t obu_header_size = write_obu_header(obu_type, obu_extension_header, data);
+            const uint32_t obu_payload_size = write_obu_metadata(current_metadata, data + obu_header_size);
+            const size_t   length_field_size = avm_uleb_size_in_bytes(obu_payload_size);
+
+            size_t coded_size;
+            if (avm_uleb_encode(
+                    obu_payload_size, sizeof(obu_payload_size), data + obu_header_size, &coded_size) != 0) {
                 return SVT_ErrorBadParameter;
             }
-            curr_data_size += (int32_t)length_field_size;
-            data += curr_data_size;
+            assert(coded_size == length_field_size);
+            write_obu_metadata(current_metadata, data + obu_header_size + length_field_size);
+
+            data += obu_header_size + length_field_size + obu_payload_size;
         }
     }
     output_bitstream_ptr->buffer_av1 = data;
