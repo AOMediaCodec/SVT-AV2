@@ -473,6 +473,26 @@ typedef struct SvtAv2EncConfiguration {
     uint32_t mbr_over_shoot_pct;
 
     /**
+     * @brief Max Intra Bitrate Percentage
+     *
+     * Maximum bitrate for intra frames, expressed as a percentage of the
+     * target bitrate. 0 means no limit.
+     *
+     * Default is 300.
+     */
+    uint32_t max_intra_bitrate_pct;
+
+    /**
+     * @brief Max Inter Bitrate Percentage
+     *
+     * Maximum bitrate for inter frames, expressed as a percentage of the
+     * target bitrate. 0 means no limit.
+     *
+     * Default is 0.
+     */
+    uint32_t max_inter_bitrate_pct;
+
+    /**
      * @brief Starting Buffer Level in MilliSeconds
      *
      * Only applicable for CBR.

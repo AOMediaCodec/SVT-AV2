@@ -73,9 +73,6 @@ typedef enum rate_factor_level {
 #define BOOST_KF_HIGH 5000
 #define BOOST_KF_LOW 400
 
-#define CR_SEGMENT_ID_BASE 0
-#define CR_SEGMENT_ID_BOOST1 1
-#define CR_SEGMENT_ID_BOOST2 2
 
 extern const int svt_av2_non_base_qindex_weight_ref[SVT_MAX_TEMPORAL_LAYERS];
 extern const int svt_av2_non_base_qindex_weight_wq[SVT_MAX_TEMPORAL_LAYERS];

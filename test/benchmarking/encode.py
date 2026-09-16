@@ -131,19 +131,20 @@ def encode_file(task: EncodeTask, output_dir: str) -> EncodeResult:
     encoder_bin_name: str = enc_settings["encoder"]
     cfg_path: str = enc_settings.get("cfg_path", "")
 
-    command: str = enc_settings["command"].format(
-        binary_dir=BINARIES[encoder_bin_name],
-        q=task.quality,
-        kbps=kbps,
-        speed=task.speed,
-        nthreads=task.threads,
-        input_path=input_path,
-        width=width,
-        height=height,
-        fps=fps,
-        cfg_path=cfg_path,
-        output_path=encoded_path,
-    )
+    orig_settings = enc_settings["command"]
+    command = eval(f"f'{orig_settings}'", dict(
+            binary_dir=BINARIES[encoder_bin_name],
+            q=task.quality,
+            kbps=kbps,
+            speed=task.speed,
+            nthreads=task.threads,
+            input_path=input_path,
+            width=width,
+            height=height,
+            fps=fps,
+            cfg_path=cfg_path,
+            output_path=encoded_path,
+        ))
 
     if SVT_PSNR_FAST:
         # Make the encoder compute & print PSNR so we can skip decode + VMAF.

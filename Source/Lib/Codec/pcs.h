@@ -283,7 +283,6 @@ typedef struct PictureControlSet {
     uint8_t*     sb_max_sq_size;
     // qindex per 64x64 using ME distortions (to be used for lambda modulation only; not at Q/Q-1)
     // Mode Decision Neighbor Arrays
-    uint16_t*           b64_me_qindex;
     NeighborArrayUnit** md_luma_recon_na[NA_TOT_CNT];
     NeighborArrayUnit** md_tx_depth_1_luma_recon_na[NA_TOT_CNT];
     NeighborArrayUnit** md_tx_depth_2_luma_recon_na[NA_TOT_CNT];
@@ -728,7 +727,7 @@ typedef struct CyclicRefresh {
 
     int apply_cyclic_refresh;
     /*!
-     * Boost factor for rate target ratio, for segment CR_SEGMENT_ID_BOOST2.
+     * Boost factor for rate target ratio, for segment 2.
      */
     int rate_boost_fac;
     int qindex_delta[3];
