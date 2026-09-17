@@ -2271,7 +2271,6 @@ static void compute_distortion(
 ) {
     SequenceControlSet* scs = pcs->scs;
     // Determine sb_64x64_me_class
-    B64Geom* b64_geom   = &pcs->b64_geom[b64_index];
     uint32_t b64_size   = 64 * 64;
     uint32_t dist_64x64 = 0, dist_32x32 = 0, dist_16x16 = 0, dist_8x8 = 0;
 
@@ -2304,7 +2303,8 @@ static void compute_distortion(
     // Compute the sum of the distortion of all 16 16x16 (720 and above) and
     // 64 8x8 (for lower resolutions) blocks in the SB
     pcs->rc_me_distortion[b64_index] = (scs->input_resolution <= INPUT_SIZE_480p_RANGE) ? dist_8x8 : dist_16x16;
-    const uint32_t pix_num           = b64_geom->width * b64_geom->height;
+    // Visible dimensions of this b64 (b64s at the picture edges are only partly visible)
+    const uint32_t pix_num = me_ctx->b64_width * me_ctx->b64_height;
     // Normalize
     pcs->me_64x64_distortion[b64_index] = (dist_64x64 * b64_size) / (pix_num);
     pcs->me_32x32_distortion[b64_index] = (dist_32x32 * b64_size) / (pix_num);

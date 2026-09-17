@@ -4942,7 +4942,6 @@ void svt_aom_sig_deriv_enc_dec_common(SequenceControlSet* scs, PictureControlSet
                               : get_partition_level_default(enc_mode);
     set_partition_ctrls(&ctx->part_ctrls, part_level);
 
-    B64Geom* b64_geom                             = &pcs->ppcs->b64_geom[ctx->sb_index];
     ctx->depth_removal_ctrls.disallow_below_64x64 = 0;
     ctx->depth_removal_ctrls.disallow_below_32x32 = 0;
     /*
@@ -4954,15 +4953,6 @@ void svt_aom_sig_deriv_enc_dec_common(SequenceControlSet* scs, PictureControlSet
     */
     ctx->depth_removal_ctrls.disallow_below_16x16 = 0;
     ctx->depth_removal_ctrls.disallow_below_8x8   = 0;
-    if (b64_geom->width % 32 != 0 || b64_geom->height % 32 != 0) {
-        ctx->depth_removal_ctrls.disallow_below_64x64 = false;
-    }
-    if (b64_geom->width % 16 != 0 || b64_geom->height % 16 != 0) {
-        ctx->depth_removal_ctrls.disallow_below_32x32 = false;
-    }
-    if (b64_geom->width % 8 != 0 || b64_geom->height % 8 != 0) {
-        ctx->depth_removal_ctrls.disallow_below_16x16 = false;
-    }
     // Set max block-size
     allintra       ? get_max_block_size_allintra(pcs, ctx)
         : rtc_tune ? get_max_block_size_rtc(pcs, ctx)
