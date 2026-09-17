@@ -656,6 +656,7 @@ typedef struct ModeDecisionContext {
     Fifo*                         mode_decision_output_fifo_ptr;
     ModeDecisionCandidate*        fast_cand_array;
     ModeDecisionCandidateBuffer** cand_bf_ptr_array;
+    ModeDecisionCandidateBuffer*  cand_bf_pool;
     SvtPicBufDescPool             cand_pred_pool;
     SvtPicBufDescPool             cand_rec_coeff_pool;
     SvtPicBufDescPool             cand_quant_pool;

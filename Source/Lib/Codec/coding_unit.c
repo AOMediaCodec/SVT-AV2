@@ -18,7 +18,6 @@
 
 void svt_aom_largest_coding_unit_dctor(Ptr p) {
     SuperBlock* obj = (SuperBlock*)p;
-    SVT_FREE_ARRAY(obj->final_blk_arr);
     av2_free_ptree_recursive(obj->ptree);
     obj->ptree = NULL;
 }
@@ -67,10 +66,12 @@ SvtErrorType svt_aom_largest_coding_unit_ctor(SuperBlock* larget_coding_unit_ptr
     } else {
         tot_blk_num = 256;
     }
-    // Do NOT initialize the final_blk_arr here
-    // Malloc maximum but only initialize it only when actually used.
-    // This will help to save actual memory usage
-    SVT_MALLOC_ARRAY(larget_coding_unit_ptr->final_blk_arr, tot_blk_num);
+    // The immutable PCS stride keeps every SB slice stable if enc_mode changes later.
+    if (tot_blk_num > pcs->sb_final_blk_arr_stride) {
+        return SVT_ErrorBadParameter;
+    }
+    larget_coding_unit_ptr->final_blk_arr = pcs->sb_final_blk_arr_pool +
+        (size_t)sb_index * pcs->sb_final_blk_arr_stride;
 
     // ptree is allocated on the fly, one node at a time, via av2_alloc_ptree_node(); the root is
     // allocated before svt_aom_encode_sb starts for each SB (see enc_dec_process.c).
