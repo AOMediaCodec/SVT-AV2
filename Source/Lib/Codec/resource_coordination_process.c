@@ -600,7 +600,6 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     // TCQ: enable 8-state trellis coded quantization (SVT-AV2 always uses TCQ_8ST;
     // lossless is not implemented and per-frame adaptive TCQ is not ported).
     p->enable_tcq = TCQ_8ST;
-   //  p->enable_tcq = TCQ_DISABLE;//CHKN_10B_TEMP
     // single_picture_header_flag would also force TCQ_8ST in AVM — not needed here.
 
     // Parity hiding and TCQ_8ST are mutually exclusive in AVM:

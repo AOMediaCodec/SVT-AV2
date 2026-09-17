@@ -229,7 +229,8 @@ SvtErrorType recon_coef_update_param(EncDecSet* object_ptr, SequenceControlSet* 
     //  Reconstructed Picture Buffer
     if (is_16bit) {
         svt_recon_picture_buffer_desc_update(object_ptr->recon_pic_16bit, (Ptr)&input_pic_buf_desc_init_data);
-        svt_recon_picture_buffer_desc_update(object_ptr->recon_pic, (Ptr)&input_pic_buf_desc_init_data);
+        // recon_pic is not allocated for  hbd
+        assert(object_ptr->recon_pic == NULL);
     } else {
         svt_recon_picture_buffer_desc_update(object_ptr->recon_pic, (Ptr)&input_pic_buf_desc_init_data);
         if (scs->is_16bit_pipeline) {
@@ -276,11 +277,9 @@ static SvtErrorType recon_coef_ctor(EncDecSet* object_ptr, Ptr object_init_data_
     //  Reconstructed Picture Buffer
     if (is_16bit) {
         SVT_NEW(object_ptr->recon_pic_16bit, svt_recon_picture_buffer_desc_ctor, (Ptr)&input_pic_buf_desc_init_data);
-        // Need 8bit NREF recon buffer if bypassing EncDec when using 8bit MD to store RECON for
-        // NREF picture INTRA prediction
-        // TODO: Copy to a local buffer in MD instead
-        //CHKN_10B_TODO  1) what's the purpose   2) allocated in 10bit also!
-        SVT_NEW(object_ptr->recon_pic, svt_recon_picture_buffer_desc_ctor, (Ptr)&input_pic_buf_desc_init_data);
+
+        // CHKN: restore this allocation for  8bit/hybrid MD 
+        //SVT_NEW(object_ptr->recon_pic, svt_recon_picture_buffer_desc_ctor, (Ptr)&input_pic_buf_desc_init_data);
     } else {
         SVT_NEW(object_ptr->recon_pic, // OMK
                 svt_recon_picture_buffer_desc_ctor,

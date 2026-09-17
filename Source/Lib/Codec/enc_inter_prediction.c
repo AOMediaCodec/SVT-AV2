@@ -748,7 +748,7 @@ MD_COMP_TYPE svt_aom_determine_best_compound_type(PictureControlSet* pcs, ModeDe
     uint64_t avg_sse  = svt_av2_wedge_sse_from_residuals(ctx->residual1, ctx->diff10, avg_mask, n);
     int      avg_rate = 0;
    
-    // 8-bit scale: avg_dist is paired with avg_rate in the RDCOST() below (see pick_wedge).
+   
     int64_t  avg_dist = (int64_t)svt_aom_sse_to_8bit(avg_sse, hbd_md);
     if (ctx->inter_comp_ctrls.use_rate) {
         model_rd_with_curvfit(pcs, bsize, avg_sse, n, &avg_rate, &avg_dist, ctx, full_lambda);

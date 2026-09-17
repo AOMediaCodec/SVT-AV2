@@ -541,12 +541,7 @@ static void prepare_input_picture16b(SequenceControlSet* scs, PictureControlSet*
                                      PictureBufferDesc* input_pic_16bit) {
     (void)pcs;
 
-    // For a genuine high-bit-depth source, enhanced_pic stores the samples as an 8-bit MSB plane
-    // (y/u/v_buffer) plus a compressed 2-bit LSB plane (*_buffer_bit_inc, 4 pixels packed per byte).
-    // A plain 8->16 widen (svt_convert_8bit_to_16bit) drops the 2 low bits and yields only
-    // 8-bit-precision samples. Combine both planes here so pcs->input_frame16bit holds the true
-    // high-bit-depth input for the entire frame - this is now the single point of construction and
-    // replaces the per-SB packing that pad_hbd_pictures / EncDec prepare_input_picture used to do.
+    
     const bool is_hbd = scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT;
 
     // svt_compressed_packmsb consumes (width / 4) bytes of the 2-bit plane per row, so round the
