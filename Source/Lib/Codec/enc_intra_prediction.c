@@ -556,7 +556,7 @@ static void intra_luma_prediction_for_interintra(ModeDecisionContext* ctx, Pictu
     NeighborArrayUnit* recon_neigh = is_16bit ? ctx->luma_recon_na_16bit : ctx->recon_neigh_y;
     if (ctx->blk_org_y != 0) {
         svt_memcpy(top_neigh_array + ((uint64_t)1 << is_16bit),
-                   recon_neigh->top_array + (ctx->blk_org_x << is_16bit),
+                   svt_aom_na_top_ptr(recon_neigh, ctx->blk_org_x),
                    (ctx->blk_geom->bwidth * intra_size.top) << is_16bit);
     }
 
@@ -565,7 +565,7 @@ static void intra_luma_prediction_for_interintra(ModeDecisionContext* ctx, Pictu
             ? 1
             : intra_size.left;
         svt_memcpy(left_neigh_array + ((uint64_t)1 << is_16bit),
-                   recon_neigh->left_array + (ctx->blk_org_y << is_16bit),
+                   svt_aom_na_left_ptr(recon_neigh, ctx->blk_org_y),
                    (ctx->blk_geom->bheight * multipler) << is_16bit);
     }
 
@@ -573,11 +573,10 @@ static void intra_luma_prediction_for_interintra(ModeDecisionContext* ctx, Pictu
         if (is_16bit) {
             uint16_t* top_hbd  = (uint16_t*)top_neigh_array;
             uint16_t* left_hbd = (uint16_t*)left_neigh_array;
-            top_hbd[0] = left_hbd[0] = ((uint16_t*)(recon_neigh->top_left_array) + recon_neigh->max_pic_h +
-                                        ctx->blk_org_x - ctx->blk_org_y)[0];
+            top_hbd[0] = left_hbd[0] = *(uint16_t*)svt_aom_na_topleft_ptr(recon_neigh, ctx->blk_org_x, ctx->blk_org_y);
         } else {
-            top_neigh_array[0] = left_neigh_array[0] =
-                recon_neigh->top_left_array[recon_neigh->max_pic_h + ctx->blk_org_x - ctx->blk_org_y];
+            top_neigh_array[0] = left_neigh_array[0] = *svt_aom_na_topleft_ptr(
+                recon_neigh, ctx->blk_org_x, ctx->blk_org_y);
         }
     }
     svt_aom_predict_intra_block(ctx->blk_ptr->av1xd,
@@ -979,34 +978,36 @@ void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, M
             : plane == 1                            ? (is_16bit ? ctx->cb_recon_na_16bit : ctx->recon_neigh_cb)
                                                     : (is_16bit ? ctx->cr_recon_na_16bit : ctx->recon_neigh_cr);
 
+        // Copy neighbour arrays
         if (is_16bit) {
-            const uint16_t* const top_16      = (const uint16_t*)recon_neigh->top_array;
-            const uint16_t* const left_16     = (const uint16_t*)recon_neigh->left_array;
-            const uint16_t* const top_left_16 = (const uint16_t*)recon_neigh->top_left_array;
             if (blk_org_y != 0) {
-                svt_memcpy(&top_neigh_array[1], &top_16[blk_org_x], (size_t)(bwidth * 2) * sizeof(uint16_t));
+                const uint16_t* top = (const uint16_t*)svt_aom_na_top_ptr(recon_neigh, blk_org_x);
+                svt_memcpy(&top_neigh_array[1], top, (size_t)(bwidth * 2) * sizeof(uint16_t));
             }
             if (blk_org_x != 0) {
-                svt_memcpy(&left_neigh_array[1], &left_16[blk_org_y], (size_t)(bheight * 2) * sizeof(uint16_t));
+                const uint16_t* left = (const uint16_t*)svt_aom_na_left_ptr(recon_neigh, blk_org_y);
+                svt_memcpy(&left_neigh_array[1], left, (size_t)(bheight * 2) * sizeof(uint16_t));
             }
             if (blk_org_y != 0 && blk_org_x != 0) {
-                const int tl_idx   = recon_neigh->max_pic_h + blk_org_x - blk_org_y;
-                top_neigh_array[0] = left_neigh_array[0] = top_left_16[tl_idx];
+                const uint16_t* top_left = (const uint16_t*)svt_aom_na_topleft_ptr(recon_neigh, blk_org_x, blk_org_y);
+                top_neigh_array[0] = left_neigh_array[0] = *top_left;
             }
         } else {
             if (blk_org_y != 0) {
+                const uint8_t* top = svt_aom_na_top_ptr(recon_neigh, blk_org_x);
                 for (int i = 0; i < (bwidth * 2); i++) {
-                    top_neigh_array[1 + i] = (uint16_t)(recon_neigh->top_array[blk_org_x + i]);
+                    top_neigh_array[1 + i] = (uint16_t)top[i];
                 }
             }
             if (blk_org_x != 0) {
+                const uint8_t* left = svt_aom_na_left_ptr(recon_neigh, blk_org_y);
                 for (int i = 0; i < (bheight * 2); i++) {
-                    left_neigh_array[1 + i] = (uint16_t)(recon_neigh->left_array[blk_org_y + i]);
+                    left_neigh_array[1 + i] = (uint16_t)left[i];
                 }
             }
             if (blk_org_y != 0 && blk_org_x != 0) {
-                const int tl_idx   = recon_neigh->max_pic_h + blk_org_x - blk_org_y;
-                top_neigh_array[0] = left_neigh_array[0] = (uint16_t)(recon_neigh->top_left_array[tl_idx]);
+                top_neigh_array[0] = left_neigh_array[0] = (uint16_t)*svt_aom_na_topleft_ptr(
+                    recon_neigh, blk_org_x, blk_org_y);
             }
         }
 
