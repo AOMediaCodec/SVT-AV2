@@ -401,8 +401,7 @@ void enc_setup_mi(CommonModeInfoParams* mi_params) {
     memset(mi_params->mi_alloc, 0, mi_params->mi_alloc_size * sizeof(*mi_params->mi_alloc));
     memset(mi_params->mi_grid_base, 0, mi_grid_size * sizeof(*mi_params->mi_grid_base));
     memset(mi_params->tx_type_map, 0, mi_grid_size * sizeof(*mi_params->tx_type_map));
-    // memset(mi_params->cctx_type_map, 0,
-    //        mi_grid_size * sizeof(*mi_params->cctx_type_map));
+    memset(mi_params->cctx_type_map, 0, mi_grid_size * sizeof(*mi_params->cctx_type_map));
     // av2_reset_txk_skip_array_using_mi_params(mi_params);
 }
 

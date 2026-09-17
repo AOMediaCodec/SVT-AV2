@@ -148,6 +148,7 @@ static void picture_control_set_dctor(Ptr p) {
     SVT_FREE_ARRAY(obj->mi_params->submi_grid_base);
     SVT_FREE_ARRAY(obj->mi_params->mi_alloc_sub);
     SVT_FREE_ARRAY(obj->mi_params->tx_type_map);
+    SVT_FREE_ARRAY(obj->mi_params->cctx_type_map);
     SVT_FREE_ARRAY(obj->mi_params);
 
     SVT_DELETE_PTR_ARRAY(obj->sb_ptr_array, obj->sb_total_count_unscaled);
@@ -388,6 +389,7 @@ static int alloc_mi(CommonModeInfoParams* mi_params, AV2_COMMON* cm, int height)
         // mi_params->cctx_type_map =
         //     avm_calloc(mi_grid_size, sizeof(*mi_params->cctx_type_map));
         // if (!mi_params->cctx_type_map) return 1;
+        SVT_CALLOC_ARRAY(mi_params->cctx_type_map, mi_grid_size);
     } else {
         // Set only the strides corresponding to the current frame dims
         //av2_set_txk_skip_array_stride(mi_params, cm);

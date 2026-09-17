@@ -359,6 +359,8 @@ typedef struct Av2xMdCtx {
     int                     mi_stride;
     TX_TYPE*                tx_type_map;
     int                     tx_type_map_stride;
+    CctxType*               cctx_type_map;
+    int                     cctx_type_map_stride;
     FRAME_CONTEXT*          tile_ctx;
     CB_COEFF_BUFFER*        cb_coef_buff;
     MB_MODE_INFO_EXT_FRAME* mbmi_ext_frame;
@@ -377,20 +379,22 @@ typedef struct Av2xMdCtx {
 } Av2xMdCtx;
 
 static void save_av2x_txb_ctx(MACROBLOCK* x, Av2xMdCtx* md_state) {
-    MACROBLOCKD* xd              = &x->e_mbd;
-    md_state->mi                 = xd->mi;
-    md_state->mi_stride          = xd->mi_stride;
-    md_state->tx_type_map        = xd->tx_type_map;
-    md_state->tx_type_map_stride = xd->tx_type_map_stride;
-    md_state->tile_ctx           = xd->tile_ctx;
-    md_state->cb_coef_buff       = x->cb_coef_buff;
-    md_state->mbmi_ext_frame     = x->mbmi_ext_frame;
-    md_state->mb_to_top_edge     = xd->mb_to_top_edge;
-    md_state->mb_to_bottom_edge  = xd->mb_to_bottom_edge;
-    md_state->mb_to_left_edge    = xd->mb_to_left_edge;
-    md_state->mb_to_right_edge   = xd->mb_to_right_edge;
-    md_state->mi_row             = xd->mi_row;
-    md_state->mi_col             = xd->mi_col;
+    MACROBLOCKD* xd                = &x->e_mbd;
+    md_state->mi                   = xd->mi;
+    md_state->mi_stride            = xd->mi_stride;
+    md_state->tx_type_map          = xd->tx_type_map;
+    md_state->tx_type_map_stride   = xd->tx_type_map_stride;
+    md_state->cctx_type_map        = xd->cctx_type_map;
+    md_state->cctx_type_map_stride = xd->cctx_type_map_stride;
+    md_state->tile_ctx             = xd->tile_ctx;
+    md_state->cb_coef_buff         = x->cb_coef_buff;
+    md_state->mbmi_ext_frame       = x->mbmi_ext_frame;
+    md_state->mb_to_top_edge       = xd->mb_to_top_edge;
+    md_state->mb_to_bottom_edge    = xd->mb_to_bottom_edge;
+    md_state->mb_to_left_edge      = xd->mb_to_left_edge;
+    md_state->mb_to_right_edge     = xd->mb_to_right_edge;
+    md_state->mi_row               = xd->mi_row;
+    md_state->mi_col               = xd->mi_col;
     for (int plane = 0; plane < MAX_MB_PLANE; ++plane) {
         md_state->above_ctx[plane]  = xd->plane[plane].above_entropy_context;
         md_state->left_ctx[plane]   = xd->plane[plane].left_entropy_context;
@@ -402,20 +406,22 @@ static void save_av2x_txb_ctx(MACROBLOCK* x, Av2xMdCtx* md_state) {
 }
 
 static void restore_av2x_txb_ctx(MACROBLOCK* x, const Av2xMdCtx* md_state) {
-    MACROBLOCKD* xd        = &x->e_mbd;
-    xd->mi                 = md_state->mi;
-    xd->mi_stride          = md_state->mi_stride;
-    xd->tx_type_map        = md_state->tx_type_map;
-    xd->tx_type_map_stride = md_state->tx_type_map_stride;
-    xd->tile_ctx           = md_state->tile_ctx;
-    x->cb_coef_buff        = md_state->cb_coef_buff;
-    x->mbmi_ext_frame      = md_state->mbmi_ext_frame;
-    xd->mb_to_top_edge     = md_state->mb_to_top_edge;
-    xd->mb_to_bottom_edge  = md_state->mb_to_bottom_edge;
-    xd->mb_to_left_edge    = md_state->mb_to_left_edge;
-    xd->mb_to_right_edge   = md_state->mb_to_right_edge;
-    xd->mi_row             = md_state->mi_row;
-    xd->mi_col             = md_state->mi_col;
+    MACROBLOCKD* xd          = &x->e_mbd;
+    xd->mi                   = md_state->mi;
+    xd->mi_stride            = md_state->mi_stride;
+    xd->tx_type_map          = md_state->tx_type_map;
+    xd->tx_type_map_stride   = md_state->tx_type_map_stride;
+    xd->cctx_type_map        = md_state->cctx_type_map;
+    xd->cctx_type_map_stride = md_state->cctx_type_map_stride;
+    xd->tile_ctx             = md_state->tile_ctx;
+    x->cb_coef_buff          = md_state->cb_coef_buff;
+    x->mbmi_ext_frame        = md_state->mbmi_ext_frame;
+    xd->mb_to_top_edge       = md_state->mb_to_top_edge;
+    xd->mb_to_bottom_edge    = md_state->mb_to_bottom_edge;
+    xd->mb_to_left_edge      = md_state->mb_to_left_edge;
+    xd->mb_to_right_edge     = md_state->mb_to_right_edge;
+    xd->mi_row               = md_state->mi_row;
+    xd->mi_col               = md_state->mi_col;
     for (int plane = 0; plane < MAX_MB_PLANE; ++plane) {
         xd->plane[plane].above_entropy_context = md_state->above_ctx[plane];
         xd->plane[plane].left_entropy_context  = md_state->left_ctx[plane];
@@ -469,9 +475,12 @@ void update_coeff_cdf(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk
         xd->tx_type_map = cm->mi_params.tx_type_map +
             get_mi_grid_idx(&cm->mi_params, txb_origin_y >> MI_SIZE_LOG2, txb_origin_x >> MI_SIZE_LOG2);
         xd->tx_type_map_stride = cm->mi_params.mi_stride;
-        xd->tile_ctx           = &pcs->ec_ctx_array[ctx->sb_index];
-        x->cb_coef_buff        = &pcs->coeff_buffer_base[ctx->sb_index];
-        x->mbmi_ext_frame      = &blk_ptr->mbmi_ext_frame;
+        xd->cctx_type_map      = cm->mi_params.cctx_type_map +
+            get_mi_grid_idx(&cm->mi_params, txb_origin_y >> MI_SIZE_LOG2, txb_origin_x >> MI_SIZE_LOG2);
+        xd->cctx_type_map_stride = cm->mi_params.mi_stride;
+        xd->tile_ctx             = &pcs->ec_ctx_array[ctx->sb_index];
+        x->cb_coef_buff          = &pcs->coeff_buffer_base[ctx->sb_index];
+        x->mbmi_ext_frame        = &blk_ptr->mbmi_ext_frame;
 
         MB_MODE_INFO* const mbmi  = xd->mi[0];
         const BLOCK_SIZE    bsize = mbmi->sb_type[xd->tree_type == CHROMA_PART];
