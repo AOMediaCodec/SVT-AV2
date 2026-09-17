@@ -197,29 +197,9 @@ static int SV1_div_mult[32] = {0,    16384, 8192, 5461, 4096, 3276, 2730, 2340, 
                                744,  712,   682,  655,  630,  606,  585,  564,  546,  528};
 
 static INLINE void integer_mv_precision(Mv* mv) {
-    int mod = (mv->y % 8);
-    if (mod != 0) {
-        mv->y -= mod;
-        if (abs(mod) > 4) {
-            if (mod > 0) {
-                mv->y += 8;
-            } else {
-                mv->y -= 8;
-            }
-        }
-    }
-
-    mod = (mv->x % 8);
-    if (mod != 0) {
-        mv->x -= mod;
-        if (abs(mod) > 4) {
-            if (mod > 0) {
-                mv->x += 8;
-            } else {
-                mv->x -= 8;
-            }
-        }
-    }
+    // Round to the nearest multiple of 8, with ties toward zero.
+    mv->x = (mv->x + 3 + (mv->x < 0)) & ~7;
+    mv->y = (mv->y + 3 + (mv->y < 0)) & ~7;
 }
 
 static INLINE void SV1_get_mv_projection(Mv* output, Mv ref, int num, int den) {
