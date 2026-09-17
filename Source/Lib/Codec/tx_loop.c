@@ -627,6 +627,17 @@ static void av2_compute_cfl_derived(PictureControlSet* pcs, ModeDecisionContext*
     svt2_build_av2_intra_prediction(ctx, pcs->ppcs->av2_cm, xd, cand_bf);
 }
 
+static void av2_compute_cfl_explicit(PictureControlSet* pcs, ModeDecisionContext* ctx, MACROBLOCKD* xd,
+                                     ModeDecisionCandidateBuffer* cand_bf, int8_t joint_sign,
+                                     uint8_t packed_alpha_idx) {
+    MB_MODE_INFO* const mbmi = xd->mi[0];
+    mbmi->uv_mode            = UV_CFL_PRED;
+    mbmi->cfl_idx            = CFL_EXPLICIT;
+    mbmi->cfl_alpha_signs    = joint_sign;
+    mbmi->cfl_alpha_idx      = packed_alpha_idx;
+    svt2_build_av2_intra_prediction(ctx, pcs->ppcs->av2_cm, xd, cand_bf);
+}
+
 static void av2_compute_cfl_mhccp(PictureControlSet* pcs, ModeDecisionContext* ctx, MACROBLOCKD* xd,
                                   ModeDecisionCandidateBuffer* cand_bf, uint8_t mh_dir) {
     MB_MODE_INFO* const mbmi = xd->mi[0];
@@ -731,10 +742,19 @@ static void av2_cfl_prediction(PictureControlSet* pcs, ModeDecisionContext* ctx,
     int      best_coeff_rate[CFL_PRED_PLANES];
     av2_cfl_rd_pick_alpha(ctx, cm, cfl_uv_bsize, best_sign, best_idx, best_dist, best_coeff_rate);
 
-    const int      explicit_valid = (best_sign[CFL_PRED_U] != CFL_SIGN_ZERO || best_sign[CFL_PRED_V] != CFL_SIGN_ZERO);
-    const uint64_t explicit_dist  = best_dist[CFL_PRED_U] + best_dist[CFL_PRED_V];
-    const int      explicit_coeff = best_coeff_rate[CFL_PRED_U] + best_coeff_rate[CFL_PRED_V];
-    const CctxType explicit_cctx = CCTX_NONE;
+    const int explicit_valid = (best_sign[CFL_PRED_U] != CFL_SIGN_ZERO || best_sign[CFL_PRED_V] != CFL_SIGN_ZERO);
+    uint64_t  explicit_dist  = 0;
+    int       explicit_coeff = 0;
+    if (explicit_valid) {
+        av2_compute_cfl_explicit(pcs,
+                                 ctx,
+                                 xd,
+                                 cand_bf,
+                                 (int8_t)(CFL_SIGNS * best_sign[CFL_PRED_U] + best_sign[CFL_PRED_V] - 1),
+                                 (uint8_t)((best_idx[CFL_PRED_U] << CFL_ALPHABET_SIZE_LOG2) | best_idx[CFL_PRED_V]));
+        cfl_uv_txfm_rd(ctx, cm, cand_bf, cfl_uv_bsize, &explicit_dist, &explicit_coeff);
+    }
+    const CctxType explicit_cctx = explicit_valid ? av2_get_cctx_type(xd, 0, 0) : CCTX_NONE;
 
     // Derived-alpha candidate
     av2_compute_cfl_derived(pcs, ctx, xd, cand_bf);
@@ -754,7 +774,7 @@ static void av2_cfl_prediction(PictureControlSet* pcs, ModeDecisionContext* ctx,
         mhccp_dist = av2_cfl_rd_pick_mh_dir(
             pcs, ctx, xd, cand_bf, cm, cfl_uv_bsize, mh_size_group, &best_mh_dir, &mhccp_coeff_rate);
     }
-    const CctxType mhccp_cctx = av2_get_cctx_type(xd, 0, 0);
+    const CctxType mhccp_cctx = mhccp_allowed ? av2_get_cctx_type(xd, 0, 0) : CCTX_NONE;
 
     const uint32_t         rdmult     = ctx->rdmult[ctx->hbd_md ? SVT_10_BIT_MD : SVT_8_BIT_MD];
     const ModeCosts* const mode_costs = &ctx->md_rate_est_ctx->mode_costs;
