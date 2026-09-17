@@ -343,12 +343,6 @@ static void cfl_predict_and_txfm_rd(ModeDecisionContext* ctx, AV2_COMMON* cm, BL
     *out_rate = txfm_rate;
 }
 
-// Read one sample from a recon plane that is 8-bit or 16-bit depending on the MD bit depth.
-// 16-bit picture buffers keep their strides in samples but expose a byte-typed pointer.
-static INLINE uint16_t recon_sample(const uint8_t* plane, uint32_t stride, uint32_t x, uint32_t y, bool hbd) {
-    return hbd ? ((const uint16_t*)plane)[(size_t)y * stride + x] : plane[(size_t)y * stride + x];
-}
-
 static void av2_cfl_stage_neighbor_luma(PictureControlSet* pcs, ModeDecisionContext* ctx, MACROBLOCKD* xd,
                                         ModeDecisionCandidateBuffer* cand_bf) {
     PictureBufferDesc* recon_pic = NULL;

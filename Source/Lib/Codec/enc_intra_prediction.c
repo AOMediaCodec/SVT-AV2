@@ -782,11 +782,6 @@ SvtErrorType svt_aom_update_neighbor_samples_array_open_loop_mb_recon(
     return return_error;
 }
 
-// Read one sample from a recon plane that is 8-bit or 16-bit depending on the MD bit depth.
-static INLINE uint16_t recon_sample(const uint8_t* plane, uint32_t stride, uint32_t x, uint32_t y, bool hbd) {
-    return hbd ? ((const uint16_t*)plane)[(size_t)y * stride + x] : plane[(size_t)y * stride + x];
-}
-
 static void av2_cfl_stage_neighbor_chroma(ModeDecisionContext* ctx, MACROBLOCKD* xd, int32_t plane) {
     PictureBufferDesc* recon_pic = NULL;
     svt_aom_get_recon_pic(ctx->pcs, &recon_pic, ctx->hbd_md);
