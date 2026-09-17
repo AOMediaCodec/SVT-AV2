@@ -705,6 +705,7 @@ static void av2_cfl_prediction(PictureControlSet* pcs, ModeDecisionContext* ctx,
     uint64_t non_cfl_dist       = 0;
     int      non_cfl_coeff_rate = 0;
     cfl_uv_txfm_rd(ctx, cm, cfl_uv_bsize, &non_cfl_dist, &non_cfl_coeff_rate);
+    const CctxType non_cfl_cctx = av2_get_cctx_type(xd, 0, 0);
 
     // Need DC prediction for CFL
     if (non_cfl_uv_mode != UV_DC_PRED) {
@@ -729,12 +730,14 @@ static void av2_cfl_prediction(PictureControlSet* pcs, ModeDecisionContext* ctx,
     const int      explicit_valid = (best_sign[CFL_PRED_U] != CFL_SIGN_ZERO || best_sign[CFL_PRED_V] != CFL_SIGN_ZERO);
     const uint64_t explicit_dist  = best_dist[CFL_PRED_U] + best_dist[CFL_PRED_V];
     const int      explicit_coeff = best_coeff_rate[CFL_PRED_U] + best_coeff_rate[CFL_PRED_V];
+    const CctxType explicit_cctx = CCTX_NONE;
 
     // Derived-alpha candidate
     av2_compute_cfl_derived(pcs, ctx, xd, cand_bf);
     uint64_t derived_dist       = 0;
     int      derived_coeff_rate = 0;
     cfl_uv_txfm_rd(ctx, cm, cfl_uv_bsize, &derived_dist, &derived_coeff_rate);
+    const CctxType derived_cctx = av2_get_cctx_type(xd, 0, 0);
 
     xd->is_cfl_allowed_in_sdp      = CFL_ALLOWED_FOR_CHROMA;
     const int     cfl_allowed      = is_cfl_allowed(cm->seq_params.enable_cfl_intra, xd);
@@ -747,6 +750,7 @@ static void av2_cfl_prediction(PictureControlSet* pcs, ModeDecisionContext* ctx,
         mhccp_dist = av2_cfl_rd_pick_mh_dir(
             pcs, ctx, xd, cand_bf, cm, cfl_uv_bsize, mh_size_group, &best_mh_dir, &mhccp_coeff_rate);
     }
+    const CctxType mhccp_cctx = av2_get_cctx_type(xd, 0, 0);
 
     const uint32_t         rdmult     = ctx->rdmult[ctx->hbd_md ? SVT_10_BIT_MD : SVT_8_BIT_MD];
     const ModeCosts* const mode_costs = &ctx->md_rate_est_ctx->mode_costs;
@@ -837,6 +841,16 @@ static void av2_cfl_prediction(PictureControlSet* pcs, ModeDecisionContext* ctx,
         cand_bf->cand->mbmi.uv_mode     = UV_CFL_PRED;
         cand_bf->cand->mbmi.cfl_idx     = CFL_MULTI_PARAM;
         cand_bf->cand->mbmi.mh_dir      = best_mh_dir;
+    }
+
+    if (is_cctx_allowed(cm, xd)) {
+        const CctxType win_cctx = winner == CAND_NON_CFL ? non_cfl_cctx
+            : winner == CAND_EXPLICIT                    ? explicit_cctx
+            : winner == CAND_DERIVED                     ? derived_cctx
+                                                         : mhccp_cctx;
+        int            row_offset, col_offset;
+        get_chroma_mi_offsets(xd, &row_offset, &col_offset);
+        update_cctx_array(xd, 0, 0, row_offset, col_offset, av2_get_tx_size(AVM_PLANE_U, xd), win_cctx);
     }
 
     // Re-predict with the winner so pred_buf16 holds the chosen chroma prediction for the encode below.
@@ -1070,6 +1084,11 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
         memset(&ctx->avm_eob, 0, sizeof(ctx->avm_eob));
         memset(&ctx->avm_bob, 0, sizeof(ctx->avm_bob));
         memset(&ctx->avm_txb_ctx, 0, sizeof(ctx->avm_txb_ctx));
+        if (ctx->has_uv && is_cctx_allowed(pcs->ppcs->av2_cm, xd)) {
+            int row_offset, col_offset;
+            get_chroma_mi_offsets(xd, &row_offset, &col_offset);
+            update_cctx_array(xd, 0, 0, row_offset, col_offset, av2_get_tx_size(AVM_PLANE_U, xd), CCTX_NONE);
+        }
         if (is_inter) {
             av2_encode_sb(ctx,
                           pcs->ppcs->av2_cm,
