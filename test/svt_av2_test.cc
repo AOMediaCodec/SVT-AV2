@@ -11,7 +11,14 @@
 
 #include "common_dsp_rtcd.h"
 
+#include <cstdio>
+#include <cstdlib>
+
 #include "third_party/googletest/include/gtest/gtest.h"
+
+#ifndef SVT_AV2_UNIT_TEST_BUILD
+#error "SvtAv2UnitTests must be built with SVT_AV2_UNIT_TEST_BUILD defined"
+#endif
 
 #if ARCH_AARCH64 || ARCH_X86_64
 static void append_negative_gtest_filter(const char *str) {
@@ -37,6 +44,14 @@ static void append_negative_gtest_filter(const char *str) {
 
 int main(int argc, char **argv) {
     ::testing::InitGoogleTest(&argc, argv);
+
+    if (!svt_aom_library_built_for_unit_tests()) {
+        fprintf(stderr,
+                "FATAL: SvtAv2 library was not built with "
+                "SVT_AV2_UNIT_TEST_BUILD.\n"
+                "Reconfigure and rebuild with -DBUILD_TESTING=ON.\n");
+        return EXIT_FAILURE;
+    }
 
 #if ARCH_AARCH64
     const SvtCpuFlags caps = svt_aom_get_cpu_flags_to_use();

@@ -238,6 +238,10 @@ option(BUILD_SHARED_LIBS "Build shared libraries (DLLs)." ON)
 message(STATUS "BUILD_SHARED_LIBS: ${BUILD_SHARED_LIBS}")
 
 option(BUILD_TESTING "Build SvtAv2UnitTests, SvtAv2ApiTests, and SvtAv2E2ETests unit tests")
+if(BUILD_TESTING)
+    # Unit tests require C reference functions for RTCD setup, including RTC builds.
+    add_definitions(-DSVT_AV2_UNIT_TEST_BUILD=1)
+endif()
 option(COVERAGE "Generate coverage report")
 if(NOT MSVC)
     option(SVT_AV2_PGO "Enable profile guided optimization. Creates the RunPGO and CompilePGO targets")

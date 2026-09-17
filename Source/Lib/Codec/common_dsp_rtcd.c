@@ -293,6 +293,14 @@ SvtCpuFlags svt_aom_get_cpu_flags_to_use() { return 0; }
 #endif
 #endif
 
+int svt_aom_library_built_for_unit_tests(void) {
+#ifdef SVT_AV2_UNIT_TEST_BUILD
+    return 1;
+#else
+    return 0;
+#endif
+}
+
 /* Macros SET_* use local variable SvtCpuFlags flags and bool check_pointer_was_set */
 #define SET_FUNCTION(ptr, func, flag)                             \
     if ((uintptr_t)NULL != (uintptr_t)(func) && (flags & (flag))) \

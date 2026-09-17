@@ -29,7 +29,6 @@
 #if RTC_BUILD
 #define CONFIG_LOG_QUIET                    1
 
-#define CONFIG_ARM_NEON_IS_GUARANTEED       1
 #define CONFIG_X86_AVX2_IS_GUARANTEED       0
 
 #define CONFIG_ENABLE_QUANT_MATRIX          0
@@ -43,10 +42,14 @@
 // strip code for all C functions which are optimized with Neon SIMD and thus
 // reduce final binary size.
 // Neon is mandatory in Armv8.0-A (AArch64), which is our minimum Arm target,
-// so it is guaranteed for deployment builds, however tests use C functions,
-// and hence for development builds this must stay at 0.
+// so it is guaranteed for deployment builds. Unit tests use C reference functions,
+// so they must retain the runtime-dispatched C path.
 #ifndef CONFIG_ARM_NEON_IS_GUARANTEED
+#if defined(ARCH_AARCH64) && ARCH_AARCH64 && !defined(SVT_AV2_UNIT_TEST_BUILD)
+#define CONFIG_ARM_NEON_IS_GUARANTEED       1
+#else
 #define CONFIG_ARM_NEON_IS_GUARANTEED       0
+#endif
 #endif
 
 // Same for x86 builds and AVX2 as minimum required SIMD level.
