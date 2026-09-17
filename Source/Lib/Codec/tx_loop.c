@@ -1114,13 +1114,22 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
             update_cctx_array(xd, 0, 0, row_offset, col_offset, av2_get_tx_size(AVM_PLANE_U, xd), CCTX_NONE);
         }
         if (is_inter) {
-            av2_encode_sb(ctx,
-                          pcs->ppcs->av2_cm,
-                          x,
-                          mbmi->sb_type[xd->tree_type == CHROMA_PART],
-                          OUTPUT_ENABLED,
-                          0,
-                          ctx->mds_do_chroma ? MAX_MB_PLANE : 1);
+            av2_encode_sb(ctx, pcs->ppcs->av2_cm, x, mbmi->sb_type[xd->tree_type == CHROMA_PART], OUTPUT_ENABLED, 0, 1);
+            if (ctx->mds_do_chroma) {
+                if (is_cctx_allowed(pcs->ppcs->av2_cm, xd)) {
+                    const uint8_t saved_enable_ist = xd->enable_ist;
+                    RD_STATS      rd_stats_uv;
+                    av2_txfm_uvrd(pcs->ppcs->av2_cm, x, &rd_stats_uv, INT64_MAX);
+                    xd->enable_ist = saved_enable_ist;
+                }
+                av2_encode_sb(ctx,
+                              pcs->ppcs->av2_cm,
+                              x,
+                              mbmi->sb_type[xd->tree_type == CHROMA_PART],
+                              OUTPUT_ENABLED,
+                              AVM_PLANE_U,
+                              MAX_MB_PLANE);
+            }
         } else {
             av2_encode_intra_planes(pcs, ctx, cand_bf, input_pic, loc);
         }
