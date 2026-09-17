@@ -1047,8 +1047,8 @@ typedef enum MD_BIT_DEPTH_MODE {
     SVT_DUAL_BIT_MD  = 2     // Auto: 8bit & 10bit mode decision
 } MD_BIT_DEPTH_MODE;
 
-static INLINE int svt_aom_md_bd_shift(uint8_t hbd_md){ 
-    return hbd_md ? 2 : 0; 
+static INLINE int svt_aom_md_bd_shift(uint8_t hbd_md) {
+    return hbd_md ? 2 : 0;
 }
 static INLINE uint64_t svt_aom_sse_to_8bit(uint64_t dist, uint8_t hbd_md) {
     return (uint64_t)ROUND_POWER_OF_TWO_64(dist, 2 * svt_aom_md_bd_shift(hbd_md));
