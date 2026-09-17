@@ -38,6 +38,7 @@ typedef struct ModeDecisionCandidate {
     WarpedMotionParams     wm_params_l0;
     WarpedMotionParams     wm_params_l1;
     TX_TYPE                transform_type[MAX_TXB_COUNT];
+    CctxType               cctx_type[MAX_TXB_COUNT_UV];
     TxType             transform_type_uv;
 
     CandClass cand_class;

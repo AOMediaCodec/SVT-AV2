@@ -175,6 +175,7 @@ typedef struct BlkStruct {
     QuantDcData        quant_dc;
     EobData            eob;
     TX_TYPE            tx_type[MAX_TXB_COUNT];
+    CctxType           cctx_type[MAX_TXB_COUNT_UV];
     TxType             tx_type_uv;
     uint16_t           y_has_coeff;
     uint8_t            u_has_coeff;
@@ -198,6 +199,7 @@ typedef struct BlkStruct {
 typedef struct EcBlkStruct {
     EobData      eob;
     TX_TYPE      tx_type[MAX_TXB_COUNT];
+    CctxType     cctx_type[MAX_TXB_COUNT_UV];
     TxType       tx_type_uv;
     // AV2 palette color index map; luma only (AV2 has no chroma palette)
     uint8_t* color_index_map;

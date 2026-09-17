@@ -308,6 +308,14 @@ static void cfl_uv_txfm_rd(ModeDecisionContext* ctx, AV2_COMMON* cm, BLOCK_SIZE 
     MACROBLOCK* const x                = ctx->av2x;
     const uint8_t     saved_enable_ist = x->e_mbd.enable_ist;
     RD_STATS          rd_stats_u, rd_stats_v;
+    if (is_cctx_allowed(cm, &x->e_mbd)) {
+        RD_STATS rd_stats_uv;
+        av2_txfm_rd_joint_uv(x, cm, &rd_stats_uv, INT64_MAX, 0, uv_bsize, FTXS_NONE, 1 /*skip_trellis*/);
+        x->e_mbd.enable_ist = saved_enable_ist;
+        *out_dist           = (uint64_t)rd_stats_uv.dist;
+        *out_rate           = rd_stats_uv.rate;
+        return;
+    }
     av2_txfm_rd_in_plane(x, cm, &rd_stats_u, INT64_MAX, 0, AVM_PLANE_U, uv_bsize, FTXS_NONE, 1 /*skip_trellis*/);
     av2_txfm_rd_in_plane(x, cm, &rd_stats_v, INT64_MAX, 0, AVM_PLANE_V, uv_bsize, FTXS_NONE, 1 /*skip_trellis*/);
     x->e_mbd.enable_ist = saved_enable_ist;
@@ -1098,6 +1106,17 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
             cand_bf->cand->transform_type[txb_itr] = xd->tx_type_map[blk_row * xd->tx_type_map_stride + blk_col];
             cand_bf->eob.y[txb_itr]                = ctx->avm_eob.y[txb_itr * av2_luma_tu_stride(ctx)];
             cand_bf->cnt_nz_coeff += ctx->avm_eob.y[txb_itr * av2_luma_tu_stride(ctx)];
+        }
+
+        if (ctx->has_uv && is_cctx_allowed(pcs->ppcs->av2_cm, xd)) {
+            const BLOCK_SIZE uv_bs_dbg = get_mb_plane_block_size(
+                xd, xd->mi[0], AVM_PLANE_U, xd->plane[1].subsampling_x, xd->plane[1].subsampling_y);
+            const TxSize uv_tx_dbg = av2_get_tx_size(AVM_PLANE_U, xd);
+            assert(tx_size_wide_unit[uv_tx_dbg] >= max_block_wide(xd, uv_bs_dbg, AVM_PLANE_U) &&
+                   tx_size_high_unit[uv_tx_dbg] >= max_block_high(xd, uv_bs_dbg, AVM_PLANE_U));
+            (void)uv_bs_dbg;
+            (void)uv_tx_dbg;
+            cand_bf->cand->cctx_type[0] = av2_get_cctx_type(xd, 0, 0);
         }
 
         // pred_sse is computed here, AFTER av2_encode_intra_planes: the CfL search may replace the chroma
