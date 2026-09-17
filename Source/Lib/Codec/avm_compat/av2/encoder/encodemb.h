@@ -214,6 +214,10 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
 void av2_encode_intra_block_plane(struct ModeDecisionContext* md_ctx, const AV2_COMMON* cm, MACROBLOCK* x, BLOCK_SIZE bsize,
                                   int plane, RUN_TYPE dry_run, TRELLIS_OPT_TYPE enable_optimize_b);
 
+void av2_encode_intra_block_joint_uv(struct ModeDecisionContext *md_ctx,
+                                     const AV2_COMMON *cm /*const struct AV2_COMP *cpi*/,
+                                     MACROBLOCK *x, BLOCK_SIZE bsize, RUN_TYPE dry_run,
+                                     TRELLIS_OPT_TYPE enable_optimize_b);
 // void av2_encode_intra_block_joint_uv(const struct AV2_COMP *cpi, MACROBLOCK *x,
 //                                      BLOCK_SIZE bsize, RUN_TYPE dry_run,
 //                                      TRELLIS_OPT_TYPE enable_optimize_b);
