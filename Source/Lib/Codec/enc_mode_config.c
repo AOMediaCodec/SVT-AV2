@@ -3395,8 +3395,12 @@ uint8_t svt_aom_get_cwp_level_allintra(EncMode enc_mode) {
 }
 
 uint8_t svt_aom_get_tip_level(EncMode enc_mode) {
-    (void)enc_mode;
-    uint8_t tip_level = 1;
+    uint8_t tip_level;
+    if (enc_mode <= ENC_M0) {
+        tip_level = 1;
+    } else {
+        tip_level = 2;
+    }
     return tip_level;
 }
 
@@ -3410,6 +3414,13 @@ void set_tip_ctrls(TipCtrls* ctrls, uint8_t tip_level) {
         ctrls->opfl_refine        = 0;
         break;
     case 1:
+        ctrls->enabled            = 1;
+        ctrls->hole_fill          = 1;
+        ctrls->newmv_search_range = 4;
+        ctrls->tip_refinemv       = 1;
+        ctrls->opfl_refine        = 1;
+        break;
+    case 2:
         ctrls->enabled            = 1;
         ctrls->hole_fill          = 1;
         ctrls->newmv_search_range = 4;
