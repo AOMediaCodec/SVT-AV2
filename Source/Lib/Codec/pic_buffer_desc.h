@@ -247,9 +247,21 @@ typedef struct PictureBufferDescInitData {
     int32_t sb_total_count;
 } PictureBufferDescInitData;
 
+typedef struct SvtPicBufDescPool {
+    uint8_t*           backing;
+    PictureBufferDesc* descs;
+    uint32_t           count;
+} SvtPicBufDescPool;
+
 /**************************************
      * Extern Function Declarations
      **************************************/
+
+SvtErrorType svt_aom_pic_buf_desc_pool_ctor(SvtPicBufDescPool* pool, const PictureBufferDescInitData* init_data,
+                                            uint32_t count);
+SvtErrorType svt_aom_pic_buf_desc_pool_ctor_var(SvtPicBufDescPool* pool, const PictureBufferDescInitData* init_data_arr,
+                                                uint32_t count);
+void         svt_aom_pic_buf_desc_pool_dctor(SvtPicBufDescPool* pool);
 
 SvtErrorType svt_picture_buffer_desc_ctor_noy8b(PictureBufferDesc* object_ptr, const Ptr object_init_data_ptr);
 SvtErrorType svt_picture_buffer_desc_ctor(PictureBufferDesc* object_ptr, const Ptr object_init_data_ptr);

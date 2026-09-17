@@ -331,6 +331,177 @@ SvtErrorType svt_picture_buffer_desc_ctor(PictureBufferDesc* pic_buf, const Ptr 
     return SVT_ErrorNone;
 }
 
+static size_t svt_pic_buf_desc_pool_init_desc(PictureBufferDesc* pic_buf, const PictureBufferDescInitData* init_data,
+                                              uint8_t* base) {
+    uint32_t bytes_per_pixel = init_data->bit_depth == SVT_EIGHT_BIT ? 1
+        : init_data->bit_depth <= SVT_SIXTEEN_BIT                    ? 2
+                                                                     : 4;
+    if (init_data->bit_depth > SVT_EIGHT_BIT && init_data->bit_depth <= SVT_SIXTEEN_BIT && init_data->split_mode) {
+        bytes_per_pixel = 1;
+    }
+    const uint16_t ss_x = init_data->color_format == SVT_YUV444 ? 0 : 1;
+    const uint16_t ss_y = init_data->color_format == SVT_YUV444 || init_data->color_format == SVT_YUV422 ? 0 : 1;
+
+    pic_buf->dctor              = NULL;
+    pic_buf->width              = init_data->max_width;
+    pic_buf->height             = init_data->max_height;
+    pic_buf->max_width          = init_data->max_width;
+    pic_buf->max_height         = init_data->max_height;
+    pic_buf->bit_depth          = init_data->bit_depth;
+    pic_buf->color_format       = init_data->color_format;
+    pic_buf->y_stride           = init_data->max_width + 2 * init_data->border;
+    pic_buf->u_stride           = (pic_buf->y_stride + ss_x) >> ss_x;
+    pic_buf->v_stride           = pic_buf->u_stride;
+    pic_buf->border             = init_data->border;
+    pic_buf->luma_size          = pic_buf->y_stride * (init_data->max_height + 2 * init_data->border);
+    pic_buf->chroma_size        = pic_buf->u_stride * ((init_data->max_height + ss_y + 2 * init_data->border) >> ss_y);
+    pic_buf->packed_flag        = bytes_per_pixel > 1;
+    pic_buf->buffer_enable_mask = init_data->buffer_enable_mask;
+    if (init_data->split_mode) {
+        pic_buf->y_stride_bit_inc = pic_buf->y_stride;
+        pic_buf->u_stride_bit_inc = pic_buf->u_stride;
+        pic_buf->v_stride_bit_inc = pic_buf->v_stride;
+    }
+
+    size_t buffer_size[3]         = {0};
+    size_t buffer_bit_inc_size[3] = {0};
+    if (init_data->buffer_enable_mask & PICTURE_BUFFER_DESC_Y_FLAG) {
+        buffer_size[0] = (size_t)pic_buf->luma_size * bytes_per_pixel;
+        if (init_data->split_mode) {
+            buffer_bit_inc_size[0] = buffer_size[0];
+        }
+    }
+    if (init_data->buffer_enable_mask & PICTURE_BUFFER_DESC_Cb_FLAG) {
+        buffer_size[1] = (size_t)pic_buf->chroma_size * bytes_per_pixel;
+        if (init_data->split_mode) {
+            buffer_bit_inc_size[1] = buffer_size[1];
+        }
+    }
+    if (init_data->buffer_enable_mask & PICTURE_BUFFER_DESC_Cr_FLAG) {
+        buffer_size[2] = (size_t)pic_buf->chroma_size * bytes_per_pixel;
+        if (init_data->split_mode) {
+            buffer_bit_inc_size[2] = buffer_size[2];
+        }
+    }
+
+    const size_t alloc_size = buffer_size[0] + buffer_size[1] + buffer_size[2] + buffer_bit_inc_size[0] +
+        buffer_bit_inc_size[1] + buffer_bit_inc_size[2];
+    pic_buf->buffer_alloc_sz = alloc_size;
+    pic_buf->buffer_alloc    = base;
+    if (!base) {
+        return alloc_size;
+    }
+
+    size_t assigned_space = 0;
+    if (init_data->buffer_enable_mask & PICTURE_BUFFER_DESC_Y_FLAG) {
+        pic_buf->y_buffer = base + (pic_buf->border + pic_buf->y_stride * pic_buf->border) * bytes_per_pixel;
+        assigned_space += buffer_size[0];
+        if (init_data->split_mode) {
+            pic_buf->y_buffer_bit_inc = base + assigned_space +
+                (pic_buf->border + pic_buf->y_stride_bit_inc * pic_buf->border) * bytes_per_pixel;
+            assigned_space += buffer_bit_inc_size[0];
+        }
+    }
+    if (init_data->buffer_enable_mask & PICTURE_BUFFER_DESC_Cb_FLAG) {
+        pic_buf->u_buffer = base + assigned_space +
+            ((pic_buf->border >> ss_x) + pic_buf->u_stride * (pic_buf->border >> ss_y)) * bytes_per_pixel;
+        assigned_space += buffer_size[1];
+        if (init_data->split_mode) {
+            pic_buf->u_buffer_bit_inc = base + assigned_space +
+                ((pic_buf->border >> ss_x) + pic_buf->u_stride_bit_inc * (pic_buf->border >> ss_y)) * bytes_per_pixel;
+            assigned_space += buffer_bit_inc_size[1];
+        }
+    }
+    if (init_data->buffer_enable_mask & PICTURE_BUFFER_DESC_Cr_FLAG) {
+        pic_buf->v_buffer = base + assigned_space +
+            ((pic_buf->border >> ss_x) + pic_buf->v_stride * (pic_buf->border >> ss_y)) * bytes_per_pixel;
+        assigned_space += buffer_size[2];
+        if (init_data->split_mode) {
+            pic_buf->v_buffer_bit_inc = base + assigned_space +
+                ((pic_buf->border >> ss_x) + pic_buf->v_stride_bit_inc * (pic_buf->border >> ss_y)) * bytes_per_pixel;
+            assigned_space += buffer_bit_inc_size[2];
+        }
+    }
+    assert(assigned_space == alloc_size);
+    return alloc_size;
+}
+
+static SvtErrorType svt_pic_buf_desc_pool_build(SvtPicBufDescPool* pool, const PictureBufferDescInitData* init_data,
+                                                size_t init_stride, uint32_t count) {
+    pool->backing = NULL;
+    pool->descs   = NULL;
+    pool->count   = 0;
+    if (!count) {
+        return SVT_ErrorNone;
+    }
+
+    SVT_CALLOC_ARRAY_NO_CHECK(pool->descs, count);
+    if (!pool->descs) {
+        return SVT_ErrorInsufficientResources;
+    }
+
+    size_t total_size = 0;
+    for (uint32_t i = 0; i < count; ++i) {
+        const PictureBufferDescInitData* desc_init = (const PictureBufferDescInitData*)((const uint8_t*)init_data +
+                                                                                        (size_t)i * init_stride);
+        const size_t                     size      = svt_pic_buf_desc_pool_init_desc(&pool->descs[i], desc_init, NULL);
+        if (size > SIZE_MAX - (ALVALUE - 1)) {
+            SVT_FREE_ARRAY(pool->descs);
+            return SVT_ErrorInsufficientResources;
+        }
+        const size_t padded_size = (size + ALVALUE - 1) & ~(size_t)(ALVALUE - 1);
+        if (padded_size > SIZE_MAX - total_size || total_size + padded_size > AOM_MAX_ALLOCABLE_MEMORY) {
+            SVT_FREE_ARRAY(pool->descs);
+            return SVT_ErrorInsufficientResources;
+        }
+        total_size += padded_size;
+    }
+
+    if (total_size) {
+        pool->backing = svt_aom_memalign(ALVALUE, total_size);
+        SVT_NO_THROW_ADD_MEM(pool->backing, total_size, SVT_N_PTR);
+        if (!pool->backing) {
+            SVT_FREE_ARRAY(pool->descs);
+            return SVT_ErrorInsufficientResources;
+        }
+    }
+
+    size_t offset = 0;
+    for (uint32_t i = 0; i < count; ++i) {
+        const PictureBufferDescInitData* desc_init = (const PictureBufferDescInitData*)((const uint8_t*)init_data +
+                                                                                        (size_t)i * init_stride);
+        const size_t                     size      = pool->descs[i].buffer_alloc_sz;
+        svt_pic_buf_desc_pool_init_desc(&pool->descs[i], desc_init, size ? pool->backing + offset : NULL);
+        offset += (size + ALVALUE - 1) & ~(size_t)(ALVALUE - 1);
+    }
+    assert(offset == total_size);
+    pool->count = count;
+    return SVT_ErrorNone;
+}
+
+SvtErrorType svt_aom_pic_buf_desc_pool_ctor(SvtPicBufDescPool* pool, const PictureBufferDescInitData* init_data,
+                                            uint32_t count) {
+    return svt_pic_buf_desc_pool_build(pool, init_data, 0, count);
+}
+
+SvtErrorType svt_aom_pic_buf_desc_pool_ctor_var(SvtPicBufDescPool* pool, const PictureBufferDescInitData* init_data_arr,
+                                                uint32_t count) {
+    return svt_pic_buf_desc_pool_build(pool, init_data_arr, sizeof(*init_data_arr), count);
+}
+
+void svt_aom_pic_buf_desc_pool_dctor(SvtPicBufDescPool* pool) {
+    if (!pool) {
+        return;
+    }
+    if (pool->backing) {
+        SVT_REMOVE_MEM_ENTRY(pool->backing, SVT_N_PTR);
+        svt_aom_free(pool->backing);
+        pool->backing = NULL;
+    }
+    SVT_FREE_ARRAY(pool->descs);
+    pool->count = 0;
+}
+
 static void svt_recon_picture_buffer_desc_dctor(Ptr p) {
     PictureBufferDesc* obj = (PictureBufferDesc*)p;
     SVT_FREE_ALIGNED_ARRAY(obj->buffer_alloc);

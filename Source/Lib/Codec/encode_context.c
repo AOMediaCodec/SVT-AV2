@@ -77,7 +77,8 @@ static void encode_context_dctor(Ptr p) {
     obj->packetization_reorder_queue_size = 0;
     SVT_FREE(obj->stats_out.stat);
     destroy_stats_buffer(&obj->stats_buf_context, obj->frame_stats_buffer);
-    SVT_DELETE_PTR_ARRAY(obj->rc.coded_frames_stat_queue, CODED_FRAMES_STAT_QUEUE_MAX_DEPTH);
+    SVT_FREE_ARRAY(obj->rc.coded_frames_stat_pool);
+    SVT_FREE_ARRAY(obj->rc.coded_frames_stat_queue);
     SVT_FREE_ARRAY(obj->enc_quant_dequant_params);
 
     if (obj->rc_param_queue) {
@@ -125,12 +126,14 @@ SvtErrorType svt_aom_encode_context_ctor(EncodeContext* enc_ctx, Ptr object_init
     int* num_lap_buffers     = &enc_ctx->num_lap_buffers;
     create_stats_buffer(&enc_ctx->frame_stats_buffer, &enc_ctx->stats_buf_context, *num_lap_buffers);
     SVT_ALLOC_PTR_ARRAY(enc_ctx->rc.coded_frames_stat_queue, CODED_FRAMES_STAT_QUEUE_MAX_DEPTH);
+    SVT_CALLOC_ARRAY(enc_ctx->rc.coded_frames_stat_pool, CODED_FRAMES_STAT_QUEUE_MAX_DEPTH);
 
     SVT_CREATE_MUTEX(enc_ctx->rc.rc_mutex);
     for (picture_index = 0; picture_index < CODED_FRAMES_STAT_QUEUE_MAX_DEPTH; ++picture_index) {
-        SVT_NEW(enc_ctx->rc.coded_frames_stat_queue[picture_index],
-                svt_aom_rate_control_coded_frames_stats_context_ctor,
-                picture_index);
+        coded_frames_stats_entry* entry                    = &enc_ctx->rc.coded_frames_stat_pool[picture_index];
+        entry->picture_number                              = picture_index;
+        entry->frame_total_bit_actual                      = -1;
+        enc_ctx->rc.coded_frames_stat_queue[picture_index] = entry;
     }
 #if DEBUG_RC_CAP_LOG
     enc_ctx->rc.min_bit_actual_per_gop = 0xfffffffffffff;

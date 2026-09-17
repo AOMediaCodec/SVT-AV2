@@ -72,10 +72,8 @@ void recon_coef_dctor(Ptr p) {
 
     SVT_DELETE(obj->recon_pic_16bit);
     SVT_DELETE(obj->recon_pic);
-    for (uint16_t sb_index = 0; sb_index < obj->init_b64_total_count; ++sb_index) {
-        SVT_DELETE(obj->quantized_coeff[sb_index]); // OMK2
-    }
-    SVT_DELETE_PTR_ARRAY(obj->quantized_coeff, obj->init_b64_total_count);
+    svt_aom_pic_buf_desc_pool_dctor(&obj->quantized_coeff_pool);
+    SVT_FREE_ARRAY(obj->quantized_coeff);
 }
 
 static void picture_control_set_dctor(Ptr p) {
@@ -249,10 +247,9 @@ SvtErrorType recon_coef_update_param(EncDecSet* object_ptr, SequenceControlSet* 
 static SvtErrorType recon_coef_ctor(EncDecSet* object_ptr, Ptr object_init_data_ptr) {
     PictureControlSetInitData* init_data_ptr = (PictureControlSetInitData*)object_init_data_ptr;
 
-    PictureBufferDescInitData input_pic_buf_desc_init_data;
+    PictureBufferDescInitData input_pic_buf_desc_init_data = {0};
 
-    uint16_t sb_index;
-    bool     is_16bit = init_data_ptr->bit_depth > 8 ? true : false;
+    bool is_16bit = init_data_ptr->bit_depth > 8 ? true : false;
 
     //object_ptr->tile_row_count  = init_data_ptr->tile_row_count;
     //object_ptr->tile_column_count = init_data_ptr->tile_column_count;
@@ -302,20 +299,20 @@ static SvtErrorType recon_coef_ctor(EncDecSet* object_ptr, Ptr object_init_data_
 
     //object_ptr->sb_total_count_pix = all_sb;
 
-    PictureBufferDescInitData coeff_init_data;
-    coeff_init_data.buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK;
-    coeff_init_data.max_width          = init_data_ptr->sb_size;
-    coeff_init_data.max_height         = init_data_ptr->sb_size;
-    coeff_init_data.bit_depth          = SVT_THIRTYTWO_BIT;
-    coeff_init_data.color_format       = init_data_ptr->color_format;
-    coeff_init_data.border             = 0;
-    coeff_init_data.split_mode         = false;
-    coeff_init_data.is_16bit_pipeline  = init_data_ptr->is_16bit_pipeline;
-    for (sb_index = 0; sb_index < object_ptr->init_b64_total_count; ++sb_index) {
-        SVT_NEW(object_ptr->quantized_coeff[sb_index], //OMK2
-                svt_picture_buffer_desc_ctor,
-                (Ptr)&coeff_init_data);
-    }
+    const PictureBufferDescInitData coeff_init_data = {
+        .max_width          = init_data_ptr->sb_size,
+        .max_height         = init_data_ptr->sb_size,
+        .bit_depth          = SVT_THIRTYTWO_BIT,
+        .color_format       = init_data_ptr->color_format,
+        .buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK,
+        .is_16bit_pipeline  = init_data_ptr->is_16bit_pipeline,
+    };
+    const SvtErrorType err = svt_aom_pic_buf_desc_pool_ctor(
+        &object_ptr->quantized_coeff_pool, &coeff_init_data, object_ptr->init_b64_total_count);
+    if (err != SVT_ErrorNone)
+        return err;
+    for (uint16_t sb_index = 0; sb_index < object_ptr->init_b64_total_count; ++sb_index)
+        object_ptr->quantized_coeff[sb_index] = &object_ptr->quantized_coeff_pool.descs[sb_index];
 
     return SVT_ErrorNone;
 }
