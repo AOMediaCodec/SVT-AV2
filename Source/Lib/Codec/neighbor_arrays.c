@@ -25,25 +25,28 @@ static void neighbor_array_unit_dctor(Ptr p) {
 }
 
 SvtErrorType svt_aom_neighbor_array_unit_ctor(NeighborArrayUnit* na_unit_ptr, uint32_t max_picture_width,
-                                              uint32_t max_picture_height, uint32_t unit_size,
-                                              uint8_t granularity_normal, uint8_t granularity_top_left,
+                                              uint32_t max_picture_height, uint32_t unit_size, uint8_t granularity,
                                               uint8_t type_mask) {
-    na_unit_ptr->dctor                     = neighbor_array_unit_dctor;
-    na_unit_ptr->unit_size                 = unit_size;
-    na_unit_ptr->granularity_normal_log2   = (uint8_t)svt_log2f(granularity_normal);
-    na_unit_ptr->granularity_top_left_log2 = (uint8_t)svt_log2f(granularity_top_left);
+    na_unit_ptr->dctor            = neighbor_array_unit_dctor;
+    na_unit_ptr->unit_size        = unit_size;
+    na_unit_ptr->granularity_log2 = (uint8_t)svt_log2f(granularity);
 
-    na_unit_ptr->max_pic_h = max_picture_height;
-
-    na_unit_ptr->left_array_size = (type_mask & NEIGHBOR_ARRAY_UNIT_LEFT_MASK)
-        ? max_picture_height >> na_unit_ptr->granularity_normal_log2
-        : 0;
-    na_unit_ptr->top_array_size = (type_mask & NEIGHBOR_ARRAY_UNIT_TOP_MASK)
-        ? max_picture_width >> na_unit_ptr->granularity_normal_log2
-        : 0;
-    na_unit_ptr->top_left_array_size = (type_mask & NEIGHBOR_ARRAY_UNIT_TOPLEFT_MASK)
-        ? (max_picture_width + max_picture_height) >> na_unit_ptr->granularity_top_left_log2
-        : 0;
+    const uint32_t max_picture_extent = max_picture_width + max_picture_height;
+    if (type_mask & NEIGHBOR_ARRAY_UNIT_LEFT_MASK) {
+        na_unit_ptr->left_array_size = max_picture_height >> na_unit_ptr->granularity_log2;
+    } else {
+        na_unit_ptr->left_array_size = 0;
+    }
+    if (type_mask & NEIGHBOR_ARRAY_UNIT_TOP_MASK) {
+        na_unit_ptr->top_array_size = max_picture_width >> na_unit_ptr->granularity_log2;
+    } else {
+        na_unit_ptr->top_array_size = 0;
+    }
+    if (type_mask & NEIGHBOR_ARRAY_UNIT_TOPLEFT_MASK) {
+        na_unit_ptr->top_left_array_size = max_picture_extent >> na_unit_ptr->granularity_log2;
+    } else {
+        na_unit_ptr->top_left_array_size = 0;
+    }
 
     if (na_unit_ptr->left_array_size) {
         SVT_MALLOC(na_unit_ptr->left_array, na_unit_ptr->unit_size * na_unit_ptr->left_array_size);

@@ -971,8 +971,8 @@ static void inter_intra_prediction(PictureControlSet* pcs, ModeDecisionContext* 
 
                 if (pu_origin_y != 0 && pu_origin_x != 0) {
                     topNeighArray[0] = leftNeighArray[0] =
-                        recon_neigh_y
-                            ->top_left_array[(recon_neigh_y->max_pic_h + pu_origin_x - pu_origin_y) << is16bit];
+                        recon_neigh_y->top_left_array[svt_aom_na_topleft_offset(recon_neigh_y, pu_origin_x, pu_origin_y)
+                                                      << is16bit];
                 }
             }
         }
@@ -999,7 +999,8 @@ static void inter_intra_prediction(PictureControlSet* pcs, ModeDecisionContext* 
             if (blk_originy_uv != 0 && blk_originx_uv != 0) {
                 topNeighArray[0] = leftNeighArray[0] =
                     recon_neigh_cb
-                        ->top_left_array[(recon_neigh_cb->max_pic_h + blk_originx_uv - blk_originy_uv / 2) << is16bit];
+                        ->top_left_array[svt_aom_na_topleft_offset(recon_neigh_cb, blk_originx_uv, blk_originy_uv / 2)
+                                         << is16bit];
             }
         } else {
             dst = pred_pic->v_buffer +
@@ -1023,7 +1024,8 @@ static void inter_intra_prediction(PictureControlSet* pcs, ModeDecisionContext* 
             if (blk_originy_uv != 0 && blk_originx_uv != 0) {
                 topNeighArray[0] = leftNeighArray[0] =
                     recon_neigh_cr
-                        ->top_left_array[(recon_neigh_cr->max_pic_h + blk_originx_uv - blk_originy_uv / 2) << is16bit];
+                        ->top_left_array[svt_aom_na_topleft_offset(recon_neigh_cr, blk_originx_uv, blk_originy_uv / 2)
+                                         << is16bit];
             }
         }
         const TxSize tx_size    = tx_depth_to_tx_size[0][bsize];
@@ -2120,18 +2122,20 @@ static void apply_ibc_morph_pred(PictureControlSet* pcs, ModeDecisionContext* ct
     uint16_t* saved_left = NULL;
     if (has_top) {
         SVT_MALLOC_NO_CHECK(saved_top, (size_t)valid_w * sizeof(uint16_t));
-        uint16_t* top_row = mir_blk - mir_stride;
+        uint16_t*      top_row   = mir_blk - mir_stride;
+        const uint8_t* top_neigh = svt_aom_na_top_ptr(recon_neigh, blk_x);
         for (int i = 0; i < valid_w; ++i) {
             saved_top[i] = top_row[i];
-            top_row[i]   = (uint16_t)recon_neigh->top_array[blk_x + i];
+            top_row[i]   = (uint16_t)top_neigh[i];
         }
     }
     if (has_left) {
         SVT_MALLOC_NO_CHECK(saved_left, (size_t)valid_h * sizeof(uint16_t));
+        const uint8_t* left_neigh = svt_aom_na_left_ptr(recon_neigh, blk_y);
         for (int j = 0; j < valid_h; ++j) {
             uint16_t* left_px = mir_blk + (size_t)j * mir_stride - 1;
             saved_left[j]     = *left_px;
-            *left_px          = (uint16_t)recon_neigh->left_array[blk_y + j];
+            *left_px          = (uint16_t)left_neigh[j];
         }
     }
     // 3) Redirect the luma plane dst to the mirror and run av2_build_morph_pred.

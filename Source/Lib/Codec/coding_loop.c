@@ -521,8 +521,8 @@ void update_coeff_cdf(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk
             const uint32_t org_x         = (plane == 0) ? txb_origin_x : (chroma_org_x >> 1);
             const uint32_t org_y         = (plane == 0) ? txb_origin_y : (chroma_org_y >> 1);
             const TxSize   tx            = (plane == 0) ? tx_size : tx_size_uv;
-            const uint8_t* top           = na->top_array + get_neighbor_array_unit_top_index(na, org_x);
-            const uint8_t* left          = na->left_array + get_neighbor_array_unit_left_index(na, org_y);
+            const uint8_t* top           = svt_aom_na_top_ptr_pu(na, org_x);
+            const uint8_t* left          = svt_aom_na_left_ptr_pu(na, org_y);
             memset(ta[plane], 0, sizeof(ta[plane]));
             memset(tl[plane], 0, sizeof(tl[plane]));
             const int w = MIN(svt_tx_size_wide_unit[tx], 16);
