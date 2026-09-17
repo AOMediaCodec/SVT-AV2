@@ -323,12 +323,14 @@ static SvtErrorType recon_coef_ctor(EncDecSet* object_ptr, Ptr object_init_data_
 }
 
 uint32_t svt_aom_get_out_buffer_size(uint32_t picture_width, uint32_t picture_height) {
-    uint32_t frame_size = picture_width * picture_height * 3 / 2; //assuming 4:2:0;
-    if (frame_size > INPUT_SIZE_4K_TH) {
-        return frame_size;
-    } else {
-        return BITSTREAM_BUFFER_SIZE(picture_width * picture_height);
-    }
+    // Compressed frames are normally much smaller; the bitstream writer grows this buffer on demand.
+    return MAX(picture_width * picture_height * 3 / 2 / 4, BITSTREAM_BUFFER_SIZE(16));
+}
+
+static uint32_t get_entropy_buffer_size(uint32_t picture_width, uint32_t picture_height) {
+    const uint32_t pixels     = picture_width * picture_height;
+    const uint32_t frame_size = pixels * 3 / 2;
+    return frame_size > INPUT_SIZE_4K_TH ? frame_size : BITSTREAM_BUFFER_SIZE(pixels);
 }
 
 static AVM_INLINE void set_mb_mi(CommonModeInfoParams* mi_params, int width, int height) {
@@ -500,8 +502,10 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
     uint32_t total_tile_cnt = init_data_ptr->tile_row_count * init_data_ptr->tile_column_count;
     uint32_t tile_idx       = 0;
 
-    uint32_t output_buffer_size   = svt_aom_get_out_buffer_size(init_data_ptr->picture_width,
-                                                                init_data_ptr->picture_height);
+    const uint32_t output_buffer_size = svt_aom_get_out_buffer_size(init_data_ptr->picture_width,
+                                                                    init_data_ptr->picture_height);
+    const uint32_t entropy_buffer_size = get_entropy_buffer_size(init_data_ptr->picture_width,
+                                                                  init_data_ptr->picture_height);
     object_ptr->frame_width       = init_data_ptr->picture_width;
     object_ptr->frame_height      = init_data_ptr->picture_height;
     object_ptr->tile_row_count    = init_data_ptr->tile_row_count;
@@ -552,7 +556,7 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
     // Entropy Coder
     SVT_ALLOC_PTR_ARRAY(object_ptr->ec_info, total_tile_cnt);
     for (tile_idx = 0; tile_idx < total_tile_cnt; tile_idx++) {
-        SVT_NEW(object_ptr->ec_info[tile_idx], svt_aom_entropy_tile_info_ctor, output_buffer_size / total_tile_cnt);
+        SVT_NEW(object_ptr->ec_info[tile_idx], svt_aom_entropy_tile_info_ctor, entropy_buffer_size / total_tile_cnt);
     }
 
     // Packetization process Bitstream
