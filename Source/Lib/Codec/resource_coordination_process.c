@@ -597,6 +597,8 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
 #endif
     p->enable_inter_ddt = !p->single_picture_header_flag;
 
+    p->enable_cctx = !p->monochrome;
+
     // TCQ: enable 8-state trellis coded quantization (SVT-AV2 always uses TCQ_8ST;
     // lossless is not implemented and per-frame adaptive TCQ is not ported).
     p->enable_tcq = TCQ_8ST;
