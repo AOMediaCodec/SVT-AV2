@@ -152,6 +152,7 @@ static void picture_control_set_dctor(Ptr p) {
     SVT_FREE_ARRAY(obj->mi_params);
 
     SVT_DELETE_PTR_ARRAY(obj->sb_ptr_array, obj->sb_total_count_unscaled);
+    SVT_FREE_ARRAY(obj->sb_final_blk_arr_pool);
     SVT_FREE_ARRAY(obj->sb_intra);
     SVT_FREE_ARRAY(obj->b64_me_qindex);
     SVT_FREE_ARRAY(obj->sb_min_sq_size);
@@ -309,10 +310,12 @@ static SvtErrorType recon_coef_ctor(EncDecSet* object_ptr, Ptr object_init_data_
     };
     const SvtErrorType err = svt_aom_pic_buf_desc_pool_ctor(
         &object_ptr->quantized_coeff_pool, &coeff_init_data, object_ptr->init_b64_total_count);
-    if (err != SVT_ErrorNone)
+    if (err != SVT_ErrorNone) {
         return err;
-    for (uint16_t sb_index = 0; sb_index < object_ptr->init_b64_total_count; ++sb_index)
+    }
+    for (uint16_t sb_index = 0; sb_index < object_ptr->init_b64_total_count; ++sb_index) {
         object_ptr->quantized_coeff[sb_index] = &object_ptr->quantized_coeff_pool.descs[sb_index];
+    }
 
     return SVT_ErrorNone;
 }
@@ -497,10 +500,10 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
     uint32_t total_tile_cnt = init_data_ptr->tile_row_count * init_data_ptr->tile_column_count;
     uint32_t tile_idx       = 0;
 
-    const uint32_t output_buffer_size = svt_aom_get_out_buffer_size(init_data_ptr->picture_width,
-                                                                    init_data_ptr->picture_height);
-    const uint32_t entropy_buffer_size = get_entropy_buffer_size(init_data_ptr->picture_width,
-                                                                  init_data_ptr->picture_height);
+    const uint32_t picture_width       = init_data_ptr->picture_width;
+    const uint32_t picture_height      = init_data_ptr->picture_height;
+    const uint32_t output_buffer_size  = svt_aom_get_out_buffer_size(picture_width, picture_height);
+    const uint32_t entropy_buffer_size = get_entropy_buffer_size(picture_width, picture_height);
     object_ptr->frame_width       = init_data_ptr->picture_width;
     object_ptr->frame_height      = init_data_ptr->picture_height;
     object_ptr->tile_row_count    = init_data_ptr->tile_row_count;
@@ -588,13 +591,16 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
     SVT_MALLOC_ARRAY(object_ptr->coeff_buffer_base, all_sb);
     SVT_MALLOC_ARRAY(object_ptr->warp_param_bank_array, all_sb);
     SVT_CALLOC_ARRAY(object_ptr->mi_params, 1);
-    // If 4xN blocks are not used, memory can be allocated for an 8x8 grid instead
     int            part_lvl   = allintra ? get_partition_level_allintra(init_data_ptr->enc_mode)
                    : rtc_tune            ? get_partition_level_rtc(init_data_ptr->enc_mode)
                                          : get_partition_level_default(init_data_ptr->enc_mode);
     PartitionCtrls part_ctrls = {0};
     set_partition_ctrls(&part_ctrls, part_lvl);
-    object_ptr->mi_params->mi_alloc_bsize = part_ctrls.enable_4xN_blocks ? BLOCK_4X4 : BLOCK_8X8;
+
+    // The active mode can change after construction, so allocate for the maximum 4xN partition capacity.
+    object_ptr->sb_final_blk_arr_stride = init_data_ptr->sb_size == 128 ? 1024 : 256;
+    SVT_MALLOC_ARRAY(object_ptr->sb_final_blk_arr_pool, (size_t)all_sb * object_ptr->sb_final_blk_arr_stride);
+    object_ptr->mi_params->mi_alloc_bsize = BLOCK_4X4;
     set_mb_mi(object_ptr->mi_params, init_data_ptr->picture_width, init_data_ptr->picture_height);
     alloc_mi(object_ptr->mi_params, NULL /*cm not used inside*/, init_data_ptr->picture_height);
 

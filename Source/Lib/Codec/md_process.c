@@ -35,7 +35,8 @@ static void mode_decision_context_dctor(Ptr p) {
     }
     SVT_FREE_ARRAY(obj->best_candidate_index_array);
 
-    SVT_DELETE_PTR_ARRAY(obj->cand_bf_ptr_array, obj->max_nics_uv);
+    SVT_FREE_ALIGNED_ARRAY(obj->cand_bf_pool);
+    SVT_FREE_ARRAY(obj->cand_bf_ptr_array);
     svt_aom_pic_buf_desc_pool_dctor(&obj->cand_pred_pool);
     svt_aom_pic_buf_desc_pool_dctor(&obj->cand_rec_coeff_pool);
     svt_aom_pic_buf_desc_pool_dctor(&obj->cand_quant_pool);
@@ -553,19 +554,19 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     thirty_two_width_picture_buffer_desc_init_data.color_format       = SVT_YUV420;
     thirty_two_width_picture_buffer_desc_init_data.buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK;
 
-    SvtErrorType err = svt_aom_pic_buf_desc_pool_ctor(
+    SvtErrorType pool_err = svt_aom_pic_buf_desc_pool_ctor(
         &ctx->tx_recon_coeff_pool, &thirty_two_width_picture_buffer_desc_init_data, TX_TYPES);
-    if (err != SVT_ErrorNone) {
-        return err;
+    if (pool_err != SVT_ErrorNone) {
+        return pool_err;
     }
-    err = svt_aom_pic_buf_desc_pool_ctor(&ctx->tx_recon_pool, &picture_buffer_desc_init_data, TX_TYPES);
-    if (err != SVT_ErrorNone) {
-        return err;
+    pool_err = svt_aom_pic_buf_desc_pool_ctor(&ctx->tx_recon_pool, &picture_buffer_desc_init_data, TX_TYPES);
+    if (pool_err != SVT_ErrorNone) {
+        return pool_err;
     }
-    err = svt_aom_pic_buf_desc_pool_ctor(
+    pool_err = svt_aom_pic_buf_desc_pool_ctor(
         &ctx->tx_quant_coeff_pool, &thirty_two_width_picture_buffer_desc_init_data, TX_TYPES);
-    if (err != SVT_ErrorNone) {
-        return err;
+    if (pool_err != SVT_ErrorNone) {
+        return pool_err;
     }
     for (uint32_t txt_itr = 0; txt_itr < TX_TYPES; ++txt_itr) {
         ctx->recon_coeff_ptr[txt_itr] = &ctx->tx_recon_coeff_pool.descs[txt_itr];
@@ -595,6 +596,7 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
 
     // Candidate Buffers
     SVT_ALLOC_PTR_ARRAY(ctx->cand_bf_ptr_array, ctx->max_nics_uv);
+    SVT_CALLOC_ALIGNED_ARRAY(ctx->cand_bf_pool, ctx->max_nics_uv);
     PictureBufferDescInitData* cand_pred_init_data;
     PictureBufferDescInitData* cand_coeff_init_data;
     SVT_CALLOC_ARRAY_NO_CHECK(cand_pred_init_data, ctx->max_nics_uv);
@@ -625,22 +627,23 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
         };
     }
 
-    err = svt_aom_pic_buf_desc_pool_ctor_var(&ctx->cand_pred_pool, cand_pred_init_data, ctx->max_nics_uv);
-    if (err == SVT_ErrorNone) {
-        err = svt_aom_pic_buf_desc_pool_ctor_var(&ctx->cand_rec_coeff_pool, cand_coeff_init_data, ctx->max_nics_uv);
+    pool_err = svt_aom_pic_buf_desc_pool_ctor_var(&ctx->cand_pred_pool, cand_pred_init_data, ctx->max_nics_uv);
+    if (pool_err == SVT_ErrorNone) {
+        pool_err = svt_aom_pic_buf_desc_pool_ctor_var(
+            &ctx->cand_rec_coeff_pool, cand_coeff_init_data, ctx->max_nics_uv);
     }
-    if (err == SVT_ErrorNone) {
-        err = svt_aom_pic_buf_desc_pool_ctor_var(&ctx->cand_quant_pool, cand_coeff_init_data, ctx->max_nics_uv);
+    if (pool_err == SVT_ErrorNone) {
+        pool_err = svt_aom_pic_buf_desc_pool_ctor_var(&ctx->cand_quant_pool, cand_coeff_init_data, ctx->max_nics_uv);
     }
 #if TEMP_NO_RECON
-    if (err == SVT_ErrorNone) {
-        err = svt_aom_pic_buf_desc_pool_ctor_var(&ctx->cand_recon_pool, cand_pred_init_data, ctx->max_nics_uv);
+    if (pool_err == SVT_ErrorNone) {
+        pool_err = svt_aom_pic_buf_desc_pool_ctor_var(&ctx->cand_recon_pool, cand_pred_init_data, ctx->max_nics_uv);
     }
 #endif
     SVT_FREE_ARRAY(cand_coeff_init_data);
     SVT_FREE_ARRAY(cand_pred_init_data);
-    if (err != SVT_ErrorNone) {
-        return err;
+    if (pool_err != SVT_ErrorNone) {
+        return pool_err;
     }
 
     for (buffer_index = 0; buffer_index < ctx->max_nics_uv; ++buffer_index) {
@@ -649,16 +652,21 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
 #else
         PictureBufferDesc* recon = ctx->temp_recon_ptr;
 #endif
-        SVT_NEW(ctx->cand_bf_ptr_array[buffer_index],
-                svt_aom_mode_decision_cand_bf_ctor,
-                &ctx->cand_pred_pool.descs[buffer_index],
-                &ctx->cand_rec_coeff_pool.descs[buffer_index],
-                &ctx->cand_quant_pool.descs[buffer_index],
-                ctx->temp_residual,
-                recon,
-                &ctx->fast_cost_array[buffer_index],
-                &ctx->full_cost_array[buffer_index],
-                &ctx->full_cost_ssim_array[buffer_index]);
+        ctx->cand_bf_ptr_array[buffer_index] = &ctx->cand_bf_pool[buffer_index];
+
+        SvtErrorType cand_err;
+        cand_err = svt_aom_mode_decision_cand_bf_ctor(ctx->cand_bf_ptr_array[buffer_index],
+                                                      &ctx->cand_pred_pool.descs[buffer_index],
+                                                      &ctx->cand_rec_coeff_pool.descs[buffer_index],
+                                                      &ctx->cand_quant_pool.descs[buffer_index],
+                                                      ctx->temp_residual,
+                                                      recon,
+                                                      &ctx->fast_cost_array[buffer_index],
+                                                      &ctx->full_cost_array[buffer_index],
+                                                      &ctx->full_cost_ssim_array[buffer_index]);
+        if (cand_err != SVT_ErrorNone) {
+            return cand_err;
+        }
     }
 
     return SVT_ErrorNone;

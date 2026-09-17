@@ -274,6 +274,8 @@ typedef struct PictureControlSet {
     uint16_t frame_height;
 
     SuperBlock** sb_ptr_array;
+    EcBlkStruct* sb_final_blk_arr_pool;
+    uint32_t     sb_final_blk_arr_stride;
     uint8_t*     sb_intra;
     uint8_t*     sb_min_sq_size;
     uint8_t*     sb_max_sq_size;
