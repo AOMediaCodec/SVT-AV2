@@ -303,11 +303,15 @@ static void init_x_from_cand_bf(MACROBLOCK* x, ModeDecisionContext* ctx, ModeDec
     copy_cand_to_xd(cand_bf, xd);
 }
 
-static void cfl_uv_txfm_rd(ModeDecisionContext* ctx, AV2_COMMON* cm, BLOCK_SIZE uv_bsize, uint64_t* out_dist,
-                           int* out_rate) {
+static void cfl_uv_txfm_rd(ModeDecisionContext* ctx, AV2_COMMON* cm, ModeDecisionCandidateBuffer* cand_bf,
+                           BLOCK_SIZE uv_bsize, uint64_t* out_dist, int* out_rate) {
     MACROBLOCK* const x                = ctx->av2x;
     const uint8_t     saved_enable_ist = x->e_mbd.enable_ist;
     RD_STATS          rd_stats_u, rd_stats_v;
+    for (int p = AVM_PLANE_U; p <= AVM_PLANE_V; ++p) {
+        x->e_mbd.plane[p].dst.buf    = cand_bf->pred_buf16[p];
+        x->e_mbd.plane[p].dst.stride = cand_bf->pred_stride16;
+    }
     if (is_cctx_allowed(cm, &x->e_mbd)) {
         RD_STATS rd_stats_uv;
         av2_txfm_rd_joint_uv(x, cm, &rd_stats_uv, INT64_MAX, 0, uv_bsize, FTXS_NONE, 1 /*skip_trellis*/);
@@ -645,7 +649,7 @@ static uint64_t av2_cfl_rd_pick_mh_dir(PictureControlSet* pcs, ModeDecisionConte
         av2_compute_cfl_mhccp(pcs, ctx, xd, cand_bf, dir);
         uint64_t dist = 0;
         int      rt   = 0;
-        cfl_uv_txfm_rd(ctx, cm, uv_bsize, &dist, &rt);
+        cfl_uv_txfm_rd(ctx, cm, cand_bf, uv_bsize, &dist, &rt);
         // RD = coeff bits + the mh_dir symbol (the switch bit is constant across directions).
         const uint64_t rd = RDCOST(rdmult, rt + mode_costs->filter_dir_cost[mh_size_group][dir], dist);
         if (dir == 0 || rd < best_rd) {
@@ -704,7 +708,7 @@ static void av2_cfl_prediction(PictureControlSet* pcs, ModeDecisionContext* ctx,
     // Non-CFL candidate: transform-RD of the block's existing chroma prediction
     uint64_t non_cfl_dist       = 0;
     int      non_cfl_coeff_rate = 0;
-    cfl_uv_txfm_rd(ctx, cm, cfl_uv_bsize, &non_cfl_dist, &non_cfl_coeff_rate);
+    cfl_uv_txfm_rd(ctx, cm, cand_bf, cfl_uv_bsize, &non_cfl_dist, &non_cfl_coeff_rate);
     const CctxType non_cfl_cctx = av2_get_cctx_type(xd, 0, 0);
 
     // Need DC prediction for CFL
@@ -736,7 +740,7 @@ static void av2_cfl_prediction(PictureControlSet* pcs, ModeDecisionContext* ctx,
     av2_compute_cfl_derived(pcs, ctx, xd, cand_bf);
     uint64_t derived_dist       = 0;
     int      derived_coeff_rate = 0;
-    cfl_uv_txfm_rd(ctx, cm, cfl_uv_bsize, &derived_dist, &derived_coeff_rate);
+    cfl_uv_txfm_rd(ctx, cm, cand_bf, cfl_uv_bsize, &derived_dist, &derived_coeff_rate);
     const CctxType derived_cctx = av2_get_cctx_type(xd, 0, 0);
 
     xd->is_cfl_allowed_in_sdp      = CFL_ALLOWED_FOR_CHROMA;
