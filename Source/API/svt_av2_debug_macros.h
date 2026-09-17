@@ -67,6 +67,7 @@ extern "C" {
 #define UPDATE_DPB          1 // Update frames in DPB and add check when accessing those frames
 #define AVM_Q_QPS_CORE      1 // Use AVM's Q-index hierarchy (QPS) for CQP without stats-based boost enhancements
 #define CDF_MD_EC_DBG       0 // Compare MD/EC pre-update CDF values and adaptation state (--lp 1, single tile).
+#define DEBUG_REF_UNPACK    0 // Debug reference frame unpacking
 
 
 //FOR DEBUGGING - Do not remove
