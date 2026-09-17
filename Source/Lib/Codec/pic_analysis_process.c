@@ -587,10 +587,8 @@ static void compute_picture_spatial_statistics(SequenceControlSet* scs, PictureP
     uint16_t b64_total_count  = pcs->b64_total_count;
 
     for (uint16_t b64_idx = 0; b64_idx < b64_total_count; ++b64_idx) {
-        B64Geom* b64_geom = &pcs->b64_geom[b64_idx];
-
-        uint16_t b64_origin_x            = b64_geom->org_x; // to avoid using child PCS
-        uint16_t b64_origin_y            = b64_geom->org_y;
+        uint16_t b64_origin_x            = get_b64_org_x(pcs, b64_idx); // to avoid using child PCS
+        uint16_t b64_origin_y            = get_b64_org_y(pcs, b64_idx);
         uint32_t input_luma_origin_index = (b64_origin_y)*input_padded_pic->y_stride + b64_origin_x;
 
         compute_b64_variance(scs, pcs, input_padded_pic, b64_idx, input_luma_origin_index);

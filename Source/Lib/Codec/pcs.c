@@ -49,11 +49,6 @@ static void segmentation_map_dctor(Ptr p) {
     SVT_FREE_ARRAY(obj->data);
 }
 
-static void svt_pcs_sb_structs_dctor(Ptr p) {
-    PictureParentControlSet* obj = (PictureParentControlSet*)p;
-    SVT_FREE_ARRAY(obj->b64_geom);
-}
-
 SvtErrorType segmentation_map_ctor(SegmentationNeighborMap* seg_neighbor_map, uint16_t pic_width, uint16_t pic_height) {
     uint32_t num_elements = (pic_width >> MI_SIZE_LOG2) * (pic_height >> MI_SIZE_LOG2);
 
@@ -1198,9 +1193,6 @@ static void picture_parent_control_set_dctor(Ptr ptr) {
     SVT_DESTROY_MUTEX(obj->temp_filt_mutex);
     SVT_FREE_ARRAY(obj->tile_group_info);
     SVT_DESTROY_MUTEX(obj->pa_me_done.mutex);
-    if (obj->is_pcs_sb_params) {
-        svt_pcs_sb_structs_dctor(obj);
-    }
     if (obj->frame_resize_enabled) {
         SVT_DELETE(obj->enhanced_downscaled_pic);
     }
@@ -1305,7 +1297,6 @@ static SvtErrorType picture_parent_control_set_ctor(PictureParentControlSet* obj
     object_ptr->temporal_layer_index = 0;
     object_ptr->total_num_bits       = 0;
     object_ptr->last_idr_picture     = 0;
-    object_ptr->is_pcs_sb_params     = false;
 
     const uint16_t picture_b64_width = (uint16_t)DIVIDE_AND_CEIL(init_data_ptr->picture_width, init_data_ptr->b64_size);
     const uint16_t picture_b64_height = (uint16_t)DIVIDE_AND_CEIL(init_data_ptr->picture_height,
@@ -1534,30 +1525,6 @@ static SvtErrorType me_ctor(MotionEstimationData* object_ptr, Ptr object_init_da
         object_ptr->tpl_sb_rdmult_scaling_factors = NULL;
         object_ptr->tpl_src_stats_buffer          = NULL;
     }
-    return return_error;
-}
-
-SvtErrorType b64_geom_init(SequenceControlSet* scs, uint16_t width, uint16_t height, B64Geom** b64_geoms) {
-    SvtErrorType return_error = SVT_ErrorNone;
-
-    uint8_t  b64_size           = scs->b64_size;
-    uint16_t picture_b64_width  = DIVIDE_AND_CEIL(width, b64_size);
-    uint16_t picture_b64_height = DIVIDE_AND_CEIL(height, b64_size);
-
-    SVT_FREE_ARRAY(*b64_geoms);
-    SVT_MALLOC_ARRAY(*b64_geoms, picture_b64_width * picture_b64_height);
-
-    for (int b64_idx = 0; b64_idx < picture_b64_width * picture_b64_height; ++b64_idx) {
-        B64Geom* b64_geom         = &(*b64_geoms)[b64_idx];
-        uint16_t horizontal_index = (uint16_t)(b64_idx % picture_b64_width);
-        uint16_t vertical_index   = (uint16_t)(b64_idx / picture_b64_width);
-        b64_geom->org_x           = horizontal_index * b64_size;
-        b64_geom->org_y           = vertical_index * b64_size;
-        b64_geom->width           = (uint8_t)MIN(width - b64_geom->org_x, b64_size);
-        b64_geom->height          = (uint8_t)MIN(height - b64_geom->org_y, b64_size);
-        b64_geom->is_complete_b64 = (b64_geom->width == b64_size && b64_geom->height == b64_size) ? 1 : 0;
-    }
-
     return return_error;
 }
 

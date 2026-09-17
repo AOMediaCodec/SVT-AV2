@@ -554,7 +554,8 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
     mb_plane.dequant_qtx     = scs->enc_ctx->deq_8bit.y_dequant_qtx[qIndex];
 
     const uint32_t src_stride      = pcs->enhanced_pic->y_stride;
-    B64Geom*       b64_geom        = &scs->b64_geom[sb_index];
+    const uint16_t b64_org_x       = get_b64_org_x(pcs, sb_index);
+    const uint16_t b64_org_y       = get_b64_org_y(pcs, sb_index);
     const int      aligned16_width = (pcs->aligned_width + 15) >> 4;
 
     const uint8_t disable_intra_pred = (pcs->tpl_ctrls.disable_intra_pred_nref &&
@@ -570,8 +571,8 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
                       : bsize == 16                       ? SV1_BLOCK_16X16
                       : bsize == 32                       ? SV1_BLOCK_32X32
                                                           : SV1_BLOCK_64X64;
-        const uint32_t         mb_origin_x   = b64_geom->org_x + blk_stats_ptr->org_x;
-        const uint32_t         mb_origin_y   = b64_geom->org_y + blk_stats_ptr->org_y;
+        const uint32_t         mb_origin_x   = b64_org_x + blk_stats_ptr->org_x;
+        const uint32_t         mb_origin_y   = b64_org_y + blk_stats_ptr->org_y;
 
         // at least half of the block inside
         if (mb_origin_x + (size >> 1) > pcs->enhanced_pic->width ||
@@ -2016,16 +2017,14 @@ void* svt_aom_tpl_disp_kernel(void* input_ptr) {
                                                            x_sb_index + tile_group_x_sb_start);
 
                         // TPL dispenser per SB (64)
-                        B64Geom* b64_geom = &scs->b64_geom[context_ptr->sb_index];
-                        tpl_mc_flow_dispenser_sb_generic(pcs->scs->enc_ctx,
-                                                         scs,
-                                                         pcs,
-                                                         frame_idx,
-                                                         context_ptr->sb_index,
-                                                         in_results_ptr->qIndex,
-                                                         (b64_geom->width == 64 && b64_geom->height == 64)
-                                                             ? pcs->tpl_ctrls.dispenser_search_level
-                                                             : 0);
+                        tpl_mc_flow_dispenser_sb_generic(
+                            pcs->scs->enc_ctx,
+                            scs,
+                            pcs,
+                            frame_idx,
+                            context_ptr->sb_index,
+                            in_results_ptr->qIndex,
+                            is_b64_complete(pcs, context_ptr->sb_index) ? pcs->tpl_ctrls.dispenser_search_level : 0);
                         context_ptr->coded_sb_count++;
                     }
 
@@ -2044,7 +2043,6 @@ void* svt_aom_tpl_disp_kernel(void* input_ptr) {
         } else {
             // Tiles path does not suupport segments
             for (uint32_t sb_index = 0; sb_index < pcs->b64_total_count; ++sb_index) {
-                B64Geom* b64_geom = &scs->b64_geom[sb_index];
                 tpl_mc_flow_dispenser_sb_generic(
                     pcs->scs->enc_ctx,
                     scs,
@@ -2052,7 +2050,7 @@ void* svt_aom_tpl_disp_kernel(void* input_ptr) {
                     frame_idx,
                     sb_index,
                     in_results_ptr->qIndex,
-                    (b64_geom->width == 64 && b64_geom->height == 64) ? pcs->tpl_ctrls.dispenser_search_level : 0);
+                    is_b64_complete(pcs, sb_index) ? pcs->tpl_ctrls.dispenser_search_level : 0);
             }
             svt_post_semaphore(pcs->tpl_disp_done_semaphore);
         }
