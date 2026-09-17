@@ -2852,37 +2852,39 @@ static INLINE void update_txk_array(MACROBLOCKD *const xd, int blk_row,
   }
 }
 
-// // When the current block is chroma reference, obtain amounts of mi offsets to
-// // its corresponding luma region. Otherwise set the offsets to 0.
-// static INLINE void get_chroma_mi_offsets(MACROBLOCKD *const xd, int *row_offset,
-//                                          int *col_offset) {
-//   *row_offset = xd->mi_row - xd->mi[0]->chroma_ref_info.mi_row_chroma_base;
-//   *col_offset = xd->mi_col - xd->mi[0]->chroma_ref_info.mi_col_chroma_base;
-// }
+// When the current block is chroma reference, obtain amounts of mi offsets to
+// its corresponding luma region. Otherwise set the offsets to 0.
+static INLINE void get_chroma_mi_offsets(MACROBLOCKD *const xd, int *row_offset,
+                                         int *col_offset) {
+  *row_offset = xd->mi_row - xd->mi[0]->chroma_ref_info.mi_row_chroma_base;
+  *col_offset = xd->mi_col - xd->mi[0]->chroma_ref_info.mi_col_chroma_base;
+}
 
-// static INLINE void update_cctx_array(MACROBLOCKD *const xd, int blk_row,
-//                                      int blk_col, int blk_row_offset,
-//                                      int blk_col_offset, TX_SIZE tx_size,
-//                                      CctxType cctx_type) {
-//   const int stride = xd->cctx_type_map_stride;
-//   const struct macroblockd_plane *const pd = &xd->plane[AVM_PLANE_U];
-//   const int ss_x = pd->subsampling_x;
-//   const int ss_y = pd->subsampling_y;
-//   assert(xd->is_chroma_ref);
-//   // For sub 8x8 block, offsets will be applied to reach the mi_row and mi_col
-//   // of the >= 8x8 block area. Transform block size is upscaled to match the
-//   // luma block size.
-//   const int br = (blk_row << ss_y) - blk_row_offset;
-//   const int bc = (blk_col << ss_x) - blk_col_offset;
-//   const int txw = tx_size_wide_unit[tx_size] << ss_x;
-//   const int txh = tx_size_high_unit[tx_size] << ss_y;
-//   // To make cctx_type available for its right and bottom neighbors, cover
-//   // all elements in cctx_type_map within the transform block range with the
-//   // current cctx type
-//   for (int idy = 0; idy < txh; idy++)
-//     memset(&xd->cctx_type_map[(br + idy) * stride + bc], cctx_type,
-//            txw * sizeof(xd->cctx_type_map[0]));
-// }
+static INLINE void update_cctx_array(MACROBLOCKD *const xd, int blk_row,
+                                     int blk_col, int blk_row_offset,
+                                     int blk_col_offset, TX_SIZE tx_size,
+                                     CctxType cctx_type) {
+  const int stride = xd->cctx_type_map_stride;
+  const struct macroblockd_plane *const pd = &xd->plane[AVM_PLANE_U];
+  const int ss_x = pd->subsampling_x;
+  const int ss_y = pd->subsampling_y;
+  assert(xd->is_chroma_ref);
+
+  // For sub 8x8 block, offsets will be applied to reach the mi_row and mi_col
+  // of the >= 8x8 block area. Transform block size is upscaled to match the
+  // luma block size.
+  const int br = (blk_row << ss_y) - blk_row_offset;
+  const int bc = (blk_col << ss_x) - blk_col_offset;
+  const int txw = tx_size_wide_unit[tx_size] << ss_x;
+  const int txh = tx_size_high_unit[tx_size] << ss_y;
+
+  // To make cctx_type available for its right and bottom neighbors, cover
+  // all elements in cctx_type_map within the transform block range with the
+  // current cctx type
+  for (int idy = 0; idy < txh; idy++)
+    memset(&xd->cctx_type_map[(br + idy) * stride + bc], cctx_type,
+           txw * sizeof(xd->cctx_type_map[0]));
+}
 
 /*
  * This function checks and returns 1 if secondary transform type needs to be
@@ -2919,13 +2921,13 @@ static INLINE int block_signals_sec_tx_type(
   return code_stx;
 }
 
- static INLINE CctxType av2_get_cctx_type(const MACROBLOCKD *xd, int blk_row,
-                                          int blk_col) {
-   const struct macroblockd_plane *const pd = &xd->plane[AVM_PLANE_U];
-   const int br = blk_row << pd->subsampling_y;
-   const int bc = blk_col << pd->subsampling_x;
-   return xd->cctx_type_map[br * xd->cctx_type_map_stride + bc];
- }
+static INLINE CctxType av2_get_cctx_type(const MACROBLOCKD *xd, int blk_row,
+                                         int blk_col) {
+  const struct macroblockd_plane *const pd = &xd->plane[AVM_PLANE_U];
+  const int br = blk_row << pd->subsampling_y;
+  const int bc = blk_col << pd->subsampling_x;
+  return xd->cctx_type_map[br * xd->cctx_type_map_stride + bc];
+}
 
 #define PRIMARY_TX_BITS 4  // # of bits for primary tx
 

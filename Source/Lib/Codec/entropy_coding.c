@@ -3582,8 +3582,8 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
     xd->tx_type_map        = mi_params->tx_type_map + grid_idx;
     xd->tx_type_map_stride = mi_params->mi_stride;
 
-    //xd->cctx_type_map = mi_params->cctx_type_map + grid_idx;
-    //xd->cctx_type_map_stride = mi_params->mi_stride;
+    xd->cctx_type_map        = mi_params->cctx_type_map + grid_idx;
+    xd->cctx_type_map_stride = mi_params->mi_stride;
 
     MB_MODE_INFO* mbmi = xd->mi[0];
 
@@ -3624,17 +3624,16 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
     // CCTX_NONE, which will be used as contexts for later blocks. No need to use
     // av2_get_adjusted_tx_size because uv_txsize is intended to cover the entire
     // prediction block area
-    //if (is_cctx_enabled(cm, xd) &&
-    //    mbmi->skip_txfm[xd->tree_type == CHROMA_PART] &&
-    //    xd->tree_type != LUMA_PART && xd->is_chroma_ref) {
-    //    struct macroblockd_plane* const pd = &xd->plane[AVM_PLANE_U];
-    //    const BLOCK_SIZE uv_bsize = get_mb_plane_block_size(
-    //        xd, mbmi, AVM_PLANE_U, pd->subsampling_x, pd->subsampling_y);
-    //    const TX_SIZE uv_txsize = max_txsize_rect_lookup[uv_bsize];
-    //    int row_offset, col_offset;
-    //    get_chroma_mi_offsets(xd, &row_offset, &col_offset);
-    //    update_cctx_array(xd, 0, 0, row_offset, col_offset, uv_txsize, CCTX_NONE);
-    //}
+    if (is_cctx_enabled(cm, xd) && mbmi->skip_txfm[xd->tree_type == CHROMA_PART] && xd->tree_type != LUMA_PART &&
+        xd->is_chroma_ref) {
+        struct macroblockd_plane* const pd       = &xd->plane[AVM_PLANE_U];
+        const BLOCK_SIZE                uv_bsize = get_mb_plane_block_size(
+            xd, mbmi, AVM_PLANE_U, pd->subsampling_x, pd->subsampling_y);
+        const TX_SIZE uv_txsize = max_txsize_rect_lookup[uv_bsize];
+        int           row_offset, col_offset;
+        get_chroma_mi_offsets(xd, &row_offset, &col_offset);
+        update_cctx_array(xd, 0, 0, row_offset, col_offset, uv_txsize, CCTX_NONE);
+    }
 
     // move write ccso to here in order to make get_ccso_context match
     // enc need to update part ctx on inactive and ext
