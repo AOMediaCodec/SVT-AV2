@@ -360,6 +360,9 @@ void search_tx_type(const AV2_COMMON *cm,
                     BLOCK_SIZE plane_bsize, TX_SIZE tx_size, int *coeffs_available,
                     const TXB_CTX *const txb_ctx, FAST_TX_SEARCH_MODE ftxs_mode,
                     int skip_trellis, int64_t ref_best_rd, RD_STATS *best_rd_stats);
+
+int av2_txfm_uvrd(const AV2_COMMON *const cm, MACROBLOCK *x, RD_STATS *rd_stats,
+                  int64_t ref_best_rd);
 #if 0
 
 /*!\brief Recursive transform size and type search.

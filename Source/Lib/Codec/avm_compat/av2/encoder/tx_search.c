@@ -4506,7 +4506,12 @@ int av2_txfm_uvrd(const AV2_COMMON *const cm /*const AV2_COMP *const cpi*/,
   const BLOCK_SIZE plane_bsize = get_mb_plane_block_size(
       xd, mbmi, AVM_PLANE_U, pd->subsampling_x, pd->subsampling_y);
 
-  const int skip_trellis = 0;
+  // Skip RDOQ in the dry pass for chroma; also flows into search_cctx_type().
+  // No TCQ guard needed here: TCQ is luma-only per the finalized AV2 spec
+  // (tcq_enable() gates on plane == 0).
+  //
+  //const int skip_trellis = x->apply_dry_pass_shortcuts;
+  const int skip_trellis = 1;
   int is_cost_valid = 1;
   if (is_cctx_allowed(cm, xd)) {
     RD_STATS this_rd_stats;

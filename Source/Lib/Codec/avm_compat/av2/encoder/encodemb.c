@@ -1084,14 +1084,14 @@ static void encode_block(ModeDecisionContext* md_ctx, int plane, int block, int 
   // distortion-only while intra was rate-aware, skewing mode decision and
   // regressing chroma. Computed before av2_set_txb_context so a/l still hold
   // the incoming neighbor context. The inter trellis (av2_optimize_b) stays
-  // off, so coefficients are unchanged; only the cost is corrected. Non-CCTX
-  // path only (is_cctx_allowed() is false in SVT bring-up).
   {
     const PLANE_TYPE svt_plane_type = get_plane_type(plane);
+    const CctxType svt_cctx_type =
+        plane ? av2_get_cctx_type(xd, blk_row, blk_col) : CCTX_NONE;
     TXB_CTX svt_txb_ctx;
     get_txb_ctx(plane_bsize, tx_size, plane, a, l, &svt_txb_ctx, 0 /*enable_fsc*/);
     x->svt_rdoq_rate[plane] += av2_cost_coeffs_txb(
-        cm, x, plane, block, tx_size, tx_type, CCTX_NONE, &svt_txb_ctx,
+        cm, x, plane, block, tx_size, tx_type, svt_cctx_type, &svt_txb_ctx,
         is_reduced_tx_set_used(cm, svt_plane_type));
   }
 #endif
