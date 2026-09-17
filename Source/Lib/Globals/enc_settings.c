@@ -245,9 +245,9 @@ SvtErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
 
     const int32_t min_config_qindex = svt_av2_get_min_config_qindex(config->encoder_bit_depth);
     const int32_t max_config_qindex = (int32_t)svt_av2_get_max_config_qindex();
-    const int32_t qindex_offset = svt_av2_get_qindex_bit_depth_offset(config->encoder_bit_depth);
-    const int32_t min_qindex    = min_config_qindex + qindex_offset;
-    const int32_t max_qindex    = max_config_qindex + qindex_offset;
+    const int32_t qindex_offset     = svt_av2_get_qindex_bit_depth_offset(config->encoder_bit_depth);
+    const int32_t min_qindex        = min_config_qindex + qindex_offset;
+    const int32_t max_qindex        = max_config_qindex + qindex_offset;
 
     if (config->qp < min_qindex || config->qp > max_qindex) {
         SVT_ERROR("%s must be [%d - %d]\n", config->aq_mode ? "CRF" : "QIndex", min_config_qindex, max_config_qindex);
@@ -334,7 +334,7 @@ SvtErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
         SVT_ERROR("MaxTiles is 128 and MaxTileCols is 16 (Annex A.3) \n");
         return_error = SVT_ErrorBadParameter;
     }
-    
+
     if (!config->lossless) {
         if (config->max_qp_allowed < min_qindex || config->max_qp_allowed > max_qindex) {
             SVT_ERROR("MaxQIndexAllowed must be [%d - %d]\n", min_config_qindex, max_config_qindex);

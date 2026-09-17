@@ -1532,6 +1532,7 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
     const uint8_t         sc_class1         = pcs->sc_class1;
     const uint8_t         is_not_last_layer = !pcs->is_highest_layer;
 
+    UNUSED(is_base);
     // Set GM ctrls assuming resize is off for gm-pp need
     svt_aom_set_gm_controls(pcs, svt_aom_derive_gm_level(pcs, true));
 
@@ -1677,9 +1678,9 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
         if (enc_mode <= ENC_MR) {
             pcs->hbd_md = 1;
         } else if (enc_mode <= ENC_M5) {
-            pcs->hbd_md = 1;//is_base ? 2 : 0;    //forcing full 10b for now
+            pcs->hbd_md = 1; //is_base ? 2 : 0;    //forcing full 10b for now
         } else {
-            pcs->hbd_md =  1;// is_islice ? 2 : 0;
+            pcs->hbd_md = 1; // is_islice ? 2 : 0;
         }
     } else {
         pcs->hbd_md = scs->enable_hbd_mode_decision;
@@ -3141,7 +3142,7 @@ static void set_tcq_controls(ModeDecisionContext* ctx, uint8_t tcq_level, uint32
         assert(0);
         break;
     }
-   
+
     // Adjust the the th for 10b - Revist for  SVT_8_BIT_MD  CHKN_TODO_10B
     if (tcq_ctrls->enabled && tcq_ctrls->dead_zoning_q_th) {
         tcq_ctrls->dead_zoning_q_th += svt_av2_get_qindex_bit_depth_offset(encoder_bit_depth);

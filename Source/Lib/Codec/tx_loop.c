@@ -131,7 +131,7 @@ static void copy_xd_plane_to_recon(const uint16_t* src, int src_stride, uint8_t*
 
 static void copy_xd_recon_to_cand_buffer(MACROBLOCKD* xd, ModeDecisionContext* ctx,
                                          ModeDecisionCandidateBuffer* cand_bf) {
-    const bool hbd         = ctx->hbd_md != 0;
+    const bool hbd          = ctx->hbd_md != 0;
     uint8_t*  dst_y        = cand_bf->recon->y_buffer;
     uint16_t* src_y        = xd->plane[0].dst.buf;
     const int y_w          = ctx->blk_geom->bwidth;
@@ -630,7 +630,6 @@ static void av2_compute_cfl_mhccp(PictureControlSet* pcs, ModeDecisionContext* c
 static uint64_t av2_cfl_rd_pick_mh_dir(PictureControlSet* pcs, ModeDecisionContext* ctx, MACROBLOCKD* xd,
                                        ModeDecisionCandidateBuffer* cand_bf, AV2_COMMON* cm, BLOCK_SIZE uv_bsize,
                                        uint8_t mh_size_group, uint8_t* best_mh_dir, int* out_coeff_rate) {
-    
     const uint32_t         rdmult     = ctx->rdmult[ctx->hbd_md ? SVT_10_BIT_MD : SVT_8_BIT_MD];
     const ModeCosts* const mode_costs = &ctx->md_rate_est_ctx->mode_costs;
     uint64_t               best_dist  = 0;
@@ -743,7 +742,7 @@ static void av2_cfl_prediction(PictureControlSet* pcs, ModeDecisionContext* ctx,
         mhccp_dist = av2_cfl_rd_pick_mh_dir(
             pcs, ctx, xd, cand_bf, cm, cfl_uv_bsize, mh_size_group, &best_mh_dir, &mhccp_coeff_rate);
     }
-    
+
     const uint32_t         rdmult     = ctx->rdmult[ctx->hbd_md ? SVT_10_BIT_MD : SVT_8_BIT_MD];
     const ModeCosts* const mode_costs = &ctx->md_rate_est_ctx->mode_costs;
 

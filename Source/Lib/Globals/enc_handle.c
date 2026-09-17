@@ -3988,11 +3988,10 @@ static void copy_api_from_app(SequenceControlSet* scs, SvtAv2EncConfiguration* c
     scs->static_config.max_qp_allowed = scs->static_config.lossless ? MIN_QINDEX_VALUE
                                                                     : config_struct->max_qp_allowed + qindex_offset;
 
-    const int32_t min_qp_allowed = config_struct->min_qp_allowed == SVT_AV2_MIN_QP_AUTO
+    const int32_t min_qp_allowed      = config_struct->min_qp_allowed == SVT_AV2_MIN_QP_AUTO
         ? svt_av2_get_min_config_qindex(config_struct->encoder_bit_depth)
         : config_struct->min_qp_allowed;
-    scs->static_config.min_qp_allowed = scs->static_config.lossless ? MIN_QINDEX_VALUE
-                                                                   : min_qp_allowed + qindex_offset;
+    scs->static_config.min_qp_allowed = scs->static_config.lossless ? MIN_QINDEX_VALUE : min_qp_allowed + qindex_offset;
     // Temporary until lossless support is added: avoid internal qindex 0.
     scs->static_config.min_qp_allowed      = MAX(1, scs->static_config.min_qp_allowed);
     scs->static_config.vbr_min_section_pct = config_struct->vbr_min_section_pct;
