@@ -121,9 +121,6 @@ typedef struct {
     uint8_t      resize_denom;
 } ResizePendingParams;
 
-SvtErrorType svt_aom_rate_control_coded_frames_stats_context_ctor(coded_frames_stats_entry* entry_ptr,
-                                                                  uint64_t                  picture_number);
-
 typedef struct RATE_CONTROL {
     int     last_boosted_qindex; // Last boosted GF/KF/ARF q
     int     gfu_boost;
@@ -185,6 +182,7 @@ typedef struct RATE_CONTROL {
     // gop bit budget
     int64_t gf_group_bits;
     // Rate Control stat Queue
+    coded_frames_stats_entry*  coded_frames_stat_pool;
     coded_frames_stats_entry** coded_frames_stat_queue;
     uint32_t                   coded_frames_stat_queue_head_index;
 

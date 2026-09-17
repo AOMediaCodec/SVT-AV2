@@ -36,10 +36,20 @@ static void mode_decision_context_dctor(Ptr p) {
     SVT_FREE_ARRAY(obj->best_candidate_index_array);
 
     SVT_DELETE_PTR_ARRAY(obj->cand_bf_ptr_array, obj->max_nics_uv);
-    SVT_FREE_ARRAY(obj->cand_bf_tx_depth_1->cand);
-    SVT_DELETE(obj->cand_bf_tx_depth_1);
-    SVT_FREE_ARRAY(obj->cand_bf_tx_depth_2->cand);
-    SVT_DELETE(obj->cand_bf_tx_depth_2);
+    svt_aom_pic_buf_desc_pool_dctor(&obj->cand_pred_pool);
+    svt_aom_pic_buf_desc_pool_dctor(&obj->cand_rec_coeff_pool);
+    svt_aom_pic_buf_desc_pool_dctor(&obj->cand_quant_pool);
+#if TEMP_NO_RECON
+    svt_aom_pic_buf_desc_pool_dctor(&obj->cand_recon_pool);
+#endif
+    if (obj->cand_bf_tx_depth_1) {
+        SVT_FREE_ARRAY(obj->cand_bf_tx_depth_1->cand);
+        SVT_DELETE(obj->cand_bf_tx_depth_1);
+    }
+    if (obj->cand_bf_tx_depth_2) {
+        SVT_FREE_ARRAY(obj->cand_bf_tx_depth_2->cand);
+        SVT_DELETE(obj->cand_bf_tx_depth_2);
+    }
     SVT_FREE_ALIGNED_ARRAY(obj->cfl_temp_luma_recon);
     SVT_FREE_ALIGNED_ARRAY(obj->cfl_temp_chroma_recon);
     SVT_FREE_ALIGNED_ARRAY(obj->mrl_temp_luma_recon);
@@ -99,11 +109,9 @@ static void mode_decision_context_dctor(Ptr p) {
         SVT_FREE_2D(obj->intrapred_buf);
     }
 
-    for (uint32_t txt_itr = 0; txt_itr < TX_TYPES; ++txt_itr) {
-        SVT_DELETE(obj->recon_coeff_ptr[txt_itr]);
-        SVT_DELETE(obj->recon_ptr[txt_itr]);
-        SVT_DELETE(obj->quant_coeff_ptr[txt_itr]);
-    }
+    svt_aom_pic_buf_desc_pool_dctor(&obj->tx_recon_coeff_pool);
+    svt_aom_pic_buf_desc_pool_dctor(&obj->tx_recon_pool);
+    svt_aom_pic_buf_desc_pool_dctor(&obj->tx_quant_coeff_pool);
     SVT_DELETE(obj->tx_coeffs);
     SVT_DELETE(obj->scratch_prediction_ptr);
     SVT_DELETE(obj->temp_residual);
@@ -530,34 +538,39 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     }
 
     SVT_MALLOC_ARRAY(ctx->best_candidate_index_array, ctx->max_nics_uv);
-    PictureBufferDescInitData thirty_two_width_picture_buffer_desc_init_data;
-    PictureBufferDescInitData picture_buffer_desc_init_data;
+    PictureBufferDescInitData thirty_two_width_picture_buffer_desc_init_data = {0};
+    PictureBufferDescInitData picture_buffer_desc_init_data                  = {0};
 
     picture_buffer_desc_init_data.max_width          = sb_size;
     picture_buffer_desc_init_data.max_height         = sb_size;
     picture_buffer_desc_init_data.bit_depth          = ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT;
     picture_buffer_desc_init_data.color_format       = SVT_YUV420;
     picture_buffer_desc_init_data.buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK;
-    picture_buffer_desc_init_data.border             = 0;
-    picture_buffer_desc_init_data.split_mode         = false;
-    picture_buffer_desc_init_data.is_16bit_pipeline  = false;
 
     thirty_two_width_picture_buffer_desc_init_data.max_width          = sb_size;
     thirty_two_width_picture_buffer_desc_init_data.max_height         = sb_size;
     thirty_two_width_picture_buffer_desc_init_data.bit_depth          = SVT_THIRTYTWO_BIT;
     thirty_two_width_picture_buffer_desc_init_data.color_format       = SVT_YUV420;
     thirty_two_width_picture_buffer_desc_init_data.buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK;
-    thirty_two_width_picture_buffer_desc_init_data.border             = 0;
-    thirty_two_width_picture_buffer_desc_init_data.split_mode         = false;
-    thirty_two_width_picture_buffer_desc_init_data.is_16bit_pipeline  = false;
+
+    SvtErrorType err = svt_aom_pic_buf_desc_pool_ctor(
+        &ctx->tx_recon_coeff_pool, &thirty_two_width_picture_buffer_desc_init_data, TX_TYPES);
+    if (err != SVT_ErrorNone) {
+        return err;
+    }
+    err = svt_aom_pic_buf_desc_pool_ctor(&ctx->tx_recon_pool, &picture_buffer_desc_init_data, TX_TYPES);
+    if (err != SVT_ErrorNone) {
+        return err;
+    }
+    err = svt_aom_pic_buf_desc_pool_ctor(
+        &ctx->tx_quant_coeff_pool, &thirty_two_width_picture_buffer_desc_init_data, TX_TYPES);
+    if (err != SVT_ErrorNone) {
+        return err;
+    }
     for (uint32_t txt_itr = 0; txt_itr < TX_TYPES; ++txt_itr) {
-        SVT_NEW(ctx->recon_coeff_ptr[txt_itr],
-                svt_picture_buffer_desc_ctor,
-                (Ptr)&thirty_two_width_picture_buffer_desc_init_data);
-        SVT_NEW(ctx->recon_ptr[txt_itr], svt_picture_buffer_desc_ctor, (Ptr)&picture_buffer_desc_init_data);
-        SVT_NEW(ctx->quant_coeff_ptr[txt_itr],
-                svt_picture_buffer_desc_ctor,
-                (Ptr)&thirty_two_width_picture_buffer_desc_init_data);
+        ctx->recon_coeff_ptr[txt_itr] = &ctx->tx_recon_coeff_pool.descs[txt_itr];
+        ctx->recon_ptr[txt_itr]       = &ctx->tx_recon_pool.descs[txt_itr];
+        ctx->quant_coeff_ptr[txt_itr] = &ctx->tx_quant_coeff_pool.descs[txt_itr];
     }
     SVT_NEW(ctx->tx_coeffs, svt_picture_buffer_desc_ctor, (Ptr)&thirty_two_width_picture_buffer_desc_init_data);
     SVT_NEW(ctx->scratch_prediction_ptr, svt_picture_buffer_desc_ctor, (Ptr)&picture_buffer_desc_init_data);
@@ -582,31 +595,70 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
 
     // Candidate Buffers
     SVT_ALLOC_PTR_ARRAY(ctx->cand_bf_ptr_array, ctx->max_nics_uv);
-
-    for (buffer_index = 0; buffer_index < ctx->max_nics; ++buffer_index) {
-        SVT_NEW(ctx->cand_bf_ptr_array[buffer_index],
-                svt_aom_mode_decision_cand_bf_ctor,
-                ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT,
-                sb_size,
-                PICTURE_BUFFER_DESC_FULL_MASK,
-                ctx->temp_residual,
-                ctx->temp_recon_ptr,
-                &(ctx->fast_cost_array[buffer_index]),
-                &(ctx->full_cost_array[buffer_index]),
-                &(ctx->full_cost_ssim_array[buffer_index]));
+    PictureBufferDescInitData* cand_pred_init_data;
+    PictureBufferDescInitData* cand_coeff_init_data;
+    SVT_CALLOC_ARRAY_NO_CHECK(cand_pred_init_data, ctx->max_nics_uv);
+    SVT_CALLOC_ARRAY_NO_CHECK(cand_coeff_init_data, ctx->max_nics_uv);
+    if (!cand_pred_init_data || !cand_coeff_init_data) {
+        SVT_FREE_ARRAY(cand_coeff_init_data);
+        SVT_FREE_ARRAY(cand_pred_init_data);
+        return SVT_ErrorInsufficientResources;
+    }
+    for (buffer_index = 0; buffer_index < ctx->max_nics_uv; ++buffer_index) {
+        const uint32_t buffer_mask        = buffer_index < ctx->max_nics ? PICTURE_BUFFER_DESC_FULL_MASK
+                                                                         : PICTURE_BUFFER_DESC_CHROMA_MASK;
+        cand_pred_init_data[buffer_index] = (PictureBufferDescInitData){
+            .max_width          = sb_size,
+            .max_height         = sb_size,
+            .bit_depth          = ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT,
+            .color_format       = SVT_YUV420,
+            .buffer_enable_mask = buffer_mask,
+            .is_16bit_pipeline  = ctx->hbd_md,
+        };
+        cand_coeff_init_data[buffer_index] = (PictureBufferDescInitData){
+            .max_width          = sb_size,
+            .max_height         = sb_size,
+            .bit_depth          = SVT_THIRTYTWO_BIT,
+            .color_format       = SVT_YUV420,
+            .buffer_enable_mask = buffer_mask,
+            .is_16bit_pipeline  = true,
+        };
     }
 
-    for (buffer_index = max_nics; buffer_index < ctx->max_nics_uv; ++buffer_index) {
+    err = svt_aom_pic_buf_desc_pool_ctor_var(&ctx->cand_pred_pool, cand_pred_init_data, ctx->max_nics_uv);
+    if (err == SVT_ErrorNone) {
+        err = svt_aom_pic_buf_desc_pool_ctor_var(&ctx->cand_rec_coeff_pool, cand_coeff_init_data, ctx->max_nics_uv);
+    }
+    if (err == SVT_ErrorNone) {
+        err = svt_aom_pic_buf_desc_pool_ctor_var(&ctx->cand_quant_pool, cand_coeff_init_data, ctx->max_nics_uv);
+    }
+#if TEMP_NO_RECON
+    if (err == SVT_ErrorNone) {
+        err = svt_aom_pic_buf_desc_pool_ctor_var(&ctx->cand_recon_pool, cand_pred_init_data, ctx->max_nics_uv);
+    }
+#endif
+    SVT_FREE_ARRAY(cand_coeff_init_data);
+    SVT_FREE_ARRAY(cand_pred_init_data);
+    if (err != SVT_ErrorNone) {
+        return err;
+    }
+
+    for (buffer_index = 0; buffer_index < ctx->max_nics_uv; ++buffer_index) {
+#if TEMP_NO_RECON
+        PictureBufferDesc* recon = &ctx->cand_recon_pool.descs[buffer_index];
+#else
+        PictureBufferDesc* recon = ctx->temp_recon_ptr;
+#endif
         SVT_NEW(ctx->cand_bf_ptr_array[buffer_index],
                 svt_aom_mode_decision_cand_bf_ctor,
-                ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT,
-                sb_size,
-                PICTURE_BUFFER_DESC_CHROMA_MASK,
+                &ctx->cand_pred_pool.descs[buffer_index],
+                &ctx->cand_rec_coeff_pool.descs[buffer_index],
+                &ctx->cand_quant_pool.descs[buffer_index],
                 ctx->temp_residual,
-                ctx->temp_recon_ptr,
-                &(ctx->fast_cost_array[buffer_index]),
-                &(ctx->full_cost_array[buffer_index]),
-                &(ctx->full_cost_ssim_array[buffer_index]));
+                recon,
+                &ctx->fast_cost_array[buffer_index],
+                &ctx->full_cost_array[buffer_index],
+                &ctx->full_cost_ssim_array[buffer_index]);
     }
 
     return SVT_ErrorNone;

@@ -181,10 +181,13 @@ SvtErrorType svt_reference_object_ctor(ReferenceObject* ref_object, Ptr object_i
     }
     svt_memset(&ref_object->film_grain_params, 0, sizeof(ref_object->film_grain_params));
     // set all supplemental downscaled reference picture pointers to NULL
+    const bool scaling_enabled = ref_init_ptr->static_config->resize_mode > RESIZE_NONE;
     for (uint8_t resize_denom_idx = 0; resize_denom_idx < NUM_RESIZE_SCALES + 1; resize_denom_idx++) {
         ref_object->downscaled_reference_picture[resize_denom_idx] = NULL;
         ref_object->downscaled_picture_number[resize_denom_idx]    = (uint64_t)~0;
-        SVT_CREATE_MUTEX(ref_object->resize_mutex[resize_denom_idx]);
+        if (scaling_enabled) {
+            SVT_CREATE_MUTEX(ref_object->resize_mutex[resize_denom_idx]);
+        }
     }
 
     ref_object->mi_rows = mi_rows;
@@ -298,7 +301,8 @@ SvtErrorType svt_pa_reference_param_update(PaReferenceObject* pa_ref_obj, Sequen
  *  the descriptor.
  *****************************************/
 SvtErrorType svt_pa_reference_object_ctor(PaReferenceObject* pa_ref_obj_, Ptr object_init_data_ptr) {
-    PictureBufferDescInitData* picture_buffer_desc_init_data_ptr = (PictureBufferDescInitData*)object_init_data_ptr;
+    PaReferenceObjectDescInitData* init_data = (PaReferenceObjectDescInitData*)object_init_data_ptr;
+    PictureBufferDescInitData*     picture_buffer_desc_init_data_ptr = &init_data->reference_picture_desc_init_data;
 
     pa_ref_obj_->dctor = svt_pa_reference_object_dctor;
 
@@ -316,12 +320,15 @@ SvtErrorType svt_pa_reference_object_ctor(PaReferenceObject* pa_ref_obj_, Ptr ob
                 (Ptr)(picture_buffer_desc_init_data_ptr + 2));
     }
     // set all supplemental downscaled reference picture pointers to NULL
+    const bool scaling_enabled = init_data->static_config->resize_mode > RESIZE_NONE;
     for (uint8_t resize_down_idx = 0; resize_down_idx < NUM_RESIZE_SCALES + 1; resize_down_idx++) {
         pa_ref_obj_->downscaled_input_padded_picture_ptr[resize_down_idx]          = NULL;
         pa_ref_obj_->downscaled_quarter_downsampled_picture_ptr[resize_down_idx]   = NULL;
         pa_ref_obj_->downscaled_sixteenth_downsampled_picture_ptr[resize_down_idx] = NULL;
         pa_ref_obj_->downscaled_picture_number[resize_down_idx]                    = (uint64_t)~0;
-        SVT_CREATE_MUTEX(pa_ref_obj_->resize_mutex[resize_down_idx]);
+        if (scaling_enabled) {
+            SVT_CREATE_MUTEX(pa_ref_obj_->resize_mutex[resize_down_idx]);
+        }
     }
 
     return SVT_ErrorNone;

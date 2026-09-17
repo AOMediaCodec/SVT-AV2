@@ -86,6 +86,7 @@ typedef struct PaReferenceObjectDescInitData {
     PictureBufferDescInitData reference_picture_desc_init_data;
     PictureBufferDescInitData quarter_picture_desc_init_data;
     PictureBufferDescInitData sixteenth_picture_desc_init_data;
+    SvtAv2EncConfiguration*   static_config;
 } PaReferenceObjectDescInitData;
 
 typedef struct TplReferenceObject {

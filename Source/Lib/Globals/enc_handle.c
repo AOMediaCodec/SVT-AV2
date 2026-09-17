@@ -1090,6 +1090,7 @@ static int create_pa_ref_buf_descs(EncHandle* enc_handle_ptr) {
     eb_pa_ref_obj_ect_desc_init_data_structure.reference_picture_desc_init_data = ref_pic_buf_desc_init_data;
     eb_pa_ref_obj_ect_desc_init_data_structure.quarter_picture_desc_init_data   = quart_pic_buf_desc_init_data;
     eb_pa_ref_obj_ect_desc_init_data_structure.sixteenth_picture_desc_init_data = sixteenth_pic_buf_desc_init_data;
+    eb_pa_ref_obj_ect_desc_init_data_structure.static_config                    = &scs->static_config;
     // Reference Picture Buffers
     SVT_NEW(enc_handle_ptr->pa_reference_picture_pool_ptr,
             svt_system_resource_ctor,

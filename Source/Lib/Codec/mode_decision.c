@@ -356,12 +356,11 @@ int av2_choose_best_mvref(const AV2_COMMON* const cm, ModeDecisionContext* ctx, 
 
 static void mode_decision_cand_bf_dctor(Ptr p) {
     ModeDecisionCandidateBuffer* obj = (ModeDecisionCandidateBuffer*)p;
-    SVT_DELETE(obj->pred);
-    SVT_DELETE(obj->rec_coeff);
-    SVT_DELETE(obj->quant);
-#if TEMP_NO_RECON
-    SVT_DELETE(obj->recon);
-#endif
+    obj->pred                        = NULL;
+    obj->rec_coeff                   = NULL;
+    obj->quant                       = NULL;
+    obj->residual                    = NULL;
+    obj->recon                       = NULL;
 }
 
 static void mode_decision_scratch_cand_bf_dctor(Ptr p) {
@@ -376,54 +375,18 @@ static void mode_decision_scratch_cand_bf_dctor(Ptr p) {
 /***************************************
 * Mode Decision Candidate Ctor
 ***************************************/
-SvtErrorType svt_aom_mode_decision_cand_bf_ctor(ModeDecisionCandidateBuffer* buffer_ptr, SvtBitDepth max_bitdepth,
-                                                uint8_t sb_size, uint32_t buffer_desc_mask,
-                                                PictureBufferDesc* temp_residual, PictureBufferDesc* temp_recon_ptr,
+SvtErrorType svt_aom_mode_decision_cand_bf_ctor(ModeDecisionCandidateBuffer* buffer_ptr, PictureBufferDesc* pred,
+                                                PictureBufferDesc* rec_coeff, PictureBufferDesc* quant,
+                                                PictureBufferDesc* residual, PictureBufferDesc* recon,
                                                 uint64_t* fast_cost, uint64_t* full_cost, uint64_t* full_cost_ssim) {
-    PictureBufferDescInitData picture_buffer_desc_init_data;
-
-    PictureBufferDescInitData thirty_two_width_picture_buffer_desc_init_data;
-
-    buffer_ptr->dctor = mode_decision_cand_bf_dctor;
-
-    // Init Picture Data
-    picture_buffer_desc_init_data.max_width          = sb_size;
-    picture_buffer_desc_init_data.max_height         = sb_size;
-    picture_buffer_desc_init_data.bit_depth          = max_bitdepth;
-    picture_buffer_desc_init_data.color_format       = SVT_YUV420;
-    picture_buffer_desc_init_data.buffer_enable_mask = buffer_desc_mask;
-    picture_buffer_desc_init_data.border             = 0;
-    picture_buffer_desc_init_data.split_mode         = false;
-    picture_buffer_desc_init_data.is_16bit_pipeline  = max_bitdepth > SVT_EIGHT_BIT;
-
-    thirty_two_width_picture_buffer_desc_init_data.max_width          = sb_size;
-    thirty_two_width_picture_buffer_desc_init_data.max_height         = sb_size;
-    thirty_two_width_picture_buffer_desc_init_data.bit_depth          = SVT_THIRTYTWO_BIT;
-    thirty_two_width_picture_buffer_desc_init_data.color_format       = SVT_YUV420;
-    thirty_two_width_picture_buffer_desc_init_data.buffer_enable_mask = buffer_desc_mask;
-    thirty_two_width_picture_buffer_desc_init_data.border             = 0;
-    thirty_two_width_picture_buffer_desc_init_data.split_mode         = false;
-    thirty_two_width_picture_buffer_desc_init_data.is_16bit_pipeline  = true;
-
-    // Candidate Ptr
-    buffer_ptr->cand = NULL;
-
+    buffer_ptr->dctor          = mode_decision_cand_bf_dctor;
+    buffer_ptr->cand           = NULL;
     buffer_ptr->pred_stride16 = MAX_SB_SIZE;
-    // Video Buffers
-    SVT_NEW(buffer_ptr->pred, svt_picture_buffer_desc_ctor, (Ptr)&picture_buffer_desc_init_data);
-    // Reuse the residual_ptr memory in MD context
-    buffer_ptr->residual = temp_residual;
-    SVT_NEW(buffer_ptr->rec_coeff, svt_picture_buffer_desc_ctor, (Ptr)&thirty_two_width_picture_buffer_desc_init_data);
-    SVT_NEW(buffer_ptr->quant, svt_picture_buffer_desc_ctor, (Ptr)&thirty_two_width_picture_buffer_desc_init_data);
-#if TEMP_NO_RECON
-    UNUSED(temp_recon_ptr);
-    SVT_NEW(buffer_ptr->recon, svt_picture_buffer_desc_ctor, (Ptr)&picture_buffer_desc_init_data);
-#else
-    // Reuse the recon_ptr memory in MD context
-    buffer_ptr->recon = temp_recon_ptr;
-#endif
-
-    // Costs
+    buffer_ptr->pred           = pred;
+    buffer_ptr->rec_coeff      = rec_coeff;
+    buffer_ptr->quant          = quant;
+    buffer_ptr->residual       = residual;
+    buffer_ptr->recon          = recon;
     buffer_ptr->fast_cost      = fast_cost;
     buffer_ptr->full_cost      = full_cost;
     buffer_ptr->full_cost_ssim = full_cost_ssim;

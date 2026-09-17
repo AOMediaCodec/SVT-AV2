@@ -656,6 +656,12 @@ typedef struct ModeDecisionContext {
     Fifo*                         mode_decision_output_fifo_ptr;
     ModeDecisionCandidate*        fast_cand_array;
     ModeDecisionCandidateBuffer** cand_bf_ptr_array;
+    SvtPicBufDescPool             cand_pred_pool;
+    SvtPicBufDescPool             cand_rec_coeff_pool;
+    SvtPicBufDescPool             cand_quant_pool;
+#if TEMP_NO_RECON
+    SvtPicBufDescPool cand_recon_pool;
+#endif
     ModeDecisionCandidateBuffer*  cand_bf_tx_depth_1;
     ModeDecisionCandidateBuffer*  cand_bf_tx_depth_2;
     MdRateEstimationContext*      md_rate_est_ctx;
@@ -864,6 +870,9 @@ typedef struct ModeDecisionContext {
     AvmEobData         avm_eob;
     AvmBobData         avm_bob;
     AvmTxbCtxData      avm_txb_ctx;
+    SvtPicBufDescPool  tx_recon_coeff_pool;
+    SvtPicBufDescPool  tx_recon_pool;
+    SvtPicBufDescPool  tx_quant_coeff_pool;
     PictureBufferDesc* recon_coeff_ptr[TX_TYPES];
     PictureBufferDesc* recon_ptr[TX_TYPES];
     PictureBufferDesc* quant_coeff_ptr[TX_TYPES];

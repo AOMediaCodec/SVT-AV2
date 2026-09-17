@@ -93,10 +93,10 @@ typedef SvtErrorType (*PredictionFunc)(uint8_t hbd_md, struct ModeDecisionContex
 /**************************************
     * Extern Function Declarations
     **************************************/
-SvtErrorType svt_aom_mode_decision_cand_bf_ctor(ModeDecisionCandidateBuffer* buffer_ptr, SvtBitDepth max_bitdepth,
-                                                uint8_t sb_size, uint32_t buffer_mask, PictureBufferDesc* temp_residual,
-                                                PictureBufferDesc* temp_recon_ptr, uint64_t* fast_cost,
-                                                uint64_t* full_cost, uint64_t* full_cost_ssim_ptr);
+SvtErrorType svt_aom_mode_decision_cand_bf_ctor(ModeDecisionCandidateBuffer* buffer_ptr, PictureBufferDesc* pred,
+                                                PictureBufferDesc* rec_coeff, PictureBufferDesc* quant,
+                                                PictureBufferDesc* residual, PictureBufferDesc* recon,
+                                                uint64_t* fast_cost, uint64_t* full_cost, uint64_t* full_cost_ssim_ptr);
 
 SvtErrorType svt_aom_mode_decision_scratch_cand_bf_ctor(ModeDecisionCandidateBuffer* buffer_ptr, uint8_t sb_size,
                                                         SvtBitDepth max_bitdepth);
