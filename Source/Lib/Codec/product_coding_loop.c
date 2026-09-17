@@ -135,9 +135,9 @@ static void update_ctx_na_from_blk(PictureControlSet* pcs, ModeDecisionContext* 
 
     PARTITION_CONTEXT above = partition_context_lookup[av1_to_av2_bsize[bsize]].above;
     PARTITION_CONTEXT left  = partition_context_lookup[av1_to_av2_bsize[bsize]].left;
-    svt_aom_neighbor_array_unit_mode_write(
+    svt_aom_neighbor_array_unit_mode_write_pu(
         ctx->leaf_partition_na, (uint8_t*)&above, org_x, org_y, bwidth, bheight, NEIGHBOR_ARRAY_UNIT_TOP_MASK);
-    svt_aom_neighbor_array_unit_mode_write(
+    svt_aom_neighbor_array_unit_mode_write_pu(
         ctx->leaf_partition_na, (uint8_t*)&left, org_x, org_y, bwidth, bheight, NEIGHBOR_ARRAY_UNIT_LEFT_MASK);
     if (ctx->rate_est_ctrls.update_skip_ctx_dc_sign_ctx) {
         const uint8_t  tx_depth     = ctx->blk_ptr->block_mi.tx_depth;
@@ -152,15 +152,15 @@ static void update_ctx_na_from_blk(PictureControlSet* pcs, ModeDecisionContext* 
             const Position txb_org             = {org_x + tx_org[bsize][is_inter][tx_depth][txb_itr].x,
                                                   org_y + tx_org[bsize][is_inter][tx_depth][txb_itr].y};
             uint8_t        dc_sign_level_coeff = (uint8_t)ctx->blk_ptr->quant_dc.y[txb_itr];
-            svt_aom_neighbor_array_unit_mode_write(ctx->luma_dc_sign_level_coeff_na,
-                                                   (uint8_t*)&dc_sign_level_coeff,
-                                                   txb_org.x,
-                                                   txb_org.y,
-                                                   tx_width,
-                                                   tx_height,
-                                                   NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
+            svt_aom_neighbor_array_unit_mode_write_pu(ctx->luma_dc_sign_level_coeff_na,
+                                                      (uint8_t*)&dc_sign_level_coeff,
+                                                      txb_org.x,
+                                                      txb_org.y,
+                                                      tx_width,
+                                                      tx_height,
+                                                      NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
 
-            svt_aom_neighbor_array_unit_mode_write(
+            svt_aom_neighbor_array_unit_mode_write_pu(
                 pcs->md_tx_depth_1_luma_dc_sign_level_coeff_na[MD_NEIGHBOR_ARRAY_INDEX][tile_idx],
                 (uint8_t*)&dc_sign_level_coeff,
                 txb_org.x,
@@ -176,23 +176,23 @@ static void update_ctx_na_from_blk(PictureControlSet* pcs, ModeDecisionContext* 
                                              org_y_uv + tx_org[bsize][is_inter][tx_depth][txb_itr].y};
                 //  Update chroma CB cbf and Dc context
                 uint8_t dc_sign_level_coeff_cb = (uint8_t)ctx->blk_ptr->quant_dc.u[txb_itr];
-                svt_aom_neighbor_array_unit_mode_write(ctx->cb_dc_sign_level_coeff_na,
-                                                       (uint8_t*)&dc_sign_level_coeff_cb,
-                                                       txb_org_uv.x >> 1,
-                                                       txb_org_uv.y >> 1,
-                                                       tx_width_uv,
-                                                       tx_height_uv,
-                                                       NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
+                svt_aom_neighbor_array_unit_mode_write_pu(ctx->cb_dc_sign_level_coeff_na,
+                                                          (uint8_t*)&dc_sign_level_coeff_cb,
+                                                          txb_org_uv.x >> 1,
+                                                          txb_org_uv.y >> 1,
+                                                          tx_width_uv,
+                                                          tx_height_uv,
+                                                          NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
 
                 //  Update chroma CR cbf and Dc context
                 uint8_t dc_sign_level_coeff_cr = (uint8_t)ctx->blk_ptr->quant_dc.v[txb_itr];
-                svt_aom_neighbor_array_unit_mode_write(ctx->cr_dc_sign_level_coeff_na,
-                                                       (uint8_t*)&dc_sign_level_coeff_cr,
-                                                       txb_org_uv.x >> 1,
-                                                       txb_org_uv.y >> 1,
-                                                       tx_width_uv,
-                                                       tx_height_uv,
-                                                       NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
+                svt_aom_neighbor_array_unit_mode_write_pu(ctx->cr_dc_sign_level_coeff_na,
+                                                          (uint8_t*)&dc_sign_level_coeff_cr,
+                                                          txb_org_uv.x >> 1,
+                                                          txb_org_uv.y >> 1,
+                                                          tx_width_uv,
+                                                          tx_height_uv,
+                                                          NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
             }
         }
     }
@@ -201,10 +201,10 @@ static void update_ctx_na_from_blk(PictureControlSet* pcs, ModeDecisionContext* 
         TXFM_CONTEXT bw      = SV1_tx_size_wide[tx_size];
         TXFM_CONTEXT bh      = SV1_tx_size_high[tx_size];
 
-        svt_aom_neighbor_array_unit_mode_write(
+        svt_aom_neighbor_array_unit_mode_write_pu(
             ctx->txfm_context_array, (uint8_t*)&bw, org_x, org_y, bwidth, bheight, NEIGHBOR_ARRAY_UNIT_TOP_MASK);
 
-        svt_aom_neighbor_array_unit_mode_write(
+        svt_aom_neighbor_array_unit_mode_write_pu(
             ctx->txfm_context_array, (uint8_t*)&bh, org_x, org_y, bwidth, bheight, NEIGHBOR_ARRAY_UNIT_LEFT_MASK);
     }
     if (!ctx->skip_intra || ctx->inter_intra_comp_ctrls.enabled) {
@@ -423,13 +423,13 @@ void svt_aom_copy_neighbour_arrays(PictureControlSet* pcs, ModeDecisionContext* 
     const int        bheight_uv   = block_size_high[bsize_uv];
     const bool       has_chroma   = pc_tree->chroma_ref_info.is_chroma_ref;
 
-    svt_aom_copy_neigh_arr(pcs->mdleaf_partition_na[src_idx][tile_idx],
-                           pcs->mdleaf_partition_na[dst_idx][tile_idx],
-                           blk_org_x,
-                           blk_org_y,
-                           bwidth,
-                           bheight,
-                           NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
+    svt_aom_copy_neigh_arr_pu(pcs->mdleaf_partition_na[src_idx][tile_idx],
+                              pcs->mdleaf_partition_na[dst_idx][tile_idx],
+                              blk_org_x,
+                              blk_org_y,
+                              bwidth,
+                              bheight,
+                              NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
 
     // if using 8bit MD and bypassing encdec, need to save 8bit and 10bit recon
     if (ctx->encoder_bit_depth > SVT_EIGHT_BIT && ctx->bypass_encdec && !ctx->hbd_md) {
@@ -601,48 +601,48 @@ void svt_aom_copy_neighbour_arrays(PictureControlSet* pcs, ModeDecisionContext* 
     }
 
     //svt_aom_neighbor_array_unit_reset(pcs->md_y_dcs_na[depth]);
-    svt_aom_copy_neigh_arr(pcs->md_y_dcs_na[src_idx][tile_idx],
-                           pcs->md_y_dcs_na[dst_idx][tile_idx],
-                           blk_org_x,
-                           blk_org_y,
-                           bwidth,
-                           bheight,
-                           NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
+    svt_aom_copy_neigh_arr_pu(pcs->md_y_dcs_na[src_idx][tile_idx],
+                              pcs->md_y_dcs_na[dst_idx][tile_idx],
+                              blk_org_x,
+                              blk_org_y,
+                              bwidth,
+                              bheight,
+                              NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
 
-    svt_aom_copy_neigh_arr(pcs->md_tx_depth_1_luma_dc_sign_level_coeff_na[src_idx][tile_idx],
-                           pcs->md_tx_depth_1_luma_dc_sign_level_coeff_na[dst_idx][tile_idx],
-                           blk_org_x,
-                           blk_org_y,
-                           bwidth,
-                           bheight,
-                           NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
+    svt_aom_copy_neigh_arr_pu(pcs->md_tx_depth_1_luma_dc_sign_level_coeff_na[src_idx][tile_idx],
+                              pcs->md_tx_depth_1_luma_dc_sign_level_coeff_na[dst_idx][tile_idx],
+                              blk_org_x,
+                              blk_org_y,
+                              bwidth,
+                              bheight,
+                              NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
     if (has_chroma && ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1) {
-        svt_aom_copy_neigh_arr(pcs->md_cb_dc_sign_level_coeff_na[src_idx][tile_idx],
-                               pcs->md_cb_dc_sign_level_coeff_na[dst_idx][tile_idx],
-                               blk_org_x_uv,
-                               blk_org_y_uv,
-                               bwidth_uv,
-                               bheight_uv,
-                               NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
+        svt_aom_copy_neigh_arr_pu(pcs->md_cb_dc_sign_level_coeff_na[src_idx][tile_idx],
+                                  pcs->md_cb_dc_sign_level_coeff_na[dst_idx][tile_idx],
+                                  blk_org_x_uv,
+                                  blk_org_y_uv,
+                                  bwidth_uv,
+                                  bheight_uv,
+                                  NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
         //svt_aom_neighbor_array_unit_reset(pcs->md_cr_dc_sign_level_coeff_na[depth]);
 
-        svt_aom_copy_neigh_arr(pcs->md_cr_dc_sign_level_coeff_na[src_idx][tile_idx],
-                               pcs->md_cr_dc_sign_level_coeff_na[dst_idx][tile_idx],
-                               blk_org_x_uv,
-                               blk_org_y_uv,
-                               bwidth_uv,
-                               bheight_uv,
-                               NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
+        svt_aom_copy_neigh_arr_pu(pcs->md_cr_dc_sign_level_coeff_na[src_idx][tile_idx],
+                                  pcs->md_cr_dc_sign_level_coeff_na[dst_idx][tile_idx],
+                                  blk_org_x_uv,
+                                  blk_org_y_uv,
+                                  bwidth_uv,
+                                  bheight_uv,
+                                  NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
     }
 
     //svt_aom_neighbor_array_unit_reset(pcs->md_txfm_context_array[depth]);
-    svt_aom_copy_neigh_arr(pcs->md_txfm_context_array[src_idx][tile_idx],
-                           pcs->md_txfm_context_array[dst_idx][tile_idx],
-                           blk_org_x,
-                           blk_org_y,
-                           bwidth,
-                           bheight,
-                           NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
+    svt_aom_copy_neigh_arr_pu(pcs->md_txfm_context_array[src_idx][tile_idx],
+                              pcs->md_txfm_context_array[dst_idx][tile_idx],
+                              blk_org_x,
+                              blk_org_y,
+                              bwidth,
+                              bheight,
+                              NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
 }
 
 // Update the neighbour arrays with the data from the passed block. Assumes the block is valid
