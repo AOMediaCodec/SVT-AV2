@@ -1915,112 +1915,108 @@ void av2_build_one_inter_predictor(
      }
    }
  }
-//
-// // Generate weighted prediction of the block.
-// void av2_make_bawp_block_c(uint16_t *dst, int dst_stride, int16_t alpha,
-//                            int32_t beta, int shift, int bw, int bh, int bd) {
-//   for (int j = 0; j < bh; ++j) {
-//     for (int i = 0; i < bw; ++i) {
-//       dst[j * dst_stride + i] = clip_pixel_highbd(
-//           (dst[j * dst_stride + i] * alpha + beta) >> shift, bd);
-//     }
-//   }
-// }
-//
-// // generate inter prediction of a block coded
-// // in bwap mode enabled
-// void av2_build_one_bawp_inter_predictor(
-//     uint16_t *dst, int dst_stride, const MV *const src_mv,
-//     InterPredParams *inter_pred_params, const AV2_COMMON *cm, MACROBLOCKD *xd,
-//     const BUFFER_SET *dst_orig, int bw, int bh, int mi_x, int mi_y, int ref,
-//     int plane, uint16_t **mc_buf,
-//     CalcSubpelParamsFunc calc_subpel_params_func) {
-//   SubpelParams subpel_params;
-//   uint16_t *src;
-//   int src_stride;
-//   calc_subpel_params_func(src_mv, inter_pred_params, xd, mi_x, mi_y, ref, 0,
-//                           mc_buf, &src, &subpel_params, &src_stride);
-//
-//   assert(inter_pred_params->comp_mode == UNIFORM_SINGLE);
-//   if (inter_pred_params->comp_mode == UNIFORM_SINGLE ||
-//       inter_pred_params->comp_mode == UNIFORM_COMP) {
-//     av2_make_inter_predictor(src, src_stride, dst, dst_stride,
-//                              inter_pred_params, &subpel_params);
-//   } else {
-//     make_masked_inter_predictor(src, src_stride, dst, dst_stride,
-//                                 inter_pred_params, &subpel_params, 0, 0);
-//   }
-//
-//   const int shift = 8;
-//   MB_MODE_INFO *mbmi = xd->mi[0];
-//   struct macroblockd_plane *const pd = &xd->plane[plane];
-//   const int x_off = GET_MV_RAWPEL(mbmi->mv[ref].as_mv.col);
-//   const int y_off = GET_MV_RAWPEL(mbmi->mv[ref].as_mv.row);
-//
-//   const int x_off_p = x_off >> inter_pred_params->subsampling_x;
-//   const int y_off_p = y_off >> inter_pred_params->subsampling_y;
-//
-//   const int mi_x_p = mi_x >> inter_pred_params->subsampling_x;
-//   const int mi_y_p = mi_y >> inter_pred_params->subsampling_y;
-//
-//   const int width_p = pd->dst.width;
-//   const int height_p = pd->dst.height;
-//
-//   int ref_w = bw;
-//   if ((mi_x_p + bw) >= width_p) ref_w = width_p - mi_x_p;
-//
-//   int ref_h = bh;
-//   if ((mi_y_p + bh) >= height_p) ref_h = height_p - mi_y_p;
-//   if ((mi_x_p + x_off_p - BAWP_REF_LINES) < 0 ||
-//       (mi_y_p + y_off_p - BAWP_REF_LINES) < 0 || ref_w <= 0 || ref_h <= 0 ||
-//       (mi_x_p + ref_w + x_off_p) > width_p ||
-//       (mi_y_p + ref_h + y_off_p) > height_p) {
-//     avm_internal_error(
-//         (struct avm_internal_error_info *)&cm->error, AVM_CODEC_ERROR,
-//         "Inter BAWP template cannot outside the valid reference range");
-//     return;
-//   } else {
-//     uint16_t *recon_buf = xd->plane[plane].dst.buf;
-//     int recon_stride = xd->plane[plane].dst.stride;
-//     if (dst_orig != NULL) {
-//       recon_buf = dst_orig->plane[plane];
-//       recon_stride = dst_orig->stride[plane];
-//     }
-//     uint16_t *recon_top = recon_buf - BAWP_REF_LINES * recon_stride;
-//     uint16_t *recon_left = recon_buf - BAWP_REF_LINES;
-//
-//     // the picture boundary limitation to be
-//     // checked.
-//     const int ref_stride = pd->pre[ref].stride;
-//     uint16_t *ref_buf = pd->pre[ref].buf + y_off_p * ref_stride + x_off_p;
-//     uint16_t *ref_top = ref_buf - BAWP_REF_LINES * ref_stride;
-//     uint16_t *ref_left = ref_buf - BAWP_REF_LINES;
-//     if (mbmi->bawp_flag[0] > 1 && plane == 0) {
-//       const int first_ref_dist =
-//           cm->ref_frame_relative_dist[mbmi->ref_frame[0]];
-//       const int bawp_scale_table[3][EXPLICIT_BAWP_SCALE_CNT] = { { -1, 1 },
-//                                                                  { -2, 2 },
-//                                                                  { -3, 3 } };
-//       const int list_index =
-//           (mbmi->mode == NEARMV)
-//               ? 0
-//               : ((mbmi->mode == NEWMV && mbmi->use_amvd) ? 1 : 2);
-//
-//       int delta_scales = bawp_scale_table[list_index][mbmi->bawp_flag[0] - 2];
-//       const int delta_sign = delta_scales > 0 ? 1 : -1;
-//       const int delta_magtitude = delta_sign * delta_scales;
-//       if (first_ref_dist > 4) delta_scales = delta_sign * (delta_magtitude + 1);
-//       mbmi->bawp_alpha[plane][ref] = 256 + (delta_scales * 16);
-//     }
-//
-//     derive_bawp_parameters(xd, recon_top, recon_left, recon_stride, ref_top,
-//                            ref_left, ref_stride, ref, plane, ref_w, ref_h);
-//   }
-//
-//   int16_t alpha = mbmi->bawp_alpha[plane][ref];
-//   int32_t beta = mbmi->bawp_beta[plane][ref];
-//   av2_make_bawp_block(dst, dst_stride, alpha, beta, shift, bw, bh, xd->bd);
-// }
+// Generate weighted prediction of the block.
+void av2_make_bawp_block_c(uint16_t *dst, int dst_stride, int16_t alpha,
+                           int32_t beta, int shift, int bw, int bh, int bd) {
+  for (int j = 0; j < bh; ++j) {
+    for (int i = 0; i < bw; ++i) {
+      dst[j * dst_stride + i] = clip_pixel_highbd(
+          (dst[j * dst_stride + i] * alpha + beta) >> shift, bd);
+    }
+  }
+}
+
+// generate inter prediction of a block coded
+// in bwap mode enabled
+void av2_build_one_bawp_inter_predictor(
+    uint16_t *dst, int dst_stride, const MV *const src_mv,
+    InterPredParams *inter_pred_params, const AV2_COMMON *cm, MACROBLOCKD *xd,
+    const BUFFER_SET *dst_orig, int bw, int bh, int mi_x, int mi_y, int ref,
+    int plane, uint16_t **mc_buf,
+    CalcSubpelParamsFunc calc_subpel_params_func) {
+  SubpelParams subpel_params;
+  uint16_t *src;
+  int src_stride;
+  calc_subpel_params_func(src_mv, inter_pred_params, xd, mi_x, mi_y, ref, 0,
+                          mc_buf, &src, &subpel_params, &src_stride);
+
+  assert(inter_pred_params->comp_mode == UNIFORM_SINGLE);
+  if (inter_pred_params->comp_mode == UNIFORM_SINGLE ||
+      inter_pred_params->comp_mode == UNIFORM_COMP) {
+    av2_make_inter_predictor(src, src_stride, dst, dst_stride,
+                             inter_pred_params, &subpel_params);
+  } else {
+    make_masked_inter_predictor(src, src_stride, dst, dst_stride,
+                                inter_pred_params, &subpel_params, 0, 0);
+  }
+
+  const int shift = 8;
+  MB_MODE_INFO *mbmi = xd->mi[0];
+  struct macroblockd_plane *const pd = &xd->plane[plane];
+  const int x_off = GET_MV_RAWPEL(mbmi->mv[ref].as_mv.col);
+  const int y_off = GET_MV_RAWPEL(mbmi->mv[ref].as_mv.row);
+
+  const int x_off_p = x_off >> inter_pred_params->subsampling_x;
+  const int y_off_p = y_off >> inter_pred_params->subsampling_y;
+
+  const int mi_x_p = mi_x >> inter_pred_params->subsampling_x;
+  const int mi_y_p = mi_y >> inter_pred_params->subsampling_y;
+
+  const int width_p = pd->dst.width;
+  const int height_p = pd->dst.height;
+
+  int ref_w = bw;
+  if ((mi_x_p + bw) >= width_p) ref_w = width_p - mi_x_p;
+
+  int ref_h = bh;
+  if ((mi_y_p + bh) >= height_p) ref_h = height_p - mi_y_p;
+  svt_aom_assert_err(!((mi_x_p + x_off_p - BAWP_REF_LINES) < 0 ||
+                       (mi_y_p + y_off_p - BAWP_REF_LINES) < 0 || ref_w <= 0 || ref_h <= 0 ||
+                       (mi_x_p + ref_w + x_off_p) > width_p ||
+                       (mi_y_p + ref_h + y_off_p) > height_p),
+                     "Inter BAWP template cannot outside the valid reference range");
+  {
+    uint16_t *recon_buf = xd->plane[plane].dst.buf;
+    int recon_stride = xd->plane[plane].dst.stride;
+    if (dst_orig != NULL) {
+      recon_buf = dst_orig->plane[plane];
+      recon_stride = dst_orig->stride[plane];
+    }
+    uint16_t *recon_top = recon_buf - BAWP_REF_LINES * recon_stride;
+    uint16_t *recon_left = recon_buf - BAWP_REF_LINES;
+
+    // the picture boundary limitation to be
+    // checked.
+    const int ref_stride = pd->pre[ref].stride;
+    uint16_t *ref_buf = pd->pre[ref].buf + y_off_p * ref_stride + x_off_p;
+    uint16_t *ref_top = ref_buf - BAWP_REF_LINES * ref_stride;
+    uint16_t *ref_left = ref_buf - BAWP_REF_LINES;
+    if (mbmi->bawp_flag[0] > 1 && plane == 0) {
+      const int first_ref_dist =
+          cm->ref_frame_relative_dist[mbmi->ref_frame[0]];
+      const int bawp_scale_table[3][EXPLICIT_BAWP_SCALE_CNT] = { { -1, 1 },
+                                                                 { -2, 2 },
+                                                                 { -3, 3 } };
+      const int list_index =
+          (mbmi->mode == NEARMV)
+              ? 0
+              : ((mbmi->mode == NEWMV && mbmi->use_amvd) ? 1 : 2);
+
+      int delta_scales = bawp_scale_table[list_index][mbmi->bawp_flag[0] - 2];
+      const int delta_sign = delta_scales > 0 ? 1 : -1;
+      const int delta_magtitude = delta_sign * delta_scales;
+      if (first_ref_dist > 4) delta_scales = delta_sign * (delta_magtitude + 1);
+      mbmi->bawp_alpha[plane][ref] = 256 + (delta_scales * 16);
+    }
+
+    derive_bawp_parameters(xd, recon_top, recon_left, recon_stride, ref_top,
+                           ref_left, ref_stride, ref, plane, ref_w, ref_h);
+  }
+
+  int16_t alpha = mbmi->bawp_alpha[plane][ref];
+  int32_t beta = mbmi->bawp_beta[plane][ref];
+  av2_make_bawp_block(dst, dst_stride, alpha, beta, shift, bw, bh, xd->bd);
+}
 
 // True if the following hold:
 //  1. Not intrabc
@@ -3614,12 +3610,12 @@ static void build_inter_predictors_8x8_and_bigger(
           calc_subpel_params_func, use_4x4, mi, pu_height, mi_mv, 1);
       continue;
     }
-//     if (mi->bawp_flag[0] > 0 && (plane == 0 || mi->bawp_flag[1])) {
-//       av2_build_one_bawp_inter_predictor(
-//           dst, dst_stride, &mv, &inter_pred_params, cm, xd, dst_orig, bw, bh,
-//           mi_x, mi_y, ref, plane, mc_buf, calc_subpel_params_func);
-//       continue;
-//     }
+    if (mi->bawp_flag[0] > 0 && (plane == 0 || mi->bawp_flag[1])) {
+      av2_build_one_bawp_inter_predictor(
+          dst, dst_stride, &mv, &inter_pred_params, cm, xd, dst_orig, bw, bh,
+          mi_x, mi_y, ref, plane, mc_buf, calc_subpel_params_func);
+      continue;
+    }
 
     if (tip_ref_frame) {
       set_tip_interp_weight_factor(cm, ref, &inter_pred_params);

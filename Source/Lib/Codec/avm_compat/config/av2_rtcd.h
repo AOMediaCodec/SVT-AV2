@@ -159,6 +159,11 @@ RTCD_EXTERN void (*av2_highbd_cwp_convolve_y)(const uint16_t* src, int src_strid
                                               int h, const InterpFilterParams* filter_params_y, const int subpel_y_qn,
                                               ConvolveParams* conv_params, int bd);
 
+void av2_make_bawp_block_c(uint16_t* dst, int dst_stride, int16_t alpha, int32_t beta, int shift, int bw, int bh,
+                           int bd);
+RTCD_EXTERN void (*av2_make_bawp_block)(uint16_t* dst, int dst_stride, int16_t alpha, int32_t beta, int shift, int bw,
+                                        int bh, int bd);
+
 void av2_highbd_convolve_x_sr_c(const uint16_t* src, int src_stride, uint16_t* dst, int dst_stride, int w, int h,
                                 const InterpFilterParams* filter_params_x, const int subpel_x_qn,
                                 ConvolveParams* conv_params, int bd);
