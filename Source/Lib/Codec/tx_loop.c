@@ -24,6 +24,7 @@
 #include "neighbor_arrays.h"
 #include "recon_intra.h"
 #include "avm_compat/av2/common/cfl.h"
+#include "avm_compat/av2/common/pred_common.h"
 #include "config/av2_rtcd.h"
 #include "intra_prediction.h"
 #include "enc_intra_prediction.h"
@@ -933,7 +934,11 @@ static void av2_encode_intra_planes(PictureControlSet* pcs, ModeDecisionContext*
             }
         }
 #endif
-        av2_encode_intra_block_plane(ctx, pcs->ppcs->av2_cm, x, bsize, plane, OUTPUT_ENABLED, NO_TRELLIS_OPT);
+        if (!is_cctx_allowed(pcs->ppcs->av2_cm, xd)) {
+            av2_encode_intra_block_plane(ctx, pcs->ppcs->av2_cm, x, bsize, plane, OUTPUT_ENABLED, NO_TRELLIS_OPT);
+        } else if (plane == AVM_PLANE_U) {
+            av2_encode_intra_block_joint_uv(ctx, pcs->ppcs->av2_cm, x, bsize, OUTPUT_ENABLED, NO_TRELLIS_OPT);
+        }
     }
 
 #if 0
