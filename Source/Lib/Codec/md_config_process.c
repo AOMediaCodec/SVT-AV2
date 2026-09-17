@@ -541,7 +541,6 @@ static void prepare_input_picture16b(SequenceControlSet* scs, PictureControlSet*
                                      PictureBufferDesc* input_pic_16bit) {
     (void)pcs;
 
-    
     const bool is_hbd = scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT;
 
     // svt_compressed_packmsb consumes (width / 4) bytes of the 2-bit plane per row, so round the
@@ -563,12 +562,8 @@ static void prepare_input_picture16b(SequenceControlSet* scs, PictureControlSet*
                                    y_w,
                                    input_pic_8bit->height);
     } else {
-        svt_convert_8bit_to_16bit(buf_8bit_y,
-                                  input_pic_8bit->y_stride,
-                                  buf_16bit_y,
-                                  input_pic_16bit->y_stride,
-                                  y_w,
-                                  input_pic_8bit->height);
+        svt_convert_8bit_to_16bit(
+            buf_8bit_y, input_pic_8bit->y_stride, buf_16bit_y, input_pic_16bit->y_stride, y_w, input_pic_8bit->height);
     }
 
     // Generate padding separately in case input_pic_8bit/input_pic_16bit have different border sizes

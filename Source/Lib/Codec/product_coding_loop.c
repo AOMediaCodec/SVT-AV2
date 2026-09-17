@@ -77,8 +77,8 @@ static const PredictionFunc product_prediction_fun_table[2] = {svt_av2_intra_pre
 // recon_tmp and the selected recon pic are both at the encoder bit depth, so this is a plain copy;
 // bytes_per_sample follows hbd_md.
 static void copy_blk_recon_to_recon_pic(PictureControlSet* pcs, ModeDecisionContext* ctx, int org_x, int org_y,
-                                          int bwidth, int bheight, int org_x_uv, int org_y_uv, int bwidth_uv,
-                                          int bheight_uv, bool has_chroma) {
+                                        int bwidth, int bheight, int org_x_uv, int org_y_uv, int bwidth_uv,
+                                        int bheight_uv, bool has_chroma) {
     if (ctx->fixed_partition || !ctx->blk_ptr->recon_tmp) {
         return;
     }
@@ -88,21 +88,24 @@ static void copy_blk_recon_to_recon_pic(PictureControlSet* pcs, ModeDecisionCont
     }
     PictureBufferDesc* recon_pic = NULL;
     svt_aom_get_recon_pic(pcs, &recon_pic, ctx->hbd_md);
-    const PictureBufferDesc* const rt = ctx->blk_ptr->recon_tmp;
+    const PictureBufferDesc* const rt  = ctx->blk_ptr->recon_tmp;
     const size_t                   bps = ctx->hbd_md ? sizeof(uint16_t) : sizeof(uint8_t);
 
     uint8_t* const yp = recon_pic->y_buffer + ((size_t)org_y * recon_pic->y_stride + (size_t)org_x) * bps;
     for (int r = 0; r < bheight; ++r) {
-        svt_memcpy(yp + (size_t)r * recon_pic->y_stride * bps, rt->y_buffer + (size_t)r * rt->y_stride * bps,
+        svt_memcpy(yp + (size_t)r * recon_pic->y_stride * bps,
+                   rt->y_buffer + (size_t)r * rt->y_stride * bps,
                    (size_t)bwidth * bps);
     }
     if (has_chroma) {
         uint8_t* const up = recon_pic->u_buffer + ((size_t)org_y_uv * recon_pic->u_stride + (size_t)org_x_uv) * bps;
         uint8_t* const vp = recon_pic->v_buffer + ((size_t)org_y_uv * recon_pic->v_stride + (size_t)org_x_uv) * bps;
         for (int r = 0; r < bheight_uv; ++r) {
-            svt_memcpy(up + (size_t)r * recon_pic->u_stride * bps, rt->u_buffer + (size_t)r * rt->u_stride * bps,
+            svt_memcpy(up + (size_t)r * recon_pic->u_stride * bps,
+                       rt->u_buffer + (size_t)r * rt->u_stride * bps,
                        (size_t)bwidth_uv * bps);
-            svt_memcpy(vp + (size_t)r * recon_pic->v_stride * bps, rt->v_buffer + (size_t)r * rt->v_stride * bps,
+            svt_memcpy(vp + (size_t)r * recon_pic->v_stride * bps,
+                       rt->v_buffer + (size_t)r * rt->v_stride * bps,
                        (size_t)bwidth_uv * bps);
         }
     }
@@ -301,9 +304,17 @@ static void update_ctx_na_from_blk(PictureControlSet* pcs, ModeDecisionContext* 
                                                 org_y,
                                                 bwidth,
                                                 bheight);
-            copy_blk_recon_to_recon_pic(
-                pcs, ctx, org_x, org_y, bwidth, bheight, blk_origin_x_uv, blk_origin_y_uv, bwidth_uv, bheight_uv,
-                has_chroma);
+            copy_blk_recon_to_recon_pic(pcs,
+                                        ctx,
+                                        org_x,
+                                        org_y,
+                                        bwidth,
+                                        bheight,
+                                        blk_origin_x_uv,
+                                        blk_origin_y_uv,
+                                        bwidth_uv,
+                                        bheight_uv,
+                                        has_chroma);
             if (ctx->txs_ctrls.enabled) {
                 svt_aom_update_recon_neighbor_array(pcs->md_tx_depth_1_luma_recon_na[MD_NEIGHBOR_ARRAY_INDEX][tile_idx],
                                                     ctx->blk_ptr->neigh_top_recon[0],
@@ -344,9 +355,17 @@ static void update_ctx_na_from_blk(PictureControlSet* pcs, ModeDecisionContext* 
                                                      org_y,
                                                      bwidth,
                                                      bheight);
-            copy_blk_recon_to_recon_pic(
-                pcs, ctx, org_x, org_y, bwidth, bheight, blk_origin_x_uv, blk_origin_y_uv, bwidth_uv, bheight_uv,
-                has_chroma);
+            copy_blk_recon_to_recon_pic(pcs,
+                                        ctx,
+                                        org_x,
+                                        org_y,
+                                        bwidth,
+                                        bheight,
+                                        blk_origin_x_uv,
+                                        blk_origin_y_uv,
+                                        bwidth_uv,
+                                        bheight_uv,
+                                        has_chroma);
             if (ctx->txs_ctrls.enabled) {
                 svt_aom_update_recon_neighbor_array16bit(
                     pcs->md_tx_depth_1_luma_recon_na_16bit[MD_NEIGHBOR_ARRAY_INDEX][tile_idx],

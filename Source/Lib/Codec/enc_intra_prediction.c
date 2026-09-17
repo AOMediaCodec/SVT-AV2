@@ -984,7 +984,6 @@ void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, M
             : plane == 1                            ? (is_16bit ? ctx->cb_recon_na_16bit : ctx->recon_neigh_cb)
                                                     : (is_16bit ? ctx->cr_recon_na_16bit : ctx->recon_neigh_cr);
 
-
         if (is_16bit) {
             const uint16_t* const top_16      = (const uint16_t*)recon_neigh->top_array;
             const uint16_t* const left_16     = (const uint16_t*)recon_neigh->left_array;
@@ -1050,14 +1049,13 @@ void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, M
         }
 
         //copy result from pred_buf16 to pred_buf
-        const int dst_offset_x = 0;
-        const int dst_offset_y = 0;
-        const int32_t dst_stride = cand_bf->pred->stride[plane];
-        const int     copy_w     = tx_size_wide[tx_size];
-        const int     copy_h     = tx_size_high[tx_size];
-        uint8_t*      dst        = cand_bf->pred->buffer[plane] +
-            ((dst_offset_x + (dst_offset_y)*dst_stride) << is_16bit);
-        if (is_16bit) {          
+        const int     dst_offset_x = 0;
+        const int     dst_offset_y = 0;
+        const int32_t dst_stride   = cand_bf->pred->stride[plane];
+        const int     copy_w       = tx_size_wide[tx_size];
+        const int     copy_h       = tx_size_high[tx_size];
+        uint8_t*      dst = cand_bf->pred->buffer[plane] + ((dst_offset_x + (dst_offset_y)*dst_stride) << is_16bit);
+        if (is_16bit) {
             uint16_t* dst16 = (uint16_t*)dst;
             for (int r = 0; r < copy_h; ++r) {
                 svt_memcpy(&dst16[r * dst_stride],

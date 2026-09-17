@@ -3755,7 +3755,7 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     ibc_ctx->nmv_vec_cost      = NULL;
     ibc_ctx->mv_cost_stack     = NULL;
     ibc_ctx->sadperbit16       = svt_aom_get_sad_per_bit(frm_hdr->quantization_params.base_q_idx, 0);
-    ibc_ctx->errorperbit       = (int)(full_lambda >> RD_EPB_SHIFT);
+    ibc_ctx->errorperbit        = (int)(full_lambda >> RD_EPB_SHIFT);
     ibc_ctx->errorperbit += (ibc_ctx->errorperbit == 0);
     ibc_ctx->mv_limits.row_min = -(((mi_row + mi_height) * MI_SIZE) + AOM_INTERP_EXTEND);
     ibc_ctx->mv_limits.col_min = -(((mi_col + mi_width) * MI_SIZE) + AOM_INTERP_EXTEND);

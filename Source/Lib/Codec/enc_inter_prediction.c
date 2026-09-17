@@ -636,7 +636,7 @@ int64_t pick_wedge_fixed_sign(PictureControlSet* pcs, ModeDecisionContext* ctx, 
         uint64_t       sse  = svt_av2_wedge_sse_from_residuals(residual1, diff10, mask, N);
         sse                 = ROUND_POWER_OF_TWO(sse, bd_round);
         // 8-bit scale, to stay comparable with the RDCOST() branch below (see pick_wedge).
-        int64_t rd          = (int64_t)svt_aom_sse_to_8bit(sse, ctx->hbd_md);
+        int64_t rd = (int64_t)svt_aom_sse_to_8bit(sse, ctx->hbd_md);
         if (ctx->inter_intra_comp_ctrls.use_rd_model) {
             model_rd_with_curvfit(pcs, bsize, sse, N, &rate, &dist, ctx, full_lambda);
             rate += get_wedge_cost(av2_bsize, wedge_index, mode_costs);
@@ -747,9 +747,8 @@ MD_COMP_TYPE svt_aom_determine_best_compound_type(PictureControlSet* pcs, ModeDe
     memset(avg_mask, MAX_MASK_VALUE / 2, n);
     uint64_t avg_sse  = svt_av2_wedge_sse_from_residuals(ctx->residual1, ctx->diff10, avg_mask, n);
     int      avg_rate = 0;
-   
-   
-    int64_t  avg_dist = (int64_t)svt_aom_sse_to_8bit(avg_sse, hbd_md);
+
+    int64_t avg_dist = (int64_t)svt_aom_sse_to_8bit(avg_sse, hbd_md);
     if (ctx->inter_comp_ctrls.use_rate) {
         model_rd_with_curvfit(pcs, bsize, avg_sse, n, &avg_rate, &avg_dist, ctx, full_lambda);
     }
@@ -2324,7 +2323,7 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
             // from chroma_ref_info.bsize_base and is LARGER than the block's own bsize >> ss.
             const int pw = xd->plane[plane].width;
             const int ph = xd->plane[plane].height;
-            if (is_16bit) {              
+            if (is_16bit) {
                 uint16_t*     dst16      = (uint16_t*)cand_bf->pred->buffer[plane];
                 const int32_t dst_stride = cand_bf->pred->stride[plane];
                 for (int r = 0; r < ph; ++r) {

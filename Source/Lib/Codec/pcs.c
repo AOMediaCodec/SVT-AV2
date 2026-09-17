@@ -278,7 +278,7 @@ static SvtErrorType recon_coef_ctor(EncDecSet* object_ptr, Ptr object_init_data_
     if (is_16bit) {
         SVT_NEW(object_ptr->recon_pic_16bit, svt_recon_picture_buffer_desc_ctor, (Ptr)&input_pic_buf_desc_init_data);
 
-        // CHKN: restore this allocation for  8bit/hybrid MD 
+        // CHKN: restore this allocation for  8bit/hybrid MD
         //SVT_NEW(object_ptr->recon_pic, svt_recon_picture_buffer_desc_ctor, (Ptr)&input_pic_buf_desc_init_data);
     } else {
         SVT_NEW(object_ptr->recon_pic, // OMK
@@ -1380,8 +1380,8 @@ static SvtErrorType picture_parent_control_set_ctor(PictureParentControlSet* obj
     object_ptr->av2_cm->width                    = init_data_ptr->picture_width;
     object_ptr->av2_cm->height                   = init_data_ptr->picture_height;
     object_ptr->av2_cm->seq_params.subsampling_x = subsampling_x;
-    object_ptr->av2_cm->seq_params.subsampling_y = subsampling_y;   
-    object_ptr->av2_cm->seq_params.bit_depth = (int)init_data_ptr->bit_depth;
+    object_ptr->av2_cm->seq_params.subsampling_y = subsampling_y;
+    object_ptr->av2_cm->seq_params.bit_depth     = (int)init_data_ptr->bit_depth;
 
     init_av2_cm_data(object_ptr->av2_cm);
 
