@@ -984,26 +984,36 @@ void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, M
             : plane == 1                            ? (is_16bit ? ctx->cb_recon_na_16bit : ctx->recon_neigh_cb)
                                                     : (is_16bit ? ctx->cr_recon_na_16bit : ctx->recon_neigh_cr);
 
-        //CHKN_10B_TODO  memcopy for 10bit
-        const uint16_t* const top_16      = (const uint16_t*)recon_neigh->top_array;
-        const uint16_t* const left_16     = (const uint16_t*)recon_neigh->left_array;
-        const uint16_t* const top_left_16 = (const uint16_t*)recon_neigh->top_left_array;
-        if (blk_org_y != 0) {
-            for (int i = 0; i < (bwidth * 2); i++) {
-                top_neigh_array[1 + i] = is_16bit ? top_16[blk_org_x + i]
-                                                  : (uint16_t)(recon_neigh->top_array[blk_org_x + i]);
+
+        if (is_16bit) {
+            const uint16_t* const top_16      = (const uint16_t*)recon_neigh->top_array;
+            const uint16_t* const left_16     = (const uint16_t*)recon_neigh->left_array;
+            const uint16_t* const top_left_16 = (const uint16_t*)recon_neigh->top_left_array;
+            if (blk_org_y != 0) {
+                svt_memcpy(&top_neigh_array[1], &top_16[blk_org_x], (size_t)(bwidth * 2) * sizeof(uint16_t));
             }
-        }
-        if (blk_org_x != 0) {
-            for (int i = 0; i < (bheight * 2); i++) {
-                left_neigh_array[1 + i] = is_16bit ? left_16[blk_org_y + i]
-                                                   : (uint16_t)(recon_neigh->left_array[blk_org_y + i]);
+            if (blk_org_x != 0) {
+                svt_memcpy(&left_neigh_array[1], &left_16[blk_org_y], (size_t)(bheight * 2) * sizeof(uint16_t));
             }
-        }
-        if (blk_org_y != 0 && blk_org_x != 0) {
-            const int tl_idx   = recon_neigh->max_pic_h + blk_org_x - blk_org_y;
-            top_neigh_array[0] = left_neigh_array[0] = is_16bit ? top_left_16[tl_idx]
-                                                                : (uint16_t)(recon_neigh->top_left_array[tl_idx]);
+            if (blk_org_y != 0 && blk_org_x != 0) {
+                const int tl_idx   = recon_neigh->max_pic_h + blk_org_x - blk_org_y;
+                top_neigh_array[0] = left_neigh_array[0] = top_left_16[tl_idx];
+            }
+        } else {
+            if (blk_org_y != 0) {
+                for (int i = 0; i < (bwidth * 2); i++) {
+                    top_neigh_array[1 + i] = (uint16_t)(recon_neigh->top_array[blk_org_x + i]);
+                }
+            }
+            if (blk_org_x != 0) {
+                for (int i = 0; i < (bheight * 2); i++) {
+                    left_neigh_array[1 + i] = (uint16_t)(recon_neigh->left_array[blk_org_y + i]);
+                }
+            }
+            if (blk_org_y != 0 && blk_org_x != 0) {
+                const int tl_idx   = recon_neigh->max_pic_h + blk_org_x - blk_org_y;
+                top_neigh_array[0] = left_neigh_array[0] = (uint16_t)(recon_neigh->top_left_array[tl_idx]);
+            }
         }
 
         /* Ensure predictor dispatch tables are initialised (lazy, idempotent). */
@@ -1047,8 +1057,7 @@ void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, M
         const int     copy_h     = tx_size_high[tx_size];
         uint8_t*      dst        = cand_bf->pred->buffer[plane] +
             ((dst_offset_x + (dst_offset_y)*dst_stride) << is_16bit);
-        if (is_16bit) {
-            //CHKN_10B_TODO: remove the copy
+        if (is_16bit) {          
             uint16_t* dst16 = (uint16_t*)dst;
             for (int r = 0; r < copy_h; ++r) {
                 svt_memcpy(&dst16[r * dst_stride],
