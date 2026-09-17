@@ -972,11 +972,7 @@ static void encode_block(ModeDecisionContext* md_ctx, int plane, int block, int 
                                  plane == PLANE_TYPE_Y) ||
                                 use_inter_fsc(cm, plane, tx_type.primary_tx, is_inter));
 #if USE_AV2_RDOQ
-    // tx_loop.c. Luma always trellises; chroma only when CCTX is on, because
-    // the UV coeff CDFs are CCTX-biased. When CCTX is off (SVT bring-up) this
-    // keeps chroma's quant_idx/use_optimize_b exactly as before (no trellis).
-    const int use_trellis = is_trellis_used(args->enable_optimize_b, dry_run) &&
-                            (plane == 0 || cm->seq_params.enable_cctx);
+    const int use_trellis = is_trellis_used(args->enable_optimize_b, dry_run) && (plane == 0);
 #else
     const int use_trellis = is_trellis_used(args->enable_optimize_b, dry_run);
 #endif
@@ -1366,8 +1362,6 @@ void av2_encode_sb(ModeDecisionContext* md_ctx, AV2_COMMON* cm, MACROBLOCK* x, B
     //   if (x->txfm_search_info.skip_txfm) return;
 
     struct optimize_ctx ctx;
-    // gating in encode_block() restricts it to luma unless CCTX is on, matching the
-    // intra path's FULL_TRELLIS_OPT-for-luma behavior.
     struct encode_b_args arg = {
         (const AV2_COMMON*)cm,
         x,

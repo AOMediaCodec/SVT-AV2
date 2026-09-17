@@ -889,7 +889,7 @@ static void av2_encode_intra_planes(PictureControlSet* pcs, ModeDecisionContext*
         start_plane,
         OUTPUT_ENABLED,
 #if USE_AV2_RDOQ
-        ctx->mds_do_rdoq ? FULL_TRELLIS_OPT : NO_TRELLIS_OPT // plane 0 branch of the per-plane trellis choice
+        ctx->mds_do_rdoq ? FULL_TRELLIS_OPT : NO_TRELLIS_OPT // luma; the chroma call below is never trellised
 #else
         NO_TRELLIS_OPT
 #endif
@@ -933,20 +933,7 @@ static void av2_encode_intra_planes(PictureControlSet* pcs, ModeDecisionContext*
             }
         }
 #endif
-        av2_encode_intra_block_plane(
-            ctx,
-            pcs->ppcs->av2_cm,
-            x,
-            bsize,
-            plane,
-            OUTPUT_ENABLED,
-#if USE_AV2_RDOQ
-            (ctx->mds_do_rdoq && (plane == 0 || pcs->ppcs->av2_cm->seq_params.enable_cctx)) ? FULL_TRELLIS_OPT
-                                                                                            : NO_TRELLIS_OPT
-#else
-            NO_TRELLIS_OPT
-#endif
-        );
+        av2_encode_intra_block_plane(ctx, pcs->ppcs->av2_cm, x, bsize, plane, OUTPUT_ENABLED, NO_TRELLIS_OPT);
     }
 
 #if 0
