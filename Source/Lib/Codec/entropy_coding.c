@@ -3620,6 +3620,21 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
     // in ec_process.c, causing wrong dc_sign_ctx for blocks whose position != SB origin.
     set_entropy_context(xd, mi_row, mi_col, av2_num_planes(cm), &mbmi->chroma_ref_info);
 
+    if (is_cctx_enabled(cm, xd) && xd->tree_type != LUMA_PART && xd->is_chroma_ref) {
+        struct macroblockd_plane* const pd_u     = &xd->plane[AVM_PLANE_U];
+        const BLOCK_SIZE                uv_bsize = get_mb_plane_block_size(
+            xd, mbmi, AVM_PLANE_U, pd_u->subsampling_x, pd_u->subsampling_y);
+        int row_offset, col_offset;
+        get_chroma_mi_offsets(xd, &row_offset, &col_offset);
+        update_cctx_array(xd,
+                          0,
+                          0,
+                          row_offset,
+                          col_offset,
+                          max_txsize_rect_lookup[uv_bsize],
+                          blk_ptr->cctx_type[0]);
+    }
+
     // For skip blocks, reset the corresponding area in cctx_type_map to
     // CCTX_NONE, which will be used as contexts for later blocks. No need to use
     // av2_get_adjusted_tx_size because uv_txsize is intended to cover the entire

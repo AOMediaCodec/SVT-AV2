@@ -1119,7 +1119,6 @@ static INLINE int64_t dist_block_px_domain(const AV2_COMMON *cm /*const AV2_COMP
 
 // Evaluate U and V distortion jointly for cross chroma component transform
 // search.
-#if 0
 static INLINE int64_t joint_uv_dist_block_px_domain(const AV2_COMMON *cm /*const AV2_COMP *cpi*/,
                                                     MACROBLOCK *x, int block,
                                                     int blk_row, int blk_col,
@@ -1199,7 +1198,6 @@ static INLINE int64_t joint_uv_dist_block_px_domain(const AV2_COMMON *cm /*const
 
   return 16 * (dist_c1 + dist_c2);
 }
-#endif
 
 // pruning thresholds for prune_txk_type and prune_txk_type_separ
 // static const int prune_factors[5] = { 200, 200, 120, 80, 40 };  // scale 1000
@@ -2951,7 +2949,6 @@ static INLINE bool prune_tx_type_rd_calc_using_tx_domain_dist(
 }
 
 // Search for the best CCTX type for a given transform block.
-#if 0
 static void search_cctx_type(const AV2_COMMON *cm /*const AV2_COMP *cpi*/, MACROBLOCK *x, int block,
                              int blk_row, int blk_col, BLOCK_SIZE plane_bsize,
                              TX_SIZE tx_size, int uv_coeffs_available,
@@ -3178,6 +3175,7 @@ static void search_cctx_type(const AV2_COMMON *cm /*const AV2_COMP *cpi*/, MACRO
   svt_aom_free(orig_coeff_c2);
 }
 
+#if 0
 // Pick transform type for a luma transform block of tx_size. Note this function
 // is used only for inter-predicted blocks.
 static AVM_INLINE void tx_type_rd(const AV2_COMP *cpi, MACROBLOCK *x,
@@ -4096,6 +4094,8 @@ int64_t av2_uniform_txfm_yrd(const AV2_COMP *const cpi, MACROBLOCK *x,
   return rd;
 }
 
+#endif
+
 // Search for the best cross chroma component transform (cctx) type for the
 // given transform block and obtain the corresponding RD cost.
 static AVM_INLINE void block_rd_txfm_joint_uv(int dummy_plane, int block,
@@ -4224,6 +4224,7 @@ void av2_txfm_rd_joint_uv(MACROBLOCK *x, const AV2_COMMON *cm /*const AV2_COMP *
   }
 }
 
+#if 0
 // Search for the best transform size and type for current inter-predicted
 // luma block with recursive transform block partitioning. The obtained
 // transform selection will be saved in xd->mi[0], the corresponding RD stats
@@ -4488,7 +4489,10 @@ void av2_pick_uniform_tx_size_type_yrd(const AV2_COMP *const cpi, MACROBLOCK *x,
   }
 }
 
-int av2_txfm_uvrd(const AV2_COMP *const cpi, MACROBLOCK *x, RD_STATS *rd_stats,
+#endif
+
+int av2_txfm_uvrd(const AV2_COMMON *const cm /*const AV2_COMP *const cpi*/,
+                  MACROBLOCK *x, RD_STATS *rd_stats,
                   int64_t ref_best_rd) {
   av2_init_rd_stats(rd_stats);
   if (ref_best_rd < 0) return 0;
@@ -4502,18 +4506,15 @@ int av2_txfm_uvrd(const AV2_COMP *const cpi, MACROBLOCK *x, RD_STATS *rd_stats,
   const BLOCK_SIZE plane_bsize = get_mb_plane_block_size(
       xd, mbmi, AVM_PLANE_U, pd->subsampling_x, pd->subsampling_y);
 
-  // Skip RDOQ in the dry pass for chroma; also flows into search_cctx_type().
-  // No TCQ guard needed here: TCQ is luma-only per the finalized AV2 spec
-  // (tcq_enable() gates on plane == 0).
-  const int skip_trellis = x->apply_dry_pass_shortcuts;
+  const int skip_trellis = 0;
   int is_cost_valid = 1;
-  if (is_cctx_allowed(&cpi->common, xd)) {
+  if (is_cctx_allowed(cm, xd)) {
     RD_STATS this_rd_stats;
     int64_t chroma_ref_best_rd = ref_best_rd;
-    if (cpi->sf.inter_sf.perform_best_rd_based_gating_for_chroma && is_inter &&
-        chroma_ref_best_rd != INT64_MAX)
+    if (/*cpi->sf.inter_sf.perform_best_rd_based_gating_for_chroma*/ 0 &&
+        is_inter && chroma_ref_best_rd != INT64_MAX)
       chroma_ref_best_rd = ref_best_rd - AVMMIN(this_rd, skip_txfm_rd);
-    av2_txfm_rd_joint_uv(x, cpi, &this_rd_stats, chroma_ref_best_rd, 0,
+    av2_txfm_rd_joint_uv(x, cm /*cpi*/, &this_rd_stats, chroma_ref_best_rd, 0,
                          plane_bsize, FTXS_NONE, skip_trellis);
     if (this_rd_stats.rate == INT_MAX) {
       is_cost_valid = 0;
@@ -4532,10 +4533,10 @@ int av2_txfm_uvrd(const AV2_COMP *const cpi, MACROBLOCK *x, RD_STATS *rd_stats,
       // exit is not recommended as current rd is used for gating subsequent
       // modes as well (say, for angular modes)
       // TODO(any): Extend the early exit mechanism for intra modes as well
-      if (cpi->sf.inter_sf.perform_best_rd_based_gating_for_chroma &&
+      if (/*cpi->sf.inter_sf.perform_best_rd_based_gating_for_chroma*/ 0 &&
           is_inter && chroma_ref_best_rd != INT64_MAX)
         chroma_ref_best_rd = ref_best_rd - AVMMIN(this_rd, skip_txfm_rd);
-      av2_txfm_rd_in_plane(x, cpi, &this_rd_stats, chroma_ref_best_rd, 0, plane,
+      av2_txfm_rd_in_plane(x, cm /*cpi*/, &this_rd_stats, chroma_ref_best_rd, 0, plane,
                            plane_bsize, FTXS_NONE, skip_trellis);
       if (this_rd_stats.rate == INT_MAX) {
         is_cost_valid = 0;
@@ -4559,7 +4560,6 @@ int av2_txfm_uvrd(const AV2_COMP *const cpi, MACROBLOCK *x, RD_STATS *rd_stats,
   return is_cost_valid;
 }
 
-#endif
 void av2_txfm_rd_in_plane(MACROBLOCK *x, const AV2_COMMON *cm /*const AV2_COMP *cpi*/,
                           RD_STATS *rd_stats, int64_t ref_best_rd,
                           int64_t current_rd, int plane, BLOCK_SIZE plane_bsize,

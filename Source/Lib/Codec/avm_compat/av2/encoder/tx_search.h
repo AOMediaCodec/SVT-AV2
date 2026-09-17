@@ -345,6 +345,11 @@ int av2_txfm_uvrd(const AV2_COMP *const cpi, MACROBLOCK *x, RD_STATS *rd_stats,
  *
  * Nothing is returned. The RD results will be saved in rd_stats.
  */
+void av2_txfm_rd_joint_uv(MACROBLOCK *x, const AV2_COMMON *cm /*const AV2_COMP *cpi*/,
+                          RD_STATS *rd_stats, int64_t ref_best_rd,
+                          int64_t current_rd, BLOCK_SIZE plane_bsize,
+                          FAST_TX_SEARCH_MODE ftxs_mode, int skip_trellis);
+
 void av2_txfm_rd_in_plane(MACROBLOCK *x, const AV2_COMMON *cm /*const AV2_COMP *cpi*/,
                           RD_STATS *rd_stats, int64_t ref_best_rd,
                           int64_t current_rd, int plane, BLOCK_SIZE plane_bsize,

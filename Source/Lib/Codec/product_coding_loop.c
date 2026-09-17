@@ -2595,6 +2595,7 @@ static void md_stage_3(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
 void svt_aom_move_blk_data(BlkStruct* src, EcBlkStruct* dst) {
     svt_memcpy(&dst->eob, &src->eob, sizeof(EobData));
     svt_memcpy(dst->tx_type, src->tx_type, sizeof(src->tx_type[0]) * MAX_TXB_COUNT);
+    svt_memcpy(dst->cctx_type, src->cctx_type, sizeof(src->cctx_type[0]) * MAX_TXB_COUNT_UV);
     dst->tx_type_uv = src->tx_type_uv;
 
     dst->qindex = src->qindex;
@@ -2688,6 +2689,7 @@ static void search_best_mds3_uv_mode(PictureControlSet* pcs, PictureBufferDesc* 
         cand_array[uv_mode_total_count].block_mi.cfl_alpha_signs           = 0;
         cand_array[uv_mode_total_count].block_mi.cfl_alpha_idx             = 0;
         cand_array[uv_mode_total_count].transform_type[0]                  = MAKE_TX_TYPE_FROM_PRIMARY_TX_TYPE(DCT_DCT);
+        cand_array[uv_mode_total_count].cctx_type[0]                       = CCTX_NONE;
         cand_array[uv_mode_total_count].block_mi.ref_frame[0]              = SV1_INTRA_FRAME;
         cand_array[uv_mode_total_count].block_mi.ref_frame[1]              = SV1_NONE_FRAME;
         cand_array[uv_mode_total_count].block_mi.motion_mode               = SV1_SIMPLE_TRANSLATION;
@@ -2898,6 +2900,7 @@ static void search_best_independent_uv_mode(PictureControlSet* pcs, PictureBuffe
                 cand_array[uv_mode_total_count].block_mi.cfl_alpha_signs            = 0;
                 cand_array[uv_mode_total_count].block_mi.cfl_alpha_idx              = 0;
                 cand_array[uv_mode_total_count].transform_type[0] = MAKE_TX_TYPE_FROM_PRIMARY_TX_TYPE(DCT_DCT);
+                cand_array[uv_mode_total_count].cctx_type[0]      = CCTX_NONE;
                 cand_array[uv_mode_total_count].block_mi.ref_frame[0]               = SV1_INTRA_FRAME;
                 cand_array[uv_mode_total_count].block_mi.ref_frame[1]               = SV1_NONE_FRAME;
                 cand_array[uv_mode_total_count].block_mi.motion_mode                = SV1_SIMPLE_TRANSLATION;

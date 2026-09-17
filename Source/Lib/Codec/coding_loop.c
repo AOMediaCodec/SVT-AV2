@@ -552,6 +552,7 @@ void update_coeff_cdf(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk
         struct tokenize_b_args args                      = {cm, x, pcs->cdf_ctrl.update_coef /*allow_update_cdf*/};
 
         xd->tx_type_map[0]                        = blk_ptr->tx_type[txb_itr];
+        xd->cctx_type_map[0]                      = blk_ptr->cctx_type[0];
         eob_scratch[AVM_PLANE_Y]                  = blk_ptr->eob.y[txb_itr];
         x->plane[AVM_PLANE_Y].qcoeff              = ((tran_low_t*)coeff_buffer_sb->y_buffer) + ctx->coded_area_sb;
         x->plane[AVM_PLANE_Y].eobs                = &eob_scratch[AVM_PLANE_Y];
