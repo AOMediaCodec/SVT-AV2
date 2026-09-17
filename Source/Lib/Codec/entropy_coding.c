@@ -550,14 +550,32 @@ SvtErrorType svt_aom_write_metadata_av1(Bitstream* bitstream_ptr, SvtMetadataArr
             const uint8_t obu_extension_header = 0;
             const ObuType obu_type             = OBU_METADATA;
 
-            // Measure the payload before writing it at its final offset after the ULEB size field.
-            const uint32_t obu_header_size = write_obu_header(obu_type, obu_extension_header, data);
-            const uint32_t obu_payload_size = write_obu_metadata(current_metadata, data + obu_header_size);
-            const size_t   length_field_size = avm_uleb_size_in_bytes(obu_payload_size);
+            // The payload adds one byte for the metadata type and one byte for trailing bits.
+            if (current_metadata->sz > UINT32_MAX - 2) {
+                return SVT_ErrorBadParameter;
+            }
 
+            const uint32_t obu_payload_size  = (uint32_t)current_metadata->sz + 2;
+            const size_t   length_field_size = avm_uleb_size_in_bytes(obu_payload_size);
+            const size_t   offset            = (size_t)(data - output_bitstream_ptr->buffer_begin_av1);
+            uint8_t        header[2];
+            const uint32_t obu_header_size = write_obu_header(obu_type, obu_extension_header, header);
+            const size_t   required_size   = offset + obu_header_size + length_field_size + obu_payload_size;
+            if (required_size > UINT32_MAX) {
+                return SVT_ErrorBadParameter;
+            }
+            if (required_size > output_bitstream_ptr->size) {
+                const SvtErrorType err = svt_realloc_output_bitstream_unit(output_bitstream_ptr,
+                                                                           (uint32_t)required_size);
+                if (err != SVT_ErrorNone) {
+                    return err;
+                }
+                data = output_bitstream_ptr->buffer_begin_av1 + offset;
+            }
+
+            memcpy(data, header, obu_header_size);
             size_t coded_size;
-            if (avm_uleb_encode(
-                    obu_payload_size, sizeof(obu_payload_size), data + obu_header_size, &coded_size) != 0) {
+            if (avm_uleb_encode(obu_payload_size, sizeof(obu_payload_size), data + obu_header_size, &coded_size) != 0) {
                 return SVT_ErrorBadParameter;
             }
             assert(coded_size == length_field_size);

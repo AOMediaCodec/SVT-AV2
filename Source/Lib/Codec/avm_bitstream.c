@@ -2574,8 +2574,21 @@ SvtErrorType svt_avm_write_frame_obu(Bitstream* bitstream_ptr, PictureControlSet
     PictureParentControlSet* ppcs                 = pcs->ppcs;
     Av1Common* const         cm                   = ppcs->av1_cm;
     const uint16_t           tile_cnt             = cm->tiles_info.tile_rows * cm->tiles_info.tile_cols;
-    uint8_t*                 data                 = output_bitstream_ptr->buffer_av1;
     FrameHeader*             frm_hdr              = &ppcs->frm_hdr;
+
+    const size_t offset = (size_t)(output_bitstream_ptr->buffer_av1 - output_bitstream_ptr->buffer_begin_av1);
+    const size_t required_header_capacity = offset + svt_aom_get_out_buffer_size(pcs->frame_width, pcs->frame_height);
+    if (required_header_capacity > UINT32_MAX) {
+        return SVT_ErrorBadParameter;
+    }
+    if (required_header_capacity > output_bitstream_ptr->size) {
+        const SvtErrorType err = svt_realloc_output_bitstream_unit(output_bitstream_ptr,
+                                                                   (uint32_t)required_header_capacity);
+        if (err != SVT_ErrorNone) {
+            return err;
+        }
+    }
+    uint8_t* data = output_bitstream_ptr->buffer_av1;
 
     /* Select AVM OBU type based on frame role. A show-existing output must be
      * emitted as SEF OBU, not as a regular tile-group OBU. */
@@ -2592,56 +2605,70 @@ SvtErrorType svt_avm_write_frame_obu(Bitstream* bitstream_ptr, PictureControlSet
     }
 
     const uint32_t obu_header_size = write_obu_header_avm(obu_type, 0, data);
-    int32_t        curr_data_size  = (int32_t)obu_header_size;
+    size_t         curr_data_size  = obu_header_size;
 
     /* Tile-group header: first_tile_group_in_frame + frame header + tile indices */
     struct avm_write_bit_buffer saved_wb = {data, 0};
 
-    curr_data_size += (int32_t)write_tilegroup_header(ppcs->av2_cm,
-                                                      obu_type,
-                                                      &saved_wb,
-                                                      data + curr_data_size,
-                                                      /*num_tilegroups=*/1,
-                                                      /*start_tile=*/0,
-                                                      /*end_tile=*/0);
+    curr_data_size += write_tilegroup_header(ppcs->av2_cm,
+                                             obu_type,
+                                             &saved_wb,
+                                             data + curr_data_size,
+                                             /*num_tilegroups=*/1,
+                                             /*start_tile=*/0,
+                                             /*end_tile=*/0);
 
     if (!show_existing && !tip_output) {
         for (int tile_idx = 0; tile_idx < tile_cnt; tile_idx++) {
-            const int32_t tile_size       = pcs->ec_info[tile_idx]->ec->ec_writer.pos;
-            uint8_t       tile_size_bytes = 0;
+            const int32_t tile_size = pcs->ec_info[tile_idx]->ec->ec_writer.pos;
+            if (tile_size < 0) {
+                return SVT_ErrorBadParameter;
+            }
+            uint8_t tile_size_bytes = 0;
 
             if (tile_idx != tile_cnt - 1 && tile_cnt > 1) {
-                /* Write tile size prefix for all tiles except the last */
                 tile_size_bytes = pcs->tile_size_bytes_minus_1 + 1;
-                avm_mem_put_varsize(data + curr_data_size, tile_size_bytes, tile_size - 1);
             }
 
             OutputBitstreamUnit* ec_output_bitstream_ptr =
                 (OutputBitstreamUnit*)pcs->ec_info[tile_idx]->ec->ec_output_bitstream_ptr;
 
-            /* Grow the OBU buffer if needed */
-            const uint32_t data_size = (uint32_t)tile_size + (uint32_t)curr_data_size + tile_size_bytes +
+            /* Grow the OBU buffer before writing the tile size prefix or tile payload. */
+            const size_t data_size = (size_t)tile_size + curr_data_size + tile_size_bytes +
                 10 /* max ULEB128 length_field_size */ +
-                (uint32_t)(output_bitstream_ptr->buffer_av1 - output_bitstream_ptr->buffer_begin_av1);
+                (size_t)(output_bitstream_ptr->buffer_av1 - output_bitstream_ptr->buffer_begin_av1);
+            if (data_size >= UINT32_MAX) {
+                return SVT_ErrorBadParameter;
+            }
 
             if (output_bitstream_ptr->size < data_size) {
-                svt_realloc_output_bitstream_unit(output_bitstream_ptr, data_size + 1);
+                const SvtErrorType err = svt_realloc_output_bitstream_unit(output_bitstream_ptr,
+                                                                           (uint32_t)data_size + 1);
+                if (err != SVT_ErrorNone) {
+                    return err;
+                }
                 data = output_bitstream_ptr->buffer_av1;
             }
 
+            if (tile_size_bytes) {
+                avm_mem_put_varsize(data + curr_data_size, tile_size_bytes, tile_size - 1);
+            }
             svt_memcpy(data + curr_data_size + tile_size_bytes, ec_output_bitstream_ptr->buffer_begin_av1, tile_size);
             curr_data_size += tile_size + tile_size_bytes;
         }
     }
 
-    const uint32_t obu_payload_size  = (uint32_t)curr_data_size - obu_header_size;
+    if (curr_data_size - obu_header_size > UINT32_MAX) {
+        return SVT_ErrorBadParameter;
+    }
+    const uint32_t obu_payload_size  = (uint32_t)(curr_data_size - obu_header_size);
     const size_t   length_field_size = obu_mem_move_avm(obu_header_size, obu_payload_size, data);
     if (write_uleb_obu_size_avm(obu_header_size, obu_payload_size, data) != SVT_AOM_CODEC_OK) {
         assert(0);
         return SVT_ErrorBadParameter;
     }
 
-    curr_data_size += (int32_t)length_field_size;
+    curr_data_size += length_field_size;
     data += curr_data_size;
 
     output_bitstream_ptr->buffer_av1 = data;

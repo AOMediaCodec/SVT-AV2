@@ -472,21 +472,6 @@ void update_firstpass_stats(PictureParentControlSet* pcs, const int frame_number
                             StatStruct* stat_struct);
 void svt_av2_end_first_pass(PictureParentControlSet* pcs);
 
-#if !USE_IMPLICIT_OUTPUT
-/* Realloc when bitstream pointer size is not enough to write data of size sz */
-static SvtErrorType realloc_output_bitstream(Bitstream* bitstream_ptr, uint32_t sz) {
-    if (bitstream_ptr && sz > 0) {
-        OutputBitstreamUnit* output_bitstream_ptr = bitstream_ptr->output_bitstream_ptr;
-        if (output_bitstream_ptr) {
-            output_bitstream_ptr->size = sz;
-            SVT_REALLOC_ARRAY(output_bitstream_ptr->buffer_begin_av1, output_bitstream_ptr->size);
-            output_bitstream_ptr->buffer_av1 = output_bitstream_ptr->buffer_begin_av1;
-        }
-    }
-    return SVT_ErrorNone;
-}
-#endif
-
 void* svt_aom_packetization_kernel(void* input_ptr) {
     // Context
     ThreadContext*        thread_ctx  = (ThreadContext*)input_ptr;
@@ -618,18 +603,33 @@ void* svt_aom_packetization_kernel(void* input_ptr) {
 
         // Code the SPS
         if (frm_hdr->frame_type == KEY_FRAME) {
-            svt_avm_encode_sps(pcs->bitstream_ptr, scs);
+            CHECK_REPORT_ERROR(svt_avm_encode_sps(pcs->bitstream_ptr, scs) == SVT_ErrorNone,
+                               enc_ctx->app_callback_ptr,
+                               SVT_ENC_EC_ERROR2);
             // Add CLL and MDCV meta when frame is keyframe and SPS is written
-            svt_aom_write_metadata_av1(
-                pcs->bitstream_ptr, pcs->ppcs->input_ptr->metadata, SVT_AV2_METADATA_TYPE_HDR_CLL);
-            svt_aom_write_metadata_av1(
-                pcs->bitstream_ptr, pcs->ppcs->input_ptr->metadata, SVT_AV2_METADATA_TYPE_HDR_MDCV);
+            if (pcs->ppcs->input_ptr->metadata) {
+                CHECK_REPORT_ERROR(svt_aom_write_metadata_av1(pcs->bitstream_ptr,
+                                                              pcs->ppcs->input_ptr->metadata,
+                                                              SVT_AV2_METADATA_TYPE_HDR_CLL) == SVT_ErrorNone,
+                                   enc_ctx->app_callback_ptr,
+                                   SVT_ENC_EC_ERROR2);
+                CHECK_REPORT_ERROR(svt_aom_write_metadata_av1(pcs->bitstream_ptr,
+                                                              pcs->ppcs->input_ptr->metadata,
+                                                              SVT_AV2_METADATA_TYPE_HDR_MDCV) == SVT_ErrorNone,
+                                   enc_ctx->app_callback_ptr,
+                                   SVT_ENC_EC_ERROR2);
+            }
         }
 
         if (frm_hdr->show_frame) {
             // Add HDR10+ dynamic metadata when show frame flag is enabled
-            svt_aom_write_metadata_av1(
-                pcs->bitstream_ptr, pcs->ppcs->input_ptr->metadata, SVT_AV2_METADATA_TYPE_ITUT_T35);
+            if (pcs->ppcs->input_ptr->metadata) {
+                CHECK_REPORT_ERROR(svt_aom_write_metadata_av1(pcs->bitstream_ptr,
+                                                              pcs->ppcs->input_ptr->metadata,
+                                                              SVT_AV2_METADATA_TYPE_ITUT_T35) == SVT_ErrorNone,
+                                   enc_ctx->app_callback_ptr,
+                                   SVT_ENC_EC_ERROR2);
+            }
             svt_metadata_array_free(&pcs->ppcs->input_ptr->metadata);
         } else {
             // Copy metadata pointer to the queue entry related to current frame number
@@ -643,7 +643,9 @@ void* svt_aom_packetization_kernel(void* input_ptr) {
             metadata_sz                    = svt_metadata_size(temp_entry->metadata, SVT_AV2_METADATA_TYPE_ITUT_T35);
         }
 
-        svt_avm_write_frame_obu(pcs->bitstream_ptr, pcs, 0);
+        CHECK_REPORT_ERROR(svt_avm_write_frame_obu(pcs->bitstream_ptr, pcs, 0) == SVT_ErrorNone,
+                           enc_ctx->app_callback_ptr,
+                           SVT_ENC_EC_ERROR2);
 
         output_stream_ptr->n_alloc_len = (uint32_t)(svt_aom_bitstream_get_bytes_count(pcs->bitstream_ptr) + TD_SIZE +
                                                     metadata_sz);
@@ -659,19 +661,18 @@ void* svt_aom_packetization_kernel(void* input_ptr) {
             // TODO: Shouldn't entry be indexed based on decode order, not picture number
             PacketizationReorderEntry* temp_entry =
                 enc_ctx->packetization_reorder_queue[next_picture_number % enc_ctx->packetization_reorder_queue_size];
-            // Check if the temporal entry has metadata
-            if (temp_entry->metadata) {
-                // Get bitstream from queue entry
-                Bitstream* bitstream_ptr   = queue_entry_ptr->bitstream_ptr;
-                size_t current_metadata_sz = svt_metadata_size(temp_entry->metadata, SVT_AV2_METADATA_TYPE_ITUT_T35);
-                // 16 bytes for frame header
-                realloc_output_bitstream(bitstream_ptr, (uint32_t)(current_metadata_sz + 16));
-            }
             // Reset the Bitstream before writing to it
             svt_aom_bitstream_reset(queue_entry_ptr->bitstream_ptr);
-            svt_aom_write_metadata_av1(
-                queue_entry_ptr->bitstream_ptr, temp_entry->metadata, SVT_AV2_METADATA_TYPE_ITUT_T35);
-            svt_avm_write_frame_obu(queue_entry_ptr->bitstream_ptr, pcs, 1);
+            if (temp_entry->metadata) {
+                CHECK_REPORT_ERROR(svt_aom_write_metadata_av1(queue_entry_ptr->bitstream_ptr,
+                                                              temp_entry->metadata,
+                                                              SVT_AV2_METADATA_TYPE_ITUT_T35) == SVT_ErrorNone,
+                                   enc_ctx->app_callback_ptr,
+                                   SVT_ENC_EC_ERROR2);
+            }
+            CHECK_REPORT_ERROR(svt_avm_write_frame_obu(queue_entry_ptr->bitstream_ptr, pcs, 1) == SVT_ErrorNone,
+                               enc_ctx->app_callback_ptr,
+                               SVT_ENC_EC_ERROR2);
             svt_metadata_array_free(&temp_entry->metadata);
         }
 #endif

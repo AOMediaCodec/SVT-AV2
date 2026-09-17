@@ -62,14 +62,23 @@ SvtErrorType svt_aom_output_bitstream_reset(OutputBitstreamUnit* bitstream_ptr) 
 /********************************************************************************************************************************/
 /* Realloc when bitstream pointer size is not enough to write data of size sz */
 SvtErrorType svt_realloc_output_bitstream_unit(OutputBitstreamUnit* output_bitstream_ptr, uint32_t sz) {
-    if (output_bitstream_ptr && sz > 0) {
-        // Must add offset to realloc'd buffer to save any previously written bits
-        uint64_t offset = output_bitstream_ptr->buffer_av1 - output_bitstream_ptr->buffer_begin_av1;
-        assert(output_bitstream_ptr->buffer_av1 >= output_bitstream_ptr->buffer_begin_av1);
-        output_bitstream_ptr->size = sz;
-        SVT_REALLOC_ARRAY(output_bitstream_ptr->buffer_begin_av1, output_bitstream_ptr->size);
-        output_bitstream_ptr->buffer_av1 = output_bitstream_ptr->buffer_begin_av1 + offset;
+    if (!output_bitstream_ptr || !sz) {
+        return SVT_ErrorBadParameter;
     }
+
+    assert(output_bitstream_ptr->buffer_av1 >= output_bitstream_ptr->buffer_begin_av1);
+    const uint64_t  offset      = output_bitstream_ptr->buffer_av1 - output_bitstream_ptr->buffer_begin_av1;
+    const uintptr_t old_address = (uintptr_t)output_bitstream_ptr->buffer_begin_av1;
+    uint8_t*        new_buffer  = realloc(output_bitstream_ptr->buffer_begin_av1, sz);
+    if (!new_buffer) {
+        return SVT_ErrorInsufficientResources;
+    }
+
+    SVT_REMOVE_MEM_ENTRY((void*)old_address, SVT_N_PTR);
+    SVT_ADD_MEM(new_buffer, sz, SVT_N_PTR);
+    output_bitstream_ptr->size             = sz;
+    output_bitstream_ptr->buffer_begin_av1 = new_buffer;
+    output_bitstream_ptr->buffer_av1       = new_buffer + offset;
     return SVT_ErrorNone;
 }
 
