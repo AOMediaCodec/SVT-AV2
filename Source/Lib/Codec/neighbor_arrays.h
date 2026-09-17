@@ -12,6 +12,8 @@
 #ifndef neighbor_arrays_h
 #define neighbor_arrays_h
 
+#include <string.h>
+
 #include "definitions.h"
 #include "object.h"
 
@@ -42,13 +44,11 @@ typedef struct NeighborArrayUnit {
     uint8_t* left_array;
     uint8_t* top_array;
     uint8_t* top_left_array;
-    uint16_t left_array_size;
-    uint16_t top_array_size;
-    uint16_t top_left_array_size;
-    uint8_t  unit_size;
-    uint8_t  granularity_normal;
+    uint32_t left_array_size;
+    uint32_t top_array_size;
+    uint32_t top_left_array_size;
+    uint32_t unit_size;
     uint8_t  granularity_normal_log2;
-    uint8_t  granularity_top_left;
     uint8_t  granularity_top_left_log2;
     uint32_t max_pic_h;
 } NeighborArrayUnit;
@@ -62,36 +62,176 @@ void svt_aom_neighbor_array_unit_reset(NeighborArrayUnit* na_unit_ptr);
 // Zero-initialise top/left/top-left arrays (context value 0 = no neighbour).
 void svt_aom_neighbor_array_unit_reset_zero(NeighborArrayUnit* na_unit_ptr);
 
-/*************************************************
-     * Neighbor Array Unit Get Left Index
-     *************************************************/
 static INLINE uint32_t get_neighbor_array_unit_left_index(NeighborArrayUnit* na_unit_ptr, uint32_t loc_y) {
-    return (loc_y >> na_unit_ptr->granularity_normal_log2);
+    return loc_y >> na_unit_ptr->granularity_normal_log2;
 }
 
-/*************************************************
-     * Neighbor Array Unit Get Top Index
-     *************************************************/
 static INLINE uint32_t get_neighbor_array_unit_top_index(NeighborArrayUnit* na_unit_ptr, uint32_t loc_x) {
-    return (loc_x >> na_unit_ptr->granularity_normal_log2);
+    return loc_x >> na_unit_ptr->granularity_normal_log2;
 }
 
-uint32_t svt_aom_get_neighbor_array_unit_top_left_index(NeighborArrayUnit* na_unit_ptr, int32_t loc_x, int32_t loc_y);
+static INLINE uint32_t svt_aom_get_neighbor_array_unit_top_left_index(NeighborArrayUnit* na_unit_ptr, int32_t loc_x,
+                                                                      int32_t loc_y) {
+    return na_unit_ptr->left_array_size + (loc_x >> na_unit_ptr->granularity_top_left_log2) -
+        (loc_y >> na_unit_ptr->granularity_top_left_log2);
+}
 
-void svt_aom_update_recon_neighbor_array(NeighborArrayUnit* na_unit_ptr, uint8_t* src_ptr_top, uint8_t* src_ptr_left,
-                                         uint32_t pic_origin_x, uint32_t pic_origin_y, uint32_t block_width,
-                                         uint32_t block_height);
+static INLINE void svt_aom_update_recon_neighbor_array(NeighborArrayUnit* na_unit_ptr, uint8_t* src_ptr_top,
+                                                       uint8_t* src_ptr_left, uint32_t pic_origin_x,
+                                                       uint32_t pic_origin_y, uint32_t bw, uint32_t bh) {
+#if CONFIG_ENABLE_HIGH_BIT_DEPTH
+    const uint32_t na_unit_size = na_unit_ptr->unit_size;
+#else
+    const uint32_t na_unit_size = 1;
+#endif
 
-void svt_aom_update_recon_neighbor_array16bit(NeighborArrayUnit* na_unit_ptr, uint16_t* src_ptr_top,
-                                              uint16_t* src_ptr_left, uint32_t pic_origin_x, uint32_t pic_origin_y,
-                                              uint32_t block_width, uint32_t block_height);
+    uint8_t* dst_ptr =
+        na_unit_ptr->top_array + get_neighbor_array_unit_top_index(na_unit_ptr, pic_origin_x) * na_unit_size;
+    memcpy(dst_ptr, src_ptr_top, bw);
 
-void svt_aom_copy_neigh_arr(NeighborArrayUnit* na_src, NeighborArrayUnit* na_dst, uint32_t org_x, uint32_t org_y,
-                            uint32_t bw, uint32_t bh, uint8_t neighbor_array_type_mask);
+    dst_ptr = na_unit_ptr->left_array + get_neighbor_array_unit_left_index(na_unit_ptr, pic_origin_y) * na_unit_size;
+    memcpy(dst_ptr, src_ptr_left, bh);
 
-void svt_aom_neighbor_array_unit_mode_write(NeighborArrayUnit* na_unit_ptr, uint8_t* value, uint32_t org_x,
-                                            uint32_t org_y, uint32_t block_width, uint32_t block_height,
-                                            uint8_t neighbor_array_type_mask);
+    dst_ptr = na_unit_ptr->top_left_array +
+        svt_aom_get_neighbor_array_unit_top_left_index(na_unit_ptr, pic_origin_x, pic_origin_y + (bh - 1)) *
+            na_unit_size;
+    memcpy(dst_ptr, src_ptr_top, bw);
+
+    uint8_t* read_ptr = src_ptr_left;
+    dst_ptr            = na_unit_ptr->top_left_array +
+        svt_aom_get_neighbor_array_unit_top_left_index(na_unit_ptr, pic_origin_x + (bw - 1), pic_origin_y) *
+            na_unit_size;
+    for (uint32_t idx = 0; idx < bh; ++idx) {
+        *dst_ptr-- = *read_ptr++;
+    }
+}
+
+static INLINE void svt_aom_update_recon_neighbor_array16bit(NeighborArrayUnit* na_unit_ptr, uint16_t* src_ptr_top,
+                                                            uint16_t* src_ptr_left, uint32_t pic_origin_x,
+                                                            uint32_t pic_origin_y, uint32_t bw, uint32_t bh) {
+    uint16_t* dst_ptr = (uint16_t*)(na_unit_ptr->top_array +
+                                    get_neighbor_array_unit_top_index(na_unit_ptr, pic_origin_x) *
+                                        na_unit_ptr->unit_size);
+    memcpy(dst_ptr, src_ptr_top, bw * sizeof(uint16_t));
+
+    dst_ptr = (uint16_t*)(na_unit_ptr->left_array +
+                          get_neighbor_array_unit_left_index(na_unit_ptr, pic_origin_y) * na_unit_ptr->unit_size);
+    memcpy(dst_ptr, src_ptr_left, bh * sizeof(uint16_t));
+
+    dst_ptr = (uint16_t*)(na_unit_ptr->top_left_array +
+                          svt_aom_get_neighbor_array_unit_top_left_index(
+                              na_unit_ptr, pic_origin_x, pic_origin_y + (bh - 1)) *
+                              na_unit_ptr->unit_size);
+    memcpy(dst_ptr, src_ptr_top, bw * sizeof(uint16_t));
+
+    uint16_t* read_ptr = src_ptr_left;
+    dst_ptr            = (uint16_t*)(na_unit_ptr->top_left_array +
+                          svt_aom_get_neighbor_array_unit_top_left_index(
+                              na_unit_ptr, pic_origin_x + (bw - 1), pic_origin_y) *
+                              na_unit_ptr->unit_size);
+    for (uint32_t idx = 0; idx < bh; ++idx) {
+        *dst_ptr-- = *read_ptr++;
+    }
+}
+
+static INLINE void svt_aom_copy_neigh_arr(NeighborArrayUnit* na_src, NeighborArrayUnit* na_dst, uint32_t org_x,
+                                          uint32_t org_y, uint32_t bw, uint32_t bh, uint8_t mask) {
+#if CONFIG_ENABLE_HIGH_BIT_DEPTH
+    const uint32_t na_unit_size = na_src->unit_size;
+#else
+    const uint32_t na_unit_size = 1;
+#endif
+
+    if (mask & NEIGHBOR_ARRAY_UNIT_TOP_MASK) {
+        const uint32_t offset = get_neighbor_array_unit_top_index(na_src, org_x);
+        const uint32_t count  = bw >> na_src->granularity_normal_log2;
+        memcpy(na_dst->top_array + offset * na_unit_size,
+               na_src->top_array + offset * na_unit_size,
+               na_unit_size * count);
+    }
+    if (mask & NEIGHBOR_ARRAY_UNIT_LEFT_MASK) {
+        const uint32_t offset = get_neighbor_array_unit_left_index(na_src, org_y);
+        const uint32_t count  = bh >> na_src->granularity_normal_log2;
+        memcpy(na_dst->left_array + offset * na_unit_size,
+               na_src->left_array + offset * na_unit_size,
+               na_unit_size * count);
+    }
+    if (mask & NEIGHBOR_ARRAY_UNIT_TOPLEFT_MASK) {
+        const uint32_t offset = svt_aom_get_neighbor_array_unit_top_left_index(na_src, org_x, org_y + (bh - 1));
+        const uint32_t count  = ((bw + bh) >> na_src->granularity_top_left_log2) - 1;
+        memcpy(na_dst->top_left_array + offset * na_unit_size,
+               na_src->top_left_array + offset * na_unit_size,
+               na_unit_size * count);
+    }
+}
+
+static INLINE void svt_aom_copy_neigh_arr_pu(NeighborArrayUnit* na_src, NeighborArrayUnit* na_dst, uint32_t org_x,
+                                             uint32_t org_y, uint32_t bw, uint32_t bh, uint8_t mask) {
+    if (mask & NEIGHBOR_ARRAY_UNIT_TOP_MASK) {
+        const uint32_t offset = org_x >> 2;
+        memcpy(na_dst->top_array + offset, na_src->top_array + offset, bw >> 2);
+    }
+    if (mask & NEIGHBOR_ARRAY_UNIT_LEFT_MASK) {
+        const uint32_t offset = org_y >> 2;
+        memcpy(na_dst->left_array + offset, na_src->left_array + offset, bh >> 2);
+    }
+    if (mask & NEIGHBOR_ARRAY_UNIT_TOPLEFT_MASK) {
+        const uint32_t offset = na_src->left_array_size + (org_x >> 2) - ((org_y + (bh - 1)) >> 2);
+        memcpy(na_dst->top_left_array + offset, na_src->top_left_array + offset, ((bw + bh) >> 2) - 1);
+    }
+}
+
+static INLINE void svt_aom_neighbor_array_unit_mode_write(NeighborArrayUnit* na_unit_ptr, uint8_t* value,
+                                                          uint32_t org_x, uint32_t org_y, uint32_t bw, uint32_t bh,
+                                                          uint8_t mask) {
+    const uint32_t na_unit_size = na_unit_ptr->unit_size;
+
+    if (mask & NEIGHBOR_ARRAY_UNIT_TOP_MASK) {
+        uint8_t*       dst   = na_unit_ptr->top_array +
+            get_neighbor_array_unit_top_index(na_unit_ptr, org_x) * na_unit_size;
+        const uint32_t count = bw >> na_unit_ptr->granularity_normal_log2;
+        for (uint32_t idx = 0; idx < count; ++idx) {
+            memcpy(dst, value, na_unit_size);
+            dst += na_unit_size;
+        }
+    }
+    if (mask & NEIGHBOR_ARRAY_UNIT_LEFT_MASK) {
+        uint8_t*       dst   = na_unit_ptr->left_array +
+            get_neighbor_array_unit_left_index(na_unit_ptr, org_y) * na_unit_size;
+        const uint32_t count = bh >> na_unit_ptr->granularity_normal_log2;
+        for (uint32_t idx = 0; idx < count; ++idx) {
+            memcpy(dst, value, na_unit_size);
+            dst += na_unit_size;
+        }
+    }
+    if (mask & NEIGHBOR_ARRAY_UNIT_TOPLEFT_MASK) {
+        uint8_t*       dst   = na_unit_ptr->top_left_array +
+            svt_aom_get_neighbor_array_unit_top_left_index(na_unit_ptr, org_x, org_y + (bh - 1)) * na_unit_size;
+        const uint32_t count = ((bw + bh) >> na_unit_ptr->granularity_top_left_log2) - 1;
+        for (uint32_t idx = 0; idx < count; ++idx) {
+            memcpy(dst, value, na_unit_size);
+            dst += na_unit_size;
+        }
+    }
+}
+
+static INLINE void svt_aom_neighbor_array_unit_mode_write_pu(NeighborArrayUnit* na_unit_ptr, uint8_t* value,
+                                                             uint32_t org_x, uint32_t org_y, uint32_t bw, uint32_t bh,
+                                                             uint8_t mask) {
+    const uint8_t v = *value;
+
+    if (mask & NEIGHBOR_ARRAY_UNIT_TOP_MASK) {
+        memset(na_unit_ptr->top_array + (org_x >> 2), v, bw >> 2);
+    }
+    if (mask & NEIGHBOR_ARRAY_UNIT_LEFT_MASK) {
+        memset(na_unit_ptr->left_array + (org_y >> 2), v, bh >> 2);
+    }
+    if (mask & NEIGHBOR_ARRAY_UNIT_TOPLEFT_MASK) {
+        const uint32_t offset = na_unit_ptr->left_array_size + (org_x >> 2) - ((org_y + (bh - 1)) >> 2);
+        memset(na_unit_ptr->top_left_array + offset, v, ((bw + bh) >> 2) - 1);
+    }
+}
+
 #ifdef __cplusplus
 }
 #endif

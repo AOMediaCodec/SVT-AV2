@@ -582,36 +582,36 @@ void update_coeff_cdf(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk
     // Update the luma DC Sign Level Coeff Neighbor Array
     uint8_t dc_sign_level_coeff = (uint8_t)blk_ptr->quant_dc.y[txb_itr];
 
-    svt_aom_neighbor_array_unit_mode_write(pcs->ep_luma_dc_sign_level_coeff_na_update[tile_idx],
-                                           (uint8_t*)&dc_sign_level_coeff,
-                                           txb_origin_x,
-                                           txb_origin_y,
-                                           tx_width,
-                                           tx_height,
-                                           NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
+    svt_aom_neighbor_array_unit_mode_write_pu(pcs->ep_luma_dc_sign_level_coeff_na_update[tile_idx],
+                                              (uint8_t*)&dc_sign_level_coeff,
+                                              txb_origin_x,
+                                              txb_origin_y,
+                                              tx_width,
+                                              tx_height,
+                                              NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
 
     // Update the Cb DC Sign Level Coeff Neighbor Array
     if (md_ctx->has_uv && uv_pass) {
         dc_sign_level_coeff = (uint8_t)blk_ptr->quant_dc.u[txb_itr];
 
-        svt_aom_neighbor_array_unit_mode_write(pcs->ep_cb_dc_sign_level_coeff_na_update[tile_idx],
-                                               (uint8_t*)&dc_sign_level_coeff,
-                                               chroma_org_x >> 1,
-                                               chroma_org_y >> 1,
-                                               tx_width_uv,
-                                               tx_height_uv,
-                                               NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
+        svt_aom_neighbor_array_unit_mode_write_pu(pcs->ep_cb_dc_sign_level_coeff_na_update[tile_idx],
+                                                  (uint8_t*)&dc_sign_level_coeff,
+                                                  chroma_org_x >> 1,
+                                                  chroma_org_y >> 1,
+                                                  tx_width_uv,
+                                                  tx_height_uv,
+                                                  NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
 
         // Update the Cr DC Sign Level Coeff Neighbor Array
         dc_sign_level_coeff = (uint8_t)blk_ptr->quant_dc.v[txb_itr];
 
-        svt_aom_neighbor_array_unit_mode_write(pcs->ep_cr_dc_sign_level_coeff_na_update[tile_idx],
-                                               (uint8_t*)&dc_sign_level_coeff,
-                                               chroma_org_x >> 1,
-                                               chroma_org_y >> 1,
-                                               tx_width_uv,
-                                               tx_height_uv,
-                                               NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
+        svt_aom_neighbor_array_unit_mode_write_pu(pcs->ep_cr_dc_sign_level_coeff_na_update[tile_idx],
+                                                  (uint8_t*)&dc_sign_level_coeff,
+                                                  chroma_org_x >> 1,
+                                                  chroma_org_y >> 1,
+                                                  tx_width_uv,
+                                                  tx_height_uv,
+                                                  NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
     }
 }
 
@@ -638,36 +638,36 @@ static void update_dc_sign_neighbor_arrays(PictureControlSet* pcs, EncDecContext
     // Update the luma DC Sign Level Coeff Neighbor Array
     uint8_t dc_sign_level_coeff = (uint8_t)blk_ptr->quant_dc.y[txb_itr];
 
-    svt_aom_neighbor_array_unit_mode_write(pcs->ep_luma_dc_sign_level_coeff_na_update[tile_idx],
-                                           (uint8_t*)&dc_sign_level_coeff,
-                                           txb_origin_x,
-                                           txb_origin_y,
-                                           tx_width,
-                                           tx_height,
-                                           NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
+    svt_aom_neighbor_array_unit_mode_write_pu(pcs->ep_luma_dc_sign_level_coeff_na_update[tile_idx],
+                                              (uint8_t*)&dc_sign_level_coeff,
+                                              txb_origin_x,
+                                              txb_origin_y,
+                                              tx_width,
+                                              tx_height,
+                                              NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
 
     // Update the Cb DC Sign Level Coeff Neighbor Array
     if (md_ctx->has_uv && uv_pass) {
         dc_sign_level_coeff = (uint8_t)blk_ptr->quant_dc.u[txb_itr];
 
-        svt_aom_neighbor_array_unit_mode_write(pcs->ep_cb_dc_sign_level_coeff_na_update[tile_idx],
-                                               (uint8_t*)&dc_sign_level_coeff,
-                                               chroma_org_x >> 1,
-                                               chroma_org_y >> 1,
-                                               tx_width_uv,
-                                               tx_height_uv,
-                                               NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
+        svt_aom_neighbor_array_unit_mode_write_pu(pcs->ep_cb_dc_sign_level_coeff_na_update[tile_idx],
+                                                  (uint8_t*)&dc_sign_level_coeff,
+                                                  chroma_org_x >> 1,
+                                                  chroma_org_y >> 1,
+                                                  tx_width_uv,
+                                                  tx_height_uv,
+                                                  NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
 
         // Update the Cr DC Sign Level Coeff Neighbor Array
         dc_sign_level_coeff = (uint8_t)blk_ptr->quant_dc.v[txb_itr];
 
-        svt_aom_neighbor_array_unit_mode_write(pcs->ep_cr_dc_sign_level_coeff_na_update[tile_idx],
-                                               (uint8_t*)&dc_sign_level_coeff,
-                                               chroma_org_x >> 1,
-                                               chroma_org_y >> 1,
-                                               tx_width_uv,
-                                               tx_height_uv,
-                                               NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
+        svt_aom_neighbor_array_unit_mode_write_pu(pcs->ep_cr_dc_sign_level_coeff_na_update[tile_idx],
+                                                  (uint8_t*)&dc_sign_level_coeff,
+                                                  chroma_org_x >> 1,
+                                                  chroma_org_y >> 1,
+                                                  tx_width_uv,
+                                                  tx_height_uv,
+                                                  NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
     }
 }
 
@@ -766,13 +766,13 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
             update_dc_sign_neighbor_arrays(pcs, ctx, blk_ptr);
         } else if (ctx->txb_itr == 0) {
             uint8_t zero_dc_sign = 0;
-            svt_aom_neighbor_array_unit_mode_write(pcs->ep_luma_dc_sign_level_coeff_na_update[ctx->tile_index],
-                                                   &zero_dc_sign,
-                                                   ctx->blk_org_x,
-                                                   ctx->blk_org_y,
-                                                   blk_geom->bwidth,
-                                                   blk_geom->bheight,
-                                                   NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
+            svt_aom_neighbor_array_unit_mode_write_pu(pcs->ep_luma_dc_sign_level_coeff_na_update[ctx->tile_index],
+                                                      &zero_dc_sign,
+                                                      ctx->blk_org_x,
+                                                      ctx->blk_org_y,
+                                                      blk_geom->bwidth,
+                                                      blk_geom->bheight,
+                                                      NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
         }
 #if USE_REAL_COEFFS
         // Copy coeffs from SVT-style buffer (pcs->ppcs->enc_dec_ptr->quantized_coeff) to
