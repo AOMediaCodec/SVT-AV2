@@ -2324,8 +2324,7 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
             // from chroma_ref_info.bsize_base and is LARGER than the block's own bsize >> ss.
             const int pw = xd->plane[plane].width;
             const int ph = xd->plane[plane].height;
-            if (is_16bit) {
-                //CHKN_10B_TODO: remove the copy
+            if (is_16bit) {              
                 uint16_t*     dst16      = (uint16_t*)cand_bf->pred->buffer[plane];
                 const int32_t dst_stride = cand_bf->pred->stride[plane];
                 for (int r = 0; r < ph; ++r) {
