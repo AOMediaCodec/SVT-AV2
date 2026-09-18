@@ -2345,6 +2345,11 @@ typedef struct macroblockd {
    * during the OPFL/DMVR.
    */
   uint16_t *opfl_dst_bufs;
+  /*!
+   * Temporary buffers holding the OPFL prediction difference and scaled
+   * difference (2 * MAX_SB_SQUARE).
+   */
+  int16_t *opfl_tmp_bufs;
 
   /*!
    *  Temporary buffer used for upsampled prediction.
