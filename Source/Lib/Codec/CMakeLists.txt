@@ -153,10 +153,6 @@ set(all_files
         global_me.h
         grainSynthesis.c
         grainSynthesis.h
-        hash.c
-        hash.h
-        hash_motion.c
-        hash_motion.h
         initial_rc_process.c
         initial_rc_process.h
         initial_rc_reorder_queue.c
@@ -445,6 +441,10 @@ set(avm_compat_files
         avm_compat/av2/common/filter.h
         avm_compat/avm_dsp/avm_filter.h
         avm_compat/avm_dsp/avm_convolve.c
+        avm_compat/av2/encoder/hash.h
+        avm_compat/av2/encoder/hash.c
+        avm_compat/av2/encoder/hash_motion.h
+        avm_compat/av2/encoder/hash_motion.c
         avm_compat/av2/encoder/mcomp2.h
         avm_compat/av2/encoder/mcomp2.c
         avm_compat/av2/encoder/motion_search_facade.h

@@ -28,7 +28,6 @@
 void svt_aom_set_tile_info(PictureParentControlSet* pcs);
 
 SvtErrorType svt_av2_alloc_restoration_buffers(PictureControlSet* pcs, Av1Common* cm);
-SvtErrorType svt_av2_hash_table_create(HashTable* p_hash_table);
 
 static void dg_detector_seg_dctor(Ptr p) {
     DGDetectorSeg* obj = (DGDetectorSeg*)p;
@@ -80,7 +79,7 @@ static void picture_control_set_dctor(Ptr p) {
     PictureControlSet* obj      = (PictureControlSet*)p;
     uint16_t           tile_cnt = obj->tile_row_count * obj->tile_column_count;
     uint8_t            depth;
-    svt_av2_hash_table_destroy(&obj->hash_table);
+    av2_hash_table_destroy(&obj->intrabc_hash_info.intrabc_hash_table);
     svt_aom_ccso_free_pcs_buffers(obj);
     SVT_FREE(obj->tpl_mvs);
     SVT_FREE(obj->tpl_mvs_rows);
@@ -511,7 +510,8 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
 
     object_ptr->dctor = picture_control_set_dctor;
 
-    object_ptr->hash_table.p_lookup_table = NULL;
+    object_ptr->intrabc_hash_info.g_crc_initialized                 = 0;
+    object_ptr->intrabc_hash_info.intrabc_hash_table.p_lookup_table = NULL;
 
     // Init Picture Init data
     uint16_t padding = init_data_ptr->sb_size + 32;

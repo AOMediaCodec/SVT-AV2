@@ -35,6 +35,11 @@ static void mode_decision_context_dctor(Ptr p) {
         SVT_FREE_ARRAY(obj->cand_buff_indices[cand_class_it]);
     }
     SVT_FREE_ARRAY(obj->best_candidate_index_array);
+    for (int hx = 0; hx < 2; hx++) {
+        for (int hy = 0; hy < 2; hy++) {
+            SVT_FREE_ARRAY(obj->intrabc_hash_info.hash_value_buffer[hx][hy]);
+        }
+    }
 
     SVT_FREE_ALIGNED_ARRAY(obj->cand_bf_pool);
     SVT_FREE_ARRAY(obj->cand_bf_ptr_array);
@@ -488,6 +493,14 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     }
     // MD rate estimation memory
     SVT_CALLOC_ARRAY(ctx->rate_est_table, 1);
+    // Per-context IBC hash-search scratch (each MD thread hashes independently).
+    ctx->intrabc_hash_info.g_crc_initialized = 0;
+    av2_hash_table_init(&ctx->intrabc_hash_info);
+    for (int hx = 0; hx < 2; hx++) {
+        for (int hy = 0; hy < 2; hy++) {
+            SVT_MALLOC_ARRAY(ctx->intrabc_hash_info.hash_value_buffer[hx][hy], AVM_BUFFER_SIZE_FOR_BLOCK_HASH);
+        }
+    }
     // Allocate buffer for inter-inter compound prediction
     if (get_inter_compound_level(enc_mode)) {
         const uint8_t bits = ctx->hbd_md > SVT_8_BIT_MD ? 2 : 1;
