@@ -532,7 +532,6 @@ typedef struct IntraCtrls {
     uint8_t intra_mode_end;
     // 0: angular off; 1: angular full; 2/3: limit num. angular candidates; 4: H + V only
     uint8_t angular_pred_level;
-    uint8_t prune_using_best_mode;
     int8_t  skip_angular_delta1_th;
     int8_t  skip_angular_delta2_th;
     int8_t  skip_angular_delta3_th;
@@ -546,6 +545,12 @@ typedef struct MrlCtrls {
     uint8_t max_mrls_idx;
     // Allow blending predictions from multiple reference lines
     bool allow_multi_line_mrls;
+    // % TH used at MDS0 to skip an MRLS candidate: the candidate is skipped if the cost of its
+    // default-reference-line counterpart (same luma mode and same luma angle delta) deviates from
+    // the best default-reference-line cost by more than the TH; higher is safer.
+    // -1: OFF (MRLS candidates are evaluated in the same MDS0 iteration as their
+    // default-reference-line counterpart, so no pruning info is available)
+    int16_t mds0_prune_th;
 } MrlCtrls;
 
 typedef struct TxShortcutCtrls {

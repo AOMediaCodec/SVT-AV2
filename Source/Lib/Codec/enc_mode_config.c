@@ -3380,7 +3380,7 @@ uint8_t svt_aom_get_mrls_level_default(EncMode enc_mode) {
     if (enc_mode <= ENC_MR) {
         mrls_level = 1;
     } else {
-        mrls_level = 0;
+        mrls_level = 2;
     }
     return mrls_level;
 }
@@ -3410,11 +3410,19 @@ void svt_aom_set_mrls_controls(ModeDecisionContext* ctx, uint8_t mrls_level) {
         mrls_ctrls->enabled               = 0;
         mrls_ctrls->max_mrls_idx          = 0;
         mrls_ctrls->allow_multi_line_mrls = 0;
+        mrls_ctrls->mds0_prune_th         = -1;
         break;
     case 1:
         mrls_ctrls->enabled               = 1;
         mrls_ctrls->max_mrls_idx          = MRL_LINE_NUMBER;
         mrls_ctrls->allow_multi_line_mrls = 0;
+        mrls_ctrls->mds0_prune_th         = -1;
+        break;
+    case 2:
+        mrls_ctrls->enabled               = 1;
+        mrls_ctrls->max_mrls_idx          = MRL_LINE_NUMBER;
+        mrls_ctrls->allow_multi_line_mrls = 0;
+        mrls_ctrls->mds0_prune_th         = 0;
         break;
     default:
         assert(0);
@@ -4673,19 +4681,16 @@ static void set_intra_ctrls(PictureControlSet* pcs, ModeDecisionContext* ctx, ui
         ctrls->enable_intra          = 0;
         ctrls->intra_mode_end        = DC_PRED;
         ctrls->angular_pred_level    = angular_pred_level[intra_level];
-        ctrls->prune_using_best_mode = 0;
         break;
     case 1:
         ctrls->enable_intra          = 1;
         ctrls->intra_mode_end        = PAETH_PRED;
         ctrls->angular_pred_level    = angular_pred_level[intra_level];
-        ctrls->prune_using_best_mode = 0;
         break;
     case 2:
         ctrls->enable_intra          = 1;
         ctrls->intra_mode_end        = SMOOTH_H_PRED;
         ctrls->angular_pred_level    = angular_pred_level[intra_level];
-        ctrls->prune_using_best_mode = 0;
         // Only use TPL info if all INTRA modes are tested
         if (ppcs->tpl_ctrls.enable && ppcs->tpl_ctrls.intra_mode_end == SV1_PAETH_PRED) {
             int            sb_ang_intra_count;
@@ -4705,7 +4710,6 @@ static void set_intra_ctrls(PictureControlSet* pcs, ModeDecisionContext* ctx, ui
         ctrls->enable_intra          = 1;
         ctrls->intra_mode_end        = PAETH_PRED;
         ctrls->angular_pred_level    = angular_pred_level[intra_level];
-        ctrls->prune_using_best_mode = 0;
         // Only use TPL info if all INTRA modes are tested
         if (ppcs->tpl_ctrls.enable && ppcs->tpl_ctrls.intra_mode_end == SV1_PAETH_PRED) {
             int            sb_ang_intra_count;
@@ -4726,7 +4730,6 @@ static void set_intra_ctrls(PictureControlSet* pcs, ModeDecisionContext* ctx, ui
         ctrls->enable_intra          = 1;
         ctrls->intra_mode_end        = SMOOTH_H_PRED;
         ctrls->angular_pred_level    = angular_pred_level[intra_level];
-        ctrls->prune_using_best_mode = 0;
         // Only use TPL info if all INTRA modes are tested
         if (ppcs->tpl_ctrls.enable && ppcs->tpl_ctrls.intra_mode_end == SV1_PAETH_PRED) {
             int            sb_ang_intra_count;
@@ -4757,7 +4760,6 @@ static void set_intra_ctrls(PictureControlSet* pcs, ModeDecisionContext* ctx, ui
         ctrls->enable_intra          = 1;
         ctrls->intra_mode_end        = SMOOTH_PRED;
         ctrls->angular_pred_level    = angular_pred_level[intra_level];
-        ctrls->prune_using_best_mode = 0;
         // There is no check that all TPL modes are checked, so should only use info about
         // general intra modes, not the specific intra mode selected or whether it's angular
         if (ppcs->tpl_ctrls.enable) {
@@ -4779,25 +4781,21 @@ static void set_intra_ctrls(PictureControlSet* pcs, ModeDecisionContext* ctx, ui
         ctrls->enable_intra          = 1;
         ctrls->intra_mode_end        = SMOOTH_PRED;
         ctrls->angular_pred_level    = angular_pred_level[intra_level];
-        ctrls->prune_using_best_mode = 0;
         break;
     case 7:
         ctrls->enable_intra          = 1;
         ctrls->intra_mode_end        = SMOOTH_PRED;
         ctrls->angular_pred_level    = angular_pred_level[intra_level];
-        ctrls->prune_using_best_mode = 1;
         break;
     case 8:
         ctrls->enable_intra          = 1;
         ctrls->intra_mode_end        = SMOOTH_PRED;
         ctrls->angular_pred_level    = angular_pred_level[intra_level];
-        ctrls->prune_using_best_mode = 1;
         break;
     case MAX_INTRA_LEVEL - 1:
         ctrls->enable_intra          = 1;
         ctrls->intra_mode_end        = DC_PRED;
         ctrls->angular_pred_level    = angular_pred_level[intra_level];
-        ctrls->prune_using_best_mode = 0;
         break;
     default:
         assert(0);
