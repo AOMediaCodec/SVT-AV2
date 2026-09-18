@@ -26,7 +26,6 @@
 #include "motion_estimation.h"
 
 #include "av1me.h"
-#include "hash.h"
 #include "enc_inter_prediction.h"
 #include "rd_cost.h"
 #include "aom_dsp_rtcd.h"
@@ -46,8 +45,8 @@
 #include "avm_compat/av2/common/pred_common.h"
 #include "avm_compat/av2/common/reconinter.h"
 #include "avm_compat/av2/common/warp_motion2.h"
-#include "avm_compat/av2/encoder/encodemv.h" // av2_find_best_ref_mv_from_stack (IBC DRL predictor pick)
-#include "avm_compat/av2/encoder/rdopt.h" // av2_copy_usable_ref_mv_stack_and_weight
+#include "avm_compat/av2/encoder/encodemv.h"
+#include "avm_compat/av2/encoder/rdopt.h"
 #include "avm_compat/av2/encoder/encoder_utils.h"
 #include "avm_compat/av2/encoder/encodemv.h"
 #include "avm_compat/av2/encoder/palette.h"
@@ -3873,27 +3872,23 @@ static void ibc_emit_candidate(ModeDecisionContext* ctx, const AV2_COMMON* av2cm
 }
 
 /*
-IntraBC search: find the block vectors (BVs) that copy this block from an already-coded region of the
-current frame, and return them (with their DRL predictor + precision) for MD to turn into candidates.
-AVM signals a BV as (DRL predictor index + MVD), so for each BV found we also pick its predictor and,
-when enabled, a sub-pel refinement. SVT's hash / full-pixel kernels do the searching; the AVM functions
-build the predictor stack and enforce decoder-exact legality:
-  1. set up the SVT search context (cost model, full-frame MV limits, hash scratch) and the AVM handles;
-  2. build the DRL predictor stack (av2_find_mv_refs) and pick dv_ref exactly as the decoder will
-     (av2_find_best_ref_mv_from_stack, fallback svt_aom_find_ref_dv);
-  3. wire the search reference buffers: the current frame (source) for the hash/full-pel search, and the
-     16-bit recon mirror at the block origin for the AVM sub-pel refine;
-  4. loop the AVM search zones (GLOBAL / LOCAL) across directions (above / left), computing each zone's BV window;
-  5. per zone: hash-search for an exact copy; if none, fall back to the full-pixel SAD search and validate
-     the result with the decoder-exact av2_is_dv_valid;
-  6. for each valid BV, pick its RD-best DRL predictor and emit it as an integer candidate plus, when
-     sub-pel is enabled, a QTR-pel refinement (ibc_emit_candidate -> ibc_pick_ref_bv / ibc_try_emit_subpel);
-  7. free the hash scratch.
+IntraBC search: find block vectors (BVs) that copy this block from an already-coded part of the current
+frame, and hand them to MD as candidates. A BV is signalled as (DRL predictor index + MVD), so per BV we
+also pick its predictor and, when enabled, a sub-pel refinement. SVT's hash / full-pixel kernels do the
+searching; AVM's functions build the predictor stack and enforce decoder-exact legality.
+Follow the numbered comments below:
+  1. set up the search context (geometry, cost model, MV limits) + the AV2 handles;
+  2. build the DRL predictor stack (av2_find_mv_refs) and pick dv_ref as the decoder will;
+  3. wire the reference buffers: current frame (source) for the search, 16-bit recon mirror for sub-pel;
+  4. loop the AV2 search zones (GLOBAL / LOCAL) x directions (above / left), each setting its BV window;
+  5. per zone: build the shared full-pixel search params `ms`;
+  6. search - hash for an exact copy, else diamond full-pixel; validate with av2_is_dv_valid, then emit
+     each valid BV (with its DRL predictor + optional sub-pel) via ibc_emit_candidate.
 */
 static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, const SequenceControlSet* scs,
                             BlkStruct* blk_ptr, Mv* dv_cand, uint8_t* num_dv_cand, uint8_t* drl_cand,
                             int_mv* refbv_cand, uint8_t* prec_cand) {
-    // (1) Search setup: block geometry + frame handles.
+    // (1) Setup: block geometry + frame handles.
     BlockSize bsize = ctx->blk_geom->bsize;
     assert(bsize < SV1_BLOCK_SIZES_ALL);
     FrameHeader*           frm_hdr    = &pcs->ppcs->frm_hdr;
@@ -3910,7 +3905,7 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     const int              mi_width   = SV1_mi_size_wide[bsize];
     const int              mi_height  = SV1_mi_size_high[bsize];
 
-    // (1) Search setup: SVT search context - state, cost model, full-frame MV limits, hash scratch.
+    // (1) Setup: search context - state, cost model, full-frame MV limits.
     IntraBcContext  ibc_ctx_st;
     IntraBcContext* ibc_ctx     = &ibc_ctx_st;
     uint32_t        full_lambda = ctx->hbd_md ? ctx->rdmult[SVT_10_BIT_MD] : ctx->rdmult[SVT_8_BIT_MD];
@@ -3925,18 +3920,15 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     ibc_ctx->mv_limits.col_min = -(((mi_col + mi_width) * MI_SIZE) + AOM_INTERP_EXTEND);
     ibc_ctx->mv_limits.row_max = (cm->mi_rows - mi_row) * MI_SIZE + AOM_INTERP_EXTEND;
     ibc_ctx->mv_limits.col_max = (cm->mi_cols - mi_col) * MI_SIZE + AOM_INTERP_EXTEND;
-    for (int i = 0; i < 2; i++) {
-        SVT_MALLOC_ARRAY_NO_CHECK(ibc_ctx->hash_value_buffer[i], AOM_BUFFER_SIZE_FOR_BLOCK_HASH);
-    }
 
-    // (1) Search setup: AVM handles.
+    // (1) Setup: AV2 handles.
     MACROBLOCK* const  av2x    = ctx->av2x;
     MACROBLOCKD* const av2xd   = &av2x->e_mbd;
     MB_MODE_INFO*      av2mbmi = av2xd->mi[0];
     const AV2_COMMON*  av2cm   = pcs->ppcs->av2_cm;
     MB_MODE_INFO_EXT   mbmi_ext;
 
-    // (2) Build the DRL predictor stack, then pick dv_ref exactly as the decoder will.
+    // (2) Build the DRL predictor stack (av2_find_mv_refs), then pick dv_ref as the decoder will.
     // (chroma-base set so av2_is_dv_valid's chroma-edge check uses the real position, not a stale 0.)
     av2mbmi->chroma_ref_info.mi_row_chroma_base = mi_row;
     av2mbmi->chroma_ref_info.mi_col_chroma_base = mi_col;
@@ -3976,7 +3968,7 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     const int        ibc_prec_active = is_intraBC_bv_precision_active(av2cm, 0 /*intrabc_mode*/);
     const BLOCK_SIZE ibc_bsize_av2   = av1_to_av2_bsize[bsize];
 
-    // (3) Wire the search reference buffers: current frame (source) for the hash/full-pel search.
+    // (3) Wire the reference buffers: current frame (source) for the hash/full-pel search.
     Yv12BufferConfig cur_buf;
     svt_aom_link_eb_to_aom_buffer_desc_8bit(pcs->ppcs->enhanced_pic, &cur_buf);
     struct Buf2D yv12_mb[MAX_PLANES];
@@ -3987,7 +3979,7 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, co
 
     ibc_ctx->plane[0].src = ibc_ctx->xdplane[0].pre[0];
 
-    // (3) Bind the 16-bit reconstruction mirror at the block origin as the reference for the AVM sub-pel refinement.
+    // (3) ...and the 16-bit recon mirror at the block origin as the reference for the AVM sub-pel refine.
     uint16_t *mir_y = NULL, *mir_u = NULL, *mir_v = NULL;
     int       mys = 0, mus = 0, mvs = 0, mw = 0, mh = 0;
     svt_aom_ibc_get_recon_ref16(pcs, ctx, &mir_y, &mir_u, &mir_v, &mys, &mus, &mvs, &mw, &mh);
@@ -4014,6 +4006,10 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, co
         av2x->plane[0].src.crop_width     = (int)ibc_in16->width;
         av2x->plane[0].src.crop_height    = (int)ibc_in16->height;
     }
+
+    // Diamond/mesh step table for the full-pixel search
+    const search_site_config* ibc_search_sites = svt_get_avm_search_sites(
+        ctx->av2_search_sites, &ctx->av2_search_sites_stride, av2x->plane[0].src.stride);
 
     // (4) Loop the AVM search zones (GLOBAL / LOCAL) across directions (above / left); each pass sets its BV window.
     enum IntrabcMotionDirection max_dir = IBC_MOTION_DIRECTIONS;
@@ -4091,87 +4087,56 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, co
                 ibc_ctx->mv_limits = tmp_mv_limits;
                 continue;
             }
-            Mv mvp_full = dv_ref;
-            mvp_full.x >>= 3;
-            mvp_full.y >>= 3;
-            ibc_ctx->best_mv.as_int = 0;
+            // (5) Build the full-pixel search params `ms`, shared by the hash and diamond searches:
+            //     AV2 defaults + IBC fields, search reference = SOURCE (source-vs-source),
+            //     this zone's mv_limits, and a non-adaptive mv cost model (as AV2 does per zone).
+            FULLPEL_MOTION_SEARCH_PARAMS ms;
+            av2_make_default_fullpel_ms_params(&ms, av2cm, av2x, ibc_bsize_av2, &dv_ref_mv,
+                                               MV_PRECISION_ONE_PEL, 1 /*is_ibc*/, ibc_search_sites, 0);
+            ms.is_intra_mode  = 1;
+            ms.cm             = av2cm;
+            ms.xd             = av2xd;
+            ms.mib_size_log2  = av2cm->mib_size_log2;
+            ms.mi_row         = mi_row;
+            ms.mi_col         = mi_col;
+            ms.x              = av2x;
+            ms.ref_bv_cnt     = ibc_ref_bv_cnt;
+            ms.ms_buffers.ref = &av2x->plane[0].src;
+            memcpy(&ms.mv_limits, &ibc_ctx->mv_limits, sizeof(ms.mv_limits));
+            av2_set_mv_search_range(&ms.mv_limits, &dv_ref_mv, MV_PRECISION_ONE_PEL);
+            init_mv_cost_params(&ms.mv_cost_params, av2x->mv_costs, 0 /*is_adaptive_mvd*/,
+                                &dv_ref_mv, MV_PRECISION_ONE_PEL, 1 /*is_ibc*/);
 
-            // (5) Per zone: hash-search for an exact copy; if none, fall back to the full-pixel SAD search.
-            const AomVarianceFnPtr* fn_ptr = &svt_aom_mefn_ptr[bsize];
-
-            int best_hash_cost = INT_MAX;
-            Mv  best_hash_mv   = {{0, 0}};
-
-            svt_av2_intrabc_hash_search(pcs,
-                                        ibc_ctx,
-                                        bsize,
-                                        mi_col * MI_SIZE,
-                                        mi_row * MI_SIZE,
-                                        &dv_ref,
-                                        1 /*intra*/,
-                                        fn_ptr,
-                                        &best_hash_cost,
-                                        &best_hash_mv,
-                                        av2cm,
-                                        av2xd);
+            // (6) Search: hash for an exact copy (av2_intrabc_hash_search), else the diamond full-pixel
+            //     search; both emit via ibc_emit_candidate (DRL + sub-pel there). Share this frame's AVM
+            //     dictionary into the per-context info by table POINTER only (CRC + buffers stay ctx-local).
+            ctx->intrabc_hash_info.intrabc_hash_table = pcs->intrabc_hash_info.intrabc_hash_table;
+            FULLPEL_MV best_hash_mv   = {0, 0};
+            const int  best_hash_cost = av2_intrabc_hash_search(&ms, &ctx->intrabc_hash_info, &best_hash_mv);
 
             if (best_hash_cost < INT_MAX) {
-                // (6) Valid BV -> pick its RD-best DRL predictor and emit integer (+ sub-pel) candidate.
-                ibc_emit_candidate(ctx,
-                                   av2cm,
-                                   av2x,
-                                   ibc_ctx,
-                                   mi_row,
-                                   mi_col,
-                                   ibc_bsize_av2,
-                                   ibc_ref_bv_cnt,
-                                   ibc_max_drl_bits,
-                                   ibc_prec_active,
-                                   &dv_ref_mv,
-                                   &best_hash_mv,
-                                   dv_cand,
-                                   drl_cand,
-                                   refbv_cand,
-                                   prec_cand,
-                                   num_dv_cand);
-                ibc_ctx->best_mv = best_hash_mv;
+                const Mv fullpel_mv = {{best_hash_mv.col, best_hash_mv.row}}; // Mv{{x,y}} = {col,row}
+                ibc_emit_candidate(ctx, av2cm, av2x, ibc_ctx, mi_row, mi_col, ibc_bsize_av2, ibc_ref_bv_cnt,
+                                   ibc_max_drl_bits, ibc_prec_active, &dv_ref_mv, &fullpel_mv, dv_cand, drl_cand,
+                                   refbv_cand, prec_cand, num_dv_cand);
             } else {
-                svt_av2_full_pixel_search(pcs, ibc_ctx, bsize, &mvp_full, 0, ibc_ctx->sadperbit16, NULL, &dv_ref);
+                int_mv           best;
+                best.as_int               = 0;
+                const FULLPEL_MV start_mv = get_fullmv_from_mv(&dv_ref_mv);
+                const int        sme = av2_full_pixel_search(start_mv, &ms, 0 /*step_param*/, NULL, &best.as_fullmv, NULL);
 
-                Mv dv = {{ibc_ctx->best_mv.x * 8, ibc_ctx->best_mv.y * 8}};
-
-                const MV dv_av2 = {(MV_COMP_DATA_TYPE)dv.y, (MV_COMP_DATA_TYPE)dv.x};
-                if (!mv_check_bounds(&ibc_ctx->mv_limits, &dv) &&
-                    av2_is_dv_valid(
-                        dv_av2, av2cm, av2xd, mi_row, mi_col, av1_to_av2_bsize[bsize], av2cm->mib_size_log2)) {
-                    const Mv fullpel_mv = {{ibc_ctx->best_mv.x, ibc_ctx->best_mv.y}};
-                    ibc_emit_candidate(ctx,
-                                       av2cm,
-                                       av2x,
-                                       ibc_ctx,
-                                       mi_row,
-                                       mi_col,
-                                       ibc_bsize_av2,
-                                       ibc_ref_bv_cnt,
-                                       ibc_max_drl_bits,
-                                       ibc_prec_active,
-                                       &dv_ref_mv,
-                                       &fullpel_mv,
-                                       dv_cand,
-                                       drl_cand,
-                                       refbv_cand,
-                                       prec_cand,
-                                       num_dv_cand);
+                const MV dv_av2 = get_mv_from_fullmv(&best.as_fullmv);
+                if (sme < INT_MAX &&
+                    av2_is_dv_valid(dv_av2, av2cm, av2xd, mi_row, mi_col, ibc_bsize_av2, av2cm->mib_size_log2)) {
+                    const Mv fullpel_mv = {{best.as_fullmv.col, best.as_fullmv.row}}; // Mv{{x,y}} = {col,row}
+                    ibc_emit_candidate(ctx, av2cm, av2x, ibc_ctx, mi_row, mi_col, ibc_bsize_av2, ibc_ref_bv_cnt,
+                                       ibc_max_drl_bits, ibc_prec_active, &dv_ref_mv, &fullpel_mv, dv_cand, drl_cand,
+                                       refbv_cand, prec_cand, num_dv_cand);
                 }
             }
 
             ibc_ctx->mv_limits = tmp_mv_limits;
         }
-    }
-
-    // (7) Free the hash scratch.
-    for (int i = 0; i < 2; i++) {
-        SVT_FREE_ARRAY(ibc_ctx->hash_value_buffer[i]);
     }
 }
 

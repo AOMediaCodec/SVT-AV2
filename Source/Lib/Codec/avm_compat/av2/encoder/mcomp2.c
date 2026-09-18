@@ -36,6 +36,7 @@
 #include "av2/encoder/encoder_utils.h"
 #include "av2/encoder/rd.h"
 #include "mcomp2.h"
+#include "hash_motion.h"
 //#include "av2/encoder/rdopt.h"
 #include "av2/encoder/reconinter_enc.h"
 
@@ -2684,99 +2685,99 @@ int av2_pick_ref_bv(FULLPEL_MV *best_full_mv, int max_bvp_drl_bits,
   }
   return INT_MAX;
 }
-//
-//int av2_intrabc_hash_search(const AV2_COMP *cpi, const MACROBLOCKD *xd,
-//                            const FULLPEL_MOTION_SEARCH_PARAMS *ms_params,
-//                            IntraBCHashInfo *intrabc_hash_info,
-//                            FULLPEL_MV *best_mv) {
-//  if (!av2_use_hash_me(cpi)) return INT_MAX;
-//
-//  const BLOCK_SIZE bsize = ms_params->bsize;
-//  const int block_width = block_size_wide[bsize];
-//  const int block_height = block_size_high[bsize];
-//
-//  if (block_width != block_height) return INT_MAX;
-//
-//  const FullMvLimits *mv_limits = &ms_params->mv_limits;
-//  const MSBuffers *ms_buffer = &ms_params->ms_buffers;
-//
-//  const uint16_t *src = ms_buffer->src->buf;
-//  const int src_stride = ms_buffer->src->stride;
-//
-//  const int mi_row = xd->mi_row;
-//  const int mi_col = xd->mi_col;
-//  const int x_pos = mi_col * MI_SIZE;
-//  const int y_pos = mi_row * MI_SIZE;
-//
-//  uint32_t hash_value1, hash_value2;
-//  int best_hash_cost = INT_MAX;
-//  int best_intrabc_mode = 0;
-//  int best_intrabc_drl_idx = 0;
-//  int_mv best_ref_bv;
-//  best_ref_bv.as_mv = *ms_params->mv_cost_params.ref_mv;
-//  MB_MODE_INFO *mbmi = xd->mi[0];
-//
-//  // for the hashMap
-//  hash_table *ref_frame_hash = &intrabc_hash_info->intrabc_hash_table;
-//
-//  av2_get_block_hash_value(intrabc_hash_info, src, src_stride, block_width,
-//                           &hash_value1, &hash_value2);
-//
-//  const int count = av2_hash_table_count(ref_frame_hash, hash_value1);
-//  if (count <= 1) {
-//    return INT_MAX;
-//  }
-//
-//  Iterator iterator = av2_hash_get_first_iterator(ref_frame_hash, hash_value1);
-//  for (int i = 0; i < count; i++, avm_iterator_increment(&iterator)) {
-//    block_hash ref_block_hash = *(block_hash *)(avm_iterator_get(&iterator));
-//    if (hash_value2 == ref_block_hash.hash_value2) {
-//      // Make sure the prediction is from valid area.
-//      const MV dv = { GET_MV_SUBPEL(ref_block_hash.y - y_pos),
-//                      GET_MV_SUBPEL(ref_block_hash.x - x_pos) };
-//      if (!av2_is_dv_valid(dv, &cpi->common, xd, mi_row, mi_col, bsize,
-//                           cpi->common.mib_size_log2))
-//        continue;
-//
-//      FULLPEL_MV hash_mv;
-//      hash_mv.col = ref_block_hash.x - x_pos;
-//      hash_mv.row = ref_block_hash.y - y_pos;
-//      if (!av2_is_fullmv_in_range(mv_limits, hash_mv,
-//                                  ms_params->mv_cost_params.pb_mv_precision))
-//        continue;
-//      int refCost = get_mvpred_var_cost(ms_params, &hash_mv);
-//      int cur_intrabc_mode = 0;
-//      int cur_intrabc_drl_idx = 0;
-//      int_mv cur_ref_bv;
-//      cur_ref_bv.as_mv = *(ms_params->mv_cost_params.ref_mv);
-//      int_mv cur_bv;
-//      cur_bv.as_mv = get_mv_from_fullmv(&hash_mv);
-//
-//      int cur_dist = refCost - av2_get_mv_err_cost(&cur_bv.as_mv,
-//                                                   &ms_params->mv_cost_params);
-//      int cur_rate = av2_pick_ref_bv(
-//          &hash_mv, cpi->common.features.max_bvp_drl_bits, ms_params);
-//      if (cur_rate != INT_MAX) {
-//        cur_ref_bv.as_mv = mbmi->ref_bv.as_mv;
-//        cur_intrabc_drl_idx = mbmi->intrabc_drl_idx;
-//        cur_intrabc_mode = mbmi->intrabc_mode;
-//        assert(cur_intrabc_mode == 0);
-//        refCost = cur_dist + cur_rate;
-//      }
-//      if (refCost < best_hash_cost) {
-//        best_hash_cost = refCost;
-//        *best_mv = hash_mv;
-//        best_intrabc_mode = cur_intrabc_mode;
-//        best_intrabc_drl_idx = cur_intrabc_drl_idx;
-//        best_ref_bv = cur_ref_bv;
-//      }
-//    }
-//  }
-//  mbmi->ref_bv = best_ref_bv;
-//  mbmi->intrabc_drl_idx = best_intrabc_drl_idx;
-//  mbmi->intrabc_mode = best_intrabc_mode;
-//  return best_hash_cost;
-//}
+int av2_intrabc_hash_search(const FULLPEL_MOTION_SEARCH_PARAMS *ms_params,
+                            IntraBCHashInfo *intrabc_hash_info,
+                            FULLPEL_MV *best_mv) {
+  // if (!av2_use_hash_me(cpi)) return INT_MAX;
+
+  const BLOCK_SIZE bsize = ms_params->bsize;
+  const int block_width = block_size_wide[bsize];
+  const int block_height = block_size_high[bsize];
+
+  if (block_width != block_height) return INT_MAX;
+
+  const MACROBLOCKD *xd = ms_params->xd;
+  const FullMvLimits *mv_limits = &ms_params->mv_limits;
+  const MSBuffers *ms_buffer = &ms_params->ms_buffers;
+
+  const uint16_t *src = ms_buffer->src->buf;
+  const int src_stride = ms_buffer->src->stride;
+
+  const int mi_row = xd->mi_row;
+  const int mi_col = xd->mi_col;
+  const int x_pos = mi_col * MI_SIZE;
+  const int y_pos = mi_row * MI_SIZE;
+
+  uint32_t hash_value1, hash_value2;
+  int best_hash_cost = INT_MAX;
+  // int best_intrabc_mode = 0;
+  // int best_intrabc_drl_idx = 0;
+  // int_mv best_ref_bv;
+  // best_ref_bv.as_mv = *ms_params->mv_cost_params.ref_mv;
+  // MB_MODE_INFO *mbmi = xd->mi[0];
+
+  // for the hashMap
+  hash_table *ref_frame_hash = &intrabc_hash_info->intrabc_hash_table;
+
+  av2_get_block_hash_value(intrabc_hash_info, src, src_stride, block_width,
+                           &hash_value1, &hash_value2);
+
+  const int count = av2_hash_table_count(ref_frame_hash, hash_value1);
+  if (count <= 1) {
+    return INT_MAX;
+  }
+
+  Iterator iterator = av2_hash_get_first_iterator(ref_frame_hash, hash_value1);
+  for (int i = 0; i < count; i++, svt_aom_iterator_increment(&iterator)) {
+    block_hash ref_block_hash =
+        *(block_hash *)(svt_aom_iterator_get(&iterator));
+    if (hash_value2 == ref_block_hash.hash_value2) {
+      // Make sure the prediction is from valid area.
+      const MV dv = { GET_MV_SUBPEL(ref_block_hash.y - y_pos),
+                      GET_MV_SUBPEL(ref_block_hash.x - x_pos) };
+      if (!av2_is_dv_valid(dv, ms_params->cm, xd, mi_row, mi_col, bsize,
+                           ms_params->mib_size_log2))
+        continue;
+
+      FULLPEL_MV hash_mv;
+      hash_mv.col = ref_block_hash.x - x_pos;
+      hash_mv.row = ref_block_hash.y - y_pos;
+      if (!av2_is_fullmv_in_range(mv_limits, hash_mv,
+                                  ms_params->mv_cost_params.pb_mv_precision))
+        continue;
+      int refCost = get_mvpred_var_cost(ms_params, &hash_mv);
+      // int cur_intrabc_mode = 0;
+      // int cur_intrabc_drl_idx = 0;
+      // int_mv cur_ref_bv;
+      // cur_ref_bv.as_mv = *(ms_params->mv_cost_params.ref_mv);
+      // int_mv cur_bv;
+      // cur_bv.as_mv = get_mv_from_fullmv(&hash_mv);
+      //
+      // int cur_dist = refCost - av2_get_mv_err_cost(&cur_bv.as_mv,
+      //                                              &ms_params->mv_cost_params);
+      // int cur_rate = av2_pick_ref_bv(
+      //     &hash_mv, ms_params->cm->features.max_bvp_drl_bits, ms_params);
+      // if (cur_rate != INT_MAX) {
+      //   cur_ref_bv.as_mv = mbmi->ref_bv.as_mv;
+      //   cur_intrabc_drl_idx = mbmi->intrabc_drl_idx;
+      //   cur_intrabc_mode = mbmi->intrabc_mode;
+      //   assert(cur_intrabc_mode == 0);
+      //   refCost = cur_dist + cur_rate;
+      // }
+      if (refCost < best_hash_cost) {
+        best_hash_cost = refCost;
+        *best_mv = hash_mv;
+        // best_intrabc_mode = cur_intrabc_mode;
+        // best_intrabc_drl_idx = cur_intrabc_drl_idx;
+        // best_ref_bv = cur_ref_bv;
+      }
+    }
+  }
+  // mbmi->ref_bv = best_ref_bv;
+  // mbmi->intrabc_drl_idx = best_intrabc_drl_idx;
+  // mbmi->intrabc_mode = best_intrabc_mode;
+  return best_hash_cost;
+}
 //
 //// =============================================================================
 ////  Subpixel Motion Search: Translational

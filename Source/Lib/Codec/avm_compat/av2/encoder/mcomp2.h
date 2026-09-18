@@ -346,10 +346,10 @@ int av2_full_pixel_search(const FULLPEL_MV start_mv,
                           const int step_param, int *cost_list,
                           FULLPEL_MV *best_mv, FULLPEL_MV *second_best_mv);
 //
-//int av2_intrabc_hash_search(const struct AV2_COMP *cpi, const MACROBLOCKD *xd,
-//                            const FULLPEL_MOTION_SEARCH_PARAMS *ms_params,
-//                            IntraBCHashInfo *intrabc_hash_info,
-//                            FULLPEL_MV *best_mv);
+struct intrabc_hash_info;
+int av2_intrabc_hash_search(const FULLPEL_MOTION_SEARCH_PARAMS *ms_params,
+                            struct intrabc_hash_info *intrabc_hash_info,
+                            FULLPEL_MV *best_mv);
 
 static INLINE int av2_is_fullmv_in_range(const FullMvLimits *mv_limits,
                                          FULLPEL_MV mv,

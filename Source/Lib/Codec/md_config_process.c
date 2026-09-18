@@ -338,24 +338,12 @@ SvtErrorType svt_aom_mode_decision_configuration_context_ctor(ThreadContext*   t
     return SVT_ErrorNone;
 }
 
-SvtErrorType svt_av2_hash_table_create(HashTable* p_hash_table);
-int32_t      svt_aom_noise_log1p_fp16(int32_t noise_level_fp16);
+int32_t svt_aom_noise_log1p_fp16(int32_t noise_level_fp16);
 
 static void generate_ibc_data(PictureControlSet* pcs) {
     const int pic_width  = pcs->ppcs->aligned_width;
     const int pic_height = pcs->ppcs->aligned_height;
 
-    uint32_t* block_hash_values[2];
-    int       j;
-
-    for (j = 0; j < 2; j++) {
-        SVT_MALLOC_ARRAY_NO_CHECK(block_hash_values[j], pic_width * pic_height);
-    }
-    svt_aom_rtime_alloc_svt_av2_hash_table_create(&pcs->hash_table);
-    Yv12BufferConfig cpi_source;
-    svt_aom_link_eb_to_aom_buffer_desc_8bit(pcs->ppcs->enhanced_pic, &cpi_source);
-    svt_av2_generate_block_2x2_hash_value(&cpi_source, block_hash_values[0]);
-    uint8_t       src_idx     = 0;
     const uint8_t max_sb_size = pcs->ppcs->intrabc_ctrls.max_block_size_hash;
     const int      part_lvl    = pcs->scs->allintra ? get_partition_level_allintra(pcs->enc_mode)
         : pcs->scs->static_config.rtc               ? get_partition_level_rtc(pcs->enc_mode)
@@ -363,21 +351,44 @@ static void generate_ibc_data(PictureControlSet* pcs) {
     PartitionCtrls part_ctrls  = {0};
     set_partition_ctrls(&part_ctrls, part_lvl);
     const uint8_t enable_4x4 = part_ctrls.enable_4xN_blocks;
-    for (int size = 4; size <= max_sb_size; size <<= 1, src_idx = !src_idx) {
-        const uint8_t dst_idx = !src_idx;
-        svt_av2_generate_block_hash_value(&cpi_source, size, block_hash_values[src_idx], block_hash_values[dst_idx]);
-        if (size != 4 || enable_4x4) {
-            svt_aom_rtime_alloc_svt_av2_add_to_hash_map_by_row_with_precal_data(
-                &pcs->hash_table,
-                block_hash_values[dst_idx],
-                pic_width,
-                pic_height,
-                size,
-                pcs->ppcs->intrabc_ctrls.max_cand_per_bucket);
+
+    // --- AVM IBC hash dictionary (24-bit CRC). ---
+    // Drives the libavm passes (dual hash + same-info filter), on the 16-bit input_frame16bit.
+    // The table is stored on pcs; the per-context query CRC/scratch is wired separately (md_process).
+    // Dims are aligned so the position indexing is consistent with the block origins used at query time.
+    {
+        IntraBCHashInfo* info   = &pcs->intrabc_hash_info;
+        const uint16_t*  y16    = (const uint16_t*)pcs->input_frame16bit->y_buffer; // picture (0,0)
+        const int        stride = pcs->input_frame16bit->y_stride;
+        const int        cw     = pic_width;
+        const int        ch     = pic_height;
+
+        av2_hash_table_init(info); // init the two 24-bit CRCs (once per pcs) + null the table
+        av2_hash_table_create(&info->intrabc_hash_table);
+
+        uint32_t* avm_hash[2][2];
+        int8_t*   avm_same[2][3];
+        for (int k = 0; k < 2; k++) {
+            for (int hj = 0; hj < 2; hj++) SVT_MALLOC_ARRAY_NO_CHECK(avm_hash[k][hj], cw * ch);
+            for (int sj = 0; sj < 3; sj++) SVT_MALLOC_ARRAY_NO_CHECK(avm_same[k][sj], cw * ch);
         }
-    }
-    for (j = 0; j < 2; j++) {
-        SVT_FREE_ARRAY(block_hash_values[j]);
+
+        av2_generate_block_2x2_hash_value(info, y16, stride, cw, ch, avm_hash[0], avm_same[0]);
+        int a_src = 0;
+        for (int size = 4; size <= max_sb_size; size <<= 1, a_src = !a_src) {
+            const int a_dst = !a_src;
+            av2_generate_block_hash_value(
+                info, cw, ch, size, avm_hash[a_src], avm_hash[a_dst], avm_same[a_src], avm_same[a_dst]);
+            if (size != 4 || enable_4x4) {
+                av2_add_to_hash_map_by_row_with_precal_data(
+                    &info->intrabc_hash_table, avm_hash[a_dst], avm_same[a_dst][2], cw, ch, size);
+            }
+        }
+
+        for (int k = 0; k < 2; k++) {
+            for (int hj = 0; hj < 2; hj++) SVT_FREE_ARRAY(avm_hash[k][hj]);
+            for (int sj = 0; sj < 3; sj++) SVT_FREE_ARRAY(avm_same[k][sj]);
+        }
     }
 }
 

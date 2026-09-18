@@ -1644,11 +1644,11 @@ static void update_sb_cdf_and_rate_est(PictureControlSet* pcs, EncDecContext* ed
                                   ppcs->av2_cm->features.cur_frame_force_integer_mv,
                                   ppcs->av2_cm->features.fr_mv_precision,
                                   &ed_ctx->md_ctx->rate_est_table->mv_costs);
-            if (ppcs->av2_cm->features.allow_intrabc) {
-                svt_av2_fill_dv_costs(&ed_ctx->md_ctx->rate_est_table->dv_costs,
-                                      &pcs->ec_ctx_array[sb_index],
-                                      &ed_ctx->md_ctx->rate_est_table->mv_costs);
-            }
+        }
+        if (ppcs->av2_cm->features.allow_intrabc) {
+            svt_av2_fill_dv_costs(&ed_ctx->md_ctx->rate_est_table->dv_costs,
+                                  &pcs->ec_ctx_array[sb_index],
+                                  &ed_ctx->md_ctx->rate_est_table->mv_costs);
         }
     }
     // Per-SB rate-est refresh of the coeff costs (adaptive: uses this SB's propagated CDF context)
@@ -1774,11 +1774,11 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                                           ppcs->av2_cm->features.cur_frame_force_integer_mv,
                                           ppcs->av2_cm->features.fr_mv_precision,
                                           &ed_ctx->md_ctx->rate_est_table->mv_costs);
-                    if (ppcs->av2_cm->features.allow_intrabc) {
-                        svt_av2_fill_dv_costs(&ed_ctx->md_ctx->rate_est_table->dv_costs,
-                                              &pcs->md_frame_context,
-                                              &ed_ctx->md_ctx->rate_est_table->mv_costs);
-                    }
+                }
+                if (ppcs->av2_cm->features.allow_intrabc) {
+                    svt_av2_fill_dv_costs(&ed_ctx->md_ctx->rate_est_table->dv_costs,
+                                          &pcs->md_frame_context,
+                                          &ed_ctx->md_ctx->rate_est_table->mv_costs);
                 }
             }
             if (!pcs->cdf_ctrl.update_coef) {

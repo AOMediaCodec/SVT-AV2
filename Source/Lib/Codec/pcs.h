@@ -30,7 +30,7 @@
 #include "av1_common.h"
 
 #include "av1me.h"
-#include "hash_motion.h"
+#include "av2/encoder/hash_motion.h"
 #include "firstpass.h"
 #include "avm_compat/av2/common/av2_common_int.h"
 #include "avm_compat/av2/encoder/block.h"
@@ -375,7 +375,7 @@ typedef struct PictureControlSet {
     EncMode          enc_mode;
     InputCoeffLvl    coeff_lvl;
     SearchSiteConfig ss_cfg; // CHKN this might be a seq based
-    HashTable        hash_table;
+    IntraBCHashInfo  intrabc_hash_info;
 
     FRAME_CONTEXT* ec_ctx_array;
 
