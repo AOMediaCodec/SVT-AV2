@@ -158,7 +158,7 @@ typedef struct MacroblockdPlane {
 /**************************************
  * Picture Control Set
  **************************************/
-#define MAX_MESH_STEP 4
+#define AV1_MAX_MESH_STEP 4
 
 typedef struct MeshPattern {
     int range;
@@ -688,7 +688,7 @@ typedef struct IntrabcCtrls {
     uint64_t
         exhaustive_mesh_thresh; // SAD threshold to trigger exhaustive mesh search (set to INF to always allow mesh search)
     int32_t mesh_search_mv_diff_threshold; // Skip mesh search if MV change after diamond search is below this threshold
-    MeshPattern mesh_patterns[MAX_MESH_STEP]; // Mesh search patterns
+    MeshPattern mesh_patterns[AV1_MAX_MESH_STEP]; // Mesh search patterns
     bool        mesh_qp_scaling; // Scale mesh search ranges based on QP
 } IntrabcCtrls;
 

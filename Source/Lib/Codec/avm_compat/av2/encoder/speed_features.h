@@ -26,12 +26,12 @@ extern "C" {
 // /*! @file */
 //
 // /*!\cond */
-// #define MAX_MESH_STEP 4
+#define MAX_MESH_STEP 4
 //
-// typedef struct MESH_PATTERN {
-//   int range;
-//   int interval;
-// } MESH_PATTERN;
+typedef struct MESH_PATTERN {
+  int range;
+  int interval;
+} MESH_PATTERN;
 //
 // enum {
 //   INTRA_ALL = (1 << DC_PRED) | (1 << V_PRED) | (1 << H_PRED) | (1 << D45_PRED) |

@@ -825,7 +825,7 @@ void* svt_aom_mode_decision_configuration_kernel(void* input_ptr) {
 
                 MeshPattern* mesh_patterns = intraBC_ctrls->mesh_patterns;
 
-                for (int i = 0; i < MAX_MESH_STEP; i++) {
+                for (int i = 0; i < AV1_MAX_MESH_STEP; i++) {
                     mesh_patterns[i].range = DIVIDE_AND_ROUND(mesh_patterns[i].range * q_weight, q_weight_denom);
                 }
             }
