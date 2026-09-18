@@ -3395,12 +3395,8 @@ uint8_t svt_aom_get_cwp_level_allintra(EncMode enc_mode) {
 }
 
 uint8_t svt_aom_get_tip_level(EncMode enc_mode) {
-    uint8_t tip_level;
-    if (enc_mode <= ENC_M0) {
-        tip_level = 1;
-    } else {
-        tip_level = 2;
-    }
+    (void)enc_mode;
+    uint8_t tip_level = 1;
     return tip_level;
 }
 
@@ -3411,21 +3407,39 @@ void set_tip_ctrls(TipCtrls* ctrls, uint8_t tip_level) {
         ctrls->hole_fill          = 0;
         ctrls->newmv_search_range = 0;
         ctrls->tip_refinemv       = 0;
-        ctrls->opfl_refine        = 0;
         break;
     case 1:
         ctrls->enabled            = 1;
         ctrls->hole_fill          = 1;
         ctrls->newmv_search_range = 4;
         ctrls->tip_refinemv       = 1;
-        ctrls->opfl_refine        = 1;
+        break;
+    default:
+        assert(0);
+        break;
+    }
+}
+
+uint8_t svt_aom_get_opfl_level(EncMode enc_mode) {
+    uint8_t opfl_level;
+    if (enc_mode <= ENC_M0) {
+        opfl_level = 1;
+    } else {
+        opfl_level = 2;
+    }
+    return opfl_level;
+}
+
+void set_opfl_ctrls(OpflCtrls* ctrls, uint8_t opfl_level) {
+    switch (opfl_level) {
+    case 0:
+        ctrls->refine = 0;
+        break;
+    case 1:
+        ctrls->refine = 1;
         break;
     case 2:
-        ctrls->enabled            = 1;
-        ctrls->hole_fill          = 1;
-        ctrls->newmv_search_range = 4;
-        ctrls->tip_refinemv       = 1;
-        ctrls->opfl_refine        = 2;
+        ctrls->refine = 2;
         break;
     default:
         assert(0);
