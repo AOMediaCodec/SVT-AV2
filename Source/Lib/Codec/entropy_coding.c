@@ -756,6 +756,10 @@ int svt_aom_is_interintra_allowed(const MbModeInfo* mbmi) {
 int svt_aom_is_interintra_wedge_used(BlockSize bsize);
 
 //------------- AV2 section : other files --------
+static AVM_INLINE void av2_write_coeffs_txb_facade(avm_writer* w, const AV2_COMMON* cm, MACROBLOCK* const x,
+                                                   MACROBLOCKD* xd, const MB_MODE_INFO* mbmi, int plane, int block,
+                                                   int blk_row, int blk_col, TX_SIZE tx_size);
+
 void av2_write_intra_coeffs_mb(const AV2_COMMON* const cm, MACROBLOCK* x, avm_writer* w, BLOCK_SIZE bsize) {
     MACROBLOCKD*              xd   = &x->e_mbd;
     const MB_MODE_INFO* const mbmi = xd->mi[0];
@@ -895,116 +899,21 @@ void av2_write_intra_coeffs_mb(const AV2_COMMON* const cm, MACROBLOCK* x, avm_wr
                                     // because the transform information for both planes are
                                     // needed at once at the decoder side.
                                     if (plane == AVM_PLANE_V && is_cctx_allowed(cm, xd)) {
-                                        struct macroblockd_plane* const pd_u       = &xd->plane[AVM_PLANE_U];
-                                        const BLOCK_SIZE                uv_bsize_u = get_mb_plane_block_size(
-                                            xd, mbmi, AVM_PLANE_U, pd_u->subsampling_x, pd_u->subsampling_y);
-                                        TXB_CTX txb_ctx_u;
-                                        get_txb_ctx(
-                                            uv_bsize_u,
-                                            tx_size,
-                                            AVM_PLANE_U,
-                                            pd_u->above_entropy_context + blk_col,
-                                            pd_u->left_entropy_context + blk_row,
-                                            &txb_ctx_u,
-                                            mbmi->fsc_mode[xd->tree_type == CHROMA_PART] && cm->seq_params.enable_fsc);
-                                        CB_COEFF_BUFFER* cb_coef_buff_u = x->cb_coef_buff;
-                                        const int        txb_offset_u   = x->mbmi_ext_frame->cb_offset[AVM_PLANE_U] /
-                                            (TX_SIZE_W_MIN * TX_SIZE_H_MIN);
-                                        uint8_t* const entropy_ctx_u = cb_coef_buff_u->entropy_ctx[AVM_PLANE_U] +
-                                            txb_offset_u;
-                                        entropy_ctx_u[block[AVM_PLANE_U]] =
-                                            (uint8_t)((txb_ctx_u.txb_skip_ctx & TXB_SKIP_CTX_MASK) |
-                                                      (txb_ctx_u.dc_sign_ctx << DC_SIGN_CTX_SHIFT));
-
-                                        const int code_rest_u = av2_write_sig_txtype(
-                                            cm, x, w, blk_row, blk_col, AVM_PLANE_U, block[AVM_PLANE_U], tx_size);
-                                        if (code_rest_u) {
-                                            av2_write_coeffs_txb(
-                                                cm, x, w, blk_row, blk_col, AVM_PLANE_U, block[AVM_PLANE_U], tx_size);
-                                        }
-
-                                        const TX_TYPE tx_type_u = av2_get_tx_type(
-                                            xd,
-                                            get_plane_type(AVM_PLANE_U),
-                                            blk_row,
-                                            blk_col,
-                                            tx_size,
-                                            is_reduced_tx_set_used(cm, get_plane_type(AVM_PLANE_U)));
-                                        const uint16_t eob_u =
-                                            cb_coef_buff_u->eobs[AVM_PLANE_U][txb_offset_u + block[AVM_PLANE_U]];
-                                        uint8_t cul_level_u = 0;
-                                        if (eob_u > 0) {
-                                            const tran_low_t* tc_u = cb_coef_buff_u->tcoeff[AVM_PLANE_U] +
-                                                x->mbmi_ext_frame->cb_offset[AVM_PLANE_U] +
-                                                BLOCK_OFFSET(block[AVM_PLANE_U]);
-                                            const SCAN_ORDER* const scan_order_u = get_scan(tx_size,
-                                                                                            tx_type_u.primary_tx);
-                                            cul_level_u = av2_get_txb_entropy_context(tc_u, scan_order_u, eob_u);
-                                        }
-                                        av2_set_entropy_contexts(
-                                            xd, pd_u, AVM_PLANE_U, uv_bsize_u, tx_size, cul_level_u, blk_col, blk_row);
-
+                                        av2_write_coeffs_txb_facade(w,
+                                                                    cm,
+                                                                    x,
+                                                                    xd,
+                                                                    mbmi,
+                                                                    AVM_PLANE_U,
+                                                                    block[AVM_PLANE_U],
+                                                                    blk_row,
+                                                                    blk_col,
+                                                                    tx_size);
                                         block[AVM_PLANE_U] += step;
                                     }
 
-                                    // Update the entropy context for this TXB. In libavm this is done during
-                                    // encdec in av2_update_and_record_txb_context. In libavm, the
-                                    // entropy_ctx is first assigned the txb_skip_ctx, then later is |= to include
-                                    // the dc_sign_ctx. Here it is updated as one shot.
-                                    TXB_CTX txb_ctx;
-                                    get_txb_ctx(
-                                        plane_bsize,
-                                        tx_size,
-                                        plane,
-                                        pd->above_entropy_context + blk_col,
-                                        pd->left_entropy_context + blk_row,
-                                        &txb_ctx,
-                                        mbmi->fsc_mode[xd->tree_type == CHROMA_PART] && cm->seq_params.enable_fsc);
-                                    CB_COEFF_BUFFER* cb_coef_buff = x->cb_coef_buff;
-                                    const int        txb_offset   = x->mbmi_ext_frame->cb_offset[plane] /
-                                        (TX_SIZE_W_MIN * TX_SIZE_H_MIN);
-                                    uint8_t* const entropy_ctx = cb_coef_buff->entropy_ctx[plane] + txb_offset;
-                                    entropy_ctx[block[plane]]  = (uint8_t)((txb_ctx.txb_skip_ctx & TXB_SKIP_CTX_MASK) |
-                                                                           (txb_ctx.dc_sign_ctx << DC_SIGN_CTX_SHIFT));
-
-                                    const int code_rest = av2_write_sig_txtype(
-                                        cm, x, w, blk_row, blk_col, plane, block[plane], tx_size);
-                                    const TX_TYPE tx_type = av2_get_tx_type(
-                                        xd,
-                                        get_plane_type(plane),
-                                        blk_row,
-                                        blk_col,
-                                        tx_size,
-                                        is_reduced_tx_set_used(cm, get_plane_type(plane)));
-                                    if (code_rest) {
-                                        //if (((cm->seq_params.enable_fsc &&
-                                        //    mbmi->fsc_mode[xd->tree_type == CHROMA_PART] &&
-                                        //    get_primary_tx_type(tx_type) == IDTX &&
-                                        //    plane == PLANE_TYPE_Y) ||
-                                        //    use_inter_fsc(cm, plane, tx_type, is_inter))) {
-                                        //    av2_write_coeffs_txb_skip(cm, x, w, blk_row, blk_col,
-                                        //        plane, block[plane], tx_size);
-                                        //}
-                                        //else {
-                                        av2_write_coeffs_txb(cm, x, w, blk_row, blk_col, plane, block[plane], tx_size);
-                                        //}
-                                    }
-
-                                    // Update neighbour arrays: compute cul_level from actual coefficients
-                                    // so neighboring blocks use the correct txb_skip_ctx (matches decoder).
-                                    {
-                                        const uint16_t eob       = cb_coef_buff->eobs[plane][txb_offset + block[plane]];
-                                        uint8_t        cul_level = 0;
-                                        if (eob > 0) {
-                                            const tran_low_t* tc = cb_coef_buff->tcoeff[plane] +
-                                                x->mbmi_ext_frame->cb_offset[plane] + BLOCK_OFFSET(block[plane]);
-                                            const SCAN_ORDER* const scan_order = get_scan(tx_size, tx_type.primary_tx);
-                                            cul_level = av2_get_txb_entropy_context(tc, scan_order, eob);
-                                        }
-                                        av2_set_entropy_contexts(
-                                            xd, pd, plane, plane_bsize, tx_size, cul_level, blk_col, blk_row);
-                                    }
-
+                                    av2_write_coeffs_txb_facade(
+                                        w, cm, x, xd, mbmi, plane, block[plane], blk_row, blk_col, tx_size);
                                     block[plane] += step;
                                 }
                             }
@@ -1583,9 +1492,9 @@ static AVM_INLINE void pack_map_tokens(const MACROBLOCKD* xd, avm_writer* w, con
     *tp = p;
 }
 
-static AVM_INLINE void av2_write_coeffs_txb_facade(avm_writer* w, AV2_COMMON* cm, MACROBLOCK* const x, MACROBLOCKD* xd,
-                                                   MB_MODE_INFO* mbmi, int plane, int block, int blk_row, int blk_col,
-                                                   TX_SIZE tx_size) {
+static AVM_INLINE void av2_write_coeffs_txb_facade(avm_writer* w, const AV2_COMMON* cm, MACROBLOCK* const x,
+                                                   MACROBLOCKD* xd, const MB_MODE_INFO* mbmi, int plane, int block,
+                                                   int blk_row, int blk_col, TX_SIZE tx_size) {
     //CHKN
     // Update the entropy context for this TXB. In libavm this is done during
     // encdec in av2_update_and_record_txb_context. In libavm, the
