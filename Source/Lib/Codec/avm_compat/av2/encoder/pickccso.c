@@ -57,7 +57,16 @@ typedef struct {
     uint64_t* training_dist_block;
     int*      reuse_total_class_err[CCSO_INPUT_INTERVAL][CCSO_INPUT_INTERVAL][CCSO_BAND_NUM];
     int*      reuse_total_class_cnt[CCSO_INPUT_INTERVAL][CCSO_INPUT_INTERVAL][CCSO_BAND_NUM];
+
+    int* class_err_slab; // backs total_class_err
+    int* class_cnt_slab; // backs total_class_cnt
+    int* class_err_bo_slab; // backs total_class_err_bo
+    int* class_cnt_bo_slab; // backs total_class_cnt_bo
+    int* reuse_class_err_slab; // backs reuse_total_class_err
+    int* reuse_class_cnt_slab; // backs reuse_total_class_cnt
 } CcsoCtx;
+
+#define CCSO_CLASS_STATS_ENTRIES (CCSO_INPUT_INTERVAL * CCSO_INPUT_INTERVAL * CCSO_BAND_NUM)
 
 const int ccso_offset[8] = {-10, -7, -3, -1, 0, 1, 3, 7};
 const int ccso_scale[4]  = {1, 2, 3, 4};
@@ -234,14 +243,8 @@ static void ccso_pre_compute_class_err(CcsoCtx* ctx, MACROBLOCKD* xd, const int 
 
     // Initialize total class error and count for each band to reuse
     if (reuse_ccso_class_info(cm)) {
-        for (int d0 = 0; d0 < CCSO_INPUT_INTERVAL; d0++) {
-            for (int d1 = 0; d1 < CCSO_INPUT_INTERVAL; d1++) {
-                for (int band_num = 0; band_num < CCSO_BAND_NUM; band_num++) {
-                    av2_zero_array(ctx->reuse_total_class_err[d0][d1][band_num], sb_count);
-                    av2_zero_array(ctx->reuse_total_class_cnt[d0][d1][band_num], sb_count);
-                }
-            }
-        }
+        av2_zero_array(ctx->reuse_total_class_err[0][0][0], CCSO_CLASS_STATS_ENTRIES * sb_count);
+        av2_zero_array(ctx->reuse_total_class_cnt[0][0][0], CCSO_CLASS_STATS_ENTRIES * sb_count);
     }
 
     for (int y = 0; y < pic_height; y += blk_size_y) {
@@ -310,16 +313,11 @@ static void ccso_pre_compute_class_err(CcsoCtx* ctx, MACROBLOCKD* xd, const int 
 
     // Store the computed error and count to reuse the same for a given band
     if (reuse_ccso_class_info(cm)) {
-        for (int d0 = 0; d0 < CCSO_INPUT_INTERVAL; d0++) {
-            for (int d1 = 0; d1 < CCSO_INPUT_INTERVAL; d1++) {
-                for (int band_num = 0; band_num < CCSO_BAND_NUM; band_num++) {
-                    av2_copy_array(
-                        ctx->reuse_total_class_err[d0][d1][band_num], ctx->total_class_err[d0][d1][band_num], fb_idx);
-                    av2_copy_array(
-                        ctx->reuse_total_class_cnt[d0][d1][band_num], ctx->total_class_cnt[d0][d1][band_num], fb_idx);
-                }
-            }
-        }
+        assert(fb_idx == sb_count);
+        av2_copy_array(
+            ctx->reuse_total_class_err[0][0][0], ctx->total_class_err[0][0][0], CCSO_CLASS_STATS_ENTRIES * sb_count);
+        av2_copy_array(
+            ctx->reuse_total_class_cnt[0][0][0], ctx->total_class_cnt[0][0][0], CCSO_CLASS_STATS_ENTRIES * sb_count);
     }
 }
 
@@ -1154,44 +1152,50 @@ static void derive_ccso_filter(CcsoCtx* ctx, AV2_COMMON* cm, const int plane, MA
     const int ss_y = xd->plane[plane].subsampling_y;
     /*const int sb_unit_size_x = (1 << log2_filter_unit_size_x >> (MI_SIZE_LOG2 - ss_x));
     const int sb_unit_size_y = (1 << log2_filter_unit_size_y >> (MI_SIZE_LOG2 - ss_y));*/
-    for (int d0 = 0; d0 < CCSO_INPUT_INTERVAL; d0++) {
-        for (int d1 = 0; d1 < CCSO_INPUT_INTERVAL; d1++) {
-            for (int band_num = 0; band_num < CCSO_BAND_NUM; band_num++) {
-                /*ctx->total_class_err[d0][d1][band_num] = avm_malloc(
-            sizeof(*ctx->total_class_err[d0][d1][band_num]) * sb_count);
-        ctx->total_class_cnt[d0][d1][band_num] = avm_malloc(
-            sizeof(*ctx->total_class_cnt[d0][d1][band_num]) * sb_count);*/
-                SVT_MALLOC_NO_CHECK(ctx->total_class_err[d0][d1][band_num],
-                                    sizeof(*ctx->total_class_err[d0][d1][band_num]) * sb_count);
-                SVT_MALLOC_NO_CHECK(ctx->total_class_cnt[d0][d1][band_num],
-                                    sizeof(*ctx->total_class_cnt[d0][d1][band_num]) * sb_count);
-            }
-        }
-    }
-    for (int band_num = 0; band_num < CCSO_BAND_NUM; band_num++) {
-        //ctx->total_class_err_bo[band_num] =
-        //    avm_malloc(sizeof(*ctx->total_class_err_bo[band_num]) * sb_count);
-        //ctx->total_class_cnt_bo[band_num] =
-        //    avm_malloc(sizeof(*ctx->total_class_cnt_bo[band_num]) * sb_count);
-        SVT_MALLOC_NO_CHECK(ctx->total_class_err_bo[band_num], sizeof(*ctx->total_class_err_bo[band_num]) * sb_count);
-        SVT_MALLOC_NO_CHECK(ctx->total_class_cnt_bo[band_num], sizeof(*ctx->total_class_cnt_bo[band_num]) * sb_count);
-    }
-    // Allocate memory required to store class error and class count
-    // for reusing the same for a given band
-    if (reuse_ccso_class_info(cm)) {
-        for (int d0 = 0; d0 < CCSO_INPUT_INTERVAL; d0++) {
-            for (int d1 = 0; d1 < CCSO_INPUT_INTERVAL; d1++) {
-                for (int band_num = 0; band_num < CCSO_BAND_NUM; band_num++) {
-                    //ctx->reuse_total_class_err[d0][d1][band_num] = avm_malloc(
-                    //    sizeof(*ctx->reuse_total_class_err[d0][d1][band_num]) * sb_count);
-                    //ctx->reuse_total_class_cnt[d0][d1][band_num] = avm_malloc(
-                    //    sizeof(*ctx->reuse_total_class_cnt[d0][d1][band_num]) * sb_count);
-                    SVT_MALLOC_NO_CHECK(ctx->reuse_total_class_err[d0][d1][band_num],
-                                        sizeof(*ctx->reuse_total_class_err[d0][d1][band_num]) * sb_count);
-                    SVT_MALLOC_NO_CHECK(ctx->reuse_total_class_cnt[d0][d1][band_num],
-                                        sizeof(*ctx->reuse_total_class_cnt[d0][d1][band_num]) * sb_count);
-                }
-            }
+    {
+        int* p;
+        SVT_MALLOC_NO_CHECK(ctx->class_err_slab, sizeof(*ctx->class_err_slab) * CCSO_CLASS_STATS_ENTRIES * sb_count);
+        p = ctx->class_err_slab;
+        for (int d0 = 0; d0 < CCSO_INPUT_INTERVAL; d0++)
+            for (int d1 = 0; d1 < CCSO_INPUT_INTERVAL; d1++)
+                for (int band_num = 0; band_num < CCSO_BAND_NUM; band_num++, p += sb_count)
+                    ctx->total_class_err[d0][d1][band_num] = p;
+
+        SVT_MALLOC_NO_CHECK(ctx->class_cnt_slab, sizeof(*ctx->class_cnt_slab) * CCSO_CLASS_STATS_ENTRIES * sb_count);
+        p = ctx->class_cnt_slab;
+        for (int d0 = 0; d0 < CCSO_INPUT_INTERVAL; d0++)
+            for (int d1 = 0; d1 < CCSO_INPUT_INTERVAL; d1++)
+                for (int band_num = 0; band_num < CCSO_BAND_NUM; band_num++, p += sb_count)
+                    ctx->total_class_cnt[d0][d1][band_num] = p;
+
+        SVT_MALLOC_NO_CHECK(ctx->class_err_bo_slab, sizeof(*ctx->class_err_bo_slab) * CCSO_BAND_NUM * sb_count);
+        p = ctx->class_err_bo_slab;
+        for (int band_num = 0; band_num < CCSO_BAND_NUM; band_num++, p += sb_count)
+            ctx->total_class_err_bo[band_num] = p;
+
+        SVT_MALLOC_NO_CHECK(ctx->class_cnt_bo_slab, sizeof(*ctx->class_cnt_bo_slab) * CCSO_BAND_NUM * sb_count);
+        p = ctx->class_cnt_bo_slab;
+        for (int band_num = 0; band_num < CCSO_BAND_NUM; band_num++, p += sb_count)
+            ctx->total_class_cnt_bo[band_num] = p;
+
+        // Allocate memory required to store class error and class count
+        // for reusing the same for a given band
+        if (reuse_ccso_class_info(cm)) {
+            SVT_MALLOC_NO_CHECK(ctx->reuse_class_err_slab,
+                                sizeof(*ctx->reuse_class_err_slab) * CCSO_CLASS_STATS_ENTRIES * sb_count);
+            p = ctx->reuse_class_err_slab;
+            for (int d0 = 0; d0 < CCSO_INPUT_INTERVAL; d0++)
+                for (int d1 = 0; d1 < CCSO_INPUT_INTERVAL; d1++)
+                    for (int band_num = 0; band_num < CCSO_BAND_NUM; band_num++, p += sb_count)
+                        ctx->reuse_total_class_err[d0][d1][band_num] = p;
+
+            SVT_MALLOC_NO_CHECK(ctx->reuse_class_cnt_slab,
+                                sizeof(*ctx->reuse_class_cnt_slab) * CCSO_CLASS_STATS_ENTRIES * sb_count);
+            p = ctx->reuse_class_cnt_slab;
+            for (int d0 = 0; d0 < CCSO_INPUT_INTERVAL; d0++)
+                for (int d1 = 0; d1 < CCSO_INPUT_INTERVAL; d1++)
+                    for (int band_num = 0; band_num < CCSO_BAND_NUM; band_num++, p += sb_count)
+                        ctx->reuse_total_class_cnt[d0][d1][band_num] = p;
         }
     }
 
@@ -1352,14 +1356,12 @@ static void derive_ccso_filter(CcsoCtx* ctx, AV2_COMMON* cm, const int plane, MA
                             const int shift_bits = cm->seq_params.bit_depth - max_band_log2;
                             const int max_band   = 1 << max_band_log2;
                             if (ccso_bo_only) {
-                                for (int band_num = 0; band_num < CCSO_BAND_NUM; band_num++) {
-                                    memset(ctx->total_class_err_bo[band_num],
-                                           0,
-                                           sizeof(*ctx->total_class_err_bo[band_num]) * sb_count);
-                                    memset(ctx->total_class_cnt_bo[band_num],
-                                           0,
-                                           sizeof(*ctx->total_class_cnt_bo[band_num]) * sb_count);
-                                }
+                                memset(ctx->total_class_err_bo[0],
+                                       0,
+                                       sizeof(*ctx->total_class_err_bo[0]) * CCSO_BAND_NUM * sb_count);
+                                memset(ctx->total_class_cnt_bo[0],
+                                       0,
+                                       sizeof(*ctx->total_class_cnt_bo[0]) * CCSO_BAND_NUM * sb_count);
                                 ccso_pre_compute_class_err_bo(ctx,
                                                               xd,
                                                               plane,
@@ -1372,14 +1374,12 @@ static void derive_ccso_filter(CcsoCtx* ctx, AV2_COMMON* cm, const int plane, MA
                             } else {
                                 for (int d0 = 0; d0 < max_edge_interval; d0++) {
                                     for (int d1 = 0; d1 < max_edge_interval; d1++) {
-                                        for (int band_num = 0; band_num < max_band; band_num++) {
-                                            memset(ctx->total_class_err[d0][d1][band_num],
-                                                   0,
-                                                   sizeof(*ctx->total_class_err[d0][d1][band_num]) * sb_count);
-                                            memset(ctx->total_class_cnt[d0][d1][band_num],
-                                                   0,
-                                                   sizeof(*ctx->total_class_cnt[d0][d1][band_num]) * sb_count);
-                                        }
+                                        memset(ctx->total_class_err[d0][d1][0],
+                                               0,
+                                               sizeof(*ctx->total_class_err[d0][d1][0]) * max_band * sb_count);
+                                        memset(ctx->total_class_cnt[d0][d1][0],
+                                               0,
+                                               sizeof(*ctx->total_class_cnt[d0][d1][0]) * max_band * sb_count);
                                     }
                                 }
                                 if ((init_shift_bits != shift_bits) || !(reuse_ccso_class_info(cm))) {
@@ -1399,18 +1399,12 @@ static void derive_ccso_filter(CcsoCtx* ctx, AV2_COMMON* cm, const int plane, MA
                                     // When the shift_bits same as that of the initial value
                                     // computed before the current loop starts, perform a memcpy
                                     // directly
-                                    for (int d0 = 0; d0 < CCSO_INPUT_INTERVAL; d0++) {
-                                        for (int d1 = 0; d1 < CCSO_INPUT_INTERVAL; d1++) {
-                                            for (int band_num = 0; band_num < CCSO_BAND_NUM; band_num++) {
-                                                av2_copy_array(ctx->total_class_err[d0][d1][band_num],
-                                                               ctx->reuse_total_class_err[d0][d1][band_num],
-                                                               sb_count);
-                                                av2_copy_array(ctx->total_class_cnt[d0][d1][band_num],
-                                                               ctx->reuse_total_class_cnt[d0][d1][band_num],
-                                                               sb_count);
-                                            }
-                                        }
-                                    }
+                                    av2_copy_array(ctx->total_class_err[0][0][0],
+                                                   ctx->reuse_total_class_err[0][0][0],
+                                                   CCSO_CLASS_STATS_ENTRIES * sb_count);
+                                    av2_copy_array(ctx->total_class_cnt[0][0][0],
+                                                   ctx->reuse_total_class_cnt[0][0][0],
+                                                   CCSO_CLASS_STATS_ENTRIES * sb_count);
                                 }
                             }
 
@@ -1888,33 +1882,13 @@ SVT_FREE(ctx->best_filter_control);
 SVT_FREE(src_cls0);
 SVT_FREE(src_cls1);
 
-for (int d0 = 0; d0 < CCSO_INPUT_INTERVAL; d0++) {
-    for (int d1 = 0; d1 < CCSO_INPUT_INTERVAL; d1++) {
-        for (int band_num = 0; band_num < CCSO_BAND_NUM; band_num++) {
-            //avm_free(ctx->total_class_err[d0][d1][band_num]);
-            //avm_free(ctx->total_class_cnt[d0][d1][band_num]);
-            SVT_FREE(ctx->total_class_err[d0][d1][band_num]);
-            SVT_FREE(ctx->total_class_cnt[d0][d1][band_num]);
-        }
-    }
-}
-for (int band_num = 0; band_num < CCSO_BAND_NUM; band_num++) {
-    //avm_free(ctx->total_class_err_bo[band_num]);
-    //avm_free(ctx->total_class_cnt_bo[band_num]);
-    SVT_FREE(ctx->total_class_err_bo[band_num]);
-    SVT_FREE(ctx->total_class_cnt_bo[band_num]);
-}
+SVT_FREE(ctx->class_err_slab);
+SVT_FREE(ctx->class_cnt_slab);
+SVT_FREE(ctx->class_err_bo_slab);
+SVT_FREE(ctx->class_cnt_bo_slab);
 if (reuse_ccso_class_info(cm)) {
-    for (int d0 = 0; d0 < CCSO_INPUT_INTERVAL; d0++) {
-        for (int d1 = 0; d1 < CCSO_INPUT_INTERVAL; d1++) {
-            for (int band_num = 0; band_num < CCSO_BAND_NUM; band_num++) {
-                //avm_free(ctx->reuse_total_class_err[d0][d1][band_num]);
-                //avm_free(ctx->reuse_total_class_cnt[d0][d1][band_num]);
-                SVT_FREE(ctx->reuse_total_class_err[d0][d1][band_num]);
-                SVT_FREE(ctx->reuse_total_class_cnt[d0][d1][band_num]);
-            }
-        }
-    }
+    SVT_FREE(ctx->reuse_class_err_slab);
+    SVT_FREE(ctx->reuse_class_cnt_slab);
 }
 }
 
