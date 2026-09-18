@@ -470,6 +470,10 @@ typedef struct CwpCtrls {
     bool first_drl_only;
 } CwpCtrls;
 
+typedef struct BawpCtrls {
+    bool enabled;
+} BawpCtrls;
+
 typedef struct JmvdCtrls {
     bool    enabled;
     // max drl index to search and inject jmvd candidates for
@@ -818,6 +822,7 @@ typedef struct ModeDecisionContext {
     uint8_t           tip_injection;
     WmCtrls           wm_ctrls;
     CwpCtrls          cwp_ctrls;
+    BawpCtrls         bawp_ctrls;
     JmvdCtrls         jmvd_ctrls;
     AmvdCtrls         amvd_ctrls;
     UvCtrls           uv_ctrls;
