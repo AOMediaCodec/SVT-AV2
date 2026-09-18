@@ -443,6 +443,8 @@ typedef struct WmCtrls {
     // its own before moving to the next) and add a cost-ratio early-out to each; faster but
     // less thorough than jointly refining all of them together each pass
     uint8_t fast_warp_delta_decoupled_search;
+    // Early terminate joint refinement once RD improvement drops below 5% (non-decoupled search only)
+    uint8_t early_term_warp_delta_refine;
 } WmCtrls;
 
 typedef struct CwpCtrls {

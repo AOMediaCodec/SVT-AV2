@@ -2916,7 +2916,8 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
                                         &ms_params,
                                         &ctx->md_rate_est_ctx->mode_costs, /*&prev_best_models,*/
                                         xd->warp_param_stack[ref_frame_type],
-                                        ctx->wm_ctrls.fast_warp_delta_decoupled_search);
+                                        ctx->wm_ctrls.fast_warp_delta_decoupled_search,
+                                        ctx->wm_ctrls.early_term_warp_delta_refine);
                                 }
                             }
 

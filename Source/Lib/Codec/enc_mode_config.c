@@ -3670,6 +3670,7 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level) {
         wm_ctrls->warpmv_mvd_fullpel    = 0;
         wm_ctrls->six_param_warp_delta  = 0;
         wm_ctrls->fast_warp_delta_decoupled_search = 0;
+        wm_ctrls->early_term_warp_delta_refine     = 0;
         break;
     case 1:
         wm_ctrls->enabled               = 1;
@@ -3683,7 +3684,8 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level) {
         wm_ctrls->warpmv_mvd_refs       = 4;
         wm_ctrls->warpmv_mvd_fullpel    = 1;
         wm_ctrls->six_param_warp_delta  = 1;
-        wm_ctrls->fast_warp_delta_decoupled_search = 1;
+        wm_ctrls->fast_warp_delta_decoupled_search = 0;
+        wm_ctrls->early_term_warp_delta_refine     = 1;
         break;
     case 2:
         wm_ctrls->enabled               = 1;
@@ -3698,6 +3700,7 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level) {
         wm_ctrls->warpmv_mvd_fullpel    = 0;
         wm_ctrls->six_param_warp_delta  = 0;
         wm_ctrls->fast_warp_delta_decoupled_search = 0;
+        wm_ctrls->early_term_warp_delta_refine     = 0;
         break;
     case 3:
         wm_ctrls->enabled               = 1;
@@ -3712,6 +3715,7 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level) {
         wm_ctrls->warpmv_mvd_fullpel    = 0;
         wm_ctrls->six_param_warp_delta  = 0;
         wm_ctrls->fast_warp_delta_decoupled_search = 0;
+        wm_ctrls->early_term_warp_delta_refine     = 0;
         break;
     case MAX_WARP_LVL:
         wm_ctrls->enabled               = 1;
@@ -3726,6 +3730,7 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level) {
         wm_ctrls->warpmv_mvd_fullpel    = 0;
         wm_ctrls->six_param_warp_delta  = 0;
         wm_ctrls->fast_warp_delta_decoupled_search = 0;
+        wm_ctrls->early_term_warp_delta_refine     = 0;
         break;
     default:
         assert(0);
