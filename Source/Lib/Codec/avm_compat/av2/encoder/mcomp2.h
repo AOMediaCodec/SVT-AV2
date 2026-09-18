@@ -583,7 +583,8 @@ int av2_pick_warp_delta(const AV2_COMMON *const cm, MACROBLOCKD *xd,
                        const ModeCosts *mode_costs,
                       // warp_mode_info_array *prev_best_models,
                        WARP_CANDIDATE *warp_param_stack,
-                       const int fast_decoupled_search);
+                       const int fast_decoupled_search,
+                       const bool early_term_warp_delta_refine);
 
 int av2_refine_mv_for_base_param_warp_model(
    const AV2_COMMON *const cm, MACROBLOCKD *xd, MB_MODE_INFO *mbmi,
