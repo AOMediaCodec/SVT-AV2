@@ -39,6 +39,8 @@ extern "C" {
 #define CONFIG_REMOVE_DIST_WTD_COMP 1
 // Tuning macros
 #define TUNE_M1_RA          1 // Tune M1 for RA and shift the M1 old levels to M2
+#define CREATE_NEW_M1       1 // Create new M1 to be more closer to M0 (M1 ~2x M0)
+#define SHIFT_M1_TO_M2      1 // Sift the M1 feature to M2
 // Debugging macros
 #define OPT_PADDING                1 // Rewrite svt_aom_generate_padding: use svt_memset per-row for horizontal padding and svt_memcpy for vertical row replication; reduces 4 temp pointers to 2, eliminates sizeof(uint8_t) multiplier.
 #define OPT_ME_STATIC_B64          1 // Complete ME bypass for static 64x64 blocks: if ref0 zero-MV SAD < threshold, skip all HME + integer ME, set all MVs to (0,0), approximate sub-block SADs
