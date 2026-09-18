@@ -1185,6 +1185,7 @@ static void av2_inject_near_candidates(PictureControlSet* pcs, ModeDecisionConte
                     set_most_probable_mv_precision(NULL, &cand->mbmi, NOT_USED_VALUE);
 
                     INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
+                    av2_inject_bawp_candidates(pcs, ctx, cand, &cand_idx);
                     ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv.as_int;
                     ctx->injected_ref_types[ctx->injected_mv_count]     = ref_frame_type;
                     ++ctx->injected_mv_count;
