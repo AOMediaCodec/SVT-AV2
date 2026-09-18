@@ -975,6 +975,12 @@ static INLINE int av2_is_dv_valid(const MV dv, const AV2_COMMON *cm,
       src_sb64_col >=
           active_sb64_col - INTRABC_DELAY_SB64 - sb_64_residual + wf_offset)
     return 0;
+
+  const int active_sb_col_mib = mi_col >> mib_size_log2;
+  const int src_sb_col_mib    = ((src_right_edge >> 3) - 1) >> (mib_size_log2 + MI_SIZE_LOG2);
+  if (src_sb_row + src_sb_col_mib > active_sb_row + active_sb_col_mib)
+    return 0;
+
   return 1;
 }
 
