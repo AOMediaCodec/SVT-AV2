@@ -4492,6 +4492,7 @@ SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContex
 
     for (uint32_t cand_i = 0; cand_i < cand_total_cnt; cand_i++) {
         ModeDecisionCandidate* cand = &ctx->fast_cand_array[cand_i];
+        cand->cctx_type[0]          = CCTX_NONE;
         if (is_intra_mode(cand->block_mi.mode)) {
             // Intra prediction
             if (cand->mbmi.palette_mode_info.palette_size[0] == 0 && cand->block_mi.use_intrabc == 0) {
