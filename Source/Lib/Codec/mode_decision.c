@@ -1,4 +1,4 @@
-﻿/*
+/*
 * Copyright(c) 2019 Intel Corporation
 * Copyright (c) 2016, Alliance for Open Media. All rights reserved
 *
@@ -4467,12 +4467,13 @@ void generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContext* ctx, 
     for (uint32_t cand_i = 0; cand_i < cand_total_cnt; cand_i++) {
         ModeDecisionCandidate* cand = &ctx->fast_cand_array[cand_i];
         cand->cctx_type[0]          = CCTX_NONE;
-        if (is_intra_mode(cand->block_mi.mode)) {
+        if (!is_inter_mode(cand->mbmi.mode)) {
             // Intra prediction
-            if (cand->mbmi.palette_mode_info.palette_size[0] == 0 && cand->block_mi.use_intrabc == 0) {
+            if (cand->mbmi.palette_mode_info.palette_size[0] == 0 &&
+                cand->mbmi.use_intrabc[xd->tree_type == CHROMA_PART] == 0) {
                 cand->cand_class = CAND_CLASS_0;
                 ctx->md_stage_0_count[CAND_CLASS_0]++;
-            } else if (cand->block_mi.use_intrabc == 0) {
+            } else if (cand->mbmi.use_intrabc[xd->tree_type == CHROMA_PART] == 0) {
                 // Palette Prediction
                 cand->cand_class = CAND_CLASS_3;
                 ctx->md_stage_0_count[CAND_CLASS_3]++;
@@ -4482,7 +4483,7 @@ void generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContext* ctx, 
                 ctx->md_stage_0_count[CAND_CLASS_4]++;
             }
         } else { // INTER
-            if (cand->block_mi.mode == SV1_NEWMV || cand->block_mi.mode == SV1_NEW_NEWMV) {
+            if (have_newmv_in_each_reference(cand->mbmi.mode) || have_nearmv_newmv_in_inter_mode(cand->mbmi.mode)) {
                 // MV Prediction
                 cand->cand_class = CAND_CLASS_2;
                 ctx->md_stage_0_count[CAND_CLASS_2]++;
