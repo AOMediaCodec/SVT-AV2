@@ -1054,6 +1054,34 @@ static void av2_inject_optflow_candidates(PictureControlSet* pcs, ModeDecisionCo
     *cand_total_cnt = cand_idx;
 }
 
+static void av2_inject_bawp_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx,
+                                       const ModeDecisionCandidate* base_cand, uint32_t* cand_total_cnt) {
+    AV2_COMMON* const      cm         = pcs->ppcs->av2_cm;
+    ModeDecisionCandidate* cand_array = ctx->fast_cand_array;
+    uint32_t               cand_idx   = *cand_total_cnt;
+    MACROBLOCKD* const     xd         = &ctx->av2x->e_mbd;
+
+    if (!ctx->bawp_ctrls.enabled || !cm->features.enable_bawp ||
+        !av2_allow_bawp(cm, &base_cand->mbmi, xd->mi_row, xd->mi_col)) {
+        return;
+    }
+
+    const int max_bawp_flag = av2_allow_explicit_bawp(&base_cand->mbmi) ? 3 : 1;
+
+    for (int bawp_flag = 1; bawp_flag <= max_bawp_flag; bawp_flag++) {
+        if (cand_idx + 1 >= pcs->ppcs->max_can_count) {
+            break;
+        }
+        ModeDecisionCandidate* cand = &cand_array[cand_idx];
+        *cand                       = *base_cand;
+        cand->mbmi.bawp_flag[0]     = bawp_flag;
+        cand->mbmi.bawp_flag[1]     = 0;
+        INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
+    }
+
+    *cand_total_cnt = cand_idx;
+}
+
 static void av2_inject_tip_near_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t* cand_total_cnt) {
     const AV2_COMMON* const cm         = pcs->ppcs->av2_cm;
     uint32_t                cand_idx   = *cand_total_cnt;
@@ -1955,6 +1983,7 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
                 }
                 INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
                 av2_inject_flex_mv_candidates(pcs, ctx, cand, &cand_total_cnt);
+                av2_inject_bawp_candidates(pcs, ctx, cand, &cand_total_cnt);
                 ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv.as_int;
                 ctx->injected_ref_types[ctx->injected_mv_count]     = ref_frame_type;
                 ++ctx->injected_mv_count;
