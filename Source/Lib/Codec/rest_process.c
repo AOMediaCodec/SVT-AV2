@@ -196,33 +196,33 @@ void svt_av2_publish_reconstruction(PictureControlSet* pcs, Fifo* picture_demux_
 
 #if DEBUG_REF_UNPACK
             //add a pixel per pixel compare to verify 16b vs 8bit
-             {
-                    static const char* plane_name[3] = {"Y", "U", "V"};
-                    const uint8_t*     src8[3]       = {ref8->y_buffer, ref8->u_buffer, ref8->v_buffer};
-                    const uint16_t*    src16[3]      = {
-                        (uint16_t*)ref16->y_buffer, (uint16_t*)ref16->u_buffer, (uint16_t*)ref16->v_buffer};
-                    const uint32_t strd8[3]  = {ref8->y_stride, ref8->u_stride, ref8->v_stride};
-                    const uint32_t strd16[3] = {ref16->y_stride, ref16->u_stride, ref16->v_stride};
-                    const uint32_t w[3]      = {ref8->width, ref8->width >> ss_x, ref8->width >> ss_x};
-                    const uint32_t h[3]      = {ref8->height, ref8->height >> ss_y, ref8->height >> ss_y};
+            {
+                static const char* plane_name[3] = {"Y", "U", "V"};
+                const uint8_t*     src8[3]       = {ref8->y_buffer, ref8->u_buffer, ref8->v_buffer};
+                const uint16_t*    src16[3]      = {
+                    (uint16_t*)ref16->y_buffer, (uint16_t*)ref16->u_buffer, (uint16_t*)ref16->v_buffer};
+                const uint32_t strd8[3]  = {ref8->y_stride, ref8->u_stride, ref8->v_stride};
+                const uint32_t strd16[3] = {ref16->y_stride, ref16->u_stride, ref16->v_stride};
+                const uint32_t w[3]      = {ref8->width, ref8->width >> ss_x, ref8->width >> ss_x};
+                const uint32_t h[3]      = {ref8->height, ref8->height >> ss_y, ref8->height >> ss_y};
 
-                    for (int pl = 0; pl < 3; ++pl) {
-                        for (uint32_t row = 0; row < h[pl]; ++row) {
-                            for (uint32_t col = 0; col < w[pl]; ++col) {
-                                uint8_t  v8  = src8[pl][row * strd8[pl] + col];
-                                uint16_t v16 = src16[pl][row * strd16[pl] + col];
-                                if ((uint16_t)v8 != v16) {
-                                    SVT_LOG("[REF16_VERIFY] plane=%s row=%u col=%u  8b=%u  16b=%u\n",
-                                            plane_name[pl],
-                                            row,
-                                            col,
-                                            v8,
-                                            v16);
-                                }
+                for (int pl = 0; pl < 3; ++pl) {
+                    for (uint32_t row = 0; row < h[pl]; ++row) {
+                        for (uint32_t col = 0; col < w[pl]; ++col) {
+                            uint8_t  v8  = src8[pl][row * strd8[pl] + col];
+                            uint16_t v16 = src16[pl][row * strd16[pl] + col];
+                            if ((uint16_t)v8 != v16) {
+                                SVT_LOG("[REF16_VERIFY] plane=%s row=%u col=%u  8b=%u  16b=%u\n",
+                                        plane_name[pl],
+                                        row,
+                                        col,
+                                        v8,
+                                        v16);
                             }
                         }
                     }
                 }
+            }
 #endif
             // 10-bit: AVM inter prediction reads  samples from reference_picture16b
             if (scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT && ppcs->ref_pic_wrapper != NULL) {
