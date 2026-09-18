@@ -1,4 +1,4 @@
-/*
+﻿/*
 * Copyright(c) 2019 Intel Corporation
 * Copyright (c) 2016, Alliance for Open Media. All rights reserved
 *
@@ -4234,10 +4234,7 @@ static void inject_intra_bc_candidates(PictureControlSet* pcs, ModeDecisionConte
     }
 }
 
-static void inject_intra_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx, const bool dc_cand_only_flag,
-                                    uint32_t* candidate_total_cnt) {
-    // TODO: properly wire dc_cand_only_flag
-    UNUSED(dc_cand_only_flag);
+static void inject_intra_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t* candidate_total_cnt) {
     uint32_t               cand_total_cnt = *candidate_total_cnt;
     ModeDecisionCandidate* cand_array     = ctx->fast_cand_array;
     ModeDecisionCandidate* cand           = &cand_array[cand_total_cnt];
@@ -4278,70 +4275,48 @@ static void inject_intra_candidates(PictureControlSet* pcs, ModeDecisionContext*
         av2_set_y_mode_and_delta_angle(mbmi.joint_y_mode_delta_angle, &mbmi);
         get_uv_intra_mode_set(&mbmi);
 
-        if (mbmi.mode == DC_PRED) {
-            cand_array[cand_total_cnt]                               = cand_array[0];
-            cand_array[cand_total_cnt].mbmi.y_mode_idx               = mbmi.y_mode_idx;
-            cand_array[cand_total_cnt].mbmi.joint_y_mode_delta_angle = mbmi.joint_y_mode_delta_angle;
-            cand_array[cand_total_cnt].mbmi.mode                     = DC_PRED;
-            cand_array[cand_total_cnt].mbmi.uv_mode                  = UV_DC_PRED;
-            cand_array[cand_total_cnt].mbmi.uv_mode_idx              = get_uv_mode_idx_from_intra_list(
-                mbmi.uv_intra_mode_list, cand_array[cand_total_cnt].mbmi.uv_mode);
-            cand_array[cand_total_cnt].mbmi.tx_partition_type[0] = TX_PARTITION_NONE;
-            cand_array[cand_total_cnt].mbmi.mrl_index            = 0;
-            cand_array[cand_total_cnt].mbmi.multi_line_mrl       = 0;
-            INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
-        } else if (mbmi.mode >= SMOOTH_PRED && mbmi.mode <= ctx->intra_ctrls.intra_mode_end) {
-            cand_array[cand_total_cnt]                               = cand_array[0];
-            cand_array[cand_total_cnt].mbmi.y_mode_idx               = mbmi.y_mode_idx;
-            cand_array[cand_total_cnt].mbmi.joint_y_mode_delta_angle = mbmi.joint_y_mode_delta_angle;
-            cand_array[cand_total_cnt].mbmi.mode                     = mbmi.mode;
-            // uv_mode is only actually coded/read for chroma-reference blocks. For a
-            // has_uv=false (non-chroma-ref, e.g. narrow-luma-only) block, forcing UV_DC_PRED
-            // (rather than mirroring the luma mode) keeps this candidate's committed mbmi
-            // consistent with what a decoder derives for such a position (never signaled,
-            // stays at its default) - otherwise the leaked non-default uv_mode is read back as
-            // neighbor context (e.g. by get_cfl_ctx()) by later blocks, desyncing encoder and
-            // decoder CDF context selection.
-            cand_array[cand_total_cnt].mbmi.uv_mode     = ctx->has_uv ? (UV_PREDICTION_MODE)mbmi.mode : UV_DC_PRED;
-            cand_array[cand_total_cnt].mbmi.uv_mode_idx = get_uv_mode_idx_from_intra_list(
-                mbmi.uv_intra_mode_list, cand_array[cand_total_cnt].mbmi.uv_mode);
-            cand_array[cand_total_cnt].mbmi.tx_partition_type[0] = TX_PARTITION_NONE;
-            cand_array[cand_total_cnt].mbmi.mrl_index            = 0;
-            cand_array[cand_total_cnt].mbmi.multi_line_mrl       = 0;
-            INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
-        } else if (av2_is_directional_mode(mbmi.mode)) {
-            cand_array[cand_total_cnt]                               = cand_array[0];
-            cand_array[cand_total_cnt].mbmi.y_mode_idx               = mbmi.y_mode_idx;
-            cand_array[cand_total_cnt].mbmi.joint_y_mode_delta_angle = mbmi.joint_y_mode_delta_angle;
-            cand_array[cand_total_cnt].mbmi.mode                     = mbmi.mode;
-            // See comment above (SMOOTH_PRED branch) - same has_uv gating applies here.
-            cand_array[cand_total_cnt].mbmi.uv_mode     = ctx->has_uv ? (UV_PREDICTION_MODE)mbmi.mode : UV_DC_PRED;
-            cand_array[cand_total_cnt].mbmi.uv_mode_idx = get_uv_mode_idx_from_intra_list(
-                mbmi.uv_intra_mode_list, cand_array[cand_total_cnt].mbmi.uv_mode);
-            cand_array[cand_total_cnt].mbmi.tx_partition_type[0]       = TX_PARTITION_NONE;
-            cand_array[cand_total_cnt].mbmi.angle_delta[PLANE_TYPE_Y]  = mbmi.angle_delta[PLANE_TYPE_Y];
-            cand_array[cand_total_cnt].mbmi.angle_delta[PLANE_TYPE_UV] = ctx->has_uv ? mbmi.angle_delta[PLANE_TYPE_Y]
-                                                                                     : 0;
-            cand_array[cand_total_cnt].mbmi.mrl_index                  = 0;
-            cand_array[cand_total_cnt].mbmi.multi_line_mrl             = 0;
-            INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
-            if (ctx->mrls_ctrls.enabled) {
-                const bool     is_4x4                = ctx->blk_geom->bwidth == 4 && ctx->blk_geom->bheight == 4;
-                const int      mrl_index_end         = ctx->mrls_ctrls.max_mrls_idx;
-                const bool     allow_multi_line_mrls = ctx->mrls_ctrls.allow_multi_line_mrls;
-                const uint32_t mrl_base_idx          = cand_total_cnt - 1;
-                for (int mrl_index = 1; mrl_index < mrl_index_end; mrl_index++) {
-                    const int multi_line_end = (allow_multi_line_mrls && !is_4x4) ? 2 : 1;
-                    for (int multi_line_mrl = 0; multi_line_mrl < multi_line_end; multi_line_mrl++) {
-                        cand_array[cand_total_cnt]                     = cand_array[mrl_base_idx];
-                        cand_array[cand_total_cnt].mbmi.mrl_index      = (uint8_t)mrl_index;
-                        cand_array[cand_total_cnt].mbmi.multi_line_mrl = multi_line_mrl;
-                        INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
-                    }
+        // TODO: intra_mode_end should be AV2 type. It should probably be changed to be max_y_mode_idx instead
+        // b/c modes can be re-ordered, so a fixed max may not be optimal.
+        if (mbmi.mode > ctx->intra_ctrls.intra_mode_end) {
+            continue;
+        }
+
+        cand_array[cand_total_cnt]                               = cand_array[0];
+        cand_array[cand_total_cnt].mbmi.y_mode_idx               = mbmi.y_mode_idx;
+        cand_array[cand_total_cnt].mbmi.joint_y_mode_delta_angle = mbmi.joint_y_mode_delta_angle;
+        cand_array[cand_total_cnt].mbmi.mode                     = mbmi.mode;
+        // uv_mode is only actually coded/read for chroma-reference blocks. For a
+        // has_uv=false (non-chroma-ref, e.g. narrow-luma-only) block, forcing UV_DC_PRED
+        // (rather than mirroring the luma mode) keeps this candidate's committed mbmi
+        // consistent with what a decoder derives for such a position (never signaled,
+        // stays at its default) - otherwise the leaked non-default uv_mode is read back as
+        // neighbor context (e.g. by get_cfl_ctx()) by later blocks, desyncing encoder and
+        // decoder CDF context selection.
+        cand_array[cand_total_cnt].mbmi.uv_mode     = ctx->has_uv ? (UV_PREDICTION_MODE)mbmi.mode : UV_DC_PRED;
+        cand_array[cand_total_cnt].mbmi.uv_mode_idx = get_uv_mode_idx_from_intra_list(
+            mbmi.uv_intra_mode_list, cand_array[cand_total_cnt].mbmi.uv_mode);
+        cand_array[cand_total_cnt].mbmi.tx_partition_type[0]       = TX_PARTITION_NONE;
+        cand_array[cand_total_cnt].mbmi.angle_delta[PLANE_TYPE_Y]  = mbmi.angle_delta[PLANE_TYPE_Y];
+        cand_array[cand_total_cnt].mbmi.angle_delta[PLANE_TYPE_UV] = ctx->has_uv ? mbmi.angle_delta[PLANE_TYPE_Y] : 0;
+        cand_array[cand_total_cnt].mbmi.mrl_index                  = 0;
+        cand_array[cand_total_cnt].mbmi.multi_line_mrl             = 0;
+        INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
+
+        // Inject MRLS candidates if enabled and valid for the current mode
+        if (ctx->mrls_ctrls.enabled && av2_is_directional_mode(mbmi.mode)) {
+            const bool     is_4x4                = ctx->blk_geom->bwidth == 4 && ctx->blk_geom->bheight == 4;
+            const int      mrl_index_end         = ctx->mrls_ctrls.max_mrls_idx;
+            const bool     allow_multi_line_mrls = ctx->mrls_ctrls.allow_multi_line_mrls;
+            const uint32_t mrl_base_idx          = cand_total_cnt - 1;
+            for (int mrl_index = 1; mrl_index < mrl_index_end; mrl_index++) {
+                const int multi_line_end = (allow_multi_line_mrls && !is_4x4) ? 2 : 1;
+                for (int multi_line_mrl = 0; multi_line_mrl < multi_line_end; multi_line_mrl++) {
+                    cand_array[cand_total_cnt]                     = cand_array[mrl_base_idx];
+                    cand_array[cand_total_cnt].mbmi.mrl_index      = (uint8_t)mrl_index;
+                    cand_array[cand_total_cnt].mbmi.multi_line_mrl = multi_line_mrl;
+                    INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
                 }
             }
-        } else {
-            continue;
         }
     }
 
@@ -4401,8 +4376,8 @@ static void inject_palette_candidates(PictureControlSet* pcs, ModeDecisionContex
     }
 }
 
-SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_TREE* const pc_tree,
-                                      uint32_t* candidate_total_count_ptr) {
+void generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_TREE* const pc_tree,
+                              uint32_t* candidate_total_count_ptr) {
     const AV2_COMMON* const cm             = pcs->ppcs->av2_cm;
     MACROBLOCKD*            xd             = &ctx->av2x->e_mbd;
     const SliceType         slice_type     = pcs->slice_type;
@@ -4421,8 +4396,7 @@ SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContex
     }
     if (is_intra_mode_allowed && ctx->intra_ctrls.enable_intra) {
         if (ctx->blk_geom->sq_size < 128) {
-            uint8_t dc_cand_only_flag = ctx->intra_ctrls.intra_mode_end == SV1_DC_PRED;
-            inject_intra_candidates(pcs, ctx, dc_cand_only_flag, &cand_total_cnt);
+            inject_intra_candidates(pcs, ctx, &cand_total_cnt);
         } else {
             assert(slice_type != I_SLICE);
         }
@@ -4526,7 +4500,6 @@ SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContex
         assert(ctx->md_stage_0_count[CAND_CLASS_4] == 0);
         assert(ctx->md_stage_0_count[CAND_CLASS_1] > 0 || ctx->md_stage_0_count[CAND_CLASS_2] > 0);
     }
-    return SVT_ErrorNone;
 }
 
 static INLINE double derive_ssim_threshold_factor_for_full_md(SequenceControlSet* scs) {

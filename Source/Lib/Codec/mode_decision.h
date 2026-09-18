@@ -105,8 +105,8 @@ uint32_t     svt_aom_product_full_mode_decision(PictureControlSet* pcs, struct M
                                                 ModeDecisionCandidateBuffer** buffer_ptr_array,
                                                 uint32_t candidate_total_count, uint32_t* best_candidate_index_array);
 
-SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, struct ModeDecisionContext* ctx,
-                                      const struct PC_TREE* const pc_tree, uint32_t* fast_candidate_total_count);
+void generate_md_stage_0_cand(PictureControlSet* pcs, struct ModeDecisionContext* ctx,
+                              const struct PC_TREE* const pc_tree, uint32_t* fast_candidate_total_count);
 
 uint8_t av2_amvd_cwp_weights(PictureControlSet* pcs, struct ModeDecisionContext* ctx,
                              const ModeDecisionCandidate* equal_arm, int8_t* weights);
