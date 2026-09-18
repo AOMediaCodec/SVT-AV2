@@ -649,7 +649,8 @@ static void av2_compute_cfl_mhccp(PictureControlSet* pcs, ModeDecisionContext* c
 
 static uint64_t av2_cfl_rd_pick_mh_dir(PictureControlSet* pcs, ModeDecisionContext* ctx, MACROBLOCKD* xd,
                                        ModeDecisionCandidateBuffer* cand_bf, AV2_COMMON* cm, BLOCK_SIZE uv_bsize,
-                                       uint8_t mh_size_group, uint8_t* best_mh_dir, int* out_coeff_rate) {
+                                       uint8_t mh_size_group, uint8_t* best_mh_dir, int* out_coeff_rate,
+                                       CctxType* best_cctx) {
     const uint32_t         rdmult     = ctx->rdmult[ctx->hbd_md ? SVT_10_BIT_MD : SVT_8_BIT_MD];
     const ModeCosts* const mode_costs = &ctx->md_rate_est_ctx->mode_costs;
     uint64_t               best_dist  = 0;
@@ -668,6 +669,7 @@ static uint64_t av2_cfl_rd_pick_mh_dir(PictureControlSet* pcs, ModeDecisionConte
             best_dist    = dist;
             best_coeff   = rt;
             *best_mh_dir = dir;
+            *best_cctx   = av2_get_cctx_type(xd, 0, 0);
         }
     }
     *out_coeff_rate = best_coeff;
@@ -770,11 +772,11 @@ static void av2_cfl_prediction(PictureControlSet* pcs, ModeDecisionContext* ctx,
     uint8_t       best_mh_dir      = 0;
     uint64_t      mhccp_dist       = 0;
     int           mhccp_coeff_rate = 0;
+    CctxType      mhccp_cctx       = CCTX_NONE;
     if (mhccp_allowed) {
         mhccp_dist = av2_cfl_rd_pick_mh_dir(
-            pcs, ctx, xd, cand_bf, cm, cfl_uv_bsize, mh_size_group, &best_mh_dir, &mhccp_coeff_rate);
+            pcs, ctx, xd, cand_bf, cm, cfl_uv_bsize, mh_size_group, &best_mh_dir, &mhccp_coeff_rate, &mhccp_cctx);
     }
-    const CctxType mhccp_cctx = mhccp_allowed ? av2_get_cctx_type(xd, 0, 0) : CCTX_NONE;
 
     const uint32_t         rdmult     = ctx->rdmult[ctx->hbd_md ? SVT_10_BIT_MD : SVT_8_BIT_MD];
     const ModeCosts* const mode_costs = &ctx->md_rate_est_ctx->mode_costs;
