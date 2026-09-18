@@ -1017,10 +1017,12 @@ static void tip_free_xd_scratch(MACROBLOCKD *xd) {
   svt_aom_free(xd->opfl_vxy_bufs);
   svt_aom_free(xd->opfl_gxy_bufs);
   svt_aom_free(xd->opfl_dst_bufs);
+  svt_aom_free(xd->opfl_tmp_bufs);
   xd->tmp_conv_dst = NULL;
   xd->opfl_vxy_bufs = NULL;
   xd->opfl_gxy_bufs = NULL;
   xd->opfl_dst_bufs = NULL;
+  xd->opfl_tmp_bufs = NULL;
 }
 
 static int tip_init_xd(const AV2_COMMON *cm, MACROBLOCKD *xd) {
@@ -1034,8 +1036,10 @@ static int tip_init_xd(const AV2_COMMON *cm, MACROBLOCKD *xd) {
       32, sizeof(*xd->opfl_gxy_bufs) * 4 * MAX_SB_SQUARE);
   xd->opfl_dst_bufs = (uint16_t *)svt_aom_memalign(
       32, sizeof(*xd->opfl_dst_bufs) * 2 * MAX_SB_SQUARE);
+  xd->opfl_tmp_bufs = (int16_t *)svt_aom_memalign(
+      32, sizeof(*xd->opfl_tmp_bufs) * 2 * MAX_SB_SQUARE);
   if (!xd->tmp_conv_dst || !xd->opfl_vxy_bufs || !xd->opfl_gxy_bufs ||
-      !xd->opfl_dst_bufs) {
+      !xd->opfl_dst_bufs || !xd->opfl_tmp_bufs) {
     tip_free_xd_scratch(xd);
     return -1;
   }

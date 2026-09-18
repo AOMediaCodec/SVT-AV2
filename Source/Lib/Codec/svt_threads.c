@@ -125,11 +125,9 @@ Handle svt_create_thread(void* thread_function(void*), void* thread_context) {
 
 #ifdef _WIN32
 
-    // Same 2 MiB stack as the pthread path below: the default 1 MiB is too small for some AV2 encode paths
-    // (large on-stack arrays, e.g. the optical-flow refinement in the TIP frame build).
     thread_handle = (Handle)CreateThread(
         NULL, // default security attributes
-        2 * 1024 * 1024, // stack size
+        0, // default stack size
         (LPTHREAD_START_ROUTINE)thread_function, // function to be tied to the new thread
         thread_context, // context to be tied to the new thread
         0, // thread active when created

@@ -766,6 +766,8 @@ typedef struct macroblock {
     //! Temporary buffers used to store intermediate prediction data calculated
     //! during the OPFL/DMVR.
     uint16_t* opfl_dst_bufs;
+    //! Temporary buffers holding the OPFL prediction difference and scaled difference.
+    int16_t* opfl_tmp_bufs;
     /*! \brief Temporary buffer to hold prediction.
    *
    * Points to a buffer that is used to hold temporary prediction results. This
