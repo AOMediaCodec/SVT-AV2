@@ -576,6 +576,12 @@ unsigned int av2_refine_warped_mv(MACROBLOCKD *xd, const AV2_COMMON *const cm,
 //                           int *num_signaled_mvd, int *start_signaled_mvd_idx,
 //                           int *num_nonzero_mvd);
 
+// Speed shortcuts for av2_pick_warp_delta's search.
+typedef struct WarpDeltaSearchCtrls {
+    int fast_decoupled_search;
+    int early_term_warp_delta_refine_th_perc; // 0 disables early termination
+} WarpDeltaSearchCtrls;
+
 // Returns 1 if able to select a good model, 0 if not
 int av2_pick_warp_delta(const AV2_COMMON *const cm, MACROBLOCKD *xd,
                        MB_MODE_INFO *mbmi,
@@ -583,8 +589,7 @@ int av2_pick_warp_delta(const AV2_COMMON *const cm, MACROBLOCKD *xd,
                        const ModeCosts *mode_costs,
                       // warp_mode_info_array *prev_best_models,
                        WARP_CANDIDATE *warp_param_stack,
-                       const int fast_decoupled_search,
-                       const bool early_term_warp_delta_refine);
+                       const WarpDeltaSearchCtrls *warp_delta_ctrls);
 
 int av2_refine_mv_for_base_param_warp_model(
    const AV2_COMMON *const cm, MACROBLOCKD *xd, MB_MODE_INFO *mbmi,

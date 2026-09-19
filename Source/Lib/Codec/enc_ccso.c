@@ -103,6 +103,14 @@ void svt_aom_ccso_free_ext_rec_y(PictureControlSet* pcs) {
     SVT_FREE(pcs->ccso_ext_rec_y);
 }
 
+void svt_aom_ccso_free_pcs_buffers(PictureControlSet* pcs) {
+    svt_ccso_ctx_free(&pcs->ccso_ctx);
+    for (int pli = 0; pli < 3; pli++) {
+        SVT_FREE(pcs->ccso_rec_uv[pli]);
+        SVT_FREE(pcs->ccso_org_uv[pli]);
+    }
+}
+
 /*
 Search + apply CCSO for the whole frame:
   1. run ccso_search() then ccso_frame();
@@ -146,14 +154,20 @@ void svt_av2_ccso_search_and_frame(SequenceControlSet* scs, PictureControlSet* p
     av2_setup_dst_planes(xd->plane, &recon16, 0, 0, 0, num_planes, NULL);
 
     // 2. rec_uv/org_uv, allocated at luma resolution for every plane
-    const int ccso_stride = xd->plane[0].dst.width;
-    uint16_t* rec_uv[3]   = {0};
-    uint16_t* org_uv[3]   = {0};
-    for (int pli = 0; pli < num_planes; pli++) {
-        const size_t sz = sizeof(**rec_uv) * (size_t)xd->plane[0].dst.height * ccso_stride;
-        SVT_MALLOC_NO_CHECK(rec_uv[pli], sz);
-        SVT_MALLOC_NO_CHECK(org_uv[pli], sz);
+    const int    ccso_stride = xd->plane[0].dst.width;
+    const size_t sz          = sizeof(**pcs->ccso_rec_uv) * (size_t)xd->plane[0].dst.height * ccso_stride;
+    if (sz > pcs->ccso_uv_alloc_size) {
+        pcs->ccso_uv_alloc_size = 0;
+        for (int pli = 0; pli < 3; pli++) {
+            SVT_FREE(pcs->ccso_rec_uv[pli]);
+            SVT_MALLOC_NO_CHECK(pcs->ccso_rec_uv[pli], sz);
+            SVT_FREE(pcs->ccso_org_uv[pli]);
+            SVT_MALLOC_NO_CHECK(pcs->ccso_org_uv[pli], sz);
+        }
+        pcs->ccso_uv_alloc_size = sz;
     }
+    uint16_t** rec_uv = pcs->ccso_rec_uv;
+    uint16_t** org_uv = pcs->ccso_org_uv;
     for (int pli = 0; pli < num_planes; pli++) {
         const int pic_height = xd->plane[pli].dst.height;
         const int pic_width  = xd->plane[pli].dst.width;
@@ -186,7 +200,8 @@ void svt_av2_ccso_search_and_frame(SequenceControlSet* scs, PictureControlSet* p
                 org_uv,
                 (bool)frm_hdr->error_resilient_mode,
                 ccso_early_termination,
-                ccso_luma_bypass);
+                ccso_luma_bypass,
+                &pcs->ccso_ctx);
 
     ccso_frame(&recon16, av2cm, xd, pcs->ccso_ext_rec_y);
 
@@ -214,9 +229,8 @@ void svt_av2_ccso_search_and_frame(SequenceControlSet* scs, PictureControlSet* p
     }
 #endif
 
+    // rec_uv/org_uv are persistent on pcs (see above) - not freed here.
     for (int pli = 0; pli < num_planes; pli++) {
-        SVT_FREE(rec_uv[pli]);
-        SVT_FREE(org_uv[pli]);
         SVT_FREE(cur_frame_ccso_info.sb_filter_control[pli]);
     }
 
