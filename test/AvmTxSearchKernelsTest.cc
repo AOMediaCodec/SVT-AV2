@@ -20,6 +20,8 @@
  * - avm_sum_squares_2d_i16_{sse2,avx2}
  * - avm_sum_sse_2d_i16_{sse2,avx2}
  * - avm_sum_squares_i32_avx2
+ * - av2_highbd_dr_prediction_z1_avx2 / _z3_avx2, the directional predictors the
+ *   chroma intra path reaches through highbd_second_dr_predictor
  * Each kernel runs over its legal input space (every TX size, every CCTX type,
  * 8/10/12 bit, real AV2 quantizer tables) with deterministic random data and
  * must match the C result exactly.
@@ -400,6 +402,112 @@ TEST(AvmTxSearchKernelsDispatch, FollowsCpuFlags) {
 #endif  // ARCH_X86_64
 }
 
+// ---------------------------------------------------------------------------
+// av2_highbd_dr_prediction_z1 / _z3, over the parameter space the IBP second
+// predictor uses: one of dx, dy is 1 and the other comes from
+// dr_intra_derivative, mrl_index is 0, and the block is a transform size.
+// recon_intra.c called the C versions here while the primary predictor already
+// ran AVX2, so these are the shapes that had never been compared.
+// ---------------------------------------------------------------------------
+using DrPredFn = void (*)(uint16_t *dst, ptrdiff_t stride, int bw, int bh,
+                          const uint16_t *above, const uint16_t *left, int dx,
+                          int dy, int bd, int mrl_index);
+using AvmIbpDrPredZ1Test = KernelTest<DrPredFn>;
+using AvmIbpDrPredZ3Test = KernelTest<DrPredFn>;
+
+// The derivatives the second predictor can pass, from dr_intra_derivative for
+// the angles it accepts (0 < angle < 90 and 180 < angle < 270).
+static const int kDerivatives[] = {1023, 547, 372, 273, 215, 178, 151, 132, 116,
+                                   102,  90,  80,  71,  64,  57,  51,  45,  40,
+                                   35,   31,  27,  23,  19,  15,  11,  7,   3};
+static const int kDims[] = {4, 8, 16, 32, 64};
+static const int kEdge = 2 * 64 + 32;
+
+static void run_dr_pred(DrPredFn tst, bool z1) {
+    uint16_t *above_buf = alloc_aligned<uint16_t>(kEdge);
+    uint16_t *left_buf = alloc_aligned<uint16_t>(kEdge);
+    uint16_t *ref = alloc_aligned<uint16_t>(64 * 64);
+    uint16_t *tstbuf = alloc_aligned<uint16_t>(64 * 64);
+    for (int bd : kBitDepths) {
+        SVTRandom rnd(bd, false);
+        for (int i = 0; i < kEdge; ++i) {
+            above_buf[i] = static_cast<uint16_t>(rnd.random());
+            left_buf[i] = static_cast<uint16_t>(rnd.random());
+        }
+        for (int bw : kDims) {
+            for (int bh : kDims) {
+                for (int d : kDerivatives) {
+                    const int dx = z1 ? d : 1;
+                    const int dy = z1 ? 1 : d;
+                    memset(ref, 0, sizeof(uint16_t) * 64 * 64);
+                    memset(tstbuf, 0, sizeof(uint16_t) * 64 * 64);
+                    if (z1) {
+                        av2_highbd_dr_prediction_z1_c(ref,
+                                                      bw,
+                                                      bw,
+                                                      bh,
+                                                      above_buf,
+                                                      left_buf,
+                                                      dx,
+                                                      dy,
+                                                      bd,
+                                                      0);
+                        tst(tstbuf,
+                            bw,
+                            bw,
+                            bh,
+                            above_buf,
+                            left_buf,
+                            dx,
+                            dy,
+                            bd,
+                            0);
+                    } else {
+                        av2_highbd_dr_prediction_z3_c(ref,
+                                                      bw,
+                                                      bw,
+                                                      bh,
+                                                      above_buf,
+                                                      left_buf,
+                                                      dx,
+                                                      dy,
+                                                      bd,
+                                                      0);
+                        tst(tstbuf,
+                            bw,
+                            bw,
+                            bh,
+                            above_buf,
+                            left_buf,
+                            dx,
+                            dy,
+                            bd,
+                            0);
+                    }
+                    ASSERT_EQ(0,
+                              memcmp(ref, tstbuf, sizeof(uint16_t) * bw * bh))
+                        << (z1 ? "z1" : "z3") << " mismatch " << bw << "x" << bh
+                        << " d " << d << " bd " << bd;
+                }
+            }
+        }
+    }
+    svt_aom_free(above_buf);
+    svt_aom_free(left_buf);
+    svt_aom_free(ref);
+    svt_aom_free(tstbuf);
+}
+
+TEST_P(AvmIbpDrPredZ1Test, MatchesC) {
+    run_dr_pred(GetParam().fn, true);
+}
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(AvmIbpDrPredZ1Test);
+
+TEST_P(AvmIbpDrPredZ3Test, MatchesC) {
+    run_dr_pred(GetParam().fn, false);
+}
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(AvmIbpDrPredZ3Test);
+
 #ifdef ARCH_X86_64
 
 INSTANTIATE_TEST_SUITE_P(AVX2, AvmCctxFwdTest,
@@ -427,6 +535,15 @@ INSTANTIATE_TEST_SUITE_P(SSE2, AvmSumSse2dTest,
 INSTANTIATE_TEST_SUITE_P(AVX2, AvmSumSse2dTest,
                          ::testing::Values(KernelParam<SumSse2dFn>{
                              avm_sum_sse_2d_i16_avx2, SVT_CPU_FLAGS_AVX2}));
+
+INSTANTIATE_TEST_SUITE_P(AVX2, AvmIbpDrPredZ1Test,
+                         ::testing::Values(KernelParam<DrPredFn>{
+                             av2_highbd_dr_prediction_z1_avx2,
+                             SVT_CPU_FLAGS_AVX2}));
+INSTANTIATE_TEST_SUITE_P(AVX2, AvmIbpDrPredZ3Test,
+                         ::testing::Values(KernelParam<DrPredFn>{
+                             av2_highbd_dr_prediction_z3_avx2,
+                             SVT_CPU_FLAGS_AVX2}));
 
 INSTANTIATE_TEST_SUITE_P(AVX2, AvmSumSquaresI32Test,
                          ::testing::Values(KernelParam<SumSquaresI32Fn>{
