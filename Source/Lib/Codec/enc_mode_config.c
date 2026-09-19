@@ -1446,7 +1446,7 @@ static void set_intrabc_level(PictureParentControlSet* pcs, uint8_t ibc_level) {
         intrabc_ctrls->mesh_patterns[3]              = (MeshPattern){0, 0};
         intrabc_ctrls->mesh_qp_scaling               = 0;
         pcs->av2_cm->features.allow_global_intrabc   = 1;
-        pcs->av2_cm->features.allow_local_intrabc    = 0;
+        pcs->av2_cm->features.allow_local_intrabc    = 1;
         pcs->av2_cm->features.max_bvp_drl_bits       = pcs->av2_cm->seq_params.def_max_bvp_drl_bits;
         break;
 
@@ -1462,7 +1462,7 @@ static void set_intrabc_level(PictureParentControlSet* pcs, uint8_t ibc_level) {
         intrabc_ctrls->mesh_patterns[3]              = (MeshPattern){0, 0};
         intrabc_ctrls->mesh_qp_scaling               = 0;
         pcs->av2_cm->features.allow_global_intrabc   = 1;
-        pcs->av2_cm->features.allow_local_intrabc    = 0;
+        pcs->av2_cm->features.allow_local_intrabc    = 1;
         pcs->av2_cm->features.max_bvp_drl_bits       = pcs->av2_cm->seq_params.def_max_bvp_drl_bits;
         break;
 
@@ -1478,7 +1478,7 @@ static void set_intrabc_level(PictureParentControlSet* pcs, uint8_t ibc_level) {
         intrabc_ctrls->mesh_patterns[3]              = (MeshPattern){0, 0};
         intrabc_ctrls->mesh_qp_scaling               = 1;
         pcs->av2_cm->features.allow_global_intrabc   = 1;
-        pcs->av2_cm->features.allow_local_intrabc    = 0;
+        pcs->av2_cm->features.allow_local_intrabc    = 1;
         pcs->av2_cm->features.max_bvp_drl_bits       = pcs->av2_cm->seq_params.def_max_bvp_drl_bits;
         break;
 
@@ -1494,7 +1494,7 @@ static void set_intrabc_level(PictureParentControlSet* pcs, uint8_t ibc_level) {
         intrabc_ctrls->mesh_patterns[3]              = (MeshPattern){0, 0};
         intrabc_ctrls->mesh_qp_scaling               = 1;
         pcs->av2_cm->features.allow_global_intrabc   = 1;
-        pcs->av2_cm->features.allow_local_intrabc    = 0;
+        pcs->av2_cm->features.allow_local_intrabc    = 1;
         pcs->av2_cm->features.max_bvp_drl_bits       = pcs->av2_cm->seq_params.def_max_bvp_drl_bits;
         break;
 
@@ -1510,7 +1510,7 @@ static void set_intrabc_level(PictureParentControlSet* pcs, uint8_t ibc_level) {
         intrabc_ctrls->mesh_patterns[3]              = (MeshPattern){0, 0};
         intrabc_ctrls->mesh_qp_scaling               = 1;
         pcs->av2_cm->features.allow_global_intrabc   = 1;
-        pcs->av2_cm->features.allow_local_intrabc    = 0;
+        pcs->av2_cm->features.allow_local_intrabc    = 1;
         pcs->av2_cm->features.max_bvp_drl_bits       = pcs->av2_cm->seq_params.def_max_bvp_drl_bits;
         break;
 
