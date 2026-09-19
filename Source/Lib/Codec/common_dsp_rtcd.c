@@ -1447,6 +1447,12 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_AVX2(av2_lossless_inv_idtx_add, av2_lossless_inv_idtx_add_c, av2_lossless_inv_idtx_add_avx2);
     SET_SSE41_AVX2(inv_stxfm, inv_stxfm_c, inv_stxfm_sse4_1, inv_stxfm_avx2);
     SET_AVX2(inv_txfm, inv_txfm_c, inv_txfm_avx2);
+    SET_AVX2(av2_fwd_cross_chroma_tx_block, av2_fwd_cross_chroma_tx_block_c, av2_fwd_cross_chroma_tx_block_avx2);
+    SET_SSE2_AVX2(av2_highbd_block_error, av2_highbd_block_error_c, av2_highbd_block_error_sse2, av2_highbd_block_error_avx2);
+    SET_SSE2_AVX2(avm_highbd_quantize_b, avm_highbd_quantize_b_c, avm_highbd_quantize_b_sse2, avm_highbd_quantize_b_avx2);
+    SET_SSE2_AVX2(avm_sum_squares_2d_i16, avm_sum_squares_2d_i16_c, avm_sum_squares_2d_i16_sse2, avm_sum_squares_2d_i16_avx2);
+    SET_AVX2(avm_sum_squares_i32, avm_sum_squares_i32_c, avm_sum_squares_i32_avx2);
+    SET_SSE2_AVX2(avm_sum_sse_2d_i16, avm_sum_sse_2d_i16_c, avm_sum_sse_2d_i16_sse2, avm_sum_sse_2d_i16_avx2);
 #elif defined ARCH_AARCH64
     SET_ONLY_C(av2_highbd_convolve_2d_sr, av2_highbd_convolve_2d_sr_c);
     SET_ONLY_C(av2_build_compound_diffwtd_mask_d16, av2_build_compound_diffwtd_mask_d16_c);
@@ -2414,6 +2420,12 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(av2_lossless_inv_idtx_add, av2_lossless_inv_idtx_add_c);
     SET_ONLY_C(inv_stxfm, inv_stxfm_c);
     SET_ONLY_C(inv_txfm, inv_txfm_c);
+    SET_ONLY_C(av2_fwd_cross_chroma_tx_block, av2_fwd_cross_chroma_tx_block_c);
+    SET_ONLY_C(av2_highbd_block_error, av2_highbd_block_error_c);
+    SET_ONLY_C(avm_highbd_quantize_b, avm_highbd_quantize_b_c);
+    SET_ONLY_C(avm_sum_squares_2d_i16, avm_sum_squares_2d_i16_c);
+    SET_ONLY_C(avm_sum_squares_i32, avm_sum_squares_i32_c);
+    SET_ONLY_C(avm_sum_sse_2d_i16, avm_sum_sse_2d_i16_c);
 #else
     SET_ONLY_C(av2_highbd_convolve_2d_sr, av2_highbd_convolve_2d_sr_c);
     SET_ONLY_C(av2_build_compound_diffwtd_mask_d16, av2_build_compound_diffwtd_mask_d16_c);
@@ -3371,6 +3383,12 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(av2_lossless_inv_idtx_add, av2_lossless_inv_idtx_add_c);
     SET_ONLY_C(inv_stxfm, inv_stxfm_c);
     SET_ONLY_C(inv_txfm, inv_txfm_c);
+    SET_ONLY_C(av2_fwd_cross_chroma_tx_block, av2_fwd_cross_chroma_tx_block_c);
+    SET_ONLY_C(av2_highbd_block_error, av2_highbd_block_error_c);
+    SET_ONLY_C(avm_highbd_quantize_b, avm_highbd_quantize_b_c);
+    SET_ONLY_C(avm_sum_squares_2d_i16, avm_sum_squares_2d_i16_c);
+    SET_ONLY_C(avm_sum_squares_i32, avm_sum_squares_i32_c);
+    SET_ONLY_C(avm_sum_sse_2d_i16, avm_sum_sse_2d_i16_c);
 #endif
 
     if(0 == flags)
