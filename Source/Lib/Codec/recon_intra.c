@@ -921,13 +921,13 @@ static void highbd_second_dr_predictor(uint16_t *dst, ptrdiff_t stride,
   if (angle > 0 && angle < 90) {
     int dy = dr_intra_derivative[90 - angle];
     int dx = 1;
-    av2_highbd_dr_prediction_z3_c(dst, stride, bw, bh, above, left, dx, dy, bd,
-                                  0);
+    av2_highbd_dr_prediction_z3(dst, stride, bw, bh, above, left, dx, dy, bd,
+                                0);
   } else if (angle > 180 && angle < 270) {
     int dx = dr_intra_derivative[angle - 180];
     int dy = 1;
-    av2_highbd_dr_prediction_z1_c(dst, stride, bw, bh, above, left, dx, dy, bd,
-                                  0);
+    av2_highbd_dr_prediction_z1(dst, stride, bw, bh, above, left, dx, dy, bd,
+                                0);
   }
 }
 
