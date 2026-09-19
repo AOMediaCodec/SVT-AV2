@@ -2909,6 +2909,10 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
                                 struct buf_2d src_struct;
                                 if (svt2_setup_subpel_ms_params(
                                         pcs, ctx, cand, &mvref.as_mv, bsize, &ms_params, &src_struct)) {
+                                    const WarpDeltaSearchCtrls warp_delta_ctrls = {
+                                        .fast_decoupled_search = ctx->wm_ctrls.fast_warp_delta_decoupled_search,
+                                        .early_term_warp_delta_refine_th_perc =
+                                            ctx->wm_ctrls.early_term_warp_delta_refine_th_perc};
                                     valid = av2_pick_warp_delta(
                                         cm,
                                         xd,
@@ -2916,8 +2920,7 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
                                         &ms_params,
                                         &ctx->md_rate_est_ctx->mode_costs, /*&prev_best_models,*/
                                         xd->warp_param_stack[ref_frame_type],
-                                        ctx->wm_ctrls.fast_warp_delta_decoupled_search,
-                                        ctx->wm_ctrls.early_term_warp_delta_refine);
+                                        &warp_delta_ctrls);
                                 }
                             }
 

@@ -5239,8 +5239,8 @@ int av2_pick_warp_delta(const AV2_COMMON *const cm, MACROBLOCKD *xd,
                        const ModeCosts *mode_costs,
                        //warp_mode_info_array *prev_best_models,
                        WARP_CANDIDATE *warp_param_stack,
-                       const int fast_decoupled_search,
-                       const bool early_term_warp_delta_refine) {
+                       const WarpDeltaSearchCtrls *warp_delta_ctrls) {
+  const int fast_decoupled_search = warp_delta_ctrls->fast_decoupled_search;
   WarpedMotionParams *params = &mbmi->wm_params[0];
   const BLOCK_SIZE bsize = mbmi->sb_type[PLANE_TYPE_Y];
   int mi_row = xd->mi_row;
@@ -5493,9 +5493,11 @@ int av2_pick_warp_delta(const AV2_COMMON *const cm, MACROBLOCKD *xd,
         }
       }
 
+      const int early_term_warp_delta_refine_th_perc = warp_delta_ctrls->early_term_warp_delta_refine_th_perc;
       const int early_terminate_refine =
           center_best_so_far ||
-          (early_term_warp_delta_refine && best_rd > 0.95 * best_rd_prev);
+          (early_term_warp_delta_refine_th_perc > 0 &&
+           best_rd > (early_term_warp_delta_refine_th_perc / 100.0) * best_rd_prev);
 
       if (early_terminate_refine) {
         break;

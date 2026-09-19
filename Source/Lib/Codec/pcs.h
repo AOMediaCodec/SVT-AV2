@@ -34,6 +34,7 @@
 #include "firstpass.h"
 #include "avm_compat/av2/common/av2_common_int.h"
 #include "avm_compat/av2/encoder/block.h"
+#include "avm_compat/av2/encoder/pickccso.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -243,6 +244,10 @@ typedef struct PictureControlSet {
     uint16_t*    cdef_shadow_recon[3];
     uint16_t*    cdef_shadow_src[3];
     uint16_t*    ccso_ext_rec_y;
+    CcsoCtx      ccso_ctx; // persistent CCSO search state, grown on demand
+    uint16_t*    ccso_rec_uv[3];
+    uint16_t*    ccso_org_uv[3];
+    size_t       ccso_uv_alloc_size;
     uint16_t*    dlf_shadow_recon[3];
     uint16_t*    dlf_shadow_src[3];
     uint16_t*    dlf_shadow_bak[3];

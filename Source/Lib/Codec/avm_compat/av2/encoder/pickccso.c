@@ -11,6 +11,7 @@
  */
 
 #include <math.h>
+#include <stddef.h>
 #include <string.h>
 #include <float.h>
 
@@ -27,52 +28,16 @@
 //#include "av2/encoder/encoder.h"
 #include "av2/encoder/pickccso.h"
 
-typedef struct {
-    uint8_t final_band_log2;
-    int8_t  best_filter_offset[CCSO_NUM_COMPONENTS][CCSO_BAND_NUM * 16];
-    int8_t  final_filter_offset[CCSO_NUM_COMPONENTS][CCSO_BAND_NUM * 16];
-    bool    best_filter_enabled[CCSO_NUM_COMPONENTS];
-    bool    final_filter_enabled[CCSO_NUM_COMPONENTS];
-    uint8_t final_ext_filter_support[CCSO_NUM_COMPONENTS];
-    int     final_reuse_ccso[CCSO_NUM_COMPONENTS];
-    int     final_sb_reuse_ccso[CCSO_NUM_COMPONENTS];
-    uint8_t final_scale_idx[CCSO_NUM_COMPONENTS];
-    uint8_t final_quant_idx[CCSO_NUM_COMPONENTS];
-    uint8_t final_ccso_bo_only[CCSO_NUM_COMPONENTS];
-
-    int       chroma_error[CCSO_BAND_NUM * 16];
-    int       chroma_count[CCSO_BAND_NUM * 16];
-    int*      total_class_err[CCSO_INPUT_INTERVAL][CCSO_INPUT_INTERVAL][CCSO_BAND_NUM];
-    int*      total_class_cnt[CCSO_INPUT_INTERVAL][CCSO_INPUT_INTERVAL][CCSO_BAND_NUM];
-    int*      total_class_err_bo[CCSO_BAND_NUM];
-    int*      total_class_cnt_bo[CCSO_BAND_NUM];
-    int       ccso_stride;
-    int       ccso_stride_ext;
-    bool*     filter_control;
-    bool*     best_filter_control;
-    bool*     final_filter_control;
-    uint64_t  unfiltered_dist_frame;
-    uint64_t  filtered_dist_frame;
-    uint64_t* unfiltered_dist_block;
-    uint64_t* training_dist_block;
-    int*      reuse_total_class_err[CCSO_INPUT_INTERVAL][CCSO_INPUT_INTERVAL][CCSO_BAND_NUM];
-    int*      reuse_total_class_cnt[CCSO_INPUT_INTERVAL][CCSO_INPUT_INTERVAL][CCSO_BAND_NUM];
-
-    int* class_err_slab; // backs total_class_err
-    int* class_cnt_slab; // backs total_class_cnt
-    int* class_err_bo_slab; // backs total_class_err_bo
-    int* class_cnt_bo_slab; // backs total_class_cnt_bo
-    int* reuse_class_err_slab; // backs reuse_total_class_err
-    int* reuse_class_cnt_slab; // backs reuse_total_class_cnt
-} CcsoCtx;
-
-#define CCSO_CLASS_STATS_ENTRIES (CCSO_INPUT_INTERVAL * CCSO_INPUT_INTERVAL * CCSO_BAND_NUM)
-
 const int ccso_offset[8] = {-10, -7, -3, -1, 0, 1, 3, 7};
 const int ccso_scale[4]  = {1, 2, 3, 4};
 
 static INLINE bool reuse_ccso_class_info(const AV2_COMMON* cm) {
     return !(cm->bru.enabled);
+}
+
+// Zeroes everything before class_err_slab, i.e. the per-frame fields only.
+static void ccso_ctx_reset(CcsoCtx* ctx) {
+    memset(ctx, 0, offsetof(CcsoCtx, class_err_slab));
 }
 
 void ccso_derive_src_block_c(const uint16_t* src_y, uint8_t* const src_cls0, uint8_t* const src_cls1,
@@ -1125,77 +1090,110 @@ static void derive_ccso_filter(CcsoCtx* ctx, AV2_COMMON* cm, const int plane, MA
     // Use cropped width for derivation of ccso filter coefficients at encoder
     const int pic_width_c = xd->plane[plane].dst.crop_width;
     uint16_t* temp_rec_uv_buf;
+    uint8_t*  src_cls0;
+    uint8_t*  src_cls1;
     ctx->unfiltered_dist_frame = 0;
-    /*ctx->unfiltered_dist_block =
-      avm_malloc(sizeof(*ctx->unfiltered_dist_block) * sb_count);*/
-    SVT_MALLOC_NO_CHECK(ctx->unfiltered_dist_block, sizeof(*ctx->unfiltered_dist_block) * sb_count);
-    memset(ctx->unfiltered_dist_block, 0, sizeof(*ctx->unfiltered_dist_block) * sb_count);
-    /*ctx->training_dist_block =
-      avm_malloc(sizeof(*ctx->training_dist_block) * sb_count);*/
-    SVT_MALLOC_NO_CHECK(ctx->training_dist_block, sizeof(*ctx->training_dist_block) * sb_count);
-    memset(ctx->training_dist_block, 0, sizeof(*ctx->training_dist_block) * sb_count);
-    //ctx->filter_control = avm_malloc(sizeof(*ctx->filter_control) * sb_count);
-    SVT_MALLOC_NO_CHECK(ctx->filter_control, sizeof(*ctx->filter_control) * sb_count);
-    memset(ctx->filter_control, 0, sizeof(*ctx->filter_control) * sb_count);
-    /*ctx->best_filter_control =
-      avm_malloc(sizeof(*ctx->best_filter_control) * sb_count);*/
-    SVT_MALLOC_NO_CHECK(ctx->best_filter_control, sizeof(*ctx->best_filter_control) * sb_count);
-    memset(ctx->best_filter_control, 0, sizeof(*ctx->best_filter_control) * sb_count);
-    /*ctx->final_filter_control =
-      avm_malloc(sizeof(*ctx->final_filter_control) * sb_count);*/
-    SVT_MALLOC_NO_CHECK(ctx->final_filter_control, sizeof(*ctx->final_filter_control) * sb_count);
-    memset(ctx->final_filter_control, 0, sizeof(*ctx->final_filter_control) * sb_count);
-    /*temp_rec_uv_buf = avm_malloc(sizeof(*temp_rec_uv_buf) *
-                               xd->plane[0].dst.height * ctx->ccso_stride);*/
-    SVT_MALLOC_NO_CHECK(temp_rec_uv_buf, sizeof(*temp_rec_uv_buf) * xd->plane[0].dst.height * ctx->ccso_stride);
-    const int ss_x = xd->plane[plane].subsampling_x;
-    const int ss_y = xd->plane[plane].subsampling_y;
-    /*const int sb_unit_size_x = (1 << log2_filter_unit_size_x >> (MI_SIZE_LOG2 - ss_x));
-    const int sb_unit_size_y = (1 << log2_filter_unit_size_y >> (MI_SIZE_LOG2 - ss_y));*/
-    {
-        int* p;
+    const int    ss_x          = xd->plane[plane].subsampling_x;
+    const int    ss_y          = xd->plane[plane].subsampling_y;
+    const size_t luma_size     = (size_t)xd->plane[0].dst.height * ctx->ccso_stride;
+
+    // Grow-on-demand, never shrink.
+    if (sb_count > ctx->alloc_sb_count) {
+        ctx->alloc_sb_count = 0;
+        SVT_FREE(ctx->class_err_slab);
         SVT_MALLOC_NO_CHECK(ctx->class_err_slab, sizeof(*ctx->class_err_slab) * CCSO_CLASS_STATS_ENTRIES * sb_count);
-        p = ctx->class_err_slab;
-        for (int d0 = 0; d0 < CCSO_INPUT_INTERVAL; d0++)
-            for (int d1 = 0; d1 < CCSO_INPUT_INTERVAL; d1++)
-                for (int band_num = 0; band_num < CCSO_BAND_NUM; band_num++, p += sb_count)
-                    ctx->total_class_err[d0][d1][band_num] = p;
-
+        SVT_FREE(ctx->class_cnt_slab);
         SVT_MALLOC_NO_CHECK(ctx->class_cnt_slab, sizeof(*ctx->class_cnt_slab) * CCSO_CLASS_STATS_ENTRIES * sb_count);
-        p = ctx->class_cnt_slab;
-        for (int d0 = 0; d0 < CCSO_INPUT_INTERVAL; d0++)
-            for (int d1 = 0; d1 < CCSO_INPUT_INTERVAL; d1++)
-                for (int band_num = 0; band_num < CCSO_BAND_NUM; band_num++, p += sb_count)
-                    ctx->total_class_cnt[d0][d1][band_num] = p;
-
+        SVT_FREE(ctx->class_err_bo_slab);
         SVT_MALLOC_NO_CHECK(ctx->class_err_bo_slab, sizeof(*ctx->class_err_bo_slab) * CCSO_BAND_NUM * sb_count);
-        p = ctx->class_err_bo_slab;
-        for (int band_num = 0; band_num < CCSO_BAND_NUM; band_num++, p += sb_count)
-            ctx->total_class_err_bo[band_num] = p;
-
+        SVT_FREE(ctx->class_cnt_bo_slab);
         SVT_MALLOC_NO_CHECK(ctx->class_cnt_bo_slab, sizeof(*ctx->class_cnt_bo_slab) * CCSO_BAND_NUM * sb_count);
-        p = ctx->class_cnt_bo_slab;
-        for (int band_num = 0; band_num < CCSO_BAND_NUM; band_num++, p += sb_count)
-            ctx->total_class_cnt_bo[band_num] = p;
+        SVT_FREE(ctx->unfiltered_dist_block);
+        SVT_MALLOC_NO_CHECK(ctx->unfiltered_dist_block, sizeof(*ctx->unfiltered_dist_block) * sb_count);
+        SVT_FREE(ctx->training_dist_block);
+        SVT_MALLOC_NO_CHECK(ctx->training_dist_block, sizeof(*ctx->training_dist_block) * sb_count);
+        SVT_FREE(ctx->filter_control);
+        SVT_MALLOC_NO_CHECK(ctx->filter_control, sizeof(*ctx->filter_control) * sb_count);
+        SVT_FREE(ctx->best_filter_control);
+        SVT_MALLOC_NO_CHECK(ctx->best_filter_control, sizeof(*ctx->best_filter_control) * sb_count);
+        SVT_FREE(ctx->final_filter_control);
+        SVT_MALLOC_NO_CHECK(ctx->final_filter_control, sizeof(*ctx->final_filter_control) * sb_count);
+        ctx->alloc_sb_count = sb_count;
+    }
+    memset(ctx->unfiltered_dist_block, 0, sizeof(*ctx->unfiltered_dist_block) * sb_count);
+    memset(ctx->training_dist_block, 0, sizeof(*ctx->training_dist_block) * sb_count);
+    memset(ctx->filter_control, 0, sizeof(*ctx->filter_control) * sb_count);
+    memset(ctx->best_filter_control, 0, sizeof(*ctx->best_filter_control) * sb_count);
+    memset(ctx->final_filter_control, 0, sizeof(*ctx->final_filter_control) * sb_count);
 
-        // Allocate memory required to store class error and class count
-        // for reusing the same for a given band
-        if (reuse_ccso_class_info(cm)) {
-            SVT_MALLOC_NO_CHECK(ctx->reuse_class_err_slab,
-                                sizeof(*ctx->reuse_class_err_slab) * CCSO_CLASS_STATS_ENTRIES * sb_count);
-            p = ctx->reuse_class_err_slab;
-            for (int d0 = 0; d0 < CCSO_INPUT_INTERVAL; d0++)
-                for (int d1 = 0; d1 < CCSO_INPUT_INTERVAL; d1++)
-                    for (int band_num = 0; band_num < CCSO_BAND_NUM; band_num++, p += sb_count)
-                        ctx->reuse_total_class_err[d0][d1][band_num] = p;
+    if (reuse_ccso_class_info(cm) && sb_count > ctx->alloc_reuse_sb_count) {
+        ctx->alloc_reuse_sb_count = 0;
+        SVT_FREE(ctx->reuse_class_err_slab);
+        SVT_MALLOC_NO_CHECK(ctx->reuse_class_err_slab,
+                            sizeof(*ctx->reuse_class_err_slab) * CCSO_CLASS_STATS_ENTRIES * sb_count);
+        SVT_FREE(ctx->reuse_class_cnt_slab);
+        SVT_MALLOC_NO_CHECK(ctx->reuse_class_cnt_slab,
+                            sizeof(*ctx->reuse_class_cnt_slab) * CCSO_CLASS_STATS_ENTRIES * sb_count);
+        ctx->alloc_reuse_sb_count = sb_count;
+    }
 
-            SVT_MALLOC_NO_CHECK(ctx->reuse_class_cnt_slab,
-                                sizeof(*ctx->reuse_class_cnt_slab) * CCSO_CLASS_STATS_ENTRIES * sb_count);
-            p = ctx->reuse_class_cnt_slab;
-            for (int d0 = 0; d0 < CCSO_INPUT_INTERVAL; d0++)
-                for (int d1 = 0; d1 < CCSO_INPUT_INTERVAL; d1++)
-                    for (int band_num = 0; band_num < CCSO_BAND_NUM; band_num++, p += sb_count)
-                        ctx->reuse_total_class_cnt[d0][d1][band_num] = p;
+    if (luma_size > ctx->alloc_luma_size) {
+        ctx->alloc_luma_size = 0;
+        SVT_FREE(ctx->temp_rec_uv_buf);
+        SVT_MALLOC_NO_CHECK(ctx->temp_rec_uv_buf, sizeof(*ctx->temp_rec_uv_buf) * luma_size);
+        SVT_FREE(ctx->src_cls0);
+        SVT_MALLOC_NO_CHECK(ctx->src_cls0, sizeof(*ctx->src_cls0) * luma_size);
+        SVT_FREE(ctx->src_cls1);
+        SVT_MALLOC_NO_CHECK(ctx->src_cls1, sizeof(*ctx->src_cls1) * luma_size);
+        ctx->alloc_luma_size = luma_size;
+    }
+    temp_rec_uv_buf = ctx->temp_rec_uv_buf;
+    src_cls0        = ctx->src_cls0;
+    src_cls1        = ctx->src_cls1;
+    memset(src_cls0, 0, sizeof(*src_cls0) * luma_size);
+    memset(src_cls1, 0, sizeof(*src_cls1) * luma_size);
+
+    // Re-point every call, not just on realloc: sb_count (the stride) differs per plane.
+    int* p = ctx->class_err_slab;
+    for (int d0 = 0; d0 < CCSO_INPUT_INTERVAL; d0++) {
+        for (int d1 = 0; d1 < CCSO_INPUT_INTERVAL; d1++) {
+            for (int band_num = 0; band_num < CCSO_BAND_NUM; band_num++, p += sb_count) {
+                ctx->total_class_err[d0][d1][band_num] = p;
+            }
+        }
+    }
+    p = ctx->class_cnt_slab;
+    for (int d0 = 0; d0 < CCSO_INPUT_INTERVAL; d0++) {
+        for (int d1 = 0; d1 < CCSO_INPUT_INTERVAL; d1++) {
+            for (int band_num = 0; band_num < CCSO_BAND_NUM; band_num++, p += sb_count) {
+                ctx->total_class_cnt[d0][d1][band_num] = p;
+            }
+        }
+    }
+    p = ctx->class_err_bo_slab;
+    for (int band_num = 0; band_num < CCSO_BAND_NUM; band_num++, p += sb_count) {
+        ctx->total_class_err_bo[band_num] = p;
+    }
+    p = ctx->class_cnt_bo_slab;
+    for (int band_num = 0; band_num < CCSO_BAND_NUM; band_num++, p += sb_count) {
+        ctx->total_class_cnt_bo[band_num] = p;
+    }
+    if (reuse_ccso_class_info(cm)) {
+        p = ctx->reuse_class_err_slab;
+        for (int d0 = 0; d0 < CCSO_INPUT_INTERVAL; d0++) {
+            for (int d1 = 0; d1 < CCSO_INPUT_INTERVAL; d1++) {
+                for (int band_num = 0; band_num < CCSO_BAND_NUM; band_num++, p += sb_count) {
+                    ctx->reuse_total_class_err[d0][d1][band_num] = p;
+                }
+            }
+        }
+        p = ctx->reuse_class_cnt_slab;
+        for (int d0 = 0; d0 < CCSO_INPUT_INTERVAL; d0++) {
+            for (int d1 = 0; d1 < CCSO_INPUT_INTERVAL; d1++) {
+                for (int band_num = 0; band_num < CCSO_BAND_NUM; band_num++, p += sb_count) {
+                    ctx->reuse_total_class_cnt[d0][d1][band_num] = p;
+                }
+            }
         }
     }
 
@@ -1244,16 +1242,6 @@ static void derive_ccso_filter(CcsoCtx* ctx, AV2_COMMON* cm, const int plane, MA
     frame_bits += 2; // band number log2
     frame_bits_bo_only += 3; // band number log2
     frame_bits_bo_only += 2; // scale index
-    uint8_t* src_cls0;
-    uint8_t* src_cls1;
-    //src_cls0 = avm_malloc(sizeof(*src_cls0) * xd->plane[0].dst.height *
-    //                      xd->plane[0].dst.width);
-    //src_cls1 = avm_malloc(sizeof(*src_cls1) * xd->plane[0].dst.height *
-    //                      xd->plane[0].dst.width);
-    SVT_MALLOC_NO_CHECK(src_cls0, sizeof(*src_cls0) * xd->plane[0].dst.height * xd->plane[0].dst.width);
-    SVT_MALLOC_NO_CHECK(src_cls1, sizeof(*src_cls1) * xd->plane[0].dst.height * xd->plane[0].dst.width);
-    memset(src_cls0, 0, sizeof(*src_cls0) * xd->plane[0].dst.height * xd->plane[0].dst.width);
-    memset(src_cls1, 0, sizeof(*src_cls1) * xd->plane[0].dst.height * xd->plane[0].dst.width);
     const int is_intra_frame = frame_is_intra_only(cm);
     /*int       check_ccso     = 0;*/
 
@@ -1864,32 +1852,7 @@ if (cm->ccso_info.ccso_enable[plane]) {
 } else {
     cur_frame_ccso_info->ccso_enable[plane] = 0;
 }
-//avm_free(ctx->unfiltered_dist_block);
-//avm_free(ctx->training_dist_block);
-//avm_free(ctx->filter_control);
-//avm_free(ctx->final_filter_control);
-//avm_free(temp_rec_uv_buf);
-//avm_free(ctx->best_filter_control);
-//avm_free(src_cls0);
-//avm_free(src_cls1);
-
-SVT_FREE(ctx->unfiltered_dist_block);
-SVT_FREE(ctx->training_dist_block);
-SVT_FREE(ctx->filter_control);
-SVT_FREE(ctx->final_filter_control);
-SVT_FREE(temp_rec_uv_buf);
-SVT_FREE(ctx->best_filter_control);
-SVT_FREE(src_cls0);
-SVT_FREE(src_cls1);
-
-SVT_FREE(ctx->class_err_slab);
-SVT_FREE(ctx->class_cnt_slab);
-SVT_FREE(ctx->class_err_bo_slab);
-SVT_FREE(ctx->class_cnt_bo_slab);
-if (reuse_ccso_class_info(cm)) {
-    SVT_FREE(ctx->reuse_class_err_slab);
-    SVT_FREE(ctx->reuse_class_cnt_slab);
-}
+// ctx's buffers are persistent - freed once by svt_ccso_ctx_free, not per call.
 }
 
 /* Derive the look-up table for a frame */
@@ -1900,7 +1863,7 @@ void ccso_search(AV2_COMMON* cm, MACROBLOCKD* xd, YV12_BUFFER_CONFIG* frame, Ccs
                  ThreadData* td
 #endif
                  ,
-                 const bool ccso_early_termination, const bool ccso_luma_bypass) {
+                 const bool ccso_early_termination, const bool ccso_luma_bypass, CcsoCtx* ctx) {
     int rdmult_weight = clamp(cm->quant_params.base_qindex >> 3, 1, 37);
     int rdmult_orig   = rdmult;
 
@@ -1919,9 +1882,7 @@ void ccso_search(AV2_COMMON* cm, MACROBLOCKD* xd, YV12_BUFFER_CONFIG* frame, Ccs
     const int num_planes = av2_num_planes(cm);
     av2_setup_dst_planes(xd->plane, frame, 0, 0, 0, num_planes, NULL);
 
-    //CcsoCtx *const ctx = avm_calloc(1, sizeof(CcsoCtx));
-    CcsoCtx* ctx;
-    SVT_CALLOC_NO_CHECK(ctx, 1, sizeof(CcsoCtx));
+    ccso_ctx_reset(ctx);
     ctx->ccso_stride     = xd->plane[0].dst.width;
     ctx->ccso_stride_ext = xd->plane[0].dst.width + (CCSO_PADDING_SIZE << 1);
     for (int plane = AVM_PLANE_U; plane < num_planes; ++plane) {
@@ -1967,6 +1928,21 @@ void ccso_search(AV2_COMMON* cm, MACROBLOCKD* xd, YV12_BUFFER_CONFIG* frame, Ccs
 
         cm->ccso_info.ccso_frame_flag |= cm->ccso_info.ccso_enable[0];
     }
-    //avm_free(ctx);
-    SVT_FREE(ctx);
+}
+
+void svt_ccso_ctx_free(CcsoCtx* ctx) {
+    SVT_FREE(ctx->class_err_slab);
+    SVT_FREE(ctx->class_cnt_slab);
+    SVT_FREE(ctx->class_err_bo_slab);
+    SVT_FREE(ctx->class_cnt_bo_slab);
+    SVT_FREE(ctx->reuse_class_err_slab);
+    SVT_FREE(ctx->reuse_class_cnt_slab);
+    SVT_FREE(ctx->unfiltered_dist_block);
+    SVT_FREE(ctx->training_dist_block);
+    SVT_FREE(ctx->filter_control);
+    SVT_FREE(ctx->best_filter_control);
+    SVT_FREE(ctx->final_filter_control);
+    SVT_FREE(ctx->temp_rec_uv_buf);
+    SVT_FREE(ctx->src_cls0);
+    SVT_FREE(ctx->src_cls1);
 }
