@@ -86,6 +86,7 @@ set(multi_arch_files
     AvmHbdSadTest.cc
     AvmOptflowRefineTest.cc
     AvmRefinemvPadMcBorderTest.cc
+    AvmTxSearchKernelsTest.cc
     BlockErrorTest.cc
     CompoundUtilTest.cc
     Convolve2dSrPerfTest.cc

@@ -61,7 +61,6 @@ void avm_highbd_quantize_b_c(int use_tcq_deadzone_boost, const tran_low_t* coeff
 #define avm_highbd_quantize_b_adaptive avm_highbd_quantize_b_adaptive_c
 #define avm_highbd_quantize_b_32x32_adaptive avm_highbd_quantize_b_32x32_adaptive_c
 #define avm_highbd_quantize_b_64x64_adaptive avm_highbd_quantize_b_64x64_adaptive_c
-#define avm_highbd_quantize_b avm_highbd_quantize_b_c
 
 #ifdef __cplusplus
 } // extern "C"
