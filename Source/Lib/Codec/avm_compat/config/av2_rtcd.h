@@ -32,11 +32,19 @@ void av2_build_compound_diffwtd_mask_highbd_c(uint8_t* mask, DIFFWTD_MASK_TYPE m
 
 void av2_fwd_cross_chroma_tx_block_c(tran_low_t* coeff_c1, tran_low_t* coeff_c2, TX_SIZE tx_size, CctxType cctx_type,
                                      int bd);
-#define av2_fwd_cross_chroma_tx_block av2_fwd_cross_chroma_tx_block_c
+void av2_fwd_cross_chroma_tx_block_avx2(tran_low_t* coeff_c1, tran_low_t* coeff_c2, TX_SIZE tx_size, CctxType cctx_type,
+                                        int bd);
+RTCD_EXTERN void (*av2_fwd_cross_chroma_tx_block)(tran_low_t* coeff_c1, tran_low_t* coeff_c2, TX_SIZE tx_size,
+                                                  CctxType cctx_type, int bd);
 
 int64_t av2_highbd_block_error_c(const tran_low_t* coeff, const tran_low_t* dqcoeff, intptr_t block_size, int64_t* ssz,
                                  int bd);
-#define av2_highbd_block_error av2_highbd_block_error_c
+int64_t     av2_highbd_block_error_sse2(const tran_low_t* coeff, const tran_low_t* dqcoeff, intptr_t block_size,
+                                        int64_t* ssz, int bd);
+int64_t     av2_highbd_block_error_avx2(const tran_low_t* coeff, const tran_low_t* dqcoeff, intptr_t block_size,
+                                        int64_t* ssz, int bd);
+RTCD_EXTERN int64_t (*av2_highbd_block_error)(const tran_low_t* coeff, const tran_low_t* dqcoeff, intptr_t block_size,
+                                              int64_t* ssz, int bd);
 
 uint64_t av2_tx_cache_hash_c(const int16_t* residual, int stride, int tx_w, int tx_h, int qindex, int txb_skip_ctx,
                              int dc_sign_ctx);
@@ -297,6 +305,38 @@ unsigned int avm_highbd_sad20x20_ds_avx2(const uint16_t* src_ptr, int src_stride
                                          int ref_stride);
 RTCD_EXTERN unsigned int (*avm_highbd_sad20x20_ds)(const uint16_t* src_ptr, int src_stride, const uint16_t* ref_ptr,
                                                    int ref_stride);
+
+uint64_t    avm_sum_squares_2d_i16_sse2(const int16_t* src, int src_stride, int width, int height);
+uint64_t    avm_sum_squares_2d_i16_avx2(const int16_t* src, int src_stride, int width, int height);
+RTCD_EXTERN uint64_t (*avm_sum_squares_2d_i16)(const int16_t* src, int src_stride, int width, int height);
+
+uint64_t    avm_sum_squares_i32_avx2(const int32_t* src, int32_t n);
+RTCD_EXTERN uint64_t (*avm_sum_squares_i32)(const int32_t* src, int32_t n);
+
+uint64_t    avm_sum_sse_2d_i16_sse2(const int16_t* src, int src_stride, int width, int height, int* sum);
+uint64_t    avm_sum_sse_2d_i16_avx2(const int16_t* src, int src_stride, int width, int height, int* sum);
+RTCD_EXTERN uint64_t (*avm_sum_sse_2d_i16)(const int16_t* src, int src_stride, int width, int height, int* sum);
+
+void avm_highbd_quantize_b_c(int use_tcq_deadzone_boost, const tran_low_t* coeff_ptr, intptr_t n_coeffs,
+                             const int32_t* zbin_ptr, const int32_t* round_ptr, const int32_t* quant_ptr,
+                             const int32_t* quant_shift_ptr, tran_low_t* qcoeff_ptr, tran_low_t* dqcoeff_ptr,
+                             const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan,
+                             const int log_scale);
+void avm_highbd_quantize_b_sse2(int use_tcq_deadzone_boost, const tran_low_t* coeff_ptr, intptr_t n_coeffs,
+                                const int32_t* zbin_ptr, const int32_t* round_ptr, const int32_t* quant_ptr,
+                                const int32_t* quant_shift_ptr, tran_low_t* qcoeff_ptr, tran_low_t* dqcoeff_ptr,
+                                const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan,
+                                const int16_t* iscan, const int log_scale);
+void avm_highbd_quantize_b_avx2(int use_tcq_deadzone_boost, const tran_low_t* coeff_ptr, intptr_t n_coeffs,
+                                const int32_t* zbin_ptr, const int32_t* round_ptr, const int32_t* quant_ptr,
+                                const int32_t* quant_shift_ptr, tran_low_t* qcoeff_ptr, tran_low_t* dqcoeff_ptr,
+                                const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan,
+                                const int16_t* iscan, const int log_scale);
+RTCD_EXTERN void (*avm_highbd_quantize_b)(int use_tcq_deadzone_boost, const tran_low_t* coeff_ptr, intptr_t n_coeffs,
+                                          const int32_t* zbin_ptr, const int32_t* round_ptr, const int32_t* quant_ptr,
+                                          const int32_t* quant_shift_ptr, tran_low_t* qcoeff_ptr,
+                                          tran_low_t* dqcoeff_ptr, const int32_t* dequant_ptr, uint16_t* eob_ptr,
+                                          const int16_t* scan, const int16_t* iscan, const int log_scale);
 
 void refinemv_highbd_pad_mc_border_c(const uint16_t* src, int src_stride, uint16_t* dst, int dst_stride, int x0, int y0,
                                      int b_w, int b_h, const ReferenceArea* ref_area);

@@ -48,6 +48,7 @@ set(all_files
     avm_blend_a64_mask_avx2.c
     avm_convolve_copy_avx2.c
     avm_encodetxb_avx2.c
+    avm_highbd_block_error_intrin_avx2.c
     avm_highbd_ccso_avx2.c
     avm_highbd_convolve_2d_avx2.c
     avm_highbd_convolve_avx2.c
@@ -55,12 +56,14 @@ set(all_files
     avm_highbd_intrapred_avx2.c
     avm_highbd_inv_txfm_avx2.c
     avm_highbd_jnt_convolve_avx2.c
+    avm_highbd_quantize_intrin_avx2.c
     avm_highbd_variance_avx2.c
     avm_highbd_warp_affine_avx2.c
     avm_highbd_wiener_convolve_avx2.c
     avm_affine_optflow_refine_avx2.c
     avm_reconinter_avx2.c
     avm_sad_highbd_avx2.c
+    avm_sum_squares_avx2.c
     blend_a64_mask_avx2.c
     cdef_block_avx2.c
     cfl_avx2.c
