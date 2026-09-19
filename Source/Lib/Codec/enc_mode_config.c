@@ -5112,8 +5112,15 @@ int get_partition_level_default(EncMode enc_mode) {
         part_level = 1;
     } else if (enc_mode <= ENC_M0) {
         part_level = 2;
+#if CREATE_NEW_M1
+    } else if (enc_mode <= ENC_M1) {
+        part_level = 3;
+    } else if (enc_mode <= ENC_M5) {
+        part_level = 4;
+#else
     } else if (enc_mode <= ENC_M5) {
         part_level = 3;
+#endif
     } else {
         part_level = 0;
     }
@@ -5126,15 +5133,8 @@ int get_partition_level_rtc(EncMode enc_mode) {
         part_level = 1;
     } else if (enc_mode <= ENC_M0) {
         part_level = 2;
-#if CREATE_NEW_M1
-    } else if (enc_mode <= ENC_M1) {
-        part_level = 3;
-    } else if (enc_mode <= ENC_M5) {
-        part_level = 4;
-#else
     } else if (enc_mode <= ENC_M5) {
         part_level = 3;
-#endif
     } else {
         part_level = 0;
     }
