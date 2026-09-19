@@ -930,7 +930,15 @@ static INLINE int av2_is_dv_valid(const MV dv, const AV2_COMMON *cm,
       }
       valid = av2_is_dv_in_local_range(cm, dv, xd, tmp_row, tmp_col, tmp_bh,
                                        tmp_bw, mib_size_log2);
-      if (valid) return 1;
+      if (valid) {
+        const int sb_shift    = mib_size_log2 + MI_SIZE_LOG2;
+        const int cur_sb_col  = mi_col >> mib_size_log2;
+        const int cur_sb_row  = mi_row >> mib_size_log2;
+        const int ref_r_sbcol = ((src_right_edge >> 3) - 1) >> sb_shift;
+        const int ref_b_sbrow = ((src_bottom_edge >> 3) - 1) >> sb_shift;
+        if (ref_r_sbcol < cur_sb_col || ref_b_sbrow < cur_sb_row)
+          return 1;
+      }
     }
   }
   if (!frame_is_intra_only(cm)) return 0;
