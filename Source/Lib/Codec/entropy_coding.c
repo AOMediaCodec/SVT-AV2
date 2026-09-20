@@ -4683,7 +4683,6 @@ void write_wienerns_framefilters_hdr(AV2_COMMON* cm, int plane, struct avm_write
 
     rsi->frame_filters.num_ref_filters = *cm->num_ref_filters;
     assert(rsi->frame_filters_on && !rsi->frame_filters_initialized);
-    assert(is_frame_filters_enabled(plane));
     const WienernsFilterParameters* nsfilter_params = get_wienerns_parameters(base_qindex, plane != AVM_PLANE_Y);
     int                             skip_filter_write_for_class[WIENERNS_MAX_CLASSES] = {0};
     assert(!rsi->temporal_pred_flag);
