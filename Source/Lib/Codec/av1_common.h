@@ -34,6 +34,9 @@ typedef struct WnFilterCtrls {
     bool     avm_search_chroma; // 1: search LR for chroma planes too; 0: luma-only
     uint8_t  avm_refine_iters; // WN coordinate-descent refinement cap [0..4]; 4 = full convergence
     uint16_t avm_forced_ru_size; // 0: sweep all RU sizes (default); >0: force this luma RU size (px), single-pass
+    bool     avm_reduce_ru_size_by_pyr;
+    bool     avm_reduce_ru_size_by_pyr_drop_low;
+    bool     avm_fast_frame_filter_opt;
 } WnFilterCtrls;
 
 typedef struct CcsoCtrls {
