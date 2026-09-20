@@ -813,22 +813,6 @@ void* svt_aom_mode_decision_configuration_kernel(void* input_ptr) {
 
             // Initialize search sites for diamond/3-step search for intra-Bc
             svt_av2_init3smotion_compensation(&pcs->ss_cfg, pcs->ppcs->enhanced_pic->y_stride);
-
-            if (intraBC_ctrls->mesh_qp_scaling) {
-                // QP-scaled thresholds
-                uint32_t q_weight, q_weight_denom;
-                svt_aom_get_qp_based_th_scaling_factors(pcs->scs->qp_based_th_scaling_ctrls.intra_bc_mesh_qp_scaling,
-                                                        &q_weight,
-                                                        &q_weight_denom,
-                                                        pcs->scs->static_config.qp,
-                                                        pcs->scs->static_config.encoder_bit_depth);
-
-                MeshPattern* mesh_patterns = intraBC_ctrls->mesh_patterns;
-
-                for (int i = 0; i < AV1_MAX_MESH_STEP; i++) {
-                    mesh_patterns[i].range = DIVIDE_AND_ROUND(mesh_patterns[i].range * q_weight, q_weight_denom);
-                }
-            }
         }
         CdefSearchControls* cdef_ctrls = &pcs->ppcs->cdef_search_ctrls;
         const uint8_t       skip_perc  = pcs->ref_skip_percentage;

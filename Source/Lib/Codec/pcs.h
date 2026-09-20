@@ -682,14 +682,12 @@ typedef struct DlfCtrls {
 typedef struct IntrabcCtrls {
     bool enabled; // Enable intra-BC search
 
-    uint8_t  max_block_size_hash; // Maximum block size allowed for hash search (set to 0 to disable hash search)
-    uint16_t max_cand_per_bucket; // Maximum number of candidates stored per hash bucket
+    uint8_t max_block_size_hash; // Maximum block size allowed for hash search (set to 0 to disable hash search)
 
     uint64_t
         exhaustive_mesh_thresh; // SAD threshold to trigger exhaustive mesh search (set to INF to always allow mesh search)
-    int32_t mesh_search_mv_diff_threshold; // Skip mesh search if MV change after diamond search is below this threshold
+    int32_t     mesh_search_mv_diff_threshold; // Skip mesh search if MV change after diamond search is below this threshold
     MeshPattern mesh_patterns[AV1_MAX_MESH_STEP]; // Mesh search patterns
-    bool        mesh_qp_scaling; // Scale mesh search ranges based on QP
 } IntrabcCtrls;
 
 typedef struct PaletteCtrls {

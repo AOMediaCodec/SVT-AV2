@@ -1437,78 +1437,12 @@ static void set_intrabc_level(PictureParentControlSet* pcs, uint8_t ibc_level) {
     case 1:
         intrabc_ctrls->enabled                       = 1;
         intrabc_ctrls->max_block_size_hash           = 64;
-        intrabc_ctrls->max_cand_per_bucket           = 256;
         intrabc_ctrls->exhaustive_mesh_thresh        = (1 << 20);
-        intrabc_ctrls->mesh_search_mv_diff_threshold = -1;
-        intrabc_ctrls->mesh_patterns[0]              = (MeshPattern){256, 1};
-        intrabc_ctrls->mesh_patterns[1]              = (MeshPattern){256, 1};
+        intrabc_ctrls->mesh_search_mv_diff_threshold = 16;
+        intrabc_ctrls->mesh_patterns[0]              = (MeshPattern){128, 1};
+        intrabc_ctrls->mesh_patterns[1]              = (MeshPattern){128, 1};
         intrabc_ctrls->mesh_patterns[2]              = (MeshPattern){0, 0};
         intrabc_ctrls->mesh_patterns[3]              = (MeshPattern){0, 0};
-        intrabc_ctrls->mesh_qp_scaling               = 0;
-        pcs->av2_cm->features.allow_global_intrabc   = 1;
-        pcs->av2_cm->features.allow_local_intrabc    = 1;
-        pcs->av2_cm->features.max_bvp_drl_bits       = pcs->av2_cm->seq_params.def_max_bvp_drl_bits;
-        break;
-
-    case 2:
-        intrabc_ctrls->enabled                       = 1;
-        intrabc_ctrls->max_block_size_hash           = 64;
-        intrabc_ctrls->max_cand_per_bucket           = 256;
-        intrabc_ctrls->exhaustive_mesh_thresh        = (1 << 20);
-        intrabc_ctrls->mesh_search_mv_diff_threshold = -1;
-        intrabc_ctrls->mesh_patterns[0]              = (MeshPattern){256, 8};
-        intrabc_ctrls->mesh_patterns[1]              = (MeshPattern){64, 1};
-        intrabc_ctrls->mesh_patterns[2]              = (MeshPattern){0, 0};
-        intrabc_ctrls->mesh_patterns[3]              = (MeshPattern){0, 0};
-        intrabc_ctrls->mesh_qp_scaling               = 0;
-        pcs->av2_cm->features.allow_global_intrabc   = 1;
-        pcs->av2_cm->features.allow_local_intrabc    = 1;
-        pcs->av2_cm->features.max_bvp_drl_bits       = pcs->av2_cm->seq_params.def_max_bvp_drl_bits;
-        break;
-
-    case 3:
-        intrabc_ctrls->enabled                       = 1;
-        intrabc_ctrls->max_block_size_hash           = 64;
-        intrabc_ctrls->max_cand_per_bucket           = 256;
-        intrabc_ctrls->exhaustive_mesh_thresh        = (1 << 20);
-        intrabc_ctrls->mesh_search_mv_diff_threshold = 0;
-        intrabc_ctrls->mesh_patterns[0]              = (MeshPattern){256, 8};
-        intrabc_ctrls->mesh_patterns[1]              = (MeshPattern){64, 1};
-        intrabc_ctrls->mesh_patterns[2]              = (MeshPattern){0, 0};
-        intrabc_ctrls->mesh_patterns[3]              = (MeshPattern){0, 0};
-        intrabc_ctrls->mesh_qp_scaling               = 1;
-        pcs->av2_cm->features.allow_global_intrabc   = 1;
-        pcs->av2_cm->features.allow_local_intrabc    = 1;
-        pcs->av2_cm->features.max_bvp_drl_bits       = pcs->av2_cm->seq_params.def_max_bvp_drl_bits;
-        break;
-
-    case 4:
-        intrabc_ctrls->enabled                       = 1;
-        intrabc_ctrls->max_block_size_hash           = 64;
-        intrabc_ctrls->max_cand_per_bucket           = 64;
-        intrabc_ctrls->exhaustive_mesh_thresh        = (1 << 24);
-        intrabc_ctrls->mesh_search_mv_diff_threshold = 0;
-        intrabc_ctrls->mesh_patterns[0]              = (MeshPattern){256, 8};
-        intrabc_ctrls->mesh_patterns[1]              = (MeshPattern){32, 1};
-        intrabc_ctrls->mesh_patterns[2]              = (MeshPattern){0, 0};
-        intrabc_ctrls->mesh_patterns[3]              = (MeshPattern){0, 0};
-        intrabc_ctrls->mesh_qp_scaling               = 1;
-        pcs->av2_cm->features.allow_global_intrabc   = 1;
-        pcs->av2_cm->features.allow_local_intrabc    = 1;
-        pcs->av2_cm->features.max_bvp_drl_bits       = pcs->av2_cm->seq_params.def_max_bvp_drl_bits;
-        break;
-
-    case 5:
-        intrabc_ctrls->enabled                       = 1;
-        intrabc_ctrls->max_block_size_hash           = 8;
-        intrabc_ctrls->max_cand_per_bucket           = 64;
-        intrabc_ctrls->exhaustive_mesh_thresh        = (1 << 24);
-        intrabc_ctrls->mesh_search_mv_diff_threshold = 0;
-        intrabc_ctrls->mesh_patterns[0]              = (MeshPattern){256, 8};
-        intrabc_ctrls->mesh_patterns[1]              = (MeshPattern){32, 1};
-        intrabc_ctrls->mesh_patterns[2]              = (MeshPattern){0, 0};
-        intrabc_ctrls->mesh_patterns[3]              = (MeshPattern){0, 0};
-        intrabc_ctrls->mesh_qp_scaling               = 1;
         pcs->av2_cm->features.allow_global_intrabc   = 1;
         pcs->av2_cm->features.allow_local_intrabc    = 1;
         pcs->av2_cm->features.max_bvp_drl_bits       = pcs->av2_cm->seq_params.def_max_bvp_drl_bits;

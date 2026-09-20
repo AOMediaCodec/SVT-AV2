@@ -2502,12 +2502,12 @@ int av2_full_pixel_search(const FULLPEL_MV start_mv,
     if (var > exhaustive_thr) run_mesh_search = 1;
   }
 
-  // TODO(yunqing): the following is used to reduce mesh search in temporal
-  // filtering. Can extend it to intrabc.
-  if (!is_intra_mode && ms_params->prune_mesh_search) {
+  // Skip mesh when diamond BV barely moved; extends AVM's inter prune to IBC via prune_mesh_search.
+  if (ms_params->prune_mesh_search) {
     const int full_pel_mv_diff = AVMMAX(abs(start_mv.row - best_mv->row),
                                         abs(start_mv.col - best_mv->col));
-    if (full_pel_mv_diff <= 4) {
+    const int prune_thr = is_intra_mode ? ms_params->prune_mesh_search : 4;
+    if (full_pel_mv_diff <= prune_thr) {
       run_mesh_search = 0;
     }
   }

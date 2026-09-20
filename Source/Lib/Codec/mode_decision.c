@@ -4109,6 +4109,9 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, co
             ms.mesh_patterns[0]  = (const struct MESH_PATTERN*)pcs->ppcs->intrabc_ctrls.mesh_patterns;
             ms.mesh_patterns[1]  = (const struct MESH_PATTERN*)pcs->ppcs->intrabc_ctrls.mesh_patterns;
             ms.force_mesh_thresh = pcs->ppcs->intrabc_ctrls.exhaustive_mesh_thresh;
+            ms.prune_mesh_search = pcs->ppcs->intrabc_ctrls.mesh_search_mv_diff_threshold > 0
+                ? pcs->ppcs->intrabc_ctrls.mesh_search_mv_diff_threshold
+                : 0;
 
             // (6) Search: hash for an exact copy (av2_intrabc_hash_search), else the diamond full-pixel
             //     search; both emit via ibc_emit_candidate (DRL + sub-pel there). Share this frame's AVM
