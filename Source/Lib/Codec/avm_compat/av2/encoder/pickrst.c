@@ -3269,9 +3269,14 @@ static double optimize_frame_filters_for_target_classes(RestSearchCtxt* rsc, Wie
 
     double fraction_rus_to_include[][2] = {
         {.9, .0}, {.8, .0}, {.7, .0}, {.6, .0}, {.5, .0}, {.4, .0}, {.3, .0}, {.2, .0}, {.1, 0}};
-    const int num_ru_perc_to_try = sizeof(fraction_rus_to_include) / sizeof(*fraction_rus_to_include);
-    const int solve_iterations   = 1;
-    double    best_cost          = DBL_MAX;
+    int num_ru_perc_to_try = (int)(sizeof(fraction_rus_to_include) / sizeof(*fraction_rus_to_include));
+    int max_iterations     = num_ru_perc_to_try + 2;
+    if (rsc->lpf_sf->wienerns_fast_frame_filter_opt) {
+        num_ru_perc_to_try = 0;
+        max_iterations     = 1;
+    }
+    const int solve_iterations = 1;
+    double    best_cost        = DBL_MAX;
 
     RstUnitStats        sum_stats;
     RestorationUnitInfo rui;
@@ -3286,7 +3291,7 @@ static double optimize_frame_filters_for_target_classes(RestSearchCtxt* rsc, Wie
     // num_ru_perc_to_try times. Then a final round to better optimize the best
     // filter.
     int cnt = 0;
-    while (cnt < num_ru_perc_to_try + 2) {
+    while (cnt < max_iterations) {
         ++cnt;
         RdResults rd_results = {0};
         for (int n = 0; n < solve_iterations; ++n) {
@@ -3788,6 +3793,24 @@ static void search_plane_restoration(AV2_COMMON* const cm, RestSearchCtxt* rsc, 
 
     int min_ru_size = rsi->min_restoration_unit_size;
     int max_ru_size = rsi->max_restoration_unit_size;
+    // Trim the RU-size search window by pyramid level: drop the largest at
+    // level >= 3, and also drop the smallest at level >= 5 when drop_low is
+    // set.
+    if (sf->reduce_lr_unit_size_by_pyr) {
+        const int pyr_level = cm->current_frame.pyramid_level;
+        const int drop_high = (pyr_level >= 3);
+        const int drop_low  = (sf->reduce_lr_unit_size_by_pyr_drop_low && pyr_level >= 5);
+        int       hi_unit_size = max_ru_size >> drop_high;
+        int       lo_unit_size = min_ru_size << drop_low;
+        if (hi_unit_size < min_ru_size) {
+            hi_unit_size = min_ru_size;
+        }
+        if (lo_unit_size > hi_unit_size) {
+            lo_unit_size = min_ru_size;
+        }
+        min_ru_size = lo_unit_size;
+        max_ru_size = hi_unit_size;
+    }
 
     PlaneSearchBest best = {.r_type = RESTORE_NONE,
                             .cost = DBL_MAX,

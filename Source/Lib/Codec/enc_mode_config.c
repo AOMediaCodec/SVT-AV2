@@ -1064,34 +1064,49 @@ static void svt_aom_set_wn_filter_ctrls(PictureParentControlSet* ppcs, uint8_t w
 
     switch (wn_filter_lvl) {
     case 0:
-        ctrls->enabled            = 0; // WN off
-        ctrls->avm_search_chroma  = 0;
-        ctrls->avm_refine_iters   = 0;
-        ctrls->avm_forced_ru_size = 0;
+        ctrls->enabled                          = 0; // WN off
+        ctrls->avm_search_chroma                = 0;
+        ctrls->avm_refine_iters                 = 0;
+        ctrls->avm_forced_ru_size               = 0;
+        ctrls->avm_reduce_ru_size_by_pyr         = 0;
+        ctrls->avm_reduce_ru_size_by_pyr_drop_low = 0;
+        ctrls->avm_fast_frame_filter_opt         = 0;
         break;
     case 1:
-        ctrls->enabled            = 1;
-        ctrls->avm_search_chroma  = 1;
-        ctrls->avm_refine_iters   = 1;
-        ctrls->avm_forced_ru_size = 0;
+        ctrls->enabled                          = 1;
+        ctrls->avm_search_chroma                = 1;
+        ctrls->avm_refine_iters                 = 1;
+        ctrls->avm_forced_ru_size               = 0;
+        ctrls->avm_reduce_ru_size_by_pyr         = 0;
+        ctrls->avm_reduce_ru_size_by_pyr_drop_low = 0;
+        ctrls->avm_fast_frame_filter_opt         = 0;
         break;
     case 2:
-        ctrls->enabled            = 1;
-        ctrls->avm_search_chroma  = 1;
-        ctrls->avm_refine_iters   = 0;
-        ctrls->avm_forced_ru_size = 0;
+        ctrls->enabled                          = 1;
+        ctrls->avm_search_chroma                = 1;
+        ctrls->avm_refine_iters                 = 0;
+        ctrls->avm_forced_ru_size               = 0;
+        ctrls->avm_reduce_ru_size_by_pyr         = 1;
+        ctrls->avm_reduce_ru_size_by_pyr_drop_low = 1;
+        ctrls->avm_fast_frame_filter_opt         = 1;
         break;
     case 3:
-        ctrls->enabled            = 1;
-        ctrls->avm_search_chroma  = 1;
-        ctrls->avm_refine_iters   = 0;
-        ctrls->avm_forced_ru_size = 128;
+        ctrls->enabled                          = 1;
+        ctrls->avm_search_chroma                = 1;
+        ctrls->avm_refine_iters                 = 0;
+        ctrls->avm_forced_ru_size               = 128;
+        ctrls->avm_reduce_ru_size_by_pyr         = 1;
+        ctrls->avm_reduce_ru_size_by_pyr_drop_low = 1;
+        ctrls->avm_fast_frame_filter_opt         = 1;
         break;
     case 4:
-        ctrls->enabled            = 1;
-        ctrls->avm_search_chroma  = 1;
-        ctrls->avm_refine_iters   = 0;
-        ctrls->avm_forced_ru_size = 256;
+        ctrls->enabled                          = 1;
+        ctrls->avm_search_chroma                = 1;
+        ctrls->avm_refine_iters                 = 0;
+        ctrls->avm_forced_ru_size               = 256;
+        ctrls->avm_reduce_ru_size_by_pyr         = 1;
+        ctrls->avm_reduce_ru_size_by_pyr_drop_low = 1;
+        ctrls->avm_fast_frame_filter_opt         = 1;
         break;
     default:
         assert(0);

@@ -869,6 +869,18 @@ typedef struct LOOP_FILTER_SPEED_FEATURES {
 
   // Number of refinement steps for WIENER_NONSEP tool
   int wienerns_refine_iters;
+
+  // If set, trim the RU-size candidate set by pyramid_level in
+  // av2_pick_filter_restoration() (see pickrst.c). Default 0 = full search.
+  int reduce_lr_unit_size_by_pyr;
+
+  // Sub-flag of reduce_lr_unit_size_by_pyr. If set, also drop the smallest RU
+  // size at deep pyramid levels. Default 0 keeps the smallest size available.
+  int reduce_lr_unit_size_by_pyr_drop_low;
+
+  // If set, use fast search for WIENER_NONSEP frame-level filters: 1 iteration
+  // with all RUs, bypassing percentage subsets and qsort.
+  int wienerns_fast_frame_filter_opt;
 } LOOP_FILTER_SPEED_FEATURES;
 //
 // typedef struct FLEXMV_PRECISION_SPEED_FEATURES {
