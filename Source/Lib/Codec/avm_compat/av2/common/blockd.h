@@ -2380,6 +2380,7 @@ typedef struct macroblockd {
   CFL_ALLOWED_FOR_SDP_TYPE is_cfl_allowed_in_sdp;
   /*! \brief Flag to indicate whether reduced transform partition mode is on */
   int reduced_tx_part_set;
+  struct NeighborArrayUnit* recon_neigh_y;
 } MACROBLOCKD;
 
 /*!\cond */

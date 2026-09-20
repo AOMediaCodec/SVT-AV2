@@ -5055,6 +5055,8 @@ void generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContext* ctx, 
     ctx->injected_mv_count = 0;
     ctx->inject_new_me     = 1;
     ctx->inject_new_pme    = 1;
+    xd->mi[0]->bawp_flag[0] = 0;
+    xd->mi[0]->bawp_flag[1] = 0;
 
     //----------------------
     // Intra

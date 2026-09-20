@@ -1843,6 +1843,7 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
     ModeDecisionCandidate* const cand = cand_bf->cand;
     MACROBLOCKD*                 xd   = &ctx->av2x->e_mbd;
     copy_cand_to_xd(cand_bf, xd);
+    xd->recon_neigh_y = ctx->recon_neigh_y;
 
     BLOCK_SIZE       bsize = xd->mi[0]->sb_type[xd->tree_type == CHROMA_PART];
     const BUFFER_SET dst   = {
