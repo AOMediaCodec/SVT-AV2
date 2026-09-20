@@ -3932,3 +3932,405 @@ void calc_wienerns_ds_luma_420_avx2(const uint16_t* src, int src_stride, uint16_
             src, src_stride, dst, dst_stride, ds_type, height_uv, width_uv, ss_x, ss_y, width_offset);
     }
 }
+
+// ---------------------------------------------------------------------------
+// The rest of AVM av2/common/x86/highbd_wiener_convolve_avx2.c at c5df8310f, kept so this file holds the whole
+// original and nothing has to be fetched from AVM to revive it. None of it is
+// compiled: SVT dispatches only the kernels above. Order and text are AVM's.
+// ---------------------------------------------------------------------------
+
+/* clang-format off */
+
+#if 0 // parked: av2_highbd_wiener_convolve_add_src_avx2 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
+void av2_highbd_wiener_convolve_add_src_avx2(
+    const uint16_t *src, ptrdiff_t src_stride, uint16_t *dst,
+    ptrdiff_t dst_stride, const int16_t *filter_x, int x_step_q4,
+    const int16_t *filter_y, int y_step_q4, int w, int h,
+    const WienerConvolveParams *conv_params, int bd) {
+  assert(x_step_q4 == 16 && y_step_q4 == 16);
+  assert(!(w & 7));
+  assert(bd + FILTER_BITS - conv_params->round_0 + 2 <= 16);
+  (void)x_step_q4;
+  (void)y_step_q4;
+
+  DECLARE_ALIGNED(32, uint16_t,
+                  temp[(MAX_SB_SIZE + SUBPEL_TAPS - 1) * MAX_SB_SIZE]);
+  int intermediate_height = h + SUBPEL_TAPS - 1;
+  const int center_tap = ((SUBPEL_TAPS - 1) / 2);
+  const uint16_t *const src_ptr = src - center_tap * src_stride - center_tap;
+
+  const __m128i zero_128 = _mm_setzero_si128();
+  const __m256i zero_256 = _mm256_setzero_si256();
+
+  // Add an offset to account for the "add_src" part of the convolve function.
+  const __m128i offset = _mm_insert_epi16(zero_128, 1 << FILTER_BITS, 3);
+
+  const __m256i clamp_low = zero_256;
+
+  /* Horizontal filter */
+  {
+    const __m256i clamp_high_ep =
+        _mm256_set1_epi16(WIENER_CLAMP_LIMIT(conv_params->round_0, bd) - 1);
+
+    // coeffs [ f7 f6 f5 f4 f3 f2 f1 f0 ]
+    const __m128i coeffs_x = _mm_add_epi16(xx_loadu_128(filter_x), offset);
+
+    // coeffs [ f3 f2 f3 f2 f1 f0 f1 f0 ]
+    const __m128i coeffs_0123 = _mm_unpacklo_epi32(coeffs_x, coeffs_x);
+    // coeffs [ f7 f6 f7 f6 f5 f4 f5 f4 ]
+    const __m128i coeffs_4567 = _mm_unpackhi_epi32(coeffs_x, coeffs_x);
+
+    // coeffs [ f1 f0 f1 f0 f1 f0 f1 f0 ]
+    const __m128i coeffs_01_128 = _mm_unpacklo_epi64(coeffs_0123, coeffs_0123);
+    // coeffs [ f3 f2 f3 f2 f3 f2 f3 f2 ]
+    const __m128i coeffs_23_128 = _mm_unpackhi_epi64(coeffs_0123, coeffs_0123);
+    // coeffs [ f5 f4 f5 f4 f5 f4 f5 f4 ]
+    const __m128i coeffs_45_128 = _mm_unpacklo_epi64(coeffs_4567, coeffs_4567);
+    // coeffs [ f7 f6 f7 f6 f7 f6 f7 f6 ]
+    const __m128i coeffs_67_128 = _mm_unpackhi_epi64(coeffs_4567, coeffs_4567);
+
+    // coeffs [ f1 f0 f1 f0 f1 f0 f1 f0 ][ f1 f0 f1 f0 f1 f0 f1 f0 ]
+    const __m256i coeffs_01 = yy_set_m128i(coeffs_01_128, coeffs_01_128);
+    // coeffs [ f3 f2 f3 f2 f3 f2 f3 f2 ][ f3 f2 f3 f2 f3 f2 f3 f2 ]
+    const __m256i coeffs_23 = yy_set_m128i(coeffs_23_128, coeffs_23_128);
+    // coeffs [ f5 f4 f5 f4 f5 f4 f5 f4 ][ f5 f4 f5 f4 f5 f4 f5 f4 ]
+    const __m256i coeffs_45 = yy_set_m128i(coeffs_45_128, coeffs_45_128);
+    // coeffs [ f7 f6 f7 f6 f7 f6 f7 f6 ][ f7 f6 f7 f6 f7 f6 f7 f6 ]
+    const __m256i coeffs_67 = yy_set_m128i(coeffs_67_128, coeffs_67_128);
+
+    const __m256i round_const = _mm256_set1_epi32(
+        (1 << (conv_params->round_0 - 1)) + (1 << (bd + FILTER_BITS - 1)));
+
+    for (int i = 0; i < intermediate_height; ++i) {
+      for (int j = 0; j < w; j += 16) {
+        const uint16_t *src_ij = src_ptr + i * src_stride + j;
+
+        // Load 16-bit src data
+        const __m256i src_0 = yy_loadu_256(src_ij + 0);
+        const __m256i src_1 = yy_loadu_256(src_ij + 1);
+        const __m256i src_2 = yy_loadu_256(src_ij + 2);
+        const __m256i src_3 = yy_loadu_256(src_ij + 3);
+        const __m256i src_4 = yy_loadu_256(src_ij + 4);
+        const __m256i src_5 = yy_loadu_256(src_ij + 5);
+        const __m256i src_6 = yy_loadu_256(src_ij + 6);
+        const __m256i src_7 = yy_loadu_256(src_ij + 7);
+
+        // Multiply src data by filter coeffs and sum pairs
+        const __m256i res_0 = _mm256_madd_epi16(src_0, coeffs_01);
+        const __m256i res_1 = _mm256_madd_epi16(src_1, coeffs_01);
+        const __m256i res_2 = _mm256_madd_epi16(src_2, coeffs_23);
+        const __m256i res_3 = _mm256_madd_epi16(src_3, coeffs_23);
+        const __m256i res_4 = _mm256_madd_epi16(src_4, coeffs_45);
+        const __m256i res_5 = _mm256_madd_epi16(src_5, coeffs_45);
+        const __m256i res_6 = _mm256_madd_epi16(src_6, coeffs_67);
+        const __m256i res_7 = _mm256_madd_epi16(src_7, coeffs_67);
+
+        // Calculate scalar product for even- and odd-indices separately,
+        // increasing to 32-bit precision
+        const __m256i res_even_sum = _mm256_add_epi32(
+            _mm256_add_epi32(res_0, res_4), _mm256_add_epi32(res_2, res_6));
+        const __m256i res_even = _mm256_srai_epi32(
+            _mm256_add_epi32(res_even_sum, round_const), conv_params->round_0);
+
+        const __m256i res_odd_sum = _mm256_add_epi32(
+            _mm256_add_epi32(res_1, res_5), _mm256_add_epi32(res_3, res_7));
+        const __m256i res_odd = _mm256_srai_epi32(
+            _mm256_add_epi32(res_odd_sum, round_const), conv_params->round_0);
+
+        // Reduce to 16-bit precision and pack even- and odd-index results
+        // back into one register. The _mm256_packs_epi32 intrinsic returns
+        // a register with the pixels ordered as follows:
+        // [ 15 13 11 9 14 12 10 8 ] [ 7 5 3 1 6 4 2 0 ]
+        const __m256i res = _mm256_packs_epi32(res_even, res_odd);
+        const __m256i res_clamped =
+            _mm256_min_epi16(_mm256_max_epi16(res, clamp_low), clamp_high_ep);
+
+        // Store in a temporary array
+        yy_storeu_256(temp + i * MAX_SB_SIZE + j, res_clamped);
+      }
+    }
+  }
+
+  /* Vertical filter */
+  {
+    const __m256i clamp_high = _mm256_set1_epi16((1 << bd) - 1);
+
+    // coeffs [ f7 f6 f5 f4 f3 f2 f1 f0 ]
+    const __m128i coeffs_y = _mm_add_epi16(xx_loadu_128(filter_y), offset);
+
+    // coeffs [ f3 f2 f3 f2 f1 f0 f1 f0 ]
+    const __m128i coeffs_0123 = _mm_unpacklo_epi32(coeffs_y, coeffs_y);
+    // coeffs [ f7 f6 f7 f6 f5 f4 f5 f4 ]
+    const __m128i coeffs_4567 = _mm_unpackhi_epi32(coeffs_y, coeffs_y);
+
+    // coeffs [ f1 f0 f1 f0 f1 f0 f1 f0 ]
+    const __m128i coeffs_01_128 = _mm_unpacklo_epi64(coeffs_0123, coeffs_0123);
+    // coeffs [ f3 f2 f3 f2 f3 f2 f3 f2 ]
+    const __m128i coeffs_23_128 = _mm_unpackhi_epi64(coeffs_0123, coeffs_0123);
+    // coeffs [ f5 f4 f5 f4 f5 f4 f5 f4 ]
+    const __m128i coeffs_45_128 = _mm_unpacklo_epi64(coeffs_4567, coeffs_4567);
+    // coeffs [ f7 f6 f7 f6 f7 f6 f7 f6 ]
+    const __m128i coeffs_67_128 = _mm_unpackhi_epi64(coeffs_4567, coeffs_4567);
+
+    // coeffs [ f1 f0 f1 f0 f1 f0 f1 f0 ][ f1 f0 f1 f0 f1 f0 f1 f0 ]
+    const __m256i coeffs_01 = yy_set_m128i(coeffs_01_128, coeffs_01_128);
+    // coeffs [ f3 f2 f3 f2 f3 f2 f3 f2 ][ f3 f2 f3 f2 f3 f2 f3 f2 ]
+    const __m256i coeffs_23 = yy_set_m128i(coeffs_23_128, coeffs_23_128);
+    // coeffs [ f5 f4 f5 f4 f5 f4 f5 f4 ][ f5 f4 f5 f4 f5 f4 f5 f4 ]
+    const __m256i coeffs_45 = yy_set_m128i(coeffs_45_128, coeffs_45_128);
+    // coeffs [ f7 f6 f7 f6 f7 f6 f7 f6 ][ f7 f6 f7 f6 f7 f6 f7 f6 ]
+    const __m256i coeffs_67 = yy_set_m128i(coeffs_67_128, coeffs_67_128);
+
+    const __m256i round_const =
+        _mm256_set1_epi32((1 << (conv_params->round_1 - 1)) -
+                          (1 << (bd + conv_params->round_1 - 1)));
+
+    for (int i = 0; i < h; ++i) {
+      for (int j = 0; j < w; j += 16) {
+        const uint16_t *temp_ij = temp + i * MAX_SB_SIZE + j;
+
+        // Load 16-bit data from the output of the horizontal filter in
+        // which the pixels are ordered as follows:
+        // [ 15 13 11 9 14 12 10 8 ] [ 7 5 3 1 6 4 2 0 ]
+        const __m256i data_0 = yy_loadu_256(temp_ij + 0 * MAX_SB_SIZE);
+        const __m256i data_1 = yy_loadu_256(temp_ij + 1 * MAX_SB_SIZE);
+        const __m256i data_2 = yy_loadu_256(temp_ij + 2 * MAX_SB_SIZE);
+        const __m256i data_3 = yy_loadu_256(temp_ij + 3 * MAX_SB_SIZE);
+        const __m256i data_4 = yy_loadu_256(temp_ij + 4 * MAX_SB_SIZE);
+        const __m256i data_5 = yy_loadu_256(temp_ij + 5 * MAX_SB_SIZE);
+        const __m256i data_6 = yy_loadu_256(temp_ij + 6 * MAX_SB_SIZE);
+        const __m256i data_7 = yy_loadu_256(temp_ij + 7 * MAX_SB_SIZE);
+
+        // Filter the even-indices, increasing to 32-bit precision
+        const __m256i src_0 = _mm256_unpacklo_epi16(data_0, data_1);
+        const __m256i src_2 = _mm256_unpacklo_epi16(data_2, data_3);
+        const __m256i src_4 = _mm256_unpacklo_epi16(data_4, data_5);
+        const __m256i src_6 = _mm256_unpacklo_epi16(data_6, data_7);
+
+        const __m256i res_0 = _mm256_madd_epi16(src_0, coeffs_01);
+        const __m256i res_2 = _mm256_madd_epi16(src_2, coeffs_23);
+        const __m256i res_4 = _mm256_madd_epi16(src_4, coeffs_45);
+        const __m256i res_6 = _mm256_madd_epi16(src_6, coeffs_67);
+
+        const __m256i res_even = _mm256_add_epi32(
+            _mm256_add_epi32(res_0, res_2), _mm256_add_epi32(res_4, res_6));
+
+        // Filter the odd-indices, increasing to 32-bit precision
+        const __m256i src_1 = _mm256_unpackhi_epi16(data_0, data_1);
+        const __m256i src_3 = _mm256_unpackhi_epi16(data_2, data_3);
+        const __m256i src_5 = _mm256_unpackhi_epi16(data_4, data_5);
+        const __m256i src_7 = _mm256_unpackhi_epi16(data_6, data_7);
+
+        const __m256i res_1 = _mm256_madd_epi16(src_1, coeffs_01);
+        const __m256i res_3 = _mm256_madd_epi16(src_3, coeffs_23);
+        const __m256i res_5 = _mm256_madd_epi16(src_5, coeffs_45);
+        const __m256i res_7 = _mm256_madd_epi16(src_7, coeffs_67);
+
+        const __m256i res_odd = _mm256_add_epi32(
+            _mm256_add_epi32(res_1, res_3), _mm256_add_epi32(res_5, res_7));
+
+        // Pixels are currently in the following order:
+        // res_even order: [ 14 12 10 8 ] [ 6 4 2 0 ]
+        // res_odd order:  [ 15 13 11 9 ] [ 7 5 3 1 ]
+        //
+        // Rearrange the pixels into the following order:
+        // res_lo order: [ 11 10  9  8 ] [ 3 2 1 0 ]
+        // res_hi order: [ 15 14 13 12 ] [ 7 6 5 4 ]
+        const __m256i res_lo = _mm256_unpacklo_epi32(res_even, res_odd);
+        const __m256i res_hi = _mm256_unpackhi_epi32(res_even, res_odd);
+
+        const __m256i res_lo_round = _mm256_srai_epi32(
+            _mm256_add_epi32(res_lo, round_const), conv_params->round_1);
+        const __m256i res_hi_round = _mm256_srai_epi32(
+            _mm256_add_epi32(res_hi, round_const), conv_params->round_1);
+
+        // Reduce to 16-bit precision and pack into the correct order:
+        // [ 15 14 13 12 11 10 9 8 ][ 7 6 5 4 3 2 1 0 ]
+        const __m256i res_16bit =
+            _mm256_packs_epi32(res_lo_round, res_hi_round);
+        const __m256i res_16bit_clamped = _mm256_min_epi16(
+            _mm256_max_epi16(res_16bit, clamp_low), clamp_high);
+
+        // Store in the dst array
+        yy_storeu_256(dst + i * dst_stride + j, res_16bit_clamped);
+      }
+    }
+  }
+}
+#endif
+
+#if 0 // parked: AVM file-scope declarations the blocks below use
+// Forms 256bit source registers from loaded 128bit registers and pack them
+// accordingly for filtering process.
+#define FORM_AND_PACK_REG_FOR_CHROMA_FILTERING()                               \
+  /* Form 256bit source registers.*/                                           \
+  /* a0 a1 a2 a3 a4 a5 a6 a7 | b0 b1 b2 b3 b4 b5 b6 b7*/                       \
+  const __m256i src_ab = _mm256_inserti128_si256(CAST_LOW(src_a0), src_b0, 1); \
+  /* c0 c1 c2 c3 c4 c5 c6 c7 | d0 d1 d2 d3 d4 d5 d6 d7*/                       \
+  const __m256i src_cd = _mm256_inserti128_si256(CAST_LOW(src_c0), src_d0, 1); \
+  /* e0 e1 e2 e3 e4 e5 e6 e7 | f0 f1 f2 f3 f4 f5 f6 f7*/                       \
+  const __m256i src_ef = _mm256_inserti128_si256(CAST_LOW(src_e0), src_f0, 1); \
+  /* g0 g1 g2 g3 g4 g5 g6 g7 | h0 h1 h2 h3 h4 h5 h6 h7*/                       \
+  const __m256i src_gh = _mm256_inserti128_si256(CAST_LOW(src_g0), src_h0, 1); \
+  /* b0 b1 b2 b3 b4 b5 b6 b7 | c0 c1 c2 c3 c4 c5 c6 c7*/                       \
+  const __m256i src_bc = _mm256_inserti128_si256(CAST_LOW(src_b0), src_c0, 1); \
+  /* d0 d1 d2 d3 d4 d5 d6 d7 | e0 e1 e2 e3 e4 e5 e6 e7*/                       \
+  const __m256i src_de = _mm256_inserti128_si256(CAST_LOW(src_d0), src_e0, 1); \
+  /* f0 f1 f2 f3 f4 f5 f6 f7 | g0 g1 g2 g3 g4 g5 g6 g7*/                       \
+  const __m256i src_fg = _mm256_inserti128_si256(CAST_LOW(src_f0), src_g0, 1); \
+  /* Packing the source rows.*/                                                \
+  /* a0 e0 a1 e1 a2 e2 a3 e3 | b0 f0 b1 f1 b2 f2 b3 f3*/                       \
+  const __m256i ru0 = _mm256_unpacklo_epi16(src_ab, src_ef);                   \
+  /* a4 e4 a5 e5 a6 e6 a7 e7 | b4 f4 b5 f5 b6 f6 b7 f7*/                       \
+  const __m256i ru1 = _mm256_unpackhi_epi16(src_ab, src_ef);                   \
+  /* c0 g0 c1 g1 c2 g2 c3 g3 | d0 h0 d1 h1 d2 h2 d3 h3*/                       \
+  const __m256i ru2 = _mm256_unpacklo_epi16(src_cd, src_gh);                   \
+  /* c4 g4 c5 g5 c6 g6 c7 g7 | d4 h4 d5 h5 d6 h6 d7 h7*/                       \
+  const __m256i ru3 = _mm256_unpackhi_epi16(src_cd, src_gh);                   \
+  /* b0 d0 b1 d1 b2 d2 b3 d3 | c0 e0 c1 e1 c2 e2 c3 e3*/                       \
+  const __m256i ru4 = _mm256_unpacklo_epi16(src_bc, src_de);                   \
+  /* b4 d4 b5 d5 b6 d6 b7 d7 | c4 e4 c5 e5 c6 e6 c7 e7*/                       \
+  const __m256i ru5 = _mm256_unpackhi_epi16(src_bc, src_de);                   \
+  /* d0 f0 d1 f1 d2 f2 d3 f3 | e0 g0 e1 g1 e2 g2 e3 g3*/                       \
+  const __m256i ru6 = _mm256_unpacklo_epi16(src_de, src_fg);                   \
+  /* d4 f4 d5 f5 d6 f6 d7 f7 | e4 g4 e5 g5 e6 g6 e7 g7*/                       \
+  const __m256i ru7 = _mm256_unpackhi_epi16(src_de, src_fg);
+#endif
+
+#if 0 // parked: AVM file-scope declarations the blocks below use
+// Multiply the formed registers with filter and add the result to accumulate
+// registers.
+#define MADD_AND_ACCUM_FOR_CHROMA_FILTERING(f0, f1, f2)         \
+  {                                                             \
+    const __m256i res_0 = _mm256_madd_epi16(ru10, f0);          \
+    const __m256i res_1 = _mm256_madd_epi16(ru11, f0);          \
+    const __m256i res_2 = _mm256_madd_epi16(ru12, f1);          \
+    const __m256i res_3 = _mm256_madd_epi16(ru13, f1);          \
+    const __m256i res_4 = _mm256_madd_epi16(ru14, f2);          \
+    const __m256i res_5 = _mm256_madd_epi16(ru15, f2);          \
+    /* r00 r01 r02 r03 | r10 r11 r12 r13 */                     \
+    const __m256i out_0 = _mm256_add_epi32(res_0, res_2);       \
+    const __m256i out_1 = _mm256_add_epi32(res_4, out_0);       \
+    *accum_out_r0r1 = _mm256_add_epi32(out_1, *accum_out_r0r1); \
+    /* r20 r21 r22 r23 | r30 r31 r32 r33 */                     \
+    const __m256i out_2 = _mm256_add_epi32(res_1, res_3);       \
+    const __m256i out_3 = _mm256_add_epi32(res_5, out_2);       \
+    *accum_out_r2r3 = _mm256_add_epi32(out_3, *accum_out_r2r3); \
+  }
+#endif
+
+#if 0 // parked: AVM file-scope declarations the blocks below use
+// Variant with only two sets of pixels and coefficients
+#define MADD_AND_ACCUM_FOR_CHROMA_FILTERING_2(f0, f1)           \
+  {                                                             \
+    const __m256i res_0 = _mm256_madd_epi16(ru10, f0);          \
+    const __m256i res_1 = _mm256_madd_epi16(ru11, f0);          \
+    const __m256i res_2 = _mm256_madd_epi16(ru12, f1);          \
+    const __m256i res_3 = _mm256_madd_epi16(ru13, f1);          \
+    /* r00 r01 r02 r03 | r10 r11 r12 r13 */                     \
+    const __m256i out_0 = _mm256_add_epi32(res_0, res_2);       \
+    *accum_out_r0r1 = _mm256_add_epi32(out_0, *accum_out_r0r1); \
+    /* r20 r21 r22 r23 | r30 r31 r32 r33 */                     \
+    const __m256i out_1 = _mm256_add_epi32(res_1, res_3);       \
+    *accum_out_r2r3 = _mm256_add_epi32(out_1, *accum_out_r2r3); \
+  }
+#endif
+
+#if 0 // parked: AVM file-scope declarations the blocks below use
+// AVX2 intrinsic for convolve wiener non-separable dual loop restoration
+// filtering with subtract center off. Two buffers (dgd and dgd_dual) are
+// considered for dual filtering, where each buffer goes through 7-tap
+// filtering. The output for a particular pixel in a 4x4 block is calculated
+// with DIAMOND shaped filter considering a 5x5 grid surrounded by that pixel.
+// A total of 14 filter taps required and are expected to be passed as filter
+// taps required for dgd(first) buffer followed by dgd_dual(second) buffer
+// filter taps. The exact order of filter taps needed is shown below.
+// Filter Taps: fc0 fc1 fc2 fc3 fc4 fc5 fc6 fc7 fc8 fc9 fc10 fc11 fc12 fc13.
+// Here, 'fc0-fc6' and 'fc7-fc13' are corresponding to filter taps used for
+// dgd and dgd_dual buffers respectively. Also, 'fc0-fc5' and 'fc7-fc12' are the
+// symmetric taps and 'fc6' and 'fc13' are the center taps correspond to dgd and
+// dgd_dual buffers respectively.
+//
+// The following describes the algorithm briefly.
+// 7-tap filtering for dgd (first) buffer:
+// Load Source Data:
+// dgd_ra0 = a0 a1 a2 a3 a4 a5 a6 a7
+// dgd_rb0 = b0 b1 b2 b3 b4 b5 b6 b7
+// dgd_rc0 = c0 c1 c2 c3 c4 c5 c6 c7
+// dgd_rd0 = d0 d1 d2 d3 d4 d5 d6 d7
+// dgd_re0 = e0 e1 e2 e3 e4 e5 e6 e7
+// dgd_rf0 = f0 f1 f2 f3 f4 f5 f6 f7
+// dgd_rg0 = g0 g1 g2 g3 g4 g5 g6 g7
+// The output for a pixel located at c2 position is calculated as below.
+// dgd_output_c2 = ((a2+e2)*fc4 + (b1+d3)*fc2 + (b2+d2)*fc0 + (b3+d1)*fc3 +
+// (c0+c4)*fc5 + (c1+c3)*fc1 + c2*fc6(singleton_tap)
+//
+// 7-tap filtering for dgd_dual (second) buffer:
+// Load Source Data:
+// dgd_dual_ra0 = a0 a1 a2 a3 a4 a5 a6 a7
+// dgd_dual_rb0 = b0 b1 b2 b3 b4 b5 b6 b7
+// dgd_dual_rc0 = c0 c1 c2 c3 c4 c5 c6 c7
+// dgd_dual_rd0 = d0 d1 d2 d3 d4 d5 d6 d7
+// dgd_dual_re0 = e0 e1 e2 e3 e4 e5 e6 e7
+// dgd_dual_rf0 = f0 f1 f2 f3 f4 f5 f6 f7
+// dgd_dual_rg0 = g0 g1 g2 g3 g4 g5 g6 g7
+// dgd_dual_output_c2 = (a2+e2)*fc11 + (b1+d3)*fc9 + (b2+d2)*fc7 + (b3+d1)*fc10
+// + (c0+c4)*fc12 + (c1+c3)*fc8 + c2*fc13((singleton_tap_dual)
+// The final output corresponding to c2 is calculated as below.
+// output_c2 = dgd_output_c2 + dgd_dual_output_c2
+// The source registers are unpacked such that the output corresponding to 2
+// rows will be produced in a single register (i.e., processing 2 rows
+// simultaneously).
+//
+// Example:
+// The dgd(first) buffer output corresponding to fc4 of rows 0 and 1 is achieved
+// like below.
+// __m256i src_reg3 = a2 e2 a3 e3 a4 e4 a5 e5 | b2 f2 b3 f3 b4 f4 b5 f5
+// __m256i filter_4 = fc4 fc4 fc4 fc4 fc4 fc4 fc4 fc4 | fc4 fc4 fc4 fc4 fc4
+// fc4 fc4 fc4
+//  __m256i out_f4_01 = _mm256_madd_epi16(src_reg3, filter_4);
+//                   = (a2*fc4+e2*fc4) (a3*fc4+e3*fc4) .. | (b2*fc4+f2*fc4)
+//                   . .
+// Here, out_f4_01 contains partial output of rows 0 and 1 corresponding to
+// fc4.
+//
+/*
+// Should be same as wienerns_simd_config_uv_from_uv
+const int config_7tap_uv_from_uv_avx2[][3] = {
+  { 1, 0, 0 },   { -1, 0, 0 }, { 0, 1, 1 },  { 0, -1, 1 }, { 1, 1, 2 },
+  { -1, -1, 2 }, { -1, 1, 3 }, { 1, -1, 3 }, { 2, 0, 4 },  { -2, 0, 4 },
+  { 0, 2, 5 },   { 0, -2, 5 }, { 0, 0, 18 },
+};
+#endif
+
+#if 0 // parked: AVM file-scope declarations the blocks below use
+// Should be same as wienerns_simd_config_uv_from_y
+const int config_13tap_uv_from_y_avx2[][3] = {
+  { 1, 0, 6 },    { -1, 0, 7 },  { 0, 1, 8 },   { 0, -1, 9 }, { 1, 1, 10 },
+  { -1, -1, 11 }, { -1, 1, 12 }, { 1, -1, 13 }, { 2, 0, 14 },  { -2, 0, 15 },
+  { 0, 2, 16 },   { 0, -2, 17 }, { 0, 0, 19 },
+};
+*/
+#endif
+
+#if 0 // parked: AVM file-scope declarations the blocks below use
+#define LOAD_INPUT_DATA(cb, cl)                      \
+  /*A0 A1 A2 A3 A4 A5 A6 A7*/                        \
+  src_A = _mm256_loadu_si256((__m256i *)(lb0 + cb)); \
+  /* B0 B1 B2 B3 B4 B5 B6 B7 */                      \
+  src_B = _mm256_loadu_si256((__m256i *)(lb1 + cb)); \
+  /* C0 C1 C2 C3 C4 C5 C6 C7 */                      \
+  src_C = _mm256_loadu_si256((__m256i *)(lb2 + cb)); \
+  /* D0 D1 D2 D3 D4 D5 D6 D7 */                      \
+  src_D = _mm256_loadu_si256((__m256i *)(lb3 + cb)); \
+  /* a0 a1 a2 a3 a4 a5 a6 a7 */                      \
+  src_a = _mm256_loadu_si256((__m256i *)(lb0 + cl)); \
+  /* b0 b1 b2 b3 b4 b5 b6 b7*/                       \
+  src_b = _mm256_loadu_si256((__m256i *)(lb1 + cl)); \
+  /* c0 c1 c2 c3 c4 c5 c6 c7 */                      \
+  src_c = _mm256_loadu_si256((__m256i *)(lb2 + cl)); \
+  /* d0 d1 d2 d3 d4 d5 d6 d7 */                      \
+  src_d = _mm256_loadu_si256((__m256i *)(lb3 + cl));
+#endif
+
+/* clang-format on */

@@ -939,3 +939,43 @@ void avm_highbd_dc_predictor_32x16_sse2(uint16_t* dst, ptrdiff_t stride, const u
         dst += stride;
     }
 }
+
+// ---------------------------------------------------------------------------
+// The rest of AVM avm_dsp/x86/highbd_intrapred_sse2.c at c5df8310f, kept so this file holds the whole
+// original and nothing has to be fetched from AVM to revive it. None of it is
+// compiled: SVT dispatches only the kernels above. Order and text are AVM's.
+// ---------------------------------------------------------------------------
+
+/* clang-format off */
+
+#if 0 // parked: AVM avm_highbd_dc_predictor_8x16_sse2 at c5df8310f; the live SVT function of that name above has diverged from it
+void avm_highbd_dc_predictor_8x16_sse2(uint16_t *dst, ptrdiff_t stride,
+                                       const uint16_t *above,
+                                       const uint16_t *left, int bd) {
+  __m128i sum_left = dc_sum_16(left);
+  __m128i sum_above = dc_sum_8(above);
+  const __m128i zero = _mm_setzero_si128();
+  sum_left = _mm_unpacklo_epi16(sum_left, zero);
+  sum_above = _mm_unpacklo_epi16(sum_above, zero);
+  const __m128i sum = _mm_add_epi32(sum_left, sum_above);
+  uint32_t sum32 = (uint32_t)_mm_cvtsi128_si32(sum);
+  int16_t shift = 0;
+  uint16_t scale = resolve_divisor_32(24, &shift);
+  uint16_t rounding = 1 << shift >> 1;
+  sum32 = clip_pixel_highbd((sum32 * scale + rounding) >> shift, bd);
+  const __m128i row = _mm_set1_epi16((int16_t)sum32);
+  int i;
+  for (i = 0; i < 4; ++i) {
+    _mm_storeu_si128((__m128i *)dst, row);
+    dst += stride;
+    _mm_storeu_si128((__m128i *)dst, row);
+    dst += stride;
+    _mm_storeu_si128((__m128i *)dst, row);
+    dst += stride;
+    _mm_storeu_si128((__m128i *)dst, row);
+    dst += stride;
+  }
+}
+#endif
+
+/* clang-format on */
