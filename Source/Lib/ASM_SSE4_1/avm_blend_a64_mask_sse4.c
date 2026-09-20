@@ -29,444 +29,45 @@
 // No sub-sampling
 //////////////////////////////////////////////////////////////////////////////
 
-// static INLINE void blend_a64_mask_bn_w4_sse4_1(
-//     uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
-//     uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
-//     const uint8_t *mask, uint32_t mask_stride, int h, blend_unit_fn blend) {
-//   const __m128i v_maxval_w = _mm_set1_epi16(AVM_BLEND_A64_MAX_ALPHA);
 //
-//   do {
-//     const __m128i v_m0_b = xx_loadl_32(mask);
-//     const __m128i v_m0_w = _mm_cvtepu8_epi16(v_m0_b);
-//     const __m128i v_m1_w = _mm_sub_epi16(v_maxval_w, v_m0_w);
 //
-//     const __m128i v_res_w = blend(src0, src1, v_m0_w, v_m1_w);
 //
-//     xx_storel_64(dst, v_res_w);
 //
-//     dst += dst_stride;
-//     src0 += src0_stride;
-//     src1 += src1_stride;
-//     mask += mask_stride;
-//   } while (--h);
-// }
 //
-// static void blend_a64_mask_b10_w4_sse4_1(
-//     uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
-//     uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
-//     const uint8_t *mask, uint32_t mask_stride, int w, int h) {
-//   (void)w;
-//   blend_a64_mask_bn_w4_sse4_1(dst, dst_stride, src0, src0_stride, src1,
-//                               src1_stride, mask, mask_stride, h, blend_4_b10);
-// }
-//
-// static void blend_a64_mask_b12_w4_sse4_1(
-//     uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
-//     uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
-//     const uint8_t *mask, uint32_t mask_stride, int w, int h) {
-//   (void)w;
-//   blend_a64_mask_bn_w4_sse4_1(dst, dst_stride, src0, src0_stride, src1,
-//                               src1_stride, mask, mask_stride, h, blend_4_b12);
-// }
-//
-// static INLINE void blend_a64_mask_bn_w8n_sse4_1(
-//     uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
-//     uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
-//     const uint8_t *mask, uint32_t mask_stride, int w, int h,
-//     blend_unit_fn blend) {
-//   const __m128i v_maxval_w = _mm_set1_epi16(AVM_BLEND_A64_MAX_ALPHA);
-//
-//   do {
-//     int c;
-//     for (c = 0; c < w; c += 8) {
-//       const __m128i v_m0_b = xx_loadl_64(mask + c);
-//       const __m128i v_m0_w = _mm_cvtepu8_epi16(v_m0_b);
-//       const __m128i v_m1_w = _mm_sub_epi16(v_maxval_w, v_m0_w);
-//
-//       const __m128i v_res_w = blend(src0 + c, src1 + c, v_m0_w, v_m1_w);
-//
-//       xx_storeu_128(dst + c, v_res_w);
-//     }
-//     dst += dst_stride;
-//     src0 += src0_stride;
-//     src1 += src1_stride;
-//     mask += mask_stride;
-//   } while (--h);
-// }
-//
-// static void blend_a64_mask_b10_w8n_sse4_1(
-//     uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
-//     uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
-//     const uint8_t *mask, uint32_t mask_stride, int w, int h) {
-//   blend_a64_mask_bn_w8n_sse4_1(dst, dst_stride, src0, src0_stride, src1,
-//                                src1_stride, mask, mask_stride, w, h,
-//                                blend_8_b10);
-// }
-//
-// static void blend_a64_mask_b12_w8n_sse4_1(
-//     uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
-//     uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
-//     const uint8_t *mask, uint32_t mask_stride, int w, int h) {
-//   blend_a64_mask_bn_w8n_sse4_1(dst, dst_stride, src0, src0_stride, src1,
-//                                src1_stride, mask, mask_stride, w, h,
-//                                blend_8_b12);
-// }
 //
 //////////////////////////////////////////////////////////////////////////////
 // Horizontal sub-sampling
 //////////////////////////////////////////////////////////////////////////////
 
-// static INLINE void blend_a64_mask_bn_sx_w4_sse4_1(
-//     uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
-//     uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
-//     const uint8_t *mask, uint32_t mask_stride, int h, blend_unit_fn blend) {
-//   const __m128i v_zmask_b =
-//       _mm_set_epi8(0, -1, 0, -1, 0, -1, 0, -1, 0, -1, 0, -1, 0, -1, 0, -1);
-//   const __m128i v_maxval_w = _mm_set1_epi16(AVM_BLEND_A64_MAX_ALPHA);
 //
-//   do {
-//     const __m128i v_r_b = xx_loadl_64(mask);
-//     const __m128i v_a_b = _mm_avg_epu8(v_r_b, _mm_srli_si128(v_r_b, 1));
 //
-//     const __m128i v_m0_w = _mm_and_si128(v_a_b, v_zmask_b);
-//     const __m128i v_m1_w = _mm_sub_epi16(v_maxval_w, v_m0_w);
 //
-//     const __m128i v_res_w = blend(src0, src1, v_m0_w, v_m1_w);
 //
-//     xx_storel_64(dst, v_res_w);
 //
-//     dst += dst_stride;
-//     src0 += src0_stride;
-//     src1 += src1_stride;
-//     mask += mask_stride;
-//   } while (--h);
-// }
-//
-// static void blend_a64_mask_b10_sx_w4_sse4_1(
-//     uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
-//     uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
-//     const uint8_t *mask, uint32_t mask_stride, int w, int h) {
-//   (void)w;
-//   blend_a64_mask_bn_sx_w4_sse4_1(dst, dst_stride, src0, src0_stride, src1,
-//                                  src1_stride, mask, mask_stride, h,
-//                                  blend_4_b10);
-// }
-//
-// static void blend_a64_mask_b12_sx_w4_sse4_1(
-//     uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
-//     uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
-//     const uint8_t *mask, uint32_t mask_stride, int w, int h) {
-//   (void)w;
-//   blend_a64_mask_bn_sx_w4_sse4_1(dst, dst_stride, src0, src0_stride, src1,
-//                                  src1_stride, mask, mask_stride, h,
-//                                  blend_4_b12);
-// }
-//
-// static INLINE void blend_a64_mask_bn_sx_w8n_sse4_1(
-//     uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
-//     uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
-//     const uint8_t *mask, uint32_t mask_stride, int w, int h,
-//     blend_unit_fn blend) {
-//   const __m128i v_zmask_b =
-//       _mm_set_epi8(0, -1, 0, -1, 0, -1, 0, -1, 0, -1, 0, -1, 0, -1, 0, -1);
-//   const __m128i v_maxval_w = _mm_set1_epi16(AVM_BLEND_A64_MAX_ALPHA);
-//
-//   do {
-//     int c;
-//     for (c = 0; c < w; c += 8) {
-//       const __m128i v_r_b = xx_loadu_128(mask + 2 * c);
-//       const __m128i v_a_b = _mm_avg_epu8(v_r_b, _mm_srli_si128(v_r_b, 1));
-//
-//       const __m128i v_m0_w = _mm_and_si128(v_a_b, v_zmask_b);
-//       const __m128i v_m1_w = _mm_sub_epi16(v_maxval_w, v_m0_w);
-//
-//       const __m128i v_res_w = blend(src0 + c, src1 + c, v_m0_w, v_m1_w);
-//
-//       xx_storeu_128(dst + c, v_res_w);
-//     }
-//     dst += dst_stride;
-//     src0 += src0_stride;
-//     src1 += src1_stride;
-//     mask += mask_stride;
-//   } while (--h);
-// }
-//
-// static void blend_a64_mask_b10_sx_w8n_sse4_1(
-//     uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
-//     uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
-//     const uint8_t *mask, uint32_t mask_stride, int w, int h) {
-//   blend_a64_mask_bn_sx_w8n_sse4_1(dst, dst_stride, src0, src0_stride, src1,
-//                                   src1_stride, mask, mask_stride, w, h,
-//                                   blend_8_b10);
-// }
-//
-// static void blend_a64_mask_b12_sx_w8n_sse4_1(
-//     uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
-//     uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
-//     const uint8_t *mask, uint32_t mask_stride, int w, int h) {
-//   blend_a64_mask_bn_sx_w8n_sse4_1(dst, dst_stride, src0, src0_stride, src1,
-//                                   src1_stride, mask, mask_stride, w, h,
-//                                   blend_8_b12);
-// }
 //
 //////////////////////////////////////////////////////////////////////////////
 // Vertical sub-sampling
 //////////////////////////////////////////////////////////////////////////////
 
-// static INLINE void blend_a64_mask_bn_sy_w4_sse4_1(
-//     uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
-//     uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
-//     const uint8_t *mask, uint32_t mask_stride, int h, blend_unit_fn blend) {
-//   const __m128i v_maxval_w = _mm_set1_epi16(AVM_BLEND_A64_MAX_ALPHA);
 //
-//   do {
-//     const __m128i v_ra_b = xx_loadl_32(mask);
-//     const __m128i v_rb_b = xx_loadl_32(mask + mask_stride);
-//     const __m128i v_a_b = _mm_avg_epu8(v_ra_b, v_rb_b);
 //
-//     const __m128i v_m0_w = _mm_cvtepu8_epi16(v_a_b);
-//     const __m128i v_m1_w = _mm_sub_epi16(v_maxval_w, v_m0_w);
 //
-//     const __m128i v_res_w = blend(src0, src1, v_m0_w, v_m1_w);
 //
-//     xx_storel_64(dst, v_res_w);
 //
-//     dst += dst_stride;
-//     src0 += src0_stride;
-//     src1 += src1_stride;
-//     mask += 2 * mask_stride;
-//   } while (--h);
-// }
-//
-// static void blend_a64_mask_b10_sy_w4_sse4_1(
-//     uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
-//     uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
-//     const uint8_t *mask, uint32_t mask_stride, int w, int h) {
-//   (void)w;
-//   blend_a64_mask_bn_sy_w4_sse4_1(dst, dst_stride, src0, src0_stride, src1,
-//                                  src1_stride, mask, mask_stride, h,
-//                                  blend_4_b10);
-// }
-//
-// static void blend_a64_mask_b12_sy_w4_sse4_1(
-//     uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
-//     uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
-//     const uint8_t *mask, uint32_t mask_stride, int w, int h) {
-//   (void)w;
-//   blend_a64_mask_bn_sy_w4_sse4_1(dst, dst_stride, src0, src0_stride, src1,
-//                                  src1_stride, mask, mask_stride, h,
-//                                  blend_4_b12);
-// }
-//
-// static INLINE void blend_a64_mask_bn_sy_w8n_sse4_1(
-//     uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
-//     uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
-//     const uint8_t *mask, uint32_t mask_stride, int w, int h,
-//     blend_unit_fn blend) {
-//   const __m128i v_maxval_w = _mm_set1_epi16(AVM_BLEND_A64_MAX_ALPHA);
-//
-//   do {
-//     int c;
-//     for (c = 0; c < w; c += 8) {
-//       const __m128i v_ra_b = xx_loadl_64(mask + c);
-//       const __m128i v_rb_b = xx_loadl_64(mask + c + mask_stride);
-//       const __m128i v_a_b = _mm_avg_epu8(v_ra_b, v_rb_b);
-//
-//       const __m128i v_m0_w = _mm_cvtepu8_epi16(v_a_b);
-//       const __m128i v_m1_w = _mm_sub_epi16(v_maxval_w, v_m0_w);
-//
-//       const __m128i v_res_w = blend(src0 + c, src1 + c, v_m0_w, v_m1_w);
-//
-//       xx_storeu_128(dst + c, v_res_w);
-//     }
-//     dst += dst_stride;
-//     src0 += src0_stride;
-//     src1 += src1_stride;
-//     mask += 2 * mask_stride;
-//   } while (--h);
-// }
-//
-// static void blend_a64_mask_b10_sy_w8n_sse4_1(
-//     uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
-//     uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
-//     const uint8_t *mask, uint32_t mask_stride, int w, int h) {
-//   blend_a64_mask_bn_sy_w8n_sse4_1(dst, dst_stride, src0, src0_stride, src1,
-//                                   src1_stride, mask, mask_stride, w, h,
-//                                   blend_8_b10);
-// }
-//
-// static void blend_a64_mask_b12_sy_w8n_sse4_1(
-//     uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
-//     uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
-//     const uint8_t *mask, uint32_t mask_stride, int w, int h) {
-//   blend_a64_mask_bn_sy_w8n_sse4_1(dst, dst_stride, src0, src0_stride, src1,
-//                                   src1_stride, mask, mask_stride, w, h,
-//                                   blend_8_b12);
-// }
 //
 //////////////////////////////////////////////////////////////////////////////
 // Horizontal and Vertical sub-sampling
 //////////////////////////////////////////////////////////////////////////////
 
-// static INLINE void blend_a64_mask_bn_sx_sy_w4_sse4_1(
-//     uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
-//     uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
-//     const uint8_t *mask, uint32_t mask_stride, int h, blend_unit_fn blend) {
-//   const __m128i v_zmask_b =
-//       _mm_set_epi8(0, -1, 0, -1, 0, -1, 0, -1, 0, -1, 0, -1, 0, -1, 0, -1);
-//   const __m128i v_maxval_w = _mm_set1_epi16(AVM_BLEND_A64_MAX_ALPHA);
 //
-//   do {
-//     const __m128i v_ra_b = xx_loadl_64(mask);
-//     const __m128i v_rb_b = xx_loadl_64(mask + mask_stride);
-//     const __m128i v_rvs_b = _mm_add_epi8(v_ra_b, v_rb_b);
-//     const __m128i v_rvsa_w = _mm_and_si128(v_rvs_b, v_zmask_b);
-//     const __m128i v_rvsb_w =
-//         _mm_and_si128(_mm_srli_si128(v_rvs_b, 1), v_zmask_b);
-//     const __m128i v_rs_w = _mm_add_epi16(v_rvsa_w, v_rvsb_w);
 //
-//     const __m128i v_m0_w = xx_roundn_epu16(v_rs_w, 2);
-//     const __m128i v_m1_w = _mm_sub_epi16(v_maxval_w, v_m0_w);
 //
-//     const __m128i v_res_w = blend(src0, src1, v_m0_w, v_m1_w);
 //
-//     xx_storel_64(dst, v_res_w);
 //
-//     dst += dst_stride;
-//     src0 += src0_stride;
-//     src1 += src1_stride;
-//     mask += 2 * mask_stride;
-//   } while (--h);
-// }
-//
-// static void blend_a64_mask_b10_sx_sy_w4_sse4_1(
-//     uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
-//     uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
-//     const uint8_t *mask, uint32_t mask_stride, int w, int h) {
-//   (void)w;
-//   blend_a64_mask_bn_sx_sy_w4_sse4_1(dst, dst_stride, src0, src0_stride, src1,
-//                                     src1_stride, mask, mask_stride, h,
-//                                     blend_4_b10);
-// }
-//
-// static void blend_a64_mask_b12_sx_sy_w4_sse4_1(
-//     uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
-//     uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
-//     const uint8_t *mask, uint32_t mask_stride, int w, int h) {
-//   (void)w;
-//   blend_a64_mask_bn_sx_sy_w4_sse4_1(dst, dst_stride, src0, src0_stride, src1,
-//                                     src1_stride, mask, mask_stride, h,
-//                                     blend_4_b12);
-// }
-//
-// static INLINE void blend_a64_mask_bn_sx_sy_w8n_sse4_1(
-//     uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
-//     uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
-//     const uint8_t *mask, uint32_t mask_stride, int w, int h,
-//     blend_unit_fn blend) {
-//   const __m128i v_zmask_b =
-//       _mm_set_epi8(0, -1, 0, -1, 0, -1, 0, -1, 0, -1, 0, -1, 0, -1, 0, -1);
-//   const __m128i v_maxval_w = _mm_set1_epi16(AVM_BLEND_A64_MAX_ALPHA);
-//
-//   do {
-//     int c;
-//     for (c = 0; c < w; c += 8) {
-//       const __m128i v_ra_b = xx_loadu_128(mask + 2 * c);
-//       const __m128i v_rb_b = xx_loadu_128(mask + 2 * c + mask_stride);
-//       const __m128i v_rvs_b = _mm_add_epi8(v_ra_b, v_rb_b);
-//       const __m128i v_rvsa_w = _mm_and_si128(v_rvs_b, v_zmask_b);
-//       const __m128i v_rvsb_w =
-//           _mm_and_si128(_mm_srli_si128(v_rvs_b, 1), v_zmask_b);
-//       const __m128i v_rs_w = _mm_add_epi16(v_rvsa_w, v_rvsb_w);
-//
-//       const __m128i v_m0_w = xx_roundn_epu16(v_rs_w, 2);
-//       const __m128i v_m1_w = _mm_sub_epi16(v_maxval_w, v_m0_w);
-//
-//       const __m128i v_res_w = blend(src0 + c, src1 + c, v_m0_w, v_m1_w);
-//
-//       xx_storeu_128(dst + c, v_res_w);
-//     }
-//     dst += dst_stride;
-//     src0 += src0_stride;
-//     src1 += src1_stride;
-//     mask += 2 * mask_stride;
-//   } while (--h);
-// }
-//
-// static void blend_a64_mask_b10_sx_sy_w8n_sse4_1(
-//     uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
-//     uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
-//     const uint8_t *mask, uint32_t mask_stride, int w, int h) {
-//   blend_a64_mask_bn_sx_sy_w8n_sse4_1(dst, dst_stride, src0, src0_stride, src1,
-//                                      src1_stride, mask, mask_stride, w, h,
-//                                      blend_8_b10);
-// }
-//
-// static void blend_a64_mask_b12_sx_sy_w8n_sse4_1(
-//     uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
-//     uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
-//     const uint8_t *mask, uint32_t mask_stride, int w, int h) {
-//   blend_a64_mask_bn_sx_sy_w8n_sse4_1(dst, dst_stride, src0, src0_stride, src1,
-//                                      src1_stride, mask, mask_stride, w, h,
-//                                      blend_8_b12);
-// }
 //
 //////////////////////////////////////////////////////////////////////////////
 // Dispatch
 //////////////////////////////////////////////////////////////////////////////
-// void avm_highbd_blend_a64_mask_sse4_1(uint16_t *dst, uint32_t dst_stride,
-//                                       const uint16_t *src0,
-//                                       uint32_t src0_stride,
-//                                       const uint16_t *src1,
-//                                       uint32_t src1_stride, const uint8_t *mask,
-//                                       uint32_t mask_stride, int w, int h,
-//                                       int subw, int subh, int bd) {
-//   typedef void (*blend_fn)(
-//       uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
-//       uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
-//       const uint8_t *mask, uint32_t mask_stride, int w, int h);
-//
-//   // Dimensions are: bd_index X width_index X subw X subh
-//   static const blend_fn blend[2][2][2][2] = {
-//     {   // bd == 8 or 10
-//       { // w % 8 == 0
-//         { blend_a64_mask_b10_w8n_sse4_1, blend_a64_mask_b10_sy_w8n_sse4_1 },
-//         { blend_a64_mask_b10_sx_w8n_sse4_1,
-//           blend_a64_mask_b10_sx_sy_w8n_sse4_1 } },
-//       { // w == 4
-//         { blend_a64_mask_b10_w4_sse4_1, blend_a64_mask_b10_sy_w4_sse4_1 },
-//         { blend_a64_mask_b10_sx_w4_sse4_1,
-//           blend_a64_mask_b10_sx_sy_w4_sse4_1 } } },
-//     {   // bd == 12
-//       { // w % 8 == 0
-//         { blend_a64_mask_b12_w8n_sse4_1, blend_a64_mask_b12_sy_w8n_sse4_1 },
-//         { blend_a64_mask_b12_sx_w8n_sse4_1,
-//           blend_a64_mask_b12_sx_sy_w8n_sse4_1 } },
-//       { // w == 4
-//         { blend_a64_mask_b12_w4_sse4_1, blend_a64_mask_b12_sy_w4_sse4_1 },
-//         { blend_a64_mask_b12_sx_w4_sse4_1,
-//           blend_a64_mask_b12_sx_sy_w4_sse4_1 } } }
-//   };
-//
-//   assert(IMPLIES(src0 == dst, src0_stride == dst_stride));
-//   assert(IMPLIES(src1 == dst, src1_stride == dst_stride));
-//
-//   assert(h >= 1);
-//   assert(w >= 1);
-//   assert(IS_POWER_OF_TWO(h));
-//   assert(IS_POWER_OF_TWO(w));
-//
-//   assert(bd == 8 || bd == 10 || bd == 12);
-//   if (UNLIKELY((h | w) & 3)) {  // if (w <= 2 || h <= 2)
-//     avm_highbd_blend_a64_mask_c(dst, dst_stride, src0, src0_stride, src1,
-//                                 src1_stride, mask, mask_stride, w, h, subw,
-//                                 subh, bd);
-//   } else {
-//     blend[bd == 12][(w >> 2) & 1][subw != 0][subh != 0](
-//         dst, dst_stride, src0, src0_stride, src1, src1_stride, mask,
-//         mask_stride, w, h);
-//   }
-// }
 
 //////////////////////////////////////////////////////////////////////////////
 // avm_highbd_blend_a64_d16_mask_sse4_1()
@@ -979,3 +580,487 @@ void avm_highbd_blend_a64_d16_mask_sse4_1(uint16_t* dst, uint32_t dst_stride, co
                                         bd);
     }
 }
+
+// ---------------------------------------------------------------------------
+// The rest of AVM avm_dsp/x86/blend_a64_mask_sse4.c at c5df8310f, kept so this file holds the whole
+// original and nothing has to be fetched from AVM to revive it. None of it is
+// compiled: SVT dispatches only the kernels above. Order and text are AVM's.
+// ---------------------------------------------------------------------------
+
+/* clang-format off */
+
+#if 0 // parked: blend_a64_mask_bn_w4_sse4_1 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
+static INLINE void blend_a64_mask_bn_w4_sse4_1(
+    uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
+    uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
+    const uint8_t *mask, uint32_t mask_stride, int h, blend_unit_fn blend) {
+  const __m128i v_maxval_w = _mm_set1_epi16(AVM_BLEND_A64_MAX_ALPHA);
+
+  do {
+    const __m128i v_m0_b = xx_loadl_32(mask);
+    const __m128i v_m0_w = _mm_cvtepu8_epi16(v_m0_b);
+    const __m128i v_m1_w = _mm_sub_epi16(v_maxval_w, v_m0_w);
+
+    const __m128i v_res_w = blend(src0, src1, v_m0_w, v_m1_w);
+
+    xx_storel_64(dst, v_res_w);
+
+    dst += dst_stride;
+    src0 += src0_stride;
+    src1 += src1_stride;
+    mask += mask_stride;
+  } while (--h);
+}
+#endif
+
+#if 0 // parked: blend_a64_mask_b10_w4_sse4_1 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
+static void blend_a64_mask_b10_w4_sse4_1(
+    uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
+    uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
+    const uint8_t *mask, uint32_t mask_stride, int w, int h) {
+  (void)w;
+  blend_a64_mask_bn_w4_sse4_1(dst, dst_stride, src0, src0_stride, src1,
+                              src1_stride, mask, mask_stride, h, blend_4_b10);
+}
+#endif
+
+#if 0 // parked: blend_a64_mask_b12_w4_sse4_1 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
+static void blend_a64_mask_b12_w4_sse4_1(
+    uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
+    uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
+    const uint8_t *mask, uint32_t mask_stride, int w, int h) {
+  (void)w;
+  blend_a64_mask_bn_w4_sse4_1(dst, dst_stride, src0, src0_stride, src1,
+                              src1_stride, mask, mask_stride, h, blend_4_b12);
+}
+#endif
+
+#if 0 // parked: blend_a64_mask_bn_w8n_sse4_1 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
+static INLINE void blend_a64_mask_bn_w8n_sse4_1(
+    uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
+    uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
+    const uint8_t *mask, uint32_t mask_stride, int w, int h,
+    blend_unit_fn blend) {
+  const __m128i v_maxval_w = _mm_set1_epi16(AVM_BLEND_A64_MAX_ALPHA);
+
+  do {
+    int c;
+    for (c = 0; c < w; c += 8) {
+      const __m128i v_m0_b = xx_loadl_64(mask + c);
+      const __m128i v_m0_w = _mm_cvtepu8_epi16(v_m0_b);
+      const __m128i v_m1_w = _mm_sub_epi16(v_maxval_w, v_m0_w);
+
+      const __m128i v_res_w = blend(src0 + c, src1 + c, v_m0_w, v_m1_w);
+
+      xx_storeu_128(dst + c, v_res_w);
+    }
+    dst += dst_stride;
+    src0 += src0_stride;
+    src1 += src1_stride;
+    mask += mask_stride;
+  } while (--h);
+}
+#endif
+
+#if 0 // parked: blend_a64_mask_b10_w8n_sse4_1 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
+static void blend_a64_mask_b10_w8n_sse4_1(
+    uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
+    uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
+    const uint8_t *mask, uint32_t mask_stride, int w, int h) {
+  blend_a64_mask_bn_w8n_sse4_1(dst, dst_stride, src0, src0_stride, src1,
+                               src1_stride, mask, mask_stride, w, h,
+                               blend_8_b10);
+}
+#endif
+
+#if 0 // parked: blend_a64_mask_b12_w8n_sse4_1 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
+static void blend_a64_mask_b12_w8n_sse4_1(
+    uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
+    uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
+    const uint8_t *mask, uint32_t mask_stride, int w, int h) {
+  blend_a64_mask_bn_w8n_sse4_1(dst, dst_stride, src0, src0_stride, src1,
+                               src1_stride, mask, mask_stride, w, h,
+                               blend_8_b12);
+}
+#endif
+
+#if 0 // parked: blend_a64_mask_bn_sx_w4_sse4_1 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
+static INLINE void blend_a64_mask_bn_sx_w4_sse4_1(
+    uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
+    uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
+    const uint8_t *mask, uint32_t mask_stride, int h, blend_unit_fn blend) {
+  const __m128i v_zmask_b =
+      _mm_set_epi8(0, -1, 0, -1, 0, -1, 0, -1, 0, -1, 0, -1, 0, -1, 0, -1);
+  const __m128i v_maxval_w = _mm_set1_epi16(AVM_BLEND_A64_MAX_ALPHA);
+
+  do {
+    const __m128i v_r_b = xx_loadl_64(mask);
+    const __m128i v_a_b = _mm_avg_epu8(v_r_b, _mm_srli_si128(v_r_b, 1));
+
+    const __m128i v_m0_w = _mm_and_si128(v_a_b, v_zmask_b);
+    const __m128i v_m1_w = _mm_sub_epi16(v_maxval_w, v_m0_w);
+
+    const __m128i v_res_w = blend(src0, src1, v_m0_w, v_m1_w);
+
+    xx_storel_64(dst, v_res_w);
+
+    dst += dst_stride;
+    src0 += src0_stride;
+    src1 += src1_stride;
+    mask += mask_stride;
+  } while (--h);
+}
+#endif
+
+#if 0 // parked: blend_a64_mask_b10_sx_w4_sse4_1 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
+static void blend_a64_mask_b10_sx_w4_sse4_1(
+    uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
+    uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
+    const uint8_t *mask, uint32_t mask_stride, int w, int h) {
+  (void)w;
+  blend_a64_mask_bn_sx_w4_sse4_1(dst, dst_stride, src0, src0_stride, src1,
+                                 src1_stride, mask, mask_stride, h,
+                                 blend_4_b10);
+}
+#endif
+
+#if 0 // parked: blend_a64_mask_b12_sx_w4_sse4_1 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
+static void blend_a64_mask_b12_sx_w4_sse4_1(
+    uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
+    uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
+    const uint8_t *mask, uint32_t mask_stride, int w, int h) {
+  (void)w;
+  blend_a64_mask_bn_sx_w4_sse4_1(dst, dst_stride, src0, src0_stride, src1,
+                                 src1_stride, mask, mask_stride, h,
+                                 blend_4_b12);
+}
+#endif
+
+#if 0 // parked: blend_a64_mask_bn_sx_w8n_sse4_1 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
+static INLINE void blend_a64_mask_bn_sx_w8n_sse4_1(
+    uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
+    uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
+    const uint8_t *mask, uint32_t mask_stride, int w, int h,
+    blend_unit_fn blend) {
+  const __m128i v_zmask_b =
+      _mm_set_epi8(0, -1, 0, -1, 0, -1, 0, -1, 0, -1, 0, -1, 0, -1, 0, -1);
+  const __m128i v_maxval_w = _mm_set1_epi16(AVM_BLEND_A64_MAX_ALPHA);
+
+  do {
+    int c;
+    for (c = 0; c < w; c += 8) {
+      const __m128i v_r_b = xx_loadu_128(mask + 2 * c);
+      const __m128i v_a_b = _mm_avg_epu8(v_r_b, _mm_srli_si128(v_r_b, 1));
+
+      const __m128i v_m0_w = _mm_and_si128(v_a_b, v_zmask_b);
+      const __m128i v_m1_w = _mm_sub_epi16(v_maxval_w, v_m0_w);
+
+      const __m128i v_res_w = blend(src0 + c, src1 + c, v_m0_w, v_m1_w);
+
+      xx_storeu_128(dst + c, v_res_w);
+    }
+    dst += dst_stride;
+    src0 += src0_stride;
+    src1 += src1_stride;
+    mask += mask_stride;
+  } while (--h);
+}
+#endif
+
+#if 0 // parked: blend_a64_mask_b10_sx_w8n_sse4_1 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
+static void blend_a64_mask_b10_sx_w8n_sse4_1(
+    uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
+    uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
+    const uint8_t *mask, uint32_t mask_stride, int w, int h) {
+  blend_a64_mask_bn_sx_w8n_sse4_1(dst, dst_stride, src0, src0_stride, src1,
+                                  src1_stride, mask, mask_stride, w, h,
+                                  blend_8_b10);
+}
+#endif
+
+#if 0 // parked: blend_a64_mask_b12_sx_w8n_sse4_1 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
+static void blend_a64_mask_b12_sx_w8n_sse4_1(
+    uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
+    uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
+    const uint8_t *mask, uint32_t mask_stride, int w, int h) {
+  blend_a64_mask_bn_sx_w8n_sse4_1(dst, dst_stride, src0, src0_stride, src1,
+                                  src1_stride, mask, mask_stride, w, h,
+                                  blend_8_b12);
+}
+#endif
+
+#if 0 // parked: blend_a64_mask_bn_sy_w4_sse4_1 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
+static INLINE void blend_a64_mask_bn_sy_w4_sse4_1(
+    uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
+    uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
+    const uint8_t *mask, uint32_t mask_stride, int h, blend_unit_fn blend) {
+  const __m128i v_maxval_w = _mm_set1_epi16(AVM_BLEND_A64_MAX_ALPHA);
+
+  do {
+    const __m128i v_ra_b = xx_loadl_32(mask);
+    const __m128i v_rb_b = xx_loadl_32(mask + mask_stride);
+    const __m128i v_a_b = _mm_avg_epu8(v_ra_b, v_rb_b);
+
+    const __m128i v_m0_w = _mm_cvtepu8_epi16(v_a_b);
+    const __m128i v_m1_w = _mm_sub_epi16(v_maxval_w, v_m0_w);
+
+    const __m128i v_res_w = blend(src0, src1, v_m0_w, v_m1_w);
+
+    xx_storel_64(dst, v_res_w);
+
+    dst += dst_stride;
+    src0 += src0_stride;
+    src1 += src1_stride;
+    mask += 2 * mask_stride;
+  } while (--h);
+}
+#endif
+
+#if 0 // parked: blend_a64_mask_b10_sy_w4_sse4_1 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
+static void blend_a64_mask_b10_sy_w4_sse4_1(
+    uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
+    uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
+    const uint8_t *mask, uint32_t mask_stride, int w, int h) {
+  (void)w;
+  blend_a64_mask_bn_sy_w4_sse4_1(dst, dst_stride, src0, src0_stride, src1,
+                                 src1_stride, mask, mask_stride, h,
+                                 blend_4_b10);
+}
+#endif
+
+#if 0 // parked: blend_a64_mask_b12_sy_w4_sse4_1 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
+static void blend_a64_mask_b12_sy_w4_sse4_1(
+    uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
+    uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
+    const uint8_t *mask, uint32_t mask_stride, int w, int h) {
+  (void)w;
+  blend_a64_mask_bn_sy_w4_sse4_1(dst, dst_stride, src0, src0_stride, src1,
+                                 src1_stride, mask, mask_stride, h,
+                                 blend_4_b12);
+}
+#endif
+
+#if 0 // parked: blend_a64_mask_bn_sy_w8n_sse4_1 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
+static INLINE void blend_a64_mask_bn_sy_w8n_sse4_1(
+    uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
+    uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
+    const uint8_t *mask, uint32_t mask_stride, int w, int h,
+    blend_unit_fn blend) {
+  const __m128i v_maxval_w = _mm_set1_epi16(AVM_BLEND_A64_MAX_ALPHA);
+
+  do {
+    int c;
+    for (c = 0; c < w; c += 8) {
+      const __m128i v_ra_b = xx_loadl_64(mask + c);
+      const __m128i v_rb_b = xx_loadl_64(mask + c + mask_stride);
+      const __m128i v_a_b = _mm_avg_epu8(v_ra_b, v_rb_b);
+
+      const __m128i v_m0_w = _mm_cvtepu8_epi16(v_a_b);
+      const __m128i v_m1_w = _mm_sub_epi16(v_maxval_w, v_m0_w);
+
+      const __m128i v_res_w = blend(src0 + c, src1 + c, v_m0_w, v_m1_w);
+
+      xx_storeu_128(dst + c, v_res_w);
+    }
+    dst += dst_stride;
+    src0 += src0_stride;
+    src1 += src1_stride;
+    mask += 2 * mask_stride;
+  } while (--h);
+}
+#endif
+
+#if 0 // parked: blend_a64_mask_b10_sy_w8n_sse4_1 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
+static void blend_a64_mask_b10_sy_w8n_sse4_1(
+    uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
+    uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
+    const uint8_t *mask, uint32_t mask_stride, int w, int h) {
+  blend_a64_mask_bn_sy_w8n_sse4_1(dst, dst_stride, src0, src0_stride, src1,
+                                  src1_stride, mask, mask_stride, w, h,
+                                  blend_8_b10);
+}
+#endif
+
+#if 0 // parked: blend_a64_mask_b12_sy_w8n_sse4_1 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
+static void blend_a64_mask_b12_sy_w8n_sse4_1(
+    uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
+    uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
+    const uint8_t *mask, uint32_t mask_stride, int w, int h) {
+  blend_a64_mask_bn_sy_w8n_sse4_1(dst, dst_stride, src0, src0_stride, src1,
+                                  src1_stride, mask, mask_stride, w, h,
+                                  blend_8_b12);
+}
+#endif
+
+#if 0 // parked: blend_a64_mask_bn_sx_sy_w4_sse4_1 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
+static INLINE void blend_a64_mask_bn_sx_sy_w4_sse4_1(
+    uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
+    uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
+    const uint8_t *mask, uint32_t mask_stride, int h, blend_unit_fn blend) {
+  const __m128i v_zmask_b =
+      _mm_set_epi8(0, -1, 0, -1, 0, -1, 0, -1, 0, -1, 0, -1, 0, -1, 0, -1);
+  const __m128i v_maxval_w = _mm_set1_epi16(AVM_BLEND_A64_MAX_ALPHA);
+
+  do {
+    const __m128i v_ra_b = xx_loadl_64(mask);
+    const __m128i v_rb_b = xx_loadl_64(mask + mask_stride);
+    const __m128i v_rvs_b = _mm_add_epi8(v_ra_b, v_rb_b);
+    const __m128i v_rvsa_w = _mm_and_si128(v_rvs_b, v_zmask_b);
+    const __m128i v_rvsb_w =
+        _mm_and_si128(_mm_srli_si128(v_rvs_b, 1), v_zmask_b);
+    const __m128i v_rs_w = _mm_add_epi16(v_rvsa_w, v_rvsb_w);
+
+    const __m128i v_m0_w = xx_roundn_epu16(v_rs_w, 2);
+    const __m128i v_m1_w = _mm_sub_epi16(v_maxval_w, v_m0_w);
+
+    const __m128i v_res_w = blend(src0, src1, v_m0_w, v_m1_w);
+
+    xx_storel_64(dst, v_res_w);
+
+    dst += dst_stride;
+    src0 += src0_stride;
+    src1 += src1_stride;
+    mask += 2 * mask_stride;
+  } while (--h);
+}
+#endif
+
+#if 0 // parked: blend_a64_mask_b10_sx_sy_w4_sse4_1 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
+static void blend_a64_mask_b10_sx_sy_w4_sse4_1(
+    uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
+    uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
+    const uint8_t *mask, uint32_t mask_stride, int w, int h) {
+  (void)w;
+  blend_a64_mask_bn_sx_sy_w4_sse4_1(dst, dst_stride, src0, src0_stride, src1,
+                                    src1_stride, mask, mask_stride, h,
+                                    blend_4_b10);
+}
+#endif
+
+#if 0 // parked: blend_a64_mask_b12_sx_sy_w4_sse4_1 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
+static void blend_a64_mask_b12_sx_sy_w4_sse4_1(
+    uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
+    uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
+    const uint8_t *mask, uint32_t mask_stride, int w, int h) {
+  (void)w;
+  blend_a64_mask_bn_sx_sy_w4_sse4_1(dst, dst_stride, src0, src0_stride, src1,
+                                    src1_stride, mask, mask_stride, h,
+                                    blend_4_b12);
+}
+#endif
+
+#if 0 // parked: blend_a64_mask_bn_sx_sy_w8n_sse4_1 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
+static INLINE void blend_a64_mask_bn_sx_sy_w8n_sse4_1(
+    uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
+    uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
+    const uint8_t *mask, uint32_t mask_stride, int w, int h,
+    blend_unit_fn blend) {
+  const __m128i v_zmask_b =
+      _mm_set_epi8(0, -1, 0, -1, 0, -1, 0, -1, 0, -1, 0, -1, 0, -1, 0, -1);
+  const __m128i v_maxval_w = _mm_set1_epi16(AVM_BLEND_A64_MAX_ALPHA);
+
+  do {
+    int c;
+    for (c = 0; c < w; c += 8) {
+      const __m128i v_ra_b = xx_loadu_128(mask + 2 * c);
+      const __m128i v_rb_b = xx_loadu_128(mask + 2 * c + mask_stride);
+      const __m128i v_rvs_b = _mm_add_epi8(v_ra_b, v_rb_b);
+      const __m128i v_rvsa_w = _mm_and_si128(v_rvs_b, v_zmask_b);
+      const __m128i v_rvsb_w =
+          _mm_and_si128(_mm_srli_si128(v_rvs_b, 1), v_zmask_b);
+      const __m128i v_rs_w = _mm_add_epi16(v_rvsa_w, v_rvsb_w);
+
+      const __m128i v_m0_w = xx_roundn_epu16(v_rs_w, 2);
+      const __m128i v_m1_w = _mm_sub_epi16(v_maxval_w, v_m0_w);
+
+      const __m128i v_res_w = blend(src0 + c, src1 + c, v_m0_w, v_m1_w);
+
+      xx_storeu_128(dst + c, v_res_w);
+    }
+    dst += dst_stride;
+    src0 += src0_stride;
+    src1 += src1_stride;
+    mask += 2 * mask_stride;
+  } while (--h);
+}
+#endif
+
+#if 0 // parked: blend_a64_mask_b10_sx_sy_w8n_sse4_1 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
+static void blend_a64_mask_b10_sx_sy_w8n_sse4_1(
+    uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
+    uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
+    const uint8_t *mask, uint32_t mask_stride, int w, int h) {
+  blend_a64_mask_bn_sx_sy_w8n_sse4_1(dst, dst_stride, src0, src0_stride, src1,
+                                     src1_stride, mask, mask_stride, w, h,
+                                     blend_8_b10);
+}
+#endif
+
+#if 0 // parked: blend_a64_mask_b12_sx_sy_w8n_sse4_1 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
+static void blend_a64_mask_b12_sx_sy_w8n_sse4_1(
+    uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
+    uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
+    const uint8_t *mask, uint32_t mask_stride, int w, int h) {
+  blend_a64_mask_bn_sx_sy_w8n_sse4_1(dst, dst_stride, src0, src0_stride, src1,
+                                     src1_stride, mask, mask_stride, w, h,
+                                     blend_8_b12);
+}
+#endif
+
+#if 0 // parked: avm_highbd_blend_a64_mask_sse4_1 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
+void avm_highbd_blend_a64_mask_sse4_1(uint16_t *dst, uint32_t dst_stride,
+                                      const uint16_t *src0,
+                                      uint32_t src0_stride,
+                                      const uint16_t *src1,
+                                      uint32_t src1_stride, const uint8_t *mask,
+                                      uint32_t mask_stride, int w, int h,
+                                      int subw, int subh, int bd) {
+  typedef void (*blend_fn)(
+      uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
+      uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
+      const uint8_t *mask, uint32_t mask_stride, int w, int h);
+
+  // Dimensions are: bd_index X width_index X subw X subh
+  static const blend_fn blend[2][2][2][2] = {
+    {   // bd == 8 or 10
+      { // w % 8 == 0
+        { blend_a64_mask_b10_w8n_sse4_1, blend_a64_mask_b10_sy_w8n_sse4_1 },
+        { blend_a64_mask_b10_sx_w8n_sse4_1,
+          blend_a64_mask_b10_sx_sy_w8n_sse4_1 } },
+      { // w == 4
+        { blend_a64_mask_b10_w4_sse4_1, blend_a64_mask_b10_sy_w4_sse4_1 },
+        { blend_a64_mask_b10_sx_w4_sse4_1,
+          blend_a64_mask_b10_sx_sy_w4_sse4_1 } } },
+    {   // bd == 12
+      { // w % 8 == 0
+        { blend_a64_mask_b12_w8n_sse4_1, blend_a64_mask_b12_sy_w8n_sse4_1 },
+        { blend_a64_mask_b12_sx_w8n_sse4_1,
+          blend_a64_mask_b12_sx_sy_w8n_sse4_1 } },
+      { // w == 4
+        { blend_a64_mask_b12_w4_sse4_1, blend_a64_mask_b12_sy_w4_sse4_1 },
+        { blend_a64_mask_b12_sx_w4_sse4_1,
+          blend_a64_mask_b12_sx_sy_w4_sse4_1 } } }
+  };
+
+  assert(IMPLIES(src0 == dst, src0_stride == dst_stride));
+  assert(IMPLIES(src1 == dst, src1_stride == dst_stride));
+
+  assert(h >= 1);
+  assert(w >= 1);
+  assert(IS_POWER_OF_TWO(h));
+  assert(IS_POWER_OF_TWO(w));
+
+  assert(bd == 8 || bd == 10 || bd == 12);
+  if (UNLIKELY((h | w) & 3)) {  // if (w <= 2 || h <= 2)
+    avm_highbd_blend_a64_mask_c(dst, dst_stride, src0, src0_stride, src1,
+                                src1_stride, mask, mask_stride, w, h, subw,
+                                subh, bd);
+  } else {
+    blend[bd == 12][(w >> 2) & 1][subw != 0][subh != 0](
+        dst, dst_stride, src0, src0_stride, src1, src1_stride, mask,
+        mask_stride, w, h);
+  }
+}
+#endif
+
+/* clang-format on */
