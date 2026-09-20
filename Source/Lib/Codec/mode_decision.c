@@ -3793,7 +3793,7 @@ static void ibc_try_emit_subpel(ModeDecisionContext* ctx, const AV2_COMMON* av2c
                                 int ref_bv_cnt, int max_drl_bits, int prec_active, const MV* dv_ref_mv,
                                 const Mv* fullpel_mv, Mv* dv_cand, uint8_t* drl_cand, int_mv* refbv_cand,
                                 uint8_t* prec_cand, uint8_t* num_dv_cand) {
-    if (!prec_active || *num_dv_cand >= 8) {
+    if (!prec_active || *num_dv_cand >= 16) {
         return;
     }
     MV      sub_bv    = {0, 0};
@@ -3834,6 +3834,9 @@ static void ibc_emit_candidate(ModeDecisionContext* ctx, const AV2_COMMON* av2cm
                                int ref_bv_cnt, int max_drl_bits, int prec_active, const MV* dv_ref_mv,
                                const Mv* fullpel_bv, Mv* dv_cand, uint8_t* drl_cand, int_mv* refbv_cand,
                                uint8_t* prec_cand, uint8_t* num_dv_cand) {
+    if (*num_dv_cand >= 16) {
+        return;
+    }
     if (ibc_pick_ref_bv(ctx,
                         av2cm,
                         av2x,
@@ -3887,7 +3890,7 @@ Follow the numbered comments below:
 */
 static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, const SequenceControlSet* scs,
                             BlkStruct* blk_ptr, Mv* dv_cand, uint8_t* num_dv_cand, uint8_t* drl_cand,
-                            int_mv* refbv_cand, uint8_t* prec_cand) {
+                            int_mv* refbv_cand, uint8_t* prec_cand, uint8_t* mode_cand) {
     // (1) Setup: block geometry + frame handles.
     BlockSize bsize = ctx->blk_geom->bsize;
     assert(bsize < SV1_BLOCK_SIZES_ALL);
@@ -4091,8 +4094,8 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, co
             //     AV2 defaults + IBC fields, search reference = SOURCE (source-vs-source),
             //     this zone's mv_limits, and a non-adaptive mv cost model (as AV2 does per zone).
             FULLPEL_MOTION_SEARCH_PARAMS ms;
-            av2_make_default_fullpel_ms_params(&ms, av2cm, av2x, ibc_bsize_av2, &dv_ref_mv,
-                                               MV_PRECISION_ONE_PEL, 1 /*is_ibc*/, ibc_search_sites, 0);
+            av2_make_default_fullpel_ms_params(
+                &ms, av2cm, av2x, ibc_bsize_av2, &dv_ref_mv, MV_PRECISION_ONE_PEL, 1 /*is_ibc*/, ibc_search_sites, 0);
             ms.is_intra_mode  = 1;
             ms.cm             = av2cm;
             ms.xd             = av2xd;
@@ -4104,8 +4107,12 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, co
             ms.ms_buffers.ref = &av2x->plane[0].src;
             memcpy(&ms.mv_limits, &ibc_ctx->mv_limits, sizeof(ms.mv_limits));
             av2_set_mv_search_range(&ms.mv_limits, &dv_ref_mv, MV_PRECISION_ONE_PEL);
-            init_mv_cost_params(&ms.mv_cost_params, av2x->mv_costs, 0 /*is_adaptive_mvd*/,
-                                &dv_ref_mv, MV_PRECISION_ONE_PEL, 1 /*is_ibc*/);
+            init_mv_cost_params(&ms.mv_cost_params,
+                                av2x->mv_costs,
+                                0 /*is_adaptive_mvd*/,
+                                &dv_ref_mv,
+                                MV_PRECISION_ONE_PEL,
+                                1 /*is_ibc*/);
             ms.mesh_patterns[0]  = (const struct MESH_PATTERN*)pcs->ppcs->intrabc_ctrls.mesh_patterns;
             ms.mesh_patterns[1]  = (const struct MESH_PATTERN*)pcs->ppcs->intrabc_ctrls.mesh_patterns;
             ms.force_mesh_thresh = pcs->ppcs->intrabc_ctrls.exhaustive_mesh_thresh;
@@ -4117,31 +4124,93 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, co
             //     search; both emit via ibc_emit_candidate (DRL + sub-pel there). Share this frame's AVM
             //     dictionary into the per-context info by table POINTER only (CRC + buffers stay ctx-local).
             ctx->intrabc_hash_info.intrabc_hash_table = pcs->intrabc_hash_info.intrabc_hash_table;
-            FULLPEL_MV best_hash_mv   = {0, 0};
+            FULLPEL_MV best_hash_mv                   = {0, 0};
             const int  best_hash_cost = av2_intrabc_hash_search(&ms, &ctx->intrabc_hash_info, &best_hash_mv);
 
             if (best_hash_cost < INT_MAX) {
                 const Mv fullpel_mv = {{best_hash_mv.col, best_hash_mv.row}}; // Mv{{x,y}} = {col,row}
-                ibc_emit_candidate(ctx, av2cm, av2x, ibc_ctx, mi_row, mi_col, ibc_bsize_av2, ibc_ref_bv_cnt,
-                                   ibc_max_drl_bits, ibc_prec_active, &dv_ref_mv, &fullpel_mv, dv_cand, drl_cand,
-                                   refbv_cand, prec_cand, num_dv_cand);
+                ibc_emit_candidate(ctx,
+                                   av2cm,
+                                   av2x,
+                                   ibc_ctx,
+                                   mi_row,
+                                   mi_col,
+                                   ibc_bsize_av2,
+                                   ibc_ref_bv_cnt,
+                                   ibc_max_drl_bits,
+                                   ibc_prec_active,
+                                   &dv_ref_mv,
+                                   &fullpel_mv,
+                                   dv_cand,
+                                   drl_cand,
+                                   refbv_cand,
+                                   prec_cand,
+                                   num_dv_cand);
             } else {
-                int_mv           best;
+                int_mv best;
                 best.as_int               = 0;
                 const FULLPEL_MV start_mv = get_fullmv_from_mv(&dv_ref_mv);
-                const int        sme = av2_full_pixel_search(start_mv, &ms, 0 /*step_param*/, NULL, &best.as_fullmv, NULL);
+                const int sme = av2_full_pixel_search(start_mv, &ms, 0 /*step_param*/, NULL, &best.as_fullmv, NULL);
 
                 const MV dv_av2 = get_mv_from_fullmv(&best.as_fullmv);
                 if (sme < INT_MAX &&
                     av2_is_dv_valid(dv_av2, av2cm, av2xd, mi_row, mi_col, ibc_bsize_av2, av2cm->mib_size_log2)) {
                     const Mv fullpel_mv = {{best.as_fullmv.col, best.as_fullmv.row}}; // Mv{{x,y}} = {col,row}
-                    ibc_emit_candidate(ctx, av2cm, av2x, ibc_ctx, mi_row, mi_col, ibc_bsize_av2, ibc_ref_bv_cnt,
-                                       ibc_max_drl_bits, ibc_prec_active, &dv_ref_mv, &fullpel_mv, dv_cand, drl_cand,
-                                       refbv_cand, prec_cand, num_dv_cand);
+                    ibc_emit_candidate(ctx,
+                                       av2cm,
+                                       av2x,
+                                       ibc_ctx,
+                                       mi_row,
+                                       mi_col,
+                                       ibc_bsize_av2,
+                                       ibc_ref_bv_cnt,
+                                       ibc_max_drl_bits,
+                                       ibc_prec_active,
+                                       &dv_ref_mv,
+                                       &fullpel_mv,
+                                       dv_cand,
+                                       drl_cand,
+                                       refbv_cand,
+                                       prec_cand,
+                                       num_dv_cand);
                 }
             }
 
             ibc_ctx->mv_limits = tmp_mv_limits;
+        }
+    }
+
+    // (7) Emit intrabc_mode=1 (no-MVD) candidates from the DRL predictors.
+    {
+        const MvSubpelPrecision mode1_prec = av2cm->features.cur_frame_force_integer_mv
+            ? MV_PRECISION_ONE_PEL
+            : av2_intraBc_precision_sets.precision[av2_intraBc_precision_sets.num_precisions - 1];
+        const int               drl_end    = AOMMIN(ibc_ref_bv_cnt, ibc_max_drl_bits + 1);
+        for (int didx = 0; didx < drl_end && *num_dv_cand < 16; ++didx) {
+            const int_mv pred = av2xd->ref_mv_stack[INTRA_FRAME][didx].this_mv;
+            if (pred.as_int == 0 || pred.as_int == INVALID_MV) {
+                continue;
+            }
+            if (!av2_is_dv_valid(pred.as_mv, av2cm, av2xd, mi_row, mi_col, ibc_bsize_av2, av2cm->mib_size_log2)) {
+                continue;
+            }
+            int dup = 0;
+            for (uint8_t k = 0; k < *num_dv_cand; ++k) {
+                if (mode_cand[k] && drl_cand[k] == (uint8_t)didx) {
+                    dup = 1;
+                    break;
+                }
+            }
+            if (dup) {
+                continue;
+            }
+            dv_cand[*num_dv_cand].x  = pred.as_mv.col;
+            dv_cand[*num_dv_cand].y  = pred.as_mv.row;
+            refbv_cand[*num_dv_cand] = pred;
+            drl_cand[*num_dv_cand]   = (uint8_t)didx;
+            prec_cand[*num_dv_cand]  = (uint8_t)mode1_prec;
+            mode_cand[*num_dv_cand]  = 1;
+            (*num_dv_cand)++;
         }
     }
 }
@@ -4155,13 +4224,14 @@ then RD-picks among them.
 */
 static void inject_intra_bc_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx, const SequenceControlSet* scs,
                                        BlkStruct* blk_ptr, uint32_t* cand_cnt) {
-    Mv      dv_cand[8];
-    uint8_t num_dv_cand   = 0;
-    uint8_t drl_cand[8]   = {0};
-    int_mv  refbv_cand[8] = {{0}};
-    uint8_t prec_cand[8]  = {0};
+    Mv      dv_cand[16];
+    uint8_t num_dv_cand    = 0;
+    uint8_t drl_cand[16]   = {0};
+    int_mv  refbv_cand[16] = {{0}};
+    uint8_t prec_cand[16]  = {0};
+    uint8_t mode_cand[16]  = {0};
 
-    intra_bc_search(pcs, ctx, scs, blk_ptr, dv_cand, &num_dv_cand, drl_cand, refbv_cand, prec_cand);
+    intra_bc_search(pcs, ctx, scs, blk_ptr, dv_cand, &num_dv_cand, drl_cand, refbv_cand, prec_cand, mode_cand);
 
     ModeDecisionCandidate* cand_array = ctx->fast_cand_array;
 
@@ -4202,7 +4272,7 @@ static void inject_intra_bc_candidates(PictureControlSet* pcs, ModeDecisionConte
         cand->mbmi.mv[0].as_mv.col            = (MV_COMP_DATA_TYPE)dv_cand[dv_i].x;
         cand->mbmi.ref_bv.as_int              = refbv_cand[dv_i].as_int;
         cand->mbmi.intrabc_drl_idx            = drl_cand[dv_i];
-        cand->mbmi.intrabc_mode               = 0;
+        cand->mbmi.intrabc_mode               = mode_cand[dv_i];
         cand->mbmi.pb_mv_precision            = prec_cand[dv_i];
         cand->mbmi.morph_pred                 = 0;
         INC_MD_CAND_CNT((*cand_cnt), pcs->ppcs->max_can_count);

@@ -369,8 +369,12 @@ static void generate_ibc_data(PictureControlSet* pcs) {
         uint32_t* avm_hash[2][2];
         int8_t*   avm_same[2][3];
         for (int k = 0; k < 2; k++) {
-            for (int hj = 0; hj < 2; hj++) SVT_MALLOC_ARRAY_NO_CHECK(avm_hash[k][hj], cw * ch);
-            for (int sj = 0; sj < 3; sj++) SVT_MALLOC_ARRAY_NO_CHECK(avm_same[k][sj], cw * ch);
+            for (int hj = 0; hj < 2; hj++) {
+                SVT_MALLOC_ARRAY_NO_CHECK(avm_hash[k][hj], cw * ch);
+            }
+            for (int sj = 0; sj < 3; sj++) {
+                SVT_MALLOC_ARRAY_NO_CHECK(avm_same[k][sj], cw * ch);
+            }
         }
 
         av2_generate_block_2x2_hash_value(info, y16, stride, cw, ch, avm_hash[0], avm_same[0]);
@@ -386,8 +390,12 @@ static void generate_ibc_data(PictureControlSet* pcs) {
         }
 
         for (int k = 0; k < 2; k++) {
-            for (int hj = 0; hj < 2; hj++) SVT_FREE_ARRAY(avm_hash[k][hj]);
-            for (int sj = 0; sj < 3; sj++) SVT_FREE_ARRAY(avm_same[k][sj]);
+            for (int hj = 0; hj < 2; hj++) {
+                SVT_FREE_ARRAY(avm_hash[k][hj]);
+            }
+            for (int sj = 0; sj < 3; sj++) {
+                SVT_FREE_ARRAY(avm_same[k][sj]);
+            }
         }
     }
 }

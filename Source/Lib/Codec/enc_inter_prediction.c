@@ -2201,7 +2201,7 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
     uint16_t* ibc_mirror_u  = NULL;
     uint16_t* ibc_mirror_v  = NULL;
     int       ibc_mirror_ys = 0, ibc_mirror_us = 0, ibc_mirror_vs = 0, ibc_mirror_w = 0, ibc_mirror_h = 0;
-    uint16_t ibc_save[MAX_MB_PLANE][64 * 64];
+    uint16_t  ibc_save[MAX_MB_PLANE][64 * 64];
     if (ibc_pred) {
         svt_aom_ibc_get_recon_ref16(pcs,
                                     ctx,
@@ -2246,8 +2246,9 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
             const int bw    = pd->width;
             const int bh    = pd->height;
             uint16_t* blk   = plane_buf + (size_t)pos_y * plane_stride + pos_x;
-            for (int r = 0; r < bh; ++r)
+            for (int r = 0; r < bh; ++r) {
                 svt_memcpy(ibc_save[plane] + (size_t)r * bw, blk + (size_t)r * plane_stride, bw * sizeof(uint16_t));
+            }
             pd->dst.buf0           = plane_buf;
             pd->dst.buf            = blk;
             pd->dst.stride         = plane_stride;
@@ -2322,18 +2323,18 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
 
     if (ibc_pred) {
         for (int plane = plane_from; plane <= plane_to; ++plane) {
-            struct macroblockd_plane* pd = &xd->plane[plane];
-            const int pos_x  = plane ? (ctx->round_origin_x >> 1) : (int)ctx->blk_org_x;
-            const int pos_y  = plane ? (ctx->round_origin_y >> 1) : (int)ctx->blk_org_y;
-            const int bw     = pd->width;
-            const int bh     = pd->height;
-            const int mstride = pd->dst.stride;
-            uint16_t* blk    = pd->dst.buf;
-            uint16_t* out    = cand_bf->pred_buf16[plane];
-            for (int r = 0; r < bh; ++r)
+            struct macroblockd_plane* pd      = &xd->plane[plane];
+            const int                 bw      = pd->width;
+            const int                 bh      = pd->height;
+            const int                 mstride = pd->dst.stride;
+            uint16_t*                 blk     = pd->dst.buf;
+            uint16_t*                 out     = cand_bf->pred_buf16[plane];
+            for (int r = 0; r < bh; ++r) {
                 svt_memcpy(out + (size_t)r * cand_bf->pred_stride16, blk + (size_t)r * mstride, bw * sizeof(uint16_t));
-            for (int r = 0; r < bh; ++r)
+            }
+            for (int r = 0; r < bh; ++r) {
                 svt_memcpy(blk + (size_t)r * mstride, ibc_save[plane] + (size_t)r * bw, bw * sizeof(uint16_t));
+            }
             pd->dst.buf    = cand_bf->pred_buf16[plane];
             pd->dst.stride = (int)cand_bf->pred_stride16;
         }

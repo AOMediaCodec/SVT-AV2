@@ -865,7 +865,7 @@ typedef struct ModeDecisionContext {
     MdSubPelSearchCtrls    md_subpel_pme_ctrls;
     search_site_config     av2_search_sites[NUM_DISTINCT_SEARCH_METHODS];
     int                    av2_search_sites_stride;
-    IntraBCHashInfo intrabc_hash_info;
+    IntraBCHashInfo        intrabc_hash_info;
     PmeResults             pme_res[INTER_REFS_PER_FRAME];
     InterCompCtrls         inter_comp_ctrls;
     InterIntraCompCtrls    inter_intra_comp_ctrls;

@@ -21,19 +21,17 @@ extern "C" {
 #endif
 
 typedef struct _crc_calculator {
-  uint32_t remainder;
-  uint32_t trunc_poly;
-  uint32_t bits;
-  uint32_t table[256];
-  uint32_t final_result_mask;
+    uint32_t remainder;
+    uint32_t trunc_poly;
+    uint32_t bits;
+    uint32_t table[256];
+    uint32_t final_result_mask;
 } CRC_CALCULATOR;
 
 // Initialize the crc calculator. It must be executed at least once before
 // calling av2_get_crc_value().
-void av2_crc_calculator_init(CRC_CALCULATOR *p_crc_calculator, uint32_t bits,
-                             uint32_t truncPoly);
-uint32_t av2_get_crc_value(CRC_CALCULATOR *p_crc_calculator, uint8_t *p,
-                           int length);
+void     av2_crc_calculator_init(CRC_CALCULATOR* p_crc_calculator, uint32_t bits, uint32_t truncPoly);
+uint32_t av2_get_crc_value(CRC_CALCULATOR* p_crc_calculator, uint8_t* p, int length);
 
 // CRC32C: POLY = 0x82f63b78;
 // typedef struct _CRC32C {
@@ -47,7 +45,7 @@ uint32_t av2_get_crc_value(CRC_CALCULATOR *p_crc_calculator, uint8_t *p,
 #define AVM_BUFFER_SIZE_FOR_BLOCK_HASH (1 << (2 * (MAX_SB_SIZE_LOG2 - 1)))
 
 #ifdef __cplusplus
-}  // extern "C"
+} // extern "C"
 #endif
 
-#endif  // AVM_AV2_ENCODER_HASH_H_
+#endif // AVM_AV2_ENCODER_HASH_H_
