@@ -112,11 +112,6 @@ static INLINE const WienernsFilterParameters* get_wienerns_parameters(int qindex
     return is_uv ? &wienerns_filter_uv : &wienerns_filter_y;
 }
 
-static inline int is_frame_filters_enabled(int plane) {
-    (void)plane;
-    return 1;
-}
-
 // Returns the alternate plane whose reference-frame-filters can be used to
 // augment those for plane.
 static inline int alternate_ref_plane(int plane) {
@@ -391,7 +386,7 @@ typedef struct {
     /*!
    * reference picture index for frame level filter prediction
    */
-    uint8_t rst_ref_pic_idx;
+    int8_t rst_ref_pic_idx;
 } RestorationInfo;
 
 /*!\cond */
@@ -436,13 +431,9 @@ static INLINE void set_default_wienerns_fromparams(WienerNonsepInfo* wienerns_in
 // downsampling filter
 #define WIENERNS_CROSS_FILT_LUMA_TYPE 2
 
-uint16_t* wienerns_copy_luma_highbd(const uint16_t* dgd, int height_y, int width_y, int in_stride, uint16_t** luma,
-                                    int height_uv, int width_uv, int border, int out_stride, int bd
-#if WIENERNS_CROSS_FILT_LUMA_TYPE == 2
-                                    ,
-                                    int ds_type
-#endif
-);
+uint16_t* wienerns_copy_luma_highbd(struct AV2Common* cm, const uint16_t* dgd, int height_y, int width_y,
+                                    int in_stride, uint16_t** luma_hbd, int height_uv, int width_uv, int border,
+                                    int out_stride);
 
 typedef struct {
     int h_start, h_end, v_start, v_end;

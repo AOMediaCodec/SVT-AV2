@@ -695,9 +695,6 @@ void svt_av2_lr_frame(SequenceControlSet* scs, PictureControlSet* pcs) {
 
     // 5. Copy frame-level filters into every WN unit before applying.
     for (int _p = 0; _p < num_planes; _p++) {
-        if (!is_frame_filters_enabled(_p)) {
-            continue;
-        }
         RestorationInfo* _rsi = &av2cm->rst_info[_p];
         if ((_rsi->frame_restoration_type == RESTORE_WIENER_NONSEP ||
              _rsi->frame_restoration_type == RESTORE_SWITCHABLE) &&
