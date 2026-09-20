@@ -686,7 +686,7 @@ typedef struct IntrabcCtrls {
 
     uint64_t
         exhaustive_mesh_thresh; // SAD threshold to trigger exhaustive mesh search (set to INF to always allow mesh search)
-    int32_t     mesh_search_mv_diff_threshold; // Skip mesh search if MV change after diamond search is below this threshold
+    int32_t mesh_search_mv_diff_threshold; // Skip mesh search if MV change after diamond search is below this threshold
     MeshPattern mesh_patterns[AV1_MAX_MESH_STEP]; // Mesh search patterns
 } IntrabcCtrls;
 

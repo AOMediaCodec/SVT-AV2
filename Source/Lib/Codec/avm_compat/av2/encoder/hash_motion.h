@@ -27,71 +27,57 @@ extern "C" {
 // x and y are the position from the top left of the picture
 // hash_value2 is used to store the second hash value
 typedef struct _block_hash {
-  int16_t x;
-  int16_t y;
-  uint32_t hash_value2;
+    int16_t  x;
+    int16_t  y;
+    uint32_t hash_value2;
 } block_hash;
 
 typedef struct _hash_table {
-  Vector **p_lookup_table;
+    Vector** p_lookup_table;
 } hash_table;
 
 struct intrabc_hash_info;
 
 typedef struct intrabc_hash_info {
-  // buffer for hash value calculation of a block
-  // used only in av2_get_block_hash_value()
-  // [first hash/second hash]
-  // [two buffers used ping-pong]
-  uint32_t *hash_value_buffer[2][2];
-  hash_table intrabc_hash_table;
+    // buffer for hash value calculation of a block
+    // used only in av2_get_block_hash_value()
+    // [first hash/second hash]
+    // [two buffers used ping-pong]
+    uint32_t*  hash_value_buffer[2][2];
+    hash_table intrabc_hash_table;
 
-  CRC_CALCULATOR crc_calculator1;
-  CRC_CALCULATOR crc_calculator2;
-  int g_crc_initialized;
+    CRC_CALCULATOR crc_calculator1;
+    CRC_CALCULATOR crc_calculator2;
+    int            g_crc_initialized;
 } IntraBCHashInfo;
 
-void av2_hash_table_init(IntraBCHashInfo *intra_bc_hash_info);
-void av2_hash_table_clear_all(hash_table *p_hash_table);
-void av2_hash_table_destroy(hash_table *p_hash_table);
-void av2_hash_table_create(hash_table *p_hash_table);
-int32_t av2_hash_table_count(const hash_table *p_hash_table,
-                             uint32_t hash_value);
-Iterator av2_hash_get_first_iterator(hash_table *p_hash_table,
-                                     uint32_t hash_value);
-void av2_generate_block_2x2_hash_value(IntraBCHashInfo *intra_bc_hash_info,
-                                       const uint16_t *y_buffer, int y_stride,
-                                       int y_crop_width, int y_crop_height,
-                                       uint32_t *pic_block_hash[2],
-                                       int8_t *pic_block_same_info[3]);
-void av2_generate_block_hash_value(IntraBCHashInfo *intra_bc_hash_info,
-                                   int y_crop_width, int y_crop_height,
-                                   int block_size,
-                                   uint32_t *src_pic_block_hash[2],
-                                   uint32_t *dst_pic_block_hash[2],
-                                   int8_t *src_pic_block_same_info[3],
-                                   int8_t *dst_pic_block_same_info[3]);
-void av2_add_to_hash_map_by_row_with_precal_data(hash_table *p_hash_table,
-                                                 uint32_t *pic_hash[2],
-                                                 int8_t *pic_is_same,
-                                                 int pic_width, int pic_height,
-                                                 int block_size);
+void     av2_hash_table_init(IntraBCHashInfo* intra_bc_hash_info);
+void     av2_hash_table_clear_all(hash_table* p_hash_table);
+void     av2_hash_table_destroy(hash_table* p_hash_table);
+void     av2_hash_table_create(hash_table* p_hash_table);
+int32_t  av2_hash_table_count(const hash_table* p_hash_table, uint32_t hash_value);
+Iterator av2_hash_get_first_iterator(hash_table* p_hash_table, uint32_t hash_value);
+void     av2_generate_block_2x2_hash_value(IntraBCHashInfo* intra_bc_hash_info, const uint16_t* y_buffer, int y_stride,
+                                           int y_crop_width, int y_crop_height, uint32_t* pic_block_hash[2],
+                                           int8_t* pic_block_same_info[3]);
+void     av2_generate_block_hash_value(IntraBCHashInfo* intra_bc_hash_info, int y_crop_width, int y_crop_height,
+                                       int block_size, uint32_t* src_pic_block_hash[2], uint32_t* dst_pic_block_hash[2],
+                                       int8_t* src_pic_block_same_info[3], int8_t* dst_pic_block_same_info[3]);
+void av2_add_to_hash_map_by_row_with_precal_data(hash_table* p_hash_table, uint32_t* pic_hash[2], int8_t* pic_is_same,
+                                                 int pic_width, int pic_height, int block_size);
 
 // check whether the block starts from (x_start, y_start) with the size of
 // block_size x block_size has the same color in all rows
-int av2_hash_is_horizontal_perfect(const uint16_t *y_buffer, int y_stride,
-                                   int block_size, int x_start, int y_start);
+int av2_hash_is_horizontal_perfect(const uint16_t* y_buffer, int y_stride, int block_size, int x_start, int y_start);
 // check whether the block starts from (x_start, y_start) with the size of
 // block_size x block_size has the same color in all columns
-int av2_hash_is_vertical_perfect(const uint16_t *y_buffer, int y_stride,
-                                 int block_size, int x_start, int y_start);
+int av2_hash_is_vertical_perfect(const uint16_t* y_buffer, int y_stride, int block_size, int x_start, int y_start);
 
-void av2_get_block_hash_value(IntraBCHashInfo *intrabc_hash_info,
-                              const uint16_t *y_src, int stride, int block_size,
-                              uint32_t *hash_value1, uint32_t *hash_value2);
+void av2_get_block_hash_value(IntraBCHashInfo* intrabc_hash_info, const uint16_t* y_src, int stride, int block_size,
+                              uint32_t* hash_value1, uint32_t* hash_value2);
 
 #ifdef __cplusplus
-}  // extern "C"
+} // extern "C"
 #endif
 
-#endif  // AVM_AV2_ENCODER_HASH_MOTION_H_
+#endif // AVM_AV2_ENCODER_HASH_MOTION_H_
