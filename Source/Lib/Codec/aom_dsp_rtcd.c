@@ -377,7 +377,7 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_FUNCTIONS(svt_aom_sub_pixel_variance8x4, svt_aom_sub_pixel_variance8x4_c, NULL, NULL, svt_aom_sub_pixel_variance8x4_sse2, NULL, svt_aom_sub_pixel_variance8x4_ssse3, NULL, NULL, NULL, NULL, NULL);
     SET_FUNCTIONS(svt_aom_sub_pixel_variance8x8, svt_aom_sub_pixel_variance8x8_c, NULL, NULL, svt_aom_sub_pixel_variance8x8_sse2, NULL, svt_aom_sub_pixel_variance8x8_ssse3, NULL, NULL, NULL, NULL, NULL);
 
-    SET_ONLY_C(avm_convolve_copy, avm_convolve_copy_c);
+    SET_SSE2_AVX2(avm_convolve_copy, avm_convolve_copy_c, avm_convolve_copy_sse2, avm_convolve_copy_avx2);
     //QIQ
     //transform
     SET_SSE41(svt_av2_fwd_txfm2d_4x4, svt_av2_transform_two_d_4x4_c, svt_av2_fwd_txfm2d_4x4_sse4_1);

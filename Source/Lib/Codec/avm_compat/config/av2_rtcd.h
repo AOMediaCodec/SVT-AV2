@@ -25,6 +25,19 @@
 extern "C" {
 #endif
 
+uint32_t    avm_highbd_8_mse16x16_sse2(const uint16_t* src, int src_stride, const uint16_t* ref, int ref_stride,
+                                       uint32_t* sse);
+RTCD_EXTERN uint32_t (*avm_highbd_8_mse16x16)(const uint16_t* src, int src_stride, const uint16_t* ref, int ref_stride,
+                                              uint32_t* sse);
+
+void av2_accumulate_wienerns_correlation_c(double* A_base, double* b_base, const int16_t* buf, int16_t y, int num_feat);
+void av2_accumulate_wienerns_correlation_sse4_1(double* A_base, double* b_base, const int16_t* buf, int16_t y,
+                                                int num_feat);
+void av2_accumulate_wienerns_correlation_avx2(double* A_base, double* b_base, const int16_t* buf, int16_t y,
+                                              int num_feat);
+RTCD_EXTERN void (*av2_accumulate_wienerns_correlation)(double* A_base, double* b_base, const int16_t* buf, int16_t y,
+                                                        int num_feat);
+
 void av2_build_compound_diffwtd_mask_highbd_c(uint8_t* mask, DIFFWTD_MASK_TYPE mask_type, const uint16_t* src0,
                                               int src0_stride, const uint16_t* src1, int src1_stride, int h, int w,
                                               int bd);

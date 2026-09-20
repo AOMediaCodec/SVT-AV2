@@ -17,7 +17,7 @@
 
 #include "svt_malloc.h"
 // #include "config/avm_scale_rtcd.h"   // rtcd (SIMD dispatch) — not ported
-// #include "config/av2_rtcd.h"
+#include "config/av2_rtcd.h"
 
 #include "avm_compat/avm_dsp/avm_dsp_common.h"
 #include "avm_compat/avm_dsp/binary_codes_writer.h"
@@ -1592,6 +1592,16 @@ static int compute_wienerns_filter_select_master(const RestSearchCtxt* rsc, cons
     return 1;
 }
 
+void av2_accumulate_wienerns_correlation_c(double* A_base, double* b_base, const int16_t* buf, int16_t y,
+                                           int num_feat) {
+    for (int k = 0; k < num_feat; ++k) {
+        for (int l = 0; l <= k; ++l) {
+            A_base[k * num_feat + l] += (double)buf[k] * (double)buf[l];
+        }
+        b_base[k] += (double)buf[k] * (double)y;
+    }
+}
+
 static int64_t compute_stats_for_wienerns_filter(const uint16_t* dgd_hbd, const uint16_t* src_hbd,
                                                  const RestorationTileLimits* limits, int dgd_stride, int src_stride,
                                                  const RestorationUnitInfo* rui, int bit_depth, double* A, double* b,
@@ -1666,12 +1676,7 @@ static int64_t compute_stats_for_wienerns_filter(const uint16_t* dgd_hbd, const 
                 }
                 int16_t y;
                 y = ((int64_t)src_hbd[src_id] - dgd_hbd[dgd_id]);
-                for (int k = 0; k < num_feat; ++k) {
-                    for (int l = 0; l <= k; ++l) {
-                        A[k * num_feat + l + c_id * stride_A] += (double)buf[k] * (double)buf[l];
-                    }
-                    b[k + c_id * stride_b] += (double)buf[k] * (double)y;
-                }
+                av2_accumulate_wienerns_correlation(A + c_id * stride_A, b + c_id * stride_b, buf, y, num_feat);
                 real_sse += (int64_t)y * (int64_t)y;
                 ++num_pixels_in_class[c_id];
             }
