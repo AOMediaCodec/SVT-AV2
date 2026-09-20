@@ -38,6 +38,7 @@ set(all_files
     avm_highbd_quantize_intrin_sse2.c
     avm_highbd_sad_sse2.asm
     avm_highbd_subtract_sse2.c
+    avm_highbd_variance_impl_sse2.asm
     avm_highbd_variance_sse2.c
     avm_sum_squares_sse2.c
     cdef_block_sse2.c

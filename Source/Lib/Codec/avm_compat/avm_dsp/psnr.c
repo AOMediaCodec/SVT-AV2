@@ -14,13 +14,13 @@
 #include <assert.h>
 // #include <math.h>
 
-// #include "config/avm_dsp_rtcd.h"
+#include "config/av2_rtcd.h"
+#include "config/avm_dsp_rtcd.h"
 
 #include "avm_compat/avm_dsp/psnr.h"
 #include "avm_compat/avm_dsp/variance.h"
 #include "avm_compat/avm_scale/yv12config.h"
 
-#define avm_highbd_8_mse16x16 avm_highbd_8_mse16x16_c
 
 // #define MIN_SSE 0.5
 //
