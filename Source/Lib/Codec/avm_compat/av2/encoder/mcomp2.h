@@ -396,6 +396,10 @@ typedef struct {
 
  // Distortion calculation params
  SUBPEL_SEARCH_VAR_PARAMS var_params;
+
+ // SVT-only, optional: when non-NULL, receives the full-pel (search centre) error, which MD reads
+ // back as ctx->fp_me_dist[ref]. av2_make_default_subpel_ms_params() clears it.
+ unsigned int *center_error_out;
 } SUBPEL_MOTION_SEARCH_PARAMS;
 
 //#define MAX_COMP_MV_STATS 128

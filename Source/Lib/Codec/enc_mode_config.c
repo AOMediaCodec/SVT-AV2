@@ -2896,132 +2896,31 @@ static void md_subpel_me_controls(ModeDecisionContext* ctx, uint8_t md_subpel_me
         md_subpel_me_ctrls->subpel_search_type    = USE_8_TAPS;
         md_subpel_me_ctrls->subpel_iters_per_step = 2;
         md_subpel_me_ctrls->max_precision         = EIGHTH_PEL;
-        md_subpel_me_ctrls->pred_variance_th      = 0;
-        md_subpel_me_ctrls->abs_th_mult           = 0;
-        md_subpel_me_ctrls->skip_zz_mv            = 0;
-        md_subpel_me_ctrls->min_blk_sz            = 0;
-        md_subpel_me_ctrls->mvp_th                = 0;
-        md_subpel_me_ctrls->hp_mv_th              = MAX_SIGNED_VALUE;
-        md_subpel_me_ctrls->bias_fp               = 0;
         break;
     case 2:
         md_subpel_me_ctrls->enabled               = 1;
         md_subpel_me_ctrls->subpel_search_type    = USE_4_TAPS;
         md_subpel_me_ctrls->subpel_iters_per_step = 2;
         md_subpel_me_ctrls->max_precision         = EIGHTH_PEL;
-        md_subpel_me_ctrls->pred_variance_th      = 0;
-        md_subpel_me_ctrls->abs_th_mult           = 0;
-        md_subpel_me_ctrls->skip_zz_mv            = 0;
-        md_subpel_me_ctrls->min_blk_sz            = 4;
-        md_subpel_me_ctrls->mvp_th                = 18;
-        md_subpel_me_ctrls->hp_mv_th              = 32;
-        md_subpel_me_ctrls->bias_fp               = 0;
         break;
     case 3:
         md_subpel_me_ctrls->enabled               = 1;
         md_subpel_me_ctrls->subpel_search_type    = USE_4_TAPS;
         md_subpel_me_ctrls->subpel_iters_per_step = 2;
-        md_subpel_me_ctrls->max_precision         = EIGHTH_PEL;
-        md_subpel_me_ctrls->pred_variance_th      = 0;
-        md_subpel_me_ctrls->abs_th_mult           = 0;
-        md_subpel_me_ctrls->skip_zz_mv            = 0;
-        md_subpel_me_ctrls->min_blk_sz            = 4;
-        md_subpel_me_ctrls->mvp_th                = 18;
-        md_subpel_me_ctrls->hp_mv_th              = 32;
-        md_subpel_me_ctrls->bias_fp               = 104;
+        md_subpel_me_ctrls->max_precision         = QUARTER_PEL;
         break;
     case 4:
         md_subpel_me_ctrls->enabled               = 1;
         md_subpel_me_ctrls->subpel_search_type    = USE_4_TAPS;
-        md_subpel_me_ctrls->subpel_iters_per_step = 2;
-        md_subpel_me_ctrls->max_precision         = EIGHTH_PEL;
-        md_subpel_me_ctrls->pred_variance_th      = 0;
-        md_subpel_me_ctrls->abs_th_mult           = 0;
-        md_subpel_me_ctrls->skip_zz_mv            = 0;
-        md_subpel_me_ctrls->min_blk_sz            = 4;
-        md_subpel_me_ctrls->mvp_th                = 18;
-        md_subpel_me_ctrls->hp_mv_th              = 32;
-        md_subpel_me_ctrls->bias_fp               = 104;
+        md_subpel_me_ctrls->subpel_iters_per_step = 1;
+        md_subpel_me_ctrls->max_precision         = QUARTER_PEL;
         break;
     case 5:
         md_subpel_me_ctrls->enabled               = 1;
         md_subpel_me_ctrls->subpel_search_type    = USE_4_TAPS;
-        md_subpel_me_ctrls->subpel_iters_per_step = 2;
-        md_subpel_me_ctrls->max_precision         = EIGHTH_PEL;
-        md_subpel_me_ctrls->pred_variance_th      = 0;
-        md_subpel_me_ctrls->abs_th_mult           = 0;
-        md_subpel_me_ctrls->skip_zz_mv            = 0;
-        md_subpel_me_ctrls->min_blk_sz            = 4;
-        md_subpel_me_ctrls->mvp_th                = 18;
-        md_subpel_me_ctrls->hp_mv_th              = 32;
-        md_subpel_me_ctrls->bias_fp               = 110;
-        break;
-    case 6:
-        md_subpel_me_ctrls->enabled               = 1;
-        md_subpel_me_ctrls->subpel_search_type    = USE_4_TAPS;
-        md_subpel_me_ctrls->subpel_iters_per_step = 1;
-        md_subpel_me_ctrls->max_precision         = QUARTER_PEL;
-        md_subpel_me_ctrls->pred_variance_th      = 0;
-        md_subpel_me_ctrls->abs_th_mult           = 0;
-        md_subpel_me_ctrls->skip_zz_mv            = 0;
-        md_subpel_me_ctrls->min_blk_sz            = 4;
-        md_subpel_me_ctrls->mvp_th                = 12;
-        md_subpel_me_ctrls->hp_mv_th              = 32;
-        md_subpel_me_ctrls->bias_fp               = 110;
-        break;
-    case 7:
-        md_subpel_me_ctrls->enabled               = 1;
-        md_subpel_me_ctrls->subpel_search_type    = USE_4_TAPS;
-        md_subpel_me_ctrls->subpel_iters_per_step = 1;
-        md_subpel_me_ctrls->max_precision         = QUARTER_PEL;
-        md_subpel_me_ctrls->pred_variance_th      = 50;
-        md_subpel_me_ctrls->abs_th_mult           = 8;
-        md_subpel_me_ctrls->skip_zz_mv            = 0;
-        md_subpel_me_ctrls->min_blk_sz            = 4;
-        md_subpel_me_ctrls->mvp_th                = 12;
-        md_subpel_me_ctrls->hp_mv_th              = 32;
-        md_subpel_me_ctrls->bias_fp               = 110;
-        break;
-    case 8:
-        md_subpel_me_ctrls->enabled               = 1;
-        md_subpel_me_ctrls->subpel_search_type    = USE_4_TAPS;
-        md_subpel_me_ctrls->subpel_iters_per_step = 1;
-        md_subpel_me_ctrls->max_precision         = QUARTER_PEL;
-        md_subpel_me_ctrls->pred_variance_th      = 100;
-        md_subpel_me_ctrls->abs_th_mult           = 8;
-        md_subpel_me_ctrls->skip_zz_mv            = 0;
-        md_subpel_me_ctrls->min_blk_sz            = 4;
-        md_subpel_me_ctrls->mvp_th                = 12;
-        md_subpel_me_ctrls->hp_mv_th              = 32;
-        md_subpel_me_ctrls->bias_fp               = 110;
-        break;
-    case 9:
-        md_subpel_me_ctrls->enabled               = 1;
-        md_subpel_me_ctrls->subpel_search_type    = USE_4_TAPS;
-        md_subpel_me_ctrls->subpel_iters_per_step = 1;
-        md_subpel_me_ctrls->max_precision         = QUARTER_PEL;
-        md_subpel_me_ctrls->pred_variance_th      = 100;
-        md_subpel_me_ctrls->abs_th_mult           = 8;
-        md_subpel_me_ctrls->skip_zz_mv            = 1;
-        md_subpel_me_ctrls->min_blk_sz            = 4;
-        md_subpel_me_ctrls->mvp_th                = 12;
-        md_subpel_me_ctrls->hp_mv_th              = 32;
-        md_subpel_me_ctrls->bias_fp               = 110;
-        break;
-    case 10:
-        md_subpel_me_ctrls->enabled               = 1;
-        md_subpel_me_ctrls->subpel_search_type    = USE_4_TAPS;
         md_subpel_me_ctrls->subpel_iters_per_step = 1;
         md_subpel_me_ctrls->max_precision         = HALF_PEL;
-        md_subpel_me_ctrls->pred_variance_th      = 100;
-        md_subpel_me_ctrls->abs_th_mult           = 8;
-        md_subpel_me_ctrls->skip_zz_mv            = 1;
-        md_subpel_me_ctrls->min_blk_sz            = 4;
-        md_subpel_me_ctrls->mvp_th                = 12;
-        md_subpel_me_ctrls->hp_mv_th              = 32;
-        md_subpel_me_ctrls->bias_fp               = 110;
         break;
-
     default:
         assert(0);
         break;
@@ -3043,52 +2942,18 @@ static void md_subpel_pme_controls(ModeDecisionContext* ctx, uint8_t md_subpel_p
         md_subpel_pme_ctrls->subpel_search_type    = USE_8_TAPS;
         md_subpel_pme_ctrls->subpel_iters_per_step = 2;
         md_subpel_pme_ctrls->max_precision         = EIGHTH_PEL;
-        md_subpel_pme_ctrls->pred_variance_th      = 0;
-        md_subpel_pme_ctrls->abs_th_mult           = 0;
-        md_subpel_pme_ctrls->skip_zz_mv            = 0;
-        md_subpel_pme_ctrls->min_blk_sz            = 0;
-        md_subpel_pme_ctrls->mvp_th                = 0;
-        md_subpel_pme_ctrls->hp_mv_th              = 0;
-        md_subpel_pme_ctrls->bias_fp               = 0;
         break;
     case 2:
         md_subpel_pme_ctrls->enabled               = 1;
         md_subpel_pme_ctrls->subpel_search_type    = USE_8_TAPS;
         md_subpel_pme_ctrls->subpel_iters_per_step = 2;
-        md_subpel_pme_ctrls->max_precision         = EIGHTH_PEL;
-        md_subpel_pme_ctrls->pred_variance_th      = 0;
-        md_subpel_pme_ctrls->abs_th_mult           = 0;
-        md_subpel_pme_ctrls->skip_zz_mv            = 0;
-        md_subpel_pme_ctrls->min_blk_sz            = 0;
-        md_subpel_pme_ctrls->mvp_th                = 0;
-        md_subpel_pme_ctrls->hp_mv_th              = 0;
-        md_subpel_pme_ctrls->bias_fp               = 104;
+        md_subpel_pme_ctrls->max_precision         = QUARTER_PEL;
         break;
     case 3:
         md_subpel_pme_ctrls->enabled               = 1;
         md_subpel_pme_ctrls->subpel_search_type    = USE_8_TAPS;
         md_subpel_pme_ctrls->subpel_iters_per_step = 2;
-        md_subpel_pme_ctrls->max_precision         = EIGHTH_PEL;
-        md_subpel_pme_ctrls->pred_variance_th      = 0;
-        md_subpel_pme_ctrls->abs_th_mult           = 0;
-        md_subpel_pme_ctrls->skip_zz_mv            = 0;
-        md_subpel_pme_ctrls->min_blk_sz            = 0;
-        md_subpel_pme_ctrls->mvp_th                = 0;
-        md_subpel_pme_ctrls->hp_mv_th              = 0;
-        md_subpel_pme_ctrls->bias_fp               = 110;
-        break;
-    case 4:
-        md_subpel_pme_ctrls->enabled               = 1;
-        md_subpel_pme_ctrls->subpel_search_type    = USE_8_TAPS;
-        md_subpel_pme_ctrls->subpel_iters_per_step = 2;
         md_subpel_pme_ctrls->max_precision         = HALF_PEL;
-        md_subpel_pme_ctrls->pred_variance_th      = 0;
-        md_subpel_pme_ctrls->abs_th_mult           = 0;
-        md_subpel_pme_ctrls->skip_zz_mv            = 0;
-        md_subpel_pme_ctrls->min_blk_sz            = 0;
-        md_subpel_pme_ctrls->mvp_th                = 0;
-        md_subpel_pme_ctrls->hp_mv_th              = 0;
-        md_subpel_pme_ctrls->bias_fp               = 110;
         break;
     default:
         assert(0);
@@ -5298,19 +5163,17 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
     md_nsq_motion_search_controls(ctx, pcs->md_nsq_mv_search_level);
     svt_aom_md_pme_search_controls(ctx, pcs->md_pme_level);
     uint8_t me_subpel_level = 0;
-    if (enc_mode <= ENC_M2) {
+    if (enc_mode <= ENC_M3) {
         me_subpel_level = 1;
     } else if (enc_mode <= ENC_M8) {
-        me_subpel_level = 4;
-    } else if (enc_mode <= ENC_M11) {
-        me_subpel_level = 5;
+        me_subpel_level = 3;
     } else {
-        me_subpel_level = 6;
+        me_subpel_level = 5;
     }
     md_subpel_me_controls(ctx, me_subpel_level);
 
     uint8_t pme_subpel_level = 0;
-    if (enc_mode <= ENC_MR) {
+    if (enc_mode <= ENC_M5) {
         pme_subpel_level = 1;
     } else {
         pme_subpel_level = 2;
@@ -5398,9 +5261,9 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
     svt_aom_md_pme_search_controls(ctx, pcs->md_pme_level);
     uint8_t me_subpel_level = 0;
     if ((!flat_rtc && enc_mode <= ENC_M9) || (flat_rtc && enc_mode <= ENC_M8)) {
-        me_subpel_level = 4;
+        me_subpel_level = 2;
     } else {
-        me_subpel_level = 6;
+        me_subpel_level = 5;
     }
     md_subpel_me_controls(ctx, me_subpel_level);
 
@@ -5411,7 +5274,7 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
         } else {
             pme_subpel_level = 0;
         }
-    } else if (enc_mode <= ENC_MR) {
+    } else if (enc_mode <= ENC_M5) {
         pme_subpel_level = 1;
     } else {
         pme_subpel_level = 2;

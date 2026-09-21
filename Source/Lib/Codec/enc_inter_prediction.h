@@ -63,6 +63,9 @@ void svt_aom_enc_make_inter_predictor(SequenceControlSet* scs, uint8_t* src_ptr,
                                       uint8_t is16bit, bool is_wm, WarpedMotionParams* wm_params);
 
 PictureBufferDesc* svt_aom_get_ref_pic_buffer(PictureControlSet* pcs, MvReferenceFrame rf);
+// 16-bit (uint16_t per sample) copy of the reference, which the AVM prediction and sub-pel
+// search kernels require regardless of the encoder bit depth.
+PictureBufferDesc* svt_aom_get_ref_pic16b_buffer(PictureControlSet* pcs, MvReferenceFrame rf);
 void               svt_aom_get_recon_pic(PictureControlSet* pcs, PictureBufferDesc** recon_ptr, bool is_highbd);
 
 void svt_aom_ibc_get_recon_ref16(PictureControlSet* pcs, struct ModeDecisionContext* ctx, uint16_t** mirror_y,

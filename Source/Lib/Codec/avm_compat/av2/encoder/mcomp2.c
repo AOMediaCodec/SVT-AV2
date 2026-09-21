@@ -13,6 +13,7 @@
 #include <limits.h>
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 //#include "config/avm_config.h"
 #include "config/avm_dsp_rtcd.h"
@@ -138,7 +139,7 @@ void av2_make_default_fullpel_ms_params(
   init_mv_cost_params(&ms_params->mv_cost_params, x->mv_costs, is_adaptive_mvd,
                       ref_mv, pb_mv_precision, is_ibc_cost);
 }
-//
+
 void av2_make_default_subpel_ms_params(SUBPEL_MOTION_SEARCH_PARAMS *ms_params,
                                        /*const struct AV2_COMP *cpi,*/
                                        const AV2_COMMON *cm,
@@ -162,6 +163,9 @@ void av2_make_default_subpel_ms_params(SUBPEL_MOTION_SEARCH_PARAMS *ms_params,
   ms_params->forced_stop = EIGHTH_PEL;//cpi->sf.mv_sf.subpel_force_stop;
   ms_params->iters_per_step = 2;//cpi->sf.mv_sf.subpel_iters_per_step;
   ms_params->cost_list = NULL;//cond_cost_list_const(cpi, cost_list);
+
+  // Opt-in: cleared here so callers that do not want the full-pel error pay nothing for it.
+  ms_params->center_error_out = NULL;
 
   av2_set_subpel_mv_search_range(&ms_params->mv_limits, &x->mv_limits, ref_mv,
                                  pb_mv_precision);
@@ -194,7 +198,7 @@ void av2_make_default_subpel_ms_params(SUBPEL_MOTION_SEARCH_PARAMS *ms_params,
   assert(ms_params->var_params.subpel_search_type &&
          "Subpel type 2_TAPS_ORIG is no longer supported!");
 }
-//
+
 static INLINE int get_offset_from_fullmv(const FULLPEL_MV *mv, int stride) {
   return mv->row * stride + mv->col;
 }
@@ -4261,10 +4265,6 @@ int av2_joint_amvd_motion_search(const AV2_COMMON *const cm, MACROBLOCKD *xd,
 //  return besterr;
 //}
 
-// cleanup TODO: consolidate with svt_av2_find_best_sub_pixel_tree, which is the same algorithm
-// plus SVT-only state this one lacks: md_subpel_me_ctrls.mvp_th / hp_mv_th early exits, the
-// early_neigh_check_exit argument, and ctx->fp_me_dist which product_coding_loop.c reads back.
-// Those have to be ported here before the AV1 version can serve all subpel searches.
 int av2_find_best_sub_pixel_tree(MACROBLOCKD *xd, const AV2_COMMON *const cm,
                                  const SUBPEL_MOTION_SEARCH_PARAMS *ms_params,
                                  MV start_mv, MV *bestmv, int *distortion,
@@ -4292,6 +4292,8 @@ int av2_find_best_sub_pixel_tree(MACROBLOCKD *xd, const AV2_COMMON *const cm,
   *bestmv = start_mv;
   besterr = upsampled_setup_center_error(xd, cm, bestmv, var_params,
                                          mv_cost_params, sse1, distortion);
+
+  if (ms_params->center_error_out) *ms_params->center_error_out = besterr;
 
   // If forced_stop is FULL_PEL, return.
   if (!round) return besterr;

@@ -1352,7 +1352,7 @@ static void svt_init_mv_cost_params(svt_mv_cost_param* mv_cost_params, ModeDecis
     mv_cost_params->full_ref_mv   = SV1_get_fullmv_from_mv(ref_mv);
     mv_cost_params->early_exit_th = 1020 - (ctx->blk_geom->sq_size >> 2);
     // MV_COST_ENTROPY not yet supported (svt_mv_cost should be upgraded)
-    mv_cost_params->mv_cost_type = SV1_MV_COST_OPT;
+    mv_cost_params->mv_cost_type  = SV1_MV_COST_OPT;
     mv_cost_params->error_per_bit = AOMMAX(rdmult >> RD_EPB_SHIFT, 1);
     mv_cost_params->sad_per_bit   = svt_aom_get_sad_per_bit(base_q_idx, hbd_md);
     mv_cost_params->mvjcost       = NULL;
@@ -1697,110 +1697,72 @@ static void clip_mv_on_pic_boundary(int32_t blk_org_x, int32_t blk_org_y, int32_
  */
 static int md_subpel_search(SUBPEL_STAGE       search_stage, //ME or PME
                             PictureControlSet* pcs, ModeDecisionContext* ctx, MdSubPelSearchCtrls md_subpel_ctrls,
-                            MV_REFERENCE_FRAME ref, Mv* me_mv) {
-    int16_t                me_mv_x   = me_mv->x;
-    int16_t                me_mv_y   = me_mv->y;
-    PictureBufferDesc*     input_pic = pcs->ppcs->enhanced_pic;
+                            MV_REFERENCE_FRAME ref, Mv* me_mv_av1) {
     assert(ref < INTER_REFS_PER_FRAME); // Must be unipred
-    FrameHeader*  frm_hdr  = &pcs->ppcs->frm_hdr;
 
-    const Av1Common* const cm = pcs->ppcs->av1_cm;
-    MacroBlockD*           xd = ctx->blk_ptr->av1xd;
+    AV2_COMMON* const  cm    = pcs->ppcs->av2_cm;
+    MACROBLOCK* const  x     = ctx->av2x;
+    MACROBLOCKD* const xd    = &x->e_mbd;
+    const BLOCK_SIZE   bsize = av1_to_av2_bsize[ctx->blk_geom->bsize];
+
+    // Point the search's reference plane at the 16-bit reference, offset to this block: the AVM
+    // sub-pel kernels read uint16_t samples only.  The source side is already wired to
+    // pcs->input_frame16bit by svt_aom_init_xd() -> setup_src_planes().
+    // Reference scaling is not handled here, matching svt_aom_inter_pu_prediction_av1(): the AV2
+    // prediction path does not support scaled references yet either.
+    PictureBufferDesc* const        ref_pic16 = svt_aom_get_ref_pic16b_buffer(pcs, av2_ref_to_av1_ref(ref));
+    struct macroblockd_plane* const pd        = &xd->plane[0];
+    uint16_t* const                 ref_base  = (uint16_t*)ref_pic16->buffer[0];
+    pd->pre[0].buf0                           = ref_base;
+    pd->pre[0].buf         = ref_base + ctx->blk_org_x + (size_t)ctx->blk_org_y * ref_pic16->y_stride;
+    pd->pre[0].stride      = ref_pic16->y_stride;
+    pd->pre[0].width       = ref_pic16->width;
+    pd->pre[0].height      = ref_pic16->height;
+    pd->pre[0].crop_width  = ref_pic16->width;
+    pd->pre[0].crop_height = ref_pic16->height;
+
+    // Set the src pic info; subpel search always uses 16bit buffers
+    PictureBufferDesc* input_pic          = pcs->input_frame16bit;
+    const uint32_t     input_origin_index = (ctx->blk_org_y) * input_pic->y_stride + (ctx->blk_org_x);
+    x->plane[0].src.buf                   = ((uint16_t*)input_pic->y_buffer) + input_origin_index;
+    x->plane[0].src.buf0                  = (uint16_t*)input_pic->y_buffer;
+    x->plane[0].src.width                 = input_pic->width;
+    x->plane[0].src.height                = input_pic->height;
+    x->plane[0].src.crop_width            = input_pic->width;
+    x->plane[0].src.crop_height           = input_pic->height;
+    x->plane[0].src.stride                = input_pic->y_stride;
+
     // ref_mv is used to calculate the cost of the motion vector
-    Mv ref_mv = ctx->ref_mv;
-    // High level params
-    SV1_SUBPEL_MOTION_SEARCH_PARAMS  ms_params_struct;
-    SV1_SUBPEL_MOTION_SEARCH_PARAMS* ms_params = &ms_params_struct;
-    ms_params->search_stage                    = search_stage;
-    ms_params->ref                             = ref;
-    ms_params->allow_hp                        = pcs->ppcs->frm_hdr.allow_high_precision_mv;
-    ms_params->forced_stop                     = md_subpel_ctrls.max_precision;
+    const MV                ref_mv          = {ctx->ref_mv.y, ctx->ref_mv.x};
+    const MvSubpelPrecision pb_mv_precision = cm->features.fr_mv_precision;
+
+    SUBPEL_MOTION_SEARCH_PARAMS ms_params;
+    av2_make_default_subpel_ms_params(
+        &ms_params, cm, x, bsize, &ref_mv, pb_mv_precision, 0 /* is_ibc_cost */, NULL /* cost_list */);
+
+    ms_params.forced_stop = md_subpel_ctrls.max_precision;
     // Maximum number of steps in logarithmic subpel search before giving up.
-    ms_params->iters_per_step = md_subpel_ctrls.subpel_iters_per_step;
-    // Derive mv_limits (TODO Hsan_Subpel should be derived under ctx @ eack block)
-    // Set up limit values for MV components.
-    // Mv beyond the range do not produce new/different prediction block.
-    MvLimits mv_limits;
-    int      mi_row    = xd->mi_row;
-    int      mi_col    = xd->mi_col;
-    int      mi_width  = SV1_mi_size_wide[ctx->blk_geom->bsize];
-    int      mi_height = SV1_mi_size_high[ctx->blk_geom->bsize];
-    mv_limits.row_min  = -(((mi_row + mi_height) * MI_SIZE) + AOM_INTERP_EXTEND);
-    mv_limits.col_min  = -(((mi_col + mi_width) * MI_SIZE) + AOM_INTERP_EXTEND);
-    mv_limits.row_max  = (cm->mi_rows - mi_row) * MI_SIZE + AOM_INTERP_EXTEND;
-    mv_limits.col_max  = (cm->mi_cols - mi_col) * MI_SIZE + AOM_INTERP_EXTEND;
-    svt_av2_set_mv_search_range(&mv_limits, &ref_mv);
-    svt_av2_set_subpel_mv_search_range(&ms_params->mv_limits, (SV1_FullMvLimits*)&mv_limits, &ref_mv);
-    // Mvcost params
-    svt_init_mv_cost_params(&ms_params->mv_cost_params,
-                            ctx,
-                            &ref_mv,
-                            frm_hdr->quantization_params.base_q_idx,
-                            ctx->rdmult[SVT_8_BIT_MD],
-                            0); // 10BIT not supported
-    // Subpel variance params
-    ms_params->var_params.vfp                = &svt_aom_mefn_ptr[ctx->blk_geom->bsize];
-    ms_params->var_params.subpel_search_type = md_subpel_ctrls.subpel_search_type;
-    ms_params->var_params.w                  = SV1_block_size_wide[ctx->blk_geom->bsize];
-    ms_params->var_params.h                  = SV1_block_size_high[ctx->blk_geom->bsize];
+    ms_params.iters_per_step                = md_subpel_ctrls.subpel_iters_per_step;
+    ms_params.var_params.subpel_search_type = md_subpel_ctrls.subpel_search_type;
 
-    // Ref and src buffers
-    SV1_MSBuffers* ms_buffers = &ms_params->var_params.ms_buffers;
+    // The full-pel error of the ME MV is consumed by reference pruning and PME.
+    if (search_stage == SPEL_ME) {
+        ms_params.center_error_out = &ctx->fp_me_dist[ref];
+    }
 
-    // Ref buffer
-    ReferenceObject*   ref_obj = pcs->ref_pic_ptr_array[ref]->object_ptr;
-    PictureBufferDesc* ref_pic = svt_aom_get_ref_pic_buffer(pcs, av2_ref_to_av1_ref(ref));
-    // -------
-    // Use scaled references if resolution of the reference is different from that of the input
-    // -------
-    svt_aom_use_scaled_rec_refs_if_needed(pcs, input_pic, ref_obj, &ref_pic, SVT_8_BIT_MD);
+    const MV         me_mv           = {me_mv_av1->y, me_mv_av1->x};
+    const FULLPEL_MV full_mv         = get_fullmv_from_mv(&me_mv);
+    const MV         subpel_start_mv = get_mv_from_fullmv(&full_mv);
 
-    int32_t ref_origin_index = ctx->blk_org_x + (ctx->blk_org_y) * ref_pic->y_stride;
-
-    // Ref buffer
-    struct svt_buf_2d ref_struct;
-    ref_struct.buf    = ref_pic->y_buffer + ref_origin_index;
-    ref_struct.width  = ref_pic->width;
-    ref_struct.height = ref_pic->height;
-    ref_struct.stride = ref_pic->y_stride;
-    ms_buffers->ref   = &ref_struct;
-    // Src buffer
-    uint32_t          input_origin_index = (ctx->blk_org_y) * input_pic->y_stride + (ctx->blk_org_x);
-    struct svt_buf_2d src_struct;
-    src_struct.buf    = input_pic->y_buffer + input_origin_index;
-    src_struct.width  = input_pic->width;
-    src_struct.height = input_pic->height;
-    src_struct.stride = input_pic->y_stride;
-    ms_buffers->src   = &src_struct;
-    Mv best_mv;
-    // TODO: should use get_fullmv_from_mv instead of shifting
-    best_mv.x          = me_mv_x >> 3;
-    best_mv.y          = me_mv_y >> 3;
-    Mv subpel_start_mv = SV1_get_mv_from_fullmv(&best_mv);
-
+    MV           best_mv  = subpel_start_mv;
     int          not_used = 0;
     unsigned int pred_sse = 0; // not used
 
-    ms_params->pred_variance_th   = md_subpel_ctrls.pred_variance_th;
-    ms_params->abs_th_mult        = md_subpel_ctrls.abs_th_mult;
-    ms_params->var_params.bias_fp = md_subpel_ctrls.bias_fp;
+    int besterr = av2_find_best_sub_pixel_tree(
+        xd, cm, &ms_params, subpel_start_mv, &best_mv, &not_used, &pred_sse, NULL /* last_mv_search_list */);
 
-    uint8_t early_exit = (md_subpel_ctrls.skip_zz_mv && best_mv.as_int == 0) ||
-        (ctx->blk_geom->sq_size <= md_subpel_ctrls.min_blk_sz);
-
-    int besterr = svt_av2_find_best_sub_pixel_tree(ctx,
-                                                   xd,
-                                                   (const struct Av1Common* const)cm,
-                                                   ms_params,
-                                                   subpel_start_mv,
-                                                   &best_mv,
-                                                   &not_used,
-                                                   &pred_sse,
-                                                   pcs->ppcs->frm_hdr.quantization_params.base_q_idx,
-                                                   ctx->blk_geom->bsize,
-                                                   early_exit);
-    me_mv->x    = best_mv.x;
-    me_mv->y    = best_mv.y;
+    me_mv_av1->x = (int16_t)best_mv.col;
+    me_mv_av1->y = (int16_t)best_mv.row;
 
     return besterr;
 }
@@ -3693,8 +3655,7 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
         ctx->updated_enable_pme = ctx->md_pme_ctrls.enabled;
 
         // Read MVPs (rounded-up to the closest integer) for use in predictive_me_search() and/or perform_md_reference_pruning()
-        if (((ctx->md_subpel_me_ctrls.enabled && ctx->md_subpel_me_ctrls.mvp_th > 0) || ctx->updated_enable_pme ||
-             ctx->ref_pruning_ctrls.enabled)) {
+        if (ctx->updated_enable_pme || ctx->ref_pruning_ctrls.enabled) {
             build_single_ref_mvp_array(pcs, ctx);
         }
         // Read and (if needed) perform 1/8 Pel ME MVs refinement
