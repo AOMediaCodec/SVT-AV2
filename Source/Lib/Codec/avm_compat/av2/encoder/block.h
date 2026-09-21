@@ -1060,6 +1060,14 @@ typedef struct macroblock {
     int     svt_txt_use_tx_result_cache_qidx_th;
     int  svt_tcq_dead_zoning_q_th;
     TxCache tx_result_cache; // frame-scoped transform result cache, see tx_cache.h
+    // SVT integration hook: search_cctx_type (tx_search.c) leaves the winning
+    // cross-chroma transform type's quantized coefficients in x->plane[U/V].qcoeff
+    // the CfL chroma search (cfl_uv_txfm_rd, tx_loop.c) reaches the same search
+    int         svt_cctx_reuse_valid;
+    int         svt_cctx_reuse_block;
+    TX_SIZE     svt_cctx_reuse_tx_size;
+    tran_low_t* svt_cctx_reuse_qcoeff[2];
+    tran_low_t* svt_cctx_reuse_dqcoeff[2];
     /*!\brief Number of pixels in current thread that choose palette mode in the
    * fast encoding stage for screen content tool detemination.
    */
