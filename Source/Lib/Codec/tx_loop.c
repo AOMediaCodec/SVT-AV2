@@ -647,39 +647,75 @@ static void av2_compute_cfl_mhccp(PictureControlSet* pcs, ModeDecisionContext* c
     svt2_build_av2_intra_prediction(ctx, pcs->ppcs->av2_cm, xd, cand_bf);
 }
 
-static uint64_t av2_cfl_rd_pick_mh_dir(PictureControlSet* pcs, ModeDecisionContext* ctx, MACROBLOCKD* xd,
-                                       ModeDecisionCandidateBuffer* cand_bf, AV2_COMMON* cm, BLOCK_SIZE uv_bsize,
-                                       uint8_t mh_size_group, uint8_t* best_mh_dir, int* out_coeff_rate,
-                                       CctxType* best_cctx) {
-    const uint32_t         rdmult     = ctx->rdmult[ctx->hbd_md ? SVT_10_BIT_MD : SVT_8_BIT_MD];
-    const ModeCosts* const mode_costs = &ctx->md_rate_est_ctx->mode_costs;
-    uint64_t               best_dist  = 0;
-    int                    best_coeff = 0;
-    uint64_t               best_rd    = 0;
-    *best_mh_dir                      = 0;
-    for (uint8_t dir = 0; dir < MHCCP_MODE_NUM; ++dir) {
-        av2_compute_cfl_mhccp(pcs, ctx, xd, cand_bf, dir);
-        uint64_t dist = 0;
-        int      rt   = 0;
-        cfl_uv_txfm_rd(ctx, cm, cand_bf, uv_bsize, &dist, &rt);
-        // RD = coeff bits + the mh_dir symbol (the switch bit is constant across directions).
-        const uint64_t rd = RDCOST(rdmult, rt + mode_costs->filter_dir_cost[mh_size_group][dir], dist);
-        if (dir == 0 || rd < best_rd) {
-            best_rd      = rd;
-            best_dist    = dist;
-            best_coeff   = rt;
-            *best_mh_dir = dir;
-            *best_cctx   = av2_get_cctx_type(xd, 0, 0);
-        }
+static bool cfl_win_buffers_are_the_candidates(MACROBLOCK* x, ModeDecisionCandidateBuffer* cand_bf) {
+    return x->plane[AVM_PLANE_U].qcoeff == (tran_low_t*)cand_bf->quant->u_buffer &&
+        x->plane[AVM_PLANE_V].qcoeff == (tran_low_t*)cand_bf->quant->v_buffer &&
+        x->plane[AVM_PLANE_U].dqcoeff == (tran_low_t*)cand_bf->rec_coeff->u_buffer &&
+        x->plane[AVM_PLANE_V].dqcoeff == (tran_low_t*)cand_bf->rec_coeff->v_buffer;
+}
+
+static bool cfl_win_capture_allowed(ModeDecisionContext* ctx, AV2_COMMON* cm, MACROBLOCKD* xd, MACROBLOCK* x,
+                                    ModeDecisionCandidateBuffer* cand_bf) {
+    if (!is_cctx_allowed(cm, xd)) {
+        return false;
     }
-    *out_coeff_rate = best_coeff;
-    return best_dist;
+    if (!cfl_win_buffers_are_the_candidates(x, cand_bf)) {
+        return false;
+    }
+    const uint16_t eob_u = ctx->avm_eob.u[0];
+    if (eob_u == 0 || eob_u == 1) {
+        return false;
+    }
+    const BLOCK_SIZE plane_bsize = get_mb_plane_block_size(
+        xd, xd->mi[0], AVM_PLANE_U, xd->plane[AVM_PLANE_U].subsampling_x, xd->plane[AVM_PLANE_U].subsampling_y);
+    const TxSize tx_size = av2_get_tx_size(AVM_PLANE_U, xd);
+    return tx_size_high_unit[tx_size] >= mi_size_high[plane_bsize] &&
+        tx_size_wide_unit[tx_size] >= mi_size_wide[plane_bsize];
+}
+
+static void cfl_win_capture(ModeDecisionContext* ctx, MACROBLOCK* x, TxSize tx_size) {
+    const size_t      n_bytes  = (size_t)av2_get_max_eob(tx_size) * sizeof(tran_low_t);
+    tran_low_t* const win_q[2] = {(tran_low_t*)ctx->cfl_win_quant->u_buffer, (tran_low_t*)ctx->cfl_win_quant->v_buffer};
+    tran_low_t* const win_d[2] = {(tran_low_t*)ctx->cfl_win_rec_coeff->u_buffer,
+                                  (tran_low_t*)ctx->cfl_win_rec_coeff->v_buffer};
+    for (int i = 0; i < 2; ++i) {
+        const struct macroblock_plane* const p = &x->plane[AVM_PLANE_U + i];
+        svt_memcpy(win_q[i], p->qcoeff, n_bytes);
+        svt_memcpy(win_d[i], p->dqcoeff, n_bytes);
+    }
+    ctx->cfl_win_eob[0]  = ctx->avm_eob.u[0];
+    ctx->cfl_win_eob[1]  = ctx->avm_eob.v[0];
+    ctx->cfl_win_block   = 0;
+    ctx->cfl_win_tx_size = tx_size;
+    ctx->cfl_win_valid   = true;
+}
+
+static void cfl_win_restore(ModeDecisionContext* ctx, MACROBLOCK* x, ModeDecisionCandidateBuffer* cand_bf) {
+    if (!ctx->cfl_win_valid) {
+        return;
+    }
+    if (!cfl_win_buffers_are_the_candidates(x, cand_bf)) {
+        ctx->cfl_win_valid = false;
+        return;
+    }
+    const size_t            n_bytes  = (size_t)av2_get_max_eob(ctx->cfl_win_tx_size) * sizeof(tran_low_t);
+    const tran_low_t* const win_q[2] = {(const tran_low_t*)ctx->cfl_win_quant->u_buffer,
+                                        (const tran_low_t*)ctx->cfl_win_quant->v_buffer};
+    const tran_low_t* const win_d[2] = {(const tran_low_t*)ctx->cfl_win_rec_coeff->u_buffer,
+                                        (const tran_low_t*)ctx->cfl_win_rec_coeff->v_buffer};
+    for (int i = 0; i < 2; ++i) {
+        const struct macroblock_plane* const p = &x->plane[AVM_PLANE_U + i];
+        svt_memcpy(p->qcoeff, win_q[i], n_bytes);
+        svt_memcpy(p->dqcoeff, win_d[i], n_bytes);
+    }
+    ctx->avm_eob.u[0] = ctx->cfl_win_eob[0];
+    ctx->avm_eob.v[0] = ctx->cfl_win_eob[1];
 }
 
 static void av2_cfl_prediction(PictureControlSet* pcs, ModeDecisionContext* ctx, MACROBLOCKD* xd,
                                ModeDecisionCandidateBuffer* cand_bf) {
-    MB_MODE_INFO* const mbmi = xd->mi[0];
-    AV2_COMMON* const   cm   = pcs->ppcs->av2_cm;
+    MB_MODE_INFO* const mbmi           = xd->mi[0];
+    AV2_COMMON* const   cm             = pcs->ppcs->av2_cm;
     const BLOCK_SIZE    plane_bsize_uv = get_mb_plane_block_size(
         xd, mbmi, 1, xd->plane[1].subsampling_x, xd->plane[1].subsampling_y);
     const int uv_w = block_size_wide[plane_bsize_uv];
@@ -721,8 +757,29 @@ static void av2_cfl_prediction(PictureControlSet* pcs, ModeDecisionContext* ctx,
     // Non-CFL candidate: transform-RD of the block's existing chroma prediction
     uint64_t non_cfl_dist       = 0;
     int      non_cfl_coeff_rate = 0;
+    xd->is_cfl_allowed_in_sdp          = CFL_ALLOWED_FOR_CHROMA;
+    const uint32_t         rdmult      = ctx->rdmult[ctx->hbd_md ? SVT_10_BIT_MD : SVT_8_BIT_MD];
+    const ModeCosts* const mode_costs  = &ctx->md_rate_est_ctx->mode_costs;
+    const int              cfl_allowed = is_cfl_allowed(cm->seq_params.enable_cfl_intra, xd);
+    MACROBLOCK* const      x           = ctx->av2x;
+
+    enum { CAND_NON_CFL, CAND_EXPLICIT, CAND_DERIVED, CAND_MHCCP } winner = CAND_NON_CFL;
+
+    x->svt_cctx_reuse_qcoeff[0]   = (tran_low_t*)cand_bf->quant->u_buffer;
+    x->svt_cctx_reuse_qcoeff[1]   = (tran_low_t*)cand_bf->quant->v_buffer;
+    x->svt_cctx_reuse_dqcoeff[0]  = (tran_low_t*)cand_bf->rec_coeff->u_buffer;
+    x->svt_cctx_reuse_dqcoeff[1]  = (tran_low_t*)cand_bf->rec_coeff->v_buffer;
+    x->svt_cctx_scratch_qcoeff[0] = ctx->cctx_scratch_qcoeff;
+    x->svt_cctx_scratch_qcoeff[1] = ctx->cctx_scratch_qcoeff + CCTX_SCRATCH_COEFF_PER_PLANE;
+
     cfl_uv_txfm_rd(ctx, cm, cand_bf, cfl_uv_bsize, &non_cfl_dist, &non_cfl_coeff_rate);
     const CctxType non_cfl_cctx = av2_get_cctx_type(xd, 0, 0);
+    const int      non_cfl_sig  = intra_uv_mode_rate(cm, xd, mbmi, mode_costs);
+    uint64_t       win_cost     = RDCOST(rdmult, non_cfl_coeff_rate + non_cfl_sig, non_cfl_dist);
+    ctx->cfl_win_valid          = false;
+    if (cfl_win_capture_allowed(ctx, cm, xd, x, cand_bf)) {
+        cfl_win_capture(ctx, x, av2_get_tx_size(AVM_PLANE_U, xd));
+    }
 
     // Need DC prediction for CFL
     if (non_cfl_uv_mode != UV_DC_PRED) {
@@ -755,6 +812,16 @@ static void av2_cfl_prediction(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                  (int8_t)(CFL_SIGNS * best_sign[CFL_PRED_U] + best_sign[CFL_PRED_V] - 1),
                                  (uint8_t)((best_idx[CFL_PRED_U] << CFL_ALPHABET_SIZE_LOG2) | best_idx[CFL_PRED_V]));
         cfl_uv_txfm_rd(ctx, cm, cand_bf, cfl_uv_bsize, &explicit_dist, &explicit_coeff);
+        const int      explicit_sig = intra_uv_mode_rate(cm, xd, mbmi, mode_costs);
+        const uint64_t explicit_rd  = RDCOST(rdmult, explicit_coeff + explicit_sig, explicit_dist);
+        if (cfl_allowed && explicit_rd < win_cost) {
+            winner             = CAND_EXPLICIT;
+            win_cost           = explicit_rd;
+            ctx->cfl_win_valid = false;
+            if (cfl_win_capture_allowed(ctx, cm, xd, x, cand_bf)) {
+                cfl_win_capture(ctx, x, av2_get_tx_size(AVM_PLANE_U, xd));
+            }
+        }
     }
     const CctxType explicit_cctx = explicit_valid ? av2_get_cctx_type(xd, 0, 0) : CCTX_NONE;
 
@@ -764,9 +831,17 @@ static void av2_cfl_prediction(PictureControlSet* pcs, ModeDecisionContext* ctx,
     int      derived_coeff_rate = 0;
     cfl_uv_txfm_rd(ctx, cm, cand_bf, cfl_uv_bsize, &derived_dist, &derived_coeff_rate);
     const CctxType derived_cctx = av2_get_cctx_type(xd, 0, 0);
+    const int      derived_sig  = intra_uv_mode_rate(cm, xd, mbmi, mode_costs);
+    const uint64_t derived_rd   = RDCOST(rdmult, derived_coeff_rate + derived_sig, derived_dist);
+    if (cfl_allowed && derived_rd < win_cost) {
+        winner             = CAND_DERIVED;
+        win_cost           = derived_rd;
+        ctx->cfl_win_valid = false;
+        if (cfl_win_capture_allowed(ctx, cm, xd, x, cand_bf)) {
+            cfl_win_capture(ctx, x, av2_get_tx_size(AVM_PLANE_U, xd));
+        }
+    }
 
-    xd->is_cfl_allowed_in_sdp      = CFL_ALLOWED_FOR_CHROMA;
-    const int     cfl_allowed      = is_cfl_allowed(cm->seq_params.enable_cfl_intra, xd);
     const int     mhccp_allowed    = ctx->mhccp_ctrls.enabled && is_mhccp_allowed(cm, xd);
     const uint8_t mh_size_group    = size_group_lookup[mbmi->sb_type[xd->tree_type == CHROMA_PART]];
     uint8_t       best_mh_dir      = 0;
@@ -774,62 +849,35 @@ static void av2_cfl_prediction(PictureControlSet* pcs, ModeDecisionContext* ctx,
     int           mhccp_coeff_rate = 0;
     CctxType      mhccp_cctx       = CCTX_NONE;
     if (mhccp_allowed) {
-        mhccp_dist = av2_cfl_rd_pick_mh_dir(
-            pcs, ctx, xd, cand_bf, cm, cfl_uv_bsize, mh_size_group, &best_mh_dir, &mhccp_coeff_rate, &mhccp_cctx);
+        uint64_t mh_local_best = 0;
+        for (uint8_t dir = 0; dir < MHCCP_MODE_NUM; ++dir) {
+            av2_compute_cfl_mhccp(pcs, ctx, xd, cand_bf, dir);
+            uint64_t dist = 0;
+            int      rt   = 0;
+            cfl_uv_txfm_rd(ctx, cm, cand_bf, cfl_uv_bsize, &dist, &rt);
+            const uint64_t local_rd = RDCOST(rdmult, rt + mode_costs->filter_dir_cost[mh_size_group][dir], dist);
+            if (dir == 0 || local_rd < mh_local_best) {
+                mh_local_best    = local_rd;
+                mhccp_dist       = dist;
+                mhccp_coeff_rate = rt;
+                best_mh_dir      = dir;
+                mhccp_cctx       = av2_get_cctx_type(xd, 0, 0);
+            }
+            const int      dir_sig = intra_uv_mode_rate(cm, xd, mbmi, mode_costs);
+            const uint64_t dir_rd  = RDCOST(rdmult, rt + dir_sig, dist);
+            if (dir_rd < win_cost) {
+                winner             = CAND_MHCCP;
+                win_cost           = dir_rd;
+                ctx->cfl_win_valid = false;
+                if (cfl_win_capture_allowed(ctx, cm, xd, x, cand_bf)) {
+                    cfl_win_capture(ctx, x, av2_get_tx_size(AVM_PLANE_U, xd));
+                }
+            }
+        }
+        mbmi->mh_dir = best_mh_dir;
     }
 
-    const uint32_t         rdmult     = ctx->rdmult[ctx->hbd_md ? SVT_10_BIT_MD : SVT_8_BIT_MD];
-    const ModeCosts* const mode_costs = &ctx->md_rate_est_ctx->mode_costs;
-
-    // non-CFL: restore its mode-info, then measure (CfL-off flag + uv-mode rate).
-    mbmi->uv_mode         = non_cfl_uv_mode;
-    mbmi->uv_mode_idx     = orig_uv_mode_idx;
-    mbmi->cfl_idx         = orig_cfl_idx;
-    mbmi->cfl_alpha_idx   = orig_cfl_alpha_idx;
-    mbmi->cfl_alpha_signs = orig_cfl_signs;
-    const int non_cfl_sig = intra_uv_mode_rate(cm, xd, mbmi, mode_costs);
-    // explicit alpha (CfL-on flag + index + signed alphas).
-    int explicit_sig = 0;
-    if (explicit_valid) {
-        mbmi->uv_mode         = UV_CFL_PRED;
-        mbmi->cfl_idx         = CFL_EXPLICIT;
-        mbmi->cfl_alpha_signs = (int8_t)(CFL_SIGNS * best_sign[CFL_PRED_U] + best_sign[CFL_PRED_V] - 1);
-        mbmi->cfl_alpha_idx   = (uint8_t)((best_idx[CFL_PRED_U] << CFL_ALPHABET_SIZE_LOG2) | best_idx[CFL_PRED_V]);
-        explicit_sig          = intra_uv_mode_rate(cm, xd, mbmi, mode_costs);
-    }
-    // derived alpha (CfL-on flag + index).
-    mbmi->uv_mode         = UV_CFL_PRED;
-    mbmi->cfl_idx         = CFL_DERIVED_ALPHA;
-    const int derived_sig = intra_uv_mode_rate(cm, xd, mbmi, mode_costs);
-    // MHCCP (CfL-on flag + mhccp switch + mh_dir).
-    int mhccp_sig = 0;
-    if (mhccp_allowed) {
-        mbmi->uv_mode = UV_CFL_PRED;
-        mbmi->cfl_idx = CFL_MULTI_PARAM;
-        mbmi->mh_dir  = best_mh_dir;
-        mhccp_sig     = intra_uv_mode_rate(cm, xd, mbmi, mode_costs);
-    }
-
-    const uint64_t non_cfl_rd  = RDCOST(rdmult, non_cfl_coeff_rate + non_cfl_sig, non_cfl_dist);
-    const uint64_t explicit_rd = RDCOST(rdmult, explicit_coeff + explicit_sig, explicit_dist);
-    const uint64_t derived_rd  = RDCOST(rdmult, derived_coeff_rate + derived_sig, derived_dist);
-    const uint64_t mhccp_rd    = RDCOST(rdmult, mhccp_coeff_rate + mhccp_sig, mhccp_dist);
-
-    enum { CAND_NON_CFL, CAND_EXPLICIT, CAND_DERIVED, CAND_MHCCP } winner = CAND_NON_CFL;
-
-    uint64_t win_cost = non_cfl_rd;
-    if (cfl_allowed && explicit_valid && explicit_rd < win_cost) {
-        winner   = CAND_EXPLICIT;
-        win_cost = explicit_rd;
-    }
-    if (cfl_allowed && derived_rd < win_cost) {
-        winner   = CAND_DERIVED;
-        win_cost = derived_rd;
-    }
-    if (mhccp_allowed && mhccp_rd < win_cost) {
-        winner   = CAND_MHCCP;
-        win_cost = mhccp_rd;
-    }
+    (void)win_cost;
 
     if (winner == CAND_NON_CFL) {
         // Restore the original non-CFL chroma mode-info (cand->mbmi/block_mi were never modified).
@@ -888,13 +936,15 @@ static void av2_cfl_prediction(PictureControlSet* pcs, ModeDecisionContext* ctx,
         xd->plane[p].dst.buf    = cand_bf->pred_buf16[p];
         xd->plane[p].dst.stride = cand_bf->pred_stride16;
     }
+
+    cfl_win_restore(ctx, x, cand_bf);
 }
 
 static void av2_encode_intra_planes(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                     ModeDecisionCandidateBuffer* cand_bf, PictureBufferDesc* input_pic,
                                     BlockLocation* loc) {
-    MACROBLOCK*  x  = ctx->av2x;
-    MACROBLOCKD* xd = &x->e_mbd;
+    MACROBLOCK*      x           = ctx->av2x;
+    MACROBLOCKD*     xd          = &x->e_mbd;
     const int        start_plane = 0;
     const int        end_plane   = ctx->mds_do_chroma ? MAX_MB_PLANE : 1;
     const BLOCK_SIZE bsize       = av1_to_av2_bsize[ctx->blk_geom->bsize];
@@ -950,6 +1000,8 @@ static void av2_encode_intra_planes(PictureControlSet* pcs, ModeDecisionContext*
         chroma_complexity_check_pred(ctx, cand_bf, input_pic, loc, 1 /*use_var*/);
     }
 
+    ctx->cfl_win_valid = false;
+
     // CFL search (MD_STAGE_3, 8-bit 4:2:0, blocks <= CFL_BUF_LINE -- an encoder-side subset of
     // AV2's is_cfl_allowed, always conformant): pick non-CFL / explicit / derived / MHCCP.
     if (ctx->cfl_ctrls.enabled &&
@@ -986,6 +1038,7 @@ static void av2_encode_intra_planes(PictureControlSet* pcs, ModeDecisionContext*
             av2_encode_intra_block_plane(ctx, pcs->ppcs->av2_cm, x, bsize, plane, OUTPUT_ENABLED, NO_TRELLIS_OPT);
         } else if (plane == AVM_PLANE_U) {
             av2_encode_intra_block_joint_uv(ctx, pcs->ppcs->av2_cm, x, bsize, OUTPUT_ENABLED, NO_TRELLIS_OPT);
+            ctx->cfl_win_valid = false;
         }
     }
 
@@ -1030,9 +1083,9 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
     MACROBLOCKD* const xd   = &x->e_mbd;
     MB_MODE_INFO*      mbmi = xd->mi[0];
 
-    uint32_t      rdmult        = ctx->hbd_md ? ctx->rdmult[SVT_10_BIT_MD] : ctx->rdmult[SVT_8_BIT_MD];
-    const int32_t is_inter      = (SV1_is_inter_mode(cand->block_mi.mode) || cand->block_mi.use_intrabc) ? true : false;
-    cand_bf->full_dist          = 0;
+    uint32_t      rdmult   = ctx->hbd_md ? ctx->rdmult[SVT_10_BIT_MD] : ctx->rdmult[SVT_8_BIT_MD];
+    const int32_t is_inter = (SV1_is_inter_mode(cand->block_mi.mode) || cand->block_mi.use_intrabc) ? true : false;
+    cand_bf->full_dist     = 0;
     mbmi->skip_txfm[xd->tree_type == CHROMA_PART] = 0;
     if (SV1_is_inter_mode(cand->block_mi.mode)) {
         if (ctx->mds_do_ifs || ctx->need_hbd_comp_mds3) {
@@ -1123,10 +1176,12 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
                 if (is_cctx_allowed(pcs->ppcs->av2_cm, xd)) {
                     const uint8_t saved_enable_ist = xd->enable_ist;
                     RD_STATS      rd_stats_uv;
-                    x->svt_cctx_reuse_qcoeff[0]  = (tran_low_t*)cand_bf->quant->u_buffer;
-                    x->svt_cctx_reuse_qcoeff[1]  = (tran_low_t*)cand_bf->quant->v_buffer;
-                    x->svt_cctx_reuse_dqcoeff[0] = (tran_low_t*)cand_bf->rec_coeff->u_buffer;
-                    x->svt_cctx_reuse_dqcoeff[1] = (tran_low_t*)cand_bf->rec_coeff->v_buffer;
+                    x->svt_cctx_reuse_qcoeff[0]   = (tran_low_t*)cand_bf->quant->u_buffer;
+                    x->svt_cctx_reuse_qcoeff[1]   = (tran_low_t*)cand_bf->quant->v_buffer;
+                    x->svt_cctx_reuse_dqcoeff[0]  = (tran_low_t*)cand_bf->rec_coeff->u_buffer;
+                    x->svt_cctx_reuse_dqcoeff[1]  = (tran_low_t*)cand_bf->rec_coeff->v_buffer;
+                    x->svt_cctx_scratch_qcoeff[0] = ctx->cctx_scratch_qcoeff;
+                    x->svt_cctx_scratch_qcoeff[1] = ctx->cctx_scratch_qcoeff + CCTX_SCRATCH_COEFF_PER_PLANE;
                     av2_txfm_uvrd(pcs->ppcs->av2_cm, x, &rd_stats_uv, INT64_MAX);
                     xd->enable_ist = saved_enable_ist;
                 }
@@ -1186,7 +1241,7 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
             xd, xd->mi[0], 1, xd->plane[1].subsampling_x, xd->plane[1].subsampling_y);
         const int blk_width_uv  = block_size_wide[plane_bsize_uv];
         const int blk_height_uv = block_size_high[plane_bsize_uv];
-        uint64_t pred_sse = 0;
+        uint64_t  pred_sse      = 0;
         {
             SpatialFullDistType spatial_full_dist_type_fun = ctx->hbd_md ? svt_full_distortion_kernel16_bits
                                                                          : svt_spatial_full_distortion_kernel;

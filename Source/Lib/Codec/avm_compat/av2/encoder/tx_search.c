@@ -2988,7 +2988,8 @@ static void search_cctx_type(const AV2_COMMON *cm /*const AV2_COMP *cpi*/, MACRO
 
   //
   //   buffers  - p_c1/p_c2->dqcoeff must still be the candidate's own. When
-  const int svt_hand_over = is_inter &&
+  // below is excluded by the caller's own capture gate, and recon_intra() un-rotates in place, which
+  const int svt_hand_over =
       p_c1->qcoeff == x->svt_cctx_reuse_qcoeff[0] &&
       p_c2->qcoeff == x->svt_cctx_reuse_qcoeff[1] &&
       p_c1->dqcoeff == x->svt_cctx_reuse_dqcoeff[0] &&
@@ -3000,8 +3001,9 @@ static void search_cctx_type(const AV2_COMMON *cm /*const AV2_COMP *cpi*/, MACRO
   tran_low_t *best_qcoeff_c1 = NULL;
   tran_low_t *best_qcoeff_c2 = NULL;
   if (svt_hand_over) {
-    this_qcoeff_c1 = svt_aom_memalign(32, max_sb_square_uv * sizeof(tran_low_t));
-    this_qcoeff_c2 = svt_aom_memalign(32, max_sb_square_uv * sizeof(tran_low_t));
+    assert(max_sb_square_uv <= CCTX_SCRATCH_COEFF_PER_PLANE);
+    this_qcoeff_c1 = x->svt_cctx_scratch_qcoeff[0];
+    this_qcoeff_c2 = x->svt_cctx_scratch_qcoeff[1];
     memcpy(this_qcoeff_c1 + BLOCK_OFFSET(block),
            p_c1->qcoeff + BLOCK_OFFSET(block), sizeof(tran_low_t) * max_eob);
     memcpy(this_qcoeff_c2 + BLOCK_OFFSET(block),
@@ -3198,10 +3200,6 @@ static void search_cctx_type(const AV2_COMMON *cm /*const AV2_COMP *cpi*/, MACRO
 
   svt_aom_free(this_dqcoeff_c1);
   svt_aom_free(this_dqcoeff_c2);
-  if (svt_hand_over) {
-    svt_aom_free(this_qcoeff_c1);
-    svt_aom_free(this_qcoeff_c2);
-  }
   svt_aom_free(orig_coeff_c1);
   svt_aom_free(orig_coeff_c2);
 }

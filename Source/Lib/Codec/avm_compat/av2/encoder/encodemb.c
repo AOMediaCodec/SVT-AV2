@@ -1900,10 +1900,21 @@ void av2_encode_block_intra_joint_uv(int block, int blk_row, int blk_col,
                       is_reduced_tx_set_used(cm, PLANE_TYPE_UV));
   CctxType cctx_type = av2_get_cctx_type(xd, blk_row, blk_col);
 
-  av2_subtract_txb(x, AVM_PLANE_U, plane_bsize, blk_col, blk_row, tx_size,
-                   cm->width, cm->height, tx_type.primary_tx /*get_primary_tx_type(tx_type)*/);
-  av2_subtract_txb(x, AVM_PLANE_V, plane_bsize, blk_col, blk_row, tx_size,
-                   cm->width, cm->height, tx_type.primary_tx /*get_primary_tx_type(tx_type)*/);
+  // coefficients are still the rotated ones, and multi-unit chroma, where recon_intra() would have
+  const int svt_reuse_uv = md_ctx->cfl_win_valid && block == md_ctx->cfl_win_block &&
+      tx_size == md_ctx->cfl_win_tx_size && !xd->lossless[xd->mi[0]->segment_id] && !x->seg_skip_block;
+  assert(!svt_reuse_uv || *eob_c1 > 1);
+
+  //av2_subtract_txb(x, AVM_PLANE_U, plane_bsize, blk_col, blk_row, tx_size,
+  //                 cm->width, cm->height, tx_type.primary_tx);
+  //av2_subtract_txb(x, AVM_PLANE_V, plane_bsize, blk_col, blk_row, tx_size,
+  //                 cm->width, cm->height, tx_type.primary_tx);
+  if (!svt_reuse_uv) {
+    av2_subtract_txb(x, AVM_PLANE_U, plane_bsize, blk_col, blk_row, tx_size,
+                     cm->width, cm->height, tx_type.primary_tx /*get_primary_tx_type(tx_type)*/);
+    av2_subtract_txb(x, AVM_PLANE_V, plane_bsize, blk_col, blk_row, tx_size,
+                     cm->width, cm->height, tx_type.primary_tx /*get_primary_tx_type(tx_type)*/);
+  }
 
   TxfmParam txfm_param;
   QUANT_PARAM quant_param;
@@ -1947,8 +1958,14 @@ void av2_encode_block_intra_joint_uv(int block, int blk_row, int blk_col,
 
     av2_setup_qmatrix(&cm->quant_params, xd, plane, tx_size,
                       tx_type.primary_tx, &quant_param);
+    if (svt_reuse_uv) {
+      QUANT_PARAM skip_quant_param = quant_param;
+      skip_quant_param.xform_quant_idx = AV2_XFORM_QUANT_SKIP_QUANT;
+      av2_quant(0, x, plane, block, &txfm_param, &skip_quant_param);
+    } else {
     av2_xform_quant(0, cm, x, plane, block, blk_row, blk_col, plane_bsize,
                     &txfm_param, &quant_param);
+    }
 
     if (quant_param.use_optimize_b) {
       const ENTROPY_CONTEXT *a =
