@@ -78,8 +78,6 @@ typedef struct {
     SV1_MSBuffers ms_buffers;
 
     int w, h;
-    int32_t
-        bias_fp; // Bias towards fpel at the MD subpel-search: apply a penalty to the cost of fractional positions during the subpel-search each time we check against a full-pel MV
 } SV1_SUBPEL_SEARCH_VAR_PARAMS;
 
 // This struct holds subpixel motion search parameters that should be constant
@@ -89,10 +87,6 @@ typedef struct {
     int               allow_hp;
     SUBPEL_FORCE_STOP forced_stop;
     int               iters_per_step;
-    int               pred_variance_th;
-    uint8_t           abs_th_mult;
-    SUBPEL_STAGE      search_stage; //0: ME  1: PME
-    MV_REFERENCE_FRAME ref; // Which ref is being tested; used to access ref info. [0, num_total_refs - 1]
     SubpelMvLimits    mv_limits;
     // For calculating mv cost
     svt_mv_cost_param mv_cost_params;
@@ -101,10 +95,9 @@ typedef struct {
     SV1_SUBPEL_SEARCH_VAR_PARAMS var_params;
 } SV1_SUBPEL_MOTION_SEARCH_PARAMS;
 
-typedef int(SV1_fractional_mv_step_fp)(void* ictx, MacroBlockD* xd, const struct Av1Common* const cm,
+typedef int(SV1_fractional_mv_step_fp)(MacroBlockD* xd, const struct Av1Common* const cm,
                                        SV1_SUBPEL_MOTION_SEARCH_PARAMS* ms_params, Mv start_mv, Mv* bestmv,
-                                       int* distortion, unsigned int* sse1, int qp, BlockSize bsize,
-                                       uint8_t is_intra_bordered);
+                                       int* distortion, unsigned int* sse1);
 extern SV1_fractional_mv_step_fp svt_av2_find_best_sub_pixel_tree;
 
 int svt_aom_fp_mv_err_cost(const Mv* mv, const svt_mv_cost_param* mv_cost_params);

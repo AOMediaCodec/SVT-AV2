@@ -59,7 +59,6 @@
 #define SET_MI(xd_mi0, src) xd_mi0 = src
 #define RESTORE_MI(xd_mi0, src) xd_mi0 = src
 
-PictureBufferDesc* svt_aom_get_ref_pic16b_buffer(PictureControlSet* pcs, MvReferenceFrame rf);
 void               get_y_intra_mode_set(MB_MODE_INFO* mi, MACROBLOCKD* const xd);
 void               get_uv_intra_mode_set(MB_MODE_INFO* mi);
 void               av2_set_y_mode_and_delta_angle(const int mode_idx, MB_MODE_INFO* const mbmi);

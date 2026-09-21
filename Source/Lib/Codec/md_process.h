@@ -224,23 +224,6 @@ typedef struct MdSubPelSearchCtrls {
     SUBPEL_FORCE_STOP max_precision;
     // Specifies the maximum number of steps in logarithmic subpel search before giving up
     int subpel_iters_per_step;
-    // Specifies the Full-Pel prediction-block-variance threshold under which the Sub-Pel search is
-    // not performed; do not perform Sub-Pel if the variance of the Full-Pel prediction-block is low
-    // (where interpolation will unlikely modify the Full-Pel samples)
-    int pred_variance_th;
-    // Specifies the Full-Pel prediction-block-error-threshold below which the Sub-Pel search is not
-    // performed; do not perform Sub-Pel if the prediction-block-error is already low
-    uint8_t abs_th_mult;
-    // Specifies whether the Sub-Pel search will be performed for around (0,0) or not (0: OFF, 1:
-    // ON)
-    uint8_t skip_zz_mv;
-    uint8_t min_blk_sz; //blk size below which we skip subpel
-    uint8_t mvp_th; // when > 0, use mvp info to skip hpel search. skip if ME is  worse than MVP.
-    // Skip high precision (1/8-Pel) when the ME vs. MVP MV difference (x or y) is larger than the threshold.
-    // MAX_SIGNED_VALUE is off; 0 is safest on TH, higher is more aggressive
-    int hp_mv_th;
-    int32_t
-        bias_fp; // Bias towards fpel at the MD subpel-search: apply a penalty to the cost of fractional positions during the subpel-search each time we check against a full-pel MV
 } MdSubPelSearchCtrls;
 
 typedef struct RdoqCtrls {

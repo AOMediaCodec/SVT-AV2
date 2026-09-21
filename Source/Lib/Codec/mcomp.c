@@ -165,11 +165,7 @@ static AOM_FORCE_INLINE unsigned int svt_check_better(MacroBlockD* xd, const str
         thismse = svt_upsampled_pref_error(xd, cm, this_mv, var_params, &sse);
         cost    = svt_mv_err_cost_(this_mv, mv_cost_params);
         cost += thismse;
-        int weight = 100;
-        if (var_params->bias_fp && (*best_mv).x % 8 == 0 && (*best_mv).y % 8 == 0) {
-            weight = var_params->bias_fp;
-        }
-        if ((((uint64_t)cost * weight) / 100) < *besterr) {
+        if (cost < *besterr) {
             *besterr    = cost;
             *best_mv    = *this_mv;
             *distortion = thismse;
@@ -295,16 +291,12 @@ static unsigned int svt_upsampled_setup_center_error(const Mv* bestmv, const SV1
     return *distortion + svt_mv_err_cost_(bestmv, mv_cost_params);
 }
 
-extern const uint8_t svt_aom_eb_av1_var_offs[MAX_SB_SIZE];
-
-int svt_av2_find_best_sub_pixel_tree(void* ictx, MacroBlockD* xd, const struct Av1Common* const cm,
+int svt_av2_find_best_sub_pixel_tree(MacroBlockD* xd, const struct Av1Common* const cm,
                                      SV1_SUBPEL_MOTION_SEARCH_PARAMS* ms_params, Mv start_mv, Mv* bestmv,
-                                     int* distortion, unsigned int* sse1, int qp, BlockSize bsize,
-                                     uint8_t early_neigh_check_exit) {
-    ModeDecisionContext* ctx            = (ModeDecisionContext*)ictx;
-    const int            allow_hp       = ms_params->allow_hp;
-    const int            forced_stop    = ms_params->forced_stop;
-    const int            iters_per_step = ms_params->iters_per_step;
+                                     int* distortion, unsigned int* sse1) {
+    const int allow_hp       = ms_params->allow_hp;
+    const int forced_stop    = ms_params->forced_stop;
+    const int iters_per_step = ms_params->iters_per_step;
 
     svt_mv_cost_param*              mv_cost_params = &ms_params->mv_cost_params;
     const SV1_SUBPEL_SEARCH_VAR_PARAMS* var_params     = &ms_params->var_params;
@@ -320,48 +312,10 @@ int svt_av2_find_best_sub_pixel_tree(void* ictx, MacroBlockD* xd, const struct A
     *bestmv             = start_mv;
     const int is_scaled = 0;
     besterr = svt_upsampled_setup_center_error(bestmv, var_params, mv_cost_params, (unsigned int*)distortion);
-    if (ctx != NULL && ms_params->search_stage == SPEL_ME) {
-        ctx->fp_me_dist[ms_params->ref] = besterr;
-        if (ctx->md_subpel_me_ctrls.mvp_th > 0) {
-            unsigned int  best_mvperr  = ctx->best_fp_mvp_dist[ms_params->ref];
-            int           best_mvp_idx = ctx->best_fp_mvp_idx[ms_params->ref];
-            const int     mvp_err      = best_mvperr + 1;
-            const int     me_err       = besterr + 1;
-            const int32_t deviation    = ((me_err - mvp_err) * 100) / me_err;
-            if (deviation >= ctx->md_subpel_me_ctrls.mvp_th) {
-                round = 1;
-            } else if (ABS(bestmv->x - ctx->mvp_array[ms_params->ref][best_mvp_idx].x) >
-                           ctx->md_subpel_me_ctrls.hp_mv_th ||
-                       ABS(bestmv->y - ctx->mvp_array[ms_params->ref][best_mvp_idx].y) >
-                           ctx->md_subpel_me_ctrls.hp_mv_th) {
-                round = MIN(round, 2);
-            }
-        }
-    }
-    if (early_neigh_check_exit) {
-        return besterr;
-    }
-    const uint64_t th_normalizer = (uint64_t)(((var_params->w * var_params->h) << 5) *
-                                              (uint64_t)ms_params->abs_th_mult);
-    if ((uint64_t)qp * besterr < th_normalizer) {
-        return besterr;
-    }
 
     // If forced_stop is FULL_PEL, return.
     if (!round) {
         return besterr;
-    }
-    // Exit subpel search if the variance of the full-pel predicted samples is low (i.e. where likely interpolation will not modify the integer samples)
-    if (ms_params->pred_variance_th) {
-        const SV1_MSBuffers* ms_buffers = &var_params->ms_buffers;
-        const uint8_t*     ref        = svt_get_buf_from_mv(ms_buffers->ref, *bestmv);
-        unsigned int       sse;
-        const unsigned int var = var_params->vfp->vf(ref, ms_buffers->ref->stride, svt_aom_eb_av1_var_offs, 0, &sse);
-        int                block_var = ROUND_POWER_OF_TWO(var, svt_num_pels_log2_lookup[bsize]);
-
-        if (block_var < ms_params->pred_variance_th) {
-            return besterr;
-        }
     }
     for (int iter = 0; iter < round; ++iter) {
         Mv iter_center_mv = *bestmv;

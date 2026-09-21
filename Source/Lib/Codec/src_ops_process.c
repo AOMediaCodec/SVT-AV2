@@ -492,21 +492,8 @@ static void tpl_subpel_search(SequenceControlSet* scs, PictureParentControlSet* 
     // TPL used to run the pruned sub-pel tree here (the full tree was tested and gave no gain), but
     // the pruned variant has been removed: it estimated the prediction error with sub-pel variance
     // (vfp->svf), which AVM's variance vtable does not provide, so it could not move to AV2.
-    ms_params->pred_variance_th    = 0;
-    ms_params->abs_th_mult         = 0;
-    ms_params->var_params.bias_fp  = 0;
-    uint8_t early_exit             = 0;
-    svt_av2_find_best_sub_pixel_tree(NULL,
-                                     xd,
-                                     (const struct Av1Common* const)cm,
-                                     ms_params,
-                                     subpel_start_mv,
-                                     &best_sp_mv,
-                                     &not_used,
-                                     &pred_sse,
-                                     qIndex,
-                                     block_size,
-                                     early_exit);
+    svt_av2_find_best_sub_pixel_tree(
+        xd, (const struct Av1Common* const)cm, ms_params, subpel_start_mv, &best_sp_mv, &not_used, &pred_sse);
 
     // Update the MV to the new best
     best_mv->as_int = best_sp_mv.as_int;
