@@ -1212,6 +1212,7 @@ static void md_stage_0(PictureControlSet* pcs, ModeDecisionContext* ctx,
                        uint32_t max_buffers) {
     // Set MD Staging fast_loop_core settings
     ctx->mds_do_ifs    = (ctx->ifs_ctrls.level == IFS_MDS0);
+    ctx->mds_predict_dc_level = 0;
     ctx->mds_do_chroma = false;
     // 2nd fast loop: src-to-recon
     uint32_t highest_cost_index = cand_bf_start_index;
@@ -2427,6 +2428,11 @@ void chroma_complexity_check_pred(ModeDecisionContext* ctx, ModeDecisionCandidat
     }
 }
 
+static uint8_t get_mds_predict_dc_level(uint8_t dc_blk_pred_level, int eval) {
+    static const uint8_t predict_dc_levels[4][3] = {{0, 0, 0}, {1, 1, 0}, {1, 1, 1}, {2, 2, 0}};
+    return predict_dc_levels[dc_blk_pred_level < 4 ? dc_blk_pred_level : 0][eval];
+}
+
 static void md_stage_1(PictureControlSet* pcs, ModeDecisionContext* ctx, PictureBufferDesc* input_pic,
                        BlockLocation* loc) {
 #if MDS0_3_ONLY
@@ -2437,6 +2443,7 @@ static void md_stage_1(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
     // Set MD Staging full_loop_core settings
     ctx->mds_do_txs = false;
     ctx->mds_do_txt = false;
+    ctx->mds_predict_dc_level = get_mds_predict_dc_level(ctx->dc_blk_pred_level, 0);
 
     ctx->mds_do_spatial_sse       = ctx->spatial_sse_ctrls.level <= SSSE_MDS1;
     ctx->mds_fast_coeff_est_level = 1;
@@ -2464,6 +2471,7 @@ static void md_stage_2(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
     ctx->mds_do_txs         = false;
     ctx->mds_do_rdoq        = false;
     ctx->mds_do_tcq         = false;
+    ctx->mds_predict_dc_level = get_mds_predict_dc_level(ctx->dc_blk_pred_level, 1);
     ctx->mds_do_spatial_sse = ctx->spatial_sse_ctrls.level <= SSSE_MDS2;
     // If MDS2 is the first MD stage to use spatial SSE, we must test every candidate (typically
     // inter candidates are skipped in MDS2 because the features are the same as those used in MDS1.
@@ -2529,6 +2537,7 @@ static void md_stage_3(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
                                 (!ctx->perform_mds1 || (ctx->bypass_md_stage_1 && ctx->bypass_md_stage_2))) ||
                                (ctx->ifs_ctrls.level == IFS_MDS2 && (!ctx->perform_mds1 || ctx->bypass_md_stage_2)));
     ctx->mds_do_txs         = ctx->txs_ctrls.enabled;
+    ctx->mds_predict_dc_level = get_mds_predict_dc_level(ctx->dc_blk_pred_level, 2);
     ctx->mds_do_rdoq = svt_av2_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) ? false : ctx->rdoq_ctrls.enabled;
     // TCQ is only used when RDOQ is enabled
     ctx->mds_do_tcq = ctx->mds_do_rdoq && ctx->tcq_ctrls.enabled;

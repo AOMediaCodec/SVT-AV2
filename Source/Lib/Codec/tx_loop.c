@@ -1105,14 +1105,7 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
     x->svt_txt_intra_idtx_off           = ctx->txt_ctrls.intra_idtx_off;
     x->svt_txt_use_tx_result_cache_qidx_th = ctx->txt_ctrls.use_tx_result_cache_qidx_th;
     x->svt_tcq_dead_zoning_q_th         = ctx->tcq_ctrls.dead_zoning_q_th;
-    // predict_dc_levels[level][DEFAULT_EVAL, MODE_EVAL, WINNER_MODE_EVAL];
-    // SVT's MDS1/MDS2/MDS3 are the three eval stages
-    {
-        static const uint8_t predict_dc_levels[3][3] = {{0, 0, 0}, {1, 1, 0}, {1, 1, 1}};
-        const uint8_t        dc_lvl                  = ctx->dc_blk_pred_level < 3 ? ctx->dc_blk_pred_level : 0;
-        const int            eval = ctx->md_stage >= MD_STAGE_3 ? 2 : (ctx->md_stage == MD_STAGE_2 ? 1 : 0);
-        x->svt_predict_dc_level   = predict_dc_levels[dc_lvl][eval];
-    }
+    x->svt_predict_dc_level             = ctx->mds_predict_dc_level;
 #endif
 
     {

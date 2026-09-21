@@ -794,6 +794,7 @@ typedef struct ModeDecisionContext {
     uint8_t   use_tx_shortcuts_mds3;
     // Signals controlling which features are used at each MD stage
     bool mds_do_ifs;
+    uint8_t mds_predict_dc_level;
     bool mds_do_txs;
     bool mds_do_txt;
     bool mds_do_rdoq;
@@ -836,7 +837,6 @@ typedef struct ModeDecisionContext {
     MhccpCtrls             mhccp_ctrls;
     TxsControls            txs_ctrls;
     TxtControls            txt_ctrls;
-    // avm dc_blk_pred_level: 0 off, 1 on at MDS1/MDS2, 2 on at MDS1/MDS2/MDS3
     uint8_t                dc_blk_pred_level;
     PartitionCtrls         part_ctrls;
     RdoqCtrls              rdoq_ctrls;
