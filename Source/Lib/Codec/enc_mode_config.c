@@ -5505,6 +5505,16 @@ uint8_t svt_aom_get_imp_msk_bld_level(EncMode enc_mode) {
     return imp_msk_bld_level;
 }
 
+uint8_t svt_aom_get_avg_cdf_level(EncMode enc_mode) {
+    uint8_t avg_cdf_level;
+    if (enc_mode <= ENC_M0) {
+        avg_cdf_level = 1;
+    } else {
+        avg_cdf_level = 0;
+    }
+    return avg_cdf_level;
+}
+
 uint8_t svt_aom_get_update_cdf_level_default(EncMode enc_mode, SliceType is_islice, uint8_t is_base,
                                              uint8_t sc_class1) {
     (void)is_islice;

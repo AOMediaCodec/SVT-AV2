@@ -619,7 +619,10 @@ static void write_sequence_transform_quant_entropy_group_tool_flags(const Sequen
         avm_wb_write_bit(wb, seq_params->enable_parity_hiding);
     }
 
-    if (!seq_params->single_picture_header_flag) {
+    if (seq_params->single_picture_header_flag) {
+        assert(seq_params->enable_avg_cdf == 1);
+        assert(seq_params->avg_cdf_type == 1);
+    } else {
         avm_wb_write_bit(wb, seq_params->enable_avg_cdf);
         if (seq_params->enable_avg_cdf) {
             avm_wb_write_bit(wb, seq_params->avg_cdf_type);

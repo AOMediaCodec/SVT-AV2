@@ -614,6 +614,14 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
         p->enable_parity_hiding = 0;
     }
 #endif
+
+    p->enable_avg_cdf = svt_aom_get_avg_cdf_level((EncMode)scs->static_config.enc_mode);
+    p->avg_cdf_type   = 0;
+    if (p->single_picture_header_flag) {
+        p->enable_avg_cdf = 1;
+        p->avg_cdf_type   = 1;
+    }
+
     p->enable_ibp                           = 1;
     p->order_hint_info.enable_ref_frame_mvs = 1;
     p->enable_mv_traj                       = 1;
