@@ -1064,49 +1064,49 @@ static void svt_aom_set_wn_filter_ctrls(PictureParentControlSet* ppcs, uint8_t w
 
     switch (wn_filter_lvl) {
     case 0:
-        ctrls->enabled                          = 0; // WN off
-        ctrls->avm_search_chroma                = 0;
-        ctrls->avm_refine_iters                 = 0;
-        ctrls->avm_forced_ru_size               = 0;
-        ctrls->avm_reduce_ru_size_by_pyr         = 0;
+        ctrls->enabled                            = 0; // WN off
+        ctrls->avm_search_chroma                  = 0;
+        ctrls->avm_refine_iters                   = 0;
+        ctrls->avm_forced_ru_size                 = 0;
+        ctrls->avm_reduce_ru_size_by_pyr          = 0;
         ctrls->avm_reduce_ru_size_by_pyr_drop_low = 0;
-        ctrls->avm_fast_frame_filter_opt         = 0;
+        ctrls->avm_fast_frame_filter_opt          = 0;
         break;
     case 1:
-        ctrls->enabled                          = 1;
-        ctrls->avm_search_chroma                = 1;
-        ctrls->avm_refine_iters                 = 1;
-        ctrls->avm_forced_ru_size               = 0;
-        ctrls->avm_reduce_ru_size_by_pyr         = 0;
+        ctrls->enabled                            = 1;
+        ctrls->avm_search_chroma                  = 1;
+        ctrls->avm_refine_iters                   = 1;
+        ctrls->avm_forced_ru_size                 = 0;
+        ctrls->avm_reduce_ru_size_by_pyr          = 0;
         ctrls->avm_reduce_ru_size_by_pyr_drop_low = 0;
-        ctrls->avm_fast_frame_filter_opt         = 0;
+        ctrls->avm_fast_frame_filter_opt          = 0;
         break;
     case 2:
-        ctrls->enabled                          = 1;
-        ctrls->avm_search_chroma                = 1;
-        ctrls->avm_refine_iters                 = 0;
-        ctrls->avm_forced_ru_size               = 0;
-        ctrls->avm_reduce_ru_size_by_pyr         = 1;
+        ctrls->enabled                            = 1;
+        ctrls->avm_search_chroma                  = 1;
+        ctrls->avm_refine_iters                   = 0;
+        ctrls->avm_forced_ru_size                 = 0;
+        ctrls->avm_reduce_ru_size_by_pyr          = 1;
         ctrls->avm_reduce_ru_size_by_pyr_drop_low = 1;
-        ctrls->avm_fast_frame_filter_opt         = 1;
+        ctrls->avm_fast_frame_filter_opt          = 1;
         break;
     case 3:
-        ctrls->enabled                          = 1;
-        ctrls->avm_search_chroma                = 1;
-        ctrls->avm_refine_iters                 = 0;
-        ctrls->avm_forced_ru_size               = 128;
-        ctrls->avm_reduce_ru_size_by_pyr         = 1;
+        ctrls->enabled                            = 1;
+        ctrls->avm_search_chroma                  = 1;
+        ctrls->avm_refine_iters                   = 0;
+        ctrls->avm_forced_ru_size                 = 128;
+        ctrls->avm_reduce_ru_size_by_pyr          = 1;
         ctrls->avm_reduce_ru_size_by_pyr_drop_low = 1;
-        ctrls->avm_fast_frame_filter_opt         = 1;
+        ctrls->avm_fast_frame_filter_opt          = 1;
         break;
     case 4:
-        ctrls->enabled                          = 1;
-        ctrls->avm_search_chroma                = 1;
-        ctrls->avm_refine_iters                 = 0;
-        ctrls->avm_forced_ru_size               = 256;
-        ctrls->avm_reduce_ru_size_by_pyr         = 1;
+        ctrls->enabled                            = 1;
+        ctrls->avm_search_chroma                  = 1;
+        ctrls->avm_refine_iters                   = 0;
+        ctrls->avm_forced_ru_size                 = 256;
+        ctrls->avm_reduce_ru_size_by_pyr          = 1;
         ctrls->avm_reduce_ru_size_by_pyr_drop_low = 1;
-        ctrls->avm_fast_frame_filter_opt         = 1;
+        ctrls->avm_fast_frame_filter_opt          = 1;
         break;
     default:
         assert(0);
@@ -3238,12 +3238,13 @@ static void set_tcq_controls(ModeDecisionContext* ctx, uint8_t tcq_level, uint32
     }
 }
 
-void svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level) {
+void svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level, uint32_t encoder_bit_depth) {
     TxtControls* txt_ctrls = &ctx->txt_ctrls;
 
     switch (txt_level) {
     case 0:
-        txt_ctrls->enabled = 0;
+        txt_ctrls->enabled                     = 0;
+        txt_ctrls->use_tx_result_cache_qidx_th = 0;
         break;
     case 1:
         txt_ctrls->enabled                  = 1;
@@ -3252,6 +3253,7 @@ void svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level) {
         txt_ctrls->skip_tx_search_max_eob   = 0;
         txt_ctrls->prune_ist_stx_zero_eob   = 0;
         txt_ctrls->intra_idtx_off           = 1;
+        txt_ctrls->use_tx_result_cache_qidx_th = 210;
         break;
     case 2:
         txt_ctrls->enabled                  = 1;
@@ -3260,10 +3262,15 @@ void svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level) {
         txt_ctrls->skip_tx_search_max_eob   = 256;
         txt_ctrls->prune_ist_stx_zero_eob   = 1;
         txt_ctrls->intra_idtx_off           = 1;
+        txt_ctrls->use_tx_result_cache_qidx_th = 210;
         break;
     default:
         assert(0);
         break;
+    }
+
+    if (txt_ctrls->use_tx_result_cache_qidx_th) {
+        txt_ctrls->use_tx_result_cache_qidx_th += svt_av2_get_qindex_bit_depth_offset(encoder_bit_depth);
     }
 }
 
@@ -5293,12 +5300,13 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
 }
 
 void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionContext* ctx) {
-    EncMode                  enc_mode = pcs->enc_mode;
-    PictureParentControlSet* ppcs     = pcs->ppcs;
+    EncMode                  enc_mode          = pcs->enc_mode;
+    PictureParentControlSet* ppcs              = pcs->ppcs;
+    const uint32_t           encoder_bit_depth = pcs->scs->static_config.encoder_bit_depth;
 
     svt_aom_set_nic_controls(ctx, pcs->nic_level);
 
-    svt_aom_set_txt_controls(ctx, pcs->txt_level);
+    svt_aom_set_txt_controls(ctx, pcs->txt_level, encoder_bit_depth);
     set_tx_shortcut_ctrls(pcs, ctx, pcs->tx_shortcut_level);
 
     set_interpolation_search_level_ctrls(ctx, pcs->interpolation_search_level);
@@ -5390,14 +5398,15 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
 }
 
 void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* ctx) {
-    EncMode                  enc_mode  = pcs->enc_mode;
-    PictureParentControlSet* ppcs      = pcs->ppcs;
-    const uint8_t            sc_class1 = ppcs->sc_class1;
-    const bool               flat_rtc  = pcs->scs->use_flat_ipp;
+    EncMode                  enc_mode          = pcs->enc_mode;
+    PictureParentControlSet* ppcs              = pcs->ppcs;
+    const uint8_t            sc_class1         = ppcs->sc_class1;
+    const bool               flat_rtc          = pcs->scs->use_flat_ipp;
+    const uint32_t           encoder_bit_depth = pcs->scs->static_config.encoder_bit_depth;
 
     svt_aom_set_nic_controls(ctx, pcs->nic_level);
 
-    svt_aom_set_txt_controls(ctx, pcs->txt_level);
+    svt_aom_set_txt_controls(ctx, pcs->txt_level, encoder_bit_depth);
     set_tx_shortcut_ctrls(pcs, ctx, pcs->tx_shortcut_level);
 
     set_interpolation_search_level_ctrls(ctx, pcs->interpolation_search_level);
@@ -5491,9 +5500,11 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
 }
 
 void svt_aom_sig_deriv_enc_dec_allintra(PictureControlSet* pcs, ModeDecisionContext* ctx) {
+    const uint32_t encoder_bit_depth = pcs->scs->static_config.encoder_bit_depth;
+
     svt_aom_set_nic_controls(ctx, pcs->nic_level);
 
-    svt_aom_set_txt_controls(ctx, pcs->txt_level);
+    svt_aom_set_txt_controls(ctx, pcs->txt_level, encoder_bit_depth);
     set_tx_shortcut_ctrls(pcs, ctx, pcs->tx_shortcut_level);
 
     set_interpolation_search_level_ctrls(ctx, 0);

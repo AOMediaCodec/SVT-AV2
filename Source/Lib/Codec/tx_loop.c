@@ -1103,6 +1103,7 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
     x->svt_txt_skip_tx_search_max_eob   = ctx->txt_ctrls.skip_tx_search_max_eob;
     x->svt_txt_prune_ist_stx_zero_eob   = ctx->txt_ctrls.prune_ist_stx_zero_eob;
     x->svt_txt_intra_idtx_off           = ctx->txt_ctrls.intra_idtx_off;
+    x->svt_txt_use_tx_result_cache_qidx_th = ctx->txt_ctrls.use_tx_result_cache_qidx_th;
     x->svt_tcq_dead_zoning_q_th         = ctx->tcq_ctrls.dead_zoning_q_th;
 #endif
 

@@ -1327,7 +1327,8 @@ static AVM_INLINE void encode_restoration_mode(AV2_COMMON* cm, struct avm_write_
             }
             if (!rsi->temporal_pred_flag) {
                 if (rsi->frame_filters_on && max_num_classes(p) > 1) {
-                    avm_wb_write_literal(wb, encode_num_filter_classes(rsi->num_filter_classes), NUM_FILTER_CLASSES_BITS);
+                    avm_wb_write_literal(
+                        wb, encode_num_filter_classes(rsi->num_filter_classes), NUM_FILTER_CLASSES_BITS);
                 }
             }
             if (rsi->frame_filters_on && cm->cur_frame) {

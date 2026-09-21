@@ -431,9 +431,8 @@ static INLINE void set_default_wienerns_fromparams(WienerNonsepInfo* wienerns_in
 // downsampling filter
 #define WIENERNS_CROSS_FILT_LUMA_TYPE 2
 
-uint16_t* wienerns_copy_luma_highbd(struct AV2Common* cm, const uint16_t* dgd, int height_y, int width_y,
-                                    int in_stride, uint16_t** luma_hbd, int height_uv, int width_uv, int border,
-                                    int out_stride);
+uint16_t* wienerns_copy_luma_highbd(struct AV2Common* cm, const uint16_t* dgd, int height_y, int width_y, int in_stride,
+                                    uint16_t** luma_hbd, int height_uv, int width_uv, int border, int out_stride);
 
 typedef struct {
     int h_start, h_end, v_start, v_end;

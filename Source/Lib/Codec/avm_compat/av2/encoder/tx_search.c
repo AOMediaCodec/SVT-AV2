@@ -2581,8 +2581,10 @@ static INLINE bool prune_tx_type_rd_calc_using_tx_domain_dist(
   uint64_t tx_cache_key = 0;
   int tx_cache_hit = 0;
   TX_TYPE tx_cache_winner = MAKE_TX_TYPE_FROM_PRIMARY_TX_TYPE(DCT_DCT);
-  if (/*tx_sf->use_tx_result_cache*/ 0 && plane == AVM_PLANE_Y && !dc_only_blk) {
-    // tx_cache = &x->txfm_search_info.tx_result_cache;
+  if (x->svt_txt_use_tx_result_cache_qidx_th > 0 &&
+      cm->quant_params.base_qindex < x->svt_txt_use_tx_result_cache_qidx_th &&
+      plane == AVM_PLANE_Y && !dc_only_blk) {
+    tx_cache = &x->tx_result_cache;
     const int diff_stride = block_size_wide[plane_bsize];
     const int16_t *const residual =
         x->plane[AVM_PLANE_Y].src_diff +
