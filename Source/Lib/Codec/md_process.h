@@ -893,6 +893,13 @@ typedef struct ModeDecisionContext {
     // buffer used to store transformed coeffs during TX/Q/IQ. TX'd coeffs are only needed
     // temporarily, so no need to save for each TX type.
     PictureBufferDesc* tx_coeffs;
+    PictureBufferDesc* cfl_win_quant;
+    PictureBufferDesc* cfl_win_rec_coeff;
+    tran_low_t*        cctx_scratch_qcoeff;
+    bool               cfl_win_valid;
+    int                cfl_win_block;
+    TxSize             cfl_win_tx_size;
+    uint16_t           cfl_win_eob[2];
 
     uint8_t            skip_intra;
     PictureBufferDesc* temp_residual;
