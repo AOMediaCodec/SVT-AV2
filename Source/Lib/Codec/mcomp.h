@@ -91,8 +91,6 @@ typedef struct {
     int               iters_per_step;
     int               pred_variance_th;
     uint8_t           abs_th_mult;
-    int               round_dev_th;
-    uint8_t           skip_diag_refinement;
     SUBPEL_STAGE      search_stage; //0: ME  1: PME
     MV_REFERENCE_FRAME ref; // Which ref is being tested; used to access ref info. [0, num_total_refs - 1]
     SubpelMvLimits    mv_limits;
@@ -108,7 +106,6 @@ typedef int(SV1_fractional_mv_step_fp)(void* ictx, MacroBlockD* xd, const struct
                                        int* distortion, unsigned int* sse1, int qp, BlockSize bsize,
                                        uint8_t is_intra_bordered);
 extern SV1_fractional_mv_step_fp svt_av2_find_best_sub_pixel_tree;
-extern SV1_fractional_mv_step_fp svt_av2_find_best_sub_pixel_tree_pruned;
 
 int svt_aom_fp_mv_err_cost(const Mv* mv, const svt_mv_cost_param* mv_cost_params);
 int svt_aom_fp_mvsad_err_cost(const Mv* mv, const svt_mv_cost_param* mv_cost_params);

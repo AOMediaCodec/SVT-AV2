@@ -1352,8 +1352,7 @@ static void svt_init_mv_cost_params(svt_mv_cost_param* mv_cost_params, ModeDecis
     mv_cost_params->full_ref_mv   = SV1_get_fullmv_from_mv(ref_mv);
     mv_cost_params->early_exit_th = 1020 - (ctx->blk_geom->sq_size >> 2);
     // MV_COST_ENTROPY not yet supported (svt_mv_cost should be upgraded)
-    mv_cost_params->mv_cost_type =
-        SV1_MV_COST_OPT; // ctx->md_subpel_me_ctrls.skip_diag_refinement >= 3 ? MV_COST_OPT : MV_COST_ENTROPY;
+    mv_cost_params->mv_cost_type = SV1_MV_COST_OPT;
     mv_cost_params->error_per_bit = AOMMAX(rdmult >> RD_EPB_SHIFT, 1);
     mv_cost_params->sad_per_bit   = svt_aom_get_sad_per_bit(base_q_idx, hbd_md);
     mv_cost_params->mvjcost       = NULL;
@@ -1781,30 +1780,27 @@ static int md_subpel_search(SUBPEL_STAGE       search_stage, //ME or PME
 
     int          not_used = 0;
     unsigned int pred_sse = 0; // not used
-    // Assign which subpel search method to use
-    SV1_fractional_mv_step_fp* subpel_search_method = md_subpel_ctrls.subpel_search_method == SUBPEL_TREE
-        ? svt_av2_find_best_sub_pixel_tree
-        : svt_av2_find_best_sub_pixel_tree_pruned;
-    ms_params->pred_variance_th                     = md_subpel_ctrls.pred_variance_th;
-    ms_params->abs_th_mult                          = md_subpel_ctrls.abs_th_mult;
-    ms_params->round_dev_th                         = md_subpel_ctrls.round_dev_th;
-    ms_params->skip_diag_refinement                 = md_subpel_ctrls.skip_diag_refinement;
-    uint8_t early_exit                              = (md_subpel_ctrls.skip_zz_mv && best_mv.as_int == 0) ||
-        (ctx->blk_geom->sq_size <= md_subpel_ctrls.min_blk_sz);
+
+    ms_params->pred_variance_th   = md_subpel_ctrls.pred_variance_th;
+    ms_params->abs_th_mult        = md_subpel_ctrls.abs_th_mult;
     ms_params->var_params.bias_fp = md_subpel_ctrls.bias_fp;
-    int besterr                   = subpel_search_method(ctx,
-                                                         xd,
-                                                         (const struct Av1Common* const)cm,
-                                                         ms_params,
-                                                         subpel_start_mv,
-                                                         &best_mv,
-                                                         &not_used,
-                                                         &pred_sse,
-                                                         pcs->ppcs->frm_hdr.quantization_params.base_q_idx,
-                                                         ctx->blk_geom->bsize,
-                                                         early_exit);
-    me_mv->x                      = best_mv.x;
-    me_mv->y                      = best_mv.y;
+
+    uint8_t early_exit = (md_subpel_ctrls.skip_zz_mv && best_mv.as_int == 0) ||
+        (ctx->blk_geom->sq_size <= md_subpel_ctrls.min_blk_sz);
+
+    int besterr = svt_av2_find_best_sub_pixel_tree(ctx,
+                                                   xd,
+                                                   (const struct Av1Common* const)cm,
+                                                   ms_params,
+                                                   subpel_start_mv,
+                                                   &best_mv,
+                                                   &not_used,
+                                                   &pred_sse,
+                                                   pcs->ppcs->frm_hdr.quantization_params.base_q_idx,
+                                                   ctx->blk_geom->bsize,
+                                                   early_exit);
+    me_mv->x    = best_mv.x;
+    me_mv->y    = best_mv.y;
 
     return besterr;
 }
