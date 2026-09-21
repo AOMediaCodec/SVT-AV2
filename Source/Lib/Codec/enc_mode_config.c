@@ -5495,6 +5495,16 @@ static SvtErrorType rtime_alloc_ec_ctx_array(PictureControlSet* pcs, uint16_t al
     return SVT_ErrorNone;
 }
 
+uint8_t svt_aom_get_imp_msk_bld_level(EncMode enc_mode) {
+    uint8_t imp_msk_bld_level;
+    if (enc_mode <= ENC_M2) {
+        imp_msk_bld_level = 1;
+    } else {
+        imp_msk_bld_level = 0;
+    }
+    return imp_msk_bld_level;
+}
+
 uint8_t svt_aom_get_update_cdf_level_default(EncMode enc_mode, SliceType is_islice, uint8_t is_base,
                                              uint8_t sc_class1) {
     (void)is_islice;
