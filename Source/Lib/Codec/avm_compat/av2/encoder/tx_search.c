@@ -2094,11 +2094,8 @@ static INLINE void predict_dc_only_block(
   uint64_t var_threshold = (uint64_t)(1.8 * qstep * qstep);
   block_var = ROUND_POWER_OF_TWO(block_var, (xd->bd - 8) * 2);
   // Early prediction of skip block if residual mean and variance are less
-  // than qstep based threshold. Skip prediction is disabled at level 2.
-  const bool allow_skip_txfm =
-      /*x->txfm_search_params.predict_dc_level*/ 0 != 2;
-  if (allow_skip_txfm &&
-      (((llabs(*per_px_mean) * dc_coeff_scale[tx_size]) < (dc_qstep << 12)) &&
+  // than qstep based threshold
+  if ((((llabs(*per_px_mean) * dc_coeff_scale[tx_size]) < (dc_qstep << 12)) &&
        (block_var < var_threshold)) &&
       (!xd->lossless[xd->mi[0]->segment_id] || *block_sse == 0)) {
     // If the normalized mean of residual block is less than the dc qstep and
@@ -2478,7 +2475,7 @@ static INLINE bool prune_tx_type_rd_calc_using_tx_domain_dist(
   unsigned int block_mse_q8;
   int dc_only_blk = 0;
   const bool predict_dc_block =
-      /*txfm_params->predict_dc_level*/ 0 && txw != 64 && txh != 64;
+      x->svt_predict_dc_level && txw != 64 && txh != 64;
   int64_t per_px_mean = INT64_MAX;
   if (predict_dc_block) {
     predict_dc_only_block(x, plane, plane_bsize, tx_size, block, blk_row,

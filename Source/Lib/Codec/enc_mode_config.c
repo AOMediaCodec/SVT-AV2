@@ -3067,6 +3067,18 @@ static void set_tcq_controls(ModeDecisionContext* ctx, uint8_t tcq_level, uint32
     }
 }
 
+uint8_t svt_aom_get_dc_blk_pred_level_default(EncMode enc_mode) {
+    uint8_t dc_blk_pred_level;
+    if (enc_mode <= ENC_M0) {
+        dc_blk_pred_level = 0;
+    } else if (enc_mode <= ENC_M2) {
+        dc_blk_pred_level = 2;
+    } else {
+        dc_blk_pred_level = 0;
+    }
+    return dc_blk_pred_level;
+}
+
 void svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level, uint32_t encoder_bit_depth) {
     TxtControls* txt_ctrls = &ctx->txt_ctrls;
 
@@ -5136,6 +5148,7 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
     svt_aom_set_nic_controls(ctx, pcs->nic_level);
 
     svt_aom_set_txt_controls(ctx, pcs->txt_level, encoder_bit_depth);
+    ctx->dc_blk_pred_level = pcs->dc_blk_pred_level;
     set_tx_shortcut_ctrls(pcs, ctx, pcs->tx_shortcut_level);
 
     set_interpolation_search_level_ctrls(ctx, pcs->interpolation_search_level);
@@ -5234,6 +5247,7 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
     svt_aom_set_nic_controls(ctx, pcs->nic_level);
 
     svt_aom_set_txt_controls(ctx, pcs->txt_level, encoder_bit_depth);
+    ctx->dc_blk_pred_level = pcs->dc_blk_pred_level;
     set_tx_shortcut_ctrls(pcs, ctx, pcs->tx_shortcut_level);
 
     set_interpolation_search_level_ctrls(ctx, pcs->interpolation_search_level);
@@ -5332,6 +5346,7 @@ void svt_aom_sig_deriv_enc_dec_allintra(PictureControlSet* pcs, ModeDecisionCont
     svt_aom_set_nic_controls(ctx, pcs->nic_level);
 
     svt_aom_set_txt_controls(ctx, pcs->txt_level, encoder_bit_depth);
+    ctx->dc_blk_pred_level = pcs->dc_blk_pred_level;
     set_tx_shortcut_ctrls(pcs, ctx, pcs->tx_shortcut_level);
 
     set_interpolation_search_level_ctrls(ctx, 0);
@@ -5795,6 +5810,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     } else {
         pcs->txt_level = 2;
     }
+    pcs->dc_blk_pred_level = svt_aom_get_dc_blk_pred_level_default(enc_mode);
 
     // Set the level for the txt shortcut feature
     // Any tx_shortcut_level having the chroma detector off in REF frames should be reserved for M13+
@@ -6162,6 +6178,7 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
     } else {
         pcs->txt_level = 2;
     }
+    pcs->dc_blk_pred_level = 0;
 
     // Set the level for the txt shortcut feature
     // Any tx_shortcut_level having the chroma detector off in REF frames should be reserved for M13+
@@ -6402,6 +6419,7 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
     } else {
         pcs->txt_level = 2;
     }
+    pcs->dc_blk_pred_level = 0;
 
     // Set the level for the txt shortcut feature
     pcs->tx_shortcut_level = 0;

@@ -836,6 +836,8 @@ typedef struct ModeDecisionContext {
     MhccpCtrls             mhccp_ctrls;
     TxsControls            txs_ctrls;
     TxtControls            txt_ctrls;
+    // avm dc_blk_pred_level: 0 off, 1 on at MDS1/MDS2, 2 on at MDS1/MDS2/MDS3
+    uint8_t                dc_blk_pred_level;
     PartitionCtrls         part_ctrls;
     RdoqCtrls              rdoq_ctrls;
     TcqCtrls               tcq_ctrls;

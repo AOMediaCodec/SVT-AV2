@@ -1059,6 +1059,7 @@ typedef struct macroblock {
     bool svt_txt_intra_idtx_off;
     int     svt_txt_use_tx_result_cache_qidx_th;
     int  svt_tcq_dead_zoning_q_th;
+    int     svt_predict_dc_level;
     TxCache tx_result_cache; // frame-scoped transform result cache, see tx_cache.h
     /*!\brief Number of pixels in current thread that choose palette mode in the
    * fast encoding stage for screen content tool detemination.
