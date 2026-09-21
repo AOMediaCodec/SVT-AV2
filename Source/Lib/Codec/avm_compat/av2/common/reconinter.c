@@ -1689,26 +1689,27 @@ void av2_build_one_inter_predictor(
                           &subpel_params, &src_stride);
 
   int use_bacp = 0;
-//   if (inter_pred_params->border_data.enable_bacp) {
-//     inter_pred_params->border_data.bacp_block_data[2 * sub_block_id + ref].x0 =
-//         subpel_params.x0;
-//     inter_pred_params->border_data.bacp_block_data[2 * sub_block_id + ref].x1 =
-//         subpel_params.x1;
-//     inter_pred_params->border_data.bacp_block_data[2 * sub_block_id + ref].y0 =
-//         subpel_params.y0;
-//     inter_pred_params->border_data.bacp_block_data[2 * sub_block_id + ref].y1 =
-//         subpel_params.y1;
-//     if (ref == 1) {
-//       use_bacp = is_out_of_frame_block(
-//           inter_pred_params, inter_pred_params->ref_frame_buf.width,
-//           inter_pred_params->ref_frame_buf.height, sub_block_id);
-//       if (use_bacp && inter_pred_params->mask_comp.type == COMPOUND_AVERAGE) {
-//         inter_pred_params->conv_params.do_average = 0;
-//         inter_pred_params->comp_mode = MASK_COMP;
-//         inter_pred_params->mask_comp.seg_mask = xd->seg_mask;
-//       }
-//     }
-//   }
+  int sub_block_id = 0;
+  if (inter_pred_params->border_data.enable_bacp) {
+    inter_pred_params->border_data.bacp_block_data[2 * sub_block_id + ref].x0 =
+        subpel_params.x0;
+    inter_pred_params->border_data.bacp_block_data[2 * sub_block_id + ref].x1 =
+        subpel_params.x1;
+    inter_pred_params->border_data.bacp_block_data[2 * sub_block_id + ref].y0 =
+        subpel_params.y0;
+    inter_pred_params->border_data.bacp_block_data[2 * sub_block_id + ref].y1 =
+        subpel_params.y1;
+    if (ref == 1) {
+      use_bacp = is_out_of_frame_block(
+          inter_pred_params, inter_pred_params->ref_frame_buf.width,
+          inter_pred_params->ref_frame_buf.height, sub_block_id);
+      if (use_bacp && inter_pred_params->mask_comp.type == COMPOUND_AVERAGE) {
+        inter_pred_params->conv_params.do_average = 0;
+        inter_pred_params->comp_mode = MASK_COMP;
+        inter_pred_params->mask_comp.seg_mask = xd->seg_mask;
+      }
+    }
+  }
 
   assert(IMPLIES(ref == 0, !use_bacp));
 
