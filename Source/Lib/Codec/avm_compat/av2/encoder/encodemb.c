@@ -937,10 +937,16 @@ static void encode_block(ModeDecisionContext* md_ctx, int plane, int block, int 
 
     TX_TYPE tx_type = av2_get_tx_type(
         xd, pd->plane_type, blk_row, blk_col, tx_size, is_reduced_tx_set_used(cm, pd->plane_type));
+    const int svt_reuse_uv = plane >= AVM_PLANE_U && x->svt_cctx_reuse_valid &&
+        block == x->svt_cctx_reuse_block && tx_size == x->svt_cctx_reuse_tx_size &&
+        is_inter_block(mbmi, xd->tree_type) && is_cctx_allowed(cm, xd) && mbmi->skip_mode != 1 &&
+        !xd->lossless[mbmi->segment_id] && !x->seg_skip_block &&
+        !av2_use_qmatrix(&cm->quant_params, xd, mbmi->segment_id);
     // Subtract first, so both U and V residues will be available when U
     // component is being transformed and quantized.
     const int plane_end = (plane == AVM_PLANE_U) ? AVM_PLANE_V : plane;
-    for (int i = plane; i <= plane_end; i++) {
+    //for (int i = plane; i <= plane_end; i++) {
+    for (int i = plane; !svt_reuse_uv && i <= plane_end; i++) {
         PLANE_TYPE plane_type    = get_plane_type(i);
         TX_TYPE    plane_tx_type = av2_get_tx_type(
             xd, plane_type, blk_row, blk_col, tx_size, is_reduced_tx_set_used(cm, plane_type));
@@ -1014,8 +1020,13 @@ static void encode_block(ModeDecisionContext* md_ctx, int plane, int block, int 
                             INTER_BLOCK_OPT_TYPE == TRELLIS_DROPOUT_OPT;
     const int use_tcq_deadzone_boost = use_tcq && quant_param.use_optimize_b && do_trellis && !fsc_mode &&
         cm->quant_params.base_qindex < md_ctx->tcq_ctrls.dead_zoning_q_th;
+    if (svt_reuse_uv) {
+      quant_param.xform_quant_idx = AV2_XFORM_QUANT_SKIP_QUANT;
+      av2_quant(use_tcq_deadzone_boost, x, plane, block, &txfm_param, &quant_param);
+    } else {
     av2_xform_quant(
         use_tcq_deadzone_boost, cm, x, plane, block, blk_row, blk_col, plane_bsize, &txfm_param, &quant_param);
+    }
 
 #if USE_AV2_PH
     bool enable_parity_hiding = cm->features.allow_parity_hiding && !xd->lossless[xd->mi[0]->segment_id] &&

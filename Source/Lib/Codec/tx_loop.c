@@ -1111,6 +1111,7 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
         memset(&ctx->avm_eob, 0, sizeof(ctx->avm_eob));
         memset(&ctx->avm_bob, 0, sizeof(ctx->avm_bob));
         memset(&ctx->avm_txb_ctx, 0, sizeof(ctx->avm_txb_ctx));
+        x->svt_cctx_reuse_valid = 0;
         if (ctx->has_uv && is_cctx_allowed(pcs->ppcs->av2_cm, xd)) {
             int row_offset, col_offset;
             get_chroma_mi_offsets(xd, &row_offset, &col_offset);
@@ -1122,6 +1123,10 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
                 if (is_cctx_allowed(pcs->ppcs->av2_cm, xd)) {
                     const uint8_t saved_enable_ist = xd->enable_ist;
                     RD_STATS      rd_stats_uv;
+                    x->svt_cctx_reuse_qcoeff[0]  = (tran_low_t*)cand_bf->quant->u_buffer;
+                    x->svt_cctx_reuse_qcoeff[1]  = (tran_low_t*)cand_bf->quant->v_buffer;
+                    x->svt_cctx_reuse_dqcoeff[0] = (tran_low_t*)cand_bf->rec_coeff->u_buffer;
+                    x->svt_cctx_reuse_dqcoeff[1] = (tran_low_t*)cand_bf->rec_coeff->v_buffer;
                     av2_txfm_uvrd(pcs->ppcs->av2_cm, x, &rd_stats_uv, INT64_MAX);
                     xd->enable_ist = saved_enable_ist;
                 }
@@ -1132,6 +1137,7 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
                               OUTPUT_ENABLED,
                               AVM_PLANE_U,
                               MAX_MB_PLANE);
+                x->svt_cctx_reuse_valid = 0;
             }
         } else {
             av2_encode_intra_planes(pcs, ctx, cand_bf, input_pic, loc);

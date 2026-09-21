@@ -2986,6 +2986,30 @@ static void search_cctx_type(const AV2_COMMON *cm /*const AV2_COMP *cpi*/, MACRO
   tran_low_t *best_dqcoeff_c1 = this_dqcoeff_c1;
   tran_low_t *best_dqcoeff_c2 = this_dqcoeff_c2;
 
+  //
+  //   buffers  - p_c1/p_c2->dqcoeff must still be the candidate's own. When
+  const int svt_hand_over = is_inter &&
+      p_c1->qcoeff == x->svt_cctx_reuse_qcoeff[0] &&
+      p_c2->qcoeff == x->svt_cctx_reuse_qcoeff[1] &&
+      p_c1->dqcoeff == x->svt_cctx_reuse_dqcoeff[0] &&
+      p_c2->dqcoeff == x->svt_cctx_reuse_dqcoeff[1];
+  tran_low_t *this_qcoeff_c1 = NULL;
+  tran_low_t *this_qcoeff_c2 = NULL;
+  tran_low_t *orig_qcoeff_c1 = p_c1->qcoeff;
+  tran_low_t *orig_qcoeff_c2 = p_c2->qcoeff;
+  tran_low_t *best_qcoeff_c1 = NULL;
+  tran_low_t *best_qcoeff_c2 = NULL;
+  if (svt_hand_over) {
+    this_qcoeff_c1 = svt_aom_memalign(32, max_sb_square_uv * sizeof(tran_low_t));
+    this_qcoeff_c2 = svt_aom_memalign(32, max_sb_square_uv * sizeof(tran_low_t));
+    memcpy(this_qcoeff_c1 + BLOCK_OFFSET(block),
+           p_c1->qcoeff + BLOCK_OFFSET(block), sizeof(tran_low_t) * max_eob);
+    memcpy(this_qcoeff_c2 + BLOCK_OFFSET(block),
+           p_c2->qcoeff + BLOCK_OFFSET(block), sizeof(tran_low_t) * max_eob);
+    best_qcoeff_c1 = this_qcoeff_c1;
+    best_qcoeff_c2 = this_qcoeff_c2;
+  }
+
   uint16_t *eobs_ptr_c1 = x->plane[AVM_PLANE_U].eobs;
   uint16_t *eobs_ptr_c2 = x->plane[AVM_PLANE_V].eobs;
   uint8_t best_txb_ctx_c1 = 0;
@@ -3098,6 +3122,14 @@ static void search_cctx_type(const AV2_COMMON *cm /*const AV2_COMP *cpi*/, MACRO
       best_dqcoeff_c2 = p_c2->dqcoeff;
       p_c1->dqcoeff = tmp_dqcoeff_c1;
       p_c2->dqcoeff = tmp_dqcoeff_c2;
+      if (svt_hand_over) {
+        tran_low_t *const tmp_qcoeff_c1 = best_qcoeff_c1;
+        tran_low_t *const tmp_qcoeff_c2 = best_qcoeff_c2;
+        best_qcoeff_c1 = p_c1->qcoeff;
+        best_qcoeff_c2 = p_c2->qcoeff;
+        p_c1->qcoeff = tmp_qcoeff_c1;
+        p_c2->qcoeff = tmp_qcoeff_c2;
+      }
     }
   }
 
@@ -3125,6 +3157,33 @@ static void search_cctx_type(const AV2_COMMON *cm /*const AV2_COMP *cpi*/, MACRO
   p_c1->dqcoeff = best_dqcoeff_c1;
   p_c2->dqcoeff = best_dqcoeff_c2;
 
+  // only, for two reasons: the CfL chroma search (cfl_uv_txfm_rd, tx_loop.c)
+  if (svt_hand_over) {
+    if (best_qcoeff_c1 != orig_qcoeff_c1) {
+      memcpy(orig_qcoeff_c1 + BLOCK_OFFSET(block),
+             best_qcoeff_c1 + BLOCK_OFFSET(block),
+             sizeof(tran_low_t) * max_eob);
+    }
+    if (best_qcoeff_c2 != orig_qcoeff_c2) {
+      memcpy(orig_qcoeff_c2 + BLOCK_OFFSET(block),
+             best_qcoeff_c2 + BLOCK_OFFSET(block),
+             sizeof(tran_low_t) * max_eob);
+    }
+    if (best_dqcoeff_c1 != orig_dqcoeff_c1) {
+      memcpy(orig_dqcoeff_c1 + BLOCK_OFFSET(block),
+             best_dqcoeff_c1 + BLOCK_OFFSET(block),
+             sizeof(tran_low_t) * max_eob);
+    }
+    if (best_dqcoeff_c2 != orig_dqcoeff_c2) {
+      memcpy(orig_dqcoeff_c2 + BLOCK_OFFSET(block),
+             best_dqcoeff_c2 + BLOCK_OFFSET(block),
+             sizeof(tran_low_t) * max_eob);
+    }
+    x->svt_cctx_reuse_valid = 1;
+    x->svt_cctx_reuse_block = block;
+    x->svt_cctx_reuse_tx_size = tx_size;
+  }
+
   // Intra mode needs decoded pixels such that the next transform block can use
   // them for prediction. Here, quantization is not need, so there is no need
   // to run recon_intra with AVM_PLANE_U. Note that transforms for both chroma
@@ -3134,9 +3193,15 @@ static void search_cctx_type(const AV2_COMMON *cm /*const AV2_COMP *cpi*/, MACRO
               AVMMAX(best_eob_c1, best_eob_c2));
   p_c1->dqcoeff = orig_dqcoeff_c1;
   p_c2->dqcoeff = orig_dqcoeff_c2;
+  p_c1->qcoeff = orig_qcoeff_c1;
+  p_c2->qcoeff = orig_qcoeff_c2;
 
   svt_aom_free(this_dqcoeff_c1);
   svt_aom_free(this_dqcoeff_c2);
+  if (svt_hand_over) {
+    svt_aom_free(this_qcoeff_c1);
+    svt_aom_free(this_qcoeff_c2);
+  }
   svt_aom_free(orig_coeff_c1);
   svt_aom_free(orig_coeff_c2);
 }
@@ -4078,6 +4143,7 @@ static AVM_INLINE void block_rd_txfm_joint_uv(int dummy_plane, int block,
   // const AV2_COMMON *cm = &cpi->common;
   RD_STATS rd_stats_joint_uv;
   av2_init_rd_stats(&rd_stats_joint_uv);
+  x->svt_cctx_reuse_valid = 0;
   update_cctx_array(xd, blk_row, blk_col, 0, 0, TX_4X4, CCTX_NONE);
 
   // Obtain RD cost for CCTX_NONE
