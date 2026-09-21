@@ -130,6 +130,8 @@ typedef struct TxtControls {
     // Prune non-DCT IST/STX candidates once the primary transform is predicted eob == 0. On/off.
     bool prune_ist_stx_zero_eob;
     bool intra_idtx_off;
+    // Reuse cached transform winner below this qindex; 0 disables.
+    int use_tx_result_cache_qidx_th;
 } TxtControls;
 
 typedef struct Bipred3x3Controls {

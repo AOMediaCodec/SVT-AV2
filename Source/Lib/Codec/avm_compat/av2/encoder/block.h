@@ -19,6 +19,7 @@
 #include "../common/entropymode.h"
 #include "../common/enums.h"
 #include "../common/blockd.h"
+#include "av2/encoder/tx_cache.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -1056,7 +1057,9 @@ typedef struct macroblock {
     int  svt_txt_skip_tx_search_max_eob;
     bool svt_txt_prune_ist_stx_zero_eob;
     bool svt_txt_intra_idtx_off;
+    int     svt_txt_use_tx_result_cache_qidx_th;
     int  svt_tcq_dead_zoning_q_th;
+    TxCache tx_result_cache; // frame-scoped transform result cache, see tx_cache.h
     /*!\brief Number of pixels in current thread that choose palette mode in the
    * fast encoding stage for screen content tool detemination.
    */

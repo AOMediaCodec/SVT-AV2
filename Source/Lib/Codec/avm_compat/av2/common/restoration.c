@@ -1772,8 +1772,8 @@ static void wienerns_fill_luma_from_dgd(struct AV2Common* cm, const uint16_t* dg
 #elif WIENERNS_CROSS_FILT_LUMA_TYPE == 2
     make_wienerns_ds_luma(dgd, dgd_stride, dst, dst_stride, ds_type, height_uv, width_uv, ss_x, ss_y);
 #else
-    av2_highbd_resize_plane(dgd, height_y, width_y, dgd_stride, dst, height_uv, width_uv, dst_stride,
-                            cm->seq_params.bit_depth);
+    av2_highbd_resize_plane(
+        dgd, height_y, width_y, dgd_stride, dst, height_uv, width_uv, dst_stride, cm->seq_params.bit_depth);
 #endif // WIENERNS_CROSS_FILT_LUMA_TYPE
 }
 
@@ -1820,9 +1820,9 @@ uint16_t* wienerns_copy_luma_with_virtual_lines(struct AV2Common* cm, uint16_t**
             RestorationTileLimits remaining_stripes = {0, width_y, y0, y1};
             int                   tile_boundary_above, tile_boundary_below;
             get_stripe_boundary_info(&remaining_stripes, &tile_rect, 0, &tile_boundary_above, &tile_boundary_below);
-            const int h              = y1 - y0;
-            const int internal_rows  = ((y0 > 0) + (y1 < height_y)) * WIENERNS_UV_BRD;
-            const int h_uv           = (ss_y ? (h + 1) >> ss_y : h) + internal_rows;
+            const int h             = y1 - y0;
+            const int internal_rows = ((y0 > 0) + (y1 < height_y)) * WIENERNS_UV_BRD;
+            const int h_uv          = (ss_y ? (h + 1) >> ss_y : h) + internal_rows;
 
             int copy_above = 1, copy_below = 1;
             if (cm->seq_params.disable_loopfilters_across_tiles == 0) {
@@ -1851,8 +1851,15 @@ uint16_t* wienerns_copy_luma_with_virtual_lines(struct AV2Common* cm, uint16_t**
                 curr_dgd -= WIENERNS_UV_BRD * in_stride << ss_y;
             }
 
-            wienerns_fill_luma_from_dgd(cm, curr_dgd, in_stride, curr_luma, resized_luma_stride,
-                                        h + (internal_rows << ss_y), width_y, h_uv, width_uv);
+            wienerns_fill_luma_from_dgd(cm,
+                                        curr_dgd,
+                                        in_stride,
+                                        curr_luma,
+                                        resized_luma_stride,
+                                        h + (internal_rows << ss_y),
+                                        width_y,
+                                        h_uv,
+                                        width_uv);
 
             restore_processing_stripe_boundary(
                 &remaining_stripes, cm->rlbs, h, dgd, in_stride, copy_above, copy_below, rsi->optimized_lr, 0);
@@ -1871,9 +1878,8 @@ uint16_t* wienerns_copy_luma_with_virtual_lines(struct AV2Common* cm, uint16_t**
     return ext_luma;
 }
 
-uint16_t* wienerns_copy_luma_highbd(struct AV2Common* cm, const uint16_t* dgd, int height_y, int width_y,
-                                    int in_stride, uint16_t** luma_hbd, int height_uv, int width_uv, int border,
-                                    int out_stride) {
+uint16_t* wienerns_copy_luma_highbd(struct AV2Common* cm, const uint16_t* dgd, int height_y, int width_y, int in_stride,
+                                    uint16_t** luma_hbd, int height_uv, int width_uv, int border, int out_stride) {
     uint16_t* ext_luma;
 
     SVT_MALLOC_NO_CHECK(ext_luma, sizeof(uint16_t) * (width_uv + 2 * border) * (height_uv + 2 * border));

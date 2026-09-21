@@ -269,9 +269,9 @@ static AVM_INLINE void reset_rsc(RestSearchCtxt* rsc) {
 }
 
 static AVM_INLINE void init_rsc(RestSearchCtxt* rsc, int plane) {
-    const AV2_COMMON*         cm  = rsc->cm;
-    const YV12_BUFFER_CONFIG* src = rsc->src;
-    const YV12_BUFFER_CONFIG* dgd = &cm->cur_frame->buf;
+    const AV2_COMMON*         cm    = rsc->cm;
+    const YV12_BUFFER_CONFIG* src   = rsc->src;
+    const YV12_BUFFER_CONFIG* dgd   = &cm->cur_frame->buf;
     const int                 is_uv = plane != AVM_PLANE_Y;
 
     rsc->plane        = plane;
@@ -355,11 +355,11 @@ static void initialize_rui_for_nonsep_search(const RestSearchCtxt* rsc, Restorat
 // Populates the mode-info of rui
 static AVM_INLINE void set_rui_mbmi_index(const RestSearchCtxt* rsc, const RestorationTileLimits* limits,
                                           RestorationUnitInfo* rui) {
-    const int ss_x       = (rsc->plane > 0) && rsc->cm->seq_params.subsampling_x;
-    const int ss_y       = (rsc->plane > 0) && rsc->cm->seq_params.subsampling_y;
-    const int start_mi_x = limits->h_start >> (MI_SIZE_LOG2 - ss_x);
-    const int start_mi_y = limits->v_start >> (MI_SIZE_LOG2 - ss_y);
-    const int mbmi_idx   = get_mi_grid_idx(&rsc->cm->mi_params, start_mi_y, start_mi_x);
+    const int ss_x        = (rsc->plane > 0) && rsc->cm->seq_params.subsampling_x;
+    const int ss_y        = (rsc->plane > 0) && rsc->cm->seq_params.subsampling_y;
+    const int start_mi_x  = limits->h_start >> (MI_SIZE_LOG2 - ss_x);
+    const int start_mi_y  = limits->v_start >> (MI_SIZE_LOG2 - ss_y);
+    const int mbmi_idx    = get_mi_grid_idx(&rsc->cm->mi_params, start_mi_y, start_mi_x);
     rui->mbmi_ptr         = rsc->cm->mi_params.mi_grid_base + mbmi_idx;
     rui->ss_x             = ss_x;
     rui->ss_y             = ss_y;
@@ -1460,7 +1460,7 @@ static int compute_wienerns_filter_select_master_basic(const RestSearchCtxt* rsc
                                                        int do_sym_search) {
     double    cost = DBL_MAX, cost_sym = DBL_MAX;
     int16_t*  nsfilter = nsfilter_taps(filter, c_id);
-    int16_t   nsfilter_bak[WIENERNS_TAPS_MAX];
+    int16_t   nsfilter_bak[WIENERNS_TAPS_MAX] = {0};
     const int num_feat = nsfilter_params->ncoeffs;
 
     memset(nsfilter, 0, num_feat * sizeof(*nsfilter));
@@ -3672,7 +3672,7 @@ typedef struct {
 static void search_restoration_type(AV2_COMMON* const cm, RestSearchCtxt* rsc, PlaneSearchBest* best,
                                     RestorationType r_type, WienerNonsepInfoBank* frame_filter_dict,
                                     double* frame_filter_cost) {
-    const uint8_t lr_disable_mask         = rsc->cm->features.lr_tools_disable_mask[rsc->plane != AVM_PLANE_Y];
+    const uint8_t lr_disable_mask          = rsc->cm->features.lr_tools_disable_mask[rsc->plane != AVM_PLANE_Y];
     const bool    frame_filters_configured = (lr_disable_mask & (1 << RESTORE_WIENER_NONSEP)) ? 0 : 1;
 
     gather_stats_rest_type(rsc, r_type);
@@ -3754,8 +3754,8 @@ static void search_unit_size(AV2_COMMON* const cm, RestSearchCtxt* rsc, PlaneSea
     rsi->restoration_unit_size = ru_size;
     av2_reset_restoration_struct(cm, rsi, rsc->plane != AVM_PLANE_Y);
 
-    const int             ru_count = rest_tiles_in_plane(cm, rsc->plane);
-    const RestorationType r_types  = (ru_count > 1) ? RESTORE_TYPES : RESTORE_SWITCHABLE_TYPES;
+    const int             ru_count        = rest_tiles_in_plane(cm, rsc->plane);
+    const RestorationType r_types         = (ru_count > 1) ? RESTORE_TYPES : RESTORE_SWITCHABLE_TYPES;
     const uint8_t         lr_disable_mask = rsc->cm->features.lr_tools_disable_mask[rsc->plane != AVM_PLANE_Y];
     WienerNonsepInfoBank  frame_filter_dict;
     double                frame_filter_cost = DBL_MAX;
@@ -3781,15 +3781,17 @@ static void search_plane_restoration(AV2_COMMON* const cm, RestSearchCtxt* rsc, 
 
     // disable search
     const bool frame_inactive = cm->current_frame.frame_type != KEY_FRAME && cm->bru.frame_inactive_flag;
-    if (frame_inactive ||
-        (sf->disable_loop_restoration_chroma && (plane == AVM_PLANE_U || plane == AVM_PLANE_V))) {
+    if (frame_inactive || (sf->disable_loop_restoration_chroma && (plane == AVM_PLANE_U || plane == AVM_PLANE_V))) {
         finalize_frame_and_unit_info(RESTORE_NONE, rsi, rsc);
         return;
     }
 
-    av2_extend_frame(
-        rsc->dgd_buffer, rsc->plane_width, rsc->plane_height, rsc->dgd_stride, RESTORATION_BORDER_HORZ,
-        RESTORATION_BORDER_VERT);
+    av2_extend_frame(rsc->dgd_buffer,
+                     rsc->plane_width,
+                     rsc->plane_height,
+                     rsc->dgd_stride,
+                     RESTORATION_BORDER_HORZ,
+                     RESTORATION_BORDER_VERT);
 
     int min_ru_size = rsi->min_restoration_unit_size;
     int max_ru_size = rsi->max_restoration_unit_size;
@@ -3797,9 +3799,9 @@ static void search_plane_restoration(AV2_COMMON* const cm, RestSearchCtxt* rsc, 
     // level >= 3, and also drop the smallest at level >= 5 when drop_low is
     // set.
     if (sf->reduce_lr_unit_size_by_pyr) {
-        const int pyr_level = cm->current_frame.pyramid_level;
-        const int drop_high = (pyr_level >= 3);
-        const int drop_low  = (sf->reduce_lr_unit_size_by_pyr_drop_low && pyr_level >= 5);
+        const int pyr_level    = cm->current_frame.pyramid_level;
+        const int drop_high    = (pyr_level >= 3);
+        const int drop_low     = (sf->reduce_lr_unit_size_by_pyr_drop_low && pyr_level >= 5);
         int       hi_unit_size = max_ru_size >> drop_high;
         int       lo_unit_size = min_ru_size << drop_low;
         if (hi_unit_size < min_ru_size) {
@@ -3812,12 +3814,12 @@ static void search_plane_restoration(AV2_COMMON* const cm, RestSearchCtxt* rsc, 
         max_ru_size = hi_unit_size;
     }
 
-    PlaneSearchBest best = {.r_type = RESTORE_NONE,
-                            .cost = DBL_MAX,
-                            .ru_size = min_ru_size,
+    PlaneSearchBest best = {.r_type           = RESTORE_NONE,
+                            .cost             = DBL_MAX,
+                            .ru_size          = min_ru_size,
                             .frame_filters_on = 0,
-                            .temp_pred_flag = 0,
-                            .temp_ref_idx = -1};
+                            .temp_pred_flag   = 0,
+                            .temp_ref_idx     = -1};
     for (int ru_size = min_ru_size; ru_size <= max_ru_size; ru_size <<= 1) {
         // ru_size can be not smaller than stripe size, this process could only be
         // triggered for 422 coding.
@@ -3842,8 +3844,7 @@ static void search_plane_restoration(AV2_COMMON* const cm, RestSearchCtxt* rsc, 
     adjust_frame_rtype(rsi, ru_num, rsc, NULL);
 }
 
-static RestSearchCtxt* alloc_rst_search_context(AV2_COMMON* cm, MACROBLOCK* x,
-                                                const LOOP_FILTER_SPEED_FEATURES* lpf_sf,
+static RestSearchCtxt* alloc_rst_search_context(AV2_COMMON* cm, MACROBLOCK* x, const LOOP_FILTER_SPEED_FEATURES* lpf_sf,
                                                 const YV12_BUFFER_CONFIG* src, YV12_BUFFER_CONFIG* dst,
                                                 int max_ru_count) {
     const int num_planes = av2_num_planes(cm);
@@ -3878,15 +3879,15 @@ static RestSearchCtxt* alloc_rst_search_context(AV2_COMMON* cm, MACROBLOCK* x,
 
         ns_luma_stride = dgd->widths[AVM_PLANE_U] + 2 * WIENERNS_UV_BRD;
         luma_buf       = wienerns_copy_luma_highbd(cm,
-                                             dgd->buffers[AVM_PLANE_Y],
-                                             dgd->heights[AVM_PLANE_Y],
-                                             dgd->widths[AVM_PLANE_Y],
-                                             dgd->strides[AVM_PLANE_Y],
-                                             &luma,
-                                             dgd->heights[AVM_PLANE_U],
-                                             dgd->widths[AVM_PLANE_U],
-                                             WIENERNS_UV_BRD,
-                                             ns_luma_stride);
+                                                   dgd->buffers[AVM_PLANE_Y],
+                                                   dgd->heights[AVM_PLANE_Y],
+                                                   dgd->widths[AVM_PLANE_Y],
+                                                   dgd->strides[AVM_PLANE_Y],
+                                                   &luma,
+                                                   dgd->heights[AVM_PLANE_U],
+                                                   dgd->widths[AVM_PLANE_U],
+                                                   WIENERNS_UV_BRD,
+                                                   ns_luma_stride);
 
         luma_virtual_buf = wienerns_copy_luma_with_virtual_lines(cm, &luma_virtual);
     }
@@ -3943,8 +3944,8 @@ void av2_pick_filter_restoration(const YV12_BUFFER_CONFIG* src, AV2_COMMON* cm, 
     x->rdmult = rdmult;
 
     int       ntiles[2];
-    int       max_ntile     = 0;
-    const int max_is_uv     = num_planes > 1 ? 1 : 0;
+    int       max_ntile = 0;
+    const int max_is_uv = num_planes > 1 ? 1 : 0;
     for (int is_uv = 0; is_uv <= max_is_uv; ++is_uv) {
         cm->rst_info[is_uv].restoration_unit_size = cm->rst_info[is_uv].min_restoration_unit_size;
         av2_reset_restoration_struct(cm, &cm->rst_info[is_uv], is_uv);

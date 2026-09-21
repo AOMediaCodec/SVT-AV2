@@ -39,24 +39,24 @@
 
 static void yv12_copy_plane(const YV12_BUFFER_CONFIG* src_bc, YV12_BUFFER_CONFIG* dst_bc, int plane) {
     switch (plane) {
-    case 0:
+    case AVM_PLANE_Y:
         avm_yv12_copy_y(src_bc, dst_bc);
         break;
-    case 1:
+    case AVM_PLANE_U:
         avm_yv12_copy_u(src_bc, dst_bc);
         break;
-    case 2:
+    case AVM_PLANE_V:
         avm_yv12_copy_v(src_bc, dst_bc);
         break;
     default:
-        assert(plane >= 0 && plane <= 2);
+        assert(plane >= AVM_PLANE_Y && plane <= AVM_PLANE_V);
         break;
     }
 }
 
 // Get sse between frames of a plane over active regions.
 static AVM_INLINE int64_t get_sse_plane_active_region(AV2_COMMON* const cm, const YV12_BUFFER_CONFIG* a,
-                                                       const YV12_BUFFER_CONFIG* b, int plane) {
+                                                      const YV12_BUFFER_CONFIG* b, int plane) {
     // if (cm->bru.enabled) {
     //   return avm_get_sse_plane_available(
     //       a, b, plane, cm->bru.active_mode_map, cm->bru.unit_cols, cm->bru.unit_cols, cm->bru.unit_rows,
@@ -73,7 +73,7 @@ static int64_t try_filter_frame(AV2_COMMON* const cm, MACROBLOCKD* const xd, YV1
     // set base filters for use of av2_get_filter_level when searching for delta_q
     // and delta_side
     switch (plane) {
-    case 0:
+    case AVM_PLANE_Y:
         switch (dir) {
         case 2:
             cm->lf.delta_q_luma[0] = cm->lf.delta_q_luma[1] = q_offset;
@@ -86,16 +86,16 @@ static int64_t try_filter_frame(AV2_COMMON* const cm, MACROBLOCKD* const xd, YV1
             break;
         }
         break;
-    case 1:
+    case AVM_PLANE_U:
         cm->lf.delta_q_u    = q_offset;
         cm->lf.delta_side_u = side_offset;
         break;
-    case 2:
+    case AVM_PLANE_V:
         cm->lf.delta_q_v    = q_offset;
         cm->lf.delta_side_v = side_offset;
         break;
     default:
-        assert(plane >= 0 && plane <= 2);
+        assert(plane >= AVM_PLANE_Y && plane <= AVM_PLANE_V);
         return -1;
     }
 
@@ -116,8 +116,8 @@ static int64_t try_filter_frame(AV2_COMMON* const cm, MACROBLOCKD* const xd, YV1
 static int search_filter_offsets(AV2_COMMON* const cm, MACROBLOCKD* const xd, YV12_BUFFER_CONFIG* rec,
                                  const YV12_BUFFER_CONFIG* src, const YV12_BUFFER_CONFIG* backup, int rdmult,
                                  const int last_frame_q_offsets[MAX_MB_PLANE][NUM_EDGE_DIRS],
-                                 const int last_frame_side_offsets[MAX_MB_PLANE][NUM_EDGE_DIRS],
-                                 double* best_cost_ret, int plane, int search_side_offset, int dir) {
+                                 const int last_frame_side_offsets[MAX_MB_PLANE][NUM_EDGE_DIRS], double* best_cost_ret,
+                                 int plane, int search_side_offset, int dir) {
     const uint8_t df_par_bits       = cm->seq_params.df_par_bits_minus2 + 2;
     const int     df_par_min_val    = (-(1 << (df_par_bits - 1)));
     const int     df_par_max_val    = ((1 << (df_par_bits - 1)) - 1);
@@ -130,16 +130,17 @@ static int search_filter_offsets(AV2_COMMON* const cm, MACROBLOCKD* const xd, YV
 
     // Start the search at the previous frame filter level unless it is now out of
     // range.
-    if (plane == 1 || plane == 2) {
+    if (plane == AVM_PLANE_U || plane == AVM_PLANE_V) {
         offsets[0] = last_frame_q_offsets[plane][0];
         offsets[1] = last_frame_side_offsets[plane][0];
     } else {
-        assert(plane == 0);
+        assert(plane == AVM_PLANE_Y);
         if (dir == 2) {
-            offsets[0] = (last_frame_q_offsets[plane][0] + last_frame_q_offsets[plane][1] + 1) >> 1;
-            offsets[1] = (last_frame_side_offsets[plane][0] + last_frame_side_offsets[plane][1] + 1) >> 1;
+            offsets[0] = (last_frame_q_offsets[plane][VERT_EDGE] + last_frame_q_offsets[plane][HORZ_EDGE] + 1) >> 1;
+            offsets[1] = (last_frame_side_offsets[plane][VERT_EDGE] + last_frame_side_offsets[plane][HORZ_EDGE] + 1) >>
+                1;
         } else {
-            assert(dir == 0 || dir == 1);
+            assert(dir == VERT_EDGE || dir == HORZ_EDGE);
             offsets[0] = last_frame_q_offsets[plane][dir];
             offsets[1] = last_frame_side_offsets[plane][dir];
         }
@@ -154,8 +155,7 @@ static int search_filter_offsets(AV2_COMMON* const cm, MACROBLOCKD* const xd, YV
 
     yv12_copy_plane(backup, rec, plane);
 
-    start_err = best_err                = try_filter_frame(cm, xd, rec, src, backup, offset_mid, offset_mid, plane,
-                                                            dir);
+    start_err = best_err = try_filter_frame(cm, xd, rec, src, backup, offset_mid, offset_mid, plane, dir);
     ss_err[offset_mid + ZERO_DF_OFFSET] = best_err;
     offset_best                         = offset_mid;
 
@@ -254,31 +254,36 @@ void av2_pick_filter_level(AV2_COMMON* const cm, MACROBLOCKD* const xd, YV12_BUF
 
     // cpi->td.mb.rdmult = cpi->rd.RDMULT;
 
+    // if (method == LPF_PICK_MINIMAL_LPF) {
+    //     lf->apply_deblocking_filter[VERT_EDGE] = 0;
+    //     lf->apply_deblocking_filter[HORZ_EDGE] = 0;
+    //     lf->apply_deblocking_filter_u = lf->apply_deblocking_filter_v = 0;
+    // } else if (method >= LPF_PICK_FROM_Q) {
+    //     // TODO(chengchen): retrain the model for Y, U, V filter levels
+    //     lf->apply_deblocking_filter[VERT_EDGE] = 1;
+    //     lf->apply_deblocking_filter[HORZ_EDGE] = 1;
+    //     if (num_planes > 1) {
+    //         lf->apply_deblocking_filter_u = lf->apply_deblocking_filter_v = 1;
+    //     } else {
+    //         lf->apply_deblocking_filter_u = lf->apply_deblocking_filter_v = 0;
+    //     }
+    //     lf->delta_q_luma[VERT_EDGE] = 0;
+    //     lf->delta_q_luma[HORZ_EDGE] = 0;
+    //     lf->delta_q_u = 0;
+    //     lf->delta_q_v = 0;
+    //     lf->delta_side_luma[VERT_EDGE] = 0;
+    //     lf->delta_side_luma[HORZ_EDGE] = 0;
+    //     lf->delta_side_u = 0;
+    //     lf->delta_side_v = 0;
+    // } else {
     const int bit_depth   = cm->seq_params.bit_depth;
     const int base_qindex = cm->quant_params.base_qindex;
 
     double no_deblocking_cost[MAX_MB_PLANE] = {DBL_MAX, DBL_MAX, DBL_MAX};
 
-    int64_t no_deblocking_sse = get_sse_plane_active_region(cm, src, rec, 0);
-    no_deblocking_cost[0]     = RDCOST_DBL_WITH_NATIVE_BD_DIST(rdmult, 0, no_deblocking_sse, bit_depth);
+    int64_t no_deblocking_sse       = get_sse_plane_active_region(cm, src, rec, AVM_PLANE_Y);
+    no_deblocking_cost[AVM_PLANE_Y] = RDCOST_DBL_WITH_NATIVE_BD_DIST(rdmult, 0, no_deblocking_sse, bit_depth);
 
-    // if (method == LPF_PICK_MINIMAL_LPF) {
-    //   lf->apply_deblocking_filter[0] = 0;
-    //   lf->apply_deblocking_filter[1] = 0;
-    //   lf->apply_deblocking_filter_u = lf->apply_deblocking_filter_v = 0;
-    // } else if (method >= LPF_PICK_FROM_Q) {
-    //   // TODO(chengchen): retrain the model for Y, U, V filter levels
-    //   lf->apply_deblocking_filter[0] = lf->apply_deblocking_filter[1] = 1;
-    //   if (num_planes > 1) {
-    //     lf->apply_deblocking_filter_u = lf->apply_deblocking_filter_v = 1;
-    //   } else {
-    //     lf->apply_deblocking_filter_u = lf->apply_deblocking_filter_v = 0;
-    //   }
-    //   lf->delta_q_luma[0] = lf->delta_q_luma[1] = lf->delta_q_u = lf->delta_q_v =
-    //       0;
-    //   lf->delta_side_luma[0] = lf->delta_side_luma[1] = lf->delta_side_u =
-    //       lf->delta_side_v = 0;
-    // } else {
     // To make sure the df filters are run
     lf->apply_deblocking_filter[0] = 1;
     lf->apply_deblocking_filter[1] = 1;
@@ -293,52 +298,72 @@ void av2_pick_filter_level(AV2_COMMON* const cm, MACROBLOCKD* const xd, YV12_BUF
 
     const int search_side_offset                                 = 1;
     int       best_single_delta_q[NUM_EDGE_DIRS]                 = {0};
-    int       best_single_delta_side[NUM_EDGE_DIRS]               = {0};
+    int       best_single_delta_side[NUM_EDGE_DIRS]              = {0};
     int       last_frame_delta_q[MAX_MB_PLANE][NUM_EDGE_DIRS]    = {{0}};
     int       last_frame_delta_side[MAX_MB_PLANE][NUM_EDGE_DIRS] = {{0}};
-    double    best_single_cost                                  = DBL_MAX;
-    double    best_dual_cost                                    = DBL_MAX;
+    double    best_single_cost                                   = DBL_MAX;
+    double    best_dual_cost                                     = DBL_MAX;
 
     // luma
     // both directions same offset
-    int offset = search_filter_offsets(cm, xd, rec, src, backup, rdmult, last_frame_delta_q, last_frame_delta_side,
-                                       &best_single_cost, 0, search_side_offset, /*dir=*/2);
-    for (int dir = 0; dir < NUM_EDGE_DIRS; ++dir) {
-        last_frame_delta_side[0][dir] = offset;
-        lf->delta_side_luma[dir]      = offset;
+    int offset = search_filter_offsets(cm,
+                                       xd,
+                                       rec,
+                                       src,
+                                       backup,
+                                       rdmult,
+                                       last_frame_delta_q,
+                                       last_frame_delta_side,
+                                       &best_single_cost,
+                                       AVM_PLANE_Y,
+                                       search_side_offset,
+                                       /*dir=*/2);
+    for (EDGE_DIR dir = VERT_EDGE; dir < NUM_EDGE_DIRS; ++dir) {
+        last_frame_delta_side[AVM_PLANE_Y][dir] = offset;
+        lf->delta_side_luma[dir]                = offset;
 
-        last_frame_delta_q[0][dir] = offset;
-        lf->delta_q_luma[dir]      = offset;
+        last_frame_delta_q[AVM_PLANE_Y][dir] = offset;
+        lf->delta_q_luma[dir]                = offset;
 
         best_single_delta_side[dir] = offset;
         best_single_delta_q[dir]    = offset;
     }
     // both directions different offset
-    for (int dir = 0; dir < NUM_EDGE_DIRS; ++dir) {
-        offset = search_filter_offsets(cm, xd, rec, src, backup, rdmult, last_frame_delta_q, last_frame_delta_side,
-                                       &best_dual_cost, 0, search_side_offset, dir);
-        last_frame_delta_side[0][dir] = offset;
-        lf->delta_side_luma[dir]      = offset;
+    for (EDGE_DIR dir = VERT_EDGE; dir < NUM_EDGE_DIRS; ++dir) {
+        offset                                  = search_filter_offsets(cm,
+                                                                        xd,
+                                                                        rec,
+                                                                        src,
+                                                                        backup,
+                                                                        rdmult,
+                                                                        last_frame_delta_q,
+                                                                        last_frame_delta_side,
+                                                                        &best_dual_cost,
+                                                                        AVM_PLANE_Y,
+                                                                        search_side_offset,
+                                                                        dir);
+        last_frame_delta_side[AVM_PLANE_Y][dir] = offset;
+        lf->delta_side_luma[dir]                = offset;
 
-        last_frame_delta_q[0][dir] = offset;
-        lf->delta_q_luma[dir]      = offset;
+        last_frame_delta_q[AVM_PLANE_Y][dir] = offset;
+        lf->delta_q_luma[dir]                = offset;
     }
-    if (no_deblocking_cost[0] < AVMMIN(best_single_cost, best_dual_cost)) {
-        for (int dir = 0; dir < NUM_EDGE_DIRS; ++dir) {
+    if (no_deblocking_cost[AVM_PLANE_Y] < AVMMIN(best_single_cost, best_dual_cost)) {
+        for (EDGE_DIR dir = VERT_EDGE; dir < NUM_EDGE_DIRS; ++dir) {
             lf->apply_deblocking_filter[dir] = 0;
             lf->delta_q_luma[dir]            = 0;
             lf->delta_side_luma[dir]         = 0;
         }
     } else if (best_single_cost < best_dual_cost) {
-        for (int dir = 0; dir < NUM_EDGE_DIRS; ++dir) {
-            last_frame_delta_q[0][dir]    = best_single_delta_q[dir];
-            lf->delta_q_luma[dir]         = best_single_delta_q[dir];
-            last_frame_delta_side[0][dir] = best_single_delta_side[dir];
-            lf->delta_side_luma[dir]      = best_single_delta_side[dir];
+        for (EDGE_DIR dir = VERT_EDGE; dir < NUM_EDGE_DIRS; ++dir) {
+            last_frame_delta_q[AVM_PLANE_Y][dir]    = best_single_delta_q[dir];
+            lf->delta_q_luma[dir]                   = best_single_delta_q[dir];
+            last_frame_delta_side[AVM_PLANE_Y][dir] = best_single_delta_side[dir];
+            lf->delta_side_luma[dir]                = best_single_delta_side[dir];
         }
     }
     // Switch off filters if offsets are zero.
-    for (int dir = 0; dir < NUM_EDGE_DIRS; ++dir) {
+    for (EDGE_DIR dir = VERT_EDGE; dir < NUM_EDGE_DIRS; ++dir) {
         if (!is_filter_valid(base_qindex, cm->lf.delta_q_luma[dir], cm->lf.delta_side_luma[dir], bit_depth)) {
             lf->apply_deblocking_filter[dir] = 0;
             cm->lf.delta_q_luma[dir]         = 0;
@@ -348,26 +373,36 @@ void av2_pick_filter_level(AV2_COMMON* const cm, MACROBLOCKD* const xd, YV12_BUF
 
     // chroma
     if (num_planes > 1 && (lf->apply_deblocking_filter[0] != 0 || lf->apply_deblocking_filter[1] != 0)) {
-        const int dir                       = 0;
-        double    best_cost[MAX_MB_PLANE]   = {DBL_MAX, DBL_MAX, DBL_MAX};
+        const int dir                        = 0;
+        double    best_cost[MAX_MB_PLANE]    = {DBL_MAX, DBL_MAX, DBL_MAX};
         int*      apply_filter[MAX_MB_PLANE] = {NULL, &lf->apply_deblocking_filter_u, &lf->apply_deblocking_filter_v};
         int*      delta_q[MAX_MB_PLANE]      = {NULL, &lf->delta_q_u, &lf->delta_q_v};
         int*      delta_side[MAX_MB_PLANE]   = {NULL, &lf->delta_side_u, &lf->delta_side_v};
 
-        for (int plane = 1; plane < num_planes; ++plane) {
+        for (int plane = AVM_PLANE_U; plane < num_planes; ++plane) {
             no_deblocking_sse         = get_sse_plane_active_region(cm, src, rec, plane);
             no_deblocking_cost[plane] = RDCOST_DBL_WITH_NATIVE_BD_DIST(
                 rdmult * CHROMA_LAMBDA_MULT, 0, no_deblocking_sse, bit_depth);
             for (int pass = 0; pass < 2; ++pass) {
-                offset = search_filter_offsets(cm, xd, rec, src, backup, rdmult, last_frame_delta_q,
-                                               last_frame_delta_side, &best_cost[plane], plane, search_side_offset,
-                                               dir);
+                offset                          = search_filter_offsets(cm,
+                                                                        xd,
+                                                                        rec,
+                                                                        src,
+                                                                        backup,
+                                                                        rdmult,
+                                                                        last_frame_delta_q,
+                                                                        last_frame_delta_side,
+                                                                        &best_cost[plane],
+                                                                        plane,
+                                                                        search_side_offset,
+                                                                        dir);
                 last_frame_delta_side[plane][0] = offset;
                 *delta_side[plane]              = offset;
                 last_frame_delta_q[plane][0]    = offset;
                 *delta_q[plane]                 = offset;
             }
-            const int chroma_offset = (plane == 1 ? cm->quant_params.u_ac_delta_q : cm->quant_params.v_ac_delta_q) +
+            const int chroma_offset = (plane == AVM_PLANE_U ? cm->quant_params.u_ac_delta_q
+                                                            : cm->quant_params.v_ac_delta_q) +
                 cm->seq_params.base_uv_ac_delta_q;
             if ((no_deblocking_cost[plane] < best_cost[plane]) ||
                 !is_filter_valid(base_qindex + chroma_offset, *delta_q[plane], *delta_side[plane], bit_depth)) {
@@ -384,6 +419,7 @@ void av2_pick_filter_level(AV2_COMMON* const cm, MACROBLOCKD* const xd, YV12_BUF
         cm->lf.delta_q_v              = 0;
         cm->lf.delta_side_v           = 0;
     }
+    // }
 }
 
 // // Try deblocking filter on TIP frame with a given filter strength
