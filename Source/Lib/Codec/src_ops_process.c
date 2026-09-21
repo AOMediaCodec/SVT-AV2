@@ -489,25 +489,24 @@ static void tpl_subpel_search(SequenceControlSet* scs, PictureParentControlSet* 
     int          not_used = 0;
     unsigned int pred_sse = 0; // not used
 
-    // Assign which subpel search method to use - always use pruned because tested regular and did not give any gain
-    SV1_fractional_mv_step_fp* subpel_search_method = svt_av2_find_best_sub_pixel_tree_pruned;
-    ms_params->pred_variance_th                 = 0;
-    ms_params->abs_th_mult                      = 0;
-    ms_params->round_dev_th                     = MAX_SIGNED_VALUE;
-    ms_params->skip_diag_refinement             = pcs->tpl_ctrls.subpel_diag_refinement;
-    ms_params->var_params.bias_fp               = 0;
-    uint8_t early_exit                          = 0;
-    subpel_search_method(NULL,
-                         xd,
-                         (const struct Av1Common* const)cm,
-                         ms_params,
-                         subpel_start_mv,
-                         &best_sp_mv,
-                         &not_used,
-                         &pred_sse,
-                         qIndex,
-                         block_size,
-                         early_exit);
+    // TPL used to run the pruned sub-pel tree here (the full tree was tested and gave no gain), but
+    // the pruned variant has been removed: it estimated the prediction error with sub-pel variance
+    // (vfp->svf), which AVM's variance vtable does not provide, so it could not move to AV2.
+    ms_params->pred_variance_th    = 0;
+    ms_params->abs_th_mult         = 0;
+    ms_params->var_params.bias_fp  = 0;
+    uint8_t early_exit             = 0;
+    svt_av2_find_best_sub_pixel_tree(NULL,
+                                     xd,
+                                     (const struct Av1Common* const)cm,
+                                     ms_params,
+                                     subpel_start_mv,
+                                     &best_sp_mv,
+                                     &not_used,
+                                     &pred_sse,
+                                     qIndex,
+                                     block_size,
+                                     early_exit);
 
     // Update the MV to the new best
     best_mv->as_int = best_sp_mv.as_int;

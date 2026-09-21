@@ -582,7 +582,6 @@ typedef struct TplControls {
     SUBPEL_FORCE_STOP
     subpel_depth;
     // Specifies the subpel accuracy for diagonal position(s)
-    uint8_t subpel_diag_refinement;
 } TplControls;
 
 typedef struct {
