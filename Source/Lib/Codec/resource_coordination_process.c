@@ -759,6 +759,7 @@ static void av2_fill_common_from_svt2(AV2_COMMON* cm, PictureParentControlSet* p
     cm->features.allow_parity_hiding = cm->seq_params.enable_parity_hiding;
     cm->features.enable_cwp          = cm->seq_params.enable_cwp;
     cm->features.enable_imp_msk_bld  = cm->seq_params.enable_imp_msk_bld;
+    cm->features.enable_bawp         = cm->seq_params.enable_bawp;
     cm->features.reduced_tx_set_used = 0;
     // IBC signals are derived per-frame in set_intrabc_level (signal derivation); zero/default-init here.
     cm->features.allow_intrabc        = 0;
