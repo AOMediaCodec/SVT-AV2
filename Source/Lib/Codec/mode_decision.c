@@ -1054,25 +1054,6 @@ static void av2_inject_bawp_candidates(PictureControlSet* pcs, ModeDecisionConte
         return;
     }
 
-    const int mi_x  = ctx->blk_org_x;
-    const int mi_y  = ctx->blk_org_y;
-    const int bw    = ctx->blk_geom->bwidth;
-    const int bh    = ctx->blk_geom->bheight;
-    const int x_off = GET_MV_RAWPEL(base_cand->mbmi.mv[0].as_mv.col);
-    const int y_off = GET_MV_RAWPEL(base_cand->mbmi.mv[0].as_mv.row);
-    int       ref_w = bw;
-    if ((mi_x + bw) >= cm->width) {
-        ref_w = cm->width - mi_x;
-    }
-    int ref_h = bh;
-    if ((mi_y + bh) >= cm->height) {
-        ref_h = cm->height - mi_y;
-    }
-    if ((mi_x + x_off - BAWP_REF_LINES) < 0 || (mi_y + y_off - BAWP_REF_LINES) < 0 || ref_w <= 0 || ref_h <= 0 ||
-        (mi_x + ref_w + x_off) > cm->width || (mi_y + ref_h + y_off) > cm->height) {
-        return;
-    }
-
     const int max_bawp_flag = av2_allow_explicit_bawp(&base_cand->mbmi) ? 3 : 1;
 
     for (int bawp_flag = 1; bawp_flag <= max_bawp_flag; bawp_flag++) {

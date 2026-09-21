@@ -1899,8 +1899,9 @@ void av2_build_one_inter_predictor(
    } else {
      if (count > 0) {
        if (plane == 0) {
-         const int16_t alpha = derive_linear_parameters_alpha(
-             sum_x, sum_y, sum_xx, sum_xy, count, shift);
+         const int64_t der = (int64_t)sum_xx - ((int64_t)sum_x * sum_x) / count;
+         const int16_t alpha = der > 0 ? derive_linear_parameters_alpha(
+             sum_x, sum_y, sum_xx, sum_xy, count, shift) : 0;
          mbmi->bawp_alpha[plane][ref] = (alpha == 0) ? (1 << shift) : alpha;
        } else {
          mbmi->bawp_alpha[plane][ref] = mbmi->bawp_alpha[0][ref];
@@ -1970,11 +1971,14 @@ void av2_build_one_bawp_inter_predictor(
 
   int ref_h = bh;
   if ((mi_y_p + bh) >= height_p) ref_h = height_p - mi_y_p;
-  svt_aom_assert_err(!((mi_x_p + x_off_p - BAWP_REF_LINES) < 0 ||
-                       (mi_y_p + y_off_p - BAWP_REF_LINES) < 0 || ref_w <= 0 || ref_h <= 0 ||
-                       (mi_x_p + ref_w + x_off_p) > width_p ||
-                       (mi_y_p + ref_h + y_off_p) > height_p),
-                     "Inter BAWP template cannot outside the valid reference range");
+  if ((mi_x_p + x_off_p - BAWP_REF_LINES) < 0 ||
+      (mi_y_p + y_off_p - BAWP_REF_LINES) < 0 || ref_w <= 0 || ref_h <= 0 ||
+      (mi_x_p + ref_w + x_off_p) > width_p ||
+      (mi_y_p + ref_h + y_off_p) > height_p) {
+    mbmi->bawp_alpha[plane][ref] = 1 << shift;
+    mbmi->bawp_beta[plane][ref]  = -(1 << (shift - 1));
+    return;
+  }
   {
     uint16_t recon_top_buf[BAWP_MAX_REF_NUMB];
     uint16_t recon_left_buf[BAWP_MAX_REF_NUMB];
@@ -2005,7 +2009,7 @@ void av2_build_one_bawp_inter_predictor(
     // the picture boundary limitation to be
     // checked.
     const int ref_stride = pd->pre[ref].stride;
-    uint16_t *ref_buf = pd->pre[ref].buf + y_off_p * ref_stride + x_off_p;
+    uint16_t *ref_buf = pd->pre[ref].buf + (mi_y_p + y_off_p) * ref_stride + (mi_x_p + x_off_p);
     uint16_t *ref_top = ref_buf - BAWP_REF_LINES * ref_stride;
     uint16_t *ref_left = ref_buf - BAWP_REF_LINES;
     if (mbmi->bawp_flag[0] > 1 && plane == 0) {
