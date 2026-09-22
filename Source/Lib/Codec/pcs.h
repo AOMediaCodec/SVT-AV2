@@ -73,6 +73,8 @@ int compute_tip_direct_output_mode_RD(AV2_COMMON* cm, const PictureBufferDesc* s
 
 enum {
     MD_NEIGHBOR_ARRAY_INDEX, // Live neighbour array, continuously updated as MD commits each block's data
+    // Multi-Pass PD: the SB's entry state, saved before PD_PASS_0 and restored before PD_PASS_1.
+    MD_NEIGHBOR_ARRAY_PD_SAVE,
     // One scratch slot per active partition-search recursion frame (indexed by PC_TREE::depth),
     // used to save/restore a node's "clean" neighbour-array state (the state as it was when the
     // node was entered) while its alternative shapes (HORZ/VERT/...) are tried in turn. This MUST
@@ -351,7 +353,6 @@ typedef struct PictureControlSet {
     uint8_t chroma_level;
     uint8_t cfl_level;
     uint8_t mhccp_level;
-    uint8_t new_nearest_near_comb_injection;
     uint8_t unipred3x3_injection;
     uint8_t bipred3x3_injection;
     uint8_t inter_compound_mode;
@@ -976,6 +977,11 @@ typedef struct PictureParentControlSet {
     bool               enable_restoration; // true if restoration filtering is enabled for the current frame
 
     uint8_t palette_level;
+
+    // Multi-Pass PD level for this picture. When MULTI_PASS_PD_ON, mode decision runs PD_PASS_0
+    // (square-only, weak tools) before PD_PASS_1 and PD_PASS_1 may be restricted to PD_PASS_0's
+    // partitioning decision. Defaults to MULTI_PASS_PD_OFF for every preset.
+    MultiPassPdLevel multi_pass_pd_level;
 
     uint8_t sc_class0;
 

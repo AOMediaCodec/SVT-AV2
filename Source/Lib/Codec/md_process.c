@@ -16,6 +16,7 @@
 #include "rc_process.h"
 #include "enc_mode_config.h"
 #include "common_utils.h"
+#include "coding_loop.h"
 #include "entropy_coding.h" // for av2_to_av1_bsize[]
 #include "avm_compat/av2/encoder/block.h"
 #include "avm_compat/av2/encoder/rd.h"
@@ -300,6 +301,36 @@ PC_TREE* svt_aom_alloc_pc_tree_node(const AV2_COMMON* const cm, PC_TREE* parent,
     return pc_tree;
 }
 
+static void reset_pc_tree_node_recursive(PC_TREE* pc_tree) {
+    if (!pc_tree) {
+        return;
+    }
+
+    // Clear search results while keeping node geometry and tree structure.
+    // partition is reset explicitly because PARTITION_NONE is 0.
+    pc_tree->partition              = PARTITION_INVALID;
+    pc_tree->rdc.valid              = 0;
+    pc_tree->rdc.rd_cost            = 0;
+    pc_tree->no_split_rdc.valid     = 0;
+    pc_tree->no_split_rdc.rd_cost   = 0;
+    pc_tree->best_split_rdc.valid   = 0;
+    pc_tree->best_split_rdc.rd_cost = 0;
+    pc_tree->tested_blk             = false;
+
+    for (int partition = 0; partition < ALL_PARTITION_TYPES; ++partition) {
+        for (int i = 0; i < svt_aom_num_av2_partition_subblocks(partition); ++i) {
+            reset_pc_tree_node_recursive(pc_tree->split[partition][i]);
+        }
+    }
+}
+
+/*
+ * Clear the previous pass's search results while keeping the allocated tree.
+ */
+void svt_aom_reset_pc_tree(ModeDecisionContext* ctx) {
+    reset_pc_tree_node_recursive(ctx->pc_tree);
+}
+
 static void free_pc_tree_node_recursive(PC_TREE* pc_tree) {
     if (!pc_tree) {
         return;
@@ -308,7 +339,7 @@ static void free_pc_tree_node_recursive(PC_TREE* pc_tree) {
     svt_aom_free_blk_struct(&pc_tree->blk_data);
 
     for (int partition = 0; partition < ALL_PARTITION_TYPES; ++partition) {
-        for (int i = 0; i < 4; ++i) {
+        for (int i = 0; i < svt_aom_num_av2_partition_subblocks(partition); ++i) {
             free_pc_tree_node_recursive(pc_tree->split[partition][i]);
         }
     }

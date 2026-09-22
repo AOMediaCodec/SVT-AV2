@@ -1459,6 +1459,18 @@ static void derive_md_depth_bounds(SequenceControlSet* scs, PictureControlSet* p
     ctx->max_sq_size = (uint8_t)max_sq_size;
 }
 
+/* Derive the MD tool levels for the current pass
+*/
+static void sig_deriv_enc_dec(SequenceControlSet* scs, PictureControlSet* pcs, ModeDecisionContext* ctx) {
+    if (scs->allintra) {
+        svt_aom_sig_deriv_enc_dec_allintra(pcs, ctx);
+    } else if (scs->static_config.rtc) {
+        svt_aom_sig_deriv_enc_dec_rtc(pcs, ctx);
+    } else {
+        svt_aom_sig_deriv_enc_dec_default(pcs, ctx);
+    }
+}
+
 void mdc_init_qp_update(PictureControlSet* pcs);
 void svt_aom_init_enc_dec_segement(PictureParentControlSet* ppcs);
 
@@ -1853,14 +1865,6 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                         // Signal initialized here; if needed, will be set in md_encode_block before MDS3
                         md_ctx->need_hbd_comp_mds3 = 0;
 
-                        // Signal(s) derivation
-                        if (scs->allintra) {
-                            svt_aom_sig_deriv_enc_dec_allintra(pcs, ed_ctx->md_ctx);
-                        } else if (scs->static_config.rtc) {
-                            svt_aom_sig_deriv_enc_dec_rtc(pcs, ed_ctx->md_ctx);
-                        } else {
-                            svt_aom_sig_deriv_enc_dec_default(pcs, ed_ctx->md_ctx);
-                        }
                         // If there is only one depth and no NSQ search at PD1, then the partition structure
                         // is fixed.
                         md_ctx->fixed_partition = 0;
@@ -1869,8 +1873,6 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                         // Mode Decision - Obtain the final partitioning decision using more accurate info
                         // than previous stages.  Reduce the total number of partitions to 1.
 
-                        // PD1 MD Tool(s): default MD Tool(s)
-                        svt_aom_init_sb_data(scs, pcs, md_ctx);
                         // Allocate the root pc_tree node on the fly; child nodes are allocated as
                         // needed when their split partition is tested (see svt_av2_pick_partition).
                         md_ctx->pc_tree = svt_aom_alloc_pc_tree_node(ppcs->av2_cm,
@@ -1885,6 +1887,46 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                         md_ctx->pc_tree->region_type = frame_is_intra_only(pcs->ppcs->av2_cm)
                             ? INTRA_REGION
                             : MIXED_INTER_INTRA_REGION;
+
+                        if (ppcs->multi_pass_pd_level == MULTI_PASS_PD_ON) {
+                            // PD_PASS_0 produces only decision info, so PD_PASS_1 must restart
+                            // from the SB entry state.
+                            md_ctx->pd_pass = PD_PASS_0;
+                            sig_deriv_enc_dec(scs, pcs, md_ctx);
+
+                            // Save the SB entry neighbour state before PD_PASS_0 modifies it.
+                            svt_aom_copy_neighbour_arrays(
+                                pcs, md_ctx, MD_NEIGHBOR_ARRAY_INDEX, MD_NEIGHBOR_ARRAY_PD_SAVE, md_ctx->pc_tree);
+
+                            svt_aom_init_sb_data(scs, pcs, md_ctx);
+                            svt_av2_pick_partition(
+                                pcs, md_ctx, md_ctx->pc_tree, md_ctx->sb_origin_y >> 2, md_ctx->sb_origin_x >> 2, 0);
+
+                            // Record PD_PASS_0 decision info for PD_PASS_1.
+                            svt_aom_record_pd0_info(ppcs->av2_cm, md_ctx, md_ctx->pc_tree);
+
+                            // Reset the tree and restore the SB entry neighbour state.
+                            svt_aom_reset_pc_tree(md_ctx);
+                            svt_aom_copy_neighbour_arrays(
+                                pcs, md_ctx, MD_NEIGHBOR_ARRAY_PD_SAVE, MD_NEIGHBOR_ARRAY_INDEX, md_ctx->pc_tree);
+
+                            // Restore other SB entry state updated during MD.
+                            if (md_ctx->sb_origin_x == 0) { //TODO tile start check
+                                av2_zero(md_ctx->av2x->e_mbd.warp_param_bank);
+                            } else {
+                                md_ctx->av2x->e_mbd.warp_param_bank = pcs->warp_param_bank_array[sb_index - 1];
+                            }
+                            av2_reset_refmv_bank(pcs->ppcs->av2_cm,
+                                                 &md_ctx->av2x->e_mbd,
+                                                 &md_ctx->av2x->e_mbd.tile,
+                                                 sb_origin_y / 4,
+                                                 sb_origin_x / 4);
+                        }
+
+                        // PD1 MD Tool(s): default MD Tool(s)
+                        md_ctx->pd_pass = PD_PASS_1;
+                        sig_deriv_enc_dec(scs, pcs, md_ctx);
+                        svt_aom_init_sb_data(scs, pcs, md_ctx);
                         svt_av2_pick_partition(
                             pcs, md_ctx, md_ctx->pc_tree, md_ctx->sb_origin_y >> 2, md_ctx->sb_origin_x >> 2, 0);
                         // Check that the first partition isn't invalid. A valid first partition doesn't guarantee

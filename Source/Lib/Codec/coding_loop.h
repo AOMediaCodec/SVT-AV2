@@ -35,6 +35,14 @@ void svt_aom_encode_sb(SequenceControlSet* scs, PictureControlSet* pcs, EncDecCo
 void svt_aom_get_av2_partition_subblock_info(int index, BLOCK_SIZE bsize, PARTITION_TYPE partition, int* mi_row_offset,
                                              int* mi_col_offset, BLOCK_SIZE* subsize);
 int  svt_aom_num_av2_partition_subblocks(PARTITION_TYPE partition);
+// Multi-Pass PD: copy the neighbour-array state for pc_tree's
+void svt_aom_copy_neighbour_arrays(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t src_idx, uint32_t dst_idx,
+                                   PC_TREE* pc_tree);
+
+// Multi-Pass PD: record PD_PASS_0's decision info in ctx->pd0_info for each
+// 4x4 in the SB. Each entry stores the chosen block and how far PD_PASS_1 may
+// refine around it.
+void svt_aom_record_pd0_info(const AV2_COMMON* const cm, ModeDecisionContext* ctx, const PC_TREE* pc_tree);
 
 void svt_aom_store16bit_input_src(PictureBufferDesc* input_sample16bit_buffer, PictureControlSet* pcs, uint32_t sb_x,
                                   uint32_t sb_y, uint32_t sb_w, uint32_t sb_h);

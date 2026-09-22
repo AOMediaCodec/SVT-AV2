@@ -157,8 +157,6 @@ typedef struct RefPruningControls {
     uint8_t closest_refs[TOT_INTER_GROUP];
     // 0: OFF; N>0: restrict compound ref pairs (including NEAR_NEARMV) to the top N of comp_ref_priority
     uint8_t reduce_comp_refs;
-    // 0: OFF; 1: also apply reduce_comp_refs to NEAR_NEARMV candidates (regressed below M1)
-    uint8_t reduce_comp_refs_near_near;
 } RefPruningControls;
 
 typedef struct DepthRemovalCtrls {
@@ -172,6 +170,36 @@ typedef struct DepthRemovalCtrls {
     // remove 4x4 blocks and below based on the sb_64x64 (me_distortion, variance)
     uint8_t disallow_below_8x8;
 } DepthRemovalCtrls;
+
+// Multi-Pass PD: controls for how far PD_PASS_1 may refine around PD_PASS_0's
+// chosen block, and the deviation thresholds for each level.
+typedef struct DepthRefinementCtrls {
+    uint8_t max_up;
+    uint8_t max_down;
+
+    // Scale the thresholds below with QP (svt_aom_get_qp_based_th_scaling_factors).
+    bool q_weight;
+
+    uint16_t up_th_1;
+    uint16_t up_th_2;
+    uint16_t up_th_3;
+
+    uint16_t down_th_1;
+    uint16_t down_th_2;
+    uint16_t down_th_3;
+} DepthRefinementCtrls;
+
+// Multi-Pass PD: a deviation is a percent of the reference cost, saturated at 100x
+#define REFINE_DEVIATION_MAX_PCT 10000
+#define DEPTH_REFINE_MAX_DEVIATION_PCT (REFINE_DEVIATION_MAX_PCT + 1)
+#define REFINE_DEVIATION_UNKNOWN_PCT UINT16_MAX
+
+// Multi-Pass PD: PD_PASS_0 decision info stored per 4x4 for PD_PASS_1.
+typedef struct Pd0Info {
+    BLOCK_SIZE bsize;
+    uint8_t    refine_up;
+    uint8_t    refine_down;
+} Pd0Info;
 
 typedef struct PfCtrls {
     TxCoeffShape pf_shape;
@@ -576,6 +604,11 @@ typedef struct PC_TREE {
     PARTITION_TYPE partition; // AV2 partition type chosen for this node (NONE/HORZ/VERT/SPLIT/...)
 
     RD_INFO         rdc;
+
+    // Multi-Pass PD: rd-cost for no-split vs. best split.
+    RD_INFO no_split_rdc;
+    RD_INFO best_split_rdc;
+
     BlkStruct*      blk_data; // valid only when partition == PARTITION_NONE
     struct PC_TREE* split[ALL_PARTITION_TYPES]
                          [4]; // allocated on the fly (see svt_aom_alloc_pc_tree_node); NULL until needed
@@ -648,6 +681,8 @@ typedef struct ModeDecisionContext {
     // derived once per SB from depth-removal/disallow signals (see svt_aom_derive_md_depth_bounds).
     uint8_t min_sq_size;
     uint8_t max_sq_size;
+    // Multi-Pass PD: per-4x4 PD_PASS_0 decision info for the SB
+    Pd0Info pd0_info[MAX_MIB_SQUARE];
     // Used to store results of MD; allocated on the fly, one node at a time (see
     // svt_aom_alloc_pc_tree_node/svt_aom_free_pc_tree), NULL when not in use.
     PC_TREE*         pc_tree;
@@ -733,8 +768,10 @@ typedef struct ModeDecisionContext {
     int16_t            cr_dc_sign_context;
     // Multi-modes signal(s)
     uint8_t           global_mv_injection;
-    uint8_t           new_nearest_injection;
-    uint8_t           new_nearest_near_comb_injection;
+    uint8_t           skip_mode_injection;
+    uint8_t           near_injection;
+    uint8_t           new_near_injection;
+    uint8_t           tip_injection;
     WmCtrls           wm_ctrls;
     CwpCtrls          cwp_ctrls;
     JmvdCtrls         jmvd_ctrls;
@@ -758,7 +795,7 @@ typedef struct ModeDecisionContext {
     uint16_t* mrl_temp_luma_recon;
     uint32_t  mrl_temp_luma_stride;
     bool      mrl_recon_staged;
-    bool      blk_skip_decision;
+
     Mv                 sb_me_mv[INTER_REFS_PER_FRAME];
     Mv                 fp_me_mv[INTER_REFS_PER_FRAME];
     Mv                 sub_me_mv[INTER_REFS_PER_FRAME];
@@ -837,6 +874,7 @@ typedef struct ModeDecisionContext {
     TxsControls            txs_ctrls;
     TxtControls            txt_ctrls;
     PartitionCtrls         part_ctrls;
+    DepthRefinementCtrls   depth_refinement_ctrls;
     RdoqCtrls              rdoq_ctrls;
     TcqCtrls               tcq_ctrls;
     uint8_t                sb_size;
@@ -874,8 +912,6 @@ typedef struct ModeDecisionContext {
     NicCtrls        nic_ctrls;
     Mv              ref_mv;
     uint16_t        sb_index;
-    bool            mds0_use_hadamard_sb;
-    bool            mds0_use_hadamard_blk;
     uint8_t         max_block_size;
     uint64_t        mds0_best_cost_per_class[CAND_CLASS_TOTAL];
     uint64_t        mds0_best_cost;
@@ -890,6 +926,7 @@ typedef struct ModeDecisionContext {
     uint32_t        md_pme_dist;
     uint8_t         inject_new_me;
     uint8_t         inject_new_pme;
+    uint8_t         reduce_comp_refs_near_near;
     TxShortcutCtrls tx_shortcut_ctrls;
     bool            ref_costs_initialized;
     unsigned int    ref_costs_single[SINGLE_REF_FRAMES];
@@ -906,6 +943,7 @@ typedef struct ModeDecisionContext {
     // When the partition structure in PD1 is fixed and EncDec is bypassed, the recon pic and QP info
     // can be written directly to final buffers instead of temporary buffers to be copied in EncDec.
     bool fixed_partition;
+    PdPass          pd_pass;
     uint16_t        coded_area_sb;
     uint16_t        coded_area_sb_uv;
     SpatialSSECtrls spatial_sse_ctrls;
@@ -973,6 +1011,10 @@ void svt_aom_free_blk_struct(BlkStruct** blk_ptr_ptr);
 // the root).
 PC_TREE* svt_aom_alloc_pc_tree_node(const AV2_COMMON* const cm, PC_TREE* parent, int index, BLOCK_SIZE bsize,
                                     int mi_row, int mi_col);
+
+// Multi-Pass PD: Clear the previous pass's search results while keeping the allocated tree.
+void svt_aom_reset_pc_tree(ModeDecisionContext* ctx);
+
 // Free the BlkStruct(s) allocated on the fly during MD (stored in pc_tree->block_data) along
 // with the pc_tree nodes themselves, recursively. ctx->pc_tree is set to NULL. Safe to call if
 // ctx->pc_tree is already NULL.

@@ -324,6 +324,11 @@ static INLINE void make_mv_precision_compliant(MACROBLOCKD* xd, MB_MODE_INFO* mb
 // second DRL, the mbmi->ref_mv_idx[0] - which is the DRL of the first ref - must be set before
 // calling this function.
 int av2_choose_best_mvref(const AV2_COMMON* const cm, ModeDecisionContext* ctx, MB_MODE_INFO* mbmi) {
+    // Ranking the DRL indices is rate work, and the stack it reads is not built when the fast rate is off
+    // (svt2_generate_mvp_table). Take the first entry, the same choice inject_zz_backup_candidate makes.
+    if (ctx->shut_fast_rate) {
+        return 0;
+    }
     MACROBLOCK* const  x              = ctx->av2x;
     MACROBLOCKD* const xd             = &x->e_mbd;
     const int          ref_mv_idx_idx = has_second_drl(mbmi) ? 1 : 0;
@@ -559,13 +564,13 @@ static const int comp_ref_priority[15][2] = {
 };
 
 // False if (ref_0, ref_1) should be pruned per reduce_comp_refs
-static bool is_valid_comp_ref_priority(RefPruningControls* ref_pruning_ctrls, PREDICTION_MODE mode, int ref_0,
-                                       int ref_1) {
+static bool is_valid_comp_ref_priority(ModeDecisionContext* ctx, PREDICTION_MODE mode, int ref_0, int ref_1) {
+    RefPruningControls* ref_pruning_ctrls = &ctx->ref_pruning_ctrls;
     const uint8_t reduce_comp_refs = ref_pruning_ctrls->reduce_comp_refs;
     if (!reduce_comp_refs || ref_0 == ref_1) {
         return true;
     }
-    if (mode == NEAR_NEARMV && !ref_pruning_ctrls->reduce_comp_refs_near_near) {
+    if (mode == NEAR_NEARMV && !ctx->reduce_comp_refs_near_near) {
         return true;
     }
     const int limit = AVMMIN(reduce_comp_refs, 15);
@@ -939,7 +944,7 @@ static void av2_inject_near_candidates(PictureControlSet* pcs, ModeDecisionConte
             if (!is_valid_bipred_ref(ctx, NRST_NEAR_GROUP, rf[0], rf[1])) {
                 continue;
             }
-            if (!is_valid_comp_ref_priority(&ctx->ref_pruning_ctrls, NEAR_NEARMV, rf[0], rf[1])) {
+            if (!is_valid_comp_ref_priority(ctx, NEAR_NEARMV, rf[0], rf[1])) {
                 continue;
             }
 
@@ -1052,7 +1057,6 @@ static void av2_inject_near_candidates(PictureControlSet* pcs, ModeDecisionConte
             }
         }
     }
-    av2_inject_tip_near_candidates(pcs, ctx, &cand_idx);
     //update tot Candidate count
     *cand_total_cnt = cand_idx;
 }
@@ -1166,7 +1170,7 @@ static void av2_inject_new_near_candidates(PictureControlSet* pcs, ModeDecisionC
             !svt_aom_is_valid_unipred_ref(ctx, NRST_NEW_NEAR_GROUP, rf[1])) {
             continue;
         }
-        if (!is_valid_comp_ref_priority(&ctx->ref_pruning_ctrls, NEW_NEARMV, rf[0], rf[1])) {
+        if (!is_valid_comp_ref_priority(ctx, NEW_NEARMV, rf[0], rf[1])) {
             continue;
         }
 
@@ -1599,8 +1603,13 @@ static void av2_inject_tip_new_candidates(PictureControlSet* pcs, ModeDecisionCo
 
     SET_MI(xd->mi[0], &cand->mbmi);
     //CHKN_TIP_TODO: check more dli
-    int    drli  = 0;
-    int_mv refmv = xd->ref_mv_stack[rf[0]][drli].this_mv;
+    int drli = 0;
+    // The stack is not built when the fast rate is off (svt2_generate_mvp_table), so the search below is
+    // seeded with a zero MV rather than with whatever the entry holds from another block.
+    int_mv refmv = {.as_int = 0};
+    if (!ctx->shut_fast_rate) {
+        refmv = xd->ref_mv_stack[rf[0]][drli].this_mv;
+    }
 
     SUBPEL_MOTION_SEARCH_PARAMS ms_params = {0};
     struct buf_2d               src_struct;
@@ -1712,7 +1721,7 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
             if (!is_valid_bipred_ref(ctx, PA_ME_GROUP, rf[0], rf[1])) {
                 continue;
             }
-            if (!is_valid_comp_ref_priority(&ctx->ref_pruning_ctrls, NEW_NEWMV, rf[0], rf[1])) {
+            if (!is_valid_comp_ref_priority(ctx, NEW_NEWMV, rf[0], rf[1])) {
                 continue;
             }
 
@@ -1790,9 +1799,48 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
     }
 
     xd->mi[0] = mi0org;
-    av2_inject_tip_new_candidates(pcs, ctx, &cand_total_cnt);
     // update the total number of candidates injected
     (*candidate_total_cnt) = cand_total_cnt;
+}
+
+static void inject_zz_backup_candidate(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t* cand_total_cnt) {
+    const AV2_COMMON* const cm       = pcs->ppcs->av2_cm;
+    MACROBLOCKD* const      xd       = &ctx->av2x->e_mbd;
+    uint32_t                cand_idx = *cand_total_cnt;
+    // Ref 0 is the highest-ranked reference, and num_total_refs > 0 outside I_SLICE
+    const MV_REFERENCE_FRAME rf = 0;
+
+    ModeDecisionCandidate* cand       = &ctx->fast_cand_array[cand_idx];
+    cand->block_mi.use_intrabc        = 0;
+    cand->block_mi.mode               = SV1_NEWMV;
+    cand->block_mi.mv[0].x            = 0;
+    cand->block_mi.mv[0].y            = 0;
+    cand->block_mi.ref_frame[0]       = av2_ref_to_av1_ref(rf);
+    cand->block_mi.ref_frame[1]       = SV1_NONE_FRAME;
+    cand->block_mi.is_interintra_used = 0;
+    cand->block_mi.motion_mode        = SV1_SIMPLE_TRANSLATION;
+
+    memcpy(&cand->mbmi, xd->mi[0], sizeof(MB_MODE_INFO));
+    cand->mbmi.comp_group_idx       = 0;
+    cand->mbmi.interinter_comp.type = COMPOUND_AVERAGE;
+    cand->mbmi.mode                 = NEWMV;
+    cand->mbmi.mv[0].as_int         = 0;
+    cand->mbmi.ref_frame[0]         = rf;
+    cand->mbmi.ref_frame[1]         = NONE_FRAME;
+    // Take the first DRL entry rather than av2_choose_best_mvref(): the point here is a candidate that
+    // always exists, not the cheapest way to code it
+    cand->mbmi.ref_mv_idx[0] = 0;
+
+    cand->mbmi.max_mv_precision = cm->features.fr_mv_precision;
+    cand->mbmi.pb_mv_precision  = cm->features.fr_mv_precision;
+    set_precision_set(NULL, NULL, &cand->mbmi, NOT_USED_VALUE, NULL);
+    set_most_probable_mv_precision(NULL, &cand->mbmi, NOT_USED_VALUE);
+    make_mv_precision_compliant(xd, &cand->mbmi, 0);
+    // No is_valid_mv_diff() check: the diff against a (0,0) MV cannot come near the MV_IN_USE_BITS
+    // limit, and there would be nothing to fall back on if it did
+
+    INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
+    *cand_total_cnt = cand_idx;
 }
 
 static bool svt2_setup_subpel_ms_params(PictureControlSet* pcs, ModeDecisionContext* ctx,
@@ -1902,7 +1950,7 @@ static void av2_inject_jmvd_candidates(PictureControlSet* pcs, ModeDecisionConte
         if (!is_valid_bipred_ref(ctx, PA_ME_GROUP, rf[0], rf[1])) {
             continue;
         }
-        if (!is_valid_comp_ref_priority(&ctx->ref_pruning_ctrls, JOINT_NEWMV, rf[0], rf[1])) {
+        if (!is_valid_comp_ref_priority(ctx, JOINT_NEWMV, rf[0], rf[1])) {
             continue;
         }
 
@@ -2144,7 +2192,7 @@ static void av2_inject_amvd_candidates(PictureControlSet* pcs, ModeDecisionConte
                     !svt_aom_is_valid_unipred_ref(ctx, NRST_NEW_NEAR_GROUP, rf[1])) {
                     continue;
                 }
-                if (!is_valid_comp_ref_priority(&ctx->ref_pruning_ctrls, NEW_NEARMV, rf[0], rf[1])) {
+                if (!is_valid_comp_ref_priority(ctx, NEW_NEARMV, rf[0], rf[1])) {
                     continue;
                 }
 
@@ -2393,7 +2441,7 @@ static void av2_inject_global_candidates(PictureControlSet* pcs, ModeDecisionCon
             if (!is_valid_bipred_ref(ctx, GLOBAL_GROUP, rf[0], rf[1])) {
                 continue;
             }
-            if (!is_valid_comp_ref_priority(&ctx->ref_pruning_ctrls, GLOBAL_GLOBALMV, rf[0], rf[1])) {
+            if (!is_valid_comp_ref_priority(ctx, GLOBAL_GLOBALMV, rf[0], rf[1])) {
                 continue;
             }
 
@@ -3268,7 +3316,7 @@ static void av2_inject_bipred3x3_candidates(PictureControlSet* pcs, ModeDecision
         if (!is_valid_bipred_ref(ctx, BI_3x3_GROUP, rf[0], rf[1])) {
             continue;
         }
-        if (!is_valid_comp_ref_priority(&ctx->ref_pruning_ctrls, NEW_NEWMV, rf[0], rf[1])) {
+        if (!is_valid_comp_ref_priority(ctx, NEW_NEWMV, rf[0], rf[1])) {
             continue;
         }
 
@@ -3498,7 +3546,7 @@ static void av2_inject_pme_candidates(PictureControlSet* pcs, ModeDecisionContex
                 }
             }
         } else if (allow_bipred) {
-            if (!is_valid_comp_ref_priority(&ctx->ref_pruning_ctrls, NEW_NEWMV, rf[0], rf[1])) {
+            if (!is_valid_comp_ref_priority(ctx, NEW_NEWMV, rf[0], rf[1])) {
                 continue;
             }
             if (ctx->valid_pme_mv[rf[0]] && ctx->valid_pme_mv[rf[1]]) {
@@ -4384,21 +4432,29 @@ void generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContext* ctx, 
     if (slice_type != I_SLICE && MAX(block_size_wide[pc_tree->bsize], block_size_high[pc_tree->bsize]) > 4) {
         const bool allow_bipred = cm->current_frame.reference_mode == REFERENCE_MODE_SELECT &&
             is_comp_ref_allowed(xd->mi[0]->sb_type[xd->tree_type == CHROMA_PART]);
-        if (allow_bipred) {
+        if (ctx->skip_mode_injection && allow_bipred) {
             av2_inject_skip_mode_candidates(pcs, ctx, &cand_total_cnt);
         }
-        av2_inject_near_candidates(pcs, ctx, &cand_total_cnt, allow_bipred);
+        if (ctx->near_injection) {
+            av2_inject_near_candidates(pcs, ctx, &cand_total_cnt, allow_bipred);
+        }
+        if (ctx->tip_injection) {
+            av2_inject_tip_near_candidates(pcs, ctx, &cand_total_cnt);
+        }
         if (ctx->global_mv_injection) {
             av2_inject_global_candidates(pcs, ctx, &cand_total_cnt, allow_bipred);
         }
         if (ctx->amvd_ctrls.enabled && cm->seq_params.enable_adaptive_mvd) {
             av2_inject_amvd_candidates(pcs, ctx, &cand_total_cnt, allow_bipred);
         }
-        if (allow_bipred) {
+        if (ctx->new_near_injection && allow_bipred) {
             av2_inject_new_near_candidates(pcs, ctx, &cand_total_cnt);
         }
         av2_inject_new_candidates(pcs, ctx, &cand_total_cnt, allow_bipred);
-        if (allow_bipred && ctx->jmvd_ctrls.enabled && cm->seq_params.enable_joint_mvd) {
+        if (ctx->tip_injection) {
+            av2_inject_tip_new_candidates(pcs, ctx, &cand_total_cnt);
+        }
+        if (ctx->jmvd_ctrls.enabled && cm->seq_params.enable_joint_mvd && allow_bipred) {
             av2_inject_jmvd_candidates(pcs, ctx, &cand_total_cnt);
         }
         if (ctx->wm_ctrls.enabled && is_warpmv_allowed_bsize(pc_tree->bsize)) {
@@ -4409,7 +4465,7 @@ void generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContext* ctx, 
                 av2_inject_warp_new_candidates(pcs, ctx, &cand_total_cnt);
             }
         }
-        if (allow_bipred && ctx->bipred3x3_ctrls.enabled) {
+        if (ctx->bipred3x3_ctrls.enabled && allow_bipred) {
             av2_inject_bipred3x3_candidates(pcs, ctx, &cand_total_cnt);
         }
         if (ctx->unipred3x3_injection) {
@@ -4419,6 +4475,14 @@ void generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContext* ctx, 
             av2_inject_pme_candidates(pcs, ctx, &cand_total_cnt, allow_bipred);
         }
         av2_inject_optflow_candidates(pcs, ctx, &cand_total_cnt);
+        // NEAR is always available except when the fast rate is shut off
+        if (cand_total_cnt == 0) {
+            if (ctx->shut_fast_rate) {
+                inject_zz_backup_candidate(pcs, ctx, &cand_total_cnt);
+            } else {
+                av2_inject_near_candidates(pcs, ctx, &cand_total_cnt, allow_bipred);
+            }
+        }
     }
 
     // TODO: AV1 ref frame based pruning was removed. When support for S frames is added, need to re-check this
