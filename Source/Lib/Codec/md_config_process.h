@@ -41,7 +41,8 @@ void svt_av2_build_quantizer(SvtBitDepth bit_depth, int32_t y_dc_delta_q,
                              int base_y_dc_delta_q, int base_uv_dc_delta_q,
                              Quants* const quants, SV1_Dequants* const deq);
 
-void* svt_aom_mode_decision_configuration_kernel(void* input_ptr);
+SvtErrorType svt_aom_mode_decision_configuration_kernel_iter(void* context);
+void*        svt_aom_mode_decision_configuration_kernel(void* input_ptr);
 
 #ifdef __cplusplus
 }

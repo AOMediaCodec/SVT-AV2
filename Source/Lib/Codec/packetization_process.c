@@ -69,6 +69,8 @@ SvtErrorType svt_aom_packetization_context_ctor(ThreadContext* thread_ctx, const
         enc_handle_ptr->rate_control_tasks_resource_ptr, rate_control_index);
     context_ptr->picture_demux_fifo_ptr = svt_system_resource_get_producer_fifo(
         enc_handle_ptr->picture_demux_results_resource_ptr, demux_index);
+    context_ptr->tot_shown_frames            = 0;
+    context_ptr->disp_order_continuity_count = 0;
 
     return SVT_ErrorNone;
 }
@@ -472,10 +474,9 @@ void update_firstpass_stats(PictureParentControlSet* pcs, const int frame_number
                             StatStruct* stat_struct);
 void svt_av2_end_first_pass(PictureParentControlSet* pcs);
 
-void* svt_aom_packetization_kernel(void* input_ptr) {
+SvtErrorType svt_aom_packetization_kernel_iter(void* context) {
     // Context
-    ThreadContext*        thread_ctx  = (ThreadContext*)input_ptr;
-    PacketizationContext* context_ptr = (PacketizationContext*)thread_ctx->priv;
+    PacketizationContext* context_ptr = (PacketizationContext*)context;
 
     // Input
     ObjectWrapper* entropy_coding_results_wrapper_ptr;
@@ -484,12 +485,12 @@ void* svt_aom_packetization_kernel(void* input_ptr) {
     ObjectWrapper* rate_control_tasks_wrapper_ptr;
     ObjectWrapper* picture_manager_results_wrapper_ptr;
 
-    context_ptr->tot_shown_frames            = 0;
-    context_ptr->disp_order_continuity_count = 0;
-
-    for (;;) {
-        // Get EntropyCoding Results
-        SVT_GET_FULL_OBJECT(context_ptr->entropy_coding_input_fifo_ptr, &entropy_coding_results_wrapper_ptr);
+    // Get EntropyCoding Results
+    const SvtErrorType status = svt_get_full_object(context_ptr->entropy_coding_input_fifo_ptr,
+                                                    &entropy_coding_results_wrapper_ptr);
+    if (status == SVT_NoErrorFifoShutdown) {
+        return status;
+    }
 
         EntropyCodingResults* entropy_coding_results_ptr = (EntropyCodingResults*)
                                                                entropy_coding_results_wrapper_ptr->object_ptr;
@@ -813,6 +814,14 @@ void* svt_aom_packetization_kernel(void* input_ptr) {
             release_references_eos(scs);
         }
         svt_release_mutex(enc_ctx->total_number_of_shown_frames_mutex);
+        return SVT_ErrorNone;
+}
+
+void* svt_aom_packetization_kernel(void* input_ptr) {
+    ThreadContext* thread_ctx = (ThreadContext*)input_ptr;
+    for (;;) {
+        if (svt_aom_packetization_kernel_iter(thread_ctx->priv) == SVT_NoErrorFifoShutdown) {
+            return NULL;
+        }
     }
-    return NULL;
 }

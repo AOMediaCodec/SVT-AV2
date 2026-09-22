@@ -1690,10 +1690,9 @@ static void assign_ep_neighbor_arrays(PictureControlSet* pcs, EncDecContext* ed_
     }
 }
 
-void* svt_aom_mode_decision_kernel(void* input_ptr) {
+SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
     // Context & SCS & PCS
-    ThreadContext* thread_ctx = (ThreadContext*)input_ptr;
-    EncDecContext* ed_ctx     = (EncDecContext*)thread_ctx->priv;
+    EncDecContext* ed_ctx = (EncDecContext*)context;
 
     // Input
     ObjectWrapper* enc_dec_tasks_wrapper;
@@ -1720,12 +1719,13 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
     uint32_t        segment_band_index;
     uint32_t        segment_band_size;
     EncDecSegments* segments_ptr;
-
     segment_index = 0;
 
-    for (;;) {
-        // Get Mode Decision Results
-        SVT_GET_FULL_OBJECT(ed_ctx->mode_decision_input_fifo_ptr, &enc_dec_tasks_wrapper);
+    // Get Mode Decision Results
+    const SvtErrorType status = svt_get_full_object(ed_ctx->mode_decision_input_fifo_ptr, &enc_dec_tasks_wrapper);
+    if (status == SVT_NoErrorFifoShutdown) {
+        return status;
+    }
 
         EncDecTasks*             enc_dec_tasks = (EncDecTasks*)enc_dec_tasks_wrapper->object_ptr;
         PictureControlSet*       pcs           = (PictureControlSet*)enc_dec_tasks->pcs_wrapper->object_ptr;
@@ -2063,6 +2063,14 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
         }
         // Release Mode Decision Results
         svt_release_object(enc_dec_tasks_wrapper);
+        return SVT_ErrorNone;
+}
+
+void* svt_aom_mode_decision_kernel(void* input_ptr) {
+    ThreadContext* thread_ctx = (ThreadContext*)input_ptr;
+    for (;;) {
+        if (svt_aom_mode_decision_kernel_iter(thread_ctx->priv) == SVT_NoErrorFifoShutdown) {
+            return NULL;
+        }
     }
-    return NULL;
 }

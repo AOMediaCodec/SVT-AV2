@@ -34,6 +34,7 @@ typedef struct DlfContext {
  **************************************/
 SvtErrorType svt_aom_dlf_context_ctor(ThreadContext* thread_ctx, const EncHandle* enc_handle_ptr, int index);
 
-void* svt_aom_dlf_kernel(void* input_ptr);
+SvtErrorType svt_aom_dlf_kernel_iter(void* context);
+void*        svt_aom_dlf_kernel(void* input_ptr);
 
 #endif // EbEntropyCodingProcess_h

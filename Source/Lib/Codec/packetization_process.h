@@ -23,7 +23,8 @@ extern "C" {
 SvtErrorType svt_aom_packetization_context_ctor(ThreadContext* thread_ctx, const EncHandle* enc_handle_ptr,
                                                 int rate_control_index, int demux_index);
 
-void* svt_aom_packetization_kernel(void* input_ptr);
+SvtErrorType svt_aom_packetization_kernel_iter(void* context);
+void*        svt_aom_packetization_kernel(void* input_ptr);
 // Release the pd_dpb and ref_pic_list at the end of the sequence
 void release_references_eos(SequenceControlSet* scs);
 #ifdef __cplusplus
