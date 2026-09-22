@@ -17,6 +17,7 @@
 #include "enc_intra_prediction.h"
 #include "avm_compat/av2/encoder/interp_search.h"
 #include "avm_compat/av2/common/reconinter.h"
+#include "avm_compat/av2/encoder/compound_type.h"
 #include "aom_dsp_rtcd.h"
 #include "rd_cost.h"
 #include "resize.h"
@@ -291,175 +292,7 @@ static void av1_make_masked_scaled_inter_predictor(
                                            is_16bit);
 }
 
-static const uint8_t bsize_curvfit_model_cat_lookup[SV1_BLOCK_SIZES_ALL] = {0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 3,
-                                                                            3, 3, 3, 3, 3, 0, 0, 1, 1, 2, 2};
-
-static int sse_norm_curvfit_model_cat_lookup(double sse_norm) {
-    return (sse_norm > 16.0);
-}
-
-static const double interp_rgrid_curv[4][65] = {
-    {
-        0.000000,    0.000000,    0.000000,    0.000000,    0.000000,    0.000000,    0.000000,    0.000000,
-        0.000000,    0.000000,    0.000000,    23.801499,   28.387688,   33.388795,   42.298282,   41.525408,
-        51.597692,   49.566271,   54.632979,   60.321507,   67.730678,   75.766165,   85.324032,   96.600012,
-        120.839562,  173.917577,  255.974908,  354.107573,  458.063476,  562.345966,  668.568424,  772.072881,
-        878.598490,  982.202274,  1082.708946, 1188.037853, 1287.702240, 1395.588773, 1490.825830, 1584.231230,
-        1691.386090, 1766.822555, 1869.630904, 1926.743565, 2002.949495, 2047.431137, 2138.486068, 2154.743767,
-        2209.242472, 2277.593051, 2290.996432, 2307.452938, 2343.567091, 2397.654644, 2469.425868, 2558.591037,
-        2664.860422, 2787.944296, 2927.552932, 3083.396602, 3255.185579, 3442.630134, 3645.440541, 3863.327072,
-        4096.000000,
-    },
-    {
-        0.000000,    0.000000,    0.000000,    0.000000,    0.000000,    0.000000,    0.000000,    0.000000,
-        0.000000,    0.000000,    0.000000,    8.998436,    9.439592,    9.731837,    10.865931,   11.561347,
-        12.578139,   14.205101,   16.770584,   19.094853,   21.330863,   23.298907,   26.901921,   34.501017,
-        57.891733,   112.234763,  194.853189,  288.302032,  380.499422,  472.625309,  560.226809,  647.928463,
-        734.155122,  817.489721,  906.265783,  999.260562,  1094.489206, 1197.062998, 1293.296825, 1378.926484,
-        1472.760990, 1552.663779, 1635.196884, 1692.451951, 1759.741063, 1822.162720, 1916.515921, 1966.686071,
-        2031.647506, 2033.700134, 2087.847688, 2161.688858, 2242.536028, 2334.023491, 2436.337802, 2549.665519,
-        2674.193198, 2810.107395, 2957.594666, 3116.841567, 3288.034655, 3471.360486, 3667.005616, 3875.156602,
-        4096.000000,
-    },
-    {
-        0.000000,    0.000000,    0.000000,    0.000000,    0.000000,    0.000000,    0.000000,    0.000000,
-        0.000000,    0.000000,    0.000000,    2.377584,    2.557185,    2.732445,    2.851114,    3.281800,
-        3.765589,    4.342578,    5.145582,    5.611038,    6.642238,    7.945977,    11.800522,   17.346624,
-        37.501413,   87.216800,   165.860942,  253.865564,  332.039345,  408.518863,  478.120452,  547.268590,
-        616.067676,  680.022540,  753.863541,  834.529973,  919.489191,  1008.264989, 1092.230318, 1173.971886,
-        1249.514122, 1330.510941, 1399.523249, 1466.923387, 1530.533471, 1586.515722, 1695.197774, 1746.648696,
-        1837.136959, 1909.075485, 1975.074651, 2060.159200, 2155.335095, 2259.762505, 2373.710437, 2497.447898,
-        2631.243895, 2775.367434, 2930.087523, 3095.673170, 3272.393380, 3460.517161, 3660.313520, 3872.051464,
-        4096.000000,
-    },
-    {
-        0.000000,    0.000000,    0.000000,    0.000000,    0.000000,    0.000000,    0.000000,    0.000000,
-        0.000000,    0.000000,    0.000000,    0.296997,    0.342545,    0.403097,    0.472889,    0.614483,
-        0.842937,    1.050824,    1.326663,    1.717750,    2.530591,    3.582302,    6.995373,    9.973335,
-        24.042464,   56.598240,   113.680735,  180.018689,  231.050567,  266.101082,  294.957934,  323.326511,
-        349.434429,  380.443211,  408.171987,  441.214916,  475.716772,  512.900000,  551.186939,  592.364455,
-        624.527378,  661.940693,  679.185473,  724.800679,  764.781792,  873.050019,  950.299001,  939.292954,
-        1052.406153, 1033.893184, 1112.182406, 1219.174326, 1337.296681, 1471.648357, 1622.492809, 1790.093491,
-        1974.713858, 2176.617364, 2396.067465, 2633.327614, 2888.661266, 3162.331876, 3454.602899, 3765.737789,
-        4096.000000,
-    },
-};
-
-static const double interp_dgrid_curv[2][65] = {
-    {
-        16.000000, 15.962891, 15.925174, 15.886888, 15.848074, 15.808770, 15.769015, 15.728850, 15.688313, 15.647445,
-        15.606284, 15.564870, 15.525918, 15.483820, 15.373330, 15.126844, 14.637442, 14.184387, 13.560070, 12.880717,
-        12.165995, 11.378144, 10.438769, 9.130790,  7.487633,  5.688649,  4.267515,  3.196300,  2.434201,  1.834064,
-        1.369920,  1.035921,  0.775279,  0.574895,  0.427232,  0.314123,  0.233236,  0.171440,  0.128188,  0.092762,
-        0.067569,  0.049324,  0.036330,  0.027008,  0.019853,  0.015539,  0.011093,  0.008733,  0.007624,  0.008105,
-        0.005427,  0.004065,  0.003427,  0.002848,  0.002328,  0.001865,  0.001457,  0.001103,  0.000801,  0.000550,
-        0.000348,  0.000193,  0.000085,  0.000021,  0.000000,
-    },
-    {
-        16.000000, 15.996116, 15.984769, 15.966413, 15.941505, 15.910501, 15.873856, 15.832026, 15.785466, 15.734633,
-        15.679981, 15.621967, 15.560961, 15.460157, 15.288367, 15.052462, 14.466922, 13.921212, 13.073692, 12.222005,
-        11.237799, 9.985848,  8.898823,  7.423519,  5.995325,  4.773152,  3.744032,  2.938217,  2.294526,  1.762412,
-        1.327145,  1.020728,  0.765535,  0.570548,  0.425833,  0.313825,  0.232959,  0.171324,  0.128174,  0.092750,
-        0.067558,  0.049319,  0.036330,  0.027008,  0.019853,  0.015539,  0.011093,  0.008733,  0.007624,  0.008105,
-        0.005427,  0.004065,  0.003427,  0.002848,  0.002328,  0.001865,  0.001457,  0.001103,  0.000801,  0.000550,
-        0.000348,  0.000193,  0.000085,  0.000021,  -0.000000,
-    },
-};
-
-/*
-  Precalucation factors to interp_cubic()
-    interp_cubic() OUT is: p[1] + 0.5 * x * (p[2] - p[0] +
-                      x * (2.0 * p[0] - 5.0 * p[1] + 4.0 * p[2] - p[3] +
-                      x * (3.0 * (p[1] - p[2]) + p[3] - p[0])));
-  Precalucation:
-    interp_cubic() OUT is: D + x * (C + x * (B + x * A))
-    For precalculated factors:
-    double A = 0.5 *(3.0 * (p[1] - p[2]) + p[3] - p[0]);
-    double B = 0.5 *(2.0 * p[0] - 5.0 * p[1] + 4.0 * p[2] - p[3]);
-    double C = 0.5 * (p[2] - p[0]);
-    double D = p[1];
-
-    Precalculated values of array factors:
-    A is: (0 to sizeof(ARRAY[])-1)
-    B is: (0 to sizeof(ARRAY[A][])-4)
-    PRECALC[A][B][0] = 0.5 *(3.0 * (ARRAY[A][B+1] - ARRAY[A][B+2]) + ARRAY[A][B+3] - ARRAY[A][B])
-    PRECALC[A][B][1] = 0.5 *(2.0 * p[0] - 5.0 * ARRAY[A][B+1] + 4.0 * ARRAY[A][B+2]) - ARRAY[A][B+3]);
-    PRECALC[A][B][2] = 0.5 * (ARRAY[A][B+2] - ARRAY[A][B]);
-    PRECALC[A][B][3] = ARRAY[A][B+1]
-*/
-
-static void av1_model_rd_curvfit(BlockSize bsize, double sse_norm, double xqr, double* rate_f, double* distbysse_f) {
-    const double x_start = -15.5;
-    const double x_end   = 16.5;
-    const double x_step  = 0.5;
-    const double epsilon = 1e-6;
-    const int    rcat    = bsize_curvfit_model_cat_lookup[bsize];
-    const int    dcat    = sse_norm_curvfit_model_cat_lookup(sse_norm);
-
-    xqr             = AOMMAX(xqr, x_start + x_step + epsilon);
-    xqr             = AOMMIN(xqr, x_end - x_step - epsilon);
-    const double x  = (xqr - x_start) / x_step;
-    const int    xi = (int)floor(x);
-    assert(xi > 0);
-
-    const double* prate = &interp_rgrid_curv[rcat][(xi - 1)];
-    *rate_f             = prate[1];
-    const double* pdist = &interp_dgrid_curv[dcat][(xi - 1)];
-    *distbysse_f        = pdist[1];
-}
-
 #define MAX_MASK_VALUE (1 << WEDGE_WEIGHT_BITS)
-
-// Fits a curve for rate and distortion using as feature:
-// log2(sse_norm/qstep^2)
-static void model_rd_with_curvfit(PictureControlSet* pcs, BlockSize plane_bsize, int64_t sse, int num_samples,
-                                  int* rate, int64_t* dist, ModeDecisionContext* ctx, uint32_t rdmult) {
-    (void)plane_bsize;
-    const int           dequant_shift   = 3 + QUANT_TABLE_BITS;
-    int32_t             current_q_index = pcs->ppcs->frm_hdr.quantization_params.base_q_idx;
-    SequenceControlSet* scs             = pcs->scs;
-    SV1_Dequants* const dequants        = ctx->hbd_md ? &scs->enc_ctx->deq_bd : &scs->enc_ctx->deq_8bit;
-    int32_t             quantizer       = dequants->y_dequant_qtx[current_q_index][1];
-
-    const int qstep = AOMMAX(quantizer >> dequant_shift, 1);
-
-    if (sse == 0) {
-        if (rate) {
-            *rate = 0;
-        }
-        if (dist) {
-            *dist = 0;
-        }
-        return;
-    }
-
-    const double sse_norm = (double)sse / num_samples;
-    const double xqr      = (double)svt_log2f((uint32_t)sse_norm / (qstep * qstep));
-
-    double rate_f, dist_by_sse_norm_f;
-    av1_model_rd_curvfit(plane_bsize, sse_norm, xqr, &rate_f, &dist_by_sse_norm_f);
-
-    const double dist_f = dist_by_sse_norm_f * sse_norm;
-    int          rate_i = (int)((rate_f * num_samples) + 0.5);
-    // CHKN_10B_TODO : temp  fix for 10-bit content. whole function need to be ported from avm
-    const int64_t skip_dist = (int64_t)svt_aom_sse_to_8bit((uint64_t)sse << 4, ctx->hbd_md);
-    int64_t       dist_i    = (int64_t)svt_aom_sse_to_8bit((uint64_t)((dist_f * num_samples) + 0.5), ctx->hbd_md);
-
-    // Check if skip is better
-    if (rate_i == 0) {
-        dist_i = skip_dist;
-    } else if (RDCOST(rdmult, rate_i, dist_i) >= RDCOST(rdmult, 0, skip_dist)) {
-        rate_i = 0;
-        dist_i = skip_dist;
-    }
-
-    if (rate) {
-        *rate = rate_i;
-    }
-    if (dist) {
-        *dist = dist_i;
-    }
-}
 
 /**
  * Compute the element-wise difference of the squares of 2 arrays.
@@ -522,277 +355,86 @@ int8_t svt_av2_wedge_sign_from_residuals_c(const int16_t* ds, const uint8_t* m, 
     return acc > limit;
 }
 
-static int get_wedge_cost(BLOCK_SIZE bsize, int8_t wedge_index, const ModeCosts* mode_costs) {
-    (void)bsize;
-    assert(wedge_index >= 0 && wedge_index < MAX_WEDGE_TYPES);
-    const int wedge_angle         = wedge_index_2_angle[wedge_index];
-    const int wedge_dist          = wedge_index_2_dist[wedge_index];
-    const int wedge_quad          = (wedge_angle / QUAD_WEDGE_ANGLES);
-    const int wedge_angle_in_quad = (wedge_angle % QUAD_WEDGE_ANGLES);
-    int       wedge_cost          = mode_costs->wedge_quad_cost[wedge_quad];
-    wedge_cost += mode_costs->wedge_angle_cost[wedge_quad][wedge_angle_in_quad];
-    if ((wedge_angle >= H_WEDGE_ANGLES) || (wedge_angle == WEDGE_90 || wedge_angle == WEDGE_0)) {
-        assert(wedge_dist != 0);
-        wedge_cost += mode_costs->wedge_dist_cost2[wedge_dist - 1];
-    } else {
-        wedge_cost += mode_costs->wedge_dist_cost[wedge_dist];
-    }
-    return wedge_cost;
-}
-
-static int64_t pick_wedge(PictureControlSet* pcs, ModeDecisionContext* ctx, const BlockSize bsize,
-                          const uint8_t* const p0, const int16_t* const residual1, const int16_t* const diff10,
-                          int8_t* const best_wedge_sign, int8_t* const best_wedge_index) {
-    uint8_t            hbd_md      = ctx->hbd_md == SVT_DUAL_BIT_MD ? SVT_8_BIT_MD : ctx->hbd_md;
-    uint32_t           full_lambda = hbd_md ? ctx->rdmult[SVT_10_BIT_MD] : ctx->rdmult[SVT_8_BIT_MD];
-    PictureBufferDesc* src_pic     = hbd_md ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
-    const int          bw          = SV1_block_size_wide[bsize];
-    const int          bh          = SV1_block_size_high[bsize];
-    const int          N           = bw * bh;
-    assert(N >= 64);
-    const BLOCK_SIZE av2_bsize  = av1_to_av2_bsize[bsize];
-    const ModeCosts* mode_costs = &ctx->md_rate_est_ctx->mode_costs;
-    int       rate;
-    int64_t   dist;
-    int64_t   best_rd     = INT64_MAX;
-    int8_t           wedge_types = (int8_t)get_wedge_types_lookup(av2_bsize);
-    const int bd_round    = 0;
-    DECLARE_ALIGNED(32, int16_t, residual0[MAX_SB_SQUARE]); // src - pred0
-#if CONFIG_ENABLE_HIGH_BIT_DEPTH
-    if (hbd_md) {
-        uint16_t* src_buf_hbd = (uint16_t*)src_pic->y_buffer + (ctx->blk_org_x) + (ctx->blk_org_y) * src_pic->y_stride;
-        svt_aom_highbd_subtract_block(bh,
-                                      bw,
-                                      residual0,
-                                      bw,
-                                      (uint8_t*)src_buf_hbd /*src->buf*/,
-                                      src_pic->y_stride /*src->stride*/,
-                                      (uint8_t*)p0,
-                                      bw,
-                                      SVT_TEN_BIT);
-    } else
-#endif
-    {
-        uint8_t* src_buf = src_pic->y_buffer + (ctx->blk_org_x) + (ctx->blk_org_y) * src_pic->y_stride;
-        svt_aom_subtract_block(bh, bw, residual0, bw, src_buf /*src->buf*/, src_pic->y_stride /*src->stride*/, p0, bw);
-    }
-    int64_t sign_limit = ((int64_t)svt_aom_sum_squares_i16(residual0, N) -
-                          (int64_t)svt_aom_sum_squares_i16(residual1, N)) *
-        (1 << WEDGE_WEIGHT_BITS) / 2;
-    int16_t* ds = residual0;
-
-    svt_av2_wedge_compute_delta_squares(ds, residual0, residual1, N);
-
-    for (int8_t wedge_index = 0; wedge_index < wedge_types; ++wedge_index) {
-        int8_t boundary_index = get_wedge_boundary_type(av2_bsize);
-
-        const uint8_t* mask = av2_get_all_contiguous_soft_mask(wedge_index, 0, av2_bsize, boundary_index);
-
-        int8_t wedge_sign = svt_av2_wedge_sign_from_residuals(ds, mask, N, sign_limit);
-
-        mask         = av2_get_all_contiguous_soft_mask(wedge_index, wedge_sign, av2_bsize, boundary_index);
-        uint64_t sse = svt_av2_wedge_sse_from_residuals(residual1, diff10, mask, N);
-        sse          = ROUND_POWER_OF_TWO(sse, bd_round);
-
-        // CHKN_10B_TODO : temp  fix for 10-bit content. whole function need to be ported from avm
-        int64_t rd = (int64_t)svt_aom_sse_to_8bit(sse, hbd_md);
-        if (ctx->inter_comp_ctrls.use_rate) {
-            model_rd_with_curvfit(pcs, bsize, sse, N, &rate, &dist, ctx, full_lambda);
-            rate += get_wedge_cost(av2_bsize, wedge_index, mode_costs);
-
-            rd = RDCOST(full_lambda, rate, dist);
-        }
-        if (rd < best_rd) {
-            *best_wedge_index = wedge_index;
-            *best_wedge_sign  = wedge_sign;
-            best_rd           = rd;
-        }
-    }
-    return best_rd;
-}
-
-// Choose the best wedge index the specified sign
-int64_t pick_wedge_fixed_sign(PictureControlSet* pcs, ModeDecisionContext* ctx, const BlockSize bsize,
-                              const int16_t* const residual1, const int16_t* const diff10, const int8_t wedge_sign,
-                              int8_t* const best_wedge_index) {
-    //const MACROBLOCKD *const xd = &x->e_mbd;
-
-    uint32_t  full_lambda = ctx->hbd_md ? ctx->rdmult[SVT_10_BIT_MD] : ctx->rdmult[SVT_8_BIT_MD];
-    const int bw          = SV1_block_size_wide[bsize];
-    const int bh          = SV1_block_size_high[bsize];
-    const int N           = bw * bh;
-    assert(N >= 64);
-    const BLOCK_SIZE av2_bsize  = av1_to_av2_bsize[bsize];
-    const ModeCosts* mode_costs = &ctx->md_rate_est_ctx->mode_costs;
-    int     rate;
-    int64_t dist;
-    int64_t best_rd     = INT64_MAX;
-    int8_t           wedge_types = (int8_t)get_wedge_types_lookup(av2_bsize);
-    //const int hbd = 0;// is_cur_buf_hbd(xd);
-    const int bd_round = 0;
-    for (int8_t wedge_index = 0; wedge_index < wedge_types; ++wedge_index) {
-        int8_t         boundary_index = get_wedge_boundary_type(av2_bsize);
-        const uint8_t* mask = av2_get_all_contiguous_soft_mask(wedge_index, wedge_sign, av2_bsize, boundary_index);
-        uint64_t       sse  = svt_av2_wedge_sse_from_residuals(residual1, diff10, mask, N);
-        sse                 = ROUND_POWER_OF_TWO(sse, bd_round);
-        // 8-bit scale, to stay comparable with the RDCOST() branch below (see pick_wedge).
-        int64_t rd = (int64_t)svt_aom_sse_to_8bit(sse, ctx->hbd_md);
-        if (ctx->inter_intra_comp_ctrls.use_rd_model) {
-            model_rd_with_curvfit(pcs, bsize, sse, N, &rate, &dist, ctx, full_lambda);
-            rate += get_wedge_cost(av2_bsize, wedge_index, mode_costs);
-            rd = RDCOST(full_lambda, rate, dist);
-        }
-        if (rd < best_rd) {
-            *best_wedge_index = wedge_index;
-            best_rd           = rd;
-        }
-    }
-    return best_rd; //- RDCOST(x->rdmult, x->wedge_idx_cost[bsize][*best_wedge_index], 0);
-}
-
-static int64_t pick_interinter_wedge(PictureControlSet* pcs, ModeDecisionContext* ctx,
-                                     InterInterCompoundData* interinter_comp, const BlockSize bsize,
-                                     const uint8_t* const p0, const int16_t* const residual1,
-                                     const int16_t* const diff10) {
-    int8_t wedge_index = -1;
-    int8_t wedge_sign  = 0;
-
-    assert(SV1_is_interinter_compound_used(COMPOUND_WEDGE, bsize));
-    //TODO: OMK+CHKN to check on FIX_RATE_E_WEDGE
-
-    int64_t best_rd              = pick_wedge(pcs, ctx, bsize, p0, residual1, diff10, &wedge_sign, &wedge_index);
-    interinter_comp->wedge_sign  = wedge_sign;
-    interinter_comp->wedge_index = wedge_index;
-    return best_rd;
-}
-
-static int64_t pick_interinter_seg(PictureControlSet* pcs, ModeDecisionContext* ctx,
-                                   InterInterCompoundData* interinter_comp, const BlockSize bsize,
-                                   const uint8_t* const p0, const uint8_t* const p1, const int16_t* const residual1,
-                                   const int16_t* const diff10) {
-    uint8_t           hbd_md      = ctx->hbd_md == SVT_DUAL_BIT_MD ? SVT_8_BIT_MD : ctx->hbd_md;
-    uint32_t          full_lambda = hbd_md ? ctx->rdmult[SVT_10_BIT_MD] : ctx->rdmult[SVT_8_BIT_MD];
-    const int         bw          = SV1_block_size_wide[bsize];
-    const int         bh          = SV1_block_size_high[bsize];
-    const int         N           = 1 << svt_num_pels_log2_lookup[bsize];
-    int               rate;
-    int64_t           dist;
-    DIFFWTD_MASK_TYPE cur_mask_type;
-    int64_t           best_rd        = INT64_MAX;
-    DIFFWTD_MASK_TYPE best_mask_type = 0;
-
-    const int bd_round = 0;
-    // try each mask type and its inverse
-    for (cur_mask_type = 0; cur_mask_type < DIFFWTD_MASK_TYPES; cur_mask_type++) {
-        DECLARE_ALIGNED(16, uint8_t, temp_mask[2 * MAX_SB_SQUARE]);
-        // build mask and inverse
-        if (hbd_md) {
-            svt_av2_build_compound_diffwtd_mask_highbd(temp_mask, cur_mask_type, p0, bw, p1, bw, bh, bw, SVT_TEN_BIT);
-        } else {
-            svt_av2_build_compound_diffwtd_mask(temp_mask, cur_mask_type, p0, bw, p1, bw, bh, bw);
-        }
-
-        // compute rd for mask
-        const uint64_t sse = svt_av2_wedge_sse_from_residuals(residual1, diff10, temp_mask, N);
-        int64_t        rd0;
-
-        if (ctx->inter_comp_ctrls.use_rate) {
-            model_rd_with_curvfit(pcs, bsize, ROUND_POWER_OF_TWO(sse, bd_round), N, &rate, &dist, ctx, full_lambda);
-
-            rd0 = RDCOST(full_lambda, rate, dist);
-        } else {
-            // CHKN_10B_TODO : temp  fix for 10-bit content. whole function need to be ported from avm
-            // 8-bit scale, to stay comparable with the RDCOST() branch above
-            rd0 = (int64_t)svt_aom_sse_to_8bit(sse, hbd_md);
-        }
-        if (rd0 < best_rd) {
-            best_mask_type = cur_mask_type;
-            best_rd        = rd0;
-        }
-    }
-
-    interinter_comp->mask_type = best_mask_type;
-    return best_rd;
-}
-
-static void pick_interinter_mask(PictureControlSet* pcs, ModeDecisionContext* ctx,
-                                 InterInterCompoundData* interinter_comp, const BlockSize bsize,
-                                 const uint8_t* const p0, const uint8_t* const p1, const int16_t* const residual1,
-                                 const int16_t* const diff10) {
-    if (interinter_comp->type == COMPOUND_WEDGE) {
-        pick_interinter_wedge(pcs, ctx, interinter_comp, bsize, p0, residual1, diff10);
-    } else if (interinter_comp->type == COMPOUND_DIFFWTD) {
-        pick_interinter_seg(pcs, ctx, interinter_comp, bsize, p0, p1, residual1, diff10);
-    } else {
-        assert(0);
-    }
-}
-
+// Drives the avm mask searches (avm_compat/av2/encoder/compound_type.c) over the predictions and
+// residuals prepared by svt_aom_calc_pred_masked_compound(). Everything runs on the avm 16-bit data
+// path and on avm's rd model/lambda (x->rdmult), so the three candidate types are scored on the
+// same scale.
 MD_COMP_TYPE svt_aom_determine_best_compound_type(PictureControlSet* pcs, ModeDecisionContext* ctx,
-                                                  MD_COMP_TYPE tot_comp_types) {
-    AV2_COMMON* const  cm          = pcs->ppcs->av2_cm;
-    MACROBLOCKD* const xd          = &ctx->av2x->e_mbd;
-    const BlockSize    bsize       = ctx->blk_geom->bsize;
-    const BLOCK_SIZE   av2_bsize   = av1_to_av2_bsize[bsize];
-    const int          n           = 1 << svt_num_pels_log2_lookup[bsize];
-    uint8_t            hbd_md      = ctx->hbd_md == SVT_DUAL_BIT_MD ? SVT_8_BIT_MD : ctx->hbd_md;
-    uint32_t           full_lambda = hbd_md ? ctx->rdmult[SVT_10_BIT_MD] : ctx->rdmult[SVT_8_BIT_MD];
-    const ModeCosts*   mode_costs  = &ctx->md_rate_est_ctx->mode_costs;
+                                                  MD_COMP_TYPE tot_comp_types, InterInterCompoundData* best_comp) {
+    AV2_COMMON* const  cm         = pcs->ppcs->av2_cm;
+    MACROBLOCK* const  x          = ctx->av2x;
+    MACROBLOCKD* const xd         = &x->e_mbd;
+    const BLOCK_SIZE   av2_bsize  = av1_to_av2_bsize[ctx->blk_geom->bsize];
+    const int          n          = 1 << num_pels_log2_lookup[av2_bsize];
+    const ModeCosts*   mode_costs = &ctx->md_rate_est_ctx->mode_costs;
+    const int          bd_round   = (xd->bd - 8) * 2;
+
+    const uint16_t* const pred0     = x->comp_rd_buffer.pred0;
+    const uint16_t* const pred1     = x->comp_rd_buffer.pred1;
+    const int16_t* const  residual1 = x->comp_rd_buffer.residual1;
+    const int16_t* const  diff10    = x->comp_rd_buffer.diff10;
 
     MB_MODE_INFO tmp_mbmi;
     memset(&tmp_mbmi, 0, sizeof(tmp_mbmi));
     tmp_mbmi.sb_type[PLANE_TYPE_Y] = av2_bsize;
 
+    // COMPOUND_AVERAGE is an all-ones-over-two mask, so its sse can be derived from the same
+    // residuals as the masked types.
     DECLARE_ALIGNED(16, uint8_t, avg_mask[MAX_SB_SQUARE]);
     memset(avg_mask, MAX_MASK_VALUE / 2, n);
-    uint64_t avg_sse  = svt_av2_wedge_sse_from_residuals(ctx->residual1, ctx->diff10, avg_mask, n);
-    int      avg_rate = 0;
+    uint64_t avg_sse = svt_av2_wedge_sse_from_residuals(residual1, diff10, avg_mask, n);
+    avg_sse          = ROUND_POWER_OF_TWO(avg_sse, bd_round);
+    int     avg_rate = 0;
+    int64_t avg_dist = 0;
+    svt_avm_model_rd_masked_compound(x, av2_bsize, avg_sse, n, &avg_rate, &avg_dist);
 
-    int64_t avg_dist = (int64_t)svt_aom_sse_to_8bit(avg_sse, hbd_md);
-    if (ctx->inter_comp_ctrls.use_rate) {
-        model_rd_with_curvfit(pcs, bsize, avg_sse, n, &avg_rate, &avg_dist, ctx, full_lambda);
-    }
     tmp_mbmi.comp_group_idx       = 0;
     tmp_mbmi.interinter_comp.type = COMPOUND_AVERAGE;
     avg_rate += svt_aom_calc_masked_type_cost(cm, xd, &tmp_mbmi, mode_costs);
 
-    int64_t      best_rd   = RDCOST(full_lambda, avg_rate, avg_dist);
+    int64_t      best_rd   = RDCOST(x->rdmult, avg_rate, avg_dist);
     MD_COMP_TYPE best_type = MD_COMP_AVG;
 
-#if CONFIG_REMOVE_DIST_WTD_COMP
-    if (tot_comp_types > MD_COMP_AVG + 1) {
-#else
-    if (tot_comp_types > MD_COMP_DIST) {
-#endif
-        if (!is_thin_4xn_nx4_block(av2_bsize)) {
-            InterInterCompoundData diff_scratch;
-            memset(&diff_scratch, 0, sizeof(diff_scratch));
-            int64_t diff_rd = pick_interinter_seg(
-                pcs, ctx, &diff_scratch, bsize, ctx->pred0, ctx->pred1, ctx->residual1, ctx->diff10);
-            tmp_mbmi.comp_group_idx       = 1;
-            tmp_mbmi.interinter_comp.type = COMPOUND_DIFFWTD;
-            diff_rd += RDCOST(full_lambda, svt_aom_calc_masked_type_cost(cm, xd, &tmp_mbmi, mode_costs), 0);
-            if (diff_rd < best_rd) {
-                best_rd   = diff_rd;
-                best_type = MD_COMP_DIFF0;
-            }
-        }
+    // The avm searches write their result into xd->mi[0]->interinter_comp, which is not the
+    // committed state of the block here, so save and restore it around the searches.
+    // (pick_interinter_seg() also fills xd->seg_mask, an MACROBLOCKD-owned scratch array that svt
+    // does not otherwise use - the final prediction rebuilds the DIFFWTD mask from the predictions.)
+    const INTERINTER_COMPOUND_DATA saved_comp = xd->mi[0]->interinter_comp;
 
-        if (tot_comp_types == MD_COMP_TYPES && get_wedge_types_lookup(av2_bsize) > 0) {
-            InterInterCompoundData wedge_scratch;
-            memset(&wedge_scratch, 0, sizeof(wedge_scratch));
-            int64_t wedge_rd = pick_interinter_wedge(
-                pcs, ctx, &wedge_scratch, bsize, ctx->pred0, ctx->residual1, ctx->diff10);
-            tmp_mbmi.comp_group_idx              = 1;
-            tmp_mbmi.interinter_comp.type        = COMPOUND_WEDGE;
-            tmp_mbmi.interinter_comp.wedge_index = wedge_scratch.wedge_index;
-            wedge_rd += RDCOST(full_lambda, svt_aom_calc_masked_type_cost(cm, xd, &tmp_mbmi, mode_costs), 0);
-            if (wedge_rd < best_rd) {
-                best_rd   = wedge_rd;
-                best_type = MD_COMP_WEDGE;
-            }
+    // tot_comp_types is > MD_COMP_AVG + 1 here: the only caller (inj_comp_modes) returns before
+    // reaching this point when the block is restricted to COMPOUND_AVERAGE.
+    if (!is_thin_4xn_nx4_block(av2_bsize)) {
+        uint64_t diff_sse = UINT64_MAX;
+        int64_t  diff_rd  = pick_interinter_seg(x, av2_bsize, pred0, pred1, residual1, diff10, &diff_sse);
+        tmp_mbmi.comp_group_idx            = 1;
+        tmp_mbmi.interinter_comp.type      = COMPOUND_DIFFWTD;
+        tmp_mbmi.interinter_comp.mask_type = xd->mi[0]->interinter_comp.mask_type;
+        diff_rd += RDCOST(x->rdmult, svt_aom_calc_masked_type_cost(cm, xd, &tmp_mbmi, mode_costs), 0);
+        if (diff_rd < best_rd) {
+            best_rd   = diff_rd;
+            best_type = MD_COMP_DIFF0;
+            // Carry the selected mask out
+            best_comp->mask_type = xd->mi[0]->interinter_comp.mask_type;
         }
     }
+
+    if (tot_comp_types == MD_COMP_TYPES && get_wedge_types_lookup(av2_bsize) > 0) {
+        uint64_t wedge_sse = UINT64_MAX;
+        int64_t  wedge_rd  = pick_interinter_wedge(x, av2_bsize, pred0, pred1, residual1, diff10, &wedge_sse);
+        tmp_mbmi.comp_group_idx              = 1;
+        tmp_mbmi.interinter_comp.type        = COMPOUND_WEDGE;
+        tmp_mbmi.interinter_comp.wedge_index = xd->mi[0]->interinter_comp.wedge_index;
+        wedge_rd += RDCOST(x->rdmult, svt_aom_calc_masked_type_cost(cm, xd, &tmp_mbmi, mode_costs), 0);
+        if (wedge_rd < best_rd) {
+            best_rd   = wedge_rd;
+            best_type = MD_COMP_WEDGE;
+            // Carry the selected wedge out
+            best_comp->wedge_sign  = xd->mi[0]->interinter_comp.wedge_sign;
+            best_comp->wedge_index = xd->mi[0]->interinter_comp.wedge_index;
+        }
+    }
+
+    xd->mi[0]->interinter_comp = saved_comp;
     return best_type;
 }
 
@@ -1908,183 +1550,71 @@ SvtErrorType svt_aom_inter_prediction(SequenceControlSet* scs, PictureControlSet
     return SVT_ErrorNone;
 }
 
+// Builds the two single-ref luma predictions used by the inter-inter masked compound search, plus
+// residual1 = src - pred1 and diff10 = pred1 - pred0, via avm's
+// get_inter_predictor_masked_compound_y(). As in avm this is a 16-bit-only path (16-bit reference
+// pictures and pcs->input_frame16bit as the source) regardless of the input bit depth, so the
+// results land in x->comp_rd_buffer.* rather than in svt's bit-depth-dependent ctx buffers.
+// Returns true if the search should be skipped because the two predictions are too similar.
 bool svt_aom_calc_pred_masked_compound(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidate* cand) {
-    SequenceControlSet* scs     = pcs->scs;
-    uint8_t             hbd_md  = ctx->hbd_md == SVT_DUAL_BIT_MD ? SVT_8_BIT_MD : ctx->hbd_md;
-    PictureBufferDesc*  src_pic = hbd_md ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
-    uint32_t            bwidth  = ctx->blk_geom->bwidth;
-    uint32_t            bheight = ctx->blk_geom->bheight;
-    PictureBufferDesc   pred_desc;
-    pred_desc.border   = 0;
-    pred_desc.y_stride = bwidth;
+    MACROBLOCK* const         x      = ctx->av2x;
+    MACROBLOCKD* const        xd     = &x->e_mbd;
+    const BLOCK_SIZE          bsize  = av1_to_av2_bsize[ctx->blk_geom->bsize];
+    const int                 stride = block_size_wide[bsize];
+    const uint32_t            bwidth = ctx->blk_geom->bwidth;
+    const uint32_t            bheight = ctx->blk_geom->bheight;
 
-    const Mv           mv_0      = {.as_int = cand->block_mi.mv[0].as_int};
-    const Mv           mv_1      = {.as_int = cand->block_mi.mv[1].as_int};
-    PictureBufferDesc* ref_pic_0 = svt_aom_get_ref_pic_buffer(pcs, cand->block_mi.ref_frame[0]);
-    PictureBufferDesc* ref_pic_1 = svt_aom_get_ref_pic_buffer(pcs, cand->block_mi.ref_frame[1]);
-
-    bool found_l0 = false;
-    for (int bufi = 0; bufi < ctx->cmp_store.pred0_cnt; bufi++) {
-        if (mv_0.as_int == ctx->cmp_store.pred0_mv[bufi].as_int) {
-            found_l0   = true;
-            ctx->pred0 = ctx->cmp_store.pred0_buf[bufi];
-            break;
-        }
+    PictureBufferDesc* ref_pic_0 = svt_aom_get_ref_pic16b_buffer(pcs, cand->block_mi.ref_frame[0]);
+    PictureBufferDesc* ref_pic_1 = svt_aom_get_ref_pic16b_buffer(pcs, cand->block_mi.ref_frame[1]);
+    if (!ref_pic_0 || !ref_pic_1) {
+        return true;
     }
 
-    if (!found_l0) {
-        svt_aom_assert_err(ctx->cmp_store.pred0_cnt < 4, "compound store full \n");
-        ctx->cmp_store.pred0_mv[ctx->cmp_store.pred0_cnt].as_int = mv_0.as_int;
-        ctx->pred0                                               = ctx->cmp_store.pred0_buf[ctx->cmp_store.pred0_cnt++];
-    }
+    // avm builds the predictions straight off xd, so point it at this candidate and at the 16-bit
+    // reference pictures for the duration of the call. av2_build_inter_predictor_single_buf_y()
+    // only ever reads xd->mi[0], and never writes it, so the SAVE/SET/RESTORE_MI pointer swap MD
+    // uses is enough - no need to copy the MB_MODE_INFO in and out.
+    MB_MODE_INFO*             mi0org;
+    struct macroblockd_plane* pd         = &xd->plane[0];
+    const struct buf_2d       saved_pre0 = pd->pre[0];
+    const struct buf_2d       saved_pre1 = pd->pre[1];
 
-    pred_desc.y_buffer = ctx->pred0;
+    SAVE_MI(mi0org, xd->mi[0]);
+    SET_MI(xd->mi[0], &cand->mbmi);
 
-    //we call the regular inter prediction path here(no compound)
-    if (!found_l0) {
-        // Generate unipred prediction for the first ref. Therefore, copy settings from candidate and force
-        // it to be a unipred candidate.
-        BlockModeInfo block_mi      = cand->block_mi;
-        block_mi.ref_frame[1]       = SV1_NONE_FRAME;
-        block_mi.mode               = cand->block_mi.mode == SV1_GLOBAL_GLOBALMV ? SV1_GLOBALMV : SV1_NEWMV;
-        block_mi.is_interintra_used = 0;
-        block_mi.interp_filters     = 0;
-        svt_aom_inter_prediction(scs,
-                                 pcs,
-                                 &block_mi,
-                                 &cand->wm_params_l0,
-                                 NULL,
-                                 ctx->blk_ptr,
-                                 ctx->blk_geom->bsize,
-                                 ctx->shape,
-                                 false, //use_precomputed_ii
-                                 ctx,
-                                 NULL,
-                                 NULL,
-                                 NULL,
-                                 ref_pic_0,
-                                 NULL, // Doing unipred prediction for first ref
-                                 ctx->blk_org_x,
-                                 ctx->blk_org_y,
-                                 &pred_desc, //output
-                                 0, //output org_x,
-                                 0, //output org_y,
-                                 PICTURE_BUFFER_DESC_LUMA_MASK,
-                                 hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT,
-                                 0); // is_16bit_pipeline
-    }
+    pd->pre[0].buf0        = (uint16_t*)ref_pic_0->y_buffer;
+    pd->pre[0].buf         = (uint16_t*)ref_pic_0->y_buffer;
+    pd->pre[0].stride      = (int)ref_pic_0->y_stride;
+    pd->pre[0].width       = (int)ref_pic_0->width;
+    pd->pre[0].height      = (int)ref_pic_0->height;
+    pd->pre[0].crop_width  = (int)ref_pic_0->width;
+    pd->pre[0].crop_height = (int)ref_pic_0->height;
+    pd->pre[1].buf0        = (uint16_t*)ref_pic_1->y_buffer;
+    pd->pre[1].buf         = (uint16_t*)ref_pic_1->y_buffer;
+    pd->pre[1].stride      = (int)ref_pic_1->y_stride;
+    pd->pre[1].width       = (int)ref_pic_1->width;
+    pd->pre[1].height      = (int)ref_pic_1->height;
+    pd->pre[1].crop_width  = (int)ref_pic_1->width;
+    pd->pre[1].crop_height = (int)ref_pic_1->height;
 
-    bool found_l1 = false;
-    for (int bufi = 0; bufi < ctx->cmp_store.pred1_cnt; bufi++) {
-        if (mv_1.as_int == ctx->cmp_store.pred1_mv[bufi].as_int) {
-            found_l1   = true;
-            ctx->pred1 = ctx->cmp_store.pred1_buf[bufi];
-            break;
-        }
-    }
+    get_inter_predictor_masked_compound_y(x,
+                                         bsize,
+                                         x->comp_rd_buffer.pred0,
+                                         x->comp_rd_buffer.pred1,
+                                         x->comp_rd_buffer.residual1,
+                                         x->comp_rd_buffer.diff10,
+                                         stride);
 
-    if (!found_l1) {
-        svt_aom_assert_err(ctx->cmp_store.pred1_cnt < 4, "compound store full \n");
-        ctx->cmp_store.pred1_mv[ctx->cmp_store.pred1_cnt].as_int = mv_1.as_int;
-        ctx->pred1                                               = ctx->cmp_store.pred1_buf[ctx->cmp_store.pred1_cnt++];
-    }
+    RESTORE_MI(xd->mi[0], mi0org);
+    pd->pre[0] = saved_pre0;
+    pd->pre[1] = saved_pre1;
 
-    //ref1 prediction
-    pred_desc.y_buffer = ctx->pred1;
+    // Skip the mask search when the two predictions are nearly identical. The threshold is applied
+    // on the sample values as stored, which for an 8-bit input are unchanged by the 16-bit path.
+    const uint32_t pred0_to_pred1_dist = sad_16b_kernel(
+        x->comp_rd_buffer.pred0, stride, x->comp_rd_buffer.pred1, stride, bheight, bwidth);
 
-    //we call the regular inter prediction path here(no compound)
-    if (!found_l1) {
-        // Generate unipred prediction for the second ref. Therefore, copy settings from candidate and force
-        // it to be a unipred candidate. Overwrite the ref frame and MV so that the prediction is for the
-        // second ref.
-        BlockModeInfo block_mi      = cand->block_mi;
-        block_mi.mv[0]              = block_mi.mv[1];
-        block_mi.ref_frame[0]       = block_mi.ref_frame[1];
-        block_mi.ref_frame[1]       = SV1_NONE_FRAME;
-        block_mi.mode               = cand->block_mi.mode == SV1_GLOBAL_GLOBALMV ? SV1_GLOBALMV : SV1_NEWMV;
-        block_mi.is_interintra_used = 0;
-        block_mi.interp_filters     = 0;
-        svt_aom_inter_prediction(scs,
-                                 pcs,
-                                 &block_mi,
-                                 &cand->wm_params_l1,
-                                 NULL,
-                                 ctx->blk_ptr,
-                                 ctx->blk_geom->bsize,
-                                 ctx->shape,
-                                 false, //use_precomputed_ii
-                                 ctx,
-                                 NULL,
-                                 NULL,
-                                 NULL,
-                                 ref_pic_1,
-                                 NULL, // Doing unipred prediction for second ref
-                                 ctx->blk_org_x,
-                                 ctx->blk_org_y,
-                                 &pred_desc, //output
-                                 0, //output org_x,
-                                 0, //output org_y,
-                                 PICTURE_BUFFER_DESC_LUMA_MASK,
-                                 hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT,
-                                 0); // is_16bit_pipeline
-    }
-
-    bool     exit_compound_prep  = false;
-    uint32_t pred0_to_pred1_dist = 0;
-
-    if (hbd_md) {
-        pred0_to_pred1_dist = sad_16b_kernel(
-            (uint16_t*)ctx->pred0, bwidth, (uint16_t*)ctx->pred1, bwidth, bheight, bwidth);
-    } else {
-        pred0_to_pred1_dist = svt_nxm_sad_kernel(ctx->pred0, bwidth, ctx->pred1, bwidth, bheight, bwidth);
-    }
-
-    if (pred0_to_pred1_dist < (bheight * bwidth * ctx->inter_comp_ctrls.pred0_to_pred1_mult)) {
-        exit_compound_prep = true;
-        return exit_compound_prep;
-    }
-
-#if CONFIG_ENABLE_HIGH_BIT_DEPTH
-    if (hbd_md) {
-        uint16_t* src_buf_hbd = (uint16_t*)src_pic->y_buffer + (ctx->blk_org_x) + (ctx->blk_org_y) * src_pic->y_stride;
-        svt_aom_highbd_subtract_block(bheight,
-                                      bwidth,
-                                      ctx->residual1,
-                                      bwidth,
-                                      (uint8_t*)src_buf_hbd,
-                                      src_pic->y_stride,
-                                      (uint8_t*)ctx->pred1,
-                                      bwidth,
-                                      SVT_TEN_BIT);
-        svt_aom_highbd_subtract_block(bheight,
-                                      bwidth,
-                                      ctx->diff10,
-                                      bwidth,
-                                      (uint8_t*)ctx->pred1,
-                                      bwidth,
-                                      (uint8_t*)ctx->pred0,
-                                      bwidth,
-                                      SVT_TEN_BIT);
-    } else
-#endif
-    {
-        uint8_t* src_buf = src_pic->y_buffer + (ctx->blk_org_x) + (ctx->blk_org_y) * src_pic->y_stride;
-        svt_aom_subtract_block(bheight, bwidth, ctx->residual1, bwidth, src_buf, src_pic->y_stride, ctx->pred1, bwidth);
-        svt_aom_subtract_block(bheight, bwidth, ctx->diff10, bwidth, ctx->pred1, bwidth, ctx->pred0, bwidth);
-    }
-
-    return exit_compound_prep;
-}
-
-void svt_aom_search_compound_diff_wedge(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidate* cand) {
-    pick_interinter_mask(pcs,
-                         ctx,
-                         &cand->block_mi.interinter_comp,
-                         ctx->blk_geom->bsize,
-                         ctx->pred0,
-                         ctx->pred1,
-                         ctx->residual1,
-                         ctx->diff10);
+    return pred0_to_pred1_dist < (bheight * bwidth * ctx->inter_comp_ctrls.pred0_to_pred1_mult);
 }
 
 void av2_enc_build_inter_predictor(const AV2_COMMON* cm, MACROBLOCKD* xd, int mi_row, int mi_col, const BUFFER_SET* ctx,

@@ -104,7 +104,8 @@ typedef struct InterCompCtrls {
     uint16_t max_mv_length;
     // Skip MVP compound based on ref frame type and neighbour ref frame types
     bool skip_on_ref_info;
-    // if true, use rate @ compound params derivation
+    // No longer honored: the ported avm mask search (see svt_aom_determine_best_compound_type)
+    // always scores with avm's rd model, as avm does.
     bool use_rate;
 #if !CONFIG_REMOVE_DIST_WTD_COMP
     // no distance for symteric refs
@@ -586,20 +587,6 @@ typedef struct Mds0Ctrls {
     uint16_t dist_to_cost_th;
 } Mds0Ctrls;
 
-typedef struct CompoundPredictionStore {
-    //avoid doing Unipred prediction for redundant MV
-    //example: NRST_NRST:  (0,0) (1,2)
-    //         NEAR_NEAR:  (1,0) (1,2)
-    //pred1 for NEAR_NEAR could be retrived from  NRST_NRST
-    uint8_t  pred0_cnt; //actual size for available predictions
-    uint8_t* pred0_buf[4]; //stores prediction for up to 4 different MVs (NEAREST + 3 NEAR)
-    Mv       pred0_mv[4]; //MVs for availble predictions
-
-    uint8_t  pred1_cnt;
-    uint8_t* pred1_buf[4];
-    Mv       pred1_mv[4];
-} CompoundPredictionStore;
-
 typedef struct RD_INFO {
     int64_t rd_cost;
     bool    valid;
@@ -814,13 +801,8 @@ typedef struct ModeDecisionContext {
     // set to 1 once the packing of 10bit source is done for each SB
     uint8_t  hbd_pack_done;
     uint16_t tile_index;
-    // Store buffers for inter-inter compound search
-    CompoundPredictionStore cmp_store;
-
-    uint8_t*  pred0;
-    uint8_t*  pred1;
-    int16_t*  residual1;
-    int16_t*  diff10;
+    // Seg mask the final DIFFWTD prediction writes into. The inter-inter compound search itself
+    // uses the avm buffers in ctx->av2x->comp_rd_buffer.
     uint8_t*  diffwtd_seg_mask;
     MdStage   md_stage;
     uint32_t* cand_buff_indices[CAND_CLASS_TOTAL];
