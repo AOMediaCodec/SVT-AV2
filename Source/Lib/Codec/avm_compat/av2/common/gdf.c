@@ -110,7 +110,23 @@ void init_gdf(AV2_COMMON* cm) {
     gi->err_stride    = gi->gdf_unit_size + GDF_ERR_STRIDE_MARGIN;
 }
 
-SvtErrorType alloc_gdf_buffers(GdfInfo* gi) {
+static SvtErrorType alloc_gdf_line_buffers(GDFLineBuffers* glbs, int frame_width) {
+    const int row_len = frame_width + 2 * GDF_TEST_EXTRA_HOR_BORDER;
+    for (int i = 0; i < GDF_TEST_EXTRA_VER_BORDER; ++i) {
+        SVT_MALLOC(glbs->gdf_save_above[i], row_len * sizeof(*glbs->gdf_save_above[i]));
+        SVT_MALLOC(glbs->gdf_save_below[i], row_len * sizeof(*glbs->gdf_save_below[i]));
+    }
+    return SVT_ErrorNone;
+}
+
+static void free_gdf_line_buffers(GDFLineBuffers* glbs) {
+    for (int i = 0; i < GDF_TEST_EXTRA_VER_BORDER; ++i) {
+        SVT_FREE(glbs->gdf_save_above[i]);
+        SVT_FREE(glbs->gdf_save_below[i]);
+    }
+}
+
+SvtErrorType alloc_gdf_buffers(GdfInfo* gi, int frame_width) {
     free_gdf_buffers(gi);
     SVT_MALLOC_ARRAY(gi->lap_ptr, GDF_NET_INP_GRD_NUM);
     const int lap_buf_height = (gi->err_height >> 1) + 2;
@@ -121,7 +137,10 @@ SvtErrorType alloc_gdf_buffers(GdfInfo* gi) {
     SVT_CALLOC_ALIGNED_ARRAY(gi->cls_ptr, (size_t)cls_buf_height * gi->cls_stride);
     SVT_CALLOC_ALIGNED_ARRAY(gi->err_ptr, (size_t)gi->err_height * gi->err_stride);
     SVT_CALLOC_ARRAY(gi->gdf_block_flags, gi->gdf_block_num);
-    SVT_MALLOC(gi->glbs, sizeof(GDFLineBuffers));
+    SVT_CALLOC(gi->glbs, 1, sizeof(GDFLineBuffers));
+    if (alloc_gdf_line_buffers(gi->glbs, frame_width) != SVT_ErrorNone) {
+        return SVT_ErrorInsufficientResources;
+    }
     SVT_MALLOC(
         gi->tmp_save_left,
         (gi->gdf_unit_size + 2 * GDF_TEST_EXTRA_VER_BORDER) * GDF_TEST_EXTRA_HOR_BORDER * sizeof(*gi->tmp_save_left));
@@ -141,7 +160,10 @@ void free_gdf_buffers(GdfInfo* gi) {
     SVT_FREE_ALIGNED(gi->cls_ptr);
     SVT_FREE_ALIGNED(gi->err_ptr);
     SVT_FREE(gi->gdf_block_flags);
-    SVT_FREE(gi->glbs);
+    if (gi->glbs != NULL) {
+        free_gdf_line_buffers(gi->glbs);
+        SVT_FREE(gi->glbs);
+    }
     SVT_FREE(gi->tmp_save_left);
     SVT_FREE(gi->tmp_save_right);
 }

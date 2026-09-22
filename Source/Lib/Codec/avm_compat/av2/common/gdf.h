@@ -34,7 +34,7 @@ void init_gdf(AV2_COMMON* cm);
 /*!\brief Function to allocate memory storing block's expected coding error of
  * GDF
  */
-SvtErrorType alloc_gdf_buffers(GdfInfo* gi);
+SvtErrorType alloc_gdf_buffers(GdfInfo* gi, int frame_width);
 
 /*!\brief Function to free memory storing block's expected coding error of GDF
  */
