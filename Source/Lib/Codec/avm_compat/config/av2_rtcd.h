@@ -61,7 +61,10 @@ RTCD_EXTERN int64_t (*av2_highbd_block_error)(const tran_low_t* coeff, const tra
 
 uint64_t av2_tx_cache_hash_c(const int16_t* residual, int stride, int tx_w, int tx_h, int qindex, int txb_skip_ctx,
                              int dc_sign_ctx);
-#define av2_tx_cache_hash av2_tx_cache_hash_c
+uint64_t av2_tx_cache_hash_sse4_2(const int16_t* residual, int stride, int tx_w, int tx_h, int qindex,
+                                  int txb_skip_ctx, int dc_sign_ctx);
+RTCD_EXTERN uint64_t (*av2_tx_cache_hash)(const int16_t* residual, int stride, int tx_w, int tx_h, int qindex,
+                                          int txb_skip_ctx, int dc_sign_ctx);
 
 void av2_build_compound_diffwtd_mask_d16_c(uint8_t* mask, DIFFWTD_MASK_TYPE mask_type, const CONV_BUF_TYPE* src0,
                                            int src0_stride, const CONV_BUF_TYPE* src1, int src1_stride, int h, int w,
