@@ -422,7 +422,8 @@ MD_COMP_TYPE svt_aom_determine_best_compound_type(PictureControlSet* pcs, ModeDe
 
     if (tot_comp_types == MD_COMP_TYPES && get_wedge_types_lookup(av2_bsize) > 0) {
         uint64_t wedge_sse = UINT64_MAX;
-        int64_t  wedge_rd  = pick_interinter_wedge(x, av2_bsize, pred0, pred1, residual1, diff10, &wedge_sse);
+        int64_t  wedge_rd  = pick_interinter_wedge(
+            x, av2_bsize, pred0, pred1, residual1, diff10, &wedge_sse, ctx->inter_comp_ctrls.fast_wedge_sign);
         tmp_mbmi.comp_group_idx              = 1;
         tmp_mbmi.interinter_comp.type        = COMPOUND_WEDGE;
         tmp_mbmi.interinter_comp.wedge_index = xd->mi[0]->interinter_comp.wedge_index;

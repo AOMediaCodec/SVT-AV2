@@ -243,7 +243,7 @@ static int64_t pick_wedge(/*const AV2_COMP *const cpi,*/ const MACROBLOCK *const
                           int8_t *const best_wedge_sign,
                           int8_t *const best_wedge_index,
                           int8_t *const best_boundary_index,
-                          uint64_t *best_sse) {
+                          uint64_t *best_sse, int fast_wedge_sign) {
   const MACROBLOCKD *const xd = &x->e_mbd;
   const struct buf_2d *const src = &x->plane[0].src;
   const int bw = block_size_wide[bsize];
@@ -266,13 +266,30 @@ static int64_t pick_wedge(/*const AV2_COMP *const cpi,*/ const MACROBLOCK *const
                             bw, xd->bd);
   int16_t *ds = residual0;
 
+  // svt speed feature, not in avm: with fast_wedge_sign the sign that minimises
+  // the wedge sse is derived from the residuals instead of being searched, so
+  // only one sign is scored per wedge index rather than both. sign_limit has to
+  // be taken before the delta squares overwrite residual0 (ds aliases it).
+  const int64_t sign_limit =
+      fast_wedge_sign ? ((int64_t)svt_aom_sum_squares_i16(residual0, N) -
+                         (int64_t)svt_aom_sum_squares_i16(residual1, N)) *
+                            (1 << WEDGE_WEIGHT_BITS) / 2
+                      : 0;
+
   av2_wedge_compute_delta_squares(ds, residual0, residual1, N);
 
   for (wedge_index = 0; wedge_index < wedge_types; ++wedge_index) {
     int k = get_wedge_boundary_type(bsize);
 
+    int8_t sign_first = 0, sign_last = 1;
+    if (fast_wedge_sign) {
+      mask = av2_get_all_contiguous_soft_mask(wedge_index, 0, bsize, k);
+      sign_first = sign_last =
+          svt_av2_wedge_sign_from_residuals(ds, mask, N, sign_limit);
+    }
+
     // rd-estimation based wedge_sign selection
-    for (wedge_sign = 0; wedge_sign < 2; wedge_sign++) {
+    for (wedge_sign = sign_first; wedge_sign <= sign_last; wedge_sign++) {
       mask =
           av2_get_all_contiguous_soft_mask(wedge_index, wedge_sign, bsize, k);
       sse = av2_wedge_sse_from_residuals(residual1, diff10, mask, N);
@@ -351,7 +368,7 @@ static int64_t pick_wedge(/*const AV2_COMP *const cpi,*/ const MACROBLOCK *const
     /*const AV2_COMP *const cpi,*/ MACROBLOCK *const x, const BLOCK_SIZE bsize,
     const uint16_t *const p0, const uint16_t *const p1,
     const int16_t *const residual1, const int16_t *const diff10,
-    uint64_t *best_sse) {
+    uint64_t *best_sse, int fast_wedge_sign) {
   MACROBLOCKD *const xd = &x->e_mbd;
   MB_MODE_INFO *const mbmi = xd->mi[0];
   // const int bw = block_size_wide[bsize];
@@ -373,7 +390,7 @@ static int64_t pick_wedge(/*const AV2_COMP *const cpi,*/ const MACROBLOCK *const
   //                              &wedge_index, &boundary_index, best_sse);
   // } else {
   rd = pick_wedge(/*cpi,*/ x, bsize, p0, residual1, diff10, &wedge_sign,
-                  &wedge_index, &boundary_index, best_sse);
+                  &wedge_index, &boundary_index, best_sse, fast_wedge_sign);
   // }
 
   mbmi->interinter_comp.wedge_sign = wedge_sign;

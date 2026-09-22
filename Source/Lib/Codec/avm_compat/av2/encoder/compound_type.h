@@ -60,9 +60,12 @@ void svt_avm_model_rd_masked_compound(const MACROBLOCK *const x, const BLOCK_SIZ
 // Ported subset used by svt's inter-inter compound search. The mask parameters
 // are written to xd->mi[0]->interinter_comp; pick_interinter_seg additionally
 // writes the winning DIFFWTD mask to xd->seg_mask.
+// fast_wedge_sign is an svt speed feature with no avm counterpart: 0 scores both
+// signs of every wedge index as avm does, 1 derives the sign from the residuals
+// and so halves the number of wedge evaluations.
 int64_t pick_interinter_wedge(MACROBLOCK *const x, const BLOCK_SIZE bsize, const uint16_t *const p0,
                               const uint16_t *const p1, const int16_t *const residual1,
-                              const int16_t *const diff10, uint64_t *best_sse);
+                              const int16_t *const diff10, uint64_t *best_sse, int fast_wedge_sign);
 
 int64_t pick_interinter_seg(MACROBLOCK *const x, const BLOCK_SIZE bsize, const uint16_t *const p0,
                             const uint16_t *const p1, const int16_t *const residual1, const int16_t *const diff10,

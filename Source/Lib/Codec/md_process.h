@@ -107,6 +107,9 @@ typedef struct InterCompCtrls {
     // No longer honored: the ported avm mask search (see svt_aom_determine_best_compound_type)
     // always scores with avm's rd model, as avm does.
     bool use_rate;
+    // Wedge sign selection in the mask search. false: score both signs of every wedge index, as avm
+    // does. true: derive the sign from the residuals, halving the wedge evaluations.
+    bool fast_wedge_sign;
 #if !CONFIG_REMOVE_DIST_WTD_COMP
     // no distance for symteric refs
     bool no_sym_dist;
