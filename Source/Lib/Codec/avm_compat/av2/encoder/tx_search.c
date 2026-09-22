@@ -2987,7 +2987,7 @@ static void search_cctx_type(const AV2_COMMON *cm /*const AV2_COMP *cpi*/, MACRO
   tran_low_t *best_dqcoeff_c2 = this_dqcoeff_c2;
 
   //
-  //   buffers  - p_c1/p_c2->dqcoeff must still be the candidate's own. When
+  //   buffers  - p_c1/p_c2->qcoeff and ->dqcoeff must still be the candidate's
   // below is excluded by the caller's own capture gate, and recon_intra() un-rotates in place, which
   const int svt_hand_over =
       p_c1->qcoeff == x->svt_cctx_reuse_qcoeff[0] &&
@@ -3159,7 +3159,7 @@ static void search_cctx_type(const AV2_COMMON *cm /*const AV2_COMP *cpi*/, MACRO
   p_c1->dqcoeff = best_dqcoeff_c1;
   p_c2->dqcoeff = best_dqcoeff_c2;
 
-  // only, for two reasons: the CfL chroma search (cfl_uv_txfm_rd, tx_loop.c)
+  // write-back for such a block, because cfl_win_capture_allowed (tx_loop.c)
   if (svt_hand_over) {
     if (best_qcoeff_c1 != orig_qcoeff_c1) {
       memcpy(orig_qcoeff_c1 + BLOCK_OFFSET(block),
@@ -4215,6 +4215,7 @@ static AVM_INLINE void block_rd_txfm_joint_uv(int dummy_plane, int block,
   }
 
   // transform entirely (av2_encode_sb leaves skip_mode at 1 only when skip_txfm is already set, and
+  // block either: the caller's rd_stats_uv (tx_loop.c) is a local that is written by av2_txfm_uvrd
   const int svt_skip_mode_blk =
       xd->mi[0]->skip_mode == 1 && xd->mi[0]->skip_txfm[xd->tree_type == CHROMA_PART];
   //if (!rd_stats_uv[0].skip_txfm || !rd_stats_uv[1].skip_txfm) {
@@ -4545,6 +4546,7 @@ int av2_txfm_uvrd(const AV2_COMMON *const cm /*const AV2_COMP *const cpi*/,
   // (tcq_enable() gates on plane == 0).
   //
   //const int skip_trellis = x->apply_dry_pass_shortcuts;
+  // is_trellis_used() && plane == 0 while that gate already requires plane >= AVM_PLANE_U.
   const int skip_trellis = 1;
   int is_cost_valid = 1;
   if (is_cctx_allowed(cm, xd)) {

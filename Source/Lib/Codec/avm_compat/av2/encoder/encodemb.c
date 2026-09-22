@@ -937,6 +937,7 @@ static void encode_block(ModeDecisionContext* md_ctx, int plane, int block, int 
 
     TX_TYPE tx_type = av2_get_tx_type(
         xd, pd->plane_type, blk_row, blk_col, tx_size, is_reduced_tx_set_used(cm, pd->plane_type));
+    //                md_ctx->cfl_win_*, into av2_encode_block_intra_joint_uv.
     const int svt_reuse_uv = plane >= AVM_PLANE_U && x->svt_cctx_reuse_valid &&
         block == x->svt_cctx_reuse_block && tx_size == x->svt_cctx_reuse_tx_size &&
         is_inter_block(mbmi, xd->tree_type) && is_cctx_allowed(cm, xd) && mbmi->skip_mode != 1 &&
@@ -1900,15 +1901,15 @@ void av2_encode_block_intra_joint_uv(int block, int blk_row, int blk_col,
                       is_reduced_tx_set_used(cm, PLANE_TYPE_UV));
   CctxType cctx_type = av2_get_cctx_type(xd, blk_row, blk_col);
 
-  // coefficients are still the rotated ones, and multi-unit chroma, where recon_intra() would have
+  //               below would score them against p->coeff, which on this path still holds the last
+  // What the marker excludes is multi-unit chroma, where recon_intra() un-rotates dqcoeff in place.
+  // with U at 1, because skip_cctx_eval_based_on_eob (tx_search.h) discards such a rotation before it
   const int svt_reuse_uv = md_ctx->cfl_win_valid && block == md_ctx->cfl_win_block &&
-      tx_size == md_ctx->cfl_win_tx_size && !xd->lossless[xd->mi[0]->segment_id] && !x->seg_skip_block;
+      tx_size == md_ctx->cfl_win_tx_size && !is_trellis_used(args->enable_optimize_b, args->dry_run) &&
+      !xd->lossless[xd->mi[0]->segment_id] && !x->seg_skip_block;
+  // 1, and skip_cctx_eval_based_on_eob (tx_search.h) discards such a rotation before it is scored.
   assert(!svt_reuse_uv || !((*eob_c1 == 0 || *eob_c1 == 1) && cctx_type != CCTX_NONE));
 
-  //av2_subtract_txb(x, AVM_PLANE_U, plane_bsize, blk_col, blk_row, tx_size,
-  //                 cm->width, cm->height, tx_type.primary_tx);
-  //av2_subtract_txb(x, AVM_PLANE_V, plane_bsize, blk_col, blk_row, tx_size,
-  //                 cm->width, cm->height, tx_type.primary_tx);
   if (!svt_reuse_uv) {
     av2_subtract_txb(x, AVM_PLANE_U, plane_bsize, blk_col, blk_row, tx_size,
                      cm->width, cm->height, tx_type.primary_tx /*get_primary_tx_type(tx_type)*/);
