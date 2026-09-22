@@ -154,10 +154,9 @@ static void reset_entropy_coding_picture(EntropyCodingContext* ctx, PictureContr
  *  Bitstream for each block
  *
  ********************************************************************************/
-void* svt_aom_entropy_coding_kernel(void* input_ptr) {
+SvtErrorType svt_aom_entropy_coding_kernel_iter(void* context) {
     // Context & SCS & PCS
-    ThreadContext*        thread_ctx  = (ThreadContext*)input_ptr;
-    EntropyCodingContext* context_ptr = (EntropyCodingContext*)thread_ctx->priv;
+    EntropyCodingContext* context_ptr = (EntropyCodingContext*)context;
 
     // Input
     ObjectWrapper* rest_results_wrapper;
@@ -166,9 +165,11 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
     ObjectWrapper*        entropy_coding_results_wrapper_ptr;
     EntropyCodingResults* entropy_coding_results_ptr;
 
-    for (;;) {
-        // Get Mode Decision Results
-        SVT_GET_FULL_OBJECT(context_ptr->enc_dec_input_fifo_ptr, &rest_results_wrapper);
+    // Get Mode Decision Results
+    const SvtErrorType status = svt_get_full_object(context_ptr->enc_dec_input_fifo_ptr, &rest_results_wrapper);
+    if (status == SVT_NoErrorFifoShutdown) {
+        return status;
+    }
 
         RestResults*        rest_results = (RestResults*)rest_results_wrapper->object_ptr;
         PictureControlSet*  pcs          = (PictureControlSet*)rest_results->pcs_wrapper->object_ptr;
@@ -425,7 +426,14 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
 
         // Release Mode Decision Results
         svt_release_object(rest_results_wrapper);
-    }
+        return SVT_ErrorNone;
+}
 
-    return NULL;
+void* svt_aom_entropy_coding_kernel(void* input_ptr) {
+    ThreadContext* thread_ctx = (ThreadContext*)input_ptr;
+    for (;;) {
+        if (svt_aom_entropy_coding_kernel_iter(thread_ctx->priv) == SVT_NoErrorFifoShutdown) {
+            return NULL;
+        }
+    }
 }

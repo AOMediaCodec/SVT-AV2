@@ -65,6 +65,7 @@ typedef struct EntropyCodingContext {
 SvtErrorType svt_aom_entropy_coding_context_ctor(ThreadContext* thread_ctx, const EncHandle* enc_handle_ptr, int index,
                                                  int demux_index);
 
-void* svt_aom_entropy_coding_kernel(void* input_ptr);
+SvtErrorType svt_aom_entropy_coding_kernel_iter(void* context);
+void*        svt_aom_entropy_coding_kernel(void* input_ptr);
 
 #endif // ec_process_h

@@ -53,10 +53,9 @@ SvtErrorType svt_aom_dlf_context_ctor(ThreadContext* thread_ctx, const EncHandle
 /******************************************************
  * Dlf Kernel
  ******************************************************/
-void* svt_aom_dlf_kernel(void* input_ptr) {
+SvtErrorType svt_aom_dlf_kernel_iter(void* context) {
     // Context & SCS & PCS
-    ThreadContext*      thread_ctx  = (ThreadContext*)input_ptr;
-    DlfContext*         context_ptr = (DlfContext*)thread_ctx->priv;
+    DlfContext*         context_ptr = (DlfContext*)context;
     PictureControlSet*  pcs;
     SequenceControlSet* scs;
 
@@ -68,10 +67,11 @@ void* svt_aom_dlf_kernel(void* input_ptr) {
     ObjectWrapper*     dlf_results_wrapper;
     struct DlfResults* dlf_results;
 
-    // SB Loop variables
-    for (;;) {
-        // Get EncDec Results
-        SVT_GET_FULL_OBJECT(context_ptr->dlf_input_fifo_ptr, &enc_dec_results_wrapper);
+    // Get EncDec Results
+    const SvtErrorType status = svt_get_full_object(context_ptr->dlf_input_fifo_ptr, &enc_dec_results_wrapper);
+    if (status == SVT_NoErrorFifoShutdown) {
+        return status;
+    }
 
         enc_dec_results               = (EncDecResults*)enc_dec_results_wrapper->object_ptr;
         pcs                           = (PictureControlSet*)enc_dec_results->pcs_wrapper->object_ptr;
@@ -155,7 +155,14 @@ void* svt_aom_dlf_kernel(void* input_ptr) {
 
         // Release EncDec Results
         svt_release_object(enc_dec_results_wrapper);
-    }
+        return SVT_ErrorNone;
+}
 
-    return NULL;
+void* svt_aom_dlf_kernel(void* input_ptr) {
+    ThreadContext* thread_ctx = (ThreadContext*)input_ptr;
+    for (;;) {
+        if (svt_aom_dlf_kernel_iter(thread_ctx->priv) == SVT_NoErrorFifoShutdown) {
+            return NULL;
+        }
+    }
 }

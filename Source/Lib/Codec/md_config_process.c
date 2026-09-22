@@ -711,19 +711,20 @@ static void set_primary_ref_frame(AV2_COMMON* const cm) {
  *  Initializations for various flags and variables
  *
  ********************************************************************************/
-void* svt_aom_mode_decision_configuration_kernel(void* input_ptr) {
+SvtErrorType svt_aom_mode_decision_configuration_kernel_iter(void* context) {
     // Context & SCS & PCS
-    ThreadContext*                    thread_ctx  = (ThreadContext*)input_ptr;
-    ModeDecisionConfigurationContext* context_ptr = (ModeDecisionConfigurationContext*)thread_ctx->priv;
+    ModeDecisionConfigurationContext* context_ptr = (ModeDecisionConfigurationContext*)context;
     // Input
     ObjectWrapper* rc_results_wrapper;
 
     // Output
     ObjectWrapper* enc_dec_tasks_wrapper;
 
-    for (;;) {
-        // Get RateControl Results
-        SVT_GET_FULL_OBJECT(context_ptr->rate_control_input_fifo_ptr, &rc_results_wrapper);
+    // Get RateControl Results
+    const SvtErrorType status = svt_get_full_object(context_ptr->rate_control_input_fifo_ptr, &rc_results_wrapper);
+    if (status == SVT_NoErrorFifoShutdown) {
+        return status;
+    }
 
         RateControlResults* rc_results = (RateControlResults*)rc_results_wrapper->object_ptr;
         PictureControlSet*  pcs        = (PictureControlSet*)rc_results->pcs_wrapper->object_ptr;
@@ -911,7 +912,14 @@ void* svt_aom_mode_decision_configuration_kernel(void* input_ptr) {
         }
         // Release Rate Control Results
         svt_release_object(rc_results_wrapper);
-    }
+        return SVT_ErrorNone;
+}
 
-    return NULL;
+void* svt_aom_mode_decision_configuration_kernel(void* input_ptr) {
+    ThreadContext* thread_ctx = (ThreadContext*)input_ptr;
+    for (;;) {
+        if (svt_aom_mode_decision_configuration_kernel_iter(thread_ctx->priv) == SVT_NoErrorFifoShutdown) {
+            return NULL;
+        }
+    }
 }

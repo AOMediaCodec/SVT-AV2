@@ -350,104 +350,111 @@ void svt_av2_publish_reconstruction(PictureControlSet* pcs, Fifo* picture_demux_
 /******************************************************
  * Rest Kernel
  ******************************************************/
-void* svt_aom_rest_kernel(void* input_ptr) {
-    ThreadContext* thread_ctx  = (ThreadContext*)input_ptr;
-    RestContext*   context_ptr = (RestContext*)thread_ctx->priv;
+SvtErrorType svt_aom_rest_kernel_iter(void* context) {
+    RestContext* context_ptr = (RestContext*)context;
 
-    for (;;) {
-        // Get Cdef Results
-        ObjectWrapper* cdef_results_wrapper;
-        SVT_GET_FULL_OBJECT(context_ptr->rest_input_fifo_ptr, &cdef_results_wrapper);
-        CdefResults*             cdef_results = (CdefResults*)cdef_results_wrapper->object_ptr;
-        PictureControlSet*       pcs          = (PictureControlSet*)cdef_results->pcs_wrapper->object_ptr;
-        PictureParentControlSet* ppcs         = pcs->ppcs;
-        SequenceControlSet*      scs          = pcs->scs;
-        // The per-segment LR search is retired; the whole-frame search (svt_av2_lr_search) runs once
-        // after all segments are counted. Per-segment steps here only advance the segment count.
+    // Get Cdef Results
+    ObjectWrapper*     cdef_results_wrapper;
+    const SvtErrorType status = svt_get_full_object(context_ptr->rest_input_fifo_ptr, &cdef_results_wrapper);
+    if (status == SVT_NoErrorFifoShutdown) {
+        return status;
+    }
+    CdefResults*             cdef_results = (CdefResults*)cdef_results_wrapper->object_ptr;
+    PictureControlSet*       pcs          = (PictureControlSet*)cdef_results->pcs_wrapper->object_ptr;
+    PictureParentControlSet* ppcs         = pcs->ppcs;
+    SequenceControlSet*      scs          = pcs->scs;
+    // The per-segment LR search is retired; the whole-frame search (svt_av2_lr_search) runs once
+    // after all segments are counted. Per-segment steps here only advance the segment count.
 
-        // All segment-based search is done: update the processed count; when all are done, run the
-        // whole-frame search + apply.
-        // NOTE: these setup/restore boundary steps mutate the shared recon during search.
-        // Safe for now only, because LR runs single-threaded. If per-segment MT is re-added,
-        // each thread needs its own recon copy (refer to previous use_boundaries_in_rest_search).
-        svt_block_on_mutex(pcs->rest_search_mutex);
-        pcs->tot_seg_searched_rest++;
-        if (pcs->tot_seg_searched_rest == pcs->rest_segments_total_count) {
-            // LR and GDF are separate tools with separate seq-level flags, so gate each on its own
-            // flag rather than nesting GDF inside LR's enable_restoration (GDF must still run when
-            // LR is disabled but enable_gdf is on).
-            bool run_lr  = ppcs->enable_restoration && ppcs->av2_cm->features.allow_intrabc == 0;
-            bool run_gdf = ppcs->av2_cm->seq_params.enable_gdf && ppcs->av2_cm->features.allow_intrabc == 0;
-            if (run_lr || run_gdf) {
-                // Whole-frame loop-restoration: the search fills av2_cm->rst_info, then the apply consumes it.
-                svt_aom_lr_build_shadows(scs, pcs);
-                if (run_gdf) {
-                    svt_av2_gdf_prepare(scs, pcs);
-                }
-                if (run_lr) {
-                    svt_av2_lr_search(scs, pcs);
+    // All segment-based search is done: update the processed count; when all are done, run the
+    // whole-frame search + apply.
+    // NOTE: these setup/restore boundary steps mutate the shared recon during search.
+    // Safe for now only, because LR runs single-threaded. If per-segment MT is re-added,
+    // each thread needs its own recon copy (refer to previous use_boundaries_in_rest_search).
+    svt_block_on_mutex(pcs->rest_search_mutex);
+    pcs->tot_seg_searched_rest++;
+    if (pcs->tot_seg_searched_rest == pcs->rest_segments_total_count) {
+        // LR and GDF are separate tools with separate seq-level flags, so gate each on its own
+        // flag rather than nesting GDF inside LR's enable_restoration (GDF must still run when
+        // LR is disabled but enable_gdf is on).
+        bool run_lr  = ppcs->enable_restoration && ppcs->av2_cm->features.allow_intrabc == 0;
+        bool run_gdf = ppcs->av2_cm->seq_params.enable_gdf && ppcs->av2_cm->features.allow_intrabc == 0;
+        if (run_lr || run_gdf) {
+            // Whole-frame loop-restoration: the search fills av2_cm->rst_info, then the apply consumes it.
+            svt_aom_lr_build_shadows(scs, pcs);
+            if (run_gdf) {
+                svt_av2_gdf_prepare(scs, pcs);
+            }
+            if (run_lr) {
+                svt_av2_lr_search(scs, pcs);
 
-                    // Only need recon if REF pic or recon is output, or TIP OUTPUT is enabled
-                    if (ppcs->is_ref || scs->static_config.recon_enabled || scs->static_config.stat_report ||
-                        allow_tip_direct_output(ppcs->av2_cm)) {
-                        svt_av2_lr_frame(scs, pcs);
-                    }
-                } else {
-                    for (int p = 0; p < MAX_MB_PLANE; p++) {
-                        ppcs->av2_cm->rst_info[p].frame_restoration_type = RESTORE_NONE;
-                        av2_set_lr_tools(
-                            ppcs->av2_cm->seq_params.lr_tools_disable_mask[p > 0 ? 1 : 0], p, &ppcs->av2_cm->features);
-                    }
+                // Only need recon if REF pic or recon is output, or TIP OUTPUT is enabled
+                if (ppcs->is_ref || scs->static_config.recon_enabled || scs->static_config.stat_report ||
+                    allow_tip_direct_output(ppcs->av2_cm)) {
+                    svt_av2_lr_frame(scs, pcs);
                 }
-                if (run_gdf) {
-                    svt_av2_gdf_search(scs, pcs);
-                    // svt_av2_gdf_frame internally skips filtering (but still frees the guided-frame
-                    // snapshot) when this frame is neither a REF pic nor recon output.
-                    svt_av2_gdf_frame(scs, pcs);
-                } else {
-                    ppcs->av2_cm->gdf_info.gdf_mode = 0;
-                }
-                svt_aom_lr_free_shadows(pcs);
             } else {
                 for (int p = 0; p < MAX_MB_PLANE; p++) {
                     ppcs->av2_cm->rst_info[p].frame_restoration_type = RESTORE_NONE;
                     av2_set_lr_tools(
                         ppcs->av2_cm->seq_params.lr_tools_disable_mask[p > 0 ? 1 : 0], p, &ppcs->av2_cm->features);
                 }
+            }
+            if (run_gdf) {
+                svt_av2_gdf_search(scs, pcs);
+                // svt_av2_gdf_frame internally skips filtering (but still frees the guided-frame
+                // snapshot) when this frame is neither a REF pic nor recon output.
+                svt_av2_gdf_frame(scs, pcs);
+            } else {
                 ppcs->av2_cm->gdf_info.gdf_mode = 0;
             }
-
-            if (compute_tip_direct_output_mode_RD(ppcs->av2_cm, pcs->input_frame16bit, &pcs->tip_direct_output_rd) !=
-                0) {
-                SVT_LOG("TIP direct-output evaluation failed; retaining normal coding.\n");
+            svt_aom_lr_free_shadows(pcs);
+        } else {
+            for (int p = 0; p < MAX_MB_PLANE; p++) {
+                ppcs->av2_cm->rst_info[p].frame_restoration_type = RESTORE_NONE;
+                av2_set_lr_tools(
+                    ppcs->av2_cm->seq_params.lr_tools_disable_mask[p > 0 ? 1 : 0], p, &ppcs->av2_cm->features);
             }
-            SVT_DELETE(pcs->scaled_input_pic);
+            ppcs->av2_cm->gdf_info.gdf_mode = 0;
+        }
 
-            if (!ppcs->av2_cm->seq_params.enable_tip) {
-                svt_av2_publish_reconstruction(pcs, context_ptr->picture_demux_fifo_ptr);
-            }
+        if (compute_tip_direct_output_mode_RD(ppcs->av2_cm, pcs->input_frame16bit, &pcs->tip_direct_output_rd) != 0) {
+            SVT_LOG("TIP direct-output evaluation failed; retaining normal coding.\n");
+        }
+        SVT_DELETE(pcs->scaled_input_pic);
 
-            int tile_cols = ppcs->av1_cm->tiles_info.tile_cols;
-            int tile_rows = ppcs->av1_cm->tiles_info.tile_rows;
+        if (!ppcs->av2_cm->seq_params.enable_tip) {
+            svt_av2_publish_reconstruction(pcs, context_ptr->picture_demux_fifo_ptr);
+        }
 
-            for (int tile_row_idx = 0; tile_row_idx < tile_rows; tile_row_idx++) {
-                for (int tile_col_idx = 0; tile_col_idx < tile_cols; tile_col_idx++) {
-                    const int      tile_idx = tile_row_idx * tile_cols + tile_col_idx;
-                    ObjectWrapper* rest_results_wrapper;
-                    svt_get_empty_object(context_ptr->rest_output_fifo_ptr, &rest_results_wrapper);
-                    RestResults* rest_results = (RestResults*)rest_results_wrapper->object_ptr;
-                    rest_results->pcs_wrapper = cdef_results->pcs_wrapper;
-                    rest_results->tile_index  = tile_idx;
-                    // Post Rest Results
-                    svt_post_full_object(rest_results_wrapper);
-                }
+        int tile_cols = ppcs->av1_cm->tiles_info.tile_cols;
+        int tile_rows = ppcs->av1_cm->tiles_info.tile_rows;
+
+        for (int tile_row_idx = 0; tile_row_idx < tile_rows; tile_row_idx++) {
+            for (int tile_col_idx = 0; tile_col_idx < tile_cols; tile_col_idx++) {
+                const int      tile_idx = tile_row_idx * tile_cols + tile_col_idx;
+                ObjectWrapper* rest_results_wrapper;
+                svt_get_empty_object(context_ptr->rest_output_fifo_ptr, &rest_results_wrapper);
+                RestResults* rest_results = (RestResults*)rest_results_wrapper->object_ptr;
+                rest_results->pcs_wrapper = cdef_results->pcs_wrapper;
+                rest_results->tile_index  = tile_idx;
+                // Post Rest Results
+                svt_post_full_object(rest_results_wrapper);
             }
         }
-        svt_release_mutex(pcs->rest_search_mutex);
-
-        // Release input Results
-        svt_release_object(cdef_results_wrapper);
     }
+    svt_release_mutex(pcs->rest_search_mutex);
 
-    return NULL;
+    // Release input Results
+    svt_release_object(cdef_results_wrapper);
+    return SVT_ErrorNone;
+}
+
+void* svt_aom_rest_kernel(void* input_ptr) {
+    ThreadContext* thread_ctx = (ThreadContext*)input_ptr;
+    for (;;) {
+        if (svt_aom_rest_kernel_iter(thread_ctx->priv) == SVT_NoErrorFifoShutdown) {
+            return NULL;
+        }
+    }
 }

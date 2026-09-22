@@ -83,10 +83,9 @@ SvtErrorType svt_aom_cdef_context_ctor(ThreadContext* thread_ctx, const EncHandl
 /******************************************************
  * CDEF Kernel
  ******************************************************/
-void* svt_aom_cdef_kernel(void* input_ptr) {
+SvtErrorType svt_aom_cdef_kernel_iter(void* context) {
     // Context & SCS & PCS
-    ThreadContext*      thread_ctx  = (ThreadContext*)input_ptr;
-    CdefContext*        context_ptr = (CdefContext*)thread_ctx->priv;
+    CdefContext*        context_ptr = (CdefContext*)context;
     PictureControlSet*  pcs;
     SequenceControlSet* scs;
 
@@ -98,13 +97,13 @@ void* svt_aom_cdef_kernel(void* input_ptr) {
     ObjectWrapper* cdef_results_wrapper;
     CdefResults*   cdef_results;
 
-    // SB Loop variables
+    FrameHeader* frm_hdr;
 
-    for (;;) {
-        FrameHeader* frm_hdr;
-
-        // Get DLF Results
-        SVT_GET_FULL_OBJECT(context_ptr->cdef_input_fifo_ptr, &dlf_results_wrapper);
+    // Get DLF Results
+    const SvtErrorType status = svt_get_full_object(context_ptr->cdef_input_fifo_ptr, &dlf_results_wrapper);
+    if (status == SVT_NoErrorFifoShutdown) {
+        return status;
+    }
 
         dlf_results                   = (DlfResults*)dlf_results_wrapper->object_ptr;
         pcs                           = (PictureControlSet*)dlf_results->pcs_wrapper->object_ptr;
@@ -229,7 +228,14 @@ void* svt_aom_cdef_kernel(void* input_ptr) {
 
         // Release Dlf Results
         svt_release_object(dlf_results_wrapper);
-    }
+        return SVT_ErrorNone;
+}
 
-    return NULL;
+void* svt_aom_cdef_kernel(void* input_ptr) {
+    ThreadContext* thread_ctx = (ThreadContext*)input_ptr;
+    for (;;) {
+        if (svt_aom_cdef_kernel_iter(thread_ctx->priv) == SVT_NoErrorFifoShutdown) {
+            return NULL;
+        }
+    }
 }
