@@ -66,6 +66,9 @@ typedef struct ResourceCoordinationContext {
     bool seq_param_change;
     bool video_res_change;
 
+    bool           end_of_sequence_flag;
+    ObjectWrapper* prev_pcs_wrapper_ptr;
+
 } ResourceCoordinationContext;
 
 static void resource_coordination_context_dctor(Ptr p) {
@@ -96,6 +99,7 @@ SvtErrorType svt_aom_resource_coordination_context_ctor(ThreadContext* thread_co
     context_ptr->scs_empty_fifo_ptr          = svt_system_resource_get_producer_fifo(enc_handle_ptr->scs_pool_ptr, 0);
     context_ptr->app_callback_ptr            = enc_handle_ptr->app_callback_ptr;
     context_ptr->picture_number              = 0;
+    context_ptr->prev_pcs_wrapper_ptr        = NULL;
     context_ptr->average_enc_mod             = 0;
     context_ptr->prev_enc_mod                = 0;
     context_ptr->prev_enc_mode_delta         = 0;
@@ -1344,9 +1348,8 @@ static void set_eos_terminating_signals(PictureParentControlSet* pcs) {
  *picture type ...
  *
  ********************************************************************************/
-void* svt_aom_resource_coordination_kernel(void* input_ptr) {
-    ThreadContext*               enc_contxt_ptr = (ThreadContext*)input_ptr;
-    ResourceCoordinationContext* context_ptr    = (ResourceCoordinationContext*)enc_contxt_ptr->priv;
+SvtErrorType svt_aom_resource_coordination_kernel_iter(void* context) {
+    ResourceCoordinationContext* context_ptr = (ResourceCoordinationContext*)context;
 
     ObjectWrapper* pcs_wrapper;
 
@@ -1363,12 +1366,11 @@ void* svt_aom_resource_coordination_kernel(void* input_ptr) {
     ObjectWrapper*               input_pic_wrapper;
     ObjectWrapper*               ref_pic_wrapper;
 
-    bool           end_of_sequence_flag = false;
-    ObjectWrapper* prev_pcs_wrapper_ptr = 0;
-
-    for (;;) {
-        // Get the input command containing 2 input buffers: y8b & rest(uv8b+yuvbitInc)
-        SVT_GET_FULL_OBJECT(context_ptr->input_cmd_fifo_ptr, &eb_input_cmd_wrapper);
+    // Get the input command containing 2 input buffers: y8b & rest(uv8b+yuvbitInc)
+    const SvtErrorType status = svt_get_full_object(context_ptr->input_cmd_fifo_ptr, &eb_input_cmd_wrapper);
+    if (status == SVT_NoErrorFifoShutdown) {
+        return status;
+    }
 
         input_cmd_obj = (InputCommand*)eb_input_cmd_wrapper->object_ptr;
 
@@ -1473,7 +1475,7 @@ void* svt_aom_resource_coordination_kernel(void* input_ptr) {
                                context_ptr->scs_instance->enc_ctx->initial_picture)
             ? 0
             : 1;
-        for (uint8_t loop_index = 0; loop_index <= has_overlay && !end_of_sequence_flag; loop_index++) {
+        for (uint8_t loop_index = 0; loop_index <= has_overlay && !context_ptr->end_of_sequence_flag; loop_index++) {
             // Get a New ParentPCS where we will hold the new input_picture
             svt_get_empty_object(context_ptr->picture_control_set_fifo_ptr, &pcs_wrapper);
 
@@ -1541,7 +1543,7 @@ void* svt_aom_resource_coordination_kernel(void* input_ptr) {
             // make pcs input buffer access the luma8bit part from the Luma8bit Pool
             pcs->enhanced_pic->y_buffer = buff_y8b;
             pcs->input_ptr              = eb_input_ptr;
-            end_of_sequence_flag        = (pcs->input_ptr->flags & SVT_BUFFERFLAG_EOS) ? true : false;
+            context_ptr->end_of_sequence_flag = (pcs->input_ptr->flags & SVT_BUFFERFLAG_EOS) ? true : false;
             // Check whether reference scaling is previously enabled in this recycled parent pcs and
             // restore to non-scale-down default if so.
             if (pcs->frame_resize_enabled) {
@@ -1558,7 +1560,7 @@ void* svt_aom_resource_coordination_kernel(void* input_ptr) {
             pcs->input_pic_wrapper        = input_pic_wrapper;
             //store the y8b warapper to be used for release later
             pcs->y8b_wrapper          = y8b_wrapper;
-            pcs->end_of_sequence_flag = end_of_sequence_flag;
+            pcs->end_of_sequence_flag = context_ptr->end_of_sequence_flag;
             pcs->rc_reset_flag        = false;
             pcs->compute_psnr         = scs->static_config.stat_report;
             pcs->compute_ssim         = scs->static_config.stat_report;
@@ -1611,12 +1613,12 @@ void* svt_aom_resource_coordination_kernel(void* input_ptr) {
             // Rate Control
 
             // Picture Stats
-            if (loop_index == has_overlay || end_of_sequence_flag) {
+            if (loop_index == has_overlay || context_ptr->end_of_sequence_flag) {
                 pcs->picture_number = context_ptr->picture_number++;
             } else {
                 pcs->picture_number = context_ptr->picture_number;
             }
-            if (scs->passes == 2 && !end_of_sequence_flag && scs->static_config.pass == ENC_SECOND_PASS &&
+            if (scs->passes == 2 && !context_ptr->end_of_sequence_flag && scs->static_config.pass == ENC_SECOND_PASS &&
                 scs->static_config.rate_control_mode) {
                 pcs->stat_struct = (scs->twopass.stats_buf_ctx->stats_in_start + pcs->picture_number)->stat_struct;
                 if (pcs->stat_struct.poc != pcs->picture_number) {
@@ -1671,9 +1673,9 @@ void* svt_aom_resource_coordination_kernel(void* input_ptr) {
             if (scs->static_config.pred_structure == LOW_DELAY || scs->static_config.pred_structure == ALL_INTRA) {
                 PictureParentControlSet* ppcs_out = pcs;
 
-                ppcs_out->end_of_sequence_flag = end_of_sequence_flag;
+                ppcs_out->end_of_sequence_flag = context_ptr->end_of_sequence_flag;
                 // since overlay frame has the end of sequence set properly, set the end of sequence to true in the alt ref picture
-                if (ppcs_out->is_overlay && end_of_sequence_flag) {
+                if (ppcs_out->is_overlay && context_ptr->end_of_sequence_flag) {
                     ppcs_out->alt_ref_ppcs_ptr->end_of_sequence_flag = true;
                 }
 
@@ -1699,12 +1701,13 @@ void* svt_aom_resource_coordination_kernel(void* input_ptr) {
                 }
             } else {
                 // Get Empty Output Results Object
-                if (pcs->picture_number > 0 && (prev_pcs_wrapper_ptr != NULL)) {
-                    PictureParentControlSet* ppcs_out = (PictureParentControlSet*)prev_pcs_wrapper_ptr->object_ptr;
+                if (pcs->picture_number > 0 && (context_ptr->prev_pcs_wrapper_ptr != NULL)) {
+                    PictureParentControlSet* ppcs_out = (PictureParentControlSet*)
+                                                            context_ptr->prev_pcs_wrapper_ptr->object_ptr;
 
-                    ppcs_out->end_of_sequence_flag = end_of_sequence_flag;
+                    ppcs_out->end_of_sequence_flag = context_ptr->end_of_sequence_flag;
                     // since overlay frame has the end of sequence set properly, set the end of sequence to true in the alt ref picture
-                    if (ppcs_out->is_overlay && end_of_sequence_flag) {
+                    if (ppcs_out->is_overlay && context_ptr->end_of_sequence_flag) {
                         ppcs_out->alt_ref_ppcs_ptr->end_of_sequence_flag = true;
                     }
 
@@ -1716,27 +1719,35 @@ void* svt_aom_resource_coordination_kernel(void* input_ptr) {
 
                     if (scs->static_config.enable_overlays == true) {
                         // ppcs live_count + 1 for PictureAnalysis & PictureDecision, will svt_release_object(ppcs) at the end of svt_aom_picture_decision_kernel.
-                        svt_object_inc_live_count(prev_pcs_wrapper_ptr, 1);
+                        svt_object_inc_live_count(context_ptr->prev_pcs_wrapper_ptr, 1);
                         svt_object_inc_live_count(
-                            ((PictureParentControlSet*)prev_pcs_wrapper_ptr->object_ptr)->scs_wrapper, 1);
+                            ((PictureParentControlSet*)context_ptr->prev_pcs_wrapper_ptr->object_ptr)->scs_wrapper, 1);
                     }
 
-                    out_results->pcs_wrapper = prev_pcs_wrapper_ptr;
+                    out_results->pcs_wrapper = context_ptr->prev_pcs_wrapper_ptr;
                     // Post the finished Results Object
                     svt_post_full_object(output_wrapper_ptr);
                 }
-                if (end_of_sequence_flag) {
+                if (context_ptr->end_of_sequence_flag) {
                     // When the end of sequence received, there is no need to inject a new PCS.
                     // terminating_picture_number and terminating_sequence_flag_received are set. When all
                     // the pictures in the packetization queue are processed, EOS is signalled to the application.
                     set_eos_terminating_signals(pcs);
                 }
             }
-            prev_pcs_wrapper_ptr = pcs_wrapper;
+            context_ptr->prev_pcs_wrapper_ptr = pcs_wrapper;
         }
         // Release the Input Command
         svt_release_object(eb_input_cmd_wrapper);
-    }
 
-    return NULL;
+        return SVT_ErrorNone;
+}
+
+void* svt_aom_resource_coordination_kernel(void* input_ptr) {
+    ThreadContext* thread_ctx = (ThreadContext*)input_ptr;
+    for (;;) {
+        if (svt_aom_resource_coordination_kernel_iter(thread_ctx->priv) == SVT_NoErrorFifoShutdown) {
+            return NULL;
+        }
+    }
 }

@@ -22,6 +22,7 @@
  ***************************************/
 SvtErrorType svt_aom_picture_decision_context_ctor(ThreadContext* thread_ctx, const EncHandle* enc_handle_ptr,
                                                    uint8_t calc_hist);
+SvtErrorType svt_aom_picture_decision_kernel_iter(void* context);
 void*        svt_aom_picture_decision_kernel(void* input_ptr);
 
 void svt_aom_pad_picture_to_multiple_of_min_blk_size_dimensions(SequenceControlSet* scs, PictureBufferDesc* input_pic);
@@ -140,6 +141,7 @@ typedef struct PictureDecisionContext {
     int32_t  sframe_hier_lvls;
     uint64_t sframe_last_arf;
     bool     next_arf_is_s;
+    int64_t  current_input_poc;
 } PictureDecisionContext;
 
 #endif // pd_process_h

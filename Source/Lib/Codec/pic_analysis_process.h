@@ -23,7 +23,8 @@
 SvtErrorType svt_aom_picture_analysis_context_ctor(ThreadContext* thread_ctx, const EncHandle* enc_handle_ptr,
                                                    int index);
 
-void* svt_aom_picture_analysis_kernel(void* input_ptr);
+SvtErrorType svt_aom_picture_analysis_kernel_iter(void* context);
+void*        svt_aom_picture_analysis_kernel(void* input_ptr);
 
 void svt_aom_downsample_filtering_input_picture(PictureParentControlSet* pcs, PictureBufferDesc* input_padded_pic,
                                                 PictureBufferDesc* quarter_picture_ptr,

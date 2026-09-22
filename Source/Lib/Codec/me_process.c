@@ -90,14 +90,17 @@ SvtErrorType svt_aom_motion_estimation_context_ctor(ThreadContext* thread_ctx, c
  * to the prediction structure pattern.  The Motion Analysis process is multithreaded,
  * so pictures can be processed out of order as long as all inputs are available.
  ************************************************/
-void* svt_aom_motion_estimation_kernel(void* input_ptr) {
-    ThreadContext*             thread_ctx     = (ThreadContext*)input_ptr;
-    MotionEstimationContext_t* me_context_ptr = (MotionEstimationContext_t*)thread_ctx->priv;
+SvtErrorType svt_aom_motion_estimation_kernel_iter(void* context) {
+    MotionEstimationContext_t* me_context_ptr = (MotionEstimationContext_t*)context;
     ObjectWrapper*             in_results_wrapper_ptr;
     ObjectWrapper*             out_results_wrapper;
-    for (;;) {
-        // Get Input Full Object
-        SVT_GET_FULL_OBJECT(me_context_ptr->picture_decision_results_input_fifo_ptr, &in_results_wrapper_ptr);
+
+    // Get Input Full Object
+    const SvtErrorType status = svt_get_full_object(me_context_ptr->picture_decision_results_input_fifo_ptr,
+                                                    &in_results_wrapper_ptr);
+    if (status == SVT_NoErrorFifoShutdown) {
+        return status;
+    }
         PictureDecisionResults*  in_results_ptr = (PictureDecisionResults*)in_results_wrapper_ptr->object_ptr;
         PictureParentControlSet* pcs            = (PictureParentControlSet*)in_results_ptr->pcs_wrapper->object_ptr;
         SequenceControlSet*      scs            = pcs->scs;
@@ -296,7 +299,15 @@ void* svt_aom_motion_estimation_kernel(void* input_ptr) {
             // Release the Input Results
             svt_release_object(in_results_wrapper_ptr);
         }
-    }
 
-    return NULL;
+        return SVT_ErrorNone;
+}
+
+void* svt_aom_motion_estimation_kernel(void* input_ptr) {
+    ThreadContext* thread_ctx = (ThreadContext*)input_ptr;
+    for (;;) {
+        if (svt_aom_motion_estimation_kernel_iter(thread_ctx->priv) == SVT_NoErrorFifoShutdown) {
+            return NULL;
+        }
+    }
 }
