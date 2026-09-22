@@ -43,7 +43,8 @@ typedef struct InLoopMeContext {
 SvtErrorType svt_aom_motion_estimation_context_ctor(ThreadContext* thread_ctx, const EncHandle* enc_handle_ptr,
                                                     int index);
 
-void* svt_aom_motion_estimation_kernel(void* input_ptr);
+SvtErrorType svt_aom_motion_estimation_kernel_iter(void* context);
+void*        svt_aom_motion_estimation_kernel(void* input_ptr);
 
 void svt_aom_gm_pre_processor(PictureParentControlSet* pcs, PictureParentControlSet** pcs_list);
 

@@ -22,7 +22,8 @@ extern "C" {
 SvtErrorType svt_aom_resource_coordination_context_ctor(ThreadContext* thread_ctx, EncHandle* enc_handle_ptr);
 bool         buffer_update_needed(SvtBufferHeaderType* input_buffer, struct SequenceControlSet* scs);
 
-void* svt_aom_resource_coordination_kernel(void* input_ptr);
+SvtErrorType svt_aom_resource_coordination_kernel_iter(void* context);
+void*        svt_aom_resource_coordination_kernel(void* input_ptr);
 #ifdef __cplusplus
 }
 #endif

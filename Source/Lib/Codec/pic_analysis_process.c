@@ -1560,9 +1560,8 @@ void svt_aom_pad_input_pictures(SequenceControlSet* scs, PictureBufferDesc* inpu
  *then used to compute statistics
  *
  ********************************************************************************/
-void* svt_aom_picture_analysis_kernel(void* input_ptr) {
-    ThreadContext*           thread_ctx = (ThreadContext*)input_ptr;
-    PictureAnalysisContext*  pa_ctx     = (PictureAnalysisContext*)thread_ctx->priv;
+SvtErrorType svt_aom_picture_analysis_kernel_iter(void* context) {
+    PictureAnalysisContext*  pa_ctx = (PictureAnalysisContext*)context;
     PictureParentControlSet* pcs;
 
     ObjectWrapper*               in_results_wrapper_ptr;
@@ -1573,9 +1572,12 @@ void* svt_aom_picture_analysis_kernel(void* input_ptr) {
     PictureBufferDesc* input_padded_pic;
     PictureBufferDesc* input_pic;
 
-    for (;;) {
-        // Get Input Full Object
-        SVT_GET_FULL_OBJECT(pa_ctx->resource_coordination_results_input_fifo_ptr, &in_results_wrapper_ptr);
+    // Get Input Full Object
+    const SvtErrorType status = svt_get_full_object(pa_ctx->resource_coordination_results_input_fifo_ptr,
+                                                    &in_results_wrapper_ptr);
+    if (status == SVT_NoErrorFifoShutdown) {
+        return status;
+    }
 
         in_results_ptr = (ResourceCoordinationResults*)in_results_wrapper_ptr->object_ptr;
         pcs            = (PictureParentControlSet*)in_results_ptr->pcs_wrapper->object_ptr;
@@ -1668,6 +1670,15 @@ void* svt_aom_picture_analysis_kernel(void* input_ptr) {
 
         // Post the Full Results Object
         svt_post_full_object(out_results_wrapper);
+
+        return SVT_ErrorNone;
+}
+
+void* svt_aom_picture_analysis_kernel(void* input_ptr) {
+    ThreadContext* thread_ctx = (ThreadContext*)input_ptr;
+    for (;;) {
+        if (svt_aom_picture_analysis_kernel_iter(thread_ctx->priv) == SVT_NoErrorFifoShutdown) {
+            return NULL;
+        }
     }
-    return NULL;
 }

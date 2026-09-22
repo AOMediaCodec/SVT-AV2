@@ -266,6 +266,7 @@ SvtErrorType svt_aom_picture_decision_context_ctor(ThreadContext* thread_ctx, co
     pd_ctx->sframe_hier_lvls                  = 0;
     pd_ctx->sframe_last_arf                   = 0;
     pd_ctx->next_arf_is_s                     = false;
+    pd_ctx->current_input_poc                 = -1;
     return SVT_ErrorNone;
 }
 
@@ -4763,9 +4764,8 @@ static uint32_t calc_ahd_pd(SequenceControlSet* scs, PictureParentControlSet* pc
 *     Pictures is used. The intention here is that any combination of Intra Flag and Scene
 *     Change flag can be coded.
 ***************************************************************************************************/
-void* svt_aom_picture_decision_kernel(void* input_ptr) {
-    ThreadContext*          thread_ctx = (ThreadContext*)input_ptr;
-    PictureDecisionContext* ctx        = (PictureDecisionContext*)thread_ctx->priv;
+SvtErrorType svt_aom_picture_decision_kernel_iter(void* context) {
+    PictureDecisionContext* ctx = (PictureDecisionContext*)context;
 
     PictureParentControlSet* pcs;
 
@@ -4779,11 +4779,13 @@ void* svt_aom_picture_decision_kernel(void* input_ptr) {
     PictureDecisionReorderEntry* queue_entry_ptr;
 
     unsigned int pic_idx;
-    int64_t      current_input_poc = -1;
 
-    for (;;) {
-        // Get Input Full Object
-        SVT_GET_FULL_OBJECT(ctx->picture_analysis_results_input_fifo_ptr, &in_results_wrapper_ptr);
+    // Get Input Full Object
+    const SvtErrorType status = svt_get_full_object(ctx->picture_analysis_results_input_fifo_ptr,
+                                                    &in_results_wrapper_ptr);
+    if (status == SVT_NoErrorFifoShutdown) {
+        return status;
+    }
 
         in_results_ptr      = (PictureAnalysisResults*)in_results_wrapper_ptr->object_ptr;
         pcs                 = (PictureParentControlSet*)in_results_ptr->pcs_wrapper->object_ptr;
@@ -4848,7 +4850,7 @@ void* svt_aom_picture_decision_kernel(void* input_ptr) {
             enc_ctx->pre_assignment_buffer[enc_ctx->pre_assignment_buffer_count] = queue_entry_ptr->ppcs_wrapper;
 
             // Set the POC Number
-            pcs->picture_number                 = ++current_input_poc;
+            pcs->picture_number                 = ++ctx->current_input_poc;
             pcs->pred_structure                 = scs->static_config.pred_structure;
             pcs->hierarchical_layers_diff       = 0;
             pcs->init_pred_struct_position_flag = false;
@@ -5176,7 +5178,15 @@ void* svt_aom_picture_decision_kernel(void* input_ptr) {
 
         // Release the Input Results
         svt_release_object(in_results_wrapper_ptr);
-    }
 
-    return NULL;
+        return SVT_ErrorNone;
+}
+
+void* svt_aom_picture_decision_kernel(void* input_ptr) {
+    ThreadContext* thread_ctx = (ThreadContext*)input_ptr;
+    for (;;) {
+        if (svt_aom_picture_decision_kernel_iter(thread_ctx->priv) == SVT_NoErrorFifoShutdown) {
+            return NULL;
+        }
+    }
 }
