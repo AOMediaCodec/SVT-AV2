@@ -51,6 +51,27 @@ else()
         ${all_files})
 endif()
 
-install(TARGETS SvtAv2ApiTests RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+set(single_thread_files
+    SingleThreadDispatchTest.cc)
+
+if(UNIX)
+    add_executable(SvtAv2SingleThreadTests
+        ${single_thread_files})
+
+    target_link_libraries(SvtAv2SingleThreadTests
+        ${lib_list}
+        pthread
+        m)
+else()
+    cxx_executable_with_flags(SvtAv2SingleThreadTests
+        "${cxx_default}"
+        "${lib_list}"
+        ${single_thread_files})
+endif()
+
+install(TARGETS SvtAv2ApiTests SvtAv2SingleThreadTests
+    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 
 add_test(NAME SvtAv2ApiTests COMMAND SvtAv2ApiTests)
+add_test(NAME SvtAv2SingleThreadTests COMMAND SvtAv2SingleThreadTests)
+set_tests_properties(SvtAv2SingleThreadTests PROPERTIES TIMEOUT 30)

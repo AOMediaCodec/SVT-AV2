@@ -104,7 +104,7 @@ jobs:
           cmake_build_type: RelWithDebInfo
           extra_cmake_flags: -DBUILD_TESTING=ON -DBUILD_APPS=OFF
           #TODO: re-add SvtAv2E2ETests
-          build_targets: SvtAv2UnitTests,SvtAv2ApiTests
+          build_targets: SvtAv2UnitTests,SvtAv2ApiTests,SvtAv2SingleThreadTests
       - name: Upload unit test files
         uses: actions/upload-artifact@v7.0.0
         with:
@@ -137,7 +137,7 @@ jobs:
           cc: clang
           cxx: clang++
           extra_cmake_flags: -DBUILD_TESTING=ON -DBUILD_APPS=OFF -DCMAKE_OSX_ARCHITECTURES=arm64
-          build_targets: SvtAv2UnitTests,SvtAv2ApiTests
+          build_targets: SvtAv2UnitTests,SvtAv2ApiTests,SvtAv2SingleThreadTests
           #TODO: re-add SvtAv2E2ETests
           packages: ccache
           save_cache: false
@@ -152,7 +152,7 @@ jobs:
           cc: clang
           cxx: clang++
           extra_cmake_flags: -DBUILD_TESTING=ON -DBUILD_APPS=OFF -DCMAKE_OSX_ARCHITECTURES=x86_64
-          build_targets: SvtAv2UnitTests,SvtAv2ApiTests
+          build_targets: SvtAv2UnitTests,SvtAv2ApiTests,SvtAv2SingleThreadTests
           #TODO: re-add SvtAv2E2ETests
           packages: ccache nasm
       - name: Create universal test binaries
@@ -228,6 +228,13 @@ jobs:
              -- --gtest_output="xml:reports/{#}.xml"
             # Bin/RelWithDebInfo/SvtAv2E2ETests \ # Currently some tests fail.
             # Bin/RelWithDebInfo/SvtAv2ApiTests \ # Currently some tests fail.
+          python3 ./test/gtest_parallel.py \
+            --print_test_times \
+            --timeout_per_test=30 \
+            --shard_index=${{ matrix.shard }} \
+            --shard_count=${{ env.TOTAL_SHARDS }} \
+            Bin/RelWithDebInfo/SvtAv2SingleThreadTests \
+             -- --gtest_output="xml:reports/single-thread-{#}.xml"
       - name: Save test times cache
         uses: actions/cache/save@v6.1.0
         if: always() && steps.cache.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
@@ -293,6 +300,7 @@ jobs:
             Bin/RelWithDebInfo/SvtAv2UnitTests \
              -- --gtest_output="xml:reports/{#}.xml"
             # Bin/RelWithDebInfo/SvtAv2E2ETests \ # Currently some tests fail.
+          # SvtAv2SingleThreadTests stays build-only until single-thread activation removes the macOS worker teardown race.
       - name: Save test times cache
         uses: actions/cache/save@v6.1.0
         if: always() && steps.cache.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
@@ -545,7 +553,7 @@ jobs:
             -DBUILD_APPS=OFF
       - name: Build unit tests
         shell: pwsh
-        run: cmake --build ${env:GITHUB_WORKSPACE}/Build --config RelWithDebInfo --target SvtAv2UnitTests --parallel
+        run: cmake --build ${env:GITHUB_WORKSPACE}/Build --config RelWithDebInfo --target SvtAv2UnitTests SvtAv2SingleThreadTests --parallel
       - name: Upload unit test artifacts
         uses: actions/upload-artifact@v7.0.0
         with:
@@ -598,7 +606,7 @@ jobs:
           key: ${{ needs.prep-test-vectors.outputs.test-vectors-cache-key }}
           fail-on-cache-miss: true
           enableCrossOsArchive: true
-      - name: Run tests shard
+      - name: Run unit tests shard
         shell: pwsh
         run: |
           $env:SVT_AV2_TEST_VECTOR_PATH = "${{ github.workspace }}\vectors"
@@ -609,6 +617,16 @@ jobs:
             --shard_count=${{ env.TOTAL_SHARDS }} `
             Bin/RelWithDebInfo/SvtAv2UnitTests.exe `
             -- --gtest_output="xml:reports/{#}.xml"
+      - name: Run single-thread tests shard
+        shell: pwsh
+        run: |
+          python test\gtest_parallel.py `
+            --print_test_times `
+            --timeout_per_test=30 `
+            --shard_index=${{ matrix.shard }} `
+            --shard_count=${{ env.TOTAL_SHARDS }} `
+            Bin/RelWithDebInfo/SvtAv2SingleThreadTests.exe `
+            -- --gtest_output="xml:reports/single-thread-{#}.xml"
       - name: Save test times cache
         uses: actions/cache/save@v6.1.0
         if: always() && steps.cache.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
