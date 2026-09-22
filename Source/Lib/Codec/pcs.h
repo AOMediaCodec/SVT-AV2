@@ -348,6 +348,7 @@ typedef struct PictureControlSet {
     uint8_t jmvd_level; // joint MVD coding level
     uint8_t amvd_level; // adaptive MVD resolution level
     uint8_t txt_level;
+    uint8_t cctx_level;
     uint8_t tx_shortcut_level;
     uint8_t interpolation_search_level;
     uint8_t chroma_level;

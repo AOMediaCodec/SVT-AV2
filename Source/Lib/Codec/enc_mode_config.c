@@ -3080,6 +3080,50 @@ void svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level, uint3
     }
 }
 
+uint8_t svt_aom_get_cctx_level_default(EncMode enc_mode) {
+    uint8_t cctx_level;
+
+#if SHIFT_M1_TO_M2
+    if (enc_mode <= ENC_M2) {
+#else
+    if (enc_mode <= ENC_M1) {
+#endif
+        cctx_level = 1;
+    } else {
+        cctx_level = 0;
+    }
+
+    return cctx_level;
+}
+
+uint8_t svt_aom_get_cctx_level_rtc(EncMode enc_mode) {
+    (void)enc_mode;
+    uint8_t cctx_level = 0;
+    return cctx_level;
+}
+
+uint8_t svt_aom_get_cctx_level_allintra(EncMode enc_mode) {
+    (void)enc_mode;
+    uint8_t cctx_level = 0;
+    return cctx_level;
+}
+
+void svt_aom_set_cctx_controls(ModeDecisionContext* ctx, uint8_t cctx_level) {
+    CctxControls* cctx_ctrls = &ctx->cctx_ctrls;
+
+    switch (cctx_level) {
+    case 0:
+        cctx_ctrls->enabled = 0;
+        break;
+    case 1:
+        cctx_ctrls->enabled = 1;
+        break;
+    default:
+        assert(0);
+        break;
+    }
+}
+
 static void set_interpolation_search_level_ctrls(ModeDecisionContext* ctx, uint8_t interpolation_search_level) {
     InterpolationSearchCtrls* ifs_ctrls = &ctx->ifs_ctrls;
 
@@ -5184,6 +5228,7 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
     svt_aom_set_nic_controls(ctx, pd_pass == PD_PASS_0 ? 11 : pcs->nic_level);
 
     svt_aom_set_txt_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->txt_level, encoder_bit_depth);
+    svt_aom_set_cctx_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->cctx_level);
 
     set_interpolation_search_level_ctrls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->interpolation_search_level);
 
@@ -5275,6 +5320,7 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
     svt_aom_set_nic_controls(ctx, pd_pass == PD_PASS_0 ? 11 : pcs->nic_level);
 
     svt_aom_set_txt_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->txt_level, encoder_bit_depth);
+    svt_aom_set_cctx_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->cctx_level);
 
     set_interpolation_search_level_ctrls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->interpolation_search_level);
 
@@ -5368,6 +5414,7 @@ void svt_aom_sig_deriv_enc_dec_allintra(PictureControlSet* pcs, ModeDecisionCont
     svt_aom_set_nic_controls(ctx, pd_pass == PD_PASS_0 ? 11 : pcs->nic_level);
 
     svt_aom_set_txt_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->txt_level, encoder_bit_depth);
+    svt_aom_set_cctx_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->cctx_level);
 
     set_interpolation_search_level_ctrls(ctx, 0);
 
@@ -5844,6 +5891,8 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
         pcs->txt_level = 2;
     }
 
+    pcs->cctx_level = svt_aom_get_cctx_level_default(enc_mode);
+
     // Set the level for the txt shortcut feature
     // Any tx_shortcut_level having the chroma detector off in REF frames should be reserved for M13+
     pcs->tx_shortcut_level = 0;
@@ -6198,6 +6247,8 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
         pcs->txt_level = 2;
     }
 
+    pcs->cctx_level = svt_aom_get_cctx_level_rtc(enc_mode);
+
     // Set the level for the txt shortcut feature
     // Any tx_shortcut_level having the chroma detector off in REF frames should be reserved for M13+
     pcs->tx_shortcut_level = 0;
@@ -6428,6 +6479,8 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
     } else {
         pcs->txt_level = 2;
     }
+
+    pcs->cctx_level = svt_aom_get_cctx_level_allintra(enc_mode);
 
     // Set the level for the txt shortcut feature
     pcs->tx_shortcut_level = 0;
