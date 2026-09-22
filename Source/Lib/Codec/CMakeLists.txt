@@ -431,6 +431,8 @@ set(avm_compat_files
         avm_compat/av2/encoder/reconinter_enc.c
         avm_compat/av2/encoder/rdopt.h
         avm_compat/av2/encoder/rdopt.c
+        avm_compat/av2/encoder/compound_type.h
+        avm_compat/av2/encoder/compound_type.c
         avm_compat/avm_scale/yv12config.h
         avm_compat/av2/common/cdef.h
         avm_compat/av2/common/cdef.c

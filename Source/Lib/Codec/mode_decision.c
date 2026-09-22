@@ -54,10 +54,6 @@
 #include "avm_compat/avm_dsp/variance.h"
 #include "enc_dec_process.h"
 
-#define SAVE_MI(dst, xd_mi0) dst = xd_mi0
-#define SET_MI(xd_mi0, src) xd_mi0 = src
-#define RESTORE_MI(xd_mi0, src) xd_mi0 = src
-
 void               get_y_intra_mode_set(MB_MODE_INFO* mi, MACROBLOCKD* const xd);
 void               get_uv_intra_mode_set(MB_MODE_INFO* mi);
 void               av2_set_y_mode_and_delta_angle(const int mode_idx, MB_MODE_INFO* const mbmi);
@@ -246,8 +242,9 @@ static COMPOUND_TYPE to_av1_compound_lut[] = {COMPOUND_AVERAGE, COMPOUND_DIFFWTD
 static COMPOUND_TYPE to_av1_compound_lut[] = {COMPOUND_AVERAGE, COMPOUND_DISTWTD, COMPOUND_DIFFWTD, COMPOUND_WEDGE};
 #endif
 
-static void determine_compound_mode(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidate* cand,
-                                    MD_COMP_TYPE cur_type) {
+
+static void determine_compound_mode(ModeDecisionContext* ctx, ModeDecisionCandidate* cand, MD_COMP_TYPE cur_type,
+                                    const InterInterCompoundData* comp) {
     BlockModeInfo* block_mi        = &cand->block_mi;
     block_mi->interinter_comp.type = to_av1_compound_lut[cur_type];
     switch (cur_type) {
@@ -268,14 +265,17 @@ static void determine_compound_mode(PictureControlSet* pcs, ModeDecisionContext*
 #if !CONFIG_REMOVE_DIST_WTD_COMP
         block_mi->compound_idx = 1;
 #endif
-        svt_aom_search_compound_diff_wedge(pcs, ctx, cand);
+        assert(comp);
+        block_mi->interinter_comp.mask_type = comp->mask_type;
         break;
     case MD_COMP_WEDGE:
         block_mi->comp_group_idx = 1;
 #if !CONFIG_REMOVE_DIST_WTD_COMP
         block_mi->compound_idx = 1;
 #endif
-        svt_aom_search_compound_diff_wedge(pcs, ctx, cand);
+        assert(comp);
+        block_mi->interinter_comp.wedge_sign  = comp->wedge_sign;
+        block_mi->interinter_comp.wedge_index = comp->wedge_index;
         break;
     default:
         SVT_ERROR("not used comp type\n");
@@ -630,11 +630,11 @@ static bool skip_compound_on_ref_types(ModeDecisionContext* ctx, MvReferenceFram
     return skip_comp;
 }
 
-// Inject inter-inter compound types (DIST, DIFF, WEDGE) for a bipred AVG candidate
+// Pick the best inter-inter compound type (AVG, DIFF or WEDGE) for a bipred AVG candidate.
 //
-// total_cand_count is the index to ctx->fast_cand_array for the next candidate injected (which is the
-// same as the number of candidates injected so far).  It is assumed the AVG candidate to base
-// the other candidtes on is the previously injected candidate (at index total_cand_count - 1).
+// The AVG candidate is the previously injected one (at index total_cand_count - 1); if a masked type
+// wins, that candidate is updated in place, so no additional candidate is injected and
+// total_cand_count is left unchanged.
 static void inj_comp_modes(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t* total_cand_count) {
     // index of MD_COMP_AVG candidate (to be used to copy cand info for other modes)
     // assumes the avg cand is the previously injected candidate
@@ -644,15 +644,9 @@ static void inj_comp_modes(PictureControlSet* pcs, ModeDecisionContext* ctx, uin
     // Get allowable compound types based on settings and block size
     MD_COMP_TYPE tot_comp_types = get_tot_comp_types_bsize(
         pcs->ppcs->av2_cm, ctx->inter_comp_ctrls.tot_comp_types, ctx->blk_geom->bsize);
-#if CONFIG_REMOVE_DIST_WTD_COMP
     if (tot_comp_types == (MD_COMP_AVG + 1)) {
         return;
     }
-#else
-    if (tot_comp_types == MD_COMP_DIST) {
-        return;
-    }
-#endif
 
     // Distortion-based ref pruning for compound types
     if (!is_valid_bipred_ref(ctx, INTER_COMP_GROUP, avg_cand->mbmi.ref_frame[0], avg_cand->mbmi.ref_frame[1])) {
@@ -672,37 +666,20 @@ static void inj_comp_modes(PictureControlSet* pcs, ModeDecisionContext* ctx, uin
             return;
         }
     }
-    // If compound modes are to be tested for this block, generate the buffers that will be used in the DIFF/WEDGE search.
-    // Even if DIFF/WEDGE are not used, still call the function because it is needed for pred0_to_pred1_mult to work.
-#if CONFIG_REMOVE_DIST_WTD_COMP
-    if (tot_comp_types > MD_COMP_AVG) {
-#else
-    if (tot_comp_types > MD_COMP_DIST) {
-#endif
-        if (svt_aom_calc_pred_masked_compound(pcs, ctx, avg_cand)) {
-            return;
-        }
+    // Generate the buffers that will be used in the DIFF/WEDGE search. Also applies the
+    // pred0_to_pred1_mult early exit.
+    if (svt_aom_calc_pred_masked_compound(pcs, ctx, avg_cand)) {
+        return;
     }
 
-#if CONFIG_REMOVE_DIST_WTD_COMP
-    MD_COMP_TYPE best_type = svt_aom_determine_best_compound_type(pcs, ctx, tot_comp_types);
+    // The mask search runs inside determine_best_compound_type; its result is committed directly, so
+    // the AVG candidate is replaced in place by the winning masked type (no new candidate injected).
+    InterInterCompoundData best_comp;
+    memset(&best_comp, 0, sizeof(best_comp));
+    const MD_COMP_TYPE best_type = svt_aom_determine_best_compound_type(pcs, ctx, tot_comp_types, &best_comp);
     if (best_type != MD_COMP_AVG) {
-        determine_compound_mode(pcs, ctx, avg_cand, best_type);
+        determine_compound_mode(ctx, avg_cand, best_type, &best_comp);
     }
-#else
-    // The candidate count to be used to track number of inj cands, and the index of fast_cand_array for new candidates
-    uint32_t cand_count = *total_cand_count;
-    for (MD_COMP_TYPE cur_type = MD_COMP_DIST; cur_type < tot_comp_types; cur_type++) {
-        if (ctx->inter_comp_ctrls.no_sym_dist && cur_type == MD_COMP_DIST && ref_idx_0 == 0 && ref_idx_1 == 0) {
-            continue;
-        }
-        ModeDecisionCandidate* cand = &ctx->fast_cand_array[cand_count];
-        svt_memcpy(cand, &ctx->fast_cand_array[avg_cand_idx], sizeof(ModeDecisionCandidate));
-        determine_compound_mode(pcs, ctx, cand, cur_type);
-        INC_MD_CAND_CNT(cand_count, pcs->ppcs->max_can_count);
-    }
-    *total_cand_count = cand_count;
-#endif
 }
 
 static void av2_inject_cwp_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx,
@@ -937,9 +914,6 @@ static void av2_inject_near_candidates(PictureControlSet* pcs, ModeDecisionConte
                 }
             }
         } else if (allow_bipred) {
-            ctx->cmp_store.pred0_cnt = 0;
-            ctx->cmp_store.pred1_cnt = 0;
-
             if (!is_valid_bipred_ref(ctx, NRST_NEAR_GROUP, rf[0], rf[1])) {
                 continue;
             }
@@ -974,7 +948,7 @@ static void av2_inject_near_candidates(PictureControlSet* pcs, ModeDecisionConte
                         cand->block_mi.mv[1].y            = nearmv1.as_mv.row;
                         cand->block_mi.ref_frame[0]       = av2_ref_to_av1_ref(rf[0]);
                         cand->block_mi.ref_frame[1]       = av2_ref_to_av1_ref(rf[1]);
-                        determine_compound_mode(pcs, ctx, cand, MD_COMP_AVG);
+                        determine_compound_mode(ctx, cand, MD_COMP_AVG, NULL);
 
                         memcpy(&cand->mbmi, ctx->av2x->e_mbd.mi[0], sizeof(MB_MODE_INFO));
                         cand->mbmi.comp_group_idx       = 0;
@@ -1028,7 +1002,7 @@ static void av2_inject_near_candidates(PictureControlSet* pcs, ModeDecisionConte
                     cand->block_mi.mv[1].y            = nearmv1.as_mv.row;
                     cand->block_mi.ref_frame[0]       = av2_ref_to_av1_ref(rf[0]);
                     cand->block_mi.ref_frame[1]       = av2_ref_to_av1_ref(rf[1]);
-                    determine_compound_mode(pcs, ctx, cand, MD_COMP_AVG);
+                    determine_compound_mode(ctx, cand, MD_COMP_AVG, NULL);
 
                     memcpy(&cand->mbmi, ctx->av2x->e_mbd.mi[0], sizeof(MB_MODE_INFO));
                     cand->mbmi.comp_group_idx       = 0;
@@ -1110,7 +1084,7 @@ static void av2_inject_skip_mode_candidates(PictureControlSet* pcs, ModeDecision
             cand->block_mi.mv[1].y            = nearmv1.as_mv.row;
             cand->block_mi.ref_frame[0]       = av2_ref_to_av1_ref(rf[0]);
             cand->block_mi.ref_frame[1]       = av2_ref_to_av1_ref(rf[1]);
-            determine_compound_mode(pcs, ctx, cand, MD_COMP_AVG);
+            determine_compound_mode(ctx, cand, MD_COMP_AVG, NULL);
 
             memcpy(&cand->mbmi, ctx->av2x->e_mbd.mi[0], sizeof(MB_MODE_INFO));
             cand->mbmi.comp_group_idx       = 0;
@@ -1201,7 +1175,7 @@ static void av2_inject_new_near_candidates(PictureControlSet* pcs, ModeDecisionC
                     cand->block_mi.mv[1].y            = av2_nearmv.as_mv.row;
                     cand->block_mi.ref_frame[0]       = av2_ref_to_av1_ref(rf[0]);
                     cand->block_mi.ref_frame[1]       = av2_ref_to_av1_ref(rf[1]);
-                    determine_compound_mode(pcs, ctx, cand, MD_COMP_AVG);
+                    determine_compound_mode(ctx, cand, MD_COMP_AVG, NULL);
 
                     memcpy(&cand->mbmi, ctx->av2x->e_mbd.mi[0], sizeof(MB_MODE_INFO));
                     cand->mbmi.comp_group_idx       = 0;
@@ -1221,8 +1195,6 @@ static void av2_inject_new_near_candidates(PictureControlSet* pcs, ModeDecisionC
                     INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
 
                     if (ctx->inter_comp_ctrls.do_nearest_near_new) {
-                        ctx->cmp_store.pred0_cnt = 0;
-                        ctx->cmp_store.pred1_cnt = 0;
                         inj_comp_modes(pcs, ctx, &cand_idx);
                     }
 
@@ -1262,7 +1234,7 @@ static void av2_inject_new_near_candidates(PictureControlSet* pcs, ModeDecisionC
                     cand->block_mi.mv[1].y            = to_inj_mv1.as_mv.row;
                     cand->block_mi.ref_frame[0]       = av2_ref_to_av1_ref(rf[0]);
                     cand->block_mi.ref_frame[1]       = av2_ref_to_av1_ref(rf[1]);
-                    determine_compound_mode(pcs, ctx, cand, MD_COMP_AVG);
+                    determine_compound_mode(ctx, cand, MD_COMP_AVG, NULL);
 
                     memcpy(&cand->mbmi, ctx->av2x->e_mbd.mi[0], sizeof(MB_MODE_INFO));
                     cand->mbmi.comp_group_idx       = 0;
@@ -1288,8 +1260,6 @@ static void av2_inject_new_near_candidates(PictureControlSet* pcs, ModeDecisionC
                     INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
 
                     if (ctx->inter_comp_ctrls.do_nearest_near_new) {
-                        ctx->cmp_store.pred0_cnt = 0;
-                        ctx->cmp_store.pred1_cnt = 0;
                         inj_comp_modes(pcs, ctx, &cand_idx);
                     }
 
@@ -1325,7 +1295,7 @@ static void av2_inject_new_near_candidates(PictureControlSet* pcs, ModeDecisionC
                 cand->block_mi.mv[1].y            = to_inj_mv1.as_mv.row;
                 cand->block_mi.ref_frame[0]       = av2_ref_to_av1_ref(rf[0]);
                 cand->block_mi.ref_frame[1]       = av2_ref_to_av1_ref(rf[1]);
-                determine_compound_mode(pcs, ctx, cand, MD_COMP_AVG);
+                determine_compound_mode(ctx, cand, MD_COMP_AVG, NULL);
 
                 memcpy(&cand->mbmi, ctx->av2x->e_mbd.mi[0], sizeof(MB_MODE_INFO));
                 cand->mbmi.comp_group_idx       = 0;
@@ -1743,7 +1713,7 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
                 cand->block_mi.ref_frame[0]       = av2_ref_to_av1_ref(rf[0]);
                 cand->block_mi.ref_frame[1]       = av2_ref_to_av1_ref(rf[1]);
 
-                determine_compound_mode(pcs, ctx, cand, MD_COMP_AVG);
+                determine_compound_mode(ctx, cand, MD_COMP_AVG, NULL);
 
                 memcpy(&cand->mbmi, ctx->av2x->e_mbd.mi[0], sizeof(MB_MODE_INFO));
                 cand->mbmi.comp_group_idx       = 0;
@@ -1780,8 +1750,6 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
                 INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
 
                 if (ctx->inter_comp_ctrls.do_me) {
-                    ctx->cmp_store.pred0_cnt = 0;
-                    ctx->cmp_store.pred1_cnt = 0;
                     inj_comp_modes(pcs, ctx, &cand_total_cnt);
                 }
 
@@ -2068,7 +2036,7 @@ static void av2_inject_jmvd_candidates(PictureControlSet* pcs, ModeDecisionConte
                 cand->block_mi.mv[1].x = cand->mbmi.mv[1].as_mv.col;
                 cand->block_mi.mv[1].y = cand->mbmi.mv[1].as_mv.row;
 
-                determine_compound_mode(pcs, ctx, cand, MD_COMP_AVG);
+                determine_compound_mode(ctx, cand, MD_COMP_AVG, NULL);
 
                 INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
             }
@@ -2292,7 +2260,7 @@ static void av2_inject_amvd_candidates(PictureControlSet* pcs, ModeDecisionConte
                             cand->block_mi.mv[1].x = cand->mbmi.mv[1].as_mv.col;
                             cand->block_mi.mv[1].y = cand->mbmi.mv[1].as_mv.row;
 
-                            determine_compound_mode(pcs, ctx, cand, MD_COMP_AVG);
+                            determine_compound_mode(ctx, cand, MD_COMP_AVG, NULL);
 
                             // TODO: Should AMVD injection be gated by previously injected candidates and should they
                             // be considered when skipping future cands
@@ -2447,9 +2415,6 @@ static void av2_inject_global_candidates(PictureControlSet* pcs, ModeDecisionCon
             const int_mv gmv0 = xd->global_mvs[rf[0]];
             const int_mv gmv1 = xd->global_mvs[rf[1]];
 
-            ctx->cmp_store.pred0_cnt = 0;
-            ctx->cmp_store.pred1_cnt = 0;
-
             ModeDecisionCandidate* cand       = &cand_array[cand_idx];
             cand->block_mi.mode               = SV1_GLOBAL_GLOBALMV;
             cand->block_mi.motion_mode        = SV1_SIMPLE_TRANSLATION;
@@ -2463,7 +2428,7 @@ static void av2_inject_global_candidates(PictureControlSet* pcs, ModeDecisionCon
             cand->block_mi.ref_frame[1]       = av2_ref_to_av1_ref(rf[1]);
             cand->wm_params_l0                = cm->global_motion[rf[0]];
             cand->wm_params_l1                = cm->global_motion[rf[1]];
-            determine_compound_mode(pcs, ctx, cand, MD_COMP_AVG);
+            determine_compound_mode(ctx, cand, MD_COMP_AVG, NULL);
 
             memcpy(&cand->mbmi, ctx->av2x->e_mbd.mi[0], sizeof(MB_MODE_INFO));
             cand->mbmi.comp_group_idx       = 0;
@@ -3363,7 +3328,7 @@ static void av2_inject_bipred3x3_candidates(PictureControlSet* pcs, ModeDecision
                     cand->block_mi.is_interintra_used = 0;
                     cand->block_mi.ref_frame[0]       = av2_ref_to_av1_ref(rf[0]);
                     cand->block_mi.ref_frame[1]       = av2_ref_to_av1_ref(rf[1]);
-                    determine_compound_mode(pcs, ctx, cand, MD_COMP_AVG);
+                    determine_compound_mode(ctx, cand, MD_COMP_AVG, NULL);
 
                     // Set AV2 mbmi on the primary candidate inline.
                     memcpy(&cand->mbmi, ctx->av2x->e_mbd.mi[0], sizeof(MB_MODE_INFO));
@@ -3396,8 +3361,6 @@ static void av2_inject_bipred3x3_candidates(PictureControlSet* pcs, ModeDecision
                     INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
 
                     if (ctx->inter_comp_ctrls.do_3x3_bi) {
-                        ctx->cmp_store.pred0_cnt = 0;
-                        ctx->cmp_store.pred1_cnt = 0;
                         inj_comp_modes(pcs, ctx, &cand_total_cnt);
                     }
 
@@ -3436,7 +3399,7 @@ static void av2_inject_bipred3x3_candidates(PictureControlSet* pcs, ModeDecision
                     cand->block_mi.is_interintra_used = 0;
                     cand->block_mi.ref_frame[0]       = av2_ref_to_av1_ref(rf[0]);
                     cand->block_mi.ref_frame[1]       = av2_ref_to_av1_ref(rf[1]);
-                    determine_compound_mode(pcs, ctx, cand, MD_COMP_AVG);
+                    determine_compound_mode(ctx, cand, MD_COMP_AVG, NULL);
 
                     // Set AV2 mbmi on the primary candidate inline.
                     memcpy(&cand->mbmi, ctx->av2x->e_mbd.mi[0], sizeof(MB_MODE_INFO));
@@ -3469,8 +3432,6 @@ static void av2_inject_bipred3x3_candidates(PictureControlSet* pcs, ModeDecision
                     INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
 
                     if (ctx->inter_comp_ctrls.do_3x3_bi) {
-                        ctx->cmp_store.pred0_cnt = 0;
-                        ctx->cmp_store.pred1_cnt = 0;
                         inj_comp_modes(pcs, ctx, &cand_total_cnt);
                     }
 
@@ -3568,7 +3529,7 @@ static void av2_inject_pme_candidates(PictureControlSet* pcs, ModeDecisionContex
                     cand->block_mi.is_interintra_used = 0;
                     cand->block_mi.ref_frame[0]       = av2_ref_to_av1_ref(rf[0]);
                     cand->block_mi.ref_frame[1]       = av2_ref_to_av1_ref(rf[1]);
-                    determine_compound_mode(pcs, ctx, cand, MD_COMP_AVG);
+                    determine_compound_mode(ctx, cand, MD_COMP_AVG, NULL);
 
                     memcpy(&cand->mbmi, ctx->av2x->e_mbd.mi[0], sizeof(MB_MODE_INFO));
                     cand->mbmi.comp_group_idx       = 0;
@@ -3600,8 +3561,6 @@ static void av2_inject_pme_candidates(PictureControlSet* pcs, ModeDecisionContex
                     INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
 
                     if (ctx->inter_comp_ctrls.do_pme) {
-                        ctx->cmp_store.pred0_cnt = 0;
-                        ctx->cmp_store.pred1_cnt = 0;
                         inj_comp_modes(pcs, ctx, &cand_total_cnt);
                     }
 

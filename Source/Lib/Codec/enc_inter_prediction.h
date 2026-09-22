@@ -38,19 +38,17 @@ SvtErrorType svt_aom_inter_prediction(SequenceControlSet* scs, PictureControlSet
                                       PictureBufferDesc* ref_pic_1, uint16_t ref_origin_x, uint16_t ref_origin_y,
                                       PictureBufferDesc* pred_pic, uint16_t dst_origin_x, uint16_t dst_origin_y,
                                       uint32_t component_mask, uint8_t bit_depth, uint8_t is_16bit_pipeline);
-void         svt_aom_search_compound_diff_wedge(PictureControlSet* pcs, struct ModeDecisionContext* ctx,
-                                                ModeDecisionCandidate* cand);
 bool         svt_aom_calc_pred_masked_compound(PictureControlSet* pcs, struct ModeDecisionContext* ctx,
                                                ModeDecisionCandidate* cand);
+// Returns the best compound type. For a masked type (DIFF/WEDGE), the mask parameters found by the
+// search are written to best_comp, so the caller can commit them without repeating the search:
+// mask_type for MD_COMP_DIFF0, wedge_sign/wedge_index for MD_COMP_WEDGE. Fields not relevant to the
+// returned type are left untouched.
 MD_COMP_TYPE svt_aom_determine_best_compound_type(PictureControlSet* pcs, struct ModeDecisionContext* ctx,
-                                                  MD_COMP_TYPE tot_comp_types);
+                                                  MD_COMP_TYPE tot_comp_types, InterInterCompoundData* best_comp);
 
 SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, struct ModeDecisionContext* ctx, PictureControlSet* pcs,
                                              ModeDecisionCandidateBuffer* cand_bf);
-
-int64_t pick_wedge_fixed_sign(PictureControlSet* pcs, struct ModeDecisionContext* ctx, const BlockSize bsize,
-                              const int16_t* const residual1, const int16_t* const diff10, const int8_t wedge_sign,
-                              int8_t* const best_wedge_index);
 
 void svt_aom_enc_make_inter_predictor(SequenceControlSet* scs, uint8_t* src_ptr, uint8_t* src_ptr_2b, uint8_t* dst_ptr,
                                       int16_t pre_y, int16_t pre_x, Mv mv, const struct ScaleFactors* const sf,
