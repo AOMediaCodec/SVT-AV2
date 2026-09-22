@@ -53,8 +53,8 @@ static INLINE uint32_t crc32c_u64_sse42(uint32_t crc, uint64_t v) {
     return (uint32_t)_mm_crc32_u64(crc, v);
 }
 
-uint64_t av2_tx_cache_hash_sse4_2(const int16_t* residual, int stride, int tx_w, int tx_h, int qindex,
-                                  int txb_skip_ctx, int dc_sign_ctx) {
+uint64_t av2_tx_cache_hash_sse4_2(const int16_t* residual, int stride, int tx_w, int tx_h, int qindex, int txb_skip_ctx,
+                                  int dc_sign_ctx) {
     assert(stride >= tx_w);
     assert((tx_w & 3) == 0);
     uint32_t crc_lo = 0xFFFFFFFFu;
@@ -70,7 +70,7 @@ uint64_t av2_tx_cache_hash_sse4_2(const int16_t* residual, int stride, int tx_w,
     }
     const uint64_t meta0 = ((uint64_t)qindex << 32) | ((uint64_t)txb_skip_ctx << 16) | (uint32_t)dc_sign_ctx;
     const uint64_t meta1 = ((uint64_t)tx_w << 32) | (uint32_t)tx_h;
-    crc_lo = crc32c_u64_sse42(crc_lo, meta0);
-    crc_hi = crc32c_u64_sse42(crc_hi, meta1);
+    crc_lo               = crc32c_u64_sse42(crc_lo, meta0);
+    crc_hi               = crc32c_u64_sse42(crc_hi, meta1);
     return ((uint64_t)crc_hi << 32) | crc_lo;
 }
