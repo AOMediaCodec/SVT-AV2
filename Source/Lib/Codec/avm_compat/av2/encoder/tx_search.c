@@ -3140,7 +3140,6 @@ static void search_cctx_type(const AV2_COMMON *cm /*const AV2_COMP *cpi*/, MACRO
   best_rd_stats->skip_txfm = (best_eob_c1 == 0 && best_eob_c2 == 0);
 
   if (best_eob_c1 == 1 && !is_inter && best_cctx_type != CCTX_NONE) {
-    x->svt_cctx_intra_override = 1;
     best_cctx_type = CCTX_NONE;
     update_cctx_array(xd, blk_row, blk_col, 0, 0, TX_4X4, CCTX_NONE);
   } else {
@@ -4143,7 +4142,6 @@ static AVM_INLINE void block_rd_txfm_joint_uv(int dummy_plane, int block,
   RD_STATS rd_stats_joint_uv;
   av2_init_rd_stats(&rd_stats_joint_uv);
   x->svt_cctx_reuse_valid = 0;
-  x->svt_cctx_intra_override = 0;
   update_cctx_array(xd, blk_row, blk_col, 0, 0, TX_4X4, CCTX_NONE);
 
   // Obtain RD cost for CCTX_NONE
