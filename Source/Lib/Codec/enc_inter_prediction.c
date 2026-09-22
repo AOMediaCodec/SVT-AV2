@@ -371,10 +371,19 @@ MD_COMP_TYPE svt_aom_determine_best_compound_type(PictureControlSet* pcs, ModeDe
     const int          bd_round   = (xd->bd - 8) * 2;
 
 
-    const uint16_t* const pred0     = ctx->pred0;
-    const uint16_t* const pred1     = ctx->pred1;
-    const int16_t* const  residual1 = x->comp_rd_buffer.residual1;
-    const int16_t* const  diff10    = x->comp_rd_buffer.diff10;
+    const void* const    pred0     = ctx->pred0;
+    const void* const    pred1     = ctx->pred1;
+    const int16_t* const residual1 = x->comp_rd_buffer.residual1;
+    const int16_t* const diff10    = x->comp_rd_buffer.diff10;
+
+   
+    const uint8_t* src8        = NULL;
+    int            src8_stride = 0;
+    if (ctx->cmp_search_8bit) {
+        const PictureBufferDesc* const src_pic = pcs->ppcs->enhanced_pic;
+        src8        = src_pic->y_buffer + ctx->blk_org_x + (size_t)ctx->blk_org_y * src_pic->y_stride;
+        src8_stride = (int)src_pic->y_stride;
+    }
 
     MB_MODE_INFO tmp_mbmi;
     memset(&tmp_mbmi, 0, sizeof(tmp_mbmi));
@@ -407,7 +416,8 @@ MD_COMP_TYPE svt_aom_determine_best_compound_type(PictureControlSet* pcs, ModeDe
     // reaching this point when the block is restricted to COMPOUND_AVERAGE.
     if (!is_thin_4xn_nx4_block(av2_bsize)) {
         uint64_t diff_sse = UINT64_MAX;
-        int64_t  diff_rd  = pick_interinter_seg(x, av2_bsize, pred0, pred1, residual1, diff10, &diff_sse);
+        int64_t  diff_rd  = pick_interinter_seg(
+            x, av2_bsize, pred0, pred1, residual1, diff10, &diff_sse, ctx->cmp_search_8bit);
         tmp_mbmi.comp_group_idx            = 1;
         tmp_mbmi.interinter_comp.type      = COMPOUND_DIFFWTD;
         tmp_mbmi.interinter_comp.mask_type = xd->mi[0]->interinter_comp.mask_type;
@@ -422,8 +432,16 @@ MD_COMP_TYPE svt_aom_determine_best_compound_type(PictureControlSet* pcs, ModeDe
 
     if (tot_comp_types == MD_COMP_TYPES && get_wedge_types_lookup(av2_bsize) > 0) {
         uint64_t wedge_sse = UINT64_MAX;
-        int64_t  wedge_rd  = pick_interinter_wedge(
-            x, av2_bsize, pred0, pred1, residual1, diff10, &wedge_sse, ctx->inter_comp_ctrls.fast_wedge_sign);
+        int64_t  wedge_rd  = pick_interinter_wedge(x,
+                                                  av2_bsize,
+                                                  pred0,
+                                                  pred1,
+                                                  residual1,
+                                                  diff10,
+                                                  &wedge_sse,
+                                                  ctx->inter_comp_ctrls.fast_wedge_sign,
+                                                  src8,
+                                                  src8_stride);
         tmp_mbmi.comp_group_idx              = 1;
         tmp_mbmi.interinter_comp.type        = COMPOUND_WEDGE;
         tmp_mbmi.interinter_comp.wedge_index = xd->mi[0]->interinter_comp.wedge_index;
@@ -1585,6 +1603,86 @@ static uint16_t* get_cmp_store_buf(ModeDecisionContext* ctx, const MB_MODE_INFO*
     return buf[(*cnt)++];
 }
 
+// svt 8-bit path
+static bool calc_pred_masked_compound_8bit(PictureControlSet* pcs, ModeDecisionContext* ctx,
+                                           ModeDecisionCandidate* cand) {
+    SequenceControlSet* const scs     = pcs->scs;
+    MACROBLOCK* const         x       = ctx->av2x;
+    PictureBufferDesc* const  src_pic = pcs->ppcs->enhanced_pic;
+    const uint32_t            bwidth  = ctx->blk_geom->bwidth;
+    const uint32_t            bheight = ctx->blk_geom->bheight;
+
+    PictureBufferDesc* ref_pic_0 = svt_aom_get_ref_pic_buffer(pcs, cand->block_mi.ref_frame[0]);
+    PictureBufferDesc* ref_pic_1 = svt_aom_get_ref_pic_buffer(pcs, cand->block_mi.ref_frame[1]);
+    if (!ref_pic_0 || !ref_pic_1) {
+        return true;
+    }
+
+    // Same per-MV memoization as the avm path; the buffers just hold 8-bit samples here.
+    bool           found0, found1;
+    uint8_t* const pred0 = (uint8_t*)get_cmp_store_buf(ctx, &cand->mbmi, 0, &found0);
+    uint8_t* const pred1 = (uint8_t*)get_cmp_store_buf(ctx, &cand->mbmi, 1, &found1);
+    ctx->pred0           = (uint16_t*)pred0;
+    ctx->pred1           = (uint16_t*)pred1;
+
+    PictureBufferDesc pred_desc;
+    pred_desc.border   = 0;
+    pred_desc.y_stride = bwidth;
+
+    for (int ref = 0; ref < 2; ref++) {
+        if (ref ? found1 : found0) {
+            continue;
+        }
+        // Copy the candidate and force it to be the unipred candidate for this ref.
+        BlockModeInfo block_mi = cand->block_mi;
+        if (ref) {
+            block_mi.mv[0]        = block_mi.mv[1];
+            block_mi.ref_frame[0] = block_mi.ref_frame[1];
+        }
+        block_mi.ref_frame[1]       = SV1_NONE_FRAME;
+        block_mi.mode               = cand->block_mi.mode == SV1_GLOBAL_GLOBALMV ? SV1_GLOBALMV : SV1_NEWMV;
+        block_mi.is_interintra_used = 0;
+        block_mi.interp_filters     = 0;
+        pred_desc.y_buffer          = ref ? pred1 : pred0;
+        svt_aom_inter_prediction(scs,
+                                 pcs,
+                                 &block_mi,
+                                 ref ? &cand->wm_params_l1 : &cand->wm_params_l0,
+                                 NULL,
+                                 ctx->blk_ptr,
+                                 ctx->blk_geom->bsize,
+                                 ctx->shape,
+                                 false, //use_precomputed_ii
+                                 ctx,
+                                 NULL,
+                                 NULL,
+                                 NULL,
+                                 ref ? ref_pic_1 : ref_pic_0,
+                                 NULL, // unipred prediction
+                                 ctx->blk_org_x,
+                                 ctx->blk_org_y,
+                                 &pred_desc, //output
+                                 0, //output org_x
+                                 0, //output org_y
+                                 PICTURE_BUFFER_DESC_LUMA_MASK,
+                                 SVT_EIGHT_BIT,
+                                 0); // is_16bit_pipeline
+    }
+
+    // Skip the mask search when the two predictions are nearly identical. Taken before the
+    // residuals, which only the search itself needs.
+    const uint32_t pred0_to_pred1_dist = svt_nxm_sad_kernel(pred0, bwidth, pred1, bwidth, bheight, bwidth);
+    if (pred0_to_pred1_dist < (bheight * bwidth * ctx->inter_comp_ctrls.pred0_to_pred1_mult)) {
+        return true;
+    }
+
+    const uint8_t* const src_buf = src_pic->y_buffer + ctx->blk_org_x + (size_t)ctx->blk_org_y * src_pic->y_stride;
+    svt_aom_subtract_block(
+        bheight, bwidth, x->comp_rd_buffer.residual1, bwidth, src_buf, src_pic->y_stride, pred1, bwidth);
+    svt_aom_subtract_block(bheight, bwidth, x->comp_rd_buffer.diff10, bwidth, pred1, bwidth, pred0, bwidth);
+    return false;
+}
+
 // Builds the two single-ref luma predictions used by the inter-inter masked compound search, plus
 // residual1 = src - pred1 and diff10 = pred1 - pred0.
 // Returns true if the search should be skipped because the two predictions are too similar.
@@ -1595,6 +1693,12 @@ bool svt_aom_calc_pred_masked_compound(PictureControlSet* pcs, ModeDecisionConte
     const int                 stride = block_size_wide[bsize];
     const uint32_t            bwidth = ctx->blk_geom->bwidth;
     const uint32_t            bheight = ctx->blk_geom->bheight;
+
+    // 10-bit always stays on the avm 16-bit path: its references only exist as 16-bit pictures.
+    ctx->cmp_search_8bit = ctx->inter_comp_ctrls.use_8bit_search && xd->bd == SVT_EIGHT_BIT;
+    if (ctx->cmp_search_8bit) {
+        return calc_pred_masked_compound_8bit(pcs, ctx, cand);
+    }
 
     PictureBufferDesc* ref_pic_0 = svt_aom_get_ref_pic16b_buffer(pcs, cand->block_mi.ref_frame[0]);
     PictureBufferDesc* ref_pic_1 = svt_aom_get_ref_pic16b_buffer(pcs, cand->block_mi.ref_frame[1]);

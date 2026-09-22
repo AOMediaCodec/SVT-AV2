@@ -63,13 +63,13 @@ void svt_avm_model_rd_masked_compound(const MACROBLOCK *const x, const BLOCK_SIZ
 // fast_wedge_sign is an svt speed feature with no avm counterpart: 0 scores both
 // signs of every wedge index as avm does, 1 derives the sign from the residuals
 // and so halves the number of wedge evaluations.
-int64_t pick_interinter_wedge(MACROBLOCK *const x, const BLOCK_SIZE bsize, const uint16_t *const p0,
-                              const uint16_t *const p1, const int16_t *const residual1,
-                              const int16_t *const diff10, uint64_t *best_sse, int fast_wedge_sign);
+int64_t pick_interinter_wedge(MACROBLOCK *const x, const BLOCK_SIZE bsize, const void *const p0,
+                              const void *const p1, const int16_t *const residual1, const int16_t *const diff10,
+                              uint64_t *best_sse, int fast_wedge_sign, const uint8_t *src8, int src8_stride);
 
-int64_t pick_interinter_seg(MACROBLOCK *const x, const BLOCK_SIZE bsize, const uint16_t *const p0,
-                            const uint16_t *const p1, const int16_t *const residual1, const int16_t *const diff10,
-                            uint64_t *best_sse);
+int64_t pick_interinter_seg(MACROBLOCK *const x, const BLOCK_SIZE bsize, const void *const p0, const void *const p1,
+                            const int16_t *const residual1, const int16_t *const diff10, uint64_t *best_sse,
+                            int use_8bit);
 
 // Builds both single-ref luma predictions (16-bit) for the masked compound
 // search and derives residual1 = src - pred1 and diff10 = pred1 - pred0.

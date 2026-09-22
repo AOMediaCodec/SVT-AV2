@@ -237,13 +237,14 @@ static int get_wedge_cost(const BLOCK_SIZE bsize, const int8_t wedge_index,
 
 // Choose the best wedge index and sign
 static int64_t pick_wedge(/*const AV2_COMP *const cpi,*/ const MACROBLOCK *const x,
-                          const BLOCK_SIZE bsize, const uint16_t *const p0,
+                          const BLOCK_SIZE bsize, const void *const p0,
                           const int16_t *const residual1,
                           const int16_t *const diff10,
                           int8_t *const best_wedge_sign,
                           int8_t *const best_wedge_index,
                           int8_t *const best_boundary_index,
-                          uint64_t *best_sse, int fast_wedge_sign) {
+                          uint64_t *best_sse, int fast_wedge_sign,
+                          const uint8_t *src8, int src8_stride) {
   const MACROBLOCKD *const xd = &x->e_mbd;
   const struct buf_2d *const src = &x->plane[0].src;
   const int bw = block_size_wide[bsize];
@@ -262,8 +263,15 @@ static int64_t pick_wedge(/*const AV2_COMP *const cpi,*/ const MACROBLOCK *const
 
   DECLARE_ALIGNED(32, int16_t, residual0[MAX_SB_SQUARE]);  // src - pred0
 
-  avm_highbd_subtract_block(bh, bw, residual0, bw, src->buf, src->stride, p0,
-                            bw, xd->bd);
+  // svt: src8 non-NULL selects the 8-bit path, where the predictions are uint8_t
+  // samples and the source is svt's 8-bit input plane rather than x->plane[0].src.
+  if (src8) {
+    svt_aom_subtract_block(bh, bw, residual0, bw, src8, src8_stride,
+                           (const uint8_t *)p0, bw);
+  } else {
+    avm_highbd_subtract_block(bh, bw, residual0, bw, src->buf, src->stride,
+                              (const uint16_t *)p0, bw, xd->bd);
+  }
   int16_t *ds = residual0;
 
   // svt speed feature, not in avm: with fast_wedge_sign the sign that minimises
@@ -364,11 +372,13 @@ static int64_t pick_wedge(/*const AV2_COMP *const cpi,*/ const MACROBLOCK *const
 //          RDCOST(x->rdmult, get_wedge_cost(bsize, *best_wedge_index, x), 0);
 // }
 //
+
 /*static*/ int64_t pick_interinter_wedge(
     /*const AV2_COMP *const cpi,*/ MACROBLOCK *const x, const BLOCK_SIZE bsize,
-    const uint16_t *const p0, const uint16_t *const p1,
+    const void *const p0, const void *const p1,
     const int16_t *const residual1, const int16_t *const diff10,
-    uint64_t *best_sse, int fast_wedge_sign) {
+    uint64_t *best_sse, int fast_wedge_sign, const uint8_t *src8,
+    int src8_stride) {
   MACROBLOCKD *const xd = &x->e_mbd;
   MB_MODE_INFO *const mbmi = xd->mi[0];
   // const int bw = block_size_wide[bsize];
@@ -390,7 +400,8 @@ static int64_t pick_wedge(/*const AV2_COMP *const cpi,*/ const MACROBLOCK *const
   //                              &wedge_index, &boundary_index, best_sse);
   // } else {
   rd = pick_wedge(/*cpi,*/ x, bsize, p0, residual1, diff10, &wedge_sign,
-                  &wedge_index, &boundary_index, best_sse, fast_wedge_sign);
+                  &wedge_index, &boundary_index, best_sse, fast_wedge_sign,
+                  src8, src8_stride);
   // }
 
   mbmi->interinter_comp.wedge_sign = wedge_sign;
@@ -399,13 +410,14 @@ static int64_t pick_wedge(/*const AV2_COMP *const cpi,*/ const MACROBLOCK *const
   return rd;
 }
 
+
 /*static*/ int64_t pick_interinter_seg(/*const AV2_COMP *const cpi,*/
                                    MACROBLOCK *const x, const BLOCK_SIZE bsize,
-                                   const uint16_t *const p0,
-                                   const uint16_t *const p1,
+                                   const void *const p0,
+                                   const void *const p1,
                                    const int16_t *const residual1,
                                    const int16_t *const diff10,
-                                   uint64_t *best_sse) {
+                                   uint64_t *best_sse, int use_8bit) {
   MACROBLOCKD *const xd = &x->e_mbd;
   MB_MODE_INFO *const mbmi = xd->mi[0];
   const int bw = block_size_wide[bsize];
@@ -422,8 +434,18 @@ static int64_t pick_wedge(/*const AV2_COMP *const cpi,*/ const MACROBLOCK *const
   // try each mask type and its inverse
   for (cur_mask_type = 0; cur_mask_type < DIFFWTD_MASK_TYPES; cur_mask_type++) {
     // build mask and inverse
-    av2_build_compound_diffwtd_mask_highbd(
-        tmp_mask[cur_mask_type], cur_mask_type, p0, bw, p1, bw, bh, bw, xd->bd);
+    if (use_8bit) {
+     
+      svt_av2_build_compound_diffwtd_mask(tmp_mask[cur_mask_type], cur_mask_type,
+                                          (const uint8_t *)p0, bw,
+                                          (const uint8_t *)p1, bw, bh, bw);
+    } else {
+      av2_build_compound_diffwtd_mask_highbd(tmp_mask[cur_mask_type],
+                                             cur_mask_type,
+                                             (const uint16_t *)p0, bw,
+                                             (const uint16_t *)p1, bw, bh, bw,
+                                             xd->bd);
+    }
 
     // compute rd for mask
     uint64_t sse = av2_wedge_sse_from_residuals(residual1, diff10,
