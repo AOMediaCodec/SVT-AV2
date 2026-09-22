@@ -1907,7 +1907,7 @@ void av2_encode_block_intra_joint_uv(int block, int blk_row, int blk_col,
   const int svt_reuse_uv = md_ctx->cfl_win_valid && block == md_ctx->cfl_win_block &&
       tx_size == md_ctx->cfl_win_tx_size && !is_trellis_used(args->enable_optimize_b, args->dry_run) &&
       !xd->lossless[xd->mi[0]->segment_id] && !x->seg_skip_block;
-  // 1, and skip_cctx_eval_based_on_eob (tx_search.h) discards such a rotation before it is scored.
+  // forecloses that twice: skip_cctx_eval_based_on_eob (tx_search.h:226-232) breaks out of such a
   assert(!svt_reuse_uv || !((*eob_c1 == 0 || *eob_c1 == 1) && cctx_type != CCTX_NONE));
 
   if (!svt_reuse_uv) {
