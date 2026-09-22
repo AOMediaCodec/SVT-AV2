@@ -840,10 +840,9 @@ static void av2_cfl_prediction(PictureControlSet* pcs, ModeDecisionContext* ctx,
         }
     }
 
-    const int     mhccp_allowed    = ctx->mhccp_ctrls.enabled && is_mhccp_allowed(cm, xd);
-    const uint8_t mh_size_group    = size_group_lookup[mbmi->sb_type[xd->tree_type == CHROMA_PART]];
-    uint8_t       best_mh_dir      = 0;
-    CctxType      mhccp_cctx       = CCTX_NONE;
+    const int mhccp_allowed = ctx->mhccp_ctrls.enabled && is_mhccp_allowed(cm, xd);
+    uint8_t   best_mh_dir   = 0;
+    CctxType  mhccp_cctx    = CCTX_NONE;
     if (mhccp_allowed) {
         uint64_t mh_local_best = 0;
         for (uint8_t dir = 0; dir < MHCCP_MODE_NUM; ++dir) {
@@ -851,14 +850,13 @@ static void av2_cfl_prediction(PictureControlSet* pcs, ModeDecisionContext* ctx,
             uint64_t dist = 0;
             int      rt   = 0;
             cfl_uv_txfm_rd(ctx, cm, cand_bf, cfl_uv_bsize, &dist, &rt);
-            const uint64_t local_rd = RDCOST(rdmult, rt + mode_costs->filter_dir_cost[mh_size_group][dir], dist);
-            if (dir == 0 || local_rd < mh_local_best) {
-                mh_local_best = local_rd;
+            const int      dir_sig = intra_uv_mode_rate(cm, xd, mbmi, mode_costs);
+            const uint64_t dir_rd  = RDCOST(rdmult, rt + dir_sig, dist);
+            if (dir == 0 || dir_rd < mh_local_best) {
+                mh_local_best = dir_rd;
                 best_mh_dir   = dir;
                 mhccp_cctx    = av2_get_cctx_type(xd, 0, 0);
             }
-            const int      dir_sig = intra_uv_mode_rate(cm, xd, mbmi, mode_costs);
-            const uint64_t dir_rd  = RDCOST(rdmult, rt + dir_sig, dist);
             if (dir_rd < win_cost) {
                 winner             = CAND_MHCCP;
                 win_cost           = dir_rd;
