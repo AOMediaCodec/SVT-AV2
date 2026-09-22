@@ -1566,7 +1566,7 @@ SvtErrorType svt_aom_picture_analysis_kernel_iter(void* context) {
 
     ObjectWrapper*               in_results_wrapper_ptr;
     ResourceCoordinationResults* in_results_ptr;
-    ObjectWrapper*               out_results_wrapper;
+    ObjectWrapper*               out_results_wrapper = NULL;
     PaReferenceObject*           pa_ref_obj_;
 
     PictureBufferDesc* input_padded_pic;
@@ -1577,6 +1577,13 @@ SvtErrorType svt_aom_picture_analysis_kernel_iter(void* context) {
                                                     &in_results_wrapper_ptr);
     if (status == SVT_NoErrorFifoShutdown) {
         return status;
+    }
+
+    const SvtErrorType output_status = svt_get_empty_object(pa_ctx->picture_analysis_results_output_fifo_ptr,
+                                                            &out_results_wrapper);
+    if (output_status != SVT_ErrorNone) {
+        return svt_handle_input_backpressure(
+            pa_ctx->resource_coordination_results_input_fifo_ptr, in_results_wrapper_ptr, output_status);
     }
 
         in_results_ptr = (ResourceCoordinationResults*)in_results_wrapper_ptr->object_ptr;
@@ -1658,9 +1665,6 @@ SvtErrorType svt_aom_picture_analysis_kernel_iter(void* context) {
                 }
             }
         }
-
-        // Get Empty Results Object
-        svt_get_empty_object(pa_ctx->picture_analysis_results_output_fifo_ptr, &out_results_wrapper);
 
         PictureAnalysisResults* out_results = (PictureAnalysisResults*)out_results_wrapper->object_ptr;
         out_results->pcs_wrapper            = in_results_ptr->pcs_wrapper;

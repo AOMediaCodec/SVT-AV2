@@ -286,7 +286,10 @@ SvtErrorType dump_srm_content(SystemResource* resource_ptr, uint8_t log);
      *      posted to.
      *
      *   wrapper_ptr
-     *      pointer to ObjectWrapper to be posted.
+     *      pointer to ObjectWrapper to be posted. A legal call transfers
+     *      ownership to the sole consumer and succeeds. BadParameter reports
+     *      a violated LP1 one-consumer invariant; ownership is not recoverable
+     *      after a successful post.
      *********************************************************************/
 SvtErrorType svt_post_full_object(ObjectWrapper* object_ptr);
 
@@ -317,10 +320,21 @@ SvtErrorType svt_get_full_object_non_blocking(Fifo* full_fifo_ptr, ObjectWrapper
      *   lockout_mutex.
      *
      *   object_ptr
-     *      pointer to ObjectWrapper to be released.
+     *      pointer to a legally held ObjectWrapper to be released. Legal
+     *      releases succeed; invalid or double releases are assertion failures.
      *********************************************************************/
 SvtErrorType svt_release_object(ObjectWrapper* object_ptr);
 SvtErrorType svt_release_dual_object(ObjectWrapper* object_ptr, ObjectWrapper* sec_object_ptr);
+
+/*********************************************************************
+ * svt_handle_input_backpressure
+ *   Handles a failed output reservation while the caller still owns its
+ *   input. Retryable LP1 exhaustion restores the input to the front of its
+ *   FIFO. Other failures, including a failed requeue, release the input and
+ *   propagate the terminal status. Call before mutating input-derived state.
+ *********************************************************************/
+SvtErrorType svt_handle_input_backpressure(Fifo* input_fifo_ptr, ObjectWrapper* input_wrapper_ptr,
+                                           SvtErrorType output_status);
 
 /*********************************************************************
      * svt_shutdown_process
@@ -334,6 +348,7 @@ SvtErrorType svt_shutdown_process(const SystemResource* resource_ptr);
 
 #if CONFIG_SINGLE_THREAD_KERNEL
 bool         svt_fifo_has_items_st(const Fifo* fifo_ptr);
+SvtErrorType svt_fifo_push_front_st(Fifo* fifo_ptr, ObjectWrapper* wrapper_ptr);
 SvtErrorType svt_system_resource_set_single_thread_mode(SystemResource*             resource_ptr,
                                                         struct SvtKernelDispatcher* dispatcher);
 #endif

@@ -24,7 +24,13 @@ SvtErrorType svt_aom_rest_kernel_iter(void* context);
 void*        svt_aom_rest_kernel(void* input_ptr);
 
 struct PictureControlSet;
+struct SequenceControlSet;
 struct Fifo;
-void svt_av2_publish_reconstruction(struct PictureControlSet* pcs, struct Fifo* picture_demux_fifo);
+struct ObjectWrapper;
+SvtErrorType svt_aom_recon_output(struct PictureControlSet* pcs, struct SequenceControlSet* scs,
+                                  struct ObjectWrapper* output_recon_wrapper);
+SvtErrorType svt_av2_publish_reconstruction(struct PictureControlSet* pcs, struct Fifo* picture_demux_fifo,
+                                            struct ObjectWrapper* output_recon_wrapper,
+                                            struct ObjectWrapper* picture_demux_wrapper);
 
 #endif

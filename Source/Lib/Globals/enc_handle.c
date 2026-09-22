@@ -461,6 +461,11 @@ static SvtErrorType load_default_buffer_configuration_settings(SequenceControlSe
         scs->overlay_input_picture_buffer_init_count   = min_overlay;
 
         scs->output_recon_buffer_fifo_init_count = MAX(scs->reference_picture_buffer_init_count, min_recon);
+#if CONFIG_SINGLE_THREAD_KERNEL
+        if (lp == PARALLEL_LEVEL_1 && scs->static_config.recon_enabled) {
+            scs->output_recon_buffer_fifo_init_count = MAX(scs->output_recon_buffer_fifo_init_count, return_ppcs);
+        }
+#endif
     } else if (lp <= PARALLEL_LEVEL_2) {
         scs->picture_control_set_pool_init_count_child = scs->enc_dec_pool_init_count = clamp(2, min_child, max_child);
     } else if (lp <= PARALLEL_LEVEL_3) {
@@ -503,9 +508,9 @@ static SvtErrorType load_default_buffer_configuration_settings(SequenceControlSe
     const uint32_t tot_enc_dec_segs = scs->enc_dec_segment_col_count_array * scs->enc_dec_segment_row_count_array;
     const uint32_t tot_cdef_segs    = scs->cdef_segment_column_count * scs->cdef_segment_row_count;
     const uint32_t tot_rest_segs    = scs->rest_segment_column_count * scs->rest_segment_row_count;
-    const uint32_t tot_tiles = MIN(9,
-                                   (1 << scs->static_config.tile_columns) *
-                                       (1 << scs->static_config.tile_rows)); //Jing: Too many tiles may drain the fifo
+    const uint32_t tile_count       = (1 << scs->static_config.tile_columns) * (1 << scs->static_config.tile_rows);
+    const uint32_t tot_tiles = lp == PARALLEL_LEVEL_1 ? MIN(MAX_TILE_CNTS, tile_count)
+                                                      : MIN(9, tile_count); //Jing: Too many tiles may drain the fifo
     const uint32_t max_fifo  = 300;
 
     // Open loop
@@ -925,6 +930,10 @@ static SvtErrorType svt_enc_handle_ctor(EncHandle* enc_handle_ptr, SvtComponentT
     // Initialize Sequence Control Set Instance
     SVT_NEW(enc_handle_ptr->scs_instance, svt_sequence_control_set_instance_ctor);
 
+    enc_handle_ptr->single_thread = false;
+#if CONFIG_SINGLE_THREAD_KERNEL
+    svt_kernel_dispatcher_init(&enc_handle_ptr->kernel_dispatcher);
+#endif
     enc_handle_ptr->eos_received   = false;
     enc_handle_ptr->eos_sent       = false;
     enc_handle_ptr->frame_received = false;
@@ -1041,7 +1050,7 @@ static SvtErrorType rest_results_creator(Ptr* object_dbl_ptr, Ptr object_init_da
     return SVT_ErrorNone;
 }
 
-static int create_pa_ref_buf_descs(EncHandle* enc_handle_ptr) {
+static int create_pa_ref_buf_descs(EncHandle* enc_handle_ptr, bool single_thread) {
     SequenceControlSet*           scs = enc_handle_ptr->scs_instance->scs;
     PaReferenceObjectDescInitData eb_pa_ref_obj_ect_desc_init_data_structure;
     PictureBufferDescInitData     ref_pic_buf_desc_init_data;
@@ -1099,7 +1108,7 @@ static int create_pa_ref_buf_descs(EncHandle* enc_handle_ptr) {
             svt_pa_reference_object_creator,
             &(eb_pa_ref_obj_ect_desc_init_data_structure),
             NULL,
-            false);
+            single_thread);
     // Set the SequenceControlSet Picture Pool Fifo Ptrs
     enc_handle_ptr->scs_instance->enc_ctx->pa_reference_picture_pool_fifo_ptr = svt_system_resource_get_producer_fifo(
         enc_handle_ptr->pa_reference_picture_pool_ptr, 0);
@@ -1109,7 +1118,7 @@ static int create_pa_ref_buf_descs(EncHandle* enc_handle_ptr) {
     return 0;
 }
 
-static int create_tpl_ref_buf_descs(EncHandle* enc_handle_ptr) {
+static int create_tpl_ref_buf_descs(EncHandle* enc_handle_ptr, bool single_thread) {
     SequenceControlSet*            scs = enc_handle_ptr->scs_instance->scs;
     TplReferenceObjectDescInitData eb_tpl_ref_obj_ect_desc_init_data_structure;
     PictureBufferDescInitData      ref_pic_buf_desc_init_data;
@@ -1141,7 +1150,7 @@ static int create_tpl_ref_buf_descs(EncHandle* enc_handle_ptr) {
             svt_tpl_reference_object_creator,
             &(eb_tpl_ref_obj_ect_desc_init_data_structure),
             NULL,
-            false);
+            single_thread);
     // Set the SequenceControlSet Picture Pool Fifo Ptrs
     enc_handle_ptr->scs_instance->enc_ctx->tpl_reference_picture_pool_fifo_ptr = svt_system_resource_get_producer_fifo(
         enc_handle_ptr->tpl_reference_picture_pool_ptr, 0);
@@ -1151,7 +1160,7 @@ static int create_tpl_ref_buf_descs(EncHandle* enc_handle_ptr) {
     return 0;
 }
 
-static int create_ref_buf_descs(EncHandle* enc_handle_ptr) {
+static int create_ref_buf_descs(EncHandle* enc_handle_ptr, bool single_thread) {
     ReferenceObjectDescInitData eb_ref_obj_ect_desc_init_data_structure;
     PictureBufferDescInitData   ref_pic_buf_desc_init_data;
     SequenceControlSet*         scs      = enc_handle_ptr->scs_instance->scs;
@@ -1190,7 +1199,7 @@ static int create_ref_buf_descs(EncHandle* enc_handle_ptr) {
             svt_reference_object_creator,
             &(eb_ref_obj_ect_desc_init_data_structure),
             NULL,
-            false);
+            single_thread);
 
     // Create reference list for Picture Manager
     // When decode-order is not enforced at pic mgr, each reference picture must have an allocated reference buffer (for at least one mini-gop) so the
@@ -1204,7 +1213,9 @@ static int create_ref_buf_descs(EncHandle* enc_handle_ptr) {
     for (uint32_t idx = 0; idx < ref_pic_list_length; ++idx) {
         SVT_NEW(enc_handle_ptr->scs_instance->enc_ctx->ref_pic_list[idx], svt_aom_reference_queue_entry_ctor);
     }
-    SVT_CREATE_SEMAPHORE(scs->ref_buffer_available_semaphore, ref_pic_list_length, ref_pic_list_length);
+    if (!single_thread) {
+        SVT_CREATE_SEMAPHORE(scs->ref_buffer_available_semaphore, ref_pic_list_length, ref_pic_list_length);
+    }
     enc_handle_ptr->scs_instance->enc_ctx->reference_picture_pool_fifo_ptr = svt_system_resource_get_producer_fifo(
         enc_handle_ptr->reference_picture_pool_ptr, 0);
 
@@ -1242,6 +1253,54 @@ static ONCE_ROUTINE(init_global_tables) {
 
 DEFINE_ONCE(global_tables_once);
 
+#if CONFIG_SINGLE_THREAD_KERNEL
+static SvtErrorType attach_single_thread_dispatcher(EncHandle* enc_handle_ptr) {
+    SystemResource* const resources[] = {
+        enc_handle_ptr->scs_pool_ptr,
+        enc_handle_ptr->picture_parent_control_set_pool_ptr,
+        enc_handle_ptr->me_pool_ptr,
+        enc_handle_ptr->picture_control_set_pool_ptr,
+        enc_handle_ptr->enc_dec_pool_ptr,
+        enc_handle_ptr->reference_picture_pool_ptr,
+        enc_handle_ptr->tpl_reference_picture_pool_ptr,
+        enc_handle_ptr->pa_reference_picture_pool_ptr,
+        enc_handle_ptr->overlay_input_picture_pool_ptr,
+        enc_handle_ptr->input_buffer_resource_ptr,
+        enc_handle_ptr->input_y8b_buffer_resource_ptr,
+        enc_handle_ptr->input_cmd_resource_ptr,
+        enc_handle_ptr->output_stream_buffer_resource_ptr,
+        enc_handle_ptr->output_recon_buffer_resource_ptr,
+        enc_handle_ptr->resource_coordination_results_resource_ptr,
+        enc_handle_ptr->picture_analysis_results_resource_ptr,
+        enc_handle_ptr->picture_decision_results_resource_ptr,
+        enc_handle_ptr->motion_estimation_results_resource_ptr,
+        enc_handle_ptr->initial_rate_control_results_resource_ptr,
+        enc_handle_ptr->picture_demux_results_resource_ptr,
+        enc_handle_ptr->tpl_disp_res_srm,
+        enc_handle_ptr->rate_control_tasks_resource_ptr,
+        enc_handle_ptr->rate_control_results_resource_ptr,
+        enc_handle_ptr->enc_dec_tasks_resource_ptr,
+        enc_handle_ptr->enc_dec_results_resource_ptr,
+        enc_handle_ptr->dlf_results_resource_ptr,
+        enc_handle_ptr->cdef_results_resource_ptr,
+        enc_handle_ptr->rest_results_resource_ptr,
+        enc_handle_ptr->entropy_coding_results_resource_ptr,
+    };
+
+    for (uint32_t index = 0; index < sizeof(resources) / sizeof(resources[0]); ++index) {
+        if (!resources[index]) {
+            continue;
+        }
+        const SvtErrorType status = svt_system_resource_set_single_thread_mode(resources[index],
+                                                                               &enc_handle_ptr->kernel_dispatcher);
+        if (status != SVT_ErrorNone) {
+            return status;
+        }
+    }
+    return SVT_ErrorNone;
+}
+#endif
+
 /**********************************
 * Initialize Encoder Library
 **********************************/
@@ -1253,6 +1312,8 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
     SvtErrorType        return_error   = SVT_ErrorNone;
     SequenceControlSet* scs            = enc_handle_ptr->scs_instance->scs;
     SvtColorFormat      color_format   = scs->static_config.encoder_color_format;
+    const bool          single_thread  = CONFIG_SINGLE_THREAD_KERNEL && scs->lp == 1;
+    enc_handle_ptr->single_thread      = single_thread;
 
     svt_aom_setup_common_rtcd_internal(scs->static_config.use_cpu_flags);
     svt_aom_setup_rtcd_internal(scs->static_config.use_cpu_flags);
@@ -1272,7 +1333,7 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
             svt_aom_scs_set_creator,
             NULL,
             NULL,
-            false);
+            single_thread);
     /************************************
     * Picture Control Set: Parent
     ************************************/
@@ -1326,7 +1387,7 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
                 svt_aom_picture_parent_control_set_creator,
                 &input_data,
                 NULL,
-                false);
+                single_thread);
 #if SRM_REPORT
         enc_handle_ptr->picture_parent_control_set_pool_ptr->empty_queue->log = 0;
 #endif
@@ -1338,7 +1399,7 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
                 svt_aom_me_creator,
                 &input_data,
                 NULL,
-                false);
+                single_thread);
 #if SRM_REPORT
         enc_handle_ptr->me_pool_ptr->empty_queue->log = 0;
         dump_srm_content(enc_handle_ptr->me_pool_ptr, false);
@@ -1387,7 +1448,7 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
                 svt_aom_recon_coef_creator,
                 &input_data,
                 NULL,
-                false);
+                single_thread);
     }
 
     /************************************
@@ -1433,7 +1494,7 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
                 svt_aom_picture_control_set_creator,
                 &input_data,
                 NULL,
-                false);
+                single_thread);
     }
 
     /************************************
@@ -1472,12 +1533,12 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
         PictureControlSet* pcs =
             (PictureControlSet*)enc_handle_ptr->picture_control_set_pool_ptr->wrapper_ptr_pool[0]->object_ptr;
         scs->b64_total_count = pcs->b64_total_count;
-        create_ref_buf_descs(enc_handle_ptr);
+        create_ref_buf_descs(enc_handle_ptr, single_thread);
         if (scs->tpl) {
-            create_tpl_ref_buf_descs(enc_handle_ptr);
+            create_tpl_ref_buf_descs(enc_handle_ptr, single_thread);
         }
 
-        create_pa_ref_buf_descs(enc_handle_ptr);
+        create_pa_ref_buf_descs(enc_handle_ptr, single_thread);
 
         if (scs->static_config.enable_overlays) {
             // Overlay Input Picture Buffers
@@ -1489,7 +1550,7 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
                     svt_overlay_buffer_header_creator,
                     scs,
                     svt_input_buffer_header_destroyer,
-                    false);
+                    single_thread);
             // Set the SequenceControlSet Overlay input Picture Pool Fifo Ptrs
             enc_handle_ptr->scs_instance->enc_ctx->overlay_input_picture_pool_fifo_ptr =
                 svt_system_resource_get_producer_fifo(enc_handle_ptr->overlay_input_picture_pool_ptr, 0);
@@ -1507,7 +1568,7 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
             svt_input_cmd_creator,
             scs,
             NULL,
-            false);
+            single_thread);
     enc_handle_ptr->input_cmd_producer_fifo_ptr = svt_system_resource_get_producer_fifo(
         enc_handle_ptr->input_cmd_resource_ptr, 0);
 
@@ -1520,7 +1581,7 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
             svt_input_buffer_header_creator,
             scs,
             svt_input_buffer_header_destroyer,
-            false);
+            single_thread);
     enc_handle_ptr->input_buffer_producer_fifo_ptr = svt_system_resource_get_producer_fifo(
         enc_handle_ptr->input_buffer_resource_ptr, 0);
 
@@ -1533,7 +1594,7 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
             svt_input_y8b_creator,
             scs,
             svt_input_y8b_destroyer,
-            false);
+            single_thread);
 
 #if SRM_REPORT
     enc_handle_ptr->input_y8b_buffer_resource_ptr->empty_queue->log = 1;
@@ -1551,7 +1612,7 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
                 svt_output_buffer_header_creator,
                 &scs->static_config,
                 svt_output_buffer_header_destroyer,
-                false);
+                single_thread);
     }
     enc_handle_ptr->output_stream_buffer_consumer_fifo_ptr = svt_system_resource_get_consumer_fifo(
         enc_handle_ptr->output_stream_buffer_resource_ptr, 0);
@@ -1566,7 +1627,7 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
                     svt_output_recon_buffer_header_creator,
                     scs,
                     svt_output_recon_buffer_header_destroyer,
-                    false);
+                    single_thread);
         }
         enc_handle_ptr->output_recon_buffer_consumer_fifo_ptr = svt_system_resource_get_consumer_fifo(
             enc_handle_ptr->output_recon_buffer_resource_ptr, 0);
@@ -1583,7 +1644,7 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
                 svt_aom_resource_coordination_result_creator,
                 &resource_coordination_result_init_data,
                 NULL,
-                false);
+                single_thread);
     }
 
     // Picture Analysis Results
@@ -1597,7 +1658,7 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
                 svt_aom_picture_analysis_result_creator,
                 &picture_analysis_result_init_data,
                 NULL,
-                false);
+                single_thread);
     }
 
     // Picture Decision Results
@@ -1611,7 +1672,7 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
                 svt_aom_picture_decision_result_creator,
                 &picture_decision_result_init_data,
                 NULL,
-                false);
+                single_thread);
         SVT_ALLOC_PTR_ARRAY(scs->enc_ctx->picture_decision_reorder_queue,
                             scs->enc_ctx->picture_decision_reorder_queue_size);
 
@@ -1634,7 +1695,7 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
                 svt_aom_motion_estimation_results_creator,
                 &motion_estimation_result_init_data,
                 NULL,
-                false);
+                single_thread);
     }
 
     // Initial Rate Control Results
@@ -1648,7 +1709,7 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
                 svt_aom_initial_rate_control_results_creator,
                 &initial_rate_control_result_init_data,
                 NULL,
-                false);
+                single_thread);
     }
 
     // Picture Demux Results
@@ -1662,7 +1723,7 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
                 svt_aom_picture_results_creator,
                 &picture_result_init_data,
                 NULL,
-                false);
+                single_thread);
 
         SVT_ALLOC_PTR_ARRAY(scs->enc_ctx->pic_mgr_input_pic_list, scs->enc_ctx->pic_mgr_input_pic_list_size);
 
@@ -1683,7 +1744,7 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
                 tpl_disp_results_creator,
                 &tpl_disp_result_init_data,
                 NULL,
-                false);
+                single_thread);
     }
 
     // Rate Control Tasks
@@ -1697,7 +1758,7 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
                 svt_aom_rate_control_tasks_creator,
                 &rate_control_tasks_init_data,
                 NULL,
-                false);
+                single_thread);
     }
 
     // Rate Control Results
@@ -1711,7 +1772,7 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
                 svt_aom_rate_control_results_creator,
                 &rate_control_result_init_data,
                 NULL,
-                false);
+                single_thread);
     }
     // EncDec Tasks
     {
@@ -1725,7 +1786,7 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
                 svt_aom_enc_dec_tasks_creator,
                 &mode_decision_result_init_data,
                 NULL,
-                false);
+                single_thread);
     }
 
     // EncDec Results
@@ -1739,7 +1800,7 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
                 svt_aom_enc_dec_results_creator,
                 &enc_dec_result_init_data,
                 NULL,
-                false);
+                single_thread);
     }
 
     //DLF results
@@ -1753,7 +1814,7 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
                 dlf_results_creator,
                 &delf_result_init_data,
                 NULL,
-                false);
+                single_thread);
     }
     //CDEF results
     {
@@ -1766,7 +1827,7 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
                 cdef_results_creator,
                 &cdef_result_init_data,
                 NULL,
-                false);
+                single_thread);
     }
     //REST results
     {
@@ -1779,7 +1840,7 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
                 rest_results_creator,
                 &rest_result_init_data,
                 NULL,
-                false);
+                single_thread);
     }
 
     // Entropy Coding Results
@@ -1793,7 +1854,7 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
                 svt_aom_entropy_coding_results_creator,
                 &entropy_coding_results_init_data,
                 NULL,
-                false);
+                single_thread);
         SVT_ALLOC_PTR_ARRAY(scs->enc_ctx->packetization_reorder_queue, scs->enc_ctx->packetization_reorder_queue_size);
 
         for (uint32_t picture_index = 0; picture_index < scs->enc_ctx->packetization_reorder_queue_size;
@@ -1803,6 +1864,15 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
                     picture_index);
         }
     }
+
+#if CONFIG_SINGLE_THREAD_KERNEL
+    if (single_thread) {
+        return_error = attach_single_thread_dispatcher(enc_handle_ptr);
+        if (return_error != SVT_ErrorNone) {
+            return return_error;
+        }
+    }
+#endif
 
     /************************************
     * App Callbacks
@@ -1952,93 +2022,175 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
             rate_control_port_lookup(rate_control_ports, RATE_CONTROL_INPUT_PORT_PACKETIZATION, 0),
             pic_mgr_port_lookup(pic_mgr_ports, PIC_MGR_INPUT_PORT_PACKETIZATION, 0));
 
+#if CONFIG_SINGLE_THREAD_KERNEL
+    if (single_thread) {
+        scs->enc_ctx->st_me_context     = enc_handle_ptr->motion_estimation_context_ptr_array[0]->priv;
+        SvtKernelDispatcher* dispatcher = &enc_handle_ptr->kernel_dispatcher;
+#define REGISTER_KERNEL(iter_fn, context, resource, kernel_name)                                            \
+    do {                                                                                                    \
+        return_error = svt_kernel_dispatcher_register(                                                      \
+            dispatcher, iter_fn, context, svt_system_resource_get_consumer_fifo(resource, 0), kernel_name); \
+        if (return_error != SVT_ErrorNone)                                                                  \
+            return return_error;                                                                            \
+    } while (0)
+
+        REGISTER_KERNEL(svt_aom_resource_coordination_kernel_iter,
+                        enc_handle_ptr->resource_coordination_context_ptr->priv,
+                        enc_handle_ptr->input_cmd_resource_ptr,
+                        "Resource Coordination");
+        REGISTER_KERNEL(svt_aom_picture_analysis_kernel_iter,
+                        enc_handle_ptr->picture_analysis_context_ptr_array[0]->priv,
+                        enc_handle_ptr->resource_coordination_results_resource_ptr,
+                        "Picture Analysis");
+        REGISTER_KERNEL(svt_aom_picture_decision_kernel_iter,
+                        enc_handle_ptr->picture_decision_context_ptr->priv,
+                        enc_handle_ptr->picture_analysis_results_resource_ptr,
+                        "Picture Decision");
+        REGISTER_KERNEL(svt_aom_motion_estimation_kernel_iter,
+                        enc_handle_ptr->motion_estimation_context_ptr_array[0]->priv,
+                        enc_handle_ptr->picture_decision_results_resource_ptr,
+                        "ME");
+        REGISTER_KERNEL(svt_aom_initial_rate_control_kernel_iter,
+                        enc_handle_ptr->initial_rate_control_context_ptr->priv,
+                        enc_handle_ptr->motion_estimation_results_resource_ptr,
+                        "Initial RC");
+        REGISTER_KERNEL(svt_aom_source_based_operations_kernel_iter,
+                        enc_handle_ptr->source_based_operations_context_ptr_array[0]->priv,
+                        enc_handle_ptr->initial_rate_control_results_resource_ptr,
+                        "Source Ops");
+        REGISTER_KERNEL(svt_aom_tpl_disp_kernel_iter,
+                        enc_handle_ptr->tpl_disp_context_ptr_array[0]->priv,
+                        enc_handle_ptr->tpl_disp_res_srm,
+                        "TPL");
+        REGISTER_KERNEL(svt_aom_picture_manager_kernel_iter,
+                        enc_handle_ptr->picture_manager_context_ptr->priv,
+                        enc_handle_ptr->picture_demux_results_resource_ptr,
+                        "Picture Manager");
+        REGISTER_KERNEL(svt_aom_rate_control_kernel_iter,
+                        enc_handle_ptr->rate_control_context_ptr->priv,
+                        enc_handle_ptr->rate_control_tasks_resource_ptr,
+                        "RC");
+        REGISTER_KERNEL(svt_aom_mode_decision_configuration_kernel_iter,
+                        enc_handle_ptr->mode_decision_configuration_context_ptr_array[0]->priv,
+                        enc_handle_ptr->rate_control_results_resource_ptr,
+                        "MD Config");
+        REGISTER_KERNEL(svt_aom_mode_decision_kernel_iter,
+                        enc_handle_ptr->enc_dec_context_ptr_array[0]->priv,
+                        enc_handle_ptr->enc_dec_tasks_resource_ptr,
+                        "EncDec");
+        REGISTER_KERNEL(svt_aom_dlf_kernel_iter,
+                        enc_handle_ptr->dlf_context_ptr_array[0]->priv,
+                        enc_handle_ptr->enc_dec_results_resource_ptr,
+                        "DLF");
+        REGISTER_KERNEL(svt_aom_cdef_kernel_iter,
+                        enc_handle_ptr->cdef_context_ptr_array[0]->priv,
+                        enc_handle_ptr->dlf_results_resource_ptr,
+                        "CDEF");
+        REGISTER_KERNEL(svt_aom_rest_kernel_iter,
+                        enc_handle_ptr->rest_context_ptr_array[0]->priv,
+                        enc_handle_ptr->cdef_results_resource_ptr,
+                        "Restoration");
+        REGISTER_KERNEL(svt_aom_entropy_coding_kernel_iter,
+                        enc_handle_ptr->entropy_coding_context_ptr_array[0]->priv,
+                        enc_handle_ptr->rest_results_resource_ptr,
+                        "EC");
+        REGISTER_KERNEL(svt_aom_packetization_kernel_iter,
+                        enc_handle_ptr->packetization_context_ptr->priv,
+                        enc_handle_ptr->entropy_coding_results_resource_ptr,
+                        "Packetization");
+#undef REGISTER_KERNEL
+    }
+#endif
+
     /************************************
     * Thread Handles
     ************************************/
-    // Resource Coordination
-    SVT_CREATE_THREAD(enc_handle_ptr->resource_coordination_thread_handle,
-                      svt_aom_resource_coordination_kernel,
-                      enc_handle_ptr->resource_coordination_context_ptr);
-    SVT_CREATE_THREAD_ARRAY(enc_handle_ptr->picture_analysis_thread_handle_array,
-                            scs->picture_analysis_process_init_count,
-                            svt_aom_picture_analysis_kernel,
-                            enc_handle_ptr->picture_analysis_context_ptr_array);
+    if (!single_thread) {
+        // Resource Coordination
+        SVT_CREATE_THREAD(enc_handle_ptr->resource_coordination_thread_handle,
+                          svt_aom_resource_coordination_kernel,
+                          enc_handle_ptr->resource_coordination_context_ptr);
+        SVT_CREATE_THREAD_ARRAY(enc_handle_ptr->picture_analysis_thread_handle_array,
+                                scs->picture_analysis_process_init_count,
+                                svt_aom_picture_analysis_kernel,
+                                enc_handle_ptr->picture_analysis_context_ptr_array);
 
-    // Picture Decision
-    SVT_CREATE_THREAD(enc_handle_ptr->picture_decision_thread_handle,
-                      svt_aom_picture_decision_kernel,
-                      enc_handle_ptr->picture_decision_context_ptr);
+        // Picture Decision
+        SVT_CREATE_THREAD(enc_handle_ptr->picture_decision_thread_handle,
+                          svt_aom_picture_decision_kernel,
+                          enc_handle_ptr->picture_decision_context_ptr);
 
-    // Motion Estimation
-    SVT_CREATE_THREAD_ARRAY(enc_handle_ptr->motion_estimation_thread_handle_array,
-                            scs->motion_estimation_process_init_count,
-                            svt_aom_motion_estimation_kernel,
-                            enc_handle_ptr->motion_estimation_context_ptr_array);
+        // Motion Estimation
+        SVT_CREATE_THREAD_ARRAY(enc_handle_ptr->motion_estimation_thread_handle_array,
+                                scs->motion_estimation_process_init_count,
+                                svt_aom_motion_estimation_kernel,
+                                enc_handle_ptr->motion_estimation_context_ptr_array);
 
-    // Initial Rate Control
-    SVT_CREATE_THREAD(enc_handle_ptr->initial_rate_control_thread_handle,
-                      svt_aom_initial_rate_control_kernel,
-                      enc_handle_ptr->initial_rate_control_context_ptr);
+        // Initial Rate Control
+        SVT_CREATE_THREAD(enc_handle_ptr->initial_rate_control_thread_handle,
+                          svt_aom_initial_rate_control_kernel,
+                          enc_handle_ptr->initial_rate_control_context_ptr);
 
-    // Source Based Oprations
-    SVT_CREATE_THREAD_ARRAY(enc_handle_ptr->source_based_operations_thread_handle_array,
-                            scs->source_based_operations_process_init_count,
-                            svt_aom_source_based_operations_kernel,
-                            enc_handle_ptr->source_based_operations_context_ptr_array);
+        // Source Based Oprations
+        SVT_CREATE_THREAD_ARRAY(enc_handle_ptr->source_based_operations_thread_handle_array,
+                                scs->source_based_operations_process_init_count,
+                                svt_aom_source_based_operations_kernel,
+                                enc_handle_ptr->source_based_operations_context_ptr_array);
 
-    // TPL dispenser
-    SVT_CREATE_THREAD_ARRAY(enc_handle_ptr->tpl_disp_thread_handle_array,
-                            scs->tpl_disp_process_init_count,
-                            svt_aom_tpl_disp_kernel, //TODOOMK
-                            enc_handle_ptr->tpl_disp_context_ptr_array);
-    // Picture Manager
-    SVT_CREATE_THREAD(enc_handle_ptr->picture_manager_thread_handle,
-                      svt_aom_picture_manager_kernel,
-                      enc_handle_ptr->picture_manager_context_ptr);
-    // Rate Control
-    SVT_CREATE_THREAD(enc_handle_ptr->rate_control_thread_handle,
-                      svt_aom_rate_control_kernel,
-                      enc_handle_ptr->rate_control_context_ptr);
+        // TPL dispenser
+        SVT_CREATE_THREAD_ARRAY(enc_handle_ptr->tpl_disp_thread_handle_array,
+                                scs->tpl_disp_process_init_count,
+                                svt_aom_tpl_disp_kernel, //TODOOMK
+                                enc_handle_ptr->tpl_disp_context_ptr_array);
+        // Picture Manager
+        SVT_CREATE_THREAD(enc_handle_ptr->picture_manager_thread_handle,
+                          svt_aom_picture_manager_kernel,
+                          enc_handle_ptr->picture_manager_context_ptr);
+        // Rate Control
+        SVT_CREATE_THREAD(enc_handle_ptr->rate_control_thread_handle,
+                          svt_aom_rate_control_kernel,
+                          enc_handle_ptr->rate_control_context_ptr);
 
-    // Mode Decision Configuration Process
-    SVT_CREATE_THREAD_ARRAY(enc_handle_ptr->mode_decision_configuration_thread_handle_array,
-                            scs->mode_decision_configuration_process_init_count,
-                            svt_aom_mode_decision_configuration_kernel,
-                            enc_handle_ptr->mode_decision_configuration_context_ptr_array);
+        // Mode Decision Configuration Process
+        SVT_CREATE_THREAD_ARRAY(enc_handle_ptr->mode_decision_configuration_thread_handle_array,
+                                scs->mode_decision_configuration_process_init_count,
+                                svt_aom_mode_decision_configuration_kernel,
+                                enc_handle_ptr->mode_decision_configuration_context_ptr_array);
 
-    // EncDec Process
-    SVT_CREATE_THREAD_ARRAY(enc_handle_ptr->enc_dec_thread_handle_array,
-                            scs->enc_dec_process_init_count,
-                            svt_aom_mode_decision_kernel,
-                            enc_handle_ptr->enc_dec_context_ptr_array);
+        // EncDec Process
+        SVT_CREATE_THREAD_ARRAY(enc_handle_ptr->enc_dec_thread_handle_array,
+                                scs->enc_dec_process_init_count,
+                                svt_aom_mode_decision_kernel,
+                                enc_handle_ptr->enc_dec_context_ptr_array);
 
-    // Dlf Process
-    SVT_CREATE_THREAD_ARRAY(enc_handle_ptr->dlf_thread_handle_array,
-                            scs->dlf_process_init_count,
-                            svt_aom_dlf_kernel,
-                            enc_handle_ptr->dlf_context_ptr_array);
+        // Dlf Process
+        SVT_CREATE_THREAD_ARRAY(enc_handle_ptr->dlf_thread_handle_array,
+                                scs->dlf_process_init_count,
+                                svt_aom_dlf_kernel,
+                                enc_handle_ptr->dlf_context_ptr_array);
 
-    // Cdef Process
-    SVT_CREATE_THREAD_ARRAY(enc_handle_ptr->cdef_thread_handle_array,
-                            scs->cdef_process_init_count,
-                            svt_aom_cdef_kernel,
-                            enc_handle_ptr->cdef_context_ptr_array);
+        // Cdef Process
+        SVT_CREATE_THREAD_ARRAY(enc_handle_ptr->cdef_thread_handle_array,
+                                scs->cdef_process_init_count,
+                                svt_aom_cdef_kernel,
+                                enc_handle_ptr->cdef_context_ptr_array);
 
-    // Rest Process
-    SVT_CREATE_THREAD_ARRAY(enc_handle_ptr->rest_thread_handle_array,
-                            scs->rest_process_init_count,
-                            svt_aom_rest_kernel,
-                            enc_handle_ptr->rest_context_ptr_array);
+        // Rest Process
+        SVT_CREATE_THREAD_ARRAY(enc_handle_ptr->rest_thread_handle_array,
+                                scs->rest_process_init_count,
+                                svt_aom_rest_kernel,
+                                enc_handle_ptr->rest_context_ptr_array);
 
-    // Entropy Coding Process
-    SVT_CREATE_THREAD_ARRAY(enc_handle_ptr->entropy_coding_thread_handle_array,
-                            scs->entropy_coding_process_init_count,
-                            svt_aom_entropy_coding_kernel,
-                            enc_handle_ptr->entropy_coding_context_ptr_array);
-    // Packetization
-    SVT_CREATE_THREAD(enc_handle_ptr->packetization_thread_handle,
-                      svt_aom_packetization_kernel,
-                      enc_handle_ptr->packetization_context_ptr);
+        // Entropy Coding Process
+        SVT_CREATE_THREAD_ARRAY(enc_handle_ptr->entropy_coding_thread_handle_array,
+                                scs->entropy_coding_process_init_count,
+                                svt_aom_entropy_coding_kernel,
+                                enc_handle_ptr->entropy_coding_context_ptr_array);
+        // Packetization
+        SVT_CREATE_THREAD(enc_handle_ptr->packetization_thread_handle,
+                          svt_aom_packetization_kernel,
+                          enc_handle_ptr->packetization_context_ptr);
+    }
 
     svt_print_memory_usage();
 
@@ -2076,17 +2228,24 @@ SVT_API SvtErrorType svt_av2_enc_deinit(SvtComponentType* svt_enc_component) {
         return SVT_ErrorBadParameter;
     }
 
-    EncHandle* handle = svt_enc_component->p_component_private;
+    EncHandle*   handle       = svt_enc_component->p_component_private;
+    SvtErrorType deinit_error = SVT_ErrorNone;
 
     if (handle->input_y8b_buffer_producer_fifo_ptr && handle->frame_received) {
         if (!handle->eos_received) {
             SVT_ERROR("deinit called without sending EOS!\n");
-            svt_av2_enc_send_picture(svt_enc_component, &(SvtBufferHeaderType){.flags = SVT_BUFFERFLAG_EOS});
+            const SvtErrorType status = svt_av2_enc_send_picture(svt_enc_component,
+                                                                 &(SvtBufferHeaderType){.flags = SVT_BUFFERFLAG_EOS});
+            if (status != SVT_ErrorNone) {
+                deinit_error = status;
+            }
         }
 
-        SvtErrorType return_error = enc_drain_queue(svt_enc_component);
-        if (return_error != SVT_ErrorNone) {
-            return return_error;
+        if (handle->eos_received) {
+            const SvtErrorType status = enc_drain_queue(svt_enc_component);
+            if (deinit_error == SVT_ErrorNone && status != SVT_ErrorNone) {
+                deinit_error = status;
+            }
         }
     }
 
@@ -2113,7 +2272,7 @@ SVT_API SvtErrorType svt_av2_enc_deinit(SvtComponentType* svt_enc_component) {
     svt_shutdown_process(handle->cdef_results_resource_ptr);
     svt_shutdown_process(handle->rest_results_resource_ptr);
 
-    return SVT_ErrorNone;
+    return deinit_error;
 }
 
 static SvtErrorType init_svt_av2_encoder_handle(SvtComponentType* hComponent);
@@ -4915,15 +5074,15 @@ static SvtErrorType validate_on_the_fly_settings(SvtBufferHeaderType* input_ptr,
 SVT_API SvtErrorType svt_av2_enc_send_picture(SvtComponentType* svt_enc_component, SvtBufferHeaderType* p_buffer) {
     SvtErrorType         return_val     = SVT_ErrorNone;
     EncHandle*           enc_handle_ptr = (EncHandle*)svt_enc_component->p_component_private;
-    ObjectWrapper*       eb_wrapper_ptr;
-    SvtBufferHeaderType* app_hdr   = p_buffer;
-    enc_handle_ptr->frame_received = true;
+    ObjectWrapper*       y8b_wrapper    = NULL;
+    ObjectWrapper*       eb_wrapper_ptr = NULL;
+    ObjectWrapper*       input_cmd_wrp  = NULL;
+    SvtBufferHeaderType* app_hdr        = p_buffer;
 
     SequenceControlSet* scs = enc_handle_ptr->scs_instance->scs;
     if (scs->static_config.avif && (p_buffer->flags & SVT_BUFFERFLAG_EOS) != SVT_BUFFERFLAG_EOS && p_buffer->pts == 3) {
         p_buffer->flags              = SVT_BUFFERFLAG_EOS;
         p_buffer->pic_type           = SVT_AV2_INVALID_PICTURE;
-        enc_handle_ptr->eos_received = 1;
         return_val                   = SVT_ErrorBadParameter;
         SVT_ERROR(
             "AVIF flag is specified, but more than 3 frames were sent. This will not produce an AVIF image sequence "
@@ -4934,7 +5093,6 @@ SVT_API SvtErrorType svt_av2_enc_send_picture(SvtComponentType* svt_enc_componen
     if (enc_handle_ptr->is_prev_valid == false) {
         p_buffer->flags              = SVT_BUFFERFLAG_EOS;
         p_buffer->pic_type           = SVT_AV2_INVALID_PICTURE;
-        enc_handle_ptr->eos_received = 1;
         return_val                   = SVT_ErrorBadParameter;
         SVT_ERROR("Invalid API input buffer size detected. Please ignore the output stream\n");
     }
@@ -4946,12 +5104,15 @@ SVT_API SvtErrorType svt_av2_enc_send_picture(SvtComponentType* svt_enc_componen
         if (!(p_buffer->flags & SVT_BUFFERFLAG_EOS)) {
             return SVT_ErrorBadParameter;
         }
-        enc_handle_ptr->eos_received = 1;
     }
 
+    // Get new Luma-8b buffer
+
     // Get new Luma-8b buffer & a new (Chroma-8b + Luma-Chroma-2bit) buffers; Lib will release once done.
-    ObjectWrapper* y8b_wrapper;
-    svt_get_empty_object(enc_handle_ptr->input_y8b_buffer_producer_fifo_ptr, &y8b_wrapper);
+    SvtErrorType status = svt_get_empty_object(enc_handle_ptr->input_y8b_buffer_producer_fifo_ptr, &y8b_wrapper);
+    if (status != SVT_ErrorNone) {
+        return status;
+    }
     // if resolution has changed, and the y8b_wrapper settings do not match scs settings, update y8b_wrapper settings
     if (buffer_update_needed((SvtBufferHeaderType*)y8b_wrapper->object_ptr, scs)) {
         svt_input_y8b_update((SvtBufferHeaderType*)y8b_wrapper->object_ptr, scs);
@@ -4961,7 +5122,11 @@ SVT_API SvtErrorType svt_av2_enc_send_picture(SvtComponentType* svt_enc_componen
 
     // svt_object_inc_live_count(y8b_wrapper, 1);
 
-    svt_get_empty_object(enc_handle_ptr->input_buffer_producer_fifo_ptr, &eb_wrapper_ptr);
+    status = svt_get_empty_object(enc_handle_ptr->input_buffer_producer_fifo_ptr, &eb_wrapper_ptr);
+    if (status != SVT_ErrorNone) {
+        svt_release_object(y8b_wrapper);
+        return status;
+    }
     // if resolution has changed, and the input_buffer settings do not match scs settings, update input_buffer settings
     if (buffer_update_needed((SvtBufferHeaderType*)eb_wrapper_ptr->object_ptr, scs)) {
         svt_input_buffer_header_update((SvtBufferHeaderType*)eb_wrapper_ptr->object_ptr, scs, true);
@@ -4971,7 +5136,7 @@ SVT_API SvtErrorType svt_av2_enc_send_picture(SvtComponentType* svt_enc_componen
     //this would also allow low delay TF to retain pictures
     svt_object_inc_live_count(eb_wrapper_ptr, 1);
 
-    enc_handle_ptr->eos_received += p_buffer->flags & SVT_BUFFERFLAG_EOS;
+    // copy the Luma 8bit part
 
     // copy the Luma 8bit part into y8b buffer and the rest of samples into the regular buffer
     SvtBufferHeaderType* lib_y8b_hdr = (SvtBufferHeaderType*)y8b_wrapper->object_ptr;
@@ -5002,14 +5167,37 @@ SVT_API SvtErrorType svt_av2_enc_send_picture(SvtComponentType* svt_enc_componen
     }
 
     //Take a new App-RessCoord command
-    ObjectWrapper* input_cmd_wrp;
-    svt_get_empty_object(enc_handle_ptr->input_cmd_producer_fifo_ptr, &input_cmd_wrp);
+    status = svt_get_empty_object(enc_handle_ptr->input_cmd_producer_fifo_ptr, &input_cmd_wrp);
+    if (status != SVT_ErrorNone) {
+        svt_release_object(eb_wrapper_ptr);
+        svt_release_object(y8b_wrapper);
+        return status;
+    }
     InputCommand* input_cmd_obj = (InputCommand*)input_cmd_wrp->object_ptr;
     //Fill the command with two picture buffers
     input_cmd_obj->eb_input_wrapper_ptr = eb_wrapper_ptr;
     input_cmd_obj->y8b_wrapper          = y8b_wrapper;
     //Send to Lib
-    svt_post_full_object(input_cmd_wrp);
+    status = svt_post_full_object(input_cmd_wrp);
+    if (status != SVT_ErrorNone) {
+        input_cmd_obj->eb_input_wrapper_ptr = NULL;
+        input_cmd_obj->y8b_wrapper          = NULL;
+        svt_release_object(input_cmd_wrp);
+        svt_release_object(eb_wrapper_ptr);
+        svt_release_object(y8b_wrapper);
+        return status;
+    }
+
+    enc_handle_ptr->frame_received = true;
+    enc_handle_ptr->eos_received += p_buffer->flags & SVT_BUFFERFLAG_EOS;
+#if CONFIG_SINGLE_THREAD_KERNEL
+    if (enc_handle_ptr->single_thread) {
+        status = svt_kernel_dispatcher_run(&enc_handle_ptr->kernel_dispatcher);
+        if (status != SVT_ErrorNone) {
+            return status;
+        }
+    }
+#endif
     return return_val;
 }
 
@@ -5048,8 +5236,18 @@ SVT_API SvtErrorType svt_av2_enc_get_packet(SvtComponentType* svt_enc_component,
     ObjectWrapper*                eb_wrapper_ptr = NULL;
     SvtBufferHeaderType*          packet;
     const SvtAv2EncConfiguration* cfg = &enc_handle->scs_instance->scs->static_config;
+    *p_buffer                         = NULL;
 
-    // check if the user is claiming that the last picture has been sent
+#if CONFIG_SINGLE_THREAD_KERNEL
+    if (enc_handle->single_thread) {
+        return_error = svt_kernel_dispatcher_run(&enc_handle->kernel_dispatcher);
+        if (return_error != SVT_ErrorNone) {
+            return return_error;
+        }
+    }
+#endif
+
+    // check if the user is claiming
     // without actually signalling it through svt_av2_enc_send_picture()
     assert(!(!enc_handle->eos_received && pic_send_done));
 
@@ -5061,9 +5259,15 @@ SVT_API SvtErrorType svt_av2_enc_get_packet(SvtComponentType* svt_enc_component,
     }
 
     if (pic_send_done || cfg->pred_structure == LOW_DELAY) {
-        svt_get_full_object(enc_handle->output_stream_buffer_consumer_fifo_ptr, &eb_wrapper_ptr);
+        return_error = svt_get_full_object(enc_handle->output_stream_buffer_consumer_fifo_ptr, &eb_wrapper_ptr);
     } else {
-        svt_get_full_object_non_blocking(enc_handle->output_stream_buffer_consumer_fifo_ptr, &eb_wrapper_ptr);
+        return_error = svt_get_full_object_non_blocking(enc_handle->output_stream_buffer_consumer_fifo_ptr,
+                                                        &eb_wrapper_ptr);
+    }
+    if (return_error == SVT_ErrorInsufficientResources) {
+        return_error = SVT_NoErrorEmptyQueue;
+    } else if (return_error != SVT_ErrorNone) {
+        return return_error;
     }
 
     if (eb_wrapper_ptr) {
@@ -5105,7 +5309,21 @@ SVT_API SvtErrorType svt_av2_get_recon(SvtComponentType* svt_enc_component, SvtB
     ObjectWrapper* eb_wrapper_ptr = NULL;
 
     if (enc_handle->scs_instance->scs->static_config.recon_enabled) {
-        svt_get_full_object_non_blocking(enc_handle->output_recon_buffer_consumer_fifo_ptr, &eb_wrapper_ptr);
+#if CONFIG_SINGLE_THREAD_KERNEL
+        if (enc_handle->single_thread) {
+            return_error = svt_kernel_dispatcher_run(&enc_handle->kernel_dispatcher);
+            if (return_error != SVT_ErrorNone) {
+                return return_error;
+            }
+        }
+#endif
+        return_error = svt_get_full_object_non_blocking(enc_handle->output_recon_buffer_consumer_fifo_ptr,
+                                                        &eb_wrapper_ptr);
+        if (return_error == SVT_ErrorInsufficientResources) {
+            return_error = SVT_NoErrorEmptyQueue;
+        } else if (return_error != SVT_ErrorNone) {
+            return return_error;
+        }
 
         if (eb_wrapper_ptr) {
             SvtBufferHeaderType* obj_ptr = (SvtBufferHeaderType*)eb_wrapper_ptr->object_ptr;
@@ -5138,7 +5356,11 @@ static void lib_svt_encoder_send_error_exit(Ptr hComponent, uint32_t error_code)
     ObjectWrapper*       eb_wrapper_ptr    = NULL;
     SvtBufferHeaderType* output_packet;
 
-    svt_get_empty_object(enc_handle->output_stream_buffer_consumer_fifo_ptr, &eb_wrapper_ptr);
+    const SvtErrorType status = svt_get_empty_object(enc_handle->scs_instance->enc_ctx->stream_output_fifo_ptr,
+                                                     &eb_wrapper_ptr);
+    if (status != SVT_ErrorNone || !eb_wrapper_ptr) {
+        return;
+    }
 
     output_packet = (SvtBufferHeaderType*)eb_wrapper_ptr->object_ptr;
 
@@ -5146,7 +5368,9 @@ static void lib_svt_encoder_send_error_exit(Ptr hComponent, uint32_t error_code)
     output_packet->flags    = error_code;
     output_packet->p_buffer = NULL;
 
-    svt_post_full_object(eb_wrapper_ptr);
+    if (svt_post_full_object(eb_wrapper_ptr) != SVT_ErrorNone) {
+        svt_release_object(eb_wrapper_ptr);
+    }
 }
 
 SVT_API const char* svt_av2_get_version(void) {

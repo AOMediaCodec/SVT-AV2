@@ -1169,8 +1169,9 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
    Assign TPL dispenser segments
 */
 static bool assign_tpl_segments(EncDecSegments* segmentPtr, uint16_t* segmentInOutIndex, TplDispResults* taskPtr,
-                                int32_t frame_idx, Fifo* srmFifoPtr) {
+                                int32_t frame_idx, Fifo* srmFifoPtr, SvtErrorType* status) {
     bool     continue_processing_flag = false;
+    *status                           = SVT_ErrorNone;
     uint32_t row_segment_index        = 0;
     uint32_t segment_index;
     uint32_t right_segment_index;
@@ -1255,9 +1256,12 @@ static bool assign_tpl_segments(EncDecSegments* segmentPtr, uint16_t* segmentInO
         }
 
         if (feedback_row_index > 0) {
-            ObjectWrapper* out_results_wrapper;
+            ObjectWrapper* out_results_wrapper = NULL;
 
-            svt_get_empty_object(srmFifoPtr, &out_results_wrapper);
+            *status = svt_get_empty_object(srmFifoPtr, &out_results_wrapper);
+            if (*status != SVT_ErrorNone) {
+                return false;
+            }
 
             TplDispResults* out_results = (TplDispResults*)out_results_wrapper->object_ptr;
             out_results->input_type     = TPL_TASKS_ENCDEC_INPUT;
@@ -1279,6 +1283,19 @@ static bool assign_tpl_segments(EncDecSegments* segmentPtr, uint16_t* segmentInO
     }
 
     return continue_processing_flag;
+}
+
+static void tpl_dispenser_st(EncodeContext* enc_ctx, SequenceControlSet* scs, PictureParentControlSet* pcs,
+                             int32_t frame_idx, int32_t q_index) {
+    for (uint32_t sb_index = 0; sb_index < pcs->b64_total_count; ++sb_index) {
+        tpl_mc_flow_dispenser_sb_generic(enc_ctx,
+                                         scs,
+                                         pcs,
+                                         frame_idx,
+                                         sb_index,
+                                         q_index,
+                                         is_b64_complete(pcs, sb_index) ? pcs->tpl_ctrls.dispenser_search_level : 0);
+    }
 }
 
 /************************************************
@@ -1325,23 +1342,32 @@ static void tpl_mc_flow_dispenser(EncodeContext* enc_ctx, SequenceControlSet* sc
             // reset number of TPLed sbs per pic
             pcs->tpl_disp_coded_sb_count = 0;
 
-            ObjectWrapper* out_results_wrapper;
+#if CONFIG_SINGLE_THREAD_KERNEL
+            if (scs->lp == 1) {
+                tpl_dispenser_st(enc_ctx, scs, pcs, frame_idx, qIndex);
+            } else
+#endif
+            {
+                ObjectWrapper* out_results_wrapper = NULL;
 
-            // TPL dispenser kernel
-            svt_get_empty_object(context_ptr->sbo_output_fifo_ptr, &out_results_wrapper);
+                // TPL dispenser kernel
+                if (svt_get_empty_object(context_ptr->sbo_output_fifo_ptr, &out_results_wrapper) != SVT_ErrorNone) {
+                    return;
+                }
 
-            TplDispResults* out_results = (TplDispResults*)out_results_wrapper->object_ptr;
-            // out_results->pcs_wrapper = pcs->p_pcs_wrapper_ptr;
-            out_results->pcs              = pcs;
-            out_results->input_type       = TPL_TASKS_MDC_INPUT;
-            out_results->tile_group_index = /*tile_group_idx*/ 0;
+                TplDispResults* out_results = (TplDispResults*)out_results_wrapper->object_ptr;
+                // out_results->pcs_wrapper = pcs->p_pcs_wrapper_ptr;
+                out_results->pcs              = pcs;
+                out_results->input_type       = TPL_TASKS_MDC_INPUT;
+                out_results->tile_group_index = /*tile_group_idx*/ 0;
 
-            out_results->frame_index = frame_idx;
-            out_results->qIndex      = qIndex;
+                out_results->frame_index = frame_idx;
+                out_results->qIndex      = qIndex;
 
-            svt_post_full_object(out_results_wrapper);
+                svt_post_full_object(out_results_wrapper);
 
-            svt_block_on_semaphore(pcs->tpl_disp_done_semaphore); // we can do all in // ?
+                svt_block_on_semaphore(pcs->tpl_disp_done_semaphore); // we can do all in // ?
+            }
         }
     }
 
@@ -1739,7 +1765,8 @@ typedef struct TplRefList {
  ************************************************/
 static SvtErrorType tpl_mc_flow(EncodeContext* enc_ctx, SequenceControlSet* scs, PictureParentControlSet* pcs,
                                 SourceBasedOperationsContext* context_ptr) {
-    int32_t  frames_in_sw         = MIN(MAX_TPL_LA_SW, pcs->tpl_group_size);
+    SvtErrorType return_error         = SVT_ErrorNone;
+    int32_t      frames_in_sw         = MIN(MAX_TPL_LA_SW, pcs->tpl_group_size);
     uint32_t picture_width_in_mb  = (pcs->enhanced_pic->width + 16 - 1) / 16;
     uint32_t picture_height_in_mb = (pcs->enhanced_pic->height + 16 - 1) / 16;
 
@@ -1772,9 +1799,12 @@ static SvtErrorType tpl_mc_flow(EncodeContext* enc_ctx, SequenceControlSet* scs,
         for (int32_t frame_idx = 0; frame_idx < frames_in_sw; frame_idx++) {
             enc_ctx->poc_map_idx[frame_idx] = pcs->tpl_group[frame_idx]->picture_number;
             // NREF need recon buffer for intra pred
-            ObjectWrapper* ref_pic_wrapper;
+            ObjectWrapper* ref_pic_wrapper = NULL;
             // Get Empty Reference Picture Object
-            svt_get_empty_object(scs->enc_ctx->tpl_reference_picture_pool_fifo_ptr, &ref_pic_wrapper);
+            return_error = svt_get_empty_object(scs->enc_ctx->tpl_reference_picture_pool_fifo_ptr, &ref_pic_wrapper);
+            if (return_error != SVT_ErrorNone) {
+                goto cleanup;
+            }
             // if resolution has changed, and the tpl_reference_picture settings do not match scs settings, update tpl reference params
             if (((TplReferenceObject*)ref_pic_wrapper->object_ptr)->ref_picture_ptr->max_width !=
                     scs->max_input_luma_width ||
@@ -1886,6 +1916,7 @@ static SvtErrorType tpl_mc_flow(EncodeContext* enc_ctx, SequenceControlSet* scs,
 #else
     }
 #endif
+cleanup:
     // Release un-released tpl references
     for (int i = 0; i < (SV1_REF_FRAMES + 1); i++) {
         // Get empty list entry
@@ -1917,7 +1948,7 @@ static SvtErrorType tpl_mc_flow(EncodeContext* enc_ctx, SequenceControlSet* scs,
         }
     }
 
-    return SVT_ErrorNone;
+    return return_error;
 }
 
 /*
@@ -1960,10 +1991,14 @@ SvtErrorType svt_aom_tpl_disp_kernel_iter(void* context) {
     segment_index = 0;
     // no Tiles path
     if (scs->static_config.tile_rows == 0 && scs->static_config.tile_columns == 0) {
+        SvtErrorType assign_status = SVT_ErrorNone;
         // segments loop
-        while (assign_tpl_segments(
-                   segments_ptr, &segment_index, in_results_ptr, frame_idx, context_ptr->tpl_disp_fb_fifo_ptr) ==
-               true) {
+        while (assign_tpl_segments(segments_ptr,
+                                   &segment_index,
+                                   in_results_ptr,
+                                   frame_idx,
+                                   context_ptr->tpl_disp_fb_fifo_ptr,
+                                   &assign_status) == true) {
             uint32_t x_sb_start_index;
             uint32_t y_sb_start_index;
             uint32_t sb_start_index;
@@ -2019,6 +2054,10 @@ SvtErrorType svt_aom_tpl_disp_kernel_iter(void* context) {
                 x_sb_start_index = (x_sb_start_index > 0) ? x_sb_start_index - 1 : 0;
             }
         }
+        if (assign_status != SVT_ErrorNone) {
+            svt_release_object(in_results_wrapper_ptr);
+            return assign_status;
+        }
 
         svt_block_on_mutex(pcs->tpl_disp_mutex);
         pcs->tpl_disp_coded_sb_count += (uint32_t)context_ptr->coded_sb_count;
@@ -2030,16 +2069,7 @@ SvtErrorType svt_aom_tpl_disp_kernel_iter(void* context) {
         }
     } else {
         // Tiles path does not suupport segments
-        for (uint32_t sb_index = 0; sb_index < pcs->b64_total_count; ++sb_index) {
-            tpl_mc_flow_dispenser_sb_generic(
-                pcs->scs->enc_ctx,
-                scs,
-                pcs,
-                frame_idx,
-                sb_index,
-                in_results_ptr->qIndex,
-                is_b64_complete(pcs, sb_index) ? pcs->tpl_ctrls.dispenser_search_level : 0);
-        }
+        tpl_dispenser_st(pcs->scs->enc_ctx, scs, pcs, frame_idx, in_results_ptr->qIndex);
         svt_post_semaphore(pcs->tpl_disp_done_semaphore);
     }
         svt_release_object(in_results_wrapper_ptr);
@@ -2055,11 +2085,15 @@ void* svt_aom_tpl_disp_kernel(void* input_ptr) {
     }
 }
 
-static void sbo_send_picture_out(SourceBasedOperationsContext* context_ptr, PictureParentControlSet* pcs) {
-    ObjectWrapper* out_results_wrapper;
+static SvtErrorType sbo_send_picture_out(SourceBasedOperationsContext* context_ptr, PictureParentControlSet* pcs) {
+    ObjectWrapper* out_results_wrapper = NULL;
 
     // Get Empty Results Object
-    svt_get_empty_object(context_ptr->picture_demux_results_output_fifo_ptr, &out_results_wrapper);
+    const SvtErrorType status = svt_get_empty_object(context_ptr->picture_demux_results_output_fifo_ptr,
+                                                     &out_results_wrapper);
+    if (status != SVT_ErrorNone) {
+        return status;
+    }
 
     PictureDemuxResults* out_results = (PictureDemuxResults*)out_results_wrapper->object_ptr;
     out_results->pcs_wrapper         = pcs->p_pcs_wrapper_ptr;
@@ -2067,7 +2101,10 @@ static void sbo_send_picture_out(SourceBasedOperationsContext* context_ptr, Pict
 
     // Post the Full Results Object
     svt_post_full_object(out_results_wrapper);
+    return SVT_ErrorNone;
 }
+
+// This is used as a reference
 
 // This is used as a reference when computing the source variance for the
 //  purposes of activity masking.
@@ -2192,7 +2229,11 @@ SvtErrorType svt_aom_source_based_operations_kernel_iter(void* context) {
         if (pcs->tpl_ctrls.enable) {
             if (pcs->temporal_layer_index == 0) {
                 tpl_prep_info(pcs);
-                tpl_mc_flow(scs->enc_ctx, scs, pcs, context_ptr);
+                const SvtErrorType tpl_status = tpl_mc_flow(scs->enc_ctx, scs, pcs, context_ptr);
+                if (tpl_status != SVT_ErrorNone) {
+                    svt_release_object(in_results_wrapper_ptr);
+                    return tpl_status;
+                }
             }
             bool release_pa_ref = true;
             // Release Pa Ref if lad_mg is 0 and P slice and not flat struct (not belonging to any TPL group)
@@ -2206,11 +2247,11 @@ SvtErrorType svt_aom_source_based_operations_kernel_iter(void* context) {
             scs->static_config.tune == TUNE_MS_SSIM) {
             aom_av1_set_mb_ssim_rdmult_scaling(pcs);
         }
-        sbo_send_picture_out(context_ptr, pcs);
+        const SvtErrorType output_status = sbo_send_picture_out(context_ptr, pcs);
 
         // Release the Input Results
         svt_release_object(in_results_wrapper_ptr);
-        return SVT_ErrorNone;
+        return output_status;
 }
 
 void* svt_aom_source_based_operations_kernel(void* input_ptr) {

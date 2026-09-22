@@ -715,14 +715,14 @@ SvtErrorType svt_aom_mode_decision_configuration_kernel_iter(void* context) {
     // Context & SCS & PCS
     ModeDecisionConfigurationContext* context_ptr = (ModeDecisionConfigurationContext*)context;
     // Input
-    ObjectWrapper* rc_results_wrapper;
+    ObjectWrapper* rc_results_wrapper = NULL;
 
     // Output
-    ObjectWrapper* enc_dec_tasks_wrapper;
+    ObjectWrapper* enc_dec_tasks_wrapper = NULL;
 
     // Get RateControl Results
     const SvtErrorType status = svt_get_full_object(context_ptr->rate_control_input_fifo_ptr, &rc_results_wrapper);
-    if (status == SVT_NoErrorFifoShutdown) {
+    if (status != SVT_ErrorNone) {
         return status;
     }
 
@@ -900,7 +900,13 @@ SvtErrorType svt_aom_mode_decision_configuration_kernel_iter(void* context) {
         // Post the results to the MD processes
         uint16_t tg_count = pcs->ppcs->tile_group_cols * pcs->ppcs->tile_group_rows;
         for (uint16_t tile_group_idx = 0; tile_group_idx < tg_count; tile_group_idx++) {
-            svt_get_empty_object(context_ptr->mode_decision_configuration_output_fifo_ptr, &enc_dec_tasks_wrapper);
+            enc_dec_tasks_wrapper     = NULL;
+            SvtErrorType return_error = svt_get_empty_object(context_ptr->mode_decision_configuration_output_fifo_ptr,
+                                                             &enc_dec_tasks_wrapper);
+            if (return_error != SVT_ErrorNone) {
+                svt_release_object(rc_results_wrapper);
+                return return_error;
+            }
 
             EncDecTasks* enc_dec_tasks      = (EncDecTasks*)enc_dec_tasks_wrapper->object_ptr;
             enc_dec_tasks->pcs_wrapper      = rc_results->pcs_wrapper;
@@ -908,7 +914,12 @@ SvtErrorType svt_aom_mode_decision_configuration_kernel_iter(void* context) {
             enc_dec_tasks->tile_group_index = tile_group_idx;
 
             // Post the Full Results Object
-            svt_post_full_object(enc_dec_tasks_wrapper);
+            return_error = svt_post_full_object(enc_dec_tasks_wrapper);
+            if (return_error != SVT_ErrorNone) {
+                svt_release_object(enc_dec_tasks_wrapper);
+                svt_release_object(rc_results_wrapper);
+                return return_error;
+            }
         }
         // Release Rate Control Results
         svt_release_object(rc_results_wrapper);

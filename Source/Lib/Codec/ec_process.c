@@ -24,7 +24,6 @@
 #include "rest_process.h"
 #include "avm_compat/av2/common/entropymode.h"
 #include "avm_compat/avm_dsp/bitwriter.h"
-
 static void rest_context_dctor(Ptr p) {
     ThreadContext*        thread_ctx = (ThreadContext*)p;
     EntropyCodingContext* obj        = (EntropyCodingContext*)thread_ctx->priv;
@@ -159,15 +158,17 @@ SvtErrorType svt_aom_entropy_coding_kernel_iter(void* context) {
     EntropyCodingContext* context_ptr = (EntropyCodingContext*)context;
 
     // Input
-    ObjectWrapper* rest_results_wrapper;
+    ObjectWrapper* rest_results_wrapper = NULL;
 
     // Output
-    ObjectWrapper*        entropy_coding_results_wrapper_ptr;
+    ObjectWrapper*        entropy_coding_results_wrapper_ptr = NULL;
+    ObjectWrapper*        output_recon_wrapper_ptr           = NULL;
+    ObjectWrapper*        picture_demux_wrapper_ptr          = NULL;
     EntropyCodingResults* entropy_coding_results_ptr;
 
     // Get Mode Decision Results
     const SvtErrorType status = svt_get_full_object(context_ptr->enc_dec_input_fifo_ptr, &rest_results_wrapper);
-    if (status == SVT_NoErrorFifoShutdown) {
+    if (status != SVT_ErrorNone) {
         return status;
     }
 
@@ -187,6 +188,33 @@ SvtErrorType svt_aom_entropy_coding_kernel_iter(void* context) {
         const uint16_t   tile_row        = tile_idx / cm->tiles_info.tile_cols;
         const uint16_t   tile_sb_start_x = cm->tiles_info.tile_col_start_mi[tile_col] >> scs->seq_header.sb_size_log2;
         const uint16_t   tile_sb_start_y = cm->tiles_info.tile_row_start_mi[tile_row] >> scs->seq_header.sb_size_log2;
+
+#if CONFIG_SINGLE_THREAD_KERNEL
+        if (scs->lp == 1 && tile_idx + 1 == tile_cnt) {
+            SvtErrorType reserve_status = svt_get_empty_object(context_ptr->entropy_coding_output_fifo_ptr,
+                                                               &entropy_coding_results_wrapper_ptr);
+            if (reserve_status == SVT_ErrorNone && pcs->ppcs->av2_cm->seq_params.enable_tip &&
+                scs->static_config.recon_enabled && !pcs->ppcs->is_alt_ref) {
+                reserve_status = svt_get_empty_object(scs->enc_ctx->recon_output_fifo_ptr, &output_recon_wrapper_ptr);
+            }
+            if (reserve_status == SVT_ErrorNone && pcs->ppcs->av2_cm->seq_params.enable_tip && pcs->ppcs->is_ref) {
+                reserve_status = svt_get_empty_object(context_ptr->picture_demux_fifo_ptr, &picture_demux_wrapper_ptr);
+            }
+            if (reserve_status != SVT_ErrorNone) {
+                if (picture_demux_wrapper_ptr != NULL) {
+                    svt_release_object(picture_demux_wrapper_ptr);
+                }
+                if (output_recon_wrapper_ptr != NULL) {
+                    svt_release_object(output_recon_wrapper_ptr);
+                }
+                if (entropy_coding_results_wrapper_ptr != NULL) {
+                    svt_release_object(entropy_coding_results_wrapper_ptr);
+                }
+                return svt_handle_input_backpressure(
+                    context_ptr->enc_dec_input_fifo_ptr, rest_results_wrapper, reserve_status);
+            }
+        }
+#endif
 
         uint16_t tile_width_in_sb = (cm->tiles_info.tile_col_start_mi[tile_col + 1] -
                                      cm->tiles_info.tile_col_start_mi[tile_col]) >>
@@ -411,17 +439,38 @@ SvtErrorType svt_aom_entropy_coding_kernel_iter(void* context) {
             av2cm->cur_frame->v_ac_delta_q = av2cm->quant_params.v_ac_delta_q;
 
             if (av2cm->seq_params.enable_tip) {
-                svt_av2_publish_reconstruction(pcs, context_ptr->picture_demux_fifo_ptr);
+                const SvtErrorType return_error = svt_av2_publish_reconstruction(
+                    pcs, context_ptr->picture_demux_fifo_ptr, output_recon_wrapper_ptr, picture_demux_wrapper_ptr);
+                if (return_error != SVT_ErrorNone) {
+                    if (entropy_coding_results_wrapper_ptr != NULL) {
+                        svt_release_object(entropy_coding_results_wrapper_ptr);
+                    }
+                    svt_release_object(rest_results_wrapper);
+                    return return_error;
+                }
             }
             //------------- TIP done
 
             // Get Empty Entropy Coding Results
-            svt_get_empty_object(context_ptr->entropy_coding_output_fifo_ptr, &entropy_coding_results_wrapper_ptr);
+            SvtErrorType return_error = SVT_ErrorNone;
+            if (entropy_coding_results_wrapper_ptr == NULL) {
+                return_error = svt_get_empty_object(context_ptr->entropy_coding_output_fifo_ptr,
+                                                    &entropy_coding_results_wrapper_ptr);
+                if (return_error != SVT_ErrorNone) {
+                    svt_release_object(rest_results_wrapper);
+                    return return_error;
+                }
+            }
             entropy_coding_results_ptr = (EntropyCodingResults*)entropy_coding_results_wrapper_ptr->object_ptr;
             entropy_coding_results_ptr->pcs_wrapper = rest_results->pcs_wrapper;
 
             // Post EntropyCoding Results
-            svt_post_full_object(entropy_coding_results_wrapper_ptr);
+            return_error = svt_post_full_object(entropy_coding_results_wrapper_ptr);
+            if (return_error != SVT_ErrorNone) {
+                svt_release_object(entropy_coding_results_wrapper_ptr);
+                svt_release_object(rest_results_wrapper);
+                return return_error;
+            }
         }
 
         // Release Mode Decision Results

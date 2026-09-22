@@ -90,18 +90,18 @@ SvtErrorType svt_aom_cdef_kernel_iter(void* context) {
     SequenceControlSet* scs;
 
     //// Input
-    ObjectWrapper* dlf_results_wrapper;
+    ObjectWrapper* dlf_results_wrapper = NULL;
     DlfResults*    dlf_results;
 
     //// Output
-    ObjectWrapper* cdef_results_wrapper;
+    ObjectWrapper* cdef_results_wrapper = NULL;
     CdefResults*   cdef_results;
 
     FrameHeader* frm_hdr;
 
     // Get DLF Results
     const SvtErrorType status = svt_get_full_object(context_ptr->cdef_input_fifo_ptr, &dlf_results_wrapper);
-    if (status == SVT_NoErrorFifoShutdown) {
+    if (status != SVT_ErrorNone) {
         return status;
     }
 
@@ -109,6 +109,32 @@ SvtErrorType svt_aom_cdef_kernel_iter(void* context) {
         pcs                           = (PictureControlSet*)dlf_results->pcs_wrapper->object_ptr;
         PictureParentControlSet* ppcs = pcs->ppcs;
         scs                           = pcs->scs;
+
+        const uint32_t rest_segment_count = scs->rest_segment_column_count * scs->rest_segment_row_count;
+#if CONFIG_SINGLE_THREAD_KERNEL
+        enum { MAX_REST_SEGMENTS = 54 };
+
+        ObjectWrapper* reserved_results[MAX_REST_SEGMENTS] = {NULL};
+        const bool     final_segment = pcs->tot_seg_searched_cdef + 1 == pcs->cdef_segments_total_count;
+        if (scs->lp == 1 && final_segment) {
+            if (rest_segment_count > MAX_REST_SEGMENTS) {
+                svt_release_object(dlf_results_wrapper);
+                return SVT_ErrorBadParameter;
+            }
+            uint32_t reserved_count = 0;
+            for (; reserved_count < rest_segment_count; ++reserved_count) {
+                const SvtErrorType reserve_status = svt_get_empty_object(context_ptr->cdef_output_fifo_ptr,
+                                                                         &reserved_results[reserved_count]);
+                if (reserve_status != SVT_ErrorNone) {
+                    while (reserved_count > 0) {
+                        svt_release_object(reserved_results[--reserved_count]);
+                    }
+                    return svt_handle_input_backpressure(
+                        context_ptr->cdef_input_fifo_ptr, dlf_results_wrapper, reserve_status);
+                }
+            }
+        }
+#endif
 
         bool       is_16bit                   = scs->is_16bit_pipeline;
         Av1Common* cm                         = pcs->ppcs->av1_cm;
@@ -207,21 +233,50 @@ SvtErrorType svt_aom_cdef_kernel_iter(void* context) {
 
             pcs->rest_segments_column_count = scs->rest_segment_column_count;
             pcs->rest_segments_row_count    = scs->rest_segment_row_count;
-            pcs->rest_segments_total_count = (uint16_t)(pcs->rest_segments_column_count * pcs->rest_segments_row_count);
-            pcs->tot_seg_searched_rest     = 0;
-            pcs->rest_extend_flag[0]                         = false;
-            pcs->rest_extend_flag[1]                         = false;
-            pcs->rest_extend_flag[2]                         = false;
+            pcs->rest_segments_total_count  = (uint16_t)rest_segment_count;
+            pcs->tot_seg_searched_rest      = 0;
+            pcs->rest_extend_flag[0]        = false;
+            pcs->rest_extend_flag[1]        = false;
+            pcs->rest_extend_flag[2]        = false;
 
             uint32_t segment_index;
             for (segment_index = 0; segment_index < pcs->rest_segments_total_count; ++segment_index) {
                 // Get Empty Cdef Results to Rest
-                svt_get_empty_object(context_ptr->cdef_output_fifo_ptr, &cdef_results_wrapper);
+                cdef_results_wrapper = NULL;
+#if CONFIG_SINGLE_THREAD_KERNEL
+                if (scs->lp == 1) {
+                    cdef_results_wrapper = reserved_results[segment_index];
+                } else
+#endif
+                {
+                    const SvtErrorType return_error = svt_get_empty_object(context_ptr->cdef_output_fifo_ptr,
+                                                                           &cdef_results_wrapper);
+                    if (return_error != SVT_ErrorNone) {
+                        svt_release_mutex(pcs->cdef_search_mutex);
+                        svt_release_object(dlf_results_wrapper);
+                        return return_error;
+                    }
+                }
                 cdef_results                = (struct CdefResults*)cdef_results_wrapper->object_ptr;
                 cdef_results->pcs_wrapper   = dlf_results->pcs_wrapper;
                 cdef_results->segment_index = segment_index;
                 // Post Cdef Results
-                svt_post_full_object(cdef_results_wrapper);
+                const SvtErrorType return_error = svt_post_full_object(cdef_results_wrapper);
+                if (return_error != SVT_ErrorNone) {
+#if CONFIG_SINGLE_THREAD_KERNEL
+                    if (scs->lp == 1) {
+                        for (uint32_t unwind_index = rest_segment_count; unwind_index > segment_index; --unwind_index) {
+                            svt_release_object(reserved_results[unwind_index - 1]);
+                        }
+                    } else
+#endif
+                    {
+                        svt_release_object(cdef_results_wrapper);
+                    }
+                    svt_release_mutex(pcs->cdef_search_mutex);
+                    svt_release_object(dlf_results_wrapper);
+                    return return_error;
+                }
             }
         }
         svt_release_mutex(pcs->cdef_search_mutex);

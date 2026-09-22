@@ -75,6 +75,22 @@ SvtErrorType svt_aom_packetization_context_ctor(ThreadContext* thread_ctx, const
     return SVT_ErrorNone;
 }
 
+static SvtErrorType preserve_packetization_input_on_backpressure(PacketizationContext* context_ptr,
+                                                                 ObjectWrapper*        input_wrapper_ptr,
+                                                                 SvtErrorType          output_status) {
+#if CONFIG_SINGLE_THREAD_KERNEL
+    if (context_ptr->entropy_coding_input_fifo_ptr->queue_ptr->single_thread_mode) {
+        const SvtErrorType retry_status = svt_fifo_push_front_st(context_ptr->entropy_coding_input_fifo_ptr,
+                                                                 input_wrapper_ptr);
+        return retry_status == SVT_ErrorNone ? output_status : retry_status;
+    }
+#else
+    (void)context_ptr;
+    (void)input_wrapper_ptr;
+#endif
+    return output_status;
+}
+
 static inline int get_reorder_queue_pos(const EncodeContext* enc_ctx, int delta) {
     return (enc_ctx->packetization_reorder_queue_head_index + delta) % enc_ctx->packetization_reorder_queue_size;
 }
@@ -450,7 +466,9 @@ void release_references_eos(SequenceControlSet* scs) {
             ref_entry->is_valid              = false;
             ref_entry->frame_context_updated = false;
             ref_entry->feedback_arrived      = false;
-            svt_post_semaphore(scs->ref_buffer_available_semaphore);
+            if (scs->ref_buffer_available_semaphore) {
+                svt_post_semaphore(scs->ref_buffer_available_semaphore);
+            }
         }
     }
     svt_release_mutex(enc_ctx->ref_pic_list_mutex);
@@ -482,8 +500,9 @@ SvtErrorType svt_aom_packetization_kernel_iter(void* context) {
     ObjectWrapper* entropy_coding_results_wrapper_ptr;
 
     // Output
-    ObjectWrapper* rate_control_tasks_wrapper_ptr;
-    ObjectWrapper* picture_manager_results_wrapper_ptr;
+    ObjectWrapper* rate_control_tasks_wrapper_ptr      = NULL;
+    ObjectWrapper* picture_manager_results_wrapper_ptr = NULL;
+    ObjectWrapper* output_stream_wrapper_ptr           = NULL;
 
     // Get EntropyCoding Results
     const SvtErrorType status = svt_get_full_object(context_ptr->entropy_coding_input_fifo_ptr,
@@ -492,329 +511,354 @@ SvtErrorType svt_aom_packetization_kernel_iter(void* context) {
         return status;
     }
 
-        EntropyCodingResults* entropy_coding_results_ptr = (EntropyCodingResults*)
-                                                               entropy_coding_results_wrapper_ptr->object_ptr;
-        PictureControlSet*       pcs      = (PictureControlSet*)entropy_coding_results_ptr->pcs_wrapper->object_ptr;
-        SequenceControlSet*      scs      = pcs->scs;
-        EncodeContext*           enc_ctx  = scs->enc_ctx;
-        FrameHeader*             frm_hdr  = &pcs->ppcs->frm_hdr;
-        PictureParentControlSet* ppcs     = (PictureParentControlSet*)pcs->ppcs;
-        AV2_COMMON*              av2cm    = ppcs->av2_cm;
+    EntropyCodingResults*    entropy_coding_results_ptr = (EntropyCodingResults*)
+                                                              entropy_coding_results_wrapper_ptr->object_ptr;
+    PictureControlSet*       pcs           = (PictureControlSet*)entropy_coding_results_ptr->pcs_wrapper->object_ptr;
+    SequenceControlSet*      scs           = pcs->scs;
+    EncodeContext*           enc_ctx       = scs->enc_ctx;
+    FrameHeader*             frm_hdr       = &pcs->ppcs->frm_hdr;
+    PictureParentControlSet* ppcs          = (PictureParentControlSet*)pcs->ppcs;
+    AV2_COMMON*              av2cm         = ppcs->av2_cm;
+    const bool send_picture_manager_result = scs->enable_dec_order || (pcs->ppcs->is_ref && pcs->ppcs->ref_pic_wrapper);
 
-        if (!(pcs->ppcs->compute_psnr || pcs->ppcs->compute_ssim)) {
-            free_temporal_filtering_buffer(pcs);
+    SvtErrorType output_status = svt_get_empty_object(scs->enc_ctx->stream_output_fifo_ptr, &output_stream_wrapper_ptr);
+    if (output_status != SVT_ErrorNone) {
+        return preserve_packetization_input_on_backpressure(
+            context_ptr, entropy_coding_results_wrapper_ptr, output_status);
+    }
+    output_status = svt_get_empty_object(context_ptr->rate_control_tasks_output_fifo_ptr,
+                                         &rate_control_tasks_wrapper_ptr);
+    if (output_status != SVT_ErrorNone) {
+        svt_release_object(output_stream_wrapper_ptr);
+        return preserve_packetization_input_on_backpressure(
+            context_ptr, entropy_coding_results_wrapper_ptr, output_status);
+    }
+    if (send_picture_manager_result) {
+        output_status = svt_get_empty_object(context_ptr->picture_demux_fifo_ptr, &picture_manager_results_wrapper_ptr);
+        if (output_status != SVT_ErrorNone) {
+            svt_release_object(rate_control_tasks_wrapper_ptr);
+            svt_release_object(output_stream_wrapper_ptr);
+            return preserve_packetization_input_on_backpressure(
+                context_ptr, entropy_coding_results_wrapper_ptr, output_status);
         }
-        //****************************************************
-        // Input Entropy Results into Reordering Queue
-        //****************************************************
-        // get a new entry spot
-        int32_t queue_entry_index = pcs->ppcs->decode_order % enc_ctx->packetization_reorder_queue_size;
-        PacketizationReorderEntry* queue_entry_ptr = enc_ctx->packetization_reorder_queue[queue_entry_index];
-        // Slot i always holds decode order i modulo the queue size, so a mismatch means the entry
-        // is still live and is about to be overwritten, losing a whole queue's worth of TUs and
-        // leaving EOS unreachable. Report it loudly.
-        svt_aom_assert_err(queue_entry_ptr->picture_number == pcs->ppcs->decode_order,
-                           "packetization reorder queue overrun");
-        // assert_err only logs under NDEBUG, so drop the stale ppcs rather than leaking it
-        if (queue_entry_ptr->ppcs_wrapper) {
-            svt_release_object(queue_entry_ptr->ppcs_wrapper);
-        }
-        // hold the ppcs until the slot drains, so an undrained entry always accounts for one ppcs.
-        // also keeps it alive past the rate control post below, which may drop rc's own reference
-        svt_object_inc_live_count(pcs->ppcs_wrapper, 1);
-        queue_entry_ptr->ppcs_wrapper              = pcs->ppcs_wrapper;
-        queue_entry_ptr->start_time_seconds        = pcs->ppcs->start_time_seconds;
-        queue_entry_ptr->start_time_u_seconds      = pcs->ppcs->start_time_u_seconds;
-        queue_entry_ptr->is_alt_ref                = pcs->ppcs->is_alt_ref;
-        svt_get_empty_object(scs->enc_ctx->stream_output_fifo_ptr, &pcs->ppcs->output_stream_wrapper_ptr);
-        ObjectWrapper*       output_stream_wrapper_ptr = pcs->ppcs->output_stream_wrapper_ptr;
-        SvtBufferHeaderType* output_stream_ptr         = (SvtBufferHeaderType*)output_stream_wrapper_ptr->object_ptr;
+    }
 
-        if (frm_hdr->frame_type == KEY_FRAME) {
-            if (scs->static_config.mastering_display.max_luma) {
-                svt_add_metadata(pcs->ppcs->input_ptr,
-                                 SVT_AV2_METADATA_TYPE_HDR_MDCV,
-                                 (const uint8_t*)&scs->static_config.mastering_display,
-                                 sizeof(scs->static_config.mastering_display));
-            }
-            if (scs->static_config.content_light_level.max_cll) {
-                svt_add_metadata(pcs->ppcs->input_ptr,
-                                 SVT_AV2_METADATA_TYPE_HDR_CLL,
-                                 (const uint8_t*)&scs->static_config.content_light_level,
-                                 sizeof(scs->static_config.content_light_level));
-            }
-        }
+    if (!(pcs->ppcs->compute_psnr || pcs->ppcs->compute_ssim)) {
+        free_temporal_filtering_buffer(pcs);
+    }
+    //****************************************************
+    // Input Entropy Results into Reordering Queue
+    //****************************************************
+    // get a new entry spot
+    int32_t                    queue_entry_index = pcs->ppcs->decode_order % enc_ctx->packetization_reorder_queue_size;
+    PacketizationReorderEntry* queue_entry_ptr   = enc_ctx->packetization_reorder_queue[queue_entry_index];
+    // Slot i always holds decode order i modulo the queue size, so a mismatch means the entry
+    // is still live and is about to be overwritten, losing a whole queue's worth of TUs and
+    // leaving EOS unreachable. Report it loudly.
+    svt_aom_assert_err(queue_entry_ptr->picture_number == pcs->ppcs->decode_order,
+                       "packetization reorder queue overrun");
+    // assert_err only logs under NDEBUG, so drop the stale ppcs rather than leaking it
+    if (queue_entry_ptr->ppcs_wrapper) {
+        svt_release_object(queue_entry_ptr->ppcs_wrapper);
+    }
+    // hold the ppcs until the slot drains, so an undrained entry always accounts for one ppcs.
+    // also keeps it alive past the rate control post below, which may drop rc's own reference
+    svt_object_inc_live_count(pcs->ppcs_wrapper, 1);
+    queue_entry_ptr->ppcs_wrapper          = pcs->ppcs_wrapper;
+    queue_entry_ptr->start_time_seconds    = pcs->ppcs->start_time_seconds;
+    queue_entry_ptr->start_time_u_seconds  = pcs->ppcs->start_time_u_seconds;
+    queue_entry_ptr->is_alt_ref            = pcs->ppcs->is_alt_ref;
+    pcs->ppcs->output_stream_wrapper_ptr   = output_stream_wrapper_ptr;
+    SvtBufferHeaderType* output_stream_ptr = (SvtBufferHeaderType*)output_stream_wrapper_ptr->object_ptr;
 
-        output_stream_ptr->flags        = 0;
-        output_stream_ptr->n_filled_len = 0;
-        output_stream_ptr->pts          = pcs->ppcs->input_ptr->pts;
-        // we output one temporal unit a time, so dts alwasy equals to pts.
-        output_stream_ptr->dts = output_stream_ptr->pts;
-        if (pcs->ppcs->idr_flag) {
-            output_stream_ptr->pic_type = SVT_AV2_KEY_PICTURE;
-        } else if (pcs->slice_type == I_SLICE) {
-            output_stream_ptr->pic_type = SVT_AV2_INTRA_ONLY_PICTURE;
-        } else if (pcs->ppcs->is_ref) {
-            output_stream_ptr->pic_type = SVT_AV2_INTER_PICTURE;
-        } else {
-            output_stream_ptr->pic_type = SVT_AV2_NON_REF_PICTURE;
+    if (frm_hdr->frame_type == KEY_FRAME) {
+        if (scs->static_config.mastering_display.max_luma) {
+            svt_add_metadata(pcs->ppcs->input_ptr,
+                             SVT_AV2_METADATA_TYPE_HDR_MDCV,
+                             (const uint8_t*)&scs->static_config.mastering_display,
+                             sizeof(scs->static_config.mastering_display));
         }
-        output_stream_ptr->p_app_private        = pcs->ppcs->input_ptr->p_app_private;
-        output_stream_ptr->temporal_layer_index = pcs->ppcs->temporal_layer_index;
-        output_stream_ptr->qp                   = pcs->ppcs->frm_hdr.quantization_params.base_q_idx;
-        output_stream_ptr->avg_qp               = pcs->ppcs->avg_qp;
-        if (pcs->ppcs->compute_psnr) {
-            output_stream_ptr->luma_sse = pcs->ppcs->luma_sse;
-            output_stream_ptr->cr_sse   = pcs->ppcs->cr_sse;
-            output_stream_ptr->cb_sse   = pcs->ppcs->cb_sse;
-        } else {
-            output_stream_ptr->luma_sse = 0;
-            output_stream_ptr->cr_sse   = 0;
-            output_stream_ptr->cb_sse   = 0;
+        if (scs->static_config.content_light_level.max_cll) {
+            svt_add_metadata(pcs->ppcs->input_ptr,
+                             SVT_AV2_METADATA_TYPE_HDR_CLL,
+                             (const uint8_t*)&scs->static_config.content_light_level,
+                             sizeof(scs->static_config.content_light_level));
         }
-        if (pcs->ppcs->compute_ssim) {
-            output_stream_ptr->luma_ssim = pcs->ppcs->luma_ssim;
-            output_stream_ptr->cr_ssim   = pcs->ppcs->cr_ssim;
-            output_stream_ptr->cb_ssim   = pcs->ppcs->cb_ssim;
-        } else {
-            output_stream_ptr->luma_ssim = 0;
-            output_stream_ptr->cr_ssim   = 0;
-            output_stream_ptr->cb_ssim   = 0;
-        }
+    }
 
-        // Get Empty Rate Control Input Tasks
-        svt_get_empty_object(context_ptr->rate_control_tasks_output_fifo_ptr, &rate_control_tasks_wrapper_ptr);
-        RateControlTasks* rc_tasks = (RateControlTasks*)rate_control_tasks_wrapper_ptr->object_ptr;
-        rc_tasks->pcs_wrapper      = pcs->ppcs_wrapper;
-        rc_tasks->task_type        = RC_PACKETIZATION_FEEDBACK_RESULT;
-        if (scs->enable_dec_order || (pcs->ppcs->is_ref == true && pcs->ppcs->ref_pic_wrapper)) {
-            // Get Empty Results Object
-            svt_get_empty_object(context_ptr->picture_demux_fifo_ptr, &picture_manager_results_wrapper_ptr);
-            PictureDemuxResults* picture_manager_results_ptr = (PictureDemuxResults*)
-                                                                   picture_manager_results_wrapper_ptr->object_ptr;
-            picture_manager_results_ptr->picture_number = pcs->picture_number;
-            picture_manager_results_ptr->picture_type   = SVT_PIC_FEEDBACK;
-            picture_manager_results_ptr->decode_order   = pcs->ppcs->decode_order;
-            picture_manager_results_ptr->scs            = pcs->scs;
-        }
-        // Reset the Bitstream before writing to it
-        svt_aom_bitstream_reset(pcs->bitstream_ptr);
+    output_stream_ptr->flags        = 0;
+    output_stream_ptr->n_filled_len = 0;
+    output_stream_ptr->pts          = pcs->ppcs->input_ptr->pts;
+    // we output one temporal unit a time, so dts alwasy equals to pts.
+    output_stream_ptr->dts = output_stream_ptr->pts;
+    if (pcs->ppcs->idr_flag) {
+        output_stream_ptr->pic_type = SVT_AV2_KEY_PICTURE;
+    } else if (pcs->slice_type == I_SLICE) {
+        output_stream_ptr->pic_type = SVT_AV2_INTRA_ONLY_PICTURE;
+    } else if (pcs->ppcs->is_ref) {
+        output_stream_ptr->pic_type = SVT_AV2_INTER_PICTURE;
+    } else {
+        output_stream_ptr->pic_type = SVT_AV2_NON_REF_PICTURE;
+    }
+    output_stream_ptr->p_app_private        = pcs->ppcs->input_ptr->p_app_private;
+    output_stream_ptr->temporal_layer_index = pcs->ppcs->temporal_layer_index;
+    output_stream_ptr->qp                   = pcs->ppcs->frm_hdr.quantization_params.base_q_idx;
+    output_stream_ptr->avg_qp               = pcs->ppcs->avg_qp;
+    if (pcs->ppcs->compute_psnr) {
+        output_stream_ptr->luma_sse = pcs->ppcs->luma_sse;
+        output_stream_ptr->cr_sse   = pcs->ppcs->cr_sse;
+        output_stream_ptr->cb_sse   = pcs->ppcs->cb_sse;
+    } else {
+        output_stream_ptr->luma_sse = 0;
+        output_stream_ptr->cr_sse   = 0;
+        output_stream_ptr->cb_sse   = 0;
+    }
+    if (pcs->ppcs->compute_ssim) {
+        output_stream_ptr->luma_ssim = pcs->ppcs->luma_ssim;
+        output_stream_ptr->cr_ssim   = pcs->ppcs->cr_ssim;
+        output_stream_ptr->cb_ssim   = pcs->ppcs->cb_ssim;
+    } else {
+        output_stream_ptr->luma_ssim = 0;
+        output_stream_ptr->cr_ssim   = 0;
+        output_stream_ptr->cb_ssim   = 0;
+    }
 
-        size_t metadata_sz = 0;
+    RateControlTasks* rc_tasks = (RateControlTasks*)rate_control_tasks_wrapper_ptr->object_ptr;
+    rc_tasks->pcs_wrapper      = pcs->ppcs_wrapper;
+    rc_tasks->task_type        = RC_PACKETIZATION_FEEDBACK_RESULT;
+    if (send_picture_manager_result) {
+        PictureDemuxResults* picture_manager_results_ptr = (PictureDemuxResults*)
+                                                               picture_manager_results_wrapper_ptr->object_ptr;
+        picture_manager_results_ptr->picture_number      = pcs->picture_number;
+        picture_manager_results_ptr->picture_type        = SVT_PIC_FEEDBACK;
+        picture_manager_results_ptr->decode_order        = pcs->ppcs->decode_order;
+        picture_manager_results_ptr->scs                 = pcs->scs;
+    }
+    // Reset the Bitstream before writing to it
+    svt_aom_bitstream_reset(pcs->bitstream_ptr);
 
-        // Code the SPS
-        if (frm_hdr->frame_type == KEY_FRAME) {
-            CHECK_REPORT_ERROR(svt_avm_encode_sps(pcs->bitstream_ptr, scs) == SVT_ErrorNone,
+    size_t metadata_sz = 0;
+
+    // Code the SPS
+    if (frm_hdr->frame_type == KEY_FRAME) {
+        CHECK_REPORT_ERROR(
+            svt_avm_encode_sps(pcs->bitstream_ptr, scs) == SVT_ErrorNone, enc_ctx->app_callback_ptr, SVT_ENC_EC_ERROR2);
+        // Add CLL and MDCV meta when frame is keyframe and SPS is written
+        if (pcs->ppcs->input_ptr->metadata) {
+            CHECK_REPORT_ERROR(
+                svt_aom_write_metadata_av1(
+                    pcs->bitstream_ptr, pcs->ppcs->input_ptr->metadata, SVT_AV2_METADATA_TYPE_HDR_CLL) == SVT_ErrorNone,
+                enc_ctx->app_callback_ptr,
+                SVT_ENC_EC_ERROR2);
+            CHECK_REPORT_ERROR(svt_aom_write_metadata_av1(pcs->bitstream_ptr,
+                                                          pcs->ppcs->input_ptr->metadata,
+                                                          SVT_AV2_METADATA_TYPE_HDR_MDCV) == SVT_ErrorNone,
                                enc_ctx->app_callback_ptr,
                                SVT_ENC_EC_ERROR2);
-            // Add CLL and MDCV meta when frame is keyframe and SPS is written
-            if (pcs->ppcs->input_ptr->metadata) {
-                CHECK_REPORT_ERROR(svt_aom_write_metadata_av1(pcs->bitstream_ptr,
-                                                              pcs->ppcs->input_ptr->metadata,
-                                                              SVT_AV2_METADATA_TYPE_HDR_CLL) == SVT_ErrorNone,
-                                   enc_ctx->app_callback_ptr,
-                                   SVT_ENC_EC_ERROR2);
-                CHECK_REPORT_ERROR(svt_aom_write_metadata_av1(pcs->bitstream_ptr,
-                                                              pcs->ppcs->input_ptr->metadata,
-                                                              SVT_AV2_METADATA_TYPE_HDR_MDCV) == SVT_ErrorNone,
-                                   enc_ctx->app_callback_ptr,
-                                   SVT_ENC_EC_ERROR2);
-            }
         }
+    }
 
-        if (frm_hdr->show_frame) {
-            // Add HDR10+ dynamic metadata when show frame flag is enabled
-            if (pcs->ppcs->input_ptr->metadata) {
-                CHECK_REPORT_ERROR(svt_aom_write_metadata_av1(pcs->bitstream_ptr,
-                                                              pcs->ppcs->input_ptr->metadata,
-                                                              SVT_AV2_METADATA_TYPE_ITUT_T35) == SVT_ErrorNone,
-                                   enc_ctx->app_callback_ptr,
-                                   SVT_ENC_EC_ERROR2);
-            }
-            svt_metadata_array_free(&pcs->ppcs->input_ptr->metadata);
-        } else {
-            // Copy metadata pointer to the queue entry related to current frame number
-            uint64_t current_picture_number = pcs->picture_number;
-            // TODO: Shouldn't entry be indexed based on decode order, not picture number
-            PacketizationReorderEntry* temp_entry =
-                enc_ctx
-                    ->packetization_reorder_queue[current_picture_number % enc_ctx->packetization_reorder_queue_size];
-            temp_entry->metadata           = pcs->ppcs->input_ptr->metadata;
-            pcs->ppcs->input_ptr->metadata = NULL;
-            metadata_sz                    = svt_metadata_size(temp_entry->metadata, SVT_AV2_METADATA_TYPE_ITUT_T35);
+    if (frm_hdr->show_frame) {
+        // Add HDR10+ dynamic metadata when show frame flag is enabled
+        if (pcs->ppcs->input_ptr->metadata) {
+            CHECK_REPORT_ERROR(svt_aom_write_metadata_av1(pcs->bitstream_ptr,
+                                                          pcs->ppcs->input_ptr->metadata,
+                                                          SVT_AV2_METADATA_TYPE_ITUT_T35) == SVT_ErrorNone,
+                               enc_ctx->app_callback_ptr,
+                               SVT_ENC_EC_ERROR2);
         }
+        svt_metadata_array_free(&pcs->ppcs->input_ptr->metadata);
+    } else {
+        // Copy metadata pointer to the queue entry related to current frame number
+        uint64_t current_picture_number = pcs->picture_number;
+        // TODO: Shouldn't entry be indexed based on decode order, not picture number
+        PacketizationReorderEntry* temp_entry =
+            enc_ctx->packetization_reorder_queue[current_picture_number % enc_ctx->packetization_reorder_queue_size];
+        temp_entry->metadata           = pcs->ppcs->input_ptr->metadata;
+        pcs->ppcs->input_ptr->metadata = NULL;
+        metadata_sz                    = svt_metadata_size(temp_entry->metadata, SVT_AV2_METADATA_TYPE_ITUT_T35);
+    }
 
-        CHECK_REPORT_ERROR(svt_avm_write_frame_obu(pcs->bitstream_ptr, pcs, 0) == SVT_ErrorNone,
-                           enc_ctx->app_callback_ptr,
-                           SVT_ENC_EC_ERROR2);
+    CHECK_REPORT_ERROR(svt_avm_write_frame_obu(pcs->bitstream_ptr, pcs, 0) == SVT_ErrorNone,
+                       enc_ctx->app_callback_ptr,
+                       SVT_ENC_EC_ERROR2);
 
-        output_stream_ptr->n_alloc_len = (uint32_t)(svt_aom_bitstream_get_bytes_count(pcs->bitstream_ptr) + TD_SIZE +
-                                                    metadata_sz);
-        malloc_p_buffer(output_stream_ptr);
+    output_stream_ptr->n_alloc_len = (uint32_t)(svt_aom_bitstream_get_bytes_count(pcs->bitstream_ptr) + TD_SIZE +
+                                                metadata_sz);
+    malloc_p_buffer(output_stream_ptr);
 
-        assert(output_stream_ptr->p_buffer != NULL && "bit-stream memory allocation failure");
+    assert(output_stream_ptr->p_buffer != NULL && "bit-stream memory allocation failure");
 
-        copy_data_from_bitstream(enc_ctx, pcs->bitstream_ptr, output_stream_ptr);
+    copy_data_from_bitstream(enc_ctx, pcs->bitstream_ptr, output_stream_ptr);
 
 #if !USE_IMPLICIT_OUTPUT
-        if (pcs->ppcs->has_show_existing) {
-            uint64_t next_picture_number = pcs->picture_number + 1;
-            // TODO: Shouldn't entry be indexed based on decode order, not picture number
-            PacketizationReorderEntry* temp_entry =
-                enc_ctx->packetization_reorder_queue[next_picture_number % enc_ctx->packetization_reorder_queue_size];
-            // Reset the Bitstream before writing to it
-            svt_aom_bitstream_reset(queue_entry_ptr->bitstream_ptr);
-            if (temp_entry->metadata) {
-                CHECK_REPORT_ERROR(svt_aom_write_metadata_av1(queue_entry_ptr->bitstream_ptr,
-                                                              temp_entry->metadata,
-                                                              SVT_AV2_METADATA_TYPE_ITUT_T35) == SVT_ErrorNone,
-                                   enc_ctx->app_callback_ptr,
-                                   SVT_ENC_EC_ERROR2);
-            }
-            CHECK_REPORT_ERROR(svt_avm_write_frame_obu(queue_entry_ptr->bitstream_ptr, pcs, 1) == SVT_ErrorNone,
+    if (pcs->ppcs->has_show_existing) {
+        uint64_t next_picture_number = pcs->picture_number + 1;
+        // TODO: Shouldn't entry be indexed based on decode order, not picture number
+        PacketizationReorderEntry* temp_entry =
+            enc_ctx->packetization_reorder_queue[next_picture_number % enc_ctx->packetization_reorder_queue_size];
+        // Reset the Bitstream before writing to it
+        svt_aom_bitstream_reset(queue_entry_ptr->bitstream_ptr);
+        if (temp_entry->metadata) {
+            CHECK_REPORT_ERROR(svt_aom_write_metadata_av1(queue_entry_ptr->bitstream_ptr,
+                                                          temp_entry->metadata,
+                                                          SVT_AV2_METADATA_TYPE_ITUT_T35) == SVT_ErrorNone,
                                enc_ctx->app_callback_ptr,
                                SVT_ENC_EC_ERROR2);
-            svt_metadata_array_free(&temp_entry->metadata);
         }
+        CHECK_REPORT_ERROR(svt_avm_write_frame_obu(queue_entry_ptr->bitstream_ptr, pcs, 1) == SVT_ErrorNone,
+                           enc_ctx->app_callback_ptr,
+                           SVT_ENC_EC_ERROR2);
+        svt_metadata_array_free(&temp_entry->metadata);
+    }
 #endif
 
-        // Retain references through final OBU packing
-        for (int ref = 0; ref < av2cm->ref_frames_info.num_total_refs; ++ref) {
-            if (pcs->ref_pic_ptr_array[ref]) {
-                svt_release_object(pcs->ref_pic_ptr_array[ref]);
-                pcs->ref_pic_ptr_array[ref] = NULL;
-            }
+    // Retain references through final OBU packing
+    for (int ref = 0; ref < av2cm->ref_frames_info.num_total_refs; ++ref) {
+        if (pcs->ref_pic_ptr_array[ref]) {
+            svt_release_object(pcs->ref_pic_ptr_array[ref]);
+            pcs->ref_pic_ptr_array[ref] = NULL;
         }
+    }
 
-        // Send the number of bytes per frame to RC
-        pcs->ppcs->total_num_bits = (uint64_t)output_stream_ptr->n_filled_len << 3;
-        if (scs->passes == 2 && scs->static_config.pass == ENC_FIRST_PASS) {
-            StatStruct stat_struct;
-            stat_struct.poc = pcs->picture_number;
-            if (scs->first_pass_downsample) {
-                stat_struct.total_num_bits = pcs->ppcs->total_num_bits * DS_SC_FACT / 10;
-            } else {
-                stat_struct.total_num_bits = pcs->ppcs->total_num_bits;
-            }
-            stat_struct.qindex = frm_hdr->quantization_params.base_q_idx;
-
-            stat_struct.worst_qindex = scs->static_config.qp;
-
-            if (svt_aom_is_pic_skipped(pcs->ppcs)) {
-                stat_struct.total_num_bits = 0;
-            }
-            stat_struct.temporal_layer_index = pcs->temporal_layer_index;
-            update_firstpass_stats(pcs->ppcs, (const int)pcs->picture_number, pcs->ppcs->ts_duration, &stat_struct);
-            if (ppcs->end_of_sequence_flag) {
-                svt_av2_end_first_pass(ppcs);
-            }
+    // Send the number of bytes per frame to RC
+    pcs->ppcs->total_num_bits = (uint64_t)output_stream_ptr->n_filled_len << 3;
+    if (scs->passes == 2 && scs->static_config.pass == ENC_FIRST_PASS) {
+        StatStruct stat_struct;
+        stat_struct.poc = pcs->picture_number;
+        if (scs->first_pass_downsample) {
+            stat_struct.total_num_bits = pcs->ppcs->total_num_bits * DS_SC_FACT / 10;
+        } else {
+            stat_struct.total_num_bits = pcs->ppcs->total_num_bits;
         }
-        queue_entry_ptr->total_num_bits = pcs->ppcs->total_num_bits;
-        queue_entry_ptr->frame_type     = frm_hdr->frame_type;
-        queue_entry_ptr->poc            = pcs->picture_number;
-        svt_memcpy(&queue_entry_ptr->av1_ref_signal, &pcs->ppcs->av1_ref_signal, sizeof(Av1RpsNode));
+        stat_struct.qindex = frm_hdr->quantization_params.base_q_idx;
 
-        queue_entry_ptr->slice_type = pcs->slice_type;
+        stat_struct.worst_qindex = scs->static_config.qp;
+
+        if (svt_aom_is_pic_skipped(pcs->ppcs)) {
+            stat_struct.total_num_bits = 0;
+        }
+        stat_struct.temporal_layer_index = pcs->temporal_layer_index;
+        update_firstpass_stats(pcs->ppcs, (const int)pcs->picture_number, pcs->ppcs->ts_duration, &stat_struct);
+        if (ppcs->end_of_sequence_flag) {
+            svt_av2_end_first_pass(ppcs);
+        }
+    }
+    queue_entry_ptr->total_num_bits = pcs->ppcs->total_num_bits;
+    queue_entry_ptr->frame_type     = frm_hdr->frame_type;
+    queue_entry_ptr->poc            = pcs->picture_number;
+    svt_memcpy(&queue_entry_ptr->av1_ref_signal, &pcs->ppcs->av1_ref_signal, sizeof(Av1RpsNode));
+
+    queue_entry_ptr->slice_type = pcs->slice_type;
 #if DETAILED_FRAME_OUTPUT
-        queue_entry_ptr->ref_poc_list0 = pcs->ppcs->ref_pic_poc_array[0];
-        queue_entry_ptr->ref_poc_list1 = pcs->ppcs->ref_pic_poc_array[1];
-        svt_memcpy(queue_entry_ptr->ref_poc_array, pcs->ppcs->av1_ref_signal.ref_poc_array, 7 * sizeof(uint64_t));
+    queue_entry_ptr->ref_poc_list0 = pcs->ppcs->ref_pic_poc_array[0];
+    queue_entry_ptr->ref_poc_list1 = pcs->ppcs->ref_pic_poc_array[1];
+    svt_memcpy(queue_entry_ptr->ref_poc_array, pcs->ppcs->av1_ref_signal.ref_poc_array, 7 * sizeof(uint64_t));
 #endif
-        queue_entry_ptr->show_frame          = frm_hdr->show_frame;
-        queue_entry_ptr->has_show_existing   = pcs->ppcs->has_show_existing;
-        queue_entry_ptr->show_existing_frame = frm_hdr->show_existing_frame;
+    queue_entry_ptr->show_frame          = frm_hdr->show_frame;
+    queue_entry_ptr->has_show_existing   = pcs->ppcs->has_show_existing;
+    queue_entry_ptr->show_existing_frame = frm_hdr->show_existing_frame;
 
-        //Store the output buffer in the Queue
-        queue_entry_ptr->output_stream_wrapper_ptr = output_stream_wrapper_ptr;
+    //Store the output buffer in the Queue
+    queue_entry_ptr->output_stream_wrapper_ptr = output_stream_wrapper_ptr;
 
-        // Note: last chance here to add more output meta data for an encoded picture -->
+    // Note: last chance here to add more output meta data for an encoded picture -->
 
-        if (scs->speed_control_flag) {
-            // update speed control variables
-            svt_block_on_mutex(enc_ctx->sc_buffer_mutex);
-            enc_ctx->sc_frame_out++;
-            svt_release_mutex(enc_ctx->sc_buffer_mutex);
+    if (scs->speed_control_flag) {
+        // update speed control variables
+        svt_block_on_mutex(enc_ctx->sc_buffer_mutex);
+        enc_ctx->sc_frame_out++;
+        svt_release_mutex(enc_ctx->sc_buffer_mutex);
+    }
+
+    if (send_picture_manager_result) {
+        // Post the Full Results Object
+        svt_post_full_object(picture_manager_results_wrapper_ptr);
+    }
+    // Post Rate Control Task. Be done after postig to PM as RC might release ppcs
+    svt_post_full_object(rate_control_tasks_wrapper_ptr);
+    if (pcs->ppcs->av2_cm->features.allow_intrabc) {
+        av2_hash_table_destroy(&pcs->intrabc_hash_info.intrabc_hash_table);
+    }
+    svt_release_object(pcs->ppcs->enc_dec_ptr->enc_dec_wrapper); // Child
+    // ppcs->av2_cm->mi_params is set to fields allocated in the child pcs to save memory.
+    // Before freeing the child pcs, ensure the parent is no longer pointing to those fields.
+    memset(&pcs->ppcs->av2_cm->mi_params, 0, sizeof(pcs->ppcs->av2_cm->mi_params));
+    assert(entropy_coding_results_ptr->pcs_wrapper->live_count == 1);
+    svt_release_object(entropy_coding_results_ptr->pcs_wrapper); // Child
+    // Release the Entropy Coding Result
+    svt_release_object(entropy_coding_results_wrapper_ptr);
+
+    //****************************************************
+    // Process the head of the queue
+    //****************************************************
+    // Look at head of queue and see if we got a td
+    uint32_t frames, total_bytes;
+    svt_block_on_mutex(enc_ctx->total_number_of_shown_frames_mutex);
+    bool eos = false;
+    while ((frames = count_frames_in_next_tu(enc_ctx, &total_bytes))) {
+        collect_frames_info(context_ptr, enc_ctx, frames);
+        // last frame in a termporal unit is a displable frame. only the last frame has pts.
+        // so we collect all bitstream to last frames' output buffer.
+        queue_entry_ptr           = get_reorder_queue_entry(enc_ctx, frames - 1);
+        output_stream_wrapper_ptr = queue_entry_ptr->output_stream_wrapper_ptr;
+        output_stream_ptr         = (SvtBufferHeaderType*)output_stream_wrapper_ptr->object_ptr;
+        eos                       = output_stream_ptr->flags & SVT_BUFFERFLAG_EOS;
+        encode_tu(enc_ctx, frames, total_bytes, output_stream_ptr);
+
+        if (eos && queue_entry_ptr->has_show_existing) {
+            clear_eos_flag(output_stream_ptr);
         }
 
-        if (scs->enable_dec_order || (pcs->ppcs->is_ref == true && pcs->ppcs->ref_pic_wrapper)) {
-            // Post the Full Results Object
-            svt_post_full_object(picture_manager_results_wrapper_ptr);
-        }
-        // Post Rate Control Task. Be done after postig to PM as RC might release ppcs
-        svt_post_full_object(rate_control_tasks_wrapper_ptr);
-        if (pcs->ppcs->av2_cm->features.allow_intrabc) {
-            av2_hash_table_destroy(&pcs->intrabc_hash_info.intrabc_hash_table);
-        }
-        svt_release_object(pcs->ppcs->enc_dec_ptr->enc_dec_wrapper); // Child
-        // ppcs->av2_cm->mi_params is set to fields allocated in the child pcs to save memory.
-        // Before freeing the child pcs, ensure the parent is no longer pointing to those fields.
-        memset(&pcs->ppcs->av2_cm->mi_params, 0, sizeof(pcs->ppcs->av2_cm->mi_params));
-        assert(entropy_coding_results_ptr->pcs_wrapper->live_count == 1);
-        svt_release_object(entropy_coding_results_ptr->pcs_wrapper); // Child
-        // Release the Entropy Coding Result
-        svt_release_object(entropy_coding_results_wrapper_ptr);
-
-        //****************************************************
-        // Process the head of the queue
-        //****************************************************
-        // Look at head of queue and see if we got a td
-        uint32_t frames, total_bytes;
-        svt_block_on_mutex(enc_ctx->total_number_of_shown_frames_mutex);
-        bool eos = false;
-        while ((frames = count_frames_in_next_tu(enc_ctx, &total_bytes))) {
-            collect_frames_info(context_ptr, enc_ctx, frames);
-            // last frame in a termporal unit is a displable frame. only the last frame has pts.
-            // so we collect all bitstream to last frames' output buffer.
-            queue_entry_ptr           = get_reorder_queue_entry(enc_ctx, frames - 1);
-            output_stream_wrapper_ptr = queue_entry_ptr->output_stream_wrapper_ptr;
-            output_stream_ptr         = (SvtBufferHeaderType*)output_stream_wrapper_ptr->object_ptr;
-            eos                       = output_stream_ptr->flags & SVT_BUFFERFLAG_EOS;
-            encode_tu(enc_ctx, frames, total_bytes, output_stream_ptr);
-
-            if (eos && queue_entry_ptr->has_show_existing) {
-                clear_eos_flag(output_stream_ptr);
-            }
-
-            svt_post_full_object(output_stream_wrapper_ptr);
-            if (queue_entry_ptr->has_show_existing) {
-                ObjectWrapper* existed = pop_undisplayed_frame(enc_ctx);
-                if (existed) {
-                    SvtBufferHeaderType* existed_output_stream_ptr = (SvtBufferHeaderType*)existed->object_ptr;
+        svt_post_full_object(output_stream_wrapper_ptr);
+        if (queue_entry_ptr->has_show_existing) {
+            ObjectWrapper* existed = pop_undisplayed_frame(enc_ctx);
+            if (existed) {
+                SvtBufferHeaderType* existed_output_stream_ptr = (SvtBufferHeaderType*)existed->object_ptr;
 #if USE_IMPLICIT_OUTPUT
-                    existed_output_stream_ptr->flags        = SVT_BUFFERFLAG_IMPLICIT_FRAME;
-                    existed_output_stream_ptr->n_filled_len = 0;
+                existed_output_stream_ptr->flags        = SVT_BUFFERFLAG_IMPLICIT_FRAME;
+                existed_output_stream_ptr->n_filled_len = 0;
 #else
-                    encode_show_existing(enc_ctx, queue_entry_ptr, existed_output_stream_ptr);
+                encode_show_existing(enc_ctx, queue_entry_ptr, existed_output_stream_ptr);
 #endif
-                    if (eos) {
-                        set_eos_flag(existed_output_stream_ptr);
-                    }
-                    svt_post_full_object(existed);
+                if (eos) {
+                    set_eos_flag(existed_output_stream_ptr);
                 }
+                svt_post_full_object(existed);
             }
-
-            if (queue_entry_ptr->show_frame) {
-                enc_ctx->total_number_of_shown_frames++;
-            }
-            if (queue_entry_ptr->has_show_existing) {
-                enc_ctx->total_number_of_shown_frames++;
-            }
-            eos = (enc_ctx->total_number_of_shown_frames == enc_ctx->terminating_picture_number + 1) ? 1 : 0;
-            release_frames(enc_ctx, frames);
         }
-        if (eos) {
-            ObjectWrapper* tmp_out_str_wrp;
-            svt_get_empty_object(scs->enc_ctx->stream_output_fifo_ptr, &tmp_out_str_wrp);
-            SvtBufferHeaderType* tmp_out_str = (SvtBufferHeaderType*)tmp_out_str_wrp->object_ptr;
 
-            tmp_out_str->flags        = SVT_BUFFERFLAG_EOS;
-            tmp_out_str->n_filled_len = 0;
-
-            svt_post_full_object(tmp_out_str_wrp);
-            release_references_eos(scs);
+        if (queue_entry_ptr->show_frame) {
+            enc_ctx->total_number_of_shown_frames++;
         }
-        svt_release_mutex(enc_ctx->total_number_of_shown_frames_mutex);
-        return SVT_ErrorNone;
+        if (queue_entry_ptr->has_show_existing) {
+            enc_ctx->total_number_of_shown_frames++;
+        }
+        eos = (enc_ctx->total_number_of_shown_frames == enc_ctx->terminating_picture_number + 1) ? 1 : 0;
+        release_frames(enc_ctx, frames);
+    }
+    if (eos) {
+        ObjectWrapper* tmp_out_str_wrp = NULL;
+        output_status                  = svt_get_empty_object(scs->enc_ctx->stream_output_fifo_ptr, &tmp_out_str_wrp);
+        if (output_status != SVT_ErrorNone) {
+            svt_release_mutex(enc_ctx->total_number_of_shown_frames_mutex);
+            return output_status;
+        }
+        SvtBufferHeaderType* tmp_out_str = (SvtBufferHeaderType*)tmp_out_str_wrp->object_ptr;
+
+        tmp_out_str->flags        = SVT_BUFFERFLAG_EOS;
+        tmp_out_str->n_filled_len = 0;
+
+        output_status = svt_post_full_object(tmp_out_str_wrp);
+        if (output_status != SVT_ErrorNone) {
+            svt_release_object(tmp_out_str_wrp);
+            svt_release_mutex(enc_ctx->total_number_of_shown_frames_mutex);
+            return output_status;
+        }
+        release_references_eos(scs);
+    }
+    svt_release_mutex(enc_ctx->total_number_of_shown_frames_mutex);
+    return SVT_ErrorNone;
 }
 
 void* svt_aom_packetization_kernel(void* input_ptr) {

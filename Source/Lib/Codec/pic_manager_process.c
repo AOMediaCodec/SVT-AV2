@@ -141,6 +141,25 @@ SvtErrorType svt_aom_picture_manager_context_ctor(ThreadContext* thread_ctx, con
 
 void svt_aom_set_tile_info(PictureParentControlSet* pcs);
 
+static SvtErrorType preserve_picture_manager_input_on_backpressure(PictureManagerContext* context_ptr,
+                                                                   ObjectWrapper*         input_wrapper,
+                                                                   SvtErrorType           output_status) {
+#if CONFIG_SINGLE_THREAD_KERNEL
+    if (output_status == SVT_ErrorInsufficientResources &&
+        context_ptr->picture_input_fifo_ptr->queue_ptr->single_thread_mode) {
+        const SvtErrorType retry_status = svt_fifo_push_front_st(context_ptr->picture_input_fifo_ptr, input_wrapper);
+        if (retry_status == SVT_ErrorNone) {
+            context_ptr->applied_input_wrapper = input_wrapper;
+            return output_status;
+        }
+        output_status = retry_status;
+    }
+#endif
+    context_ptr->applied_input_wrapper = NULL;
+    const SvtErrorType release_status  = svt_release_object(input_wrapper);
+    return release_status == SVT_ErrorNone ? output_status : release_status;
+}
+
 /*
   walks the ref picture list, and looks for a particular pic
   return NULL if not found.
@@ -268,7 +287,7 @@ SvtErrorType svt_aom_picture_manager_kernel_iter(void* context) {
     SequenceControlSet*      scs;
     EncodeContext*           enc_ctx;
 
-    ObjectWrapper*       input_pic_demux_wrapper;
+    ObjectWrapper*       input_pic_demux_wrapper = NULL;
     PictureDemuxResults* input_pic_demux;
 
     InputQueueEntry*     input_entry;
@@ -276,12 +295,36 @@ SvtErrorType svt_aom_picture_manager_kernel_iter(void* context) {
 
     // Get Input Full Object
     const SvtErrorType status = svt_get_full_object(context_ptr->picture_input_fifo_ptr, &input_pic_demux_wrapper);
-    if (status == SVT_NoErrorFifoShutdown) {
+    if (status != SVT_ErrorNone) {
         return status;
     }
 
-        input_pic_demux = (PictureDemuxResults*)input_pic_demux_wrapper->object_ptr;
+    input_pic_demux = (PictureDemuxResults*)input_pic_demux_wrapper->object_ptr;
 
+    if (context_ptr->applied_input_wrapper && context_ptr->applied_input_wrapper != input_pic_demux_wrapper) {
+        svt_release_object(input_pic_demux_wrapper);
+        return SVT_ErrorBadParameter;
+    }
+    const bool resume_drain = context_ptr->applied_input_wrapper == input_pic_demux_wrapper;
+
+    if (resume_drain) {
+        switch (input_pic_demux->picture_type) {
+        case SVT_PIC_INPUT:
+            pcs     = (PictureParentControlSet*)input_pic_demux->pcs_wrapper->object_ptr;
+            scs     = pcs->scs;
+            enc_ctx = scs->enc_ctx;
+            break;
+        case SVT_PIC_REFERENCE:
+        case SVT_PIC_FEEDBACK:
+            scs     = input_pic_demux->scs;
+            enc_ctx = scs->enc_ctx;
+            break;
+        default:
+            context_ptr->applied_input_wrapper = NULL;
+            svt_release_object(input_pic_demux_wrapper);
+            return SVT_ErrorBadParameter;
+        }
+    } else {
         // *Note - This should be overhauled and/or replaced when we
         //   need hierarchical support.
 
@@ -394,6 +437,7 @@ SvtErrorType svt_aom_picture_manager_kernel_iter(void* context) {
 
             break;
         }
+    }
 
         // ***********************************
         //  Common Code
@@ -478,10 +522,51 @@ SvtErrorType svt_aom_picture_manager_kernel_iter(void* context) {
                 continue;
             }
 
+            ObjectWrapper* ref_pic_wrapper     = NULL;
+            ObjectWrapper* enc_dec_wrapper     = NULL;
+            ObjectWrapper* child_pcs_wrapper   = NULL;
+            ObjectWrapper* out_results_wrapper = NULL;
+
+            SvtErrorType output_status = SVT_ErrorNone;
             if (entry_ppcs->is_ref) {
-                ObjectWrapper* ref_pic_wrapper;
-                // Get Empty Reference Picture Object
-                svt_get_empty_object(scs->enc_ctx->reference_picture_pool_fifo_ptr, &ref_pic_wrapper);
+                output_status = svt_get_empty_object(scs->enc_ctx->reference_picture_pool_fifo_ptr, &ref_pic_wrapper);
+                if (output_status != SVT_ErrorNone) {
+                    return preserve_picture_manager_input_on_backpressure(
+                        context_ptr, input_pic_demux_wrapper, output_status);
+                }
+            }
+
+            output_status = svt_get_empty_object(context_ptr->recon_coef_fifo_ptr, &enc_dec_wrapper);
+            if (output_status != SVT_ErrorNone) {
+                if (ref_pic_wrapper) {
+                    svt_release_object(ref_pic_wrapper);
+                }
+                return preserve_picture_manager_input_on_backpressure(
+                    context_ptr, input_pic_demux_wrapper, output_status);
+            }
+
+            output_status = svt_get_empty_object(context_ptr->picture_control_set_fifo_ptr, &child_pcs_wrapper);
+            if (output_status != SVT_ErrorNone) {
+                svt_release_object(enc_dec_wrapper);
+                if (ref_pic_wrapper) {
+                    svt_release_object(ref_pic_wrapper);
+                }
+                return preserve_picture_manager_input_on_backpressure(
+                    context_ptr, input_pic_demux_wrapper, output_status);
+            }
+
+            output_status = svt_get_empty_object(context_ptr->picture_manager_output_fifo_ptr, &out_results_wrapper);
+            if (output_status != SVT_ErrorNone) {
+                svt_release_object(child_pcs_wrapper);
+                svt_release_object(enc_dec_wrapper);
+                if (ref_pic_wrapper) {
+                    svt_release_object(ref_pic_wrapper);
+                }
+                return preserve_picture_manager_input_on_backpressure(
+                    context_ptr, input_pic_demux_wrapper, output_status);
+            }
+
+            if (entry_ppcs->is_ref) {
                 entry_ppcs->ref_pic_wrapper = ref_pic_wrapper;
                 // reset reference object in case of its members are altered by reference scaling
                 ReferenceObject* ref = (ReferenceObject*)ref_pic_wrapper->object_ptr;
@@ -505,9 +590,6 @@ SvtErrorType svt_aom_picture_manager_kernel_iter(void* context) {
                 entry_ppcs->ref_pic_wrapper = NULL;
                 entry_ppcs->av2_cm->cur_frame = NULL;
             }
-            // Get New  Empty recon-coef from recon-coef  Pool
-            ObjectWrapper* enc_dec_wrapper;
-            svt_get_empty_object(context_ptr->recon_coef_fifo_ptr, &enc_dec_wrapper);
             // Child PCS is released by Packetization
             svt_object_inc_live_count(enc_dec_wrapper, 1);
             EncDecSet* enc_dec_ptr = (EncDecSet*)enc_dec_wrapper->object_ptr;
@@ -526,10 +608,6 @@ SvtErrorType svt_aom_picture_manager_kernel_iter(void* context) {
             enc_dec_ptr->ppcs         = entry_ppcs;
 
             enc_dec_ptr->ppcs->enc_dec_ptr = enc_dec_ptr;
-
-            // Get New  Empty Child PCS from PCS Pool
-            ObjectWrapper* child_pcs_wrapper;
-            svt_get_empty_object(context_ptr->picture_control_set_fifo_ptr, &child_pcs_wrapper);
 
             // Child PCS is released by Packetization
             svt_object_inc_live_count(child_pcs_wrapper, 1);
@@ -779,9 +857,6 @@ SvtErrorType svt_aom_picture_manager_kernel_iter(void* context) {
                 av2_cm->tmvp_sample_step = -1;
             }
 
-            ObjectWrapper* out_results_wrapper;
-            // Get Empty Results Object
-            svt_get_empty_object(context_ptr->picture_manager_output_fifo_ptr, &out_results_wrapper);
             RateControlTasks* rc_tasks = (RateControlTasks*)out_results_wrapper->object_ptr;
             rc_tasks->pcs_wrapper      = child_pcs->c_pcs_wrapper_ptr;
             rc_tasks->task_type        = RC_INPUT;
@@ -819,12 +894,15 @@ SvtErrorType svt_aom_picture_manager_kernel_iter(void* context) {
                     ref_entry->is_valid              = false;
                     ref_entry->frame_context_updated = false;
                     ref_entry->feedback_arrived      = false;
-                    svt_post_semaphore(scs->ref_buffer_available_semaphore);
+                    if (scs->ref_buffer_available_semaphore) {
+                        svt_post_semaphore(scs->ref_buffer_available_semaphore);
+                    }
                 }
             }
         }
         svt_release_mutex(enc_ctx->ref_pic_list_mutex);
 
+        context_ptr->applied_input_wrapper = NULL;
         // Release the Input Picture Demux Results
         svt_release_object(input_pic_demux_wrapper);
         return SVT_ErrorNone;

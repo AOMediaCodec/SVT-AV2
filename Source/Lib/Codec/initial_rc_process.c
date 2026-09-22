@@ -34,26 +34,19 @@ typedef struct LadQueueEntry {
     PictureParentControlSet* pcs;
 } LadQueueEntry;
 
-typedef struct LadQueue {
+struct LadQueue {
     // circular buffer holding the entries in decode order; pics should be removed from the buffer in decode order
     LadQueueEntry** cir_buf;
     uint32_t        cir_buf_size;
     uint32_t        head;
     uint32_t        tail;
-} LadQueue;
+};
 
 /* look ahead queue constructor*/
 static SvtErrorType lad_queue_entry_ctor(LadQueueEntry* entry_ptr) {
     entry_ptr->pcs = NULL;
     return SVT_ErrorNone;
 }
-
-typedef struct InitialRateControlContext {
-    Fifo*     motion_estimation_results_input_fifo_ptr;
-    Fifo*     initialrate_control_results_output_fifo_ptr;
-    LadQueue* lad_queue;
-
-} InitialRateControlContext;
 
 /**************************************
  * Macros
@@ -147,15 +140,38 @@ static void push_to_lad_queue(PictureParentControlSet* pcs, InitialRateControlCo
     }
 }
 
-/* send picture out from irc process */
-static void irc_send_picture_out(InitialRateControlContext* ctx, PictureParentControlSet* pcs) {
-    ObjectWrapper* out_results_wrapper;
-    // Get Empty Results Object
-    svt_get_empty_object(ctx->initialrate_control_results_output_fifo_ptr, &out_results_wrapper);
+static SvtErrorType irc_reserve_picture_out(InitialRateControlContext* ctx, ObjectWrapper** out_results_wrapper) {
+    return svt_get_empty_object(ctx->initialrate_control_results_output_fifo_ptr, out_results_wrapper);
+}
+
+/* send a picture using an output reserved before mutating the LAD head */
+static void irc_send_picture_out(ObjectWrapper* out_results_wrapper, PictureParentControlSet* pcs) {
     InitialRateControlResults* out_results = (InitialRateControlResults*)out_results_wrapper->object_ptr;
     // SVT_LOG("iRC Out:%lld\n",pcs->picture_number);
     out_results->pcs_wrapper = pcs->p_pcs_wrapper_ptr;
     svt_post_full_object(out_results_wrapper);
+}
+
+static SvtErrorType preserve_initial_rc_input_on_backpressure(InitialRateControlContext* ctx,
+                                                              ObjectWrapper*             in_results_wrapper,
+                                                              SvtErrorType               output_status) {
+#if CONFIG_SINGLE_THREAD_KERNEL
+    if (output_status == SVT_ErrorInsufficientResources &&
+        ctx->motion_estimation_results_input_fifo_ptr->queue_ptr->single_thread_mode) {
+        const SvtErrorType retry_status = svt_fifo_push_front_st(ctx->motion_estimation_results_input_fifo_ptr,
+                                                                 in_results_wrapper);
+        if (retry_status == SVT_ErrorNone) {
+            ctx->applied_input_wrapper = in_results_wrapper;
+            return output_status;
+        }
+        output_status = retry_status;
+    }
+#else
+    (void)ctx;
+#endif
+    ctx->applied_input_wrapper        = NULL;
+    const SvtErrorType release_status = svt_release_object(in_results_wrapper);
+    return release_status == SVT_ErrorNone ? output_status : release_status;
 }
 
 static uint8_t is_frame_already_exists(PictureParentControlSet* pcs, uint32_t end_index, uint64_t pic_num) {
@@ -518,14 +534,17 @@ void store_extended_group(PictureParentControlSet* pcs, InitialRateControlContex
  pictures are stored in dec order.
  only base pictures are hold. the rest including LDP ones are pass-thru
 */
-static void process_lad_queue(InitialRateControlContext* ctx, uint8_t pass_thru) {
+static SvtErrorType process_lad_queue(InitialRateControlContext* ctx, uint8_t pass_thru) {
     LadQueue*      queue      = ctx->lad_queue;
     LadQueueEntry* head_entry = queue->cir_buf[queue->head];
 
     while (head_entry->pcs != NULL) {
         PictureParentControlSet* head_pcs = head_entry->pcs;
 
-        uint8_t send_out;
+        uint8_t send_out                   = 0;
+        bool    set_end_of_sequence_region = false;
+        bool    store_ext_group            = false;
+        int64_t ext_group_end_mg           = 0;
         if (!pass_thru) {
             if (head_pcs->temporal_layer_index == 0) {
                 //delayed Intra can use the whole window relative to the next Base
@@ -551,7 +570,7 @@ static void process_lad_queue(InitialRateControlContext* ctx, uint8_t pass_thru)
                                              (uint8_t)(tmp_pcs->ext_mg_id - head_pcs->ext_mg_id +
                                                        1)); //+1: to include the MG where the head belongs
 
-                            head_pcs->end_of_sequence_region = true;
+                            set_end_of_sequence_region = true;
                         }
                         if (tmp_pcs->ext_mg_id >= cur_mg) {
                             if (tmp_pcs->ext_mg_id > cur_mg) {
@@ -567,8 +586,9 @@ static void process_lad_queue(InitialRateControlContext* ctx, uint8_t pass_thru)
                             }
 
                             if (num_mgs == target_mgs) {
-                                store_extended_group(head_pcs, ctx, queue->head, tmp_pcs->ext_mg_id);
-                                send_out = 1;
+                                store_ext_group  = true;
+                                ext_group_end_mg = tmp_pcs->ext_mg_id;
+                                send_out         = 1;
                                 break;
                             }
                         }
@@ -586,6 +606,18 @@ static void process_lad_queue(InitialRateControlContext* ctx, uint8_t pass_thru)
         }
 
         if (send_out) {
+            ObjectWrapper*     out_results_wrapper = NULL;
+            const SvtErrorType reserve_status      = irc_reserve_picture_out(ctx, &out_results_wrapper);
+            if (reserve_status != SVT_ErrorNone) {
+                return reserve_status;
+            }
+
+            if (set_end_of_sequence_region) {
+                head_pcs->end_of_sequence_region = true;
+            }
+            if (store_ext_group) {
+                store_extended_group(head_pcs, ctx, queue->head, ext_group_end_mg);
+            }
             if (head_pcs->scs->static_config.pass == ENC_FIRST_PASS ||
                 head_pcs->scs->static_config.pass == ENC_SECOND_PASS || head_pcs->scs->lap_rc) {
                 head_pcs->stats_in_offset = head_pcs->decode_order;
@@ -611,7 +643,7 @@ static void process_lad_queue(InitialRateControlContext* ctx, uint8_t pass_thru)
                 svt_release_mutex(head_pcs->scs->twopass.stats_buf_ctx->stats_in_write_mutex);
             }
             //take the picture out from iRc process
-            irc_send_picture_out(ctx, head_pcs);
+            irc_send_picture_out(out_results_wrapper, head_pcs);
             //advance the head
             head_entry->pcs = NULL;
             queue->head     = OUT_Q_ADVANCE(queue->head, queue->cir_buf_size);
@@ -620,6 +652,7 @@ static void process_lad_queue(InitialRateControlContext* ctx, uint8_t pass_thru)
             break;
         }
     }
+    return SVT_ErrorNone;
 }
 
 #define HIGH_8x8_DIST_VAR_TH 50000
@@ -690,119 +723,144 @@ static void set_1pvbr_param(PictureParentControlSet* pcs) {
  *
  ********************************************************************************/
 SvtErrorType svt_aom_initial_rate_control_kernel_iter(void* context) {
-    InitialRateControlContext* context_ptr = (InitialRateControlContext*)context;
-    ObjectWrapper*             in_results_wrapper_ptr;
+    InitialRateControlContext* context_ptr            = (InitialRateControlContext*)context;
+    ObjectWrapper*             in_results_wrapper_ptr = NULL;
 
     // Get Input Full Object
     const SvtErrorType status = svt_get_full_object(context_ptr->motion_estimation_results_input_fifo_ptr,
                                                     &in_results_wrapper_ptr);
-    if (status == SVT_NoErrorFifoShutdown) {
+    if (status != SVT_ErrorNone) {
         return status;
     }
 
     MotionEstimationResults* in_results_ptr = (MotionEstimationResults*)in_results_wrapper_ptr->object_ptr;
     PictureParentControlSet* pcs            = (PictureParentControlSet*)in_results_ptr->pcs_wrapper->object_ptr;
 
-    // Set the segment counter
-    pcs->me_segments_completion_count++;
+    if (context_ptr->applied_input_wrapper && context_ptr->applied_input_wrapper != in_results_wrapper_ptr) {
+        svt_release_object(in_results_wrapper_ptr);
+        return SVT_ErrorBadParameter;
+    }
+    const bool resume_drain = context_ptr->applied_input_wrapper == in_results_wrapper_ptr;
+
+    if (!resume_drain) {
+        // Set the segment counter only when first applying this input.
+        pcs->me_segments_completion_count++;
+    }
 
     // If the picture is complete, proceed
-    if (pcs->me_segments_completion_count == pcs->me_segments_total_count) {
+    if (resume_drain || pcs->me_segments_completion_count == pcs->me_segments_total_count) {
         SequenceControlSet* scs = pcs->scs;
 
-        pcs->norm_me_dist = 0;
-        if (pcs->slice_type != I_SLICE) {
-            uint32_t b64_idx;
-            uint64_t dist = 0;
-            for (b64_idx = 0; b64_idx < pcs->b64_total_count; ++b64_idx) {
-                dist += pcs->me_8x8_distortion[b64_idx];
-            }
-            pcs->norm_me_dist = dist / pcs->b64_total_count;
-        }
-
-        pcs->tpl_params_ready = 0;
-        svt_aom_set_tpl_group(pcs,
-                              svt_aom_get_tpl_group_level(scs->tpl, pcs->enc_mode),
-                              scs->max_input_luma_width,
-                              scs->max_input_luma_height);
-        // If TPL results are needed for the current hierarchical layer, but are not available, shut r0-based QPS/QPM
-        if (!pcs->tpl_ctrls.enable ||
-            (pcs->tpl_ctrls.reduced_tpl_group >= 0 && pcs->temporal_layer_index > pcs->tpl_ctrls.reduced_tpl_group)) {
-            pcs->r0_gen            = 0;
-            pcs->r0_qps            = 0;
-            pcs->r0_delta_qp_md    = 0;
-            pcs->r0_delta_qp_quant = 0;
-
-        } else {
-            // When another delta-QP modulator (e.g., Variance Boost) is active alongside TPL,
-            // r0_delta_qp_quant has no effect and is assumed equal to r0_delta_qp_md
-            pcs->r0_gen = 1;
-            if (pcs->hierarchical_levels == 5) { // 6L
-                pcs->r0_qps            = pcs->r0_gen;
-                pcs->r0_delta_qp_md    = pcs->r0_gen && pcs->temporal_layer_index <= 3;
-                pcs->r0_delta_qp_quant = pcs->r0_delta_qp_md && pcs->temporal_layer_index == 0;
-            } else if (pcs->hierarchical_levels == 4) { // 5L
-                pcs->r0_qps            = pcs->r0_gen;
-                pcs->r0_delta_qp_md    = pcs->r0_gen && pcs->temporal_layer_index <= 2;
-                pcs->r0_delta_qp_quant = pcs->r0_delta_qp_md && pcs->temporal_layer_index == 0;
-            } else if (pcs->hierarchical_levels == 3) { // 4L
-                pcs->r0_qps            = pcs->r0_gen;
-                pcs->r0_delta_qp_md    = pcs->r0_gen && pcs->temporal_layer_index <= 1;
-                pcs->r0_delta_qp_quant = pcs->r0_delta_qp_md && pcs->slice_type == I_SLICE;
-            } else { // 3L
-                pcs->r0_qps            = pcs->r0_gen && pcs->temporal_layer_index == 0;
-                pcs->r0_delta_qp_md    = pcs->r0_gen && pcs->temporal_layer_index == 0;
-                pcs->r0_delta_qp_quant = (pcs->r0_delta_qp_md && pcs->slice_type == I_SLICE);
-            }
-        }
-        // The quant/dequant params derivation is performaed 1 time per sequence assuming the qindex offset(s) are 0
-        // then adjusted per TU prior of the quantization at svt_aom_quantize_inv_quantize() depending on the qindex offset(s)
-        if (pcs->picture_number == 0) {
-            Quants* const       quants_8bit = &scs->enc_ctx->quants_8bit;
-            SV1_Dequants* const deq_8bit    = &scs->enc_ctx->deq_8bit;
-            svt_av2_build_quantizer(
-                SVT_EIGHT_BIT, 0, 0, 0, 0, 0, scs->base_y_dc_delta_q, scs->base_uv_dc_delta_q, quants_8bit, deq_8bit);
-
-            if (scs->static_config.encoder_bit_depth == SVT_TEN_BIT) {
-                Quants* const       quants_bd = &scs->enc_ctx->quants_bd;
-                SV1_Dequants* const deq_bd    = &scs->enc_ctx->deq_bd;
-                svt_av2_build_quantizer(
-                    SVT_TEN_BIT, 0, 0, 0, 0, 0, scs->base_y_dc_delta_q, scs->base_uv_dc_delta_q, quants_bd, deq_bd);
+        if (!resume_drain) {
+            pcs->norm_me_dist = 0;
+            if (pcs->slice_type != I_SLICE) {
+                uint32_t b64_idx;
+                uint64_t dist = 0;
+                for (b64_idx = 0; b64_idx < pcs->b64_total_count; ++b64_idx) {
+                    dist += pcs->me_8x8_distortion[b64_idx];
+                }
+                pcs->norm_me_dist = dist / pcs->b64_total_count;
             }
 
-            {
-                AV2_COMMON* cm = pcs->av2_cm;
-                av2_init_quantizer(&cm->seq_params, scs->enc_ctx->enc_quant_dequant_params, cm);
+            pcs->tpl_params_ready = 0;
+            svt_aom_set_tpl_group(pcs,
+                                  svt_aom_get_tpl_group_level(scs->tpl, pcs->enc_mode),
+                                  scs->max_input_luma_width,
+                                  scs->max_input_luma_height);
+            // If TPL results are needed for the current hierarchical layer, but are not available, shut r0-based QPS/QPM
+            if (!pcs->tpl_ctrls.enable ||
+                (pcs->tpl_ctrls.reduced_tpl_group >= 0 &&
+                 pcs->temporal_layer_index > pcs->tpl_ctrls.reduced_tpl_group)) {
+                pcs->r0_gen            = 0;
+                pcs->r0_qps            = 0;
+                pcs->r0_delta_qp_md    = 0;
+                pcs->r0_delta_qp_quant = 0;
+
+            } else {
+                // When another delta-QP modulator (e.g., Variance Boost) is active alongside TPL,
+                // r0_delta_qp_quant has no effect and is assumed equal to r0_delta_qp_md
+                pcs->r0_gen = 1;
+                if (pcs->hierarchical_levels == 5) { // 6L
+                    pcs->r0_qps            = pcs->r0_gen;
+                    pcs->r0_delta_qp_md    = pcs->r0_gen && pcs->temporal_layer_index <= 3;
+                    pcs->r0_delta_qp_quant = pcs->r0_delta_qp_md && pcs->temporal_layer_index == 0;
+                } else if (pcs->hierarchical_levels == 4) { // 5L
+                    pcs->r0_qps            = pcs->r0_gen;
+                    pcs->r0_delta_qp_md    = pcs->r0_gen && pcs->temporal_layer_index <= 2;
+                    pcs->r0_delta_qp_quant = pcs->r0_delta_qp_md && pcs->temporal_layer_index == 0;
+                } else if (pcs->hierarchical_levels == 3) { // 4L
+                    pcs->r0_qps            = pcs->r0_gen;
+                    pcs->r0_delta_qp_md    = pcs->r0_gen && pcs->temporal_layer_index <= 1;
+                    pcs->r0_delta_qp_quant = pcs->r0_delta_qp_md && pcs->slice_type == I_SLICE;
+                } else { // 3L
+                    pcs->r0_qps            = pcs->r0_gen && pcs->temporal_layer_index == 0;
+                    pcs->r0_delta_qp_md    = pcs->r0_gen && pcs->temporal_layer_index == 0;
+                    pcs->r0_delta_qp_quant = (pcs->r0_delta_qp_md && pcs->slice_type == I_SLICE);
+                }
             }
-        }
-        // Set the one pass VBR parameters based on the look ahead data
-        if (scs->lap_rc) {
-            set_1pvbr_param(pcs);
-        }
-        if (pcs->tpl_ctrls.enable) {
-            svt_set_cond_var(&pcs->me_ready, 1);
-        }
+            // The quant/dequant params derivation is performaed 1 time per sequence assuming the qindex offset(s) are 0
+            // then adjusted per TU prior of the quantization at svt_aom_quantize_inv_quantize() depending on the qindex offset(s)
+            if (pcs->picture_number == 0) {
+                Quants* const       quants_8bit = &scs->enc_ctx->quants_8bit;
+                SV1_Dequants* const deq_8bit    = &scs->enc_ctx->deq_8bit;
+                svt_av2_build_quantizer(SVT_EIGHT_BIT,
+                                        0,
+                                        0,
+                                        0,
+                                        0,
+                                        0,
+                                        scs->base_y_dc_delta_q,
+                                        scs->base_uv_dc_delta_q,
+                                        quants_8bit,
+                                        deq_8bit);
 
-        // Release Pa Ref pictures when TPL is OFF (no longer needed)
-        if (pcs->tpl_ctrls.enable == 0) {
-            svt_aom_release_pa_reference_objects(scs, pcs);
-        }
+                if (scs->static_config.encoder_bit_depth == SVT_TEN_BIT) {
+                    Quants* const       quants_bd = &scs->enc_ctx->quants_bd;
+                    SV1_Dequants* const deq_bd    = &scs->enc_ctx->deq_bd;
+                    svt_av2_build_quantizer(
+                        SVT_TEN_BIT, 0, 0, 0, 0, 0, scs->base_y_dc_delta_q, scs->base_uv_dc_delta_q, quants_bd, deq_bd);
+                }
 
-        /*In case Look-Ahead is zero there is no need to place pictures in the
+                {
+                    AV2_COMMON* cm = pcs->av2_cm;
+                    av2_init_quantizer(&cm->seq_params, scs->enc_ctx->enc_quant_dequant_params, cm);
+                }
+            }
+            // Set the one pass VBR parameters based on the look ahead data
+            if (scs->lap_rc) {
+                set_1pvbr_param(pcs);
+            }
+            if (pcs->tpl_ctrls.enable) {
+                svt_set_cond_var(&pcs->me_ready, 1);
+            }
+
+            // Release Pa Ref pictures when TPL is OFF (no longer needed)
+            if (pcs->tpl_ctrls.enable == 0) {
+                svt_aom_release_pa_reference_objects(scs, pcs);
+            }
+
+            /*In case Look-Ahead is zero there is no need to place pictures in the
               re-order queue. this will cause an artificial delay since pictures come in dec-order*/
-        pcs->frames_in_sw           = 0;
-        pcs->end_of_sequence_region = false;
+            pcs->frames_in_sw           = 0;
+            pcs->end_of_sequence_region = false;
 
-        push_to_lad_queue(pcs, context_ptr);
+            push_to_lad_queue(pcs, context_ptr);
 #if LAD_MG_PRINT
             print_lad_queue(context_ptr, 0);
 #endif
-            uint8_t lad_queue_pass_thru = !pcs->tpl_ctrls.enable;
-            process_lad_queue(context_ptr, lad_queue_pass_thru);
+        }
+
+        const uint8_t      lad_queue_pass_thru = !pcs->tpl_ctrls.enable;
+        const SvtErrorType output_status       = process_lad_queue(context_ptr, lad_queue_pass_thru);
+        if (output_status != SVT_ErrorNone) {
+            return preserve_initial_rc_input_on_backpressure(context_ptr, in_results_wrapper_ptr, output_status);
+        }
     }
-        // Release the Input Results
-        svt_release_object(in_results_wrapper_ptr);
-        return SVT_ErrorNone;
+
+    context_ptr->applied_input_wrapper = NULL;
+    // Release the Input Results
+    svt_release_object(in_results_wrapper_ptr);
+    return SVT_ErrorNone;
 }
 
 void* svt_aom_initial_rate_control_kernel(void* input_ptr) {

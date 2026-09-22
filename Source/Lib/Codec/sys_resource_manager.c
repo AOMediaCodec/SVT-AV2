@@ -936,9 +936,43 @@ SvtErrorType svt_get_full_object_non_blocking(Fifo* full_fifo_ptr, ObjectWrapper
     return return_error;
 }
 
+SvtErrorType svt_handle_input_backpressure(Fifo* input_fifo_ptr, ObjectWrapper* input_wrapper_ptr,
+                                           SvtErrorType output_status) {
+#if CONFIG_SINGLE_THREAD_KERNEL
+    if (output_status == SVT_ErrorInsufficientResources && input_fifo_ptr && input_fifo_ptr->queue_ptr &&
+        input_fifo_ptr->queue_ptr->single_thread_mode) {
+        const SvtErrorType retry_status = svt_fifo_push_front_st(input_fifo_ptr, input_wrapper_ptr);
+        if (retry_status == SVT_ErrorNone) {
+            return output_status;
+        }
+        output_status = retry_status;
+    }
+#else
+    (void)input_fifo_ptr;
+#endif
+
+    const SvtErrorType release_status = svt_release_object(input_wrapper_ptr);
+    return release_status == SVT_ErrorNone ? output_status : release_status;
+}
+
 #if CONFIG_SINGLE_THREAD_KERNEL
 bool svt_fifo_has_items_st(const Fifo* fifo_ptr) {
     return fifo_ptr->first_ptr != NULL || fifo_ptr->quit_signal;
+}
+
+SvtErrorType svt_fifo_push_front_st(Fifo* fifo_ptr, ObjectWrapper* wrapper_ptr) {
+    if (!fifo_ptr || !wrapper_ptr || !fifo_ptr->queue_ptr || !fifo_ptr->queue_ptr->single_thread_mode) {
+        return SVT_ErrorBadParameter;
+    }
+    if (fifo_ptr->quit_signal) {
+        return SVT_NoErrorFifoShutdown;
+    }
+    if (!fifo_ptr->first_ptr) {
+        fifo_ptr->last_ptr = wrapper_ptr;
+    }
+    wrapper_ptr->next_ptr = fifo_ptr->first_ptr;
+    fifo_ptr->first_ptr   = wrapper_ptr;
+    return SVT_ErrorNone;
 }
 
 static bool svt_circular_buffer_is_pristine(const CircularBuffer* buffer_ptr, uint32_t expected_count,
