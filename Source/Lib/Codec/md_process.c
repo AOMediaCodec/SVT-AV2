@@ -115,8 +115,7 @@ static void mode_decision_context_dctor(Ptr p) {
     svt_aom_pic_buf_desc_pool_dctor(&obj->tx_recon_pool);
     svt_aom_pic_buf_desc_pool_dctor(&obj->tx_quant_coeff_pool);
     SVT_DELETE(obj->tx_coeffs);
-    SVT_DELETE(obj->cfl_win_quant);
-    SVT_DELETE(obj->cfl_win_rec_coeff);
+    SVT_FREE_ALIGNED_ARRAY(obj->cfl_win_coeff);
     SVT_FREE_ALIGNED_ARRAY(obj->cctx_scratch_qcoeff);
     SVT_DELETE(obj->scratch_prediction_ptr);
     SVT_DELETE(obj->temp_residual);
@@ -608,8 +607,7 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
         ctx->quant_coeff_ptr[txt_itr] = &ctx->tx_quant_coeff_pool.descs[txt_itr];
     }
     SVT_NEW(ctx->tx_coeffs, svt_picture_buffer_desc_ctor, (Ptr)&thirty_two_width_picture_buffer_desc_init_data);
-    SVT_NEW(ctx->cfl_win_quant, svt_picture_buffer_desc_ctor, (Ptr)&thirty_two_width_picture_buffer_desc_init_data);
-    SVT_NEW(ctx->cfl_win_rec_coeff, svt_picture_buffer_desc_ctor, (Ptr)&thirty_two_width_picture_buffer_desc_init_data);
+    SVT_MALLOC_ALIGNED_ARRAY(ctx->cfl_win_coeff, 4 * CFL_WIN_COEFF_PER_PLANE);
     SVT_MALLOC_ALIGNED_ARRAY(ctx->cctx_scratch_qcoeff, 2 * CCTX_SCRATCH_COEFF_PER_PLANE);
     SVT_NEW(ctx->scratch_prediction_ptr, svt_picture_buffer_desc_ctor, (Ptr)&picture_buffer_desc_init_data);
     PictureBufferDescInitData double_width_picture_buffer_desc_init_data;

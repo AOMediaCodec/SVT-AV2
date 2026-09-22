@@ -1062,7 +1062,6 @@ typedef struct macroblock {
     TxCache tx_result_cache; // frame-scoped transform result cache, see tx_cache.h
     // SVT integration hook: search_cctx_type (tx_search.c) leaves the winning
     // cross-chroma transform type's quantized coefficients in x->plane[U/V].qcoeff
-    // the CfL chroma search (cfl_uv_txfm_rd, tx_loop.c) reaches the same search
     int         svt_cctx_reuse_valid;
     int         svt_cctx_reuse_block;
     TX_SIZE     svt_cctx_reuse_tx_size;

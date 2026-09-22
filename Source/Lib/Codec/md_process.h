@@ -32,6 +32,8 @@ extern "C" {
 // Luma margin = deepest read (4: MHCCP reads 4 luma lines; CfL ds filters read 3); the luma
 // interior is memcpy-staged and C-read only. Chroma reads need 2 (MHCCP), but the margin is
 // padded to 16 so the SIMD intra kernels writing the interior get 32B-aligned rows (32x32 DC).
+#define CFL_WIN_COEFF_PER_PLANE 1024
+
 #define CFL_NBR_LUMA_MARGIN 4
 #define CFL_NBR_LUMA_DIM (CFL_BUF_LINE + 2 * CFL_NBR_LUMA_MARGIN) // 136
 #define CFL_NBR_CHROMA_MARGIN 16
@@ -893,8 +895,7 @@ typedef struct ModeDecisionContext {
     // buffer used to store transformed coeffs during TX/Q/IQ. TX'd coeffs are only needed
     // temporarily, so no need to save for each TX type.
     PictureBufferDesc* tx_coeffs;
-    PictureBufferDesc* cfl_win_quant;
-    PictureBufferDesc* cfl_win_rec_coeff;
+    tran_low_t*        cfl_win_coeff;
     tran_low_t*        cctx_scratch_qcoeff;
     bool               cfl_win_valid;
     int                cfl_win_block;
