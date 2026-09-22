@@ -187,6 +187,9 @@ typedef struct EncodeContext {
     SV1_Dequants           deq_bd; // follows input bit depth
     Quants                 quants_8bit; // 8bit
     SV1_Dequants           deq_8bit; // 8bit
+#if CONFIG_SINGLE_THREAD_KERNEL
+    void* st_me_context;
+#endif
 } EncodeContext;
 
 typedef struct EncodeContextInitData {

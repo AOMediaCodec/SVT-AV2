@@ -36,7 +36,6 @@ typedef struct RestContext {
     Fifo* picture_demux_fifo_ptr;
 } RestContext;
 
-void         svt_aom_recon_output(PictureControlSet* pcs, SequenceControlSet* scs);
 SvtErrorType psnr_calculations(PictureControlSet* pcs, SequenceControlSet* scs, bool free_memory);
 SvtErrorType svt_aom_ssim_calculations(PictureControlSet* pcs, SequenceControlSet* scs, bool free_memory);
 void         pad_ref_and_set_flags(PictureControlSet* pcs, SequenceControlSet* scs);
@@ -125,7 +124,8 @@ static void copy_statistics_to_ref_obj_ect(PictureControlSet* pcs, SequenceContr
 
 // With TIP disabled, publish from restoration as in the original pipeline.
 // With TIP enabled, entropy publishes after  TIP-vs-normal decision.
-void svt_av2_publish_reconstruction(PictureControlSet* pcs, Fifo* picture_demux_fifo) {
+SvtErrorType svt_av2_publish_reconstruction(PictureControlSet* pcs, Fifo* picture_demux_fifo,
+                                            ObjectWrapper* output_recon_wrapper, ObjectWrapper* picture_demux_wrapper) {
     PictureParentControlSet* ppcs     = pcs->ppcs;
     SequenceControlSet*      scs      = pcs->scs;
     const bool               is_16bit = scs->is_16bit_pipeline;
@@ -327,12 +327,24 @@ void svt_av2_publish_reconstruction(PictureControlSet* pcs, Fifo* picture_demux_
 
     {
         if (scs->static_config.recon_enabled) {
-            svt_aom_recon_output(pcs, scs);
+            const SvtErrorType status = svt_aom_recon_output(pcs, scs, output_recon_wrapper);
+            if (status != SVT_ErrorNone) {
+                if (picture_demux_wrapper != NULL) {
+                    svt_release_object(picture_demux_wrapper);
+                }
+                return status;
+            }
         }
         if (ppcs->is_ref) {
             // Get Empty PicMgr Results
-            ObjectWrapper* picture_demux_results_wrapper_ptr;
-            svt_get_empty_object(picture_demux_fifo, &picture_demux_results_wrapper_ptr);
+            ObjectWrapper* picture_demux_results_wrapper_ptr = picture_demux_wrapper;
+            if (picture_demux_results_wrapper_ptr == NULL) {
+                const SvtErrorType status = svt_get_empty_object(picture_demux_fifo,
+                                                                 &picture_demux_results_wrapper_ptr);
+                if (status != SVT_ErrorNone) {
+                    return status;
+                }
+            }
 
             PictureDemuxResults* picture_demux_results_rtr = (PictureDemuxResults*)
                                                                  picture_demux_results_wrapper_ptr->object_ptr;
@@ -342,9 +354,14 @@ void svt_av2_publish_reconstruction(PictureControlSet* pcs, Fifo* picture_demux_
             picture_demux_results_rtr->picture_type        = SVT_PIC_REFERENCE;
 
             // Post Reference Picture
-            svt_post_full_object(picture_demux_results_wrapper_ptr);
+            const SvtErrorType status = svt_post_full_object(picture_demux_results_wrapper_ptr);
+            if (status != SVT_ErrorNone) {
+                svt_release_object(picture_demux_results_wrapper_ptr);
+                return status;
+            }
         }
     }
+    return SVT_ErrorNone;
 }
 
 /******************************************************
@@ -354,15 +371,61 @@ SvtErrorType svt_aom_rest_kernel_iter(void* context) {
     RestContext* context_ptr = (RestContext*)context;
 
     // Get Cdef Results
-    ObjectWrapper*     cdef_results_wrapper;
+    ObjectWrapper*     cdef_results_wrapper = NULL;
     const SvtErrorType status = svt_get_full_object(context_ptr->rest_input_fifo_ptr, &cdef_results_wrapper);
-    if (status == SVT_NoErrorFifoShutdown) {
+    if (status != SVT_ErrorNone) {
         return status;
     }
-    CdefResults*             cdef_results = (CdefResults*)cdef_results_wrapper->object_ptr;
-    PictureControlSet*       pcs          = (PictureControlSet*)cdef_results->pcs_wrapper->object_ptr;
-    PictureParentControlSet* ppcs         = pcs->ppcs;
-    SequenceControlSet*      scs          = pcs->scs;
+    CdefResults*             cdef_results          = (CdefResults*)cdef_results_wrapper->object_ptr;
+    PictureControlSet*       pcs                   = (PictureControlSet*)cdef_results->pcs_wrapper->object_ptr;
+    PictureParentControlSet* ppcs                  = pcs->ppcs;
+    SequenceControlSet*      scs                   = pcs->scs;
+    const int                tile_cols             = ppcs->av1_cm->tiles_info.tile_cols;
+    const int                tile_rows             = ppcs->av1_cm->tiles_info.tile_rows;
+    ObjectWrapper*           output_recon_wrapper  = NULL;
+    ObjectWrapper*           picture_demux_wrapper = NULL;
+#if CONFIG_SINGLE_THREAD_KERNEL
+    const uint32_t tile_count                           = (uint32_t)(tile_cols * tile_rows);
+    ObjectWrapper* reserved_rest_results[MAX_TILE_CNTS] = {NULL};
+    const bool     final_segment = pcs->tot_seg_searched_rest + 1 == pcs->rest_segments_total_count;
+    if (scs->lp == 1 && final_segment) {
+        if (tile_count > MAX_TILE_CNTS) {
+            svt_release_object(cdef_results_wrapper);
+            return SVT_ErrorBadParameter;
+        }
+
+        SvtErrorType reserve_status = SVT_ErrorNone;
+        uint32_t     reserved_count = 0;
+        for (; reserved_count < tile_count; ++reserved_count) {
+            reserve_status = svt_get_empty_object(context_ptr->rest_output_fifo_ptr,
+                                                  &reserved_rest_results[reserved_count]);
+            if (reserve_status != SVT_ErrorNone) {
+                break;
+            }
+        }
+        const bool publish_reconstruction = !ppcs->av2_cm->seq_params.enable_tip;
+        if (reserve_status == SVT_ErrorNone && publish_reconstruction && scs->static_config.recon_enabled &&
+            !ppcs->is_alt_ref) {
+            reserve_status = svt_get_empty_object(scs->enc_ctx->recon_output_fifo_ptr, &output_recon_wrapper);
+        }
+        if (reserve_status == SVT_ErrorNone && publish_reconstruction && ppcs->is_ref) {
+            reserve_status = svt_get_empty_object(context_ptr->picture_demux_fifo_ptr, &picture_demux_wrapper);
+        }
+        if (reserve_status != SVT_ErrorNone) {
+            if (picture_demux_wrapper != NULL) {
+                svt_release_object(picture_demux_wrapper);
+            }
+            if (output_recon_wrapper != NULL) {
+                svt_release_object(output_recon_wrapper);
+            }
+            while (reserved_count > 0) {
+                svt_release_object(reserved_rest_results[--reserved_count]);
+            }
+            return svt_handle_input_backpressure(
+                context_ptr->rest_input_fifo_ptr, cdef_results_wrapper, reserve_status);
+        }
+    }
+#endif
     // The per-segment LR search is retired; the whole-frame search (svt_av2_lr_search) runs once
     // after all segments are counted. Per-segment steps here only advance the segment count.
 
@@ -424,22 +487,60 @@ SvtErrorType svt_aom_rest_kernel_iter(void* context) {
         SVT_DELETE(pcs->scaled_input_pic);
 
         if (!ppcs->av2_cm->seq_params.enable_tip) {
-            svt_av2_publish_reconstruction(pcs, context_ptr->picture_demux_fifo_ptr);
+            const SvtErrorType return_error = svt_av2_publish_reconstruction(
+                pcs, context_ptr->picture_demux_fifo_ptr, output_recon_wrapper, picture_demux_wrapper);
+            if (return_error != SVT_ErrorNone) {
+#if CONFIG_SINGLE_THREAD_KERNEL
+                if (scs->lp == 1) {
+                    for (uint32_t unwind_index = tile_count; unwind_index > 0; --unwind_index) {
+                        svt_release_object(reserved_rest_results[unwind_index - 1]);
+                    }
+                }
+#endif
+                svt_release_mutex(pcs->rest_search_mutex);
+                svt_release_object(cdef_results_wrapper);
+                return return_error;
+            }
         }
-
-        int tile_cols = ppcs->av1_cm->tiles_info.tile_cols;
-        int tile_rows = ppcs->av1_cm->tiles_info.tile_rows;
 
         for (int tile_row_idx = 0; tile_row_idx < tile_rows; tile_row_idx++) {
             for (int tile_col_idx = 0; tile_col_idx < tile_cols; tile_col_idx++) {
-                const int      tile_idx = tile_row_idx * tile_cols + tile_col_idx;
-                ObjectWrapper* rest_results_wrapper;
-                svt_get_empty_object(context_ptr->rest_output_fifo_ptr, &rest_results_wrapper);
+                const int      tile_idx             = tile_row_idx * tile_cols + tile_col_idx;
+                ObjectWrapper* rest_results_wrapper = NULL;
+#if CONFIG_SINGLE_THREAD_KERNEL
+                if (scs->lp == 1) {
+                    rest_results_wrapper = reserved_rest_results[tile_idx];
+                } else
+#endif
+                {
+                    const SvtErrorType return_error = svt_get_empty_object(context_ptr->rest_output_fifo_ptr,
+                                                                           &rest_results_wrapper);
+                    if (return_error != SVT_ErrorNone) {
+                        svt_release_mutex(pcs->rest_search_mutex);
+                        svt_release_object(cdef_results_wrapper);
+                        return return_error;
+                    }
+                }
                 RestResults* rest_results = (RestResults*)rest_results_wrapper->object_ptr;
                 rest_results->pcs_wrapper = cdef_results->pcs_wrapper;
                 rest_results->tile_index  = tile_idx;
                 // Post Rest Results
-                svt_post_full_object(rest_results_wrapper);
+                const SvtErrorType return_error = svt_post_full_object(rest_results_wrapper);
+                if (return_error != SVT_ErrorNone) {
+#if CONFIG_SINGLE_THREAD_KERNEL
+                    if (scs->lp == 1) {
+                        for (uint32_t unwind_index = tile_count; unwind_index > (uint32_t)tile_idx; --unwind_index) {
+                            svt_release_object(reserved_rest_results[unwind_index - 1]);
+                        }
+                    } else
+#endif
+                    {
+                        svt_release_object(rest_results_wrapper);
+                    }
+                    svt_release_mutex(pcs->rest_search_mutex);
+                    svt_release_object(cdef_results_wrapper);
+                    return return_error;
+                }
             }
         }
     }

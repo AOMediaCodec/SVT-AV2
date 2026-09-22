@@ -58,6 +58,10 @@ if(UNIX)
     add_executable(SvtAv2SingleThreadTests
         ${single_thread_files})
 
+    target_include_directories(SvtAv2SingleThreadTests PRIVATE
+        ${PROJECT_SOURCE_DIR}/Source/Lib/Codec
+        ${PROJECT_SOURCE_DIR}/Source/Lib/Globals)
+
     target_link_libraries(SvtAv2SingleThreadTests
         ${lib_list}
         pthread

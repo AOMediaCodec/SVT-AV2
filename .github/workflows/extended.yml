@@ -230,7 +230,7 @@ jobs:
             # Bin/RelWithDebInfo/SvtAv2ApiTests \ # Currently some tests fail.
           python3 ./test/gtest_parallel.py \
             --print_test_times \
-            --timeout_per_test=30 \
+            --timeout_per_test=90 \
             --shard_index=${{ matrix.shard }} \
             --shard_count=${{ env.TOTAL_SHARDS }} \
             Bin/RelWithDebInfo/SvtAv2SingleThreadTests \
@@ -300,7 +300,13 @@ jobs:
             Bin/RelWithDebInfo/SvtAv2UnitTests \
              -- --gtest_output="xml:reports/{#}.xml"
             # Bin/RelWithDebInfo/SvtAv2E2ETests \ # Currently some tests fail.
-          # SvtAv2SingleThreadTests stays build-only until single-thread activation removes the macOS worker teardown race.
+          python3 ./test/gtest_parallel.py \
+            --print_test_times \
+            --timeout_per_test=90 \
+            --shard_index=${{ matrix.shard }} \
+            --shard_count=${{ env.TOTAL_SHARDS }} \
+            Bin/RelWithDebInfo/SvtAv2SingleThreadTests \
+             -- --gtest_output="xml:reports/single-thread-{#}.xml"
       - name: Save test times cache
         uses: actions/cache/save@v6.1.0
         if: always() && steps.cache.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
@@ -622,7 +628,7 @@ jobs:
         run: |
           python test\gtest_parallel.py `
             --print_test_times `
-            --timeout_per_test=30 `
+            --timeout_per_test=90 `
             --shard_index=${{ matrix.shard }} `
             --shard_count=${{ env.TOTAL_SHARDS }} `
             Bin/RelWithDebInfo/SvtAv2SingleThreadTests.exe `

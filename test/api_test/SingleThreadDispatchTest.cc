@@ -13,9 +13,15 @@
 #include "svt_av2_enc.h"
 #include "gtest/gtest.h"
 
+#include <array>
 #include <cstdint>
 #include <string>
 #include <vector>
+
+#if CONFIG_SINGLE_THREAD_KERNEL
+#include "enc_handle.h"
+#include "kernel_dispatch.h"
+#endif
 
 namespace {
 
@@ -85,7 +91,11 @@ class EncoderInstance {
     }
 
     void Shutdown() {
-        ASSERT_EQ(SVT_ErrorNone, svt_av2_enc_deinit(handle_));
+        ShutdownExpecting(SVT_ErrorNone);
+    }
+
+    void ShutdownExpecting(SvtErrorType expected_status) {
+        EXPECT_EQ(expected_status, svt_av2_enc_deinit(handle_));
         initialized_ = false;
         const SvtErrorType status = svt_av2_enc_deinit_handle(handle_);
         handle_ = nullptr;
@@ -102,6 +112,50 @@ struct EncodeCase {
     uint32_t frame_count;
 };
 
+void ConfigureEncoder(EncoderInstance *encoder, PredStructure pred_structure,
+                      uint32_t level_of_parallelism,
+                      bool recon_enabled = false) {
+    SvtAv2EncConfiguration config{};
+    ASSERT_EQ(SVT_ErrorNone,
+              svt_av2_enc_init_handle(encoder->handle_address(), &config));
+
+    config.source_width = kWidth;
+    config.source_height = kHeight;
+    config.frame_rate_numerator = 30;
+    config.frame_rate_denominator = 1;
+    config.encoder_bit_depth = 8;
+    config.encoder_color_format = SVT_YUV420;
+    config.enc_mode = 13;
+    config.tune = 1;
+    config.intra_period_length = -1;
+    config.hierarchical_levels = kHierarchicalLevels;
+    config.pred_structure = pred_structure;
+    config.rate_control_mode = SVT_AV2_RC_MODE_CQP_OR_CRF;
+    config.qp = 32;
+    config.look_ahead_distance = 0;
+    config.recode_loop = 0;
+    config.enable_tf = 0;
+    config.enable_overlays = false;
+    config.scene_change_detection = 0;
+    config.level_of_parallelism = level_of_parallelism;
+    config.recon_enabled = recon_enabled;
+
+    ASSERT_EQ(SVT_ErrorNone,
+              svt_av2_enc_set_parameter(encoder->handle(), &config));
+    ASSERT_EQ(SVT_ErrorNone, svt_av2_enc_init(encoder->handle()));
+    encoder->MarkInitialized();
+}
+
+SvtBufferHeaderType MakeInput(TestVideoSource *source, uint32_t frame_index) {
+    SvtBufferHeaderType input{};
+    input.size = sizeof(input);
+    input.p_buffer = reinterpret_cast<uint8_t *>(source->GetFrame(frame_index));
+    input.n_filled_len = source->frame_size();
+    input.pts = frame_index;
+    input.pic_type = SVT_AV2_INVALID_PICTURE;
+    return input;
+}
+
 void AppendPacket(const SvtBufferHeaderType &packet,
                   std::vector<uint8_t> *output) {
     if (packet.n_filled_len > 0) {
@@ -114,45 +168,13 @@ void AppendPacket(const SvtBufferHeaderType &packet,
 void Encode(const EncodeCase &test_case, uint32_t level_of_parallelism,
             std::vector<uint8_t> *output) {
     EncoderInstance encoder;
-    SvtAv2EncConfiguration config{};
-    ASSERT_EQ(SVT_ErrorNone,
-              svt_av2_enc_init_handle(encoder.handle_address(), &config));
-
-    config.source_width = kWidth;
-    config.source_height = kHeight;
-    config.frame_rate_numerator = 30;
-    config.frame_rate_denominator = 1;
-    config.encoder_bit_depth = 8;
-    config.encoder_color_format = SVT_YUV420;
-    config.enc_mode = 13;
-    config.tune = 1;
-    config.intra_period_length = -1;
-    config.hierarchical_levels = kHierarchicalLevels;
-    config.pred_structure = test_case.pred_structure;
-    config.rate_control_mode = SVT_AV2_RC_MODE_CQP_OR_CRF;
-    config.qp = 32;
-    config.look_ahead_distance = 0;
-    config.recode_loop = 0;
-    config.enable_tf = 0;
-    config.enable_overlays = false;
-    config.scene_change_detection = 0;
-    config.level_of_parallelism = level_of_parallelism;
-
-    ASSERT_EQ(SVT_ErrorNone,
-              svt_av2_enc_set_parameter(encoder.handle(), &config));
-    ASSERT_EQ(SVT_ErrorNone, svt_av2_enc_init(encoder.handle()));
-    encoder.MarkInitialized();
+    ASSERT_NO_FATAL_FAILURE(ConfigureEncoder(
+        &encoder, test_case.pred_structure, level_of_parallelism));
 
     TestVideoSource source;
     for (uint32_t frame_index = 0; frame_index < test_case.frame_count;
          ++frame_index) {
-        SvtBufferHeaderType input{};
-        input.size = sizeof(input);
-        input.p_buffer =
-            reinterpret_cast<uint8_t *>(source.GetFrame(frame_index));
-        input.n_filled_len = source.frame_size();
-        input.pts = frame_index;
-        input.pic_type = SVT_AV2_INVALID_PICTURE;
+        SvtBufferHeaderType input = MakeInput(&source, frame_index);
         ASSERT_EQ(SVT_ErrorNone,
                   svt_av2_enc_send_picture(encoder.handle(), &input));
 
@@ -227,6 +249,268 @@ TEST_P(SingleThreadDispatchTest, Lp1MatchesLp2Output) {
     }
     EXPECT_EQ(lp1_output, lp2_output);
 }
+
+#if CONFIG_SINGLE_THREAD_KERNEL
+EncHandle *GetPrivateHandle(const EncoderInstance &encoder) {
+    return static_cast<EncHandle *>(encoder.handle()->p_component_private);
+}
+
+void ExpectWorkerHandles(const EncHandle &handle, bool present) {
+    if (present) {
+        EXPECT_NE(nullptr, handle.resource_coordination_thread_handle);
+        EXPECT_NE(nullptr, handle.picture_analysis_thread_handle_array);
+        EXPECT_NE(nullptr, handle.picture_decision_thread_handle);
+        EXPECT_NE(nullptr, handle.motion_estimation_thread_handle_array);
+        EXPECT_NE(nullptr, handle.initial_rate_control_thread_handle);
+        EXPECT_NE(nullptr, handle.source_based_operations_thread_handle_array);
+        EXPECT_NE(nullptr, handle.tpl_disp_thread_handle_array);
+        EXPECT_NE(nullptr, handle.picture_manager_thread_handle);
+        EXPECT_NE(nullptr, handle.rate_control_thread_handle);
+        EXPECT_NE(nullptr,
+                  handle.mode_decision_configuration_thread_handle_array);
+        EXPECT_NE(nullptr, handle.enc_dec_thread_handle_array);
+        EXPECT_NE(nullptr, handle.dlf_thread_handle_array);
+        EXPECT_NE(nullptr, handle.cdef_thread_handle_array);
+        EXPECT_NE(nullptr, handle.rest_thread_handle_array);
+        EXPECT_NE(nullptr, handle.entropy_coding_thread_handle_array);
+        EXPECT_NE(nullptr, handle.packetization_thread_handle);
+    } else {
+        EXPECT_EQ(nullptr, handle.resource_coordination_thread_handle);
+        EXPECT_EQ(nullptr, handle.picture_analysis_thread_handle_array);
+        EXPECT_EQ(nullptr, handle.picture_decision_thread_handle);
+        EXPECT_EQ(nullptr, handle.motion_estimation_thread_handle_array);
+        EXPECT_EQ(nullptr, handle.initial_rate_control_thread_handle);
+        EXPECT_EQ(nullptr, handle.source_based_operations_thread_handle_array);
+        EXPECT_EQ(nullptr, handle.tpl_disp_thread_handle_array);
+        EXPECT_EQ(nullptr, handle.picture_manager_thread_handle);
+        EXPECT_EQ(nullptr, handle.rate_control_thread_handle);
+        EXPECT_EQ(nullptr,
+                  handle.mode_decision_configuration_thread_handle_array);
+        EXPECT_EQ(nullptr, handle.enc_dec_thread_handle_array);
+        EXPECT_EQ(nullptr, handle.dlf_thread_handle_array);
+        EXPECT_EQ(nullptr, handle.cdef_thread_handle_array);
+        EXPECT_EQ(nullptr, handle.rest_thread_handle_array);
+        EXPECT_EQ(nullptr, handle.entropy_coding_thread_handle_array);
+        EXPECT_EQ(nullptr, handle.packetization_thread_handle);
+    }
+}
+
+TEST(SingleThreadActivationTest, Lp1HasOrderedDispatcherAndNoWorkers) {
+    EncoderInstance encoder;
+    ASSERT_NO_FATAL_FAILURE(
+        ConfigureEncoder(&encoder, RANDOM_ACCESS, /*level_of_parallelism=*/1));
+
+    const EncHandle *handle = GetPrivateHandle(encoder);
+    ASSERT_NE(nullptr, handle);
+    ASSERT_NE(nullptr, handle->input_cmd_resource_ptr);
+    ASSERT_TRUE(
+        handle->input_cmd_resource_ptr->empty_queue->single_thread_mode);
+    const SvtKernelDispatcher *dispatcher =
+        handle->input_cmd_resource_ptr->empty_queue->dispatcher;
+    ASSERT_NE(nullptr, dispatcher);
+
+    constexpr std::array<const char *, 16> kExpectedKernelNames = {
+        "Resource Coordination",
+        "Picture Analysis",
+        "Picture Decision",
+        "ME",
+        "Initial RC",
+        "Source Ops",
+        "TPL",
+        "Picture Manager",
+        "RC",
+        "MD Config",
+        "EncDec",
+        "DLF",
+        "CDEF",
+        "Restoration",
+        "EC",
+        "Packetization"};
+    ASSERT_EQ(kExpectedKernelNames.size(), dispatcher->num_kernels);
+    for (size_t index = 0; index < kExpectedKernelNames.size(); ++index)
+        EXPECT_STREQ(kExpectedKernelNames[index],
+                     dispatcher->kernels[index].name);
+
+    ExpectWorkerHandles(*handle, false);
+    encoder.Shutdown();
+}
+
+TEST(SingleThreadActivationTest, Lp2HasWorkersAndNoDispatcher) {
+    EncoderInstance encoder;
+    ASSERT_NO_FATAL_FAILURE(
+        ConfigureEncoder(&encoder, RANDOM_ACCESS, /*level_of_parallelism=*/2));
+
+    const EncHandle *handle = GetPrivateHandle(encoder);
+    ASSERT_NE(nullptr, handle);
+    ASSERT_NE(nullptr, handle->input_cmd_resource_ptr);
+    EXPECT_FALSE(
+        handle->input_cmd_resource_ptr->empty_queue->single_thread_mode);
+    EXPECT_EQ(nullptr, handle->input_cmd_resource_ptr->empty_queue->dispatcher);
+    EXPECT_EQ(0U, handle->kernel_dispatcher.num_kernels);
+    ExpectWorkerHandles(*handle, true);
+    encoder.Shutdown();
+}
+
+TEST(SingleThreadActivationTest,
+     ExhaustedInputCommandPoolDoesNotEnterPipelineOrMutateState) {
+    EncoderInstance encoder;
+    ASSERT_NO_FATAL_FAILURE(
+        ConfigureEncoder(&encoder, RANDOM_ACCESS, /*level_of_parallelism=*/1));
+    EncHandle *handle = GetPrivateHandle(encoder);
+    ASSERT_NE(nullptr, handle);
+
+    MuxingQueue *const command_queue =
+        handle->input_cmd_resource_ptr->empty_queue;
+    ASSERT_NE(nullptr, command_queue);
+    ASSERT_NE(nullptr, command_queue->object_queue);
+    const bool original_single_thread_mode = command_queue->single_thread_mode;
+    SvtKernelDispatcher *const original_dispatcher = command_queue->dispatcher;
+    const uint32_t head_index = command_queue->object_queue->head_index;
+    void *const original_entry =
+        command_queue->object_queue->array_ptr[head_index];
+
+    command_queue->single_thread_mode = true;
+    command_queue->dispatcher = nullptr;
+    command_queue->object_queue->array_ptr[head_index] = nullptr;
+
+    TestVideoSource source;
+    SvtBufferHeaderType input = MakeInput(&source, 0);
+    EXPECT_EQ(SVT_ErrorInsufficientResources,
+              svt_av2_enc_send_picture(encoder.handle(), &input));
+    EXPECT_FALSE(handle->frame_received);
+    EXPECT_FALSE(handle->eos_received);
+    EXPECT_FALSE(handle->eos_sent);
+
+    command_queue->object_queue->array_ptr[head_index] = original_entry;
+    command_queue->dispatcher = original_dispatcher;
+    command_queue->single_thread_mode = original_single_thread_mode;
+    encoder.Shutdown();
+}
+
+SvtErrorType FailDispatchedCommand(void *) {
+    return SVT_ErrorMax;
+}
+
+TEST(SingleThreadActivationTest, DispatchFailureAfterPostKeepsCommittedState) {
+    EncoderInstance encoder;
+    ASSERT_NO_FATAL_FAILURE(
+        ConfigureEncoder(&encoder, RANDOM_ACCESS, /*level_of_parallelism=*/1));
+    EncHandle *handle = GetPrivateHandle(encoder);
+    ASSERT_NE(nullptr, handle);
+    ASSERT_EQ(16U, handle->kernel_dispatcher.num_kernels);
+
+    SvtKernelIterFn const original_iter =
+        handle->kernel_dispatcher.kernels[0].iter_fn;
+    handle->kernel_dispatcher.kernels[0].iter_fn = FailDispatchedCommand;
+
+    SvtBufferHeaderType eos{};
+    eos.size = sizeof(eos);
+    eos.flags = SVT_BUFFERFLAG_EOS;
+    eos.pic_type = SVT_AV2_INVALID_PICTURE;
+    EXPECT_EQ(SVT_ErrorMax, svt_av2_enc_send_picture(encoder.handle(), &eos));
+    EXPECT_TRUE(handle->frame_received);
+    EXPECT_TRUE(handle->eos_received);
+    EXPECT_FALSE(handle->eos_sent);
+
+    handle->kernel_dispatcher.kernels[0].iter_fn = original_iter;
+    encoder.Shutdown();
+}
+
+TEST(SingleThreadActivationTest,
+     ExhaustedOutputStreamPoolRetriesWithoutLosingPacketizationInput) {
+    EncoderInstance encoder;
+    ASSERT_NO_FATAL_FAILURE(
+        ConfigureEncoder(&encoder, LOW_DELAY, /*level_of_parallelism=*/1));
+    EncHandle *handle = GetPrivateHandle(encoder);
+    ASSERT_NE(nullptr, handle);
+    ASSERT_NE(nullptr, handle->output_stream_buffer_resource_ptr);
+
+    MuxingQueue *const output_queue =
+        handle->output_stream_buffer_resource_ptr->empty_queue;
+    ASSERT_NE(nullptr, output_queue);
+    ASSERT_NE(nullptr, output_queue->object_queue);
+    const uint32_t head_index = output_queue->object_queue->head_index;
+    const uint32_t current_count = output_queue->object_queue->current_count;
+    void *const original_entry =
+        output_queue->object_queue->array_ptr[head_index];
+    output_queue->object_queue->array_ptr[head_index] = nullptr;
+
+    TestVideoSource source;
+    SvtBufferHeaderType input = MakeInput(&source, 0);
+    EXPECT_EQ(SVT_ErrorInsufficientResources,
+              svt_av2_enc_send_picture(encoder.handle(), &input));
+
+    output_queue->object_queue->array_ptr[head_index] = original_entry;
+    output_queue->object_queue->head_index = head_index;
+    output_queue->object_queue->current_count = current_count;
+
+    SvtBufferHeaderType *packet = nullptr;
+    ASSERT_EQ(SVT_ErrorNone,
+              svt_av2_enc_get_packet(encoder.handle(),
+                                     &packet,
+                                     /*pic_send_done=*/0));
+    ASSERT_NE(nullptr, packet);
+    svt_av2_enc_release_out_buffer(&packet);
+
+    encoder.Shutdown();
+}
+
+TEST(SingleThreadActivationTest, ReconPoolCoversReturnedParentsAndDrains) {
+    EncoderInstance encoder;
+    ASSERT_NO_FATAL_FAILURE(ConfigureEncoder(&encoder,
+                                             RANDOM_ACCESS,
+                                             /*level_of_parallelism=*/1,
+                                             /*recon_enabled=*/true));
+    EncHandle *handle = GetPrivateHandle(encoder);
+    ASSERT_NE(nullptr, handle);
+    ASSERT_NE(nullptr, handle->output_recon_buffer_resource_ptr);
+    ASSERT_GE(handle->output_recon_buffer_resource_ptr->object_total_count,
+              handle->scs_instance->scs->picture_control_set_pool_init_count);
+
+    TestVideoSource source;
+    for (uint32_t frame_index = 0; frame_index < kMiniGopSize; ++frame_index) {
+        SvtBufferHeaderType input = MakeInput(&source, frame_index);
+        ASSERT_EQ(SVT_ErrorNone,
+                  svt_av2_enc_send_picture(encoder.handle(), &input));
+    }
+
+    SvtBufferHeaderType eos{};
+    eos.size = sizeof(eos);
+    eos.flags = SVT_BUFFERFLAG_EOS;
+    eos.pic_type = SVT_AV2_INVALID_PICTURE;
+    ASSERT_EQ(SVT_ErrorNone, svt_av2_enc_send_picture(encoder.handle(), &eos));
+
+    bool packet_eos = false;
+    while (!packet_eos) {
+        SvtBufferHeaderType *packet = nullptr;
+        ASSERT_EQ(SVT_ErrorNone,
+                  svt_av2_enc_get_packet(encoder.handle(),
+                                         &packet,
+                                         /*pic_send_done=*/1));
+        ASSERT_NE(nullptr, packet);
+        packet_eos = (packet->flags & SVT_BUFFERFLAG_EOS) != 0;
+        svt_av2_enc_release_out_buffer(&packet);
+    }
+
+    std::vector<uint8_t> recon_storage(kWidth * kHeight * 3 / 2);
+    uint32_t recon_frames = 0;
+    bool recon_eos = false;
+    while (!recon_eos) {
+        SvtBufferHeaderType recon{};
+        recon.size = sizeof(recon);
+        recon.p_buffer = recon_storage.data();
+        recon.n_alloc_len = static_cast<uint32_t>(recon_storage.size());
+        const SvtErrorType status = svt_av2_get_recon(encoder.handle(), &recon);
+        ASSERT_EQ(SVT_ErrorNone, status);
+        recon_eos = (recon.flags & SVT_BUFFERFLAG_EOS) != 0;
+        if (!recon_eos)
+            ++recon_frames;
+    }
+    EXPECT_GT(recon_frames, 0U);
+    EXPECT_LE(recon_frames, kMiniGopSize);
+    encoder.Shutdown();
+}
+#endif  // CONFIG_SINGLE_THREAD_KERNEL
 
 std::string CaseName(const ::testing::TestParamInfo<EncodeCase> &info) {
     const char *prediction_structure =

@@ -16,6 +16,15 @@
 #include "sys_resource_manager.h"
 #include "rc_process.h"
 
+typedef struct LadQueue LadQueue;
+
+typedef struct InitialRateControlContext {
+    Fifo*          motion_estimation_results_input_fifo_ptr;
+    Fifo*          initialrate_control_results_output_fifo_ptr;
+    LadQueue*      lad_queue;
+    ObjectWrapper* applied_input_wrapper;
+} InitialRateControlContext;
+
 /***************************************
  * Extern Function Declaration
  ***************************************/

@@ -572,6 +572,19 @@ SvtErrorType svt_aom_rate_control_kernel_iter(void* context) {
 
         RateControlTasks*    rc_tasks  = (RateControlTasks*)rate_control_tasks_wrapper_ptr->object_ptr;
         RateControlTaskTypes task_type = rc_tasks->task_type;
+        ObjectWrapper*       rc_results_wrapper = NULL;
+
+        if (task_type == RC_INPUT) {
+            const SvtErrorType output_status = svt_get_empty_object(context_ptr->rate_control_output_results_fifo_ptr,
+                                                                    &rc_results_wrapper);
+            if (output_status != SVT_ErrorNone) {
+                return svt_handle_input_backpressure(
+                    context_ptr->rate_control_input_tasks_fifo_ptr, rate_control_tasks_wrapper_ptr, output_status);
+            }
+        } else if (task_type != RC_PACKETIZATION_FEEDBACK_RESULT) {
+            svt_release_object(rate_control_tasks_wrapper_ptr);
+            return SVT_ErrorBadParameter;
+        }
 
         // Modify these for different temporal layers later
         switch (task_type) {
@@ -608,9 +621,6 @@ SvtErrorType svt_aom_rate_control_kernel_iter(void* context) {
             // Update AV2 struct with proper base_qindex
             pcs->ppcs->av2_cm->quant_params.base_qindex = pcs->ppcs->frm_hdr.quantization_params.base_q_idx;
 
-            // Get Empty Rate Control Results Buffer
-            ObjectWrapper* rc_results_wrapper;
-            svt_get_empty_object(context_ptr->rate_control_output_results_fifo_ptr, &rc_results_wrapper);
             RateControlResults* rc_results = (RateControlResults*)rc_results_wrapper->object_ptr;
             rc_results->pcs_wrapper        = rc_tasks->pcs_wrapper;
 
@@ -633,9 +643,7 @@ SvtErrorType svt_aom_rate_control_kernel_iter(void* context) {
             break;
 
         default:
-            pcs = (PictureControlSet*)rc_tasks->pcs_wrapper->object_ptr;
-            scs = pcs->scs;
-
+            assert(0 && "invalid rate control task type");
             break;
     }
 

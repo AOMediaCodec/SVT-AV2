@@ -15,6 +15,7 @@
 #include "svt_psnr.h"
 
 #include "enc_handle.h"
+#include "rest_process.h"
 #include "enc_dec_tasks.h"
 #include "enc_dec_results.h"
 #include "coding_loop.h"
@@ -272,9 +273,10 @@ static void reset_enc_dec(EncDecContext* ed_ctx, PictureControlSet* pcs, Sequenc
  *   of the segment-row (b) as this would block other
  *   threads from performing an update (A).
  ******************************************************/
-static bool assign_enc_dec_segments(EncDecSegments* segmentPtr, uint16_t* segmentInOutIndex, EncDecTasks* taskPtr,
-                                    Fifo* srmFifoPtr) {
-    bool     continue_processing_flag = false;
+static SvtErrorType assign_enc_dec_segments(EncDecSegments* segmentPtr, uint16_t* segmentInOutIndex,
+                                            EncDecTasks* taskPtr, Fifo* srmFifoPtr, bool* continue_processing) {
+    bool continue_processing_flag     = false;
+    *continue_processing              = false;
     uint32_t row_segment_index        = 0;
     uint32_t segment_index;
     uint32_t right_segment_index;
@@ -353,14 +355,21 @@ static bool assign_enc_dec_segments(EncDecSegments* segmentPtr, uint16_t* segmen
         }
 
         if (feedback_row_index > 0) {
-            ObjectWrapper* wrapper_ptr;
-            svt_get_empty_object(srmFifoPtr, &wrapper_ptr);
+            ObjectWrapper* wrapper_ptr = NULL;
+            SvtErrorType   status      = svt_get_empty_object(srmFifoPtr, &wrapper_ptr);
+            if (status != SVT_ErrorNone) {
+                return status;
+            }
             EncDecTasks* feedback_task         = (EncDecTasks*)wrapper_ptr->object_ptr;
             feedback_task->input_type          = ENCDEC_TASKS_ENCDEC_INPUT;
             feedback_task->enc_dec_segment_row = feedback_row_index;
             feedback_task->pcs_wrapper         = taskPtr->pcs_wrapper;
             feedback_task->tile_group_index    = taskPtr->tile_group_index;
-            svt_post_full_object(wrapper_ptr);
+            status                             = svt_post_full_object(wrapper_ptr);
+            if (status != SVT_ErrorNone) {
+                svt_release_object(wrapper_ptr);
+                return status;
+            }
         }
 
         break;
@@ -369,7 +378,8 @@ static bool assign_enc_dec_segments(EncDecSegments* segmentPtr, uint16_t* segmen
         break;
     }
 
-    return continue_processing_flag;
+    *continue_processing = continue_processing_flag;
+    return SVT_ErrorNone;
 }
 
 #if CONFIG_ENABLE_FILM_GRAIN
@@ -442,7 +452,8 @@ static void svt_av2_add_film_grain(PictureBufferDesc* src, PictureBufferDesc* ds
 }
 #endif
 
-void svt_aom_recon_output(PictureControlSet* pcs, SequenceControlSet* scs) {
+SvtErrorType svt_aom_recon_output(PictureControlSet* pcs, SequenceControlSet* scs,
+                                  ObjectWrapper* output_recon_wrapper_ptr) {
     EncodeContext* enc_ctx = scs->enc_ctx;
     // The totalNumberOfReconFrames counter has to be write/read protected as
     //   it is used to determine the end of the stream.  If it is not protected
@@ -450,10 +461,17 @@ void svt_aom_recon_output(PictureControlSet* pcs, SequenceControlSet* scs) {
     svt_block_on_mutex(enc_ctx->total_number_of_recon_frame_mutex);
 
     if (!pcs->ppcs->is_alt_ref) {
-        bool           is_16bit = (scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT);
-        ObjectWrapper* output_recon_wrapper_ptr;
-        // Get Recon Buffer
-        svt_get_empty_object(scs->enc_ctx->recon_output_fifo_ptr, &output_recon_wrapper_ptr);
+        bool is_16bit = (scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT);
+        if (output_recon_wrapper_ptr == NULL) {
+            // Get Recon Buffer
+            const SvtErrorType status = svt_get_empty_object(scs->enc_ctx->recon_output_fifo_ptr,
+                                                             &output_recon_wrapper_ptr);
+            if (status != SVT_ErrorNone) {
+                svt_release_mutex(enc_ctx->total_number_of_recon_frame_mutex);
+                return status;
+            }
+        }
+        SvtErrorType         status;
         SvtBufferHeaderType* output_recon_ptr = (SvtBufferHeaderType*)output_recon_wrapper_ptr->object_ptr;
         output_recon_ptr->flags               = 0;
 
@@ -617,7 +635,12 @@ void svt_aom_recon_output(PictureControlSet* pcs, SequenceControlSet* scs) {
         }
 
         // Post the Recon object
-        svt_post_full_object(output_recon_wrapper_ptr);
+        status = svt_post_full_object(output_recon_wrapper_ptr);
+        if (status != SVT_ErrorNone) {
+            svt_release_object(output_recon_wrapper_ptr);
+            svt_release_mutex(enc_ctx->total_number_of_recon_frame_mutex);
+            return status;
+        }
     } else {
         // Overlay and altref have 1 recon only, which is from overlay pictures. So the recon of the
         // alt_ref is not sent to the application. However, to hanlde the end of sequence properly,
@@ -625,6 +648,7 @@ void svt_aom_recon_output(PictureControlSet* pcs, SequenceControlSet* scs) {
         enc_ctx->total_number_of_recon_frames++;
     }
     svt_release_mutex(enc_ctx->total_number_of_recon_frame_mutex);
+    return SVT_ErrorNone;
 }
 
 //************************************/
@@ -1695,10 +1719,10 @@ SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
     EncDecContext* ed_ctx = (EncDecContext*)context;
 
     // Input
-    ObjectWrapper* enc_dec_tasks_wrapper;
+    ObjectWrapper* enc_dec_tasks_wrapper = NULL;
 
     // Output
-    ObjectWrapper* enc_dec_results_wrapper;
+    ObjectWrapper* enc_dec_results_wrapper = NULL;
     EncDecResults* enc_dec_results;
     // SB Loop variables
     SuperBlock* sb_ptr;
@@ -1723,7 +1747,7 @@ SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
 
     // Get Mode Decision Results
     const SvtErrorType status = svt_get_full_object(ed_ctx->mode_decision_input_fifo_ptr, &enc_dec_tasks_wrapper);
-    if (status == SVT_NoErrorFifoShutdown) {
+    if (status != SVT_ErrorNone) {
         return status;
     }
 
@@ -1756,12 +1780,21 @@ SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
             pcs->ppcs->me_data_wrapper = (ObjectWrapper*)NULL;
             pcs->ppcs->pa_me_data      = NULL;
             // Get Empty EncDec Results
-            svt_get_empty_object(ed_ctx->enc_dec_output_fifo_ptr, &enc_dec_results_wrapper);
+            SvtErrorType return_error = svt_get_empty_object(ed_ctx->enc_dec_output_fifo_ptr, &enc_dec_results_wrapper);
+            if (return_error != SVT_ErrorNone) {
+                svt_release_object(enc_dec_tasks_wrapper);
+                return return_error;
+            }
             enc_dec_results              = (EncDecResults*)enc_dec_results_wrapper->object_ptr;
             enc_dec_results->pcs_wrapper = enc_dec_tasks->pcs_wrapper;
 
             // Post EncDec Results
-            svt_post_full_object(enc_dec_results_wrapper);
+            return_error = svt_post_full_object(enc_dec_results_wrapper);
+            if (return_error != SVT_ErrorNone) {
+                svt_release_object(enc_dec_results_wrapper);
+                svt_release_object(enc_dec_tasks_wrapper);
+                return return_error;
+            }
         } else {
             // Initialize non-adaptive rate costs independently of CDF updates.
             // Enabled sub-flags are refreshed per SB in update_sb_cdf_and_rate_est().
@@ -1786,8 +1819,20 @@ SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
                     &ed_ctx->md_ctx->rate_est_table->coeff_costs, &pcs->md_frame_context, av2_num_planes(ppcs->av2_cm));
             }
             // Segment-loop
-            while (assign_enc_dec_segments(
-                       segments_ptr, &segment_index, enc_dec_tasks, ed_ctx->enc_dec_feedback_fifo_ptr) == true) {
+            for (;;) {
+                bool         continue_processing;
+                SvtErrorType return_error = assign_enc_dec_segments(segments_ptr,
+                                                                    &segment_index,
+                                                                    enc_dec_tasks,
+                                                                    ed_ctx->enc_dec_feedback_fifo_ptr,
+                                                                    &continue_processing);
+                if (return_error != SVT_ErrorNone) {
+                    svt_release_object(enc_dec_tasks_wrapper);
+                    return return_error;
+                }
+                if (!continue_processing) {
+                    break;
+                }
                 x_sb_start_index = segments_ptr->x_start_array[segment_index];
                 y_sb_start_index = segments_ptr->y_start_array[segment_index];
                 sb_start_index   = y_sb_start_index * tile_group_width_in_sb + x_sb_start_index;
@@ -2013,10 +2058,15 @@ SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
                     mdc_init_qp_update(pcs);
                     // init segment for re-encode frame
                     svt_aom_init_enc_dec_segement(pcs->ppcs);
-                    ObjectWrapper* enc_dec_re_encode_tasks_wrapper;
-                    uint16_t       tg_count = pcs->ppcs->tile_group_cols * pcs->ppcs->tile_group_rows;
+                    uint16_t tg_count = pcs->ppcs->tile_group_cols * pcs->ppcs->tile_group_rows;
                     for (uint16_t tile_group_idx = 0; tile_group_idx < tg_count; tile_group_idx++) {
-                        svt_get_empty_object(ed_ctx->enc_dec_feedback_fifo_ptr, &enc_dec_re_encode_tasks_wrapper);
+                        ObjectWrapper* enc_dec_re_encode_tasks_wrapper = NULL;
+                        SvtErrorType   return_error = svt_get_empty_object(ed_ctx->enc_dec_feedback_fifo_ptr,
+                                                                           &enc_dec_re_encode_tasks_wrapper);
+                        if (return_error != SVT_ErrorNone) {
+                            svt_release_object(enc_dec_tasks_wrapper);
+                            return return_error;
+                        }
 
                         EncDecTasks* enc_dec_re_encode_tasks_ptr = (EncDecTasks*)
                                                                        enc_dec_re_encode_tasks_wrapper->object_ptr;
@@ -2025,7 +2075,12 @@ SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
                         enc_dec_re_encode_tasks_ptr->tile_group_index = tile_group_idx;
 
                         // Post the Full Results Object
-                        svt_post_full_object(enc_dec_re_encode_tasks_wrapper);
+                        return_error = svt_post_full_object(enc_dec_re_encode_tasks_wrapper);
+                        if (return_error != SVT_ErrorNone) {
+                            svt_release_object(enc_dec_re_encode_tasks_wrapper);
+                            svt_release_object(enc_dec_tasks_wrapper);
+                            return return_error;
+                        }
                     }
 
                 } else {
@@ -2052,12 +2107,23 @@ SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
                     pcs->ppcs->me_data_wrapper = (ObjectWrapper*)NULL;
                     pcs->ppcs->pa_me_data      = NULL;
                     // Get Empty EncDec Results
-                    svt_get_empty_object(ed_ctx->enc_dec_output_fifo_ptr, &enc_dec_results_wrapper);
+                    enc_dec_results_wrapper   = NULL;
+                    SvtErrorType return_error = svt_get_empty_object(ed_ctx->enc_dec_output_fifo_ptr,
+                                                                     &enc_dec_results_wrapper);
+                    if (return_error != SVT_ErrorNone) {
+                        svt_release_object(enc_dec_tasks_wrapper);
+                        return return_error;
+                    }
                     enc_dec_results              = (EncDecResults*)enc_dec_results_wrapper->object_ptr;
                     enc_dec_results->pcs_wrapper = enc_dec_tasks->pcs_wrapper;
 
                     // Post EncDec Results
-                    svt_post_full_object(enc_dec_results_wrapper);
+                    return_error = svt_post_full_object(enc_dec_results_wrapper);
+                    if (return_error != SVT_ErrorNone) {
+                        svt_release_object(enc_dec_results_wrapper);
+                        svt_release_object(enc_dec_tasks_wrapper);
+                        return return_error;
+                    }
                 }
             }
         }

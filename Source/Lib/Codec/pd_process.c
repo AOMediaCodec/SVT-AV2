@@ -37,6 +37,9 @@
 #include "avm_compat/av2/common/mvref_common.h"
 
 #include "pic_operators.h"
+#if CONFIG_SINGLE_THREAD_KERNEL
+#include "me_process.h"
+#endif
 
 /************************************************
  * Defines
@@ -616,20 +619,33 @@ static void early_hme(PictureDecisionContext* ctx, PictureParentControlSet* src_
     src_pcs->dg_detector->metrics.tot_cplx       = 0;
     src_pcs->dg_detector->metrics.tot_active     = 0;
 
-    // create segments for the dg detector and send them to the motion estimation kernel
-    for (uint16_t seg_idx = 0; seg_idx < dg_detector_seg_total_count; ++seg_idx) {
-        ObjectWrapper*          out_results_wrp;
-        PictureDecisionResults* out_results;
-        svt_get_empty_object(ctx->picture_decision_results_output_fifo_ptr, &out_results_wrp);
-        out_results                = (PictureDecisionResults*)out_results_wrp->object_ptr;
-        out_results->pcs_wrapper   = src_pcs->p_pcs_wrapper_ptr;
-        out_results->segment_index = seg_idx;
-        out_results->task_type     = TASK_DG_DETECTOR_HME;
-        svt_post_full_object(out_results_wrp);
-    }
+#if CONFIG_SINGLE_THREAD_KERNEL
+    if (src_pcs->scs->lp == 1) {
+        for (uint16_t seg_idx = 0; seg_idx < dg_detector_seg_total_count; ++seg_idx) {
+            dg_detector_hme_level0(src_pcs, seg_idx);
+        }
+        svt_block_on_semaphore(src_pcs->dg_detector->frame_done_sem);
+    } else
+#endif
+    {
+        // create segments for the dg detector and send them to the motion estimation kernel
+        for (uint16_t seg_idx = 0; seg_idx < dg_detector_seg_total_count; ++seg_idx) {
+            ObjectWrapper*          out_results_wrp = NULL;
+            PictureDecisionResults* out_results;
+            if (svt_get_empty_object(ctx->picture_decision_results_output_fifo_ptr, &out_results_wrp) !=
+                SVT_ErrorNone) {
+                return;
+            }
+            out_results                = (PictureDecisionResults*)out_results_wrp->object_ptr;
+            out_results->pcs_wrapper   = src_pcs->p_pcs_wrapper_ptr;
+            out_results->segment_index = seg_idx;
+            out_results->task_type     = TASK_DG_DETECTOR_HME;
+            svt_post_full_object(out_results_wrp);
+        }
 
-    // wait for all segments to complete before the frame based calculations can be performed using the dg metrics
-    svt_block_on_semaphore(src_pcs->dg_detector->frame_done_sem);
+        // wait for all segments to complete before the frame based calculations can be performed using the dg metrics
+        svt_block_on_semaphore(src_pcs->dg_detector->frame_done_sem);
+    }
 
     // 64x64 Block Loop
     uint32_t pic_width_in_b64  = (src_pcs->aligned_width + 63) / 64;
@@ -3659,6 +3675,21 @@ static void low_delay_release_tf_pictures(PictureDecisionContext* ctx) {
     ctx->tf_pic_arr_cnt = 0;
 }
 
+#if CONFIG_SINGLE_THREAD_KERNEL
+static void mctf_frame_st(SequenceControlSet* scs, PictureParentControlSet* pcs) {
+    MotionEstimationContext_t* me_ctx = (MotionEstimationContext_t*)scs->enc_ctx->st_me_context;
+    me_ctx->me_ctx->me_type           = ME_MCTF;
+    svt_aom_sig_deriv_me_tf(pcs, me_ctx->me_ctx);
+    if (pcs->gm_ctrls.pp_enabled && pcs->gm_pp_enabled) {
+        svt_aom_gm_pre_processor(pcs, pcs->temp_filt_pcs_list);
+    }
+    for (int16_t seg_idx = 0; seg_idx < pcs->tf_segments_total_count; ++seg_idx) {
+        svt_av2_init_temporal_filtering(pcs->temp_filt_pcs_list, pcs, me_ctx, seg_idx);
+    }
+    svt_block_on_semaphore(pcs->temp_filt_done_semaphore);
+}
+#endif
+
 /*
   Performs Motion Compensated Temporal Filtering in ME process
 */
@@ -3671,20 +3702,25 @@ static void mctf_frame(SequenceControlSet* scs, PictureParentControlSet* pcs, Pi
         pcs->temp_filt_prep_done = 0;
         pcs->tf_tot_horz_blks = pcs->tf_tot_vert_blks = 0;
 
-        // Start Filtering in ME processes
+        // Initialize Segments
+        pcs->tf_segments_column_count = scs->tf_segment_column_count;
+        pcs->tf_segments_row_count    = scs->tf_segment_row_count;
+        pcs->tf_segments_total_count  = (uint16_t)(pcs->tf_segments_column_count * pcs->tf_segments_row_count);
+        pcs->temp_filt_seg_acc        = 0;
+#if CONFIG_SINGLE_THREAD_KERNEL
+        if (scs->lp == 1) {
+            mctf_frame_st(scs, pcs);
+        } else
+#endif
         {
-            int16_t seg_idx;
-
-            // Initialize Segments
-            pcs->tf_segments_column_count = scs->tf_segment_column_count;
-            pcs->tf_segments_row_count    = scs->tf_segment_row_count;
-            pcs->tf_segments_total_count  = (uint16_t)(pcs->tf_segments_column_count * pcs->tf_segments_row_count);
-            pcs->temp_filt_seg_acc        = 0;
-            for (seg_idx = 0; seg_idx < pcs->tf_segments_total_count; ++seg_idx) {
-                ObjectWrapper*          out_results_wrapper;
+            for (int16_t seg_idx = 0; seg_idx < pcs->tf_segments_total_count; ++seg_idx) {
+                ObjectWrapper*          out_results_wrapper = NULL;
                 PictureDecisionResults* out_results;
 
-                svt_get_empty_object(pd_ctx->picture_decision_results_output_fifo_ptr, &out_results_wrapper);
+                if (svt_get_empty_object(pd_ctx->picture_decision_results_output_fifo_ptr, &out_results_wrapper) !=
+                    SVT_ErrorNone) {
+                    return;
+                }
                 out_results                = (PictureDecisionResults*)out_results_wrapper->object_ptr;
                 out_results->pcs_wrapper   = pcs->p_pcs_wrapper_ptr;
                 out_results->segment_index = seg_idx;
@@ -3731,9 +3767,10 @@ bool get_similar_ref_brightness(PictureParentControlSet* pcs) {
     return similar_brightness_refs;
 }
 
-static void send_picture_out(SequenceControlSet* scs, PictureParentControlSet* pcs, PictureDecisionContext* ctx) {
-    ObjectWrapper* me_wrapper;
-    ObjectWrapper* out_results_wrapper;
+static SvtErrorType send_picture_out(SequenceControlSet* scs, PictureParentControlSet* pcs,
+                                     PictureDecisionContext* ctx) {
+    ObjectWrapper* me_wrapper          = NULL;
+    ObjectWrapper* out_results_wrapper = NULL;
 
     //every picture enherits latest motion direction from TF
     pcs->tf_motion_direction = ctx->tf_motion_direction;
@@ -3743,7 +3780,10 @@ static void send_picture_out(SequenceControlSet* scs, PictureParentControlSet* p
 
     //get a new ME data buffer
     if (pcs->me_data_wrapper == NULL) {
-        svt_get_empty_object(ctx->me_fifo_ptr, &me_wrapper);
+        const SvtErrorType status = svt_get_empty_object(ctx->me_fifo_ptr, &me_wrapper);
+        if (status != SVT_ErrorNone) {
+            return status;
+        }
         pcs->me_data_wrapper = me_wrapper;
         pcs->pa_me_data      = (MotionEstimationData*)me_wrapper->object_ptr;
         me_update_param(pcs->pa_me_data, scs);
@@ -3771,13 +3811,17 @@ static void send_picture_out(SequenceControlSet* scs, PictureParentControlSet* p
 
     // NB: overlay frames should be non-ref
     // Before sending pics out to pic mgr, ensure that pic mgr can handle them
-    if (pcs->is_ref) {
+    if (pcs->is_ref && scs->ref_buffer_available_semaphore) {
         svt_block_on_semaphore(scs->ref_buffer_available_semaphore);
     }
 
     for (uint32_t segment_index = 0; segment_index < pcs->me_segments_total_count; ++segment_index) {
         // Get Empty Results Object
-        svt_get_empty_object(ctx->picture_decision_results_output_fifo_ptr, &out_results_wrapper);
+        const SvtErrorType status = svt_get_empty_object(ctx->picture_decision_results_output_fifo_ptr,
+                                                         &out_results_wrapper);
+        if (status != SVT_ErrorNone) {
+            return status;
+        }
 
         PictureDecisionResults* out_results = (PictureDecisionResults*)out_results_wrapper->object_ptr;
         out_results->pcs_wrapper            = pcs->p_pcs_wrapper_ptr;
@@ -3786,6 +3830,7 @@ static void send_picture_out(SequenceControlSet* scs, PictureParentControlSet* p
         //Post the Full Results Object
         svt_post_full_object(out_results_wrapper);
     }
+    return SVT_ErrorNone;
 }
 
 /***************************************************************************************************
@@ -4517,7 +4562,7 @@ static void assign_and_release_pa_refs(EncodeContext* enc_ctx, PictureParentCont
 }
 
 // Send pictures to TF and ME
-static void process_pics(SequenceControlSet* scs, PictureDecisionContext* ctx) {
+static SvtErrorType process_pics(SequenceControlSet* scs, PictureDecisionContext* ctx) {
     PictureParentControlSet* pcs     = NULL; // init'd to quiet build warnings
     const unsigned int       mg_size = ctx->mg_size;
     // Process previous delayed Intra if we have one
@@ -4562,7 +4607,10 @@ static void process_pics(SequenceControlSet* scs, PictureDecisionContext* ctx) {
     if (ctx->prev_delayed_intra) {
         pcs                     = ctx->prev_delayed_intra;
         ctx->prev_delayed_intra = NULL;
-        send_picture_out(scs, pcs, ctx);
+        const SvtErrorType status = send_picture_out(scs, pcs, ctx);
+        if (status != SVT_ErrorNone) {
+            return status;
+        }
     }
 
     //split MG into two for these two special cases
@@ -4600,12 +4648,16 @@ static void process_pics(SequenceControlSet* scs, PictureDecisionContext* ctx) {
                 pcs->ext_mg_id   = ctx->mg_progress_id;
                 pcs->ext_mg_size = 1;
             }
-            pcs->gm_pp_detected = ctx->gm_pp_last_detected;
-            send_picture_out(scs, pcs, ctx);
+            pcs->gm_pp_detected       = ctx->gm_pp_last_detected;
+            const SvtErrorType status = send_picture_out(scs, pcs, ctx);
+            if (status != SVT_ErrorNone) {
+                return status;
+            }
         }
     }
 
     ctx->mg_progress_id++;
+    return SVT_ErrorNone;
 }
 
 // update the DPB stored in the PD context
@@ -5151,7 +5203,11 @@ SvtErrorType svt_aom_picture_decision_kernel_iter(void* context) {
                     assign_and_release_pa_refs(enc_ctx, pcs, ctx);
 
                     // Send the pictures in the MG to TF and ME
-                    process_pics(scs, ctx);
+                    const SvtErrorType process_status = process_pics(scs, ctx);
+                    if (process_status != SVT_ErrorNone) {
+                        svt_release_object(in_results_wrapper_ptr);
+                        return process_status;
+                    }
                 } // End MINI GOPs loop
                 // Reset the Pre-Assignment Buffer
                 enc_ctx->pre_assignment_buffer_count       = 0;

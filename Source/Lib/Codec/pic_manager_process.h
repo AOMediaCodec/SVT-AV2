@@ -23,14 +23,15 @@ extern "C" {
  * Context
  ***************************************/
 typedef struct PictureManagerContext {
-    Dctor    dctor;
-    Fifo*    picture_input_fifo_ptr;
-    Fifo*    picture_manager_output_fifo_ptr;
-    Fifo*    picture_control_set_fifo_ptr;
-    Fifo*    recon_coef_fifo_ptr;
-    uint64_t pmgr_dec_order;
-    uint64_t decode_order;
-    uint64_t consecutive_dec_order;
+    Dctor          dctor;
+    Fifo*          picture_input_fifo_ptr;
+    Fifo*          picture_manager_output_fifo_ptr;
+    Fifo*          picture_control_set_fifo_ptr;
+    Fifo*          recon_coef_fifo_ptr;
+    ObjectWrapper* applied_input_wrapper;
+    uint64_t       pmgr_dec_order;
+    uint64_t       decode_order;
+    uint64_t       consecutive_dec_order;
 
     uint64_t* started_pics_dec_order; // Heap storage array
     int       started_pics_dec_order_size; // Maximum heap capacity

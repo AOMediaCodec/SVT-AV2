@@ -93,7 +93,7 @@ SvtErrorType svt_aom_motion_estimation_context_ctor(ThreadContext* thread_ctx, c
 SvtErrorType svt_aom_motion_estimation_kernel_iter(void* context) {
     MotionEstimationContext_t* me_context_ptr = (MotionEstimationContext_t*)context;
     ObjectWrapper*             in_results_wrapper_ptr;
-    ObjectWrapper*             out_results_wrapper;
+    ObjectWrapper*             out_results_wrapper = NULL;
 
     // Get Input Full Object
     const SvtErrorType status = svt_get_full_object(me_context_ptr->picture_decision_results_input_fifo_ptr,
@@ -101,16 +101,34 @@ SvtErrorType svt_aom_motion_estimation_kernel_iter(void* context) {
     if (status == SVT_NoErrorFifoShutdown) {
         return status;
     }
-        PictureDecisionResults*  in_results_ptr = (PictureDecisionResults*)in_results_wrapper_ptr->object_ptr;
-        PictureParentControlSet* pcs            = (PictureParentControlSet*)in_results_ptr->pcs_wrapper->object_ptr;
-        SequenceControlSet*      scs            = pcs->scs;
-        if (in_results_ptr->task_type == TASK_TFME) {
-            me_context_ptr->me_ctx->me_type = ME_MCTF;
-        } else if (in_results_ptr->task_type == TASK_PAME) {
-            me_context_ptr->me_ctx->me_type = ME_OPEN_LOOP;
-        } else if (in_results_ptr->task_type == TASK_DG_DETECTOR_HME) {
-            me_context_ptr->me_ctx->me_type = ME_DG_DETECTOR;
+    PictureDecisionResults* in_results_ptr = (PictureDecisionResults*)in_results_wrapper_ptr->object_ptr;
+    switch (in_results_ptr->task_type) {
+    case TASK_PAME: {
+        const SvtErrorType output_status = svt_get_empty_object(
+            me_context_ptr->motion_estimation_results_output_fifo_ptr, &out_results_wrapper);
+        if (output_status != SVT_ErrorNone) {
+            return svt_handle_input_backpressure(
+                me_context_ptr->picture_decision_results_input_fifo_ptr, in_results_wrapper_ptr, output_status);
         }
+        break;
+    }
+    case TASK_TFME:
+    case TASK_DG_DETECTOR_HME:
+        break;
+    default:
+        svt_release_object(in_results_wrapper_ptr);
+        return SVT_ErrorBadParameter;
+    }
+
+    PictureParentControlSet* pcs = (PictureParentControlSet*)in_results_ptr->pcs_wrapper->object_ptr;
+    SequenceControlSet*      scs = pcs->scs;
+    if (in_results_ptr->task_type == TASK_TFME) {
+        me_context_ptr->me_ctx->me_type = ME_MCTF;
+    } else if (in_results_ptr->task_type == TASK_PAME) {
+        me_context_ptr->me_ctx->me_type = ME_OPEN_LOOP;
+    } else if (in_results_ptr->task_type == TASK_DG_DETECTOR_HME) {
+        me_context_ptr->me_ctx->me_type = ME_DG_DETECTOR;
+    }
 
         // ME Kernel Signal(s) derivation
         if (in_results_ptr->task_type == TASK_PAME) {
@@ -268,9 +286,6 @@ SvtErrorType svt_aom_motion_estimation_kernel_iter(void* context) {
                     }
                 }
             }
-            // Get Empty Results Object
-            svt_get_empty_object(me_context_ptr->motion_estimation_results_output_fifo_ptr, &out_results_wrapper);
-
             MotionEstimationResults* out_results = (MotionEstimationResults*)out_results_wrapper->object_ptr;
             out_results->pcs_wrapper             = in_results_ptr->pcs_wrapper;
             out_results->segment_index           = segment_index;

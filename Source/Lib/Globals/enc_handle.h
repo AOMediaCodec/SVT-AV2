@@ -16,6 +16,9 @@
 #include "svt_av2_enc.h"
 #include "pic_buffer_desc.h"
 #include "sys_resource_manager.h"
+#if CONFIG_SINGLE_THREAD_KERNEL
+#include "kernel_dispatch.h"
+#endif
 #include "sequence_control_set.h"
 #include "object.h"
 
@@ -29,6 +32,10 @@ struct _ThreadContext {
  **************************************/
 struct _EncHandle {
     Dctor dctor;
+    bool  single_thread;
+#if CONFIG_SINGLE_THREAD_KERNEL
+    SvtKernelDispatcher kernel_dispatcher;
+#endif
     // Full Results Count
     uint32_t scs_pool_total_count;
 
