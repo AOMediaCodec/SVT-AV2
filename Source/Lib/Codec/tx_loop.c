@@ -662,8 +662,7 @@ static bool cfl_win_capture_allowed(ModeDecisionContext* ctx, AV2_COMMON* cm, MA
     if (!cfl_win_buffers_are_the_candidates(x, cand_bf)) {
         return false;
     }
-    const uint16_t eob_u = ctx->avm_eob.u[0];
-    if (eob_u == 0 || eob_u == 1) {
+    if (x->svt_cctx_intra_override) {
         return false;
     }
     const BLOCK_SIZE plane_bsize = get_mb_plane_block_size(

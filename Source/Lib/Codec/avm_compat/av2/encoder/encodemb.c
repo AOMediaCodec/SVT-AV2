@@ -1903,7 +1903,7 @@ void av2_encode_block_intra_joint_uv(int block, int blk_row, int blk_col,
   // coefficients are still the rotated ones, and multi-unit chroma, where recon_intra() would have
   const int svt_reuse_uv = md_ctx->cfl_win_valid && block == md_ctx->cfl_win_block &&
       tx_size == md_ctx->cfl_win_tx_size && !xd->lossless[xd->mi[0]->segment_id] && !x->seg_skip_block;
-  assert(!svt_reuse_uv || *eob_c1 > 1);
+  assert(!svt_reuse_uv || !((*eob_c1 == 0 || *eob_c1 == 1) && cctx_type != CCTX_NONE));
 
   //av2_subtract_txb(x, AVM_PLANE_U, plane_bsize, blk_col, blk_row, tx_size,
   //                 cm->width, cm->height, tx_type.primary_tx);
