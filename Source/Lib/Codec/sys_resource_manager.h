@@ -13,6 +13,7 @@
 #ifndef sys_resource_manager_h
 #define sys_resource_manager_h
 
+#include "svt_av2_config_macros.h"
 #include "object.h"
 #ifdef __cplusplus
 extern "C" {
@@ -112,6 +113,10 @@ typedef struct MuxingQueue {
     CircularBuffer* process_queue;
     uint32_t        process_total_count;
     Fifo**          process_fifo_ptr_array;
+#if CONFIG_SINGLE_THREAD_KERNEL
+    bool                        single_thread_mode;
+    struct SvtKernelDispatcher* dispatcher;
+#endif
 #if SRM_REPORT
     uint32_t curr_count; //run time fullness
     uint8_t  log; //if set monitor out the queue size
@@ -219,7 +224,8 @@ SvtErrorType svt_object_inc_live_count(ObjectWrapper* wrapper_ptr, uint32_t incr
      *********************************************************************/
 SvtErrorType svt_system_resource_ctor(SystemResource* resource_ptr, uint32_t object_total_count,
                                       uint32_t producer_process_total_count, uint32_t consumer_process_total_count,
-                                      Creator object_ctor, Ptr object_init_data_ptr, Dctor object_destroyer);
+                                      Creator object_ctor, Ptr object_init_data_ptr, Dctor object_destroyer,
+                                      bool single_thread);
 
 /*********************************************************************
      * svt_system_resource_get_producer_fifo
@@ -314,6 +320,7 @@ SvtErrorType svt_get_full_object_non_blocking(Fifo* full_fifo_ptr, ObjectWrapper
      *      pointer to ObjectWrapper to be released.
      *********************************************************************/
 SvtErrorType svt_release_object(ObjectWrapper* object_ptr);
+SvtErrorType svt_release_dual_object(ObjectWrapper* object_ptr, ObjectWrapper* sec_object_ptr);
 
 /*********************************************************************
      * svt_shutdown_process
@@ -324,6 +331,12 @@ SvtErrorType svt_release_object(ObjectWrapper* object_ptr);
      *      pointer to the SystemResource.
      *********************************************************************/
 SvtErrorType svt_shutdown_process(const SystemResource* resource_ptr);
+
+#if CONFIG_SINGLE_THREAD_KERNEL
+bool         svt_fifo_has_items_st(const Fifo* fifo_ptr);
+SvtErrorType svt_system_resource_set_single_thread_mode(SystemResource*             resource_ptr,
+                                                        struct SvtKernelDispatcher* dispatcher);
+#endif
 
 #define SVT_GET_FULL_OBJECT(full_fifo_ptr, wrapper_dbl_ptr)                     \
     do {                                                                        \

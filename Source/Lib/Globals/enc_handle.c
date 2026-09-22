@@ -1098,7 +1098,8 @@ static int create_pa_ref_buf_descs(EncHandle* enc_handle_ptr) {
             0,
             svt_pa_reference_object_creator,
             &(eb_pa_ref_obj_ect_desc_init_data_structure),
-            NULL);
+            NULL,
+            false);
     // Set the SequenceControlSet Picture Pool Fifo Ptrs
     enc_handle_ptr->scs_instance->enc_ctx->pa_reference_picture_pool_fifo_ptr = svt_system_resource_get_producer_fifo(
         enc_handle_ptr->pa_reference_picture_pool_ptr, 0);
@@ -1139,7 +1140,8 @@ static int create_tpl_ref_buf_descs(EncHandle* enc_handle_ptr) {
             0,
             svt_tpl_reference_object_creator,
             &(eb_tpl_ref_obj_ect_desc_init_data_structure),
-            NULL);
+            NULL,
+            false);
     // Set the SequenceControlSet Picture Pool Fifo Ptrs
     enc_handle_ptr->scs_instance->enc_ctx->tpl_reference_picture_pool_fifo_ptr = svt_system_resource_get_producer_fifo(
         enc_handle_ptr->tpl_reference_picture_pool_ptr, 0);
@@ -1187,7 +1189,8 @@ static int create_ref_buf_descs(EncHandle* enc_handle_ptr) {
             0,
             svt_reference_object_creator,
             &(eb_ref_obj_ect_desc_init_data_structure),
-            NULL);
+            NULL,
+            false);
 
     // Create reference list for Picture Manager
     // When decode-order is not enforced at pic mgr, each reference picture must have an allocated reference buffer (for at least one mini-gop) so the
@@ -1268,7 +1271,8 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
             0,
             svt_aom_scs_set_creator,
             NULL,
-            NULL);
+            NULL,
+            false);
     /************************************
     * Picture Control Set: Parent
     ************************************/
@@ -1321,7 +1325,8 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
                 0,
                 svt_aom_picture_parent_control_set_creator,
                 &input_data,
-                NULL);
+                NULL,
+                false);
 #if SRM_REPORT
         enc_handle_ptr->picture_parent_control_set_pool_ptr->empty_queue->log = 0;
 #endif
@@ -1332,7 +1337,8 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
                 0,
                 svt_aom_me_creator,
                 &input_data,
-                NULL);
+                NULL,
+                false);
 #if SRM_REPORT
         enc_handle_ptr->me_pool_ptr->empty_queue->log = 0;
         dump_srm_content(enc_handle_ptr->me_pool_ptr, false);
@@ -1380,7 +1386,8 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
                 0,
                 svt_aom_recon_coef_creator,
                 &input_data,
-                NULL);
+                NULL,
+                false);
     }
 
     /************************************
@@ -1425,7 +1432,8 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
                 0,
                 svt_aom_picture_control_set_creator,
                 &input_data,
-                NULL);
+                NULL,
+                false);
     }
 
     /************************************
@@ -1480,7 +1488,8 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
                     0,
                     svt_overlay_buffer_header_creator,
                     scs,
-                    svt_input_buffer_header_destroyer);
+                    svt_input_buffer_header_destroyer,
+                    false);
             // Set the SequenceControlSet Overlay input Picture Pool Fifo Ptrs
             enc_handle_ptr->scs_instance->enc_ctx->overlay_input_picture_pool_fifo_ptr =
                 svt_system_resource_get_producer_fifo(enc_handle_ptr->overlay_input_picture_pool_ptr, 0);
@@ -1497,7 +1506,8 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
             EB_ResourceCoordinationProcessInitCount,
             svt_input_cmd_creator,
             scs,
-            NULL);
+            NULL,
+            false);
     enc_handle_ptr->input_cmd_producer_fifo_ptr = svt_system_resource_get_producer_fifo(
         enc_handle_ptr->input_cmd_resource_ptr, 0);
 
@@ -1509,7 +1519,8 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
             0, //1/2 SRM; no consumer FIFO
             svt_input_buffer_header_creator,
             scs,
-            svt_input_buffer_header_destroyer);
+            svt_input_buffer_header_destroyer,
+            false);
     enc_handle_ptr->input_buffer_producer_fifo_ptr = svt_system_resource_get_producer_fifo(
         enc_handle_ptr->input_buffer_resource_ptr, 0);
 
@@ -1521,7 +1532,8 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
             0, //1/2 SRM; no consumer FIFO
             svt_input_y8b_creator,
             scs,
-            svt_input_y8b_destroyer);
+            svt_input_y8b_destroyer,
+            false);
 
 #if SRM_REPORT
     enc_handle_ptr->input_y8b_buffer_resource_ptr->empty_queue->log = 1;
@@ -1538,7 +1550,8 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
                 1,
                 svt_output_buffer_header_creator,
                 &scs->static_config,
-                svt_output_buffer_header_destroyer);
+                svt_output_buffer_header_destroyer,
+                false);
     }
     enc_handle_ptr->output_stream_buffer_consumer_fifo_ptr = svt_system_resource_get_consumer_fifo(
         enc_handle_ptr->output_stream_buffer_resource_ptr, 0);
@@ -1552,7 +1565,8 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
                     1,
                     svt_output_recon_buffer_header_creator,
                     scs,
-                    svt_output_recon_buffer_header_destroyer);
+                    svt_output_recon_buffer_header_destroyer,
+                    false);
         }
         enc_handle_ptr->output_recon_buffer_consumer_fifo_ptr = svt_system_resource_get_consumer_fifo(
             enc_handle_ptr->output_recon_buffer_resource_ptr, 0);
@@ -1568,7 +1582,8 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
                 scs->picture_analysis_process_init_count,
                 svt_aom_resource_coordination_result_creator,
                 &resource_coordination_result_init_data,
-                NULL);
+                NULL,
+                false);
     }
 
     // Picture Analysis Results
@@ -1581,7 +1596,8 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
                 EB_PictureDecisionProcessInitCount,
                 svt_aom_picture_analysis_result_creator,
                 &picture_analysis_result_init_data,
-                NULL);
+                NULL,
+                false);
     }
 
     // Picture Decision Results
@@ -1594,7 +1610,8 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
                 scs->motion_estimation_process_init_count,
                 svt_aom_picture_decision_result_creator,
                 &picture_decision_result_init_data,
-                NULL);
+                NULL,
+                false);
         SVT_ALLOC_PTR_ARRAY(scs->enc_ctx->picture_decision_reorder_queue,
                             scs->enc_ctx->picture_decision_reorder_queue_size);
 
@@ -1616,7 +1633,8 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
                 EB_InitialRateControlProcessInitCount,
                 svt_aom_motion_estimation_results_creator,
                 &motion_estimation_result_init_data,
-                NULL);
+                NULL,
+                false);
     }
 
     // Initial Rate Control Results
@@ -1629,7 +1647,8 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
                 scs->source_based_operations_process_init_count,
                 svt_aom_initial_rate_control_results_creator,
                 &initial_rate_control_result_init_data,
-                NULL);
+                NULL,
+                false);
     }
 
     // Picture Demux Results
@@ -1642,7 +1661,8 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
                 EB_PictureManagerProcessInitCount,
                 svt_aom_picture_results_creator,
                 &picture_result_init_data,
-                NULL);
+                NULL,
+                false);
 
         SVT_ALLOC_PTR_ARRAY(scs->enc_ctx->pic_mgr_input_pic_list, scs->enc_ctx->pic_mgr_input_pic_list_size);
 
@@ -1662,7 +1682,8 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
                 scs->tpl_disp_process_init_count,
                 tpl_disp_results_creator,
                 &tpl_disp_result_init_data,
-                NULL);
+                NULL,
+                false);
     }
 
     // Rate Control Tasks
@@ -1675,7 +1696,8 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
                 EB_RateControlProcessInitCount,
                 svt_aom_rate_control_tasks_creator,
                 &rate_control_tasks_init_data,
-                NULL);
+                NULL,
+                false);
     }
 
     // Rate Control Results
@@ -1688,7 +1710,8 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
                 scs->mode_decision_configuration_process_init_count,
                 svt_aom_rate_control_results_creator,
                 &rate_control_result_init_data,
-                NULL);
+                NULL,
+                false);
     }
     // EncDec Tasks
     {
@@ -1701,7 +1724,8 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
                 scs->enc_dec_process_init_count,
                 svt_aom_enc_dec_tasks_creator,
                 &mode_decision_result_init_data,
-                NULL);
+                NULL,
+                false);
     }
 
     // EncDec Results
@@ -1714,7 +1738,8 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
                 scs->dlf_process_init_count,
                 svt_aom_enc_dec_results_creator,
                 &enc_dec_result_init_data,
-                NULL);
+                NULL,
+                false);
     }
 
     //DLF results
@@ -1727,7 +1752,8 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
                 scs->cdef_process_init_count,
                 dlf_results_creator,
                 &delf_result_init_data,
-                NULL);
+                NULL,
+                false);
     }
     //CDEF results
     {
@@ -1739,7 +1765,8 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
                 scs->rest_process_init_count,
                 cdef_results_creator,
                 &cdef_result_init_data,
-                NULL);
+                NULL,
+                false);
     }
     //REST results
     {
@@ -1751,7 +1778,8 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
                 scs->entropy_coding_process_init_count,
                 rest_results_creator,
                 &rest_result_init_data,
-                NULL);
+                NULL,
+                false);
     }
 
     // Entropy Coding Results
@@ -1764,7 +1792,8 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
                 EB_PacketizationProcessInitCount,
                 svt_aom_entropy_coding_results_creator,
                 &entropy_coding_results_init_data,
-                NULL);
+                NULL,
+                false);
         SVT_ALLOC_PTR_ARRAY(scs->enc_ctx->packetization_reorder_queue, scs->enc_ctx->packetization_reorder_queue_size);
 
         for (uint32_t picture_index = 0; picture_index < scs->enc_ctx->packetization_reorder_queue_size;

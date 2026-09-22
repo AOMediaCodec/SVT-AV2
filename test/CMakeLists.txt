@@ -71,6 +71,7 @@ set(arch_neutral_files
     FwdTxfm2dApproxTest.cc
     GlobalMotionUtilTest.cc
     PicBufferDescPoolTest.cc
+    SingleThreadKernelDispatcherTest.cc
     TestEnv.c
     TxfmCommon.h
     acm_random.h
