@@ -1153,7 +1153,11 @@ static void svt_aom_set_gdf_ctrls(PictureParentControlSet* ppcs, uint8_t gdf_lev
 // Returns the level for CCSO
 static uint8_t svt_aom_get_ccso_level_default(EncMode enc_mode) {
     uint8_t ccso_lvl;
+#if TUNE_M1_AND_M2
+    if (enc_mode <= ENC_M1) {
+#else
     if (enc_mode <= ENC_M0) {
+#endif
         ccso_lvl = 1;
     } else {
         ccso_lvl = 0;
@@ -1699,7 +1703,11 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
         cdef_search_level = (int8_t)(scs->static_config.cdef_level);
     } else if (enc_mode <= ENC_MR) {
         cdef_search_level = 1;
+#if TUNE_M1_AND_M2
+    } else if (enc_mode <= ENC_M1) {
+#else
     } else if (enc_mode <= ENC_M0) {
+#endif
         cdef_search_level = 2;
     } else {
         cdef_search_level = 3;
@@ -3275,7 +3283,11 @@ void set_tip_ctrls(TipCtrls* ctrls, uint8_t tip_level) {
 
 uint8_t svt_aom_get_opfl_level(EncMode enc_mode) {
     uint8_t opfl_level;
+#if TUNE_M1_AND_M2
+    if (enc_mode <= ENC_M2) {
+#else
     if (enc_mode <= ENC_M0) {
+#endif
         opfl_level = 1;
     } else {
         opfl_level = 2;
@@ -3593,11 +3605,17 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level) {
 uint8_t svt_aom_get_nic_level_default(EncMode enc_mode, uint8_t is_base, uint8_t sc_class1) {
     (void)sc_class1;
     uint8_t nic_level;
+#if TUNE_M1_AND_M2
+    if (enc_mode <= ENC_M1) {
+#else
     if (enc_mode <= ENC_M0) {
+#endif
         nic_level = is_base ? 4 : 6;
+#if !TUNE_M1_AND_M2
 #if CREATE_NEW_M1
     } else if (enc_mode <= ENC_M1) {
         nic_level = is_base ? 5 : 7;
+#endif
 #endif
     } else {
         nic_level = is_base ? 5 : 8;
@@ -5627,7 +5645,11 @@ uint8_t svt_aom_get_chroma_level_allintra(EncMode enc_mode) {
 uint8_t get_inter_compound_level(EncMode enc_mode) {
     uint8_t comp_level;
 
+#if TUNE_M1_AND_M2
+    if (enc_mode <= ENC_M2) {
+#else
     if (enc_mode <= ENC_M0) {
+#endif
         comp_level = 1;
     } else {
         comp_level = 0;
