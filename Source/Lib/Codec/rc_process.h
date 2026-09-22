@@ -288,7 +288,8 @@ void recode_loop_update_q(struct PictureParentControlSet* ppcs, bool* const loop
 
 SvtErrorType svt_aom_rate_control_context_ctor(ThreadContext* thread_ctx, const EncHandle* enc_handle_ptr);
 
-void* svt_aom_rate_control_kernel(void* input_ptr);
+SvtErrorType svt_aom_rate_control_kernel_iter(void* context);
+void*        svt_aom_rate_control_kernel(void* input_ptr);
 
 /*
 * Returns the me-based qindex (used for lambda modulation only; not at Q/Q-1)

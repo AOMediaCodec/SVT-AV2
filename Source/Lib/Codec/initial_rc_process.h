@@ -22,5 +22,6 @@
 SvtErrorType svt_aom_initial_rate_control_context_ctor(ThreadContext* thread_ctx, const EncHandle* enc_handle_ptr,
                                                        uint32_t ppcs_count);
 
-void* svt_aom_initial_rate_control_kernel(void* input_ptr);
+SvtErrorType svt_aom_initial_rate_control_kernel_iter(void* context);
+void*        svt_aom_initial_rate_control_kernel(void* input_ptr);
 #endif // initial_rc_process_h

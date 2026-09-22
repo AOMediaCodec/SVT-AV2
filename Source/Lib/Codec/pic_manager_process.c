@@ -131,6 +131,7 @@ SvtErrorType svt_aom_picture_manager_context_ctor(ThreadContext* thread_ctx, con
     context_ptr->recon_coef_fifo_ptr = svt_system_resource_get_producer_fifo(enc_handle_ptr->enc_dec_pool_ptr,
                                                                              0); //The Child PCS Pool here
 
+    context_ptr->decode_order          = 0;
     context_ptr->consecutive_dec_order = 0;
     SVT_MALLOC_ARRAY(context_ptr->started_pics_dec_order, ppcs_count);
     context_ptr->started_pics_dec_order_size  = ppcs_count;
@@ -260,9 +261,8 @@ void svt_aom_init_enc_dec_segement(PictureParentControlSet* ppcs) {
  *  Picture Control Set with fully available Reference List
  *
  ***************************************************************************************************/
-void* svt_aom_picture_manager_kernel(void* input_ptr) {
-    ThreadContext*         thread_ctx  = (ThreadContext*)input_ptr;
-    PictureManagerContext* context_ptr = (PictureManagerContext*)thread_ctx->priv;
+SvtErrorType svt_aom_picture_manager_kernel_iter(void* context) {
+    PictureManagerContext* context_ptr = (PictureManagerContext*)context;
 
     PictureParentControlSet* pcs;
     SequenceControlSet*      scs;
@@ -274,12 +274,11 @@ void* svt_aom_picture_manager_kernel(void* input_ptr) {
     InputQueueEntry*     input_entry;
     ReferenceQueueEntry* ref_entry = NULL;
 
-    // Initialization
-    uint64_t decode_order = 0;
-
-    for (;;) {
-        // Get Input Full Object
-        SVT_GET_FULL_OBJECT(context_ptr->picture_input_fifo_ptr, &input_pic_demux_wrapper);
+    // Get Input Full Object
+    const SvtErrorType status = svt_get_full_object(context_ptr->picture_input_fifo_ptr, &input_pic_demux_wrapper);
+    if (status == SVT_NoErrorFifoShutdown) {
+        return status;
+    }
 
         input_pic_demux = (PictureDemuxResults*)input_pic_demux_wrapper->object_ptr;
 
@@ -380,8 +379,8 @@ void* svt_aom_picture_manager_kernel(void* input_ptr) {
             }
             svt_release_mutex(enc_ctx->ref_pic_list_mutex);
             // Update the last decode order
-            if (input_pic_demux->decode_order == decode_order) {
-                decode_order++;
+            if (input_pic_demux->decode_order == context_ptr->decode_order) {
+                context_ptr->decode_order++;
             }
             break;
         default:
@@ -402,7 +401,7 @@ void* svt_aom_picture_manager_kernel(void* input_ptr) {
         if (enc_ctx == NULL) {
             // If no enc_ctx, release the Input Picture Demux Results and exit
             svt_release_object(input_pic_demux_wrapper);
-            continue;
+            return SVT_ErrorNone;
         }
 
         // When consecutive decode order is updated, we should recheck all available pictures to see if they
@@ -421,7 +420,7 @@ void* svt_aom_picture_manager_kernel(void* input_ptr) {
 
             PictureParentControlSet* entry_ppcs = (PictureParentControlSet*)input_entry->input_object_ptr->object_ptr;
             SequenceControlSet*      entry_scs_ptr = entry_ppcs->scs;
-            if (entry_ppcs->decode_order != decode_order && (scs->enable_dec_order)) {
+            if (entry_ppcs->decode_order != context_ptr->decode_order && (scs->enable_dec_order)) {
                 continue;
             }
 
@@ -828,6 +827,14 @@ void* svt_aom_picture_manager_kernel(void* input_ptr) {
 
         // Release the Input Picture Demux Results
         svt_release_object(input_pic_demux_wrapper);
+        return SVT_ErrorNone;
+}
+
+void* svt_aom_picture_manager_kernel(void* input_ptr) {
+    ThreadContext* thread_ctx = (ThreadContext*)input_ptr;
+    for (;;) {
+        if (svt_aom_picture_manager_kernel_iter(thread_ctx->priv) == SVT_NoErrorFifoShutdown) {
+            return NULL;
+        }
     }
-    return NULL;
 }

@@ -20,12 +20,14 @@
  ***************************************/
 SvtErrorType svt_aom_tpl_disp_context_ctor(ThreadContext* thread_ctx, const EncHandle* enc_handle_ptr, int index,
                                            int tasks_index);
+SvtErrorType svt_aom_tpl_disp_kernel_iter(void* context);
 void*        svt_aom_tpl_disp_kernel(void* input_ptr);
 void         generate_lambda_scaling_factor(PictureParentControlSet* pcs, int64_t mc_dep_cost_base);
 void         svt_aom_generate_r0beta(PictureParentControlSet* pcs);
 SvtErrorType svt_aom_source_based_operations_context_ctor(ThreadContext* thread_ctx, const EncHandle* enc_handle_ptr,
                                                           int tpl_index, int index);
 
+SvtErrorType svt_aom_source_based_operations_kernel_iter(void* context);
 void*        svt_aom_source_based_operations_kernel(void* input_ptr);
 unsigned int svt_aom_get_perpixel_variance(const uint8_t* buf, uint32_t stride, const int block_size);
 #endif // src_ops_process_h

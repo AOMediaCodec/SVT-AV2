@@ -556,18 +556,19 @@ static void generate_sb_qindex(PictureControlSet* pcs) {
     }
 }
 
-void* svt_aom_rate_control_kernel(void* input_ptr) {
-    // Context
-    ThreadContext*           thread_ctx  = (ThreadContext*)input_ptr;
-    RateControlContext*      context_ptr = (RateControlContext*)thread_ctx->priv;
+SvtErrorType svt_aom_rate_control_kernel_iter(void* context) {
+    RateControlContext*      context_ptr = (RateControlContext*)context;
     SequenceControlSet*      scs;
     PictureControlSet*       pcs;
     PictureParentControlSet* ppcs;
 
-    for (;;) {
-        // Get RateControl Task
-        ObjectWrapper* rate_control_tasks_wrapper_ptr;
-        SVT_GET_FULL_OBJECT(context_ptr->rate_control_input_tasks_fifo_ptr, &rate_control_tasks_wrapper_ptr);
+    // Get RateControl Task
+    ObjectWrapper*     rate_control_tasks_wrapper_ptr;
+    const SvtErrorType status = svt_get_full_object(context_ptr->rate_control_input_tasks_fifo_ptr,
+                                                    &rate_control_tasks_wrapper_ptr);
+    if (status == SVT_NoErrorFifoShutdown) {
+        return status;
+    }
 
         RateControlTasks*    rc_tasks  = (RateControlTasks*)rate_control_tasks_wrapper_ptr->object_ptr;
         RateControlTaskTypes task_type = rc_tasks->task_type;
@@ -636,8 +637,16 @@ void* svt_aom_rate_control_kernel(void* input_ptr) {
             scs = pcs->scs;
 
             break;
-        }
     }
 
-    return NULL;
+    return SVT_ErrorNone;
+}
+
+void* svt_aom_rate_control_kernel(void* input_ptr) {
+    ThreadContext* thread_ctx = (ThreadContext*)input_ptr;
+    for (;;) {
+        if (svt_aom_rate_control_kernel_iter(thread_ctx->priv) == SVT_NoErrorFifoShutdown) {
+            return NULL;
+        }
+    }
 }

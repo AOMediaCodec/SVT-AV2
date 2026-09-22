@@ -689,128 +689,127 @@ static void set_1pvbr_param(PictureParentControlSet* pcs) {
  *  In the future we might decide to move it to Motion Analysis Process.
  *
  ********************************************************************************/
-void* svt_aom_initial_rate_control_kernel(void* input_ptr) {
-    ThreadContext*             thread_ctx  = (ThreadContext*)input_ptr;
-    InitialRateControlContext* context_ptr = (InitialRateControlContext*)thread_ctx->priv;
+SvtErrorType svt_aom_initial_rate_control_kernel_iter(void* context) {
+    InitialRateControlContext* context_ptr = (InitialRateControlContext*)context;
+    ObjectWrapper*             in_results_wrapper_ptr;
 
-    ObjectWrapper* in_results_wrapper_ptr;
+    // Get Input Full Object
+    const SvtErrorType status = svt_get_full_object(context_ptr->motion_estimation_results_input_fifo_ptr,
+                                                    &in_results_wrapper_ptr);
+    if (status == SVT_NoErrorFifoShutdown) {
+        return status;
+    }
 
-    // Segments
-    for (;;) {
-        // Get Input Full Object
-        SVT_GET_FULL_OBJECT(context_ptr->motion_estimation_results_input_fifo_ptr, &in_results_wrapper_ptr);
+    MotionEstimationResults* in_results_ptr = (MotionEstimationResults*)in_results_wrapper_ptr->object_ptr;
+    PictureParentControlSet* pcs            = (PictureParentControlSet*)in_results_ptr->pcs_wrapper->object_ptr;
 
-        MotionEstimationResults* in_results_ptr = (MotionEstimationResults*)in_results_wrapper_ptr->object_ptr;
-        PictureParentControlSet* pcs            = (PictureParentControlSet*)in_results_ptr->pcs_wrapper->object_ptr;
+    // Set the segment counter
+    pcs->me_segments_completion_count++;
 
-        // Set the segment counter
-        pcs->me_segments_completion_count++;
+    // If the picture is complete, proceed
+    if (pcs->me_segments_completion_count == pcs->me_segments_total_count) {
+        SequenceControlSet* scs = pcs->scs;
 
-        // If the picture is complete, proceed
-        if (pcs->me_segments_completion_count == pcs->me_segments_total_count) {
-            SequenceControlSet* scs = pcs->scs;
+        pcs->norm_me_dist = 0;
+        if (pcs->slice_type != I_SLICE) {
+            uint32_t b64_idx;
+            uint64_t dist = 0;
+            for (b64_idx = 0; b64_idx < pcs->b64_total_count; ++b64_idx) {
+                dist += pcs->me_8x8_distortion[b64_idx];
+            }
+            pcs->norm_me_dist = dist / pcs->b64_total_count;
+        }
 
-            pcs->norm_me_dist = 0;
-            if (pcs->slice_type != I_SLICE) {
-                uint32_t b64_idx;
-                uint64_t dist = 0;
-                for (b64_idx = 0; b64_idx < pcs->b64_total_count; ++b64_idx) {
-                    dist += pcs->me_8x8_distortion[b64_idx];
-                }
-                pcs->norm_me_dist = dist / pcs->b64_total_count;
+        pcs->tpl_params_ready = 0;
+        svt_aom_set_tpl_group(pcs,
+                              svt_aom_get_tpl_group_level(scs->tpl, pcs->enc_mode),
+                              scs->max_input_luma_width,
+                              scs->max_input_luma_height);
+        // If TPL results are needed for the current hierarchical layer, but are not available, shut r0-based QPS/QPM
+        if (!pcs->tpl_ctrls.enable ||
+            (pcs->tpl_ctrls.reduced_tpl_group >= 0 && pcs->temporal_layer_index > pcs->tpl_ctrls.reduced_tpl_group)) {
+            pcs->r0_gen            = 0;
+            pcs->r0_qps            = 0;
+            pcs->r0_delta_qp_md    = 0;
+            pcs->r0_delta_qp_quant = 0;
+
+        } else {
+            // When another delta-QP modulator (e.g., Variance Boost) is active alongside TPL,
+            // r0_delta_qp_quant has no effect and is assumed equal to r0_delta_qp_md
+            pcs->r0_gen = 1;
+            if (pcs->hierarchical_levels == 5) { // 6L
+                pcs->r0_qps            = pcs->r0_gen;
+                pcs->r0_delta_qp_md    = pcs->r0_gen && pcs->temporal_layer_index <= 3;
+                pcs->r0_delta_qp_quant = pcs->r0_delta_qp_md && pcs->temporal_layer_index == 0;
+            } else if (pcs->hierarchical_levels == 4) { // 5L
+                pcs->r0_qps            = pcs->r0_gen;
+                pcs->r0_delta_qp_md    = pcs->r0_gen && pcs->temporal_layer_index <= 2;
+                pcs->r0_delta_qp_quant = pcs->r0_delta_qp_md && pcs->temporal_layer_index == 0;
+            } else if (pcs->hierarchical_levels == 3) { // 4L
+                pcs->r0_qps            = pcs->r0_gen;
+                pcs->r0_delta_qp_md    = pcs->r0_gen && pcs->temporal_layer_index <= 1;
+                pcs->r0_delta_qp_quant = pcs->r0_delta_qp_md && pcs->slice_type == I_SLICE;
+            } else { // 3L
+                pcs->r0_qps            = pcs->r0_gen && pcs->temporal_layer_index == 0;
+                pcs->r0_delta_qp_md    = pcs->r0_gen && pcs->temporal_layer_index == 0;
+                pcs->r0_delta_qp_quant = (pcs->r0_delta_qp_md && pcs->slice_type == I_SLICE);
+            }
+        }
+        // The quant/dequant params derivation is performaed 1 time per sequence assuming the qindex offset(s) are 0
+        // then adjusted per TU prior of the quantization at svt_aom_quantize_inv_quantize() depending on the qindex offset(s)
+        if (pcs->picture_number == 0) {
+            Quants* const       quants_8bit = &scs->enc_ctx->quants_8bit;
+            SV1_Dequants* const deq_8bit    = &scs->enc_ctx->deq_8bit;
+            svt_av2_build_quantizer(
+                SVT_EIGHT_BIT, 0, 0, 0, 0, 0, scs->base_y_dc_delta_q, scs->base_uv_dc_delta_q, quants_8bit, deq_8bit);
+
+            if (scs->static_config.encoder_bit_depth == SVT_TEN_BIT) {
+                Quants* const       quants_bd = &scs->enc_ctx->quants_bd;
+                SV1_Dequants* const deq_bd    = &scs->enc_ctx->deq_bd;
+                svt_av2_build_quantizer(
+                    SVT_TEN_BIT, 0, 0, 0, 0, 0, scs->base_y_dc_delta_q, scs->base_uv_dc_delta_q, quants_bd, deq_bd);
             }
 
-            pcs->tpl_params_ready = 0;
-            svt_aom_set_tpl_group(pcs,
-                                  svt_aom_get_tpl_group_level(scs->tpl, pcs->enc_mode),
-                                  scs->max_input_luma_width,
-                                  scs->max_input_luma_height);
-            // If TPL results are needed for the current hierarchical layer, but are not available, shut r0-based QPS/QPM
-            if (!pcs->tpl_ctrls.enable ||
-                (pcs->tpl_ctrls.reduced_tpl_group >= 0 &&
-                 pcs->temporal_layer_index > pcs->tpl_ctrls.reduced_tpl_group)) {
-                pcs->r0_gen            = 0;
-                pcs->r0_qps            = 0;
-                pcs->r0_delta_qp_md    = 0;
-                pcs->r0_delta_qp_quant = 0;
-
-            } else {
-                // When another delta-QP modulator (e.g., Variance Boost) is active alongside TPL,
-                // r0_delta_qp_quant has no effect and is assumed equal to r0_delta_qp_md
-                pcs->r0_gen = 1;
-                if (pcs->hierarchical_levels == 5) { // 6L
-                    pcs->r0_qps            = pcs->r0_gen;
-                    pcs->r0_delta_qp_md    = pcs->r0_gen && pcs->temporal_layer_index <= 3;
-                    pcs->r0_delta_qp_quant = pcs->r0_delta_qp_md && pcs->temporal_layer_index == 0;
-                } else if (pcs->hierarchical_levels == 4) { // 5L
-                    pcs->r0_qps            = pcs->r0_gen;
-                    pcs->r0_delta_qp_md    = pcs->r0_gen && pcs->temporal_layer_index <= 2;
-                    pcs->r0_delta_qp_quant = pcs->r0_delta_qp_md && pcs->temporal_layer_index == 0;
-                } else if (pcs->hierarchical_levels == 3) { // 4L
-                    pcs->r0_qps            = pcs->r0_gen;
-                    pcs->r0_delta_qp_md    = pcs->r0_gen && pcs->temporal_layer_index <= 1;
-                    pcs->r0_delta_qp_quant = pcs->r0_delta_qp_md && pcs->slice_type == I_SLICE;
-                } else { // 3L
-                    pcs->r0_qps            = pcs->r0_gen && pcs->temporal_layer_index == 0;
-                    pcs->r0_delta_qp_md    = pcs->r0_gen && pcs->temporal_layer_index == 0;
-                    pcs->r0_delta_qp_quant = (pcs->r0_delta_qp_md && pcs->slice_type == I_SLICE);
-                }
+            {
+                AV2_COMMON* cm = pcs->av2_cm;
+                av2_init_quantizer(&cm->seq_params, scs->enc_ctx->enc_quant_dequant_params, cm);
             }
-            // The quant/dequant params derivation is performaed 1 time per sequence assuming the qindex offset(s) are 0
-            // then adjusted per TU prior of the quantization at svt_aom_quantize_inv_quantize() depending on the qindex offset(s)
-            if (pcs->picture_number == 0) {
-                Quants* const       quants_8bit = &scs->enc_ctx->quants_8bit;
-                SV1_Dequants* const deq_8bit    = &scs->enc_ctx->deq_8bit;
-                svt_av2_build_quantizer(SVT_EIGHT_BIT,
-                                        0,
-                                        0,
-                                        0,
-                                        0,
-                                        0,
-                                        scs->base_y_dc_delta_q,
-                                        scs->base_uv_dc_delta_q,
-                                        quants_8bit,
-                                        deq_8bit);
+        }
+        // Set the one pass VBR parameters based on the look ahead data
+        if (scs->lap_rc) {
+            set_1pvbr_param(pcs);
+        }
+        if (pcs->tpl_ctrls.enable) {
+            svt_set_cond_var(&pcs->me_ready, 1);
+        }
 
-                if (scs->static_config.encoder_bit_depth == SVT_TEN_BIT) {
-                    Quants* const       quants_bd = &scs->enc_ctx->quants_bd;
-                    SV1_Dequants* const deq_bd    = &scs->enc_ctx->deq_bd;
-                    svt_av2_build_quantizer(
-                        SVT_TEN_BIT, 0, 0, 0, 0, 0, scs->base_y_dc_delta_q, scs->base_uv_dc_delta_q, quants_bd, deq_bd);
-                }
+        // Release Pa Ref pictures when TPL is OFF (no longer needed)
+        if (pcs->tpl_ctrls.enable == 0) {
+            svt_aom_release_pa_reference_objects(scs, pcs);
+        }
 
-                {
-                    AV2_COMMON* cm = pcs->av2_cm;
-                    av2_init_quantizer(&cm->seq_params, scs->enc_ctx->enc_quant_dequant_params, cm);
-                }
-            }
-            // Set the one pass VBR parameters based on the look ahead data
-            if (scs->lap_rc) {
-                set_1pvbr_param(pcs);
-            }
-            if (pcs->tpl_ctrls.enable) {
-                svt_set_cond_var(&pcs->me_ready, 1);
-            }
-
-            // Release Pa Ref pictures when TPL is OFF (no longer needed)
-            if (pcs->tpl_ctrls.enable == 0) {
-                svt_aom_release_pa_reference_objects(scs, pcs);
-            }
-
-            /*In case Look-Ahead is zero there is no need to place pictures in the
+        /*In case Look-Ahead is zero there is no need to place pictures in the
               re-order queue. this will cause an artificial delay since pictures come in dec-order*/
-            pcs->frames_in_sw           = 0;
-            pcs->end_of_sequence_region = false;
+        pcs->frames_in_sw           = 0;
+        pcs->end_of_sequence_region = false;
 
-            push_to_lad_queue(pcs, context_ptr);
+        push_to_lad_queue(pcs, context_ptr);
 #if LAD_MG_PRINT
             print_lad_queue(context_ptr, 0);
 #endif
             uint8_t lad_queue_pass_thru = !pcs->tpl_ctrls.enable;
             process_lad_queue(context_ptr, lad_queue_pass_thru);
-        }
+    }
         // Release the Input Results
         svt_release_object(in_results_wrapper_ptr);
+        return SVT_ErrorNone;
+}
+
+void* svt_aom_initial_rate_control_kernel(void* input_ptr) {
+    ThreadContext* thread_ctx = (ThreadContext*)input_ptr;
+    for (;;) {
+        if (svt_aom_initial_rate_control_kernel_iter(thread_ctx->priv) == SVT_NoErrorFifoShutdown) {
+            return NULL;
+        }
     }
-    return NULL;
 }
