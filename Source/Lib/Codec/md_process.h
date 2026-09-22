@@ -587,6 +587,20 @@ typedef struct Mds0Ctrls {
     uint16_t dist_to_cost_th;
 } Mds0Ctrls;
 
+typedef struct CompoundPredictionStore {
+    //avoid doing Unipred prediction for redundant MV
+
+    uint8_t   pred0_cnt;
+    uint16_t* pred0_buf[NEAREST_NEAR_MV_CNT]; //stores prediction for up to 4 different MVs
+    int_mv    pred0_mv[NEAREST_NEAR_MV_CNT]; //MVs for availble predictions
+    uint8_t   pred0_ref[NEAREST_NEAR_MV_CNT];
+
+    uint8_t   pred1_cnt;
+    uint16_t* pred1_buf[NEAREST_NEAR_MV_CNT];
+    int_mv    pred1_mv[NEAREST_NEAR_MV_CNT];
+    uint8_t   pred1_ref[NEAREST_NEAR_MV_CNT];
+} CompoundPredictionStore;
+
 typedef struct RD_INFO {
     int64_t rd_cost;
     bool    valid;
@@ -801,8 +815,10 @@ typedef struct ModeDecisionContext {
     // set to 1 once the packing of 10bit source is done for each SB
     uint8_t  hbd_pack_done;
     uint16_t tile_index;
-    // Seg mask the final DIFFWTD prediction writes into. The inter-inter compound search itself
-    // uses the avm buffers in ctx->av2x->comp_rd_buffer.
+
+    CompoundPredictionStore cmp_store;
+    uint16_t* pred0;
+    uint16_t* pred1;
     uint8_t*  diffwtd_seg_mask;
     MdStage   md_stage;
     uint32_t* cand_buff_indices[CAND_CLASS_TOTAL];

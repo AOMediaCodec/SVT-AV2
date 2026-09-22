@@ -914,6 +914,10 @@ static void av2_inject_near_candidates(PictureControlSet* pcs, ModeDecisionConte
                 }
             }
         } else if (allow_bipred) {
+           
+            ctx->cmp_store.pred0_cnt = 0;
+            ctx->cmp_store.pred1_cnt = 0;
+
             if (!is_valid_bipred_ref(ctx, NRST_NEAR_GROUP, rf[0], rf[1])) {
                 continue;
             }
@@ -1195,6 +1199,8 @@ static void av2_inject_new_near_candidates(PictureControlSet* pcs, ModeDecisionC
                     INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
 
                     if (ctx->inter_comp_ctrls.do_nearest_near_new) {
+                        ctx->cmp_store.pred0_cnt = 0;
+                        ctx->cmp_store.pred1_cnt = 0;
                         inj_comp_modes(pcs, ctx, &cand_idx);
                     }
 
@@ -1260,6 +1266,8 @@ static void av2_inject_new_near_candidates(PictureControlSet* pcs, ModeDecisionC
                     INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
 
                     if (ctx->inter_comp_ctrls.do_nearest_near_new) {
+                        ctx->cmp_store.pred0_cnt = 0;
+                        ctx->cmp_store.pred1_cnt = 0;
                         inj_comp_modes(pcs, ctx, &cand_idx);
                     }
 
@@ -1750,6 +1758,8 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
                 INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
 
                 if (ctx->inter_comp_ctrls.do_me) {
+                    ctx->cmp_store.pred0_cnt = 0;
+                    ctx->cmp_store.pred1_cnt = 0;
                     inj_comp_modes(pcs, ctx, &cand_total_cnt);
                 }
 
@@ -2414,6 +2424,9 @@ static void av2_inject_global_candidates(PictureControlSet* pcs, ModeDecisionCon
 
             const int_mv gmv0 = xd->global_mvs[rf[0]];
             const int_mv gmv1 = xd->global_mvs[rf[1]];
+
+            ctx->cmp_store.pred0_cnt = 0;
+            ctx->cmp_store.pred1_cnt = 0;
 
             ModeDecisionCandidate* cand       = &cand_array[cand_idx];
             cand->block_mi.mode               = SV1_GLOBAL_GLOBALMV;
@@ -3361,6 +3374,8 @@ static void av2_inject_bipred3x3_candidates(PictureControlSet* pcs, ModeDecision
                     INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
 
                     if (ctx->inter_comp_ctrls.do_3x3_bi) {
+                        ctx->cmp_store.pred0_cnt = 0;
+                        ctx->cmp_store.pred1_cnt = 0;
                         inj_comp_modes(pcs, ctx, &cand_total_cnt);
                     }
 
@@ -3432,6 +3447,8 @@ static void av2_inject_bipred3x3_candidates(PictureControlSet* pcs, ModeDecision
                     INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
 
                     if (ctx->inter_comp_ctrls.do_3x3_bi) {
+                        ctx->cmp_store.pred0_cnt = 0;
+                        ctx->cmp_store.pred1_cnt = 0;
                         inj_comp_modes(pcs, ctx, &cand_total_cnt);
                     }
 
@@ -3561,6 +3578,8 @@ static void av2_inject_pme_candidates(PictureControlSet* pcs, ModeDecisionContex
                     INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
 
                     if (ctx->inter_comp_ctrls.do_pme) {
+                        ctx->cmp_store.pred0_cnt = 0;
+                        ctx->cmp_store.pred1_cnt = 0;
                         inj_comp_modes(pcs, ctx, &cand_total_cnt);
                     }
 
