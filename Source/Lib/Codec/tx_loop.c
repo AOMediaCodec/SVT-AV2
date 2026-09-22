@@ -312,7 +312,7 @@ static void cfl_uv_txfm_rd(ModeDecisionContext* ctx, AV2_COMMON* cm, ModeDecisio
         x->e_mbd.plane[p].dst.buf    = cand_bf->pred_buf16[p];
         x->e_mbd.plane[p].dst.stride = cand_bf->pred_stride16;
     }
-    if (is_cctx_allowed(cm, &x->e_mbd)) {
+    if (ctx->cctx_ctrls.enabled && is_cctx_allowed(cm, &x->e_mbd)) {
         RD_STATS rd_stats_uv;
         av2_txfm_rd_joint_uv(x, cm, &rd_stats_uv, INT64_MAX, 0, uv_bsize, FTXS_NONE, 1 /*skip_trellis*/);
         x->e_mbd.enable_ist = saved_enable_ist;
@@ -654,9 +654,9 @@ static bool cfl_win_buffers_are_the_candidates(MACROBLOCK* x, ModeDecisionCandid
         x->plane[AVM_PLANE_V].dqcoeff == (tran_low_t*)cand_bf->rec_coeff->v_buffer;
 }
 
-static bool cfl_win_capture_allowed(AV2_COMMON* cm, MACROBLOCKD* xd, MACROBLOCK* x,
+static bool cfl_win_capture_allowed(ModeDecisionContext* ctx, AV2_COMMON* cm, MACROBLOCKD* xd, MACROBLOCK* x,
                                     ModeDecisionCandidateBuffer* cand_bf) {
-    if (!is_cctx_allowed(cm, xd)) {
+    if (!(ctx->cctx_ctrls.enabled && is_cctx_allowed(cm, xd))) {
         return false;
     }
     if (!cfl_win_buffers_are_the_candidates(x, cand_bf)) {
@@ -775,7 +775,7 @@ static void av2_cfl_prediction(PictureControlSet* pcs, ModeDecisionContext* ctx,
     const int      non_cfl_sig  = intra_uv_mode_rate(cm, xd, mbmi, mode_costs);
     uint64_t       win_cost     = RDCOST(rdmult, non_cfl_coeff_rate + non_cfl_sig, non_cfl_dist);
     ctx->cfl_win_valid          = false;
-    if (cfl_win_capture_allowed(cm, xd, x, cand_bf)) {
+    if (cfl_win_capture_allowed(ctx, cm, xd, x, cand_bf)) {
         cfl_win_capture(ctx, x, av2_get_tx_size(AVM_PLANE_U, xd));
     }
 
@@ -816,7 +816,7 @@ static void av2_cfl_prediction(PictureControlSet* pcs, ModeDecisionContext* ctx,
             winner             = CAND_EXPLICIT;
             win_cost           = explicit_rd;
             ctx->cfl_win_valid = false;
-            if (cfl_win_capture_allowed(cm, xd, x, cand_bf)) {
+            if (cfl_win_capture_allowed(ctx, cm, xd, x, cand_bf)) {
                 cfl_win_capture(ctx, x, av2_get_tx_size(AVM_PLANE_U, xd));
             }
         }
@@ -835,7 +835,7 @@ static void av2_cfl_prediction(PictureControlSet* pcs, ModeDecisionContext* ctx,
         winner             = CAND_DERIVED;
         win_cost           = derived_rd;
         ctx->cfl_win_valid = false;
-        if (cfl_win_capture_allowed(cm, xd, x, cand_bf)) {
+        if (cfl_win_capture_allowed(ctx, cm, xd, x, cand_bf)) {
             cfl_win_capture(ctx, x, av2_get_tx_size(AVM_PLANE_U, xd));
         }
     }
@@ -861,7 +861,7 @@ static void av2_cfl_prediction(PictureControlSet* pcs, ModeDecisionContext* ctx,
                 winner             = CAND_MHCCP;
                 win_cost           = dir_rd;
                 ctx->cfl_win_valid = false;
-                if (cfl_win_capture_allowed(cm, xd, x, cand_bf)) {
+                if (cfl_win_capture_allowed(ctx, cm, xd, x, cand_bf)) {
                     cfl_win_capture(ctx, x, av2_get_tx_size(AVM_PLANE_U, xd));
                 }
             }
@@ -908,7 +908,7 @@ static void av2_cfl_prediction(PictureControlSet* pcs, ModeDecisionContext* ctx,
         cand_bf->cand->mbmi.mh_dir      = best_mh_dir;
     }
 
-    if (is_cctx_allowed(cm, xd)) {
+    if (ctx->cctx_ctrls.enabled && is_cctx_allowed(cm, xd)) {
         const CctxType win_cctx = winner == CAND_NON_CFL ? non_cfl_cctx
             : winner == CAND_EXPLICIT                    ? explicit_cctx
             : winner == CAND_DERIVED                     ? derived_cctx
@@ -1025,7 +1025,7 @@ static void av2_encode_intra_planes(PictureControlSet* pcs, ModeDecisionContext*
             }
         }
 #endif
-        if (!is_cctx_allowed(pcs->ppcs->av2_cm, xd)) {
+        if (!(ctx->cctx_ctrls.enabled && is_cctx_allowed(pcs->ppcs->av2_cm, xd))) {
             av2_encode_intra_block_plane(ctx, pcs->ppcs->av2_cm, x, bsize, plane, OUTPUT_ENABLED, NO_TRELLIS_OPT);
         } else if (plane == AVM_PLANE_U) {
             av2_encode_intra_block_joint_uv(ctx, pcs->ppcs->av2_cm, x, bsize, OUTPUT_ENABLED, NO_TRELLIS_OPT);
@@ -1156,7 +1156,7 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
         memset(&ctx->avm_bob, 0, sizeof(ctx->avm_bob));
         memset(&ctx->avm_txb_ctx, 0, sizeof(ctx->avm_txb_ctx));
         x->svt_cctx_reuse_valid = 0;
-        if (ctx->has_uv && is_cctx_allowed(pcs->ppcs->av2_cm, xd)) {
+        if (ctx->has_uv && ctx->cctx_ctrls.enabled && is_cctx_allowed(pcs->ppcs->av2_cm, xd)) {
             int row_offset, col_offset;
             get_chroma_mi_offsets(xd, &row_offset, &col_offset);
             update_cctx_array(xd, 0, 0, row_offset, col_offset, av2_get_tx_size(AVM_PLANE_U, xd), CCTX_NONE);
@@ -1164,7 +1164,7 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
         if (is_inter) {
             av2_encode_sb(ctx, pcs->ppcs->av2_cm, x, mbmi->sb_type[xd->tree_type == CHROMA_PART], OUTPUT_ENABLED, 0, 1);
             if (ctx->mds_do_chroma) {
-                if (is_cctx_allowed(pcs->ppcs->av2_cm, xd)) {
+                if (ctx->cctx_ctrls.enabled && is_cctx_allowed(pcs->ppcs->av2_cm, xd)) {
                     const uint8_t saved_enable_ist = xd->enable_ist;
                     RD_STATS      rd_stats_uv;
                     x->svt_cctx_reuse_qcoeff[0]   = (tran_low_t*)cand_bf->quant->u_buffer;
@@ -1215,7 +1215,7 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
             cand_bf->cnt_nz_coeff += ctx->avm_eob.y[txb_itr * av2_luma_tu_stride(ctx)];
         }
 
-        if (ctx->has_uv && is_cctx_allowed(pcs->ppcs->av2_cm, xd)) {
+        if (ctx->has_uv && ctx->cctx_ctrls.enabled && is_cctx_allowed(pcs->ppcs->av2_cm, xd)) {
             const BLOCK_SIZE uv_bs_dbg = get_mb_plane_block_size(
                 xd, xd->mi[0], AVM_PLANE_U, xd->plane[1].subsampling_x, xd->plane[1].subsampling_y);
             const TxSize uv_tx_dbg = av2_get_tx_size(AVM_PLANE_U, xd);

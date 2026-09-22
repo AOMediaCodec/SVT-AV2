@@ -136,6 +136,10 @@ typedef struct TxtControls {
     int use_tx_result_cache_qidx_th;
 } TxtControls;
 
+typedef struct CctxControls {
+    uint8_t enabled;
+} CctxControls;
+
 typedef struct Bipred3x3Controls {
     // Specifies whether to refine the ME-MV(s) of bipred @ mds0 or not (0: OFF, 1: ON)
     uint8_t enabled;
@@ -875,6 +879,7 @@ typedef struct ModeDecisionContext {
     MhccpCtrls             mhccp_ctrls;
     TxsControls            txs_ctrls;
     TxtControls            txt_ctrls;
+    CctxControls           cctx_ctrls;
     PartitionCtrls         part_ctrls;
     DepthRefinementCtrls   depth_refinement_ctrls;
     RdoqCtrls              rdoq_ctrls;
