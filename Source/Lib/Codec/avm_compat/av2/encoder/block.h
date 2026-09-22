@@ -1063,11 +1063,9 @@ typedef struct macroblock {
     // SVT integration hook: search_cctx_type (tx_search.c) leaves the winning
     // cross-chroma transform type's quantized coefficients in x->plane[U/V].qcoeff
     // the CfL chroma search (cfl_uv_txfm_rd, tx_loop.c) reaches the same search
-    int     svt_cctx_reuse_valid;
-    int     svt_cctx_reuse_block;
-    TX_SIZE svt_cctx_reuse_tx_size;
-    // coefficient (the intra-only override). The map then says no rotation while the coefficient
-    int         svt_cctx_intra_override;
+    int         svt_cctx_reuse_valid;
+    int         svt_cctx_reuse_block;
+    TX_SIZE     svt_cctx_reuse_tx_size;
     tran_low_t* svt_cctx_reuse_qcoeff[2];
     tran_low_t* svt_cctx_reuse_dqcoeff[2];
     tran_low_t* svt_cctx_scratch_qcoeff[2];
