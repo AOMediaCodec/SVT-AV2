@@ -29,6 +29,7 @@ typedef struct PictureManagerContext {
     Fifo*    picture_control_set_fifo_ptr;
     Fifo*    recon_coef_fifo_ptr;
     uint64_t pmgr_dec_order;
+    uint64_t decode_order;
     uint64_t consecutive_dec_order;
 
     uint64_t* started_pics_dec_order; // Heap storage array
@@ -42,7 +43,8 @@ typedef struct PictureManagerContext {
 SvtErrorType svt_aom_picture_manager_context_ctor(ThreadContext* thread_ctx, const EncHandle* enc_handle_ptr,
                                                   int rate_control_index, uint32_t ppcs_count);
 
-void* svt_aom_picture_manager_kernel(void* input_ptr);
+SvtErrorType svt_aom_picture_manager_kernel_iter(void* context);
+void*        svt_aom_picture_manager_kernel(void* input_ptr);
 
 #ifdef __cplusplus
 }
