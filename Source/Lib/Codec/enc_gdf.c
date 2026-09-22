@@ -145,7 +145,8 @@ void svt_av2_gdf_prepare(SequenceControlSet* scs, PictureControlSet* pcs) {
         av2cm, &gdf_luma, &gdf_cur_frame, pcs->lr_shadow_recon[0], mi_cols, mi_rows);
 
     init_gdf(av2cm);
-    if (alloc_gdf_buffers(&av2cm->gdf_info) != SVT_ErrorNone || gdf_copy_guided_frame(av2cm) != SVT_ErrorNone) {
+    if (alloc_gdf_buffers(&av2cm->gdf_info, av2cm->cur_frame->buf.y_width) != SVT_ErrorNone ||
+        gdf_copy_guided_frame(av2cm) != SVT_ErrorNone) {
         av2cm->gdf_info.gdf_mode = 0;
         av2cm->cur_frame         = saved_cur_frame;
         return;
