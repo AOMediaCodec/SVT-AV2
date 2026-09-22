@@ -1977,6 +1977,7 @@ void av2_build_one_bawp_inter_predictor(
       (mi_y_p + ref_h + y_off_p) > height_p) {
     mbmi->bawp_alpha[plane][ref] = 1 << shift;
     mbmi->bawp_beta[plane][ref]  = -(1 << (shift - 1));
+    mbmi->bawp_flag[plane ? 1 : 0] = 0;
     return;
   }
   {

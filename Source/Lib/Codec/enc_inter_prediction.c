@@ -2038,5 +2038,7 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
             }
         }
     }
+    cand->mbmi.bawp_flag[0] = xd->mi[0]->bawp_flag[0];
+    cand->mbmi.bawp_flag[1] = xd->mi[0]->bawp_flag[1];
     return SVT_ErrorNone;
 }
