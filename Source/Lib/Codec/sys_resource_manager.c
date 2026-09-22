@@ -15,6 +15,9 @@
 #include "sys_resource_manager.h"
 #include "definitions.h"
 #include "svt_threads.h"
+#if CONFIG_SINGLE_THREAD_KERNEL
+#include "kernel_dispatch.h"
+#endif
 #if SRM_REPORT
 #include "svt_log.h"
 #endif
@@ -28,14 +31,20 @@ static void svt_fifo_dctor(Ptr p) {
  * svt_fifo_ctor
  **************************************/
 static SvtErrorType svt_fifo_ctor(Fifo* fifoPtr, uint32_t initial_count, uint32_t max_count,
-                                  ObjectWrapper* firstWrapperPtr, ObjectWrapper* lastWrapperPtr,
-                                  MuxingQueue* queue_ptr) {
+                                  ObjectWrapper* firstWrapperPtr, ObjectWrapper* lastWrapperPtr, MuxingQueue* queue_ptr,
+                                  bool single_thread) {
     fifoPtr->dctor = svt_fifo_dctor;
-    // Create Counting Semaphore
-    SVT_CREATE_SEMAPHORE(fifoPtr->counting_semaphore, initial_count, max_count);
+#if CONFIG_SINGLE_THREAD_KERNEL
+    if (!single_thread)
+#endif
+    {
+        // Create Counting Semaphore
+        SVT_CREATE_SEMAPHORE(fifoPtr->counting_semaphore, initial_count, max_count);
 
-    // Create Buffer Pool Mutex
-    SVT_CREATE_MUTEX(fifoPtr->lockout_mutex);
+        // Create Buffer Pool Mutex
+        SVT_CREATE_MUTEX(fifoPtr->lockout_mutex);
+    }
+    (void)single_thread;
 
     // Initialize Fifo First & Last ptrs
     fifoPtr->first_ptr = firstWrapperPtr;
@@ -196,15 +205,22 @@ void svt_muxing_queue_dctor(Ptr p) {
  * svt_muxing_queue_ctor
  **************************************/
 static SvtErrorType svt_muxing_queue_ctor(MuxingQueue* queue_ptr, uint32_t object_total_count,
-                                          uint32_t process_total_count) {
+                                          uint32_t process_total_count, bool single_thread) {
     uint32_t     process_index;
     SvtErrorType return_error = SVT_ErrorNone;
 
     queue_ptr->dctor               = svt_muxing_queue_dctor;
     queue_ptr->process_total_count = process_total_count;
 
-    // Lockout Mutex
-    SVT_CREATE_MUTEX(queue_ptr->lockout_mutex);
+#if CONFIG_SINGLE_THREAD_KERNEL
+    queue_ptr->single_thread_mode = single_thread;
+    if (!single_thread)
+#endif
+    {
+        // Lockout Mutex
+        SVT_CREATE_MUTEX(queue_ptr->lockout_mutex);
+    }
+    (void)single_thread;
 
     // Construct Object Circular Buffer
     SVT_NEW(queue_ptr->object_queue, svt_circular_buffer_ctor, object_total_count);
@@ -220,7 +236,8 @@ static SvtErrorType svt_muxing_queue_ctor(MuxingQueue* queue_ptr, uint32_t objec
                 object_total_count,
                 NULL,
                 NULL,
-                queue_ptr);
+                queue_ptr,
+                single_thread);
     }
 
     return return_error;
@@ -307,6 +324,13 @@ static Fifo* svt_muxing_queue_get_fifo(MuxingQueue* queue_ptr, uint32_t index) {
 SvtErrorType svt_object_release_enable(ObjectWrapper* wrapper_ptr) {
     SvtErrorType return_error = SVT_ErrorNone;
 
+#if CONFIG_SINGLE_THREAD_KERNEL
+    if (wrapper_ptr->system_resource_ptr->empty_queue->single_thread_mode) {
+        wrapper_ptr->release_enable = true;
+        return SVT_ErrorNone;
+    }
+#endif
+
     svt_block_on_mutex(wrapper_ptr->system_resource_ptr->empty_queue->lockout_mutex);
 
     wrapper_ptr->release_enable = true;
@@ -333,6 +357,13 @@ SvtErrorType svt_object_release_enable(ObjectWrapper* wrapper_ptr) {
 SvtErrorType svt_object_release_disable(ObjectWrapper* wrapper_ptr) {
     SvtErrorType return_error = SVT_ErrorNone;
 
+#if CONFIG_SINGLE_THREAD_KERNEL
+    if (wrapper_ptr->system_resource_ptr->empty_queue->single_thread_mode) {
+        wrapper_ptr->release_enable = false;
+        return SVT_ErrorNone;
+    }
+#endif
+
     svt_block_on_mutex(wrapper_ptr->system_resource_ptr->empty_queue->lockout_mutex);
 
     wrapper_ptr->release_enable = false;
@@ -358,6 +389,15 @@ SvtErrorType svt_object_release_disable(ObjectWrapper* wrapper_ptr) {
  *********************************************************************/
 SvtErrorType svt_object_inc_live_count(ObjectWrapper* wrapper_ptr, uint32_t increment_number) {
     SvtErrorType return_error = SVT_ErrorNone;
+
+#if CONFIG_SINGLE_THREAD_KERNEL
+    if (wrapper_ptr->system_resource_ptr->empty_queue->single_thread_mode) {
+        svt_aom_assert_err(wrapper_ptr->live_count != SVT_ObjectWrapperReleasedValue,
+                           "live_count should not be SVT_ObjectWrapperReleasedValue when inc");
+        wrapper_ptr->live_count += increment_number;
+        return SVT_ErrorNone;
+    }
+#endif
 
     svt_block_on_mutex(wrapper_ptr->system_resource_ptr->empty_queue->lockout_mutex);
 
@@ -439,7 +479,14 @@ static void svt_system_resource_dctor(Ptr p) {
  *********************************************************************/
 SvtErrorType svt_system_resource_ctor(SystemResource* resource_ptr, uint32_t object_total_count,
                                       uint32_t producer_process_total_count, uint32_t consumer_process_total_count,
-                                      Creator object_creator, Ptr object_init_data_ptr, Dctor object_destroyer) {
+                                      Creator object_creator, Ptr object_init_data_ptr, Dctor object_destroyer,
+                                      bool single_thread) {
+#if CONFIG_SINGLE_THREAD_KERNEL
+    if (single_thread && consumer_process_total_count > 1) {
+        return SVT_ErrorBadParameter;
+    }
+#endif
+
     uint32_t     wrapper_index;
     SvtErrorType return_error = SVT_ErrorNone;
     resource_ptr->dctor       = svt_system_resource_dctor;
@@ -467,7 +514,8 @@ SvtErrorType svt_system_resource_ctor(SystemResource* resource_ptr, uint32_t obj
     SVT_NEW(resource_ptr->empty_queue,
             svt_muxing_queue_ctor,
             resource_ptr->object_total_count,
-            producer_process_total_count);
+            producer_process_total_count,
+            single_thread);
     // Fill the Empty Fifo with every ObjectWrapper
     for (wrapper_index = 0; wrapper_index < resource_ptr->object_total_count; ++wrapper_index) {
         svt_muxing_queue_object_push_back(resource_ptr->empty_queue, resource_ptr->wrapper_ptr_pool[wrapper_index]);
@@ -482,7 +530,8 @@ SvtErrorType svt_system_resource_ctor(SystemResource* resource_ptr, uint32_t obj
         SVT_NEW(resource_ptr->full_queue,
                 svt_muxing_queue_ctor,
                 resource_ptr->object_total_count,
-                consumer_process_total_count);
+                consumer_process_total_count,
+                single_thread);
     } else {
         resource_ptr->full_queue = NULL;
     }
@@ -507,7 +556,14 @@ SvtErrorType svt_shutdown_process(const SystemResource* resource_ptr) {
     //notify all consumers we are shutting down
     for (unsigned int i = 0; i < resource_ptr->full_queue->process_total_count; i++) {
         Fifo* fifo_ptr = svt_system_resource_get_consumer_fifo(resource_ptr, i);
-        svt_fifo_shutdown(fifo_ptr);
+#if CONFIG_SINGLE_THREAD_KERNEL
+        if (resource_ptr->full_queue->single_thread_mode) {
+            fifo_ptr->quit_signal = true;
+        } else
+#endif
+        {
+            svt_fifo_shutdown(fifo_ptr);
+        }
     }
     return SVT_ErrorNone;
 }
@@ -546,6 +602,18 @@ static SvtErrorType svt_release_process(Fifo* process_fifo_ptr) {
 SvtErrorType svt_post_full_object(ObjectWrapper* object_ptr) {
     SvtErrorType return_error = SVT_ErrorNone;
 
+#if CONFIG_SINGLE_THREAD_KERNEL
+    if (object_ptr->system_resource_ptr->full_queue->single_thread_mode) {
+        MuxingQueue* full_queue = object_ptr->system_resource_ptr->full_queue;
+        if (full_queue->process_total_count != 1) {
+            return SVT_ErrorBadParameter;
+        }
+        assert(full_queue->process_total_count == 1);
+        svt_fifo_push_back(full_queue->process_fifo_ptr_array[0], object_ptr);
+        return SVT_ErrorNone;
+    }
+#endif
+
     svt_block_on_mutex(object_ptr->system_resource_ptr->full_queue->lockout_mutex);
 
     svt_muxing_queue_object_push_back(object_ptr->system_resource_ptr->full_queue, object_ptr);
@@ -567,6 +635,23 @@ SvtErrorType svt_post_full_object(ObjectWrapper* object_ptr) {
  *********************************************************************/
 SvtErrorType svt_release_object(ObjectWrapper* object_ptr) {
     SvtErrorType return_error = SVT_ErrorNone;
+
+#if CONFIG_SINGLE_THREAD_KERNEL
+    if (object_ptr->system_resource_ptr->empty_queue->single_thread_mode) {
+        svt_aom_assert_err(object_ptr->live_count != SVT_ObjectWrapperReleasedValue,
+                           "live_count should not be SVT_ObjectWrapperReleasedValue when release");
+        object_ptr->live_count = (object_ptr->live_count == 0) ? object_ptr->live_count : object_ptr->live_count - 1;
+        if (object_ptr->release_enable && object_ptr->live_count == 0) {
+            object_ptr->live_count = SVT_ObjectWrapperReleasedValue;
+            svt_circular_buffer_push_front(object_ptr->system_resource_ptr->empty_queue->object_queue, object_ptr);
+#if SRM_REPORT
+            object_ptr->pic_number = 99999999;
+            object_ptr->system_resource_ptr->empty_queue->curr_count++;
+#endif
+        }
+        return SVT_ErrorNone;
+    }
+#endif
 
     svt_block_on_mutex(object_ptr->system_resource_ptr->empty_queue->lockout_mutex);
 
@@ -600,6 +685,22 @@ SvtErrorType svt_release_object(ObjectWrapper* object_ptr) {
 
 SvtErrorType svt_release_dual_object(ObjectWrapper* object_ptr, ObjectWrapper* sec_object_ptr) {
     SvtErrorType return_error = SVT_ErrorNone;
+
+#if CONFIG_SINGLE_THREAD_KERNEL
+    if (object_ptr->system_resource_ptr->empty_queue->single_thread_mode) {
+        object_ptr->live_count = (object_ptr->live_count == 0) ? object_ptr->live_count : object_ptr->live_count - 1;
+        if (object_ptr->release_enable && object_ptr->live_count == 0) {
+            svt_release_object(sec_object_ptr);
+            object_ptr->live_count = SVT_ObjectWrapperReleasedValue;
+            svt_circular_buffer_push_front(object_ptr->system_resource_ptr->empty_queue->object_queue, object_ptr);
+#if SRM_REPORT
+            object_ptr->pic_number = 99999999;
+            object_ptr->system_resource_ptr->empty_queue->curr_count++;
+#endif
+        }
+        return SVT_ErrorNone;
+    }
+#endif
 
     svt_block_on_mutex(object_ptr->system_resource_ptr->empty_queue->lockout_mutex);
 
@@ -666,6 +767,35 @@ SvtErrorType dump_srm_content(SystemResource* resource_ptr, uint8_t log) {
 SvtErrorType svt_get_empty_object(Fifo* empty_fifo_ptr, ObjectWrapper** wrapper_dbl_ptr) {
     SvtErrorType return_error = SVT_ErrorNone;
 
+#if CONFIG_SINGLE_THREAD_KERNEL
+    if (empty_fifo_ptr->queue_ptr->single_thread_mode) {
+        *wrapper_dbl_ptr = NULL;
+        if (svt_circular_buffer_empty_check(empty_fifo_ptr->queue_ptr->object_queue)) {
+            SvtKernelDispatcher* dispatcher = empty_fifo_ptr->queue_ptr->dispatcher;
+            if (dispatcher) {
+                const SvtErrorType status = svt_kernel_dispatcher_run(dispatcher);
+                if (status != SVT_ErrorNone) {
+                    return status;
+                }
+            }
+            if (svt_circular_buffer_empty_check(empty_fifo_ptr->queue_ptr->object_queue)) {
+                return SVT_ErrorInsufficientResources;
+            }
+        }
+
+        svt_circular_buffer_pop_front(empty_fifo_ptr->queue_ptr->object_queue, (void**)wrapper_dbl_ptr);
+#if SRM_REPORT
+        empty_fifo_ptr->queue_ptr->curr_count--;
+#endif
+        svt_aom_assert_err(
+            (*wrapper_dbl_ptr)->live_count == 0 || (*wrapper_dbl_ptr)->live_count == SVT_ObjectWrapperReleasedValue,
+            "live_count should be 0 or SVT_ObjectWrapperReleasedValue when get");
+        (*wrapper_dbl_ptr)->live_count     = 0;
+        (*wrapper_dbl_ptr)->release_enable = true;
+        return SVT_ErrorNone;
+    }
+#endif
+
     // Queue the Fifo requesting the empty fifo
     svt_release_process(empty_fifo_ptr);
 
@@ -722,6 +852,19 @@ SvtErrorType svt_get_empty_object(Fifo* empty_fifo_ptr, ObjectWrapper** wrapper_
 SvtErrorType svt_get_full_object(Fifo* full_fifo_ptr, ObjectWrapper** wrapper_dbl_ptr) {
     SvtErrorType return_error = SVT_ErrorNone;
 
+#if CONFIG_SINGLE_THREAD_KERNEL
+    if (full_fifo_ptr->queue_ptr->single_thread_mode) {
+        *wrapper_dbl_ptr = NULL;
+        if (full_fifo_ptr->quit_signal) {
+            return SVT_NoErrorFifoShutdown;
+        }
+        if (!svt_fifo_has_items_st(full_fifo_ptr)) {
+            return SVT_ErrorInsufficientResources;
+        }
+        return svt_fifo_pop_front(full_fifo_ptr, wrapper_dbl_ptr);
+    }
+#endif
+
     // Queue the Fifo requesting the full fifo
     svt_release_process(full_fifo_ptr);
 
@@ -758,7 +901,16 @@ static bool svt_fifo_peak_front(Fifo* fifoPtr) {
 
 SvtErrorType svt_get_full_object_non_blocking(Fifo* full_fifo_ptr, ObjectWrapper** wrapper_dbl_ptr) {
     SvtErrorType return_error = SVT_ErrorNone;
-    bool         fifo_empty;
+#if CONFIG_SINGLE_THREAD_KERNEL
+    if (full_fifo_ptr->queue_ptr->single_thread_mode) {
+        *wrapper_dbl_ptr = NULL;
+        if (!full_fifo_ptr->quit_signal && svt_fifo_has_items_st(full_fifo_ptr)) {
+            svt_fifo_pop_front(full_fifo_ptr, wrapper_dbl_ptr);
+        }
+        return SVT_ErrorNone;
+    }
+#endif
+    bool fifo_empty;
     // Queue the Fifo requesting the full fifo
     svt_release_process(full_fifo_ptr);
 
@@ -783,3 +935,76 @@ SvtErrorType svt_get_full_object_non_blocking(Fifo* full_fifo_ptr, ObjectWrapper
 
     return return_error;
 }
+
+#if CONFIG_SINGLE_THREAD_KERNEL
+bool svt_fifo_has_items_st(const Fifo* fifo_ptr) {
+    return fifo_ptr->first_ptr != NULL || fifo_ptr->quit_signal;
+}
+
+static bool svt_circular_buffer_is_pristine(const CircularBuffer* buffer_ptr, uint32_t expected_count,
+                                            bool expect_objects) {
+    if (!buffer_ptr || buffer_ptr->current_count != expected_count ||
+        (buffer_ptr->buffer_total_count && !buffer_ptr->array_ptr)) {
+        return false;
+    }
+    for (uint32_t index = 0; index < buffer_ptr->buffer_total_count; ++index) {
+        if ((buffer_ptr->array_ptr[index] != NULL) != expect_objects) {
+            return false;
+        }
+    }
+    return true;
+}
+
+static bool svt_muxing_queue_is_pristine_st(const MuxingQueue* queue_ptr, uint32_t object_total_count,
+                                            bool is_empty_queue) {
+    if (!queue_ptr || !queue_ptr->single_thread_mode || queue_ptr->dispatcher || queue_ptr->lockout_mutex ||
+        !queue_ptr->object_queue || queue_ptr->object_queue->buffer_total_count != object_total_count ||
+        !svt_circular_buffer_is_pristine(
+            queue_ptr->object_queue, is_empty_queue ? object_total_count : 0, is_empty_queue) ||
+        !queue_ptr->process_queue || queue_ptr->process_queue->buffer_total_count != queue_ptr->process_total_count ||
+        !svt_circular_buffer_is_pristine(queue_ptr->process_queue, 0, false) ||
+        (!is_empty_queue && queue_ptr->process_total_count != 1) ||
+        (queue_ptr->process_total_count && !queue_ptr->process_fifo_ptr_array)) {
+        return false;
+    }
+
+    for (uint32_t index = 0; index < queue_ptr->process_total_count; ++index) {
+        const Fifo* fifo_ptr = queue_ptr->process_fifo_ptr_array[index];
+        if (!fifo_ptr || fifo_ptr->queue_ptr != queue_ptr || fifo_ptr->counting_semaphore || fifo_ptr->lockout_mutex ||
+            fifo_ptr->first_ptr || fifo_ptr->last_ptr || fifo_ptr->quit_signal) {
+            return false;
+        }
+    }
+    return true;
+}
+
+static bool svt_wrappers_are_pristine_st(const SystemResource* resource_ptr) {
+    if (!resource_ptr->object_total_count || !resource_ptr->wrapper_ptr_pool) {
+        return false;
+    }
+    for (uint32_t index = 0; index < resource_ptr->object_total_count; ++index) {
+        const ObjectWrapper* wrapper_ptr = resource_ptr->wrapper_ptr_pool[index];
+        if (!wrapper_ptr || wrapper_ptr->system_resource_ptr != resource_ptr || !wrapper_ptr->release_enable ||
+            wrapper_ptr->live_count != 0 || wrapper_ptr->next_ptr) {
+            return false;
+        }
+    }
+    return true;
+}
+
+SvtErrorType svt_system_resource_set_single_thread_mode(SystemResource* resource_ptr, SvtKernelDispatcher* dispatcher) {
+    if (!resource_ptr || !dispatcher ||
+        !svt_muxing_queue_is_pristine_st(resource_ptr->empty_queue, resource_ptr->object_total_count, true) ||
+        (resource_ptr->full_queue &&
+         !svt_muxing_queue_is_pristine_st(resource_ptr->full_queue, resource_ptr->object_total_count, false)) ||
+        !svt_wrappers_are_pristine_st(resource_ptr)) {
+        return SVT_ErrorBadParameter;
+    }
+
+    resource_ptr->empty_queue->dispatcher = dispatcher;
+    if (resource_ptr->full_queue) {
+        resource_ptr->full_queue->dispatcher = dispatcher;
+    }
+    return SVT_ErrorNone;
+}
+#endif

@@ -86,6 +86,10 @@
 #define CONFIG_ENABLE_FAST_LBD_TXFM         0
 #endif
 
+#ifndef CONFIG_SINGLE_THREAD_KERNEL
+#define CONFIG_SINGLE_THREAD_KERNEL         1
+#endif
+
 // clang-format on
 
 #endif // SVT_AV2_CONFIG_MACROS_H
