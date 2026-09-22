@@ -1269,7 +1269,7 @@ void svt_aom_full_cost(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* ca
     int                coeff_rate    = x->svt_rdoq_rate[0] + x->svt_rdoq_rate[1] + x->svt_rdoq_rate[2];
     if (is_inter_block(mbmi, xd->tree_type)) {
         // Decide if block should be signalled as skip_txfm (send no coeffs)
-        if (!xd->lossless[mbmi->segment_id] && ctx->blk_skip_decision) {
+        if (!xd->lossless[mbmi->segment_id]) {
             const uint64_t non_skip_cost = RDCOST(
                 lambda, (coeff_rate + ctx->md_rate_est_ctx->mode_costs.skip_txfm_cost[skip_txfm_ctx][0]), recon_dist);
 

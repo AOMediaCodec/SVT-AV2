@@ -908,12 +908,14 @@ void fast_loop_core(ModeDecisionCandidateBuffer* cand_bf, PictureControlSet* pcs
     ctx->uv_intra_comp_only = false;
     product_prediction_fun_table[SV1_is_inter_mode(cand->block_mi.mode) || cand->block_mi.use_intrabc](
         ctx->hbd_md, ctx, pcs, cand_bf);
-    if (ctx->mds0_use_hadamard_blk) {
-        uint32_t satd           = hadamard_path(cand_bf, ctx, input_pic, loc);
-        cand_bf->luma_fast_dist = satd;
-        //CHKN_10B_TODO: Verify that the SATD calculation is correctly normalized for 8/10-bit input.
-        luma_fast_dist = cand_bf->luma_fast_dist << 4;
-    } else {
+
+    //if (ctx->mds0_use_hadamard_blk) {
+    //    uint32_t satd           = hadamard_path(cand_bf, ctx, input_pic, loc);
+    //    cand_bf->luma_fast_dist = satd;
+    //    //CHKN_10B_TODO: Verify that the SATD calculation is correctly normalized for 8/10-bit input.
+    //    luma_fast_dist = cand_bf->luma_fast_dist << 4;
+    //} else
+    {
         // Distortion
         if (!ctx->hbd_md) {
             const AomVarianceFnPtr* fn_ptr = &svt_aom_mefn_ptr[ctx->blk_geom->bsize];
@@ -1805,8 +1807,10 @@ static void read_refine_me_mvs(PictureControlSet* pcs, ModeDecisionContext* ctx)
             me_mv.y                             = mv_cand.y * 8;
             clip_mv_on_pic_boundary(
                 ctx->blk_org_x, ctx->blk_org_y, blk_geom->bwidth, blk_geom->bheight, ref_pic, &me_mv.x, &me_mv.y);
-            // Set ref MV
-            {
+
+            if (ctx->shut_fast_rate) {
+                ctx->ref_mv.as_int = 0;
+            } else {
                 MACROBLOCKD* xd2 = &ctx->av2x->e_mbd;
 
                 MB_MODE_INFO mbmi;
@@ -3551,14 +3555,6 @@ static void convert_md_recon_16bit_to_8bit(PictureControlSet* pcs, ModeDecisionC
     svt_aom_un_pack2d(dst_16bit, dst_stride_16bit, dst, dst_stride, dst_nbit, dst_nbit_stride, uv_w, uv_h);
 }
 
-static void tx_shortcut_detector(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer** cand_bf_ptr_array) {
-    const BlockGeom* blk_geom           = ctx->blk_geom;
-    const uint64_t   best_md_stage_dist = cand_bf_ptr_array[ctx->mds0_best_idx]->luma_fast_dist;
-    const uint32_t   th_normalizer      = blk_geom->bheight * blk_geom->bwidth * ctx->qp_index;
-    ctx->use_tx_shortcuts_mds3          = (100 * best_md_stage_dist) <
-        (ctx->tx_shortcut_ctrls.use_mds3_shortcuts_th * th_normalizer);
-}
-
 void svt2_generate_mvp_table(ModeDecisionContext* ctx, PictureControlSet* pcs) {
     //CHKN TODO Update function for  Global , WRL, Skip-mode, RefMV Bank, TMVP
     const AV2_COMMON* const cm = pcs->ppcs->av2_cm;
@@ -3692,9 +3688,6 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     uint64_t best_md_stage_cost = (uint64_t)~0;
     ctx->mds0_best_idx          = 0;
     ctx->mds0_best_class_it     = 0;
-    // Enable Hadamard cost at block level only when enabled for the SB
-    // and when multiple fast candidates exist (no benefit for single candidate).
-    ctx->mds0_use_hadamard_blk = ctx->mds0_use_hadamard_sb && fast_candidate_total_count > 1;
     ctx->mds1_best_idx         = 0;
     ctx->mds1_best_class_it    = 0;
     ctx->perform_mds1          = 1;
@@ -3752,12 +3745,7 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     }
 
     post_mds0_nic_pruning(pcs, ctx, best_md_stage_cost);
-    // Use detector for applying TX shortcuts at MDS3; if MDS1 is performed, use that info to apply
-    // shortcuts instead of MDS0 info
 
-    if (ctx->perform_mds1 == 0 && ctx->tx_shortcut_ctrls.use_mds3_shortcuts_th > 0 && !ctx->mds0_use_hadamard_blk) {
-        tx_shortcut_detector(ctx, cand_bf_ptr_array);
-    }
     // 1st Full-Loop
     assert(IMPLIES(!ctx->perform_mds1, ctx->md_stage_1_total_count == 1));
     // If MDS1 is bypassed, don't update the best MD stage cost because the cost will be used in
@@ -4265,6 +4253,164 @@ int svt_aom_num_av2_partition_subblocks(PARTITION_TYPE partition) {
     return partition == PARTITION_NONE ? 1 : partition <= PARTITION_VERT ? 2 : 4;
 }
 
+/*
+ * Multi-Pass PD:
+ *
+ * PD_PASS_0 outputs a per-4x4 map of the blocks it selected in the SB.
+ * PD_PASS_1 uses this map to limit its partition search.
+ *
+ * For each node, PD_PASS_1 compares its width and height against the largest
+ * PD_PASS_0 block covering the same picture area. If a dimension is too large,
+ * PD_PASS_1 must choose a partition that reduces it. Without refinement, this
+ * reproduces the PD_PASS_0 partition path.
+ *
+ * Refinement expands the allowed search window around the PD_PASS_0 block:
+ * - refine_up allows larger square blocks
+ * - refine_down allows smaller square blocks
+ *
+ * Outside the window, PD_PASS_1 is forced toward it.
+ * At the bottom of the window, PD_PASS_1 codes the block whole.
+ * Inside the window, PD_PASS_1 searches normally.
+ *
+ * The refine_up/refine_down levels are stored per block in the PD_PASS_0 map.
+ * They are derived from how close PD_PASS_0's split vs. no-split decisions were.
+ *
+ * The comparison is based on picture area, not search path, so the rule also
+ * works when PD_PASS_1 reaches a node PD_PASS_0 did not visit directly.
+ *
+ * PD_PASS_1 is always left with at least one legal partition, except where
+ * bitstream or picture-boundary rules further restrict the choice.
+ */
+
+// Index of a 4x4 unit in ctx->pd0_info.
+static int pd0_decision_index(const ModeDecisionContext* ctx, int mi_row, int mi_col) {
+    const int row_in_sb = mi_row - (int)(ctx->sb_origin_y >> MI_SIZE_LOG2);
+    const int col_in_sb = mi_col - (int)(ctx->sb_origin_x >> MI_SIZE_LOG2);
+    assert(row_in_sb >= 0 && row_in_sb < MAX_MIB_SIZE && col_in_sb >= 0 && col_in_sb < MAX_MIB_SIZE);
+    return row_in_sb * MAX_MIB_SIZE + col_in_sb;
+}
+
+// Returns the deviation of mod_rdc from ref_rdc, in percent of ref_rdc cost; REFINE_DEVIATION_UNKNOWN_PCT if either input is invalid.
+static int get_refine_deviation_pct(RD_INFO ref_rdc, RD_INFO mod_rdc) {
+    if (!ref_rdc.valid || ref_rdc.rd_cost <= 0 || !mod_rdc.valid) {
+        return REFINE_DEVIATION_UNKNOWN_PCT;
+    }
+
+    return (int)MIN(MAX(((mod_rdc.rd_cost - ref_rdc.rd_cost) * 100) / ref_rdc.rd_cost, 0), REFINE_DEVIATION_MAX_PCT);
+}
+
+// Returns true if the deviation is too large for this refinement level; unknown deviation does not block refinement.
+static bool is_refinement_level_too_far(int deviation_pct, uint16_t max_deviation_pct) {
+    return deviation_pct != REFINE_DEVIATION_UNKNOWN_PCT && deviation_pct >= max_deviation_pct;
+}
+
+// Returns the nearest square parent.
+static const PC_TREE* get_nearest_square_parent(const PC_TREE* pc_tree) {
+    const PC_TREE* node = pc_tree->parent;
+
+    while (node != NULL) {
+        if (block_size_wide[node->bsize] == block_size_high[node->bsize]) {
+            return node;
+        }
+
+        node = node->parent;
+    }
+
+    // The block is already the largest square here.
+    return NULL;
+}
+
+// Returns how many levels PD_PASS_1 may refine upward from this block.
+static uint8_t get_refine_up_level(const PC_TREE* pc_tree, const DepthRefinementCtrls* ctrls) {
+    const PC_TREE* const parent = ctrls->max_up ? get_nearest_square_parent(pc_tree) : NULL;
+    if (!parent ||
+        is_refinement_level_too_far(get_refine_deviation_pct(parent->best_split_rdc, parent->no_split_rdc),
+                                    ctrls->up_th_1)) {
+        return 0;
+    }
+    if (ctrls->max_up == 1) {
+        return 1;
+    }
+
+    const PC_TREE* const grand_parent = get_nearest_square_parent(parent);
+    if (!grand_parent ||
+        is_refinement_level_too_far(get_refine_deviation_pct(grand_parent->best_split_rdc, grand_parent->no_split_rdc),
+                                    ctrls->up_th_2)) {
+        return 1;
+    }
+    if (ctrls->max_up == 2) {
+        return 2;
+    }
+
+    const PC_TREE* const great_grand_parent = get_nearest_square_parent(grand_parent);
+    if (!great_grand_parent ||
+        is_refinement_level_too_far(
+            get_refine_deviation_pct(great_grand_parent->best_split_rdc, great_grand_parent->no_split_rdc),
+            ctrls->up_th_3)) {
+        return 2;
+    }
+    return 3;
+}
+
+// Returns how many levels PD_PASS_1 may refine downward from this block.
+static uint8_t get_refine_down_level(const PC_TREE* pc_tree, const DepthRefinementCtrls* ctrls) {
+    if (!ctrls->max_down) {
+        return 0;
+    }
+
+    // best_split_rdc already includes the best split found anywhere below this
+    // block, so this deviation reflects all lower depths.
+    const int deviation = get_refine_deviation_pct(pc_tree->no_split_rdc, pc_tree->best_split_rdc);
+
+    if (is_refinement_level_too_far(deviation, ctrls->down_th_1)) {
+        return 0;
+    }
+    if (ctrls->max_down == 1 || is_refinement_level_too_far(deviation, ctrls->down_th_2)) {
+        return 1;
+    }
+    if (ctrls->max_down == 2 || is_refinement_level_too_far(deviation, ctrls->down_th_3)) {
+        return 2;
+    }
+    return 3;
+}
+
+static void svt_aom_record_pd0_info_recursive(const AV2_COMMON* const cm, ModeDecisionContext* ctx,
+                                              const PC_TREE* pc_tree) {
+    if (!pc_tree || pc_tree->partition == PARTITION_INVALID) {
+        return;
+    }
+
+    if (pc_tree->partition == PARTITION_NONE) {
+        // Store PD_PASS_0 decision info for each covered 4x4.
+        const DepthRefinementCtrls* const ctrls = &ctx->depth_refinement_ctrls;
+
+        Pd0Info pd0_info = {.bsize = pc_tree->bsize, .refine_up = ctrls->max_up, .refine_down = ctrls->max_down};
+
+        pd0_info.refine_up   = get_refine_up_level(pc_tree, ctrls);
+        pd0_info.refine_down = get_refine_down_level(pc_tree, ctrls);
+
+        const int mi_row_end = MIN(pc_tree->mi_row + mi_size_high[pc_tree->bsize], cm->mi_params.mi_rows);
+        const int mi_col_end = MIN(pc_tree->mi_col + mi_size_wide[pc_tree->bsize], cm->mi_params.mi_cols);
+
+        for (int mi_row = pc_tree->mi_row; mi_row < mi_row_end; mi_row++) {
+            for (int mi_col = pc_tree->mi_col; mi_col < mi_col_end; mi_col++) {
+                ctx->pd0_info[pd0_decision_index(ctx, mi_row, mi_col)] = pd0_info;
+            }
+        }
+        return;
+    }
+
+    for (int i = 0; i < svt_aom_num_av2_partition_subblocks(pc_tree->partition); i++) {
+        svt_aom_record_pd0_info_recursive(cm, ctx, pc_tree->split[pc_tree->partition][i]);
+    }
+}
+
+// Build the per-4x4 PD_PASS_0 decision map for the SB.
+void svt_aom_record_pd0_info(const AV2_COMMON* const cm, ModeDecisionContext* ctx, const PC_TREE* pc_tree) {
+    memset(ctx->pd0_info, BLOCK_INVALID, sizeof(ctx->pd0_info));
+    svt_aom_record_pd0_info_recursive(cm, ctx, pc_tree);
+}
+
 // Update partition_allowed to be true for allowable partitions, false otherwise.
 // Return the number of allowed partitions
 static int get_allowed_partitions(const AV2_COMMON* const cm, const PC_TREE* pc_tree,
@@ -4307,18 +4453,154 @@ static int get_allowed_partitions(const AV2_COMMON* const cm, const PC_TREE* pc_
     return allowed_part_count;
 }
 
+// Use the per-4x4 records in ctx->pd0_info to build one PD_PASS_0 decision
+// for the current block area.
+
+typedef struct Pd0BlockInfo {
+    uint16_t width;
+    uint16_t height;
+    uint8_t  refine_up;
+    uint8_t  refine_down;
+} Pd0BlockInfo;
+
+// Returns false if the area has no PD0 record, e.g. out of picture.
+static bool get_pd0_block_info(const AV2_COMMON* const cm, const ModeDecisionContext* ctx, int mi_row, int mi_col,
+                               BLOCK_SIZE bsize, Pd0BlockInfo* block_info) {
+    const int mi_row_end = MIN(mi_row + mi_size_high[bsize], cm->mi_params.mi_rows);
+    const int mi_col_end = MIN(mi_col + mi_size_wide[bsize], cm->mi_params.mi_cols);
+
+    // Initialize from the first valid PD0 record, then combine from there.
+    bool found = false;
+
+    for (int row = mi_row; row < mi_row_end; row++) {
+        for (int col = mi_col; col < mi_col_end; col++) {
+            const Pd0Info pd0_info = ctx->pd0_info[pd0_decision_index(ctx, row, col)];
+            if (pd0_info.bsize == BLOCK_INVALID) {
+                continue;
+            }
+
+            const uint16_t pd0_width  = block_size_wide[pd0_info.bsize];
+            const uint16_t pd0_height = block_size_high[pd0_info.bsize];
+
+            if (!found) {
+                *block_info = (Pd0BlockInfo){
+                    .width       = pd0_width,
+                    .height      = pd0_height,
+                    .refine_up   = pd0_info.refine_up,
+                    .refine_down = pd0_info.refine_down,
+                };
+                found = true;
+                continue;
+            }
+
+            // Track the largest PD0 block seen in the area so PD_PASS_1 can
+            // still recurse from it. Keep only refinement levels that all
+            // covered PD0 records agree on, since larger levels had worse
+            // BD-rate/speed tradeoffs.
+            block_info->width       = MAX(block_info->width, pd0_width);
+            block_info->height      = MAX(block_info->height, pd0_height);
+            block_info->refine_up   = MIN(block_info->refine_up, pd0_info.refine_up);
+            block_info->refine_down = MIN(block_info->refine_down, pd0_info.refine_down);
+        }
+    }
+
+    return found;
+}
+
+// Multi-Pass PD: derive the partitions allowed by PD_PASS_0's decision.
+// Returns partition_allowed unchanged if no PD_PASS_0 constraint applies.
+static int pd0_allowed_partitions(const PictureControlSet* pcs, const ModeDecisionContext* ctx, const PC_TREE* pc_tree,
+                                  const bool partition_allowed[ALL_PARTITION_TYPES], int allowed_part_count,
+                                  bool pd0_partition_allowed[ALL_PARTITION_TYPES]) {
+    Pd0BlockInfo block_info;
+    if (!get_pd0_block_info(pcs->ppcs->av2_cm, ctx, pc_tree->mi_row, pc_tree->mi_col, pc_tree->bsize, &block_info)) {
+        svt_memcpy(pd0_partition_allowed, partition_allowed, sizeof(bool) * ALL_PARTITION_TYPES);
+        return allowed_part_count;
+    }
+
+    // Compute the largest block PD_PASS_1 may test.
+    int max_width  = block_info.width;
+    int max_height = block_info.height;
+    if (block_info.refine_up) {
+        const int square =
+            (block_info.width == block_info.height ? block_info.width << 1 : MAX(block_info.width, block_info.height))
+            << (block_info.refine_up - 1);
+        max_width = max_height = square;
+    }
+
+    // Compute the smallest block PD_PASS_1 may test.
+    int min_width  = block_info.width;
+    int min_height = block_info.height;
+    if (block_info.refine_down) {
+        const int square = (block_info.width == block_info.height ? block_info.width >> 1
+                                                                  : MIN(block_info.width, block_info.height)) >>
+            (block_info.refine_down - 1);
+        min_width = min_height = MAX(square, MI_SIZE);
+    }
+
+    const int width  = block_size_wide[pc_tree->bsize];
+    const int height = block_size_high[pc_tree->bsize];
+
+    // Either force one partition, or allow splitting only in dimensions still
+    // above the minimum size.
+    PARTITION_TYPE forced_partition = PARTITION_INVALID;
+    bool           can_split_width  = false;
+    bool           can_split_height = false;
+
+    if (width > max_width || height > max_height) {
+        // The block is too large: move toward the allowed range.
+        if (width <= max_width || height <= max_height) {
+            forced_partition = width <= max_width ? PARTITION_HORZ : PARTITION_VERT;
+        } else if (partition_allowed[PARTITION_SPLIT]) {
+            forced_partition = PARTITION_SPLIT;
+        } else {
+            forced_partition = height >= width ? PARTITION_HORZ : PARTITION_VERT;
+        }
+    } else if (width <= min_width && height <= min_height) {
+        // The block is already at or below the minimum size.
+        forced_partition = PARTITION_NONE;
+    } else {
+        // Inside the allowed range: do not split below the minimum size.
+        can_split_width  = width > min_width;
+        can_split_height = height > min_height;
+    }
+
+    // Keep only partitions that match the PD0 width/height constraint.
+    int count = 0;
+    for (PARTITION_TYPE partition = PARTITION_NONE; partition < ALL_PARTITION_TYPES; partition++) {
+        const BLOCK_SIZE subsize         = get_partition_subsize(pc_tree->bsize, partition);
+        pd0_partition_allowed[partition] = partition_allowed[partition] && subsize != BLOCK_INVALID &&
+            (forced_partition != PARTITION_INVALID ? partition == forced_partition
+                                                   : (block_size_wide[subsize] == width || can_split_width) &&
+                     (block_size_high[subsize] == height || can_split_height));
+        count += pd0_partition_allowed[partition];
+    }
+
+    // Fall back to normative partition legality if the PD0 constraint would
+    // make the search non-conformant. This can happen at picture boundaries.
+    if (count == 0) {
+        svt_memcpy(pd0_partition_allowed, partition_allowed, sizeof(bool) * ALL_PARTITION_TYPES);
+        return allowed_part_count;
+    }
+
+    return count;
+}
+
 /*
  * Returns true if partition at (mi_row, mi_col) for pc_tree (bsize/region_type/chroma_ref_info) is
- * valid. Considers normative restrictions and MD speed features.
+ * valid. Considers normative restrictions, Multi-Pass PD and MD speed features.
  */
 static bool is_valid_av2_split_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_TREE* pc_tree,
                                          PARTITION_TYPE partition, int mi_row, int mi_col, int allowed_part_count,
                                          const bool           partition_allowed[ALL_PARTITION_TYPES],
                                          const PARTITION_TYPE best_partition,
-                                         const int            partition_rates[ALL_PARTITION_TYPES]) {
+                                         const int partition_rates[ALL_PARTITION_TYPES], bool use_pd0_info,
+                                         const bool pd0_partition_allowed[ALL_PARTITION_TYPES],
+                                         int        pd0_allowed_part_count) {
     if (!partition_allowed[partition]) {
         return false;
     }
+
     const AV2_COMMON* const cm    = pcs->ppcs->av2_cm;
     const BLOCK_SIZE bsize = pc_tree->bsize;
     // TODO: This needs modifying for uneven-4way partitions
@@ -4327,9 +4609,39 @@ static bool is_valid_av2_split_partition(PictureControlSet* pcs, ModeDecisionCon
         return false;
     }
 
+    // TODO: still rely on blk_geom which uses AV1 bsizes
+    if (av2_to_av1_bsize[subsize] == SV1_BLOCK_INVALID) {
+        return false;
+    }
+
+    // Intra prediction not supported for >64x64 blocks
+    const int max_dim = MAX(block_size_wide[subsize], block_size_high[subsize]);
+    if (pcs->slice_type == I_SLICE && partition == PARTITION_NONE && max_dim > 64) {
+        return false;
+    }
+
+    // split only allowed for 128x128 and 256x256
+    if (pcs->slice_type == I_SLICE && partition_allowed[PARTITION_SPLIT] && partition != PARTITION_SPLIT) {
+        assert(is_square_split_eligible(bsize, cm->sb_size));
+        return false;
+    }
+
     const int min_dim = MIN(block_size_wide[subsize], block_size_high[subsize]);
     if (!ctx->part_ctrls.enable_4xN_blocks && min_dim <= 4) {
         return false;
+    }
+
+    // Multi-Pass PD: hold the node to what PD_PASS_0's decision leaves it (pd0_allowed_partitions).
+    if (use_pd0_info) {
+        if (!pd0_partition_allowed[partition]) {
+            return false;
+        }
+        if (pd0_allowed_part_count == 1) {
+            return true;
+        }
+    }
+    if (allowed_part_count == 1 && partition_allowed[partition]) {
+        return true;
     }
 
     // Shortcuts for 4xN blocks for inter frames
@@ -4344,34 +4656,15 @@ static bool is_valid_av2_split_partition(PictureControlSet* pcs, ModeDecisionCon
         }
     }
 
-    // TODO: still rely on blk_geom which uses AV1 bsizes
-    if (av2_to_av1_bsize[subsize] == SV1_BLOCK_INVALID) {
-        return false;
-    }
-
-    // Intra prediction not supported for >64x64 blocks
-    const int max_dim = MAX(block_size_wide[subsize], block_size_high[subsize]);
-    if (pcs->slice_type == I_SLICE && partition == PARTITION_NONE && max_dim > 64) {
-        return false;
-    }
-
-    if (allowed_part_count == 1 && partition_allowed[partition]) {
-        return true;
-    }
-
-    // split only allowed for 128x128 and 256x256
-    if (pcs->slice_type == I_SLICE && partition_allowed[PARTITION_SPLIT] && partition != PARTITION_SPLIT) {
-        assert(is_square_split_eligible(bsize, cm->sb_size));
-        return false;
-    }
-
     if (ctx->part_ctrls.use_sq_only) {
+        // Only treat HORZ as an alternative if it is still allowed here.
+        const bool horz_allowed = partition_allowed[PARTITION_HORZ] &&
+            !(pc_tree->parent && pc_tree->parent->partition == PARTITION_HORZ);
         if ((partition == PARTITION_NONE && block_size_wide[subsize] != block_size_high[subsize]) ||
             (partition_allowed[PARTITION_SPLIT] && partition != PARTITION_SPLIT && partition != PARTITION_NONE) ||
             (partition > PARTITION_VERT && partition != PARTITION_SPLIT) ||
             (pc_tree->parent && partition == pc_tree->parent->partition && partition != PARTITION_SPLIT) ||
-            ((partition_allowed[PARTITION_HORZ] && block_size_wide[subsize] == block_size_high[subsize] &&
-              partition == PARTITION_VERT) &&
+            ((horz_allowed && block_size_wide[subsize] == block_size_high[subsize] && partition == PARTITION_VERT) &&
              (mi_row + mi_size_high[bsize] < cm->mi_params.mi_rows) &&
              (mi_col + mi_size_wide[bsize] < cm->mi_params.mi_cols))) {
             return false;
@@ -4470,6 +4763,15 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
     bool partition_allowed[ALL_PARTITION_TYPES] = {0};
     int  allowed_part_count                     = get_allowed_partitions(cm, pc_tree, partition_allowed);
 
+    // Multi-Pass PD: use PD_PASS_0's decision to constrain PD_PASS_1 search.
+    const bool use_pd0_info = ctx->pd_pass == PD_PASS_1 && pcs->ppcs->multi_pass_pd_level == MULTI_PASS_PD_ON;
+    bool       pd0_partition_allowed[ALL_PARTITION_TYPES];
+    int        pd0_allowed_part_count = 0;
+    if (use_pd0_info) {
+        pd0_allowed_part_count = pd0_allowed_partitions(
+            pcs, ctx, pc_tree, partition_allowed, allowed_part_count, pd0_partition_allowed);
+    }
+
     // Pre-compute the rates for all partitions
     int partition_rates[ALL_PARTITION_TYPES] = {0};
     if (allowed_part_count > 1) {
@@ -4504,7 +4806,8 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
     // clean state needed to reset before trying the next shape.
     svt_aom_copy_neighbour_arrays(pcs, ctx, MD_NEIGHBOR_ARRAY_INDEX, scratch_na_idx, pc_tree);
     for (PARTITION_TYPE partition = PARTITION_NONE; partition < ALL_PARTITION_TYPES; partition++) {
-        // Check if partition is allowed to be tested. Could be disallowed normatively or by speed features
+        // Check if partition is allowed to be tested. Could be disallowed normatively, by PD_PASS_0's
+        // decision, or by speed features
         if (!is_valid_av2_split_partition(pcs,
                                           ctx,
                                           pc_tree,
@@ -4514,7 +4817,10 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
                                           allowed_part_count,
                                           partition_allowed,
                                           best_partition,
-                                          partition_rates)) {
+                                          partition_rates,
+                                          use_pd0_info,
+                                          pd0_partition_allowed,
+                                          pd0_allowed_part_count)) {
             continue;
         }
         pc_tree->partition = partition;
@@ -4624,6 +4930,17 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
         first_shape_tested = true;
 
         if (valid_partition) {
+            // The two sides of this node's own decision, kept for the refinement derivation
+            // (svt_aom_record_pd0_info) and read by nothing else
+            RD_INFO* const partition_rdc = partition == PARTITION_NONE ? &pc_tree->no_split_rdc
+                                                                       : &pc_tree->best_split_rdc;
+
+            // Keep the best no-split or split cost for this node
+            if (!partition_rdc->valid || partition_cost < partition_rdc->rd_cost) {
+                partition_rdc->rd_cost = partition_cost;
+                partition_rdc->valid   = 1;
+            }
+
             // Only get here if all partitions are valid (and/or out of bounds).
             if (!pc_tree->rdc.valid || partition_cost < pc_tree->rdc.rd_cost) {
                 best_partition       = partition;

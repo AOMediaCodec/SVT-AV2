@@ -69,8 +69,10 @@ extern "C" {
 #define USE_IMPLICIT_OUTPUT 1 // Use implicit_output_picture logic. Avoid signaling SEF.
 #define UPDATE_DPB          1 // Update frames in DPB and add check when accessing those frames
 #define AVM_Q_QPS_CORE      1 // Use AVM's Q-index hierarchy (QPS) for CQP without stats-based boost enhancements
+
 #define CDF_MD_EC_DBG       0 // Compare MD/EC pre-update CDF values and adaptation state (--lp 1, single tile).
 #define DEBUG_REF_UNPACK    0 // Debug reference frame unpacking
+
 
 
 //FOR DEBUGGING - Do not remove
@@ -93,6 +95,9 @@ extern "C" {
 #define FTR_FRAME_RATE_ON_FLY_SAMPLE 0 // Sample functions to change frame rate
 #define FTR_PER_FRAME_QUALITY_SAMPLE 0 // Sample functions to compute PSNR per frame
 #endif
+
+#define CDF_MD_EC_DBG           0 // Compare MD/EC pre-update CDF values and adaptation state (--lp 1, single tile).
+
 // Scaling / temporal filtering debugging code
 #define DEBUG_SCALING           0
 #define DEBUG_TF                0

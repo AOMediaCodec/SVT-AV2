@@ -1663,6 +1663,13 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
         assert(0);
         break;
     }
+    // Set the Multi-Pass PD level
+    if (enc_mode <= ENC_M0) {
+        pcs->multi_pass_pd_level = MULTI_PASS_PD_ON;
+    } else {
+        pcs->multi_pass_pd_level = MULTI_PASS_PD_ON;
+    }
+
     // Set intra-bc level
     uint8_t intrabc_level = 0;
     if (sc_class1) {
@@ -1835,6 +1842,9 @@ void svt_aom_sig_deriv_multi_processes_rtc(SequenceControlSet* scs, PictureParen
         assert(0);
         break;
     }
+    // Set the Multi-Pass PD level
+    pcs->multi_pass_pd_level = MULTI_PASS_PD_ON;
+
     // Set intra-bc level
     uint8_t intrabc_level = 0;
     set_intrabc_level(pcs, intrabc_level);
@@ -1941,6 +1951,9 @@ void svt_aom_sig_deriv_multi_processes_allintra(SequenceControlSet* scs, Picture
     const ResolutionRange input_resolution = pcs->input_resolution;
     const uint8_t         fast_decode      = scs->static_config.fast_decode;
     const uint8_t         sc_class1        = pcs->sc_class1;
+
+    // Set the Multi-Pass PD level
+    pcs->multi_pass_pd_level = MULTI_PASS_PD_ON;
 
     // Set intra-bc level
     uint8_t intrabc_level;
@@ -4228,7 +4241,6 @@ void svt_aom_set_dist_based_ref_pruning_controls(ModeDecisionContext* ctx, uint8
         ref_pruning_ctrls->closest_refs[WARP_GROUP]          = 1;
         ref_pruning_ctrls->closest_refs[INTER_INTRA_GROUP]   = 1;
         ref_pruning_ctrls->closest_refs[INTER_COMP_GROUP]    = 1;
-
         break;
 
     case 2:
@@ -4259,7 +4271,6 @@ void svt_aom_set_dist_based_ref_pruning_controls(ModeDecisionContext* ctx, uint8
         ref_pruning_ctrls->closest_refs[WARP_GROUP]          = 1;
         ref_pruning_ctrls->closest_refs[INTER_INTRA_GROUP]   = 1;
         ref_pruning_ctrls->closest_refs[INTER_COMP_GROUP]    = 1;
-
         break;
     case 3:
         ref_pruning_ctrls->enabled          = 1;
@@ -4289,7 +4300,6 @@ void svt_aom_set_dist_based_ref_pruning_controls(ModeDecisionContext* ctx, uint8
         ref_pruning_ctrls->closest_refs[WARP_GROUP]          = 1;
         ref_pruning_ctrls->closest_refs[INTER_INTRA_GROUP]   = 1;
         ref_pruning_ctrls->closest_refs[INTER_COMP_GROUP]    = 1;
-
         break;
     case 4:
         ref_pruning_ctrls->enabled          = 1;
@@ -4319,7 +4329,6 @@ void svt_aom_set_dist_based_ref_pruning_controls(ModeDecisionContext* ctx, uint8
         ref_pruning_ctrls->closest_refs[WARP_GROUP]          = 1;
         ref_pruning_ctrls->closest_refs[INTER_INTRA_GROUP]   = 1;
         ref_pruning_ctrls->closest_refs[INTER_COMP_GROUP]    = 1;
-
         break;
     case 5:
         ref_pruning_ctrls->enabled                              = 1;
@@ -4348,7 +4357,6 @@ void svt_aom_set_dist_based_ref_pruning_controls(ModeDecisionContext* ctx, uint8
         ref_pruning_ctrls->closest_refs[WARP_GROUP]          = 1;
         ref_pruning_ctrls->closest_refs[INTER_INTRA_GROUP]   = 1;
         ref_pruning_ctrls->closest_refs[INTER_COMP_GROUP]    = 1;
-
         break;
     case 6:
         ref_pruning_ctrls->enabled                              = 1;
@@ -4405,7 +4413,6 @@ void svt_aom_set_dist_based_ref_pruning_controls(ModeDecisionContext* ctx, uint8
         ref_pruning_ctrls->closest_refs[WARP_GROUP]          = 1;
         ref_pruning_ctrls->closest_refs[INTER_INTRA_GROUP]   = 1;
         ref_pruning_ctrls->closest_refs[INTER_COMP_GROUP]    = 1;
-
         break;
     case 8:
         ref_pruning_ctrls->enabled          = 1;
@@ -4836,48 +4843,6 @@ static void set_intra_ctrls(PictureControlSet* pcs, ModeDecisionContext* ctx, ui
     ctx->skip_intra = pcs->skip_intra;
 }
 
-static void set_tx_shortcut_ctrls(PictureControlSet* pcs, ModeDecisionContext* ctx, uint8_t tx_shortcut_level) {
-    PictureParentControlSet* ppcs  = pcs->ppcs;
-    TxShortcutCtrls*         ctrls = &ctx->tx_shortcut_ctrls;
-
-    switch (tx_shortcut_level) {
-    case 0:
-        ctrls->bypass_tx_th          = 0;
-        ctrls->apply_pf_on_coeffs    = 0;
-        ctrls->use_mds3_shortcuts_th = 0;
-        ctrls->chroma_detector_level = 0;
-        break;
-    case 1:
-        ctrls->bypass_tx_th          = 4;
-        ctrls->apply_pf_on_coeffs    = 1;
-        ctrls->use_mds3_shortcuts_th = 0;
-        ctrls->chroma_detector_level = 1;
-        break;
-    case 2:
-        ctrls->bypass_tx_th          = 1;
-        ctrls->apply_pf_on_coeffs    = 1;
-        ctrls->use_mds3_shortcuts_th = 0;
-        ctrls->chroma_detector_level = 1;
-        break;
-    case 3:
-        ctrls->bypass_tx_th          = 1;
-        ctrls->apply_pf_on_coeffs    = 1;
-        ctrls->use_mds3_shortcuts_th = 10;
-        ctrls->chroma_detector_level = 1;
-        break;
-    default:
-        assert(0);
-        break;
-    }
-
-    // Chroma detector should be used in M11 and below (at least in REF frames) to prevent blurring artifacts in some clips
-    if (tx_shortcut_level && !ppcs->is_highest_layer && pcs->enc_mode <= ENC_M9) {
-        assert(ctrls->chroma_detector_level &&
-               "Chroma detector should be used for ref frames in low presets to prevent blurring "
-               "artifacts.");
-    }
-}
-
 static void set_mds0_controls(ModeDecisionContext* ctx, uint8_t mds0_level) {
     Mds0Ctrls* ctrls = &ctx->mds0_ctrls;
     switch (mds0_level) {
@@ -4944,6 +4909,101 @@ static void get_max_block_size_allintra(PictureControlSet* pcs, ModeDecisionCont
     ctx->max_block_size = (variance <= var_th_cap) ? pcs->scs->super_block_size : pcs->scs->super_block_size >> 1;
 }
 
+// Multi-Pass PD: how far PD_PASS_1 may refine around the block PD_PASS_0 chose, and how close PD_PASS_0's
+// own decision has to have been for it to be allowed that far (svt_aom_record_pd0_info). Level 0 replays
+// PD_PASS_0's decision exactly.
+// Returns th scaled by the QP-based weight. The never-deny sentinel is passed through untouched:
+// scaling it would leave a real limit behind, and a level that asks for no limit means it.
+static uint16_t scale_depth_refinement_th(uint16_t th, uint32_t q_weight, uint32_t q_weight_denom) {
+    if (th == DEPTH_REFINE_MAX_DEVIATION_PCT) {
+        return th;
+    }
+
+    return (uint16_t)DIVIDE_AND_ROUND(th * q_weight, q_weight_denom);
+}
+
+static void set_block_based_depth_refinement_controls(SequenceControlSet* scs, DepthRefinementCtrls* ctrls,
+                                                      uint8_t depth_refinement_level) {
+    // enc_mode can change mid-stream, so a threshold this level does not set could still hold the
+    // value a previous level left, already scaled once. Start clean.
+    *ctrls = (DepthRefinementCtrls){0};
+
+    switch (depth_refinement_level) {
+    case 0:
+        ctrls->max_up   = 0;
+        ctrls->max_down = 0;
+        break;
+    case 1:
+        ctrls->max_up    = 3;
+        ctrls->max_down  = 3;
+        ctrls->up_th_1   = DEPTH_REFINE_MAX_DEVIATION_PCT;
+        ctrls->up_th_2   = DEPTH_REFINE_MAX_DEVIATION_PCT;
+        ctrls->up_th_3   = DEPTH_REFINE_MAX_DEVIATION_PCT;
+        ctrls->down_th_1 = DEPTH_REFINE_MAX_DEVIATION_PCT;
+        ctrls->down_th_2 = DEPTH_REFINE_MAX_DEVIATION_PCT;
+        ctrls->down_th_3 = DEPTH_REFINE_MAX_DEVIATION_PCT;
+        ctrls->q_weight  = 0;
+        break;
+    case 2:
+        ctrls->max_up    = 2;
+        ctrls->max_down  = 2;
+        ctrls->up_th_1   = DEPTH_REFINE_MAX_DEVIATION_PCT;
+        ctrls->up_th_2   = 125;
+        ctrls->down_th_1 = DEPTH_REFINE_MAX_DEVIATION_PCT;
+        ctrls->down_th_2 = 100;
+        ctrls->q_weight  = 1;
+        break;
+    case 3:
+        ctrls->max_up    = 2;
+        ctrls->max_down  = 2;
+        ctrls->up_th_1   = 150;
+        ctrls->up_th_2   = 125;
+        ctrls->down_th_1 = 125;
+        ctrls->down_th_2 = 100;
+        ctrls->q_weight  = 1;
+        break;
+    case 4:
+        ctrls->max_up    = 2;
+        ctrls->max_down  = 2;
+        ctrls->up_th_1   = 100;
+        ctrls->up_th_2   = 75;
+        ctrls->down_th_1 = 75;
+        ctrls->down_th_2 = 50;
+        ctrls->q_weight  = 1;
+        break;
+    case 5:
+        ctrls->max_up    = 1;
+        ctrls->max_down  = 1;
+        ctrls->up_th_1   = 75;
+        ctrls->down_th_1 = 50;
+        ctrls->q_weight  = 1;
+        break;
+    default:
+        assert(0);
+        break;
+    }
+
+    // The weight only ever shrinks a threshold, and it shrinks it hardest at low QP, so refinement is
+    // held close to PD_PASS_0's decision there and left wide at high QP, where PD_PASS_0 codes large
+    // blocks and its choice is the least reliable.
+    if (ctrls->q_weight) {
+        uint32_t q_weight, q_weight_denom;
+        svt_aom_get_qp_based_th_scaling_factors(scs->qp_based_th_scaling_ctrls.depths_qp_based_th_scaling,
+                                                &q_weight,
+                                                &q_weight_denom,
+                                                scs->static_config.qp,
+                                                scs->static_config.encoder_bit_depth);
+
+        ctrls->up_th_1 = scale_depth_refinement_th(ctrls->up_th_1, q_weight, q_weight_denom);
+        ctrls->up_th_2 = scale_depth_refinement_th(ctrls->up_th_2, q_weight, q_weight_denom);
+        ctrls->up_th_3 = scale_depth_refinement_th(ctrls->up_th_3, q_weight, q_weight_denom);
+
+        ctrls->down_th_1 = scale_depth_refinement_th(ctrls->down_th_1, q_weight, q_weight_denom);
+        ctrls->down_th_2 = scale_depth_refinement_th(ctrls->down_th_2, q_weight, q_weight_denom);
+        ctrls->down_th_3 = scale_depth_refinement_th(ctrls->down_th_3, q_weight, q_weight_denom);
+    }
+}
+
 /*
  * Generate per-SB MD settings (do not change per-PD)
  */
@@ -4956,6 +5016,18 @@ void svt_aom_sig_deriv_enc_dec_common(SequenceControlSet* scs, PictureControlSet
         : rtc_tune            ? get_partition_level_rtc(enc_mode)
                               : get_partition_level_default(enc_mode);
     set_partition_ctrls(&ctx->part_ctrls, part_level);
+
+    // Multi-Pass PD: set depth_refinement_level.
+    int depth_refinement_level;
+    if (enc_mode <= ENC_M0) {
+        depth_refinement_level = 2;
+    } else if (enc_mode <= ENC_M1) {
+        depth_refinement_level = 3;
+    } else {
+        depth_refinement_level = 4;
+    }
+
+    set_block_based_depth_refinement_controls(scs, &ctx->depth_refinement_ctrls, depth_refinement_level);
 
     ctx->depth_removal_ctrls.disallow_below_64x64 = 0;
     ctx->depth_removal_ctrls.disallow_below_32x32 = 0;
@@ -5151,71 +5223,71 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
     PictureParentControlSet* ppcs              = pcs->ppcs;
     const uint32_t           encoder_bit_depth = pcs->scs->static_config.encoder_bit_depth;
 
-    svt_aom_set_nic_controls(ctx, pcs->nic_level);
+    PdPass pd_pass = ctx->pd_pass;
 
-    svt_aom_set_txt_controls(ctx, pcs->txt_level, encoder_bit_depth);
-    set_tx_shortcut_ctrls(pcs, ctx, pcs->tx_shortcut_level);
+    svt_aom_set_nic_controls(ctx, pd_pass == PD_PASS_0 ? 11 : pcs->nic_level);
 
-    set_interpolation_search_level_ctrls(ctx, pcs->interpolation_search_level);
+    svt_aom_set_txt_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->txt_level, encoder_bit_depth);
 
-    svt_aom_set_chroma_controls(ctx, pcs->chroma_level);
+    set_interpolation_search_level_ctrls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->interpolation_search_level);
 
-    set_cfl_ctrls(ctx, pcs->cfl_level);
-    set_mhccp_ctrls(ctx, pcs->mhccp_level);
-    ctx->global_mv_injection             = ppcs->gm_ctrls.enabled;
-    ctx->new_nearest_injection           = 1;
-    ctx->new_nearest_near_comb_injection = pcs->new_nearest_near_comb_injection;
+    svt_aom_set_chroma_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->chroma_level);
+    set_cfl_ctrls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->cfl_level);
+    set_mhccp_ctrls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->mhccp_level);
 
-    //set Warped-Motion controls from Picture level.
-    svt_aom_set_wm_controls(ctx, pcs->wm_level);
-    svt_aom_set_cwp_controls(ctx, pcs->cwp_level);
-    svt_aom_set_mrls_controls(ctx, pcs->mrls_level);
-    set_jmvd_controls(pcs, ctx, pcs->jmvd_level);
-    set_amvd_controls(ctx, pcs->amvd_level);
+    ctx->global_mv_injection = pd_pass == PD_PASS_0 ? 0 : ppcs->gm_ctrls.enabled;
+    ctx->skip_mode_injection = 1; // Skip mode injection is needed for PD_PASS_0
+    ctx->near_injection      = pd_pass == PD_PASS_0 ? 0 : 1;
+    ctx->new_near_injection  = pd_pass == PD_PASS_0 ? 0 : 1;
+    ctx->tip_injection       = pd_pass == PD_PASS_0 ? 0 : 1;
 
-    ctx->unipred3x3_injection = pcs->unipred3x3_injection;
-    svt_aom_set_bipred3x3_controls(ctx, pcs->bipred3x3_injection);
-    set_inter_comp_controls(ctx, pcs->inter_compound_mode);
+    ctx->reduce_comp_refs_near_near = !(enc_mode <= ENC_M1);
+
+    svt_aom_set_wm_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->wm_level);
+    svt_aom_set_cwp_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->cwp_level);
+    svt_aom_set_mrls_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->mrls_level);
+    set_jmvd_controls(pcs, ctx, pd_pass == PD_PASS_0 ? 0 : pcs->jmvd_level);
+    set_amvd_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->amvd_level);
+
+    ctx->unipred3x3_injection = pd_pass == PD_PASS_0 ? 0 : pcs->unipred3x3_injection;
+    svt_aom_set_bipred3x3_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->bipred3x3_injection);
+    set_inter_comp_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->inter_compound_mode);
     svt_aom_set_dist_based_ref_pruning_controls(ctx, pcs->dist_based_ref_pruning);
-    // Only prune NEAR_NEARMV compound candidates at M1 and up
-#if SHIFT_M1_TO_M2
-    ctx->ref_pruning_ctrls.reduce_comp_refs_near_near = enc_mode >= ENC_M2;
-#else
-    ctx->ref_pruning_ctrls.reduce_comp_refs_near_near = enc_mode >= ENC_M1;
-#endif
+
     set_spatial_sse_full_loop_level(ctx, pcs->spatial_sse_full_loop_level);
-    if (ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1) {
-        ctx->blk_skip_decision = true;
-    } else {
-        ctx->blk_skip_decision = false;
-    }
 
-    set_rdoq_controls(ctx, pcs->rdoq_level);
-    set_tcq_controls(ctx, pcs->tcq_level, pcs->scs->static_config.encoder_bit_depth);
-    set_inter_intra_ctrls(ctx, pcs->inter_intra_level);
-    set_txs_controls(pcs, ctx, pcs->txs_level);
-    // Set md_allow_intrabc @ MD
-    ctx->md_allow_intrabc = pcs->ppcs->av2_cm->features.allow_intrabc;
+    set_rdoq_controls(ctx, ctx->pd_pass == PD_PASS_0 ? 0 : pcs->rdoq_level);
+    set_tcq_controls(ctx, ctx->pd_pass == PD_PASS_0 ? 0 : pcs->tcq_level, pcs->scs->static_config.encoder_bit_depth);
+    set_inter_intra_ctrls(ctx, ctx->pd_pass == PD_PASS_0 ? 0 : pcs->inter_intra_level);
+    set_txs_controls(pcs, ctx, ctx->pd_pass == PD_PASS_0 ? 0 : pcs->txs_level);
 
-    // Set md_palette_level @ MD
-    ctx->md_palette_level = pcs->ppcs->palette_level;
+    ctx->md_allow_intrabc = pd_pass == PD_PASS_0 ? 0 : pcs->ppcs->av2_cm->features.allow_intrabc;
+    ctx->md_palette_level = pd_pass == PD_PASS_0 ? 0 : pcs->ppcs->palette_level;
 
     uint8_t pf_level = 1;
     set_pf_controls(ctx, pf_level);
 
-    md_nsq_motion_search_controls(ctx, pcs->md_nsq_mv_search_level);
-    svt_aom_md_pme_search_controls(ctx, pcs->md_pme_level);
-    uint8_t me_subpel_level = 0;
-    if (enc_mode <= ENC_M3) {
-        me_subpel_level = 1;
-    } else if (enc_mode <= ENC_M8) {
-        me_subpel_level = 3;
+    md_nsq_motion_search_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->md_nsq_mv_search_level);
+    svt_aom_md_pme_search_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->md_pme_level);
+    uint8_t me_subpel_level;
+    if (pd_pass == PD_PASS_0) {
+        if (enc_mode <= ENC_M1) {
+            me_subpel_level = 1;
+        } else {
+            me_subpel_level = 5;
+        }
     } else {
-        me_subpel_level = 5;
+        if (enc_mode <= ENC_M3) {
+            me_subpel_level = 1;
+        } else if (enc_mode <= ENC_M8) {
+            me_subpel_level = 3;
+        } else {
+            me_subpel_level = 5;
+        }
     }
     md_subpel_me_controls(ctx, me_subpel_level);
 
-    uint8_t pme_subpel_level = 0;
+    uint8_t pme_subpel_level;
     if (enc_mode <= ENC_M5) {
         pme_subpel_level = 1;
     } else {
@@ -5225,18 +5297,12 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
     uint8_t rate_est_level = pcs->rate_est_level;
     set_rate_est_ctrls(ctx, rate_est_level);
 
-    // set at pic-level b/c feature depends on some pic-level initializations
     ctx->approx_inter_rate = pcs->approx_inter_rate;
-    // Use coeff rate and slit flag rate only (i.e. no fast rate)
     ctx->shut_fast_rate = false;
 
-    // intra_level must be greater than 0 for I_SLICE
-    uint8_t intra_level                = pcs->intra_level;
+    uint8_t intra_level                = pd_pass == PD_PASS_0 ? MAX_INTRA_LEVEL - 1 : pcs->intra_level;
     uint8_t dist_based_ang_intra_level = pcs->dist_based_ang_intra_level;
     set_intra_ctrls(pcs, ctx, intra_level, dist_based_ang_intra_level);
-
-    // Use Hadamard at MDS0
-    ctx->mds0_use_hadamard_sb = false;
 
     set_mds0_controls(ctx, pcs->mds0_level);
     ctx->tune_ssim_level = SSIM_LVL_0;
@@ -5246,72 +5312,72 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
     EncMode                  enc_mode          = pcs->enc_mode;
     PictureParentControlSet* ppcs              = pcs->ppcs;
     const uint8_t            sc_class1         = ppcs->sc_class1;
-    const bool               flat_rtc          = pcs->scs->use_flat_ipp;
     const uint32_t           encoder_bit_depth = pcs->scs->static_config.encoder_bit_depth;
 
-    svt_aom_set_nic_controls(ctx, pcs->nic_level);
+    PdPass pd_pass = ctx->pd_pass;
 
-    svt_aom_set_txt_controls(ctx, pcs->txt_level, encoder_bit_depth);
-    set_tx_shortcut_ctrls(pcs, ctx, pcs->tx_shortcut_level);
+    svt_aom_set_nic_controls(ctx, pd_pass == PD_PASS_0 ? 11 : pcs->nic_level);
 
-    set_interpolation_search_level_ctrls(ctx, pcs->interpolation_search_level);
+    svt_aom_set_txt_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->txt_level, encoder_bit_depth);
 
-    svt_aom_set_chroma_controls(ctx, pcs->chroma_level);
+    set_interpolation_search_level_ctrls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->interpolation_search_level);
 
-    set_cfl_ctrls(ctx, pcs->cfl_level);
-    set_mhccp_ctrls(ctx, pcs->mhccp_level);
-    ctx->global_mv_injection             = ppcs->gm_ctrls.enabled;
-    ctx->new_nearest_injection           = 1;
-    ctx->new_nearest_near_comb_injection = pcs->new_nearest_near_comb_injection;
+    svt_aom_set_chroma_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->chroma_level);
+    set_cfl_ctrls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->cfl_level);
+    set_mhccp_ctrls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->mhccp_level);
 
-    //set Warped-Motion controls from Picture level.
-    svt_aom_set_wm_controls(ctx, pcs->wm_level);
-    svt_aom_set_cwp_controls(ctx, pcs->cwp_level);
-    svt_aom_set_mrls_controls(ctx, pcs->mrls_level);
-    set_jmvd_controls(pcs, ctx, pcs->jmvd_level);
-    set_amvd_controls(ctx, pcs->amvd_level);
+    ctx->global_mv_injection = pd_pass == PD_PASS_0 ? 0 : ppcs->gm_ctrls.enabled;
 
-    ctx->unipred3x3_injection = pcs->unipred3x3_injection;
-    svt_aom_set_bipred3x3_controls(ctx, pcs->bipred3x3_injection);
-    set_inter_comp_controls(ctx, pcs->inter_compound_mode);
+    ctx->skip_mode_injection = 1; // Skip mode injection is needed for PD_PASS_0
+    ctx->near_injection      = pd_pass == PD_PASS_0 ? 0 : 1;
+    ctx->new_near_injection  = pd_pass == PD_PASS_0 ? 0 : 1;
+    ctx->tip_injection       = pd_pass == PD_PASS_0 ? 0 : 1;
+
+    ctx->reduce_comp_refs_near_near = !(enc_mode <= ENC_M1);
+
+    svt_aom_set_wm_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->wm_level);
+    svt_aom_set_cwp_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->cwp_level);
+    svt_aom_set_mrls_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->mrls_level);
+    set_jmvd_controls(pcs, ctx, pd_pass == PD_PASS_0 ? 0 : pcs->jmvd_level);
+    set_amvd_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->amvd_level);
+
+    ctx->unipred3x3_injection = pd_pass == PD_PASS_0 ? 0 : pcs->unipred3x3_injection;
+    svt_aom_set_bipred3x3_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->bipred3x3_injection);
+    set_inter_comp_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->inter_compound_mode);
     svt_aom_set_dist_based_ref_pruning_controls(ctx, pcs->dist_based_ref_pruning);
-    // Only prune NEAR_NEARMV compound candidates at M1 and up
-#if SHIFT_M1_TO_M2
-    ctx->ref_pruning_ctrls.reduce_comp_refs_near_near = enc_mode >= ENC_M1;
-#else
-    ctx->ref_pruning_ctrls.reduce_comp_refs_near_near = enc_mode >= ENC_M1;
-#endif
+
     set_spatial_sse_full_loop_level(ctx, pcs->spatial_sse_full_loop_level);
-    if (ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1) {
-        ctx->blk_skip_decision = true;
-    } else {
-        ctx->blk_skip_decision = false;
-    }
 
-    set_rdoq_controls(ctx, pcs->rdoq_level);
-    set_tcq_controls(ctx, pcs->tcq_level, pcs->scs->static_config.encoder_bit_depth);
-    set_inter_intra_ctrls(ctx, pcs->inter_intra_level);
-    set_txs_controls(pcs, ctx, pcs->txs_level);
-    // Set md_allow_intrabc @ MD
-    ctx->md_allow_intrabc = pcs->ppcs->av2_cm->features.allow_intrabc;
+    set_rdoq_controls(ctx, ctx->pd_pass == PD_PASS_0 ? 0 : pcs->rdoq_level);
+    set_tcq_controls(ctx, ctx->pd_pass == PD_PASS_0 ? 0 : pcs->tcq_level, pcs->scs->static_config.encoder_bit_depth);
+    set_inter_intra_ctrls(ctx, ctx->pd_pass == PD_PASS_0 ? 0 : pcs->inter_intra_level);
+    set_txs_controls(pcs, ctx, ctx->pd_pass == PD_PASS_0 ? 0 : pcs->txs_level);
 
-    // Set md_palette_level @ MD
-    ctx->md_palette_level = pcs->ppcs->palette_level;
+    ctx->md_allow_intrabc = ctx->pd_pass == PD_PASS_0 ? 0 : pcs->ppcs->av2_cm->features.allow_intrabc;
+    ctx->md_palette_level = ctx->pd_pass == PD_PASS_0 ? 0 : pcs->ppcs->palette_level;
 
     uint8_t pf_level = 1;
     set_pf_controls(ctx, pf_level);
 
-    md_nsq_motion_search_controls(ctx, pcs->md_nsq_mv_search_level);
-    svt_aom_md_pme_search_controls(ctx, pcs->md_pme_level);
-    uint8_t me_subpel_level = 0;
-    if ((!flat_rtc && enc_mode <= ENC_M9) || (flat_rtc && enc_mode <= ENC_M8)) {
-        me_subpel_level = 2;
+    md_nsq_motion_search_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->md_nsq_mv_search_level);
+    svt_aom_md_pme_search_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->md_pme_level);
+    uint8_t me_subpel_level;
+    if (pd_pass == PD_PASS_0) {
+        if (enc_mode <= ENC_M1) {
+            me_subpel_level = 2;
+        } else {
+            me_subpel_level = 5;
+        }
     } else {
-        me_subpel_level = 5;
+        if (enc_mode <= ENC_M9) {
+            me_subpel_level = 2;
+        } else {
+            me_subpel_level = 5;
+        }
     }
     md_subpel_me_controls(ctx, me_subpel_level);
 
-    uint8_t pme_subpel_level = 0;
+    uint8_t pme_subpel_level;
     if (sc_class1) {
         if (enc_mode <= ENC_M7) {
             pme_subpel_level = 2;
@@ -5327,18 +5393,12 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
     uint8_t rate_est_level = pcs->rate_est_level;
     set_rate_est_ctrls(ctx, rate_est_level);
 
-    // set at pic-level b/c feature depends on some pic-level initializations
     ctx->approx_inter_rate = pcs->approx_inter_rate;
-    // Use coeff rate and slit flag rate only (i.e. no fast rate)
     ctx->shut_fast_rate = false;
 
-    // intra_level must be greater than 0 for I_SLICE
-    uint8_t intra_level                = pcs->intra_level;
+    uint8_t intra_level                = pd_pass == PD_PASS_0 ? MAX_INTRA_LEVEL - 1 : pcs->intra_level;
     uint8_t dist_based_ang_intra_level = pcs->dist_based_ang_intra_level;
     set_intra_ctrls(pcs, ctx, intra_level, dist_based_ang_intra_level);
-
-    // Use Hadamard at MDS0
-    ctx->mds0_use_hadamard_sb = false;
 
     set_mds0_controls(ctx, pcs->mds0_level);
     ctx->tune_ssim_level = SSIM_LVL_0;
@@ -5347,48 +5407,43 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
 void svt_aom_sig_deriv_enc_dec_allintra(PictureControlSet* pcs, ModeDecisionContext* ctx) {
     const uint32_t encoder_bit_depth = pcs->scs->static_config.encoder_bit_depth;
 
-    svt_aom_set_nic_controls(ctx, pcs->nic_level);
+    PdPass pd_pass = ctx->pd_pass;
 
-    svt_aom_set_txt_controls(ctx, pcs->txt_level, encoder_bit_depth);
-    set_tx_shortcut_ctrls(pcs, ctx, pcs->tx_shortcut_level);
+    svt_aom_set_nic_controls(ctx, pd_pass == PD_PASS_0 ? 11 : pcs->nic_level);
+
+    svt_aom_set_txt_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->txt_level, encoder_bit_depth);
 
     set_interpolation_search_level_ctrls(ctx, 0);
 
-    svt_aom_set_chroma_controls(ctx, pcs->chroma_level);
-
-    set_cfl_ctrls(ctx, pcs->cfl_level);
-    set_mhccp_ctrls(ctx, pcs->mhccp_level);
+    svt_aom_set_chroma_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->chroma_level);
+    set_cfl_ctrls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->cfl_level);
+    set_mhccp_ctrls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->mhccp_level);
 
     ctx->global_mv_injection             = 0;
-    ctx->new_nearest_injection           = 0;
-    ctx->new_nearest_near_comb_injection = 0;
+    ctx->skip_mode_injection             = 0;
+    ctx->near_injection                  = 0;
+    ctx->new_near_injection              = 0;
+    ctx->tip_injection                   = 0;
     svt_aom_set_wm_controls(ctx, 0);
     svt_aom_set_cwp_controls(ctx, 0);
-    svt_aom_set_mrls_controls(ctx, pcs->mrls_level);
-    set_jmvd_controls(pcs, ctx, pcs->jmvd_level);
-    set_amvd_controls(ctx, pcs->amvd_level);
+    svt_aom_set_mrls_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->mrls_level);
+    set_jmvd_controls(pcs, ctx, pd_pass == PD_PASS_0 ? 0 : pcs->jmvd_level);
+    set_amvd_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->amvd_level);
     ctx->unipred3x3_injection = 0;
     svt_aom_set_bipred3x3_controls(ctx, 0);
     set_inter_comp_controls(ctx, 0);
     svt_aom_set_dist_based_ref_pruning_controls(ctx, 0);
-    ctx->ref_pruning_ctrls.reduce_comp_refs_near_near = 0;
 
     set_spatial_sse_full_loop_level(ctx, pcs->spatial_sse_full_loop_level);
-    if (ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1) {
-        ctx->blk_skip_decision = true;
-    } else {
-        ctx->blk_skip_decision = false;
-    }
 
-    set_rdoq_controls(ctx, pcs->rdoq_level);
-    set_tcq_controls(ctx, pcs->tcq_level, pcs->scs->static_config.encoder_bit_depth);
+    set_rdoq_controls(ctx, ctx->pd_pass == PD_PASS_0 ? 0 : pcs->rdoq_level);
+    set_tcq_controls(ctx, ctx->pd_pass == PD_PASS_0 ? 0 : pcs->tcq_level, pcs->scs->static_config.encoder_bit_depth);
+
     set_inter_intra_ctrls(ctx, 0);
-    set_txs_controls(pcs, ctx, pcs->txs_level);
-    // Set md_allow_intrabc @ MD
-    ctx->md_allow_intrabc = pcs->ppcs->av2_cm->features.allow_intrabc;
+    set_txs_controls(pcs, ctx, pd_pass == PD_PASS_0 ? 0 : pcs->txs_level);
 
-    // Set md_palette_level @ MD
-    ctx->md_palette_level = pcs->ppcs->palette_level;
+    ctx->md_allow_intrabc = pd_pass == PD_PASS_0 ? 0 : pcs->ppcs->av2_cm->features.allow_intrabc;
+    ctx->md_palette_level = pd_pass == PD_PASS_0 ? 0 : pcs->ppcs->palette_level;
 
     uint8_t pf_level = 1;
     set_pf_controls(ctx, pf_level);
@@ -5401,17 +5456,12 @@ void svt_aom_sig_deriv_enc_dec_allintra(PictureControlSet* pcs, ModeDecisionCont
     uint8_t rate_est_level = pcs->rate_est_level;
     set_rate_est_ctrls(ctx, rate_est_level);
 
-    // set at pic-level b/c feature depends on some pic-level initializations
     ctx->approx_inter_rate = pcs->approx_inter_rate;
-    // Use coeff rate and slit flag rate only (i.e. no fast rate)
     ctx->shut_fast_rate = false;
 
-    // intra_level must be greater than 0 for I_SLICE
-    uint8_t intra_level                = pcs->intra_level;
+    uint8_t intra_level                = pd_pass == PD_PASS_0 ? MAX_INTRA_LEVEL - 1 : pcs->intra_level;
     uint8_t dist_based_ang_intra_level = pcs->dist_based_ang_intra_level;
     set_intra_ctrls(pcs, ctx, intra_level, dist_based_ang_intra_level);
-    // Use Hadamard at MDS0
-    ctx->mds0_use_hadamard_sb = true;
 
     set_mds0_controls(ctx, pcs->mds0_level);
     ctx->tune_ssim_level = SSIM_LVL_0;
@@ -5888,19 +5938,6 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
 
     pcs->mhccp_level = svt_aom_get_mhccp_level_default(enc_mode);
 
-    // Set the level for new/nearest/near injection
-    if (enc_mode <= ENC_MR) {
-        pcs->new_nearest_near_comb_injection = 1;
-#if SHIFT_M1_TO_M2
-    } else if (enc_mode <= ENC_M2) {
-#else
-    } else if (enc_mode <= ENC_M1) {
-#endif
-        pcs->new_nearest_near_comb_injection = is_base ? 2 : 0;
-    } else {
-        pcs->new_nearest_near_comb_injection = 0;
-    }
-
     // Set the level for unipred3x3 injection
     if (enc_mode <= ENC_MR) {
         pcs->unipred3x3_injection = 1;
@@ -6258,15 +6295,6 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
 
     pcs->mhccp_level = svt_aom_get_mhccp_level_default(enc_mode);
 
-    // Set the level for new/nearest/near injection
-    if (enc_mode <= ENC_MR) {
-        pcs->new_nearest_near_comb_injection = 1;
-    } else if (enc_mode <= ENC_M1) {
-        pcs->new_nearest_near_comb_injection = is_base ? 2 : 0;
-    } else {
-        pcs->new_nearest_near_comb_injection = 0;
-    }
-
     // Set the level for unipred3x3 injection
     if (enc_mode <= ENC_MR) {
         pcs->unipred3x3_injection = 1;
@@ -6487,9 +6515,6 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
     pcs->cfl_level = svt_aom_get_cfl_level_default(enc_mode);
 
     pcs->mhccp_level = svt_aom_get_mhccp_level_default(enc_mode);
-
-    // Set the level for new/nearest/near injection
-    pcs->new_nearest_near_comb_injection = 0;
 
     // Set the level for unipred3x3 injection
     pcs->unipred3x3_injection = 0;

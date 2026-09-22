@@ -1209,6 +1209,18 @@ typedef enum {
     CHROMA_MODE_2 = 2  // Chroma blind @ MD
 }ChromaLevel;
 
+// Multi-Pass PD mode.
+typedef enum MultiPassPdLevel {
+    MULTI_PASS_PD_OFF = 0, // Single-pass PD (PD_PASS_1 only)
+    MULTI_PASS_PD_ON  = 1, // Two-pass PD: PD_PASS_0 then PD_PASS_1
+} MultiPassPdLevel;
+
+typedef enum PdPass {
+    PD_PASS_0 = 0, // Cheap first pass with limited tools
+    PD_PASS_1 = 1, // Final pass with full tools, optionally guided by PD_PASS_0
+    PD_PASS_TOTAL,
+} PdPass;
+
 typedef enum RasterScanCuIndex {
     // 2Nx2N [85 partitions]
     RASTER_SCAN_CU_INDEX_64x64    = 0,
