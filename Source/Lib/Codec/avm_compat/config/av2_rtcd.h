@@ -61,8 +61,8 @@ RTCD_EXTERN int64_t (*av2_highbd_block_error)(const tran_low_t* coeff, const tra
 
 uint64_t av2_tx_cache_hash_c(const int16_t* residual, int stride, int tx_w, int tx_h, int qindex, int txb_skip_ctx,
                              int dc_sign_ctx);
-uint64_t av2_tx_cache_hash_sse4_2(const int16_t* residual, int stride, int tx_w, int tx_h, int qindex,
-                                  int txb_skip_ctx, int dc_sign_ctx);
+uint64_t av2_tx_cache_hash_sse4_2(const int16_t* residual, int stride, int tx_w, int tx_h, int qindex, int txb_skip_ctx,
+                                  int dc_sign_ctx);
 RTCD_EXTERN uint64_t (*av2_tx_cache_hash)(const int16_t* residual, int stride, int tx_w, int tx_h, int qindex,
                                           int txb_skip_ctx, int dc_sign_ctx);
 
