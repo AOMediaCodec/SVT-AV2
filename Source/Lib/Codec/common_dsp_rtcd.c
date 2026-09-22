@@ -441,6 +441,7 @@ int svt_aom_library_built_for_unit_tests(void) {
 #define SET_SSE2_AVX2(ptr, c, sse2, avx2)                       SET_FUNCTIONS_AVX2(ptr, c, 0, 0, sse2, 0, 0, 0, 0, 0, avx2, 0)
 #define SET_SSE2_AVX512(ptr, c, sse2, avx512)                   SET_FUNCTIONS_AVX2(ptr, c, 0, 0, sse2, 0, 0, 0, 0, 0, 0, avx512)
 #define SET_SSSE3(ptr, c, ssse3)                                SET_FUNCTIONS_AVX2(ptr, c, 0, 0, 0, 0, ssse3, 0, 0, 0, 0, 0)
+#define SET_SSE42(ptr, c, sse4_2)                               SET_FUNCTIONS_AVX2(ptr, c, 0, 0, 0, 0, 0, 0, sse4_2, 0, 0, 0)
 #define SET_SSE41(ptr, c, sse4_1)                               SET_FUNCTIONS_AVX2(ptr, c, 0, 0, 0, 0, 0, sse4_1, 0, 0, 0, 0)
 #define SET_SSE41_AVX2(ptr, c, sse4_1, avx2)                    SET_FUNCTIONS_AVX2(ptr, c, 0, 0, 0, 0, 0, sse4_1, 0, 0, avx2, 0)
 #define SET_SSE41_AVX2_AVX512(ptr, c, sse4_1, avx2, avx512)     SET_FUNCTIONS_AVX2(ptr, c, 0, 0, 0, 0, 0, sse4_1, 0, 0, avx2, avx512)
@@ -1460,6 +1461,7 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
                    av2_accumulate_wienerns_correlation_sse4_1,
                    av2_accumulate_wienerns_correlation_avx2);
     SET_SSE2(avm_highbd_8_mse16x16, avm_highbd_8_mse16x16_c, avm_highbd_8_mse16x16_sse2);
+    SET_SSE42(av2_tx_cache_hash, av2_tx_cache_hash_c, av2_tx_cache_hash_sse4_2);
     SET_AVX2(av2_fwd_cross_chroma_tx_block, av2_fwd_cross_chroma_tx_block_c, av2_fwd_cross_chroma_tx_block_avx2);
     SET_SSE2_AVX2(av2_highbd_block_error, av2_highbd_block_error_c, av2_highbd_block_error_sse2, av2_highbd_block_error_avx2);
     SET_SSE2_AVX2(avm_highbd_quantize_b, avm_highbd_quantize_b_c, avm_highbd_quantize_b_sse2, avm_highbd_quantize_b_avx2);
@@ -2435,6 +2437,7 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(inv_txfm, inv_txfm_c);
     SET_ONLY_C(av2_accumulate_wienerns_correlation, av2_accumulate_wienerns_correlation_c);
     SET_ONLY_C(avm_highbd_8_mse16x16, avm_highbd_8_mse16x16_c);
+    SET_ONLY_C(av2_tx_cache_hash, av2_tx_cache_hash_c);
     SET_ONLY_C(av2_fwd_cross_chroma_tx_block, av2_fwd_cross_chroma_tx_block_c);
     SET_ONLY_C(av2_highbd_block_error, av2_highbd_block_error_c);
     SET_ONLY_C(avm_highbd_quantize_b, avm_highbd_quantize_b_c);
@@ -3400,6 +3403,7 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(inv_txfm, inv_txfm_c);
     SET_ONLY_C(av2_accumulate_wienerns_correlation, av2_accumulate_wienerns_correlation_c);
     SET_ONLY_C(avm_highbd_8_mse16x16, avm_highbd_8_mse16x16_c);
+    SET_ONLY_C(av2_tx_cache_hash, av2_tx_cache_hash_c);
     SET_ONLY_C(av2_fwd_cross_chroma_tx_block, av2_fwd_cross_chroma_tx_block_c);
     SET_ONLY_C(av2_highbd_block_error, av2_highbd_block_error_c);
     SET_ONLY_C(avm_highbd_quantize_b, avm_highbd_quantize_b_c);
