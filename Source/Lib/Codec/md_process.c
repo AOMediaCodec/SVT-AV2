@@ -93,6 +93,15 @@ static void mode_decision_context_dctor(Ptr p) {
         SVT_FREE_ARRAY(obj->rate_est_table);
     }
 
+    for (int i = 0; i < NEAREST_NEAR_MV_CNT; i++) {
+        if (obj->cmp_store.pred0_buf[i]) {
+            SVT_FREE(obj->cmp_store.pred0_buf[i]);
+        }
+        if (obj->cmp_store.pred1_buf[i]) {
+            SVT_FREE(obj->cmp_store.pred1_buf[i]);
+        }
+    }
+
     if (obj->diffwtd_seg_mask) {
         SVT_FREE(obj->diffwtd_seg_mask);
     }
@@ -489,6 +498,10 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     }
     // Allocate buffer for inter-inter compound prediction
     if (get_inter_compound_level(enc_mode)) {
+        for (int i = 0; i < NEAREST_NEAR_MV_CNT; i++) {
+            SVT_MALLOC(ctx->cmp_store.pred0_buf[i], sb_size * sb_size * sizeof(uint16_t));
+            SVT_MALLOC(ctx->cmp_store.pred1_buf[i], sb_size * sb_size * sizeof(uint16_t));
+        }
         SVT_MALLOC(ctx->diffwtd_seg_mask, sb_size * sb_size * sizeof(ctx->diffwtd_seg_mask[0]));
     }
 

@@ -18,6 +18,7 @@
 #include "avm_compat/av2/encoder/interp_search.h"
 #include "avm_compat/av2/common/reconinter.h"
 #include "avm_compat/av2/encoder/compound_type.h"
+#include "avm_compat/av2/encoder/reconinter_enc.h"
 #include "aom_dsp_rtcd.h"
 #include "rd_cost.h"
 #include "resize.h"
@@ -369,8 +370,9 @@ MD_COMP_TYPE svt_aom_determine_best_compound_type(PictureControlSet* pcs, ModeDe
     const ModeCosts*   mode_costs = &ctx->md_rate_est_ctx->mode_costs;
     const int          bd_round   = (xd->bd - 8) * 2;
 
-    const uint16_t* const pred0     = x->comp_rd_buffer.pred0;
-    const uint16_t* const pred1     = x->comp_rd_buffer.pred1;
+
+    const uint16_t* const pred0     = ctx->pred0;
+    const uint16_t* const pred1     = ctx->pred1;
     const int16_t* const  residual1 = x->comp_rd_buffer.residual1;
     const int16_t* const  diff10    = x->comp_rd_buffer.diff10;
 
@@ -1550,11 +1552,40 @@ SvtErrorType svt_aom_inter_prediction(SequenceControlSet* scs, PictureControlSet
     return SVT_ErrorNone;
 }
 
+
+static uint16_t* get_cmp_store_buf(ModeDecisionContext* ctx, const MB_MODE_INFO* mbmi, int ref, bool* found) {
+    *found                     = false;
+    uint16_t* const    scratch = ref ? ctx->av2x->comp_rd_buffer.pred1 : ctx->av2x->comp_rd_buffer.pred0;
+
+    assert(!is_warp_mode(mbmi->motion_mode));
+    const WarpedMotionParams* const wm = &ctx->av2x->e_mbd.global_motion[mbmi->ref_frame[ref]];
+    if (is_global_mv_block(mbmi, wm->wmtype)) {
+        return scratch;
+    }
+
+    CompoundPredictionStore* const st        = &ctx->cmp_store;
+    uint8_t* const                 cnt       = ref ? &st->pred1_cnt : &st->pred0_cnt;
+    uint16_t** const               buf       = ref ? st->pred1_buf : st->pred0_buf;
+    int_mv* const                  mv        = ref ? st->pred1_mv : st->pred0_mv;
+    uint8_t* const                 ref_frame = ref ? st->pred1_ref : st->pred0_ref;
+
+    for (int bufi = 0; bufi < *cnt; bufi++) {
+        if (mv[bufi].as_int == mbmi->mv[ref].as_int && ref_frame[bufi] == (uint8_t)mbmi->ref_frame[ref]) {
+            *found = true;
+            return buf[bufi];
+        }
+    }
+
+    if (*cnt >= NEAREST_NEAR_MV_CNT) {
+        return scratch;
+    }
+    mv[*cnt].as_int = mbmi->mv[ref].as_int;
+    ref_frame[*cnt] = (uint8_t)mbmi->ref_frame[ref];
+    return buf[(*cnt)++];
+}
+
 // Builds the two single-ref luma predictions used by the inter-inter masked compound search, plus
-// residual1 = src - pred1 and diff10 = pred1 - pred0, via avm's
-// get_inter_predictor_masked_compound_y(). As in avm this is a 16-bit-only path (16-bit reference
-// pictures and pcs->input_frame16bit as the source) regardless of the input bit depth, so the
-// results land in x->comp_rd_buffer.* rather than in svt's bit-depth-dependent ctx buffers.
+// residual1 = src - pred1 and diff10 = pred1 - pred0.
 // Returns true if the search should be skipped because the two predictions are too similar.
 bool svt_aom_calc_pred_masked_compound(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidate* cand) {
     MACROBLOCK* const         x      = ctx->av2x;
@@ -1597,13 +1628,22 @@ bool svt_aom_calc_pred_masked_compound(PictureControlSet* pcs, ModeDecisionConte
     pd->pre[1].crop_width  = (int)ref_pic_1->width;
     pd->pre[1].crop_height = (int)ref_pic_1->height;
 
-    get_inter_predictor_masked_compound_y(x,
-                                         bsize,
-                                         x->comp_rd_buffer.pred0,
-                                         x->comp_rd_buffer.pred1,
-                                         x->comp_rd_buffer.residual1,
-                                         x->comp_rd_buffer.diff10,
-                                         stride);
+    
+    bool found0, found1;
+    ctx->pred0 = get_cmp_store_buf(ctx, &cand->mbmi, 0, &found0);
+    ctx->pred1 = get_cmp_store_buf(ctx, &cand->mbmi, 1, &found1);
+    if (!found0) {
+        av2_build_inter_predictor_single_buf_y(xd, bsize, 0, ctx->pred0, stride);
+    }
+    if (!found1) {
+        av2_build_inter_predictor_single_buf_y(xd, bsize, 1, ctx->pred1, stride);
+    }
+    const struct buf_2d* const src = &x->plane[0].src;
+    const int                  bw  = block_size_wide[bsize];
+    const int                  bh  = block_size_high[bsize];
+    avm_highbd_subtract_block(
+        bh, bw, x->comp_rd_buffer.residual1, bw, src->buf, src->stride, ctx->pred1, bw, xd->bd);
+    avm_highbd_subtract_block(bh, bw, x->comp_rd_buffer.diff10, bw, ctx->pred1, bw, ctx->pred0, bw, xd->bd);
 
     RESTORE_MI(xd->mi[0], mi0org);
     pd->pre[0] = saved_pre0;
@@ -1611,8 +1651,7 @@ bool svt_aom_calc_pred_masked_compound(PictureControlSet* pcs, ModeDecisionConte
 
     // Skip the mask search when the two predictions are nearly identical. The threshold is applied
     // on the sample values as stored, which for an 8-bit input are unchanged by the 16-bit path.
-    const uint32_t pred0_to_pred1_dist = sad_16b_kernel(
-        x->comp_rd_buffer.pred0, stride, x->comp_rd_buffer.pred1, stride, bheight, bwidth);
+    const uint32_t pred0_to_pred1_dist = sad_16b_kernel(ctx->pred0, stride, ctx->pred1, stride, bheight, bwidth);
 
     return pred0_to_pred1_dist < (bheight * bwidth * ctx->inter_comp_ctrls.pred0_to_pred1_mult);
 }
