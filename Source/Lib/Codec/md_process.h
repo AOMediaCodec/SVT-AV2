@@ -110,6 +110,11 @@ typedef struct InterCompCtrls {
     // Wedge sign selection in the mask search. false: score both signs of every wedge index, as avm
     // does. true: derive the sign from the residuals, halving the wedge evaluations.
     bool fast_wedge_sign;
+    // Data path of the mask search. false: always the avm 16-bit path, as avm does. true: on an
+    // 8-bit encode, build the two single-ref predictions with svt's 8-bit (av1) inter prediction and
+    // run the subtracts / SAD / DIFFWTD mask build at 8 bits. Ignored for 10-bit, which always uses
+    // the avm 16-bit path.
+    bool use_8bit_search;
 #if !CONFIG_REMOVE_DIST_WTD_COMP
     // no distance for symteric refs
     bool no_sym_dist;
@@ -820,8 +825,13 @@ typedef struct ModeDecisionContext {
     uint16_t tile_index;
 
     CompoundPredictionStore cmp_store;
+    // The two single-ref predictions the mask search runs on. They hold uint16_t samples on the avm
+    // path and uint8_t samples when cmp_search_8bit is set, so both searches cast as needed.
     uint16_t* pred0;
     uint16_t* pred1;
+  
+    // svt's 8-bit path
+    bool      cmp_search_8bit;
     uint8_t*  diffwtd_seg_mask;
     MdStage   md_stage;
     uint32_t* cand_buff_indices[CAND_CLASS_TOTAL];
