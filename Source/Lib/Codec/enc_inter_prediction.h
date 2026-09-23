@@ -43,7 +43,8 @@ bool         svt_aom_calc_pred_masked_compound(PictureControlSet* pcs, struct Mo
 // Returns the best compound type. For a masked type (DIFF/WEDGE), the mask parameters found by the
 // search are written to best_comp
 MD_COMP_TYPE svt_aom_determine_best_compound_type(PictureControlSet* pcs, struct ModeDecisionContext* ctx,
-                                                  MD_COMP_TYPE tot_comp_types, InterInterCompoundData* best_comp);
+                                                  MD_COMP_TYPE              tot_comp_types,
+                                                  INTERINTER_COMPOUND_DATA* best_comp);
 
 SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, struct ModeDecisionContext* ctx, PictureControlSet* pcs,
                                              ModeDecisionCandidateBuffer* cand_bf);

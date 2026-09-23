@@ -357,7 +357,8 @@ int8_t svt_av2_wedge_sign_from_residuals_c(const int16_t* ds, const uint8_t* m, 
 }
 
 MD_COMP_TYPE svt_aom_determine_best_compound_type(PictureControlSet* pcs, ModeDecisionContext* ctx,
-                                                  MD_COMP_TYPE tot_comp_types, InterInterCompoundData* best_comp) {
+                                                  MD_COMP_TYPE              tot_comp_types,
+                                                  INTERINTER_COMPOUND_DATA* best_comp) {
     AV2_COMMON* const  cm         = pcs->ppcs->av2_cm;
     MACROBLOCK* const  x          = ctx->av2x;
     MACROBLOCKD* const xd         = &x->e_mbd;

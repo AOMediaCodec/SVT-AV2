@@ -243,7 +243,7 @@ static COMPOUND_TYPE to_av1_compound_lut[] = {COMPOUND_AVERAGE, COMPOUND_DISTWTD
 #endif
 
 static void determine_compound_mode(ModeDecisionContext* ctx, ModeDecisionCandidate* cand, MD_COMP_TYPE cur_type,
-                                    const InterInterCompoundData* comp) {
+                                    const INTERINTER_COMPOUND_DATA* comp) {
     BlockModeInfo* block_mi        = &cand->block_mi;
     block_mi->interinter_comp.type = to_av1_compound_lut[cur_type];
     switch (cur_type) {
@@ -668,7 +668,7 @@ static void inj_comp_modes(PictureControlSet* pcs, ModeDecisionContext* ctx, uin
         return;
     }
 
-    InterInterCompoundData best_comp;
+    INTERINTER_COMPOUND_DATA best_comp;
     memset(&best_comp, 0, sizeof(best_comp));
     const MD_COMP_TYPE best_type = svt_aom_determine_best_compound_type(pcs, ctx, tot_comp_types, &best_comp);
     if (best_type != MD_COMP_AVG) {
