@@ -63,6 +63,712 @@ unsigned int avm_highbd_sad20x12_ds_c(const uint16_t* src, int src_stride, const
 unsigned int avm_highbd_sad12x20_ds_c(const uint16_t* src, int src_stride, const uint16_t* ref, int ref_stride);
 unsigned int avm_highbd_sad20x20_ds_c(const uint16_t* src, int src_stride, const uint16_t* ref, int ref_stride);
 
+// clang-format off
+/* Variance: rtcd-dispatched, C in avm_dsp/variance.c and SIMD in the ASM_* trees. AVM also
+ * generates a 12-bit set; SVT validates encoder_bit_depth to 8 or 10 (enc_settings.c), so the
+ * 12-bit declarations are parked below rather than dispatched. */
+uint32_t avm_highbd_8_variance64x16_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#ifdef ARCH_X86_64
+uint32_t avm_highbd_8_variance64x16_sse2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance64x16_avx2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#elif defined ARCH_AARCH64
+uint32_t avm_highbd_8_variance64x16_neon(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance64x16_sve(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#endif
+RTCD_EXTERN uint32_t (*avm_highbd_8_variance64x16)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance16x64_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#ifdef ARCH_X86_64
+uint32_t avm_highbd_8_variance16x64_sse2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance16x64_avx2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#elif defined ARCH_AARCH64
+uint32_t avm_highbd_8_variance16x64_neon(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance16x64_sve(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#endif
+RTCD_EXTERN uint32_t (*avm_highbd_8_variance16x64)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance32x8_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#ifdef ARCH_X86_64
+uint32_t avm_highbd_8_variance32x8_sse2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance32x8_avx2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#elif defined ARCH_AARCH64
+uint32_t avm_highbd_8_variance32x8_neon(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance32x8_sve(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#endif
+RTCD_EXTERN uint32_t (*avm_highbd_8_variance32x8)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance8x32_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#ifdef ARCH_X86_64
+uint32_t avm_highbd_8_variance8x32_sse2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance8x32_avx2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#elif defined ARCH_AARCH64
+uint32_t avm_highbd_8_variance8x32_neon(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance8x32_sve(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#endif
+RTCD_EXTERN uint32_t (*avm_highbd_8_variance8x32)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance16x4_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#ifdef ARCH_X86_64
+uint32_t avm_highbd_8_variance16x4_sse2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance16x4_avx2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#elif defined ARCH_AARCH64
+uint32_t avm_highbd_8_variance16x4_neon(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance16x4_sve(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#endif
+RTCD_EXTERN uint32_t (*avm_highbd_8_variance16x4)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance4x16_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#ifdef ARCH_X86_64
+uint32_t avm_highbd_8_variance4x16_sse2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance4x16_avx2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#elif defined ARCH_AARCH64
+uint32_t avm_highbd_8_variance4x16_neon(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance4x16_sve(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#endif
+RTCD_EXTERN uint32_t (*avm_highbd_8_variance4x16)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance32x16_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#ifdef ARCH_X86_64
+uint32_t avm_highbd_8_variance32x16_sse2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance32x16_avx2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#elif defined ARCH_AARCH64
+uint32_t avm_highbd_8_variance32x16_neon(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance32x16_sve(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#endif
+RTCD_EXTERN uint32_t (*avm_highbd_8_variance32x16)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance16x32_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#ifdef ARCH_X86_64
+uint32_t avm_highbd_8_variance16x32_sse2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance16x32_avx2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#elif defined ARCH_AARCH64
+uint32_t avm_highbd_8_variance16x32_neon(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance16x32_sve(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#endif
+RTCD_EXTERN uint32_t (*avm_highbd_8_variance16x32)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance64x32_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#ifdef ARCH_X86_64
+uint32_t avm_highbd_8_variance64x32_sse2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance64x32_avx2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#elif defined ARCH_AARCH64
+uint32_t avm_highbd_8_variance64x32_neon(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance64x32_sve(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#endif
+RTCD_EXTERN uint32_t (*avm_highbd_8_variance64x32)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance32x64_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#ifdef ARCH_X86_64
+uint32_t avm_highbd_8_variance32x64_sse2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance32x64_avx2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#elif defined ARCH_AARCH64
+uint32_t avm_highbd_8_variance32x64_neon(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance32x64_sve(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#endif
+RTCD_EXTERN uint32_t (*avm_highbd_8_variance32x64)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance32x32_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#ifdef ARCH_X86_64
+uint32_t avm_highbd_8_variance32x32_sse2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance32x32_avx2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#elif defined ARCH_AARCH64
+uint32_t avm_highbd_8_variance32x32_neon(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance32x32_sve(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#endif
+RTCD_EXTERN uint32_t (*avm_highbd_8_variance32x32)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance64x64_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#ifdef ARCH_X86_64
+uint32_t avm_highbd_8_variance64x64_sse2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance64x64_avx2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#elif defined ARCH_AARCH64
+uint32_t avm_highbd_8_variance64x64_neon(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance64x64_sve(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#endif
+RTCD_EXTERN uint32_t (*avm_highbd_8_variance64x64)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance16x16_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#ifdef ARCH_X86_64
+uint32_t avm_highbd_8_variance16x16_sse2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance16x16_avx2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#elif defined ARCH_AARCH64
+uint32_t avm_highbd_8_variance16x16_neon(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance16x16_sve(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#endif
+RTCD_EXTERN uint32_t (*avm_highbd_8_variance16x16)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance16x8_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#ifdef ARCH_X86_64
+uint32_t avm_highbd_8_variance16x8_sse2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance16x8_avx2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#elif defined ARCH_AARCH64
+uint32_t avm_highbd_8_variance16x8_neon(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance16x8_sve(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#endif
+RTCD_EXTERN uint32_t (*avm_highbd_8_variance16x8)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance8x16_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#ifdef ARCH_X86_64
+uint32_t avm_highbd_8_variance8x16_sse2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance8x16_avx2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#elif defined ARCH_AARCH64
+uint32_t avm_highbd_8_variance8x16_neon(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance8x16_sve(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#endif
+RTCD_EXTERN uint32_t (*avm_highbd_8_variance8x16)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance8x8_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#ifdef ARCH_X86_64
+uint32_t avm_highbd_8_variance8x8_sse2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance8x8_avx2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#elif defined ARCH_AARCH64
+uint32_t avm_highbd_8_variance8x8_neon(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance8x8_sve(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#endif
+RTCD_EXTERN uint32_t (*avm_highbd_8_variance8x8)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance8x4_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#ifdef ARCH_X86_64
+uint32_t avm_highbd_8_variance8x4_sse2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance8x4_avx2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#elif defined ARCH_AARCH64
+uint32_t avm_highbd_8_variance8x4_neon(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance8x4_sve(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#endif
+RTCD_EXTERN uint32_t (*avm_highbd_8_variance8x4)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance4x8_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#ifdef ARCH_X86_64
+uint32_t avm_highbd_8_variance4x8_sse2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance4x8_avx2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#elif defined ARCH_AARCH64
+uint32_t avm_highbd_8_variance4x8_neon(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance4x8_sve(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#endif
+RTCD_EXTERN uint32_t (*avm_highbd_8_variance4x8)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance4x4_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#ifdef ARCH_X86_64
+uint32_t avm_highbd_8_variance4x4_sse2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#elif defined ARCH_AARCH64
+uint32_t avm_highbd_8_variance4x4_neon(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance4x4_sve(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#endif
+RTCD_EXTERN uint32_t (*avm_highbd_8_variance4x4)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance128x128_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#ifdef ARCH_X86_64
+uint32_t avm_highbd_8_variance128x128_sse2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance128x128_avx2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#elif defined ARCH_AARCH64
+uint32_t avm_highbd_8_variance128x128_neon(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance128x128_sve(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#endif
+RTCD_EXTERN uint32_t (*avm_highbd_8_variance128x128)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance128x64_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#ifdef ARCH_X86_64
+uint32_t avm_highbd_8_variance128x64_sse2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance128x64_avx2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#elif defined ARCH_AARCH64
+uint32_t avm_highbd_8_variance128x64_neon(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance128x64_sve(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#endif
+RTCD_EXTERN uint32_t (*avm_highbd_8_variance128x64)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance64x128_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#ifdef ARCH_X86_64
+uint32_t avm_highbd_8_variance64x128_sse2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance64x128_avx2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#elif defined ARCH_AARCH64
+uint32_t avm_highbd_8_variance64x128_neon(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance64x128_sve(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#endif
+RTCD_EXTERN uint32_t (*avm_highbd_8_variance64x128)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance64x8_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#ifdef ARCH_X86_64
+uint32_t avm_highbd_8_variance64x8_sse2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance64x8_avx2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#elif defined ARCH_AARCH64
+uint32_t avm_highbd_8_variance64x8_neon(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance64x8_sve(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#endif
+RTCD_EXTERN uint32_t (*avm_highbd_8_variance64x8)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance8x64_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#ifdef ARCH_X86_64
+uint32_t avm_highbd_8_variance8x64_sse2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance8x64_avx2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#elif defined ARCH_AARCH64
+uint32_t avm_highbd_8_variance8x64_neon(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance8x64_sve(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#endif
+RTCD_EXTERN uint32_t (*avm_highbd_8_variance8x64)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance32x4_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#ifdef ARCH_X86_64
+uint32_t avm_highbd_8_variance32x4_sse2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance32x4_avx2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#elif defined ARCH_AARCH64
+uint32_t avm_highbd_8_variance32x4_neon(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance32x4_sve(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#endif
+RTCD_EXTERN uint32_t (*avm_highbd_8_variance32x4)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance4x32_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#ifdef ARCH_X86_64
+uint32_t avm_highbd_8_variance4x32_sse2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance4x32_avx2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#elif defined ARCH_AARCH64
+uint32_t avm_highbd_8_variance4x32_neon(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance4x32_sve(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#endif
+RTCD_EXTERN uint32_t (*avm_highbd_8_variance4x32)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance128x256_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#ifdef ARCH_X86_64
+uint32_t avm_highbd_8_variance128x256_sse2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance128x256_avx2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#elif defined ARCH_AARCH64
+uint32_t avm_highbd_8_variance128x256_neon(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance128x256_sve(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#endif
+RTCD_EXTERN uint32_t (*avm_highbd_8_variance128x256)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance256x128_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#ifdef ARCH_X86_64
+uint32_t avm_highbd_8_variance256x128_sse2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance256x128_avx2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#elif defined ARCH_AARCH64
+uint32_t avm_highbd_8_variance256x128_neon(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance256x128_sve(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#endif
+RTCD_EXTERN uint32_t (*avm_highbd_8_variance256x128)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance256x256_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#ifdef ARCH_X86_64
+uint32_t avm_highbd_8_variance256x256_sse2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance256x256_avx2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#elif defined ARCH_AARCH64
+uint32_t avm_highbd_8_variance256x256_neon(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_8_variance256x256_sve(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#endif
+RTCD_EXTERN uint32_t (*avm_highbd_8_variance256x256)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+
+uint32_t avm_highbd_10_variance64x16_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#ifdef ARCH_X86_64
+uint32_t avm_highbd_10_variance64x16_sse2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance64x16_avx2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#elif defined ARCH_AARCH64
+uint32_t avm_highbd_10_variance64x16_neon(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance64x16_sve(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#endif
+RTCD_EXTERN uint32_t (*avm_highbd_10_variance64x16)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance16x64_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#ifdef ARCH_X86_64
+uint32_t avm_highbd_10_variance16x64_sse2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance16x64_avx2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#elif defined ARCH_AARCH64
+uint32_t avm_highbd_10_variance16x64_neon(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance16x64_sve(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#endif
+RTCD_EXTERN uint32_t (*avm_highbd_10_variance16x64)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance32x8_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#ifdef ARCH_X86_64
+uint32_t avm_highbd_10_variance32x8_sse2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance32x8_avx2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#elif defined ARCH_AARCH64
+uint32_t avm_highbd_10_variance32x8_neon(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance32x8_sve(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#endif
+RTCD_EXTERN uint32_t (*avm_highbd_10_variance32x8)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance8x32_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#ifdef ARCH_X86_64
+uint32_t avm_highbd_10_variance8x32_sse2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance8x32_avx2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#elif defined ARCH_AARCH64
+uint32_t avm_highbd_10_variance8x32_neon(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance8x32_sve(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#endif
+RTCD_EXTERN uint32_t (*avm_highbd_10_variance8x32)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance16x4_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#ifdef ARCH_X86_64
+uint32_t avm_highbd_10_variance16x4_sse2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance16x4_avx2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#elif defined ARCH_AARCH64
+uint32_t avm_highbd_10_variance16x4_neon(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance16x4_sve(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#endif
+RTCD_EXTERN uint32_t (*avm_highbd_10_variance16x4)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance4x16_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#ifdef ARCH_X86_64
+uint32_t avm_highbd_10_variance4x16_sse2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance4x16_avx2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#elif defined ARCH_AARCH64
+uint32_t avm_highbd_10_variance4x16_neon(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance4x16_sve(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#endif
+RTCD_EXTERN uint32_t (*avm_highbd_10_variance4x16)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance32x16_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#ifdef ARCH_X86_64
+uint32_t avm_highbd_10_variance32x16_sse2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance32x16_avx2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#elif defined ARCH_AARCH64
+uint32_t avm_highbd_10_variance32x16_neon(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance32x16_sve(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#endif
+RTCD_EXTERN uint32_t (*avm_highbd_10_variance32x16)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance16x32_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#ifdef ARCH_X86_64
+uint32_t avm_highbd_10_variance16x32_sse2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance16x32_avx2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#elif defined ARCH_AARCH64
+uint32_t avm_highbd_10_variance16x32_neon(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance16x32_sve(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#endif
+RTCD_EXTERN uint32_t (*avm_highbd_10_variance16x32)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance64x32_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#ifdef ARCH_X86_64
+uint32_t avm_highbd_10_variance64x32_sse2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance64x32_avx2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#elif defined ARCH_AARCH64
+uint32_t avm_highbd_10_variance64x32_neon(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance64x32_sve(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#endif
+RTCD_EXTERN uint32_t (*avm_highbd_10_variance64x32)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance32x64_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#ifdef ARCH_X86_64
+uint32_t avm_highbd_10_variance32x64_sse2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance32x64_avx2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#elif defined ARCH_AARCH64
+uint32_t avm_highbd_10_variance32x64_neon(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance32x64_sve(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#endif
+RTCD_EXTERN uint32_t (*avm_highbd_10_variance32x64)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance32x32_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#ifdef ARCH_X86_64
+uint32_t avm_highbd_10_variance32x32_sse2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance32x32_avx2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#elif defined ARCH_AARCH64
+uint32_t avm_highbd_10_variance32x32_neon(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance32x32_sve(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#endif
+RTCD_EXTERN uint32_t (*avm_highbd_10_variance32x32)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance64x64_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#ifdef ARCH_X86_64
+uint32_t avm_highbd_10_variance64x64_sse2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance64x64_avx2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#elif defined ARCH_AARCH64
+uint32_t avm_highbd_10_variance64x64_neon(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance64x64_sve(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#endif
+RTCD_EXTERN uint32_t (*avm_highbd_10_variance64x64)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance16x16_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#ifdef ARCH_X86_64
+uint32_t avm_highbd_10_variance16x16_sse2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance16x16_avx2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#elif defined ARCH_AARCH64
+uint32_t avm_highbd_10_variance16x16_neon(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance16x16_sve(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#endif
+RTCD_EXTERN uint32_t (*avm_highbd_10_variance16x16)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance16x8_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#ifdef ARCH_X86_64
+uint32_t avm_highbd_10_variance16x8_sse2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance16x8_avx2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#elif defined ARCH_AARCH64
+uint32_t avm_highbd_10_variance16x8_neon(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance16x8_sve(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#endif
+RTCD_EXTERN uint32_t (*avm_highbd_10_variance16x8)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance8x16_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#ifdef ARCH_X86_64
+uint32_t avm_highbd_10_variance8x16_sse2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance8x16_avx2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#elif defined ARCH_AARCH64
+uint32_t avm_highbd_10_variance8x16_neon(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance8x16_sve(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#endif
+RTCD_EXTERN uint32_t (*avm_highbd_10_variance8x16)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance8x8_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#ifdef ARCH_X86_64
+uint32_t avm_highbd_10_variance8x8_sse2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance8x8_avx2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#elif defined ARCH_AARCH64
+uint32_t avm_highbd_10_variance8x8_neon(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance8x8_sve(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#endif
+RTCD_EXTERN uint32_t (*avm_highbd_10_variance8x8)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance8x4_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#ifdef ARCH_X86_64
+uint32_t avm_highbd_10_variance8x4_sse2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance8x4_avx2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#elif defined ARCH_AARCH64
+uint32_t avm_highbd_10_variance8x4_neon(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance8x4_sve(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#endif
+RTCD_EXTERN uint32_t (*avm_highbd_10_variance8x4)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance4x8_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#ifdef ARCH_X86_64
+uint32_t avm_highbd_10_variance4x8_sse2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance4x8_avx2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#elif defined ARCH_AARCH64
+uint32_t avm_highbd_10_variance4x8_neon(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance4x8_sve(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#endif
+RTCD_EXTERN uint32_t (*avm_highbd_10_variance4x8)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance4x4_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#ifdef ARCH_X86_64
+uint32_t avm_highbd_10_variance4x4_sse2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#elif defined ARCH_AARCH64
+uint32_t avm_highbd_10_variance4x4_neon(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance4x4_sve(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#endif
+RTCD_EXTERN uint32_t (*avm_highbd_10_variance4x4)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance128x128_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#ifdef ARCH_X86_64
+uint32_t avm_highbd_10_variance128x128_sse2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance128x128_avx2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#elif defined ARCH_AARCH64
+uint32_t avm_highbd_10_variance128x128_neon(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance128x128_sve(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#endif
+RTCD_EXTERN uint32_t (*avm_highbd_10_variance128x128)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance128x64_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#ifdef ARCH_X86_64
+uint32_t avm_highbd_10_variance128x64_sse2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance128x64_avx2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#elif defined ARCH_AARCH64
+uint32_t avm_highbd_10_variance128x64_neon(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance128x64_sve(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#endif
+RTCD_EXTERN uint32_t (*avm_highbd_10_variance128x64)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance64x128_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#ifdef ARCH_X86_64
+uint32_t avm_highbd_10_variance64x128_sse2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance64x128_avx2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#elif defined ARCH_AARCH64
+uint32_t avm_highbd_10_variance64x128_neon(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance64x128_sve(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#endif
+RTCD_EXTERN uint32_t (*avm_highbd_10_variance64x128)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance64x8_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#ifdef ARCH_X86_64
+uint32_t avm_highbd_10_variance64x8_sse2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance64x8_avx2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#elif defined ARCH_AARCH64
+uint32_t avm_highbd_10_variance64x8_neon(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance64x8_sve(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#endif
+RTCD_EXTERN uint32_t (*avm_highbd_10_variance64x8)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance8x64_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#ifdef ARCH_X86_64
+uint32_t avm_highbd_10_variance8x64_sse2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance8x64_avx2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#elif defined ARCH_AARCH64
+uint32_t avm_highbd_10_variance8x64_neon(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance8x64_sve(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#endif
+RTCD_EXTERN uint32_t (*avm_highbd_10_variance8x64)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance32x4_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#ifdef ARCH_X86_64
+uint32_t avm_highbd_10_variance32x4_sse2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance32x4_avx2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#elif defined ARCH_AARCH64
+uint32_t avm_highbd_10_variance32x4_neon(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance32x4_sve(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#endif
+RTCD_EXTERN uint32_t (*avm_highbd_10_variance32x4)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance4x32_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#ifdef ARCH_X86_64
+uint32_t avm_highbd_10_variance4x32_sse2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance4x32_avx2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#elif defined ARCH_AARCH64
+uint32_t avm_highbd_10_variance4x32_neon(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance4x32_sve(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#endif
+RTCD_EXTERN uint32_t (*avm_highbd_10_variance4x32)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance128x256_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#ifdef ARCH_X86_64
+uint32_t avm_highbd_10_variance128x256_sse2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance128x256_avx2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#elif defined ARCH_AARCH64
+uint32_t avm_highbd_10_variance128x256_neon(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance128x256_sve(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#endif
+RTCD_EXTERN uint32_t (*avm_highbd_10_variance128x256)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance256x128_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#ifdef ARCH_X86_64
+uint32_t avm_highbd_10_variance256x128_sse2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance256x128_avx2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#elif defined ARCH_AARCH64
+uint32_t avm_highbd_10_variance256x128_neon(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance256x128_sve(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#endif
+RTCD_EXTERN uint32_t (*avm_highbd_10_variance256x128)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance256x256_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#ifdef ARCH_X86_64
+uint32_t avm_highbd_10_variance256x256_sse2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance256x256_avx2(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#elif defined ARCH_AARCH64
+uint32_t avm_highbd_10_variance256x256_neon(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_10_variance256x256_sve(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#endif
+RTCD_EXTERN uint32_t (*avm_highbd_10_variance256x256)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+
+#if 0 // parked: AVM's 12-bit variance set; see avm_dsp/variance.c for the matching C functions
+uint32_t avm_highbd_12_variance64x16_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+RTCD_EXTERN uint32_t (*avm_highbd_12_variance64x16)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_12_variance16x64_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+RTCD_EXTERN uint32_t (*avm_highbd_12_variance16x64)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_12_variance32x8_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+RTCD_EXTERN uint32_t (*avm_highbd_12_variance32x8)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_12_variance8x32_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+RTCD_EXTERN uint32_t (*avm_highbd_12_variance8x32)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_12_variance16x4_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+RTCD_EXTERN uint32_t (*avm_highbd_12_variance16x4)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_12_variance4x16_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+RTCD_EXTERN uint32_t (*avm_highbd_12_variance4x16)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_12_variance32x16_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+RTCD_EXTERN uint32_t (*avm_highbd_12_variance32x16)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_12_variance16x32_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+RTCD_EXTERN uint32_t (*avm_highbd_12_variance16x32)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_12_variance64x32_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+RTCD_EXTERN uint32_t (*avm_highbd_12_variance64x32)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_12_variance32x64_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+RTCD_EXTERN uint32_t (*avm_highbd_12_variance32x64)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_12_variance32x32_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+RTCD_EXTERN uint32_t (*avm_highbd_12_variance32x32)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_12_variance64x64_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+RTCD_EXTERN uint32_t (*avm_highbd_12_variance64x64)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_12_variance16x16_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+RTCD_EXTERN uint32_t (*avm_highbd_12_variance16x16)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_12_variance16x8_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+RTCD_EXTERN uint32_t (*avm_highbd_12_variance16x8)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_12_variance8x16_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+RTCD_EXTERN uint32_t (*avm_highbd_12_variance8x16)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_12_variance8x8_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+RTCD_EXTERN uint32_t (*avm_highbd_12_variance8x8)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_12_variance8x4_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+RTCD_EXTERN uint32_t (*avm_highbd_12_variance8x4)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_12_variance4x8_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+RTCD_EXTERN uint32_t (*avm_highbd_12_variance4x8)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_12_variance4x4_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+RTCD_EXTERN uint32_t (*avm_highbd_12_variance4x4)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_12_variance128x128_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+RTCD_EXTERN uint32_t (*avm_highbd_12_variance128x128)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_12_variance128x64_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+RTCD_EXTERN uint32_t (*avm_highbd_12_variance128x64)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_12_variance64x128_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+RTCD_EXTERN uint32_t (*avm_highbd_12_variance64x128)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_12_variance64x8_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+RTCD_EXTERN uint32_t (*avm_highbd_12_variance64x8)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_12_variance8x64_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+RTCD_EXTERN uint32_t (*avm_highbd_12_variance8x64)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_12_variance32x4_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+RTCD_EXTERN uint32_t (*avm_highbd_12_variance32x4)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_12_variance4x32_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+RTCD_EXTERN uint32_t (*avm_highbd_12_variance4x32)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_12_variance128x256_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+RTCD_EXTERN uint32_t (*avm_highbd_12_variance128x256)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_12_variance256x128_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+RTCD_EXTERN uint32_t (*avm_highbd_12_variance256x128)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t avm_highbd_12_variance256x256_c(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+RTCD_EXTERN uint32_t (*avm_highbd_12_variance256x256)(const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, int ref_stride, uint32_t *sse);
+#endif
+
+/* SAD: not rtcd-dispatched. avm_highbd_sad<W>x<H>_c in avm_dsp/sad.c is a thin per-size call
+ * into SVT's sad_16b_kernel, which does its own rtcd dispatch across SSE2/AVX2/AVX512/Neon/SVE,
+ * so aliasing the dispatched name to _c costs nothing. AVM's own per-size SAD kernels are
+ * vendored but parked (see avm_dsp/sad.c, ASM_SSE2/avm_highbd_sad_sse2.asm and
+ * ASM_AVX2/avm_sad_highbd_avx2.c); AVM has no Neon SAD at all, which is why SVT's kernel is the
+ * leaf here.
+ *
+ * 8x8, 8x16, 16x8 and 16x16 are not aliased: TIP already declares dispatched pointers for them in
+ * av2_rtcd.h and sets them in common_dsp_rtcd.c. */
+unsigned int avm_highbd_sad64x16_c(const uint16_t *src_ptr, int src_stride, const uint16_t *ref_ptr, int ref_stride);
+#define avm_highbd_sad64x16 avm_highbd_sad64x16_c
+unsigned int avm_highbd_sad16x64_c(const uint16_t *src_ptr, int src_stride, const uint16_t *ref_ptr, int ref_stride);
+#define avm_highbd_sad16x64 avm_highbd_sad16x64_c
+unsigned int avm_highbd_sad32x8_c(const uint16_t *src_ptr, int src_stride, const uint16_t *ref_ptr, int ref_stride);
+#define avm_highbd_sad32x8 avm_highbd_sad32x8_c
+unsigned int avm_highbd_sad8x32_c(const uint16_t *src_ptr, int src_stride, const uint16_t *ref_ptr, int ref_stride);
+#define avm_highbd_sad8x32 avm_highbd_sad8x32_c
+unsigned int avm_highbd_sad16x4_c(const uint16_t *src_ptr, int src_stride, const uint16_t *ref_ptr, int ref_stride);
+#define avm_highbd_sad16x4 avm_highbd_sad16x4_c
+unsigned int avm_highbd_sad4x16_c(const uint16_t *src_ptr, int src_stride, const uint16_t *ref_ptr, int ref_stride);
+#define avm_highbd_sad4x16 avm_highbd_sad4x16_c
+unsigned int avm_highbd_sad32x16_c(const uint16_t *src_ptr, int src_stride, const uint16_t *ref_ptr, int ref_stride);
+#define avm_highbd_sad32x16 avm_highbd_sad32x16_c
+unsigned int avm_highbd_sad16x32_c(const uint16_t *src_ptr, int src_stride, const uint16_t *ref_ptr, int ref_stride);
+#define avm_highbd_sad16x32 avm_highbd_sad16x32_c
+unsigned int avm_highbd_sad64x32_c(const uint16_t *src_ptr, int src_stride, const uint16_t *ref_ptr, int ref_stride);
+#define avm_highbd_sad64x32 avm_highbd_sad64x32_c
+unsigned int avm_highbd_sad32x64_c(const uint16_t *src_ptr, int src_stride, const uint16_t *ref_ptr, int ref_stride);
+#define avm_highbd_sad32x64 avm_highbd_sad32x64_c
+unsigned int avm_highbd_sad32x32_c(const uint16_t *src_ptr, int src_stride, const uint16_t *ref_ptr, int ref_stride);
+#define avm_highbd_sad32x32 avm_highbd_sad32x32_c
+unsigned int avm_highbd_sad64x64_c(const uint16_t *src_ptr, int src_stride, const uint16_t *ref_ptr, int ref_stride);
+#define avm_highbd_sad64x64 avm_highbd_sad64x64_c
+unsigned int avm_highbd_sad8x4_c(const uint16_t *src_ptr, int src_stride, const uint16_t *ref_ptr, int ref_stride);
+#define avm_highbd_sad8x4 avm_highbd_sad8x4_c
+unsigned int avm_highbd_sad4x8_c(const uint16_t *src_ptr, int src_stride, const uint16_t *ref_ptr, int ref_stride);
+#define avm_highbd_sad4x8 avm_highbd_sad4x8_c
+unsigned int avm_highbd_sad4x4_c(const uint16_t *src_ptr, int src_stride, const uint16_t *ref_ptr, int ref_stride);
+#define avm_highbd_sad4x4 avm_highbd_sad4x4_c
+unsigned int avm_highbd_sad128x128_c(const uint16_t *src_ptr, int src_stride, const uint16_t *ref_ptr, int ref_stride);
+#define avm_highbd_sad128x128 avm_highbd_sad128x128_c
+unsigned int avm_highbd_sad128x64_c(const uint16_t *src_ptr, int src_stride, const uint16_t *ref_ptr, int ref_stride);
+#define avm_highbd_sad128x64 avm_highbd_sad128x64_c
+unsigned int avm_highbd_sad64x128_c(const uint16_t *src_ptr, int src_stride, const uint16_t *ref_ptr, int ref_stride);
+#define avm_highbd_sad64x128 avm_highbd_sad64x128_c
+unsigned int avm_highbd_sad64x8_c(const uint16_t *src_ptr, int src_stride, const uint16_t *ref_ptr, int ref_stride);
+#define avm_highbd_sad64x8 avm_highbd_sad64x8_c
+unsigned int avm_highbd_sad8x64_c(const uint16_t *src_ptr, int src_stride, const uint16_t *ref_ptr, int ref_stride);
+#define avm_highbd_sad8x64 avm_highbd_sad8x64_c
+unsigned int avm_highbd_sad32x4_c(const uint16_t *src_ptr, int src_stride, const uint16_t *ref_ptr, int ref_stride);
+#define avm_highbd_sad32x4 avm_highbd_sad32x4_c
+unsigned int avm_highbd_sad4x32_c(const uint16_t *src_ptr, int src_stride, const uint16_t *ref_ptr, int ref_stride);
+#define avm_highbd_sad4x32 avm_highbd_sad4x32_c
+unsigned int avm_highbd_sad128x256_c(const uint16_t *src_ptr, int src_stride, const uint16_t *ref_ptr, int ref_stride);
+#define avm_highbd_sad128x256 avm_highbd_sad128x256_c
+unsigned int avm_highbd_sad256x128_c(const uint16_t *src_ptr, int src_stride, const uint16_t *ref_ptr, int ref_stride);
+#define avm_highbd_sad256x128 avm_highbd_sad256x128_c
+unsigned int avm_highbd_sad256x256_c(const uint16_t *src_ptr, int src_stride, const uint16_t *ref_ptr, int ref_stride);
+#define avm_highbd_sad256x256 avm_highbd_sad256x256_c
+
+void avm_highbd_sad64x16x4d_c(const uint16_t *src_ptr, int src_stride, const uint16_t *const ref_ptr[], int ref_stride, uint32_t *sad_array);
+#define avm_highbd_sad64x16x4d avm_highbd_sad64x16x4d_c
+void avm_highbd_sad16x64x4d_c(const uint16_t *src_ptr, int src_stride, const uint16_t *const ref_ptr[], int ref_stride, uint32_t *sad_array);
+#define avm_highbd_sad16x64x4d avm_highbd_sad16x64x4d_c
+void avm_highbd_sad32x8x4d_c(const uint16_t *src_ptr, int src_stride, const uint16_t *const ref_ptr[], int ref_stride, uint32_t *sad_array);
+#define avm_highbd_sad32x8x4d avm_highbd_sad32x8x4d_c
+void avm_highbd_sad8x32x4d_c(const uint16_t *src_ptr, int src_stride, const uint16_t *const ref_ptr[], int ref_stride, uint32_t *sad_array);
+#define avm_highbd_sad8x32x4d avm_highbd_sad8x32x4d_c
+void avm_highbd_sad16x4x4d_c(const uint16_t *src_ptr, int src_stride, const uint16_t *const ref_ptr[], int ref_stride, uint32_t *sad_array);
+#define avm_highbd_sad16x4x4d avm_highbd_sad16x4x4d_c
+void avm_highbd_sad4x16x4d_c(const uint16_t *src_ptr, int src_stride, const uint16_t *const ref_ptr[], int ref_stride, uint32_t *sad_array);
+#define avm_highbd_sad4x16x4d avm_highbd_sad4x16x4d_c
+void avm_highbd_sad32x16x4d_c(const uint16_t *src_ptr, int src_stride, const uint16_t *const ref_ptr[], int ref_stride, uint32_t *sad_array);
+#define avm_highbd_sad32x16x4d avm_highbd_sad32x16x4d_c
+void avm_highbd_sad16x32x4d_c(const uint16_t *src_ptr, int src_stride, const uint16_t *const ref_ptr[], int ref_stride, uint32_t *sad_array);
+#define avm_highbd_sad16x32x4d avm_highbd_sad16x32x4d_c
+void avm_highbd_sad64x32x4d_c(const uint16_t *src_ptr, int src_stride, const uint16_t *const ref_ptr[], int ref_stride, uint32_t *sad_array);
+#define avm_highbd_sad64x32x4d avm_highbd_sad64x32x4d_c
+void avm_highbd_sad32x64x4d_c(const uint16_t *src_ptr, int src_stride, const uint16_t *const ref_ptr[], int ref_stride, uint32_t *sad_array);
+#define avm_highbd_sad32x64x4d avm_highbd_sad32x64x4d_c
+void avm_highbd_sad32x32x4d_c(const uint16_t *src_ptr, int src_stride, const uint16_t *const ref_ptr[], int ref_stride, uint32_t *sad_array);
+#define avm_highbd_sad32x32x4d avm_highbd_sad32x32x4d_c
+void avm_highbd_sad64x64x4d_c(const uint16_t *src_ptr, int src_stride, const uint16_t *const ref_ptr[], int ref_stride, uint32_t *sad_array);
+#define avm_highbd_sad64x64x4d avm_highbd_sad64x64x4d_c
+void avm_highbd_sad16x16x4d_c(const uint16_t *src_ptr, int src_stride, const uint16_t *const ref_ptr[], int ref_stride, uint32_t *sad_array);
+#define avm_highbd_sad16x16x4d avm_highbd_sad16x16x4d_c
+void avm_highbd_sad16x8x4d_c(const uint16_t *src_ptr, int src_stride, const uint16_t *const ref_ptr[], int ref_stride, uint32_t *sad_array);
+#define avm_highbd_sad16x8x4d avm_highbd_sad16x8x4d_c
+void avm_highbd_sad8x16x4d_c(const uint16_t *src_ptr, int src_stride, const uint16_t *const ref_ptr[], int ref_stride, uint32_t *sad_array);
+#define avm_highbd_sad8x16x4d avm_highbd_sad8x16x4d_c
+void avm_highbd_sad8x8x4d_c(const uint16_t *src_ptr, int src_stride, const uint16_t *const ref_ptr[], int ref_stride, uint32_t *sad_array);
+#define avm_highbd_sad8x8x4d avm_highbd_sad8x8x4d_c
+void avm_highbd_sad8x4x4d_c(const uint16_t *src_ptr, int src_stride, const uint16_t *const ref_ptr[], int ref_stride, uint32_t *sad_array);
+#define avm_highbd_sad8x4x4d avm_highbd_sad8x4x4d_c
+void avm_highbd_sad4x8x4d_c(const uint16_t *src_ptr, int src_stride, const uint16_t *const ref_ptr[], int ref_stride, uint32_t *sad_array);
+#define avm_highbd_sad4x8x4d avm_highbd_sad4x8x4d_c
+void avm_highbd_sad4x4x4d_c(const uint16_t *src_ptr, int src_stride, const uint16_t *const ref_ptr[], int ref_stride, uint32_t *sad_array);
+#define avm_highbd_sad4x4x4d avm_highbd_sad4x4x4d_c
+void avm_highbd_sad128x128x4d_c(const uint16_t *src_ptr, int src_stride, const uint16_t *const ref_ptr[], int ref_stride, uint32_t *sad_array);
+#define avm_highbd_sad128x128x4d avm_highbd_sad128x128x4d_c
+void avm_highbd_sad128x64x4d_c(const uint16_t *src_ptr, int src_stride, const uint16_t *const ref_ptr[], int ref_stride, uint32_t *sad_array);
+#define avm_highbd_sad128x64x4d avm_highbd_sad128x64x4d_c
+void avm_highbd_sad64x128x4d_c(const uint16_t *src_ptr, int src_stride, const uint16_t *const ref_ptr[], int ref_stride, uint32_t *sad_array);
+#define avm_highbd_sad64x128x4d avm_highbd_sad64x128x4d_c
+void avm_highbd_sad64x8x4d_c(const uint16_t *src_ptr, int src_stride, const uint16_t *const ref_ptr[], int ref_stride, uint32_t *sad_array);
+#define avm_highbd_sad64x8x4d avm_highbd_sad64x8x4d_c
+void avm_highbd_sad8x64x4d_c(const uint16_t *src_ptr, int src_stride, const uint16_t *const ref_ptr[], int ref_stride, uint32_t *sad_array);
+#define avm_highbd_sad8x64x4d avm_highbd_sad8x64x4d_c
+void avm_highbd_sad32x4x4d_c(const uint16_t *src_ptr, int src_stride, const uint16_t *const ref_ptr[], int ref_stride, uint32_t *sad_array);
+#define avm_highbd_sad32x4x4d avm_highbd_sad32x4x4d_c
+void avm_highbd_sad4x32x4d_c(const uint16_t *src_ptr, int src_stride, const uint16_t *const ref_ptr[], int ref_stride, uint32_t *sad_array);
+#define avm_highbd_sad4x32x4d avm_highbd_sad4x32x4d_c
+void avm_highbd_sad128x256x4d_c(const uint16_t *src_ptr, int src_stride, const uint16_t *const ref_ptr[], int ref_stride, uint32_t *sad_array);
+#define avm_highbd_sad128x256x4d avm_highbd_sad128x256x4d_c
+void avm_highbd_sad256x128x4d_c(const uint16_t *src_ptr, int src_stride, const uint16_t *const ref_ptr[], int ref_stride, uint32_t *sad_array);
+#define avm_highbd_sad256x128x4d avm_highbd_sad256x128x4d_c
+void avm_highbd_sad256x256x4d_c(const uint16_t *src_ptr, int src_stride, const uint16_t *const ref_ptr[], int ref_stride, uint32_t *sad_array);
+#define avm_highbd_sad256x256x4d avm_highbd_sad256x256x4d_c
+// clang-format on
 
 #ifdef __cplusplus
 } // extern "C"

@@ -92,7 +92,7 @@ void av2_make_default_fullpel_ms_params(
 
   // High level params
   ms_params->bsize = bsize;
-  ms_params->vfp = svt_get_avm_vfp(bsize);//&cpi->fn_ptr[bsize];
+  ms_params->vfp = svt_get_avm_vfp(bsize, cm->seq_params.bit_depth);//&cpi->fn_ptr[bsize];
 
   init_ms_buffers(&ms_params->ms_buffers, x);
 
@@ -177,7 +177,7 @@ void av2_make_default_subpel_ms_params(SUBPEL_MOTION_SEARCH_PARAMS *ms_params,
                       ref_mv, pb_mv_precision, is_ibc_cost);
 
   // Subpel variance params
-  ms_params->var_params.vfp = svt_get_avm_vfp(bsize);//&cpi->fn_ptr[bsize];
+  ms_params->var_params.vfp = svt_get_avm_vfp(bsize, cm->seq_params.bit_depth);//&cpi->fn_ptr[bsize];
   ms_params->var_params.subpel_search_type = USE_8_TAPS;//cpi->sf.mv_sf.subpel_search_type;
 
   if (1 /*cpi->sf.mv_sf.fast_motion_estimation_on_block_256*/ &&

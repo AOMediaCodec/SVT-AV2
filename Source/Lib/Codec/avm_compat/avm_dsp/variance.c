@@ -157,35 +157,73 @@ static void highbd_12_variance(const uint16_t* a8, int a_stride, const uint16_t*
     *sum = (int)ROUND_POWER_OF_TWO(sum_long, 4);
 }
 
-//
-// #define HIGHBD_VAR(W, H)
-//   uint32_t avm_highbd_8_variance##W##x##H##_c(const uint16_t *a, int a_stride,
-//                                               const uint16_t *b, int b_stride,
-//                                               uint32_t *sse) {
-//     int sum;
-//     highbd_8_variance(a, a_stride, b, b_stride, W, H, sse, &sum);
-//     return *sse - (uint32_t)(((int64_t)sum * sum) / (W * H));
-//   }
-//
-//   uint32_t avm_highbd_10_variance##W##x##H##_c(
-//       const uint16_t *a, int a_stride, const uint16_t *b, int b_stride,
-//       uint32_t *sse) {
-//     int sum;
-//     int64_t var;
-//     highbd_10_variance(a, a_stride, b, b_stride, W, H, sse, &sum);
-//     var = (int64_t)(*sse) - (((int64_t)sum * sum) / (W * H));
-//     return (var >= 0) ? (uint32_t)var : 0;
-//   }
-//
-//   uint32_t avm_highbd_12_variance##W##x##H##_c(
-//       const uint16_t *a, int a_stride, const uint16_t *b, int b_stride,
-//       uint32_t *sse) {
-//     int sum;
-//     int64_t var;
-//     highbd_12_variance(a, a_stride, b, b_stride, W, H, sse, &sum);
-//     var = (int64_t)(*sse) - (((int64_t)sum * sum) / (W * H));
-//     return (var >= 0) ? (uint32_t)var : 0;
-//   }
+// AVM's HIGHBD_VAR, less its 12-bit arm: SVT validates encoder_bit_depth to 8 or 10
+// (enc_settings.c), so a 12-bit set would be unreachable. The arm is parked immediately below -
+// move those lines back inside the macro to enable it. highbd_12_variance() above stays live either
+// way; HIGHBD_MSE uses it.
+#define HIGHBD_VAR(W, H)                                                                   \
+    uint32_t avm_highbd_8_variance##W##x##H##_c(                                           \
+        const uint16_t* a, int a_stride, const uint16_t* b, int b_stride, uint32_t* sse) { \
+        int sum;                                                                           \
+        highbd_8_variance(a, a_stride, b, b_stride, W, H, sse, &sum);                      \
+        return *sse - (uint32_t)(((int64_t)sum * sum) / (W * H));                          \
+    }                                                                                      \
+                                                                                           \
+    uint32_t avm_highbd_10_variance##W##x##H##_c(                                          \
+        const uint16_t* a, int a_stride, const uint16_t* b, int b_stride, uint32_t* sse) { \
+        int     sum;                                                                       \
+        int64_t var;                                                                       \
+        highbd_10_variance(a, a_stride, b, b_stride, W, H, sse, &sum);                     \
+        var = (int64_t)(*sse) - (((int64_t)sum * sum) / (W * H));                          \
+        return (var >= 0) ? (uint32_t)var : 0;                                             \
+    }
+#if 0 // parked: AVM's 12-bit arm of HIGHBD_VAR
+  uint32_t avm_highbd_12_variance##W##x##H##_c(                                \
+      const uint16_t *a, int a_stride, const uint16_t *b, int b_stride,        \
+      uint32_t *sse) {                                                         \
+    int sum;                                                                   \
+    int64_t var;                                                               \
+    highbd_12_variance(a, a_stride, b, b_stride, W, H, sse, &sum);              \
+    var = (int64_t)(*sse) - (((int64_t)sum * sum) / (W * H));                   \
+    return (var >= 0) ? (uint32_t)var : 0;                                     \
+  }
+#endif
+
+// Every block size the encoder's per-bit-depth variance table indexes; the matching declarations are
+// in avm_compat/config/avm_dsp_rtcd.h. AVM instantiates a wider set here (it also has 2x2, 2x4, 4x2,
+// 4x64 and 64x4); those block sizes never reach SVT's table.
+HIGHBD_VAR(4, 4)
+HIGHBD_VAR(4, 8)
+HIGHBD_VAR(8, 4)
+HIGHBD_VAR(8, 8)
+HIGHBD_VAR(8, 16)
+HIGHBD_VAR(16, 8)
+HIGHBD_VAR(16, 16)
+HIGHBD_VAR(16, 32)
+HIGHBD_VAR(32, 16)
+HIGHBD_VAR(32, 32)
+HIGHBD_VAR(32, 64)
+HIGHBD_VAR(64, 32)
+HIGHBD_VAR(64, 64)
+HIGHBD_VAR(64, 128)
+HIGHBD_VAR(128, 64)
+HIGHBD_VAR(128, 128)
+HIGHBD_VAR(128, 256)
+HIGHBD_VAR(256, 128)
+HIGHBD_VAR(256, 256)
+HIGHBD_VAR(4, 16)
+HIGHBD_VAR(16, 4)
+HIGHBD_VAR(8, 32)
+HIGHBD_VAR(32, 8)
+HIGHBD_VAR(16, 64)
+HIGHBD_VAR(64, 16)
+HIGHBD_VAR(4, 32)
+HIGHBD_VAR(32, 4)
+HIGHBD_VAR(8, 64)
+HIGHBD_VAR(64, 8)
+
+#undef HIGHBD_VAR
+
 //
 // #define HIGHBD_GET_VAR(S)
 //   void avm_highbd_8_get##S##x##S##var_c(const uint16_t *src, int src_stride,
