@@ -356,10 +356,7 @@ int8_t svt_av2_wedge_sign_from_residuals_c(const int16_t* ds, const uint8_t* m, 
     return acc > limit;
 }
 
-// Drives the avm mask searches (avm_compat/av2/encoder/compound_type.c) over the predictions and
-// residuals prepared by svt_aom_calc_pred_masked_compound(). Everything runs on the avm 16-bit data
-// path and on avm's rd model/lambda (x->rdmult), so the three candidate types are scored on the
-// same scale.
+
 MD_COMP_TYPE svt_aom_determine_best_compound_type(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                                   MD_COMP_TYPE tot_comp_types, InterInterCompoundData* best_comp) {
     AV2_COMMON* const  cm         = pcs->ppcs->av2_cm;
@@ -389,8 +386,7 @@ MD_COMP_TYPE svt_aom_determine_best_compound_type(PictureControlSet* pcs, ModeDe
     memset(&tmp_mbmi, 0, sizeof(tmp_mbmi));
     tmp_mbmi.sb_type[PLANE_TYPE_Y] = av2_bsize;
 
-    // COMPOUND_AVERAGE is an all-ones-over-two mask, so its sse can be derived from the same
-    // residuals as the masked types.
+    // COMPOUND_AVERAGE is an all-ones-over-two mask
     DECLARE_ALIGNED(16, uint8_t, avg_mask[MAX_SB_SQUARE]);
     memset(avg_mask, MAX_MASK_VALUE / 2, n);
     uint64_t avg_sse = svt_av2_wedge_sse_from_residuals(residual1, diff10, avg_mask, n);
@@ -406,14 +402,10 @@ MD_COMP_TYPE svt_aom_determine_best_compound_type(PictureControlSet* pcs, ModeDe
     int64_t      best_rd   = RDCOST(x->rdmult, avg_rate, avg_dist);
     MD_COMP_TYPE best_type = MD_COMP_AVG;
 
-    // The avm searches write their result into xd->mi[0]->interinter_comp, which is not the
-    // committed state of the block here, so save and restore it around the searches.
-    // (pick_interinter_seg() also fills xd->seg_mask, an MACROBLOCKD-owned scratch array that svt
-    // does not otherwise use - the final prediction rebuilds the DIFFWTD mask from the predictions.)
+
     const INTERINTER_COMPOUND_DATA saved_comp = xd->mi[0]->interinter_comp;
 
-    // tot_comp_types is > MD_COMP_AVG + 1 here: the only caller (inj_comp_modes) returns before
-    // reaching this point when the block is restricted to COMPOUND_AVERAGE.
+    // search DIFF
     if (!is_thin_4xn_nx4_block(av2_bsize)) {
         uint64_t diff_sse = UINT64_MAX;
         int64_t  diff_rd  = pick_interinter_seg(
@@ -430,6 +422,7 @@ MD_COMP_TYPE svt_aom_determine_best_compound_type(PictureControlSet* pcs, ModeDe
         }
     }
 
+    // search WEDGE
     if (tot_comp_types == MD_COMP_TYPES && get_wedge_types_lookup(av2_bsize) > 0) {
         uint64_t wedge_sse = UINT64_MAX;
         int64_t  wedge_rd  = pick_interinter_wedge(x,
@@ -1707,9 +1700,7 @@ bool svt_aom_calc_pred_masked_compound(PictureControlSet* pcs, ModeDecisionConte
     }
 
     // avm builds the predictions straight off xd, so point it at this candidate and at the 16-bit
-    // reference pictures for the duration of the call. av2_build_inter_predictor_single_buf_y()
-    // only ever reads xd->mi[0], and never writes it, so the SAVE/SET/RESTORE_MI pointer swap MD
-    // uses is enough - no need to copy the MB_MODE_INFO in and out.
+    // reference pictures for the duration of the call.
     MB_MODE_INFO*             mi0org;
     struct macroblockd_plane* pd         = &xd->plane[0];
     const struct buf_2d       saved_pre0 = pd->pre[0];
@@ -1754,8 +1745,7 @@ bool svt_aom_calc_pred_masked_compound(PictureControlSet* pcs, ModeDecisionConte
     pd->pre[0] = saved_pre0;
     pd->pre[1] = saved_pre1;
 
-    // Skip the mask search when the two predictions are nearly identical. The threshold is applied
-    // on the sample values as stored, which for an 8-bit input are unchanged by the 16-bit path.
+    // Skip the mask search when the two predictions are nearly identical.
     const uint32_t pred0_to_pred1_dist = sad_16b_kernel(ctx->pred0, stride, ctx->pred1, stride, bheight, bwidth);
 
     return pred0_to_pred1_dist < (bheight * bwidth * ctx->inter_comp_ctrls.pred0_to_pred1_mult);

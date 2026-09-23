@@ -10,8 +10,7 @@
  * aomedia.org/license/patent-license/.
  */
 
-// Verbatim avm file: keep the upstream (avm) formatting so it stays diffable
-// against avm's av2/encoder/compound_type.h.
+
 // clang-format off
 
 #ifndef AVM_AV2_ENCODER_COMPOUND_TYPE_H_
@@ -52,17 +51,11 @@ extern "C" {
 //                          int64_t ref_skip_rd, int *is_luma_interp_done,
 //                          int64_t rd_thresh);
 
-// svt glue (not part of avm): the rd model used by the pick_interinter_*()
-// searches, exposed so COMPOUND_AVERAGE can be scored on the same scale.
+
 void svt_avm_model_rd_masked_compound(const MACROBLOCK *const x, const BLOCK_SIZE bsize, int64_t sse, int num_samples,
                                       int *rate, int64_t *dist);
 
-// Ported subset used by svt's inter-inter compound search. The mask parameters
-// are written to xd->mi[0]->interinter_comp; pick_interinter_seg additionally
-// writes the winning DIFFWTD mask to xd->seg_mask.
-// fast_wedge_sign is an svt speed feature with no avm counterpart: 0 scores both
-// signs of every wedge index as avm does, 1 derives the sign from the residuals
-// and so halves the number of wedge evaluations.
+
 int64_t pick_interinter_wedge(MACROBLOCK *const x, const BLOCK_SIZE bsize, const void *const p0,
                               const void *const p1, const int16_t *const residual1, const int16_t *const diff10,
                               uint64_t *best_sse, int fast_wedge_sign, const uint8_t *src8, int src8_stride);
@@ -71,8 +64,7 @@ int64_t pick_interinter_seg(MACROBLOCK *const x, const BLOCK_SIZE bsize, const v
                             const int16_t *const residual1, const int16_t *const diff10, uint64_t *best_sse,
                             int use_8bit);
 
-// Builds both single-ref luma predictions (16-bit) for the masked compound
-// search and derives residual1 = src - pred1 and diff10 = pred1 - pred0.
+
 void get_inter_predictor_masked_compound_y(MACROBLOCK *x, const BLOCK_SIZE bsize, uint16_t *pred0, uint16_t *pred1,
                                            int16_t *residual1, int16_t *diff10, int stride);
 

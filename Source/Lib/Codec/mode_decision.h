@@ -29,9 +29,8 @@ extern "C" {
 struct ModeDecisionContext;
 struct PC_TREE;
 
-// The avm code MD drives reads the block being evaluated through xd->mi[0], so a candidate is
-// made current by retargeting that grid slot at the candidate's own MB_MODE_INFO rather than by
-// copying the struct into the grid entry. Callers must always restore the original pointer.
+// Use these macros if you need to access only xd->mi[0]
+// Must restore the original pointer
 #define SAVE_MI(dst, xd_mi0) dst = xd_mi0
 #define SET_MI(xd_mi0, src) xd_mi0 = src
 #define RESTORE_MI(xd_mi0, src) xd_mi0 = src
