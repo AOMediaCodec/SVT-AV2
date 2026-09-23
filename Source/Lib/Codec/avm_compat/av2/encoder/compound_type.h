@@ -10,7 +10,6 @@
  * aomedia.org/license/patent-license/.
  */
 
-
 // clang-format off
 
 #ifndef AVM_AV2_ENCODER_COMPOUND_TYPE_H_

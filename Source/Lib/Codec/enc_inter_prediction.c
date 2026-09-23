@@ -356,7 +356,6 @@ int8_t svt_av2_wedge_sign_from_residuals_c(const int16_t* ds, const uint8_t* m, 
     return acc > limit;
 }
 
-
 MD_COMP_TYPE svt_aom_determine_best_compound_type(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                                   MD_COMP_TYPE tot_comp_types, InterInterCompoundData* best_comp) {
     AV2_COMMON* const  cm         = pcs->ppcs->av2_cm;
@@ -367,13 +366,11 @@ MD_COMP_TYPE svt_aom_determine_best_compound_type(PictureControlSet* pcs, ModeDe
     const ModeCosts*   mode_costs = &ctx->md_rate_est_ctx->mode_costs;
     const int          bd_round   = (xd->bd - 8) * 2;
 
-
     const void* const    pred0     = ctx->pred0;
     const void* const    pred1     = ctx->pred1;
     const int16_t* const residual1 = x->comp_rd_buffer.residual1;
     const int16_t* const diff10    = x->comp_rd_buffer.diff10;
 
-   
     const uint8_t* src8        = NULL;
     int            src8_stride = 0;
     if (ctx->cmp_search_8bit) {
@@ -402,7 +399,6 @@ MD_COMP_TYPE svt_aom_determine_best_compound_type(PictureControlSet* pcs, ModeDe
     int64_t      best_rd   = RDCOST(x->rdmult, avg_rate, avg_dist);
     MD_COMP_TYPE best_type = MD_COMP_AVG;
 
-
     const INTERINTER_COMPOUND_DATA saved_comp = xd->mi[0]->interinter_comp;
 
     // search DIFF
@@ -424,17 +420,17 @@ MD_COMP_TYPE svt_aom_determine_best_compound_type(PictureControlSet* pcs, ModeDe
 
     // search WEDGE
     if (tot_comp_types == MD_COMP_TYPES && get_wedge_types_lookup(av2_bsize) > 0) {
-        uint64_t wedge_sse = UINT64_MAX;
-        int64_t  wedge_rd  = pick_interinter_wedge(x,
-                                                  av2_bsize,
-                                                  pred0,
-                                                  pred1,
-                                                  residual1,
-                                                  diff10,
-                                                  &wedge_sse,
-                                                  ctx->inter_comp_ctrls.fast_wedge_sign,
-                                                  src8,
-                                                  src8_stride);
+        uint64_t wedge_sse                   = UINT64_MAX;
+        int64_t  wedge_rd                    = pick_interinter_wedge(x,
+                                                                     av2_bsize,
+                                                                     pred0,
+                                                                     pred1,
+                                                                     residual1,
+                                                                     diff10,
+                                                                     &wedge_sse,
+                                                                     ctx->inter_comp_ctrls.fast_wedge_sign,
+                                                                     src8,
+                                                                     src8_stride);
         tmp_mbmi.comp_group_idx              = 1;
         tmp_mbmi.interinter_comp.type        = COMPOUND_WEDGE;
         tmp_mbmi.interinter_comp.wedge_index = xd->mi[0]->interinter_comp.wedge_index;
@@ -1564,10 +1560,9 @@ SvtErrorType svt_aom_inter_prediction(SequenceControlSet* scs, PictureControlSet
     return SVT_ErrorNone;
 }
 
-
 static uint16_t* get_cmp_store_buf(ModeDecisionContext* ctx, const MB_MODE_INFO* mbmi, int ref, bool* found) {
-    *found                     = false;
-    uint16_t* const    scratch = ref ? ctx->av2x->comp_rd_buffer.pred1 : ctx->av2x->comp_rd_buffer.pred0;
+    *found                  = false;
+    uint16_t* const scratch = ref ? ctx->av2x->comp_rd_buffer.pred1 : ctx->av2x->comp_rd_buffer.pred0;
 
     assert(!is_warp_mode(mbmi->motion_mode));
     const WarpedMotionParams* const wm = &ctx->av2x->e_mbd.global_motion[mbmi->ref_frame[ref]];
@@ -1680,12 +1675,12 @@ static bool calc_pred_masked_compound_8bit(PictureControlSet* pcs, ModeDecisionC
 // residual1 = src - pred1 and diff10 = pred1 - pred0.
 // Returns true if the search should be skipped because the two predictions are too similar.
 bool svt_aom_calc_pred_masked_compound(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidate* cand) {
-    MACROBLOCK* const         x      = ctx->av2x;
-    MACROBLOCKD* const        xd     = &x->e_mbd;
-    const BLOCK_SIZE          bsize  = av1_to_av2_bsize[ctx->blk_geom->bsize];
-    const int                 stride = block_size_wide[bsize];
-    const uint32_t            bwidth = ctx->blk_geom->bwidth;
-    const uint32_t            bheight = ctx->blk_geom->bheight;
+    MACROBLOCK* const  x       = ctx->av2x;
+    MACROBLOCKD* const xd      = &x->e_mbd;
+    const BLOCK_SIZE   bsize   = av1_to_av2_bsize[ctx->blk_geom->bsize];
+    const int          stride  = block_size_wide[bsize];
+    const uint32_t     bwidth  = ctx->blk_geom->bwidth;
+    const uint32_t     bheight = ctx->blk_geom->bheight;
 
     // 10-bit always stays on the avm 16-bit path: its references only exist as 16-bit pictures.
     ctx->cmp_search_8bit = ctx->inter_comp_ctrls.use_8bit_search && xd->bd == SVT_EIGHT_BIT;
@@ -1724,7 +1719,6 @@ bool svt_aom_calc_pred_masked_compound(PictureControlSet* pcs, ModeDecisionConte
     pd->pre[1].crop_width  = (int)ref_pic_1->width;
     pd->pre[1].crop_height = (int)ref_pic_1->height;
 
-    
     bool found0, found1;
     ctx->pred0 = get_cmp_store_buf(ctx, &cand->mbmi, 0, &found0);
     ctx->pred1 = get_cmp_store_buf(ctx, &cand->mbmi, 1, &found1);
@@ -1737,8 +1731,7 @@ bool svt_aom_calc_pred_masked_compound(PictureControlSet* pcs, ModeDecisionConte
     const struct buf_2d* const src = &x->plane[0].src;
     const int                  bw  = block_size_wide[bsize];
     const int                  bh  = block_size_high[bsize];
-    avm_highbd_subtract_block(
-        bh, bw, x->comp_rd_buffer.residual1, bw, src->buf, src->stride, ctx->pred1, bw, xd->bd);
+    avm_highbd_subtract_block(bh, bw, x->comp_rd_buffer.residual1, bw, src->buf, src->stride, ctx->pred1, bw, xd->bd);
     avm_highbd_subtract_block(bh, bw, x->comp_rd_buffer.diff10, bw, ctx->pred1, bw, ctx->pred0, bw, xd->bd);
 
     RESTORE_MI(xd->mi[0], mi0org);

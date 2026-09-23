@@ -242,7 +242,6 @@ static COMPOUND_TYPE to_av1_compound_lut[] = {COMPOUND_AVERAGE, COMPOUND_DIFFWTD
 static COMPOUND_TYPE to_av1_compound_lut[] = {COMPOUND_AVERAGE, COMPOUND_DISTWTD, COMPOUND_DIFFWTD, COMPOUND_WEDGE};
 #endif
 
-
 static void determine_compound_mode(ModeDecisionContext* ctx, ModeDecisionCandidate* cand, MD_COMP_TYPE cur_type,
                                     const InterInterCompoundData* comp) {
     BlockModeInfo* block_mi        = &cand->block_mi;

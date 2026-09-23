@@ -5715,7 +5715,7 @@ uint8_t get_inter_compound_level(EncMode enc_mode) {
     } else {
         comp_level = 0;
     }
- comp_level = 1; //CHKN_COMP_TEMP
+    //comp_level = 1; //CHKN_COMP_TEMP
     return comp_level;
 }
 

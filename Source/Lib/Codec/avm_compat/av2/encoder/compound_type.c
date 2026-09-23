@@ -10,7 +10,6 @@
  * aomedia.org/license/patent-license/.
  */
 
-
 // clang-format off
 
 #include "avm_compat/av2/common/pred_common.h"
