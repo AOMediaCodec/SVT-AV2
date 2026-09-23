@@ -1055,8 +1055,10 @@ static int tip_init_xd(const AV2_COMMON *cm, MACROBLOCKD *xd) {
 static AVM_INLINE void decide_tip_setting_and_setup_tip_frame(
     AV2_COMMON *const cm, PictureBufferDesc *source_pic) {
 
-  MACROBLOCKD xd_local;
-  if (tip_init_xd(cm, &xd_local)) {
+  MACROBLOCKD *xd = NULL;
+  SVT_CALLOC_NO_CHECK(xd, 1, sizeof(*xd));
+  if (xd == NULL || tip_init_xd(cm, xd)) {
+    SVT_FREE(xd);
     cm->tip_global_wtd_index = 0;
     return;
   }
@@ -1076,7 +1078,7 @@ static AVM_INLINE void decide_tip_setting_and_setup_tip_frame(
       YV12_BUFFER_CONFIG *tip_frame_buf = &cm->tip_ref.tip_frame->buf;
       for (int8_t wtd_index = 0; wtd_index < MAX_TIP_WTD_NUM; wtd_index++) {
         cm->tip_global_wtd_index = wtd_index;
-        av2_setup_tip_frame(cm, &xd_local, NULL, xd_local.tmp_conv_dst,
+        av2_setup_tip_frame(cm, xd, NULL, xd->tmp_conv_dst,
                             av2_enc_calc_subpel_params,
                             0 /* copy_refined_mvs */);
 
@@ -1095,12 +1097,13 @@ static AVM_INLINE void decide_tip_setting_and_setup_tip_frame(
       cm->tip_global_wtd_index = 0;
     }
 
-    av2_setup_tip_frame(cm, &xd_local, NULL, xd_local.tmp_conv_dst,
+    av2_setup_tip_frame(cm, xd, NULL, xd->tmp_conv_dst,
                         av2_enc_calc_subpel_params, 0 /* copy_refined_mvs */
     );
   }
 
-  tip_free_xd_scratch(&xd_local);
+  tip_free_xd_scratch(xd);
+  SVT_FREE(xd);
 }
 #define TIP_COUNT_THRESHOLD 6
 // This is an encoder-only function:
@@ -1222,8 +1225,12 @@ int compute_tip_direct_output_mode_RD(AV2_COMMON *cm,
 
   if (!allow_tip_direct_output(cm)) return 0;
 
-  MACROBLOCKD xd_local;
-  if (tip_init_xd(cm, &xd_local)) return -1;
+  MACROBLOCKD *xd = NULL;
+  SVT_CALLOC_NO_CHECK(xd, 1, sizeof(*xd));
+  if (xd == NULL || tip_init_xd(cm, xd)) {
+    SVT_FREE(xd);
+    return -1;
+  }
 
   const TIP_FRAME_MODE saved_mode = cm->features.tip_frame_mode;
   const int_mv saved_mv = cm->tip_global_motion;
@@ -1241,7 +1248,7 @@ int compute_tip_direct_output_mode_RD(AV2_COMMON *cm,
 
     cm->tip_global_motion.as_int = 0;
     cm->tip_interp_filter = MULTITAP_SHARP;
-    av2_setup_tip_frame(cm, &xd_local, NULL, xd_local.tmp_conv_dst,
+    av2_setup_tip_frame(cm, xd, NULL, xd->tmp_conv_dst,
                         av2_enc_calc_subpel_params, 0 /* copy_refined_mvs */
     );
 
@@ -1312,7 +1319,7 @@ int compute_tip_direct_output_mode_RD(AV2_COMMON *cm,
         if (abs(ref_mv.as_mv.row) > 15 || abs(ref_mv.as_mv.col) > 15) continue;
 
         cm->tip_global_motion.as_int = ref_mv.as_int;
-        av2_setup_tip_frame(cm, &xd_local, NULL, xd_local.tmp_conv_dst,
+        av2_setup_tip_frame(cm, xd, NULL, xd->tmp_conv_dst,
                             av2_enc_calc_subpel_params, 0 /* copy_refined_mvs */
         );
         if (cm->seq_params.enable_lf_sub_pu && cm->features.allow_lf_sub_pu) {
@@ -1342,7 +1349,7 @@ int compute_tip_direct_output_mode_RD(AV2_COMMON *cm,
     for (InterpFilter interp_filter = EIGHTTAP_REGULAR;
          interp_filter <= MULTITAP_SHARP; ++interp_filter) {
       cm->tip_interp_filter = interp_filter;
-      av2_setup_tip_frame(cm, &xd_local, NULL, xd_local.tmp_conv_dst,
+      av2_setup_tip_frame(cm, xd, NULL, xd->tmp_conv_dst,
                           av2_enc_calc_subpel_params, 0 /* copy_refined_mvs */
       );
       if (cm->seq_params.enable_lf_sub_pu && cm->features.allow_lf_sub_pu) {
@@ -1369,7 +1376,8 @@ int compute_tip_direct_output_mode_RD(AV2_COMMON *cm,
   cm->tip_global_motion = saved_mv;
   cm->tip_interp_filter = saved_filter;
 
-  tip_free_xd_scratch(&xd_local);
+  tip_free_xd_scratch(xd);
+  SVT_FREE(xd);
   const int64_t tip_rate = get_tip_output_rate(
       cm, result->global_motion, result->interp_filter);
   if (tip_rate < 0) return -1;
@@ -1470,8 +1478,12 @@ void svt_av2_tip_prepare_output_state(AV2_COMMON *cm) {
 
     // Allocate every scratch buffer before changing live state. Allocation
     // failure therefore leaves the normal reconstruction, CDF and TMVP intact.
-    MACROBLOCKD xd;
-    if (tip_init_xd(cm, &xd)) return -1;
+    MACROBLOCKD *xd = NULL;
+    SVT_CALLOC_NO_CHECK(xd, 1, sizeof(*xd));
+    if (xd == NULL || tip_init_xd(cm, xd)) {
+      SVT_FREE(xd);
+      return -1;
+    }
 
     svt_av2_tip_prepare_output_state(cm);
     cm->tip_global_motion = tip->global_motion;
@@ -1485,12 +1497,13 @@ void svt_av2_tip_prepare_output_state(AV2_COMMON *cm) {
     }
     assert(cm->fc->initialized);
 
-    xd.global_motion = cm->global_motion;
-    xd.cur_frame_force_integer_mv = cm->features.cur_frame_force_integer_mv;
+    xd->global_motion = cm->global_motion;
+    xd->cur_frame_force_integer_mv = cm->features.cur_frame_force_integer_mv;
     // Non-reference pictures have no persistent TMVP allocation in SVT.
-    av2_setup_tip_frame(cm, &xd, NULL, xd.tmp_conv_dst, av2_enc_calc_subpel_params,
+    av2_setup_tip_frame(cm, xd, NULL, xd->tmp_conv_dst, av2_enc_calc_subpel_params,
                cm->cur_frame->mvs != NULL);
-    tip_free_xd_scratch(&xd);
+    tip_free_xd_scratch(xd);
+    SVT_FREE(xd);
 
 
     PictureBufferDesc *recon16, *recon8;
