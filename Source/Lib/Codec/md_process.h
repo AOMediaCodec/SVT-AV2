@@ -825,7 +825,7 @@ typedef struct ModeDecisionContext {
     // path and uint8_t samples when cmp_search_8bit is set, so both searches cast as needed.
     uint16_t* pred0;
     uint16_t* pred1;
-  
+
     // svt's 8-bit path
     bool      cmp_search_8bit;
     uint8_t*  diffwtd_seg_mask;
