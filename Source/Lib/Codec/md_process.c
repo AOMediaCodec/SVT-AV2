@@ -147,8 +147,7 @@ SvtErrorType svt_aom_alloc_blk_struct(ModeDecisionContext* ctx, const BlockGeom*
     blk_ptr->color_index_map = NULL;
     blk_ptr->palette_tok     = NULL;
     const int num_pix        = blk_geom->bwidth * blk_geom->bheight;
-    // SVT-only gate: avm allocates unconditionally, skip it entirely when palette is off
-    if (ctx->md_palette_level && num_pix <= MAX_PALETTE_SQUARE) {
+    if (ctx->pcs->ppcs->palette_level && num_pix <= MAX_PALETTE_SQUARE) {
         SVT_MALLOC_ARRAY(blk_ptr->color_index_map, num_pix);
         SVT_MALLOC_ARRAY(blk_ptr->palette_tok, num_pix);
     }
