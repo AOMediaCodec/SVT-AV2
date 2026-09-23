@@ -22,40 +22,16 @@ extern "C" {
 
 /* clang-format off */
 
-// Every AV2 block size, as (width, height, BLOCK_SIZE) triples, for generating per-size tables.
-#define SVT_AVM_BLOCK_SIZE_LIST(ENTRY) \
-    ENTRY(4, 4, BLOCK_4X4)             \
-    ENTRY(4, 8, BLOCK_4X8)             \
-    ENTRY(8, 4, BLOCK_8X4)             \
-    ENTRY(8, 8, BLOCK_8X8)             \
-    ENTRY(8, 16, BLOCK_8X16)           \
-    ENTRY(16, 8, BLOCK_16X8)           \
-    ENTRY(16, 16, BLOCK_16X16)         \
-    ENTRY(16, 32, BLOCK_16X32)         \
-    ENTRY(32, 16, BLOCK_32X16)         \
-    ENTRY(32, 32, BLOCK_32X32)         \
-    ENTRY(32, 64, BLOCK_32X64)         \
-    ENTRY(64, 32, BLOCK_64X32)         \
-    ENTRY(64, 64, BLOCK_64X64)         \
-    ENTRY(64, 128, BLOCK_64X128)       \
-    ENTRY(128, 64, BLOCK_128X64)       \
-    ENTRY(128, 128, BLOCK_128X128)     \
-    ENTRY(128, 256, BLOCK_128X256)     \
-    ENTRY(256, 128, BLOCK_256X128)     \
-    ENTRY(256, 256, BLOCK_256X256)     \
-    ENTRY(4, 16, BLOCK_4X16)           \
-    ENTRY(16, 4, BLOCK_16X4)           \
-    ENTRY(8, 32, BLOCK_8X32)           \
-    ENTRY(32, 8, BLOCK_32X8)           \
-    ENTRY(16, 64, BLOCK_16X64)         \
-    ENTRY(64, 16, BLOCK_64X16)         \
-    ENTRY(4, 32, BLOCK_4X32)           \
-    ENTRY(32, 4, BLOCK_32X4)           \
-    ENTRY(8, 64, BLOCK_8X64)           \
-    ENTRY(64, 8, BLOCK_64X8)
+// Fills the per-bit-depth variance tables that svt_get_avm_vfp() hands out; wraps avm's
+// highbd_set_var_fns(). Must run after svt_aom_setup_rtcd_internal() has resolved the
+// avm_highbd_*_variance* pointers it copies, and is called from there.
+void svt_aom_set_avm_var_fns(void);
 
-// Returns the variance functions for `bsize`, or NULL if out of range or not populated.
-const avm_variance_fn_ptr_t* svt_get_avm_vfp(BLOCK_SIZE bsize);
+// Returns the variance functions for `bsize` at the coded precision `bit_depth` (AVM_BITS_8 or
+// AVM_BITS_10), or NULL if either argument is out of range or the entry is not populated. Stands in
+// for avm's cpi->fn_ptr[]: the 10-bit entries normalize their SAD/SSE back to the 8-bit scale, so
+// distortions are comparable across bit depths.
+const avm_variance_fn_ptr_t* svt_get_avm_vfp(BLOCK_SIZE bsize, avm_bit_depth_t bit_depth);
 
 /* clang-format on */
 

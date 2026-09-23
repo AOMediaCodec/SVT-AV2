@@ -23,6 +23,8 @@
 #include "me_sad_calculation.h"
 #include "pack_unpack_c.h"
 #include "svt_threads.h"
+#include "avm_compat/config/avm_dsp_rtcd.h"
+#include "avm_compat/av2/encoder/encoder_utils.h"
 
 /**************************************
  * Instruction Set Support
@@ -354,6 +356,69 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_SSE2_AVX2(svt_aom_highbd_10_variance128x64, svt_aom_highbd_10_variance128x64_c, svt_aom_highbd_10_variance128x64_sse2, svt_aom_highbd_10_variance128x64_avx2);
     SET_SSE2_AVX2(svt_aom_highbd_10_variance128x128, svt_aom_highbd_10_variance128x128_c, svt_aom_highbd_10_variance128x128_sse2, svt_aom_highbd_10_variance128x128_avx2);
 #endif
+
+    // AVM's per-size variance set (avm_dsp/variance.c + the ASM_* trees), used by AV2 motion
+    // search through svt_get_avm_vfp(). Not under CONFIG_ENABLE_HIGH_BIT_DEPTH: the 8-bit half
+    // drives ordinary 8-bit content.
+    SET_SSE2_AVX2(avm_highbd_8_variance64x16, avm_highbd_8_variance64x16_c, avm_highbd_8_variance64x16_sse2, avm_highbd_8_variance64x16_avx2);
+    SET_SSE2_AVX2(avm_highbd_8_variance16x64, avm_highbd_8_variance16x64_c, avm_highbd_8_variance16x64_sse2, avm_highbd_8_variance16x64_avx2);
+    SET_SSE2_AVX2(avm_highbd_8_variance32x8, avm_highbd_8_variance32x8_c, avm_highbd_8_variance32x8_sse2, avm_highbd_8_variance32x8_avx2);
+    SET_SSE2_AVX2(avm_highbd_8_variance8x32, avm_highbd_8_variance8x32_c, avm_highbd_8_variance8x32_sse2, avm_highbd_8_variance8x32_avx2);
+    SET_SSE2_AVX2(avm_highbd_8_variance16x4, avm_highbd_8_variance16x4_c, avm_highbd_8_variance16x4_sse2, avm_highbd_8_variance16x4_avx2);
+    SET_SSE2_AVX2(avm_highbd_8_variance4x16, avm_highbd_8_variance4x16_c, avm_highbd_8_variance4x16_sse2, avm_highbd_8_variance4x16_avx2);
+    SET_SSE2_AVX2(avm_highbd_8_variance32x16, avm_highbd_8_variance32x16_c, avm_highbd_8_variance32x16_sse2, avm_highbd_8_variance32x16_avx2);
+    SET_SSE2_AVX2(avm_highbd_8_variance16x32, avm_highbd_8_variance16x32_c, avm_highbd_8_variance16x32_sse2, avm_highbd_8_variance16x32_avx2);
+    SET_SSE2_AVX2(avm_highbd_8_variance64x32, avm_highbd_8_variance64x32_c, avm_highbd_8_variance64x32_sse2, avm_highbd_8_variance64x32_avx2);
+    SET_SSE2_AVX2(avm_highbd_8_variance32x64, avm_highbd_8_variance32x64_c, avm_highbd_8_variance32x64_sse2, avm_highbd_8_variance32x64_avx2);
+    SET_SSE2_AVX2(avm_highbd_8_variance32x32, avm_highbd_8_variance32x32_c, avm_highbd_8_variance32x32_sse2, avm_highbd_8_variance32x32_avx2);
+    SET_SSE2_AVX2(avm_highbd_8_variance64x64, avm_highbd_8_variance64x64_c, avm_highbd_8_variance64x64_sse2, avm_highbd_8_variance64x64_avx2);
+    SET_SSE2_AVX2(avm_highbd_8_variance16x16, avm_highbd_8_variance16x16_c, avm_highbd_8_variance16x16_sse2, avm_highbd_8_variance16x16_avx2);
+    SET_SSE2_AVX2(avm_highbd_8_variance16x8, avm_highbd_8_variance16x8_c, avm_highbd_8_variance16x8_sse2, avm_highbd_8_variance16x8_avx2);
+    SET_SSE2_AVX2(avm_highbd_8_variance8x16, avm_highbd_8_variance8x16_c, avm_highbd_8_variance8x16_sse2, avm_highbd_8_variance8x16_avx2);
+    SET_SSE2_AVX2(avm_highbd_8_variance8x8, avm_highbd_8_variance8x8_c, avm_highbd_8_variance8x8_sse2, avm_highbd_8_variance8x8_avx2);
+    SET_SSE2_AVX2(avm_highbd_8_variance8x4, avm_highbd_8_variance8x4_c, avm_highbd_8_variance8x4_sse2, avm_highbd_8_variance8x4_avx2);
+    SET_SSE2_AVX2(avm_highbd_8_variance4x8, avm_highbd_8_variance4x8_c, avm_highbd_8_variance4x8_sse2, avm_highbd_8_variance4x8_avx2);
+    SET_SSE2(avm_highbd_8_variance4x4, avm_highbd_8_variance4x4_c, avm_highbd_8_variance4x4_sse2);
+    SET_SSE2_AVX2(avm_highbd_8_variance128x128, avm_highbd_8_variance128x128_c, avm_highbd_8_variance128x128_sse2, avm_highbd_8_variance128x128_avx2);
+    SET_SSE2_AVX2(avm_highbd_8_variance128x64, avm_highbd_8_variance128x64_c, avm_highbd_8_variance128x64_sse2, avm_highbd_8_variance128x64_avx2);
+    SET_SSE2_AVX2(avm_highbd_8_variance64x128, avm_highbd_8_variance64x128_c, avm_highbd_8_variance64x128_sse2, avm_highbd_8_variance64x128_avx2);
+    SET_SSE2_AVX2(avm_highbd_8_variance64x8, avm_highbd_8_variance64x8_c, avm_highbd_8_variance64x8_sse2, avm_highbd_8_variance64x8_avx2);
+    SET_SSE2_AVX2(avm_highbd_8_variance8x64, avm_highbd_8_variance8x64_c, avm_highbd_8_variance8x64_sse2, avm_highbd_8_variance8x64_avx2);
+    SET_SSE2_AVX2(avm_highbd_8_variance32x4, avm_highbd_8_variance32x4_c, avm_highbd_8_variance32x4_sse2, avm_highbd_8_variance32x4_avx2);
+    SET_SSE2_AVX2(avm_highbd_8_variance4x32, avm_highbd_8_variance4x32_c, avm_highbd_8_variance4x32_sse2, avm_highbd_8_variance4x32_avx2);
+    SET_SSE2_AVX2(avm_highbd_8_variance128x256, avm_highbd_8_variance128x256_c, avm_highbd_8_variance128x256_sse2, avm_highbd_8_variance128x256_avx2);
+    SET_SSE2_AVX2(avm_highbd_8_variance256x128, avm_highbd_8_variance256x128_c, avm_highbd_8_variance256x128_sse2, avm_highbd_8_variance256x128_avx2);
+    SET_SSE2_AVX2(avm_highbd_8_variance256x256, avm_highbd_8_variance256x256_c, avm_highbd_8_variance256x256_sse2, avm_highbd_8_variance256x256_avx2);
+
+    SET_SSE2_AVX2(avm_highbd_10_variance64x16, avm_highbd_10_variance64x16_c, avm_highbd_10_variance64x16_sse2, avm_highbd_10_variance64x16_avx2);
+    SET_SSE2_AVX2(avm_highbd_10_variance16x64, avm_highbd_10_variance16x64_c, avm_highbd_10_variance16x64_sse2, avm_highbd_10_variance16x64_avx2);
+    SET_SSE2_AVX2(avm_highbd_10_variance32x8, avm_highbd_10_variance32x8_c, avm_highbd_10_variance32x8_sse2, avm_highbd_10_variance32x8_avx2);
+    SET_SSE2_AVX2(avm_highbd_10_variance8x32, avm_highbd_10_variance8x32_c, avm_highbd_10_variance8x32_sse2, avm_highbd_10_variance8x32_avx2);
+    SET_SSE2_AVX2(avm_highbd_10_variance16x4, avm_highbd_10_variance16x4_c, avm_highbd_10_variance16x4_sse2, avm_highbd_10_variance16x4_avx2);
+    SET_SSE2_AVX2(avm_highbd_10_variance4x16, avm_highbd_10_variance4x16_c, avm_highbd_10_variance4x16_sse2, avm_highbd_10_variance4x16_avx2);
+    SET_SSE2_AVX2(avm_highbd_10_variance32x16, avm_highbd_10_variance32x16_c, avm_highbd_10_variance32x16_sse2, avm_highbd_10_variance32x16_avx2);
+    SET_SSE2_AVX2(avm_highbd_10_variance16x32, avm_highbd_10_variance16x32_c, avm_highbd_10_variance16x32_sse2, avm_highbd_10_variance16x32_avx2);
+    SET_SSE2_AVX2(avm_highbd_10_variance64x32, avm_highbd_10_variance64x32_c, avm_highbd_10_variance64x32_sse2, avm_highbd_10_variance64x32_avx2);
+    SET_SSE2_AVX2(avm_highbd_10_variance32x64, avm_highbd_10_variance32x64_c, avm_highbd_10_variance32x64_sse2, avm_highbd_10_variance32x64_avx2);
+    SET_SSE2_AVX2(avm_highbd_10_variance32x32, avm_highbd_10_variance32x32_c, avm_highbd_10_variance32x32_sse2, avm_highbd_10_variance32x32_avx2);
+    SET_SSE2_AVX2(avm_highbd_10_variance64x64, avm_highbd_10_variance64x64_c, avm_highbd_10_variance64x64_sse2, avm_highbd_10_variance64x64_avx2);
+    SET_SSE2_AVX2(avm_highbd_10_variance16x16, avm_highbd_10_variance16x16_c, avm_highbd_10_variance16x16_sse2, avm_highbd_10_variance16x16_avx2);
+    SET_SSE2_AVX2(avm_highbd_10_variance16x8, avm_highbd_10_variance16x8_c, avm_highbd_10_variance16x8_sse2, avm_highbd_10_variance16x8_avx2);
+    SET_SSE2_AVX2(avm_highbd_10_variance8x16, avm_highbd_10_variance8x16_c, avm_highbd_10_variance8x16_sse2, avm_highbd_10_variance8x16_avx2);
+    SET_SSE2_AVX2(avm_highbd_10_variance8x8, avm_highbd_10_variance8x8_c, avm_highbd_10_variance8x8_sse2, avm_highbd_10_variance8x8_avx2);
+    SET_SSE2_AVX2(avm_highbd_10_variance8x4, avm_highbd_10_variance8x4_c, avm_highbd_10_variance8x4_sse2, avm_highbd_10_variance8x4_avx2);
+    SET_SSE2_AVX2(avm_highbd_10_variance4x8, avm_highbd_10_variance4x8_c, avm_highbd_10_variance4x8_sse2, avm_highbd_10_variance4x8_avx2);
+    SET_SSE2(avm_highbd_10_variance4x4, avm_highbd_10_variance4x4_c, avm_highbd_10_variance4x4_sse2);
+    SET_SSE2_AVX2(avm_highbd_10_variance128x128, avm_highbd_10_variance128x128_c, avm_highbd_10_variance128x128_sse2, avm_highbd_10_variance128x128_avx2);
+    SET_SSE2_AVX2(avm_highbd_10_variance128x64, avm_highbd_10_variance128x64_c, avm_highbd_10_variance128x64_sse2, avm_highbd_10_variance128x64_avx2);
+    SET_SSE2_AVX2(avm_highbd_10_variance64x128, avm_highbd_10_variance64x128_c, avm_highbd_10_variance64x128_sse2, avm_highbd_10_variance64x128_avx2);
+    SET_SSE2_AVX2(avm_highbd_10_variance64x8, avm_highbd_10_variance64x8_c, avm_highbd_10_variance64x8_sse2, avm_highbd_10_variance64x8_avx2);
+    SET_SSE2_AVX2(avm_highbd_10_variance8x64, avm_highbd_10_variance8x64_c, avm_highbd_10_variance8x64_sse2, avm_highbd_10_variance8x64_avx2);
+    SET_SSE2_AVX2(avm_highbd_10_variance32x4, avm_highbd_10_variance32x4_c, avm_highbd_10_variance32x4_sse2, avm_highbd_10_variance32x4_avx2);
+    SET_SSE2_AVX2(avm_highbd_10_variance4x32, avm_highbd_10_variance4x32_c, avm_highbd_10_variance4x32_sse2, avm_highbd_10_variance4x32_avx2);
+    SET_SSE2_AVX2(avm_highbd_10_variance128x256, avm_highbd_10_variance128x256_c, avm_highbd_10_variance128x256_sse2, avm_highbd_10_variance128x256_avx2);
+    SET_SSE2_AVX2(avm_highbd_10_variance256x128, avm_highbd_10_variance256x128_c, avm_highbd_10_variance256x128_sse2, avm_highbd_10_variance256x128_avx2);
+    SET_SSE2_AVX2(avm_highbd_10_variance256x256, avm_highbd_10_variance256x256_c, avm_highbd_10_variance256x256_sse2, avm_highbd_10_variance256x256_avx2);
     SET_SSE2_SSSE3_AVX2_AVX512(svt_aom_sub_pixel_variance128x128, svt_aom_sub_pixel_variance128x128_c, svt_aom_sub_pixel_variance128x128_sse2, svt_aom_sub_pixel_variance128x128_ssse3, svt_aom_sub_pixel_variance128x128_avx2, svt_aom_sub_pixel_variance128x128_avx512);
     SET_SSE2_SSSE3_AVX2_AVX512(svt_aom_sub_pixel_variance128x64, svt_aom_sub_pixel_variance128x64_c, svt_aom_sub_pixel_variance128x64_sse2, svt_aom_sub_pixel_variance128x64_ssse3, svt_aom_sub_pixel_variance128x64_avx2, svt_aom_sub_pixel_variance128x64_avx512);
     SET_FUNCTIONS(svt_aom_sub_pixel_variance16x16, svt_aom_sub_pixel_variance16x16_c, NULL, NULL, svt_aom_sub_pixel_variance16x16_sse2, NULL, svt_aom_sub_pixel_variance16x16_ssse3, NULL, NULL, NULL, svt_aom_sub_pixel_variance16x16_avx2, NULL);
@@ -649,6 +714,69 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_NEON_SVE(svt_aom_highbd_10_variance128x128, svt_aom_highbd_10_variance128x128_c, svt_aom_highbd_10_variance128x128_neon, svt_aom_highbd_10_variance128x128_sve);
 #endif
 
+    // AVM's per-size variance set (avm_dsp/variance.c + the ASM_* trees), used by AV2 motion
+    // search through svt_get_avm_vfp(). Not under CONFIG_ENABLE_HIGH_BIT_DEPTH: the 8-bit half
+    // drives ordinary 8-bit content.
+    SET_NEON_SVE(avm_highbd_8_variance64x16, avm_highbd_8_variance64x16_c, avm_highbd_8_variance64x16_neon, avm_highbd_8_variance64x16_sve);
+    SET_NEON_SVE(avm_highbd_8_variance16x64, avm_highbd_8_variance16x64_c, avm_highbd_8_variance16x64_neon, avm_highbd_8_variance16x64_sve);
+    SET_NEON_SVE(avm_highbd_8_variance32x8, avm_highbd_8_variance32x8_c, avm_highbd_8_variance32x8_neon, avm_highbd_8_variance32x8_sve);
+    SET_NEON_SVE(avm_highbd_8_variance8x32, avm_highbd_8_variance8x32_c, avm_highbd_8_variance8x32_neon, avm_highbd_8_variance8x32_sve);
+    SET_NEON_SVE(avm_highbd_8_variance16x4, avm_highbd_8_variance16x4_c, avm_highbd_8_variance16x4_neon, avm_highbd_8_variance16x4_sve);
+    SET_NEON_SVE(avm_highbd_8_variance4x16, avm_highbd_8_variance4x16_c, avm_highbd_8_variance4x16_neon, avm_highbd_8_variance4x16_sve);
+    SET_NEON_SVE(avm_highbd_8_variance32x16, avm_highbd_8_variance32x16_c, avm_highbd_8_variance32x16_neon, avm_highbd_8_variance32x16_sve);
+    SET_NEON_SVE(avm_highbd_8_variance16x32, avm_highbd_8_variance16x32_c, avm_highbd_8_variance16x32_neon, avm_highbd_8_variance16x32_sve);
+    SET_NEON_SVE(avm_highbd_8_variance64x32, avm_highbd_8_variance64x32_c, avm_highbd_8_variance64x32_neon, avm_highbd_8_variance64x32_sve);
+    SET_NEON_SVE(avm_highbd_8_variance32x64, avm_highbd_8_variance32x64_c, avm_highbd_8_variance32x64_neon, avm_highbd_8_variance32x64_sve);
+    SET_NEON_SVE(avm_highbd_8_variance32x32, avm_highbd_8_variance32x32_c, avm_highbd_8_variance32x32_neon, avm_highbd_8_variance32x32_sve);
+    SET_NEON_SVE(avm_highbd_8_variance64x64, avm_highbd_8_variance64x64_c, avm_highbd_8_variance64x64_neon, avm_highbd_8_variance64x64_sve);
+    SET_NEON_SVE(avm_highbd_8_variance16x16, avm_highbd_8_variance16x16_c, avm_highbd_8_variance16x16_neon, avm_highbd_8_variance16x16_sve);
+    SET_NEON_SVE(avm_highbd_8_variance16x8, avm_highbd_8_variance16x8_c, avm_highbd_8_variance16x8_neon, avm_highbd_8_variance16x8_sve);
+    SET_NEON_SVE(avm_highbd_8_variance8x16, avm_highbd_8_variance8x16_c, avm_highbd_8_variance8x16_neon, avm_highbd_8_variance8x16_sve);
+    SET_NEON_SVE(avm_highbd_8_variance8x8, avm_highbd_8_variance8x8_c, avm_highbd_8_variance8x8_neon, avm_highbd_8_variance8x8_sve);
+    SET_NEON_SVE(avm_highbd_8_variance8x4, avm_highbd_8_variance8x4_c, avm_highbd_8_variance8x4_neon, avm_highbd_8_variance8x4_sve);
+    SET_NEON_SVE(avm_highbd_8_variance4x8, avm_highbd_8_variance4x8_c, avm_highbd_8_variance4x8_neon, avm_highbd_8_variance4x8_sve);
+    SET_NEON_SVE(avm_highbd_8_variance4x4, avm_highbd_8_variance4x4_c, avm_highbd_8_variance4x4_neon, avm_highbd_8_variance4x4_sve);
+    SET_NEON_SVE(avm_highbd_8_variance128x128, avm_highbd_8_variance128x128_c, avm_highbd_8_variance128x128_neon, avm_highbd_8_variance128x128_sve);
+    SET_NEON_SVE(avm_highbd_8_variance128x64, avm_highbd_8_variance128x64_c, avm_highbd_8_variance128x64_neon, avm_highbd_8_variance128x64_sve);
+    SET_NEON_SVE(avm_highbd_8_variance64x128, avm_highbd_8_variance64x128_c, avm_highbd_8_variance64x128_neon, avm_highbd_8_variance64x128_sve);
+    SET_NEON_SVE(avm_highbd_8_variance64x8, avm_highbd_8_variance64x8_c, avm_highbd_8_variance64x8_neon, avm_highbd_8_variance64x8_sve);
+    SET_NEON_SVE(avm_highbd_8_variance8x64, avm_highbd_8_variance8x64_c, avm_highbd_8_variance8x64_neon, avm_highbd_8_variance8x64_sve);
+    SET_NEON_SVE(avm_highbd_8_variance32x4, avm_highbd_8_variance32x4_c, avm_highbd_8_variance32x4_neon, avm_highbd_8_variance32x4_sve);
+    SET_NEON_SVE(avm_highbd_8_variance4x32, avm_highbd_8_variance4x32_c, avm_highbd_8_variance4x32_neon, avm_highbd_8_variance4x32_sve);
+    SET_NEON_SVE(avm_highbd_8_variance128x256, avm_highbd_8_variance128x256_c, avm_highbd_8_variance128x256_neon, avm_highbd_8_variance128x256_sve);
+    SET_NEON_SVE(avm_highbd_8_variance256x128, avm_highbd_8_variance256x128_c, avm_highbd_8_variance256x128_neon, avm_highbd_8_variance256x128_sve);
+    SET_NEON_SVE(avm_highbd_8_variance256x256, avm_highbd_8_variance256x256_c, avm_highbd_8_variance256x256_neon, avm_highbd_8_variance256x256_sve);
+
+    SET_NEON_SVE(avm_highbd_10_variance64x16, avm_highbd_10_variance64x16_c, avm_highbd_10_variance64x16_neon, avm_highbd_10_variance64x16_sve);
+    SET_NEON_SVE(avm_highbd_10_variance16x64, avm_highbd_10_variance16x64_c, avm_highbd_10_variance16x64_neon, avm_highbd_10_variance16x64_sve);
+    SET_NEON_SVE(avm_highbd_10_variance32x8, avm_highbd_10_variance32x8_c, avm_highbd_10_variance32x8_neon, avm_highbd_10_variance32x8_sve);
+    SET_NEON_SVE(avm_highbd_10_variance8x32, avm_highbd_10_variance8x32_c, avm_highbd_10_variance8x32_neon, avm_highbd_10_variance8x32_sve);
+    SET_NEON_SVE(avm_highbd_10_variance16x4, avm_highbd_10_variance16x4_c, avm_highbd_10_variance16x4_neon, avm_highbd_10_variance16x4_sve);
+    SET_NEON_SVE(avm_highbd_10_variance4x16, avm_highbd_10_variance4x16_c, avm_highbd_10_variance4x16_neon, avm_highbd_10_variance4x16_sve);
+    SET_NEON_SVE(avm_highbd_10_variance32x16, avm_highbd_10_variance32x16_c, avm_highbd_10_variance32x16_neon, avm_highbd_10_variance32x16_sve);
+    SET_NEON_SVE(avm_highbd_10_variance16x32, avm_highbd_10_variance16x32_c, avm_highbd_10_variance16x32_neon, avm_highbd_10_variance16x32_sve);
+    SET_NEON_SVE(avm_highbd_10_variance64x32, avm_highbd_10_variance64x32_c, avm_highbd_10_variance64x32_neon, avm_highbd_10_variance64x32_sve);
+    SET_NEON_SVE(avm_highbd_10_variance32x64, avm_highbd_10_variance32x64_c, avm_highbd_10_variance32x64_neon, avm_highbd_10_variance32x64_sve);
+    SET_NEON_SVE(avm_highbd_10_variance32x32, avm_highbd_10_variance32x32_c, avm_highbd_10_variance32x32_neon, avm_highbd_10_variance32x32_sve);
+    SET_NEON_SVE(avm_highbd_10_variance64x64, avm_highbd_10_variance64x64_c, avm_highbd_10_variance64x64_neon, avm_highbd_10_variance64x64_sve);
+    SET_NEON_SVE(avm_highbd_10_variance16x16, avm_highbd_10_variance16x16_c, avm_highbd_10_variance16x16_neon, avm_highbd_10_variance16x16_sve);
+    SET_NEON_SVE(avm_highbd_10_variance16x8, avm_highbd_10_variance16x8_c, avm_highbd_10_variance16x8_neon, avm_highbd_10_variance16x8_sve);
+    SET_NEON_SVE(avm_highbd_10_variance8x16, avm_highbd_10_variance8x16_c, avm_highbd_10_variance8x16_neon, avm_highbd_10_variance8x16_sve);
+    SET_NEON_SVE(avm_highbd_10_variance8x8, avm_highbd_10_variance8x8_c, avm_highbd_10_variance8x8_neon, avm_highbd_10_variance8x8_sve);
+    SET_NEON_SVE(avm_highbd_10_variance8x4, avm_highbd_10_variance8x4_c, avm_highbd_10_variance8x4_neon, avm_highbd_10_variance8x4_sve);
+    SET_NEON_SVE(avm_highbd_10_variance4x8, avm_highbd_10_variance4x8_c, avm_highbd_10_variance4x8_neon, avm_highbd_10_variance4x8_sve);
+    SET_NEON_SVE(avm_highbd_10_variance4x4, avm_highbd_10_variance4x4_c, avm_highbd_10_variance4x4_neon, avm_highbd_10_variance4x4_sve);
+    SET_NEON_SVE(avm_highbd_10_variance128x128, avm_highbd_10_variance128x128_c, avm_highbd_10_variance128x128_neon, avm_highbd_10_variance128x128_sve);
+    SET_NEON_SVE(avm_highbd_10_variance128x64, avm_highbd_10_variance128x64_c, avm_highbd_10_variance128x64_neon, avm_highbd_10_variance128x64_sve);
+    SET_NEON_SVE(avm_highbd_10_variance64x128, avm_highbd_10_variance64x128_c, avm_highbd_10_variance64x128_neon, avm_highbd_10_variance64x128_sve);
+    SET_NEON_SVE(avm_highbd_10_variance64x8, avm_highbd_10_variance64x8_c, avm_highbd_10_variance64x8_neon, avm_highbd_10_variance64x8_sve);
+    SET_NEON_SVE(avm_highbd_10_variance8x64, avm_highbd_10_variance8x64_c, avm_highbd_10_variance8x64_neon, avm_highbd_10_variance8x64_sve);
+    SET_NEON_SVE(avm_highbd_10_variance32x4, avm_highbd_10_variance32x4_c, avm_highbd_10_variance32x4_neon, avm_highbd_10_variance32x4_sve);
+    SET_NEON_SVE(avm_highbd_10_variance4x32, avm_highbd_10_variance4x32_c, avm_highbd_10_variance4x32_neon, avm_highbd_10_variance4x32_sve);
+    SET_NEON_SVE(avm_highbd_10_variance128x256, avm_highbd_10_variance128x256_c, avm_highbd_10_variance128x256_neon, avm_highbd_10_variance128x256_sve);
+    SET_NEON_SVE(avm_highbd_10_variance256x128, avm_highbd_10_variance256x128_c, avm_highbd_10_variance256x128_neon, avm_highbd_10_variance256x128_sve);
+    SET_NEON_SVE(avm_highbd_10_variance256x256, avm_highbd_10_variance256x256_c, avm_highbd_10_variance256x256_neon, avm_highbd_10_variance256x256_sve);
+
     SET_NEON_NEON_DOTPROD(svt_aom_sub_pixel_variance128x128, svt_aom_sub_pixel_variance128x128_c, svt_aom_sub_pixel_variance128x128_neon, svt_aom_sub_pixel_variance128x128_neon_dotprod);
     SET_NEON_NEON_DOTPROD(svt_aom_sub_pixel_variance128x64, svt_aom_sub_pixel_variance128x64_c, svt_aom_sub_pixel_variance128x64_neon, svt_aom_sub_pixel_variance128x64_neon_dotprod);
     SET_NEON_NEON_DOTPROD(svt_aom_sub_pixel_variance16x16, svt_aom_sub_pixel_variance16x16_c, svt_aom_sub_pixel_variance16x16_neon, svt_aom_sub_pixel_variance16x16_neon_dotprod);
@@ -943,6 +1071,70 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(svt_aom_highbd_10_variance128x64, svt_aom_highbd_10_variance128x64_c);
     SET_ONLY_C(svt_aom_highbd_10_variance128x128, svt_aom_highbd_10_variance128x128_c);
 #endif
+
+    // AVM's per-size variance set (avm_dsp/variance.c + the ASM_* trees), used by AV2 motion
+    // search through svt_get_avm_vfp(). Not under CONFIG_ENABLE_HIGH_BIT_DEPTH: the 8-bit half
+    // drives ordinary 8-bit content.
+    SET_ONLY_C(avm_highbd_8_variance64x16, avm_highbd_8_variance64x16_c);
+    SET_ONLY_C(avm_highbd_8_variance16x64, avm_highbd_8_variance16x64_c);
+    SET_ONLY_C(avm_highbd_8_variance32x8, avm_highbd_8_variance32x8_c);
+    SET_ONLY_C(avm_highbd_8_variance8x32, avm_highbd_8_variance8x32_c);
+    SET_ONLY_C(avm_highbd_8_variance16x4, avm_highbd_8_variance16x4_c);
+    SET_ONLY_C(avm_highbd_8_variance4x16, avm_highbd_8_variance4x16_c);
+    SET_ONLY_C(avm_highbd_8_variance32x16, avm_highbd_8_variance32x16_c);
+    SET_ONLY_C(avm_highbd_8_variance16x32, avm_highbd_8_variance16x32_c);
+    SET_ONLY_C(avm_highbd_8_variance64x32, avm_highbd_8_variance64x32_c);
+    SET_ONLY_C(avm_highbd_8_variance32x64, avm_highbd_8_variance32x64_c);
+    SET_ONLY_C(avm_highbd_8_variance32x32, avm_highbd_8_variance32x32_c);
+    SET_ONLY_C(avm_highbd_8_variance64x64, avm_highbd_8_variance64x64_c);
+    SET_ONLY_C(avm_highbd_8_variance16x16, avm_highbd_8_variance16x16_c);
+    SET_ONLY_C(avm_highbd_8_variance16x8, avm_highbd_8_variance16x8_c);
+    SET_ONLY_C(avm_highbd_8_variance8x16, avm_highbd_8_variance8x16_c);
+    SET_ONLY_C(avm_highbd_8_variance8x8, avm_highbd_8_variance8x8_c);
+    SET_ONLY_C(avm_highbd_8_variance8x4, avm_highbd_8_variance8x4_c);
+    SET_ONLY_C(avm_highbd_8_variance4x8, avm_highbd_8_variance4x8_c);
+    SET_ONLY_C(avm_highbd_8_variance4x4, avm_highbd_8_variance4x4_c);
+    SET_ONLY_C(avm_highbd_8_variance128x128, avm_highbd_8_variance128x128_c);
+    SET_ONLY_C(avm_highbd_8_variance128x64, avm_highbd_8_variance128x64_c);
+    SET_ONLY_C(avm_highbd_8_variance64x128, avm_highbd_8_variance64x128_c);
+    SET_ONLY_C(avm_highbd_8_variance64x8, avm_highbd_8_variance64x8_c);
+    SET_ONLY_C(avm_highbd_8_variance8x64, avm_highbd_8_variance8x64_c);
+    SET_ONLY_C(avm_highbd_8_variance32x4, avm_highbd_8_variance32x4_c);
+    SET_ONLY_C(avm_highbd_8_variance4x32, avm_highbd_8_variance4x32_c);
+    SET_ONLY_C(avm_highbd_8_variance128x256, avm_highbd_8_variance128x256_c);
+    SET_ONLY_C(avm_highbd_8_variance256x128, avm_highbd_8_variance256x128_c);
+    SET_ONLY_C(avm_highbd_8_variance256x256, avm_highbd_8_variance256x256_c);
+
+    SET_ONLY_C(avm_highbd_10_variance64x16, avm_highbd_10_variance64x16_c);
+    SET_ONLY_C(avm_highbd_10_variance16x64, avm_highbd_10_variance16x64_c);
+    SET_ONLY_C(avm_highbd_10_variance32x8, avm_highbd_10_variance32x8_c);
+    SET_ONLY_C(avm_highbd_10_variance8x32, avm_highbd_10_variance8x32_c);
+    SET_ONLY_C(avm_highbd_10_variance16x4, avm_highbd_10_variance16x4_c);
+    SET_ONLY_C(avm_highbd_10_variance4x16, avm_highbd_10_variance4x16_c);
+    SET_ONLY_C(avm_highbd_10_variance32x16, avm_highbd_10_variance32x16_c);
+    SET_ONLY_C(avm_highbd_10_variance16x32, avm_highbd_10_variance16x32_c);
+    SET_ONLY_C(avm_highbd_10_variance64x32, avm_highbd_10_variance64x32_c);
+    SET_ONLY_C(avm_highbd_10_variance32x64, avm_highbd_10_variance32x64_c);
+    SET_ONLY_C(avm_highbd_10_variance32x32, avm_highbd_10_variance32x32_c);
+    SET_ONLY_C(avm_highbd_10_variance64x64, avm_highbd_10_variance64x64_c);
+    SET_ONLY_C(avm_highbd_10_variance16x16, avm_highbd_10_variance16x16_c);
+    SET_ONLY_C(avm_highbd_10_variance16x8, avm_highbd_10_variance16x8_c);
+    SET_ONLY_C(avm_highbd_10_variance8x16, avm_highbd_10_variance8x16_c);
+    SET_ONLY_C(avm_highbd_10_variance8x8, avm_highbd_10_variance8x8_c);
+    SET_ONLY_C(avm_highbd_10_variance8x4, avm_highbd_10_variance8x4_c);
+    SET_ONLY_C(avm_highbd_10_variance4x8, avm_highbd_10_variance4x8_c);
+    SET_ONLY_C(avm_highbd_10_variance4x4, avm_highbd_10_variance4x4_c);
+    SET_ONLY_C(avm_highbd_10_variance128x128, avm_highbd_10_variance128x128_c);
+    SET_ONLY_C(avm_highbd_10_variance128x64, avm_highbd_10_variance128x64_c);
+    SET_ONLY_C(avm_highbd_10_variance64x128, avm_highbd_10_variance64x128_c);
+    SET_ONLY_C(avm_highbd_10_variance64x8, avm_highbd_10_variance64x8_c);
+    SET_ONLY_C(avm_highbd_10_variance8x64, avm_highbd_10_variance8x64_c);
+    SET_ONLY_C(avm_highbd_10_variance32x4, avm_highbd_10_variance32x4_c);
+    SET_ONLY_C(avm_highbd_10_variance4x32, avm_highbd_10_variance4x32_c);
+    SET_ONLY_C(avm_highbd_10_variance128x256, avm_highbd_10_variance128x256_c);
+    SET_ONLY_C(avm_highbd_10_variance256x128, avm_highbd_10_variance256x128_c);
+    SET_ONLY_C(avm_highbd_10_variance256x256, avm_highbd_10_variance256x256_c);
+
     SET_ONLY_C(svt_aom_sub_pixel_variance128x128, svt_aom_sub_pixel_variance128x128_c);
     SET_ONLY_C(svt_aom_sub_pixel_variance128x64, svt_aom_sub_pixel_variance128x64_c);
     SET_ONLY_C(svt_aom_sub_pixel_variance16x16, svt_aom_sub_pixel_variance16x16_c);
@@ -1104,6 +1296,10 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
       (void) check_pointer_was_set;
     }
     (void)flags;
+
+    // Must come last: it copies the variance pointers set above into the AV2 motion search's
+    // per-block-size tables.
+    svt_aom_set_avm_var_fns();
 
     svt_release_mutex(rtcd_init_mutex);
 }

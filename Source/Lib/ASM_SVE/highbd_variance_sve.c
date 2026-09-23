@@ -120,6 +120,11 @@ static inline void highbd_variance_64xh_sve(const uint16_t* src, int src_stride,
     highbd_variance_large_sve(src, src_stride, ref, ref_stride, 64, h, sse, sum);
 }
 
+static inline void highbd_variance_256xh_sve(const uint16_t* src, int src_stride, const uint16_t* ref, int ref_stride,
+                                             int h, uint64_t* sse, int64_t* sum) {
+    highbd_variance_large_sve(src, src_stride, ref, ref_stride, 256, h, sse, sum);
+}
+
 static inline void highbd_variance_128xh_sve(const uint16_t* src, int src_stride, const uint16_t* ref, int ref_stride,
                                              int h, uint64_t* sse, int64_t* sum) {
     highbd_variance_large_sve(src, src_stride, ref, ref_stride, 128, h, sse, sum);
@@ -166,3 +171,61 @@ HBD_VARIANCE_WXH_10_SVE(64, 128)
 
 HBD_VARIANCE_WXH_10_SVE(128, 64)
 HBD_VARIANCE_WXH_10_SVE(128, 128)
+
+/* avm's per-size variance set (see SVT_AVM_VARIANCE_SIZE_LIST in aom_dsp_rtcd.h), used by AV2
+ * motion search. Same kernels as the svt_aom_highbd_10_variance* set above; the differences are
+ * avm's uint16_t* signature, the extra 8-bit flavour, and the AV2 block sizes. avm has no SVE
+ * highbd variance at all, so these are SVT's kernels wearing avm's names rather than a port. */
+#define AVM_HBD_VARIANCE_WXH_SVE(w, h)                                                             \
+    uint32_t avm_highbd_8_variance##w##x##h##_sve(                                                 \
+        const uint16_t* src, int src_stride, const uint16_t* ref, int ref_stride, uint32_t* sse) { \
+        uint64_t sse_long = 0;                                                                     \
+        int64_t  sum_long = 0;                                                                     \
+        highbd_variance_##w##xh_sve(src, src_stride, ref, ref_stride, h, &sse_long, &sum_long);    \
+        *sse              = (uint32_t)sse_long;                                                    \
+        const int     sum = (int)sum_long;                                                         \
+        const int64_t var = (int64_t)*sse - (int64_t)sum * sum / (w * h);                          \
+        return var >= 0 ? (uint32_t)var : 0;                                                       \
+    }                                                                                              \
+    uint32_t avm_highbd_10_variance##w##x##h##_sve(                                                \
+        const uint16_t* src, int src_stride, const uint16_t* ref, int ref_stride, uint32_t* sse) { \
+        uint64_t sse_long = 0;                                                                     \
+        int64_t  sum_long = 0;                                                                     \
+        highbd_variance_##w##xh_sve(src, src_stride, ref, ref_stride, h, &sse_long, &sum_long);    \
+        *sse              = (uint32_t)ROUND_POWER_OF_TWO(sse_long, 4);                             \
+        const int     sum = (int)ROUND_POWER_OF_TWO(sum_long, 2);                                  \
+        const int64_t var = (int64_t)*sse - (int64_t)sum * sum / (w * h);                          \
+        return var >= 0 ? (uint32_t)var : 0;                                                       \
+    }
+
+AVM_HBD_VARIANCE_WXH_SVE(4, 4)
+AVM_HBD_VARIANCE_WXH_SVE(4, 8)
+AVM_HBD_VARIANCE_WXH_SVE(8, 4)
+AVM_HBD_VARIANCE_WXH_SVE(8, 8)
+AVM_HBD_VARIANCE_WXH_SVE(8, 16)
+AVM_HBD_VARIANCE_WXH_SVE(16, 8)
+AVM_HBD_VARIANCE_WXH_SVE(16, 16)
+AVM_HBD_VARIANCE_WXH_SVE(16, 32)
+AVM_HBD_VARIANCE_WXH_SVE(32, 16)
+AVM_HBD_VARIANCE_WXH_SVE(32, 32)
+AVM_HBD_VARIANCE_WXH_SVE(32, 64)
+AVM_HBD_VARIANCE_WXH_SVE(64, 32)
+AVM_HBD_VARIANCE_WXH_SVE(64, 64)
+AVM_HBD_VARIANCE_WXH_SVE(64, 128)
+AVM_HBD_VARIANCE_WXH_SVE(128, 64)
+AVM_HBD_VARIANCE_WXH_SVE(128, 128)
+AVM_HBD_VARIANCE_WXH_SVE(128, 256)
+AVM_HBD_VARIANCE_WXH_SVE(256, 128)
+AVM_HBD_VARIANCE_WXH_SVE(256, 256)
+AVM_HBD_VARIANCE_WXH_SVE(4, 16)
+AVM_HBD_VARIANCE_WXH_SVE(16, 4)
+AVM_HBD_VARIANCE_WXH_SVE(8, 32)
+AVM_HBD_VARIANCE_WXH_SVE(32, 8)
+AVM_HBD_VARIANCE_WXH_SVE(16, 64)
+AVM_HBD_VARIANCE_WXH_SVE(64, 16)
+AVM_HBD_VARIANCE_WXH_SVE(4, 32)
+AVM_HBD_VARIANCE_WXH_SVE(32, 4)
+AVM_HBD_VARIANCE_WXH_SVE(8, 64)
+AVM_HBD_VARIANCE_WXH_SVE(64, 8)
+
+#undef AVM_HBD_VARIANCE_WXH_SVE

@@ -15,54 +15,292 @@
 #include "av2/common/av2_common_int.h"
 #include "av2/encoder/encoder_utils.h"
 #include "av2/encoder/mcomp2.h"
+#include "config/avm_dsp_rtcd.h" // avm_highbd_sad*, avm_highbd_{8,10}_variance*
 #include "aom_dsp_rtcd.h"
 
 /* clang-format off */
 
-#define SVT_DECL_AVM_VARIANCE_WRAPPER(W, H, BS)                                                \
-    static unsigned int svt_avm_variance_##W##x##H(                                            \
-        const uint16_t* a, int a_stride, const uint16_t* b, int b_stride, unsigned int* sse) { \
-        return variance_highbd(a, a_stride, b, b_stride, W, H, sse);                           \
-    }
+/* Motion-search distortions are normalized back to the 8-bit scale so that one set of RD lambdas
+ * and search thresholds covers every coded precision. This is AVM's machinery from
+ * av2/encoder/encoder_utils.h, with three adaptations:
+ *
+ *   - It lives in the .c rather than the header. AVM can afford `static` wrappers in a header
+ *     because only encoder.c includes it; SVT's copy is included by mcomp2.c, mode_decision.c and
+ *     aom_dsp_rtcd.c, which would each get an unused copy of all 29 x 2 wrappers.
+ *   - HIGHBD_BFP writes svt_avm_fn_ptr instead of cpi->fn_ptr. SVT has no AV2_COMP.
+ *   - The 12-bit arms are parked. SVT validates encoder_bit_depth to 8 or 10 (enc_settings.c), so a
+ *     12-bit table would be unreachable; uncomment to enable.
+ *
+ * The vtable rows SVT does not have (sdaf, svf, svaf, jsdaf, jsvaf - see avm_dsp/variance.h) are
+ * commented out inside HIGHBD_BFP. Their HIGHBD_BFP_WRAPPER arguments are still passed, exactly as
+ * AVM writes them; unused macro arguments are never expanded, so the functions they name need not
+ * exist.
+ */
 
-SVT_AVM_BLOCK_SIZE_LIST(SVT_DECL_AVM_VARIANCE_WRAPPER)
+// Target of HIGHBD_BFP, standing in for AVM's cpi->fn_ptr.
+static avm_variance_fn_ptr_t *svt_avm_fn_ptr;
 
-#define SVT_DECL_AVM_SAD_WRAPPER(W, H, BS)                                                            \
-    static unsigned int svt_avm_sad_##W##x##H(                                                        \
-        const uint16_t* a, int a_stride, const uint16_t* b, int b_stride) {                           \
-        return sad_16b_kernel((uint16_t*)a, (uint32_t)a_stride, (uint16_t*)b, (uint32_t)b_stride, H, W); \
-    }
+#define HIGHBD_BFP(BT, SDF, SDAF, VF, SVF, SVAF, SDX4DF, JSDAF, JSVAF) \
+  svt_avm_fn_ptr[BT].sdf = SDF;                                        \
+  /* svt_avm_fn_ptr[BT].sdaf = SDAF; */                                \
+  svt_avm_fn_ptr[BT].vf = VF;                                          \
+  /* svt_avm_fn_ptr[BT].svf = SVF; */                                  \
+  /* svt_avm_fn_ptr[BT].svaf = SVAF; */                                \
+  svt_avm_fn_ptr[BT].sdx4df = SDX4DF;                                  \
+  /* svt_avm_fn_ptr[BT].jsdaf = JSDAF; */                              \
+  /* svt_avm_fn_ptr[BT].jsvaf = JSVAF; */
 
-SVT_AVM_BLOCK_SIZE_LIST(SVT_DECL_AVM_SAD_WRAPPER)
+#define HIGHBD_BFP_WRAPPER(WIDTH, HEIGHT, BD)                                \
+  HIGHBD_BFP(                                                                \
+      BLOCK_##WIDTH##X##HEIGHT, avm_highbd_sad##WIDTH##x##HEIGHT##_bits##BD, \
+      avm_highbd_sad##WIDTH##x##HEIGHT##_avg_bits##BD,                       \
+      avm_highbd_##BD##_variance##WIDTH##x##HEIGHT,                          \
+      avm_highbd_##BD##_sub_pixel_variance##WIDTH##x##HEIGHT,                \
+      avm_highbd_##BD##_sub_pixel_avg_variance##WIDTH##x##HEIGHT,            \
+      avm_highbd_sad##WIDTH##x##HEIGHT##x4d_bits##BD,                        \
+      avm_highbd_dist_wtd_sad##WIDTH##x##HEIGHT##_avg_bits##BD,              \
+      avm_highbd_##BD##_dist_wtd_sub_pixel_avg_variance##WIDTH##x##HEIGHT)
 
-#define SVT_DECL_AVM_SAD4D_WRAPPER(W, H, BS)                                                   \
-    static void svt_avm_sad_##W##x##H##x4d(const uint16_t* a, int a_stride,                     \
-                                           const uint16_t* const b_array[], int b_stride,       \
-                                           unsigned int* sad_array) {                           \
-        for (int i = 0; i < 4; ++i) {                                                           \
-            sad_array[i] = svt_avm_sad_##W##x##H(a, a_stride, b_array[i], b_stride);             \
-        }                                                                                       \
-    }
+#define MAKE_BFP_SAD_WRAPPER(fnname)                                       \
+  static unsigned int fnname##_bits8(                                      \
+      const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, \
+      int ref_stride) {                                                    \
+    return fnname(src_ptr, source_stride, ref_ptr, ref_stride);            \
+  }                                                                        \
+  static unsigned int fnname##_bits10(                                     \
+      const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, \
+      int ref_stride) {                                                    \
+    return fnname(src_ptr, source_stride, ref_ptr, ref_stride) >> 2;       \
+  }
+#if 0 // parked: AVM's 12-bit arm of MAKE_BFP_SAD_WRAPPER
+  static unsigned int fnname##_bits12(                                     \
+      const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, \
+      int ref_stride) {                                                    \
+    return fnname(src_ptr, source_stride, ref_ptr, ref_stride) >> 4;       \
+  }
+#endif
 
-SVT_AVM_BLOCK_SIZE_LIST(SVT_DECL_AVM_SAD4D_WRAPPER)
+#define MAKE_BFP_SAD4D_WRAPPER(fnname)                                         \
+  static void fnname##_bits8(const uint16_t *src_ptr, int source_stride,       \
+                             const uint16_t *const ref_ptr[], int ref_stride,  \
+                             unsigned int *sad_array) {                        \
+    fnname(src_ptr, source_stride, ref_ptr, ref_stride, sad_array);            \
+  }                                                                            \
+  static void fnname##_bits10(const uint16_t *src_ptr, int source_stride,      \
+                              const uint16_t *const ref_ptr[], int ref_stride, \
+                              unsigned int *sad_array) {                       \
+    int i;                                                                     \
+    fnname(src_ptr, source_stride, ref_ptr, ref_stride, sad_array);            \
+    for (i = 0; i < 4; i++) sad_array[i] >>= 2;                                \
+  }
+#if 0 // parked: AVM's 12-bit arm of MAKE_BFP_SAD4D_WRAPPER
+  static void fnname##_bits12(const uint16_t *src_ptr, int source_stride,      \
+                              const uint16_t *const ref_ptr[], int ref_stride, \
+                              unsigned int *sad_array) {                       \
+    int i;                                                                     \
+    fnname(src_ptr, source_stride, ref_ptr, ref_stride, sad_array);            \
+    for (i = 0; i < 4; i++) sad_array[i] >>= 4;                                \
+  }
+#endif
 
-#define SVT_AVM_VFP_ENTRY(W, H, BS)                       \
-    [BS] = {.vf     = svt_avm_variance_##W##x##H,         \
-            .sdf    = svt_avm_sad_##W##x##H,              \
-            .sdx4df = svt_avm_sad_##W##x##H##x4d},
+// AVM's per-size SAD wrappers. MAKE_BFP_SADAVG_WRAPPER and MAKE_BFP_JSADAVG_WRAPPER are
+// not brought over: SVT's variance vtable has no sdaf or jsdaf (avm_dsp/variance.h).
+MAKE_BFP_SAD_WRAPPER(avm_highbd_sad64x16)
+MAKE_BFP_SAD4D_WRAPPER(avm_highbd_sad64x16x4d)
+MAKE_BFP_SAD_WRAPPER(avm_highbd_sad16x64)
+MAKE_BFP_SAD4D_WRAPPER(avm_highbd_sad16x64x4d)
+MAKE_BFP_SAD_WRAPPER(avm_highbd_sad32x8)
+MAKE_BFP_SAD4D_WRAPPER(avm_highbd_sad32x8x4d)
+MAKE_BFP_SAD_WRAPPER(avm_highbd_sad8x32)
+MAKE_BFP_SAD4D_WRAPPER(avm_highbd_sad8x32x4d)
+MAKE_BFP_SAD_WRAPPER(avm_highbd_sad16x4)
+MAKE_BFP_SAD4D_WRAPPER(avm_highbd_sad16x4x4d)
+MAKE_BFP_SAD_WRAPPER(avm_highbd_sad4x16)
+MAKE_BFP_SAD4D_WRAPPER(avm_highbd_sad4x16x4d)
+MAKE_BFP_SAD_WRAPPER(avm_highbd_sad32x16)
+MAKE_BFP_SAD4D_WRAPPER(avm_highbd_sad32x16x4d)
+MAKE_BFP_SAD_WRAPPER(avm_highbd_sad16x32)
+MAKE_BFP_SAD4D_WRAPPER(avm_highbd_sad16x32x4d)
+MAKE_BFP_SAD_WRAPPER(avm_highbd_sad64x32)
+MAKE_BFP_SAD4D_WRAPPER(avm_highbd_sad64x32x4d)
+MAKE_BFP_SAD_WRAPPER(avm_highbd_sad32x64)
+MAKE_BFP_SAD4D_WRAPPER(avm_highbd_sad32x64x4d)
+MAKE_BFP_SAD_WRAPPER(avm_highbd_sad32x32)
+MAKE_BFP_SAD4D_WRAPPER(avm_highbd_sad32x32x4d)
+MAKE_BFP_SAD_WRAPPER(avm_highbd_sad64x64)
+MAKE_BFP_SAD4D_WRAPPER(avm_highbd_sad64x64x4d)
+MAKE_BFP_SAD_WRAPPER(avm_highbd_sad16x16)
+MAKE_BFP_SAD4D_WRAPPER(avm_highbd_sad16x16x4d)
+MAKE_BFP_SAD_WRAPPER(avm_highbd_sad16x8)
+MAKE_BFP_SAD4D_WRAPPER(avm_highbd_sad16x8x4d)
+MAKE_BFP_SAD_WRAPPER(avm_highbd_sad8x16)
+MAKE_BFP_SAD4D_WRAPPER(avm_highbd_sad8x16x4d)
+MAKE_BFP_SAD_WRAPPER(avm_highbd_sad8x8)
+MAKE_BFP_SAD4D_WRAPPER(avm_highbd_sad8x8x4d)
+MAKE_BFP_SAD_WRAPPER(avm_highbd_sad8x4)
+MAKE_BFP_SAD4D_WRAPPER(avm_highbd_sad8x4x4d)
+MAKE_BFP_SAD_WRAPPER(avm_highbd_sad4x8)
+MAKE_BFP_SAD4D_WRAPPER(avm_highbd_sad4x8x4d)
+MAKE_BFP_SAD_WRAPPER(avm_highbd_sad4x4)
+MAKE_BFP_SAD4D_WRAPPER(avm_highbd_sad4x4x4d)
+MAKE_BFP_SAD_WRAPPER(avm_highbd_sad128x128)
+MAKE_BFP_SAD4D_WRAPPER(avm_highbd_sad128x128x4d)
+MAKE_BFP_SAD_WRAPPER(avm_highbd_sad128x64)
+MAKE_BFP_SAD4D_WRAPPER(avm_highbd_sad128x64x4d)
+MAKE_BFP_SAD_WRAPPER(avm_highbd_sad64x128)
+MAKE_BFP_SAD4D_WRAPPER(avm_highbd_sad64x128x4d)
+MAKE_BFP_SAD_WRAPPER(avm_highbd_sad64x8)
+MAKE_BFP_SAD4D_WRAPPER(avm_highbd_sad64x8x4d)
+MAKE_BFP_SAD_WRAPPER(avm_highbd_sad8x64)
+MAKE_BFP_SAD4D_WRAPPER(avm_highbd_sad8x64x4d)
+MAKE_BFP_SAD_WRAPPER(avm_highbd_sad32x4)
+MAKE_BFP_SAD4D_WRAPPER(avm_highbd_sad32x4x4d)
+MAKE_BFP_SAD_WRAPPER(avm_highbd_sad4x32)
+MAKE_BFP_SAD4D_WRAPPER(avm_highbd_sad4x32x4d)
+MAKE_BFP_SAD_WRAPPER(avm_highbd_sad128x256)
+MAKE_BFP_SAD4D_WRAPPER(avm_highbd_sad128x256x4d)
+MAKE_BFP_SAD_WRAPPER(avm_highbd_sad256x128)
+MAKE_BFP_SAD4D_WRAPPER(avm_highbd_sad256x128x4d)
+MAKE_BFP_SAD_WRAPPER(avm_highbd_sad256x256)
+MAKE_BFP_SAD4D_WRAPPER(avm_highbd_sad256x256x4d)
 
-static const avm_variance_fn_ptr_t svt_avm_vfp_by_bsize[BLOCK_SIZES_ALL] = {SVT_AVM_BLOCK_SIZE_LIST(SVT_AVM_VFP_ENTRY)};
+/* AVM's highbd_set_var_fns(), which it calls per frame from av2_change_config() because cpi->fn_ptr
+ * is per encoder instance and holds only the active bit depth. SVT's tables are process-global and
+ * hold both, so the bit depth is a parameter and svt_aom_set_avm_var_fns() below runs it once per
+ * table. */
+static void highbd_set_var_fns(avm_bit_depth_t bit_depth) {
+  switch (bit_depth) {
+    case AVM_BITS_8:
+      HIGHBD_BFP_WRAPPER(64, 16, 8)
+      HIGHBD_BFP_WRAPPER(16, 64, 8)
+      HIGHBD_BFP_WRAPPER(32, 8, 8)
+      HIGHBD_BFP_WRAPPER(8, 32, 8)
+      HIGHBD_BFP_WRAPPER(16, 4, 8)
+      HIGHBD_BFP_WRAPPER(4, 16, 8)
+      HIGHBD_BFP_WRAPPER(32, 16, 8)
+      HIGHBD_BFP_WRAPPER(16, 32, 8)
+      HIGHBD_BFP_WRAPPER(64, 32, 8)
+      HIGHBD_BFP_WRAPPER(32, 64, 8)
+      HIGHBD_BFP_WRAPPER(32, 32, 8)
+      HIGHBD_BFP_WRAPPER(64, 64, 8)
+      HIGHBD_BFP_WRAPPER(16, 16, 8)
+      HIGHBD_BFP_WRAPPER(16, 8, 8)
+      HIGHBD_BFP_WRAPPER(8, 16, 8)
+      HIGHBD_BFP_WRAPPER(8, 8, 8)
+      HIGHBD_BFP_WRAPPER(8, 4, 8)
+      HIGHBD_BFP_WRAPPER(4, 8, 8)
+      HIGHBD_BFP_WRAPPER(4, 4, 8)
+      HIGHBD_BFP_WRAPPER(128, 128, 8)
+      HIGHBD_BFP_WRAPPER(128, 64, 8)
+      HIGHBD_BFP_WRAPPER(64, 128, 8)
+      HIGHBD_BFP_WRAPPER(64, 8, 8)
+      HIGHBD_BFP_WRAPPER(8, 64, 8)
+      HIGHBD_BFP_WRAPPER(32, 4, 8)
+      HIGHBD_BFP_WRAPPER(4, 32, 8)
+      HIGHBD_BFP_WRAPPER(128, 256, 8)
+      HIGHBD_BFP_WRAPPER(256, 128, 8)
+      HIGHBD_BFP_WRAPPER(256, 256, 8)
+      break;
+    case AVM_BITS_10:
+      HIGHBD_BFP_WRAPPER(64, 16, 10)
+      HIGHBD_BFP_WRAPPER(16, 64, 10)
+      HIGHBD_BFP_WRAPPER(32, 8, 10)
+      HIGHBD_BFP_WRAPPER(8, 32, 10)
+      HIGHBD_BFP_WRAPPER(16, 4, 10)
+      HIGHBD_BFP_WRAPPER(4, 16, 10)
+      HIGHBD_BFP_WRAPPER(32, 16, 10)
+      HIGHBD_BFP_WRAPPER(16, 32, 10)
+      HIGHBD_BFP_WRAPPER(64, 32, 10)
+      HIGHBD_BFP_WRAPPER(32, 64, 10)
+      HIGHBD_BFP_WRAPPER(32, 32, 10)
+      HIGHBD_BFP_WRAPPER(64, 64, 10)
+      HIGHBD_BFP_WRAPPER(16, 16, 10)
+      HIGHBD_BFP_WRAPPER(16, 8, 10)
+      HIGHBD_BFP_WRAPPER(8, 16, 10)
+      HIGHBD_BFP_WRAPPER(8, 8, 10)
+      HIGHBD_BFP_WRAPPER(8, 4, 10)
+      HIGHBD_BFP_WRAPPER(4, 8, 10)
+      HIGHBD_BFP_WRAPPER(4, 4, 10)
+      HIGHBD_BFP_WRAPPER(128, 128, 10)
+      HIGHBD_BFP_WRAPPER(128, 64, 10)
+      HIGHBD_BFP_WRAPPER(64, 128, 10)
+      HIGHBD_BFP_WRAPPER(64, 8, 10)
+      HIGHBD_BFP_WRAPPER(8, 64, 10)
+      HIGHBD_BFP_WRAPPER(32, 4, 10)
+      HIGHBD_BFP_WRAPPER(4, 32, 10)
+      HIGHBD_BFP_WRAPPER(128, 256, 10)
+      HIGHBD_BFP_WRAPPER(256, 128, 10)
+      HIGHBD_BFP_WRAPPER(256, 256, 10)
+      break;
+#if 0 // parked: AVM's 12-bit case; SVT validates encoder_bit_depth to 8 or 10 (enc_settings.c)
+    case AVM_BITS_12:
+      HIGHBD_BFP_WRAPPER(64, 16, 12)
+      HIGHBD_BFP_WRAPPER(16, 64, 12)
+      HIGHBD_BFP_WRAPPER(32, 8, 12)
+      HIGHBD_BFP_WRAPPER(8, 32, 12)
+      HIGHBD_BFP_WRAPPER(16, 4, 12)
+      HIGHBD_BFP_WRAPPER(4, 16, 12)
+      HIGHBD_BFP_WRAPPER(32, 16, 12)
+      HIGHBD_BFP_WRAPPER(16, 32, 12)
+      HIGHBD_BFP_WRAPPER(64, 32, 12)
+      HIGHBD_BFP_WRAPPER(32, 64, 12)
+      HIGHBD_BFP_WRAPPER(32, 32, 12)
+      HIGHBD_BFP_WRAPPER(64, 64, 12)
+      HIGHBD_BFP_WRAPPER(16, 16, 12)
+      HIGHBD_BFP_WRAPPER(16, 8, 12)
+      HIGHBD_BFP_WRAPPER(8, 16, 12)
+      HIGHBD_BFP_WRAPPER(8, 8, 12)
+      HIGHBD_BFP_WRAPPER(8, 4, 12)
+      HIGHBD_BFP_WRAPPER(4, 8, 12)
+      HIGHBD_BFP_WRAPPER(4, 4, 12)
+      HIGHBD_BFP_WRAPPER(128, 128, 12)
+      HIGHBD_BFP_WRAPPER(128, 64, 12)
+      HIGHBD_BFP_WRAPPER(64, 128, 12)
+      HIGHBD_BFP_WRAPPER(64, 8, 12)
+      HIGHBD_BFP_WRAPPER(8, 64, 12)
+      HIGHBD_BFP_WRAPPER(32, 4, 12)
+      HIGHBD_BFP_WRAPPER(4, 32, 12)
+      HIGHBD_BFP_WRAPPER(128, 256, 12)
+      HIGHBD_BFP_WRAPPER(256, 128, 12)
+      HIGHBD_BFP_WRAPPER(256, 256, 12)
+      break;
+#endif
+    default:
+      assert(0 &&
+             "cm->seq_params.bit_depth should be AVM_BITS_8, "
+             "AVM_BITS_10 or AVM_BITS_12");
+  }
+}
 
-const avm_variance_fn_ptr_t* svt_get_avm_vfp(BLOCK_SIZE bsize) {
+static avm_variance_fn_ptr_t svt_avm_vfp_by_bsize_bits8[BLOCK_SIZES_ALL];
+static avm_variance_fn_ptr_t svt_avm_vfp_by_bsize_bits10[BLOCK_SIZES_ALL];
+
+void svt_aom_set_avm_var_fns(void) {
+    svt_avm_fn_ptr = svt_avm_vfp_by_bsize_bits8;
+    highbd_set_var_fns(AVM_BITS_8);
+    svt_avm_fn_ptr = svt_avm_vfp_by_bsize_bits10;
+    highbd_set_var_fns(AVM_BITS_10);
+    svt_avm_fn_ptr = NULL;
+}
+
+const avm_variance_fn_ptr_t* svt_get_avm_vfp(BLOCK_SIZE bsize, avm_bit_depth_t bit_depth) {
     assert(bsize < BLOCK_SIZES_ALL);
     if (bsize >= BLOCK_SIZES_ALL) {
         return NULL;
     }
-    assert(svt_avm_vfp_by_bsize[bsize].vf != NULL);
-    if (svt_avm_vfp_by_bsize[bsize].vf == NULL) {
+    // AVM burns the bit depth into cpi->fn_ptr at config time, so its search code never sees this
+    // choice. SVT has no per-instance table to cache it in, so the pick happens per call.
+    assert(bit_depth == AVM_BITS_8 || bit_depth == AVM_BITS_10);
+    if (bit_depth != AVM_BITS_8 && bit_depth != AVM_BITS_10) {
         return NULL;
     }
-    return &svt_avm_vfp_by_bsize[bsize];
+    const avm_variance_fn_ptr_t* vfp_by_bsize = bit_depth == AVM_BITS_8 ? svt_avm_vfp_by_bsize_bits8
+                                                                       : svt_avm_vfp_by_bsize_bits10;
+    assert(vfp_by_bsize[bsize].vf != NULL);
+    if (vfp_by_bsize[bsize].vf == NULL) {
+        return NULL;
+    }
+    return &vfp_by_bsize[bsize];
 }
 
 // Function pointer to search site config initialization
