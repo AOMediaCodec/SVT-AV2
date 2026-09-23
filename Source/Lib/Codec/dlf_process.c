@@ -125,6 +125,9 @@ SvtErrorType svt_aom_dlf_kernel_iter(void* context) {
         svt_av2_dlf_search(pcs, context_ptr->dlf_xd);
         svt_av2_dlf_frame(scs, pcs, context_ptr->dlf_xd);
         svt_aom_dlf_free_shadows(pcs);
+    } else {
+        // The frame header still serializes cm->lf, so discard state from a recycled PCS.
+        svt_memset(&ppcs->av2_cm->lf, 0, sizeof(ppcs->av2_cm->lf));
     }
 
     //pre-cdef prep

@@ -13,6 +13,7 @@
 #include "svt_av2_enc.h"
 #include "gtest/gtest.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <string>
@@ -45,7 +46,13 @@ class TestVideoSource {
         frame_.cr_stride = kWidth / 2;
     }
 
-    SvtIOFormat *GetFrame(uint32_t frame_index) {
+    SvtIOFormat *GetFrame(uint32_t frame_index, bool zero_input = false) {
+        if (zero_input) {
+            std::fill(luma_.begin(), luma_.end(), 0);
+            std::fill(cb_.begin(), cb_.end(), 0);
+            std::fill(cr_.begin(), cr_.end(), 0);
+            return &frame_;
+        }
         for (size_t i = 0; i < luma_.size(); ++i)
             luma_[i] = static_cast<uint8_t>(
                 (13 * i + 29 * frame_index + 17 * (i / kWidth)) & 0xff);
@@ -117,6 +124,7 @@ struct EncodeCase {
     uint32_t hierarchical_levels = kHierarchicalLevels;
     uint8_t enc_mode = 13;
     uint8_t rate_control_mode = SVT_AV2_RC_MODE_CQP_OR_CRF;
+    uint32_t qp = 32;
     uint8_t enable_tf = 0;
     bool enable_overlays = false;
     uint32_t scene_change_detection = 0;
@@ -125,6 +133,7 @@ struct EncodeCase {
     uint32_t look_ahead_distance = 0;
     int32_t intra_period_length = -1;
     bool drain_during_send = true;
+    bool zero_input = false;
     uint64_t use_cpu_flags = SVT_CPU_FLAGS_ALL;
     const char *name = nullptr;
 };
@@ -154,6 +163,25 @@ EncodeCase MakeStressCase(const char *name, PredStructure pred_structure,
     return test_case;
 }
 
+EncodeCase MakeRaMultiMiniGopEosCase() {
+    EncodeCase test_case = MakeStressCase("RaHl4FastMultiMiniGopEos",
+                                          RANDOM_ACCESS,
+                                          22,
+                                          4,
+                                          11,
+                                          SVT_AV2_RC_MODE_CQP_OR_CRF,
+                                          0,
+                                          false,
+                                          0,
+                                          0,
+                                          false,
+                                          0,
+                                          true);
+    test_case.zero_input = true;
+    test_case.qp = 140;
+    return test_case;
+}
+
 void ConfigureEncoder(EncoderInstance *encoder, PredStructure pred_structure,
                       uint32_t level_of_parallelism, bool recon_enabled = false,
                       const EncodeCase *encode_case = nullptr) {
@@ -179,7 +207,7 @@ void ConfigureEncoder(EncoderInstance *encoder, PredStructure pred_structure,
     config.rate_control_mode = settings.rate_control_mode;
     if (settings.rate_control_mode != SVT_AV2_RC_MODE_CQP_OR_CRF)
         config.target_bit_rate = 200000;
-    config.qp = 32;
+    config.qp = settings.qp;
     config.look_ahead_distance = settings.look_ahead_distance;
     config.recode_loop = 0;
     config.enable_tf = settings.enable_tf;
@@ -196,10 +224,12 @@ void ConfigureEncoder(EncoderInstance *encoder, PredStructure pred_structure,
     encoder->MarkInitialized();
 }
 
-SvtBufferHeaderType MakeInput(TestVideoSource *source, uint32_t frame_index) {
+SvtBufferHeaderType MakeInput(TestVideoSource *source, uint32_t frame_index,
+                              bool zero_input = false) {
     SvtBufferHeaderType input{};
     input.size = sizeof(input);
-    input.p_buffer = reinterpret_cast<uint8_t *>(source->GetFrame(frame_index));
+    input.p_buffer =
+        reinterpret_cast<uint8_t *>(source->GetFrame(frame_index, zero_input));
     input.n_filled_len = source->frame_size();
     input.pts = frame_index;
     input.pic_type = SVT_AV2_INVALID_PICTURE;
@@ -227,7 +257,8 @@ void Encode(const EncodeCase &test_case, uint32_t level_of_parallelism,
     TestVideoSource source;
     for (uint32_t frame_index = 0; frame_index < test_case.frame_count;
          ++frame_index) {
-        SvtBufferHeaderType input = MakeInput(&source, frame_index);
+        SvtBufferHeaderType input =
+            MakeInput(&source, frame_index, test_case.zero_input);
         ASSERT_EQ(SVT_ErrorNone,
                   svt_av2_enc_send_picture(encoder.handle(), &input));
 
@@ -673,6 +704,7 @@ INSTANTIATE_TEST_SUITE_P(
                       MakeStressCase("RaHl4FastScreenContent", RANDOM_ACCESS, 7,
                                      4, 11, SVT_AV2_RC_MODE_CQP_OR_CRF, 0,
                                      false, 0, 1, false, 0, true),
+                      MakeRaMultiMiniGopEosCase(),
                       MakeStressCase("LowDelayHl3FastDelayedDrain", LOW_DELAY,
                                      17, 3, 11, SVT_AV2_RC_MODE_CQP_OR_CRF, 0,
                                      false, 0, 0, false, 0, false)),
