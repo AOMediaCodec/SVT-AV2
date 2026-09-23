@@ -1448,6 +1448,20 @@ static void set_intrabc_level(PictureParentControlSet* pcs, uint8_t ibc_level) {
         pcs->av2_cm->features.max_bvp_drl_bits       = pcs->av2_cm->seq_params.def_max_bvp_drl_bits;
         break;
 
+    case 2:
+        intrabc_ctrls->enabled                       = 1;
+        intrabc_ctrls->max_block_size_hash           = 64;
+        intrabc_ctrls->exhaustive_mesh_thresh        = (1 << 20);
+        intrabc_ctrls->mesh_search_mv_diff_threshold = 16;
+        intrabc_ctrls->mesh_patterns[0]              = (MeshPattern){64, 1};
+        intrabc_ctrls->mesh_patterns[1]              = (MeshPattern){64, 1};
+        intrabc_ctrls->mesh_patterns[2]              = (MeshPattern){0, 0};
+        intrabc_ctrls->mesh_patterns[3]              = (MeshPattern){0, 0};
+        pcs->av2_cm->features.allow_global_intrabc   = 1;
+        pcs->av2_cm->features.allow_local_intrabc    = 1;
+        pcs->av2_cm->features.max_bvp_drl_bits       = pcs->av2_cm->seq_params.def_max_bvp_drl_bits;
+        break;
+
     default:
         assert(0);
         break;
@@ -1608,7 +1622,11 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
     uint8_t intrabc_level = 0;
     if (sc_class1) {
         if (is_islice) {
-            intrabc_level = 1;
+            if (enc_mode <= ENC_M0) {
+                intrabc_level = 1;
+            } else {
+                intrabc_level = 2;
+            }
         } else {
             intrabc_level = 0;
         }
@@ -1892,7 +1910,11 @@ void svt_aom_sig_deriv_multi_processes_allintra(SequenceControlSet* scs, Picture
     // Set intra-bc level
     uint8_t intrabc_level;
     if (sc_class1) {
-        intrabc_level = 1;
+        if (enc_mode <= ENC_M0) {
+            intrabc_level = 1;
+        } else {
+            intrabc_level = 2;
+        }
     } else {
         intrabc_level = 0;
     }
