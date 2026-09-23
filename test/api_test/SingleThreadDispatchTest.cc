@@ -108,13 +108,55 @@ class EncoderInstance {
 };
 
 struct EncodeCase {
+    EncodeCase(PredStructure prediction_structure, uint32_t frames)
+        : pred_structure(prediction_structure), frame_count(frames) {
+    }
+
     PredStructure pred_structure;
     uint32_t frame_count;
+    uint32_t hierarchical_levels = kHierarchicalLevels;
+    uint8_t enc_mode = 13;
+    uint8_t rate_control_mode = SVT_AV2_RC_MODE_CQP_OR_CRF;
+    uint8_t enable_tf = 0;
+    bool enable_overlays = false;
+    uint32_t scene_change_detection = 0;
+    uint8_t screen_content_mode = 0;
+    bool enable_dg = false;
+    uint32_t look_ahead_distance = 0;
+    int32_t intra_period_length = -1;
+    bool drain_during_send = true;
+    uint64_t use_cpu_flags = SVT_CPU_FLAGS_ALL;
+    const char *name = nullptr;
 };
 
+EncodeCase MakeStressCase(const char *name, PredStructure pred_structure,
+                          uint32_t frame_count, uint32_t hierarchical_levels,
+                          uint8_t enc_mode, uint8_t rate_control_mode,
+                          uint8_t enable_tf, bool enable_overlays,
+                          uint32_t scene_change_detection,
+                          uint8_t screen_content_mode, bool enable_dg,
+                          uint32_t look_ahead_distance, bool drain_during_send,
+                          uint64_t use_cpu_flags = SVT_CPU_FLAGS_ALL) {
+    EncodeCase test_case{pred_structure, frame_count};
+    test_case.hierarchical_levels = hierarchical_levels;
+    test_case.enc_mode = enc_mode;
+    test_case.rate_control_mode = rate_control_mode;
+    test_case.enable_tf = enable_tf;
+    test_case.enable_overlays = enable_overlays;
+    test_case.scene_change_detection = scene_change_detection;
+    test_case.screen_content_mode = screen_content_mode;
+    test_case.enable_dg = enable_dg;
+    test_case.look_ahead_distance = look_ahead_distance;
+    test_case.intra_period_length = pred_structure == RANDOM_ACCESS ? 31 : -1;
+    test_case.drain_during_send = drain_during_send;
+    test_case.use_cpu_flags = use_cpu_flags;
+    test_case.name = name;
+    return test_case;
+}
+
 void ConfigureEncoder(EncoderInstance *encoder, PredStructure pred_structure,
-                      uint32_t level_of_parallelism,
-                      bool recon_enabled = false) {
+                      uint32_t level_of_parallelism, bool recon_enabled = false,
+                      const EncodeCase *encode_case = nullptr) {
     SvtAv2EncConfiguration config{};
     ASSERT_EQ(SVT_ErrorNone,
               svt_av2_enc_init_handle(encoder->handle_address(), &config));
@@ -123,20 +165,28 @@ void ConfigureEncoder(EncoderInstance *encoder, PredStructure pred_structure,
     config.source_height = kHeight;
     config.frame_rate_numerator = 30;
     config.frame_rate_denominator = 1;
+    const EncodeCase default_case{pred_structure, 0};
+    const EncodeCase &settings = encode_case ? *encode_case : default_case;
+
     config.encoder_bit_depth = 8;
     config.encoder_color_format = SVT_YUV420;
-    config.enc_mode = 13;
+    config.use_cpu_flags = settings.use_cpu_flags;
+    config.enc_mode = settings.enc_mode;
     config.tune = 1;
-    config.intra_period_length = -1;
-    config.hierarchical_levels = kHierarchicalLevels;
+    config.intra_period_length = settings.intra_period_length;
+    config.hierarchical_levels = settings.hierarchical_levels;
     config.pred_structure = pred_structure;
-    config.rate_control_mode = SVT_AV2_RC_MODE_CQP_OR_CRF;
+    config.rate_control_mode = settings.rate_control_mode;
+    if (settings.rate_control_mode != SVT_AV2_RC_MODE_CQP_OR_CRF)
+        config.target_bit_rate = 200000;
     config.qp = 32;
-    config.look_ahead_distance = 0;
+    config.look_ahead_distance = settings.look_ahead_distance;
     config.recode_loop = 0;
-    config.enable_tf = 0;
-    config.enable_overlays = false;
-    config.scene_change_detection = 0;
+    config.enable_tf = settings.enable_tf;
+    config.enable_overlays = settings.enable_overlays;
+    config.scene_change_detection = settings.scene_change_detection;
+    config.screen_content_mode = settings.screen_content_mode;
+    config.enable_dg = settings.enable_dg;
     config.level_of_parallelism = level_of_parallelism;
     config.recon_enabled = recon_enabled;
 
@@ -168,8 +218,11 @@ void AppendPacket(const SvtBufferHeaderType &packet,
 void Encode(const EncodeCase &test_case, uint32_t level_of_parallelism,
             std::vector<uint8_t> *output) {
     EncoderInstance encoder;
-    ASSERT_NO_FATAL_FAILURE(ConfigureEncoder(
-        &encoder, test_case.pred_structure, level_of_parallelism));
+    ASSERT_NO_FATAL_FAILURE(ConfigureEncoder(&encoder,
+                                             test_case.pred_structure,
+                                             level_of_parallelism,
+                                             /*recon_enabled=*/false,
+                                             &test_case));
 
     TestVideoSource source;
     for (uint32_t frame_index = 0; frame_index < test_case.frame_count;
@@ -177,6 +230,9 @@ void Encode(const EncodeCase &test_case, uint32_t level_of_parallelism,
         SvtBufferHeaderType input = MakeInput(&source, frame_index);
         ASSERT_EQ(SVT_ErrorNone,
                   svt_av2_enc_send_picture(encoder.handle(), &input));
+
+        if (!test_case.drain_during_send)
+            continue;
 
         if (test_case.pred_structure == LOW_DELAY) {
             SvtBufferHeaderType *packet = nullptr;
@@ -248,6 +304,29 @@ TEST_P(SingleThreadDispatchTest, Lp1MatchesLp2Output) {
         ASSERT_FALSE(lp2_output.empty());
     }
     EXPECT_EQ(lp1_output, lp2_output);
+}
+
+TEST(SingleThreadStressTest, VbrCompletesWithLp1AndLp2) {
+    const EncodeCase test_case = MakeStressCase("RaHl4MediumVbrTfDynamicGop",
+                                                RANDOM_ACCESS,
+                                                33,
+                                                4,
+                                                6,
+                                                SVT_AV2_RC_MODE_VBR,
+                                                1,
+                                                false,
+                                                1,
+                                                0,
+                                                true,
+                                                16,
+                                                false);
+    std::vector<uint8_t> lp1_output;
+    std::vector<uint8_t> lp2_output;
+
+    ASSERT_NO_FATAL_FAILURE(Encode(test_case, 1, &lp1_output));
+    ASSERT_NO_FATAL_FAILURE(Encode(test_case, 2, &lp2_output));
+    EXPECT_FALSE(lp1_output.empty());
+    EXPECT_FALSE(lp2_output.empty());
 }
 
 #if CONFIG_SINGLE_THREAD_KERNEL
@@ -387,6 +466,55 @@ TEST(SingleThreadActivationTest,
     encoder.Shutdown();
 }
 
+TEST(SingleThreadActivationTest, ExhaustedInputCommandPoolDoesNotRecordEos) {
+    EncoderInstance encoder;
+    ASSERT_NO_FATAL_FAILURE(
+        ConfigureEncoder(&encoder, RANDOM_ACCESS, /*level_of_parallelism=*/1));
+    EncHandle *handle = GetPrivateHandle(encoder);
+    ASSERT_NE(nullptr, handle);
+
+    MuxingQueue *const command_queue =
+        handle->input_cmd_resource_ptr->empty_queue;
+    ASSERT_NE(nullptr, command_queue);
+    ASSERT_NE(nullptr, command_queue->object_queue);
+    const bool original_single_thread_mode = command_queue->single_thread_mode;
+    SvtKernelDispatcher *const original_dispatcher = command_queue->dispatcher;
+    const uint32_t head_index = command_queue->object_queue->head_index;
+    void *const original_entry =
+        command_queue->object_queue->array_ptr[head_index];
+
+    command_queue->single_thread_mode = true;
+    command_queue->dispatcher = nullptr;
+    command_queue->object_queue->array_ptr[head_index] = nullptr;
+
+    SvtBufferHeaderType eos{};
+    eos.size = sizeof(eos);
+    eos.flags = SVT_BUFFERFLAG_EOS;
+    eos.pic_type = SVT_AV2_INVALID_PICTURE;
+    EXPECT_EQ(SVT_ErrorInsufficientResources,
+              svt_av2_enc_send_picture(encoder.handle(), &eos));
+    EXPECT_FALSE(handle->frame_received);
+    EXPECT_FALSE(handle->eos_received);
+    EXPECT_FALSE(handle->eos_sent);
+
+    command_queue->object_queue->array_ptr[head_index] = original_entry;
+    command_queue->dispatcher = original_dispatcher;
+    command_queue->single_thread_mode = original_single_thread_mode;
+    encoder.Shutdown();
+}
+
+TEST(SingleThreadActivationTest, ImplicitEosDuringDeinitCompletes) {
+    EncoderInstance encoder;
+    ASSERT_NO_FATAL_FAILURE(
+        ConfigureEncoder(&encoder, LOW_DELAY, /*level_of_parallelism=*/1));
+
+    TestVideoSource source;
+    SvtBufferHeaderType input = MakeInput(&source, 0);
+    ASSERT_EQ(SVT_ErrorNone,
+              svt_av2_enc_send_picture(encoder.handle(), &input));
+    encoder.Shutdown();
+}
+
 SvtErrorType FailDispatchedCommand(void *) {
     return SVT_ErrorMax;
 }
@@ -513,6 +641,9 @@ TEST(SingleThreadActivationTest, ReconPoolCoversReturnedParentsAndDrains) {
 #endif  // CONFIG_SINGLE_THREAD_KERNEL
 
 std::string CaseName(const ::testing::TestParamInfo<EncodeCase> &info) {
+    if (info.param.name)
+        return info.param.name;
+
     const char *prediction_structure =
         info.param.pred_structure == LOW_DELAY ? "LowDelay" : "RandomAccess";
     const char *length = nullptr;
@@ -534,7 +665,17 @@ INSTANTIATE_TEST_SUITE_P(
                       EncodeCase{RANDOM_ACCESS, 0},
                       EncodeCase{RANDOM_ACCESS, 1},
                       EncodeCase{RANDOM_ACCESS, kShorterThanMiniGop},
-                      EncodeCase{RANDOM_ACCESS, kMiniGopSize}),
+                      EncodeCase{RANDOM_ACCESS, kMiniGopSize},
+                      MakeStressCase("RaHl3SlowCrfTfOverlay", RANDOM_ACCESS, 9,
+                                     3, 0, SVT_AV2_RC_MODE_CQP_OR_CRF, 1, true,
+                                     1, 0, true, 16, true,
+                                     /*use_cpu_flags=*/0),
+                      MakeStressCase("RaHl4FastScreenContent", RANDOM_ACCESS, 7,
+                                     4, 11, SVT_AV2_RC_MODE_CQP_OR_CRF, 0,
+                                     false, 0, 1, false, 0, true),
+                      MakeStressCase("LowDelayHl3FastDelayedDrain", LOW_DELAY,
+                                     17, 3, 11, SVT_AV2_RC_MODE_CQP_OR_CRF, 0,
+                                     false, 0, 0, false, 0, false)),
     CaseName);
 
 }  // namespace

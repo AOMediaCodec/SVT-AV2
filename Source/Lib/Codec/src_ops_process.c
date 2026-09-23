@@ -782,6 +782,7 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
                     svt_aom_enc_make_inter_predictor(scs,
                                                      ref_pic_ptr->y_buffer,
                                                      NULL, // src_ptr_2b,
+                                                     NULL, // packed_ref_buf
                                                      compensated_blk,
                                                      (int16_t)mb_origin_y,
                                                      (int16_t)mb_origin_x,
@@ -868,6 +869,7 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
                         svt_aom_enc_make_inter_predictor(scs,
                                                          ref_pic_ptr->y_buffer,
                                                          NULL, // src_ptr_2b,
+                                                         NULL, // packed_ref_buf
                                                          compensated_blk,
                                                          (int16_t)mb_origin_y,
                                                          (int16_t)mb_origin_x,
@@ -967,6 +969,7 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
                 svt_aom_enc_make_inter_predictor(scs,
                                                  ref_pic_ptr->y_buffer,
                                                  NULL, // src_ptr_2b,
+                                                 NULL, // packed_ref_buf
                                                  dst_buffer,
                                                  (int16_t)mb_origin_y,
                                                  (int16_t)mb_origin_x,

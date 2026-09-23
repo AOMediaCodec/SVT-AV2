@@ -848,11 +848,11 @@ void tf_inter_predictor(SequenceControlSet* scs, uint8_t* src_ptr, uint8_t* dst_
     }
 }
 
-void svt_aom_enc_make_inter_predictor(SequenceControlSet* scs, uint8_t* src_ptr, uint8_t* src_ptr_2b, uint8_t* dst_ptr,
-                                      int16_t pre_y, int16_t pre_x, Mv mv, const struct ScaleFactors* const sf,
-                                      ConvolveParams* conv_params, InterpFilters interp_filters,
-                                      const InterInterCompoundData* const interinter_comp, uint8_t* seg_mask,
-                                      uint16_t frame_width, uint16_t frame_height, uint8_t blk_width,
+void svt_aom_enc_make_inter_predictor(SequenceControlSet* scs, uint8_t* src_ptr, uint8_t* src_ptr_2b,
+                                      uint16_t* packed_ref_buf, uint8_t* dst_ptr, int16_t pre_y, int16_t pre_x, Mv mv,
+                                      const struct ScaleFactors* const sf, ConvolveParams* conv_params,
+                                      InterpFilters interp_filters, const InterInterCompoundData* const interinter_comp,
+                                      uint8_t* seg_mask, uint16_t frame_width, uint16_t frame_height, uint8_t blk_width,
                                       uint8_t blk_height, BlockSize bsize, MacroBlockD* av1xd, int32_t src_stride,
                                       int32_t dst_stride, uint8_t plane, const uint32_t ss_y, const uint32_t ss_x,
                                       uint8_t bit_depth, uint8_t use_intrabc, uint8_t is_masked_compound,
@@ -950,12 +950,10 @@ void svt_aom_enc_make_inter_predictor(SequenceControlSet* scs, uint8_t* src_ptr,
         }
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
         if (is16bit) {
-            // for reference scaling, the reference frame block might be up to 4x the predictor
-            // (both width and height can be scaled 2x), so pack enough buffer for the scaled reference
-            DECLARE_ALIGNED(16, uint16_t, src16[PACKED_BUFFER_SIZE * 4]);
             uint16_t* src16_ptr;
             int32_t   src_stride16;
             if (src_ptr_2b) {
+                assert(packed_ref_buf != NULL);
                 // pack the reference into temp 16bit buffer
                 uint8_t  offset       = INTERPOLATION_OFFSET;
                 uint32_t width_scale  = 1;
@@ -975,11 +973,11 @@ void svt_aom_enc_make_inter_predictor(SequenceControlSet* scs, uint8_t* src_ptr,
                                    src_stride,
                                    src_mod_2b - offset - (offset * src_stride),
                                    src_stride,
-                                   src16,
+                                   packed_ref_buf,
                                    src_stride16,
                                    blk_width * width_scale + (offset << 1),
                                    blk_height * height_scale + (offset << 1));
-                src16_ptr = src16 + offset + (offset * src_stride16);
+                src16_ptr = packed_ref_buf + offset + (offset * src_stride16);
             } else {
                 src16_ptr    = (uint16_t*)src_mod;
                 src_stride16 = src_stride;
@@ -1169,6 +1167,7 @@ static uint8_t inter_chroma_4xn_pred(PictureControlSet* pcs, MacroBlockD* xd, Bl
                 pcs->ppcs->scs,
                 src_ptr,
                 src_ptr_2b,
+                NULL, // packed_ref_buf
                 dst_ptr,
                 pu_origin_y_chroma + y,
                 pu_origin_x_chroma + x,
@@ -1211,6 +1210,7 @@ static uint8_t inter_chroma_4xn_pred(PictureControlSet* pcs, MacroBlockD* xd, Bl
                 pcs->ppcs->scs,
                 src_ptr,
                 src_ptr_2b,
+                NULL, // packed_ref_buf
                 dst_ptr,
                 pu_origin_y_chroma + y,
                 pu_origin_x_chroma + x,
@@ -1261,9 +1261,10 @@ SvtErrorType svt_aom_inter_prediction(SequenceControlSet* scs, PictureControlSet
 
     // Process chroma after luma to re-use buffer. ctx is NULL only on the temporal-filtering
     // path, which is single-ref and so never dereferences these.
-    uint16_t* tmp_dst_y  = ctx ? ctx->tmp_conv_buf : NULL;
-    uint16_t* tmp_dst_cb = tmp_dst_y;
-    uint16_t* tmp_dst_cr = ctx ? &ctx->tmp_conv_buf[64 * 64] : NULL;
+    uint16_t* tmp_dst_y      = ctx ? ctx->tmp_conv_buf : NULL;
+    uint16_t* tmp_dst_cb     = tmp_dst_y;
+    uint16_t* tmp_dst_cr     = ctx ? &ctx->tmp_conv_buf[64 * 64] : NULL;
+    uint16_t* packed_ref_buf = ctx ? ctx->inter_pred_packed_buf : NULL;
 
     // seg_mask is computed for luma and used for chroma
     uint8_t* seg_mask = ctx ? ctx->seg_mask_buf : NULL;
@@ -1352,6 +1353,7 @@ SvtErrorType svt_aom_inter_prediction(SequenceControlSet* scs, PictureControlSet
                 scs,
                 src_ptr,
                 src_ptr_2b,
+                packed_ref_buf,
                 dst_ptr_y,
                 (int16_t)ref_origin_y,
                 (int16_t)ref_origin_x,
@@ -1465,6 +1467,7 @@ SvtErrorType svt_aom_inter_prediction(SequenceControlSet* scs, PictureControlSet
                     scs,
                     src_ptr,
                     src_ptr_2b,
+                    packed_ref_buf,
                     dst_ptr_cb,
                     pu_origin_y_chroma,
                     pu_origin_x_chroma,
@@ -1504,6 +1507,7 @@ SvtErrorType svt_aom_inter_prediction(SequenceControlSet* scs, PictureControlSet
                     scs,
                     src_ptr,
                     src_ptr_2b,
+                    packed_ref_buf,
                     dst_ptr_cr,
                     pu_origin_y_chroma,
                     pu_origin_x_chroma,
@@ -1846,9 +1850,9 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
         {cand_bf->pred_stride16, cand_bf->pred_stride16, cand_bf->pred_stride16},
     };
 
-    int                plane_from = 0;
-    int                plane_to   = ctx->mds_do_chroma && xd->is_chroma_ref ? 2 : 0;
-    const int          is_tip_pred = is_tip_ref_frame(cand->mbmi.ref_frame[0]);
+    int       plane_from  = 0;
+    int       plane_to    = ctx->mds_do_chroma && xd->is_chroma_ref ? 2 : 0;
+    const int is_tip_pred = is_tip_ref_frame(cand->mbmi.ref_frame[0]);
 
     PictureBufferDesc* ref_pic0 = is_tip_pred ? NULL : svt_aom_get_ref_pic16b_buffer(pcs, cand->block_mi.ref_frame[0]);
     PictureBufferDesc* ref_pic1 = is_tip_pred ? NULL : svt_aom_get_ref_pic16b_buffer(pcs, cand->block_mi.ref_frame[1]);

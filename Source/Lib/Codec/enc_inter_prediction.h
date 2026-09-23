@@ -48,11 +48,11 @@ MD_COMP_TYPE svt_aom_determine_best_compound_type(PictureControlSet* pcs, struct
 SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, struct ModeDecisionContext* ctx, PictureControlSet* pcs,
                                              ModeDecisionCandidateBuffer* cand_bf);
 
-void svt_aom_enc_make_inter_predictor(SequenceControlSet* scs, uint8_t* src_ptr, uint8_t* src_ptr_2b, uint8_t* dst_ptr,
-                                      int16_t pre_y, int16_t pre_x, Mv mv, const struct ScaleFactors* const sf,
-                                      ConvolveParams* conv_params, InterpFilters interp_filters,
-                                      const InterInterCompoundData* const interinter_comp, uint8_t* seg_mask,
-                                      uint16_t frame_width, uint16_t frame_height, uint8_t blk_width,
+void svt_aom_enc_make_inter_predictor(SequenceControlSet* scs, uint8_t* src_ptr, uint8_t* src_ptr_2b,
+                                      uint16_t* packed_ref_buf, uint8_t* dst_ptr, int16_t pre_y, int16_t pre_x, Mv mv,
+                                      const struct ScaleFactors* const sf, ConvolveParams* conv_params,
+                                      InterpFilters interp_filters, const InterInterCompoundData* const interinter_comp,
+                                      uint8_t* seg_mask, uint16_t frame_width, uint16_t frame_height, uint8_t blk_width,
                                       uint8_t blk_height, BlockSize bsize, MacroBlockD* av1xd, int32_t src_stride,
                                       int32_t dst_stride, uint8_t plane, const uint32_t ss_y, const uint32_t ss_x,
                                       uint8_t bit_depth, uint8_t use_intrabc, uint8_t is_masked_compound,

@@ -78,4 +78,4 @@ install(TARGETS SvtAv2ApiTests SvtAv2SingleThreadTests
 
 add_test(NAME SvtAv2ApiTests COMMAND SvtAv2ApiTests)
 add_test(NAME SvtAv2SingleThreadTests COMMAND SvtAv2SingleThreadTests)
-set_tests_properties(SvtAv2SingleThreadTests PROPERTIES TIMEOUT 30)
+set_tests_properties(SvtAv2SingleThreadTests PROPERTIES TIMEOUT 180)
