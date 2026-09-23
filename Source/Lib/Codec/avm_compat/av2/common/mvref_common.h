@@ -930,6 +930,9 @@ static INLINE int av2_is_dv_valid(const MV dv, const AV2_COMMON *cm,
       }
       valid = av2_is_dv_in_local_range(cm, dv, xd, tmp_row, tmp_col, tmp_bh,
                                        tmp_bw, mib_size_log2);
+      // SVT does not reconstruct blocks in the AVM decoder's order, so a BV that
+      // passes av2_is_dv_in_local_range() can still point at a region not yet reconstructed at encode time.
+      // Restrict local-IBC BVs to already-reconstructed (left/above) super-blocks to avoid enc/dec mismatch.
       if (valid) {
         const int sb_shift    = mib_size_log2 + MI_SIZE_LOG2;
         const int cur_sb_col  = mi_col >> mib_size_log2;
