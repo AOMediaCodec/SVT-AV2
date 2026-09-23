@@ -104,16 +104,12 @@ typedef struct InterCompCtrls {
     uint16_t max_mv_length;
     // Skip MVP compound based on ref frame type and neighbour ref frame types
     bool skip_on_ref_info;
-    // No longer honored: the ported avm mask search (see svt_aom_determine_best_compound_type)
-    // always scores with avm's rd model, as avm does.
+    // if true, use rate @ compound params derivation
     bool use_rate;
-    // Wedge sign selection in the mask search. false: score both signs of every wedge index, as avm
-    // does. true: derive the sign from the residuals, halving the wedge evaluations.
+    // derive the sign from the residuals, halving the wedge evaluations.
     bool fast_wedge_sign;
-    // Data path of the mask search. false: always the avm 16-bit path, as avm does. true: on an
-    // 8-bit encode, build the two single-ref predictions with svt's 8-bit (av1) inter prediction and
-    // run the subtracts / SAD / DIFFWTD mask build at 8 bits. Ignored for 10-bit, which always uses
-    // the avm 16-bit path.
+    // Data path of the mask search. false: always the avm 16-bit path. true: on an
+    // 8-bit encode. 10-bit always uses the avm 16-bit path.
     bool use_8bit_search;
 #if !CONFIG_REMOVE_DIST_WTD_COMP
     // no distance for symteric refs
@@ -823,7 +819,7 @@ typedef struct ModeDecisionContext {
     // set to 1 once the packing of 10bit source is done for each SB
     uint8_t  hbd_pack_done;
     uint16_t tile_index;
-
+    // Store buffers for inter-inter compound search
     CompoundPredictionStore cmp_store;
     // The two single-ref predictions the mask search runs on. They hold uint16_t samples on the avm
     // path and uint8_t samples when cmp_search_8bit is set, so both searches cast as needed.

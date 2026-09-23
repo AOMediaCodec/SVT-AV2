@@ -631,10 +631,7 @@ static bool skip_compound_on_ref_types(ModeDecisionContext* ctx, MvReferenceFram
 }
 
 // Pick the best inter-inter compound type (AVG, DIFF or WEDGE) for a bipred AVG candidate.
-//
-// The AVG candidate is the previously injected one (at index total_cand_count - 1); if a masked type
-// wins, that candidate is updated in place, so no additional candidate is injected and
-// total_cand_count is left unchanged.
+
 static void inj_comp_modes(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t* total_cand_count) {
     // index of MD_COMP_AVG candidate (to be used to copy cand info for other modes)
     // assumes the avg cand is the previously injected candidate
@@ -672,8 +669,6 @@ static void inj_comp_modes(PictureControlSet* pcs, ModeDecisionContext* ctx, uin
         return;
     }
 
-    // The mask search runs inside determine_best_compound_type; its result is committed directly, so
-    // the AVG candidate is replaced in place by the winning masked type (no new candidate injected).
     InterInterCompoundData best_comp;
     memset(&best_comp, 0, sizeof(best_comp));
     const MD_COMP_TYPE best_type = svt_aom_determine_best_compound_type(pcs, ctx, tot_comp_types, &best_comp);
@@ -914,7 +909,6 @@ static void av2_inject_near_candidates(PictureControlSet* pcs, ModeDecisionConte
                 }
             }
         } else if (allow_bipred) {
-           
             ctx->cmp_store.pred0_cnt = 0;
             ctx->cmp_store.pred1_cnt = 0;
 

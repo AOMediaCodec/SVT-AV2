@@ -10,8 +10,7 @@
  * aomedia.org/license/patent-license/.
  */
 
-// Verbatim avm file: keep the upstream (avm) formatting so it stays diffable
-// against avm's av2/encoder/compound_type.c.
+
 // clang-format off
 
 #include "avm_compat/av2/common/pred_common.h"
@@ -26,13 +25,7 @@
 #include "common_dsp_rtcd.h"
 #include "avm_compat/config/av2_rtcd.h"
 
-// Name shims: svt registers these AVM kernels under its own svt_ prefix, so the
-// bodies below can stay verbatim.
-// svt_av2_wedge_sse_from_residuals is a straight import of avm's
-// av2_wedge_sse_from_residuals: the C bodies are character-identical, the SSE2
-// kernel is identical, and the AVX2 kernel is avm's inner loop unrolled 4x (same
-// intrinsics, same 64-bit lane accumulation, so same result). Verified at runtime
-// against a copy of avm's C body over 10-bit and 8-bit encodes: no mismatches.
+// these AVM kernels match the  svt_ versions. no mismatches.
 #define av2_wedge_sse_from_residuals svt_av2_wedge_sse_from_residuals
 #define av2_wedge_compute_delta_squares svt_av2_wedge_compute_delta_squares
 
@@ -263,8 +256,7 @@ static int64_t pick_wedge(/*const AV2_COMP *const cpi,*/ const MACROBLOCK *const
 
   DECLARE_ALIGNED(32, int16_t, residual0[MAX_SB_SQUARE]);  // src - pred0
 
-  // svt: src8 non-NULL selects the 8-bit path, where the predictions are uint8_t
-  // samples and the source is svt's 8-bit input plane rather than x->plane[0].src.
+  
   if (src8) {
     svt_aom_subtract_block(bh, bw, residual0, bw, src8, src8_stride,
                            (const uint8_t *)p0, bw);
@@ -274,10 +266,7 @@ static int64_t pick_wedge(/*const AV2_COMP *const cpi,*/ const MACROBLOCK *const
   }
   int16_t *ds = residual0;
 
-  // svt speed feature, not in avm: with fast_wedge_sign the sign that minimises
-  // the wedge sse is derived from the residuals instead of being searched, so
-  // only one sign is scored per wedge index rather than both. sign_limit has to
-  // be taken before the delta squares overwrite residual0 (ds aliases it).
+  // derive the sign instead of search
   const int64_t sign_limit =
       fast_wedge_sign ? ((int64_t)svt_aom_sum_squares_i16(residual0, N) -
                          (int64_t)svt_aom_sum_squares_i16(residual1, N)) *
@@ -392,8 +381,7 @@ static int64_t pick_wedge(/*const AV2_COMP *const cpi,*/ const MACROBLOCK *const
   assert(is_interinter_compound_used(COMPOUND_WEDGE, bsize));
   // assert(cpi->common.seq_params.enable_masked_compound);
 
-  // svt has no fast_wedge_sign_estimate speed feature, so the full search is
-  // always used (the estimate_wedge_sign path is commented out above).
+  
   // if (cpi->sf.inter_sf.fast_wedge_sign_estimate) {
   //   wedge_sign = estimate_wedge_sign(cpi, x, bsize, p0, bw, p1, bw);
   //   rd = pick_wedge_fixed_sign(cpi, x, bsize, residual1, diff10, wedge_sign,
