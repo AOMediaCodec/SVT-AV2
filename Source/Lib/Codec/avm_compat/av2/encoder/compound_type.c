@@ -255,7 +255,7 @@ static int64_t pick_wedge(/*const AV2_COMP *const cpi,*/ const MACROBLOCK *const
 
   DECLARE_ALIGNED(32, int16_t, residual0[MAX_SB_SQUARE]);  // src - pred0
 
-  
+
   if (src8) {
     svt_aom_subtract_block(bh, bw, residual0, bw, src8, src8_stride,
                            (const uint8_t *)p0, bw);
@@ -380,7 +380,7 @@ static int64_t pick_wedge(/*const AV2_COMP *const cpi,*/ const MACROBLOCK *const
   assert(is_interinter_compound_used(COMPOUND_WEDGE, bsize));
   // assert(cpi->common.seq_params.enable_masked_compound);
 
-  
+
   // if (cpi->sf.inter_sf.fast_wedge_sign_estimate) {
   //   wedge_sign = estimate_wedge_sign(cpi, x, bsize, p0, bw, p1, bw);
   //   rd = pick_wedge_fixed_sign(cpi, x, bsize, residual1, diff10, wedge_sign,
@@ -422,7 +422,7 @@ static int64_t pick_wedge(/*const AV2_COMP *const cpi,*/ const MACROBLOCK *const
   for (cur_mask_type = 0; cur_mask_type < DIFFWTD_MASK_TYPES; cur_mask_type++) {
     // build mask and inverse
     if (use_8bit) {
-     
+
       svt_av2_build_compound_diffwtd_mask(tmp_mask[cur_mask_type], cur_mask_type,
                                           (const uint8_t *)p0, bw,
                                           (const uint8_t *)p1, bw, bh, bw);
