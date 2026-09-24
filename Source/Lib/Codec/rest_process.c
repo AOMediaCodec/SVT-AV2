@@ -440,8 +440,8 @@ SvtErrorType svt_aom_rest_kernel_iter(void* context) {
         // LR and GDF are separate tools with separate seq-level flags, so gate each on its own
         // flag rather than nesting GDF inside LR's enable_restoration (GDF must still run when
         // LR is disabled but enable_gdf is on).
-        bool run_lr  = ppcs->enable_restoration && ppcs->av2_cm->features.allow_intrabc == 0;
-        bool run_gdf = ppcs->av2_cm->seq_params.enable_gdf && ppcs->av2_cm->features.allow_intrabc == 0;
+        bool run_lr  = ppcs->enable_restoration;
+        bool run_gdf = ppcs->av2_cm->seq_params.enable_gdf;
         if (run_lr || run_gdf) {
             // Whole-frame loop-restoration: the search fills av2_cm->rst_info, then the apply consumes it.
             svt_aom_lr_build_shadows(scs, pcs);
