@@ -4954,11 +4954,12 @@ static void set_block_based_depth_refinement_controls(SequenceControlSet* scs, D
         break;
     case 2:
         ctrls->max_up    = 2;
-        ctrls->max_down  = 2;
+        ctrls->max_down  = 3;
         ctrls->up_th_1   = DEPTH_REFINE_MAX_DEVIATION_PCT;
         ctrls->up_th_2   = 125;
         ctrls->down_th_1 = DEPTH_REFINE_MAX_DEVIATION_PCT;
         ctrls->down_th_2 = 100;
+        ctrls->down_th_3 = 50;
         ctrls->q_weight  = 1;
         break;
     case 3:
