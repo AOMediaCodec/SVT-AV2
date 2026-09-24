@@ -3435,7 +3435,7 @@ void svt_aom_set_mrls_controls(ModeDecisionContext* ctx, uint8_t mrls_level) {
 uint8_t svt_aom_get_intra_dip_level_default(EncMode enc_mode) {
     uint8_t dip_level;
 
-    if (enc_mode <= ENC_M0) {
+    if (enc_mode <= ENC_M2) {
         dip_level = 1;
     } else {
         dip_level = 0;
