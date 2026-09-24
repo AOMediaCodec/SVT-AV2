@@ -692,6 +692,7 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     p->enable_refinemv      = scs->refinemv_ctrls.enabled;
     p->enable_opfl_refine   = scs->opfl_ctrls.refine;
     p->enable_tip_refinemv  = (scs->refinemv_ctrls.enabled || scs->opfl_ctrls.refine) && scs->tip_ctrls.tip_refinemv;
+    p->enable_refmvbank     = scs->allintra ? 0 : svt_aom_get_refmvbank_level((EncMode)scs->static_config.enc_mode);
 }
 
 void av2_set_seq_tile_info(SequenceHeader* seq_params, int frame_width, int frame_height);

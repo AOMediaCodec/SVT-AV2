@@ -70,8 +70,8 @@ typedef struct MacroBlockPlane {
 
 typedef struct MacroBlockD {
     // block dimension in the unit of mode_info.
-    uint8_t n8_w, n8_h;
-    uint8_t n4_w, n4_h; // for warped motion
+    uint8_t      n8_w, n8_h;
+    uint8_t      n4_w, n4_h; // for warped motion
     uint8_t      is_sec_rect;
     int8_t       up_available;
     int8_t       left_available;
@@ -161,9 +161,10 @@ typedef struct EntropyCtxData {
 } EntropyCtxData;
 
 typedef struct BlkStruct {
-    MacroBlockD*       av1xd;
+    MacroBlockD*           av1xd;
     MB_MODE_INFO_EXT_FRAME mbmi_ext_frame;
 
+    REF_MV_BANK     initial_ref_mv_bank;
     WARP_PARAM_BANK initial_warp_param_bank;
 
     // only for MD
@@ -201,7 +202,7 @@ typedef struct BlkStruct {
     MB_MODE_INFO  mbmi;
 
     uint16_t qindex;
-    uint8_t segment_id;
+    uint8_t  segment_id;
 
     // ec; skip coeff only. as defined in section 6.10.11 of the av1 text
     unsigned block_has_coeff : 1;
@@ -252,9 +253,9 @@ typedef struct SuperBlock {
     unsigned               index : 32;
     unsigned               org_x : 32;
     unsigned               org_y : 32;
-    uint16_t qindex;
-    SV1_TileInfo tile_info;
-    uint16_t     final_blk_cnt; // number of block(s) posted from EncDec to EC
+    uint16_t               qindex;
+    SV1_TileInfo           tile_info;
+    uint16_t               final_blk_cnt; // number of block(s) posted from EncDec to EC
 } SuperBlock;
 
 SvtErrorType svt_aom_largest_coding_unit_ctor(SuperBlock* larget_coding_unit_ptr, uint8_t sb_size, uint16_t sb_origin_x,

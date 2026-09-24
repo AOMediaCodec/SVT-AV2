@@ -174,6 +174,7 @@ static void picture_control_set_dctor(Ptr p) {
     SVT_FREE_ARRAY(obj->mi_grid_base);
     SVT_FREE_ARRAY(obj->mip);
     SVT_FREE_ARRAY(obj->md_rate_est_ctx);
+    SVT_FREE_ARRAY(obj->ref_mv_bank_array);
     SVT_FREE_ARRAY(obj->warp_param_bank_array);
     SVT_DESTROY_MUTEX(obj->entropy_coding_pic_mutex);
     SVT_DESTROY_MUTEX(obj->intra_mutex);
@@ -502,10 +503,10 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
     const uint32_t picture_height      = init_data_ptr->picture_height;
     const uint32_t output_buffer_size  = svt_aom_get_out_buffer_size(picture_width, picture_height);
     const uint32_t entropy_buffer_size = get_entropy_buffer_size(picture_width, picture_height);
-    object_ptr->frame_width       = init_data_ptr->picture_width;
-    object_ptr->frame_height      = init_data_ptr->picture_height;
-    object_ptr->tile_row_count    = init_data_ptr->tile_row_count;
-    object_ptr->tile_column_count = init_data_ptr->tile_column_count;
+    object_ptr->frame_width            = init_data_ptr->picture_width;
+    object_ptr->frame_height           = init_data_ptr->picture_height;
+    object_ptr->tile_row_count         = init_data_ptr->tile_row_count;
+    object_ptr->tile_column_count      = init_data_ptr->tile_column_count;
 
     object_ptr->dctor = picture_control_set_dctor;
 
@@ -587,6 +588,7 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
     // Alloc under pcs b/c only need coeffs for closed loop. Therefore don't have av2_cm,
     // and can't use av2_alloc_txb_buf
     SVT_MALLOC_ARRAY(object_ptr->coeff_buffer_base, all_sb);
+    SVT_MALLOC_ARRAY(object_ptr->ref_mv_bank_array, all_sb);
     SVT_MALLOC_ARRAY(object_ptr->warp_param_bank_array, all_sb);
     SVT_CALLOC_ARRAY(object_ptr->mi_params, 1);
     int            part_lvl   = allintra ? get_partition_level_allintra(init_data_ptr->enc_mode)
@@ -1390,7 +1392,7 @@ static SvtErrorType picture_parent_control_set_ctor(PictureParentControlSet* obj
     object_ptr->enable_me_16x16 = svt_aom_get_enable_me_16x16(init_data_ptr->enc_mode);
 
     // 8x8 can only be used if 16x16 is enabled
-    object_ptr->enable_me_8x8 = object_ptr->enable_me_16x16
+    object_ptr->enable_me_8x8            = object_ptr->enable_me_16x16
         ? svt_aom_get_enable_me_8x8(
               init_data_ptr->enc_mode, resolution, init_data_ptr->static_config.rtc, init_data_ptr->use_flat_ipp)
         : 0;

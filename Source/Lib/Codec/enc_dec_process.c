@@ -199,9 +199,9 @@ static void reset_encode_pass_neighbor_arrays(PictureControlSet* pcs, uint16_t t
  **************************************************/
 static void reset_enc_dec(EncDecContext* ed_ctx, PictureControlSet* pcs, SequenceControlSet* scs,
                           uint32_t segment_index) {
-    ed_ctx->is_16bit        = scs->is_16bit_pipeline;
-    ed_ctx->bit_depth       = scs->static_config.encoder_bit_depth;
-    uint16_t tile_group_idx = ed_ctx->tile_group_index;
+    ed_ctx->is_16bit                 = scs->is_16bit_pipeline;
+    ed_ctx->bit_depth                = scs->static_config.encoder_bit_depth;
+    uint16_t tile_group_idx          = ed_ctx->tile_group_index;
     ed_ctx->pic_rdmult[SVT_8_BIT_MD] = (uint32_t)av2_compute_rd_mult_based_on_qindex_bit_depth(
         pcs->ppcs->av2_cm,
         pcs->ppcs->frm_hdr.quantization_params.base_q_idx,
@@ -1841,7 +1841,7 @@ SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
                 segment_row_index  = segment_index / segments_ptr->segment_band_count;
                 segment_band_index = segment_index - segment_row_index * segments_ptr->segment_band_count;
                 segment_band_size  = (segments_ptr->sb_band_count * (segment_band_index + 1) +
-                                     segments_ptr->segment_band_count - 1) /
+                                      segments_ptr->segment_band_count - 1) /
                     segments_ptr->segment_band_count;
 
                 // Reset Coding Loop State
@@ -1878,9 +1878,11 @@ SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
                         ed_ctx->sb_index                = sb_index;
 
                         if (sb_origin_x == 0) { //TODO tile start check
+                            av2_zero(ed_ctx->md_ctx->av2x->e_mbd.ref_mv_bank);
                             av2_zero(ed_ctx->md_ctx->av2x->e_mbd.warp_param_bank);
                         } else {
                             //this update is needed only when mult=threading is ON
+                            ed_ctx->md_ctx->av2x->e_mbd.ref_mv_bank     = pcs->ref_mv_bank_array[sb_index - 1];
                             ed_ctx->md_ctx->av2x->e_mbd.warp_param_bank = pcs->warp_param_bank_array[sb_index - 1];
                         }
 
@@ -1962,8 +1964,10 @@ SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
 
                             // Restore other SB entry state updated during MD.
                             if (md_ctx->sb_origin_x == 0) { //TODO tile start check
+                                av2_zero(md_ctx->av2x->e_mbd.ref_mv_bank);
                                 av2_zero(md_ctx->av2x->e_mbd.warp_param_bank);
                             } else {
+                                md_ctx->av2x->e_mbd.ref_mv_bank     = pcs->ref_mv_bank_array[sb_index - 1];
                                 md_ctx->av2x->e_mbd.warp_param_bank = pcs->warp_param_bank_array[sb_index - 1];
                             }
                             av2_reset_refmv_bank(pcs->ppcs->av2_cm,
@@ -1989,7 +1993,7 @@ SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
                         assert(md_ctx->pc_tree->partition != PARTITION_INVALID);
                         //  Encode Pass
                         if (!ed_ctx->md_ctx->bypass_encdec) {
-                            ed_ctx->input_samples    = pcs->ppcs->enhanced_pic;
+                            ed_ctx->input_samples = pcs->ppcs->enhanced_pic;
                             prepare_input_picture(scs, pcs, ed_ctx, pcs->ppcs->enhanced_pic, sb_origin_x, sb_origin_y);
                         }
                         if (sb_index == 0) {
@@ -2020,6 +2024,7 @@ SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
                                           md_ctx->sb_origin_y >> 2,
                                           md_ctx->sb_origin_x >> 2);
 
+                        pcs->ref_mv_bank_array[sb_index]     = ed_ctx->md_ctx->av2x->e_mbd.ref_mv_bank;
                         pcs->warp_param_bank_array[sb_index] = ed_ctx->md_ctx->av2x->e_mbd.warp_param_bank;
                         // Free the BlkStruct(s) allocated on the fly during MD for this SB (and their
                         // sub-fields, e.g. MD palette info buffer) along with the pc_tree itself; the
@@ -2078,8 +2083,8 @@ SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
                             return return_error;
                         }
 
-                        EncDecTasks* enc_dec_re_encode_tasks_ptr = (EncDecTasks*)
-                                                                       enc_dec_re_encode_tasks_wrapper->object_ptr;
+                        EncDecTasks* enc_dec_re_encode_tasks_ptr      = (EncDecTasks*)
+                                                                            enc_dec_re_encode_tasks_wrapper->object_ptr;
                         enc_dec_re_encode_tasks_ptr->pcs_wrapper      = enc_dec_tasks->pcs_wrapper;
                         enc_dec_re_encode_tasks_ptr->input_type       = ENCDEC_TASKS_MDC_INPUT;
                         enc_dec_re_encode_tasks_ptr->tile_group_index = tile_group_idx;

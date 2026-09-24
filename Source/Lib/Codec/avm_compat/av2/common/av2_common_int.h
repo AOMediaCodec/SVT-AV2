@@ -4407,11 +4407,11 @@ static INLINE void set_blk_offsets(const CommonModeInfoParams *const mi_params,
 
 #define MAX_RMB_SB_HITS 64
 #define BANK_SB_ABOVE_ROW_MAX_HITS 4
-// void av2_update_ref_mv_bank(const AV2_COMMON *const cm, MACROBLOCKD *const xd,
-//                             int from_within_sb, const MB_MODE_INFO *const mbmi);
-// void decide_rmb_unit_update_count(const AV2_COMMON *const cm,
-//                                   MACROBLOCKD *const xd,
-//                                   const MB_MODE_INFO *const mbmi);
+ void av2_update_ref_mv_bank(const AV2_COMMON *const cm, MACROBLOCKD *const xd,
+                             int from_within_sb, const MB_MODE_INFO *const mbmi);
+ void decide_rmb_unit_update_count(const AV2_COMMON *const cm,
+                                   MACROBLOCKD *const xd,
+                                   const MB_MODE_INFO *const mbmi);
 
 void av2_update_warp_param_bank(const AV2_COMMON *const cm,
                                 MACROBLOCKD *const xd,
@@ -4424,9 +4424,9 @@ static INLINE void av2_reset_refmv_bank(const AV2_COMMON *const cm,
                                         MACROBLOCKD *const xd,
                                         const TileInfo *tile_info,
                                         int sb_mi_row, int sb_mi_col) {
-  //  xd->ref_mv_bank.rmb_sb_hits = 0;
-  //  xd->ref_mv_bank.remain_hits = 0;
-  //  xd->ref_mv_bank.rmb_unit_hits = 0;
+   xd->ref_mv_bank.rmb_sb_hits = 0;
+   xd->ref_mv_bank.remain_hits = 0;
+   xd->ref_mv_bank.rmb_unit_hits = 0;
    xd->warp_param_bank.wpb_sb_hits = 0;
 
   if (frame_is_intra_only(cm)) return;
@@ -4457,7 +4457,7 @@ static INLINE void av2_reset_refmv_bank(const AV2_COMMON *const cm,
       const int cand_mi_wide = mi_size_wide[candidate_bsize];
       if (is_inter_ref_frame(candidate->ref_frame[0]) ||
           candidate->use_intrabc[0]) {
-       // av2_update_ref_mv_bank(cm, xd, 0, candidate);
+        av2_update_ref_mv_bank(cm, xd, 0, candidate);
         av2_update_warp_param_bank(cm, xd,
 #if COMPOUND_WARP_LINE_BUFFER_REDUCTION
                                    1,
