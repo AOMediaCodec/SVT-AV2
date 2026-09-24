@@ -1577,7 +1577,7 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
 
     // Set CDEF level
     uint8_t cdef_search_level = 0;
-    if (!scs->seq_header.cdef_level || pcs->av2_cm->features.allow_intrabc) {
+    if (!scs->seq_header.cdef_level) {
         cdef_search_level = 0;
     } else if (scs->static_config.cdef_level != DEFAULT) {
         cdef_search_level = (int8_t)(scs->static_config.cdef_level);
@@ -1735,7 +1735,7 @@ void svt_aom_sig_deriv_multi_processes_rtc(SequenceControlSet* scs, PictureParen
 
     // Set CDEF level
     uint8_t cdef_search_level = 0;
-    if (!scs->seq_header.cdef_level || pcs->av2_cm->features.allow_intrabc) {
+    if (!scs->seq_header.cdef_level) {
         cdef_search_level = 0;
     } else if (scs->static_config.cdef_level != DEFAULT) {
         cdef_search_level = (int8_t)(scs->static_config.cdef_level);
@@ -1862,7 +1862,7 @@ void svt_aom_sig_deriv_multi_processes_allintra(SequenceControlSet* scs, Picture
 
     // Set CDEF level
     uint8_t cdef_search_level = 0;
-    if (!scs->seq_header.cdef_level || pcs->av2_cm->features.allow_intrabc) {
+    if (!scs->seq_header.cdef_level) {
         cdef_search_level = 0;
     } else if (scs->static_config.cdef_level != DEFAULT) {
         cdef_search_level = (int8_t)(scs->static_config.cdef_level);
@@ -6109,7 +6109,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     }
 
     uint8_t dlf_level = 0;
-    if (pcs->scs->static_config.enable_dlf_flag && pcs->ppcs->av2_cm->features.allow_intrabc == 0) {
+    if (pcs->scs->static_config.enable_dlf_flag) {
         EncMode dlf_enc_mode = enc_mode;
 
         if (pcs->scs->static_config.enable_dlf_flag == 2) {
@@ -6393,7 +6393,7 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
     }
 
     uint8_t dlf_level = 0;
-    if (pcs->scs->static_config.enable_dlf_flag && pcs->ppcs->av2_cm->features.allow_intrabc == 0) {
+    if (pcs->scs->static_config.enable_dlf_flag) {
         EncMode dlf_enc_mode = enc_mode;
 
         if (pcs->scs->static_config.enable_dlf_flag == 2) {
@@ -6552,7 +6552,7 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
 
     // Set the dlf level
     uint8_t dlf_level = 0;
-    if (pcs->scs->static_config.enable_dlf_flag && pcs->ppcs->av2_cm->features.allow_intrabc == 0) {
+    if (pcs->scs->static_config.enable_dlf_flag) {
         EncMode dlf_enc_mode = enc_mode;
 
         if (pcs->scs->static_config.enable_dlf_flag == 2) {
