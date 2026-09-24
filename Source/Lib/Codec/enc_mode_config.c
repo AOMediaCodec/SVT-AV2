@@ -2998,24 +2998,24 @@ void svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level, uint3
         txt_ctrls->use_tx_result_cache_qidx_th = 0;
         break;
     case 1:
-        txt_ctrls->enabled                     = 1;
-        txt_ctrls->skip_tx_search              = 0;
-        txt_ctrls->eob_adapt_skip_tx_search    = 0;
-        txt_ctrls->skip_tx_search_max_eob      = 0;
-        txt_ctrls->prune_ist_stx_zero_eob      = 0;
-        txt_ctrls->intra_idtx_off              = 1;
+        txt_ctrls->enabled                            = 1;
+        txt_ctrls->skip_tx_search                     = 0;
+        txt_ctrls->eob_adapt_skip_tx_search           = 0;
+        txt_ctrls->skip_tx_search_max_eob             = 0;
+        txt_ctrls->prune_ist_stx_zero_eob             = 0;
+        txt_ctrls->intra_idtx_off                     = 1;
         txt_ctrls->skip_pixel_dist_calc_using_tx_dist = 1;
-        txt_ctrls->use_tx_result_cache_qidx_th = 210;
+        txt_ctrls->use_tx_result_cache_qidx_th        = 210;
         break;
     case 2:
-        txt_ctrls->enabled                     = 1;
-        txt_ctrls->skip_tx_search              = 1;
-        txt_ctrls->eob_adapt_skip_tx_search    = 1;
-        txt_ctrls->skip_tx_search_max_eob      = 256;
-        txt_ctrls->prune_ist_stx_zero_eob      = 1;
-        txt_ctrls->intra_idtx_off              = 1;
+        txt_ctrls->enabled                            = 1;
+        txt_ctrls->skip_tx_search                     = 1;
+        txt_ctrls->eob_adapt_skip_tx_search           = 1;
+        txt_ctrls->skip_tx_search_max_eob             = 256;
+        txt_ctrls->prune_ist_stx_zero_eob             = 1;
+        txt_ctrls->intra_idtx_off                     = 1;
         txt_ctrls->skip_pixel_dist_calc_using_tx_dist = 1;
-        txt_ctrls->use_tx_result_cache_qidx_th = 210;
+        txt_ctrls->use_tx_result_cache_qidx_th        = 210;
         break;
     default:
         assert(0);
@@ -5654,6 +5654,16 @@ uint8_t svt_aom_get_avg_cdf_level(EncMode enc_mode) {
         avg_cdf_level = 0;
     }
     return avg_cdf_level;
+}
+
+uint8_t svt_aom_get_refmvbank_level(EncMode enc_mode) {
+    uint8_t refmvbank_level;
+    if (enc_mode <= ENC_M0) {
+        refmvbank_level = 1;
+    } else {
+        refmvbank_level = 0;
+    }
+    return refmvbank_level;
 }
 
 uint8_t svt_aom_get_update_cdf_level_default(EncMode enc_mode, SliceType is_islice, uint8_t is_base,

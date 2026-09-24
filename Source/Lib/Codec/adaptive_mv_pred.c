@@ -180,13 +180,13 @@ void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_
         init_submi(xd, cm, mi_row, mi_col, bsize);
 
         xd->mi[0]->segment_id               = 0;
-        xd->mi[0]->motion_mode     = SIMPLE_TRANSLATION;
-        xd->mi[0]->interp_fltr     = 0;
-        xd->mi[0]->cwp_idx         = CWP_EQUAL;
-        xd->mi[0]->refinemv_flag   = 0;
-        xd->mi[0]->jmvd_scale_mode = 0;
-        xd->mi[0]->use_amvd        = 0;
-        xd->mi[0]->region_type     = frame_is_intra_only(cm) ? INTRA_REGION : MIXED_INTER_INTRA_REGION;
+        xd->mi[0]->motion_mode              = SIMPLE_TRANSLATION;
+        xd->mi[0]->interp_fltr              = 0;
+        xd->mi[0]->cwp_idx                  = CWP_EQUAL;
+        xd->mi[0]->refinemv_flag            = 0;
+        xd->mi[0]->jmvd_scale_mode          = 0;
+        xd->mi[0]->use_amvd                 = 0;
+        xd->mi[0]->region_type              = frame_is_intra_only(cm) ? INTRA_REGION : MIXED_INTER_INTRA_REGION;
         xd->mi[0]->joint_y_mode_delta_angle = 0;
         xd->mi[0]->use_intra_dip            = 0;
         xd->mi[0]->ref_frame[0]             = NONE_FRAME;
@@ -315,7 +315,7 @@ void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_
 void svt_aom_update_mi_map_enc_dec(BlkStruct* blk_ptr, ModeDecisionContext* ctx, PictureControlSet* pcs) {
     // Update only the data in the top left block of the partition, because all other mi_blocks
     // point to the top left mi block of the partition
-    MbModeInfo* mbmi         = blk_ptr->av1xd->mi[0];
+    MbModeInfo* mbmi = blk_ptr->av1xd->mi[0];
 
     if (pcs->ppcs->frm_hdr.segmentation_params.segmentation_enabled) {
         int blk_org_x = ctx->blk_org_x;
@@ -331,7 +331,6 @@ void svt_aom_update_mi_map_enc_dec(BlkStruct* blk_ptr, ModeDecisionContext* ctx,
         svt_av2_update_segmentation_map(pcs, ctx->blk_geom->bsize, blk_org_x, blk_org_y, blk_ptr->segment_id);
         mbmi->segment_id = blk_ptr->segment_id;
     }
-
 }
 
 // Restores the block's reference MV stack into xd so AVM update_stats()
@@ -419,10 +418,10 @@ void svt_aom_update_mi_map(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_
     const BLOCK_SIZE bsize     = pc_tree->bsize;
     const int       mi_row    = pc_tree->mi_row;
     const int       mi_col    = pc_tree->mi_col;
-    BlkStruct*     blk_ptr   = ctx->blk_ptr;
-    const uint32_t mi_stride = pcs->mi_stride;
-    const int      blk_org_y = mi_row << MI_SIZE_LOG2;
-    const int      blk_org_x = mi_col << MI_SIZE_LOG2;
+    BlkStruct*       blk_ptr   = ctx->blk_ptr;
+    const uint32_t   mi_stride = pcs->mi_stride;
+    const int        blk_org_y = mi_row << MI_SIZE_LOG2;
+    const int        blk_org_x = mi_col << MI_SIZE_LOG2;
     const int        bwidth    = block_size_wide[bsize];
     const int        bheight   = block_size_high[bsize];
 
@@ -486,7 +485,12 @@ void svt_aom_update_mi_map(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_
         if (is_inter_compound_mode(mbmi->mode) && is_warp_mode(mbmi->motion_mode) && !mbmi->wm_params[1].invalid) {
             assign_warpmv(cm, xd->submi, mbmi_bsize, &mbmi->wm_params[1], mi_row, mi_col, 1);
         }
-
+        xd->ref_mv_bank = blk_ptr->initial_ref_mv_bank;
+        if (is_inter_block(mbmi, xd->tree_type) && cm->seq_params.enable_refmvbank) {
+            av2_update_ref_mv_bank(cm, xd, 1, mbmi);
+        } else {
+            decide_rmb_unit_update_count(cm, xd, mbmi);
+        }
         xd->warp_param_bank = blk_ptr->initial_warp_param_bank;
         if (is_inter_block(mbmi, xd->tree_type)) {
             av2_update_warp_param_bank(cm,
@@ -531,4 +535,3 @@ void svt_aom_update_mi_map(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_
     // is used from block_mi should be updated above.
     svt_copy_mi_map_grid((pcs->mi_grid_base + offset), mi_stride, (bheight >> MI_SIZE_LOG2), (bwidth >> MI_SIZE_LOG2));
 }
-

@@ -1780,78 +1780,78 @@ static int add_tpl_ref_mv(const AV2_COMMON *cm, const MACROBLOCKD *xd,
   return 1;
 }
 
-// This function determines which refmv bank list should be used for the
-// given input reference frame.
-// In total, 9 refmv bank lists are required:
-// 1) Single inter with reference frames 0~5, each has its own refmv bank list.
-// 2) Compound inter with reference frame pairs [0, 0] and [0, 1],
-//    each has its own refmv bank list.
-// 3) All remaining inter predictions share a single refmv bank list.
-// static AVM_INLINE int get_rmb_list_index(const MV_REFERENCE_FRAME ref_frame) {
-//   MV_REFERENCE_FRAME rf[2];
-//   av2_set_ref_frame(rf, ref_frame);
-//
-//   if (rf[0] == 0 && rf[1] == NONE_FRAME) {
-//     return 0;
-//   } else if (rf[0] == 1 && rf[1] == NONE_FRAME) {
-//     return 1;
-//   } else if (rf[0] == 2 && rf[1] == NONE_FRAME) {
-//     return 2;
-//   } else if (rf[0] == 3 && rf[1] == NONE_FRAME) {
-//     return 3;
-//   } else if (rf[0] == 4 && rf[1] == NONE_FRAME) {
-//     return 4;
-//   } else if (rf[0] == 5 && rf[1] == NONE_FRAME) {
-//     return 5;
-//   } else if (rf[0] == 0 && rf[1] == 0) {
-//     return 6;
-//   } else if (rf[0] == 0 && rf[1] == 1) {
-//     return 7;
-//   } else {
-//     return 8;
-//   }
-// }
-//
-// static AVM_INLINE bool check_rmb_cand(
-//     CANDIDATE_MV cand_mv, CANDIDATE_MV *ref_mv_stack, uint16_t *ref_mv_weight,
-//     uint8_t *refmv_count, int is_comp, int mi_row, int mi_col, int block_width,
-//     int block_height, int frame_width, int frame_height, int *drl_pr_count) {
-//   // Check if the MV candidate is already existing in the ref MV stack.
-//   if (*drl_pr_count < MAX_PR_NUM) {
-//     for (int i = 0; i < *refmv_count; ++i) {
-//       ++(*drl_pr_count);
-//       if (ref_mv_stack[i].this_mv.as_int == cand_mv.this_mv.as_int &&
-//           (!is_comp ||
-//            ref_mv_stack[i].comp_mv.as_int == cand_mv.comp_mv.as_int)) {
-//         return false;
-//       }
-//     }
-//   }
-//
-//   // Check if the MV candidate is pointing to ref block inside frame boundary.
-//   for (int i = 0; i < 1 + is_comp; ++i) {
-//     const int mv_row =
-//         (i ? cand_mv.comp_mv.as_mv.row : cand_mv.this_mv.as_mv.row) / 8;
-//     const int mv_col =
-//         (i ? cand_mv.comp_mv.as_mv.col : cand_mv.this_mv.as_mv.col) / 8;
-//     const int ref_x = mi_col * MI_SIZE + mv_col;
-//     const int ref_y = mi_row * MI_SIZE + mv_row;
-//     if (ref_x <= -block_width || ref_y <= -block_height ||
-//         ref_x >= frame_width || ref_y >= frame_height) {
-//       return false;
-//     }
-//   }
-//
-//   ref_mv_stack[*refmv_count] = cand_mv;
-//   ref_mv_weight[*refmv_count] = REF_CAT_LEVEL;
-//   ref_mv_stack[*refmv_count].row_offset = OFFSET_NONSPATIAL;
-//   ref_mv_stack[*refmv_count].col_offset = OFFSET_NONSPATIAL;
-//   ref_mv_stack[*refmv_count].cwp_idx = cand_mv.cwp_idx;
-//   ++*refmv_count;
-//
-//   return true;
-// }
-//
+ //This function determines which refmv bank list should be used for the
+ //given input reference frame.
+ //In total, 9 refmv bank lists are required:
+ //1) Single inter with reference frames 0~5, each has its own refmv bank list.
+ //2) Compound inter with reference frame pairs [0, 0] and [0, 1],
+ //   each has its own refmv bank list.
+ //3) All remaining inter predictions share a single refmv bank list.
+ static AVM_INLINE int get_rmb_list_index(const MV_REFERENCE_FRAME ref_frame) {
+   MV_REFERENCE_FRAME rf[2];
+   av2_set_ref_frame(rf, ref_frame);
+
+   if (rf[0] == 0 && rf[1] == NONE_FRAME) {
+     return 0;
+   } else if (rf[0] == 1 && rf[1] == NONE_FRAME) {
+     return 1;
+   } else if (rf[0] == 2 && rf[1] == NONE_FRAME) {
+     return 2;
+   } else if (rf[0] == 3 && rf[1] == NONE_FRAME) {
+     return 3;
+   } else if (rf[0] == 4 && rf[1] == NONE_FRAME) {
+     return 4;
+   } else if (rf[0] == 5 && rf[1] == NONE_FRAME) {
+     return 5;
+   } else if (rf[0] == 0 && rf[1] == 0) {
+     return 6;
+   } else if (rf[0] == 0 && rf[1] == 1) {
+     return 7;
+   } else {
+     return 8;
+   }
+ }
+
+ static AVM_INLINE bool check_rmb_cand(
+     CANDIDATE_MV cand_mv, CANDIDATE_MV *ref_mv_stack, uint16_t *ref_mv_weight,
+     uint8_t *refmv_count, int is_comp, int mi_row, int mi_col, int block_width,
+     int block_height, int frame_width, int frame_height, int *drl_pr_count) {
+   // Check if the MV candidate is already existing in the ref MV stack.
+   if (*drl_pr_count < MAX_PR_NUM) {
+     for (int i = 0; i < *refmv_count; ++i) {
+       ++(*drl_pr_count);
+       if (ref_mv_stack[i].this_mv.as_int == cand_mv.this_mv.as_int &&
+           (!is_comp ||
+            ref_mv_stack[i].comp_mv.as_int == cand_mv.comp_mv.as_int)) {
+         return false;
+       }
+     }
+   }
+
+   // Check if the MV candidate is pointing to ref block inside frame boundary.
+   for (int i = 0; i < 1 + is_comp; ++i) {
+     const int mv_row =
+         (i ? cand_mv.comp_mv.as_mv.row : cand_mv.this_mv.as_mv.row) / 8;
+     const int mv_col =
+         (i ? cand_mv.comp_mv.as_mv.col : cand_mv.this_mv.as_mv.col) / 8;
+     const int ref_x = mi_col * MI_SIZE + mv_col;
+     const int ref_y = mi_row * MI_SIZE + mv_row;
+     if (ref_x <= -block_width || ref_y <= -block_height ||
+         ref_x >= frame_width || ref_y >= frame_height) {
+       return false;
+     }
+   }
+
+   ref_mv_stack[*refmv_count] = cand_mv;
+   ref_mv_weight[*refmv_count] = REF_CAT_LEVEL;
+   ref_mv_stack[*refmv_count].row_offset = OFFSET_NONSPATIAL;
+   ref_mv_stack[*refmv_count].col_offset = OFFSET_NONSPATIAL;
+   ref_mv_stack[*refmv_count].cwp_idx = cand_mv.cwp_idx;
+   ++*refmv_count;
+
+   return true;
+ }
+
 // Add a BV candidate to ref MV stack without duplicate check
 static AVM_INLINE bool add_to_ref_bv_list(CANDIDATE_MV cand_mv, CANDIDATE_MV *ref_mv_stack, uint16_t *ref_mv_weight,
                                           uint8_t *refmv_count) {
@@ -1953,40 +1953,41 @@ static AVM_INLINE void add_derived_smvp_candidates(const AV2_COMMON* cm, const M
     }
 }
 
-// static AVM_INLINE void add_ref_mv_bank_candidates(
-//     const AV2_COMMON *cm, const MACROBLOCKD *xd, MV_REFERENCE_FRAME *rf,
-//     MV_REFERENCE_FRAME ref_frame, uint8_t *const refmv_count,
-//     CANDIDATE_MV ref_mv_stack[MAX_REF_MV_STACK_SIZE],
-//     uint16_t ref_mv_weight[MAX_REF_MV_STACK_SIZE], int *drl_pr_count) {
-//   const int ref_mv_limit = xd->mi[0]->use_intrabc[xd->tree_type == CHROMA_PART]
-//                                ? cm->features.max_bvp_drl_bits + 1
-//                                : cm->features.max_drl_bits + 1;
-//   // If open slots are available, fetch reference MVs from the ref mv banks.
-//   if (*refmv_count < ref_mv_limit) {
-//     const REF_MV_BANK *ref_mv_bank = &xd->ref_mv_bank;
-//     const int rmb_list_index = get_rmb_list_index(ref_frame);
-//     const CANDIDATE_MV *queue = ref_mv_bank->rmb_buffer[rmb_list_index];
-//     const MV_REFERENCE_FRAME *rmb_ref_frame = ref_mv_bank->rmb_ref_frame;
-//     const int count = ref_mv_bank->rmb_count[rmb_list_index];
-//     const int start_idx = ref_mv_bank->rmb_start_idx[rmb_list_index];
-//     const int is_comp = is_inter_ref_frame(rf[1]);
-//     const int block_width = xd->width * MI_SIZE;
-//     const int block_height = xd->height * MI_SIZE;
-//     for (int idx_bank = 0; idx_bank < count && *refmv_count < ref_mv_limit;
-//          ++idx_bank) {
-//       const int idx = (start_idx + count - 1 - idx_bank) % REF_MV_BANK_SIZE;
-//       const CANDIDATE_MV cand_mv = queue[idx];
-//       if (rmb_list_index == REF_MV_BANK_LIST_FOR_ALL_OTHERS &&
-//           rmb_ref_frame[idx] != ref_frame)
-//         continue;
-//
-//       check_rmb_cand(cand_mv, ref_mv_stack, ref_mv_weight, refmv_count, is_comp,
-//                      xd->mi_row, xd->mi_col, block_width, block_height,
-//                      xd->plane[0].dst.width, xd->plane[0].dst.height,
-//                      drl_pr_count);
-//     }
-//   }
-// }
+ static AVM_INLINE void add_ref_mv_bank_candidates(
+     const AV2_COMMON *cm, const MACROBLOCKD *xd, MV_REFERENCE_FRAME *rf,
+     MV_REFERENCE_FRAME ref_frame, uint8_t *const refmv_count,
+     CANDIDATE_MV ref_mv_stack[MAX_REF_MV_STACK_SIZE],
+     uint16_t ref_mv_weight[MAX_REF_MV_STACK_SIZE], int *drl_pr_count) {
+   const int ref_mv_limit = xd->mi[0]->use_intrabc[xd->tree_type == CHROMA_PART]
+                                ? cm->features.max_bvp_drl_bits + 1
+                                : cm->features.max_drl_bits + 1;
+   // If open slots are available, fetch reference MVs from the ref mv banks.
+   if (*refmv_count < ref_mv_limit) {
+     const REF_MV_BANK *ref_mv_bank = &xd->ref_mv_bank;
+     const int rmb_list_index = get_rmb_list_index(ref_frame);
+     const CANDIDATE_MV *queue = ref_mv_bank->rmb_buffer[rmb_list_index];
+     const MV_REFERENCE_FRAME *rmb_ref_frame = ref_mv_bank->rmb_ref_frame;
+     const int count = ref_mv_bank->rmb_count[rmb_list_index];
+     const int start_idx = ref_mv_bank->rmb_start_idx[rmb_list_index];
+     const int is_comp = is_inter_ref_frame(rf[1]);
+     const int block_width = xd->width * MI_SIZE;
+     const int block_height = xd->height * MI_SIZE;
+     for (int idx_bank = 0; idx_bank < count && *refmv_count < ref_mv_limit;
+          ++idx_bank) {
+       const int idx = (start_idx + count - 1 - idx_bank) % REF_MV_BANK_SIZE;
+       const CANDIDATE_MV cand_mv = queue[idx];
+       if (rmb_list_index == REF_MV_BANK_LIST_FOR_ALL_OTHERS &&
+           rmb_ref_frame[idx] != ref_frame)
+         continue;
+       // Using (cm->width + 7) & ~7 and  (cm->height + 7) & ~7 for frame_width and frame_height
+       // The reference code uses xd->plane[0].dst.width and xd->plane[0].dst.height which may not be initialized in SVT-AV2 when multithreading is on.
+       check_rmb_cand(cand_mv, ref_mv_stack, ref_mv_weight, refmv_count, is_comp,
+                      xd->mi_row, xd->mi_col, block_width, block_height,
+                      (cm->width + 7) & ~7, (cm->height + 7) & ~7,
+                      drl_pr_count);
+     }
+   }
+ }
 //
 // Compute the offset between 8x8 aligned spatial neighbor block and mi_col
 static AVM_INLINE int compute_aligned_offset(int mi_col, int col_offset) {
@@ -2643,13 +2644,13 @@ static AVM_INLINE void setup_ref_mv_list(const AV2_COMMON* cm, const MACROBLOCKD
     if (is_compound) {
         add_derived_smvp_candidates(
             cm, xd, rf, refmv_count, ref_mv_stack, ref_mv_weight, derived_mv_stack, derived_mv_count, &drl_pr_count);
-        // if (cm->seq_params.enable_refmvbank)
-        //   add_ref_mv_bank_candidates(cm, xd, rf, ref_frame, refmv_count,
-        //                              ref_mv_stack, ref_mv_weight, &drl_pr_count);
+         if (cm->seq_params.enable_refmvbank)
+           add_ref_mv_bank_candidates(cm, xd, rf, ref_frame, refmv_count,
+                                      ref_mv_stack, ref_mv_weight, &drl_pr_count);
     } else {
-        // if (cm->seq_params.enable_refmvbank)
-        //   add_ref_mv_bank_candidates(cm, xd, rf, ref_frame, refmv_count,
-        //                              ref_mv_stack, ref_mv_weight, &drl_pr_count);
+         if (cm->seq_params.enable_refmvbank)
+           add_ref_mv_bank_candidates(cm, xd, rf, ref_frame, refmv_count,
+                                      ref_mv_stack, ref_mv_weight, &drl_pr_count);
         add_derived_smvp_candidates(
             cm, xd, rf, refmv_count, ref_mv_stack, ref_mv_weight, derived_mv_stack, derived_mv_count, &drl_pr_count);
     }
@@ -4600,130 +4601,130 @@ void av2_setup_skip_mode_allowed(AV2_COMMON *cm) {
   }
 }
 
-// #define SB_TO_RMB_UNITS_LOG2 3
-// #define BANK_1ST_UNIT_UPDATE_COUNT 4
-// #define BANK_UNIT_MAX_ALLOWED_LEFTOVER_UPDATES 16
-//
-// Divide SB into 64 units, and each unit has one hit. Thus, in worst case,
-// one SB has 64 hits as defined in MAX_RMB_SB_HITS.
-// If SB size is 128x128, then each unit size is (128/8)x(128/8)=16x16
-// If SB size is 256x256, then each unit size is (256/8)x(256/8)=32x32
-//
-// void decide_rmb_unit_update_count(const AV2_COMMON *const cm,
-//                                   MACROBLOCKD *const xd,
-//                                   const MB_MODE_INFO *const mbmi) {
-//   if (!cm->seq_params.enable_refmvbank) return;
-//   if (xd->tree_type == CHROMA_PART) return;
-//   const int mi_sb_size = cm->mib_size;
-//   const int mi_sb_size_log2 = cm->mib_size_log2;
-//   const int mi_row_in_sb = xd->mi_row % mi_sb_size;
-//   const int mi_col_in_sb = xd->mi_col % mi_sb_size;
-//   const int rmb_unit_mi_size_log2 = mi_sb_size_log2 - SB_TO_RMB_UNITS_LOG2;
-//   const int rmb_unit_mi_size = (1 << rmb_unit_mi_size_log2);
-//
-//   BLOCK_SIZE bsize = mbmi->sb_type[PLANE_TYPE_Y];
-//   const int mi_bw = mi_size_wide[bsize];
-//   const int mi_bh = mi_size_high[bsize];
-//   const int rmb_units_count = AVMMAX(mi_bw >> rmb_unit_mi_size_log2, 1) *
-//                               AVMMAX(mi_bh >> rmb_unit_mi_size_log2, 1);
-//   if (mi_row_in_sb == 0 && mi_col_in_sb == 0) {
-//     xd->ref_mv_bank.remain_hits =
-//         AVMMAX(rmb_units_count, BANK_1ST_UNIT_UPDATE_COUNT);
-//     xd->ref_mv_bank.rmb_unit_hits = 0;
-//   } else if (((mi_row_in_sb % rmb_unit_mi_size) == 0) &&
-//              ((mi_col_in_sb % rmb_unit_mi_size) == 0)) {
-//     xd->ref_mv_bank.remain_hits += rmb_units_count;
-//     xd->ref_mv_bank.rmb_unit_hits = 0;
-//   }
-// }
-//
-// static INLINE void update_ref_mv_bank(const AV2_COMMON *const cm,
-//                                       MACROBLOCKD *const xd, int from_within_sb,
-//                                       const MB_MODE_INFO *const mbmi,
-//                                       REF_MV_BANK *ref_mv_bank) {
-//   if (from_within_sb) {
-//     decide_rmb_unit_update_count(cm, xd, mbmi);
-//
-//     if (ref_mv_bank->remain_hits == 0 ||
-//         ref_mv_bank->rmb_unit_hits >= BANK_UNIT_MAX_ALLOWED_LEFTOVER_UPDATES ||
-//         ref_mv_bank->rmb_sb_hits >= MAX_RMB_SB_HITS) {
-//       return;
-//     }
-//
-//     ref_mv_bank->remain_hits--;
-//     ref_mv_bank->rmb_unit_hits++;
-//   } else {
-//     // If max hits have been reached return.
-//     if (ref_mv_bank->rmb_sb_hits >= MAX_RMB_SB_HITS) return;
-//   }
-//
-//   // else increment count and proceed with updating.
-//   ++ref_mv_bank->rmb_sb_hits;
-//
-//   const MV_REFERENCE_FRAME ref_frame = av2_ref_frame_type(mbmi->ref_frame);
-//   const int rmb_list_index = get_rmb_list_index(ref_frame);
-//   CANDIDATE_MV *queue = ref_mv_bank->rmb_buffer[rmb_list_index];
-//   MV_REFERENCE_FRAME *rmb_ref_frame = ref_mv_bank->rmb_ref_frame;
-//
-//   const int is_comp = has_second_ref(mbmi);
-//   const int start_idx = ref_mv_bank->rmb_start_idx[rmb_list_index];
-//   const int count = ref_mv_bank->rmb_count[rmb_list_index];
-//   int found = -1;
-//
-//   // Check if current MV is already existing in the buffer.
-//   for (int i = 0; i < count; ++i) {
-//     const int idx = (start_idx + i) % REF_MV_BANK_SIZE;
-//     if ((rmb_list_index != REF_MV_BANK_LIST_FOR_ALL_OTHERS ||
-//          rmb_ref_frame[idx] == ref_frame) &&
-//         mbmi->mv[0].as_int == queue[idx].this_mv.as_int &&
-//         (!is_comp || mbmi->mv[1].as_int == queue[idx].comp_mv.as_int)) {
-//       found = i;
-//       break;
-//     }
-//   }
-//
-//   // If current MV is found in the buffer, move it to the end of the buffer.
-//   if (found >= 0) {
-//     const int idx = (start_idx + found) % REF_MV_BANK_SIZE;
-//     const CANDIDATE_MV cand = queue[idx];
-//     for (int i = found; i < count - 1; ++i) {
-//       const int idx0 = (start_idx + i) % REF_MV_BANK_SIZE;
-//       const int idx1 = (start_idx + i + 1) % REF_MV_BANK_SIZE;
-//       queue[idx0] = queue[idx1];
-//       if (rmb_list_index == REF_MV_BANK_LIST_FOR_ALL_OTHERS) {
-//         rmb_ref_frame[idx0] = rmb_ref_frame[idx1];
-//       }
-//     }
-//     const int tail = (start_idx + count - 1) % REF_MV_BANK_SIZE;
-//     queue[tail] = cand;
-//     if (rmb_list_index == REF_MV_BANK_LIST_FOR_ALL_OTHERS) {
-//       rmb_ref_frame[tail] = ref_frame;
-//     }
-//     return;
-//   }
-//
-//   // If current MV is not found in the buffer, append it to the end of the
-//   // buffer, and update the count and start_idx accordingly.
-//   const int idx = (start_idx + count) % REF_MV_BANK_SIZE;
-//   queue[idx].this_mv = mbmi->mv[0];
-//   if (is_comp) queue[idx].comp_mv = mbmi->mv[1];
-//   if (rmb_list_index == REF_MV_BANK_LIST_FOR_ALL_OTHERS) {
-//     rmb_ref_frame[idx] = ref_frame;
-//   }
-//   queue[idx].cwp_idx = mbmi->cwp_idx;
-//   if (count < REF_MV_BANK_SIZE) {
-//     ++ref_mv_bank->rmb_count[rmb_list_index];
-//   } else {
-//     ++ref_mv_bank->rmb_start_idx[rmb_list_index];
-//   }
-// }
-//
-// void av2_update_ref_mv_bank(const AV2_COMMON *const cm, MACROBLOCKD *const xd,
-//                             int from_within_sb,
-//                             const MB_MODE_INFO *const mbmi) {
-//   update_ref_mv_bank(cm, xd, from_within_sb, mbmi, &xd->ref_mv_bank);
-//   (void)cm;
-// }
+ #define SB_TO_RMB_UNITS_LOG2 3
+ #define BANK_1ST_UNIT_UPDATE_COUNT 4
+ #define BANK_UNIT_MAX_ALLOWED_LEFTOVER_UPDATES 16
+
+ //Divide SB into 64 units, and each unit has one hit. Thus, in worst case,
+ //one SB has 64 hits as defined in MAX_RMB_SB_HITS.
+ //If SB size is 128x128, then each unit size is (128/8)x(128/8)=16x16
+ //If SB size is 256x256, then each unit size is (256/8)x(256/8)=32x32
+
+ void decide_rmb_unit_update_count(const AV2_COMMON *const cm,
+                                   MACROBLOCKD *const xd,
+                                   const MB_MODE_INFO *const mbmi) {
+   if (!cm->seq_params.enable_refmvbank) return;
+   if (xd->tree_type == CHROMA_PART) return;
+   const int mi_sb_size = cm->mib_size;
+   const int mi_sb_size_log2 = cm->mib_size_log2;
+   const int mi_row_in_sb = xd->mi_row % mi_sb_size;
+   const int mi_col_in_sb = xd->mi_col % mi_sb_size;
+   const int rmb_unit_mi_size_log2 = mi_sb_size_log2 - SB_TO_RMB_UNITS_LOG2;
+   const int rmb_unit_mi_size = (1 << rmb_unit_mi_size_log2);
+
+   BLOCK_SIZE bsize = mbmi->sb_type[PLANE_TYPE_Y];
+   const int mi_bw = mi_size_wide[bsize];
+   const int mi_bh = mi_size_high[bsize];
+   const int rmb_units_count = AVMMAX(mi_bw >> rmb_unit_mi_size_log2, 1) *
+                               AVMMAX(mi_bh >> rmb_unit_mi_size_log2, 1);
+   if (mi_row_in_sb == 0 && mi_col_in_sb == 0) {
+     xd->ref_mv_bank.remain_hits =
+         AVMMAX(rmb_units_count, BANK_1ST_UNIT_UPDATE_COUNT);
+     xd->ref_mv_bank.rmb_unit_hits = 0;
+   } else if (((mi_row_in_sb % rmb_unit_mi_size) == 0) &&
+              ((mi_col_in_sb % rmb_unit_mi_size) == 0)) {
+     xd->ref_mv_bank.remain_hits += rmb_units_count;
+     xd->ref_mv_bank.rmb_unit_hits = 0;
+   }
+ }
+
+ static INLINE void update_ref_mv_bank(const AV2_COMMON *const cm,
+                                       MACROBLOCKD *const xd, int from_within_sb,
+                                       const MB_MODE_INFO *const mbmi,
+                                       REF_MV_BANK *ref_mv_bank) {
+   if (from_within_sb) {
+     decide_rmb_unit_update_count(cm, xd, mbmi);
+
+     if (ref_mv_bank->remain_hits == 0 ||
+         ref_mv_bank->rmb_unit_hits >= BANK_UNIT_MAX_ALLOWED_LEFTOVER_UPDATES ||
+         ref_mv_bank->rmb_sb_hits >= MAX_RMB_SB_HITS) {
+       return;
+     }
+
+     ref_mv_bank->remain_hits--;
+     ref_mv_bank->rmb_unit_hits++;
+   } else {
+     // If max hits have been reached return.
+     if (ref_mv_bank->rmb_sb_hits >= MAX_RMB_SB_HITS) return;
+   }
+
+   // else increment count and proceed with updating.
+   ++ref_mv_bank->rmb_sb_hits;
+
+   const MV_REFERENCE_FRAME ref_frame = av2_ref_frame_type(mbmi->ref_frame);
+   const int rmb_list_index = get_rmb_list_index(ref_frame);
+   CANDIDATE_MV *queue = ref_mv_bank->rmb_buffer[rmb_list_index];
+   MV_REFERENCE_FRAME *rmb_ref_frame = ref_mv_bank->rmb_ref_frame;
+
+   const int is_comp = has_second_ref(mbmi);
+   const int start_idx = ref_mv_bank->rmb_start_idx[rmb_list_index];
+   const int count = ref_mv_bank->rmb_count[rmb_list_index];
+   int found = -1;
+
+   // Check if current MV is already existing in the buffer.
+   for (int i = 0; i < count; ++i) {
+     const int idx = (start_idx + i) % REF_MV_BANK_SIZE;
+     if ((rmb_list_index != REF_MV_BANK_LIST_FOR_ALL_OTHERS ||
+          rmb_ref_frame[idx] == ref_frame) &&
+         mbmi->mv[0].as_int == queue[idx].this_mv.as_int &&
+         (!is_comp || mbmi->mv[1].as_int == queue[idx].comp_mv.as_int)) {
+       found = i;
+       break;
+     }
+   }
+
+   // If current MV is found in the buffer, move it to the end of the buffer.
+   if (found >= 0) {
+     const int idx = (start_idx + found) % REF_MV_BANK_SIZE;
+     const CANDIDATE_MV cand = queue[idx];
+     for (int i = found; i < count - 1; ++i) {
+       const int idx0 = (start_idx + i) % REF_MV_BANK_SIZE;
+       const int idx1 = (start_idx + i + 1) % REF_MV_BANK_SIZE;
+       queue[idx0] = queue[idx1];
+       if (rmb_list_index == REF_MV_BANK_LIST_FOR_ALL_OTHERS) {
+         rmb_ref_frame[idx0] = rmb_ref_frame[idx1];
+       }
+     }
+     const int tail = (start_idx + count - 1) % REF_MV_BANK_SIZE;
+     queue[tail] = cand;
+     if (rmb_list_index == REF_MV_BANK_LIST_FOR_ALL_OTHERS) {
+       rmb_ref_frame[tail] = ref_frame;
+     }
+     return;
+   }
+
+   // If current MV is not found in the buffer, append it to the end of the
+   // buffer, and update the count and start_idx accordingly.
+   const int idx = (start_idx + count) % REF_MV_BANK_SIZE;
+   queue[idx].this_mv = mbmi->mv[0];
+   if (is_comp) queue[idx].comp_mv = mbmi->mv[1];
+   if (rmb_list_index == REF_MV_BANK_LIST_FOR_ALL_OTHERS) {
+     rmb_ref_frame[idx] = ref_frame;
+   }
+   queue[idx].cwp_idx = mbmi->cwp_idx;
+   if (count < REF_MV_BANK_SIZE) {
+     ++ref_mv_bank->rmb_count[rmb_list_index];
+   } else {
+     ++ref_mv_bank->rmb_start_idx[rmb_list_index];
+   }
+ }
+
+ void av2_update_ref_mv_bank(const AV2_COMMON *const cm, MACROBLOCKD *const xd,
+                             int from_within_sb,
+                             const MB_MODE_INFO *const mbmi) {
+   update_ref_mv_bank(cm, xd, from_within_sb, mbmi, &xd->ref_mv_bank);
+   (void)cm;
+ }
 
 void assign_warpmv(const AV2_COMMON *cm, SUBMB_INFO **submi, BLOCK_SIZE bsize,
                    WarpedMotionParams *wm_params, int mi_row, int mi_col,
