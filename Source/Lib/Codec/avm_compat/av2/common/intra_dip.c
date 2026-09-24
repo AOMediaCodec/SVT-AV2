@@ -13,6 +13,7 @@
 #include "av2/common/av2_common_int.h"
 #include "av2/common/intra_matrix.h"
 #include "av2/common/intra_dip.h"
+#include "config/av2_rtcd.h"
 
 #define INPUT_FEATURES 11
 
@@ -20,8 +21,8 @@
 // block size. This is some by upsampling if dimension is > 8, or
 // downsampling/decimation if dimension is < 8. Resampling is done
 // in the horizontal dimension first followed by vertical.
-static void resample_output_c(uint16_t* dst, int dst_stride, const uint16_t* above_row, const uint16_t* left_col,
-                              uint16_t* ml_output, int bw_log2, int bh_log2, int transpose) {
+void resample_output_c(uint16_t* dst, int dst_stride, const uint16_t* above_row, const uint16_t* left_col,
+                       uint16_t* ml_output, int bw_log2, int bh_log2, int transpose) {
     // up/down sampling factors
     int pred_x     = 8;
     int pred_y     = 8;
@@ -93,7 +94,8 @@ void av2_highbd_intra_dip_predictor(int mode, uint16_t* dst, int dst_stride, con
                                     uint16_t* intra_dip_features
 #endif // CONFIG_DIP_EXT_PRUNING
 ) {
-    uint16_t        ml_input[INPUT_FEATURES];
+    // av2_dip_matrix_multiplication_avx2() loads DIP_COLS features (the ones past INPUT_FEATURES are masked out)
+    uint16_t        ml_input[DIP_COLS];
     uint16_t        ml_output[64];
     const int       bw_log2     = tx_size_wide_log2[tx_size];
     const int       bh_log2     = tx_size_high_log2[tx_size];
@@ -161,5 +163,5 @@ void av2_highbd_intra_dip_predictor(int mode, uint16_t* dst, int dst_stride, con
         }
     }
 #endif // CONFIG_DIP_EXT_PRUNING
-    resample_output_c(dst, dst_stride, above_row, left_col, ml_output, bw_log2, bh_log2, transpose);
+    resample_output(dst, dst_stride, above_row, left_col, ml_output, bw_log2, bh_log2, transpose);
 }
