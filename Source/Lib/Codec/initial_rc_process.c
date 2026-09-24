@@ -306,7 +306,7 @@ uint8_t svt_aom_set_tpl_group(PictureParentControlSet* pcs, uint8_t tpl_group_le
 
 static uint8_t get_tpl_params_level(int8_t enc_mode) {
     uint8_t tpl_params_level;
-    if (enc_mode <= ENC_M2) {
+    if (enc_mode <= ENC_M3) {
         tpl_params_level = 1;
     } else if (enc_mode <= ENC_M7) {
         tpl_params_level = 4;
