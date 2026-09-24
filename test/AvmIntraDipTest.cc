@@ -98,10 +98,6 @@ class AvmDipMatrixMultTest : public ::testing::TestWithParam<MatrixMultParam> {
     uint16_t tst_[DIP_ROWS];
 };
 
-TEST_P(AvmDipMatrixMultTest, RandomValues) {
-    RunRandomTest(1000000);
-}
-
 //////////////////////////////////////////////////////////////////////////////
 // resample_output
 //////////////////////////////////////////////////////////////////////////////
@@ -201,11 +197,15 @@ class AvmDipResampleOutputTest
     uint16_t dst_tst_[kMaxDim * kStride];
 };
 
+#ifdef ARCH_X86_64
+
+TEST_P(AvmDipMatrixMultTest, RandomValues) {
+    RunRandomTest(1000000);
+}
+
 TEST_P(AvmDipResampleOutputTest, RandomValues) {
     RunRandomTest(300);
 }
-
-#ifdef ARCH_X86_64
 
 INSTANTIATE_TEST_SUITE_P(AVX2, AvmDipMatrixMultTest,
                          ::testing::Values(MatrixMultParam{
