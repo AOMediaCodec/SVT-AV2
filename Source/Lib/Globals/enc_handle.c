@@ -2234,8 +2234,9 @@ SVT_API SvtErrorType svt_av2_enc_deinit(SvtComponentType* svt_enc_component) {
     if (handle->input_y8b_buffer_producer_fifo_ptr && handle->frame_received) {
         if (!handle->eos_received) {
             SVT_ERROR("deinit called without sending EOS!\n");
-            const SvtErrorType status = svt_av2_enc_send_picture(svt_enc_component,
-                                                                 &(SvtBufferHeaderType){.flags = SVT_BUFFERFLAG_EOS});
+            SvtBufferHeaderType eos   = {0};
+            eos.flags                 = SVT_BUFFERFLAG_EOS;
+            const SvtErrorType status = svt_av2_enc_send_picture(svt_enc_component, &eos);
             if (status != SVT_ErrorNone) {
                 deinit_error = status;
             }
@@ -5239,7 +5240,7 @@ SVT_API SvtErrorType svt_av2_enc_get_packet(SvtComponentType* svt_enc_component,
     *p_buffer                         = NULL;
 
 #if CONFIG_SINGLE_THREAD_KERNEL
-    if (enc_handle->single_thread) {
+    if (enc_handle->single_thread && !svt_fifo_has_items_st(enc_handle->output_stream_buffer_consumer_fifo_ptr)) {
         return_error = svt_kernel_dispatcher_run(&enc_handle->kernel_dispatcher);
         if (return_error != SVT_ErrorNone) {
             return return_error;
@@ -5310,7 +5311,7 @@ SVT_API SvtErrorType svt_av2_get_recon(SvtComponentType* svt_enc_component, SvtB
 
     if (enc_handle->scs_instance->scs->static_config.recon_enabled) {
 #if CONFIG_SINGLE_THREAD_KERNEL
-        if (enc_handle->single_thread) {
+        if (enc_handle->single_thread && !svt_fifo_has_items_st(enc_handle->output_recon_buffer_consumer_fifo_ptr)) {
             return_error = svt_kernel_dispatcher_run(&enc_handle->kernel_dispatcher);
             if (return_error != SVT_ErrorNone) {
                 return return_error;
