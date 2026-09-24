@@ -14,6 +14,7 @@
 #include "avm_dsp/avm_dsp_common.h"
 #include "intra_dip.h"
 #include "intra_matrix.h"
+#include "config/av2_rtcd.h"
 
 const uint16_t av2_intra_matrix_weights[INTRA_DIP_MODE_CNT][DIP_ROWS][DIP_COLS] = {
     {
@@ -440,5 +441,5 @@ void av2_intra_matrix_pred(const uint16_t* input, int mode, uint16_t* output, in
     assert(mode >= 0 && mode < INTRA_DIP_MODE_CNT);
     const uint16_t* A = &av2_intra_matrix_weights[mode][0][0];
 
-    av2_dip_matrix_multiplication_c(A, input, output, bd);
+    av2_dip_matrix_multiplication(A, input, output, bd);
 }

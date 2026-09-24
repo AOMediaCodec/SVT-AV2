@@ -38,6 +38,18 @@ void av2_accumulate_wienerns_correlation_avx2(double* A_base, double* b_base, co
 RTCD_EXTERN void (*av2_accumulate_wienerns_correlation)(double* A_base, double* b_base, const int16_t* buf, int16_t y,
                                                         int num_feat);
 
+// Data-driven intra prediction (DIP)
+void av2_dip_matrix_multiplication_c(const uint16_t* A, const uint16_t* B, uint16_t* C, int bd);
+void av2_dip_matrix_multiplication_avx2(const uint16_t* A, const uint16_t* B, uint16_t* C, int bd);
+RTCD_EXTERN void (*av2_dip_matrix_multiplication)(const uint16_t* A, const uint16_t* B, uint16_t* C, int bd);
+
+void resample_output_c(uint16_t* dst, int dst_stride, const uint16_t* above_row, const uint16_t* left_col,
+                       uint16_t* ml_output, int bw_log2, int bh_log2, int transpose);
+void resample_output_avx2(uint16_t* dst, int dst_stride, const uint16_t* above_row, const uint16_t* left_col,
+                          uint16_t* ml_output, int bw_log2, int bh_log2, int transpose);
+RTCD_EXTERN void (*resample_output)(uint16_t* dst, int dst_stride, const uint16_t* above_row, const uint16_t* left_col,
+                                    uint16_t* ml_output, int bw_log2, int bh_log2, int transpose);
+
 void av2_build_compound_diffwtd_mask_highbd_c(uint8_t* mask, DIFFWTD_MASK_TYPE mask_type, const uint16_t* src0,
                                               int src0_stride, const uint16_t* src1, int src1_stride, int h, int w,
                                               int bd);
