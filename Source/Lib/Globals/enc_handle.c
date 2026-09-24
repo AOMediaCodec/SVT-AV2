@@ -3058,17 +3058,9 @@ static void derive_tf_params(SequenceControlSet* scs) {
     }
     if (do_tf == 0) {
         tf_level = 0;
-#if SHIFT_M1_TO_M2
-    } else if (enc_mode <= ENC_M2) {
-#else
-    } else if (enc_mode <= ENC_M1) {
-#endif
-        tf_level = 1;
-#if SHIFT_M1_TO_M2
     } else if (enc_mode <= ENC_M3) {
-#else
-    } else if (enc_mode <= ENC_M2) {
-#endif
+        tf_level = 1;
+    } else if (enc_mode <= ENC_M4) {
         tf_level = 2;
     } else if (enc_mode <= ENC_M7) {
         tf_level = 5;
@@ -3595,11 +3587,7 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
     if (scs->static_config.resize_mode > RESIZE_NONE || scs->static_config.rtc ||
         scs->static_config.enable_variance_boost) {
         scs->super_block_size = 64;
-#if SHIFT_M1_TO_M2
     } else if (scs->static_config.enc_mode <= ENC_M2) {
-#else
-    } else if (scs->static_config.enc_mode <= ENC_M1) {
-#endif
         scs->super_block_size = 128;
     } else {
         scs->super_block_size = 64;
@@ -3709,7 +3697,7 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
     } else {
         if (scs->static_config.enc_mode <= ENC_MR) {
             mrp_level = 1;
-        } else if (scs->static_config.enc_mode <= ENC_M2) {
+        } else if (scs->static_config.enc_mode <= ENC_M3) {
             mrp_level = 2;
         } else if (scs->static_config.enc_mode <= ENC_M4) {
             mrp_level = 4;
