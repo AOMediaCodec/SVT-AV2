@@ -68,6 +68,7 @@ set(arch_neutral_files
     unit_test_utility.h
     FilmGrainExpectedResult.h
     FilmGrainTest.cc
+    FixedOutputBackpressureTest.cc
     FwdTxfm2dApproxTest.cc
     GlobalMotionUtilTest.cc
     PicBufferDescPoolTest.cc

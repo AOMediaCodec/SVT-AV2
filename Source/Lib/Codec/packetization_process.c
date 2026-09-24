@@ -43,7 +43,6 @@ typedef struct PacketizationContext {
 } PacketizationContext;
 
 void         free_temporal_filtering_buffer(PictureControlSet* pcs);
-void         svt_aom_recon_output(PictureControlSet* pcs, SequenceControlSet* scs);
 void         svt_aom_init_resize_picture(SequenceControlSet* scs, PictureParentControlSet* pcs);
 void         pad_ref_and_set_flags(PictureControlSet* pcs, SequenceControlSet* scs);
 void         svt_aom_update_rc_counts(PictureParentControlSet* ppcs);
@@ -78,17 +77,7 @@ SvtErrorType svt_aom_packetization_context_ctor(ThreadContext* thread_ctx, const
 static SvtErrorType preserve_packetization_input_on_backpressure(PacketizationContext* context_ptr,
                                                                  ObjectWrapper*        input_wrapper_ptr,
                                                                  SvtErrorType          output_status) {
-#if CONFIG_SINGLE_THREAD_KERNEL
-    if (context_ptr->entropy_coding_input_fifo_ptr->queue_ptr->single_thread_mode) {
-        const SvtErrorType retry_status = svt_fifo_push_front_st(context_ptr->entropy_coding_input_fifo_ptr,
-                                                                 input_wrapper_ptr);
-        return retry_status == SVT_ErrorNone ? output_status : retry_status;
-    }
-#else
-    (void)context_ptr;
-    (void)input_wrapper_ptr;
-#endif
-    return output_status;
+    return svt_handle_input_backpressure(context_ptr->entropy_coding_input_fifo_ptr, input_wrapper_ptr, output_status);
 }
 
 static inline int get_reorder_queue_pos(const EncodeContext* enc_ctx, int delta) {
@@ -99,6 +88,51 @@ static inline PacketizationReorderEntry* get_reorder_queue_entry(const EncodeCon
     int pos = get_reorder_queue_pos(enc_ctx, delta);
     return enc_ctx->packetization_reorder_queue[pos];
 }
+
+static bool should_emit_eos(const EncodeContext* enc_ctx, uint64_t shown_frames) {
+    return enc_ctx->terminating_sequence_flag_received && shown_frames == enc_ctx->terminating_picture_number + 1;
+}
+
+#if CONFIG_SINGLE_THREAD_KERNEL
+static bool will_emit_eos_after_input(const PacketizationContext* context_ptr, const PictureControlSet* pcs) {
+    const EncodeContext* enc_ctx = pcs->scs->enc_ctx;
+    if (!context_ptr->entropy_coding_input_fifo_ptr->queue_ptr->single_thread_mode ||
+        !enc_ctx->terminating_sequence_flag_received) {
+        return false;
+    }
+
+    const uint32_t input_pos            = pcs->ppcs->decode_order % enc_ctx->packetization_reorder_queue_size;
+    uint64_t       shown_frames         = enc_ctx->total_number_of_shown_frames;
+    uint32_t       pending_shown_frames = 0;
+    bool           eos                  = false;
+
+    for (uint32_t delta = 0; delta < enc_ctx->packetization_reorder_queue_size; ++delta) {
+        const uint32_t                   pos      = get_reorder_queue_pos(enc_ctx, delta);
+        const PacketizationReorderEntry* entry    = enc_ctx->packetization_reorder_queue[pos];
+        const bool                       is_input = pos == input_pos;
+        if (!is_input && !entry->output_stream_wrapper_ptr) {
+            break;
+        }
+
+        const bool show_frame        = is_input ? pcs->ppcs->frm_hdr.show_frame : entry->show_frame;
+        const bool has_show_existing = is_input ? pcs->ppcs->has_show_existing : entry->has_show_existing;
+        pending_shown_frames += show_frame + has_show_existing;
+
+        bool completes_tu = show_frame;
+        if (!is_input) {
+            const SvtBufferHeaderType* output = (const SvtBufferHeaderType*)
+                                                    entry->output_stream_wrapper_ptr->object_ptr;
+            completes_tu |= !!(output->flags & SVT_BUFFERFLAG_EOS);
+        }
+        if (completes_tu || delta + 1 == enc_ctx->packetization_reorder_queue_size) {
+            shown_frames += pending_shown_frames;
+            pending_shown_frames = 0;
+            eos                  = should_emit_eos(enc_ctx, shown_frames);
+        }
+    }
+    return eos;
+}
+#endif
 
 #if USE_IMPLICIT_OUTPUT
 #define TD_SIZE 2
@@ -503,6 +537,7 @@ SvtErrorType svt_aom_packetization_kernel_iter(void* context) {
     ObjectWrapper* rate_control_tasks_wrapper_ptr      = NULL;
     ObjectWrapper* picture_manager_results_wrapper_ptr = NULL;
     ObjectWrapper* output_stream_wrapper_ptr           = NULL;
+    ObjectWrapper* eos_output_stream_wrapper_ptr       = NULL;
 
     // Get EntropyCoding Results
     const SvtErrorType status = svt_get_full_object(context_ptr->entropy_coding_input_fifo_ptr,
@@ -542,6 +577,20 @@ SvtErrorType svt_aom_packetization_kernel_iter(void* context) {
                 context_ptr, entropy_coding_results_wrapper_ptr, output_status);
         }
     }
+#if CONFIG_SINGLE_THREAD_KERNEL
+    if (will_emit_eos_after_input(context_ptr, pcs)) {
+        output_status = svt_get_empty_object(scs->enc_ctx->stream_output_fifo_ptr, &eos_output_stream_wrapper_ptr);
+        if (output_status != SVT_ErrorNone) {
+            if (picture_manager_results_wrapper_ptr) {
+                svt_release_object(picture_manager_results_wrapper_ptr);
+            }
+            svt_release_object(rate_control_tasks_wrapper_ptr);
+            svt_release_object(output_stream_wrapper_ptr);
+            return preserve_packetization_input_on_backpressure(
+                context_ptr, entropy_coding_results_wrapper_ptr, output_status);
+        }
+    }
+#endif
 
     if (!(pcs->ppcs->compute_psnr || pcs->ppcs->compute_ssim)) {
         free_temporal_filtering_buffer(pcs);
@@ -834,27 +883,31 @@ SvtErrorType svt_aom_packetization_kernel_iter(void* context) {
         if (queue_entry_ptr->has_show_existing) {
             enc_ctx->total_number_of_shown_frames++;
         }
-        eos = (enc_ctx->total_number_of_shown_frames == enc_ctx->terminating_picture_number + 1) ? 1 : 0;
+        eos = should_emit_eos(enc_ctx, enc_ctx->total_number_of_shown_frames);
         release_frames(enc_ctx, frames);
     }
+#if CONFIG_SINGLE_THREAD_KERNEL
+    assert(!eos_output_stream_wrapper_ptr || eos);
+#endif
     if (eos) {
-        ObjectWrapper* tmp_out_str_wrp = NULL;
-        output_status                  = svt_get_empty_object(scs->enc_ctx->stream_output_fifo_ptr, &tmp_out_str_wrp);
-        if (output_status != SVT_ErrorNone) {
-            svt_release_mutex(enc_ctx->total_number_of_shown_frames_mutex);
-            return output_status;
+        ObjectWrapper* tmp_out_str_wrp = eos_output_stream_wrapper_ptr;
+#if CONFIG_SINGLE_THREAD_KERNEL
+        if (!context_ptr->entropy_coding_input_fifo_ptr->queue_ptr->single_thread_mode)
+#endif
+        {
+            output_status = svt_get_empty_object(scs->enc_ctx->stream_output_fifo_ptr, &tmp_out_str_wrp);
+            if (output_status != SVT_ErrorNone) {
+                svt_release_mutex(enc_ctx->total_number_of_shown_frames_mutex);
+                return output_status;
+            }
         }
+        assert(tmp_out_str_wrp);
         SvtBufferHeaderType* tmp_out_str = (SvtBufferHeaderType*)tmp_out_str_wrp->object_ptr;
 
         tmp_out_str->flags        = SVT_BUFFERFLAG_EOS;
         tmp_out_str->n_filled_len = 0;
 
-        output_status = svt_post_full_object(tmp_out_str_wrp);
-        if (output_status != SVT_ErrorNone) {
-            svt_release_object(tmp_out_str_wrp);
-            svt_release_mutex(enc_ctx->total_number_of_shown_frames_mutex);
-            return output_status;
-        }
+        svt_post_full_object(tmp_out_str_wrp);
         release_references_eos(scs);
     }
     svt_release_mutex(enc_ctx->total_number_of_shown_frames_mutex);
