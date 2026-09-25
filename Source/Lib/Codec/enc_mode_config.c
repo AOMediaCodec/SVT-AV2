@@ -2980,6 +2980,7 @@ void svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level, uint3
         txt_ctrls->skip_tx_search_max_eob      = 0;
         txt_ctrls->prune_ist_stx_zero_eob      = 0;
         txt_ctrls->intra_idtx_off              = 1;
+        txt_ctrls->skip_pixel_dist_calc_using_tx_dist = 1;
         txt_ctrls->use_tx_result_cache_qidx_th = 210;
         break;
     case 2:
@@ -2989,6 +2990,7 @@ void svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level, uint3
         txt_ctrls->skip_tx_search_max_eob      = 256;
         txt_ctrls->prune_ist_stx_zero_eob      = 1;
         txt_ctrls->intra_idtx_off              = 1;
+        txt_ctrls->skip_pixel_dist_calc_using_tx_dist = 1;
         txt_ctrls->use_tx_result_cache_qidx_th = 210;
         break;
     default:
