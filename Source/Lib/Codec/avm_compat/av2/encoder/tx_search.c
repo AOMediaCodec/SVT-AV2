@@ -2790,7 +2790,7 @@ static INLINE bool prune_tx_type_rd_calc_using_tx_domain_dist(
                 x, eobs_ptr, block_sse, sec_tx_sse_to_be_coded, best_rd,
                 ref_best_rd, plane, block, stx, rate_cost,
                 use_transform_domain_distortion, tx_size,
-                x->svt_txt_skip_pixel_dist_calc_using_tx_dist)) {
+                x->txt_skip_pixel_dist_calc_using_tx_dist)) {
           continue;
         }
         RD_STATS this_rd_stats = get_tx_blk_distortion(
