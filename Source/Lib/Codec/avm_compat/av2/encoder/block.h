@@ -1066,6 +1066,7 @@ typedef struct macroblock {
     int         svt_cctx_reuse_valid;
     int         svt_cctx_reuse_block;
     TX_SIZE     svt_cctx_reuse_tx_size;
+    int         svt_cctx_reuse_trellised;
     tran_low_t* svt_cctx_reuse_qcoeff[2];
     tran_low_t* svt_cctx_reuse_dqcoeff[2];
     tran_low_t* svt_cctx_scratch_qcoeff[2];

@@ -939,6 +939,7 @@ static void encode_block(ModeDecisionContext* md_ctx, int plane, int block, int 
         xd, pd->plane_type, blk_row, blk_col, tx_size, is_reduced_tx_set_used(cm, pd->plane_type));
     //                md_ctx->cfl_win_*, into av2_encode_block_intra_joint_uv.
     const int svt_reuse_uv = plane >= AVM_PLANE_U && x->svt_cctx_reuse_valid &&
+        x->svt_cctx_reuse_trellised == is_trellis_used(args->enable_optimize_b, dry_run) &&
         block == x->svt_cctx_reuse_block && tx_size == x->svt_cctx_reuse_tx_size &&
         is_inter_block(mbmi, xd->tree_type) && is_cctx_allowed(cm, xd) && mbmi->skip_mode != 1 &&
         !xd->lossless[mbmi->segment_id] && !x->seg_skip_block &&
@@ -979,7 +980,11 @@ static void encode_block(ModeDecisionContext* md_ctx, int plane, int block, int 
                                  plane == PLANE_TYPE_Y) ||
                                 use_inter_fsc(cm, plane, tx_type.primary_tx, is_inter));
 #if USE_AV2_RDOQ
-    const int use_trellis = is_trellis_used(args->enable_optimize_b, dry_run) && (plane == 0);
+    // Chroma trellis only runs with CCTX on, the coupling SVT-AV2 introduced in June 2026: the UV coefficient CDFs
+    // (coeff_base_uv, coeff_br_uv, v_txb_skip) are trained on CCTX output and bias toward zero without it, which
+    // makes the trellis over-zero chroma.
+    const int use_trellis = is_trellis_used(args->enable_optimize_b, dry_run) &&
+                            (plane == 0 || cm->seq_params.enable_cctx);
 #else
     const int use_trellis = is_trellis_used(args->enable_optimize_b, dry_run);
 #endif
@@ -1022,8 +1027,12 @@ static void encode_block(ModeDecisionContext* md_ctx, int plane, int block, int 
     const int use_tcq_deadzone_boost = use_tcq && quant_param.use_optimize_b && do_trellis && !fsc_mode &&
         cm->quant_params.base_qindex < md_ctx->tcq_ctrls.dead_zoning_q_th;
     if (svt_reuse_uv) {
-      quant_param.xform_quant_idx = AV2_XFORM_QUANT_SKIP_QUANT;
-      av2_quant(use_tcq_deadzone_boost, x, plane, block, &txfm_param, &quant_param);
+      QUANT_PARAM skip_quant_param     = quant_param;
+      skip_quant_param.xform_quant_idx = AV2_XFORM_QUANT_SKIP_QUANT;
+      skip_quant_param.use_optimize_b  = 0;
+      const uint16_t svt_bob = p->bobs[block];
+      av2_quant(use_tcq_deadzone_boost, x, plane, block, &txfm_param, &skip_quant_param);
+      p->bobs[block] = svt_bob;
     } else {
     av2_xform_quant(
         use_tcq_deadzone_boost, cm, x, plane, block, blk_row, blk_col, plane_bsize, &txfm_param, &quant_param);
@@ -1035,7 +1044,8 @@ static void encode_block(ModeDecisionContext* md_ctx, int plane, int block, int 
 #else
     bool enable_parity_hiding = 0;
 #endif
-    if (quant_param.use_optimize_b && do_trellis) {
+    // if (quant_param.use_optimize_b && do_trellis) {
+    if (quant_param.use_optimize_b && do_trellis && !svt_reuse_uv) {
       TXB_CTX txb_ctx;
       get_txb_ctx(plane_bsize, tx_size, plane, a, l, &txb_ctx,
                   0 /*mbmi->fsc_mode[xd->tree_type == CHROMA_PART] && cm->seq_params.enable_fsc; FSC not ported in SVT*/);
@@ -1905,7 +1915,8 @@ void av2_encode_block_intra_joint_uv(int block, int blk_row, int blk_col,
   // What the marker excludes is multi-unit chroma, where recon_intra() un-rotates dqcoeff in place.
   // with U at 1, because skip_cctx_eval_based_on_eob (tx_search.h) discards such a rotation before it
   const int svt_reuse_uv = md_ctx->cfl_win_valid && block == md_ctx->cfl_win_block &&
-      tx_size == md_ctx->cfl_win_tx_size && !is_trellis_used(args->enable_optimize_b, args->dry_run) &&
+      tx_size == md_ctx->cfl_win_tx_size &&
+      md_ctx->cfl_win_trellised == is_trellis_used(args->enable_optimize_b, args->dry_run) &&
       !xd->lossless[xd->mi[0]->segment_id] && !x->seg_skip_block;
   // forecloses that twice: skip_cctx_eval_based_on_eob (tx_search.h:226-232) breaks out of such a
   assert(!svt_reuse_uv || !((*eob_c1 == 0 || *eob_c1 == 1) && cctx_type != CCTX_NONE));
@@ -1962,13 +1973,17 @@ void av2_encode_block_intra_joint_uv(int block, int blk_row, int blk_col,
     if (svt_reuse_uv) {
       QUANT_PARAM skip_quant_param = quant_param;
       skip_quant_param.xform_quant_idx = AV2_XFORM_QUANT_SKIP_QUANT;
+      skip_quant_param.use_optimize_b = 0;
+      const uint16_t svt_bob = x->plane[plane].bobs[block];
       av2_quant(0, x, plane, block, &txfm_param, &skip_quant_param);
+      x->plane[plane].bobs[block] = svt_bob;
     } else {
     av2_xform_quant(0, cm, x, plane, block, blk_row, blk_col, plane_bsize,
                     &txfm_param, &quant_param);
     }
 
-    if (quant_param.use_optimize_b) {
+    // if (quant_param.use_optimize_b) {
+    if (quant_param.use_optimize_b && !svt_reuse_uv) {
       const ENTROPY_CONTEXT *a =
           &args->ta[blk_col + (plane - AVM_PLANE_U) * MAX_MIB_SIZE];
       const ENTROPY_CONTEXT *l =

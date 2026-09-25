@@ -933,9 +933,11 @@ typedef struct ModeDecisionContext {
     tran_low_t*        cfl_win_coeff;
     tran_low_t*        cctx_scratch_qcoeff;
     bool               cfl_win_valid;
+    bool               cfl_win_trellised;
     int                cfl_win_block;
     TxSize             cfl_win_tx_size;
     uint16_t           cfl_win_eob[2];
+    uint16_t           cfl_win_bob[2];
 
     uint8_t            skip_intra;
     PictureBufferDesc* temp_residual;
