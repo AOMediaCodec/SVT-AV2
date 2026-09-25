@@ -1924,6 +1924,24 @@ static void av2_inject_jmvd_candidates(PictureControlSet* pcs, ModeDecisionConte
         if (!is_valid_comp_ref_priority(ctx, JOINT_NEWMV, rf[0], rf[1])) {
             continue;
         }
+        {
+            // Generate an estimate of the MVD signalling cost
+            MV_COST_PARAMS mv_cost_params;
+            MV             ref_mv      = kZeroMv;
+            MV             mv_dist_est = {.row = 4, .col = 4};
+            init_mv_cost_params(&mv_cost_params, x->mv_costs, 0, &ref_mv, cm->features.fr_mv_precision, 0);
+            int      mv_cost    = av2_get_mv_err_cost(&mv_dist_est, &mv_cost_params);
+            uint32_t distortion = MAX(ctx->best_fp_mvp_dist[rf[0]], ctx->best_fp_mvp_dist[rf[1]]);
+
+            // Skip this ref pair if the MVD rate estimate is too high to justify the potential improvement in distortion
+            if (distortion < (uint32_t)mv_cost * ctx->jmvd_ctrls.dist_vs_mvd_th) {
+                continue;
+            }
+            // Skip this ref pair if the MVP distortion is "good enough"
+            if (distortion < block_size_wide[bsize] * block_size_high[bsize] * ctx->jmvd_ctrls.mvp_dist_th) {
+                continue;
+            }
+        }
 
         MB_MODE_INFO base_mbmi         = *mi0org;
         base_mbmi.mode                 = JOINT_NEWMV;

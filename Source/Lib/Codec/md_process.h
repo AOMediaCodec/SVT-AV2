@@ -469,7 +469,15 @@ typedef struct CwpCtrls {
 
 typedef struct JmvdCtrls {
     bool    enabled;
+    // max drl index to search and inject jmvd candidates for
     uint8_t max_drl;
+    // If the per-pixel unipred MVP distortion for both ref frames is below mvp_dist_th, jmvd
+    // candidates will be skipped for that ref pair. 0 is off; higher is more aggressive
+    uint32_t mvp_dist_th;
+    // If the unipred MVP distortion for both ref frames is below an estimate of the MVD cost times this TH
+    // then jmvd candidates will be skipped for that ref pair. This assumes the distortion would not be improved
+    // enough to justify the MVD signalling. 0 is off; higher is more aggressive
+    uint32_t dist_vs_mvd_th;
 } JmvdCtrls;
 
 typedef struct AmvdCtrls {
