@@ -920,10 +920,18 @@ static void av2_inject_near_candidates(PictureControlSet* pcs, ModeDecisionConte
             }
 
             //NEAR_NEAR
-            const uint8_t max_drl_index0 = (uint8_t)get_drl_refmv_count(
+            uint8_t max_drl_index0 = (uint8_t)get_drl_refmv_count(
                 ctx->pcs->ppcs->av2_cm->features.max_drl_bits, x, rf, NEAR_NEARMV, 0, 1, 0, 0);
-            const uint8_t max_drl_index1 = (uint8_t)get_drl_refmv_count(
+            uint8_t max_drl_index1 = (uint8_t)get_drl_refmv_count(
                 ctx->pcs->ppcs->av2_cm->features.max_drl_bits, x, rf, NEAR_NEARMV, 1, 1, 0, 0);
+            if (ctx->reduce_max_drl_refmvs) {
+                if (max_drl_index0 > 1) {
+                    max_drl_index0--;
+                }
+                if (max_drl_index1 > 1) {
+                    max_drl_index1--;
+                }
+            }
 
             // For same-ref compound (rf[0] == rf[1]), the second drl idx must be greater than the first
             // for NEAR_NEARMV blocks. See write_drl_idx()
@@ -1210,6 +1218,9 @@ static void av2_inject_new_near_candidates(PictureControlSet* pcs, ModeDecisionC
         {
             uint8_t max_drl_index = (uint8_t)get_drl_refmv_count(
                 ctx->pcs->ppcs->av2_cm->features.max_drl_bits, x, rf, NEAR_NEWMV, 0, 1, 0, 0);
+            if (ctx->reduce_max_drl_refmvs && max_drl_index > 1) {
+                max_drl_index--;
+            }
 
             for (uint8_t drli = 0; drli < max_drl_index; drli++) {
                 int_mv av2_nearmv = xd->ref_mv_stack[rf[0]][drli].this_mv;
@@ -2176,12 +2187,20 @@ static void av2_inject_amvd_candidates(PictureControlSet* pcs, ModeDecisionConte
                     if (!svt_aom_is_me_data_present(ctx->me_cand_offset, me_results, new_ref_idx ? rf[0] : rf[1])) {
                         continue;
                     }
-                    const uint8_t max_drl_index = (uint8_t)get_drl_refmv_count(
+                    uint8_t max_drl_index = (uint8_t)get_drl_refmv_count(
                         cm->features.max_drl_bits, x, rf, mode, 0, new_ref_idx, 1, 0);
                     // NEAR_NEWMV has a second drl
-                    const uint8_t max_drl_index_2nd = new_ref_idx
+                    uint8_t max_drl_index_2nd = new_ref_idx
                         ? (uint8_t)get_drl_refmv_count(cm->features.max_drl_bits, x, rf, mode, 1, new_ref_idx, 1, 0)
                         : 1;
+                    if (ctx->reduce_max_drl_refmvs && new_ref_idx) {
+                        if (max_drl_index > 1) {
+                            max_drl_index--;
+                        }
+                        if (max_drl_index_2nd > 1) {
+                            max_drl_index_2nd--;
+                        }
+                    }
 
                     for (uint8_t drli = 0; drli < max_drl_index; drli++) {
                         for (uint8_t drli2 = 0; drli2 < max_drl_index_2nd; drli2++) {
