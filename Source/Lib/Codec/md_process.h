@@ -962,6 +962,8 @@ typedef struct ModeDecisionContext {
     uint8_t         inject_new_me;
     uint8_t         inject_new_pme;
     uint8_t         reduce_comp_refs_near_near;
+    // Search one fewer DRL candidate per list for two-DRL modes (NEAR_NEARMV, NEAR_NEWMV). On/off.
+    uint8_t         reduce_max_drl_refmvs;
     TxShortcutCtrls tx_shortcut_ctrls;
     bool            ref_costs_initialized;
     unsigned int    ref_costs_single[SINGLE_REF_FRAMES];

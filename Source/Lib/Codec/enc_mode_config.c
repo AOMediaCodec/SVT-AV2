@@ -5183,6 +5183,7 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
     ctx->tip_injection       = pd_pass == PD_PASS_0 ? 0 : 1;
 
     ctx->reduce_comp_refs_near_near = !(enc_mode <= ENC_M1);
+    ctx->reduce_max_drl_refmvs      = enc_mode == ENC_M0;
 
     svt_aom_set_wm_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->wm_level);
     svt_aom_set_cwp_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->cwp_level);
@@ -5277,6 +5278,7 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
     ctx->tip_injection       = pd_pass == PD_PASS_0 ? 0 : 1;
 
     ctx->reduce_comp_refs_near_near = !(enc_mode <= ENC_M1);
+    ctx->reduce_max_drl_refmvs      = enc_mode == ENC_M0;
 
     svt_aom_set_wm_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->wm_level);
     svt_aom_set_cwp_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->cwp_level);
