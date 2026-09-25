@@ -433,6 +433,8 @@ typedef struct PictureControlSet {
     // lossless[s] is true if segment 's' is coded losslessly.
     bool lossless[MAX_SEGMENTS];
     bool mimic_only_tx_4x4;
+    // Deblock-aware NONE cost in the partition search (avm enable_deblock_for_partition_search)
+    uint8_t md_dlk_rd;
 } PictureControlSet;
 
 typedef struct TileGroupInfo {

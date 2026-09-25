@@ -4864,7 +4864,7 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
             // for the MHCCP neighbor template), even when encdec isn't bypassed. The bypass path is
             // unchanged (bypass_encdec => condition true regardless).
             if ((ctx->bypass_encdec || pcs->ppcs->av2_cm->seq_params.enable_cfl_intra ||
-                 pcs->ppcs->av2_cm->seq_params.enable_mhccp)) {
+                 pcs->ppcs->av2_cm->seq_params.enable_mhccp || svt_av2_md_dlk_rd_recon(pcs, ctx))) {
                 if (ctx->fixed_partition) {
                     svt_aom_get_recon_pic(pcs, &dst_recon_buffer, ctx->hbd_md);
                     rec_luma_offset                     = ctx->blk_org_y * dst_recon_buffer->y_stride + ctx->blk_org_x;

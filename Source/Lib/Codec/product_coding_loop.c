@@ -47,6 +47,7 @@
 #include "avm_compat/av2/common/mvref_common.h"
 #include "avm_compat/av2/common/reconinter.h"
 #include "avm_compat/av2/encoder/encodemv.h"
+#include "avm_compat/av2/encoder/partition_search.h"
 
 void av2_find_mv_refs(const AV2_COMMON* cm, const MACROBLOCKD* xd, MB_MODE_INFO* mi, MV_REFERENCE_FRAME ref_frame,
                       uint8_t ref_mv_count[MODE_CTX_REF_FRAMES], CANDIDATE_MV ref_mv_stack[][MAX_REF_MV_STACK_SIZE],
@@ -83,7 +84,7 @@ static void copy_blk_recon_to_recon_pic(PictureControlSet* pcs, ModeDecisionCont
         return;
     }
     if (!(pcs->ppcs->av2_cm->seq_params.enable_cfl_intra || pcs->ppcs->av2_cm->seq_params.enable_mhccp ||
-          pcs->ppcs->av2_cm->seq_params.enable_mrls)) {
+          pcs->ppcs->av2_cm->seq_params.enable_mrls || svt_av2_md_dlk_rd_recon(pcs, ctx))) {
         return;
     }
     PictureBufferDesc* recon_pic = NULL;
@@ -4747,6 +4748,17 @@ static bool is_valid_av2_split_partition(PictureControlSet* pcs, ModeDecisionCon
     return partition_allowed[partition];
 }
 
+bool svt_av2_md_dlk_rd_recon(const PictureControlSet* pcs, const ModeDecisionContext* ctx) {
+    return pcs->md_dlk_rd && ctx->pd_pass == PD_PASS_1 &&
+        (ctx->hbd_md != 0) == (ctx->encoder_bit_depth > SVT_EIGHT_BIT);
+}
+
+static bool dlk_rd_allowed(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_TREE* pc_tree) {
+    const AV2_COMMON* const cm = pcs->ppcs->av2_cm;
+    return svt_av2_md_dlk_rd_recon(pcs, ctx) && !ctx->fixed_partition && !pcs->ppcs->sc_class1 &&
+        cm->lf.apply_deblocking_filter[0] && pc_tree->blk_data && pc_tree->blk_data->recon_tmp;
+}
+
 bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_TREE* pc_tree, int mi_row, int mi_col,
                             int parent_partition_rate) {
     AV2_COMMON*  cm      = pcs->ppcs->av2_cm;
@@ -4902,6 +4914,19 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
                 md_encode_block(pcs, ctx, pc_tree, input_pic);
 
                 pc_tree->tested_blk = true;
+
+                // Deblock-aware NONE cost (avm none_partition_search): lower the NONE distortion by
+                // what deblocking its top/left edges removes. avm's 9/8 NONE budget has no SVT
+                // counterpart: NONE is searched first here, with no incumbent cost to scale.
+                if (dlk_rd_allowed(pcs, ctx, pc_tree)) {
+                    const int64_t offset = get_dist_offset_by_deblock(pcs, ctx, pc_tree);
+                    if (offset) {
+                        BlkStruct* const blk      = pc_tree->blk_data;
+                        const int64_t    new_dist = AVMMAX((int64_t)blk->full_dist + offset, 0);
+                        blk->cost += (uint64_t)((new_dist - (int64_t)blk->full_dist) * (1 << RDDIV_BITS));
+                        blk->full_dist = (uint64_t)new_dist;
+                    }
+                }
 
                 partition_cost += pc_tree->blk_data->cost;
             } else {

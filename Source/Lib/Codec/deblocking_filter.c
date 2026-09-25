@@ -138,6 +138,24 @@ and an unfiltered backup, sets up a throwaway block context, and runs the AV2
 search — which leaves the recon shadow unfiltered on return. cm->lf is what the
 apply and the bitstream both read.
 */
+/*
+Luma deblocking state used by the MD trial deblock of the partition search (avm
+encode_frame_internal: apply_deblocking_filter[0] + av2_loop_filter_frame_init(cm, 0, 1)).
+avm keeps the previous frame's deltas here; SVT's pooled av2_cm has no previous-frame state, so
+start from the neutral point of the DLF search (apply on, deltas 0). Only called when DLF is
+enabled, because svt_av2_dlf_search() then rewrites every field before the apply and the bitstream.
+*/
+void svt_av2_dlf_init_for_md(PictureControlSet* pcs) {
+    AV2_COMMON* const        cm = pcs->ppcs->av2_cm;
+    struct loopfilter* const lf = &cm->lf;
+    assert(pcs->ppcs->dlf_ctrls.enabled);
+    lf->apply_deblocking_filter[VERT_EDGE] = 1;
+    lf->apply_deblocking_filter[HORZ_EDGE] = 1;
+    lf->delta_q_luma[VERT_EDGE] = lf->delta_q_luma[HORZ_EDGE] = 0;
+    lf->delta_side_luma[VERT_EDGE] = lf->delta_side_luma[HORZ_EDGE] = 0;
+    av2_loop_filter_frame_init(cm, 0, 1);
+}
+
 void svt_av2_dlf_search(PictureControlSet* pcs, struct macroblockd* xd) {
     PictureParentControlSet* ppcs  = pcs->ppcs;
     AV2_COMMON*              av2cm = ppcs->av2_cm;

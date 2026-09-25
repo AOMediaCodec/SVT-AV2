@@ -32,6 +32,7 @@ uint8_t svt_aom_get_jmvd_level_rtc(EncMode enc_mode);
 uint8_t svt_aom_get_jmvd_level_allintra(EncMode enc_mode);
 void    svt_aom_set_amvd_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, uint8_t amvd_level);
 uint8_t svt_aom_get_amvd_level_default(EncMode enc_mode);
+uint8_t svt_av2_get_md_dlk_rd(EncMode enc_mode);
 uint8_t svt_aom_get_amvd_level_rtc(EncMode enc_mode);
 uint8_t svt_aom_get_amvd_level_allintra(EncMode enc_mode);
 uint8_t svt_aom_get_cfl_level_default(EncMode enc_mode);

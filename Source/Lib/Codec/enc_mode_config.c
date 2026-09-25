@@ -3433,6 +3433,10 @@ static void set_jmvd_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, 
     }
 }
 
+uint8_t svt_av2_get_md_dlk_rd(EncMode enc_mode) {
+    return enc_mode <= ENC_M0;
+}
+
 uint8_t svt_aom_get_amvd_level_default(EncMode enc_mode) {
     uint8_t amvd_level;
 

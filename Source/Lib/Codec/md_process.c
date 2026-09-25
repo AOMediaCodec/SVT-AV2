@@ -60,6 +60,9 @@ static void mode_decision_context_dctor(Ptr p) {
     SVT_FREE_ALIGNED_ARRAY(obj->cfl_temp_luma_recon);
     SVT_FREE_ALIGNED_ARRAY(obj->cfl_temp_chroma_recon);
     SVT_FREE_ALIGNED_ARRAY(obj->mrl_temp_luma_recon);
+    SVT_FREE_ALIGNED_ARRAY(obj->dlk_rd_luma);
+    SVT_FREE_ALIGNED_ARRAY(obj->dlk_rd_src);
+    SVT_FREE_ARRAY(obj->dlk_rd_mi_save);
     SVT_FREE(obj->ibc_recon_mirror_y);
     SVT_FREE(obj->ibc_recon_mirror_u);
     SVT_FREE(obj->ibc_recon_mirror_v);
@@ -477,6 +480,15 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
         const uint32_t cfl_ch       = CFL_NBR_CHROMA_DIM;
         ctx->cfl_temp_chroma_stride = cfl_cw;
         SVT_MALLOC_ALIGNED(ctx->cfl_temp_chroma_recon, sizeof(uint16_t) * cfl_cw * cfl_ch);
+    }
+    // Partition-search trial deblock scratch (16-bit luma, block + DLK_RD_MARGIN above/left)
+    {
+        const uint32_t dim      = (uint32_t)ctx->sb_size + DLK_RD_MARGIN;
+        ctx->dlk_rd_luma_stride = dim;
+        SVT_MALLOC_ALIGNED(ctx->dlk_rd_luma, sizeof(uint16_t) * dim * dim);
+        SVT_MALLOC_ALIGNED(ctx->dlk_rd_src, sizeof(uint16_t) * dim * dim);
+        const uint32_t mi_dim = (uint32_t)ctx->sb_size >> MI_SIZE_LOG2;
+        SVT_MALLOC_ARRAY(ctx->dlk_rd_mi_save, mi_dim * mi_dim);
     }
     // MRLS scratch memory
     ctx->mrl_recon_staged = false;
