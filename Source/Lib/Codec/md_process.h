@@ -45,6 +45,8 @@ extern "C" {
 #define MRL_NBR_LUMA_MARGIN MRL_LINE_NUMBER
 #define MRL_NBR_LUMA_ALIGN_MARGIN 8
 #define MRL_NBR_LUMA_DIM (CFL_BUF_LINE + 2 * MRL_NBR_LUMA_ALIGN_MARGIN) // 144
+// Partition-search trial deblock: above/left context staged around the block (filters reach 14 px)
+#define DLK_RD_MARGIN 16
 
 /**************************************
  * Coding Loop Context
@@ -826,6 +828,11 @@ typedef struct ModeDecisionContext {
     bool      cfl_recon_staged;
     uint16_t* mrl_temp_luma_recon;
     uint32_t  mrl_temp_luma_stride;
+    uint16_t*      dlk_rd_luma;
+    uint16_t*      dlk_rd_src; // 16-bit source of the measured area (8-bit MD)
+    uint32_t       dlk_rd_luma_stride;
+    MB_MODE_INFO   dlk_rd_mbmi;
+    MB_MODE_INFO** dlk_rd_mi_save;
     bool      mrl_recon_staged;
 
     Mv                 sb_me_mv[INTER_REFS_PER_FRAME];
@@ -1026,6 +1033,9 @@ typedef struct ModeDecisionContext {
     uint8_t   md_levels_buf[SV1_TX_PAD_2D]; // hoisted svt_av2_optimize_b levels scratch
 
 } ModeDecisionContext;
+
+// True when the deblock-aware partition search needs MD's per-block recon (recon_tmp + recon picture).
+bool svt_av2_md_dlk_rd_recon(const PictureControlSet* pcs, const ModeDecisionContext* ctx);
 
 /**************************************
  * Extern Function Declarations

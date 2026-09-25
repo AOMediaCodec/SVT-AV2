@@ -34,6 +34,9 @@ void                svt_aom_dlf_xd_free(struct macroblockd* xd);
 void svt_av2_dlf_search(PictureControlSet* pcs, struct macroblockd* xd);
 void svt_av2_dlf_frame(struct SequenceControlSet* scs, PictureControlSet* pcs, struct macroblockd* xd);
 
+// Luma deblocking state for the MD trial deblock (partition search); svt_av2_dlf_search() resets it later.
+void svt_av2_dlf_init_for_md(PictureControlSet* pcs);
+
 #ifdef __cplusplus
 }
 #endif

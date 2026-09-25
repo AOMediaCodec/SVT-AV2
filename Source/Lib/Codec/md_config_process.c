@@ -28,6 +28,7 @@
 #include "resize.h"
 #include "inv_transforms.h"
 #include "enc_mode_config.h"
+#include "deblocking_filter.h"
 #include "global_me.h"
 #include "aom_dsp_rtcd.h"
 #include "avm_compat/av2/encoder/rd.h"
@@ -889,6 +890,11 @@ void* svt_aom_mode_decision_configuration_kernel(void* input_ptr) {
             frm_hdr->tx_mode                            = TX_MODE_SELECT;
             pcs->pic_depth_removal_level                = 0;
             pcs->pic_bypass_encdec = scs->static_config.encoder_bit_depth != SVT_EIGHT_BIT ? 0 : pcs->pic_bypass_encdec;
+        }
+        // Deblock-aware partition search: needs the frame deblocked (DLF on) to be meaningful
+        pcs->md_dlk_rd = svt_av2_get_md_dlk_rd(pcs->enc_mode) && pcs->ppcs->dlf_ctrls.enabled;
+        if (pcs->md_dlk_rd) {
+            svt_av2_dlf_init_for_md(pcs);
         }
         // Post the results to the MD processes
         uint16_t tg_count = pcs->ppcs->tile_group_cols * pcs->ppcs->tile_group_rows;

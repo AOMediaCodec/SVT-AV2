@@ -93,8 +93,8 @@ int get_tile_row_from_mi_row(const struct CommonTileParams* tiles, int mi_row);
 int get_tile_col_from_mi_col(const struct CommonTileParams* tiles, int mi_col);
 
 // Check if location of a block is on the horz or vert tile boundary
-// int is_horz_tile_boundary(struct CommonTileParams *const tiles, int mi_row);
-// int is_vert_tile_boundary(struct CommonTileParams *const tiles, int mi_col);
+int is_horz_tile_boundary(struct CommonTileParams* const tiles, int mi_row);
+int is_vert_tile_boundary(struct CommonTileParams* const tiles, int mi_col);
 //
 // Find smallest k>=0 such that (blk_size << k) >= target
 static INLINE int tile_log2(int blk_size, int target) {

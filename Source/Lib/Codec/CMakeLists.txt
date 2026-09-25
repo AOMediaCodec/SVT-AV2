@@ -405,6 +405,8 @@ set(avm_compat_files
         avm_compat/av2/common/av2_inv_txfm2d.c
         avm_compat/av2/encoder/av2_fwd_txfm2d.c
         avm_compat/av2/encoder/av2_quantize.c
+        avm_compat/av2/encoder/partition_search.h
+        avm_compat/av2/encoder/partition_search.c
         avm_compat/av2/encoder/palette.h
         avm_compat/av2/encoder/palette.c
         avm_compat/av2/encoder/k_means_template.h
