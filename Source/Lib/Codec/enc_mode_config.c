@@ -3410,16 +3410,22 @@ static void set_jmvd_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, 
 
     switch (jmvd_level) {
     case 0:
-        jmvd_ctrls->enabled = 0;
-        jmvd_ctrls->max_drl = 0;
+        jmvd_ctrls->enabled        = 0;
+        jmvd_ctrls->max_drl        = 0;
+        jmvd_ctrls->mvp_dist_th    = 0;
+        jmvd_ctrls->dist_vs_mvd_th = 0;
         break;
     case 1:
-        jmvd_ctrls->enabled = 1;
-        jmvd_ctrls->max_drl = max_drl;
+        jmvd_ctrls->enabled        = 1;
+        jmvd_ctrls->max_drl        = max_drl;
+        jmvd_ctrls->mvp_dist_th    = 0;
+        jmvd_ctrls->dist_vs_mvd_th = 0;
         break;
     case 2:
-        jmvd_ctrls->enabled = 1;
-        jmvd_ctrls->max_drl = 1;
+        jmvd_ctrls->enabled        = 1;
+        jmvd_ctrls->max_drl        = 1;
+        jmvd_ctrls->mvp_dist_th    = 10;
+        jmvd_ctrls->dist_vs_mvd_th = 20;
         break;
     default:
         assert(0);
