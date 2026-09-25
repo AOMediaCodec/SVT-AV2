@@ -3000,6 +3000,7 @@ static void search_cctx_type(const AV2_COMMON *cm /*const AV2_COMP *cpi*/, MACRO
   tran_low_t *orig_qcoeff_c2 = p_c2->qcoeff;
   tran_low_t *best_qcoeff_c1 = NULL;
   tran_low_t *best_qcoeff_c2 = NULL;
+  uint16_t svt_best_bob[2] = { p_c1->bobs[block], p_c2->bobs[block] };
   if (svt_hand_over) {
     assert(max_sb_square_uv <= CCTX_SCRATCH_COEFF_PER_PLANE);
     this_qcoeff_c1 = x->svt_cctx_scratch_qcoeff[0];
@@ -3117,6 +3118,8 @@ static void search_cctx_type(const AV2_COMMON *cm /*const AV2_COMP *cpi*/, MACRO
       best_txb_ctx_c2 = p_c2->txb_entropy_ctx[block];
       best_eob_c1 = p_c1->eobs[block];
       best_eob_c2 = p_c2->eobs[block];
+      svt_best_bob[0] = p_c1->bobs[block];
+      svt_best_bob[1] = p_c2->bobs[block];
       // Swap dqcoeff buffers
       tran_low_t *const tmp_dqcoeff_c1 = best_dqcoeff_c1;
       tran_low_t *const tmp_dqcoeff_c2 = best_dqcoeff_c2;
@@ -3181,9 +3184,12 @@ static void search_cctx_type(const AV2_COMMON *cm /*const AV2_COMP *cpi*/, MACRO
              best_dqcoeff_c2 + BLOCK_OFFSET(block),
              sizeof(tran_low_t) * max_eob);
     }
+    p_c1->bobs[block] = svt_best_bob[0];
+    p_c2->bobs[block] = svt_best_bob[1];
     x->svt_cctx_reuse_valid = 1;
     x->svt_cctx_reuse_block = block;
     x->svt_cctx_reuse_tx_size = tx_size;
+    x->svt_cctx_reuse_trellised = !skip_trellis;
   }
 
   // Intra mode needs decoded pixels such that the next transform block can use
@@ -4544,10 +4550,8 @@ int av2_txfm_uvrd(const AV2_COMMON *const cm /*const AV2_COMP *const cpi*/,
   // Skip RDOQ in the dry pass for chroma; also flows into search_cctx_type().
   // No TCQ guard needed here: TCQ is luma-only per the finalized AV2 spec
   // (tcq_enable() gates on plane == 0).
-  //
   //const int skip_trellis = x->apply_dry_pass_shortcuts;
-  // is_trellis_used() && plane == 0 while that gate already requires plane >= AVM_PLANE_U.
-  const int skip_trellis = 1;
+  const int skip_trellis = 0;
   int is_cost_valid = 1;
   if (is_cctx_allowed(cm, xd)) {
     RD_STATS this_rd_stats;

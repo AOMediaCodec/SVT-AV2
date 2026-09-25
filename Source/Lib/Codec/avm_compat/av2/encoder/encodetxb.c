@@ -23,6 +23,7 @@
 #include "avm_bitstream.h"
 #include "../common/cost.h"
 #include "rd.h" // RDCOST
+#include "av2/encoder/encodemb.h"
 
 //#include "av2/encoder/encodeframe.h"
 //#include "av2/encoder/hash.h"
@@ -3790,12 +3791,7 @@ int av2_optimize_txb_new(const AV2_COMMON* cm, MACROBLOCK* x, int plane, int blo
                        hr_level_avg);
     }
 
-    // set_bob() is declared in encodemb.h which is not included from this TU.
-    // It updates p->bobs[block] (beginning-of-block position) which is only
-    // consumed by FSC code paths. SVT does not port FSC, so the bob update is
-    // not needed here. Leaving the call commented out preserves AVM behavior
-    // for non-FSC code without pulling in encodemb.h.
-    // set_bob(x, plane, block, tx_size, tx_type);
+    set_bob(x, plane, block, tx_size, tx_type.primary_tx);
 
     if (eob == 0) {
         accu_rate += skip_cost;
