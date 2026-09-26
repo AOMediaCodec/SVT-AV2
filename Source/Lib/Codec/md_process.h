@@ -463,6 +463,13 @@ typedef struct WmCtrls {
     // less thorough than jointly refining all of them together each pass
     uint8_t fast_warp_delta_decoupled_search;
     uint8_t early_term_warp_delta_refine_th_perc; // 0 disables early termination
+    // From this pyramid level on, six-param WARP_DELTA cands skip the delta search at injection; it runs after MDS0
+    // for the best survivors only (0: always search at injection)
+    uint8_t six_param_winner_min_pyr;
+    // Same as six_param_winner_min_pyr, for four-param WARP_DELTA cands
+    uint8_t four_param_winner_min_pyr;
+    // Max number of MDS0 survivors that get the deferred delta search
+    uint8_t max_winner_cands;
 } WmCtrls;
 
 typedef struct CwpCtrls {

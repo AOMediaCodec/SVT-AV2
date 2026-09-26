@@ -3072,6 +3072,32 @@ static void search_best_independent_uv_mode(PictureControlSet* pcs, PictureBuffe
     ctx->ind_uv_avail = 1;
 }
 
+// avm motion_mode_for_winner_cand: the deferred warp delta search, for the best MDS0 survivors only
+static void warp_delta_winner_search(PictureControlSet* pcs, ModeDecisionContext* ctx, PictureBufferDesc* input_pic,
+                                     BlockLocation* loc) {
+    uint32_t winner_cnt = 0;
+    for (CandClass cidx = CAND_CLASS_0; cidx < CAND_CLASS_TOTAL; cidx++) {
+        for (uint32_t i = 0; i < ctx->md_stage_1_count[cidx] && winner_cnt < ctx->wm_ctrls.max_winner_cands; i++) {
+            ModeDecisionCandidateBuffer* cand_bf = ctx->cand_bf_ptr_array[ctx->cand_buff_indices[cidx][i]];
+            if (!svt_aom_is_warp_delta_winner_cand(ctx, pcs, &cand_bf->cand->mbmi)) {
+                continue;
+            }
+            winner_cnt++;
+            if (!svt_aom_warp_delta_winner_search(pcs, ctx, cand_bf->cand)) {
+                continue;
+            }
+            // Re-predict and re-cost with the searched model, without the MDS0 early-out
+            const uint8_t  pruning_method_th  = ctx->mds0_ctrls.pruning_method_th;
+            const uint16_t dist_to_cost_th    = ctx->mds0_ctrls.dist_to_cost_th;
+            ctx->mds0_ctrls.pruning_method_th = 0;
+            ctx->mds0_ctrls.dist_to_cost_th   = (uint16_t)~0;
+            fast_loop_core(cand_bf, pcs, ctx, input_pic, loc);
+            ctx->mds0_ctrls.pruning_method_th = pruning_method_th;
+            ctx->mds0_ctrls.dist_to_cost_th   = dist_to_cost_th;
+        }
+    }
+}
+
 // Perform the NIC class pruning and candidate pruning after MSD0
 static void post_mds0_nic_pruning(PictureControlSet* pcs, ModeDecisionContext* ctx, uint64_t best_md_stage_cost) {
     const struct NicPruningCtrls pruning_ctrls = ctx->nic_ctrls.pruning_ctrls;
@@ -3746,6 +3772,9 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     }
 
     post_mds0_nic_pruning(pcs, ctx, best_md_stage_cost);
+    if (ctx->wm_ctrls.six_param_winner_min_pyr || ctx->wm_ctrls.four_param_winner_min_pyr) {
+        warp_delta_winner_search(pcs, ctx, input_pic, &loc);
+    }
 
     // 1st Full-Loop
     assert(IMPLIES(!ctx->perform_mds1, ctx->md_stage_1_total_count == 1));

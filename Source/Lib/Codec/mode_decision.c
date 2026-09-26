@@ -2653,6 +2653,77 @@ static void av2_inject_warp_candidates(PictureControlSet* pcs, ModeDecisionConte
     *cand_total_cnt = cand_idx;
 }
 
+// the delta search of this cand is left to the winner stage
+bool svt_aom_is_warp_delta_winner_cand(ModeDecisionContext* ctx, PictureControlSet* pcs, const MB_MODE_INFO* mbmi) {
+    const int     pyramid_level = pcs->ppcs->temporal_layer_index + 1;
+    const uint8_t min_pyr       = mbmi->six_param_warp_model_flag ? ctx->wm_ctrls.six_param_winner_min_pyr
+                                                                  : ctx->wm_ctrls.four_param_winner_min_pyr;
+    return mbmi->mode == WARP_NEWMV && mbmi->motion_mode == WARP_DELTA && min_pyr && pyramid_level >= min_pyr &&
+        allow_warp_parameter_signaling(pcs->ppcs->av2_cm, mbmi);
+}
+
+// The model av2_pick_warp_delta() starts its search from, i.e. its result with no refinement
+static void set_warp_delta_start_model(const AV2_COMMON* cm, MACROBLOCKD* xd, MB_MODE_INFO* mbmi,
+                                       const WARP_CANDIDATE* warp_param_stack) {
+    WarpedMotionParams* params = &mbmi->wm_params[0];
+    WarpedMotionParams  base_params;
+    int_mv              center_mv;
+    av2_get_warp_base_params(cm, mbmi, &base_params, &center_mv, warp_param_stack);
+    params->wmtype   = mbmi->six_param_warp_model_flag ? AFFINE : ROTZOOM;
+    params->wmmat[2] = base_params.wmmat[2];
+    params->wmmat[3] = base_params.wmmat[3];
+    if (mbmi->six_param_warp_model_flag) {
+        params->wmmat[4] = base_params.wmmat[4];
+        params->wmmat[5] = base_params.wmmat[5];
+    } else {
+        params->wmmat[4] = -params->wmmat[3];
+        params->wmmat[5] = params->wmmat[2];
+    }
+    av2_reduce_warp_model(params);
+    av2_get_shear_params(params, NULL);
+    params->invalid = 0;
+    av2_set_warp_translation(xd->mi_row, xd->mi_col, mbmi->sb_type[PLANE_TYPE_Y], center_mv.as_mv, params);
+}
+
+// evaluate_motion_mode_for_winner_candidates: run the deferred delta search; false keeps the start model
+bool svt_aom_warp_delta_winner_search(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidate* cand) {
+    AV2_COMMON* const  cm   = pcs->ppcs->av2_cm;
+    MACROBLOCKD* const xd   = &ctx->av2x->e_mbd;
+    MB_MODE_INFO*      mbmi = &cand->mbmi;
+    MB_MODE_INFO*      mi0org;
+    SAVE_MI(mi0org, xd->mi[0]);
+    SET_MI(xd->mi[0], mbmi);
+    const BLOCK_SIZE         bsize          = mbmi->sb_type[PLANE_TYPE_Y];
+    const MV_REFERENCE_FRAME ref_frame_type = av2_ref_frame_type(mbmi->ref_frame);
+    const WarpedMotionParams start_wm       = mbmi->wm_params[0];
+    const int_mv             start_mv       = mbmi->mv[0];
+    int_mv                   mvref = av2_get_ref_mv_from_stack(0, mbmi->ref_frame, get_ref_mv_idx(mbmi, 0), xd, mbmi);
+    SUBPEL_MOTION_SEARCH_PARAMS ms_params = {0};
+    struct buf_2d               src_struct;
+    int                         valid = 0;
+    if (svt2_setup_subpel_ms_params(pcs, ctx, cand, &mvref.as_mv, bsize, &ms_params, &src_struct)) {
+        const WarpDeltaSearchCtrls warp_delta_ctrls = {
+            .fast_decoupled_search                = ctx->wm_ctrls.fast_warp_delta_decoupled_search,
+            .early_term_warp_delta_refine_th_perc = ctx->wm_ctrls.early_term_warp_delta_refine_th_perc};
+        valid = av2_pick_warp_delta(cm,
+                                    xd,
+                                    mbmi,
+                                    &ms_params,
+                                    &ctx->md_rate_est_ctx->mode_costs,
+                                    xd->warp_param_stack[ref_frame_type],
+                                    &warp_delta_ctrls);
+    }
+    if (!valid || !is_valid_mv_diff(ctx, cm, mbmi, xd)) {
+        mbmi->wm_params[0] = start_wm;
+        mbmi->mv[0]        = start_mv;
+        RESTORE_MI(xd->mi[0], mi0org);
+        return false;
+    }
+    assign_warpmv(cm, xd->submi, bsize, &mbmi->wm_params[0], xd->mi_row, xd->mi_col, 0);
+    RESTORE_MI(xd->mi[0], mi0org);
+    return true;
+}
+
 static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                            uint32_t* candidate_total_cnt) {
     ModeDecisionCandidate* cand_array     = ctx->fast_cand_array;
@@ -2916,6 +2987,10 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
                                         ctx->wm_ctrls.warp_search_method,
                                         ctx->wm_ctrls.refinement_iterations);
                                 }
+                            } else if (svt_aom_is_warp_delta_winner_cand(ctx, pcs, &cand->mbmi)) {
+                                // avm: no delta search here; inject the start model, searched if it wins
+                                set_warp_delta_start_model(cm, xd, &cand->mbmi, xd->warp_param_stack[ref_frame_type]);
+                                valid = 1;
                             } else {
                                 // six_param_warp_model_flag already set correctly (and unconditionally)
                                 // above, right after warp_ref_idx was assigned.
