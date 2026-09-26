@@ -139,6 +139,10 @@ bool     svt_aom_is_me_data_present(uint32_t me_cand_offset, const MeCandidate* 
 int get_drl_refmv_count(int max_drl_bits, const MACROBLOCK* const x, const MV_REFERENCE_FRAME* ref_frame,
                         PREDICTION_MODE mode, int ref_idx, int has_second_drl, int use_amvd, int skip_mode);
 int av2_choose_best_mvref(const AV2_COMMON* const cm, struct ModeDecisionContext* ctx, MB_MODE_INFO* mbmi);
+bool svt_aom_is_warp_delta_winner_cand(struct ModeDecisionContext* ctx, PictureControlSet* pcs,
+                                       const MB_MODE_INFO* mbmi);
+bool svt_aom_warp_delta_winner_search(PictureControlSet* pcs, struct ModeDecisionContext* ctx,
+                                      ModeDecisionCandidate* cand);
 /* For intra prediction, the chroma transform type may not follow the luma type.
 This function will return the intra chroma TX type to be used, which is based on TX size and chroma mode. */
 TxType svt_aom_get_intra_uv_tx_type(UvPredictionMode pred_mode_uv, TxSize tx_size, int32_t reduced_tx_set);

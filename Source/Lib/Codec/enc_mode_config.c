@@ -3137,7 +3137,7 @@ uint8_t svt_aom_set_chroma_controls(ModeDecisionContext* ctx, uint8_t uv_level) 
     return uv_mode;
 }
 
-#define MAX_WARP_LVL 4
+#define MAX_WARP_LVL 5
 
 uint8_t svt_aom_get_wm_level_default(EncMode enc_mode, uint8_t is_not_last_layer) {
     uint8_t wm_level;
@@ -3146,7 +3146,7 @@ uint8_t svt_aom_get_wm_level_default(EncMode enc_mode, uint8_t is_not_last_layer
     } else if (enc_mode <= ENC_M0) {
         wm_level = 2;
     } else if (enc_mode <= ENC_M3) {
-        wm_level = is_not_last_layer ? 2 : 0;
+        wm_level = is_not_last_layer ? 3 : 0;
     } else {
         wm_level = 0;
     }
@@ -3504,6 +3504,9 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level) {
         wm_ctrls->six_param_warp_delta                 = 0;
         wm_ctrls->fast_warp_delta_decoupled_search     = 0;
         wm_ctrls->early_term_warp_delta_refine_th_perc = 0;
+        wm_ctrls->six_param_winner_min_pyr             = 0;
+        wm_ctrls->four_param_winner_min_pyr            = 0;
+        wm_ctrls->max_winner_cands                     = 0;
         break;
     case 1:
         wm_ctrls->enabled                              = 1;
@@ -3519,8 +3522,29 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level) {
         wm_ctrls->six_param_warp_delta                 = 1;
         wm_ctrls->fast_warp_delta_decoupled_search     = 0;
         wm_ctrls->early_term_warp_delta_refine_th_perc = 95;
+        wm_ctrls->six_param_winner_min_pyr             = 0;
+        wm_ctrls->four_param_winner_min_pyr            = 0;
+        wm_ctrls->max_winner_cands                     = 0;
         break;
     case 2:
+        wm_ctrls->enabled                              = 1;
+        wm_ctrls->warpmv                               = 1;
+        wm_ctrls->warp_newmv                           = 1;
+        wm_ctrls->warp_causal                          = 1;
+        wm_ctrls->warp_newmv_delta                     = 1;
+        wm_ctrls->warp_extend                          = 0;
+        wm_ctrls->refinement_iterations                = 8;
+        wm_ctrls->warp_search_method                   = WARP_SEARCH_DIAMOND;
+        wm_ctrls->warpmv_mvd_refs                      = 0;
+        wm_ctrls->warpmv_mvd_fullpel                   = 0;
+        wm_ctrls->six_param_warp_delta                 = 0;
+        wm_ctrls->fast_warp_delta_decoupled_search     = 0;
+        wm_ctrls->early_term_warp_delta_refine_th_perc = 95;
+        wm_ctrls->six_param_winner_min_pyr             = 0;
+        wm_ctrls->four_param_winner_min_pyr            = 4;
+        wm_ctrls->max_winner_cands                     = 6;
+        break;
+    case 3:
         wm_ctrls->enabled                              = 1;
         wm_ctrls->warpmv                               = 1;
         wm_ctrls->warp_newmv                           = 1;
@@ -3534,8 +3558,11 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level) {
         wm_ctrls->six_param_warp_delta                 = 0;
         wm_ctrls->fast_warp_delta_decoupled_search     = 0;
         wm_ctrls->early_term_warp_delta_refine_th_perc = 95;
+        wm_ctrls->six_param_winner_min_pyr             = 0;
+        wm_ctrls->four_param_winner_min_pyr            = 0;
+        wm_ctrls->max_winner_cands                     = 0;
         break;
-    case 3:
+    case 4:
         wm_ctrls->enabled                              = 1;
         wm_ctrls->warpmv                               = 1;
         wm_ctrls->warp_newmv                           = 1;
@@ -3549,6 +3576,9 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level) {
         wm_ctrls->six_param_warp_delta                 = 0;
         wm_ctrls->fast_warp_delta_decoupled_search     = 0;
         wm_ctrls->early_term_warp_delta_refine_th_perc = 95;
+        wm_ctrls->six_param_winner_min_pyr             = 0;
+        wm_ctrls->four_param_winner_min_pyr            = 0;
+        wm_ctrls->max_winner_cands                     = 0;
         break;
     case MAX_WARP_LVL:
         wm_ctrls->enabled                              = 1;
@@ -3564,6 +3594,9 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level) {
         wm_ctrls->six_param_warp_delta                 = 0;
         wm_ctrls->fast_warp_delta_decoupled_search     = 0;
         wm_ctrls->early_term_warp_delta_refine_th_perc = 95;
+        wm_ctrls->six_param_winner_min_pyr             = 0;
+        wm_ctrls->four_param_winner_min_pyr            = 0;
+        wm_ctrls->max_winner_cands                     = 0;
         break;
     default:
         assert(0);
