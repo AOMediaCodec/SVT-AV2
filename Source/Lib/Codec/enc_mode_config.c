@@ -3537,10 +3537,10 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level) {
         wm_ctrls->warp_search_method                   = WARP_SEARCH_DIAMOND;
         wm_ctrls->warpmv_mvd_refs                      = 0;
         wm_ctrls->warpmv_mvd_fullpel                   = 0;
-        wm_ctrls->six_param_warp_delta                 = 0;
+        wm_ctrls->six_param_warp_delta                 = 1;
         wm_ctrls->fast_warp_delta_decoupled_search     = 0;
         wm_ctrls->early_term_warp_delta_refine_th_perc = 95;
-        wm_ctrls->six_param_winner_min_pyr             = 0;
+        wm_ctrls->six_param_winner_min_pyr             = 3;
         wm_ctrls->four_param_winner_min_pyr            = 4;
         wm_ctrls->max_winner_cands                     = 6;
         break;
