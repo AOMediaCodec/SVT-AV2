@@ -5148,17 +5148,17 @@ static AVM_INLINE CFL_ALLOWED_FOR_SDP_TYPE is_cfl_allowed_for_sdp(
    return true;
  }
 
-// static INLINE void txfm_partition_update(TXFM_CONTEXT *above_ctx,
-//                                          TXFM_CONTEXT *left_ctx,
-//                                          TX_SIZE tx_size, TX_SIZE txb_size) {
-//   const int bh = tx_size_high_unit[txb_size];
-//   const int bw = tx_size_wide_unit[txb_size];
-//   const uint8_t txw = tx_size_wide[tx_size];
-//   const uint8_t txh = tx_size_high[tx_size];
-//   int i;
-//   for (i = 0; i < bh; ++i) left_ctx[i] = txh;
-//   for (i = 0; i < bw; ++i) above_ctx[i] = txw;
-// }
+static INLINE void txfm_partition_update(TXFM_CONTEXT *above_ctx,
+                                         TXFM_CONTEXT *left_ctx,
+                                         TX_SIZE tx_size, TX_SIZE txb_size) {
+  const int bh = tx_size_high_unit[txb_size];
+  const int bw = tx_size_wide_unit[txb_size];
+  const uint8_t txw = tx_size_wide[tx_size];
+  const uint8_t txh = tx_size_high[tx_size];
+  int i;
+  for (i = 0; i < bh; ++i) left_ctx[i] = txh;
+  for (i = 0; i < bw; ++i) above_ctx[i] = txw;
+}
 
 static INLINE TX_SIZE get_sqr_tx_size(int tx_dim) {
   switch (tx_dim) {
@@ -5431,28 +5431,28 @@ static INLINE int allow_tx_vertM_split(BLOCK_SIZE bsize, TX_SIZE max_tx_size) {
   return sub_tx_size != TX_INVALID && sub_tx_size_m != TX_INVALID;
 }
 
-// static INLINE int use_tx_partition(TX_PARTITION_TYPE partition,
-//                                    BLOCK_SIZE bsize, TX_SIZE max_tx_size) {
-//   const int allow_horz = allow_tx_horz_split(bsize, max_tx_size);
-//   const int allow_vert = allow_tx_vert_split(bsize, max_tx_size);
-//   const int allow_horz4 = allow_tx_horz4_split(bsize, max_tx_size);
-//   const int allow_vert4 = allow_tx_vert4_split(bsize, max_tx_size);
-//   const int allow_horzM = allow_tx_horzM_split(bsize, max_tx_size);
-//   const int allow_vertM = allow_tx_vertM_split(bsize, max_tx_size);
-//   switch (partition) {
-//     case TX_PARTITION_NONE: return 1;
-//     case TX_PARTITION_SPLIT: return (allow_horz && allow_vert);
-//     case TX_PARTITION_HORZ: return allow_horz;
-//     case TX_PARTITION_VERT: return allow_vert;
-//     case TX_PARTITION_HORZ4: return allow_horz4;
-//     case TX_PARTITION_VERT4: return allow_vert4;
-//     case TX_PARTITION_HORZ5: return allow_horzM;
-//     case TX_PARTITION_VERT5: return allow_vertM;
-//     default: assert(0);
-//   }
-//   assert(0);
-//   return 0;
-// }
+static INLINE int use_tx_partition(TX_PARTITION_TYPE partition,
+                                   BLOCK_SIZE bsize, TX_SIZE max_tx_size) {
+  const int allow_horz = allow_tx_horz_split(bsize, max_tx_size);
+  const int allow_vert = allow_tx_vert_split(bsize, max_tx_size);
+  const int allow_horz4 = allow_tx_horz4_split(bsize, max_tx_size);
+  const int allow_vert4 = allow_tx_vert4_split(bsize, max_tx_size);
+  const int allow_horzM = allow_tx_horzM_split(bsize, max_tx_size);
+  const int allow_vertM = allow_tx_vertM_split(bsize, max_tx_size);
+  switch (partition) {
+    case TX_PARTITION_NONE: return 1;
+    case TX_PARTITION_SPLIT: return (allow_horz && allow_vert);
+    case TX_PARTITION_HORZ: return allow_horz;
+    case TX_PARTITION_VERT: return allow_vert;
+    case TX_PARTITION_HORZ4: return allow_horz4;
+    case TX_PARTITION_VERT4: return allow_vert4;
+    case TX_PARTITION_HORZ5: return allow_horzM;
+    case TX_PARTITION_VERT5: return allow_vertM;
+    default: assert(0);
+  }
+  assert(0);
+  return 0;
+}
 
 // // Compute the next partition in the direction of the sb_type stored in the mi
 // // array, starting with bsize.

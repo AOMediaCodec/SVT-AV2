@@ -256,7 +256,6 @@ static void copy_qcoeffs(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* 
                          uint32_t blk_coded_area_uv) {
     const BlockGeom*   blk_geom        = ctx->blk_geom;
     PictureBufferDesc* coeff_buffer_sb = pcs->ppcs->enc_dec_ptr->quantized_coeff[ctx->sb_index];
-    const uint8_t      tx_depth        = blk_ptr->block_mi.tx_depth;
     const uint8_t      txb_itr         = ctx->txb_itr;
     const uint8_t      uv_pass         = txb_itr == 0;
 
@@ -264,7 +263,7 @@ static void copy_qcoeffs(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* 
     int32_t* md_coeff = ((int32_t*)blk_ptr->coeff_tmp->y_buffer) + blk_coded_area;
 
     if ((blk_ptr->y_has_coeff & (1 << txb_itr))) {
-        const TxSize tx_size   = tx_depth_to_tx_size[tx_depth][blk_geom->bsize];
+        const TxSize tx_size   = blk_size_to_tx_size[blk_geom->bsize];
         const int    tx_width  = SV1_tx_size_wide[tx_size];
         const int    tx_height = SV1_tx_size_high[tx_size];
         svt_memcpy(ep_coeff, md_coeff, sizeof(int32_t) * tx_height * tx_width);
@@ -299,7 +298,6 @@ static void copy_coeff_eob_to_cb_buffer(PictureControlSet* pcs, EncDecContext* c
     const BlockGeom*   blk_geom        = ctx->blk_geom;
     PictureBufferDesc* coeff_buffer_sb = pcs->ppcs->enc_dec_ptr->quantized_coeff[ctx->sb_index];
     CB_COEFF_BUFFER*   cb              = &pcs->coeff_buffer_base[ctx->sb_index];
-    const uint8_t      tx_depth        = blk_ptr->block_mi.tx_depth;
     const uint8_t      txb_itr         = ctx->txb_itr;
     const uint8_t      uv_pass         = txb_itr == 0;
 
@@ -307,7 +305,7 @@ static void copy_coeff_eob_to_cb_buffer(PictureControlSet* pcs, EncDecContext* c
     // (update_coef). The chroma offset below still advances unconditionally, as this
     // function is its only updater.
     if (!pcs->cdf_ctrl.update_coef) {
-        const TxSize tx_size   = tx_depth_to_tx_size[tx_depth][blk_geom->bsize];
+        const TxSize tx_size   = blk_size_to_tx_size[blk_geom->bsize];
         const int    tx_width  = SV1_tx_size_wide[tx_size];
         const int    tx_height = SV1_tx_size_high[tx_size];
         const int    luma_off  = (int)ctx->coded_area_sb;
@@ -316,7 +314,36 @@ static void copy_coeff_eob_to_cb_buffer(PictureControlSet* pcs, EncDecContext* c
         svt_memcpy(cb->tcoeff[0] + luma_off,
                    (const int32_t*)coeff_buffer_sb->y_buffer + luma_off,
                    (size_t)tx_width * tx_height * sizeof(int32_t));
+#if TXS_MOD_0
+        // blocks[] holds block-relative 4x4 indices covering every TU of the block, so the
+        // scatter must be done once, from the block base offset. ctx->coded_area_sb advances
+        // per TU; redoing it at txb_itr > 0 shifts all eobs by one TU and clobbers the next
+        // TU's eob (e.g. BLOCK_64X128 / 128X128), corrupting the bitstream.
+        if (txb_itr == 0) {
+            MACROBLOCKD*     xd     = &ctx->md_ctx->av2x->e_mbd;
+            const AV2_COMMON* cm    = pcs->ppcs->av2_cm;
+            const BLOCK_SIZE bsize  = blk_ptr->mbmi.sb_type[xd->tree_type == CHROMA_PART];
+            const int        mi_row = (int)(ctx->blk_org_y >> 2);
+            const int        mi_col = (int)(ctx->blk_org_x >> 2);
+            const int        bh     = mi_size_high[bsize];
+            const int        bw     = mi_size_wide[bsize];
+            xd->mi_row            = mi_row;
+            xd->mi_col            = mi_col;
+            xd->mb_to_top_edge    = -GET_MV_SUBPEL(mi_row * MI_SIZE);
+            xd->mb_to_bottom_edge = GET_MV_SUBPEL((cm->mi_params.mi_rows - bh - mi_row) * MI_SIZE);
+            xd->mb_to_left_edge   = -GET_MV_SUBPEL(mi_col * MI_SIZE);
+            xd->mb_to_right_edge  = GET_MV_SUBPEL((cm->mi_params.mi_cols - bw - mi_col) * MI_SIZE);
+
+            int          blocks[MAX_TXBS_PER_BLOCK];
+            const int    n_txbs = svt_av2_get_txb_block_indices(xd, &blk_ptr->mbmi, AVM_PLANE_Y, blocks, MAX_TXBS_PER_BLOCK);
+            assert(n_txbs > 0);
+            for (int i = 0; i < n_txbs; ++i) {
+                cb->eobs[0][txb_off + blocks[i]] = blk_ptr->eob_per_tx[0][i];
+            }
+        }
+#else
         cb->eobs[0][txb_off] = blk_ptr->eob.y[txb_itr];
+#endif
 
         if (ctx->md_ctx->has_uv && uv_pass) {
             // Use the chroma-merged bsize_base here (not blk_geom->bsize, this block's own possibly
@@ -437,20 +464,20 @@ void update_coeff_cdf(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk
     ModeDecisionContext* md_ctx          = ctx->md_ctx;
     const BlockGeom*     blk_geom        = ctx->blk_geom;
     PictureBufferDesc*   coeff_buffer_sb = pcs->ppcs->enc_dec_ptr->quantized_coeff[ctx->sb_index];
-    const uint8_t        tx_depth        = blk_ptr->block_mi.tx_depth;
     const uint8_t        txb_itr         = ctx->txb_itr;
     const uint8_t        uv_pass         = ctx->txb_itr == 0;
     const uint16_t       tile_idx        = ctx->tile_index;
     const int            is_inter        = SV1_is_inter_block(&blk_ptr->block_mi);
-    const TxSize         tx_size         = tx_depth_to_tx_size[tx_depth][blk_geom->bsize];
+    const TxSize         tx_size         = blk_size_to_tx_size[blk_geom->bsize];
     const int            tx_width        = SV1_tx_size_wide[tx_size];
     const int            tx_height       = SV1_tx_size_high[tx_size];
     const BlockSize      bsize_base_av1  = av2_to_av1_bsize[blk_ptr->mbmi.chroma_ref_info.bsize_base];
     const TxSize         tx_size_uv      = svt_av2_get_max_uv_txsize(bsize_base_av1, 1, 1);
     const int            tx_width_uv     = SV1_tx_size_wide[tx_size_uv];
     const int            tx_height_uv    = SV1_tx_size_high[tx_size_uv];
-    const uint16_t       txb_origin_x    = ctx->blk_org_x + tx_org[blk_geom->bsize][is_inter][tx_depth][txb_itr].x;
-    const uint16_t       txb_origin_y    = ctx->blk_org_y + tx_org[blk_geom->bsize][is_inter][tx_depth][txb_itr].y;
+    const Position       txb_offset      = svt_aom_get_txb_org(blk_geom->bsize, txb_itr);
+    const uint16_t       txb_origin_x    = ctx->blk_org_x + txb_offset.x;
+    const uint16_t       txb_origin_y    = ctx->blk_org_y + txb_offset.y;
     const uint32_t       chroma_org_x    = blk_ptr->mbmi.chroma_ref_info.mi_col_chroma_base << MI_SIZE_LOG2;
     const uint32_t       chroma_org_y    = blk_ptr->mbmi.chroma_ref_info.mi_row_chroma_base << MI_SIZE_LOG2;
 
@@ -618,20 +645,19 @@ void update_coeff_cdf(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk
 static void update_dc_sign_neighbor_arrays(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_ptr) {
     ModeDecisionContext* md_ctx         = ctx->md_ctx;
     const BlockGeom*     blk_geom       = ctx->blk_geom;
-    const uint8_t        tx_depth       = blk_ptr->block_mi.tx_depth;
     const uint8_t        txb_itr        = ctx->txb_itr;
     const uint8_t        uv_pass        = ctx->txb_itr == 0;
     const uint16_t       tile_idx       = ctx->tile_index;
-    const int            is_inter       = SV1_is_inter_block(&blk_ptr->block_mi);
-    const TxSize         tx_size        = tx_depth_to_tx_size[tx_depth][blk_geom->bsize];
+    const TxSize         tx_size        = blk_size_to_tx_size[blk_geom->bsize];
     const int            tx_width       = SV1_tx_size_wide[tx_size];
     const int            tx_height      = SV1_tx_size_high[tx_size];
     const BlockSize      bsize_base_av1 = av2_to_av1_bsize[blk_ptr->mbmi.chroma_ref_info.bsize_base];
     const TxSize         tx_size_uv     = svt_av2_get_max_uv_txsize(bsize_base_av1, 1, 1);
     const int            tx_width_uv    = SV1_tx_size_wide[tx_size_uv];
     const int            tx_height_uv   = SV1_tx_size_high[tx_size_uv];
-    const uint16_t       txb_origin_x   = ctx->blk_org_x + tx_org[blk_geom->bsize][is_inter][tx_depth][txb_itr].x;
-    const uint16_t       txb_origin_y   = ctx->blk_org_y + tx_org[blk_geom->bsize][is_inter][tx_depth][txb_itr].y;
+    const Position       tx_off         = svt_aom_get_txb_org(blk_geom->bsize, txb_itr);
+    const uint16_t       txb_origin_x   = ctx->blk_org_x + tx_off.x;
+    const uint16_t       txb_origin_y   = ctx->blk_org_y + tx_off.y;
     const uint32_t       chroma_org_x   = blk_ptr->mbmi.chroma_ref_info.mi_col_chroma_base << MI_SIZE_LOG2;
     const uint32_t       chroma_org_y   = blk_ptr->mbmi.chroma_ref_info.mi_row_chroma_base << MI_SIZE_LOG2;
 
@@ -734,9 +760,8 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
     }
 
     // Initialize the Transform Loop
-    const uint8_t  tx_depth  = blk_ptr->block_mi.tx_depth;
-    const uint16_t txb_count = tx_blocks_per_depth[blk_geom->bsize][tx_depth];
-    const TxSize   tx_size   = tx_depth_to_tx_size[tx_depth][blk_geom->bsize];
+    const uint16_t txb_count = tx_blocks_per_bsize[blk_geom->bsize];
+    const TxSize   tx_size   = blk_size_to_tx_size[blk_geom->bsize];
     const int      tx_width  = SV1_tx_size_wide[tx_size];
     const int      tx_height = SV1_tx_size_high[tx_size];
     // Use the chroma-merged bsize_base (not this block's own, possibly narrow, blk_geom->bsize) to

@@ -2378,7 +2378,8 @@ typedef struct macroblockd {
   /*! \brief Flag to decide whether CFL is allowed for a particular chroma
    * block as passed down from the parent tree */
   CFL_ALLOWED_FOR_SDP_TYPE is_cfl_allowed_in_sdp;
-  /*! \brief Flag to indicate whether reduced transform partition mode is on */
+  /*! \brief Flag to indicate whether reduced transform partition mode is on and
+   * is the same as `cm->seq_params.reduced_tx_part_set` */
   int reduced_tx_part_set;
 } MACROBLOCKD;
 
@@ -2448,7 +2449,7 @@ static PRIMARY_TX_TYPE intra_mode_to_tx_type(const MB_MODE_INFO *mbmi,
   return _intra_mode_to_tx_type[mode];
 }
 
-// static INLINE int is_rect_tx(TX_SIZE tx_size) { return tx_size >= TX_SIZES; }
+static INLINE int is_rect_tx(TX_SIZE tx_size) { return tx_size >= TX_SIZES; }
 
 static INLINE int block_signals_txsize(BLOCK_SIZE bsize) {
   return bsize > BLOCK_4X4;
@@ -2623,16 +2624,16 @@ static INLINE int get_ext_tx_types(TX_SIZE tx_size, int is_inter,
                   : av2_num_ext_tx_set_intra[set_type];
 }
 
-// static INLINE TX_SIZE tx_size_from_tx_mode(BLOCK_SIZE bsize, TX_MODE tx_mode) {
-//   const TX_SIZE largest_tx_size = tx_mode_to_biggest_tx_size[tx_mode];
-//   const TX_SIZE max_rect_tx_size = max_txsize_rect_lookup[bsize];
-//   if (bsize == BLOCK_4X4)
-//     return AVMMIN(max_txsize_lookup[bsize], largest_tx_size);
-//   if (txsize_sqr_map[max_rect_tx_size] <= largest_tx_size)
-//     return max_rect_tx_size;
-//   else
-//     return largest_tx_size;
-// }
+static INLINE TX_SIZE tx_size_from_tx_mode(BLOCK_SIZE bsize, TX_MODE tx_mode) {
+  const TX_SIZE largest_tx_size = tx_mode_to_biggest_tx_size[tx_mode];
+  const TX_SIZE max_rect_tx_size = max_txsize_rect_lookup[bsize];
+  if (bsize == BLOCK_4X4)
+    return AVMMIN(max_txsize_lookup[bsize], largest_tx_size);
+  if (txsize_sqr_map[max_rect_tx_size] <= largest_tx_size)
+    return max_rect_tx_size;
+  else
+    return largest_tx_size;
+}
 
 static const uint8_t mode_to_angle_map[] = {
   0, 90, 180, 45, 135, 113, 157, 203, 67, 0, 0, 0, 0,

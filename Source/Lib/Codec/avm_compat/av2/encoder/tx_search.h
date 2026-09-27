@@ -14,6 +14,10 @@
 #define AVM_AV2_ENCODER_TRANSFORM_SEARCH_H_
 
 // #include "av2/encoder/encoder.h"
+#include "av2/common/av2_common_int.h"
+#include "av2/common/blockd.h"
+#include "av2/encoder/block.h"
+#include "svt_av2_debug_macros.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -92,7 +96,7 @@ enum {
   FTXS_USE_TRANSFORM_DOMAIN = 1 << 2
 } UENUM1BYTE(FAST_TX_SEARCH_MODE);
 
-#if 0
+#if 0 // get_split4_partition() is provided by av2/common/av2_common_int.h
 /*
 Gets the type to signal for the 4 way split tree in the tx partition
 type signaling.
@@ -111,6 +115,7 @@ static INLINE int get_split4_partition(TX_PARTITION_TYPE partition) {
   }
   return 0;
 }
+#endif
 
 static AVM_INLINE int inter_tx_partition_cost(const MACROBLOCK *const x,
                                               TX_PARTITION_TYPE partition,
@@ -221,8 +226,6 @@ static AVM_INLINE int tx_size_cost(const MACROBLOCK *const x, BLOCK_SIZE bsize,
   const TX_SIZE max_tx_size = max_txsize_rect_lookup[bsize];
   return intra_tx_partition_cost(x, mbmi->tx_partition_type[0], max_tx_size);
 }
-
-#endif
 static AVM_INLINE int skip_cctx_eval_based_on_eob(int plane, int is_inter,
                                                   uint16_t eob_c1,
                                                   CctxType cctx_type) {
@@ -231,7 +234,7 @@ static AVM_INLINE int skip_cctx_eval_based_on_eob(int plane, int is_inter,
   if (eob_c1 == 1 && !is_inter && cctx_type != CCTX_NONE) return 1;
   return 0;
 }
-#if 0
+#if USE_AV2_TXS
 
 /*!\brief Transform type search for luma macroblock with fixed transform size.
  *
@@ -252,7 +255,7 @@ static AVM_INLINE int skip_cctx_eval_based_on_eob(int plane, int is_inter,
                                 should be skipped
  * \return       An int64_t value that is the best RD cost found.
  */
-int64_t av2_uniform_txfm_yrd(const AV2_COMP *const cpi, MACROBLOCK *x,
+int64_t av2_uniform_txfm_yrd(const AV2_COMMON *const cm, MACROBLOCK *x,
                              RD_STATS *rd_stats, int64_t ref_best_rd,
                              BLOCK_SIZE bs, TX_SIZE tx_size,
                              FAST_TX_SEARCH_MODE ftxs_mode, int skip_trellis);
@@ -276,10 +279,9 @@ int64_t av2_uniform_txfm_yrd(const AV2_COMP *const cpi, MACROBLOCK *x,
  * Nothing is returned. The selected transform size and type will be saved
  * in the MB_MODE_INFO structure.
  */
-void av2_pick_recursive_tx_size_type_yrd(const AV2_COMP *cpi, MACROBLOCK *x,
+void av2_pick_recursive_tx_size_type_yrd(const AV2_COMMON *cm, MACROBLOCK *x,
                                          RD_STATS *rd_stats, BLOCK_SIZE bsize,
                                          uint8_t enable_modelrd_tx_prune,
-
                                          int64_t ref_best_rd);
 
 /*!\brief Uniform transform size and type search.
@@ -300,9 +302,18 @@ void av2_pick_recursive_tx_size_type_yrd(const AV2_COMP *cpi, MACROBLOCK *x,
  * Nothing is returned. The selected transform size and type will be saved
  * in the MB_MODE_INFO structure.
  */
-void av2_pick_uniform_tx_size_type_yrd(const AV2_COMP *const cpi, MACROBLOCK *x,
+void av2_pick_uniform_tx_size_type_yrd(const AV2_COMMON *const cm, MACROBLOCK *x,
                                        RD_STATS *rd_stats, BLOCK_SIZE bs,
                                        int64_t ref_best_rd);
+
+// Uniform (VP9-style) transform partition and type search for the luma block;
+// the intra TXS entry point.
+void choose_tx_size_type_from_rd(const AV2_COMMON *const cm, MACROBLOCK *x,
+                                 RD_STATS *rd_stats, int64_t ref_best_rd,
+                                 BLOCK_SIZE bs);
+#endif // USE_AV2_TXS
+
+#if 0
 
 /*!\brief Chroma block transform search.
  *

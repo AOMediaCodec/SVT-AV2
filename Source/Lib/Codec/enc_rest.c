@@ -335,7 +335,7 @@ void svt_aom_lr_set_block_txskip(AV2_COMMON* av2cm, const EcBlkStruct* blk, int 
                         }
                         const int     tu_r = mr + blk_row;
                         const int     tu_c = mc + blk_col;
-                        const uint8_t val  = (uint8_t)(skp || blk->eob.y[t] == 0);
+                        const uint8_t val  = (uint8_t)(skp || blk->eob_per_tx[0][t] == 0);
                         for (int rr = 0; rr < nr; ++rr) {
                             for (int cc = 0; cc < nc; ++cc) {
                                 const uint32_t idx = (uint32_t)(tu_r + rr) * lstride + (tu_c + cc);
@@ -353,9 +353,9 @@ void svt_aom_lr_set_block_txskip(AV2_COMMON* av2cm, const EcBlkStruct* blk, int 
 
     // CHROMA: whole-block from the first-TU eob (single chroma TU per block).
     av2_init_txk_skip_array(
-        av2cm, mr, mc, bs, (uint8_t)(skp || blk->eob.u[0] == 0), SHARED_PART, &m->chroma_ref_info, 1, 2);
+        av2cm, mr, mc, bs, (uint8_t)(skp || blk->eob_per_tx[1][0] == 0), SHARED_PART, &m->chroma_ref_info, 1, 2);
     av2_init_txk_skip_array(
-        av2cm, mr, mc, bs, (uint8_t)(skp || blk->eob.v[0] == 0), SHARED_PART, &m->chroma_ref_info, 2, 3);
+        av2cm, mr, mc, bs, (uint8_t)(skp || blk->eob_per_tx[2][0] == 0), SHARED_PART, &m->chroma_ref_info, 2, 3);
 }
 
 // ===================================================================================================

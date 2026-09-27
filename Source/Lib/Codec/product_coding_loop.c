@@ -141,17 +141,16 @@ static void update_ctx_na_from_blk(PictureControlSet* pcs, ModeDecisionContext* 
     svt_aom_neighbor_array_unit_mode_write_pu(
         ctx->leaf_partition_na, (uint8_t*)&left, org_x, org_y, bwidth, bheight, NEIGHBOR_ARRAY_UNIT_LEFT_MASK);
     if (ctx->rate_est_ctrls.update_skip_ctx_dc_sign_ctx) {
-        const uint8_t  tx_depth     = ctx->blk_ptr->block_mi.tx_depth;
-        const uint16_t txb_count    = tx_blocks_per_depth[bsize][tx_depth];
-        const TxSize   tx_size      = tx_depth_to_tx_size[tx_depth][bsize];
+        const uint16_t txb_count    = tx_blocks_per_bsize[bsize];
+        const TxSize   tx_size      = blk_size_to_tx_size[bsize];
         const int      tx_width     = SV1_tx_size_wide[tx_size];
         const int      tx_height    = SV1_tx_size_high[tx_size];
         const TxSize   tx_size_uv   = av1_get_max_uv_txsize(bsize, 1, 1);
         const int      tx_width_uv  = SV1_tx_size_wide[tx_size_uv];
         const int      tx_height_uv = SV1_tx_size_high[tx_size_uv];
         for (uint8_t txb_itr = 0; txb_itr < txb_count; txb_itr++) {
-            const Position txb_org             = {org_x + tx_org[bsize][is_inter][tx_depth][txb_itr].x,
-                                                  org_y + tx_org[bsize][is_inter][tx_depth][txb_itr].y};
+            const Position txb_offset          = svt_aom_get_txb_org(bsize, txb_itr);
+            const Position txb_org             = {org_x + txb_offset.x, org_y + txb_offset.y};
             uint8_t        dc_sign_level_coeff = (uint8_t)ctx->blk_ptr->quant_dc.y[txb_itr];
             svt_aom_neighbor_array_unit_mode_write_pu(ctx->luma_dc_sign_level_coeff_na,
                                                       (uint8_t*)&dc_sign_level_coeff,
@@ -170,11 +169,10 @@ static void update_ctx_na_from_blk(PictureControlSet* pcs, ModeDecisionContext* 
                 tx_height,
                 NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
 
-            if (has_chroma && ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1 && (tx_depth == 0 || txb_itr == 0)) {
+            if (has_chroma && ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1) {
                 const int      org_x_uv   = pc_tree->chroma_ref_info.mi_col_chroma_base << MI_SIZE_LOG2;
                 const int      org_y_uv   = pc_tree->chroma_ref_info.mi_row_chroma_base << MI_SIZE_LOG2;
-                const Position txb_org_uv = {org_x_uv + tx_org[bsize][is_inter][tx_depth][txb_itr].x,
-                                             org_y_uv + tx_org[bsize][is_inter][tx_depth][txb_itr].y};
+                const Position txb_org_uv = {org_x_uv + txb_offset.x, org_y_uv + txb_offset.y};
                 //  Update chroma CB cbf and Dc context
                 uint8_t dc_sign_level_coeff_cb = (uint8_t)ctx->blk_ptr->quant_dc.u[txb_itr];
                 svt_aom_neighbor_array_unit_mode_write_pu(ctx->cb_dc_sign_level_coeff_na,
@@ -198,7 +196,7 @@ static void update_ctx_na_from_blk(PictureControlSet* pcs, ModeDecisionContext* 
         }
     }
     if (pcs->ppcs->frm_hdr.tx_mode == TX_MODE_SELECT) {
-        uint8_t      tx_size = tx_depth_to_tx_size[ctx->blk_ptr->block_mi.tx_depth][bsize];
+        uint8_t      tx_size = blk_size_to_tx_size[bsize];
         TXFM_CONTEXT bw      = SV1_tx_size_wide[tx_size];
         TXFM_CONTEXT bh      = SV1_tx_size_high[tx_size];
 
@@ -684,15 +682,15 @@ static void md_update_all_neighbour_arrays_recursive(PictureControlSet* pcs, Mod
 #if !TEMP_NO_RECON
 static void av1_perform_inverse_transform_recon(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                                 ModeDecisionCandidateBuffer* cand_bf, const BlockGeom* blk_geom) {
-    const uint8_t  tx_depth       = cand_bf->cand->block_mi.tx_depth;
-    const uint32_t tu_total_count = tx_blocks_per_depth[ctx->blk_geom->bsize][tx_depth];
+    const uint32_t tu_total_count = tx_blocks_per_bsize[ctx->blk_geom->bsize];
     uint32_t       txb_itr        = 0;
     uint32_t       txb_1d_offset = 0, txb_1d_offset_uv = 0;
     const bool     is_inter = SV1_is_inter_mode(cand_bf->cand->block_mi.mode) || cand_bf->cand->block_mi.use_intrabc;
     do {
-        const uint32_t txb_origin_x = tx_org[ctx->blk_geom->bsize][is_inter][tx_depth][txb_itr].x;
-        const uint32_t txb_origin_y = tx_org[ctx->blk_geom->bsize][is_inter][tx_depth][txb_itr].y;
-        TxSize         tx_size      = tx_depth_to_tx_size[tx_depth][blk_geom->bsize];
+        const Position txb_offset   = svt_aom_get_txb_org(ctx->blk_geom->bsize, (uint16_t)txb_itr);
+        const uint32_t txb_origin_x = txb_offset.x;
+        const uint32_t txb_origin_y = txb_offset.y;
+        TxSize         tx_size      = blk_size_to_tx_size[blk_geom->bsize];
         const int      txb_width    = SV1_tx_size_wide[tx_size];
         const int      txb_height   = SV1_tx_size_high[tx_size];
         ;
@@ -708,8 +706,8 @@ static void av1_perform_inverse_transform_recon(PictureControlSet* pcs, ModeDeci
         if (ctx->bypass_encdec && ctx->pd_pass == PD_PASS_1) {
             if (ctx->fixed_partition) {
                 svt_aom_get_recon_pic(pcs, &recon_buffer, ctx->hbd_md);
-                uint16_t org_x  = ctx->blk_org_x + tx_org[blk_geom->bsize][is_inter][tx_depth][txb_itr].x;
-                uint16_t org_y  = ctx->blk_org_y + tx_org[blk_geom->bsize][is_inter][tx_depth][txb_itr].y;
+                uint16_t org_x  = ctx->blk_org_x + txb_offset.x;
+                uint16_t org_y  = ctx->blk_org_y + txb_offset.y;
                 rec_luma_offset = (org_y)*recon_buffer->y_stride + (org_x);
 
                 uint32_t round_origin_x = ROUND_UV(org_x); // for Chroma blocks with size of 4
@@ -745,7 +743,7 @@ static void av1_perform_inverse_transform_recon(PictureControlSet* pcs, ModeDeci
         }
 
         //CHROMA
-        if (ctx->has_uv && (tx_depth == 0 || txb_itr == 0)) {
+        if (ctx->has_uv) {
             if (ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1) {
                 const TxSize   tx_size_uv        = av1_get_max_uv_txsize(blk_geom->bsize, 1, 1);
                 const uint32_t chroma_txb_width  = SV1_tx_size_wide[tx_size_uv];
@@ -819,7 +817,6 @@ static void av1_perform_inverse_transform_recon(PictureControlSet* pcs, ModeDeci
  * Coding Loop - Fast Loop Initialization
  *******************************************/
 static void product_coding_loop_init_fast_loop(PictureControlSet* pcs, ModeDecisionContext* ctx) {
-    ctx->tx_depth = ctx->blk_ptr->block_mi.tx_depth = 0;
     // Generate Split, Skip and intra mode contexts for the rate estimation
     svt_aom_coding_loop_context_generation(pcs, ctx);
 
@@ -1269,7 +1266,6 @@ static void md_stage_0(PictureControlSet* pcs, ModeDecisionContext* ctx,
 
             ModeDecisionCandidateBuffer* cand_bf = cand_bf_ptr_array_base[highest_cost_index];
             ModeDecisionCandidate*       cand = cand_bf->cand = &fast_candidate_array[cand_idx];
-            cand->block_mi.tx_depth = 0;
             // Note the cand->mbmi hasn't been copied to ctx->av2x->e_mbd yet
             set_default_interp_filters(
                 &cand->mbmi, pcs->ppcs->av2_cm, &ctx->av2x->e_mbd, pcs->ppcs->av2_cm->features.interp_filter);
@@ -2567,6 +2563,9 @@ void svt_aom_move_blk_data(BlkStruct* src, EcBlkStruct* dst) {
     svt_memcpy(dst->tx_type, src->tx_type, sizeof(src->tx_type[0]) * MAX_TXB_COUNT);
     svt_memcpy(dst->cctx_type, src->cctx_type, sizeof(src->cctx_type[0]) * MAX_TXB_COUNT_UV);
     dst->tx_type_uv = src->tx_type_uv;
+    svt_memcpy(dst->tx_type_map, src->tx_type_map, sizeof(src->tx_type_map));
+    svt_memcpy(dst->eob_per_tx, src->eob_per_tx, sizeof(src->eob_per_tx));
+    dst->tx_partition_type = src->tx_partition_type;
 
     dst->qindex = src->qindex;
 
@@ -2655,7 +2654,6 @@ static void search_best_mds3_uv_mode(PictureControlSet* pcs, PictureBufferDesc* 
         cand_array[uv_mode_total_count].block_mi.use_intrabc               = 0;
         cand_array[uv_mode_total_count].block_mi.angle_delta[PLANE_TYPE_Y] = 0;
         cand_array[uv_mode_total_count].block_mi.mode                      = SV1_DC_PRED;
-        cand_array[uv_mode_total_count].block_mi.tx_depth                  = 0;
         cand_array[uv_mode_total_count].block_mi.cfl_alpha_signs           = 0;
         cand_array[uv_mode_total_count].block_mi.cfl_alpha_idx             = 0;
         cand_array[uv_mode_total_count].transform_type[0]                  = MAKE_TX_TYPE_FROM_PRIMARY_TX_TYPE(DCT_DCT);
@@ -2866,7 +2864,6 @@ static void search_best_independent_uv_mode(PictureControlSet* pcs, PictureBuffe
                 cand_array[uv_mode_total_count].block_mi.mode                       = SV1_DC_PRED;
                 cand_array[uv_mode_total_count].block_mi.uv_mode                    = uv_mode;
                 cand_array[uv_mode_total_count].block_mi.angle_delta[PLANE_TYPE_UV] = uv_angle_delta;
-                cand_array[uv_mode_total_count].block_mi.tx_depth                   = 0;
                 cand_array[uv_mode_total_count].block_mi.cfl_alpha_signs            = 0;
                 cand_array[uv_mode_total_count].block_mi.cfl_alpha_idx              = 0;
                 cand_array[uv_mode_total_count].transform_type[0] = MAKE_TX_TYPE_FROM_PRIMARY_TX_TYPE(DCT_DCT);

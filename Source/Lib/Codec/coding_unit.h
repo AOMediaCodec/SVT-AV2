@@ -130,6 +130,10 @@ typedef struct EobData {
     uint16_t v[MAX_TXB_COUNT_UV];
 } EobData;
 
+// Maximum number of transform blocks in one plane of a coding block: a 128x128 block holds
+// four 64x64 units, each of which may be split into up to MAX_TX_PARTITIONS transforms.
+#define MAX_TXBS_PER_BLOCK (4 * MAX_TX_PARTITIONS)
+
 typedef struct BobData {
     uint16_t y[MAX_TXB_COUNT];
     uint16_t u[MAX_TXB_COUNT_UV];
@@ -173,6 +177,11 @@ typedef struct BlkStruct {
     TX_TYPE            tx_type[MAX_TXB_COUNT];
     CctxType           cctx_type[MAX_TXB_COUNT_UV];
     TxType             tx_type_uv;
+#if TXS_MOD_0
+    TX_TYPE tx_type_map[MAX_SB_SQUARE / (TX_SIZE_W_MIN * TX_SIZE_H_MIN)];
+    uint16_t eob_per_tx[MAX_PLANES][MAX_TXBS_PER_BLOCK];
+    TX_PARTITION_TYPE tx_partition_type;
+#endif
     uint16_t           y_has_coeff;
     uint8_t            u_has_coeff;
     uint8_t            v_has_coeff;
@@ -197,6 +206,11 @@ typedef struct EcBlkStruct {
     TX_TYPE      tx_type[MAX_TXB_COUNT];
     CctxType     cctx_type[MAX_TXB_COUNT_UV];
     TxType       tx_type_uv;
+#if TXS_MOD_0
+    TX_TYPE           tx_type_map[MAX_SB_SQUARE / (TX_SIZE_W_MIN * TX_SIZE_H_MIN)];
+    uint16_t          eob_per_tx[MAX_PLANES][MAX_TXBS_PER_BLOCK];
+    TX_PARTITION_TYPE tx_partition_type;
+#endif
     // AV2 palette color index map; luma only (AV2 has no chroma palette)
     uint8_t* color_index_map;
     // AV2 palette color map tokens; per-block instead of avm's per-tile stream

@@ -53,6 +53,8 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCK* x, EntropyCodingContext*
 
 int svt_aom_get_wedge_params_bits(BlockSize bsize);
 
+int svt_av2_get_txb_block_indices(MACROBLOCKD* xd, const MB_MODE_INFO* mbmi, int plane, int* blocks, int max_blocks);
+
 SvtErrorType svt_aom_txb_estimate_coeff_bits(ModeDecisionContext* ctx, uint8_t allow_update_cdf, FRAME_CONTEXT* ec_ctx,
                                              PictureControlSet* pcs, ModeDecisionCandidateBuffer* cand_bf,
                                              uint32_t txb_origin_index, uint32_t txb_chroma_origin_index,

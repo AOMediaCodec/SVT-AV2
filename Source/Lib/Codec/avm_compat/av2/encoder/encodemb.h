@@ -198,8 +198,8 @@ void av2_subtract_txb(MACROBLOCK *x, int plane, BLOCK_SIZE plane_bsize,
                       int frame_width, int frame_height,
                       PRIMARY_TX_TYPE primary_tx_type);
 
-// void av2_subtract_plane(MACROBLOCK *x, BLOCK_SIZE plane_bsize, int plane,
-//                         int frame_width, int frame_height);
+void av2_subtract_plane(MACROBLOCK *x, BLOCK_SIZE plane_bsize, int plane,
+                        int frame_width, int frame_height);
 
 static INLINE void av2_set_txb_context(MACROBLOCK* x, int plane, int block, TX_SIZE tx_size, ENTROPY_CONTEXT* a,
                                        ENTROPY_CONTEXT* l) {

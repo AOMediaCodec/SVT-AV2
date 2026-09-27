@@ -433,6 +433,8 @@ set(avm_compat_files
         avm_compat/av2/encoder/tx_search.c
         avm_compat/av2/encoder/tx_cache.h
         avm_compat/av2/encoder/tx_cache.c
+        avm_compat/av2/encoder/enc_enums.h
+        avm_compat/av2/encoder/rdopt_utils.h
         avm_compat/av2/encoder/hybrid_fwd_txfm.h
         avm_compat/av2/encoder/hybrid_fwd_txfm.c
         avm_compat/av2/encoder/encodetxb.h

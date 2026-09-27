@@ -1559,12 +1559,12 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
     // Set intra-bc level
     uint8_t intrabc_level = 0;
     if (sc_class1) {
-        if (enc_mode <= ENC_M0) {
+            if (enc_mode <= ENC_M0) {
             intrabc_level = is_islice ? 1 : (is_base ? 3 : 0);
-        } else {
+            } else {
             intrabc_level = is_islice ? 2 : 0;
+            }
         }
-    }
     set_intrabc_level(pcs, intrabc_level);
     pcs->av2_cm->features.allow_intrabc = pcs->intrabc_ctrls.enabled;
     // Inter-frame IBC is local-only
@@ -3168,6 +3168,9 @@ uint8_t svt_aom_get_wm_level_default(EncMode enc_mode, uint8_t is_not_last_layer
     } else {
         wm_level = 0;
     }
+#if CHKN_TXS_TEMP
+    wm_level = 0;
+#endif
     return wm_level;
 }
 
@@ -3179,7 +3182,9 @@ uint8_t svt_aom_get_cwp_level_default(EncMode enc_mode) {
     } else {
         cwp_level = 0;
     }
-
+#if CHKN_TXS_TEMP
+    cwp_level = 0;
+#endif
     return cwp_level;
 }
 
@@ -3204,6 +3209,9 @@ uint8_t svt_aom_get_tip_level(EncMode enc_mode) {
     } else {
         tip_level = 2;
     }
+#if CHKN_TXS_TEMP
+    tip_level = 0;
+#endif
     return tip_level;
 }
 
@@ -3310,6 +3318,9 @@ uint8_t svt_aom_get_mrls_level_default(EncMode enc_mode) {
     } else {
         mrls_level = 2;
     }
+#if CHKN_TXS_TEMP
+    mrls_level = 0;
+#endif
     return mrls_level;
 }
 
@@ -3327,6 +3338,9 @@ uint8_t svt_aom_get_mrls_level_allintra(EncMode enc_mode) {
     } else {
         mrls_level = 0;
     }
+#if CHKN_TXS_TEMP
+    mrls_level = 0;
+#endif
     return mrls_level;
 }
 
@@ -3467,7 +3481,9 @@ uint8_t svt_aom_get_jmvd_level_default(EncMode enc_mode) {
     } else {
         jmvd_level = 0;
     }
-
+#if CHKN_TXS_TEMP
+    jmvd_level = 0;
+#endif
     return jmvd_level;
 }
 
@@ -3524,7 +3540,9 @@ uint8_t svt_aom_get_amvd_level_default(EncMode enc_mode) {
     } else {
         amvd_level = 0;
     }
-
+#if CHKN_TXS_TEMP
+    amvd_level = 0;
+#endif
     return amvd_level;
 }
 
@@ -5278,6 +5296,10 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         break;
     }
 
+#if CHKN_TXS_TEMP
+     ctrls->use_sq_only                 = 1;
+#endif
+
     // If only using square blocks, don't skip testing H/V based on their relative rates
     // because only one should be tested anyway and skipping may result in some depths not
     // being properly tested
@@ -5884,7 +5906,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     rtime_alloc_ec_ctx_array(pcs, all_sb);
     //}
 
-    FrameHeader* frm_hdr = &ppcs->frm_hdr;
+    FrameHeader* frm_hdr             = &ppcs->frm_hdr;
 
     // Set Warped Motion level and enabled flag
     pcs->wm_level = 0;
@@ -5899,8 +5921,8 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     pcs->dip_level  = svt_aom_get_intra_dip_level_default(enc_mode);
     // Set flexible MV resolution level
     pcs->flex_mv_level = frame_is_intra_only(av2_cm) ? 0 : svt_aom_get_flex_mv_level_default(enc_mode);
-    pcs->jmvd_level    = svt_aom_get_jmvd_level_default(enc_mode);
-    pcs->amvd_level    = svt_aom_get_amvd_level_default(enc_mode);
+    pcs->jmvd_level = svt_aom_get_jmvd_level_default(enc_mode);
+    pcs->amvd_level = svt_aom_get_amvd_level_default(enc_mode);
 
     bool enable_wm = pcs->wm_level ? 1 : 0;
     if (av2_cm->seq_params.seq_frame_motion_modes_present_flag) {
@@ -5984,6 +6006,9 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     } else {
         pcs->interpolation_search_level = 4;
     }
+#if CHKN_TXS_TEMP
+    pcs->interpolation_search_level = 0;
+#endif
 
     pcs->ppcs->av2_cm->features.interp_filter = SWITCHABLE;
 
@@ -6232,7 +6257,7 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
     rtime_alloc_ec_ctx_array(pcs, all_sb);
     //}
 
-    FrameHeader* frm_hdr = &ppcs->frm_hdr;
+    FrameHeader* frm_hdr             = &ppcs->frm_hdr;
     // Set Warped Motion level and enabled flag
     pcs->wm_level = 0;
 
@@ -6241,8 +6266,8 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
     pcs->dip_level  = svt_aom_get_intra_dip_level_rtc(enc_mode);
     // Set flexible MV resolution level
     pcs->flex_mv_level = frame_is_intra_only(ppcs->av2_cm) ? 0 : svt_aom_get_flex_mv_level_rtc(enc_mode);
-    pcs->jmvd_level    = svt_aom_get_jmvd_level_rtc(enc_mode);
-    pcs->amvd_level    = svt_aom_get_amvd_level_rtc(enc_mode);
+    pcs->jmvd_level = svt_aom_get_jmvd_level_rtc(enc_mode);
+    pcs->amvd_level = svt_aom_get_amvd_level_rtc(enc_mode);
 
     frm_hdr->allow_warped_motion       = 0;
     frm_hdr->is_motion_mode_switchable = 0;
@@ -6491,12 +6516,12 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
 
     pcs->wm_level = 0;
 
-    pcs->cwp_level     = svt_aom_get_cwp_level_allintra(enc_mode);
-    pcs->mrls_level    = svt_aom_get_mrls_level_allintra(enc_mode);
-    pcs->dip_level     = svt_aom_get_intra_dip_level_allintra(enc_mode);
+    pcs->cwp_level  = svt_aom_get_cwp_level_allintra(enc_mode);
+    pcs->mrls_level = svt_aom_get_mrls_level_allintra(enc_mode);
+    pcs->dip_level  = svt_aom_get_intra_dip_level_allintra(enc_mode);
     pcs->flex_mv_level = svt_aom_get_flex_mv_level_allintra(enc_mode);
-    pcs->jmvd_level    = svt_aom_get_jmvd_level_allintra(enc_mode);
-    pcs->amvd_level    = svt_aom_get_amvd_level_allintra(enc_mode);
+    pcs->jmvd_level = svt_aom_get_jmvd_level_allintra(enc_mode);
+    pcs->amvd_level = svt_aom_get_amvd_level_allintra(enc_mode);
 
     pcs->approx_inter_rate = 0;
 

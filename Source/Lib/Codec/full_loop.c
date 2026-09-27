@@ -1287,8 +1287,7 @@ void svt_aom_full_loop_uv(PictureControlSet* pcs, ModeDecisionContext* ctx, Mode
 
     const double effective_ac_bias = get_effective_ac_bias(
         pcs->scs->static_config.ac_bias, pcs->slice_type == I_SLICE, pcs->temporal_layer_index);
-    const uint8_t tx_depth     = cand_bf->cand->block_mi.tx_depth;
-    const TxSize  tx_size      = av1_get_tx_size(ctx->blk_geom->bsize, tx_depth, PLANE_TYPE_Y);
+    const TxSize  tx_size      = av1_get_tx_size(ctx->blk_geom->bsize, PLANE_TYPE_Y);
     const CHROMA_REF_INFO* cri            = &cand_bf->cand->mbmi.chroma_ref_info;
     const BlockSize        bsize_base_av1 = av2_to_av1_bsize[cri->bsize_base];
     const BlockSize        plane_bsize_uv = SV1_get_plane_block_size(bsize_base_av1, 1, 1);
@@ -1300,13 +1299,14 @@ void svt_aom_full_loop_uv(PictureControlSet* pcs, ModeDecisionContext* ctx, Mode
     const bool    is_inter = (SV1_is_inter_mode(cand_bf->cand->block_mi.mode) || cand_bf->cand->block_mi.use_intrabc)
         ? true
         : false;
-    const int     tu_count = tx_depth ? 1 : tx_blocks_per_depth[ctx->blk_geom->bsize][tx_depth]; //NM: 128x128 exeption
+    const int     tu_count = tx_blocks_per_bsize[ctx->blk_geom->bsize]; //NM: 128x128 exeption
     uint32_t      txb_1d_offset = 0;
 
     int txb_itr = 0;
     do {
-        const uint32_t txb_origin_x        = tx_org[ctx->blk_geom->bsize][is_inter][tx_depth][txb_itr].x;
-        const uint32_t txb_origin_y        = tx_org[ctx->blk_geom->bsize][is_inter][tx_depth][txb_itr].y;
+        const Position txb_offset          = svt_aom_get_txb_org(ctx->blk_geom->bsize, (uint16_t)txb_itr);
+        const uint32_t txb_origin_x        = txb_offset.x;
+        const uint32_t txb_origin_y        = txb_offset.y;
         // Chroma is only processed on the first (luma) txb pass, where txb_origin_x/y are 0 - use the
         // chroma reference group's own origin (chroma_org_x/y) instead of this block's own origin,
         // since it does not necessarily coincide with the group's (H3/V3 partitions).
