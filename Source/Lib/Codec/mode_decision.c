@@ -3740,11 +3740,6 @@ TxType svt_aom_get_intra_uv_tx_type(UvPredictionMode pred_mode_uv, TxSize tx_siz
     return !av1_ext_tx_used[tx_set_type][tx_type] ? DCT_DCT : tx_type;
 }
 
-static INLINE int mv_check_bounds(const MvLimits* mv_limits, const Mv* mv) {
-    return GET_MV_RAWPEL(mv->y) < mv_limits->row_min || GET_MV_RAWPEL(mv->y) > mv_limits->row_max ||
-        GET_MV_RAWPEL(mv->x) < mv_limits->col_min || GET_MV_RAWPEL(mv->x) > mv_limits->col_max;
-}
-
 /*
 Picks the RD-best DRL predictor index for an already-found integer BV, so the BV can be signalled as
 (drl_idx + MVD) instead of an absolute vector. The picker is AVM's av2_pick_ref_bv (mcomp2.c); it expects
