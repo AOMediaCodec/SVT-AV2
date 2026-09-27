@@ -401,9 +401,8 @@ typedef struct PartitionCtrls {
     // 0: off, higher is more aggressive
     uint32_t dist_exit_th;
     uint32_t rate_exit_th;
-    // When a valid parent is available, skip further splitting (H/V) the block when splitting
-    // in one direction (H/V) is disallowed.
-    bool exit_when_split_disallowed;
+    // When PARTITION_SPLIT is available, skip testing other recursive partitions.
+    bool use_split_only;
     // Level for 4xN blocks in inter frames (only applicable when enable_4xN_blocks is true)
     // 0: No 4xN blocks for inter frames
     // 1: Use 4xN blocks in inter frames (no restrictions)
