@@ -3074,9 +3074,11 @@ static void search_best_independent_uv_mode(PictureControlSet* pcs, PictureBuffe
 
 // avm motion_mode_for_winner_cand: the deferred warp delta search, for the best MDS0 survivors only
 static void warp_delta_winner_search(PictureControlSet* pcs, ModeDecisionContext* ctx, PictureBufferDesc* input_pic,
-                                     BlockLocation* loc) {
+                                     BlockLocation* loc, uint64_t* best_md_stage_cost) {
     uint32_t winner_cnt = 0;
-    for (CandClass cidx = CAND_CLASS_0; cidx < CAND_CLASS_TOTAL; cidx++) {
+    bool     re_costed  = false;
+    for (CandClass cidx = CAND_CLASS_1; cidx <= CAND_CLASS_2; cidx++) {
+        bool class_re_costed = false;
         for (uint32_t i = 0; i < ctx->md_stage_1_count[cidx] && winner_cnt < ctx->wm_ctrls.max_winner_cands; i++) {
             ModeDecisionCandidateBuffer* cand_bf = ctx->cand_bf_ptr_array[ctx->cand_buff_indices[cidx][i]];
             if (!svt_aom_is_warp_delta_winner_cand(ctx, pcs, &cand_bf->cand->mbmi)) {
@@ -3094,6 +3096,39 @@ static void warp_delta_winner_search(PictureControlSet* pcs, ModeDecisionContext
             fast_loop_core(cand_bf, pcs, ctx, input_pic, loc);
             ctx->mds0_ctrls.pruning_method_th = pruning_method_th;
             ctx->mds0_ctrls.dist_to_cost_th   = dist_to_cost_th;
+            class_re_costed                   = true;
+        }
+        if (!class_re_costed) {
+            continue;
+        }
+        re_costed = true;
+        // Re-sort the class by the updated MDS0 cost
+        uint32_t* cand_buff = ctx->cand_buff_indices[cidx];
+        for (uint32_t i = 1; i < ctx->md_stage_1_count[cidx]; i++) {
+            const uint32_t idx = cand_buff[i];
+            uint32_t       j   = i;
+            while (j > 0 &&
+                   *ctx->cand_bf_ptr_array[idx]->fast_cost < *ctx->cand_bf_ptr_array[cand_buff[j - 1]]->fast_cost) {
+                cand_buff[j] = cand_buff[j - 1];
+                j--;
+            }
+            cand_buff[j] = idx;
+        }
+    }
+    if (!re_costed) {
+        return;
+    }
+    // Update the MDS0 best, as a searched cand may now be the best (or no longer be)
+    *best_md_stage_cost = (uint64_t)~0;
+    for (CandClass cidx = CAND_CLASS_0; cidx < CAND_CLASS_TOTAL; cidx++) {
+        if (ctx->md_stage_1_count[cidx] == 0) {
+            continue;
+        }
+        const uint32_t best_idx = ctx->cand_buff_indices[cidx][0];
+        if (*ctx->cand_bf_ptr_array[best_idx]->fast_cost < *best_md_stage_cost) {
+            *best_md_stage_cost     = *ctx->cand_bf_ptr_array[best_idx]->fast_cost;
+            ctx->mds0_best_idx      = best_idx;
+            ctx->mds0_best_class_it = cidx;
         }
     }
 }
@@ -3773,7 +3808,7 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
 
     post_mds0_nic_pruning(pcs, ctx, best_md_stage_cost);
     if (ctx->wm_ctrls.six_param_winner_min_pyr || ctx->wm_ctrls.four_param_winner_min_pyr) {
-        warp_delta_winner_search(pcs, ctx, input_pic, &loc);
+        warp_delta_winner_search(pcs, ctx, input_pic, &loc, &best_md_stage_cost);
     }
 
     // 1st Full-Loop
