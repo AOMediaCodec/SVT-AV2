@@ -2230,8 +2230,8 @@ static void av2_inject_amvd_candidates(PictureControlSet* pcs, ModeDecisionConte
                             memcpy(&cand->mbmi, mi0org, sizeof(MB_MODE_INFO));
                             cand->mbmi.mode                   = mode;
                             cand->mbmi.motion_mode            = SIMPLE_TRANSLATION;
-                            cand->mbmi.ref_frame[0]           = av2_ref_to_av1_ref(rf[0]);
-                            cand->mbmi.ref_frame[1]           = av2_ref_to_av1_ref(rf[1]);
+                            cand->mbmi.ref_frame[0]           = rf[0];
+                            cand->mbmi.ref_frame[1]           = rf[1];
                             cand->mbmi.ref_mv_idx[0]          = drli;
                             cand->mbmi.ref_mv_idx[1]          = drli2;
                             cand->mbmi.use_amvd               = 1;
@@ -2251,8 +2251,8 @@ static void av2_inject_amvd_candidates(PictureControlSet* pcs, ModeDecisionConte
                             cand->block_mi.motion_mode        = SV1_SIMPLE_TRANSLATION;
                             cand->block_mi.use_intrabc        = 0;
                             cand->block_mi.is_interintra_used = 0;
-                            cand->block_mi.ref_frame[0]       = rf[0];
-                            cand->block_mi.ref_frame[1]       = rf[1];
+                            cand->block_mi.ref_frame[0]       = av2_ref_to_av1_ref(rf[0]);
+                            cand->block_mi.ref_frame[1]       = av2_ref_to_av1_ref(rf[1]);
 
                             SET_MI(xd->mi[0], &cand->mbmi);
 
