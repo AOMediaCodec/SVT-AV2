@@ -829,6 +829,7 @@ void av2_write_intra_coeffs_mb(const AV2_COMMON* const cm, MACROBLOCK* x, avm_wr
 
                                 const int code_rest = av2_write_sig_txtype(
                                     cm, x, w, blk_row, blk_col, plane, block[plane], tx_size);
+
                                 const TX_TYPE tx_type = av2_get_tx_type(
                                     xd,
                                     get_plane_type(plane),
@@ -836,6 +837,7 @@ void av2_write_intra_coeffs_mb(const AV2_COMMON* const cm, MACROBLOCK* x, avm_wr
                                     blk_col,
                                     tx_size,
                                     is_reduced_tx_set_used(cm, get_plane_type(plane)));
+
                                 if (code_rest) {
                                     //if (((cm->seq_params.enable_fsc &&
                                     //    mbmi->fsc_mode[xd->tree_type == CHROMA_PART] &&
@@ -1128,59 +1130,59 @@ static AVM_INLINE void write_inter_compound_mode(MACROBLOCKD* xd, avm_writer* w,
     }
 }
 
-// static void write_tx_partition(MACROBLOCKD *xd, const MB_MODE_INFO *mbmi,
-//                                TX_SIZE max_tx_size, int blk_row, int blk_col,
-//                                avm_writer *w) {
-//   int plane_type = (xd->tree_type == CHROMA_PART);
-//   const int max_blocks_high = max_block_high(xd, mbmi->sb_type[plane_type], 0);
-//   const int max_blocks_wide = max_block_wide(xd, mbmi->sb_type[plane_type], 0);
-//   const BLOCK_SIZE bsize = mbmi->sb_type[plane_type];
-//   const int is_inter = is_inter_block(mbmi, xd->tree_type);
-//   const int is_fsc = (xd->mi[0]->fsc_mode[xd->tree_type == CHROMA_PART] &&
-//                       plane_type == PLANE_TYPE_Y);
-//   const int txb_size_index =
-//       is_inter ? av2_get_txb_size_index(bsize, blk_row, blk_col) : 0;
-//   if (blk_row >= max_blocks_high || blk_col >= max_blocks_wide) return;
-//   FRAME_CONTEXT *ec_ctx = xd->tile_ctx;
-//   if (is_inter || (!is_inter && block_signals_txsize(bsize))) {
-//     const TX_PARTITION_TYPE partition = mbmi->tx_partition_type[txb_size_index];
-//     const int allow_horz = allow_tx_horz_split(bsize, max_tx_size);
-//     const int allow_vert = allow_tx_vert_split(bsize, max_tx_size);
-//     const int bsize_group = size_to_tx_part_group_lookup[bsize];
-//     const int txsize_group_h_and_v = get_vert_and_horz_group(bsize);
-//     const int txsize_group_h_or_v = get_vert_or_horz_group(bsize);
-//     assert(!(txsize_group_h_and_v == BLOCK_INVALID &&
-//              txsize_group_h_or_v == BLOCK_INVALID));
-//     int do_partition = 0;
-//     if (allow_horz || allow_vert) {
-//       do_partition = (partition != TX_PARTITION_NONE);
-//       avm_cdf_prob *do_partition_cdf =
-//           ec_ctx->txfm_do_partition_cdf[is_fsc][is_inter][bsize_group];
-//       avm_write_symbol(w, do_partition, do_partition_cdf, 2);
-//     }
+static void write_tx_partition(MACROBLOCKD *xd, const MB_MODE_INFO *mbmi,
+                                                             TX_SIZE max_tx_size, int blk_row, int blk_col,
+                                                             avm_writer *w) {
+    int plane_type = (xd->tree_type == CHROMA_PART);
+    const int max_blocks_high = max_block_high(xd, mbmi->sb_type[plane_type], 0);
+    const int max_blocks_wide = max_block_wide(xd, mbmi->sb_type[plane_type], 0);
+    const BLOCK_SIZE bsize = mbmi->sb_type[plane_type];
+    const int is_inter = is_inter_block(mbmi, xd->tree_type);
+    const int is_fsc = (xd->mi[0]->fsc_mode[xd->tree_type == CHROMA_PART] &&
+                                            plane_type == PLANE_TYPE_Y);
+    const int txb_size_index =
+            is_inter ? av2_get_txb_size_index(bsize, blk_row, blk_col) : 0;
+    if (blk_row >= max_blocks_high || blk_col >= max_blocks_wide) return;
+    FRAME_CONTEXT *ec_ctx = xd->tile_ctx;
+    if (is_inter || (!is_inter && block_signals_txsize(bsize))) {
+        const TX_PARTITION_TYPE partition = mbmi->tx_partition_type[txb_size_index];
+        const int allow_horz = allow_tx_horz_split(bsize, max_tx_size);
+        const int allow_vert = allow_tx_vert_split(bsize, max_tx_size);
+        const int bsize_group = size_to_tx_part_group_lookup[bsize];
+        const int txsize_group_h_and_v = get_vert_and_horz_group(bsize);
+        const int txsize_group_h_or_v = get_vert_or_horz_group(bsize);
+        assert(!(txsize_group_h_and_v == BLOCK_INVALID &&
+                         txsize_group_h_or_v == BLOCK_INVALID));
+        int do_partition = 0;
+        if (allow_horz || allow_vert) {
+            do_partition = (partition != TX_PARTITION_NONE);
+            avm_cdf_prob *do_partition_cdf =
+                    ec_ctx->txfm_do_partition_cdf[is_fsc][is_inter][bsize_group];
+            avm_write_symbol(w, do_partition, do_partition_cdf, 2);
+        }
 
-//     if (do_partition) {
-//       if (allow_horz && allow_vert) {
-//         assert(txsize_group_h_or_v > 0);
-//         avm_cdf_prob *partition_type_cdf =
-//             ec_ctx->txfm_4way_partition_type_cdf[is_fsc][is_inter]
-//                                                 [txsize_group_h_and_v];
-//         avm_write_symbol(w, partition - 1, partition_type_cdf,
-//                          TX_PARTITION_TYPE_NUM);
-//       } else if (allow_horz || allow_vert) {
-//         int has_first_split = 0;
-//         if (partition == TX_PARTITION_VERT4 || partition == TX_PARTITION_HORZ4)
-//           has_first_split = 1;
-//         if (txsize_group_h_or_v && !xd->reduced_tx_part_set) {
-//           avm_cdf_prob *partition_type_cdf =
-//               ec_ctx->txfm_2or3_way_partition_type_cdf[is_fsc][is_inter]
-//                                                       [txsize_group_h_or_v - 1];
-//           avm_write_symbol(w, has_first_split, partition_type_cdf, 2);
-//         }
-//       }
-//     }
-//   }
-// }
+        if (do_partition) {
+            if (allow_horz && allow_vert) {
+                assert(txsize_group_h_or_v > 0);
+                avm_cdf_prob *partition_type_cdf =
+                        ec_ctx->txfm_4way_partition_type_cdf[is_fsc][is_inter]
+                                                                                                [txsize_group_h_and_v];
+                avm_write_symbol(w, partition - 1, partition_type_cdf,
+                                                 TX_PARTITION_TYPE_NUM);
+            } else if (allow_horz || allow_vert) {
+                int has_first_split = 0;
+                if (partition == TX_PARTITION_VERT4 || partition == TX_PARTITION_HORZ4)
+                    has_first_split = 1;
+                if (txsize_group_h_or_v && !xd->reduced_tx_part_set) {
+                    avm_cdf_prob *partition_type_cdf =
+                            ec_ctx->txfm_2or3_way_partition_type_cdf[is_fsc][is_inter]
+                                                                                                            [txsize_group_h_or_v - 1];
+                    avm_write_symbol(w, has_first_split, partition_type_cdf, 2);
+                }
+            }
+        }
+    }
+}
 
 static int write_skip(const AV2_COMMON* cm, const MACROBLOCKD* xd, int segment_id, const MB_MODE_INFO* mi,
                       avm_writer* w) {
@@ -1513,6 +1515,7 @@ static AVM_INLINE void av2_write_coeffs_txb_facade(avm_writer* w, const AV2_COMM
     CB_COEFF_BUFFER* cb_coef_buff = x->cb_coef_buff;
     const int        txb_offset   = x->mbmi_ext_frame->cb_offset[plane] / (TX_SIZE_W_MIN * TX_SIZE_H_MIN);
     uint8_t* const   entropy_ctx  = cb_coef_buff->entropy_ctx[plane] + txb_offset;
+
     entropy_ctx[block]            = (uint8_t)((txb_ctx.txb_skip_ctx & TXB_SKIP_CTX_MASK) |
                                               (txb_ctx.dc_sign_ctx << DC_SIGN_CTX_SHIFT));
 
@@ -1520,6 +1523,7 @@ static AVM_INLINE void av2_write_coeffs_txb_facade(avm_writer* w, const AV2_COMM
     const int     code_rest = av2_write_sig_txtype(cm, x, w, blk_row, blk_col, plane, block, tx_size);
     const TX_TYPE tx_type   = av2_get_tx_type(
         xd, get_plane_type(plane), blk_row, blk_col, tx_size, is_reduced_tx_set_used(cm, get_plane_type(plane)));
+
     //const int is_inter = is_inter_block(mbmi, xd->tree_type);
     if (code_rest) {
         // if (((cm->seq_params.enable_fsc &&
@@ -1573,36 +1577,100 @@ static AVM_INLINE void pack_txb_tokens(avm_writer* w, AV2_COMMON* cm, MACROBLOCK
         token_stats->cost += tmp_token_stats.cost;
 #endif
     } else {
-#if CDF_MD_EC_DBG
-        fprintf(stderr, "PACK_TXB_TOKENS_DEAD_BRANCH_HIT tx_partition_type=%d\n", (int)mbmi->tx_partition_type[index]);
-#endif
-        //     (void)tp;
-        //     (void)tok_end;
-        //     (void)token_stats;
-        //     (void)bit_depth;
-        //     TX_SIZE sub_txs[MAX_TX_PARTITIONS] = { 0 };
-        //     TXB_POS_INFO txb_pos;
-        //     get_tx_partition_sizes(mbmi->tx_partition_type[index], tx_size, &txb_pos,
-        //                            sub_txs, xd->error_info);
-        //     for (int txb_idx = 0; txb_idx < txb_pos.n_partitions; ++txb_idx) {
-        //       const TX_SIZE sub_tx = sub_txs[txb_idx];
-        //       const int bsw = tx_size_wide_unit[sub_tx];
-        //       const int bsh = tx_size_high_unit[sub_tx];
-        //       const int sub_step = bsw * bsh;
-        //       const int offsetr = blk_row + txb_pos.row_offset[txb_idx];
-        //       const int offsetc = blk_col + txb_pos.col_offset[txb_idx];
-        //       if (offsetr >= max_blocks_high || offsetc >= max_blocks_wide) continue;
-        //       av2_write_coeffs_txb_facade(w, cm, x, xd, mbmi, plane, block, offsetr,
-        //                                   offsetc, sub_tx);
-        // #if CONFIG_RD_DEBUG
-        //       TOKEN_STATS tmp_token_stats;
-        //       init_token_stats(&tmp_token_stats);
-        //       token_stats->txb_coeff_cost_map[offsetr][offsetc] = tmp_token_stats.cost;
-        //       token_stats->cost += tmp_token_stats.cost;
-        // #endif
-        //block += sub_step;
-        //}
+        TX_SIZE sub_txs[MAX_TX_PARTITIONS] = {0};
+        TXB_POS_INFO txb_pos;
+        get_tx_partition_sizes(mbmi->tx_partition_type[index], tx_size, &txb_pos, sub_txs);
+        for (int txb_idx = 0; txb_idx < txb_pos.n_partitions; ++txb_idx) {
+            const TX_SIZE sub_tx = sub_txs[txb_idx];
+            const int bsw = tx_size_wide_unit[sub_tx];
+            const int bsh = tx_size_high_unit[sub_tx];
+            const int sub_step = bsw * bsh;
+            const int offsetr = blk_row + txb_pos.row_offset[txb_idx];
+            const int offsetc = blk_col + txb_pos.col_offset[txb_idx];
+            if (offsetr >= max_blocks_high || offsetc >= max_blocks_wide) continue;
+            av2_write_coeffs_txb_facade(w, cm, x, xd, mbmi, plane, block, offsetr, offsetc, sub_tx);
+    #if CONFIG_RD_DEBUG
+            TOKEN_STATS tmp_token_stats;
+            init_token_stats(&tmp_token_stats);
+            token_stats->txb_coeff_cost_map[offsetr][offsetc] = tmp_token_stats.cost;
+            token_stats->cost += tmp_token_stats.cost;
+    #endif
+            block += sub_step;
+        }
     }
+}
+
+// Return the 4x4-unit index of each transform block of one plane, in entropy coder order.
+int svt_av2_get_txb_block_indices(MACROBLOCKD* xd, const MB_MODE_INFO* mbmi, int plane, int* blocks, int max_blocks) {
+    assert(!xd->lossless[mbmi->segment_id]);
+
+    const BLOCK_SIZE bsize     = get_bsize_base(xd, mbmi, AVM_PLANE_Y);
+    const int        num_4x4_w = mi_size_wide[bsize];
+    const int        num_4x4_h = mi_size_high[bsize];
+
+    const int ss_x = xd->plane[plane].subsampling_x;
+    const int ss_y = xd->plane[plane].subsampling_y;
+
+    const BLOCK_SIZE plane_bsize = get_mb_plane_block_size(xd, mbmi, plane, ss_x, ss_y);
+    const TX_SIZE    max_tx_size = get_vartx_max_txsize(xd, plane_bsize, plane);
+    const int        bkw         = tx_size_wide_unit[max_tx_size];
+    const int        bkh         = tx_size_high_unit[max_tx_size];
+    const int        step        = bkw * bkh;
+
+    const int p_num_4x4_w   = mi_size_wide[plane_bsize];
+    const int p_num_4x4_h   = mi_size_high[plane_bsize];
+    const int max_blocks_wide = max_block_wide(xd, plane_bsize, plane);
+    const int max_blocks_high = max_block_high(xd, plane_bsize, plane);
+
+    const int mu_wide = mi_size_wide[BLOCK_64X64];
+    const int mu_high = mi_size_high[BLOCK_64X64];
+
+    int n     = 0;
+    int block = 0;
+
+    for (int row = 0; row < num_4x4_h; row += mu_high) {
+        for (int col = 0; col < num_4x4_w; col += mu_wide) {
+            if (skip_parsing_recon(row, col, ss_x, ss_y, false)) {
+                continue;
+            }
+            const int unit_height = AVMMIN(mu_high + (row >> ss_y), p_num_4x4_h);
+            const int unit_width  = AVMMIN(mu_wide + (col >> ss_x), p_num_4x4_w);
+            for (int blk_row = row >> ss_y; blk_row < unit_height; blk_row += bkh) {
+                for (int blk_col = col >> ss_x; blk_col < unit_width; blk_col += bkw) {
+                    if (blk_row < max_blocks_high && blk_col < max_blocks_wide) {
+                        const int               index     = av2_get_txb_size_index(plane_bsize, blk_row, blk_col);
+                        const TX_PARTITION_TYPE partition = plane ? TX_PARTITION_NONE : mbmi->tx_partition_type[index];
+                        if (partition == TX_PARTITION_NONE) {
+                            if (n >= max_blocks) {
+                                return -1;
+                            }
+                            blocks[n++] = block;
+                        } else {
+                            TXB_POS_INFO txb_pos;
+                            TX_SIZE      sub_txs[MAX_TX_PARTITIONS] = {0};
+                            get_tx_partition_sizes(partition, max_tx_size, &txb_pos, sub_txs);
+                            int sub_block = block;
+                            for (int txb_idx = 0; txb_idx < txb_pos.n_partitions; ++txb_idx) {
+                                const int offsetr = blk_row + txb_pos.row_offset[txb_idx];
+                                const int offsetc = blk_col + txb_pos.col_offset[txb_idx];
+                                if (offsetr >= max_blocks_high || offsetc >= max_blocks_wide) {
+                                    continue;
+                                }
+                                if (n >= max_blocks) {
+                                    return -1;
+                                }
+                                blocks[n++] = sub_block;
+                                sub_block += tx_size_wide_unit[sub_txs[txb_idx]] *
+                                    tx_size_high_unit[sub_txs[txb_idx]];
+                            }
+                        }
+                    }
+                    block += step;
+                }
+            }
+        }
+    }
+    return n;
 }
 
 // static INLINE void set_spatial_segment_id(
@@ -3477,8 +3545,10 @@ static AVM_INLINE void write_tokens_b(AV2_COMMON* const cm, MACROBLOCK* const x,
         }
 
         // CHKN: below update of cb_offset done in encode_b() in libavm.
-        for (int plane = 0; plane < 3; ++plane) {
-            if (plane == 0) {
+        const int plane_start = get_partition_plane_start(xd->tree_type);
+        const int plane_end   = get_partition_plane_end(xd->tree_type, av2_num_planes(cm));
+        for (int plane = plane_start; plane < plane_end; ++plane) {
+            if (plane == AVM_PLANE_Y) {
                 x->mbmi_ext_frame->cb_offset[plane] += block_size_wide[bsize] * block_size_high[bsize];
             } else if (xd->is_chroma_ref) {
                 const BLOCK_SIZE bsize_base = mbmi->chroma_ref_info.bsize_base;
@@ -3543,6 +3613,16 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
     const int bh = mi_size_high[bsize];
     const int bw = mi_size_wide[bsize];
 
+#if TXS_MOD_0
+    // TXS: the AV2 tx search produces a 4x4-granular tx-type map for the block.
+    const uint32_t tx_cols = (uint32_t)block_size_wide[bsize] / TX_SIZE_W_MIN;
+    const uint32_t tx_rows = (uint32_t)block_size_high[bsize] / TX_SIZE_H_MIN;
+    for (uint32_t tx_r = 0; tx_r < tx_rows; ++tx_r) {
+        for (uint32_t tx_c = 0; tx_c < tx_cols; ++tx_c) {
+            xd->tx_type_map[tx_r * xd->tx_type_map_stride + tx_c] = blk_ptr->tx_type_map[tx_r * tx_cols + tx_c];
+        }
+    }
+#else
     const TX_SIZE tu_tx_size = max_txsize_rect_lookup[bsize];
     const int     tu_cols    = AVMMAX(block_size_wide[bsize] / tx_size_wide[tu_tx_size], 1);
     const int     tu_rows    = AVMMAX(block_size_high[bsize] / tx_size_high[tu_tx_size], 1);
@@ -3553,6 +3633,7 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
             xd->tx_type_map[map_off] = blk_ptr->tx_type[tu_r * tu_cols + tu_c];
         }
     }
+#endif
 
     // Check that mi_row/col are set properly in mbmi; if not, there was likely an
     // erroneous update in MD.
@@ -3639,40 +3720,39 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
         }
     }
 
-    //xd->reduced_tx_part_set = cm->seq_params.reduced_tx_part_set;
-    //const int is_inter_tx = is_inter_block(mbmi, xd->tree_type);
-    //const int skip_txfm = mbmi->skip_txfm[xd->tree_type == CHROMA_PART];
-    //const int segment_id = mbmi->segment_id;
-    //if (xd->tree_type != CHROMA_PART) {
-    //    if (cm->features.tx_mode == TX_MODE_SELECT && block_signals_txsize(bsize) &&
-    //        !(is_inter_tx && skip_txfm) && !xd->lossless[segment_id]) {
-    //        const TX_SIZE max_tx_size = get_vartx_max_txsize(xd, bsize, 0);
-    //        if (is_inter_tx) {  // This implies skip flag is 0.
-    //            const int txbh = tx_size_high_unit[max_tx_size];
-    //            const int txbw = tx_size_wide_unit[max_tx_size];
-    //            const int width = mi_size_wide[bsize];
-    //            const int height = mi_size_high[bsize];
-    //            for (int idy = 0; idy < height; idy += txbh) {
-    //                for (int idx = 0; idx < width; idx += txbw) {
-    //                    write_tx_partition(xd, mbmi, max_tx_size, idy, idx, w);
-    //                }
-    //            }
-    //        }
-    //        else {
-    //            write_tx_partition(xd, mbmi, max_tx_size, 0, 0, w);
-    //        }
-    //    }
-    //    if (xd->lossless[segment_id]) {
-    //        const int is_fsc = xd->mi[0]->fsc_mode[xd->tree_type == CHROMA_PART];
-    //        if (bsize > BLOCK_4X4 && (is_inter_tx || (!is_inter_tx && is_fsc)) &&
-    //            !skip_txfm) {
-    //            const int bsize_group = svt_size_group_lookup[bsize];
-    //            avm_write_symbol(
-    //                w, mbmi->tx_size != TX_4X4,
-    //                xd->tile_ctx->lossless_tx_size_cdf[bsize_group][is_inter_tx], 2);
-    //        }
-    //    }
-    //}
+    xd->reduced_tx_part_set = cm->seq_params.reduced_tx_part_set;
+    const int is_inter_tx = is_inter_block(mbmi, xd->tree_type);
+    const int skip_txfm = mbmi->skip_txfm[xd->tree_type == CHROMA_PART];
+    const int segment_id = mbmi->segment_id;
+    if (xd->tree_type != CHROMA_PART) {
+        if (cm->features.tx_mode == TX_MODE_SELECT && block_signals_txsize(bsize) &&
+            !(is_inter_tx && skip_txfm) && !xd->lossless[segment_id]) {
+            const TX_SIZE max_tx_size = get_vartx_max_txsize(xd, bsize, 0);
+            if (is_inter_tx) {  // This implies skip flag is 0.
+                const int txbh = tx_size_high_unit[max_tx_size];
+                const int txbw = tx_size_wide_unit[max_tx_size];
+                const int width = mi_size_wide[bsize];
+                const int height = mi_size_high[bsize];
+                for (int idy = 0; idy < height; idy += txbh) {
+                    for (int idx = 0; idx < width; idx += txbw) {
+                        write_tx_partition(xd, mbmi, max_tx_size, idy, idx, w);
+                    }
+                }
+            } else {
+                write_tx_partition(xd, mbmi, max_tx_size, 0, 0, w);
+            }
+        }
+        if (xd->lossless[segment_id]) {
+            const int is_fsc = xd->mi[0]->fsc_mode[xd->tree_type == CHROMA_PART];
+            if (bsize > BLOCK_4X4 && (is_inter_tx || (!is_inter_tx && is_fsc)) &&
+                !skip_txfm) {
+                const int bsize_group = svt_size_group_lookup[bsize];
+                avm_write_symbol(
+                    w, mbmi->tx_size != TX_4X4,
+                    xd->tile_ctx->lossless_tx_size_cdf[bsize_group][is_inter_tx], 2);
+            }
+        }
+    }
 
     if (!mbmi->skip_txfm[xd->tree_type == CHROMA_PART]) {
         write_tokens_b(cm, x, w /*, tok, tok_end*/);

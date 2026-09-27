@@ -1257,8 +1257,12 @@ SvtErrorType svt_aom_txb_estimate_coeff_bits(ModeDecisionContext* ctx, uint8_t a
  **********************************************************************************/
 void svt_aom_full_cost(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf, uint64_t lambda,
                        uint64_t pred_dist) {
+#if !FIX_TXS_MD_PART_RATE
     // TODO: Add TXS rate
-
+#endif
+    // FIX_TXS_MD_PART_RATE: the tx-partition signalling bits are folded into
+    // x->svt_rdoq_rate[0] by tx_loop.c, so they are already part of coeff_rate
+    // below (and are correctly dropped when the skip_txfm decision wins).
     MACROBLOCK* const  x             = ctx->av2x;
     MACROBLOCKD* const xd            = &x->e_mbd;
     MB_MODE_INFO*      mbmi          = &cand_bf->cand->mbmi;
@@ -1287,10 +1291,8 @@ void svt_aom_full_cost(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* ca
                 cand_bf->cnt_nz_coeff                         = 0;
                 mbmi->skip_txfm[xd->tree_type == CHROMA_PART] = 1;
 
-                // For inter modes, signalling skip means no TX depth is used and the TX type will be DCT_DCT
-                cand_bf->cand->block_mi.tx_depth = 0;
                 cand_bf->cand->transform_type_uv = DCT_DCT;
-                memset(cand_bf->cand->transform_type, DCT_DCT, 16 * sizeof(cand_bf->cand->transform_type[0]));
+                //memset(cand_bf->cand->transform_type, DCT_DCT, 16 * sizeof(cand_bf->cand->transform_type[0]));
                 memset(&cand_bf->quant_dc, 0, sizeof(QuantDcData));
                 memset(&cand_bf->eob, 0, sizeof(EobData));
             }
@@ -1300,6 +1302,7 @@ void svt_aom_full_cost(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* ca
         coeff_rate += ctx->md_rate_est_ctx->mode_costs
                           .skip_txfm_cost[skip_txfm_ctx][mbmi->skip_txfm[xd->tree_type == CHROMA_PART]];
     }
+
 
     uint64_t mode_rate       = cand_bf->fast_luma_rate + cand_bf->fast_chroma_rate + coeff_rate;
     uint64_t mode_distortion = recon_dist;

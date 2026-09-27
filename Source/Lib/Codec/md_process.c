@@ -574,6 +574,7 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     SVT_ALLOC_PTR_ARRAY(ctx->cand_bf_tx_depth_2->cand, 1);
 
     SVT_CALLOC(ctx->av2x, 1, sizeof(*(ctx->av2x)));
+
     SVT_CALLOC(ctx->av2x->tmp_conv_dst, MAX_SB_SIZE * MAX_SB_SIZE, sizeof(uint16_t));
     ctx->av2x->e_mbd.tmp_conv_dst = ctx->av2x->tmp_conv_dst;
     // Optical-flow refinement scratch, allocated as in the avm encoder (encoder.c)

@@ -311,7 +311,6 @@ enum {
 // Maximum size of a loop restoration tile
 #define RESTORATION_TILESIZE_MAX 256
 
-#define MAX_VARTX_DEPTH 2
 #define MI_SIZE_64X64 (64 >> MI_SIZE_LOG2)
 #define MI_SIZE_128X128 (128 >> MI_SIZE_LOG2)
 #define FRAME_OFFSET_BITS 5

@@ -90,8 +90,8 @@
 //  }
 //}
 
-// // Fill the outside-frame part's residues with values derived from the in-frame
-// // part's residues.
+// Fill the outside-frame part's residues with values derived from the in-frame
+// part's residues.
 // static AVM_INLINE void fill_residue_outside_frame(
 //     int16_t *diff, ptrdiff_t diff_stride, int tx_cols, int tx_rows,
 //     int visible_tx_cols, int visible_tx_rows, TX_TYPE tx_type) {
@@ -104,7 +104,7 @@
 //       avg =
 //           avg_wxh_block_c(diff, diff_stride, visible_tx_cols, visible_tx_rows);
 //
-//     // Fill the remaining parts of the block with the average value
+// Fill the remaining parts of the block with the average value
 //     const int right_pixels = tx_cols - visible_tx_cols;
 //     for (int i = 0; i < tx_rows; ++i) {
 //       avm_memset_int16(diff + i * diff_stride + visible_tx_cols, avg,
@@ -241,7 +241,7 @@ void av2_subtract_block(const MACROBLOCKD* xd, int rows, int cols, int16_t* diff
 //   }
 // }
 
-// // subtraction for DPCM lossless mode vertical direction
+// subtraction for DPCM lossless mode vertical direction
 // void av2_subtract_block_vert(const MACROBLOCKD *xd, int rows, int cols,
 //                              int16_t *diff, ptrdiff_t diff_stride,
 //                              const uint16_t *src, ptrdiff_t src_stride,
@@ -251,7 +251,7 @@ void av2_subtract_block(const MACROBLOCKD* xd, int rows, int cols, int16_t* diff
 //                                  pred, pred_stride, xd->bd);
 // }
 
-// // subtraction for DPCM lossless mode horizontal direction
+// subtraction for DPCM lossless mode horizontal direction
 // void av2_subtract_block_horz(const MACROBLOCKD *xd, int rows, int cols,
 //                              int16_t *diff, ptrdiff_t diff_stride,
 //                              const uint16_t *src, ptrdiff_t src_stride,
@@ -298,24 +298,24 @@ void av2_subtract_txb(MACROBLOCK* x, int plane, BLOCK_SIZE plane_bsize, int blk_
 }
 
 //
-// void av2_subtract_plane(MACROBLOCK *x, BLOCK_SIZE plane_bsize, int plane,
-//                         int frame_width, int frame_height) {
-//   struct macroblock_plane *const p = &x->plane[plane];
-//   const struct macroblockd_plane *const pd = &x->e_mbd.plane[plane];
-//   assert(plane_bsize < BLOCK_SIZES_ALL);
-//   const int bw = block_size_wide[plane_bsize];
-//   const int bh = block_size_high[plane_bsize];
-//   const MACROBLOCKD *xd = &x->e_mbd;
-//   if (xd->lossless[xd->mi[0]->segment_id]) {
-//     av2_subtract_block_dpcm(xd, bh, bw, p->src_diff, bw, p->src.buf,
-//                             p->src.stride, pd->dst.buf, pd->dst.stride, plane,
-//                             0, 0, frame_width, frame_height, DCT_DCT);
-//   } else {
-//     av2_subtract_block(xd, bh, bw, p->src_diff, bw, p->src.buf, p->src.stride,
-//                        pd->dst.buf, pd->dst.stride, plane, 0, 0, frame_width,
-//                        frame_height, DCT_DCT);
-//   }
-// }
+void av2_subtract_plane(MACROBLOCK *x, BLOCK_SIZE plane_bsize, int plane,
+                        int frame_width, int frame_height) {
+  struct macroblock_plane *const p = &x->plane[plane];
+  const struct macroblockd_plane *const pd = &x->e_mbd.plane[plane];
+  assert(plane_bsize < BLOCK_SIZES_ALL);
+  const int bw = block_size_wide[plane_bsize];
+  const int bh = block_size_high[plane_bsize];
+  const MACROBLOCKD *xd = &x->e_mbd;
+  // if (xd->lossless[xd->mi[0]->segment_id]) {
+    // av2_subtract_block_dpcm(xd, bh, bw, p->src_diff, bw, p->src.buf,
+                            // p->src.stride, pd->dst.buf, pd->dst.stride, plane,
+                            // 0, 0, frame_width, frame_height, DCT_DCT);
+  // } else {
+    av2_subtract_block(xd, bh, bw, p->src_diff, bw, p->src.buf, p->src.stride,
+                       pd->dst.buf, pd->dst.stride, plane, 0, 0, frame_width,
+                       frame_height, DCT_DCT);
+  // }
+}
 //
 // /*
 //    This function performs coefficient optimization over the quantized
@@ -388,7 +388,7 @@ static INLINE int get_dqv(const int32_t *dequant, int coeff_idx,
   return dqv;
 }
 
-// // This function tunes the coefficients when trellis quantization is off.
+// This function tunes the coefficients when trellis quantization is off.
 // Original AVM signature:
 // void parity_hiding_trellis_off(const struct AV2_COMP *cpi, MACROBLOCK *mb,
 //                                const int plane_type, int block, TX_SIZE tx_size,
@@ -887,6 +887,7 @@ static void encode_block(ModeDecisionContext* md_ctx, int plane, int block, int 
     MACROBLOCK* const               x       = args->x;
     MACROBLOCKD* const              xd      = &x->e_mbd;
     MB_MODE_INFO*                   mbmi    = xd->mi[0];
+    mbmi->tx_size = tx_size; // hsan-txs
     struct macroblock_plane* const  p       = &x->plane[plane];
     struct macroblockd_plane* const pd      = &xd->plane[plane];
     tran_low_t*                     dqcoeff = p->dqcoeff + BLOCK_OFFSET(block);
@@ -900,7 +901,13 @@ static void encode_block(ModeDecisionContext* md_ctx, int plane, int block, int 
     a = &args->ta[blk_col];
     l = &args->tl[blk_row];
 
+#if USE_AV2_TXS
+    // TXS: under TX_MODE_SELECT, av2_encode_sb() already chose the luma tx partition and types
+    // (av2_pick_recursive_tx_size_type_yrd), so the per-TXB type search must not override them.
+    if (plane == PLANE_TYPE_Y && mbmi->skip_mode != 1 && cm->features.tx_mode != TX_MODE_SELECT) {
+#else
     if (plane == PLANE_TYPE_Y && mbmi->skip_mode != 1) {
+#endif
         const int use_trellis_search = is_trellis_used(args->enable_optimize_b, dry_run);
         if (!md_ctx->mds_do_txt) {
             xd->enable_ist                                              = 0;
@@ -1429,6 +1436,32 @@ void av2_encode_sb(ModeDecisionContext* md_ctx, AV2_COMMON* cm, MACROBLOCK* x, B
     arg.ta = ctx.ta[plane];
     arg.tl = ctx.tl[plane];
 
+#if USE_AV2_TXS
+    if (cm->features.tx_mode == TX_MODE_SELECT && plane == 0) {
+        RD_STATS rd_stats_txs;
+        int64_t  ref_best_rd = INT64_MAX; // no RD budget cutoff during encode
+
+        TxfmSearchParams* txfm_params      = &x->txfm_search_params;
+        txfm_params->tx_mode_search_type   = TX_MODE_SELECT;
+        txfm_params->tx_size_search_method = 0;
+        txfm_params->skip_txfm_level       = 0;
+        // The tx_search API has no ModeDecisionContext: carry the stage's TXT/RDOQ controls.
+        txfm_params->svt_force_dct_luma = !md_ctx->mds_do_txt;
+        txfm_params->svt_skip_trellis   = !md_ctx->mds_do_rdoq;
+        if (!md_ctx->mds_do_txt)
+            xd->enable_ist = 0;
+
+        x->prune_tx_partition    = 0; // disable top-N pruning shortcut
+        x->reduce_tx_part_search = 0;
+        if (is_inter_block(mbmi, xd->tree_type))
+            av2_pick_recursive_tx_size_type_yrd(cm, x, &rd_stats_txs, plane_bsize, 0, ref_best_rd);
+        else
+            choose_tx_size_type_from_rd(cm, x, &rd_stats_txs, ref_best_rd, plane_bsize);
+        txfm_params->svt_force_dct_luma = 0;
+        txfm_params->svt_skip_trellis   = 0;
+    }
+#endif
+
     const int lossless = xd->lossless[mbmi->segment_id];
     const BLOCK_SIZE max_unit_bsize =
         get_plane_block_size(BLOCK_64X64, lossless ? subsampling_x : 0,
@@ -1489,6 +1522,8 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
     MACROBLOCKD* const          xd   = &x->e_mbd;
     MB_MODE_INFO* const             mbmi       = xd->mi[0];
     const int                       is_inter   = is_inter_block(mbmi, xd->tree_type);
+    // hsan-txs
+    xd->mi[0]->tx_size = tx_size;
     struct macroblock_plane* const  p          = &x->plane[plane];
     struct macroblockd_plane* const pd         = &xd->plane[plane];
     tran_low_t*                     dqcoeff    = p->dqcoeff + BLOCK_OFFSET(block);

@@ -30,18 +30,20 @@ extern const int8_t fwd_cos_bit_row[MAX_TXWH_IDX /*txw_idx*/][MAX_TXWH_IDX /*txh
 
 extern const int8_t* fwd_txfm_shift_ls[SV1_TX_SIZES_ALL];
 
-extern const uint8_t tx_blocks_per_depth[SV1_BLOCK_SIZES_ALL][MAX_VARTX_DEPTH + 1];
+extern const uint8_t tx_blocks_per_bsize[SV1_BLOCK_SIZES_ALL];
 
 typedef struct Position {
     int x;
     int y;
 } Position;
 
-// origin is block - separate tables for INTRA (idx 0) and INTER (idx 1) needed b/c of tx depth 2
-extern const Position tx_org[SV1_BLOCK_SIZES_ALL][2 /*is_inter*/][MAX_VARTX_DEPTH + 1][MAX_TXB_COUNT];
-
-static INLINE int is_rect_tx(TxSize tx_size) {
-    return tx_size >= SV1_TX_SIZES;
+// Origin of transform block txb_itr, relative to the block: a raster of the block's transform size.
+static INLINE Position svt_aom_get_txb_org(BlockSize bsize, uint16_t txb_itr) {
+    const TxSize tx_size = blk_size_to_tx_size[bsize];
+    const int    cols    = SV1_block_size_wide[bsize] / SV1_tx_size_wide[tx_size];
+    const Position org   = {(txb_itr % cols) * SV1_tx_size_wide[tx_size],
+                            (txb_itr / cols) * SV1_tx_size_high[tx_size]};
+    return org;
 }
 
 static INLINE int SV1_is_rect_tx_allowed_bsize(BlockSize bsize) {

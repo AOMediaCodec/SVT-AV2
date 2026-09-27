@@ -35,6 +35,90 @@
 static const PredictionFunc product_prediction_fun_table[2] = {svt_av2_intra_prediction,
                                                                svt_aom_inter_pu_prediction_av1};
 
+static uint16_t av2_luma_tu_stride(const ModeDecisionContext* ctx);
+
+static void copy_xd_tx_to_cand_buffer(PictureControlSet* pcs,
+    ModeDecisionContext* ctx,
+    ModeDecisionCandidateBuffer* cand_bf,
+    MACROBLOCK* x) {
+    MACROBLOCKD* xd = &x->e_mbd;
+    MB_MODE_INFO* mbmi = xd->mi[0];
+    AV2_COMMON* cm = pcs->ppcs->av2_cm;
+
+    cand_bf->y_has_coeff = 0;
+    cand_bf->u_has_coeff = 0;
+    cand_bf->v_has_coeff = 0;
+
+    const int plane_start = get_partition_plane_start(xd->tree_type);
+    const int plane_end = get_partition_plane_end(
+        xd->tree_type, ctx->mds_do_chroma ? av2_num_planes(cm) : 1);
+
+    // Save eobs from the final xd map, and generate has-coeff flags
+    for (int plane = plane_start; plane < plane_end; ++plane) {
+        if (plane && !xd->is_chroma_ref) {
+            break;
+        }
+
+        memset(cand_bf->cand->eob_per_tx[plane], 0,
+            sizeof(cand_bf->cand->eob_per_tx[plane]));
+
+        bool plane_has_coeff = false;
+        // Luma has-coeff is a per-max-TU bitmask (bit txb_itr), as consumed by the EncDec
+        // copy_qcoeffs() walk; a plain 0/1 drops the coefficients of every TU after the first
+        // for blocks larger than 64x64.
+        uint16_t  y_tu_mask = 0;
+        const int tu_step   = av2_luma_tu_stride(ctx);
+
+        int       blocks[MAX_TXBS_PER_BLOCK];
+        const int n_txbs = svt_av2_get_txb_block_indices(xd, mbmi, plane, blocks, MAX_TXBS_PER_BLOCK);
+        assert(n_txbs > 0);
+
+        for (int i = 0; i < n_txbs; ++i) {
+            const uint16_t eob = x->plane[plane].eobs[blocks[i]];
+            cand_bf->cand->eob_per_tx[plane][i] = eob;
+            plane_has_coeff |= (eob != 0);
+            if (eob) {
+                y_tu_mask |= (uint16_t)(1 << (blocks[i] / tu_step));
+            }
+        }
+
+        if (plane == AVM_PLANE_Y) {
+            cand_bf->y_has_coeff = y_tu_mask;
+        }
+        else if (plane == AVM_PLANE_U) {
+            cand_bf->u_has_coeff = plane_has_coeff ? 1 : 0;
+        }
+        else if (plane == AVM_PLANE_V) {
+            cand_bf->v_has_coeff = plane_has_coeff ? 1 : 0;
+        }
+    }
+
+    cand_bf->block_has_coeff =
+        (cand_bf->y_has_coeff || cand_bf->u_has_coeff || cand_bf->v_has_coeff) ? true : false;
+
+
+    // Save candidate tx types from the final xd map
+    {
+        memcpy(&cand_bf->cand->mbmi.tx_partition_type,
+            mbmi->tx_partition_type,
+            sizeof(mbmi->tx_partition_type));
+
+        const BLOCK_SIZE bsize = mbmi->sb_type[xd->tree_type == CHROMA_PART];
+        const uint32_t plane_unit_width = block_size_wide[bsize] / TX_SIZE_W_MIN;
+        const uint32_t plane_unit_height = block_size_high[bsize] / TX_SIZE_H_MIN;
+
+        for (uint32_t r = 0; r < plane_unit_height; ++r) {
+            for (uint32_t c = 0; c < plane_unit_width; ++c) {
+                cand_bf->cand->tx_type_map[r * plane_unit_width + c] =
+                    xd->tx_type_map[r * xd->tx_type_map_stride + c];
+            }
+        }
+    }
+
+    cand_bf->cand->tx_partition_type = mbmi->tx_partition_type[0];
+}
+
+
 #if 0 // for debugging
 static void dump_16bit_block_to_file(const char* prefix,
                                      uint32_t    dump_idx,
@@ -249,13 +333,13 @@ static void dump_cand_recon_to_file(ModeDecisionContext* ctx, const ModeDecision
 #endif
 
 static uint16_t av2_luma_tu_stride(const ModeDecisionContext* ctx) {
-    const TX_SIZE txs = (TX_SIZE)tx_depth_to_tx_size[0][ctx->blk_geom->bsize];
+    const TX_SIZE txs = (TX_SIZE)blk_size_to_tx_size[ctx->blk_geom->bsize];
     return (uint16_t)(tx_size_wide_unit[txs] * tx_size_high_unit[txs]);
 }
 
-static uint16_t av2_luma_has_coeff(const ModeDecisionContext* ctx, uint8_t tx_depth) {
+static uint16_t av2_luma_has_coeff(const ModeDecisionContext* ctx) {
     const uint16_t step        = av2_luma_tu_stride(ctx);
-    const uint16_t txb_count_y = tx_blocks_per_depth[ctx->blk_geom->bsize][tx_depth];
+    const uint16_t txb_count_y = tx_blocks_per_bsize[ctx->blk_geom->bsize];
     uint16_t       has_coeff   = 0;
     for (uint16_t txb_itr = 0; txb_itr < txb_count_y; txb_itr++) {
         if (ctx->avm_eob.y[txb_itr * step]) {
@@ -266,6 +350,17 @@ static uint16_t av2_luma_has_coeff(const ModeDecisionContext* ctx, uint8_t tx_de
 }
 
 static void init_x_from_cand_bf(MACROBLOCK* x, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf) {
+#if FIX_TXS_RDMULT
+    // Pin the lambda used by the AV2 encode / TXS RD comparisons. Without this,
+    // RDCOST(x->rdmult, ...) inside choose_tx_size_type_from_rd relies on
+    // whatever the last MD stage happened to leave behind (e.g. the >>4 value
+    // parked by the interpolation-filter search), which silently corrupts every
+    // transform-partition decision.
+    x->rdmult = (int)(ctx->hbd_md ? ctx->rdmult[SVT_10_BIT_MD] : ctx->rdmult[SVT_8_BIT_MD]);
+#endif
+#if TXS_REDUCED_PART_SEARCH
+    x->reduce_tx_part_search = 0;
+#endif
     x->plane[0].coeff           = (tran_low_t*)&(((int32_t*)ctx->tx_coeffs->y_buffer)[0]);
     x->plane[0].qcoeff          = (tran_low_t*)cand_bf->quant->y_buffer;
     x->plane[0].dqcoeff         = (tran_low_t*)cand_bf->rec_coeff->y_buffer;
@@ -302,6 +397,61 @@ static void init_x_from_cand_bf(MACROBLOCK* x, ModeDecisionContext* ctx, ModeDec
 
     copy_cand_to_xd(cand_bf, xd);
 }
+
+#if FIX_TXS_MD_PART_RATE
+/*
+ * Rate of the transform-partition syntax elements for the current block.
+ * Mirrors the signalling condition and traversal of write_modes_b() /
+ * write_tx_partition() in entropy_coding.c so that MD charges itself for the
+ * bits that are actually written. The result is folded into
+ * x->svt_rdoq_rate[0] so it participates in (and is correctly dropped by) the
+ * skip_txfm decision taken in svt_aom_full_cost().
+ */
+static int av2_tx_partition_rate(AV2_COMMON* cm, MACROBLOCK* x) {
+    MACROBLOCKD* const xd   = &x->e_mbd;
+    MB_MODE_INFO*      mbmi = xd->mi[0];
+
+    if (xd->tree_type == CHROMA_PART)
+        return 0;
+    if (cm->features.tx_mode != TX_MODE_SELECT)
+        return 0;
+    if (xd->lossless[mbmi->segment_id])
+        return 0;
+
+    const BLOCK_SIZE bsize = mbmi->sb_type[PLANE_TYPE_Y];
+    if (!block_signals_txsize(bsize))
+        return 0;
+
+    // inter_tx_partition_cost() consults xd->reduced_tx_part_set; keep it in
+    // sync with the sequence header, exactly as write_modes_b() does.
+    xd->reduced_tx_part_set = cm->seq_params.reduced_tx_part_set;
+
+    const TX_SIZE max_tx_size = get_vartx_max_txsize(xd, bsize, 0);
+    if (!is_inter_block(mbmi, xd->tree_type)) {
+        // Intra TXS is not searched in this port, but TX_PARTITION_NONE is
+        // still signalled and its cost is non-zero.
+        return intra_tx_partition_cost(x, mbmi->tx_partition_type[0], max_tx_size);
+    }
+
+    const int max_blocks_high = max_block_high(xd, bsize, 0);
+    const int max_blocks_wide = max_block_wide(xd, bsize, 0);
+    const int txbh            = tx_size_high_unit[max_tx_size];
+    const int txbw            = tx_size_wide_unit[max_tx_size];
+    const int height          = mi_size_high[bsize];
+    const int width           = mi_size_wide[bsize];
+
+    int rate = 0;
+    for (int idy = 0; idy < height; idy += txbh) {
+        for (int idx = 0; idx < width; idx += txbw) {
+            if (idy >= max_blocks_high || idx >= max_blocks_wide)
+                continue;
+            const int txb_size_index = av2_get_txb_size_index(bsize, idy, idx);
+            rate += inter_tx_partition_cost(x, mbmi->tx_partition_type[txb_size_index], bsize, max_tx_size);
+        }
+    }
+    return rate;
+}
+#endif
 
 // Chroma trellis only runs with CCTX on, the coupling SVT-AV2 introduced in June 2026: the UV coefficient CDFs
 // (coeff_base_uv, coeff_br_uv, v_txb_skip) are trained on CCTX output and bias toward zero without it, which
@@ -1169,6 +1319,7 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
         memset(&ctx->avm_eob, 0, sizeof(ctx->avm_eob));
         memset(&ctx->avm_bob, 0, sizeof(ctx->avm_bob));
         memset(&ctx->avm_txb_ctx, 0, sizeof(ctx->avm_txb_ctx));
+        memset(mbmi->tx_partition_type, TX_PARTITION_NONE, sizeof(mbmi->tx_partition_type));
         x->svt_cctx_reuse_valid = 0;
         if (ctx->has_uv && ctx->cctx_ctrls.enabled && is_cctx_allowed(pcs->ppcs->av2_cm, xd)) {
             int row_offset, col_offset;
@@ -1176,6 +1327,10 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
             update_cctx_array(xd, 0, 0, row_offset, col_offset, av2_get_tx_size(AVM_PLANE_U, xd), CCTX_NONE);
         }
         if (is_inter) {
+            // TXS saves and restores a packed block-local transform type map.
+            xd->tx_type_map        = x->txfm_search_info.tx_type_map_;
+            xd->tx_type_map_stride = mi_size_wide[mbmi->sb_type[xd->tree_type == CHROMA_PART]];
+
             av2_encode_sb(ctx, pcs->ppcs->av2_cm, x, mbmi->sb_type[xd->tree_type == CHROMA_PART], OUTPUT_ENABLED, 0, 1);
             if (ctx->mds_do_chroma) {
                 if (ctx->cctx_ctrls.enabled && is_cctx_allowed(pcs->ppcs->av2_cm, xd)) {
@@ -1206,7 +1361,7 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
 
         // Encoding overwrites xd->plane[0].dst with the reconstruction, so the cached luma prediction is no longer valid.
         // Mark it as invalid so the next av2_full_loop_core() call restores it from cand_bf->pred.
-        const uint16_t y_has_coeff = av2_luma_has_coeff(ctx, cand->block_mi.tx_depth);
+        const uint16_t y_has_coeff = av2_luma_has_coeff(ctx);
         cand_bf->valid_luma_pred   = y_has_coeff ? 0 : 1;
 
         copy_xd_recon_to_cand_buffer(xd, ctx, cand_bf);
@@ -1219,8 +1374,8 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
         cand_bf->block_has_coeff   = (cand_bf->y_has_coeff || cand_bf->u_has_coeff || cand_bf->v_has_coeff) ? true
                                                                                                             : false;
         cand_bf->cnt_nz_coeff      = 0;
-        const uint16_t txb_count   = tx_blocks_per_depth[ctx->blk_geom->bsize][cand->block_mi.tx_depth];
-        const TxSize   tu_tx_size  = (TxSize)tx_depth_to_tx_size[cand->block_mi.tx_depth][ctx->blk_geom->bsize];
+        const uint16_t txb_count   = tx_blocks_per_bsize[ctx->blk_geom->bsize];
+        const TxSize   tu_tx_size  = (TxSize)blk_size_to_tx_size[ctx->blk_geom->bsize];
         const int      tus_per_row = AVMMAX(ctx->blk_geom->bwidth / tx_size_wide[tu_tx_size], 1);
         for (uint16_t txb_itr = 0; txb_itr < txb_count; txb_itr++) {
             const int blk_row                      = (txb_itr / tus_per_row) * tx_size_high_unit[tu_tx_size];
@@ -1229,6 +1384,11 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
             cand_bf->eob.y[txb_itr]                = ctx->avm_eob.y[txb_itr * av2_luma_tu_stride(ctx)];
             cand_bf->cnt_nz_coeff += ctx->avm_eob.y[txb_itr * av2_luma_tu_stride(ctx)];
         }
+        #if USE_AV2_TXS
+            copy_xd_tx_to_cand_buffer(pcs, ctx, cand_bf, x);
+            // A split TX may have coefficients outside the legacy fixed-TU walk.
+            cand_bf->valid_luma_pred = cand_bf->y_has_coeff ? 0 : 1;
+        #endif
 
         if (ctx->has_uv && ctx->cctx_ctrls.enabled && is_cctx_allowed(pcs->ppcs->av2_cm, xd)) {
             const BLOCK_SIZE uv_bs_dbg = get_mb_plane_block_size(
@@ -1285,6 +1445,11 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
                                                                  uv_h);
             }
         }
+#if USE_AV2_TXS
+#if FIX_TXS_MD_PART_RATE
+        x->svt_rdoq_rate[0] += av2_tx_partition_rate(pcs->ppcs->av2_cm, x);
+#endif
+#endif
 
         // Pixel-domain distortion: copy_xd_recon_to_cand_buffer() writes cand_bf->recon at the MD
         // buffer depth (16-bit when hbd_md, 8-bit otherwise), so source and kernel follow hbd_md.
@@ -1335,14 +1500,18 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
         // bytes into the MD dc_sign_level_coeff NA so the next block's RDOQ
         // sees real post-RDOQ neighbor context. Without this the NA carries
         // pre-RDOQ values -> context drifts across blocks.
+
+        // This is a non-normative dc_sign/cul_level feedback path that assumes
+        // a single non-partitioned TXS. Skip it under TX_MODE_SELECT.
+        if (pcs->ppcs->av2_cm->features.tx_mode != TX_MODE_SELECT)
         {
-            const TX_SIZE     tx_size_y_fb  = (TX_SIZE)tx_depth_to_tx_size[0][ctx->blk_geom->bsize];
+            const TX_SIZE     tx_size_y_fb  = (TX_SIZE)blk_size_to_tx_size[ctx->blk_geom->bsize];
             const TX_SIZE     tx_size_uv_fb = (TX_SIZE)av1_get_max_uv_txsize(ctx->blk_geom->bsize, 1, 1);
             MACROBLOCK*       x_fb          = ctx->av2x;
             const TxType      primary_ty    = x_fb->e_mbd.tx_type_map[0].primary_tx;
             const SCAN_ORDER* so_y          = get_scan(tx_size_y_fb, primary_ty);
             const SCAN_ORDER* so_uv         = get_scan(tx_size_uv_fb, DCT_DCT);
-            const uint16_t    txb_count_y   = tx_blocks_per_depth[ctx->blk_geom->bsize][cand->block_mi.tx_depth];
+            const uint16_t    txb_count_y   = tx_blocks_per_bsize[ctx->blk_geom->bsize];
             const int         step_y        = tx_size_wide_unit[tx_size_y_fb] * tx_size_high_unit[tx_size_y_fb];
             for (uint16_t txb_itr = 0; txb_itr < txb_count_y; txb_itr++) {
                 const int block              = txb_itr * step_y;
@@ -1367,6 +1536,7 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
                 cand_bf->quant_dc.v[0] = 0;
             }
         }
+
 
         assert(IMPLIES(!cand_bf->block_has_coeff, pred_sse == cand_bf->full_dist));
         assert(rdmult == x->rdmult);

@@ -94,6 +94,46 @@ typedef struct coeff_info {
     bool       tunable;
 } coeff_info;
 
+typedef enum TXFM_RD_MODEL {
+    FULL_TXFM_RD = 0,
+    LOW_TXFM_RD  = 1
+} TXFM_RD_MODEL;
+
+#ifndef TOP_TX_PART_COUNT
+#define TOP_TX_PART_COUNT 3
+#endif
+
+#ifndef TOP_INTER_TX_PART_COUNT
+#define TOP_INTER_TX_PART_COUNT 3
+#endif
+
+#ifndef MAX_TX_BLOCKS_IN_MAX_SB
+#define MAX_TX_BLOCKS_IN_MAX_SB (MAX_MIB_SIZE * MAX_MIB_SIZE)
+#endif
+
+typedef struct TxfmSearchParams {
+    TX_MODE tx_mode_search_type;
+    int tx_size_search_method;
+    int skip_txfm_level;
+    // SVT: MD-stage controls for the TXS search, which has no ModeDecisionContext.
+    int svt_force_dct_luma; // luma TXT search off (mds_do_txt == 0): DCT_DCT only
+    int svt_skip_trellis; // RDOQ off (mds_do_rdoq == 0)
+} TxfmSearchParams;
+
+typedef struct TxfmSearchInfo {
+    uint8_t blk_skip[MAX_MB_PLANE][MAX_TX_BLOCKS_IN_MAX_SB];
+    /*! \brief Transform types inside the partition block
+     *
+     * Keeps a record of what kind of transform to use for each of the
+     * transform block inside the partition block.
+     * If secondary transform in enabled (IST) each element of the array
+     * stores both primary and secondary transform types as shown below: Bits 4~5
+     * of each element stores secondary tx_type Bits 0~3 of each element stores
+     * primary tx_type
+     */
+    TX_TYPE tx_type_map_[MAX_MIB_SIZE * MAX_MIB_SIZE];
+} TxfmSearchInfo;
+
 /*! \brief Costs for encoding the coefficients within a level.
  *
  * Covers everything including txb_skip, eob, dc_sign,
@@ -951,7 +991,7 @@ typedef struct macroblock {
    * search model to select prediction modes, or full complexity model
    * to select transform kernel.
    */
-    //TXFM_RD_MODEL rd_model;
+    TXFM_RD_MODEL rd_model;
 
     /*! \brief Stores the inter mode information needed to build an rd model.
    *
@@ -1015,14 +1055,14 @@ typedef struct macroblock {
    * Stores various txfm search related parameters such as txfm_type, txfm_size,
    * trellis eob search, etc.
    */
-    //TxfmSearchParams txfm_search_params;
+    TxfmSearchParams txfm_search_params;
 
     /*! \brief Results of the txfm searches that have been done.
    *
    * Caches old txfm search results and keeps the current txfm decisions to
    * facilitate rdopt.
    */
-    //TxfmSearchInfo txfm_search_info;
+    TxfmSearchInfo txfm_search_info;
     /**@}*/
     /*****************************************************************************
    * \name Misc
@@ -1076,14 +1116,16 @@ typedef struct macroblock {
    */
     //int palette_pixels;
     /*! \brief Whether to prune current transform partition search. */
-    //int prune_tx_partition;
+    int prune_tx_partition;
+    /*! \brief Whether to use the reduced transform partition set during RDO. */
+    int reduce_tx_part_search;
     /*! \brief Keep records of top rdcosts of transform partition search. */
-    //int64_t top_tx_part_rd[TOP_TX_PART_COUNT];
+    int64_t top_tx_part_rd[TOP_TX_PART_COUNT];
     /*! \brief Keep records of top rdcosts of transform partition search, which
    * are used for pruning transform partition type evaluation in inter mode
    * evaluation. */
-    //int64_t top_tx_part_rd_inter[MAX_TX_BLOCKS_IN_MAX_SB]
-    //                            [TOP_INTER_TX_PART_COUNT];
+    int64_t top_tx_part_rd_inter[MAX_TX_BLOCKS_IN_MAX_SB]
+                               [TOP_INTER_TX_PART_COUNT];
 
 } MACROBLOCK;
 

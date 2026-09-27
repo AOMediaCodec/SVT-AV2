@@ -71,7 +71,6 @@ typedef struct BlockModeInfo {
     /*! \brief Chroma from Luma: Index of the alpha Cb and alpha Cr combination */
     uint8_t cfl_alpha_idx;
 
-    uint8_t tx_depth;
     uint8_t is_interintra_used : 1;
     uint8_t use_wedge_interintra : 1;
     /*! \brief Indicates if masked compound is used(1) or not (0). */

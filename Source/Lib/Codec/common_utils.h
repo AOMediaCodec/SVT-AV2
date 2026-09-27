@@ -36,7 +36,7 @@ extern const int32_t svt_tx_size_high_unit[SV1_TX_SIZES_ALL];
 extern const TxSize  svt_sub_tx_size_map[SV1_TX_SIZES_ALL];
 extern const TxSize  SV1_txsize_sqr_map[SV1_TX_SIZES_ALL];
 extern const TxSize  SV1_txsize_sqr_up_map[SV1_TX_SIZES_ALL];
-extern const TxSize  tx_depth_to_tx_size[3][SV1_BLOCK_SIZES_ALL];
+extern const TxSize  blk_size_to_tx_size[SV1_BLOCK_SIZES_ALL];
 extern const int32_t SV1_tx_size_wide[SV1_TX_SIZES_ALL];
 // Transform block height in pixels
 extern const int32_t SV1_tx_size_high[SV1_TX_SIZES_ALL];
@@ -134,12 +134,12 @@ static INLINE TxSize av1_get_max_uv_txsize(BlockSize bsize, int32_t subsampling_
     return av1_get_adjusted_tx_size(uv_tx);
 }
 
-// bsize is the luma bsize. tx_depth only used for luma.
-static INLINE TxSize av1_get_tx_size(BlockSize bsize, int tx_depth, int plane /*, const MacroBlockD *xd*/) {
+// bsize is the luma bsize.
+static INLINE TxSize av1_get_tx_size(BlockSize bsize, int plane /*, const MacroBlockD *xd*/) {
     //const MbModeInfo *mbmi = xd->mi[0];
     // if (xd->lossless[mbmi->segment_id]) return SV1_TX_4X4;
     if (plane == 0) {
-        return tx_depth_to_tx_size[tx_depth][bsize];
+        return blk_size_to_tx_size[bsize];
     }
     // const MacroblockdPlane *pd = &xd->plane[plane];
 

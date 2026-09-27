@@ -812,7 +812,6 @@ typedef struct ModeDecisionContext {
     uint32_t            me_cand_offset;
     // Pointer to a scratch buffer used by CFL & IFS
     PictureBufferDesc* scratch_prediction_ptr;
-    uint8_t            tx_depth;
     uint8_t            txb_itr;
     uint32_t           me_sb_addr;
     uint32_t           geom_offset_x;

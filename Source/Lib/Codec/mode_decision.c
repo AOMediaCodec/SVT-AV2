@@ -5234,68 +5234,46 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
     svt_memcpy(blk_ptr->tx_type, cand->transform_type, sizeof(blk_ptr->tx_type[0]) * MAX_TXB_COUNT);
     svt_memcpy(blk_ptr->cctx_type, cand->cctx_type, sizeof(blk_ptr->cctx_type[0]) * MAX_TXB_COUNT_UV);
     blk_ptr->tx_type_uv = cand->transform_type_uv;
+#if TXS_MOD_0
+    svt_memcpy(blk_ptr->tx_type_map, cand->tx_type_map, sizeof(blk_ptr->tx_type_map));
+    svt_memcpy(blk_ptr->eob_per_tx, cand->eob_per_tx, sizeof(blk_ptr->eob_per_tx));
+    blk_ptr->tx_partition_type = cand->tx_partition_type;
+#endif
     svt_memcpy(&blk_ptr->quant_dc, &cand_bf->quant_dc, sizeof(QuantDcData));
     svt_memcpy(&blk_ptr->eob, &cand_bf->eob, sizeof(EobData));
 
     // If bypassing EncDec, save recon/coeff
     if (ctx->bypass_encdec) {
-        const uint16_t  tu_total_count = tx_blocks_per_depth[ctx->blk_geom->bsize][blk_ptr->block_mi.tx_depth];
-        int32_t         txb_1d_offset = 0, txb_1d_offset_uv = 0;
-        const TxSize    tx_size        = tx_depth_to_tx_size[blk_ptr->block_mi.tx_depth][ctx->blk_geom->bsize];
-        const int       tx_width       = SV1_tx_size_wide[tx_size];
-        const int       tx_height      = SV1_tx_size_high[tx_size];
-        const BlockSize bsize_base_av1 = av2_to_av1_bsize[blk_ptr->mbmi.chroma_ref_info.bsize_base];
-        const TxSize    tx_size_uv     = svt_av2_get_max_uv_txsize(bsize_base_av1, 1, 1);
-        const int       tx_width_uv    = SV1_tx_size_wide[tx_size_uv];
-        const int       tx_height_uv   = SV1_tx_size_high[tx_size_uv];
-        for (uint16_t txb_itr = 0; txb_itr < tu_total_count; txb_itr++) {
-            const bool uv_pass = (txb_itr == 0);
 
-            int32_t* src_ptr = &(((int32_t*)cand_bf->quant->y_buffer)[txb_1d_offset]);
-            int32_t* dst_ptr = &(((int32_t*)ctx->blk_ptr->coeff_tmp->y_buffer)[txb_1d_offset]);
+        const uint32_t         y_area         = ctx->blk_geom->bwidth * ctx->blk_geom->bheight;
+        const CHROMA_REF_INFO* cri_coeff      = &blk_ptr->mbmi.chroma_ref_info;
+        const BLOCK_SIZE       bsize_uv_coeff = get_plane_block_size(cri_coeff->bsize_base, 1, 1);
+        const uint32_t         uv_area        = ctx->has_uv
+                     ? (uint32_t)block_size_wide[bsize_uv_coeff] * (uint32_t)block_size_high[bsize_uv_coeff]
+                     : 0;
 
-            if (ctx->fixed_partition) {
-                dst_ptr = ((int32_t*)pcs->ppcs->enc_dec_ptr->quantized_coeff[ctx->sb_index]->y_buffer) +
-                    ctx->coded_area_sb;
-                ctx->coded_area_sb += tx_width * tx_height;
-            }
+        int32_t* src_y = (int32_t*)cand_bf->quant->y_buffer;
+        int32_t* src_u = (int32_t*)cand_bf->quant->u_buffer;
+        int32_t* src_v = (int32_t*)cand_bf->quant->v_buffer;
+        int32_t* dst_y = (int32_t*)ctx->blk_ptr->coeff_tmp->y_buffer;
+        int32_t* dst_u = (int32_t*)ctx->blk_ptr->coeff_tmp->u_buffer;
+        int32_t* dst_v = (int32_t*)ctx->blk_ptr->coeff_tmp->v_buffer;
 
-            if (blk_ptr->y_has_coeff & (1 << txb_itr)) {
-                svt_memcpy(dst_ptr, src_ptr, tx_width * tx_height * sizeof(int32_t));
-            }
+        if (ctx->fixed_partition) {
+            dst_y = ((int32_t*)pcs->ppcs->enc_dec_ptr->quantized_coeff[ctx->sb_index]->y_buffer) + ctx->coded_area_sb;
+            dst_u = ((int32_t*)pcs->ppcs->enc_dec_ptr->quantized_coeff[ctx->sb_index]->u_buffer) + ctx->coded_area_sb_uv;
+            dst_v = ((int32_t*)pcs->ppcs->enc_dec_ptr->quantized_coeff[ctx->sb_index]->v_buffer) + ctx->coded_area_sb_uv;
+        }
 
-            txb_1d_offset += tx_width * tx_height;
+        svt_memcpy(dst_y, src_y, y_area * sizeof(int32_t));
+        if (ctx->has_uv && uv_area) {
+            svt_memcpy(dst_u, src_u, uv_area * sizeof(int32_t));
+            svt_memcpy(dst_v, src_v, uv_area * sizeof(int32_t));
+        }
 
-            if (ctx->has_uv && uv_pass) {
-                // Cb
-                src_ptr = &(((int32_t*)cand_bf->quant->u_buffer)[txb_1d_offset_uv]);
-                dst_ptr = &(((int32_t*)ctx->blk_ptr->coeff_tmp->u_buffer)[txb_1d_offset_uv]);
-
-                if (ctx->fixed_partition) {
-                    dst_ptr = ((int32_t*)pcs->ppcs->enc_dec_ptr->quantized_coeff[ctx->sb_index]->u_buffer) +
-                        ctx->coded_area_sb_uv;
-                }
-
-                if (blk_ptr->u_has_coeff & (1 << txb_itr)) {
-                    svt_memcpy(dst_ptr, src_ptr, tx_width_uv * tx_height_uv * sizeof(int32_t));
-                }
-
-                // Cr
-                src_ptr = &(((int32_t*)cand_bf->quant->v_buffer)[txb_1d_offset_uv]);
-                dst_ptr = &(((int32_t*)ctx->blk_ptr->coeff_tmp->v_buffer)[txb_1d_offset_uv]);
-
-                if (ctx->fixed_partition) {
-                    dst_ptr = ((int32_t*)pcs->ppcs->enc_dec_ptr->quantized_coeff[ctx->sb_index]->v_buffer) +
-                        ctx->coded_area_sb_uv;
-                    ctx->coded_area_sb_uv += tx_width_uv * tx_height_uv;
-                }
-
-                if (blk_ptr->v_has_coeff & (1 << txb_itr)) {
-                    svt_memcpy(dst_ptr, src_ptr, tx_width_uv * tx_height_uv * sizeof(int32_t));
-                }
-
-                txb_1d_offset_uv += tx_width_uv * tx_height_uv;
-            }
+        if (ctx->fixed_partition) {
+            ctx->coded_area_sb += y_area;
+            ctx->coded_area_sb_uv += uv_area;
         }
 
 #if TEMP_NO_RECON

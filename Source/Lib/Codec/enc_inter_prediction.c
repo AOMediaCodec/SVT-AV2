@@ -680,7 +680,7 @@ static void inter_intra_prediction(PictureControlSet* pcs, ModeDecisionContext* 
                                          << is16bit];
             }
         }
-        const TxSize tx_size    = tx_depth_to_tx_size[0][bsize];
+        const TxSize tx_size    = blk_size_to_tx_size[bsize];
         const TxSize tx_size_uv = av1_get_max_uv_txsize(bsize, 1, 1);
 
         if (!use_precomputed_intra || plane) {
