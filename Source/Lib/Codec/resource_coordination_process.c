@@ -556,7 +556,9 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     // CfL luma ds filter (0=box, 1=121, 2=colocated), auto-decided once and cached on scs
     // so every seq_params copy and the header OBU agree; force via SELECT_CFL_DS_FILTER.
     p->cfl_ds_filter_index         = scs->cfl_ds_filter_decided ? scs->cfl_ds_filter_index_auto : 0;
-    p->max_pb_aspect_ratio_log2_m1 = 2;
+    // Temporarily set to 1 b/c we don't support 8:1 aspect ratio partitions. Must be set to 2 before
+    // adding the 8:1 partition sizes.
+    p->max_pb_aspect_ratio_log2_m1 = 1;
     p->enable_cdef                 = (uint8_t)(scs->seq_header.cdef_level != 0);
     p->enable_restoration          = scs->seq_header.enable_restoration;
     p->enable_gdf = svt_aom_get_gdf_level_default(scs->static_config.enc_mode, (int8_t)scs->static_config.enable_gdf) !=
