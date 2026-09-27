@@ -4756,15 +4756,9 @@ static bool is_valid_av2_split_partition(PictureControlSet* pcs, ModeDecisionCon
         }
     }
 
-    // When a valid parent is available, skip further splitting the block when splitting
-    // in one direction is disallowed. Skipped for incomplete SBs due to large loss from not
-    // splitting when edge blocks are normatively disallowed.
-    if (ctx->part_ctrls.exit_when_split_disallowed &&
-        (get_visible_sb_height(pcs->ppcs, ctx->sb_origin_y) == pcs->scs->super_block_size &&
-         get_visible_sb_width(pcs->ppcs, ctx->sb_origin_x) == pcs->scs->super_block_size) &&
-        (pc_tree->rdc.valid || (pc_tree->parent && pc_tree->parent->rdc.valid)) &&
-        (partition == PARTITION_HORZ || partition == PARTITION_VERT) &&
-        (!partition_rates[PARTITION_HORZ] || !partition_rates[PARTITION_VERT])) {
+    // When PARTITION_SPLIT is a valid partition, don't test other recursive partitions
+    if (ctx->part_ctrls.use_split_only && partition_allowed[PARTITION_SPLIT] && partition != PARTITION_SPLIT &&
+        partition != PARTITION_NONE) {
         return false;
     }
 
