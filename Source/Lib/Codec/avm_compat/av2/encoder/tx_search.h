@@ -234,8 +234,8 @@ static AVM_INLINE int skip_cctx_eval_based_on_eob(int plane, int is_inter,
   if (eob_c1 == 1 && !is_inter && cctx_type != CCTX_NONE) return 1;
   return 0;
 }
-#if USE_AV2_TXS
 
+#if 0
 /*!\brief Transform type search for luma macroblock with fixed transform size.
  *
  * \ingroup transform_search
@@ -255,10 +255,11 @@ static AVM_INLINE int skip_cctx_eval_based_on_eob(int plane, int is_inter,
                                 should be skipped
  * \return       An int64_t value that is the best RD cost found.
  */
-int64_t av2_uniform_txfm_yrd(const AV2_COMMON *const cm, MACROBLOCK *x,
+int64_t av2_uniform_txfm_yrd(const AV2_COMP *const cpi, MACROBLOCK *x,
                              RD_STATS *rd_stats, int64_t ref_best_rd,
                              BLOCK_SIZE bs, TX_SIZE tx_size,
                              FAST_TX_SEARCH_MODE ftxs_mode, int skip_trellis);
+#endif
 
 /*!\brief Recursive transform size and type search.
  *
@@ -284,6 +285,7 @@ void av2_pick_recursive_tx_size_type_yrd(const AV2_COMMON *cm, MACROBLOCK *x,
                                          uint8_t enable_modelrd_tx_prune,
                                          int64_t ref_best_rd);
 
+#if 0
 /*!\brief Uniform transform size and type search.
  *
  * \ingroup transform_search
@@ -302,16 +304,10 @@ void av2_pick_recursive_tx_size_type_yrd(const AV2_COMMON *cm, MACROBLOCK *x,
  * Nothing is returned. The selected transform size and type will be saved
  * in the MB_MODE_INFO structure.
  */
-void av2_pick_uniform_tx_size_type_yrd(const AV2_COMMON *const cm, MACROBLOCK *x,
+void av2_pick_uniform_tx_size_type_yrd(const AV2_COMP *const cpi, MACROBLOCK *x,
                                        RD_STATS *rd_stats, BLOCK_SIZE bs,
                                        int64_t ref_best_rd);
-
-// Uniform (VP9-style) transform partition and type search for the luma block;
-// the intra TXS entry point.
-void choose_tx_size_type_from_rd(const AV2_COMMON *const cm, MACROBLOCK *x,
-                                 RD_STATS *rd_stats, int64_t ref_best_rd,
-                                 BLOCK_SIZE bs);
-#endif // USE_AV2_TXS
+#endif
 
 #if 0
 

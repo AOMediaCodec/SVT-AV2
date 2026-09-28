@@ -1117,8 +1117,6 @@ typedef struct macroblock {
     //int palette_pixels;
     /*! \brief Whether to prune current transform partition search. */
     int prune_tx_partition;
-    /*! \brief Whether to use the reduced transform partition set during RDO. */
-    int reduce_tx_part_search;
     /*! \brief Keep records of top rdcosts of transform partition search. */
     int64_t top_tx_part_rd[TOP_TX_PART_COUNT];
     /*! \brief Keep records of top rdcosts of transform partition search, which

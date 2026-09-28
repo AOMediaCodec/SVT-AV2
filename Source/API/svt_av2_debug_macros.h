@@ -79,21 +79,7 @@ extern "C" {
 
 #define CDF_MD_EC_DBG       0 // Compare MD/EC pre-update CDF values and adaptation state (--lp 1, single tile).
 #define DEBUG_REF_UNPACK    0 // Debug reference frame unpacking
-#define USE_AV2_TXS         1 // Enable transform partition search (currently for inter blocks only)
 #define TXS_MOD_0 1
-
-// --- TXS review fixes (each independently evaluable; set to 0 to revert to the as-ported behaviour) ---
-#define FIX_TXS_UNIFORM_PART_RATE 1 // TXS: charge the partition type actually under evaluation in av2_uniform_txfm_yrd
-                                    // (the port hard-codes TX_PARTITION_NONE, so the partition symbol drops out of the
-                                    // RD comparison and splits look free)
-#define FIX_TXS_MD_PART_RATE      1 // TXS: add the tx-partition signalling bits (write_tx_partition) to the MD full cost;
-                                    // without this MD pays bits it never accounts for
-#define FIX_TXS_RDMULT            1 // TXS: set x->rdmult explicitly before av2_encode_sb instead of relying on a value
-                                    // left over from an earlier MD stage
-
-#define TXS_REDUCED_PART_SEARCH   1 // TXS: apply the reduced tx-partition set as an encoder-only RDO restriction
-
-
 
 //FOR DEBUGGING - Do not remove
 #define LOG_ENC_DONE            0 // log encoder job one

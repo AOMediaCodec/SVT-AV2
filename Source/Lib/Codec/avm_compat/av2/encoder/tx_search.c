@@ -1797,12 +1797,10 @@ get_tx_mask(const AV2_COMMON *cm /*const AV2_COMP *cpi*/, MACROBLOCK *x, int pla
   } else if (0 /*x->rd_model == LOW_TXFM_RD*/) {
     if (plane == 0) txk_allowed = DCT_DCT;
   }
-#if USE_AV2_TXS
   // SVT: the MD stage disabled the luma TXT search; the TXS search still needs a
   // full DCT_DCT RD evaluation per partition.
   if (plane == 0 && x->txfm_search_params.svt_force_dct_luma)
     txk_allowed = DCT_DCT;
-#endif
 
   const TxSetType tx_set_type = av2_get_ext_tx_set_type(
       tx_size, is_inter, cm->features.reduced_tx_set_used);
@@ -3224,7 +3222,6 @@ static void search_cctx_type(const AV2_COMMON *cm /*const AV2_COMP *cpi*/, MACRO
   svt_aom_free(orig_coeff_c2);
 }
 
-#if USE_AV2_TXS
 // Pick transform type for a luma transform block of tx_size. Note this function
 // is used only for inter-predicted blocks.
 static AVM_INLINE void tx_type_rd(const AV2_COMMON *cm, MACROBLOCK *x,
@@ -3352,8 +3349,6 @@ static INLINE bool prune_tx_part_eval_using_none_rd(
   return false;
 }
 
-#endif // USE_AV2_TXS
-
 #if 0
 static AVM_INLINE int skip_tx_partition_by_eval_type(
     TX_PARTITION_TYPE type, int eval_mode_type, REGION_TYPE region_type,
@@ -3400,7 +3395,7 @@ static AVM_INLINE int skip_tx_partition_by_eval_type(
 // across rows, and vertical partitions by the variation across columns. The
 // measurement is subsampled on larger blocks, which costs a small fraction of a
 // single partition trial.
-#if 0 // not used by the SVT TXS port (prune_tx_part_stationarity is off)
+#if 0
 static AVM_INLINE void measure_residual_stationarity(
     const MACROBLOCK *x, BLOCK_SIZE plane_bsize, int blk_row, int blk_col,
     TX_SIZE max_tx_size, int margin, int *stationary_rows,
@@ -3480,7 +3475,6 @@ static AVM_INLINE int tx_partition_cuts_stationary_axis(TX_PARTITION_TYPE type,
 }
 #endif
 
-#if USE_AV2_TXS
 static void select_tx_partition_type(
     const AV2_COMMON *cm, MACROBLOCK *x, int blk_row, int blk_col, int block,
     BLOCK_SIZE plane_bsize, ENTROPY_CONTEXT *ta, ENTROPY_CONTEXT *tl,
@@ -3512,25 +3506,49 @@ static void select_tx_partition_type(
 
   int64_t best_rd = INT64_MAX;
 
-  // SVT: eval_mode_type / region_type (winner-mode rough search) are not used.
+#if 0
+  const TxfmSearchParams *txfm_params = &x->txfm_search_params;
+  const int txb_size_index =
+      is_inter_block(mbmi, xd->tree_type)
+          ? av2_get_txb_size_index(plane_bsize, blk_row, blk_col)
+          : 0;
+  TX_PARTITION_TYPE best_tx_partition =
+      txfm_params->eval_mode_type == WINNER_MODE_EVAL &&
+              mbmi->region_type == MIXED_INTER_INTRA_REGION &&
+              cpi->sf.winner_mode_sf.disable_multiway_tx_part_in_rough_mode
+          ? mbmi->tx_partition_type[txb_size_index]
+          : TX_PARTITION_INVALID;
+#endif
   TX_PARTITION_TYPE best_tx_partition = TX_PARTITION_INVALID;
   uint8_t best_partition_entropy_ctxs[MAX_TX_PARTITIONS] = { 0 };
   TX_TYPE best_partition_tx_types[MAX_TX_PARTITIONS] = { 0 };
   uint8_t full_blk_skip[MAX_TX_PARTITIONS] = { 0 };
 
+#if 0
+  // Axes along which this block's residual carries no structure a split could
+  // exploit. Measured lazily -- see the call site below for why.
+  int stationary_rows = 0;
+  int stationary_cols = 0;
+  int stationarity_valid = 0;
+#endif
+
   for (TX_PARTITION_TYPE type = 0; type < TX_PARTITION_TYPES; ++type) {
-#if TXS_REDUCED_PART_SEARCH
-    if (x->reduce_tx_part_search && type > TX_PARTITION_VERT) {
-      break;
-    }
-#else
     if (cm->seq_params.reduced_tx_part_set && type > TX_PARTITION_VERT) {
       break;
     }
+
+#if 0
+    if (skip_tx_partition_by_eval_type(
+            type, txfm_params->eval_mode_type, mbmi->region_type,
+            cpi->sf.winner_mode_sf.disable_multiway_tx_part_in_rough_mode))
+      continue;
 #endif
 
     // Skip any illegal partitions for this block size
     if (!use_tx_partition(type, plane_bsize, max_tx_size)) continue;
+#if 0
+    if (cpi->sf.tx_sf.enable_tx_partition == false && type) continue;
+#endif
 
     if ((type == TX_PARTITION_HORZ4 &&
          best_tx_partition == TX_PARTITION_VERT) ||
@@ -3538,6 +3556,23 @@ static void select_tx_partition_type(
          best_tx_partition == TX_PARTITION_HORZ)) {
       continue;
     }
+
+#if 0
+    if (cpi->sf.tx_sf.prune_tx_part_stationarity && type != TX_PARTITION_NONE) {
+      if (!stationarity_valid) {
+        const int margin =
+            cpi->oxcf.speed >= 5 ? 1 : TX_PART_STATIONARITY_MARGIN;
+        measure_residual_stationarity(x, plane_bsize, blk_row, blk_col,
+                                      max_tx_size, margin, &stationary_rows,
+                                      &stationary_cols);
+        stationarity_valid = 1;
+      }
+      if (tx_partition_cuts_stationary_axis(type, stationary_rows,
+                                            stationary_cols)) {
+        continue;
+      }
+    }
+#endif
 
     if (0 /*cpi->sf.tx_sf.restrict_tx_partition_type_search*/) {
       if ((type == TX_PARTITION_HORZ4 &&
@@ -3561,7 +3596,12 @@ static void select_tx_partition_type(
       if (type >= TX_PARTITION_HORZ4 && !is_rect) {
         continue;
       }
-
+#if 0
+      if (cpi->sf.tx_sf.restrict_tx_partition_type_search >= 3 &&
+          type >= TX_PARTITION_HORZ) {
+        continue;
+      }
+#endif
     }
 
     RD_STATS partition_rd_stats;
@@ -3655,9 +3695,24 @@ static void select_tx_partition_type(
              sizeof(*this_blk_skip) * MAX_TX_PARTITIONS);
     }
 
-    // Early termination based on rd of NONE mode: disabled in SVT
-    // (txb_split_cap and adaptive_tx_partition_type_search_idx are off).
     (void)max_txw_txh;
+#if 0
+    // Early termination based on rd of NONE mode
+    if (type == TX_PARTITION_NONE && tmp_rd != INT64_MAX) {
+      if (cpi->sf.tx_sf.txb_split_cap) {
+        if (p->eobs[block] == 0) break;
+      }
+
+      const int search_level =
+          tx_partition_prune_level[max_txw_txh == 64]
+                                  [cpi->sf.tx_sf
+                                       .adaptive_tx_partition_type_search_idx];
+      if (search_level && (tmp_rd - (tmp_rd >> search_level)) > ref_best_rd) {
+        *is_cost_valid = 0;
+        break;
+      }
+    }
+#endif
 
     if (prune_tx_part_eval_using_none_rd(
             x, mbmi, tmp_rd, blk_idx, type,
@@ -3696,7 +3751,8 @@ static void select_tx_partition_type(
   }
 }
 
-static AVM_INLINE void choose_largest_tx_size(const AV2_COMMON *const cm,
+#if 0
+static AVM_INLINE void choose_largest_tx_size(const AV2_COMP *const cpi,
                                               MACROBLOCK *x, RD_STATS *rd_stats,
                                               int64_t ref_best_rd,
                                               BLOCK_SIZE bs) {
@@ -3722,12 +3778,12 @@ static AVM_INLINE void choose_largest_tx_size(const AV2_COMMON *const cm,
   // via av2_txfm_rd_in_plane -> block_rd_txfm), which OR-s in the dry-pass
   // skip regardless of what the caller passes here.
   const int skip_trellis = 0;
-  av2_txfm_rd_in_plane(x, cm, rd_stats, ref_best_rd,
+  av2_txfm_rd_in_plane(x, cpi, rd_stats, ref_best_rd,
                        AVMMIN(no_skip_txfm_rd, skip_txfm_rd), AVM_PLANE_Y, bs,
                        FTXS_NONE, skip_trellis);
 }
 
-static AVM_INLINE void choose_lossless_tx_size(const AV2_COMMON *const cm,
+static AVM_INLINE void choose_lossless_tx_size(const AV2_COMP *const cpi,
                                                MACROBLOCK *x,
                                                RD_STATS *rd_stats,
                                                int64_t ref_best_rd,
@@ -3749,7 +3805,7 @@ static AVM_INLINE void choose_lossless_tx_size(const AV2_COMMON *const cm,
     memset(mbmi->tx_partition_type, TX_PARTITION_NONE,
            sizeof(mbmi->tx_partition_type));
     // TODO(any) : Pass this_rd based on skip/non-skip cost
-    av2_txfm_rd_in_plane(x, cm, rd_stats, ref_best_rd, 0, 0, bs, FTXS_NONE,
+    av2_txfm_rd_in_plane(x, cpi, rd_stats, ref_best_rd, 0, 0, bs, FTXS_NONE,
                          skip_trellis);
     rate_tx_large = rd_stats->rate;
   }
@@ -3758,7 +3814,7 @@ static AVM_INLINE void choose_lossless_tx_size(const AV2_COMMON *const cm,
   memset(mbmi->tx_partition_type, TX_PARTITION_NONE,
          sizeof(mbmi->tx_partition_type));
   // TODO(any) : Pass this_rd based on skip/non-skip cost
-  av2_txfm_rd_in_plane(x, cm, rd_stats, ref_best_rd, 0, 0, bs, FTXS_NONE,
+  av2_txfm_rd_in_plane(x, cpi, rd_stats, ref_best_rd, 0, 0, bs, FTXS_NONE,
                        skip_trellis);
   rate_tx_4x4 = rd_stats->rate;
 
@@ -3784,7 +3840,7 @@ static AVM_INLINE void choose_lossless_tx_size(const AV2_COMMON *const cm,
       memset(mbmi->tx_partition_type, TX_PARTITION_NONE,
              sizeof(mbmi->tx_partition_type));
       // TODO(any) : Pass this_rd based on skip/non-skip cost
-      av2_txfm_rd_in_plane(x, cm, rd_stats, ref_best_rd, 0, 0, bs, FTXS_NONE,
+      av2_txfm_rd_in_plane(x, cpi, rd_stats, ref_best_rd, 0, 0, bs, FTXS_NONE,
                            skip_trellis);
       rd_stats->rate += tx_size_costs[1];
     }
@@ -3800,7 +3856,7 @@ static AVM_INLINE void choose_lossless_tx_size(const AV2_COMMON *const cm,
 }
 
 // Search for the best uniform transform size and type for current coding block.
-void choose_tx_size_type_from_rd(const AV2_COMMON *const cm,
+static void choose_tx_size_type_from_rd(const AV2_COMP *const cpi,
                                         MACROBLOCK *x, RD_STATS *rd_stats,
                                         int64_t ref_best_rd, BLOCK_SIZE bs) {
   av2_invalid_rd_stats(rd_stats);
@@ -3822,28 +3878,33 @@ void choose_tx_size_type_from_rd(const AV2_COMMON *const cm,
   int is_wide_angle_mapped[MAX_TX_PARTITIONS] = { 0 };
   int mapped_wide_angle[MAX_TX_PARTITIONS] = { 0 };
   assert(!is_inter_block(mbmi, xd->tree_type));
-  // SVT: eval_mode_type / region_type (winner-mode rough search) are not used.
-  TX_PARTITION_TYPE best_tx_partition_type = TX_PARTITION_NONE;
+  TX_PARTITION_TYPE best_tx_partition_type =
+      txfm_params->eval_mode_type == WINNER_MODE_EVAL &&
+              mbmi->region_type == MIXED_INTER_INTRA_REGION &&
+              cpi->sf.winner_mode_sf.disable_multiway_tx_part_in_rough_mode
+          ? mbmi->tx_partition_type[0]
+          : TX_PARTITION_NONE;
   int64_t best_rd = INT64_MAX;
   x->rd_model = FULL_TXFM_RD;
   int64_t cur_rd = INT64_MAX;
   const bool is_rect = is_rect_tx(max_tx_size);
   for (TX_PARTITION_TYPE type = 0; type < TX_PARTITION_TYPES; ++type) {
-#if TXS_REDUCED_PART_SEARCH
-    if (x->reduce_tx_part_search && type > TX_PARTITION_VERT) {
+    if (cpi->oxcf.txfm_cfg.reduced_tx_part_set && type > TX_PARTITION_VERT) {
       break;
     }
-#else
-    if (cm->seq_params.reduced_tx_part_set && type > TX_PARTITION_VERT) {
-      break;
-    }
-#endif
+
+    if (skip_tx_partition_by_eval_type(
+            type, txfm_params->eval_mode_type, mbmi->region_type,
+            cpi->sf.winner_mode_sf.disable_multiway_tx_part_in_rough_mode))
+      continue;
 
     // Skip any illegal partitions for this block size
     if (!use_tx_partition(type, bs, max_tx_size)) continue;
+    if (cpi->sf.tx_sf.enable_tx_partition == false && type) continue;
 
     mbmi->tx_partition_type[0] = type;
-    get_tx_partition_sizes(type, max_tx_size, &mbmi->txb_pos, mbmi->sub_txs);
+    get_tx_partition_sizes(type, max_tx_size, &mbmi->txb_pos, mbmi->sub_txs,
+                           xd->error_info);
     TX_SIZE cur_tx_size = mbmi->sub_txs[mbmi->txb_pos.n_partitions - 1];
     if (!tx_select && cur_tx_size != chosen_tx_size) continue;
 #if CONFIG_DIST_8X8
@@ -3860,7 +3921,7 @@ void choose_tx_size_type_from_rd(const AV2_COMMON *const cm,
       continue;
     }
 
-    if (0 /*cpi->sf.tx_sf.restrict_tx_partition_type_search*/) {
+    if (cpi->sf.tx_sf.restrict_tx_partition_type_search) {
       if ((type == TX_PARTITION_HORZ4 &&
            best_tx_partition_type != TX_PARTITION_HORZ) ||
           (type == TX_PARTITION_VERT4 &&
@@ -3881,10 +3942,14 @@ void choose_tx_size_type_from_rd(const AV2_COMMON *const cm,
         continue;
       }
 
+      if (cpi->sf.tx_sf.restrict_tx_partition_type_search >= 3 &&
+          type >= TX_PARTITION_HORZ) {
+        continue;
+      }
     }
 
     RD_STATS this_rd_stats;
-    cur_rd = av2_uniform_txfm_yrd(cm, x, &this_rd_stats, ref_best_rd, bs,
+    cur_rd = av2_uniform_txfm_yrd(cpi, x, &this_rd_stats, ref_best_rd, bs,
                                   cur_tx_size, FTXS_NONE, 0);
 
     if (cur_rd < best_rd) {
@@ -3930,8 +3995,7 @@ void choose_tx_size_type_from_rd(const AV2_COMMON *const cm,
     av2_copy_array(txfm_info->blk_skip[AVM_PLANE_Y], best_blk_skip, num_blks);
   }
 }
-
-#endif // USE_AV2_TXS
+#endif
 
 // Search for the best transform type for the given transform block in the
 // given plane/channel, and calculate the corresponding RD cost.
@@ -4016,13 +4080,13 @@ static AVM_INLINE void block_rd_txfm(int plane, int block, int blk_row,
   args->current_rd += rd;
   if (args->current_rd > args->best_rd) args->exit_early = 1;
 }
-#if USE_AV2_TXS
-int64_t av2_uniform_txfm_yrd(const AV2_COMMON *const cm, MACROBLOCK *x,
+#if 0
+
+int64_t av2_uniform_txfm_yrd(const AV2_COMP *const cpi, MACROBLOCK *x,
                              RD_STATS *rd_stats, int64_t ref_best_rd,
                              BLOCK_SIZE bs, TX_SIZE tx_size,
                              FAST_TX_SEARCH_MODE ftxs_mode, int skip_trellis) {
-  // SVT: is_rect_tx_allowed_bsize() does not hold for every partition in this port.
-  // assert(IMPLIES(is_rect_tx(tx_size), is_rect_tx_allowed_bsize(bs)));
+  assert(IMPLIES(is_rect_tx(tx_size), is_rect_tx_allowed_bsize(bs)));
   MACROBLOCKD *const xd = &x->e_mbd;
   MB_MODE_INFO *const mbmi = xd->mi[0];
   const TxfmSearchParams *txfm_params = &x->txfm_search_params;
@@ -4033,24 +4097,10 @@ int64_t av2_uniform_txfm_yrd(const AV2_COMMON *const cm, MACROBLOCK *x,
   int tx_size_rate = 0;
   if (tx_select) {
     const TX_SIZE max_tx_size = max_txsize_rect_lookup[bs];
-#if FIX_TXS_UNIFORM_PART_RATE
-    // AVM passes TX_PARTITION_NONE here because, upstream, this branch is only
-    // ever reached for inter when tx_select == 0 (inter + TX_MODE_SELECT goes
-    // through the recursive path instead). In this port the uniform path IS the
-    // inter TXS path, so the cost must reflect the partition type currently
-    // under evaluation - otherwise the partition symbol is a constant across
-    // candidates and splitting appears free.
-    tx_size_rate = is_inter
-                       ? inter_tx_partition_cost(x, mbmi->tx_partition_type[0],
-                                                 mbmi->sb_type[PLANE_TYPE_Y],
-                                                 max_tx_size)
-                       : tx_size_cost(x, bs, tx_size);
-#else
     tx_size_rate = is_inter
                        ? inter_tx_partition_cost(
                              x, 0, mbmi->sb_type[PLANE_TYPE_Y], max_tx_size)
                        : tx_size_cost(x, bs, tx_size);
-#endif
   }
   const int skip_ctx = av2_get_skip_txfm_context(xd);
   const int no_skip_txfm_rate = mode_costs->skip_txfm_cost[skip_ctx][0];
@@ -4061,15 +4111,15 @@ int64_t av2_uniform_txfm_yrd(const AV2_COMMON *const cm, MACROBLOCK *x,
       is_inter ? RDCOST(x->rdmult, no_skip_txfm_rate + tx_size_rate, 0) : 0;
   if (xd->lossless[mbmi->segment_id]) {
     get_tx_partition_sizes(mbmi->tx_partition_type[0], TX_4X4, &mbmi->txb_pos,
-                           mbmi->sub_txs);
+                           mbmi->sub_txs, xd->error_info);
   } else {
     get_tx_partition_sizes(mbmi->tx_partition_type[0],
                            max_txsize_rect_lookup[bs], &mbmi->txb_pos,
-                           mbmi->sub_txs);
+                           mbmi->sub_txs, xd->error_info);
   }
 
   mbmi->tx_size = mbmi->sub_txs[mbmi->txb_pos.n_partitions - 1];
-  av2_txfm_rd_in_plane(x, cm, rd_stats, ref_best_rd,
+  av2_txfm_rd_in_plane(x, cpi, rd_stats, ref_best_rd,
                        AVMMIN(no_this_rd, skip_txfm_rd), AVM_PLANE_Y, bs,
                        ftxs_mode, skip_trellis);
 
@@ -4104,7 +4154,8 @@ int64_t av2_uniform_txfm_yrd(const AV2_COMMON *const cm, MACROBLOCK *x,
 
   return rd;
 }
-#endif // USE_AV2_TXS
+
+#endif
 
 // Search for the best cross chroma component transform (cctx) type for the
 // given transform block and obtain the corresponding RD cost.
@@ -4242,7 +4293,6 @@ void av2_txfm_rd_joint_uv(MACROBLOCK *x, const AV2_COMMON *cm /*const AV2_COMP *
   }
 }
 
-#if USE_AV2_TXS
 // Search for the best transform size and type for current inter-predicted
 // luma block with recursive transform block partitioning. The obtained
 // transform selection will be saved in xd->mi[0], the corresponding RD stats
@@ -4329,7 +4379,7 @@ static int64_t select_tx_size_and_type(const AV2_COMMON *cm, MACROBLOCK *x,
   return final_rd;
 }
 
-#if 0 // model_based_prune_tx_search_level is off in SVT
+#if 0
 // Return 1 to terminate transform search early. The decision is made based on
 // the comparison with the reference RD cost and the model-estimated RD cost.
 static AVM_INLINE int model_based_tx_search_prune(const AV2_COMP *cpi,
@@ -4360,13 +4410,63 @@ void av2_pick_recursive_tx_size_type_yrd(const AV2_COMMON *cm, MACROBLOCK *x,
                                          uint8_t enable_modelrd_tx_prune,
                                          int64_t ref_best_rd) {
   MACROBLOCKD *const xd = &x->e_mbd;
+#if 0
+  MB_MODE_INFO *const mbmi = xd->mi[0];
+  const TxfmSearchParams *txfm_params = &x->txfm_search_params;
+#endif
   assert(is_inter_block(xd->mi[0], xd->tree_type));
   (void)enable_modelrd_tx_prune;
 
   av2_invalid_rd_stats(rd_stats);
 
-  // SVT: the model-based prune, the mb_rd_hash reuse and the predict_skip_txfm
-  // early exit (all speed features) are off.
+#if 0
+  // If modeled RD cost is a lot worse than the best so far, terminate early.
+  if (cpi->sf.tx_sf.model_based_prune_tx_search_level &&
+      enable_modelrd_tx_prune && ref_best_rd != INT64_MAX) {
+    if (model_based_tx_search_prune(cpi, x, bsize, ref_best_rd)) return;
+  }
+
+  // Hashing based speed feature. If the hash of the prediction residue block is
+  // found in the hash table, use previous search results and terminate early.
+  uint32_t hash = 0;
+  MB_RD_RECORD *mb_rd_record = NULL;
+  const int mi_row = x->e_mbd.mi_row;
+  const int mi_col = x->e_mbd.mi_col;
+  const int within_border =
+      mi_row >= xd->tile.mi_row_start &&
+      (mi_row + mi_size_high[bsize] < xd->tile.mi_row_end) &&
+      mi_col >= xd->tile.mi_col_start &&
+      (mi_col + mi_size_wide[bsize] < xd->tile.mi_col_end);
+  const int is_mb_rd_hash_enabled =
+      (within_border && cpi->sf.rd_sf.use_mb_rd_hash);
+  const int n4 = bsize_to_num_blk(bsize);
+  if (is_mb_rd_hash_enabled) {
+    hash = get_block_residue_hash(x, bsize);
+    mb_rd_record = &x->txfm_search_info.mb_rd_record;
+    const int match_index = find_mb_rd_info(mb_rd_record, ref_best_rd, hash);
+    if (match_index != -1) {
+      MB_RD_INFO *tx_rd_info = &mb_rd_record->tx_rd_info[match_index];
+      fetch_tx_rd_info(n4, tx_rd_info, rd_stats, x);
+      return;
+    }
+  }
+
+  // If we predict that skip is the optimal RD decision - set the respective
+  // context and terminate early.
+  int64_t dist;
+  if (txfm_params->skip_txfm_level && !xd->lossless[mbmi->segment_id] &&
+      predict_skip_txfm(&cpi->common, x, bsize, &dist,
+                        cpi->common.features.reduced_tx_set_used)) {
+    set_skip_txfm(x, rd_stats, bsize, dist, &cpi->common);
+    // Save the RD search results into tx_rd_record.
+    if (is_mb_rd_hash_enabled)
+      save_tx_rd_info(n4, hash, x, rd_stats, mb_rd_record);
+    return;
+  }
+#if CONFIG_SPEED_STATS
+  ++x->txfm_search_info.tx_search_count;
+#endif  // CONFIG_SPEED_STATS
+#endif
 
   const int64_t rd =
       select_tx_size_and_type(cm, x, rd_stats, bsize, ref_best_rd);
@@ -4375,35 +4475,100 @@ void av2_pick_recursive_tx_size_type_yrd(const AV2_COMMON *cm, MACROBLOCK *x,
     // We should always find at least one candidate unless ref_best_rd is less
     // than INT64_MAX (in which case, all the calls to select_tx_size_fix_type
     // might have failed to find something better)
+#if 0
+    assert(IMPLIES(txfm_params->eval_mode_type != WINNER_MODE_EVAL,
+                   ref_best_rd != INT64_MAX));
+
+    // In winner ref_best_rd is INT64_MAX to avoid any early termination by cost
+#endif
     assert(ref_best_rd != INT64_MAX);
     av2_invalid_rd_stats(rd_stats);
     return;
   }
+
+#if 0
+  // Save the RD search results into tx_rd_record.
+  if (is_mb_rd_hash_enabled) {
+    assert(mb_rd_record != NULL);
+    save_tx_rd_info(n4, hash, x, rd_stats, mb_rd_record);
+  }
+#endif
 }
 
-void av2_pick_uniform_tx_size_type_yrd(const AV2_COMMON *const cm, MACROBLOCK *x,
+#if 0
+void av2_pick_uniform_tx_size_type_yrd(const AV2_COMP *const cpi, MACROBLOCK *x,
                                        RD_STATS *rd_stats, BLOCK_SIZE bs,
                                        int64_t ref_best_rd) {
   MACROBLOCKD *const xd = &x->e_mbd;
   MB_MODE_INFO *const mbmi = xd->mi[0];
   const TxfmSearchParams *tx_params = &x->txfm_search_params;
   assert(bs == mbmi->sb_type[PLANE_TYPE_Y]);
+  const int is_inter = is_inter_block(mbmi, xd->tree_type);
+  const int mi_row = xd->mi_row;
+  const int mi_col = xd->mi_col;
 
   av2_init_rd_stats(rd_stats);
 
-  // SVT: the mb_rd_hash reuse and the predict_skip_txfm early exit (speed
-  // features) are off. The cctx_type_map reset is left to the caller, which
-  // owns the CCTX search.
+  // Hashing based speed feature for inter blocks. If the hash of the residue
+  // block is found in the table, use previously saved search results and
+  // terminate early.
+  uint32_t hash = 0;
+  MB_RD_RECORD *mb_rd_record = NULL;
+  const int num_blks = bsize_to_num_blk(bs);
+  if (is_inter && cpi->sf.rd_sf.use_mb_rd_hash &&
+      !xd->lossless[mbmi->segment_id]) {
+    const int within_border =
+        mi_row >= xd->tile.mi_row_start &&
+        (mi_row + mi_size_high[bs] < xd->tile.mi_row_end) &&
+        mi_col >= xd->tile.mi_col_start &&
+        (mi_col + mi_size_wide[bs] < xd->tile.mi_col_end);
+    if (within_border) {
+      hash = get_block_residue_hash(x, bs);
+      mb_rd_record = &x->txfm_search_info.mb_rd_record;
+      const int match_index = find_mb_rd_info(mb_rd_record, ref_best_rd, hash);
+      if (match_index != -1) {
+        MB_RD_INFO *tx_rd_info = &mb_rd_record->tx_rd_info[match_index];
+        fetch_tx_rd_info(num_blks, tx_rd_info, rd_stats, x);
+        return;
+      }
+    }
+  }
+
+  // If we predict that skip is the optimal RD decision - set the respective
+  // context and terminate early.
+  int64_t dist;
+  if (tx_params->skip_txfm_level && is_inter &&
+      !xd->lossless[mbmi->segment_id] &&
+      predict_skip_txfm(&cpi->common, x, bs, &dist,
+                        cpi->common.features.reduced_tx_set_used)) {
+    // Populate rdstats as per skip decision
+    set_skip_txfm(x, rd_stats, bs, dist, &cpi->common);
+    // Save the RD search results into tx_rd_record.
+    if (mb_rd_record) {
+      save_tx_rd_info(num_blks, hash, x, rd_stats, mb_rd_record);
+    }
+    return;
+  }
+
+  const int num_4x4_blk_chroma =
+      (xd->plane[1].height * xd->plane[1].width) >> (2 * MI_SIZE_LOG2);
+  memset(xd->cctx_type_map, CCTX_NONE,
+         sizeof(xd->cctx_type_map[0]) * num_4x4_blk_chroma);
 
   if (xd->lossless[mbmi->segment_id]) {
-    choose_lossless_tx_size(cm, x, rd_stats, ref_best_rd, bs);
+    choose_lossless_tx_size(cpi, x, rd_stats, ref_best_rd, bs);
   } else if (tx_params->tx_size_search_method == USE_LARGESTALL) {
-    choose_largest_tx_size(cm, x, rd_stats, ref_best_rd, bs);
+    choose_largest_tx_size(cpi, x, rd_stats, ref_best_rd, bs);
   } else {
-    choose_tx_size_type_from_rd(cm, x, rd_stats, ref_best_rd, bs);
+    choose_tx_size_type_from_rd(cpi, x, rd_stats, ref_best_rd, bs);
+  }
+
+  // Save the RD search results into tx_rd_record for possible reuse in future.
+  if (mb_rd_record) {
+    save_tx_rd_info(num_blks, hash, x, rd_stats, mb_rd_record);
   }
 }
-#endif // USE_AV2_TXS
+#endif
 
 int av2_txfm_uvrd(const AV2_COMMON *const cm /*const AV2_COMP *const cpi*/,
                   MACROBLOCK *x, RD_STATS *rd_stats,

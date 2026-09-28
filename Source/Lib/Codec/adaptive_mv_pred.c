@@ -156,6 +156,7 @@ void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_
         MACROBLOCKD* const xd     = &x->e_mbd;
         xd->tree_type             = SHARED_PART;
         xd->is_cfl_allowed_in_sdp = CFL_ALLOWED_FOR_CHROMA;
+        xd->reduced_tx_part_set   = cm->seq_params.reduced_tx_part_set;
         xd->global_motion         = cm->global_motion;
         xd->block_ref_scale_factors[0] = &cm->sf_identity;
         xd->block_ref_scale_factors[1] = &cm->sf_identity;
