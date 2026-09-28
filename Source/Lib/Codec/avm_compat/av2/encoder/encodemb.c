@@ -901,13 +901,9 @@ static void encode_block(ModeDecisionContext* md_ctx, int plane, int block, int 
     a = &args->ta[blk_col];
     l = &args->tl[blk_row];
 
-#if USE_AV2_TXS
     // TXS: under TX_MODE_SELECT, av2_encode_sb() already chose the luma tx partition and types
     // (av2_pick_recursive_tx_size_type_yrd), so the per-TXB type search must not override them.
     if (plane == PLANE_TYPE_Y && mbmi->skip_mode != 1 && cm->features.tx_mode != TX_MODE_SELECT) {
-#else
-    if (plane == PLANE_TYPE_Y && mbmi->skip_mode != 1) {
-#endif
         const int use_trellis_search = is_trellis_used(args->enable_optimize_b, dry_run);
         if (!md_ctx->mds_do_txt) {
             xd->enable_ist                                              = 0;
@@ -1436,7 +1432,6 @@ void av2_encode_sb(ModeDecisionContext* md_ctx, AV2_COMMON* cm, MACROBLOCK* x, B
     arg.ta = ctx.ta[plane];
     arg.tl = ctx.tl[plane];
 
-#if USE_AV2_TXS
     if (cm->features.tx_mode == TX_MODE_SELECT && plane == 0) {
         RD_STATS rd_stats_txs;
         int64_t  ref_best_rd = INT64_MAX; // no RD budget cutoff during encode
@@ -1451,16 +1446,13 @@ void av2_encode_sb(ModeDecisionContext* md_ctx, AV2_COMMON* cm, MACROBLOCK* x, B
         if (!md_ctx->mds_do_txt)
             xd->enable_ist = 0;
 
-        x->prune_tx_partition    = 0; // disable top-N pruning shortcut
-        x->reduce_tx_part_search = 0;
-        if (is_inter_block(mbmi, xd->tree_type))
-            av2_pick_recursive_tx_size_type_yrd(cm, x, &rd_stats_txs, plane_bsize, 0, ref_best_rd);
-        else
-            choose_tx_size_type_from_rd(cm, x, &rd_stats_txs, ref_best_rd, plane_bsize);
+        x->prune_tx_partition = 0; // disable top-N pruning shortcut
+
+        assert(is_inter_block(mbmi, xd->tree_type));
+        av2_pick_recursive_tx_size_type_yrd(cm, x, &rd_stats_txs, plane_bsize, 0, ref_best_rd);
         txfm_params->svt_force_dct_luma = 0;
         txfm_params->svt_skip_trellis   = 0;
     }
-#endif
 
     const int lossless = xd->lossless[mbmi->segment_id];
     const BLOCK_SIZE max_unit_bsize =

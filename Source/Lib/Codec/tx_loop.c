@@ -350,17 +350,7 @@ static uint16_t av2_luma_has_coeff(const ModeDecisionContext* ctx) {
 }
 
 static void init_x_from_cand_bf(MACROBLOCK* x, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf) {
-#if FIX_TXS_RDMULT
-    // Pin the lambda used by the AV2 encode / TXS RD comparisons. Without this,
-    // RDCOST(x->rdmult, ...) inside choose_tx_size_type_from_rd relies on
-    // whatever the last MD stage happened to leave behind (e.g. the >>4 value
-    // parked by the interpolation-filter search), which silently corrupts every
-    // transform-partition decision.
-    x->rdmult = (int)(ctx->hbd_md ? ctx->rdmult[SVT_10_BIT_MD] : ctx->rdmult[SVT_8_BIT_MD]);
-#endif
-#if TXS_REDUCED_PART_SEARCH
-    x->reduce_tx_part_search = 0;
-#endif
+   
     x->plane[0].coeff           = (tran_low_t*)&(((int32_t*)ctx->tx_coeffs->y_buffer)[0]);
     x->plane[0].qcoeff          = (tran_low_t*)cand_bf->quant->y_buffer;
     x->plane[0].dqcoeff         = (tran_low_t*)cand_bf->rec_coeff->y_buffer;
@@ -398,14 +388,10 @@ static void init_x_from_cand_bf(MACROBLOCK* x, ModeDecisionContext* ctx, ModeDec
     copy_cand_to_xd(cand_bf, xd);
 }
 
-#if FIX_TXS_MD_PART_RATE
+
 /*
- * Rate of the transform-partition syntax elements for the current block.
- * Mirrors the signalling condition and traversal of write_modes_b() /
- * write_tx_partition() in entropy_coding.c so that MD charges itself for the
- * bits that are actually written. The result is folded into
- * x->svt_rdoq_rate[0] so it participates in (and is correctly dropped by) the
- * skip_txfm decision taken in svt_aom_full_cost().
+ * Rate of the transform-partition syntax elements for the current block
+   Assumes the block sends TX and Coeff info
  */
 static int av2_tx_partition_rate(AV2_COMMON* cm, MACROBLOCK* x) {
     MACROBLOCKD* const xd   = &x->e_mbd;
@@ -422,14 +408,9 @@ static int av2_tx_partition_rate(AV2_COMMON* cm, MACROBLOCK* x) {
     if (!block_signals_txsize(bsize))
         return 0;
 
-    // inter_tx_partition_cost() consults xd->reduced_tx_part_set; keep it in
-    // sync with the sequence header, exactly as write_modes_b() does.
-    xd->reduced_tx_part_set = cm->seq_params.reduced_tx_part_set;
-
     const TX_SIZE max_tx_size = get_vartx_max_txsize(xd, bsize, 0);
     if (!is_inter_block(mbmi, xd->tree_type)) {
-        // Intra TXS is not searched in this port, but TX_PARTITION_NONE is
-        // still signalled and its cost is non-zero.
+        // cost of intra is always TX_PARTITION_NONE for now  //CHKN_TXS_TEMP
         return intra_tx_partition_cost(x, mbmi->tx_partition_type[0], max_tx_size);
     }
 
@@ -451,7 +432,7 @@ static int av2_tx_partition_rate(AV2_COMMON* cm, MACROBLOCK* x) {
     }
     return rate;
 }
-#endif
+
 
 // Chroma trellis only runs with CCTX on, the coupling SVT-AV2 introduced in June 2026: the UV coefficient CDFs
 // (coeff_base_uv, coeff_br_uv, v_txb_skip) are trained on CCTX output and bias toward zero without it, which
@@ -1384,11 +1365,9 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
             cand_bf->eob.y[txb_itr]                = ctx->avm_eob.y[txb_itr * av2_luma_tu_stride(ctx)];
             cand_bf->cnt_nz_coeff += ctx->avm_eob.y[txb_itr * av2_luma_tu_stride(ctx)];
         }
-        #if USE_AV2_TXS
-            copy_xd_tx_to_cand_buffer(pcs, ctx, cand_bf, x);
-            // A split TX may have coefficients outside the legacy fixed-TU walk.
-            cand_bf->valid_luma_pred = cand_bf->y_has_coeff ? 0 : 1;
-        #endif
+        copy_xd_tx_to_cand_buffer(pcs, ctx, cand_bf, x);
+        // A split TX may have coefficients outside the legacy fixed-TU walk.
+        cand_bf->valid_luma_pred = cand_bf->y_has_coeff ? 0 : 1;
 
         if (ctx->has_uv && ctx->cctx_ctrls.enabled && is_cctx_allowed(pcs->ppcs->av2_cm, xd)) {
             const BLOCK_SIZE uv_bs_dbg = get_mb_plane_block_size(
@@ -1445,11 +1424,10 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
                                                                  uv_h);
             }
         }
-#if USE_AV2_TXS
-#if FIX_TXS_MD_PART_RATE
+
+        //include txs as part of the coeff rate
         x->svt_rdoq_rate[0] += av2_tx_partition_rate(pcs->ppcs->av2_cm, x);
-#endif
-#endif
+
 
         // Pixel-domain distortion: copy_xd_recon_to_cand_buffer() writes cand_bf->recon at the MD
         // buffer depth (16-bit when hbd_md, 8-bit otherwise), so source and kernel follow hbd_md.

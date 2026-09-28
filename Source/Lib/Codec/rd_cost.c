@@ -1257,12 +1257,8 @@ SvtErrorType svt_aom_txb_estimate_coeff_bits(ModeDecisionContext* ctx, uint8_t a
  **********************************************************************************/
 void svt_aom_full_cost(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf, uint64_t lambda,
                        uint64_t pred_dist) {
-#if !FIX_TXS_MD_PART_RATE
-    // TODO: Add TXS rate
-#endif
-    // FIX_TXS_MD_PART_RATE: the tx-partition signalling bits are folded into
-    // x->svt_rdoq_rate[0] by tx_loop.c, so they are already part of coeff_rate
-    // below (and are correctly dropped when the skip_txfm decision wins).
+
+
     MACROBLOCK* const  x             = ctx->av2x;
     MACROBLOCKD* const xd            = &x->e_mbd;
     MB_MODE_INFO*      mbmi          = &cand_bf->cand->mbmi;

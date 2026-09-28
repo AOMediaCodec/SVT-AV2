@@ -593,11 +593,7 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     }
     uint8_t gm_level        = svt_aom_get_gm_core_level(scs->static_config.enc_mode);
     p->enable_global_motion = !p->single_picture_header_flag && gm_level;
-#if USE_AV2_TXS
     p->reduced_tx_part_set  = false;
-#else
-    p->reduced_tx_part_set  = true;
-#endif
 #if USE_FIXED_PTX_STX
     p->enable_ist       = 1;
     p->enable_inter_ist = 1;
@@ -744,11 +740,7 @@ static void av2_fill_common_from_svt2(AV2_COMMON* cm, PictureParentControlSet* p
     cm->quant_params.base_qindex = ppcs->frm_hdr.quantization_params.base_q_idx;
 
     /* Feature flags — all tools off for initial port */
-#if USE_AV2_TXS
     cm->features.tx_mode            = TX_MODE_SELECT;
-#else
-    cm->features.tx_mode            = TX_MODE_LARGEST;
-#endif
     cm->features.disable_cdf_update = 0;
     cm->features.tip_frame_mode     = 0; /* not TIP_FRAME_AS_OUTPUT */
     // As av2_encode_frame() in avm for the non-AUTO case: the frame-level type follows the sequence flag
