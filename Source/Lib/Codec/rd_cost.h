@@ -54,6 +54,8 @@ void     svt_aom_full_cost(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer
 int get_drl_cost(ModeDecisionContext* ctx, int max_drl_bits, const MB_MODE_INFO* mbmi, const ModeCosts* mode_costs);
 int get_mv_diff_cost(const AV2_COMMON* const cm, MACROBLOCKD* const xd, const MB_MODE_INFO* mbmi,
                      const MvCosts* mv_costs);
+int svt_av2_get_mv_precision_rate(const AV2_COMMON* const cm, MACROBLOCKD* const xd, const MB_MODE_INFO* mbmi,
+                                  const ModeCosts* mode_costs);
 
 MV_JOINT_TYPE svt_av2_get_mv_joint(const Mv* mv);
 int32_t       svt_av2_mv_bit_cost(const Mv* mv, const Mv* ref, const int32_t* mvjcost, const int32_t* const mvcost[2],

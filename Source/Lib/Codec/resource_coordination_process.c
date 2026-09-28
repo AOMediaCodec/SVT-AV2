@@ -602,6 +602,10 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
         : scs->static_config.rtc ? svt_aom_get_intra_dip_level_rtc(scs->static_config.enc_mode)
                                  : svt_aom_get_intra_dip_level_default(scs->static_config.enc_mode);
     p->enable_intra_dip               = seq_intra_dip_level ? 1 : 0;
+    const uint8_t seq_flex_mv_level   = scs->allintra ? svt_aom_get_flex_mv_level_allintra(scs->static_config.enc_mode)
+        : scs->static_config.rtc                      ? svt_aom_get_flex_mv_level_rtc(scs->static_config.enc_mode)
+                                                      : svt_aom_get_flex_mv_level_default(scs->static_config.enc_mode);
+    p->enable_flex_mvres              = !p->single_picture_header_flag && seq_flex_mv_level;
     p->enable_inter_ddt               = !p->single_picture_header_flag;
 
     const uint8_t seq_cctx_level = scs->allintra ? svt_aom_get_cctx_level_allintra(scs->static_config.enc_mode)

@@ -223,6 +223,32 @@ static void svt_av2_qm_init(PictureParentControlSet* pcs) {
     }
 }
 
+#define HIGH_PRECISION_MV_QTHRESH 128
+
+// Set the frame MV precision (1/8-pel below the qindex threshold, QTR-pel only for 4K or 1080p screen content)
+static void av2_pick_and_set_high_precision_mv(AV2_COMMON* cm, ResolutionRange input_resolution, int qindex,
+                                               bool enable_flex_mv) {
+    const int is_1080p_or_larger = input_resolution >= INPUT_SIZE_1080p_RANGE;
+    const int is_4k_or_larger    = input_resolution >= INPUT_SIZE_4K_RANGE;
+    const int qtr_only           = cm->seq_params.enable_flex_mvres &&
+        (is_4k_or_larger || (is_1080p_or_larger && cm->features.allow_screen_content_tools));
+
+    int use_eighth_pel = qindex < HIGH_PRECISION_MV_QTHRESH;
+
+    if (qtr_only) {
+        use_eighth_pel = 0;
+    }
+
+    MvSubpelPrecision prec = MV_PRECISION_QTR_PEL + use_eighth_pel;
+    if (cm->features.cur_frame_force_integer_mv) {
+        prec = MV_PRECISION_ONE_PEL;
+    }
+    // av2_set_high_precision_mv()
+    cm->features.fr_mv_precision               = prec;
+    cm->features.use_pb_mv_precision           = enable_flex_mv && !cm->features.cur_frame_force_integer_mv;
+    cm->features.most_probable_fr_mv_precision = cm->features.fr_mv_precision;
+}
+
 // Initialize the rate cost tables for the frame
 static void init_frame_rate_tables(PictureControlSet* pcs) {
     MdRateEstimationContext* md_rate_est_ctx = pcs->md_rate_est_ctx;
@@ -791,6 +817,17 @@ void* svt_aom_mode_decision_configuration_kernel(void* input_ptr) {
             svt_aom_sig_deriv_mode_decision_config_rtc(scs, pcs);
         } else {
             svt_aom_sig_deriv_mode_decision_config_default(scs, pcs);
+        }
+
+        // Set the frame MV precision the block MV precisions derive from
+        if (pcs->slice_type != I_SLICE) {
+            av2_pick_and_set_high_precision_mv(pcs->ppcs->av2_cm,
+                                               scs->input_resolution,
+                                               frm_hdr->quantization_params.base_q_idx,
+                                               pcs->ppcs->av2_cm->seq_params.enable_flex_mvres && pcs->flex_mv_level);
+            // Keep the high precision MV usage consistent with the frame MV precision
+            frm_hdr->allow_high_precision_mv = pcs->ppcs->av2_cm->features.fr_mv_precision ==
+                MV_PRECISION_ONE_EIGHTH_PEL;
         }
 
         // av2_setup_ref_frame_sides() is called unconditionally first.

@@ -981,6 +981,21 @@ static int cost_mv_precision(const ModeCosts* const mode_costs, MvSubpelPrecisio
     return flex_mv_cost;
 }
 
+// Rate of the block-level MV precision of the block (0 when the block-level MV precision is not active)
+int svt_av2_get_mv_precision_rate(const AV2_COMMON* const cm, MACROBLOCKD* const xd, const MB_MODE_INFO* mbmi,
+                                  const ModeCosts* mode_costs) {
+    if (!is_pb_mv_precision_active(cm, mbmi, mbmi->sb_type[PLANE_TYPE_Y])) {
+        return 0;
+    }
+    return cost_mv_precision(mode_costs,
+                             mbmi->max_mv_precision,
+                             mbmi->pb_mv_precision,
+                             av2_get_pb_mv_precision_down_context(cm, xd),
+                             mbmi->most_probable_pb_mv_precision,
+                             av2_get_mpp_flag_context(cm, xd),
+                             mbmi);
+}
+
 static INLINE int get_interinter_compound_mask_rate(const MB_MODE_INFO* const mbmi, const ModeCosts* mode_costs) {
     const COMPOUND_TYPE compound_type = mbmi->interinter_comp.type;
     // This function will be called only for COMPOUND_WEDGE and COMPOUND_DIFFWTD
