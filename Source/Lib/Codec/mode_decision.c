@@ -4210,7 +4210,7 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, co
             //     dictionary into the per-context info by table POINTER only (CRC + buffers stay ctx-local).
             ctx->intrabc_hash_info.intrabc_hash_table = pcs->intrabc_hash_info.intrabc_hash_table;
             FULLPEL_MV best_hash_mv                   = {0, 0};
-            const int  best_hash_cost = sub8_skip_hash
+            const int  best_hash_cost                 = sub8_skip_hash
                 ? INT_MAX
                 : av2_intrabc_hash_search(&ms, &ctx->intrabc_hash_info, &best_hash_mv);
 
@@ -4567,8 +4567,16 @@ void generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContext* ctx, 
             inject_palette_candidates(pcs, ctx, &cand_total_cnt);
         }
 
+        // Skip-gate (AVM's best_skip2 analog): on inter frames, skip the IBC search when the block is already
+        // well-predicted by inter (low best ME/PME distortion), which means IBC will not win there (so, it is pure cost).
+        int            skip_inter_ibc     = 0;
+        const uint16_t inter_skip_dist_th = pcs->ppcs->intrabc_ctrls.inter_skip_dist_th;
+        if (slice_type != I_SLICE && inter_skip_dist_th) {
+            const uint32_t area = ctx->blk_geom->bwidth * ctx->blk_geom->bheight;
+            skip_inter_ibc      = area && (MIN(ctx->md_me_dist, ctx->md_pme_dist) / area) < inter_skip_dist_th;
+        }
         // Sub-8x8 (4x4/4xN/Nx4) IBC is enabled.
-        if (ctx->md_allow_intrabc &&
+        if (ctx->md_allow_intrabc && !skip_inter_ibc &&
             av2_allow_intrabc(pcs->ppcs->av2_cm, &ctx->av2x->e_mbd, av1_to_av2_bsize[ctx->blk_geom->bsize])) {
             inject_intra_bc_candidates(pcs, ctx, pcs->scs, ctx->blk_ptr, &cand_total_cnt);
         }
