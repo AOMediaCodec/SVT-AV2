@@ -557,10 +557,10 @@ static INLINE bool is_intra_class(CandClass c) {
 #define NICS_PIC_TYPE 3
 #define NICS_SCALING_LEVELS 16
 static const uint32_t MD_STAGE_NICS[NICS_PIC_TYPE][CAND_CLASS_TOTAL] = {
-    // C0    C1    C2     C3
+    // C0    C1    C2    C3    C4
     {64, 0, 0, 64, 64}, // I SLICE
-    {32, 32, 32, 32, 32}, // REF FRAMES
-    {16, 16, 16, 16, 16}, // NON-REF FRAMES
+    {32, 32, 32, 32, 4}, // REF FRAMES
+    {16, 16, 16, 16, 4}, // NON-REF FRAMES
 };
 #define MD_STAGE_NICS_SCAL_DENUM 16
 

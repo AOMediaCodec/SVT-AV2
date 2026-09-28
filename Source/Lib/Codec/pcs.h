@@ -683,14 +683,18 @@ typedef struct DlfCtrls {
 } DlfCtrls;
 
 typedef struct IntrabcCtrls {
-    bool enabled; // Enable intra-BC search
-
-    uint8_t max_block_size_hash; // Maximum block size allowed for hash search (set to 0 to disable hash search)
-
-    uint64_t
-        exhaustive_mesh_thresh; // SAD threshold to trigger exhaustive mesh search (set to INF to always allow mesh search)
-    int32_t mesh_search_mv_diff_threshold; // Skip mesh search if MV change after diamond search is below this threshold
-    MeshPattern mesh_patterns[AV1_MAX_MESH_STEP]; // Mesh search patterns
+    // Enable intraBC search
+    bool enabled;
+    // Maximum block size allowed for hash search; 0 = disables hash, Higher = slower
+    uint8_t max_block_size_hash;
+    // SAD threshold to trigger exhaustive mesh search; INF = always allow, Higher = slower
+    uint64_t exhaustive_mesh_thresh;
+    // Skip mesh search if MV change after diamond search is below this threshold; 0 = never skip, Higher = faster
+    int32_t mesh_search_mv_diff_threshold;
+    // Mesh search patterns; larger range = slower
+    MeshPattern mesh_patterns[AV1_MAX_MESH_STEP];
+    // Skip the inter-frame IBC search when the block's best ME/PME dist/pixel is below this; 0 = no skip; Higher = faster
+    uint16_t inter_skip_dist_th;
 } IntrabcCtrls;
 
 typedef struct PaletteCtrls {

@@ -3158,7 +3158,9 @@ static void post_mds0_nic_pruning(PictureControlSet* pcs, ModeDecisionContext* c
     ModeDecisionCandidateBuffer** cand_bf_arr             = ctx->cand_bf_ptr_array;
     for (CandClass cidx = CAND_CLASS_0; cidx < CAND_CLASS_TOTAL; cidx++) {
         const uint64_t mds1_cand_th = is_intra_class(cidx) ? mds1_cand_base_th_intra : mds1_cand_base_th_inter;
-        if ((mds1_cand_th != (uint64_t)~0 || mds1_class_th != (uint64_t)~0) && ctx->md_stage_0_count[cidx] > 0 &&
+        // Inter frames: exempt CAND_CLASS_4 (IBC) from NIC pruning so it survives to full RD; its NIC budget caps the count.
+        if (!(cidx == CAND_CLASS_4 && pcs->slice_type != I_SLICE && pcs->ppcs->av2_cm->features.allow_intrabc) &&
+            (mds1_cand_th != (uint64_t)~0 || mds1_class_th != (uint64_t)~0) && ctx->md_stage_0_count[cidx] > 0 &&
             ctx->md_stage_1_count[cidx] > 0) {
             const uint32_t* cand_buff = ctx->cand_buff_indices[cidx];
             const uint64_t  best_cost = *cand_bf_arr[cand_buff[0]]->fast_cost;
@@ -3221,7 +3223,9 @@ static void post_mds1_nic_pruning(PictureControlSet* pcs, ModeDecisionContext* c
     const uint16_t mds2_relative_dev_th = pruning_ctrls.mds2_relative_dev_th;
     ModeDecisionCandidateBuffer** cand_bf_arr = ctx->cand_bf_ptr_array;
     for (CandClass cidx = CAND_CLASS_0; cidx < CAND_CLASS_TOTAL; cidx++) {
-        if ((mds2_cand_th != (uint64_t)~0 || mds2_class_th != (uint64_t)~0) && ctx->md_stage_1_count[cidx] > 0 &&
+        // Inter frames: exempt CAND_CLASS_4 (IBC) from NIC pruning so it survives to full RD; its NIC budget caps the count.
+        if (!(cidx == CAND_CLASS_4 && pcs->slice_type != I_SLICE && pcs->ppcs->av2_cm->features.allow_intrabc) &&
+            (mds2_cand_th != (uint64_t)~0 || mds2_class_th != (uint64_t)~0) && ctx->md_stage_1_count[cidx] > 0 &&
             ctx->md_stage_2_count[cidx] > 0) {
             const uint32_t* cand_buff = ctx->cand_buff_indices[cidx];
             const uint64_t  best_cost = *cand_bf_arr[cand_buff[0]]->full_cost;
@@ -3304,7 +3308,9 @@ static void post_mds2_nic_pruning(PictureControlSet* pcs, ModeDecisionContext* c
     ModeDecisionCandidateBuffer** cand_bf_arr   = ctx->cand_bf_ptr_array;
     ctx->md_stage_3_total_count                 = 0;
     for (CandClass cidx = CAND_CLASS_0; cidx < CAND_CLASS_TOTAL; cidx++) {
-        if ((mds3_cand_th != (uint64_t)~0 || mds3_class_th != (uint64_t)~0) && ctx->md_stage_2_count[cidx] > 0 &&
+        // Inter frames: exempt CAND_CLASS_4 (IBC) from NIC pruning so it survives to full RD; its NIC budget caps the count.
+        if (!(cidx == CAND_CLASS_4 && pcs->slice_type != I_SLICE && pcs->ppcs->av2_cm->features.allow_intrabc) &&
+            (mds3_cand_th != (uint64_t)~0 || mds3_class_th != (uint64_t)~0) && ctx->md_stage_2_count[cidx] > 0 &&
             // Perform pruning with post-MDS2 THs to preserve the onion ring
             ctx->md_stage_3_count[cidx] > 0) {
             const uint32_t* cand_buff = ctx->cand_buff_indices[cidx];
