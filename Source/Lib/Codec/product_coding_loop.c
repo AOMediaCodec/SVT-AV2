@@ -1755,7 +1755,14 @@ static int md_subpel_search(SUBPEL_STAGE       search_stage, //ME or PME
 
     const MV         me_mv           = {me_mv_av1->y, me_mv_av1->x};
     const FULLPEL_MV full_mv         = get_fullmv_from_mv(&me_mv);
-    const MV         subpel_start_mv = get_mv_from_fullmv(&full_mv);
+    MV               subpel_start_mv = get_mv_from_fullmv(&full_mv);
+    // Search the MVs that are compliant with the phase of ref_mv
+    if (pb_mv_precision >= MV_PRECISION_HALF_PEL) {
+        MV sub_mv_offset = {0, 0};
+        get_phase_from_mv(ref_mv, &sub_mv_offset, pb_mv_precision);
+        subpel_start_mv.col += sub_mv_offset.col;
+        subpel_start_mv.row += sub_mv_offset.row;
+    }
 
     MV           best_mv  = subpel_start_mv;
     int          not_used = 0;

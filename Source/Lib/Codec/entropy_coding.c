@@ -2598,48 +2598,39 @@ static void write_refinemv_flag(const AV2_COMMON* const cm, MACROBLOCKD* const x
     }
 }
 
-// static void write_pb_mv_precision(const AV2_COMMON *const cm,
-//                                   MACROBLOCKD *const xd, avm_writer *w) {
-//   const MB_MODE_INFO *const mbmi = xd->mi[0];
-//   assert(mbmi->pb_mv_precision <= mbmi->max_mv_precision);
-//   assert(mbmi->max_mv_precision == xd->sbi->sb_mv_precision);
+static void write_pb_mv_precision(const AV2_COMMON* const cm, MACROBLOCKD* const xd, avm_writer* w) {
+    const MB_MODE_INFO* const mbmi = xd->mi[0];
+    assert(mbmi->pb_mv_precision <= mbmi->max_mv_precision);
+    // SVT-AV2 has no xd->sbi (the SB MV precision is the frame MV precision)
+    //assert(mbmi->max_mv_precision == xd->sbi->sb_mv_precision);
 
-//   assert(av2_get_mbmi_max_mv_precision(cm, xd->sbi, mbmi) ==
-//          mbmi->max_mv_precision);
+    //assert(av2_get_mbmi_max_mv_precision(cm, xd->sbi, mbmi) ==
+    //       mbmi->max_mv_precision);
 
-//   const int down_ctx = av2_get_pb_mv_precision_down_context(cm, xd);
+    const int down_ctx = av2_get_pb_mv_precision_down_context(cm, xd);
 
-//   assert(mbmi->most_probable_pb_mv_precision <= mbmi->max_mv_precision);
-//   assert(mbmi->most_probable_pb_mv_precision ==
-//          cm->features.most_probable_fr_mv_precision);
+    assert(mbmi->most_probable_pb_mv_precision <= mbmi->max_mv_precision);
+    assert(mbmi->most_probable_pb_mv_precision == cm->features.most_probable_fr_mv_precision);
 
-//   // One binary symbol is used to signal if the precision is same as the most
-//   // probable precision.
-//   // mpp_flag == 1 indicates that the precision is same as the most probable
-//   // precision in current implementaion, the most probable precision is same as
-//   // the maximum precision value of the block.
-//   const int mpp_flag_context = av2_get_mpp_flag_context(cm, xd);
-//   const int mpp_flag =
-//       (mbmi->pb_mv_precision == mbmi->most_probable_pb_mv_precision);
-//   avm_write_symbol(w, mpp_flag,
-//                    xd->tile_ctx->pb_mv_mpp_flag_cdf[mpp_flag_context], 2);
+    // mpp_flag: the precision is the most probable one (the max precision of the block)
+    const int mpp_flag_context = av2_get_mpp_flag_context(cm, xd);
+    const int mpp_flag         = (mbmi->pb_mv_precision == mbmi->most_probable_pb_mv_precision);
+    avm_write_symbol(w, mpp_flag, xd->tile_ctx->pb_mv_mpp_flag_cdf[mpp_flag_context], 2);
 
-//   if (!mpp_flag) {
-//     const PRECISION_SET *precision_def =
-//         &av2_mv_precision_sets[mbmi->mb_precision_set];
+    if (!mpp_flag) {
+        const PRECISION_SET* precision_def = &av2_mv_precision_sets[mbmi->mb_precision_set];
 
-//     // instead of directly signaling the precision value, we signal index ( i.e.
-//     // down) of the precision
-//     int down = av2_get_pb_mv_precision_index(mbmi);
-//     int nsymbs = precision_def->num_precisions - 1;
-//     assert(down >= 0 && down <= nsymbs);
-//     avm_write_symbol(
-//         w, down,
-//         xd->tile_ctx->pb_mv_precision_cdf[down_ctx][mbmi->max_mv_precision -
-//                                                     MV_PRECISION_HALF_PEL],
-//         nsymbs);
-//   }
-// }
+        // instead of directly signaling the precision value, we signal index ( i.e.
+        // down) of the precision
+        int down   = av2_get_pb_mv_precision_index(mbmi);
+        int nsymbs = precision_def->num_precisions - 1;
+        assert(down >= 0 && down <= nsymbs);
+        avm_write_symbol(w,
+                         down,
+                         xd->tile_ctx->pb_mv_precision_cdf[down_ctx][mbmi->max_mv_precision - MV_PRECISION_HALF_PEL],
+                         nsymbs);
+    }
+}
 
 static AVM_INLINE void pack_inter_mode_mvs(AV2_COMMON* const cm, MACROBLOCK* x, avm_writer* w) {
     MACROBLOCKD*                     xd     = &x->e_mbd;
@@ -2886,9 +2877,9 @@ static AVM_INLINE void pack_inter_mode_mvs(AV2_COMMON* const cm, MACROBLOCK* x, 
                 //assert(get_ref_mv_idx(mbmi, 1) == 0);
             }
 
-            //if (is_pb_mv_precision_active(cm, mbmi, bsize)) {
-            //  write_pb_mv_precision(cm, xd, w);
-            //}
+            if (is_pb_mv_precision_active(cm, mbmi, bsize)) {
+                write_pb_mv_precision(cm, xd, w);
+            }
         }
 
         MV        mv_diff[2]             = {kZeroMv, kZeroMv};
