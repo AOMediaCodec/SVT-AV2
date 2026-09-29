@@ -397,6 +397,8 @@ typedef struct PartitionCtrls {
     uint16_t ext_part_rate_th;
     // If true, skip testing extended partitions when NONE is the best partition so far (inter frames only)
     bool prune_ext_part_none;
+    // a block searched again in the same pass reuses the partition it chose before
+    bool reuse_prev_partition;
     // Skip testing the recursive blocks if the distortion and the rate of the NONE block are below the thresholds (thresholds are scaled by bsize info).
     // 0: off, higher is more aggressive
     uint32_t dist_exit_th;
@@ -726,6 +728,8 @@ typedef struct ModeDecisionContext {
     // Used to store results of MD; allocated on the fly, one node at a time (see
     // svt_aom_alloc_pc_tree_node/svt_aom_free_pc_tree), NULL when not in use.
     PC_TREE*           pc_tree;
+    // prev_partition (SimpleMotionData) per bsize and 4x4 position in the SB; PARTITION_INVALID when not searched
+    uint8_t            prev_partition[BLOCK_SIZES_ALL][MAX_MIB_SQUARE];
     bool               copied_neigh_arrays;
     MV_REFERENCE_FRAME av2_ref_frame_type_arr[MODE_CTX_REF_FRAMES];
     int                av2_tot_ref_frame_types;
