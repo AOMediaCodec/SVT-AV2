@@ -345,6 +345,7 @@ typedef struct PictureControlSet {
     uint8_t cwp_level; // compound weighted prediction level
     uint8_t mrls_level; // Multi-line reference intra prediction level
     uint8_t dip_level; // Intra DIP level
+    uint8_t flex_mv_level; // flexible MV resolution level
     uint8_t jmvd_level; // joint MVD coding level
     uint8_t amvd_level; // adaptive MVD resolution level
     uint8_t txt_level;

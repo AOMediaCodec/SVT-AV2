@@ -27,6 +27,10 @@ void    svt_aom_set_intra_dip_controls(ModeDecisionContext* ctx, uint8_t dip_lev
 uint8_t svt_aom_get_intra_dip_level_default(EncMode enc_mode);
 uint8_t svt_aom_get_intra_dip_level_rtc(EncMode enc_mode);
 uint8_t svt_aom_get_intra_dip_level_allintra(EncMode enc_mode);
+void    svt_aom_set_flex_mv_controls(ModeDecisionContext* ctx, uint8_t flex_mv_level);
+uint8_t svt_aom_get_flex_mv_level_default(EncMode enc_mode);
+uint8_t svt_aom_get_flex_mv_level_rtc(EncMode enc_mode);
+uint8_t svt_aom_get_flex_mv_level_allintra(EncMode enc_mode);
 uint8_t svt_aom_get_jmvd_level_default(EncMode enc_mode);
 uint8_t svt_aom_get_jmvd_level_rtc(EncMode enc_mode);
 uint8_t svt_aom_get_jmvd_level_allintra(EncMode enc_mode);

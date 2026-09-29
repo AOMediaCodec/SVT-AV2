@@ -600,6 +600,11 @@ typedef struct DipCtrls {
     bool allow_intra_dip_transpose;
 } DipCtrls;
 
+typedef struct FlexMvCtrls {
+    // Allow/disallow the flexible MV resolution (MV precision per block)
+    bool enabled;
+} FlexMvCtrls;
+
 typedef struct TxShortcutCtrls {
     // Skip TX at MDS3 if the prev MD stage gave 0 coeffs and MDS0 Distortion is less than the TH. 0 is off, lower is more aggressive
     uint32_t bypass_tx_th;
@@ -893,6 +898,7 @@ typedef struct ModeDecisionContext {
     IntraCtrls     intra_ctrls;
     MrlCtrls       mrls_ctrls;
     DipCtrls       dip_ctrls;
+    FlexMvCtrls    flex_mv_ctrls;
     MdRateEstCtrls rate_est_ctrls;
     // use coeff rate and slipt flag rate only (no MVP derivation)
     uint8_t shut_fast_rate;

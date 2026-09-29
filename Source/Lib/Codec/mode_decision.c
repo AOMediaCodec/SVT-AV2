@@ -291,6 +291,23 @@ static void determine_compound_mode(ModeDecisionContext* ctx, ModeDecisionCandid
     cand->mbmi.comp_group_idx                       = block_mi->comp_group_idx;
 }
 
+// Move the MV to the closest position that has the phase of the ref_mv at a half-pel or finer precision (the MV may be
+// on the precision grid, or compliant with the phase of another ref_mv)
+static INLINE int snap_mv_comp_to_ref_mv_phase(int mv_comp, int ref_mv_comp, int radix) {
+    int delta = ((ref_mv_comp - mv_comp) % radix + radix) % radix;
+    if (delta > (radix >> 1)) {
+        delta -= radix;
+    }
+    return mv_comp + delta;
+}
+
+static INLINE void snap_mv_to_ref_mv_phase(MV* mv, const MV ref_mv, MvSubpelPrecision pb_mv_precision) {
+    assert(pb_mv_precision >= MV_PRECISION_HALF_PEL);
+    const int radix = 1 << (MV_PRECISION_ONE_EIGHTH_PEL - pb_mv_precision);
+    mv->row         = snap_mv_comp_to_ref_mv_phase(mv->row, ref_mv.row, radix);
+    mv->col         = snap_mv_comp_to_ref_mv_phase(mv->col, ref_mv.col, radix);
+}
+
 // For subpel precision MVs, ensure the MV can be signaled with the set precision, based
 // on the ref_mv. If not, adjust the MV so it can be signaled.  For example, (11, 5) could
 // not be signaled with ref_mv (10, 4) using quarter-pel precision. For fullpel (or lower)
@@ -302,10 +319,12 @@ static INLINE void make_mv_precision_compliant(MACROBLOCKD* xd, MB_MODE_INFO* mb
 
     // Ensure the current MV can be signaled with the selected MV precision.
     if (mbmi->pb_mv_precision >= MV_PRECISION_HALF_PEL) {
-        MV sub_mv_offset = {0, 0};
-        get_phase_from_mv(ref_mv.as_mv, &sub_mv_offset, mbmi->pb_mv_precision);
-        mbmi->mv[idx].as_mv.row += sub_mv_offset.row;
-        mbmi->mv[idx].as_mv.col += sub_mv_offset.col;
+        snap_mv_to_ref_mv_phase(&mbmi->mv[idx].as_mv, ref_mv.as_mv, mbmi->pb_mv_precision);
+        svt_aom_assert_err(mbmi->use_amvd ||
+                               is_this_mv_precision_compliant((MV){mbmi->mv[idx].as_mv.row - ref_mv.as_mv.row,
+                                                                   mbmi->mv[idx].as_mv.col - ref_mv.as_mv.col},
+                                                              mbmi->pb_mv_precision),
+                           "Invalid MV precision");
     } else {
         lower_mv_precision(&mbmi->mv[idx].as_mv, mbmi->pb_mv_precision);
         svt_aom_assert_err(is_this_mv_precision_compliant(mbmi->mv[idx].as_mv, mbmi->pb_mv_precision),
@@ -344,9 +363,20 @@ int av2_choose_best_mvref(const AV2_COMMON* const cm, ModeDecisionContext* ctx, 
                                             mbmi->use_amvd,
                                             mbmi->skip_mode);
 
+    // At half-pel and quarter-pel precision, the MV is only compliant with the phase of the ref_mv
+    // (make_mv_precision_compliant() is applied once the DRL entry is selected), so cost each DRL entry with its phase
+    const int_mv saved_mv[2] = {mbmi->mv[0], mbmi->mv[1]};
     for (int drli = 0; drli < max_drl; drli++) {
         mbmi->ref_mv_idx[ref_mv_idx_idx] = drli;
-        int rate                         = get_drl_cost(ctx, max_drl_bits, mbmi, &ctx->md_rate_est_ctx->mode_costs);
+        if (mbmi->pb_mv_precision >= MV_PRECISION_HALF_PEL && mbmi->pb_mv_precision < MV_PRECISION_ONE_EIGHTH_PEL) {
+            for (int idx = 0; idx < 1 + has_second_ref(mbmi); idx++) {
+                const int_mv ref_mv = av2_get_ref_mv_from_stack(
+                    idx, mbmi->ref_frame, get_ref_mv_idx(mbmi, idx), /*x->mbmi_ext*/ xd, mbmi);
+                mbmi->mv[idx] = saved_mv[idx];
+                snap_mv_to_ref_mv_phase(&mbmi->mv[idx].as_mv, ref_mv.as_mv, mbmi->pb_mv_precision);
+            }
+        }
+        int rate = get_drl_cost(ctx, max_drl_bits, mbmi, &ctx->md_rate_est_ctx->mode_costs);
         rate += get_mv_diff_cost(cm, xd, mbmi, &ctx->md_rate_est_ctx->mv_costs);
 
         if (rate < best_rate) {
@@ -354,6 +384,8 @@ int av2_choose_best_mvref(const AV2_COMMON* const cm, ModeDecisionContext* ctx, 
             best_drli = drli;
         }
     }
+    mbmi->mv[0] = saved_mv[0];
+    mbmi->mv[1] = saved_mv[1];
     return best_drli;
 }
 
@@ -1197,6 +1229,11 @@ static void av2_inject_new_near_candidates(PictureControlSet* pcs, ModeDecisionC
                     cand->mbmi.pb_mv_precision  = pcs->ppcs->av2_cm->features.fr_mv_precision;
                     set_precision_set(NULL, NULL, &cand->mbmi, NOT_USED_VALUE, NULL);
                     set_most_probable_mv_precision(NULL, &cand->mbmi, NOT_USED_VALUE);
+
+                    // Ensure the current MV can be signaled with the MV precision
+                    make_mv_precision_compliant(xd, &cand->mbmi, 0);
+                    cand->block_mi.mv[0].x = cand->mbmi.mv[0].as_mv.col;
+                    cand->block_mi.mv[0].y = cand->mbmi.mv[0].as_mv.row;
 
                     INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
 
@@ -4767,6 +4804,19 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
     // Set common signals (INTER/INTRA)
     svt_memcpy(&blk_ptr->block_mi, &cand->block_mi, sizeof(BlockModeInfo));
     svt_memcpy(&blk_ptr->mbmi, &cand->mbmi, sizeof(MB_MODE_INFO));
+
+    // Set the MV precision of the inter blocks as the decoder does (the precision contexts use the neighbors)
+    if (is_inter_block(&blk_ptr->mbmi, ctx->av2x->e_mbd.tree_type) &&
+        !is_intrabc_block(&blk_ptr->mbmi, ctx->av2x->e_mbd.tree_type)) {
+        const AV2_COMMON* const cm     = pcs->ppcs->av2_cm;
+        blk_ptr->mbmi.max_mv_precision = cm->features.fr_mv_precision;
+        set_precision_set(NULL, NULL, &blk_ptr->mbmi, NOT_USED_VALUE, NULL);
+        set_most_probable_mv_precision(NULL, &blk_ptr->mbmi, NOT_USED_VALUE);
+        if (!is_pb_mv_precision_active(cm, &blk_ptr->mbmi, blk_ptr->mbmi.sb_type[PLANE_TYPE_Y])) {
+            blk_ptr->mbmi.pb_mv_precision = blk_ptr->mbmi.max_mv_precision;
+        }
+        assert(blk_ptr->mbmi.pb_mv_precision <= blk_ptr->mbmi.max_mv_precision);
+    }
 
     if (blk_ptr->mbmi.mode != WARPMV) {
         blk_ptr->mbmi.warpmv_with_mvd_flag = 0;
