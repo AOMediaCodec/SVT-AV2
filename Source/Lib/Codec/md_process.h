@@ -1083,6 +1083,9 @@ void svt_aom_reset_pc_tree(ModeDecisionContext* ctx);
 // ctx->pc_tree is already NULL.
 void svt_aom_free_pc_tree(ModeDecisionContext* ctx);
 
+// Free the sub-trees one partition shape built under pc_tree; only the chosen shape is read after the decision.
+void svt_aom_free_pc_tree_shape(PC_TREE* pc_tree, PARTITION_TYPE partition);
+
 void svt_aom_mode_decision_configure_sb(ModeDecisionContext* ctx, PictureControlSet* pcs, uint16_t sb_qp);
 #ifdef __cplusplus
 }

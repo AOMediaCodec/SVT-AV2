@@ -359,6 +359,16 @@ void svt_aom_free_pc_tree(ModeDecisionContext* ctx) {
     ctx->pc_tree = NULL;
 }
 
+void svt_aom_free_pc_tree_shape(PC_TREE* pc_tree, PARTITION_TYPE partition) {
+    if (partition == PARTITION_NONE || partition == PARTITION_INVALID) {
+        return;
+    }
+    for (int i = 0; i < svt_aom_num_av2_partition_subblocks(partition); ++i) {
+        free_pc_tree_node_recursive(pc_tree->split[partition][i]);
+        pc_tree->split[partition][i] = NULL;
+    }
+}
+
 /******************************************************
  * Mode Decision Context Constructor
  ******************************************************/

@@ -5012,6 +5012,7 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
 
         first_shape_tested = true;
 
+        const PARTITION_TYPE prev_best_partition = best_partition;
         if (valid_partition) {
             // The two sides of this node's own decision, kept for the refinement derivation
             // (svt_aom_record_pd0_info) and read by nothing else
@@ -5031,6 +5032,14 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
                 pc_tree->rdc.valid   = 1;
             }
         }
+
+        // Release shapes that can no longer win. ctx->blk_ptr may point into a losing shape.
+        if (partition != best_partition && partition != PARTITION_NONE) {
+            svt_aom_free_pc_tree_shape(pc_tree, partition);
+            ctx->blk_ptr = NULL;
+        } else if (partition == best_partition && prev_best_partition != partition) {
+            svt_aom_free_pc_tree_shape(pc_tree, prev_best_partition);
+        }
     }
 
     // After searching all partitions, set the chosen partition
@@ -5044,6 +5053,16 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
     // winning shape's subblocks. Only skip this if no partition was found valid at all.
     if (pc_tree->partition != PARTITION_INVALID) {
         md_update_all_neighbour_arrays_recursive(pcs, ctx, pc_tree);
+        // Drop what the chosen shape does not use: untested shapes left from PD_PASS_0, and the NONE data.
+        for (PARTITION_TYPE partition = PARTITION_HORZ; partition < ALL_PARTITION_TYPES; partition++) {
+            if (partition != pc_tree->partition) {
+                svt_aom_free_pc_tree_shape(pc_tree, partition);
+            }
+        }
+        if (pc_tree->partition != PARTITION_NONE) {
+            svt_aom_free_blk_struct(&pc_tree->blk_data);
+            pc_tree->tested_blk = false;
+        }
     }
     return pc_tree->rdc.valid;
 }
