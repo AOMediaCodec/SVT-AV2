@@ -5121,7 +5121,7 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         break;
     case 2:
         ctrls->use_sq_only                   = 0;
-        ctrls->enable_3way_parts             = 0;
+        ctrls->enable_3way_parts             = 1;
         ctrls->enable_4way_parts             = 0;
         ctrls->enable_4xN_blocks             = 1;
         ctrls->bslice_4xN_level              = 2;
