@@ -4144,6 +4144,10 @@ void svt_aom_init_sb_data(SequenceControlSet* scs, PictureControlSet* pcs, ModeD
     ctx->coded_area_sb       = 0;
     ctx->coded_area_sb_uv    = 0;
     ctx->copied_neigh_arrays = 0;
+    // resets prev_partition per SB and between search passes (av2_init_sms_data_bufs/av2_reset_sms_cross_pass_state)
+    if (ctx->part_ctrls.reuse_prev_partition) {
+        memset(ctx->prev_partition, PARTITION_INVALID, sizeof(ctx->prev_partition));
+    }
 }
 
 /*
@@ -4661,7 +4665,7 @@ static bool is_valid_av2_split_partition(PictureControlSet* pcs, ModeDecisionCon
                                          const PARTITION_TYPE best_partition,
                                          const int partition_rates[ALL_PARTITION_TYPES], bool use_pd0_info,
                                          const bool pd0_partition_allowed[ALL_PARTITION_TYPES],
-                                         int        pd0_allowed_part_count) {
+                                         int pd0_allowed_part_count, PARTITION_TYPE prev_partition) {
     if (!partition_allowed[partition]) {
         return false;
     }
@@ -4707,6 +4711,10 @@ static bool is_valid_av2_split_partition(PictureControlSet* pcs, ModeDecisionCon
     }
     if (allowed_part_count == 1 && partition_allowed[partition]) {
         return true;
+    }
+    // a block already searched in this pass keeps the partition it chose then
+    if (prev_partition != PARTITION_INVALID) {
+        return partition == prev_partition;
     }
 
     // Shortcuts for 4xN blocks for inter frames
@@ -4817,6 +4825,14 @@ static bool dlk_rd_allowed(PictureControlSet* pcs, ModeDecisionContext* ctx, con
         cm->lf.apply_deblocking_filter[0] && pc_tree->blk_data && pc_tree->blk_data->recon_tmp;
 }
 
+// avm av2_get_sms_data_entry() counterpart for prev_partition: the entry of pc_tree's bsize and position in the SB
+static uint8_t* prev_partition_entry(ModeDecisionContext* ctx, const PC_TREE* pc_tree) {
+    const int mi_row_in_sb = pc_tree->mi_row - (int)(ctx->sb_origin_y >> MI_SIZE_LOG2);
+    const int mi_col_in_sb = pc_tree->mi_col - (int)(ctx->sb_origin_x >> MI_SIZE_LOG2);
+    assert(mi_row_in_sb >= 0 && mi_row_in_sb < MAX_MIB_SIZE && mi_col_in_sb >= 0 && mi_col_in_sb < MAX_MIB_SIZE);
+    return &ctx->prev_partition[pc_tree->bsize][mi_row_in_sb * MAX_MIB_SIZE + mi_col_in_sb];
+}
+
 bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_TREE* pc_tree, int mi_row, int mi_col,
                             int parent_partition_rate) {
     AV2_COMMON*  cm      = pcs->ppcs->av2_cm;
@@ -4841,6 +4857,11 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
         pd0_allowed_part_count = pd0_allowed_partitions(
             pcs, ctx, pc_tree, partition_allowed, allowed_part_count, pd0_partition_allowed);
     }
+    // the partition this block chose if it was already searched in this pass.
+    // PD_PASS_1 only: forcing in PD_PASS_0 would drop the no-split costs its refinement windows are derived from.
+    const bool           reuse_prev     = ctx->part_ctrls.reuse_prev_partition && ctx->pd_pass == PD_PASS_1;
+    const PARTITION_TYPE prev_partition = reuse_prev ? (PARTITION_TYPE)*prev_partition_entry(ctx, pc_tree)
+                                                     : PARTITION_INVALID;
 
     // Pre-compute the rates for all partitions
     int partition_rates[ALL_PARTITION_TYPES] = {0};
@@ -4890,7 +4911,8 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
                                           partition_rates,
                                           use_pd0_info,
                                           pd0_partition_allowed,
-                                          pd0_allowed_part_count)) {
+                                          pd0_allowed_part_count,
+                                          prev_partition)) {
             continue;
         }
         pc_tree->partition = partition;
@@ -5053,6 +5075,10 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
     // winning shape's subblocks. Only skip this if no partition was found valid at all.
     if (pc_tree->partition != PARTITION_INVALID) {
         md_update_all_neighbour_arrays_recursive(pcs, ctx, pc_tree);
+        // remember this block's partition for its next visit in this pass
+        if (reuse_prev) {
+            *prev_partition_entry(ctx, pc_tree) = (uint8_t)pc_tree->partition;
+        }
         // Drop what the chosen shape does not use: untested shapes left from PD_PASS_0, and the NONE data.
         for (PARTITION_TYPE partition = PARTITION_HORZ; partition < ALL_PARTITION_TYPES; partition++) {
             if (partition != pc_tree->partition) {
