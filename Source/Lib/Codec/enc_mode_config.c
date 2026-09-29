@@ -3180,8 +3180,12 @@ uint8_t svt_aom_get_cwp_level_allintra(EncMode enc_mode) {
 }
 
 uint8_t svt_aom_get_tip_level(EncMode enc_mode) {
-    (void)enc_mode;
-    uint8_t tip_level = 1;
+    uint8_t tip_level = 0;
+    if (enc_mode <= ENC_M2) {
+        tip_level = 1;
+    } else {
+        tip_level = 2;
+    }
     return tip_level;
 }
 
@@ -3195,6 +3199,12 @@ void set_tip_ctrls(TipCtrls* ctrls, uint8_t tip_level) {
         break;
     case 1:
         ctrls->enabled            = 1;
+        ctrls->hole_fill          = 1;
+        ctrls->newmv_search_range = 4;
+        ctrls->tip_refinemv       = 1;
+        break;
+    case 2:
+        ctrls->enabled            = 2;
         ctrls->hole_fill          = 1;
         ctrls->newmv_search_range = 4;
         ctrls->tip_refinemv       = 1;
@@ -5031,7 +5041,7 @@ int get_partition_level_default(EncMode enc_mode) {
         part_level = 2;
     } else if (enc_mode <= ENC_M1) {
         part_level = 3;
-    } else if (enc_mode <= ENC_M2) {
+    } else if (enc_mode <= ENC_M3) {
         part_level = 4;
     } else if (enc_mode <= ENC_M5) {
         part_level = 5;
