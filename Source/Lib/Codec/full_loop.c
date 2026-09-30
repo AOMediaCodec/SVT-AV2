@@ -1757,7 +1757,7 @@ void svt_aom_full_loop_uv(PictureControlSet* pcs, ModeDecisionContext* ctx, Mode
                                         txb_origin_index,
                                         txb_1d_offset,
                                         cand_bf->quant,
-                                        cand_bf->eob.y[txb_itr],
+                                        0 /*y_eob, unused for CHROMA-ONLY*/,
                                         cand_bf->eob.u[txb_itr],
                                         cand_bf->eob.v[txb_itr],
                                         &y_txb_coeff_bits,

@@ -342,8 +342,6 @@ static void copy_coeff_eob_to_cb_buffer(PictureControlSet* pcs, EncDecContext* c
                 cb->eobs[0][txb_off + blocks[i]] = blk_ptr->eob_per_tx[0][i];
             }
         }
-#else
-        cb->eobs[0][txb_off] = blk_ptr->eob.y[txb_itr];
 #endif
 
         if (ctx->md_ctx->has_uv && uv_pass) {
@@ -460,25 +458,20 @@ static void restore_av2x_txb_ctx(MACROBLOCK* x, const Av2xMdCtx* md_state) {
     }
 }
 
-// Perform CDF update (MD feature) for coeff-related CDFs
-void update_coeff_cdf(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_ptr) {
+// Perform CDF update (MD feature) for coeff-related CDFs and record this block's coefficients,
+// eobs and bobs into the superblock coefficient buffer that entropy coding reads.
+// Runs once per coding block, over the whole block: the luma plane is walked transform block by
+// transform block in entropy coder order, so a TX partition is covered sub-TX by sub-TX the way
+// avm's tokenize_vartx() covers it. Must therefore be called after every transform unit of the
+// block has been written to coeff_buffer_sb, with the block's base offsets into the superblock
+// coefficient buffers (ctx->coded_area_sb* have advanced past the block by then).
+static void update_coeff_cdf(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_ptr, uint32_t coeff_org,
+                             uint32_t coeff_org_uv, uint16_t cb_offset_uv) {
     ModeDecisionContext* md_ctx          = ctx->md_ctx;
-    const BlockGeom*     blk_geom        = ctx->blk_geom;
     PictureBufferDesc*   coeff_buffer_sb = pcs->ppcs->enc_dec_ptr->quantized_coeff[ctx->sb_index];
-    const uint8_t        txb_itr         = ctx->txb_itr;
-    const uint8_t        uv_pass         = ctx->txb_itr == 0;
     const uint16_t       tile_idx        = ctx->tile_index;
-    const int            is_inter        = SV1_is_inter_block(&blk_ptr->block_mi);
-    const TxSize         tx_size         = blk_size_to_tx_size[blk_geom->bsize];
-    const int            tx_width        = SV1_tx_size_wide[tx_size];
-    const int            tx_height       = SV1_tx_size_high[tx_size];
     const BlockSize      bsize_base_av1  = av2_to_av1_bsize[blk_ptr->mbmi.chroma_ref_info.bsize_base];
     const TxSize         tx_size_uv      = svt_av2_get_max_uv_txsize(bsize_base_av1, 1, 1);
-    const int            tx_width_uv     = SV1_tx_size_wide[tx_size_uv];
-    const int            tx_height_uv    = SV1_tx_size_high[tx_size_uv];
-    const Position       txb_offset      = svt_aom_get_txb_org(blk_geom->bsize, txb_itr);
-    const uint16_t       txb_origin_x    = ctx->blk_org_x + txb_offset.x;
-    const uint16_t       txb_origin_y    = ctx->blk_org_y + txb_offset.y;
     const uint32_t       chroma_org_x    = blk_ptr->mbmi.chroma_ref_info.mi_col_chroma_base << MI_SIZE_LOG2;
     const uint32_t       chroma_org_y    = blk_ptr->mbmi.chroma_ref_info.mi_row_chroma_base << MI_SIZE_LOG2;
 
@@ -498,13 +491,15 @@ void update_coeff_cdf(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk
         // xd->mi[0], never its neighbours.
         MB_MODE_INFO* mi_scratch[1] = {&blk_ptr->mbmi};
 
-        xd->mi          = mi_scratch;
-        xd->mi_stride   = cm->mi_params.mi_stride;
-        xd->tx_type_map = cm->mi_params.tx_type_map +
-            get_mi_grid_idx(&cm->mi_params, txb_origin_y >> MI_SIZE_LOG2, txb_origin_x >> MI_SIZE_LOG2);
-        xd->tx_type_map_stride = cm->mi_params.mi_stride;
-        xd->cctx_type_map      = cm->mi_params.cctx_type_map +
-            get_mi_grid_idx(&cm->mi_params, txb_origin_y >> MI_SIZE_LOG2, txb_origin_x >> MI_SIZE_LOG2);
+        const int mi_row   = ctx->blk_org_y >> MI_SIZE_LOG2;
+        const int mi_col   = ctx->blk_org_x >> MI_SIZE_LOG2;
+        const int grid_idx = get_mi_grid_idx(&cm->mi_params, mi_row, mi_col);
+
+        xd->mi                   = mi_scratch;
+        xd->mi_stride            = cm->mi_params.mi_stride;
+        xd->tx_type_map          = cm->mi_params.tx_type_map + grid_idx;
+        xd->tx_type_map_stride   = cm->mi_params.mi_stride;
+        xd->cctx_type_map        = cm->mi_params.cctx_type_map + grid_idx;
         xd->cctx_type_map_stride = cm->mi_params.mi_stride;
         xd->tile_ctx             = &pcs->ec_ctx_array[ctx->sb_index];
         x->cb_coef_buff          = &pcs->coeff_buffer_base[ctx->sb_index];
@@ -518,43 +513,40 @@ void update_coeff_cdf(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk
         // block MD tried. Recompute them for this block, as set_mi_row_col() does. The rest of
         // set_mi_row_col() is skipped on purpose: it walks xd->mi[-1] / xd->mi[-mi_stride] to
         // rebuild the neighbour pointers, and the one-element scratch above has no neighbours.
-        {
-            const int mi_row = ctx->blk_org_y >> MI_SIZE_LOG2;
-            const int mi_col = ctx->blk_org_x >> MI_SIZE_LOG2;
-            const int bh     = mi_size_high[bsize];
-            const int bw     = mi_size_wide[bsize];
-
-            xd->mb_to_top_edge    = -GET_MV_SUBPEL(mi_row * MI_SIZE);
-            xd->mb_to_bottom_edge = GET_MV_SUBPEL((cm->mi_params.mi_rows - bh - mi_row) * MI_SIZE);
-            xd->mb_to_left_edge   = -GET_MV_SUBPEL(mi_col * MI_SIZE);
-            xd->mb_to_right_edge  = GET_MV_SUBPEL((cm->mi_params.mi_cols - bw - mi_col) * MI_SIZE);
-            xd->mi_row            = mi_row;
-            xd->mi_col            = mi_col;
-        }
+        xd->mb_to_top_edge    = -GET_MV_SUBPEL(mi_row * MI_SIZE);
+        xd->mb_to_bottom_edge = GET_MV_SUBPEL((cm->mi_params.mi_rows - mi_size_high[bsize] - mi_row) * MI_SIZE);
+        xd->mb_to_left_edge   = -GET_MV_SUBPEL(mi_col * MI_SIZE);
+        xd->mb_to_right_edge  = GET_MV_SUBPEL((cm->mi_params.mi_cols - mi_size_wide[bsize] - mi_col) * MI_SIZE);
+        xd->mi_row            = mi_row;
+        xd->mi_col            = mi_col;
 
         // Copy SVT's encode-pass DC-sign/level neighbour state into per-plane scratch arrays based
-        // at this transform block's origin, then point pd->above/left_entropy_context at them.
-        // A straight pointer into the NeighborArrayUnit (as done in the MD pass in tx_loop.c) is
+        // at this block's origin, then point pd->above/left_entropy_context at them. A straight
+        // pointer into the NeighborArrayUnit (as done in the MD pass in tx_loop.c) is
         // not usable here because SVT leaves out-of-picture entries at INVALID_NEIGHBOR_DATA,
         // which the vendored get_txb_ctx() - unlike svt_aom_get_txb_ctx() - does not guard against.
         // AVM's counterpart assumes zeroed context outside the frame, so sanitise on copy.
-        ENTROPY_CONTEXT ta[MAX_MB_PLANE][16];
-        ENTROPY_CONTEXT tl[MAX_MB_PLANE][16];
+        // The transform blocks walked below then hand their cul_level on to each other through
+        // these arrays, as they do in AVM.
+        ENTROPY_CONTEXT ta[MAX_MB_PLANE][MAX_MIB_SIZE];
+        ENTROPY_CONTEXT tl[MAX_MB_PLANE][MAX_MIB_SIZE];
         for (int plane = 0; plane < MAX_MB_PLANE; ++plane) {
             NeighborArrayUnit*        na = (plane == 0) ? pcs->ep_luma_dc_sign_level_coeff_na_update[tile_idx]
                 : (plane == 1)                          ? pcs->ep_cb_dc_sign_level_coeff_na_update[tile_idx]
                                                         : pcs->ep_cr_dc_sign_level_coeff_na_update[tile_idx];
             struct macroblockd_plane* pd = &xd->plane[plane];
             pd->plane_type               = plane > 0 ? PLANE_TYPE_UV : PLANE_TYPE_Y;
-            const uint32_t org_x         = (plane == 0) ? txb_origin_x : (chroma_org_x >> 1);
-            const uint32_t org_y         = (plane == 0) ? txb_origin_y : (chroma_org_y >> 1);
-            const TxSize   tx            = (plane == 0) ? tx_size : tx_size_uv;
+            const uint32_t org_x         = (plane == 0) ? (uint32_t)ctx->blk_org_x : (chroma_org_x >> 1);
+            const uint32_t org_y         = (plane == 0) ? (uint32_t)ctx->blk_org_y : (chroma_org_y >> 1);
             const uint8_t* top           = svt_aom_na_top_ptr_pu(na, org_x);
             const uint8_t* left          = svt_aom_na_left_ptr_pu(na, org_y);
             memset(ta[plane], 0, sizeof(ta[plane]));
             memset(tl[plane], 0, sizeof(tl[plane]));
-            const int w = MIN(svt_tx_size_wide_unit[tx], 16);
-            const int h = MIN(svt_tx_size_high_unit[tx], 16);
+            // One entry per 4x4 unit of the plane block, which is what the transform blocks of the
+            // plane span and hence the range get_txb_ctx() is indexed over.
+            const BLOCK_SIZE plane_bsize = get_mb_plane_block_size(xd, mbmi, plane, plane ? 1 : 0, plane ? 1 : 0);
+            const int        w           = MIN(mi_size_wide[plane_bsize], MAX_MIB_SIZE);
+            const int        h           = MIN(mi_size_high[plane_bsize], MAX_MIB_SIZE);
             // Clamp to the in-picture extent for this plane. A TXB near the right/bottom edge of a
             // frame whose dimensions aren't a multiple of the block size can extend past mi_cols /
             // mi_rows; entries beyond that must read as "no neighbour" (0), matching what
@@ -573,73 +565,71 @@ void update_coeff_cdf(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk
             pd->left_entropy_context  = tl[plane];
         }
 
-        // SVT keeps one transform block per plane per call, so the AVM block index is always 0 and
-        // cb_offset[] carries this transform block's offset into the superblock coefficient buffer.
-        uint16_t               eob_scratch[MAX_MB_PLANE];
-        uint16_t               bob_scratch[MAX_MB_PLANE] = {0, 0, 0};
-        struct tokenize_b_args args                      = {cm, x, pcs->cdf_ctrl.update_coef /*allow_update_cdf*/};
+        // AVM reads the tx type of each transform block through xd->tx_type_map, so publish this
+        // block's 4x4-granular map into the frame map, as svt_aom_write_modes_b() does before
+        // entropy coding: both have to agree on the tx type or their CDF updates diverge. The
+        // frame map is written rather than a copy of it so that the eob==1 intra fixup inside
+        // av2_update_and_record_txb_context() stays invisible - entropy coding republishes the
+        // whole area from blk_ptr->tx_type_map anyway, which is where AVM would keep the fixup.
+        const int tx_cols = mi_size_wide[bsize];
+        const int tx_rows = mi_size_high[bsize];
+        for (int tx_r = 0; tx_r < tx_rows; ++tx_r) {
+            for (int tx_c = 0; tx_c < tx_cols; ++tx_c) {
+                xd->tx_type_map[tx_r * xd->tx_type_map_stride + tx_c] = blk_ptr->tx_type_map[tx_r * tx_cols + tx_c];
+            }
+        }
+        xd->cctx_type_map[0] = blk_ptr->cctx_type[0];
 
-        xd->tx_type_map[0]                        = blk_ptr->tx_type[txb_itr];
-        xd->cctx_type_map[0]                      = blk_ptr->cctx_type[0];
-        eob_scratch[AVM_PLANE_Y]                  = blk_ptr->eob.y[txb_itr];
-        x->plane[AVM_PLANE_Y].qcoeff              = ((tran_low_t*)coeff_buffer_sb->y_buffer) + ctx->coded_area_sb;
-        x->plane[AVM_PLANE_Y].eobs                = &eob_scratch[AVM_PLANE_Y];
-        x->plane[AVM_PLANE_Y].bobs                = &bob_scratch[AVM_PLANE_Y];
-        x->mbmi_ext_frame->cb_offset[AVM_PLANE_Y] = (int)ctx->coded_area_sb;
-        av2_update_and_record_txb_context(
-            AVM_PLANE_Y, 0 /*block*/, 0 /*blk_row*/, 0 /*blk_col*/, bsize, tx_size, &args);
+        struct tokenize_b_args args = {cm, x, pcs->cdf_ctrl.update_coef /*allow_update_cdf*/};
 
-        if (md_ctx->has_uv && uv_pass) {
-            const BLOCK_SIZE plane_bsize_av2 = get_mb_plane_block_size(xd, mbmi, AVM_PLANE_U, 1, 1);
+        // Luma: one call per transform block of the block, in entropy coder order, with the block
+        // index, position and size AVM's tokenize_vartx() would pass. cb_offset[] carries the
+        // block's own base in the superblock coefficient buffer, which every offset derived inside
+        // the record function is relative to.
+        TxbBlockInfo txbs[MAX_TXBS_PER_BLOCK];
+        const int    n_txbs = svt_av2_get_txb_blocks(xd, mbmi, AVM_PLANE_Y, txbs, MAX_TXBS_PER_BLOCK);
+        assert(n_txbs > 0);
+
+        // AVM indexes eobs/bobs by the 4x4-unit index of the transform block, while MD hands them
+        // over compacted into entropy coder order; scatter them back. Only the entries the walk
+        // below visits are read, so the rest is left untouched.
+        uint16_t eobs_y[MAX_TXB_BLOCK_INDEX];
+        uint16_t bobs_y[MAX_TXB_BLOCK_INDEX];
+        for (int i = 0; i < n_txbs; ++i) {
+            assert(txbs[i].block < MAX_TXB_BLOCK_INDEX);
+            eobs_y[txbs[i].block] = blk_ptr->eob_per_tx[AVM_PLANE_Y][i];
+            bobs_y[txbs[i].block] = 0;
+        }
+
+        x->plane[AVM_PLANE_Y].qcoeff              = ((tran_low_t*)coeff_buffer_sb->y_buffer) + coeff_org;
+        x->plane[AVM_PLANE_Y].eobs                = eobs_y;
+        x->plane[AVM_PLANE_Y].bobs                = bobs_y;
+        x->mbmi_ext_frame->cb_offset[AVM_PLANE_Y] = (int)coeff_org;
+        for (int i = 0; i < n_txbs; ++i) {
+            av2_update_and_record_txb_context(
+                AVM_PLANE_Y, txbs[i].block, txbs[i].blk_row, txbs[i].blk_col, bsize, txbs[i].tx_size, &args);
+        }
+
+        // Chroma has no TX partitions, so one transform block per plane covers the whole plane
+        // block and the AVM block index is always 0.
+        if (md_ctx->has_uv) {
+            uint16_t         eob_scratch[MAX_MB_PLANE];
+            uint16_t         bob_scratch[MAX_MB_PLANE] = {0, 0, 0};
+            const BLOCK_SIZE plane_bsize_av2          = get_mb_plane_block_size(xd, mbmi, AVM_PLANE_U, 1, 1);
             for (int plane = AVM_PLANE_U; plane <= AVM_PLANE_V; ++plane) {
-                eob_scratch[plane]     = (plane == AVM_PLANE_U) ? blk_ptr->eob.u[txb_itr] : blk_ptr->eob.v[txb_itr];
+                eob_scratch[plane]     = blk_ptr->eob_per_tx[plane][0];
                 x->plane[plane].qcoeff = ((tran_low_t*)((plane == AVM_PLANE_U) ? coeff_buffer_sb->u_buffer
                                                                                : coeff_buffer_sb->v_buffer)) +
-                    ctx->coded_area_sb_uv;
+                    coeff_org_uv;
                 x->plane[plane].eobs                = &eob_scratch[plane];
                 x->plane[plane].bobs                = &bob_scratch[plane];
-                x->mbmi_ext_frame->cb_offset[plane] = (int)ctx->coded_area_sb_cb_offset_uv;
+                x->mbmi_ext_frame->cb_offset[plane] = (int)cb_offset_uv;
                 av2_update_and_record_txb_context(
                     plane, 0 /*block*/, 0 /*blk_row*/, 0 /*blk_col*/, plane_bsize_av2, tx_size_uv, &args);
             }
         }
 
         restore_av2x_txb_ctx(x, &saved_txb_ctx);
-    }
-
-    // Update the luma DC Sign Level Coeff Neighbor Array
-    uint8_t dc_sign_level_coeff = (uint8_t)blk_ptr->quant_dc.y[txb_itr];
-
-    svt_aom_neighbor_array_unit_mode_write_pu(pcs->ep_luma_dc_sign_level_coeff_na_update[tile_idx],
-                                              (uint8_t*)&dc_sign_level_coeff,
-                                              txb_origin_x,
-                                              txb_origin_y,
-                                              tx_width,
-                                              tx_height,
-                                              NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
-
-    // Update the Cb DC Sign Level Coeff Neighbor Array
-    if (md_ctx->has_uv && uv_pass) {
-        dc_sign_level_coeff = (uint8_t)blk_ptr->quant_dc.u[txb_itr];
-
-        svt_aom_neighbor_array_unit_mode_write_pu(pcs->ep_cb_dc_sign_level_coeff_na_update[tile_idx],
-                                                  (uint8_t*)&dc_sign_level_coeff,
-                                                  chroma_org_x >> 1,
-                                                  chroma_org_y >> 1,
-                                                  tx_width_uv,
-                                                  tx_height_uv,
-                                                  NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
-
-        // Update the Cr DC Sign Level Coeff Neighbor Array
-        dc_sign_level_coeff = (uint8_t)blk_ptr->quant_dc.v[txb_itr];
-
-        svt_aom_neighbor_array_unit_mode_write_pu(pcs->ep_cr_dc_sign_level_coeff_na_update[tile_idx],
-                                                  (uint8_t*)&dc_sign_level_coeff,
-                                                  chroma_org_x >> 1,
-                                                  chroma_org_y >> 1,
-                                                  tx_width_uv,
-                                                  tx_height_uv,
-                                                  NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
     }
 }
 
@@ -775,6 +765,11 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
     const int       tx_height_uv      = SV1_tx_size_high[tx_size_uv];
     uint32_t        blk_coded_area    = 0;
     uint32_t        blk_coded_area_uv = 0;
+    // Where this block starts in the superblock coefficient buffers; the ctx->coded_area_sb*
+    // offsets advance per transform unit below, but update_coeff_cdf() covers the whole block.
+    const uint32_t blk_coeff_org    = ctx->coded_area_sb;
+    const uint32_t blk_coeff_org_uv = ctx->coded_area_sb_uv;
+    const uint16_t blk_cb_offset_uv = ctx->coded_area_sb_cb_offset_uv;
     for (ctx->txb_itr = 0; ctx->txb_itr < txb_count; ctx->txb_itr++) {
         const uint8_t uv_pass = ctx->txb_itr == 0;
 
@@ -783,11 +778,6 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
         if (md_ctx->bypass_encdec && !(md_ctx->fixed_partition)) {
             copy_qcoeffs(pcs, ctx, blk_ptr, blk_coded_area, blk_coded_area_uv);
         }
-        // Perform coeff CDF update
-        if (pcs->cdf_ctrl.update_coef && !blk_ptr->mbmi.skip_txfm[PLANE_TYPE_Y]) {
-            update_coeff_cdf(pcs, ctx, blk_ptr);
-        }
-
         if (!blk_ptr->mbmi.skip_txfm[PLANE_TYPE_Y]) {
             update_dc_sign_neighbor_arrays(pcs, ctx, blk_ptr);
         } else if (ctx->txb_itr == 0) {
@@ -813,6 +803,13 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
             blk_coded_area_uv += tx_width_uv * tx_height_uv;
             ctx->coded_area_sb_uv += tx_width_uv * tx_height_uv;
         }
+    }
+
+    // Perform coeff CDF update, and record the block's coefficients for entropy coding. Runs after
+    // the loop above because it reads every transform unit of the block out of coeff_buffer_sb,
+    // which copy_qcoeffs() only fills one transform unit at a time.
+    if (pcs->cdf_ctrl.update_coef && !blk_ptr->mbmi.skip_txfm[PLANE_TYPE_Y]) {
+        update_coeff_cdf(pcs, ctx, blk_ptr, blk_coeff_org, blk_coeff_org_uv, blk_cb_offset_uv);
     }
 
     if (!md_ctx->bypass_encdec) {

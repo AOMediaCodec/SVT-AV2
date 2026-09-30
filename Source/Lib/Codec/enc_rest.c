@@ -317,7 +317,7 @@ void svt_aom_lr_set_block_txskip(AV2_COMMON* av2cm, const EcBlkStruct* blk, int 
     const int mu128_high      = mi_size_high[BLOCK_128X128];
     const int lstride         = mip->tx_skip_stride[0];
 
-    int t = 0; // sequential transform-unit index into blk->eob.y[]
+    int t = 0; // sequential transform-block index into blk->eob_per_tx[AVM_PLANE_Y][]
     for (int row128 = 0; row128 < max_blocks_high; row128 += mu128_high) {
         for (int col128 = 0; col128 < max_blocks_wide; col128 += mu128_wide) {
             for (int r = row128; r < AVMMIN(row128 + mu128_high, max_blocks_high); r += mu_blocks_high) {

@@ -1600,8 +1600,10 @@ static AVM_INLINE void pack_txb_tokens(avm_writer* w, AV2_COMMON* cm, MACROBLOCK
     }
 }
 
-// Return the 4x4-unit index of each transform block of one plane, in entropy coder order.
-int svt_av2_get_txb_block_indices(MACROBLOCKD* xd, const MB_MODE_INFO* mbmi, int plane, int* blocks, int max_blocks) {
+// Enumerate the transform blocks of one plane in entropy coder order, i.e. walk the block the way
+// avm's av2_tokenize_sb_vartx()/tokenize_vartx() does and report what it would pass to the
+// per-transform-block visitor. Returns the number of transform blocks, or -1 if max_txbs is too small.
+int svt_av2_get_txb_blocks(MACROBLOCKD* xd, const MB_MODE_INFO* mbmi, int plane, TxbBlockInfo* txbs, int max_txbs) {
     assert(!xd->lossless[mbmi->segment_id]);
 
     const BLOCK_SIZE bsize     = get_bsize_base(xd, mbmi, AVM_PLANE_Y);
@@ -1641,10 +1643,14 @@ int svt_av2_get_txb_block_indices(MACROBLOCKD* xd, const MB_MODE_INFO* mbmi, int
                         const int               index     = av2_get_txb_size_index(plane_bsize, blk_row, blk_col);
                         const TX_PARTITION_TYPE partition = plane ? TX_PARTITION_NONE : mbmi->tx_partition_type[index];
                         if (partition == TX_PARTITION_NONE) {
-                            if (n >= max_blocks) {
+                            if (n >= max_txbs) {
                                 return -1;
                             }
-                            blocks[n++] = block;
+                            txbs[n].block   = block;
+                            txbs[n].blk_row = blk_row;
+                            txbs[n].blk_col = blk_col;
+                            txbs[n].tx_size = max_tx_size;
+                            ++n;
                         } else {
                             TXB_POS_INFO txb_pos;
                             TX_SIZE      sub_txs[MAX_TX_PARTITIONS] = {0};
@@ -1656,10 +1662,14 @@ int svt_av2_get_txb_block_indices(MACROBLOCKD* xd, const MB_MODE_INFO* mbmi, int
                                 if (offsetr >= max_blocks_high || offsetc >= max_blocks_wide) {
                                     continue;
                                 }
-                                if (n >= max_blocks) {
+                                if (n >= max_txbs) {
                                     return -1;
                                 }
-                                blocks[n++] = sub_block;
+                                txbs[n].block   = sub_block;
+                                txbs[n].blk_row = offsetr;
+                                txbs[n].blk_col = offsetc;
+                                txbs[n].tx_size = sub_txs[txb_idx];
+                                ++n;
                                 sub_block += tx_size_wide_unit[sub_txs[txb_idx]] *
                                     tx_size_high_unit[sub_txs[txb_idx]];
                             }
@@ -1669,6 +1679,17 @@ int svt_av2_get_txb_block_indices(MACROBLOCKD* xd, const MB_MODE_INFO* mbmi, int
                 }
             }
         }
+    }
+    return n;
+}
+
+// Return the 4x4-unit index of each transform block of one plane, in entropy coder order.
+int svt_av2_get_txb_block_indices(MACROBLOCKD* xd, const MB_MODE_INFO* mbmi, int plane, int* blocks, int max_blocks) {
+    TxbBlockInfo txbs[MAX_TXBS_PER_BLOCK];
+    assert(max_blocks <= MAX_TXBS_PER_BLOCK);
+    const int n = svt_av2_get_txb_blocks(xd, mbmi, plane, txbs, max_blocks);
+    for (int i = 0; i < n; ++i) {
+        blocks[i] = txbs[i].block;
     }
     return n;
 }

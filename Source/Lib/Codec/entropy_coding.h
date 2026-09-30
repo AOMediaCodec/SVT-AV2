@@ -53,6 +53,17 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCK* x, EntropyCodingContext*
 
 int svt_aom_get_wedge_params_bits(BlockSize bsize);
 
+// One transform block of a plane: its 4x4-unit index (avm's block), its position in 4x4 units
+// relative to the coding block, and its size - i.e. the arguments avm hands to a per-transform-block
+// visitor such as av2_update_and_record_txb_context().
+typedef struct TxbBlockInfo {
+    int     block;
+    int     blk_row;
+    int     blk_col;
+    TX_SIZE tx_size;
+} TxbBlockInfo;
+
+int svt_av2_get_txb_blocks(MACROBLOCKD* xd, const MB_MODE_INFO* mbmi, int plane, TxbBlockInfo* txbs, int max_txbs);
 int svt_av2_get_txb_block_indices(MACROBLOCKD* xd, const MB_MODE_INFO* mbmi, int plane, int* blocks, int max_blocks);
 
 SvtErrorType svt_aom_txb_estimate_coeff_bits(ModeDecisionContext* ctx, uint8_t allow_update_cdf, FRAME_CONTEXT* ec_ctx,

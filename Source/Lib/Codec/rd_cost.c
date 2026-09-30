@@ -1290,6 +1290,7 @@ void svt_aom_full_cost(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* ca
                 //memset(cand_bf->cand->transform_type, DCT_DCT, 16 * sizeof(cand_bf->cand->transform_type[0]));
                 memset(&cand_bf->quant_dc, 0, sizeof(QuantDcData));
                 memset(&cand_bf->eob, 0, sizeof(EobData));
+                memset(cand_bf->cand->eob_per_tx, 0, sizeof(cand_bf->cand->eob_per_tx));
             }
         }
 
