@@ -175,8 +175,8 @@ void av2_enc_build_inter_predictor(const AV2_COMMON *cm, MACROBLOCKD *xd,
       const int mi_x_p = mi_luma_x >> pd->subsampling_x;
       const int mi_y_p = mi_luma_y >> pd->subsampling_y;
 
-      const int width_p = cm->width >> pd->subsampling_x;
-      const int height_p = cm->height >> pd->subsampling_y;
+      const int width_p = pd->dst.width;
+      const int height_p = pd->dst.height;
 
       const int bw = xd->plane[plane].width;
       const int bh = xd->plane[plane].height;
@@ -185,11 +185,10 @@ void av2_enc_build_inter_predictor(const AV2_COMMON *cm, MACROBLOCKD *xd,
 
       int ref_h = bh;
       if ((mi_y_p + bh) >= height_p) ref_h = height_p - mi_y_p;
-      const int bawp_safety_margin = PAD_VALUE;
-      if ((mi_x_p + x_off_p - bawp_safety_margin) < 0 ||
-          (mi_y_p + y_off_p - bawp_safety_margin) < 0 || ref_w <= 0 || ref_h <= 0 ||
-          (mi_x_p + ref_w + x_off_p + bawp_safety_margin) > width_p ||
-          (mi_y_p + ref_h + y_off_p + bawp_safety_margin) > height_p) {
+      if ((mi_x_p + x_off_p - BAWP_REF_LINES) < 0 ||
+          (mi_y_p + y_off_p - BAWP_REF_LINES) < 0 || ref_w <= 0 || ref_h <= 0 ||
+          (mi_x_p + ref_w + x_off_p) > width_p ||
+          (mi_y_p + ref_h + y_off_p) > height_p) {
         mbmi->bawp_flag[plane ? 1 : 0] = 0;
       }
     }

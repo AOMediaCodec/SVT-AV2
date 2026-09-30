@@ -1055,7 +1055,8 @@ static void av2_inject_optflow_candidates(PictureControlSet* pcs, ModeDecisionCo
 }
 
 static void av2_inject_bawp_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx,
-                                       const ModeDecisionCandidate* base_cand, uint32_t* cand_total_cnt) {
+                                       const ModeDecisionCandidate* base_cand, uint32_t* cand_total_cnt,
+                                       int first_bawp_flag) {
     AV2_COMMON* const      cm         = pcs->ppcs->av2_cm;
     ModeDecisionCandidate* cand_array = ctx->fast_cand_array;
     uint32_t               cand_idx   = *cand_total_cnt;
@@ -1068,7 +1069,7 @@ static void av2_inject_bawp_candidates(PictureControlSet* pcs, ModeDecisionConte
 
     const int max_bawp_flag = av2_allow_explicit_bawp(&base_cand->mbmi) ? 3 : 1;
 
-    for (int bawp_flag = 1; bawp_flag <= max_bawp_flag; bawp_flag++) {
+    for (int bawp_flag = first_bawp_flag; bawp_flag <= max_bawp_flag; bawp_flag++) {
         if (cand_idx + 1 >= pcs->ppcs->max_can_count) {
             break;
         }
@@ -1080,6 +1081,17 @@ static void av2_inject_bawp_candidates(PictureControlSet* pcs, ModeDecisionConte
     }
 
     *cand_total_cnt = cand_idx;
+}
+
+static bool newmv_already_injected(const ModeDecisionContext* ctx, uint32_t cand_total_cnt, const MB_MODE_INFO* mbmi) {
+    for (uint32_t i = 0; i < cand_total_cnt; ++i) {
+        const MB_MODE_INFO* m = &ctx->fast_cand_array[i].mbmi;
+        if (m->mode == NEWMV && !m->use_amvd && m->ref_frame[0] == mbmi->ref_frame[0] &&
+            m->ref_frame[1] == NONE_FRAME && m->mv[0].as_int == mbmi->mv[0].as_int) {
+            return true;
+        }
+    }
+    return false;
 }
 
 static void av2_inject_tip_near_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t* cand_total_cnt) {
@@ -1185,7 +1197,7 @@ static void av2_inject_near_candidates(PictureControlSet* pcs, ModeDecisionConte
                     set_most_probable_mv_precision(NULL, &cand->mbmi, NOT_USED_VALUE);
 
                     INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
-                    av2_inject_bawp_candidates(pcs, ctx, cand, &cand_idx);
+                    av2_inject_bawp_candidates(pcs, ctx, cand, &cand_idx, 1);
                     ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv.as_int;
                     ctx->injected_ref_types[ctx->injected_mv_count]     = ref_frame_type;
                     ++ctx->injected_mv_count;
@@ -1948,8 +1960,9 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
             to_inj_mv.as_mv.col = ctx->sb_me_mv[rf[0]].x;
             to_inj_mv.as_mv.row = ctx->sb_me_mv[rf[0]].y;
 
-            if (!mv_is_already_injected(ctx, to_inj_mv, to_inj_mv, ref_frame_type)) {
-                ModeDecisionCandidate* cand = &cand_array[cand_total_cnt];
+            const bool mv_injected = mv_is_already_injected(ctx, to_inj_mv, to_inj_mv, ref_frame_type);
+            if (!mv_injected || (ctx->bawp_ctrls.enabled && cm->features.enable_bawp)) {
+                ModeDecisionCandidate* cand       = &cand_array[cand_total_cnt];
 
                 cand->block_mi.use_intrabc        = 0;
                 cand->block_mi.mode               = SV1_NEWMV;
@@ -1982,9 +1995,16 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
                 if (!is_valid_mv_diff(ctx, cm, &cand->mbmi, xd)) {
                     continue;
                 }
+                if (mv_injected) {
+                    if (!newmv_already_injected(ctx, cand_total_cnt, &cand->mbmi)) {
+                        const ModeDecisionCandidate base_cand = *cand;
+                        av2_inject_bawp_candidates(pcs, ctx, &base_cand, &cand_total_cnt, 2);
+                    }
+                    continue;
+                }
                 INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
                 av2_inject_flex_mv_candidates(pcs, ctx, cand, &cand_total_cnt);
-                av2_inject_bawp_candidates(pcs, ctx, cand, &cand_total_cnt);
+                av2_inject_bawp_candidates(pcs, ctx, cand, &cand_total_cnt, 1);
                 ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv.as_int;
                 ctx->injected_ref_types[ctx->injected_mv_count]     = ref_frame_type;
                 ++ctx->injected_mv_count;
@@ -2476,6 +2496,7 @@ static void av2_inject_amvd_candidates(PictureControlSet* pcs, ModeDecisionConte
                     if (ok /*&&
                         (!mv_is_already_injected(ctx, cand->mbmi.mv[0], cand->mbmi.mv[0], ref_frame_type))*/) {
                         INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
+                        av2_inject_bawp_candidates(pcs, ctx, cand, &cand_idx, 1);
                         //ctx->injected_mvs[ctx->injected_mv_count][0].as_int = cand->mbmi.mv[0].as_int;
                         //ctx->injected_ref_types[ctx->injected_mv_count] = ref_frame_type;
                         //++ctx->injected_mv_count;
@@ -3849,6 +3870,7 @@ static void av2_inject_unipred3x3_candidates(PictureControlSet* pcs, ModeDecisio
                     continue;
                 }
                 INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
+                av2_inject_bawp_candidates(pcs, ctx, cand, &cand_total_cnt, 1);
 
                 ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv.as_int;
                 ctx->injected_ref_types[ctx->injected_mv_count]     = ref_frame_type;
@@ -4110,6 +4132,7 @@ static void av2_inject_pme_candidates(PictureControlSet* pcs, ModeDecisionContex
                     if (ctx->flex_mv_ctrls.inject_pme) {
                         av2_inject_flex_mv_candidates(pcs, ctx, cand, &cand_total_cnt);
                     }
+                    av2_inject_bawp_candidates(pcs, ctx, cand, &cand_total_cnt, 1);
 
                     ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv.as_int;
                     ctx->injected_ref_types[ctx->injected_mv_count]     = ref_frame_type;

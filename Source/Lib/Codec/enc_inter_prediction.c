@@ -1881,6 +1881,9 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
         setup_pred_planes_for_tip(&pcs->ppcs->av2_cm->tip_ref, xd, plane_from, plane_to + 1, xd->mi_col, xd->mi_row);
     }
 
+    PictureBufferDesc* recon_pic = NULL;
+    svt_aom_get_recon_pic(pcs, &recon_pic, hbd_md);
+
     for (int plane = plane_from; plane <= plane_to; ++plane) {
         struct macroblockd_plane* pd = &xd->plane[plane];
 
@@ -1927,6 +1930,9 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
             pd->pre[0].crop_height = plane_h;
             continue;
         }
+
+        pd->dst.width  = (int)recon_pic->width >> pd->subsampling_x;
+        pd->dst.height = (int)recon_pic->height >> pd->subsampling_y;
 
         if (is_tip_pred) {
             pd->dst.buf    = cand_bf->pred_buf16[plane];

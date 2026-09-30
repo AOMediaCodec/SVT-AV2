@@ -1963,8 +1963,8 @@ void av2_build_one_bawp_inter_predictor(
   const int mi_x_p = mi_x >> inter_pred_params->subsampling_x;
   const int mi_y_p = mi_y >> inter_pred_params->subsampling_y;
 
-  const int width_p = cm->width >> inter_pred_params->subsampling_x;
-  const int height_p = cm->height >> inter_pred_params->subsampling_y;
+  const int width_p = pd->dst.width;
+  const int height_p = pd->dst.height;
 
   int ref_w = bw;
   if ((mi_x_p + bw) >= width_p) ref_w = width_p - mi_x_p;
