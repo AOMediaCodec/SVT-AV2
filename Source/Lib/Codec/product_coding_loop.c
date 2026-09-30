@@ -141,58 +141,30 @@ static void update_ctx_na_from_blk(PictureControlSet* pcs, ModeDecisionContext* 
     svt_aom_neighbor_array_unit_mode_write_pu(
         ctx->leaf_partition_na, (uint8_t*)&left, org_x, org_y, bwidth, bheight, NEIGHBOR_ARRAY_UNIT_LEFT_MASK);
     if (ctx->rate_est_ctrls.update_skip_ctx_dc_sign_ctx) {
-        const uint16_t txb_count    = tx_blocks_per_bsize[bsize];
-        const TxSize   tx_size      = blk_size_to_tx_size[bsize];
-        const int      tx_width     = SV1_tx_size_wide[tx_size];
-        const int      tx_height    = SV1_tx_size_high[tx_size];
-        const TxSize   tx_size_uv   = av1_get_max_uv_txsize(bsize, 1, 1);
-        const int      tx_width_uv  = SV1_tx_size_wide[tx_size_uv];
-        const int      tx_height_uv = SV1_tx_size_high[tx_size_uv];
-        for (uint8_t txb_itr = 0; txb_itr < txb_count; txb_itr++) {
-            const Position txb_offset          = svt_aom_get_txb_org(bsize, txb_itr);
-            const Position txb_org             = {org_x + txb_offset.x, org_y + txb_offset.y};
-            uint8_t        dc_sign_level_coeff = (uint8_t)ctx->blk_ptr->quant_dc.y[txb_itr];
-            svt_aom_neighbor_array_unit_mode_write_pu(ctx->luma_dc_sign_level_coeff_na,
-                                                      (uint8_t*)&dc_sign_level_coeff,
-                                                      txb_org.x,
-                                                      txb_org.y,
-                                                      tx_width,
-                                                      tx_height,
-                                                      NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
+        // The entropy context this block hands to its neighbors was captured per 4x4 unit during the
+        // encode (BlkStruct::ent_ctx), so it is already TX-partition- and sub-TX-correct; copy it
+        // straight into the arrays that tx_loop.c hands to get_txb_ctx() as pd->above/left_entropy_context.
+        const EntropyCtxData* const ent_ctx = &ctx->blk_ptr->ent_ctx;
+        svt_memcpy(svt_aom_na_top_ptr_pu(ctx->luma_dc_sign_level_coeff_na, org_x),
+                   ent_ctx->above[AVM_PLANE_Y],
+                   bwidth >> 2);
+        svt_memcpy(svt_aom_na_left_ptr_pu(ctx->luma_dc_sign_level_coeff_na, org_y),
+                   ent_ctx->left[AVM_PLANE_Y],
+                   bheight >> 2);
 
-            svt_aom_neighbor_array_unit_mode_write_pu(
-                pcs->md_tx_depth_1_luma_dc_sign_level_coeff_na[MD_NEIGHBOR_ARRAY_INDEX][tile_idx],
-                (uint8_t*)&dc_sign_level_coeff,
-                txb_org.x,
-                txb_org.y,
-                tx_width,
-                tx_height,
-                NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
-
-            if (has_chroma && ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1) {
-                const int      org_x_uv   = pc_tree->chroma_ref_info.mi_col_chroma_base << MI_SIZE_LOG2;
-                const int      org_y_uv   = pc_tree->chroma_ref_info.mi_row_chroma_base << MI_SIZE_LOG2;
-                const Position txb_org_uv = {org_x_uv + txb_offset.x, org_y_uv + txb_offset.y};
-                //  Update chroma CB cbf and Dc context
-                uint8_t dc_sign_level_coeff_cb = (uint8_t)ctx->blk_ptr->quant_dc.u[txb_itr];
-                svt_aom_neighbor_array_unit_mode_write_pu(ctx->cb_dc_sign_level_coeff_na,
-                                                          (uint8_t*)&dc_sign_level_coeff_cb,
-                                                          txb_org_uv.x >> 1,
-                                                          txb_org_uv.y >> 1,
-                                                          tx_width_uv,
-                                                          tx_height_uv,
-                                                          NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
-
-                //  Update chroma CR cbf and Dc context
-                uint8_t dc_sign_level_coeff_cr = (uint8_t)ctx->blk_ptr->quant_dc.v[txb_itr];
-                svt_aom_neighbor_array_unit_mode_write_pu(ctx->cr_dc_sign_level_coeff_na,
-                                                          (uint8_t*)&dc_sign_level_coeff_cr,
-                                                          txb_org_uv.x >> 1,
-                                                          txb_org_uv.y >> 1,
-                                                          tx_width_uv,
-                                                          tx_height_uv,
-                                                          NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
-            }
+        if (has_chroma && ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1) {
+            svt_memcpy(svt_aom_na_top_ptr_pu(ctx->cb_dc_sign_level_coeff_na, blk_origin_x_uv),
+                       ent_ctx->above[AVM_PLANE_U],
+                       bwidth_uv >> 2);
+            svt_memcpy(svt_aom_na_left_ptr_pu(ctx->cb_dc_sign_level_coeff_na, blk_origin_y_uv),
+                       ent_ctx->left[AVM_PLANE_U],
+                       bheight_uv >> 2);
+            svt_memcpy(svt_aom_na_top_ptr_pu(ctx->cr_dc_sign_level_coeff_na, blk_origin_x_uv),
+                       ent_ctx->above[AVM_PLANE_V],
+                       bwidth_uv >> 2);
+            svt_memcpy(svt_aom_na_left_ptr_pu(ctx->cr_dc_sign_level_coeff_na, blk_origin_y_uv),
+                       ent_ctx->left[AVM_PLANE_V],
+                       bheight_uv >> 2);
         }
     }
     if (pcs->ppcs->frm_hdr.tx_mode == TX_MODE_SELECT) {

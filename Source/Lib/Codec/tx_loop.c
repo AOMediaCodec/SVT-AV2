@@ -1288,6 +1288,9 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
         memset(&ctx->avm_eob, 0, sizeof(ctx->avm_eob));
         memset(&ctx->avm_bob, 0, sizeof(ctx->avm_bob));
         memset(&ctx->avm_txb_ctx, 0, sizeof(ctx->avm_txb_ctx));
+        // Planes that are not encoded below (no chroma, no chroma reference) leave their entropy context
+        // untouched, so clear it here rather than carrying the previous block's values into the NAs.
+        memset(&ctx->avm_ent_ctx, 0, sizeof(ctx->avm_ent_ctx));
         memset(mbmi->tx_partition_type, TX_PARTITION_NONE, sizeof(mbmi->tx_partition_type));
         x->svt_cctx_reuse_valid = 0;
         if (ctx->has_uv && ctx->cctx_ctrls.enabled && is_cctx_allowed(pcs->ppcs->av2_cm, xd)) {
@@ -1449,49 +1452,11 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
         }
 
 #if USE_AV2_RDOQ
-        // cul_level feedback: after RDOQ modifies qcoeff in place, compute the
-        // per-TU cul_level from the RDOQ output and store on cand_bf->quant_dc.
-        // SVT's block-finalize (update_ctx_na_from_blk) then propagates these
-        // bytes into the MD dc_sign_level_coeff NA so the next block's RDOQ
-        // sees real post-RDOQ neighbor context. Without this the NA carries
-        // pre-RDOQ values -> context drifts across blocks.
-
-        // CHKN_TXS_TEMP  This is a non-normative dc_sign/cul_level feedback path that assumes
-        // a single non-partitioned TXS. Skip it under TX_MODE_SELECT.
-        if (pcs->ppcs->av2_cm->features.tx_mode != TX_MODE_SELECT)
-        {
-            const TX_SIZE     tx_size_y_fb  = (TX_SIZE)blk_size_to_tx_size[ctx->blk_geom->bsize];
-            const TX_SIZE     tx_size_uv_fb = (TX_SIZE)av1_get_max_uv_txsize(ctx->blk_geom->bsize, 1, 1);
-            MACROBLOCK*       x_fb          = ctx->av2x;
-            const TxType      primary_ty    = x_fb->e_mbd.tx_type_map[0].primary_tx;
-            const SCAN_ORDER* so_y          = get_scan(tx_size_y_fb, primary_ty);
-            const SCAN_ORDER* so_uv         = get_scan(tx_size_uv_fb, DCT_DCT);
-            const uint16_t    txb_count_y   = tx_blocks_per_bsize[ctx->blk_geom->bsize];
-            const int         step_y        = tx_size_wide_unit[tx_size_y_fb] * tx_size_high_unit[tx_size_y_fb];
-            for (uint16_t txb_itr = 0; txb_itr < txb_count_y; txb_itr++) {
-                const int block              = txb_itr * step_y;
-                uint16_t  eob_y              = x_fb->plane[0].eobs[block];
-                cand_bf->quant_dc.y[txb_itr] = eob_y
-                    ? (int8_t)svt_av2_compute_cul_level(
-                          so_y->scan, (const int32_t*)x_fb->plane[0].qcoeff + BLOCK_OFFSET(block), &eob_y)
-                    : 0;
-            }
-
-            if (ctx->mds_do_chroma) {
-                uint16_t eob_u         = x_fb->plane[1].eobs[0];
-                uint16_t eob_v         = x_fb->plane[2].eobs[0];
-                cand_bf->quant_dc.u[0] = eob_u
-                    ? (int8_t)svt_av2_compute_cul_level(so_uv->scan, (const int32_t*)x_fb->plane[1].qcoeff, &eob_u)
-                    : 0;
-                cand_bf->quant_dc.v[0] = eob_v
-                    ? (int8_t)svt_av2_compute_cul_level(so_uv->scan, (const int32_t*)x_fb->plane[2].qcoeff, &eob_v)
-                    : 0;
-            } else {
-                cand_bf->quant_dc.u[0] = 0;
-                cand_bf->quant_dc.v[0] = 0;
-            }
-        }
-
+        // dc_sign/cul_level feedback: the encode above left this block's outgoing entropy context in
+        // ctx->avm_ent_ctx (see svt_save_entropy_ctx). Carry it on the candidate; once this candidate
+        // wins, update_ctx_na_from_blk() writes it into the MD dc_sign_level_coeff neighbor arrays,
+        // which is what get_txb_ctx() reads for the next block.
+        svt_memcpy(&cand_bf->ent_ctx, &ctx->avm_ent_ctx, sizeof(EntropyCtxData));
 
         assert(IMPLIES(!cand_bf->block_has_coeff, pred_sse == cand_bf->full_dist));
         assert(rdmult == x->rdmult);

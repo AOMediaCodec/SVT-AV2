@@ -950,6 +950,12 @@ typedef struct ModeDecisionContext {
     AvmEobData         avm_eob;
     AvmBobData         avm_bob;
     AvmTxbCtxData      avm_txb_ctx;
+    // avm's per-4x4-unit entropy context (cul_level packed with the dc_sign bits) for the block just
+    // encoded, captured from the ta[]/tl[] arrays that av2_set_txb_context() paints during
+    // av2_encode_sb()/av2_encode_intra_block_plane()/av2_encode_intra_block_joint_uv(). Block-relative
+    // 4x4 units: above is indexed by column, left by row. Copied on to the candidate, then to
+    // BlkStruct, and finally into the MD dc_sign_level_coeff NAs by update_ctx_na_from_blk().
+    EntropyCtxData     avm_ent_ctx;
     SvtPicBufDescPool  tx_recon_coeff_pool;
     SvtPicBufDescPool  tx_recon_pool;
     SvtPicBufDescPool  tx_quant_coeff_pool;
