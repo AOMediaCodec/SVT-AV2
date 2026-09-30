@@ -152,6 +152,16 @@ typedef struct QuantDcData {
     uint8_t v[MAX_TXB_COUNT_UV];
 } QuantDcData;
 
+// The entropy context (cul_level packed with the dc_sign bits) a block leaves behind for its
+// neighbors, per plane: above[] holds one value per 4x4 column, left[] one per 4x4 row, both
+// block-relative. Same layout and length as avm's optimize_ctx::ta/tl, which is where the values come
+// from; see ModeDecisionContext::avm_ent_ctx. Held as uint8_t to match the dc_sign_level_coeff
+// neighbor arrays these bytes end up in; avm's ENTROPY_CONTEXT is a char, so transfers are memcpys.
+typedef struct EntropyCtxData {
+    uint8_t above[MAX_MB_PLANE][MAX_MIB_SIZE];
+    uint8_t left[MAX_MB_PLANE][MAX_MIB_SIZE];
+} EntropyCtxData;
+
 typedef struct BlkStruct {
     MacroBlockD*       av1xd;
     MB_MODE_INFO_EXT_FRAME mbmi_ext_frame;
@@ -173,6 +183,7 @@ typedef struct BlkStruct {
     uint64_t           total_rate;
     uint64_t           full_dist;
     QuantDcData        quant_dc;
+    EntropyCtxData     ent_ctx;
     EobData            eob;
     TX_TYPE            tx_type[MAX_TXB_COUNT];
     CctxType           cctx_type[MAX_TXB_COUNT_UV];

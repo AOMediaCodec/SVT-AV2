@@ -85,6 +85,9 @@ typedef struct ModeDecisionCandidateBuffer {
     uint64_t    luma_fast_dist;
     uint64_t    full_dist;
     QuantDcData quant_dc;
+    // Entropy context of the top/left 4x4 edges produced by this candidate's encode; propagated to
+    // BlkStruct and then into the MD dc_sign_level_coeff neighbor arrays by update_ctx_na_from_blk().
+    EntropyCtxData ent_ctx;
     EobData     eob;
     uint8_t  block_has_coeff;
     uint8_t  u_has_coeff;

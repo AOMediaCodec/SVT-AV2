@@ -1344,6 +1344,16 @@ void av2_foreach_transformed_block_in_plane(const MACROBLOCKD* const xd, BLOCK_S
 //                                          encode_block_pass1, &args);
 // }
 
+// Save the entropy context that av2_set_txb_context() painted over ta[]/tl[] during the encode of one
+// plane. svt's mode decision needs it to refresh its own dc_sign_level_coeff neighbor arrays, which is
+// what feeds get_txb_ctx() for the next block (see update_ctx_na_from_blk()). Per 4x4 unit of the plane
+// block, TX-partition-correct and post-trellis by construction, since that is what these arrays hold.
+static void svt_save_entropy_ctx(ModeDecisionContext* md_ctx, int plane, BLOCK_SIZE plane_bsize,
+                                 const ENTROPY_CONTEXT* ta, const ENTROPY_CONTEXT* tl) {
+    memcpy(md_ctx->avm_ent_ctx.above[plane], ta, mi_size_wide[plane_bsize] * sizeof(*ta));
+    memcpy(md_ctx->avm_ent_ctx.left[plane], tl, mi_size_high[plane_bsize] * sizeof(*tl));
+}
+
 void av2_encode_sb(ModeDecisionContext* md_ctx, AV2_COMMON* cm, MACROBLOCK* x, BLOCK_SIZE bsize, RUN_TYPE dry_run,
                    int plane_start, int plane_end) {
     (void)bsize;
@@ -1486,6 +1496,7 @@ void av2_encode_sb(ModeDecisionContext* md_ctx, AV2_COMMON* cm, MACROBLOCK* x, B
         }
       }
     }
+    svt_save_entropy_ctx(md_ctx, plane, plane_bsize, ctx.ta[plane], ctx.tl[plane]);
   }
 
   // trick to avoid reset the skip_txfm for skip mode
@@ -1882,6 +1893,7 @@ void av2_encode_intra_block_plane(ModeDecisionContext* md_ctx, const AV2_COMMON*
     } else {
         av2_foreach_transformed_block_in_plane(xd, plane_bsize, plane, encode_block_intra_and_set_context, &arg);
     }
+    svt_save_entropy_ctx(md_ctx, plane, plane_bsize, ta, tl);
 }
 
 // Jointly encode two chroma components for an intra block.
@@ -2154,6 +2166,9 @@ void av2_encode_intra_block_joint_uv(ModeDecisionContext *md_ctx,
   av2_foreach_transformed_block_in_plane(
       xd, plane_bsize, AVM_PLANE_U, encode_block_intra_and_set_context_joint_uv,
       &arg);
+  svt_save_entropy_ctx(md_ctx, AVM_PLANE_U, plane_bsize, ta, tl);
+  svt_save_entropy_ctx(md_ctx, AVM_PLANE_V, plane_bsize, &ta[MAX_MIB_SIZE],
+                       &tl[MAX_MIB_SIZE]);
 }
 
 /* clang-format on */

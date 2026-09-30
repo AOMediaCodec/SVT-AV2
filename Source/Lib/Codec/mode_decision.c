@@ -5239,6 +5239,9 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
     blk_ptr->tx_partition_type = cand->tx_partition_type;
 #endif
     svt_memcpy(&blk_ptr->quant_dc, &cand_bf->quant_dc, sizeof(QuantDcData));
+    // update_ctx_na_from_blk() runs in the recursive re-commit pass, long after this block's decision,
+    // so the entropy context it hands to the neighbor arrays has to live on the block.
+    svt_memcpy(&blk_ptr->ent_ctx, &cand_bf->ent_ctx, sizeof(EntropyCtxData));
     svt_memcpy(&blk_ptr->eob, &cand_bf->eob, sizeof(EobData));
 
     // If bypassing EncDec, save recon/coeff
