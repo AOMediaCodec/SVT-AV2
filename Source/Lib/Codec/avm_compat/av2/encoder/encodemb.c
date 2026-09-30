@@ -1033,11 +1033,11 @@ static void encode_block(ModeDecisionContext* md_ctx, int plane, int block, int 
       const uint16_t svt_bob = p->bobs[block];
       av2_quant(use_tcq_deadzone_boost, x, plane, block, &txfm_param, &skip_quant_param);
       p->bobs[block] = svt_bob;
+      dummy_rate_cost = x->svt_cctx_reuse_rate[plane == AVM_PLANE_U ? 0 : 1];
     } else {
     av2_xform_quant(
         use_tcq_deadzone_boost, cm, x, plane, block, blk_row, blk_col, plane_bsize, &txfm_param, &quant_param);
     }
-
 #if USE_AV2_PH
     bool enable_parity_hiding = cm->features.allow_parity_hiding && !xd->lossless[xd->mi[0]->segment_id] &&
         plane == PLANE_TYPE_Y && ph_allowed_tx_types[tx_type.primary_tx] && (p->eobs[block] > PHTHRESH);
@@ -1093,6 +1093,18 @@ static void encode_block(ModeDecisionContext* md_ctx, int plane, int block, int 
       update_cctx_array(xd, blk_row, blk_col, 0, 0, dry_run ? TX_4X4 : tx_size,
                         CCTX_NONE);
     }
+#if USE_AV2_RDOQ
+    if (!quant_param.use_optimize_b) {
+        const PLANE_TYPE svt_plane_type = get_plane_type(plane);
+        const CctxType svt_cctx_type =
+            plane ? av2_get_cctx_type(xd, blk_row, blk_col) : CCTX_NONE;
+        TXB_CTX svt_txb_ctx;
+        get_txb_ctx(plane_bsize, tx_size, plane, a, l, &svt_txb_ctx, 0 /*enable_fsc*/);
+        dummy_rate_cost = av2_cost_coeffs_txb(
+            cm, x, plane, block, tx_size, tx_type, svt_cctx_type, &svt_txb_ctx,
+            is_reduced_tx_set_used(cm, svt_plane_type));
+    }
+#endif
     } else {
         p->eobs[block]            = 0;
         p->bobs[block]            = 0;
@@ -1102,20 +1114,9 @@ static void encode_block(ModeDecisionContext* md_ctx, int plane, int block, int 
 #if USE_AV2_RDOQ
   // SVT bridge (mirrors av2_encode_block_intra): accumulate per-TU coefficient
   // rate for inter blocks into svt_rdoq_rate so tx_loop.c builds a rate-aware
-  // RD cost for inter candidates. Without this, inter rate was 0 -> cost was
-  // distortion-only while intra was rate-aware, skewing mode decision and
-  // regressing chroma. Computed before av2_set_txb_context so a/l still hold
-  // the incoming neighbor context. The inter trellis (av2_optimize_b) stays
-  {
-    const PLANE_TYPE svt_plane_type = get_plane_type(plane);
-    const CctxType svt_cctx_type =
-        plane ? av2_get_cctx_type(xd, blk_row, blk_col) : CCTX_NONE;
-    TXB_CTX svt_txb_ctx;
-    get_txb_ctx(plane_bsize, tx_size, plane, a, l, &svt_txb_ctx, 0 /*enable_fsc*/);
-    x->svt_rdoq_rate[plane] += av2_cost_coeffs_txb(
-        cm, x, plane, block, tx_size, tx_type, svt_cctx_type, &svt_txb_ctx,
-        is_reduced_tx_set_used(cm, svt_plane_type));
-  }
+  // RD cost for inter candidates.
+  // Computed before av2_set_txb_context so a/l hold the incoming neighbor context.
+  x->svt_rdoq_rate[plane] += dummy_rate_cost;
 #endif
 
   av2_set_txb_context(x, plane, block, tx_size, a, l);

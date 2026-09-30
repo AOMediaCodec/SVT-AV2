@@ -2919,7 +2919,8 @@ static void search_cctx_type(const AV2_COMMON *cm /*const AV2_COMP *cpi*/, MACRO
                              int blk_row, int blk_col, BLOCK_SIZE plane_bsize,
                              TX_SIZE tx_size, int uv_coeffs_available,
                              const TXB_CTX *const txb_ctx_uv,
-                             const int skip_trellis, RD_STATS *best_rd_stats) {
+                             const int skip_trellis, const int cctx_none_rate[2],
+                             RD_STATS *best_rd_stats) {
   // const AV2_COMMON *cm = &cpi->common;
   MACROBLOCKD *xd = &x->e_mbd;
   MB_MODE_INFO *mbmi = xd->mi[0];
@@ -3001,6 +3002,7 @@ static void search_cctx_type(const AV2_COMMON *cm /*const AV2_COMP *cpi*/, MACRO
   tran_low_t *best_qcoeff_c1 = NULL;
   tran_low_t *best_qcoeff_c2 = NULL;
   uint16_t svt_best_bob[2] = { p_c1->bobs[block], p_c2->bobs[block] };
+  int svt_best_rate[2] = { cctx_none_rate[0], cctx_none_rate[1] };
   if (svt_hand_over) {
     assert(max_sb_square_uv <= CCTX_SCRATCH_COEFF_PER_PLANE);
     this_qcoeff_c1 = x->svt_cctx_scratch_qcoeff[0];
@@ -3120,6 +3122,8 @@ static void search_cctx_type(const AV2_COMMON *cm /*const AV2_COMP *cpi*/, MACRO
       best_eob_c2 = p_c2->eobs[block];
       svt_best_bob[0] = p_c1->bobs[block];
       svt_best_bob[1] = p_c2->bobs[block];
+      svt_best_rate[0] = rate_cost[0];
+      svt_best_rate[1] = rate_cost[1];
       // Swap dqcoeff buffers
       tran_low_t *const tmp_dqcoeff_c1 = best_dqcoeff_c1;
       tran_low_t *const tmp_dqcoeff_c2 = best_dqcoeff_c2;
@@ -3190,6 +3194,8 @@ static void search_cctx_type(const AV2_COMMON *cm /*const AV2_COMP *cpi*/, MACRO
     x->svt_cctx_reuse_block = block;
     x->svt_cctx_reuse_tx_size = tx_size;
     x->svt_cctx_reuse_trellised = !skip_trellis;
+    x->svt_cctx_reuse_rate[0] = svt_best_rate[0];
+    x->svt_cctx_reuse_rate[1] = svt_best_rate[1];
   }
 
   // Intra mode needs decoded pixels such that the next transform block can use
@@ -4226,9 +4232,11 @@ static AVM_INLINE void block_rd_txfm_joint_uv(int dummy_plane, int block,
       xd->mi[0]->skip_mode == 1 && xd->mi[0]->skip_txfm[xd->tree_type == CHROMA_PART];
   //if (!rd_stats_uv[0].skip_txfm || !rd_stats_uv[1].skip_txfm) {
   if ((!rd_stats_uv[0].skip_txfm || !rd_stats_uv[1].skip_txfm) && !svt_skip_mode_blk) {
+    const int cctx_none_rate[2] = { rd_stats_uv[0].rate, rd_stats_uv[1].rate };
     search_cctx_type(cm, x, block, blk_row, blk_col, plane_bsize, tx_size,
                      uv_coeffs_available[0] && uv_coeffs_available[1],
-                     txb_ctx_uv, args->skip_trellis, &rd_stats_joint_uv);
+                     txb_ctx_uv, args->skip_trellis, cctx_none_rate,
+                     &rd_stats_joint_uv);
   }
   av2_merge_rd_stats(&args->rd_stats, &rd_stats_joint_uv);
 }
