@@ -601,6 +601,12 @@ typedef struct DipCtrls {
 typedef struct FlexMvCtrls {
     // Allow/disallow the flexible MV resolution (MV precision per block)
     bool enabled;
+    // Lowest block MV precision injected (e.g. MV_PRECISION_ONE_PEL skips 4-pel and 8-pel)
+    uint8_t min_precision;
+    // Max number of MV precisions injected below the frame MV precision; 0: no limit
+    uint8_t max_levels;
+    // Inject the PME candidates at the lower MV precisions
+    bool inject_pme;
 } FlexMvCtrls;
 
 typedef struct TxShortcutCtrls {
