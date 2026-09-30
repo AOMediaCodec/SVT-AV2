@@ -334,6 +334,7 @@ static void copy_coeff_eob_to_cb_buffer(PictureControlSet* pcs, EncDecContext* c
             xd->mb_to_left_edge   = -GET_MV_SUBPEL(mi_col * MI_SIZE);
             xd->mb_to_right_edge  = GET_MV_SUBPEL((cm->mi_params.mi_cols - bw - mi_col) * MI_SIZE);
 
+            //blocks[i] is the accumulated 4×4-unit count in TX traversal order
             int          blocks[MAX_TXBS_PER_BLOCK];
             const int    n_txbs = svt_av2_get_txb_block_indices(xd, &blk_ptr->mbmi, AVM_PLANE_Y, blocks, MAX_TXBS_PER_BLOCK);
             assert(n_txbs > 0);
