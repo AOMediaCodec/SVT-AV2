@@ -420,22 +420,9 @@ typedef struct PartitionCtrls {
     uint32_t part_rate_vs_none_rate_th_tip;
 } PartitionCtrls;
 
+// Transform partition search
 typedef struct TxsControls {
     uint8_t enabled;
-    // Skip current depth if previous depth has coeff count below the TH
-    uint8_t prev_depth_coeff_exit_th;
-    // Max number of depth(s) for INTRA classes in SQ blocks
-    uint8_t intra_class_max_depth_sq;
-    // Max number of depth(s) for INTRA classes in NSQ blocks
-    uint8_t intra_class_max_depth_nsq;
-    // Max number of depth(s) for INTER classes in SQ blocks
-    uint8_t inter_class_max_depth_sq;
-    // Max number of depth(s) for INTER classes in NSQ blocks
-    uint8_t inter_class_max_depth_nsq;
-    //skip depth if cost of processed sublocks of curent depth > th% of normalized
-    //parent cost. th is the smaller the faster (sf)
-    int32_t quadrant_th_sf;
-
 } TxsControls;
 
 typedef struct WmCtrls {

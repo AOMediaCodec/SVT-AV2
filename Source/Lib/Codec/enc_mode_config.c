@@ -3061,6 +3061,42 @@ void svt_aom_set_cctx_controls(ModeDecisionContext* ctx, uint8_t cctx_level) {
     }
 }
 
+uint8_t svt_aom_get_txs_level_default(EncMode enc_mode) {
+    uint8_t txs_level;
+
+    if (enc_mode <= ENC_M1) {
+        txs_level = 1;
+    } else {
+        txs_level = 0;
+    }
+
+    return txs_level;
+}
+
+uint8_t svt_aom_get_txs_level_rtc(EncMode enc_mode) {
+    uint8_t txs_level;
+
+    if (enc_mode <= ENC_M1) {
+        txs_level = 1;
+    } else {
+        txs_level = 0;
+    }
+
+    return txs_level;
+}
+
+uint8_t svt_aom_get_txs_level_allintra(EncMode enc_mode) {
+    uint8_t txs_level;
+
+    if (enc_mode <= ENC_M1) {
+        txs_level = 1;
+    } else {
+        txs_level = 0;
+    }
+
+    return txs_level;
+}
+
 static void set_interpolation_search_level_ctrls(ModeDecisionContext* ctx, uint8_t interpolation_search_level) {
     InterpolationSearchCtrls* ifs_ctrls = &ctx->ifs_ctrls;
 
@@ -4528,52 +4564,10 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
         txs_ctrls->enabled = 0;
         break;
     case 1:
-        txs_ctrls->enabled                   = 1;
-        txs_ctrls->prev_depth_coeff_exit_th  = 1;
-        txs_ctrls->intra_class_max_depth_sq  = 2;
-        txs_ctrls->intra_class_max_depth_nsq = 2;
-        txs_ctrls->inter_class_max_depth_sq  = 2;
-        txs_ctrls->inter_class_max_depth_nsq = 2;
-        txs_ctrls->quadrant_th_sf            = 0;
-        break;
-    case 2:
-        txs_ctrls->enabled                   = 1;
-        txs_ctrls->prev_depth_coeff_exit_th  = 1;
-        txs_ctrls->intra_class_max_depth_sq  = 2;
-        txs_ctrls->intra_class_max_depth_nsq = 2;
-        txs_ctrls->inter_class_max_depth_sq  = 1;
-        txs_ctrls->inter_class_max_depth_nsq = 1;
-        txs_ctrls->quadrant_th_sf            = 0;
-        break;
-    case 3:
-        txs_ctrls->enabled                   = 1;
-        txs_ctrls->prev_depth_coeff_exit_th  = 1;
-        txs_ctrls->intra_class_max_depth_sq  = 1;
-        txs_ctrls->intra_class_max_depth_nsq = 0;
-        txs_ctrls->inter_class_max_depth_sq  = 1;
-        txs_ctrls->inter_class_max_depth_nsq = 0;
-        txs_ctrls->quadrant_th_sf            = 0;
-        break;
-    case 4:
-        txs_ctrls->enabled                   = 1;
-        txs_ctrls->prev_depth_coeff_exit_th  = 2;
-        txs_ctrls->intra_class_max_depth_sq  = 1;
-        txs_ctrls->intra_class_max_depth_nsq = 1;
-        txs_ctrls->inter_class_max_depth_sq  = 0;
-        txs_ctrls->inter_class_max_depth_nsq = 0;
-        txs_ctrls->quadrant_th_sf            = 100;
-        break;
-    case 5:
-        txs_ctrls->enabled                   = 1;
-        txs_ctrls->prev_depth_coeff_exit_th  = 100;
-        txs_ctrls->intra_class_max_depth_sq  = 1;
-        txs_ctrls->intra_class_max_depth_nsq = 1;
-        txs_ctrls->inter_class_max_depth_sq  = 0;
-        txs_ctrls->inter_class_max_depth_nsq = 0;
-        txs_ctrls->quadrant_th_sf            = 100;
+        txs_ctrls->enabled = 1;
         break;
     default:
-        txs_ctrls->enabled = 0;
+        assert(0);
         break;
     }
 }
@@ -5356,7 +5350,7 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
     set_rdoq_controls(ctx, ctx->pd_pass == PD_PASS_0 ? 0 : pcs->rdoq_level);
     set_tcq_controls(ctx, ctx->pd_pass == PD_PASS_0 ? 0 : pcs->tcq_level, pcs->scs->static_config.encoder_bit_depth);
     set_inter_intra_ctrls(ctx, ctx->pd_pass == PD_PASS_0 ? 0 : pcs->inter_intra_level);
-    set_txs_controls(pcs, ctx, ctx->pd_pass == PD_PASS_0 ? 0 : pcs->txs_level);
+    set_txs_controls(pcs, ctx, pd_pass == PD_PASS_0 ? 0 : pcs->txs_level);
 
     ctx->md_allow_intrabc = pd_pass == PD_PASS_0 ? 0 : pcs->ppcs->av2_cm->features.allow_intrabc;
     ctx->md_palette_level = pd_pass == PD_PASS_0 ? 0 : pcs->ppcs->palette_level;
@@ -5452,7 +5446,7 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
     set_rdoq_controls(ctx, ctx->pd_pass == PD_PASS_0 ? 0 : pcs->rdoq_level);
     set_tcq_controls(ctx, ctx->pd_pass == PD_PASS_0 ? 0 : pcs->tcq_level, pcs->scs->static_config.encoder_bit_depth);
     set_inter_intra_ctrls(ctx, ctx->pd_pass == PD_PASS_0 ? 0 : pcs->inter_intra_level);
-    set_txs_controls(pcs, ctx, ctx->pd_pass == PD_PASS_0 ? 0 : pcs->txs_level);
+    set_txs_controls(pcs, ctx, pd_pass == PD_PASS_0 ? 0 : pcs->txs_level);
 
     ctx->md_allow_intrabc = ctx->pd_pass == PD_PASS_0 ? 0 : pcs->ppcs->av2_cm->features.allow_intrabc;
     ctx->md_palette_level = ctx->pd_pass == PD_PASS_0 ? 0 : pcs->ppcs->palette_level;
@@ -6067,20 +6061,11 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
         pcs->inter_intra_level = 0;
     }
 
-    if (enc_mode <= ENC_M3) {
-        pcs->txs_level = 2;
-    } else if (enc_mode <= ENC_M8) {
-        pcs->txs_level = is_base ? 3 : 0;
-    } else if (enc_mode <= ENC_M9) {
-        pcs->txs_level = is_base ? 4 : 0;
-    } else if (enc_mode <= ENC_M10) {
-        pcs->txs_level = is_islice ? 4 : 0;
-    } else {
-        pcs->txs_level = 0;
-    }
+    pcs->txs_level = svt_aom_get_txs_level_default(enc_mode);
 
     // Set tx_mode for the frame header
-    frm_hdr->tx_mode = (pcs->txs_level) ? TX_MODE_SELECT : TX_MODE_LARGEST;
+    frm_hdr->tx_mode                    = (pcs->txs_level) ? TX_MODE_SELECT : TX_MODE_LARGEST;
+    pcs->ppcs->av2_cm->features.tx_mode = frm_hdr->tx_mode;
     // Set the level for nic
     pcs->nic_level = svt_aom_get_nic_level_default(enc_mode, is_base, sc_class1);
 
@@ -6416,20 +6401,11 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
         pcs->inter_intra_level = 0;
     }
 
-    if (enc_mode <= ENC_M7) {
-        pcs->txs_level = is_base ? 3 : 0;
-    } else if (enc_mode <= ENC_M8) {
-        if (sc_class1) {
-            pcs->txs_level = is_base ? 4 : 0;
-        } else {
-            pcs->txs_level = is_islice ? 4 : 0;
-        }
-    } else {
-        pcs->txs_level = is_islice ? 4 : 0;
-    }
+    pcs->txs_level = svt_aom_get_txs_level_rtc(enc_mode);
 
     // Set tx_mode for the frame header
-    frm_hdr->tx_mode = (pcs->txs_level) ? TX_MODE_SELECT : TX_MODE_LARGEST;
+    frm_hdr->tx_mode                    = (pcs->txs_level) ? TX_MODE_SELECT : TX_MODE_LARGEST;
+    pcs->ppcs->av2_cm->features.tx_mode = frm_hdr->tx_mode;
     // Set the level for nic
     pcs->nic_level = svt_aom_get_nic_level_rtc(enc_mode, scs->use_flat_ipp);
 
@@ -6604,16 +6580,11 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
     pcs->spatial_sse_full_loop_level = 3;
 
     //set the txs level
-    if (enc_mode <= ENC_M3) {
-        pcs->txs_level = 2;
-    } else if (enc_mode <= ENC_M7) {
-        pcs->txs_level = 3;
-    } else {
-        pcs->txs_level = 5;
-    }
+    pcs->txs_level = svt_aom_get_txs_level_allintra(enc_mode);
 
     // Set tx_mode for the frame header
-    frm_hdr->tx_mode = (pcs->txs_level) ? TX_MODE_SELECT : TX_MODE_LARGEST;
+    frm_hdr->tx_mode                    = (pcs->txs_level) ? TX_MODE_SELECT : TX_MODE_LARGEST;
+    pcs->ppcs->av2_cm->features.tx_mode = frm_hdr->tx_mode;
 
     // Set the level for nic
     pcs->nic_level = svt_aom_get_nic_level_allintra(enc_mode);

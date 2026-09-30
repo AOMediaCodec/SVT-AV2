@@ -901,9 +901,9 @@ static void encode_block(ModeDecisionContext* md_ctx, int plane, int block, int 
     a = &args->ta[blk_col];
     l = &args->tl[blk_row];
 
-    // TXS: under TX_MODE_SELECT, av2_encode_sb() already chose the luma tx partition and types
+    // TXS: when enabled, av2_encode_sb() already chose the luma tx partition and types
     // (av2_pick_recursive_tx_size_type_yrd), so the per-TXB type search must not override them.
-    if (plane == PLANE_TYPE_Y && mbmi->skip_mode != 1 && cm->features.tx_mode != TX_MODE_SELECT) {
+    if (plane == PLANE_TYPE_Y && mbmi->skip_mode != 1 && !md_ctx->mds_do_txs) {
         const int use_trellis_search = is_trellis_used(args->enable_optimize_b, dry_run);
         if (!md_ctx->mds_do_txt) {
             xd->enable_ist                                              = 0;
@@ -1442,7 +1442,8 @@ void av2_encode_sb(ModeDecisionContext* md_ctx, AV2_COMMON* cm, MACROBLOCK* x, B
     arg.ta = ctx.ta[plane];
     arg.tl = ctx.tl[plane];
 
-    if (cm->features.tx_mode == TX_MODE_SELECT && plane == 0) {
+    if (md_ctx->mds_do_txs && plane == 0) {
+        assert(cm->features.tx_mode == TX_MODE_SELECT);
         RD_STATS rd_stats_txs;
         int64_t  ref_best_rd = INT64_MAX; // no RD budget cutoff during encode
 

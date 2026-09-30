@@ -593,7 +593,11 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     }
     uint8_t gm_level        = svt_aom_get_gm_core_level(scs->static_config.enc_mode);
     p->enable_global_motion = !p->single_picture_header_flag && gm_level;
-    p->reduced_tx_part_set  = false;
+    // The TX partition set is only signalled with TXS on; use the reduced set otherwise
+    const uint8_t seq_txs_level = scs->allintra ? svt_aom_get_txs_level_allintra(scs->static_config.enc_mode)
+        : scs->static_config.rtc                ? svt_aom_get_txs_level_rtc(scs->static_config.enc_mode)
+                                                : svt_aom_get_txs_level_default(scs->static_config.enc_mode);
+    p->reduced_tx_part_set      = seq_txs_level ? false : true;
 #if USE_FIXED_PTX_STX
     p->enable_ist       = 1;
     p->enable_inter_ist = 1;
@@ -740,7 +744,11 @@ static void av2_fill_common_from_svt2(AV2_COMMON* cm, PictureParentControlSet* p
     cm->quant_params.base_qindex = ppcs->frm_hdr.quantization_params.base_q_idx;
 
     /* Feature flags — all tools off for initial port */
-    cm->features.tx_mode            = TX_MODE_SELECT;
+    // Sequence-level default; svt_aom_sig_deriv_mode_decision_config_*() sets it per picture from pcs->txs_level
+    const uint8_t seq_txs_level     = scs->allintra ? svt_aom_get_txs_level_allintra(scs->static_config.enc_mode)
+            : scs->static_config.rtc            ? svt_aom_get_txs_level_rtc(scs->static_config.enc_mode)
+                                                : svt_aom_get_txs_level_default(scs->static_config.enc_mode);
+    cm->features.tx_mode            = seq_txs_level ? TX_MODE_SELECT : TX_MODE_LARGEST;
     cm->features.disable_cdf_update = 0;
     cm->features.tip_frame_mode     = 0; /* not TIP_FRAME_AS_OUTPUT */
     // As av2_encode_frame() in avm for the non-AUTO case: the frame-level type follows the sequence flag
