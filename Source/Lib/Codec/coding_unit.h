@@ -178,6 +178,7 @@ typedef struct BlkStruct {
     CctxType           cctx_type[MAX_TXB_COUNT_UV];
     TxType             tx_type_uv;
 #if TXS_MOD_0
+    //CHKN_TXS_TEMP  too oversized!
     TX_TYPE tx_type_map[MAX_SB_SQUARE / (TX_SIZE_W_MIN * TX_SIZE_H_MIN)];
     uint16_t eob_per_tx[MAX_PLANES][MAX_TXBS_PER_BLOCK];
     TX_PARTITION_TYPE tx_partition_type;
@@ -207,6 +208,7 @@ typedef struct EcBlkStruct {
     CctxType     cctx_type[MAX_TXB_COUNT_UV];
     TxType       tx_type_uv;
 #if TXS_MOD_0
+    //CHKN_TXS_TEMP  too oversized!
     TX_TYPE           tx_type_map[MAX_SB_SQUARE / (TX_SIZE_W_MIN * TX_SIZE_H_MIN)];
     uint16_t          eob_per_tx[MAX_PLANES][MAX_TXBS_PER_BLOCK];
     TX_PARTITION_TYPE tx_partition_type;

@@ -69,7 +69,7 @@ static void copy_xd_tx_to_cand_buffer(PictureControlSet* pcs,
         uint16_t  y_tu_mask = 0;
         const int tu_step   = av2_luma_tu_stride(ctx);
 
-        int       blocks[MAX_TXBS_PER_BLOCK];
+        int       blocks[MAX_TXBS_PER_BLOCK]; //avm's accumulated 4×4-unit count in TX-traversal order
         const int n_txbs = svt_av2_get_txb_block_indices(xd, mbmi, plane, blocks, MAX_TXBS_PER_BLOCK);
         assert(n_txbs > 0);
 
@@ -335,18 +335,6 @@ static void dump_cand_recon_to_file(ModeDecisionContext* ctx, const ModeDecision
 static uint16_t av2_luma_tu_stride(const ModeDecisionContext* ctx) {
     const TX_SIZE txs = (TX_SIZE)blk_size_to_tx_size[ctx->blk_geom->bsize];
     return (uint16_t)(tx_size_wide_unit[txs] * tx_size_high_unit[txs]);
-}
-
-static uint16_t av2_luma_has_coeff(const ModeDecisionContext* ctx) {
-    const uint16_t step        = av2_luma_tu_stride(ctx);
-    const uint16_t txb_count_y = tx_blocks_per_bsize[ctx->blk_geom->bsize];
-    uint16_t       has_coeff   = 0;
-    for (uint16_t txb_itr = 0; txb_itr < txb_count_y; txb_itr++) {
-        if (ctx->avm_eob.y[txb_itr * step]) {
-            has_coeff |= (uint16_t)(1 << txb_itr);
-        }
-    }
-    return has_coeff;
 }
 
 static void init_x_from_cand_bf(MACROBLOCK* x, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf) {
@@ -1340,33 +1328,20 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
             av2_encode_intra_planes(pcs, ctx, cand_bf, input_pic, loc);
         }
 
-        // Encoding overwrites xd->plane[0].dst with the reconstruction, so the cached luma prediction is no longer valid.
-        // Mark it as invalid so the next av2_full_loop_core() call restores it from cand_bf->pred.
-        const uint16_t y_has_coeff = av2_luma_has_coeff(ctx);
-        cand_bf->valid_luma_pred   = y_has_coeff ? 0 : 1;
-
+        //CHKN_TXS_TEMP clean up all below code as copy_xd_tx_to_cand_buffer takes over
         copy_xd_recon_to_cand_buffer(xd, ctx, cand_bf);
 
-        cand_bf->eob.u[0]          = ctx->avm_eob.u[0];
-        cand_bf->eob.v[0]          = ctx->avm_eob.v[0];
-        cand_bf->y_has_coeff       = y_has_coeff;
-        cand_bf->u_has_coeff       = ctx->avm_eob.u[0] ? 1 : 0;
-        cand_bf->v_has_coeff       = ctx->avm_eob.v[0] ? 1 : 0;
-        cand_bf->block_has_coeff   = (cand_bf->y_has_coeff || cand_bf->u_has_coeff || cand_bf->v_has_coeff) ? true
-                                                                                                            : false;
-        cand_bf->cnt_nz_coeff      = 0;
-        const uint16_t txb_count   = tx_blocks_per_bsize[ctx->blk_geom->bsize];
-        const TxSize   tu_tx_size  = (TxSize)blk_size_to_tx_size[ctx->blk_geom->bsize];
-        const int      tus_per_row = AVMMAX(ctx->blk_geom->bwidth / tx_size_wide[tu_tx_size], 1);
+        cand_bf->eob.u[0]        = ctx->avm_eob.u[0];
+        cand_bf->eob.v[0]        = ctx->avm_eob.v[0];
+        cand_bf->cnt_nz_coeff    = 0;
+        const uint16_t txb_count = tx_blocks_per_bsize[ctx->blk_geom->bsize];
         for (uint16_t txb_itr = 0; txb_itr < txb_count; txb_itr++) {
-            const int blk_row                      = (txb_itr / tus_per_row) * tx_size_high_unit[tu_tx_size];
-            const int blk_col                      = (txb_itr % tus_per_row) * tx_size_wide_unit[tu_tx_size];
-            cand_bf->cand->transform_type[txb_itr] = xd->tx_type_map[blk_row * xd->tx_type_map_stride + blk_col];
-            cand_bf->eob.y[txb_itr]                = ctx->avm_eob.y[txb_itr * av2_luma_tu_stride(ctx)];
+            cand_bf->eob.y[txb_itr] = ctx->avm_eob.y[txb_itr * av2_luma_tu_stride(ctx)];
             cand_bf->cnt_nz_coeff += ctx->avm_eob.y[txb_itr * av2_luma_tu_stride(ctx)];
         }
         copy_xd_tx_to_cand_buffer(pcs, ctx, cand_bf, x);
-        // A split TX may have coefficients outside the legacy fixed-TU walk.
+        // Encoding overwrites xd->plane[0].dst with the reconstruction, so the cached luma prediction is no longer
+        // valid. Mark it as invalid so the next av2_full_loop_core() call restores it from cand_bf->pred.
         cand_bf->valid_luma_pred = cand_bf->y_has_coeff ? 0 : 1;
 
         if (ctx->has_uv && ctx->cctx_ctrls.enabled && is_cctx_allowed(pcs->ppcs->av2_cm, xd)) {
@@ -1479,7 +1454,7 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
         // sees real post-RDOQ neighbor context. Without this the NA carries
         // pre-RDOQ values -> context drifts across blocks.
 
-        // This is a non-normative dc_sign/cul_level feedback path that assumes
+        // CHKN_TXS_TEMP  This is a non-normative dc_sign/cul_level feedback path that assumes
         // a single non-partitioned TXS. Skip it under TX_MODE_SELECT.
         if (pcs->ppcs->av2_cm->features.tx_mode != TX_MODE_SELECT)
         {

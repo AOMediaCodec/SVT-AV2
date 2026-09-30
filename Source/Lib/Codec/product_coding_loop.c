@@ -679,140 +679,6 @@ static void md_update_all_neighbour_arrays_recursive(PictureControlSet* pcs, Mod
     }
 }
 
-#if !TEMP_NO_RECON
-static void av1_perform_inverse_transform_recon(PictureControlSet* pcs, ModeDecisionContext* ctx,
-                                                ModeDecisionCandidateBuffer* cand_bf, const BlockGeom* blk_geom) {
-    const uint32_t tu_total_count = tx_blocks_per_bsize[ctx->blk_geom->bsize];
-    uint32_t       txb_itr        = 0;
-    uint32_t       txb_1d_offset = 0, txb_1d_offset_uv = 0;
-    const bool     is_inter = SV1_is_inter_mode(cand_bf->cand->block_mi.mode) || cand_bf->cand->block_mi.use_intrabc;
-    do {
-        const Position txb_offset   = svt_aom_get_txb_org(ctx->blk_geom->bsize, (uint16_t)txb_itr);
-        const uint32_t txb_origin_x = txb_offset.x;
-        const uint32_t txb_origin_y = txb_offset.y;
-        TxSize         tx_size      = blk_size_to_tx_size[blk_geom->bsize];
-        const int      txb_width    = SV1_tx_size_wide[tx_size];
-        const int      txb_height   = SV1_tx_size_high[tx_size];
-        ;
-        uint32_t rec_luma_offset  = txb_origin_x + txb_origin_y * cand_bf->recon->y_stride;
-        uint32_t rec_cb_offset    = ((ROUND_UV(txb_origin_x) + ROUND_UV(txb_origin_y) * cand_bf->recon->u_stride) >> 1);
-        uint32_t rec_cr_offset    = ((ROUND_UV(txb_origin_x) + ROUND_UV(txb_origin_y) * cand_bf->recon->v_stride) >> 1);
-        uint32_t txb_origin_index = txb_origin_x + txb_origin_y * cand_bf->pred->y_stride;
-        PictureBufferDesc* recon_buffer     = cand_bf->recon;
-
-        // If bypassing encdec, update the recon pointer to copy the recon directly
-        // into the buffer used for EncDec; avoids copy after this function call.
-        // cand_bf->recon is only used to update other buffers after this point.
-        if (ctx->bypass_encdec && ctx->pd_pass == PD_PASS_1) {
-            if (ctx->fixed_partition) {
-                svt_aom_get_recon_pic(pcs, &recon_buffer, ctx->hbd_md);
-                uint16_t org_x  = ctx->blk_org_x + txb_offset.x;
-                uint16_t org_y  = ctx->blk_org_y + txb_offset.y;
-                rec_luma_offset = (org_y)*recon_buffer->y_stride + (org_x);
-
-                uint32_t round_origin_x = ROUND_UV(org_x); // for Chroma blocks with size of 4
-                uint32_t round_origin_y = ROUND_UV(org_y); // for Chroma blocks with size of 4
-                rec_cb_offset = rec_cr_offset = (((round_origin_y) >> 1) * recon_buffer->u_stride) +
-                    ((round_origin_x) >> 1);
-            } else {
-                recon_buffer    = ctx->blk_ptr->recon_tmp;
-                rec_luma_offset = txb_origin_x + (txb_origin_y * recon_buffer->y_stride);
-                rec_cb_offset   = ROUND_UV((txb_origin_x) + (txb_origin_y * recon_buffer->u_stride)) >> 1;
-                rec_cr_offset   = ROUND_UV((txb_origin_x) + (txb_origin_y * recon_buffer->v_stride)) >> 1;
-            }
-        }
-        if (ctx->blk_ptr->y_has_coeff & (1 << txb_itr)) {
-            svt_aom_inv_transform_recon_wrapper(pcs,
-                                                ctx,
-                                                cand_bf->pred->y_buffer,
-                                                txb_origin_index,
-                                                cand_bf->pred->y_stride,
-                                                recon_buffer->y_buffer,
-                                                rec_luma_offset,
-                                                recon_buffer->y_stride,
-                                                (int32_t*)cand_bf->rec_coeff->y_buffer,
-                                                txb_1d_offset,
-                                                ctx->hbd_md,
-                                                tx_size,
-                                                cand_bf->cand->transform_type[txb_itr].primary_tx,
-                                                PLANE_TYPE_Y,
-                                                (uint32_t)cand_bf->eob.y[txb_itr]);
-        } else {
-            svt_av2_picture_copy_y(
-                cand_bf->pred, txb_origin_index, recon_buffer, rec_luma_offset, txb_width, txb_height, ctx->hbd_md);
-        }
-
-        //CHROMA
-        if (ctx->has_uv) {
-            if (ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1) {
-                const TxSize   tx_size_uv        = av1_get_max_uv_txsize(blk_geom->bsize, 1, 1);
-                const uint32_t chroma_txb_width  = SV1_tx_size_wide[tx_size_uv];
-                const uint32_t chroma_txb_height = SV1_tx_size_high[tx_size_uv];
-                const uint32_t cb_tu_chroma_origin_index =
-                    ((ROUND_UV(txb_origin_x) + ROUND_UV(txb_origin_y) * cand_bf->rec_coeff->u_stride) >> 1);
-                const uint32_t cr_tu_chroma_origin_index =
-                    ((ROUND_UV(txb_origin_x) + ROUND_UV(txb_origin_y) * cand_bf->rec_coeff->v_stride) >> 1);
-                if (ctx->blk_ptr->u_has_coeff & (1 << txb_itr)) {
-                    svt_aom_inv_transform_recon_wrapper(pcs,
-                                                        ctx,
-                                                        cand_bf->pred->u_buffer,
-                                                        cb_tu_chroma_origin_index,
-                                                        cand_bf->pred->u_stride,
-                                                        recon_buffer->u_buffer,
-                                                        rec_cb_offset,
-                                                        recon_buffer->u_stride,
-                                                        (int32_t*)cand_bf->rec_coeff->u_buffer,
-                                                        txb_1d_offset_uv,
-                                                        ctx->hbd_md,
-                                                        tx_size_uv,
-                                                        cand_bf->cand->transform_type_uv,
-                                                        PLANE_TYPE_UV,
-                                                        (uint32_t)cand_bf->eob.u[txb_itr]);
-                } else {
-                    svt_av2_picture_copy_cb(cand_bf->pred,
-                                            cb_tu_chroma_origin_index,
-                                            recon_buffer,
-                                            rec_cb_offset,
-                                            chroma_txb_width,
-                                            chroma_txb_height,
-                                            ctx->hbd_md);
-                }
-
-                if (ctx->blk_ptr->v_has_coeff & (1 << txb_itr)) {
-                    svt_aom_inv_transform_recon_wrapper(pcs,
-                                                        ctx,
-                                                        cand_bf->pred->v_buffer,
-                                                        cr_tu_chroma_origin_index,
-                                                        cand_bf->pred->v_stride,
-                                                        recon_buffer->v_buffer,
-                                                        rec_cr_offset,
-                                                        recon_buffer->v_stride,
-                                                        (int32_t*)cand_bf->rec_coeff->v_buffer,
-                                                        txb_1d_offset_uv,
-                                                        ctx->hbd_md,
-                                                        tx_size_uv,
-                                                        cand_bf->cand->transform_type_uv,
-                                                        PLANE_TYPE_UV,
-                                                        (uint32_t)cand_bf->eob.v[txb_itr]);
-                } else {
-                    svt_av2_picture_copy_cr(cand_bf->pred,
-                                            cr_tu_chroma_origin_index,
-                                            recon_buffer,
-                                            rec_cr_offset,
-                                            chroma_txb_width,
-                                            chroma_txb_height,
-                                            ctx->hbd_md);
-                }
-
-                txb_1d_offset_uv += chroma_txb_width * chroma_txb_height;
-            }
-        }
-        txb_1d_offset += txb_width * txb_height;
-        ++txb_itr;
-    } while (txb_itr < tu_total_count);
-}
-#endif
-
 /*******************************************
  * Coding Loop - Fast Loop Initialization
  *******************************************/
@@ -3963,9 +3829,9 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     ModeDecisionCandidateBuffer* cand_bf = cand_bf_ptr_array[candidate_index];
 #if !TEMP_NO_RECON
     //perform inverse transform recon when needed
-    if (perform_md_recon) {
-        av1_perform_inverse_transform_recon(pcs, ctx, cand_bf, ctx->blk_geom);
-    }
+    //if (perform_md_recon) {
+    //    av1_perform_inverse_transform_recon(pcs, ctx, cand_bf, ctx->blk_geom);
+    //}
 #endif
     if (ctx->encoder_bit_depth > SVT_EIGHT_BIT && ctx->bypass_encdec && !org_hbd && ctx->hbd_md) {
         if (!ctx->skip_intra || ctx->inter_intra_comp_ctrls.enabled) {
