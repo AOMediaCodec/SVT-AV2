@@ -3776,7 +3776,7 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
     if (scs->static_config.resize_mode > RESIZE_NONE || scs->static_config.rtc ||
         scs->static_config.enable_variance_boost) {
         scs->super_block_size = 64;
-    } else if (scs->static_config.enc_mode <= ENC_M2) {
+    } else if (scs->static_config.enc_mode <= ENC_M3) {
         scs->super_block_size = 128;
     } else {
         scs->super_block_size = 64;
