@@ -793,6 +793,120 @@ static void av2_inject_cwp_candidates(PictureControlSet* pcs, ModeDecisionContex
     *cand_total_cnt = cand_idx;
 }
 
+// Return true if a candidate with the same mode, refs, MV precision and MVs is already injected at a lower MV
+// precision
+static bool svt2_is_flex_mv_cand_injected(const ModeDecisionCandidate* cand_array, uint32_t cand_cnt,
+                                          const MB_MODE_INFO* mbmi) {
+    for (uint32_t i = 0; i < cand_cnt; i++) {
+        const MB_MODE_INFO* m = &cand_array[i].mbmi;
+        if (m->mode == mbmi->mode && m->pb_mv_precision == mbmi->pb_mv_precision &&
+            m->ref_frame[0] == mbmi->ref_frame[0] && m->ref_frame[1] == mbmi->ref_frame[1] &&
+            m->mv[0].as_int == mbmi->mv[0].as_int && (!has_second_ref(mbmi) || m->mv[1].as_int == mbmi->mv[1].as_int) &&
+            m->jmvd_scale_mode == mbmi->jmvd_scale_mode && m->interinter_comp.type == mbmi->interinter_comp.type &&
+            m->cwp_idx == mbmi->cwp_idx) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Inject base_cand (a NEWMV-type candidate at the frame MV precision) at the MV precisions below the frame MV precision
+// (flexible MV resolution). The MVDs are coded at the lower precision, so the coded MVs are rounded to it (no search).
+static void av2_inject_flex_mv_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx,
+                                          const ModeDecisionCandidate* base_cand, uint32_t* cand_total_cnt) {
+    const AV2_COMMON* const cm         = pcs->ppcs->av2_cm;
+    MACROBLOCK* const       x          = ctx->av2x;
+    MACROBLOCKD* const      xd         = &x->e_mbd;
+    ModeDecisionCandidate*  cand_array = ctx->fast_cand_array;
+    const MB_MODE_INFO*     base_mbmi  = &base_cand->mbmi;
+    const BLOCK_SIZE        bsize      = av1_to_av2_bsize[ctx->blk_geom->bsize];
+    uint32_t                cand_idx   = *cand_total_cnt;
+
+    // The DRL (used to code the MVDs) is not built when the fast rate is off
+    if (!ctx->flex_mv_ctrls.enabled || ctx->shut_fast_rate || base_mbmi->motion_mode != SIMPLE_TRANSLATION ||
+        base_mbmi->pb_mv_precision != base_mbmi->max_mv_precision || !is_pb_mv_precision_active(cm, base_mbmi, bsize)) {
+        return;
+    }
+    const bool is_joint_mvd       = is_joint_mvd_coding_mode(base_mbmi->mode);
+    const int  jmvd_base_ref_list = is_joint_mvd ? get_joint_mvd_base_ref_list(cm, base_mbmi) : 0;
+    const int  num_refs           = 1 + has_second_ref(base_mbmi);
+    // The frame MV precision is the last one of the set (the base candidate)
+    const PRECISION_SET* precision_def = &av2_mv_precision_sets[base_mbmi->mb_precision_set];
+    assert(precision_def->precision[precision_def->num_precisions - 1] == base_mbmi->max_mv_precision);
+    MB_MODE_INFO* mi0org;
+    SAVE_MI(mi0org, xd->mi[0]);
+
+    for (int precision_dx = precision_def->num_precisions - 2; precision_dx >= 0; precision_dx--) {
+        if (cand_idx + 1 >= pcs->ppcs->max_can_count) {
+            break;
+        }
+        ModeDecisionCandidate* cand = &cand_array[cand_idx];
+        *cand                       = *base_cand;
+        MB_MODE_INFO* mbmi          = &cand->mbmi;
+        mbmi->pb_mv_precision       = precision_def->precision[precision_dx];
+        SET_MI(xd->mi[0], mbmi);
+
+        if (is_joint_mvd) {
+            // Round the coded MV (same DRL entry); the other MV is derived from its MVD
+            make_mv_precision_compliant(xd, mbmi, jmvd_base_ref_list);
+            MV other_mv = kZeroMv;
+            if (!get_othermv_for_jointmv_mode(cm,
+                                              bsize,
+                                              x,
+                                              mbmi,
+                                              mbmi->mv[jmvd_base_ref_list].as_mv,
+                                              &other_mv,
+                                              mbmi->pb_mv_precision,
+                                              enable_adaptive_mvd_resolution(cm, mbmi),
+                                              jmvd_base_ref_list)) {
+                continue;
+            }
+            mbmi->mv[1 - jmvd_base_ref_list].as_mv = other_mv;
+        } else {
+            // The MVs coded with an MVD (as in get_mv_diff_cost()); the NEAR MV stays the ref MV at full precision
+            const bool mvd_coded[2] = {have_newmv_in_each_reference(mbmi->mode) || mbmi->mode == NEW_NEARMV ||
+                                           mbmi->mode == NEW_NEARMV_OPTFLOW,
+                                       (have_newmv_in_each_reference(mbmi->mode) && has_second_ref(mbmi)) ||
+                                           mbmi->mode == NEAR_NEWMV || mbmi->mode == NEAR_NEWMV_OPTFLOW};
+
+            // Below half-pel the coded MVs are on the precision grid
+            if (mbmi->pb_mv_precision < MV_PRECISION_HALF_PEL) {
+                for (int idx = 0; idx < num_refs; idx++) {
+                    if (mvd_coded[idx]) {
+                        lower_mv_precision(&mbmi->mv[idx].as_mv, mbmi->pb_mv_precision);
+                    }
+                }
+            }
+            // Select the DRL entry of the coded MVs (the NEAR MV of NEW_NEARMV and its DRL entry are kept)
+            if (mbmi->mode == NEWMV || mbmi->mode == NEW_NEWMV) {
+                mbmi->ref_mv_idx[0] = av2_choose_best_mvref(cm, ctx, mbmi);
+            } else if (mbmi->mode == NEAR_NEWMV) {
+                mbmi->ref_mv_idx[1] = av2_choose_best_mvref(cm, ctx, mbmi);
+            }
+            for (int idx = 0; idx < num_refs; idx++) {
+                if (mvd_coded[idx]) {
+                    make_mv_precision_compliant(xd, mbmi, idx);
+                }
+            }
+        }
+
+        // If MV diff is not valid, don't inject the candidate because it will not be conformant
+        if (!is_valid_mv_diff(ctx, cm, mbmi, xd) || !av2_check_newmv_joint_nonzero(cm, x) ||
+            svt2_is_flex_mv_cand_injected(cand_array, cand_idx, mbmi)) {
+            continue;
+        }
+        cand->block_mi.mv[0].x = mbmi->mv[0].as_mv.col;
+        cand->block_mi.mv[0].y = mbmi->mv[0].as_mv.row;
+        if (num_refs == 2) {
+            cand->block_mi.mv[1].x = mbmi->mv[1].as_mv.col;
+            cand->block_mi.mv[1].y = mbmi->mv[1].as_mv.row;
+        }
+        INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
+    }
+    RESTORE_MI(xd->mi[0], mi0org);
+    *cand_total_cnt = cand_idx;
+}
+
 // avm evaluates the optical-flow compound modes (NEAR_NEARMV_OPTFLOW .. JOINT_NEWMV_OPTFLOW) as separate entries of
 // its mode list and reuses the MVs found for the base mode (reuse_comp_mv_for_opfl). Mirror that by appending, for
 // every injected compound-average candidate that may signal use_optflow, a copy carrying the optical-flow mode.
@@ -880,6 +994,11 @@ static void av2_inject_tip_near_candidates(PictureControlSet* pcs, ModeDecisionC
         cand->mbmi.ref_frame[1]         = NONE_FRAME;
         cand->mbmi.ref_mv_idx[0]        = drli;
 
+        cand->mbmi.max_mv_precision = cm->features.fr_mv_precision;
+        cand->mbmi.pb_mv_precision  = cm->features.fr_mv_precision;
+        set_precision_set(NULL, NULL, &cand->mbmi, NOT_USED_VALUE, NULL);
+        set_most_probable_mv_precision(NULL, &cand->mbmi, NOT_USED_VALUE);
+
         INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
     }
     *cand_total_cnt = cand_idx;
@@ -933,6 +1052,11 @@ static void av2_inject_near_candidates(PictureControlSet* pcs, ModeDecisionConte
                     cand->mbmi.ref_frame[0]         = rf[0];
                     cand->mbmi.ref_frame[1]         = NONE_FRAME;
                     cand->mbmi.ref_mv_idx[0]        = drli;
+
+                    cand->mbmi.max_mv_precision = pcs->ppcs->av2_cm->features.fr_mv_precision;
+                    cand->mbmi.pb_mv_precision  = pcs->ppcs->av2_cm->features.fr_mv_precision;
+                    set_precision_set(NULL, NULL, &cand->mbmi, NOT_USED_VALUE, NULL);
+                    set_most_probable_mv_precision(NULL, &cand->mbmi, NOT_USED_VALUE);
 
                     INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
                     ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv.as_int;
@@ -1242,6 +1366,7 @@ static void av2_inject_new_near_candidates(PictureControlSet* pcs, ModeDecisionC
                         ctx->cmp_store.pred1_cnt = 0;
                         inj_comp_modes(pcs, ctx, &cand_idx);
                     }
+                    av2_inject_flex_mv_candidates(pcs, ctx, cand, &cand_idx);
 
                     ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv0.as_int;
                     ctx->injected_mvs[ctx->injected_mv_count][1].as_int = av2_nearmv.as_int;
@@ -1312,6 +1437,7 @@ static void av2_inject_new_near_candidates(PictureControlSet* pcs, ModeDecisionC
                         ctx->cmp_store.pred1_cnt = 0;
                         inj_comp_modes(pcs, ctx, &cand_idx);
                     }
+                    av2_inject_flex_mv_candidates(pcs, ctx, cand, &cand_idx);
 
                     ctx->injected_mvs[ctx->injected_mv_count][0].as_int = av2_nearmv.as_int;
                     ctx->injected_mvs[ctx->injected_mv_count][1].as_int = to_inj_mv1.as_int;
@@ -1663,6 +1789,7 @@ static void av2_inject_tip_new_candidates(PictureControlSet* pcs, ModeDecisionCo
         return;
     }
     INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
+    av2_inject_flex_mv_candidates(pcs, ctx, cand, &cand_idx);
     *cand_total_cnt = cand_idx;
 }
 
@@ -1728,6 +1855,7 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
                     continue;
                 }
                 INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
+                av2_inject_flex_mv_candidates(pcs, ctx, cand, &cand_total_cnt);
                 ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv.as_int;
                 ctx->injected_ref_types[ctx->injected_mv_count]     = ref_frame_type;
                 ++ctx->injected_mv_count;
@@ -1808,6 +1936,7 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
                 xd->mi[0] = mi0org;
 
                 av2_inj_non_simple_modes(pcs, ctx, &cand_total_cnt);
+                av2_inject_flex_mv_candidates(pcs, ctx, cand, &cand_total_cnt);
 
                 ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv0.as_int;
                 ctx->injected_mvs[ctx->injected_mv_count][1].as_int = to_inj_mv1.as_int;
@@ -2109,6 +2238,7 @@ static void av2_inject_jmvd_candidates(PictureControlSet* pcs, ModeDecisionConte
                 determine_compound_mode(ctx, cand, MD_COMP_AVG, NULL);
 
                 INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
+                av2_inject_flex_mv_candidates(pcs, ctx, cand, &cand_idx);
             }
         }
     }
@@ -2591,7 +2721,6 @@ static void av2_inject_warp_candidates(PictureControlSet* pcs, ModeDecisionConte
                 cand->mbmi.ref_frame[1]         = NONE_FRAME;
                 cand->mbmi.ref_mv_idx[0]        = 0;
                 cand->mbmi.ref_mv_idx[1]        = 0;
-                cand->mbmi.warpmv_with_mvd_flag = 0;
                 cand->mbmi.warp_inter_intra     = 0;
 
                 cand->mbmi.max_num_warp_candidates   = MAX_WARP_REF_CANDIDATES;
@@ -2600,13 +2729,11 @@ static void av2_inject_warp_candidates(PictureControlSet* pcs, ModeDecisionConte
                 if (mvd_flag && !allow_warpmv_with_mvd_coding(cm, &cand->mbmi)) {
                     continue;
                 }
-                if (mvd_flag) {
-                    cand->mbmi.warpmv_with_mvd_flag = 1;
-                    cand->mbmi.max_mv_precision     = cm->features.fr_mv_precision;
-                    cand->mbmi.pb_mv_precision      = cm->features.fr_mv_precision;
-                    set_precision_set(NULL, NULL, &cand->mbmi, NOT_USED_VALUE, NULL);
-                    set_most_probable_mv_precision(NULL, &cand->mbmi, NOT_USED_VALUE);
-                }
+                cand->mbmi.warpmv_with_mvd_flag = mvd_flag;
+                cand->mbmi.max_mv_precision     = cm->features.fr_mv_precision;
+                cand->mbmi.pb_mv_precision      = cm->features.fr_mv_precision;
+                set_precision_set(NULL, NULL, &cand->mbmi, NOT_USED_VALUE, NULL);
+                set_most_probable_mv_precision(NULL, &cand->mbmi, NOT_USED_VALUE);
                 cand->mbmi.wm_params[0]            = xd->warp_param_stack[rf[0]][cand->mbmi.warp_ref_idx].wm_params;
                 WarpedMotionParams* ref_warp_model = &cand->mbmi.wm_params[0];
                 cand->mbmi.mv[0]                   = get_mv_from_wrl(
@@ -3659,6 +3786,7 @@ static void av2_inject_pme_candidates(PictureControlSet* pcs, ModeDecisionContex
                         continue;
                     }
                     INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
+                    av2_inject_flex_mv_candidates(pcs, ctx, cand, &cand_total_cnt);
 
                     ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv.as_int;
                     ctx->injected_ref_types[ctx->injected_mv_count]     = ref_frame_type;
@@ -3725,6 +3853,7 @@ static void av2_inject_pme_candidates(PictureControlSet* pcs, ModeDecisionContex
                         ctx->cmp_store.pred1_cnt = 0;
                         inj_comp_modes(pcs, ctx, &cand_total_cnt);
                     }
+                    av2_inject_flex_mv_candidates(pcs, ctx, cand, &cand_total_cnt);
 
                     ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv0.as_int;
                     ctx->injected_mvs[ctx->injected_mv_count][1].as_int = to_inj_mv1.as_int;
@@ -4789,19 +4918,6 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
     // Set common signals (INTER/INTRA)
     svt_memcpy(&blk_ptr->block_mi, &cand->block_mi, sizeof(BlockModeInfo));
     svt_memcpy(&blk_ptr->mbmi, &cand->mbmi, sizeof(MB_MODE_INFO));
-
-    // Set the MV precision of the inter blocks as the decoder does (the precision contexts use the neighbors)
-    if (is_inter_block(&blk_ptr->mbmi, ctx->av2x->e_mbd.tree_type) &&
-        !is_intrabc_block(&blk_ptr->mbmi, ctx->av2x->e_mbd.tree_type)) {
-        const AV2_COMMON* const cm     = pcs->ppcs->av2_cm;
-        blk_ptr->mbmi.max_mv_precision = cm->features.fr_mv_precision;
-        set_precision_set(NULL, NULL, &blk_ptr->mbmi, NOT_USED_VALUE, NULL);
-        set_most_probable_mv_precision(NULL, &blk_ptr->mbmi, NOT_USED_VALUE);
-        if (!is_pb_mv_precision_active(cm, &blk_ptr->mbmi, blk_ptr->mbmi.sb_type[PLANE_TYPE_Y])) {
-            blk_ptr->mbmi.pb_mv_precision = blk_ptr->mbmi.max_mv_precision;
-        }
-        assert(blk_ptr->mbmi.pb_mv_precision <= blk_ptr->mbmi.max_mv_precision);
-    }
 
     if (blk_ptr->mbmi.mode != WARPMV) {
         blk_ptr->mbmi.warpmv_with_mvd_flag = 0;

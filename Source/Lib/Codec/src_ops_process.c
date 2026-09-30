@@ -427,7 +427,7 @@ static void tpl_subpel_search(SequenceControlSet* scs, PictureParentControlSet* 
     SV1_SUBPEL_MOTION_SEARCH_PARAMS  ms_params_struct;
     SV1_SUBPEL_MOTION_SEARCH_PARAMS* ms_params = &ms_params_struct;
 
-    ms_params->allow_hp       = 0; // Allow MAX QUARTER_PEL because pcs->frm_hdr.allow_high_precision_mv is not set yet
+    ms_params->allow_hp       = 0; // Allow MAX QUARTER_PEL because the frame MV precision is not set yet
     ms_params->forced_stop    = pcs->tpl_ctrls.subpel_depth;
     ms_params->iters_per_step = 2; // Maximum number of steps in logarithmic subpel search before giving up. [1, 2]
 
