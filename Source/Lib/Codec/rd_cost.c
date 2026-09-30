@@ -1284,7 +1284,6 @@ void svt_aom_full_cost(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* ca
                 cand_bf->y_has_coeff                          = 0;
                 cand_bf->u_has_coeff                          = 0;
                 cand_bf->v_has_coeff                          = 0;
-                cand_bf->cnt_nz_coeff                         = 0;
                 mbmi->skip_txfm[xd->tree_type == CHROMA_PART] = 1;
 
                 cand_bf->cand->transform_type_uv = DCT_DCT;

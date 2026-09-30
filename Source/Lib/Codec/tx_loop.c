@@ -1331,13 +1331,15 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
         //CHKN_TXS_TEMP clean up all below code as copy_xd_tx_to_cand_buffer takes over
         copy_xd_recon_to_cand_buffer(xd, ctx, cand_bf);
 
-        cand_bf->eob.u[0]        = ctx->avm_eob.u[0];
-        cand_bf->eob.v[0]        = ctx->avm_eob.v[0];
-        cand_bf->cnt_nz_coeff    = 0;
+        cand_bf->eob.u[0] = ctx->avm_eob.u[0];
+        cand_bf->eob.v[0] = ctx->avm_eob.v[0];
+        // eob.y[] is root-indexed and only samples sub-TX 0 of each root, so it is wrong under TXS. Its one
+        // remaining consumer is update_coeff_cdf() in coding_loop.c, which needs a block-indexed eob array so
+        // av2_update_and_record_txb_context() can walk the sub-TXs. Delete this loop and EobData::y[] once that
+        // is switched over to eob_per_tx[AVM_PLANE_Y][] (already populated by copy_xd_tx_to_cand_buffer).
         const uint16_t txb_count = tx_blocks_per_bsize[ctx->blk_geom->bsize];
         for (uint16_t txb_itr = 0; txb_itr < txb_count; txb_itr++) {
             cand_bf->eob.y[txb_itr] = ctx->avm_eob.y[txb_itr * av2_luma_tu_stride(ctx)];
-            cand_bf->cnt_nz_coeff += ctx->avm_eob.y[txb_itr * av2_luma_tu_stride(ctx)];
         }
         copy_xd_tx_to_cand_buffer(pcs, ctx, cand_bf, x);
         // Encoding overwrites xd->plane[0].dst with the reconstruction, so the cached luma prediction is no longer

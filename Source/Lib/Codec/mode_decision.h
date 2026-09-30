@@ -84,7 +84,6 @@ typedef struct ModeDecisionCandidateBuffer {
     uint64_t    total_rate;
     uint64_t    luma_fast_dist;
     uint64_t    full_dist;
-    uint16_t    cnt_nz_coeff;
     QuantDcData quant_dc;
     EobData     eob;
     uint8_t  block_has_coeff;
