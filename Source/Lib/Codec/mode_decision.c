@@ -5225,8 +5225,7 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
     }
 
     // Set TX and coeff-related data
-    blk_ptr->block_has_coeff   = ((cand_bf->block_has_coeff) > 0) ? true : false;
-    ctx->blk_ptr->cnt_nz_coeff = cand_bf->cnt_nz_coeff;
+    blk_ptr->block_has_coeff = ((cand_bf->block_has_coeff) > 0) ? true : false;
 
     blk_ptr->y_has_coeff = cand_bf->y_has_coeff;
     blk_ptr->u_has_coeff = cand_bf->u_has_coeff;

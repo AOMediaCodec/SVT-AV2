@@ -1329,8 +1329,9 @@ void svt_aom_full_loop_uv(PictureControlSet* pcs, ModeDecisionContext* ctx, Mode
                  ctx->chroma_complexity == COMPONENT_LUMA) {
             uint8_t use_pfn4_cond = 0;
 
-            const uint16_t th = (tx_width_uv >> 4) * (tx_height_uv >> 4);
-            use_pfn4_cond     = (cand_bf->cnt_nz_coeff < th) || !cand_bf->block_has_coeff ? 1 : 0;
+            // cand_bf->cnt_nz_coeff was deleted; recount from cand->eob_per_tx[AVM_PLANE_Y][] if this is revived.
+            //const uint16_t th = (tx_width_uv >> 4) * (tx_height_uv >> 4);
+            //use_pfn4_cond     = (cand_bf->cnt_nz_coeff < th) || !cand_bf->block_has_coeff ? 1 : 0;
 
             if (use_pfn4_cond) {
                 pf_shape = N4_SHAPE;
