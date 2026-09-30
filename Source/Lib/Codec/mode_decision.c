@@ -793,17 +793,19 @@ static void av2_inject_cwp_candidates(PictureControlSet* pcs, ModeDecisionContex
     *cand_total_cnt = cand_idx;
 }
 
-// Return true if a candidate with the same mode, refs, MV precision and MVs is already injected at a lower MV
-// precision
+// Return true if a candidate with the same mode, motion mode, refs, MV precision and MVs is already injected at a lower
+// MV precision
 static bool svt2_is_flex_mv_cand_injected(const ModeDecisionCandidate* cand_array, uint32_t cand_cnt,
                                           const MB_MODE_INFO* mbmi) {
     for (uint32_t i = 0; i < cand_cnt; i++) {
         const MB_MODE_INFO* m = &cand_array[i].mbmi;
-        if (m->mode == mbmi->mode && m->pb_mv_precision == mbmi->pb_mv_precision &&
-            m->ref_frame[0] == mbmi->ref_frame[0] && m->ref_frame[1] == mbmi->ref_frame[1] &&
-            m->mv[0].as_int == mbmi->mv[0].as_int && (!has_second_ref(mbmi) || m->mv[1].as_int == mbmi->mv[1].as_int) &&
+        if (m->mode == mbmi->mode && m->motion_mode == mbmi->motion_mode &&
+            m->pb_mv_precision == mbmi->pb_mv_precision && m->ref_frame[0] == mbmi->ref_frame[0] &&
+            m->ref_frame[1] == mbmi->ref_frame[1] && m->mv[0].as_int == mbmi->mv[0].as_int &&
+            (!has_second_ref(mbmi) || m->mv[1].as_int == mbmi->mv[1].as_int) &&
             m->jmvd_scale_mode == mbmi->jmvd_scale_mode && m->interinter_comp.type == mbmi->interinter_comp.type &&
-            m->cwp_idx == mbmi->cwp_idx) {
+            m->cwp_idx == mbmi->cwp_idx && m->warp_ref_idx == mbmi->warp_ref_idx &&
+            m->warp_precision_idx == mbmi->warp_precision_idx) {
             return true;
         }
     }
@@ -2888,6 +2890,186 @@ bool svt_aom_warp_delta_winner_search(PictureControlSet* pcs, ModeDecisionContex
     return true;
 }
 
+// Inject base_cand (WARP_NEWMV) at the lower MV precisions, down to 1-pel (flexible MV resolution). The warp model
+// depends on the MV, so it is rebuilt from the rounded MV at each precision.
+static void av2_inject_flex_mv_warp_new_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx,
+                                                   const ModeDecisionCandidate* base_cand, uint32_t* cand_total_cnt) {
+    AV2_COMMON* const      cm         = pcs->ppcs->av2_cm;
+    MACROBLOCK* const      x          = ctx->av2x;
+    MACROBLOCKD* const     xd         = &x->e_mbd;
+    ModeDecisionCandidate* cand_array = ctx->fast_cand_array;
+    const MB_MODE_INFO*    base_mbmi  = &base_cand->mbmi;
+    const BLOCK_SIZE       bsize      = av1_to_av2_bsize[ctx->blk_geom->bsize];
+    const int              mi_row     = xd->mi_row;
+    const int              mi_col     = xd->mi_col;
+    uint32_t               cand_idx   = *cand_total_cnt;
+
+    // The DRL (used to code the MVD) is not built when the fast rate is off
+    if (!ctx->flex_mv_ctrls.enabled || ctx->shut_fast_rate || base_mbmi->mode != WARP_NEWMV ||
+        base_mbmi->pb_mv_precision != base_mbmi->max_mv_precision || !is_pb_mv_precision_active(cm, base_mbmi, bsize)) {
+        return;
+    }
+    const int8_t ref_frame_type = av2_ref_frame_type(base_mbmi->ref_frame);
+    // The frame MV precision is the last one of the set (the base candidate)
+    const PRECISION_SET* precision_def = &av2_mv_precision_sets[base_mbmi->mb_precision_set];
+    assert(precision_def->precision[precision_def->num_precisions - 1] == base_mbmi->max_mv_precision);
+    MB_MODE_INFO* mi0org;
+    SAVE_MI(mi0org, xd->mi[0]);
+
+    for (int precision_dx = precision_def->num_precisions - 2; precision_dx >= 0; precision_dx--) {
+        const MvSubpelPrecision pb_mv_precision = precision_def->precision[precision_dx];
+        if (pb_mv_precision < MV_PRECISION_ONE_PEL || cand_idx + 1 >= pcs->ppcs->max_can_count) {
+            break;
+        }
+        ModeDecisionCandidate* cand = &cand_array[cand_idx];
+        *cand                       = *base_cand;
+        MB_MODE_INFO* mbmi          = &cand->mbmi;
+        mbmi->pb_mv_precision       = pb_mv_precision;
+        SET_MI(xd->mi[0], mbmi);
+
+        // Select the DRL entry, and move the MV to the precision grid
+        mbmi->ref_mv_idx[0] = svt2_choose_best_warp_mvref(pcs, ctx, mbmi);
+        make_mv_precision_compliant(xd, mbmi, 0);
+
+        const int_mv ref_mv = av2_get_ref_mv_from_stack(0, mbmi->ref_frame, mbmi->ref_mv_idx[0], xd, mbmi);
+        SUBPEL_MOTION_SEARCH_PARAMS ms_params = {0};
+        struct buf_2d               src_struct;
+        if (!svt2_setup_subpel_ms_params(pcs, ctx, cand, &ref_mv.as_mv, bsize, &ms_params, &src_struct) ||
+            !av2_is_subpelmv_in_range(&ms_params.mv_limits, mbmi->mv[0].as_mv)) {
+            continue;
+        }
+
+        // Rebuild the warp model from the MV at this precision
+        bool valid = false;
+        if (mbmi->motion_mode == WARP_CAUSAL) {
+            // Least squares projection of the neighbor samples, then the MV refinement
+            int pts[SAMPLES_ARRAY_SIZE], pts_inref[SAMPLES_ARRAY_SIZE];
+            mbmi->num_proj_ref[0] = av2_findSamples(cm, xd, pts, pts_inref, 0);
+            if (mbmi->num_proj_ref[0] > 0) {
+                mbmi->wm_params[0].wmtype = DEFAULT_WMTYPE;
+                av2_find_projection(mbmi->num_proj_ref[0],
+                                    pts,
+                                    pts_inref,
+                                    bsize,
+                                    mbmi->mv[0].as_mv,
+                                    &mbmi->wm_params[0],
+                                    mi_row,
+                                    mi_col,
+                                    NULL);
+                mbmi->wm_params[0].invalid = 0;
+                if (ctx->wm_ctrls.refinement_iterations > 0) {
+                    av2_refine_warped_mv(xd,
+                                         cm,
+                                         &ms_params,
+                                         bsize,
+                                         pts,
+                                         pts_inref,
+                                         mbmi->num_proj_ref[0],
+                                         0,
+                                         ctx->wm_ctrls.warp_search_method,
+                                         ctx->wm_ctrls.refinement_iterations);
+                }
+                valid = true;
+            }
+        } else if (mbmi->motion_mode == WARP_DELTA) {
+            // Same model search as av2_inject_warp_new_candidates()
+            if (!allow_warp_parameter_signaling(cm, mbmi)) {
+                valid = av2_refine_mv_for_base_param_warp_model(
+                    cm, xd, mbmi, &ms_params, ctx->wm_ctrls.warp_search_method, ctx->wm_ctrls.refinement_iterations);
+            } else if (svt_aom_is_warp_delta_winner_cand(ctx, pcs, mbmi)) {
+                set_warp_delta_start_model(cm, xd, mbmi, xd->warp_param_stack[ref_frame_type]);
+                valid = true;
+            } else {
+                const WarpDeltaSearchCtrls warp_delta_ctrls = {
+                    .fast_decoupled_search                = ctx->wm_ctrls.fast_warp_delta_decoupled_search,
+                    .early_term_warp_delta_refine_th_perc = ctx->wm_ctrls.early_term_warp_delta_refine_th_perc};
+                valid = av2_pick_warp_delta(cm,
+                                            xd,
+                                            mbmi,
+                                            &ms_params,
+                                            &ctx->md_rate_est_ctx->mode_costs,
+                                            xd->warp_param_stack[ref_frame_type],
+                                            &warp_delta_ctrls);
+            }
+        } else if (mbmi->motion_mode == WARP_EXTEND) {
+            // Extend the warp model of the neighbor of the DRL entry to the MV (or to the MV predicted by the neighbor warp
+            // model when it is not valid), then the MV refinement, as av2_inject_warp_new_candidates()
+            const CANDIDATE_MV* neighbor = &xd->ref_mv_stack[mbmi->ref_frame[0]][mbmi->ref_mv_idx[0]];
+            POSITION            base_pos = {0, 0};
+            if (get_extend_base_pos(cm, xd, mbmi, neighbor->row_offset, neighbor->col_offset, &base_pos)) {
+                const MB_MODE_INFO* neighbor_mi       = xd->mi[base_pos.row * xd->mi_stride + base_pos.col];
+                const bool          neighbor_is_above = xd->up_available && (base_pos.row == -1 && base_pos.col >= 0);
+                WarpedMotionParams  neighbor_params;
+                av2_get_neighbor_warp_model(cm, xd, neighbor_mi, &neighbor_params);
+
+                const int_mv       mv0 = mbmi->mv[0];
+                WarpedMotionParams wm_params0;
+                bool               model_valid = true;
+                if (!av2_extend_warp_model(neighbor_is_above,
+                                           bsize,
+                                           &mbmi->mv[0].as_mv,
+                                           mi_row,
+                                           mi_col,
+                                           &neighbor_params,
+                                           &wm_params0,
+                                           NULL)) {
+                    mbmi->wm_params[0] = wm_params0;
+                } else {
+                    mbmi->mv[0] = get_warp_motion_vector(
+                        xd, &neighbor_params, mbmi->pb_mv_precision, bsize, mi_col, mi_row);
+                    if (mbmi->pb_mv_precision >= MV_PRECISION_HALF_PEL) {
+                        const FULLPEL_MV full_mv       = get_fullmv_from_mv(&mbmi->mv[0].as_mv);
+                        const MV         sub_mv        = get_mv_from_fullmv(&full_mv);
+                        MV               sub_mv_offset = {0, 0};
+                        get_phase_from_mv(ref_mv.as_mv, &sub_mv_offset, mbmi->pb_mv_precision);
+                        mbmi->mv[0].as_mv.col = sub_mv.col + sub_mv_offset.col;
+                        mbmi->mv[0].as_mv.row = sub_mv.row + sub_mv_offset.row;
+                    }
+                    model_valid = av2_is_subpelmv_in_range(&ms_params.mv_limits, mbmi->mv[0].as_mv) &&
+                        !av2_extend_warp_model(neighbor_is_above,
+                                               bsize,
+                                               &mbmi->mv[0].as_mv,
+                                               mi_row,
+                                               mi_col,
+                                               &neighbor_params,
+                                               &mbmi->wm_params[0],
+                                               NULL);
+                }
+                if (model_valid && av2_is_subpelmv_in_range(&ms_params.mv_limits, mbmi->mv[0].as_mv)) {
+                    av2_refine_mv_for_warp_extend(cm,
+                                                  xd,
+                                                  &ms_params,
+                                                  neighbor_is_above,
+                                                  bsize,
+                                                  &neighbor_params,
+                                                  ctx->wm_ctrls.warp_search_method,
+                                                  ctx->wm_ctrls.refinement_iterations);
+                    // Keep the refined MV and model only if the MV changed
+                    if (mbmi->mv[0].as_int == mv0.as_int) {
+                        mbmi->mv[0]        = mv0;
+                        mbmi->wm_params[0] = wm_params0;
+                    }
+                    valid = true;
+                }
+            }
+        }
+
+        // If MV diff is not valid, don't inject the candidate because it will not be conformant
+        if (!valid || !is_valid_mv_diff(ctx, cm, mbmi, xd) || !av2_check_newmv_joint_nonzero(cm, x) ||
+            svt2_is_flex_mv_cand_injected(cand_array, cand_idx, mbmi)) {
+            continue;
+        }
+        if (!mbmi->wm_params[0].invalid) {
+            assign_warpmv(cm, xd->submi, bsize, &mbmi->wm_params[0], mi_row, mi_col, 0);
+        }
+        cand->block_mi.mv[0].x = mbmi->mv[0].as_mv.col;
+        cand->block_mi.mv[0].y = mbmi->mv[0].as_mv.row;
+        INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
+    }
+    RESTORE_MI(xd->mi[0], mi0org);
+    *cand_total_cnt = cand_idx;
+}
+
 static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                            uint32_t* candidate_total_cnt) {
     ModeDecisionCandidate* cand_array     = ctx->fast_cand_array;
@@ -3040,6 +3222,7 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
                         continue;
                     }
                     INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
+                    av2_inject_flex_mv_warp_new_candidates(pcs, ctx, cand, &cand_total_cnt);
                 }
             }
 
@@ -3192,6 +3375,7 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
                             assign_warpmv(cm, xd->submi, bsize, &cand->mbmi.wm_params[0], mi_row, mi_col, 0);
                             RESTORE_MI(xd->mi[0], mi0org);
                             INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
+                            av2_inject_flex_mv_warp_new_candidates(pcs, ctx, cand, &cand_total_cnt);
                         }
                     }
                 }
@@ -3406,6 +3590,7 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
                     assign_warpmv(cm, xd->submi, bsize, &cand->mbmi.wm_params[0], mi_row, mi_col, 0);
                     RESTORE_MI(xd->mi[0], mi0org);
                     INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
+                    av2_inject_flex_mv_warp_new_candidates(pcs, ctx, cand, &cand_total_cnt);
                 }
             }
         }
