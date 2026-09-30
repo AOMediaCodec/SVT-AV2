@@ -812,6 +812,14 @@ static bool svt2_is_flex_mv_cand_injected(const ModeDecisionCandidate* cand_arra
     return false;
 }
 
+// Return true if the MV precision (precision_dx of precision_def) is below the lower MV precisions injected
+static INLINE bool svt2_skip_flex_mv_precision(const ModeDecisionContext* ctx, const PRECISION_SET* precision_def,
+                                               int precision_dx) {
+    const FlexMvCtrls* flex_mv_ctrls = &ctx->flex_mv_ctrls;
+    return precision_def->precision[precision_dx] < flex_mv_ctrls->min_precision ||
+        (flex_mv_ctrls->max_levels && precision_def->num_precisions - 1 - precision_dx > flex_mv_ctrls->max_levels);
+}
+
 // Inject base_cand (a NEWMV-type candidate at the frame MV precision) at the MV precisions below the frame MV precision
 // (flexible MV resolution). The MVDs are coded at the lower precision, so the coded MVs are rounded to it (no search).
 static void av2_inject_flex_mv_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx,
@@ -839,7 +847,7 @@ static void av2_inject_flex_mv_candidates(PictureControlSet* pcs, ModeDecisionCo
     SAVE_MI(mi0org, xd->mi[0]);
 
     for (int precision_dx = precision_def->num_precisions - 2; precision_dx >= 0; precision_dx--) {
-        if (cand_idx + 1 >= pcs->ppcs->max_can_count) {
+        if (svt2_skip_flex_mv_precision(ctx, precision_def, precision_dx) || cand_idx + 1 >= pcs->ppcs->max_can_count) {
             break;
         }
         ModeDecisionCandidate* cand = &cand_array[cand_idx];
@@ -2918,7 +2926,8 @@ static void av2_inject_flex_mv_warp_new_candidates(PictureControlSet* pcs, ModeD
 
     for (int precision_dx = precision_def->num_precisions - 2; precision_dx >= 0; precision_dx--) {
         const MvSubpelPrecision pb_mv_precision = precision_def->precision[precision_dx];
-        if (pb_mv_precision < MV_PRECISION_ONE_PEL || cand_idx + 1 >= pcs->ppcs->max_can_count) {
+        if (pb_mv_precision < MV_PRECISION_ONE_PEL || svt2_skip_flex_mv_precision(ctx, precision_def, precision_dx) ||
+            cand_idx + 1 >= pcs->ppcs->max_can_count) {
             break;
         }
         ModeDecisionCandidate* cand = &cand_array[cand_idx];
@@ -3971,7 +3980,9 @@ static void av2_inject_pme_candidates(PictureControlSet* pcs, ModeDecisionContex
                         continue;
                     }
                     INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
-                    av2_inject_flex_mv_candidates(pcs, ctx, cand, &cand_total_cnt);
+                    if (ctx->flex_mv_ctrls.inject_pme) {
+                        av2_inject_flex_mv_candidates(pcs, ctx, cand, &cand_total_cnt);
+                    }
 
                     ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv.as_int;
                     ctx->injected_ref_types[ctx->injected_mv_count]     = ref_frame_type;
@@ -4038,7 +4049,9 @@ static void av2_inject_pme_candidates(PictureControlSet* pcs, ModeDecisionContex
                         ctx->cmp_store.pred1_cnt = 0;
                         inj_comp_modes(pcs, ctx, &cand_total_cnt);
                     }
-                    av2_inject_flex_mv_candidates(pcs, ctx, cand, &cand_total_cnt);
+                    if (ctx->flex_mv_ctrls.inject_pme) {
+                        av2_inject_flex_mv_candidates(pcs, ctx, cand, &cand_total_cnt);
+                    }
 
                     ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv0.as_int;
                     ctx->injected_mvs[ctx->injected_mv_count][1].as_int = to_inj_mv1.as_int;

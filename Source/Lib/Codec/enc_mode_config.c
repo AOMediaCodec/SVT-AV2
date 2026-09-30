@@ -3409,7 +3409,7 @@ void svt_aom_set_intra_dip_controls(ModeDecisionContext* ctx, uint8_t dip_level)
 uint8_t svt_aom_get_flex_mv_level_default(EncMode enc_mode) {
     uint8_t flex_mv_level;
     if (enc_mode <= ENC_M3) {
-        flex_mv_level = 1;
+        flex_mv_level = 2;
     } else {
         flex_mv_level = 0;
     }
@@ -3419,7 +3419,7 @@ uint8_t svt_aom_get_flex_mv_level_default(EncMode enc_mode) {
 uint8_t svt_aom_get_flex_mv_level_rtc(EncMode enc_mode) {
     uint8_t flex_mv_level;
     if (enc_mode <= ENC_M3) {
-        flex_mv_level = 1;
+        flex_mv_level = 2;
     } else {
         flex_mv_level = 0;
     }
@@ -3440,7 +3440,16 @@ void svt_aom_set_flex_mv_controls(ModeDecisionContext* ctx, uint8_t flex_mv_leve
         flex_mv_ctrls->enabled = 0;
         break;
     case 1:
-        flex_mv_ctrls->enabled = 1;
+        flex_mv_ctrls->enabled       = 1;
+        flex_mv_ctrls->min_precision = MV_PRECISION_8_PEL;
+        flex_mv_ctrls->max_levels    = 0;
+        flex_mv_ctrls->inject_pme    = 1;
+        break;
+    case 2:
+        flex_mv_ctrls->enabled       = 1;
+        flex_mv_ctrls->min_precision = MV_PRECISION_ONE_PEL;
+        flex_mv_ctrls->max_levels    = 1;
+        flex_mv_ctrls->inject_pme    = 0;
         break;
     default:
         assert(0);
@@ -5887,8 +5896,8 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     pcs->dip_level  = svt_aom_get_intra_dip_level_default(enc_mode);
     // Set flexible MV resolution level
     pcs->flex_mv_level = frame_is_intra_only(av2_cm) ? 0 : svt_aom_get_flex_mv_level_default(enc_mode);
-    pcs->jmvd_level = svt_aom_get_jmvd_level_default(enc_mode);
-    pcs->amvd_level = svt_aom_get_amvd_level_default(enc_mode);
+    pcs->jmvd_level    = svt_aom_get_jmvd_level_default(enc_mode);
+    pcs->amvd_level    = svt_aom_get_amvd_level_default(enc_mode);
 
     bool enable_wm = pcs->wm_level ? 1 : 0;
     if (av2_cm->seq_params.seq_frame_motion_modes_present_flag) {
@@ -6227,9 +6236,10 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
     pcs->cwp_level  = svt_aom_get_cwp_level_rtc(enc_mode);
     pcs->mrls_level = svt_aom_get_mrls_level_rtc(enc_mode);
     pcs->dip_level  = svt_aom_get_intra_dip_level_rtc(enc_mode);
-    pcs->flex_mv_level = svt_aom_get_flex_mv_level_rtc(enc_mode);
-    pcs->jmvd_level = svt_aom_get_jmvd_level_rtc(enc_mode);
-    pcs->amvd_level = svt_aom_get_amvd_level_rtc(enc_mode);
+    // Set flexible MV resolution level
+    pcs->flex_mv_level = frame_is_intra_only(ppcs->av2_cm) ? 0 : svt_aom_get_flex_mv_level_rtc(enc_mode);
+    pcs->jmvd_level    = svt_aom_get_jmvd_level_rtc(enc_mode);
+    pcs->amvd_level    = svt_aom_get_amvd_level_rtc(enc_mode);
 
     frm_hdr->allow_warped_motion       = 0;
     frm_hdr->is_motion_mode_switchable = 0;
@@ -6478,12 +6488,12 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
 
     pcs->wm_level = 0;
 
-    pcs->cwp_level  = svt_aom_get_cwp_level_allintra(enc_mode);
-    pcs->mrls_level = svt_aom_get_mrls_level_allintra(enc_mode);
-    pcs->dip_level  = svt_aom_get_intra_dip_level_allintra(enc_mode);
+    pcs->cwp_level     = svt_aom_get_cwp_level_allintra(enc_mode);
+    pcs->mrls_level    = svt_aom_get_mrls_level_allintra(enc_mode);
+    pcs->dip_level     = svt_aom_get_intra_dip_level_allintra(enc_mode);
     pcs->flex_mv_level = svt_aom_get_flex_mv_level_allintra(enc_mode);
-    pcs->jmvd_level = svt_aom_get_jmvd_level_allintra(enc_mode);
-    pcs->amvd_level = svt_aom_get_amvd_level_allintra(enc_mode);
+    pcs->jmvd_level    = svt_aom_get_jmvd_level_allintra(enc_mode);
+    pcs->amvd_level    = svt_aom_get_amvd_level_allintra(enc_mode);
 
     pcs->approx_inter_rate = 0;
 
