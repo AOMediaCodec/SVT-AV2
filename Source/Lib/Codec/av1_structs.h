@@ -431,10 +431,6 @@ typedef struct FrameHeader {
     /*!< Frame Size structure */
     FrameSize frame_size;
 
-    /*!< 0: Specifies that motion vectors are specified to quarter pel precision
-     *   1: Specifies that motion vectors are specified to eighth pel precision*/
-    uint8_t allow_high_precision_mv;
-
     /*!< 0: Specifies that only the SIMPLE motion mode will be used */
     uint8_t is_motion_mode_switchable;
 

@@ -223,15 +223,26 @@ static void svt_av2_qm_init(PictureParentControlSet* pcs) {
     }
 }
 
-// Set the frame MV precision from allow_high_precision_mv (1/8-pel or QTR-pel)
-static void set_frame_mv_precision(AV2_COMMON* cm, bool allow_high_precision_mv) {
-    cm->features.fr_mv_precision               = cm->features.cur_frame_force_integer_mv
-        ? MV_PRECISION_ONE_PEL
-        : (allow_high_precision_mv ? MV_PRECISION_ONE_EIGHTH_PEL : MV_PRECISION_QTR_PEL);
+// Set the frame MV precision: 1/8-pel at low qindex, or when the ref frames use many 1/8-pel MVs, up to 480p; else
+// QTR-pel
+static void set_frame_mv_precision(SequenceControlSet* scs, PictureControlSet* pcs) {
+    AV2_COMMON* cm             = pcs->ppcs->av2_cm;
+    const int   qindex         = pcs->ppcs->frm_hdr.quantization_params.base_q_idx;
+    const bool  use_eighth_pel = (qindex < HIGH_PRECISION_MV_QTHRESH_0 ||
+                                  (pcs->ref_hp_percentage > HIGH_PRECISION_REF_PERC_TH &&
+                                   qindex < HIGH_PRECISION_MV_QTHRESH_1)) &&
+        scs->input_resolution <= INPUT_SIZE_480p_RANGE;
+
+    if (cm->features.cur_frame_force_integer_mv) {
+        cm->features.fr_mv_precision     = MV_PRECISION_ONE_PEL;
+        cm->features.use_pb_mv_precision = 0;
+    } else {
+        cm->features.fr_mv_precision = use_eighth_pel ? MV_PRECISION_ONE_EIGHTH_PEL : MV_PRECISION_QTR_PEL;
+        // Normative: derived by the decoder from the sequence flag (not signaled per frame), so it can not depend on
+        // the encoder flex MV level; the level only controls the lower precision candidates
+        cm->features.use_pb_mv_precision = cm->seq_params.enable_flex_mvres;
+    }
     cm->features.most_probable_fr_mv_precision = cm->features.fr_mv_precision;
-    // Normative: the block MV precision is signaled when the flexible MV resolution is on, except in 1-pel frames
-    cm->features.use_pb_mv_precision = cm->features.fr_mv_precision != MV_PRECISION_ONE_PEL &&
-        cm->seq_params.enable_flex_mvres;
 }
 
 // Initialize the rate cost tables for the frame
@@ -807,7 +818,7 @@ SvtErrorType svt_aom_mode_decision_configuration_kernel_iter(void* context) {
 
         // Set the frame MV precision (the block MV precisions derive from it)
         if (pcs->slice_type != I_SLICE) {
-            set_frame_mv_precision(pcs->ppcs->av2_cm, frm_hdr->allow_high_precision_mv);
+            set_frame_mv_precision(scs, pcs);
         }
 
         // av2_setup_ref_frame_sides() is called unconditionally first.

@@ -695,7 +695,7 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
             ctx->tot_intra_coded_area += blk_geom->bwidth * blk_geom->bheight;
             pcs->sb_intra[sb_index] = 1;
         } else {
-            if (pcs->ppcs->frm_hdr.allow_high_precision_mv) {
+            if (cm->features.fr_mv_precision == MV_PRECISION_ONE_EIGHTH_PEL) {
                 bool hp = (blk_ptr->block_mi.mv[0].x % 2 != 0 || blk_ptr->block_mi.mv[0].y % 2 != 0);
                 if (!hp && SV1_has_second_ref(&blk_ptr->block_mi)) {
                     hp = (blk_ptr->block_mi.mv[1].x % 2 != 0 || blk_ptr->block_mi.mv[1].y % 2 != 0);
