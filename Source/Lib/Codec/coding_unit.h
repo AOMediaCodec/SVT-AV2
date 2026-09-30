@@ -125,7 +125,6 @@ typedef struct IntraBcContext {
 } IntraBcContext;
 
 typedef struct EobData {
-    uint16_t y[MAX_TXB_COUNT];
     uint16_t u[MAX_TXB_COUNT_UV];
     uint16_t v[MAX_TXB_COUNT_UV];
 } EobData;
