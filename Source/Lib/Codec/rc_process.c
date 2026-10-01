@@ -170,20 +170,20 @@ SvtErrorType svt_aom_rate_control_context_ctor(ThreadContext* thread_ctx, const 
 double svt_av2_convert_qindex_to_q(int32_t qindex, SvtBitDepth bit_depth) {
     // Convert the index to a real Q value normalized for unitary transforms.
     switch (bit_depth) {
-    case AVM_BITS_8:
+    case SVT_EIGHT_BIT:
         return av2_ac_quant_QTX(qindex, 0, 0, bit_depth) / (8.0 * (1 << QUANT_TABLE_BITS));
-    case AVM_BITS_10:
+    case SVT_TEN_BIT:
         return av2_ac_quant_QTX(qindex, 0, 0, bit_depth) / (32.0 * (1 << QUANT_TABLE_BITS));
-    case AVM_BITS_12:
+    case SVT_TWELVE_BIT:
         return av2_ac_quant_QTX(qindex, 0, 0, bit_depth) / (128.0 * (1 << QUANT_TABLE_BITS));
 
     default:
-        assert(0 && "bit_depth should be AVM_BITS_8, AVM_BITS_10 or AVM_BITS_12");
+        assert(0 && "bit_depth should be SVT_EIGHT_BIT, SVT_TEN_BIT or SVT_TWELVE_BIT");
         return -1.0;
     }
 }
 
-static int av2_find_qindex(double desired_q, avm_bit_depth_t bit_depth, int best_qindex, int worst_qindex) {
+static int av2_find_qindex(double desired_q, SvtBitDepth bit_depth, int best_qindex, int worst_qindex) {
     assert(best_qindex <= worst_qindex);
     int low  = best_qindex;
     int high = worst_qindex;

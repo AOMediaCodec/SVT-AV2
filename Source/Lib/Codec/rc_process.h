@@ -248,7 +248,8 @@ void svt_aom_sb_qp_derivation_tpl_la(struct PictureControlSet* pcs);
 void svt_av2_normalize_sb_delta_q(struct PictureControlSet* pcs);
 
 int32_t svt_av2_convert_qindex_to_q_fp8(int32_t qindex, SvtBitDepth bit_depth);
-int32_t svt_av2_compute_qdelta_fp(int32_t qstart_fp8, int32_t qtarget_fp8, SvtBitDepth bit_depth);
+int32_t svt_av2_compute_qdelta_fp(int32_t qstart_fp8, int32_t qtarget_fp8, int32_t best_quality, int32_t worst_quality,
+                                  SvtBitDepth bit_depth);
 
 void svt_aom_cyclic_refresh_init(struct PictureParentControlSet* ppcs);
 

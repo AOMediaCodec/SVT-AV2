@@ -2720,7 +2720,8 @@ static SvtErrorType produce_temporally_filtered_pic(PictureParentControlSet** pc
         ? q_val_fp8
         : MAX(q_val_fp8 - (q_val_fp8 * percents[centre_pcs->hierarchical_levels <= 4][offset_idx] / 100), 0);
 
-    const int32_t delta_qindex_f = svt_av2_compute_qdelta_fp(q_val_fp8, q_val_target_fp8, bit_depth);
+    const int32_t delta_qindex_f = svt_av2_compute_qdelta_fp(
+        q_val_fp8, q_val_target_fp8, MINQ, MAXQ_FOR_GIVEN_BIT_DEPTH(bit_depth), bit_depth);
     active_best_quality          = (int32_t)(active_worst_quality + delta_qindex_f);
     q                            = active_best_quality;
 
