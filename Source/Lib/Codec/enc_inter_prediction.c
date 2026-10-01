@@ -2018,6 +2018,25 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
     }
     const BUFFER_SET* pred_dst = bawp_stage ? &bawp_dst : &dst;
 
+    if (is_interintra_pred(xd->mi[0])) {
+        for (int plane = 0; plane < av2_num_planes(pcs->ppcs->av2_cm); ++plane) {
+            if (plane && !xd->is_chroma_ref) {
+                break;
+            }
+            const struct macroblockd_plane* pd          = &xd->plane[plane];
+            const BLOCK_SIZE                plane_bsize = get_mb_plane_block_size(
+                xd, xd->mi[0], plane, pd->subsampling_x, pd->subsampling_y);
+            svt_av2_copy_recon_neighbors(ctx,
+                                         plane,
+                                         plane ? ctx->round_origin_x >> 1 : ctx->blk_org_x,
+                                         plane ? ctx->round_origin_y >> 1 : ctx->blk_org_y,
+                                         block_size_wide[plane_bsize],
+                                         block_size_high[plane_bsize],
+                                         xd->interintra_top_neigh[plane],
+                                         xd->interintra_left_neigh[plane]);
+        }
+    }
+
     // Interpolation filter search (AVM). Runs at the IFS MD stage on switchable frames.
     if (ctx->mds_do_ifs && pcs->ppcs->av2_cm->features.interp_filter == SWITCHABLE &&
         av2_is_interp_needed(pcs->ppcs->av2_cm, xd) && !cand->mbmi.use_intrabc[xd->tree_type == CHROMA_PART]) {

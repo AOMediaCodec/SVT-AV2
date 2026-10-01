@@ -1172,21 +1172,26 @@ const uint8_t *av2_get_compound_type_mask(
 void init_cwp_masks();
 // Get the mask for compound weighted prediction
 const int8_t *av2_get_cwp_mask(int list_idx, int idx);
-//
-// // build interintra_predictors for one plane
-// void av2_build_interintra_predictor(const AV2_COMMON *cm, MACROBLOCKD *xd,
-//                                     uint16_t *pred, int stride,
-//                                     const BUFFER_SET *ctx, int plane,
-//                                     BLOCK_SIZE bsize);
-//
-// void av2_build_intra_predictors_for_interintra(const AV2_COMMON *cm,
-//                                                MACROBLOCKD *xd, int plane,
-//                                                const BUFFER_SET *ctx,
-//                                                uint16_t *dst, int dst_stride);
-//
-// void av2_combine_interintra(MACROBLOCKD *xd, BLOCK_SIZE bsize, int plane,
-//                             const uint16_t *inter_pred, int inter_stride,
-//                             const uint16_t *intra_pred, int intra_stride);
+
+// build interintra_predictors for one plane
+void av2_build_interintra_predictor(const AV2_COMMON *cm, MACROBLOCKD *xd,
+                                    uint16_t *pred, int stride,
+                                    const BUFFER_SET *ctx, int plane,
+                                    // BLOCK_SIZE bsize);
+                                    BLOCK_SIZE bsize, uint16_t *top_neigh_array,
+                                    uint16_t *left_neigh_array);
+
+void av2_build_intra_predictors_for_interintra(const AV2_COMMON *cm,
+                                               MACROBLOCKD *xd, int plane,
+                                               const BUFFER_SET *ctx,
+                                               // uint16_t *dst, int dst_stride);
+                                               uint16_t *dst, int dst_stride,
+                                               uint16_t *top_neigh_array,
+                                               uint16_t *left_neigh_array);
+
+void av2_combine_interintra(MACROBLOCKD *xd, BLOCK_SIZE bsize, int plane,
+                            const uint16_t *inter_pred, int inter_stride,
+                            const uint16_t *intra_pred, int intra_stride);
 
 int av2_allow_warp(const MB_MODE_INFO *const mbmi,
                    const WarpTypesAllowed *const warp_types,

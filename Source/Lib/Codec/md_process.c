@@ -81,6 +81,10 @@ static void mode_decision_context_dctor(Ptr p) {
         SVT_FREE_ALIGNED(obj->av2x->opfl_gxy_bufs);
         SVT_FREE_ALIGNED(obj->av2x->opfl_dst_bufs);
         SVT_FREE_ALIGNED(obj->av2x->opfl_tmp_bufs);
+        for (int plane = 0; plane < MAX_MB_PLANE; ++plane) {
+            SVT_FREE_ARRAY(obj->av2x->e_mbd.interintra_top_neigh[plane]);
+            SVT_FREE_ARRAY(obj->av2x->e_mbd.interintra_left_neigh[plane]);
+        }
         SVT_FREE(obj->av2x->upsample_pred);
         SVT_FREE(obj->av2x->comp_rd_buffer.pred0);
         SVT_FREE(obj->av2x->comp_rd_buffer.pred1);
@@ -547,19 +551,19 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
         SVT_MALLOC(ctx->diffwtd_seg_mask, sb_size * sb_size * sizeof(ctx->diffwtd_seg_mask[0]));
     }
 
-    // Allocate buffer for inter-intra prediction
-    uint8_t ii_allowed = 0;
-    for (uint8_t transition_present = 0; transition_present < 2; transition_present++) {
-        if (ii_allowed) {
-            break;
-        }
-        ii_allowed |= svt_aom_get_inter_intra_level(enc_mode, transition_present);
-    }
-    if (ii_allowed) {
-        const uint8_t bits = ctx->hbd_md > SVT_8_BIT_MD ? 2 : 1;
-        // MAX block size for inter intra is 32x32
-        SVT_MALLOC_2D(ctx->intrapred_buf, INTERINTRA_MODES, 32 * 32 * bits * sizeof(ctx->intrapred_buf[0][0]));
-    }
+    // Allocate buffer for inter-intra prediction (SVT-AV1 precompute store; nothing reads it)
+    // uint8_t ii_allowed = 0;
+    // for (uint8_t transition_present = 0; transition_present < 2; transition_present++) {
+    //     if (ii_allowed) {
+    //         break;
+    //     }
+    //     ii_allowed |= svt_aom_get_inter_intra_level(enc_mode, transition_present);
+    // }
+    // if (ii_allowed) {
+    //     const uint8_t bits = ctx->hbd_md > SVT_8_BIT_MD ? 2 : 1;
+    //     // MAX block size for inter intra is 32x32
+    //     SVT_MALLOC_2D(ctx->intrapred_buf, INTERINTRA_MODES, 32 * 32 * bits * sizeof(ctx->intrapred_buf[0][0]));
+    // }
 
     // Fast Candidate Array
     uint16_t max_can_count = svt_aom_get_max_can_count(enc_mode) + ind_uv_cands;
@@ -590,6 +594,10 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     ctx->av2x->e_mbd.opfl_dst_bufs = ctx->av2x->opfl_dst_bufs;
     SVT_CALLOC_ALIGNED_ARRAY(ctx->av2x->opfl_tmp_bufs, MAX_SB_SQUARE * 2);
     ctx->av2x->e_mbd.opfl_tmp_bufs = ctx->av2x->opfl_tmp_bufs;
+    for (int plane = 0; plane < MAX_MB_PLANE; ++plane) {
+        SVT_CALLOC_ARRAY(ctx->av2x->e_mbd.interintra_top_neigh[plane], (64 * 2 + 1) * 2);
+        SVT_CALLOC_ARRAY(ctx->av2x->e_mbd.interintra_left_neigh[plane], (64 * 2 + 1) * 2);
+    }
     SVT_CALLOC(ctx->av2x->upsample_pred, ((MAX_SB_SIZE + 16) + 16) * MAX_SB_SIZE, sizeof(uint16_t));
     ctx->av2x->e_mbd.tmp_upsample_pred = ctx->av2x->upsample_pred;
     SVT_CALLOC(ctx->av2x->comp_rd_buffer.pred0, MAX_SB_SQUARE, sizeof(uint16_t));

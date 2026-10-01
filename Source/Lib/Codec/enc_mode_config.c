@@ -5899,18 +5899,10 @@ uint8_t get_inter_compound_level(EncMode enc_mode) {
     return comp_level;
 }
 
-/* Inter-intra compound is disabled: MD never actually generates a candidate with
- * is_interintra_used=1 (the injection code path for it does not exist), so the AV2-side
- * inter-intra prediction/signaling path (which is unsupported/unverified) is never exercised
- * either way. Forcing this to 0 avoids wasted precompute work (svt_aom_precompute_intra_pred_for_inter_intra)
- * and the corresponding buffer allocation (ctx->intrapred_buf), and keeps
- * scs->seq_header.enable_interintra_compound honest (not advertising a tool that is never used).
- * Verified bitstream-neutral vs. leaving it enabled.
- */
+// Sets the AV2 sequence bit for inter-intra, and the MD inter-intra controls through the SVT-AV1 sequence flag
 uint8_t svt_aom_get_inter_intra_level(EncMode enc_mode, uint8_t transition_present) {
-    UNUSED(enc_mode);
     UNUSED(transition_present);
-    return 0;
+    return enc_mode <= ENC_M0 ? 1 : 0;
 }
 
 static void mfmv_controls(PictureControlSet* pcs, uint8_t mfmv_level) {
@@ -6023,8 +6015,9 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
 
     bool enable_wm = pcs->wm_level ? 1 : 0;
     if (av2_cm->seq_params.seq_frame_motion_modes_present_flag) {
-        av2_cm->features.enabled_motion_modes = enable_wm ? av2_cm->seq_params.seq_enabled_motion_modes
-                                                          : (1 << SIMPLE_TRANSLATION);
+        av2_cm->features.enabled_motion_modes = enable_wm
+            ? av2_cm->seq_params.seq_enabled_motion_modes
+            : (1 << SIMPLE_TRANSLATION) | (av2_cm->seq_params.seq_enabled_motion_modes & (1 << INTERINTRA));
     } else {
         av2_cm->features.enabled_motion_modes = av2_cm->seq_params.seq_enabled_motion_modes;
     }

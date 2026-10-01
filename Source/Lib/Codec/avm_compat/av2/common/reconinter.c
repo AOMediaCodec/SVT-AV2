@@ -32,6 +32,7 @@
 #include "av2/common/reconinter.h"
 
 // #include "av2/common/reconintra.h"
+#include "recon_intra.h"
 #include "av2/common/tip.h"
 
 /* clang-format off */
@@ -3845,85 +3846,96 @@ void av2_build_inter_predictors(const AV2_COMMON *cm, MACROBLOCKD *xd,
 //     }
 //   }
 // }
-//
-// static AVM_INLINE void combine_interintra_highbd(
-//     INTERINTRA_MODE mode, int8_t use_wedge_interintra, int8_t wedge_index,
-//     int8_t boundary_index, int8_t wedge_sign, BLOCK_SIZE bsize,
-//     BLOCK_SIZE plane_bsize, uint16_t *comppred8, int compstride,
-//     const uint16_t *interpred8, int interstride, const uint16_t *intrapred8,
-//     int intrastride, int bd) {
-//   const int bw = block_size_wide[plane_bsize];
-//   const int bh = block_size_high[plane_bsize];
-//
-//   if (use_wedge_interintra) {
-//     if (av2_is_wedge_used(bsize)) {
-//       const uint8_t *mask = av2_get_all_contiguous_soft_mask(
-//           wedge_index, wedge_sign, bsize, boundary_index);
-//
-//       const int subh = 2 * mi_size_high[bsize] == bh;
-//       const int subw = 2 * mi_size_wide[bsize] == bw;
-//       avm_highbd_blend_a64_mask(comppred8, compstride, intrapred8, intrastride,
-//                                 interpred8, interstride, mask,
-//                                 block_size_wide[bsize], bw, bh, subw, subh, bd);
-//     }
-//     return;
-//   }
-//
-//   uint8_t mask[MAX_SB_SQUARE];
-//   build_smooth_interintra_mask(mask, bw, plane_bsize, mode);
-//   avm_highbd_blend_a64_mask(comppred8, compstride, intrapred8, intrastride,
-//                             interpred8, interstride, mask, bw, bw, bh, 0, 0,
-//                             bd);
-// }
-//
-// void av2_build_intra_predictors_for_interintra(const AV2_COMMON *cm,
-//                                                MACROBLOCKD *xd, int plane,
-//                                                const BUFFER_SET *ctx,
-//                                                uint16_t *dst, int dst_stride) {
-//   struct macroblockd_plane *const pd = &xd->plane[plane];
-//   const int ssx = xd->plane[plane].subsampling_x;
-//   const int ssy = xd->plane[plane].subsampling_y;
-//   BLOCK_SIZE plane_bsize =
-//       get_mb_plane_block_size(xd, xd->mi[0], plane, ssx, ssy);
-//   PREDICTION_MODE mode = interintra_to_intra_mode[xd->mi[0]->interintra_mode];
-//   assert(xd->mi[0]->angle_delta[PLANE_TYPE_Y] == 0);
-//   assert(xd->mi[0]->angle_delta[PLANE_TYPE_UV] == 0);
-//   assert(xd->mi[0]->use_intrabc[PLANE_TYPE_Y] == 0);
-//   xd->mi[0]->txb_idx = 0;
-//   av2_predict_intra_block(cm, xd, pd->width, pd->height,
-//                           max_txsize_rect_lookup[plane_bsize], mode, 0, 0,
-//                           ctx->plane[plane], ctx->stride[plane], dst,
-//                           dst_stride, 0, 0, plane);
-// }
-//
-// void av2_combine_interintra(MACROBLOCKD *xd, BLOCK_SIZE bsize, int plane,
-//                             const uint16_t *inter_pred, int inter_stride,
-//                             const uint16_t *intra_pred, int intra_stride) {
-//   const int ssx = xd->plane[plane].subsampling_x;
-//   const int ssy = xd->plane[plane].subsampling_y;
-//   BLOCK_SIZE plane_bsize =
-//       get_mb_plane_block_size(xd, xd->mi[0], plane, ssx, ssy);
-//
-//   combine_interintra_highbd(
-//       xd->mi[0]->interintra_mode, xd->mi[0]->use_wedge_interintra,
-//       xd->mi[0]->interintra_wedge_index, xd->mi[0]->wedge_boundary_index,
-//       INTERINTRA_WEDGE_SIGN, bsize, plane_bsize, xd->plane[plane].dst.buf,
-//       xd->plane[plane].dst.stride, inter_pred, inter_stride, intra_pred,
-//       intra_stride, xd->bd);
-// }
-//
-// // build interintra_predictors for one plane
-// void av2_build_interintra_predictor(const AV2_COMMON *cm, MACROBLOCKD *xd,
-//                                     uint16_t *pred, int stride,
-//                                     const BUFFER_SET *ctx, int plane,
-//                                     BLOCK_SIZE bsize) {
-//   assert(bsize < BLOCK_SIZES_ALL);
-//   DECLARE_ALIGNED(16, uint16_t, intrapredictor[MAX_SB_SQUARE]);
-//   av2_build_intra_predictors_for_interintra(cm, xd, plane, ctx, intrapredictor,
-//                                             MAX_SB_SIZE);
-//   av2_combine_interintra(xd, bsize, plane, pred, stride, intrapredictor,
-//                          MAX_SB_SIZE);
-// }
+
+static AVM_INLINE void combine_interintra_highbd(
+    INTERINTRA_MODE mode, int8_t use_wedge_interintra, int8_t wedge_index,
+    int8_t boundary_index, int8_t wedge_sign, BLOCK_SIZE bsize,
+    BLOCK_SIZE plane_bsize, uint16_t *comppred8, int compstride,
+    const uint16_t *interpred8, int interstride, const uint16_t *intrapred8,
+    int intrastride, int bd) {
+  const int bw = block_size_wide[plane_bsize];
+  const int bh = block_size_high[plane_bsize];
+
+  if (use_wedge_interintra) {
+    if (av2_is_wedge_used(bsize)) {
+      const uint8_t *mask = av2_get_all_contiguous_soft_mask(
+          wedge_index, wedge_sign, bsize, boundary_index);
+
+      const int subh = 2 * mi_size_high[bsize] == bh;
+      const int subw = 2 * mi_size_wide[bsize] == bw;
+      avm_highbd_blend_a64_mask(comppred8, compstride, intrapred8, intrastride,
+                                interpred8, interstride, mask,
+                                block_size_wide[bsize], bw, bh, subw, subh, bd);
+    }
+    return;
+  }
+
+  uint8_t mask[MAX_SB_SQUARE];
+  build_smooth_interintra_mask(mask, bw, plane_bsize, mode);
+  avm_highbd_blend_a64_mask(comppred8, compstride, intrapred8, intrastride,
+                            interpred8, interstride, mask, bw, bw, bh, 0, 0,
+                            bd);
+}
+
+void av2_build_intra_predictors_for_interintra(const AV2_COMMON *cm,
+                                               MACROBLOCKD *xd, int plane,
+                                               const BUFFER_SET *ctx,
+                                               // uint16_t *dst, int dst_stride) {
+                                               uint16_t *dst, int dst_stride,
+                                               uint16_t *top_neigh_array,
+                                               uint16_t *left_neigh_array) {
+  (void)ctx;
+  struct macroblockd_plane *const pd = &xd->plane[plane];
+  const int ssx = xd->plane[plane].subsampling_x;
+  const int ssy = xd->plane[plane].subsampling_y;
+  BLOCK_SIZE plane_bsize =
+      get_mb_plane_block_size(xd, xd->mi[0], plane, ssx, ssy);
+  PREDICTION_MODE mode = interintra_to_intra_mode[xd->mi[0]->interintra_mode];
+  assert(xd->mi[0]->angle_delta[PLANE_TYPE_Y] == 0);
+  assert(xd->mi[0]->angle_delta[PLANE_TYPE_UV] == 0);
+  assert(xd->mi[0]->use_intrabc[PLANE_TYPE_Y] == 0);
+  xd->mi[0]->txb_idx = 0;
+  av2_predict_intra_block(cm, xd, pd->width, pd->height,
+                          max_txsize_rect_lookup[plane_bsize], mode, 0, 0,
+                          // ctx->plane[plane], ctx->stride[plane], dst,
+                          NULL, 1, dst,
+                          // dst_stride, 0, 0, plane);
+                          dst_stride, 0, 0, plane, top_neigh_array,
+                          left_neigh_array);
+}
+
+void av2_combine_interintra(MACROBLOCKD *xd, BLOCK_SIZE bsize, int plane,
+                            const uint16_t *inter_pred, int inter_stride,
+                            const uint16_t *intra_pred, int intra_stride) {
+  const int ssx = xd->plane[plane].subsampling_x;
+  const int ssy = xd->plane[plane].subsampling_y;
+  BLOCK_SIZE plane_bsize =
+      get_mb_plane_block_size(xd, xd->mi[0], plane, ssx, ssy);
+
+  combine_interintra_highbd(
+      xd->mi[0]->interintra_mode, xd->mi[0]->use_wedge_interintra,
+      xd->mi[0]->interintra_wedge_index, xd->mi[0]->wedge_boundary_index,
+      INTERINTRA_WEDGE_SIGN, bsize, plane_bsize, xd->plane[plane].dst.buf,
+      xd->plane[plane].dst.stride, inter_pred, inter_stride, intra_pred,
+      intra_stride, xd->bd);
+}
+
+// build interintra_predictors for one plane
+void av2_build_interintra_predictor(const AV2_COMMON *cm, MACROBLOCKD *xd,
+                                    uint16_t *pred, int stride,
+                                    const BUFFER_SET *ctx, int plane,
+                                    // BLOCK_SIZE bsize) {
+                                    BLOCK_SIZE bsize, uint16_t *top_neigh_array,
+                                    uint16_t *left_neigh_array) {
+  assert(bsize < BLOCK_SIZES_ALL);
+  DECLARE_ALIGNED(16, uint16_t, intrapredictor[MAX_SB_SQUARE]);
+  av2_build_intra_predictors_for_interintra(cm, xd, plane, ctx, intrapredictor,
+                                            // MAX_SB_SIZE);
+                                            MAX_SB_SIZE, top_neigh_array,
+                                            left_neigh_array);
+  av2_combine_interintra(xd, bsize, plane, pred, stride, intrapredictor,
+                         MAX_SB_SIZE);
+}
 
 int av2_get_mpp_flag_context(const AV2_COMMON *cm, const MACROBLOCKD *xd) {
   (void)cm;

@@ -157,7 +157,7 @@ void av2_enc_build_inter_predictor(const AV2_COMMON *cm, MACROBLOCKD *xd,
                                    int mi_row, int mi_col,
                                    const BUFFER_SET *ctx, BLOCK_SIZE bsize,
                                    int plane_from, int plane_to) {
-    UNUSED(bsize);
+    // UNUSED(bsize);
   MB_MODE_INFO *mbmi = xd->mi[0];
 
   const int mi_luma_x = mi_col * MI_SIZE;
@@ -239,31 +239,33 @@ void av2_enc_build_inter_predictor(const AV2_COMMON *cm, MACROBLOCKD *xd,
                                xd->plane[plane].width, xd->plane[plane].height,
                                mi_x, mi_y);
 
-    // assert(IMPLIES(!is_interintra_allowed(xd->mi[0]),
-    //                xd->mi[0]->motion_mode != INTERINTRA));
+    assert(IMPLIES(!is_interintra_allowed(xd->mi[0]),
+                   xd->mi[0]->motion_mode != INTERINTRA));
 
-    // assert(
-    //     IMPLIES(!allow_warp_inter_intra(mbmi), !xd->mi[0]->warp_inter_intra));
+    assert(
+        IMPLIES(!allow_warp_inter_intra(mbmi), !xd->mi[0]->warp_inter_intra));
 
-    // int is_intra_inter_allowed = 1;
-    // if (mbmi->tree_type == SHARED_PART &&
-    //     mbmi->region_type == MIXED_INTER_INTRA_REGION &&
-    //     mbmi->chroma_ref_info.offset_started && plane > 0) {
-    //   is_intra_inter_allowed = 0;
-    // }
-    // if (is_interintra_pred(xd->mi[0]) && is_intra_inter_allowed) {
-    //   BUFFER_SET default_ctx = {
-    //     { xd->plane[0].dst.buf, xd->plane[1].dst.buf, xd->plane[2].dst.buf },
-    //     { xd->plane[0].dst.stride, xd->plane[1].dst.stride,
-    //       xd->plane[2].dst.stride }
-    //   };
-    //   if (!ctx) {
-    //     ctx = &default_ctx;
-    //   }
-    //   av2_build_interintra_predictor(cm, xd, xd->plane[plane].dst.buf,
-    //                                  xd->plane[plane].dst.stride, ctx, plane,
-    //                                  bsize);
-    // }
+    int is_intra_inter_allowed = 1;
+    if (mbmi->tree_type == SHARED_PART &&
+        mbmi->region_type == MIXED_INTER_INTRA_REGION &&
+        mbmi->chroma_ref_info.offset_started && plane > 0) {
+      is_intra_inter_allowed = 0;
+    }
+    if (is_interintra_pred(xd->mi[0]) && is_intra_inter_allowed) {
+      BUFFER_SET default_ctx = {
+        { xd->plane[0].dst.buf, xd->plane[1].dst.buf, xd->plane[2].dst.buf },
+        { xd->plane[0].dst.stride, xd->plane[1].dst.stride,
+          xd->plane[2].dst.stride }
+      };
+      if (!ctx) {
+        ctx = &default_ctx;
+      }
+      av2_build_interintra_predictor(cm, xd, xd->plane[plane].dst.buf,
+                                     xd->plane[plane].dst.stride, ctx, plane,
+                                     // bsize);
+                                     bsize, xd->interintra_top_neigh[plane],
+                                     xd->interintra_left_neigh[plane]);
+    }
   }
 
   // Restore the prediction buffer to TIP_FRAME

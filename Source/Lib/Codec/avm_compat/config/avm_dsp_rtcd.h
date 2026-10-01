@@ -31,9 +31,9 @@ void avm_highbd_blend_a64_d16_mask_c(uint16_t* dst, uint32_t dst_stride, const C
                                      const uint8_t* mask, uint32_t mask_stride, int w, int h, int subw, int subh,
                                      ConvolveParams* conv_params, const int bd);
 
-// void avm_highbd_blend_a64_mask_c(uint16_t* dst, uint32_t dst_stride, const uint16_t* src0, uint32_t src0_stride,
-//                                  const uint16_t* src1, uint32_t src1_stride, const uint8_t* mask, uint32_t mask_stride,
-//                                  int w, int h, int subw, int subh, int bd);
+void avm_highbd_blend_a64_mask_c(uint16_t* dst, uint32_t dst_stride, const uint16_t* src0, uint32_t src0_stride,
+                                 const uint16_t* src1, uint32_t src1_stride, const uint8_t* mask, uint32_t mask_stride,
+                                 int w, int h, int subw, int subh, int bd);
 // #define avm_highbd_blend_a64_mask avm_highbd_blend_a64_mask_c
 
 uint32_t avm_highbd_8_mse16x16_c(const uint16_t* src, int src_stride, const uint16_t* ref, int ref_stride,
