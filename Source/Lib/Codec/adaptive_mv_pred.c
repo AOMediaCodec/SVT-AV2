@@ -189,6 +189,8 @@ void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_
         xd->mi[0]->region_type              = frame_is_intra_only(cm) ? INTRA_REGION : MIXED_INTER_INTRA_REGION;
         xd->mi[0]->joint_y_mode_delta_angle = 0;
         xd->mi[0]->use_intra_dip            = 0;
+        xd->mi[0]->use_wedge_interintra     = 0;
+        xd->mi[0]->warp_inter_intra         = 0;
         xd->mi[0]->ref_frame[0]             = NONE_FRAME;
         xd->mi[0]->ref_frame[1]             = NONE_FRAME;
         xd->mi[0]->morph_pred               = 0;

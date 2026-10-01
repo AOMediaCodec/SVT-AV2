@@ -1385,23 +1385,19 @@ static AVM_INLINE void write_motion_mode(const AV2_COMMON* cm, MACROBLOCKD* xd, 
     }
 
     if (allowed_motion_modes & (1 << INTERINTRA)) {
-        // const int bsize_group = size_group_lookup[bsize];
-        // avm_write_symbol(w, motion_mode == INTERINTRA,
-        //                  xd->tile_ctx->interintra_cdf[bsize_group], 2);
-        // if (motion_mode == INTERINTRA) {
-        //   avm_write_symbol(w, mbmi->interintra_mode,
-        //                    xd->tile_ctx->interintra_mode_cdf[bsize_group],
-        //                    INTERINTRA_MODES);
-        //   if (av2_is_wedge_used(bsize)) {
-        //     avm_write_symbol(w, mbmi->use_wedge_interintra,
-        //                      xd->tile_ctx->wedge_interintra_cdf, 2);
-        //     if (mbmi->use_wedge_interintra) {
-        //       write_wedge_mode(w, xd->tile_ctx, bsize,
-        //                        mbmi->interintra_wedge_index);
-        //     }
-        //   }
-        //   return;
-        // }
+        const int bsize_group = size_group_lookup[bsize];
+        avm_write_symbol(w, motion_mode == INTERINTRA, xd->tile_ctx->interintra_cdf[bsize_group], 2);
+        if (motion_mode == INTERINTRA) {
+            avm_write_symbol(
+                w, mbmi->interintra_mode, xd->tile_ctx->interintra_mode_cdf[bsize_group], INTERINTRA_MODES);
+            if (av2_is_wedge_used(bsize)) {
+                avm_write_symbol(w, mbmi->use_wedge_interintra, xd->tile_ctx->wedge_interintra_cdf, 2);
+                if (mbmi->use_wedge_interintra) {
+                    write_wedge_mode(w, xd->tile_ctx, bsize, mbmi->interintra_wedge_index);
+                }
+            }
+            return;
+        }
     }
 
     if (allowed_motion_modes & (1 << WARP_CAUSAL)) {
@@ -3054,17 +3050,14 @@ static AVM_INLINE void pack_inter_mode_mvs(AV2_COMMON* const cm, MACROBLOCK* x, 
             avm_write_symbol(w, mbmi->warp_inter_intra, xd->tile_ctx->warp_interintra_cdf[bsize_group], 2);
 
             if (mbmi->warp_inter_intra) {
-                // avm_write_symbol(w, mbmi->interintra_mode,
-                //                 xd->tile_ctx->interintra_mode_cdf[bsize_group],
-                //                 INTERINTRA_MODES);
-                // if (av2_is_wedge_used(bsize)) {
-                //     avm_write_symbol(w, mbmi->use_wedge_interintra,
-                //                     xd->tile_ctx->wedge_interintra_cdf, 2);
-                //     if (mbmi->use_wedge_interintra) {
-                //         write_wedge_mode(w, xd->tile_ctx, bsize,
-                //                         mbmi->interintra_wedge_index);
-                //     }
-                // }
+                avm_write_symbol(
+                    w, mbmi->interintra_mode, xd->tile_ctx->interintra_mode_cdf[bsize_group], INTERINTRA_MODES);
+                if (av2_is_wedge_used(bsize)) {
+                    avm_write_symbol(w, mbmi->use_wedge_interintra, xd->tile_ctx->wedge_interintra_cdf, 2);
+                    if (mbmi->use_wedge_interintra) {
+                        write_wedge_mode(w, xd->tile_ctx, bsize, mbmi->interintra_wedge_index);
+                    }
+                }
             }
         }
 

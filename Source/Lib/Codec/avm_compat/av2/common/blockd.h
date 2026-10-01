@@ -2348,6 +2348,8 @@ typedef struct macroblockd {
    * difference (2 * MAX_SB_SQUARE).
    */
   int16_t *opfl_tmp_bufs;
+  uint16_t *interintra_top_neigh[MAX_MB_PLANE];
+  uint16_t *interintra_left_neigh[MAX_MB_PLANE];
 
   /*!
    *  Temporary buffer used for upsampled prediction.

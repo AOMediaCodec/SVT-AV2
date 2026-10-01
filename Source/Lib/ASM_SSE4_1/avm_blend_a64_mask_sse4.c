@@ -582,14 +582,12 @@ void avm_highbd_blend_a64_d16_mask_sse4_1(uint16_t* dst, uint32_t dst_stride, co
 }
 
 // ---------------------------------------------------------------------------
-// The rest of AVM avm_dsp/x86/blend_a64_mask_sse4.c at c5df8310f, kept so this file holds the whole
-// original and nothing has to be fetched from AVM to revive it. None of it is
-// compiled: SVT dispatches only the kernels above. Order and text are AVM's.
+// The rest of AVM avm_dsp/x86/blend_a64_mask_sse4.c at c5df8310f: the high-bitdepth non-d16 blend,
+// dispatched as avm_highbd_blend_a64_mask for inter-intra, and its helpers. Order and text are AVM's.
 // ---------------------------------------------------------------------------
 
 /* clang-format off */
 
-#if 0 // parked: blend_a64_mask_bn_w4_sse4_1 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
 static INLINE void blend_a64_mask_bn_w4_sse4_1(
     uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
     uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
@@ -611,9 +609,7 @@ static INLINE void blend_a64_mask_bn_w4_sse4_1(
     mask += mask_stride;
   } while (--h);
 }
-#endif
 
-#if 0 // parked: blend_a64_mask_b10_w4_sse4_1 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
 static void blend_a64_mask_b10_w4_sse4_1(
     uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
     uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
@@ -622,9 +618,7 @@ static void blend_a64_mask_b10_w4_sse4_1(
   blend_a64_mask_bn_w4_sse4_1(dst, dst_stride, src0, src0_stride, src1,
                               src1_stride, mask, mask_stride, h, blend_4_b10);
 }
-#endif
 
-#if 0 // parked: blend_a64_mask_b12_w4_sse4_1 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
 static void blend_a64_mask_b12_w4_sse4_1(
     uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
     uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
@@ -633,9 +627,7 @@ static void blend_a64_mask_b12_w4_sse4_1(
   blend_a64_mask_bn_w4_sse4_1(dst, dst_stride, src0, src0_stride, src1,
                               src1_stride, mask, mask_stride, h, blend_4_b12);
 }
-#endif
 
-#if 0 // parked: blend_a64_mask_bn_w8n_sse4_1 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
 static INLINE void blend_a64_mask_bn_w8n_sse4_1(
     uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
     uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
@@ -660,9 +652,7 @@ static INLINE void blend_a64_mask_bn_w8n_sse4_1(
     mask += mask_stride;
   } while (--h);
 }
-#endif
 
-#if 0 // parked: blend_a64_mask_b10_w8n_sse4_1 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
 static void blend_a64_mask_b10_w8n_sse4_1(
     uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
     uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
@@ -671,9 +661,7 @@ static void blend_a64_mask_b10_w8n_sse4_1(
                                src1_stride, mask, mask_stride, w, h,
                                blend_8_b10);
 }
-#endif
 
-#if 0 // parked: blend_a64_mask_b12_w8n_sse4_1 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
 static void blend_a64_mask_b12_w8n_sse4_1(
     uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
     uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
@@ -682,9 +670,7 @@ static void blend_a64_mask_b12_w8n_sse4_1(
                                src1_stride, mask, mask_stride, w, h,
                                blend_8_b12);
 }
-#endif
 
-#if 0 // parked: blend_a64_mask_bn_sx_w4_sse4_1 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
 static INLINE void blend_a64_mask_bn_sx_w4_sse4_1(
     uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
     uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
@@ -710,9 +696,7 @@ static INLINE void blend_a64_mask_bn_sx_w4_sse4_1(
     mask += mask_stride;
   } while (--h);
 }
-#endif
 
-#if 0 // parked: blend_a64_mask_b10_sx_w4_sse4_1 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
 static void blend_a64_mask_b10_sx_w4_sse4_1(
     uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
     uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
@@ -722,9 +706,7 @@ static void blend_a64_mask_b10_sx_w4_sse4_1(
                                  src1_stride, mask, mask_stride, h,
                                  blend_4_b10);
 }
-#endif
 
-#if 0 // parked: blend_a64_mask_b12_sx_w4_sse4_1 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
 static void blend_a64_mask_b12_sx_w4_sse4_1(
     uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
     uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
@@ -734,9 +716,7 @@ static void blend_a64_mask_b12_sx_w4_sse4_1(
                                  src1_stride, mask, mask_stride, h,
                                  blend_4_b12);
 }
-#endif
 
-#if 0 // parked: blend_a64_mask_bn_sx_w8n_sse4_1 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
 static INLINE void blend_a64_mask_bn_sx_w8n_sse4_1(
     uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
     uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
@@ -765,9 +745,7 @@ static INLINE void blend_a64_mask_bn_sx_w8n_sse4_1(
     mask += mask_stride;
   } while (--h);
 }
-#endif
 
-#if 0 // parked: blend_a64_mask_b10_sx_w8n_sse4_1 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
 static void blend_a64_mask_b10_sx_w8n_sse4_1(
     uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
     uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
@@ -776,9 +754,7 @@ static void blend_a64_mask_b10_sx_w8n_sse4_1(
                                   src1_stride, mask, mask_stride, w, h,
                                   blend_8_b10);
 }
-#endif
 
-#if 0 // parked: blend_a64_mask_b12_sx_w8n_sse4_1 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
 static void blend_a64_mask_b12_sx_w8n_sse4_1(
     uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
     uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
@@ -787,9 +763,7 @@ static void blend_a64_mask_b12_sx_w8n_sse4_1(
                                   src1_stride, mask, mask_stride, w, h,
                                   blend_8_b12);
 }
-#endif
 
-#if 0 // parked: blend_a64_mask_bn_sy_w4_sse4_1 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
 static INLINE void blend_a64_mask_bn_sy_w4_sse4_1(
     uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
     uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
@@ -814,9 +788,7 @@ static INLINE void blend_a64_mask_bn_sy_w4_sse4_1(
     mask += 2 * mask_stride;
   } while (--h);
 }
-#endif
 
-#if 0 // parked: blend_a64_mask_b10_sy_w4_sse4_1 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
 static void blend_a64_mask_b10_sy_w4_sse4_1(
     uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
     uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
@@ -826,9 +798,7 @@ static void blend_a64_mask_b10_sy_w4_sse4_1(
                                  src1_stride, mask, mask_stride, h,
                                  blend_4_b10);
 }
-#endif
 
-#if 0 // parked: blend_a64_mask_b12_sy_w4_sse4_1 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
 static void blend_a64_mask_b12_sy_w4_sse4_1(
     uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
     uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
@@ -838,9 +808,7 @@ static void blend_a64_mask_b12_sy_w4_sse4_1(
                                  src1_stride, mask, mask_stride, h,
                                  blend_4_b12);
 }
-#endif
 
-#if 0 // parked: blend_a64_mask_bn_sy_w8n_sse4_1 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
 static INLINE void blend_a64_mask_bn_sy_w8n_sse4_1(
     uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
     uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
@@ -868,9 +836,7 @@ static INLINE void blend_a64_mask_bn_sy_w8n_sse4_1(
     mask += 2 * mask_stride;
   } while (--h);
 }
-#endif
 
-#if 0 // parked: blend_a64_mask_b10_sy_w8n_sse4_1 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
 static void blend_a64_mask_b10_sy_w8n_sse4_1(
     uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
     uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
@@ -879,9 +845,7 @@ static void blend_a64_mask_b10_sy_w8n_sse4_1(
                                   src1_stride, mask, mask_stride, w, h,
                                   blend_8_b10);
 }
-#endif
 
-#if 0 // parked: blend_a64_mask_b12_sy_w8n_sse4_1 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
 static void blend_a64_mask_b12_sy_w8n_sse4_1(
     uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
     uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
@@ -890,9 +854,7 @@ static void blend_a64_mask_b12_sy_w8n_sse4_1(
                                   src1_stride, mask, mask_stride, w, h,
                                   blend_8_b12);
 }
-#endif
 
-#if 0 // parked: blend_a64_mask_bn_sx_sy_w4_sse4_1 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
 static INLINE void blend_a64_mask_bn_sx_sy_w4_sse4_1(
     uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
     uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
@@ -923,9 +885,7 @@ static INLINE void blend_a64_mask_bn_sx_sy_w4_sse4_1(
     mask += 2 * mask_stride;
   } while (--h);
 }
-#endif
 
-#if 0 // parked: blend_a64_mask_b10_sx_sy_w4_sse4_1 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
 static void blend_a64_mask_b10_sx_sy_w4_sse4_1(
     uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
     uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
@@ -935,9 +895,7 @@ static void blend_a64_mask_b10_sx_sy_w4_sse4_1(
                                     src1_stride, mask, mask_stride, h,
                                     blend_4_b10);
 }
-#endif
 
-#if 0 // parked: blend_a64_mask_b12_sx_sy_w4_sse4_1 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
 static void blend_a64_mask_b12_sx_sy_w4_sse4_1(
     uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
     uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
@@ -947,9 +905,7 @@ static void blend_a64_mask_b12_sx_sy_w4_sse4_1(
                                     src1_stride, mask, mask_stride, h,
                                     blend_4_b12);
 }
-#endif
 
-#if 0 // parked: blend_a64_mask_bn_sx_sy_w8n_sse4_1 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
 static INLINE void blend_a64_mask_bn_sx_sy_w8n_sse4_1(
     uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
     uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
@@ -983,9 +939,7 @@ static INLINE void blend_a64_mask_bn_sx_sy_w8n_sse4_1(
     mask += 2 * mask_stride;
   } while (--h);
 }
-#endif
 
-#if 0 // parked: blend_a64_mask_b10_sx_sy_w8n_sse4_1 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
 static void blend_a64_mask_b10_sx_sy_w8n_sse4_1(
     uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
     uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
@@ -994,9 +948,7 @@ static void blend_a64_mask_b10_sx_sy_w8n_sse4_1(
                                      src1_stride, mask, mask_stride, w, h,
                                      blend_8_b10);
 }
-#endif
 
-#if 0 // parked: blend_a64_mask_b12_sx_sy_w8n_sse4_1 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
 static void blend_a64_mask_b12_sx_sy_w8n_sse4_1(
     uint16_t *dst, uint32_t dst_stride, const uint16_t *src0,
     uint32_t src0_stride, const uint16_t *src1, uint32_t src1_stride,
@@ -1005,9 +957,7 @@ static void blend_a64_mask_b12_sx_sy_w8n_sse4_1(
                                      src1_stride, mask, mask_stride, w, h,
                                      blend_8_b12);
 }
-#endif
 
-#if 0 // parked: avm_highbd_blend_a64_mask_sse4_1 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
 void avm_highbd_blend_a64_mask_sse4_1(uint16_t *dst, uint32_t dst_stride,
                                       const uint16_t *src0,
                                       uint32_t src0_stride,
@@ -1061,6 +1011,5 @@ void avm_highbd_blend_a64_mask_sse4_1(uint16_t *dst, uint32_t dst_stride,
         mask_stride, w, h);
   }
 }
-#endif
 
 /* clang-format on */

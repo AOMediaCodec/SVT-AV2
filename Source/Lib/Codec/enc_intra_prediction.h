@@ -55,6 +55,8 @@ struct AV2Common;
 void         copy_cand_to_xd(ModeDecisionCandidateBuffer* cand_bf, MACROBLOCKD* xd);
 void         svt2_build_av2_intra_prediction(struct ModeDecisionContext* ctx, struct AV2Common* cm, MACROBLOCKD* xd,
                                              ModeDecisionCandidateBuffer* cand_bf);
+void svt_av2_copy_recon_neighbors(struct ModeDecisionContext* ctx, int plane, int blk_org_x, int blk_org_y, int bwidth,
+                                  int bheight, uint16_t* top_neigh_array, uint16_t* left_neigh_array);
 SvtErrorType svt_aom_update_neighbor_samples_array_open_loop_mb(uint8_t use_top_righ_bottom_left,
                                                                 uint8_t update_top_neighbor, uint8_t* above_ref,
                                                                 uint8_t* left_ref, PictureBufferDesc* input_ptr,

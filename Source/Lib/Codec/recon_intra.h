@@ -68,9 +68,9 @@ void av2_predict_intra_block(const AV2_COMMON* cm, const MACROBLOCKD* xd, int wp
                              uint16_t* top_neigh_array, uint16_t* left_neigh_array);
 
 // Mapping of interintra to intra mode for use in the intra component
-// static const PREDICTION_MODE interintra_to_intra_mode[INTERINTRA_MODES] = {
-//   DC_PRED, V_PRED, H_PRED, SMOOTH_PRED
-// };
+static const PREDICTION_MODE interintra_to_intra_mode[INTERINTRA_MODES] = {
+  DC_PRED, V_PRED, H_PRED, SMOOTH_PRED
+};
 
 static INLINE int av2_is_directional_mode(PREDICTION_MODE mode) {
     return mode >= V_PRED && mode <= D67_PRED;

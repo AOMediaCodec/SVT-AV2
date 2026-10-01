@@ -910,6 +910,47 @@ static void av2_mrl_stage_neighbor_luma(ModeDecisionContext* ctx) {
     }
 }
 
+void svt_av2_copy_recon_neighbors(ModeDecisionContext* ctx, int plane, int blk_org_x, int blk_org_y, int bwidth,
+                                  int bheight, uint16_t* top_neigh_array, uint16_t* left_neigh_array) {
+    const int          is_16bit    = !!ctx->hbd_md;
+    NeighborArrayUnit* recon_neigh = plane == 0 ? (is_16bit ? ctx->luma_recon_na_16bit : ctx->recon_neigh_y)
+        : plane == 1                            ? (is_16bit ? ctx->cb_recon_na_16bit : ctx->recon_neigh_cb)
+                                                : (is_16bit ? ctx->cr_recon_na_16bit : ctx->recon_neigh_cr);
+
+    // Copy neighbour arrays
+    if (is_16bit) {
+        if (blk_org_y != 0) {
+            const uint16_t* top = (const uint16_t*)svt_aom_na_top_ptr(recon_neigh, blk_org_x);
+            svt_memcpy(&top_neigh_array[1], top, (size_t)(bwidth * 2) * sizeof(uint16_t));
+        }
+        if (blk_org_x != 0) {
+            const uint16_t* left = (const uint16_t*)svt_aom_na_left_ptr(recon_neigh, blk_org_y);
+            svt_memcpy(&left_neigh_array[1], left, (size_t)(bheight * 2) * sizeof(uint16_t));
+        }
+        if (blk_org_y != 0 && blk_org_x != 0) {
+            const uint16_t* top_left = (const uint16_t*)svt_aom_na_topleft_ptr(recon_neigh, blk_org_x, blk_org_y);
+            top_neigh_array[0] = left_neigh_array[0] = *top_left;
+        }
+    } else {
+        if (blk_org_y != 0) {
+            const uint8_t* top = svt_aom_na_top_ptr(recon_neigh, blk_org_x);
+            for (int i = 0; i < (bwidth * 2); i++) {
+                top_neigh_array[1 + i] = (uint16_t)top[i];
+            }
+        }
+        if (blk_org_x != 0) {
+            const uint8_t* left = svt_aom_na_left_ptr(recon_neigh, blk_org_y);
+            for (int i = 0; i < (bheight * 2); i++) {
+                left_neigh_array[1 + i] = (uint16_t)left[i];
+            }
+        }
+        if (blk_org_y != 0 && blk_org_x != 0) {
+            top_neigh_array[0] = left_neigh_array[0] = (uint16_t)*svt_aom_na_topleft_ptr(
+                recon_neigh, blk_org_x, blk_org_y);
+        }
+    }
+}
+
 void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, MACROBLOCKD* xd,
                                      ModeDecisionCandidateBuffer* cand_bf) {
     const MB_MODE_INFO* const mbmi = xd->mi[0];
@@ -973,42 +1014,8 @@ void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, M
         const int blk_org_x = plane ? ctx->round_origin_x >> 1 : ctx->blk_org_x;
         const int blk_org_y = plane ? ctx->round_origin_y >> 1 : ctx->blk_org_y;
 
-        NeighborArrayUnit* recon_neigh = plane == 0 ? (is_16bit ? ctx->luma_recon_na_16bit : ctx->recon_neigh_y)
-            : plane == 1                            ? (is_16bit ? ctx->cb_recon_na_16bit : ctx->recon_neigh_cb)
-                                                    : (is_16bit ? ctx->cr_recon_na_16bit : ctx->recon_neigh_cr);
-
-        // Copy neighbour arrays
-        if (is_16bit) {
-            if (blk_org_y != 0) {
-                const uint16_t* top = (const uint16_t*)svt_aom_na_top_ptr(recon_neigh, blk_org_x);
-                svt_memcpy(&top_neigh_array[1], top, (size_t)(bwidth * 2) * sizeof(uint16_t));
-            }
-            if (blk_org_x != 0) {
-                const uint16_t* left = (const uint16_t*)svt_aom_na_left_ptr(recon_neigh, blk_org_y);
-                svt_memcpy(&left_neigh_array[1], left, (size_t)(bheight * 2) * sizeof(uint16_t));
-            }
-            if (blk_org_y != 0 && blk_org_x != 0) {
-                const uint16_t* top_left = (const uint16_t*)svt_aom_na_topleft_ptr(recon_neigh, blk_org_x, blk_org_y);
-                top_neigh_array[0] = left_neigh_array[0] = *top_left;
-            }
-        } else {
-            if (blk_org_y != 0) {
-                const uint8_t* top = svt_aom_na_top_ptr(recon_neigh, blk_org_x);
-                for (int i = 0; i < (bwidth * 2); i++) {
-                    top_neigh_array[1 + i] = (uint16_t)top[i];
-                }
-            }
-            if (blk_org_x != 0) {
-                const uint8_t* left = svt_aom_na_left_ptr(recon_neigh, blk_org_y);
-                for (int i = 0; i < (bheight * 2); i++) {
-                    left_neigh_array[1 + i] = (uint16_t)left[i];
-                }
-            }
-            if (blk_org_y != 0 && blk_org_x != 0) {
-                top_neigh_array[0] = left_neigh_array[0] = (uint16_t)*svt_aom_na_topleft_ptr(
-                    recon_neigh, blk_org_x, blk_org_y);
-            }
-        }
+        svt_av2_copy_recon_neighbors(
+            ctx, plane, blk_org_x, blk_org_y, bwidth, bheight, top_neigh_array, left_neigh_array);
 
         /* Ensure predictor dispatch tables are initialised (lazy, idempotent). */
         av2_init_intra_predictors();
