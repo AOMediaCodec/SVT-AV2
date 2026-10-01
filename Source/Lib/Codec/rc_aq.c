@@ -417,13 +417,13 @@ static void sb_setup_lambda(PictureControlSet* pcs, SuperBlock* sb_ptr) {
         pcs->ppcs->av2_cm,
         ppcs->frm_hdr.quantization_params.base_q_idx,
         pcs->scs->allintra ? 0 : 1,
-        pcs->scs->static_config.pred_structure == 1 ? 0 : 1,
+        pcs->scs->static_config.pred_structure == LOW_DELAY ? 0 : 1,
         bit_depth);
     double sb_rdmult = av2_compute_rd_mult_based_on_qindex_bit_depth(
         pcs->ppcs->av2_cm,
         sb_ptr->qindex,
         pcs->scs->allintra ? 0 : 1,
-        pcs->scs->static_config.pred_structure == 1 ? 0 : 1,
+        pcs->scs->static_config.pred_structure == LOW_DELAY ? 0 : 1,
         bit_depth);
     double scaling_factor = sb_rdmult / pic_rdmult;
     //double scale_adj = exp(log(scaling_factor) - log_sum / base_block_count);

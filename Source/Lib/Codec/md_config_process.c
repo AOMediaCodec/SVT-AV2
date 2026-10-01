@@ -286,7 +286,7 @@ static void init_frame_rate_tables(PictureControlSet* pcs) {
         cm,
         pcs->ppcs->frm_hdr.quantization_params.base_q_idx,
         pcs->scs->allintra ? 0 : 1,
-        pcs->scs->static_config.pred_structure == 1 ? 0 : 1,
+        pcs->scs->static_config.pred_structure == LOW_DELAY ? 0 : 1,
         pcs->scs->static_config.encoder_bit_depth);
     int errorperbit = rdmult >> RD_EPB_SHIFT;
     errorperbit += (errorperbit == 0);
