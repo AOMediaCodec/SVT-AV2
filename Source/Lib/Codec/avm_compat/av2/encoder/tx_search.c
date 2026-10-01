@@ -4415,6 +4415,7 @@ void av2_pick_recursive_tx_size_type_yrd(const AV2_COMMON *cm, MACROBLOCK *x,
   const TxfmSearchParams *txfm_params = &x->txfm_search_params;
 #endif
   assert(is_inter_block(xd->mi[0], xd->tree_type));
+  (void)xd;
   (void)enable_modelrd_tx_prune;
 
   av2_invalid_rd_stats(rd_stats);
