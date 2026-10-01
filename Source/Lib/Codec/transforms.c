@@ -36,12 +36,19 @@ const uint8_t tx_blocks_per_bsize[SV1_BLOCK_SIZES_ALL] = {
     2, // SV1_BLOCK_64X128
     2, // SV1_BLOCK_128X64
     4, // SV1_BLOCK_128X128
+    8, // SV1_BLOCK_128X256
+    8, // SV1_BLOCK_256X128
+    16, // SV1_BLOCK_256X256
     1, // SV1_BLOCK_4X16
     1, // SV1_BLOCK_16X4
     1, // SV1_BLOCK_8X32
     1, // SV1_BLOCK_32X8
     1, // SV1_BLOCK_16X64
-    1 // SV1_BLOCK_64X16
+    1, // SV1_BLOCK_64X16
+    1, // SV1_BLOCK_4X32
+    1, // SV1_BLOCK_32X4
+    1, // SV1_BLOCK_8X64
+    1 // SV1_BLOCK_64X8
 };
 
 static const int8_t fdct4_range_mult2[4]    = {0, 2, 3, 3};

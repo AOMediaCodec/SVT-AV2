@@ -1720,6 +1720,9 @@ DECLARE_ALIGNED(16, static uint8_t, wedge_signflip_lookup[SV1_BLOCK_SIZES_ALL][S
         0,
         0,
     }, // not used
+    {0}, // SV1_BLOCK_128X256 not used
+    {0}, // SV1_BLOCK_256X128 not used
+    {0}, // SV1_BLOCK_256X256 not used
     {
         0,
         0,
@@ -1898,6 +1901,9 @@ static const WedgeParamsType wedge_params_lookup[SV1_BLOCK_SIZES_ALL] = {
     {4, wedge_codebook_16_hgtw, wedge_signflip_lookup[SV1_BLOCK_16X32], wedge_masks[SV1_BLOCK_16X32]},
     {4, wedge_codebook_16_hltw, wedge_signflip_lookup[SV1_BLOCK_32X16], wedge_masks[SV1_BLOCK_32X16]},
     {4, wedge_codebook_16_heqw, wedge_signflip_lookup[SV1_BLOCK_32X32], wedge_masks[SV1_BLOCK_32X32]},
+    {0, NULL, NULL, NULL},
+    {0, NULL, NULL, NULL},
+    {0, NULL, NULL, NULL},
     {0, NULL, NULL, NULL},
     {0, NULL, NULL, NULL},
     {0, NULL, NULL, NULL},
@@ -2126,6 +2132,7 @@ static const uint8_t ii_weights1d[MAX_SB_SIZE] = {
 static const uint8_t ii_size_scales[SV1_BLOCK_SIZES_ALL] = {
     32, 16, 16, 16, 8, 8, 8, 4,
     4,  4,  2,  2,  2, 1, 1, 1,
+    1,  1,  1,
     8,  8,  4,  4,  2, 2
 };
 

@@ -31,11 +31,11 @@ const PredictionMode g_uv2y[16] = {
 };
 
 // AOMMIN(3, AOMMIN(b_width_log2(bsize), b_height_log2(bsize)))
-const uint8_t svt_size_group_lookup[SV1_BLOCK_SIZES_ALL] = {0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3,
-                                                            3, 3, 3, 3, 3, 0, 0, 1, 1, 2, 2};
+const uint8_t svt_size_group_lookup[SV1_BLOCK_SIZES_ALL] = {0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3, 3, 3,
+                                                            3, 3, 3, 3, 0, 0, 1, 1, 2, 2, 1, 1, 2, 2};
 
-const uint8_t svt_num_pels_log2_lookup[SV1_BLOCK_SIZES_ALL] = {4,  5,  5,  6,  7,  7, 8, 9, 9, 10, 11,
-                                                               11, 12, 13, 13, 14, 6, 6, 8, 8, 10, 10};
+const uint8_t svt_num_pels_log2_lookup[SV1_BLOCK_SIZES_ALL] = {4,  5,  5,  6,  7, 7, 8, 9, 9,  10, 11, 11, 12, 13, 13,
+                                                               14, 15, 15, 16, 6, 6, 8, 8, 10, 10, 7,  7,  9,  9};
 
 // clang-format off
 const TxSize  svt_max_txsize_lookup[SV1_BLOCK_SIZES_ALL] = {
@@ -53,10 +53,14 @@ const TxSize  svt_max_txsize_lookup[SV1_BLOCK_SIZES_ALL] = {
     SV1_TX_64X64,
     // 64x128, 128x64,   128x128
     SV1_TX_64X64,  SV1_TX_64X64, SV1_TX_64X64,
+    // 128x256, 256x128, 256x256
+    SV1_TX_64X64,  SV1_TX_64X64, SV1_TX_64X64,
     // 4x16,   16x4,     8x32
     SV1_TX_4X4,    SV1_TX_4X4,   SV1_TX_8X8,
     // 32x8,   16x64     64x16
-    SV1_TX_8X8,    SV1_TX_16X16, SV1_TX_16X16 };
+    SV1_TX_8X8,    SV1_TX_16X16, SV1_TX_16X16,
+    // 4x32,   32x4,     8x64,     64x8
+    SV1_TX_4X4,    SV1_TX_4X4,   SV1_TX_8X8,   SV1_TX_8X8 };
 // clang-format on
 
 // Transform block width in unit
@@ -90,13 +94,16 @@ const TxSize svt_sub_tx_size_map[SV1_TX_SIZES_ALL] = {
     SV1_TX_32X16, // SV1_TX_64X16
 };
 
-const TxSize blk_size_to_tx_size[SV1_BLOCK_SIZES_ALL] = {
-    SV1_TX_4X4,   SV1_TX_4X8,   SV1_TX_8X4,   SV1_TX_8X8,   SV1_TX_8X16,  SV1_TX_16X8,  SV1_TX_16X16,
-    SV1_TX_16X32, SV1_TX_32X16, SV1_TX_32X32, SV1_TX_32X64, SV1_TX_64X32, SV1_TX_64X64,
-    SV1_TX_64X64, //TX_64X128,
-    SV1_TX_64X64, //TX_128X64,
-    SV1_TX_64X64, //TX_128X128,
-    SV1_TX_4X16,  SV1_TX_16X4,  SV1_TX_8X32,  SV1_TX_32X8,  SV1_TX_16X64, SV1_TX_64X16};
+const TX_SIZE blk_size_to_tx_size[SV1_BLOCK_SIZES_ALL] = {
+    TX_4X4,   TX_4X8,   TX_8X4,   TX_8X8,   TX_8X16,  TX_16X8,  TX_16X16, TX_16X32, TX_32X16, TX_32X32,
+    TX_32X64, TX_64X32, TX_64X64,
+    TX_64X64, //TX_64X128,
+    TX_64X64, //TX_128X64,
+    TX_64X64, //TX_128X128,
+    TX_64X64, //TX_128X256,
+    TX_64X64, //TX_256X128,
+    TX_64X64, //TX_256X256,
+    TX_4X16,  TX_16X4,  TX_8X32,  TX_32X8,  TX_16X64, TX_64X16, TX_4X32,  TX_32X4,  TX_8X64,  TX_64X8};
 const int32_t SV1_tx_size_wide[SV1_TX_SIZES_ALL] = {
     4, 8, 16, 32, 64, 4, 8, 8, 16, 16, 32, 32, 64, 4, 16, 8, 32, 16, 64,
 };
@@ -184,34 +191,41 @@ const int32_t av1_ext_tx_used[SV1_EXT_TX_SET_TYPES][TX_TYPES] = {
     {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
 };
 
-const uint8_t SV1_mi_size_wide_log2[SV1_BLOCK_SIZES_ALL] = {0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3,
-                                                            4, 4, 4, 5, 5, 0, 2, 1, 3, 2, 4};
-const uint8_t SV1_mi_size_high_log2[SV1_BLOCK_SIZES_ALL] = {0, 1, 0, 1, 2, 1, 2, 3, 2, 3, 4,
-                                                            3, 4, 5, 4, 5, 2, 0, 3, 1, 4, 2};
+const uint8_t SV1_mi_size_wide_log2[SV1_BLOCK_SIZES_ALL] = {0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4, 5,
+                                                            5, 5, 6, 6, 0, 2, 1, 3, 2, 4, 0, 3, 1, 4};
+const uint8_t SV1_mi_size_high_log2[SV1_BLOCK_SIZES_ALL] = {0, 1, 0, 1, 2, 1, 2, 3, 2, 3, 4, 3, 4, 5, 4,
+                                                            5, 6, 5, 6, 2, 0, 3, 1, 4, 2, 3, 0, 4, 1};
 
-const TxSize blocksize_to_txsize[SV1_BLOCK_SIZES_ALL] = {
-    SV1_TX_4X4, // SV1_BLOCK_4X4
-    SV1_TX_4X8, // SV1_BLOCK_4X8
-    SV1_TX_8X4, // SV1_BLOCK_8X4
-    SV1_TX_8X8, // SV1_BLOCK_8X8
-    SV1_TX_8X16, // SV1_BLOCK_8X16
-    SV1_TX_16X8, // SV1_BLOCK_16X8
-    SV1_TX_16X16, // SV1_BLOCK_16X16
-    SV1_TX_16X32, // SV1_BLOCK_16X32
-    SV1_TX_32X16, // SV1_BLOCK_32X16
-    SV1_TX_32X32, // SV1_BLOCK_32X32
-    SV1_TX_32X64, // SV1_BLOCK_32X64
-    SV1_TX_64X32, // SV1_BLOCK_64X32
-    SV1_TX_64X64, // SV1_BLOCK_64X64
-    SV1_TX_64X64, // SV1_BLOCK_64X128
-    SV1_TX_64X64, // SV1_BLOCK_128X64
-    SV1_TX_64X64, // SV1_BLOCK_128X128
-    SV1_TX_4X16, // SV1_BLOCK_4X16
-    SV1_TX_16X4, // SV1_BLOCK_16X4
-    SV1_TX_8X32, // SV1_BLOCK_8X32
-    SV1_TX_32X8, // SV1_BLOCK_32X8
-    SV1_TX_16X64, // SV1_BLOCK_16X64
-    SV1_TX_64X16 // SV1_BLOCK_64X16
+const TX_SIZE blocksize_to_txsize[SV1_BLOCK_SIZES_ALL] = {
+    TX_4X4, // SV1_BLOCK_4X4
+    TX_4X8, // SV1_BLOCK_4X8
+    TX_8X4, // SV1_BLOCK_8X4
+    TX_8X8, // SV1_BLOCK_8X8
+    TX_8X16, // SV1_BLOCK_8X16
+    TX_16X8, // SV1_BLOCK_16X8
+    TX_16X16, // SV1_BLOCK_16X16
+    TX_16X32, // SV1_BLOCK_16X32
+    TX_32X16, // SV1_BLOCK_32X16
+    TX_32X32, // SV1_BLOCK_32X32
+    TX_32X64, // SV1_BLOCK_32X64
+    TX_64X32, // SV1_BLOCK_64X32
+    TX_64X64, // SV1_BLOCK_64X64
+    TX_64X64, // SV1_BLOCK_64X128
+    TX_64X64, // SV1_BLOCK_128X64
+    TX_64X64, // SV1_BLOCK_128X128
+    TX_64X64, // SV1_BLOCK_128X256
+    TX_64X64, // SV1_BLOCK_256X128
+    TX_64X64, // SV1_BLOCK_256X256
+    TX_4X16, // SV1_BLOCK_4X16
+    TX_16X4, // SV1_BLOCK_16X4
+    TX_8X32, // SV1_BLOCK_8X32
+    TX_32X8, // SV1_BLOCK_32X8
+    TX_16X64, // SV1_BLOCK_16X64
+    TX_64X16, // SV1_BLOCK_64X16
+    TX_4X32, // SV1_BLOCK_4X32
+    TX_32X4, // SV1_BLOCK_32X4
+    TX_8X64, // SV1_BLOCK_8X64
+    TX_64X8 // SV1_BLOCK_64X8
 };
 
 const BlockSize svt_aom_ss_size_lookup[SV1_BLOCK_SIZES_ALL][2][2] = {
@@ -233,12 +247,19 @@ const BlockSize svt_aom_ss_size_lookup[SV1_BLOCK_SIZES_ALL][2][2] = {
     {{SV1_BLOCK_64X128, SV1_BLOCK_64X64}, {SV1_BLOCK_INVALID, SV1_BLOCK_32X64}},
     {{SV1_BLOCK_128X64, SV1_BLOCK_INVALID}, {SV1_BLOCK_64X64, SV1_BLOCK_64X32}},
     {{SV1_BLOCK_128X128, SV1_BLOCK_128X64}, {SV1_BLOCK_64X128, SV1_BLOCK_64X64}},
+    {{SV1_BLOCK_128X256, SV1_BLOCK_128X128}, {SV1_BLOCK_INVALID, SV1_BLOCK_64X128}},
+    {{SV1_BLOCK_256X128, SV1_BLOCK_INVALID}, {SV1_BLOCK_128X128, SV1_BLOCK_128X64}},
+    {{SV1_BLOCK_256X256, SV1_BLOCK_256X128}, {SV1_BLOCK_128X256, SV1_BLOCK_128X128}},
     {{SV1_BLOCK_4X16, SV1_BLOCK_4X8}, {SV1_BLOCK_INVALID, SV1_BLOCK_4X8}},
     {{SV1_BLOCK_16X4, SV1_BLOCK_INVALID}, {SV1_BLOCK_8X4, SV1_BLOCK_8X4}},
     {{SV1_BLOCK_8X32, SV1_BLOCK_8X16}, {SV1_BLOCK_INVALID, SV1_BLOCK_4X16}},
     {{SV1_BLOCK_32X8, SV1_BLOCK_INVALID}, {SV1_BLOCK_16X8, SV1_BLOCK_16X4}},
     {{SV1_BLOCK_16X64, SV1_BLOCK_16X32}, {SV1_BLOCK_INVALID, SV1_BLOCK_8X32}},
-    {{SV1_BLOCK_64X16, SV1_BLOCK_INVALID}, {SV1_BLOCK_32X16, SV1_BLOCK_32X8}}};
+    {{SV1_BLOCK_64X16, SV1_BLOCK_INVALID}, {SV1_BLOCK_32X16, SV1_BLOCK_32X8}},
+    {{SV1_BLOCK_4X32, SV1_BLOCK_4X16}, {SV1_BLOCK_INVALID, SV1_BLOCK_4X16}},
+    {{SV1_BLOCK_32X4, SV1_BLOCK_INVALID}, {SV1_BLOCK_16X4, SV1_BLOCK_16X4}},
+    {{SV1_BLOCK_8X64, SV1_BLOCK_8X32}, {SV1_BLOCK_INVALID, SV1_BLOCK_4X32}},
+    {{SV1_BLOCK_64X8, SV1_BLOCK_INVALID}, {SV1_BLOCK_32X8, SV1_BLOCK_32X4}}};
 
 const uint8_t num_ns_per_shape[PART_S] = {1, 2, 2, 4, 4, 3, 3, 3, 3};
 
@@ -256,16 +277,16 @@ const Part          from_part_to_shape[PART_S + 1]              = {
     PART_N, PART_H, PART_V, PART_S, PART_HA, PART_HB, PART_VA, PART_VB, PART_H4, PART_V4};
 
 // Width/height lookup tables in units of various block sizes
-const uint8_t SV1_block_size_wide[SV1_BLOCK_SIZES_ALL] = {4,  4,  8,  8,   8,   16, 16, 16, 32, 32, 32,
-                                                          64, 64, 64, 128, 128, 4,  16, 8,  32, 16, 64};
+const uint16_t SV1_block_size_wide[SV1_BLOCK_SIZES_ALL] = {
+    4, 4, 8, 8, 8, 16, 16, 16, 32, 32, 32, 64, 64, 64, 128, 128, 128, 256, 256, 4, 16, 8, 32, 16, 64, 4, 32, 8, 64};
 
-const uint8_t SV1_block_size_high[SV1_BLOCK_SIZES_ALL] = {4,  8,  4,   8,  16,  8,  16, 32, 16, 32, 64,
-                                                          32, 64, 128, 64, 128, 16, 4,  32, 8,  64, 16};
+const uint16_t SV1_block_size_high[SV1_BLOCK_SIZES_ALL] = {
+    4, 8, 4, 8, 16, 8, 16, 32, 16, 32, 64, 32, 64, 128, 64, 128, 256, 128, 256, 16, 4, 32, 8, 64, 16, 32, 4, 64, 8};
 
-const uint8_t SV1_mi_size_wide[SV1_BLOCK_SIZES_ALL] = {1,  1,  2,  2,  2,  4, 4, 4, 8, 8, 8,
-                                                       16, 16, 16, 32, 32, 1, 4, 2, 8, 4, 16};
-const uint8_t SV1_mi_size_high[SV1_BLOCK_SIZES_ALL] = {1, 2,  1,  2,  4,  2, 4, 8, 4, 8,  16,
-                                                       8, 16, 32, 16, 32, 4, 1, 8, 2, 16, 4};
+const uint8_t SV1_mi_size_wide[SV1_BLOCK_SIZES_ALL] = {1,  1,  2,  2,  2, 4, 4, 4, 8, 8,  8, 16, 16, 16, 32,
+                                                       32, 32, 64, 64, 1, 4, 2, 8, 4, 16, 1, 8,  2,  16};
+const uint8_t SV1_mi_size_high[SV1_BLOCK_SIZES_ALL] = {1,  2,  1,  2,  4, 2, 4, 8, 4,  8, 16, 8, 16, 32, 16,
+                                                       32, 64, 32, 64, 4, 1, 8, 2, 16, 4, 8,  1, 16, 2};
 
 // 4X4, 8X8, 16X16, 32X32, 64X64, 128X128
 #define SQR_BLOCK_SIZES 6

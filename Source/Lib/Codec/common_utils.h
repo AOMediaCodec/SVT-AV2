@@ -36,7 +36,7 @@ extern const int32_t svt_tx_size_high_unit[SV1_TX_SIZES_ALL];
 extern const TxSize  svt_sub_tx_size_map[SV1_TX_SIZES_ALL];
 extern const TxSize  SV1_txsize_sqr_map[SV1_TX_SIZES_ALL];
 extern const TxSize  SV1_txsize_sqr_up_map[SV1_TX_SIZES_ALL];
-extern const TxSize  blk_size_to_tx_size[SV1_BLOCK_SIZES_ALL];
+extern const TX_SIZE blk_size_to_tx_size[SV1_BLOCK_SIZES_ALL];
 extern const int32_t SV1_tx_size_wide[SV1_TX_SIZES_ALL];
 // Transform block height in pixels
 extern const int32_t SV1_tx_size_high[SV1_TX_SIZES_ALL];
@@ -47,7 +47,7 @@ extern const int32_t SV1_tx_size_high_log2[SV1_TX_SIZES_ALL];
 
 extern const uint8_t SV1_mi_size_wide_log2[SV1_BLOCK_SIZES_ALL];
 extern const uint8_t SV1_mi_size_high_log2[SV1_BLOCK_SIZES_ALL];
-extern const TxSize  blocksize_to_txsize[SV1_BLOCK_SIZES_ALL];
+extern const TX_SIZE blocksize_to_txsize[SV1_BLOCK_SIZES_ALL];
 
 extern const BlockSize svt_aom_ss_size_lookup[SV1_BLOCK_SIZES_ALL][2][2];
 
@@ -122,14 +122,14 @@ static INLINE BlockSize SV1_get_plane_block_size(BlockSize bsize, int32_t subsam
 // AV2 does not clamp the chroma TX size the way AV1 does: no av1_get_adjusted_tx_size here.
 static INLINE TxSize svt_av2_get_max_uv_txsize(BlockSize bsize, int32_t subsampling_x, int32_t subsampling_y) {
     const BlockSize plane_bsize = SV1_get_plane_block_size(bsize, subsampling_x, subsampling_y);
-    return plane_bsize < SV1_BLOCK_SIZES_ALL ? blocksize_to_txsize[plane_bsize] : SV1_TX_INVALID;
+    return plane_bsize < SV1_BLOCK_SIZES_ALL ? (TxSize)blocksize_to_txsize[plane_bsize] : SV1_TX_INVALID;
 }
 
 static INLINE TxSize av1_get_max_uv_txsize(BlockSize bsize, int32_t subsampling_x, int32_t subsampling_y) {
     const BlockSize plane_bsize = SV1_get_plane_block_size(bsize, subsampling_x, subsampling_y);
     TxSize          uv_tx       = SV1_TX_INVALID;
     if (plane_bsize < SV1_BLOCK_SIZES_ALL) {
-        uv_tx = blocksize_to_txsize[plane_bsize];
+        uv_tx = (TxSize)blocksize_to_txsize[plane_bsize];
     }
     return av1_get_adjusted_tx_size(uv_tx);
 }
@@ -139,7 +139,7 @@ static INLINE TxSize av1_get_tx_size(BlockSize bsize, int plane /*, const MacroB
     //const MbModeInfo *mbmi = xd->mi[0];
     // if (xd->lossless[mbmi->segment_id]) return SV1_TX_4X4;
     if (plane == 0) {
-        return blk_size_to_tx_size[bsize];
+        return (TxSize)blk_size_to_tx_size[bsize];
     }
     // const MacroblockdPlane *pd = &xd->plane[plane];
 
@@ -152,8 +152,8 @@ extern const PartitionType from_shape_to_part[SV1_EXT_PARTITION_TYPES];
 extern const Part          from_part_to_shape[PART_S + 1];
 
 // Width/height lookup tables in units of various block sizes
-extern const uint8_t SV1_block_size_wide[SV1_BLOCK_SIZES_ALL];
-extern const uint8_t SV1_block_size_high[SV1_BLOCK_SIZES_ALL];
+extern const uint16_t SV1_block_size_wide[SV1_BLOCK_SIZES_ALL];
+extern const uint16_t SV1_block_size_high[SV1_BLOCK_SIZES_ALL];
 extern const uint8_t SV1_mi_size_wide[SV1_BLOCK_SIZES_ALL];
 extern const uint8_t SV1_mi_size_high[SV1_BLOCK_SIZES_ALL];
 

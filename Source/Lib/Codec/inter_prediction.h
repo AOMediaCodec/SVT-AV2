@@ -260,7 +260,7 @@ static INLINE int SV1_is_interinter_compound_used(CompoundType type, BlockSize b
 }
 
 static INLINE int bsize_to_tx_size_cat(BlockSize bsize) {
-    TxSize tx_size = blocksize_to_txsize[bsize];
+    TxSize tx_size = (TxSize)blocksize_to_txsize[bsize];
     assert(tx_size != SV1_TX_4X4);
     int depth = 0;
     while (tx_size != SV1_TX_4X4) {
@@ -273,7 +273,7 @@ static INLINE int bsize_to_tx_size_cat(BlockSize bsize) {
 }
 
 static INLINE int bsize_to_max_depth(BlockSize bsize) {
-    TxSize tx_size = blocksize_to_txsize[bsize];
+    TxSize tx_size = (TxSize)blocksize_to_txsize[bsize];
     int    depth   = 0;
     while (depth < MAX_TX_DEPTH && tx_size != SV1_TX_4X4) {
         depth++;
