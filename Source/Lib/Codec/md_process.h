@@ -372,6 +372,8 @@ typedef struct PartitionCtrls {
     bool enable_4way_parts;
     // if true, enables partition shapes with width or height of 4. Used for memory allocation.
     bool enable_4xN_blocks;
+    // Largest block aspect ratio allowed (4 or 8); sets the sequence-level max_pb_aspect_ratio_log2_m1
+    uint8_t max_pb_aspect_ratio;
     // If the rate cost of splitting into other partitions at the current block size is greater than the percentage threshold of the best-so-far cost of the block,
     // skip testing the lower depth.
     // split_cost_th is specified as a perentage * 10 (i.e. a value of 70 corresponds to skipping the lower depth if the split rate cost is > 7% of the parent cost).

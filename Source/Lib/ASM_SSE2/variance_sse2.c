@@ -239,6 +239,11 @@ AOM_VAR_LOOP_SSE2(128, 128, 14, 8); // 128x8 * ( 128/8 )
 
 AOM_VAR_NO_LOOP_SSE2(64, 16, 10, 1024);
 
+AOM_VAR_NO_LOOP_SSE2(4, 32, 7, 128);
+AOM_VAR_NO_LOOP_SSE2(32, 4, 7, 128);
+AOM_VAR_NO_LOOP_SSE2(8, 64, 9, 512);
+AOM_VAR_NO_LOOP_SSE2(64, 8, 9, 512);
+
 // The 2 unused parameters are place holders for PIC enabled build.
 // These definitions are for functions defined in subpel_variance.asm
 #define DECL(w)                                                           \

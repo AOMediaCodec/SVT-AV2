@@ -184,6 +184,10 @@ HIGHBD_VAR(8, 32)
 HIGHBD_VAR(32, 8)
 HIGHBD_VAR(16, 64)
 HIGHBD_VAR(64, 16)
+HIGHBD_VAR(4, 32)
+HIGHBD_VAR(32, 4)
+HIGHBD_VAR(8, 64)
+HIGHBD_VAR(64, 8)
 #endif
 
 int64_t svt_aom_get_y_sse_part(const Yv12BufferConfig* a, const Yv12BufferConfig* b, int32_t hstart, int32_t width,

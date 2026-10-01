@@ -63,6 +63,10 @@ void init_fn_ptr(void) {
     BFP0(8, 4)
     BFP0(4, 8)
     BFP0(4, 4)
+    BFP0(4, 32)
+    BFP0(32, 4)
+    BFP0(8, 64)
+    BFP0(64, 8)
 }
 
 void svt_av2_set_mv_search_range(MvLimits* mv_limits, const Mv* mv) {

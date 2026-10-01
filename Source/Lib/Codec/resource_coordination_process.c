@@ -560,9 +560,6 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     // CfL luma ds filter (0=box, 1=121, 2=colocated), auto-decided once and cached on scs
     // so every seq_params copy and the header OBU agree; force via SELECT_CFL_DS_FILTER.
     p->cfl_ds_filter_index         = scs->cfl_ds_filter_decided ? scs->cfl_ds_filter_index_auto : 0;
-    // Temporarily set to 1 b/c we don't support 8:1 aspect ratio partitions. Must be set to 2 before
-    // adding the 8:1 partition sizes.
-    p->max_pb_aspect_ratio_log2_m1 = 1;
     p->enable_cdef                 = (uint8_t)(scs->seq_header.cdef_level != 0);
     p->enable_restoration          = scs->seq_header.enable_restoration;
     p->enable_gdf = svt_aom_get_gdf_level_default(scs->static_config.enc_mode, (int8_t)scs->static_config.enable_gdf) !=
@@ -669,6 +666,8 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     set_partition_ctrls(&part_ctrls, part_level);
     p->enable_ext_partitions         = part_ctrls.enable_3way_parts ? 1 : 0;
     p->enable_uneven_4way_partitions = part_ctrls.enable_4way_parts ? 1 : 0;
+    const int max_ratio              = part_ctrls.max_pb_aspect_ratio;
+    p->max_pb_aspect_ratio_log2_m1   = max_ratio == 2 ? 0 : (max_ratio == 4 ? 1 : 2);
     p->enable_bawp                   = (scs->static_config.encoder_bit_depth == SVT_EIGHT_BIT &&
                                         scs->static_config.screen_content_mode != 0)
         ? 1
