@@ -85,7 +85,7 @@ typedef struct ModeDecisionCandidateBuffer {
     EntropyCtxData ent_ctx;
     EobData     eob;
     // Per-transform-block results of this candidate's encode: eobs in entropy coder order and the
-    // 4x4-granular tx type map 
+    // 4x4-granular tx type map
     uint16_t eob_per_tx[MAX_PLANES][MAX_TXBS_PER_BLOCK];
     TX_TYPE  tx_type_map[MAX_SB_SQUARE / (TX_SIZE_W_MIN * TX_SIZE_H_MIN)];
     uint8_t  block_has_coeff;

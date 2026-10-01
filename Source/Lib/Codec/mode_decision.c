@@ -5248,13 +5248,12 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
 
     // If bypassing EncDec, save recon/coeff
     if (ctx->bypass_encdec) {
-
         const uint32_t         y_area         = ctx->blk_geom->bwidth * ctx->blk_geom->bheight;
         const CHROMA_REF_INFO* cri_coeff      = &blk_ptr->mbmi.chroma_ref_info;
         const BLOCK_SIZE       bsize_uv_coeff = get_plane_block_size(cri_coeff->bsize_base, 1, 1);
         const uint32_t         uv_area        = ctx->has_uv
-                     ? (uint32_t)block_size_wide[bsize_uv_coeff] * (uint32_t)block_size_high[bsize_uv_coeff]
-                     : 0;
+            ? (uint32_t)block_size_wide[bsize_uv_coeff] * (uint32_t)block_size_high[bsize_uv_coeff]
+            : 0;
 
         int32_t* src_y = (int32_t*)cand_bf->quant->y_buffer;
         int32_t* src_u = (int32_t*)cand_bf->quant->u_buffer;
@@ -5265,8 +5264,10 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
 
         if (ctx->fixed_partition) {
             dst_y = ((int32_t*)pcs->ppcs->enc_dec_ptr->quantized_coeff[ctx->sb_index]->y_buffer) + ctx->coded_area_sb;
-            dst_u = ((int32_t*)pcs->ppcs->enc_dec_ptr->quantized_coeff[ctx->sb_index]->u_buffer) + ctx->coded_area_sb_uv;
-            dst_v = ((int32_t*)pcs->ppcs->enc_dec_ptr->quantized_coeff[ctx->sb_index]->v_buffer) + ctx->coded_area_sb_uv;
+            dst_u = ((int32_t*)pcs->ppcs->enc_dec_ptr->quantized_coeff[ctx->sb_index]->u_buffer) +
+                ctx->coded_area_sb_uv;
+            dst_v = ((int32_t*)pcs->ppcs->enc_dec_ptr->quantized_coeff[ctx->sb_index]->v_buffer) +
+                ctx->coded_area_sb_uv;
         }
 
         svt_memcpy(dst_y, src_y, y_area * sizeof(int32_t));

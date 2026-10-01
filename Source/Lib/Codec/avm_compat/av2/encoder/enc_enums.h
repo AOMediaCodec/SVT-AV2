@@ -23,13 +23,13 @@ extern "C" {
 // } UENUM1BYTE(TXFM_RD_MODEL);
 
 enum {
-  USE_FULL_RD = 0,
-  USE_FAST_RD,
-  USE_LARGESTALL,
+    USE_FULL_RD = 0,
+    USE_FAST_RD,
+    USE_LARGESTALL,
 } UENUM1BYTE(TX_SIZE_SEARCH_METHOD);
 
 #ifdef __cplusplus
-}  // extern "C"
+} // extern "C"
 #endif
 
-#endif  // AVM_AV2_ENCODER_ENC_ENUMS_H_
+#endif // AVM_AV2_ENCODER_ENC_ENUMS_H_
