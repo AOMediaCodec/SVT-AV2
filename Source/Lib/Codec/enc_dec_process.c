@@ -206,13 +206,13 @@ static void reset_enc_dec(EncDecContext* ed_ctx, PictureControlSet* pcs, Sequenc
         pcs->ppcs->av2_cm,
         pcs->ppcs->frm_hdr.quantization_params.base_q_idx,
         pcs->scs->allintra ? 0 : 1,
-        pcs->scs->static_config.pred_structure == 1 ? 0 : 1,
+        pcs->scs->static_config.pred_structure == LOW_DELAY ? 0 : 1,
         SVT_EIGHT_BIT);
     ed_ctx->pic_rdmult[SVT_10_BIT_MD] = (uint32_t)av2_compute_rd_mult_based_on_qindex_bit_depth(
         pcs->ppcs->av2_cm,
         pcs->ppcs->frm_hdr.quantization_params.base_q_idx,
         pcs->scs->allintra ? 0 : 1,
-        pcs->scs->static_config.pred_structure == 1 ? 0 : 1,
+        pcs->scs->static_config.pred_structure == LOW_DELAY ? 0 : 1,
         SVT_TEN_BIT);
     if (segment_index == 0) {
         if (ed_ctx->tile_group_index == 0) {

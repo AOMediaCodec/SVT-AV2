@@ -368,7 +368,6 @@ static inline void get_neighbor_samples_dc(uint8_t* src, uint32_t src_stride, ui
 #define MAX_TPL_MODE 3
 #define MAX_TPL_SIZE 32
 #define MAX_TPL_SAMPLES_PER_BLOCK MAX_TPL_SIZE* MAX_TPL_SIZE
-#define TPL_RDMULT_SCALING_FACTOR 6 // rdmult used in TPL will be divided by this factor
 static uint32_t size_array[MAX_TPL_MODE]         = {16, 32, 64};
 static uint32_t blk_start_array[MAX_TPL_MODE]    = {5, 1, 0};
 static uint32_t blk_end_array[MAX_TPL_MODE]      = {20, 4, 0};
@@ -411,9 +410,9 @@ static void init_xd_tpl(MacroBlockD* xd, const Av1Common* const cm, const BlockS
 }
 
 // best_mv inputs the starting full-pel MV, around which subpel search is to be performed and outputs the new best subpel MV
-static void tpl_subpel_search(SequenceControlSet* scs, PictureParentControlSet* pcs, PictureBufferDesc* ref_pic,
-                              PictureBufferDesc* input_pic, MacroBlockD* xd, const uint32_t mb_origin_x,
-                              const uint32_t mb_origin_y, const uint8_t bsize, Mv* best_mv) {
+static void tpl_subpel_search(PictureParentControlSet* pcs, PictureBufferDesc* ref_pic, PictureBufferDesc* input_pic,
+                              MacroBlockD* xd, const uint32_t mb_origin_x, const uint32_t mb_origin_y,
+                              const uint8_t bsize, Mv* best_mv, int qindex) {
     const Av1Common* const cm         = pcs->av1_cm;
     const BlockSize        block_size = bsize == 8 ? SV1_BLOCK_8X8
                : bsize == 16                       ? SV1_BLOCK_16X16
@@ -444,13 +443,10 @@ static void tpl_subpel_search(SequenceControlSet* scs, PictureParentControlSet* 
     svt_av2_set_subpel_mv_search_range(&ms_params->mv_limits, (SV1_FullMvLimits*)&mv_limits, &ref_mv);
 
     // Mvcost params
-    int32_t qIndex = scs->static_config.qp;
-
     uint32_t rdmult = av2_compute_rd_mult_based_on_qindex_bit_depth(
-                          pcs->av2_cm, qIndex, 1, pcs->scs->static_config.pred_structure == 1 ? 0 : 1, SVT_EIGHT_BIT) /
-        TPL_RDMULT_SCALING_FACTOR;
+        pcs->av2_cm, qindex, 1, pcs->scs->static_config.pred_structure == LOW_DELAY ? 0 : 1, SVT_EIGHT_BIT);
 
-    svt_tpl_init_mv_cost_params(&ms_params->mv_cost_params, &ref_mv, qIndex, rdmult,
+    svt_tpl_init_mv_cost_params(&ms_params->mv_cost_params, &ref_mv, qindex, rdmult,
                                 0); // 10BIT not supported
 
     // Subpel variance params
@@ -766,7 +762,8 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
                 Mv best_mv = {{x_curr_mv, y_curr_mv}};
 
                 if (pcs->tpl_ctrls.subpel_depth != FULL_PEL) {
-                    tpl_subpel_search(scs, pcs, ref_pic_ptr, input_pic, &xd, mb_origin_x, mb_origin_y, bsize, &best_mv);
+                    tpl_subpel_search(
+                        pcs, ref_pic_ptr, input_pic, &xd, mb_origin_x, mb_origin_y, bsize, &best_mv, qIndex);
                 }
                 int32_t ref_origin_index = ((int32_t)mb_origin_x + (best_mv.x / 8)) +
                     ((int32_t)mb_origin_y + (best_mv.y / 8)) * (int32_t)ref_pic_ptr->y_stride;
@@ -915,7 +912,7 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
                 get_quantize_error(&mb_plane, best_coeff, qcoeff, dqcoeff, tx_size, &eob, &recon_error, &sse);
 
                 int64_t rate_cost    = pcs->tpl_ctrls.compute_rate ? rate_estimator(qcoeff, eob, tx_size) : 0;
-                tpl_stats.srcrf_rate = (rate_cost << TPL_DEP_COST_SCALE_LOG2) << tpl_ctrls->subsample_tx;
+                tpl_stats.srcrf_rate = (rate_cost) << tpl_ctrls->subsample_tx;
                 tpl_stats.srcrf_dist = (recon_error << (TPL_DEP_COST_SCALE_LOG2)) << tpl_ctrls->subsample_tx;
             }
             if (scs->tpl_lad_mg > 0) {
@@ -1146,10 +1143,10 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
         }
 
         tpl_stats.recrf_dist = (recon_error << (TPL_DEP_COST_SCALE_LOG2)) << tpl_ctrls->subsample_tx;
-        tpl_stats.recrf_rate = (rate_cost << TPL_DEP_COST_SCALE_LOG2) << tpl_ctrls->subsample_tx;
+        tpl_stats.recrf_rate = (rate_cost) << tpl_ctrls->subsample_tx;
         if (best_mode != SV1_NEWMV) {
             tpl_stats.srcrf_dist = (recon_error << (TPL_DEP_COST_SCALE_LOG2)) << tpl_ctrls->subsample_tx;
-            tpl_stats.srcrf_rate = (rate_cost << TPL_DEP_COST_SCALE_LOG2) << tpl_ctrls->subsample_tx;
+            tpl_stats.srcrf_rate = (rate_cost) << tpl_ctrls->subsample_tx;
         }
 
         tpl_stats.recrf_dist = AOMMAX(tpl_stats.srcrf_dist, tpl_stats.recrf_dist);
@@ -1326,56 +1323,53 @@ static void tpl_mc_flow_dispenser(EncodeContext* enc_ctx, SequenceControlSet* sc
             {0.35, 0.6, 0.8, 0.9, 0.95, 1.0} //6L
         };
         double q_val;
-        q_val = svt_av2_convert_qindex_to_q(qIndex, 8);
+        q_val = svt_av2_convert_qindex_to_q(qIndex, SVT_EIGHT_BIT);
         int32_t delta_qindex;
         if (pcs->tpl_data.tpl_slice_type == I_SLICE) {
-            delta_qindex = svt_av2_compute_qdelta(q_val, q_val * 0.25, 0, max_qindex, 8);
+            delta_qindex = svt_av2_compute_qdelta(q_val, q_val * 0.25, 0, max_qindex, SVT_EIGHT_BIT);
         } else {
             delta_qindex = svt_av2_compute_qdelta(
                 q_val,
                 q_val * delta_rate_new[pcs->hierarchical_levels][pcs->tpl_data.tpl_temporal_layer_index],
                 0,
                 max_qindex,
-                8);
+                SVT_EIGHT_BIT);
         }
         qIndex = (qIndex + delta_qindex);
     }
 
     *base_rdmult = av2_compute_rd_mult_based_on_qindex_bit_depth(
-                       pcs->av2_cm, qIndex, 1, pcs->scs->static_config.pred_structure == 1 ? 0 : 1, SVT_EIGHT_BIT) /
-        TPL_RDMULT_SCALING_FACTOR;
+        pcs->av2_cm, qIndex, 1, pcs->scs->static_config.pred_structure == LOW_DELAY ? 0 : 1, SVT_EIGHT_BIT);
 
     {
-        {
-            // reset number of TPLed sbs per pic
-            pcs->tpl_disp_coded_sb_count = 0;
+        // reset number of TPLed sbs per pic
+        pcs->tpl_disp_coded_sb_count = 0;
 
 #if CONFIG_SINGLE_THREAD_KERNEL
-            if (scs->lp == 1) {
-                tpl_dispenser_st(enc_ctx, scs, pcs, frame_idx, qIndex);
-            } else
+        if (scs->lp == 1) {
+            tpl_dispenser_st(enc_ctx, scs, pcs, frame_idx, qIndex);
+        } else
 #endif
-            {
-                ObjectWrapper* out_results_wrapper = NULL;
+        {
+            ObjectWrapper* out_results_wrapper = NULL;
 
-                // TPL dispenser kernel
-                if (svt_get_empty_object(context_ptr->sbo_output_fifo_ptr, &out_results_wrapper) != SVT_ErrorNone) {
-                    return;
-                }
-
-                TplDispResults* out_results = (TplDispResults*)out_results_wrapper->object_ptr;
-                // out_results->pcs_wrapper = pcs->p_pcs_wrapper_ptr;
-                out_results->pcs              = pcs;
-                out_results->input_type       = TPL_TASKS_MDC_INPUT;
-                out_results->tile_group_index = /*tile_group_idx*/ 0;
-
-                out_results->frame_index = frame_idx;
-                out_results->qIndex      = qIndex;
-
-                svt_post_full_object(out_results_wrapper);
-
-                svt_block_on_semaphore(pcs->tpl_disp_done_semaphore); // we can do all in // ?
+            // TPL dispenser kernel
+            if (svt_get_empty_object(context_ptr->sbo_output_fifo_ptr, &out_results_wrapper) != SVT_ErrorNone) {
+                return;
             }
+
+            TplDispResults* out_results = (TplDispResults*)out_results_wrapper->object_ptr;
+            // out_results->pcs_wrapper = pcs->p_pcs_wrapper_ptr;
+            out_results->pcs              = pcs;
+            out_results->input_type       = TPL_TASKS_MDC_INPUT;
+            out_results->tile_group_index = /*tile_group_idx*/ 0;
+
+            out_results->frame_index = frame_idx;
+            out_results->qIndex      = qIndex;
+
+            svt_post_full_object(out_results_wrapper);
+
+            svt_block_on_semaphore(pcs->tpl_disp_done_semaphore); // we can do all in // ?
         }
     }
 
