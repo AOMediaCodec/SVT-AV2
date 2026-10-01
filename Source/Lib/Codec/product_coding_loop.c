@@ -130,8 +130,6 @@ static void update_ctx_na_from_blk(PictureControlSet* pcs, ModeDecisionContext* 
     const int        bheight_uv      = block_size_high[bsize_uv];
     const bool       has_chroma      = pc_tree->chroma_ref_info.is_chroma_ref;
 
-    const int is_inter = SV1_is_inter_block(&ctx->blk_ptr->block_mi);
-
     const uint16_t tile_idx = ctx->tile_index;
 
     PARTITION_CONTEXT above = partition_context_lookup[av1_to_av2_bsize[bsize]].above;
@@ -2281,7 +2279,7 @@ static void md_stage_1(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
     ModeDecisionCandidateBuffer** cand_bf_ptr_array = &(ctx->cand_bf_ptr_array[0]);
 
     // Set MD Staging full_loop_core settings
-    ctx->mds_do_txs = false;
+    ctx->mds_do_txs = ctx->txs_ctrls.enabled;
     ctx->mds_do_txt = false;
 
     ctx->mds_do_spatial_sse       = ctx->spatial_sse_ctrls.level <= SSSE_MDS1;
@@ -2307,7 +2305,7 @@ static void md_stage_2(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
     // If IFS is set to MDS1, but MDS1 is bypassed, perform IFS in MDS2 instead. Note if ctx->perform_mds1 is false, MDS2 is also skipped
     ctx->mds_do_ifs         = (ctx->ifs_ctrls.level == IFS_MDS2 ||
                                (ctx->ifs_ctrls.level == IFS_MDS1 && (!ctx->perform_mds1 || ctx->bypass_md_stage_1)));
-    ctx->mds_do_txs         = false;
+    ctx->mds_do_txs         = ctx->txs_ctrls.enabled;
     ctx->mds_do_rdoq        = false;
     ctx->mds_do_tcq         = false;
     ctx->mds_do_spatial_sse = ctx->spatial_sse_ctrls.level <= SSSE_MDS2;
