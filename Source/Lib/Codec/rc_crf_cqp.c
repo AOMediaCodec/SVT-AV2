@@ -282,7 +282,8 @@ static void get_intra_q_and_bounds(PictureParentControlSet* ppcs, RATE_CONTROL* 
     } else if (rc->this_key_frame_forced) {
         int    qindex         = rc->last_boosted_qindex;
         double last_boosted_q = svt_av2_convert_qindex_to_q(qindex, bit_depth);
-        int    delta_qindex   = svt_av2_compute_qdelta(last_boosted_q, last_boosted_q * 0.50, bit_depth);
+        int    delta_qindex   = svt_av2_compute_qdelta(
+            last_boosted_q, last_boosted_q * 0.50, active_best_quality, active_worst_quality, bit_depth);
         active_best_quality   = AOMMAX(qindex + delta_qindex, rc->best_quality);
     } else {
         double q_adj_factor = 1.0;
@@ -298,7 +299,8 @@ static void get_intra_q_and_bounds(PictureParentControlSet* ppcs, RATE_CONTROL* 
         }
 
         double q_val = svt_av2_convert_qindex_to_q(active_best_quality, bit_depth);
-        active_best_quality += svt_av2_compute_qdelta(q_val, q_val * q_adj_factor, bit_depth);
+        active_best_quality += svt_av2_compute_qdelta(
+            q_val, q_val * q_adj_factor, active_best_quality, active_worst_quality, bit_depth);
     }
 
     *active_best  = active_best_quality;

@@ -358,39 +358,22 @@ static void cyclic_sb_qp_derivation(PictureControlSet* pcs) {
     }
 }
 
-static int svt_av2_get_deltaq_offset(SvtBitDepth bit_depth, int qindex,
-                                     int base_y_dc_delta_q,
-                                     double beta, bool is_intra) {
+static int svt_av2_get_deltaq_offset(SvtBitDepth bit_depth, int qindex, int base_y_dc_delta_q, double beta) {
     assert(beta > 0.0);
-    int q = svt_aom_dc_quant_qtx(qindex, 0, base_y_dc_delta_q, bit_depth);
-    int newq;
-    // use a less aggressive action when lowering the q for non I_slice
-    if (!is_intra && beta > 1) {
-        newq = (int)rint(q / sqrt(sqrt(beta)));
-    } else {
-        newq = (int)rint(q / sqrt(beta));
-    }
-    int orig_qindex = qindex;
-    if (newq == q) {
-        return 0;
-    }
+    int       q           = av2_dc_quant_QTX(qindex, 0, base_y_dc_delta_q, bit_depth);
+    int       newq        = (int)rint(q / sqrt(beta));
+    int       orig_qindex = qindex;
+    const int max_qindex  = MAXQ_FOR_GIVEN_BIT_DEPTH(bit_depth);
     if (newq < q) {
-        while (qindex > MINQ) {
+        do {
             qindex--;
-            q = svt_aom_dc_quant_qtx(qindex, 0, base_y_dc_delta_q, bit_depth);
-            if (newq >= q) {
-                break;
-            }
-        }
+            q = av2_dc_quant_QTX(qindex, 0, base_y_dc_delta_q, bit_depth);
+        } while (newq < q && qindex > 0);
     } else {
-        // @Madhu this needs to changed to support MAXQ
-        while (qindex < MAXQ_8_BITS) {
+        do {
             qindex++;
-            q = svt_aom_dc_quant_qtx(qindex, 0, base_y_dc_delta_q, bit_depth);
-            if (newq <= q) {
-                break;
-            }
-        }
+            q = av2_dc_quant_QTX(qindex, 0, base_y_dc_delta_q, bit_depth);
+        } while (newq > q && qindex < max_qindex);
     }
     return qindex - orig_qindex;
 }
@@ -480,11 +463,8 @@ void svt_aom_sb_qp_derivation_tpl_la(PictureControlSet* pcs) {
         for (uint32_t sb_addr = 0; sb_addr < sb_cnt; ++sb_addr) {
             SuperBlock* sb_ptr = pcs->sb_ptr_array[sb_addr];
             double      beta   = ppcs->pa_me_data->tpl_beta[sb_addr];
-            int offset = svt_av2_get_deltaq_offset(scs->static_config.encoder_bit_depth,
-                                                   sb_ptr->qindex,
-                                                   scs->base_y_dc_delta_q,
-                                                   beta,
-                                                   ppcs->slice_type == I_SLICE);
+            int         offset = svt_av2_get_deltaq_offset(
+                scs->static_config.encoder_bit_depth, sb_ptr->qindex, scs->base_y_dc_delta_q, beta);
             offset = AOMMIN(offset, 9 * 4 - 1);
             offset = AOMMAX(offset, -9 * 4 + 1);
 

@@ -214,7 +214,8 @@ static int adjust_q_cbr_flat(PictureParentControlSet* ppcs, int q) {
                 int    bit_depth    = scs->static_config.encoder_bit_depth;
                 double q_adj_factor = 1.0 + 0.5 * tanh(4.0 * delta);
                 double q_val        = svt_av2_convert_qindex_to_q(q, bit_depth);
-                q += svt_av2_compute_qdelta(q_val, q_val * q_adj_factor, bit_depth);
+                q += svt_av2_compute_qdelta(
+                    q_val, q_val * q_adj_factor, rc->best_quality, rc->worst_quality, bit_depth);
             } else if (rc->q_1_frame - q > 0 && delta > 0.1 &&
                        rc->buffer_level < AOMMIN(rc->maximum_buffer_size, rc->optimal_buffer_level << 1)) {
                 q = (3 * q + rc->q_1_frame) >> 2;
@@ -263,7 +264,8 @@ static int adjust_q_cbr(PictureParentControlSet* ppcs, int q) {
                 int    bit_depth    = scs->static_config.encoder_bit_depth;
                 double q_adj_factor = 1.0 + 0.5 * tanh(4.0 * delta);
                 double q_val        = svt_av2_convert_qindex_to_q(q, bit_depth);
-                q += svt_av2_compute_qdelta(q_val, q_val * q_adj_factor, bit_depth);
+                q += svt_av2_compute_qdelta(
+                    q_val, q_val * q_adj_factor, rc->best_quality, rc->worst_quality, bit_depth);
             }
         }
         // Make sure q is between oscillating Qs to prevent resonance.
@@ -904,7 +906,8 @@ static int calc_active_best_quality_no_stats_cbr(PictureControlSet* pcs, int act
             // Convert the adjustment factor to a qindex delta
             // on active_best_quality.
             q_val = svt_av2_convert_qindex_to_q(active_best_quality, bit_depth);
-            active_best_quality += svt_av2_compute_qdelta(q_val, q_val * q_adj_factor, bit_depth);
+            active_best_quality += svt_av2_compute_qdelta(
+                q_val, q_val * q_adj_factor, rc->best_quality, rc->worst_quality, bit_depth);
         }
     } else {
         if (scs->use_flat_ipp) {

@@ -264,7 +264,8 @@ void svt_av2_rc_postencode_update(struct PictureParentControlSet* ppcs);
 
 // common stuff
 void    svt_av2_rc_init(struct SequenceControlSet* scs);
-int32_t svt_av2_compute_qdelta(double qstart, double qtarget, SvtBitDepth bit_depth);
+int32_t svt_av2_compute_qdelta(double qstart, double qtarget, int best_quality, int worst_quality,
+                               SvtBitDepth bit_depth);
 double  svt_av2_convert_qindex_to_q(int32_t qindex, SvtBitDepth bit_depth);
 int     svt_av2_calculate_boost_bits(int frame_count, int boost, int64_t total_group_bits);
 int     svt_av2_compute_deltaq(struct PictureParentControlSet* ppcs, int q, double rate_ratio_qdelta);
