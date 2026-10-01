@@ -293,11 +293,14 @@ void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_
         // prediction. We want to point to the chroma reference block in that
         // region, which is the bottom-right-most mi unit.
         // This leads to the following offsets:
-        xd->chroma_above_mbmi = (xd->chroma_up_available && chroma_ref)
+        // AV2 3-way/4-way can place a 2+ mi tall (wide) block on an odd row (col): keep the read in the tile
+        xd->chroma_above_mbmi = (xd->chroma_up_available && chroma_ref &&
+                                 mi_row - (mi_row & ss_y) > xd->tile.mi_row_start)
             ? xd->mi[base_mbmi_offset - xd->mi_stride + ss_x]
             : NULL;
 
-        xd->chroma_left_mbmi = (xd->chroma_left_available && chroma_ref)
+        xd->chroma_left_mbmi = (xd->chroma_left_available && chroma_ref &&
+                                mi_col - (mi_col & ss_x) > xd->tile.mi_col_start)
             ? xd->mi[base_mbmi_offset + ss_y * xd->mi_stride - 1]
             : NULL;
     }

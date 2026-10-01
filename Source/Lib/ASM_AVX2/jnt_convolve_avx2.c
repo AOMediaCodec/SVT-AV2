@@ -2347,7 +2347,7 @@ void svt_av2_jnt_convolve_y_avx2(const uint8_t* src, int32_t src_stride, uint8_t
                                                                                           jnt_convolve_y_6tap_avx2,
                                                                                           NULL,
                                                                                           jnt_convolve_y_8tap_avx2};
-    const int32_t                    tap_y = get_convolve_tap(filter_params_y->filter_ptr);
+    const int32_t                    tap_y = get_jnt_convolve_tap_y(filter_params_y->filter_ptr, w);
 
     (void)filter_params_x;
     (void)subpel_x_q4;
