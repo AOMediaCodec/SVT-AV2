@@ -168,41 +168,42 @@ SvtErrorType svt_aom_rate_control_context_ctor(ThreadContext* thread_ctx, const 
 }
 
 double svt_av2_convert_qindex_to_q(int32_t qindex, SvtBitDepth bit_depth) {
-    // Convert the index to a real Q value (scaled down to match old Q values)
+    // Convert the index to a real Q value normalized for unitary transforms.
     switch (bit_depth) {
-    case SVT_EIGHT_BIT:
-        return svt_aom_ac_quant_qtx(qindex, 0, bit_depth) / (4.0 * (1 << QUANT_TABLE_BITS));
-    case SVT_TEN_BIT:
-        return svt_aom_ac_quant_qtx(qindex, 0, bit_depth) / (16.0 * (1 << QUANT_TABLE_BITS));
-    case SVT_TWELVE_BIT:
-        return svt_aom_ac_quant_qtx(qindex, 0, bit_depth) / (64.0 * (1 << QUANT_TABLE_BITS));
+    case AVM_BITS_8:
+        return av2_ac_quant_QTX(qindex, 0, 0, bit_depth) / (8.0 * (1 << QUANT_TABLE_BITS));
+    case AVM_BITS_10:
+        return av2_ac_quant_QTX(qindex, 0, 0, bit_depth) / (32.0 * (1 << QUANT_TABLE_BITS));
+    case AVM_BITS_12:
+        return av2_ac_quant_QTX(qindex, 0, 0, bit_depth) / (128.0 * (1 << QUANT_TABLE_BITS));
+
     default:
-        assert(0 && "bit_depth should be SVT_EIGHT_BIT, SVT_TEN_BIT or SVT_TWELVE_BIT");
+        assert(0 && "bit_depth should be AVM_BITS_8, AVM_BITS_10 or AVM_BITS_12");
         return -1.0;
     }
 }
 
-int32_t svt_av2_compute_qdelta(double qstart, double qtarget, SvtBitDepth bit_depth) {
-    int32_t start_index  = MAXQ;
-    int32_t target_index = MAXQ;
-    int32_t i;
-
-    // Convert the average q value to an index.
-    for (i = MIN_Q_INDEX; i < (int32_t)(MAX_Q_INDEX + MAXQ_OFFSET * (bit_depth - SVT_EIGHT_BIT)); ++i) {
-        start_index = i;
-        if (svt_av2_convert_qindex_to_q(i, bit_depth) >= qstart) {
-            break;
+static int av2_find_qindex(double desired_q, avm_bit_depth_t bit_depth, int best_qindex, int worst_qindex) {
+    assert(best_qindex <= worst_qindex);
+    int low  = best_qindex;
+    int high = worst_qindex;
+    while (low < high) {
+        const int    mid   = (low + high) >> 1;
+        const double mid_q = svt_av2_convert_qindex_to_q(mid, bit_depth);
+        if (mid_q < desired_q) {
+            low = mid + 1;
+        } else {
+            high = mid;
         }
     }
+    assert(low == high);
+    assert(svt_av2_convert_qindex_to_q(low, bit_depth) >= desired_q || low == worst_qindex);
+    return low;
+}
 
-    // Convert the q target to an index
-    for (i = MIN_Q_INDEX; i < (int32_t)(MAX_Q_INDEX + MAXQ_OFFSET * (bit_depth - SVT_EIGHT_BIT)); ++i) {
-        target_index = i;
-        if (svt_av2_convert_qindex_to_q(i, bit_depth) >= qtarget) {
-            break;
-        }
-    }
-
+int svt_av2_compute_qdelta(double qstart, double qtarget, int best_quality, int worst_quality, SvtBitDepth bit_depth) {
+    const int start_index  = av2_find_qindex(qstart, bit_depth, best_quality, worst_quality);
+    const int target_index = av2_find_qindex(qtarget, bit_depth, best_quality, worst_quality);
     return target_index - start_index;
 }
 
@@ -304,20 +305,20 @@ const rate_factor_level svt_av2_rate_factor_levels[SVT_AV2_FRAME_UPDATE_TYPES] =
 };
 
 int svt_av2_get_q_index_from_qstep_ratio(int leaf_qindex, double qstep_ratio, int bit_depth) {
-    const double leaf_qstep = svt_aom_dc_quant_qtx(leaf_qindex, 0, 0, bit_depth);
+    const double leaf_qstep   = av2_dc_quant_QTX(leaf_qindex, 0, 0, bit_depth);
     double target_qstep = leaf_qstep * qstep_ratio;
     int    qindex;
     if (qstep_ratio < 1.0) {
         for (qindex = leaf_qindex; qindex > MINQ; --qindex) {
-            const double qstep = svt_aom_dc_quant_qtx(qindex, 0, 0, bit_depth);
+            const double qstep = av2_dc_quant_QTX(qindex, 0, 0, bit_depth);
             if (qstep <= target_qstep) {
                 break;
             }
         }
     } else {
-        // @Madhu this needs to changed to support MAXQ
-        for (qindex = leaf_qindex; qindex <= MAXQ_8_BITS; ++qindex) {
-            const double qstep = svt_aom_dc_quant_qtx(qindex, 0, 0, bit_depth);
+        const int max_qindex = MAXQ_FOR_GIVEN_BIT_DEPTH(bit_depth);
+        for (qindex = leaf_qindex; qindex <= max_qindex; ++qindex) {
+            const double qstep = av2_dc_quant_QTX(qindex, 0, 0, bit_depth);
             if (qstep >= target_qstep) {
                 break;
             }

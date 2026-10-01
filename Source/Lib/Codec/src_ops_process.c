@@ -1313,7 +1313,8 @@ static void tpl_mc_flow_dispenser(EncodeContext* enc_ctx, SequenceControlSet* sc
 
     int32_t qIndex = scs->static_config.qp;
 
-    qIndex = AOMMIN(MAXQ, qIndex);
+    const int max_qindex = MAXQ;
+    qIndex               = AOMMIN(max_qindex, qIndex);
 
     if (pcs->tpl_ctrls.enable_tpl_qps) {
         static const double delta_rate_new[7][6] = {
@@ -1328,10 +1329,14 @@ static void tpl_mc_flow_dispenser(EncodeContext* enc_ctx, SequenceControlSet* sc
         q_val = svt_av2_convert_qindex_to_q(qIndex, 8);
         int32_t delta_qindex;
         if (pcs->tpl_data.tpl_slice_type == I_SLICE) {
-            delta_qindex = svt_av2_compute_qdelta(q_val, q_val * 0.25, 8);
+            delta_qindex = svt_av2_compute_qdelta(q_val, q_val * 0.25, 0, max_qindex, 8);
         } else {
             delta_qindex = svt_av2_compute_qdelta(
-                q_val, q_val * delta_rate_new[pcs->hierarchical_levels][pcs->tpl_data.tpl_temporal_layer_index], 8);
+                q_val,
+                q_val * delta_rate_new[pcs->hierarchical_levels][pcs->tpl_data.tpl_temporal_layer_index],
+                0,
+                max_qindex,
+                8);
         }
         qIndex = (qIndex + delta_qindex);
     }
