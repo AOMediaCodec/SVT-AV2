@@ -3064,7 +3064,7 @@ void svt_aom_set_cctx_controls(ModeDecisionContext* ctx, uint8_t cctx_level) {
 uint8_t svt_aom_get_txs_level_default(EncMode enc_mode) {
     uint8_t txs_level;
 
-    if (enc_mode <= ENC_M1) {
+    if (enc_mode <= ENC_MR) {
         txs_level = 1;
     } else {
         txs_level = 0;
@@ -3076,7 +3076,7 @@ uint8_t svt_aom_get_txs_level_default(EncMode enc_mode) {
 uint8_t svt_aom_get_txs_level_rtc(EncMode enc_mode) {
     uint8_t txs_level;
 
-    if (enc_mode <= ENC_M1) {
+    if (enc_mode <= ENC_MR) {
         txs_level = 1;
     } else {
         txs_level = 0;
@@ -3088,7 +3088,7 @@ uint8_t svt_aom_get_txs_level_rtc(EncMode enc_mode) {
 uint8_t svt_aom_get_txs_level_allintra(EncMode enc_mode) {
     uint8_t txs_level;
 
-    if (enc_mode <= ENC_M1) {
+    if (enc_mode <= ENC_MR) {
         txs_level = 1;
     } else {
         txs_level = 0;
