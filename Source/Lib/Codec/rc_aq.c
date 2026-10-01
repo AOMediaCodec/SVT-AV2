@@ -22,42 +22,53 @@
 // These functions use formulaic calculations to make playing with the
 // quantizer tables easier. If necessary they can be replaced by lookup
 // tables if and when things settle down in the experimental Bitstream
+
+// Fixed-point (Q8.8) counterpart of svt_av2_convert_qindex_to_q().
 int32_t svt_av2_convert_qindex_to_q_fp8(int32_t qindex, SvtBitDepth bit_depth) {
-    // Convert the index to a real Q value (scaled down to match old Q values)
+    int32_t denom_log2;
     switch (bit_depth) {
     case SVT_EIGHT_BIT:
-        return svt_aom_ac_quant_qtx(qindex, 0, bit_depth) << (6 - QUANT_TABLE_BITS);
+        denom_log2 = 3 + QUANT_TABLE_BITS;
+        break;
     case SVT_TEN_BIT:
-        return svt_aom_ac_quant_qtx(qindex, 0, bit_depth) << (4 - QUANT_TABLE_BITS);
+        denom_log2 = 5 + QUANT_TABLE_BITS;
+        break;
     case SVT_TWELVE_BIT:
-        return svt_aom_ac_quant_qtx(qindex, 0, bit_depth) << (3 - QUANT_TABLE_BITS);
+        denom_log2 = 7 + QUANT_TABLE_BITS;
+        break;
     default:
         assert(0 && "bit_depth should be SVT_EIGHT_BIT, SVT_TEN_BIT or SVT_TWELVE_BIT");
         return -1;
     }
+    // The widest quantizer (12-bit, MAXQ) is 983040, so the << 8 cannot overflow int32_t.
+    return ROUND_POWER_OF_TWO(av2_ac_quant_QTX(qindex, 0, 0, bit_depth) << 8, denom_log2);
 }
 
-int32_t svt_av2_compute_qdelta_fp(int32_t qstart_fp8, int32_t qtarget_fp8, SvtBitDepth bit_depth) {
-    int32_t start_index  = MAXQ;
-    int32_t target_index = MAXQ;
-    int32_t i;
-
-    // Convert the average q value to an index.
-    for (i = MIN_Q_INDEX; i < (int32_t)(MAX_Q_INDEX + MAXQ_OFFSET * (bit_depth - SVT_EIGHT_BIT)); ++i) {
-        start_index = i;
-        if (svt_av2_convert_qindex_to_q_fp8(i, bit_depth) >= qstart_fp8) {
-            break;
+// Fixed-point counterpart of av2_find_qindex(): the smallest qindex in [best_qindex, worst_qindex]
+// whose normalized Q is >= desired_q_fp8.
+static int32_t av2_find_qindex_fp8(int32_t desired_q_fp8, SvtBitDepth bit_depth, int32_t best_qindex,
+                                   int32_t worst_qindex) {
+    assert(best_qindex <= worst_qindex);
+    int32_t low  = best_qindex;
+    int32_t high = worst_qindex;
+    while (low < high) {
+        const int32_t mid   = (low + high) >> 1;
+        const int32_t mid_q = svt_av2_convert_qindex_to_q_fp8(mid, bit_depth);
+        if (mid_q < desired_q_fp8) {
+            low = mid + 1;
+        } else {
+            high = mid;
         }
     }
+    assert(low == high);
+    assert(svt_av2_convert_qindex_to_q_fp8(low, bit_depth) >= desired_q_fp8 || low == worst_qindex);
+    return low;
+}
 
-    // Convert the q target to an index
-    for (i = MIN_Q_INDEX; i < (int32_t)(MAX_Q_INDEX + MAXQ_OFFSET * (bit_depth - SVT_EIGHT_BIT)); ++i) {
-        target_index = i;
-        if (svt_av2_convert_qindex_to_q_fp8(i, bit_depth) >= qtarget_fp8) {
-            break;
-        }
-    }
-
+int32_t svt_av2_compute_qdelta_fp(int32_t qstart_fp8, int32_t qtarget_fp8, int32_t best_quality, int32_t worst_quality,
+                                  SvtBitDepth bit_depth) {
+    const int32_t start_index  = av2_find_qindex_fp8(qstart_fp8, bit_depth, best_quality, worst_quality);
+    const int32_t target_index = av2_find_qindex_fp8(qtarget_fp8, bit_depth, best_quality, worst_quality);
     return target_index - start_index;
 }
 
@@ -151,16 +162,19 @@ static int av1_get_deltaq_sb_variance_boost(uint16_t base_q_idx, uint16_t* varia
     }
     qstep_ratio = CLIP3(1, VAR_BOOST_MAX_QSTEP_RATIO_BOOST, qstep_ratio);
 
-    int32_t base_q   = svt_av2_convert_qindex_to_q_fp8(base_q_idx, bit_depth);
-    int32_t target_q = (int32_t)(base_q / qstep_ratio);
-    int32_t boost    = 0;
+    int32_t   base_q     = svt_av2_convert_qindex_to_q_fp8(base_q_idx, bit_depth);
+    int32_t   target_q   = (int32_t)(base_q / qstep_ratio);
+    int32_t   boost      = 0;
+    const int max_qindex = MAXQ_FOR_GIVEN_BIT_DEPTH(bit_depth);
 
     switch (curve) {
     case 2: /* still picture boost, tuned for SSIMULACRA2 performance on CID22 */
-        boost = (int32_t)((base_q_idx + 544) * -svt_av2_compute_qdelta_fp(base_q, target_q, bit_depth) / (255 + 1024));
+        boost = (int32_t)((base_q_idx + 544) *
+                          -svt_av2_compute_qdelta_fp(base_q, target_q, MINQ, max_qindex, bit_depth) / (255 + 1024));
         break;
     default: /* curve 0 & 1 boost (default) */
-        boost = (int32_t)((base_q_idx + 40) * -svt_av2_compute_qdelta_fp(base_q, target_q, bit_depth) / (255 + 40));
+        boost = (int32_t)((base_q_idx + 40) *
+                          -svt_av2_compute_qdelta_fp(base_q, target_q, MINQ, max_qindex, bit_depth) / (255 + 40));
         break;
     }
     boost = AOMMIN(VAR_BOOST_MAX_DELTAQ_RANGE, boost);
