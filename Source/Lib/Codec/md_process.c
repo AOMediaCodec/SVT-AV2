@@ -17,7 +17,7 @@
 #include "enc_mode_config.h"
 #include "common_utils.h"
 #include "coding_loop.h"
-#include "entropy_coding.h" // for av2_to_av1_bsize[]
+#include "entropy_coding.h"
 #include "avm_compat/av2/encoder/block.h"
 #include "avm_compat/av2/encoder/rd.h"
 

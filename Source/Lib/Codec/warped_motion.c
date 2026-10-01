@@ -365,15 +365,15 @@ int svt_is_affine_shear_allowed(int16_t alpha, int16_t beta, int16_t gamma, int1
     }
 }
 
-static int find_affine_int(int np, const int* pts1, const int* pts2, BlockSize bsize, Mv mv, WarpedMotionParams* wm,
+static int find_affine_int(int np, const int* pts1, const int* pts2, BLOCK_SIZE bsize, Mv mv, WarpedMotionParams* wm,
                            int mi_row, int mi_col) {
     int32_t A[2][2] = {{0, 0}, {0, 0}};
     int32_t bx[2]   = {0, 0};
     int32_t by[2]   = {0, 0};
     int     i;
 
-    const int bw   = SV1_block_size_wide[bsize];
-    const int bh   = SV1_block_size_high[bsize];
+    const int bw   = block_size_wide[bsize];
+    const int bh   = block_size_high[bsize];
     const int rsuy = (AOMMAX(bh, MI_SIZE) / 2 - 1);
     const int rsux = (AOMMAX(bw, MI_SIZE) / 2 - 1);
     const int suy  = rsuy * 8;
@@ -473,7 +473,7 @@ static int find_affine_int(int np, const int* pts1, const int* pts2, BlockSize b
     return 0;
 }
 
-bool svt_find_projection(int np, int* pts1, int* pts2, BlockSize bsize, Mv mv, WarpedMotionParams* wm_params,
+bool svt_find_projection(int np, int* pts1, int* pts2, BLOCK_SIZE bsize, Mv mv, WarpedMotionParams* wm_params,
                          int mi_row, int mi_col) {
     if (find_affine_int(np, pts1, pts2, bsize, mv, wm_params, mi_row, mi_col)) {
         return 1;
@@ -935,9 +935,9 @@ int svt_get_shear_params(WarpedMotionParams* wm) {
 }
 
 // Select samples according to the motion vector difference.
-uint8_t svt_aom_select_samples(Mv mv, int* pts, int* pts_inref, int len, BlockSize bsize) {
-    const int bw     = SV1_block_size_wide[bsize];
-    const int bh     = SV1_block_size_high[bsize];
+uint8_t svt_aom_select_samples(Mv mv, int* pts, int* pts_inref, int len, BLOCK_SIZE bsize) {
+    const int bw     = block_size_wide[bsize];
+    const int bh     = block_size_high[bsize];
     const int thresh = clamp(AOMMAX(bw, bh), 16, 112);
     uint8_t   ret    = 0;
 

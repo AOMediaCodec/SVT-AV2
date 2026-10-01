@@ -218,10 +218,10 @@ static void correspondence_from_mvs(PictureParentControlSet* pcs, Correspondence
     const int      block_size        = 64 >> mv_search_lvl;
     const int      blocks_per_line   = 1 << mv_search_lvl;
     const int      num_blocks_per_sb = blocks_per_line * blocks_per_line;
-    const BlockSize bsize             = mv_search_lvl == MV_64x64 ? SV1_BLOCK_64X64
-        : mv_search_lvl == MV_32x32                               ? SV1_BLOCK_32X32
-        : mv_search_lvl == MV_16x16                               ? SV1_BLOCK_16X16
-                                                                  : SV1_BLOCK_8X8 /*MV_8x8*/;
+    const BLOCK_SIZE bsize             = mv_search_lvl == MV_64x64 ? BLOCK_64X64
+        : mv_search_lvl == MV_32x32                                ? BLOCK_32X32
+        : mv_search_lvl == MV_16x16                                ? BLOCK_16X16
+                                                                   : BLOCK_8X8 /*MV_8x8*/;
     const uint16_t pic_b64_width     = (uint16_t)((pcs->aligned_width + pcs->scs->b64_size - 1) / pcs->scs->b64_size);
     const uint16_t pic_b64_height    = (uint16_t)((pcs->aligned_height + pcs->scs->b64_size - 1) / pcs->scs->b64_size);
     assert(pcs->b64_total_count == pic_b64_width * pic_b64_height);

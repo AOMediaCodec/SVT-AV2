@@ -44,7 +44,7 @@ extern const uint8_t sm_weight_arrays[2 * MAX_BLOCK_DIM];
 
 int32_t svt_aom_use_intra_edge_upsample(int32_t bs0, int32_t bs1, int32_t delta, int32_t type);
 
-BlockSize svt_aom_scale_chroma_bsize(BlockSize bsize, int32_t subsampling_x, int32_t subsampling_y);
+BLOCK_SIZE svt_aom_scale_chroma_bsize(BLOCK_SIZE bsize, int32_t subsampling_x, int32_t subsampling_y);
 
 int32_t svt_aom_intra_edge_filter_strength(int32_t bs0, int32_t bs1, int32_t delta, int32_t type);
 
@@ -79,11 +79,11 @@ int                  svt_aom_is_smooth(const BlockModeInfo* mbmi, int plane);
 extern const uint8_t extend_modes[SV1_INTRA_MODES];
 
 /* TODO: Need to harmonize with fun from EbAdaptiveMotionVectorPrediction.c */
-int32_t svt_aom_intra_has_top_right(BlockSize sb_size, BlockSize bsize, int32_t mi_row, int32_t mi_col,
+int32_t svt_aom_intra_has_top_right(BLOCK_SIZE sb_size, BLOCK_SIZE bsize, int32_t mi_row, int32_t mi_col,
                                     int32_t top_available, int32_t right_available, PartitionType partition,
                                     TxSize txsz, int32_t row_off, int32_t col_off, int32_t ss_x, int32_t ss_y);
 
-int32_t svt_aom_intra_has_bottom_left(BlockSize sb_size, BlockSize bsize, int32_t mi_row, int32_t mi_col,
+int32_t svt_aom_intra_has_bottom_left(BLOCK_SIZE sb_size, BLOCK_SIZE bsize, int32_t mi_row, int32_t mi_col,
                                       int32_t bottom_available, int32_t left_available, PartitionType partition,
                                       TxSize txsz, int32_t row_off, int32_t col_off, int32_t ss_x, int32_t ss_y);
 
@@ -114,8 +114,8 @@ static INLINE int32_t av1_is_directional_mode(PredictionMode mode) {
     return mode >= SV1_V_PRED && mode <= SV1_D67_PRED;
 }
 
-static INLINE bool av1_use_angle_delta(BlockSize bsize) {
-    return bsize >= SV1_BLOCK_8X8;
+static INLINE bool av1_use_angle_delta(BLOCK_SIZE bsize) {
+    return bsize >= BLOCK_8X8;
 }
 
 #ifdef __cplusplus

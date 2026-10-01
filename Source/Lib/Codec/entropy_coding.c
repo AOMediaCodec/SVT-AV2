@@ -124,7 +124,7 @@ const uint8_t SV1_eob_to_pos_large[17] = {
 
 void svt_aom_get_txb_ctx(PictureControlSet* pcs, const int32_t plane,
                          NeighborArrayUnit* dc_sign_level_coeff_neighbor_array, uint32_t blk_org_x, uint32_t blk_org_y,
-                         const BlockSize plane_bsize, const TxSize tx_size, int16_t* const txb_skip_ctx,
+                         const BLOCK_SIZE plane_bsize, const TxSize tx_size, int16_t* const txb_skip_ctx,
                          int16_t* const dc_sign_ctx) {
     uint32_t dc_sign_lvl_coeff_left_neighbor_idx = get_neighbor_array_unit_left_index(
         dc_sign_level_coeff_neighbor_array, blk_org_y);
@@ -238,8 +238,7 @@ void svt_aom_get_txb_ctx(PictureControlSet* pcs, const int32_t plane,
             } while (++k < txb_h_unit);
         }
         const int32_t ctx_base   = ((ctx_base_left != 0) + (ctx_base_top != 0));
-        const int32_t ctx_offset = (svt_num_pels_log2_lookup[plane_bsize] >
-                                    svt_num_pels_log2_lookup[txsize_to_bsize[tx_size]])
+        const int32_t ctx_offset = (num_pels_log2_lookup[plane_bsize] > num_pels_log2_lookup[txsize_to_bsize[tx_size]])
             ? 10
             : 7;
         *txb_skip_ctx            = (int16_t)(ctx_base + ctx_offset);
@@ -635,11 +634,11 @@ void SV1_set_mi_row_col(PictureControlSet* pcs, MacroBlockD* xd, SV1_TileInfo* t
     }
 }
 
-static INLINE int svt_aom_get_segment_id(Av1Common* cm, const uint8_t* segment_ids, BlockSize bsize, int mi_row,
+static INLINE int svt_aom_get_segment_id(Av1Common* cm, const uint8_t* segment_ids, BLOCK_SIZE bsize, int mi_row,
                                          int mi_col) {
     const int mi_offset = mi_row * cm->mi_cols + mi_col;
-    const int bw        = SV1_mi_size_wide[bsize];
-    const int bh        = SV1_mi_size_high[bsize];
+    const int bw        = mi_size_wide[bsize];
+    const int bh        = mi_size_high[bsize];
     const int xmis      = AOMMIN(cm->mi_cols - mi_col, bw);
     const int ymis      = AOMMIN(cm->mi_rows - mi_row, bh);
     int       x, y, segment_id = MAX_SEGMENTS;
@@ -670,15 +669,15 @@ int svt_av2_get_spatial_seg_prediction(PictureControlSet* pcs, MacroBlockD* xd, 
     //    SVT_LOG("Left available = %d, Up Available = %d ", left_available, up_available);
 
     if ((up_available) && (left_available)) {
-        prev_ul = svt_aom_get_segment_id(cm, segmentation_map->data, SV1_BLOCK_4X4, mi_row - 1, mi_col - 1);
+        prev_ul = svt_aom_get_segment_id(cm, segmentation_map->data, BLOCK_4X4, mi_row - 1, mi_col - 1);
     }
 
     if (up_available) {
-        prev_u = svt_aom_get_segment_id(cm, segmentation_map->data, SV1_BLOCK_4X4, mi_row - 1, mi_col - 0);
+        prev_u = svt_aom_get_segment_id(cm, segmentation_map->data, BLOCK_4X4, mi_row - 1, mi_col - 0);
     }
 
     if (left_available) {
-        prev_l = svt_aom_get_segment_id(cm, segmentation_map->data, SV1_BLOCK_4X4, mi_row - 0, mi_col - 1);
+        prev_l = svt_aom_get_segment_id(cm, segmentation_map->data, BLOCK_4X4, mi_row - 0, mi_col - 1);
     }
 
     // Pick CDF index based on number of matching/out-of-bounds segment IDs.
@@ -724,15 +723,15 @@ int svt_av2_neg_interleave(int x, int ref, int max) {
     }
 }
 
-void svt_av2_update_segmentation_map(PictureControlSet* pcs, BlockSize bsize, uint32_t blk_org_x, uint32_t blk_org_y,
+void svt_av2_update_segmentation_map(PictureControlSet* pcs, BLOCK_SIZE bsize, uint32_t blk_org_x, uint32_t blk_org_y,
                                      uint8_t segment_id) {
     Av1Common* cm          = pcs->ppcs->av1_cm;
     uint8_t*   segment_ids = pcs->segmentation_neighbor_map->data;
     uint32_t   mi_col      = blk_org_x >> MI_SIZE_LOG2;
     uint32_t   mi_row      = blk_org_y >> MI_SIZE_LOG2;
     const int  mi_offset   = mi_row * cm->mi_cols + mi_col;
-    const int  bw          = SV1_mi_size_wide[bsize];
-    const int  bh          = SV1_mi_size_high[bsize];
+    const int  bw          = mi_size_wide[bsize];
+    const int  bh          = mi_size_high[bsize];
     const int  xmis        = AOMMIN((int)(cm->mi_cols - mi_col), bw);
     const int  ymis        = AOMMIN((int)(cm->mi_rows - mi_row), bh);
     int        x, y;
@@ -750,7 +749,7 @@ int svt_aom_is_interintra_allowed(const MbModeInfo* mbmi) {
         svt_aom_is_interintra_allowed_ref(mbmi->block_mi.ref_frame);
 }
 
-int svt_aom_is_interintra_wedge_used(BlockSize bsize);
+int svt_aom_is_interintra_wedge_used(BLOCK_SIZE bsize);
 
 //------------- AV2 section : other files --------
 static AVM_INLINE void av2_write_coeffs_txb_facade(avm_writer* w, const AV2_COMMON* cm, MACROBLOCK* const x,
@@ -3740,7 +3739,7 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
         if (xd->lossless[segment_id]) {
             const int is_fsc = xd->mi[0]->fsc_mode[xd->tree_type == CHROMA_PART];
             if (bsize > BLOCK_4X4 && (is_inter_tx || (!is_inter_tx && is_fsc)) && !skip_txfm) {
-                const int bsize_group = svt_size_group_lookup[bsize];
+                const int bsize_group = size_group_lookup[bsize];
                 avm_write_symbol(
                     w, mbmi->tx_size != TX_4X4, xd->tile_ctx->lossless_tx_size_cdf[bsize_group][is_inter_tx], 2);
             }

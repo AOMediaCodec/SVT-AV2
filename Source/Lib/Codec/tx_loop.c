@@ -1057,7 +1057,7 @@ static void av2_encode_intra_planes(PictureControlSet* pcs, ModeDecisionContext*
     MACROBLOCKD*     xd          = &x->e_mbd;
     const int        start_plane = 0;
     const int        end_plane   = ctx->mds_do_chroma ? MAX_MB_PLANE : 1;
-    const BLOCK_SIZE bsize       = av1_to_av2_bsize[ctx->blk_geom->bsize];
+    const BLOCK_SIZE bsize       = ctx->blk_geom->bsize;
 
 #if 0
     static uint32_t debug_dump_idx = 0;

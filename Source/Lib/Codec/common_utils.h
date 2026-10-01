@@ -15,6 +15,7 @@
 
 #include "definitions.h"
 #include "block_structures.h"
+#include "avm_compat/av2/common/common_data.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -22,11 +23,6 @@ extern "C" {
 
 extern const PredictionMode g_uv2y[16];
 extern const uint8_t        intra_mode_context[SV1_INTRA_MODES];
-
-extern const uint8_t svt_size_group_lookup[SV1_BLOCK_SIZES_ALL];
-
-extern const uint8_t svt_num_pels_log2_lookup[SV1_BLOCK_SIZES_ALL];
-extern const TxSize  svt_max_txsize_lookup[SV1_BLOCK_SIZES_ALL];
 
 // Transform block width in unit
 extern const int32_t svt_tx_size_wide_unit[SV1_TX_SIZES_ALL];
@@ -36,7 +32,7 @@ extern const int32_t svt_tx_size_high_unit[SV1_TX_SIZES_ALL];
 extern const TxSize  svt_sub_tx_size_map[SV1_TX_SIZES_ALL];
 extern const TxSize  SV1_txsize_sqr_map[SV1_TX_SIZES_ALL];
 extern const TxSize  SV1_txsize_sqr_up_map[SV1_TX_SIZES_ALL];
-extern const TX_SIZE blk_size_to_tx_size[SV1_BLOCK_SIZES_ALL];
+extern const TX_SIZE blk_size_to_tx_size[BLOCK_SIZES_ALL];
 extern const int32_t SV1_tx_size_wide[SV1_TX_SIZES_ALL];
 // Transform block height in pixels
 extern const int32_t SV1_tx_size_high[SV1_TX_SIZES_ALL];
@@ -44,12 +40,6 @@ extern const int32_t SV1_tx_size_high[SV1_TX_SIZES_ALL];
 extern const int32_t SV1_tx_size_wide_log2[SV1_TX_SIZES_ALL];
 // Transform block height in log2
 extern const int32_t SV1_tx_size_high_log2[SV1_TX_SIZES_ALL];
-
-extern const uint8_t SV1_mi_size_wide_log2[SV1_BLOCK_SIZES_ALL];
-extern const uint8_t SV1_mi_size_high_log2[SV1_BLOCK_SIZES_ALL];
-extern const TX_SIZE blocksize_to_txsize[SV1_BLOCK_SIZES_ALL];
-
-extern const BlockSize svt_aom_ss_size_lookup[SV1_BLOCK_SIZES_ALL][2][2];
 
 extern const int32_t av1_ext_tx_used[SV1_EXT_TX_SET_TYPES][TX_TYPES];
 
@@ -112,30 +102,23 @@ static INLINE PredictionMode SV1_get_uv_mode(UvPredictionMode mode) {
     return g_uv2y[mode];
 }
 
-static INLINE BlockSize SV1_get_plane_block_size(BlockSize bsize, int32_t subsampling_x, int32_t subsampling_y) {
-    if (bsize == SV1_BLOCK_INVALID) {
-        return SV1_BLOCK_INVALID;
-    }
-    return svt_aom_ss_size_lookup[bsize][subsampling_x][subsampling_y];
-}
-
 // AV2 does not clamp the chroma TX size the way AV1 does: no av1_get_adjusted_tx_size here.
-static INLINE TxSize svt_av2_get_max_uv_txsize(BlockSize bsize, int32_t subsampling_x, int32_t subsampling_y) {
-    const BlockSize plane_bsize = SV1_get_plane_block_size(bsize, subsampling_x, subsampling_y);
-    return plane_bsize < SV1_BLOCK_SIZES_ALL ? (TxSize)blocksize_to_txsize[plane_bsize] : SV1_TX_INVALID;
+static INLINE TxSize svt_av2_get_max_uv_txsize(BLOCK_SIZE bsize, int32_t subsampling_x, int32_t subsampling_y) {
+    const BLOCK_SIZE plane_bsize = get_plane_block_size(bsize, subsampling_x, subsampling_y);
+    return plane_bsize < BLOCK_SIZES_ALL ? (TxSize)max_txsize_rect_lookup[plane_bsize] : SV1_TX_INVALID;
 }
 
-static INLINE TxSize av1_get_max_uv_txsize(BlockSize bsize, int32_t subsampling_x, int32_t subsampling_y) {
-    const BlockSize plane_bsize = SV1_get_plane_block_size(bsize, subsampling_x, subsampling_y);
-    TxSize          uv_tx       = SV1_TX_INVALID;
-    if (plane_bsize < SV1_BLOCK_SIZES_ALL) {
-        uv_tx = (TxSize)blocksize_to_txsize[plane_bsize];
+static INLINE TxSize av1_get_max_uv_txsize(BLOCK_SIZE bsize, int32_t subsampling_x, int32_t subsampling_y) {
+    const BLOCK_SIZE plane_bsize = get_plane_block_size(bsize, subsampling_x, subsampling_y);
+    TxSize           uv_tx       = SV1_TX_INVALID;
+    if (plane_bsize < BLOCK_SIZES_ALL) {
+        uv_tx = (TxSize)max_txsize_rect_lookup[plane_bsize];
     }
     return av1_get_adjusted_tx_size(uv_tx);
 }
 
 // bsize is the luma bsize.
-static INLINE TxSize av1_get_tx_size(BlockSize bsize, int plane /*, const MacroBlockD *xd*/) {
+static INLINE TxSize av1_get_tx_size(BLOCK_SIZE bsize, int plane /*, const MacroBlockD *xd*/) {
     //const MbModeInfo *mbmi = xd->mi[0];
     // if (xd->lossless[mbmi->segment_id]) return SV1_TX_4X4;
     if (plane == 0) {
@@ -152,10 +135,6 @@ extern const PartitionType from_shape_to_part[SV1_EXT_PARTITION_TYPES];
 extern const Part          from_part_to_shape[PART_S + 1];
 
 // Width/height lookup tables in units of various block sizes
-extern const uint16_t SV1_block_size_wide[SV1_BLOCK_SIZES_ALL];
-extern const uint16_t SV1_block_size_high[SV1_BLOCK_SIZES_ALL];
-extern const uint8_t SV1_mi_size_wide[SV1_BLOCK_SIZES_ALL];
-extern const uint8_t SV1_mi_size_high[SV1_BLOCK_SIZES_ALL];
 
 // 4X4, 8X8, 16X16, 32X32, 64X64, 128X128
 #define SQR_BLOCK_SIZES 6
@@ -175,16 +154,16 @@ extern const uint8_t SV1_mi_size_high[SV1_BLOCK_SIZES_ALL];
 // A compressed version of the Partition_Subsize table in the spec (9.3.
 // Conversion tables), for square block sizes only.
 /* clang-format off */
-extern const BlockSize svt_aom_subsize_lookup[SV1_EXT_PARTITION_TYPES][SQR_BLOCK_SIZES];
+extern const BLOCK_SIZE svt_aom_subsize_lookup[SV1_EXT_PARTITION_TYPES][SQR_BLOCK_SIZES];
 
-static INLINE int get_sqr_bsize_idx(BlockSize bsize) {
+static INLINE int get_sqr_bsize_idx(BLOCK_SIZE bsize) {
     switch (bsize) {
-    case SV1_BLOCK_4X4: return 0;
-    case SV1_BLOCK_8X8: return 1;
-    case SV1_BLOCK_16X16: return 2;
-    case SV1_BLOCK_32X32: return 3;
-    case SV1_BLOCK_64X64: return 4;
-    case SV1_BLOCK_128X128: return 5;
+    case BLOCK_4X4: return 0;
+    case BLOCK_8X8: return 1;
+    case BLOCK_16X16: return 2;
+    case BLOCK_32X32: return 3;
+    case BLOCK_64X64: return 4;
+    case BLOCK_128X128: return 5;
     default: return SQR_BLOCK_SIZES;
     }
 }
@@ -195,15 +174,15 @@ static INLINE int get_sqr_bsize_idx(BlockSize bsize) {
 // Conversion tables).
 // Note: the input block size should be square.
 // Otherwise it's considered invalid.
-static INLINE BlockSize SV1_get_partition_subsize(BlockSize bsize,
+static INLINE BLOCK_SIZE SV1_get_partition_subsize(BLOCK_SIZE bsize,
     PartitionType partition) {
     if (partition == SV1_PARTITION_INVALID) {
-        return SV1_BLOCK_INVALID;
+        return BLOCK_INVALID;
     }
     else {
         const int sqr_bsize_idx = get_sqr_bsize_idx(bsize);
         return sqr_bsize_idx >= SQR_BLOCK_SIZES
-            ? SV1_BLOCK_INVALID
+            ? BLOCK_INVALID
             : svt_aom_subsize_lookup[partition][sqr_bsize_idx];
     }
 }
@@ -218,9 +197,9 @@ extern const uint8_t num_ns_per_shape[PART_S];
  * input: mi_row/col inputs are the block origin of the square (PART_N) shape and will be updated to output
  * the origin of the nsi block.
  */
-static INLINE BlockSize partition_mi_offset(const BlockSize bsize, const Part shape, const unsigned int nsi, int* mi_row, int* mi_col) {
-    const int hbs = SV1_mi_size_wide[bsize] >> 1;
-    const int quarter_step = SV1_mi_size_wide[bsize] >> 2;
+static INLINE BLOCK_SIZE partition_mi_offset(const BLOCK_SIZE bsize, const Part shape, const unsigned int nsi, int* mi_row, int* mi_col) {
+    const int hbs = mi_size_wide[bsize] >> 1;
+    const int quarter_step = mi_size_wide[bsize] >> 2;
     PartitionType sub_bsize_part = SV1_PARTITION_INVALID;
     switch (shape) {
     case PART_N:
@@ -294,9 +273,9 @@ static INLINE BlockSize partition_mi_offset(const BlockSize bsize, const Part sh
     return SV1_get_partition_subsize(bsize, sub_bsize_part);
 }
 
-static INLINE bool is_chroma_reference(int mi_row, int mi_col, BlockSize bsize, int ss_x, int ss_y) {
-    const int bw = SV1_mi_size_wide[bsize];
-    const int bh = SV1_mi_size_high[bsize];
+static INLINE bool is_chroma_reference(int mi_row, int mi_col, BLOCK_SIZE bsize, int ss_x, int ss_y) {
+    const int bw = mi_size_wide[bsize];
+    const int bh = mi_size_high[bsize];
     return ((mi_row & 0x01) || !(bh & 0x01) || !ss_y) &&
         ((mi_col & 0x01) || !(bw & 0x01) || !ss_x);
 }

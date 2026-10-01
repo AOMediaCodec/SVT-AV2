@@ -36,7 +36,7 @@
 #include "pack_unpack_c.h"
 #include "enc_inter_prediction.h"
 #include "enc_mode_config.h"
-#include "entropy_coding.h" // for av2_to_av1_bsize[]
+#include "entropy_coding.h"
 
 #include "inter_prediction.h"
 #include "enc_intra_prediction.h"
@@ -116,11 +116,11 @@ static void copy_blk_recon_to_recon_pic(PictureControlSet* pcs, ModeDecisionCont
 * Update Neighbor Arrays from blk_ptr  ->  ctx->na
 ***************************************************/
 static void update_ctx_na_from_blk(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_TREE* pc_tree) {
-    const BlockSize  bsize           = av2_to_av1_bsize[pc_tree->bsize];
+    const BLOCK_SIZE bsize           = pc_tree->bsize;
     const int        mi_row          = pc_tree->mi_row;
     const int        mi_col          = pc_tree->mi_col;
-    const int        bwidth          = SV1_block_size_wide[bsize];
-    const int        bheight         = SV1_block_size_high[bsize];
+    const int        bwidth          = block_size_wide[bsize];
+    const int        bheight         = block_size_high[bsize];
     const int        org_x           = mi_col << MI_SIZE_LOG2;
     const int        org_y           = mi_row << MI_SIZE_LOG2;
     const int        blk_origin_x_uv = (pc_tree->chroma_ref_info.mi_col_chroma_base << MI_SIZE_LOG2) >> 1;
@@ -132,8 +132,8 @@ static void update_ctx_na_from_blk(PictureControlSet* pcs, ModeDecisionContext* 
 
     const uint16_t tile_idx = ctx->tile_index;
 
-    PARTITION_CONTEXT above = partition_context_lookup[av1_to_av2_bsize[bsize]].above;
-    PARTITION_CONTEXT left  = partition_context_lookup[av1_to_av2_bsize[bsize]].left;
+    PARTITION_CONTEXT above = partition_context_lookup[bsize].above;
+    PARTITION_CONTEXT left  = partition_context_lookup[bsize].left;
     svt_aom_neighbor_array_unit_mode_write_pu(
         ctx->leaf_partition_na, (uint8_t*)&above, org_x, org_y, bwidth, bheight, NEIGHBOR_ARRAY_UNIT_TOP_MASK);
     svt_aom_neighbor_array_unit_mode_write_pu(
@@ -376,11 +376,11 @@ void svt_aom_copy_neighbour_arrays(PictureControlSet* pcs, ModeDecisionContext* 
                                    PC_TREE* pc_tree) {
     const uint16_t tile_idx = ctx->tile_index;
 
-    const BlockSize  bsize        = av2_to_av1_bsize[pc_tree->bsize];
+    const BLOCK_SIZE bsize        = pc_tree->bsize;
     const int        mi_row       = pc_tree->mi_row;
     const int        mi_col       = pc_tree->mi_col;
-    const int        bwidth       = SV1_block_size_wide[bsize];
-    const int        bheight      = SV1_block_size_high[bsize];
+    const int        bwidth       = block_size_wide[bsize];
+    const int        bheight      = block_size_high[bsize];
     const int        blk_org_x    = mi_col << MI_SIZE_LOG2;
     const int        blk_org_y    = mi_row << MI_SIZE_LOG2;
     const int        blk_org_x_uv = (pc_tree->chroma_ref_info.mi_col_chroma_base << MI_SIZE_LOG2) >> 1;
@@ -663,7 +663,7 @@ uint32_t hadamard_path(ModeDecisionCandidateBuffer* cand_bf, ModeDecisionContext
 
     const uint32_t input_origin_index = loc->input_origin_index;
 
-    BlockSize bsize = ctx->blk_geom->bsize;
+    BLOCK_SIZE bsize = ctx->blk_geom->bsize;
     uint32_t  input_idx, pred_idx, res_idx;
 
     int16_t* res_ptr   = (int16_t*)cand_bf->residual->y_buffer;
@@ -671,15 +671,15 @@ uint32_t hadamard_path(ModeDecisionCandidateBuffer* cand_bf, ModeDecisionContext
 
     uint32_t satd_cost = 0;
 
-    const TxSize tx_size = AOMMIN(SV1_TX_32X32, svt_max_txsize_lookup[bsize]);
+    const TxSize tx_size = AOMMIN(TX_32X32, max_txsize_lookup[bsize]);
 
     const int stepr = svt_tx_size_high_unit[tx_size];
     const int stepc = svt_tx_size_wide_unit[tx_size];
     const int txbw  = SV1_tx_size_wide[tx_size];
     const int txbh  = SV1_tx_size_high[tx_size];
 
-    const int max_blocks_wide = SV1_block_size_wide[bsize] >> MI_SIZE_LOG2;
-    const int max_blocks_high = SV1_block_size_high[bsize] >> MI_SIZE_LOG2;
+    const int max_blocks_wide = block_size_wide[bsize] >> MI_SIZE_LOG2;
+    const int max_blocks_high = block_size_high[bsize] >> MI_SIZE_LOG2;
 
     int row, col;
 
@@ -1318,7 +1318,7 @@ static void derive_me_offsets(const SequenceControlSet* scs, PictureControlSet* 
     ctx->geom_offset_x = 0;
     ctx->geom_offset_y = 0;
 
-    if (scs->seq_header.sb_size == SV1_BLOCK_128X128) {
+    if (scs->seq_header.sb_size == BLOCK_128X128) {
         uint32_t me_sb_size         = scs->b64_size;
         uint32_t me_pic_width_in_sb = (pcs->ppcs->aligned_width + scs->b64_size - 1) / me_sb_size;
         uint32_t me_sb_x            = (ctx->blk_org_x / me_sb_size);
@@ -1536,7 +1536,7 @@ static int md_subpel_search(SUBPEL_STAGE       search_stage, //ME or PME
     AV2_COMMON* const  cm    = pcs->ppcs->av2_cm;
     MACROBLOCK* const  x     = ctx->av2x;
     MACROBLOCKD* const xd    = &x->e_mbd;
-    const BLOCK_SIZE   bsize = av1_to_av2_bsize[ctx->blk_geom->bsize];
+    const BLOCK_SIZE   bsize = ctx->blk_geom->bsize;
 
     // Point the search's reference plane at the 16-bit reference, offset to this block: the AVM
     // sub-pel kernels read uint16_t samples only.  The source side is already wired to
@@ -2144,10 +2144,10 @@ void chroma_complexity_check_pred(ModeDecisionContext* ctx, ModeDecisionCandidat
     uint32_t               y_dist = 0, cb_dist = 0, cr_dist = 0;
     uint8_t                shift          = 0;
     const CHROMA_REF_INFO* cri            = &cand_buffer->cand->mbmi.chroma_ref_info;
-    const BlockSize        bsize_base_av1 = av2_to_av1_bsize[cri->bsize_base];
-    const BlockSize        plane_bsize_uv = SV1_get_plane_block_size(bsize_base_av1, 1, 1);
-    const int              uv_w           = SV1_block_size_wide[plane_bsize_uv];
-    const int              uv_h           = SV1_block_size_high[plane_bsize_uv];
+    const BLOCK_SIZE       bsize_base     = cri->bsize_base;
+    const BLOCK_SIZE       plane_bsize_uv = get_plane_block_size(bsize_base, 1, 1);
+    const int              uv_w           = block_size_wide[plane_bsize_uv];
+    const int              uv_h           = block_size_high[plane_bsize_uv];
     shift                                 = uv_h > 8 ? 2 : uv_h > 4 ? 1 : 0; // no shift for 4x4
 
     if (!ctx->hbd_md) {
@@ -2249,8 +2249,8 @@ void chroma_complexity_check_pred(ModeDecisionContext* ctx, ModeDecisionCandidat
                                 &sse);
         }
 
-        int block_var_cb = ROUND_POWER_OF_TWO(var_cb, svt_num_pels_log2_lookup[plane_bsize_uv]);
-        int block_var_cr = ROUND_POWER_OF_TWO(var_cr, svt_num_pels_log2_lookup[plane_bsize_uv]);
+        int block_var_cb = ROUND_POWER_OF_TWO(var_cb, num_pels_log2_lookup[plane_bsize_uv]);
+        int block_var_cr = ROUND_POWER_OF_TWO(var_cr, num_pels_log2_lookup[plane_bsize_uv]);
 
         // th controls how safe the detector is (can be changed in the future, or made a parameter)
         uint16_t th = 150;
@@ -2447,11 +2447,11 @@ static void search_best_mds3_uv_mode(PictureControlSet* pcs, PictureBufferDesc* 
     uint32_t               start_full_buffer_index = ctx->max_nics;
     unsigned int           uv_mode_total_count     = start_fast_buffer_index;
     const CHROMA_REF_INFO* cri                     = &ctx->av2x->e_mbd.mi[0]->chroma_ref_info;
-    const BlockSize        bsize_base_av1          = av2_to_av1_bsize[cri->bsize_base];
-    const BlockSize        plane_bsize_uv          = SV1_get_plane_block_size(bsize_base_av1, 1, 1);
-    const int              uv_w                    = SV1_block_size_wide[plane_bsize_uv];
-    const int              uv_h                    = SV1_block_size_high[plane_bsize_uv];
-    const TxSize           tx_size_uv              = av1_get_max_uv_txsize(bsize_base_av1, 1, 1);
+    const BLOCK_SIZE       bsize_base              = cri->bsize_base;
+    const BLOCK_SIZE       plane_bsize_uv          = get_plane_block_size(bsize_base, 1, 1);
+    const int              uv_w                    = block_size_wide[plane_bsize_uv];
+    const int              uv_h                    = block_size_high[plane_bsize_uv];
+    const TxSize           tx_size_uv              = av1_get_max_uv_txsize(bsize_base, 1, 1);
 
     ModeDecisionCandidateBuffer** cand_bf_ptr_array_base = ctx->cand_bf_ptr_array;
     ModeDecisionCandidateBuffer** cand_bf_ptr_array      = &(cand_bf_ptr_array_base[0]);
@@ -2660,9 +2660,9 @@ static void search_best_independent_uv_mode(PictureControlSet* pcs, PictureBuffe
     FrameHeader*             frm_hdr           = &ppcs->frm_hdr;
     uint32_t                 full_lambda       = ctx->rdmult[ctx->hbd_md ? SVT_10_BIT_MD : SVT_8_BIT_MD];
     const CHROMA_REF_INFO*   cri_uv            = &ctx->av2x->e_mbd.mi[0]->chroma_ref_info;
-    const BlockSize          bsize_base_av1_uv = av2_to_av1_bsize[cri_uv->bsize_base];
-    const BlockSize          plane_bsize_uv    = SV1_get_plane_block_size(bsize_base_av1_uv, 1, 1);
-    const TxSize             tx_size_uv        = av1_get_max_uv_txsize(bsize_base_av1_uv, 1, 1);
+    const BLOCK_SIZE         bsize_base_uv     = cri_uv->bsize_base;
+    const BLOCK_SIZE         plane_bsize_uv    = get_plane_block_size(bsize_base_uv, 1, 1);
+    const TxSize             tx_size_uv        = av1_get_max_uv_txsize(bsize_base_uv, 1, 1);
 
     uint64_t coeff_rate[UV_PAETH_PRED + 1][(MAX_ANGLE_DELTA << 1) + 1];
     uint64_t distortion[UV_PAETH_PRED + 1][(MAX_ANGLE_DELTA << 1) + 1];
@@ -2850,8 +2850,8 @@ static void search_best_independent_uv_mode(PictureControlSet* pcs, PictureBuffe
                                 cu_chroma_origin_index,
                                 cand_bf->residual->u_stride,
                                 ctx->hbd_md,
-                                SV1_block_size_wide[plane_bsize_uv],
-                                SV1_block_size_high[plane_bsize_uv]);
+                                block_size_wide[plane_bsize_uv],
+                                block_size_high[plane_bsize_uv]);
 
         //Cr Residual
         svt_aom_residual_kernel(input_pic->v_buffer,
@@ -2864,8 +2864,8 @@ static void search_best_independent_uv_mode(PictureControlSet* pcs, PictureBuffe
                                 cu_chroma_origin_index,
                                 cand_bf->residual->v_stride,
                                 ctx->hbd_md,
-                                SV1_block_size_wide[plane_bsize_uv],
-                                SV1_block_size_high[plane_bsize_uv]);
+                                block_size_wide[plane_bsize_uv],
+                                block_size_high[plane_bsize_uv]);
         svt_aom_full_loop_uv(pcs,
                              ctx,
                              cand_bf,
@@ -4847,7 +4847,7 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
             if (partition == PARTITION_NONE) {
                 PictureBufferDesc* input_pic = ctx->hbd_md ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
                 // Get the blk_geom and blk_ptr for the current block within the shape being tested
-                ctx->blk_geom = get_blk_geom_mds(pcs->scs->blk_geom_mds, av2_to_av1_bsize[pc_tree->bsize]);
+                ctx->blk_geom = get_blk_geom_mds(pcs->scs->blk_geom_mds, pc_tree->bsize);
                 // Allocate the BlkStruct on the fly the first time this block (shape/nsi/depth combination)
                 // is tested; it will be freed once the SB has been encoded (see svt_aom_encode_sb call site).
                 if (pc_tree->blk_data == NULL) {

@@ -90,11 +90,10 @@ class CompBlendTest : public ::testing::TestWithParam<BlendTestParam> {
             mask_[i] = mask_rnd.random();
 
         for (int k = 0; k < iterations; ++k) {
-            for (int block_size = SV1_BLOCK_4X4;
-                 block_size < SV1_BLOCK_SIZES_ALL;
+            for (int block_size = BLOCK_4X4; block_size < BLOCK_SIZES_ALL;
                  block_size += 1) {
-                w_ = SV1_block_size_wide[block_size];
-                h_ = SV1_block_size_high[block_size];
+                w_ = block_size_wide[block_size];
+                h_ = block_size_high[block_size];
 
                 // initial the input data
                 for (int i = 0; i < h_; ++i) {
@@ -451,7 +450,7 @@ typedef void (*BuildCompDiffwtdMaskedFunc)(uint8_t *mask,
                                            const uint8_t *src0, int src0_stride,
                                            const uint8_t *src1, int src1_stride,
                                            int h, int w);
-typedef ::testing::tuple<BlockSize, BuildCompDiffwtdMaskedFunc>
+typedef ::testing::tuple<BLOCK_SIZE, BuildCompDiffwtdMaskedFunc>
     BuildCompDiffwtdMaskParam;
 
 class BuildCompDiffwtdMaskTest
@@ -467,8 +466,8 @@ class BuildCompDiffwtdMaskTest
     void run_test(const DIFFWTD_MASK_TYPE type) {
         const int block_size = TEST_GET_PARAM(0);
         BuildCompDiffwtdMaskedFunc test_impl = TEST_GET_PARAM(1);
-        const int width = SV1_block_size_wide[block_size];
-        const int height = SV1_block_size_high[block_size];
+        const int width = block_size_wide[block_size];
+        const int height = block_size_high[block_size];
         DECLARE_ALIGNED(16, uint8_t, mask_ref[MAX_SB_SQUARE]);
         DECLARE_ALIGNED(16, uint8_t, mask_test[MAX_SB_SQUARE]);
         DECLARE_ALIGNED(16, uint8_t, src0[MAX_SB_SQUARE]);
@@ -507,13 +506,13 @@ TEST_P(BuildCompDiffwtdMaskTest, MatchTest) {
 INSTANTIATE_TEST_SUITE_P(
     SSE4_1, BuildCompDiffwtdMaskTest,
     ::testing::Combine(
-        ::testing::Range(SV1_BLOCK_4X4, SV1_BLOCK_SIZES_ALL),
+        ::testing::Range(BLOCK_4X4, BLOCK_SIZES_ALL),
         ::testing::Values(svt_av2_build_compound_diffwtd_mask_sse4_1)));
 
 INSTANTIATE_TEST_SUITE_P(
     AVX2, BuildCompDiffwtdMaskTest,
     ::testing::Combine(
-        ::testing::Range(SV1_BLOCK_4X4, SV1_BLOCK_SIZES_ALL),
+        ::testing::Range(BLOCK_4X4, BLOCK_SIZES_ALL),
         ::testing::Values(svt_av2_build_compound_diffwtd_mask_avx2)));
 #endif  // ARCH_X86_64
 
@@ -521,7 +520,7 @@ INSTANTIATE_TEST_SUITE_P(
 INSTANTIATE_TEST_SUITE_P(
     NEON, BuildCompDiffwtdMaskTest,
     ::testing::Combine(
-        ::testing::Range(SV1_BLOCK_4X4, SV1_BLOCK_SIZES_ALL),
+        ::testing::Range(BLOCK_4X4, BLOCK_SIZES_ALL),
         ::testing::Values(svt_av2_build_compound_diffwtd_mask_neon)));
 #endif  // ARCH_AARCH64
 
@@ -529,7 +528,7 @@ typedef void (*BuildCompDiffwtdMaskedHighbdFunc)(
     uint8_t *mask, DIFFWTD_MASK_TYPE mask_type, const uint8_t *src0,
     int src0_stride, const uint8_t *src1, int src1_stride, int h, int w,
     int bd);
-typedef ::testing::tuple<BlockSize, BuildCompDiffwtdMaskedHighbdFunc>
+typedef ::testing::tuple<BLOCK_SIZE, BuildCompDiffwtdMaskedHighbdFunc>
     BuildCompDiffwtdMaskHighbdParam;
 
 class BuildCompDiffwtdMaskHighbdTest
@@ -545,8 +544,8 @@ class BuildCompDiffwtdMaskHighbdTest
     void run_test(const DIFFWTD_MASK_TYPE type, int bd) {
         const int block_size = TEST_GET_PARAM(0);
         BuildCompDiffwtdMaskedHighbdFunc test_impl = TEST_GET_PARAM(1);
-        const int width = SV1_block_size_wide[block_size];
-        const int height = SV1_block_size_high[block_size];
+        const int width = block_size_wide[block_size];
+        const int height = block_size_high[block_size];
         DECLARE_ALIGNED(16, uint8_t, mask_ref[MAX_SB_SQUARE]);
         DECLARE_ALIGNED(16, uint8_t, mask_test[MAX_SB_SQUARE]);
         DECLARE_ALIGNED(16, uint16_t, src0[MAX_SB_SQUARE]);
@@ -602,13 +601,13 @@ TEST_P(BuildCompDiffwtdMaskHighbdTest, MatchTest) {
 INSTANTIATE_TEST_SUITE_P(
     SSSE3, BuildCompDiffwtdMaskHighbdTest,
     ::testing::Combine(
-        ::testing::Range(SV1_BLOCK_4X4, SV1_BLOCK_SIZES_ALL),
+        ::testing::Range(BLOCK_4X4, BLOCK_SIZES_ALL),
         ::testing::Values(svt_av2_build_compound_diffwtd_mask_highbd_ssse3)));
 
 INSTANTIATE_TEST_SUITE_P(
     AVX2, BuildCompDiffwtdMaskHighbdTest,
     ::testing::Combine(
-        ::testing::Range(SV1_BLOCK_4X4, SV1_BLOCK_SIZES_ALL),
+        ::testing::Range(BLOCK_4X4, BLOCK_SIZES_ALL),
         ::testing::Values(svt_av2_build_compound_diffwtd_mask_highbd_avx2)));
 #endif  // ARCH_X86_64
 
@@ -616,7 +615,7 @@ INSTANTIATE_TEST_SUITE_P(
 INSTANTIATE_TEST_SUITE_P(
     NEON, BuildCompDiffwtdMaskHighbdTest,
     ::testing::Combine(
-        ::testing::Range(SV1_BLOCK_4X4, SV1_BLOCK_SIZES_ALL),
+        ::testing::Range(BLOCK_4X4, BLOCK_SIZES_ALL),
         ::testing::Values(svt_av2_build_compound_diffwtd_mask_highbd_neon)));
 #endif  // ARCH_AARCH64
 
@@ -626,7 +625,7 @@ typedef void (*BuildCompDiffwtdMaskD16Func)(
     int src0_stride, const CONV_BUF_TYPE *src1, int src1_stride, int h, int w,
     ConvolveParams *conv_params, int bd);
 
-typedef ::testing::tuple<int, BuildCompDiffwtdMaskD16Func, BlockSize>
+typedef ::testing::tuple<int, BuildCompDiffwtdMaskD16Func, BLOCK_SIZE>
     BuildCompDiffwtdMaskD16Param;
 
 class BuildCompDiffwtdMaskD16Test
@@ -646,8 +645,8 @@ class BuildCompDiffwtdMaskD16Test
         BuildCompDiffwtdMaskD16Func tst_func = TEST_GET_PARAM(1);
         const int block_size = TEST_GET_PARAM(2);
         const int bd = TEST_GET_PARAM(0);
-        const int width = SV1_block_size_wide[block_size];
-        const int height = SV1_block_size_high[block_size];
+        const int width = block_size_wide[block_size];
+        const int height = block_size_high[block_size];
         DECLARE_ALIGNED(16, uint8_t, mask_ref[2 * MAX_SB_SQUARE]);
         DECLARE_ALIGNED(16, uint8_t, mask_test[2 * MAX_SB_SQUARE]);
         DECLARE_ALIGNED(32, uint16_t, src0[MAX_SB_SQUARE]);
@@ -714,14 +713,14 @@ INSTANTIATE_TEST_SUITE_P(
     ::testing::Combine(
         ::testing::Range(8, 11, 2),
         ::testing::Values(svt_av2_build_compound_diffwtd_mask_d16_sse4_1),
-        ::testing::Range(SV1_BLOCK_4X4, SV1_BLOCK_SIZES_ALL)));
+        ::testing::Range(BLOCK_4X4, BLOCK_SIZES_ALL)));
 
 INSTANTIATE_TEST_SUITE_P(
     AVX2, BuildCompDiffwtdMaskD16Test,
     ::testing::Combine(
         ::testing::Range(8, 11, 2),
         ::testing::Values(svt_av2_build_compound_diffwtd_mask_d16_avx2),
-        ::testing::Range(SV1_BLOCK_4X4, SV1_BLOCK_SIZES_ALL)));
+        ::testing::Range(BLOCK_4X4, BLOCK_SIZES_ALL)));
 #endif  // ARCH_X86_64
 
 #ifdef ARCH_AARCH64
@@ -730,12 +729,12 @@ INSTANTIATE_TEST_SUITE_P(
     ::testing::Combine(
         ::testing::Range(8, 11, 2),
         ::testing::Values(svt_av2_build_compound_diffwtd_mask_d16_neon),
-        ::testing::Range(SV1_BLOCK_4X4, SV1_BLOCK_SIZES_ALL)));
+        ::testing::Range(BLOCK_4X4, BLOCK_SIZES_ALL)));
 #endif  // ARCH_AARCH64
 
 typedef int64_t (*AomSseFunc)(const uint8_t *, int, const uint8_t *, int, int,
                               int);
-typedef ::testing::tuple<BlockSize, AomSseFunc> AomSseParam;
+typedef ::testing::tuple<BLOCK_SIZE, AomSseFunc> AomSseParam;
 
 class AomSseTest : public ::testing::TestWithParam<AomSseParam> {
   public:
@@ -749,8 +748,8 @@ class AomSseTest : public ::testing::TestWithParam<AomSseParam> {
     void run_test() {
         const int block_size = TEST_GET_PARAM(0);
         AomSseFunc test_impl = TEST_GET_PARAM(1);
-        const int width = SV1_block_size_wide[block_size];
-        const int height = SV1_block_size_high[block_size];
+        const int width = block_size_wide[block_size];
+        const int height = block_size_high[block_size];
         DECLARE_ALIGNED(16, uint8_t, a_[MAX_SB_SQUARE]);
         DECLARE_ALIGNED(16, uint8_t, b_[MAX_SB_SQUARE]);
         const int run_times = 100;
@@ -781,20 +780,20 @@ TEST_P(AomSseTest, MatchTest) {
 #ifdef ARCH_X86_64
 INSTANTIATE_TEST_SUITE_P(
     AVX2, AomSseTest,
-    ::testing::Combine(::testing::Range(SV1_BLOCK_4X4, SV1_BLOCK_SIZES_ALL),
+    ::testing::Combine(::testing::Range(BLOCK_4X4, BLOCK_SIZES_ALL),
                        ::testing::Values(svt_aom_sse_avx2)));
 #endif  // ARCH_X86_64
 
 #ifdef ARCH_AARCH64
 INSTANTIATE_TEST_SUITE_P(
     NEON, AomSseTest,
-    ::testing::Combine(::testing::Range(SV1_BLOCK_4X4, SV1_BLOCK_SIZES_ALL),
+    ::testing::Combine(::testing::Range(BLOCK_4X4, BLOCK_SIZES_ALL),
                        ::testing::Values(svt_aom_sse_neon)));
 
 #if HAVE_NEON_DOTPROD
 INSTANTIATE_TEST_SUITE_P(
     NEON_DOTPROD, AomSseTest,
-    ::testing::Combine(::testing::Range(SV1_BLOCK_4X4, SV1_BLOCK_SIZES_ALL),
+    ::testing::Combine(::testing::Range(BLOCK_4X4, BLOCK_SIZES_ALL),
                        ::testing::Values(svt_aom_sse_neon_dotprod)));
 #endif  // HAVE_NEON_DOTPROD
 #endif  // ARCH_AARCH64
@@ -816,18 +815,18 @@ class AomSseHighbdTest : public ::testing::TestWithParam<AomSseParam> {
         int run_times = 100;
         int width;
         int height;
-        if (block_size < SV1_BLOCK_SIZES_ALL) {
-            width = SV1_block_size_wide[block_size];
-            height = SV1_block_size_high[block_size];
+        if (block_size < BLOCK_SIZES_ALL) {
+            width = block_size_wide[block_size];
+            height = block_size_high[block_size];
         } else {
             run_times = 10;
             // unusual sizes
-            if (block_size > SV1_BLOCK_SIZES_ALL) {
-                // block_size == SV1_BLOCK_SIZES_ALL +1
+            if (block_size > BLOCK_SIZES_ALL) {
+                // block_size == BLOCK_SIZES_ALL +1
                 width = 36;
                 height = 36;
             } else {
-                // block_size == SV1_BLOCK_SIZES_ALL
+                // block_size == BLOCK_SIZES_ALL
                 width = 40;
                 height = 40;
             }
@@ -866,22 +865,22 @@ TEST_P(AomSseHighbdTest, MatchTest) {
 #ifdef ARCH_X86_64
 INSTANTIATE_TEST_SUITE_P(
     AVX2, AomSseHighbdTest,
-    ::testing::Combine(::testing::Range(SV1_BLOCK_4X4,
-                                        (BlockSize)(SV1_BLOCK_SIZES_ALL + 2)),
+    ::testing::Combine(::testing::Range(BLOCK_4X4,
+                                        (BLOCK_SIZE)(BLOCK_SIZES_ALL + 2)),
                        ::testing::Values(svt_aom_highbd_sse_avx2)));
 #endif  // ARCH_X86_64
 
 #ifdef ARCH_AARCH64
 INSTANTIATE_TEST_SUITE_P(
     NEON, AomSseHighbdTest,
-    ::testing::Combine(::testing::Range(SV1_BLOCK_4X4,
-                                        (BlockSize)(SV1_BLOCK_SIZES_ALL + 2)),
+    ::testing::Combine(::testing::Range(BLOCK_4X4,
+                                        (BLOCK_SIZE)(BLOCK_SIZES_ALL + 2)),
                        ::testing::Values(svt_aom_highbd_sse_neon)));
 #if HAVE_SVE
 INSTANTIATE_TEST_SUITE_P(
     SVE, AomSseHighbdTest,
-    ::testing::Combine(::testing::Range(SV1_BLOCK_4X4,
-                                        (BlockSize)(SV1_BLOCK_SIZES_ALL + 2)),
+    ::testing::Combine(::testing::Range(BLOCK_4X4,
+                                        (BLOCK_SIZE)(BLOCK_SIZES_ALL + 2)),
                        ::testing::Values(svt_aom_highbd_sse_sve)));
 #endif  // HAVE_SVE
 #endif  // ARCH_AARCH64
@@ -890,7 +889,8 @@ INSTANTIATE_TEST_SUITE_P(
 typedef void (*AomSubtractBlockFunc)(int, int, int16_t *, ptrdiff_t,
                                      const uint8_t *, ptrdiff_t,
                                      const uint8_t *, ptrdiff_t);
-typedef ::testing::tuple<BlockSize, AomSubtractBlockFunc> AomSubtractBlockParam;
+typedef ::testing::tuple<BLOCK_SIZE, AomSubtractBlockFunc>
+    AomSubtractBlockParam;
 
 class AomSubtractBlockTest
     : public ::testing::TestWithParam<AomSubtractBlockParam> {
@@ -905,8 +905,8 @@ class AomSubtractBlockTest
     void run_test() {
         const int block_size = TEST_GET_PARAM(0);
         AomSubtractBlockFunc test_impl = TEST_GET_PARAM(1);
-        const int width = SV1_block_size_wide[block_size];
-        const int height = SV1_block_size_high[block_size];
+        const int width = block_size_wide[block_size];
+        const int height = block_size_high[block_size];
         DECLARE_ALIGNED(16, int16_t, diff_ref_[MAX_SB_SQUARE]);
         DECLARE_ALIGNED(16, int16_t, diff_tst_[MAX_SB_SQUARE]);
         DECLARE_ALIGNED(16, uint8_t, src_[MAX_SB_SQUARE]);
@@ -942,19 +942,19 @@ TEST_P(AomSubtractBlockTest, MatchTest) {
 #ifdef ARCH_X86_64
 INSTANTIATE_TEST_SUITE_P(
     SSE2, AomSubtractBlockTest,
-    ::testing::Combine(::testing::Range(SV1_BLOCK_4X4, SV1_BLOCK_SIZES_ALL),
+    ::testing::Combine(::testing::Range(BLOCK_4X4, BLOCK_SIZES_ALL),
                        ::testing::Values(svt_aom_subtract_block_sse2)));
 
 INSTANTIATE_TEST_SUITE_P(
     AVX2, AomSubtractBlockTest,
-    ::testing::Combine(::testing::Range(SV1_BLOCK_4X4, SV1_BLOCK_SIZES_ALL),
+    ::testing::Combine(::testing::Range(BLOCK_4X4, BLOCK_SIZES_ALL),
                        ::testing::Values(svt_aom_subtract_block_avx2)));
 #endif  // ARCH_X86_64
 
 #ifdef ARCH_AARCH64
 INSTANTIATE_TEST_SUITE_P(
     NEON, AomSubtractBlockTest,
-    ::testing::Combine(::testing::Range(SV1_BLOCK_4X4, SV1_BLOCK_SIZES_ALL),
+    ::testing::Combine(::testing::Range(BLOCK_4X4, BLOCK_SIZES_ALL),
                        ::testing::Values(svt_aom_subtract_block_neon)));
 #endif  // ARCH_AARCH64
 
@@ -963,7 +963,7 @@ INSTANTIATE_TEST_SUITE_P(
 typedef void (*AomHighbdSubtractBlockFunc)(int, int, int16_t *, ptrdiff_t,
                                            const uint8_t *, ptrdiff_t,
                                            const uint8_t *, ptrdiff_t, int);
-typedef ::testing::tuple<BlockSize, AomHighbdSubtractBlockFunc>
+typedef ::testing::tuple<BLOCK_SIZE, AomHighbdSubtractBlockFunc>
     AomHighbdSubtractBlockParam;
 
 class AomHighbdSubtractBlockTest
@@ -979,8 +979,8 @@ class AomHighbdSubtractBlockTest
     void run_test() {
         const int block_size = TEST_GET_PARAM(0);
         AomHighbdSubtractBlockFunc test_impl = TEST_GET_PARAM(1);
-        const int width = SV1_block_size_wide[block_size];
-        const int height = SV1_block_size_high[block_size];
+        const int width = block_size_wide[block_size];
+        const int height = block_size_high[block_size];
         DECLARE_ALIGNED(16, int16_t, diff_ref_[MAX_SB_SQUARE]);
         DECLARE_ALIGNED(16, int16_t, diff_tst_[MAX_SB_SQUARE]);
         DECLARE_ALIGNED(16, uint16_t, src_[MAX_SB_SQUARE]);
@@ -1030,14 +1030,14 @@ TEST_P(AomHighbdSubtractBlockTest, MatchTest) {
 #ifdef ARCH_X86_64
 INSTANTIATE_TEST_SUITE_P(
     SSE2, AomHighbdSubtractBlockTest,
-    ::testing::Combine(::testing::Range(SV1_BLOCK_4X4, SV1_BLOCK_SIZES_ALL),
+    ::testing::Combine(::testing::Range(BLOCK_4X4, BLOCK_SIZES_ALL),
                        ::testing::Values(svt_aom_highbd_subtract_block_sse2)));
 #endif  // ARCH_X86_64
 
 #ifdef ARCH_AARCH64
 INSTANTIATE_TEST_SUITE_P(
     NEON, AomHighbdSubtractBlockTest,
-    ::testing::Combine(::testing::Range(SV1_BLOCK_4X4, SV1_BLOCK_SIZES_ALL),
+    ::testing::Combine(::testing::Range(BLOCK_4X4, BLOCK_SIZES_ALL),
                        ::testing::Values(svt_aom_highbd_subtract_block_neon)));
 #endif  // ARCH_AARCH64
 

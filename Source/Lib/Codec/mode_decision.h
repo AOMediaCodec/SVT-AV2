@@ -123,8 +123,8 @@ void generate_md_stage_0_cand(PictureControlSet* pcs, struct ModeDecisionContext
 uint8_t av2_amvd_cwp_weights(PictureControlSet* pcs, struct ModeDecisionContext* ctx,
                              const ModeDecisionCandidate* equal_arm, int8_t* weights);
 
-static INLINE int svt_aom_is_interintra_allowed_bsize(const BlockSize bsize) {
-    return (bsize >= SV1_BLOCK_8X8) && (bsize <= SV1_BLOCK_32X32);
+static INLINE int svt_aom_is_interintra_allowed_bsize(const BLOCK_SIZE bsize) {
+    return (bsize >= BLOCK_8X8) && (bsize <= BLOCK_32X32);
 }
 
 static INLINE int svt_aom_is_interintra_allowed_mode(const PredictionMode mode) {
@@ -135,10 +135,10 @@ static INLINE int svt_aom_is_interintra_allowed_ref(const MvReferenceFrame rf[2]
     return (rf[0] > SV1_INTRA_FRAME) && (rf[1] <= SV1_INTRA_FRAME);
 }
 
-int  svt_is_interintra_allowed(uint8_t enable_inter_intra, BlockSize bsize, PredictionMode mode,
-                               const MvReferenceFrame ref_frame[2]);
+int svt_is_interintra_allowed(uint8_t enable_inter_intra, BLOCK_SIZE bsize, PredictionMode mode,
+                              const MvReferenceFrame ref_frame[2]);
 
-uint32_t svt_aom_get_me_block_offset(const uint32_t org_x, const uint32_t org_y, const BlockSize bsize,
+uint32_t svt_aom_get_me_block_offset(const uint32_t org_x, const uint32_t org_y, const BLOCK_SIZE bsize,
                                      const uint8_t enable_me_8x8, const uint8_t enable_me_16x16);
 bool     svt_aom_is_me_data_present(uint32_t me_cand_offset, const MeCandidate* me_results, int ref);
 

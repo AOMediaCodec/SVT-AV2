@@ -86,7 +86,7 @@ typedef struct BlockModeInfo {
 
 typedef struct MbModeInfo {
     BlockModeInfo       block_mi;
-    BlockSize           bsize;
+    BLOCK_SIZE          bsize;
     uint8_t             segment_id;
 } MbModeInfo;
 

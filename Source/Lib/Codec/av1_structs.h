@@ -179,7 +179,7 @@ typedef struct SeqHeader {
     uint8_t use_128x128_superblock;
 
     /*Size of the superblock used for this frame*/
-    BlockSize sb_size;
+    BLOCK_SIZE sb_size;
 
     /*!< superblock size in 4x4 MI unit */
     uint8_t sb_mi_size;

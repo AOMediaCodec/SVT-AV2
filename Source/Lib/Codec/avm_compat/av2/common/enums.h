@@ -98,46 +98,6 @@ enum {
 // MI-units per min superblock
 #define SB64_MIB_SIZE 16
 
-// Note: Some enums use the attribute 'packed' to use smallest possible integer
-// type, so that we can save memory when they are used in structs/arrays.
-typedef enum ATTRIBUTE_PACKED {
-    SV1_BLOCK_4X4,
-    SV1_BLOCK_4X8,
-    SV1_BLOCK_8X4,
-    SV1_BLOCK_8X8,
-    SV1_BLOCK_8X16,
-    SV1_BLOCK_16X8,
-    SV1_BLOCK_16X16,
-    SV1_BLOCK_16X32,
-    SV1_BLOCK_32X16,
-    SV1_BLOCK_32X32,
-    SV1_BLOCK_32X64,
-    SV1_BLOCK_64X32,
-    SV1_BLOCK_64X64,
-    SV1_BLOCK_64X128,
-    SV1_BLOCK_128X64,
-    SV1_BLOCK_128X128,
-    SV1_BLOCK_128X256,
-    SV1_BLOCK_256X128,
-    SV1_BLOCK_256X256,
-    SV1_BLOCK_4X16,
-    SV1_BLOCK_16X4,
-    SV1_BLOCK_8X32,
-    SV1_BLOCK_32X8,
-    SV1_BLOCK_16X64,
-    SV1_BLOCK_64X16,
-    // AV2 8:1 sizes, so MD can code them
-    SV1_BLOCK_4X32,
-    SV1_BLOCK_32X4,
-    SV1_BLOCK_8X64,
-    SV1_BLOCK_64X8,
-    SV1_BLOCK_SIZES_ALL,
-    SV1_BLOCK_SIZES   = SV1_BLOCK_4X16,
-    SV1_BLOCK_INVALID = 255,
-    SV1_BLOCK_LARGEST = (SV1_BLOCK_SIZES - 1)
-} BlockSize;
-
-
 typedef enum ATTRIBUTE_PACKED {
     SV1_PARTITION_NONE,
     SV1_PARTITION_HORZ,

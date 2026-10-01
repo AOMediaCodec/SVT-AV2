@@ -19,7 +19,7 @@
 #include "common_dsp_rtcd.h"
 
 // clang-format off
-// Weights are quadratic from '1' to '1 / BlockSize', scaled by
+// Weights are quadratic from '1' to '1 / BLOCK_SIZE', scaled by
 // 2^sm_weight_log2_scale.
 const int32_t sm_weight_log2_scale = 8;
 const uint8_t sm_weight_arrays[2 * MAX_BLOCK_DIM] = {
@@ -547,7 +547,7 @@ static uint8_t has_tr_32x8[8] = {
 static uint8_t has_tr_16x64[2] = {255, 127};
 static uint8_t has_tr_64x16[2] = {3, 1};
 
-static const uint8_t* const has_tr_tables[SV1_BLOCK_SIZES_ALL] = {
+static const uint8_t* const has_tr_tables[BLOCK_SIZES_ALL] = {
     // 4X4
     has_tr_4x4,
     // 4X8,       8X4,            8X8
@@ -608,8 +608,8 @@ static uint8_t has_tr_vert_64x64[1] = {3};
 // mixed vertical partition types.
 //
 // There are tables for each of the square sizes. Vertical rectangles (like
-// SV1_BLOCK_16X32) use their respective "non-vert" table
-static const uint8_t* const has_tr_vert_tables[SV1_BLOCK_SIZES] = {
+// BLOCK_16X32) use their respective "non-vert" table
+static const uint8_t* const has_tr_vert_tables[BLOCK_4X16] = {
     // 4X4
     NULL,
     // 4X8,      8X4,         8X8
@@ -639,11 +639,11 @@ static const uint8_t* const has_tr_vert_tables[SV1_BLOCK_SIZES] = {
 
 // clang-format on
 
-static const uint8_t* get_has_tr_table(PartitionType partition, BlockSize bsize) {
+static const uint8_t* get_has_tr_table(PartitionType partition, BLOCK_SIZE bsize) {
     const uint8_t* ret = NULL;
     // If this is a mixed vertical partition, look up bsize in orders_vert.
     if (partition == SV1_PARTITION_VERT_A || partition == SV1_PARTITION_VERT_B) {
-        assert(bsize < SV1_BLOCK_SIZES);
+        assert(bsize < BLOCK_4X16);
         ret = has_tr_vert_tables[bsize];
     } else {
         ret = has_tr_tables[bsize];
@@ -652,27 +652,27 @@ static const uint8_t* get_has_tr_table(PartitionType partition, BlockSize bsize)
     return ret;
 }
 
-int32_t svt_aom_intra_has_top_right(BlockSize sb_size, BlockSize bsize, int32_t mi_row, int32_t mi_col,
+int32_t svt_aom_intra_has_top_right(BLOCK_SIZE sb_size, BLOCK_SIZE bsize, int32_t mi_row, int32_t mi_col,
                                     int32_t top_available, int32_t right_available, PartitionType partition,
                                     TxSize txsz, int32_t row_off, int32_t col_off, int32_t ss_x, int32_t ss_y) {
     if (!top_available || !right_available) {
         return 0;
     }
 
-    const int32_t bw_unit              = SV1_block_size_wide[bsize] >> SV1_tx_size_wide_log2[0];
+    const int32_t bw_unit              = block_size_wide[bsize] >> SV1_tx_size_wide_log2[0];
     const int32_t plane_bw_unit        = AOMMAX(bw_unit >> ss_x, 1);
     const int32_t top_right_count_unit = svt_tx_size_wide_unit[txsz];
 
     if (row_off > 0) { // Just need to check if enough pixels on the right.
-        if (SV1_block_size_wide[bsize] > SV1_block_size_wide[SV1_BLOCK_64X64]) {
+        if (block_size_wide[bsize] > block_size_wide[BLOCK_64X64]) {
             // Special case: For 128x128 blocks, the transform unit whose
             // top-right corner is at the center of the block does in fact have
             // pixels available at its top-right corner.
-            if (row_off == SV1_mi_size_high[SV1_BLOCK_64X64] >> ss_y &&
-                col_off + top_right_count_unit == SV1_mi_size_wide[SV1_BLOCK_64X64] >> ss_x) {
+            if (row_off == mi_size_high[BLOCK_64X64] >> ss_y &&
+                col_off + top_right_count_unit == mi_size_wide[BLOCK_64X64] >> ss_x) {
                 return 1;
             }
-            const int32_t plane_bw_unit_64 = SV1_mi_size_wide[SV1_BLOCK_64X64] >> ss_x;
+            const int32_t plane_bw_unit_64 = mi_size_wide[BLOCK_64X64] >> ss_x;
             const int32_t col_off_64       = col_off % plane_bw_unit_64;
             return col_off_64 + top_right_count_unit < plane_bw_unit_64;
         }
@@ -683,9 +683,9 @@ int32_t svt_aom_intra_has_top_right(BlockSize sb_size, BlockSize bsize, int32_t 
             return 1;
         }
 
-        const int32_t bw_in_mi_log2 = SV1_mi_size_wide_log2[bsize];
-        const int32_t bh_in_mi_log2 = SV1_mi_size_high_log2[bsize];
-        const int32_t sb_mi_size    = SV1_mi_size_high[sb_size];
+        const int32_t bw_in_mi_log2 = mi_size_wide_log2[bsize];
+        const int32_t bh_in_mi_log2 = mi_size_high_log2[bsize];
+        const int32_t sb_mi_size    = mi_size_high[sb_size];
         const int32_t blk_row_in_sb = (mi_row & (sb_mi_size - 1)) >> bh_in_mi_log2;
         const int32_t blk_col_in_sb = (mi_col & (sb_mi_size - 1)) >> bw_in_mi_log2;
 
@@ -818,7 +818,7 @@ static uint8_t has_bl_32x8[8] = {
 static uint8_t has_bl_16x64[2] = {0, 0};
 static uint8_t has_bl_64x16[2] = {42, 42};
 
-static const uint8_t* const has_bl_tables[SV1_BLOCK_SIZES_ALL] = {
+static const uint8_t* const has_bl_tables[BLOCK_SIZES_ALL] = {
     // 4X4
     has_bl_4x4,
     // 4X8,         8X4,         8X8
@@ -879,8 +879,8 @@ static uint8_t has_bl_vert_64x64[1] = {2};
 // mixed vertical partition types.
 //
 // There are tables for each of the square sizes. Vertical rectangles (like
-// SV1_BLOCK_16X32) use their respective "non-vert" table
-static const uint8_t* const has_bl_vert_tables[SV1_BLOCK_SIZES] = {
+// BLOCK_16X32) use their respective "non-vert" table
+static const uint8_t* const has_bl_vert_tables[BLOCK_4X16] = {
     // 4X4
     NULL,
     // 4X8,     8X4,         8X8
@@ -910,11 +910,11 @@ static const uint8_t* const has_bl_vert_tables[SV1_BLOCK_SIZES] = {
 
 // clang-format on
 
-static const uint8_t* get_has_bl_table(PartitionType partition, BlockSize bsize) {
+static const uint8_t* get_has_bl_table(PartitionType partition, BLOCK_SIZE bsize) {
     const uint8_t* ret = NULL;
     // If this is a mixed vertical partition, look up bsize in orders_vert.
     if (partition == SV1_PARTITION_VERT_A || partition == SV1_PARTITION_VERT_B) {
-        assert(bsize < SV1_BLOCK_SIZES);
+        assert(bsize < BLOCK_4X16);
         ret = has_bl_vert_tables[bsize];
     } else {
         ret = has_bl_tables[bsize];
@@ -923,7 +923,7 @@ static const uint8_t* get_has_bl_table(PartitionType partition, BlockSize bsize)
     return ret;
 }
 
-int32_t svt_aom_intra_has_bottom_left(BlockSize sb_size, BlockSize bsize, int32_t mi_row, int32_t mi_col,
+int32_t svt_aom_intra_has_bottom_left(BLOCK_SIZE sb_size, BLOCK_SIZE bsize, int32_t mi_row, int32_t mi_col,
                                       int32_t bottom_available, int32_t left_available, PartitionType partition,
                                       TxSize txsz, int32_t row_off, int32_t col_off, int32_t ss_x, int32_t ss_y) {
     if (!bottom_available || !left_available) {
@@ -933,14 +933,14 @@ int32_t svt_aom_intra_has_bottom_left(BlockSize sb_size, BlockSize bsize, int32_
     // Special case for 128x* blocks, when col_off is half the block width.
     // This is needed because 128x* superblocks are divided into 64x* blocks in
     // raster order
-    if (SV1_block_size_wide[bsize] > SV1_block_size_wide[SV1_BLOCK_64X64] && col_off > 0) {
-        const int32_t plane_bw_unit_64 = SV1_mi_size_wide[SV1_BLOCK_64X64] >> ss_x;
+    if (block_size_wide[bsize] > block_size_wide[BLOCK_64X64] && col_off > 0) {
+        const int32_t plane_bw_unit_64 = mi_size_wide[BLOCK_64X64] >> ss_x;
         const int32_t col_off_64       = col_off % plane_bw_unit_64;
         if (col_off_64 == 0) {
             // We are at the left edge of top-right or bottom-right 64x* block.
-            const int32_t plane_bh_unit_64 = SV1_mi_size_high[SV1_BLOCK_64X64] >> ss_y;
+            const int32_t plane_bh_unit_64 = mi_size_high[BLOCK_64X64] >> ss_y;
             const int32_t row_off_64       = row_off % plane_bh_unit_64;
-            const int32_t plane_bh_unit    = AOMMIN(SV1_mi_size_high[bsize] >> ss_y, plane_bh_unit_64);
+            const int32_t plane_bh_unit    = AOMMIN(mi_size_high[bsize] >> ss_y, plane_bh_unit_64);
             // Check if all bottom-left pixels are in the left 64x* block (which is
             // already coded).
             return row_off_64 + svt_tx_size_high_unit[txsz] < plane_bh_unit;
@@ -951,7 +951,7 @@ int32_t svt_aom_intra_has_bottom_left(BlockSize sb_size, BlockSize bsize, int32_
         // Bottom-left pixels are in the bottom-left block, which is not available.
         return 0;
     } else {
-        const int32_t bh_unit                = SV1_block_size_high[bsize] >> SV1_tx_size_high_log2[0];
+        const int32_t bh_unit                = block_size_high[bsize] >> SV1_tx_size_high_log2[0];
         const int32_t plane_bh_unit          = AOMMAX(bh_unit >> ss_y, 1);
         const int32_t bottom_left_count_unit = svt_tx_size_high_unit[txsz];
 
@@ -960,9 +960,9 @@ int32_t svt_aom_intra_has_bottom_left(BlockSize sb_size, BlockSize bsize, int32_
             return 1;
         }
 
-        const int32_t bw_in_mi_log2 = SV1_mi_size_wide_log2[bsize];
-        const int32_t bh_in_mi_log2 = SV1_mi_size_high_log2[bsize];
-        const int32_t sb_mi_size    = SV1_mi_size_high[sb_size];
+        const int32_t bw_in_mi_log2 = mi_size_wide_log2[bsize];
+        const int32_t bh_in_mi_log2 = mi_size_high_log2[bsize];
+        const int32_t sb_mi_size    = mi_size_high[sb_size];
         const int32_t blk_row_in_sb = (mi_row & (sb_mi_size - 1)) >> bh_in_mi_log2;
         const int32_t blk_col_in_sb = (mi_col & (sb_mi_size - 1)) >> bw_in_mi_log2;
 
@@ -2426,52 +2426,53 @@ void filter_intra_edge_corner_high(uint16_t* p_above, uint16_t* p_left) {
 }
 #endif
 
-/*static INLINE*/ BlockSize svt_aom_scale_chroma_bsize(BlockSize bsize, int32_t subsampling_x, int32_t subsampling_y) {
-    BlockSize bs = bsize;
+/*static INLINE*/ BLOCK_SIZE svt_aom_scale_chroma_bsize(BLOCK_SIZE bsize, int32_t subsampling_x,
+                                                        int32_t subsampling_y) {
+    BLOCK_SIZE bs = bsize;
     switch (bsize) {
-    case SV1_BLOCK_4X4:
+    case BLOCK_4X4:
         if (subsampling_x == 1 && subsampling_y == 1) {
-            bs = SV1_BLOCK_8X8;
+            bs = BLOCK_8X8;
         } else if (subsampling_x == 1) {
-            bs = SV1_BLOCK_8X4;
+            bs = BLOCK_8X4;
         } else if (subsampling_y == 1) {
-            bs = SV1_BLOCK_4X8;
+            bs = BLOCK_4X8;
         }
         break;
-    case SV1_BLOCK_4X8:
+    case BLOCK_4X8:
         if (subsampling_x == 1 && subsampling_y == 1) {
-            bs = SV1_BLOCK_8X8;
+            bs = BLOCK_8X8;
         } else if (subsampling_x == 1) {
-            bs = SV1_BLOCK_8X8;
+            bs = BLOCK_8X8;
         } else if (subsampling_y == 1) {
-            bs = SV1_BLOCK_4X8;
+            bs = BLOCK_4X8;
         }
         break;
-    case SV1_BLOCK_8X4:
+    case BLOCK_8X4:
         if (subsampling_x == 1 && subsampling_y == 1) {
-            bs = SV1_BLOCK_8X8;
+            bs = BLOCK_8X8;
         } else if (subsampling_x == 1) {
-            bs = SV1_BLOCK_8X4;
+            bs = BLOCK_8X4;
         } else if (subsampling_y == 1) {
-            bs = SV1_BLOCK_8X8;
+            bs = BLOCK_8X8;
         }
         break;
-    case SV1_BLOCK_4X16:
+    case BLOCK_4X16:
         if (subsampling_x == 1 && subsampling_y == 1) {
-            bs = SV1_BLOCK_8X16;
+            bs = BLOCK_8X16;
         } else if (subsampling_x == 1) {
-            bs = SV1_BLOCK_8X16;
+            bs = BLOCK_8X16;
         } else if (subsampling_y == 1) {
-            bs = SV1_BLOCK_4X16;
+            bs = BLOCK_4X16;
         }
         break;
-    case SV1_BLOCK_16X4:
+    case BLOCK_16X4:
         if (subsampling_x == 1 && subsampling_y == 1) {
-            bs = SV1_BLOCK_16X8;
+            bs = BLOCK_16X8;
         } else if (subsampling_x == 1) {
-            bs = SV1_BLOCK_16X4;
+            bs = BLOCK_16X4;
         } else if (subsampling_y == 1) {
-            bs = SV1_BLOCK_16X8;
+            bs = BLOCK_16X8;
         }
         break;
     default:

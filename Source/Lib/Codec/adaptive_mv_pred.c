@@ -32,7 +32,7 @@ void assign_warpmv(const AV2_COMMON* cm, SUBMB_INFO** submi, BLOCK_SIZE bsize, W
 
 int  svt_av2_get_spatial_seg_prediction(PictureControlSet* pcs, MacroBlockD* xd, uint32_t blk_org_x, uint32_t blk_org_y,
                                         int* cdf_index);
-void svt_av2_update_segmentation_map(PictureControlSet* pcs, BlockSize bsize, uint32_t blk_org_x, uint32_t blk_org_y,
+void svt_av2_update_segmentation_map(PictureControlSet* pcs, BLOCK_SIZE bsize, uint32_t blk_org_x, uint32_t blk_org_y,
                                      uint8_t segment_id);
 
 typedef struct Pos {
@@ -148,7 +148,7 @@ void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_
         MACROBLOCK* const  x      = ctx->av2x;
         int32_t            mi_row = ctx->blk_org_y >> MI_SIZE_LOG2;
         int32_t            mi_col = ctx->blk_org_x >> MI_SIZE_LOG2;
-        BLOCK_SIZE         bsize  = av1_to_av2_bsize[ctx->blk_geom->bsize];
+        BLOCK_SIZE         bsize       = ctx->blk_geom->bsize;
         const int          bw     = mi_size_wide[bsize];
         const int          bh     = mi_size_high[bsize];
         const int          x_mis  = AVMMIN(bw, cm->mi_params.mi_cols - mi_col);
@@ -224,9 +224,9 @@ void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_
     int32_t       mi_col = ctx->blk_org_x >> MI_SIZE_LOG2;
     Av1Common*    cm     = pcs->ppcs->av1_cm;
     MacroBlockD*  xd     = ctx->blk_ptr->av1xd;
-    BlockSize     bsize  = ctx->blk_geom->bsize;
-    const int32_t bw     = SV1_mi_size_wide[bsize];
-    const int32_t bh     = SV1_mi_size_high[bsize];
+    BLOCK_SIZE    bsize  = ctx->blk_geom->bsize;
+    const int32_t bw     = mi_size_wide[bsize];
+    const int32_t bh     = mi_size_high[bsize];
 
     xd->n4_w = ctx->blk_geom->bwidth >> MI_SIZE_LOG2;
     xd->n4_h = ctx->blk_geom->bheight >> MI_SIZE_LOG2;
@@ -276,10 +276,10 @@ void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_
     xd->left_mbmi  = (xd->left_available) ? xd->mi[-1] : NULL;
     if (!ctx->skip_intra || ctx->inter_intra_comp_ctrls.enabled) {
         const uint8_t ss_x = 1, ss_y = 1;
-        xd->chroma_up_available   = bh < 2 /*SV1_mi_size_wide[SV1_BLOCK_8X8]*/ ? (mi_row - 1) > xd->tile.mi_row_start
-                                                                               : xd->up_available;
-        xd->chroma_left_available = bw < 2 /*SV1_mi_size_high[SV1_BLOCK_8X8]*/ ? (mi_col - 1) > xd->tile.mi_col_start
-                                                                               : xd->left_available;
+        xd->chroma_up_available   = bh < 2 /*mi_size_wide[BLOCK_8X8]*/ ? (mi_row - 1) > xd->tile.mi_row_start
+                                                                       : xd->up_available;
+        xd->chroma_left_available = bw < 2 /*mi_size_high[BLOCK_8X8]*/ ? (mi_col - 1) > xd->tile.mi_col_start
+                                                                       : xd->left_available;
 
         const int chroma_ref = ((mi_row & 0x01) || !(bh & 0x01)) && ((mi_col & 0x01) || !(bw & 0x01));
 
@@ -407,15 +407,15 @@ void enc_setup_mi(CommonModeInfoParams* mi_params) {
 }
 
 void svt_aom_update_mi_map(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_TREE* pc_tree) {
-    const BlockSize av1_bsize = av2_to_av1_bsize[pc_tree->bsize];
+    const BLOCK_SIZE bsize     = pc_tree->bsize;
     const int       mi_row    = pc_tree->mi_row;
     const int       mi_col    = pc_tree->mi_col;
     BlkStruct*     blk_ptr   = ctx->blk_ptr;
     const uint32_t mi_stride = pcs->mi_stride;
     const int      blk_org_y = mi_row << MI_SIZE_LOG2;
     const int      blk_org_x = mi_col << MI_SIZE_LOG2;
-    const int       bwidth    = SV1_block_size_wide[av1_bsize];
-    const int       bheight   = SV1_block_size_high[av1_bsize];
+    const int        bwidth    = block_size_wide[bsize];
+    const int        bheight   = block_size_high[bsize];
 
     // Update AV2 mi_grid as well. AV2 structure has some geom info that needs to be updated
     // as well, since the mbmi is copied from the candidate.
@@ -435,15 +435,15 @@ void svt_aom_update_mi_map(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_
         xd->tree_type      = SHARED_PART;
         MB_MODE_INFO* mbmi = xd->mi[0];
         assert(pc_tree->bsize == mbmi->sb_type[xd->tree_type == CHROMA_PART]);
-        const BLOCK_SIZE   av2_bsize = mbmi->sb_type[xd->tree_type == CHROMA_PART];
-        const int          bw        = mi_size_wide[av2_bsize];
-        const int          bh        = mi_size_high[av2_bsize];
+        const BLOCK_SIZE   mbmi_bsize = mbmi->sb_type[xd->tree_type == CHROMA_PART];
+        const int          bw         = mi_size_wide[mbmi_bsize];
+        const int          bh         = mi_size_high[mbmi_bsize];
         const int          x_mis = AVMMIN(bw, cm->mi_params.mi_cols - mi_col);
         const int          y_mis = AVMMIN(bh, cm->mi_params.mi_rows - mi_row);
         assert(IMPLIES(xd->tree_type == SHARED_PART && av2_num_planes(cm) > 1,
                        mbmi->sb_type[PLANE_TYPE_Y] == mbmi->sb_type[PLANE_TYPE_UV]));
-        assert(av2_bsize <= cm->sb_size || (av2_bsize > BLOCK_LARGEST && av2_bsize < BLOCK_SIZES_ALL));
-        set_offsets(cm, xd, av2_bsize, mi_row, mi_col, bw, bh, x_mis, y_mis, pc_tree->parent, pc_tree->index);
+        assert(mbmi_bsize <= cm->sb_size || (mbmi_bsize > BLOCK_LARGEST && mbmi_bsize < BLOCK_SIZES_ALL));
+        set_offsets(cm, xd, mbmi_bsize, mi_row, mi_col, bw, bh, x_mis, y_mis, pc_tree->parent, pc_tree->index);
         // copying all AV2 mi ptrs to top-left of block (equivalent of svt_copy_mi_map_grid) is done inside set_offsets()
 
         const MV_REFERENCE_FRAME rf[2]    = {mbmi->ref_frame[0], mbmi->ref_frame[1]};
@@ -472,10 +472,10 @@ void svt_aom_update_mi_map(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_
             1, AVMMIN((int)mbmi->max_num_warp_candidates, MAX_WARP_REF_CANDIDATES));
 
         if (is_warp_mode(mbmi->motion_mode) && !mbmi->wm_params[0].invalid) {
-            assign_warpmv(cm, xd->submi, av2_bsize, &mbmi->wm_params[0], mi_row, mi_col, 0);
+            assign_warpmv(cm, xd->submi, mbmi_bsize, &mbmi->wm_params[0], mi_row, mi_col, 0);
         }
         if (is_inter_compound_mode(mbmi->mode) && is_warp_mode(mbmi->motion_mode) && !mbmi->wm_params[1].invalid) {
-            assign_warpmv(cm, xd->submi, av2_bsize, &mbmi->wm_params[1], mi_row, mi_col, 1);
+            assign_warpmv(cm, xd->submi, mbmi_bsize, &mbmi->wm_params[1], mi_row, mi_col, 1);
         }
 
         xd->warp_param_bank = blk_ptr->initial_warp_param_bank;
@@ -504,7 +504,7 @@ void svt_aom_update_mi_map(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_
     // copy mbmi data
     svt_memcpy(block_mi, &blk_ptr->block_mi, sizeof(BlockModeInfo));
 
-    mbmi->bsize = av1_bsize;
+    mbmi->bsize = bsize;
     assert(IMPLIES(blk_ptr->block_mi.is_interintra_used, block_mi->ref_frame[1] == SV1_INTRA_FRAME));
     if (ctx->bypass_encdec && pcs->ppcs->frm_hdr.segmentation_params.segmentation_enabled) {
         if (!blk_ptr->block_has_coeff) {
@@ -514,7 +514,7 @@ void svt_aom_update_mi_map(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_
                 pcs, blk_ptr->av1xd, blk_org_x, blk_org_y, &cdf_num);
         }
         // update segment id map so svt_av2_get_spatial_seg_prediction() can use the map to predict segment id.
-        svt_av2_update_segmentation_map(pcs, av1_bsize, blk_org_x, blk_org_y, blk_ptr->segment_id);
+        svt_av2_update_segmentation_map(pcs, bsize, blk_org_x, blk_org_y, blk_ptr->segment_id);
         mbmi->segment_id = blk_ptr->segment_id;
     }
     // The data copied into each mi block is the same; therefore, copy the data from the blk_ptr only for the first block_mi

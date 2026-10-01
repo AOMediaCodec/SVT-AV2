@@ -18,7 +18,7 @@
 #include "sequence_control_set.h"
 #include "utility.h"
 #include "ac_bias.h"
-#include "entropy_coding.h" // for av2_to_av1_bsize[]
+#include "entropy_coding.h"
 
 const int av1_get_tx_scale_tab[SV1_TX_SIZES_ALL] = {0, 0, 0, 1, 2, 0, 0, 0, 0, 1, 1, 2, 2, 0, 0, 0, 0, 1, 1};
 
@@ -1289,9 +1289,9 @@ void svt_aom_full_loop_uv(PictureControlSet* pcs, ModeDecisionContext* ctx, Mode
         pcs->scs->static_config.ac_bias, pcs->slice_type == I_SLICE, pcs->temporal_layer_index);
     const TxSize           tx_size        = av1_get_tx_size(ctx->blk_geom->bsize, PLANE_TYPE_Y);
     const CHROMA_REF_INFO* cri            = &cand_bf->cand->mbmi.chroma_ref_info;
-    const BlockSize        bsize_base_av1 = av2_to_av1_bsize[cri->bsize_base];
-    const BlockSize        plane_bsize_uv = SV1_get_plane_block_size(bsize_base_av1, 1, 1);
-    const TxSize           tx_size_uv     = av1_get_max_uv_txsize(bsize_base_av1, 1, 1);
+    const BLOCK_SIZE       bsize_base     = cri->bsize_base;
+    const BLOCK_SIZE       plane_bsize_uv = get_plane_block_size(bsize_base, 1, 1);
+    const TxSize           tx_size_uv     = av1_get_max_uv_txsize(bsize_base, 1, 1);
     const int     tx_width_uv  = SV1_tx_size_wide[tx_size_uv];
     const int     tx_height_uv = SV1_tx_size_high[tx_size_uv];
     const uint32_t         chroma_org_x   = cri->mi_col_chroma_base << MI_SIZE_LOG2;

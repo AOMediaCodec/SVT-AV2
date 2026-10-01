@@ -381,7 +381,7 @@ INSTANTIATE_TEST_SUITE_P(
 #endif  // ARCH_AARCH64
 
 typedef uint64_t (*AomSumSquaresI16Func)(const int16_t *, uint32_t);
-typedef ::testing::tuple<BlockSize, AomSumSquaresI16Func> AomHSumSquaresParam;
+typedef ::testing::tuple<BLOCK_SIZE, AomSumSquaresI16Func> AomHSumSquaresParam;
 
 class AomSumSquaresTest : public ::testing::TestWithParam<AomHSumSquaresParam> {
   public:
@@ -395,8 +395,8 @@ class AomSumSquaresTest : public ::testing::TestWithParam<AomHSumSquaresParam> {
     void run_test() {
         const int block_size = TEST_GET_PARAM(0);
         AomSumSquaresI16Func test_impl = TEST_GET_PARAM(1);
-        const int width = SV1_block_size_wide[block_size];
-        const int height = SV1_block_size_high[block_size];
+        const int width = block_size_wide[block_size];
+        const int height = block_size_high[block_size];
         DECLARE_ALIGNED(16, uint16_t, src_[MAX_SB_SQUARE]);
         const int run_times = 100;
         for (int i = 0; i < run_times; ++i) {
@@ -426,20 +426,20 @@ TEST_P(AomSumSquaresTest, MatchTest) {
 #if ARCH_X86_64
 INSTANTIATE_TEST_SUITE_P(
     SSE2, AomSumSquaresTest,
-    ::testing::Combine(::testing::Range(SV1_BLOCK_4X4, SV1_BLOCK_SIZES_ALL),
+    ::testing::Combine(::testing::Range(BLOCK_4X4, BLOCK_SIZES_ALL),
                        ::testing::Values(svt_aom_sum_squares_i16_sse2)));
 #endif  // ARCH_X86_64
 
 #if ARCH_AARCH64
 INSTANTIATE_TEST_SUITE_P(
     NEON, AomSumSquaresTest,
-    ::testing::Combine(::testing::Range(SV1_BLOCK_4X4, SV1_BLOCK_SIZES_ALL),
+    ::testing::Combine(::testing::Range(BLOCK_4X4, BLOCK_SIZES_ALL),
                        ::testing::Values(svt_aom_sum_squares_i16_neon)));
 
 #if HAVE_SVE
 INSTANTIATE_TEST_SUITE_P(
     SVE, AomSumSquaresTest,
-    ::testing::Combine(::testing::Range(SV1_BLOCK_4X4, SV1_BLOCK_SIZES_ALL),
+    ::testing::Combine(::testing::Range(BLOCK_4X4, BLOCK_SIZES_ALL),
                        ::testing::Values(svt_aom_sum_squares_i16_sve)));
 #endif  // HAVE_SVE
 #endif  // ARCH_AARCH64
