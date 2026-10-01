@@ -2396,14 +2396,26 @@ static void md_stage_3(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
     }
 }
 
-void svt_aom_move_blk_data(BlkStruct* src, EcBlkStruct* dst) {
+void svt_aom_move_blk_data(BlkStruct* src, EcBlkStruct* dst, AV2_COMMON* cm, int mi_row, int mi_col) {
     svt_memcpy(&dst->eob, &src->eob, sizeof(EobData));
     svt_memcpy(dst->tx_type, src->tx_type, sizeof(src->tx_type[0]) * MAX_TXB_COUNT);
     svt_memcpy(dst->cctx_type, src->cctx_type, sizeof(src->cctx_type[0]) * MAX_TXB_COUNT_UV);
     dst->tx_type_uv = src->tx_type_uv;
-    svt_memcpy(dst->tx_type_map, src->tx_type_map, sizeof(src->tx_type_map));
     svt_memcpy(dst->eob_per_tx, src->eob_per_tx, sizeof(src->eob_per_tx));
-    dst->tx_partition_type = src->tx_partition_type;
+    // Publish the block's tx types into the frame map, which entropy coding reads through
+    // xd->tx_type_map, as avm's update_state() does. The block copy is packed with stride = block
+    // width in 4x4 units, the frame map with the mi stride.
+    {
+        const BLOCK_SIZE bsize   = src->mbmi.sb_type[PLANE_TYPE_Y];
+        const int        tx_cols = mi_size_wide[bsize];
+        const int        tx_rows = mi_size_high[bsize];
+        TX_TYPE*         map     = cm->mi_params.tx_type_map + get_mi_grid_idx(&cm->mi_params, mi_row, mi_col);
+        for (int tx_r = 0; tx_r < tx_rows; ++tx_r) {
+            svt_memcpy(map + (size_t)tx_r * cm->mi_params.mi_stride,
+                       src->tx_type_map + (size_t)tx_r * tx_cols,
+                       (size_t)tx_cols * sizeof(*map));
+        }
+    }
 
     dst->qindex = src->qindex;
 

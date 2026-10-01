@@ -3634,27 +3634,8 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
     const int bh = mi_size_high[bsize];
     const int bw = mi_size_wide[bsize];
 
-#if TXS_MOD_0
-    // TXS: the AV2 tx search produces a 4x4-granular tx-type map for the block.
-    const uint32_t tx_cols = (uint32_t)block_size_wide[bsize] / TX_SIZE_W_MIN;
-    const uint32_t tx_rows = (uint32_t)block_size_high[bsize] / TX_SIZE_H_MIN;
-    for (uint32_t tx_r = 0; tx_r < tx_rows; ++tx_r) {
-        for (uint32_t tx_c = 0; tx_c < tx_cols; ++tx_c) {
-            xd->tx_type_map[tx_r * xd->tx_type_map_stride + tx_c] = blk_ptr->tx_type_map[tx_r * tx_cols + tx_c];
-        }
-    }
-#else
-    const TX_SIZE tu_tx_size = max_txsize_rect_lookup[bsize];
-    const int     tu_cols    = AVMMAX(block_size_wide[bsize] / tx_size_wide[tu_tx_size], 1);
-    const int     tu_rows    = AVMMAX(block_size_high[bsize] / tx_size_high[tu_tx_size], 1);
-    for (int tu_r = 0; tu_r < tu_rows; tu_r++) {
-        for (int tu_c = 0; tu_c < tu_cols; tu_c++) {
-            const int map_off = (tu_r * tx_size_high_unit[tu_tx_size]) * xd->tx_type_map_stride +
-                tu_c * tx_size_wide_unit[tu_tx_size];
-            xd->tx_type_map[map_off] = blk_ptr->tx_type[tu_r * tu_cols + tu_c];
-        }
-    }
-#endif
+    // The block's tx types are already in the frame map xd->tx_type_map points at, written by
+    // svt_aom_move_blk_data() when the block was committed.
 
     // Check that mi_row/col are set properly in mbmi; if not, there was likely an
     // erroneous update in MD.

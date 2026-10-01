@@ -188,10 +188,10 @@ typedef struct BlkStruct {
     CctxType           cctx_type[MAX_TXB_COUNT_UV];
     TxType             tx_type_uv;
 #if TXS_MOD_0
-    //CHKN_TXS_TEMP  too oversized!
-    TX_TYPE tx_type_map[MAX_SB_SQUARE / (TX_SIZE_W_MIN * TX_SIZE_H_MIN)];
+    // 4x4-granular tx type map of the block, packed with stride = block width in 4x4 units and
+    // allocated at the block's size by svt_aom_alloc_blk_struct(), as avm's av2_alloc_pmc() does
+    TX_TYPE* tx_type_map;
     uint16_t eob_per_tx[MAX_PLANES][MAX_TXBS_PER_BLOCK];
-    TX_PARTITION_TYPE tx_partition_type;
 #endif
     uint16_t           y_has_coeff;
     uint8_t            u_has_coeff;
@@ -217,10 +217,9 @@ typedef struct EcBlkStruct {
     CctxType     cctx_type[MAX_TXB_COUNT_UV];
     TxType       tx_type_uv;
 #if TXS_MOD_0
-    //CHKN_TXS_TEMP  too oversized!
-    TX_TYPE           tx_type_map[MAX_SB_SQUARE / (TX_SIZE_W_MIN * TX_SIZE_H_MIN)];
-    uint16_t          eob_per_tx[MAX_PLANES][MAX_TXBS_PER_BLOCK];
-    TX_PARTITION_TYPE tx_partition_type;
+    // The tx types of the block live in the frame map (cm->mi_params.tx_type_map), written by
+    // svt_aom_move_blk_data() and read by entropy coding through xd->tx_type_map, as in avm.
+    uint16_t eob_per_tx[MAX_PLANES][MAX_TXBS_PER_BLOCK];
 #endif
     // AV2 palette color index map; luma only (AV2 has no chroma palette)
     uint8_t* color_index_map;

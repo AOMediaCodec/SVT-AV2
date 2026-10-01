@@ -152,6 +152,9 @@ SvtErrorType svt_aom_alloc_blk_struct(ModeDecisionContext* ctx, const BlockGeom*
         SVT_MALLOC_ARRAY(blk_ptr->palette_tok, num_pix);
     }
 
+    // avm av2_alloc_pmc(): tx type map at the block's own size, one entry per 4x4 unit
+    SVT_MALLOC_ARRAY(blk_ptr->tx_type_map, (blk_geom->bwidth >> 2) * (blk_geom->bheight >> 2));
+
     SVT_MALLOC_ARRAY(blk_ptr->av1xd, 1);
 
     // coeff_tmp/recon_tmp must be large enough to hold not just this leaf's own narrow area, but
@@ -254,6 +257,7 @@ void svt_aom_free_blk_struct(BlkStruct** blk_ptr_ptr) {
 
     SVT_DELETE(blk_ptr->coeff_tmp);
     SVT_DELETE(blk_ptr->recon_tmp);
+    SVT_FREE_ARRAY(blk_ptr->tx_type_map);
     SVT_FREE_ARRAY(blk_ptr->av1xd);
 
     for (int i = 0; i < 3; i++) {

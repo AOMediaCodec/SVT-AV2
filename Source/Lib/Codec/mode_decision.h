@@ -46,11 +46,6 @@ typedef struct ModeDecisionCandidate {
     TX_TYPE                transform_type[MAX_TXB_COUNT];
     CctxType               cctx_type[MAX_TXB_COUNT_UV];
     TxType             transform_type_uv;
-#if TXS_MOD_0
-    TX_TYPE           tx_type_map[MAX_SB_SQUARE / (TX_SIZE_W_MIN * TX_SIZE_H_MIN)];
-    uint16_t          eob_per_tx[MAX_PLANES][MAX_TXBS_PER_BLOCK];
-    TX_PARTITION_TYPE tx_partition_type;
-#endif
 
     CandClass cand_class;
     uint8_t   palette_map_idx;
@@ -89,6 +84,12 @@ typedef struct ModeDecisionCandidateBuffer {
     // BlkStruct and then into the MD dc_sign_level_coeff neighbor arrays by update_ctx_na_from_blk().
     EntropyCtxData ent_ctx;
     EobData     eob;
+    // Per-transform-block results of this candidate's encode: eobs in entropy coder order and the
+    // 4x4-granular tx type map packed with stride = block width in 4x4 units (see
+    // copy_xd_tx_to_cand_buffer()). Kept on the buffer rather than on the candidate so that the
+    // candidate copies made during injection stay small.
+    uint16_t eob_per_tx[MAX_PLANES][MAX_TXBS_PER_BLOCK];
+    TX_TYPE  tx_type_map[MAX_SB_SQUARE / (TX_SIZE_W_MIN * TX_SIZE_H_MIN)];
     uint8_t  block_has_coeff;
     uint8_t  u_has_coeff;
     uint8_t  v_has_coeff;

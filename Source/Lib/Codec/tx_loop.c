@@ -59,8 +59,7 @@ static void copy_xd_tx_to_cand_buffer(PictureControlSet* pcs,
             break;
         }
 
-        memset(cand_bf->cand->eob_per_tx[plane], 0,
-            sizeof(cand_bf->cand->eob_per_tx[plane]));
+        memset(cand_bf->eob_per_tx[plane], 0, sizeof(cand_bf->eob_per_tx[plane]));
 
         bool plane_has_coeff = false;
         // Luma has-coeff is a per-max-TU bitmask (bit txb_itr), as consumed by the EncDec
@@ -75,7 +74,7 @@ static void copy_xd_tx_to_cand_buffer(PictureControlSet* pcs,
 
         for (int i = 0; i < n_txbs; ++i) {
             const uint16_t eob = x->plane[plane].eobs[blocks[i]];
-            cand_bf->cand->eob_per_tx[plane][i] = eob;
+            cand_bf->eob_per_tx[plane][i] = eob;
             plane_has_coeff |= (eob != 0);
             if (eob) {
                 y_tu_mask |= (uint16_t)(1 << (blocks[i] / tu_step));
@@ -109,13 +108,10 @@ static void copy_xd_tx_to_cand_buffer(PictureControlSet* pcs,
 
         for (uint32_t r = 0; r < plane_unit_height; ++r) {
             for (uint32_t c = 0; c < plane_unit_width; ++c) {
-                cand_bf->cand->tx_type_map[r * plane_unit_width + c] =
-                    xd->tx_type_map[r * xd->tx_type_map_stride + c];
+                cand_bf->tx_type_map[r * plane_unit_width + c] = xd->tx_type_map[r * xd->tx_type_map_stride + c];
             }
         }
     }
-
-    cand_bf->cand->tx_partition_type = mbmi->tx_partition_type[0];
 }
 
 
