@@ -40,8 +40,8 @@ typedef struct Position {
 // Origin of transform block txb_itr, relative to the block: a raster of the block's transform size.
 static INLINE Position svt_aom_get_txb_org(BLOCK_SIZE bsize, uint16_t txb_itr) {
     const TX_SIZE  tx_size = blk_size_to_tx_size[bsize];
-    const int      cols    = block_size_wide[bsize] / SV1_tx_size_wide[tx_size];
-    const Position org = {(txb_itr % cols) * SV1_tx_size_wide[tx_size], (txb_itr / cols) * SV1_tx_size_high[tx_size]};
+    const int      cols    = block_size_wide[bsize] / tx_size_wide[tx_size];
+    const Position org     = {(txb_itr % cols) * tx_size_wide[tx_size], (txb_itr / cols) * tx_size_high[tx_size]};
     return org;
 }
 

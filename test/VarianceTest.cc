@@ -470,9 +470,16 @@ VarianceParam variance_func_sse2[] = {
     VarianceParam(128, 64, &svt_aom_variance128x64_c,
                   &svt_aom_variance128x64_sse2),
     VarianceParam(128, 128, &svt_aom_variance128x128_c,
-                  &svt_aom_variance128x128_sse2)};
+                  &svt_aom_variance128x128_sse2),
+    VarianceParam(4, 32, &svt_aom_variance4x32_c, &svt_aom_variance4x32_sse2),
+    VarianceParam(32, 4, &svt_aom_variance32x4_c, &svt_aom_variance32x4_sse2),
+    VarianceParam(8, 64, &svt_aom_variance8x64_c, &svt_aom_variance8x64_sse2),
+    VarianceParam(64, 8, &svt_aom_variance64x8_c, &svt_aom_variance64x8_sse2)};
 
 VarianceParam variance_func_avx2[] = {
+    VarianceParam(8, 64, &svt_aom_variance8x64_c, &svt_aom_variance8x64_avx2),
+    VarianceParam(32, 4, &svt_aom_variance32x4_c, &svt_aom_variance32x4_avx2),
+    VarianceParam(64, 8, &svt_aom_variance64x8_c, &svt_aom_variance64x8_avx2),
     VarianceParam(8, 4, &svt_aom_variance8x4_c, &svt_aom_variance8x4_avx2),
     VarianceParam(8, 8, &svt_aom_variance8x8_c, &svt_aom_variance8x8_avx2),
     VarianceParam(8, 16, &svt_aom_variance8x16_c, &svt_aom_variance8x16_avx2),

@@ -251,6 +251,10 @@ AOM_VAR_NO_LOOP_AVX2(32, 64, 11);
 AOM_VAR_NO_LOOP_AVX2(64, 16, 10);
 AOM_VAR_NO_LOOP_AVX2(64, 32, 11);
 
+AOM_VAR_NO_LOOP_AVX2(8, 64, 9);
+AOM_VAR_NO_LOOP_AVX2(32, 4, 7);
+AOM_VAR_NO_LOOP_AVX2(64, 8, 9);
+
 #define AOM_VAR_LOOP_AVX2(bw, bh, bits, uh)                                                          \
     unsigned int svt_aom_variance##bw##x##bh##_avx2(                                                 \
         const uint8_t* src, int src_stride, const uint8_t* ref, int ref_stride, unsigned int* sse) { \

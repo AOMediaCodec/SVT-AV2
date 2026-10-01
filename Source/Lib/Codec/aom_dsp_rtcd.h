@@ -641,6 +641,130 @@ uint32_t svt_aom_sub_pixel_variance8x8_ssse3(const uint8_t *src_ptr, int source_
 #endif
 RTCD_EXTERN uint32_t(*svt_aom_sub_pixel_variance8x8)(const uint8_t *src_ptr, int source_stride, int xoffset, int  yoffset, const uint8_t *ref_ptr, int ref_stride, uint32_t *sse);
 
+// AV2 8:1 block sizes
+uint32_t    svt_aom_sad4x32_c(const uint8_t* src_ptr, int src_stride, const uint8_t* ref_ptr, int ref_stride);
+RTCD_EXTERN uint32_t (*svt_aom_sad4x32)(const uint8_t* src_ptr, int src_stride, const uint8_t* ref_ptr, int ref_stride);
+void        svt_aom_sad4x32x4d_c(const uint8_t* src_ptr, int src_stride, const uint8_t* const ref_ptr[], int ref_stride,
+                                 uint32_t* sad_array);
+RTCD_EXTERN void (*svt_aom_sad4x32x4d)(const uint8_t* src_ptr, int src_stride, const uint8_t* const ref_ptr[],
+                                       int ref_stride, uint32_t* sad_array);
+unsigned int svt_aom_variance4x32_c(const uint8_t* src_ptr, int source_stride, const uint8_t* ref_ptr, int ref_stride,
+                                    unsigned int* sse);
+#ifdef ARCH_X86_64
+unsigned int svt_aom_variance4x32_sse2(const uint8_t* src_ptr, int source_stride, const uint8_t* ref_ptr,
+                                       int ref_stride, unsigned int* sse);
+#endif
+RTCD_EXTERN unsigned int (*svt_aom_variance4x32)(const uint8_t* src_ptr, int source_stride, const uint8_t* ref_ptr,
+                                                 int ref_stride, unsigned int* sse);
+#if CONFIG_ENABLE_HIGH_BIT_DEPTH
+unsigned int svt_aom_highbd_10_variance4x32_c(const uint8_t* src_ptr, int source_stride, const uint8_t* ref_ptr,
+                                              int ref_stride, unsigned int* sse);
+RTCD_EXTERN unsigned int (*svt_aom_highbd_10_variance4x32)(const uint8_t* src_ptr, int source_stride,
+                                                           const uint8_t* ref_ptr, int ref_stride, unsigned int* sse);
+#endif
+uint32_t    svt_aom_sub_pixel_variance4x32_c(const uint8_t* src_ptr, int source_stride, int xoffset, int yoffset,
+                                             const uint8_t* ref_ptr, int ref_stride, uint32_t* sse);
+RTCD_EXTERN uint32_t (*svt_aom_sub_pixel_variance4x32)(const uint8_t* src_ptr, int source_stride, int xoffset,
+                                                       int yoffset, const uint8_t* ref_ptr, int ref_stride,
+                                                       uint32_t* sse);
+uint32_t    svt_aom_sad32x4_c(const uint8_t* src_ptr, int src_stride, const uint8_t* ref_ptr, int ref_stride);
+RTCD_EXTERN uint32_t (*svt_aom_sad32x4)(const uint8_t* src_ptr, int src_stride, const uint8_t* ref_ptr, int ref_stride);
+void        svt_aom_sad32x4x4d_c(const uint8_t* src_ptr, int src_stride, const uint8_t* const ref_ptr[], int ref_stride,
+                                 uint32_t* sad_array);
+RTCD_EXTERN void (*svt_aom_sad32x4x4d)(const uint8_t* src_ptr, int src_stride, const uint8_t* const ref_ptr[],
+                                       int ref_stride, uint32_t* sad_array);
+unsigned int svt_aom_variance32x4_c(const uint8_t* src_ptr, int source_stride, const uint8_t* ref_ptr, int ref_stride,
+                                    unsigned int* sse);
+#ifdef ARCH_X86_64
+unsigned int svt_aom_variance32x4_sse2(const uint8_t* src_ptr, int source_stride, const uint8_t* ref_ptr,
+                                       int ref_stride, unsigned int* sse);
+unsigned int svt_aom_variance32x4_avx2(const uint8_t* src_ptr, int source_stride, const uint8_t* ref_ptr,
+                                       int ref_stride, unsigned int* sse);
+#endif
+RTCD_EXTERN unsigned int (*svt_aom_variance32x4)(const uint8_t* src_ptr, int source_stride, const uint8_t* ref_ptr,
+                                                 int ref_stride, unsigned int* sse);
+#if CONFIG_ENABLE_HIGH_BIT_DEPTH
+unsigned int svt_aom_highbd_10_variance32x4_c(const uint8_t* src_ptr, int source_stride, const uint8_t* ref_ptr,
+                                              int ref_stride, unsigned int* sse);
+#ifdef ARCH_X86_64
+unsigned int svt_aom_highbd_10_variance32x4_sse2(const uint8_t* src_ptr, int source_stride, const uint8_t* ref_ptr,
+                                                 int ref_stride, unsigned int* sse);
+#endif
+RTCD_EXTERN unsigned int (*svt_aom_highbd_10_variance32x4)(const uint8_t* src_ptr, int source_stride,
+                                                           const uint8_t* ref_ptr, int ref_stride, unsigned int* sse);
+#endif
+uint32_t    svt_aom_sub_pixel_variance32x4_c(const uint8_t* src_ptr, int source_stride, int xoffset, int yoffset,
+                                             const uint8_t* ref_ptr, int ref_stride, uint32_t* sse);
+RTCD_EXTERN uint32_t (*svt_aom_sub_pixel_variance32x4)(const uint8_t* src_ptr, int source_stride, int xoffset,
+                                                       int yoffset, const uint8_t* ref_ptr, int ref_stride,
+                                                       uint32_t* sse);
+uint32_t    svt_aom_sad8x64_c(const uint8_t* src_ptr, int src_stride, const uint8_t* ref_ptr, int ref_stride);
+RTCD_EXTERN uint32_t (*svt_aom_sad8x64)(const uint8_t* src_ptr, int src_stride, const uint8_t* ref_ptr, int ref_stride);
+void        svt_aom_sad8x64x4d_c(const uint8_t* src_ptr, int src_stride, const uint8_t* const ref_ptr[], int ref_stride,
+                                 uint32_t* sad_array);
+RTCD_EXTERN void (*svt_aom_sad8x64x4d)(const uint8_t* src_ptr, int src_stride, const uint8_t* const ref_ptr[],
+                                       int ref_stride, uint32_t* sad_array);
+unsigned int svt_aom_variance8x64_c(const uint8_t* src_ptr, int source_stride, const uint8_t* ref_ptr, int ref_stride,
+                                    unsigned int* sse);
+#ifdef ARCH_X86_64
+unsigned int svt_aom_variance8x64_sse2(const uint8_t* src_ptr, int source_stride, const uint8_t* ref_ptr,
+                                       int ref_stride, unsigned int* sse);
+unsigned int svt_aom_variance8x64_avx2(const uint8_t* src_ptr, int source_stride, const uint8_t* ref_ptr,
+                                       int ref_stride, unsigned int* sse);
+#endif
+RTCD_EXTERN unsigned int (*svt_aom_variance8x64)(const uint8_t* src_ptr, int source_stride, const uint8_t* ref_ptr,
+                                                 int ref_stride, unsigned int* sse);
+#if CONFIG_ENABLE_HIGH_BIT_DEPTH
+unsigned int svt_aom_highbd_10_variance8x64_c(const uint8_t* src_ptr, int source_stride, const uint8_t* ref_ptr,
+                                              int ref_stride, unsigned int* sse);
+#ifdef ARCH_X86_64
+unsigned int svt_aom_highbd_10_variance8x64_sse2(const uint8_t* src_ptr, int source_stride, const uint8_t* ref_ptr,
+                                                 int ref_stride, unsigned int* sse);
+unsigned int svt_aom_highbd_10_variance8x64_avx2(const uint8_t* src_ptr, int source_stride, const uint8_t* ref_ptr,
+                                                 int ref_stride, unsigned int* sse);
+#endif
+RTCD_EXTERN unsigned int (*svt_aom_highbd_10_variance8x64)(const uint8_t* src_ptr, int source_stride,
+                                                           const uint8_t* ref_ptr, int ref_stride, unsigned int* sse);
+#endif
+uint32_t    svt_aom_sub_pixel_variance8x64_c(const uint8_t* src_ptr, int source_stride, int xoffset, int yoffset,
+                                             const uint8_t* ref_ptr, int ref_stride, uint32_t* sse);
+RTCD_EXTERN uint32_t (*svt_aom_sub_pixel_variance8x64)(const uint8_t* src_ptr, int source_stride, int xoffset,
+                                                       int yoffset, const uint8_t* ref_ptr, int ref_stride,
+                                                       uint32_t* sse);
+uint32_t    svt_aom_sad64x8_c(const uint8_t* src_ptr, int src_stride, const uint8_t* ref_ptr, int ref_stride);
+RTCD_EXTERN uint32_t (*svt_aom_sad64x8)(const uint8_t* src_ptr, int src_stride, const uint8_t* ref_ptr, int ref_stride);
+void        svt_aom_sad64x8x4d_c(const uint8_t* src_ptr, int src_stride, const uint8_t* const ref_ptr[], int ref_stride,
+                                 uint32_t* sad_array);
+RTCD_EXTERN void (*svt_aom_sad64x8x4d)(const uint8_t* src_ptr, int src_stride, const uint8_t* const ref_ptr[],
+                                       int ref_stride, uint32_t* sad_array);
+unsigned int svt_aom_variance64x8_c(const uint8_t* src_ptr, int source_stride, const uint8_t* ref_ptr, int ref_stride,
+                                    unsigned int* sse);
+#ifdef ARCH_X86_64
+unsigned int svt_aom_variance64x8_sse2(const uint8_t* src_ptr, int source_stride, const uint8_t* ref_ptr,
+                                       int ref_stride, unsigned int* sse);
+unsigned int svt_aom_variance64x8_avx2(const uint8_t* src_ptr, int source_stride, const uint8_t* ref_ptr,
+                                       int ref_stride, unsigned int* sse);
+#endif
+RTCD_EXTERN unsigned int (*svt_aom_variance64x8)(const uint8_t* src_ptr, int source_stride, const uint8_t* ref_ptr,
+                                                 int ref_stride, unsigned int* sse);
+#if CONFIG_ENABLE_HIGH_BIT_DEPTH
+unsigned int svt_aom_highbd_10_variance64x8_c(const uint8_t* src_ptr, int source_stride, const uint8_t* ref_ptr,
+                                              int ref_stride, unsigned int* sse);
+#ifdef ARCH_X86_64
+unsigned int svt_aom_highbd_10_variance64x8_sse2(const uint8_t* src_ptr, int source_stride, const uint8_t* ref_ptr,
+                                                 int ref_stride, unsigned int* sse);
+unsigned int svt_aom_highbd_10_variance64x8_avx2(const uint8_t* src_ptr, int source_stride, const uint8_t* ref_ptr,
+                                                 int ref_stride, unsigned int* sse);
+#endif
+RTCD_EXTERN unsigned int (*svt_aom_highbd_10_variance64x8)(const uint8_t* src_ptr, int source_stride,
+                                                           const uint8_t* ref_ptr, int ref_stride, unsigned int* sse);
+#endif
+uint32_t    svt_aom_sub_pixel_variance64x8_c(const uint8_t* src_ptr, int source_stride, int xoffset, int yoffset,
+                                             const uint8_t* ref_ptr, int ref_stride, uint32_t* sse);
+RTCD_EXTERN uint32_t (*svt_aom_sub_pixel_variance64x8)(const uint8_t* src_ptr, int source_stride, int xoffset,
+                                                       int yoffset, const uint8_t* ref_ptr, int ref_stride,
+                                                       uint32_t* sse);
+
 void avm_convolve_copy_c(const uint8_t* src, ptrdiff_t src_stride, uint8_t* dst, ptrdiff_t dst_stride, int w, int h);
 void avm_convolve_copy_sse2(const uint8_t* src, ptrdiff_t src_stride, uint8_t* dst, ptrdiff_t dst_stride, int w, int h);
 void avm_convolve_copy_avx2(const uint8_t* src, ptrdiff_t src_stride, uint8_t* dst, ptrdiff_t dst_stride, int w, int h);

@@ -165,8 +165,8 @@ static void update_ctx_na_from_blk(PictureControlSet* pcs, ModeDecisionContext* 
     }
     if (pcs->ppcs->frm_hdr.tx_mode == TX_MODE_SELECT) {
         uint8_t      tx_size = blk_size_to_tx_size[bsize];
-        TXFM_CONTEXT bw      = SV1_tx_size_wide[tx_size];
-        TXFM_CONTEXT bh      = SV1_tx_size_high[tx_size];
+        TXFM_CONTEXT bw      = tx_size_wide[tx_size];
+        TXFM_CONTEXT bh      = tx_size_high[tx_size];
 
         svt_aom_neighbor_array_unit_mode_write_pu(
             ctx->txfm_context_array, (uint8_t*)&bw, org_x, org_y, bwidth, bheight, NEIGHBOR_ARRAY_UNIT_TOP_MASK);
@@ -1339,14 +1339,15 @@ static void derive_me_offsets(const SequenceControlSet* scs, PictureControlSet* 
     ctx->me_cand_offset = ctx->me_block_offset * pcs->ppcs->pa_me_data->max_cand;
 }
 
-#define MAX_MD_NSQ_SARCH_MVC_CNT 6
+// SQ MV + up to 8 8x8 sub-block MVs (64x8/8x64) + zero MV
+#define MAX_MD_NSQ_SARCH_MVC_CNT 10
 
 static void md_nsq_motion_search(PictureControlSet* pcs, ModeDecisionContext* ctx, PictureBufferDesc* input_pic,
                                  uint32_t input_origin_index, MV_REFERENCE_FRAME ref, const MeCandidate* me_results,
                                  int16_t* me_mv_x, int16_t* me_mv_y) {
     const MvReferenceFrame rf = av2_ref_to_av1_ref(ref);
     assert(rf < SV1_REF_FRAMES); // Must be unipred
-    // Step 0: derive the MVC list for the NSQ search; 1 SQ MV (default MV for NSQ) and up to 4 sub-block MV(s) (e.g. if 16x8 then 2 8x8, if 32x8 then 4 8x8)
+    // Step 0: derive the MVC list for the NSQ search; 1 SQ MV (default MV for NSQ) and up to 8 sub-block MV(s) (e.g. if 16x8 then 2 8x8, if 64x8 then 8 8x8)
     int16_t       mvc_x_array[MAX_MD_NSQ_SARCH_MVC_CNT];
     int16_t       mvc_y_array[MAX_MD_NSQ_SARCH_MVC_CNT];
     int8_t        mvc_count = 0;

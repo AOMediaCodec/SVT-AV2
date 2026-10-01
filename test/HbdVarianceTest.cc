@@ -257,6 +257,9 @@ static const HbdVarianceParam HbdTestVector_sse2[] = {
     HbdVarianceParam(64, 128, 10, svt_aom_highbd_10_variance64x128_sse2),
     HbdVarianceParam(128, 64, 10, svt_aom_highbd_10_variance128x64_sse2),
     HbdVarianceParam(128, 128, 10, svt_aom_highbd_10_variance128x128_sse2),
+    HbdVarianceParam(32, 4, 10, svt_aom_highbd_10_variance32x4_sse2),
+    HbdVarianceParam(8, 64, 10, svt_aom_highbd_10_variance8x64_sse2),
+    HbdVarianceParam(64, 8, 10, svt_aom_highbd_10_variance64x8_sse2),
 };
 
 INSTANTIATE_TEST_SUITE_P(SSE2, HbdVarianceTest,
@@ -280,6 +283,8 @@ static const HbdVarianceParam HbdTestVector_avx2[] = {
     HbdVarianceParam(64, 128, 10, svt_aom_highbd_10_variance64x128_avx2),
     HbdVarianceParam(128, 64, 10, svt_aom_highbd_10_variance128x64_avx2),
     HbdVarianceParam(128, 128, 10, svt_aom_highbd_10_variance128x128_avx2),
+    HbdVarianceParam(8, 64, 10, svt_aom_highbd_10_variance8x64_avx2),
+    HbdVarianceParam(64, 8, 10, svt_aom_highbd_10_variance64x8_avx2),
 };
 
 INSTANTIATE_TEST_SUITE_P(AVX2, HbdVarianceTest,

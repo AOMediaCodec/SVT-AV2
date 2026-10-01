@@ -57,6 +57,8 @@ static uint16_t get_variance_for_cu(const BLOCK_SIZE bsize, const int org_x, con
         index1 = index0 + (org_y >> 2);
         break;
 
+    case BLOCK_4X32:
+    case BLOCK_32X4:
     case BLOCK_8X32:
     case BLOCK_32X8:
     case BLOCK_32X32:
@@ -76,6 +78,8 @@ static uint16_t get_variance_for_cu(const BLOCK_SIZE bsize, const int org_x, con
     case BLOCK_64X64:
     case BLOCK_16X64:
     case BLOCK_64X16:
+    case BLOCK_8X64:
+    case BLOCK_64X8:
     default:
         index0 = index1 = 0;
         break;

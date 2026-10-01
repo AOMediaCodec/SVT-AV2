@@ -5149,6 +5149,7 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         ctrls->enable_3way_parts             = 0;
         ctrls->enable_4way_parts             = 0;
         ctrls->enable_4xN_blocks             = 0;
+        ctrls->max_pb_aspect_ratio           = 4;
         ctrls->bslice_4xN_level              = 0;
         ctrls->current_depth_split_cost_th   = 50;
         ctrls->current_depth_early_exit_th   = 0;
@@ -5170,6 +5171,7 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         ctrls->enable_3way_parts             = 1;
         ctrls->enable_4way_parts             = 0;
         ctrls->enable_4xN_blocks             = 1;
+        ctrls->max_pb_aspect_ratio           = 4;
         ctrls->bslice_4xN_level              = 1;
         ctrls->current_depth_split_cost_th   = 50;
         ctrls->current_depth_early_exit_th   = 0;
@@ -5191,6 +5193,7 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         ctrls->enable_3way_parts             = 1;
         ctrls->enable_4way_parts             = 0;
         ctrls->enable_4xN_blocks             = 1;
+        ctrls->max_pb_aspect_ratio           = 8;
         ctrls->bslice_4xN_level              = 2;
         ctrls->current_depth_split_cost_th   = 50;
         ctrls->current_depth_early_exit_th   = 0;
@@ -5212,6 +5215,7 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         ctrls->enable_3way_parts             = 0;
         ctrls->enable_4way_parts             = 0;
         ctrls->enable_4xN_blocks             = 1;
+        ctrls->max_pb_aspect_ratio           = 4;
         ctrls->bslice_4xN_level              = 2;
         ctrls->current_depth_split_cost_th   = 50;
         ctrls->current_depth_early_exit_th   = 0;
@@ -5232,6 +5236,7 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         ctrls->enable_3way_parts             = 0;
         ctrls->enable_4way_parts             = 0;
         ctrls->enable_4xN_blocks             = 1;
+        ctrls->max_pb_aspect_ratio           = 4;
         ctrls->bslice_4xN_level              = 2;
         ctrls->current_depth_split_cost_th   = 50;
         ctrls->current_depth_early_exit_th   = 0;
@@ -5252,6 +5257,7 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         ctrls->enable_3way_parts             = 0;
         ctrls->enable_4way_parts             = 0;
         ctrls->enable_4xN_blocks             = 1;
+        ctrls->max_pb_aspect_ratio           = 4;
         ctrls->bslice_4xN_level              = 2;
         ctrls->current_depth_split_cost_th   = 50;
         ctrls->current_depth_early_exit_th   = 0;
