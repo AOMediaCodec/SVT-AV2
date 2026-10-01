@@ -397,6 +397,8 @@ typedef struct PartitionCtrls {
     uint16_t ext_part_rate_th;
     // If true, skip testing extended partitions when NONE is the best partition so far (inter frames only)
     bool prune_ext_part_none;
+    // If true, skip H3/V3 when the best of NONE/H/V is H/V and neither sub-block splits in the H3/V3 direction (inter frame only)
+    bool prune_ext_part_rect;
     // a block searched again in the same pass reuses the partition it chose before
     bool reuse_prev_partition;
     // Skip testing the recursive blocks if the distortion and the rate of the NONE block are below the thresholds (thresholds are scaled by bsize info).

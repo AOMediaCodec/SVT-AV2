@@ -4675,7 +4675,7 @@ static int pd0_allowed_partitions(const PictureControlSet* pcs, const ModeDecisi
 static bool is_valid_av2_split_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_TREE* pc_tree,
                                          PARTITION_TYPE partition, int mi_row, int mi_col, int allowed_part_count,
                                          const bool           partition_allowed[ALL_PARTITION_TYPES],
-                                         const PARTITION_TYPE best_partition,
+                                         const PARTITION_TYPE best_partition, const bool prune_ext_rect[2],
                                          const int partition_rates[ALL_PARTITION_TYPES], bool use_pd0_info,
                                          const bool pd0_partition_allowed[ALL_PARTITION_TYPES],
                                          int pd0_allowed_part_count, PARTITION_TYPE prev_partition) {
@@ -4802,6 +4802,10 @@ static bool is_valid_av2_split_partition(PictureControlSet* pcs, ModeDecisionCon
             return false;
         }
     }
+    // Skip a 3-way shape the best HORZ/VERT sub-blocks do not split towards
+    if ((partition == PARTITION_HORZ_3 && prune_ext_rect[0]) || (partition == PARTITION_VERT_3 && prune_ext_rect[1])) {
+        return false;
+    }
 
     if (pc_tree->tested_blk) {
         // distortion/rate are scaled by block size; distortion is shifted by 4 b/c blk_data->full_dist is shifted by 4 in MD
@@ -4909,7 +4913,12 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
     // saving any later than this would capture an already-dirtied snapshot instead of the true
     // clean state needed to reset before trying the next shape.
     svt_aom_copy_neighbour_arrays(pcs, ctx, MD_NEIGHBOR_ARRAY_INDEX, scratch_na_idx, pc_tree);
+    bool prune_ext_rect[2] = {false, false};
     for (PARTITION_TYPE partition = PARTITION_NONE; partition < ALL_PARTITION_TYPES; partition++) {
+        // both 3-way prunes come from the best NONE/HORZ/VERT shape, before HORZ_3 is searched
+        if (partition == PARTITION_HORZ_3 && ctx->part_ctrls.prune_ext_part_rect) {
+            svt_av2_prune_ext_part_rect(cm, pc_tree, best_partition, prune_ext_rect);
+        }
         // Check if partition is allowed to be tested. Could be disallowed normatively, by PD_PASS_0's
         // decision, or by speed features
         if (!is_valid_av2_split_partition(pcs,
@@ -4921,6 +4930,7 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
                                           allowed_part_count,
                                           partition_allowed,
                                           best_partition,
+                                          prune_ext_rect,
                                           partition_rates,
                                           use_pd0_info,
                                           pd0_partition_allowed,

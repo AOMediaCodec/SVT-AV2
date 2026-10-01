@@ -161,4 +161,9 @@
 // deblocking the NONE block's top/left edges, in blk_ptr->full_dist units.
 int64_t get_dist_offset_by_deblock(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_TREE* pc_tree);
 
+// SVT adaptation of avm prune_ext_partitions_3way() (static in avm), prune_ext_part_with_part_rect part.
+// prune[0]/prune[1]: skip HORZ_3/VERT_3. Call once, before HORZ_3 is searched.
+void svt_av2_prune_ext_part_rect(const AV2_COMMON* cm, const PC_TREE* pc_tree, PARTITION_TYPE best_partition,
+                                 bool prune[2]);
+
 #endif  // AVM_AV2_ENCODER_PARTITION_SEARCH_H_
