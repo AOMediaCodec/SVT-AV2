@@ -458,7 +458,7 @@ static void restore_av2x_txb_ctx(MACROBLOCK* x, const Av2xMdCtx* md_state) {
     }
 }
 
-// Perform CDF update (MD feature) for coeff-related CDFs and record this block's coefficients,
+// Perform MD CDF update  for coeff-related CDFs and record this block's coefficients,
 // eobs and bobs into the superblock coefficient buffer that entropy coding reads.
 // Runs once per coding block, over the whole block: the luma plane is walked transform block by
 // transform block in entropy coder order, so a TX partition is covered sub-TX by sub-TX the way
@@ -800,9 +800,7 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
         }
     }
 
-    // Perform coeff CDF update, and record the block's coefficients for entropy coding. Runs after
-    // the loop above because it reads every transform unit of the block out of coeff_buffer_sb,
-    // which copy_qcoeffs() only fills one transform unit at a time.
+    // Perform coeff CDF update
     if (pcs->cdf_ctrl.update_coef && !blk_ptr->mbmi.skip_txfm[PLANE_TYPE_Y]) {
         update_coeff_cdf(pcs, ctx, blk_ptr, blk_coeff_org, blk_coeff_org_uv, blk_cb_offset_uv);
     }

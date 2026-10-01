@@ -542,7 +542,6 @@ SvtErrorType svt_av2_intra_prediction(uint8_t hbd_md, ModeDecisionContext* ctx, 
 
 static void intra_luma_prediction_for_interintra(ModeDecisionContext* ctx, PictureControlSet* pcs,
                                                  InterIntraMode interintra_mode, PictureBufferDesc* prediction_ptr) {
-    const uint8_t        is_inter     = 0; // set to 0 b/c this is an intra path
     const TxSize         tx_size      = blk_size_to_tx_size[ctx->blk_geom->bsize];
     const PredictionMode mode         = SV1_interintra_to_intra_mode[interintra_mode];
     const uint32_t       sb_size_luma = pcs->ppcs->scs->sb_size;

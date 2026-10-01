@@ -1296,9 +1296,6 @@ void svt_aom_full_loop_uv(PictureControlSet* pcs, ModeDecisionContext* ctx, Mode
     const int     tx_height_uv = SV1_tx_size_high[tx_size_uv];
     const uint32_t         chroma_org_x   = cri->mi_col_chroma_base << MI_SIZE_LOG2;
     const uint32_t         chroma_org_y   = cri->mi_row_chroma_base << MI_SIZE_LOG2;
-    const bool    is_inter = (SV1_is_inter_mode(cand_bf->cand->block_mi.mode) || cand_bf->cand->block_mi.use_intrabc)
-        ? true
-        : false;
     const int     tu_count = tx_blocks_per_bsize[ctx->blk_geom->bsize]; //NM: 128x128 exeption
     uint32_t      txb_1d_offset = 0;
 

@@ -154,8 +154,7 @@ typedef struct QuantDcData {
 // The entropy context (cul_level packed with the dc_sign bits) a block leaves behind for its
 // neighbors, per plane: above[] holds one value per 4x4 column, left[] one per 4x4 row, both
 // block-relative. Same layout and length as avm's optimize_ctx::ta/tl, which is where the values come
-// from; see ModeDecisionContext::avm_ent_ctx. Held as uint8_t to match the dc_sign_level_coeff
-// neighbor arrays these bytes end up in; avm's ENTROPY_CONTEXT is a char, so transfers are memcpys.
+// from;  matching the dc_sign_level_coeff na
 typedef struct EntropyCtxData {
     uint8_t above[MAX_MB_PLANE][MAX_MIB_SIZE];
     uint8_t left[MAX_MB_PLANE][MAX_MIB_SIZE];
@@ -188,8 +187,7 @@ typedef struct BlkStruct {
     CctxType           cctx_type[MAX_TXB_COUNT_UV];
     TxType             tx_type_uv;
 #if TXS_MOD_0
-    // 4x4-granular tx type map of the block, packed with stride = block width in 4x4 units and
-    // allocated at the block's size by svt_aom_alloc_blk_struct(), as avm's av2_alloc_pmc() does
+    // 4x4-granular tx type map of the block
     TX_TYPE* tx_type_map;
     uint16_t eob_per_tx[MAX_PLANES][MAX_TXBS_PER_BLOCK];
 #endif
@@ -217,8 +215,6 @@ typedef struct EcBlkStruct {
     CctxType     cctx_type[MAX_TXB_COUNT_UV];
     TxType       tx_type_uv;
 #if TXS_MOD_0
-    // The tx types of the block live in the frame map (cm->mi_params.tx_type_map), written by
-    // svt_aom_move_blk_data() and read by entropy coding through xd->tx_type_map, as in avm.
     uint16_t eob_per_tx[MAX_PLANES][MAX_TXBS_PER_BLOCK];
 #endif
     // AV2 palette color index map; luma only (AV2 has no chroma palette)
