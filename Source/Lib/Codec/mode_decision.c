@@ -5234,9 +5234,11 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
     svt_memcpy(blk_ptr->cctx_type, cand->cctx_type, sizeof(blk_ptr->cctx_type[0]) * MAX_TXB_COUNT_UV);
     blk_ptr->tx_type_uv = cand->transform_type_uv;
 #if TXS_MOD_0
-    svt_memcpy(blk_ptr->tx_type_map, cand->tx_type_map, sizeof(blk_ptr->tx_type_map));
-    svt_memcpy(blk_ptr->eob_per_tx, cand->eob_per_tx, sizeof(blk_ptr->eob_per_tx));
-    blk_ptr->tx_partition_type = cand->tx_partition_type;
+    // The map is packed with stride = block width in 4x4 units; only the block's own entries are set.
+    svt_memcpy(blk_ptr->tx_type_map,
+               cand_bf->tx_type_map,
+               (size_t)(ctx->blk_geom->bwidth >> 2) * (ctx->blk_geom->bheight >> 2) * sizeof(blk_ptr->tx_type_map[0]));
+    svt_memcpy(blk_ptr->eob_per_tx, cand_bf->eob_per_tx, sizeof(blk_ptr->eob_per_tx));
 #endif
     svt_memcpy(&blk_ptr->quant_dc, &cand_bf->quant_dc, sizeof(QuantDcData));
     // update_ctx_na_from_blk() runs in the recursive re-commit pass, long after this block's decision,

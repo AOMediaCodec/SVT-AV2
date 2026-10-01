@@ -497,8 +497,6 @@ static void update_coeff_cdf(PictureControlSet* pcs, EncDecContext* ctx, BlkStru
 
         xd->mi                   = mi_scratch;
         xd->mi_stride            = cm->mi_params.mi_stride;
-        xd->tx_type_map          = cm->mi_params.tx_type_map + grid_idx;
-        xd->tx_type_map_stride   = cm->mi_params.mi_stride;
         xd->cctx_type_map        = cm->mi_params.cctx_type_map + grid_idx;
         xd->cctx_type_map_stride = cm->mi_params.mi_stride;
         xd->tile_ctx             = &pcs->ec_ctx_array[ctx->sb_index];
@@ -565,19 +563,16 @@ static void update_coeff_cdf(PictureControlSet* pcs, EncDecContext* ctx, BlkStru
             pd->left_entropy_context  = tl[plane];
         }
 
-        // AVM reads the tx type of each transform block through xd->tx_type_map, so publish this
-        // block's 4x4-granular map into the frame map, as svt_aom_write_modes_b() does before
-        // entropy coding: both have to agree on the tx type or their CDF updates diverge. The
-        // frame map is written rather than a copy of it so that the eob==1 intra fixup inside
-        // av2_update_and_record_txb_context() stays invisible - entropy coding republishes the
-        // whole area from blk_ptr->tx_type_map anyway, which is where AVM would keep the fixup.
-        const int tx_cols = mi_size_wide[bsize];
-        const int tx_rows = mi_size_high[bsize];
-        for (int tx_r = 0; tx_r < tx_rows; ++tx_r) {
-            for (int tx_c = 0; tx_c < tx_cols; ++tx_c) {
-                xd->tx_type_map[tx_r * xd->tx_type_map_stride + tx_c] = blk_ptr->tx_type_map[tx_r * tx_cols + tx_c];
-            }
-        }
+        // AVM reads the tx type of each transform block through xd->tx_type_map. Hand it a copy of
+        // this block's map in the search scratch rather than the frame map, so that the eob==1 intra
+        // fixup inside av2_update_and_record_txb_context() does not reach entropy coding, which
+        // reads the frame map published by svt_aom_move_blk_data(); both have to agree on the tx
+        // type or their CDF updates diverge.
+        const int tx_cols      = mi_size_wide[bsize];
+        const int tx_rows      = mi_size_high[bsize];
+        xd->tx_type_map        = x->txfm_search_info.tx_type_map_;
+        xd->tx_type_map_stride = tx_cols;
+        svt_memcpy(xd->tx_type_map, blk_ptr->tx_type_map, (size_t)tx_rows * tx_cols * sizeof(*xd->tx_type_map));
         xd->cctx_type_map[0] = blk_ptr->cctx_type[0];
 
         struct tokenize_b_args args = {cm, x, pcs->cdf_ctrl.update_coef /*allow_update_cdf*/};
@@ -845,7 +840,7 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
     BlkStruct*   src_cu = blk_ptr;
     EcBlkStruct* dst_cu = &sb_ptr->final_blk_arr[sb_ptr->final_blk_cnt];
     *output_blk_ptr     = &sb_ptr->final_blk_arr[sb_ptr->final_blk_cnt];
-    svt_aom_move_blk_data(src_cu, dst_cu);
+    svt_aom_move_blk_data(src_cu, dst_cu, cm, ctx->blk_org_y >> MI_SIZE_LOG2, ctx->blk_org_x >> MI_SIZE_LOG2);
     sb_ptr->final_blk_cnt++;
 
     // Loop-restoration tx-skip map: set this block's per-4x4 flags
