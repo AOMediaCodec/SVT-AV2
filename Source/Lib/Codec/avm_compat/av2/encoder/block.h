@@ -94,10 +94,7 @@ typedef struct coeff_info {
     bool       tunable;
 } coeff_info;
 
-typedef enum TXFM_RD_MODEL {
-    FULL_TXFM_RD = 0,
-    LOW_TXFM_RD  = 1
-} TXFM_RD_MODEL;
+typedef enum TXFM_RD_MODEL { FULL_TXFM_RD = 0, LOW_TXFM_RD = 1 } TXFM_RD_MODEL;
 
 #ifndef TOP_TX_PART_COUNT
 #define TOP_TX_PART_COUNT 3
@@ -113,8 +110,8 @@ typedef enum TXFM_RD_MODEL {
 
 typedef struct TxfmSearchParams {
     TX_MODE tx_mode_search_type;
-    int tx_size_search_method;
-    int skip_txfm_level;
+    int     tx_size_search_method;
+    int     skip_txfm_level;
     // SVT: MD-stage controls for the TXS search, which has no ModeDecisionContext.
     int svt_force_dct_luma; // luma TXT search off (mds_do_txt == 0): DCT_DCT only
     int svt_skip_trellis; // RDOQ off (mds_do_rdoq == 0)
@@ -1122,8 +1119,7 @@ typedef struct macroblock {
     /*! \brief Keep records of top rdcosts of transform partition search, which
    * are used for pruning transform partition type evaluation in inter mode
    * evaluation. */
-    int64_t top_tx_part_rd_inter[MAX_TX_BLOCKS_IN_MAX_SB]
-                               [TOP_INTER_TX_PART_COUNT];
+    int64_t top_tx_part_rd_inter[MAX_TX_BLOCKS_IN_MAX_SB][TOP_INTER_TX_PART_COUNT];
 
 } MACROBLOCK;
 

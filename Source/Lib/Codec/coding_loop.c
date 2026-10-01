@@ -320,23 +320,24 @@ static void copy_coeff_eob_to_cb_buffer(PictureControlSet* pcs, EncDecContext* c
         // per TU; redoing it at txb_itr > 0 shifts all eobs by one TU and clobbers the next
         // TU's eob (e.g. BLOCK_64X128 / 128X128), corrupting the bitstream.
         if (txb_itr == 0) {
-            MACROBLOCKD*     xd     = &ctx->md_ctx->av2x->e_mbd;
-            const AV2_COMMON* cm    = pcs->ppcs->av2_cm;
-            const BLOCK_SIZE bsize  = blk_ptr->mbmi.sb_type[xd->tree_type == CHROMA_PART];
-            const int        mi_row = (int)(ctx->blk_org_y >> 2);
-            const int        mi_col = (int)(ctx->blk_org_x >> 2);
-            const int        bh     = mi_size_high[bsize];
-            const int        bw     = mi_size_wide[bsize];
-            xd->mi_row            = mi_row;
-            xd->mi_col            = mi_col;
-            xd->mb_to_top_edge    = -GET_MV_SUBPEL(mi_row * MI_SIZE);
-            xd->mb_to_bottom_edge = GET_MV_SUBPEL((cm->mi_params.mi_rows - bh - mi_row) * MI_SIZE);
-            xd->mb_to_left_edge   = -GET_MV_SUBPEL(mi_col * MI_SIZE);
-            xd->mb_to_right_edge  = GET_MV_SUBPEL((cm->mi_params.mi_cols - bw - mi_col) * MI_SIZE);
+            MACROBLOCKD*      xd     = &ctx->md_ctx->av2x->e_mbd;
+            const AV2_COMMON* cm     = pcs->ppcs->av2_cm;
+            const BLOCK_SIZE  bsize  = blk_ptr->mbmi.sb_type[xd->tree_type == CHROMA_PART];
+            const int         mi_row = (int)(ctx->blk_org_y >> 2);
+            const int         mi_col = (int)(ctx->blk_org_x >> 2);
+            const int         bh     = mi_size_high[bsize];
+            const int         bw     = mi_size_wide[bsize];
+            xd->mi_row               = mi_row;
+            xd->mi_col               = mi_col;
+            xd->mb_to_top_edge       = -GET_MV_SUBPEL(mi_row * MI_SIZE);
+            xd->mb_to_bottom_edge    = GET_MV_SUBPEL((cm->mi_params.mi_rows - bh - mi_row) * MI_SIZE);
+            xd->mb_to_left_edge      = -GET_MV_SUBPEL(mi_col * MI_SIZE);
+            xd->mb_to_right_edge     = GET_MV_SUBPEL((cm->mi_params.mi_cols - bw - mi_col) * MI_SIZE);
 
             //blocks[i] is the accumulated 4×4-unit count in TX traversal order
-            int          blocks[MAX_TXBS_PER_BLOCK];
-            const int    n_txbs = svt_av2_get_txb_block_indices(xd, &blk_ptr->mbmi, AVM_PLANE_Y, blocks, MAX_TXBS_PER_BLOCK);
+            int       blocks[MAX_TXBS_PER_BLOCK];
+            const int n_txbs = svt_av2_get_txb_block_indices(
+                xd, &blk_ptr->mbmi, AVM_PLANE_Y, blocks, MAX_TXBS_PER_BLOCK);
             assert(n_txbs > 0);
             for (int i = 0; i < n_txbs; ++i) {
                 cb->eobs[0][txb_off + blocks[i]] = blk_ptr->eob_per_tx[0][i];
@@ -610,7 +611,7 @@ static void update_coeff_cdf(PictureControlSet* pcs, EncDecContext* ctx, BlkStru
         if (md_ctx->has_uv) {
             uint16_t         eob_scratch[MAX_MB_PLANE];
             uint16_t         bob_scratch[MAX_MB_PLANE] = {0, 0, 0};
-            const BLOCK_SIZE plane_bsize_av2          = get_mb_plane_block_size(xd, mbmi, AVM_PLANE_U, 1, 1);
+            const BLOCK_SIZE plane_bsize_av2           = get_mb_plane_block_size(xd, mbmi, AVM_PLANE_U, 1, 1);
             for (int plane = AVM_PLANE_U; plane <= AVM_PLANE_V; ++plane) {
                 eob_scratch[plane]     = blk_ptr->eob_per_tx[plane][0];
                 x->plane[plane].qcoeff = ((tran_low_t*)((plane == AVM_PLANE_U) ? coeff_buffer_sb->u_buffer

@@ -1257,8 +1257,6 @@ SvtErrorType svt_aom_txb_estimate_coeff_bits(ModeDecisionContext* ctx, uint8_t a
  **********************************************************************************/
 void svt_aom_full_cost(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf, uint64_t lambda,
                        uint64_t pred_dist) {
-
-
     MACROBLOCK* const  x             = ctx->av2x;
     MACROBLOCKD* const xd            = &x->e_mbd;
     MB_MODE_INFO*      mbmi          = &cand_bf->cand->mbmi;
@@ -1301,7 +1299,6 @@ void svt_aom_full_cost(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* ca
         coeff_rate += ctx->md_rate_est_ctx->mode_costs
                           .skip_txfm_cost[skip_txfm_ctx][mbmi->skip_txfm[xd->tree_type == CHROMA_PART]];
     }
-
 
     uint64_t mode_rate       = cand_bf->fast_luma_rate + cand_bf->fast_chroma_rate + coeff_rate;
     uint64_t mode_distortion = recon_dist;

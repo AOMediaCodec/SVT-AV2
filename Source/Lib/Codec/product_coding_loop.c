@@ -143,12 +143,10 @@ static void update_ctx_na_from_blk(PictureControlSet* pcs, ModeDecisionContext* 
         // encode (BlkStruct::ent_ctx), so it is already TX-partition- and sub-TX-correct; copy it
         // straight into the arrays that tx_loop.c hands to get_txb_ctx() as pd->above/left_entropy_context.
         const EntropyCtxData* const ent_ctx = &ctx->blk_ptr->ent_ctx;
-        svt_memcpy(svt_aom_na_top_ptr_pu(ctx->luma_dc_sign_level_coeff_na, org_x),
-                   ent_ctx->above[AVM_PLANE_Y],
-                   bwidth >> 2);
-        svt_memcpy(svt_aom_na_left_ptr_pu(ctx->luma_dc_sign_level_coeff_na, org_y),
-                   ent_ctx->left[AVM_PLANE_Y],
-                   bheight >> 2);
+        svt_memcpy(
+            svt_aom_na_top_ptr_pu(ctx->luma_dc_sign_level_coeff_na, org_x), ent_ctx->above[AVM_PLANE_Y], bwidth >> 2);
+        svt_memcpy(
+            svt_aom_na_left_ptr_pu(ctx->luma_dc_sign_level_coeff_na, org_y), ent_ctx->left[AVM_PLANE_Y], bheight >> 2);
 
         if (has_chroma && ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1) {
             svt_memcpy(svt_aom_na_top_ptr_pu(ctx->cb_dc_sign_level_coeff_na, blk_origin_x_uv),
@@ -2372,7 +2370,7 @@ static void md_stage_3(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
                                (ctx->ifs_ctrls.level == IFS_MDS1 &&
                                 (!ctx->perform_mds1 || (ctx->bypass_md_stage_1 && ctx->bypass_md_stage_2))) ||
                                (ctx->ifs_ctrls.level == IFS_MDS2 && (!ctx->perform_mds1 || ctx->bypass_md_stage_2)));
-    ctx->mds_do_txs  = ctx->txs_ctrls.enabled;
+    ctx->mds_do_txs         = ctx->txs_ctrls.enabled;
     ctx->mds_do_rdoq = svt_av2_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) ? false : ctx->rdoq_ctrls.enabled;
     // TCQ is only used when RDOQ is enabled
     ctx->mds_do_tcq = ctx->mds_do_rdoq && ctx->tcq_ctrls.enabled;
