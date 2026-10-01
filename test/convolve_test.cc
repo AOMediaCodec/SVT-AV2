@@ -96,9 +96,9 @@ using lowbd_convolve_func = void (*)(
     const int subpel_y_qn, ConvolveParams *conv_params);
 
 using LowbdConvolveParam =
-    std::tuple<int, int, int, lowbd_convolve_func, BlockSize>;
+    std::tuple<int, int, int, lowbd_convolve_func, BLOCK_SIZE>;
 using HighbdConvolveParam =
-    std::tuple<int, int, int, highbd_convolve_func, BlockSize>;
+    std::tuple<int, int, int, highbd_convolve_func, BLOCK_SIZE>;
 
 template <typename Sample, typename FuncType, typename ConvolveParam>
 class AV1ConvolveTest : public ::testing::TestWithParam<ConvolveParam> {
@@ -340,6 +340,11 @@ class AV1ConvolveTest : public ::testing::TestWithParam<ConvolveParam> {
     }
 
     void run_test() {
+        // 256xN blocks are not coded yet and do not fit the test buffers
+        if (block_size_wide[block_idx_] > 128 ||
+            block_size_high[block_idx_] > 128) {
+            GTEST_SKIP() << "256xN blocks are not coded";
+        }
         const int input_w = kMaxSize, input_h = kMaxSize;
         int hfilter, vfilter;
 
@@ -349,8 +354,8 @@ class AV1ConvolveTest : public ::testing::TestWithParam<ConvolveParam> {
         svt_aom_setup_common_rtcd_internal(svt_aom_get_cpu_flags_to_use());
 
         // loop the filter type and subpixel position
-        const int output_w = SV1_block_size_wide[block_idx_];
-        const int output_h = SV1_block_size_high[block_idx_];
+        const int output_w = block_size_wide[block_idx_];
+        const int output_h = block_size_high[block_idx_];
         const InterpFilter max_hfilter =
             has_subx_ ? MULTITAP_SHARP2 : EIGHTTAP_SMOOTH;
         const InterpFilter max_vfilter =
@@ -472,6 +477,11 @@ class AV1ConvolveTest : public ::testing::TestWithParam<ConvolveParam> {
     }
 
     void speed_test() {
+        // 256xN blocks are not coded yet and do not fit the test buffers
+        if (block_size_wide[block_idx_] > 128 ||
+            block_size_high[block_idx_] > 128) {
+            GTEST_SKIP() << "256xN blocks are not coded";
+        }
         const int input_w = kMaxSize, input_h = kMaxSize;
         int hfilter, vfilter;
 
@@ -480,8 +490,8 @@ class AV1ConvolveTest : public ::testing::TestWithParam<ConvolveParam> {
         reset_output();
 
         // loop the filter type and subpixel position
-        const int output_w = SV1_block_size_wide[block_idx_];
-        const int output_h = SV1_block_size_high[block_idx_];
+        const int output_w = block_size_wide[block_idx_];
+        const int output_h = block_size_high[block_idx_];
         const InterpFilter max_hfilter =
             has_subx_ ? MULTITAP_SHARP2 : EIGHTTAP_SMOOTH;
         const InterpFilter max_vfilter =
@@ -551,12 +561,11 @@ class AV1ConvolveTest : public ::testing::TestWithParam<ConvolveParam> {
 
 ::testing::internal::ParamGenerator<LowbdConvolveParam> BuildParamsLbd(
     int has_subx, int has_suby, lowbd_convolve_func func) {
-    return ::testing::Combine(
-        ::testing::Values(8),
-        ::testing::Values(has_subx),
-        ::testing::Values(has_suby),
-        ::testing::Values(func),
-        ::testing::Range(SV1_BLOCK_4X4, SV1_BLOCK_SIZES_ALL));
+    return ::testing::Combine(::testing::Values(8),
+                              ::testing::Values(has_subx),
+                              ::testing::Values(has_suby),
+                              ::testing::Values(func),
+                              ::testing::Range(BLOCK_4X4, BLOCK_SIZES_ALL));
 }
 
 class AV1LbdConvolveTest
@@ -850,12 +859,11 @@ INSTANTIATE_TEST_SUITE_P(ConvolveTestY_NEON_I8MM, AV1LbdSrConvolveTest,
 
 ::testing::internal::ParamGenerator<HighbdConvolveParam> BuildParamsHbd(
     int has_subx, int has_suby, highbd_convolve_func func) {
-    return ::testing::Combine(
-        ::testing::Range(8, 11, 2),
-        ::testing::Values(has_subx),
-        ::testing::Values(has_suby),
-        ::testing::Values(func),
-        ::testing::Range(SV1_BLOCK_4X4, SV1_BLOCK_SIZES_ALL));
+    return ::testing::Combine(::testing::Range(8, 11, 2),
+                              ::testing::Values(has_subx),
+                              ::testing::Values(has_suby),
+                              ::testing::Values(func),
+                              ::testing::Range(BLOCK_4X4, BLOCK_SIZES_ALL));
 }
 
 class AV1HbdConvolveTest

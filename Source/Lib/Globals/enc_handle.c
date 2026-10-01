@@ -1320,7 +1320,7 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
     svt_run_once(&global_tables_once, init_global_tables);
 
     // Per-instance block geometry table allocation
-    SVT_MALLOC_ARRAY(scs->blk_geom_mds, SV1_BLOCK_SIZES_ALL);
+    SVT_MALLOC_ARRAY(scs->blk_geom_mds, BLOCK_SIZES_ALL);
     svt_aom_build_blk_geom(scs->blk_geom_mds);
     /************************************
      * Sequence Control Set
@@ -3788,12 +3788,12 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
 
     // Set config info related to SB size
     if (scs->super_block_size == 128) {
-        scs->seq_header.sb_size      = SV1_BLOCK_128X128;
+        scs->seq_header.sb_size      = BLOCK_128X128;
         scs->sb_size                 = 128;
         scs->seq_header.sb_mi_size   = 32; // Size of the superblock in units of MI blocks
         scs->seq_header.sb_size_log2 = 5;
     } else {
-        scs->seq_header.sb_size      = SV1_BLOCK_64X64;
+        scs->seq_header.sb_size      = BLOCK_64X64;
         scs->sb_size                 = 64;
         scs->seq_header.sb_mi_size   = 16; // Size of the superblock in units of MI blocks
         scs->seq_header.sb_size_log2 = 4;

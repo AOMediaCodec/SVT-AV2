@@ -192,16 +192,16 @@ const MiniGopStats* svt_aom_get_mini_gop_stats(const uint32_t mini_gop_index) {
 /*
   Build Block Geometry
 
-  Populates a table of BlockGeom entries indexed directly by BlockSize (see get_blk_geom_mds), since all
+  Populates a table of BlockGeom entries indexed directly by BLOCK_SIZE (see get_blk_geom_mds), since all
   BlockGeom fields (sq_size, bwidth/bheight) are purely a function of the block size. Chroma dimensions
   are NOT part of this table - they depend on the block's chroma_ref_info (which can differ from the
   block's own size for a merged/offset_started chroma-owning block), so callers must derive chroma size
   via get_bsize_base()/get_mb_plane_block_size() (blockd.h) instead.
 */
 void svt_aom_build_blk_geom(BlockGeom* blk_geom) {
-    for (uint32_t bsize = 0; bsize < SV1_BLOCK_SIZES_ALL; bsize++) {
-        const uint32_t bwidth  = SV1_block_size_wide[bsize];
-        const uint32_t bheight = SV1_block_size_high[bsize];
+    for (uint32_t bsize = 0; bsize < BLOCK_SIZES_ALL; bsize++) {
+        const uint32_t bwidth  = block_size_wide[bsize];
+        const uint32_t bheight = block_size_high[bsize];
         if (bwidth > 128 || bheight > 128) {
             continue; // 256xN blocks are not coded yet
         }
@@ -209,7 +209,7 @@ void svt_aom_build_blk_geom(BlockGeom* blk_geom) {
         blk_geom[bsize].sq_size    = MAX(bwidth, bheight);
         blk_geom[bsize].bwidth     = bwidth;
         blk_geom[bsize].bheight    = bheight;
-        blk_geom[bsize].bsize      = (BlockSize)bsize;
+        blk_geom[bsize].bsize      = (BLOCK_SIZE)bsize;
     }
 }
 

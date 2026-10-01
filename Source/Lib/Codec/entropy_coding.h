@@ -32,14 +32,6 @@
 extern "C" {
 #endif
 
-// Temporary, until AV1 bsize type is removed
-static const BlockSize av2_to_av1_bsize[BLOCK_SIZES_ALL] = {
-    SV1_BLOCK_4X4,     SV1_BLOCK_4X8,    SV1_BLOCK_8X4,    SV1_BLOCK_8X8,     SV1_BLOCK_8X16,    SV1_BLOCK_16X8,
-    SV1_BLOCK_16X16,   SV1_BLOCK_16X32,  SV1_BLOCK_32X16,  SV1_BLOCK_32X32,   SV1_BLOCK_32X64,   SV1_BLOCK_64X32,
-    SV1_BLOCK_64X64,   SV1_BLOCK_64X128, SV1_BLOCK_128X64, SV1_BLOCK_128X128, SV1_BLOCK_128X256, SV1_BLOCK_256X128,
-    SV1_BLOCK_256X256, SV1_BLOCK_4X16,   SV1_BLOCK_16X4,   SV1_BLOCK_8X32,    SV1_BLOCK_32X8,    SV1_BLOCK_16X64,
-    SV1_BLOCK_64X16,   SV1_BLOCK_4X32,   SV1_BLOCK_32X4,   SV1_BLOCK_8X64,    SV1_BLOCK_64X8};
-
 /**************************************
  * Extern Function Declarations
  **************************************/
@@ -51,7 +43,7 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCK* x, EntropyCodingContext*
                             /*PictureBufferDesc* coeff_ptr,*/ PARTITION_TREE* ptree, int mi_row, int mi_col,
                             BLOCK_SIZE bsize);
 
-int svt_aom_get_wedge_params_bits(BlockSize bsize);
+int svt_aom_get_wedge_params_bits(BLOCK_SIZE bsize);
 
 // One transform block of a plane: its 4x4-unit index (avm's block), its position in 4x4 units
 // relative to the coding block, and its size - i.e. the arguments avm hands to a per-transform-block
@@ -125,7 +117,7 @@ static INLINE TxSize SV1_get_txsize_entropy_ctx(TxSize txsize) {
 
 void svt_aom_get_txb_ctx(PictureControlSet* pcs, const int32_t plane,
                          NeighborArrayUnit* dc_sign_level_coeff_neighbor_array, uint32_t blk_org_x, uint32_t blk_org_y,
-                         const BlockSize plane_bsize, const TxSize tx_size, int16_t* const txb_skip_ctx,
+                         const BLOCK_SIZE plane_bsize, const TxSize tx_size, int16_t* const txb_skip_ctx,
                          int16_t* const dc_sign_ctx);
 
 void svt_aom_collect_neighbors_ref_counts_new(MacroBlockD* const xd);

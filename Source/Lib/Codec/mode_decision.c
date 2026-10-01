@@ -136,16 +136,15 @@ static bool check_mv_validity(int_mv mv) {
     return (mv.as_mv.col > MV_LOW && mv.as_mv.col < MV_UPP && mv.as_mv.row > MV_LOW && mv.as_mv.row < MV_UPP);
 }
 
-int svt_is_interintra_allowed(uint8_t enable_inter_intra, BlockSize bsize, PredictionMode mode,
+int svt_is_interintra_allowed(uint8_t enable_inter_intra, BLOCK_SIZE bsize, PredictionMode mode,
                               const MvReferenceFrame ref_frame[2]) {
-    return enable_inter_intra && svt_aom_is_interintra_allowed_bsize((const BlockSize)bsize) &&
+    return enable_inter_intra && svt_aom_is_interintra_allowed_bsize((const BLOCK_SIZE)bsize) &&
         svt_aom_is_interintra_allowed_mode(mode) && svt_aom_is_interintra_allowed_ref(ref_frame);
 }
 
 // returns the max inter-inter compound type based on settings and block size
-static MD_COMP_TYPE get_tot_comp_types_bsize(const AV2_COMMON* cm, MD_COMP_TYPE tot_comp_types, BlockSize bsize) {
-    const BLOCK_SIZE av2_bsize = av1_to_av2_bsize[bsize];
-    if (!is_any_masked_compound_used(av2_bsize) || !cm->seq_params.enable_masked_compound) {
+static MD_COMP_TYPE get_tot_comp_types_bsize(const AV2_COMMON* cm, MD_COMP_TYPE tot_comp_types, BLOCK_SIZE bsize) {
+    if (!is_any_masked_compound_used(bsize) || !cm->seq_params.enable_masked_compound) {
         return MIN(tot_comp_types, MD_COMP_AVG + 1);
     }
     return (svt_aom_get_wedge_params_bits(bsize) == 0) ? MIN(tot_comp_types, MD_COMP_WEDGE) : tot_comp_types;
@@ -180,10 +179,10 @@ order (TL = 0, TR = 1, BL = 2, BR = 3). This is the same index used to store/loo
 results in me_ctx->p_sb_best_sad/p_sb_best_mv and in pcs->pa_me_data->me_results (see
 construct_me_candidate_array), so no lookup table is needed to convert between index spaces.
 */
-uint32_t svt_aom_get_me_block_offset(const uint32_t org_x, const uint32_t org_y, const BlockSize bsize,
+uint32_t svt_aom_get_me_block_offset(const uint32_t org_x, const uint32_t org_y, const BLOCK_SIZE bsize,
                                      const uint8_t enable_me_8x8, const uint8_t enable_me_16x16) {
-    const int      bwidth     = SV1_block_size_wide[bsize];
-    const int      bheight    = SV1_block_size_high[bsize];
+    const int      bwidth     = block_size_wide[bsize];
+    const int      bheight    = block_size_high[bsize];
     const uint32_t max_length = MIN(bwidth, bheight);
 
     // Quadrant occupied by the block within its parent, at each recursion level.
@@ -285,7 +284,7 @@ static void determine_compound_mode(ModeDecisionContext* ctx, ModeDecisionCandid
     cand->mbmi.interinter_comp.type                 = block_mi->interinter_comp.type;
     cand->mbmi.interinter_comp.wedge_index          = block_mi->interinter_comp.wedge_index;
     cand->mbmi.interinter_comp.wedge_sign           = block_mi->interinter_comp.wedge_sign;
-    cand->mbmi.interinter_comp.wedge_boundary_index = get_wedge_boundary_type(av1_to_av2_bsize[ctx->blk_geom->bsize]);
+    cand->mbmi.interinter_comp.wedge_boundary_index = get_wedge_boundary_type(ctx->blk_geom->bsize);
     cand->mbmi.interinter_comp.mask_type            = block_mi->interinter_comp.mask_type;
     cand->mbmi.interinter_comp.seg_mask             = ctx->diffwtd_seg_mask;
     cand->mbmi.comp_group_idx                       = block_mi->comp_group_idx;
@@ -753,7 +752,7 @@ static void av2_inject_cwp_candidates(PictureControlSet* pcs, ModeDecisionContex
     pd->pre[1].crop_width  = (int)ref_pic1->width;
     pd->pre[1].crop_height = (int)ref_pic1->height;
 
-    const BLOCK_SIZE bsize                        = av1_to_av2_bsize[ctx->blk_geom->bsize];
+    const BLOCK_SIZE bsize                        = ctx->blk_geom->bsize;
     int              cwp_search_mask[MAX_CWP_NUM] = {0};
     set_cwp_search_mask(cm,
                         x,
@@ -829,7 +828,7 @@ static void av2_inject_flex_mv_candidates(PictureControlSet* pcs, ModeDecisionCo
     MACROBLOCKD* const      xd         = &x->e_mbd;
     ModeDecisionCandidate*  cand_array = ctx->fast_cand_array;
     const MB_MODE_INFO*     base_mbmi  = &base_cand->mbmi;
-    const BLOCK_SIZE        bsize      = av1_to_av2_bsize[ctx->blk_geom->bsize];
+    const BLOCK_SIZE        bsize      = ctx->blk_geom->bsize;
     uint32_t                cand_idx   = *cand_total_cnt;
 
     // The DRL (used to code the MVDs) is not built when the fast rate is off
@@ -926,7 +925,7 @@ static void av2_inject_optflow_candidates(PictureControlSet* pcs, ModeDecisionCo
         return;
     }
     const MACROBLOCKD* const xd         = &ctx->av2x->e_mbd;
-    const BLOCK_SIZE         bsize      = av1_to_av2_bsize[ctx->blk_geom->bsize];
+    const BLOCK_SIZE         bsize      = ctx->blk_geom->bsize;
     ModeDecisionCandidate*   cand_array = ctx->fast_cand_array;
     uint32_t                 cand_idx   = *cand_total_cnt;
     const uint32_t           base_cnt   = cand_idx;
@@ -1157,7 +1156,7 @@ static void av2_inject_near_candidates(PictureControlSet* pcs, ModeDecisionConte
             // index (has_second_drl() is false for the optical-flow modes); no masked/weighted variants are allowed
             if (pcs->ppcs->av2_cm->features.opfl_refine_type == REFINE_SWITCHABLE) {
                 const AV2_COMMON* const cm            = pcs->ppcs->av2_cm;
-                const BLOCK_SIZE        bsize         = av1_to_av2_bsize[ctx->blk_geom->bsize];
+                const BLOCK_SIZE        bsize         = ctx->blk_geom->bsize;
                 const uint8_t           max_drl_index = (uint8_t)get_drl_refmv_count(
                     cm->features.max_drl_bits, x, rf, NEAR_NEARMV_OPTFLOW, 0, 0, 0, 0);
                 for (uint8_t drli = 0; drli < max_drl_index; drli++) {
@@ -1459,7 +1458,7 @@ static void av2_inject_new_near_candidates(PictureControlSet* pcs, ModeDecisionC
         // NEAR_NEWMV_OPTFLOW: as in the avm mode list, the near MV comes from the compound MV stack with a single DRL
         // index (has_second_drl() is false for the optical-flow modes); the NEW MV is the ME MV of rf[1]
         if (cm->features.opfl_refine_type == REFINE_SWITCHABLE) {
-            const BLOCK_SIZE bsize         = av1_to_av2_bsize[ctx->blk_geom->bsize];
+            const BLOCK_SIZE bsize         = ctx->blk_geom->bsize;
             const uint8_t    max_drl_index = (uint8_t)get_drl_refmv_count(
                 cm->features.max_drl_bits, x, rf, NEAR_NEWMV_OPTFLOW, 0, 0, 0, 0);
             const MeCandidate* me_results = pcs->ppcs->pa_me_data->me_results[ctx->me_sb_addr];
@@ -1515,13 +1514,13 @@ static void av2_inject_new_near_candidates(PictureControlSet* pcs, ModeDecisionC
     *cand_tot_cnt = cand_idx;
 }
 
-static INLINE void SV1_setup_pred_plane(Buf2D* dst, BlockSize bsize, uint8_t* src, int width, int height, int stride,
+static INLINE void SV1_setup_pred_plane(Buf2D* dst, BLOCK_SIZE bsize, uint8_t* src, int width, int height, int stride,
                                         int mi_row, int mi_col, int subsampling_x, int subsampling_y) {
     // Offset the buffer pointer
-    if (subsampling_y && (mi_row & 0x01) && (SV1_mi_size_high[bsize] == 1)) {
+    if (subsampling_y && (mi_row & 0x01) && (mi_size_high[bsize] == 1)) {
         mi_row -= 1;
     }
-    if (subsampling_x && (mi_col & 0x01) && (SV1_mi_size_wide[bsize] == 1)) {
+    if (subsampling_x && (mi_col & 0x01) && (mi_size_wide[bsize] == 1)) {
         mi_col -= 1;
     }
 
@@ -1534,7 +1533,7 @@ static INLINE void SV1_setup_pred_plane(Buf2D* dst, BlockSize bsize, uint8_t* sr
     dst->stride = stride;
 }
 
-void svt_av2_setup_pred_block(BlockSize bsize, Buf2D dst[MAX_PLANES], const Yv12BufferConfig* src, int mi_row,
+void svt_av2_setup_pred_block(BLOCK_SIZE bsize, Buf2D dst[MAX_PLANES], const Yv12BufferConfig* src, int mi_row,
                               int mi_col) {
     dst[0].buf    = src->y_buffer;
     dst[0].stride = src->y_stride;
@@ -2089,7 +2088,7 @@ static void av2_inject_jmvd_candidates(PictureControlSet* pcs, ModeDecisionConte
     MACROBLOCKD* const     xd         = &x->e_mbd;
     ModeDecisionCandidate* cand_array = ctx->fast_cand_array;
     uint32_t               cand_idx   = *cand_total_cnt;
-    const BLOCK_SIZE       bsize      = av1_to_av2_bsize[ctx->blk_geom->bsize];
+    const BLOCK_SIZE       bsize      = ctx->blk_geom->bsize;
     MB_MODE_INFO*          mi0org;
     SAVE_MI(mi0org, xd->mi[0]);
 
@@ -2264,7 +2263,7 @@ static void av2_inject_amvd_candidates(PictureControlSet* pcs, ModeDecisionConte
     MACROBLOCKD* const     xd         = &x->e_mbd;
     ModeDecisionCandidate* cand_array = ctx->fast_cand_array;
     uint32_t               cand_idx   = *cand_total_cnt;
-    const BLOCK_SIZE       bsize      = av1_to_av2_bsize[ctx->blk_geom->bsize];
+    const BLOCK_SIZE       bsize      = ctx->blk_geom->bsize;
     const MeCandidate*     me_results = pcs->ppcs->pa_me_data->me_results[ctx->me_sb_addr];
     MB_MODE_INFO*          mi0org;
     SAVE_MI(mi0org, xd->mi[0]);
@@ -2535,7 +2534,7 @@ uint8_t av2_amvd_cwp_weights(PictureControlSet* pcs, ModeDecisionContext* ctx, c
     pd->pre[1].crop_width  = (int)ref_pic1->width;
     pd->pre[1].crop_height = (int)ref_pic1->height;
 
-    const BLOCK_SIZE bsize                        = av1_to_av2_bsize[ctx->blk_geom->bsize];
+    const BLOCK_SIZE bsize                        = ctx->blk_geom->bsize;
     int              cwp_search_mask[MAX_CWP_NUM] = {0};
     set_cwp_search_mask(cm,
                         x,
@@ -2907,7 +2906,7 @@ static void av2_inject_flex_mv_warp_new_candidates(PictureControlSet* pcs, ModeD
     MACROBLOCKD* const     xd         = &x->e_mbd;
     ModeDecisionCandidate* cand_array = ctx->fast_cand_array;
     const MB_MODE_INFO*    base_mbmi  = &base_cand->mbmi;
-    const BLOCK_SIZE       bsize      = av1_to_av2_bsize[ctx->blk_geom->bsize];
+    const BLOCK_SIZE       bsize      = ctx->blk_geom->bsize;
     const int              mi_row     = xd->mi_row;
     const int              mi_col     = xd->mi_col;
     uint32_t               cand_idx   = *cand_total_cnt;
@@ -4173,7 +4172,7 @@ rather than as arguments, so this function prepares the floor, runs the two AVM 
   6. on success, write out_bv (1/8-pel) / out_drl / out_refbv and return 1.
 */
 static int ibc_pick_subpel_candidate(ModeDecisionContext* ctx, const AV2_COMMON* av2cm, MACROBLOCK* av2x,
-                                     const IntraBcContext* ibc_ctx, int mi_row, int mi_col, BLOCK_SIZE bsize_av2,
+                                     const IntraBcContext* ibc_ctx, int mi_row, int mi_col, BLOCK_SIZE bsize,
                                      int ref_bv_cnt, int max_drl_bits, const MV* dv_ref_mv, const Mv* fullpel_mv,
                                      MV* out_bv, uint8_t* out_drl, int_mv* out_refbv) {
     MACROBLOCKD* const xd   = &av2x->e_mbd;
@@ -4201,7 +4200,7 @@ static int ibc_pick_subpel_candidate(ModeDecisionContext* ctx, const AV2_COMMON*
 
     SUBPEL_MOTION_SEARCH_PARAMS subpel_ms_params;
     av2_make_default_subpel_ms_params(
-        &subpel_ms_params, av2cm, av2x, bsize_av2, dv_ref_mv, MV_PRECISION_QTR_PEL, 1 /*is_ibc_cost*/, NULL);
+        &subpel_ms_params, av2cm, av2x, bsize, dv_ref_mv, MV_PRECISION_QTR_PEL, 1 /*is_ibc_cost*/, NULL);
     av2_set_subpel_mv_search_range(&subpel_ms_params.mv_limits, &zone, dv_ref_mv, MV_PRECISION_QTR_PEL);
 
     MV start_mv = {(MV_COMP_DATA_TYPE)GET_MV_SUBPEL(fullpel_mv->y), (MV_COMP_DATA_TYPE)GET_MV_SUBPEL(fullpel_mv->x)};
@@ -4212,13 +4211,13 @@ static int ibc_pick_subpel_candidate(ModeDecisionContext* ctx, const AV2_COMMON*
     unsigned int refine_sse       = 0;
     FullMvLimits refine_fp_limits = zone;
     int          subpel_err       = av2_refine_low_precision_intraBC_dv(
-        xd, av2cm, &subpel_ms_params, start_mv, &best_mv, &refine_dist, &refine_sse, &refine_fp_limits, bsize_av2);
+        xd, av2cm, &subpel_ms_params, start_mv, &best_mv, &refine_dist, &refine_sse, &refine_fp_limits, bsize);
     if (subpel_err == INT_MAX) {
         return 0;
     }
 
     const int drl_cost = av2_pick_ref_bv_subpel(
-        av2cm, &ctx->md_rate_est_ctx->mv_costs, bsize_av2, best_mv, max_drl_bits, &ms_params);
+        av2cm, &ctx->md_rate_est_ctx->mv_costs, bsize, best_mv, max_drl_bits, &ms_params);
     if (drl_cost == INT_MAX) {
         return 0;
     }
@@ -4232,10 +4231,10 @@ static int ibc_pick_subpel_candidate(ModeDecisionContext* ctx, const AV2_COMMON*
 // Appends the sub-pel (QTR-pel) variant of an integer BV via ibc_pick_subpel_candidate, only when
 // sub-pel is active, the candidate list has room, and the refined BV differs from the integer one.
 static void ibc_try_emit_subpel(ModeDecisionContext* ctx, const AV2_COMMON* av2cm, MACROBLOCK* av2x,
-                                const IntraBcContext* ibc_ctx, int mi_row, int mi_col, BLOCK_SIZE bsize_av2,
-                                int ref_bv_cnt, int max_drl_bits, int prec_active, const MV* dv_ref_mv,
-                                const Mv* fullpel_mv, Mv* dv_cand, uint8_t* drl_cand, int_mv* refbv_cand,
-                                uint8_t* prec_cand, uint8_t* num_dv_cand) {
+                                const IntraBcContext* ibc_ctx, int mi_row, int mi_col, BLOCK_SIZE bsize, int ref_bv_cnt,
+                                int max_drl_bits, int prec_active, const MV* dv_ref_mv, const Mv* fullpel_mv,
+                                Mv* dv_cand, uint8_t* drl_cand, int_mv* refbv_cand, uint8_t* prec_cand,
+                                uint8_t* num_dv_cand) {
     if (!prec_active || *num_dv_cand >= 16) {
         return;
     }
@@ -4248,7 +4247,7 @@ static void ibc_try_emit_subpel(ModeDecisionContext* ctx, const AV2_COMMON* av2c
                                    ibc_ctx,
                                    mi_row,
                                    mi_col,
-                                   bsize_av2,
+                                   bsize,
                                    ref_bv_cnt,
                                    max_drl_bits,
                                    dv_ref_mv,
@@ -4273,10 +4272,10 @@ static void ibc_try_emit_subpel(ModeDecisionContext* ctx, const AV2_COMMON* av2c
 // Emit a found integer BV as a candidate: pick its DRL predictor (skip if none in range), append the
 // integer candidate, then also try its QTR-pel sub-pel variant.
 static void ibc_emit_candidate(ModeDecisionContext* ctx, const AV2_COMMON* av2cm, MACROBLOCK* av2x,
-                               const IntraBcContext* ibc_ctx, int mi_row, int mi_col, BLOCK_SIZE bsize_av2,
-                               int ref_bv_cnt, int max_drl_bits, int prec_active, const MV* dv_ref_mv,
-                               const Mv* fullpel_bv, Mv* dv_cand, uint8_t* drl_cand, int_mv* refbv_cand,
-                               uint8_t* prec_cand, uint8_t* num_dv_cand) {
+                               const IntraBcContext* ibc_ctx, int mi_row, int mi_col, BLOCK_SIZE bsize, int ref_bv_cnt,
+                               int max_drl_bits, int prec_active, const MV* dv_ref_mv, const Mv* fullpel_bv,
+                               Mv* dv_cand, uint8_t* drl_cand, int_mv* refbv_cand, uint8_t* prec_cand,
+                               uint8_t* num_dv_cand) {
     if (*num_dv_cand >= 16) {
         return;
     }
@@ -4304,7 +4303,7 @@ static void ibc_emit_candidate(ModeDecisionContext* ctx, const AV2_COMMON* av2cm
                         ibc_ctx,
                         mi_row,
                         mi_col,
-                        bsize_av2,
+                        bsize,
                         ref_bv_cnt,
                         max_drl_bits,
                         prec_active,
@@ -4335,8 +4334,8 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, co
                             BlkStruct* blk_ptr, Mv* dv_cand, uint8_t* num_dv_cand, uint8_t* drl_cand,
                             int_mv* refbv_cand, uint8_t* prec_cand, uint8_t* mode_cand) {
     // (1) Setup: block geometry + frame handles.
-    BlockSize bsize = ctx->blk_geom->bsize;
-    assert(bsize < SV1_BLOCK_SIZES_ALL);
+    BLOCK_SIZE bsize = ctx->blk_geom->bsize;
+    assert(bsize < BLOCK_SIZES_ALL);
     FrameHeader*           frm_hdr    = &pcs->ppcs->frm_hdr;
     const Av1Common* const cm         = pcs->ppcs->av1_cm;
     const int              num_planes = 3;
@@ -4344,12 +4343,12 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     const SV1_TileInfo*    tile       = &xd->tile;
     const int              mi_row     = -xd->mb_to_top_edge / (8 * MI_SIZE);
     const int              mi_col     = -xd->mb_to_left_edge / (8 * MI_SIZE);
-    const int              w          = SV1_block_size_wide[bsize];
-    const int              h          = SV1_block_size_high[bsize];
+    const int              w          = block_size_wide[bsize];
+    const int              h          = block_size_high[bsize];
     const int              sb_row     = mi_row >> scs->seq_header.sb_size_log2;
     const int              sb_col     = mi_col >> scs->seq_header.sb_size_log2;
-    const int              mi_width   = SV1_mi_size_wide[bsize];
-    const int              mi_height  = SV1_mi_size_high[bsize];
+    const int              mi_width   = mi_size_wide[bsize];
+    const int              mi_height  = mi_size_high[bsize];
 
     // (1) Setup: search context - state, cost model, full-frame MV limits.
     IntraBcContext  ibc_ctx_st;
@@ -4408,8 +4407,7 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     const int ibc_max_drl_bits = av2cm->features.max_bvp_drl_bits;
     const MV  dv_ref_mv        = {(MV_COMP_DATA_TYPE)dv_ref.y, (MV_COMP_DATA_TYPE)dv_ref.x};
 
-    const int        ibc_prec_active = is_intraBC_bv_precision_active(av2cm, 0 /*intrabc_mode*/);
-    const BLOCK_SIZE ibc_bsize_av2   = av1_to_av2_bsize[bsize];
+    const int ibc_prec_active = is_intraBC_bv_precision_active(av2cm, 0 /*intrabc_mode*/);
 
     // (3) Wire the reference buffers: current frame (source) for the hash/full-pel search.
     Yv12BufferConfig cur_buf;
@@ -4535,7 +4533,7 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, co
             //     this zone's mv_limits, and a non-adaptive mv cost model (as AV2 does per zone).
             FULLPEL_MOTION_SEARCH_PARAMS ms;
             av2_make_default_fullpel_ms_params(
-                &ms, av2cm, av2x, ibc_bsize_av2, &dv_ref_mv, MV_PRECISION_ONE_PEL, 1 /*is_ibc*/, ibc_search_sites, 0);
+                &ms, av2cm, av2x, bsize, &dv_ref_mv, MV_PRECISION_ONE_PEL, 1 /*is_ibc*/, ibc_search_sites, 0);
             ms.is_intra_mode  = 1;
             ms.cm             = av2cm;
             ms.xd             = av2xd;
@@ -4586,7 +4584,7 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, co
                                    ibc_ctx,
                                    mi_row,
                                    mi_col,
-                                   ibc_bsize_av2,
+                                   bsize,
                                    ibc_ref_bv_cnt,
                                    ibc_max_drl_bits,
                                    ibc_prec_active,
@@ -4605,7 +4603,7 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, co
 
                 const MV dv_av2 = get_mv_from_fullmv(&best.as_fullmv);
                 if (sme < INT_MAX &&
-                    av2_is_dv_valid(dv_av2, av2cm, av2xd, mi_row, mi_col, ibc_bsize_av2, av2cm->mib_size_log2)) {
+                    av2_is_dv_valid(dv_av2, av2cm, av2xd, mi_row, mi_col, bsize, av2cm->mib_size_log2)) {
                     const Mv fullpel_mv = {{best.as_fullmv.col, best.as_fullmv.row}}; // Mv{{x,y}} = {col,row}
                     ibc_emit_candidate(ctx,
                                        av2cm,
@@ -4613,7 +4611,7 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, co
                                        ibc_ctx,
                                        mi_row,
                                        mi_col,
-                                       ibc_bsize_av2,
+                                       bsize,
                                        ibc_ref_bv_cnt,
                                        ibc_max_drl_bits,
                                        ibc_prec_active,
@@ -4642,7 +4640,7 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, co
             if (pred.as_int == 0 || pred.as_int == INVALID_MV) {
                 continue;
             }
-            if (!av2_is_dv_valid(pred.as_mv, av2cm, av2xd, mi_row, mi_col, ibc_bsize_av2, av2cm->mib_size_log2)) {
+            if (!av2_is_dv_valid(pred.as_mv, av2cm, av2xd, mi_row, mi_col, bsize, av2cm->mib_size_log2)) {
                 continue;
             }
             int dup = 0;
@@ -4691,7 +4689,7 @@ static void inject_intra_bc_candidates(PictureControlSet* pcs, ModeDecisionConte
     MacroBlockD* const      xd_sv     = blk_ptr->av1xd;
     const int               mi_row    = -xd_sv->mb_to_top_edge / (8 * MI_SIZE);
     const int               mi_col    = -xd_sv->mb_to_left_edge / (8 * MI_SIZE);
-    const BLOCK_SIZE        bsize_av2 = av1_to_av2_bsize[ctx->blk_geom->bsize];
+    const BLOCK_SIZE        bsize     = ctx->blk_geom->bsize;
 
     for (uint32_t dv_i = 0; dv_i < num_dv_cand; dv_i++) {
         ModeDecisionCandidate* cand               = &cand_array[*cand_cnt];
@@ -4730,7 +4728,7 @@ static void inject_intra_bc_candidates(PictureControlSet* pcs, ModeDecisionConte
 
         if (av2_allow_intrabc_morph_pred(av2cm)) {
             const MV bv_mv = {(MV_COMP_DATA_TYPE)dv_cand[dv_i].y, (MV_COMP_DATA_TYPE)dv_cand[dv_i].x};
-            if (is_bv_valid_for_morph(bv_mv, av2cm, av2xd, mi_row, mi_col, bsize_av2)) {
+            if (is_bv_valid_for_morph(bv_mv, av2cm, av2xd, mi_row, mi_col, bsize)) {
                 ModeDecisionCandidate* mcand = &cand_array[*cand_cnt];
                 *mcand                       = *cand;
                 mcand->mbmi.morph_pred       = 1;
@@ -4774,7 +4772,7 @@ static void inject_intra_candidates(PictureControlSet* pcs, ModeDecisionContext*
     MACROBLOCKD* xd   = &ctx->av2x->e_mbd;
     get_y_intra_mode_set(&mbmi, xd);
     get_uv_intra_mode_set(&mbmi);
-    const BLOCK_SIZE bsize = av1_to_av2_bsize[ctx->blk_geom->bsize];
+    const BLOCK_SIZE bsize = ctx->blk_geom->bsize;
     for (int mode_idx = INTRA_MODE_START; mode_idx < LUMA_MODE_COUNT; ++mode_idx) {
         mbmi.y_mode_idx               = mode_idx;
         mbmi.joint_y_mode_delta_angle = mbmi.y_intra_mode_list[mode_idx];
@@ -4854,7 +4852,7 @@ static void inject_palette_candidates(PictureControlSet* pcs, ModeDecisionContex
     ModeDecisionCandidate* const cand_array = ctx->fast_cand_array;
     AV2_COMMON* const            cm         = pcs->ppcs->av2_cm;
     MACROBLOCKD* const           xd         = &ctx->av2x->e_mbd;
-    const BLOCK_SIZE             bsize      = av1_to_av2_bsize[ctx->blk_geom->bsize];
+    const BLOCK_SIZE             bsize      = ctx->blk_geom->bsize;
     const ModeDecisionCandidate* dc_cand    = NULL;
     PictureBufferDesc* const     in         = pcs->ppcs->enhanced_pic;
     const uint8_t* const         src        = in->y_buffer + (uint32_t)ctx->blk_org_y * in->y_stride + ctx->blk_org_x;
@@ -4926,8 +4924,7 @@ void generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContext* ctx, 
         }
 
         if (!ctx->hbd_md && ctx->md_palette_level &&
-            av2_allow_palette(
-                PLANE_TYPE_Y, cm->features.allow_screen_content_tools, av1_to_av2_bsize[ctx->blk_geom->bsize])) {
+            av2_allow_palette(PLANE_TYPE_Y, cm->features.allow_screen_content_tools, ctx->blk_geom->bsize)) {
             inject_palette_candidates(pcs, ctx, &cand_total_cnt);
         }
 
@@ -4941,7 +4938,7 @@ void generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContext* ctx, 
         }
         // Sub-8x8 (4x4/4xN/Nx4) IBC is enabled.
         if (ctx->md_allow_intrabc && !skip_inter_ibc &&
-            av2_allow_intrabc(pcs->ppcs->av2_cm, &ctx->av2x->e_mbd, av1_to_av2_bsize[ctx->blk_geom->bsize])) {
+            av2_allow_intrabc(pcs->ppcs->av2_cm, &ctx->av2x->e_mbd, ctx->blk_geom->bsize)) {
             inject_intra_bc_candidates(pcs, ctx, pcs->scs, ctx->blk_ptr, &cand_total_cnt);
         }
     }
@@ -5357,15 +5354,15 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
 
 void aom_av1_set_ssim_rdmult(ModeDecisionContext* ctx, PictureControlSet* pcs, const int mi_row, const int mi_col) {
     const Av1Common* const cm    = pcs->ppcs->av1_cm;
-    BlockSize              bsize = ctx->blk_geom->bsize;
+    BLOCK_SIZE             bsize = ctx->blk_geom->bsize;
 
-    const int bsize_base = SV1_BLOCK_16X16;
-    const int num_mi_w   = SV1_mi_size_wide[bsize_base];
-    const int num_mi_h   = SV1_mi_size_high[bsize_base];
+    const int bsize_base = BLOCK_16X16;
+    const int num_mi_w   = mi_size_wide[bsize_base];
+    const int num_mi_h   = mi_size_high[bsize_base];
     const int num_cols   = (cm->mi_cols + num_mi_w - 1) / num_mi_w;
     const int num_rows   = (cm->mi_rows + num_mi_h - 1) / num_mi_h;
-    const int num_bcols  = (SV1_mi_size_wide[bsize] + num_mi_w - 1) / num_mi_w;
-    const int num_brows  = (SV1_mi_size_high[bsize] + num_mi_h - 1) / num_mi_h;
+    const int num_bcols  = (mi_size_wide[bsize] + num_mi_w - 1) / num_mi_w;
+    const int num_brows  = (mi_size_high[bsize] + num_mi_h - 1) / num_mi_h;
     int       row, col;
     double    num_of_mi          = 0.0;
     double    geom_mean_of_scale = 1.0;
@@ -5392,20 +5389,20 @@ void svt_aom_set_tuned_blk_lambda(ModeDecisionContext* ctx, PictureControlSet* p
     PictureParentControlSet* ppcs = pcs->ppcs;
     Av1Common*               cm   = ppcs->av1_cm;
 
-    BlockSize bsize  = ctx->blk_geom->bsize;
+    BLOCK_SIZE bsize  = ctx->blk_geom->bsize;
     int       mi_row = ctx->blk_org_y / 4;
     int       mi_col = ctx->blk_org_x / 4;
 
     const int mi_col_sr         = mi_col;
     const int mi_cols_sr        = ((ppcs->enhanced_unscaled_pic->width + 15) / 16) << 2; // picture column boundary
-    const int block_mi_width_sr = SV1_mi_size_wide[bsize];
-    const int bsize_base        = ppcs->tpl_ctrls.synth_blk_size == 32 ? SV1_BLOCK_32X32 : SV1_BLOCK_16X16;
-    const int num_mi_w          = SV1_mi_size_wide[bsize_base];
-    const int num_mi_h          = SV1_mi_size_high[bsize_base];
+    const int block_mi_width_sr = mi_size_wide[bsize];
+    const int bsize_base        = ppcs->tpl_ctrls.synth_blk_size == 32 ? BLOCK_32X32 : BLOCK_16X16;
+    const int num_mi_w          = mi_size_wide[bsize_base];
+    const int num_mi_h          = mi_size_high[bsize_base];
     const int num_cols          = (mi_cols_sr + num_mi_w - 1) / num_mi_w;
     const int num_rows          = (cm->mi_rows + num_mi_h - 1) / num_mi_h;
     const int num_bcols         = (block_mi_width_sr + num_mi_w - 1) / num_mi_w;
-    const int num_brows         = (SV1_mi_size_high[bsize] + num_mi_h - 1) / num_mi_h;
+    const int num_brows         = (mi_size_high[bsize] + num_mi_h - 1) / num_mi_h;
 
     int     row, col;
     int32_t base_block_count   = 0;

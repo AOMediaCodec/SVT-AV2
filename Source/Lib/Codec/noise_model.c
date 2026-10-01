@@ -572,7 +572,7 @@ int32_t svt_aom_flat_block_finder_run(const AomFlatBlockFinder* block_finder, co
             }
             mean /= (block_size - 2) * (block_size - 2);
 
-            // Normalize gradients by BlockSize.
+            // Normalize gradients by BLOCK_SIZE.
             g_xx /= ((block_size - 2) * (block_size - 2));
             g_xy /= ((block_size - 2) * (block_size - 2));
             g_yy /= ((block_size - 2) * (block_size - 2));
@@ -1027,12 +1027,12 @@ static AomNoiseStatus noise_model_update(AomNoiseModel* const noise_model, const
     int32_t i = 0, channel = 0;
 
     if (block_size <= 1) {
-        SVT_ERROR("BlockSize = %d must be > 1\n", block_size);
+        SVT_ERROR("BLOCK_SIZE = %d must be > 1\n", block_size);
         return AOM_NOISE_STATUS_INVALID_ARGUMENT;
     }
 
     if (block_size < noise_model->params.lag * 2 + 1) {
-        SVT_ERROR("BlockSize = %d must be >= %d\n", block_size, noise_model->params.lag * 2 + 1);
+        SVT_ERROR("BLOCK_SIZE = %d must be >= %d\n", block_size, noise_model->params.lag * 2 + 1);
         return AOM_NOISE_STATUS_INVALID_ARGUMENT;
     }
 

@@ -327,8 +327,8 @@ SvtErrorType read_sequence_header_obu(Bitstrm *bs, SeqHeader *seq_header) {
     }
 
     seq_header->use_128x128_superblock = svt_aom_dec_get_bits(bs, 1);
-    seq_header->sb_size = seq_header->use_128x128_superblock ? SV1_BLOCK_128X128
-                                                             : SV1_BLOCK_64X64;
+    seq_header->sb_size =
+        seq_header->use_128x128_superblock ? BLOCK_128X128 : BLOCK_64X64;
     seq_header->sb_mi_size = seq_header->use_128x128_superblock ? 32 : 16;
     seq_header->sb_size_log2 = seq_header->use_128x128_superblock ? 7 : 6;
     seq_header->enable_intra_edge_filter = svt_aom_dec_get_bits(bs, 1);
@@ -439,8 +439,8 @@ void SequenceHeaderParser::input_obu_data(const uint8_t *obu_data,
     if (svt_get_sequence_info(obu_data, size, &seg_header) == SVT_ErrorNone) {
         profile_ = seg_header.seq_profile;
         switch (seg_header.sb_size) {
-        case SV1_BLOCK_64X64: sb_size_ = 64; break;
-        case SV1_BLOCK_128X128: sb_size_ = 128; break;
+        case BLOCK_64X64: sb_size_ = 64; break;
+        case BLOCK_128X128: sb_size_ = 128; break;
         default:
             ASSERT_TRUE(false)
                 << "super block size is invalid in sequence header!";

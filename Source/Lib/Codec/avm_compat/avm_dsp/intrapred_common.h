@@ -19,7 +19,7 @@
 // 2^sm_weight_log2_scale.
 static const int sm_weight_log2_scale = 8;
 
-// max(SV1_block_size_wide[BLOCK_LARGEST], SV1_block_size_high[BLOCK_LARGEST])
+// max(block_size_wide[BLOCK_LARGEST], block_size_high[BLOCK_LARGEST])
 #define MAX_BLOCK_DIM 64
 
 /* clang-format off */

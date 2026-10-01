@@ -113,7 +113,7 @@ void svt_av2_dist_wtd_comp_weight_assign(SeqHeader* seq_header, int cur_frame_in
 void svt_aom_build_masked_compound_no_round(uint8_t* dst, int dst_stride, const CONV_BUF_TYPE* src0, int src0_stride,
                                             const CONV_BUF_TYPE* src1, int src1_stride,
                                             const InterInterCompoundData* const comp_data, uint8_t* seg_mask,
-                                            BlockSize bsize, int h, int w, ConvolveParams* conv_params, uint8_t bd,
+                                            BLOCK_SIZE bsize, int h, int w, ConvolveParams* conv_params, uint8_t bd,
                                             bool is_16bit);
 
 static const SV1_InterpFilterParams av1_interp_4tap[2] = {
@@ -144,11 +144,11 @@ static const PredictionMode SV1_interintra_to_intra_mode[INTERINTRA_MODES] = {
     SV1_DC_PRED, SV1_V_PRED, SV1_H_PRED, SV1_SMOOTH_PRED};
 
 void svt_aom_combine_interintra(InterIntraMode mode, int8_t use_wedge_interintra, int wedge_index, int wedge_sign,
-                                BlockSize bsize, BlockSize plane_bsize, uint8_t* comppred, int compstride,
+                                BLOCK_SIZE bsize, BLOCK_SIZE plane_bsize, uint8_t* comppred, int compstride,
                                 const uint8_t* interpred, int interstride, const uint8_t* intrapred, int intrastride);
 
 void svt_aom_combine_interintra_highbd(InterIntraMode mode, uint8_t use_wedge_interintra, uint8_t wedge_index,
-                                       uint8_t wedge_sign, BlockSize bsize, BlockSize plane_bsize, uint8_t* comppred8,
+                                       uint8_t wedge_sign, BLOCK_SIZE bsize, BLOCK_SIZE plane_bsize, uint8_t* comppred8,
                                        int compstride, const uint8_t* interpred8, int interstride,
                                        const uint8_t* intrapred8, int intrastride, int bd);
 
@@ -180,13 +180,13 @@ extern aom_highbd_convolve_fn_t convolve_hbd[/*sub_x*/ 2][/*sub_y*/ 2][/*bi*/ 2]
 
 extern AomConvolveFn svt_aom_convolve[/*sub_x*/ 2][/*sub_y*/ 2][/*bi*/ 2];
 
-int svt_aom_is_interintra_wedge_used(BlockSize bsize);
+int svt_aom_is_interintra_wedge_used(BLOCK_SIZE bsize);
 
-int32_t svt_aom_get_wedge_bits_lookup(BlockSize bsize);
+int32_t svt_aom_get_wedge_bits_lookup(BLOCK_SIZE bsize);
 
-const uint8_t* svt_aom_get_contiguous_soft_mask(int wedge_index, int wedge_sign, BlockSize bsize);
+const uint8_t* svt_aom_get_contiguous_soft_mask(int wedge_index, int wedge_sign, BLOCK_SIZE bsize);
 
-int svt_aom_get_wedge_params_bits(BlockSize bsize);
+int svt_aom_get_wedge_params_bits(BLOCK_SIZE bsize);
 
 int svt_aom_is_masked_compound_type(COMPOUND_TYPE type);
 
@@ -214,7 +214,7 @@ static INLINE void SV1_get_mv_projection(Mv* output, Mv ref, int num, int den) {
 }
 
 static INLINE int check_sb_border(const int mi_row, const int mi_col, const int row_offset, const int col_offset) {
-    const int sb_mi_size = SV1_mi_size_wide[SV1_BLOCK_64X64];
+    const int sb_mi_size = mi_size_wide[BLOCK_64X64];
     const int row        = mi_row & (sb_mi_size - 1);
     const int col        = mi_col & (sb_mi_size - 1);
 
@@ -238,11 +238,11 @@ static INLINE int is_neighbor_overlappable(const MbModeInfo* mbmi) {
 
 void svt_aom_find_ref_dv(Mv* ref_dv, const SV1_TileInfo* const tile, int mib_size, int mi_row, int mi_col);
 
-static INLINE int32_t SV1_is_comp_ref_allowed(BlockSize bsize) {
-    return AOMMIN(SV1_block_size_wide[bsize], SV1_block_size_high[bsize]) >= 8;
+static INLINE int32_t SV1_is_comp_ref_allowed(BLOCK_SIZE bsize) {
+    return AOMMIN(block_size_wide[bsize], block_size_high[bsize]) >= 8;
 }
 
-static INLINE int SV1_is_interinter_compound_used(CompoundType type, BlockSize bsize) {
+static INLINE int SV1_is_interinter_compound_used(CompoundType type, BLOCK_SIZE bsize) {
     const int comp_allowed = SV1_is_comp_ref_allowed(bsize);
     switch (type) {
     case COMPOUND_AVERAGE:
@@ -259,8 +259,8 @@ static INLINE int SV1_is_interinter_compound_used(CompoundType type, BlockSize b
     }
 }
 
-static INLINE int bsize_to_tx_size_cat(BlockSize bsize) {
-    TxSize tx_size = (TxSize)blocksize_to_txsize[bsize];
+static INLINE int bsize_to_tx_size_cat(BLOCK_SIZE bsize) {
+    TxSize tx_size = (TxSize)max_txsize_rect_lookup[bsize];
     assert(tx_size != SV1_TX_4X4);
     int depth = 0;
     while (tx_size != SV1_TX_4X4) {
@@ -272,8 +272,8 @@ static INLINE int bsize_to_tx_size_cat(BlockSize bsize) {
     return depth - 1;
 }
 
-static INLINE int bsize_to_max_depth(BlockSize bsize) {
-    TxSize tx_size = (TxSize)blocksize_to_txsize[bsize];
+static INLINE int bsize_to_max_depth(BLOCK_SIZE bsize) {
+    TxSize tx_size = (TxSize)max_txsize_rect_lookup[bsize];
     int    depth   = 0;
     while (depth < MAX_TX_DEPTH && tx_size != SV1_TX_4X4) {
         depth++;
@@ -340,11 +340,11 @@ static INLINE PredictionMode SV1_compound_ref1_mode(PredictionMode mode) {
     return lut[mode];
 }
 
-static INLINE bool SV1_is_motion_variation_allowed_bsize(const BlockSize bsize) {
-    return (SV1_block_size_wide[bsize] >= 8 && SV1_block_size_high[bsize] >= 8);
+static INLINE bool SV1_is_motion_variation_allowed_bsize(const BLOCK_SIZE bsize) {
+    return (block_size_wide[bsize] >= 8 && block_size_high[bsize] >= 8);
 }
 
-static INLINE int SV1_is_global_mv_block(const PredictionMode mode, const BlockSize bsize, TransformationType type) {
+static INLINE int SV1_is_global_mv_block(const PredictionMode mode, const BLOCK_SIZE bsize, TransformationType type) {
     return (mode == SV1_GLOBALMV || mode == SV1_GLOBAL_GLOBALMV) && type > TRANSLATION &&
         SV1_is_motion_variation_allowed_bsize(bsize);
 }

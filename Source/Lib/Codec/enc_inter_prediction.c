@@ -175,7 +175,7 @@ static INLINE Mv SV1_clamp_mv_to_umv_border_sb(const MacroBlockD* xd, const Mv* 
 }
 
 static void av1_make_masked_scaled_inter_predictor(
-    uint8_t* src_ptr, uint8_t* src_ptr_2b, uint32_t src_stride, uint8_t* dst_ptr, uint32_t dst_stride, BlockSize bsize,
+    uint8_t* src_ptr, uint8_t* src_ptr_2b, uint32_t src_stride, uint8_t* dst_ptr, uint32_t dst_stride, BLOCK_SIZE bsize,
     uint8_t bwidth, uint8_t bheight, InterpFilter interp_filters, const SV1_SubpelParams* subpel_params,
     const ScaleFactors* sf, ConvolveParams* conv_params, const InterInterCompoundData* const comp_data,
     uint8_t* seg_mask, uint8_t bitdepth, uint8_t plane, uint8_t use_intrabc, uint8_t is_16bit) {
@@ -361,8 +361,8 @@ MD_COMP_TYPE svt_aom_determine_best_compound_type(PictureControlSet* pcs, ModeDe
     AV2_COMMON* const  cm         = pcs->ppcs->av2_cm;
     MACROBLOCK* const  x          = ctx->av2x;
     MACROBLOCKD* const xd         = &x->e_mbd;
-    const BLOCK_SIZE   av2_bsize  = av1_to_av2_bsize[ctx->blk_geom->bsize];
-    const int          n          = 1 << num_pels_log2_lookup[av2_bsize];
+    const BLOCK_SIZE   bsize      = ctx->blk_geom->bsize;
+    const int          n          = 1 << num_pels_log2_lookup[bsize];
     const ModeCosts*   mode_costs = &ctx->md_rate_est_ctx->mode_costs;
     const int          bd_round   = (xd->bd - 8) * 2;
 
@@ -381,7 +381,7 @@ MD_COMP_TYPE svt_aom_determine_best_compound_type(PictureControlSet* pcs, ModeDe
 
     MB_MODE_INFO tmp_mbmi;
     memset(&tmp_mbmi, 0, sizeof(tmp_mbmi));
-    tmp_mbmi.sb_type[PLANE_TYPE_Y] = av2_bsize;
+    tmp_mbmi.sb_type[PLANE_TYPE_Y] = bsize;
 
     // COMPOUND_AVERAGE is an all-ones-over-two mask
     DECLARE_ALIGNED(16, uint8_t, avg_mask[MAX_SB_SQUARE]);
@@ -390,7 +390,7 @@ MD_COMP_TYPE svt_aom_determine_best_compound_type(PictureControlSet* pcs, ModeDe
     avg_sse          = ROUND_POWER_OF_TWO(avg_sse, bd_round);
     int     avg_rate = 0;
     int64_t avg_dist = 0;
-    svt_avm_model_rd_masked_compound(x, av2_bsize, avg_sse, n, &avg_rate, &avg_dist);
+    svt_avm_model_rd_masked_compound(x, bsize, avg_sse, n, &avg_rate, &avg_dist);
 
     tmp_mbmi.comp_group_idx       = 0;
     tmp_mbmi.interinter_comp.type = COMPOUND_AVERAGE;
@@ -402,10 +402,10 @@ MD_COMP_TYPE svt_aom_determine_best_compound_type(PictureControlSet* pcs, ModeDe
     const INTERINTER_COMPOUND_DATA saved_comp = xd->mi[0]->interinter_comp;
 
     // search DIFF
-    if (!is_thin_4xn_nx4_block(av2_bsize)) {
+    if (!is_thin_4xn_nx4_block(bsize)) {
         uint64_t diff_sse = UINT64_MAX;
         int64_t  diff_rd  = pick_interinter_seg(
-            x, av2_bsize, pred0, pred1, residual1, diff10, &diff_sse, ctx->cmp_search_8bit);
+            x, bsize, pred0, pred1, residual1, diff10, &diff_sse, ctx->cmp_search_8bit);
         tmp_mbmi.comp_group_idx            = 1;
         tmp_mbmi.interinter_comp.type      = COMPOUND_DIFFWTD;
         tmp_mbmi.interinter_comp.mask_type = xd->mi[0]->interinter_comp.mask_type;
@@ -419,10 +419,10 @@ MD_COMP_TYPE svt_aom_determine_best_compound_type(PictureControlSet* pcs, ModeDe
     }
 
     // search WEDGE
-    if (tot_comp_types == MD_COMP_TYPES && get_wedge_types_lookup(av2_bsize) > 0) {
+    if (tot_comp_types == MD_COMP_TYPES && get_wedge_types_lookup(bsize) > 0) {
         uint64_t wedge_sse                   = UINT64_MAX;
         int64_t  wedge_rd                    = pick_interinter_wedge(x,
-                                                                     av2_bsize,
+                                                                     bsize,
                                                                      pred0,
                                                                      pred1,
                                                                      residual1,
@@ -480,7 +480,7 @@ int64_t svt_aom_sse_c(const uint8_t* a, int a_stride, const uint8_t* b, int b_st
 
 static void av1_make_masked_warp_inter_predictor(uint8_t* src_ptr, uint8_t* src_2b_ptr, uint32_t src_stride,
                                                  uint16_t buf_width, uint16_t buf_height, uint8_t* dst_ptr,
-                                                 uint32_t dst_stride, const BlockSize bsize, uint8_t bwidth,
+                                                 uint32_t dst_stride, const BLOCK_SIZE bsize, uint8_t bwidth,
                                                  uint8_t bheight, ConvolveParams* conv_params,
                                                  const InterInterCompoundData* const comp_data, uint8_t* seg_mask,
                                                  uint8_t bitdepth, uint8_t plane, uint16_t pu_origin_x,
@@ -563,7 +563,7 @@ static void inter_intra_prediction(PictureControlSet* pcs, ModeDecisionContext* 
                                    PictureBufferDesc* pred_pic, InterIntraMode interintra_mode,
                                    uint8_t use_wedge_interintra, int32_t interintra_wedge_index,
                                    NeighborArrayUnit* recon_neigh_y, NeighborArrayUnit* recon_neigh_cb,
-                                   NeighborArrayUnit* recon_neigh_cr, BlkStruct* blk_ptr, BlockSize bsize, Part shape,
+                                   NeighborArrayUnit* recon_neigh_cr, BlkStruct* blk_ptr, BLOCK_SIZE bsize, Part shape,
                                    int16_t pu_origin_x, uint16_t pu_origin_y, uint16_t dst_origin_x,
                                    uint16_t dst_origin_y, uint32_t component_mask, uint8_t bit_depth, bool is16bit) {
     int32_t start_plane = (component_mask & PICTURE_BUFFER_DESC_LUMA_MASK) ? 0 : 1;
@@ -577,8 +577,8 @@ static void inter_intra_prediction(PictureControlSet* pcs, ModeDecisionContext* 
     int32_t   dst_stride, intra_stride;
     uint32_t  sb_size_luma   = pcs->scs->sb_size;
     uint32_t  sb_size_chroma = pcs->scs->sb_size >> 1;
-    const int bwidth         = SV1_block_size_wide[bsize];
-    const int bheight        = SV1_block_size_high[bsize];
+    const int bwidth         = block_size_wide[bsize];
+    const int bheight        = block_size_high[bsize];
 
     PictureBufferDesc intra_pred_desc;
     intra_pred_desc.border   = 0;
@@ -592,9 +592,9 @@ static void inter_intra_prediction(PictureControlSet* pcs, ModeDecisionContext* 
     for (int32_t plane = start_plane; plane < end_plane; ++plane) {
         const int       ssx         = plane ? 1 : 0;
         const int       ssy         = plane ? 1 : 0;
-        const BlockSize plane_bsize = SV1_get_plane_block_size(bsize, ssx, ssy);
-        const int       bwidth_uv   = SV1_block_size_wide[plane_bsize];
-        const int       bheight_uv  = SV1_block_size_high[plane_bsize];
+        const BLOCK_SIZE plane_bsize = get_plane_block_size(bsize, ssx, ssy);
+        const int        bwidth_uv   = block_size_wide[plane_bsize];
+        const int        bheight_uv  = block_size_high[plane_bsize];
         //av1_build_interintra_predictors_sbp
         uint8_t topNeighArray[(64 * 2 + 1) << 1];
         uint8_t leftNeighArray[(64 * 2 + 1) << 1];
@@ -853,7 +853,7 @@ void svt_aom_enc_make_inter_predictor(SequenceControlSet* scs, uint8_t* src_ptr,
                                       const struct ScaleFactors* const sf, ConvolveParams* conv_params,
                                       InterpFilters interp_filters, const InterInterCompoundData* const interinter_comp,
                                       uint8_t* seg_mask, uint16_t frame_width, uint16_t frame_height, uint8_t blk_width,
-                                      uint8_t blk_height, BlockSize bsize, MacroBlockD* av1xd, int32_t src_stride,
+                                      uint8_t blk_height, BLOCK_SIZE bsize, MacroBlockD* av1xd, int32_t src_stride,
                                       int32_t dst_stride, uint8_t plane, const uint32_t ss_y, const uint32_t ss_x,
                                       uint8_t bit_depth, uint8_t use_intrabc, uint8_t is_masked_compound,
                                       uint8_t is16bit, bool is_wm, WarpedMotionParams* wm_params) {
@@ -1066,10 +1066,10 @@ SvtErrorType svt_aom_simple_luma_unipred(SequenceControlSet* scs, ScaleFactors s
 static uint8_t inter_chroma_4xn_pred(PictureControlSet* pcs, MacroBlockD* xd, BlockModeInfo* block_mi,
                                      PictureBufferDesc* pred_pic, uint16_t dst_origin_x, uint16_t dst_origin_y,
                                      uint16_t pu_origin_x_chroma, uint16_t pu_origin_y_chroma, uint8_t ss_x,
-                                     uint8_t ss_y, const BlockSize bsize, ConvolveParams* conv_params_cb,
+                                     uint8_t ss_y, const BLOCK_SIZE bsize, ConvolveParams* conv_params_cb,
                                      ConvolveParams* conv_params_cr, ScaleFactors* sf_identity, uint8_t* seg_mask,
                                      uint8_t bit_depth) {
-    assert(bsize < SV1_BLOCK_SIZES_ALL);
+    assert(bsize < BLOCK_SIZES_ALL);
     assert(pcs != NULL);
 
     uint8_t is16bit = bit_depth > SVT_EIGHT_BIT;
@@ -1085,7 +1085,7 @@ static uint8_t inter_chroma_4xn_pred(PictureControlSet* pcs, MacroBlockD* xd, Bl
         mbmi->block_mi.mv[1].as_int = block_mi->mv[0].as_int;
     }
 
-    const uint8_t sub8x8_inter = (SV1_block_size_wide[bsize] < 8 && ss_x) || (SV1_block_size_high[bsize] < 8 && ss_y);
+    const uint8_t sub8x8_inter = (block_size_wide[bsize] < 8 && ss_x) || (block_size_high[bsize] < 8 && ss_y);
 
     if (!sub8x8_inter || block_mi->use_intrabc) {
         return 0;
@@ -1095,8 +1095,8 @@ static uint8_t inter_chroma_4xn_pred(PictureControlSet* pcs, MacroBlockD* xd, Bl
     // worth of pixels. Thus (mi_x, mi_y) may not be the correct coordinates for
     // the top-left corner of the prediction source - the correct top-left corner
     // is at (pre_x, pre_y).
-    const int32_t row_start = (SV1_block_size_high[bsize] == 4) && ss_y ? -1 : 0;
-    const int32_t col_start = (SV1_block_size_wide[bsize] == 4) && ss_x ? -1 : 0;
+    const int32_t row_start = (block_size_high[bsize] == 4) && ss_y ? -1 : 0;
+    const int32_t col_start = (block_size_wide[bsize] == 4) && ss_x ? -1 : 0;
 
     for (int32_t row = row_start; row <= 0; ++row) {
         for (int32_t col = col_start; col <= 0; ++col) {
@@ -1109,12 +1109,12 @@ static uint8_t inter_chroma_4xn_pred(PictureControlSet* pcs, MacroBlockD* xd, Bl
 
     assert(sub8x8_inter);
     // block size
-    const int32_t   b4_w        = SV1_block_size_wide[bsize] >> ss_x;
-    const int32_t   b4_h        = SV1_block_size_high[bsize] >> ss_y;
-    const BlockSize plane_bsize = svt_aom_scale_chroma_bsize(bsize, ss_x, ss_y);
-    assert(plane_bsize < SV1_BLOCK_SIZES_ALL);
-    const int32_t b8_w = SV1_block_size_wide[plane_bsize] >> ss_x;
-    const int32_t b8_h = SV1_block_size_high[plane_bsize] >> ss_y;
+    const int32_t    b4_w        = block_size_wide[bsize] >> ss_x;
+    const int32_t    b4_h        = block_size_high[bsize] >> ss_y;
+    const BLOCK_SIZE plane_bsize = svt_aom_scale_chroma_bsize(bsize, ss_x, ss_y);
+    assert(plane_bsize < BLOCK_SIZES_ALL);
+    const int32_t b8_w = block_size_wide[plane_bsize] >> ss_x;
+    const int32_t b8_h = block_size_high[plane_bsize] >> ss_y;
 
     ScaleFactors scale_factors[SV1_REF_FRAMES];
     if (!block_mi->use_intrabc && !pcs->ppcs->is_not_scaled) {
@@ -1249,7 +1249,7 @@ static uint8_t inter_chroma_4xn_pred(PictureControlSet* pcs, MacroBlockD* xd, Bl
 // The offset for the ref pic block is (ref_origin_x, ref_origin_y)
 SvtErrorType svt_aom_inter_prediction(SequenceControlSet* scs, PictureControlSet* pcs, BlockModeInfo* block_mi,
                                       WarpedMotionParams* wm_params_0, WarpedMotionParams* wm_params_1,
-                                      BlkStruct* blk_ptr, const BlockSize bsize, const Part shape,
+                                      BlkStruct* blk_ptr, const BLOCK_SIZE bsize, const Part shape,
                                       bool use_precomputed_ii, ModeDecisionContext* ctx,
                                       NeighborArrayUnit* recon_neigh_y, NeighborArrayUnit* recon_neigh_cb,
                                       NeighborArrayUnit* recon_neigh_cr, PictureBufferDesc* ref_pic_0,
@@ -1276,8 +1276,8 @@ SvtErrorType svt_aom_inter_prediction(SequenceControlSet* scs, PictureControlSet
     int32_t fwd_offset = 0, bck_offset = 0, use_dist_wtd_comp_avg = 0;
 #endif
 
-    const uint8_t bwidth      = SV1_block_size_wide[bsize];
-    const uint8_t bheight     = SV1_block_size_high[bsize];
+    const uint8_t bwidth      = (uint8_t)block_size_wide[bsize];
+    const uint8_t bheight     = (uint8_t)block_size_high[bsize];
     ScaleFactors  sf_identity = scs->sf_identity;
 
     ScaleFactors ref0_scale_factors;
@@ -1394,9 +1394,9 @@ SvtErrorType svt_aom_inter_prediction(SequenceControlSet* scs, PictureControlSet
         ConvolveParams  conv_params_cr = SV1_get_conv_params_no_round(0, 0, 0, tmp_dst_cr, 64, is_compound, bit_depth);
         const uint8_t   ss_x           = 1; // pd->subsampling_x;
         const uint8_t   ss_y           = 1; //pd->subsampling_y;
-        const BlockSize bsize_uv       = SV1_get_plane_block_size(bsize, ss_x, ss_y);
-        const int       bwidth_uv      = SV1_block_size_wide[bsize_uv];
-        const int       bheight_uv     = SV1_block_size_high[bsize_uv];
+        const BLOCK_SIZE bsize_uv           = get_plane_block_size(bsize, ss_x, ss_y);
+        const int        bwidth_uv          = block_size_wide[bsize_uv];
+        const int        bheight_uv         = block_size_high[bsize_uv];
         const int16_t   pu_origin_y_chroma = ROUND_UV(ref_origin_y) / 2;
         const int16_t   pu_origin_x_chroma = ROUND_UV(ref_origin_x) / 2;
         uint8_t         sub8x8_inter       = 0;
@@ -1681,7 +1681,7 @@ static bool calc_pred_masked_compound_8bit(PictureControlSet* pcs, ModeDecisionC
 bool svt_aom_calc_pred_masked_compound(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidate* cand) {
     MACROBLOCK* const  x       = ctx->av2x;
     MACROBLOCKD* const xd      = &x->e_mbd;
-    const BLOCK_SIZE   bsize   = av1_to_av2_bsize[ctx->blk_geom->bsize];
+    const BLOCK_SIZE   bsize   = ctx->blk_geom->bsize;
     const int          stride  = block_size_wide[bsize];
     const uint32_t     bwidth  = ctx->blk_geom->bwidth;
     const uint32_t     bheight = ctx->blk_geom->bheight;

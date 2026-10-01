@@ -1472,19 +1472,19 @@ static void svt_check_position(TF_SUBPEL_SEARCH_PARAMS* tf_sp_param, PicturePare
                                 (uint8_t)tf_sp_param->encoder_bit_depth,
                                 tf_sp_param->xd == 0 && tf_sp_param->yd == 0 ? tf_sp_param->subsampling_shift : 0);
 
-    BlockSize block_size = SV1_BLOCK_64X64;
+    BLOCK_SIZE block_size = BLOCK_64X64;
     switch (tf_sp_param->bsize) {
     case 64:
-        block_size = tf_sp_param->subsampling_shift ? SV1_BLOCK_64X32 : SV1_BLOCK_64X64;
+        block_size = tf_sp_param->subsampling_shift ? BLOCK_64X32 : BLOCK_64X64;
         break;
     case 32:
-        block_size = tf_sp_param->subsampling_shift ? SV1_BLOCK_32X16 : SV1_BLOCK_32X32;
+        block_size = tf_sp_param->subsampling_shift ? BLOCK_32X16 : BLOCK_32X32;
         break;
     case 16:
-        block_size = tf_sp_param->subsampling_shift ? SV1_BLOCK_16X8 : SV1_BLOCK_16X16;
+        block_size = tf_sp_param->subsampling_shift ? BLOCK_16X8 : BLOCK_16X16;
         break;
     case 8:
-        block_size = tf_sp_param->subsampling_shift ? SV1_BLOCK_8X4 : SV1_BLOCK_8X8;
+        block_size = tf_sp_param->subsampling_shift ? BLOCK_8X4 : BLOCK_8X8;
         break;
     default:
         assert(0);
@@ -1720,8 +1720,8 @@ static void tf_64x64_sub_pel_search(PictureParentControlSet* pcs, MeContext* me_
     int32_t  mirow          = pu_origin_y >> MI_SIZE_LOG2;
     int32_t  micol          = pu_origin_x >> MI_SIZE_LOG2;
 
-    const int32_t bw                    = SV1_mi_size_wide[SV1_BLOCK_64X64];
-    const int32_t bh                    = SV1_mi_size_high[SV1_BLOCK_64X64];
+    const int32_t bw                    = mi_size_wide[BLOCK_64X64];
+    const int32_t bh                    = mi_size_high[BLOCK_64X64];
     blk_struct.av1xd->mb_to_top_edge    = -(int32_t)((mirow * MI_SIZE) * 8);
     blk_struct.av1xd->mb_to_bottom_edge = ((pcs->av1_cm->mi_rows - bh - mirow) * MI_SIZE) * 8;
     blk_struct.av1xd->mb_to_left_edge   = -(int32_t)((micol * MI_SIZE) * 8);
@@ -1832,8 +1832,8 @@ static void tf_32x32_sub_pel_search(PictureParentControlSet* pcs, MeContext* me_
     int32_t  mirow          = pu_origin_y >> MI_SIZE_LOG2;
     int32_t  micol          = pu_origin_x >> MI_SIZE_LOG2;
 
-    const int32_t bw                    = SV1_mi_size_wide[SV1_BLOCK_32X32];
-    const int32_t bh                    = SV1_mi_size_high[SV1_BLOCK_32X32];
+    const int32_t bw                    = mi_size_wide[BLOCK_32X32];
+    const int32_t bh                    = mi_size_high[BLOCK_32X32];
     blk_struct.av1xd->mb_to_top_edge    = -(int32_t)((mirow * MI_SIZE) * 8);
     blk_struct.av1xd->mb_to_bottom_edge = ((pcs->av1_cm->mi_rows - bh - mirow) * MI_SIZE) * 8;
     blk_struct.av1xd->mb_to_left_edge   = -(int32_t)((micol * MI_SIZE) * 8);
@@ -1947,8 +1947,8 @@ static void tf_16x16_sub_pel_search(PictureParentControlSet* pcs, MeContext* me_
         int32_t  mirow          = pu_origin_y >> MI_SIZE_LOG2;
         int32_t  micol          = pu_origin_x >> MI_SIZE_LOG2;
 
-        const int32_t bw                 = SV1_mi_size_wide[SV1_BLOCK_16X16];
-        const int32_t bh                 = SV1_mi_size_high[SV1_BLOCK_16X16];
+        const int32_t bw                 = mi_size_wide[BLOCK_16X16];
+        const int32_t bh                 = mi_size_high[BLOCK_16X16];
         blk_ptr.av1xd->mb_to_top_edge    = -(int32_t)((mirow * MI_SIZE) * 8);
         blk_ptr.av1xd->mb_to_bottom_edge = ((pcs->av1_cm->mi_rows - bh - mirow) * MI_SIZE) * 8;
         blk_ptr.av1xd->mb_to_left_edge   = -(int32_t)((micol * MI_SIZE) * 8);
@@ -2063,8 +2063,8 @@ static void tf_8x8_sub_pel_search(PictureParentControlSet* pcs, MeContext* me_ct
             int32_t  mirow          = pu_origin_y >> MI_SIZE_LOG2;
             int32_t  micol          = pu_origin_x >> MI_SIZE_LOG2;
 
-            const int32_t bw                 = SV1_mi_size_wide[SV1_BLOCK_8X8];
-            const int32_t bh                 = SV1_mi_size_high[SV1_BLOCK_8X8];
+            const int32_t bw                 = mi_size_wide[BLOCK_8X8];
+            const int32_t bh                 = mi_size_high[BLOCK_8X8];
             blk_ptr.av1xd->mb_to_top_edge    = -(int32_t)((mirow * MI_SIZE) * 8);
             blk_ptr.av1xd->mb_to_bottom_edge = ((pcs->av1_cm->mi_rows - bh - mirow) * MI_SIZE) * 8;
             blk_ptr.av1xd->mb_to_left_edge   = -(int32_t)((micol * MI_SIZE) * 8);
@@ -2166,8 +2166,8 @@ static void tf_64x64_inter_prediction(PictureParentControlSet* pcs, MeContext* m
     int32_t  mirow          = pu_origin_y >> MI_SIZE_LOG2;
     int32_t  micol          = pu_origin_x >> MI_SIZE_LOG2;
 
-    const int32_t bw                 = SV1_mi_size_wide[SV1_BLOCK_64X64];
-    const int32_t bh                 = SV1_mi_size_high[SV1_BLOCK_64X64];
+    const int32_t bw                 = mi_size_wide[BLOCK_64X64];
+    const int32_t bh                 = mi_size_high[BLOCK_64X64];
     blk_ptr.av1xd->mb_to_top_edge    = -(int32_t)((mirow * MI_SIZE) * 8);
     blk_ptr.av1xd->mb_to_bottom_edge = ((pcs->av1_cm->mi_rows - bh - mirow) * MI_SIZE) * 8;
     blk_ptr.av1xd->mb_to_left_edge   = -(int32_t)((micol * MI_SIZE) * 8);
@@ -2189,7 +2189,7 @@ static void tf_64x64_inter_prediction(PictureParentControlSet* pcs, MeContext* m
                              NULL, // wm_params
                              NULL, // wm_params
                              &blk_ptr,
-                             SV1_BLOCK_64X64,
+                             BLOCK_64X64,
                              PART_N,
                              false, // use_precomputed_ii
                              NULL, // ctx
@@ -2275,8 +2275,8 @@ static void tf_32x32_inter_prediction(PictureParentControlSet* pcs, MeContext* m
                     int32_t  mirow          = pu_origin_y >> MI_SIZE_LOG2;
                     int32_t  micol          = pu_origin_x >> MI_SIZE_LOG2;
 
-                    const int32_t bw                 = SV1_mi_size_wide[SV1_BLOCK_8X8];
-                    const int32_t bh                 = SV1_mi_size_high[SV1_BLOCK_8X8];
+                    const int32_t bw                 = mi_size_wide[BLOCK_8X8];
+                    const int32_t bh                 = mi_size_high[BLOCK_8X8];
                     blk_ptr.av1xd->mb_to_top_edge    = -(int32_t)((mirow * MI_SIZE) * 8);
                     blk_ptr.av1xd->mb_to_bottom_edge = ((pcs->av1_cm->mi_rows - bh - mirow) * MI_SIZE) * 8;
                     blk_ptr.av1xd->mb_to_left_edge   = -(int32_t)((micol * MI_SIZE) * 8);
@@ -2300,7 +2300,7 @@ static void tf_32x32_inter_prediction(PictureParentControlSet* pcs, MeContext* m
                         NULL, // wm_params
                         NULL, // wm_params
                         &blk_ptr,
-                        SV1_BLOCK_8X8,
+                        BLOCK_8X8,
                         PART_N,
                         false, // use_precomputed_ii
                         NULL, // ctx
@@ -2331,8 +2331,8 @@ static void tf_32x32_inter_prediction(PictureParentControlSet* pcs, MeContext* m
                 int32_t  mirow          = pu_origin_y >> MI_SIZE_LOG2;
                 int32_t  micol          = pu_origin_x >> MI_SIZE_LOG2;
 
-                const int32_t bw                 = SV1_mi_size_wide[SV1_BLOCK_16X16];
-                const int32_t bh                 = SV1_mi_size_high[SV1_BLOCK_16X16];
+                const int32_t bw                 = mi_size_wide[BLOCK_16X16];
+                const int32_t bh                 = mi_size_high[BLOCK_16X16];
                 blk_ptr.av1xd->mb_to_top_edge    = -(int32_t)((mirow * MI_SIZE) * 8);
                 blk_ptr.av1xd->mb_to_bottom_edge = ((pcs->av1_cm->mi_rows - bh - mirow) * MI_SIZE) * 8;
                 blk_ptr.av1xd->mb_to_left_edge   = -(int32_t)((micol * MI_SIZE) * 8);
@@ -2355,7 +2355,7 @@ static void tf_32x32_inter_prediction(PictureParentControlSet* pcs, MeContext* m
                     NULL, // wm_params
                     NULL, // wm_params
                     &blk_ptr,
-                    SV1_BLOCK_16X16,
+                    BLOCK_16X16,
                     PART_N,
                     false, // use_precomputed_ii
                     NULL, // ctx
@@ -2387,8 +2387,8 @@ static void tf_32x32_inter_prediction(PictureParentControlSet* pcs, MeContext* m
         int32_t  mirow          = pu_origin_y >> MI_SIZE_LOG2;
         int32_t  micol          = pu_origin_x >> MI_SIZE_LOG2;
 
-        const int32_t bw                 = SV1_mi_size_wide[SV1_BLOCK_32X32];
-        const int32_t bh                 = SV1_mi_size_high[SV1_BLOCK_32X32];
+        const int32_t bw                 = mi_size_wide[BLOCK_32X32];
+        const int32_t bh                 = mi_size_high[BLOCK_32X32];
         blk_ptr.av1xd->mb_to_top_edge    = -(int32_t)((mirow * MI_SIZE) * 8);
         blk_ptr.av1xd->mb_to_bottom_edge = ((pcs->av1_cm->mi_rows - bh - mirow) * MI_SIZE) * 8;
         blk_ptr.av1xd->mb_to_left_edge   = -(int32_t)((micol * MI_SIZE) * 8);
@@ -2410,7 +2410,7 @@ static void tf_32x32_inter_prediction(PictureParentControlSet* pcs, MeContext* m
                                  NULL, // wm_params
                                  NULL, // wm_params
                                  &blk_ptr,
-                                 SV1_BLOCK_32X32,
+                                 BLOCK_32X32,
                                  PART_N,
                                  false, // use_precomputed_ii
                                  NULL, // ctx
@@ -2545,8 +2545,8 @@ static void convert_64x64_info_to_32x32_info(PictureParentControlSet* pcs, MeCon
                 uint8_t* pred_y_ptr = pred[PLANE_Y] + bsize * block_row * stride_pred[PLANE_Y] + bsize * block_col;
                 uint8_t* src_y_ptr  = src[PLANE_Y] + bsize * block_row * stride_src[PLANE_Y] + bsize * block_col;
 
-                const AomVarianceFnPtr* fn_ptr = pcs->tf_ctrls.sub_sampling_shift ? &svt_aom_mefn_ptr[SV1_BLOCK_32X16]
-                                                                                  : &svt_aom_mefn_ptr[SV1_BLOCK_32X32];
+                const AomVarianceFnPtr* fn_ptr = pcs->tf_ctrls.sub_sampling_shift ? &svt_aom_mefn_ptr[BLOCK_32X16]
+                                                                                  : &svt_aom_mefn_ptr[BLOCK_32X32];
                 unsigned int            sse;
                 distortion = fn_ptr->vf(pred_y_ptr,
                                         stride_pred[PLANE_Y] << pcs->tf_ctrls.sub_sampling_shift,
@@ -2558,8 +2558,8 @@ static void convert_64x64_info_to_32x32_info(PictureParentControlSet* pcs, MeCon
                 uint16_t* pred_y_ptr = pred_16bit[PLANE_Y] + bsize * block_row * stride_pred[PLANE_Y] +
                     bsize * block_col;
                 uint16_t* src_y_ptr = src_16bit[PLANE_Y] + bsize * block_row * stride_src[PLANE_Y] + bsize * block_col;
-                const AomVarianceFnPtr* fn_ptr = pcs->tf_ctrls.sub_sampling_shift ? &svt_aom_mefn_ptr[SV1_BLOCK_32X16]
-                                                                                  : &svt_aom_mefn_ptr[SV1_BLOCK_32X32];
+                const AomVarianceFnPtr* fn_ptr = pcs->tf_ctrls.sub_sampling_shift ? &svt_aom_mefn_ptr[BLOCK_32X16]
+                                                                                  : &svt_aom_mefn_ptr[BLOCK_32X32];
 
                 unsigned int sse;
 
@@ -3469,8 +3469,8 @@ static SvtErrorType produce_temporally_filtered_pic_ld(PictureParentControlSet**
                                     bsize * block_col;
 
                                 const AomVarianceFnPtr* fn_ptr = centre_pcs->tf_ctrls.sub_sampling_shift
-                                    ? &svt_aom_mefn_ptr[SV1_BLOCK_32X16]
-                                    : &svt_aom_mefn_ptr[SV1_BLOCK_32X32];
+                                    ? &svt_aom_mefn_ptr[BLOCK_32X16]
+                                    : &svt_aom_mefn_ptr[BLOCK_32X32];
                                 unsigned int            sse;
                                 distortion = fn_ptr->vf(pred_y_ptr,
                                                         stride_pred[PLANE_Y] << centre_pcs->tf_ctrls.sub_sampling_shift,
@@ -3484,8 +3484,8 @@ static SvtErrorType produce_temporally_filtered_pic_ld(PictureParentControlSet**
                                 uint16_t* src_y_ptr = altref_buffer_highbd_ptr[PLANE_Y] +
                                     bsize * block_row * stride[PLANE_Y] + bsize * block_col;
                                 const AomVarianceFnPtr* fn_ptr = centre_pcs->tf_ctrls.sub_sampling_shift
-                                    ? &svt_aom_mefn_ptr[SV1_BLOCK_32X16]
-                                    : &svt_aom_mefn_ptr[SV1_BLOCK_32X32];
+                                    ? &svt_aom_mefn_ptr[BLOCK_32X16]
+                                    : &svt_aom_mefn_ptr[BLOCK_32X32];
 
                                 unsigned int sse;
 

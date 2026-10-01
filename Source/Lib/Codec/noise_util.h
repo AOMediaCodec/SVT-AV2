@@ -41,7 +41,7 @@ void                   svt_aom_noise_tx_free(struct aom_noise_tx_t* aom_noise_tx
 void svt_aom_noise_tx_forward(struct aom_noise_tx_t* aom_noise_tx, const float* data);
 
 // Filters aom_noise_tx's internal data using the provided noise power spectral
-// density. The PSD must be at least BlockSize * BlockSize and should be
+// density. The PSD must be at least BLOCK_SIZE * BLOCK_SIZE and should be
 // populated with a constant or via estimates taken from
 // aom_noise_tx_add_energy.
 void svt_aom_noise_tx_filter_c(int32_t block_size, float* block_ptr, const float psd);
@@ -52,7 +52,7 @@ void svt_aom_noise_tx_filter_c(int32_t block_size, float* block_ptr, const float
 void svt_aom_noise_tx_inverse(struct aom_noise_tx_t* aom_noise_tx, float* data);
 
 // Returns a default value suitable for denosing a transform of the given
-// BlockSize. The noise "factor" determines the strength of the noise to
+// BLOCK_SIZE. The noise "factor" determines the strength of the noise to
 // be removed. A value of about 2.5 can be used for moderate denoising,
 // where a value of 5.0 can be used for a high level of denoising.
 float svt_aom_noise_psd_get_default_value(int32_t block_size, float factor);

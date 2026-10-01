@@ -1923,7 +1923,7 @@ SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
                         md_ctx->pc_tree = svt_aom_alloc_pc_tree_node(ppcs->av2_cm,
                                                                      NULL,
                                                                      0,
-                                                                     av1_to_av2_bsize[scs->seq_header.sb_size],
+                                                                     scs->seq_header.sb_size,
                                                                      md_ctx->sb_origin_y >> 2,
                                                                      md_ctx->sb_origin_x >> 2);
                         // The root's region_type defaults to INTRA_REGION (see

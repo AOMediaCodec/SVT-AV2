@@ -20,62 +20,62 @@
 #endif
 #include "deblocking_filter.h"
 
-static uint16_t get_variance_for_cu(const BlockSize bsize, const int org_x, const int org_y, uint16_t* variance_ptr) {
+static uint16_t get_variance_for_cu(const BLOCK_SIZE bsize, const int org_x, const int org_y, uint16_t* variance_ptr) {
     int index0, index1;
     //Assumes max CU size is 64
     switch (bsize) {
-    case SV1_BLOCK_4X4:
-    case SV1_BLOCK_4X8:
-    case SV1_BLOCK_8X4:
-    case SV1_BLOCK_8X8:
+    case BLOCK_4X4:
+    case BLOCK_4X8:
+    case BLOCK_8X4:
+    case BLOCK_8X8:
         index0 = index1 = ME_BLOCK_8x8_0 + ((org_x >> 3) + org_y);
         break;
 
-    case SV1_BLOCK_8X16:
+    case BLOCK_8X16:
         index0 = ME_BLOCK_8x8_0 + ((org_x >> 3) + org_y);
         index1 = index0 + 1;
         break;
 
-    case SV1_BLOCK_16X8:
+    case BLOCK_16X8:
         index0 = ME_BLOCK_8x8_0 + ((org_x >> 3) + org_y);
         index1 = index0 + org_y;
         break;
 
-    case SV1_BLOCK_4X16:
-    case SV1_BLOCK_16X4:
-    case SV1_BLOCK_16X16:
+    case BLOCK_4X16:
+    case BLOCK_16X4:
+    case BLOCK_16X16:
         index0 = index1 = ME_BLOCK_16x16_0 + ((org_x >> 4) + (org_y >> 2));
         break;
 
-    case SV1_BLOCK_16X32:
+    case BLOCK_16X32:
         index0 = ME_BLOCK_16x16_0 + ((org_x >> 4) + (org_y >> 2));
         index1 = index0 + 1;
         break;
 
-    case SV1_BLOCK_32X16:
+    case BLOCK_32X16:
         index0 = ME_BLOCK_16x16_0 + ((org_x >> 4) + (org_y >> 2));
         index1 = index0 + (org_y >> 2);
         break;
 
-    case SV1_BLOCK_8X32:
-    case SV1_BLOCK_32X8:
-    case SV1_BLOCK_32X32:
+    case BLOCK_8X32:
+    case BLOCK_32X8:
+    case BLOCK_32X32:
         index0 = index1 = ME_BLOCK_32x32_0 + ((org_x >> 5) + (org_y >> 4));
         break;
 
-    case SV1_BLOCK_32X64:
+    case BLOCK_32X64:
         index0 = ME_BLOCK_32x32_0 + ((org_x >> 5) + (org_y >> 4));
         index1 = index0 + 1;
         break;
 
-    case SV1_BLOCK_64X32:
+    case BLOCK_64X32:
         index0 = ME_BLOCK_32x32_0 + ((org_x >> 5) + (org_y >> 4));
         index1 = index0 + (org_y >> 4);
         break;
 
-    case SV1_BLOCK_64X64:
-    case SV1_BLOCK_16X64:
-    case SV1_BLOCK_64X16:
+    case BLOCK_64X64:
+    case BLOCK_16X64:
+    case BLOCK_64X16:
     default:
         index0 = index1 = 0;
         break;
@@ -85,14 +85,14 @@ static uint16_t get_variance_for_cu(const BlockSize bsize, const int org_x, cons
 
 // org_x/y are the block location with respect to current SB origin
 static void roi_map_apply_segmentation_based_quantization(PictureControlSet* pcs, SuperBlock* sb_ptr,
-                                                          BlkStruct* blk_ptr, const BlockSize bsize, const int org_x,
+                                                          BlkStruct* blk_ptr, const BLOCK_SIZE bsize, const int org_x,
                                                           const int org_y) {
     SequenceControlSet*    scs                 = pcs->ppcs->scs;
     const SvtAv2RoiMapEvt* roi_map             = pcs->ppcs->roi_map_evt;
     SegmentationParams*    segmentation_params = &pcs->ppcs->frm_hdr.segmentation_params;
     const int              stride_b64          = (scs->max_input_luma_width + 63) / 64;
     uint8_t                segment_id          = MAX_SEGMENTS;
-    if (scs->seq_header.sb_size == SV1_BLOCK_64X64) {
+    if (scs->seq_header.sb_size == BLOCK_64X64) {
         const int column_b64 = sb_ptr->org_x >> 6;
         const int row_b64    = sb_ptr->org_y >> 6;
         segment_id           = roi_map->b64_seg_map[row_b64 * stride_b64 + column_b64];
@@ -102,8 +102,8 @@ static void roi_map_apply_segmentation_based_quantization(PictureControlSet* pcs
         const int b64_seg_rows[4]    = {sb_ptr->org_y, sb_ptr->org_y, sb_ptr->org_y + 64, sb_ptr->org_y + 64};
         const int blk_org_x          = sb_ptr->org_x + org_x;
         const int blk_org_y          = sb_ptr->org_y + org_y;
-        const int bwidth             = SV1_block_size_wide[bsize];
-        const int bheight            = SV1_block_size_high[bsize];
+        const int bwidth             = block_size_wide[bsize];
+        const int bheight            = block_size_high[bsize];
         for (int i = 0; i < 4; ++i) {
             if (blk_org_x < b64_seg_columns[i] + 64 && blk_org_x + bwidth > b64_seg_columns[i] &&
                 blk_org_y < b64_seg_rows[i] + 64 && blk_org_y + bheight > b64_seg_rows[i]) {
@@ -135,7 +135,7 @@ static void roi_map_apply_segmentation_based_quantization(PictureControlSet* pcs
 }
 
 void svt_aom_apply_segmentation_based_quantization(PictureControlSet* pcs, SuperBlock* sb_ptr, BlkStruct* blk_ptr,
-                                                   const BlockSize bsize, const int org_x, const int org_y) {
+                                                   const BLOCK_SIZE bsize, const int org_x, const int org_y) {
     if (pcs->ppcs->roi_map_evt != NULL) {
         roi_map_apply_segmentation_based_quantization(pcs, sb_ptr, blk_ptr, bsize, org_x, org_y);
         return;

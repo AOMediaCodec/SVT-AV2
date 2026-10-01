@@ -270,10 +270,10 @@ static void copy_qcoeffs(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* 
     }
 
     if (ctx->md_ctx->has_uv && uv_pass) {
-        const BlockSize bsize_base_av1 = av2_to_av1_bsize[blk_ptr->mbmi.chroma_ref_info.bsize_base];
-        const TxSize    tx_size_uv     = svt_av2_get_max_uv_txsize(bsize_base_av1, 1, 1);
-        const int       tx_width_uv    = SV1_tx_size_wide[tx_size_uv];
-        const int       tx_height_uv   = SV1_tx_size_high[tx_size_uv];
+        const BLOCK_SIZE bsize_base     = blk_ptr->mbmi.chroma_ref_info.bsize_base;
+        const TxSize     tx_size_uv     = svt_av2_get_max_uv_txsize(bsize_base, 1, 1);
+        const int        tx_width_uv    = SV1_tx_size_wide[tx_size_uv];
+        const int        tx_height_uv   = SV1_tx_size_high[tx_size_uv];
         int32_t*        ep_coeff_cb    = ((int32_t*)coeff_buffer_sb->u_buffer) + ctx->coded_area_sb_uv;
         int32_t*        md_coeff_cb    = ((int32_t*)blk_ptr->coeff_tmp->u_buffer) + blk_coded_area_uv;
 
@@ -349,10 +349,10 @@ static void copy_coeff_eob_to_cb_buffer(PictureControlSet* pcs, EncDecContext* c
             // coding/the decoder to determine how many UV coefficients actually exist for this TXB.
             // Using blk_geom->bsize under-copies (and mis-sizes) the UV coefficient area for a
             // chroma-owning narrow (4xN/Nx4) block produced by a 3-way (or any) partition.
-            const BlockSize bsize_base_av1 = av2_to_av1_bsize[pc_tree->chroma_ref_info.bsize_base];
-            const TxSize    tx_size_uv     = svt_av2_get_max_uv_txsize(bsize_base_av1, 1, 1);
-            const int       tx_width_uv    = SV1_tx_size_wide[tx_size_uv];
-            const int       tx_height_uv   = SV1_tx_size_high[tx_size_uv];
+            const BLOCK_SIZE bsize_base     = pc_tree->chroma_ref_info.bsize_base;
+            const TxSize     tx_size_uv     = svt_av2_get_max_uv_txsize(bsize_base, 1, 1);
+            const int        tx_width_uv    = SV1_tx_size_wide[tx_size_uv];
+            const int        tx_height_uv   = SV1_tx_size_high[tx_size_uv];
             const int       chroma_src_off = (int)ctx->coded_area_sb_uv;
             const int       cb_offset_uv   = (int)ctx->coded_area_sb_cb_offset_uv;
             const int       txb_off_uv     = cb_offset_uv / (TX_SIZE_W_MIN * TX_SIZE_H_MIN);
@@ -472,8 +472,8 @@ static void update_coeff_cdf(PictureControlSet* pcs, EncDecContext* ctx, BlkStru
     ModeDecisionContext* md_ctx          = ctx->md_ctx;
     PictureBufferDesc*   coeff_buffer_sb = pcs->ppcs->enc_dec_ptr->quantized_coeff[ctx->sb_index];
     const uint16_t       tile_idx        = ctx->tile_index;
-    const BlockSize      bsize_base_av1  = av2_to_av1_bsize[blk_ptr->mbmi.chroma_ref_info.bsize_base];
-    const TxSize         tx_size_uv      = svt_av2_get_max_uv_txsize(bsize_base_av1, 1, 1);
+    const BLOCK_SIZE     bsize_base      = blk_ptr->mbmi.chroma_ref_info.bsize_base;
+    const TxSize         tx_size_uv      = svt_av2_get_max_uv_txsize(bsize_base, 1, 1);
     const uint32_t       chroma_org_x    = blk_ptr->mbmi.chroma_ref_info.mi_col_chroma_base << MI_SIZE_LOG2;
     const uint32_t       chroma_org_y    = blk_ptr->mbmi.chroma_ref_info.mi_row_chroma_base << MI_SIZE_LOG2;
 
@@ -647,8 +647,8 @@ static void update_dc_sign_neighbor_arrays(PictureControlSet* pcs, EncDecContext
     const TxSize         tx_size        = blk_size_to_tx_size[blk_geom->bsize];
     const int            tx_width       = SV1_tx_size_wide[tx_size];
     const int            tx_height      = SV1_tx_size_high[tx_size];
-    const BlockSize      bsize_base_av1 = av2_to_av1_bsize[blk_ptr->mbmi.chroma_ref_info.bsize_base];
-    const TxSize         tx_size_uv     = svt_av2_get_max_uv_txsize(bsize_base_av1, 1, 1);
+    const BLOCK_SIZE     bsize_base     = blk_ptr->mbmi.chroma_ref_info.bsize_base;
+    const TxSize         tx_size_uv     = svt_av2_get_max_uv_txsize(bsize_base, 1, 1);
     const int            tx_width_uv    = SV1_tx_size_wide[tx_size_uv];
     const int            tx_height_uv   = SV1_tx_size_high[tx_size_uv];
     const Position       tx_off         = svt_aom_get_txb_org(blk_geom->bsize, txb_itr);
@@ -697,7 +697,7 @@ static void update_dc_sign_neighbor_arrays(PictureControlSet* pcs, EncDecContext
 // expects ctx->blk_geom, ctx->blk_ptr, ctx->blk_org_x, ctx->blk_org_y to be set
 static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_ptr, EcBlkStruct** output_blk_ptr,
                      PC_TREE* pc_tree) {
-    const BlockSize      blk_bsize = av2_to_av1_bsize[pc_tree->bsize];
+    const BLOCK_SIZE     blk_bsize = pc_tree->bsize;
     const int            mi_row    = pc_tree->mi_row;
     const int            mi_col    = pc_tree->mi_col;
     ModeDecisionContext* md_ctx    = ctx->md_ctx;
@@ -766,10 +766,10 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
     // derive the UV TX size - matches av2_get_tx_size()'s chroma-ref-aware derivation used by
     // entropy coding/the decoder. Using blk_geom->bsize here under-sizes the UV TX area for a
     // chroma-owning narrow (4xN/Nx4) block produced by a 3-way (or any) partition.
-    const BlockSize uv_bsize_for_size = av2_to_av1_bsize[pc_tree->chroma_ref_info.bsize_base];
+    const BLOCK_SIZE uv_bsize_for_size = pc_tree->chroma_ref_info.bsize_base;
     const TxSize    tx_size_uv        = svt_av2_get_max_uv_txsize(uv_bsize_for_size, 1, 1);
-    const int       tx_width_uv       = SV1_tx_size_wide[tx_size_uv];
-    const int       tx_height_uv      = SV1_tx_size_high[tx_size_uv];
+    const int        tx_width_uv       = SV1_tx_size_wide[tx_size_uv];
+    const int        tx_height_uv      = SV1_tx_size_high[tx_size_uv];
     uint32_t        blk_coded_area    = 0;
     uint32_t        blk_coded_area_uv = 0;
     // Where this block starts in the superblock coefficient buffers; the ctx->coded_area_sb*
@@ -833,7 +833,7 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
     // ENCDEC palette info buffer
     sb_ptr->final_blk_arr[sb_ptr->final_blk_cnt].color_index_map = NULL;
     sb_ptr->final_blk_arr[sb_ptr->final_blk_cnt].palette_tok     = NULL;
-    if (av2_allow_palette(PLANE_TYPE_Y, cm->features.allow_screen_content_tools, av1_to_av2_bsize[blk_geom->bsize])) {
+    if (av2_allow_palette(PLANE_TYPE_Y, cm->features.allow_screen_content_tools, blk_geom->bsize)) {
         const int num_pix = blk_geom->bwidth * blk_geom->bheight;
         if (num_pix <= MAX_PALETTE_SQUARE) {
             EcBlkStruct* ec_blk = &sb_ptr->final_blk_arr[sb_ptr->final_blk_cnt];

@@ -910,7 +910,7 @@ SvtErrorType svt_aom_mode_decision_configuration_kernel_iter(void* context) {
             pcs->ppcs->enable_restoration = 0;
         }
 
-        // The following shortcuts are necessary to enforce the use of SV1_BLOCK_4X4, SV1_BLOCK_8X8, and SV1_TX_4X4,
+        // The following shortcuts are necessary to enforce the use of BLOCK_4X4, BLOCK_8X8, and SV1_TX_4X4,
         // these cannot be controlled at the block level, so they are invoked even if only one segment is marked as lossless
         if (frm_hdr
                 ->coded_lossless /*|| (frm_hdr->segmentation_params.segmentation_enabled && has_lossless_segment)*/) {

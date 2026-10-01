@@ -32,14 +32,14 @@ typedef struct BlockGeom {
 
     uint8_t   bwidth; // block width
     uint8_t   bheight; // block height
-    BlockSize bsize; // bloc size
+    BLOCK_SIZE bsize; // bloc size
 } BlockGeom;
 
-// Builds a table of BlockGeom entries indexed directly by BlockSize (see get_blk_geom_mds), since all
+// Builds a table of BlockGeom entries indexed directly by BLOCK_SIZE (see get_blk_geom_mds), since all
 // BlockGeom fields are purely a function of the block size.
 void svt_aom_build_blk_geom(BlockGeom* blk_geom_table);
 
-static INLINE const BlockGeom* get_blk_geom_mds(const BlockGeom* blk_geom_table, BlockSize bsize) {
+static INLINE const BlockGeom* get_blk_geom_mds(const BlockGeom* blk_geom_table, BLOCK_SIZE bsize) {
     return &blk_geom_table[bsize];
 }
 

@@ -29,7 +29,7 @@ void svt_aom_pack_block(uint8_t* in8_bit_buffer, uint32_t in8_stride, uint8_t* i
         in8_bit_buffer, in8_stride, inn_bit_buffer, inn_stride, out16_bit_buffer, out_stride, width, height);
 }
 
-static WedgeMasksType wedge_masks[SV1_BLOCK_SIZES_ALL][2];
+static WedgeMasksType wedge_masks[BLOCK_SIZES_ALL][2];
 
 int svt_aom_is_masked_compound_type(COMPOUND_TYPE type) {
     return (type == COMPOUND_WEDGE || type == COMPOUND_DIFFWTD);
@@ -1192,7 +1192,7 @@ DECLARE_ALIGNED(256, const InterpKernel, sub_pel_filters_4smooth[SUBPEL_SHIFTS])
                                                                                     {0, 0, 4, 40, 62, 22, 0, 0},
                                                                                     {0, 0, 4, 36, 62, 26, 0, 0},
                                                                                     {0, 0, 2, 34, 62, 30, 0, 0}};
-BlockSize svt_aom_scale_chroma_bsize(BlockSize bsize, int32_t subsampling_x, int32_t subsampling_y);
+BLOCK_SIZE svt_aom_scale_chroma_bsize(BLOCK_SIZE bsize, int32_t subsampling_x, int32_t subsampling_y);
 
 void convolve_2d_for_intrabc(const uint8_t* src, int src_stride, uint8_t* dst, int dst_stride, int w, int h,
                              int subpel_x_q4, int subpel_y_q4, ConvolveParams* conv_params) {
@@ -1431,7 +1431,7 @@ static const uint8_t wedge_primary_vertical[MASK_PRIMARY_SIZE] = {
     64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64,
 };
 
-DECLARE_ALIGNED(16, static uint8_t, wedge_signflip_lookup[SV1_BLOCK_SIZES_ALL][SV1_MAX_WEDGE_TYPES]) = {
+DECLARE_ALIGNED(16, static uint8_t, wedge_signflip_lookup[BLOCK_SIZES_ALL][SV1_MAX_WEDGE_TYPES]) = {
     {
         0,
         0,
@@ -1720,9 +1720,9 @@ DECLARE_ALIGNED(16, static uint8_t, wedge_signflip_lookup[SV1_BLOCK_SIZES_ALL][S
         0,
         0,
     }, // not used
-    {0}, // SV1_BLOCK_128X256 not used
-    {0}, // SV1_BLOCK_256X128 not used
-    {0}, // SV1_BLOCK_256X256 not used
+    {0}, // BLOCK_128X256 not used
+    {0}, // BLOCK_256X128 not used
+    {0}, // BLOCK_256X256 not used
     {
         0,
         0,
@@ -1890,21 +1890,17 @@ static const WedgeCodeType wedge_codebook_16_heqw[16] = {
     {WEDGE_OBLIQUE117, 6, 4},
 };
 
-static const WedgeParamsType wedge_params_lookup[SV1_BLOCK_SIZES_ALL] = {
+static const WedgeParamsType wedge_params_lookup[BLOCK_SIZES_ALL] = {
     {0, NULL, NULL, NULL},
     {0, NULL, NULL, NULL},
     {0, NULL, NULL, NULL},
-    {4, wedge_codebook_16_heqw, wedge_signflip_lookup[SV1_BLOCK_8X8], wedge_masks[SV1_BLOCK_8X8]},
-    {4, wedge_codebook_16_hgtw, wedge_signflip_lookup[SV1_BLOCK_8X16], wedge_masks[SV1_BLOCK_8X16]},
-    {4, wedge_codebook_16_hltw, wedge_signflip_lookup[SV1_BLOCK_16X8], wedge_masks[SV1_BLOCK_16X8]},
-    {4, wedge_codebook_16_heqw, wedge_signflip_lookup[SV1_BLOCK_16X16], wedge_masks[SV1_BLOCK_16X16]},
-    {4, wedge_codebook_16_hgtw, wedge_signflip_lookup[SV1_BLOCK_16X32], wedge_masks[SV1_BLOCK_16X32]},
-    {4, wedge_codebook_16_hltw, wedge_signflip_lookup[SV1_BLOCK_32X16], wedge_masks[SV1_BLOCK_32X16]},
-    {4, wedge_codebook_16_heqw, wedge_signflip_lookup[SV1_BLOCK_32X32], wedge_masks[SV1_BLOCK_32X32]},
-    {0, NULL, NULL, NULL},
-    {0, NULL, NULL, NULL},
-    {0, NULL, NULL, NULL},
-    {0, NULL, NULL, NULL},
+    {4, wedge_codebook_16_heqw, wedge_signflip_lookup[BLOCK_8X8], wedge_masks[BLOCK_8X8]},
+    {4, wedge_codebook_16_hgtw, wedge_signflip_lookup[BLOCK_8X16], wedge_masks[BLOCK_8X16]},
+    {4, wedge_codebook_16_hltw, wedge_signflip_lookup[BLOCK_16X8], wedge_masks[BLOCK_16X8]},
+    {4, wedge_codebook_16_heqw, wedge_signflip_lookup[BLOCK_16X16], wedge_masks[BLOCK_16X16]},
+    {4, wedge_codebook_16_hgtw, wedge_signflip_lookup[BLOCK_16X32], wedge_masks[BLOCK_16X32]},
+    {4, wedge_codebook_16_hltw, wedge_signflip_lookup[BLOCK_32X16], wedge_masks[BLOCK_32X16]},
+    {4, wedge_codebook_16_heqw, wedge_signflip_lookup[BLOCK_32X32], wedge_masks[BLOCK_32X32]},
     {0, NULL, NULL, NULL},
     {0, NULL, NULL, NULL},
     {0, NULL, NULL, NULL},
@@ -1912,21 +1908,25 @@ static const WedgeParamsType wedge_params_lookup[SV1_BLOCK_SIZES_ALL] = {
     {0, NULL, NULL, NULL},
     {0, NULL, NULL, NULL},
     {0, NULL, NULL, NULL},
-    {4, wedge_codebook_16_hgtw, wedge_signflip_lookup[SV1_BLOCK_8X32], wedge_masks[SV1_BLOCK_8X32]},
-    {4, wedge_codebook_16_hltw, wedge_signflip_lookup[SV1_BLOCK_32X8], wedge_masks[SV1_BLOCK_32X8]},
+    {0, NULL, NULL, NULL},
+    {0, NULL, NULL, NULL},
+    {0, NULL, NULL, NULL},
+    {0, NULL, NULL, NULL},
+    {4, wedge_codebook_16_hgtw, wedge_signflip_lookup[BLOCK_8X32], wedge_masks[BLOCK_8X32]},
+    {4, wedge_codebook_16_hltw, wedge_signflip_lookup[BLOCK_32X8], wedge_masks[BLOCK_32X8]},
     {0, NULL, NULL, NULL},
     {0, NULL, NULL, NULL},
 };
 
-int svt_aom_is_interintra_wedge_used(BlockSize bsize) {
+int svt_aom_is_interintra_wedge_used(BLOCK_SIZE bsize) {
     return wedge_params_lookup[bsize].bits > 0;
 }
 
-int32_t svt_aom_get_wedge_bits_lookup(BlockSize bsize) {
+int32_t svt_aom_get_wedge_bits_lookup(BLOCK_SIZE bsize) {
     return wedge_params_lookup[bsize].bits;
 }
 
-const uint8_t* svt_aom_get_contiguous_soft_mask(int wedge_index, int wedge_sign, BlockSize bsize) {
+const uint8_t* svt_aom_get_contiguous_soft_mask(int wedge_index, int wedge_sign, BLOCK_SIZE bsize) {
     return wedge_params_lookup[bsize].masks[wedge_sign][wedge_index];
 }
 
@@ -1956,7 +1956,7 @@ static void shift_copy(const uint8_t* src, uint8_t* dst, int shift, int width) {
     }
 }
 
-int svt_aom_get_wedge_params_bits(BlockSize bsize) {
+int svt_aom_get_wedge_params_bits(BLOCK_SIZE bsize) {
     return wedge_params_lookup[bsize].bits;
 }
 
@@ -2025,14 +2025,14 @@ static void init_wedge_primary_masks() {
 }
 
 #if !USE_PRECOMPUTED_WEDGE_SIGN
-// If the signs for the wedges for various SV1_BLOCK_SIZES are
+// If the signs for the wedges for various block sizes are
 // inconsistent flip the sign flag. Do it only once for every
 // wedge codebook.
 static void init_wedge_signs() {
     memset(wedge_signflip_lookup, 0, sizeof(wedge_signflip_lookup));
-    for (BlockSize bsize = SV1_BLOCK_4X4; bsize < SV1_BLOCK_SIZES_ALL; ++bsize) {
-        const int               bw           = SV1_block_size_wide[bsize];
-        const int               bh           = SV1_block_size_high[bsize];
+    for (BLOCK_SIZE bsize = BLOCK_4X4; bsize < BLOCK_SIZES_ALL; ++bsize) {
+        const int               bw           = block_size_wide[bsize];
+        const int               bh           = block_size_high[bsize];
         const wedge_params_type wedge_params = wedge_params_lookup[bsize];
         const int               wbits        = wedge_params.bits;
         const int               wtypes       = 1 << wbits;
@@ -2065,9 +2065,9 @@ static void init_wedge_signs() {
 }
 #endif // !USE_PRECOMPUTED_WEDGE_SIGN
 
-static const uint8_t* get_wedge_mask_inplace(int wedge_index, int neg, BlockSize bsize) {
-    const int bh = SV1_block_size_high[bsize];
-    const int bw = SV1_block_size_wide[bsize];
+static const uint8_t* get_wedge_mask_inplace(int wedge_index, int neg, BLOCK_SIZE bsize) {
+    const int bh = block_size_high[bsize];
+    const int bw = block_size_wide[bsize];
 
     assert(wedge_index >= 0 && wedge_index < (1 << svt_aom_get_wedge_bits_lookup(bsize)));
     const WedgeCodeType* a = wedge_params_lookup[bsize].codebook + wedge_index;
@@ -2083,9 +2083,9 @@ static const uint8_t* get_wedge_mask_inplace(int wedge_index, int neg, BlockSize
 static void init_wedge_masks() {
     uint8_t* dst = wedge_mask_buf;
     memset(wedge_masks, 0, sizeof(wedge_masks));
-    for (BlockSize bsize = SV1_BLOCK_4X4; bsize < SV1_BLOCK_SIZES_ALL; ++bsize) {
-        const int              bw           = SV1_block_size_wide[bsize];
-        const int              bh           = SV1_block_size_high[bsize];
+    for (BLOCK_SIZE bsize = BLOCK_4X4; bsize < BLOCK_SIZES_ALL; ++bsize) {
+        const int              bw           = block_size_wide[bsize];
+        const int              bh           = block_size_high[bsize];
         const WedgeParamsType* wedge_params = &wedge_params_lookup[bsize];
         const int              wbits        = wedge_params->bits;
         const int              wtypes       = 1 << wbits;
@@ -2129,7 +2129,7 @@ static const uint8_t ii_weights1d[MAX_SB_SIZE] = {
     2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  1,  1,  1,  1,  1,  1,  1,  1,
     1,  1,  1,  1,  1,  1,  1,  1,  1,  1,  1,  1,  1,  1
 };
-static const uint8_t ii_size_scales[SV1_BLOCK_SIZES_ALL] = {
+static const uint8_t ii_size_scales[BLOCK_SIZES_ALL] = {
     32, 16, 16, 16, 8, 8, 8, 4,
     4,  4,  2,  2,  2, 1, 1, 1,
     1,  1,  1,
@@ -2138,9 +2138,9 @@ static const uint8_t ii_size_scales[SV1_BLOCK_SIZES_ALL] = {
 
 /* clang-format on */
 
-static void build_smooth_interintra_mask(uint8_t* mask, int stride, BlockSize plane_bsize, InterIntraMode mode) {
-    const int bw         = SV1_block_size_wide[plane_bsize];
-    const int bh         = SV1_block_size_high[plane_bsize];
+static void build_smooth_interintra_mask(uint8_t* mask, int stride, BLOCK_SIZE plane_bsize, InterIntraMode mode) {
+    const int bw         = block_size_wide[plane_bsize];
+    const int bh         = block_size_high[plane_bsize];
     const int size_scale = ii_size_scales[plane_bsize];
 
     switch (mode) {
@@ -2180,41 +2180,41 @@ static void build_smooth_interintra_mask(uint8_t* mask, int stride, BlockSize pl
 }
 
 // ii_masks stores the actual masks. We use smooth_ii_masks to access ii_masks so that we can index the array
-// directly with the bsize (BlockSize that would be passed when doing the prediction) without using the extra memory
-// to store empty, unused masks for the SV1_BLOCK_SIZES that don't allow inter-intra
-static uint8_t  ii_masks[SV1_BLOCK_32X32 - SV1_BLOCK_4X4 + 1][INTERINTRA_MODES][MAX_INTERINTRA_SB_SQUARE];
-static uint8_t* smooth_ii_masks[SV1_BLOCK_SIZES_ALL][INTERINTRA_MODES];
+// directly with the bsize (BLOCK_SIZE that would be passed when doing the prediction) without using the extra memory
+// to store empty, unused masks for the block sizes that don't allow inter-intra
+static uint8_t  ii_masks[BLOCK_32X32 - BLOCK_4X4 + 1][INTERINTRA_MODES][MAX_INTERINTRA_SB_SQUARE];
+static uint8_t* smooth_ii_masks[BLOCK_SIZES_ALL][INTERINTRA_MODES];
 
 // Initialize the masks used for inter-intra compound blending. Inter-intra is allowed for 8x8-32x32 blocks, but
 // masks must be generated down to 4x4 because of chroma. The stride of each mask is the block width.
 void init_ii_masks(void) {
     memset(smooth_ii_masks, 0 /*NULL*/, sizeof(smooth_ii_masks));
-    for (BlockSize bsize = SV1_BLOCK_4X4; bsize <= SV1_BLOCK_32X32; ++bsize) {
-        const int bw = SV1_block_size_wide[bsize];
+    for (BLOCK_SIZE bsize = BLOCK_4X4; bsize <= BLOCK_32X32; ++bsize) {
+        const int bw = block_size_wide[bsize];
         for (InterIntraMode ii_mode = II_DC_PRED; ii_mode < INTERINTRA_MODES; ii_mode++) {
-            build_smooth_interintra_mask(ii_masks[bsize - SV1_BLOCK_4X4][ii_mode], bw, bsize, ii_mode);
-            smooth_ii_masks[bsize][ii_mode] = ii_masks[bsize - SV1_BLOCK_4X4][ii_mode];
+            build_smooth_interintra_mask(ii_masks[bsize - BLOCK_4X4][ii_mode], bw, bsize, ii_mode);
+            smooth_ii_masks[bsize][ii_mode] = ii_masks[bsize - BLOCK_4X4][ii_mode];
         }
     }
 }
 
 // mask stride is block width
-static uint8_t* get_ii_mask(BlockSize bsize, InterIntraMode ii_mode) {
+static uint8_t* get_ii_mask(BLOCK_SIZE bsize, InterIntraMode ii_mode) {
     return smooth_ii_masks[bsize][ii_mode];
 }
 
 void svt_aom_combine_interintra_highbd(InterIntraMode mode, uint8_t use_wedge_interintra, uint8_t wedge_index,
-                                       uint8_t wedge_sign, BlockSize bsize, BlockSize plane_bsize, uint8_t* comppred8,
+                                       uint8_t wedge_sign, BLOCK_SIZE bsize, BLOCK_SIZE plane_bsize, uint8_t* comppred8,
                                        int compstride, const uint8_t* interpred8, int interstride,
                                        const uint8_t* intrapred8, int intrastride, int bd) {
-    const int bw = SV1_block_size_wide[plane_bsize];
-    const int bh = SV1_block_size_high[plane_bsize];
+    const int bw = block_size_wide[plane_bsize];
+    const int bh = block_size_high[plane_bsize];
 
     if (use_wedge_interintra) {
         if (svt_aom_is_interintra_wedge_used(bsize)) {
             const uint8_t* mask = svt_aom_get_contiguous_soft_mask(wedge_index, wedge_sign, bsize);
-            const int      subh = 2 * SV1_mi_size_high[bsize] == bh;
-            const int      subw = 2 * SV1_mi_size_wide[bsize] == bw;
+            const int      subh = 2 * mi_size_high[bsize] == bh;
+            const int      subw = 2 * mi_size_wide[bsize] == bw;
             svt_aom_highbd_blend_a64_mask(comppred8,
                                           compstride,
                                           intrapred8,
@@ -2222,7 +2222,7 @@ void svt_aom_combine_interintra_highbd(InterIntraMode mode, uint8_t use_wedge_in
                                           interpred8,
                                           interstride,
                                           mask,
-                                          SV1_block_size_wide[bsize],
+                                          block_size_wide[bsize],
                                           bw,
                                           bh,
                                           subw,
@@ -2238,7 +2238,7 @@ void svt_aom_combine_interintra_highbd(InterIntraMode mode, uint8_t use_wedge_in
 }
 
 static const uint8_t* av1_get_compound_type_mask(const InterInterCompoundData* const comp_data, uint8_t* seg_mask,
-                                                 BlockSize bsize) {
+                                                 BLOCK_SIZE bsize) {
     assert(svt_aom_is_masked_compound_type(comp_data->type));
     (void)bsize;
     switch (comp_data->type) {
@@ -2255,12 +2255,12 @@ static const uint8_t* av1_get_compound_type_mask(const InterInterCompoundData* c
 void svt_aom_build_masked_compound_no_round(uint8_t* dst, int dst_stride, const CONV_BUF_TYPE* src0, int src0_stride,
                                             const CONV_BUF_TYPE* src1, int src1_stride,
                                             const InterInterCompoundData* const comp_data, uint8_t* seg_mask,
-                                            BlockSize bsize, int h, int w, ConvolveParams* conv_params,
+                                            BLOCK_SIZE bsize, int h, int w, ConvolveParams* conv_params,
                                             uint8_t bit_depth, bool is_16bit) {
     // Derive subsampling from h and w passed in. May be refactored to
     // pass in subsampling factors directly.
-    const int      subh = (2 << SV1_mi_size_high_log2[bsize]) == h;
-    const int      subw = (2 << SV1_mi_size_wide_log2[bsize]) == w;
+    const int      subh = (2 << mi_size_high_log2[bsize]) == h;
+    const int      subw = (2 << mi_size_wide_log2[bsize]) == w;
     const uint8_t* mask = av1_get_compound_type_mask(comp_data, seg_mask, bsize);
 
     if (is_16bit) {
@@ -2271,7 +2271,7 @@ void svt_aom_build_masked_compound_no_round(uint8_t* dst, int dst_stride, const 
                                           src1,
                                           src1_stride,
                                           mask,
-                                          SV1_block_size_wide[bsize],
+                                          block_size_wide[bsize],
                                           w,
                                           h,
                                           subw,
@@ -2286,7 +2286,7 @@ void svt_aom_build_masked_compound_no_round(uint8_t* dst, int dst_stride, const 
                                          src1,
                                          src1_stride,
                                          mask,
-                                         SV1_block_size_wide[bsize],
+                                         block_size_wide[bsize],
                                          w,
                                          h,
                                          subw,
@@ -2350,16 +2350,16 @@ uint64_t svt_av2_wedge_sse_from_residuals_c(const int16_t* r1, const int16_t* d,
 }
 
 void svt_aom_combine_interintra(InterIntraMode mode, int8_t use_wedge_interintra, int wedge_index, int wedge_sign,
-                                BlockSize bsize, BlockSize plane_bsize, uint8_t* comppred, int compstride,
+                                BLOCK_SIZE bsize, BLOCK_SIZE plane_bsize, uint8_t* comppred, int compstride,
                                 const uint8_t* interpred, int interstride, const uint8_t* intrapred, int intrastride) {
-    const int bw = SV1_block_size_wide[plane_bsize];
-    const int bh = SV1_block_size_high[plane_bsize];
+    const int bw = block_size_wide[plane_bsize];
+    const int bh = block_size_high[plane_bsize];
 
     if (use_wedge_interintra) {
         if (svt_aom_is_interintra_wedge_used(bsize)) {
             const uint8_t* mask = svt_aom_get_contiguous_soft_mask(wedge_index, wedge_sign, bsize);
-            const int      subw = 2 * SV1_mi_size_wide[bsize] == bw;
-            const int      subh = 2 * SV1_mi_size_high[bsize] == bh;
+            const int      subw = 2 * mi_size_wide[bsize] == bw;
+            const int      subh = 2 * mi_size_high[bsize] == bh;
             svt_aom_blend_a64_mask(comppred,
                                    compstride,
                                    intrapred,
@@ -2367,7 +2367,7 @@ void svt_aom_combine_interintra(InterIntraMode mode, int8_t use_wedge_interintra
                                    interpred,
                                    interstride,
                                    mask,
-                                   SV1_block_size_wide[bsize],
+                                   block_size_wide[bsize],
                                    bw,
                                    bh,
                                    subw,

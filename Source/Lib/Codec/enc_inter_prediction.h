@@ -31,7 +31,7 @@ SvtErrorType svt_aom_simple_luma_unipred(SequenceControlSet* scs, ScaleFactors s
                                          uint16_t dst_origin_y, uint8_t bit_depth, uint8_t subsampling_shift);
 SvtErrorType svt_aom_inter_prediction(SequenceControlSet* scs, PictureControlSet* pcs, BlockModeInfo* block_mi,
                                       WarpedMotionParams* wm_params_0, WarpedMotionParams* wm_params_1,
-                                      BlkStruct* blk_ptr, const BlockSize bsize, const Part shape,
+                                      BlkStruct* blk_ptr, const BLOCK_SIZE bsize, const Part shape,
                                       bool use_precomputed_ii, struct ModeDecisionContext* ctx,
                                       NeighborArrayUnit* recon_neigh_y, NeighborArrayUnit* recon_neigh_cb,
                                       NeighborArrayUnit* recon_neigh_cr, PictureBufferDesc* ref_pic_0,
@@ -53,7 +53,7 @@ void svt_aom_enc_make_inter_predictor(SequenceControlSet* scs, uint8_t* src_ptr,
                                       const struct ScaleFactors* const sf, ConvolveParams* conv_params,
                                       InterpFilters interp_filters, const InterInterCompoundData* const interinter_comp,
                                       uint8_t* seg_mask, uint16_t frame_width, uint16_t frame_height, uint8_t blk_width,
-                                      uint8_t blk_height, BlockSize bsize, MacroBlockD* av1xd, int32_t src_stride,
+                                      uint8_t blk_height, BLOCK_SIZE bsize, MacroBlockD* av1xd, int32_t src_stride,
                                       int32_t dst_stride, uint8_t plane, const uint32_t ss_y, const uint32_t ss_x,
                                       uint8_t bit_depth, uint8_t use_intrabc, uint8_t is_masked_compound,
                                       uint8_t is16bit, bool is_wm, WarpedMotionParams* wm_params);

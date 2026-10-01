@@ -58,7 +58,7 @@ typedef struct aom_variance_vtable {
 
 } AomVarianceFnPtr;
 
-extern AomVarianceFnPtr svt_aom_mefn_ptr[SV1_BLOCK_SIZES_ALL];
+extern AomVarianceFnPtr svt_aom_mefn_ptr[BLOCK_SIZES_ALL];
 
 void av1_init_dsmotion_compensation(SearchSiteConfig* cfg, int stride);
 void svt_av2_init3smotion_compensation(SearchSiteConfig* cfg, int stride);

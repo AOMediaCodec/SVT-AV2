@@ -167,9 +167,9 @@ void generate_lambda_scaling_factor(PictureParentControlSet* pcs, int64_t mc_dep
                                                                             : 3;
     const int    step                  = 1 << (tpl_synth_size_offset);
     const int    mi_cols_sr            = ((pcs->enhanced_unscaled_pic->width + 15) / 16) << 2;
-    const int    block_size            = pcs->tpl_ctrls.synth_blk_size == 32 ? SV1_BLOCK_32X32 : SV1_BLOCK_16X16;
-    const int    num_mi_w              = SV1_mi_size_wide[block_size];
-    const int    num_mi_h              = SV1_mi_size_high[block_size];
+    const int    block_size            = pcs->tpl_ctrls.synth_blk_size == 32 ? BLOCK_32X32 : BLOCK_16X16;
+    const int    num_mi_w              = mi_size_wide[block_size];
+    const int    num_mi_h              = mi_size_high[block_size];
     const int    num_cols              = (mi_cols_sr + num_mi_w - 1) / num_mi_w;
     const int    num_rows              = (cm->mi_rows + num_mi_h - 1) / num_mi_h;
     const int    stride                = mi_cols_sr >> tpl_synth_size_offset;
@@ -211,7 +211,7 @@ void generate_lambda_scaling_factor(PictureParentControlSet* pcs, int64_t mc_dep
 static AOM_INLINE void get_quantize_error(MacroblockPlane* p, const TranLow* coeff, TranLow* qcoeff, TranLow* dqcoeff,
                                           TxSize tx_size, uint16_t* eob, int64_t* recon_error, int64_t* sse) {
     const ScanOrder* const scan_order = get_scan_order(tx_size, DCT_DCT);
-    int                    pix_num    = 1 << svt_num_pels_log2_lookup[txsize_to_bsize[tx_size]];
+    int                    pix_num    = 1 << num_pels_log2_lookup[txsize_to_bsize[tx_size]];
     const int              shift      = tx_size == SV1_TX_32X32 ? 0 : 2;
 
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
@@ -254,7 +254,7 @@ static AOM_INLINE void get_quantize_error(MacroblockPlane* p, const TranLow* coe
 static int rate_estimator(TranLow* qcoeff, int eob, TxSize tx_size) {
     const ScanOrder* const scan_order = get_scan_order(tx_size, DCT_DCT);
 
-    assert((1 << svt_num_pels_log2_lookup[txsize_to_bsize[tx_size]]) >= eob);
+    assert((1 << num_pels_log2_lookup[txsize_to_bsize[tx_size]]) >= eob);
 
     int rate_cost = eob + 1;
 
@@ -395,10 +395,10 @@ static void svt_tpl_init_mv_cost_params(svt_mv_cost_param* mv_cost_params, const
 }
 
 // Initialize xd fields required by TPL dispenser
-static void init_xd_tpl(MacroBlockD* xd, const Av1Common* const cm, const BlockSize block_size,
+static void init_xd_tpl(MacroBlockD* xd, const Av1Common* const cm, const BLOCK_SIZE block_size,
                         const uint32_t mb_origin_x, const uint32_t mb_origin_y) {
-    const int32_t bw      = SV1_mi_size_wide[block_size];
-    const int32_t bh      = SV1_mi_size_high[block_size];
+    const int32_t bw      = mi_size_wide[block_size];
+    const int32_t bh      = mi_size_high[block_size];
     const int     mi_row  = mb_origin_y >> MI_SIZE_LOG2;
     const int     mi_col  = mb_origin_x >> MI_SIZE_LOG2;
     xd->mb_to_top_edge    = -((mi_row * MI_SIZE) * 8);
@@ -414,10 +414,10 @@ static void tpl_subpel_search(PictureParentControlSet* pcs, PictureBufferDesc* r
                               MacroBlockD* xd, const uint32_t mb_origin_x, const uint32_t mb_origin_y,
                               const uint8_t bsize, Mv* best_mv, int qindex) {
     const Av1Common* const cm         = pcs->av1_cm;
-    const BlockSize        block_size = bsize == 8 ? SV1_BLOCK_8X8
-               : bsize == 16                       ? SV1_BLOCK_16X16
-               : bsize == 32                       ? SV1_BLOCK_32X32
-                                                   : SV1_BLOCK_64X64;
+    const BLOCK_SIZE       block_size = bsize == 8 ? BLOCK_8X8
+        : bsize == 16                              ? BLOCK_16X16
+        : bsize == 32                              ? BLOCK_32X32
+                                                   : BLOCK_64X64;
 
     // ref_mv is used to calculate the cost of the motion vector
     Mv ref_mv;
@@ -433,8 +433,8 @@ static void tpl_subpel_search(PictureParentControlSet* pcs, PictureBufferDesc* r
     // Set up limit values for MV components.
     // Mv beyond the range do not produce new/different prediction block.
     MvLimits mv_limits;
-    int      mi_width  = SV1_mi_size_wide[block_size];
-    int      mi_height = SV1_mi_size_high[block_size];
+    int      mi_width  = mi_size_wide[block_size];
+    int      mi_height = mi_size_high[block_size];
     mv_limits.row_min  = -(((xd->mi_row + mi_height) * MI_SIZE) + AOM_INTERP_EXTEND);
     mv_limits.col_min  = -(((xd->mi_col + mi_width) * MI_SIZE) + AOM_INTERP_EXTEND);
     mv_limits.row_max  = (cm->mi_rows - xd->mi_row) * MI_SIZE + AOM_INTERP_EXTEND;
@@ -452,8 +452,8 @@ static void tpl_subpel_search(PictureParentControlSet* pcs, PictureBufferDesc* r
     // Subpel variance params
     ms_params->var_params.vfp                = &svt_aom_mefn_ptr[block_size];
     ms_params->var_params.subpel_search_type = USE_4_TAPS;
-    ms_params->var_params.w                  = SV1_block_size_wide[block_size];
-    ms_params->var_params.h                  = SV1_block_size_high[block_size];
+    ms_params->var_params.w                  = block_size_wide[block_size];
+    ms_params->var_params.h                  = block_size_high[block_size];
 
     // Ref and src buffers
     SV1_MSBuffers* ms_buffers       = &ms_params->var_params.ms_buffers;
@@ -549,10 +549,10 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
         uint32_t               z_blk_index   = tpl_blk_idx_tab[blk_index];
         const CodedBlockStats* blk_stats_ptr = svt_aom_get_coded_blk_stats(z_blk_index);
         const uint8_t          bsize         = blk_stats_ptr->size;
-        const BlockSize        block_size    = bsize == 8 ? SV1_BLOCK_8X8
-                      : bsize == 16                       ? SV1_BLOCK_16X16
-                      : bsize == 32                       ? SV1_BLOCK_32X32
-                                                          : SV1_BLOCK_64X64;
+        const BLOCK_SIZE       block_size    = bsize == 8 ? BLOCK_8X8
+            : bsize == 16                                 ? BLOCK_16X16
+            : bsize == 32                                 ? BLOCK_32X32
+                                                          : BLOCK_64X64;
         const uint32_t         mb_origin_x   = b64_org_x + blk_stats_ptr->org_x;
         const uint32_t         mb_origin_y   = b64_org_y + blk_stats_ptr->org_y;
 
@@ -1385,10 +1385,10 @@ static void tpl_mc_flow_dispenser(EncodeContext* enc_ctx, SequenceControlSet* sc
 }
 
 static int get_overlap_area(int grid_pos_row, int grid_pos_col, int ref_pos_row, int ref_pos_col, int block,
-                            BlockSize bsize) {
+                            BLOCK_SIZE bsize) {
     int width = 0, height = 0;
-    int bw = 4 << SV1_mi_size_wide_log2[bsize];
-    int bh = 4 << SV1_mi_size_high_log2[bsize];
+    int bw = 4 << mi_size_wide_log2[bsize];
+    int bh = 4 << mi_size_high_log2[bsize];
 
     switch (block) {
     case 0:
@@ -1458,7 +1458,7 @@ static int64_t delta_rate_cost(int64_t delta_rate, int64_t recrf_dist, int64_t s
 ************************************************/
 
 static AOM_INLINE void tpl_model_update_b(PictureParentControlSet* ref_pcs_ptr, PictureParentControlSet* pcs,
-                                          TplStats* tpl_stats_ptr, int mi_row, int mi_col, const BlockSize bsize) {
+                                          TplStats* tpl_stats_ptr, int mi_row, int mi_col, const BLOCK_SIZE bsize) {
     Av1Common* ref_cm = ref_pcs_ptr->av1_cm;
     TplStats*  ref_tpl_stats_ptr;
 
@@ -1466,10 +1466,10 @@ static AOM_INLINE void tpl_model_update_b(PictureParentControlSet* ref_pcs_ptr, 
     const int ref_pos_row = mi_row * MI_SIZE + full_mv.y;
     const int ref_pos_col = mi_col * MI_SIZE + full_mv.x;
 
-    const int bw         = 4 << SV1_mi_size_wide_log2[bsize];
-    const int bh         = 4 << SV1_mi_size_high_log2[bsize];
-    const int mi_height  = SV1_mi_size_high[bsize];
-    const int mi_width   = SV1_mi_size_wide[bsize];
+    const int bw         = 4 << mi_size_wide_log2[bsize];
+    const int bh         = 4 << mi_size_high_log2[bsize];
+    const int mi_height  = mi_size_high[bsize];
+    const int mi_width   = mi_size_wide[bsize];
     const int pix_num    = bw * bh;
     const int shift      = pcs->tpl_ctrls.synth_blk_size == 8 ? 1 : pcs->tpl_ctrls.synth_blk_size == 16 ? 2 : 3;
     const int mi_cols_sr = ((ref_pcs_ptr->aligned_width + 15) / 16) << 2;
@@ -1517,14 +1517,14 @@ static AOM_INLINE void tpl_model_update_b(PictureParentControlSet* ref_pcs_ptr, 
 ************************************************/
 
 static AOM_INLINE void tpl_model_update(PictureParentControlSet* pcs_array[MAX_TPL_LA_SW], int32_t frame_idx,
-                                        int mi_row, int mi_col, const BlockSize bsize, uint8_t frames_in_sw) {
-    const int                mi_height = SV1_mi_size_high[bsize];
-    const int                mi_width  = SV1_mi_size_wide[bsize];
+                                        int mi_row, int mi_col, const BLOCK_SIZE bsize, uint8_t frames_in_sw) {
+    const int                mi_height = mi_size_high[bsize];
+    const int                mi_width  = mi_size_wide[bsize];
     PictureParentControlSet* pcs       = pcs_array[frame_idx];
 
-    const BlockSize block_size = pcs->tpl_ctrls.synth_blk_size == 8 ? SV1_BLOCK_8X8
-        : pcs->tpl_ctrls.synth_blk_size == 16                       ? SV1_BLOCK_16X16
-                                                                    : SV1_BLOCK_32X32;
+    const BLOCK_SIZE block_size = pcs->tpl_ctrls.synth_blk_size == 8 ? BLOCK_8X8
+        : pcs->tpl_ctrls.synth_blk_size == 16                        ? BLOCK_16X16
+                                                                     : BLOCK_32X32;
     const int       shift      = pcs->tpl_ctrls.synth_blk_size == 8 ? 1 : pcs->tpl_ctrls.synth_blk_size == 16 ? 2 : 3;
     const int       step       = 1 << (shift);
     const int       mi_cols_sr = ((pcs->aligned_width + 15) / 16) << 2;
@@ -1553,9 +1553,9 @@ static AOM_INLINE void tpl_model_update(PictureParentControlSet* pcs_array[MAX_T
 void tpl_mc_flow_synthesizer(PictureParentControlSet* pcs_array[MAX_TPL_LA_SW], int32_t frame_idx,
                              uint8_t frames_in_sw) {
     Av1Common*      cm    = pcs_array[frame_idx]->av1_cm;
-    const BlockSize bsize = pcs_array[frame_idx]->tpl_ctrls.synth_blk_size == 32 ? SV1_BLOCK_32X32 : SV1_BLOCK_16X16;
-    const int       mi_height = SV1_mi_size_high[bsize];
-    const int       mi_width  = SV1_mi_size_wide[bsize];
+    const BLOCK_SIZE bsize     = pcs_array[frame_idx]->tpl_ctrls.synth_blk_size == 32 ? BLOCK_32X32 : BLOCK_16X16;
+    const int        mi_height = mi_size_high[bsize];
+    const int        mi_width  = mi_size_wide[bsize];
 
     for (int mi_row = 0; mi_row < cm->mi_rows; mi_row += mi_height) {
         for (int mi_col = 0; mi_col < cm->mi_cols; mi_col += mi_width) {
@@ -2124,7 +2124,7 @@ unsigned int svt_aom_get_perpixel_variance(const uint8_t* buf, uint32_t stride, 
     unsigned int            var, sse;
     const AomVarianceFnPtr* fn_ptr = &svt_aom_mefn_ptr[block_size];
     var                            = fn_ptr->vf(buf, stride, AV1_VAR_OFFS, 0, &sse);
-    return ROUND_POWER_OF_TWO(var, svt_num_pels_log2_lookup[block_size]);
+    return ROUND_POWER_OF_TWO(var, num_pels_log2_lookup[block_size]);
 }
 
 static void aom_av1_set_mb_ssim_rdmult_scaling(PictureParentControlSet* pcs) {
@@ -2132,10 +2132,10 @@ static void aom_av1_set_mb_ssim_rdmult_scaling(PictureParentControlSet* pcs) {
     const int  y_stride = pcs->enhanced_pic->y_stride;
     uint8_t*   y_buffer = pcs->enhanced_pic->y_buffer;
 
-    const int block_size = SV1_BLOCK_16X16;
+    const int block_size = BLOCK_16X16;
 
-    const int num_mi_w = SV1_mi_size_wide[block_size];
-    const int num_mi_h = SV1_mi_size_high[block_size];
+    const int num_mi_w = mi_size_wide[block_size];
+    const int num_mi_h = mi_size_high[block_size];
     const int num_cols = (cm->mi_cols + num_mi_w - 1) / num_mi_w;
     const int num_rows = (cm->mi_rows + num_mi_h - 1) / num_mi_h;
     double    log_sum  = 0.0;
@@ -2162,7 +2162,7 @@ static void aom_av1_set_mb_ssim_rdmult_scaling(PictureParentControlSet* pcs) {
 
                     const uint8_t* buf = y_buffer + row_offset_y * y_stride + col_offset_y;
 
-                    var += svt_aom_get_perpixel_variance(buf, y_stride, SV1_BLOCK_8X8);
+                    var += svt_aom_get_perpixel_variance(buf, y_stride, BLOCK_8X8);
                     num_of_var += 1.0;
                 }
             }
