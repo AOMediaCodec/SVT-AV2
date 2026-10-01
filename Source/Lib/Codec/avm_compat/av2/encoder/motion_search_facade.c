@@ -959,7 +959,7 @@ void av2_compound_single_motion_search(/*const AV2_COMP *cpi,*/
   struct macroblockd_plane *const pd = &xd->plane[0];
   const MvCosts *mv_costs = x->mv_costs; //= &x->mv_costs;
   MvSubpelPrecision pb_mv_precision = mbmi->pb_mv_precision;
-  //const int is_ibc_cost = 0;
+  const int is_ibc_cost = 0;
 
   //struct buf_2d backup_yv12[2][MAX_MB_PLANE];
   //const YV12_BUFFER_CONFIG *const scaled_ref_frame[2] = {
@@ -1081,71 +1081,70 @@ void av2_compound_single_motion_search(/*const AV2_COMP *cpi,*/
       best_mv.as_int = INVALID_MV;
       best_other_mv.as_int = INVALID_MV;
     }
+  //}
+  } else {
+    if (mbmi->use_amvd) assert(0);
+    // Make motion search params
+    FULLPEL_MOTION_SEARCH_PARAMS full_ms_params;
+
+    av2_make_default_fullpel_ms_params(&full_ms_params, cm /*cpi*/, x, bsize,
+                                       &ref_mv.as_mv,
+
+                                       pb_mv_precision, is_ibc_cost, NULL,
+                                       /*fine_search_interval=*/0);
+
+    av2_set_ms_compound_refs(&full_ms_params.ms_buffers, second_pred, mask,
+                             mask_stride, ref_idx);
+
+    lower_mv_precision(this_mv, pb_mv_precision);
+
+    // Use the mv result from the single mode as mv predictor.
+    const FULLPEL_MV start_fullmv = get_fullmv_from_mv(this_mv);
+
+    MV sub_mv_offset = { 0, 0 };
+    get_phase_from_mv(ref_mv.as_mv, &sub_mv_offset, pb_mv_precision);
+
+    // Small-range full-pixel motion search.
+    if (pb_mv_precision < MV_PRECISION_ONE_PEL) {
+      bestsme = av2_refining_search_8p_c_low_precision(
+          &full_ms_params, start_fullmv, &best_mv.as_fullmv,
+          0 /*cpi->sf.flexmv_sf.fast_mv_refinement*/);
+    } else {
+      // Small-range full-pixel motion search.
+      bestsme = av2_refining_search_8p_c(&full_ms_params, start_fullmv,
+                                         &best_mv.as_fullmv);
+    }
+
+    if (cm->features.cur_frame_force_integer_mv /*cpi->common.features.cur_frame_force_integer_mv*/) {
+      convert_fullmv_to_mv(&best_mv);
+      if (pb_mv_precision >= MV_PRECISION_HALF_PEL) {
+        best_mv.as_mv.col += sub_mv_offset.col;
+        best_mv.as_mv.row += sub_mv_offset.row;
+      }
+    }
+    const int use_fractional_mv =
+        bestsme < INT_MAX &&
+        cm->features.cur_frame_force_integer_mv /*cpi->common.features.cur_frame_force_integer_mv*/ == 0;
+    if (use_fractional_mv) {
+      int dis; /* TODO: use dis in distortion calculation later. */
+      unsigned int sse;
+      SUBPEL_MOTION_SEARCH_PARAMS ms_params;
+      av2_make_default_subpel_ms_params(
+          &ms_params, cm /*cpi*/, x, bsize, &ref_mv.as_mv, pb_mv_precision, 0, NULL);
+      av2_set_ms_compound_refs(&ms_params.var_params.ms_buffers, second_pred,
+                               mask, mask_stride, ref_idx);
+      ms_params.forced_stop = EIGHTH_PEL;
+      MV start_mv = get_mv_from_fullmv(&best_mv.as_fullmv);
+      assert(av2_is_subpelmv_in_range(&ms_params.mv_limits, start_mv));
+      if (pb_mv_precision >= MV_PRECISION_HALF_PEL) {
+        start_mv.col += sub_mv_offset.col;
+        start_mv.row += sub_mv_offset.row;
+      }
+      // bestsme = cpi->mv_search_params.find_fractional_mv_step(
+      bestsme = av2_find_best_sub_pixel_tree(
+          xd, cm, &ms_params, start_mv, &best_mv.as_mv, &dis, &sse, NULL);
+    }
   }
-  //} else {
-  //  if (mbmi->use_amvd) assert(0);
-//    // Make motion search params
-//    FULLPEL_MOTION_SEARCH_PARAMS full_ms_params;
-//
-//    av2_make_default_fullpel_ms_params(&full_ms_params, cpi, x, bsize,
-//                                       &ref_mv.as_mv,
-//
-//                                       pb_mv_precision, is_ibc_cost, NULL,
-//                                       /*fine_search_interval=*/0);
-//
-//    av2_set_ms_compound_refs(&full_ms_params.ms_buffers, second_pred, mask,
-//                             mask_stride, ref_idx);
-//
-//    lower_mv_precision(this_mv, pb_mv_precision);
-//
-//    // Use the mv result from the single mode as mv predictor.
-//    const FULLPEL_MV start_fullmv = get_fullmv_from_mv(this_mv);
-//
-//    MV sub_mv_offset = { 0, 0 };
-//    get_phase_from_mv(ref_mv.as_mv, &sub_mv_offset, pb_mv_precision
-//
-//    );
-//
-//    // Small-range full-pixel motion search.
-//    if (pb_mv_precision < MV_PRECISION_ONE_PEL) {
-//      bestsme = av2_refining_search_8p_c_low_precision(
-//          &full_ms_params, start_fullmv, &best_mv.as_fullmv,
-//          cpi->sf.flexmv_sf.fast_mv_refinement);
-//    } else {
-//      // Small-range full-pixel motion search.
-//      bestsme = av2_refining_search_8p_c(&full_ms_params, start_fullmv,
-//                                         &best_mv.as_fullmv);
-//    }
-//
-//    if (cpi->common.features.cur_frame_force_integer_mv) {
-//      convert_fullmv_to_mv(&best_mv);
-//      if (pb_mv_precision >= MV_PRECISION_HALF_PEL) {
-//        best_mv.as_mv.col += sub_mv_offset.col;
-//        best_mv.as_mv.row += sub_mv_offset.row;
-//      }
-//    }
-//    const int use_fractional_mv =
-//        bestsme < INT_MAX &&
-//        cpi->common.features.cur_frame_force_integer_mv == 0;
-//    if (use_fractional_mv) {
-//      int dis; /* TODO: use dis in distortion calculation later. */
-//      unsigned int sse;
-//      SUBPEL_MOTION_SEARCH_PARAMS ms_params;
-//      av2_make_default_subpel_ms_params(
-//          &ms_params, cpi, x, bsize, &ref_mv.as_mv, pb_mv_precision, 0, NULL);
-//      av2_set_ms_compound_refs(&ms_params.var_params.ms_buffers, second_pred,
-//                               mask, mask_stride, ref_idx);
-//      ms_params.forced_stop = EIGHTH_PEL;
-//      MV start_mv = get_mv_from_fullmv(&best_mv.as_fullmv);
-//      assert(av2_is_subpelmv_in_range(&ms_params.mv_limits, start_mv));
-//      if (pb_mv_precision >= MV_PRECISION_HALF_PEL) {
-//        start_mv.col += sub_mv_offset.col;
-//        start_mv.row += sub_mv_offset.row;
-//      }
-//      bestsme = cpi->mv_search_params.find_fractional_mv_step(
-//          xd, cm, &ms_params, start_mv, &best_mv.as_mv, &dis, &sse, NULL);
-//    }
-//  }
 
   // Restore the pointer to the first unscaled prediction buffer.
   if (ref_idx) {

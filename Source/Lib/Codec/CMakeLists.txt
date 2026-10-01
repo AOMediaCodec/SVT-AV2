@@ -367,6 +367,7 @@ set(avm_compat_files
         avm_compat/avm/avm_integer.c
         avm_compat/avm_dsp/avm_dsp_common.h
          avm_compat/avm_dsp/sad.c
+         avm_compat/avm_dsp/sad_av2.c
          avm_compat/avm_dsp/sum_squares.c
         avm_compat/avm_dsp/blend.h
         avm_compat/avm_dsp/blend_a64_mask.c

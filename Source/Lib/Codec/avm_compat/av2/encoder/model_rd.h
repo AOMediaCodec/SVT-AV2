@@ -37,30 +37,32 @@ extern "C" {
 #define MODELRD_TYPE_INTRA 1
 #define MODELRD_TYPE_MOTION_MODE_RD 1
 
-// typedef void (*model_rd_for_sb_type)(const AV2_COMP *const cpi,
-//                                      BLOCK_SIZE bsize, MACROBLOCK *x,
-//                                      MACROBLOCKD *xd, int plane_from,
-//                                      int plane_to, int *out_rate_sum,
-//                                      int64_t *out_dist_sum, int *skip_txfm_sb,
-//                                      int64_t *skip_sse_sb, int *plane_rate,
-//                                      int64_t *plane_sse, int64_t *plane_dist);
+typedef void (*model_rd_for_sb_type)(const AV2_COMMON *const cm /*const AV2_COMP *const cpi*/,
+                                     BLOCK_SIZE bsize, MACROBLOCK *x,
+                                     MACROBLOCKD *xd, int plane_from,
+                                     int plane_to, int *out_rate_sum,
+                                     int64_t *out_dist_sum, int *skip_txfm_sb,
+                                     int64_t *skip_sse_sb, int *plane_rate,
+                                     int64_t *plane_sse, int64_t *plane_dist);
 typedef void (*model_rd_from_sse_type)(/*const AV2_COMP *const cpi,*/
                                        const MACROBLOCK *const x,
                                        BLOCK_SIZE plane_bsize, int plane,
                                        int64_t sse, int num_samples, int *rate,
                                        int64_t *dist);
 
-// static int64_t calculate_sse(MACROBLOCKD *const xd,
-//                              const struct macroblock_plane *p,
-//                              struct macroblockd_plane *pd, const int bw,
-//                              const int bh) {
-//   int64_t sse = 0;
-//   const int shift = xd->bd - 8;
-//   sse = avm_highbd_sse(p->src.buf, p->src.stride, pd->dst.buf, pd->dst.stride,
-//                        bw, bh);
-//   sse = ROUND_POWER_OF_TWO(sse, shift * 2);
-//   return sse;
-// }
+static int64_t calculate_sse(MACROBLOCKD *const xd,
+                             const struct macroblock_plane *p,
+                             struct macroblockd_plane *pd, const int bw,
+                             const int bh) {
+  int64_t sse = 0;
+  const int shift = xd->bd - 8;
+  // sse = avm_highbd_sse(p->src.buf, p->src.stride, pd->dst.buf, pd->dst.stride,
+  //                      bw, bh);
+  sse = svt_aom_highbd_sse((const uint8_t *)p->src.buf, p->src.stride,
+                           (const uint8_t *)pd->dst.buf, pd->dst.stride, bw, bh);
+  sse = ROUND_POWER_OF_TWO(sse, shift * 2);
+  return sse;
+}
 
 // static AVM_INLINE int64_t compute_sse_plane(MACROBLOCK *x, MACROBLOCKD *xd,
 //                                             int plane, const BLOCK_SIZE bsize) {
@@ -150,56 +152,57 @@ static AVM_INLINE void model_rd_with_curvfit(const MACROBLOCK *const x,
   if (dist) *dist = dist_i;
 }
 
-// static AVM_INLINE void model_rd_for_sb(
-//     const AV2_COMP *const cpi, BLOCK_SIZE bsize, MACROBLOCK *x, MACROBLOCKD *xd,
-//     int plane_from, int plane_to, int *out_rate_sum, int64_t *out_dist_sum,
-//     int *skip_txfm_sb, int64_t *skip_sse_sb, int *plane_rate,
-//     int64_t *plane_sse, int64_t *plane_dist) {
-//   (void)bsize;
-//
-//   // Note our transform coeffs are 8 times an orthogonal transform.
-//   // Hence quantizer step is also 8 times. To get effective quantizer
-//   // we need to divide by 8 before sending to modeling function.
-//   int plane;
-//   const int ref = COMPACT_INDEX0_NRS(xd->mi[0]->ref_frame[0]);
-//
-//   int64_t rate_sum = 0;
-//   int64_t dist_sum = 0;
-//   int64_t total_sse = 0;
-//   assert(bsize < BLOCK_SIZES_ALL);
-//
-//   for (plane = plane_from; plane <= plane_to; ++plane) {
-//     if (plane && !xd->is_chroma_ref) break;
-//     struct macroblock_plane *const p = &x->plane[plane];
-//     struct macroblockd_plane *const pd = &xd->plane[plane];
-//     const BLOCK_SIZE plane_bsize = get_mb_plane_block_size(
-//         xd, xd->mi[0], plane, pd->subsampling_x, pd->subsampling_y);
-//     assert(plane_bsize < BLOCK_SIZES_ALL);
-//     const int bw = block_size_wide[plane_bsize];
-//     const int bh = block_size_high[plane_bsize];
-//     int64_t sse;
-//     int rate;
-//     int64_t dist;
-//     sse = calculate_sse(xd, p, pd, bw, bh);
-//     model_rd_from_sse(cpi, x, plane_bsize, plane, sse, bw * bh, &rate, &dist);
-//
-//     if (plane == 0) x->pred_sse[ref] = (unsigned int)AVMMIN(sse, UINT_MAX);
-//
-//     total_sse += sse;
-//     rate_sum += rate;
-//     dist_sum += dist;
-//     if (plane_rate) plane_rate[plane] = rate;
-//     if (plane_sse) plane_sse[plane] = sse;
-//     if (plane_dist) plane_dist[plane] = dist;
-//     assert(rate_sum >= 0);
-//   }
-//
-//   if (skip_txfm_sb) *skip_txfm_sb = total_sse == 0;
-//   if (skip_sse_sb) *skip_sse_sb = total_sse << 4;
-//   rate_sum = AVMMIN(rate_sum, INT_MAX);
-//   *out_rate_sum = (int)rate_sum;
-//   *out_dist_sum = dist_sum;
-// }
+static AVM_INLINE void model_rd_for_sb(
+    const AV2_COMMON *const cm /*const AV2_COMP *const cpi*/, BLOCK_SIZE bsize, MACROBLOCK *x, MACROBLOCKD *xd,
+    int plane_from, int plane_to, int *out_rate_sum, int64_t *out_dist_sum,
+    int *skip_txfm_sb, int64_t *skip_sse_sb, int *plane_rate,
+    int64_t *plane_sse, int64_t *plane_dist) {
+  (void)bsize;
+  (void)cm;
+
+  // Note our transform coeffs are 8 times an orthogonal transform.
+  // Hence quantizer step is also 8 times. To get effective quantizer
+  // we need to divide by 8 before sending to modeling function.
+  int plane;
+  const int ref = COMPACT_INDEX0_NRS(xd->mi[0]->ref_frame[0]);
+
+  int64_t rate_sum = 0;
+  int64_t dist_sum = 0;
+  int64_t total_sse = 0;
+  assert(bsize < BLOCK_SIZES_ALL);
+
+  for (plane = plane_from; plane <= plane_to; ++plane) {
+    if (plane && !xd->is_chroma_ref) break;
+    struct macroblock_plane *const p = &x->plane[plane];
+    struct macroblockd_plane *const pd = &xd->plane[plane];
+    const BLOCK_SIZE plane_bsize = get_mb_plane_block_size(
+        xd, xd->mi[0], plane, pd->subsampling_x, pd->subsampling_y);
+    assert(plane_bsize < BLOCK_SIZES_ALL);
+    const int bw = block_size_wide[plane_bsize];
+    const int bh = block_size_high[plane_bsize];
+    int64_t sse;
+    int rate;
+    int64_t dist;
+    sse = calculate_sse(xd, p, pd, bw, bh);
+    model_rd_from_sse(/*cpi,*/ x, plane_bsize, plane, sse, bw * bh, &rate, &dist);
+
+    if (plane == 0) x->pred_sse[ref] = (unsigned int)AVMMIN(sse, UINT_MAX);
+
+    total_sse += sse;
+    rate_sum += rate;
+    dist_sum += dist;
+    if (plane_rate) plane_rate[plane] = rate;
+    if (plane_sse) plane_sse[plane] = sse;
+    if (plane_dist) plane_dist[plane] = dist;
+    assert(rate_sum >= 0);
+  }
+
+  if (skip_txfm_sb) *skip_txfm_sb = total_sse == 0;
+  if (skip_sse_sb) *skip_sse_sb = total_sse << 4;
+  rate_sum = AVMMIN(rate_sum, INT_MAX);
+  *out_rate_sum = (int)rate_sum;
+  *out_dist_sum = dist_sum;
+}
 
 static AVM_INLINE void model_rd_for_sb_with_curvfit(
     const AV2_COMMON *const cm, BLOCK_SIZE bsize, MACROBLOCK *x, MACROBLOCKD *xd,
@@ -265,9 +268,9 @@ static AVM_INLINE void model_rd_for_sb_with_curvfit(
 
 enum { MODELRD_LEGACY, MODELRD_CURVFIT, MODELRD_TYPES } UENUM1BYTE(ModelRdType);
 
-// static const model_rd_for_sb_type model_rd_sb_fn[MODELRD_TYPES] = {
-//   model_rd_for_sb, model_rd_for_sb_with_curvfit
-// };
+static const model_rd_for_sb_type model_rd_sb_fn[MODELRD_TYPES] = {
+  model_rd_for_sb, model_rd_for_sb_with_curvfit
+};
 
 static const model_rd_from_sse_type model_rd_sse_fn[MODELRD_TYPES] = {
   model_rd_from_sse, model_rd_with_curvfit

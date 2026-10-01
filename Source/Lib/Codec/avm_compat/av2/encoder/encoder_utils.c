@@ -22,14 +22,16 @@
 
 /* Motion-search distortions are normalized back to the 8-bit scale so that one set of RD lambdas
  * and search thresholds covers every coded precision. This is AVM's machinery from
- * av2/encoder/encoder_utils.h, with three adaptations:
+ * av2/encoder/encoder_utils.h, with four adaptations:
  *
  *   - It lives in the .c rather than the header. AVM can afford `static` wrappers in a header
  *     because only encoder.c includes it; SVT's copy is included by mcomp2.c, mode_decision.c and
- *     aom_dsp_rtcd.c, which would each get an unused copy of all 29 x 2 wrappers.
- *   - HIGHBD_BFP writes svt_avm_fn_ptr instead of cpi->fn_ptr. SVT has no AV2_COMP.
+ *     aom_dsp_rtcd.c, which would each get an unused copy of every per-size wrapper.
+ *   - HIGHBD_BFP and HIGHBD_MBFP write svt_avm_fn_ptr instead of cpi->fn_ptr. SVT has no AV2_COMP.
  *   - The 12-bit arms are parked. SVT validates encoder_bit_depth to 8 or 10 (enc_settings.c), so a
  *     12-bit table would be unreachable; uncomment to enable.
+ *   - AVM's 4x64 and 64x4 rows are left out. AVM defines those two block sizes for the encoder only,
+ *     past BLOCK_SIZES_ALL (encoder.h), and SVT's tables stop at BLOCK_SIZES_ALL.
  *
  * The vtable rows SVT does not have (sdaf, svf, svaf, jsdaf, jsvaf - see avm_dsp/variance.h) are
  * commented out inside HIGHBD_BFP. Their HIGHBD_BFP_WRAPPER arguments are still passed, exactly as
@@ -37,7 +39,7 @@
  * exist.
  */
 
-// Target of HIGHBD_BFP, standing in for AVM's cpi->fn_ptr.
+// Target of HIGHBD_BFP and HIGHBD_MBFP, standing in for AVM's cpi->fn_ptr.
 static avm_variance_fn_ptr_t *svt_avm_fn_ptr;
 
 #define HIGHBD_BFP(BT, SDF, SDAF, VF, SVF, SVAF, SDX4DF, JSDAF, JSVAF) \
@@ -164,6 +166,72 @@ MAKE_BFP_SAD4D_WRAPPER(avm_highbd_sad256x128x4d)
 MAKE_BFP_SAD_WRAPPER(avm_highbd_sad256x256)
 MAKE_BFP_SAD4D_WRAPPER(avm_highbd_sad256x256x4d)
 
+#define HIGHBD_MBFP(BT, MCSDF, MCSVF) \
+  svt_avm_fn_ptr[BT].msdf = MCSDF;    \
+  svt_avm_fn_ptr[BT].msvf = MCSVF;
+
+#define HIGHBD_MBFP_WRAPPER(WIDTH, HEIGHT, BD)                    \
+  HIGHBD_MBFP(BLOCK_##WIDTH##X##HEIGHT,                           \
+              avm_highbd_masked_sad##WIDTH##x##HEIGHT##_bits##BD, \
+              avm_highbd_##BD##_masked_sub_pixel_variance##WIDTH##x##HEIGHT)
+
+#define MAKE_MBFP_COMPOUND_SAD_WRAPPER(fnname)                             \
+  static unsigned int fnname##_bits8(                                      \
+      const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, \
+      int ref_stride, const uint16_t *second_pred_ptr, const uint8_t *m,   \
+      int m_stride, int invert_mask) {                                     \
+    return fnname(src_ptr, source_stride, ref_ptr, ref_stride,             \
+                  second_pred_ptr, m, m_stride, invert_mask);              \
+  }                                                                        \
+  static unsigned int fnname##_bits10(                                     \
+      const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, \
+      int ref_stride, const uint16_t *second_pred_ptr, const uint8_t *m,   \
+      int m_stride, int invert_mask) {                                     \
+    return fnname(src_ptr, source_stride, ref_ptr, ref_stride,             \
+                  second_pred_ptr, m, m_stride, invert_mask) >>            \
+           2;                                                              \
+  }
+#if 0
+  static unsigned int fnname##_bits12(                                     \
+      const uint16_t *src_ptr, int source_stride, const uint16_t *ref_ptr, \
+      int ref_stride, const uint16_t *second_pred_ptr, const uint8_t *m,   \
+      int m_stride, int invert_mask) {                                     \
+    return fnname(src_ptr, source_stride, ref_ptr, ref_stride,             \
+                  second_pred_ptr, m, m_stride, invert_mask) >>            \
+           4;                                                              \
+  }
+#endif
+
+MAKE_MBFP_COMPOUND_SAD_WRAPPER(avm_highbd_masked_sad256x256)
+MAKE_MBFP_COMPOUND_SAD_WRAPPER(avm_highbd_masked_sad256x128)
+MAKE_MBFP_COMPOUND_SAD_WRAPPER(avm_highbd_masked_sad128x256)
+MAKE_MBFP_COMPOUND_SAD_WRAPPER(avm_highbd_masked_sad128x128)
+MAKE_MBFP_COMPOUND_SAD_WRAPPER(avm_highbd_masked_sad128x64)
+MAKE_MBFP_COMPOUND_SAD_WRAPPER(avm_highbd_masked_sad64x128)
+MAKE_MBFP_COMPOUND_SAD_WRAPPER(avm_highbd_masked_sad64x64)
+MAKE_MBFP_COMPOUND_SAD_WRAPPER(avm_highbd_masked_sad64x32)
+MAKE_MBFP_COMPOUND_SAD_WRAPPER(avm_highbd_masked_sad32x64)
+MAKE_MBFP_COMPOUND_SAD_WRAPPER(avm_highbd_masked_sad32x32)
+MAKE_MBFP_COMPOUND_SAD_WRAPPER(avm_highbd_masked_sad32x16)
+MAKE_MBFP_COMPOUND_SAD_WRAPPER(avm_highbd_masked_sad16x32)
+MAKE_MBFP_COMPOUND_SAD_WRAPPER(avm_highbd_masked_sad16x16)
+MAKE_MBFP_COMPOUND_SAD_WRAPPER(avm_highbd_masked_sad16x8)
+MAKE_MBFP_COMPOUND_SAD_WRAPPER(avm_highbd_masked_sad8x16)
+MAKE_MBFP_COMPOUND_SAD_WRAPPER(avm_highbd_masked_sad8x8)
+MAKE_MBFP_COMPOUND_SAD_WRAPPER(avm_highbd_masked_sad8x4)
+MAKE_MBFP_COMPOUND_SAD_WRAPPER(avm_highbd_masked_sad4x8)
+MAKE_MBFP_COMPOUND_SAD_WRAPPER(avm_highbd_masked_sad4x4)
+MAKE_MBFP_COMPOUND_SAD_WRAPPER(avm_highbd_masked_sad4x16)
+MAKE_MBFP_COMPOUND_SAD_WRAPPER(avm_highbd_masked_sad16x4)
+MAKE_MBFP_COMPOUND_SAD_WRAPPER(avm_highbd_masked_sad8x32)
+MAKE_MBFP_COMPOUND_SAD_WRAPPER(avm_highbd_masked_sad32x8)
+MAKE_MBFP_COMPOUND_SAD_WRAPPER(avm_highbd_masked_sad16x64)
+MAKE_MBFP_COMPOUND_SAD_WRAPPER(avm_highbd_masked_sad64x16)
+MAKE_MBFP_COMPOUND_SAD_WRAPPER(avm_highbd_masked_sad8x64)
+MAKE_MBFP_COMPOUND_SAD_WRAPPER(avm_highbd_masked_sad64x8)
+MAKE_MBFP_COMPOUND_SAD_WRAPPER(avm_highbd_masked_sad4x32)
+MAKE_MBFP_COMPOUND_SAD_WRAPPER(avm_highbd_masked_sad32x4)
+
 /* AVM's highbd_set_var_fns(), which it calls per frame from av2_change_config() because cpi->fn_ptr
  * is per encoder instance and holds only the active bit depth. SVT's tables are process-global and
  * hold both, so the bit depth is a parameter and svt_aom_set_avm_var_fns() below runs it once per
@@ -200,6 +268,36 @@ static void highbd_set_var_fns(avm_bit_depth_t bit_depth) {
       HIGHBD_BFP_WRAPPER(128, 256, 8)
       HIGHBD_BFP_WRAPPER(256, 128, 8)
       HIGHBD_BFP_WRAPPER(256, 256, 8)
+
+      HIGHBD_MBFP_WRAPPER(256, 256, 8)
+      HIGHBD_MBFP_WRAPPER(256, 128, 8)
+      HIGHBD_MBFP_WRAPPER(128, 256, 8)
+      HIGHBD_MBFP_WRAPPER(128, 128, 8)
+      HIGHBD_MBFP_WRAPPER(128, 64, 8)
+      HIGHBD_MBFP_WRAPPER(64, 128, 8)
+      HIGHBD_MBFP_WRAPPER(64, 64, 8)
+      HIGHBD_MBFP_WRAPPER(64, 32, 8)
+      HIGHBD_MBFP_WRAPPER(32, 64, 8)
+      HIGHBD_MBFP_WRAPPER(32, 32, 8)
+      HIGHBD_MBFP_WRAPPER(32, 16, 8)
+      HIGHBD_MBFP_WRAPPER(16, 32, 8)
+      HIGHBD_MBFP_WRAPPER(16, 16, 8)
+      HIGHBD_MBFP_WRAPPER(8, 16, 8)
+      HIGHBD_MBFP_WRAPPER(16, 8, 8)
+      HIGHBD_MBFP_WRAPPER(8, 8, 8)
+      HIGHBD_MBFP_WRAPPER(4, 8, 8)
+      HIGHBD_MBFP_WRAPPER(8, 4, 8)
+      HIGHBD_MBFP_WRAPPER(4, 4, 8)
+      HIGHBD_MBFP_WRAPPER(64, 16, 8)
+      HIGHBD_MBFP_WRAPPER(16, 64, 8)
+      HIGHBD_MBFP_WRAPPER(32, 8, 8)
+      HIGHBD_MBFP_WRAPPER(8, 32, 8)
+      HIGHBD_MBFP_WRAPPER(16, 4, 8)
+      HIGHBD_MBFP_WRAPPER(4, 16, 8)
+      HIGHBD_MBFP_WRAPPER(64, 8, 8)
+      HIGHBD_MBFP_WRAPPER(8, 64, 8)
+      HIGHBD_MBFP_WRAPPER(32, 4, 8)
+      HIGHBD_MBFP_WRAPPER(4, 32, 8)
       break;
     case AVM_BITS_10:
       HIGHBD_BFP_WRAPPER(64, 16, 10)
@@ -231,6 +329,36 @@ static void highbd_set_var_fns(avm_bit_depth_t bit_depth) {
       HIGHBD_BFP_WRAPPER(128, 256, 10)
       HIGHBD_BFP_WRAPPER(256, 128, 10)
       HIGHBD_BFP_WRAPPER(256, 256, 10)
+
+      HIGHBD_MBFP_WRAPPER(256, 256, 10)
+      HIGHBD_MBFP_WRAPPER(256, 128, 10)
+      HIGHBD_MBFP_WRAPPER(128, 256, 10)
+      HIGHBD_MBFP_WRAPPER(128, 128, 10)
+      HIGHBD_MBFP_WRAPPER(128, 64, 10)
+      HIGHBD_MBFP_WRAPPER(64, 128, 10)
+      HIGHBD_MBFP_WRAPPER(64, 64, 10)
+      HIGHBD_MBFP_WRAPPER(64, 32, 10)
+      HIGHBD_MBFP_WRAPPER(32, 64, 10)
+      HIGHBD_MBFP_WRAPPER(32, 32, 10)
+      HIGHBD_MBFP_WRAPPER(32, 16, 10)
+      HIGHBD_MBFP_WRAPPER(16, 32, 10)
+      HIGHBD_MBFP_WRAPPER(16, 16, 10)
+      HIGHBD_MBFP_WRAPPER(8, 16, 10)
+      HIGHBD_MBFP_WRAPPER(16, 8, 10)
+      HIGHBD_MBFP_WRAPPER(8, 8, 10)
+      HIGHBD_MBFP_WRAPPER(4, 8, 10)
+      HIGHBD_MBFP_WRAPPER(8, 4, 10)
+      HIGHBD_MBFP_WRAPPER(4, 4, 10)
+      HIGHBD_MBFP_WRAPPER(64, 16, 10)
+      HIGHBD_MBFP_WRAPPER(16, 64, 10)
+      HIGHBD_MBFP_WRAPPER(32, 8, 10)
+      HIGHBD_MBFP_WRAPPER(8, 32, 10)
+      HIGHBD_MBFP_WRAPPER(16, 4, 10)
+      HIGHBD_MBFP_WRAPPER(4, 16, 10)
+      HIGHBD_MBFP_WRAPPER(64, 8, 10)
+      HIGHBD_MBFP_WRAPPER(8, 64, 10)
+      HIGHBD_MBFP_WRAPPER(32, 4, 10)
+      HIGHBD_MBFP_WRAPPER(4, 32, 10)
       break;
 #if 0 // parked: AVM's 12-bit case; SVT validates encoder_bit_depth to 8 or 10 (enc_settings.c)
     case AVM_BITS_12:
@@ -263,6 +391,36 @@ static void highbd_set_var_fns(avm_bit_depth_t bit_depth) {
       HIGHBD_BFP_WRAPPER(128, 256, 12)
       HIGHBD_BFP_WRAPPER(256, 128, 12)
       HIGHBD_BFP_WRAPPER(256, 256, 12)
+
+      HIGHBD_MBFP_WRAPPER(128, 256, 12)
+      HIGHBD_MBFP_WRAPPER(256, 128, 12)
+      HIGHBD_MBFP_WRAPPER(256, 256, 12)
+      HIGHBD_MBFP_WRAPPER(128, 128, 12)
+      HIGHBD_MBFP_WRAPPER(128, 64, 12)
+      HIGHBD_MBFP_WRAPPER(64, 128, 12)
+      HIGHBD_MBFP_WRAPPER(64, 64, 12)
+      HIGHBD_MBFP_WRAPPER(64, 32, 12)
+      HIGHBD_MBFP_WRAPPER(32, 64, 12)
+      HIGHBD_MBFP_WRAPPER(32, 32, 12)
+      HIGHBD_MBFP_WRAPPER(32, 16, 12)
+      HIGHBD_MBFP_WRAPPER(16, 32, 12)
+      HIGHBD_MBFP_WRAPPER(16, 16, 12)
+      HIGHBD_MBFP_WRAPPER(8, 16, 12)
+      HIGHBD_MBFP_WRAPPER(16, 8, 12)
+      HIGHBD_MBFP_WRAPPER(8, 8, 12)
+      HIGHBD_MBFP_WRAPPER(4, 8, 12)
+      HIGHBD_MBFP_WRAPPER(8, 4, 12)
+      HIGHBD_MBFP_WRAPPER(4, 4, 12)
+      HIGHBD_MBFP_WRAPPER(64, 16, 12)
+      HIGHBD_MBFP_WRAPPER(16, 64, 12)
+      HIGHBD_MBFP_WRAPPER(32, 8, 12)
+      HIGHBD_MBFP_WRAPPER(8, 32, 12)
+      HIGHBD_MBFP_WRAPPER(16, 4, 12)
+      HIGHBD_MBFP_WRAPPER(4, 16, 12)
+      HIGHBD_MBFP_WRAPPER(64, 8, 12)
+      HIGHBD_MBFP_WRAPPER(8, 64, 12)
+      HIGHBD_MBFP_WRAPPER(32, 4, 12)
+      HIGHBD_MBFP_WRAPPER(4, 32, 12)
       break;
 #endif
     default:

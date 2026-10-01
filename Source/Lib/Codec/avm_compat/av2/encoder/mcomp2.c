@@ -1073,24 +1073,24 @@ static INLINE int get_mvpred_compound_var_cost(
   const int src_stride = src->stride;
   const int ref_stride = ref->stride;
 
-  //const uint8_t *mask = ms_params->ms_buffers.mask;
-  //const uint16_t *second_pred = ms_params->ms_buffers.second_pred;
-  //const int mask_stride = ms_params->ms_buffers.mask_stride;
-  //const int invert_mask = ms_params->ms_buffers.inv_mask;
+  const uint8_t *mask = ms_params->ms_buffers.mask;
+  const uint16_t *second_pred = ms_params->ms_buffers.second_pred;
+  const int mask_stride = ms_params->ms_buffers.mask_stride;
+  const int invert_mask = ms_params->ms_buffers.inv_mask;
   unsigned unused;
   int bestsme;
 
-  //if (mask) {
-  //  bestsme = vfp->msvf(get_buf_from_fullmv(ref, this_mv), ref_stride, 0, 0,
-  //                      src_buf, src_stride, second_pred, mask, mask_stride,
-  //                      invert_mask, &unused);
+  if (mask) {
+    bestsme = vfp->msvf(get_buf_from_fullmv(ref, this_mv), ref_stride, 0, 0,
+                        src_buf, src_stride, second_pred, mask, mask_stride,
+                        invert_mask, &unused);
   //} else if (second_pred) {
   //  bestsme = vfp->svaf(get_buf_from_fullmv(ref, this_mv), ref_stride, 0, 0,
   //                      src_buf, src_stride, &unused, second_pred);
-  //} else {
+  } else {
     bestsme = vfp->vf(src_buf, src_stride, get_buf_from_fullmv(ref, this_mv),
                       ref_stride, &unused);
-  //}
+  }
 
   MV sub_this_mv = get_mv_from_fullmv(this_mv);
   MV sub_mv_offset = { 0, 0 };
@@ -1122,14 +1122,14 @@ static INLINE int get_mvpred_compound_sad(
   const uint16_t *src_buf = src->buf;
   const int src_stride = src->stride;
 
-  //const uint8_t *mask = ms_params->ms_buffers.mask;
-  //const uint16_t *second_pred = ms_params->ms_buffers.second_pred;
-  //const int mask_stride = ms_params->ms_buffers.mask_stride;
-  //const int invert_mask = ms_params->ms_buffers.inv_mask;
+  const uint8_t *mask = ms_params->ms_buffers.mask;
+  const uint16_t *second_pred = ms_params->ms_buffers.second_pred;
+  const int mask_stride = ms_params->ms_buffers.mask_stride;
+  const int invert_mask = ms_params->ms_buffers.inv_mask;
 
-  //if (mask) {
-  //  return vfp->msdf(src_buf, src_stride, ref_address, ref_stride, second_pred,
-  //                   mask, mask_stride, invert_mask);
+  if (mask) {
+    return vfp->msdf(src_buf, src_stride, ref_address, ref_stride, second_pred,
+                     mask, mask_stride, invert_mask);
   //} else if (second_pred) {
   //  const MB_MODE_INFO *mi = ms_params->xd->mi[0];
   //  if (get_cwp_idx(mi) != CWP_EQUAL) {
@@ -1140,10 +1140,9 @@ static INLINE int get_mvpred_compound_sad(
   //                      second_pred, &jcp_param);
   //  }
   //  return vfp->sdaf(src_buf, src_stride, ref_address, ref_stride, second_pred);
-  //} else {
-    (void)vfp;
+  } else {
     return ms_params->sdf(src_buf, src_stride, ref_address, ref_stride);
-  //}
+  }
 }
 
 // Calculates and returns a sad+mvcost list around an integer best pel during
@@ -2856,9 +2855,6 @@ int upsampled_pref_error(MACROBLOCKD *xd, const AV2_COMMON *cm,
   const uint8_t *mask = ms_buffers->mask;
   const int mask_stride = ms_buffers->mask_stride;
   const int invert_mask = ms_buffers->inv_mask;
-  (void)mask;
-  (void)mask_stride;
-  (void)invert_mask;
   const int w = var_params->w;
   const int h = var_params->h;
 
@@ -2873,12 +2869,12 @@ int upsampled_pref_error(MACROBLOCKD *xd, const AV2_COMMON *cm,
       ms_buffers->src->height == ms_buffers->ref->crop_height;
 
   if (second_pred != NULL) {
-  //  if (mask) {
-  //    avm_highbd_comp_mask_upsampled_pred(
-  //        xd, cm, mi_row, mi_col, this_mv, pred, second_pred, w, h, subpel_x_q3,
-  //        subpel_y_q3, ref, ref_stride, mask, mask_stride, invert_mask, xd->bd,
-  //        subpel_search_type, is_scaled_ref);
-  //  } else {
+    if (mask) {
+      avm_highbd_comp_mask_upsampled_pred(
+          xd, cm, mi_row, mi_col, this_mv, pred, second_pred, w, h, subpel_x_q3,
+          subpel_y_q3, ref, ref_stride, mask, mask_stride, invert_mask, xd->bd,
+          subpel_search_type, is_scaled_ref);
+    } else {
   //    if (get_cwp_idx(xd->mi[0]) != CWP_EQUAL) {
   //      DIST_WTD_COMP_PARAMS jcp_param;
   //      set_cmp_weight(xd->mi[0], invert_mask, &jcp_param);
@@ -2893,7 +2889,7 @@ int upsampled_pref_error(MACROBLOCKD *xd, const AV2_COMMON *cm,
                                            pred, second_pred, w, h, subpel_x_q3,
                                            subpel_y_q3, ref, ref_stride, xd->bd,
                                            subpel_search_type, is_scaled_ref);
-  //  }
+    }
   } else {
     avm_highbd_upsampled_pred(xd, cm, mi_row, mi_col, this_mv, pred, w, h,
                               subpel_x_q3, subpel_y_q3, ref, ref_stride, xd->bd,
