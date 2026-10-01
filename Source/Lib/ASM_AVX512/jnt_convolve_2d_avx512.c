@@ -2033,7 +2033,7 @@ void svt_av2_jnt_convolve_2d_avx512(const uint8_t* src, int32_t src_stride, uint
         jnt_convolve_2d_ver_8tap_avx512,
         jnt_convolve_2d_ver_8tap_avx512};
     const int32_t  tap_x   = get_convolve_tap(filter_params_x->filter_ptr);
-    const int32_t  tap_y   = get_convolve_tap(filter_params_y->filter_ptr);
+    const int32_t  tap_y   = get_jnt_convolve_tap_y(filter_params_y->filter_ptr, w);
     const uint8_t* src_ptr = src + ((MAX_FILTER_TAP - tap_y) / 2 - 3) * src_stride;
     // Note: im_block is 8-pixel interlaced for width 32 and up, to avoid data
     //       permutation.

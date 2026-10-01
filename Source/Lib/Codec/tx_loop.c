@@ -1032,9 +1032,7 @@ static void av2_cfl_prediction(PictureControlSet* pcs, ModeDecisionContext* ctx,
             : winner == CAND_EXPLICIT                    ? explicit_cctx
             : winner == CAND_DERIVED                     ? derived_cctx
                                                          : mhccp_cctx;
-        int            row_offset, col_offset;
-        get_chroma_mi_offsets(xd, &row_offset, &col_offset);
-        update_cctx_array(xd, 0, 0, row_offset, col_offset, av2_get_tx_size(AVM_PLANE_U, xd), win_cctx);
+        update_cctx_array(xd, 0, 0, 0, 0, av2_get_tx_size(AVM_PLANE_U, xd), win_cctx);
     }
 
     // Re-predict with the winner so pred_buf16 holds the chosen chroma prediction for the encode below.
@@ -1281,10 +1279,14 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
         memset(&ctx->avm_ent_ctx, 0, sizeof(ctx->avm_ent_ctx));
         memset(mbmi->tx_partition_type, TX_PARTITION_NONE, sizeof(mbmi->tx_partition_type));
         x->svt_cctx_reuse_valid = 0;
-        if (ctx->has_uv && ctx->cctx_ctrls.enabled && is_cctx_allowed(pcs->ppcs->av2_cm, xd)) {
+        CctxType* const block_cctx_map = xd->cctx_type_map;
+        if (xd->is_chroma_ref) {
             int row_offset, col_offset;
             get_chroma_mi_offsets(xd, &row_offset, &col_offset);
-            update_cctx_array(xd, 0, 0, row_offset, col_offset, av2_get_tx_size(AVM_PLANE_U, xd), CCTX_NONE);
+            xd->cctx_type_map -= row_offset * xd->cctx_type_map_stride + col_offset;
+        }
+        if (ctx->has_uv && ctx->cctx_ctrls.enabled && is_cctx_allowed(pcs->ppcs->av2_cm, xd)) {
+            update_cctx_array(xd, 0, 0, 0, 0, av2_get_tx_size(AVM_PLANE_U, xd), CCTX_NONE);
         }
         if (is_inter) {
             // TXS saves and restores a packed block-local transform type map.
@@ -1338,6 +1340,7 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
             (void)uv_tx_dbg;
             cand_bf->cand->cctx_type[0] = av2_get_cctx_type(xd, 0, 0);
         }
+        xd->cctx_type_map = block_cctx_map;
 
         // pred_sse is computed here, AFTER av2_encode_intra_planes: the CfL search may replace the chroma
         // prediction, and the !block_has_coeff invariant needs the SSE of what was actually coded.

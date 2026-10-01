@@ -87,6 +87,12 @@ static INLINE int32_t get_convolve_tap(const int16_t* const filter) {
     }
 }
 
+// the jnt 4-tap vertical kernels stop at w = 16 (AV1's widest 4-high block); wider AV2 blocks (32x4) use the 6-tap one
+static INLINE int32_t get_jnt_convolve_tap_y(const int16_t* const filter, const int32_t w) {
+    const int32_t tap = get_convolve_tap(filter);
+    return (tap == 4 && w > 16) ? 6 : tap;
+}
+
 static INLINE void populate_coeffs_4tap_avx2(const __m128i coeffs_128, __m256i coeffs[2]) {
     const __m256i coeffs_256 = _mm256_broadcastsi128_si256(coeffs_128);
 
