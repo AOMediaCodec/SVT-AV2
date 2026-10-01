@@ -63,12 +63,19 @@ static INLINE int SV1_is_rect_tx_allowed_bsize(BlockSize bsize) {
         0, // SV1_BLOCK_64X128
         0, // SV1_BLOCK_128X64
         0, // SV1_BLOCK_128X128
+        0, // SV1_BLOCK_128X256
+        0, // SV1_BLOCK_256X128
+        0, // SV1_BLOCK_256X256
         1, // SV1_BLOCK_4X16
         1, // SV1_BLOCK_16X4
         1, // SV1_BLOCK_8X32
         1, // SV1_BLOCK_32X8
         1, // SV1_BLOCK_16X64
         1, // SV1_BLOCK_64X16
+        1, // SV1_BLOCK_4X32
+        1, // SV1_BLOCK_32X4
+        1, // SV1_BLOCK_8X64
+        1, // SV1_BLOCK_64X8
     };
 
     return lut[bsize];

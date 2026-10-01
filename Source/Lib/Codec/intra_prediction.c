@@ -570,6 +570,10 @@ static const uint8_t* const has_tr_tables[SV1_BLOCK_SIZES_ALL] = {
     has_tr_64x128,
     has_tr_128x64,
     has_tr_128x128,
+    // 128x256,    256x128,        256x256
+    NULL,
+    NULL,
+    NULL,
     // 4x16,      16x4,            8x32
     has_tr_4x16,
     has_tr_16x4,
@@ -627,7 +631,11 @@ static const uint8_t* const has_tr_vert_tables[SV1_BLOCK_SIZES] = {
     // 64x128,   128x64,      128x128
     has_tr_64x128,
     NULL,
-    has_tr_128x128};
+    has_tr_128x128,
+    // 128x256,   256x128,     256x256
+    NULL,
+    NULL,
+    NULL};
 
 // clang-format on
 
@@ -833,6 +841,10 @@ static const uint8_t* const has_bl_tables[SV1_BLOCK_SIZES_ALL] = {
     has_bl_64x128,
     has_bl_128x64,
     has_bl_128x128,
+    // 128x256,     256x128,     256x256
+    NULL,
+    NULL,
+    NULL,
     // 4x16,        16x4,        8x32
     has_bl_4x16,
     has_bl_16x4,
@@ -890,7 +902,11 @@ static const uint8_t* const has_bl_vert_tables[SV1_BLOCK_SIZES] = {
     // 64x128,  128x64,      128x128
     has_bl_64x128,
     NULL,
-    has_bl_128x128};
+    has_bl_128x128,
+    // 128x256,  256x128,     256x256
+    NULL,
+    NULL,
+    NULL};
 
 // clang-format on
 

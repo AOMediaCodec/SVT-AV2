@@ -4536,8 +4536,8 @@ static bool is_valid_av2_split_partition(PictureControlSet* pcs, ModeDecisionCon
         return false;
     }
 
-    // TODO: still rely on blk_geom which uses AV1 bsizes
-    if (av2_to_av1_bsize[subsize] == SV1_BLOCK_INVALID) {
+    // 256xN blocks are not coded yet
+    if (subsize == BLOCK_128X256 || subsize == BLOCK_256X128 || subsize == BLOCK_256X256) {
         return false;
     }
 
