@@ -4633,23 +4633,23 @@
 //   }
 // }
 //
-// /*!\brief Whether the current partition node uses horizontal type partitions. */
-// static AVM_INLINE bool node_uses_horz(const PC_TREE *pc_tree) {
-//   assert(pc_tree);
-//   return pc_tree->partitioning == PARTITION_HORZ ||
-//          pc_tree->partitioning == PARTITION_HORZ_4A ||
-//          pc_tree->partitioning == PARTITION_HORZ_4B ||
-//          pc_tree->partitioning == PARTITION_HORZ_3;
-// }
-//
-// /*!\brief Whether the current partition node uses vertical type partitions. */
-// static AVM_INLINE bool node_uses_vert(const PC_TREE *pc_tree) {
-//   assert(pc_tree);
-//   return pc_tree->partitioning == PARTITION_VERT ||
-//          pc_tree->partitioning == PARTITION_VERT_4A ||
-//          pc_tree->partitioning == PARTITION_VERT_4B ||
-//          pc_tree->partitioning == PARTITION_VERT_3;
-// }
+/*!\brief Whether the current partition node uses horizontal type partitions. */
+static AVM_INLINE bool node_uses_horz(const PC_TREE *pc_tree) {
+  assert(pc_tree);
+  return pc_tree->partition == PARTITION_HORZ ||
+         pc_tree->partition == PARTITION_HORZ_4A ||
+         pc_tree->partition == PARTITION_HORZ_4B ||
+         pc_tree->partition == PARTITION_HORZ_3;
+}
+
+/*!\brief Whether the current partition node uses vertical type partitions. */
+static AVM_INLINE bool node_uses_vert(const PC_TREE *pc_tree) {
+  assert(pc_tree);
+  return pc_tree->partition == PARTITION_VERT ||
+         pc_tree->partition == PARTITION_VERT_4A ||
+         pc_tree->partition == PARTITION_VERT_4B ||
+         pc_tree->partition == PARTITION_VERT_3;
+}
 //
 // /*!\brief Trace out the partition boundaries using the structure in pc_tree.
 //  *
@@ -6491,4 +6491,21 @@ int64_t get_dist_offset_by_deblock(PictureControlSet* pcs, ModeDecisionContext* 
     } else {
         return (filtered_y_dist - unfiltered_y_dist) / dist_normal;
     }
+}
+
+// SVT adaptation of avm prune_ext_partitions_3way(), prune_ext_part_with_part_rect part: decided once from the best
+// NONE/HORZ/VERT shape, before HORZ_3 is searched. prune[0] is HORZ_3, prune[1] is VERT_3.
+void svt_av2_prune_ext_part_rect(const AV2_COMMON* cm, const PC_TREE* pc_tree, PARTITION_TYPE best_partition,
+                                 bool prune[2]) {
+    prune[0] = prune[1] = false;
+    if (frame_is_intra_only(cm) || (best_partition != PARTITION_HORZ && best_partition != PARTITION_VERT)) {
+        return;
+    }
+    const PC_TREE* const sub0 = pc_tree->split[best_partition][0];
+    const PC_TREE* const sub1 = pc_tree->split[best_partition][1];
+    if (!sub0 || !sub1) {
+        return;
+    }
+    prune[0] = !node_uses_horz(sub0) && !node_uses_horz(sub1);
+    prune[1] = !node_uses_vert(sub0) && !node_uses_vert(sub1);
 }
