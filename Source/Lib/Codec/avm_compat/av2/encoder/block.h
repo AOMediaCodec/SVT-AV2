@@ -19,6 +19,7 @@
 #include "../common/entropymode.h"
 #include "../common/enums.h"
 #include "../common/blockd.h"
+#include "av2/encoder/enc_enums.h"
 #include "av2/encoder/tx_cache.h"
 
 #ifdef __cplusplus

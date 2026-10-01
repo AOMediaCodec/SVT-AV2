@@ -60,7 +60,6 @@ typedef struct SV1_SubpelParams {
 // } PadBlock;
 
 #define INTERINTRA_WEDGE_SIGN 0
-#define MAX_INTERINTRA_SB_SQUARE 32 * 32
 
 typedef uint8_t* WedgeMasksType[SV1_MAX_WEDGE_TYPES];
 

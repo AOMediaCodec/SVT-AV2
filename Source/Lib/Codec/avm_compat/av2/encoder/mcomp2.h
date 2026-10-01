@@ -335,11 +335,11 @@ void av2_set_mv_search_range(FullMvLimits *mv_limits, const MV *mv,
 //
 int av2_init_search_range(int size, int enable_high_motion);
 //
-//int av2_refining_search_8p_c(const FULLPEL_MOTION_SEARCH_PARAMS *ms_params,
-//                             const FULLPEL_MV start_mv, FULLPEL_MV *best_mv);
-//int av2_refining_search_8p_c_low_precision(
-//    const FULLPEL_MOTION_SEARCH_PARAMS *ms_params, const FULLPEL_MV start_mv,
-//    FULLPEL_MV *best_mv, int fast_mv_refinement);
+int av2_refining_search_8p_c(const FULLPEL_MOTION_SEARCH_PARAMS *ms_params,
+                             const FULLPEL_MV start_mv, FULLPEL_MV *best_mv);
+int av2_refining_search_8p_c_low_precision(
+    const FULLPEL_MOTION_SEARCH_PARAMS *ms_params, const FULLPEL_MV start_mv,
+    FULLPEL_MV *best_mv, int fast_mv_refinement);
 //
 int av2_full_pixel_search(const FULLPEL_MV start_mv,
                           const FULLPEL_MOTION_SEARCH_PARAMS *ms_params,
