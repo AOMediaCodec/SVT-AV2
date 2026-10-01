@@ -3634,9 +3634,7 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
     const int bh = mi_size_high[bsize];
     const int bw = mi_size_wide[bsize];
 
-    // The block's tx types are already in the frame map xd->tx_type_map points at, written by
-    // svt_aom_move_blk_data() when the block was committed.
-
+   
     // Check that mi_row/col are set properly in mbmi; if not, there was likely an
     // erroneous update in MD.
     assert(xd->mi[0]->mi_row_start == mi_row);

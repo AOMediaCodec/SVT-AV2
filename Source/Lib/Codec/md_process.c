@@ -152,7 +152,7 @@ SvtErrorType svt_aom_alloc_blk_struct(ModeDecisionContext* ctx, const BlockGeom*
         SVT_MALLOC_ARRAY(blk_ptr->palette_tok, num_pix);
     }
 
-    // avm av2_alloc_pmc(): tx type map at the block's own size, one entry per 4x4 unit
+    // tx type map at the block's own size, one entry per 4x4 unit
     SVT_MALLOC_ARRAY(blk_ptr->tx_type_map, (blk_geom->bwidth >> 2) * (blk_geom->bheight >> 2));
 
     SVT_MALLOC_ARRAY(blk_ptr->av1xd, 1);

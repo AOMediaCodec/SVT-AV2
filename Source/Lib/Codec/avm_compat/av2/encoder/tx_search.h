@@ -96,7 +96,7 @@ enum {
   FTXS_USE_TRANSFORM_DOMAIN = 1 << 2
 } UENUM1BYTE(FAST_TX_SEARCH_MODE);
 
-#if 0 // get_split4_partition() is provided by av2/common/av2_common_int.h
+#if 0 // provided by av2/common/av2_common_int.h
 /*
 Gets the type to signal for the 4 way split tree in the tx partition
 type signaling.

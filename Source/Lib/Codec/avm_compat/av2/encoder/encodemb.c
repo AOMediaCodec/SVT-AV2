@@ -901,8 +901,7 @@ static void encode_block(ModeDecisionContext* md_ctx, int plane, int block, int 
     a = &args->ta[blk_col];
     l = &args->tl[blk_row];
 
-    // TXS: when enabled, av2_encode_sb() already chose the luma tx partition and types
-    // (av2_pick_recursive_tx_size_type_yrd), so the per-TXB type search must not override them.
+
     if (plane == PLANE_TYPE_Y && mbmi->skip_mode != 1 && !md_ctx->mds_do_txs) {
         const int use_trellis_search = is_trellis_used(args->enable_optimize_b, dry_run);
         if (!md_ctx->mds_do_txt) {
@@ -1345,9 +1344,8 @@ void av2_foreach_transformed_block_in_plane(const MACROBLOCKD* const xd, BLOCK_S
 // }
 
 // Save the entropy context that av2_set_txb_context() painted over ta[]/tl[] during the encode of one
-// plane. svt's mode decision needs it to refresh its own dc_sign_level_coeff neighbor arrays, which is
-// what feeds get_txb_ctx() for the next block (see update_ctx_na_from_blk()). Per 4x4 unit of the plane
-// block, TX-partition-correct and post-trellis by construction, since that is what these arrays hold.
+// plane. needed to refresh  dc_sign_level_coeff neighbor arrays. Per 4x4 unit TX-partition-correct 
+// and post-trellis by construction, since that is what these arrays hold.
 static void svt_save_entropy_ctx(ModeDecisionContext* md_ctx, int plane, BLOCK_SIZE plane_bsize,
                                  const ENTROPY_CONTEXT* ta, const ENTROPY_CONTEXT* tl) {
     memcpy(md_ctx->avm_ent_ctx.above[plane], ta, mi_size_wide[plane_bsize] * sizeof(*ta));
@@ -1460,7 +1458,10 @@ void av2_encode_sb(ModeDecisionContext* md_ctx, AV2_COMMON* cm, MACROBLOCK* x, B
         x->prune_tx_partition = 0; // disable top-N pruning shortcut
 
         assert(is_inter_block(mbmi, xd->tree_type));
+       
+        // perform the txs search
         av2_pick_recursive_tx_size_type_yrd(cm, x, &rd_stats_txs, plane_bsize, 0, ref_best_rd);
+        
         txfm_params->svt_force_dct_luma = 0;
         txfm_params->svt_skip_trellis   = 0;
     }

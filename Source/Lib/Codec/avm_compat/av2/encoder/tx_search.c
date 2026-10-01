@@ -1797,7 +1797,7 @@ get_tx_mask(const AV2_COMMON *cm /*const AV2_COMP *cpi*/, MACROBLOCK *x, int pla
   } else if (0 /*x->rd_model == LOW_TXFM_RD*/) {
     if (plane == 0) txk_allowed = DCT_DCT;
   }
-  // SVT: the MD stage disabled the luma TXT search; the TXS search still needs a
+  // When MD stage disabled the luma TXT search; the TXS search still needs a
   // full DCT_DCT RD evaluation per partition.
   if (plane == 0 && x->txfm_search_params.svt_force_dct_luma)
     txk_allowed = DCT_DCT;

@@ -3204,9 +3204,6 @@ uint8_t svt_aom_get_wm_level_default(EncMode enc_mode, uint8_t is_not_last_layer
     } else {
         wm_level = 0;
     }
-#if CHKN_TXS_TEMP
-    wm_level = 0;
-#endif
     return wm_level;
 }
 
@@ -3218,9 +3215,7 @@ uint8_t svt_aom_get_cwp_level_default(EncMode enc_mode) {
     } else {
         cwp_level = 0;
     }
-#if CHKN_TXS_TEMP
-    cwp_level = 0;
-#endif
+
     return cwp_level;
 }
 
@@ -3245,9 +3240,6 @@ uint8_t svt_aom_get_tip_level(EncMode enc_mode) {
     } else {
         tip_level = 2;
     }
-#if CHKN_TXS_TEMP
-    tip_level = 0;
-#endif
     return tip_level;
 }
 
@@ -3354,9 +3346,6 @@ uint8_t svt_aom_get_mrls_level_default(EncMode enc_mode) {
     } else {
         mrls_level = 2;
     }
-#if CHKN_TXS_TEMP
-    mrls_level = 0;
-#endif
     return mrls_level;
 }
 
@@ -3374,9 +3363,6 @@ uint8_t svt_aom_get_mrls_level_allintra(EncMode enc_mode) {
     } else {
         mrls_level = 0;
     }
-#if CHKN_TXS_TEMP
-    mrls_level = 0;
-#endif
     return mrls_level;
 }
 
@@ -3517,9 +3503,7 @@ uint8_t svt_aom_get_jmvd_level_default(EncMode enc_mode) {
     } else {
         jmvd_level = 0;
     }
-#if CHKN_TXS_TEMP
-    jmvd_level = 0;
-#endif
+
     return jmvd_level;
 }
 
@@ -3576,9 +3560,7 @@ uint8_t svt_aom_get_amvd_level_default(EncMode enc_mode) {
     } else {
         amvd_level = 0;
     }
-#if CHKN_TXS_TEMP
-    amvd_level = 0;
-#endif
+
     return amvd_level;
 }
 
@@ -5290,10 +5272,6 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         break;
     }
 
-#if CHKN_TXS_TEMP
-     ctrls->use_sq_only                 = 1;
-#endif
-
     // If only using square blocks, don't skip testing H/V based on their relative rates
     // because only one should be tested anyway and skipping may result in some depths not
     // being properly tested
@@ -6000,9 +5978,6 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     } else {
         pcs->interpolation_search_level = 4;
     }
-#if CHKN_TXS_TEMP
-    pcs->interpolation_search_level = 0;
-#endif
 
     pcs->ppcs->av2_cm->features.interp_filter = SWITCHABLE;
 

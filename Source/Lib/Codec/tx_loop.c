@@ -1327,7 +1327,7 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
             av2_encode_intra_planes(pcs, ctx, cand_bf, input_pic, loc);
         }
 
-        //CHKN_TXS_TEMP clean up all below code as copy_xd_tx_to_cand_buffer takes over
+       
         copy_xd_recon_to_cand_buffer(xd, ctx, cand_bf);
 
         cand_bf->eob.u[0] = ctx->avm_eob.u[0];
