@@ -22,6 +22,7 @@
 
 #include "av2/encoder/cdf_update.h"
 #include "av2/encoder/encodemv.h"
+#include "av2/encoder/tx_search.h"
 
 /* clang-format off */
 // From av2/encoder/encodeframe_utils.c

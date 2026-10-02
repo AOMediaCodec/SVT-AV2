@@ -314,7 +314,6 @@ static void copy_coeff_eob_to_cb_buffer(PictureControlSet* pcs, EncDecContext* c
         svt_memcpy(cb->tcoeff[0] + luma_off,
                    (const int32_t*)coeff_buffer_sb->y_buffer + luma_off,
                    (size_t)tx_width * tx_height * sizeof(int32_t));
-#if TXS_MOD_0
         // blocks[] holds block-relative 4x4 indices covering every TU of the block, so the
         // scatter must be done once, from the block base offset. ctx->coded_area_sb advances
         // per TU; redoing it at txb_itr > 0 shifts all eobs by one TU and clobbers the next
@@ -343,7 +342,6 @@ static void copy_coeff_eob_to_cb_buffer(PictureControlSet* pcs, EncDecContext* c
                 cb->eobs[0][txb_off + blocks[i]] = blk_ptr->eob_per_tx[0][i];
             }
         }
-#endif
 
         if (ctx->md_ctx->has_uv && uv_pass) {
             // Use the chroma-merged bsize_base here (not blk_geom->bsize, this block's own possibly
@@ -397,6 +395,7 @@ typedef struct Av2xMdCtx {
     int                     mb_to_right_edge;
     int                     mi_row;
     int                     mi_col;
+    int                     is_chroma_ref;
     ENTROPY_CONTEXT*        above_ctx[MAX_MB_PLANE];
     ENTROPY_CONTEXT*        left_ctx[MAX_MB_PLANE];
     PLANE_TYPE              plane_type[MAX_MB_PLANE];
@@ -422,6 +421,7 @@ static void save_av2x_txb_ctx(MACROBLOCK* x, Av2xMdCtx* md_state) {
     md_state->mb_to_right_edge     = xd->mb_to_right_edge;
     md_state->mi_row               = xd->mi_row;
     md_state->mi_col               = xd->mi_col;
+    md_state->is_chroma_ref        = xd->is_chroma_ref;
     for (int plane = 0; plane < MAX_MB_PLANE; ++plane) {
         md_state->above_ctx[plane]  = xd->plane[plane].above_entropy_context;
         md_state->left_ctx[plane]   = xd->plane[plane].left_entropy_context;
@@ -449,6 +449,7 @@ static void restore_av2x_txb_ctx(MACROBLOCK* x, const Av2xMdCtx* md_state) {
     xd->mb_to_right_edge     = md_state->mb_to_right_edge;
     xd->mi_row               = md_state->mi_row;
     xd->mi_col               = md_state->mi_col;
+    xd->is_chroma_ref        = md_state->is_chroma_ref;
     for (int plane = 0; plane < MAX_MB_PLANE; ++plane) {
         xd->plane[plane].above_entropy_context = md_state->above_ctx[plane];
         xd->plane[plane].left_entropy_context  = md_state->left_ctx[plane];
@@ -518,6 +519,7 @@ static void update_coeff_cdf(PictureControlSet* pcs, EncDecContext* ctx, BlkStru
         xd->mb_to_right_edge  = GET_MV_SUBPEL((cm->mi_params.mi_cols - mi_size_wide[bsize] - mi_col) * MI_SIZE);
         xd->mi_row            = mi_row;
         xd->mi_col            = mi_col;
+        xd->is_chroma_ref     = mbmi->chroma_ref_info.is_chroma_ref;
 
         // Copy SVT's encode-pass DC-sign/level neighbour state into per-plane scratch arrays based
         // at this block's origin, then point pd->above/left_entropy_context at them. A straight
@@ -574,7 +576,14 @@ static void update_coeff_cdf(PictureControlSet* pcs, EncDecContext* ctx, BlkStru
         xd->tx_type_map        = x->txfm_search_info.tx_type_map_;
         xd->tx_type_map_stride = tx_cols;
         svt_memcpy(xd->tx_type_map, blk_ptr->tx_type_map, (size_t)tx_rows * tx_cols * sizeof(*xd->tx_type_map));
-        xd->cctx_type_map[0] = blk_ptr->cctx_type[0];
+        // Publish this block's CCTX type the way AVM does (see av2_set_offsets / update_cctx_array): fill the
+        // whole chroma transform area of the chroma reference block, offset back to the area origin for
+        // sub-8x8 blocks, so av2_get_cctx_type(), which applies no offset, finds it at the block's own cell.
+        if (md_ctx->has_uv) {
+            int row_offset, col_offset;
+            get_chroma_mi_offsets(xd, &row_offset, &col_offset);
+            update_cctx_array(xd, 0, 0, row_offset, col_offset, tx_size_uv, blk_ptr->cctx_type[0]);
+        }
 
         struct tokenize_b_args args = {cm, x, pcs->cdf_ctrl.update_coef /*allow_update_cdf*/};
 
@@ -703,6 +712,8 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
     int              sb_index = ctx->sb_index;
     AV2_COMMON*      cm       = pcs->ppcs->av2_cm;
 
+    const bool skip_txfm = blk_ptr->mbmi.skip_txfm[md_ctx->av2x->e_mbd.tree_type == CHROMA_PART];
+
     if (!pcs->scs->allintra) {
         if (is_intra_mode(blk_ptr->block_mi.mode)) {
             ctx->tot_intra_coded_area += blk_geom->bwidth * blk_geom->bheight;
@@ -774,7 +785,7 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
         if (md_ctx->bypass_encdec && !(md_ctx->fixed_partition)) {
             copy_qcoeffs(pcs, ctx, blk_ptr, blk_coded_area, blk_coded_area_uv);
         }
-        if (!blk_ptr->mbmi.skip_txfm[PLANE_TYPE_Y]) {
+        if (!skip_txfm) {
             update_dc_sign_neighbor_arrays(pcs, ctx, blk_ptr);
         } else if (ctx->txb_itr == 0) {
             uint8_t zero_dc_sign = 0;
@@ -802,7 +813,7 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
     }
 
     // Perform coeff CDF update
-    if (pcs->cdf_ctrl.update_coef && !blk_ptr->mbmi.skip_txfm[PLANE_TYPE_Y]) {
+    if (pcs->cdf_ctrl.update_coef && !skip_txfm) {
         update_coeff_cdf(pcs, ctx, blk_ptr, blk_coeff_org, blk_coeff_org_uv, blk_cb_offset_uv);
     }
 
@@ -815,7 +826,7 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
     if (pcs->cdf_ctrl.update_se) {
         // Update the CDFs based on the current block
         ctx->md_ctx->av2x->e_mbd.tile_ctx = &pcs->ec_ctx_array[sb_index];
-        svt_aom_update_stats(pcs, ctx, ctx->blk_org_y >> MI_SIZE_LOG2, ctx->blk_org_x >> MI_SIZE_LOG2);
+        svt_aom_update_stats(pcs, ctx, mi_row, mi_col);
     }
 
     // Copy final symbols and mode info from MD array to SB ptr
@@ -839,12 +850,12 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
     BlkStruct*   src_cu = blk_ptr;
     EcBlkStruct* dst_cu = &sb_ptr->final_blk_arr[sb_ptr->final_blk_cnt];
     *output_blk_ptr     = &sb_ptr->final_blk_arr[sb_ptr->final_blk_cnt];
-    svt_aom_move_blk_data(src_cu, dst_cu, cm, ctx->blk_org_y >> MI_SIZE_LOG2, ctx->blk_org_x >> MI_SIZE_LOG2);
+    svt_aom_move_blk_data(src_cu, dst_cu, cm, mi_row, mi_col);
     sb_ptr->final_blk_cnt++;
 
     // Loop-restoration tx-skip map: set this block's per-4x4 flags
     if (pcs->ppcs->enable_restoration && cm->mi_params.tx_skip[0]) {
-        svt_aom_lr_set_block_txskip(cm, dst_cu, ctx->blk_org_y >> MI_SIZE_LOG2, ctx->blk_org_x >> MI_SIZE_LOG2);
+        svt_aom_lr_set_block_txskip(cm, dst_cu, mi_row, mi_col);
     }
 
     // MFMV Update

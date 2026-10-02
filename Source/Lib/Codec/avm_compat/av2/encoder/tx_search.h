@@ -16,6 +16,7 @@
 // #include "av2/encoder/encoder.h"
 #include "av2/common/av2_common_int.h"
 #include "av2/common/blockd.h"
+#include "av2/common/txb_common.h"
 #include "av2/encoder/block.h"
 #include "svt_av2_debug_macros.h"
 
@@ -96,13 +97,12 @@ enum {
   FTXS_USE_TRANSFORM_DOMAIN = 1 << 2
 } UENUM1BYTE(FAST_TX_SEARCH_MODE);
 
-#if 0 // provided by av2/common/av2_common_int.h
 /*
 Gets the type to signal for the 4 way split tree in the tx partition
 type signaling.
 */
 static INLINE int get_split4_partition(TX_PARTITION_TYPE partition) {
-  switch (partition) {
+    switch (partition) {
     case TX_PARTITION_NONE:
     case TX_PARTITION_SPLIT:
     case TX_PARTITION_VERT:
@@ -110,12 +110,13 @@ static INLINE int get_split4_partition(TX_PARTITION_TYPE partition) {
     case TX_PARTITION_VERT4:
     case TX_PARTITION_HORZ4:
     case TX_PARTITION_HORZ5:
-    case TX_PARTITION_VERT5: return partition;
-    default: assert(0);
-  }
-  return 0;
+    case TX_PARTITION_VERT5:
+        return partition;
+    default:
+        assert(0);
+    }
+    return 0;
 }
-#endif
 
 static AVM_INLINE int inter_tx_partition_cost(const MACROBLOCK *const x,
                                               TX_PARTITION_TYPE partition,

@@ -5325,26 +5325,6 @@ static INLINE TX_SIZE get_tx_partition_one_size(TX_PARTITION_TYPE partition,
 }
 
 /*
-Gets the type to signal for the 4 way split tree in the tx partition
-type signaling.
-*/
-static INLINE int get_split4_partition(TX_PARTITION_TYPE partition) {
-  switch (partition) {
-    case TX_PARTITION_NONE:
-    case TX_PARTITION_SPLIT:
-    case TX_PARTITION_VERT:
-    case TX_PARTITION_HORZ:
-    case TX_PARTITION_VERT4:
-    case TX_PARTITION_HORZ4:
-    case TX_PARTITION_HORZ5:
-    case TX_PARTITION_VERT5: return partition;
-    default: assert(0);
-  }
-  assert(0);
-  return 0;
-}
-
-/*
 Gets tx type group table if TX partition supports both vertical and horizontal
 partitions.
 */
