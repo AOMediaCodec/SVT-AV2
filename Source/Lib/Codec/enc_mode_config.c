@@ -2699,7 +2699,8 @@ static void set_depth_removal_level_controls(PictureControlSet* pcs, ModeDecisio
                 ? (depth_removal_ctrls->disallow_below_16x16 || cost_16x16 < disallow_below_16x16_cost_th ||
                    dev_16x16_to_8x8 < dev_16x16_to_8x8_th)
                 : 0;
-            if (ctx->part_ctrls.enable_4xN_blocks && disallow_4x4_cost_th_multiplier) {
+
+            if (disallow_4x4_cost_th_multiplier) {
                 uint64_t disallow_4x4_cost_th = (sb_size >> 1) * disallow_4x4_cost_th_multiplier;
 
                 if (cost_8x8 < disallow_4x4_cost_th && me_8x8_cost_variance < LOW_8x8_DIST_VAR_TH) {
@@ -5068,11 +5069,6 @@ void svt_aom_sig_deriv_enc_dec_common(SequenceControlSet* scs, PictureControlSet
     const bool rtc_tune = scs->static_config.rtc;
     const bool allintra = scs->allintra;
 
-    int part_level = allintra ? get_partition_level_allintra(enc_mode)
-        : rtc_tune            ? get_partition_level_rtc(enc_mode)
-                              : get_partition_level_default(enc_mode);
-    set_partition_ctrls(&ctx->part_ctrls, part_level);
-
     // Multi-Pass PD: set depth_refinement_level.
     int depth_refinement_level;
     if (enc_mode <= ENC_M0) {
@@ -5320,6 +5316,9 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
 
     PdPass pd_pass = ctx->pd_pass;
 
+    int part_level = get_partition_level_default(enc_mode);
+
+    set_partition_ctrls(&ctx->part_ctrls, pd_pass == PD_PASS_0 ? (part_level ? MAX(part_level, 5) : 0) : part_level);
     svt_aom_set_nic_controls(ctx, pd_pass == PD_PASS_0 ? 11 : pcs->nic_level);
 
     svt_aom_set_txt_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->txt_level, encoder_bit_depth);
@@ -5352,7 +5351,9 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
     ctx->unipred3x3_injection = pd_pass == PD_PASS_0 ? 0 : pcs->unipred3x3_injection;
     svt_aom_set_bipred3x3_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->bipred3x3_injection);
     set_inter_comp_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->inter_compound_mode);
-    svt_aom_set_dist_based_ref_pruning_controls(ctx, pcs->dist_based_ref_pruning);
+    bool mrp_blind = pd_pass == PD_PASS_0 ? (enc_mode <= ENC_M1 ? false : true) : false;
+    ctx->max_refs  = mrp_blind ? 2 /*use closest 2 refs only*/ : INTER_REFS_PER_FRAME;
+    svt_aom_set_dist_based_ref_pruning_controls(ctx, mrp_blind ? 0 : pcs->dist_based_ref_pruning);
 
     set_spatial_sse_full_loop_level(ctx, pcs->spatial_sse_full_loop_level);
 
@@ -5416,6 +5417,9 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
 
     PdPass pd_pass = ctx->pd_pass;
 
+    int part_level = get_partition_level_rtc(enc_mode);
+
+    set_partition_ctrls(&ctx->part_ctrls, pd_pass == PD_PASS_0 ? (part_level ? MAX(part_level, 5) : 0) : part_level);
     svt_aom_set_nic_controls(ctx, pd_pass == PD_PASS_0 ? 11 : pcs->nic_level);
 
     svt_aom_set_txt_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->txt_level, encoder_bit_depth);
@@ -5449,8 +5453,9 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
     ctx->unipred3x3_injection = pd_pass == PD_PASS_0 ? 0 : pcs->unipred3x3_injection;
     svt_aom_set_bipred3x3_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->bipred3x3_injection);
     set_inter_comp_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->inter_compound_mode);
-    svt_aom_set_dist_based_ref_pruning_controls(ctx, pcs->dist_based_ref_pruning);
-
+    bool mrp_blind = pd_pass == PD_PASS_0 ? (enc_mode <= ENC_M1 ? false : true) : false;
+    ctx->max_refs  = mrp_blind ? 2 /*use closest 2 refs only*/ : INTER_REFS_PER_FRAME;
+    svt_aom_set_dist_based_ref_pruning_controls(ctx, mrp_blind ? 0 : pcs->dist_based_ref_pruning);
     set_spatial_sse_full_loop_level(ctx, pcs->spatial_sse_full_loop_level);
 
     set_rdoq_controls(ctx, ctx->pd_pass == PD_PASS_0 ? 0 : pcs->rdoq_level);
@@ -5510,10 +5515,16 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
 }
 
 void svt_aom_sig_deriv_enc_dec_allintra(PictureControlSet* pcs, ModeDecisionContext* ctx) {
+    EncMode enc_mode = pcs->enc_mode;
+
     const uint32_t encoder_bit_depth = pcs->scs->static_config.encoder_bit_depth;
 
     PdPass pd_pass = ctx->pd_pass;
 
+    int part_level = get_partition_level_allintra(enc_mode);
+
+    set_partition_ctrls(&ctx->part_ctrls, pd_pass == PD_PASS_0 ? (part_level ? MAX(part_level, 5) : 0) : part_level);
+    ctx->max_refs = INTER_REFS_PER_FRAME;
     svt_aom_set_nic_controls(ctx, pd_pass == PD_PASS_0 ? 11 : pcs->nic_level);
 
     svt_aom_set_txt_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->txt_level, encoder_bit_depth);

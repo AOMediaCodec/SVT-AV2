@@ -1439,7 +1439,7 @@ static void read_refine_me_mvs(PictureControlSet* pcs, ModeDecisionContext* ctx)
     const bool          do_subpel          = md_subpel_me_ctrls.enabled;
 
     ctx->md_me_dist = (uint32_t)~0;
-    for (int ref = 0; ref < pcs->ppcs->av2_cm->ref_frames_info.num_total_refs; ref++) {
+    for (int ref = 0; ref < ctx->num_total_refs_md; ref++) {
         const MvReferenceFrame rf = av2_ref_to_av1_ref(ref);
 
         ReferenceObject*   ref_obj = pcs->ref_pic_ptr_array[ref]->object_ptr;
@@ -1600,7 +1600,7 @@ static void perform_md_reference_pruning(PictureControlSet* pcs, ModeDecisionCon
             use_tpl_info = 1;
         }
     }
-    for (int ref = 0; ref < pcs->ppcs->av2_cm->ref_frames_info.num_total_refs; ++ref) {
+    for (int ref = 0; ref < ctx->num_total_refs_md; ++ref) {
         uint32_t best_mvp_distortion = (int32_t)~0;
         // Only use TPL info if all references are tested
         if (use_tpl_info) {
@@ -1630,7 +1630,7 @@ static void perform_md_reference_pruning(PictureControlSet* pcs, ModeDecisionCon
         24;
     if (ctx->ref_pruning_ctrls.check_closest_multiplier && early_inter_distortion_array[0] < th &&
         early_inter_distortion_array[1] < th) {
-        for (int ref = 0; ref < pcs->ppcs->av2_cm->ref_frames_info.num_total_refs; ref++) {
+        for (int ref = 0; ref < ctx->num_total_refs_md; ref++) {
             for (unsigned gi = 0; gi < TOT_INTER_GROUP; gi++) {
                 if (ref < 2 || ctx->ref_pruning_ctrls.max_dev_to_best[gi] == (uint32_t)~0) {
                     ctx->ref_filtering_res[gi][ref].do_ref = 1;
@@ -1640,10 +1640,10 @@ static void perform_md_reference_pruning(PictureControlSet* pcs, ModeDecisionCon
     } else {
         // Sort early_inter_distortion_array
         uint32_t dev_to_the_best[INTER_REFS_PER_FRAME] = {0};
-        for (int i = 0; i < pcs->ppcs->av2_cm->ref_frames_info.num_total_refs; ++i) {
+        for (int i = 0; i < ctx->num_total_refs_md; ++i) {
             dev_to_the_best[i] = (((int64_t)early_inter_distortion_array[i] - min_dist) * 100) / MAX(min_dist, 1);
         }
-        for (int ref = 0; ref < pcs->ppcs->av2_cm->ref_frames_info.num_total_refs; ref++) {
+        for (int ref = 0; ref < ctx->num_total_refs_md; ref++) {
             for (unsigned gi = 0; gi < TOT_INTER_GROUP; gi++) {
                 uint32_t offset     = offset_tab[ref];
                 uint32_t pruning_th = (offset == (uint32_t)~0 || ctx->ref_pruning_ctrls.max_dev_to_best[gi] == 0) ? 0
@@ -1667,7 +1667,7 @@ static void build_single_ref_mvp_array(PictureControlSet* pcs, ModeDecisionConte
     PictureBufferDesc* input_pic      = pcs->ppcs->enhanced_pic;
     const BlockGeom*   blk_geom       = ctx->blk_geom;
     const bool         shut_fast_rate = ctx->shut_fast_rate;
-    for (int ref = 0; ref < pcs->ppcs->av2_cm->ref_frames_info.num_total_refs; ref++) {
+    for (int ref = 0; ref < ctx->num_total_refs_md; ref++) {
         const MvReferenceFrame rf = av2_ref_to_av1_ref(ref);
 
         const MACROBLOCKD* const xd = &ctx->av2x->e_mbd;
@@ -1766,7 +1766,7 @@ static void pme_search(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
 
     uint32_t input_origin_index = (ctx->blk_org_y) * input_pic->y_stride + (ctx->blk_org_x);
 
-    for (int ref = 0; ref < pcs->ppcs->av2_cm->ref_frames_info.num_total_refs; ref++) {
+    for (int ref = 0; ref < ctx->num_total_refs_md; ref++) {
         const MvReferenceFrame rf = av2_ref_to_av1_ref(ref);
 
         // Reset search variable(s)
@@ -1921,7 +1921,7 @@ static void pme_search(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
         ctx->valid_pme_mv[ref]       = 1;
         ctx->pme_res[ref].dist       = post_subpel_pme_mv_cost;
     }
-    for (int ref = 0; ref < pcs->ppcs->av2_cm->ref_frames_info.num_total_refs; ref++) {
+    for (int ref = 0; ref < ctx->num_total_refs_md; ref++) {
         if (ctx->pme_res[ref].dist < ctx->md_pme_dist) {
             ctx->md_pme_dist = ctx->pme_res[ref].dist;
         }
@@ -3334,10 +3334,9 @@ void svt2_generate_mvp_table(ModeDecisionContext* ctx, PictureControlSet* pcs) {
 
     int is_tip = is_tip_allowed(cm, xd) ? 1 : 0;
 
-    for (int ref_it = 0; ref_it < pcs->ppcs->av2_tot_ref_frame_types + is_tip; ++ref_it) {
-        MV_REFERENCE_FRAME ref_frame = (ref_it == pcs->ppcs->av2_tot_ref_frame_types)
-            ? TIP_FRAME
-            : ctx->av2_ref_frame_type_arr[ref_it];
+    for (int ref_it = 0; ref_it < ctx->av2_tot_ref_frame_types + is_tip; ++ref_it) {
+        MV_REFERENCE_FRAME ref_frame = (ref_it == ctx->av2_tot_ref_frame_types) ? TIP_FRAME
+                                                                                : ctx->av2_ref_frame_type_arr[ref_it];
 
         av2_find_mv_refs(pcs->ppcs->av2_cm,
                          xd,
@@ -3385,10 +3384,17 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
         int mi_col = ctx->blk_org_x / 4;
         aom_av1_set_ssim_rdmult(ctx, pcs, mi_row, mi_col);
     }
-    ctx->av2_tot_ref_frame_types = pcs->ppcs->av2_tot_ref_frame_types;
-    memcpy(ctx->av2_ref_frame_type_arr,
-           pcs->ppcs->av2_ref_frame_type_arr,
-           sizeof(MV_REFERENCE_FRAME) * MODE_CTX_REF_FRAMES);
+    // Keep only the ref types built from the num_total_refs_md highest-ranked refs
+    ctx->av2_tot_ref_frame_types = 0;
+    for (int ref_it = 0; ref_it < pcs->ppcs->av2_tot_ref_frame_types; ref_it++) {
+        const MV_REFERENCE_FRAME ref_frame_type = pcs->ppcs->av2_ref_frame_type_arr[ref_it];
+        MV_REFERENCE_FRAME       rf[2];
+        av2_set_ref_frame(rf, ref_frame_type);
+        if (rf[0] >= ctx->num_total_refs_md || (is_inter_ref_frame(rf[1]) && rf[1] >= ctx->num_total_refs_md)) {
+            continue;
+        }
+        ctx->av2_ref_frame_type_arr[ctx->av2_tot_ref_frame_types++] = ref_frame_type;
+    }
 
     derive_me_offsets(pcs->ppcs->scs, pcs, ctx);
 
@@ -3422,7 +3428,7 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
         read_refine_me_mvs(pcs, ctx);
 
         ctx->md_pme_dist = (uint32_t)~0;
-        for (int ref = 0; ref < pcs->ppcs->av2_cm->ref_frames_info.num_total_refs; ref++) {
+        for (int ref = 0; ref < ctx->num_total_refs_md; ref++) {
             ctx->pme_res[ref].dist = (uint32_t)~0;
         }
         // Perform md reference pruning
@@ -3847,6 +3853,7 @@ void svt_aom_init_sb_data(SequenceControlSet* scs, PictureControlSet* pcs, ModeD
     }
 
     ctx->copied_neigh_arrays = 0;
+    ctx->num_total_refs_md   = MIN((int)ctx->max_refs, pcs->ppcs->av2_cm->ref_frames_info.num_total_refs);
     // resets prev_partition per SB and between search passes (av2_init_sms_data_bufs/av2_reset_sms_cross_pass_state)
     if (ctx->part_ctrls.reuse_prev_partition) {
         memset(ctx->prev_partition, PARTITION_INVALID, sizeof(ctx->prev_partition));

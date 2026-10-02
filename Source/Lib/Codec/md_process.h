@@ -779,6 +779,10 @@ typedef struct ModeDecisionContext {
     bool               copied_neigh_arrays;
     MV_REFERENCE_FRAME av2_ref_frame_type_arr[MODE_CTX_REF_FRAMES];
     int                av2_tot_ref_frame_types;
+    // Number of refs MD may use; 2: closest, INTER_REFS_PER_FRAME = all
+    uint8_t max_refs;
+    // max_refs clipped to the refs of the current picture
+    int                num_total_refs_md;
     NeighborArrayUnit* recon_neigh_y;
     NeighborArrayUnit* recon_neigh_cb;
     NeighborArrayUnit* recon_neigh_cr;
