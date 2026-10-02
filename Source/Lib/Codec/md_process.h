@@ -440,6 +440,11 @@ typedef struct TxsControls {
     // along that axis are all within (1 + 1/N) of their mean). 0: off; N: margin, a lower N is more aggressive
     // (AVM uses 2, and 1 at speed >= 5)
     uint8_t prune_tx_part_stationarity;
+    // Skip the TX partitions other than NONE when the NONE RD cost, scaled by (1 - 1/2^s), is above the RD budget
+    // left by the best candidate of the current MD stage (a lower s prunes more). 0: off; 1..5: AVM's
+    // adaptive_tx_partition_type_search_idx, s = tx_partition_prune_level[max TX side == 64][idx]:
+    // idx 1: s = 1/1, 2: s = 3/2, 3: s = 3/1, 4: s = 2/2, 5: s = 3/3 (max TX side < 64 / == 64)
+    uint8_t adaptive_tx_partition_type_search_idx;
 } TxsControls;
 
 typedef struct WmCtrls {
@@ -941,6 +946,10 @@ typedef struct ModeDecisionContext {
     CflCtrls               cfl_ctrls;
     MhccpCtrls             mhccp_ctrls;
     TxsControls            txs_ctrls;
+    // Best full cost among the candidates of the current MD stage, and the TXS RD budget of the current candidate
+    // derived from it (used by TxsControls.adaptive_tx_partition_type_search_idx)
+    uint64_t               txs_best_full_cost;
+    int64_t                txs_ref_best_rd;
     TxtControls            txt_ctrls;
     CctxControls           cctx_ctrls;
     PartitionCtrls         part_ctrls;

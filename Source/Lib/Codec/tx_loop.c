@@ -1289,6 +1289,15 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
             xd->tx_type_map        = x->txfm_search_info.tx_type_map_;
             xd->tx_type_map_stride = mi_size_wide[mbmi->sb_type[xd->tree_type == CHROMA_PART]];
 
+            // TXS RD budget: the best full cost of the MD stage minus this candidate's mode rate (as AVM's
+            // rd_thresh in av2_txfm_search())
+            ctx->txs_ref_best_rd = INT64_MAX;
+            if (ctx->mds_do_txs && ctx->txs_ctrls.adaptive_tx_partition_type_search_idx &&
+                ctx->txs_best_full_cost != UINT64_MAX) {
+                const int64_t best_rd = (int64_t)MIN(ctx->txs_best_full_cost, (uint64_t)INT64_MAX - 1);
+                const int64_t mode_rd = RDCOST(rdmult, cand_bf->fast_luma_rate + cand_bf->fast_chroma_rate, 0);
+                ctx->txs_ref_best_rd  = best_rd - mode_rd;
+            }
             av2_encode_sb(ctx, pcs->ppcs->av2_cm, x, mbmi->sb_type[xd->tree_type == CHROMA_PART], OUTPUT_ENABLED, 0, 1);
             if (ctx->mds_do_chroma) {
                 if (ctx->cctx_ctrls.enabled && is_cctx_allowed(pcs->ppcs->av2_cm, xd)) {

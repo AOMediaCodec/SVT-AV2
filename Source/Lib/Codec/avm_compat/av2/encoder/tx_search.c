@@ -120,10 +120,8 @@ static const int sqrt_tx_pixels_2d[TX_SIZES_ALL] = {
 
 // look-up table of transform partition type pruning level used to prune the
 // evaluation of transform partition type based on none rd.
-#if 0
 static const int tx_partition_prune_level[2][6] = { { 0, 1, 3, 3, 2, 3 },
                                                     { 0, 1, 2, 1, 2, 3 } };
-#endif
 
 // look-up table of transform type pruning level used to prune the evaluation of
 // transform type based on best rd and eob.
@@ -3705,16 +3703,18 @@ static void select_tx_partition_type(
       if (x->txfm_search_params.svt_txb_split_cap) {
         if (p->eobs[block] == 0) break;
       }
-#if 0
+
       const int search_level =
           tx_partition_prune_level[max_txw_txh == 64]
-                                  [cpi->sf.tx_sf
-                                       .adaptive_tx_partition_type_search_idx];
-      if (search_level && (tmp_rd - (tmp_rd >> search_level)) > ref_best_rd) {
-        *is_cost_valid = 0;
+                                  [x->txfm_search_params
+                                       .svt_adaptive_tx_partition_type_search_idx];
+      if (search_level && (tmp_rd - (tmp_rd >> search_level)) >
+                              x->txfm_search_params.svt_tx_part_ref_rd) {
+        // SVT: AVM invalidates the whole candidate here (*is_cost_valid = 0).
+        // SVT does not drop candidates on the TXS result, so keep NONE for this
+        // TX block and move on.
         break;
       }
-#endif
     }
 
     if (prune_tx_part_eval_using_none_rd(x, mbmi, tmp_rd, blk_idx, type,
@@ -4340,6 +4340,12 @@ static int64_t select_tx_size_and_type(const AV2_COMMON *cm, MACROBLOCK *x,
           (rd_thresh == INT64_MAX)
               ? INT64_MAX
               : (rd_thresh - (AVMMIN(skip_txfm_rd, no_skip_txfm_rd)));
+      // SVT: same budget as best_rd_sofar, from svt_txs_ref_best_rd
+      const int64_t svt_thresh = x->txfm_search_params.svt_txs_ref_best_rd;
+      x->txfm_search_params.svt_tx_part_ref_rd =
+          (svt_thresh == INT64_MAX)
+              ? INT64_MAX
+              : (svt_thresh - (AVMMIN(skip_txfm_rd, no_skip_txfm_rd)));
       int is_cost_valid = 1;
       RD_STATS pn_rd_stats;
       const BLOCK_SIZE plane_bsize =
