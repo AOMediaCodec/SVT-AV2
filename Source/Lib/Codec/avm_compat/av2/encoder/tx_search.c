@@ -3329,22 +3329,24 @@ static INLINE void push_inter_block_none_tx_part_rd(
 }
 
 // Prune the evaluation of transform partitions other than NONE tx partition
+// SVT: prune_inter_tx_part_rd_eval is the rank (1..TOP_INTER_TX_PART_COUNT) of
+// the stored NONE RD cost to compare against; AVM always uses
+// TOP_INTER_TX_PART_COUNT.
 static INLINE bool prune_tx_part_eval_using_none_rd(
     MACROBLOCK *const x, MB_MODE_INFO *const mbmi, int64_t tmp_rd, int blk_idx,
-    TX_PARTITION_TYPE type, bool prune_inter_tx_part_rd_eval) {
+    TX_PARTITION_TYPE type, int prune_inter_tx_part_rd_eval) {
   if (!prune_inter_tx_part_rd_eval || type != TX_PARTITION_NONE) return false;
+  assert(prune_inter_tx_part_rd_eval <= TOP_INTER_TX_PART_COUNT);
+  const int rank = prune_inter_tx_part_rd_eval - 1;
 
   // Do not prune for skip and intraBC modes
   if (mbmi->skip_mode != 0 || !is_inter_ref_frame(mbmi->ref_frame[0]))
     return false;
 
   // Do not prune if there is no valid top RD Cost for comparison
-  if (x->top_tx_part_rd_inter[blk_idx][TOP_INTER_TX_PART_COUNT - 1] ==
-      INT64_MAX)
-    return false;
+  if (x->top_tx_part_rd_inter[blk_idx][rank] == INT64_MAX) return false;
 
-  if (tmp_rd > x->top_tx_part_rd_inter[blk_idx][TOP_INTER_TX_PART_COUNT - 1])
-    return true;
+  if (tmp_rd > x->top_tx_part_rd_inter[blk_idx][rank]) return true;
 
   return false;
 }
@@ -3676,8 +3678,10 @@ static void select_tx_partition_type(
       cur_block += sub_step;
     }
 
+    const int prune_inter_tx_part_rd_eval =
+        x->txfm_search_params.svt_prune_inter_tx_part_rd_eval;
     push_inter_block_none_tx_part_rd(x, mbmi, tmp_rd, blk_idx, type,
-                                     false /*cpi->sf.tx_sf.prune_inter_tx_part_rd_eval*/);
+                                     prune_inter_tx_part_rd_eval != 0);
 
     if (all_zero_blk == true && type != TX_PARTITION_NONE) continue;
 
@@ -3695,13 +3699,12 @@ static void select_tx_partition_type(
     }
 
     (void)max_txw_txh;
-#if 0
     // Early termination based on rd of NONE mode
     if (type == TX_PARTITION_NONE && tmp_rd != INT64_MAX) {
-      if (cpi->sf.tx_sf.txb_split_cap) {
+      if (x->txfm_search_params.svt_txb_split_cap) {
         if (p->eobs[block] == 0) break;
       }
-
+#if 0
       const int search_level =
           tx_partition_prune_level[max_txw_txh == 64]
                                   [cpi->sf.tx_sf
@@ -3710,12 +3713,11 @@ static void select_tx_partition_type(
         *is_cost_valid = 0;
         break;
       }
-    }
 #endif
+    }
 
-    if (prune_tx_part_eval_using_none_rd(
-            x, mbmi, tmp_rd, blk_idx, type,
-            false /*cpi->sf.tx_sf.prune_inter_tx_part_rd_eval*/))
+    if (prune_tx_part_eval_using_none_rd(x, mbmi, tmp_rd, blk_idx, type,
+                                         prune_inter_tx_part_rd_eval))
       break;
   }
 
@@ -4403,6 +4405,23 @@ static AVM_INLINE int model_based_tx_search_prune(const AV2_COMP *cpi,
   return ((model_rd * factor) >> 3) > ref_best_rd;
 }
 #endif
+
+// Initialize the table that stores best RD Costs of NONE transform partition.
+// SVT: only the max-TX-size blocks of bsize are reset (the table covers a whole
+// SB) since this is called at the start of every MD stage of every block.
+void svt_av2_init_top_tx_part_rd_inter(MACROBLOCK *x, BLOCK_SIZE bsize) {
+  const TX_SIZE max_tx_size = max_txsize_rect_lookup[bsize];
+  const int bh = tx_size_high_unit[max_tx_size];
+  const int bw = tx_size_wide_unit[max_tx_size];
+  const int num_blks = ((mi_size_high[bsize] + bh - 1) / bh) *
+                       ((mi_size_wide[bsize] + bw - 1) / bw);
+  assert(num_blks <= MAX_TX_BLOCKS_IN_MAX_SB);
+  for (int i = 0; i < num_blks; i++) {
+    for (int j = 0; j < TOP_INTER_TX_PART_COUNT; j++) {
+      x->top_tx_part_rd_inter[i][j] = INT64_MAX;
+    }
+  }
+}
 
 void av2_pick_recursive_tx_size_type_yrd(const AV2_COMMON *cm, MACROBLOCK *x,
                                          RD_STATS *rd_stats, BLOCK_SIZE bsize,

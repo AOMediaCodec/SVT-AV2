@@ -431,6 +431,11 @@ typedef struct TxsControls {
     // 2: 1 + prune HORZ5/VERT5 unless HORZ/VERT or HORZ4/VERT4 is best
     // 3: 2 + disallow all but NONE and SPLIT
     uint8_t restrict_tx_partition_type_search;
+    // Skip the TX partitions other than NONE when NONE has no coefficients (eob == 0)
+    uint8_t txb_split_cap;
+    // Skip the TX partitions other than NONE when the NONE RD cost is higher than the N-th best NONE RD cost of
+    // the inter candidates tested so far in the current MD stage. 0: off; N: 1..TOP_INTER_TX_PART_COUNT (8)
+    uint8_t prune_inter_tx_part_rd_eval;
 } TxsControls;
 
 typedef struct WmCtrls {
