@@ -216,6 +216,83 @@ bool svt_aom_is_me_data_present(uint32_t me_cand_offset, const MeCandidate* me_r
     return me_block_results[ref].valid;
 }
 
+bool svt_aom_has_exact_me_block(uint32_t org_x, uint32_t org_y, BLOCK_SIZE bsize, uint8_t enable_me_8x8,
+                                uint8_t enable_me_16x16) {
+    const uint32_t width  = block_size_wide[bsize];
+    const uint32_t height = block_size_high[bsize];
+    if (width != height || width < 8 || width > 64 || org_x % width || org_y % height) {
+        return false;
+    }
+    return width >= 32 || (enable_me_16x16 && (width == 16 || enable_me_8x8));
+}
+
+static void append_me_search_mv(Mv* mvs, uint8_t* count, uint8_t capacity, Mv mv) {
+    for (uint8_t i = 0; i < *count; i++) {
+        if (mvs[i].as_int == mv.as_int) {
+            return;
+        }
+    }
+    if (*count < capacity) {
+        mvs[(*count)++] = mv;
+    }
+}
+
+// Gather distinct candidate MVs from overlapping PA squares
+uint8_t svt_aom_get_me_search_mvs(const PictureParentControlSet* ppcs, uint32_t org_x, uint32_t org_y, BLOCK_SIZE bsize,
+                                  int ref, Mv inherited_mv, Mv mvs[MAX_MD_ME_SEARCH_MVS]) {
+    const uint32_t width  = block_size_wide[bsize];
+    const uint32_t height = block_size_high[bsize];
+    // A 4x4 block uses the smallest enabled PA size: 8x8, otherwise 16x16 or 32x32.
+    const uint32_t min_me_size = !ppcs->enable_me_16x16 ? 32 : !ppcs->enable_me_8x8 ? 16 : 8;
+    // Capping seeds at 64 gives an aligned 128x128 block four PA 64x64 candidates.
+    uint32_t seed_size = MIN(64, MAX(min_me_size, MIN(width, height)));
+    uint8_t  count     = 0;
+    // Keep the MV already copied from the PA block mapped to this MD block.
+    append_me_search_mv(mvs, &count, MAX_MD_ME_SEARCH_MVS, inherited_mv);
+
+    // Shrink to alignment: a shifted 32x32 at (0,16) uses four PA 16x16 squares when enabled.
+    while (seed_size > min_me_size && (org_x % seed_size || org_y % seed_size)) {
+        seed_size >>= 1;
+    }
+
+    const uint32_t end_x = MIN(org_x + width, ppcs->aligned_width);
+    const uint32_t end_y = MIN(org_y + height, ppcs->aligned_height);
+    if (org_x < end_x && org_y < end_y) {
+        // Fall back to coarser overlapping squares when a contained tiling exceeds the seed budget.
+        while (seed_size < 64 &&
+               ((end_x - 1) / seed_size - org_x / seed_size + 1) * ((end_y - 1) / seed_size - org_y / seed_size + 1) >
+                   MAX_MD_ME_SEARCH_MVS - 2) {
+            seed_size <<= 1;
+        }
+        const BLOCK_SIZE            seed_bsize = seed_size == 8 ? BLOCK_8X8
+            : seed_size == 16                                   ? BLOCK_16X16
+            : seed_size == 32                                   ? BLOCK_32X32
+                                                                : BLOCK_64X64;
+        const uint32_t              b64_cols   = (ppcs->aligned_width + 63) / 64;
+        const MotionEstimationData* me_data    = ppcs->pa_me_data;
+        // If 8x8 is the minimum, shifted 8x8 at (4,0) uses PA squares at (0,0) and (8,0).
+        for (uint32_t y = org_y / seed_size * seed_size; y < end_y; y += seed_size) {
+            for (uint32_t x = org_x / seed_size * seed_size; x < end_x; x += seed_size) {
+                const uint32_t b64_idx = (y / 64) * b64_cols + x / 64;
+                const uint32_t me_idx  = svt_aom_get_me_block_offset(
+                    x, y, seed_bsize, ppcs->enable_me_8x8, ppcs->enable_me_16x16);
+                const uint32_t     cand_offset = me_idx * me_data->max_cand;
+                const MeCandidate* me_results  = me_data->me_results[b64_idx];
+                if (svt_aom_is_me_data_present(cand_offset, me_results, ref)) {
+                    const Mv pa_mv = me_results[cand_offset + ref].mv;
+                    Mv       mv;
+                    mv.x = pa_mv.x * 8;
+                    mv.y = pa_mv.y * 8;
+                    append_me_search_mv(mvs, &count, MAX_MD_ME_SEARCH_MVS - 1, mv);
+                }
+            }
+        }
+    }
+    const Mv zero_mv = {{0, 0}};
+    append_me_search_mv(mvs, &count, MAX_MD_ME_SEARCH_MVS, zero_mv);
+    return count;
+}
+
 static MvReferenceFrame to_ref_frame[2][4] = {{SV1_LAST_FRAME, SV1_LAST2_FRAME, SV1_LAST3_FRAME, SV1_GOLDEN_FRAME},
                                               {SV1_BWDREF_FRAME, SV1_ALTREF2_FRAME, SV1_ALTREF_FRAME, INVALID_REF}};
 

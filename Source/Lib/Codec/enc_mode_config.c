@@ -2692,26 +2692,32 @@ static void set_depth_removal_level_controls(PictureControlSet* pcs, ModeDecisio
 }
 
 /*
- * Control NSQ search
+ * Control MD ME refinement for blocks without an exact PA ME footprint.
  */
-static void md_nsq_motion_search_controls(ModeDecisionContext* ctx, uint8_t md_nsq_mv_search_level) {
-    MdNsqMotionSearchCtrls* md_nsq_me_ctrls = &ctx->md_nsq_me_ctrls;
+static void md_me_refinement_controls(ModeDecisionContext* ctx, uint8_t md_me_refinement_level) {
+    MdMeRefinementCtrls* md_me_refinement_ctrls = &ctx->md_me_refinement_ctrls;
 
-    switch (md_nsq_mv_search_level) {
+    switch (md_me_refinement_level) {
     case 0:
-        md_nsq_me_ctrls->enabled = 0;
+        md_me_refinement_ctrls->enabled = 0;
         break;
     case 1:
-        md_nsq_me_ctrls->enabled                = 1;
-        md_nsq_me_ctrls->dist_type              = VAR;
-        md_nsq_me_ctrls->full_pel_search_width  = 32;
-        md_nsq_me_ctrls->full_pel_search_height = 16;
+        md_me_refinement_ctrls->enabled                = 1;
+        md_me_refinement_ctrls->dist_type              = VAR;
+        md_me_refinement_ctrls->full_pel_search_width  = 32;
+        md_me_refinement_ctrls->full_pel_search_height = 16;
         break;
     case 2:
-        md_nsq_me_ctrls->enabled                = 1;
-        md_nsq_me_ctrls->dist_type              = VAR;
-        md_nsq_me_ctrls->full_pel_search_width  = 16;
-        md_nsq_me_ctrls->full_pel_search_height = 8;
+        md_me_refinement_ctrls->enabled                = 1;
+        md_me_refinement_ctrls->dist_type              = VAR;
+        md_me_refinement_ctrls->full_pel_search_width  = 16;
+        md_me_refinement_ctrls->full_pel_search_height = 8;
+        break;
+    case 3:
+        md_me_refinement_ctrls->enabled                = 1;
+        md_me_refinement_ctrls->dist_type              = VAR;
+        md_me_refinement_ctrls->full_pel_search_width  = 8;
+        md_me_refinement_ctrls->full_pel_search_height = 4;
         break;
     default:
         assert(0);
@@ -5342,7 +5348,7 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
     uint8_t pf_level = 1;
     set_pf_controls(ctx, pf_level);
 
-    md_nsq_motion_search_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->md_nsq_mv_search_level);
+    md_me_refinement_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->md_me_refinement_level);
     svt_aom_md_pme_search_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->md_pme_level);
     uint8_t me_subpel_level;
     if (pd_pass == PD_PASS_0) {
@@ -5438,7 +5444,7 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
     uint8_t pf_level = 1;
     set_pf_controls(ctx, pf_level);
 
-    md_nsq_motion_search_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->md_nsq_mv_search_level);
+    md_me_refinement_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->md_me_refinement_level);
     svt_aom_md_pme_search_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->md_pme_level);
     uint8_t me_subpel_level;
     if (pd_pass == PD_PASS_0) {
@@ -5530,7 +5536,7 @@ void svt_aom_sig_deriv_enc_dec_allintra(PictureControlSet* pcs, ModeDecisionCont
     uint8_t pf_level = 1;
     set_pf_controls(ctx, pf_level);
 
-    md_nsq_motion_search_controls(ctx, 0);
+    md_me_refinement_controls(ctx, 0);
     svt_aom_md_pme_search_controls(ctx, 0);
     md_subpel_me_controls(ctx, 0);
     md_subpel_pme_controls(ctx, 0);
@@ -6050,8 +6056,14 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     // Set the level for nic
     pcs->nic_level = svt_aom_get_nic_level_default(enc_mode, is_base, sc_class1);
 
-    // Set the level for NSQ me-search
-    pcs->md_nsq_mv_search_level = 2;
+    // Set the level for MD ME refinement
+    if (enc_mode <= ENC_M1) {
+        pcs->md_me_refinement_level = 1;
+    } else if (enc_mode <= ENC_M2) {
+        pcs->md_me_refinement_level = 2;
+    } else {
+        pcs->md_me_refinement_level = 3;
+    }
     // Set the level for PME search
     if (enc_mode <= ENC_MR) {
         pcs->md_pme_level = 1;
@@ -6390,8 +6402,14 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
     // Set the level for nic
     pcs->nic_level = svt_aom_get_nic_level_rtc(enc_mode, scs->use_flat_ipp);
 
-    // Set the level for NSQ me-search
-    pcs->md_nsq_mv_search_level = 2;
+    // Set the level for MD ME refinement
+    if (enc_mode <= ENC_M1) {
+        pcs->md_me_refinement_level = 1;
+    } else if (enc_mode <= ENC_M2) {
+        pcs->md_me_refinement_level = 2;
+    } else {
+        pcs->md_me_refinement_level = 3;
+    }
     // Set the level for PME search
     if (enc_mode <= ENC_MR) {
         pcs->md_pme_level = 1;
@@ -6570,8 +6588,8 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
     // Set the level for nic
     pcs->nic_level = svt_aom_get_nic_level_allintra(enc_mode);
 
-    // Set the level for NSQ me-search
-    pcs->md_nsq_mv_search_level = 0;
+    // Set the level for MD ME refinement
+    pcs->md_me_refinement_level = 0;
 
     // Set the level for PME search
     pcs->md_pme_level = 0;

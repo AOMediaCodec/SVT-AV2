@@ -142,6 +142,14 @@ uint32_t svt_aom_get_me_block_offset(const uint32_t org_x, const uint32_t org_y,
                                      const uint8_t enable_me_8x8, const uint8_t enable_me_16x16);
 bool     svt_aom_is_me_data_present(uint32_t me_cand_offset, const MeCandidate* me_results, int ref);
 
+bool svt_aom_has_exact_me_block(uint32_t org_x, uint32_t org_y, BLOCK_SIZE bsize, uint8_t enable_me_8x8,
+                                uint8_t enable_me_16x16);
+
+// Inherited MV, up to 16 spatial PA seeds, and zero MV. MVs are in 1/8-pel units.
+#define MAX_MD_ME_SEARCH_MVS 18
+uint8_t svt_aom_get_me_search_mvs(const PictureParentControlSet* ppcs, uint32_t org_x, uint32_t org_y, BLOCK_SIZE bsize,
+                                  int ref, Mv inherited_mv, Mv mvs[MAX_MD_ME_SEARCH_MVS]);
+
 int get_drl_refmv_count(int max_drl_bits, const MACROBLOCK* const x, const MV_REFERENCE_FRAME* ref_frame,
                         PREDICTION_MODE mode, int ref_idx, int has_second_drl, int use_amvd, int skip_mode);
 int av2_choose_best_mvref(const AV2_COMMON* const cm, struct ModeDecisionContext* ctx, MB_MODE_INFO* mbmi);

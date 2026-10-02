@@ -1339,81 +1339,17 @@ static void derive_me_offsets(const SequenceControlSet* scs, PictureControlSet* 
     ctx->me_cand_offset = ctx->me_block_offset * pcs->ppcs->pa_me_data->max_cand;
 }
 
-// SQ MV + up to 8 8x8 sub-block MVs (64x8/8x64) + zero MV
-#define MAX_MD_NSQ_SARCH_MVC_CNT 10
-
-static void md_nsq_motion_search(PictureControlSet* pcs, ModeDecisionContext* ctx, PictureBufferDesc* input_pic,
-                                 uint32_t input_origin_index, MV_REFERENCE_FRAME ref, const MeCandidate* me_results,
-                                 int16_t* me_mv_x, int16_t* me_mv_y) {
+static void md_me_refinement(PictureControlSet* pcs, ModeDecisionContext* ctx, PictureBufferDesc* input_pic,
+                             uint32_t input_origin_index, MV_REFERENCE_FRAME ref, int16_t* me_mv_x, int16_t* me_mv_y) {
     const MvReferenceFrame rf = av2_ref_to_av1_ref(ref);
     assert(rf < SV1_REF_FRAMES); // Must be unipred
-    // Step 0: derive the MVC list for the NSQ search; 1 SQ MV (default MV for NSQ) and up to 8 sub-block MV(s) (e.g. if 16x8 then 2 8x8, if 64x8 then 8 8x8)
-    int16_t       mvc_x_array[MAX_MD_NSQ_SARCH_MVC_CNT];
-    int16_t       mvc_y_array[MAX_MD_NSQ_SARCH_MVC_CNT];
-    int8_t        mvc_count = 0;
-    bool          is_present;
-    // SQ MV (default MVC for NSQ)
-    mvc_x_array[mvc_count] = *me_mv_x;
-    mvc_y_array[mvc_count] = *me_mv_y;
-    mvc_count++;
-    if ((ctx->blk_geom->bwidth != 4 && ctx->blk_geom->bheight != 4) && ctx->blk_geom->sq_size >= 16) {
-        uint8_t       min_size      = MIN(ctx->blk_geom->bwidth, ctx->blk_geom->bheight);
-        const uint8_t number_of_pus = pcs->ppcs->enable_me_16x16
-            ? pcs->ppcs->enable_me_8x8 ? pcs->ppcs->max_number_of_pus_per_sb : ME_BLOCK_COUNT_NO_8X8
-            : ME_BLOCK_COUNT_NO_16X16;
-        // Origin of the current block relative to its parent 64x64 block
-        const Position blk_geom_offset = {.x = ctx->blk_org_x - ctx->sb_origin_x - ctx->geom_offset_x,
-                                          .y = ctx->blk_org_y - ctx->sb_origin_y - ctx->geom_offset_y};
-        // Derive the sub-block(s) MVs (additional MVC for NSQ)
-        for (uint32_t block_index = 0; block_index < number_of_pus; block_index++) {
-            if ((min_size == partition_width[block_index] || min_size == partition_height[block_index]) &&
-                ((pu_search_index_map[block_index][0] >= (unsigned)blk_geom_offset.x) &&
-                 (pu_search_index_map[block_index][0] < (unsigned)blk_geom_offset.x + ctx->blk_geom->bwidth)) &&
-                ((pu_search_index_map[block_index][1] >= (unsigned)blk_geom_offset.y) &&
-                 (pu_search_index_map[block_index][1] < (unsigned)blk_geom_offset.y + ctx->blk_geom->bheight))) {
-
-                const uint32_t me_block_offset = svt_aom_get_me_block_offset(pu_search_index_map[block_index][0],
-                                                                            pu_search_index_map[block_index][1],
-                                                                            ctx->blk_geom->bsize,
-                                                                            pcs->ppcs->enable_me_8x8,
-                                                                            pcs->ppcs->enable_me_16x16);
-                const uint32_t me_cand_offset = me_block_offset * pcs->ppcs->pa_me_data->max_cand;
-                if (!svt_aom_is_me_data_present(me_cand_offset, me_results, ref)) {
-                    continue;
-                }
-                const MeCandidate* me_block_results = &me_results[me_cand_offset];
-                mvc_x_array[mvc_count]              = (me_block_results[ref].mv.x) * 8;
-                mvc_y_array[mvc_count]              = (me_block_results[ref].mv.y) * 8;
-                is_present = 0;
-                for (int16_t mvc_index = 0; mvc_index < mvc_count; mvc_index++) {
-                    if (mvc_x_array[mvc_count] == mvc_x_array[mvc_index] &&
-                        mvc_y_array[mvc_count] == mvc_y_array[mvc_index]) {
-                        is_present = 1;
-                        break;
-                    }
-                }
-                if (!is_present) {
-                    mvc_count++;
-                }
-            }
-        }
-    }
-    mvc_x_array[mvc_count] = 0;
-    mvc_y_array[mvc_count] = 0;
-
-    is_present = 0;
-    for (int16_t mvc_index = 0; mvc_index < mvc_count; mvc_index++) {
-        if (mvc_x_array[mvc_count] == mvc_x_array[mvc_index] && mvc_y_array[mvc_count] == mvc_y_array[mvc_index]) {
-            is_present = 1;
-            break;
-        }
-    }
-    if (!is_present) {
-        mvc_count++;
-    }
+    const Mv      inherited_mv = {{*me_mv_x, *me_mv_y}};
+    Mv            mvc_array[MAX_MD_ME_SEARCH_MVS];
+    const uint8_t mvc_count = svt_aom_get_me_search_mvs(
+        pcs->ppcs, ctx->blk_org_x, ctx->blk_org_y, ctx->blk_geom->bsize, ref, inherited_mv, mvc_array);
     // Search Center
-    int16_t            search_center_mvx  = mvc_x_array[0];
-    int16_t            search_center_mvy  = mvc_y_array[0];
+    int16_t            search_center_mvx  = mvc_array[0].x;
+    int16_t            search_center_mvy  = mvc_array[0].y;
     uint32_t           search_center_cost = (uint32_t)~0;
     uint8_t            hbd_md             = SVT_8_BIT_MD;
     ReferenceObject*   ref_obj            = pcs->ref_pic_ptr_array[ref]->object_ptr;
@@ -1425,16 +1361,16 @@ static void md_nsq_motion_search(PictureControlSet* pcs, ModeDecisionContext* ct
 
     for (int16_t mvc_index = 0; mvc_index < mvc_count; mvc_index++) {
         // Round-up the search center to the closest integer
-        mvc_x_array[mvc_index] = (mvc_x_array[mvc_index] + 4) & ~0x07;
-        mvc_y_array[mvc_index] = (mvc_y_array[mvc_index] + 4) & ~0x07;
+        mvc_array[mvc_index].x = (mvc_array[mvc_index].x + 4) & ~0x07;
+        mvc_array[mvc_index].y = (mvc_array[mvc_index].y + 4) & ~0x07;
         md_full_pel_search(pcs,
                            ctx,
                            input_pic,
                            ref_pic,
                            input_origin_index,
-                           ctx->md_nsq_me_ctrls.dist_type,
-                           mvc_x_array[mvc_index],
-                           mvc_y_array[mvc_index],
+                           ctx->md_me_refinement_ctrls.dist_type,
+                           mvc_array[mvc_index].x,
+                           mvc_array[mvc_index].y,
                            0,
                            0,
                            0,
@@ -1457,13 +1393,13 @@ static void md_nsq_motion_search(PictureControlSet* pcs, ModeDecisionContext* ct
                        input_pic,
                        ref_pic,
                        input_origin_index,
-                       ctx->md_nsq_me_ctrls.dist_type,
+                       ctx->md_me_refinement_ctrls.dist_type,
                        search_center_mvx,
                        search_center_mvy,
-                       -(ctx->md_nsq_me_ctrls.full_pel_search_width >> 1),
-                       +(ctx->md_nsq_me_ctrls.full_pel_search_width >> 1),
-                       -(ctx->md_nsq_me_ctrls.full_pel_search_height >> 1),
-                       +(ctx->md_nsq_me_ctrls.full_pel_search_height >> 1),
+                       -(ctx->md_me_refinement_ctrls.full_pel_search_width >> 1),
+                       +(ctx->md_me_refinement_ctrls.full_pel_search_width >> 1),
+                       -(ctx->md_me_refinement_ctrls.full_pel_search_height >> 1),
+                       +(ctx->md_me_refinement_ctrls.full_pel_search_height >> 1),
                        4,
                        0,
                        &best_search_mvx,
@@ -1475,7 +1411,7 @@ static void md_nsq_motion_search(PictureControlSet* pcs, ModeDecisionContext* ct
                        input_pic,
                        ref_pic,
                        input_origin_index,
-                       ctx->md_nsq_me_ctrls.dist_type,
+                       ctx->md_me_refinement_ctrls.dist_type,
                        best_search_mvx,
                        best_search_mvy,
                        -2,
@@ -1494,7 +1430,7 @@ static void md_nsq_motion_search(PictureControlSet* pcs, ModeDecisionContext* ct
                        input_pic,
                        ref_pic,
                        input_origin_index,
-                       ctx->md_nsq_me_ctrls.dist_type,
+                       ctx->md_me_refinement_ctrls.dist_type,
                        best_search_mvx,
                        best_search_mvy,
                        -1,
@@ -1630,8 +1566,12 @@ static void read_refine_me_mvs(PictureControlSet* pcs, ModeDecisionContext* ctx)
     const uint32_t     input_origin_index = (ctx->blk_org_y) * input_pic->y_stride + (ctx->blk_org_x);
     const MeCandidate* me_results         = pcs->ppcs->pa_me_data->me_results[ctx->me_sb_addr];
 
-    const bool          b_w_ne_h           = blk_geom->bwidth != blk_geom->bheight;
-    const bool          md_nsq_me_enabled  = ctx->md_nsq_me_ctrls.enabled;
+    const bool do_me_refinement = ctx->md_me_refinement_ctrls.enabled &&
+        !svt_aom_has_exact_me_block(ctx->blk_org_x,
+                                    ctx->blk_org_y,
+                                    blk_geom->bsize,
+                                    pcs->ppcs->enable_me_8x8,
+                                    pcs->ppcs->enable_me_16x16);
     MdSubPelSearchCtrls md_subpel_me_ctrls = ctx->md_subpel_me_ctrls;
     const bool          do_subpel          = md_subpel_me_ctrls.enabled;
 
@@ -1681,17 +1621,8 @@ static void read_refine_me_mvs(PictureControlSet* pcs, ModeDecisionContext* ctx)
             }
 
             // TODO: Update search funcs to use int32_t mv components
-            if (b_w_ne_h) {
-                if (md_nsq_me_enabled) {
-                    md_nsq_motion_search(pcs,
-                                         ctx,
-                                         input_pic,
-                                         input_origin_index,
-                                         ref,
-                                         me_results,
-                                         (int16_t*)&me_mv.x,
-                                         (int16_t*)&me_mv.y);
-                }
+            if (do_me_refinement) {
+                md_me_refinement(pcs, ctx, input_pic, input_origin_index, ref, &me_mv.x, &me_mv.y);
             }
             ctx->post_subpel_me_mv_cost[ref] = (int32_t)~0;
             ctx->fp_me_mv[ref].as_int        = me_mv.as_int;
