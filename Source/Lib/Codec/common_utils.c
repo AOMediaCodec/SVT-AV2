@@ -62,7 +62,7 @@ const TxSize svt_sub_tx_size_map[SV1_TX_SIZES_ALL] = {
 };
 
 const TX_SIZE blk_size_to_tx_size[BLOCK_SIZES_ALL] = {
-    TX_4X4,   TX_4X8,   TX_8X4,   TX_8X8,   TX_8X16,  TX_16X8,  TX_16X16, TX_16X32, TX_32X16, TX_32X32,
+    TX_4X4,   TX_4X8,   TX_8X4,   TX_8X8,  TX_8X16,  TX_16X8,  TX_16X16, TX_16X32, TX_32X16, TX_32X32,
     TX_32X64, TX_64X32, TX_64X64,
     TX_64X64, //TX_64X128,
     TX_64X64, //TX_128X64,
@@ -70,7 +70,7 @@ const TX_SIZE blk_size_to_tx_size[BLOCK_SIZES_ALL] = {
     TX_64X64, //TX_128X256,
     TX_64X64, //TX_256X128,
     TX_64X64, //TX_256X256,
-    TX_4X16,  TX_16X4,  TX_8X32,  TX_32X8,  TX_16X64, TX_64X16, TX_4X32,  TX_32X4,  TX_8X64,  TX_64X8};
+    TX_4X16,  TX_16X4,  TX_8X32,  TX_32X8, TX_16X64, TX_64X16, TX_4X32,  TX_32X4,  TX_8X64,  TX_64X8};
 const int32_t SV1_tx_size_wide[SV1_TX_SIZES_ALL] = {
     4, 8, 16, 32, 64, 4, 8, 8, 16, 16, 32, 32, 64, 4, 16, 8, 32, 16, 64,
 };
@@ -158,8 +158,6 @@ const int32_t av1_ext_tx_used[SV1_EXT_TX_SET_TYPES][TX_TYPES] = {
     {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
 };
 
-const uint8_t num_ns_per_shape[PART_S] = {1, 2, 2, 4, 4, 3, 3, 3, 3};
-
 const PartitionType from_shape_to_part[SV1_EXT_PARTITION_TYPES] = {SV1_PARTITION_NONE,
                                                                    SV1_PARTITION_HORZ,
                                                                    SV1_PARTITION_VERT,
@@ -170,57 +168,3 @@ const PartitionType from_shape_to_part[SV1_EXT_PARTITION_TYPES] = {SV1_PARTITION
                                                                    SV1_PARTITION_VERT_A,
                                                                    SV1_PARTITION_VERT_B,
                                                                    SV1_PARTITION_SPLIT};
-const Part          from_part_to_shape[PART_S + 1]              = {
-    PART_N, PART_H, PART_V, PART_S, PART_HA, PART_HB, PART_VA, PART_VB, PART_H4, PART_V4};
-
-// 4X4, 8X8, 16X16, 32X32, 64X64, 128X128
-#define SQR_BLOCK_SIZES 6
-
-// Number of sub-partitions in rectangular partition types.
-#define SUB_PARTITIONS_RECT 2
-
-// Number of sub-partitions in split partition type.
-#define SUB_PARTITIONS_SPLIT 4
-
-// Number of sub-partitions in AB partition types.
-#define SUB_PARTITIONS_AB 3
-
-// Number of sub-partitions in 4-way partition types.
-#define SUB_PARTITIONS_PART4 4
-
-// A compressed version of the Partition_Subsize table in the spec (9.3.
-// Conversion tables), for square block sizes only.
-/* clang-format off */
-const BLOCK_SIZE svt_aom_subsize_lookup[SV1_EXT_PARTITION_TYPES][SQR_BLOCK_SIZES] = {
-  {     // SV1_PARTITION_NONE
-    BLOCK_4X4, BLOCK_8X8, BLOCK_16X16,
-    BLOCK_32X32, BLOCK_64X64, BLOCK_128X128
-  }, {  // SV1_PARTITION_HORZ
-    BLOCK_INVALID, BLOCK_8X4, BLOCK_16X8,
-    BLOCK_32X16, BLOCK_64X32, BLOCK_128X64
-  }, {  // SV1_PARTITION_VERT
-    BLOCK_INVALID, BLOCK_4X8, BLOCK_8X16,
-    BLOCK_16X32, BLOCK_32X64, BLOCK_64X128
-  }, {  // SV1_PARTITION_SPLIT
-    BLOCK_INVALID, BLOCK_4X4, BLOCK_8X8,
-    BLOCK_16X16, BLOCK_32X32, BLOCK_64X64
-  }, {  // SV1_PARTITION_HORZ_A
-    BLOCK_INVALID, BLOCK_INVALID, BLOCK_16X8,
-    BLOCK_32X16, BLOCK_64X32, BLOCK_128X64
-  }, {  // SV1_PARTITION_HORZ_B
-    BLOCK_INVALID, BLOCK_INVALID, BLOCK_16X8,
-    BLOCK_32X16, BLOCK_64X32, BLOCK_128X64
-  }, {  // SV1_PARTITION_VERT_A
-    BLOCK_INVALID, BLOCK_INVALID, BLOCK_8X16,
-    BLOCK_16X32, BLOCK_32X64, BLOCK_64X128
-  }, {  // SV1_PARTITION_VERT_B
-    BLOCK_INVALID, BLOCK_INVALID, BLOCK_8X16,
-    BLOCK_16X32, BLOCK_32X64, BLOCK_64X128
-  }, {  // SV1_PARTITION_HORZ_4
-    BLOCK_INVALID, BLOCK_INVALID, BLOCK_16X4,
-    BLOCK_32X8, BLOCK_64X16, BLOCK_INVALID
-  }, {  // SV1_PARTITION_VERT_4
-    BLOCK_INVALID, BLOCK_INVALID, BLOCK_4X16,
-    BLOCK_8X32, BLOCK_16X64, BLOCK_INVALID
-  }
-};

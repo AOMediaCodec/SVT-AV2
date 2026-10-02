@@ -269,6 +269,22 @@ SUBTRACT_FUN(64x16) {
     STACK_H(32, subtract_32x16);
 }
 
+SUBTRACT_FUN(4x32) {
+    STACK_V(16, subtract_4x16);
+}
+
+SUBTRACT_FUN(32x4) {
+    STACK_H(16, subtract_16x4);
+}
+
+SUBTRACT_FUN(8x64) {
+    STACK_V(32, subtract_8x32);
+}
+
+SUBTRACT_FUN(64x8) {
+    STACK_H(32, subtract_32x8);
+}
+
 static SubtractWxHFuncType get_subtract_func(int rows, int cols) {
     if (rows == 4) {
         if (cols == 4) {
@@ -279,6 +295,9 @@ static SubtractWxHFuncType get_subtract_func(int rows, int cols) {
         }
         if (cols == 16) {
             return subtract_16x4;
+        }
+        if (cols == 32) {
+            return subtract_32x4;
         }
     }
     if (rows == 8) {
@@ -293,6 +312,9 @@ static SubtractWxHFuncType get_subtract_func(int rows, int cols) {
         }
         if (cols == 32) {
             return subtract_32x8;
+        }
+        if (cols == 64) {
+            return subtract_64x8;
         }
     }
     if (rows == 16) {
@@ -313,6 +335,9 @@ static SubtractWxHFuncType get_subtract_func(int rows, int cols) {
         }
     }
     if (rows == 32) {
+        if (cols == 4) {
+            return subtract_4x32;
+        }
         if (cols == 8) {
             return subtract_8x32;
         }
@@ -327,6 +352,9 @@ static SubtractWxHFuncType get_subtract_func(int rows, int cols) {
         }
     }
     if (rows == 64) {
+        if (cols == 8) {
+            return subtract_8x64;
+        }
         if (cols == 16) {
             return subtract_16x64;
         }

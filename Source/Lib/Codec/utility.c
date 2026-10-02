@@ -202,9 +202,6 @@ void svt_aom_build_blk_geom(BlockGeom* blk_geom) {
     for (uint32_t bsize = 0; bsize < BLOCK_SIZES_ALL; bsize++) {
         const uint32_t bwidth  = block_size_wide[bsize];
         const uint32_t bheight = block_size_high[bsize];
-        if (bwidth > 128 || bheight > 128) {
-            continue; // 256xN blocks are not coded yet
-        }
 
         blk_geom[bsize].sq_size    = MAX(bwidth, bheight);
         blk_geom[bsize].bwidth     = bwidth;
