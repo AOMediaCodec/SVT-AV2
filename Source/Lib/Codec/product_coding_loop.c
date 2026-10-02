@@ -48,6 +48,7 @@
 #include "avm_compat/av2/common/reconinter.h"
 #include "avm_compat/av2/encoder/encodemv.h"
 #include "avm_compat/av2/encoder/partition_search.h"
+#include "avm_compat/av2/encoder/tx_search.h"
 
 void av2_find_mv_refs(const AV2_COMMON* cm, const MACROBLOCKD* xd, MB_MODE_INFO* mi, MV_REFERENCE_FRAME ref_frame,
                       uint8_t ref_mv_count[MODE_CTX_REF_FRAMES], CANDIDATE_MV ref_mv_stack[][MAX_REF_MV_STACK_SIZE],
@@ -2270,6 +2271,14 @@ void chroma_complexity_check_pred(ModeDecisionContext* ctx, ModeDecisionCandidat
     }
 }
 
+// Reset the NONE TX partition RD history used by prune_inter_tx_part_rd_eval. Called at the start of each MD
+// stage so that candidates are only compared against candidates of the same block evaluated with the same
+// MD stage settings.
+static void init_txs_none_rd_history(ModeDecisionContext* ctx) {
+    if (ctx->txs_ctrls.enabled && ctx->txs_ctrls.prune_inter_tx_part_rd_eval)
+        svt_av2_init_top_tx_part_rd_inter(ctx->av2x, ctx->blk_geom->bsize);
+}
+
 static void md_stage_1(PictureControlSet* pcs, ModeDecisionContext* ctx, PictureBufferDesc* input_pic,
                        BlockLocation* loc) {
 #if MDS0_3_ONLY
@@ -3679,6 +3688,7 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
         best_md_stage_cost = (uint64_t)~0;
     }
     ctx->md_stage = MD_STAGE_1;
+    init_txs_none_rd_history(ctx);
     for (cand_class_it = CAND_CLASS_0; cand_class_it < CAND_CLASS_TOTAL; cand_class_it++) {
         //number of next level candidates could not exceed number of curr level candidates
         ctx->md_stage_2_count[cand_class_it] = MIN(ctx->md_stage_1_count[cand_class_it],
@@ -3719,6 +3729,7 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
         best_md_stage_cost = (uint64_t)~0;
     }
     ctx->md_stage = MD_STAGE_2;
+    init_txs_none_rd_history(ctx);
     for (cand_class_it = CAND_CLASS_0; cand_class_it < CAND_CLASS_TOTAL; cand_class_it++) {
         //number of next level candidates could not exceed number of curr level candidates
         ctx->md_stage_3_count[cand_class_it] = MIN(ctx->md_stage_2_count[cand_class_it],
@@ -3804,6 +3815,7 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     //    SVT_LOG("");
     //}
 
+    init_txs_none_rd_history(ctx);
     md_stage_3(pcs, ctx, input_pic, &loc, ctx->md_stage_3_total_count);
 
     // Full Mode Decision (choose the best mode)

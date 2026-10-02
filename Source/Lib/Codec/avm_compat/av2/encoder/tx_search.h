@@ -286,6 +286,10 @@ void av2_pick_recursive_tx_size_type_yrd(const AV2_COMMON *cm, MACROBLOCK *x,
                                          uint8_t enable_modelrd_tx_prune,
                                          int64_t ref_best_rd);
 
+// SVT: reset the NONE TX partition RD history of bsize used by
+// prune_inter_tx_part_rd_eval (called at the start of each MD stage).
+void svt_av2_init_top_tx_part_rd_inter(MACROBLOCK *x, BLOCK_SIZE bsize);
+
 #if 0
 /*!\brief Uniform transform size and type search.
  *
