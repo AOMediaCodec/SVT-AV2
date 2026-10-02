@@ -3067,7 +3067,7 @@ uint8_t svt_aom_get_txs_level_default(EncMode enc_mode) {
     if (enc_mode <= ENC_MR) {
         txs_level = 1;
     } else {
-        txs_level = 0;
+        txs_level = 1;
     }
 
     return txs_level;
