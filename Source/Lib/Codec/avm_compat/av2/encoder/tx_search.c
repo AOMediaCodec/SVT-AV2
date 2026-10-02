@@ -3397,7 +3397,6 @@ static AVM_INLINE int skip_tx_partition_by_eval_type(
 // across rows, and vertical partitions by the variation across columns. The
 // measurement is subsampled on larger blocks, which costs a small fraction of a
 // single partition trial.
-#if 0
 static AVM_INLINE void measure_residual_stationarity(
     const MACROBLOCK *x, BLOCK_SIZE plane_bsize, int blk_row, int blk_col,
     TX_SIZE max_tx_size, int margin, int *stationary_rows,
@@ -3475,7 +3474,6 @@ static AVM_INLINE int tx_partition_cuts_stationary_axis(TX_PARTITION_TYPE type,
     default: return 0;
   }
 }
-#endif
 
 static void select_tx_partition_type(
     const AV2_COMMON *cm, MACROBLOCK *x, int blk_row, int blk_col, int block,
@@ -3526,13 +3524,15 @@ static void select_tx_partition_type(
   TX_TYPE best_partition_tx_types[MAX_TX_PARTITIONS] = { 0 };
   uint8_t full_blk_skip[MAX_TX_PARTITIONS] = { 0 };
 
-#if 0
   // Axes along which this block's residual carries no structure a split could
   // exploit. Measured lazily -- see the call site below for why.
   int stationary_rows = 0;
   int stationary_cols = 0;
   int stationarity_valid = 0;
-#endif
+  // SVT: TxsControls.prune_tx_part_stationarity is the stationarity margin
+  // (0: off). AVM uses TX_PART_STATIONARITY_MARGIN (2), and 1 at speed >= 5.
+  const int stationarity_margin =
+      x->txfm_search_params.svt_prune_tx_part_stationarity;
 
   for (TX_PARTITION_TYPE type = 0; type < TX_PARTITION_TYPES; ++type) {
     if (cm->seq_params.reduced_tx_part_set && type > TX_PARTITION_VERT) {
@@ -3559,14 +3559,16 @@ static void select_tx_partition_type(
       continue;
     }
 
-#if 0
-    if (cpi->sf.tx_sf.prune_tx_part_stationarity && type != TX_PARTITION_NONE) {
+    if (stationarity_margin && type != TX_PARTITION_NONE) {
       if (!stationarity_valid) {
-        const int margin =
-            cpi->oxcf.speed >= 5 ? 1 : TX_PART_STATIONARITY_MARGIN;
+        // SVT: AVM subtracts the whole block before the TX search; here the
+        // residual is written per TX block by tx_type_rd(), so refresh the
+        // max TX block residual before measuring it.
+        av2_subtract_txb(x, AVM_PLANE_Y, plane_bsize, blk_col, blk_row,
+                         max_tx_size, cm->width, cm->height, DCT_DCT);
         measure_residual_stationarity(x, plane_bsize, blk_row, blk_col,
-                                      max_tx_size, margin, &stationary_rows,
-                                      &stationary_cols);
+                                      max_tx_size, stationarity_margin,
+                                      &stationary_rows, &stationary_cols);
         stationarity_valid = 1;
       }
       if (tx_partition_cuts_stationary_axis(type, stationary_rows,
@@ -3574,7 +3576,6 @@ static void select_tx_partition_type(
         continue;
       }
     }
-#endif
 
     const int restrict_tx_part =
         x->txfm_search_params.svt_restrict_tx_partition_type_search;
