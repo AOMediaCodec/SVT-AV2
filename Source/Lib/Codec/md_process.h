@@ -436,6 +436,10 @@ typedef struct TxsControls {
     // Skip the TX partitions other than NONE when the NONE RD cost is higher than the N-th best NONE RD cost of
     // the inter candidates tested so far in the current MD stage. 0: off; N: 1..TOP_INTER_TX_PART_COUNT (8)
     uint8_t prune_inter_tx_part_rd_eval;
+    // Skip the TX partitions that split the residual along an axis where it is stationary (the strip energies
+    // along that axis are all within (1 + 1/N) of their mean). 0: off; N: margin, a lower N is more aggressive
+    // (AVM uses 2, and 1 at speed >= 5)
+    uint8_t prune_tx_part_stationarity;
 } TxsControls;
 
 typedef struct WmCtrls {

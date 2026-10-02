@@ -1455,6 +1455,7 @@ void av2_encode_sb(ModeDecisionContext* md_ctx, AV2_COMMON* cm, MACROBLOCK* x, B
         txfm_params->svt_restrict_tx_partition_type_search = md_ctx->txs_ctrls.restrict_tx_partition_type_search;
         txfm_params->svt_txb_split_cap                     = md_ctx->txs_ctrls.txb_split_cap;
         txfm_params->svt_prune_inter_tx_part_rd_eval       = md_ctx->txs_ctrls.prune_inter_tx_part_rd_eval;
+        txfm_params->svt_prune_tx_part_stationarity        = md_ctx->txs_ctrls.prune_tx_part_stationarity;
         if (!md_ctx->mds_do_txt)
             xd->enable_ist = 0;
 
@@ -1470,6 +1471,7 @@ void av2_encode_sb(ModeDecisionContext* md_ctx, AV2_COMMON* cm, MACROBLOCK* x, B
         txfm_params->svt_restrict_tx_partition_type_search = 0;
         txfm_params->svt_txb_split_cap                     = 0;
         txfm_params->svt_prune_inter_tx_part_rd_eval       = 0;
+        txfm_params->svt_prune_tx_part_stationarity        = 0;
     }
 
     const int lossless = xd->lossless[mbmi->segment_id];

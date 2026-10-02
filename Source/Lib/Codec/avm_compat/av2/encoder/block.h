@@ -118,6 +118,7 @@ typedef struct TxfmSearchParams {
     int svt_restrict_tx_partition_type_search; // TxsControls.restrict_tx_partition_type_search
     int svt_txb_split_cap; // TxsControls.txb_split_cap
     int svt_prune_inter_tx_part_rd_eval; // TxsControls.prune_inter_tx_part_rd_eval
+    int svt_prune_tx_part_stationarity; // TxsControls.prune_tx_part_stationarity
 } TxfmSearchParams;
 
 typedef struct TxfmSearchInfo {
