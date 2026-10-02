@@ -1564,7 +1564,7 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
         } else {
             intrabc_level = is_islice ? 2 : 0;
         }
-        }
+    }
     set_intrabc_level(pcs, intrabc_level);
     pcs->av2_cm->features.allow_intrabc = pcs->intrabc_ctrls.enabled;
     // Inter-frame IBC is local-only

@@ -67,7 +67,6 @@ extern "C" {
 
 #define CDF_MD_EC_DBG       0 // Compare MD/EC pre-update CDF values and adaptation state (--lp 1, single tile).
 #define DEBUG_REF_UNPACK    0 // Debug reference frame unpacking
-#define TXS_MOD_0 1
 
 
 

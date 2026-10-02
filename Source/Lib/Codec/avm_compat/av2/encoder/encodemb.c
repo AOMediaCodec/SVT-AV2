@@ -887,7 +887,7 @@ static void encode_block(ModeDecisionContext* md_ctx, int plane, int block, int 
     MACROBLOCK* const               x       = args->x;
     MACROBLOCKD* const              xd      = &x->e_mbd;
     MB_MODE_INFO*                   mbmi    = xd->mi[0];
-    mbmi->tx_size = tx_size; // hsan-txs
+    mbmi->tx_size = tx_size;
     struct macroblock_plane* const  p       = &x->plane[plane];
     struct macroblockd_plane* const pd      = &xd->plane[plane];
     tran_low_t*                     dqcoeff = p->dqcoeff + BLOCK_OFFSET(block);
@@ -1344,7 +1344,7 @@ void av2_foreach_transformed_block_in_plane(const MACROBLOCKD* const xd, BLOCK_S
 // }
 
 // Save the entropy context that av2_set_txb_context() painted over ta[]/tl[] during the encode of one
-// plane. needed to refresh  dc_sign_level_coeff neighbor arrays. Per 4x4 unit TX-partition-correct 
+// plane. needed to refresh  dc_sign_level_coeff neighbor arrays. Per 4x4 unit TX-partition-correct
 // and post-trellis by construction, since that is what these arrays hold.
 static void svt_save_entropy_ctx(ModeDecisionContext* md_ctx, int plane, BLOCK_SIZE plane_bsize,
                                  const ENTROPY_CONTEXT* ta, const ENTROPY_CONTEXT* tl) {
@@ -1458,10 +1458,10 @@ void av2_encode_sb(ModeDecisionContext* md_ctx, AV2_COMMON* cm, MACROBLOCK* x, B
         x->prune_tx_partition = 0; // disable top-N pruning shortcut
 
         assert(is_inter_block(mbmi, xd->tree_type));
-       
+
         // perform the txs search
         av2_pick_recursive_tx_size_type_yrd(cm, x, &rd_stats_txs, plane_bsize, 0, ref_best_rd);
-        
+
         txfm_params->svt_force_dct_luma = 0;
         txfm_params->svt_skip_trellis   = 0;
     }
@@ -1527,7 +1527,7 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
     MACROBLOCKD* const          xd   = &x->e_mbd;
     MB_MODE_INFO* const             mbmi       = xd->mi[0];
     const int                       is_inter   = is_inter_block(mbmi, xd->tree_type);
-    // hsan-txs
+
     xd->mi[0]->tx_size = tx_size;
     struct macroblock_plane* const  p          = &x->plane[plane];
     struct macroblockd_plane* const pd         = &xd->plane[plane];
