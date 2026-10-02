@@ -2271,12 +2271,18 @@ void chroma_complexity_check_pred(ModeDecisionContext* ctx, ModeDecisionCandidat
     }
 }
 
-// Reset the NONE TX partition RD history used by prune_inter_tx_part_rd_eval. Called at the start of each MD
-// stage so that candidates are only compared against candidates of the same block evaluated with the same
-// MD stage settings.
-static void init_txs_none_rd_history(ModeDecisionContext* ctx) {
+// Reset the TXS search history: the NONE TX partition RD history used by prune_inter_tx_part_rd_eval and the
+// best full cost used by adaptive_tx_partition_type_search_idx. Called at the start of each MD stage so that
+// candidates are only compared against candidates of the same block evaluated with the same MD stage settings.
+static void init_txs_stage_history(ModeDecisionContext* ctx) {
+    ctx->txs_best_full_cost = UINT64_MAX;
     if (ctx->txs_ctrls.enabled && ctx->txs_ctrls.prune_inter_tx_part_rd_eval)
         svt_av2_init_top_tx_part_rd_inter(ctx->av2x, ctx->blk_geom->bsize);
+}
+
+// Track the best full cost of the current MD stage (TXS RD budget of the next candidates)
+static INLINE void update_txs_best_full_cost(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf) {
+    ctx->txs_best_full_cost = MIN(ctx->txs_best_full_cost, *cand_bf->full_cost);
 }
 
 static void md_stage_1(PictureControlSet* pcs, ModeDecisionContext* ctx, PictureBufferDesc* input_pic,
@@ -2300,6 +2306,7 @@ static void md_stage_1(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
         const uint32_t               cand_bf_index = ctx->cand_buff_indices[ctx->target_class][cand_cnt];
         ModeDecisionCandidateBuffer* cand_bf       = cand_bf_ptr_array[cand_bf_index];
         av2_full_loop_core(pcs, ctx, cand_bf, input_pic, loc);
+        update_txs_best_full_cost(ctx, cand_bf);
     }
 }
 
@@ -2338,6 +2345,7 @@ static void md_stage_2(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
                                                                                      : 0;
 
         av2_full_loop_core(pcs, ctx, cand_bf, input_pic, loc);
+        update_txs_best_full_cost(ctx, cand_bf);
     }
 }
 
@@ -2399,6 +2407,7 @@ static void md_stage_3(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
         }
 
         av2_full_loop_core(pcs, ctx, cand_bf, input_pic, loc);
+        update_txs_best_full_cost(ctx, cand_bf);
     }
 }
 
@@ -3688,7 +3697,7 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
         best_md_stage_cost = (uint64_t)~0;
     }
     ctx->md_stage = MD_STAGE_1;
-    init_txs_none_rd_history(ctx);
+    init_txs_stage_history(ctx);
     for (cand_class_it = CAND_CLASS_0; cand_class_it < CAND_CLASS_TOTAL; cand_class_it++) {
         //number of next level candidates could not exceed number of curr level candidates
         ctx->md_stage_2_count[cand_class_it] = MIN(ctx->md_stage_1_count[cand_class_it],
@@ -3729,7 +3738,7 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
         best_md_stage_cost = (uint64_t)~0;
     }
     ctx->md_stage = MD_STAGE_2;
-    init_txs_none_rd_history(ctx);
+    init_txs_stage_history(ctx);
     for (cand_class_it = CAND_CLASS_0; cand_class_it < CAND_CLASS_TOTAL; cand_class_it++) {
         //number of next level candidates could not exceed number of curr level candidates
         ctx->md_stage_3_count[cand_class_it] = MIN(ctx->md_stage_2_count[cand_class_it],
@@ -3815,7 +3824,7 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     //    SVT_LOG("");
     //}
 
-    init_txs_none_rd_history(ctx);
+    init_txs_stage_history(ctx);
     md_stage_3(pcs, ctx, input_pic, &loc, ctx->md_stage_3_total_count);
 
     // Full Mode Decision (choose the best mode)
