@@ -115,6 +115,7 @@ typedef struct TxfmSearchParams {
     // SVT: MD-stage controls for the TXS search, which has no ModeDecisionContext.
     int svt_force_dct_luma; // luma TXT search off (mds_do_txt == 0): DCT_DCT only
     int svt_skip_trellis; // RDOQ off (mds_do_rdoq == 0)
+    int svt_restrict_tx_partition_type_search; // TxsControls.restrict_tx_partition_type_search
 } TxfmSearchParams;
 
 typedef struct TxfmSearchInfo {
