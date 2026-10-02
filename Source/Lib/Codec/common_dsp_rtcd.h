@@ -179,7 +179,6 @@ void svt_av2_filter_intra_edge_high_c(uint16_t *p, int32_t sz, int32_t strength)
 RTCD_EXTERN void(*svt_av2_filter_intra_edge_high)(uint16_t *p, int32_t sz, int32_t strength);
 void svt_av2_upsample_intra_edge_c(uint8_t *p, int32_t sz);
 RTCD_EXTERN void(*svt_av2_upsample_intra_edge)(uint8_t *p, int32_t sz);
-void svt_av2_upsample_intra_edge_high_c(uint16_t *p, int32_t sz, int32_t bd);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
 void svt_av2_highbd_dr_prediction_z2_c(uint16_t *dst, ptrdiff_t stride, int32_t bw, int32_t bh, const uint16_t *above, const uint16_t *left, int32_t upsample_above, int32_t upsample_left, int32_t dx, int32_t dy, int32_t bd);
 RTCD_EXTERN void(*svt_av2_highbd_dr_prediction_z2)(uint16_t *dst, ptrdiff_t stride, int32_t bw, int32_t bh, const uint16_t *above, const uint16_t *left, int32_t upsample_above, int32_t upsample_left, int32_t dx, int32_t dy, int32_t bd);

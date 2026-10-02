@@ -54,10 +54,6 @@ typedef struct BlockModeInfo {
     InterInterCompoundData interinter_comp;
     /*! \brief The motion mode used by the inter prediction. */
     MotionMode motion_mode;
-    /*! \brief The type of intra mode used by inter-intra */
-    InterIntraMode interintra_mode;
-    /*! \brief The type of wedge used in interintra mode. */
-    int8_t interintra_wedge_index;
 
     /*****************************************************************************
      * \name Intra Mode Info
@@ -71,8 +67,6 @@ typedef struct BlockModeInfo {
     /*! \brief Chroma from Luma: Index of the alpha Cb and alpha Cr combination */
     uint8_t cfl_alpha_idx;
 
-    uint8_t is_interintra_used : 1;
-    uint8_t use_wedge_interintra : 1;
     /*! \brief Indicates if masked compound is used(1) or not (0). */
     uint8_t comp_group_idx : 1;
 #if !CONFIG_REMOVE_DIST_WTD_COMP

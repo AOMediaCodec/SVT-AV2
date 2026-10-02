@@ -16,10 +16,10 @@
 #include "avm_compat/av2/encoder/compound_type.h"
 // #include "avm_compat/av2/encoder/encoder_alloc.h"
 #include "avm_compat/av2/encoder/model_rd.h"
-// #include "avm_compat/av2/encoder/motion_search_facade.h"
+#include "avm_compat/av2/encoder/motion_search_facade.h"
 #include "avm_compat/av2/encoder/rdopt_utils.h"
 #include "avm_compat/av2/encoder/reconinter_enc.h"
-// #include "avm_compat/av2/encoder/tx_search.h"
+#include "avm_compat/av2/encoder/tx_search.h"
 #include "aom_dsp_rtcd.h"
 #include "common_dsp_rtcd.h"
 #include "avm_compat/config/av2_rtcd.h"
@@ -121,12 +121,14 @@ void svt_avm_model_rd_masked_compound(const MACROBLOCK *const x,
 //   return 0;  // no match result found
 // }
 //
-// static INLINE bool enable_wedge_search(MACROBLOCK *const x,
-//                                        const AV2_COMP *const cpi) {
-//   // Enable wedge search if source variance and edge strength are above
-//   // the thresholds.
-//   return x->source_variance > cpi->sf.inter_sf.disable_wedge_search_var_thresh;
-// }
+static INLINE bool enable_wedge_search(MACROBLOCK *const x /*,
+                                       const AV2_COMP *const cpi*/) {
+  // Enable wedge search if source variance and edge strength are above
+  // the thresholds.
+  // return x->source_variance > cpi->sf.inter_sf.disable_wedge_search_var_thresh;
+  (void)x;
+  return true;
+}
 //
 // static INLINE bool enable_wedge_interinter_search(MACROBLOCK *const x,
 //                                                   const AV2_COMP *const cpi) {
@@ -135,12 +137,12 @@ void svt_avm_model_rd_masked_compound(const MACROBLOCK *const x,
 //          !cpi->sf.inter_sf.disable_interinter_wedge;
 // }
 //
-// static INLINE bool enable_wedge_interintra_search(MACROBLOCK *const x,
-//                                                   const AV2_COMP *const cpi) {
-//   return enable_wedge_search(x, cpi) &&
-//          cpi->oxcf.comp_type_cfg.enable_interintra_wedge &&
-//          !cpi->sf.inter_sf.disable_wedge_interintra_search;
-// }
+static INLINE bool enable_wedge_interintra_search(MACROBLOCK *const x /*,
+                                                  const AV2_COMP *const cpi*/) {
+  return enable_wedge_search(x /*, cpi*/) &&
+         x->svt_ii_enable_interintra_wedge /*cpi->oxcf.comp_type_cfg.enable_interintra_wedge*/ /*&&
+         !cpi->sf.inter_sf.disable_wedge_interintra_search*/;
+}
 //
 // static int8_t estimate_wedge_sign(const AV2_COMP *cpi, const MACROBLOCK *x,
 //                                   const BLOCK_SIZE bsize, const uint16_t *pred0,
@@ -316,50 +318,49 @@ static int64_t pick_wedge(/*const AV2_COMP *const cpi,*/ const MACROBLOCK *const
   return best_rd -
          RDCOST(x->rdmult, get_wedge_cost(bsize, *best_wedge_index, x), 0);
 }
-//
-// // Choose the best wedge index the specified sign
-// static int64_t pick_wedge_fixed_sign(
-//     const AV2_COMP *const cpi, const MACROBLOCK *const x,
-//     const BLOCK_SIZE bsize, const int16_t *const residual1,
-//     const int16_t *const diff10, const int8_t wedge_sign,
-//     int8_t *const best_wedge_index, int8_t *const best_boundary_index,
-//     uint64_t *best_sse) {
-//   const MACROBLOCKD *const xd = &x->e_mbd;
-//
-//   const int bw = block_size_wide[bsize];
-//   const int bh = block_size_high[bsize];
-//   const int N = bw * bh;
-//   assert(N >= 64);
-//   int rate;
-//   int64_t dist;
-//   int64_t rd, best_rd = INT64_MAX;
-//   int8_t wedge_index;
-//   const int8_t wedge_types = get_wedge_types_lookup(bsize);
-//   const uint8_t *mask;
-//   uint64_t sse;
-//   const int bd_round = (xd->bd - 8) * 2;
-//   for (wedge_index = 0; wedge_index < wedge_types; ++wedge_index) {
-//     int k = get_wedge_boundary_type(bsize);
-//     mask = av2_get_all_contiguous_soft_mask(wedge_index, wedge_sign, bsize, k);
-//     sse = av2_wedge_sse_from_residuals(residual1, diff10, mask, N);
-//     sse = ROUND_POWER_OF_TWO(sse, bd_round);
-//
-//     model_rd_sse_fn[MODELRD_TYPE_MASKED_COMPOUND](cpi, x, bsize, 0, sse, N,
-//                                                   &rate, &dist);
-//     rate += get_wedge_cost(bsize, wedge_index, x);
-//     rd = RDCOST(x->rdmult, rate, dist);
-//
-//     if (rd < best_rd) {
-//       *best_wedge_index = wedge_index;
-//       *best_boundary_index = k;
-//       best_rd = rd;
-//       *best_sse = sse;
-//     }
-//   }
-//   return best_rd -
-//          RDCOST(x->rdmult, get_wedge_cost(bsize, *best_wedge_index, x), 0);
-// }
-//
+
+// Choose the best wedge index the specified sign
+static int64_t pick_wedge_fixed_sign(
+    /*const AV2_COMP *const cpi,*/ const MACROBLOCK *const x,
+    const BLOCK_SIZE bsize, const int16_t *const residual1,
+    const int16_t *const diff10, const int8_t wedge_sign,
+    int8_t *const best_wedge_index, int8_t *const best_boundary_index,
+    uint64_t *best_sse) {
+  const MACROBLOCKD *const xd = &x->e_mbd;
+
+  const int bw = block_size_wide[bsize];
+  const int bh = block_size_high[bsize];
+  const int N = bw * bh;
+  assert(N >= 64);
+  int rate;
+  int64_t dist;
+  int64_t rd, best_rd = INT64_MAX;
+  int8_t wedge_index;
+  const int8_t wedge_types = get_wedge_types_lookup(bsize);
+  const uint8_t *mask;
+  uint64_t sse;
+  const int bd_round = (xd->bd - 8) * 2;
+  for (wedge_index = 0; wedge_index < wedge_types; ++wedge_index) {
+    int k = get_wedge_boundary_type(bsize);
+    mask = av2_get_all_contiguous_soft_mask(wedge_index, wedge_sign, bsize, k);
+    sse = av2_wedge_sse_from_residuals(residual1, diff10, mask, N);
+    sse = ROUND_POWER_OF_TWO(sse, bd_round);
+
+    model_rd_sse_fn[MODELRD_TYPE_MASKED_COMPOUND](/*cpi,*/ x, bsize, 0, sse, N,
+                                                  &rate, &dist);
+    rate += get_wedge_cost(bsize, wedge_index, x);
+    rd = RDCOST(x->rdmult, rate, dist);
+
+    if (rd < best_rd) {
+      *best_wedge_index = wedge_index;
+      *best_boundary_index = k;
+      best_rd = rd;
+      *best_sse = sse;
+    }
+  }
+  return best_rd -
+         RDCOST(x->rdmult, get_wedge_cost(bsize, *best_wedge_index, x), 0);
+}
 
 /*static*/ int64_t pick_interinter_wedge(
     /*const AV2_COMP *const cpi,*/ MACROBLOCK *const x, const BLOCK_SIZE bsize,
@@ -455,38 +456,40 @@ static int64_t pick_wedge(/*const AV2_COMP *const cpi,*/ const MACROBLOCK *const
   }
   return best_rd;
 }
-//
-// static int64_t pick_interintra_wedge(const AV2_COMP *const cpi,
-//                                      const MACROBLOCK *const x,
-//                                      const BLOCK_SIZE bsize,
-//                                      const uint16_t *const p0,
-//                                      const uint16_t *const p1) {
-//   const MACROBLOCKD *const xd = &x->e_mbd;
-//   MB_MODE_INFO *const mbmi = xd->mi[0];
-//   assert(av2_is_wedge_used(bsize));
-//   assert(cpi->common.features.enabled_motion_modes & (1 << INTERINTRA));
-//
-//   const struct buf_2d *const src = &x->plane[0].src;
-//   const int bw = block_size_wide[bsize];
-//   const int bh = block_size_high[bsize];
-//   DECLARE_ALIGNED(32, int16_t, residual1[MAX_SB_SQUARE]);  // src - pred1
-//   DECLARE_ALIGNED(32, int16_t, diff10[MAX_SB_SQUARE]);     // pred1 - pred0
-//
-//   avm_highbd_subtract_block(bh, bw, residual1, bw, src->buf, src->stride, p1,
-//                             bw, xd->bd);
-//   avm_highbd_subtract_block(bh, bw, diff10, bw, p1, bw, p0, bw, xd->bd);
-//
-//   int8_t wedge_index = -1;
-//   int8_t boundary_index = -1;
-//   uint64_t sse;
-//   int64_t rd = pick_wedge_fixed_sign(cpi, x, bsize, residual1, diff10, 0,
-//                                      &wedge_index, &boundary_index, &sse);
-//
-//   mbmi->interintra_wedge_index = wedge_index;
-//   mbmi->wedge_boundary_index = boundary_index;
-//   return rd;
-// }
-//
+
+static int64_t pick_interintra_wedge(const AV2_COMMON *const cm /*const AV2_COMP *const cpi*/,
+                                     const MACROBLOCK *const x,
+                                     const BLOCK_SIZE bsize,
+                                     const uint16_t *const p0,
+                                     const uint16_t *const p1) {
+  const MACROBLOCKD *const xd = &x->e_mbd;
+  MB_MODE_INFO *const mbmi = xd->mi[0];
+  assert(av2_is_wedge_used(bsize));
+  // assert(cpi->common.features.enabled_motion_modes & (1 << INTERINTRA));
+  assert(cm->features.enabled_motion_modes & (1 << INTERINTRA));
+  (void)cm;
+
+  const struct buf_2d *const src = &x->plane[0].src;
+  const int bw = block_size_wide[bsize];
+  const int bh = block_size_high[bsize];
+  DECLARE_ALIGNED(32, int16_t, residual1[MAX_SB_SQUARE]);  // src - pred1
+  DECLARE_ALIGNED(32, int16_t, diff10[MAX_SB_SQUARE]);     // pred1 - pred0
+
+  avm_highbd_subtract_block(bh, bw, residual1, bw, src->buf, src->stride, p1,
+                            bw, xd->bd);
+  avm_highbd_subtract_block(bh, bw, diff10, bw, p1, bw, p0, bw, xd->bd);
+
+  int8_t wedge_index = -1;
+  int8_t boundary_index = -1;
+  uint64_t sse;
+  int64_t rd = pick_wedge_fixed_sign(/*cpi,*/ x, bsize, residual1, diff10, 0,
+                                     &wedge_index, &boundary_index, &sse);
+
+  mbmi->interintra_wedge_index = wedge_index;
+  mbmi->wedge_boundary_index = boundary_index;
+  return rd;
+}
+
 /*static AVM_INLINE*/ void get_inter_predictor_masked_compound_y(
     MACROBLOCK *x, const BLOCK_SIZE bsize, uint16_t *pred0, uint16_t *pred1,
     int16_t *residual1, int16_t *diff10, int stride) {
@@ -502,424 +505,442 @@ static int64_t pick_wedge(/*const AV2_COMP *const cpi,*/ const MACROBLOCK *const
                             bw, xd->bd);
   avm_highbd_subtract_block(bh, bw, diff10, bw, pred1, bw, pred0, bw, xd->bd);
 }
-//
-// // Computes the rd cost for the given interintra mode and updates the best
-// static INLINE void compute_best_interintra_mode(
-//     const AV2_COMP *const cpi, MB_MODE_INFO *mbmi, MACROBLOCKD *xd,
-//     MACROBLOCK *const x, const int *const interintra_mode_cost,
-//     const BUFFER_SET *orig_dst, uint16_t *intrapred, const uint16_t *tmp_buf,
-//     INTERINTRA_MODE *best_interintra_mode, int64_t *best_interintra_rd,
-//     INTERINTRA_MODE interintra_mode, BLOCK_SIZE bsize) {
-//   const AV2_COMMON *const cm = &cpi->common;
-//   int rate, skip_txfm_sb;
-//   int64_t dist, skip_sse_sb;
-//   const int bw = block_size_wide[bsize];
-//   mbmi->interintra_mode = interintra_mode;
-//
-//   assert(is_interintra_mode(mbmi));
-//   assert(mbmi->ref_frame[1] == NONE_FRAME);
-//
-//   int rmode = interintra_mode_cost[interintra_mode];
-//   av2_build_intra_predictors_for_interintra(cm, xd, 0, orig_dst, intrapred, bw);
-//   av2_combine_interintra(xd, bsize, 0, tmp_buf, bw, intrapred, bw);
-//   model_rd_sb_fn[MODELRD_TYPE_INTERINTRA](cpi, bsize, x, xd, 0, 0, &rate, &dist,
-//                                           &skip_txfm_sb, &skip_sse_sb, NULL,
-//                                           NULL, NULL);
-//   int64_t rd = RDCOST(x->rdmult, rate + rmode, dist);
-//   if (rd < *best_interintra_rd) {
-//     *best_interintra_rd = rd;
-//     *best_interintra_mode = mbmi->interintra_mode;
-//   }
-// }
-//
-// static int64_t estimate_yrd_for_sb(const AV2_COMP *const cpi, BLOCK_SIZE bs,
-//                                    MACROBLOCK *x, int64_t ref_best_rd,
-//                                    RD_STATS *rd_stats) {
-//   MACROBLOCKD *const xd = &x->e_mbd;
-//
-//   if (ref_best_rd < 0) return INT64_MAX;
-//   x->rd_model = LOW_TXFM_RD;
-//   const int skip_trellis = (cpi->optimize_seg_arr[xd->mi[0]->segment_id] ==
-//                             NO_ESTIMATE_YRD_TRELLIS_OPT);
-//   MB_MODE_INFO *mbmi = xd->mi[0];
-//   memset(mbmi->tx_partition_type, TX_PARTITION_NONE,
-//          sizeof(mbmi->tx_partition_type));
-//   const int64_t rd =
-//       av2_uniform_txfm_yrd(cpi, x, rd_stats, ref_best_rd, bs,
-//                            max_txsize_rect_lookup[bs], FTXS_NONE, skip_trellis);
-//   x->rd_model = FULL_TXFM_RD;
-//   if (rd != INT64_MAX) {
-//     const int skip_ctx = av2_get_skip_txfm_context(xd);
-//     if (rd_stats->skip_txfm) {
-//       const int s1 = x->mode_costs->skip_txfm_cost[skip_ctx][1];
-//       rd_stats->rate = s1;
-//     } else {
-//       const int s0 = x->mode_costs->skip_txfm_cost[skip_ctx][0];
-//       rd_stats->rate += s0;
-//     }
-//   }
-//   return rd;
-// }
-//
-// // Computes the rd_threshold for smooth interintra rd search.
-// static AVM_INLINE int64_t compute_rd_thresh(MACROBLOCK *const x,
-//                                             int total_mode_rate,
-//                                             int64_t ref_best_rd) {
-//   const int64_t rd_thresh = get_rd_thresh_from_best_rd(
-//       ref_best_rd, (1 << INTER_INTRA_RD_THRESH_SHIFT),
-//       INTER_INTRA_RD_THRESH_SCALE);
-//   const int64_t mode_rd = RDCOST(x->rdmult, total_mode_rate, 0);
-//   return (rd_thresh - mode_rd);
-// }
-//
-// // Computes the best wedge interintra mode
-// static AVM_INLINE int64_t compute_best_wedge_interintra(
-//     const AV2_COMP *const cpi, MB_MODE_INFO *mbmi, MACROBLOCKD *xd,
-//     MACROBLOCK *const x, const int *const interintra_mode_cost,
-//     const BUFFER_SET *orig_dst, uint16_t *intrapred, uint16_t *tmp_buf_,
-//     int *best_mode, int *best_wedge_index, int *best_boundary_index,
-//     BLOCK_SIZE bsize) {
-//   const AV2_COMMON *const cm = &cpi->common;
-//   const int bw = block_size_wide[bsize];
-//   int64_t best_interintra_rd_wedge = INT64_MAX;
-//   int64_t best_total_rd = INT64_MAX;
-//   for (INTERINTRA_MODE mode = 0; mode < INTERINTRA_MODES; ++mode) {
-//     mbmi->interintra_mode = mode;
-//     assert(IMPLIES(!mbmi->warp_inter_intra, mbmi->motion_mode == INTERINTRA));
-//     assert(IMPLIES(mbmi->warp_inter_intra, mbmi->motion_mode >= WARP_CAUSAL));
-//     assert(mbmi->ref_frame[1] == NONE_FRAME);
-//     av2_build_intra_predictors_for_interintra(cm, xd, 0, orig_dst, intrapred,
-//                                               bw);
-//     int64_t rd = pick_interintra_wedge(cpi, x, bsize, intrapred, tmp_buf_);
-//     const int rate_overhead =
-//         interintra_mode_cost[mode] +
-//         get_wedge_cost(bsize, mbmi->interintra_wedge_index, x);
-//     const int64_t total_rd = rd + RDCOST(x->rdmult, rate_overhead, 0);
-//     if (total_rd < best_total_rd) {
-//       best_total_rd = total_rd;
-//       best_interintra_rd_wedge = rd;
-//       *best_mode = mbmi->interintra_mode;
-//       *best_wedge_index = mbmi->interintra_wedge_index;
-//       *best_boundary_index = mbmi->wedge_boundary_index;
-//     }
-//   }
-//   return best_interintra_rd_wedge;
-// }
-//
-// static int handle_smooth_inter_intra_mode(
-//     const AV2_COMP *const cpi, MACROBLOCK *const x, BLOCK_SIZE bsize,
-//     MB_MODE_INFO *mbmi, int64_t ref_best_rd, int *rate_mv,
-//     INTERINTRA_MODE *best_interintra_mode, int64_t *best_rd,
-//     int *best_mode_rate, const BUFFER_SET *orig_dst, uint16_t *tmp_buf,
-//     uint16_t *intrapred, HandleInterModeArgs *args) {
-//   MACROBLOCKD *xd = &x->e_mbd;
-//   const ModeCosts *mode_costs = x->mode_costs;
-//   const int *const interintra_mode_cost =
-//       mode_costs->interintra_mode_cost[size_group_lookup[bsize]];
-//   const AV2_COMMON *const cm = &cpi->common;
-//   const int bw = block_size_wide[bsize];
-//
-//   mbmi->use_wedge_interintra = 0;
-//
-//   if (cpi->sf.inter_sf.reuse_inter_intra_mode == 0 ||
-//       *best_interintra_mode == INTERINTRA_MODES) {
-//     int64_t best_interintra_rd = INT64_MAX;
-//     for (INTERINTRA_MODE cur_mode = 0; cur_mode < INTERINTRA_MODES;
-//          ++cur_mode) {
-//       if ((!cpi->oxcf.intra_mode_cfg.enable_smooth_intra ||
-//            cpi->sf.intra_sf.disable_smooth_intra) &&
-//           cur_mode == II_SMOOTH_PRED)
-//         continue;
-//       compute_best_interintra_mode(
-//           cpi, mbmi, xd, x, interintra_mode_cost, orig_dst, intrapred, tmp_buf,
-//           best_interintra_mode, &best_interintra_rd, cur_mode, bsize);
-//     }
-//     args->inter_intra_mode[mbmi->ref_frame[0]] = *best_interintra_mode;
-//   }
-//   assert(IMPLIES(!cpi->oxcf.comp_type_cfg.enable_smooth_interintra ||
-//                      cpi->sf.inter_sf.disable_smooth_interintra,
-//                  *best_interintra_mode != II_SMOOTH_PRED));
-//   // Recompute prediction if required
-//   bool interintra_mode_reuse = cpi->sf.inter_sf.reuse_inter_intra_mode ||
-//                                *best_interintra_mode != INTERINTRA_MODES;
-//   if (interintra_mode_reuse || *best_interintra_mode != INTERINTRA_MODES - 1) {
-//     mbmi->interintra_mode = *best_interintra_mode;
-//     av2_build_intra_predictors_for_interintra(cm, xd, 0, orig_dst, intrapred,
-//                                               bw);
-//     av2_combine_interintra(xd, bsize, 0, tmp_buf, bw, intrapred, bw);
-//   }
-//
-//   // Compute rd cost for best smooth_interintra
-//   RD_STATS rd_stats;
-//   const int is_wedge_used = av2_is_wedge_used(bsize);
-//   int rmode = interintra_mode_cost[*best_interintra_mode] +
-//               (is_wedge_used ? mode_costs->wedge_interintra_cost[0] : 0);
-//
-//   const int total_mode_rate = rmode + *rate_mv;
-//   const int64_t rd_thresh = compute_rd_thresh(x, total_mode_rate, ref_best_rd);
-//   int64_t rd = estimate_yrd_for_sb(cpi, bsize, x, rd_thresh, &rd_stats);
-//   if (rd != INT64_MAX) {
-//     rd = RDCOST(x->rdmult, total_mode_rate + rd_stats.rate, rd_stats.dist);
-//   } else {
-//     return IGNORE_MODE;
-//   }
-//   *best_rd = rd;
-//   *best_mode_rate = rmode;
-//   // Return early if best rd not good enough
-//   if (ref_best_rd < INT64_MAX &&
-//       (*best_rd >> INTER_INTRA_RD_THRESH_SHIFT) * INTER_INTRA_RD_THRESH_SCALE >
-//           ref_best_rd) {
-//     return IGNORE_MODE;
-//   }
-//   return 0;
-// }
-//
-// static int handle_wedge_inter_intra_mode(
-//     const AV2_COMP *const cpi, MACROBLOCK *const x, BLOCK_SIZE bsize,
-//     MB_MODE_INFO *mbmi, int *rate_mv, INTERINTRA_MODE *best_interintra_mode,
-//     int64_t *best_rd, const BUFFER_SET *orig_dst, uint16_t *tmp_buf_,
-//     uint16_t *tmp_buf, uint16_t *intrapred_, uint16_t *intrapred,
-//     HandleInterModeArgs *args, int *tmp_rate_mv, int *rate_overhead,
-//     int_mv *tmp_mv, int64_t best_rd_no_wedge) {
-//   MACROBLOCKD *xd = &x->e_mbd;
-//   const ModeCosts *mode_costs = x->mode_costs;
-//   const int *const interintra_mode_cost =
-//       mode_costs->interintra_mode_cost[size_group_lookup[bsize]];
-//   const AV2_COMMON *const cm = &cpi->common;
-//   const int bw = block_size_wide[bsize];
-//   const int try_smooth_interintra =
-//       cpi->oxcf.comp_type_cfg.enable_smooth_interintra &&
-//       !cpi->sf.inter_sf.disable_smooth_interintra;
-//
-//   mbmi->use_wedge_interintra = 1;
-//   assert(IMPLIES(!mbmi->warp_inter_intra, mbmi->motion_mode == INTERINTRA));
-//   assert(IMPLIES(mbmi->warp_inter_intra, mbmi->motion_mode >= WARP_CAUSAL));
-//   assert(mbmi->ref_frame[1] == NONE_FRAME);
-//
-//   if (!cpi->sf.inter_sf.fast_interintra_wedge_search) {
-//     // Exhaustive search of all wedge and mode combinations.
-//     int best_mode = 0;
-//     int best_wedge_index = 0;
-//     int best_boundary_index = 0;
-//     *best_rd = compute_best_wedge_interintra(
-//         cpi, mbmi, xd, x, interintra_mode_cost, orig_dst, intrapred_, tmp_buf_,
-//         &best_mode, &best_wedge_index, &best_boundary_index, bsize);
-//     mbmi->interintra_mode = best_mode;
-//     mbmi->interintra_wedge_index = best_wedge_index;
-//     mbmi->wedge_boundary_index = best_boundary_index;
-//     if (best_mode != INTERINTRA_MODES - 1) {
-//       av2_build_intra_predictors_for_interintra(cm, xd, 0, orig_dst, intrapred,
-//                                                 bw);
-//     }
-//   } else if (!try_smooth_interintra) {
-//     if (*best_interintra_mode == INTERINTRA_MODES) {
-//       mbmi->interintra_mode = INTERINTRA_MODES - 1;
-//       *best_interintra_mode = INTERINTRA_MODES - 1;
-//       av2_build_intra_predictors_for_interintra(cm, xd, 0, orig_dst, intrapred,
-//                                                 bw);
-//       // Pick wedge mask based on INTERINTRA_MODES - 1
-//       *best_rd = pick_interintra_wedge(cpi, x, bsize, intrapred_, tmp_buf_);
-//       // Find the best interintra mode for the chosen wedge mask
-//       for (INTERINTRA_MODE cur_mode = 0; cur_mode < INTERINTRA_MODES;
-//            ++cur_mode) {
-//         compute_best_interintra_mode(
-//             cpi, mbmi, xd, x, interintra_mode_cost, orig_dst, intrapred,
-//             tmp_buf, best_interintra_mode, best_rd, cur_mode, bsize);
-//       }
-//       args->inter_intra_mode[mbmi->ref_frame[0]] = *best_interintra_mode;
-//       mbmi->interintra_mode = *best_interintra_mode;
-//
-//       // Recompute prediction if required
-//       if (*best_interintra_mode != INTERINTRA_MODES - 1) {
-//         av2_build_intra_predictors_for_interintra(cm, xd, 0, orig_dst,
-//                                                   intrapred, bw);
-//       }
-//     } else {
-//       // Pick wedge mask for the best interintra mode (reused)
-//       mbmi->interintra_mode = *best_interintra_mode;
-//       av2_build_intra_predictors_for_interintra(cm, xd, 0, orig_dst, intrapred,
-//                                                 bw);
-//       *best_rd = pick_interintra_wedge(cpi, x, bsize, intrapred_, tmp_buf_);
-//     }
-//   } else {
-//     // Pick wedge mask for the best interintra mode from smooth_interintra
-//     *best_rd = pick_interintra_wedge(cpi, x, bsize, intrapred_, tmp_buf_);
-//   }
-//
-//   *rate_overhead = interintra_mode_cost[mbmi->interintra_mode] +
-//                    get_wedge_cost(bsize, mbmi->interintra_wedge_index, x) +
-//                    mode_costs->wedge_interintra_cost[1];
-//   *best_rd += RDCOST(x->rdmult, *rate_overhead + *rate_mv, 0);
-//
-//   int64_t rd = INT64_MAX;
-//   const int_mv mv0 = mbmi->mv[0];
-//   // Refine motion vector for NEWMV case.
-//   if (have_newmv_in_inter_mode(mbmi->mode) && !mbmi->warp_inter_intra) {
-//     int rate_sum, skip_txfm_sb;
-//     int64_t dist_sum, skip_sse_sb;
-//     // get negative of mask
-//     const uint8_t *mask = av2_get_all_contiguous_soft_mask(
-//         mbmi->interintra_wedge_index, 1, bsize, mbmi->wedge_boundary_index);
-//     av2_compound_single_motion_search(cpi, x, bsize, &tmp_mv->as_mv,
-//                                       &tmp_mv->as_mv, intrapred, mask, bw,
-//                                       tmp_rate_mv, 0);
-//     if (mbmi->mv[0].as_int != tmp_mv->as_int) {
-//       mbmi->mv[0].as_int = tmp_mv->as_int;
-//       // Set ref_frame[1] to NONE_FRAME temporarily so that the intra
-//       // predictor is not calculated again in av2_enc_build_inter_predictor().
-//
-//       mbmi->motion_mode = SIMPLE_TRANSLATION;
-//       const int mi_row = xd->mi_row;
-//       const int mi_col = xd->mi_col;
-//       av2_enc_build_inter_predictor(cm, xd, mi_row, mi_col, orig_dst, bsize,
-//                                     AVM_PLANE_Y, AVM_PLANE_Y);
-//       mbmi->motion_mode = INTERINTRA;
-//       av2_combine_interintra(xd, bsize, 0, xd->plane[AVM_PLANE_Y].dst.buf,
-//                              xd->plane[AVM_PLANE_Y].dst.stride, intrapred, bw);
-//       model_rd_sb_fn[MODELRD_TYPE_MASKED_COMPOUND](
-//           cpi, bsize, x, xd, 0, 0, &rate_sum, &dist_sum, &skip_txfm_sb,
-//           &skip_sse_sb, NULL, NULL, NULL);
-//       rd =
-//           RDCOST(x->rdmult, *tmp_rate_mv + *rate_overhead + rate_sum, dist_sum);
-//     }
-//   }
-//   if (rd >= *best_rd) {
-//     tmp_mv->as_int = mv0.as_int;
-//     *tmp_rate_mv = *rate_mv;
-//     av2_combine_interintra(xd, bsize, 0, tmp_buf, bw, intrapred, bw);
-//   }
-//   // Evaluate closer to true rd
-//   RD_STATS rd_stats;
-//   const int64_t mode_rd = RDCOST(x->rdmult, *rate_overhead + *tmp_rate_mv, 0);
-//   const int64_t tmp_rd_thresh = best_rd_no_wedge - mode_rd;
-//   rd = estimate_yrd_for_sb(cpi, bsize, x, tmp_rd_thresh, &rd_stats);
-//   if (rd != INT64_MAX) {
-//     rd = RDCOST(x->rdmult, *rate_overhead + *tmp_rate_mv + rd_stats.rate,
-//                 rd_stats.dist);
-//   } else {
-//     if (*best_rd == INT64_MAX) return IGNORE_MODE;
-//   }
-//   *best_rd = rd;
-//   return 0;
-// }
-//
-// int av2_handle_inter_intra_mode(const AV2_COMP *const cpi, MACROBLOCK *const x,
-//                                 BLOCK_SIZE bsize, MB_MODE_INFO *mbmi,
-//                                 HandleInterModeArgs *args, int64_t ref_best_rd,
-//                                 int *rate_mv, int *tmp_rate2,
-//                                 const BUFFER_SET *orig_dst) {
-//   const MOTION_MODE org_motion_mode = mbmi->motion_mode;
-//   const MOTION_MODE org_warp_inter_intra = mbmi->warp_inter_intra;
-//   const int try_smooth_interintra =
-//       cpi->oxcf.comp_type_cfg.enable_smooth_interintra &&
-//       !cpi->sf.inter_sf.disable_smooth_interintra;
-//
-//   const int is_wedge_used = av2_is_wedge_used(bsize);
-//   const int try_wedge_interintra =
-//       is_wedge_used && enable_wedge_interintra_search(x, cpi);
-//
-//   const AV2_COMMON *const cm = &cpi->common;
-//   MACROBLOCKD *xd = &x->e_mbd;
-//   const int bw = block_size_wide[bsize];
-//   DECLARE_ALIGNED(16, uint16_t, tmp_buf[MAX_INTERINTRA_SB_SQUARE]);
-//   DECLARE_ALIGNED(16, uint16_t, intrapred[MAX_INTERINTRA_SB_SQUARE]);
-//   const int mi_row = xd->mi_row;
-//   const int mi_col = xd->mi_col;
-//
-//   // Single reference inter prediction
-//   // Only generate inter part of inter-intra
-//   mbmi->motion_mode =
-//       org_warp_inter_intra ? org_motion_mode : SIMPLE_TRANSLATION;
-//
-//   mbmi->warp_inter_intra = 0;
-//   xd->plane[0].dst.buf = tmp_buf;
-//   xd->plane[0].dst.stride = bw;
-//   av2_enc_build_inter_predictor(cm, xd, mi_row, mi_col, orig_dst, bsize,
-//                                 AVM_PLANE_Y, AVM_PLANE_Y);
-//   const int num_planes = av2_num_planes(cm);
-//
-//   // Restore the buffers for intra prediction
-//   restore_dst_buf(xd, *orig_dst, num_planes);
-//
-//   mbmi->warp_inter_intra = org_warp_inter_intra;
-//
-//   mbmi->motion_mode = org_motion_mode;
-//   assert(mbmi->ref_frame[1] == NONE_FRAME);
-//
-//   INTERINTRA_MODE best_interintra_mode =
-//       args->inter_intra_mode[mbmi->ref_frame[0]];
-//
-//   if (mbmi->warp_inter_intra) {
-//     best_interintra_mode = INTERINTRA_MODES;
-//   }
-//
-//   // Compute smooth_interintra
-//   int64_t best_interintra_rd_nowedge = INT64_MAX;
-//   int best_mode_rate = INT_MAX;
-//   if (try_smooth_interintra) {
-//     int ret = handle_smooth_inter_intra_mode(
-//         cpi, x, bsize, mbmi, ref_best_rd, rate_mv, &best_interintra_mode,
-//         &best_interintra_rd_nowedge, &best_mode_rate, orig_dst, tmp_buf,
-//         intrapred, args);
-//     if (ret == IGNORE_MODE) {
-//       return IGNORE_MODE;
-//     }
-//   }
-//
-//   assert(IMPLIES(!mbmi->warp_inter_intra, mbmi->motion_mode == INTERINTRA));
-//   assert(IMPLIES(mbmi->warp_inter_intra, mbmi->motion_mode >= WARP_CAUSAL));
-//   assert(mbmi->ref_frame[1] == NONE_FRAME);
-//
-//   // Compute wedge interintra
-//   int64_t best_interintra_rd_wedge = INT64_MAX;
-//   const int_mv mv0 = mbmi->mv[0];
-//   int_mv tmp_mv = mv0;
-//   int tmp_rate_mv = 0;
-//   int rate_overhead = 0;
-//   if (try_wedge_interintra) {
-//     int ret = handle_wedge_inter_intra_mode(
-//         cpi, x, bsize, mbmi, rate_mv, &best_interintra_mode,
-//         &best_interintra_rd_wedge, orig_dst, tmp_buf, tmp_buf, intrapred,
-//         intrapred, args, &tmp_rate_mv, &rate_overhead, &tmp_mv,
-//         best_interintra_rd_nowedge);
-//     if (ret == IGNORE_MODE) {
-//       return IGNORE_MODE;
-//     }
-//   }
-//
-//   if (best_interintra_rd_nowedge == INT64_MAX &&
-//       best_interintra_rd_wedge == INT64_MAX) {
-//     return IGNORE_MODE;
-//   }
-//
-//   assert(org_motion_mode == mbmi->motion_mode);
-//   assert(org_warp_inter_intra == mbmi->warp_inter_intra);
-//
-//   if (best_interintra_rd_wedge < best_interintra_rd_nowedge) {
-//     mbmi->mv[0].as_int = tmp_mv.as_int;
-//     *tmp_rate2 += tmp_rate_mv - *rate_mv;
-//     *rate_mv = tmp_rate_mv;
-//     best_mode_rate = rate_overhead;
-//   } else if (try_smooth_interintra && try_wedge_interintra) {
-//     // If smooth was best, but we over-wrote the values when evaluating the
-//     // wedge mode, we need to recompute the smooth values.
-//     mbmi->use_wedge_interintra = 0;
-//     mbmi->interintra_mode = best_interintra_mode;
-//     mbmi->mv[0].as_int = mv0.as_int;
-//     if (!mbmi->warp_inter_intra) {
-//       av2_enc_build_inter_predictor(cm, xd, mi_row, mi_col, orig_dst, bsize,
-//                                     AVM_PLANE_Y, AVM_PLANE_Y);
-//     }
-//   }
-//   *tmp_rate2 += best_mode_rate;
-//
-//   if (num_planes > 1 && !mbmi->warp_inter_intra) {
-//     av2_enc_build_inter_predictor(cm, xd, mi_row, mi_col, orig_dst, bsize,
-//                                   AVM_PLANE_U, num_planes - 1);
-//   }
-//   return 0;
-// }
-//
+
+// Computes the rd cost for the given interintra mode and updates the best
+static INLINE void compute_best_interintra_mode(
+    const AV2_COMMON *const cm /*const AV2_COMP *const cpi*/, MB_MODE_INFO *mbmi, MACROBLOCKD *xd,
+    MACROBLOCK *const x, const int *const interintra_mode_cost,
+    const BUFFER_SET *orig_dst, uint16_t *intrapred, const uint16_t *tmp_buf,
+    INTERINTRA_MODE *best_interintra_mode, int64_t *best_interintra_rd,
+    INTERINTRA_MODE interintra_mode, BLOCK_SIZE bsize) {
+  // const AV2_COMMON *const cm = &cpi->common;
+  int rate, skip_txfm_sb;
+  int64_t dist, skip_sse_sb;
+  const int bw = block_size_wide[bsize];
+  mbmi->interintra_mode = interintra_mode;
+
+  assert(is_interintra_mode(mbmi));
+  assert(mbmi->ref_frame[1] == NONE_FRAME);
+
+  int rmode = interintra_mode_cost[interintra_mode];
+  // av2_build_intra_predictors_for_interintra(cm, xd, 0, orig_dst, intrapred, bw);
+  av2_build_intra_predictors_for_interintra(cm, xd, 0, orig_dst, intrapred, bw,
+                                            xd->interintra_top_neigh[0],
+                                            xd->interintra_left_neigh[0]);
+  av2_combine_interintra(xd, bsize, 0, tmp_buf, bw, intrapred, bw);
+  model_rd_sb_fn[MODELRD_TYPE_INTERINTRA](cm /*cpi*/, bsize, x, xd, 0, 0, &rate, &dist,
+                                          &skip_txfm_sb, &skip_sse_sb, NULL,
+                                          NULL, NULL);
+  int64_t rd = RDCOST(x->rdmult, rate + rmode, dist);
+  if (rd < *best_interintra_rd) {
+    *best_interintra_rd = rd;
+    *best_interintra_mode = mbmi->interintra_mode;
+  }
+}
+
+static int64_t estimate_yrd_for_sb(const AV2_COMMON *const cm /*const AV2_COMP *const cpi*/, BLOCK_SIZE bs,
+                                   MACROBLOCK *x, int64_t ref_best_rd,
+                                   RD_STATS *rd_stats) {
+  MACROBLOCKD *const xd = &x->e_mbd;
+
+  if (ref_best_rd < 0) return INT64_MAX;
+  x->rd_model = LOW_TXFM_RD;
+  // const int skip_trellis = (cpi->optimize_seg_arr[xd->mi[0]->segment_id] ==
+  //                           NO_ESTIMATE_YRD_TRELLIS_OPT);
+  const int skip_trellis = 1;
+  MB_MODE_INFO *mbmi = xd->mi[0];
+  memset(mbmi->tx_partition_type, TX_PARTITION_NONE,
+         sizeof(mbmi->tx_partition_type));
+  const int64_t rd =
+      av2_uniform_txfm_yrd(cm /*cpi*/, x, rd_stats, ref_best_rd, bs,
+                           max_txsize_rect_lookup[bs], FTXS_NONE, skip_trellis);
+  x->rd_model = FULL_TXFM_RD;
+  if (rd != INT64_MAX) {
+    const int skip_ctx = av2_get_skip_txfm_context(xd);
+    if (rd_stats->skip_txfm) {
+      const int s1 = x->mode_costs->skip_txfm_cost[skip_ctx][1];
+      rd_stats->rate = s1;
+    } else {
+      const int s0 = x->mode_costs->skip_txfm_cost[skip_ctx][0];
+      rd_stats->rate += s0;
+    }
+  }
+  return rd;
+}
+
+// Computes the rd_threshold for smooth interintra rd search.
+static AVM_INLINE int64_t compute_rd_thresh(MACROBLOCK *const x,
+                                            int total_mode_rate,
+                                            int64_t ref_best_rd) {
+  const int64_t rd_thresh = get_rd_thresh_from_best_rd(
+      ref_best_rd, (1 << INTER_INTRA_RD_THRESH_SHIFT),
+      INTER_INTRA_RD_THRESH_SCALE);
+  const int64_t mode_rd = RDCOST(x->rdmult, total_mode_rate, 0);
+  return (rd_thresh - mode_rd);
+}
+
+// Computes the best wedge interintra mode
+static AVM_INLINE int64_t compute_best_wedge_interintra(
+    const AV2_COMMON *const cm /*const AV2_COMP *const cpi*/, MB_MODE_INFO *mbmi, MACROBLOCKD *xd,
+    MACROBLOCK *const x, const int *const interintra_mode_cost,
+    const BUFFER_SET *orig_dst, uint16_t *intrapred, uint16_t *tmp_buf_,
+    int *best_mode, int *best_wedge_index, int *best_boundary_index,
+    BLOCK_SIZE bsize) {
+  // const AV2_COMMON *const cm = &cpi->common;
+  const int bw = block_size_wide[bsize];
+  int64_t best_interintra_rd_wedge = INT64_MAX;
+  int64_t best_total_rd = INT64_MAX;
+  for (INTERINTRA_MODE mode = 0; mode < INTERINTRA_MODES; ++mode) {
+    mbmi->interintra_mode = mode;
+    assert(IMPLIES(!mbmi->warp_inter_intra, mbmi->motion_mode == INTERINTRA));
+    assert(IMPLIES(mbmi->warp_inter_intra, mbmi->motion_mode >= WARP_CAUSAL));
+    assert(mbmi->ref_frame[1] == NONE_FRAME);
+    av2_build_intra_predictors_for_interintra(cm, xd, 0, orig_dst, intrapred,
+                                              // bw);
+                                              bw, xd->interintra_top_neigh[0],
+                                              xd->interintra_left_neigh[0]);
+    int64_t rd = pick_interintra_wedge(cm /*cpi*/, x, bsize, intrapred, tmp_buf_);
+    const int rate_overhead =
+        interintra_mode_cost[mode] +
+        get_wedge_cost(bsize, mbmi->interintra_wedge_index, x);
+    const int64_t total_rd = rd + RDCOST(x->rdmult, rate_overhead, 0);
+    if (total_rd < best_total_rd) {
+      best_total_rd = total_rd;
+      best_interintra_rd_wedge = rd;
+      *best_mode = mbmi->interintra_mode;
+      *best_wedge_index = mbmi->interintra_wedge_index;
+      *best_boundary_index = mbmi->wedge_boundary_index;
+    }
+  }
+  return best_interintra_rd_wedge;
+}
+
+static int handle_smooth_inter_intra_mode(
+    const AV2_COMMON *const cm /*const AV2_COMP *const cpi*/, MACROBLOCK *const x, BLOCK_SIZE bsize,
+    MB_MODE_INFO *mbmi, int64_t ref_best_rd, int *rate_mv,
+    INTERINTRA_MODE *best_interintra_mode, int64_t *best_rd,
+    int *best_mode_rate, const BUFFER_SET *orig_dst, uint16_t *tmp_buf,
+    uint16_t *intrapred, HandleInterModeArgs *args) {
+  MACROBLOCKD *xd = &x->e_mbd;
+  const ModeCosts *mode_costs = x->mode_costs;
+  const int *const interintra_mode_cost =
+      mode_costs->interintra_mode_cost[size_group_lookup[bsize]];
+  // const AV2_COMMON *const cm = &cpi->common;
+  const int bw = block_size_wide[bsize];
+
+  mbmi->use_wedge_interintra = 0;
+
+  if (/*cpi->sf.inter_sf.reuse_inter_intra_mode*/ 0 == 0 ||
+      *best_interintra_mode == INTERINTRA_MODES) {
+    int64_t best_interintra_rd = INT64_MAX;
+    for (INTERINTRA_MODE cur_mode = 0; cur_mode < INTERINTRA_MODES;
+         ++cur_mode) {
+      if ((!/*cpi->oxcf.intra_mode_cfg.enable_smooth_intra*/ 1 ||
+           /*cpi->sf.intra_sf.disable_smooth_intra*/ 0) &&
+          cur_mode == II_SMOOTH_PRED)
+        continue;
+      compute_best_interintra_mode(
+          cm /*cpi*/, mbmi, xd, x, interintra_mode_cost, orig_dst, intrapred, tmp_buf,
+          best_interintra_mode, &best_interintra_rd, cur_mode, bsize);
+    }
+    args->inter_intra_mode[mbmi->ref_frame[0]] = *best_interintra_mode;
+  }
+  assert(IMPLIES(!x->svt_ii_enable_smooth_interintra /*cpi->oxcf.comp_type_cfg.enable_smooth_interintra*/ /*||
+                     cpi->sf.inter_sf.disable_smooth_interintra*/,
+                 *best_interintra_mode != II_SMOOTH_PRED));
+  // Recompute prediction if required
+  bool interintra_mode_reuse = /*cpi->sf.inter_sf.reuse_inter_intra_mode*/ 0 ||
+                               *best_interintra_mode != INTERINTRA_MODES;
+  if (interintra_mode_reuse || *best_interintra_mode != INTERINTRA_MODES - 1) {
+    mbmi->interintra_mode = *best_interintra_mode;
+    av2_build_intra_predictors_for_interintra(cm, xd, 0, orig_dst, intrapred,
+                                              // bw);
+                                              bw, xd->interintra_top_neigh[0],
+                                              xd->interintra_left_neigh[0]);
+    av2_combine_interintra(xd, bsize, 0, tmp_buf, bw, intrapred, bw);
+  }
+
+  // Compute rd cost for best smooth_interintra
+  RD_STATS rd_stats;
+  const int is_wedge_used = av2_is_wedge_used(bsize);
+  int rmode = interintra_mode_cost[*best_interintra_mode] +
+              (is_wedge_used ? mode_costs->wedge_interintra_cost[0] : 0);
+
+  const int total_mode_rate = rmode + *rate_mv;
+  const int64_t rd_thresh = compute_rd_thresh(x, total_mode_rate, ref_best_rd);
+  int64_t rd = estimate_yrd_for_sb(cm /*cpi*/, bsize, x, rd_thresh, &rd_stats);
+  if (rd != INT64_MAX) {
+    rd = RDCOST(x->rdmult, total_mode_rate + rd_stats.rate, rd_stats.dist);
+  } else {
+    return IGNORE_MODE;
+  }
+  *best_rd = rd;
+  *best_mode_rate = rmode;
+  // Return early if best rd not good enough
+  if (ref_best_rd < INT64_MAX &&
+      (*best_rd >> INTER_INTRA_RD_THRESH_SHIFT) * INTER_INTRA_RD_THRESH_SCALE >
+          ref_best_rd) {
+    return IGNORE_MODE;
+  }
+  return 0;
+}
+
+static int handle_wedge_inter_intra_mode(
+    const AV2_COMMON *const cm /*const AV2_COMP *const cpi*/, MACROBLOCK *const x, BLOCK_SIZE bsize,
+    MB_MODE_INFO *mbmi, int *rate_mv, INTERINTRA_MODE *best_interintra_mode,
+    int64_t *best_rd, const BUFFER_SET *orig_dst, uint16_t *tmp_buf_,
+    uint16_t *tmp_buf, uint16_t *intrapred_, uint16_t *intrapred,
+    HandleInterModeArgs *args, int *tmp_rate_mv, int *rate_overhead,
+    int_mv *tmp_mv, int64_t best_rd_no_wedge) {
+  MACROBLOCKD *xd = &x->e_mbd;
+  const ModeCosts *mode_costs = x->mode_costs;
+  const int *const interintra_mode_cost =
+      mode_costs->interintra_mode_cost[size_group_lookup[bsize]];
+  // const AV2_COMMON *const cm = &cpi->common;
+  const int bw = block_size_wide[bsize];
+  const int try_smooth_interintra =
+      x->svt_ii_enable_smooth_interintra /*cpi->oxcf.comp_type_cfg.enable_smooth_interintra*/ /*&&
+      !cpi->sf.inter_sf.disable_smooth_interintra*/;
+
+  mbmi->use_wedge_interintra = 1;
+  assert(IMPLIES(!mbmi->warp_inter_intra, mbmi->motion_mode == INTERINTRA));
+  assert(IMPLIES(mbmi->warp_inter_intra, mbmi->motion_mode >= WARP_CAUSAL));
+  assert(mbmi->ref_frame[1] == NONE_FRAME);
+
+  if (!/*cpi->sf.inter_sf.fast_interintra_wedge_search*/ 0) {
+    // Exhaustive search of all wedge and mode combinations.
+    int best_mode = 0;
+    int best_wedge_index = 0;
+    int best_boundary_index = 0;
+    *best_rd = compute_best_wedge_interintra(
+        cm /*cpi*/, mbmi, xd, x, interintra_mode_cost, orig_dst, intrapred_, tmp_buf_,
+        &best_mode, &best_wedge_index, &best_boundary_index, bsize);
+    mbmi->interintra_mode = best_mode;
+    mbmi->interintra_wedge_index = best_wedge_index;
+    mbmi->wedge_boundary_index = best_boundary_index;
+    if (best_mode != INTERINTRA_MODES - 1) {
+      av2_build_intra_predictors_for_interintra(cm, xd, 0, orig_dst, intrapred,
+                                                // bw);
+                                                bw, xd->interintra_top_neigh[0],
+                                                xd->interintra_left_neigh[0]);
+    }
+  } else if (!try_smooth_interintra) {
+    if (*best_interintra_mode == INTERINTRA_MODES) {
+      mbmi->interintra_mode = INTERINTRA_MODES - 1;
+      *best_interintra_mode = INTERINTRA_MODES - 1;
+      av2_build_intra_predictors_for_interintra(cm, xd, 0, orig_dst, intrapred,
+                                                // bw);
+                                                bw, xd->interintra_top_neigh[0],
+                                                xd->interintra_left_neigh[0]);
+      // Pick wedge mask based on INTERINTRA_MODES - 1
+      *best_rd = pick_interintra_wedge(cm /*cpi*/, x, bsize, intrapred_, tmp_buf_);
+      // Find the best interintra mode for the chosen wedge mask
+      for (INTERINTRA_MODE cur_mode = 0; cur_mode < INTERINTRA_MODES;
+           ++cur_mode) {
+        compute_best_interintra_mode(
+            cm /*cpi*/, mbmi, xd, x, interintra_mode_cost, orig_dst, intrapred,
+            tmp_buf, best_interintra_mode, best_rd, cur_mode, bsize);
+      }
+      args->inter_intra_mode[mbmi->ref_frame[0]] = *best_interintra_mode;
+      mbmi->interintra_mode = *best_interintra_mode;
+
+      // Recompute prediction if required
+      if (*best_interintra_mode != INTERINTRA_MODES - 1) {
+        av2_build_intra_predictors_for_interintra(cm, xd, 0, orig_dst,
+                                                  // intrapred, bw);
+                                                  intrapred, bw, xd->interintra_top_neigh[0],
+                                                  xd->interintra_left_neigh[0]);
+      }
+    } else {
+      // Pick wedge mask for the best interintra mode (reused)
+      mbmi->interintra_mode = *best_interintra_mode;
+      av2_build_intra_predictors_for_interintra(cm, xd, 0, orig_dst, intrapred,
+                                                // bw);
+                                                bw, xd->interintra_top_neigh[0],
+                                                xd->interintra_left_neigh[0]);
+      *best_rd = pick_interintra_wedge(cm /*cpi*/, x, bsize, intrapred_, tmp_buf_);
+    }
+  } else {
+    // Pick wedge mask for the best interintra mode from smooth_interintra
+    *best_rd = pick_interintra_wedge(cm /*cpi*/, x, bsize, intrapred_, tmp_buf_);
+  }
+
+  *rate_overhead = interintra_mode_cost[mbmi->interintra_mode] +
+                   get_wedge_cost(bsize, mbmi->interintra_wedge_index, x) +
+                   mode_costs->wedge_interintra_cost[1];
+  *best_rd += RDCOST(x->rdmult, *rate_overhead + *rate_mv, 0);
+
+  int64_t rd = INT64_MAX;
+  const int_mv mv0 = mbmi->mv[0];
+  // Refine motion vector for NEWMV case.
+  if (have_newmv_in_inter_mode(mbmi->mode) && !mbmi->warp_inter_intra) {
+    int rate_sum, skip_txfm_sb;
+    int64_t dist_sum, skip_sse_sb;
+    // get negative of mask
+    const uint8_t *mask = av2_get_all_contiguous_soft_mask(
+        mbmi->interintra_wedge_index, 1, bsize, mbmi->wedge_boundary_index);
+    av2_compound_single_motion_search(cm /*cpi*/, x, bsize, &tmp_mv->as_mv,
+                                      &tmp_mv->as_mv, intrapred, mask, bw,
+                                      tmp_rate_mv, 0);
+    if (mbmi->mv[0].as_int != tmp_mv->as_int) {
+      mbmi->mv[0].as_int = tmp_mv->as_int;
+      // Set ref_frame[1] to NONE_FRAME temporarily so that the intra
+      // predictor is not calculated again in av2_enc_build_inter_predictor().
+
+      mbmi->motion_mode = SIMPLE_TRANSLATION;
+      const int mi_row = xd->mi_row;
+      const int mi_col = xd->mi_col;
+      av2_enc_build_inter_predictor(cm, xd, mi_row, mi_col, orig_dst, bsize,
+                                    AVM_PLANE_Y, AVM_PLANE_Y);
+      mbmi->motion_mode = INTERINTRA;
+      av2_combine_interintra(xd, bsize, 0, xd->plane[AVM_PLANE_Y].dst.buf,
+                             xd->plane[AVM_PLANE_Y].dst.stride, intrapred, bw);
+      model_rd_sb_fn[MODELRD_TYPE_MASKED_COMPOUND](
+          cm /*cpi*/, bsize, x, xd, 0, 0, &rate_sum, &dist_sum, &skip_txfm_sb,
+          &skip_sse_sb, NULL, NULL, NULL);
+      rd =
+          RDCOST(x->rdmult, *tmp_rate_mv + *rate_overhead + rate_sum, dist_sum);
+    }
+  }
+  if (rd >= *best_rd) {
+    tmp_mv->as_int = mv0.as_int;
+    *tmp_rate_mv = *rate_mv;
+    av2_combine_interintra(xd, bsize, 0, tmp_buf, bw, intrapred, bw);
+  }
+  // Evaluate closer to true rd
+  RD_STATS rd_stats;
+  // const int64_t mode_rd = RDCOST(x->rdmult, *rate_overhead + *tmp_rate_mv, 0);
+  // const int64_t tmp_rd_thresh = best_rd_no_wedge - mode_rd;
+  const int64_t tmp_rd_thresh = INT64_MAX;
+  (void)best_rd_no_wedge;
+  rd = estimate_yrd_for_sb(cm /*cpi*/, bsize, x, tmp_rd_thresh, &rd_stats);
+  if (rd != INT64_MAX) {
+    rd = RDCOST(x->rdmult, *rate_overhead + *tmp_rate_mv + rd_stats.rate,
+                rd_stats.dist);
+  } else {
+    if (*best_rd == INT64_MAX) return IGNORE_MODE;
+  }
+  *best_rd = rd;
+  return 0;
+}
+
+int av2_handle_inter_intra_mode(const AV2_COMMON *const cm /*const AV2_COMP *const cpi*/, MACROBLOCK *const x,
+                                BLOCK_SIZE bsize, MB_MODE_INFO *mbmi,
+                                HandleInterModeArgs *args, int64_t ref_best_rd,
+                                int *rate_mv, int *tmp_rate2,
+                                const BUFFER_SET *orig_dst) {
+  const MOTION_MODE org_motion_mode = mbmi->motion_mode;
+  const MOTION_MODE org_warp_inter_intra = mbmi->warp_inter_intra;
+  const int try_smooth_interintra =
+      x->svt_ii_enable_smooth_interintra /*cpi->oxcf.comp_type_cfg.enable_smooth_interintra*/ /*&&
+      !cpi->sf.inter_sf.disable_smooth_interintra*/;
+
+  const int is_wedge_used = av2_is_wedge_used(bsize);
+  const int try_wedge_interintra =
+      is_wedge_used && enable_wedge_interintra_search(x /*, cpi*/);
+
+  // const AV2_COMMON *const cm = &cpi->common;
+  MACROBLOCKD *xd = &x->e_mbd;
+  const int bw = block_size_wide[bsize];
+  DECLARE_ALIGNED(16, uint16_t, tmp_buf[MAX_INTERINTRA_SB_SQUARE]);
+  DECLARE_ALIGNED(16, uint16_t, intrapred[MAX_INTERINTRA_SB_SQUARE]);
+  const int mi_row = xd->mi_row;
+  const int mi_col = xd->mi_col;
+
+  // Single reference inter prediction
+  // Only generate inter part of inter-intra
+  mbmi->motion_mode =
+      org_warp_inter_intra ? org_motion_mode : SIMPLE_TRANSLATION;
+
+  mbmi->warp_inter_intra = 0;
+  xd->plane[AVM_PLANE_Y].dst.buf = tmp_buf;
+  xd->plane[AVM_PLANE_Y].dst.stride = bw;
+  av2_enc_build_inter_predictor(cm, xd, mi_row, mi_col, orig_dst, bsize,
+                                AVM_PLANE_Y, AVM_PLANE_Y);
+  const int num_planes = av2_num_planes(cm);
+
+  // Restore the buffers for intra prediction
+  restore_dst_buf(xd, *orig_dst, num_planes);
+
+  mbmi->warp_inter_intra = org_warp_inter_intra;
+
+  mbmi->motion_mode = org_motion_mode;
+  assert(mbmi->ref_frame[1] == NONE_FRAME);
+
+  INTERINTRA_MODE best_interintra_mode =
+      args->inter_intra_mode[mbmi->ref_frame[0]];
+
+  if (mbmi->warp_inter_intra) {
+    best_interintra_mode = INTERINTRA_MODES;
+  }
+
+  // Compute smooth_interintra
+  int64_t best_interintra_rd_nowedge = INT64_MAX;
+  int best_mode_rate = INT_MAX;
+  if (try_smooth_interintra) {
+    int ret = handle_smooth_inter_intra_mode(
+        cm /*cpi*/, x, bsize, mbmi, ref_best_rd, rate_mv, &best_interintra_mode,
+        &best_interintra_rd_nowedge, &best_mode_rate, orig_dst, tmp_buf,
+        intrapred, args);
+    if (ret == IGNORE_MODE) {
+      return IGNORE_MODE;
+    }
+  }
+
+  assert(IMPLIES(!mbmi->warp_inter_intra, mbmi->motion_mode == INTERINTRA));
+  assert(IMPLIES(mbmi->warp_inter_intra, mbmi->motion_mode >= WARP_CAUSAL));
+  assert(mbmi->ref_frame[1] == NONE_FRAME);
+
+  // Compute wedge interintra
+  int64_t best_interintra_rd_wedge = INT64_MAX;
+  const int_mv mv0 = mbmi->mv[0];
+  int_mv tmp_mv = mv0;
+  int tmp_rate_mv = 0;
+  int rate_overhead = 0;
+  if (try_wedge_interintra) {
+    int ret = handle_wedge_inter_intra_mode(
+        cm /*cpi*/, x, bsize, mbmi, rate_mv, &best_interintra_mode,
+        &best_interintra_rd_wedge, orig_dst, tmp_buf, tmp_buf, intrapred,
+        intrapred, args, &tmp_rate_mv, &rate_overhead, &tmp_mv,
+        best_interintra_rd_nowedge);
+    if (ret == IGNORE_MODE) {
+      return IGNORE_MODE;
+    }
+  }
+
+  if (best_interintra_rd_nowedge == INT64_MAX &&
+      best_interintra_rd_wedge == INT64_MAX) {
+    return IGNORE_MODE;
+  }
+
+  assert(org_motion_mode == mbmi->motion_mode);
+  assert(org_warp_inter_intra == mbmi->warp_inter_intra);
+
+  if (best_interintra_rd_wedge < best_interintra_rd_nowedge) {
+    mbmi->mv[0].as_int = tmp_mv.as_int;
+    *tmp_rate2 += tmp_rate_mv - *rate_mv;
+    *rate_mv = tmp_rate_mv;
+    best_mode_rate = rate_overhead;
+  } else if (try_smooth_interintra && try_wedge_interintra) {
+    // If smooth was best, but we over-wrote the values when evaluating the
+    // wedge mode, we need to recompute the smooth values.
+    mbmi->use_wedge_interintra = 0;
+    mbmi->interintra_mode = best_interintra_mode;
+    mbmi->mv[0].as_int = mv0.as_int;
+    if (!mbmi->warp_inter_intra) {
+      av2_enc_build_inter_predictor(cm, xd, mi_row, mi_col, orig_dst, bsize,
+                                    AVM_PLANE_Y, AVM_PLANE_Y);
+    }
+  }
+  *tmp_rate2 += best_mode_rate;
+
+  if (num_planes > 1 && !mbmi->warp_inter_intra) {
+    av2_enc_build_inter_predictor(cm, xd, mi_row, mi_col, orig_dst, bsize,
+                                  AVM_PLANE_U, num_planes - 1);
+  }
+  return 0;
+}
+
 // static void alloc_compound_type_rd_buffers_no_check(
 //     CompoundTypeRdBuffers *const bufs) {
 //   bufs->pred0 =

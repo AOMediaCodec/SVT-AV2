@@ -128,12 +128,8 @@ typedef struct InterCompCtrls {
 
 typedef struct InterIntraCompCtrls {
     uint8_t enabled;
-    // if 1 use curvefit model to estimate RD cost; if 0 use SSE
-    uint8_t use_rd_model;
-    // 0: no wedge, 1: inj. wedge II as separate candidate to MDS0, 2: only inj. wedge if better than non-wedge at II search
-    uint8_t wedge_mode_sq;
-    // 0: no wedge, 1: inj. wedge II as separate candidate to MDS0, 2: only inj. wedge if better than non-wedge at II search
-    uint8_t wedge_mode_nsq;
+    bool    enable_smooth_interintra;
+    bool    enable_interintra_wedge;
 } InterIntraCompCtrls;
 
 typedef struct TxtControls {
@@ -839,7 +835,6 @@ typedef struct ModeDecisionContext {
     uint32_t         round_origin_x;
     uint32_t         round_origin_y;
     bool             has_uv;
-    Part             shape; // TODO: Remove, deprecated for AV2
     uint8_t          hbd_md;
     uint8_t          encoder_bit_depth;
     uint16_t         qp_index;
@@ -955,8 +950,6 @@ typedef struct ModeDecisionContext {
     bool mds_do_tcq;
     bool mds_do_spatial_sse;
     bool mds_do_chroma;
-    // Store intra prediction for inter-intra
-    uint8_t**      intrapred_buf;
     IntraCtrls     intra_ctrls;
     MrlCtrls       mrls_ctrls;
     DipCtrls       dip_ctrls;
@@ -988,6 +981,7 @@ typedef struct ModeDecisionContext {
     PmeResults             pme_res[INTER_REFS_PER_FRAME];
     InterCompCtrls         inter_comp_ctrls;
     InterIntraCompCtrls    inter_intra_comp_ctrls;
+    INTERINTRA_MODE        interintra_modes[MAX_COMPOUND_REF_INDEX];
     RefResults             ref_filtering_res[TOT_INTER_GROUP][INTER_REFS_PER_FRAME];
     RefPruningControls     ref_pruning_ctrls;
     CflCtrls               cfl_ctrls;

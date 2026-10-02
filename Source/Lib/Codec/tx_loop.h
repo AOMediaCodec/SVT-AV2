@@ -20,6 +20,8 @@ extern "C" {
 
 void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
                         PictureBufferDesc* input_pic, BlockLocation* loc);
+void svt_av2_bind_tx_buffers(ModeDecisionContext* ctx, MACROBLOCK* x, ModeDecisionCandidateBuffer* cand_bf);
+void svt_av2_set_tx_search_state(ModeDecisionContext* ctx, MACROBLOCK* x);
 
 #ifdef __cplusplus
 }

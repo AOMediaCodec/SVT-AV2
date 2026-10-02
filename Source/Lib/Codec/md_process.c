@@ -114,10 +114,6 @@ static void mode_decision_context_dctor(Ptr p) {
         SVT_FREE(obj->diffwtd_seg_mask);
     }
 
-    if (obj->intrapred_buf) {
-        SVT_FREE_2D(obj->intrapred_buf);
-    }
-
     svt_aom_pic_buf_desc_pool_dctor(&obj->tx_recon_coeff_pool);
     svt_aom_pic_buf_desc_pool_dctor(&obj->tx_recon_pool);
     svt_aom_pic_buf_desc_pool_dctor(&obj->tx_quant_coeff_pool);
@@ -550,20 +546,6 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
         }
         SVT_MALLOC(ctx->diffwtd_seg_mask, sb_size * sb_size * sizeof(ctx->diffwtd_seg_mask[0]));
     }
-
-    // Allocate buffer for inter-intra prediction (SVT-AV1 precompute store; nothing reads it)
-    // uint8_t ii_allowed = 0;
-    // for (uint8_t transition_present = 0; transition_present < 2; transition_present++) {
-    //     if (ii_allowed) {
-    //         break;
-    //     }
-    //     ii_allowed |= svt_aom_get_inter_intra_level(enc_mode, transition_present);
-    // }
-    // if (ii_allowed) {
-    //     const uint8_t bits = ctx->hbd_md > SVT_8_BIT_MD ? 2 : 1;
-    //     // MAX block size for inter intra is 32x32
-    //     SVT_MALLOC_2D(ctx->intrapred_buf, INTERINTRA_MODES, 32 * 32 * bits * sizeof(ctx->intrapred_buf[0][0]));
-    // }
 
     // Fast Candidate Array
     uint16_t max_can_count = svt_aom_get_max_can_count(enc_mode) + ind_uv_cands;

@@ -756,9 +756,6 @@ void svt_aom_encode_sb(SequenceControlSet* scs, PictureControlSet* pcs, EncDecCo
     ptree->region_type     = pc_tree->region_type;
     ptree->chroma_ref_info = pc_tree->chroma_ref_info;
 
-    // TODO: Remove ctx->shape; it is only present in unused AV1 paths
-    ctx->md_ctx->shape = (Part)PARTITION_NONE;
-
     MACROBLOCKD* const xd      = &ctx->md_ctx->av2x->e_mbd;
     const BLOCK_SIZE   subsize = get_partition_subsize(bsize, partition);
 

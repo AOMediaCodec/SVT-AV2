@@ -19,6 +19,7 @@
 #include "avm_compat/av2/common/reconinter.h"
 #include "avm_compat/av2/encoder/compound_type.h"
 #include "avm_compat/av2/encoder/reconinter_enc.h"
+#include "avm_compat/av2/encoder/rd.h"
 #include "aom_dsp_rtcd.h"
 #include "rd_cost.h"
 #include "resize.h"
@@ -555,189 +556,6 @@ static void av1_make_masked_warp_inter_predictor(uint8_t* src_ptr, uint8_t* src_
     conv_params->dst = NULL; // null out the pointer to avoid misuse
 }
 
-/*
-    compound inter-intra:
-    perform intra prediction and inter-intra blending
-*/
-static void inter_intra_prediction(PictureControlSet* pcs, ModeDecisionContext* ctx, bool use_precomputed_intra,
-                                   PictureBufferDesc* pred_pic, InterIntraMode interintra_mode,
-                                   uint8_t use_wedge_interintra, int32_t interintra_wedge_index,
-                                   NeighborArrayUnit* recon_neigh_y, NeighborArrayUnit* recon_neigh_cb,
-                                   NeighborArrayUnit* recon_neigh_cr, BlkStruct* blk_ptr, BLOCK_SIZE bsize, Part shape,
-                                   int16_t pu_origin_x, uint16_t pu_origin_y, uint16_t dst_origin_x,
-                                   uint16_t dst_origin_y, uint32_t component_mask, uint8_t bit_depth, bool is16bit) {
-    int32_t start_plane = (component_mask & PICTURE_BUFFER_DESC_LUMA_MASK) ? 0 : 1;
-    int32_t end_plane   = (component_mask & PICTURE_BUFFER_DESC_CHROMA_MASK) ? MAX_PLANES : 1;
-    assert(IMPLIES(ctx && end_plane == MAX_PLANES, ctx->has_uv));
-
-    // temp buffer for intra pred (luma/chroma computed separately, so can re-use buffer)
-    DECLARE_ALIGNED(16, uint8_t, intra_pred[MAX_SB_SQUARE]);
-
-    uint8_t*  dst;
-    int32_t   dst_stride, intra_stride;
-    uint32_t  sb_size_luma   = pcs->scs->sb_size;
-    uint32_t  sb_size_chroma = pcs->scs->sb_size >> 1;
-    const int bwidth         = block_size_wide[bsize];
-    const int bheight        = block_size_high[bsize];
-
-    PictureBufferDesc intra_pred_desc;
-    intra_pred_desc.border   = 0;
-    intra_pred_desc.y_stride = bwidth;
-    intra_pred_desc.u_stride = bwidth >> 1;
-    intra_pred_desc.v_stride = bwidth >> 1;
-    intra_pred_desc.y_buffer = intra_pred;
-    intra_pred_desc.u_buffer = intra_pred;
-    intra_pred_desc.v_buffer = intra_pred;
-
-    for (int32_t plane = start_plane; plane < end_plane; ++plane) {
-        const int       ssx         = plane ? 1 : 0;
-        const int       ssy         = plane ? 1 : 0;
-        const BLOCK_SIZE plane_bsize = get_plane_block_size(bsize, ssx, ssy);
-        const int        bwidth_uv   = block_size_wide[plane_bsize];
-        const int        bheight_uv  = block_size_high[plane_bsize];
-        //av1_build_interintra_predictors_sbp
-        uint8_t topNeighArray[(64 * 2 + 1) << 1];
-        uint8_t leftNeighArray[(64 * 2 + 1) << 1];
-
-        uint32_t blk_originx_uv = ROUND_UV(pu_origin_x) >> 1;
-        uint32_t blk_originy_uv = ROUND_UV(pu_origin_y) >> 1;
-
-        if (plane == 0) {
-            dst          = pred_pic->y_buffer + ((dst_origin_x + (dst_origin_y)*pred_pic->y_stride) << is16bit);
-            dst_stride   = pred_pic->y_stride;
-            intra_stride = intra_pred_desc.y_stride;
-
-            if (!use_precomputed_intra) {
-                if (pu_origin_y != 0) {
-                    svt_memcpy(topNeighArray + ((uint64_t)1 << is16bit),
-                               recon_neigh_y->top_array + ((uint64_t)pu_origin_x << is16bit),
-                               bwidth * 2 << is16bit);
-                }
-
-                if (pu_origin_x != 0) {
-                    uint16_t multipler = (pu_origin_y % sb_size_luma + bheight * 2) > sb_size_luma ? 1 : 2;
-                    svt_memcpy(leftNeighArray + ((uint64_t)1 << is16bit),
-                               recon_neigh_y->left_array + ((uint64_t)pu_origin_y << is16bit),
-                               bheight * multipler << is16bit);
-                }
-
-                if (pu_origin_y != 0 && pu_origin_x != 0) {
-                    topNeighArray[0] = leftNeighArray[0] =
-                        recon_neigh_y->top_left_array[svt_aom_na_topleft_offset(recon_neigh_y, pu_origin_x, pu_origin_y)
-                                                      << is16bit];
-                }
-            }
-        }
-
-        else if (plane == 1) {
-            dst = pred_pic->u_buffer +
-                ((ROUND_UV(dst_origin_x) / 2 + ROUND_UV(dst_origin_y) / 2 * pred_pic->u_stride) << is16bit);
-            dst_stride   = pred_pic->u_stride;
-            intra_stride = intra_pred_desc.u_stride;
-
-            if (blk_originy_uv != 0) {
-                svt_memcpy(topNeighArray + ((uint64_t)1 << is16bit),
-                           recon_neigh_cb->top_array + ((uint64_t)blk_originx_uv << is16bit),
-                           bwidth_uv * 2 << is16bit);
-            }
-
-            if (blk_originx_uv != 0) {
-                uint16_t multipler = (blk_originy_uv % sb_size_chroma + bheight_uv * 2) > sb_size_chroma ? 1 : 2;
-                svt_memcpy(leftNeighArray + ((uint64_t)1 << is16bit),
-                           recon_neigh_cb->left_array + ((uint64_t)blk_originy_uv << is16bit),
-                           bheight_uv * multipler << is16bit);
-            }
-
-            if (blk_originy_uv != 0 && blk_originx_uv != 0) {
-                topNeighArray[0] = leftNeighArray[0] =
-                    recon_neigh_cb
-                        ->top_left_array[svt_aom_na_topleft_offset(recon_neigh_cb, blk_originx_uv, blk_originy_uv / 2)
-                                         << is16bit];
-            }
-        } else {
-            dst = pred_pic->v_buffer +
-                ((ROUND_UV(dst_origin_x) / 2 + ROUND_UV(dst_origin_y) / 2 * pred_pic->v_stride) << is16bit);
-            dst_stride   = pred_pic->v_stride;
-            intra_stride = intra_pred_desc.v_stride;
-
-            if (blk_originy_uv != 0) {
-                svt_memcpy(topNeighArray + ((uint64_t)1 << is16bit),
-                           recon_neigh_cr->top_array + ((uint64_t)blk_originx_uv << is16bit),
-                           bwidth_uv * 2 << is16bit);
-            }
-
-            if (blk_originx_uv != 0) {
-                uint16_t multipler = (blk_originy_uv % sb_size_chroma + bheight_uv * 2) > sb_size_chroma ? 1 : 2;
-                svt_memcpy(leftNeighArray + ((uint64_t)1 << is16bit),
-                           recon_neigh_cr->left_array + ((uint64_t)blk_originy_uv << is16bit),
-                           bheight_uv * multipler << is16bit);
-            }
-
-            if (blk_originy_uv != 0 && blk_originx_uv != 0) {
-                topNeighArray[0] = leftNeighArray[0] =
-                    recon_neigh_cr
-                        ->top_left_array[svt_aom_na_topleft_offset(recon_neigh_cr, blk_originx_uv, blk_originy_uv / 2)
-                                         << is16bit];
-            }
-        }
-        const TxSize tx_size    = blk_size_to_tx_size[bsize];
-        const TxSize tx_size_uv = av1_get_max_uv_txsize(bsize, 1, 1);
-
-        if (!use_precomputed_intra || plane) {
-            svt_aom_predict_intra_block(blk_ptr->av1xd,
-                                        bsize,
-                                        plane ? tx_size_uv : tx_size,
-                                        SV1_interintra_to_intra_mode[interintra_mode],
-                                        0,
-                                        topNeighArray + ((uint64_t)1 << is16bit),
-                                        leftNeighArray + ((uint64_t)1 << is16bit),
-                                        &intra_pred_desc,
-                                        0,
-                                        0,
-                                        plane,
-                                        shape,
-                                        0,
-                                        0,
-                                        &pcs->scs->seq_header,
-                                        bit_depth);
-        }
-
-#if CONFIG_ENABLE_HIGH_BIT_DEPTH
-        if (is16bit) {
-            svt_aom_combine_interintra_highbd(
-                interintra_mode,
-                use_wedge_interintra,
-                interintra_wedge_index,
-                INTERINTRA_WEDGE_SIGN,
-                bsize,
-                plane_bsize,
-                dst,
-                dst_stride,
-                dst, // Inter pred buff
-                dst_stride, // Inter pred stride
-                use_precomputed_intra && !plane ? ctx->intrapred_buf[interintra_mode] : intra_pred, // Intra pred buff
-                use_precomputed_intra && !plane ? bwidth : intra_stride, // Intra pred stride
-                bit_depth);
-        } else
-#endif
-        {
-            svt_aom_combine_interintra(
-                interintra_mode,
-                use_wedge_interintra,
-                interintra_wedge_index,
-                INTERINTRA_WEDGE_SIGN,
-                bsize,
-                plane_bsize,
-                dst,
-                dst_stride,
-                dst, // Inter pred buff
-                dst_stride, // Inter pred stride
-                use_precomputed_intra && !plane ? ctx->intrapred_buf[interintra_mode] : intra_pred, // Intra pred buff
-                use_precomputed_intra && !plane ? bwidth : intra_stride); // Intra pred stride
-        }
-    }
-}
-
 static void compute_subpel_params(SequenceControlSet* scs, int16_t pre_y, int16_t pre_x, Mv mv,
                                   const struct ScaleFactors* const sf, uint16_t frame_width, uint16_t frame_height,
                                   uint8_t blk_width, uint8_t blk_height, MacroBlockD* av1xd, const uint32_t ss_y,
@@ -1249,13 +1067,11 @@ static uint8_t inter_chroma_4xn_pred(PictureControlSet* pcs, MacroBlockD* xd, Bl
 // The offset for the ref pic block is (ref_origin_x, ref_origin_y)
 SvtErrorType svt_aom_inter_prediction(SequenceControlSet* scs, PictureControlSet* pcs, BlockModeInfo* block_mi,
                                       WarpedMotionParams* wm_params_0, WarpedMotionParams* wm_params_1,
-                                      BlkStruct* blk_ptr, const BLOCK_SIZE bsize, const Part shape,
-                                      bool use_precomputed_ii, ModeDecisionContext* ctx,
-                                      NeighborArrayUnit* recon_neigh_y, NeighborArrayUnit* recon_neigh_cb,
-                                      NeighborArrayUnit* recon_neigh_cr, PictureBufferDesc* ref_pic_0,
-                                      PictureBufferDesc* ref_pic_1, uint16_t ref_origin_x, uint16_t ref_origin_y,
-                                      PictureBufferDesc* pred_pic, uint16_t dst_origin_x, uint16_t dst_origin_y,
-                                      uint32_t component_mask, uint8_t bit_depth, uint8_t is_16bit_pipeline) {
+                                      BlkStruct* blk_ptr, const BLOCK_SIZE bsize, ModeDecisionContext* ctx,
+                                      PictureBufferDesc* ref_pic_0, PictureBufferDesc* ref_pic_1, uint16_t ref_origin_x,
+                                      uint16_t ref_origin_y, PictureBufferDesc* pred_pic, uint16_t dst_origin_x,
+                                      uint16_t dst_origin_y, uint32_t component_mask, uint8_t bit_depth,
+                                      uint8_t is_16bit_pipeline) {
     const uint8_t is16bit     = bit_depth > SVT_EIGHT_BIT || is_16bit_pipeline;
     const uint8_t is_compound = SV1_has_second_ref(block_mi);
 
@@ -1538,29 +1354,6 @@ SvtErrorType svt_aom_inter_prediction(SequenceControlSet* scs, PictureControlSet
         }
     }
 
-    if (block_mi->is_interintra_used) {
-        inter_intra_prediction(pcs,
-                               ctx,
-                               use_precomputed_ii,
-                               pred_pic,
-                               block_mi->interintra_mode,
-                               block_mi->use_wedge_interintra,
-                               block_mi->interintra_wedge_index,
-                               recon_neigh_y,
-                               recon_neigh_cb,
-                               recon_neigh_cr,
-                               blk_ptr,
-                               bsize,
-                               shape,
-                               ref_origin_x,
-                               ref_origin_y,
-                               dst_origin_x,
-                               dst_origin_y,
-                               component_mask,
-                               bit_depth,
-                               is16bit);
-    }
-
     return SVT_ErrorNone;
 }
 
@@ -1631,11 +1424,10 @@ static bool calc_pred_masked_compound_8bit(PictureControlSet* pcs, ModeDecisionC
             block_mi.mv[0]        = block_mi.mv[1];
             block_mi.ref_frame[0] = block_mi.ref_frame[1];
         }
-        block_mi.ref_frame[1]       = SV1_NONE_FRAME;
-        block_mi.mode               = cand->block_mi.mode == SV1_GLOBAL_GLOBALMV ? SV1_GLOBALMV : SV1_NEWMV;
-        block_mi.is_interintra_used = 0;
-        block_mi.interp_filters     = 0;
-        pred_desc.y_buffer          = ref ? pred1 : pred0;
+        block_mi.ref_frame[1]   = SV1_NONE_FRAME;
+        block_mi.mode           = cand->block_mi.mode == SV1_GLOBAL_GLOBALMV ? SV1_GLOBALMV : SV1_NEWMV;
+        block_mi.interp_filters = 0;
+        pred_desc.y_buffer      = ref ? pred1 : pred0;
         svt_aom_inter_prediction(scs,
                                  pcs,
                                  &block_mi,
@@ -1643,12 +1435,7 @@ static bool calc_pred_masked_compound_8bit(PictureControlSet* pcs, ModeDecisionC
                                  NULL,
                                  ctx->blk_ptr,
                                  ctx->blk_geom->bsize,
-                                 ctx->shape,
-                                 false, //use_precomputed_ii
                                  ctx,
-                                 NULL,
-                                 NULL,
-                                 NULL,
                                  ref ? ref_pic_1 : ref_pic_0,
                                  NULL, // unipred prediction
                                  ctx->blk_org_x,
@@ -2019,27 +1806,13 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
     const BUFFER_SET* pred_dst = bawp_stage ? &bawp_dst : &dst;
 
     if (is_interintra_pred(xd->mi[0])) {
-        for (int plane = 0; plane < av2_num_planes(pcs->ppcs->av2_cm); ++plane) {
-            if (plane && !xd->is_chroma_ref) {
-                break;
-            }
-            const struct macroblockd_plane* pd          = &xd->plane[plane];
-            const BLOCK_SIZE                plane_bsize = get_mb_plane_block_size(
-                xd, xd->mi[0], plane, pd->subsampling_x, pd->subsampling_y);
-            svt_av2_copy_recon_neighbors(ctx,
-                                         plane,
-                                         plane ? ctx->round_origin_x >> 1 : ctx->blk_org_x,
-                                         plane ? ctx->round_origin_y >> 1 : ctx->blk_org_y,
-                                         block_size_wide[plane_bsize],
-                                         block_size_high[plane_bsize],
-                                         xd->interintra_top_neigh[plane],
-                                         xd->interintra_left_neigh[plane]);
-        }
+        svt_av2_copy_interintra_neighbors(ctx, pcs->ppcs->av2_cm, xd);
     }
 
     // Interpolation filter search (AVM). Runs at the IFS MD stage on switchable frames.
     if (ctx->mds_do_ifs && pcs->ppcs->av2_cm->features.interp_filter == SWITCHABLE &&
-        av2_is_interp_needed(pcs->ppcs->av2_cm, xd) && !cand->mbmi.use_intrabc[xd->tree_type == CHROMA_PART]) {
+        av2_is_interp_needed(pcs->ppcs->av2_cm, xd) && !cand->mbmi.use_intrabc[xd->tree_type == CHROMA_PART] &&
+        cand->mbmi.motion_mode != INTERINTRA) {
         MACROBLOCK*         x = ctx->av2x;
         HandleInterModeArgs ifs_args;
         ifs_args.interp_filter_stats_idx = 0;
@@ -2062,6 +1835,9 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
         cand->block_mi.interp_filters = av1_broadcast_interp_filter(ifs_best);
         cand->mbmi.interp_fltr        = ifs_best;
         cand_bf->fast_luma_rate += ifs_switchable_rate;
+    }
+    if (ctx->mds_do_ifs && cand->mbmi.motion_mode == INTERINTRA && av2_is_interp_needed(pcs->ppcs->av2_cm, xd)) {
+        cand_bf->fast_luma_rate += av2_get_switchable_rate(ctx->av2x, xd, pcs->ppcs->av2_cm->features.interp_filter);
     }
 
     av2_enc_build_inter_predictor(pcs->ppcs->av2_cm, xd, xd->mi_row, xd->mi_col, pred_dst, bsize, plane_from, plane_to);

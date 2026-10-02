@@ -18,6 +18,7 @@
 #include "../common/entropy.h"
 #include "../common/entropymode.h"
 #include "../common/entropymv.h"
+#include "../common/pred_common.h"
 #include "../../avm_dsp/avm_dsp_common.h"
 #include "../../avm_ports/bitops.h"
 #include "encodemv.h"
@@ -1553,19 +1554,19 @@ static const double interp_dgrid_curv[3][65] = {
 //                                                        : NULL;
 // }
 
-// int av2_get_switchable_rate(const MACROBLOCK *x, const MACROBLOCKD *xd,
-//                             InterpFilter interp_filter) {
-//   if (interp_filter == SWITCHABLE) {
-//     const MB_MODE_INFO *const mbmi = xd->mi[0];
-//     assert(mbmi->mode < NEAR_NEARMV_OPTFLOW);
-//     const int ctx = av2_get_pred_context_switchable_interp(xd, 0);
-//     const int inter_filter_cost =
-//         x->mode_costs->switchable_interp_costs[ctx][mbmi->interp_fltr];
-//     return SWITCHABLE_INTERP_RATE_FACTOR * inter_filter_cost;
-//   } else {
-//     return 0;
-//   }
-// }
+int av2_get_switchable_rate(const MACROBLOCK *x, const MACROBLOCKD *xd,
+                            InterpFilter interp_filter) {
+  if (interp_filter == SWITCHABLE) {
+    const MB_MODE_INFO *const mbmi = xd->mi[0];
+    assert(mbmi->mode < NEAR_NEARMV_OPTFLOW);
+    const int ctx = av2_get_pred_context_switchable_interp(xd, 0);
+    const int inter_filter_cost =
+        x->mode_costs->switchable_interp_costs[ctx][mbmi->interp_fltr];
+    return SWITCHABLE_INTERP_RATE_FACTOR * inter_filter_cost;
+  } else {
+    return 0;
+  }
+}
 
 // void av2_set_rd_speed_thresholds(AV2_COMP *cpi) {
 //   RD_OPT *const rd = &cpi->rd;

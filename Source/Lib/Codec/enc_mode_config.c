@@ -4300,22 +4300,14 @@ static void set_inter_intra_ctrls(ModeDecisionContext* ctx, uint8_t inter_intra_
 
     switch (inter_intra_level) {
     case 0:
-        ii_ctrls->enabled        = 0;
-        ii_ctrls->use_rd_model   = 0;
-        ii_ctrls->wedge_mode_sq  = 0;
-        ii_ctrls->wedge_mode_nsq = 0;
+        ii_ctrls->enabled                  = 0;
+        ii_ctrls->enable_smooth_interintra = 0;
+        ii_ctrls->enable_interintra_wedge  = 0;
         break;
     case 1:
-        ii_ctrls->enabled        = 1;
-        ii_ctrls->use_rd_model   = 1;
-        ii_ctrls->wedge_mode_sq  = 1;
-        ii_ctrls->wedge_mode_nsq = 1;
-        break;
-    case 2:
-        ii_ctrls->enabled        = 1;
-        ii_ctrls->use_rd_model   = 0;
-        ii_ctrls->wedge_mode_sq  = 0;
-        ii_ctrls->wedge_mode_nsq = 2;
+        ii_ctrls->enabled                  = 1;
+        ii_ctrls->enable_smooth_interintra = 1;
+        ii_ctrls->enable_interintra_wedge  = 1;
         break;
     default:
         assert(0);

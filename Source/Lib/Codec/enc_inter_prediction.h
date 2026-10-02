@@ -31,13 +31,11 @@ SvtErrorType svt_aom_simple_luma_unipred(SequenceControlSet* scs, ScaleFactors s
                                          uint16_t dst_origin_y, uint8_t bit_depth, uint8_t subsampling_shift);
 SvtErrorType svt_aom_inter_prediction(SequenceControlSet* scs, PictureControlSet* pcs, BlockModeInfo* block_mi,
                                       WarpedMotionParams* wm_params_0, WarpedMotionParams* wm_params_1,
-                                      BlkStruct* blk_ptr, const BLOCK_SIZE bsize, const Part shape,
-                                      bool use_precomputed_ii, struct ModeDecisionContext* ctx,
-                                      NeighborArrayUnit* recon_neigh_y, NeighborArrayUnit* recon_neigh_cb,
-                                      NeighborArrayUnit* recon_neigh_cr, PictureBufferDesc* ref_pic_0,
-                                      PictureBufferDesc* ref_pic_1, uint16_t ref_origin_x, uint16_t ref_origin_y,
-                                      PictureBufferDesc* pred_pic, uint16_t dst_origin_x, uint16_t dst_origin_y,
-                                      uint32_t component_mask, uint8_t bit_depth, uint8_t is_16bit_pipeline);
+                                      BlkStruct* blk_ptr, const BLOCK_SIZE bsize, struct ModeDecisionContext* ctx,
+                                      PictureBufferDesc* ref_pic_0, PictureBufferDesc* ref_pic_1, uint16_t ref_origin_x,
+                                      uint16_t ref_origin_y, PictureBufferDesc* pred_pic, uint16_t dst_origin_x,
+                                      uint16_t dst_origin_y, uint32_t component_mask, uint8_t bit_depth,
+                                      uint8_t is_16bit_pipeline);
 bool         svt_aom_calc_pred_masked_compound(PictureControlSet* pcs, struct ModeDecisionContext* ctx,
                                                ModeDecisionCandidate* cand);
 // Returns the best compound type. For a masked type (DIFF/WEDGE), the mask parameters found by the
