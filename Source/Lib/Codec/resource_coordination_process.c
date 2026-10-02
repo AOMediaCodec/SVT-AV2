@@ -668,10 +668,7 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     p->enable_uneven_4way_partitions = part_ctrls.enable_4way_parts ? 1 : 0;
     const int max_ratio              = part_ctrls.max_pb_aspect_ratio;
     p->max_pb_aspect_ratio_log2_m1   = max_ratio == 2 ? 0 : (max_ratio == 4 ? 1 : 2);
-    p->enable_bawp                   = (scs->static_config.encoder_bit_depth == SVT_EIGHT_BIT &&
-                                        scs->static_config.screen_content_mode != 0)
-        ? 1
-        : 0;
+    p->enable_bawp                   = (scs->allintra || scs->static_config.rtc) ? 0 : 1;
 
     // Number of frames a decoder must buffer before the first one is displayable, so players
     // do not start audio ahead of video after a seek. A hierarchical TU holds one frame per

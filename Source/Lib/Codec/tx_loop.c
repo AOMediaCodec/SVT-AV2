@@ -417,8 +417,10 @@ static bool chroma_trellis_on(const ModeDecisionContext* ctx, const AV2_COMMON* 
     return ctx->mds_do_rdoq && cm->seq_params.enable_cctx;
 }
 
-static void cfl_uv_txfm_rd(ModeDecisionContext* ctx, AV2_COMMON* cm, ModeDecisionCandidateBuffer* cand_bf,
-                           BLOCK_SIZE uv_bsize, uint64_t* out_dist, int* out_rate) {
+// Chroma transform RD of the current chroma prediction. out_sse (optional) receives the prediction SSE, in the same
+// units as out_dist.
+static void uv_txfm_rd(ModeDecisionContext* ctx, AV2_COMMON* cm, ModeDecisionCandidateBuffer* cand_bf,
+                       BLOCK_SIZE uv_bsize, uint64_t* out_dist, int* out_rate, uint64_t* out_sse) {
     MACROBLOCK* const x                = ctx->av2x;
     const uint8_t     saved_enable_ist = x->e_mbd.enable_ist;
     const int         skip_trellis     = !chroma_trellis_on(ctx, cm);
@@ -433,6 +435,9 @@ static void cfl_uv_txfm_rd(ModeDecisionContext* ctx, AV2_COMMON* cm, ModeDecisio
         x->e_mbd.enable_ist = saved_enable_ist;
         *out_dist           = (uint64_t)rd_stats_uv.dist;
         *out_rate           = rd_stats_uv.rate;
+        if (out_sse) {
+            *out_sse = (uint64_t)rd_stats_uv.sse;
+        }
         return;
     }
     av2_txfm_rd_in_plane(x, cm, &rd_stats_u, INT64_MAX, 0, AVM_PLANE_U, uv_bsize, FTXS_NONE, skip_trellis);
@@ -440,6 +445,20 @@ static void cfl_uv_txfm_rd(ModeDecisionContext* ctx, AV2_COMMON* cm, ModeDecisio
     x->e_mbd.enable_ist = saved_enable_ist;
     *out_dist           = (uint64_t)(rd_stats_u.dist + rd_stats_v.dist);
     *out_rate           = rd_stats_u.rate + rd_stats_v.rate;
+    if (out_sse) {
+        *out_sse = (uint64_t)(rd_stats_u.sse + rd_stats_v.sse);
+    }
+}
+
+// Points the CCTX search's coefficient reuse and scratch buffers at the candidate's, for a chroma transform RD that
+// may run the joint U/V search.
+static void set_cctx_coeff_buffers(ModeDecisionContext* ctx, MACROBLOCK* x, ModeDecisionCandidateBuffer* cand_bf) {
+    x->svt_cctx_reuse_qcoeff[0]   = (tran_low_t*)cand_bf->quant->u_buffer;
+    x->svt_cctx_reuse_qcoeff[1]   = (tran_low_t*)cand_bf->quant->v_buffer;
+    x->svt_cctx_reuse_dqcoeff[0]  = (tran_low_t*)cand_bf->rec_coeff->u_buffer;
+    x->svt_cctx_reuse_dqcoeff[1]  = (tran_low_t*)cand_bf->rec_coeff->v_buffer;
+    x->svt_cctx_scratch_qcoeff[0] = ctx->cctx_scratch_qcoeff;
+    x->svt_cctx_scratch_qcoeff[1] = ctx->cctx_scratch_qcoeff + CCTX_SCRATCH_COEFF_PER_PLANE;
 }
 
 // Can't use av2_cfl_predict_block in the per-alpha search: it recomputes the AC params every call,
@@ -882,14 +901,9 @@ static void av2_cfl_prediction(PictureControlSet* pcs, ModeDecisionContext* ctx,
 
     enum { CAND_NON_CFL, CAND_EXPLICIT, CAND_DERIVED, CAND_MHCCP } winner = CAND_NON_CFL;
 
-    x->svt_cctx_reuse_qcoeff[0]   = (tran_low_t*)cand_bf->quant->u_buffer;
-    x->svt_cctx_reuse_qcoeff[1]   = (tran_low_t*)cand_bf->quant->v_buffer;
-    x->svt_cctx_reuse_dqcoeff[0]  = (tran_low_t*)cand_bf->rec_coeff->u_buffer;
-    x->svt_cctx_reuse_dqcoeff[1]  = (tran_low_t*)cand_bf->rec_coeff->v_buffer;
-    x->svt_cctx_scratch_qcoeff[0] = ctx->cctx_scratch_qcoeff;
-    x->svt_cctx_scratch_qcoeff[1] = ctx->cctx_scratch_qcoeff + CCTX_SCRATCH_COEFF_PER_PLANE;
+    set_cctx_coeff_buffers(ctx, x, cand_bf);
 
-    cfl_uv_txfm_rd(ctx, cm, cand_bf, cfl_uv_bsize, &non_cfl_dist, &non_cfl_coeff_rate);
+    uv_txfm_rd(ctx, cm, cand_bf, cfl_uv_bsize, &non_cfl_dist, &non_cfl_coeff_rate, NULL);
     const CctxType non_cfl_cctx = av2_get_cctx_type(xd, 0, 0);
     const int      non_cfl_sig  = intra_uv_mode_rate(cm, xd, mbmi, mode_costs);
     uint64_t       win_cost     = RDCOST(rdmult, non_cfl_coeff_rate + non_cfl_sig, non_cfl_dist);
@@ -928,7 +942,7 @@ static void av2_cfl_prediction(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                  cand_bf,
                                  (int8_t)(CFL_SIGNS * best_sign[CFL_PRED_U] + best_sign[CFL_PRED_V] - 1),
                                  (uint8_t)((best_idx[CFL_PRED_U] << CFL_ALPHABET_SIZE_LOG2) | best_idx[CFL_PRED_V]));
-        cfl_uv_txfm_rd(ctx, cm, cand_bf, cfl_uv_bsize, &explicit_dist, &explicit_coeff);
+        uv_txfm_rd(ctx, cm, cand_bf, cfl_uv_bsize, &explicit_dist, &explicit_coeff, NULL);
         const int      explicit_sig = intra_uv_mode_rate(cm, xd, mbmi, mode_costs);
         const uint64_t explicit_rd  = RDCOST(rdmult, explicit_coeff + explicit_sig, explicit_dist);
         if (cfl_allowed && explicit_rd < win_cost) {
@@ -946,7 +960,7 @@ static void av2_cfl_prediction(PictureControlSet* pcs, ModeDecisionContext* ctx,
     av2_compute_cfl_derived(pcs, ctx, xd, cand_bf);
     uint64_t derived_dist       = 0;
     int      derived_coeff_rate = 0;
-    cfl_uv_txfm_rd(ctx, cm, cand_bf, cfl_uv_bsize, &derived_dist, &derived_coeff_rate);
+    uv_txfm_rd(ctx, cm, cand_bf, cfl_uv_bsize, &derived_dist, &derived_coeff_rate, NULL);
     const CctxType derived_cctx = av2_get_cctx_type(xd, 0, 0);
     const int      derived_sig  = intra_uv_mode_rate(cm, xd, mbmi, mode_costs);
     const uint64_t derived_rd   = RDCOST(rdmult, derived_coeff_rate + derived_sig, derived_dist);
@@ -968,7 +982,7 @@ static void av2_cfl_prediction(PictureControlSet* pcs, ModeDecisionContext* ctx,
             av2_compute_cfl_mhccp(pcs, ctx, xd, cand_bf, dir);
             uint64_t dist = 0;
             int      rt   = 0;
-            cfl_uv_txfm_rd(ctx, cm, cand_bf, cfl_uv_bsize, &dist, &rt);
+            uv_txfm_rd(ctx, cm, cand_bf, cfl_uv_bsize, &dist, &rt, NULL);
             const int      dir_sig = intra_uv_mode_rate(cm, xd, mbmi, mode_costs);
             const uint64_t dir_rd  = RDCOST(rdmult, rt + dir_sig, dist);
             if (dir == 0 || dir_rd < mh_local_best) {
@@ -1182,6 +1196,153 @@ static void av2_encode_intra_planes(PictureControlSet* pcs, ModeDecisionContext*
 #endif
 }
 
+// Saves the candidate's chroma prediction (the 16-bit build and its cand_bf->pred copy) to ctx->bawp_off_pred16 and
+// ctx->bawp_off_pred, or restores it from there.
+static void copy_bawp_uv_pred(ModeDecisionContext* ctx, MACROBLOCKD* xd, ModeDecisionCandidateBuffer* cand_bf,
+                              bool save) {
+    const size_t bytes = ctx->hbd_md ? sizeof(uint16_t) : sizeof(uint8_t);
+    for (int plane = AVM_PLANE_U; plane <= AVM_PLANE_V; ++plane) {
+        const int       w      = xd->plane[plane].width;
+        const int       h      = xd->plane[plane].height;
+        uint16_t* const save16 = ctx->bawp_off_pred16[plane - AVM_PLANE_U];
+        uint8_t* const  save_p = (uint8_t*)ctx->bawp_off_pred[plane - AVM_PLANE_U];
+        for (int r = 0; r < h; ++r) {
+            uint16_t* const buf16 = cand_bf->pred_buf16[plane] + (size_t)r * cand_bf->pred_stride16;
+            uint8_t* const  buf_p = cand_bf->pred->buffer[plane] + (size_t)r * cand_bf->pred->stride[plane] * bytes;
+            if (save) {
+                svt_memcpy(save16 + (size_t)r * w, buf16, (size_t)w * sizeof(uint16_t));
+                svt_memcpy(save_p + (size_t)r * w * bytes, buf_p, (size_t)w * bytes);
+            } else {
+                svt_memcpy(buf16, save16 + (size_t)r * w, (size_t)w * sizeof(uint16_t));
+                svt_memcpy(buf_p, save_p + (size_t)r * w * bytes, (size_t)w * bytes);
+            }
+        }
+    }
+}
+
+// Estimate of the block RD svt_aom_full_cost scores for one chroma BAWP flag value: coded, or skipped when that is
+// strictly cheaper, as svt_aom_full_cost decides skip. (AVM's av2_txfm_search makes a skip choice for every BAWP try
+// too, by its own rule: forced when no coefficient is left, and kept on a tie.) The luma terms are the same for both
+// values.
+static uint64_t bawp_uv_block_rd(const ModeDecisionContext* ctx, uint32_t rdmult, int skip_ctx, bool lossless,
+                                 int flag_rate, int luma_rate, uint64_t luma_dist, uint64_t luma_sse, int uv_rate,
+                                 uint64_t uv_dist, uint64_t uv_sse) {
+    const ModeCosts* const mode_costs = &ctx->md_rate_est_ctx->mode_costs;
+    const uint64_t         coded      = RDCOST(
+        rdmult, luma_rate + uv_rate + mode_costs->skip_txfm_cost[skip_ctx][0], luma_dist + uv_dist);
+    const uint64_t skipped = RDCOST(rdmult, mode_costs->skip_txfm_cost[skip_ctx][1], luma_sse + uv_sse);
+    // svt_aom_full_cost signals skip only when it is strictly cheaper, and never in a lossless segment.
+    return RDCOST(rdmult, flag_rate, 0) + ((!lossless && skipped < coded) ? skipped : coded);
+}
+
+// Chroma BAWP flag search. AVM tries chroma BAWP off and on for every nonzero luma BAWP flag, each with a full RD
+// (handle_single_inter_prediction in libavm). The two values share the luma encode, so each is scored on the block
+// RD bawp_uv_block_rd builds from it and a chroma transform RD (the transform RD av2_cfl_prediction scores its chroma
+// modes with). Runs after the luma encode: inter chroma takes its transform type from the luma tx_type_map
+// (av2_get_tx_type). The winner's chroma prediction is left in pred_buf16 (and cand_bf->pred) for the chroma encode
+// that follows. Returns true when the winner's CCTX transform search result is already in place for that encode.
+static bool search_bawp_chroma(PictureControlSet* pcs, ModeDecisionContext* ctx, MACROBLOCKD* xd,
+                               ModeDecisionCandidateBuffer* cand_bf, BlockLocation* loc) {
+    AV2_COMMON* const      cm         = pcs->ppcs->av2_cm;
+    MB_MODE_INFO* const    mbmi       = xd->mi[0];
+    MACROBLOCK* const      x          = ctx->av2x;
+    const ModeCosts* const mode_costs = &ctx->md_rate_est_ctx->mode_costs;
+    const uint32_t         rdmult     = ctx->rdmult[ctx->hbd_md ? SVT_10_BIT_MD : SVT_8_BIT_MD];
+    const BLOCK_SIZE       uv_bsize   = get_mb_plane_block_size(
+        xd, mbmi, AVM_PLANE_U, xd->plane[AVM_PLANE_U].subsampling_x, xd->plane[AVM_PLANE_U].subsampling_y);
+
+    // Luma terms of the block RD, measured as svt_aom_full_cost measures them. The luma encode left the luma
+    // reconstruction in xd->plane[0].dst; x->plane[0].src is the 16-bit copy of the same source.
+    const int                 skip_ctx  = av2_get_skip_txfm_context(xd);
+    const bool                lossless  = xd->lossless[mbmi->segment_id];
+    const uint32_t            y_w       = MIN(ctx->blk_geom->bwidth, pcs->ppcs->aligned_width - ctx->blk_org_x);
+    const uint32_t            y_h       = MIN(ctx->blk_geom->bheight, pcs->ppcs->aligned_height - ctx->blk_org_y);
+    const SpatialFullDistType dist_fn   = ctx->hbd_md ? svt_full_distortion_kernel16_bits
+                                                      : svt_spatial_full_distortion_kernel;
+    PictureBufferDesc* const  src       = ctx->hbd_md ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
+    const uint64_t            pred_sse  = dist_fn(src->y_buffer,
+                                                  loc->input_origin_index,
+                                                  src->y_stride,
+                                                  cand_bf->pred->y_buffer,
+                                                  0,
+                                                  cand_bf->pred->y_stride,
+                                                  y_w,
+                                                  y_h);
+    const uint64_t            recon_sse = svt_full_distortion_kernel16_bits((uint8_t*)x->plane[0].src.buf,
+                                                                            0,
+                                                                            x->plane[0].src.stride,
+                                                                            (uint8_t*)xd->plane[0].dst.buf,
+                                                                            0,
+                                                                            xd->plane[0].dst.stride,
+                                                                            y_w,
+                                                                            y_h);
+    const uint64_t            luma_sse  = svt_aom_sse_to_8bit(pred_sse << 4, ctx->hbd_md);
+    const uint64_t            luma_dist = svt_aom_sse_to_8bit(recon_sse << 4, ctx->hbd_md);
+    const int                 luma_rate = x->svt_rdoq_rate[0];
+
+    set_cctx_coeff_buffers(ctx, x, cand_bf);
+
+    // Chroma BAWP off: the prediction the candidate was built with.
+    uint64_t off_dist = 0, off_sse = 0;
+    int      off_rate = 0;
+    uv_txfm_rd(ctx, cm, cand_bf, uv_bsize, &off_dist, &off_rate, &off_sse);
+    const uint64_t off_cost = bawp_uv_block_rd(ctx,
+                                               rdmult,
+                                               skip_ctx,
+                                               lossless,
+                                               inter_uv_mode_rate(cm, xd, mbmi, mode_costs),
+                                               luma_rate,
+                                               luma_dist,
+                                               luma_sse,
+                                               off_rate,
+                                               off_dist,
+                                               off_sse);
+
+    // Chroma BAWP on: rebuild the chroma prediction only (the filter stays the one already chosen). The encoder's
+    // range check may clear the flag, in which case off stands. The off prediction is saved so that, whenever on is not
+    // kept, it is restored instead of rebuilt.
+    bool       on_kept      = false;
+    bool       on_scored    = false;
+    const bool saved_do_ifs = ctx->mds_do_ifs;
+    copy_bawp_uv_pred(ctx, xd, cand_bf, true);
+    ctx->mds_do_ifs         = false;
+    ctx->uv_inter_comp_only = true;
+    mbmi->bawp_flag[1]      = 1;
+    product_prediction_fun_table[1](ctx->hbd_md, ctx, pcs, cand_bf);
+    if (mbmi->bawp_flag[1]) {
+        uint64_t on_dist = 0, on_sse = 0;
+        int      on_rate = 0;
+        uv_txfm_rd(ctx, cm, cand_bf, uv_bsize, &on_dist, &on_rate, &on_sse);
+        const uint64_t on_cost = bawp_uv_block_rd(ctx,
+                                                  rdmult,
+                                                  skip_ctx,
+                                                  lossless,
+                                                  inter_uv_mode_rate(cm, xd, mbmi, mode_costs),
+                                                  luma_rate,
+                                                  luma_dist,
+                                                  luma_sse,
+                                                  on_rate,
+                                                  on_dist,
+                                                  on_sse);
+        // Off was tried first, so off keeps a tie (AVM keeps the first of equal RD costs).
+        on_scored = true;
+        on_kept   = on_cost < off_cost;
+    }
+    if (!on_kept) {
+        mbmi->bawp_flag[1]               = 0;
+        cand_bf->cand->mbmi.bawp_flag[1] = 0;
+        copy_bawp_uv_pred(ctx, xd, cand_bf, false);
+    }
+    ctx->uv_inter_comp_only = false;
+    ctx->mds_do_ifs         = saved_do_ifs;
+
+    // Under CCTX each scoring runs the same joint U/V transform search as the av2_txfm_uvrd before the chroma encode
+    // (INT64_MAX budget, trellis on), so when the last one scored the winner its result is kept and that search
+    // skipped. Otherwise that search runs and resets the state the scoring left.
+    const bool last_rd_is_final = on_kept || !on_scored;
+    return last_rd_is_final && ctx->cctx_ctrls.enabled && is_cctx_allowed(cm, xd) && chroma_trellis_on(ctx, cm);
+}
+
 void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
                         PictureBufferDesc* input_pic, BlockLocation* loc) {
     ModeDecisionCandidate* cand                     = cand_bf->cand;
@@ -1291,15 +1452,18 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
 
             av2_encode_sb(ctx, pcs->ppcs->av2_cm, x, mbmi->sb_type[xd->tree_type == CHROMA_PART], OUTPUT_ENABLED, 0, 1);
             if (ctx->mds_do_chroma) {
-                if (ctx->cctx_ctrls.enabled && is_cctx_allowed(pcs->ppcs->av2_cm, xd)) {
+                // Chroma BAWP search, where the chroma flag is coded (read_inter_block_mode_info in libavm).
+                bool bawp_uv_rd_done = false;
+                if (ctx->bawp_ctrls.uv_search && mbmi->bawp_flag[0] && xd->is_chroma_ref &&
+                    !pcs->ppcs->av2_cm->seq_params.monochrome) {
+                    bawp_uv_rd_done           = search_bawp_chroma(pcs, ctx, xd, cand_bf, loc);
+                    cand_bf->fast_chroma_rate = inter_uv_mode_rate(
+                        pcs->ppcs->av2_cm, xd, mbmi, &ctx->md_rate_est_ctx->mode_costs);
+                }
+                if (ctx->cctx_ctrls.enabled && is_cctx_allowed(pcs->ppcs->av2_cm, xd) && !bawp_uv_rd_done) {
                     const uint8_t saved_enable_ist = xd->enable_ist;
                     RD_STATS      rd_stats_uv;
-                    x->svt_cctx_reuse_qcoeff[0]   = (tran_low_t*)cand_bf->quant->u_buffer;
-                    x->svt_cctx_reuse_qcoeff[1]   = (tran_low_t*)cand_bf->quant->v_buffer;
-                    x->svt_cctx_reuse_dqcoeff[0]  = (tran_low_t*)cand_bf->rec_coeff->u_buffer;
-                    x->svt_cctx_reuse_dqcoeff[1]  = (tran_low_t*)cand_bf->rec_coeff->v_buffer;
-                    x->svt_cctx_scratch_qcoeff[0] = ctx->cctx_scratch_qcoeff;
-                    x->svt_cctx_scratch_qcoeff[1] = ctx->cctx_scratch_qcoeff + CCTX_SCRATCH_COEFF_PER_PLANE;
+                    set_cctx_coeff_buffers(ctx, x, cand_bf);
                     assert(chroma_trellis_on(ctx, pcs->ppcs->av2_cm));
                     av2_txfm_uvrd(pcs->ppcs->av2_cm, x, &rd_stats_uv, INT64_MAX);
                     xd->enable_ist = saved_enable_ist;
@@ -1337,8 +1501,8 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
             cand_bf->cand->cctx_type[0] = av2_get_cctx_type(xd, 0, 0);
         }
 
-        // pred_sse is computed here, AFTER av2_encode_intra_planes: the CfL search may replace the chroma
-        // prediction, and the !block_has_coeff invariant needs the SSE of what was actually coded.
+        // pred_sse is computed here, AFTER av2_encode_intra_planes and the chroma BAWP search: either may replace the
+        // chroma prediction, and the !block_has_coeff invariant needs the SSE of what was actually coded.
         const BLOCK_SIZE plane_bsize_uv = get_mb_plane_block_size(
             xd, xd->mi[0], 1, xd->plane[1].subsampling_x, xd->plane[1].subsampling_y);
         const int blk_width_uv  = block_size_wide[plane_bsize_uv];

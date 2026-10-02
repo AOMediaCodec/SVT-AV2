@@ -48,6 +48,13 @@ extern "C" {
 // Partition-search trial deblock: above/left context staged around the block (filters reach 14 px)
 #define DLK_RD_MARGIN 16
 
+// BAWP prediction window. AVM's av2_build_one_bawp_inter_predictor reads the reconstructed row above and
+// column left of the buffer it predicts into; a candidate buffer has neither, so a plane predicted with BAWP
+// goes here with those neighbours staged from the MD recon neighbour arrays. The left margin is 16 so the SIMD MC
+// kernels writing the interior get 32B-aligned rows.
+#define BAWP_WIN_TOP_MARGIN BAWP_REF_LINES
+#define BAWP_WIN_LEFT_MARGIN 16
+
 /**************************************
  * Coding Loop Context
  **************************************/
@@ -472,6 +479,8 @@ typedef struct CwpCtrls {
 
 typedef struct BawpCtrls {
     bool enabled;
+    // search the chroma BAWP flag (off and on) for every luma BAWP candidate whose chroma is coded in MD (MDS3)
+    bool uv_search;
 } BawpCtrls;
 
 typedef struct JmvdCtrls {
@@ -791,6 +800,7 @@ typedef struct ModeDecisionContext {
     uint64_t         three_quad_energy;
     uint32_t         txb_1d_offset;
     bool             uv_intra_comp_only;
+    bool             uv_inter_comp_only; // True to rebuild only the chroma of an inter prediction (chroma BAWP search)
     bool             ind_uv_avail; // True if independent chroma search data is available
     UvPredictionMode best_uv_mode[UV_PAETH_PRED + 1];
     int8_t           best_uv_angle[UV_PAETH_PRED + 1];
@@ -849,6 +859,10 @@ typedef struct ModeDecisionContext {
     MB_MODE_INFO   dlk_rd_mbmi;
     MB_MODE_INFO** dlk_rd_mi_save;
     bool      mrl_recon_staged;
+    uint16_t*      bawp_win[MAX_MB_PLANE];
+    uint32_t       bawp_win_stride[MAX_MB_PLANE];
+    uint16_t*      bawp_off_pred16[2]; // chroma BAWP search: the off prediction, 16-bit build (U, V)
+    uint16_t*      bawp_off_pred[2]; // chroma BAWP search: the off prediction, cand_bf->pred copy (U, V)
 
     Mv                 sb_me_mv[INTER_REFS_PER_FRAME];
     Mv                 fp_me_mv[INTER_REFS_PER_FRAME];

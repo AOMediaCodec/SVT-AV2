@@ -487,7 +487,7 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_SSE41_AVX2(av2_highbd_cwp_convolve_2d_copy, av2_highbd_cwp_convolve_2d_copy_c, av2_highbd_cwp_convolve_2d_copy_sse4_1, av2_highbd_cwp_convolve_2d_copy_avx2);
     SET_SSE41_AVX2(av2_highbd_cwp_convolve_x, av2_highbd_cwp_convolve_x_c, av2_highbd_cwp_convolve_x_sse4_1, av2_highbd_cwp_convolve_x_avx2);
     SET_SSE41_AVX2(av2_highbd_cwp_convolve_y, av2_highbd_cwp_convolve_y_c, av2_highbd_cwp_convolve_y_sse4_1, av2_highbd_cwp_convolve_y_avx2);
-    SET_ONLY_C(av2_make_bawp_block, av2_make_bawp_block_c);
+    SET_AVX2(av2_make_bawp_block, av2_make_bawp_block_c, av2_make_bawp_block_avx2);
     SET_SSSE3_AVX2(av2_highbd_convolve_x_sr, av2_highbd_convolve_x_sr_c, av2_highbd_convolve_x_sr_ssse3, av2_highbd_convolve_x_sr_avx2);
     SET_SSSE3_AVX2(av2_highbd_convolve_y_sr, av2_highbd_convolve_y_sr_c, av2_highbd_convolve_y_sr_ssse3, av2_highbd_convolve_y_sr_avx2);
     SET_AVX2(avm_highbd_convolve8_horiz, avm_highbd_convolve8_horiz_c, avm_highbd_convolve8_horiz_avx2);

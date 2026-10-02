@@ -1754,8 +1754,8 @@ void copy_cand_to_xd(ModeDecisionCandidateBuffer* cand_bf, MACROBLOCKD* xd);
 
 // Applies IBC morph/BAWP to the built luma prediction (cand_bf->pred_buf16[0]).
 // av2_build_morph_pred operates on a single 16-bit full-frame buffer, so the block's prediction
-// and its committed top/left recon neighbours (ctx->recon_neigh_y) are staged into the IBC recon
-// mirror, morphed in place, copied back to pred_buf16, and the mirror is then restored.
+// and its committed top/left recon neighbours (the MD luma recon neighbour array at the MD bit depth) are staged into
+// the IBC recon mirror, morphed in place, copied back to pred_buf16, and the mirror is then restored.
 static void apply_ibc_morph_pred(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
                                  MACROBLOCKD* xd, BLOCK_SIZE bsize, uint16_t* ibc_mirror_y, int ibc_mirror_ys,
                                  int ibc_mirror_w, int ibc_mirror_h) {
@@ -1770,7 +1770,8 @@ static void apply_ibc_morph_pred(PictureControlSet* pcs, ModeDecisionContext* ct
     const int          valid_h     = (blk_y + blk_h > ibc_mirror_h) ? (ibc_mirror_h - blk_y) : blk_h;
     uint16_t*          mir_blk     = ibc_mirror_y + (size_t)blk_y * mir_stride + blk_x;
     uint16_t*          pred        = cand_bf->pred_buf16[0];
-    NeighborArrayUnit* recon_neigh = ctx->recon_neigh_y;
+    const int          is_16bit    = !!ctx->hbd_md;
+    NeighborArrayUnit* recon_neigh = is_16bit ? ctx->luma_recon_na_16bit : ctx->recon_neigh_y;
     // 1) Copy the block prediction into the mirror (save the overwritten region).
     uint16_t* saved_blk;
     SVT_MALLOC_NO_CHECK(saved_blk, (size_t)blk_w * blk_h * sizeof(uint16_t));
@@ -1787,7 +1788,7 @@ static void apply_ibc_morph_pred(PictureControlSet* pcs, ModeDecisionContext* ct
         const uint8_t* top_neigh = svt_aom_na_top_ptr(recon_neigh, blk_x);
         for (int i = 0; i < valid_w; ++i) {
             saved_top[i] = top_row[i];
-            top_row[i]   = (uint16_t)top_neigh[i];
+            top_row[i]   = is_16bit ? ((const uint16_t*)top_neigh)[i] : (uint16_t)top_neigh[i];
         }
     }
     if (has_left) {
@@ -1796,7 +1797,7 @@ static void apply_ibc_morph_pred(PictureControlSet* pcs, ModeDecisionContext* ct
         for (int j = 0; j < valid_h; ++j) {
             uint16_t* left_px = mir_blk + (size_t)j * mir_stride - 1;
             saved_left[j]     = *left_px;
-            *left_px          = (uint16_t)left_neigh[j];
+            *left_px          = is_16bit ? ((const uint16_t*)left_neigh)[j] : (uint16_t)left_neigh[j];
         }
     }
     // 3) Redirect the luma plane dst to the mirror and run av2_build_morph_pred.
@@ -1838,12 +1839,69 @@ static void apply_ibc_morph_pred(PictureControlSet* pcs, ModeDecisionContext* ct
     luma_pd->dst = orig_dst;
 }
 
+// Points the destination of each plane BAWP predicts at ctx->bawp_win and writes the committed recon row above and
+// column left of the block into the window's border, which is where AVM's BAWP predictor reads its template. Only
+// the samples the template can read are staged: up to BAWP_MAX_REF_NUMB for luma and half that for chroma
+// (derive_bawp_parameters), clamped to pd->dst, the frame buffer size the template's own edge check uses.
+static void stage_bawp_window(ModeDecisionContext* ctx, MACROBLOCKD* xd, int plane_from, int plane_to,
+                              BUFFER_SET* win) {
+    const MB_MODE_INFO* const mbmi     = xd->mi[0];
+    const int                 is_16bit = !!ctx->hbd_md;
+    for (int plane = plane_from; plane <= plane_to; ++plane) {
+        if (plane && !mbmi->bawp_flag[1]) {
+            continue;
+        }
+        struct macroblockd_plane* pd      = &xd->plane[plane];
+        const int                 stride  = (int)ctx->bawp_win_stride[plane];
+        uint16_t*                 origin  = ctx->bawp_win[plane] + BAWP_WIN_TOP_MARGIN * stride + BAWP_WIN_LEFT_MARGIN;
+        const int                 x       = (xd->mi_col * MI_SIZE) >> pd->subsampling_x;
+        const int                 y       = (xd->mi_row * MI_SIZE) >> pd->subsampling_y;
+        const int                 max_ref = plane ? (BAWP_MAX_REF_NUMB >> 1) : BAWP_MAX_REF_NUMB;
+        const int                 n_top   = AVMMIN(AVMMIN(pd->width, pd->dst.width - x), max_ref);
+        const int                 n_left  = AVMMIN(AVMMIN(pd->height, pd->dst.height - y), max_ref);
+        NeighborArrayUnit*        recon_neigh = plane == 0 ? (is_16bit ? ctx->luma_recon_na_16bit : ctx->recon_neigh_y)
+            : plane == 1                                   ? (is_16bit ? ctx->cb_recon_na_16bit : ctx->recon_neigh_cb)
+                                                           : (is_16bit ? ctx->cr_recon_na_16bit : ctx->recon_neigh_cr);
+        if (is_16bit) {
+            const uint16_t* top  = (const uint16_t*)svt_aom_na_top_ptr(recon_neigh, x);
+            const uint16_t* left = (const uint16_t*)svt_aom_na_left_ptr(recon_neigh, y);
+            for (int i = 0; i < n_top; ++i) {
+                origin[i - stride] = top[i];
+            }
+            for (int j = 0; j < n_left; ++j) {
+                origin[j * stride - 1] = left[j];
+            }
+        } else {
+            const uint8_t* top  = svt_aom_na_top_ptr(recon_neigh, x);
+            const uint8_t* left = svt_aom_na_left_ptr(recon_neigh, y);
+            for (int i = 0; i < n_top; ++i) {
+                origin[i - stride] = (uint16_t)top[i];
+            }
+            for (int j = 0; j < n_left; ++j) {
+                origin[j * stride - 1] = (uint16_t)left[j];
+            }
+        }
+        win->plane[plane]  = origin;
+        win->stride[plane] = stride;
+        pd->dst.buf        = origin;
+        pd->dst.stride     = stride;
+    }
+}
+
 SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext* ctx, PictureControlSet* pcs,
                                              ModeDecisionCandidateBuffer* cand_bf) {
     ModeDecisionCandidate* const cand = cand_bf->cand;
     MACROBLOCKD*                 xd   = &ctx->av2x->e_mbd;
-    copy_cand_to_xd(cand_bf, xd);
-    xd->recon_neigh_y = ctx->recon_neigh_y;
+    // A chroma-only rebuild keeps xd->mi[0] as the full build and the luma encode left it: chroma BAWP reuses the luma
+    // scale that build derived (derive_bawp_parameters), and the chroma flag under test is set there, not in
+    // cand->mbmi.
+    if (!ctx->uv_inter_comp_only) {
+        copy_cand_to_xd(cand_bf, xd);
+    }
+    assert(IMPLIES(ctx->uv_inter_comp_only,
+                   xd->mi[0]->mv[0].as_int == cand->mbmi.mv[0].as_int &&
+                       xd->mi[0]->ref_frame[0] == cand->mbmi.ref_frame[0] &&
+                       xd->mi[0]->bawp_flag[0] == cand->mbmi.bawp_flag[0]));
 
     BLOCK_SIZE       bsize = xd->mi[0]->sb_type[xd->tree_type == CHROMA_PART];
     const BUFFER_SET dst   = {
@@ -1851,7 +1909,7 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
         {cand_bf->pred_stride16, cand_bf->pred_stride16, cand_bf->pred_stride16},
     };
 
-    int       plane_from  = 0;
+    int       plane_from  = ctx->uv_inter_comp_only ? 1 : 0;
     int       plane_to    = ctx->mds_do_chroma && xd->is_chroma_ref ? 2 : 0;
     const int is_tip_pred = is_tip_ref_frame(cand->mbmi.ref_frame[0]);
 
@@ -1960,6 +2018,15 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
         pd->dst.stride = (int)cand_bf->pred_stride16;
     }
 
+    // The planes a BAWP candidate predicts with BAWP go into ctx->bawp_win with their recon neighbours staged around
+    // them (md_process.h). Decided on the flags at entry: the BAWP range check may clear them during the build.
+    const int  bawp_stage = xd->mi[0]->bawp_flag[0] > 0 && !ibc_pred && !is_tip_pred;
+    BUFFER_SET bawp_dst   = dst;
+    if (bawp_stage) {
+        stage_bawp_window(ctx, xd, plane_from, plane_to, &bawp_dst);
+    }
+    const BUFFER_SET* pred_dst = bawp_stage ? &bawp_dst : &dst;
+
     // Interpolation filter search (AVM). Runs at the IFS MD stage on switchable frames.
     if (ctx->mds_do_ifs && pcs->ppcs->av2_cm->features.interp_filter == SWITCHABLE &&
         av2_is_interp_needed(pcs->ppcs->av2_cm, xd) && !cand->mbmi.use_intrabc[xd->tree_type == CHROMA_PART]) {
@@ -1969,13 +2036,13 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
         int64_t ifs_rd                   = INT64_MAX;
         int     ifs_switchable_rate      = 0;
         int     ifs_skip_build_pred      = 0;
-        // tmp_dst == orig_dst == the 16-bit pred buffer: the search's ping-pong
-        // scratch is throwaway because the final prediction is rebuilt below.
+        // tmp_dst == orig_dst == the 16-bit pred buffer (the BAWP window for a BAWP candidate): the search's
+        // ping-pong scratch is throwaway because the final prediction is rebuilt below.
         av2_interpolation_filter_search(x,
                                         pcs->ppcs->av2_cm,
                                         bsize,
-                                        &dst,
-                                        &dst,
+                                        pred_dst,
+                                        pred_dst,
                                         &ifs_rd,
                                         &ifs_switchable_rate,
                                         &ifs_skip_build_pred,
@@ -1987,7 +2054,23 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
         cand_bf->fast_luma_rate += ifs_switchable_rate;
     }
 
-    av2_enc_build_inter_predictor(pcs->ppcs->av2_cm, xd, xd->mi_row, xd->mi_col, &dst, bsize, plane_from, plane_to);
+    av2_enc_build_inter_predictor(pcs->ppcs->av2_cm, xd, xd->mi_row, xd->mi_col, pred_dst, bsize, plane_from, plane_to);
+
+    if (bawp_stage) {
+        for (int plane = plane_from; plane <= plane_to; ++plane) {
+            if (bawp_dst.plane[plane] == dst.plane[plane]) {
+                continue;
+            }
+            struct macroblockd_plane* pd = &xd->plane[plane];
+            for (int r = 0; r < pd->height; ++r) {
+                svt_memcpy(cand_bf->pred_buf16[plane] + (size_t)r * cand_bf->pred_stride16,
+                           bawp_dst.plane[plane] + (size_t)r * bawp_dst.stride[plane],
+                           (size_t)pd->width * sizeof(uint16_t));
+            }
+            pd->dst.buf    = cand_bf->pred_buf16[plane];
+            pd->dst.stride = (int)cand_bf->pred_stride16;
+        }
+    }
 
     if (ibc_pred) {
         for (int plane = plane_from; plane <= plane_to; ++plane) {
@@ -2009,8 +2092,9 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
     }
 
     // Morph pred done outside av2_enc_build_inter_predictor because we need to use temporary buffers for the neighbour
-    // recon (similar to CFL) as the prediction path is 16bit only and our recon is stored in 8bit.
-    if (ibc_pred && xd->mi[0]->morph_pred && ibc_mirror_y && !ctx->hbd_md && ctx->recon_neigh_y) {
+    // recon (similar to CFL) as the prediction path is 16bit only and our recon lives in the MD neighbour arrays.
+    if (ibc_pred && xd->mi[0]->morph_pred && ibc_mirror_y &&
+        (ctx->hbd_md ? ctx->luma_recon_na_16bit : ctx->recon_neigh_y)) {
         apply_ibc_morph_pred(pcs, ctx, cand_bf, xd, bsize, ibc_mirror_y, ibc_mirror_ys, ibc_mirror_w, ibc_mirror_h);
     }
 

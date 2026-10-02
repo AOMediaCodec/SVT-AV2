@@ -397,6 +397,15 @@ int intra_uv_mode_rate(AV2_COMMON* cm, MACROBLOCKD* const xd, MB_MODE_INFO* mbmi
     return rate;
 }
 
+// corresponds to the chroma bawp_flag read in read_inter_block_mode_info in libavm; kept in the chroma rate, as
+// intra_uv_mode_rate is
+int inter_uv_mode_rate(AV2_COMMON* cm, MACROBLOCKD* const xd, MB_MODE_INFO* mbmi, const ModeCosts* mode_costs) {
+    if (!cm->seq_params.monochrome && xd->is_chroma_ref && mbmi->bawp_flag[0]) {
+        return mode_costs->bawp_flg_cost[1][mbmi->bawp_flag[1] == 1];
+    }
+    return 0;
+}
+
 // corresponds to read_intra_y_mode in section 5.20.5.5 of the spec
 static int intra_y_mode_rate(AV2_COMMON* cm, MACROBLOCKD* const xd, MB_MODE_INFO* mbmi, const ModeCosts* mode_costs) {
     UNUSED(cm);
@@ -671,9 +680,6 @@ static int cost_prediction_mode(const ModeCosts* const mode_costs, PREDICTION_MO
         if (mbmi->bawp_flag[0] > 1) {
             bawp_rate += mode_costs->explicit_bawp_scale_cost[mbmi->bawp_flag[0] - 2];
         }
-    }
-    if (!cm->seq_params.monochrome && xd->is_chroma_ref && mbmi->bawp_flag[0]) {
-        bawp_rate += mode_costs->bawp_flg_cost[1][mbmi->bawp_flag[1] == 1];
     }
 
     const int16_t ismode_ctx = inter_single_mode_ctx(mode_context);
@@ -1122,6 +1128,8 @@ static int inter_frame_mode_info_rate(ModeDecisionContext* ctx, ModeDecisionCand
         rate += get_intrabc_info_rate(cm, xd, mbmi, mode_costs, dv_costs);
     } else if (is_inter) {
         rate += get_inter_block_mode_info_rate(ctx, cm, xd, mbmi, mode_costs);
+        cand_bf->fast_chroma_rate = inter_uv_mode_rate(cm, xd, mbmi, mode_costs);
+        rate += (int)cand_bf->fast_chroma_rate;
     } else {
         rate += get_intra_block_mode_info_rate(ctx, cand_bf, cm, xd, mbmi, mode_costs);
     }
