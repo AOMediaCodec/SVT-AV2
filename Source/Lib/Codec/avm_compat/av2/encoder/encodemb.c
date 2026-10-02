@@ -1449,9 +1449,10 @@ void av2_encode_sb(ModeDecisionContext* md_ctx, AV2_COMMON* cm, MACROBLOCK* x, B
         txfm_params->tx_mode_search_type   = TX_MODE_SELECT;
         txfm_params->tx_size_search_method = 0;
         txfm_params->skip_txfm_level       = 0;
-        // The tx_search API has no ModeDecisionContext: carry the stage's TXT/RDOQ controls.
-        txfm_params->svt_force_dct_luma = !md_ctx->mds_do_txt;
-        txfm_params->svt_skip_trellis   = !md_ctx->mds_do_rdoq;
+        // The tx_search API has no ModeDecisionContext: carry the stage's TXT/RDOQ/TXS controls.
+        txfm_params->svt_force_dct_luma                    = !md_ctx->mds_do_txt;
+        txfm_params->svt_skip_trellis                      = !md_ctx->mds_do_rdoq;
+        txfm_params->svt_restrict_tx_partition_type_search = md_ctx->txs_ctrls.restrict_tx_partition_type_search;
         if (!md_ctx->mds_do_txt)
             xd->enable_ist = 0;
 
@@ -1462,8 +1463,9 @@ void av2_encode_sb(ModeDecisionContext* md_ctx, AV2_COMMON* cm, MACROBLOCK* x, B
         // perform the txs search
         av2_pick_recursive_tx_size_type_yrd(cm, x, &rd_stats_txs, plane_bsize, 0, ref_best_rd);
 
-        txfm_params->svt_force_dct_luma = 0;
-        txfm_params->svt_skip_trellis   = 0;
+        txfm_params->svt_force_dct_luma                    = 0;
+        txfm_params->svt_skip_trellis                      = 0;
+        txfm_params->svt_restrict_tx_partition_type_search = 0;
     }
 
     const int lossless = xd->lossless[mbmi->segment_id];

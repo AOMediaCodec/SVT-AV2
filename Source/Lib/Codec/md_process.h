@@ -425,6 +425,12 @@ typedef struct PartitionCtrls {
 // Transform partition search
 typedef struct TxsControls {
     uint8_t enabled;
+    // Restrict the TX partition type search:
+    // 0: no restriction
+    // 1: prune HORZ4/VERT4 unless HORZ/VERT is best; prune HORZ4/VERT4/HORZ5/VERT5 for square TXs
+    // 2: 1 + prune HORZ5/VERT5 unless HORZ/VERT or HORZ4/VERT4 is best
+    // 3: 2 + disallow all but NONE and SPLIT
+    uint8_t restrict_tx_partition_type_search;
 } TxsControls;
 
 typedef struct WmCtrls {

@@ -3574,7 +3574,9 @@ static void select_tx_partition_type(
     }
 #endif
 
-    if (0 /*cpi->sf.tx_sf.restrict_tx_partition_type_search*/) {
+    const int restrict_tx_part =
+        x->txfm_search_params.svt_restrict_tx_partition_type_search;
+    if (restrict_tx_part) {
       if ((type == TX_PARTITION_HORZ4 &&
            best_tx_partition != TX_PARTITION_HORZ) ||
           (type == TX_PARTITION_VERT4 &&
@@ -3582,7 +3584,7 @@ static void select_tx_partition_type(
         continue;
       }
 
-      if (0 /*cpi->sf.tx_sf.restrict_tx_partition_type_search > 1*/) {
+      if (restrict_tx_part > 1) {
         if ((type == TX_PARTITION_HORZ5 &&
              best_tx_partition != TX_PARTITION_HORZ &&
              best_tx_partition != TX_PARTITION_HORZ4) ||
@@ -3596,12 +3598,9 @@ static void select_tx_partition_type(
       if (type >= TX_PARTITION_HORZ4 && !is_rect) {
         continue;
       }
-#if 0
-      if (cpi->sf.tx_sf.restrict_tx_partition_type_search >= 3 &&
-          type >= TX_PARTITION_HORZ) {
+      if (restrict_tx_part >= 3 && type >= TX_PARTITION_HORZ) {
         continue;
       }
-#endif
     }
 
     RD_STATS partition_rd_stats;
