@@ -2175,14 +2175,13 @@ static void tf_64x64_inter_prediction(PictureParentControlSet* pcs, MeContext* m
 
     // Perform final pass using the 1/8 MV
     // AV1 MVs are always in 1/8th pel precision.
-    BlockModeInfo block_mi = {.mv[0]              = {{me_ctx->tf_64x64_mv_x, me_ctx->tf_64x64_mv_y}},
-                              .ref_frame[0]       = SV1_LAST_FRAME,
-                              .ref_frame[1]       = SV1_NONE_FRAME,
-                              .is_interintra_used = 0,
-                              .motion_mode        = SV1_SIMPLE_TRANSLATION,
-                              .interp_filters     = (uint32_t)interp_filters,
-                              .mode               = SV1_NEWMV,
-                              .use_intrabc        = 0};
+    BlockModeInfo block_mi = {.mv[0]          = {{me_ctx->tf_64x64_mv_x, me_ctx->tf_64x64_mv_y}},
+                              .ref_frame[0]   = SV1_LAST_FRAME,
+                              .ref_frame[1]   = SV1_NONE_FRAME,
+                              .motion_mode    = SV1_SIMPLE_TRANSLATION,
+                              .interp_filters = (uint32_t)interp_filters,
+                              .mode           = SV1_NEWMV,
+                              .use_intrabc    = 0};
     svt_aom_inter_prediction(scs,
                              NULL, //pcs,
                              &block_mi,
@@ -2190,12 +2189,7 @@ static void tf_64x64_inter_prediction(PictureParentControlSet* pcs, MeContext* m
                              NULL, // wm_params
                              &blk_ptr,
                              BLOCK_64X64,
-                             PART_N,
-                             false, // use_precomputed_ii
                              NULL, // ctx
-                             NULL,
-                             NULL,
-                             NULL,
                              !is_highbd ? pic_ptr_ref : &reference_ptr,
                              NULL, //ref_pic_list1,
                              pu_origin_x,
@@ -2284,15 +2278,14 @@ static void tf_32x32_inter_prediction(PictureParentControlSet* pcs, MeContext* m
                     // Perform final pass using the 1/8 MV
                     //AV1 MVs are always in 1/8th pel precision.
                     BlockModeInfo block_mi = {
-                        .mv[0]              = {{me_ctx->tf_8x8_mv_x[idx_32x32 * 16 + 4 * idx_16x16 + idx_8x8],
-                                                me_ctx->tf_8x8_mv_y[idx_32x32 * 16 + 4 * idx_16x16 + idx_8x8]}},
-                        .ref_frame[0]       = SV1_LAST_FRAME,
-                        .ref_frame[1]       = SV1_NONE_FRAME,
-                        .is_interintra_used = 0,
-                        .motion_mode        = SV1_SIMPLE_TRANSLATION,
-                        .interp_filters     = (uint32_t)interp_filters,
-                        .mode               = SV1_NEWMV,
-                        .use_intrabc        = 0};
+                        .mv[0]          = {{me_ctx->tf_8x8_mv_x[idx_32x32 * 16 + 4 * idx_16x16 + idx_8x8],
+                                            me_ctx->tf_8x8_mv_y[idx_32x32 * 16 + 4 * idx_16x16 + idx_8x8]}},
+                        .ref_frame[0]   = SV1_LAST_FRAME,
+                        .ref_frame[1]   = SV1_NONE_FRAME,
+                        .motion_mode    = SV1_SIMPLE_TRANSLATION,
+                        .interp_filters = (uint32_t)interp_filters,
+                        .mode           = SV1_NEWMV,
+                        .use_intrabc    = 0};
                     svt_aom_inter_prediction(
                         scs,
                         NULL, //pcs,
@@ -2301,12 +2294,7 @@ static void tf_32x32_inter_prediction(PictureParentControlSet* pcs, MeContext* m
                         NULL, // wm_params
                         &blk_ptr,
                         BLOCK_8X8,
-                        PART_N,
-                        false, // use_precomputed_ii
                         NULL, // ctx
-                        NULL,
-                        NULL,
-                        NULL,
                         !is_highbd ? pic_ptr_ref : &reference_ptr,
                         NULL, //ref_pic_list1,
                         pu_origin_x,
@@ -2339,15 +2327,14 @@ static void tf_32x32_inter_prediction(PictureParentControlSet* pcs, MeContext* m
                 blk_ptr.av1xd->mb_to_right_edge  = ((pcs->av1_cm->mi_cols - bw - micol) * MI_SIZE) * 8;
                 // Perform final pass using the 1/8 MV
                 //AV1 MVs are always in 1/8th pel precision.
-                BlockModeInfo block_mi = {.mv[0]              = {{me_ctx->tf_16x16_mv_x[idx_32x32 * 4 + idx_16x16],
-                                                                  me_ctx->tf_16x16_mv_y[idx_32x32 * 4 + idx_16x16]}},
-                                          .ref_frame[0]       = SV1_LAST_FRAME,
-                                          .ref_frame[1]       = SV1_NONE_FRAME,
-                                          .is_interintra_used = 0,
-                                          .motion_mode        = SV1_SIMPLE_TRANSLATION,
-                                          .interp_filters     = (uint32_t)interp_filters,
-                                          .mode               = SV1_NEWMV,
-                                          .use_intrabc        = 0};
+                BlockModeInfo block_mi = {.mv[0]          = {{me_ctx->tf_16x16_mv_x[idx_32x32 * 4 + idx_16x16],
+                                                              me_ctx->tf_16x16_mv_y[idx_32x32 * 4 + idx_16x16]}},
+                                          .ref_frame[0]   = SV1_LAST_FRAME,
+                                          .ref_frame[1]   = SV1_NONE_FRAME,
+                                          .motion_mode    = SV1_SIMPLE_TRANSLATION,
+                                          .interp_filters = (uint32_t)interp_filters,
+                                          .mode           = SV1_NEWMV,
+                                          .use_intrabc    = 0};
                 svt_aom_inter_prediction(
                     scs,
                     NULL, //pcs,
@@ -2356,12 +2343,7 @@ static void tf_32x32_inter_prediction(PictureParentControlSet* pcs, MeContext* m
                     NULL, // wm_params
                     &blk_ptr,
                     BLOCK_16X16,
-                    PART_N,
-                    false, // use_precomputed_ii
                     NULL, // ctx
-                    NULL,
-                    NULL,
-                    NULL,
                     !is_highbd ? pic_ptr_ref : &reference_ptr,
                     NULL, //ref_pic_list1,
                     pu_origin_x,
@@ -2397,13 +2379,12 @@ static void tf_32x32_inter_prediction(PictureParentControlSet* pcs, MeContext* m
         // Perform final pass using the 1/8 MV
         //AV1 MVs are always in 1/8th pel precision.
         BlockModeInfo block_mi = {.mv[0] = {{me_ctx->tf_32x32_mv_x[idx_32x32], me_ctx->tf_32x32_mv_y[idx_32x32]}},
-                                  .ref_frame[0]       = SV1_LAST_FRAME,
-                                  .ref_frame[1]       = SV1_NONE_FRAME,
-                                  .is_interintra_used = 0,
-                                  .motion_mode        = SV1_SIMPLE_TRANSLATION,
-                                  .interp_filters     = (uint32_t)interp_filters,
-                                  .mode               = SV1_NEWMV,
-                                  .use_intrabc        = 0};
+                                  .ref_frame[0]   = SV1_LAST_FRAME,
+                                  .ref_frame[1]   = SV1_NONE_FRAME,
+                                  .motion_mode    = SV1_SIMPLE_TRANSLATION,
+                                  .interp_filters = (uint32_t)interp_filters,
+                                  .mode           = SV1_NEWMV,
+                                  .use_intrabc    = 0};
         svt_aom_inter_prediction(scs,
                                  NULL, //pcs,
                                  &block_mi,
@@ -2411,12 +2392,7 @@ static void tf_32x32_inter_prediction(PictureParentControlSet* pcs, MeContext* m
                                  NULL, // wm_params
                                  &blk_ptr,
                                  BLOCK_32X32,
-                                 PART_N,
-                                 false, // use_precomputed_ii
                                  NULL, // ctx
-                                 NULL,
-                                 NULL,
-                                 NULL,
                                  !is_highbd ? pic_ptr_ref : &reference_ptr,
                                  NULL, //ref_pic_list1,
                                  pu_origin_x,

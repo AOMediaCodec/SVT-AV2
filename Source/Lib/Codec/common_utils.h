@@ -131,10 +131,7 @@ static INLINE TxSize av1_get_tx_size(BLOCK_SIZE bsize, int plane /*, const Macro
     return av1_get_max_uv_txsize(bsize, ss_x, ss_y);
 }
 
-extern const PartitionType from_shape_to_part[SV1_EXT_PARTITION_TYPES];
-
 /* clang-format off */
-
 static INLINE bool is_chroma_reference(int mi_row, int mi_col, BLOCK_SIZE bsize, int ss_x, int ss_y) {
     const int bw = mi_size_wide[bsize];
     const int bh = mi_size_high[bsize];

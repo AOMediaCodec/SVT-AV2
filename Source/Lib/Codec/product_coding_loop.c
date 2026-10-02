@@ -964,8 +964,10 @@ static void md_stage_0(PictureControlSet* pcs, ModeDecisionContext* ctx,
             // The buffer now holds a different candidate, so it carries no searched TX partition
             cand_bf->valid_tx_part = false;
             // Note the cand->mbmi hasn't been copied to ctx->av2x->e_mbd yet
-            set_default_interp_filters(
-                &cand->mbmi, pcs->ppcs->av2_cm, &ctx->av2x->e_mbd, pcs->ppcs->av2_cm->features.interp_filter);
+            if (cand->mbmi.motion_mode != INTERINTRA) {
+                set_default_interp_filters(
+                    &cand->mbmi, pcs->ppcs->av2_cm, &ctx->av2x->e_mbd, pcs->ppcs->av2_cm->features.interp_filter);
+            }
             cand->block_mi.interp_filters = av1_broadcast_interp_filter(cand->mbmi.interp_fltr);
             // Check whether a candidate should be considered in the current iteration
             if (tot_itr > 1) {
@@ -3428,9 +3430,6 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
         if (ctx->updated_enable_pme) {
             pme_search(pcs, ctx, input_pic);
         }
-        // if (ctx->inter_intra_comp_ctrls.enabled && svt_aom_is_interintra_allowed_bsize(ctx->blk_geom->bsize)) {
-        //     svt_aom_precompute_intra_pred_for_inter_intra(pcs, ctx);
-        // }
     }
     uint32_t fast_candidate_total_count;
     ctx->md_stage = MD_STAGE_0;
@@ -3809,9 +3808,6 @@ static void init_block_data(ModeDecisionContext* ctx, PC_TREE* pc_tree) {
     ctx->round_origin_x = pc_tree->chroma_ref_info.mi_col_chroma_base << MI_SIZE_LOG2;
     ctx->round_origin_y = pc_tree->chroma_ref_info.mi_row_chroma_base << MI_SIZE_LOG2;
     ctx->has_uv         = pc_tree->chroma_ref_info.is_chroma_ref;
-
-    // TODO: Remove ctx->shape; it is only present in unused AV1 paths
-    ctx->shape = (Part)PARTITION_NONE;
 
     blk_ptr->qindex = ctx->qp_index;
 

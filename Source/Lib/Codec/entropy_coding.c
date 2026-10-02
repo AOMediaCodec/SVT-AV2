@@ -743,14 +743,6 @@ void svt_av2_update_segmentation_map(PictureControlSet* pcs, BLOCK_SIZE bsize, u
     }
 }
 
-int svt_aom_is_interintra_allowed(const MbModeInfo* mbmi) {
-    return svt_aom_is_interintra_allowed_bsize(mbmi->bsize) &&
-        svt_aom_is_interintra_allowed_mode(mbmi->block_mi.mode) &&
-        svt_aom_is_interintra_allowed_ref(mbmi->block_mi.ref_frame);
-}
-
-int svt_aom_is_interintra_wedge_used(BLOCK_SIZE bsize);
-
 //------------- AV2 section : other files --------
 static AVM_INLINE void av2_write_coeffs_txb_facade(avm_writer* w, const AV2_COMMON* cm, MACROBLOCK* const x,
                                                    MACROBLOCKD* xd, const MB_MODE_INFO* mbmi, int plane, int block,

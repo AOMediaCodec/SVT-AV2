@@ -73,10 +73,6 @@ static INLINE uint32_t svt_aom_get_neighbor_array_unit_top_left_index(const Neig
         (loc_y >> na_unit_ptr->granularity_log2);
 }
 
-static INLINE uint32_t svt_aom_na_topleft_offset(const NeighborArrayUnit* na, uint32_t x, uint32_t y) {
-    return na->left_array_size + x - y;
-}
-
 static INLINE uint8_t* svt_aom_na_topleft_ptr(NeighborArrayUnit* na, int32_t x, int32_t y) {
     return na->top_left_array + svt_aom_get_neighbor_array_unit_top_left_index(na, x, y) * na->unit_size;
 }

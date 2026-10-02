@@ -97,11 +97,11 @@ typedef struct {
 //    * mode search and default to SIMPLE_TRANSLATION as a speed feature.
 //    */
 //   int skip_motion_mode;
-//   /*!
-//    * A pointer to the first element in an array of INTERINTRA_MODE types. This
-//    * contains the best inter_intra mode for each reference frame.
-//    */
-//   INTERINTRA_MODE *inter_intra_mode;
+  /*!
+   * A pointer to the first element in an array of INTERINTRA_MODE types. This
+   * contains the best inter_intra mode for each reference frame.
+   */
+  INTERINTRA_MODE *inter_intra_mode;
   /*!
    * Array of saved interpolation filter stats collected to avoid repeating
    * an interpolation filter search when the mv and ref_frame are the same

@@ -181,6 +181,8 @@ void av2_model_rd_from_var_lapndz(int64_t var, unsigned int n, unsigned int qste
 // distortion by normalized SSE.
 void av2_model_rd_curvfit(BLOCK_SIZE bsize, double sse_norm, double xqr, double rate_dist_f[2]);
 
+int av2_get_switchable_rate(const MACROBLOCK* x, const MACROBLOCKD* xd, InterpFilter interp_filter);
+
 #ifdef __cplusplus
 } // extern "C"
 #endif

@@ -12,30 +12,6 @@
 //#include "utility.h"
 #include "definitions.h"
 
-void svt_av2_upsample_intra_edge_high_c(uint16_t* p, int32_t sz, int32_t bd) {
-    // interpolate half-sample positions
-    assert(sz <= MAX_UPSAMPLE_SZ);
-
-    uint16_t in[MAX_UPSAMPLE_SZ + 3];
-    // copy p[-1..(sz-1)] and extend first and last samples
-    in[0] = p[-1];
-    in[1] = p[-1];
-    for (int32_t i = 0; i < sz; i++) {
-        in[i + 2] = p[i];
-    }
-    in[sz + 2] = p[sz - 1];
-
-    // interpolate half-sample edge positions
-    p[-2] = in[0];
-    for (int32_t i = 0; i < sz; i++) {
-        int32_t s    = -in[i] + (9 * in[i + 1]) + (9 * in[i + 2]) - in[i + 3];
-        s            = (s + 8) >> 4;
-        s            = clip_pixel_highbd(s, bd);
-        p[2 * i - 1] = (uint16_t)s;
-        p[2 * i]     = in[i + 2];
-    }
-}
-
 void svt_av2_upsample_intra_edge_c(uint8_t* p, int32_t sz) {
     // interpolate half-sample positions
     assert(sz <= MAX_UPSAMPLE_SZ);

@@ -1110,6 +1110,8 @@ typedef struct macroblock {
     tran_low_t* svt_cctx_reuse_qcoeff[2];
     tran_low_t* svt_cctx_reuse_dqcoeff[2];
     tran_low_t* svt_cctx_scratch_qcoeff[2];
+    bool        svt_ii_enable_smooth_interintra;
+    bool        svt_ii_enable_interintra_wedge;
     /*!\brief Number of pixels in current thread that choose palette mode in the
    * fast encoding stage for screen content tool detemination.
    */

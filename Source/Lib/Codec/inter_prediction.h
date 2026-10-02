@@ -59,8 +59,6 @@ typedef struct SV1_SubpelParams {
 //     int y1;
 // } PadBlock;
 
-#define INTERINTRA_WEDGE_SIGN 0
-
 typedef uint8_t* WedgeMasksType[SV1_MAX_WEDGE_TYPES];
 
 // Angles are with respect to horizontal anti-clockwise
@@ -138,19 +136,6 @@ static INLINE void av1_get_convolve_filter_params(uint32_t interp_filters, SV1_I
     *params_y             = av1_get_interp_filter_params_with_block_size(filter_y, h);
 };
 
-/* Mapping of interintra to intra mode for use in the intra component */
-static const PredictionMode SV1_interintra_to_intra_mode[INTERINTRA_MODES] = {
-    SV1_DC_PRED, SV1_V_PRED, SV1_H_PRED, SV1_SMOOTH_PRED};
-
-void svt_aom_combine_interintra(InterIntraMode mode, int8_t use_wedge_interintra, int wedge_index, int wedge_sign,
-                                BLOCK_SIZE bsize, BLOCK_SIZE plane_bsize, uint8_t* comppred, int compstride,
-                                const uint8_t* interpred, int interstride, const uint8_t* intrapred, int intrastride);
-
-void svt_aom_combine_interintra_highbd(InterIntraMode mode, uint8_t use_wedge_interintra, uint8_t wedge_index,
-                                       uint8_t wedge_sign, BLOCK_SIZE bsize, BLOCK_SIZE plane_bsize, uint8_t* comppred8,
-                                       int compstride, const uint8_t* interpred8, int interstride,
-                                       const uint8_t* intrapred8, int intrastride, int bd);
-
 void svt_av2_setup_scale_factors_for_frame(ScaleFactors* sf, int other_w, int other_h, int this_w, int this_h);
 
 static INLINE int av1_is_valid_scale(const struct ScaleFactors* sf) {
@@ -178,8 +163,6 @@ void convolve_2d_for_intrabc(const uint8_t* src, int src_stride, uint8_t* dst, i
 extern aom_highbd_convolve_fn_t convolve_hbd[/*sub_x*/ 2][/*sub_y*/ 2][/*bi*/ 2];
 
 extern AomConvolveFn svt_aom_convolve[/*sub_x*/ 2][/*sub_y*/ 2][/*bi*/ 2];
-
-int svt_aom_is_interintra_wedge_used(BLOCK_SIZE bsize);
 
 int32_t svt_aom_get_wedge_bits_lookup(BLOCK_SIZE bsize);
 

@@ -158,13 +158,3 @@ const int32_t av1_ext_tx_used[SV1_EXT_TX_SET_TYPES][TX_TYPES] = {
     {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
 };
 
-const PartitionType from_shape_to_part[SV1_EXT_PARTITION_TYPES] = {SV1_PARTITION_NONE,
-                                                                   SV1_PARTITION_HORZ,
-                                                                   SV1_PARTITION_VERT,
-                                                                   SV1_PARTITION_HORZ_4,
-                                                                   SV1_PARTITION_VERT_4,
-                                                                   SV1_PARTITION_HORZ_A,
-                                                                   SV1_PARTITION_HORZ_B,
-                                                                   SV1_PARTITION_VERT_A,
-                                                                   SV1_PARTITION_VERT_B,
-                                                                   SV1_PARTITION_SPLIT};

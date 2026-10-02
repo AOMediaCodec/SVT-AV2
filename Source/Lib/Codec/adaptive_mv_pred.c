@@ -221,6 +221,9 @@ void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_
         x->txfm_search_params.tx_size_search_method = cm->features.tx_mode == TX_MODE_LARGEST ? USE_LARGESTALL
                                                                                               : USE_FULL_RD;
         x->txfm_search_params.tx_mode_search_type   = cm->features.tx_mode;
+        for (int i = 0; i < MAX_COMPOUND_REF_INDEX; i++) {
+            ctx->interintra_modes[i] = INTERINTRA_MODES;
+        }
 
         av2_frame_init_quantizer(cm, pcs->ppcs->scs->enc_ctx->enc_quant_dequant_params, x);
 
@@ -524,7 +527,6 @@ void svt_aom_update_mi_map(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_
     svt_memcpy(block_mi, &blk_ptr->block_mi, sizeof(BlockModeInfo));
 
     mbmi->bsize = bsize;
-    assert(IMPLIES(blk_ptr->block_mi.is_interintra_used, block_mi->ref_frame[1] == SV1_INTRA_FRAME));
     if (ctx->bypass_encdec && pcs->ppcs->frm_hdr.segmentation_params.segmentation_enabled) {
         if (!blk_ptr->block_has_coeff) {
             // predict and update segment id if current coding block has no ceoff

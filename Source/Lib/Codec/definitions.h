@@ -522,11 +522,6 @@ static INLINE int av1_num_planes(SvtColorConfig* color_info) {
     return color_info->mono_chrome ? 1 : MAX_PLANES;
 }
 
-typedef struct IntraSize {
-    uint8_t top;
-    uint8_t left;
-} IntraSize;
-
 //*********************************************************************************************************************//
 // enums.h
 
@@ -614,19 +609,6 @@ typedef enum SpatialSseLevel {
 } SpatialSseLevel;
 
 typedef enum DistortionType { SAD, VAR, SSD, DIST_TYPES } DistortionType;
-
-typedef enum ATTRIBUTE_PACKED {
-    PART_N,
-    PART_H,
-    PART_V,
-    PART_H4,
-    PART_V4,
-    PART_HA,
-    PART_HB,
-    PART_VA,
-    PART_VB,
-    PART_S
-} Part;
 
 // TranLow  is the datatype used for final transform coefficients.
 typedef int32_t TranLow;
