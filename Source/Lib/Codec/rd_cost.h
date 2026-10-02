@@ -42,6 +42,7 @@ void svt_aom_init_partition_costs(const MACROBLOCKD* xd, const PC_TREE* pc_tree,
 uint64_t svt_aom_get_intra_uv_fast_rate(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                         ModeDecisionCandidateBuffer* cand_bf, bool use_accurate_cfl);
 int      intra_uv_mode_rate(AV2_COMMON* cm, MACROBLOCKD* const xd, MB_MODE_INFO* mbmi, const ModeCosts* mode_costs);
+int      inter_uv_mode_rate(AV2_COMMON* cm, MACROBLOCKD* const xd, MB_MODE_INFO* mbmi, const ModeCosts* mode_costs);
 void     svt_av2_fast_rate(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf);
 
 // Sets the multiplier to convert mv cost to l2 error during motion search.

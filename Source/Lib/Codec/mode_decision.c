@@ -896,8 +896,13 @@ static INLINE bool svt2_skip_flex_mv_precision(const ModeDecisionContext* ctx, c
         (flex_mv_ctrls->max_levels && precision_def->num_precisions - 1 - precision_dx > flex_mv_ctrls->max_levels);
 }
 
+static void av2_inject_bawp_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx,
+                                       const ModeDecisionCandidate* base_cand, uint32_t* cand_total_cnt,
+                                       int first_bawp_flag);
+
 // Inject base_cand (a NEWMV-type candidate at the frame MV precision) at the MV precisions below the frame MV precision
 // (flexible MV resolution). The MVDs are coded at the lower precision, so the coded MVs are rounded to it (no search).
+// Each one also gets its BAWP variants: AVM tries every BAWP value at every MV precision (handle_inter_mode).
 static void av2_inject_flex_mv_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                           const ModeDecisionCandidate* base_cand, uint32_t* cand_total_cnt) {
     const AV2_COMMON* const cm         = pcs->ppcs->av2_cm;
@@ -997,6 +1002,7 @@ static void av2_inject_flex_mv_candidates(PictureControlSet* pcs, ModeDecisionCo
             cand->block_mi.mv[1].y = mbmi->mv[1].as_mv.row;
         }
         INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
+        av2_inject_bawp_candidates(pcs, ctx, cand, &cand_idx, 1);
     }
     RESTORE_MI(xd->mi[0], mi0org);
     *cand_total_cnt = cand_idx;
@@ -1996,9 +2002,14 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
                     continue;
                 }
                 if (mv_injected) {
-                    if (!newmv_already_injected(ctx, cand_total_cnt, &cand->mbmi)) {
+                    // The MV is already in as NEARMV, so NEWMV itself is not injected again. AVM still tries NEWMV with
+                    // every BAWP value, unless its MVD is zero (av2_check_newmv_joint_nonzero): that case is NEARMV.
+                    SET_MI(xd->mi[0], &cand->mbmi);
+                    const bool mvd_nonzero = av2_check_newmv_joint_nonzero(cm, ctx->av2x);
+                    RESTORE_MI(xd->mi[0], mi0org);
+                    if (mvd_nonzero && !newmv_already_injected(ctx, cand_total_cnt, &cand->mbmi)) {
                         const ModeDecisionCandidate base_cand = *cand;
-                        av2_inject_bawp_candidates(pcs, ctx, &base_cand, &cand_total_cnt, 2);
+                        av2_inject_bawp_candidates(pcs, ctx, &base_cand, &cand_total_cnt, 1);
                     }
                     continue;
                 }

@@ -1572,9 +1572,9 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
         pcs->av2_cm->features.allow_global_intrabc = 0;
         pcs->av2_cm->features.allow_local_intrabc  = 1;
     }
-    // IBC morph/BAWP: per-frame enable, 8-bit only (recon-neighbour template is 8-bit).
+    // IBC morph/BAWP: per-frame enable; the sequence BAWP flag enables it, as it does in the decoder.
     pcs->av2_cm->features.enable_intra_bawp = pcs->av2_cm->features.allow_intrabc &&
-        (pcs->scs->static_config.encoder_bit_depth == SVT_EIGHT_BIT);
+        pcs->av2_cm->seq_params.enable_bawp;
 
     // Set palette level
     if (sc_class1) {
@@ -1736,9 +1736,9 @@ void svt_aom_sig_deriv_multi_processes_rtc(SequenceControlSet* scs, PictureParen
     uint8_t intrabc_level = 0;
     set_intrabc_level(pcs, intrabc_level);
     pcs->av2_cm->features.allow_intrabc = pcs->intrabc_ctrls.enabled;
-    // IBC morph/BAWP: per-frame enable, 8-bit only (recon-neighbour template is 8-bit).
+    // IBC morph/BAWP: per-frame enable; the sequence BAWP flag enables it, as it does in the decoder.
     pcs->av2_cm->features.enable_intra_bawp = pcs->av2_cm->features.allow_intrabc &&
-        (pcs->scs->static_config.encoder_bit_depth == SVT_EIGHT_BIT);
+        pcs->av2_cm->seq_params.enable_bawp;
 
     // Set palette level
     if (sc_class1) {
@@ -1856,9 +1856,9 @@ void svt_aom_sig_deriv_multi_processes_allintra(SequenceControlSet* scs, Picture
 
     set_intrabc_level(pcs, intrabc_level);
     pcs->av2_cm->features.allow_intrabc = pcs->intrabc_ctrls.enabled;
-    // IBC morph/BAWP: per-frame enable, 8-bit only (recon-neighbour template is 8-bit).
+    // IBC morph/BAWP: per-frame enable; the sequence BAWP flag enables it, as it does in the decoder.
     pcs->av2_cm->features.enable_intra_bawp = pcs->av2_cm->features.allow_intrabc &&
-        (pcs->scs->static_config.encoder_bit_depth == SVT_EIGHT_BIT);
+        pcs->av2_cm->seq_params.enable_bawp;
 
     // Set palette level
     if (sc_class1) {
@@ -3353,10 +3353,12 @@ void svt_aom_set_bawp_controls(ModeDecisionContext* ctx, uint8_t bawp_level) {
 
     switch (bawp_level) {
     case 0:
-        bawp_ctrls->enabled = 0;
+        bawp_ctrls->enabled   = 0;
+        bawp_ctrls->uv_search = 0;
         break;
     case 1:
-        bawp_ctrls->enabled = 1;
+        bawp_ctrls->enabled   = 1;
+        bawp_ctrls->uv_search = 1;
         break;
     default:
         assert(0);

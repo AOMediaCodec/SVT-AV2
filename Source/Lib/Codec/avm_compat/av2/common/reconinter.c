@@ -1979,33 +1979,15 @@ void av2_build_one_bawp_inter_predictor(
     mbmi->bawp_beta[plane][ref]  = -(1 << (shift - 1));
     mbmi->bawp_flag[plane ? 1 : 0] = 0;
     return;
-  }
-  {
-    uint16_t recon_top_buf[BAWP_MAX_REF_NUMB];
-    uint16_t recon_left_buf[BAWP_MAX_REF_NUMB];
-    uint16_t *recon_top;
-    uint16_t *recon_left;
-    int recon_stride;
-    if (xd->recon_neigh_y != NULL) {
-      const int top_n = AVMMIN(ref_w, BAWP_MAX_REF_NUMB);
-      const int left_n = AVMMIN(ref_h, BAWP_MAX_REF_NUMB);
-      for (int i = 0; i < top_n; ++i)
-        recon_top_buf[i] = (uint16_t)xd->recon_neigh_y->top_array[mi_x + i];
-      for (int j = 0; j < left_n; ++j)
-        recon_left_buf[j] = (uint16_t)xd->recon_neigh_y->left_array[mi_y + j];
-      recon_top = recon_top_buf;
-      recon_left = recon_left_buf;
-      recon_stride = 1;
-    } else {
-      uint16_t *recon_buf = xd->plane[plane].dst.buf;
-      recon_stride = xd->plane[plane].dst.stride;
-      if (dst_orig != NULL) {
-        recon_buf = dst_orig->plane[plane];
-        recon_stride = dst_orig->stride[plane];
-      }
-      recon_top = recon_buf - BAWP_REF_LINES * recon_stride;
-      recon_left = recon_buf - BAWP_REF_LINES;
+  } else {
+    uint16_t *recon_buf = xd->plane[plane].dst.buf;
+    int recon_stride = xd->plane[plane].dst.stride;
+    if (dst_orig != NULL) {
+      recon_buf = dst_orig->plane[plane];
+      recon_stride = dst_orig->stride[plane];
     }
+    uint16_t *recon_top = recon_buf - BAWP_REF_LINES * recon_stride;
+    uint16_t *recon_left = recon_buf - BAWP_REF_LINES;
 
     // the picture boundary limitation to be
     // checked.
