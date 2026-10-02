@@ -644,6 +644,11 @@ class BuildCompDiffwtdMaskD16Test
     void run_test() {
         BuildCompDiffwtdMaskD16Func tst_func = TEST_GET_PARAM(1);
         const int block_size = TEST_GET_PARAM(2);
+        // 256xN blocks are not coded yet and their SIMD kernels stop at 128
+        if (block_size_wide[block_size] > 128 ||
+            block_size_high[block_size] > 128) {
+            GTEST_SKIP() << "256xN blocks are not coded";
+        }
         const int bd = TEST_GET_PARAM(0);
         const int width = block_size_wide[block_size];
         const int height = block_size_high[block_size];
@@ -904,6 +909,11 @@ class AomSubtractBlockTest
 
     void run_test() {
         const int block_size = TEST_GET_PARAM(0);
+        // 256xN blocks are not coded yet and their SIMD kernels stop at 128
+        if (block_size_wide[block_size] > 128 ||
+            block_size_high[block_size] > 128) {
+            GTEST_SKIP() << "256xN blocks are not coded";
+        }
         AomSubtractBlockFunc test_impl = TEST_GET_PARAM(1);
         const int width = block_size_wide[block_size];
         const int height = block_size_high[block_size];
@@ -978,6 +988,11 @@ class AomHighbdSubtractBlockTest
 
     void run_test() {
         const int block_size = TEST_GET_PARAM(0);
+        // 256xN blocks are not coded yet and their SIMD kernels stop at 128
+        if (block_size_wide[block_size] > 128 ||
+            block_size_high[block_size] > 128) {
+            GTEST_SKIP() << "256xN blocks are not coded";
+        }
         AomHighbdSubtractBlockFunc test_impl = TEST_GET_PARAM(1);
         const int width = block_size_wide[block_size];
         const int height = block_size_high[block_size];

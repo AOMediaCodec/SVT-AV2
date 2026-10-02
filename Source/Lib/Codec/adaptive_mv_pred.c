@@ -103,6 +103,12 @@ static AVM_INLINE void set_offsets(AV2_COMMON* const cm, MACROBLOCKD* const xd, 
     set_mi_row_col(cm, xd, tile, mi_row, bh, mi_col, bw, mi_params->mi_rows, mi_params->mi_cols, chroma_ref_info);
     xd->mi[0]->chroma_mi_row_start = mi_row;
     xd->mi[0]->chroma_mi_col_start = mi_col;
+    // CCTX types are coded from the chroma-ref base, so the block's cctx_type_map starts there
+    if (xd->tree_type != LUMA_PART && xd->is_chroma_ref) {
+        int row_offset, col_offset;
+        get_chroma_mi_offsets(xd, &row_offset, &col_offset);
+        xd->cctx_type_map -= row_offset * xd->cctx_type_map_stride + col_offset;
+    }
 
     //av2_setup_dst_planes(xd->plane, &cm->cur_frame->buf, mi_row, mi_col, 0,
     //                     num_planes, chroma_ref_info);

@@ -609,6 +609,7 @@ static uint8_t has_tr_vert_64x64[1] = {3};
 //
 // There are tables for each of the square sizes. Vertical rectangles (like
 // BLOCK_16X32) use their respective "non-vert" table
+// sized BLOCK_4X16, not BLOCK_SIZES (= BLOCK_4X32 in AV2): VERT_A/B only use the sizes before the 1:4 ones
 static const uint8_t* const has_tr_vert_tables[BLOCK_4X16] = {
     // 4X4
     NULL,
@@ -643,6 +644,7 @@ static const uint8_t* get_has_tr_table(PartitionType partition, BLOCK_SIZE bsize
     const uint8_t* ret = NULL;
     // If this is a mixed vertical partition, look up bsize in orders_vert.
     if (partition == SV1_PARTITION_VERT_A || partition == SV1_PARTITION_VERT_B) {
+        // the vert tables end before BLOCK_4X16: VERT_A/B only split the sizes 4X4 .. 256X256
         assert(bsize < BLOCK_4X16);
         ret = has_tr_vert_tables[bsize];
     } else {
@@ -880,6 +882,7 @@ static uint8_t has_bl_vert_64x64[1] = {2};
 //
 // There are tables for each of the square sizes. Vertical rectangles (like
 // BLOCK_16X32) use their respective "non-vert" table
+// sized BLOCK_4X16, not BLOCK_SIZES (= BLOCK_4X32 in AV2): VERT_A/B only use the sizes before the 1:4 ones
 static const uint8_t* const has_bl_vert_tables[BLOCK_4X16] = {
     // 4X4
     NULL,
@@ -914,6 +917,7 @@ static const uint8_t* get_has_bl_table(PartitionType partition, BLOCK_SIZE bsize
     const uint8_t* ret = NULL;
     // If this is a mixed vertical partition, look up bsize in orders_vert.
     if (partition == SV1_PARTITION_VERT_A || partition == SV1_PARTITION_VERT_B) {
+        // the vert tables end before BLOCK_4X16: VERT_A/B only split the sizes 4X4 .. 256X256
         assert(bsize < BLOCK_4X16);
         ret = has_bl_vert_tables[bsize];
     } else {
