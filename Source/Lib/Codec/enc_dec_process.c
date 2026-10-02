@@ -1456,7 +1456,7 @@ static void prepare_input_picture(SequenceControlSet* scs, PictureControlSet* pc
 /* Derive the min/max SQ block size (in luma samples) that MD is allowed to test for the current
 SB, based on depth-removal/disallow signals. Stored on ctx and consumed directly by
 svt_aom_pick_partition/svt_av2_pick_partition/test_depth (product_coding_loop.c) to decide which
-depths/shapes to search; computed once per SB since none of the inputs vary within an SB.
+depths/shapes to search; computed per PD since part_ctrls is set per PD.
 */
 static void derive_md_depth_bounds(SequenceControlSet* scs, PictureControlSet* pcs, ModeDecisionContext* ctx) {
     int min_sq_size = (ctx->depth_removal_ctrls.enabled && ctx->depth_removal_ctrls.disallow_below_64x64) ? 64
@@ -1493,6 +1493,8 @@ static void sig_deriv_enc_dec(SequenceControlSet* scs, PictureControlSet* pcs, M
     } else {
         svt_aom_sig_deriv_enc_dec_default(pcs, ctx);
     }
+    // Per PD, as it depends on part_ctrls
+    derive_md_depth_bounds(scs, pcs, ctx);
 }
 
 void mdc_init_qp_update(PictureControlSet* pcs);
@@ -1916,7 +1918,6 @@ SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
                         // is fixed.
                         md_ctx->fixed_partition = 0;
 
-                        derive_md_depth_bounds(scs, pcs, md_ctx);
                         // Mode Decision - Obtain the final partitioning decision using more accurate info
                         // than previous stages.  Reduce the total number of partitions to 1.
 
