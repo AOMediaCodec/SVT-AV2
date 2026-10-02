@@ -221,8 +221,8 @@ typedef struct PfCtrls {
     TxCoeffShape pf_shape;
 } PfCtrls;
 
-typedef struct MdNsqMotionSearchCtrls {
-    // 0: NSQ motion search @ MD OFF; 1: NSQ motion search @ MD ON
+typedef struct MdMeRefinementCtrls {
+    // 0: MD ME refinement OFF; 1: refine blocks without an exact PA ME footprint
     uint8_t enabled;
     // 0: search using SAD; 1: search using Variance; 2: search using SSD
     DistortionType dist_type;
@@ -230,7 +230,7 @@ typedef struct MdNsqMotionSearchCtrls {
     uint8_t full_pel_search_width;
     // Full Pel search area height
     uint8_t full_pel_search_height;
-} MdNsqMotionSearchCtrls;
+} MdMeRefinementCtrls;
 
 typedef struct MdPmeCtrls {
     // 0: PME search @ MD OFF; 1: PME search @ MD ON
@@ -910,8 +910,8 @@ typedef struct ModeDecisionContext {
     PALETTE_MODE_INFO* palette_cand_pmi;
     DepthRemovalCtrls  depth_removal_ctrls;
     PfCtrls            pf_ctrls;
-    // Control signals for MD sparse search (used for increasing ME search for active clips)
-    MdNsqMotionSearchCtrls md_nsq_me_ctrls;
+    // Control signals for MD ME refinement of blocks without an exact PA ME footprint
+    MdMeRefinementCtrls    md_me_refinement_ctrls;
     MdPmeCtrls             md_pme_ctrls;
     MdSubPelSearchCtrls    md_subpel_me_ctrls;
     MdSubPelSearchCtrls    md_subpel_pme_ctrls;
