@@ -1370,9 +1370,18 @@ static void md_nsq_motion_search(PictureControlSet* pcs, ModeDecisionContext* ct
                 ((pu_search_index_map[block_index][0] >= (unsigned)blk_geom_offset.x) &&
                  (pu_search_index_map[block_index][0] < (unsigned)blk_geom_offset.x + ctx->blk_geom->bwidth)) &&
                 ((pu_search_index_map[block_index][1] >= (unsigned)blk_geom_offset.y) &&
-                 (pu_search_index_map[block_index][1] < (unsigned)blk_geom_offset.y + ctx->blk_geom->bheight)) &&
-                svt_aom_is_me_data_present(block_index * pcs->ppcs->pa_me_data->max_cand, me_results, ref)) {
-                const MeCandidate* me_block_results = &me_results[block_index * pcs->ppcs->pa_me_data->max_cand];
+                 (pu_search_index_map[block_index][1] < (unsigned)blk_geom_offset.y + ctx->blk_geom->bheight))) {
+
+                const uint32_t me_block_offset = svt_aom_get_me_block_offset(pu_search_index_map[block_index][0],
+                                                                            pu_search_index_map[block_index][1],
+                                                                            ctx->blk_geom->bsize,
+                                                                            pcs->ppcs->enable_me_8x8,
+                                                                            pcs->ppcs->enable_me_16x16);
+                const uint32_t me_cand_offset = me_block_offset * pcs->ppcs->pa_me_data->max_cand;
+                if (!svt_aom_is_me_data_present(me_cand_offset, me_results, ref)) {
+                    continue;
+                }
+                const MeCandidate* me_block_results = &me_results[me_cand_offset];
                 mvc_x_array[mvc_count]              = (me_block_results[ref].mv.x) * 8;
                 mvc_y_array[mvc_count]              = (me_block_results[ref].mv.y) * 8;
                 is_present = 0;
