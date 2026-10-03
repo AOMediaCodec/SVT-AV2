@@ -1754,8 +1754,8 @@ void copy_cand_to_xd(ModeDecisionCandidateBuffer* cand_bf, MACROBLOCKD* xd);
 
 // Applies IBC morph/BAWP to the built luma prediction (cand_bf->pred_buf16[0]).
 // av2_build_morph_pred operates on a single 16-bit full-frame buffer, so the block's prediction
-// and its committed top/left recon neighbours (the MD luma recon neighbour array at the MD bit depth) are staged into
-// the IBC recon mirror, morphed in place, copied back to pred_buf16, and the mirror is then restored.
+// and its committed top/left recon neighbours are staged into the IBC recon
+// mirror, morphed in place, copied back to pred_buf16, and the mirror is then restored.
 static void apply_ibc_morph_pred(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
                                  MACROBLOCKD* xd, BLOCK_SIZE bsize, uint16_t* ibc_mirror_y, int ibc_mirror_ys,
                                  int ibc_mirror_w, int ibc_mirror_h) {
@@ -1839,10 +1839,6 @@ static void apply_ibc_morph_pred(PictureControlSet* pcs, ModeDecisionContext* ct
     luma_pd->dst = orig_dst;
 }
 
-// Points the destination of each plane BAWP predicts at ctx->bawp_win and writes the committed recon row above and
-// column left of the block into the window's border, which is where AVM's BAWP predictor reads its template. Only
-// the samples the template can read are staged: up to BAWP_MAX_REF_NUMB for luma and half that for chroma
-// (derive_bawp_parameters), clamped to pd->dst, the frame buffer size the template's own edge check uses.
 static void stage_bawp_window(ModeDecisionContext* ctx, MACROBLOCKD* xd, int plane_from, int plane_to,
                               BUFFER_SET* win) {
     const MB_MODE_INFO* const mbmi     = xd->mi[0];
@@ -1892,9 +1888,6 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
                                              ModeDecisionCandidateBuffer* cand_bf) {
     ModeDecisionCandidate* const cand = cand_bf->cand;
     MACROBLOCKD*                 xd   = &ctx->av2x->e_mbd;
-    // A chroma-only rebuild keeps xd->mi[0] as the full build and the luma encode left it: chroma BAWP reuses the luma
-    // scale that build derived (derive_bawp_parameters), and the chroma flag under test is set there, not in
-    // cand->mbmi.
     if (!ctx->uv_inter_comp_only) {
         copy_cand_to_xd(cand_bf, xd);
     }
@@ -2018,8 +2011,6 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
         pd->dst.stride = (int)cand_bf->pred_stride16;
     }
 
-    // The planes a BAWP candidate predicts with BAWP go into ctx->bawp_win with their recon neighbours staged around
-    // them (md_process.h). Decided on the flags at entry: the BAWP range check may clear them during the build.
     const int  bawp_stage = xd->mi[0]->bawp_flag[0] > 0 && !ibc_pred && !is_tip_pred;
     BUFFER_SET bawp_dst   = dst;
     if (bawp_stage) {
@@ -2036,8 +2027,8 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
         int64_t ifs_rd                   = INT64_MAX;
         int     ifs_switchable_rate      = 0;
         int     ifs_skip_build_pred      = 0;
-        // tmp_dst == orig_dst == the 16-bit pred buffer (the BAWP window for a BAWP candidate): the search's
-        // ping-pong scratch is throwaway because the final prediction is rebuilt below.
+        // tmp_dst == orig_dst == the 16-bit pred buffer: the search's ping-pong
+        // scratch is throwaway because the final prediction is rebuilt below.
         av2_interpolation_filter_search(x,
                                         pcs->ppcs->av2_cm,
                                         bsize,
@@ -2092,7 +2083,7 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
     }
 
     // Morph pred done outside av2_enc_build_inter_predictor because we need to use temporary buffers for the neighbour
-    // recon (similar to CFL) as the prediction path is 16bit only and our recon lives in the MD neighbour arrays.
+    // recon (similar to CFL) as the prediction path is 16bit only.
     if (ibc_pred && xd->mi[0]->morph_pred && ibc_mirror_y &&
         (ctx->hbd_md ? ctx->luma_recon_na_16bit : ctx->recon_neigh_y)) {
         apply_ibc_morph_pred(pcs, ctx, cand_bf, xd, bsize, ibc_mirror_y, ibc_mirror_ys, ibc_mirror_w, ibc_mirror_h);

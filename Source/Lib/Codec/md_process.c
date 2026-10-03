@@ -523,14 +523,12 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
         ctx->mrl_temp_luma_stride = mrl_w;
         SVT_MALLOC_ALIGNED(ctx->mrl_temp_luma_recon, sizeof(uint16_t) * mrl_w * mrl_h);
     }
-    // BAWP prediction window (block + BAWP_WIN_TOP_MARGIN above, BAWP_WIN_LEFT_MARGIN left; 4:2:0 chroma)
     for (int plane = 0; plane < MAX_MB_PLANE; ++plane) {
         const uint32_t dim          = (uint32_t)ctx->sb_size >> (plane ? 1 : 0);
         ctx->bawp_win_stride[plane] = dim + BAWP_WIN_LEFT_MARGIN;
         SVT_MALLOC_ALIGNED(ctx->bawp_win[plane],
                            sizeof(uint16_t) * ctx->bawp_win_stride[plane] * (dim + BAWP_WIN_TOP_MARGIN));
     }
-    // Chroma BAWP search: saved off prediction, one 4:2:0 chroma superblock per buffer
     for (int i = 0; i < 2; ++i) {
         const uint32_t dim = (uint32_t)ctx->sb_size >> 1;
         SVT_MALLOC_ALIGNED(ctx->bawp_off_pred16[i], sizeof(uint16_t) * dim * dim);

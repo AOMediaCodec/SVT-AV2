@@ -1572,7 +1572,7 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
         pcs->av2_cm->features.allow_global_intrabc = 0;
         pcs->av2_cm->features.allow_local_intrabc  = 1;
     }
-    // IBC morph/BAWP: per-frame enable; the sequence BAWP flag enables it, as it does in the decoder.
+    // IBC morph/BAWP: per-frame enable.
     pcs->av2_cm->features.enable_intra_bawp = pcs->av2_cm->features.allow_intrabc &&
         pcs->av2_cm->seq_params.enable_bawp;
 
@@ -1736,7 +1736,7 @@ void svt_aom_sig_deriv_multi_processes_rtc(SequenceControlSet* scs, PictureParen
     uint8_t intrabc_level = 0;
     set_intrabc_level(pcs, intrabc_level);
     pcs->av2_cm->features.allow_intrabc = pcs->intrabc_ctrls.enabled;
-    // IBC morph/BAWP: per-frame enable; the sequence BAWP flag enables it, as it does in the decoder.
+    // IBC morph/BAWP: per-frame enable.
     pcs->av2_cm->features.enable_intra_bawp = pcs->av2_cm->features.allow_intrabc &&
         pcs->av2_cm->seq_params.enable_bawp;
 
@@ -1856,7 +1856,7 @@ void svt_aom_sig_deriv_multi_processes_allintra(SequenceControlSet* scs, Picture
 
     set_intrabc_level(pcs, intrabc_level);
     pcs->av2_cm->features.allow_intrabc = pcs->intrabc_ctrls.enabled;
-    // IBC morph/BAWP: per-frame enable; the sequence BAWP flag enables it, as it does in the decoder.
+    // IBC morph/BAWP: per-frame enable.
     pcs->av2_cm->features.enable_intra_bawp = pcs->av2_cm->features.allow_intrabc &&
         pcs->av2_cm->seq_params.enable_bawp;
 
