@@ -115,8 +115,6 @@ typedef struct InterCompCtrls {
     bool skip_on_ref_info;
     // if true, use rate @ compound params derivation
     bool use_rate;
-    // derive the sign from the residuals, halving the wedge evaluations.
-    bool fast_wedge_sign;
     // Data path of the mask search. false: always the avm 16-bit path. true: on an
     // 8-bit encode. 10-bit always uses the avm 16-bit path.
     bool use_8bit_search;

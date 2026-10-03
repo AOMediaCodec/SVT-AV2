@@ -85,7 +85,6 @@ set(all_files
     highbd_convolve_2d_avx2.c
     highbd_convolve_avx2.c
     highbd_fwd_txfm_avx2.c
-    highbd_intra_pred_avx2.c
     highbd_inv_txfm_avx2.c
     highbd_hadamard_avx2.c
     highbd_jnt_convolve_avx2.c

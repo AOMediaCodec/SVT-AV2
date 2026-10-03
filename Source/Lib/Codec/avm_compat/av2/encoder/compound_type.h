@@ -57,7 +57,7 @@ void svt_avm_model_rd_masked_compound(const MACROBLOCK *const x, const BLOCK_SIZ
 
 int64_t pick_interinter_wedge(MACROBLOCK *const x, const BLOCK_SIZE bsize, const void *const p0,
                               const void *const p1, const int16_t *const residual1, const int16_t *const diff10,
-                              uint64_t *best_sse, int fast_wedge_sign, const uint8_t *src8, int src8_stride);
+                              uint64_t *best_sse /*, int fast_wedge_sign, const uint8_t *src8, int src8_stride*/);
 
 int64_t pick_interinter_seg(MACROBLOCK *const x, const BLOCK_SIZE bsize, const void *const p0, const void *const p1,
                             const int16_t *const residual1, const int16_t *const diff10, uint64_t *best_sse,

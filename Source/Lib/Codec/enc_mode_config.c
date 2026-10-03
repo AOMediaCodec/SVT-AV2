@@ -2092,7 +2092,6 @@ static void set_inter_comp_controls(ModeDecisionContext* ctx, uint8_t inter_comp
 
         inter_comp_ctrls->skip_on_ref_info    = 0;
         inter_comp_ctrls->use_rate            = 1;
-        inter_comp_ctrls->fast_wedge_sign     = 1;
         inter_comp_ctrls->use_8bit_search     = 1;
         inter_comp_ctrls->pred0_to_pred1_mult = 0;
         inter_comp_ctrls->max_mv_length       = 0;
@@ -2112,7 +2111,6 @@ static void set_inter_comp_controls(ModeDecisionContext* ctx, uint8_t inter_comp
 
         inter_comp_ctrls->skip_on_ref_info    = 0;
         inter_comp_ctrls->use_rate            = 0;
-        inter_comp_ctrls->fast_wedge_sign     = 1;
         inter_comp_ctrls->use_8bit_search     = 1;
         inter_comp_ctrls->pred0_to_pred1_mult = 1;
         inter_comp_ctrls->max_mv_length       = 0;
@@ -2132,7 +2130,6 @@ static void set_inter_comp_controls(ModeDecisionContext* ctx, uint8_t inter_comp
 
         inter_comp_ctrls->skip_on_ref_info    = 1;
         inter_comp_ctrls->use_rate            = 0;
-        inter_comp_ctrls->fast_wedge_sign     = 1;
         inter_comp_ctrls->use_8bit_search     = 1;
         inter_comp_ctrls->pred0_to_pred1_mult = 1;
         inter_comp_ctrls->max_mv_length       = 0;
@@ -2152,7 +2149,6 @@ static void set_inter_comp_controls(ModeDecisionContext* ctx, uint8_t inter_comp
 
         inter_comp_ctrls->skip_on_ref_info    = 1;
         inter_comp_ctrls->use_rate            = 0;
-        inter_comp_ctrls->fast_wedge_sign     = 1;
         inter_comp_ctrls->use_8bit_search     = 1;
         inter_comp_ctrls->pred0_to_pred1_mult = 4;
         inter_comp_ctrls->max_mv_length       = 32;
@@ -5894,7 +5890,7 @@ uint8_t get_inter_compound_level(EncMode enc_mode) {
 // Sets the AV2 sequence bit for inter-intra, and the MD inter-intra controls through the SVT-AV1 sequence flag
 uint8_t svt_aom_get_inter_intra_level(EncMode enc_mode, uint8_t transition_present) {
     UNUSED(transition_present);
-    return enc_mode <= ENC_M0 ? 1 : 0;
+    return enc_mode <= ENC_M3 ? 1 : 0;
 }
 
 static void mfmv_controls(PictureControlSet* pcs, uint8_t mfmv_level) {
