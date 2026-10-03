@@ -70,14 +70,18 @@ typedef enum InterCandGroup {
     PA_ME_GROUP,
     UNI_3x3_GROUP,
     BI_3x3_GROUP,
-    NRST_NEW_NEAR_GROUP,
-    NRST_NEAR_GROUP,
+    NEW_NEAR_GROUP,
+    NEAR_GROUP,
     PRED_ME_GROUP,
     GLOBAL_GROUP,
-    // complex-groups
     WARP_GROUP,
+    // complex-groups
     INTER_INTRA_GROUP,
-    INTER_COMP_GROUP, // dist, diff, wedge
+    INTER_COMP_GROUP, // diff, wedge
+    AMVD_GROUP,
+    JMVD_GROUP,
+    FLEX_MV_RES_GROUP,
+    OPTFLOW_GROUP,
     TOT_INTER_GROUP
 } InterCandGroup;
 
