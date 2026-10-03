@@ -425,33 +425,28 @@ typedef struct PartitionCtrls {
 // Transform partition search
 typedef struct TxsControls {
     uint8_t enabled;
-    // Restrict the TX partition type search:
-    // 0: no restriction
-    // 1: prune HORZ4/VERT4 unless HORZ/VERT is best; prune HORZ4/VERT4/HORZ5/VERT5 for square TXs
-    // 2: 1 + prune HORZ5/VERT5 unless HORZ/VERT or HORZ4/VERT4 is best
-    // 3: 2 + disallow all but NONE and SPLIT
+    // Skip testing the 4-way/5-way TX partitions unless the matching HORZ/VERT partition is the best so far.
+    // 0 is off, higher is more aggressive (3: test NONE and SPLIT only)
     uint8_t restrict_tx_partition_type_search;
-    // Skip the TX partitions other than NONE when NONE has no coefficients (eob == 0)
+    // If true, skip testing the other TX partitions when NONE has no coeffs
     uint8_t txb_split_cap;
-    // Skip the TX partitions other than NONE when the NONE RD cost is higher than the N-th best NONE RD cost of
-    // the inter candidates tested so far in the current MD stage. 0: off; N: 1..TOP_INTER_TX_PART_COUNT (8)
+    // Skip testing the other TX partitions if the NONE cost is not among the N best NONE costs of the MD stage.
+    // 0 is off, 1..8: lower is more aggressive
     uint8_t prune_inter_tx_part_rd_eval;
-    // Skip the TX partitions that split the residual along an axis where it is stationary (the strip energies
-    // along that axis are all within (1 + 1/N) of their mean). 0: off; N: margin, a lower N is more aggressive
-    // (AVM uses 2, and 1 at speed >= 5)
+    // Skip testing the TX partitions that split the residual along a direction where it is flat.
+    // 0 is off, lower is more aggressive
     uint8_t prune_tx_part_stationarity;
-    // Skip the TX partitions other than NONE when the NONE RD cost, scaled by (1 - 1/2^s), is above the RD budget
-    // left by the best candidate of the current MD stage (a lower s prunes more). 0: off; 1..5: AVM's
-    // adaptive_tx_partition_type_search_idx, s = tx_partition_prune_level[max TX side == 64][idx]:
-    // idx 1: s = 1/1, 2: s = 3/2, 3: s = 3/1, 4: s = 2/2, 5: s = 3/3 (max TX side < 64 / == 64)
+    // Skip testing the other TX partitions if the NONE cost is above the best cost of the MD stage.
+    // 0 is off, 1..5: higher is more aggressive
     uint8_t adaptive_tx_partition_type_search_idx;
-    // Skip the TXS search of the candidate (use the largest TX size) when its modeled luma RD cost, scaled by
-    // factor/8, is above the RD budget left by the best candidate of the current MD stage. 0: off; 1: factor 3;
-    // 2: factor 5 (a higher level prunes more). AVM uses 1 at speed 0
+    // Skip the TXS search if the modeled cost is above the best cost of the MD stage.
+    // 0 is off, 1..2: higher is more aggressive
     uint8_t model_based_prune_tx_search_level;
-    // Skip the TXS search (use the largest TX size) for blocks of 16x16 and smaller in inter frames. 0: off; 1: on
-    // (AVM uses it at speed >= 5 for 1080p and above)
+    // If true, skip the TXS search for blocks of 16x16 and smaller in inter frames
     uint8_t use_largest_tx_size_for_small_bsize;
+    // Test fewer TX partitions in the MD stages before MDS3. 0: off, 1: NONE/SPLIT/HORZ/VERT only,
+    // 2: NONE/SPLIT only
+    uint8_t disable_multiway_tx_part_in_rough_mode;
 } TxsControls;
 
 typedef struct WmCtrls {
@@ -953,8 +948,7 @@ typedef struct ModeDecisionContext {
     CflCtrls               cfl_ctrls;
     MhccpCtrls             mhccp_ctrls;
     TxsControls            txs_ctrls;
-    // Best full cost among the candidates of the current MD stage, and the TXS RD budget of the current candidate
-    // derived from it (used by TxsControls.adaptive_tx_partition_type_search_idx)
+    // Best full cost of the current MD stage, and the TXS budget of the current candidate
     uint64_t               txs_best_full_cost;
     int64_t                txs_ref_best_rd;
     TxtControls            txt_ctrls;

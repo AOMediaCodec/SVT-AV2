@@ -2211,21 +2211,19 @@ void chroma_complexity_check_pred(ModeDecisionContext* ctx, ModeDecisionCandidat
     }
 }
 
-// Reset the TXS search history: the NONE TX partition RD history used by prune_inter_tx_part_rd_eval and the
-// best full cost used by adaptive_tx_partition_type_search_idx. Called at the start of each MD stage so that
-// candidates are only compared against candidates of the same block evaluated with the same MD stage settings.
+// Reset the TXS costs tracked over the candidates of an MD stage
 static void init_txs_stage_history(ModeDecisionContext* ctx) {
     ctx->txs_best_full_cost = UINT64_MAX;
     if (ctx->txs_ctrls.enabled && ctx->txs_ctrls.prune_inter_tx_part_rd_eval)
         svt_av2_init_top_tx_part_rd_inter(ctx->av2x, ctx->blk_geom->bsize);
 }
 
-// Track the best full cost of the current MD stage (TXS RD budget of the next candidates)
+// Track the best full cost of the current MD stage
 static INLINE void update_txs_best_full_cost(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf) {
     ctx->txs_best_full_cost = MIN(ctx->txs_best_full_cost, *cand_bf->full_cost);
 }
 
-// Return true if the TXS search is performed for the current block in the MD stages
+// Return true if TXS is performed for the current block
 static INLINE bool get_mds_do_txs(PictureControlSet* pcs, ModeDecisionContext* ctx) {
     if (!ctx->txs_ctrls.enabled)
         return false;

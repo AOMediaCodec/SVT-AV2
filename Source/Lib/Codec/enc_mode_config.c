@@ -4549,24 +4549,26 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
 
     switch (txs_level) {
     case 0:
-        txs_ctrls->enabled                               = 0;
-        txs_ctrls->restrict_tx_partition_type_search     = 0;
-        txs_ctrls->txb_split_cap                         = 0;
-        txs_ctrls->prune_inter_tx_part_rd_eval           = 0;
-        txs_ctrls->prune_tx_part_stationarity            = 0;
-        txs_ctrls->adaptive_tx_partition_type_search_idx = 0;
-        txs_ctrls->model_based_prune_tx_search_level     = 0;
-        txs_ctrls->use_largest_tx_size_for_small_bsize   = 0;
+        txs_ctrls->enabled                                = 0;
+        txs_ctrls->restrict_tx_partition_type_search      = 0;
+        txs_ctrls->txb_split_cap                          = 0;
+        txs_ctrls->prune_inter_tx_part_rd_eval            = 0;
+        txs_ctrls->prune_tx_part_stationarity             = 0;
+        txs_ctrls->adaptive_tx_partition_type_search_idx  = 0;
+        txs_ctrls->model_based_prune_tx_search_level      = 0;
+        txs_ctrls->use_largest_tx_size_for_small_bsize    = 0;
+        txs_ctrls->disable_multiway_tx_part_in_rough_mode = 0;
         break;
     case 1:
-        txs_ctrls->enabled                               = 1;
-        txs_ctrls->restrict_tx_partition_type_search     = 0;
-        txs_ctrls->txb_split_cap                         = 0;
-        txs_ctrls->prune_inter_tx_part_rd_eval           = 0;
-        txs_ctrls->prune_tx_part_stationarity            = 0;
-        txs_ctrls->adaptive_tx_partition_type_search_idx = 0;
-        txs_ctrls->model_based_prune_tx_search_level     = 0;
-        txs_ctrls->use_largest_tx_size_for_small_bsize   = 0;
+        txs_ctrls->enabled                                = 1;
+        txs_ctrls->restrict_tx_partition_type_search      = 0;
+        txs_ctrls->txb_split_cap                          = 0;
+        txs_ctrls->prune_inter_tx_part_rd_eval            = 0;
+        txs_ctrls->prune_tx_part_stationarity             = 0;
+        txs_ctrls->adaptive_tx_partition_type_search_idx  = 0;
+        txs_ctrls->model_based_prune_tx_search_level      = 0;
+        txs_ctrls->use_largest_tx_size_for_small_bsize    = 0;
+        txs_ctrls->disable_multiway_tx_part_in_rough_mode = 0;
         break;
     default:
         assert(0);
