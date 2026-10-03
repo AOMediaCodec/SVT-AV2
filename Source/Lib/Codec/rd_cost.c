@@ -397,8 +397,6 @@ int intra_uv_mode_rate(AV2_COMMON* cm, MACROBLOCKD* const xd, MB_MODE_INFO* mbmi
     return rate;
 }
 
-// corresponds to the chroma bawp_flag read in read_inter_block_mode_info in libavm; kept in the chroma rate, as
-// intra_uv_mode_rate is
 int inter_uv_mode_rate(AV2_COMMON* cm, MACROBLOCKD* const xd, MB_MODE_INFO* mbmi, const ModeCosts* mode_costs) {
     if (!cm->seq_params.monochrome && xd->is_chroma_ref && mbmi->bawp_flag[0]) {
         return mode_costs->bawp_flg_cost[1][mbmi->bawp_flag[1] == 1];
