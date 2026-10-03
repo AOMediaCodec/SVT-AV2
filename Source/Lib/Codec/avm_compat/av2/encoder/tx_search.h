@@ -290,6 +290,12 @@ void av2_pick_recursive_tx_size_type_yrd(const AV2_COMMON *cm, MACROBLOCK *x,
 // prune_inter_tx_part_rd_eval (called at the start of each MD stage).
 void svt_av2_init_top_tx_part_rd_inter(MACROBLOCK *x, BLOCK_SIZE bsize);
 
+// SVT: AVM's model_based_tx_search_prune(). Returns 1 when the TXS search of
+// the block can be skipped (model RD cost too high vs ref_best_rd).
+int svt_av2_model_based_tx_search_prune(const AV2_COMMON *cm, MACROBLOCK *x,
+                                        BLOCK_SIZE bsize, int level,
+                                        int64_t ref_best_rd);
+
 #if 0
 /*!\brief Uniform transform size and type search.
  *

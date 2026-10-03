@@ -4387,22 +4387,26 @@ static int64_t select_tx_size_and_type(const AV2_COMMON *cm, MACROBLOCK *x,
   return final_rd;
 }
 
-#if 0
 // Return 1 to terminate transform search early. The decision is made based on
 // the comparison with the reference RD cost and the model-estimated RD cost.
-static AVM_INLINE int model_based_tx_search_prune(const AV2_COMP *cpi,
-                                                  MACROBLOCK *x,
-                                                  BLOCK_SIZE bsize,
-                                                  int64_t ref_best_rd) {
-  const int level = cpi->sf.tx_sf.model_based_prune_tx_search_level;
-  assert(level >= 0 && level <= 2);
+// SVT: level is TxsControls.model_based_prune_tx_search_level; the model is
+// MODELRD_TYPE_TX_SEARCH_PRUNE (curvfit) on luma. x->pred_sse is restored
+// since the model RD writes it.
+int svt_av2_model_based_tx_search_prune(const AV2_COMMON *cm, MACROBLOCK *x,
+                                        BLOCK_SIZE bsize, int level,
+                                        int64_t ref_best_rd) {
+  assert(level >= 1 && level <= 2);
+  if (ref_best_rd == INT64_MAX) return 0;
   int model_rate;
   int64_t model_dist;
   int model_skip;
   MACROBLOCKD *const xd = &x->e_mbd;
-  model_rd_sb_fn[MODELRD_TYPE_TX_SEARCH_PRUNE](
-      cpi, bsize, x, xd, 0, 0, &model_rate, &model_dist, &model_skip, NULL,
-      NULL, NULL, NULL);
+  const int ref = COMPACT_INDEX0_NRS(xd->mi[0]->ref_frame[0]);
+  const unsigned int pred_sse = x->pred_sse[ref];
+  model_rd_for_sb_with_curvfit(cm, bsize, x, xd, 0, 0, &model_rate,
+                               &model_dist, &model_skip, NULL, NULL, NULL,
+                               NULL);
+  x->pred_sse[ref] = pred_sse;
   if (model_skip) return 0;
   const int64_t model_rd = RDCOST(x->rdmult, model_rate, model_dist);
   // TODO(debargha, urvang): Improve the model and make the check below
@@ -4411,7 +4415,6 @@ static AVM_INLINE int model_based_tx_search_prune(const AV2_COMP *cpi,
   const int factor = prune_factor_by8[level - 1];
   return ((model_rd * factor) >> 3) > ref_best_rd;
 }
-#endif
 
 // Initialize the table that stores best RD Costs of NONE transform partition.
 // SVT: only the max-TX-size blocks of bsize are reset (the table covers a whole

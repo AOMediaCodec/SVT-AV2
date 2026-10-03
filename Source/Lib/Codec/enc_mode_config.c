@@ -4549,6 +4549,7 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
         txs_ctrls->prune_inter_tx_part_rd_eval           = 0;
         txs_ctrls->prune_tx_part_stationarity            = 0;
         txs_ctrls->adaptive_tx_partition_type_search_idx = 0;
+        txs_ctrls->model_based_prune_tx_search_level     = 0;
         break;
     case 1:
         txs_ctrls->enabled                               = 1;
@@ -4557,6 +4558,7 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
         txs_ctrls->prune_inter_tx_part_rd_eval           = 0;
         txs_ctrls->prune_tx_part_stationarity            = 0;
         txs_ctrls->adaptive_tx_partition_type_search_idx = 0;
+        txs_ctrls->model_based_prune_tx_search_level     = 0;
         break;
     default:
         assert(0);

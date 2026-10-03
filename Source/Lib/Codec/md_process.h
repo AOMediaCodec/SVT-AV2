@@ -445,6 +445,10 @@ typedef struct TxsControls {
     // adaptive_tx_partition_type_search_idx, s = tx_partition_prune_level[max TX side == 64][idx]:
     // idx 1: s = 1/1, 2: s = 3/2, 3: s = 3/1, 4: s = 2/2, 5: s = 3/3 (max TX side < 64 / == 64)
     uint8_t adaptive_tx_partition_type_search_idx;
+    // Skip the TXS search of the candidate (use the largest TX size) when its modeled luma RD cost, scaled by
+    // factor/8, is above the RD budget left by the best candidate of the current MD stage. 0: off; 1: factor 3;
+    // 2: factor 5 (a higher level prunes more). AVM uses 1 at speed 0
+    uint8_t model_based_prune_tx_search_level;
 } TxsControls;
 
 typedef struct WmCtrls {
