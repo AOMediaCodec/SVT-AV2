@@ -286,12 +286,10 @@ void av2_pick_recursive_tx_size_type_yrd(const AV2_COMMON *cm, MACROBLOCK *x,
                                          uint8_t enable_modelrd_tx_prune,
                                          int64_t ref_best_rd);
 
-// SVT: reset the NONE TX partition RD history of bsize used by
-// prune_inter_tx_part_rd_eval (called at the start of each MD stage).
+// SVT: reset the NONE TX partition costs of bsize
 void svt_av2_init_top_tx_part_rd_inter(MACROBLOCK *x, BLOCK_SIZE bsize);
 
-// SVT: AVM's model_based_tx_search_prune(). Returns 1 when the TXS search of
-// the block can be skipped (model RD cost too high vs ref_best_rd).
+// SVT: return 1 if the TXS search can be skipped based on the modeled cost
 int svt_av2_model_based_tx_search_prune(const AV2_COMMON *cm, MACROBLOCK *x,
                                         BLOCK_SIZE bsize, int level,
                                         int64_t ref_best_rd);

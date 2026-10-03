@@ -120,10 +120,9 @@ typedef struct TxfmSearchParams {
     int svt_prune_inter_tx_part_rd_eval; // TxsControls.prune_inter_tx_part_rd_eval
     int svt_prune_tx_part_stationarity; // TxsControls.prune_tx_part_stationarity
     int svt_adaptive_tx_partition_type_search_idx; // TxsControls.adaptive_tx_partition_type_search_idx
-    // RD budget of the TXS search used only by adaptive_tx_partition_type_search_idx (INT64_MAX: none). The
-    // ref_best_rd argument stays INT64_MAX so the other budget-based AVM early exits remain off.
-    int64_t svt_txs_ref_best_rd;
-    int64_t svt_tx_part_ref_rd; // svt_txs_ref_best_rd left for the current max TX block (set in the search)
+    int svt_disable_multiway_tx_part_in_rough_mode; // TxsControls.disable_multiway_tx_part_in_rough_mode
+    int64_t svt_txs_ref_best_rd; // TXS budget of the block (INT64_MAX: none)
+    int64_t svt_tx_part_ref_rd; // TXS budget left for the current TX block
 } TxfmSearchParams;
 
 typedef struct TxfmSearchInfo {

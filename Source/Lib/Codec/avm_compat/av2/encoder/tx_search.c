@@ -3327,9 +3327,7 @@ static INLINE void push_inter_block_none_tx_part_rd(
 }
 
 // Prune the evaluation of transform partitions other than NONE tx partition
-// SVT: prune_inter_tx_part_rd_eval is the rank (1..TOP_INTER_TX_PART_COUNT) of
-// the stored NONE RD cost to compare against; AVM always uses
-// TOP_INTER_TX_PART_COUNT.
+// SVT: prune_inter_tx_part_rd_eval is the rank of the NONE cost to compare to.
 static INLINE bool prune_tx_part_eval_using_none_rd(
     MACROBLOCK *const x, MB_MODE_INFO *const mbmi, int64_t tmp_rd, int blk_idx,
     TX_PARTITION_TYPE type, int prune_inter_tx_part_rd_eval) {
@@ -3527,8 +3525,7 @@ static void select_tx_partition_type(
   int stationary_rows = 0;
   int stationary_cols = 0;
   int stationarity_valid = 0;
-  // SVT: TxsControls.prune_tx_part_stationarity is the stationarity margin
-  // (0: off). AVM uses TX_PART_STATIONARITY_MARGIN (2), and 1 at speed >= 5.
+  // SVT: the stationarity margin (0: off)
   const int stationarity_margin =
       x->txfm_search_params.svt_prune_tx_part_stationarity;
 
@@ -3543,6 +3540,13 @@ static void select_tx_partition_type(
             cpi->sf.winner_mode_sf.disable_multiway_tx_part_in_rough_mode))
       continue;
 #endif
+    // SVT: rough mode is the MD stages before MDS3
+    const int disable_multiway_tx_part =
+        x->txfm_search_params.svt_disable_multiway_tx_part_in_rough_mode;
+    if ((disable_multiway_tx_part == 1 && type > TX_PARTITION_VERT) ||
+        (disable_multiway_tx_part >= 2 && type > TX_PARTITION_SPLIT)) {
+      break;
+    }
 
     // Skip any illegal partitions for this block size
     if (!use_tx_partition(type, plane_bsize, max_tx_size)) continue;
@@ -3559,9 +3563,7 @@ static void select_tx_partition_type(
 
     if (stationarity_margin && type != TX_PARTITION_NONE) {
       if (!stationarity_valid) {
-        // SVT: AVM subtracts the whole block before the TX search; here the
-        // residual is written per TX block by tx_type_rd(), so refresh the
-        // max TX block residual before measuring it.
+        // SVT: the residual is written per TX block, so refresh it first
         av2_subtract_txb(x, AVM_PLANE_Y, plane_bsize, blk_col, blk_row,
                          max_tx_size, cm->width, cm->height, DCT_DCT);
         measure_residual_stationarity(x, plane_bsize, blk_row, blk_col,
@@ -3710,9 +3712,7 @@ static void select_tx_partition_type(
                                        .svt_adaptive_tx_partition_type_search_idx];
       if (search_level && (tmp_rd - (tmp_rd >> search_level)) >
                               x->txfm_search_params.svt_tx_part_ref_rd) {
-        // SVT: AVM invalidates the whole candidate here (*is_cost_valid = 0).
-        // SVT does not drop candidates on the TXS result, so keep NONE for this
-        // TX block and move on.
+        // SVT: keep NONE for this TX block instead of dropping the candidate
         break;
       }
     }
@@ -4340,7 +4340,7 @@ static int64_t select_tx_size_and_type(const AV2_COMMON *cm, MACROBLOCK *x,
           (rd_thresh == INT64_MAX)
               ? INT64_MAX
               : (rd_thresh - (AVMMIN(skip_txfm_rd, no_skip_txfm_rd)));
-      // SVT: same budget as best_rd_sofar, from svt_txs_ref_best_rd
+      // SVT: TXS budget left for this TX block
       const int64_t svt_thresh = x->txfm_search_params.svt_txs_ref_best_rd;
       x->txfm_search_params.svt_tx_part_ref_rd =
           (svt_thresh == INT64_MAX)
@@ -4389,9 +4389,7 @@ static int64_t select_tx_size_and_type(const AV2_COMMON *cm, MACROBLOCK *x,
 
 // Return 1 to terminate transform search early. The decision is made based on
 // the comparison with the reference RD cost and the model-estimated RD cost.
-// SVT: level is TxsControls.model_based_prune_tx_search_level; the model is
-// MODELRD_TYPE_TX_SEARCH_PRUNE (curvfit) on luma. x->pred_sse is restored
-// since the model RD writes it.
+// SVT: x->pred_sse is restored since the model writes it.
 int svt_av2_model_based_tx_search_prune(const AV2_COMMON *cm, MACROBLOCK *x,
                                         BLOCK_SIZE bsize, int level,
                                         int64_t ref_best_rd) {
@@ -4417,8 +4415,7 @@ int svt_av2_model_based_tx_search_prune(const AV2_COMMON *cm, MACROBLOCK *x,
 }
 
 // Initialize the table that stores best RD Costs of NONE transform partition.
-// SVT: only the max-TX-size blocks of bsize are reset (the table covers a whole
-// SB) since this is called at the start of every MD stage of every block.
+// SVT: only the entries used by bsize are reset.
 void svt_av2_init_top_tx_part_rd_inter(MACROBLOCK *x, BLOCK_SIZE bsize) {
   const TX_SIZE max_tx_size = max_txsize_rect_lookup[bsize];
   const int bh = tx_size_high_unit[max_tx_size];

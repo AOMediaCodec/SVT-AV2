@@ -1289,8 +1289,7 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
             xd->tx_type_map        = x->txfm_search_info.tx_type_map_;
             xd->tx_type_map_stride = mi_size_wide[mbmi->sb_type[xd->tree_type == CHROMA_PART]];
 
-            // TXS RD budget: the best full cost of the MD stage minus this candidate's mode rate (as AVM's
-            // rd_thresh in av2_txfm_search())
+            // TXS budget: the best full cost of the MD stage minus the mode cost of this candidate
             ctx->txs_ref_best_rd = INT64_MAX;
             if (ctx->mds_do_txs &&
                 (ctx->txs_ctrls.adaptive_tx_partition_type_search_idx ||
@@ -1300,8 +1299,7 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
                 const int64_t mode_rd = RDCOST(rdmult, cand_bf->fast_luma_rate + cand_bf->fast_chroma_rate, 0);
                 ctx->txs_ref_best_rd  = best_rd - mode_rd;
             }
-            // If the modeled RD cost is a lot worse than the best so far, skip the TXS search of this candidate
-            // (AVM's model_based_prune_tx_search_level in av2_pick_recursive_tx_size_type_yrd())
+            // Skip TXS if the modeled cost is well above the budget
             const bool txs_model_pruned = ctx->mds_do_txs && ctx->txs_ctrls.model_based_prune_tx_search_level &&
                 svt_av2_model_based_tx_search_prune(pcs->ppcs->av2_cm,
                                                     x,
