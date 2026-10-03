@@ -651,180 +651,471 @@ RTCD_EXTERN uint32_t (*avm_highbd_12_variance256x256)(const uint16_t *src_ptr, i
 #endif
 
 unsigned int avm_highbd_masked_sad64x16_c(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_masked_sad64x16_ssse3(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+unsigned int avm_highbd_masked_sad64x16_avx2(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_masked_sad64x16)(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
 unsigned int avm_highbd_masked_sad16x64_c(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_masked_sad16x64_ssse3(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+unsigned int avm_highbd_masked_sad16x64_avx2(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_masked_sad16x64)(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
 unsigned int avm_highbd_masked_sad32x8_c(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_masked_sad32x8_ssse3(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+unsigned int avm_highbd_masked_sad32x8_avx2(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_masked_sad32x8)(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
 unsigned int avm_highbd_masked_sad8x32_c(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_masked_sad8x32_ssse3(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+unsigned int avm_highbd_masked_sad8x32_avx2(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_masked_sad8x32)(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
 unsigned int avm_highbd_masked_sad16x4_c(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_masked_sad16x4_ssse3(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+unsigned int avm_highbd_masked_sad16x4_avx2(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_masked_sad16x4)(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
 unsigned int avm_highbd_masked_sad4x16_c(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_masked_sad4x16_ssse3(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+unsigned int avm_highbd_masked_sad4x16_avx2(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_masked_sad4x16)(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
 unsigned int avm_highbd_masked_sad32x16_c(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_masked_sad32x16_ssse3(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+unsigned int avm_highbd_masked_sad32x16_avx2(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_masked_sad32x16)(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
 unsigned int avm_highbd_masked_sad16x32_c(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_masked_sad16x32_ssse3(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+unsigned int avm_highbd_masked_sad16x32_avx2(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_masked_sad16x32)(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
 unsigned int avm_highbd_masked_sad64x32_c(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_masked_sad64x32_ssse3(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+unsigned int avm_highbd_masked_sad64x32_avx2(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_masked_sad64x32)(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
 unsigned int avm_highbd_masked_sad32x64_c(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_masked_sad32x64_ssse3(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+unsigned int avm_highbd_masked_sad32x64_avx2(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_masked_sad32x64)(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
 unsigned int avm_highbd_masked_sad32x32_c(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_masked_sad32x32_ssse3(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+unsigned int avm_highbd_masked_sad32x32_avx2(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_masked_sad32x32)(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
 unsigned int avm_highbd_masked_sad64x64_c(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_masked_sad64x64_ssse3(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+unsigned int avm_highbd_masked_sad64x64_avx2(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_masked_sad64x64)(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
 unsigned int avm_highbd_masked_sad16x16_c(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_masked_sad16x16_ssse3(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+unsigned int avm_highbd_masked_sad16x16_avx2(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_masked_sad16x16)(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
 unsigned int avm_highbd_masked_sad16x8_c(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_masked_sad16x8_ssse3(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+unsigned int avm_highbd_masked_sad16x8_avx2(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_masked_sad16x8)(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
 unsigned int avm_highbd_masked_sad8x16_c(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_masked_sad8x16_ssse3(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+unsigned int avm_highbd_masked_sad8x16_avx2(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_masked_sad8x16)(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
 unsigned int avm_highbd_masked_sad8x8_c(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_masked_sad8x8_ssse3(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+unsigned int avm_highbd_masked_sad8x8_avx2(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_masked_sad8x8)(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
 unsigned int avm_highbd_masked_sad8x4_c(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_masked_sad8x4_ssse3(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+unsigned int avm_highbd_masked_sad8x4_avx2(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_masked_sad8x4)(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
 unsigned int avm_highbd_masked_sad4x8_c(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_masked_sad4x8_ssse3(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+unsigned int avm_highbd_masked_sad4x8_avx2(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_masked_sad4x8)(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
 unsigned int avm_highbd_masked_sad4x4_c(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_masked_sad4x4_ssse3(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+unsigned int avm_highbd_masked_sad4x4_avx2(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_masked_sad4x4)(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
 unsigned int avm_highbd_masked_sad128x128_c(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_masked_sad128x128_ssse3(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+unsigned int avm_highbd_masked_sad128x128_avx2(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_masked_sad128x128)(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
 unsigned int avm_highbd_masked_sad128x64_c(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_masked_sad128x64_ssse3(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+unsigned int avm_highbd_masked_sad128x64_avx2(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_masked_sad128x64)(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
 unsigned int avm_highbd_masked_sad64x128_c(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_masked_sad64x128_ssse3(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+unsigned int avm_highbd_masked_sad64x128_avx2(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_masked_sad64x128)(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
 unsigned int avm_highbd_masked_sad64x8_c(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_masked_sad64x8_ssse3(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+unsigned int avm_highbd_masked_sad64x8_avx2(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_masked_sad64x8)(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
 unsigned int avm_highbd_masked_sad8x64_c(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_masked_sad8x64_ssse3(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+unsigned int avm_highbd_masked_sad8x64_avx2(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_masked_sad8x64)(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
 unsigned int avm_highbd_masked_sad32x4_c(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_masked_sad32x4_ssse3(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+unsigned int avm_highbd_masked_sad32x4_avx2(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_masked_sad32x4)(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
 unsigned int avm_highbd_masked_sad4x32_c(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_masked_sad4x32_ssse3(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+unsigned int avm_highbd_masked_sad4x32_avx2(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_masked_sad4x32)(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
 unsigned int avm_highbd_masked_sad128x256_c(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_masked_sad128x256_avx2(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_masked_sad128x256)(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
 unsigned int avm_highbd_masked_sad256x128_c(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_masked_sad256x128_avx2(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_masked_sad256x128)(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
 unsigned int avm_highbd_masked_sad256x256_c(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_masked_sad256x256_avx2(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_masked_sad256x256)(const uint16_t *src8, int src_stride, const uint16_t *ref8, int ref_stride, const uint16_t *second_pred8, const uint8_t *msk, int msk_stride, int invert_mask);
 unsigned int avm_highbd_8_masked_sub_pixel_variance64x16_c(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_8_masked_sub_pixel_variance64x16_ssse3(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_8_masked_sub_pixel_variance64x16)(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 unsigned int avm_highbd_8_masked_sub_pixel_variance16x64_c(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_8_masked_sub_pixel_variance16x64_ssse3(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_8_masked_sub_pixel_variance16x64)(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 unsigned int avm_highbd_8_masked_sub_pixel_variance32x8_c(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_8_masked_sub_pixel_variance32x8_ssse3(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_8_masked_sub_pixel_variance32x8)(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 unsigned int avm_highbd_8_masked_sub_pixel_variance8x32_c(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_8_masked_sub_pixel_variance8x32_ssse3(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_8_masked_sub_pixel_variance8x32)(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 unsigned int avm_highbd_8_masked_sub_pixel_variance16x4_c(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_8_masked_sub_pixel_variance16x4_ssse3(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_8_masked_sub_pixel_variance16x4)(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 unsigned int avm_highbd_8_masked_sub_pixel_variance4x16_c(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_8_masked_sub_pixel_variance4x16_ssse3(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_8_masked_sub_pixel_variance4x16)(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 unsigned int avm_highbd_8_masked_sub_pixel_variance32x16_c(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_8_masked_sub_pixel_variance32x16_ssse3(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_8_masked_sub_pixel_variance32x16)(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 unsigned int avm_highbd_8_masked_sub_pixel_variance16x32_c(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_8_masked_sub_pixel_variance16x32_ssse3(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_8_masked_sub_pixel_variance16x32)(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 unsigned int avm_highbd_8_masked_sub_pixel_variance64x32_c(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_8_masked_sub_pixel_variance64x32_ssse3(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_8_masked_sub_pixel_variance64x32)(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 unsigned int avm_highbd_8_masked_sub_pixel_variance32x64_c(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_8_masked_sub_pixel_variance32x64_ssse3(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_8_masked_sub_pixel_variance32x64)(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 unsigned int avm_highbd_8_masked_sub_pixel_variance32x32_c(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_8_masked_sub_pixel_variance32x32_ssse3(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_8_masked_sub_pixel_variance32x32)(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 unsigned int avm_highbd_8_masked_sub_pixel_variance64x64_c(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_8_masked_sub_pixel_variance64x64_ssse3(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_8_masked_sub_pixel_variance64x64)(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 unsigned int avm_highbd_8_masked_sub_pixel_variance16x16_c(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_8_masked_sub_pixel_variance16x16_ssse3(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_8_masked_sub_pixel_variance16x16)(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 unsigned int avm_highbd_8_masked_sub_pixel_variance16x8_c(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_8_masked_sub_pixel_variance16x8_ssse3(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_8_masked_sub_pixel_variance16x8)(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 unsigned int avm_highbd_8_masked_sub_pixel_variance8x16_c(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_8_masked_sub_pixel_variance8x16_ssse3(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_8_masked_sub_pixel_variance8x16)(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 unsigned int avm_highbd_8_masked_sub_pixel_variance8x8_c(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_8_masked_sub_pixel_variance8x8_ssse3(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_8_masked_sub_pixel_variance8x8)(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 unsigned int avm_highbd_8_masked_sub_pixel_variance8x4_c(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_8_masked_sub_pixel_variance8x4_ssse3(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_8_masked_sub_pixel_variance8x4)(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 unsigned int avm_highbd_8_masked_sub_pixel_variance4x8_c(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_8_masked_sub_pixel_variance4x8_ssse3(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_8_masked_sub_pixel_variance4x8)(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 unsigned int avm_highbd_8_masked_sub_pixel_variance4x4_c(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_8_masked_sub_pixel_variance4x4_ssse3(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_8_masked_sub_pixel_variance4x4)(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 unsigned int avm_highbd_8_masked_sub_pixel_variance128x128_c(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_8_masked_sub_pixel_variance128x128_ssse3(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_8_masked_sub_pixel_variance128x128)(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 unsigned int avm_highbd_8_masked_sub_pixel_variance128x64_c(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_8_masked_sub_pixel_variance128x64_ssse3(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_8_masked_sub_pixel_variance128x64)(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 unsigned int avm_highbd_8_masked_sub_pixel_variance64x128_c(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_8_masked_sub_pixel_variance64x128_ssse3(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_8_masked_sub_pixel_variance64x128)(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 unsigned int avm_highbd_8_masked_sub_pixel_variance64x8_c(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_8_masked_sub_pixel_variance64x8_ssse3(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_8_masked_sub_pixel_variance64x8)(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 unsigned int avm_highbd_8_masked_sub_pixel_variance8x64_c(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_8_masked_sub_pixel_variance8x64_ssse3(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_8_masked_sub_pixel_variance8x64)(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 unsigned int avm_highbd_8_masked_sub_pixel_variance32x4_c(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_8_masked_sub_pixel_variance32x4_ssse3(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_8_masked_sub_pixel_variance32x4)(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 unsigned int avm_highbd_8_masked_sub_pixel_variance4x32_c(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_8_masked_sub_pixel_variance4x32_ssse3(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_8_masked_sub_pixel_variance4x32)(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 unsigned int avm_highbd_8_masked_sub_pixel_variance128x256_c(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_8_masked_sub_pixel_variance128x256_ssse3(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_8_masked_sub_pixel_variance128x256)(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 unsigned int avm_highbd_8_masked_sub_pixel_variance256x128_c(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_8_masked_sub_pixel_variance256x128_ssse3(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_8_masked_sub_pixel_variance256x128)(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 unsigned int avm_highbd_8_masked_sub_pixel_variance256x256_c(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_8_masked_sub_pixel_variance256x256_ssse3(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_8_masked_sub_pixel_variance256x256)(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 unsigned int avm_highbd_10_masked_sub_pixel_variance64x16_c(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_10_masked_sub_pixel_variance64x16_ssse3(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_10_masked_sub_pixel_variance64x16)(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 unsigned int avm_highbd_10_masked_sub_pixel_variance16x64_c(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_10_masked_sub_pixel_variance16x64_ssse3(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_10_masked_sub_pixel_variance16x64)(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 unsigned int avm_highbd_10_masked_sub_pixel_variance32x8_c(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_10_masked_sub_pixel_variance32x8_ssse3(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_10_masked_sub_pixel_variance32x8)(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 unsigned int avm_highbd_10_masked_sub_pixel_variance8x32_c(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_10_masked_sub_pixel_variance8x32_ssse3(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_10_masked_sub_pixel_variance8x32)(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 unsigned int avm_highbd_10_masked_sub_pixel_variance16x4_c(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_10_masked_sub_pixel_variance16x4_ssse3(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_10_masked_sub_pixel_variance16x4)(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 unsigned int avm_highbd_10_masked_sub_pixel_variance4x16_c(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_10_masked_sub_pixel_variance4x16_ssse3(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_10_masked_sub_pixel_variance4x16)(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 unsigned int avm_highbd_10_masked_sub_pixel_variance32x16_c(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_10_masked_sub_pixel_variance32x16_ssse3(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_10_masked_sub_pixel_variance32x16)(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 unsigned int avm_highbd_10_masked_sub_pixel_variance16x32_c(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_10_masked_sub_pixel_variance16x32_ssse3(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_10_masked_sub_pixel_variance16x32)(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 unsigned int avm_highbd_10_masked_sub_pixel_variance64x32_c(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_10_masked_sub_pixel_variance64x32_ssse3(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_10_masked_sub_pixel_variance64x32)(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 unsigned int avm_highbd_10_masked_sub_pixel_variance32x64_c(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_10_masked_sub_pixel_variance32x64_ssse3(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_10_masked_sub_pixel_variance32x64)(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 unsigned int avm_highbd_10_masked_sub_pixel_variance32x32_c(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_10_masked_sub_pixel_variance32x32_ssse3(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_10_masked_sub_pixel_variance32x32)(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 unsigned int avm_highbd_10_masked_sub_pixel_variance64x64_c(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_10_masked_sub_pixel_variance64x64_ssse3(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_10_masked_sub_pixel_variance64x64)(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 unsigned int avm_highbd_10_masked_sub_pixel_variance16x16_c(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_10_masked_sub_pixel_variance16x16_ssse3(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_10_masked_sub_pixel_variance16x16)(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 unsigned int avm_highbd_10_masked_sub_pixel_variance16x8_c(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_10_masked_sub_pixel_variance16x8_ssse3(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_10_masked_sub_pixel_variance16x8)(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 unsigned int avm_highbd_10_masked_sub_pixel_variance8x16_c(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_10_masked_sub_pixel_variance8x16_ssse3(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_10_masked_sub_pixel_variance8x16)(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 unsigned int avm_highbd_10_masked_sub_pixel_variance8x8_c(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_10_masked_sub_pixel_variance8x8_ssse3(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_10_masked_sub_pixel_variance8x8)(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 unsigned int avm_highbd_10_masked_sub_pixel_variance8x4_c(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_10_masked_sub_pixel_variance8x4_ssse3(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_10_masked_sub_pixel_variance8x4)(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 unsigned int avm_highbd_10_masked_sub_pixel_variance4x8_c(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_10_masked_sub_pixel_variance4x8_ssse3(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_10_masked_sub_pixel_variance4x8)(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 unsigned int avm_highbd_10_masked_sub_pixel_variance4x4_c(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_10_masked_sub_pixel_variance4x4_ssse3(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_10_masked_sub_pixel_variance4x4)(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 unsigned int avm_highbd_10_masked_sub_pixel_variance128x128_c(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_10_masked_sub_pixel_variance128x128_ssse3(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_10_masked_sub_pixel_variance128x128)(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 unsigned int avm_highbd_10_masked_sub_pixel_variance128x64_c(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_10_masked_sub_pixel_variance128x64_ssse3(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_10_masked_sub_pixel_variance128x64)(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 unsigned int avm_highbd_10_masked_sub_pixel_variance64x128_c(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_10_masked_sub_pixel_variance64x128_ssse3(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_10_masked_sub_pixel_variance64x128)(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 unsigned int avm_highbd_10_masked_sub_pixel_variance64x8_c(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_10_masked_sub_pixel_variance64x8_ssse3(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_10_masked_sub_pixel_variance64x8)(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 unsigned int avm_highbd_10_masked_sub_pixel_variance8x64_c(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_10_masked_sub_pixel_variance8x64_ssse3(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_10_masked_sub_pixel_variance8x64)(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 unsigned int avm_highbd_10_masked_sub_pixel_variance32x4_c(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_10_masked_sub_pixel_variance32x4_ssse3(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_10_masked_sub_pixel_variance32x4)(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 unsigned int avm_highbd_10_masked_sub_pixel_variance4x32_c(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_10_masked_sub_pixel_variance4x32_ssse3(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_10_masked_sub_pixel_variance4x32)(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 unsigned int avm_highbd_10_masked_sub_pixel_variance128x256_c(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_10_masked_sub_pixel_variance128x256_ssse3(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_10_masked_sub_pixel_variance128x256)(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 unsigned int avm_highbd_10_masked_sub_pixel_variance256x128_c(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_10_masked_sub_pixel_variance256x128_ssse3(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_10_masked_sub_pixel_variance256x128)(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 unsigned int avm_highbd_10_masked_sub_pixel_variance256x256_c(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#ifdef ARCH_X86_64
+unsigned int avm_highbd_10_masked_sub_pixel_variance256x256_ssse3(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
+#endif
 RTCD_EXTERN unsigned int (*avm_highbd_10_masked_sub_pixel_variance256x256)(const uint16_t *src, int src_stride, int xoffset, int yoffset, const uint16_t *ref, int ref_stride, const uint16_t *second_pred, const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 void avm_highbd_comp_mask_pred_c(uint16_t *comp_pred, const uint16_t *pred8, int width, int height, const uint16_t *ref8, int ref_stride, const uint8_t *mask, int mask_stride, int invert_mask);
+#ifdef ARCH_X86_64
+void avm_highbd_comp_mask_pred_sse2(uint16_t *comp_pred, const uint16_t *pred8, int width, int height, const uint16_t *ref8, int ref_stride, const uint8_t *mask, int mask_stride, int invert_mask);
+void avm_highbd_comp_mask_pred_avx2(uint16_t *comp_pred, const uint16_t *pred8, int width, int height, const uint16_t *ref8, int ref_stride, const uint8_t *mask, int mask_stride, int invert_mask);
+#endif
 RTCD_EXTERN void (*avm_highbd_comp_mask_pred)(uint16_t *comp_pred, const uint16_t *pred8, int width, int height, const uint16_t *ref8, int ref_stride, const uint8_t *mask, int mask_stride, int invert_mask);
 
 #if 0
