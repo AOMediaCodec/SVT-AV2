@@ -1306,11 +1306,13 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
                                                     mbmi->sb_type[xd->tree_type == CHROMA_PART],
                                                     ctx->txs_ctrls.model_based_prune_tx_search_level,
                                                     ctx->txs_ref_best_rd);
-            if (txs_model_pruned)
+            if (txs_model_pruned) {
                 ctx->mds_do_txs = false;
+            }
             av2_encode_sb(ctx, pcs->ppcs->av2_cm, x, mbmi->sb_type[xd->tree_type == CHROMA_PART], OUTPUT_ENABLED, 0, 1);
-            if (txs_model_pruned)
+            if (txs_model_pruned) {
                 ctx->mds_do_txs = true;
+            }
             if (ctx->mds_do_chroma) {
                 if (ctx->cctx_ctrls.enabled && is_cctx_allowed(pcs->ppcs->av2_cm, xd)) {
                     const uint8_t saved_enable_ist = xd->enable_ist;

@@ -3540,7 +3540,7 @@ static void select_tx_partition_type(
             cpi->sf.winner_mode_sf.disable_multiway_tx_part_in_rough_mode))
       continue;
 #endif
-    // SVT: rough mode is the MD stages before MDS3
+    // SVT: set by the MD stage (rough mode)
     const int disable_multiway_tx_part =
         x->txfm_search_params.svt_disable_multiway_tx_part_in_rough_mode;
     if ((disable_multiway_tx_part == 1 && type > TX_PARTITION_VERT) ||

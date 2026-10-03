@@ -1458,10 +1458,7 @@ void av2_encode_sb(ModeDecisionContext* md_ctx, AV2_COMMON* cm, MACROBLOCK* x, B
         txfm_params->svt_prune_tx_part_stationarity             = md_ctx->txs_ctrls.prune_tx_part_stationarity;
         txfm_params->svt_adaptive_tx_partition_type_search_idx  = md_ctx->txs_ctrls.adaptive_tx_partition_type_search_idx;
         txfm_params->svt_txs_ref_best_rd                        = md_ctx->txs_ref_best_rd;
-        // Rough mode: the MD stages before MDS3
-        txfm_params->svt_disable_multiway_tx_part_in_rough_mode = md_ctx->md_stage < MD_STAGE_3
-                    ? md_ctx->txs_ctrls.disable_multiway_tx_part_in_rough_mode
-                    : 0;
+        txfm_params->svt_disable_multiway_tx_part_in_rough_mode = md_ctx->mds_disable_multiway_tx_part;
         if (!md_ctx->mds_do_txt)
             xd->enable_ist = 0;
 

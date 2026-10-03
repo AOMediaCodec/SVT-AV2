@@ -2274,8 +2274,9 @@ void chroma_complexity_check_pred(ModeDecisionContext* ctx, ModeDecisionCandidat
 // Reset the TXS costs tracked over the candidates of an MD stage
 static void init_txs_stage_history(ModeDecisionContext* ctx) {
     ctx->txs_best_full_cost = UINT64_MAX;
-    if (ctx->txs_ctrls.enabled && ctx->txs_ctrls.prune_inter_tx_part_rd_eval)
+    if (ctx->txs_ctrls.enabled && ctx->txs_ctrls.prune_inter_tx_part_rd_eval) {
         svt_av2_init_top_tx_part_rd_inter(ctx->av2x, ctx->blk_geom->bsize);
+    }
 }
 
 // Track the best full cost of the current MD stage
@@ -2285,13 +2286,15 @@ static INLINE void update_txs_best_full_cost(ModeDecisionContext* ctx, ModeDecis
 
 // Return true if TXS is performed for the current block
 static INLINE bool get_mds_do_txs(PictureControlSet* pcs, ModeDecisionContext* ctx) {
-    if (!ctx->txs_ctrls.enabled)
+    if (!ctx->txs_ctrls.enabled) {
         return false;
+    }
     // Use the largest TX size for blocks of 16x16 and smaller in inter frames
     const BLOCK_SIZE bsize = ctx->blk_geom->bsize;
     if (ctx->txs_ctrls.use_largest_tx_size_for_small_bsize && pcs->slice_type != I_SLICE &&
-        block_size_wide[bsize] <= 16 && block_size_high[bsize] <= 16)
+        block_size_wide[bsize] <= 16 && block_size_high[bsize] <= 16) {
         return false;
+    }
     return true;
 }
 
@@ -2305,6 +2308,8 @@ static void md_stage_1(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
     // Set MD Staging full_loop_core settings
     ctx->mds_do_txs = get_mds_do_txs(pcs, ctx);
     ctx->mds_do_txt = false;
+    // Rough mode: restrict the multiway TX partitions
+    ctx->mds_disable_multiway_tx_part = ctx->txs_ctrls.disable_multiway_tx_part_in_rough_mode;
 
     ctx->mds_do_spatial_sse       = ctx->spatial_sse_ctrls.level <= SSSE_MDS1;
     ctx->mds_fast_coeff_est_level = 1;
@@ -2334,6 +2339,8 @@ static void md_stage_2(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
     ctx->mds_do_rdoq        = false;
     ctx->mds_do_tcq         = false;
     ctx->mds_do_spatial_sse = ctx->spatial_sse_ctrls.level <= SSSE_MDS2;
+    // Rough mode: restrict the multiway TX partitions
+    ctx->mds_disable_multiway_tx_part = ctx->txs_ctrls.disable_multiway_tx_part_in_rough_mode;
     // If MDS2 is the first MD stage to use spatial SSE, we must test every candidate (typically
     // inter candidates are skipped in MDS2 because the features are the same as those used in MDS1.
     const bool first_ssse_mds     = ctx->spatial_sse_ctrls.level == SSSE_MDS2;
@@ -2402,6 +2409,8 @@ static void md_stage_3(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
     ctx->mds_do_rdoq = svt_av2_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) ? false : ctx->rdoq_ctrls.enabled;
     // TCQ is only used when RDOQ is enabled
     ctx->mds_do_tcq = ctx->mds_do_rdoq && ctx->tcq_ctrls.enabled;
+    // Full TXS search: all TX partitions
+    ctx->mds_disable_multiway_tx_part = 0;
 
     ctx->mds_do_spatial_sse = ctx->spatial_sse_ctrls.level <= SSSE_MDS3;
     ctx->mds_fast_coeff_est_level = 1;

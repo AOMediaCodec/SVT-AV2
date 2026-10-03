@@ -3064,10 +3064,14 @@ void svt_aom_set_cctx_controls(ModeDecisionContext* ctx, uint8_t cctx_level) {
 uint8_t svt_aom_get_txs_level_default(EncMode enc_mode) {
     uint8_t txs_level;
 
-    if (enc_mode <= ENC_MR) {
+    if (enc_mode <= ENC_M0) {
         txs_level = 1;
+    } else if (enc_mode <= ENC_M1) {
+        txs_level = 2;
+    } else if (enc_mode <= ENC_M2) {
+        txs_level = 3;
     } else {
-        txs_level = 1;
+        txs_level = 0;
     }
 
     return txs_level;
@@ -4543,23 +4547,37 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
 
     switch (txs_level) {
     case 0:
-        txs_ctrls->enabled                                = 0;
-        txs_ctrls->restrict_tx_partition_type_search      = 0;
-        txs_ctrls->txb_split_cap                          = 0;
-        txs_ctrls->prune_inter_tx_part_rd_eval            = 0;
-        txs_ctrls->prune_tx_part_stationarity             = 0;
-        txs_ctrls->adaptive_tx_partition_type_search_idx  = 0;
-        txs_ctrls->model_based_prune_tx_search_level      = 0;
-        txs_ctrls->use_largest_tx_size_for_small_bsize    = 0;
-        txs_ctrls->disable_multiway_tx_part_in_rough_mode = 0;
+        txs_ctrls->enabled = 0;
         break;
     case 1:
         txs_ctrls->enabled                                = 1;
         txs_ctrls->restrict_tx_partition_type_search      = 0;
         txs_ctrls->txb_split_cap                          = 0;
         txs_ctrls->prune_inter_tx_part_rd_eval            = 0;
-        txs_ctrls->prune_tx_part_stationarity             = 0;
-        txs_ctrls->adaptive_tx_partition_type_search_idx  = 0;
+        txs_ctrls->prune_tx_part_stationarity             = 2;
+        txs_ctrls->adaptive_tx_partition_type_search_idx  = 5;
+        txs_ctrls->model_based_prune_tx_search_level      = 0;
+        txs_ctrls->use_largest_tx_size_for_small_bsize    = 0;
+        txs_ctrls->disable_multiway_tx_part_in_rough_mode = 0;
+        break;
+    case 2:
+        txs_ctrls->enabled                                = 1;
+        txs_ctrls->restrict_tx_partition_type_search      = 0;
+        txs_ctrls->txb_split_cap                          = 0;
+        txs_ctrls->prune_inter_tx_part_rd_eval            = 1;
+        txs_ctrls->prune_tx_part_stationarity             = 2;
+        txs_ctrls->adaptive_tx_partition_type_search_idx  = 5;
+        txs_ctrls->model_based_prune_tx_search_level      = 0;
+        txs_ctrls->use_largest_tx_size_for_small_bsize    = 0;
+        txs_ctrls->disable_multiway_tx_part_in_rough_mode = 0;
+        break;
+    case 3:
+        txs_ctrls->enabled                                = 1;
+        txs_ctrls->restrict_tx_partition_type_search      = 2;
+        txs_ctrls->txb_split_cap                          = 0;
+        txs_ctrls->prune_inter_tx_part_rd_eval            = 1;
+        txs_ctrls->prune_tx_part_stationarity             = 2;
+        txs_ctrls->adaptive_tx_partition_type_search_idx  = 5;
         txs_ctrls->model_based_prune_tx_search_level      = 0;
         txs_ctrls->use_largest_tx_size_for_small_bsize    = 0;
         txs_ctrls->disable_multiway_tx_part_in_rough_mode = 0;

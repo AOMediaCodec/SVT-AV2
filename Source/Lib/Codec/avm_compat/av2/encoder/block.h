@@ -115,12 +115,12 @@ typedef struct TxfmSearchParams {
     // SVT: MD-stage controls for the TXS search, which has no ModeDecisionContext.
     int svt_force_dct_luma; // luma TXT search off (mds_do_txt == 0): DCT_DCT only
     int svt_skip_trellis; // RDOQ off (mds_do_rdoq == 0)
-    int svt_restrict_tx_partition_type_search; // TxsControls.restrict_tx_partition_type_search
-    int svt_txb_split_cap; // TxsControls.txb_split_cap
-    int svt_prune_inter_tx_part_rd_eval; // TxsControls.prune_inter_tx_part_rd_eval
-    int svt_prune_tx_part_stationarity; // TxsControls.prune_tx_part_stationarity
-    int svt_adaptive_tx_partition_type_search_idx; // TxsControls.adaptive_tx_partition_type_search_idx
-    int svt_disable_multiway_tx_part_in_rough_mode; // TxsControls.disable_multiway_tx_part_in_rough_mode
+    int     svt_restrict_tx_partition_type_search; // TxsControls.restrict_tx_partition_type_search
+    int     svt_txb_split_cap; // TxsControls.txb_split_cap
+    int     svt_prune_inter_tx_part_rd_eval; // TxsControls.prune_inter_tx_part_rd_eval
+    int     svt_prune_tx_part_stationarity; // TxsControls.prune_tx_part_stationarity
+    int     svt_adaptive_tx_partition_type_search_idx; // TxsControls.adaptive_tx_partition_type_search_idx
+    int     svt_disable_multiway_tx_part_in_rough_mode; // TxsControls.disable_multiway_tx_part_in_rough_mode
     int64_t svt_txs_ref_best_rd; // TXS budget of the block (INT64_MAX: none)
     int64_t svt_tx_part_ref_rd; // TXS budget left for the current TX block
 } TxfmSearchParams;
