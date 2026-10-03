@@ -444,7 +444,7 @@ typedef struct TxsControls {
     uint8_t model_based_prune_tx_search_level;
     // If true, skip the TXS search for blocks of 16x16 and smaller in inter frames
     uint8_t use_largest_tx_size_for_small_bsize;
-    // Test fewer TX partitions in the MD stages before MDS3. 0: off, 1: NONE/SPLIT/HORZ/VERT only,
+    // Test fewer TX partitions in rough mode. 0: off, 1: NONE/SPLIT/HORZ/VERT only,
     // 2: NONE/SPLIT only
     uint8_t disable_multiway_tx_part_in_rough_mode;
 } TxsControls;
@@ -949,8 +949,10 @@ typedef struct ModeDecisionContext {
     MhccpCtrls             mhccp_ctrls;
     TxsControls            txs_ctrls;
     // Best full cost of the current MD stage, and the TXS budget of the current candidate
-    uint64_t               txs_best_full_cost;
-    int64_t                txs_ref_best_rd;
+    uint64_t txs_best_full_cost;
+    int64_t  txs_ref_best_rd;
+    // Disable multiway TX partitions in the current MD stage
+    uint8_t                mds_disable_multiway_tx_part;
     TxtControls            txt_ctrls;
     CctxControls           cctx_ctrls;
     PartitionCtrls         part_ctrls;
