@@ -42,6 +42,7 @@ set(all_files
     avm_highbd_variance_impl_sse2.asm
     avm_highbd_variance_sse2.c
     avm_sum_squares_sse2.c
+    avm_variance_sse2.c
     cdef_block_sse2.c
     compute_mean_intrin_sse2.c
     compute_mean_sse2.h

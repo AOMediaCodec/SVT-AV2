@@ -37,6 +37,8 @@ set(all_files
     av1_inv_txfm_ssse3.h
     avm_highbd_convolve_2d_ssse3.c
     avm_highbd_convolve_ssse3.c
+    avm_masked_sad_intrin_ssse3.c
+    avm_masked_variance_intrin_ssse3.c
     highbd_convolve_2d_ssse3.c
     highbd_convolve_ssse3.c
     highbd_intrapred_intrin_ssse3.c
