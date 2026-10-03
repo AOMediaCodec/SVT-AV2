@@ -2285,6 +2285,18 @@ static INLINE void update_txs_best_full_cost(ModeDecisionContext* ctx, ModeDecis
     ctx->txs_best_full_cost = MIN(ctx->txs_best_full_cost, *cand_bf->full_cost);
 }
 
+// Return true if the TXS search is performed for the current block in the MD stages
+static INLINE bool get_mds_do_txs(PictureControlSet* pcs, ModeDecisionContext* ctx) {
+    if (!ctx->txs_ctrls.enabled)
+        return false;
+    // Use the largest TX size for blocks of 16x16 and smaller in inter frames
+    const BLOCK_SIZE bsize = ctx->blk_geom->bsize;
+    if (ctx->txs_ctrls.use_largest_tx_size_for_small_bsize && pcs->slice_type != I_SLICE &&
+        block_size_wide[bsize] <= 16 && block_size_high[bsize] <= 16)
+        return false;
+    return true;
+}
+
 static void md_stage_1(PictureControlSet* pcs, ModeDecisionContext* ctx, PictureBufferDesc* input_pic,
                        BlockLocation* loc) {
 #if MDS0_3_ONLY
@@ -2293,7 +2305,7 @@ static void md_stage_1(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
     ModeDecisionCandidateBuffer** cand_bf_ptr_array = &(ctx->cand_bf_ptr_array[0]);
 
     // Set MD Staging full_loop_core settings
-    ctx->mds_do_txs = ctx->txs_ctrls.enabled;
+    ctx->mds_do_txs = get_mds_do_txs(pcs, ctx);
     ctx->mds_do_txt = false;
 
     ctx->mds_do_spatial_sse       = ctx->spatial_sse_ctrls.level <= SSSE_MDS1;
@@ -2320,7 +2332,7 @@ static void md_stage_2(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
     // If IFS is set to MDS1, but MDS1 is bypassed, perform IFS in MDS2 instead. Note if ctx->perform_mds1 is false, MDS2 is also skipped
     ctx->mds_do_ifs         = (ctx->ifs_ctrls.level == IFS_MDS2 ||
                                (ctx->ifs_ctrls.level == IFS_MDS1 && (!ctx->perform_mds1 || ctx->bypass_md_stage_1)));
-    ctx->mds_do_txs         = ctx->txs_ctrls.enabled;
+    ctx->mds_do_txs         = get_mds_do_txs(pcs, ctx);
     ctx->mds_do_rdoq        = false;
     ctx->mds_do_tcq         = false;
     ctx->mds_do_spatial_sse = ctx->spatial_sse_ctrls.level <= SSSE_MDS2;
@@ -2388,7 +2400,7 @@ static void md_stage_3(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
                                (ctx->ifs_ctrls.level == IFS_MDS1 &&
                                 (!ctx->perform_mds1 || (ctx->bypass_md_stage_1 && ctx->bypass_md_stage_2))) ||
                                (ctx->ifs_ctrls.level == IFS_MDS2 && (!ctx->perform_mds1 || ctx->bypass_md_stage_2)));
-    ctx->mds_do_txs         = ctx->txs_ctrls.enabled;
+    ctx->mds_do_txs         = get_mds_do_txs(pcs, ctx);
     ctx->mds_do_rdoq = svt_av2_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) ? false : ctx->rdoq_ctrls.enabled;
     // TCQ is only used when RDOQ is enabled
     ctx->mds_do_tcq = ctx->mds_do_rdoq && ctx->tcq_ctrls.enabled;

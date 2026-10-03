@@ -449,6 +449,9 @@ typedef struct TxsControls {
     // factor/8, is above the RD budget left by the best candidate of the current MD stage. 0: off; 1: factor 3;
     // 2: factor 5 (a higher level prunes more). AVM uses 1 at speed 0
     uint8_t model_based_prune_tx_search_level;
+    // Skip the TXS search (use the largest TX size) for blocks of 16x16 and smaller in inter frames. 0: off; 1: on
+    // (AVM uses it at speed >= 5 for 1080p and above)
+    uint8_t use_largest_tx_size_for_small_bsize;
 } TxsControls;
 
 typedef struct WmCtrls {
