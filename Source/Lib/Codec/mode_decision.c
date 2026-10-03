@@ -913,6 +913,15 @@ static void av2_inject_flex_mv_candidates(PictureControlSet* pcs, ModeDecisionCo
         base_mbmi->pb_mv_precision != base_mbmi->max_mv_precision || !is_pb_mv_precision_active(cm, base_mbmi, bsize)) {
         return;
     }
+    // TIP is not a ranked reference, so it has no entry in the ref-pruning tables
+    if (!is_tip_ref_frame(base_mbmi->ref_frame[0])) {
+        const bool valid_refs = has_second_ref(base_mbmi)
+            ? is_valid_bipred_ref(ctx, FLEX_MV_RES_GROUP, base_mbmi->ref_frame[0], base_mbmi->ref_frame[1])
+            : svt_aom_is_valid_unipred_ref(ctx, FLEX_MV_RES_GROUP, base_mbmi->ref_frame[0]);
+        if (!valid_refs) {
+            return;
+        }
+    }
     const bool is_joint_mvd       = is_joint_mvd_coding_mode(base_mbmi->mode);
     const int  jmvd_base_ref_list = is_joint_mvd ? get_joint_mvd_base_ref_list(cm, base_mbmi) : 0;
     const int  num_refs           = 1 + has_second_ref(base_mbmi);
@@ -1021,6 +1030,9 @@ static void av2_inject_optflow_candidates(PictureControlSet* pcs, ModeDecisionCo
             mbmi->mode == NEAR_NEWMV) {
             continue;
         }
+        if (!is_valid_bipred_ref(ctx, OPTFLOW_GROUP, mbmi->ref_frame[0], mbmi->ref_frame[1])) {
+            continue;
+        }
         if (mbmi->interinter_comp.type != COMPOUND_AVERAGE || mbmi->cwp_idx != CWP_EQUAL ||
             mbmi->motion_mode != SIMPLE_TRANSLATION || base_cand->block_mi.is_interintra_used) {
             continue;
@@ -1107,7 +1119,7 @@ static void av2_inject_near_candidates(PictureControlSet* pcs, ModeDecisionConte
 
         //single ref/list
         if (rf[1] == NONE_FRAME) {
-            if (!svt_aom_is_valid_unipred_ref(ctx, NRST_NEAR_GROUP, rf[0])) {
+            if (!svt_aom_is_valid_unipred_ref(ctx, NEAR_GROUP, rf[0])) {
                 continue;
             }
 
@@ -1154,7 +1166,7 @@ static void av2_inject_near_candidates(PictureControlSet* pcs, ModeDecisionConte
             ctx->cmp_store.pred0_cnt = 0;
             ctx->cmp_store.pred1_cnt = 0;
 
-            if (!is_valid_bipred_ref(ctx, NRST_NEAR_GROUP, rf[0], rf[1])) {
+            if (!is_valid_bipred_ref(ctx, NEAR_GROUP, rf[0], rf[1])) {
                 continue;
             }
             if (!is_valid_comp_ref_priority(ctx, NEAR_NEARMV, rf[0], rf[1])) {
@@ -1231,7 +1243,8 @@ static void av2_inject_near_candidates(PictureControlSet* pcs, ModeDecisionConte
             }
             // NEAR_NEARMV_OPTFLOW: as in the avm mode list, the MVs come from the compound MV stack with a single DRL
             // index (has_second_drl() is false for the optical-flow modes); no masked/weighted variants are allowed
-            if (pcs->ppcs->av2_cm->features.opfl_refine_type == REFINE_SWITCHABLE) {
+            if (pcs->ppcs->av2_cm->features.opfl_refine_type == REFINE_SWITCHABLE &&
+                is_valid_bipred_ref(ctx, OPTFLOW_GROUP, rf[0], rf[1])) {
                 const AV2_COMMON* const cm            = pcs->ppcs->av2_cm;
                 const BLOCK_SIZE        bsize         = ctx->blk_geom->bsize;
                 const uint8_t           max_drl_index = (uint8_t)get_drl_refmv_count(
@@ -1387,8 +1400,7 @@ static void av2_inject_new_near_candidates(PictureControlSet* pcs, ModeDecisionC
         if (rf[1] == NONE_FRAME) {
             continue;
         }
-        if (!svt_aom_is_valid_unipred_ref(ctx, NRST_NEW_NEAR_GROUP, rf[0]) ||
-            !svt_aom_is_valid_unipred_ref(ctx, NRST_NEW_NEAR_GROUP, rf[1])) {
+        if (!is_valid_bipred_ref(ctx, NEW_NEAR_GROUP, rf[0], rf[1])) {
             continue;
         }
         if (!is_valid_comp_ref_priority(ctx, NEW_NEARMV, rf[0], rf[1])) {
@@ -1534,7 +1546,8 @@ static void av2_inject_new_near_candidates(PictureControlSet* pcs, ModeDecisionC
         }
         // NEAR_NEWMV_OPTFLOW: as in the avm mode list, the near MV comes from the compound MV stack with a single DRL
         // index (has_second_drl() is false for the optical-flow modes); the NEW MV is the ME MV of rf[1]
-        if (cm->features.opfl_refine_type == REFINE_SWITCHABLE) {
+        if (cm->features.opfl_refine_type == REFINE_SWITCHABLE &&
+            is_valid_bipred_ref(ctx, OPTFLOW_GROUP, rf[0], rf[1])) {
             const BLOCK_SIZE bsize         = ctx->blk_geom->bsize;
             const uint8_t    max_drl_index = (uint8_t)get_drl_refmv_count(
                 cm->features.max_drl_bits, x, rf, NEAR_NEWMV_OPTFLOW, 0, 0, 0, 0);
@@ -2181,7 +2194,7 @@ static void av2_inject_jmvd_candidates(PictureControlSet* pcs, ModeDecisionConte
         if (rf[0] == rf[1]) {
             continue;
         }
-        if (!is_valid_bipred_ref(ctx, PA_ME_GROUP, rf[0], rf[1])) {
+        if (!is_valid_bipred_ref(ctx, JMVD_GROUP, rf[0], rf[1])) {
             continue;
         }
         if (!is_valid_comp_ref_priority(ctx, JOINT_NEWMV, rf[0], rf[1])) {
@@ -2351,7 +2364,7 @@ static void av2_inject_amvd_candidates(PictureControlSet* pcs, ModeDecisionConte
         av2_set_ref_frame(rf, ref_frame_type);
 
         if (rf[1] == NONE_FRAME) {
-            if (!svt_aom_is_valid_unipred_ref(ctx, PA_ME_GROUP, rf[0])) {
+            if (!svt_aom_is_valid_unipred_ref(ctx, AMVD_GROUP, rf[0])) {
                 continue;
             }
             if (!svt_aom_is_me_data_present(ctx->me_cand_offset, me_results, rf[0])) {
@@ -2441,8 +2454,7 @@ static void av2_inject_amvd_candidates(PictureControlSet* pcs, ModeDecisionConte
             }
         } else if (allow_bipred) {
             if (ctx->amvd_ctrls.inj_near_new) {
-                if (!svt_aom_is_valid_unipred_ref(ctx, NRST_NEW_NEAR_GROUP, rf[0]) ||
-                    !svt_aom_is_valid_unipred_ref(ctx, NRST_NEW_NEAR_GROUP, rf[1])) {
+                if (!is_valid_bipred_ref(ctx, AMVD_GROUP, rf[0], rf[1])) {
                     continue;
                 }
                 if (!is_valid_comp_ref_priority(ctx, NEW_NEARMV, rf[0], rf[1])) {
@@ -2992,6 +3004,15 @@ static void av2_inject_flex_mv_warp_new_candidates(PictureControlSet* pcs, ModeD
     if (!ctx->flex_mv_ctrls.enabled || ctx->shut_fast_rate || base_mbmi->mode != WARP_NEWMV ||
         base_mbmi->pb_mv_precision != base_mbmi->max_mv_precision || !is_pb_mv_precision_active(cm, base_mbmi, bsize)) {
         return;
+    }
+    // TIP is not a ranked reference, so it has no entry in the ref-pruning tables
+    if (!is_tip_ref_frame(base_mbmi->ref_frame[0])) {
+        const bool valid_refs = has_second_ref(base_mbmi)
+            ? is_valid_bipred_ref(ctx, FLEX_MV_RES_GROUP, base_mbmi->ref_frame[0], base_mbmi->ref_frame[1])
+            : svt_aom_is_valid_unipred_ref(ctx, FLEX_MV_RES_GROUP, base_mbmi->ref_frame[0]);
+        if (!valid_refs) {
+            return;
+        }
     }
     const int8_t ref_frame_type = av2_ref_frame_type(base_mbmi->ref_frame);
     // The frame MV precision is the last one of the set (the base candidate)
@@ -5104,7 +5125,7 @@ void generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContext* ctx, 
                 ctx->md_stage_0_count[CAND_CLASS_4]++;
             }
         } else { // INTER
-            if (have_newmv_in_each_reference(cand->mbmi.mode) || have_nearmv_newmv_in_inter_mode(cand->mbmi.mode)) {
+            if (have_newmv_in_inter_mode(cand->mbmi.mode)) {
                 // MV Prediction
                 cand->cand_class = CAND_CLASS_2;
                 ctx->md_stage_0_count[CAND_CLASS_2]++;

@@ -4315,13 +4315,17 @@ void svt_aom_set_dist_based_ref_pruning_controls(ModeDecisionContext* ctx, uint8
         ref_pruning_ctrls->max_dev_to_best[PA_ME_GROUP]         = (uint32_t)~0;
         ref_pruning_ctrls->max_dev_to_best[UNI_3x3_GROUP]       = (uint32_t)~0;
         ref_pruning_ctrls->max_dev_to_best[BI_3x3_GROUP]        = (uint32_t)~0;
-        ref_pruning_ctrls->max_dev_to_best[NRST_NEW_NEAR_GROUP] = (uint32_t)~0;
-        ref_pruning_ctrls->max_dev_to_best[NRST_NEAR_GROUP]     = (uint32_t)~0;
+        ref_pruning_ctrls->max_dev_to_best[NEW_NEAR_GROUP]      = (uint32_t)~0;
+        ref_pruning_ctrls->max_dev_to_best[NEAR_GROUP]          = (uint32_t)~0;
         ref_pruning_ctrls->max_dev_to_best[PRED_ME_GROUP]       = (uint32_t)~0;
         ref_pruning_ctrls->max_dev_to_best[GLOBAL_GROUP]        = (uint32_t)~0;
         ref_pruning_ctrls->max_dev_to_best[WARP_GROUP]          = (uint32_t)~0;
         ref_pruning_ctrls->max_dev_to_best[INTER_INTRA_GROUP]   = (uint32_t)~0;
         ref_pruning_ctrls->max_dev_to_best[INTER_COMP_GROUP]    = (uint32_t)~0;
+        ref_pruning_ctrls->max_dev_to_best[AMVD_GROUP]          = (uint32_t)~0;
+        ref_pruning_ctrls->max_dev_to_best[JMVD_GROUP]          = (uint32_t)~0;
+        ref_pruning_ctrls->max_dev_to_best[FLEX_MV_RES_GROUP]   = (uint32_t)~0;
+        ref_pruning_ctrls->max_dev_to_best[OPTFLOW_GROUP]       = (uint32_t)~0;
 
         ref_pruning_ctrls->use_tpl_info_offset      = 0;
         ref_pruning_ctrls->check_closest_multiplier = 0;
@@ -4329,58 +4333,36 @@ void svt_aom_set_dist_based_ref_pruning_controls(ModeDecisionContext* ctx, uint8
         ref_pruning_ctrls->closest_refs[PA_ME_GROUP]         = 1;
         ref_pruning_ctrls->closest_refs[UNI_3x3_GROUP]       = 1;
         ref_pruning_ctrls->closest_refs[BI_3x3_GROUP]        = 1;
-        ref_pruning_ctrls->closest_refs[NRST_NEW_NEAR_GROUP] = 1;
-        ref_pruning_ctrls->closest_refs[NRST_NEAR_GROUP]     = 1;
+        ref_pruning_ctrls->closest_refs[NEW_NEAR_GROUP]      = 1;
+        ref_pruning_ctrls->closest_refs[NEAR_GROUP]          = 1;
         ref_pruning_ctrls->closest_refs[PRED_ME_GROUP]       = 1;
         ref_pruning_ctrls->closest_refs[GLOBAL_GROUP]        = 1;
         ref_pruning_ctrls->closest_refs[WARP_GROUP]          = 1;
         ref_pruning_ctrls->closest_refs[INTER_INTRA_GROUP]   = 1;
         ref_pruning_ctrls->closest_refs[INTER_COMP_GROUP]    = 1;
+        ref_pruning_ctrls->closest_refs[AMVD_GROUP]          = 1;
+        ref_pruning_ctrls->closest_refs[JMVD_GROUP]          = 1;
+        ref_pruning_ctrls->closest_refs[FLEX_MV_RES_GROUP]   = 1;
+        ref_pruning_ctrls->closest_refs[OPTFLOW_GROUP]       = 1;
         break;
-
     case 2:
         ref_pruning_ctrls->enabled          = 1;
         ref_pruning_ctrls->reduce_comp_refs = 2;
 
-        ref_pruning_ctrls->max_dev_to_best[PA_ME_GROUP]         = (uint32_t)~0;
-        ref_pruning_ctrls->max_dev_to_best[UNI_3x3_GROUP]       = (uint32_t)~0;
-        ref_pruning_ctrls->max_dev_to_best[BI_3x3_GROUP]        = (uint32_t)~0;
-        ref_pruning_ctrls->max_dev_to_best[NRST_NEW_NEAR_GROUP] = (uint32_t)~0;
-        ref_pruning_ctrls->max_dev_to_best[NRST_NEAR_GROUP]     = (uint32_t)~0;
-        ref_pruning_ctrls->max_dev_to_best[PRED_ME_GROUP]       = 150;
-        ref_pruning_ctrls->max_dev_to_best[GLOBAL_GROUP]        = (uint32_t)~0;
-        ref_pruning_ctrls->max_dev_to_best[WARP_GROUP]          = (uint32_t)~0;
-        ref_pruning_ctrls->max_dev_to_best[INTER_INTRA_GROUP]   = (uint32_t)~0;
-        ref_pruning_ctrls->max_dev_to_best[INTER_COMP_GROUP]    = (uint32_t)~0;
-
-        ref_pruning_ctrls->use_tpl_info_offset      = 0;
-        ref_pruning_ctrls->check_closest_multiplier = 0;
-
-        ref_pruning_ctrls->closest_refs[PA_ME_GROUP]         = 1;
-        ref_pruning_ctrls->closest_refs[UNI_3x3_GROUP]       = 1;
-        ref_pruning_ctrls->closest_refs[BI_3x3_GROUP]        = 1;
-        ref_pruning_ctrls->closest_refs[NRST_NEW_NEAR_GROUP] = 1;
-        ref_pruning_ctrls->closest_refs[NRST_NEAR_GROUP]     = 1;
-        ref_pruning_ctrls->closest_refs[PRED_ME_GROUP]       = 1;
-        ref_pruning_ctrls->closest_refs[GLOBAL_GROUP]        = 1;
-        ref_pruning_ctrls->closest_refs[WARP_GROUP]          = 1;
-        ref_pruning_ctrls->closest_refs[INTER_INTRA_GROUP]   = 1;
-        ref_pruning_ctrls->closest_refs[INTER_COMP_GROUP]    = 1;
-        break;
-    case 3:
-        ref_pruning_ctrls->enabled          = 1;
-        ref_pruning_ctrls->reduce_comp_refs = 2;
-
-        ref_pruning_ctrls->max_dev_to_best[PA_ME_GROUP]         = 30;
+        ref_pruning_ctrls->max_dev_to_best[PA_ME_GROUP]         = 60;
         ref_pruning_ctrls->max_dev_to_best[UNI_3x3_GROUP]       = 30;
         ref_pruning_ctrls->max_dev_to_best[BI_3x3_GROUP]        = 30;
-        ref_pruning_ctrls->max_dev_to_best[NRST_NEW_NEAR_GROUP] = (uint32_t)~0;
-        ref_pruning_ctrls->max_dev_to_best[NRST_NEAR_GROUP]     = (uint32_t)~0;
+        ref_pruning_ctrls->max_dev_to_best[NEW_NEAR_GROUP]      = 60;
+        ref_pruning_ctrls->max_dev_to_best[NEAR_GROUP]          = 60;
         ref_pruning_ctrls->max_dev_to_best[PRED_ME_GROUP]       = 60;
         ref_pruning_ctrls->max_dev_to_best[GLOBAL_GROUP]        = (uint32_t)~0;
-        ref_pruning_ctrls->max_dev_to_best[WARP_GROUP]          = (uint32_t)~0;
+        ref_pruning_ctrls->max_dev_to_best[WARP_GROUP]          = 60;
         ref_pruning_ctrls->max_dev_to_best[INTER_INTRA_GROUP]   = 30;
         ref_pruning_ctrls->max_dev_to_best[INTER_COMP_GROUP]    = 30;
+        ref_pruning_ctrls->max_dev_to_best[AMVD_GROUP]          = 30;
+        ref_pruning_ctrls->max_dev_to_best[JMVD_GROUP]          = 30;
+        ref_pruning_ctrls->max_dev_to_best[FLEX_MV_RES_GROUP]   = 30;
+        ref_pruning_ctrls->max_dev_to_best[OPTFLOW_GROUP]       = (uint32_t)~0;
 
         ref_pruning_ctrls->use_tpl_info_offset      = 0;
         ref_pruning_ctrls->check_closest_multiplier = 0;
@@ -4388,155 +4370,91 @@ void svt_aom_set_dist_based_ref_pruning_controls(ModeDecisionContext* ctx, uint8
         ref_pruning_ctrls->closest_refs[PA_ME_GROUP]         = 1;
         ref_pruning_ctrls->closest_refs[UNI_3x3_GROUP]       = 1;
         ref_pruning_ctrls->closest_refs[BI_3x3_GROUP]        = 1;
-        ref_pruning_ctrls->closest_refs[NRST_NEW_NEAR_GROUP] = 1;
-        ref_pruning_ctrls->closest_refs[NRST_NEAR_GROUP]     = 1;
+        ref_pruning_ctrls->closest_refs[NEW_NEAR_GROUP]      = 1;
+        ref_pruning_ctrls->closest_refs[NEAR_GROUP]          = 1;
         ref_pruning_ctrls->closest_refs[PRED_ME_GROUP]       = 1;
         ref_pruning_ctrls->closest_refs[GLOBAL_GROUP]        = 1;
         ref_pruning_ctrls->closest_refs[WARP_GROUP]          = 1;
         ref_pruning_ctrls->closest_refs[INTER_INTRA_GROUP]   = 1;
         ref_pruning_ctrls->closest_refs[INTER_COMP_GROUP]    = 1;
+        ref_pruning_ctrls->closest_refs[AMVD_GROUP]          = 1;
+        ref_pruning_ctrls->closest_refs[JMVD_GROUP]          = 1;
+        ref_pruning_ctrls->closest_refs[FLEX_MV_RES_GROUP]   = 1;
+        ref_pruning_ctrls->closest_refs[OPTFLOW_GROUP]       = 1;
+        break;
+    case 3:
+        ref_pruning_ctrls->enabled                              = 1;
+        ref_pruning_ctrls->reduce_comp_refs                     = 2;
+
+        ref_pruning_ctrls->max_dev_to_best[PA_ME_GROUP]         = 30;
+        ref_pruning_ctrls->max_dev_to_best[UNI_3x3_GROUP]       = 0;
+        ref_pruning_ctrls->max_dev_to_best[BI_3x3_GROUP]        = 30;
+        ref_pruning_ctrls->max_dev_to_best[NEW_NEAR_GROUP]      = 30;
+        ref_pruning_ctrls->max_dev_to_best[NEAR_GROUP]          = 30;
+        ref_pruning_ctrls->max_dev_to_best[PRED_ME_GROUP]       = 60;
+        ref_pruning_ctrls->max_dev_to_best[GLOBAL_GROUP]        = (uint32_t)~0;
+        ref_pruning_ctrls->max_dev_to_best[WARP_GROUP]          = 30;
+        ref_pruning_ctrls->max_dev_to_best[INTER_INTRA_GROUP]   = 30;
+        ref_pruning_ctrls->max_dev_to_best[INTER_COMP_GROUP]    = 0;
+        ref_pruning_ctrls->max_dev_to_best[AMVD_GROUP]          = 0;
+        ref_pruning_ctrls->max_dev_to_best[JMVD_GROUP]          = 0;
+        ref_pruning_ctrls->max_dev_to_best[FLEX_MV_RES_GROUP]   = 30;
+        ref_pruning_ctrls->max_dev_to_best[OPTFLOW_GROUP]       = (uint32_t)~0;
+
+        ref_pruning_ctrls->use_tpl_info_offset      = 20;
+        ref_pruning_ctrls->check_closest_multiplier = 1;
+
+        ref_pruning_ctrls->closest_refs[PA_ME_GROUP]         = 1;
+        ref_pruning_ctrls->closest_refs[UNI_3x3_GROUP]       = 1;
+        ref_pruning_ctrls->closest_refs[BI_3x3_GROUP]        = 1;
+        ref_pruning_ctrls->closest_refs[NEW_NEAR_GROUP]      = 1;
+        ref_pruning_ctrls->closest_refs[NEAR_GROUP]          = 1;
+        ref_pruning_ctrls->closest_refs[PRED_ME_GROUP]       = 1;
+        ref_pruning_ctrls->closest_refs[GLOBAL_GROUP]        = 1;
+        ref_pruning_ctrls->closest_refs[WARP_GROUP]          = 1;
+        ref_pruning_ctrls->closest_refs[INTER_INTRA_GROUP]   = 1;
+        ref_pruning_ctrls->closest_refs[INTER_COMP_GROUP]    = 1;
+        ref_pruning_ctrls->closest_refs[AMVD_GROUP]          = 1;
+        ref_pruning_ctrls->closest_refs[JMVD_GROUP]          = 1;
+        ref_pruning_ctrls->closest_refs[FLEX_MV_RES_GROUP]   = 1;
+        ref_pruning_ctrls->closest_refs[OPTFLOW_GROUP]       = 1;
         break;
     case 4:
-        ref_pruning_ctrls->enabled          = 1;
-        ref_pruning_ctrls->reduce_comp_refs = 2;
-
-        ref_pruning_ctrls->max_dev_to_best[PA_ME_GROUP]         = 30;
-        ref_pruning_ctrls->max_dev_to_best[UNI_3x3_GROUP]       = 30;
-        ref_pruning_ctrls->max_dev_to_best[BI_3x3_GROUP]        = 30;
-        ref_pruning_ctrls->max_dev_to_best[NRST_NEW_NEAR_GROUP] = 30;
-        ref_pruning_ctrls->max_dev_to_best[NRST_NEAR_GROUP]     = 30;
-        ref_pruning_ctrls->max_dev_to_best[PRED_ME_GROUP]       = 30;
-        ref_pruning_ctrls->max_dev_to_best[GLOBAL_GROUP]        = (uint32_t)~0;
-        ref_pruning_ctrls->max_dev_to_best[WARP_GROUP]          = (uint32_t)~0;
-        ref_pruning_ctrls->max_dev_to_best[INTER_INTRA_GROUP]   = 30;
-        ref_pruning_ctrls->max_dev_to_best[INTER_COMP_GROUP]    = 30;
-
-        ref_pruning_ctrls->use_tpl_info_offset      = 20;
-        ref_pruning_ctrls->check_closest_multiplier = 1;
-
-        ref_pruning_ctrls->closest_refs[PA_ME_GROUP]         = 1;
-        ref_pruning_ctrls->closest_refs[UNI_3x3_GROUP]       = 1;
-        ref_pruning_ctrls->closest_refs[BI_3x3_GROUP]        = 1;
-        ref_pruning_ctrls->closest_refs[NRST_NEW_NEAR_GROUP] = 1;
-        ref_pruning_ctrls->closest_refs[NRST_NEAR_GROUP]     = 1;
-        ref_pruning_ctrls->closest_refs[PRED_ME_GROUP]       = 1;
-        ref_pruning_ctrls->closest_refs[GLOBAL_GROUP]        = 1;
-        ref_pruning_ctrls->closest_refs[WARP_GROUP]          = 1;
-        ref_pruning_ctrls->closest_refs[INTER_INTRA_GROUP]   = 1;
-        ref_pruning_ctrls->closest_refs[INTER_COMP_GROUP]    = 1;
-        break;
-    case 5:
-        ref_pruning_ctrls->enabled                              = 1;
-        ref_pruning_ctrls->reduce_comp_refs                     = 2;
-        ref_pruning_ctrls->max_dev_to_best[PA_ME_GROUP]         = 30;
-        ref_pruning_ctrls->max_dev_to_best[UNI_3x3_GROUP]       = 0;
-        ref_pruning_ctrls->max_dev_to_best[BI_3x3_GROUP]        = 30;
-        ref_pruning_ctrls->max_dev_to_best[NRST_NEW_NEAR_GROUP] = 30;
-        ref_pruning_ctrls->max_dev_to_best[NRST_NEAR_GROUP]     = 30;
-        ref_pruning_ctrls->max_dev_to_best[PRED_ME_GROUP]       = 30;
-        ref_pruning_ctrls->max_dev_to_best[GLOBAL_GROUP]        = (uint32_t)~0;
-        ref_pruning_ctrls->max_dev_to_best[WARP_GROUP]          = (uint32_t)~0;
-        ref_pruning_ctrls->max_dev_to_best[INTER_INTRA_GROUP]   = 30;
-        ref_pruning_ctrls->max_dev_to_best[INTER_COMP_GROUP]    = 0;
-
-        ref_pruning_ctrls->use_tpl_info_offset      = 20;
-        ref_pruning_ctrls->check_closest_multiplier = 1;
-
-        ref_pruning_ctrls->closest_refs[PA_ME_GROUP]         = 1;
-        ref_pruning_ctrls->closest_refs[UNI_3x3_GROUP]       = 1;
-        ref_pruning_ctrls->closest_refs[BI_3x3_GROUP]        = 1;
-        ref_pruning_ctrls->closest_refs[NRST_NEW_NEAR_GROUP] = 1;
-        ref_pruning_ctrls->closest_refs[NRST_NEAR_GROUP]     = 1;
-        ref_pruning_ctrls->closest_refs[PRED_ME_GROUP]       = 1;
-        ref_pruning_ctrls->closest_refs[GLOBAL_GROUP]        = 1;
-        ref_pruning_ctrls->closest_refs[WARP_GROUP]          = 1;
-        ref_pruning_ctrls->closest_refs[INTER_INTRA_GROUP]   = 1;
-        ref_pruning_ctrls->closest_refs[INTER_COMP_GROUP]    = 1;
-        break;
-    case 6:
-        ref_pruning_ctrls->enabled                              = 1;
-        ref_pruning_ctrls->reduce_comp_refs                     = 2;
-        ref_pruning_ctrls->max_dev_to_best[PA_ME_GROUP]         = 30;
-        ref_pruning_ctrls->max_dev_to_best[UNI_3x3_GROUP]       = 0;
-        ref_pruning_ctrls->max_dev_to_best[BI_3x3_GROUP]        = 30;
-        ref_pruning_ctrls->max_dev_to_best[NRST_NEW_NEAR_GROUP] = 30;
-        ref_pruning_ctrls->max_dev_to_best[NRST_NEAR_GROUP]     = 30;
-        ref_pruning_ctrls->max_dev_to_best[PRED_ME_GROUP]       = 30;
-        ref_pruning_ctrls->max_dev_to_best[GLOBAL_GROUP]        = (uint32_t)~0;
-        ref_pruning_ctrls->max_dev_to_best[WARP_GROUP]          = (uint32_t)~0;
-        ref_pruning_ctrls->max_dev_to_best[INTER_INTRA_GROUP]   = 30;
-        ref_pruning_ctrls->max_dev_to_best[INTER_COMP_GROUP]    = 0;
-
-        ref_pruning_ctrls->use_tpl_info_offset      = 20;
-        ref_pruning_ctrls->check_closest_multiplier = 1;
-
-        ref_pruning_ctrls->closest_refs[PA_ME_GROUP]         = 1;
-        ref_pruning_ctrls->closest_refs[UNI_3x3_GROUP]       = 1;
-        ref_pruning_ctrls->closest_refs[BI_3x3_GROUP]        = 1;
-        ref_pruning_ctrls->closest_refs[NRST_NEW_NEAR_GROUP] = 1;
-        ref_pruning_ctrls->closest_refs[NRST_NEAR_GROUP]     = 1;
-        ref_pruning_ctrls->closest_refs[PRED_ME_GROUP]       = 1;
-        ref_pruning_ctrls->closest_refs[GLOBAL_GROUP]        = 1;
-        ref_pruning_ctrls->closest_refs[WARP_GROUP]          = 1;
-        ref_pruning_ctrls->closest_refs[INTER_INTRA_GROUP]   = 1;
-        ref_pruning_ctrls->closest_refs[INTER_COMP_GROUP]    = 1;
-        break;
-    case 7:
-        ref_pruning_ctrls->enabled                              = 1;
-        ref_pruning_ctrls->reduce_comp_refs                     = 2;
-        ref_pruning_ctrls->max_dev_to_best[PA_ME_GROUP]         = 10;
-        ref_pruning_ctrls->max_dev_to_best[UNI_3x3_GROUP]       = 0;
-        ref_pruning_ctrls->max_dev_to_best[BI_3x3_GROUP]        = 10;
-        ref_pruning_ctrls->max_dev_to_best[NRST_NEW_NEAR_GROUP] = 10;
-        ref_pruning_ctrls->max_dev_to_best[NRST_NEAR_GROUP]     = 10;
-        ref_pruning_ctrls->max_dev_to_best[PRED_ME_GROUP]       = 10;
-        ref_pruning_ctrls->max_dev_to_best[GLOBAL_GROUP]        = (uint32_t)~0;
-        ref_pruning_ctrls->max_dev_to_best[WARP_GROUP]          = (uint32_t)~0;
-        ref_pruning_ctrls->max_dev_to_best[INTER_INTRA_GROUP]   = 10;
-        ref_pruning_ctrls->max_dev_to_best[INTER_COMP_GROUP]    = 0;
-
-        ref_pruning_ctrls->use_tpl_info_offset      = 20;
-        ref_pruning_ctrls->check_closest_multiplier = 1;
-
-        ref_pruning_ctrls->closest_refs[PA_ME_GROUP]         = 1;
-        ref_pruning_ctrls->closest_refs[UNI_3x3_GROUP]       = 1;
-        ref_pruning_ctrls->closest_refs[BI_3x3_GROUP]        = 1;
-        ref_pruning_ctrls->closest_refs[NRST_NEW_NEAR_GROUP] = 1;
-        ref_pruning_ctrls->closest_refs[NRST_NEAR_GROUP]     = 1;
-        ref_pruning_ctrls->closest_refs[PRED_ME_GROUP]       = 1;
-        ref_pruning_ctrls->closest_refs[GLOBAL_GROUP]        = 1;
-        ref_pruning_ctrls->closest_refs[WARP_GROUP]          = 1;
-        ref_pruning_ctrls->closest_refs[INTER_INTRA_GROUP]   = 1;
-        ref_pruning_ctrls->closest_refs[INTER_COMP_GROUP]    = 1;
-        break;
-    case 8:
         ref_pruning_ctrls->enabled          = 1;
         ref_pruning_ctrls->reduce_comp_refs = 2;
 
         ref_pruning_ctrls->max_dev_to_best[PA_ME_GROUP]         = 0;
         ref_pruning_ctrls->max_dev_to_best[UNI_3x3_GROUP]       = 0;
         ref_pruning_ctrls->max_dev_to_best[BI_3x3_GROUP]        = 0;
-        ref_pruning_ctrls->max_dev_to_best[NRST_NEW_NEAR_GROUP] = 0;
-        ref_pruning_ctrls->max_dev_to_best[NRST_NEAR_GROUP]     = 0;
+        ref_pruning_ctrls->max_dev_to_best[NEW_NEAR_GROUP]      = 0;
+        ref_pruning_ctrls->max_dev_to_best[NEAR_GROUP]          = 0;
         ref_pruning_ctrls->max_dev_to_best[PRED_ME_GROUP]       = 0;
-        ref_pruning_ctrls->max_dev_to_best[GLOBAL_GROUP]        = (uint32_t)~0;
+        ref_pruning_ctrls->max_dev_to_best[GLOBAL_GROUP]        = 0;
         ref_pruning_ctrls->max_dev_to_best[WARP_GROUP]          = 0;
         ref_pruning_ctrls->max_dev_to_best[INTER_INTRA_GROUP]   = 0;
         ref_pruning_ctrls->max_dev_to_best[INTER_COMP_GROUP]    = 0;
+        ref_pruning_ctrls->max_dev_to_best[AMVD_GROUP]          = 0;
+        ref_pruning_ctrls->max_dev_to_best[JMVD_GROUP]          = 0;
+        ref_pruning_ctrls->max_dev_to_best[FLEX_MV_RES_GROUP]   = 0;
+        ref_pruning_ctrls->max_dev_to_best[OPTFLOW_GROUP]       = 0;
 
         ref_pruning_ctrls->use_tpl_info_offset      = 20;
         ref_pruning_ctrls->check_closest_multiplier = 1;
 
-        ref_pruning_ctrls->closest_refs[PA_ME_GROUP]         = 1;
-        ref_pruning_ctrls->closest_refs[UNI_3x3_GROUP]       = 1;
-        ref_pruning_ctrls->closest_refs[BI_3x3_GROUP]        = 1;
-        ref_pruning_ctrls->closest_refs[NRST_NEW_NEAR_GROUP] = 1;
-        ref_pruning_ctrls->closest_refs[NRST_NEAR_GROUP]     = 1;
-        ref_pruning_ctrls->closest_refs[PRED_ME_GROUP]       = 1;
-        ref_pruning_ctrls->closest_refs[GLOBAL_GROUP]        = 1;
-        ref_pruning_ctrls->closest_refs[WARP_GROUP]          = 1;
-        ref_pruning_ctrls->closest_refs[INTER_INTRA_GROUP]   = 1;
-        ref_pruning_ctrls->closest_refs[INTER_COMP_GROUP]    = 1;
+        ref_pruning_ctrls->closest_refs[PA_ME_GROUP]       = 0;
+        ref_pruning_ctrls->closest_refs[UNI_3x3_GROUP]     = 0;
+        ref_pruning_ctrls->closest_refs[BI_3x3_GROUP]      = 0;
+        ref_pruning_ctrls->closest_refs[NEW_NEAR_GROUP]    = 0;
+        ref_pruning_ctrls->closest_refs[NEAR_GROUP]        = 0;
+        ref_pruning_ctrls->closest_refs[PRED_ME_GROUP]     = 0;
+        ref_pruning_ctrls->closest_refs[GLOBAL_GROUP]      = 0;
+        ref_pruning_ctrls->closest_refs[WARP_GROUP]        = 0;
+        ref_pruning_ctrls->closest_refs[INTER_INTRA_GROUP] = 0;
+        ref_pruning_ctrls->closest_refs[INTER_COMP_GROUP]  = 0;
+        ref_pruning_ctrls->closest_refs[AMVD_GROUP]        = 0;
+        ref_pruning_ctrls->closest_refs[JMVD_GROUP]        = 0;
+        ref_pruning_ctrls->closest_refs[FLEX_MV_RES_GROUP] = 0;
+        ref_pruning_ctrls->closest_refs[OPTFLOW_GROUP]     = 0;
         break;
     default:
         assert(0);
@@ -6055,14 +5973,8 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     if (pcs->ppcs->av2_cm->ref_frames_info.num_total_refs > 2) {
         if (enc_mode <= ENC_MR) {
             pcs->dist_based_ref_pruning = 0;
-        } else if (enc_mode <= ENC_M3) {
-            pcs->dist_based_ref_pruning = is_base ? 1 : 5;
-        } else if (enc_mode <= ENC_M8) {
-            pcs->dist_based_ref_pruning = is_base ? 2 : 5;
-        } else if (enc_mode <= ENC_M11) {
-            pcs->dist_based_ref_pruning = is_base ? 2 : 5;
         } else {
-            pcs->dist_based_ref_pruning = 8;
+            pcs->dist_based_ref_pruning = is_base ? 2 : 3;
         }
     } else {
         pcs->dist_based_ref_pruning = 0;
@@ -6397,19 +6309,7 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
 
     // Set the level for the distance-based red pruning
     if (pcs->ppcs->av2_cm->ref_frames_info.num_total_refs > 2) {
-        if (enc_mode <= ENC_MR) {
-            pcs->dist_based_ref_pruning = 0;
-        } else if (enc_mode <= ENC_M2) {
-            pcs->dist_based_ref_pruning = is_base ? 1 : 5;
-        } else if (enc_mode <= ENC_M10) {
-            pcs->dist_based_ref_pruning = is_base ? 2 : 5;
-        } else {
-            if (pcs->coeff_lvl == VLOW_LVL || pcs->coeff_lvl == LOW_LVL) {
-                pcs->dist_based_ref_pruning = is_base ? 2 : 6;
-            } else {
-                pcs->dist_based_ref_pruning = is_base ? 3 : 6;
-            }
-        }
+        pcs->dist_based_ref_pruning = 3;
     } else {
         pcs->dist_based_ref_pruning = 0;
     }
