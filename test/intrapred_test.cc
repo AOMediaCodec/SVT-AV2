@@ -14,7 +14,6 @@
  * @file intrapred_test.cc
  *
  * @brief Unit test for intra {h, v}_pred, dc_pred, smooth_{h, v}_pred :
- * - av1_highbd_{dc, h, v, smooth_h, smooth_v}_predictor_wxh_{sse2, avx2, ssse3}
  * - av1_{dc, h, v, smooth_h, smooth_v}_predictor_wxh_{sse2, avx2, ssse3}
  *
  * @author Cidana-Wenyao
@@ -35,18 +34,13 @@ using svt_av2_test_tool::SVTRandom;
 
 const int count_test_block = 1000;
 
-using INTRAPRED_HBD = void (*)(uint16_t *dst, ptrdiff_t stride,
-                               const uint16_t *above, const uint16_t *left,
-                               int bd);
 using INTRAPRED_LBD = void (*)(uint8_t *dst, ptrdiff_t stride,
                                const uint8_t *above, const uint8_t *left);
 
 using LBD_PARAMS = tuple<INTRAPRED_LBD, INTRAPRED_LBD, int, int, int>;
-using HBD_PARAMS = tuple<INTRAPRED_HBD, INTRAPRED_HBD, int, int, int>;
 
 /**
  * @brief Unit test for intra prediction:
- * - av1_highbd_{dc, h, v, smooth_h, smooth_v}_predictor_wxh_{sse2, avx2, ssse3}
  * - av1_{dc, h, v, smooth_h, smooth_v}_predictor_wxh_{sse2, avx2, ssse3}
  *
  * Test strategy:
@@ -62,7 +56,7 @@ using HBD_PARAMS = tuple<INTRAPRED_HBD, INTRAPRED_HBD, int, int, int>;
  * Test cases:
  * Neighbor pixel buffer: Fill with random values
  * TxSize: all the TxSize.
- * BitDepth: 8bit and 10bit
+ * BitDepth: 8bit
  *
  */
 template <typename FuncType, typename Sample, typename TupleType>
@@ -152,17 +146,6 @@ class AV1IntraPredTest : public ::testing::TestWithParam<TupleType> {
     TupleType params_;
 };
 
-class HighbdIntraPredTest
-    : public AV1IntraPredTest<INTRAPRED_HBD, uint16_t, HBD_PARAMS> {
-  protected:
-    void Predict() {
-        svt_aom_setup_common_rtcd_internal(svt_aom_get_cpu_flags_to_use());
-        const int bit_depth = bd_;
-        ref_func_(dst_ref_, stride_, above_row_, left_col_, bit_depth);
-        tst_func_(dst_tst_, stride_, above_row_, left_col_, bit_depth);
-    }
-};
-
 /** setup_test_env is implemented in test/TestEnv.c */
 extern "C" void setup_test_env();
 
@@ -176,247 +159,9 @@ class LowbdIntraPredTest
     }
 };
 
-#if CONFIG_ENABLE_HIGH_BIT_DEPTH
-TEST_P(HighbdIntraPredTest, match_test) {
-    RunTest();
-}
-#endif
-
 TEST_P(LowbdIntraPredTest, match_test) {
     RunTest();
 }
-
-#if CONFIG_ENABLE_HIGH_BIT_DEPTH
-// -----------------------------------------------------------------------------
-// High Bit Depth Tests
-#define hbd_entry(type, width, height, opt)                                   \
-    make_tuple(&svt_aom_highbd_##type##_predictor_##width##x##height##_##opt, \
-               &svt_aom_highbd_##type##_predictor_##width##x##height##_c,     \
-               width,                                                         \
-               height,                                                        \
-               10)
-
-#ifdef ARCH_X86_64
-const HBD_PARAMS HighbdIntraPredTestVectorAsmSSE2[] = {
-    hbd_entry(dc_128, 4, 16, sse2),  hbd_entry(dc_128, 4, 4, sse2),
-    hbd_entry(dc_128, 4, 8, sse2),   hbd_entry(dc_128, 8, 16, sse2),
-    hbd_entry(dc_128, 8, 32, sse2),  hbd_entry(dc_128, 8, 4, sse2),
-    hbd_entry(dc_128, 8, 8, sse2),   hbd_entry(dc_left, 4, 16, sse2),
-    hbd_entry(dc_left, 4, 4, sse2),  hbd_entry(dc_left, 4, 8, sse2),
-    hbd_entry(dc_left, 8, 16, sse2), hbd_entry(dc_left, 8, 32, sse2),
-    hbd_entry(dc_left, 8, 4, sse2),  hbd_entry(dc_left, 8, 8, sse2),
-    hbd_entry(dc, 4, 16, sse2),      hbd_entry(dc, 4, 4, sse2),
-    hbd_entry(dc, 4, 8, sse2),       hbd_entry(dc, 8, 16, sse2),
-    hbd_entry(dc, 8, 32, sse2),      hbd_entry(dc, 8, 4, sse2),
-    hbd_entry(dc, 8, 8, sse2),       hbd_entry(dc_top, 4, 16, sse2),
-    hbd_entry(dc_top, 4, 4, sse2),   hbd_entry(dc_top, 4, 8, sse2),
-    hbd_entry(dc_top, 8, 16, sse2),  hbd_entry(dc_top, 8, 4, sse2),
-    hbd_entry(dc_top, 8, 8, sse2),   hbd_entry(h, 16, 16, sse2),
-    hbd_entry(h, 16, 32, sse2),      hbd_entry(h, 16, 8, sse2),
-    hbd_entry(h, 32, 16, sse2),      hbd_entry(h, 32, 32, sse2),
-    hbd_entry(h, 4, 16, sse2),       hbd_entry(h, 4, 4, sse2),
-    hbd_entry(h, 4, 8, sse2),        hbd_entry(h, 8, 16, sse2),
-    hbd_entry(h, 8, 32, sse2),       hbd_entry(h, 8, 4, sse2),
-    hbd_entry(h, 8, 8, sse2),        hbd_entry(v, 4, 16, sse2),
-    hbd_entry(v, 4, 4, sse2),        hbd_entry(v, 4, 8, sse2),
-    hbd_entry(v, 8, 16, sse2),       hbd_entry(v, 8, 32, sse2),
-    hbd_entry(v, 8, 4, sse2),        hbd_entry(v, 8, 8, sse2),
-
-};
-
-const HBD_PARAMS HighbdIntraPredTestVectorAsmAVX2[] = {
-    hbd_entry(dc_128, 16, 16, avx2),   hbd_entry(dc_128, 16, 32, avx2),
-    hbd_entry(dc_128, 16, 4, avx2),    hbd_entry(dc_128, 16, 64, avx2),
-    hbd_entry(dc_128, 16, 8, avx2),    hbd_entry(dc_128, 32, 16, avx2),
-    hbd_entry(dc_128, 32, 32, avx2),   hbd_entry(dc_128, 32, 64, avx2),
-    hbd_entry(dc_128, 32, 8, avx2),    hbd_entry(dc_128, 64, 16, avx2),
-    hbd_entry(dc_128, 64, 32, avx2),   hbd_entry(dc_128, 64, 64, avx2),
-    hbd_entry(dc_left, 16, 16, avx2),  hbd_entry(dc_left, 16, 32, avx2),
-    hbd_entry(dc_left, 16, 4, avx2),   hbd_entry(dc_left, 16, 64, avx2),
-    hbd_entry(dc_left, 16, 8, avx2),   hbd_entry(dc_left, 32, 16, avx2),
-    hbd_entry(dc_left, 32, 32, avx2),  hbd_entry(dc_left, 32, 64, avx2),
-    hbd_entry(dc_left, 32, 8, avx2),   hbd_entry(dc_left, 64, 16, avx2),
-    hbd_entry(dc_left, 64, 32, avx2),  hbd_entry(dc_left, 64, 64, avx2),
-    hbd_entry(dc, 16, 16, avx2),       hbd_entry(dc, 16, 32, avx2),
-    hbd_entry(dc, 16, 4, avx2),        hbd_entry(dc, 16, 64, avx2),
-    hbd_entry(dc, 16, 8, avx2),        hbd_entry(dc, 32, 16, avx2),
-    hbd_entry(dc, 32, 32, avx2),       hbd_entry(dc, 32, 64, avx2),
-    hbd_entry(dc, 32, 8, avx2),        hbd_entry(dc, 64, 16, avx2),
-    hbd_entry(dc, 64, 32, avx2),       hbd_entry(dc, 64, 64, avx2),
-    hbd_entry(dc_top, 16, 16, avx2),   hbd_entry(dc_top, 16, 32, avx2),
-    hbd_entry(dc_top, 16, 4, avx2),    hbd_entry(dc_top, 16, 64, avx2),
-    hbd_entry(dc_top, 16, 8, avx2),    hbd_entry(dc_top, 32, 16, avx2),
-    hbd_entry(dc_top, 32, 32, avx2),   hbd_entry(dc_top, 32, 64, avx2),
-    hbd_entry(dc_top, 32, 8, avx2),    hbd_entry(dc_top, 64, 16, avx2),
-    hbd_entry(dc_top, 64, 32, avx2),   hbd_entry(dc_top, 64, 64, avx2),
-    hbd_entry(h, 16, 4, avx2),         hbd_entry(h, 16, 64, avx2),
-    hbd_entry(h, 32, 64, avx2),        hbd_entry(h, 32, 8, avx2),
-    hbd_entry(h, 64, 16, avx2),        hbd_entry(h, 64, 32, avx2),
-    hbd_entry(h, 64, 64, avx2),        hbd_entry(smooth_h, 16, 16, avx2),
-    hbd_entry(smooth_h, 16, 32, avx2), hbd_entry(smooth_h, 16, 4, avx2),
-    hbd_entry(smooth_h, 16, 64, avx2), hbd_entry(smooth_h, 16, 8, avx2),
-    hbd_entry(smooth_h, 32, 16, avx2), hbd_entry(smooth_h, 32, 32, avx2),
-    hbd_entry(smooth_h, 32, 64, avx2), hbd_entry(smooth_h, 32, 8, avx2),
-    hbd_entry(smooth_h, 64, 16, avx2), hbd_entry(smooth_h, 64, 32, avx2),
-    hbd_entry(smooth_h, 64, 64, avx2), hbd_entry(smooth_h, 8, 16, avx2),
-    hbd_entry(smooth_h, 8, 32, avx2),  hbd_entry(smooth_h, 8, 4, avx2),
-    hbd_entry(smooth_h, 8, 8, avx2),   hbd_entry(smooth, 16, 16, avx2),
-    hbd_entry(smooth, 16, 32, avx2),   hbd_entry(smooth, 16, 4, avx2),
-    hbd_entry(smooth, 16, 64, avx2),   hbd_entry(smooth, 16, 8, avx2),
-    hbd_entry(smooth, 32, 16, avx2),   hbd_entry(smooth, 32, 32, avx2),
-    hbd_entry(smooth, 32, 64, avx2),   hbd_entry(smooth, 32, 8, avx2),
-    hbd_entry(smooth, 64, 16, avx2),   hbd_entry(smooth, 64, 32, avx2),
-    hbd_entry(smooth, 64, 64, avx2),   hbd_entry(smooth, 8, 16, avx2),
-    hbd_entry(smooth, 8, 32, avx2),    hbd_entry(smooth, 8, 4, avx2),
-    hbd_entry(smooth, 8, 8, avx2),     hbd_entry(smooth_v, 16, 16, avx2),
-    hbd_entry(smooth_v, 16, 32, avx2), hbd_entry(smooth_v, 16, 4, avx2),
-    hbd_entry(smooth_v, 16, 64, avx2), hbd_entry(smooth_v, 16, 8, avx2),
-    hbd_entry(smooth_v, 32, 16, avx2), hbd_entry(smooth_v, 32, 32, avx2),
-    hbd_entry(smooth_v, 32, 64, avx2), hbd_entry(smooth_v, 32, 8, avx2),
-    hbd_entry(smooth_v, 64, 16, avx2), hbd_entry(smooth_v, 64, 32, avx2),
-    hbd_entry(smooth_v, 64, 64, avx2), hbd_entry(smooth_v, 8, 16, avx2),
-    hbd_entry(smooth_v, 8, 32, avx2),  hbd_entry(smooth_v, 8, 4, avx2),
-    hbd_entry(smooth_v, 8, 8, avx2),   hbd_entry(v, 16, 16, avx2),
-    hbd_entry(v, 16, 32, avx2),        hbd_entry(v, 16, 4, avx2),
-    hbd_entry(v, 16, 64, avx2),        hbd_entry(v, 16, 8, avx2),
-    hbd_entry(v, 32, 16, avx2),        hbd_entry(v, 32, 32, avx2),
-    hbd_entry(v, 32, 64, avx2),        hbd_entry(v, 32, 8, avx2),
-    hbd_entry(v, 64, 16, avx2),        hbd_entry(v, 64, 32, avx2),
-    hbd_entry(v, 64, 64, avx2),        hbd_entry(paeth, 16, 4, avx2),
-    hbd_entry(paeth, 16, 8, avx2),     hbd_entry(paeth, 16, 16, avx2),
-    hbd_entry(paeth, 16, 32, avx2),    hbd_entry(paeth, 16, 64, avx2),
-    hbd_entry(paeth, 32, 8, avx2),     hbd_entry(paeth, 32, 16, avx2),
-    hbd_entry(paeth, 32, 32, avx2),    hbd_entry(paeth, 32, 64, avx2),
-    hbd_entry(paeth, 64, 16, avx2),    hbd_entry(paeth, 64, 32, avx2),
-    hbd_entry(paeth, 64, 64, avx2),    hbd_entry(paeth, 8, 4, avx2),
-    hbd_entry(paeth, 8, 8, avx2),      hbd_entry(paeth, 8, 16, avx2),
-    hbd_entry(paeth, 8, 32, avx2),     hbd_entry(paeth, 4, 4, avx2),
-    hbd_entry(paeth, 4, 8, avx2),      hbd_entry(paeth, 4, 16, avx2),
-};
-
-const HBD_PARAMS HighbdIntraPredTestVectorAsmSSSE3[] = {
-    hbd_entry(smooth_h, 4, 16, ssse3),
-    hbd_entry(smooth_h, 4, 4, ssse3),
-    hbd_entry(smooth_h, 4, 8, ssse3),
-    hbd_entry(smooth, 4, 16, ssse3),
-    hbd_entry(smooth, 4, 4, ssse3),
-    hbd_entry(smooth, 4, 8, ssse3),
-    hbd_entry(smooth_v, 4, 16, ssse3),
-    hbd_entry(smooth_v, 4, 4, ssse3),
-    hbd_entry(smooth_v, 4, 8, ssse3),
-};
-
-INSTANTIATE_TEST_SUITE_P(SSE2, HighbdIntraPredTest,
-                         ::testing::ValuesIn(HighbdIntraPredTestVectorAsmSSE2));
-
-INSTANTIATE_TEST_SUITE_P(AVX2, HighbdIntraPredTest,
-                         ::testing::ValuesIn(HighbdIntraPredTestVectorAsmAVX2));
-
-INSTANTIATE_TEST_SUITE_P(
-    SSSE3, HighbdIntraPredTest,
-    ::testing::ValuesIn(HighbdIntraPredTestVectorAsmSSSE3));
-#endif  // ARCH_X86_64
-
-#ifdef ARCH_AARCH64
-const HBD_PARAMS HighbdIntraPredTestVectorAsmNEON[] = {
-    hbd_entry(smooth_v, 4, 4, neon),   hbd_entry(smooth_v, 4, 8, neon),
-    hbd_entry(smooth_v, 4, 16, neon),  hbd_entry(smooth_v, 8, 4, neon),
-    hbd_entry(smooth_v, 8, 8, neon),   hbd_entry(smooth_v, 8, 16, neon),
-    hbd_entry(smooth_v, 8, 32, neon),  hbd_entry(smooth_v, 16, 4, neon),
-    hbd_entry(smooth_v, 16, 8, neon),  hbd_entry(smooth_v, 16, 16, neon),
-    hbd_entry(smooth_v, 16, 32, neon), hbd_entry(smooth_v, 16, 64, neon),
-    hbd_entry(smooth_v, 32, 8, neon),  hbd_entry(smooth_v, 32, 16, neon),
-    hbd_entry(smooth_v, 32, 32, neon), hbd_entry(smooth_v, 32, 64, neon),
-    hbd_entry(smooth_v, 64, 16, neon), hbd_entry(smooth_v, 64, 32, neon),
-    hbd_entry(smooth_v, 64, 64, neon), hbd_entry(smooth_h, 4, 4, neon),
-    hbd_entry(smooth_h, 4, 8, neon),   hbd_entry(smooth_h, 4, 16, neon),
-    hbd_entry(smooth_h, 8, 4, neon),   hbd_entry(smooth_h, 8, 8, neon),
-    hbd_entry(smooth_h, 8, 16, neon),  hbd_entry(smooth_h, 8, 32, neon),
-    hbd_entry(smooth_h, 16, 4, neon),  hbd_entry(smooth_h, 16, 8, neon),
-    hbd_entry(smooth_h, 16, 16, neon), hbd_entry(smooth_h, 16, 32, neon),
-    hbd_entry(smooth_h, 16, 64, neon), hbd_entry(smooth_h, 32, 8, neon),
-    hbd_entry(smooth_h, 32, 16, neon), hbd_entry(smooth_h, 32, 32, neon),
-    hbd_entry(smooth_h, 32, 64, neon), hbd_entry(smooth_h, 64, 16, neon),
-    hbd_entry(smooth_h, 64, 32, neon), hbd_entry(smooth_h, 64, 64, neon),
-    hbd_entry(smooth, 4, 8, neon),     hbd_entry(smooth, 4, 16, neon),
-    hbd_entry(smooth, 8, 4, neon),     hbd_entry(smooth, 8, 8, neon),
-    hbd_entry(smooth, 8, 16, neon),    hbd_entry(smooth, 8, 32, neon),
-    hbd_entry(smooth, 16, 4, neon),    hbd_entry(smooth, 16, 8, neon),
-    hbd_entry(smooth, 16, 16, neon),   hbd_entry(smooth, 16, 32, neon),
-    hbd_entry(smooth, 16, 64, neon),   hbd_entry(smooth, 32, 8, neon),
-    hbd_entry(smooth, 32, 16, neon),   hbd_entry(smooth, 32, 32, neon),
-    hbd_entry(smooth, 32, 64, neon),   hbd_entry(smooth, 64, 16, neon),
-    hbd_entry(smooth, 64, 32, neon),   hbd_entry(smooth, 64, 64, neon),
-    hbd_entry(v, 4, 8, neon),          hbd_entry(v, 4, 16, neon),
-    hbd_entry(v, 8, 4, neon),          hbd_entry(v, 8, 8, neon),
-    hbd_entry(v, 8, 16, neon),         hbd_entry(v, 8, 32, neon),
-    hbd_entry(v, 16, 4, neon),         hbd_entry(v, 16, 8, neon),
-    hbd_entry(v, 16, 16, neon),        hbd_entry(v, 16, 32, neon),
-    hbd_entry(v, 16, 64, neon),        hbd_entry(v, 32, 8, neon),
-    hbd_entry(v, 32, 16, neon),        hbd_entry(v, 32, 32, neon),
-    hbd_entry(v, 32, 64, neon),        hbd_entry(v, 64, 16, neon),
-    hbd_entry(v, 64, 32, neon),        hbd_entry(v, 64, 64, neon),
-    hbd_entry(h, 4, 8, neon),          hbd_entry(h, 4, 16, neon),
-    hbd_entry(h, 8, 4, neon),          hbd_entry(h, 8, 8, neon),
-    hbd_entry(h, 8, 16, neon),         hbd_entry(h, 8, 32, neon),
-    hbd_entry(h, 16, 4, neon),         hbd_entry(h, 16, 8, neon),
-    hbd_entry(h, 16, 16, neon),        hbd_entry(h, 16, 32, neon),
-    hbd_entry(h, 16, 64, neon),        hbd_entry(h, 32, 8, neon),
-    hbd_entry(h, 32, 16, neon),        hbd_entry(h, 32, 32, neon),
-    hbd_entry(h, 32, 64, neon),        hbd_entry(h, 64, 16, neon),
-    hbd_entry(h, 64, 32, neon),        hbd_entry(h, 64, 64, neon),
-    hbd_entry(paeth, 4, 8, neon),      hbd_entry(paeth, 4, 16, neon),
-    hbd_entry(paeth, 8, 4, neon),      hbd_entry(paeth, 8, 8, neon),
-    hbd_entry(paeth, 8, 16, neon),     hbd_entry(paeth, 8, 32, neon),
-    hbd_entry(paeth, 16, 4, neon),     hbd_entry(paeth, 16, 8, neon),
-    hbd_entry(paeth, 16, 16, neon),    hbd_entry(paeth, 16, 32, neon),
-    hbd_entry(paeth, 16, 64, neon),    hbd_entry(paeth, 32, 8, neon),
-    hbd_entry(paeth, 32, 16, neon),    hbd_entry(paeth, 32, 32, neon),
-    hbd_entry(paeth, 32, 64, neon),    hbd_entry(paeth, 64, 16, neon),
-    hbd_entry(paeth, 64, 32, neon),    hbd_entry(paeth, 64, 64, neon),
-    hbd_entry(dc, 4, 8, neon),         hbd_entry(dc, 4, 16, neon),
-    hbd_entry(dc, 8, 4, neon),         hbd_entry(dc, 8, 8, neon),
-    hbd_entry(dc, 8, 16, neon),        hbd_entry(dc, 8, 32, neon),
-    hbd_entry(dc, 16, 4, neon),        hbd_entry(dc, 16, 8, neon),
-    hbd_entry(dc, 16, 16, neon),       hbd_entry(dc, 16, 32, neon),
-    hbd_entry(dc, 16, 64, neon),       hbd_entry(dc, 32, 8, neon),
-    hbd_entry(dc, 32, 16, neon),       hbd_entry(dc, 32, 32, neon),
-    hbd_entry(dc, 32, 64, neon),       hbd_entry(dc, 64, 16, neon),
-    hbd_entry(dc, 64, 32, neon),       hbd_entry(dc, 64, 64, neon),
-    hbd_entry(dc_left, 4, 8, neon),    hbd_entry(dc_left, 4, 16, neon),
-    hbd_entry(dc_left, 8, 4, neon),    hbd_entry(dc_left, 8, 8, neon),
-    hbd_entry(dc_left, 8, 16, neon),   hbd_entry(dc_left, 8, 32, neon),
-    hbd_entry(dc_left, 16, 4, neon),   hbd_entry(dc_left, 16, 8, neon),
-    hbd_entry(dc_left, 16, 16, neon),  hbd_entry(dc_left, 16, 32, neon),
-    hbd_entry(dc_left, 16, 64, neon),  hbd_entry(dc_left, 32, 8, neon),
-    hbd_entry(dc_left, 32, 16, neon),  hbd_entry(dc_left, 32, 32, neon),
-    hbd_entry(dc_left, 32, 64, neon),  hbd_entry(dc_left, 64, 16, neon),
-    hbd_entry(dc_left, 64, 32, neon),  hbd_entry(dc_left, 64, 64, neon),
-    hbd_entry(dc_top, 4, 8, neon),     hbd_entry(dc_top, 4, 16, neon),
-    hbd_entry(dc_top, 8, 4, neon),     hbd_entry(dc_top, 8, 8, neon),
-    hbd_entry(dc_top, 8, 16, neon),    hbd_entry(dc_top, 8, 32, neon),
-    hbd_entry(dc_top, 16, 4, neon),    hbd_entry(dc_top, 16, 8, neon),
-    hbd_entry(dc_top, 16, 16, neon),   hbd_entry(dc_top, 16, 32, neon),
-    hbd_entry(dc_top, 16, 64, neon),   hbd_entry(dc_top, 32, 8, neon),
-    hbd_entry(dc_top, 32, 16, neon),   hbd_entry(dc_top, 32, 32, neon),
-    hbd_entry(dc_top, 32, 64, neon),   hbd_entry(dc_top, 64, 16, neon),
-    hbd_entry(dc_top, 64, 32, neon),   hbd_entry(dc_top, 64, 64, neon),
-    hbd_entry(dc_128, 4, 8, neon),     hbd_entry(dc_128, 4, 16, neon),
-    hbd_entry(dc_128, 8, 4, neon),     hbd_entry(dc_128, 8, 8, neon),
-    hbd_entry(dc_128, 8, 16, neon),    hbd_entry(dc_128, 8, 32, neon),
-    hbd_entry(dc_128, 16, 4, neon),    hbd_entry(dc_128, 16, 8, neon),
-    hbd_entry(dc_128, 16, 16, neon),   hbd_entry(dc_128, 16, 32, neon),
-    hbd_entry(dc_128, 16, 64, neon),   hbd_entry(dc_128, 32, 8, neon),
-    hbd_entry(dc_128, 32, 16, neon),   hbd_entry(dc_128, 32, 32, neon),
-    hbd_entry(dc_128, 32, 64, neon),   hbd_entry(dc_128, 64, 16, neon),
-    hbd_entry(dc_128, 64, 32, neon),   hbd_entry(dc_128, 64, 64, neon)};
-
-INSTANTIATE_TEST_SUITE_P(NEON, HighbdIntraPredTest,
-                         ::testing::ValuesIn(HighbdIntraPredTestVectorAsmNEON));
-
-#endif  // ARCH_AARCH64
-
-#endif
 
 // ---------------------------------------------------------------------------
 // Low Bit Depth Tests

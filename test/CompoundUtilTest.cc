@@ -15,10 +15,8 @@
  *
  * @brief Unit test for util functions in wedge prediction:
  * - av1_build_compound_diffwtd_mask_{, d16}avx2
- * - svt_aom_blend_a64_mask_avx2/svt_aom_lowbd_blend_a64_d16_mask_avx2
- * - svt_aom_blend_a64_mask_sse4_1
- * -
- *svt_aom_highbd_blend_a64_mask_8bit_sse4_1/svt_aom_highbd_blend_a64_d16_mask_avx2
+ * - svt_aom_lowbd_blend_a64_d16_mask_avx2
+ * - svt_aom_highbd_blend_a64_d16_mask_avx2
  * - svt_aom_blend_a64_hmask_sse4_1/svt_aom_blend_a64_vmask_sse4_1
  * -
  *svt_aom_highbd_blend_a64_hmask_16bit_sse4_1/svt_aom_highbd_blend_a64_vmask_16bit_sse4_1
@@ -151,75 +149,6 @@ class CompBlendTest : public ::testing::TestWithParam<BlendTestParam> {
     bool is_d16_;
 };
 
-using LbdBlendA64MaskFunc = void (*)(uint8_t *, uint32_t, const uint8_t *,
-                                     uint32_t, const uint8_t *, uint32_t,
-                                     const uint8_t *, uint32_t, int, int, int,
-                                     int);
-
-class LbdCompBlendTest
-    : public CompBlendTest<uint8_t, uint8_t, LbdBlendA64MaskFunc,
-                           MAKE_PARAM(LbdBlendA64MaskFunc)> {
-  public:
-    LbdCompBlendTest() {
-        bd_ = 8;
-        func_ref_ = TEST_GET_PARAM(0);
-        func_tst_ = TEST_GET_PARAM(1);
-    }
-
-    void run_blend(int subw, int subh) override {
-        func_ref_(ref_dst_,
-                  dst_stride_,
-                  src0_,
-                  src_stride_,
-                  src1_,
-                  src_stride_,
-                  mask_,
-                  mask_stride_,
-                  w_,
-                  h_,
-                  subw,
-                  subh);
-        func_tst_(tst_dst_,
-                  dst_stride_,
-                  src0_,
-                  src_stride_,
-                  src1_,
-                  src_stride_,
-                  mask_,
-                  mask_stride_,
-                  w_,
-                  h_,
-                  subw,
-                  subh);
-    }
-};
-
-TEST_P(LbdCompBlendTest, BlendA64Mask) {
-    run_test();
-}
-
-#ifdef ARCH_X86_64
-INSTANTIATE_TEST_SUITE_P(SSE4_1, LbdCompBlendTest,
-                         ::testing::ValuesIn({
-                             make_tuple(svt_aom_blend_a64_mask_c,
-                                        svt_aom_blend_a64_mask_sse4_1),
-                         }));
-
-INSTANTIATE_TEST_SUITE_P(AVX2, LbdCompBlendTest,
-                         ::testing::ValuesIn({
-                             make_tuple(svt_aom_blend_a64_mask_c,
-                                        svt_aom_blend_a64_mask_avx2),
-                         }));
-#endif  // ARCH_X86_64
-
-#ifdef ARCH_AARCH64
-INSTANTIATE_TEST_SUITE_P(NEON, LbdCompBlendTest,
-                         ::testing::ValuesIn({
-                             make_tuple(svt_aom_blend_a64_mask_c,
-                                        svt_aom_blend_a64_mask_neon),
-                         }));
-#endif  // ARCH_AARCH64
-
 using LbdBlendA64D16MaskFunc = void (*)(uint8_t *, uint32_t,
                                         const CONV_BUF_TYPE *, uint32_t,
                                         const CONV_BUF_TYPE *, uint32_t,
@@ -291,76 +220,6 @@ INSTANTIATE_TEST_SUITE_P(
     NEON, LbdCompBlendD16Test,
     ::testing::ValuesIn({make_tuple(svt_aom_lowbd_blend_a64_d16_mask_c,
                                     svt_aom_lowbd_blend_a64_d16_mask_neon)}));
-#endif  // ARCH_AARCH64
-
-using HbdBlendA64MaskFunc = void (*)(uint8_t *, uint32_t, const uint8_t *,
-                                     uint32_t, const uint8_t *, uint32_t,
-                                     const uint8_t *, uint32_t, int, int, int,
-                                     int, int);
-
-class HbdCompBlendTest
-    : public CompBlendTest<uint16_t, uint16_t, HbdBlendA64MaskFunc,
-                           MAKE_PARAM(HbdBlendA64MaskFunc)> {
-  public:
-    HbdCompBlendTest() {
-        bd_ = 8;
-        func_ref_ = TEST_GET_PARAM(0);
-        func_tst_ = TEST_GET_PARAM(1);
-    }
-
-    void run_hbd_test(uint8_t bd) {
-        bd_ = bd;
-        run_test();
-    }
-
-    void run_blend(int subw, int subh) override {
-        func_ref_((uint8_t *)ref_dst_,
-                  dst_stride_,
-                  (uint8_t *)src0_,
-                  src_stride_,
-                  (uint8_t *)src1_,
-                  src_stride_,
-                  mask_,
-                  mask_stride_,
-                  w_,
-                  h_,
-                  subw,
-                  subh,
-                  bd_);
-        func_tst_((uint8_t *)tst_dst_,
-                  dst_stride_,
-                  (uint8_t *)src0_,
-                  src_stride_,
-                  (uint8_t *)src1_,
-                  src_stride_,
-                  mask_,
-                  mask_stride_,
-                  w_,
-                  h_,
-                  subw,
-                  subh,
-                  bd_);
-    }
-};
-GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(HbdCompBlendTest);
-
-TEST_P(HbdCompBlendTest, BlendA64Mask) {
-    run_hbd_test(8);
-    run_hbd_test(10);
-}
-
-#ifdef ARCH_X86_64
-INSTANTIATE_TEST_SUITE_P(SSE4_1, HbdCompBlendTest,
-                         ::testing::ValuesIn({make_tuple(
-                             svt_aom_highbd_blend_a64_mask_c,
-                             svt_aom_highbd_blend_a64_mask_8bit_sse4_1)}));
-#endif  // ARCH_X86_64
-
-#ifdef ARCH_AARCH64
-INSTANTIATE_TEST_SUITE_P(
-    NEON, HbdCompBlendTest,
-    ::testing::ValuesIn({make_tuple(svt_aom_highbd_blend_a64_mask_c,
-                                    svt_aom_highbd_blend_a64_mask_neon)}));
 #endif  // ARCH_AARCH64
 
 using HbdBlendA64D16MaskFunc = void (*)(uint8_t *, uint32_t,

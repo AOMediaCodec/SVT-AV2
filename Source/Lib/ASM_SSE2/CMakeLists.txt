@@ -50,8 +50,6 @@ set(all_files
     convolve_sse2.c
     encodetxb_sse2.c
     fft_sse2.c
-    highbd_intrapred_sse2.h
-    highbd_intrapred_sse2.c
     highbd_subtract_sse2.c
     highbd_variance_sse2.c
     intra_pred_av1_intrin_sse2.c
@@ -72,7 +70,6 @@ set(all_files
 
 set(asm_files
     aom_subpixel_8t_sse2.asm
-    highbd_intrapred_sse2_.asm
     highbd_variance_impl_sse2.asm
     intrapred_sse2.asm
     picture_operators_sse2.asm

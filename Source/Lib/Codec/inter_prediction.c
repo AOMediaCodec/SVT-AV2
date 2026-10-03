@@ -2226,13 +2226,3 @@ uint64_t svt_av2_wedge_sse_from_residuals_c(const int16_t* r1, const int16_t* d,
     }
     return ROUND_POWER_OF_TWO(csse, 2 * WEDGE_WEIGHT_BITS);
 }
-
-uint64_t svt_aom_sum_squares_i16_c(const int16_t* src, uint32_t n) {
-    uint64_t ss = 0;
-    do {
-        const int16_t v = *src++;
-        ss += v * v;
-    } while (--n);
-
-    return ss;
-}

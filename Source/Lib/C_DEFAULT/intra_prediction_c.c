@@ -34,37 +34,3 @@ void svt_av2_upsample_intra_edge_c(uint8_t* p, int32_t sz) {
         p[2 * i]     = in[i + 2];
     }
 }
-
-#if CONFIG_ENABLE_HIGH_BIT_DEPTH
-// Directional prediction, zone 3: 180 < angle < 270
-void svt_av2_highbd_dr_prediction_z3_c(uint16_t* dst, ptrdiff_t stride, int32_t bw, int32_t bh, const uint16_t* above,
-                                       const uint16_t* left, int32_t upsample_left, int32_t dx, int32_t dy,
-                                       int32_t bd) {
-    (void)above;
-    (void)dx;
-    (void)bd;
-    assert(dx == 1);
-    assert(dy > 0);
-
-    const int32_t max_base_y = (bw + bh - 1) << upsample_left;
-    const int32_t frac_bits  = 6 - upsample_left;
-    const int32_t base_inc   = 1 << upsample_left;
-    for (int32_t c = 0, y = dy; c < bw; ++c, y += dy) {
-        int32_t base  = y >> frac_bits;
-        int32_t shift = ((y << upsample_left) & 0x3F) >> 1;
-
-        for (int32_t r = 0; r < bh; ++r, base += base_inc) {
-            if (base < max_base_y) {
-                int32_t val         = left[base] * (32 - shift) + left[base + 1] * shift;
-                val                 = ROUND_POWER_OF_TWO(val, 5);
-                dst[r * stride + c] = (uint16_t)clip_pixel_highbd(val, bd);
-            } else {
-                for (; r < bh; ++r) {
-                    dst[r * stride + c] = left[max_base_y];
-                }
-                break;
-            }
-        }
-    }
-}
-#endif
