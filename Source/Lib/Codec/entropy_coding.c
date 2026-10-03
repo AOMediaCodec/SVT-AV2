@@ -2901,29 +2901,21 @@ static AVM_INLINE void pack_inter_mode_mvs(AV2_COMMON* const cm, MACROBLOCK* x, 
                 int amvd_ctx = get_amvd_context(xd);
                 avm_write_symbol(w, mbmi->use_amvd, ec_ctx->amvd_mode_cdf[amvd_index][amvd_ctx], 2);
             }
-            if (cm->features.enable_bawp &&
-                av2_allow_bawp(cm, mbmi, xd->mi_row, xd->mi_col)) {
-                avm_write_symbol(w, mbmi->bawp_flag[0] > 0, xd->tile_ctx->bawp_cdf[0],
-                                 2);
+            if (cm->features.enable_bawp && av2_allow_bawp(cm, mbmi, xd->mi_row, xd->mi_col)) {
+                avm_write_symbol(w, mbmi->bawp_flag[0] > 0, xd->tile_ctx->bawp_cdf[0], 2);
                 if (mbmi->bawp_flag[0] > 0 && av2_allow_explicit_bawp(mbmi)) {
-                    const int ctx_index =
-                        (mbmi->mode == NEARMV)
-                            ? 0
-                            : ((mbmi->mode == NEWMV && mbmi->use_amvd) ? 1 : 2);
-                    avm_write_symbol(w, mbmi->bawp_flag[0] > 1,
-                                     xd->tile_ctx->explicit_bawp_cdf[ctx_index], 2);
+                    const int ctx_index = (mbmi->mode == NEARMV) ? 0
+                                                                 : ((mbmi->mode == NEWMV && mbmi->use_amvd) ? 1 : 2);
+                    avm_write_symbol(w, mbmi->bawp_flag[0] > 1, xd->tile_ctx->explicit_bawp_cdf[ctx_index], 2);
                     if (mbmi->bawp_flag[0] > 1) {
-                        avm_write_symbol(w, mbmi->bawp_flag[0] - 2,
-                                         xd->tile_ctx->explicit_bawp_scale_cdf,
-                                         EXPLICIT_BAWP_SCALE_CNT);
+                        avm_write_symbol(
+                            w, mbmi->bawp_flag[0] - 2, xd->tile_ctx->explicit_bawp_scale_cdf, EXPLICIT_BAWP_SCALE_CNT);
                     }
                 }
             }
 
-            if (!cm->seq_params.monochrome && xd->is_chroma_ref &&
-                mbmi->bawp_flag[0]) {
-                avm_write_symbol(w, mbmi->bawp_flag[1] == 1, xd->tile_ctx->bawp_cdf[1],
-                                 2);
+            if (!cm->seq_params.monochrome && xd->is_chroma_ref && mbmi->bawp_flag[0]) {
+                avm_write_symbol(w, mbmi->bawp_flag[1] == 1, xd->tile_ctx->bawp_cdf[1], 2);
             } else {
                 assert(mbmi->bawp_flag[1] == 0);
             }

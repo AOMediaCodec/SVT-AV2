@@ -1967,7 +1967,7 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
 
             const bool mv_injected = mv_is_already_injected(ctx, to_inj_mv, to_inj_mv, ref_frame_type);
             if (!mv_injected || (ctx->bawp_ctrls.enabled && cm->features.enable_bawp)) {
-                ModeDecisionCandidate* cand       = &cand_array[cand_total_cnt];
+                ModeDecisionCandidate* cand = &cand_array[cand_total_cnt];
 
                 cand->block_mi.use_intrabc        = 0;
                 cand->block_mi.mode               = SV1_NEWMV;
