@@ -3237,8 +3237,7 @@ void av2_dealloc_class_id_array(CommonModeInfoParams *mi_params);
 //   return AVM_CODEC_OK;
 // }
 
-int get_ccso_unit_size_log2_adaptive_tile(const AV2_COMMON *cm,
-                                          int sb_size_log2, int unit_size_log2);
+int get_ccso_unit_size_log2_adaptive_tile(const AV2_COMMON *cm);
 
 //// TODO(hkuang): Don't need to lock the whole pool after implementing atomic
 //// frame reference count.
