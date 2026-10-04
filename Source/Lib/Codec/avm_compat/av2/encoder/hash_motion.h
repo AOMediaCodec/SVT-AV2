@@ -48,6 +48,7 @@ typedef struct intrabc_hash_info {
 
     CRC_CALCULATOR crc_calculator1;
     CRC_CALCULATOR crc_calculator2;
+    CRC32C         crc32c;
     int            g_crc_initialized;
 } IntraBCHashInfo;
 

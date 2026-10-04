@@ -553,6 +553,8 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_SSE2(avm_highbd_sad4x8x4d, avm_highbd_sad4x8x4d_c, avm_highbd_sad4x8x4d_sse2);
     SET_SSE2(avm_highbd_sad4x16x4d, avm_highbd_sad4x16x4d_c, avm_highbd_sad4x16x4d_sse2);
     SET_SSE2(avm_highbd_sad4x32x4d, avm_highbd_sad4x32x4d_c, avm_highbd_sad4x32x4d_sse2);
+    SET_SSE42(av2_get_crc32c_value, av2_get_crc32c_value_c, av2_get_crc32c_value_sse4_2);
+    SET_SSE42(av2_get_crc32c_rev_value, av2_get_crc32c_rev_value_c, av2_get_crc32c_rev_value_sse4_2);
     SET_AVX2(avm_highbd_sad12x12, avm_highbd_sad12x12_c, avm_highbd_sad12x12_avx2);
     SET_AVX2(avm_highbd_sad20x12, avm_highbd_sad20x12_c, avm_highbd_sad20x12_avx2);
     SET_AVX2(avm_highbd_sad12x20, avm_highbd_sad12x20_c, avm_highbd_sad12x20_avx2);
@@ -1598,6 +1600,8 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(avm_highbd_sad4x8x4d, avm_highbd_sad4x8x4d_c);
     SET_ONLY_C(avm_highbd_sad4x16x4d, avm_highbd_sad4x16x4d_c);
     SET_ONLY_C(avm_highbd_sad4x32x4d, avm_highbd_sad4x32x4d_c);
+    SET_ONLY_C(av2_get_crc32c_value, av2_get_crc32c_value_c);
+    SET_ONLY_C(av2_get_crc32c_rev_value, av2_get_crc32c_rev_value_c);
     SET_ONLY_C(avm_highbd_sad12x12, avm_highbd_sad12x12_c);
     SET_ONLY_C(avm_highbd_sad20x12, avm_highbd_sad20x12_c);
     SET_ONLY_C(avm_highbd_sad12x20, avm_highbd_sad12x20_c);
@@ -2631,6 +2635,8 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(avm_highbd_sad4x8x4d, avm_highbd_sad4x8x4d_c);
     SET_ONLY_C(avm_highbd_sad4x16x4d, avm_highbd_sad4x16x4d_c);
     SET_ONLY_C(avm_highbd_sad4x32x4d, avm_highbd_sad4x32x4d_c);
+    SET_ONLY_C(av2_get_crc32c_value, av2_get_crc32c_value_c);
+    SET_ONLY_C(av2_get_crc32c_rev_value, av2_get_crc32c_rev_value_c);
     SET_ONLY_C(avm_highbd_sad12x12, avm_highbd_sad12x12_c);
     SET_ONLY_C(avm_highbd_sad20x12, avm_highbd_sad20x12_c);
     SET_ONLY_C(avm_highbd_sad12x20, avm_highbd_sad12x20_c);

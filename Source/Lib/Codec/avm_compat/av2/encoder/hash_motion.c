@@ -14,6 +14,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "config/av2_rtcd.h"
+
 #include "hash.h"
 #include "hash_motion.h"
 
@@ -74,6 +76,7 @@ void av2_hash_table_init(IntraBCHashInfo* intrabc_hash_info) {
     if (!intrabc_hash_info->g_crc_initialized) {
         av2_crc_calculator_init(&intrabc_hash_info->crc_calculator1, 24, 0x5D6DCB);
         av2_crc_calculator_init(&intrabc_hash_info->crc_calculator2, 24, 0x864CFB);
+        av2_crc32c_calculator_init(&intrabc_hash_info->crc32c);
         intrabc_hash_info->g_crc_initialized = 1;
     }
     intrabc_hash_info->intrabc_hash_table.p_lookup_table = NULL;
@@ -137,8 +140,7 @@ void av2_generate_block_2x2_hash_value(IntraBCHashInfo* intrabc_hash_info, const
     const int       height = 2;
     const int       x_end  = y_crop_width - width + 1;
     const int       y_end  = y_crop_height - height + 1;
-    CRC_CALCULATOR* calc_1 = &intrabc_hash_info->crc_calculator1;
-    CRC_CALCULATOR* calc_2 = &intrabc_hash_info->crc_calculator2;
+    CRC32C*         crc32c = &intrabc_hash_info->crc32c;
 
     const int length = width * 2;
     uint16_t  p[4];
@@ -149,8 +151,8 @@ void av2_generate_block_2x2_hash_value(IntraBCHashInfo* intrabc_hash_info, const
             pic_block_same_info[0][pos] = is_block16_2x2_row_same_value(p);
             pic_block_same_info[1][pos] = is_block16_2x2_col_same_value(p);
 
-            pic_block_hash[0][pos] = av2_get_crc_value(calc_1, (uint8_t*)p, length * sizeof(p[0]));
-            pic_block_hash[1][pos] = av2_get_crc_value(calc_2, (uint8_t*)p, length * sizeof(p[0]));
+            pic_block_hash[0][pos] = av2_get_crc32c_value(crc32c, (uint8_t*)p, length * sizeof(p[0]));
+            pic_block_hash[1][pos] = av2_get_crc32c_rev_value(crc32c, (uint8_t*)p, length * sizeof(p[0]));
             pos++;
         }
         pos += width - 1;
@@ -160,8 +162,7 @@ void av2_generate_block_2x2_hash_value(IntraBCHashInfo* intrabc_hash_info, const
 void av2_generate_block_hash_value(IntraBCHashInfo* intrabc_hash_info, int y_crop_width, int y_crop_height,
                                    int block_size, uint32_t* src_pic_block_hash[2], uint32_t* dst_pic_block_hash[2],
                                    int8_t* src_pic_block_same_info[3], int8_t* dst_pic_block_same_info[3]) {
-    CRC_CALCULATOR* calc_1 = &intrabc_hash_info->crc_calculator1;
-    CRC_CALCULATOR* calc_2 = &intrabc_hash_info->crc_calculator2;
+    CRC32C* crc32c = &intrabc_hash_info->crc32c;
 
     const int pic_width = y_crop_width;
     const int x_end     = y_crop_width - block_size + 1;
@@ -180,13 +181,13 @@ void av2_generate_block_hash_value(IntraBCHashInfo* intrabc_hash_info, int y_cro
             p[1]                       = src_pic_block_hash[0][pos + src_size];
             p[2]                       = src_pic_block_hash[0][pos + src_size * pic_width];
             p[3]                       = src_pic_block_hash[0][pos + src_size * pic_width + src_size];
-            dst_pic_block_hash[0][pos] = av2_get_crc_value(calc_1, (uint8_t*)p, length);
+            dst_pic_block_hash[0][pos] = av2_get_crc32c_value(crc32c, (uint8_t*)p, length);
 
             p[0]                       = src_pic_block_hash[1][pos];
             p[1]                       = src_pic_block_hash[1][pos + src_size];
             p[2]                       = src_pic_block_hash[1][pos + src_size * pic_width];
             p[3]                       = src_pic_block_hash[1][pos + src_size * pic_width + src_size];
-            dst_pic_block_hash[1][pos] = av2_get_crc_value(calc_2, (uint8_t*)p, length);
+            dst_pic_block_hash[1][pos] = av2_get_crc32c_rev_value(crc32c, (uint8_t*)p, length);
 
             dst_pic_block_same_info[0][pos] = src_pic_block_same_info[0][pos] &&
                 src_pic_block_same_info[0][pos + quad_size] && src_pic_block_same_info[0][pos + src_size] &&
@@ -287,8 +288,7 @@ void av2_get_block_hash_value(IntraBCHashInfo* intrabc_hash_info, const uint16_t
     add_value <<= kSrcBits;
     const int crc_mask = (1 << kSrcBits) - 1;
 
-    CRC_CALCULATOR* calc_1 = &intrabc_hash_info->crc_calculator1;
-    CRC_CALCULATOR* calc_2 = &intrabc_hash_info->crc_calculator2;
+    CRC32C*         crc32c = &intrabc_hash_info->crc32c;
     uint32_t**      buf_1  = intrabc_hash_info->hash_value_buffer[0];
     uint32_t**      buf_2  = intrabc_hash_info->hash_value_buffer[1];
 
@@ -300,8 +300,8 @@ void av2_get_block_hash_value(IntraBCHashInfo* intrabc_hash_info, const uint16_t
             int pos = (y_pos >> 1) * sub_block_in_width + (x_pos >> 1);
             get_pixels_in_1D_short_array_by_block_2x2(y_src + y_pos * stride + x_pos, stride, pixel_to_hash);
             assert(pos < AVM_BUFFER_SIZE_FOR_BLOCK_HASH);
-            buf_1[0][pos] = av2_get_crc_value(calc_1, (uint8_t*)pixel_to_hash, sizeof(pixel_to_hash));
-            buf_2[0][pos] = av2_get_crc_value(calc_2, (uint8_t*)pixel_to_hash, sizeof(pixel_to_hash));
+            buf_1[0][pos] = av2_get_crc32c_value(crc32c, (uint8_t*)pixel_to_hash, sizeof(pixel_to_hash));
+            buf_2[0][pos] = av2_get_crc32c_rev_value(crc32c, (uint8_t*)pixel_to_hash, sizeof(pixel_to_hash));
         }
     }
 
@@ -330,13 +330,13 @@ void av2_get_block_hash_value(IntraBCHashInfo* intrabc_hash_info, const uint16_t
                 to_hash[2] = buf_1[src_idx][srcPos + src_sub_block_in_width];
                 to_hash[3] = buf_1[src_idx][srcPos + src_sub_block_in_width + 1];
 
-                buf_1[dst_idx][dst_pos] = av2_get_crc_value(calc_1, (uint8_t*)to_hash, sizeof(to_hash));
+                buf_1[dst_idx][dst_pos] = av2_get_crc32c_value(crc32c, (uint8_t*)to_hash, sizeof(to_hash));
 
                 to_hash[0]              = buf_2[src_idx][srcPos];
                 to_hash[1]              = buf_2[src_idx][srcPos + 1];
                 to_hash[2]              = buf_2[src_idx][srcPos + src_sub_block_in_width];
                 to_hash[3]              = buf_2[src_idx][srcPos + src_sub_block_in_width + 1];
-                buf_2[dst_idx][dst_pos] = av2_get_crc_value(calc_2, (uint8_t*)to_hash, sizeof(to_hash));
+                buf_2[dst_idx][dst_pos] = av2_get_crc32c_rev_value(crc32c, (uint8_t*)to_hash, sizeof(to_hash));
                 dst_pos++;
             }
         }
