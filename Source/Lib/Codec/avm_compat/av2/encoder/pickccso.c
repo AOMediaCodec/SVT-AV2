@@ -76,8 +76,7 @@ static void ccso_derive_src_info(AV2_COMMON* cm, MACROBLOCKD* xd, const int plan
     const int neg_qstep   = qstep * -1;
     int       src_loc[2];
     derive_ccso_sample_pos(src_loc, ccso_stride_ext, filter_sup);
-    const int ccso_blk_size = get_ccso_unit_size_log2_adaptive_tile(
-        cm, cm->mib_size_log2 + MI_SIZE_LOG2, CCSO_BLK_SIZE);
+    const int ccso_blk_size = get_ccso_unit_size_log2_adaptive_tile(cm);
     const int blk_log2_y = ccso_blk_size - xd->plane[plane].subsampling_y;
     const int blk_log2_x = ccso_blk_size - xd->plane[plane].subsampling_x;
     const int blk_size_y = 1 << blk_log2_y;
@@ -160,8 +159,7 @@ static void ccso_pre_compute_class_err(CcsoCtx* ctx, MACROBLOCKD* xd, const int 
     int       fb_idx      = 0;
     uint8_t   cur_src_cls0;
     uint8_t   cur_src_cls1;
-    const int ccso_blk_size = get_ccso_unit_size_log2_adaptive_tile(
-        cm, cm->mib_size_log2 + MI_SIZE_LOG2, CCSO_BLK_SIZE);
+    const int                         ccso_blk_size = get_ccso_unit_size_log2_adaptive_tile(cm);
     const int                         blk_log2_y = ccso_blk_size - xd->plane[plane].subsampling_y;
     const int                         blk_log2_x = ccso_blk_size - xd->plane[plane].subsampling_x;
     const CommonModeInfoParams* const mi_params  = &cm->mi_params;
@@ -295,8 +293,7 @@ static void ccso_pre_compute_class_err_bo(CcsoCtx* ctx, MACROBLOCKD* xd, const i
     const int y_uv_hscale   = xd->plane[plane].subsampling_x;
     const int y_uv_vscale   = xd->plane[plane].subsampling_y;
     int       fb_idx        = 0;
-    const int ccso_blk_size = get_ccso_unit_size_log2_adaptive_tile(
-        cm, cm->mib_size_log2 + MI_SIZE_LOG2, CCSO_BLK_SIZE);
+    const int ccso_blk_size     = get_ccso_unit_size_log2_adaptive_tile(cm);
     const int blk_log2_y        = ccso_blk_size - xd->plane[plane].subsampling_y;
     const int blk_log2_x        = ccso_blk_size - xd->plane[plane].subsampling_x;
     const int blk_size_y        = 1 << blk_log2_y;
@@ -434,8 +431,7 @@ void ccso_try_luma_filter(CcsoCtx* ctx, AV2_COMMON* cm, MACROBLOCKD* xd, const i
     const int pic_height    = xd->plane[plane].dst.height;
     const int pic_width     = xd->plane[plane].dst.width;
     const int max_val       = (1 << cm->seq_params.bit_depth) - 1;
-    const int ccso_blk_size = get_ccso_unit_size_log2_adaptive_tile(
-        cm, cm->mib_size_log2 + MI_SIZE_LOG2, CCSO_BLK_SIZE);
+    const int ccso_blk_size = get_ccso_unit_size_log2_adaptive_tile(cm);
     const int blk_log2 = ccso_blk_size - xd->plane[plane].subsampling_y;
     const int blk_size = 1 << blk_log2;
     int       fb_idx   = 0;
@@ -537,8 +533,7 @@ static void ccso_try_chroma_filter(CcsoCtx* ctx, AV2_COMMON* cm, MACROBLOCKD* xd
     const int y_uv_hscale   = xd->plane[plane].subsampling_x;
     const int y_uv_vscale   = xd->plane[plane].subsampling_y;
     const int max_val       = (1 << cm->seq_params.bit_depth) - 1;
-    const int ccso_blk_size = get_ccso_unit_size_log2_adaptive_tile(
-        cm, cm->mib_size_log2 + MI_SIZE_LOG2, CCSO_BLK_SIZE);
+    const int ccso_blk_size = get_ccso_unit_size_log2_adaptive_tile(cm);
     const int blk_log2_y = ccso_blk_size - xd->plane[plane].subsampling_y;
     const int blk_log2_x = ccso_blk_size - xd->plane[plane].subsampling_x;
     const int blk_size_y = 1 << blk_log2_y;
@@ -788,8 +783,7 @@ static void derive_blk_md(AV2_COMMON* cm, MACROBLOCKD* xd, const int plane, cons
                           const uint64_t* training_dist, bool* m_filter_control, uint64_t* cur_total_dist,
                           int* cur_total_rate, bool* filter_enable, const int rdmult) {
     avm_cdf_prob ccso_cdf[CCSO_CONTEXT][CDF_SIZE(2)];
-    const int    ccso_blk_size = get_ccso_unit_size_log2_adaptive_tile(
-        cm, cm->mib_size_log2 + MI_SIZE_LOG2, CCSO_BLK_SIZE);
+    const int                         ccso_blk_size         = get_ccso_unit_size_log2_adaptive_tile(cm);
     const int                         log2_filter_unit_size = ccso_blk_size - xd->plane[plane].subsampling_x;
     const CommonModeInfoParams* const mi_params             = &cm->mi_params;
     const int ccso_nhfb = ((mi_params->mi_cols >> xd->plane[plane].subsampling_x) + (1 << log2_filter_unit_size >> 2) -
@@ -891,8 +885,7 @@ static void get_sb_reuse_dist(AV2_COMMON* cm, MACROBLOCKD* xd, const int plane, 
                               const uint64_t* training_dist, const bool* m_filter_control, uint64_t* cur_total_dist,
                               int* cur_total_rate, bool* filter_enable, const int rdmult) {
     (void)rdmult;
-    const int ccso_blk_size = get_ccso_unit_size_log2_adaptive_tile(
-        cm, cm->mib_size_log2 + MI_SIZE_LOG2, CCSO_BLK_SIZE);
+    const int                         ccso_blk_size         = get_ccso_unit_size_log2_adaptive_tile(cm);
     const int                         log2_filter_unit_size = ccso_blk_size - xd->plane[plane].subsampling_x;
     const CommonModeInfoParams* const mi_params             = &cm->mi_params;
     const int ccso_nhfb = ((mi_params->mi_cols >> xd->plane[plane].subsampling_x) + (1 << log2_filter_unit_size >> 2) -
@@ -971,8 +964,7 @@ static void get_sb_reuse_dist(AV2_COMMON* cm, MACROBLOCKD* xd, const int plane, 
 static void ccso_compute_class_err(CcsoCtx* ctx, AV2_COMMON* cm, const int plane, MACROBLOCKD* xd,
                                    const int max_band_log2, const int max_edge_interval, const uint8_t ccso_bo_only) {
     const CommonModeInfoParams* const mi_params     = &cm->mi_params;
-    const int                         ccso_blk_size = get_ccso_unit_size_log2_adaptive_tile(
-        cm, cm->mib_size_log2 + MI_SIZE_LOG2, CCSO_BLK_SIZE);
+    const int                         ccso_blk_size = get_ccso_unit_size_log2_adaptive_tile(cm);
     const int blk_log2 = ccso_blk_size - xd->plane[plane].subsampling_y;
     const int nvfb = ((mi_params->mi_rows >> xd->plane[plane].subsampling_y) + (1 << blk_log2 >> MI_SIZE_LOG2) - 1) /
         (1 << blk_log2 >> MI_SIZE_LOG2);
@@ -1082,8 +1074,7 @@ static void derive_ccso_filter(CcsoCtx* ctx, AV2_COMMON* cm, const int plane, MA
                                ,
                                const bool ccso_early_termination) {
     const CommonModeInfoParams* const mi_params     = &cm->mi_params;
-    const int                         ccso_blk_size = get_ccso_unit_size_log2_adaptive_tile(
-        cm, cm->mib_size_log2 + MI_SIZE_LOG2, CCSO_BLK_SIZE);
+    const int                         ccso_blk_size           = get_ccso_unit_size_log2_adaptive_tile(cm);
     const int log2_filter_unit_size_y = ccso_blk_size - xd->plane[plane].subsampling_y;
     const int log2_filter_unit_size_x = ccso_blk_size - xd->plane[plane].subsampling_x;
     cm->ccso_info.ccso_blk_size       = ccso_blk_size;
