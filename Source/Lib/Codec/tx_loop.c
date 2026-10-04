@@ -640,13 +640,19 @@ static void av2_cfl_rd_pick_alpha(ModeDecisionContext* ctx, AV2_COMMON* cm, BLOC
     int8_t   best_joint_sign  = -1;
     uint64_t dist             = 0;
     int      rate             = 0;
+    // The U alpha last evaluated (its prediction is in the U plane, and dist / rate are its result): the U
+    // evaluation is skipped when repeated. -1: none, 0: alpha 0, 1 + (sign - 1) * CFL_ALPHABET_SIZE + magnitude
+    int cfl_u_key = -1;
 
     // Phase 1: alpha 0 in U -> joint signs whose U-sign is ZERO (V-sign NEG/POS). (0,0) is invalid.
     for (int v_sign = CFL_SIGN_NEG; v_sign < CFL_SIGNS; ++v_sign) {
         const int8_t joint_sign = (int8_t)PLANE_SIGN_TO_JOINT_SIGN(CFL_PRED_U, CFL_SIGN_ZERO, v_sign);
         mbmi->cfl_alpha_idx     = 0;
         mbmi->cfl_alpha_signs   = joint_sign;
-        cfl_predict_and_txfm_rd(ctx, cm, uv_bsize, CFL_PRED_U, &dist, &rate);
+        if (cfl_u_key != 0) {
+            cfl_predict_and_txfm_rd(ctx, cm, uv_bsize, CFL_PRED_U, &dist, &rate);
+            cfl_u_key = 0;
+        }
         best_plane_rd[joint_sign][CFL_PRED_U] = RDCOST(
             rdmult, rate + mode_costs->cfl_cost[joint_sign][CFL_PRED_U][0], dist);
         best_plane_dist[joint_sign][CFL_PRED_U] = dist;
@@ -664,7 +670,10 @@ static void av2_cfl_rd_pick_alpha(ModeDecisionContext* ctx, AV2_COMMON* cm, BLOC
                 const int8_t joint_sign = (int8_t)PLANE_SIGN_TO_JOINT_SIGN(CFL_PRED_U, u_sign, v_sign);
                 mbmi->cfl_alpha_idx     = (mag << CFL_ALPHABET_SIZE_LOG2) + mag;
                 mbmi->cfl_alpha_signs   = joint_sign;
-                cfl_predict_and_txfm_rd(ctx, cm, uv_bsize, CFL_PRED_U, &dist, &rate);
+                if (v_sign == 0) {
+                    cfl_predict_and_txfm_rd(ctx, cm, uv_bsize, CFL_PRED_U, &dist, &rate);
+                    cfl_u_key = 1 + (u_sign - 1) * CFL_ALPHABET_SIZE + mag;
+                }
                 int64_t combined_rd = RDCOST(rdmult, rate + mode_costs->cfl_cost[joint_sign][CFL_PRED_U][mag], dist);
                 if (combined_rd >= best_plane_rd[joint_sign][CFL_PRED_U]) {
                     continue;
@@ -697,10 +706,20 @@ static void av2_cfl_rd_pick_alpha(ModeDecisionContext* ctx, AV2_COMMON* cm, BLOC
             if (mag > 2 && progress < mag) {
                 break;
             }
+            if (mag > 0 && CFL_SIGN_V(joint_sign) == CFL_SIGN_ZERO) {
+                break;
+            }
             mbmi->cfl_alpha_idx   = (best_mag[joint_sign][CFL_PRED_U] << CFL_ALPHABET_SIZE_LOG2) + mag;
             mbmi->cfl_alpha_signs = (int8_t)joint_sign;
-            cfl_predict_and_txfm_rd(
-                ctx, cm, uv_bsize, CFL_PRED_U, &dist, &rate); // U (CCTX seam; unused while CCTX off)
+            const int u_sign      = CFL_SIGN_U(joint_sign);
+            const int u_key       = u_sign == CFL_SIGN_ZERO
+                ? 0
+                : 1 + (u_sign - 1) * CFL_ALPHABET_SIZE + best_mag[joint_sign][CFL_PRED_U];
+            if (u_key != cfl_u_key) {
+                cfl_predict_and_txfm_rd(
+                    ctx, cm, uv_bsize, CFL_PRED_U, &dist, &rate); // U (CCTX seam; unused while CCTX off)
+                cfl_u_key = u_key;
+            }
             cfl_predict_and_txfm_rd(ctx, cm, uv_bsize, CFL_PRED_V, &dist, &rate); // V (result used)
             int64_t combined_rd = RDCOST(rdmult, rate + mode_costs->cfl_cost[joint_sign][CFL_PRED_V][mag], dist);
             if (combined_rd >= best_plane_rd[joint_sign][CFL_PRED_V]) {
