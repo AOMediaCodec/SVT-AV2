@@ -166,4 +166,14 @@ int64_t get_dist_offset_by_deblock(PictureControlSet* pcs, ModeDecisionContext* 
 void svt_av2_prune_ext_part_rect(const AV2_COMMON* cm, const PC_TREE* pc_tree, PARTITION_TYPE best_partition,
                                  bool prune[2]);
 
+// True if the left (or above) neighbours of the block are all much smaller than it: NONE is then searched after
+// HORZ/VERT.
+bool svt_av2_try_none_after_rect(MACROBLOCKD* xd, const AV2_COMMON* cm, BLOCK_SIZE bsize, int mi_row, int mi_col);
+// True if NONE can be skipped because a sub-block of the best HORZ/VERT split further.
+bool svt_av2_prune_none_after_rect(const PC_TREE* pc_tree, PARTITION_TYPE best_partition);
+
+// Recursion depth left for the sub-blocks of a 3-way (or uneven 4-way) partition of bsize.
+int svt_av2_get_ext_partitions_recur_depth(const PartitionCtrls* part_ctrls, BLOCK_SIZE bsize, int max_recursion_depth,
+                                           bool uneven_4way);
+
 #endif  // AVM_AV2_ENCODER_PARTITION_SEARCH_H_

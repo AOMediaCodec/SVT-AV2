@@ -410,6 +410,13 @@ typedef struct PartitionCtrls {
     bool prune_ext_part_rect;
     // a block searched again in the same pass reuses the partition it chose before
     bool reuse_prev_partition;
+    // Next to much smaller neighbours, search NONE after HORZ/VERT and skip it if a sub-block of the best one splits
+    bool adaptive_partition_search_order;
+    // Recursion left below an H3/V3. 0: unrestricted, 1: 2 levels when the block area > 1024, 2: 1 level
+    int ext_recur_depth_level;
+    // If set, uneven 4-way sub-blocks recurse 1 level when the block is narrower or shorter than 64. Never set
+    // (uneven 4-way is off), so 0.
+    int uneven_4way_recur_depth_level;
     // Skip testing the recursive blocks if the distortion and the rate of the NONE block are below the thresholds (thresholds are scaled by bsize info).
     // 0: off, higher is more aggressive
     uint32_t dist_exit_th;
