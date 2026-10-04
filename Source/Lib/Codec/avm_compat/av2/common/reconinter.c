@@ -1975,6 +1975,10 @@ void av2_build_one_bawp_inter_predictor(
       (mi_y_p + y_off_p - BAWP_REF_LINES) < 0 || ref_w <= 0 || ref_h <= 0 ||
       (mi_x_p + ref_w + x_off_p) > width_p ||
       (mi_y_p + ref_h + y_off_p) > height_p) {
+    // avm_internal_error(
+    //     (struct avm_internal_error_info *)&cm->error, AVM_CODEC_ERROR,
+    //     "Inter BAWP template cannot outside the valid reference range");
+    // return;
     mbmi->bawp_alpha[plane][ref] = 1 << shift;
     mbmi->bawp_beta[plane][ref]  = -(1 << (shift - 1));
     mbmi->bawp_flag[plane ? 1 : 0] = 0;
@@ -1992,6 +1996,7 @@ void av2_build_one_bawp_inter_predictor(
     // the picture boundary limitation to be
     // checked.
     const int ref_stride = pd->pre[ref].stride;
+    // uint16_t *ref_buf = pd->pre[ref].buf + y_off_p * ref_stride + x_off_p;
     uint16_t *ref_buf = pd->pre[ref].buf + (mi_y_p + y_off_p) * ref_stride + (mi_x_p + x_off_p);
     uint16_t *ref_top = ref_buf - BAWP_REF_LINES * ref_stride;
     uint16_t *ref_left = ref_buf - BAWP_REF_LINES;
