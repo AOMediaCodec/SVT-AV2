@@ -4151,12 +4151,7 @@ void fill_subblock_refine_mv(REFINEMV_SUBMB_INFO *refinemv_subinfo, int bw,
    int16_t alpha = mbmi->bawp_alpha[0][0];
    int32_t beta = mbmi->bawp_beta[0][0];
    const int shift = 8;
-   for (int j = 0; j < bh; ++j) {
-     for (int i = 0; i < bw; ++i) {
-       dst[j * dst_stride + i] = clip_pixel_highbd(
-           (dst[j * dst_stride + i] * alpha + beta) >> shift, xd->bd);
-     }
-   }
+   av2_make_bawp_block(dst, dst_stride, alpha, beta, shift, bw, bh, xd->bd);
    return true;
  }
 /* clang-format on */

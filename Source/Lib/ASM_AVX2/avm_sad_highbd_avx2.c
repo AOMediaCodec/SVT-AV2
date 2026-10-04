@@ -533,11 +533,11 @@ static AVM_FORCE_INLINE unsigned int avm_highbd_sad12xN_avx2(
   }
 */
 
-// highbd_sadMxN_avx2(16, 4);
+highbd_sadMxN_avx2(16, 4);
 highbd_sadMxN_avx2(16, 8);
 highbd_sadMxN_avx2(16, 16);
-// highbd_sadMxN_avx2(16, 32);
-// highbd_sadMxN_avx2(16, 64);
+highbd_sadMxN_avx2(16, 32);
+highbd_sadMxN_avx2(16, 64);
 
 highbd_sadMxN_ds_avx2(16, 8);
 highbd_sadMxN_ds_avx2(16, 16);
@@ -629,7 +629,6 @@ highbd_sadMxN_avx2(12, 12);
 
 
 
-/*
 #define highbd_sadMxNx4d_avx2(m, n)                                           \
   void avm_highbd_sad##m##x##n##x4d_avx2(                                     \
       const uint16_t *src, int src_stride, const uint16_t *const ref_array[], \
@@ -637,7 +636,6 @@ highbd_sadMxN_avx2(12, 12);
     avm_highbd_sad##m##xNx4d_avx2(n, src, src_stride, ref_array, ref_stride,  \
                                   sad_array);                                 \
   }
-*/
 /*
 #define highbd_sad_skip_MxNx4d_avx2(m, n)                                     \
   void avm_highbd_sad_skip_##m##x##n##x4d_avx2(                               \
@@ -738,7 +736,6 @@ highbd_sadMxN_avx2(12, 12);
 
 /* clang-format off */
 
-#if 0 // parked: highbd_sad16x2_core_avx2 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
 static AVM_FORCE_INLINE void highbd_sad16x2_core_avx2(__m256i *s, __m256i *r,
                                                       __m256i *sad_acc) {
   const __m256i ones = _mm256_set1_epi16(1);
@@ -754,7 +751,6 @@ static AVM_FORCE_INLINE void highbd_sad16x2_core_avx2(__m256i *s, __m256i *r,
   const __m256i sad = _mm256_madd_epi16(res[0], ones);
   *sad_acc = _mm256_add_epi32(*sad_acc, sad);
 }
-#endif
 
 #if 0 // parked: sad16x2 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
 static AVM_FORCE_INLINE void sad16x2(const uint16_t *src_ptr, int src_stride,
@@ -777,7 +773,6 @@ static AVM_FORCE_INLINE void sad16x2(const uint16_t *src_ptr, int src_stride,
 }
 #endif
 
-#if 0 // parked: sad16x4_4d is not dispatched in SVT today; kept verbatim from AVM c5df8310f
 static AVM_FORCE_INLINE void sad16x4_4d(__m256i *s, const uint16_t *ref_ptr,
                                         int ref_stride, __m256i *sad_acc) {
   __m256i r[4];
@@ -788,9 +783,7 @@ static AVM_FORCE_INLINE void sad16x4_4d(__m256i *s, const uint16_t *ref_ptr,
 
   highbd_sad16x4_core_avx2(s, r, sad_acc);
 }
-#endif
 
-#if 0 // parked: sad16x2_4d is not dispatched in SVT today; kept verbatim from AVM c5df8310f
 static AVM_FORCE_INLINE void sad16x2_4d(__m256i *s, const uint16_t *ref_ptr,
                                         int ref_stride, __m256i *sad_acc) {
   __m256i r[2];
@@ -806,7 +799,6 @@ static AVM_FORCE_INLINE void sad16x2_4d(__m256i *s, const uint16_t *ref_ptr,
 
   highbd_sad16x2_core_avx2(s, r, sad_acc);
 }
-#endif
 
 #if 0 // parked: avm_highbd_sad16xN_2rows_avx2 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
 static AVM_FORCE_INLINE unsigned int avm_highbd_sad16xN_2rows_avx2(
@@ -822,7 +814,6 @@ static AVM_FORCE_INLINE unsigned int avm_highbd_sad16xN_2rows_avx2(
 }
 #endif
 
-#if 0 // parked: sad32x4 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
 static AVM_FORCE_INLINE void sad32x4(const uint16_t *src_ptr, int src_stride,
                                      const uint16_t *ref_ptr, int ref_stride,
                                      const uint16_t *sec_ptr,
@@ -859,7 +850,6 @@ static AVM_FORCE_INLINE void sad32x4(const uint16_t *src_ptr, int src_stride,
     ref_ptr += ref_stride << 1;
   }
 }
-#endif
 
 #if 0 // parked: sad32x2 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
 static AVM_FORCE_INLINE void sad32x2(const uint16_t *src_ptr, int src_stride,
@@ -891,7 +881,6 @@ static AVM_FORCE_INLINE void sad32x2(const uint16_t *src_ptr, int src_stride,
 }
 #endif
 
-#if 0 // parked: sad32x4_4d is not dispatched in SVT today; kept verbatim from AVM c5df8310f
 static AVM_FORCE_INLINE void sad32x4_4d(__m256i *s, const uint16_t *ref_ptr,
                                         int ref_stride, __m256i *sad_acc) {
   __m256i r[4];
@@ -908,9 +897,7 @@ static AVM_FORCE_INLINE void sad32x4_4d(__m256i *s, const uint16_t *ref_ptr,
     ref_ptr += ref_stride << 1;
   }
 }
-#endif
 
-#if 0 // parked: avm_highbd_sad32xN_avx2 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
 static AVM_FORCE_INLINE unsigned int avm_highbd_sad32xN_avx2(
     int N, const uint16_t *src, int src_stride, const uint16_t *ref,
     int ref_stride) {
@@ -925,7 +912,12 @@ static AVM_FORCE_INLINE unsigned int avm_highbd_sad32xN_avx2(
   }
   return get_sad_from_mm256_epi32(&sad);
 }
-#endif
+
+highbd_sadMxN_avx2(32, 4);
+highbd_sadMxN_avx2(32, 8);
+highbd_sadMxN_avx2(32, 16);
+highbd_sadMxN_avx2(32, 32);
+highbd_sadMxN_avx2(32, 64);
 
 #if 0 // parked: avm_highbd_sad32xN_2rows_avx2 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
 static AVM_FORCE_INLINE unsigned int avm_highbd_sad32xN_2rows_avx2(
@@ -943,7 +935,6 @@ static AVM_FORCE_INLINE unsigned int avm_highbd_sad32xN_2rows_avx2(
 }
 #endif
 
-#if 0 // parked: sad64x2 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
 static AVM_FORCE_INLINE void sad64x2(const uint16_t *src_ptr, int src_stride,
                                      const uint16_t *ref_ptr, int ref_stride,
                                      const uint16_t *sec_ptr,
@@ -976,9 +967,7 @@ static AVM_FORCE_INLINE void sad64x2(const uint16_t *src_ptr, int src_stride,
     ref_ptr += ref_stride;
   }
 }
-#endif
 
-#if 0 // parked: sad64x2_4d is not dispatched in SVT today; kept verbatim from AVM c5df8310f
 static AVM_FORCE_INLINE void sad64x2_4d(__m256i *s, const uint16_t *ref_ptr,
                                         int ref_stride, __m256i *sad_acc) {
   __m256i r[4];
@@ -993,9 +982,7 @@ static AVM_FORCE_INLINE void sad64x2_4d(__m256i *s, const uint16_t *ref_ptr,
     ref_ptr += ref_stride;
   }
 }
-#endif
 
-#if 0 // parked: avm_highbd_sad64xN_avx2 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
 static AVM_FORCE_INLINE unsigned int avm_highbd_sad64xN_avx2(
     int N, const uint16_t *src, int src_stride, const uint16_t *ref,
     int ref_stride) {
@@ -1009,9 +996,13 @@ static AVM_FORCE_INLINE unsigned int avm_highbd_sad64xN_avx2(
   }
   return get_sad_from_mm256_epi32(&sad);
 }
-#endif
 
-#if 0 // parked: AVM file-scope declarations the blocks below use
+highbd_sadMxN_avx2(64, 8);
+highbd_sadMxN_avx2(64, 16);
+highbd_sadMxN_avx2(64, 32);
+highbd_sadMxN_avx2(64, 64);
+highbd_sadMxN_avx2(64, 128);
+
 #define MAKE_SAD_WX1(w)                                                        \
   static AVM_FORCE_INLINE void sad##w##x1(                                     \
       const uint16_t *src_ptr, const uint16_t *ref_ptr,                        \
@@ -1044,14 +1035,10 @@ static AVM_FORCE_INLINE unsigned int avm_highbd_sad64xN_avx2(
       ref_ptr += 64;                                                           \
     }                                                                          \
   }
-#endif
 
-#if 0 // parked: AVM file-scope declarations the blocks below use
 MAKE_SAD_WX1(128);
 MAKE_SAD_WX1(256);
-#endif
 
-#if 0 // parked: AVM file-scope declarations the blocks below use
 #define MAKE_SAD_WX1_4D(w)                                        \
   static AVM_FORCE_INLINE void sad##w##x1_4d(                     \
       __m256i *s, const uint16_t *ref_ptr, __m256i *sad_acc) {    \
@@ -1067,14 +1054,10 @@ MAKE_SAD_WX1(256);
       ref_ptr += 64;                                              \
     }                                                             \
   }
-#endif
 
-#if 0 // parked: AVM file-scope declarations the blocks below use
 MAKE_SAD_WX1_4D(128);
 MAKE_SAD_WX1_4D(256);
-#endif
 
-#if 0 // parked: avm_highbd_sad128xN_avx2 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
 static AVM_FORCE_INLINE unsigned int avm_highbd_sad128xN_avx2(
     int N, const uint16_t *src, int src_stride, const uint16_t *ref,
     int ref_stride) {
@@ -1088,9 +1071,7 @@ static AVM_FORCE_INLINE unsigned int avm_highbd_sad128xN_avx2(
   }
   return get_sad_from_mm256_epi32(&sad);
 }
-#endif
 
-#if 0 // parked: avm_highbd_sad256xN_avx2 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
 static AVM_FORCE_INLINE unsigned int avm_highbd_sad256xN_avx2(
     int N, const uint16_t *src, int src_stride, const uint16_t *ref,
     int ref_stride) {
@@ -1104,7 +1085,12 @@ static AVM_FORCE_INLINE unsigned int avm_highbd_sad256xN_avx2(
   }
   return get_sad_from_mm256_epi32(&sad);
 }
-#endif
+
+highbd_sadMxN_avx2(128, 64);
+highbd_sadMxN_avx2(128, 128);
+highbd_sadMxN_avx2(128, 256);
+highbd_sadMxN_avx2(256, 128);
+highbd_sadMxN_avx2(256, 256);
 
 #if 0 // parked: AVM file-scope declarations the blocks below use
 #define highbd_sad_skip_MxN_avx2(m, n)                                       \
@@ -1503,7 +1489,6 @@ unsigned int avm_highbd_sad256x256_avg_avx2(const uint16_t *src, int src_stride,
 }
 #endif
 
-#if 0 // parked: get_4d_sad_from_mm256_epi32 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
 static AVM_FORCE_INLINE void get_4d_sad_from_mm256_epi32(const __m256i *v,
                                                          uint32_t *res) {
   __m256i u0, u1, u2, u3;
@@ -1542,18 +1527,14 @@ static AVM_FORCE_INLINE void get_4d_sad_from_mm256_epi32(const __m256i *v,
                       _mm256_castsi256_si128(u0));
   _mm_storeu_si128((__m128i *)res, sad);
 }
-#endif
 
-#if 0 // parked: init_sad is not dispatched in SVT today; kept verbatim from AVM c5df8310f
 static AVM_FORCE_INLINE void init_sad(__m256i *s) {
   s[0] = _mm256_setzero_si256();
   s[1] = _mm256_setzero_si256();
   s[2] = _mm256_setzero_si256();
   s[3] = _mm256_setzero_si256();
 }
-#endif
 
-#if 0 // parked: avm_highbd_sad8xNx4d_avx2 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
 static AVM_FORCE_INLINE void avm_highbd_sad8xNx4d_avx2(
     int N, const uint16_t *src, int src_stride,
     const uint16_t *const ref_array[], int ref_stride, uint32_t *sad_array) {
@@ -1582,7 +1563,6 @@ static AVM_FORCE_INLINE void avm_highbd_sad8xNx4d_avx2(
   }
   get_4d_sad_from_mm256_epi32(sad_vec, sad_array);
 }
-#endif
 
 #if 0 // parked: avm_highbd_sad16xNx4d_2rows_avx2 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
 static AVM_FORCE_INLINE void avm_highbd_sad16xNx4d_2rows_avx2(
@@ -1607,7 +1587,6 @@ static AVM_FORCE_INLINE void avm_highbd_sad16xNx4d_2rows_avx2(
 }
 #endif
 
-#if 0 // parked: avm_highbd_sad16xNx4d_avx2 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
 static AVM_FORCE_INLINE void avm_highbd_sad16xNx4d_avx2(
     int N, const uint16_t *src, int src_stride,
     const uint16_t *const ref_array[], int ref_stride, uint32_t *sad_array) {
@@ -1630,9 +1609,7 @@ static AVM_FORCE_INLINE void avm_highbd_sad16xNx4d_avx2(
   }
   get_4d_sad_from_mm256_epi32(sad_vec, sad_array);
 }
-#endif
 
-#if 0 // parked: avm_highbd_sad32xNx4d_avx2 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
 static AVM_FORCE_INLINE void avm_highbd_sad32xNx4d_avx2(
     int N, const uint16_t *src, int src_stride,
     const uint16_t *const ref_array[], int ref_stride, uint32_t *sad_array) {
@@ -1662,7 +1639,6 @@ static AVM_FORCE_INLINE void avm_highbd_sad32xNx4d_avx2(
   }
   get_4d_sad_from_mm256_epi32(sad_vec, sad_array);
 }
-#endif
 
 #if 0 // parked: avm_highbd_sad32xNx4d_2rows_avx2 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
 static AVM_FORCE_INLINE void avm_highbd_sad32xNx4d_2rows_avx2(
@@ -1687,7 +1663,6 @@ static AVM_FORCE_INLINE void avm_highbd_sad32xNx4d_2rows_avx2(
 }
 #endif
 
-#if 0 // parked: avm_highbd_sad64xNx4d_avx2 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
 static AVM_FORCE_INLINE void avm_highbd_sad64xNx4d_avx2(
     int N, const uint16_t *src, int src_stride,
     const uint16_t *const ref_array[], int ref_stride, uint32_t *sad_array) {
@@ -1715,9 +1690,23 @@ static AVM_FORCE_INLINE void avm_highbd_sad64xNx4d_avx2(
   }
   get_4d_sad_from_mm256_epi32(sad_vec, sad_array);
 }
-#endif
 
-#if 0 // parked: avm_highbd_sad128xNx4d_avx2 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
+highbd_sadMxNx4d_avx2(16, 4);
+highbd_sadMxNx4d_avx2(16, 8);
+highbd_sadMxNx4d_avx2(16, 16);
+highbd_sadMxNx4d_avx2(16, 32);
+highbd_sadMxNx4d_avx2(16, 64);
+highbd_sadMxNx4d_avx2(32, 4);
+highbd_sadMxNx4d_avx2(32, 8);
+highbd_sadMxNx4d_avx2(32, 16);
+highbd_sadMxNx4d_avx2(32, 32);
+highbd_sadMxNx4d_avx2(32, 64);
+highbd_sadMxNx4d_avx2(64, 8);
+highbd_sadMxNx4d_avx2(64, 16);
+highbd_sadMxNx4d_avx2(64, 32);
+highbd_sadMxNx4d_avx2(64, 64);
+highbd_sadMxNx4d_avx2(64, 128);
+
 static AVM_FORCE_INLINE void avm_highbd_sad128xNx4d_avx2(
     int N, const uint16_t *src, int src_stride,
     const uint16_t *const ref_array[], int ref_stride, uint32_t *sad_array) {
@@ -1744,9 +1733,7 @@ static AVM_FORCE_INLINE void avm_highbd_sad128xNx4d_avx2(
   }
   get_4d_sad_from_mm256_epi32(sad_vec, sad_array);
 }
-#endif
 
-#if 0 // parked: avm_highbd_sad256xNx4d_avx2 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
 static AVM_FORCE_INLINE void avm_highbd_sad256xNx4d_avx2(
     int N, const uint16_t *src, int src_stride,
     const uint16_t *const ref_array[], int ref_stride, uint32_t *sad_array) {
@@ -1781,7 +1768,17 @@ static AVM_FORCE_INLINE void avm_highbd_sad256xNx4d_avx2(
   }
   get_4d_sad_from_mm256_epi32(sad_vec, sad_array);
 }
-#endif
+
+highbd_sadMxNx4d_avx2(8, 4);
+highbd_sadMxNx4d_avx2(8, 8);
+highbd_sadMxNx4d_avx2(8, 16);
+highbd_sadMxNx4d_avx2(8, 32);
+highbd_sadMxNx4d_avx2(8, 64);
+highbd_sadMxNx4d_avx2(128, 64);
+highbd_sadMxNx4d_avx2(128, 128);
+highbd_sadMxNx4d_avx2(128, 256);
+highbd_sadMxNx4d_avx2(256, 128);
+highbd_sadMxNx4d_avx2(256, 256);
 
 #if 0 // parked: AVM file-scope declarations the blocks below use
 #define highbd_sadMxNx4d_avx2(m, n)                                           \
