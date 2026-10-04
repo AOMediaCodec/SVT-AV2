@@ -11,6 +11,7 @@
 
 #include <assert.h>
 #include <nmmintrin.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "aom_dsp_rtcd.h"
@@ -73,4 +74,68 @@ uint64_t av2_tx_cache_hash_sse4_2(const int16_t* residual, int stride, int tx_w,
     crc_lo               = crc32c_u64_sse42(crc_lo, meta0);
     crc_hi               = crc32c_u64_sse42(crc_hi, meta1);
     return ((uint64_t)crc_hi << 32) | crc_lo;
+}
+
+// Byte-boundary alignment issues
+#define ALIGN_SIZE 8
+#define ALIGN_MASK (ALIGN_SIZE - 1)
+
+#define CALC_CRC(op, crc, type, buf, len) \
+    while ((len) >= sizeof(type)) {       \
+        (crc) = op((crc), *(type*)(buf)); \
+        (len) -= sizeof(type);            \
+        buf += sizeof(type);              \
+    }
+
+/**
+ * Calculates 32-bit CRC for the input buffer
+ * polynomial is 0x11EDC6F41
+ * @return A 32-bit unsigned integer representing the CRC
+ */
+uint32_t av2_get_crc32c_value_sse4_2(void* crc_calculator, uint8_t* p, size_t len) {
+    (void)crc_calculator;
+    const uint8_t* buf = p;
+    uint32_t       crc = 0xFFFFFFFF;
+
+    // Align the input to the word boundary
+    for (; (len > 0) && ((intptr_t)buf & ALIGN_MASK); len--, buf++) {
+        crc = _mm_crc32_u8(crc, *buf);
+    }
+
+#if defined(__x86_64__) || defined(_M_X64)
+    uint64_t crc64 = crc;
+    CALC_CRC(_mm_crc32_u64, crc64, uint64_t, buf, len);
+    crc = (uint32_t)crc64;
+#endif
+    CALC_CRC(_mm_crc32_u32, crc, uint32_t, buf, len);
+    CALC_CRC(_mm_crc32_u16, crc, uint16_t, buf, len);
+    CALC_CRC(_mm_crc32_u8, crc, uint8_t, buf, len);
+    return (crc ^ 0xFFFFFFFF);
+}
+
+static INLINE uint64_t crc32c_bswap64(uint64_t v) {
+#ifdef _MSC_VER
+    return _byteswap_uint64(v);
+#else
+    return __builtin_bswap64(v);
+#endif
+}
+
+uint32_t av2_get_crc32c_rev_value_sse4_2(void* crc_calculator, uint8_t* p, size_t len) {
+    (void)crc_calculator;
+    uint64_t crc64 = 0xFFFFFFFF;
+#if defined(__x86_64__) || defined(_M_X64)
+    while (len >= 8) {
+        uint64_t v;
+        memcpy(&v, p + len - 8, sizeof(v));
+        crc64 = _mm_crc32_u64(crc64, crc32c_bswap64(v));
+        len -= 8;
+    }
+#endif
+    uint32_t crc = (uint32_t)crc64;
+    while (len) {
+        len--;
+        crc = _mm_crc32_u8(crc, p[len]);
+    }
+    return crc ^ 0xFFFFFFFF;
 }

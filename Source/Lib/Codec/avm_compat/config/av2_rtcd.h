@@ -334,35 +334,70 @@ RTCD_EXTERN unsigned int (*avm_highbd_sad256x128)(const uint16_t* src_ptr, int s
                                                   int ref_stride);
 RTCD_EXTERN unsigned int (*avm_highbd_sad256x256)(const uint16_t* src_ptr, int src_stride, const uint16_t* ref_ptr,
                                                   int ref_stride);
-RTCD_EXTERN void (*avm_highbd_sad16x4x4d)(const uint16_t* src_ptr, int src_stride, const uint16_t* const ref_ptr[], int ref_stride, uint32_t* sad_array);
-RTCD_EXTERN void (*avm_highbd_sad16x8x4d)(const uint16_t* src_ptr, int src_stride, const uint16_t* const ref_ptr[], int ref_stride, uint32_t* sad_array);
-RTCD_EXTERN void (*avm_highbd_sad16x16x4d)(const uint16_t* src_ptr, int src_stride, const uint16_t* const ref_ptr[], int ref_stride, uint32_t* sad_array);
-RTCD_EXTERN void (*avm_highbd_sad16x32x4d)(const uint16_t* src_ptr, int src_stride, const uint16_t* const ref_ptr[], int ref_stride, uint32_t* sad_array);
-RTCD_EXTERN void (*avm_highbd_sad16x64x4d)(const uint16_t* src_ptr, int src_stride, const uint16_t* const ref_ptr[], int ref_stride, uint32_t* sad_array);
-RTCD_EXTERN void (*avm_highbd_sad32x4x4d)(const uint16_t* src_ptr, int src_stride, const uint16_t* const ref_ptr[], int ref_stride, uint32_t* sad_array);
-RTCD_EXTERN void (*avm_highbd_sad32x8x4d)(const uint16_t* src_ptr, int src_stride, const uint16_t* const ref_ptr[], int ref_stride, uint32_t* sad_array);
-RTCD_EXTERN void (*avm_highbd_sad32x16x4d)(const uint16_t* src_ptr, int src_stride, const uint16_t* const ref_ptr[], int ref_stride, uint32_t* sad_array);
-RTCD_EXTERN void (*avm_highbd_sad32x32x4d)(const uint16_t* src_ptr, int src_stride, const uint16_t* const ref_ptr[], int ref_stride, uint32_t* sad_array);
-RTCD_EXTERN void (*avm_highbd_sad32x64x4d)(const uint16_t* src_ptr, int src_stride, const uint16_t* const ref_ptr[], int ref_stride, uint32_t* sad_array);
-RTCD_EXTERN void (*avm_highbd_sad64x8x4d)(const uint16_t* src_ptr, int src_stride, const uint16_t* const ref_ptr[], int ref_stride, uint32_t* sad_array);
-RTCD_EXTERN void (*avm_highbd_sad64x16x4d)(const uint16_t* src_ptr, int src_stride, const uint16_t* const ref_ptr[], int ref_stride, uint32_t* sad_array);
-RTCD_EXTERN void (*avm_highbd_sad64x32x4d)(const uint16_t* src_ptr, int src_stride, const uint16_t* const ref_ptr[], int ref_stride, uint32_t* sad_array);
-RTCD_EXTERN void (*avm_highbd_sad64x64x4d)(const uint16_t* src_ptr, int src_stride, const uint16_t* const ref_ptr[], int ref_stride, uint32_t* sad_array);
-RTCD_EXTERN void (*avm_highbd_sad64x128x4d)(const uint16_t* src_ptr, int src_stride, const uint16_t* const ref_ptr[], int ref_stride, uint32_t* sad_array);
-RTCD_EXTERN void (*avm_highbd_sad8x4x4d)(const uint16_t* src_ptr, int src_stride, const uint16_t* const ref_ptr[], int ref_stride, uint32_t* sad_array);
-RTCD_EXTERN void (*avm_highbd_sad8x8x4d)(const uint16_t* src_ptr, int src_stride, const uint16_t* const ref_ptr[], int ref_stride, uint32_t* sad_array);
-RTCD_EXTERN void (*avm_highbd_sad8x16x4d)(const uint16_t* src_ptr, int src_stride, const uint16_t* const ref_ptr[], int ref_stride, uint32_t* sad_array);
-RTCD_EXTERN void (*avm_highbd_sad8x32x4d)(const uint16_t* src_ptr, int src_stride, const uint16_t* const ref_ptr[], int ref_stride, uint32_t* sad_array);
-RTCD_EXTERN void (*avm_highbd_sad8x64x4d)(const uint16_t* src_ptr, int src_stride, const uint16_t* const ref_ptr[], int ref_stride, uint32_t* sad_array);
-RTCD_EXTERN void (*avm_highbd_sad128x64x4d)(const uint16_t* src_ptr, int src_stride, const uint16_t* const ref_ptr[], int ref_stride, uint32_t* sad_array);
-RTCD_EXTERN void (*avm_highbd_sad128x128x4d)(const uint16_t* src_ptr, int src_stride, const uint16_t* const ref_ptr[], int ref_stride, uint32_t* sad_array);
-RTCD_EXTERN void (*avm_highbd_sad128x256x4d)(const uint16_t* src_ptr, int src_stride, const uint16_t* const ref_ptr[], int ref_stride, uint32_t* sad_array);
-RTCD_EXTERN void (*avm_highbd_sad256x128x4d)(const uint16_t* src_ptr, int src_stride, const uint16_t* const ref_ptr[], int ref_stride, uint32_t* sad_array);
-RTCD_EXTERN void (*avm_highbd_sad256x256x4d)(const uint16_t* src_ptr, int src_stride, const uint16_t* const ref_ptr[], int ref_stride, uint32_t* sad_array);
-RTCD_EXTERN void (*avm_highbd_sad4x4x4d)(const uint16_t* src_ptr, int src_stride, const uint16_t* const ref_ptr[], int ref_stride, uint32_t* sad_array);
-RTCD_EXTERN void (*avm_highbd_sad4x8x4d)(const uint16_t* src_ptr, int src_stride, const uint16_t* const ref_ptr[], int ref_stride, uint32_t* sad_array);
-RTCD_EXTERN void (*avm_highbd_sad4x16x4d)(const uint16_t* src_ptr, int src_stride, const uint16_t* const ref_ptr[], int ref_stride, uint32_t* sad_array);
-RTCD_EXTERN void (*avm_highbd_sad4x32x4d)(const uint16_t* src_ptr, int src_stride, const uint16_t* const ref_ptr[], int ref_stride, uint32_t* sad_array);
+RTCD_EXTERN void (*avm_highbd_sad16x4x4d)(const uint16_t* src_ptr, int src_stride, const uint16_t* const ref_ptr[],
+                                          int ref_stride, uint32_t* sad_array);
+RTCD_EXTERN void (*avm_highbd_sad16x8x4d)(const uint16_t* src_ptr, int src_stride, const uint16_t* const ref_ptr[],
+                                          int ref_stride, uint32_t* sad_array);
+RTCD_EXTERN void (*avm_highbd_sad16x16x4d)(const uint16_t* src_ptr, int src_stride, const uint16_t* const ref_ptr[],
+                                           int ref_stride, uint32_t* sad_array);
+RTCD_EXTERN void (*avm_highbd_sad16x32x4d)(const uint16_t* src_ptr, int src_stride, const uint16_t* const ref_ptr[],
+                                           int ref_stride, uint32_t* sad_array);
+RTCD_EXTERN void (*avm_highbd_sad16x64x4d)(const uint16_t* src_ptr, int src_stride, const uint16_t* const ref_ptr[],
+                                           int ref_stride, uint32_t* sad_array);
+RTCD_EXTERN void (*avm_highbd_sad32x4x4d)(const uint16_t* src_ptr, int src_stride, const uint16_t* const ref_ptr[],
+                                          int ref_stride, uint32_t* sad_array);
+RTCD_EXTERN void (*avm_highbd_sad32x8x4d)(const uint16_t* src_ptr, int src_stride, const uint16_t* const ref_ptr[],
+                                          int ref_stride, uint32_t* sad_array);
+RTCD_EXTERN void (*avm_highbd_sad32x16x4d)(const uint16_t* src_ptr, int src_stride, const uint16_t* const ref_ptr[],
+                                           int ref_stride, uint32_t* sad_array);
+RTCD_EXTERN void (*avm_highbd_sad32x32x4d)(const uint16_t* src_ptr, int src_stride, const uint16_t* const ref_ptr[],
+                                           int ref_stride, uint32_t* sad_array);
+RTCD_EXTERN void (*avm_highbd_sad32x64x4d)(const uint16_t* src_ptr, int src_stride, const uint16_t* const ref_ptr[],
+                                           int ref_stride, uint32_t* sad_array);
+RTCD_EXTERN void (*avm_highbd_sad64x8x4d)(const uint16_t* src_ptr, int src_stride, const uint16_t* const ref_ptr[],
+                                          int ref_stride, uint32_t* sad_array);
+RTCD_EXTERN void (*avm_highbd_sad64x16x4d)(const uint16_t* src_ptr, int src_stride, const uint16_t* const ref_ptr[],
+                                           int ref_stride, uint32_t* sad_array);
+RTCD_EXTERN void (*avm_highbd_sad64x32x4d)(const uint16_t* src_ptr, int src_stride, const uint16_t* const ref_ptr[],
+                                           int ref_stride, uint32_t* sad_array);
+RTCD_EXTERN void (*avm_highbd_sad64x64x4d)(const uint16_t* src_ptr, int src_stride, const uint16_t* const ref_ptr[],
+                                           int ref_stride, uint32_t* sad_array);
+RTCD_EXTERN void (*avm_highbd_sad64x128x4d)(const uint16_t* src_ptr, int src_stride, const uint16_t* const ref_ptr[],
+                                            int ref_stride, uint32_t* sad_array);
+RTCD_EXTERN void (*avm_highbd_sad8x4x4d)(const uint16_t* src_ptr, int src_stride, const uint16_t* const ref_ptr[],
+                                         int ref_stride, uint32_t* sad_array);
+RTCD_EXTERN void (*avm_highbd_sad8x8x4d)(const uint16_t* src_ptr, int src_stride, const uint16_t* const ref_ptr[],
+                                         int ref_stride, uint32_t* sad_array);
+RTCD_EXTERN void (*avm_highbd_sad8x16x4d)(const uint16_t* src_ptr, int src_stride, const uint16_t* const ref_ptr[],
+                                          int ref_stride, uint32_t* sad_array);
+RTCD_EXTERN void (*avm_highbd_sad8x32x4d)(const uint16_t* src_ptr, int src_stride, const uint16_t* const ref_ptr[],
+                                          int ref_stride, uint32_t* sad_array);
+RTCD_EXTERN void (*avm_highbd_sad8x64x4d)(const uint16_t* src_ptr, int src_stride, const uint16_t* const ref_ptr[],
+                                          int ref_stride, uint32_t* sad_array);
+RTCD_EXTERN void (*avm_highbd_sad128x64x4d)(const uint16_t* src_ptr, int src_stride, const uint16_t* const ref_ptr[],
+                                            int ref_stride, uint32_t* sad_array);
+RTCD_EXTERN void (*avm_highbd_sad128x128x4d)(const uint16_t* src_ptr, int src_stride, const uint16_t* const ref_ptr[],
+                                             int ref_stride, uint32_t* sad_array);
+RTCD_EXTERN void (*avm_highbd_sad128x256x4d)(const uint16_t* src_ptr, int src_stride, const uint16_t* const ref_ptr[],
+                                             int ref_stride, uint32_t* sad_array);
+RTCD_EXTERN void (*avm_highbd_sad256x128x4d)(const uint16_t* src_ptr, int src_stride, const uint16_t* const ref_ptr[],
+                                             int ref_stride, uint32_t* sad_array);
+RTCD_EXTERN void (*avm_highbd_sad256x256x4d)(const uint16_t* src_ptr, int src_stride, const uint16_t* const ref_ptr[],
+                                             int ref_stride, uint32_t* sad_array);
+RTCD_EXTERN void (*avm_highbd_sad4x4x4d)(const uint16_t* src_ptr, int src_stride, const uint16_t* const ref_ptr[],
+                                         int ref_stride, uint32_t* sad_array);
+RTCD_EXTERN void (*avm_highbd_sad4x8x4d)(const uint16_t* src_ptr, int src_stride, const uint16_t* const ref_ptr[],
+                                         int ref_stride, uint32_t* sad_array);
+RTCD_EXTERN void (*avm_highbd_sad4x16x4d)(const uint16_t* src_ptr, int src_stride, const uint16_t* const ref_ptr[],
+                                          int ref_stride, uint32_t* sad_array);
+RTCD_EXTERN void (*avm_highbd_sad4x32x4d)(const uint16_t* src_ptr, int src_stride, const uint16_t* const ref_ptr[],
+                                          int ref_stride, uint32_t* sad_array);
+uint32_t    av2_get_crc32c_value_c(void* crc_calculator, uint8_t* p, size_t len);
+uint32_t    av2_get_crc32c_value_sse4_2(void* crc_calculator, uint8_t* p, size_t len);
+RTCD_EXTERN uint32_t (*av2_get_crc32c_value)(void* crc_calculator, uint8_t* p, size_t len);
+uint32_t    av2_get_crc32c_rev_value_c(void* crc_calculator, uint8_t* p, size_t len);
+uint32_t    av2_get_crc32c_rev_value_sse4_2(void* crc_calculator, uint8_t* p, size_t len);
+RTCD_EXTERN uint32_t (*av2_get_crc32c_rev_value)(void* crc_calculator, uint8_t* p, size_t len);
 
 unsigned int avm_highbd_sad12x12_avx2(const uint16_t* src_ptr, int src_stride, const uint16_t* ref_ptr, int ref_stride);
 RTCD_EXTERN unsigned int (*avm_highbd_sad12x12)(const uint16_t* src_ptr, int src_stride, const uint16_t* ref_ptr,
