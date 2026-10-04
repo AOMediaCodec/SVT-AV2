@@ -636,7 +636,9 @@ static void ccso_try_chroma_filter(CcsoCtx* ctx, AV2_COMMON* cm, MACROBLOCKD* xd
 
 uint64_t compute_distortion_block_c(const uint16_t* org, const int org_stride, const uint16_t* rec16,
                                     const int rec_stride, const int x, const int y, const int log2_filter_unit_size_y,
-                                    const int log2_filter_unit_size_x, const int height, const int width) {
+                                    const int log2_filter_unit_size_x, const int height, const int width,
+                                    const int bd) {
+    (void)bd;
     int      err;
     uint64_t ssd = 0;
     int      y_offset;
@@ -668,14 +670,14 @@ static void compute_distortion(const uint16_t* org, const int org_stride, const 
                                const int log2_proc_unit_size, const AV2_COMMON* cm, const int subsampling_y,
                                const int subsampling_x, const int height, const int width, uint64_t* distortion_buf,
                                const int distortion_buf_stride, uint64_t* total_distortion) {
-    (void)cm;
+    (void)log2_proc_unit_size;
     (void)subsampling_y;
     (void)subsampling_x;
-    int unit_log2_x = log2_proc_unit_size > log2_filter_unit_size_x ? log2_filter_unit_size_x : log2_proc_unit_size;
+    /*int unit_log2_x = log2_proc_unit_size > log2_filter_unit_size_x ? log2_filter_unit_size_x : log2_proc_unit_size;
     int unit_log2_y = log2_proc_unit_size > log2_filter_unit_size_y ? log2_filter_unit_size_y : log2_proc_unit_size;
     const int unit_size_x = 1 << (unit_log2_x);
     const int unit_size_y = 1 << (unit_log2_y);
-    /*const int blk_size_x  = (1 << log2_filter_unit_size_x);
+    const int blk_size_x  = (1 << log2_filter_unit_size_x);
     const int blk_size_y  = (1 << log2_filter_unit_size_y);*/
     for (int y = 0; y < height; y += (1 << log2_filter_unit_size_y)) {
         for (int x = 0; x < width; x += (1 << log2_filter_unit_size_x)) {
@@ -690,38 +692,46 @@ static void compute_distortion(const uint16_t* org, const int org_stride, const 
         continue;
       }*/
             // All unified into pixel size
-            uint64_t        sb_ssd   = 0;
-            const uint16_t* org_unit = org;
-            const uint16_t* rec_unit = rec16;
-            const int       y_end    = AVMMIN(height - y, (1 << log2_filter_unit_size_y));
-            const int       x_end    = AVMMIN(width - x, (1 << log2_filter_unit_size_x));
-            for (int unit_y = 0; unit_y < y_end; unit_y += unit_size_y) {
-                for (int unit_x = 0; unit_x < x_end; unit_x += unit_size_x) {
-                    // skip if unit skip
-                    /*const int mbmi_idx = get_mi_grid_idx(&cm->mi_params,
-                                                         (y + unit_y) >> (MI_SIZE_LOG2 - subsampling_y),
-                                                         (x + unit_x) >> (MI_SIZE_LOG2 - subsampling_x));*/
-                    /*if (cm->bru.enabled &&
-              cm->mi_params.mi_grid_base[mbmi_idx]->sb_active_mode !=
-                  BRU_ACTIVE_SB) {
-            continue;
-          }*/
-                    // skip if unit skip
-                    sb_ssd += compute_distortion_block(org_unit,
-                                                       org_stride,
-                                                       rec_unit,
-                                                       rec_stride,
-                                                       x + unit_x,
-                                                       y + unit_y,
-                                                       unit_log2_y,
-                                                       unit_log2_x,
-                                                       height,
-                                                       width);
-                }
-                // offset org, rec16 here
-                org_unit += (org_stride << unit_log2_x);
-                rec_unit += (rec_stride << unit_log2_x);
+            uint64_t sb_ssd = 0;
+            /*if (cm->bru.enabled) {
+        const uint16_t *org_unit = org;
+        const uint16_t *rec_unit = rec16;
+        const int y_end = AVMMIN(height - y, blk_size_y);
+        const int x_end = AVMMIN(width - x, blk_size_x);
+        for (int unit_y = 0; unit_y < y_end; unit_y += unit_size_y) {
+          for (int unit_x = 0; unit_x < x_end; unit_x += unit_size_x) {
+            // skip if unit skip
+            const int mbmi_idx =
+                get_mi_grid_idx(&cm->mi_params, (y + unit_y) >> v_scale,
+                                (x + unit_x) >> h_scale);
+            if (cm->mi_params.mi_grid_base[mbmi_idx]->sb_active_mode !=
+                BRU_ACTIVE_SB) {
+              continue;
             }
+            // skip if unit skip
+            sb_ssd += compute_distortion_block(
+                org_unit, org_stride, rec_unit, rec_stride, x + unit_x,
+                y + unit_y, unit_log2_y, unit_log2_x, height, width,
+                cm->seq_params.bit_depth);
+          }
+          // offset org, rec16 here
+          org_unit += (org_stride << unit_log2_x);
+          rec_unit += (rec_stride << unit_log2_x);
+        }
+      } else {*/
+            // BRU is disabled: the whole CCSO filter unit at once
+            sb_ssd = compute_distortion_block(org,
+                                              org_stride,
+                                              rec16,
+                                              rec_stride,
+                                              x,
+                                              y,
+                                              log2_filter_unit_size_y,
+                                              log2_filter_unit_size_x,
+                                              height,
+                                              width,
+                                              cm->seq_params.bit_depth);
+            //}
             const uint64_t ssd = sb_ssd;
             distortion_buf[(y >> log2_filter_unit_size_y) * distortion_buf_stride + (x >> log2_filter_unit_size_x)] =
                 ssd;
