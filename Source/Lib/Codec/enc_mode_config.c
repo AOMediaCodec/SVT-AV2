@@ -5165,7 +5165,9 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         ctrls->ext_part_rate_th              = 0;
         ctrls->prune_ext_part_none           = 0;
         ctrls->reuse_prev_partition          = 0;
+        ctrls->adaptive_partition_search_order = 0;
         ctrls->prune_ext_part_rect           = 0;
+        ctrls->ext_recur_depth_level           = 0;
         ctrls->dist_exit_th                  = 2;
         ctrls->rate_exit_th                  = 2500;
         ctrls->use_split_only                = 1;
@@ -5187,7 +5189,9 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         ctrls->ext_part_rate_th              = 0;
         ctrls->prune_ext_part_none           = 0;
         ctrls->reuse_prev_partition          = 0;
+        ctrls->adaptive_partition_search_order = 0;
         ctrls->prune_ext_part_rect           = 0;
+        ctrls->ext_recur_depth_level           = 0;
         ctrls->dist_exit_th                  = 0;
         ctrls->rate_exit_th                  = 0;
         ctrls->use_split_only                = 0;
@@ -5209,7 +5213,9 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         ctrls->ext_part_rate_th              = 10;
         ctrls->prune_ext_part_none           = 1;
         ctrls->reuse_prev_partition          = 1;
+        ctrls->adaptive_partition_search_order = 1;
         ctrls->prune_ext_part_rect           = 1;
+        ctrls->ext_recur_depth_level           = 1;
         ctrls->dist_exit_th                  = 150;
         ctrls->rate_exit_th                  = 2500;
         ctrls->use_split_only                = 1;
@@ -5231,6 +5237,8 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         ctrls->ext_part_rate_th              = 10;
         ctrls->prune_ext_part_none           = 1;
         ctrls->reuse_prev_partition          = 1;
+        ctrls->adaptive_partition_search_order = 1;
+        ctrls->ext_recur_depth_level           = 1;
         ctrls->dist_exit_th                  = 150;
         ctrls->rate_exit_th                  = 2500;
         ctrls->use_split_only                = 1;
@@ -5252,6 +5260,8 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         ctrls->ext_part_rate_th              = 10;
         ctrls->prune_ext_part_none           = 1;
         ctrls->reuse_prev_partition          = 1;
+        ctrls->adaptive_partition_search_order = 1;
+        ctrls->ext_recur_depth_level           = 1;
         ctrls->dist_exit_th                  = 300;
         ctrls->rate_exit_th                  = 3000;
         ctrls->use_split_only                = 1;
@@ -5273,6 +5283,8 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         ctrls->ext_part_rate_th              = 10;
         ctrls->prune_ext_part_none           = 1;
         ctrls->reuse_prev_partition          = 1;
+        ctrls->adaptive_partition_search_order = 1;
+        ctrls->ext_recur_depth_level           = 1;
         ctrls->dist_exit_th                  = 300;
         ctrls->rate_exit_th                  = 3000;
         ctrls->use_split_only                = 1;

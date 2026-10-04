@@ -64,6 +64,7 @@
 #include "avm_compat/av2/common/av2_loopfilter.h"
 #include "avm_compat/av2/common/quant_common.h"
 #include "avm_compat/av2/encoder/partition_search.h"
+#include "coding_loop.h"
 
 // static double get_partition_size_multiplier(BLOCK_SIZE bsize) {
 //   switch (bsize) {
@@ -5453,97 +5454,97 @@ static AVM_INLINE bool node_uses_vert(const PC_TREE *pc_tree) {
 //   return max_depth;
 // }
 //
-// static AVM_INLINE bool try_none_after_rect(
-//     const MACROBLOCKD *xd, const CommonModeInfoParams *mi_params,
-//     BLOCK_SIZE bsize, int mi_row, int mi_col) {
-//   if (!is_partition_point(bsize)) {
-//     return false;
-//   }
-//   const int tree_idx = av2_get_sdp_idx(xd->tree_type);
-//   // This speed feature is not applicable if either the above or left block is
-//   // unavailable.
-//   if (tree_idx == 0 && !(xd->up_available && xd->left_available)) {
-//     return false;
-//   }
-//   if (tree_idx == 1 &&
-//       !(xd->chroma_up_available && xd->chroma_left_available)) {
-//     return false;
-//   }
-//   // Scan for the maximum and minimum dimension of the above and left blocks.
-//   const int mi_stride = xd->mi_stride;
-//   int min_left_dim_log2 = INT_MAX, min_above_dim_log2 = INT_MAX;
-//   int max_left_dim_log2 = 0, max_above_dim_log2 = 0;
-//   const int mi_height =
-//       AVMMIN(mi_size_high[bsize], mi_params->mi_rows - mi_row);
-//   const int mi_width = AVMMIN(mi_size_wide[bsize], mi_params->mi_cols - mi_col);
-//   for (int row = 0; row < mi_height;) {
-//     const MB_MODE_INFO *mi = xd->mi[row * mi_stride - 1];
-//     const BLOCK_SIZE left_bsize = mi->sb_type[tree_idx];
+static AVM_INLINE bool try_none_after_rect(
+    const MACROBLOCKD *xd, const CommonModeInfoParams *mi_params,
+    BLOCK_SIZE bsize, int mi_row, int mi_col) {
+  if (!is_partition_point(bsize)) {
+    return false;
+  }
+  const int tree_idx = av2_get_sdp_idx(xd->tree_type);
+  // This speed feature is not applicable if either the above or left block is
+  // unavailable.
+  if (tree_idx == 0 && !(xd->up_available && xd->left_available)) {
+    return false;
+  }
+  if (tree_idx == 1 &&
+      !(xd->chroma_up_available && xd->chroma_left_available)) {
+    return false;
+  }
+  // Scan for the maximum and minimum dimension of the above and left blocks.
+  const int mi_stride = xd->mi_stride;
+  int min_left_dim_log2 = INT_MAX, min_above_dim_log2 = INT_MAX;
+  int max_left_dim_log2 = 0, max_above_dim_log2 = 0;
+  const int mi_height =
+      AVMMIN(mi_size_high[bsize], mi_params->mi_rows - mi_row);
+  const int mi_width = AVMMIN(mi_size_wide[bsize], mi_params->mi_cols - mi_col);
+  for (int row = 0; row < mi_height;) {
+    const MB_MODE_INFO *mi = xd->mi[row * mi_stride - 1];
+    const BLOCK_SIZE left_bsize = mi->sb_type[tree_idx];
+
+    min_left_dim_log2 =
+        AVMMIN(min_left_dim_log2, mi_size_high_log2[left_bsize]);
+    max_left_dim_log2 =
+        AVMMAX(max_left_dim_log2, mi_size_high_log2[left_bsize]);
+    const int row_step =
+        tree_idx == 0
+            ? mi_size_high[left_bsize] - AVMMAX(mi_row - mi->mi_row_start, 0)
+            : mi_size_high[left_bsize] -
+                  AVMMAX(mi_row - mi->chroma_mi_row_start, 0);
+    row += row_step;
+    assert(row_step > 0);
+  }
+  for (int col = 0; col < mi_width;) {
+    const MB_MODE_INFO *mi = xd->mi[-1 * mi_stride + col];
+    const BLOCK_SIZE above_bsize = mi->sb_type[tree_idx];
+
+    min_above_dim_log2 =
+        AVMMIN(min_above_dim_log2, mi_size_wide_log2[above_bsize]);
+    max_above_dim_log2 =
+        AVMMAX(max_above_dim_log2, mi_size_wide_log2[above_bsize]);
+    const int col_step =
+        tree_idx == 0
+            ? mi_size_wide[above_bsize] - AVMMAX(mi_col - mi->mi_col_start, 0)
+            : mi_size_wide[above_bsize] -
+                  AVMMAX(mi_col - mi->chroma_mi_col_start, 0);
+    col += col_step;
+    assert(col_step > 0);
+  }
+  // Delay the search for partition none if the above width and left height
+  // are not bigger than the current block dimension AND at least one of the
+  // dimensions if smaller than the current block by a factor of 4.
+  if ((mi_size_high_log2[bsize] > max_left_dim_log2 + 1 &&
+       mi_size_wide_log2[bsize] >= min_above_dim_log2) ||
+      (mi_size_wide_log2[bsize] > max_above_dim_log2 + 1 &&
+       mi_size_high_log2[bsize] >= min_left_dim_log2)) {
+    return true;
+  }
+  return false;
+}
 //
-//     min_left_dim_log2 =
-//         AVMMIN(min_left_dim_log2, mi_size_high_log2[left_bsize]);
-//     max_left_dim_log2 =
-//         AVMMAX(max_left_dim_log2, mi_size_high_log2[left_bsize]);
-//     const int row_step =
-//         tree_idx == 0
-//             ? mi_size_high[left_bsize] - AVMMAX(mi_row - mi->mi_row_start, 0)
-//             : mi_size_high[left_bsize] -
-//                   AVMMAX(mi_row - mi->chroma_mi_row_start, 0);
-//     row += row_step;
-//     assert(row_step > 0);
-//   }
-//   for (int col = 0; col < mi_width;) {
-//     const MB_MODE_INFO *mi = xd->mi[-1 * mi_stride + col];
-//     const BLOCK_SIZE above_bsize = mi->sb_type[tree_idx];
-//
-//     min_above_dim_log2 =
-//         AVMMIN(min_above_dim_log2, mi_size_wide_log2[above_bsize]);
-//     max_above_dim_log2 =
-//         AVMMAX(max_above_dim_log2, mi_size_wide_log2[above_bsize]);
-//     const int col_step =
-//         tree_idx == 0
-//             ? mi_size_wide[above_bsize] - AVMMAX(mi_col - mi->mi_col_start, 0)
-//             : mi_size_wide[above_bsize] -
-//                   AVMMAX(mi_col - mi->chroma_mi_col_start, 0);
-//     col += col_step;
-//     assert(col_step > 0);
-//   }
-//   // Delay the search for partition none if the above width and left height
-//   // are not bigger than the current block dimension AND at least one of the
-//   // dimensions if smaller than the current block by a factor of 4.
-//   if ((mi_size_high_log2[bsize] > max_left_dim_log2 + 1 &&
-//        mi_size_wide_log2[bsize] >= min_above_dim_log2) ||
-//       (mi_size_wide_log2[bsize] > max_above_dim_log2 + 1 &&
-//        mi_size_high_log2[bsize] >= min_left_dim_log2)) {
-//     return true;
-//   }
-//   return false;
-// }
-//
-// /*!\brief Prune partition none based on split, rect results */
-// static AVM_INLINE void prune_none_after_rect(
-//     PartitionSearchState *part_search_state, const PC_TREE *pc_tree) {
-//   if (!part_search_state->found_best_partition) return;
-//
-//   const PARTITION_TYPE cur_best_partition = pc_tree->partitioning;
-//   PC_TREE *const *tree = NULL;
-//   int num_sub_parts = 0;
-//   if (cur_best_partition == PARTITION_SPLIT ||
-//       cur_best_partition == PARTITION_HORZ ||
-//       cur_best_partition == PARTITION_VERT) {
-//     tree = get_child_pc_trees(pc_tree, cur_best_partition, pc_tree->region_type,
-//                               &num_sub_parts);
-//   } else {
-//     assert(0 &&
-//            "Unexpected best partition type in prune_none_with_rect_results.");
-//   }
-//   // Give up on PARTITION_NONE if either of the subtrees decided to split
-//   // further.
-//   for (int idx = 0; idx < num_sub_parts && tree[idx]; ++idx) {
-//     part_search_state->prune_partition[PARTITION_NONE] |=
-//         tree[idx]->partitioning != PARTITION_NONE;
-//   }
-// }
+/*!\brief Prune partition none based on split, rect results */
+static AVM_INLINE void prune_none_after_rect(
+    bool *prune_partition, bool found_best_partition, const PC_TREE *pc_tree) {
+  if (!found_best_partition) return;
+
+  const PARTITION_TYPE cur_best_partition = pc_tree->partition;
+  PC_TREE *const *tree = NULL;
+  int num_sub_parts = 0;
+  if (cur_best_partition == PARTITION_SPLIT ||
+      cur_best_partition == PARTITION_HORZ ||
+      cur_best_partition == PARTITION_VERT) {
+    tree = pc_tree->split[cur_best_partition];
+    num_sub_parts = svt_aom_num_av2_partition_subblocks(cur_best_partition);
+  } else {
+    assert(0 &&
+           "Unexpected best partition type in prune_none_with_rect_results.");
+  }
+  // Give up on PARTITION_NONE if either of the subtrees decided to split
+  // further.
+  for (int idx = 0; idx < num_sub_parts && tree[idx]; ++idx) {
+    prune_partition[PARTITION_NONE] |=
+        tree[idx]->partition != PARTITION_NONE;
+  }
+}
 //
 // /*!\brief Prune partitions based on split results */
 // static void prune_partitions_after_split(
@@ -5609,29 +5610,29 @@ static AVM_INLINE bool node_uses_vert(const PC_TREE *pc_tree) {
 //          pc_tree->parent->region_type == MIXED_INTER_INTRA_REGION;
 // }
 //
-// static AVM_INLINE int get_ext_partitions_recur_depth(
-//     const PARTITION_SPEED_FEATURES *const part_sf, BLOCK_SIZE bsize,
-//     int max_recursion_depth, bool uneven_4way) {
-//   const uint16_t bw = block_size_wide[bsize];
-//   const uint16_t bh = block_size_high[bsize];
-//   const int level = part_sf->ext_recur_depth_level;
-//   int recur_depth_val;
-//
-//   if (level == 0) {
-//     recur_depth_val = INT_MAX;
-//   } else if (level == 1) {
-//     recur_depth_val = (bw * bh) > 1024 ? 2 : INT_MAX;
-//   } else {
-//     assert(level == 2);
-//     recur_depth_val = 1;
-//   }
-//   if (uneven_4way && part_sf->uneven_4way_recur_depth_level &&
-//       (bw < 64 || bh < 64)) {
-//     recur_depth_val = 1;
-//   }
-//
-//   return AVMMIN(max_recursion_depth - 1, recur_depth_val);
-// }
+static AVM_INLINE int get_ext_partitions_recur_depth(
+    const PartitionCtrls *const part_sf, BLOCK_SIZE bsize,
+    int max_recursion_depth, bool uneven_4way) {
+  const uint16_t bw = block_size_wide[bsize];
+  const uint16_t bh = block_size_high[bsize];
+  const int level = part_sf->ext_recur_depth_level;
+  int recur_depth_val;
+
+  if (level == 0) {
+    recur_depth_val = INT_MAX;
+  } else if (level == 1) {
+    recur_depth_val = (bw * bh) > 1024 ? 2 : INT_MAX;
+  } else {
+    assert(level == 2);
+    recur_depth_val = 1;
+  }
+  if (uneven_4way && part_sf->uneven_4way_recur_depth_level &&
+      (bw < 64 || bh < 64)) {
+    recur_depth_val = 1;
+  }
+
+  return AVMMIN(max_recursion_depth - 1, recur_depth_val);
+}
 //
 // #if CONFIG_ML_PART_SPLIT
 //
@@ -6508,4 +6509,37 @@ void svt_av2_prune_ext_part_rect(const AV2_COMMON* cm, const PC_TREE* pc_tree, P
     }
     prune[0] = !node_uses_horz(sub0) && !node_uses_horz(sub1);
     prune[1] = !node_uses_vert(sub0) && !node_uses_vert(sub1);
+}
+
+bool svt_av2_try_none_after_rect(MACROBLOCKD* xd, const AV2_COMMON* cm, BLOCK_SIZE bsize, int mi_row, int mi_col) {
+    MB_MODE_INFO** const mi             = xd->mi;
+    const int            mi_stride      = xd->mi_stride;
+    const bool           up_available   = xd->up_available;
+    const bool           left_available = xd->left_available;
+    const TREE_TYPE      tree_type      = xd->tree_type;
+    xd->tree_type                       = SHARED_PART;
+    xd->mi_stride                       = cm->mi_params.mi_stride;
+    xd->mi                              = cm->mi_params.mi_grid_base + get_mi_grid_idx(&cm->mi_params, mi_row, mi_col);
+    xd->up_available                    = mi_row > xd->tile.mi_row_start;
+    xd->left_available                  = mi_col > xd->tile.mi_col_start;
+    const bool none_after_rect          = try_none_after_rect(xd, &cm->mi_params, bsize, mi_row, mi_col);
+    xd->mi                              = mi;
+    xd->mi_stride                       = mi_stride;
+    xd->up_available                    = up_available;
+    xd->left_available                  = left_available;
+    xd->tree_type                       = tree_type;
+    return none_after_rect;
+}
+
+bool svt_av2_prune_none_after_rect(const PC_TREE* pc_tree, PARTITION_TYPE best_partition) {
+    bool    prune_partition[ALL_PARTITION_TYPES] = {0};
+    PC_TREE best_tree                            = *pc_tree;
+    best_tree.partition = best_partition;
+    prune_none_after_rect(prune_partition, best_partition != PARTITION_INVALID, &best_tree);
+    return prune_partition[PARTITION_NONE];
+}
+
+int svt_av2_get_ext_partitions_recur_depth(const PartitionCtrls* part_ctrls, BLOCK_SIZE bsize, int max_recursion_depth,
+                                           bool uneven_4way) {
+    return get_ext_partitions_recur_depth(part_ctrls, bsize, max_recursion_depth, uneven_4way);
 }

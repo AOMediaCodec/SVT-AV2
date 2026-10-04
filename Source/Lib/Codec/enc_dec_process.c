@@ -1944,8 +1944,13 @@ SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
                                 pcs, md_ctx, MD_NEIGHBOR_ARRAY_INDEX, MD_NEIGHBOR_ARRAY_PD_SAVE, md_ctx->pc_tree);
 
                             svt_aom_init_sb_data(scs, pcs, md_ctx);
-                            svt_av2_pick_partition(
-                                pcs, md_ctx, md_ctx->pc_tree, md_ctx->sb_origin_y >> 2, md_ctx->sb_origin_x >> 2, 0);
+                            svt_av2_pick_partition(pcs,
+                                                   md_ctx,
+                                                   md_ctx->pc_tree,
+                                                   md_ctx->sb_origin_y >> 2,
+                                                   md_ctx->sb_origin_x >> 2,
+                                                   0,
+                                                   INT_MAX);
 
                             // Record PD_PASS_0 decision info for PD_PASS_1.
                             svt_aom_record_pd0_info(ppcs->av2_cm, md_ctx, md_ctx->pc_tree);
@@ -1972,8 +1977,13 @@ SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
                         md_ctx->pd_pass = PD_PASS_1;
                         sig_deriv_enc_dec(scs, pcs, md_ctx);
                         svt_aom_init_sb_data(scs, pcs, md_ctx);
-                        svt_av2_pick_partition(
-                            pcs, md_ctx, md_ctx->pc_tree, md_ctx->sb_origin_y >> 2, md_ctx->sb_origin_x >> 2, 0);
+                        svt_av2_pick_partition(pcs,
+                                               md_ctx,
+                                               md_ctx->pc_tree,
+                                               md_ctx->sb_origin_y >> 2,
+                                               md_ctx->sb_origin_x >> 2,
+                                               0,
+                                               INT_MAX);
                         // Check that the first partition isn't invalid. A valid first partition doesn't guarantee
                         // the whole tree is valid, but will catch an obviously wrong tree.
                         assert(md_ctx->pc_tree->partition != PARTITION_INVALID);

@@ -46,6 +46,7 @@
 #include "avm_compat/av2/common/pred_common.h"
 #include "avm_compat/av2/common/mvref_common.h"
 #include "avm_compat/av2/common/reconinter.h"
+#include "avm_compat/av2/common/bru.h"
 #include "avm_compat/av2/encoder/encodemv.h"
 #include "avm_compat/av2/encoder/partition_search.h"
 
@@ -4464,8 +4465,13 @@ static bool is_valid_av2_split_partition(PictureControlSet* pcs, ModeDecisionCon
                                          const PARTITION_TYPE best_partition, const bool prune_ext_rect[2],
                                          const int partition_rates[ALL_PARTITION_TYPES], bool use_pd0_info,
                                          const bool pd0_partition_allowed[ALL_PARTITION_TYPES],
-                                         int pd0_allowed_part_count, PARTITION_TYPE prev_partition) {
+                                         int pd0_allowed_part_count, int max_recursion_depth,
+                                         PARTITION_TYPE prev_partition) {
     if (!partition_allowed[partition]) {
+        return false;
+    }
+    // a block with no recursion depth left may only be coded whole
+    if (max_recursion_depth == 0 && partition != PARTITION_NONE) {
         return false;
     }
 
@@ -4637,7 +4643,7 @@ static uint8_t* prev_partition_entry(ModeDecisionContext* ctx, const PC_TREE* pc
 }
 
 bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_TREE* pc_tree, int mi_row, int mi_col,
-                            int parent_partition_rate) {
+                            int parent_partition_rate, int max_recursion_depth) {
     AV2_COMMON*  cm      = pcs->ppcs->av2_cm;
     MACROBLOCKD* xd      = &ctx->av2x->e_mbd;
     const int    mi_rows = cm->mi_params.mi_rows;
@@ -4700,7 +4706,20 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
     // clean state needed to reset before trying the next shape.
     svt_aom_copy_neighbour_arrays(pcs, ctx, MD_NEIGHBOR_ARRAY_INDEX, scratch_na_idx, pc_tree);
     bool prune_ext_rect[2] = {false, false};
-    for (PARTITION_TYPE partition = PARTITION_NONE; partition < ALL_PARTITION_TYPES; partition++) {
+    // NONE moves after HORZ/VERT for a block whose partition is not forced
+    const bool forced_partition = allowed_part_count == 1 || (use_pd0_info && pd0_allowed_part_count == 1) ||
+        prev_partition != PARTITION_INVALID;
+    const bool search_none_after_rect = ctx->part_ctrls.adaptive_partition_search_order && !forced_partition &&
+        bru_is_sb_active(cm, mi_col, mi_row) && svt_av2_try_none_after_rect(xd, cm, pc_tree->bsize, mi_row, mi_col);
+    for (int part_idx = 0; part_idx < ALL_PARTITION_TYPES; part_idx++) {
+        const PARTITION_TYPE partition = !search_none_after_rect ? (PARTITION_TYPE)part_idx
+            : part_idx < PARTITION_VERT                          ? (PARTITION_TYPE)(part_idx + 1)
+            : part_idx == PARTITION_VERT                         ? PARTITION_NONE
+                                                                 : (PARTITION_TYPE)part_idx;
+        if (partition == PARTITION_NONE && search_none_after_rect &&
+            svt_av2_prune_none_after_rect(pc_tree, best_partition)) {
+            continue;
+        }
         // both 3-way prunes come from the best NONE/HORZ/VERT shape, before HORZ_3 is searched
         if (partition == PARTITION_HORZ_3 && ctx->part_ctrls.prune_ext_part_rect) {
             svt_av2_prune_ext_part_rect(cm, pc_tree, best_partition, prune_ext_rect);
@@ -4721,12 +4740,18 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
                                           use_pd0_info,
                                           pd0_partition_allowed,
                                           pd0_allowed_part_count,
+                                          max_recursion_depth,
                                           prev_partition)) {
             continue;
         }
         pc_tree->partition = partition;
         int     partition_rate = partition_rates[partition];
         int64_t partition_cost = RDCOST(full_lambda, partition_rate, 0);
+        // sub-blocks go one level down; extended shapes get the capped depth of get_ext_partitions_recur_depth()
+        const int sub_recursion_depth = partition >= PARTITION_HORZ_3 && partition < PARTITION_SPLIT
+            ? svt_av2_get_ext_partitions_recur_depth(
+                  &ctx->part_ctrls, pc_tree->bsize, max_recursion_depth, partition >= PARTITION_HORZ_4A)
+            : max_recursion_depth - 1;
 
         bool      valid_partition = true;
         const int sub_blocks      = svt_aom_num_av2_partition_subblocks(partition);
@@ -4829,7 +4854,8 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
                                                                    pc_tree->split[partition][i],
                                                                    mi_row + mi_row_offset,
                                                                    mi_col + mi_col_offset,
-                                                                   partition_rate);
+                                                                   partition_rate,
+                                                                   sub_recursion_depth);
 
                 if (!valid_subblock) {
                     // If subblock is invalid, then suit processing this partition (all subblocks must
