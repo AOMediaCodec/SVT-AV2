@@ -59,7 +59,27 @@ static void ccso_wrap_yv12(YV12_BUFFER_CONFIG* y, AV2_COMMON* cm, uint16_t* cons
 
 static bool ccso_frame_enabled(AV2_COMMON* av2cm) {
     return !av2cm->features.coded_lossless && !av2cm->bru.frame_inactive_flag &&
-        !av2cm->bridge_frame_info.is_bridge_frame && av2cm->seq_params.enable_ccso;
+        !av2cm->bridge_frame_info.is_bridge_frame && av2cm->features.tip_frame_mode != TIP_FRAME_AS_OUTPUT &&
+        av2cm->seq_params.enable_ccso;
+}
+
+// Allocate per-plane CCSO unit on/off maps (sb_filter_control) of a frame buffer's CcsoInfo. Allocated once per buffer
+// and reused for every frame.
+SvtErrorType svt_aom_ccso_alloc_frame_info(CcsoInfo* info, uint32_t mi_rows, uint32_t mi_cols) {
+    const int    min_unit_mi = 1 << (6 - MI_SIZE_LOG2);
+    const size_t count       = (size_t)((mi_rows + min_unit_mi - 1) / min_unit_mi) *
+        ((mi_cols + min_unit_mi - 1) / min_unit_mi);
+    for (int pli = 0; pli < 3; pli++) {
+        SVT_FREE(info->sb_filter_control[pli]);
+        SVT_CALLOC_ARRAY(info->sb_filter_control[pli], count);
+    }
+    return SVT_ErrorNone;
+}
+
+void svt_aom_ccso_free_frame_info(CcsoInfo* info) {
+    for (int pli = 0; pli < 3; pli++) {
+        SVT_FREE(info->sb_filter_control[pli]);
+    }
 }
 
 /*
@@ -109,6 +129,7 @@ void svt_aom_ccso_free_pcs_buffers(PictureControlSet* pcs) {
         SVT_FREE(pcs->ccso_rec_uv[pli]);
         SVT_FREE(pcs->ccso_org_uv[pli]);
     }
+    svt_aom_ccso_free_frame_info(&pcs->avm_ref_buf.ccso_info);
 }
 
 /*
@@ -123,6 +144,12 @@ void svt_av2_ccso_search_and_frame(SequenceControlSet* scs, PictureControlSet* p
     bool                     is_16bit = scs->is_16bit_pipeline;
 
     if (!ccso_frame_enabled(av2cm) || !pcs->ccso_ext_rec_y) {
+        // CCSO not enabled for this frame and so later frames must not reuse its filters
+        if (av2cm->cur_frame) {
+            for (int pli = 0; pli < CCSO_NUM_COMPONENTS; pli++) {
+                av2cm->cur_frame->ccso_info.ccso_enable[pli] = 0;
+            }
+        }
         return;
     }
 
@@ -184,16 +211,16 @@ void svt_av2_ccso_search_and_frame(SequenceControlSet* scs, PictureControlSet* p
     }
 
     // 3. Search + apply CCSO
-    CcsoInfo cur_frame_ccso_info;
-    memset(&cur_frame_ccso_info, 0, sizeof(cur_frame_ccso_info));
+    CcsoInfo* cur_frame_ccso_info = &av2cm->cur_frame->ccso_info;
 
     const int  full_lambda            = av2_compute_rd_mult(av2cm, frm_hdr->quantization_params.base_q_idx);
     const bool ccso_early_termination = pcs->ppcs->ccso_ctrls.ccso_early_termination;
     const bool ccso_luma_bypass       = pcs->ppcs->ccso_ctrls.ccso_luma_bypass;
+    const bool ccso_param_reuse       = pcs->ppcs->ccso_ctrls.ccso_param_reuse;
     ccso_search(av2cm,
                 xd,
                 &recon16,
-                &cur_frame_ccso_info,
+                cur_frame_ccso_info,
                 full_lambda,
                 pcs->ccso_ext_rec_y,
                 rec_uv,
@@ -201,6 +228,7 @@ void svt_av2_ccso_search_and_frame(SequenceControlSet* scs, PictureControlSet* p
                 (bool)frm_hdr->error_resilient_mode,
                 ccso_early_termination,
                 ccso_luma_bypass,
+                ccso_param_reuse,
                 &pcs->ccso_ctx);
 
     ccso_frame(&recon16, av2cm, xd, pcs->ccso_ext_rec_y);
@@ -230,9 +258,6 @@ void svt_av2_ccso_search_and_frame(SequenceControlSet* scs, PictureControlSet* p
 #endif
 
     // rec_uv/org_uv are persistent on pcs (see above) - not freed here.
-    for (int pli = 0; pli < num_planes; pli++) {
-        SVT_FREE(cur_frame_ccso_info.sb_filter_control[pli]);
-    }
 
     // 4. Write the filtered shadow back to SVT's actual recon buffer
     PictureBufferDesc* recon_pic;

@@ -27,6 +27,10 @@ void svt_aom_ccso_free_ext_rec_y(PictureControlSet* pcs);
 
 void svt_aom_ccso_free_pcs_buffers(PictureControlSet* pcs);
 
+// Allocate / free the per-plane CCSO unit on/off maps of a frame buffer's CcsoInfo
+SvtErrorType svt_aom_ccso_alloc_frame_info(CcsoInfo* info, uint32_t mi_rows, uint32_t mi_cols);
+void         svt_aom_ccso_free_frame_info(CcsoInfo* info);
+
 // Search + apply CCSO for the whole frame. Called after svt_av2_cdef_frame()
 // ordering (CDEF search -> CDEF frame -> CCSO search -> CCSO frame -> restoration).
 void svt_av2_ccso_search_and_frame(struct SequenceControlSet* scs, PictureControlSet* pcs, void* xd);

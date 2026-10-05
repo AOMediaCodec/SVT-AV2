@@ -1411,6 +1411,9 @@ void svt_av2_tip_prepare_output_state(AV2_COMMON *cm) {
     cm->gdf_info.gdf_mode = 0;
     for (int p = 0; p < av2_num_planes(cm); ++p) {
       cm->ccso_info.ccso_enable[p] = 0;
+      // ccso_enable = 0 for TIP-output frames. So clear it here
+      // or a later frame could pick this frame for CCSO reuse.
+      cm->cur_frame->ccso_info.ccso_enable[p] = 0;
       cm->rst_info[p].frame_restoration_type = RESTORE_NONE;
       cm->rst_info[p].frame_filters_on = 0;
       cm->rst_info[p].temporal_pred_flag = 0;

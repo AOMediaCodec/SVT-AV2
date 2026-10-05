@@ -997,11 +997,13 @@ static void svt_aom_set_ccso_ctrls(PictureParentControlSet* ppcs, uint8_t ccso_l
         ctrls->enabled                = 0; // CCSO off
         ctrls->ccso_early_termination = 0; // disable CCSO search early termination
         ctrls->ccso_luma_bypass       = 0; // disable CCSO luma search skip based on chroma decision
+        ctrls->ccso_param_reuse       = 0; // disable CCSO parameters reuse from a reference frame
         break;
     case 1:
         ctrls->enabled                = 1; // CCSO on
         ctrls->ccso_early_termination = 1; // enable CCSO search early termination
         ctrls->ccso_luma_bypass       = 1; // enable CCSO luma search skip based on chroma decision
+        ctrls->ccso_param_reuse       = 1; // enable CCSO parameters reuse from a reference frame
         break;
     default:
         assert(0);
@@ -1025,10 +1027,40 @@ static void svt_aom_set_gdf_ctrls(PictureParentControlSet* ppcs, uint8_t gdf_lev
     }
 }
 
-// Returns the level for CCSO
-static uint8_t svt_aom_get_ccso_level_default(EncMode enc_mode) {
+uint8_t svt_aom_get_ccso_level_default(EncMode enc_mode) {
+#if SHUT_CCSO
+    return 0;
+#endif
     uint8_t ccso_lvl;
     if (enc_mode <= ENC_M1) {
+        ccso_lvl = 1;
+    } else {
+        ccso_lvl = 0;
+    }
+
+    return ccso_lvl;
+}
+
+uint8_t svt_aom_get_ccso_level_allintra(EncMode enc_mode) {
+#if SHUT_CCSO
+    return 0;
+#endif
+    uint8_t ccso_lvl;
+    if (enc_mode <= ENC_MR) {
+        ccso_lvl = 1;
+    } else {
+        ccso_lvl = 0;
+    }
+
+    return ccso_lvl;
+}
+
+uint8_t svt_aom_get_ccso_level_rtc(EncMode enc_mode) {
+#if SHUT_CCSO
+    return 0;
+#endif
+    uint8_t ccso_lvl;
+    if (enc_mode <= ENC_MR) {
         ccso_lvl = 1;
     } else {
         ccso_lvl = 0;
@@ -1573,12 +1605,7 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
 
     svt_aom_set_wn_filter_ctrls(pcs, wn);
 
-    uint8_t ccso_lvl = 0;
-    // If CCSO is enabled at the sequence level, derive the level used for this frame
-    if (pcs->av2_cm->seq_params.enable_ccso) {
-        ccso_lvl = svt_aom_get_ccso_level_default(enc_mode);
-    }
-
+    uint8_t ccso_lvl = svt_aom_get_ccso_level_default(enc_mode);
     svt_aom_set_ccso_ctrls(pcs, ccso_lvl);
 
     const uint8_t gdf_level = svt_aom_get_gdf_level_default(enc_mode, (int8_t)scs->static_config.enable_gdf);
@@ -1723,7 +1750,9 @@ void svt_aom_sig_deriv_multi_processes_rtc(SequenceControlSet* scs, PictureParen
     }
 
     svt_aom_set_wn_filter_ctrls(pcs, wn);
-    svt_aom_set_ccso_ctrls(pcs, 0);
+
+    uint8_t ccso_lvl = svt_aom_get_ccso_level_rtc(enc_mode);
+    svt_aom_set_ccso_ctrls(pcs, ccso_lvl);
 
     const uint8_t gdf_level = svt_aom_get_gdf_level_default(enc_mode, (int8_t)scs->static_config.enable_gdf);
     svt_aom_set_gdf_ctrls(pcs, gdf_level);
@@ -1857,7 +1886,9 @@ void svt_aom_sig_deriv_multi_processes_allintra(SequenceControlSet* scs, Picture
     }
 
     svt_aom_set_wn_filter_ctrls(pcs, wn);
-    svt_aom_set_ccso_ctrls(pcs, 0);
+
+    uint8_t ccso_lvl = svt_aom_get_ccso_level_allintra(enc_mode);
+    svt_aom_set_ccso_ctrls(pcs, ccso_lvl);
 
     const uint8_t gdf_level = svt_aom_get_gdf_level_default(enc_mode, (int8_t)scs->static_config.enable_gdf);
     svt_aom_set_gdf_ctrls(pcs, gdf_level);
