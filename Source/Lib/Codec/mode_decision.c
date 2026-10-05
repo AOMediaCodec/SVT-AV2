@@ -5383,22 +5383,16 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
     // Set TX and coeff-related data
     blk_ptr->block_has_coeff = ((cand_bf->block_has_coeff) > 0) ? true : false;
 
-    blk_ptr->y_has_coeff = cand_bf->y_has_coeff;
-    blk_ptr->u_has_coeff = cand_bf->u_has_coeff;
-    blk_ptr->v_has_coeff = cand_bf->v_has_coeff;
-    svt_memcpy(blk_ptr->tx_type, cand->transform_type, sizeof(blk_ptr->tx_type[0]) * MAX_TXB_COUNT);
     svt_memcpy(blk_ptr->cctx_type, cand->cctx_type, sizeof(blk_ptr->cctx_type[0]) * MAX_TXB_COUNT_UV);
-    blk_ptr->tx_type_uv = cand->transform_type_uv;
     // The map is packed with stride = block width in 4x4 units; only the block's own entries are set.
     svt_memcpy(blk_ptr->tx_type_map,
                cand_bf->tx_type_map,
                (size_t)(ctx->blk_geom->bwidth >> 2) * (ctx->blk_geom->bheight >> 2) * sizeof(blk_ptr->tx_type_map[0]));
     svt_memcpy(blk_ptr->eob_per_tx, cand_bf->eob_per_tx, sizeof(blk_ptr->eob_per_tx));
-    svt_memcpy(&blk_ptr->quant_dc, &cand_bf->quant_dc, sizeof(QuantDcData));
-    // update_ctx_na_from_blk() runs in the recursive re-commit pass, long after this block's decision,
-    // so the entropy context it hands to the neighbor arrays has to live on the block.
+    // update_ctx_na_from_blk() and publish_dc_sign_neighbor_arrays() both run long after this
+    // block's decision, so the entropy context it hands to the neighbor arrays has to live on the
+    // block.
     svt_memcpy(&blk_ptr->ent_ctx, &cand_bf->ent_ctx, sizeof(EntropyCtxData));
-    svt_memcpy(&blk_ptr->eob, &cand_bf->eob, sizeof(EobData));
 
     // If bypassing EncDec, save recon/coeff
     if (ctx->bypass_encdec) {

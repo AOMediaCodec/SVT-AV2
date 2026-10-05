@@ -133,24 +133,6 @@ typedef struct EobData {
 // four 64x64 units, each of which may be split into up to MAX_TX_PARTITIONS transforms.
 #define MAX_TXBS_PER_BLOCK (4 * MAX_TX_PARTITIONS)
 
-typedef struct BobData {
-    uint16_t y[MAX_TXB_COUNT];
-    uint16_t u[MAX_TXB_COUNT_UV];
-    uint16_t v[MAX_TXB_COUNT_UV];
-} BobData;
-
-typedef struct TxbCtxData {
-    uint8_t y[MAX_TXB_COUNT];
-    uint8_t u[MAX_TXB_COUNT_UV];
-    uint8_t v[MAX_TXB_COUNT_UV];
-} TxbCtxData;
-
-typedef struct QuantDcData {
-    uint8_t y[MAX_TXB_COUNT];
-    uint8_t u[MAX_TXB_COUNT_UV];
-    uint8_t v[MAX_TXB_COUNT_UV];
-} QuantDcData;
-
 // The entropy context (cul_level packed with the dc_sign bits) a block leaves behind for its
 // neighbors, per plane: above[] holds one value per 4x4 column, left[] one per 4x4 row, both
 // block-relative. Same layout and length as avm's optimize_ctx::ta/tl, which is where the values come
@@ -180,18 +162,12 @@ typedef struct BlkStruct {
     uint64_t           cost;
     uint64_t           total_rate;
     uint64_t           full_dist;
-    QuantDcData        quant_dc;
     EntropyCtxData     ent_ctx;
-    EobData            eob;
-    TX_TYPE            tx_type[MAX_TXB_COUNT];
     CctxType           cctx_type[MAX_TXB_COUNT_UV];
-    TxType             tx_type_uv;
-    // 4x4-granular tx type map of the block
+    // 4x4-granular tx type map of the block; the only transform-type record the encode pass and
+    // entropy coding consume, both through xd->tx_type_map
     TX_TYPE*           tx_type_map;
     uint16_t           eob_per_tx[MAX_PLANES][MAX_TXBS_PER_BLOCK];
-    uint16_t           y_has_coeff;
-    uint8_t            u_has_coeff;
-    uint8_t            v_has_coeff;
     // AV2 palette color index map; luma only (AV2 has no chroma palette)
     uint8_t* color_index_map;
     // AV2 palette color map tokens; per-block instead of avm's per-tile stream
@@ -208,10 +184,7 @@ typedef struct BlkStruct {
 } BlkStruct;
 
 typedef struct EcBlkStruct {
-    EobData      eob;
-    TX_TYPE      tx_type[MAX_TXB_COUNT];
     CctxType     cctx_type[MAX_TXB_COUNT_UV];
-    TxType       tx_type_uv;
     uint16_t     eob_per_tx[MAX_PLANES][MAX_TXBS_PER_BLOCK];
     // AV2 palette color index map; luma only (AV2 has no chroma palette)
     uint8_t* color_index_map;

@@ -1375,24 +1375,23 @@ void svt_aom_full_loop_uv(PictureControlSet* pcs, ModeDecisionContext* ctx, Mode
             int32_t seg_qindex           = pcs->ppcs->frm_hdr.segmentation_params.segmentation_enabled
                 ? pcs->ppcs->frm_hdr.segmentation_params.feature_data[ctx->blk_ptr->segment_id][SEG_LVL_ALT_Q]
                 : 0;
-            cand_bf->quant_dc.u[txb_itr] = svt_aom_quantize_inv_quantize(
-                pcs,
-                ctx,
-                &(((int32_t*)ctx->tx_coeffs->u_buffer)[txb_1d_offset]),
-                &(((int32_t*)cand_bf->quant->u_buffer)[txb_1d_offset]),
-                &(((int32_t*)cand_bf->rec_coeff->u_buffer)[txb_1d_offset]),
-                chroma_qindex,
-                seg_qindex,
-                tx_size_uv,
-                &cand_bf->eob.u[txb_itr],
-                COMPONENT_CHROMA_CB,
-                ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT,
-                cand_bf->cand->transform_type_uv,
-                ctx->cb_txb_skip_context,
-                ctx->cb_dc_sign_context,
-                cand_bf->cand->block_mi.mode,
-                full_lambda,
-                false);
+            svt_aom_quantize_inv_quantize(pcs,
+                                          ctx,
+                                          &(((int32_t*)ctx->tx_coeffs->u_buffer)[txb_1d_offset]),
+                                          &(((int32_t*)cand_bf->quant->u_buffer)[txb_1d_offset]),
+                                          &(((int32_t*)cand_bf->rec_coeff->u_buffer)[txb_1d_offset]),
+                                          chroma_qindex,
+                                          seg_qindex,
+                                          tx_size_uv,
+                                          &cand_bf->eob.u[txb_itr],
+                                          COMPONENT_CHROMA_CB,
+                                          ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT,
+                                          cand_bf->cand->transform_type_uv,
+                                          ctx->cb_txb_skip_context,
+                                          ctx->cb_dc_sign_context,
+                                          cand_bf->cand->block_mi.mode,
+                                          full_lambda,
+                                          false);
 
             if (is_full_loop && ctx->mds_do_spatial_sse) {
                 uint32_t cb_has_coeff = cand_bf->eob.u[txb_itr] > 0;
@@ -1573,27 +1572,26 @@ void svt_aom_full_loop_uv(PictureControlSet* pcs, ModeDecisionContext* ctx, Mode
                                        cand_bf->cand->transform_type_uv,
                                        PLANE_TYPE_UV,
                                        pf_shape);
-            int32_t seg_qindex           = pcs->ppcs->frm_hdr.segmentation_params.segmentation_enabled
+            int32_t seg_qindex = pcs->ppcs->frm_hdr.segmentation_params.segmentation_enabled
                 ? pcs->ppcs->frm_hdr.segmentation_params.feature_data[ctx->blk_ptr->segment_id][SEG_LVL_ALT_Q]
                 : 0;
-            cand_bf->quant_dc.v[txb_itr] = svt_aom_quantize_inv_quantize(
-                pcs,
-                ctx,
-                &(((int32_t*)ctx->tx_coeffs->v_buffer)[txb_1d_offset]),
-                &(((int32_t*)cand_bf->quant->v_buffer)[txb_1d_offset]),
-                &(((int32_t*)cand_bf->rec_coeff->v_buffer)[txb_1d_offset]),
-                chroma_qindex,
-                seg_qindex,
-                tx_size_uv,
-                &cand_bf->eob.v[txb_itr],
-                COMPONENT_CHROMA_CR,
-                ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT,
-                cand_bf->cand->transform_type_uv,
-                ctx->cr_txb_skip_context,
-                ctx->cr_dc_sign_context,
-                cand_bf->cand->block_mi.mode,
-                full_lambda,
-                false);
+            svt_aom_quantize_inv_quantize(pcs,
+                                          ctx,
+                                          &(((int32_t*)ctx->tx_coeffs->v_buffer)[txb_1d_offset]),
+                                          &(((int32_t*)cand_bf->quant->v_buffer)[txb_1d_offset]),
+                                          &(((int32_t*)cand_bf->rec_coeff->v_buffer)[txb_1d_offset]),
+                                          chroma_qindex,
+                                          seg_qindex,
+                                          tx_size_uv,
+                                          &cand_bf->eob.v[txb_itr],
+                                          COMPONENT_CHROMA_CR,
+                                          ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT,
+                                          cand_bf->cand->transform_type_uv,
+                                          ctx->cr_txb_skip_context,
+                                          ctx->cr_dc_sign_context,
+                                          cand_bf->cand->block_mi.mode,
+                                          full_lambda,
+                                          false);
             if (is_full_loop && ctx->mds_do_spatial_sse) {
                 uint32_t cr_has_coeff = cand_bf->eob.v[txb_itr] > 0;
 

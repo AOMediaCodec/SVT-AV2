@@ -35,7 +35,6 @@
 static const PredictionFunc product_prediction_fun_table[2] = {svt_av2_intra_prediction,
                                                                svt_aom_inter_pu_prediction_av1};
 
-static uint16_t av2_luma_tu_stride(const ModeDecisionContext* ctx);
 
 static void copy_xd_tx_to_cand_buffer(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                       ModeDecisionCandidateBuffer* cand_bf, MACROBLOCK* x) {
@@ -59,11 +58,6 @@ static void copy_xd_tx_to_cand_buffer(PictureControlSet* pcs, ModeDecisionContex
         memset(cand_bf->eob_per_tx[plane], 0, sizeof(cand_bf->eob_per_tx[plane]));
 
         bool plane_has_coeff = false;
-        // Luma has-coeff is a per-max-TU bitmask (bit txb_itr), as consumed by the EncDec
-        // copy_qcoeffs() walk; a plain 0/1 drops the coefficients of every TU after the first
-        // for blocks larger than 64x64.
-        uint16_t  y_tu_mask = 0;
-        const int tu_step   = av2_luma_tu_stride(ctx);
 
         int       blocks[MAX_TXBS_PER_BLOCK]; //avm's accumulated 4×4-unit count in TX-traversal order
         const int n_txbs = svt_av2_get_txb_block_indices(xd, mbmi, plane, blocks, MAX_TXBS_PER_BLOCK);
@@ -73,13 +67,10 @@ static void copy_xd_tx_to_cand_buffer(PictureControlSet* pcs, ModeDecisionContex
             const uint16_t eob            = x->plane[plane].eobs[blocks[i]];
             cand_bf->eob_per_tx[plane][i] = eob;
             plane_has_coeff |= (eob != 0);
-            if (eob) {
-                y_tu_mask |= (uint16_t)(1 << (blocks[i] / tu_step));
-            }
         }
 
         if (plane == AVM_PLANE_Y) {
-            cand_bf->y_has_coeff = y_tu_mask;
+            cand_bf->y_has_coeff = plane_has_coeff ? 1 : 0;
         } else if (plane == AVM_PLANE_U) {
             cand_bf->u_has_coeff = plane_has_coeff ? 1 : 0;
         } else if (plane == AVM_PLANE_V) {
@@ -317,11 +308,6 @@ static void dump_cand_recon_to_file(ModeDecisionContext* ctx, const ModeDecision
     fclose(f);
 }
 #endif
-
-static uint16_t av2_luma_tu_stride(const ModeDecisionContext* ctx) {
-    const TX_SIZE txs = (TX_SIZE)blk_size_to_tx_size[ctx->blk_geom->bsize];
-    return (uint16_t)(tx_size_wide_unit[txs] * tx_size_high_unit[txs]);
-}
 
 static void init_x_from_cand_bf(MACROBLOCK* x, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf) {
     x->plane[0].coeff           = (tran_low_t*)&(((int32_t*)ctx->tx_coeffs->y_buffer)[0]);

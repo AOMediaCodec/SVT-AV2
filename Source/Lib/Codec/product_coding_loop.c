@@ -2372,10 +2372,7 @@ static void md_stage_3(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
 }
 
 void svt_aom_move_blk_data(BlkStruct* src, EcBlkStruct* dst, AV2_COMMON* cm, int mi_row, int mi_col) {
-    svt_memcpy(&dst->eob, &src->eob, sizeof(EobData));
-    svt_memcpy(dst->tx_type, src->tx_type, sizeof(src->tx_type[0]) * MAX_TXB_COUNT);
     svt_memcpy(dst->cctx_type, src->cctx_type, sizeof(src->cctx_type[0]) * MAX_TXB_COUNT_UV);
-    dst->tx_type_uv = src->tx_type_uv;
     svt_memcpy(dst->eob_per_tx, src->eob_per_tx, sizeof(src->eob_per_tx));
     // Publish the block's tx types into the frame map, which entropy coding reads through
     // xd->tx_type_map, as avm's update_state() does. The block copy is packed with stride = block
