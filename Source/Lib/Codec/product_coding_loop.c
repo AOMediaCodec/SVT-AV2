@@ -1102,6 +1102,8 @@ static void md_stage_0(PictureControlSet* pcs, ModeDecisionContext* ctx,
 
             ModeDecisionCandidateBuffer* cand_bf = cand_bf_ptr_array_base[highest_cost_index];
             ModeDecisionCandidate*       cand = cand_bf->cand = &fast_candidate_array[cand_idx];
+            // The buffer now holds a different candidate, so it carries no searched TX partition
+            cand_bf->valid_tx_part = false;
             // Note the cand->mbmi hasn't been copied to ctx->av2x->e_mbd yet
             set_default_interp_filters(
                 &cand->mbmi, pcs->ppcs->av2_cm, &ctx->av2x->e_mbd, pcs->ppcs->av2_cm->features.interp_filter);
@@ -2247,8 +2249,9 @@ static void md_stage_1(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
     ModeDecisionCandidateBuffer** cand_bf_ptr_array = &(ctx->cand_bf_ptr_array[0]);
 
     // Set MD Staging full_loop_core settings
-    ctx->mds_do_txs = get_mds_do_txs(pcs, ctx);
-    ctx->mds_do_txt = false;
+    ctx->mds_do_txs        = get_mds_do_txs(pcs, ctx);
+    ctx->mds_reuse_tx_part = false;
+    ctx->mds_do_txt        = false;
     // Rough mode: restrict the multiway TX partitions
     ctx->mds_disable_multiway_tx_part = ctx->txs_ctrls.disable_multiway_tx_part_in_rough_mode;
 
@@ -2277,6 +2280,7 @@ static void md_stage_2(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
     ctx->mds_do_ifs         = (ctx->ifs_ctrls.level == IFS_MDS2 ||
                                (ctx->ifs_ctrls.level == IFS_MDS1 && (!ctx->perform_mds1 || ctx->bypass_md_stage_1)));
     ctx->mds_do_txs         = get_mds_do_txs(pcs, ctx);
+    ctx->mds_reuse_tx_part  = false;
     ctx->mds_do_rdoq        = false;
     ctx->mds_do_tcq         = false;
     ctx->mds_do_spatial_sse = ctx->spatial_sse_ctrls.level <= SSSE_MDS2;
@@ -2350,6 +2354,8 @@ static void md_stage_3(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
     ctx->mds_do_rdoq = svt_av2_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) ? false : ctx->rdoq_ctrls.enabled;
     // TCQ is only used when RDOQ is enabled
     ctx->mds_do_tcq = ctx->mds_do_rdoq && ctx->tcq_ctrls.enabled;
+    // Encode the inter candidates with the TX partition of the rough MD stage instead of re-searching it
+    ctx->mds_reuse_tx_part = ctx->txs_ctrls.bypass_mds3_txs_search;
     // Full TXS search: all TX partitions
     ctx->mds_disable_multiway_tx_part = 0;
 
@@ -2497,6 +2503,7 @@ static void search_best_mds3_uv_mode(PictureControlSet* pcs, PictureBufferDesc* 
     uv_mode_total_count = uv_mode_total_count - start_fast_buffer_index;
 
     ctx->mds_do_txs               = false;
+    ctx->mds_reuse_tx_part        = false;
     ctx->mds_do_rdoq              = true;
     ctx->mds_do_spatial_sse       = ctx->spatial_sse_ctrls.level <= SSSE_MDS3;
     ctx->mds_fast_coeff_est_level = 1;
@@ -2711,6 +2718,7 @@ static void search_best_independent_uv_mode(PictureControlSet* pcs, PictureBuffe
 
     // Prepare fast-loop search settings
     ctx->mds_do_txs               = false;
+    ctx->mds_reuse_tx_part        = false;
     ctx->mds_do_rdoq              = true;
     ctx->mds_do_spatial_sse       = ctx->spatial_sse_ctrls.level <= SSSE_MDS3;
     ctx->mds_fast_coeff_est_level = 1;

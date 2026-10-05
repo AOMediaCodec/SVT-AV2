@@ -461,6 +461,11 @@ typedef struct TxsControls {
     // Test fewer TX partitions in rough mode. 0: off, 1: NONE/SPLIT/HORZ/VERT only,
     // 2: NONE/SPLIT only
     uint8_t disable_multiway_tx_part_in_rough_mode;
+    // If true, skip the MDS3 TXS search for inter blocks and encode using the TX partition selected by
+    // a previous MD stage (MDS1 or MDS2). This applies only to candidates whose TX partition was already
+    // decided earlier (cand_bf->valid_tx_part); candidates without a prior TX partition decision still
+    // perform the TXS search in MDS3.
+    uint8_t bypass_mds3_txs_search;
 } TxsControls;
 
 typedef struct WmCtrls {
@@ -930,6 +935,8 @@ typedef struct ModeDecisionContext {
     // Signals controlling which features are used at each MD stage
     bool mds_do_ifs;
     bool mds_do_txs;
+    // Encode inter blocks with the TX partition of a previous MD stage instead of searching it
+    bool mds_reuse_tx_part;
     bool mds_do_txt;
     bool mds_do_rdoq;
     bool mds_do_tcq;

@@ -1432,7 +1432,12 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
         // Planes that are not encoded below (no chroma, no chroma reference) leave their entropy context
         // untouched, so clear it here rather than carrying the previous block's values into the NAs.
         memset(&ctx->avm_ent_ctx, 0, sizeof(ctx->avm_ent_ctx));
-        memset(mbmi->tx_partition_type, TX_PARTITION_NONE, sizeof(mbmi->tx_partition_type));
+        // Reusing the TX partition of a previous MD stage: keep the partition that copy_cand_to_xd()
+        // restored into mbmi, don't reset it
+        const bool reuse_tx_part = is_inter && ctx->mds_reuse_tx_part && cand_bf->valid_tx_part;
+        if (!reuse_tx_part) {
+            memset(mbmi->tx_partition_type, TX_PARTITION_NONE, sizeof(mbmi->tx_partition_type));
+        }
         x->svt_cctx_reuse_valid = 0;
         if (ctx->has_uv && ctx->cctx_ctrls.enabled && is_cctx_allowed(pcs->ppcs->av2_cm, xd)) {
             // no chroma mi offsets: set_offsets() already starts cctx_type_map at the chroma-ref base
@@ -1453,18 +1458,20 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
                 const int64_t mode_rd = RDCOST(rdmult, cand_bf->fast_luma_rate + cand_bf->fast_chroma_rate, 0);
                 ctx->txs_ref_best_rd  = best_rd - mode_rd;
             }
-            // Skip TXS if the modeled cost is well above the budget
-            const bool txs_model_pruned = ctx->mds_do_txs && ctx->txs_ctrls.model_based_prune_tx_search_level &&
-                svt_av2_model_based_tx_search_prune(pcs->ppcs->av2_cm,
-                                                    x,
-                                                    mbmi->sb_type[xd->tree_type == CHROMA_PART],
-                                                    ctx->txs_ctrls.model_based_prune_tx_search_level,
-                                                    ctx->txs_ref_best_rd);
-            if (txs_model_pruned) {
+            // Skip the TXS search if the partition is inherited, or if the modeled cost is well above the budget
+            const bool skip_txs_search = ctx->mds_do_txs &&
+                (reuse_tx_part ||
+                 (ctx->txs_ctrls.model_based_prune_tx_search_level &&
+                  svt_av2_model_based_tx_search_prune(pcs->ppcs->av2_cm,
+                                                      x,
+                                                      mbmi->sb_type[xd->tree_type == CHROMA_PART],
+                                                      ctx->txs_ctrls.model_based_prune_tx_search_level,
+                                                      ctx->txs_ref_best_rd)));
+            if (skip_txs_search) {
                 ctx->mds_do_txs = false;
             }
             av2_encode_sb(ctx, pcs->ppcs->av2_cm, x, mbmi->sb_type[xd->tree_type == CHROMA_PART], OUTPUT_ENABLED, 0, 1);
-            if (txs_model_pruned) {
+            if (skip_txs_search) {
                 ctx->mds_do_txs = true;
             }
             if (ctx->mds_do_chroma) {
@@ -1501,6 +1508,9 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
         cand_bf->eob.u[0] = ctx->avm_eob.u[0];
         cand_bf->eob.v[0] = ctx->avm_eob.v[0];
         copy_xd_tx_to_cand_buffer(pcs, ctx, cand_bf, x);
+        // The TX partition just saved to cand->mbmi is the one this candidate was encoded with, so a
+        // later MD stage can reuse it
+        cand_bf->valid_tx_part = is_inter ? true : false;
         // Encoding overwrites xd->plane[0].dst with the reconstruction, so the cached luma prediction is no longer
         // valid. Mark it as invalid so the next av2_full_loop_core() call restores it from cand_bf->pred.
         cand_bf->valid_luma_pred = cand_bf->y_has_coeff ? 0 : 1;
