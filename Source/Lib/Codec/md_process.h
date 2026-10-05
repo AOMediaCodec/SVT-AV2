@@ -408,14 +408,23 @@ typedef struct PartitionCtrls {
     bool prune_ext_part_none;
     // If true, skip H3/V3 when the best of NONE/H/V is H/V and neither sub-block splits in the H3/V3 direction (inter frame only)
     bool prune_ext_part_rect;
+    // If true, skip HORZ_4B (VERT_4B) when HORZ_4A (VERT_4A) was searched and is not the best shape so far
+    bool prune_part_4b_with_part_4a;
+    // with prune_part_4b_with_part_4a: 4B is still searched if a fully searched 4A lost by less than this (per mille)
+    uint16_t prune_4b_cost_th;
+    // If true, skip the uneven 4-way shapes when the best H3/V3 sub-blocks they would refine do not split their way
+    bool prune_part_4_with_part_3;
+    // If true, frames of the top temporal layer skip the uneven 4-way shapes
+    bool skip_4way_top_layer;
+    // If true, skip the uneven 4-way shapes when the best shape so far has no edge where they split
+    bool prune_4way_with_boundary;
     // a block searched again in the same pass reuses the partition it chose before
     bool reuse_prev_partition;
     // Next to much smaller neighbours, search NONE after HORZ/VERT and skip it if a sub-block of the best one splits
     bool adaptive_partition_search_order;
     // Recursion left below an H3/V3. 0: unrestricted, 1: 2 levels when the block area > 1024, 2: 1 level
     int ext_recur_depth_level;
-    // If set, uneven 4-way sub-blocks recurse 1 level when the block is narrower or shorter than 64. Never set
-    // (uneven 4-way is off), so 0.
+    // If set, uneven 4-way sub-blocks recurse 1 level when the block is narrower or shorter than 64
     int uneven_4way_recur_depth_level;
     // Skip testing the recursive blocks if the distortion and the rate of the NONE block are below the thresholds (thresholds are scaled by bsize info).
     // 0: off, higher is more aggressive
@@ -776,6 +785,8 @@ typedef struct ModeDecisionContext {
     PC_TREE*           pc_tree;
     // prev_partition (SimpleMotionData) per bsize and 4x4 position in the SB; PARTITION_INVALID when not searched
     uint8_t            prev_partition[BLOCK_SIZES_ALL][MAX_MIB_SQUARE];
+    // partition_boundaries, one MAX_MIB_SQUARE map per partition recursion depth
+    uint8_t*           part_boundaries;
     bool               copied_neigh_arrays;
     MV_REFERENCE_FRAME av2_ref_frame_type_arr[MODE_CTX_REF_FRAMES];
     int                av2_tot_ref_frame_types;

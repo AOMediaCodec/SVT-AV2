@@ -5166,6 +5166,12 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         ctrls->H_vs_V_split_rate_th          = 0;
         ctrls->ext_part_rate_th              = 0;
         ctrls->prune_ext_part_none           = 0;
+        ctrls->prune_part_4b_with_part_4a      = 0;
+        ctrls->prune_4b_cost_th                = 0;
+        ctrls->prune_part_4_with_part_3        = 0;
+        ctrls->uneven_4way_recur_depth_level   = 0;
+        ctrls->skip_4way_top_layer             = 0;
+        ctrls->prune_4way_with_boundary        = 0;
         ctrls->reuse_prev_partition          = 0;
         ctrls->adaptive_partition_search_order = 0;
         ctrls->prune_ext_part_rect           = 0;
@@ -5179,7 +5185,7 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
     case 1:
         ctrls->use_sq_only                   = 0;
         ctrls->enable_3way_parts             = 1;
-        ctrls->enable_4way_parts             = 0;
+        ctrls->enable_4way_parts               = 1;
         ctrls->enable_4xN_blocks             = 1;
         ctrls->max_pb_aspect_ratio           = 4;
         ctrls->bslice_4xN_level              = 1;
@@ -5190,6 +5196,12 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         ctrls->H_vs_V_split_rate_th          = 0;
         ctrls->ext_part_rate_th              = 0;
         ctrls->prune_ext_part_none           = 0;
+        ctrls->prune_part_4b_with_part_4a      = 0;
+        ctrls->prune_4b_cost_th                = 0;
+        ctrls->prune_part_4_with_part_3        = 0;
+        ctrls->uneven_4way_recur_depth_level   = 0;
+        ctrls->skip_4way_top_layer             = 0;
+        ctrls->prune_4way_with_boundary        = 0;
         ctrls->reuse_prev_partition          = 0;
         ctrls->adaptive_partition_search_order = 0;
         ctrls->prune_ext_part_rect           = 0;
@@ -5203,7 +5215,7 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
     case 2:
         ctrls->use_sq_only                   = 0;
         ctrls->enable_3way_parts             = 1;
-        ctrls->enable_4way_parts             = 0;
+        ctrls->enable_4way_parts               = 1;
         ctrls->enable_4xN_blocks             = 1;
         ctrls->max_pb_aspect_ratio           = 8;
         ctrls->bslice_4xN_level              = 2;
@@ -5214,6 +5226,12 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         ctrls->H_vs_V_split_rate_th          = 20;
         ctrls->ext_part_rate_th              = 10;
         ctrls->prune_ext_part_none           = 1;
+        ctrls->prune_part_4b_with_part_4a      = 1;
+        ctrls->prune_4b_cost_th                = 50;
+        ctrls->prune_part_4_with_part_3        = 1;
+        ctrls->uneven_4way_recur_depth_level   = 1;
+        ctrls->skip_4way_top_layer             = 1;
+        ctrls->prune_4way_with_boundary        = 1;
         ctrls->reuse_prev_partition          = 1;
         ctrls->adaptive_partition_search_order = 1;
         ctrls->prune_ext_part_rect           = 1;
@@ -5238,6 +5256,12 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         ctrls->H_vs_V_split_rate_th          = 40;
         ctrls->ext_part_rate_th              = 10;
         ctrls->prune_ext_part_none           = 1;
+        ctrls->prune_part_4b_with_part_4a      = 1;
+        ctrls->prune_4b_cost_th                = 50;
+        ctrls->prune_part_4_with_part_3        = 1;
+        ctrls->uneven_4way_recur_depth_level   = 1;
+        ctrls->skip_4way_top_layer             = 1;
+        ctrls->prune_4way_with_boundary        = 1;
         ctrls->reuse_prev_partition          = 1;
         ctrls->adaptive_partition_search_order = 1;
         ctrls->ext_recur_depth_level           = 1;
@@ -5261,6 +5285,12 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         ctrls->H_vs_V_split_rate_th          = 75;
         ctrls->ext_part_rate_th              = 10;
         ctrls->prune_ext_part_none           = 1;
+        ctrls->prune_part_4b_with_part_4a      = 1;
+        ctrls->prune_4b_cost_th                = 50;
+        ctrls->prune_part_4_with_part_3        = 1;
+        ctrls->uneven_4way_recur_depth_level   = 1;
+        ctrls->skip_4way_top_layer             = 1;
+        ctrls->prune_4way_with_boundary        = 1;
         ctrls->reuse_prev_partition          = 1;
         ctrls->adaptive_partition_search_order = 1;
         ctrls->ext_recur_depth_level           = 1;
@@ -5284,6 +5314,12 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         ctrls->H_vs_V_split_rate_th          = 90;
         ctrls->ext_part_rate_th              = 10;
         ctrls->prune_ext_part_none           = 1;
+        ctrls->prune_part_4b_with_part_4a      = 1;
+        ctrls->prune_4b_cost_th                = 50;
+        ctrls->prune_part_4_with_part_3        = 1;
+        ctrls->uneven_4way_recur_depth_level   = 1;
+        ctrls->skip_4way_top_layer             = 1;
+        ctrls->prune_4way_with_boundary        = 1;
         ctrls->reuse_prev_partition          = 1;
         ctrls->adaptive_partition_search_order = 1;
         ctrls->ext_recur_depth_level           = 1;
@@ -5309,6 +5345,15 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
 #endif
 }
 
+// no 4-way recursion cap on intra-only frames with base_qindex >= 135 (8-bit scale)
+static void set_intra_uneven_4way_recur_depth(const PictureControlSet* pcs, ModeDecisionContext* ctx) {
+    const AV2_COMMON* const av2_cm = pcs->ppcs->av2_cm;
+    if (frame_is_intra_only(av2_cm) &&
+        av2_cm->quant_params.base_qindex >= 135 + MAXQ_OFFSET * (av2_cm->seq_params.bit_depth - 8)) {
+        ctx->part_ctrls.uneven_4way_recur_depth_level = 0;
+    }
+}
+
 void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionContext* ctx) {
     EncMode                  enc_mode          = pcs->enc_mode;
     PictureParentControlSet* ppcs              = pcs->ppcs;
@@ -5319,6 +5364,7 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
     int part_level = get_partition_level_default(enc_mode);
 
     set_partition_ctrls(&ctx->part_ctrls, pd_pass == PD_PASS_0 ? (part_level ? MAX(part_level, 5) : 0) : part_level);
+    set_intra_uneven_4way_recur_depth(pcs, ctx);
     svt_aom_set_nic_controls(ctx, pd_pass == PD_PASS_0 ? 11 : pcs->nic_level);
 
     svt_aom_set_txt_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->txt_level, encoder_bit_depth);
@@ -5420,6 +5466,7 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
     int part_level = get_partition_level_rtc(enc_mode);
 
     set_partition_ctrls(&ctx->part_ctrls, pd_pass == PD_PASS_0 ? (part_level ? MAX(part_level, 5) : 0) : part_level);
+    set_intra_uneven_4way_recur_depth(pcs, ctx);
     svt_aom_set_nic_controls(ctx, pd_pass == PD_PASS_0 ? 11 : pcs->nic_level);
 
     svt_aom_set_txt_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->txt_level, encoder_bit_depth);
@@ -5524,6 +5571,7 @@ void svt_aom_sig_deriv_enc_dec_allintra(PictureControlSet* pcs, ModeDecisionCont
     int part_level = get_partition_level_allintra(enc_mode);
 
     set_partition_ctrls(&ctx->part_ctrls, pd_pass == PD_PASS_0 ? (part_level ? MAX(part_level, 5) : 0) : part_level);
+    set_intra_uneven_4way_recur_depth(pcs, ctx);
     ctx->max_refs = INTER_REFS_PER_FRAME;
     svt_aom_set_nic_controls(ctx, pd_pass == PD_PASS_0 ? 11 : pcs->nic_level);
 

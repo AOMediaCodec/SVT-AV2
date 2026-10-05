@@ -4365,6 +4365,73 @@ static int pd0_allowed_partitions(const PictureControlSet* pcs, const ModeDecisi
     return count;
 }
 
+// Smallest and largest dimension over all sub-blocks of a partition. The first sub-block is not always both: the
+// middle 4x16 blocks of an 8X32 HORZ_3 are thinner, the 16x32 block of a 16X64 HORZ_4A is longer.
+static void get_subblock_dim_range(BLOCK_SIZE bsize, PARTITION_TYPE partition, int* min_dim, int* max_dim) {
+    *min_dim = INT32_MAX;
+    *max_dim = 0;
+    for (int i = 0; i < svt_aom_num_av2_partition_subblocks(partition); i++) {
+        int        mi_row_offset;
+        int        mi_col_offset;
+        BLOCK_SIZE subsize;
+        svt_aom_get_av2_partition_subblock_info(i, bsize, partition, &mi_row_offset, &mi_col_offset, &subsize);
+        *min_dim = MIN(*min_dim, MIN(block_size_wide[subsize], block_size_high[subsize]));
+        *max_dim = MAX(*max_dim, MAX(block_size_wide[subsize], block_size_high[subsize]));
+    }
+}
+
+// Extended-partition prunes decided from the shapes searched so far at this node, before is_valid_av2_split_partition
+// reads prune_ext_part: both 3-way shapes when HORZ_3 is reached, the uneven 4-way shapes when HORZ_4A is reached,
+// and each 4B from its 4A result.
+static void update_ext_part_prunes(const ModeDecisionContext* ctx, const AV2_COMMON* cm, const PC_TREE* pc_tree,
+                                   PARTITION_TYPE partition, int mi_row, int mi_col,
+                                   const bool           partition_allowed[ALL_PARTITION_TYPES],
+                                   const PARTITION_TYPE best_partition, const bool part_searched[ALL_PARTITION_TYPES],
+                                   const bool    part_complete[ALL_PARTITION_TYPES],
+                                   const int64_t part_cost[ALL_PARTITION_TYPES],
+                                   bool          prune_ext_part[ALL_PARTITION_TYPES]) {
+    // both 3-way prunes come from the best NONE/HORZ/VERT shape, before HORZ_3 is searched
+    if (partition == PARTITION_HORZ_3 && ctx->part_ctrls.prune_ext_part_rect) {
+        bool rect[2];
+        svt_av2_prune_ext_part_rect(cm, pc_tree, best_partition, rect);
+        prune_ext_part[PARTITION_HORZ_3] = rect[0];
+        prune_ext_part[PARTITION_VERT_3] = rect[1];
+    }
+    if (partition == PARTITION_HORZ_4A && ctx->part_ctrls.prune_part_4_with_part_3) {
+        bool part3[2];
+        svt_av2_prune_part_4_with_part_3(pc_tree, best_partition, part3);
+        prune_ext_part[PARTITION_HORZ_4A] = prune_ext_part[PARTITION_HORZ_4B] = part3[0];
+        prune_ext_part[PARTITION_VERT_4A] = prune_ext_part[PARTITION_VERT_4B] = part3[1];
+    }
+    // keep a 4-way shape only if the best shape has an edge where it splits
+    if (partition == PARTITION_HORZ_4A && ctx->part_ctrls.prune_4way_with_boundary &&
+        best_partition != PARTITION_INVALID) {
+        bool can_search[ALL_PARTITION_TYPES] = {false};
+        for (PARTITION_TYPE p = PARTITION_HORZ_4A; p <= PARTITION_VERT_4B; p++) {
+            can_search[p] = partition_allowed[p] && !prune_ext_part[p];
+        }
+        if (can_search[PARTITION_HORZ_4A] || can_search[PARTITION_HORZ_4B] || can_search[PARTITION_VERT_4A] ||
+            can_search[PARTITION_VERT_4B]) {
+            // the best shape's edges, traced per node (sub-blocks use deeper slots)
+            uint8_t* const partition_boundaries = ctx->part_boundaries + pc_tree->depth * MAX_MIB_SQUARE;
+            svt_av2_trace_partition_boundary(partition_boundaries, pc_tree, best_partition);
+            svt_av2_prune_part_4_with_partition_boundary(
+                partition_boundaries, pc_tree->bsize, mi_row, mi_col, can_search, prune_ext_part);
+        }
+    }
+    // 4B is skipped once 4A was searched and lost
+    if (ctx->part_ctrls.prune_part_4b_with_part_4a &&
+        (partition == PARTITION_HORZ_4B || partition == PARTITION_VERT_4B)) {
+        const PARTITION_TYPE part_4a = partition == PARTITION_HORZ_4B ? PARTITION_HORZ_4A : PARTITION_VERT_4A;
+        // a 4A that was cut short or lost by at least prune_4b_cost_th is not worth a 4B search
+        if (part_searched[part_4a] && best_partition != PARTITION_INVALID && best_partition != part_4a &&
+            (!part_complete[part_4a] ||
+             part_cost[part_4a] * 1000 >= pc_tree->rdc.rd_cost * (1000 + ctx->part_ctrls.prune_4b_cost_th))) {
+            prune_ext_part[partition] = true;
+        }
+    }
+}
+
 /*
  * Returns true if partition at (mi_row, mi_col) for pc_tree (bsize/region_type/chroma_ref_info) is
  * valid. Considers normative restrictions, Multi-Pass PD and MD speed features.
@@ -4372,7 +4439,8 @@ static int pd0_allowed_partitions(const PictureControlSet* pcs, const ModeDecisi
 static bool is_valid_av2_split_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_TREE* pc_tree,
                                          PARTITION_TYPE partition, int mi_row, int mi_col, int allowed_part_count,
                                          const bool           partition_allowed[ALL_PARTITION_TYPES],
-                                         const PARTITION_TYPE best_partition, const bool prune_ext_rect[2],
+                                         const PARTITION_TYPE best_partition,
+                                         const bool           prune_ext_part[ALL_PARTITION_TYPES],
                                          const int partition_rates[ALL_PARTITION_TYPES], bool use_pd0_info,
                                          const bool pd0_partition_allowed[ALL_PARTITION_TYPES],
                                          int pd0_allowed_part_count, int max_recursion_depth,
@@ -4385,10 +4453,9 @@ static bool is_valid_av2_split_partition(PictureControlSet* pcs, ModeDecisionCon
         return false;
     }
 
-    const AV2_COMMON* const cm    = pcs->ppcs->av2_cm;
-    const BLOCK_SIZE        bsize = pc_tree->bsize;
-    // TODO: This needs modifying for uneven-4way partitions
-    const BLOCK_SIZE subsize = get_partition_subsize(bsize, partition);
+    const AV2_COMMON* const cm      = pcs->ppcs->av2_cm;
+    const BLOCK_SIZE        bsize   = pc_tree->bsize;
+    const BLOCK_SIZE        subsize = get_partition_subsize(bsize, partition);
     if (subsize == BLOCK_INVALID) {
         return false;
     }
@@ -4398,8 +4465,11 @@ static bool is_valid_av2_split_partition(PictureControlSet* pcs, ModeDecisionCon
         return false;
     }
 
+    int min_dim;
+    int max_dim;
+    get_subblock_dim_range(bsize, partition, &min_dim, &max_dim);
+
     // Intra prediction not supported for >64x64 blocks
-    const int max_dim = MAX(block_size_wide[subsize], block_size_high[subsize]);
     if (pcs->slice_type == I_SLICE && partition == PARTITION_NONE && max_dim > 64) {
         return false;
     }
@@ -4410,7 +4480,6 @@ static bool is_valid_av2_split_partition(PictureControlSet* pcs, ModeDecisionCon
         return false;
     }
 
-    const int min_dim = MIN(block_size_wide[subsize], block_size_high[subsize]);
     if (!ctx->part_ctrls.enable_4xN_blocks && min_dim <= 4) {
         return false;
     }
@@ -4504,8 +4573,13 @@ static bool is_valid_av2_split_partition(PictureControlSet* pcs, ModeDecisionCon
             return false;
         }
     }
-    // Skip a 3-way shape the best HORZ/VERT sub-blocks do not split towards
-    if ((partition == PARTITION_HORZ_3 && prune_ext_rect[0]) || (partition == PARTITION_VERT_3 && prune_ext_rect[1])) {
+    // Skip an extended shape pruned by the avm prune_ext_partitions_3way/_4way rules
+    if (prune_ext_part[partition]) {
+        return false;
+    }
+    // the top temporal layer is coded without uneven 4-way shapes
+    if (ctx->part_ctrls.skip_4way_top_layer && pcs->temporal_layer_index == pcs->ppcs->hierarchical_levels &&
+        partition >= PARTITION_HORZ_4A && partition <= PARTITION_VERT_4B) {
         return false;
     }
 
@@ -4616,7 +4690,11 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
     // saving any later than this would capture an already-dirtied snapshot instead of the true
     // clean state needed to reset before trying the next shape.
     svt_aom_copy_neighbour_arrays(pcs, ctx, MD_NEIGHBOR_ARRAY_INDEX, scratch_na_idx, pc_tree);
-    bool prune_ext_rect[2] = {false, false};
+    bool prune_ext_part[ALL_PARTITION_TYPES] = {false};
+    bool part_searched[ALL_PARTITION_TYPES]  = {false};
+    // cost of each searched shape, and whether its search ran to the end
+    int64_t part_cost[ALL_PARTITION_TYPES]     = {0};
+    bool    part_complete[ALL_PARTITION_TYPES] = {false};
     // NONE moves after HORZ/VERT for a block whose partition is not forced
     const bool forced_partition = allowed_part_count == 1 || (use_pd0_info && pd0_allowed_part_count == 1) ||
         prev_partition != PARTITION_INVALID;
@@ -4631,10 +4709,18 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
             svt_av2_prune_none_after_rect(pc_tree, best_partition)) {
             continue;
         }
-        // both 3-way prunes come from the best NONE/HORZ/VERT shape, before HORZ_3 is searched
-        if (partition == PARTITION_HORZ_3 && ctx->part_ctrls.prune_ext_part_rect) {
-            svt_av2_prune_ext_part_rect(cm, pc_tree, best_partition, prune_ext_rect);
-        }
+        update_ext_part_prunes(ctx,
+                               cm,
+                               pc_tree,
+                               partition,
+                               mi_row,
+                               mi_col,
+                               partition_allowed,
+                               best_partition,
+                               part_searched,
+                               part_complete,
+                               part_cost,
+                               prune_ext_part);
         // Check if partition is allowed to be tested. Could be disallowed normatively, by PD_PASS_0's
         // decision, or by speed features
         if (!is_valid_av2_split_partition(pcs,
@@ -4646,7 +4732,7 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
                                           allowed_part_count,
                                           partition_allowed,
                                           best_partition,
-                                          prune_ext_rect,
+                                          prune_ext_part,
                                           partition_rates,
                                           use_pd0_info,
                                           pd0_partition_allowed,
@@ -4706,6 +4792,8 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
                     break;
                 }
             }
+            // searched only once a sub-block gets past the split cost checks above
+            part_searched[partition] = true;
 
             if (first_shape_tested && i == 0) {
                 //each shape should start with the same ref_mv_bank and warp_param_bank (the same as the square).
@@ -4780,6 +4868,8 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
         }
 
         first_shape_tested = true;
+        part_cost[partition]     = partition_cost;
+        part_complete[partition] = valid_partition;
 
         const PARTITION_TYPE prev_best_partition = best_partition;
         if (valid_partition) {

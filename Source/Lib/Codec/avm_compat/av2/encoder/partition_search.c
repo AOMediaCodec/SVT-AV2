@@ -4659,7 +4659,7 @@ static AVM_INLINE bool node_uses_vert(const PC_TREE *pc_tree) {
 //  * The actual values stored is a bitmask, with 1 << HORZ means that there is a
 //  * horizontal boundary, and 1 << VERT means that there is a vertical boundary.
 //  * */
-// static AVM_INLINE void trace_partition_boundary(bool *partition_boundaries,
+// static AVM_INLINE void trace_partition_boundary(uint8_t *partition_boundaries,
 //                                                 const PC_TREE *pc_tree,
 //                                                 int mi_row, int mi_col,
 //                                                 BLOCK_SIZE bsize) {
@@ -4695,31 +4695,32 @@ static AVM_INLINE bool node_uses_vert(const PC_TREE *pc_tree) {
 //   }
 // }
 //
-// /*!\brief Whether any cell in the given row of the boundary map has `bit` set.
-//  *
-//  * Scans partition_boundaries[row][col, col + width) for `bit`.
-//  */
-// static AVM_INLINE bool is_boundary_bit_set_in_row(
-//     const bool *partition_boundaries, int row, int col, int width, int bit) {
-//   for (int c = 0; c < width; c++) {
-//     if (partition_boundaries[row * MAX_MIB_SIZE + col + c] & bit) return true;
-//   }
-//   return false;
-// }
-//
-// /*!\brief Whether any cell in the given column of the boundary map has `bit`
-//  * set.
-//  *
-//  * Scans partition_boundaries[row, row + height)[col] for `bit`.
-//  */
-// static AVM_INLINE bool is_boundary_bit_set_in_col(
-//     const bool *partition_boundaries, int row, int col, int height, int bit) {
-//   for (int r = 0; r < height; r++) {
-//     if (partition_boundaries[(row + r) * MAX_MIB_SIZE + col] & bit) return true;
-//   }
-//   return false;
-// }
-//
+/*!\brief Whether any cell in the given row of the boundary map has `bit` set.
+ *
+ * Scans partition_boundaries[row][col, col + width) for `bit`.
+ */
+static AVM_INLINE bool is_boundary_bit_set_in_row(
+    const uint8_t *partition_boundaries, int row, int col, int width, int bit) {
+  for (int c = 0; c < width; c++) {
+    if (partition_boundaries[row * MAX_MIB_SIZE + col + c] & bit) return true;
+  }
+  return false;
+}
+
+/*!\brief Whether any cell in the given column of the boundary map has `bit`
+ * set.
+ *
+ * Scans partition_boundaries[row, row + height)[col] for `bit`.
+ */
+static AVM_INLINE bool is_boundary_bit_set_in_col(
+    const uint8_t *partition_boundaries, int row, int col, int height,
+    int bit) {
+  for (int r = 0; r < height; r++) {
+    if (partition_boundaries[(row + r) * MAX_MIB_SIZE + col] & bit) return true;
+  }
+  return false;
+}
+
 // /*!\brief Prunes h partitions using the current best partition boundaries.
 //  *
 //  * If the H-shaped partitions don't have any overlap with the current best
@@ -4732,7 +4733,7 @@ static AVM_INLINE bool node_uses_vert(const PC_TREE *pc_tree) {
 //   const int mi_height = mi_size_high[bsize];
 //   const int masked_mi_row = mi_row & MAX_MIB_MASK;
 //   const int masked_mi_col = mi_col & MAX_MIB_MASK;
-//   const bool *partition_boundaries = part_search_state->partition_boundaries;
+//   const uint8_t *partition_boundaries = part_search_state->partition_boundaries;
 //   if (can_search_horz) {
 //     const bool keep_horz_3 =
 //         is_boundary_bit_set_in_row(partition_boundaries,
@@ -4761,66 +4762,67 @@ static AVM_INLINE bool node_uses_vert(const PC_TREE *pc_tree) {
 //   }
 // }
 //
-// /*!\brief Prunes 4-way partitions using the current best partition boundaries.
-//  *
-//  * If the 4-way partitions don't have any overlap with the current best
-//  * partition boundaries, then they are pruned from the search.
-//  */
-// static AVM_INLINE void prune_part_4_with_partition_boundary(
-//     PartitionSearchState *part_search_state, const bool *partition_boundaries,
-//     BLOCK_SIZE bsize, int mi_row, int mi_col, bool can_search_horz_4a,
-//     bool can_search_horz_4b, bool can_search_vert_4a, bool can_search_vert_4b) {
-//   const int mi_width = mi_size_wide[bsize];
-//   const int mi_height = mi_size_high[bsize];
-//   const int masked_mi_row = mi_row & MAX_MIB_MASK;
-//   const int masked_mi_col = mi_col & MAX_MIB_MASK;
-//   if (can_search_horz_4a || can_search_horz_4b) {
-//     const bool keep_horz_4 =
-//         is_boundary_bit_set_in_row(partition_boundaries,
-//                                    masked_mi_row + mi_height / 8 - 1,
-//                                    masked_mi_col, mi_width, 1 << HORZ) ||
-//         is_boundary_bit_set_in_row(partition_boundaries,
-//                                    masked_mi_row + 7 * mi_height / 8 - 1,
-//                                    masked_mi_col, mi_width, 1 << HORZ);
-//     bool keep_horz_4a = keep_horz_4;
-//     bool keep_horz_4b = keep_horz_4;
-//     if (can_search_horz_4a && !keep_horz_4a) {
-//       keep_horz_4a = is_boundary_bit_set_in_row(
-//           partition_boundaries, masked_mi_row + 3 * mi_height / 8 - 1,
-//           masked_mi_col, mi_width, 1 << HORZ);
-//     }
-//     if (can_search_horz_4b && !keep_horz_4b) {
-//       keep_horz_4b = is_boundary_bit_set_in_row(
-//           partition_boundaries, masked_mi_row + 5 * mi_height / 8 - 1,
-//           masked_mi_col, mi_width, 1 << HORZ);
-//     }
-//     part_search_state->prune_partition[PARTITION_HORZ_4A] |= !keep_horz_4a;
-//     part_search_state->prune_partition[PARTITION_HORZ_4B] |= !keep_horz_4b;
-//   }
-//   if (can_search_vert_4a || can_search_vert_4b) {
-//     const bool keep_vert_4 =
-//         is_boundary_bit_set_in_col(partition_boundaries, masked_mi_row,
-//                                    masked_mi_col + mi_width / 8 - 1, mi_height,
-//                                    1 << VERT) ||
-//         is_boundary_bit_set_in_col(partition_boundaries, masked_mi_row,
-//                                    masked_mi_col + 7 * mi_width / 8 - 1,
-//                                    mi_height, 1 << VERT);
-//     bool keep_vert_4a = keep_vert_4;
-//     bool keep_vert_4b = keep_vert_4;
-//     if (can_search_vert_4a && !keep_vert_4a) {
-//       keep_vert_4a = is_boundary_bit_set_in_col(
-//           partition_boundaries, masked_mi_row,
-//           masked_mi_col + 3 * mi_width / 8 - 1, mi_height, 1 << VERT);
-//     }
-//     if (can_search_vert_4b && !keep_vert_4b) {
-//       keep_vert_4b = is_boundary_bit_set_in_col(
-//           partition_boundaries, masked_mi_row,
-//           masked_mi_col + 5 * mi_width / 8 - 1, mi_height, 1 << VERT);
-//     }
-//     part_search_state->prune_partition[PARTITION_VERT_4A] |= !keep_vert_4a;
-//     part_search_state->prune_partition[PARTITION_VERT_4B] |= !keep_vert_4b;
-//   }
-// }
+/*!\brief Prunes 4-way partitions using the current best partition boundaries.
+ *
+ * If the 4-way partitions don't have any overlap with the current best
+ * partition boundaries, then they are pruned from the search.
+ */
+static AVM_INLINE void prune_part_4_with_partition_boundary(
+    SvtPartitionPruneState *part_search_state,
+    const uint8_t *partition_boundaries, BLOCK_SIZE bsize, int mi_row,
+    int mi_col, bool can_search_horz_4a, bool can_search_horz_4b,
+    bool can_search_vert_4a, bool can_search_vert_4b) {
+  const int mi_width = mi_size_wide[bsize];
+  const int mi_height = mi_size_high[bsize];
+  const int masked_mi_row = mi_row & MAX_MIB_MASK;
+  const int masked_mi_col = mi_col & MAX_MIB_MASK;
+  if (can_search_horz_4a || can_search_horz_4b) {
+    const bool keep_horz_4 =
+        is_boundary_bit_set_in_row(partition_boundaries,
+                                   masked_mi_row + mi_height / 8 - 1,
+                                   masked_mi_col, mi_width, 1 << HORZ) ||
+        is_boundary_bit_set_in_row(partition_boundaries,
+                                   masked_mi_row + 7 * mi_height / 8 - 1,
+                                   masked_mi_col, mi_width, 1 << HORZ);
+    bool keep_horz_4a = keep_horz_4;
+    bool keep_horz_4b = keep_horz_4;
+    if (can_search_horz_4a && !keep_horz_4a) {
+      keep_horz_4a = is_boundary_bit_set_in_row(
+          partition_boundaries, masked_mi_row + 3 * mi_height / 8 - 1,
+          masked_mi_col, mi_width, 1 << HORZ);
+    }
+    if (can_search_horz_4b && !keep_horz_4b) {
+      keep_horz_4b = is_boundary_bit_set_in_row(
+          partition_boundaries, masked_mi_row + 5 * mi_height / 8 - 1,
+          masked_mi_col, mi_width, 1 << HORZ);
+    }
+    part_search_state->prune_partition[PARTITION_HORZ_4A] |= !keep_horz_4a;
+    part_search_state->prune_partition[PARTITION_HORZ_4B] |= !keep_horz_4b;
+  }
+  if (can_search_vert_4a || can_search_vert_4b) {
+    const bool keep_vert_4 =
+        is_boundary_bit_set_in_col(partition_boundaries, masked_mi_row,
+                                   masked_mi_col + mi_width / 8 - 1, mi_height,
+                                   1 << VERT) ||
+        is_boundary_bit_set_in_col(partition_boundaries, masked_mi_row,
+                                   masked_mi_col + 7 * mi_width / 8 - 1,
+                                   mi_height, 1 << VERT);
+    bool keep_vert_4a = keep_vert_4;
+    bool keep_vert_4b = keep_vert_4;
+    if (can_search_vert_4a && !keep_vert_4a) {
+      keep_vert_4a = is_boundary_bit_set_in_col(
+          partition_boundaries, masked_mi_row,
+          masked_mi_col + 3 * mi_width / 8 - 1, mi_height, 1 << VERT);
+    }
+    if (can_search_vert_4b && !keep_vert_4b) {
+      keep_vert_4b = is_boundary_bit_set_in_col(
+          partition_boundaries, masked_mi_row,
+          masked_mi_col + 5 * mi_width / 8 - 1, mi_height, 1 << VERT);
+    }
+    part_search_state->prune_partition[PARTITION_VERT_4A] |= !keep_vert_4a;
+    part_search_state->prune_partition[PARTITION_VERT_4B] |= !keep_vert_4b;
+  }
+}
 //
 // /*!\brief Pruning logic for PARTITION_HORZ_3 and PARTITION_VERT_3 based on
 //  * non-ext partitions search results. */
@@ -6509,6 +6511,85 @@ void svt_av2_prune_ext_part_rect(const AV2_COMMON* cm, const PC_TREE* pc_tree, P
     }
     prune[0] = !node_uses_horz(sub0) && !node_uses_horz(sub1);
     prune[1] = !node_uses_vert(sub0) && !node_uses_vert(sub1);
+}
+
+// avm trace_partition_boundary() on the SVT tree; an unallocated sub-block (outside the picture) is traced as one block
+static void svt_trace_partition_boundary(uint8_t* partition_boundaries, const PC_TREE* pc_tree,
+                                         PARTITION_TYPE partition, int mi_row, int mi_col, BLOCK_SIZE bsize) {
+    mi_row &= MAX_MIB_MASK;
+    mi_col &= MAX_MIB_MASK;
+    const int mi_width  = mi_size_wide[bsize];
+    const int mi_height = mi_size_high[bsize];
+    if (partition == PARTITION_NONE) {
+        for (int col = 0; col < mi_width; col++) {
+            partition_boundaries[(mi_row + mi_height - 1) * MAX_MIB_SIZE + (mi_col + col)] |= (1 << HORZ);
+        }
+        for (int row = 0; row < mi_height; row++) {
+            partition_boundaries[(mi_row + row) * MAX_MIB_SIZE + mi_col + mi_width - 1] |= (1 << VERT);
+        }
+        return;
+    }
+    for (int i = 0; i < svt_aom_num_av2_partition_subblocks(partition); i++) {
+        int        row_offset, col_offset;
+        BLOCK_SIZE subsize;
+        svt_aom_get_av2_partition_subblock_info(i, bsize, partition, &row_offset, &col_offset, &subsize);
+        const PC_TREE* sub = pc_tree->split[partition][i];
+        svt_trace_partition_boundary(partition_boundaries,
+                                     sub,
+                                     sub ? sub->partition : PARTITION_NONE,
+                                     mi_row + row_offset,
+                                     mi_col + col_offset,
+                                     subsize);
+    }
+}
+
+// SVT access to avm trace_partition_boundary(): the block's part of the map is cleared first
+void svt_av2_trace_partition_boundary(uint8_t* partition_boundaries, const PC_TREE* pc_tree, PARTITION_TYPE partition) {
+    const int row = pc_tree->mi_row & MAX_MIB_MASK;
+    const int col = pc_tree->mi_col & MAX_MIB_MASK;
+    for (int r = 0; r < mi_size_high[pc_tree->bsize]; r++) {
+        memset(partition_boundaries + (row + r) * MAX_MIB_SIZE + col, 0, mi_size_wide[pc_tree->bsize]);
+    }
+    svt_trace_partition_boundary(
+        partition_boundaries, pc_tree, partition, pc_tree->mi_row, pc_tree->mi_col, pc_tree->bsize);
+}
+
+// SVT access to avm prune_part_4_with_partition_boundary(): ORs the 4-way shapes it prunes into prune[]
+void svt_av2_prune_part_4_with_partition_boundary(const uint8_t* partition_boundaries, BLOCK_SIZE bsize, int mi_row,
+                                                  int mi_col, const bool can_search[ALL_PARTITION_TYPES],
+                                                  bool prune[ALL_PARTITION_TYPES]) {
+    SvtPartitionPruneState state = {{false}};
+    prune_part_4_with_partition_boundary(&state,
+                                         partition_boundaries,
+                                         bsize,
+                                         mi_row,
+                                         mi_col,
+                                         can_search[PARTITION_HORZ_4A],
+                                         can_search[PARTITION_HORZ_4B],
+                                         can_search[PARTITION_VERT_4A],
+                                         can_search[PARTITION_VERT_4B]);
+    for (int p = PARTITION_HORZ_4A; p <= PARTITION_VERT_4B; p++) {
+        prune[p] = prune[p] || state.prune_partition[p];
+    }
+}
+
+// SVT adaptation of the prune_part_4_with_part_3 part of avm prune_ext_partitions_4way()
+void svt_av2_prune_part_4_with_part_3(const PC_TREE* pc_tree, PARTITION_TYPE best_partition, bool prune[2]) {
+    prune[0] = prune[1] = false;
+    if (best_partition != PARTITION_HORZ_3 && best_partition != PARTITION_VERT_3) {
+        return;
+    }
+    struct PC_TREE* const* sub = pc_tree->split[best_partition];
+    if (!sub[0] || !sub[1] || !sub[2] || !sub[3]) {
+        return;
+    }
+    if (best_partition == PARTITION_HORZ_3) {
+        prune[0] = !node_uses_horz(sub[0]) && !node_uses_horz(sub[3]);
+        prune[1] = !node_uses_vert(sub[1]) && !node_uses_vert(sub[2]);
+    } else {
+        prune[0] = !node_uses_horz(sub[1]) && !node_uses_horz(sub[2]);
+        prune[1] = !node_uses_vert(sub[0]) && !node_uses_vert(sub[3]);
+    }
 }
 
 bool svt_av2_try_none_after_rect(MACROBLOCKD* xd, const AV2_COMMON* cm, BLOCK_SIZE bsize, int mi_row, int mi_col) {

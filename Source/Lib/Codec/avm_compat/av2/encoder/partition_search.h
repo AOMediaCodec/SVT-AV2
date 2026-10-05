@@ -157,6 +157,11 @@
 #include "pcs.h"
 #include "md_process.h"
 
+// SVT stand-in for the avm PartitionSearchState fields the ported prunes use
+typedef struct SvtPartitionPruneState {
+    bool prune_partition[ALL_PARTITION_TYPES];
+} SvtPartitionPruneState;
+
 // SVT adaptation of avm get_dist_offset_by_deblock() (static in avm): luma distortion change from
 // deblocking the NONE block's top/left edges, in blk_ptr->full_dist units.
 int64_t get_dist_offset_by_deblock(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_TREE* pc_tree);
@@ -165,6 +170,17 @@ int64_t get_dist_offset_by_deblock(PictureControlSet* pcs, ModeDecisionContext* 
 // prune[0]/prune[1]: skip HORZ_3/VERT_3. Call once, before HORZ_3 is searched.
 void svt_av2_prune_ext_part_rect(const AV2_COMMON* cm, const PC_TREE* pc_tree, PARTITION_TYPE best_partition,
                                  bool prune[2]);
+
+// avm trace_partition_boundary(): the edges of pc_tree's partition in partition_boundaries (MAX_MIB_SIZE stride)
+void svt_av2_trace_partition_boundary(uint8_t* partition_boundaries, const PC_TREE* pc_tree, PARTITION_TYPE partition);
+
+// avm prune_part_4_with_partition_boundary(): ORs the uneven 4-way shapes it prunes into prune[]
+void svt_av2_prune_part_4_with_partition_boundary(const uint8_t* partition_boundaries, BLOCK_SIZE bsize, int mi_row,
+                                                  int mi_col, const bool can_search[ALL_PARTITION_TYPES],
+                                                  bool prune[ALL_PARTITION_TYPES]);
+
+// avm prune_part_4_with_part_3: prune[0] skips HORZ_4A/4B, prune[1] skips VERT_4A/4B
+void svt_av2_prune_part_4_with_part_3(const PC_TREE* pc_tree, PARTITION_TYPE best_partition, bool prune[2]);
 
 // True if the left (or above) neighbours of the block are all much smaller than it: NONE is then searched after
 // HORZ/VERT.
