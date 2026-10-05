@@ -17,10 +17,19 @@
 #include "pic_buffer_desc.h"
 #include "utility.h"
 #include "enc_mode_config.h"
+#include "enc_ccso.h"
 
 // Link avm_ref_buf to the actual ref pic buffers
 static void sync_avm_ref_buf(ReferenceObject* ref_object, uint32_t bit_depth) {
+    // The avm_ref_buf memset below also resets ccso_info (ccso_enable = 0 until this picture's CCSO search fills it). Its
+    // sb_filter_control arrays are allocated once in the ctor and reused, so the pointers need to be reset after the memset.
+    bool* const ccso_sb_filter_control[3] = {ref_object->avm_ref_buf.ccso_info.sb_filter_control[0],
+                                             ref_object->avm_ref_buf.ccso_info.sb_filter_control[1],
+                                             ref_object->avm_ref_buf.ccso_info.sb_filter_control[2]};
     svt_memset(&ref_object->avm_ref_buf, 0, sizeof(ref_object->avm_ref_buf));
+    for (int pli = 0; pli < 3; pli++) {
+        ref_object->avm_ref_buf.ccso_info.sb_filter_control[pli] = ccso_sb_filter_control[pli];
+    }
     svt_av2_link_svt_to_avm_buffers(ref_object->reference_picture16b, &ref_object->avm_ref_buf.buf, bit_depth);
     ref_object->avm_ref_buf.width   = ref_object->reference_picture16b->width;
     ref_object->avm_ref_buf.height  = ref_object->reference_picture16b->height;
@@ -76,6 +85,7 @@ static void svt_reference_object_dctor(Ptr p) {
     SVT_FREE_ARRAY(obj->sb_me_8x8_cost_var);
     SVT_FREE_ARRAY(obj->sb_min_sq_size);
     SVT_FREE_ARRAY(obj->sb_max_sq_size);
+    svt_aom_ccso_free_frame_info(&obj->avm_ref_buf.ccso_info);
     for (uint8_t resize_denom_idx = 0; resize_denom_idx < NUM_RESIZE_SCALES + 1; resize_denom_idx++) {
         if (obj->downscaled_reference_picture[resize_denom_idx] != NULL) {
             SVT_DELETE(obj->downscaled_reference_picture[resize_denom_idx]);
@@ -92,13 +102,13 @@ SvtErrorType svt_reference_param_update(ReferenceObject* ref_object, SequenceCon
 
     bool is_16bit = scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT;
     // Initialize the various Picture types
-    picture_buffer_desc_init_data_ptr.max_width           = scs->max_input_luma_width;
-    picture_buffer_desc_init_data_ptr.max_height          = scs->max_input_luma_height;
-    picture_buffer_desc_init_data_ptr.bit_depth           = scs->encoder_bit_depth;
-    picture_buffer_desc_init_data_ptr.color_format        = scs->static_config.encoder_color_format;
-    picture_buffer_desc_init_data_ptr.buffer_enable_mask  = PICTURE_BUFFER_DESC_FULL_MASK;
-    picture_buffer_desc_init_data_ptr.sb_total_count      = scs->b64_total_count;
-    uint16_t padding                                      = scs->super_block_size + 32;
+    picture_buffer_desc_init_data_ptr.max_width          = scs->max_input_luma_width;
+    picture_buffer_desc_init_data_ptr.max_height         = scs->max_input_luma_height;
+    picture_buffer_desc_init_data_ptr.bit_depth          = scs->encoder_bit_depth;
+    picture_buffer_desc_init_data_ptr.color_format       = scs->static_config.encoder_color_format;
+    picture_buffer_desc_init_data_ptr.buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK;
+    picture_buffer_desc_init_data_ptr.sb_total_count     = scs->b64_total_count;
+    uint16_t padding                                     = scs->super_block_size + 32;
     if (scs->static_config.resize_mode > RESIZE_NONE) {
         padding += scs->super_block_size;
     }
@@ -198,6 +208,11 @@ SvtErrorType svt_reference_object_ctor(ReferenceObject* ref_object, Ptr object_i
     SVT_MALLOC_ARRAY(ref_object->sb_me_8x8_cost_var, picture_buffer_desc_init_data_ptr->sb_total_count);
     SVT_MALLOC_ARRAY(ref_object->sb_min_sq_size, picture_buffer_desc_init_data_ptr->sb_total_count);
     SVT_MALLOC_ARRAY(ref_object->sb_max_sq_size, picture_buffer_desc_init_data_ptr->sb_total_count);
+    // CCSO unit on/off maps of this reference (read by later frames' CCSO reuse), allocated once
+    const SvtErrorType ccso_err = svt_aom_ccso_alloc_frame_info(&ref_object->avm_ref_buf.ccso_info, mi_rows, mi_cols);
+    if (ccso_err != SVT_ErrorNone) {
+        return ccso_err;
+    }
     sync_avm_ref_buf(ref_object, picture_buffer_desc_init_data_ptr->bit_depth);
     return SVT_ErrorNone;
 }
@@ -261,30 +276,30 @@ SvtErrorType svt_pa_reference_param_update(PaReferenceObject* pa_ref_obj, Sequen
     // it points directly to the Luma input samples of the app data
     ref_pic_buf_desc_init_data.buffer_enable_mask = 0;
 
-    ref_pic_buf_desc_init_data.border              = scs->border;
-    ref_pic_buf_desc_init_data.split_mode          = false;
-    ref_pic_buf_desc_init_data.mfmv                = 0;
-    ref_pic_buf_desc_init_data.is_16bit_pipeline   = false;
+    ref_pic_buf_desc_init_data.border            = scs->border;
+    ref_pic_buf_desc_init_data.split_mode        = false;
+    ref_pic_buf_desc_init_data.mfmv              = 0;
+    ref_pic_buf_desc_init_data.is_16bit_pipeline = false;
 
-    quart_pic_buf_desc_init_data.max_width           = scs->max_input_luma_width >> 1;
-    quart_pic_buf_desc_init_data.max_height          = scs->max_input_luma_height >> 1;
-    quart_pic_buf_desc_init_data.bit_depth           = SVT_EIGHT_BIT;
-    quart_pic_buf_desc_init_data.color_format        = SVT_YUV420;
-    quart_pic_buf_desc_init_data.buffer_enable_mask  = PICTURE_BUFFER_DESC_LUMA_MASK;
-    quart_pic_buf_desc_init_data.border              = scs->b64_size >> 1;
-    quart_pic_buf_desc_init_data.split_mode          = false;
-    quart_pic_buf_desc_init_data.mfmv                = 0;
-    quart_pic_buf_desc_init_data.is_16bit_pipeline   = false;
+    quart_pic_buf_desc_init_data.max_width          = scs->max_input_luma_width >> 1;
+    quart_pic_buf_desc_init_data.max_height         = scs->max_input_luma_height >> 1;
+    quart_pic_buf_desc_init_data.bit_depth          = SVT_EIGHT_BIT;
+    quart_pic_buf_desc_init_data.color_format       = SVT_YUV420;
+    quart_pic_buf_desc_init_data.buffer_enable_mask = PICTURE_BUFFER_DESC_LUMA_MASK;
+    quart_pic_buf_desc_init_data.border             = scs->b64_size >> 1;
+    quart_pic_buf_desc_init_data.split_mode         = false;
+    quart_pic_buf_desc_init_data.mfmv               = 0;
+    quart_pic_buf_desc_init_data.is_16bit_pipeline  = false;
 
-    sixteenth_pic_buf_desc_init_data.max_width           = scs->max_input_luma_width >> 2;
-    sixteenth_pic_buf_desc_init_data.max_height          = scs->max_input_luma_height >> 2;
-    sixteenth_pic_buf_desc_init_data.bit_depth           = SVT_EIGHT_BIT;
-    sixteenth_pic_buf_desc_init_data.color_format        = SVT_YUV420;
-    sixteenth_pic_buf_desc_init_data.buffer_enable_mask  = PICTURE_BUFFER_DESC_LUMA_MASK;
-    sixteenth_pic_buf_desc_init_data.border              = scs->b64_size >> 2;
-    sixteenth_pic_buf_desc_init_data.split_mode          = false;
-    sixteenth_pic_buf_desc_init_data.mfmv                = 0;
-    sixteenth_pic_buf_desc_init_data.is_16bit_pipeline   = false;
+    sixteenth_pic_buf_desc_init_data.max_width          = scs->max_input_luma_width >> 2;
+    sixteenth_pic_buf_desc_init_data.max_height         = scs->max_input_luma_height >> 2;
+    sixteenth_pic_buf_desc_init_data.bit_depth          = SVT_EIGHT_BIT;
+    sixteenth_pic_buf_desc_init_data.color_format       = SVT_YUV420;
+    sixteenth_pic_buf_desc_init_data.buffer_enable_mask = PICTURE_BUFFER_DESC_LUMA_MASK;
+    sixteenth_pic_buf_desc_init_data.border             = scs->b64_size >> 2;
+    sixteenth_pic_buf_desc_init_data.split_mode         = false;
+    sixteenth_pic_buf_desc_init_data.mfmv               = 0;
+    sixteenth_pic_buf_desc_init_data.is_16bit_pipeline  = false;
 
     // Reference picture constructor
     svt_picture_buffer_desc_update(pa_ref_obj->input_padded_pic, (Ptr)&ref_pic_buf_desc_init_data);
@@ -377,7 +392,7 @@ SvtErrorType svt_tpl_reference_param_update(TplReferenceObject* tpl_ref_obj, Seq
     ref_pic_buf_desc_init_data.mfmv              = 0;
     ref_pic_buf_desc_init_data.is_16bit_pipeline = false;
 
-    ref_pic_buf_desc_init_data.sb_total_count      = scs->sb_total_count;
+    ref_pic_buf_desc_init_data.sb_total_count = scs->sb_total_count;
 
     // Reference picture constructor
     svt_picture_buffer_desc_update(tpl_ref_obj->ref_picture_ptr, (Ptr)&ref_pic_buf_desc_init_data);

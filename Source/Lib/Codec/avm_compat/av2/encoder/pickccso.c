@@ -77,10 +77,10 @@ static void ccso_derive_src_info(AV2_COMMON* cm, MACROBLOCKD* xd, const int plan
     int       src_loc[2];
     derive_ccso_sample_pos(src_loc, ccso_stride_ext, filter_sup);
     const int ccso_blk_size = get_ccso_unit_size_log2_adaptive_tile(cm);
-    const int blk_log2_y = ccso_blk_size - xd->plane[plane].subsampling_y;
-    const int blk_log2_x = ccso_blk_size - xd->plane[plane].subsampling_x;
-    const int blk_size_y = 1 << blk_log2_y;
-    const int blk_size_x = 1 << blk_log2_x;
+    const int blk_log2_y    = ccso_blk_size - xd->plane[plane].subsampling_y;
+    const int blk_log2_x    = ccso_blk_size - xd->plane[plane].subsampling_x;
+    const int blk_size_y    = 1 << blk_log2_y;
+    const int blk_size_x    = 1 << blk_log2_x;
     src_y += CCSO_PADDING_SIZE * ccso_stride_ext + CCSO_PADDING_SIZE;
     const int unit_log2_x = proc_unit_log2 > blk_log2_x ? blk_log2_x : proc_unit_log2;
     const int unit_size_x = 1 << (unit_log2_x);
@@ -152,17 +152,17 @@ static void ccso_pre_compute_class_err(CcsoCtx* ctx, MACROBLOCKD* xd, const int 
                                        const int proc_unit_log2, const uint16_t* src_y, const uint16_t* ref,
                                        const uint16_t* dst, uint8_t* src_cls0, uint8_t* src_cls1,
                                        const uint8_t shift_bits, const uint8_t init_shift_bits) {
-    const int pic_height  = xd->plane[plane].dst.height;
-    const int pic_width   = xd->plane[plane].dst.width;
-    const int y_uv_hscale = xd->plane[plane].subsampling_x;
-    const int y_uv_vscale = xd->plane[plane].subsampling_y;
-    int       fb_idx      = 0;
-    uint8_t   cur_src_cls0;
-    uint8_t   cur_src_cls1;
+    const int                         pic_height  = xd->plane[plane].dst.height;
+    const int                         pic_width   = xd->plane[plane].dst.width;
+    const int                         y_uv_hscale = xd->plane[plane].subsampling_x;
+    const int                         y_uv_vscale = xd->plane[plane].subsampling_y;
+    int                               fb_idx      = 0;
+    uint8_t                           cur_src_cls0;
+    uint8_t                           cur_src_cls1;
     const int                         ccso_blk_size = get_ccso_unit_size_log2_adaptive_tile(cm);
-    const int                         blk_log2_y = ccso_blk_size - xd->plane[plane].subsampling_y;
-    const int                         blk_log2_x = ccso_blk_size - xd->plane[plane].subsampling_x;
-    const CommonModeInfoParams* const mi_params  = &cm->mi_params;
+    const int                         blk_log2_y    = ccso_blk_size - xd->plane[plane].subsampling_y;
+    const int                         blk_log2_x    = ccso_blk_size - xd->plane[plane].subsampling_x;
+    const CommonModeInfoParams* const mi_params     = &cm->mi_params;
     const int ccso_nvfb = ((mi_params->mi_rows >> xd->plane[plane].subsampling_y) + (1 << blk_log2_y >> 2) - 1) /
         (1 << blk_log2_y >> 2);
     const int ccso_nhfb = ((mi_params->mi_cols >> xd->plane[plane].subsampling_x) + (1 << blk_log2_x >> 2) - 1) /
@@ -288,11 +288,11 @@ static void ccso_pre_compute_class_err(CcsoCtx* ctx, MACROBLOCKD* xd, const int 
 static void ccso_pre_compute_class_err_bo(CcsoCtx* ctx, MACROBLOCKD* xd, const int plane, const AV2_COMMON* cm,
                                           const int proc_unit_log2, const uint16_t* src_y, const uint16_t* ref,
                                           const uint16_t* dst, const uint8_t shift_bits) {
-    const int pic_height    = xd->plane[plane].dst.height;
-    const int pic_width     = xd->plane[plane].dst.width;
-    const int y_uv_hscale   = xd->plane[plane].subsampling_x;
-    const int y_uv_vscale   = xd->plane[plane].subsampling_y;
-    int       fb_idx        = 0;
+    const int pic_height        = xd->plane[plane].dst.height;
+    const int pic_width         = xd->plane[plane].dst.width;
+    const int y_uv_hscale       = xd->plane[plane].subsampling_x;
+    const int y_uv_vscale       = xd->plane[plane].subsampling_y;
+    int       fb_idx            = 0;
     const int ccso_blk_size     = get_ccso_unit_size_log2_adaptive_tile(cm);
     const int blk_log2_y        = ccso_blk_size - xd->plane[plane].subsampling_y;
     const int blk_log2_x        = ccso_blk_size - xd->plane[plane].subsampling_x;
@@ -432,9 +432,9 @@ void ccso_try_luma_filter(CcsoCtx* ctx, AV2_COMMON* cm, MACROBLOCKD* xd, const i
     const int pic_width     = xd->plane[plane].dst.width;
     const int max_val       = (1 << cm->seq_params.bit_depth) - 1;
     const int ccso_blk_size = get_ccso_unit_size_log2_adaptive_tile(cm);
-    const int blk_log2 = ccso_blk_size - xd->plane[plane].subsampling_y;
-    const int blk_size = 1 << blk_log2;
-    int       fb_idx   = 0;
+    const int blk_log2      = ccso_blk_size - xd->plane[plane].subsampling_y;
+    const int blk_size      = 1 << blk_log2;
+    int       fb_idx        = 0;
     src_y += CCSO_PADDING_SIZE * ccso_stride_ext + CCSO_PADDING_SIZE;
     // luma only
     int unit_log2 = cm->mib_size_log2 + MI_SIZE_LOG2;
@@ -534,11 +534,11 @@ static void ccso_try_chroma_filter(CcsoCtx* ctx, AV2_COMMON* cm, MACROBLOCKD* xd
     const int y_uv_vscale   = xd->plane[plane].subsampling_y;
     const int max_val       = (1 << cm->seq_params.bit_depth) - 1;
     const int ccso_blk_size = get_ccso_unit_size_log2_adaptive_tile(cm);
-    const int blk_log2_y = ccso_blk_size - xd->plane[plane].subsampling_y;
-    const int blk_log2_x = ccso_blk_size - xd->plane[plane].subsampling_x;
-    const int blk_size_y = 1 << blk_log2_y;
-    const int blk_size_x = 1 << blk_log2_x;
-    int       fb_idx     = 0;
+    const int blk_log2_y    = ccso_blk_size - xd->plane[plane].subsampling_y;
+    const int blk_log2_x    = ccso_blk_size - xd->plane[plane].subsampling_x;
+    const int blk_size_y    = 1 << blk_log2_y;
+    const int blk_size_x    = 1 << blk_log2_x;
+    int       fb_idx        = 0;
     src_y += CCSO_PADDING_SIZE * ccso_stride_ext + CCSO_PADDING_SIZE;
     int unit_log2_x = cm->mib_size_log2 + MI_SIZE_LOG2 - y_uv_hscale;
     if (unit_log2_x > blk_log2_x) {
@@ -782,7 +782,7 @@ int get_ccso_context(const int sb_y, const int sb_x, const int ccso_nhfb, bool* 
 static void derive_blk_md(AV2_COMMON* cm, MACROBLOCKD* xd, const int plane, const uint64_t* unfiltered_dist,
                           const uint64_t* training_dist, bool* m_filter_control, uint64_t* cur_total_dist,
                           int* cur_total_rate, bool* filter_enable, const int rdmult) {
-    avm_cdf_prob ccso_cdf[CCSO_CONTEXT][CDF_SIZE(2)];
+    avm_cdf_prob                      ccso_cdf[CCSO_CONTEXT][CDF_SIZE(2)];
     const int                         ccso_blk_size         = get_ccso_unit_size_log2_adaptive_tile(cm);
     const int                         log2_filter_unit_size = ccso_blk_size - xd->plane[plane].subsampling_x;
     const CommonModeInfoParams* const mi_params             = &cm->mi_params;
@@ -965,7 +965,7 @@ static void ccso_compute_class_err(CcsoCtx* ctx, AV2_COMMON* cm, const int plane
                                    const int max_band_log2, const int max_edge_interval, const uint8_t ccso_bo_only) {
     const CommonModeInfoParams* const mi_params     = &cm->mi_params;
     const int                         ccso_blk_size = get_ccso_unit_size_log2_adaptive_tile(cm);
-    const int blk_log2 = ccso_blk_size - xd->plane[plane].subsampling_y;
+    const int                         blk_log2      = ccso_blk_size - xd->plane[plane].subsampling_y;
     const int nvfb = ((mi_params->mi_rows >> xd->plane[plane].subsampling_y) + (1 << blk_log2 >> MI_SIZE_LOG2) - 1) /
         (1 << blk_log2 >> MI_SIZE_LOG2);
     const int nhfb = ((mi_params->mi_cols >> xd->plane[plane].subsampling_x) + (1 << blk_log2 >> MI_SIZE_LOG2) - 1) /
@@ -1072,12 +1072,12 @@ static void derive_ccso_filter(CcsoCtx* ctx, AV2_COMMON* cm, const int plane, MA
                                ThreadData* td
 #endif
                                ,
-                               const bool ccso_early_termination) {
-    const CommonModeInfoParams* const mi_params     = &cm->mi_params;
+                               const bool ccso_early_termination, const bool ccso_param_reuse) {
+    const CommonModeInfoParams* const mi_params               = &cm->mi_params;
     const int                         ccso_blk_size           = get_ccso_unit_size_log2_adaptive_tile(cm);
-    const int log2_filter_unit_size_y = ccso_blk_size - xd->plane[plane].subsampling_y;
-    const int log2_filter_unit_size_x = ccso_blk_size - xd->plane[plane].subsampling_x;
-    cm->ccso_info.ccso_blk_size       = ccso_blk_size;
+    const int                         log2_filter_unit_size_y = ccso_blk_size - xd->plane[plane].subsampling_y;
+    const int                         log2_filter_unit_size_x = ccso_blk_size - xd->plane[plane].subsampling_x;
+    cm->ccso_info.ccso_blk_size                               = ccso_blk_size;
 
     const int ccso_nvfb = ((mi_params->mi_rows >> xd->plane[plane].subsampling_y) +
                            (1 << log2_filter_unit_size_y >> 2) - 1) /
@@ -1220,9 +1220,9 @@ static void derive_ccso_filter(CcsoCtx* ctx, AV2_COMMON* cm, const int plane, MA
     uint64_t       final_filtered_cost = UINT64_MAX;
     int            best_reuse_ccso     = 0;
     int            best_sb_reuse_ccso  = 0;
-    /*int            best_ref_idx        = -1;*/
-    /*int            final_ref_idx       = -1;*/
-    const int total_scale_idx = 4;
+    int            best_ref_idx        = -1;
+    int            final_ref_idx       = -1;
+    const int      total_scale_idx     = 4;
 
     uint8_t   best_edge_classifier  = 0;
     uint8_t   final_edge_classifier = 0;
@@ -1244,10 +1244,10 @@ static void derive_ccso_filter(CcsoCtx* ctx, AV2_COMMON* cm, const int plane, MA
     frame_bits_bo_only += 3; // band number log2
     frame_bits_bo_only += 2; // scale index
     const int is_intra_frame = frame_is_intra_only(cm);
-    /*int       check_ccso     = 0;*/
+    int       check_ccso     = 0;
 
-    /*RefCntBuffer* ref_frame           = NULL;*/
-    CcsoInfo* ref_frame_ccso_info = NULL;
+    RefCntBuffer* ref_frame           = NULL;
+    CcsoInfo*     ref_frame_ccso_info = NULL;
 
     int init_shift_bits = -1;
 
@@ -1256,9 +1256,8 @@ static void derive_ccso_filter(CcsoCtx* ctx, AV2_COMMON* cm, const int plane, MA
         : cm->ref_frames_info.num_total_refs;
 
     cur_frame_ccso_info->ccso_enable[plane] = 0;
-    SVT_FREE(cur_frame_ccso_info->sb_filter_control[plane]);
-    SVT_MALLOC_NO_CHECK(cur_frame_ccso_info->sb_filter_control[plane],
-                        sizeof(*cur_frame_ccso_info->sb_filter_control[plane]) * sb_count);
+    // The unit on/off map is allocated once per frame buffer (svt_aom_ccso_alloc_frame_info())
+    assert(cur_frame_ccso_info->sb_filter_control[plane] != NULL);
     memset(cur_frame_ccso_info->sb_filter_control[plane],
            0,
            sizeof(*cur_frame_ccso_info->sb_filter_control[plane]) * sb_count);
@@ -1266,7 +1265,7 @@ static void derive_ccso_filter(CcsoCtx* ctx, AV2_COMMON* cm, const int plane, MA
     if (!is_intra_frame) {
         frame_bits += 2;
         frame_bits_bo_only += 2;
-        /*check_ccso = 1;*/
+        check_ccso = ccso_param_reuse ? 1 : 0;
     }
 
     for (int scale_idx = 0; scale_idx < total_scale_idx; ++scale_idx) {
@@ -1401,459 +1400,449 @@ static void derive_ccso_filter(CcsoCtx* ctx, AV2_COMMON* cm, const int plane, MA
                             // ccso parameters to avoid checking
                             // for a second time.
                             memset(checked_reuse_ref, -1, sizeof(checked_reuse_ref[0][0]) * 14);
-                            /*int checked_reuse_ref_idx[2] = {0};*/
+                            int checked_reuse_ref_idx[2] = {0};
 
                             best_filtered_cost = UINT64_MAX;
-
-#if SHUT_CCSO_REUSE
-                            int reuse_ccso_idx = 0;
-#else
-                            for (int reuse_ccso_idx = 0; reuse_ccso_idx <= 1; reuse_ccso_idx++) {
-#endif
-                            bool skip_filter_calculation = false;
-#if SHUT_CCSO_REUSE
-                            int ref_idx = 0;
-#else
-                                for (int ref_idx = 0; ref_idx <= num_ref_frames; ref_idx++) {
-#endif
-                            ref_frame_ccso_info = NULL;
-                            if (reuse_ccso_idx > 0 && ref_idx == 0) {
-                                continue;
-                            }
-                            // do not use BRU frame as ref for now
-                            if (cm->bru.enabled && ref_idx == cm->bru.update_ref_idx) {
-                                continue;
-                            }
-#if !SHUT_CCSO_REUSE
-                            if (ref_idx > 0) {
-                                ref_frame = get_ref_frame_buf(cm, ref_idx - 1);
-                                if (ref_frame->is_restricted) {
-                                    continue;
-                                }
-                                CcsoInfo* ccso_tmp = &ref_frame->ccso_info;
-                                if (!ccso_tmp->ccso_enable[plane]) {
-                                    continue;
-                                }
-                                ref_frame_ccso_info = ccso_tmp;
-
-                                int repeat_ref = 0;
-                                for (int idx = 0; idx < checked_reuse_ref_idx[reuse_ccso_idx]; idx++) {
-                                    if (checked_reuse_ref[reuse_ccso_idx][idx] ==
-                                        ref_frame_ccso_info->reuse_root_ref[plane]) {
-                                        repeat_ref = 1;
+                            int max_ccso_idx   = ccso_param_reuse ? 2 : 1;
+                            for (int reuse_ccso_idx = 0; reuse_ccso_idx < max_ccso_idx; reuse_ccso_idx++) {
+                                bool skip_filter_calculation = false;
+                                int  max_ref_frames_checked  = ccso_param_reuse ? num_ref_frames : 0;
+                                for (int ref_idx = 0; ref_idx <= max_ref_frames_checked; ref_idx++) {
+                                    ref_frame_ccso_info = NULL;
+                                    if (reuse_ccso_idx > 0 && ref_idx == 0) {
+                                        continue;
                                     }
-                                }
-                                if (repeat_ref) {
-                                    continue;
-                                }
-                                checked_reuse_ref[reuse_ccso_idx][checked_reuse_ref_idx[reuse_ccso_idx]++] =
-                                    ref_frame_ccso_info->reuse_root_ref[plane];
-                            }
-#endif
-                            if (reuse_ccso_idx) {
-                                if (ref_frame_ccso_info == NULL ||
-                                    !((scale_idx == ref_frame_ccso_info->scale_idx[plane]) &&
-                                      (ccso_bo_only == ref_frame_ccso_info->ccso_bo_only[plane]) &&
-                                      (ext_filter_support == ref_frame_ccso_info->ext_filter_support[plane]) &&
-                                      (quant_idx == ref_frame_ccso_info->quant_idx[plane]) &&
-                                      (edge_clf == ref_frame_ccso_info->edge_clf[plane]) &&
-                                      (max_band_log2 == ref_frame_ccso_info->max_band_log2[plane]))) {
-                                    continue;
-                                }
-                            }
-
-                            /*bool check_sb_reuse = check_ccso && (ref_frame_ccso_info != NULL) &&
-                                (mi_params->mi_rows == ref_frame->mi_rows) &&
-                                (mi_params->mi_cols == ref_frame->mi_cols) &&
-                                (xd->plane[plane].subsampling_y == ref_frame_ccso_info->subsampling_y[plane]) &&
-                                (xd->plane[plane].subsampling_x == ref_frame_ccso_info->subsampling_x[plane]) &&
-                                (ccso_blk_size == ref_frame_ccso_info->ccso_blk_size) &&
-                                (ccso_blk_size == CCSO_BLK_SIZE);*/
-#if SHUT_CCSO_REUSE
-                            int sb_reuse_idx = 0;
-#else
-                                    for (int sb_reuse_idx = 0; sb_reuse_idx <= check_sb_reuse; ++sb_reuse_idx) {
-#endif
-                            if (sb_reuse_idx == 0 && reuse_ccso_idx == 0 && ref_idx > 0) {
-                                continue;
-                            }
-
-                            if (sb_reuse_idx) {
-                                // Overwrite filter control
-                                memcpy(ctx->filter_control,
-                                       ref_frame_ccso_info->sb_filter_control[plane],
-                                       sizeof(*ctx->filter_control) * sb_count);
-                            } else {
-                                int control_idx = 0;
-                                for (int y = 0; y < ccso_nvfb; y++) {
-                                    for (int x = 0; x < ccso_nhfb; x++) {
-                                        ctx->filter_control[control_idx] = 1;
-                                        control_idx++;
+                                    // do not use BRU frame as ref for now
+                                    if (cm->bru.enabled && ref_idx == cm->bru.update_ref_idx) {
+                                        continue;
                                     }
-                                }
-                            }
+                                    if (ref_idx > 0) {
+                                        ref_frame = get_ref_frame_buf(cm, ref_idx - 1);
+                                        if (ref_frame->is_restricted) {
+                                            continue;
+                                        }
+                                        CcsoInfo* ccso_tmp = &ref_frame->ccso_info;
+                                        if (!ccso_tmp->ccso_enable[plane]) {
+                                            continue;
+                                        }
+                                        ref_frame_ccso_info = ccso_tmp;
 
-                            int      training_iter_count = 0;
-                            bool     ccso_enable         = true;
-                            bool     keep_training       = true;
-                            bool     improvement         = false;
-                            uint64_t prev_total_cost     = UINT64_MAX;
-
-                            while (keep_training) {
-                                improvement = false;
-
-                                if (!skip_filter_calculation) {
-                                    if (ccso_enable) {
-                                        if (!reuse_ccso_idx) {
-                                            memset(ctx->chroma_error, 0, sizeof(ctx->chroma_error));
-                                            memset(ctx->chroma_count, 0, sizeof(ctx->chroma_count));
-                                            memset(filter_offset, 0, sizeof(filter_offset));
-                                            ccso_compute_class_err(
-                                                ctx, cm, plane, xd, max_band_log2, max_edge_interval, ccso_bo_only);
-                                            derive_lut_offset(filter_offset,
-                                                              scale_idx,
-                                                              max_band_log2,
-                                                              max_edge_interval,
-                                                              ccso_bo_only,
-                                                              ctx->chroma_count,
-                                                              ctx->chroma_error);
-                                        } else {
-                                            memcpy(filter_offset,
-                                                   ref_frame_ccso_info->filter_offset[plane],
-                                                   sizeof(filter_offset));
+                                        int repeat_ref = 0;
+                                        for (int idx = 0; idx < checked_reuse_ref_idx[reuse_ccso_idx]; idx++) {
+                                            if (checked_reuse_ref[reuse_ccso_idx][idx] ==
+                                                ref_frame_ccso_info->reuse_root_ref[plane]) {
+                                                repeat_ref = 1;
+                                            }
+                                        }
+                                        if (repeat_ref) {
+                                            continue;
+                                        }
+                                        checked_reuse_ref[reuse_ccso_idx][checked_reuse_ref_idx[reuse_ccso_idx]++] =
+                                            ref_frame_ccso_info->reuse_root_ref[plane];
+                                    }
+                                    if (reuse_ccso_idx) {
+                                        if (ref_frame_ccso_info == NULL ||
+                                            !((scale_idx == ref_frame_ccso_info->scale_idx[plane]) &&
+                                              (ccso_bo_only == ref_frame_ccso_info->ccso_bo_only[plane]) &&
+                                              (ext_filter_support == ref_frame_ccso_info->ext_filter_support[plane]) &&
+                                              (quant_idx == ref_frame_ccso_info->quant_idx[plane]) &&
+                                              (edge_clf == ref_frame_ccso_info->edge_clf[plane]) &&
+                                              (max_band_log2 == ref_frame_ccso_info->max_band_log2[plane]))) {
+                                            continue;
                                         }
                                     }
-                                    memcpy(temp_rec_uv_buf,
-                                           rec_uv,
-                                           sizeof(*temp_rec_uv_buf) * xd->plane[0].dst.height * ctx->ccso_stride);
-                                    if (plane > 0) {
-                                        ccso_try_chroma_filter(ctx,
-                                                               cm,
-                                                               xd,
-                                                               plane,
-                                                               ext_rec_y,
-                                                               temp_rec_uv_buf,
-                                                               ctx->ccso_stride,
-                                                               filter_offset,
-                                                               src_cls0,
-                                                               src_cls1,
-                                                               shift_bits,
-                                                               ccso_bo_only,
-                                                               ctx->ccso_stride,
-                                                               ctx->ccso_stride_ext);
-                                    } else {
-                                        ccso_try_luma_filter(ctx,
-                                                             cm,
-                                                             xd,
-                                                             plane,
-                                                             ext_rec_y,
-                                                             temp_rec_uv_buf,
-                                                             ctx->ccso_stride,
-                                                             filter_offset,
-                                                             src_cls0,
-                                                             src_cls1,
-                                                             shift_bits,
-                                                             ccso_bo_only,
-                                                             ctx->ccso_stride,
-                                                             ctx->ccso_stride_ext);
+
+                                    bool check_sb_reuse = check_ccso && (ref_frame_ccso_info != NULL) &&
+                                        (mi_params->mi_rows == ref_frame->mi_rows) &&
+                                        (mi_params->mi_cols == ref_frame->mi_cols) &&
+                                        (xd->plane[plane].subsampling_y == ref_frame_ccso_info->subsampling_y[plane]) &&
+                                        (xd->plane[plane].subsampling_x == ref_frame_ccso_info->subsampling_x[plane]) &&
+                                        (ccso_blk_size == ref_frame_ccso_info->ccso_blk_size) &&
+                                        (ccso_blk_size == CCSO_BLK_SIZE);
+                                    for (int sb_reuse_idx = 0; sb_reuse_idx <= check_sb_reuse; ++sb_reuse_idx) {
+                                        if (sb_reuse_idx == 0 && reuse_ccso_idx == 0 && ref_idx > 0) {
+                                            continue;
+                                        }
+
+                                        if (sb_reuse_idx) {
+                                            // Overwrite filter control
+                                            memcpy(ctx->filter_control,
+                                                   ref_frame_ccso_info->sb_filter_control[plane],
+                                                   sizeof(*ctx->filter_control) * sb_count);
+                                        } else {
+                                            int control_idx = 0;
+                                            for (int y = 0; y < ccso_nvfb; y++) {
+                                                for (int x = 0; x < ccso_nhfb; x++) {
+                                                    ctx->filter_control[control_idx] = 1;
+                                                    control_idx++;
+                                                }
+                                            }
+                                        }
+
+                                        int      training_iter_count = 0;
+                                        bool     ccso_enable         = true;
+                                        bool     keep_training       = true;
+                                        bool     improvement         = false;
+                                        uint64_t prev_total_cost     = UINT64_MAX;
+
+                                        while (keep_training) {
+                                            improvement = false;
+
+                                            if (!skip_filter_calculation) {
+                                                if (ccso_enable) {
+                                                    if (!reuse_ccso_idx) {
+                                                        memset(ctx->chroma_error, 0, sizeof(ctx->chroma_error));
+                                                        memset(ctx->chroma_count, 0, sizeof(ctx->chroma_count));
+                                                        memset(filter_offset, 0, sizeof(filter_offset));
+                                                        ccso_compute_class_err(ctx,
+                                                                               cm,
+                                                                               plane,
+                                                                               xd,
+                                                                               max_band_log2,
+                                                                               max_edge_interval,
+                                                                               ccso_bo_only);
+                                                        derive_lut_offset(filter_offset,
+                                                                          scale_idx,
+                                                                          max_band_log2,
+                                                                          max_edge_interval,
+                                                                          ccso_bo_only,
+                                                                          ctx->chroma_count,
+                                                                          ctx->chroma_error);
+                                                    } else {
+                                                        memcpy(filter_offset,
+                                                               ref_frame_ccso_info->filter_offset[plane],
+                                                               sizeof(filter_offset));
+                                                    }
+                                                }
+                                                memcpy(temp_rec_uv_buf,
+                                                       rec_uv,
+                                                       sizeof(*temp_rec_uv_buf) * xd->plane[0].dst.height *
+                                                           ctx->ccso_stride);
+                                                if (plane > 0) {
+                                                    ccso_try_chroma_filter(ctx,
+                                                                           cm,
+                                                                           xd,
+                                                                           plane,
+                                                                           ext_rec_y,
+                                                                           temp_rec_uv_buf,
+                                                                           ctx->ccso_stride,
+                                                                           filter_offset,
+                                                                           src_cls0,
+                                                                           src_cls1,
+                                                                           shift_bits,
+                                                                           ccso_bo_only,
+                                                                           ctx->ccso_stride,
+                                                                           ctx->ccso_stride_ext);
+                                                } else {
+                                                    ccso_try_luma_filter(ctx,
+                                                                         cm,
+                                                                         xd,
+                                                                         plane,
+                                                                         ext_rec_y,
+                                                                         temp_rec_uv_buf,
+                                                                         ctx->ccso_stride,
+                                                                         filter_offset,
+                                                                         src_cls0,
+                                                                         src_cls1,
+                                                                         shift_bits,
+                                                                         ccso_bo_only,
+                                                                         ctx->ccso_stride,
+                                                                         ctx->ccso_stride_ext);
+                                                }
+                                                ctx->filtered_dist_frame = 0;
+                                                compute_distortion(
+                                                    org_uv,
+                                                    ctx->ccso_stride,
+                                                    temp_rec_uv_buf,
+                                                    ctx->ccso_stride,
+                                                    log2_filter_unit_size_y,
+                                                    log2_filter_unit_size_x,
+                                                    cm->mib_size_log2 - AVMMAX(ss_x, ss_y) + MI_SIZE_LOG2,
+                                                    cm,
+                                                    ss_y,
+                                                    ss_x,
+                                                    pic_height_c,
+                                                    pic_width_c,
+                                                    ctx->training_dist_block,
+                                                    ccso_nhfb,
+                                                    &ctx->filtered_dist_frame);
+                                            }
+
+                                            uint64_t cur_total_dist = 0;
+                                            int      cur_total_rate = 0;
+
+                                            if (sb_reuse_idx) {
+                                                get_sb_reuse_dist(cm,
+                                                                  xd,
+                                                                  plane,
+                                                                  ctx->unfiltered_dist_block,
+                                                                  ctx->training_dist_block,
+                                                                  ctx->filter_control,
+                                                                  &cur_total_dist,
+                                                                  &cur_total_rate,
+                                                                  &ccso_enable,
+                                                                  rdmult);
+                                                cur_total_rate = av2_cost_literal(
+                                                    reuse_ccso_idx ? 0 : avm_ceil_log2(num_ref_frames));
+                                            } else {
+                                                derive_blk_md(cm,
+                                                              xd,
+                                                              plane,
+                                                              ctx->unfiltered_dist_block,
+                                                              ctx->training_dist_block,
+                                                              ctx->filter_control,
+                                                              &cur_total_dist,
+                                                              &cur_total_rate,
+                                                              &ccso_enable,
+                                                              rdmult);
+                                            }
+
+                                            if (ccso_enable) {
+                                                const int lut_bits       = count_lut_bits(filter_offset,
+                                                                                          scale_idx,
+                                                                                          max_band_log2,
+                                                                                          max_edge_interval,
+                                                                                          ccso_bo_only);
+                                                int       cur_total_bits = lut_bits +
+                                                    (ccso_bo_only ? frame_bits_bo_only : frame_bits);
+
+                                                if (!ccso_bo_only && !quant_sz[scale_idx][quant_idx]) {
+                                                    // remove one frame bit for quant sz is 0 case
+                                                    cur_total_bits -= 1;
+                                                }
+
+                                                cur_total_rate += (reuse_ccso_idx
+                                                                       ? av2_cost_literal(2 +
+                                                                                          avm_ceil_log2(num_ref_frames))
+                                                                       : av2_cost_literal(cur_total_bits));
+                                                const uint64_t cur_total_cost = RDCOST(
+                                                    rdmult, cur_total_rate, cur_total_dist * 16);
+                                                if (cur_total_cost < prev_total_cost) {
+                                                    prev_total_cost = cur_total_cost;
+                                                    improvement     = true;
+                                                }
+                                                if (cur_total_cost < best_filtered_cost) {
+                                                    best_filtered_cost              = cur_total_cost;
+                                                    best_reuse_ccso                 = reuse_ccso_idx;
+                                                    best_sb_reuse_ccso              = sb_reuse_idx;
+                                                    ctx->best_filter_enabled[plane] = ccso_enable;
+                                                    best_ref_idx                    = ref_idx - 1;
+                                                    memcpy(ctx->best_filter_offset[plane],
+                                                           filter_offset,
+                                                           sizeof(filter_offset));
+                                                    best_edge_classifier = edge_clf;
+                                                    memcpy(ctx->best_filter_control,
+                                                           ctx->filter_control,
+                                                           sizeof(*ctx->filter_control) * sb_count);
+                                                }
+                                            }
+
+                                            training_iter_count++;
+                                            if (!improvement || training_iter_count > CCSO_MAX_ITERATIONS ||
+                                                sb_reuse_idx || reuse_ccso_idx) {
+                                                keep_training = false;
+                                            }
+                                        }
                                     }
-                                    ctx->filtered_dist_frame = 0;
-                                    compute_distortion(org_uv,
-                                                       ctx->ccso_stride,
-                                                       temp_rec_uv_buf,
-                                                       ctx->ccso_stride,
-                                                       log2_filter_unit_size_y,
-                                                       log2_filter_unit_size_x,
-                                                       cm->mib_size_log2 - AVMMAX(ss_x, ss_y) + MI_SIZE_LOG2,
-                                                       cm,
-                                                       ss_y,
-                                                       ss_x,
-                                                       pic_height_c,
-                                                       pic_width_c,
-                                                       ctx->training_dist_block,
-                                                       ccso_nhfb,
-                                                       &ctx->filtered_dist_frame);
-                                }
-
-                                uint64_t cur_total_dist = 0;
-                                int      cur_total_rate = 0;
-
-                                if (sb_reuse_idx) {
-                                    get_sb_reuse_dist(cm,
-                                                      xd,
-                                                      plane,
-                                                      ctx->unfiltered_dist_block,
-                                                      ctx->training_dist_block,
-                                                      ctx->filter_control,
-                                                      &cur_total_dist,
-                                                      &cur_total_rate,
-                                                      &ccso_enable,
-                                                      rdmult);
-                                    cur_total_rate = av2_cost_literal(reuse_ccso_idx ? 0
-                                                                                     : avm_ceil_log2(num_ref_frames));
-                                } else {
-                                    derive_blk_md(cm,
-                                                  xd,
-                                                  plane,
-                                                  ctx->unfiltered_dist_block,
-                                                  ctx->training_dist_block,
-                                                  ctx->filter_control,
-                                                  &cur_total_dist,
-                                                  &cur_total_rate,
-                                                  &ccso_enable,
-                                                  rdmult);
-                                }
-
-                                if (ccso_enable) {
-                                    const int lut_bits = count_lut_bits(
-                                        filter_offset, scale_idx, max_band_log2, max_edge_interval, ccso_bo_only);
-                                    int cur_total_bits = lut_bits + (ccso_bo_only ? frame_bits_bo_only : frame_bits);
-
-                                    if (!ccso_bo_only && !quant_sz[scale_idx][quant_idx]) {
-                                        // remove one frame bit for quant sz is 0 case
-                                        cur_total_bits -= 1;
+                                    if (reuse_ccso_idx == 0) {
+                                        skip_filter_calculation = true;
                                     }
-
-                                    cur_total_rate += (reuse_ccso_idx
-                                                           ? av2_cost_literal(2 + avm_ceil_log2(num_ref_frames))
-                                                           : av2_cost_literal(cur_total_bits));
-                                    const uint64_t cur_total_cost = RDCOST(rdmult, cur_total_rate, cur_total_dist * 16);
-                                    if (cur_total_cost < prev_total_cost) {
-                                        prev_total_cost = cur_total_cost;
-                                        improvement     = true;
-                                    }
-                                    if (cur_total_cost < best_filtered_cost) {
-                                        best_filtered_cost              = cur_total_cost;
-                                        best_reuse_ccso                 = reuse_ccso_idx;
-                                        best_sb_reuse_ccso              = sb_reuse_idx;
-                                        ctx->best_filter_enabled[plane] = ccso_enable;
-                                        /*best_ref_idx                    = ref_idx - 1;*/
-                                        memcpy(ctx->best_filter_offset[plane], filter_offset, sizeof(filter_offset));
-                                        best_edge_classifier = edge_clf;
-                                        memcpy(ctx->best_filter_control,
-                                               ctx->filter_control,
-                                               sizeof(*ctx->filter_control) * sb_count);
-                                    }
-                                }
-
-                                training_iter_count++;
-                                if (!improvement || training_iter_count > CCSO_MAX_ITERATIONS || sb_reuse_idx ||
-                                    reuse_ccso_idx) {
-                                    keep_training = false;
                                 }
                             }
-#if !SHUT_CCSO_REUSE
+
+                            if (best_filtered_cost < final_filtered_cost) {
+                                final_filtered_cost                  = best_filtered_cost;
+                                ctx->final_reuse_ccso[plane]         = best_reuse_ccso;
+                                ctx->final_sb_reuse_ccso[plane]      = best_sb_reuse_ccso;
+                                ctx->final_filter_enabled[plane]     = ctx->best_filter_enabled[plane];
+                                ctx->final_quant_idx[plane]          = quant_idx;
+                                ctx->final_scale_idx[plane]          = scale_idx;
+                                ctx->final_ext_filter_support[plane] = ext_filter_support;
+                                ctx->final_ccso_bo_only[plane]       = ccso_bo_only;
+                                final_ref_idx                        = best_ref_idx;
+                                memcpy(ctx->final_filter_offset[plane],
+                                       ctx->best_filter_offset[plane],
+                                       sizeof(ctx->best_filter_offset[plane]));
+                                ctx->final_band_log2  = max_band_log2;
+                                final_edge_classifier = best_edge_classifier;
+                                memcpy(ctx->final_filter_control,
+                                       ctx->best_filter_control,
+                                       sizeof(*ctx->best_filter_control) * sb_count);
+                            }
                         }
-#endif
-                        if (reuse_ccso_idx == 0) {
-                            skip_filter_calculation = true;
+                        // CCSO early termination based on cost threshold: checked once per edge_clf
+                        // iteration, after the full max_band_log2 search
+                        if (ccso_early_termination && final_filtered_cost != UINT64_MAX &&
+                            1.001 * final_filtered_cost > last_best_cost) {
+                            if (++ccso_early_termination_counter >= 3) {
+                                goto next_scale_bo_pair;
+                            }
+                        } else {
+                            ccso_early_termination_counter = 0;
                         }
-#if !SHUT_CCSO_REUSE
                     }
                 }
-#endif
+            }
 
-                if (best_filtered_cost < final_filtered_cost) {
-                    final_filtered_cost                  = best_filtered_cost;
-                    ctx->final_reuse_ccso[plane]         = best_reuse_ccso;
-                    ctx->final_sb_reuse_ccso[plane]      = best_sb_reuse_ccso;
-                    ctx->final_filter_enabled[plane]     = ctx->best_filter_enabled[plane];
-                    ctx->final_quant_idx[plane]          = quant_idx;
-                    ctx->final_scale_idx[plane]          = scale_idx;
-                    ctx->final_ext_filter_support[plane] = ext_filter_support;
-                    ctx->final_ccso_bo_only[plane]       = ccso_bo_only;
-                    /*final_ref_idx                        = best_ref_idx;*/
-                    memcpy(ctx->final_filter_offset[plane],
-                           ctx->best_filter_offset[plane],
-                           sizeof(ctx->best_filter_offset[plane]));
-                    ctx->final_band_log2  = max_band_log2;
-                    final_edge_classifier = best_edge_classifier;
-                    memcpy(ctx->final_filter_control,
-                           ctx->best_filter_control,
-                           sizeof(*ctx->best_filter_control) * sb_count);
-                }
-            }
-            // CCSO early termination based on cost threshold: checked once per edge_clf
-            // iteration, after the full max_band_log2 search
-            if (ccso_early_termination && final_filtered_cost != UINT64_MAX &&
-                1.001 * final_filtered_cost > last_best_cost) {
-                if (++ccso_early_termination_counter >= 3) {
-                    goto next_scale_bo_pair;
-                }
-            } else {
-                ccso_early_termination_counter = 0;
-            }
+        next_scale_bo_pair:;
         }
     }
-}
 
-next_scale_bo_pair:;
-}
-}
+    if (best_unfiltered_cost < final_filtered_cost) {
+        memset(ctx->final_filter_control, 0, sizeof(*ctx->final_filter_control) * sb_count);
+        cm->ccso_info.ccso_enable[plane] = false;
+    } else {
+        cm->ccso_info.ccso_enable[plane] = true;
+    }
+    if (cm->ccso_info.ccso_enable[plane] && (ctx->final_reuse_ccso[plane] || ctx->final_sb_reuse_ccso[plane])) {
+        assert(get_ref_frame_buf(cm, final_ref_idx) != NULL);
+        ref_frame_ccso_info               = &get_ref_frame_buf(cm, final_ref_idx)->ccso_info;
+        cm->ccso_info.ccso_ref_idx[plane] = final_ref_idx;
+    }
+    cm->ccso_info.sb_reuse_ccso[plane]        = false;
+    cm->ccso_info.reuse_ccso[plane]           = false;
+    cur_frame_ccso_info->subsampling_y[plane] = xd->plane[plane].subsampling_y;
+    cur_frame_ccso_info->subsampling_x[plane] = xd->plane[plane].subsampling_x;
+    if (cm->ccso_info.ccso_enable[plane]) {
+        cur_frame_ccso_info->ccso_enable[plane]    = 1;
+        cur_frame_ccso_info->ccso_blk_size         = ccso_blk_size;
+        cur_frame_ccso_info->reuse_root_ref[plane] = cm->current_frame.display_order_hint;
+        cm->ccso_info.sb_reuse_ccso[plane]         = ctx->final_sb_reuse_ccso[plane];
+        const BLOCK_SIZE bsize                     = cm->sb_size;
+        const int        bw                        = mi_size_wide[bsize];
+        const int        bh                        = mi_size_high[bsize];
+        const int        log2_w                    = ccso_blk_size;
+        const int        log2_h                    = ccso_blk_size;
+        const int        f_w                       = 1 << log2_w >> MI_SIZE_LOG2;
+        const int        f_h                       = 1 << log2_h >> MI_SIZE_LOG2;
+        const int        step_h                    = (bh + f_h - 1) / f_h;
+        const int        step_w                    = (bw + f_w - 1) / f_w;
+        if (!cm->ccso_info.sb_reuse_ccso[plane]) {
+            for (int y_sb = 0; y_sb < ccso_nvfb; y_sb += step_h) {
+                for (int x_sb = 0; x_sb < ccso_nhfb; x_sb += step_w) {
+                    for (int row = y_sb; row < y_sb + step_h; row++) {
+                        for (int col = x_sb; col < x_sb + step_w; col++) {
+                            int sb_idx = row * ccso_nhfb + col;
+                            cur_frame_ccso_info->sb_filter_control[plane][sb_idx] =
+                                ctx->final_filter_control[y_sb * ccso_nhfb + x_sb];
+                            const int grid_idx_mbmi = (1 << ccso_blk_size >> MI_SIZE_LOG2) * row *
+                                    mi_params->mi_stride +
+                                (1 << ccso_blk_size >> MI_SIZE_LOG2) * col;
+                            MB_MODE_INFO* const mbmi = mi_params->mi_grid_base[grid_idx_mbmi];
+                            if (plane == AVM_PLANE_Y) {
+                                // for tile skip, no valid mi exist
+                                //if (cm->bru.enabled &&
+                                //    bru_is_fu_skipped_mbmi(cm, sb_unit_size_x * col,
+                                //                           sb_unit_size_y * row, f_w, f_h)) {
+                                //  assert(ctx->final_filter_control[y_sb * ccso_nhfb + x_sb] ==
+                                //         0);
+                                //  mbmi->ccso_blk_y = 0;
+                                //} else
+                                mbmi->ccso_blk_y = ctx->final_filter_control[y_sb * ccso_nhfb + x_sb];
+                            } else if (plane == AVM_PLANE_U) {
+                                //if (cm->bru.enabled &&
+                                //    bru_is_fu_skipped_mbmi(cm, sb_unit_size_x * col,
+                                //                           sb_unit_size_y * row, f_w, f_h)) {
+                                //  assert(ctx->final_filter_control[y_sb * ccso_nhfb + x_sb] ==
+                                //         0);
+                                //  mbmi->ccso_blk_u = 0;
+                                //} else
+                                mbmi->ccso_blk_u = ctx->final_filter_control[y_sb * ccso_nhfb + x_sb];
+                            } else {
+                                // for tile skip, no valid mi exist
+                                //if (cm->bru.enabled &&
+                                //    bru_is_fu_skipped_mbmi(cm, sb_unit_size_x * col,
+                                //                           sb_unit_size_y * row, f_w, f_h)) {
+                                //  assert(ctx->final_filter_control[y_sb * ccso_nhfb + x_sb] ==
+                                //         0);
+                                //  mbmi->ccso_blk_v = 0;
+                                //} else
+                                mbmi->ccso_blk_v = ctx->final_filter_control[y_sb * ccso_nhfb + x_sb];
+                            }
+                            const int ccso_mib_size_y = (1 << (ccso_blk_size - MI_SIZE_LOG2));
+                            const int ccso_mib_size_x = (1 << (ccso_blk_size - MI_SIZE_LOG2));
 
-if (best_unfiltered_cost < final_filtered_cost) {
-    memset(ctx->final_filter_control, 0, sizeof(*ctx->final_filter_control) * sb_count);
-    cm->ccso_info.ccso_enable[plane] = false;
-} else {
-    cm->ccso_info.ccso_enable[plane] = true;
-}
-#if !SHUT_CCSO_REUSE
-if (cm->ccso_info.ccso_enable[plane] && (ctx->final_reuse_ccso[plane] || ctx->final_sb_reuse_ccso[plane])) {
-    assert(get_ref_frame_buf(cm, final_ref_idx) != NULL);
-    ref_frame_ccso_info               = &get_ref_frame_buf(cm, final_ref_idx)->ccso_info;
-    cm->ccso_info.ccso_ref_idx[plane] = final_ref_idx;
-}
-#endif
-cm->ccso_info.sb_reuse_ccso[plane]        = false;
-cm->ccso_info.reuse_ccso[plane]           = false;
-cur_frame_ccso_info->subsampling_y[plane] = xd->plane[plane].subsampling_y;
-cur_frame_ccso_info->subsampling_x[plane] = xd->plane[plane].subsampling_x;
-if (cm->ccso_info.ccso_enable[plane]) {
-    cur_frame_ccso_info->ccso_enable[plane]    = 1;
-    cur_frame_ccso_info->ccso_blk_size         = ccso_blk_size;
-    cur_frame_ccso_info->reuse_root_ref[plane] = cm->current_frame.display_order_hint;
-    cm->ccso_info.sb_reuse_ccso[plane]         = ctx->final_sb_reuse_ccso[plane];
-    const BLOCK_SIZE bsize                     = cm->sb_size;
-    const int        bw                        = mi_size_wide[bsize];
-    const int        bh                        = mi_size_high[bsize];
-    const int        log2_w                    = ccso_blk_size;
-    const int        log2_h                    = ccso_blk_size;
-    const int        f_w                       = 1 << log2_w >> MI_SIZE_LOG2;
-    const int        f_h                       = 1 << log2_h >> MI_SIZE_LOG2;
-    const int        step_h                    = (bh + f_h - 1) / f_h;
-    const int        step_w                    = (bw + f_w - 1) / f_w;
-#if !SHUT_CCSO_REUSE
-    if (!cm->ccso_info.sb_reuse_ccso[plane]) {
-#endif
-        for (int y_sb = 0; y_sb < ccso_nvfb; y_sb += step_h) {
-            for (int x_sb = 0; x_sb < ccso_nhfb; x_sb += step_w) {
-                for (int row = y_sb; row < y_sb + step_h; row++) {
-                    for (int col = x_sb; col < x_sb + step_w; col++) {
-                        int sb_idx = row * ccso_nhfb + col;
-                        cur_frame_ccso_info->sb_filter_control[plane][sb_idx] =
-                            ctx->final_filter_control[y_sb * ccso_nhfb + x_sb];
-                        const int grid_idx_mbmi = (1 << ccso_blk_size >> MI_SIZE_LOG2) * row * mi_params->mi_stride +
-                            (1 << ccso_blk_size >> MI_SIZE_LOG2) * col;
-                        MB_MODE_INFO* const mbmi = mi_params->mi_grid_base[grid_idx_mbmi];
-                        if (plane == AVM_PLANE_Y) {
-                            // for tile skip, no valid mi exist
-                            //if (cm->bru.enabled &&
-                            //    bru_is_fu_skipped_mbmi(cm, sb_unit_size_x * col,
-                            //                           sb_unit_size_y * row, f_w, f_h)) {
-                            //  assert(ctx->final_filter_control[y_sb * ccso_nhfb + x_sb] ==
-                            //         0);
-                            //  mbmi->ccso_blk_y = 0;
-                            //} else
-                            mbmi->ccso_blk_y = ctx->final_filter_control[y_sb * ccso_nhfb + x_sb];
-                        } else if (plane == AVM_PLANE_U) {
-                            //if (cm->bru.enabled &&
-                            //    bru_is_fu_skipped_mbmi(cm, sb_unit_size_x * col,
-                            //                           sb_unit_size_y * row, f_w, f_h)) {
-                            //  assert(ctx->final_filter_control[y_sb * ccso_nhfb + x_sb] ==
-                            //         0);
-                            //  mbmi->ccso_blk_u = 0;
-                            //} else
-                            mbmi->ccso_blk_u = ctx->final_filter_control[y_sb * ccso_nhfb + x_sb];
-                        } else {
-                            // for tile skip, no valid mi exist
-                            //if (cm->bru.enabled &&
-                            //    bru_is_fu_skipped_mbmi(cm, sb_unit_size_x * col,
-                            //                           sb_unit_size_y * row, f_w, f_h)) {
-                            //  assert(ctx->final_filter_control[y_sb * ccso_nhfb + x_sb] ==
-                            //         0);
-                            //  mbmi->ccso_blk_v = 0;
-                            //} else
-                            mbmi->ccso_blk_v = ctx->final_filter_control[y_sb * ccso_nhfb + x_sb];
-                        }
-                        const int ccso_mib_size_y = (1 << (ccso_blk_size - MI_SIZE_LOG2));
-                        const int ccso_mib_size_x = (1 << (ccso_blk_size - MI_SIZE_LOG2));
-
-                        int mi_row = (1 << ccso_blk_size >> MI_SIZE_LOG2) * row;
-                        int mi_col = (1 << ccso_blk_size >> MI_SIZE_LOG2) * col;
-                        for (int j = 0; j < AVMMIN(ccso_mib_size_y, cm->mi_params.mi_rows - mi_row); j++) {
-                            for (int k = 0; k < AVMMIN(ccso_mib_size_x, cm->mi_params.mi_cols - mi_col); k++) {
-                                const int grid_idx = get_mi_grid_idx(mi_params, mi_row + j, mi_col + k);
-                                if (plane == AVM_PLANE_Y) {
-                                    mi_params->mi_grid_base[grid_idx]->ccso_blk_y =
-                                        ctx->final_filter_control[y_sb * ccso_nhfb + x_sb];
-                                } else if (plane == AVM_PLANE_U) {
-                                    mi_params->mi_grid_base[grid_idx]->ccso_blk_u =
-                                        ctx->final_filter_control[y_sb * ccso_nhfb + x_sb];
-                                } else {
-                                    mi_params->mi_grid_base[grid_idx]->ccso_blk_v =
-                                        ctx->final_filter_control[y_sb * ccso_nhfb + x_sb];
+                            int mi_row = (1 << ccso_blk_size >> MI_SIZE_LOG2) * row;
+                            int mi_col = (1 << ccso_blk_size >> MI_SIZE_LOG2) * col;
+                            for (int j = 0; j < AVMMIN(ccso_mib_size_y, cm->mi_params.mi_rows - mi_row); j++) {
+                                for (int k = 0; k < AVMMIN(ccso_mib_size_x, cm->mi_params.mi_cols - mi_col); k++) {
+                                    const int grid_idx = get_mi_grid_idx(mi_params, mi_row + j, mi_col + k);
+                                    if (plane == AVM_PLANE_Y) {
+                                        mi_params->mi_grid_base[grid_idx]->ccso_blk_y =
+                                            ctx->final_filter_control[y_sb * ccso_nhfb + x_sb];
+                                    } else if (plane == AVM_PLANE_U) {
+                                        mi_params->mi_grid_base[grid_idx]->ccso_blk_u =
+                                            ctx->final_filter_control[y_sb * ccso_nhfb + x_sb];
+                                    } else {
+                                        mi_params->mi_grid_base[grid_idx]->ccso_blk_v =
+                                            ctx->final_filter_control[y_sb * ccso_nhfb + x_sb];
+                                    }
                                 }
                             }
                         }
                     }
-                }
 
 #if CONFIG_ENTROPY_STATS
-                const int ccso_ctx = get_ccso_context(y_sb, x_sb, ccso_nhfb, ctx->final_filter_control);
+                    const int ccso_ctx = get_ccso_context(y_sb, x_sb, ccso_nhfb, ctx->final_filter_control);
 
-                ++td->counts->default_ccso_cnts[plane][ccso_ctx][ctx->final_filter_control[y_sb * ccso_nhfb + x_sb]];
+                    ++td->counts
+                          ->default_ccso_cnts[plane][ccso_ctx][ctx->final_filter_control[y_sb * ccso_nhfb + x_sb]];
 #endif
+                }
             }
-        }
-#if !SHUT_CCSO_REUSE
-    } else {
-        assert(ref_frame_ccso_info != NULL);
+        } else {
+            assert(ref_frame_ccso_info != NULL);
 
-        memcpy(cur_frame_ccso_info->sb_filter_control[plane],
-               ref_frame_ccso_info->sb_filter_control[plane],
-               sizeof(*cur_frame_ccso_info->sb_filter_control[plane]) * sb_count);
+            memcpy(cur_frame_ccso_info->sb_filter_control[plane],
+                   ref_frame_ccso_info->sb_filter_control[plane],
+                   sizeof(*cur_frame_ccso_info->sb_filter_control[plane]) * sb_count);
 
-        for (int y_sb = 0; y_sb < ccso_nvfb; y_sb++) {
-            for (int x_sb = 0; x_sb < ccso_nhfb; x_sb++) {
-                const int grid_idx = (1 << ccso_blk_size >> MI_SIZE_LOG2) * y_sb * mi_params->mi_stride +
-                    (1 << ccso_blk_size >> MI_SIZE_LOG2) * x_sb;
-                MB_MODE_INFO* const mbmi = mi_params->mi_grid_base[grid_idx];
-                if (plane == AVM_PLANE_Y) {
-                    mbmi->ccso_blk_y = ref_frame_ccso_info->sb_filter_control[plane][y_sb * ccso_nhfb + x_sb];
-                } else if (plane == AVM_PLANE_U) {
-                    mbmi->ccso_blk_u = ref_frame_ccso_info->sb_filter_control[plane][y_sb * ccso_nhfb + x_sb];
-                } else {
-                    mbmi->ccso_blk_v = ref_frame_ccso_info->sb_filter_control[plane][y_sb * ccso_nhfb + x_sb];
+            for (int y_sb = 0; y_sb < ccso_nvfb; y_sb++) {
+                for (int x_sb = 0; x_sb < ccso_nhfb; x_sb++) {
+                    const int grid_idx = (1 << ccso_blk_size >> MI_SIZE_LOG2) * y_sb * mi_params->mi_stride +
+                        (1 << ccso_blk_size >> MI_SIZE_LOG2) * x_sb;
+                    MB_MODE_INFO* const mbmi = mi_params->mi_grid_base[grid_idx];
+                    if (plane == AVM_PLANE_Y) {
+                        mbmi->ccso_blk_y = ref_frame_ccso_info->sb_filter_control[plane][y_sb * ccso_nhfb + x_sb];
+                    } else if (plane == AVM_PLANE_U) {
+                        mbmi->ccso_blk_u = ref_frame_ccso_info->sb_filter_control[plane][y_sb * ccso_nhfb + x_sb];
+                    } else {
+                        mbmi->ccso_blk_v = ref_frame_ccso_info->sb_filter_control[plane][y_sb * ccso_nhfb + x_sb];
+                    }
                 }
             }
         }
-    }
-#endif
-    cm->ccso_info.reuse_ccso[plane] = ctx->final_reuse_ccso[plane];
-#if !SHUT_CCSO_REUSE
-    if (!cm->ccso_info.reuse_ccso[plane]) {
-#endif
-        memcpy(cm->ccso_info.filter_offset[plane],
-               ctx->final_filter_offset[plane],
-               sizeof(ctx->final_filter_offset[plane]));
-        cm->ccso_info.quant_idx[plane]          = ctx->final_quant_idx[plane];
-        cm->ccso_info.scale_idx[plane]          = ctx->final_scale_idx[plane];
-        cm->ccso_info.ext_filter_support[plane] = ctx->final_ext_filter_support[plane];
-        cm->ccso_info.ccso_bo_only[plane]       = ctx->final_ccso_bo_only[plane];
-        cm->ccso_info.max_band_log2[plane]      = ctx->final_band_log2;
-        cm->ccso_info.edge_clf[plane]           = final_edge_classifier;
-        memcpy(cur_frame_ccso_info->filter_offset[plane],
-               ctx->final_filter_offset[plane],
-               sizeof(ctx->final_filter_offset[plane]));
-        cur_frame_ccso_info->quant_idx[plane]          = ctx->final_quant_idx[plane];
-        cur_frame_ccso_info->scale_idx[plane]          = ctx->final_scale_idx[plane];
-        cur_frame_ccso_info->ext_filter_support[plane] = ctx->final_ext_filter_support[plane];
-        cur_frame_ccso_info->ccso_bo_only[plane]       = ctx->final_ccso_bo_only[plane];
-        cur_frame_ccso_info->max_band_log2[plane]      = ctx->final_band_log2;
-        cur_frame_ccso_info->edge_clf[plane]           = final_edge_classifier;
-#if !SHUT_CCSO_REUSE
+        cm->ccso_info.reuse_ccso[plane] = ctx->final_reuse_ccso[plane];
+        if (!cm->ccso_info.reuse_ccso[plane]) {
+            memcpy(cm->ccso_info.filter_offset[plane],
+                   ctx->final_filter_offset[plane],
+                   sizeof(ctx->final_filter_offset[plane]));
+            cm->ccso_info.quant_idx[plane]          = ctx->final_quant_idx[plane];
+            cm->ccso_info.scale_idx[plane]          = ctx->final_scale_idx[plane];
+            cm->ccso_info.ext_filter_support[plane] = ctx->final_ext_filter_support[plane];
+            cm->ccso_info.ccso_bo_only[plane]       = ctx->final_ccso_bo_only[plane];
+            cm->ccso_info.max_band_log2[plane]      = ctx->final_band_log2;
+            cm->ccso_info.edge_clf[plane]           = final_edge_classifier;
+            memcpy(cur_frame_ccso_info->filter_offset[plane],
+                   ctx->final_filter_offset[plane],
+                   sizeof(ctx->final_filter_offset[plane]));
+            cur_frame_ccso_info->quant_idx[plane]          = ctx->final_quant_idx[plane];
+            cur_frame_ccso_info->scale_idx[plane]          = ctx->final_scale_idx[plane];
+            cur_frame_ccso_info->ext_filter_support[plane] = ctx->final_ext_filter_support[plane];
+            cur_frame_ccso_info->ccso_bo_only[plane]       = ctx->final_ccso_bo_only[plane];
+            cur_frame_ccso_info->max_band_log2[plane]      = ctx->final_band_log2;
+            cur_frame_ccso_info->edge_clf[plane]           = final_edge_classifier;
+        } else {
+            av2_copy_ccso_filters(&cm->ccso_info, ref_frame_ccso_info, plane, 1, 0, sb_count);
+            av2_copy_ccso_filters(cur_frame_ccso_info, ref_frame_ccso_info, plane, 1, 0, sb_count);
+        }
+        if (cm->ccso_info.reuse_ccso[plane] && cm->ccso_info.sb_reuse_ccso[plane]) {
+            cur_frame_ccso_info->reuse_root_ref[plane] = ref_frame_ccso_info->reuse_root_ref[plane];
+        }
     } else {
-        av2_copy_ccso_filters(&cm->ccso_info, ref_frame_ccso_info, plane, 1, 0, sb_count);
-        av2_copy_ccso_filters(cur_frame_ccso_info, ref_frame_ccso_info, plane, 1, 0, sb_count);
+        cur_frame_ccso_info->ccso_enable[plane] = 0;
     }
-#endif
-    if (cm->ccso_info.reuse_ccso[plane] && cm->ccso_info.sb_reuse_ccso[plane]) {
-        cur_frame_ccso_info->reuse_root_ref[plane] = ref_frame_ccso_info->reuse_root_ref[plane];
-    }
-} else {
-    cur_frame_ccso_info->ccso_enable[plane] = 0;
-}
-// ctx's buffers are persistent - freed once by svt_ccso_ctx_free, not per call.
+    // ctx's buffers are persistent - freed once by svt_ccso_ctx_free, not per call.
 }
 
 /* Derive the look-up table for a frame */
@@ -1864,7 +1853,8 @@ void ccso_search(AV2_COMMON* cm, MACROBLOCKD* xd, YV12_BUFFER_CONFIG* frame, Ccs
                  ThreadData* td
 #endif
                  ,
-                 const bool ccso_early_termination, const bool ccso_luma_bypass, CcsoCtx* ctx) {
+                 const bool ccso_early_termination, const bool ccso_luma_bypass, const bool ccso_param_reuse,
+                 CcsoCtx* ctx) {
     int rdmult_weight = clamp(cm->quant_params.base_qindex >> 3, 1, 37);
     int rdmult_orig   = rdmult;
 
@@ -1905,7 +1895,8 @@ void ccso_search(AV2_COMMON* cm, MACROBLOCKD* xd, YV12_BUFFER_CONFIG* frame, Ccs
                            td
 #endif
                            ,
-                           ccso_early_termination);
+                           ccso_early_termination,
+                           ccso_param_reuse);
         cm->ccso_info.ccso_frame_flag |= cm->ccso_info.ccso_enable[plane];
     }
     int check_luma_planes = (num_planes > 1) ? (cm->ccso_info.ccso_frame_flag || !ccso_luma_bypass) : 1;
@@ -1925,7 +1916,8 @@ void ccso_search(AV2_COMMON* cm, MACROBLOCKD* xd, YV12_BUFFER_CONFIG* frame, Ccs
                            td
 #endif
                            ,
-                           ccso_early_termination);
+                           ccso_early_termination,
+                           ccso_param_reuse);
 
         cm->ccso_info.ccso_frame_flag |= cm->ccso_info.ccso_enable[0];
     }

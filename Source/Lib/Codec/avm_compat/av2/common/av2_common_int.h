@@ -478,7 +478,7 @@ typedef struct RefCntBuffer {
 
   //FrameHash raw_frame_hash;
   //FrameHash grain_frame_hash;
-  //CcsoInfo ccso_info;
+  CcsoInfo ccso_info;
   // 0: Not restricted
   // 1: Restricted. TMVP, CDF, etc. from the restricted ref frame cannot be
   //    used. However, pixels from the restricted ref frame can be used.

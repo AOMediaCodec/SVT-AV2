@@ -1022,6 +1022,16 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
                                      false);
     }
 
+    // CCSO unit on/off maps of avm_ref_buf
+    // allocated once and reused for every picture this PCS carries
+    {
+        const uint32_t mi_rows = ((init_data_ptr->picture_height + 7) & ~7) >> MI_SIZE_LOG2;
+        const uint32_t mi_cols = ((init_data_ptr->picture_width + 7) & ~7) >> MI_SIZE_LOG2;
+        return_error           = svt_aom_ccso_alloc_frame_info(&object_ptr->avm_ref_buf.ccso_info, mi_rows, mi_cols);
+        if (return_error != SVT_ErrorNone) {
+            return return_error;
+        }
+    }
     return SVT_ErrorNone;
 }
 

@@ -559,9 +559,9 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     }
     // CfL luma ds filter (0=box, 1=121, 2=colocated), auto-decided once and cached on scs
     // so every seq_params copy and the header OBU agree; force via SELECT_CFL_DS_FILTER.
-    p->cfl_ds_filter_index         = scs->cfl_ds_filter_decided ? scs->cfl_ds_filter_index_auto : 0;
-    p->enable_cdef                 = (uint8_t)(scs->seq_header.cdef_level != 0);
-    p->enable_restoration          = scs->seq_header.enable_restoration;
+    p->cfl_ds_filter_index = scs->cfl_ds_filter_decided ? scs->cfl_ds_filter_index_auto : 0;
+    p->enable_cdef         = (uint8_t)(scs->seq_header.cdef_level != 0);
+    p->enable_restoration  = scs->seq_header.enable_restoration;
     p->enable_gdf = svt_aom_get_gdf_level_default(scs->static_config.enc_mode, (int8_t)scs->static_config.enable_gdf) !=
         0;
     p->lr_tools_disable_mask[0]         = 0;
@@ -657,11 +657,10 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     p->enable_imp_msk_bld                   = svt_aom_get_imp_msk_bld_level((EncMode)scs->static_config.enc_mode);
     p->enable_masked_compound               = get_inter_compound_level(scs->static_config.enc_mode) ? 1 : 0;
     // TODO: Set enable_ccso from get_ccso_level function
-#if SHUT_CCSO
-    p->enable_ccso = 0;
-#else
-    p->enable_ccso = 1;
-#endif
+    const uint8_t seq_ccso_level = scs->allintra ? svt_aom_get_ccso_level_allintra(scs->static_config.enc_mode)
+        : scs->static_config.rtc                 ? svt_aom_get_ccso_level_rtc(scs->static_config.enc_mode)
+                                                 : svt_aom_get_ccso_level_default(scs->static_config.enc_mode);
+    p->enable_ccso               = seq_ccso_level ? 1 : 0;
     p->ccso_unit_matches_sb_size = 0; // Set to use default unit size
     const uint8_t seq_mrls_level = svt_aom_get_mrls_level_default(scs->static_config.enc_mode);
     p->enable_mrls               = seq_mrls_level ? 1 : 0;

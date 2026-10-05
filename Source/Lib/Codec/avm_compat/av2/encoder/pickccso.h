@@ -78,7 +78,8 @@ void ccso_search(AV2_COMMON* cm, MACROBLOCKD* xd, YV12_BUFFER_CONFIG* frame, Ccs
                  ThreadData* td
 #endif
                  ,
-                 const bool ccso_early_termination, const bool ccso_luma_bypass, CcsoCtx* ctx);
+                 const bool ccso_early_termination, const bool ccso_luma_bypass, const bool ccso_param_reuse,
+                 CcsoCtx* ctx);
 
 void svt_ccso_ctx_free(CcsoCtx* ctx);
 
