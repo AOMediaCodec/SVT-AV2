@@ -74,8 +74,6 @@ static int hash_block_size_to_index(int block_size) {
 
 void av2_hash_table_init(IntraBCHashInfo* intrabc_hash_info) {
     if (!intrabc_hash_info->g_crc_initialized) {
-        av2_crc_calculator_init(&intrabc_hash_info->crc_calculator1, 24, 0x5D6DCB);
-        av2_crc_calculator_init(&intrabc_hash_info->crc_calculator2, 24, 0x864CFB);
         av2_crc32c_calculator_init(&intrabc_hash_info->crc32c);
         intrabc_hash_info->g_crc_initialized = 1;
     }
