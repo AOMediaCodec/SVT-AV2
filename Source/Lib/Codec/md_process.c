@@ -50,14 +50,6 @@ static void mode_decision_context_dctor(Ptr p) {
 #if TEMP_NO_RECON
     svt_aom_pic_buf_desc_pool_dctor(&obj->cand_recon_pool);
 #endif
-    if (obj->cand_bf_tx_depth_1) {
-        SVT_FREE_ARRAY(obj->cand_bf_tx_depth_1->cand);
-        SVT_DELETE(obj->cand_bf_tx_depth_1);
-    }
-    if (obj->cand_bf_tx_depth_2) {
-        SVT_FREE_ARRAY(obj->cand_bf_tx_depth_2->cand);
-        SVT_DELETE(obj->cand_bf_tx_depth_2);
-    }
     SVT_FREE_ALIGNED_ARRAY(obj->cfl_temp_luma_recon);
     SVT_FREE_ALIGNED_ARRAY(obj->cfl_temp_chroma_recon);
     SVT_FREE_ALIGNED_ARRAY(obj->mrl_temp_luma_recon);
@@ -582,18 +574,6 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     SVT_MALLOC_ARRAY(ctx->full_cost_array, ctx->max_nics_uv);
     SVT_MALLOC_ARRAY(ctx->full_cost_ssim_array, ctx->max_nics_uv);
     // Candidate Buffers
-    SVT_NEW(ctx->cand_bf_tx_depth_1,
-            svt_aom_mode_decision_scratch_cand_bf_ctor,
-            sb_size,
-            ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT);
-
-    SVT_ALLOC_PTR_ARRAY(ctx->cand_bf_tx_depth_1->cand, 1);
-    SVT_NEW(ctx->cand_bf_tx_depth_2,
-            svt_aom_mode_decision_scratch_cand_bf_ctor,
-            sb_size,
-            ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT);
-
-    SVT_ALLOC_PTR_ARRAY(ctx->cand_bf_tx_depth_2->cand, 1);
 
     SVT_CALLOC(ctx->av2x, 1, sizeof(*(ctx->av2x)));
 
@@ -773,15 +753,11 @@ void svt_aom_reset_mode_decision_neighbor_arrays(PictureControlSet* pcs, uint16_
         svt_aom_neighbor_array_unit_reset_zero(pcs->mdleaf_partition_na[depth][tile_idx]);
         if (pcs->hbd_md != SVT_10_BIT_MD) {
             svt_aom_neighbor_array_unit_reset(pcs->md_luma_recon_na[depth][tile_idx]);
-            svt_aom_neighbor_array_unit_reset(pcs->md_tx_depth_1_luma_recon_na[depth][tile_idx]);
-            svt_aom_neighbor_array_unit_reset(pcs->md_tx_depth_2_luma_recon_na[depth][tile_idx]);
             svt_aom_neighbor_array_unit_reset(pcs->md_cb_recon_na[depth][tile_idx]);
             svt_aom_neighbor_array_unit_reset(pcs->md_cr_recon_na[depth][tile_idx]);
         }
         if (pcs->hbd_md > SVT_8_BIT_MD || (pcs->scs->encoder_bit_depth > SVT_EIGHT_BIT && pcs->pic_bypass_encdec)) {
             svt_aom_neighbor_array_unit_reset(pcs->md_luma_recon_na_16bit[depth][tile_idx]);
-            svt_aom_neighbor_array_unit_reset(pcs->md_tx_depth_1_luma_recon_na_16bit[depth][tile_idx]);
-            svt_aom_neighbor_array_unit_reset(pcs->md_tx_depth_2_luma_recon_na_16bit[depth][tile_idx]);
             svt_aom_neighbor_array_unit_reset(pcs->md_cb_recon_na_16bit[depth][tile_idx]);
             svt_aom_neighbor_array_unit_reset(pcs->md_cr_recon_na_16bit[depth][tile_idx]);
         }
@@ -793,12 +769,10 @@ void svt_aom_reset_mode_decision_neighbor_arrays(PictureControlSet* pcs, uint16_
         // equivalent: SVT's svt_aom_get_txb_ctx adds 0 instead of
         // skipping the INVALID_NEIGHBOR_DATA branch — same result.
         svt_aom_neighbor_array_unit_reset_zero(pcs->md_y_dcs_na[depth][tile_idx]);
-        svt_aom_neighbor_array_unit_reset_zero(pcs->md_tx_depth_1_luma_dc_sign_level_coeff_na[depth][tile_idx]);
         svt_aom_neighbor_array_unit_reset_zero(pcs->md_cb_dc_sign_level_coeff_na[depth][tile_idx]);
         svt_aom_neighbor_array_unit_reset_zero(pcs->md_cr_dc_sign_level_coeff_na[depth][tile_idx]);
 #else
         svt_aom_neighbor_array_unit_reset(pcs->md_y_dcs_na[depth][tile_idx]);
-        svt_aom_neighbor_array_unit_reset(pcs->md_tx_depth_1_luma_dc_sign_level_coeff_na[depth][tile_idx]);
         svt_aom_neighbor_array_unit_reset(pcs->md_cb_dc_sign_level_coeff_na[depth][tile_idx]);
         svt_aom_neighbor_array_unit_reset(pcs->md_cr_dc_sign_level_coeff_na[depth][tile_idx]);
 #endif

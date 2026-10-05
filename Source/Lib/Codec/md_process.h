@@ -756,8 +756,6 @@ typedef struct ModeDecisionContext {
 #if TEMP_NO_RECON
     SvtPicBufDescPool cand_recon_pool;
 #endif
-    ModeDecisionCandidateBuffer* cand_bf_tx_depth_1;
-    ModeDecisionCandidateBuffer* cand_bf_tx_depth_2;
     MdRateEstimationContext*     md_rate_est_ctx;
     MdRateEstimationContext*     rate_est_table;
     struct macroblock*           av2x;

@@ -117,19 +117,14 @@ static void picture_control_set_dctor(Ptr p) {
         SVT_DELETE_PTR_ARRAY(obj->mdleaf_partition_na[depth], tile_cnt);
 
         SVT_DELETE_PTR_ARRAY(obj->md_luma_recon_na_16bit[depth], tile_cnt);
-        SVT_DELETE_PTR_ARRAY(obj->md_tx_depth_1_luma_recon_na_16bit[depth], tile_cnt);
-        SVT_DELETE_PTR_ARRAY(obj->md_tx_depth_2_luma_recon_na_16bit[depth], tile_cnt);
         SVT_DELETE_PTR_ARRAY(obj->md_cb_recon_na_16bit[depth], tile_cnt);
         SVT_DELETE_PTR_ARRAY(obj->md_cr_recon_na_16bit[depth], tile_cnt);
 
         SVT_DELETE_PTR_ARRAY(obj->md_luma_recon_na[depth], tile_cnt);
-        SVT_DELETE_PTR_ARRAY(obj->md_tx_depth_1_luma_recon_na[depth], tile_cnt);
-        SVT_DELETE_PTR_ARRAY(obj->md_tx_depth_2_luma_recon_na[depth], tile_cnt);
         SVT_DELETE_PTR_ARRAY(obj->md_cb_recon_na[depth], tile_cnt);
         SVT_DELETE_PTR_ARRAY(obj->md_cr_recon_na[depth], tile_cnt);
 
         SVT_DELETE_PTR_ARRAY(obj->md_y_dcs_na[depth], tile_cnt);
-        SVT_DELETE_PTR_ARRAY(obj->md_tx_depth_1_luma_dc_sign_level_coeff_na[depth], tile_cnt);
         SVT_DELETE_PTR_ARRAY(obj->md_cr_dc_sign_level_coeff_na[depth], tile_cnt);
         SVT_DELETE_PTR_ARRAY(obj->md_cb_dc_sign_level_coeff_na[depth], tile_cnt);
         SVT_DELETE_PTR_ARRAY(obj->md_txfm_context_array[depth], tile_cnt);
@@ -611,21 +606,16 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
     for (depth = 0; depth < NA_TOT_CNT; depth++) {
         SVT_ALLOC_PTR_ARRAY(object_ptr->mdleaf_partition_na[depth], total_tile_cnt);
         SVT_ALLOC_PTR_ARRAY(object_ptr->md_y_dcs_na[depth], total_tile_cnt);
-        SVT_ALLOC_PTR_ARRAY(object_ptr->md_tx_depth_1_luma_dc_sign_level_coeff_na[depth], total_tile_cnt);
         SVT_ALLOC_PTR_ARRAY(object_ptr->md_cr_dc_sign_level_coeff_na[depth], total_tile_cnt);
         SVT_ALLOC_PTR_ARRAY(object_ptr->md_cb_dc_sign_level_coeff_na[depth], total_tile_cnt);
         SVT_ALLOC_PTR_ARRAY(object_ptr->md_txfm_context_array[depth], total_tile_cnt);
         if (init_data_ptr->hbd_md != SVT_10_BIT_MD) {
             SVT_ALLOC_PTR_ARRAY(object_ptr->md_luma_recon_na[depth], total_tile_cnt);
-            SVT_ALLOC_PTR_ARRAY(object_ptr->md_tx_depth_1_luma_recon_na[depth], total_tile_cnt);
-            SVT_ALLOC_PTR_ARRAY(object_ptr->md_tx_depth_2_luma_recon_na[depth], total_tile_cnt);
             SVT_ALLOC_PTR_ARRAY(object_ptr->md_cb_recon_na[depth], total_tile_cnt);
             SVT_ALLOC_PTR_ARRAY(object_ptr->md_cr_recon_na[depth], total_tile_cnt);
         }
         if (init_data_ptr->hbd_md > SVT_8_BIT_MD) {
             SVT_ALLOC_PTR_ARRAY(object_ptr->md_luma_recon_na_16bit[depth], total_tile_cnt);
-            SVT_ALLOC_PTR_ARRAY(object_ptr->md_tx_depth_1_luma_recon_na_16bit[depth], total_tile_cnt);
-            SVT_ALLOC_PTR_ARRAY(object_ptr->md_tx_depth_2_luma_recon_na_16bit[depth], total_tile_cnt);
             SVT_ALLOC_PTR_ARRAY(object_ptr->md_cb_recon_na_16bit[depth], total_tile_cnt);
             SVT_ALLOC_PTR_ARRAY(object_ptr->md_cr_recon_na_16bit[depth], total_tile_cnt);
         }
@@ -655,14 +645,6 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
                     NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK,
                 },
                 // for each 4x4
-                {
-                    &object_ptr->md_tx_depth_1_luma_dc_sign_level_coeff_na[depth][tile_idx],
-                    na_max_pic_w,
-                    na_max_pic_h,
-                    sizeof(uint8_t),
-                    PU_NEIGHBOR_ARRAY_GRANULARITY,
-                    NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK,
-                },
                 // for each 4x4
                 {
                     &object_ptr->md_cr_dc_sign_level_coeff_na[depth][tile_idx],
@@ -706,22 +688,6 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
                         NEIGHBOR_ARRAY_UNIT_FULL_MASK,
                     },
                     {
-                        &object_ptr->md_tx_depth_1_luma_recon_na[depth][tile_idx],
-                        na_max_pic_w,
-                        na_max_pic_h,
-                        sizeof(uint8_t),
-                        SAMPLE_NEIGHBOR_ARRAY_GRANULARITY,
-                        NEIGHBOR_ARRAY_UNIT_FULL_MASK,
-                    },
-                    {
-                        &object_ptr->md_tx_depth_2_luma_recon_na[depth][tile_idx],
-                        na_max_pic_w,
-                        na_max_pic_h,
-                        sizeof(uint8_t),
-                        SAMPLE_NEIGHBOR_ARRAY_GRANULARITY,
-                        NEIGHBOR_ARRAY_UNIT_FULL_MASK,
-                    },
-                    {
                         &object_ptr->md_cb_recon_na[depth][tile_idx],
                         na_max_pic_w >> subsampling_x,
                         na_max_pic_h >> subsampling_y,
@@ -747,22 +713,6 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
             if (init_data_ptr->hbd_md > SVT_8_BIT_MD) {
                 InitData data[] = {{
                                        &object_ptr->md_luma_recon_na_16bit[depth][tile_idx],
-                                       na_max_pic_w,
-                                       na_max_pic_h,
-                                       sizeof(uint16_t),
-                                       SAMPLE_NEIGHBOR_ARRAY_GRANULARITY,
-                                       NEIGHBOR_ARRAY_UNIT_FULL_MASK,
-                                   },
-                                   {
-                                       &object_ptr->md_tx_depth_1_luma_recon_na_16bit[depth][tile_idx],
-                                       na_max_pic_w,
-                                       na_max_pic_h,
-                                       sizeof(uint16_t),
-                                       SAMPLE_NEIGHBOR_ARRAY_GRANULARITY,
-                                       NEIGHBOR_ARRAY_UNIT_FULL_MASK,
-                                   },
-                                   {
-                                       &object_ptr->md_tx_depth_2_luma_recon_na_16bit[depth][tile_idx],
                                        na_max_pic_w,
                                        na_max_pic_h,
                                        sizeof(uint16_t),

@@ -132,8 +132,6 @@ static void update_ctx_na_from_blk(PictureControlSet* pcs, ModeDecisionContext* 
     const int        bheight_uv      = block_size_high[bsize_uv];
     const bool       has_chroma      = pc_tree->chroma_ref_info.is_chroma_ref;
 
-    const uint16_t tile_idx = ctx->tile_index;
-
     PARTITION_CONTEXT above = partition_context_lookup[bsize].above;
     PARTITION_CONTEXT left  = partition_context_lookup[bsize].left;
     svt_aom_neighbor_array_unit_mode_write_pu(
@@ -187,24 +185,6 @@ static void update_ctx_na_from_blk(PictureControlSet* pcs, ModeDecisionContext* 
                                                      bwidth,
                                                      bheight);
 
-            if (ctx->txs_ctrls.enabled) {
-                svt_aom_update_recon_neighbor_array16bit(
-                    pcs->md_tx_depth_1_luma_recon_na_16bit[MD_NEIGHBOR_ARRAY_INDEX][tile_idx],
-                    ctx->blk_ptr->neigh_top_recon_16bit[0],
-                    ctx->blk_ptr->neigh_left_recon_16bit[0],
-                    org_x,
-                    org_y,
-                    bwidth,
-                    bheight);
-                svt_aom_update_recon_neighbor_array16bit(
-                    pcs->md_tx_depth_2_luma_recon_na_16bit[MD_NEIGHBOR_ARRAY_INDEX][tile_idx],
-                    ctx->blk_ptr->neigh_top_recon_16bit[0],
-                    ctx->blk_ptr->neigh_left_recon_16bit[0],
-                    org_x,
-                    org_y,
-                    bwidth,
-                    bheight);
-            }
 
             if (has_chroma && ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1) {
                 svt_aom_update_recon_neighbor_array16bit(ctx->cb_recon_na_16bit,
@@ -232,22 +212,6 @@ static void update_ctx_na_from_blk(PictureControlSet* pcs, ModeDecisionContext* 
                                                 bwidth,
                                                 bheight);
 
-            if (ctx->txs_ctrls.enabled) {
-                svt_aom_update_recon_neighbor_array(pcs->md_tx_depth_1_luma_recon_na[MD_NEIGHBOR_ARRAY_INDEX][tile_idx],
-                                                    ctx->blk_ptr->neigh_top_recon[0],
-                                                    ctx->blk_ptr->neigh_left_recon[0],
-                                                    org_x,
-                                                    org_y,
-                                                    bwidth,
-                                                    bheight);
-                svt_aom_update_recon_neighbor_array(pcs->md_tx_depth_2_luma_recon_na[MD_NEIGHBOR_ARRAY_INDEX][tile_idx],
-                                                    ctx->blk_ptr->neigh_top_recon[0],
-                                                    ctx->blk_ptr->neigh_left_recon[0],
-                                                    org_x,
-                                                    org_y,
-                                                    bwidth,
-                                                    bheight);
-            }
 
             if (has_chroma && ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1) {
                 svt_aom_update_recon_neighbor_array(ctx->recon_neigh_cb,
@@ -284,22 +248,6 @@ static void update_ctx_na_from_blk(PictureControlSet* pcs, ModeDecisionContext* 
                                         bwidth_uv,
                                         bheight_uv,
                                         has_chroma);
-            if (ctx->txs_ctrls.enabled) {
-                svt_aom_update_recon_neighbor_array(pcs->md_tx_depth_1_luma_recon_na[MD_NEIGHBOR_ARRAY_INDEX][tile_idx],
-                                                    ctx->blk_ptr->neigh_top_recon[0],
-                                                    ctx->blk_ptr->neigh_left_recon[0],
-                                                    org_x,
-                                                    org_y,
-                                                    bwidth,
-                                                    bheight);
-                svt_aom_update_recon_neighbor_array(pcs->md_tx_depth_2_luma_recon_na[MD_NEIGHBOR_ARRAY_INDEX][tile_idx],
-                                                    ctx->blk_ptr->neigh_top_recon[0],
-                                                    ctx->blk_ptr->neigh_left_recon[0],
-                                                    org_x,
-                                                    org_y,
-                                                    bwidth,
-                                                    bheight);
-            }
             if (has_chroma && ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1) {
                 svt_aom_update_recon_neighbor_array(ctx->recon_neigh_cb,
                                                     ctx->blk_ptr->neigh_top_recon[1],
@@ -335,24 +283,6 @@ static void update_ctx_na_from_blk(PictureControlSet* pcs, ModeDecisionContext* 
                                         bwidth_uv,
                                         bheight_uv,
                                         has_chroma);
-            if (ctx->txs_ctrls.enabled) {
-                svt_aom_update_recon_neighbor_array16bit(
-                    pcs->md_tx_depth_1_luma_recon_na_16bit[MD_NEIGHBOR_ARRAY_INDEX][tile_idx],
-                    ctx->blk_ptr->neigh_top_recon_16bit[0],
-                    ctx->blk_ptr->neigh_left_recon_16bit[0],
-                    org_x,
-                    org_y,
-                    bwidth,
-                    bheight);
-                svt_aom_update_recon_neighbor_array16bit(
-                    pcs->md_tx_depth_2_luma_recon_na_16bit[MD_NEIGHBOR_ARRAY_INDEX][tile_idx],
-                    ctx->blk_ptr->neigh_top_recon_16bit[0],
-                    ctx->blk_ptr->neigh_left_recon_16bit[0],
-                    org_x,
-                    org_y,
-                    bwidth,
-                    bheight);
-            }
             if (has_chroma && ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1) {
                 svt_aom_update_recon_neighbor_array16bit(ctx->cb_recon_na_16bit,
                                                          ctx->blk_ptr->neigh_top_recon_16bit[1],
@@ -410,22 +340,6 @@ void svt_aom_copy_neighbour_arrays(PictureControlSet* pcs, ModeDecisionContext* 
                                bwidth,
                                bheight,
                                NEIGHBOR_ARRAY_UNIT_FULL_MASK);
-        if (ctx->txs_ctrls.enabled) {
-            svt_aom_copy_neigh_arr(pcs->md_tx_depth_1_luma_recon_na_16bit[src_idx][tile_idx],
-                                   pcs->md_tx_depth_1_luma_recon_na_16bit[dst_idx][tile_idx],
-                                   blk_org_x,
-                                   blk_org_y,
-                                   bwidth,
-                                   bheight,
-                                   NEIGHBOR_ARRAY_UNIT_FULL_MASK);
-            svt_aom_copy_neigh_arr(pcs->md_tx_depth_2_luma_recon_na_16bit[src_idx][tile_idx],
-                                   pcs->md_tx_depth_2_luma_recon_na_16bit[dst_idx][tile_idx],
-                                   blk_org_x,
-                                   blk_org_y,
-                                   bwidth,
-                                   bheight,
-                                   NEIGHBOR_ARRAY_UNIT_FULL_MASK);
-        }
         if (has_chroma && ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1) {
             svt_aom_copy_neigh_arr(pcs->md_cb_recon_na_16bit[src_idx][tile_idx],
                                    pcs->md_cb_recon_na_16bit[dst_idx][tile_idx],
@@ -452,22 +366,6 @@ void svt_aom_copy_neighbour_arrays(PictureControlSet* pcs, ModeDecisionContext* 
                                bwidth,
                                bheight,
                                NEIGHBOR_ARRAY_UNIT_FULL_MASK);
-        if (ctx->txs_ctrls.enabled) {
-            svt_aom_copy_neigh_arr(pcs->md_tx_depth_1_luma_recon_na[src_idx][tile_idx],
-                                   pcs->md_tx_depth_1_luma_recon_na[dst_idx][tile_idx],
-                                   blk_org_x,
-                                   blk_org_y,
-                                   bwidth,
-                                   bheight,
-                                   NEIGHBOR_ARRAY_UNIT_FULL_MASK);
-            svt_aom_copy_neigh_arr(pcs->md_tx_depth_2_luma_recon_na[src_idx][tile_idx],
-                                   pcs->md_tx_depth_2_luma_recon_na[dst_idx][tile_idx],
-                                   blk_org_x,
-                                   blk_org_y,
-                                   bwidth,
-                                   bheight,
-                                   NEIGHBOR_ARRAY_UNIT_FULL_MASK);
-        }
         if (has_chroma && ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1) {
             svt_aom_copy_neigh_arr(pcs->md_cb_recon_na[src_idx][tile_idx],
                                    pcs->md_cb_recon_na[dst_idx][tile_idx],
@@ -493,22 +391,6 @@ void svt_aom_copy_neighbour_arrays(PictureControlSet* pcs, ModeDecisionContext* 
                                bwidth,
                                bheight,
                                NEIGHBOR_ARRAY_UNIT_FULL_MASK);
-        if (ctx->txs_ctrls.enabled) {
-            svt_aom_copy_neigh_arr(pcs->md_tx_depth_1_luma_recon_na[src_idx][tile_idx],
-                                   pcs->md_tx_depth_1_luma_recon_na[dst_idx][tile_idx],
-                                   blk_org_x,
-                                   blk_org_y,
-                                   bwidth,
-                                   bheight,
-                                   NEIGHBOR_ARRAY_UNIT_FULL_MASK);
-            svt_aom_copy_neigh_arr(pcs->md_tx_depth_2_luma_recon_na[src_idx][tile_idx],
-                                   pcs->md_tx_depth_2_luma_recon_na[dst_idx][tile_idx],
-                                   blk_org_x,
-                                   blk_org_y,
-                                   bwidth,
-                                   bheight,
-                                   NEIGHBOR_ARRAY_UNIT_FULL_MASK);
-        }
         if (has_chroma && ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1) {
             svt_aom_copy_neigh_arr(pcs->md_cb_recon_na[src_idx][tile_idx],
                                    pcs->md_cb_recon_na[dst_idx][tile_idx],
@@ -534,22 +416,6 @@ void svt_aom_copy_neighbour_arrays(PictureControlSet* pcs, ModeDecisionContext* 
                                bwidth,
                                bheight,
                                NEIGHBOR_ARRAY_UNIT_FULL_MASK);
-        if (ctx->txs_ctrls.enabled) {
-            svt_aom_copy_neigh_arr(pcs->md_tx_depth_1_luma_recon_na_16bit[src_idx][tile_idx],
-                                   pcs->md_tx_depth_1_luma_recon_na_16bit[dst_idx][tile_idx],
-                                   blk_org_x,
-                                   blk_org_y,
-                                   bwidth,
-                                   bheight,
-                                   NEIGHBOR_ARRAY_UNIT_FULL_MASK);
-            svt_aom_copy_neigh_arr(pcs->md_tx_depth_2_luma_recon_na_16bit[src_idx][tile_idx],
-                                   pcs->md_tx_depth_2_luma_recon_na_16bit[dst_idx][tile_idx],
-                                   blk_org_x,
-                                   blk_org_y,
-                                   bwidth,
-                                   bheight,
-                                   NEIGHBOR_ARRAY_UNIT_FULL_MASK);
-        }
         if (has_chroma && ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1) {
             svt_aom_copy_neigh_arr(pcs->md_cb_recon_na_16bit[src_idx][tile_idx],
                                    pcs->md_cb_recon_na_16bit[dst_idx][tile_idx],
@@ -578,13 +444,6 @@ void svt_aom_copy_neighbour_arrays(PictureControlSet* pcs, ModeDecisionContext* 
                               bheight,
                               NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
 
-    svt_aom_copy_neigh_arr_pu(pcs->md_tx_depth_1_luma_dc_sign_level_coeff_na[src_idx][tile_idx],
-                              pcs->md_tx_depth_1_luma_dc_sign_level_coeff_na[dst_idx][tile_idx],
-                              blk_org_x,
-                              blk_org_y,
-                              bwidth,
-                              bheight,
-                              NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
     if (has_chroma && ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1) {
         svt_aom_copy_neigh_arr_pu(pcs->md_cb_dc_sign_level_coeff_na[src_idx][tile_idx],
                                   pcs->md_cb_dc_sign_level_coeff_na[dst_idx][tile_idx],
