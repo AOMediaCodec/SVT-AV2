@@ -215,14 +215,14 @@ static int get_wedge_cost(const BLOCK_SIZE bsize, const int8_t wedge_index,
   const int wedge_dist = wedge_index_2_dist[wedge_index];
   const int wedge_quad = (wedge_angle / QUAD_WEDGE_ANGLES);
   const int wedge_angle_in_quad = (wedge_angle % QUAD_WEDGE_ANGLES);
-  int wedge_cost = x->mode_costs.wedge_quad_cost[wedge_quad];
-  wedge_cost += x->mode_costs.wedge_angle_cost[wedge_quad][wedge_angle_in_quad];
+  int wedge_cost = x->mode_costs->wedge_quad_cost[wedge_quad];
+  wedge_cost += x->mode_costs->wedge_angle_cost[wedge_quad][wedge_angle_in_quad];
   if ((wedge_angle >= H_WEDGE_ANGLES) ||
       (wedge_angle == WEDGE_90 || wedge_angle == WEDGE_0)) {
     assert(wedge_dist != 0);
-    wedge_cost += x->mode_costs.wedge_dist_cost2[wedge_dist - 1];
+    wedge_cost += x->mode_costs->wedge_dist_cost2[wedge_dist - 1];
   } else {
-    wedge_cost += x->mode_costs.wedge_dist_cost[wedge_dist];
+    wedge_cost += x->mode_costs->wedge_dist_cost[wedge_dist];
   }
   return wedge_cost;
 }
@@ -551,10 +551,10 @@ static int64_t pick_wedge(/*const AV2_COMP *const cpi,*/ const MACROBLOCK *const
 //   if (rd != INT64_MAX) {
 //     const int skip_ctx = av2_get_skip_txfm_context(xd);
 //     if (rd_stats->skip_txfm) {
-//       const int s1 = x->mode_costs.skip_txfm_cost[skip_ctx][1];
+//       const int s1 = x->mode_costs->skip_txfm_cost[skip_ctx][1];
 //       rd_stats->rate = s1;
 //     } else {
-//       const int s0 = x->mode_costs.skip_txfm_cost[skip_ctx][0];
+//       const int s0 = x->mode_costs->skip_txfm_cost[skip_ctx][0];
 //       rd_stats->rate += s0;
 //     }
 //   }
@@ -613,7 +613,7 @@ static int64_t pick_wedge(/*const AV2_COMP *const cpi,*/ const MACROBLOCK *const
 //     int *best_mode_rate, const BUFFER_SET *orig_dst, uint16_t *tmp_buf,
 //     uint16_t *intrapred, HandleInterModeArgs *args) {
 //   MACROBLOCKD *xd = &x->e_mbd;
-//   const ModeCosts *mode_costs = &x->mode_costs;
+//   const ModeCosts *mode_costs = x->mode_costs;
 //   const int *const interintra_mode_cost =
 //       mode_costs->interintra_mode_cost[size_group_lookup[bsize]];
 //   const AV2_COMMON *const cm = &cpi->common;
@@ -682,7 +682,7 @@ static int64_t pick_wedge(/*const AV2_COMP *const cpi,*/ const MACROBLOCK *const
 //     HandleInterModeArgs *args, int *tmp_rate_mv, int *rate_overhead,
 //     int_mv *tmp_mv, int64_t best_rd_no_wedge) {
 //   MACROBLOCKD *xd = &x->e_mbd;
-//   const ModeCosts *mode_costs = &x->mode_costs;
+//   const ModeCosts *mode_costs = x->mode_costs;
 //   const int *const interintra_mode_cost =
 //       mode_costs->interintra_mode_cost[size_group_lookup[bsize]];
 //   const AV2_COMMON *const cm = &cpi->common;
@@ -1396,7 +1396,7 @@ static int64_t pick_wedge(/*const AV2_COMP *const cpi,*/ const MACROBLOCK *const
 //     av2_zero_array(masked_type_cost, COMPOUND_TYPES);
 //   else
 //     // Populates masked_type_cost local array for the 4 compound types
-//     calc_masked_type_cost(&x->mode_costs, bsize, comp_group_idx_ctx,
+//     calc_masked_type_cost(x->mode_costs, bsize, comp_group_idx_ctx,
 //                           masked_compound_used, masked_type_cost);
 //
 //   int64_t comp_model_rd_cur = INT64_MAX;

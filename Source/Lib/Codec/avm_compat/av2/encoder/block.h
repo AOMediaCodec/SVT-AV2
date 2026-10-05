@@ -355,13 +355,6 @@ typedef struct {
  * decoder's view of the current block, the txfm coefficients. This struct also
  * contains various buffers and data used to speed up the encoding process.
  */
-// Moved from after MACROBLOCK to before MACROBLOCK so that MACROBLOCK can
-// embed `ModeCosts mode_costs;` as a value field (uncommented for RDOQ +
-// AVM rate-cost helpers, e.g. get_cctx_type_cost / get_tx_type_cost which
-// access x->mode_costs.*). AVM upstream defines ModeCosts before MACROBLOCK
-// for the same reason; SVT's vendoring placed it after, which is incompatible
-// with a value field. Sister field CoeffCosts (line 209) is already ordered
-// correctly. This move restores AVM upstream layout.
 /*! \brief Holds the entropy costs for various modes sent to the bitstream.
  *
  * \attention This does not include the costs for mv and transformed
@@ -868,7 +861,7 @@ typedef struct macroblock {
     //int sb_energy_level;
 
     //! The rate needed to signal a mode to the bitstream.
-    ModeCosts mode_costs;
+    ModeCosts* mode_costs;
 
     //! The rate needed to encode a new motion vector to the bitstream and some
     //! multipliers for motion search.
@@ -879,7 +872,7 @@ typedef struct macroblock {
 
     //IntraBCMvCosts dv_costs;
     //! The rate needed to signal the txfm coefficients to the bitstream.
-    CoeffCosts coeff_costs;
+    CoeffCosts* coeff_costs;
     /**@}*/
 
     /******************************************************************************

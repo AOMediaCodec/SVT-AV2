@@ -129,11 +129,6 @@ static uint64_t av2_coeff_cost_marshal(ModeDecisionContext* ctx, PictureControlS
     MACROBLOCK* const       x     = ctx->av2x;
     const int               plane = (plane_type == PLANE_TYPE_Y) ? AVM_PLANE_Y : AVM_PLANE_U;
 
-    // The avm cost reads the level/eob/mode rate tables from x; SVT keeps them in the
-    // populated md rate-estimation context. Point x at the same tables.
-    x->coeff_costs = ctx->md_rate_est_ctx->coeff_costs;
-    x->mode_costs  = ctx->md_rate_est_ctx->mode_costs;
-
     // The avm cost reads coeffs/eob from x->plane[plane] (block 0 => BLOCK_OFFSET 0).
     uint16_t eob_scratch   = eob;
     uint16_t bob_scratch   = 0;

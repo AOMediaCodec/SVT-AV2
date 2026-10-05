@@ -850,7 +850,7 @@ void av2_calc_block_eob_rate_c(struct macroblock *x, int plane, TX_SIZE tx_size,
   const int is_inter = is_inter_block(mbmi, xd->tree_type);
   const PLANE_TYPE plane_type = get_plane_type(plane);
   const TX_SIZE txs_ctx = get_txsize_entropy_ctx(tx_size);
-  const CoeffCosts *coeff_costs = &x->coeff_costs;
+  const CoeffCosts *coeff_costs = x->coeff_costs;
   const LV_MAP_COEFF_COST *txb_costs =
       &coeff_costs->coeff_costs[txs_ctx][plane_type];
   const int eob_multi_size = txsize_log2_minus4[tx_size];
@@ -1029,7 +1029,7 @@ int av2_trellis_quant(const AV2_COMMON *cm, MACROBLOCK *x, int plane,
   tran_low_t *qcoeff = p->qcoeff + block_offset;
   tran_low_t *dqcoeff = p->dqcoeff + block_offset;
   const tran_low_t *tcoeff = p->coeff + block_offset;
-  const CoeffCosts *coeff_costs = &x->coeff_costs;
+  const CoeffCosts *coeff_costs = x->coeff_costs;
 
   // This function is not called if eob = 0.
   assert(eob > 0);

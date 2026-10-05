@@ -1334,7 +1334,7 @@ int get_cctx_type_cost(const AV2_COMMON* cm, const MACROBLOCK* x, const MACROBLO
     const int skip_cctx = is_inter_block(xd->mi[0], xd->tree_type) ? 0 : (x->plane[plane].eobs[block] == 1);
     if (plane == AVM_PLANE_U && x->plane[plane].eobs[block] && is_cctx_allowed(cm, xd) && !skip_cctx) {
         (void)tx_size;
-        return x->mode_costs.cctx_type_cost[cctx_type];
+        return x->mode_costs->cctx_type_cost[cctx_type];
     } else {
         return 0;
     }
@@ -1356,9 +1356,9 @@ static int get_sec_tx_set_cost(const MACROBLOCK* x, const MACROBLOCKD* xd, const
     if (!is_inter_block(mbmi, xd->tree_type) && tx_size_wide[tx_size] >= 8 && tx_size_high[tx_size] >= 8 &&
         tx_type.primary_tx == ADST_ADST) {
         return x->mode_costs
-            .most_probable_stx_set_flag_cost_ADST_ADST[most_probable_stx_mapping_ADST_ADST[intra_mode][stx_set_flag]];
+            ->most_probable_stx_set_flag_cost_ADST_ADST[most_probable_stx_mapping_ADST_ADST[intra_mode][stx_set_flag]];
     } else {
-        return x->mode_costs.most_probable_stx_set_flag_cost[most_probable_stx_mapping[intra_mode][stx_set_flag]];
+        return x->mode_costs->most_probable_stx_set_flag_cost[most_probable_stx_mapping[intra_mode][stx_set_flag]];
     }
 }
 //
@@ -1380,7 +1380,7 @@ int get_tx_type_cost(const MACROBLOCK* x, const MACROBLOCKD* xd, int plane, TX_S
     if (xd->lossless[xd->mi[0]->segment_id]) {
         if (is_inter && tx_size == TX_4X4) {
             int lossless_inter_tx_type = tx_type.primary_tx == IDTX;
-            return x->mode_costs.lossless_inter_tx_type_cost[lossless_inter_tx_type];
+            return x->mode_costs->lossless_inter_tx_type_cost[lossless_inter_tx_type];
         }
     }
     if (get_ext_tx_types(tx_size, is_inter, reduced_tx_set_used) > 1 && !xd->lossless[xd->mi[0]->segment_id]) {
@@ -1396,27 +1396,27 @@ int get_tx_type_cost(const MACROBLOCK* x, const MACROBLOCKD* xd, int plane, TX_S
                     if (ext_tx_set == 1 || ext_tx_set == 2) {
                         int tx_set = tx_type_idx < INTER_TX_TYPE_INDEX_COUNT ? 0 : 1;
                         tx_type_cost +=
-                            x->mode_costs.inter_tx_type_set_cost[ext_tx_set - 1][eob_tx_ctx][square_tx_size][tx_set];
+                            x->mode_costs->inter_tx_type_set_cost[ext_tx_set - 1][eob_tx_ctx][square_tx_size][tx_set];
                         if (tx_set == 0) {
                             tx_type_cost +=
-                                x->mode_costs.inter_tx_type_idx_cost[ext_tx_set - 1][eob_tx_ctx][tx_type_idx];
+                                x->mode_costs->inter_tx_type_idx_cost[ext_tx_set - 1][eob_tx_ctx][tx_type_idx];
                         } else {
                             tx_type_cost +=
                                 ((ext_tx_set == 1)
-                                     ? x->mode_costs.inter_tx_type_offset_1_cost[eob_tx_ctx][tx_type_idx -
+                                     ? x->mode_costs->inter_tx_type_offset_1_cost[eob_tx_ctx][tx_type_idx -
                                                                                              INTER_TX_TYPE_INDEX_COUNT]
                                      : x->mode_costs
-                                           .inter_tx_type_offset_2_cost[eob_tx_ctx]
+                                           ->inter_tx_type_offset_2_cost[eob_tx_ctx]
                                                                        [tx_type_idx - INTER_TX_TYPE_INDEX_COUNT]);
                         }
                     } else {
-                        tx_type_cost = x->mode_costs.inter_tx_type_costs[ext_tx_set][eob_tx_ctx][square_tx_size]
+                        tx_type_cost = x->mode_costs->inter_tx_type_costs[ext_tx_set][eob_tx_ctx][square_tx_size]
                                                                         [tx_type.primary_tx];
                     }
                 } else {
                     bool is_long_side_dct = is_dct_type(tx_size, tx_type.primary_tx);
                     if (tx_size_sqr_up == TX_32X32) {
-                        tx_type_cost += x->mode_costs.tx_ext_32_costs[is_inter][is_long_side_dct];
+                        tx_type_cost += x->mode_costs->tx_ext_32_costs[is_inter][is_long_side_dct];
                     }
 
                     int tx_idx_for_large_txfm = get_idx_from_txtype_for_large_txfm(
@@ -1425,12 +1425,12 @@ int get_tx_type_cost(const MACROBLOCK* x, const MACROBLOCKD* xd, int plane, TX_S
                         is_long_side_dct); // 0: DCT_DCT, 1: ADST, 2: FLIPADST, // 3:
                     // Identity
                     tx_type_cost +=
-                        x->mode_costs.inter_ext_tx_short_side_costs[eob_tx_ctx][square_tx_size][tx_idx_for_large_txfm];
+                        x->mode_costs->inter_ext_tx_short_side_costs[eob_tx_ctx][square_tx_size][tx_idx_for_large_txfm];
                 }
 
                 if (block_signals_sec_tx_type(xd, tx_size, tx_type.primary_tx, eob) && xd->enable_ist) {
                     tx_type_cost +=
-                        x->mode_costs.stx_flag_cost[is_inter][square_tx_size][tx_type.sec_tx];
+                        x->mode_costs->stx_flag_cost[is_inter][square_tx_size][tx_type.sec_tx];
                 }
                 return tx_type_cost;
             }
@@ -1448,12 +1448,12 @@ int get_tx_type_cost(const MACROBLOCK* x, const MACROBLOCKD* xd, int plane, TX_S
                     const int       tx_type_idx = av2_tx_type_to_idx(
                         tx_type.primary_tx, tx_set_type, intra_dir, size_info);
                     if (tx_set_type != EXT_TX_SET_LONG_SIDE_64 && tx_set_type != EXT_TX_SET_LONG_SIDE_32) {
-                        tx_type_cost += x->mode_costs.intra_tx_type_costs[ext_tx_set + (reduced_tx_set_used ? 1 : 0)]
+                        tx_type_cost += x->mode_costs->intra_tx_type_costs[ext_tx_set + (reduced_tx_set_used ? 1 : 0)]
                                                                          [square_tx_size][tx_type_idx];
                     } else {
                         bool is_long_side_dct = is_dct_type(tx_size, tx_type.primary_tx);
                         if (tx_size_sqr_up == TX_32X32) {
-                            tx_type_cost += x->mode_costs.tx_ext_32_costs[is_inter][is_long_side_dct];
+                            tx_type_cost += x->mode_costs->tx_ext_32_costs[is_inter][is_long_side_dct];
                         }
 
                         int tx_idx_for_large_txfm = get_idx_from_txtype_for_large_txfm(
@@ -1462,7 +1462,7 @@ int get_tx_type_cost(const MACROBLOCK* x, const MACROBLOCKD* xd, int plane, TX_S
                             is_long_side_dct); // 0: DCT_DCT, 1: ADST, 2: FLIPADST, // 3:
                         // Identity
                         tx_type_cost +=
-                            x->mode_costs.intra_ext_tx_short_side_costs[square_tx_size][tx_idx_for_large_txfm];
+                            x->mode_costs->intra_ext_tx_short_side_costs[square_tx_size][tx_idx_for_large_txfm];
                     }
                 } else {
                     return tx_type_cost;
@@ -1470,7 +1470,7 @@ int get_tx_type_cost(const MACROBLOCK* x, const MACROBLOCKD* xd, int plane, TX_S
 
                 if (block_signals_sec_tx_type(xd, tx_size, tx_type.primary_tx, eob) && xd->enable_ist) {
                     tx_type_cost +=
-                        x->mode_costs.stx_flag_cost[is_inter][square_tx_size][tx_type.sec_tx];
+                        x->mode_costs->stx_flag_cost[is_inter][square_tx_size][tx_type.sec_tx];
                     if (tx_type.sec_tx > 0) {
                         tx_type_cost += get_sec_tx_set_cost(x, xd, mbmi, tx_size, tx_type);
                     }
@@ -1480,7 +1480,7 @@ int get_tx_type_cost(const MACROBLOCK* x, const MACROBLOCKD* xd, int plane, TX_S
         }
     } else if (!xd->lossless[xd->mi[0]->segment_id]) {
         if (block_signals_sec_tx_type(xd, tx_size, tx_type.primary_tx, eob) && xd->enable_ist) {
-            int tx_type_cost = x->mode_costs.stx_flag_cost[is_inter][square_tx_size][tx_type.sec_tx];
+            int tx_type_cost = x->mode_costs->stx_flag_cost[is_inter][square_tx_size][tx_type.sec_tx];
             if (tx_type.sec_tx > 0 && !is_inter) {
                 tx_type_cost += get_sec_tx_set_cost(x, xd, mbmi, tx_size, tx_type);
             }
@@ -1555,7 +1555,7 @@ int get_tx_type_cost(const MACROBLOCK* x, const MACROBLOCKD* xd, int plane, TX_S
 //
 //  const int eob_multi_size = txsize_log2_minus4[tx_size];
 //  const LV_MAP_EOB_COST *const eob_costs =
-//      &x->coeff_costs.eob_costs[eob_multi_size][PLANE_TYPE_Y];
+//      &x->coeff_costs->eob_costs[eob_multi_size][PLANE_TYPE_Y];
 //  cost += get_eob_cost(bob_code, eob_costs, coeff_costs, is_inter, tx_size);
 //
 //  cost += get_cctx_type_cost(cm, x, xd, plane, tx_size, block, cctx_type);
@@ -1620,7 +1620,7 @@ static AVM_FORCE_INLINE int warehouse_efficients_txb(
     uint8_t* const          levels = set_levels(levels_buf, width);
     DECLARE_ALIGNED(16, int8_t, coeff_contexts[MAX_TX_SQUARE]);
     const int                    eob_multi_size = txsize_log2_minus4[tx_size];
-    const LV_MAP_EOB_COST* const eob_costs      = &x->coeff_costs.eob_costs[eob_multi_size][plane_type];
+    const LV_MAP_EOB_COST* const eob_costs      = &x->coeff_costs->eob_costs[eob_multi_size][plane_type];
     int                          cost;
     if (plane == AVM_PLANE_V) {
         cost = coeff_costs->v_txb_skip_cost[txb_skip_ctx][0];
@@ -1903,7 +1903,7 @@ static AVM_FORCE_INLINE int warehouse_efficients_txb(
 //
 //  const int eob_multi_size = txsize_log2_minus4[tx_size];
 //  const LV_MAP_EOB_COST *const eob_costs =
-//      &x->coeff_costs.eob_costs[eob_multi_size][plane_type];
+//      &x->coeff_costs->eob_costs[eob_multi_size][plane_type];
 //  int cost;
 //  if (plane == AVM_PLANE_V) {
 //    cost = coeff_costs->v_txb_skip_cost[txb_skip_ctx][0];
@@ -2014,7 +2014,7 @@ int av2_cost_coeffs_txb(const AV2_COMMON* cm, const MACROBLOCK* x, const int pla
     const int                      eob         = p->eobs[block];
     const TX_SIZE                  txs_ctx     = get_txsize_entropy_ctx(tx_size);
     const PLANE_TYPE               plane_type  = get_plane_type(plane);
-    const LV_MAP_COEFF_COST* const coeff_costs = &x->coeff_costs.coeff_costs[txs_ctx][plane_type];
+    const LV_MAP_COEFF_COST* const coeff_costs = &x->coeff_costs->coeff_costs[txs_ctx][plane_type];
     const MACROBLOCKD* const       xd          = &x->e_mbd;
     if (eob == 0) {
         int skip_cost    = 0;
@@ -2064,7 +2064,7 @@ int av2_cost_coeffs_txb(const AV2_COMMON* cm, const MACROBLOCK* x, const int pla
                                     tx_class,
                                     reduced_tx_set_used,
                                     enable_parity_hiding,
-                                    &x->coeff_costs.coeff_costs[0][0]);
+                                    &x->coeff_costs->coeff_costs[0][0]);
     // }
 }
 //
@@ -2092,7 +2092,7 @@ int av2_cost_coeffs_txb(const AV2_COMMON* cm, const MACROBLOCK* x, const int pla
 //  const TX_SIZE txs_ctx = get_txsize_entropy_ctx(tx_size);
 //  const PLANE_TYPE plane_type = get_plane_type(plane);
 //  const LV_MAP_COEFF_COST *const coeff_costs =
-//      &x->coeff_costs.coeff_costs[txs_ctx][plane_type];
+//      &x->coeff_costs->coeff_costs[txs_ctx][plane_type];
 //  const MACROBLOCKD *const xd = &x->e_mbd;
 //  if (eob == 0) {
 //    int skip_cost = 0;
@@ -3440,7 +3440,7 @@ static AVM_FORCE_INLINE bool parity_hide_tb(const int eob, const int16_t* scan, 
 //  tran_low_t *qcoeff = p->qcoeff + block_offset;
 //  tran_low_t *dqcoeff = p->dqcoeff + block_offset;
 //  const tran_low_t *tcoeff = p->coeff + block_offset;
-//  const CoeffCosts *coeff_costs = &x->coeff_costs;
+//  const CoeffCosts *coeff_costs = x->coeff_costs;
 //  const AV2_COMMON *cm = &cpi->common;
 //  const PLANE_TYPE plane_type = get_plane_type(plane);
 //  const TX_SIZE txs_ctx = get_txsize_entropy_ctx(tx_size);
@@ -3572,7 +3572,7 @@ int av2_optimize_txb_new(const AV2_COMMON* cm, MACROBLOCK* x, int plane, int blo
     tran_low_t*                    qcoeff       = p->qcoeff + block_offset;
     tran_low_t*                    dqcoeff      = p->dqcoeff + block_offset;
     const tran_low_t*              tcoeff       = p->coeff + block_offset;
-    const CoeffCosts*              coeff_costs  = &x->coeff_costs;
+    const CoeffCosts*              coeff_costs  = x->coeff_costs;
 
     // This function is not called if eob = 0.
     assert(eob > 0);

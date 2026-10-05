@@ -867,9 +867,9 @@ static int skip_repeated_mv(const AV2_COMMON *const cm,
   const int16_t mode_ctx =
       av2_mode_context_analyzer(mbmi_ext->mode_context, ref_frames);
   const MB_MODE_INFO *const mbmi = x->e_mbd.mi[0];
-  const int compare_cost = cost_prediction_mode(&x->mode_costs, compare_mode,
+  const int compare_cost = cost_prediction_mode(x->mode_costs, compare_mode,
                                                 cm, mbmi, &x->e_mbd, mode_ctx);
-  const int this_cost = cost_prediction_mode(&x->mode_costs, this_mode, cm,
+  const int this_cost = cost_prediction_mode(x->mode_costs, this_mode, cm,
                                              mbmi, &x->e_mbd, mode_ctx);
 
   // Only skip if the mode cost is larger than compare mode cost
@@ -1606,7 +1606,7 @@ static INLINE int get_warp_ref_idx_cost(const MB_MODE_INFO *mbmi,
   }
 
   int cost = 0;
-  const ModeCosts *mode_costs = &x->mode_costs;
+  const ModeCosts *mode_costs = x->mode_costs;
   int max_idx_bits = mbmi->max_num_warp_candidates - 1;
   for (int bit_idx = 0; bit_idx < max_idx_bits; ++bit_idx) {
     int warp_ctx = 0;
@@ -2355,7 +2355,7 @@ static AVM_INLINE int handle_warp_delta_mode(
   } else {
     mbmi->six_param_warp_model_flag = get_default_six_param_flag(cm, mbmi);
     valid = av2_pick_warp_delta(
-        cm, xd, mbmi, &ms_params, &x->mode_costs, prev_best_models,
+        cm, xd, mbmi, &ms_params, x->mode_costs, prev_best_models,
         mbmi_ext->warp_param_stack[av2_ref_frame_type(mbmi->ref_frame)]);
   }
 
@@ -2486,7 +2486,7 @@ static AVM_INLINE void compute_motion_mode_cost(
     const MB_MODE_INFO *mbmi, const MB_MODE_INFO_EXT *mbmi_ext,
     BLOCK_SIZE bsize, int allowed_motion_modes, RD_STATS *rd_stats, int mi_row,
     int mi_col) {
-  const ModeCosts *mode_costs = &x->mode_costs;
+  const ModeCosts *mode_costs = x->mode_costs;
 
   // Add interpolation filter switchable rate for non-warp modes
   if (!is_warp_mode(mbmi->motion_mode)) {
@@ -2743,7 +2743,7 @@ static AVM_INLINE int evaluate_motion_mode_trial(
 
   compute_motion_mode_cost(cm, x, xd, mbmi, mbmi_ext, bsize,
                            ctx->allowed_motion_modes, rd_stats, mi_row, mi_col);
-  const ModeCosts *mode_costs = &x->mode_costs;
+  const ModeCosts *mode_costs = x->mode_costs;
 
   if (!do_tx_search) {
     // Estimate RD with model instead of full transform search
@@ -3273,10 +3273,10 @@ static INLINE int get_skip_drl_cost(int max_drl_bits, const MB_MODE_INFO *mbmi,
   for (int idx = 0; idx < max_drl_bits; ++idx) {
     if (!is_tip_ref_frame(mbmi->ref_frame[0])) {
       cost +=
-          x->mode_costs.skip_drl_mode_cost[AVMMIN(idx, 2)][ref_mv_idx != idx];
+          x->mode_costs->skip_drl_mode_cost[AVMMIN(idx, 2)][ref_mv_idx != idx];
     } else {
       cost +=
-          x->mode_costs.tip_drl_mode_cost[AVMMIN(idx, 2)][ref_mv_idx != idx];
+          x->mode_costs->tip_drl_mode_cost[AVMMIN(idx, 2)][ref_mv_idx != idx];
     }
     if (ref_mv_idx == idx) return cost;
   }
@@ -3311,13 +3311,13 @@ int get_drl_cost(int max_drl_bits, const MB_MODE_INFO *mbmi,
         continue;
       switch (idx) {
         case 0:
-          cost += x->mode_costs.drl_mode_cost[0][drl_ctx][ref_mv_idx != idx];
+          cost += x->mode_costs->drl_mode_cost[0][drl_ctx][ref_mv_idx != idx];
           break;
         case 1:
-          cost += x->mode_costs.drl_mode_cost[1][drl_ctx][ref_mv_idx != idx];
+          cost += x->mode_costs->drl_mode_cost[1][drl_ctx][ref_mv_idx != idx];
           break;
         default:
-          cost += x->mode_costs.drl_mode_cost[2][drl_ctx][ref_mv_idx != idx];
+          cost += x->mode_costs->drl_mode_cost[2][drl_ctx][ref_mv_idx != idx];
           break;
       }
       if (ref_mv_idx == idx) break;
@@ -3427,7 +3427,7 @@ static int64_t simple_translation_pred_rd(
   MB_MODE_INFO_EXT *const mbmi_ext = x->mbmi_ext;
   const AV2_COMMON *cm = &cpi->common;
   const int is_comp_pred = has_second_ref(mbmi);
-  const ModeCosts *mode_costs = &x->mode_costs;
+  const ModeCosts *mode_costs = x->mode_costs;
 
   struct macroblockd_plane *p = xd->plane;
   const BUFFER_SET orig_dst = {
@@ -4300,7 +4300,7 @@ uint64_t av2_cwp_sse_from_residuals_c(const int16_t *r1, const int16_t *d,
     model_rd_sse_fn[MODELRD_TYPE_MASKED_COMPOUND](/*cpi,*/ x, bsize, 0, sse, N,
                                                   &rate, &dist);
     int8_t cur_cwp = cwp_weighting_factor[same_side][cwp_index];
-    rate_cwp_idx = av2_get_cwp_idx_cost(cur_cwp, cm, mbmi, &x->mode_costs);
+    rate_cwp_idx = av2_get_cwp_idx_cost(cur_cwp, cm, mbmi, x->mode_costs);
     const int64_t rd0 = RDCOST(x->rdmult, rate + rate_cwp_idx, dist);
     if (rd0 < best_rd) {
       best_rd = rd0;
@@ -4595,7 +4595,7 @@ static void evaluate_inter_predictor(AV2_COMP *const cpi,
 
   rd_stats->rate += tmp_rate_mv;
   if (switchable_refinemv_flag(cm, mbmi)) {
-    rd_stats->rate += x->mode_costs.refinemv_flag_cost[av2_get_refinemv_context(
+    rd_stats->rate += x->mode_costs->refinemv_flag_cost[av2_get_refinemv_context(
         cm, xd, bsize)][mbmi->refinemv_flag];
   }
 
@@ -4957,7 +4957,7 @@ static int64_t handle_inter_mode(
   const int16_t mode_ctx =
       av2_mode_context_analyzer(mbmi_ext->mode_context, mbmi->ref_frame);
 
-  const ModeCosts *mode_costs = &x->mode_costs;
+  const ModeCosts *mode_costs = x->mode_costs;
   const int prediction_mode_cost =
       cost_prediction_mode(mode_costs, this_mode, cm, mbmi, xd, mode_ctx);
 
@@ -6102,13 +6102,13 @@ static int64_t rd_pick_intrabc_mode_sb(const AV2_COMP *cpi, MACROBLOCK *x,
         if (is_pb_mv_precision_active) {
           int index = av2_intraBc_precision_to_index[mbmi->pb_mv_precision];
           assert(index < av2_intraBc_precision_sets.num_precisions);
-          rate_mv += x->mode_costs.intrabc_bv_precision_cost[0][index];
+          rate_mv += x->mode_costs->intrabc_bv_precision_cost[0][index];
         }
 
         const int intrabc_ctx = get_intrabc_ctx(xd);
-        int rate_mode = x->mode_costs.intrabc_cost[intrabc_ctx][1];
+        int rate_mode = x->mode_costs->intrabc_cost[intrabc_ctx][1];
         rate_mode += skip_interintra_cost;
-        rate_mode += x->mode_costs.intrabc_mode_cost[mbmi->intrabc_mode];
+        rate_mode += x->mode_costs->intrabc_mode_cost[mbmi->intrabc_mode];
         rate_mode += av2_get_intrabc_drl_idx_cost(
             cm->features.max_bvp_drl_bits + 1, mbmi->intrabc_drl_idx);
 
@@ -6127,7 +6127,7 @@ static int64_t rd_pick_intrabc_mode_sb(const AV2_COMP *cpi, MACROBLOCK *x,
           const int morph_pred_cost =
               !allow_morph_pred
                   ? 0
-                  : x->mode_costs.morph_pred_cost[morph_pred_ctx][morph_idx];
+                  : x->mode_costs->morph_pred_cost[morph_pred_ctx][morph_idx];
           if (morph_idx == 0) {
             // Build intra bc predictor for yuv planes as baseline.
             av2_enc_build_inter_predictor(cm, xd, mi_row, mi_col, NULL, bsize,
@@ -6400,7 +6400,7 @@ static AVM_INLINE void rd_pick_skip_mode(
   // Compare the use of skip_mode with the best intra/inter mode obtained.
   const int skip_mode_ctx = av2_get_skip_mode_context(xd);
 
-  const ModeCosts *mode_costs = &x->mode_costs;
+  const ModeCosts *mode_costs = x->mode_costs;
   // Account for non-skip mode rate in total rd stats
   if (best_rd_cost->rate != INT_MAX) {
     best_rd_cost->rate += mode_costs->skip_mode_cost[skip_mode_ctx][0];
@@ -6531,7 +6531,7 @@ static AVM_INLINE void rd_pick_skip_mode(
         search_state->best_mode_skippable = 1;
         search_state->best_skip2 = 1;
         search_state->best_rate_y =
-            x->mode_costs.skip_txfm_cost[av2_get_skip_txfm_context(xd)][1];
+            x->mode_costs->skip_txfm_cost[av2_get_skip_txfm_context(xd)][1];
 
         restore_dst_buf(xd, orig_dst, num_planes);
       } else {
@@ -6549,7 +6549,7 @@ static AVM_INLINE void rd_pick_skip_mode(
         search_state->best_skip2 = 0;
         search_state->best_rate_y =
             skip_mode_rd_stats_y.rate +
-            x->mode_costs.skip_txfm_cost[av2_get_skip_txfm_context(xd)][0];
+            x->mode_costs->skip_txfm_cost[av2_get_skip_txfm_context(xd)][0];
         search_state->best_rate_uv = skip_mode_rd_stats_uv.rate;
       }
 
@@ -6701,7 +6701,7 @@ static AVM_INLINE void refine_winner_mode_tx(
         av2_init_rd_stats(&rd_stats_uv);
       }
 
-      const ModeCosts *mode_costs = &x->mode_costs;
+      const ModeCosts *mode_costs = x->mode_costs;
       if (is_inter_mode(mbmi->mode) &&
           RDCOST(x->rdmult,
                  mode_costs->skip_txfm_cost[skip_ctx][0] + rd_stats_y.rate +
@@ -6965,7 +6965,7 @@ static AVM_INLINE void set_params_rd_pick_inter_mode(
   unsigned char segment_id = mbmi->segment_id;
 
   av2_collect_neighbors_ref_counts(xd);
-  estimate_ref_frame_costs(cm, xd, &x->mode_costs, segment_id, ref_costs_single,
+  estimate_ref_frame_costs(cm, xd, x->mode_costs, segment_id, ref_costs_single,
                            ref_costs_comp);
 
   x->best_pred_mv_sad = INT_MAX;
@@ -7793,7 +7793,7 @@ static INLINE void update_search_state(
         (mode_is_intra
              ? 0
              : (x->mode_costs
-                    .skip_txfm_cost[skip_ctx][new_best_rd_stats->skip_txfm ||
+                    ->skip_txfm_cost[skip_ctx][new_best_rd_stats->skip_txfm ||
                                               skip_txfm]));
     search_state->best_rate_uv = new_best_rd_stats_uv->rate;
   }
@@ -8069,7 +8069,7 @@ static void tx_search_best_inter_candidates(
   AV2_COMMON *const cm = &cpi->common;
   MACROBLOCKD *const xd = &x->e_mbd;
   TxfmSearchInfo *txfm_info = &x->txfm_search_info;
-  const ModeCosts *mode_costs = &x->mode_costs;
+  const ModeCosts *mode_costs = x->mode_costs;
   const int num_planes = av2_num_planes(cm);
   const int skip_ctx = av2_get_skip_txfm_context(xd);
   MB_MODE_INFO *const mbmi = xd->mi[0];
@@ -8441,7 +8441,7 @@ void av2_rd_pick_inter_mode_sb(struct AV2_COMP *cpi,
   MB_MODE_INFO *const mbmi = xd->mi[0];
   TxfmSearchInfo *txfm_info = &x->txfm_search_info;
   int i;
-  const ModeCosts *mode_costs = &x->mode_costs;
+  const ModeCosts *mode_costs = x->mode_costs;
   const int *comp_inter_cost =
       mode_costs->comp_inter_cost[av2_get_reference_mode_context(cm, xd)];
   mbmi->use_intrabc[xd->tree_type == CHROMA_PART] = 0;
@@ -9051,7 +9051,7 @@ void av2_rd_pick_inter_mode_sb(struct AV2_COMP *cpi,
       if (is_skip_mode_allowed(cm, xd)) {
         // Compare the use of skip_mode with the best intra/inter mode obtained.
         const int skip_mode_ctx = av2_get_skip_mode_context(xd);
-        skip_interintra_cost += x->mode_costs.skip_mode_cost[skip_mode_ctx][0];
+        skip_interintra_cost += x->mode_costs->skip_mode_cost[skip_mode_ctx][0];
       }
 
       rd_pick_intrabc_mode_sb(cpi, x, ctx, &this_rd_cost, bsize, INT64_MAX,
@@ -9179,7 +9179,7 @@ void av2_rd_pick_inter_mode_sb_seg_skip(const AV2_COMP *cpi,
   int64_t best_pred_diff[REFERENCE_MODES];
   unsigned int ref_costs_single[SINGLE_REF_FRAMES];
   unsigned int ref_costs_comp[MAX_COMPOUND_REF_INDEX][MAX_COMPOUND_REF_INDEX];
-  const ModeCosts *mode_costs = &x->mode_costs;
+  const ModeCosts *mode_costs = x->mode_costs;
   const int *comp_inter_cost =
       mode_costs->comp_inter_cost[av2_get_reference_mode_context(cm, xd)];
   InterpFilter best_filter = SWITCHABLE;

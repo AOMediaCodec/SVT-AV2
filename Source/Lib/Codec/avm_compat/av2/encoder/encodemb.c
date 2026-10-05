@@ -333,7 +333,7 @@ void av2_subtract_plane(MACROBLOCK *x, BLOCK_SIZE plane_bsize, int plane,
 //   if (eob == 0 || !cpi->optimize_seg_arr[segment_id] ||
 //       xd->lossless[segment_id]) {
 //     *rate_cost =
-//         av2_cost_skip_txb(&x->coeff_costs, txb_ctx, plane, tx_size, x, block);
+//         av2_cost_skip_txb(x->coeff_costs, txb_ctx, plane, tx_size, x, block);
 //     return eob;
 //   }
 //   return av2_optimize_fsc_block(cpi, x, plane, block, tx_size, tx_type, txb_ctx,
@@ -363,7 +363,7 @@ int av2_optimize_b(const ModeDecisionContext* md_ctx, const AV2_COMMON* cm, MACR
     const int                      segment_id = xd->mi[0]->segment_id;
     if (eob == 0 || /* !cpi->optimize_seg_arr[segment_id] || */
         xd->lossless[segment_id]) {
-        *rate_cost = av2_cost_skip_txb(&x->coeff_costs, txb_ctx, plane, tx_size, x, block);
+        *rate_cost = av2_cost_skip_txb(x->coeff_costs, txb_ctx, plane, tx_size, x, block);
         *rate_cost += get_cctx_type_cost(cm, x, xd, plane, tx_size, block, cctx_type);
         return eob;
     }

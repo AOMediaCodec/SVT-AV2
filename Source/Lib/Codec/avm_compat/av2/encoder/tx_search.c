@@ -366,7 +366,7 @@ static AVM_INLINE void set_skip_txfm(MACROBLOCK *x, RD_STATS *rd_stats,
   const int pred_mode_ctx =
       (is_inter || mbmi->fsc_mode[xd->tree_type == CHROMA_PART]) ? 1 : 0;
   const int zero_blk_rate =
-      x->coeff_costs.coeff_costs[txs_ctx][PLANE_TYPE_Y]
+      x->coeff_costs->coeff_costs[txs_ctx][PLANE_TYPE_Y]
           .txb_skip_cost[pred_mode_ctx][txb_ctx.txb_skip_ctx][1];
   rd_stats->rate = zero_blk_rate *
                    (block_size_wide[bsize] >> tx_size_wide_log2[tx_size]) *
@@ -2135,10 +2135,10 @@ static INLINE void predict_dc_only_block(
       const int pred_mode_ctx =
           (is_inter || mbmi->fsc_mode[xd->tree_type == CHROMA_PART]) ? 1 : 0;
       zero_blk_rate =
-          x->coeff_costs.coeff_costs[txs_ctx][plane_type]
+          x->coeff_costs->coeff_costs[txs_ctx][plane_type]
               .txb_skip_cost[pred_mode_ctx][txb_ctx_tmp.txb_skip_ctx][1];
     } else {
-      zero_blk_rate = x->coeff_costs.coeff_costs[txs_ctx][plane_type]
+      zero_blk_rate = x->coeff_costs->coeff_costs[txs_ctx][plane_type]
                           .v_txb_skip_cost[txb_ctx_tmp.txb_skip_ctx][1];
     }
     best_rd_stats->rate = zero_blk_rate;
@@ -3266,7 +3266,7 @@ static AVM_INLINE void try_tx_block_no_split(
   const int pred_mode_ctx =
       (is_inter || mbmi->fsc_mode[xd->tree_type == CHROMA_PART]) ? 1 : 0;
   const int zero_blk_rate =
-      x->coeff_costs.coeff_costs[txs_ctx][PLANE_TYPE_Y]
+      x->coeff_costs->coeff_costs[txs_ctx][PLANE_TYPE_Y]
           .txb_skip_cost[pred_mode_ctx][txb_ctx.txb_skip_ctx][1];
   rd_stats->zero_rate = zero_blk_rate;
   tx_type_rd(cm, x, tx_size, blk_row, blk_col, block, plane_bsize, &txb_ctx,
@@ -3767,8 +3767,8 @@ static AVM_INLINE void choose_largest_tx_size(const AV2_COMP *const cpi,
          sizeof(mbmi->tx_partition_type));
 
   const int skip_ctx = av2_get_skip_txfm_context(xd);
-  const int no_skip_txfm_rate = x->mode_costs.skip_txfm_cost[skip_ctx][0];
-  const int skip_txfm_rate = x->mode_costs.skip_txfm_cost[skip_ctx][1];
+  const int no_skip_txfm_rate = x->mode_costs->skip_txfm_cost[skip_ctx][0];
+  const int skip_txfm_rate = x->mode_costs->skip_txfm_cost[skip_ctx][1];
   // Skip RDcost is used only for Inter blocks
   const int64_t skip_txfm_rd = is_inter_block(mbmi, xd->tree_type)
                                    ? RDCOST(x->rdmult, skip_txfm_rate, 0)
@@ -3822,7 +3822,7 @@ static AVM_INLINE void choose_lossless_tx_size(const AV2_COMP *const cpi,
 
   const int bsize_group = size_group_lookup[bs];
   const int *const tx_size_costs =
-      x->mode_costs.lossless_tx_size_cost[bsize_group][is_inter];
+      x->mode_costs->lossless_tx_size_cost[bsize_group][is_inter];
 
   if (allow_large_tx) {
     const bool both_rates_valid =
@@ -4092,7 +4092,7 @@ int64_t av2_uniform_txfm_yrd(const AV2_COMP *const cpi, MACROBLOCK *x,
   MACROBLOCKD *const xd = &x->e_mbd;
   MB_MODE_INFO *const mbmi = xd->mi[0];
   const TxfmSearchParams *txfm_params = &x->txfm_search_params;
-  const ModeCosts *mode_costs = &x->mode_costs;
+  const ModeCosts *mode_costs = x->mode_costs;
   const int is_inter = is_inter_block(mbmi, xd->tree_type);
   const int tx_select = txfm_params->tx_mode_search_type == TX_MODE_SELECT &&
                         block_signals_txsize(mbmi->sb_type[PLANE_TYPE_Y]);
@@ -4326,8 +4326,8 @@ static int64_t select_tx_size_and_type(const AV2_COMMON *cm, MACROBLOCK *x,
   const int bw = tx_size_wide_unit[max_tx_size];
   const int step = bw * bh;
   const int skip_ctx = av2_get_skip_txfm_context(xd);
-  const int no_skip_txfm_cost = x->mode_costs.skip_txfm_cost[skip_ctx][0];
-  const int skip_txfm_cost = x->mode_costs.skip_txfm_cost[skip_ctx][1];
+  const int no_skip_txfm_cost = x->mode_costs->skip_txfm_cost[skip_ctx][0];
+  const int skip_txfm_cost = x->mode_costs->skip_txfm_cost[skip_ctx][1];
   int64_t skip_txfm_rd = RDCOST(x->rdmult, skip_txfm_cost, 0);
   int64_t no_skip_txfm_rd = RDCOST(x->rdmult, no_skip_txfm_cost, 0);
   int block = 0;
@@ -4773,8 +4773,8 @@ int av2_txfm_search(const AV2_COMP *cpi, MACROBLOCK *x, BLOCK_SIZE bsize,
   MACROBLOCKD *const xd = &x->e_mbd;
   TxfmSearchParams *txfm_params = &x->txfm_search_params;
   const int skip_ctx = av2_get_skip_txfm_context(xd);
-  const int skip_txfm_cost[2] = { x->mode_costs.skip_txfm_cost[skip_ctx][0],
-                                  x->mode_costs.skip_txfm_cost[skip_ctx][1] };
+  const int skip_txfm_cost[2] = { x->mode_costs->skip_txfm_cost[skip_ctx][0],
+                                  x->mode_costs->skip_txfm_cost[skip_ctx][1] };
   const int64_t min_header_rate =
       mode_rate + AVMMIN(skip_txfm_cost[0], skip_txfm_cost[1]);
   // Account for minimum skip and non_skip rd.

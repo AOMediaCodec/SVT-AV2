@@ -2626,7 +2626,7 @@ int av2_get_ref_bv_rate_cost(int intrabc_mode, int intrabc_drl_idx,
                              int errorperbit, int ref_bv_cnt) {
   (void)ref_bv_cnt;
   int ref_bv_cost = 0;
-  ref_bv_cost += x->mode_costs.intrabc_mode_cost[intrabc_mode];
+  ref_bv_cost += x->mode_costs->intrabc_mode_cost[intrabc_mode];
   ref_bv_cost +=
       av2_get_intrabc_drl_idx_cost(max_bvp_drl_bits + 1, intrabc_drl_idx);
   ref_bv_cost = (int)ROUND_POWER_OF_TWO_64(
