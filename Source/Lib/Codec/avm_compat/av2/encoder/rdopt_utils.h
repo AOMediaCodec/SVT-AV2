@@ -502,9 +502,9 @@ static AVM_INLINE int bsize_to_num_blk(BLOCK_SIZE bsize) {
 //       AVMMIN(x->winner_mode_count + 1, max_winner_mode_count);
 // }
 //
-// unsigned int av2_high_get_sby_perpixel_variance(const struct AV2_COMP *cpi,
-//                                                 const struct buf_2d *ref,
-//                                                 BLOCK_SIZE bs, int bd);
+unsigned int av2_high_get_sby_perpixel_variance(/*const struct AV2_COMP *cpi,*/
+                                                const struct buf_2d *ref,
+                                                BLOCK_SIZE bs, int bd);
 //
 #ifdef __cplusplus
 }  // extern "C"

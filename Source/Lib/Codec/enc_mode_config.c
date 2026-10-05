@@ -2263,7 +2263,7 @@ void svt_aom_sig_deriv_pre_analysis_scs(SequenceControlSet* scs, int8_t enc_mode
         }
         ii_allowed |= svt_aom_get_inter_intra_level(enc_mode, transition_present);
     }
-    scs->seq_header.enable_interintra_compound = ii_allowed ? 1 : 0;
+    scs->seq_header.enable_interintra_compound = (ii_allowed && !allintra && !rtc_tune) ? 1 : 0;
 
     if (get_inter_compound_level(enc_mode)) {
 #if CONFIG_REMOVE_DIST_WTD_COMP
@@ -4296,14 +4296,34 @@ static void set_inter_intra_ctrls(ModeDecisionContext* ctx, uint8_t inter_intra_
 
     switch (inter_intra_level) {
     case 0:
-        ii_ctrls->enabled                  = 0;
-        ii_ctrls->enable_smooth_interintra = 0;
-        ii_ctrls->enable_interintra_wedge  = 0;
+        ii_ctrls->enabled                         = 0;
+        ii_ctrls->enable_smooth_interintra        = 0;
+        ii_ctrls->enable_interintra_wedge         = 0;
+        ii_ctrls->prune_interintra_by_ref_idx     = 0;
+        ii_ctrls->wedge_search_var_gate           = 0;
+        ii_ctrls->disable_wedge_search_var_thresh = 0;
+        ii_ctrls->wedge_tx_rd_budget              = 0;
+        ii_ctrls->disable_smooth_intra            = 0;
         break;
     case 1:
-        ii_ctrls->enabled                  = 1;
-        ii_ctrls->enable_smooth_interintra = 1;
-        ii_ctrls->enable_interintra_wedge  = 1;
+        ii_ctrls->enabled                         = 1;
+        ii_ctrls->enable_smooth_interintra        = 1;
+        ii_ctrls->enable_interintra_wedge         = 1;
+        ii_ctrls->prune_interintra_by_ref_idx     = 0;
+        ii_ctrls->wedge_search_var_gate           = 0;
+        ii_ctrls->disable_wedge_search_var_thresh = 0;
+        ii_ctrls->wedge_tx_rd_budget              = 0;
+        ii_ctrls->disable_smooth_intra            = 0;
+        break;
+    case 2:
+        ii_ctrls->enabled                         = 1;
+        ii_ctrls->enable_smooth_interintra        = 1;
+        ii_ctrls->enable_interintra_wedge         = 1;
+        ii_ctrls->prune_interintra_by_ref_idx     = 1;
+        ii_ctrls->wedge_search_var_gate           = 1;
+        ii_ctrls->disable_wedge_search_var_thresh = 0;
+        ii_ctrls->wedge_tx_rd_budget              = 1;
+        ii_ctrls->disable_smooth_intra            = 1;
         break;
     default:
         assert(0);
@@ -5890,7 +5910,7 @@ uint8_t get_inter_compound_level(EncMode enc_mode) {
 // Sets the AV2 sequence bit for inter-intra, and the MD inter-intra controls through the SVT-AV1 sequence flag
 uint8_t svt_aom_get_inter_intra_level(EncMode enc_mode, uint8_t transition_present) {
     UNUSED(transition_present);
-    return enc_mode <= ENC_M3 ? 1 : 0;
+    return enc_mode <= ENC_MR ? 2 : 0;
 }
 
 static void mfmv_controls(PictureControlSet* pcs, uint8_t mfmv_level) {
@@ -6464,12 +6484,8 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
         pcs->spatial_sse_full_loop_level = 3;
     }
 
-    // Set the level for inter-intra level
-    if (!is_islice && scs->seq_header.enable_interintra_compound) {
-        pcs->inter_intra_level = svt_aom_get_inter_intra_level(enc_mode, transition_present);
-    } else {
-        pcs->inter_intra_level = 0;
-    }
+    // Inter-intra is off in RTC
+    pcs->inter_intra_level = 0;
 
     pcs->txs_level = svt_aom_get_txs_level_rtc(enc_mode);
 

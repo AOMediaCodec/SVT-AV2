@@ -126,8 +126,14 @@ typedef struct InterCompCtrls {
 
 typedef struct InterIntraCompCtrls {
     uint8_t enabled;
-    bool    enable_smooth_interintra;
-    bool    enable_interintra_wedge;
+
+    bool     enable_smooth_interintra;
+    bool     enable_interintra_wedge;
+    bool     prune_interintra_by_ref_idx;
+    bool     wedge_search_var_gate;
+    uint32_t disable_wedge_search_var_thresh;
+    bool     wedge_tx_rd_budget;
+    bool     disable_smooth_intra;
 } InterIntraCompCtrls;
 
 typedef struct TxtControls {
