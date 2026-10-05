@@ -93,6 +93,9 @@ typedef struct ModeDecisionCandidateBuffer {
     uint8_t  v_has_coeff;
     // Tracks whether the stored SV1_SIMPLE_TRANSLATION luma prediction is valid for reuse.
     bool valid_luma_pred;
+    // Tracks whether cand->mbmi.tx_partition_type holds a TX partition this candidate was encoded
+    // with in a previous MD stage, so a later stage can reuse it instead of searching.
+    bool valid_tx_part;
 } ModeDecisionCandidateBuffer;
 
 /**************************************
