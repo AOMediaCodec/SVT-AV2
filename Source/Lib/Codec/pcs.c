@@ -71,8 +71,6 @@ void recon_coef_dctor(Ptr p) {
 
     SVT_DELETE(obj->recon_pic_16bit);
     SVT_DELETE(obj->recon_pic);
-    svt_aom_pic_buf_desc_pool_dctor(&obj->quantized_coeff_pool);
-    SVT_FREE_ARRAY(obj->quantized_coeff);
 }
 
 static void picture_control_set_dctor(Ptr p) {
@@ -294,26 +292,8 @@ static SvtErrorType recon_coef_ctor(EncDecSet* object_ptr, Ptr object_init_data_
                                                                   init_data_ptr->b64_size);
     object_ptr->b64_total_count       = picture_b64_width * picture_b64_height;
     object_ptr->init_b64_total_count  = object_ptr->b64_total_count;
-    SVT_ALLOC_PTR_ARRAY(object_ptr->quantized_coeff, object_ptr->init_b64_total_count);
 
     //object_ptr->sb_total_count_pix = all_sb;
-
-    const PictureBufferDescInitData coeff_init_data = {
-        .max_width          = init_data_ptr->sb_size,
-        .max_height         = init_data_ptr->sb_size,
-        .bit_depth          = SVT_THIRTYTWO_BIT,
-        .color_format       = init_data_ptr->color_format,
-        .buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK,
-        .is_16bit_pipeline  = init_data_ptr->is_16bit_pipeline,
-    };
-    const SvtErrorType err = svt_aom_pic_buf_desc_pool_ctor(
-        &object_ptr->quantized_coeff_pool, &coeff_init_data, object_ptr->init_b64_total_count);
-    if (err != SVT_ErrorNone) {
-        return err;
-    }
-    for (uint16_t sb_index = 0; sb_index < object_ptr->init_b64_total_count; ++sb_index) {
-        object_ptr->quantized_coeff[sb_index] = &object_ptr->quantized_coeff_pool.descs[sb_index];
-    }
 
     return SVT_ErrorNone;
 }

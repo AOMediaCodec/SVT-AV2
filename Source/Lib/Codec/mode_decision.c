@@ -5416,23 +5416,10 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
         int32_t* dst_u = (int32_t*)ctx->blk_ptr->coeff_tmp->u_buffer;
         int32_t* dst_v = (int32_t*)ctx->blk_ptr->coeff_tmp->v_buffer;
 
-        if (ctx->fixed_partition) {
-            dst_y = ((int32_t*)pcs->ppcs->enc_dec_ptr->quantized_coeff[ctx->sb_index]->y_buffer) + ctx->coded_area_sb;
-            dst_u = ((int32_t*)pcs->ppcs->enc_dec_ptr->quantized_coeff[ctx->sb_index]->u_buffer) +
-                ctx->coded_area_sb_uv;
-            dst_v = ((int32_t*)pcs->ppcs->enc_dec_ptr->quantized_coeff[ctx->sb_index]->v_buffer) +
-                ctx->coded_area_sb_uv;
-        }
-
         svt_memcpy(dst_y, src_y, y_area * sizeof(int32_t));
         if (ctx->has_uv && uv_area) {
             svt_memcpy(dst_u, src_u, uv_area * sizeof(int32_t));
             svt_memcpy(dst_v, src_v, uv_area * sizeof(int32_t));
-        }
-
-        if (ctx->fixed_partition) {
-            ctx->coded_area_sb += y_area;
-            ctx->coded_area_sb_uv += uv_area;
         }
 
 #if TEMP_NO_RECON
