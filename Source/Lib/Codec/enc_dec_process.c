@@ -2000,7 +2000,6 @@ SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
                             pcs->ppcs->pcs_total_rate = 0;
                         }
                         ed_ctx->coded_area_sb              = 0;
-                        ed_ctx->coded_area_sb_uv           = 0;
                         ed_ctx->coded_area_sb_cb_offset_uv = 0;
                         if (!scs->allintra) {
                             pcs->sb_intra[sb_index]       = 0;

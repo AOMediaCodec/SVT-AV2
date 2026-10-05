@@ -1292,21 +1292,23 @@ void svt_aom_full_loop_uv(PictureControlSet* pcs, ModeDecisionContext* ctx, Mode
     const BLOCK_SIZE       bsize_base     = cri->bsize_base;
     const BLOCK_SIZE       plane_bsize_uv = get_plane_block_size(bsize_base, 1, 1);
     const TxSize           tx_size_uv     = av1_get_max_uv_txsize(bsize_base, 1, 1);
-    const int     tx_width_uv  = SV1_tx_size_wide[tx_size_uv];
-    const int     tx_height_uv = SV1_tx_size_high[tx_size_uv];
+    const int              tx_width_uv    = SV1_tx_size_wide[tx_size_uv];
+    const int              tx_height_uv   = SV1_tx_size_high[tx_size_uv];
     const uint32_t         chroma_org_x   = cri->mi_col_chroma_base << MI_SIZE_LOG2;
     const uint32_t         chroma_org_y   = cri->mi_row_chroma_base << MI_SIZE_LOG2;
-    const int              tu_count       = tx_blocks_per_bsize[ctx->blk_geom->bsize]; //NM: 128x128 exeption
-    uint32_t      txb_1d_offset = 0;
+    uint32_t               txb_1d_offset  = 0;
 
-    int txb_itr = 0;
-    do {
-        const Position txb_offset   = svt_aom_get_txb_org(ctx->blk_geom->bsize, (uint16_t)txb_itr);
-        const uint32_t txb_origin_x = txb_offset.x;
-        const uint32_t txb_origin_y = txb_offset.y;
-        // Chroma is only processed on the first (luma) txb pass, where txb_origin_x/y are 0 - use the
-        // chroma reference group's own origin (chroma_org_x/y) instead of this block's own origin,
-        // since it does not necessarily coincide with the group's (H3/V3 partitions).
+    // A single transform unit. Every call site of this function is guarded by
+    // blk_geom->sq_size < 128, and every block size that fits inside a 64x64 square carries
+    // exactly one max-size luma transform, so the legacy multi-TU walk could never advance past
+    // the first unit. That unit starts at the block origin.
+    const int      txb_itr      = 0;
+    const uint32_t txb_origin_x = 0;
+    const uint32_t txb_origin_y = 0;
+    {
+        // Chroma is addressed through the chroma reference group's own origin (chroma_org_x/y)
+        // rather than this block's own origin, since the two do not necessarily coincide
+        // (H3/V3 partitions).
         int32_t  cropped_tx_width_uv  = MIN((uint32_t)tx_width_uv,
                                             (pcs->ppcs->aligned_width >> 1) - ((chroma_org_x + txb_origin_x) >> 1));
         int32_t  cropped_tx_height_uv = MIN((uint32_t)tx_height_uv,
@@ -1768,10 +1770,7 @@ void svt_aom_full_loop_uv(PictureControlSet* pcs, ModeDecisionContext* ctx, Mode
 
         *cb_coeff_bits += cb_txb_coeff_bits;
         *cr_coeff_bits += cr_txb_coeff_bits;
-        txb_1d_offset += tx_width_uv * tx_height_uv;
-
-        ++txb_itr;
-    } while (txb_itr < tu_count);
+    }
 }
 
 /*

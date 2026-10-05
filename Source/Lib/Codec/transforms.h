@@ -30,20 +30,10 @@ extern const int8_t fwd_cos_bit_row[MAX_TXWH_IDX /*txw_idx*/][MAX_TXWH_IDX /*txh
 
 extern const int8_t* fwd_txfm_shift_ls[SV1_TX_SIZES_ALL];
 
-extern const uint8_t tx_blocks_per_bsize[BLOCK_SIZES_ALL];
-
 typedef struct Position {
     int x;
     int y;
 } Position;
-
-// Origin of transform block txb_itr, relative to the block: a raster of the block's transform size.
-static INLINE Position svt_aom_get_txb_org(BLOCK_SIZE bsize, uint16_t txb_itr) {
-    const TX_SIZE  tx_size = blk_size_to_tx_size[bsize];
-    const int      cols    = block_size_wide[bsize] / tx_size_wide[tx_size];
-    const Position org     = {(txb_itr % cols) * tx_size_wide[tx_size], (txb_itr / cols) * tx_size_high[tx_size]};
-    return org;
-}
 
 static INLINE int SV1_is_rect_tx_allowed_bsize(BLOCK_SIZE bsize) {
     static const char lut[BLOCK_SIZES_ALL] = {

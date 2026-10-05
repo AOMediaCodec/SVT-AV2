@@ -4377,6 +4377,22 @@ void av2_update_and_record_txb_context(int plane, int block, int blk_row,
     tcoeff = tcoeff_txb + block_offset;
     memcpy(tcoeff, qcoeff, sizeof(*tcoeff) * seg_eob);
 
+    // SVT: the coefficients are now recorded, and everything below exists only to drive
+    // update_cdf(). When the CDFs are not being adapted it is all dead work: the level and
+    // context derivation feeds nothing else, and the two pieces of state left behind have no
+    // surviving reader.
+    //   - cb_coef_buff->entropy_ctx[] is rewritten by the entropy coder from its own
+    //     get_txb_ctx() derivation immediately before it reads it (write_modes_b,
+    //     entropy_coding.c), so the txb_skip/dc_sign bits stored here never reach the bitstream.
+    //   - the per-plane above/left entropy context only feeds get_txb_ctx() for the remaining
+    //     transform blocks of this block, and those contexts are in turn only consumed by the
+    //     CDF updates being skipped.
+    // Revisit if the encode-pass dc_sign_level_coeff neighbor arrays ever gain a consumer that
+    // runs with coefficient CDF updates disabled.
+    if (!allow_update_cdf) {
+      return;
+    }
+
     uint8_t levels_buf[TX_PAD_2D];
     uint8_t *const levels = set_levels(levels_buf, width);
     av2_txb_init_levels(tcoeff, width, height, levels);

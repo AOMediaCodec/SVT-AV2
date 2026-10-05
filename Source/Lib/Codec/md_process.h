@@ -1067,8 +1067,6 @@ typedef struct ModeDecisionContext {
     // can be written directly to final buffers instead of temporary buffers to be copied in EncDec.
     bool            fixed_partition;
     PdPass          pd_pass;
-    uint16_t        coded_area_sb;
-    uint16_t        coded_area_sb_uv;
     SpatialSSECtrls spatial_sse_ctrls;
 
     // set to true if MDS3 needs to perform a full 10bit compensation in MDS3 (to make MDS3

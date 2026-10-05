@@ -249,9 +249,6 @@ SvtErrorType svt_aom_entropy_coding_kernel_iter(void* context) {
 
                     const uint32_t sb_origin_x = (x_sb_index + tile_sb_start_x) << sb_size_log2;
                     const uint32_t sb_origin_y = (y_sb_index + tile_sb_start_y) << sb_size_log2;
-                    //PictureBufferDesc* coeff_picture_ptr = pcs->ppcs->enc_dec_ptr->quantized_coeff[sb_index];
-                    //context_ptr->coded_area_sb    = 0;
-                    //context_ptr->coded_area_sb_uv = 0;
 
                     av2_zero(context_ptr->is_mi_coded);
                     context_ptr->is_mi_coded_stride = pcs->ppcs->av2_cm->mib_size;

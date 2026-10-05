@@ -175,8 +175,6 @@ typedef struct EncDecSet {
     Dctor                           dctor;
     PictureBufferDesc*              recon_pic;
     PictureBufferDesc*              recon_pic_16bit;
-    SvtPicBufDescPool               quantized_coeff_pool;
-    PictureBufferDesc**             quantized_coeff;
     ObjectWrapper*                  enc_dec_wrapper;
     struct PictureParentControlSet* ppcs; // The parent of this PCS.
     ObjectWrapper*                  ppcs_wrapper;

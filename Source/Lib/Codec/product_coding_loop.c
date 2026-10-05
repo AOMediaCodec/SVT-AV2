@@ -3982,8 +3982,6 @@ void svt_aom_init_sb_data(SequenceControlSet* scs, PictureControlSet* pcs, ModeD
         pad_hbd_pictures(scs, pcs, ctx, pcs->ppcs->enhanced_pic);
     }
 
-    ctx->coded_area_sb       = 0;
-    ctx->coded_area_sb_uv    = 0;
     ctx->copied_neigh_arrays = 0;
     // resets prev_partition per SB and between search passes (av2_init_sms_data_bufs/av2_reset_sms_cross_pass_state)
     if (ctx->part_ctrls.reuse_prev_partition) {
