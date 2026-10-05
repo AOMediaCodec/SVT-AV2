@@ -522,53 +522,46 @@ static void record_block_coeffs(PictureControlSet* pcs, EncDecContext* ctx, BlkS
 }
 
 // Publish the entropy context (cul_level packed with the dc_sign bits) this block hands to its
-// neighbours into the encode-pass dc_sign_level_coeff neighbor arrays. Covers the whole block in a
-// single pass: the luma value is uniform across the transform units of the block, and chroma codes
-// one transform per plane block.
-static void update_dc_sign_neighbor_arrays(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_ptr) {
-    ModeDecisionContext* md_ctx       = ctx->md_ctx;
-    const BlockGeom*     blk_geom     = ctx->blk_geom;
-    const uint16_t       tile_idx     = ctx->tile_index;
-    const BLOCK_SIZE     bsize_base   = blk_ptr->mbmi.chroma_ref_info.bsize_base;
-    const TxSize         tx_size_uv   = svt_av2_get_max_uv_txsize(bsize_base, 1, 1);
-    const int            tx_width_uv  = tx_size_wide[tx_size_uv];
-    const int            tx_height_uv = tx_size_high[tx_size_uv];
-    const uint32_t       chroma_org_x = blk_ptr->mbmi.chroma_ref_info.mi_col_chroma_base << MI_SIZE_LOG2;
-    const uint32_t       chroma_org_y = blk_ptr->mbmi.chroma_ref_info.mi_row_chroma_base << MI_SIZE_LOG2;
+// neighbours into the encode-pass dc_sign_level_coeff neighbor arrays.
+//
+// The values come from BlkStruct::ent_ctx, captured per 4x4 unit while MD encoded the winning
+// candidate, so they are already TX-partition- and sub-TX-correct: a 32x32 block split into four
+// 16x16 sub-TXs leaves four distinct values along each edge, which a single per-block value cannot
+// represent. The outgoing cul_level depends only on this block's own coefficients, not on the
+// context it was given, so the values are the same ones av2_set_entropy_contexts() would compute
+// during the record walk - but they are available even when that walk short-circuits because
+// coefficient CDF updates are off. A skip_txfm block carries an all-zero context (zeroed in
+// rd_cost.c when skip wins), which is what av2_reset_entropy_context() publishes on the entropy
+// coding side, so skipped blocks need no special case here.
+//
+// Must run AFTER record_block_coeffs(): the arrays are single-row/single-column, so the cells this
+// writes are the very cells the record walk reads to find the above/left neighbours of this block.
+static void publish_dc_sign_neighbor_arrays(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_ptr) {
+    const BlockGeom*            blk_geom = ctx->blk_geom;
+    const uint16_t              tile_idx = ctx->tile_index;
+    const EntropyCtxData* const ent_ctx  = &blk_ptr->ent_ctx;
 
-    // Update the luma DC Sign Level Coeff Neighbor Array
-    uint8_t dc_sign_level_coeff = (uint8_t)blk_ptr->quant_dc.y[0];
+    NeighborArrayUnit* const na_y = pcs->ep_luma_dc_sign_level_coeff_na_update[tile_idx];
+    svt_memcpy(svt_aom_na_top_ptr_pu(na_y, ctx->blk_org_x), ent_ctx->above[AVM_PLANE_Y], blk_geom->bwidth >> 2);
+    svt_memcpy(svt_aom_na_left_ptr_pu(na_y, ctx->blk_org_y), ent_ctx->left[AVM_PLANE_Y], blk_geom->bheight >> 2);
 
-    svt_aom_neighbor_array_unit_mode_write_pu(pcs->ep_luma_dc_sign_level_coeff_na_update[tile_idx],
-                                              (uint8_t*)&dc_sign_level_coeff,
-                                              ctx->blk_org_x,
-                                              ctx->blk_org_y,
-                                              blk_geom->bwidth,
-                                              blk_geom->bheight,
-                                              NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
+    if (ctx->md_ctx->has_uv) {
+        // Chroma is indexed from the merged chroma-reference region's origin and spans its plane
+        // size, which need not coincide with this block's own origin or size (H3/V3 partitions).
+        const CHROMA_REF_INFO* const cri      = &blk_ptr->mbmi.chroma_ref_info;
+        const BLOCK_SIZE             bsize_uv = get_plane_block_size(cri->bsize_base, 1, 1);
+        const uint32_t               org_x_uv = (cri->mi_col_chroma_base << MI_SIZE_LOG2) >> 1;
+        const uint32_t               org_y_uv = (cri->mi_row_chroma_base << MI_SIZE_LOG2) >> 1;
+        const int                    w_uv     = block_size_wide[bsize_uv];
+        const int                    h_uv     = block_size_high[bsize_uv];
 
-    // Update the Cb DC Sign Level Coeff Neighbor Array
-    if (md_ctx->has_uv) {
-        dc_sign_level_coeff = (uint8_t)blk_ptr->quant_dc.u[0];
+        NeighborArrayUnit* const na_cb = pcs->ep_cb_dc_sign_level_coeff_na_update[tile_idx];
+        svt_memcpy(svt_aom_na_top_ptr_pu(na_cb, org_x_uv), ent_ctx->above[AVM_PLANE_U], w_uv >> 2);
+        svt_memcpy(svt_aom_na_left_ptr_pu(na_cb, org_y_uv), ent_ctx->left[AVM_PLANE_U], h_uv >> 2);
 
-        svt_aom_neighbor_array_unit_mode_write_pu(pcs->ep_cb_dc_sign_level_coeff_na_update[tile_idx],
-                                                  (uint8_t*)&dc_sign_level_coeff,
-                                                  chroma_org_x >> 1,
-                                                  chroma_org_y >> 1,
-                                                  tx_width_uv,
-                                                  tx_height_uv,
-                                                  NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
-
-        // Update the Cr DC Sign Level Coeff Neighbor Array
-        dc_sign_level_coeff = (uint8_t)blk_ptr->quant_dc.v[0];
-
-        svt_aom_neighbor_array_unit_mode_write_pu(pcs->ep_cr_dc_sign_level_coeff_na_update[tile_idx],
-                                                  (uint8_t*)&dc_sign_level_coeff,
-                                                  chroma_org_x >> 1,
-                                                  chroma_org_y >> 1,
-                                                  tx_width_uv,
-                                                  tx_height_uv,
-                                                  NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
+        NeighborArrayUnit* const na_cr = pcs->ep_cr_dc_sign_level_coeff_na_update[tile_idx];
+        svt_memcpy(svt_aom_na_top_ptr_pu(na_cr, org_x_uv), ent_ctx->above[AVM_PLANE_V], w_uv >> 2);
+        svt_memcpy(svt_aom_na_left_ptr_pu(na_cr, org_y_uv), ent_ctx->left[AVM_PLANE_V], h_uv >> 2);
     }
 }
 
@@ -641,30 +634,22 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
     const uint32_t blk_coeff_org    = ctx->coded_area_sb;
     const uint16_t blk_cb_offset_uv = ctx->coded_area_sb_cb_offset_uv;
 
-    // Publish the entropy context this block hands to its neighbours. A skip_txfm block leaves an
-    // all-zero context behind, matching av2_reset_entropy_context() on the entropy coding side.
-    if (!skip_txfm) {
-        update_dc_sign_neighbor_arrays(pcs, ctx, blk_ptr);
-    } else {
-        uint8_t zero_dc_sign = 0;
-        svt_aom_neighbor_array_unit_mode_write_pu(pcs->ep_luma_dc_sign_level_coeff_na_update[ctx->tile_index],
-                                                  &zero_dc_sign,
-                                                  ctx->blk_org_x,
-                                                  ctx->blk_org_y,
-                                                  blk_geom->bwidth,
-                                                  blk_geom->bheight,
-                                                  NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
-    }
-
 #if USE_REAL_COEFFS
     // Record this block coefficients and eobs into pcs->coeff_buffer_base, which entropy coding
     // reads. A skipped block codes no coefficients, so the entropy coder never reads its eobs (see
     // the skip_txfm branch of write_modes_b()). coeff_tmp only exists on the bypass-encdec path,
     // the only path that produces coefficients for the encode pass.
+    // Runs before the neighbor arrays are updated below: the coefficient CDFs it adapts are
+    // conditioned on the above/left context of this block, which lives in the very cells that
+    // publishing overwrites.
     if (!skip_txfm && blk_ptr->coeff_tmp) {
         record_block_coeffs(pcs, ctx, blk_ptr, blk_coeff_org, blk_cb_offset_uv);
     }
 #endif
+
+    // Hand this block's own entropy context to its neighbours, now that the context it inherited
+    // has been consumed.
+    publish_dc_sign_neighbor_arrays(pcs, ctx, blk_ptr);
 
     // Advance the superblock coefficient-buffer offsets past this block. Both advance for every
     // block, skip_txfm included, to stay in step with the cb_offset bookkeeping of the entropy
