@@ -438,6 +438,8 @@ set(avm_compat_files
         avm_compat/av2/encoder/rdopt_utils.h
         avm_compat/av2/encoder/hybrid_fwd_txfm.h
         avm_compat/av2/encoder/hybrid_fwd_txfm.c
+        avm_compat/av2/encoder/tpl_model.h
+        avm_compat/av2/encoder/tpl_model.c
         avm_compat/av2/encoder/encodetxb.h
         avm_compat/av2/encoder/encodetxb.c
         avm_compat/av2/encoder/cdf_update.h
