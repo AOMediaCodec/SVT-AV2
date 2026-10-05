@@ -567,10 +567,8 @@ typedef struct MotionEstimationData {
 typedef struct TplControls {
     uint8_t        enable; // 0: TPL OFF; 1: TPL ON
     uint8_t        compute_rate; // 1: use rate 1: no rate
-    uint8_t        enable_tpl_qps; // 0:OFF 1:ON - QPS in TPL
     uint8_t        disable_intra_pred_nref; // 0:OFF 1:ON - Disable intra prediction in NREF
     PredictionMode intra_mode_end; // The MAX intra mode to be tested in TPL
-    TxCoeffShape   pf_shape;
     // Use SAD as a distortion metric when searching the best mode (based on src pic). If false, will use SATD
     uint8_t use_sad_in_src_search;
     int8_t  reduced_tpl_group;
@@ -578,10 +576,6 @@ typedef struct TplControls {
     // 0: use 16x16 block(s), 1: use 32x32 block(s), 2: use 64x64 block(s)  (for incomplete 64x64,
     // dispenser_search_level is set to 0)
     uint8_t dispenser_search_level;
-    // it is recommended to use subsample_tx=2, when dispenser_search_level is set to 1
-    // 0: OFF, use full TX size; 1: subsample the transforms in TPL by 2; 2: subsample the
-    // transforms in TPL by 4
-    uint8_t subsample_tx;
     // syntheszier block size, support 8x8 and 16x16 for now. NOTE: this field must be modified
     // inside the get_ function, as it is linked to memory allocation at init time
     uint8_t synth_blk_size;

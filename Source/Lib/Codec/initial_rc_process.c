@@ -333,75 +333,55 @@ static uint8_t get_tpl_params_level(int8_t enc_mode) {
 }
 
 static void set_tpl_params(PictureParentControlSet* pcs, uint8_t tpl_level) {
-    TplControls*          tpl_ctrls  = &pcs->tpl_ctrls;
-    SequenceControlSet*   scs        = pcs->scs;
-    const ResolutionRange resolution = scs->input_resolution;
+    TplControls* tpl_ctrls = &pcs->tpl_ctrls;
 
     switch (tpl_level) {
     case 0:
         tpl_ctrls->compute_rate            = 0;
-        tpl_ctrls->enable_tpl_qps          = 0;
         tpl_ctrls->disable_intra_pred_nref = 0;
         tpl_ctrls->intra_mode_end          = SV1_DC_PRED;
-        tpl_ctrls->pf_shape                = DEFAULT_SHAPE;
         tpl_ctrls->use_sad_in_src_search   = 0;
         tpl_ctrls->dispenser_search_level  = 0;
-        tpl_ctrls->subsample_tx            = 0;
         tpl_ctrls->subpel_depth            = FULL_PEL;
         break;
     case 1:
         tpl_ctrls->compute_rate            = 1;
-        tpl_ctrls->enable_tpl_qps          = 1;
         tpl_ctrls->disable_intra_pred_nref = 0;
         tpl_ctrls->intra_mode_end          = SV1_PAETH_PRED;
-        tpl_ctrls->pf_shape                = DEFAULT_SHAPE;
         tpl_ctrls->use_sad_in_src_search   = 0;
         tpl_ctrls->dispenser_search_level  = 0;
-        tpl_ctrls->subsample_tx            = 0;
         tpl_ctrls->subpel_depth            = QUARTER_PEL;
         break;
     case 2:
         tpl_ctrls->compute_rate            = 0;
-        tpl_ctrls->enable_tpl_qps          = 0;
         tpl_ctrls->disable_intra_pred_nref = 1;
         tpl_ctrls->intra_mode_end          = SV1_PAETH_PRED;
-        tpl_ctrls->pf_shape                = resolution <= INPUT_SIZE_480p_RANGE ? N2_SHAPE : N4_SHAPE;
         tpl_ctrls->use_sad_in_src_search   = 1;
         tpl_ctrls->dispenser_search_level  = 0;
-        tpl_ctrls->subsample_tx            = 0;
         tpl_ctrls->subpel_depth            = QUARTER_PEL;
         break;
     case 3:
         tpl_ctrls->compute_rate            = 0;
-        tpl_ctrls->enable_tpl_qps          = 0;
         tpl_ctrls->disable_intra_pred_nref = 1;
         tpl_ctrls->intra_mode_end          = SV1_DC_PRED;
-        tpl_ctrls->pf_shape                = resolution <= INPUT_SIZE_480p_RANGE ? N2_SHAPE : N4_SHAPE;
         tpl_ctrls->use_sad_in_src_search   = 1;
         tpl_ctrls->dispenser_search_level  = 0;
-        tpl_ctrls->subsample_tx            = 0;
         tpl_ctrls->subpel_depth            = QUARTER_PEL;
         break;
     case 4:
         tpl_ctrls->compute_rate            = 0;
-        tpl_ctrls->enable_tpl_qps          = 0;
         tpl_ctrls->disable_intra_pred_nref = 1;
         tpl_ctrls->intra_mode_end          = SV1_DC_PRED;
-        tpl_ctrls->pf_shape                = resolution <= INPUT_SIZE_480p_RANGE ? N2_SHAPE : N4_SHAPE;
         tpl_ctrls->use_sad_in_src_search   = 1;
         tpl_ctrls->dispenser_search_level  = 0;
-        tpl_ctrls->subsample_tx            = 0;
         tpl_ctrls->subpel_depth            = FULL_PEL;
         break;
     case 5:
         tpl_ctrls->compute_rate            = 0;
-        tpl_ctrls->enable_tpl_qps          = 0;
         tpl_ctrls->disable_intra_pred_nref = 1;
         tpl_ctrls->intra_mode_end          = SV1_DC_PRED;
-        tpl_ctrls->pf_shape                = resolution <= INPUT_SIZE_480p_RANGE ? N2_SHAPE : N4_SHAPE;
         tpl_ctrls->use_sad_in_src_search   = 1;
         tpl_ctrls->dispenser_search_level  = 1;
-        tpl_ctrls->subsample_tx            = 2;
         tpl_ctrls->subpel_depth            = FULL_PEL;
         break;
     default:
