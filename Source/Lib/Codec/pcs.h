@@ -282,19 +282,14 @@ typedef struct PictureControlSet {
     // qindex per 64x64 using ME distortions (to be used for lambda modulation only; not at Q/Q-1)
     // Mode Decision Neighbor Arrays
     NeighborArrayUnit** md_luma_recon_na[NA_TOT_CNT];
-    NeighborArrayUnit** md_tx_depth_1_luma_recon_na[NA_TOT_CNT];
-    NeighborArrayUnit** md_tx_depth_2_luma_recon_na[NA_TOT_CNT];
     NeighborArrayUnit** md_cb_recon_na[NA_TOT_CNT];
     NeighborArrayUnit** md_cr_recon_na[NA_TOT_CNT];
 
     uint8_t             hbd_md;
     NeighborArrayUnit** md_luma_recon_na_16bit[NA_TOT_CNT];
-    NeighborArrayUnit** md_tx_depth_1_luma_recon_na_16bit[NA_TOT_CNT];
-    NeighborArrayUnit** md_tx_depth_2_luma_recon_na_16bit[NA_TOT_CNT];
     NeighborArrayUnit** md_cb_recon_na_16bit[NA_TOT_CNT];
     NeighborArrayUnit** md_cr_recon_na_16bit[NA_TOT_CNT];
     NeighborArrayUnit** md_y_dcs_na[NA_TOT_CNT];
-    NeighborArrayUnit** md_tx_depth_1_luma_dc_sign_level_coeff_na[NA_TOT_CNT];
     NeighborArrayUnit** md_cb_dc_sign_level_coeff_na[NA_TOT_CNT];
     NeighborArrayUnit** md_cr_dc_sign_level_coeff_na[NA_TOT_CNT];
     NeighborArrayUnit** md_txfm_context_array[NA_TOT_CNT];
