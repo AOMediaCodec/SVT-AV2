@@ -29,6 +29,7 @@ static void mode_decision_context_dctor(Ptr p) {
     ModeDecisionContext* obj = (ModeDecisionContext*)p;
 
     SVT_FREE_ALIGNED_ARRAY(obj->tmp_conv_buf);
+    SVT_FREE_ARRAY(obj->part_boundaries);
     SVT_FREE_ALIGNED_ARRAY(obj->inter_pred_packed_buf);
     SVT_FREE_ALIGNED_ARRAY(obj->seg_mask_buf);
 
@@ -390,6 +391,7 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
 
     memset(ctx->md_levels_buf, 0, sizeof(ctx->md_levels_buf));
     SVT_MALLOC_ALIGNED_ARRAY(ctx->tmp_conv_buf, MAX_SB_SQUARE);
+    SVT_MALLOC_ARRAY(ctx->part_boundaries, MAX_MD_PARTITION_RECURSION_DEPTH * MAX_MIB_SQUARE);
     ctx->inter_pred_packed_buf = NULL;
     if (encoder_bit_depth > SVT_EIGHT_BIT || enable_hbd_mode_decision) {
         SVT_MALLOC_ALIGNED_ARRAY(ctx->inter_pred_packed_buf, PACKED_BUFFER_SIZE * 4);
