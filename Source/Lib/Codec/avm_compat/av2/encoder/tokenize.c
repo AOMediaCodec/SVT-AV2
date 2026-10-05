@@ -190,9 +190,9 @@ static void get_palette_params(const MACROBLOCK *const x, int plane,
 
   params->identity_row_cdf = plane ? xd->tile_ctx->identity_row_cdf_uv
                                    : xd->tile_ctx->identity_row_cdf_y;
-  params->identity_row_cost = plane ? &x->mode_costs.palette_uv_row_flag_cost
-                                    : &x->mode_costs.palette_y_row_flag_cost;
-  params->color_cost = &x->mode_costs.palette_y_color_cost;
+  params->identity_row_cost = plane ? &x->mode_costs->palette_uv_row_flag_cost
+                                    : &x->mode_costs->palette_y_row_flag_cost;
+  params->color_cost = &x->mode_costs->palette_y_color_cost;
   params->n_colors = pmi->palette_size[plane];
   av2_get_block_dimensions(bsize, plane, xd, &params->plane_width,
                            &params->plane_height, &params->rows, &params->cols);

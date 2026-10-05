@@ -167,8 +167,8 @@ void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_
         xd->block_ref_scale_factors[0] = &cm->sf_identity;
         xd->block_ref_scale_factors[1] = &cm->sf_identity;
         // cost tables used for RDOQ/coeff rate est. and IFS (possibly other places as well)
-        x->coeff_costs = ctx->md_rate_est_ctx->coeff_costs;
-        x->mode_costs  = ctx->md_rate_est_ctx->mode_costs;
+        x->coeff_costs = &ctx->md_rate_est_ctx->coeff_costs;
+        x->mode_costs  = &ctx->md_rate_est_ctx->mode_costs;
         x->mv_costs    = &ctx->md_rate_est_ctx->mv_costs;
         x->rdmult      = (int)(ctx->hbd_md ? ctx->rdmult[SVT_10_BIT_MD] : ctx->rdmult[SVT_8_BIT_MD]);
         av2_set_mv_limits(&cm->mi_params, &x->mv_limits, mi_row, mi_col, bh, bw, AVM_BORDER_IN_PIXELS);

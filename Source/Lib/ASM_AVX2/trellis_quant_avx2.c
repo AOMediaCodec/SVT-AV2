@@ -786,7 +786,7 @@ void av2_calc_block_eob_rate_avx2(struct macroblock *x, int plane,
   const int is_inter = is_inter_block(mbmi, xd->tree_type);
   const PLANE_TYPE plane_type = get_plane_type(plane);
   const TX_SIZE txs_ctx = get_txsize_entropy_ctx(tx_size);
-  const CoeffCosts *coeff_costs = &x->coeff_costs;
+  const CoeffCosts *coeff_costs = x->coeff_costs;
   const LV_MAP_COEFF_COST *txb_costs =
       &coeff_costs->coeff_costs[txs_ctx][plane_type];
   const int eob_multi_size = txsize_log2_minus4[tx_size];

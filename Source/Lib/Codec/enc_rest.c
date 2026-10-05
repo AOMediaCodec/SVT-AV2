@@ -457,15 +457,17 @@ int avm_realloc_tip_frame_buffer(YV12_BUFFER_CONFIG* ybf, int width, int height,
 
 // Set up the MACROBLOCK the LR search needs: plane subsampling, frame entropy context, RD
 // multiplier, and LR mode costs (svt_av2_fill_lr_rates).
-static void lr_setup_x(MACROBLOCK* x, PictureControlSet* pcs, AV2_COMMON* cm, int num_planes, int rdmult) {
+static void lr_setup_x(MACROBLOCK* x, ModeCosts* mode_costs, PictureControlSet* pcs, AV2_COMMON* cm, int num_planes,
+                       int rdmult) {
     memset(x, 0, sizeof(*x));
+    x->mode_costs = mode_costs; // MACROBLOCK only points at cost tables; LR owns this one
     for (int pli = 0; pli < num_planes; pli++) {
         x->e_mbd.plane[pli].subsampling_x = pli ? cm->seq_params.subsampling_x : 0;
         x->e_mbd.plane[pli].subsampling_y = pli ? cm->seq_params.subsampling_y : 0;
     }
     x->e_mbd.tile_ctx = &pcs->md_frame_context;
     x->rdmult         = rdmult;
-    svt_av2_fill_lr_rates(&x->mode_costs, x->e_mbd.tile_ctx);
+    svt_av2_fill_lr_rates(x->mode_costs, x->e_mbd.tile_ctx);
 }
 
 // Bridge the saved stripe boundaries into av2cm->rst_info (the two structs differ: uint8_t*/no count
@@ -598,8 +600,10 @@ void svt_av2_lr_search(SequenceControlSet* scs, PictureControlSet* pcs) {
     // 4. Set up the MACROBLOCK; map the WN level to search options (chroma on/off, refine cap).
     const int   rdmult = av2_compute_rd_mult(av2cm, ppcs->frm_hdr.quantization_params.base_q_idx);
     MACROBLOCK* x;
+    ModeCosts*  lr_mode_costs;
     SVT_CALLOC_NO_CHECK(x, 1, sizeof(*x));
-    lr_setup_x(x, pcs, av2cm, num_planes, rdmult);
+    SVT_CALLOC_NO_CHECK(lr_mode_costs, 1, sizeof(*lr_mode_costs));
+    lr_setup_x(x, lr_mode_costs, pcs, av2cm, num_planes, rdmult);
 
     const WnFilterCtrls*       wnc = &ppcs->wn_filter_ctrls;
     LOOP_FILTER_SPEED_FEATURES lpf_sf;
@@ -632,6 +636,7 @@ void svt_av2_lr_search(SequenceControlSet* scs, PictureControlSet* pcs) {
     // 6. Run the search, restore cm->cur_frame, free scratch (the apply allocates its own).
     av2_pick_filter_restoration(&src16, av2cm, x, rdmult, &lpf_sf, &av2cm->rst_frame);
     av2cm->cur_frame = saved_cur_frame;
+    SVT_FREE(lr_mode_costs);
     SVT_FREE(x);
 
     for (int p = 0; p < 3; p++) {

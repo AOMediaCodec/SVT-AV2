@@ -2444,7 +2444,7 @@
 //   }
 //
 //   // Partitioning is allowed: compute costs for each partition type.
-//   const ModeCosts *const mode_costs = &x->mode_costs;
+//   const ModeCosts *const mode_costs = x->mode_costs;
 //   const MACROBLOCKD *const xd = &x->e_mbd;
 //   const int plane_index = (tree_type == CHROMA_PART);
 //
@@ -3425,7 +3425,7 @@
 //
 //   if (tree_type != CHROMA_PART) {
 //     const int ctx = get_intra_region_context(bsize);
-//     part_search_state->region_type_cost = x->mode_costs.region_type_cost[ctx];
+//     part_search_state->region_type_cost = x->mode_costs->region_type_cost[ctx];
 //   }
 //
 //   // Initialize the rd cost.

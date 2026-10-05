@@ -1560,7 +1560,7 @@ static const double interp_dgrid_curv[3][65] = {
 //     assert(mbmi->mode < NEAR_NEARMV_OPTFLOW);
 //     const int ctx = av2_get_pred_context_switchable_interp(xd, 0);
 //     const int inter_filter_cost =
-//         x->mode_costs.switchable_interp_costs[ctx][mbmi->interp_fltr];
+//         x->mode_costs->switchable_interp_costs[ctx][mbmi->interp_fltr];
 //     return SWITCHABLE_INTERP_RATE_FACTOR * inter_filter_cost;
 //   } else {
 //     return 0;

@@ -385,7 +385,7 @@ static AVM_INLINE void search_pc_wiener_visitor(const RestorationTileLimits* lim
 
     const int               bit_depth = rsc->cm->seq_params.bit_depth;
     const MACROBLOCK* const x         = rsc->x;
-    const int64_t           bits_none = x->mode_costs.pc_wiener_restore_cost[0];
+    const int64_t           bits_none = x->mode_costs->pc_wiener_restore_cost[0];
 
     const int pcwiener_disabled = rsc->plane > 0 ||
         (rsc->cm->seq_params.lr_tools_disable_mask[AVM_PLANE_Y] & (1 << RESTORE_PC_WIENER));
@@ -425,7 +425,7 @@ static AVM_INLINE void search_pc_wiener_visitor(const RestorationTileLimits* lim
         rsc->bits += bits_none;
         return;
     }
-    const int64_t bits_pc_wiener = x->mode_costs.pc_wiener_restore_cost[1] +
+    const int64_t bits_pc_wiener = x->mode_costs->pc_wiener_restore_cost[1] +
         (count_pc_wiener_bits() << AV2_PROB_COST_SHIFT);
     double cost_pc_wiener = RDCOST_DBL_WITH_NATIVE_BD_DIST(
         x->rdmult, bits_pc_wiener >> 4, rusi->sse[RESTORE_PC_WIENER], bit_depth);
@@ -750,7 +750,7 @@ static int64_t finer_tile_search_wienerns(const RestSearchCtxt* rsc, const Resto
     // since bits for classes outside wiener_class_id are not needed for decisions
     // in this fn.
     int64_t best_bits = count_wienerns_bits_set(
-        rsc->plane, &x->mode_costs, &rui->wienerns_info, cur_bank_ptr, nsfilter_params, wiener_class_id);
+        rsc->plane, x->mode_costs, &rui->wienerns_info, cur_bank_ptr, nsfilter_params, wiener_class_id);
     double best_cost = RDCOST_DBL_WITH_NATIVE_BD_DIST(
         x->rdmult, best_bits >> 4, best_err, rsc->cm->seq_params.bit_depth);
 
@@ -775,7 +775,7 @@ static int64_t finer_tile_search_wienerns(const RestSearchCtxt* rsc, const Resto
             initialize_bank_with_best_frame_filter_match(rsc, &rui->wienerns_info, cur_bank_ptr, reset_dict);
             reset_dict         = 0;
             const int64_t bits = count_wienerns_bits_set(
-                rsc->plane, &x->mode_costs, &rui->wienerns_info, cur_bank_ptr, nsfilter_params, ALL_WIENERNS_CLASSES);
+                rsc->plane, x->mode_costs, &rui->wienerns_info, cur_bank_ptr, nsfilter_params, ALL_WIENERNS_CLASSES);
             const double cost = RDCOST_DBL_WITH_NATIVE_BD_DIST(
                 x->rdmult, bits >> 4, err, rsc->cm->seq_params.bit_depth);
             if (cost < best_cost) {
@@ -859,12 +859,12 @@ static int64_t finer_tile_search_wienerns(const RestSearchCtxt* rsc, const Resto
                             reset_dict = 0;
                         }
                         const int c_id_for_bits = wiener_class_id == ALL_WIENERNS_CLASSES ? ALL_WIENERNS_CLASSES : c_id;
-                        const int64_t bits      = count_wienerns_bits_set(rsc->plane,
-                                                                          &x->mode_costs,
-                                                                          &rui->wienerns_info,
-                                                                          cur_bank_ptr,
-                                                                          nsfilter_params,
-                                                                          c_id_for_bits);
+                        const int64_t bits          = count_wienerns_bits_set(rsc->plane,
+                                                                              x->mode_costs,
+                                                                              &rui->wienerns_info,
+                                                                              cur_bank_ptr,
+                                                                              nsfilter_params,
+                                                                              c_id_for_bits);
                         const double  cost      = RDCOST_DBL_WITH_NATIVE_BD_DIST(
                             x->rdmult, bits >> 4, err, rsc->cm->seq_params.bit_depth);
                         if (cost < best_cost) {
@@ -923,7 +923,7 @@ static int64_t finer_tile_search_wienerns(const RestSearchCtxt* rsc, const Resto
                     }
                     const int     c_id_for_bits = wiener_class_id == ALL_WIENERNS_CLASSES ? ALL_WIENERNS_CLASSES : c_id;
                     const int64_t bits          = count_wienerns_bits_set(
-                        rsc->plane, &x->mode_costs, &rui->wienerns_info, cur_bank_ptr, nsfilter_params, c_id_for_bits);
+                        rsc->plane, x->mode_costs, &rui->wienerns_info, cur_bank_ptr, nsfilter_params, c_id_for_bits);
                     const double cost = RDCOST_DBL_WITH_NATIVE_BD_DIST(
                         x->rdmult, bits >> 4, err, rsc->cm->seq_params.bit_depth);
                     if (cost < best_cost) {
@@ -992,7 +992,7 @@ static int64_t finer_tile_search_wienerns(const RestSearchCtxt* rsc, const Resto
             }
             const int     c_id_for_bits = wiener_class_id == ALL_WIENERNS_CLASSES ? ALL_WIENERNS_CLASSES : c_id;
             const int64_t bits          = count_wienerns_bits_set(
-                rsc->plane, &x->mode_costs, &rui->wienerns_info, cur_bank_ptr, nsfilter_params, c_id_for_bits);
+                rsc->plane, x->mode_costs, &rui->wienerns_info, cur_bank_ptr, nsfilter_params, c_id_for_bits);
             const double cost = RDCOST_DBL_WITH_NATIVE_BD_DIST(
                 x->rdmult, bits >> 4, err, rsc->cm->seq_params.bit_depth);
             if (cost < best_cost) {
@@ -1042,7 +1042,7 @@ static int64_t finer_tile_search_wienerns(const RestSearchCtxt* rsc, const Resto
                 reset_dict = 0;
             }
             const int64_t bits = count_wienerns_bits_set(
-                rsc->plane, &x->mode_costs, &rui->wienerns_info, cur_bank_ptr, nsfilter_params, c_id_for_bits);
+                rsc->plane, x->mode_costs, &rui->wienerns_info, cur_bank_ptr, nsfilter_params, c_id_for_bits);
             const double cost = RDCOST_DBL_WITH_NATIVE_BD_DIST(
                 x->rdmult, bits >> 4, err, rsc->cm->seq_params.bit_depth);
             if (cost < best_cost) {
@@ -1119,7 +1119,7 @@ static int64_t finer_tile_search_wienerns(const RestSearchCtxt* rsc, const Resto
                     }
                     const int     c_id_for_bits = wiener_class_id == ALL_WIENERNS_CLASSES ? ALL_WIENERNS_CLASSES : c_id;
                     const int64_t bits          = count_wienerns_bits_set(
-                        rsc->plane, &x->mode_costs, &rui->wienerns_info, cur_bank_ptr, nsfilter_params, c_id_for_bits);
+                        rsc->plane, x->mode_costs, &rui->wienerns_info, cur_bank_ptr, nsfilter_params, c_id_for_bits);
                     const double cost = RDCOST_DBL_WITH_NATIVE_BD_DIST(
                         x->rdmult, bits >> 4, err, rsc->cm->seq_params.bit_depth);
                     if (cost < best_cost) {
@@ -1153,7 +1153,7 @@ static int64_t finer_tile_search_wienerns(const RestSearchCtxt* rsc, const Resto
 
     copy_nsfilter_taps(&rui->wienerns_info, &best);
     (void)count_wienerns_bits_set(
-        rsc->plane, &x->mode_costs, &rui->wienerns_info, ref_bank_ptr, nsfilter_params, wiener_class_id);
+        rsc->plane, x->mode_costs, &rui->wienerns_info, ref_bank_ptr, nsfilter_params, wiener_class_id);
     return best_err;
 }
 
@@ -1192,7 +1192,7 @@ static BestMatchResults find_best_match_for_class(const RestSearchCtxt* rsc, Wie
         av2_upd_to_wienerns_bank(bank, bank_ref, &tmp_filter, class_id);
         bank->bank_size_for_class[class_id] = 1;
         const int64_t score                 = count_wienerns_bits_set(
-            rsc->plane, &rsc->x->mode_costs, filter, bank, nsfilter_params, class_id);
+            rsc->plane, rsc->x->mode_costs, filter, bank, nsfilter_params, class_id);
         if (score < best_scr) {
             best_scr          = score;
             best_filter_index = filter_index;
@@ -1241,7 +1241,7 @@ static void find_best_match_for_filter(const RestSearchCtxt* rsc, WienerNonsepIn
         tmp_bank.bank_size_for_class[c_id] = 1;
 #ifndef NDEBUG
         const int64_t taps_score = count_wienerns_bits_set(
-            rsc->plane, &rsc->x->mode_costs, filter, &tmp_bank, nsfilter_params, c_id);
+            rsc->plane, rsc->x->mode_costs, filter, &tmp_bank, nsfilter_params, c_id);
         assert(taps_score == best_match_results[c_id].use_one_taps_score);
 #endif // NDEBUG
     }
@@ -1481,7 +1481,7 @@ static int compute_wienerns_filter_select_master_basic(const RestSearchCtxt* rsc
                 err -= nsfilter[i] * b[i];
             }
             const int64_t bits = count_wienerns_bits_set(
-                rsc->plane, &rsc->x->mode_costs, filter, NULL, nsfilter_params, c_id);
+                rsc->plane, rsc->x->mode_costs, filter, NULL, nsfilter_params, c_id);
             cost = RDCOST_DBL_WITH_NATIVE_BD_DIST(
                 rsc->x->rdmult, bits >> 4, (int64_t)err, rsc->cm->seq_params.bit_depth);
             memcpy(nsfilter_bak, nsfilter, num_feat * sizeof(*nsfilter));
@@ -1496,7 +1496,7 @@ static int compute_wienerns_filter_select_master_basic(const RestSearchCtxt* rsc
             err -= nsfilter[i] * b[i];
         }
         const int64_t bits = count_wienerns_bits_set(
-            rsc->plane, &rsc->x->mode_costs, filter, NULL, nsfilter_params, c_id);
+            rsc->plane, rsc->x->mode_costs, filter, NULL, nsfilter_params, c_id);
         cost_sym = RDCOST_DBL_WITH_NATIVE_BD_DIST(
             rsc->x->rdmult, bits >> 4, (int64_t)err, rsc->cm->seq_params.bit_depth);
     }
@@ -1534,7 +1534,7 @@ static int compute_wienerns_filter_select_master(const RestSearchCtxt* rsc, cons
         if (linsolve_successful) {
             const int64_t err  = calc_finer_tile_search_error(rsc, limits, tile_rect, rui);
             const int64_t bits = count_wienerns_bits_set(
-                rsc->plane, &rsc->x->mode_costs, &rui->wienerns_info, &rsc->wienerns_bank, nsfilter_params, c_id);
+                rsc->plane, rsc->x->mode_costs, &rui->wienerns_info, &rsc->wienerns_bank, nsfilter_params, c_id);
             cost = RDCOST_DBL_WITH_NATIVE_BD_DIST(rsc->x->rdmult, bits >> 4, err, rsc->cm->seq_params.bit_depth);
             // printf("[%d] Asym: e %" PRId64 " b %" PRId64 " cost %f\n", ru_size,
             // err,
@@ -1548,7 +1548,7 @@ static int compute_wienerns_filter_select_master(const RestSearchCtxt* rsc, cons
     if (linsolve_successful_sym) {
         const int64_t err  = calc_finer_tile_search_error(rsc, limits, tile_rect, rui);
         const int64_t bits = count_wienerns_bits_set(
-            rsc->plane, &rsc->x->mode_costs, &rui->wienerns_info, &rsc->wienerns_bank, nsfilter_params, c_id);
+            rsc->plane, rsc->x->mode_costs, &rui->wienerns_info, &rsc->wienerns_bank, nsfilter_params, c_id);
         cost_sym = RDCOST_DBL_WITH_NATIVE_BD_DIST(rsc->x->rdmult, bits >> 4, err, rsc->cm->seq_params.bit_depth);
         // printf("[%d] Sym:  e %" PRId64 " b %" PRId64 " cost %f\n", ru_size, err,
         //        bits, cost_sym);
@@ -1705,7 +1705,7 @@ static int compute_quantized_wienerns_filter(RestSearchCtxt* rsc, const Restorat
                 assert(rui->wiener_class_id_restrict == -1);
                 int64_t real_errq = calc_finer_tile_search_error(rsc, limits, tile_rect, rui);
                 int64_t bits      = count_wienerns_bits_set(rui->plane,
-                                                            &rsc->x->mode_costs,
+                                                            rsc->x->mode_costs,
                                                             &rui->wienerns_info,
                                                             &rsc->wienerns_bank,
                                                             nsfilter_params,
@@ -1834,12 +1834,12 @@ double set_cand_merge_sse_and_bits(RestSearchCtxt* rsc, const WienernsFilterPara
             WienerNonsepInfo tmp_filters = old_rusi->wienerns_info;
             copy_nsfilter_taps_for_class(&tmp_filters, &rui_merge_cand->wienerns_info, wiener_class_id);
             const int new_bits        = (int)count_wienerns_bits_set(is_uv,
-                                                                     &x->mode_costs,
+                                                                     x->mode_costs,
                                                                      &tmp_filters,
                                                                      &old_unit->ref_wienerns_bank,
                                                                      nsfilter_params,
                                                                      ALL_WIENERNS_CLASSES);
-            old_unit->merge_bits_cand = x->mode_costs.wienerns_restore_cost[1] + new_bits;
+            old_unit->merge_bits_cand = x->mode_costs->wienerns_restore_cost[1] + new_bits;
         } else if (old_unit->rest_unit_idx != last_idx) {
             const int is_equal = check_wienerns_bank_eq(&old_unit->ref_wienerns_bank,
                                                         token_wienerns_info_cand,
@@ -1849,19 +1849,19 @@ double set_cand_merge_sse_and_bits(RestSearchCtxt* rsc, const WienernsFilterPara
             (void)is_equal;
             assert(is_equal >= 0); // Must exist in bank
             const int merge_bits = (int)count_wienerns_bits(is_uv,
-                                                            &x->mode_costs,
+                                                            x->mode_costs,
                                                             &old_rusi->wienerns_info,
                                                             &old_unit->ref_wienerns_bank,
                                                             nsfilter_params,
                                                             ALL_WIENERNS_CLASSES);
             assert(merge_bits ==
                    count_wienerns_bits_set(is_uv,
-                                           &x->mode_costs,
+                                           x->mode_costs,
                                            &old_rusi->wienerns_info,
                                            &old_unit->ref_wienerns_bank,
                                            nsfilter_params,
                                            ALL_WIENERNS_CLASSES));
-            old_unit->merge_bits_cand = x->mode_costs.wienerns_restore_cost[1] + merge_bits;
+            old_unit->merge_bits_cand = x->mode_costs->wienerns_restore_cost[1] + merge_bits;
         } else {
             // This should be the last RU in the chain we are optimizing.
             // Old bank is not updated. Use the old value in token_wienerns_info_cand
@@ -1882,12 +1882,12 @@ double set_cand_merge_sse_and_bits(RestSearchCtxt* rsc, const WienernsFilterPara
 
             // Using count_wienerns_bits_set just in case.
             const int merge_bits      = (int)count_wienerns_bits_set(is_uv,
-                                                                     &x->mode_costs,
+                                                                     x->mode_costs,
                                                                      token_wienerns_info_cand,
                                                                      &old_unit->ref_wienerns_bank,
                                                                      nsfilter_params,
                                                                      ALL_WIENERNS_CLASSES);
-            old_unit->merge_bits_cand = x->mode_costs.wienerns_restore_cost[1] + merge_bits;
+            old_unit->merge_bits_cand = x->mode_costs->wienerns_restore_cost[1] + merge_bits;
         }
         cost_merge_cand += RDCOST_DBL_WITH_NATIVE_BD_DIST(
             x->rdmult, old_unit->merge_bits_cand >> 4, old_unit->merge_sse_cand, bit_depth);
@@ -2048,7 +2048,7 @@ static int64_t decide_wienerns_on_off(RestSearchCtxt* rsc, int rest_unit_idx, do
     // Assume one set of filters for now.
     assert(num_frame_filters == 1);
     const int64_t filter_tap_bits = 0;
-    const int64_t bits_wienerns   = x->mode_costs.wienerns_restore_cost[1] + filter_tap_bits;
+    const int64_t bits_wienerns   = x->mode_costs->wienerns_restore_cost[1] + filter_tap_bits;
     double        cost_wienerns   = RDCOST_DBL_WITH_NATIVE_BD_DIST(
         x->rdmult, bits_wienerns >> 4, rusi->sse[RESTORE_WIENER_NONSEP], bit_depth);
 
@@ -2081,7 +2081,7 @@ static void search_wienerns_visitor(const RestorationTileLimits* limits, const A
     }
 
     const MACROBLOCK* const x         = rsc->x;
-    const int64_t           bits_none = x->mode_costs.wienerns_restore_cost[0];
+    const int64_t           bits_none = x->mode_costs->wienerns_restore_cost[0];
     const int               bit_depth = rsc->cm->seq_params.bit_depth;
     double cost_none = RDCOST_DBL_WITH_NATIVE_BD_DIST(x->rdmult, bits_none >> 4, rusi->sse[RESTORE_NONE], bit_depth);
 
@@ -2150,9 +2150,9 @@ static void search_wienerns_visitor(const RestorationTileLimits* limits, const A
 
     int     is_uv              = (rsc->plane != AVM_PLANE_Y);
     Vector* current_unit_stack = rsc->unit_stack;
-    int64_t bits_nomerge_base  = x->mode_costs.wienerns_restore_cost[1] +
+    int64_t bits_nomerge_base  = x->mode_costs->wienerns_restore_cost[1] +
         count_wienerns_bits_set(rsc->plane,
-                                &x->mode_costs,
+                                x->mode_costs,
                                 &rusi->wienerns_info,
                                 &rsc->wienerns_bank,
                                 nsfilter_params,
@@ -2169,7 +2169,7 @@ static void search_wienerns_visitor(const RestorationTileLimits* limits, const A
            num_classes * sizeof(*ns_bank_ref_base));
     double cost_nomerge_base = RDCOST_DBL_WITH_NATIVE_BD_DIST(
         x->rdmult, bits_nomerge_base >> 4, rusi->sse[RESTORE_WIENER_NONSEP], bit_depth);
-    const int bits_min = x->mode_costs.wienerns_restore_cost[1] + x->mode_costs.merged_param_cost[1] +
+    const int bits_min = x->mode_costs->wienerns_restore_cost[1] + x->mode_costs->merged_param_cost[1] +
         (1 << AV2_PROB_COST_SHIFT);
     const double cost_min = RDCOST_DBL_WITH_NATIVE_BD_DIST(
         x->rdmult, bits_min >> 4, rusi->sse[RESTORE_WIENER_NONSEP], bit_depth);
@@ -2218,13 +2218,10 @@ static void search_wienerns_visitor(const RestorationTileLimits* limits, const A
         memcpy(rusi->wienerns_info.bank_ref_for_class,
                equal_ref_for_class,
                rusi->wienerns_info.num_classes * (*equal_ref_for_class));
-        unit_snapshot.current_bits = x->mode_costs.wienerns_restore_cost[1] +
-            count_wienerns_bits_set(is_uv,
-                                    &x->mode_costs,
-                                    &rusi->wienerns_info,
-                                    &rsc->wienerns_bank,
-                                    nsfilter_params,
-                                    ALL_WIENERNS_CLASSES);
+        unit_snapshot.current_bits =
+            x->mode_costs->wienerns_restore_cost[1] +
+            count_wienerns_bits_set(
+                is_uv, x->mode_costs, &rusi->wienerns_info, &rsc->wienerns_bank, nsfilter_params, ALL_WIENERNS_CLASSES);
         rsc->bits += unit_snapshot.current_bits;
         avm_vector_push_back(current_unit_stack, &unit_snapshot);
         if (rusi->best_rtype[RESTORE_WIENER_NONSEP - 1] == RESTORE_WIENER_NONSEP) {
@@ -2453,7 +2450,7 @@ static void search_wienerns_visitor(const RestorationTileLimits* limits, const A
                     copy_nsfilter_taps_for_class(&old_rusi->wienerns_info, &rui_merge_best.wienerns_info, c_id);
                     // Keep track of bank_ref as copy_nsfilter_taps_for_class updates it.
                     count_wienerns_bits_set(is_uv,
-                                            &x->mode_costs,
+                                            x->mode_costs,
                                             &old_rusi->wienerns_info,
                                             &old_unit->ref_wienerns_bank,
                                             nsfilter_params,
@@ -2520,7 +2517,7 @@ static int get_switchable_restore_cost(const AV2_COMMON* const cm, const MACROBL
             continue;
         }
         const int found = (re == rest_type);
-        cost += x->mode_costs.switchable_flex_restore_cost[re][plane][found];
+        cost += x->mode_costs->switchable_flex_restore_cost[re][plane][found];
         if (found) {
             break;
         }
@@ -2553,7 +2550,7 @@ static int64_t count_switchable_bits(int rest_type, RestSearchCtxt* rsc, RestUni
         break;
     case RESTORE_WIENER_NONSEP:
         coeff_bits = count_wienerns_bits_set(
-            rsc->plane, &x->mode_costs, &rusi->wienerns_info, bank_to_use, nsfilter_params, ALL_WIENERNS_CLASSES);
+            rsc->plane, x->mode_costs, &rusi->wienerns_info, bank_to_use, nsfilter_params, ALL_WIENERNS_CLASSES);
         break;
     default:
         assert(0);
@@ -2705,7 +2702,7 @@ static void adjust_frame_rtype(RestorationInfo* rsi, int plane_ntiles, RestSearc
 
 static AVM_INLINE void copy_unit_info(RestorationType frame_rtype, const RestUnitSearchInfo* rusi,
                                       RestorationUnitInfo* rui, RestSearchCtxt* rsc) {
-    const ModeCosts* mode_costs = &rsc->x->mode_costs;
+    const ModeCosts* mode_costs = rsc->x->mode_costs;
     assert(frame_rtype > 0);
     rui->restoration_type = frame_rtype == RESTORE_NONE ? RESTORE_NONE : rusi->best_rtype[frame_rtype - 1];
     if (rusi->bru_unit_skipped) {
@@ -3050,7 +3047,7 @@ static double calculate_frame_filters_cost(const RestSearchCtxt* rsc, const Wien
     const WienernsFilterParameters* nsfilter_params = get_wienerns_parameters(rsc->cm->quant_params.base_qindex,
                                                                               rsc->plane != AVM_PLANE_Y);
     int64_t                         bits            = count_wienerns_bits_set(
-        rsc->plane, &rsc->x->mode_costs, filter, bank, nsfilter_params, ALL_WIENERNS_CLASSES);
+        rsc->plane, rsc->x->mode_costs, filter, bank, nsfilter_params, ALL_WIENERNS_CLASSES);
     assert(filter->num_ref_filters == *rsc->cm->num_ref_filters);
     const int nopcw = disable_pcwiener_filters_in_framefilters(&rsc->cm->seq_params);
 
@@ -3167,8 +3164,8 @@ static RdResults update_cost_and_weights_wienerns(RestSearchCtxt* rsc, Restorati
     const int                       tap_qstep       = 1 << tap_shift;
     const int                       use_rate        = 1;
 
-    const int64_t bits_none     = use_rate ? rsc->x->mode_costs.wienerns_restore_cost[0] : 0;
-    const int64_t bits_wienerns = use_rate ? rsc->x->mode_costs.wienerns_restore_cost[1] : 0;
+    const int64_t bits_none     = use_rate ? rsc->x->mode_costs->wienerns_restore_cost[0] : 0;
+    const int64_t bits_wienerns = use_rate ? rsc->x->mode_costs->wienerns_restore_cost[1] : 0;
 
     RdResults results   = {0};
     int       stat_slot = -1;
@@ -3938,7 +3935,7 @@ void av2_pick_filter_restoration(const YV12_BUFFER_CONFIG* src, AV2_COMMON* cm, 
     const int num_planes = av2_num_planes(cm);
     assert(!cm->features.all_lossless);
 
-    svt_av2_fill_lr_rates(&x->mode_costs, x->e_mbd.tile_ctx);
+    svt_av2_fill_lr_rates(x->mode_costs, x->e_mbd.tile_ctx);
     x->rdmult = rdmult;
 
     int       ntiles[2];

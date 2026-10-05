@@ -124,7 +124,7 @@ static INLINE int get_switchable_rate(MACROBLOCK *const x,
   assert(x->e_mbd.mi[0]->mode < NEAR_NEARMV_OPTFLOW);
   assert(!x->e_mbd.mi[0]->refinemv_flag);
   const int inter_filter_cost =
-      x->mode_costs.switchable_interp_costs[ctx[0]][interp_fltr];
+      x->mode_costs->switchable_interp_costs[ctx[0]][interp_fltr];
   return SWITCHABLE_INTERP_RATE_FACTOR * inter_filter_cost;
 }
 
