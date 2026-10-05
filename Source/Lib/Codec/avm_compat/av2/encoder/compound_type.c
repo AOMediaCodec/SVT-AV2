@@ -126,8 +126,8 @@ static INLINE bool enable_wedge_search(MACROBLOCK *const x /*,
   // Enable wedge search if source variance and edge strength are above
   // the thresholds.
   // return x->source_variance > cpi->sf.inter_sf.disable_wedge_search_var_thresh;
-  (void)x;
-  return true;
+  return !x->svt_ii_wedge_search_var_gate ||
+         x->source_variance > x->svt_ii_disable_wedge_search_var_thresh /*cpi->sf.inter_sf.disable_wedge_search_var_thresh*/;
 }
 //
 // static INLINE bool enable_wedge_interinter_search(MACROBLOCK *const x,
@@ -209,9 +209,7 @@ static INLINE bool enable_wedge_interintra_search(MACROBLOCK *const x /*,
 //   return (tl + br > 0);
 // }
 //
-static int get_wedge_cost(/*const BLOCK_SIZE bsize,*/ const int8_t wedge_index,
-                          const MACROBLOCK *const x) {
-  // (void)bsize;
+static int get_wedge_cost(const int8_t wedge_index, const MACROBLOCK *const x) {
   assert(wedge_index >= 0 && wedge_index < MAX_WEDGE_TYPES);
   const int wedge_angle = wedge_index_2_angle[wedge_index];
   const int wedge_dist = wedge_index_2_dist[wedge_index];
@@ -704,7 +702,7 @@ static int handle_smooth_inter_intra_mode(
     for (INTERINTRA_MODE cur_mode = 0; cur_mode < INTERINTRA_MODES;
          ++cur_mode) {
       if ((!/*cpi->oxcf.intra_mode_cfg.enable_smooth_intra*/ 1 ||
-           /*cpi->sf.intra_sf.disable_smooth_intra*/ 0) &&
+           x->svt_ii_disable_smooth_intra /*cpi->sf.intra_sf.disable_smooth_intra*/) &&
           cur_mode == II_SMOOTH_PRED)
         continue;
       compute_best_interintra_mode(
@@ -877,10 +875,9 @@ static int handle_wedge_inter_intra_mode(
   }
   // Evaluate closer to true rd
   RD_STATS rd_stats;
-  // const int64_t mode_rd = RDCOST(x->rdmult, *rate_overhead + *tmp_rate_mv, 0);
+  const int64_t mode_rd = RDCOST(x->rdmult, *rate_overhead + *tmp_rate_mv, 0);
   // const int64_t tmp_rd_thresh = best_rd_no_wedge - mode_rd;
-  const int64_t tmp_rd_thresh = INT64_MAX;
-  (void)best_rd_no_wedge;
+  const int64_t tmp_rd_thresh = x->svt_ii_wedge_tx_rd_budget ? best_rd_no_wedge - mode_rd : INT64_MAX;
   rd = estimate_yrd_for_sb(cm /*cpi*/, bsize, x, tmp_rd_thresh, &rd_stats);
   if (rd != INT64_MAX) {
     rd = RDCOST(x->rdmult, *rate_overhead + *tmp_rate_mv + rd_stats.rate,

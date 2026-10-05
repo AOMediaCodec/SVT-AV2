@@ -157,7 +157,6 @@ void av2_enc_build_inter_predictor(const AV2_COMMON *cm, MACROBLOCKD *xd,
                                    int mi_row, int mi_col,
                                    const BUFFER_SET *ctx, BLOCK_SIZE bsize,
                                    int plane_from, int plane_to) {
-    // UNUSED(bsize);
   MB_MODE_INFO *mbmi = xd->mi[0];
 
   const int mi_luma_x = mi_col * MI_SIZE;

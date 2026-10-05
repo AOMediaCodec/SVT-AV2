@@ -1111,8 +1111,15 @@ static void av2_inject_interintra_candidates(PictureControlSet* pcs, ModeDecisio
     const uint32_t          base_cnt   = cand_idx;
 
     svt_av2_copy_interintra_neighbors(ctx, cm, xd);
-    x->svt_ii_enable_smooth_interintra = ctx->inter_intra_comp_ctrls.enable_smooth_interintra;
-    x->svt_ii_enable_interintra_wedge  = ctx->inter_intra_comp_ctrls.enable_interintra_wedge;
+    x->svt_ii_enable_smooth_interintra        = ctx->inter_intra_comp_ctrls.enable_smooth_interintra;
+    x->svt_ii_enable_interintra_wedge         = ctx->inter_intra_comp_ctrls.enable_interintra_wedge;
+    x->svt_ii_wedge_search_var_gate           = ctx->inter_intra_comp_ctrls.wedge_search_var_gate;
+    x->svt_ii_disable_wedge_search_var_thresh = ctx->inter_intra_comp_ctrls.disable_wedge_search_var_thresh;
+    x->svt_ii_wedge_tx_rd_budget              = ctx->inter_intra_comp_ctrls.wedge_tx_rd_budget;
+    x->svt_ii_disable_smooth_intra            = ctx->inter_intra_comp_ctrls.disable_smooth_intra;
+    if (x->svt_ii_wedge_search_var_gate) {
+        x->source_variance = av2_high_get_sby_perpixel_variance(&x->plane[0].src, bsize, xd->bd);
+    }
     svt_av2_bind_tx_buffers(ctx, x, ctx->cand_bf_tx_depth_1);
     svt_av2_set_tx_search_state(ctx, x);
 
@@ -1145,6 +1152,9 @@ static void av2_inject_interintra_candidates(PictureControlSet* pcs, ModeDecisio
             continue;
         }
         if (!is_warpmv && (base_mbmi->motion_mode != SIMPLE_TRANSLATION || base_mbmi->refinemv_flag)) {
+            continue;
+        }
+        if (!is_warpmv && ctx->inter_intra_comp_ctrls.prune_interintra_by_ref_idx && base_mbmi->ref_frame[0] > 1) {
             continue;
         }
         if (cand_idx + 1 >= pcs->ppcs->max_can_count) {
