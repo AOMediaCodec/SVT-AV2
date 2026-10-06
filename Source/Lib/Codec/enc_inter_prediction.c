@@ -316,6 +316,47 @@ void svt_av2_wedge_compute_delta_squares_c(int16_t* d, const int16_t* a, const i
     }
 }
 
+/**
+ * Choose the mask sign for a compound predictor.
+ *
+ * ds:    Difference of the squares of the residuals.
+ *        r0**2 - r1**2
+ * m:     The blending mask
+ * N:     Number of pixels
+ * limit: Pre-computed threshold value.
+ *        MAX_MASK_VALUE/2 * (sum(r0**2) - sum(r1**2))
+ *
+ * 'ds' and 'm' are contiguous.
+ *
+ * Returns true if the negated mask has lower SSE compared to the positive
+ * mask. Computation is based on:
+ *  Sum((mask*r0 + (MAX_MASK_VALUE-mask)*r1)**2)
+ *                                     >
+ *                                Sum(((MAX_MASK_VALUE-mask)*r0 + mask*r1)**2)
+ *
+ *  which can be simplified to:
+ *
+ *  Sum(mask*(r0**2 - r1**2)) > MAX_MASK_VALUE/2 * (sum(r0**2) - sum(r1**2))
+ *
+ *  The right hand side does not depend on the mask, and needs to be passed as
+ *  the 'limit' parameter.
+ *
+ *  After pre-computing (r0**2 - r1**2), which is passed in as 'ds', the left
+ *  hand side is simply a scalar product between an int16_t and uint8_t vector.
+ *
+ *  Note that for efficiency, ds is stored on 16 bits. Real input residuals
+ *  being small, this should not cause a noticeable issue.
+ */
+int8_t svt_av2_wedge_sign_from_residuals_c(const int16_t* ds, const uint8_t* m, int N, int64_t limit) {
+    int64_t acc = 0;
+
+    do {
+        acc += *ds++ * *m++;
+    } while (--N);
+
+    return acc > limit;
+}
+
 MD_COMP_TYPE svt_aom_determine_best_compound_type(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                                   MD_COMP_TYPE tot_comp_types, INTERINTER_COMPOUND_DATA* best_comp) {
     AV2_COMMON* const  cm         = pcs->ppcs->av2_cm;
@@ -330,6 +371,14 @@ MD_COMP_TYPE svt_aom_determine_best_compound_type(PictureControlSet* pcs, ModeDe
     const void* const    pred1     = ctx->pred1;
     const int16_t* const residual1 = x->comp_rd_buffer.residual1;
     const int16_t* const diff10    = x->comp_rd_buffer.diff10;
+
+    const uint8_t* src8        = NULL;
+    int            src8_stride = 0;
+    if (ctx->cmp_search_8bit) {
+        const PictureBufferDesc* const src_pic = pcs->ppcs->enhanced_pic;
+        src8        = src_pic->y_buffer + ctx->blk_org_x + (size_t)ctx->blk_org_y * src_pic->y_stride;
+        src8_stride = (int)src_pic->y_stride;
+    }
 
     MB_MODE_INFO tmp_mbmi;
     memset(&tmp_mbmi, 0, sizeof(tmp_mbmi));
@@ -372,9 +421,18 @@ MD_COMP_TYPE svt_aom_determine_best_compound_type(PictureControlSet* pcs, ModeDe
 
     // search WEDGE
     if (tot_comp_types == MD_COMP_TYPES && get_wedge_types_lookup(bsize) > 0) {
-        uint64_t wedge_sse      = UINT64_MAX;
-        int64_t  wedge_rd       = pick_interinter_wedge(x, bsize, pred0, pred1, residual1, diff10, &wedge_sse);
-        tmp_mbmi.comp_group_idx = 1;
+        uint64_t wedge_sse                   = UINT64_MAX;
+        int64_t  wedge_rd                    = pick_interinter_wedge(x,
+                                                                     bsize,
+                                                                     pred0,
+                                                                     pred1,
+                                                                     residual1,
+                                                                     diff10,
+                                                                     &wedge_sse,
+                                                                     ctx->inter_comp_ctrls.fast_wedge_sign,
+                                                                     src8,
+                                                                     src8_stride);
+        tmp_mbmi.comp_group_idx              = 1;
         tmp_mbmi.interinter_comp.type        = COMPOUND_WEDGE;
         tmp_mbmi.interinter_comp.wedge_index = xd->mi[0]->interinter_comp.wedge_index;
         wedge_rd += RDCOST(x->rdmult, svt_aom_calc_masked_type_cost(cm, xd, &tmp_mbmi, mode_costs), 0);

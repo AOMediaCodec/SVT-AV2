@@ -1861,6 +1861,69 @@ int64_t svt_av2_block_error_avx2(const TranLow* coeff, const TranLow* dqcoeff, i
 }
 
 /**
+ * See svt_av2_wedge_sign_from_residuals_c
+ */
+int8_t svt_av2_wedge_sign_from_residuals_avx2(const int16_t* ds, const uint8_t* m, int N, int64_t limit) {
+    int64_t acc;
+    __m256i v_acc0_d = _mm256_setzero_si256();
+
+    // Input size limited to 8192 by the use of 32 bit accumulators and m
+    // being between [0, 64]. Overflow might happen at larger sizes,
+    // though it is practically impossible on real video input.
+    assert(N < 8192);
+    assert(N % 64 == 0);
+
+    do {
+        const __m256i v_m01_b = _mm256_lddqu_si256((__m256i*)(m));
+        const __m256i v_m23_b = _mm256_lddqu_si256((__m256i*)(m + 32));
+
+        const __m256i v_d0_w = _mm256_lddqu_si256((__m256i*)(ds));
+        const __m256i v_d1_w = _mm256_lddqu_si256((__m256i*)(ds + 16));
+        const __m256i v_d2_w = _mm256_lddqu_si256((__m256i*)(ds + 32));
+        const __m256i v_d3_w = _mm256_lddqu_si256((__m256i*)(ds + 48));
+
+        const __m256i v_m0_w = _mm256_cvtepu8_epi16(_mm256_castsi256_si128(v_m01_b));
+        const __m256i v_m1_w = _mm256_cvtepu8_epi16(_mm256_extracti128_si256(v_m01_b, 1));
+        const __m256i v_m2_w = _mm256_cvtepu8_epi16(_mm256_castsi256_si128(v_m23_b));
+        const __m256i v_m3_w = _mm256_cvtepu8_epi16(_mm256_extracti128_si256(v_m23_b, 1));
+
+        const __m256i v_p0_d = _mm256_madd_epi16(v_d0_w, v_m0_w);
+        const __m256i v_p1_d = _mm256_madd_epi16(v_d1_w, v_m1_w);
+        const __m256i v_p2_d = _mm256_madd_epi16(v_d2_w, v_m2_w);
+        const __m256i v_p3_d = _mm256_madd_epi16(v_d3_w, v_m3_w);
+
+        const __m256i v_p01_d = _mm256_add_epi32(v_p0_d, v_p1_d);
+        const __m256i v_p23_d = _mm256_add_epi32(v_p2_d, v_p3_d);
+
+        const __m256i v_p0123_d = _mm256_add_epi32(v_p01_d, v_p23_d);
+
+        v_acc0_d = _mm256_add_epi32(v_acc0_d, v_p0123_d);
+
+        ds += 64;
+        m += 64;
+
+        N -= 64;
+    } while (N);
+
+    __m256i v_sign_d = _mm256_srai_epi32(v_acc0_d, 31);
+    v_acc0_d = _mm256_add_epi64(_mm256_unpacklo_epi32(v_acc0_d, v_sign_d), _mm256_unpackhi_epi32(v_acc0_d, v_sign_d));
+
+    __m256i v_acc_q = _mm256_add_epi64(v_acc0_d, _mm256_srli_si256(v_acc0_d, 8));
+
+    __m128i v_acc_q_0 = _mm256_castsi256_si128(v_acc_q);
+    __m128i v_acc_q_1 = _mm256_extracti128_si256(v_acc_q, 1);
+    v_acc_q_0         = _mm_add_epi64(v_acc_q_0, v_acc_q_1);
+
+#if ARCH_X86_64
+    acc = (uint64_t)_mm_extract_epi64(v_acc_q_0, 0);
+#else
+    xx_storel_64(&acc, v_acc_q_0);
+#endif
+
+    return acc > limit;
+}
+
+/**
  * svt_av2_wedge_compute_delta_squares_c
  */
 void svt_av2_wedge_compute_delta_squares_avx2(int16_t* d, const int16_t* a, const int16_t* b, int N) {

@@ -2092,6 +2092,7 @@ static void set_inter_comp_controls(ModeDecisionContext* ctx, uint8_t inter_comp
 
         inter_comp_ctrls->skip_on_ref_info    = 0;
         inter_comp_ctrls->use_rate            = 1;
+        inter_comp_ctrls->fast_wedge_sign     = 1;
         inter_comp_ctrls->use_8bit_search     = 1;
         inter_comp_ctrls->pred0_to_pred1_mult = 0;
         inter_comp_ctrls->max_mv_length       = 0;
@@ -2111,6 +2112,7 @@ static void set_inter_comp_controls(ModeDecisionContext* ctx, uint8_t inter_comp
 
         inter_comp_ctrls->skip_on_ref_info    = 0;
         inter_comp_ctrls->use_rate            = 0;
+        inter_comp_ctrls->fast_wedge_sign     = 1;
         inter_comp_ctrls->use_8bit_search     = 1;
         inter_comp_ctrls->pred0_to_pred1_mult = 1;
         inter_comp_ctrls->max_mv_length       = 0;
@@ -2130,6 +2132,7 @@ static void set_inter_comp_controls(ModeDecisionContext* ctx, uint8_t inter_comp
 
         inter_comp_ctrls->skip_on_ref_info    = 1;
         inter_comp_ctrls->use_rate            = 0;
+        inter_comp_ctrls->fast_wedge_sign     = 1;
         inter_comp_ctrls->use_8bit_search     = 1;
         inter_comp_ctrls->pred0_to_pred1_mult = 1;
         inter_comp_ctrls->max_mv_length       = 0;
@@ -2149,6 +2152,7 @@ static void set_inter_comp_controls(ModeDecisionContext* ctx, uint8_t inter_comp
 
         inter_comp_ctrls->skip_on_ref_info    = 1;
         inter_comp_ctrls->use_rate            = 0;
+        inter_comp_ctrls->fast_wedge_sign     = 1;
         inter_comp_ctrls->use_8bit_search     = 1;
         inter_comp_ctrls->pred0_to_pred1_mult = 4;
         inter_comp_ctrls->max_mv_length       = 32;

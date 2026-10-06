@@ -14,8 +14,10 @@
  * @file WedgeUtilTest.cc
  *
  * @brief Unit test for util functions in wedge prediction:
+ * - svt_av2_wedge_sign_from_residuals_avx2
  * - svt_av2_wedge_compute_delta_squares_avx2
  * - svt_av2_wedge_sse_from_residuals_avx2
+ * - svt_aom_sum_squares_i16_sse2
  *
  * @author Cidana-Wenyao
  *
@@ -50,7 +52,140 @@ class WedgeUtilTest : public ::testing::Test {
     int16_t *r0, *r1; /* two predicted residual */
 };
 
+// test svt_av2_wedge_sign_from_residuals
+using WedgeSignFromResidualsFunc = int8_t (*)(const int16_t *ds,
+                                              const uint8_t *m, int N,
+                                              int64_t limit);
+
 #define MAX_MASK_VALUE (1 << WEDGE_WEIGHT_BITS)
+
+class WedgeSignFromResidualsTest
+    : public WedgeUtilTest,
+      public ::testing::WithParamInterface<WedgeSignFromResidualsFunc> {
+  protected:
+    WedgeSignFromResidualsTest() : test_func_(GetParam()) {
+    }
+
+    void wedge_sign_test(int N, int k) {
+        DECLARE_ALIGNED(32, int16_t, ds[MAX_SB_SQUARE]);
+        // pre-compute limit
+        // MAX_MASK_VALUE/2 * (sum(r0**2) - sum(r1**2))
+        int64_t limit;
+        limit = (int64_t)svt_aom_sum_squares_i16_c(r0, N);
+        limit -= (int64_t)svt_aom_sum_squares_i16_c(r1, N);
+        limit *= (1 << WEDGE_WEIGHT_BITS) / 2;
+
+        // calculate ds: r0**2 - r1**2
+        for (int i = 0; i < N; ++i)
+            ds[i] = clamp(r0[i] * r0[i] - r1[i] * r1[i], INT16_MIN, INT16_MAX);
+        const int8_t ref_sign =
+            svt_av2_wedge_sign_from_residuals_c(ds, m, N, limit);
+        const int8_t tst_sign = test_func_(ds, m, N, limit);
+        ASSERT_EQ(ref_sign, tst_sign)
+            << "unit test for svt_av2_wedge_sign_from_residuals fail at "
+               "iteration "
+            << k;
+    }
+
+    void MaskSignRandomTest() {
+        const int iterations = 10000;
+        SVTRandom rnd(13, true);             // max residual is 13-bit
+        SVTRandom m_rnd(0, MAX_MASK_VALUE);  // [0, MAX_MASK_VALUE]
+        SVTRandom n_rnd(1, 8191 / 64);  // required by assembly implementation
+
+        for (int k = 0; k < iterations; ++k) {
+            // populate the residual buffer randomly
+            for (int i = 0; i < MAX_SB_SQUARE; ++i) {
+                r0[i] = rnd.random();
+                r1[i] = rnd.random();
+                m[i] = m_rnd.random();
+            }
+
+            // N should be multiple of 64, required by
+            // svt_av2_wedge_sign_from_residuals_avx2
+            const int N = 64 * n_rnd.random();
+            wedge_sign_test(N, k);
+        }
+    }
+
+    void MaskSignExtremeTest() {
+        const int int_13bit_max = (1 << 12) - 1;
+        SVTRandom rnd(13, true);             // max residual is 13-bit
+        SVTRandom m_rnd(0, MAX_MASK_VALUE);  // [0, MAX_MASK_VALUE]
+        SVTRandom n_rnd(1, 8191 / 64);  // required by assembly implementation
+
+        for (int k = 0; k < 4; ++k) {
+            switch (k) {
+            case 0:
+                for (int i = 0; i < MAX_SB_SQUARE; ++i) {
+                    r0[i] = 0;
+                    r1[i] = int_13bit_max;
+                }
+                break;
+            case 1:
+                for (int i = 0; i < MAX_SB_SQUARE; ++i) {
+                    r0[i] = int_13bit_max;
+                    r1[i] = 0;
+                }
+                break;
+            case 2:
+                for (int i = 0; i < MAX_SB_SQUARE; ++i) {
+                    r0[i] = -int_13bit_max;
+                    r1[i] = 0;
+                }
+                break;
+            case 3:
+                for (int i = 0; i < MAX_SB_SQUARE; ++i) {
+                    r0[i] = 0;
+                    r1[i] = -int_13bit_max;
+                }
+                break;
+            default: assert(0); break;
+            }
+
+            for (int i = 0; i < MAX_SB_SQUARE; ++i)
+                m[i] = MAX_MASK_VALUE;
+
+            // N should be multiple of 64, required by
+            // svt_av2_wedge_sign_from_residuals_avx2
+            const int N = 64 * n_rnd.random();
+
+            wedge_sign_test(N, k);
+        }
+    }
+
+    WedgeSignFromResidualsFunc test_func_;
+};
+
+TEST_P(WedgeSignFromResidualsTest, RandomTest) {
+    MaskSignRandomTest();
+}
+
+TEST_P(WedgeSignFromResidualsTest, ExtremeTest) {
+    MaskSignExtremeTest();
+}
+
+#if ARCH_X86_64
+INSTANTIATE_TEST_SUITE_P(
+    SSE2, WedgeSignFromResidualsTest,
+    ::testing::Values(svt_av2_wedge_sign_from_residuals_sse2));
+
+INSTANTIATE_TEST_SUITE_P(
+    AVX2, WedgeSignFromResidualsTest,
+    ::testing::Values(svt_av2_wedge_sign_from_residuals_avx2));
+#endif  // ARCH_X86_64
+
+#if ARCH_AARCH64
+INSTANTIATE_TEST_SUITE_P(
+    NEON, WedgeSignFromResidualsTest,
+    ::testing::Values(svt_av2_wedge_sign_from_residuals_neon));
+
+#if HAVE_SVE
+INSTANTIATE_TEST_SUITE_P(
+    SVE, WedgeSignFromResidualsTest,
+    ::testing::Values(svt_av2_wedge_sign_from_residuals_sve));
+#endif  // HAVE_SVE
+#endif  // ARCH_AARCH64
 
 // test svt_av2_wedge_compute_delta_squares
 using WedgeComputeDeltaSquaresFunc = void (*)(int16_t *d, const int16_t *a,
@@ -243,6 +378,70 @@ INSTANTIATE_TEST_SUITE_P(
     SVE, WedgeSseFromResidualsTest,
     ::testing::Values(svt_av2_wedge_sse_from_residuals_sve));
 #endif
+#endif  // ARCH_AARCH64
+
+typedef uint64_t (*AomSumSquaresI16Func)(const int16_t *, uint32_t);
+typedef ::testing::tuple<BLOCK_SIZE, AomSumSquaresI16Func> AomHSumSquaresParam;
+
+class AomSumSquaresTest : public ::testing::TestWithParam<AomHSumSquaresParam> {
+  public:
+    AomSumSquaresTest() : rnd_(0, 255) {};
+    virtual ~AomSumSquaresTest() {
+    }
+
+    void TearDown() override {
+    }
+
+    void run_test() {
+        const int block_size = TEST_GET_PARAM(0);
+        AomSumSquaresI16Func test_impl = TEST_GET_PARAM(1);
+        const int width = block_size_wide[block_size];
+        const int height = block_size_high[block_size];
+        DECLARE_ALIGNED(16, uint16_t, src_[MAX_SB_SQUARE]);
+        const int run_times = 100;
+        for (int i = 0; i < run_times; ++i) {
+            memset(src_, 0, sizeof(src_));
+            for (int j = 0; j < width * height; j++) {
+                src_[j] = rnd_.random();
+            }
+
+            uint64_t res_ref_ = svt_aom_sum_squares_i16_c((const int16_t *)src_,
+                                                          width * height);
+
+            uint64_t res_tst_ =
+                test_impl((const int16_t *)src_, width * height);
+
+            ASSERT_EQ(res_ref_, res_tst_);
+        }
+    }
+
+  private:
+    SVTRandom rnd_;
+};
+
+TEST_P(AomSumSquaresTest, MatchTest) {
+    run_test();
+}
+
+#if ARCH_X86_64
+INSTANTIATE_TEST_SUITE_P(
+    SSE2, AomSumSquaresTest,
+    ::testing::Combine(::testing::Range(BLOCK_4X4, BLOCK_SIZES_ALL),
+                       ::testing::Values(svt_aom_sum_squares_i16_sse2)));
+#endif  // ARCH_X86_64
+
+#if ARCH_AARCH64
+INSTANTIATE_TEST_SUITE_P(
+    NEON, AomSumSquaresTest,
+    ::testing::Combine(::testing::Range(BLOCK_4X4, BLOCK_SIZES_ALL),
+                       ::testing::Values(svt_aom_sum_squares_i16_neon)));
+
+#if HAVE_SVE
+INSTANTIATE_TEST_SUITE_P(
+    SVE, AomSumSquaresTest,
+    ::testing::Combine(::testing::Range(BLOCK_4X4, BLOCK_SIZES_ALL),
+                       ::testing::Values(svt_aom_sum_squares_i16_sve)));
+#endif  // HAVE_SVE
 #endif  // ARCH_AARCH64
 
 }  // namespace

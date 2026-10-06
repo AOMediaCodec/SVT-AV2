@@ -896,8 +896,8 @@ static INLINE bool svt2_skip_flex_mv_precision(const ModeDecisionContext* ctx, c
 
 static void av2_inject_bawp_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                        const ModeDecisionCandidate* base_cand, uint32_t* cand_total_cnt);
-static void av2_inject_interintra_from_base(PictureControlSet* pcs, ModeDecisionContext* ctx,
-                                            const ModeDecisionCandidate* base_cand, uint32_t* cand_total_cnt);
+static void av2_inject_interintra_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx,
+                                             const ModeDecisionCandidate* base_cand, uint32_t* cand_total_cnt);
 
 // Inject base_cand (a NEWMV-type candidate at the frame MV precision) at the MV precisions below the frame MV precision
 // (flexible MV resolution). The MVDs are coded at the lower precision, so the coded MVs are rounded to it (no search).
@@ -1001,7 +1001,7 @@ static void av2_inject_flex_mv_candidates(PictureControlSet* pcs, ModeDecisionCo
         }
         INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
         av2_inject_bawp_candidates(pcs, ctx, cand, &cand_idx);
-        av2_inject_interintra_from_base(pcs, ctx, cand, &cand_idx);
+        av2_inject_interintra_candidates(pcs, ctx, cand, &cand_idx);
     }
     RESTORE_MI(xd->mi[0], mi0org);
     *cand_total_cnt = cand_idx;
@@ -1098,22 +1098,22 @@ static bool newmv_already_injected(const ModeDecisionContext* ctx, uint32_t cand
     return false;
 }
 
-static void av2_inject_interintra_from_base(PictureControlSet* pcs, ModeDecisionContext* ctx,
-                                            const ModeDecisionCandidate* base_cand, uint32_t* cand_total_cnt) {
+static void av2_inject_interintra_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx,
+                                             const ModeDecisionCandidate* base_cand, uint32_t* cand_total_cnt) {
     const InterIntraCompCtrls* ii_ctrls = &ctx->inter_intra_comp_ctrls;
     const BLOCK_SIZE           bsize    = ctx->blk_geom->bsize;
     if (!ii_ctrls->enabled || !is_interintra_allowed_bsize(bsize)) {
         return;
     }
-    const MB_MODE_INFO* base_mbmi = &base_cand->mbmi;
-    if (is_intra_mode(base_cand->block_mi.mode) || base_cand->block_mi.use_intrabc || base_mbmi->skip_mode) {
+    const AV2_COMMON* const   cm        = pcs->ppcs->av2_cm;
+    MACROBLOCK* const         x         = ctx->av2x;
+    MACROBLOCKD* const        xd        = &x->e_mbd;
+    const MB_MODE_INFO* const base_mbmi = &base_cand->mbmi;
+    if (!is_inter_mode(base_mbmi->mode) || is_intrabc_block(base_mbmi, xd->tree_type) || base_mbmi->skip_mode) {
         return;
     }
     const int is_warpmv = base_mbmi->mode == WARPMV;
-    if (is_warpmv && pcs->scs->static_config.pred_structure == LOW_DELAY) {
-        return;
-    }
-    if (!is_warpmv && (base_mbmi->motion_mode != SIMPLE_TRANSLATION || base_mbmi->refinemv_flag)) {
+    if (is_warpmv && xd->warp_param_stack[base_mbmi->ref_frame[0]][base_mbmi->warp_ref_idx].proj_type == PROJ_DEFAULT) {
         return;
     }
     if (!is_warpmv && ii_ctrls->prune_interintra_by_ref_idx && base_mbmi->ref_frame[0] > 1) {
@@ -1127,12 +1127,9 @@ static void av2_inject_interintra_from_base(PictureControlSet* pcs, ModeDecision
     if (!ref_pic) {
         return;
     }
-    const AV2_COMMON* const cm   = pcs->ppcs->av2_cm;
-    MACROBLOCK* const       x    = ctx->av2x;
-    MACROBLOCKD* const      xd   = &x->e_mbd;
-    ModeDecisionCandidate*  cand = &ctx->fast_cand_array[cand_idx];
-    MB_MODE_INFO* const     mbmi = &cand->mbmi;
-    *cand                        = *base_cand;
+    ModeDecisionCandidate* cand = &ctx->fast_cand_array[cand_idx];
+    MB_MODE_INFO* const    mbmi = &cand->mbmi;
+    *cand                       = *base_cand;
     MB_MODE_INFO* mi0org;
     SAVE_MI(mi0org, xd->mi[0]);
     SET_MI(xd->mi[0], mbmi);
@@ -1338,7 +1335,7 @@ static void av2_inject_near_candidates(PictureControlSet* pcs, ModeDecisionConte
 
                     INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
                     av2_inject_bawp_candidates(pcs, ctx, cand, &cand_idx);
-                    av2_inject_interintra_from_base(pcs, ctx, cand, &cand_idx);
+                    av2_inject_interintra_candidates(pcs, ctx, cand, &cand_idx);
                     ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv.as_int;
                     ctx->injected_ref_types[ctx->injected_mv_count]     = ref_frame_type;
                     ++ctx->injected_mv_count;
@@ -2141,7 +2138,7 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
                 INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
                 av2_inject_flex_mv_candidates(pcs, ctx, cand, &cand_total_cnt);
                 av2_inject_bawp_candidates(pcs, ctx, cand, &cand_total_cnt);
-                av2_inject_interintra_from_base(pcs, ctx, cand, &cand_total_cnt);
+                av2_inject_interintra_candidates(pcs, ctx, cand, &cand_total_cnt);
                 ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv.as_int;
                 ctx->injected_ref_types[ctx->injected_mv_count]     = ref_frame_type;
                 ++ctx->injected_mv_count;
@@ -2272,7 +2269,7 @@ static void inject_zz_backup_candidate(PictureControlSet* pcs, ModeDecisionConte
     // limit, and there would be nothing to fall back on if it did
 
     INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
-    av2_inject_interintra_from_base(pcs, ctx, cand, &cand_idx);
+    av2_inject_interintra_candidates(pcs, ctx, cand, &cand_idx);
     *cand_total_cnt = cand_idx;
 }
 
@@ -2631,7 +2628,7 @@ static void av2_inject_amvd_candidates(PictureControlSet* pcs, ModeDecisionConte
                         (!mv_is_already_injected(ctx, cand->mbmi.mv[0], cand->mbmi.mv[0], ref_frame_type))*/) {
                         INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
                         av2_inject_bawp_candidates(pcs, ctx, cand, &cand_idx);
-                        av2_inject_interintra_from_base(pcs, ctx, cand, &cand_idx);
+                        av2_inject_interintra_candidates(pcs, ctx, cand, &cand_idx);
                         //ctx->injected_mvs[ctx->injected_mv_count][0].as_int = cand->mbmi.mv[0].as_int;
                         //ctx->injected_ref_types[ctx->injected_mv_count] = ref_frame_type;
                         //++ctx->injected_mv_count;
@@ -2890,7 +2887,7 @@ static void av2_inject_global_candidates(PictureControlSet* pcs, ModeDecisionCon
             set_most_probable_mv_precision(NULL, &cand->mbmi, NOT_USED_VALUE);
 
             INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
-            av2_inject_interintra_from_base(pcs, ctx, cand, &cand_idx);
+            av2_inject_interintra_candidates(pcs, ctx, cand, &cand_idx);
             // Deliberately NOT recorded in ctx->injected_mvs: AVM evaluates GLOBALMV and NEWMV
             // independently (skip_repeated_mv only ever arbitrates GLOBALMV against NEARMV), and
             // with an identity model gmv is (0,0), which would otherwise suppress the very common
@@ -3006,7 +3003,6 @@ static void av2_inject_warp_candidates(PictureControlSet* pcs, ModeDecisionConte
                 cand->mbmi.max_num_warp_candidates   = MAX_WARP_REF_CANDIDATES;
                 cand->mbmi.warp_ref_idx              = warp_ref_idx;
                 cand->mbmi.six_param_warp_model_flag = 0;
-                cand->mbmi.warp_precision_idx        = 0;
                 if (mvd_flag && !allow_warpmv_with_mvd_coding(cm, &cand->mbmi)) {
                     continue;
                 }
@@ -3027,14 +3023,6 @@ static void av2_inject_warp_candidates(PictureControlSet* pcs, ModeDecisionConte
 
                 if (!is_warp_candidate_inside_of_frame(cm, xd, cand->mbmi.mv[0])) {
                     continue;
-                }
-                if (!allow_warp_parameter_signaling(cm, &cand->mbmi)) {
-                    if (cand->mbmi.warp_precision_idx) {
-                        continue;
-                    }
-                    if (xd->warp_param_stack[rf[0]][cand->mbmi.warp_ref_idx].proj_type == PROJ_DEFAULT) {
-                        continue;
-                    }
                 }
 
                 Mv to_inj_mv; //we are getting the mv from the WRL model
@@ -3094,7 +3082,7 @@ static void av2_inject_warp_candidates(PictureControlSet* pcs, ModeDecisionConte
 
                     INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
                     RESTORE_MI(xd->mi[0], mi0org);
-                    av2_inject_interintra_from_base(pcs, ctx, cand, &cand_idx);
+                    av2_inject_interintra_candidates(pcs, ctx, cand, &cand_idx);
                     //ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv.as_int;
                     //ctx->injected_ref_types[ctx->injected_mv_count]     = frame_type;
                     //++ctx->injected_mv_count;
@@ -4006,7 +3994,7 @@ static void av2_inject_unipred3x3_candidates(PictureControlSet* pcs, ModeDecisio
                 }
                 INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
                 av2_inject_bawp_candidates(pcs, ctx, cand, &cand_total_cnt);
-                av2_inject_interintra_from_base(pcs, ctx, cand, &cand_total_cnt);
+                av2_inject_interintra_candidates(pcs, ctx, cand, &cand_total_cnt);
 
                 ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv.as_int;
                 ctx->injected_ref_types[ctx->injected_mv_count]     = ref_frame_type;
@@ -4266,7 +4254,7 @@ static void av2_inject_pme_candidates(PictureControlSet* pcs, ModeDecisionContex
                         av2_inject_flex_mv_candidates(pcs, ctx, cand, &cand_total_cnt);
                     }
                     av2_inject_bawp_candidates(pcs, ctx, cand, &cand_total_cnt);
-                    av2_inject_interintra_from_base(pcs, ctx, cand, &cand_total_cnt);
+                    av2_inject_interintra_candidates(pcs, ctx, cand, &cand_total_cnt);
 
                     ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv.as_int;
                     ctx->injected_ref_types[ctx->injected_mv_count]     = ref_frame_type;
