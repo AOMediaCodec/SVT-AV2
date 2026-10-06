@@ -615,8 +615,6 @@ typedef enum SpatialSseLevel {
 
 typedef enum DistortionType { SAD, VAR, SSD, DIST_TYPES } DistortionType;
 
-#define MAX_NUM_BLOCKS_ALLOC 4421
-
 typedef enum ATTRIBUTE_PACKED {
     PART_N,
     PART_H,
