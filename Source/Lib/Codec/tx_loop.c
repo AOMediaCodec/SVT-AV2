@@ -1491,8 +1491,6 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
 
         copy_xd_recon_to_cand_buffer(xd, ctx, cand_bf);
 
-        cand_bf->eob.u[0] = ctx->avm_eob.u[0];
-        cand_bf->eob.v[0] = ctx->avm_eob.v[0];
         copy_xd_tx_to_cand_buffer(pcs, ctx, cand_bf, x);
         // The TX partition just saved to cand->mbmi is the one this candidate was encoded with, so a
         // later MD stage can reuse it

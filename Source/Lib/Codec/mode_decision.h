@@ -82,7 +82,6 @@ typedef struct ModeDecisionCandidateBuffer {
     // Entropy context of the top/left 4x4 edges produced by this candidate's encode; propagated to
     // BlkStruct and then into the MD dc_sign_level_coeff neighbor arrays.
     EntropyCtxData ent_ctx;
-    EobData     eob;
     // Per-transform-block results of this candidate's encode: eobs in entropy coder order and the
     // 4x4-granular tx type map
     uint16_t eob_per_tx[MAX_PLANES][MAX_TXBS_PER_BLOCK];
