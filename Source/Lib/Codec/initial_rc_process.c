@@ -339,7 +339,7 @@ static void set_tpl_params(PictureParentControlSet* pcs, uint8_t tpl_level) {
     case 0:
         tpl_ctrls->compute_rate            = 0;
         tpl_ctrls->disable_intra_pred_nref = 0;
-        tpl_ctrls->intra_mode_end          = SV1_DC_PRED;
+        tpl_ctrls->intra_mode_end          = DC_PRED;
         tpl_ctrls->intra_use_recon_neighbours = 1;
         tpl_ctrls->use_sad_in_src_search   = 0;
         tpl_ctrls->dispenser_search_level  = 0;
@@ -348,7 +348,7 @@ static void set_tpl_params(PictureParentControlSet* pcs, uint8_t tpl_level) {
     case 1:
         tpl_ctrls->compute_rate            = 1;
         tpl_ctrls->disable_intra_pred_nref = 0;
-        tpl_ctrls->intra_mode_end          = SV1_PAETH_PRED;
+        tpl_ctrls->intra_mode_end          = PAETH_PRED;
         tpl_ctrls->intra_use_recon_neighbours = 1;
         tpl_ctrls->use_sad_in_src_search   = 0;
         tpl_ctrls->dispenser_search_level  = 0;
@@ -357,7 +357,7 @@ static void set_tpl_params(PictureParentControlSet* pcs, uint8_t tpl_level) {
     case 2:
         tpl_ctrls->compute_rate            = 0;
         tpl_ctrls->disable_intra_pred_nref = 1;
-        tpl_ctrls->intra_mode_end          = SV1_PAETH_PRED;
+        tpl_ctrls->intra_mode_end          = PAETH_PRED;
         tpl_ctrls->intra_use_recon_neighbours = 1;
         tpl_ctrls->use_sad_in_src_search   = 1;
         tpl_ctrls->dispenser_search_level  = 0;
@@ -366,7 +366,7 @@ static void set_tpl_params(PictureParentControlSet* pcs, uint8_t tpl_level) {
     case 3:
         tpl_ctrls->compute_rate            = 0;
         tpl_ctrls->disable_intra_pred_nref = 1;
-        tpl_ctrls->intra_mode_end          = SV1_DC_PRED;
+        tpl_ctrls->intra_mode_end          = DC_PRED;
         tpl_ctrls->intra_use_recon_neighbours = 1;
         tpl_ctrls->use_sad_in_src_search   = 1;
         tpl_ctrls->dispenser_search_level  = 0;
@@ -375,7 +375,7 @@ static void set_tpl_params(PictureParentControlSet* pcs, uint8_t tpl_level) {
     case 4:
         tpl_ctrls->compute_rate            = 0;
         tpl_ctrls->disable_intra_pred_nref = 1;
-        tpl_ctrls->intra_mode_end          = SV1_DC_PRED;
+        tpl_ctrls->intra_mode_end          = DC_PRED;
         tpl_ctrls->intra_use_recon_neighbours = 1;
         tpl_ctrls->use_sad_in_src_search   = 1;
         tpl_ctrls->dispenser_search_level  = 0;
@@ -384,7 +384,7 @@ static void set_tpl_params(PictureParentControlSet* pcs, uint8_t tpl_level) {
     case 5:
         tpl_ctrls->compute_rate            = 0;
         tpl_ctrls->disable_intra_pred_nref = 1;
-        tpl_ctrls->intra_mode_end          = SV1_DC_PRED;
+        tpl_ctrls->intra_mode_end          = DC_PRED;
         tpl_ctrls->intra_use_recon_neighbours = 1;
         tpl_ctrls->use_sad_in_src_search   = 1;
         tpl_ctrls->dispenser_search_level  = 1;

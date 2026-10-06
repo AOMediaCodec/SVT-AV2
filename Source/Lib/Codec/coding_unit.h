@@ -202,14 +202,14 @@ typedef struct TplStats {
 } TplStats;
 
 typedef struct TplSrcStats {
-    int64_t        srcrf_dist;
-    int64_t        srcrf_rate;
-    uint64_t       ref_frame_poc;
-    Mv             mv;
-    uint8_t        best_mode;
-    int32_t        best_rf_idx;
-    PredictionMode best_intra_mode;
-    int64_t        best_inter_cost;
+    int64_t         srcrf_dist;
+    int64_t         srcrf_rate;
+    uint64_t        ref_frame_poc;
+    Mv              mv;
+    uint8_t         best_mode;
+    int32_t         best_rf_idx;
+    PREDICTION_MODE best_intra_mode;
+    int64_t         best_inter_cost;
 } TplSrcStats;
 
 typedef struct SuperBlock {
