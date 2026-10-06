@@ -3384,17 +3384,6 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
         int mi_col = ctx->blk_org_x / 4;
         aom_av1_set_ssim_rdmult(ctx, pcs, mi_row, mi_col);
     }
-    // Keep only the ref types built from the num_total_refs_md highest-ranked refs
-    ctx->av2_tot_ref_frame_types = 0;
-    for (int ref_it = 0; ref_it < pcs->ppcs->av2_tot_ref_frame_types; ref_it++) {
-        const MV_REFERENCE_FRAME ref_frame_type = pcs->ppcs->av2_ref_frame_type_arr[ref_it];
-        MV_REFERENCE_FRAME       rf[2];
-        av2_set_ref_frame(rf, ref_frame_type);
-        if (rf[0] >= ctx->num_total_refs_md || (is_inter_ref_frame(rf[1]) && rf[1] >= ctx->num_total_refs_md)) {
-            continue;
-        }
-        ctx->av2_ref_frame_type_arr[ctx->av2_tot_ref_frame_types++] = ref_frame_type;
-    }
 
     derive_me_offsets(pcs->ppcs->scs, pcs, ctx);
 
@@ -3853,7 +3842,21 @@ void svt_aom_init_sb_data(SequenceControlSet* scs, PictureControlSet* pcs, ModeD
     }
 
     ctx->copied_neigh_arrays = 0;
-    ctx->num_total_refs_md   = MIN((int)ctx->max_refs, pcs->ppcs->av2_cm->ref_frames_info.num_total_refs);
+
+    // An SB may use fewer ref frames than the allowed by the frame level signals (as a shortcut or for lighter PD passes).
+    // Generate the ref list to use in the current MD pass, keeping only the ref types built from the num_total_refs_md highest-ranked refs.
+    ctx->num_total_refs_md       = MIN((int)ctx->max_refs, pcs->ppcs->av2_cm->ref_frames_info.num_total_refs);
+    ctx->av2_tot_ref_frame_types = 0;
+    for (int ref_it = 0; ref_it < pcs->ppcs->av2_tot_ref_frame_types; ref_it++) {
+        const MV_REFERENCE_FRAME ref_frame_type = pcs->ppcs->av2_ref_frame_type_arr[ref_it];
+        MV_REFERENCE_FRAME       rf[2];
+        av2_set_ref_frame(rf, ref_frame_type);
+        if (rf[0] >= ctx->num_total_refs_md || (is_inter_ref_frame(rf[1]) && rf[1] >= ctx->num_total_refs_md)) {
+            continue;
+        }
+        ctx->av2_ref_frame_type_arr[ctx->av2_tot_ref_frame_types++] = ref_frame_type;
+    }
+
     // resets prev_partition per SB and between search passes (av2_init_sms_data_bufs/av2_reset_sms_cross_pass_state)
     if (ctx->part_ctrls.reuse_prev_partition) {
         memset(ctx->prev_partition, PARTITION_INVALID, sizeof(ctx->prev_partition));
