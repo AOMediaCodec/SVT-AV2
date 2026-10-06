@@ -35,7 +35,11 @@
 #include "enc_inter_prediction.h"
 #include "resize.h"
 #include "av2/common/scan.h"
+#include "common_dsp_rtcd.h"
 #include "av2/encoder/tpl_model.h"
+#include "av2/encoder/mcomp2.h"
+#include "av2/encoder/encoder_utils.h"
+#include "av2/encoder/reconinter_enc.h"
 #include "recon_intra.h"
 
 
@@ -52,30 +56,47 @@ static uint32_t blk_start_array[MAX_TPL_MODE] = { 5, 1, 0 };
 static uint32_t blk_end_array[MAX_TPL_MODE] = { 20, 4, 0 };
 static TxSize   tx_size_array[MAX_TPL_MODE] = { SV1_TX_16X16, SV1_TX_32X32, SV1_TX_64X64 };
 
+#define TPL_INTER_MARGIN 8
+#define TPL_INTER_STRIDE (MAX_TPL_SIZE + 2 * TPL_INTER_MARGIN)
+
+static void tpl_xd_free(MACROBLOCKD* xd) {
+    if (xd) {
+        if (xd->mi) {
+            SVT_FREE_ARRAY(xd->mi[0]);
+        }
+        SVT_FREE_ARRAY(xd->mi);
+        SVT_FREE_ALIGNED_ARRAY(xd->tmp_upsample_pred);
+        SVT_FREE_ARRAY(xd);
+    }
+}
+
 /**************************************
  * Context
  **************************************/
 typedef struct SourceBasedOperationsContext {
-    Dctor    dctor;
-    Fifo*    initial_rate_control_results_input_fifo_ptr;
-    Fifo*    picture_demux_results_output_fifo_ptr;
-    Fifo*    sbo_output_fifo_ptr;
-    uint8_t* y_mean_ptr;
-    uint8_t* cr_mean_ptr;
-    uint8_t* cb_mean_ptr;
+    Dctor        dctor;
+    Fifo*        initial_rate_control_results_input_fifo_ptr;
+    Fifo*        picture_demux_results_output_fifo_ptr;
+    Fifo*        sbo_output_fifo_ptr;
+    uint8_t*     y_mean_ptr;
+    uint8_t*     cr_mean_ptr;
+    uint8_t*     cb_mean_ptr;
+    MACROBLOCKD* tpl_xd; // AVM sub-pel search state
 } SourceBasedOperationsContext;
 
 typedef struct TplDispenserContext {
-    Dctor    dctor;
-    Fifo*    tpl_disp_input_fifo_ptr;
-    Fifo*    tpl_disp_fb_fifo_ptr;
-    uint32_t sb_index;
-    uint32_t coded_sb_count;
+    Dctor        dctor;
+    Fifo*        tpl_disp_input_fifo_ptr;
+    Fifo*        tpl_disp_fb_fifo_ptr;
+    uint32_t     sb_index;
+    uint32_t     coded_sb_count;
+    MACROBLOCKD* tpl_xd; // AVM sub-pel search state
 } TplDispenserContext;
 
 static void source_based_operations_context_dctor(Ptr p) {
     ThreadContext*                thread_ctx = (ThreadContext*)p;
     SourceBasedOperationsContext* obj        = (SourceBasedOperationsContext*)thread_ctx->priv;
+    tpl_xd_free(obj->tpl_xd);
     SVT_FREE_ARRAY(obj);
 }
 
@@ -97,6 +118,11 @@ SvtErrorType svt_aom_source_based_operations_context_ctor(ThreadContext* thread_
     context_ptr->picture_demux_results_output_fifo_ptr = svt_system_resource_get_producer_fifo(
         enc_handle_ptr->picture_demux_results_resource_ptr, index);
 
+    SVT_CALLOC_ARRAY(context_ptr->tpl_xd, 1);
+    SVT_MALLOC_ALIGNED_ARRAY(context_ptr->tpl_xd->tmp_upsample_pred, ((MAX_SB_SIZE + 16) + 16) * MAX_SB_SIZE);
+    SVT_CALLOC_ARRAY(context_ptr->tpl_xd->mi, 1);
+    SVT_CALLOC_ARRAY(context_ptr->tpl_xd->mi[0], 1);
+
     return SVT_ErrorNone;
 }
 
@@ -106,6 +132,7 @@ SvtErrorType svt_aom_source_based_operations_context_ctor(ThreadContext* thread_
 static void tpl_disp_context_dctor(Ptr p) {
     ThreadContext*       thread_ctx = (ThreadContext*)p;
     TplDispenserContext* obj        = (TplDispenserContext*)thread_ctx->priv;
+    tpl_xd_free(obj->tpl_xd);
     SVT_FREE_ARRAY(obj);
 }
 
@@ -125,6 +152,11 @@ SvtErrorType svt_aom_tpl_disp_context_ctor(ThreadContext* thread_ctx, const EncH
 
     context_ptr->tpl_disp_fb_fifo_ptr = svt_system_resource_get_producer_fifo(enc_handle_ptr->tpl_disp_res_srm,
                                                                               tasks_index);
+
+    SVT_CALLOC_ARRAY(context_ptr->tpl_xd, 1);
+    SVT_MALLOC_ALIGNED_ARRAY(context_ptr->tpl_xd->tmp_upsample_pred, ((MAX_SB_SIZE + 16) + 16) * MAX_SB_SIZE);
+    SVT_CALLOC_ARRAY(context_ptr->tpl_xd->mi, 1);
+    SVT_CALLOC_ARRAY(context_ptr->tpl_xd->mi[0], 1);
 
     return SVT_ErrorNone;
 }
@@ -146,7 +178,10 @@ static void tpl_regular_setup_me_refs(PictureParentControlSet* base_pcs, Picture
         PaReferenceObject* ref_obj = (PaReferenceObject*)cur_pcs->ref_pa_pic_ptr_array[ref]->object_ptr;
 
         cur_pcs->tpl_data.tpl_ref_ds_ptr_array[ref].picture_number = ref_obj->picture_number;
-        cur_pcs->tpl_data.tpl_ref_ds_ptr_array[ref].picture_ptr    = ref_obj->input_padded_pic;
+        // 16-bit source for high bit depth TPL
+        cur_pcs->tpl_data.tpl_ref_ds_ptr_array[ref].picture_ptr = ref_obj->tpl_source_picture
+            ? ref_obj->tpl_source_picture
+            : ref_obj->input_padded_pic;
         //not needed for TPL but could be linked.
         cur_pcs->tpl_data.tpl_ref_ds_ptr_array[ref].sixteenth_picture_ptr = NULL;
         cur_pcs->tpl_data.tpl_ref_ds_ptr_array[ref].quarter_picture_ptr   = NULL;
@@ -225,52 +260,144 @@ void generate_lambda_scaling_factor(PictureParentControlSet* pcs, int64_t mc_dep
     return;
 }
 
-// AVM inverse on a 16-bit copy of the 8-bit recon
-static void tpl_inv_txfm_8bit(const TranLow* dqcoeff, uint8_t* dst, int dst_stride, int w, int h, TxSize tx_size,
-                              int eob) {
-    DECLARE_ALIGNED(32, uint16_t, dst16[MAX_TPL_SAMPLES_PER_BLOCK]);
-    for (int i = 0; i < h; i++) {
-        for (int j = 0; j < w; j++) {
-            dst16[i * w + j] = dst[i * dst_stride + j];
-        }
-    }
-    tpl_inv_txfm(dqcoeff, dst16, w, tx_size, eob, 8);
-    for (int i = 0; i < h; i++) {
-        for (int j = 0; j < w; j++) {
-            dst[i * dst_stride + j] = (uint8_t)dst16[i * w + j];
+// TPL source of this frame: 16-bit copy for high bit depth
+static PictureBufferDesc* tpl_source_picture(const PictureParentControlSet* pcs) {
+    PictureBufferDesc* src16 = ((PaReferenceObject*)pcs->pa_ref_pic_wrapper->object_ptr)->tpl_source_picture;
+    return src16 ? src16 : pcs->enhanced_pic;
+}
+
+// size x size block of an 8-bit or packed 16-bit picture, as 16-bit
+static void tpl_load_block(const PictureBufferDesc* pic, uint32_t x, uint32_t y, uint32_t size, uint16_t* dst) {
+    for (uint32_t i = 0; i < size; i++) {
+        if (pic->packed_flag) {
+            memcpy(dst + i * size, (const uint16_t*)pic->y_buffer + (y + i) * pic->y_stride + x, size * sizeof(*dst));
+        } else {
+            const uint8_t* src = pic->y_buffer + (y + i) * pic->y_stride + x;
+            for (uint32_t j = 0; j < size; j++) {
+                dst[i * size + j] = src[j];
+            }
         }
     }
 }
 
+static void tpl_store_block(PictureBufferDesc* pic, uint32_t x, uint32_t y, uint32_t size, const uint16_t* src) {
+    for (uint32_t i = 0; i < size; i++) {
+        if (pic->packed_flag) {
+            memcpy((uint16_t*)pic->y_buffer + (y + i) * pic->y_stride + x, src + i * size, size * sizeof(*src));
+        } else {
+            uint8_t* dst = pic->y_buffer + (y + i) * pic->y_stride + x;
+            for (uint32_t j = 0; j < size; j++) {
+                dst[j] = (uint8_t)src[i * size + j];
+            }
+        }
+    }
+}
+
+// Reference patch: the block at full-pel (x, y) plus TPL_INTER_MARGIN on each side; reads stay in the
+// padded picture (border replicated beyond it)
+static void tpl_load_ref_patch(const PictureBufferDesc* ref, int x, int y, int size, uint16_t* patch) {
+    const int extent = size + 2 * TPL_INTER_MARGIN;
+    const int border = ref->border;
+    x -= TPL_INTER_MARGIN;
+    y -= TPL_INTER_MARGIN;
+    for (int i = 0; i < extent; i++) {
+        const int r   = clamp(y + i, -border, (int)ref->height + border - 1);
+        uint16_t* dst = patch + i * TPL_INTER_STRIDE;
+        if (ref->packed_flag) {
+            const uint16_t* src = (const uint16_t*)ref->y_buffer + r * ref->y_stride;
+            for (int j = 0; j < extent; j++) {
+                dst[j] = src[clamp(x + j, -border, (int)ref->width + border - 1)];
+            }
+        } else {
+            const uint8_t* src = ref->y_buffer + r * ref->y_stride;
+            for (int j = 0; j < extent; j++) {
+                dst[j] = src[clamp(x + j, -border, (int)ref->width + border - 1)];
+            }
+        }
+    }
+}
+
+// Luma sample of an 8-bit or packed 16-bit picture
+static INLINE uint16_t tpl_pel(const PictureBufferDesc* pic, ptrdiff_t pos) {
+    return pic->packed_flag ? ((const uint16_t*)pic->y_buffer)[pos] : pic->y_buffer[pos];
+}
+
+// Intra neighbours as 16-bit: [0] top-left, then 2 * size samples (top-right / bottom-left padded);
+// same fill as svt_aom_update_neighbor_samples_array_open_loop_mb_recon
+static void tpl_intra_neighbors(const PictureBufferDesc* pic, uint32_t x, uint32_t y, uint32_t size, uint32_t width,
+                                uint32_t height, int bd, uint16_t* above, uint16_t* left) {
+    const uint32_t  n      = size << 1;
+    const ptrdiff_t stride = pic->y_stride;
+    const ptrdiff_t org    = (ptrdiff_t)y * stride + x;
+    const uint16_t  base   = (uint16_t)(1 << (bd - 1));
+    for (uint32_t i = 0; i <= n; i++) {
+        above[i] = base - 1;
+        left[i]  = base + 1;
+    }
+    above[0] = left[0] = (x && y) ? tpl_pel(pic, org - stride - 1) : base;
+    above++;
+    left++;
+    if (x) {
+        if (!y) {
+            left[-1] = tpl_pel(pic, org - 1);
+        }
+        const uint32_t count = (y + n > height) ? height - y : n;
+        for (uint32_t i = 0; i < count; i++) {
+            left[i] = tpl_pel(pic, org + (ptrdiff_t)i * stride - 1);
+        }
+        for (uint32_t i = 0; i < size; i++) {
+            left[size + i] = left[size - 1];
+        }
+    } else if (y) {
+        const uint32_t count = (y + n > height) ? height - y : n;
+        const uint16_t val   = tpl_pel(pic, org - stride);
+        for (int i = 0; i <= (int)count; i++) {
+            left[i - 1] = val;
+        }
+        above[-1] = val;
+    }
+    if (y) {
+        const uint32_t count = (x + n > width) ? width - x : n;
+        for (uint32_t i = 0; i < count; i++) {
+            above[i] = tpl_pel(pic, org - stride + i);
+        }
+        if (x) {
+            for (uint32_t i = 0; i < size; i++) {
+                above[size + i] = above[size - 1];
+            }
+        }
+    } else if (x) {
+        const uint32_t count = (x + n > width) ? width - x : n;
+        const uint16_t val   = left[n - count];
+        for (int i = 0; i <= (int)count; i++) {
+            above[i - 1] = val;
+        }
+    }
+}
+
+// AV2 intra predictor state: no neighbour mode info; read-only, shared by all threads
 static MB_MODE_INFO      tpl_intra_mbmi;
-static MB_MODE_INFO*     tpl_intra_mi = &tpl_intra_mbmi;
-static const MACROBLOCKD tpl_intra_xd = {.mi = &tpl_intra_mi, .bd = 8};
+static MB_MODE_INFO*     tpl_intra_mi     = &tpl_intra_mbmi;
+static const MACROBLOCKD tpl_intra_xd     = {.mi = &tpl_intra_mi, .bd = 8};
+static const MACROBLOCKD tpl_intra_xd_hbd = {.mi = &tpl_intra_mi, .bd = 10};
 
-static void tpl_av2_intra_pred(const AV2_COMMON* cm, PREDICTION_MODE mode, TxSize tx_size, uint32_t org_x,
-                               uint32_t org_y, uint32_t pic_width, uint32_t pic_height, const uint8_t* above,
-                               const uint8_t* left, uint8_t* dst, int dst_stride) {
-
+// AV2 intra prediction; above/left: [0] top-left, then 2 * size samples (top-right / bottom-left padded)
+static void tpl_av2_intra_pred(const AV2_COMMON* cm, int bd, PREDICTION_MODE mode, TxSize tx_size, uint32_t org_x,
+                               uint32_t org_y, uint32_t pic_width, uint32_t pic_height, uint16_t* above,
+                               uint16_t* left, uint16_t* dst, int dst_stride) {
     const TX_SIZE avm_tx_size = (TX_SIZE)tx_size;
     const int     size        = tx_size_wide[avm_tx_size];
-    DECLARE_ALIGNED(16, uint16_t, above16[2 * MAX_TPL_SIZE + 1]);
-    DECLARE_ALIGNED(16, uint16_t, left16[2 * MAX_TPL_SIZE + 1]);
-    DECLARE_ALIGNED(32, uint16_t, dst16[MAX_TPL_SAMPLES_PER_BLOCK]);
-    for (int i = 0; i <= 2 * size; i++) {
-        above16[i] = above[i];
-        left16[i]  = left[i];
-    }
-
-    const int p_angle   = av2_is_directional_mode(mode) ? mode_to_angle_map[mode] : 0;
-    const int apply_ibp = cm->seq_params.enable_ibp && avm_tx_size != TX_4X4;
-    const int n_top     = org_y ? AOMMIN(size, (int)(pic_width - org_x)) : 0;
-    const int n_left    = org_x ? AOMMIN(size, (int)(pic_height - org_y)) : 0;
+    const int     p_angle     = av2_is_directional_mode(mode) ? mode_to_angle_map[mode] : 0;
+    const int     apply_ibp   = cm->seq_params.enable_ibp && avm_tx_size != TX_4X4;
+    const int     n_top       = org_y ? AOMMIN(size, (int)(pic_width - org_x)) : 0;
+    const int     n_left      = org_x ? AOMMIN(size, (int)(pic_height - org_y)) : 0;
 
     av2_init_intra_predictors();
-    av2_build_intra_predictors_high_default(&tpl_intra_xd,
+    av2_build_intra_predictors_high_default(bd == 8 ? &tpl_intra_xd : &tpl_intra_xd_hbd,
                                             NULL,
                                             1,
-                                            dst16,
-                                            size,
+                                            dst,
+                                            dst_stride,
                                             mode,
                                             p_angle,
                                             0,
@@ -284,13 +411,8 @@ static void tpl_av2_intra_pred(const AV2_COMMON* cm, PREDICTION_MODE mode, TxSiz
                                             apply_ibp,
                                             cm->ibp_directional_weights,
                                             0,
-                                            above16,
-                                            left16);
-    for (int i = 0; i < size; i++) {
-        for (int j = 0; j < size; j++) {
-            dst[i * dst_stride + j] = (uint8_t)dst16[i * size + j];
-        }
-    }
+                                            above,
+                                            left);
 }
 
 static uint8_t tpl_stats_block_mis_log2(const PictureParentControlSet* pcs) {
@@ -351,129 +473,83 @@ static void tpl_init_frame_stats(PictureParentControlSet* pcs) {
 static uint8_t tpl_blk_idx_tab[21] = {
     /*CU index*/ 0, 1, 22, 43, 64, 2, 7, 12, 17, 23, 28, 33, 38, 44, 49, 54, 59, 65, 70, 75, 80};
 
-static void svt_tpl_init_mv_cost_params(svt_mv_cost_param* mv_cost_params, const Mv* ref_mv, uint16_t base_q_idx,
-                                        uint32_t rdmult, uint8_t hbd_md) {
-    mv_cost_params->ref_mv        = ref_mv;
-    mv_cost_params->full_ref_mv   = SV1_get_fullmv_from_mv(ref_mv);
-    mv_cost_params->early_exit_th = 0;
-    mv_cost_params->error_per_bit = AOMMAX(rdmult >> RD_EPB_SHIFT, 1);
-    mv_cost_params->sad_per_bit   = svt_aom_get_sad_per_bit(base_q_idx, hbd_md);
-
-    /*
-    TPL has no rate estimation update for mv costs, so MV_COST_NONE is used.
-    If MV_COST_ENTROPY is to be used, must assign TPL its own mv cost arrays to avoid overwriting MD data and causing a r2r.
-    MV_COST_ENTROPY could only help if mvjcost and mvcost are not all zeroes (otherwise it's the same as MV_COST_NONE).
-    */
-    mv_cost_params->mv_cost_type = SV1_MV_COST_NONE;
-    mv_cost_params->mvjcost      = NULL;
-    mv_cost_params->mvcost[0]    = NULL;
-    mv_cost_params->mvcost[1]    = NULL;
+static void tpl_patch_buf(const uint16_t* patch, int size, struct buf_2d* buf) {
+    const int extent = size + 2 * TPL_INTER_MARGIN;
+    buf->buf0        = (uint16_t*)patch;
+    buf->buf         = (uint16_t*)patch + TPL_INTER_MARGIN * TPL_INTER_STRIDE + TPL_INTER_MARGIN;
+    buf->width = buf->crop_width = extent;
+    buf->height = buf->crop_height = extent;
+    buf->stride                    = TPL_INTER_STRIDE;
 }
 
-// Initialize xd fields required by TPL dispenser
-static void init_xd_tpl(MacroBlockD* xd, const Av1Common* const cm, const BLOCK_SIZE block_size,
-                        const uint32_t mb_origin_x, const uint32_t mb_origin_y) {
-    const int32_t bw      = mi_size_wide[block_size];
-    const int32_t bh      = mi_size_high[block_size];
-    const int     mi_row  = mb_origin_y >> MI_SIZE_LOG2;
-    const int     mi_col  = mb_origin_x >> MI_SIZE_LOG2;
-    xd->mb_to_top_edge    = -((mi_row * MI_SIZE) * 8);
-    xd->mb_to_bottom_edge = ((cm->mi_rows - bh - mi_row) * MI_SIZE) * 8;
-    xd->mb_to_left_edge   = -((mi_col * MI_SIZE) * 8);
-    xd->mb_to_right_edge  = ((cm->mi_cols - bw - mi_col) * MI_SIZE) * 8;
-    xd->mi_row            = -xd->mb_to_top_edge / (8 * MI_SIZE);
-    xd->mi_col            = -xd->mb_to_left_edge / (8 * MI_SIZE);
+// AVM sub-pel search around the full-pel seed (patch centre); returns the refinement in 1/8 pel
+static MV tpl_av2_subpel_search(const AV2_COMMON* cm, MACROBLOCKD* xd, const TplControls* ctrls,
+                                const avm_variance_fn_ptr_t* vfp, const uint16_t* patch, const uint16_t* src,
+                                int size, const SubpelMvLimits* limits) {
+    const MV      zero_mv = {0, 0};
+    struct buf_2d ref_buf;
+    struct buf_2d src_buf;
+    tpl_patch_buf(patch, size, &ref_buf);
+    src_buf.buf = src_buf.buf0 = (uint16_t*)src;
+    src_buf.width = src_buf.crop_width = size;
+    src_buf.height = src_buf.crop_height = size;
+    src_buf.stride                       = size;
+
+    SUBPEL_MOTION_SEARCH_PARAMS params;
+    memset(&params, 0, sizeof(params));
+    params.forced_stop                     = ctrls->subpel_depth;
+    params.iters_per_step                  = 2;
+    params.mv_limits                       = *limits;
+    params.mv_cost_params.ref_mv           = &zero_mv;
+    params.mv_cost_params.mv_cost_type     = MV_COST_NONE;
+    params.mv_cost_params.pb_mv_precision  = MV_PRECISION_ONE_EIGHTH_PEL;
+    params.var_params.vfp                  = vfp;
+    params.var_params.subpel_search_type   = ctrls->subpel_search_type;
+    params.var_params.w                    = size;
+    params.var_params.h                    = size;
+    params.var_params.ms_buffers.ref       = &ref_buf;
+    params.var_params.ms_buffers.src       = &src_buf;
+
+    MV           best_mv;
+    int          distortion;
+    unsigned int sse;
+    av2_find_best_sub_pixel_tree(xd, cm, &params, zero_mv, &best_mv, &distortion, &sse, NULL);
+    return best_mv;
 }
 
-// best_mv inputs the starting full-pel MV, around which subpel search is to be performed and outputs the new best subpel MV
-static void tpl_subpel_search(PictureParentControlSet* pcs, PictureBufferDesc* ref_pic, PictureBufferDesc* input_pic,
-                              MacroBlockD* xd, const uint32_t mb_origin_x, const uint32_t mb_origin_y,
-                              const uint8_t bsize, Mv* best_mv, int qindex) {
-    const Av1Common* const cm         = pcs->av1_cm;
-    const BLOCK_SIZE       block_size = bsize == 8 ? BLOCK_8X8
-        : bsize == 16                              ? BLOCK_16X16
-        : bsize == 32                              ? BLOCK_32X32
-                                                   : BLOCK_64X64;
+// AVM 8-tap regular prediction from the patch; rel_mv is relative to the patch centre
+static void tpl_av2_inter_pred(const struct scale_factors* sf, const uint16_t* patch, MV rel_mv, int size, int bd,
+                               uint16_t* dst) {
+    struct buf_2d ref_buf;
+    tpl_patch_buf(patch, size, &ref_buf);
+    InterPredParams params;
+    av2_init_inter_params(
+        &params, size, size, TPL_INTER_MARGIN, TPL_INTER_MARGIN, 0, 0, bd, 0, sf, &ref_buf, EIGHTTAP_REGULAR);
+    params.conv_params = get_conv_params(0, 0, bd);
+    av2_enc_build_one_inter_predictor(dst, size, &rel_mv, &params);
+}
 
-    // ref_mv is used to calculate the cost of the motion vector
-    Mv ref_mv;
-    ref_mv.as_int = 0;
-    // High level params
-    SV1_SUBPEL_MOTION_SEARCH_PARAMS  ms_params_struct;
-    SV1_SUBPEL_MOTION_SEARCH_PARAMS* ms_params = &ms_params_struct;
-
-    ms_params->allow_hp       = 1;
-    ms_params->forced_stop    = pcs->tpl_ctrls.subpel_depth;
-    ms_params->iters_per_step = 2; // Maximum number of steps in logarithmic subpel search before giving up. [1, 2]
-
-    // Set up limit values for MV components.
-    // Mv beyond the range do not produce new/different prediction block.
-    MvLimits mv_limits;
-    int      mi_width  = mi_size_wide[block_size];
-    int      mi_height = mi_size_high[block_size];
-    mv_limits.row_min  = -(((xd->mi_row + mi_height) * MI_SIZE) + AOM_INTERP_EXTEND);
-    mv_limits.col_min  = -(((xd->mi_col + mi_width) * MI_SIZE) + AOM_INTERP_EXTEND);
-    mv_limits.row_max  = (cm->mi_rows - xd->mi_row) * MI_SIZE + AOM_INTERP_EXTEND;
-    mv_limits.col_max  = (cm->mi_cols - xd->mi_col) * MI_SIZE + AOM_INTERP_EXTEND;
-    svt_av2_set_mv_search_range(&mv_limits, &ref_mv);
-    svt_av2_set_subpel_mv_search_range(&ms_params->mv_limits, (SV1_FullMvLimits*)&mv_limits, &ref_mv);
-
-    // Mvcost params
-    uint32_t rdmult = av2_compute_rd_mult_based_on_qindex_bit_depth(
-        pcs->av2_cm, qindex, 1, pcs->scs->static_config.pred_structure == LOW_DELAY ? 0 : 1, SVT_EIGHT_BIT);
-
-    svt_tpl_init_mv_cost_params(&ms_params->mv_cost_params, &ref_mv, qindex, rdmult,
-                                0); // 10BIT not supported
-
-    // Subpel variance params
-    ms_params->var_params.vfp                = &svt_aom_mefn_ptr[block_size];
-    ms_params->var_params.subpel_search_type = pcs->tpl_ctrls.subpel_search_type;
-    ms_params->var_params.w                  = block_size_wide[block_size];
-    ms_params->var_params.h                  = block_size_high[block_size];
-
-    // Ref and src buffers
-    SV1_MSBuffers* ms_buffers       = &ms_params->var_params.ms_buffers;
-    int32_t    ref_origin_index = mb_origin_x + (mb_origin_y)*ref_pic->y_stride;
-
-    // Ref buffer
-    struct svt_buf_2d ref_struct;
-    ref_struct.buf    = ref_pic->y_buffer + ref_origin_index;
-    ref_struct.width  = ref_pic->width;
-    ref_struct.height = ref_pic->height;
-    ref_struct.stride = ref_pic->y_stride;
-    ms_buffers->ref   = &ref_struct;
-
-    // Src buffer
-    uint32_t          input_origin_index = (mb_origin_x) + (mb_origin_y)*input_pic->y_stride;
-    struct svt_buf_2d src_struct;
-    src_struct.buf    = input_pic->y_buffer + input_origin_index;
-    src_struct.width  = input_pic->width;
-    src_struct.height = input_pic->height;
-    src_struct.stride = input_pic->y_stride;
-    ms_buffers->src   = &src_struct;
-
-    Mv best_sp_mv;
-    // TODO: should use get_fullmv_from_mv instead of shifting
-    best_sp_mv.x       = best_mv->x >> 3;
-    best_sp_mv.y       = best_mv->y >> 3;
-    Mv subpel_start_mv = SV1_get_mv_from_fullmv(&best_sp_mv);
-
-    int          not_used = 0;
-    unsigned int pred_sse = 0; // not used
-
-    // TPL used to run the pruned sub-pel tree here (the full tree was tested and gave no gain), but
-    // the pruned variant has been removed: it estimated the prediction error with sub-pel variance
-    // (vfp->svf), which AVM's variance vtable does not provide, so it could not move to AV2.
-    svt_av2_find_best_sub_pixel_tree(
-        xd, (const struct Av1Common* const)cm, ms_params, subpel_start_mv, &best_sp_mv, &not_used, &pred_sse);
-
-    // Update the MV to the new best
-    best_mv->as_int = best_sp_mv.as_int;
+// Prediction of the block at full MV `mv` (1/8 pel) from `ref`
+static void tpl_inter_pred_from_ref(const PictureBufferDesc* ref, const struct scale_factors* sf, uint32_t x,
+                                    uint32_t y, int size, Mv mv, int bd, uint16_t* patch, uint16_t* dst) {
+    const int fx = mv.x >> 3;
+    const int fy = mv.y >> 3;
+    tpl_load_ref_patch(ref, (int)x + fx, (int)y + fy, size, patch);
+    const MV rel = {(int16_t)(mv.y - fy * 8), (int16_t)(mv.x - fx * 8)};
+    if (rel.row || rel.col) {
+        tpl_av2_inter_pred(sf, patch, rel, size, bd, dst);
+    } else {
+        for (int i = 0; i < size; i++) {
+            memcpy(dst + i * size,
+                   patch + (TPL_INTER_MARGIN + i) * TPL_INTER_STRIDE + TPL_INTER_MARGIN,
+                   size * sizeof(*dst));
+        }
+    }
 }
 
 static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceControlSet* scs,
                                              PictureParentControlSet* pcs, int32_t frame_idx, uint32_t sb_index,
-                                             int32_t qIndex, uint8_t dispenser_search_level) {
+                                             int32_t qIndex, uint8_t dispenser_search_level, MACROBLOCKD* tpl_xd) {
     uint32_t size      = size_array[dispenser_search_level];
     uint32_t blk_start = blk_start_array[dispenser_search_level];
     uint32_t blk_end   = blk_end_array[dispenser_search_level];
@@ -482,33 +558,47 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
     int16_t  y_curr_mv    = 0;
     uint32_t me_mb_offset = 0;
 
-    TxSize tx_size = tx_size_array[dispenser_search_level];
+    TxSize    tx_size = tx_size_array[dispenser_search_level];
+    const int bd      = scs->static_config.encoder_bit_depth;
 
     PictureBufferDesc* ref_pic_ptr;
     PictureBufferDesc* input_pic = pcs->enhanced_pic;
+    PictureBufferDesc* src_pic   = tpl_source_picture(pcs);
     PictureBufferDesc* recon_pic = enc_ctx->mc_flow_rec_picture_buffer[frame_idx];
     TplStats           tpl_stats;
 
-    DECLARE_ALIGNED(16, uint8_t, predictor8[(const uint32_t)MAX_TPL_SAMPLES_PER_BLOCK * 2]);
-    memset(predictor8, 0, sizeof(predictor8));
+    DECLARE_ALIGNED(32, uint16_t, src16[MAX_TPL_SAMPLES_PER_BLOCK]);
+    DECLARE_ALIGNED(32, uint16_t, pred16[MAX_TPL_SAMPLES_PER_BLOCK]);
+    DECLARE_ALIGNED(32, uint16_t, best_pred16[MAX_TPL_SAMPLES_PER_BLOCK]);
+    DECLARE_ALIGNED(32, uint16_t, dst16[MAX_TPL_SAMPLES_PER_BLOCK]);
+    DECLARE_ALIGNED(32, uint16_t, patch[TPL_INTER_STRIDE * TPL_INTER_STRIDE]);
+    DECLARE_ALIGNED(16, uint16_t, above16[2 * MAX_TPL_SIZE + 1]);
+    DECLARE_ALIGNED(16, uint16_t, left16[2 * MAX_TPL_SIZE + 1]);
     DECLARE_ALIGNED(16, int16_t, src_diff[MAX_TPL_SAMPLES_PER_BLOCK]);
     DECLARE_ALIGNED(32, TranLow, coeff[MAX_TPL_SAMPLES_PER_BLOCK]);
     DECLARE_ALIGNED(32, TranLow, qcoeff[MAX_TPL_SAMPLES_PER_BLOCK]);
     DECLARE_ALIGNED(32, TranLow, dqcoeff[MAX_TPL_SAMPLES_PER_BLOCK]);
     DECLARE_ALIGNED(32, TranLow, best_coeff[MAX_TPL_SAMPLES_PER_BLOCK]);
-    DECLARE_ALIGNED(16, uint8_t, compensated_blk[(const uint32_t)MAX_TPL_SAMPLES_PER_BLOCK]);
-    uint8_t* predictor = predictor8;
 
-    MACROBLOCK_PLANE mb_plane;
-    mb_plane.quant_QTX       = scs->enc_ctx->quants_8bit.y_quant[qIndex];
-    mb_plane.quant_fp_QTX    = scs->enc_ctx->quants_8bit.y_quant_fp[qIndex];
-    mb_plane.round_fp_QTX    = scs->enc_ctx->quants_8bit.y_round_fp[qIndex];
-    mb_plane.quant_shift_QTX = scs->enc_ctx->quants_8bit.y_quant_shift[qIndex];
-    mb_plane.zbin_QTX        = scs->enc_ctx->quants_8bit.y_zbin[qIndex];
-    mb_plane.round_QTX       = scs->enc_ctx->quants_8bit.y_round[qIndex];
-    mb_plane.dequant_QTX     = scs->enc_ctx->deq_8bit.y_dequant_qtx[qIndex];
+    // Quantizer at the coded bit depth
+    const Quants*       quants   = bd == SVT_EIGHT_BIT ? &scs->enc_ctx->quants_8bit : &scs->enc_ctx->quants_bd;
+    const SV1_Dequants* dequants = bd == SVT_EIGHT_BIT ? &scs->enc_ctx->deq_8bit : &scs->enc_ctx->deq_bd;
+    MACROBLOCK_PLANE    mb_plane;
+    mb_plane.quant_QTX       = quants->y_quant[qIndex];
+    mb_plane.quant_fp_QTX    = quants->y_quant_fp[qIndex];
+    mb_plane.round_fp_QTX    = quants->y_round_fp[qIndex];
+    mb_plane.quant_shift_QTX = quants->y_quant_shift[qIndex];
+    mb_plane.zbin_QTX        = quants->y_zbin[qIndex];
+    mb_plane.round_QTX       = quants->y_round[qIndex];
+    mb_plane.dequant_QTX     = dequants->y_dequant_qtx[qIndex];
 
-    const uint32_t src_stride      = pcs->enhanced_pic->y_stride;
+    struct scale_factors sf;
+    av2_setup_scale_factors_for_frame(&sf, pcs->aligned_width, pcs->aligned_height, pcs->aligned_width, pcs->aligned_height);
+    const avm_variance_fn_ptr_t* vfp = svt_get_avm_vfp(size == 32 ? BLOCK_32X32 : BLOCK_16X16, bd);
+    // Read by sub-pel search
+    tpl_xd->bd                         = bd;
+    tpl_xd->block_ref_scale_factors[0] = &sf;
+
     const uint16_t b64_org_x       = get_b64_org_x(pcs, sb_index);
     const uint16_t b64_org_y       = get_b64_org_y(pcs, sb_index);
     const int      aligned16_width = (pcs->aligned_width + 15) >> 4;
@@ -537,13 +627,7 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
             continue;
         }
 
-        MacroBlockD xd;
-        init_xd_tpl(&xd, pcs->av1_cm, block_size, mb_origin_x, mb_origin_y);
-
-        const int dst_buffer_stride = recon_pic->y_stride;
-        const int dst_mb_offset     = mb_origin_y * dst_buffer_stride + mb_origin_x;
-        uint8_t*  dst_buffer        = recon_pic->y_buffer + dst_mb_offset;
-        uint8_t*  src_mb            = input_pic->y_buffer + mb_origin_x + (mb_origin_y)*src_stride;
+        tpl_load_block(src_pic, mb_origin_x, mb_origin_y, size, src16);
 
         int64_t  recon_error = 1, sse = 1;
         uint64_t best_ref_poc = 0;
@@ -562,126 +646,46 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
         int64_t best_inter_cost = INT64_MAX;
         int64_t best_intra_cost = INT64_MAX;
         // Intra search; redone in every TPL group since TPL-recon neighbours change per group
-        {
-            if (!disable_intra_pred) {
-                // ois always process as block16x16 even bsize or tx_size is 8x8
-                // fast (DC only + sad ) path
-                if (intra_dc_sad_path) {
-                    DECLARE_ALIGNED(MAX_TPL_SIZE, uint8_t, above0_data[MAX_TX_SIZE * 2 + MAX_TPL_SIZE * 2]);
-                    DECLARE_ALIGNED(MAX_TPL_SIZE, uint8_t, left0_data[MAX_TX_SIZE * 2 + MAX_TPL_SIZE * 2]);
-                    uint8_t* above0_row = above0_data + MAX_TPL_SIZE;
-                    uint8_t* left0_col  = left0_data + MAX_TPL_SIZE;
+        if (!disable_intra_pred) {
+            tpl_intra_neighbors(intra_use_recon_neighbours ? recon_pic : src_pic,
+                                mb_origin_x,
+                                mb_origin_y,
+                                size,
+                                input_pic->width,
+                                input_pic->height,
+                                bd,
+                                above16,
+                                left16);
+            // fast (DC only + sad ) path
+            const PREDICTION_MODE intra_mode_end = intra_dc_sad_path ? DC_PRED : pcs->tpl_ctrls.intra_mode_end;
+            for (uint8_t ois_intra_mode = DC_PRED; ois_intra_mode <= intra_mode_end; ++ois_intra_mode) {
+                tpl_av2_intra_pred(pcs->av2_cm,
+                                   bd,
+                                   (PREDICTION_MODE)ois_intra_mode,
+                                   tx_size,
+                                   mb_origin_x,
+                                   mb_origin_y,
+                                   input_pic->width,
+                                   input_pic->height,
+                                   above16,
+                                   left16,
+                                   pred16,
+                                   size);
 
-                    if (intra_use_recon_neighbours) {
-                        svt_aom_update_neighbor_samples_array_open_loop_mb_recon(1,
-                                                                                 1,
-                                                                                 above0_row - 1,
-                                                                                 left0_col - 1,
-                                                                                 recon_pic->y_buffer,
-                                                                                 dst_buffer_stride,
-                                                                                 mb_origin_x,
-                                                                                 mb_origin_y,
-                                                                                 size,
-                                                                                 size,
-                                                                                 input_pic->width,
-                                                                                 input_pic->height);
-                    } else {
-                        svt_aom_update_neighbor_samples_array_open_loop_mb(1,
-                                                                           1,
-                                                                           above0_row - 1,
-                                                                           left0_col - 1,
-                                                                           input_pic,
-                                                                           src_stride,
-                                                                           mb_origin_x,
-                                                                           mb_origin_y,
-                                                                           bsize,
-                                                                           bsize);
-                    }
-
-                    tpl_av2_intra_pred(pcs->av2_cm,
-                                       DC_PRED,
-                                       tx_size_array[dispenser_search_level],
-                                       mb_origin_x,
-                                       mb_origin_y,
-                                       input_pic->width,
-                                       input_pic->height,
-                                       above0_row - 1,
-                                       left0_col - 1,
-                                       predictor,
-                                       size);
-
-                    best_intra_cost = svt_nxm_sad_kernel(src_mb, src_stride, predictor, size, size, size);
-
+                // Distortion
+                int64_t intra_cost;
+                if (pcs->tpl_ctrls.use_sad_in_src_search) {
+                    intra_cost = vfp->sdf(src16, size, pred16, size);
                 } else {
-                    DECLARE_ALIGNED(MAX_TPL_SIZE, uint8_t, left0_data[MAX_TX_SIZE * 2 + MAX_TPL_SIZE * 2]);
-                    DECLARE_ALIGNED(MAX_TPL_SIZE, uint8_t, above0_data[MAX_TX_SIZE * 2 + MAX_TPL_SIZE * 2]);
+                    avm_highbd_subtract_block(size, size, src_diff, size, src16, size, pred16, size, bd);
+                    tpl_fwd_txfm(src_diff, size, coeff, tx_size, bd);
+                    intra_cost = (int64_t)svt_aom_satd(coeff, size * size);
+                }
 
-                    uint8_t* above0_row;
-                    uint8_t* left0_col;
-                    above0_row = above0_data + MAX_TPL_SIZE;
-                    left0_col  = left0_data + MAX_TPL_SIZE;
-
-                    // Fill Neighbor Arrays
-                    if (intra_use_recon_neighbours) {
-                        svt_aom_update_neighbor_samples_array_open_loop_mb_recon(1,
-                                                                                 1,
-                                                                                 above0_row - 1,
-                                                                                 left0_col - 1,
-                                                                                 recon_pic->y_buffer,
-                                                                                 dst_buffer_stride,
-                                                                                 mb_origin_x,
-                                                                                 mb_origin_y,
-                                                                                 size,
-                                                                                 size,
-                                                                                 input_pic->width,
-                                                                                 input_pic->height);
-                    } else {
-                        svt_aom_update_neighbor_samples_array_open_loop_mb(1,
-                                                                           1,
-                                                                           above0_row - 1,
-                                                                           left0_col - 1,
-                                                                           input_pic,
-                                                                           input_pic->y_stride,
-                                                                           mb_origin_x,
-                                                                           mb_origin_y,
-                                                                           bsize,
-                                                                           bsize);
-                    }
-                    uint8_t intra_mode_end = pcs->tpl_ctrls.intra_mode_end;
-
-                    for (uint8_t ois_intra_mode = DC_PRED; ois_intra_mode <= intra_mode_end; ++ois_intra_mode) {
-
-                        tpl_av2_intra_pred(pcs->av2_cm,
-                                           (PREDICTION_MODE)ois_intra_mode,
-                                           tx_size_array[dispenser_search_level],
-                                           mb_origin_x,
-                                           mb_origin_y,
-                                           input_pic->width,
-                                           input_pic->height,
-                                           above0_row - 1,
-                                           left0_col - 1,
-                                           predictor,
-                                           size);
-
-                        // Distortion
-                        int64_t intra_cost;
-                        if (pcs->tpl_ctrls.use_sad_in_src_search) {
-                            intra_cost = svt_nxm_sad_kernel(src_mb, input_pic->y_stride, predictor, size, size, size);
-                        } else {
-                            svt_aom_subtract_block(
-                                size, size, src_diff, size, src_mb, input_pic->y_stride, predictor, size);
-
-                            tpl_fwd_txfm(src_diff, size, coeff, tx_size, 8);
-
-                            intra_cost = (int64_t)svt_aom_satd(coeff, size * size);
-                        }
-
-                        if (intra_cost < best_intra_cost) {
-                            best_mode       = ois_intra_mode;
-                            best_intra_cost = intra_cost;
-                            best_intra_mode = (PREDICTION_MODE)ois_intra_mode;
-                        }
-                    }
+                if (intra_cost < best_intra_cost) {
+                    best_mode       = ois_intra_mode;
+                    best_intra_cost = intra_cost;
+                    best_intra_mode = (PREDICTION_MODE)ois_intra_mode;
                 }
             }
         }
@@ -729,71 +733,41 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
 
                 Mv best_mv = {{x_curr_mv, y_curr_mv}};
 
+                tpl_load_ref_patch(
+                    ref_pic_ptr, (int)mb_origin_x + (x_curr_mv >> 3), (int)mb_origin_y + (y_curr_mv >> 3), size, patch);
+                MV rel_mv = {0, 0};
                 if (pcs->tpl_ctrls.subpel_depth != FULL_PEL) {
-                    tpl_subpel_search(
-                        pcs, ref_pic_ptr, input_pic, &xd, mb_origin_x, mb_origin_y, bsize, &best_mv, qIndex);
+                    // AVM sub-pel search, kept inside the full-pel clamp above
+                    SubpelMvLimits limits;
+                    limits.col_min = AOMMAX(-16, (-TPL_PAD - (int)mb_origin_x) * 8 - x_curr_mv);
+                    limits.col_max = AOMMIN(
+                        16, ((TPL_PAD + (int)ref_pic_ptr->max_width - 1) - ((int)mb_origin_x + bsize)) * 8 - x_curr_mv);
+                    limits.row_min = AOMMAX(-16, (-TPL_PAD - (int)mb_origin_y) * 8 - y_curr_mv);
+                    limits.row_max = AOMMIN(
+                        16, ((TPL_PAD + (int)ref_pic_ptr->max_height - 1) - ((int)mb_origin_y + bsize)) * 8 - y_curr_mv);
+                    rel_mv = tpl_av2_subpel_search(
+                        pcs->av2_cm, tpl_xd, &pcs->tpl_ctrls, vfp, patch, src16, size, &limits);
+                    best_mv.x += rel_mv.col;
+                    best_mv.y += rel_mv.row;
                 }
-                int32_t ref_origin_index = ((int32_t)mb_origin_x + (best_mv.x / 8)) +
-                    ((int32_t)mb_origin_y + (best_mv.y / 8)) * (int32_t)ref_pic_ptr->y_stride;
 
-                // Need to do compensation for subpel, otherwise, can get pixels directly from REF picture
-                uint8_t subpel_mv = (best_mv.x & 0x7 || best_mv.y & 0x7);
-                if (subpel_mv) {
-                    DECLARE_ALIGNED(32, uint16_t, tmp_dst_y[MAX_TPL_SAMPLES_PER_BLOCK]);
-                    DECLARE_ALIGNED(16, uint8_t, seg_mask[2 * MAX_TPL_SAMPLES_PER_BLOCK]);
-                    ConvolveParams conv_params_y = SV1_get_conv_params_no_round(
-                        0, 0, 0, tmp_dst_y, MAX_TPL_SIZE, 0 /*is_compound*/, 8 /*bit_depth*/);
-
-                    svt_aom_enc_make_inter_predictor(scs,
-                                                     ref_pic_ptr->y_buffer,
-                                                     NULL, // src_ptr_2b,
-                                                     NULL, // packed_ref_buf
-                                                     compensated_blk,
-                                                     (int16_t)mb_origin_y,
-                                                     (int16_t)mb_origin_x,
-                                                     best_mv,
-                                                     &scs->sf_identity,
-                                                     &conv_params_y,
-                                                     0, // interp_filters
-                                                     0, // interinter_comp
-                                                     seg_mask,
-                                                     ref_pic_ptr->width,
-                                                     ref_pic_ptr->height,
-                                                     bsize, // bwidth
-                                                     bsize, // bheight
-                                                     block_size,
-                                                     &xd,
-                                                     ref_pic_ptr->y_stride,
-                                                     size,
-                                                     0,
-                                                     0, // ss_y,
-                                                     0, // ss_x,
-                                                     8, // Always use 8bit for now
-                                                     0, // use_intrabc,
-                                                     0,
-                                                     false, // is16bit
-                                                     false, // is_wm
-                                                     NULL); // wm_params
+                // Prediction: AVM filter for sub-pel, else straight from the patch
+                const uint16_t* pred;
+                int             pred_stride;
+                if (rel_mv.row || rel_mv.col) {
+                    tpl_av2_inter_pred(&sf, patch, rel_mv, size, bd, pred16);
+                    pred        = pred16;
+                    pred_stride = size;
+                } else {
+                    pred        = patch + TPL_INTER_MARGIN * TPL_INTER_STRIDE + TPL_INTER_MARGIN;
+                    pred_stride = TPL_INTER_STRIDE;
                 }
 
                 if (pcs->tpl_ctrls.use_sad_in_src_search) {
-                    inter_cost = svt_nxm_sad_kernel(
-                        src_mb,
-                        input_pic->y_stride,
-                        subpel_mv ? compensated_blk : ref_pic_ptr->y_buffer + ref_origin_index,
-                        subpel_mv ? size : ref_pic_ptr->y_stride,
-                        size,
-                        size);
+                    inter_cost = vfp->sdf(src16, size, pred, pred_stride);
                 } else {
-                    svt_aom_subtract_block(size,
-                                           size,
-                                           src_diff,
-                                           size,
-                                           src_mb,
-                                           input_pic->y_stride,
-                                           subpel_mv ? compensated_blk : ref_pic_ptr->y_buffer + ref_origin_index,
-                                           subpel_mv ? size : ref_pic_ptr->y_stride);
-                    tpl_fwd_txfm(src_diff, size, coeff, tx_size, 8);
+                    avm_highbd_subtract_block(size, size, src_diff, size, src16, size, pred, pred_stride, bd);
+                    tpl_fwd_txfm(src_diff, size, coeff, tx_size, bd);
 
                     inter_cost = (int64_t)svt_aom_satd(coeff, size * size);
                 }
@@ -801,6 +775,10 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
                 if (inter_cost < best_inter_cost) {
                     if (!pcs->tpl_ctrls.use_sad_in_src_search) {
                         svt_memcpy(best_coeff, coeff, sizeof(best_coeff));
+                    } else {
+                        for (uint32_t i = 0; i < size; i++) {
+                            memcpy(best_pred16 + i * size, pred + i * pred_stride, size * sizeof(*pred));
+                        }
                     }
 
                     best_ref_poc    = pcs->tpl_data.tpl_ref_ds_ptr_array[ref].picture_number;
@@ -814,62 +792,11 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
                 uint16_t eob = 0;
 
                 if (pcs->tpl_ctrls.use_sad_in_src_search) {
-                    ref_pic_ptr              = pcs->tpl_data.tpl_ref_ds_ptr_array[best_rf_idx].picture_ptr;
-                    int32_t ref_origin_index = ((int32_t)mb_origin_x + (final_best_mv.x >> 3)) +
-                        ((int32_t)mb_origin_y + (final_best_mv.y >> 3)) * (int32_t)ref_pic_ptr->y_stride;
-                    // Need to do compensation for subpel, otherwise, can get pixels directly from REF picture
-                    uint8_t subpel_mv = (final_best_mv.x & 0x7 || final_best_mv.y & 0x7);
-                    if (subpel_mv) {
-                        DECLARE_ALIGNED(32, uint16_t, tmp_dst_y[MAX_TPL_SAMPLES_PER_BLOCK]);
-                        DECLARE_ALIGNED(16, uint8_t, seg_mask[2 * MAX_TPL_SAMPLES_PER_BLOCK]);
-                        ConvolveParams conv_params_y = SV1_get_conv_params_no_round(
-                            0, 0, 0, tmp_dst_y, MAX_TPL_SIZE, 0 /*is_compound*/, 8 /*bit_depth*/);
-
-                        svt_aom_enc_make_inter_predictor(scs,
-                                                         ref_pic_ptr->y_buffer,
-                                                         NULL, // src_ptr_2b,
-                                                         NULL, // packed_ref_buf
-                                                         compensated_blk,
-                                                         (int16_t)mb_origin_y,
-                                                         (int16_t)mb_origin_x,
-                                                         final_best_mv, //best_mv,
-                                                         &scs->sf_identity,
-                                                         &conv_params_y,
-                                                         0, // interp_filters
-                                                         0, // interinter_comp
-                                                         seg_mask,
-                                                         ref_pic_ptr->width,
-                                                         ref_pic_ptr->height,
-                                                         bsize, // bwidth
-                                                         bsize, // bheight
-                                                         block_size,
-                                                         &xd,
-                                                         ref_pic_ptr->y_stride,
-                                                         size,
-                                                         0,
-                                                         0, // ss_y,
-                                                         0, // ss_x,
-                                                         8, // Always use 8bit for now
-                                                         0, // use_intrabc,
-                                                         0,
-                                                         false, // is16bit
-                                                         false, // is_wm
-                                                         NULL); // wm_params
-                    }
-
-                    svt_aom_subtract_block(size,
-                                           size,
-                                           src_diff,
-                                           size,
-                                           src_mb,
-                                           input_pic->y_stride,
-                                           subpel_mv ? compensated_blk : ref_pic_ptr->y_buffer + ref_origin_index,
-                                           subpel_mv ? size : ref_pic_ptr->y_stride);
-
-                    tpl_fwd_txfm(src_diff, size, best_coeff, tx_size, 8);
+                    avm_highbd_subtract_block(size, size, src_diff, size, src16, size, best_pred16, size, bd);
+                    tpl_fwd_txfm(src_diff, size, best_coeff, tx_size, bd);
                 }
 
-                get_quantize_error(&mb_plane, 8, best_coeff, qcoeff, dqcoeff, tx_size, &eob, &recon_error, &sse);
+                get_quantize_error(&mb_plane, bd, best_coeff, qcoeff, dqcoeff, tx_size, &eob, &recon_error, &sse);
 
                 int64_t rate_cost    = pcs->tpl_ctrls.compute_rate ? rate_estimator(qcoeff, eob, tx_size) : 0;
                 tpl_stats.srcrf_rate = rate_cost << TPL_RATE_SCALE_LOG2;
@@ -905,7 +832,7 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
         //Recon path
         if (best_mode == SV1_NEWMV) {
             // inter recon with rec_picture as reference pic
-            uint64_t ref_poc       = best_ref_poc;
+            uint64_t ref_poc = best_ref_poc;
 
             if (pcs->tpl_data.ref_in_slide_window[best_rf_idx]) {
                 uint32_t ref_frame_idx = 0;
@@ -917,107 +844,48 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
             } else {
                 ref_pic_ptr = (PictureBufferDesc*)pcs->tpl_data.tpl_ref_ds_ptr_array[best_rf_idx].picture_ptr;
             }
-
-            int32_t ref_origin_index = ((int32_t)mb_origin_x + (final_best_mv.x >> 3)) +
-                ((int32_t)mb_origin_y + (final_best_mv.y >> 3)) * (int32_t)ref_pic_ptr->y_stride;
-            // REDO COMPENSATION WITH REF PIC (INSTEAD OF REF BEING THE SRC PIC)
-            // Need to do compensation for subpel, otherwise, can get pixels directly from RECON picture
-            uint8_t subpel_mv = (final_best_mv.x & 0x7 || final_best_mv.y & 0x7);
-            if (subpel_mv) {
-                DECLARE_ALIGNED(32, uint16_t, tmp_dst_y[MAX_TPL_SAMPLES_PER_BLOCK]);
-                DECLARE_ALIGNED(16, uint8_t, seg_mask[2 * MAX_TPL_SAMPLES_PER_BLOCK]);
-                ConvolveParams conv_params_y = SV1_get_conv_params_no_round(
-                    0, 0, 0, tmp_dst_y, MAX_TPL_SIZE, 0 /*is_compound*/, 8 /*bit_depth*/);
-
-                svt_aom_enc_make_inter_predictor(scs,
-                                                 ref_pic_ptr->y_buffer,
-                                                 NULL, // src_ptr_2b,
-                                                 NULL, // packed_ref_buf
-                                                 dst_buffer,
-                                                 (int16_t)mb_origin_y,
-                                                 (int16_t)mb_origin_x,
-                                                 final_best_mv,
-                                                 &scs->sf_identity,
-                                                 &conv_params_y,
-                                                 0, // interp_filters
-                                                 0, // interinter_comp
-                                                 seg_mask,
-                                                 ref_pic_ptr->width,
-                                                 ref_pic_ptr->height,
-                                                 bsize, // bwidth
-                                                 bsize, // bheight
-                                                 block_size,
-                                                 &xd,
-                                                 ref_pic_ptr->y_stride,
-                                                 dst_buffer_stride,
-                                                 0,
-                                                 0, // ss_y,
-                                                 0, // ss_x,
-                                                 8, // Always 8bit,
-                                                 0, // use_intrabc,
-                                                 0,
-                                                 false, // is16bit
-                                                 false, // is_wm
-                                                 NULL); // wm_params
-            } else {
-                for (int i = 0; i < (int)size; ++i) {
-                    svt_memcpy(dst_buffer + i * dst_buffer_stride,
-                               ref_pic_ptr->y_buffer + ref_origin_index + i * ref_pic_ptr->y_stride,
-                               sizeof(uint8_t) * (size));
-                }
-            }
+            tpl_inter_pred_from_ref(ref_pic_ptr, &sf, mb_origin_x, mb_origin_y, size, final_best_mv, bd, patch, dst16);
         } else {
-            // intra recon
-
-            uint8_t* above_row;
-            uint8_t* left_col;
-            DECLARE_ALIGNED(MAX_TPL_SIZE, uint8_t, left_data[MAX_TX_SIZE * 2 + MAX_TPL_SIZE * 2]);
-            DECLARE_ALIGNED(MAX_TPL_SIZE, uint8_t, above_data[MAX_TX_SIZE * 2 + MAX_TPL_SIZE * 2]);
-
-            above_row = above_data + MAX_TPL_SIZE;
-            left_col  = left_data + MAX_TPL_SIZE;
-
-            uint8_t* recon_buffer = recon_pic->y_buffer;
-
-            svt_aom_update_neighbor_samples_array_open_loop_mb_recon(1, // use_top_righ_bottom_left
-                                                                     1, // update_top_neighbor
-                                                                     above_row - 1,
-                                                                     left_col - 1,
-                                                                     recon_buffer,
-                                                                     dst_buffer_stride,
-                                                                     mb_origin_x,
-                                                                     mb_origin_y,
-                                                                     size,
-                                                                     size,
-                                                                     input_pic->width,
-                                                                     input_pic->height);
+            // intra recon; the intra search already loaded the recon neighbours
+            if (disable_intra_pred || !intra_use_recon_neighbours) {
+                tpl_intra_neighbors(recon_pic,
+                                    mb_origin_x,
+                                    mb_origin_y,
+                                    size,
+                                    input_pic->width,
+                                    input_pic->height,
+                                    bd,
+                                    above16,
+                                    left16);
+            }
             tpl_av2_intra_pred(pcs->av2_cm,
+                               bd,
                                intra_dc_sad_path ? DC_PRED : best_intra_mode,
-                               tx_size_array[dispenser_search_level],
+                               tx_size,
                                mb_origin_x,
                                mb_origin_y,
                                input_pic->width,
                                input_pic->height,
-                               above_row - 1,
-                               left_col - 1,
-                               dst_buffer,
-                               dst_buffer_stride);
+                               above16,
+                               left16,
+                               dst16,
+                               size);
         }
 
-        svt_aom_subtract_block(
-            size, size, src_diff, size, src_mb, input_pic->y_stride, dst_buffer, dst_buffer_stride);
-        tpl_fwd_txfm(src_diff, size, coeff, tx_size, 8);
+        avm_highbd_subtract_block(size, size, src_diff, size, src16, size, dst16, size, bd);
+        tpl_fwd_txfm(src_diff, size, coeff, tx_size, bd);
 
         uint16_t eob = 0;
 
-        get_quantize_error(&mb_plane, 8, coeff, qcoeff, dqcoeff, tx_size, &eob, &recon_error, &sse);
+        get_quantize_error(&mb_plane, bd, coeff, qcoeff, dqcoeff, tx_size, &eob, &recon_error, &sse);
         int64_t rate_cost = pcs->tpl_ctrls.compute_rate ? rate_estimator(qcoeff, eob, tx_size) : 0;
 
         if (!disable_intra_pred || (pcs->tpl_data.is_ref)) {
             if (eob) {
-                tpl_inv_txfm_8bit(dqcoeff, dst_buffer, dst_buffer_stride, size, size, tx_size, eob);
+                tpl_inv_txfm(dqcoeff, dst16, size, tx_size, eob, bd);
             }
         }
+        tpl_store_block(recon_pic, mb_origin_x, mb_origin_y, size, dst16);
 
         tpl_stats.recrf_dist = recon_error << TPL_DEP_COST_SCALE_LOG2;
         tpl_stats.recrf_rate = rate_cost << TPL_RATE_SCALE_LOG2;
@@ -1164,7 +1032,7 @@ static bool assign_tpl_segments(EncDecSegments* segmentPtr, uint16_t* segmentInO
 }
 
 static void tpl_dispenser_st(EncodeContext* enc_ctx, SequenceControlSet* scs, PictureParentControlSet* pcs,
-                             int32_t frame_idx, int32_t q_index) {
+                             int32_t frame_idx, int32_t q_index, MACROBLOCKD* tpl_xd) {
     for (uint32_t sb_index = 0; sb_index < pcs->b64_total_count; ++sb_index) {
         tpl_mc_flow_dispenser_sb_generic(enc_ctx,
                                          scs,
@@ -1172,7 +1040,8 @@ static void tpl_dispenser_st(EncodeContext* enc_ctx, SequenceControlSet* scs, Pi
                                          frame_idx,
                                          sb_index,
                                          q_index,
-                                         is_b64_complete(pcs, sb_index) ? pcs->tpl_ctrls.dispenser_search_level : 0);
+                                         is_b64_complete(pcs, sb_index) ? pcs->tpl_ctrls.dispenser_search_level : 0,
+                                         tpl_xd);
     }
 }
 
@@ -1189,8 +1058,9 @@ static void tpl_mc_flow_dispenser(EncodeContext* enc_ctx, SequenceControlSet* sc
     // AVM: every TPL frame uses the leaf-frame q
     int32_t qIndex = scs->static_config.qp;
 
-    const int max_qindex = MAXQ;
-    qIndex               = AOMMIN(max_qindex, qIndex);
+    const SvtBitDepth bit_depth  = (SvtBitDepth)scs->static_config.encoder_bit_depth;
+    const int         max_qindex = MAXQ_FOR_GIVEN_BIT_DEPTH(bit_depth);
+    qIndex                       = AOMMIN(max_qindex, qIndex);
 
 #if !AVM_TPL_Q
 	static const double delta_rate_new[7][6] = {
@@ -1202,10 +1072,10 @@ static void tpl_mc_flow_dispenser(EncodeContext* enc_ctx, SequenceControlSet* sc
 		{0.35, 0.6, 0.8, 0.9, 0.95, 1.0} //6L
 	};
 	double q_val;
-	q_val = svt_av2_convert_qindex_to_q(qIndex, SVT_EIGHT_BIT);
+	q_val = svt_av2_convert_qindex_to_q(qIndex, bit_depth);
 	int32_t delta_qindex;
 	if (pcs->tpl_data.tpl_slice_type == I_SLICE) {
-		delta_qindex = svt_av2_compute_qdelta(q_val, q_val * 0.25, 0, max_qindex, SVT_EIGHT_BIT);
+		delta_qindex = svt_av2_compute_qdelta(q_val, q_val * 0.25, 0, max_qindex, bit_depth);
 	}
 	else {
 		delta_qindex = svt_av2_compute_qdelta(
@@ -1213,13 +1083,17 @@ static void tpl_mc_flow_dispenser(EncodeContext* enc_ctx, SequenceControlSet* sc
 			q_val * delta_rate_new[pcs->hierarchical_levels][pcs->tpl_data.tpl_temporal_layer_index],
 			0,
 			max_qindex,
-			SVT_EIGHT_BIT);
+			bit_depth);
 	}
 	qIndex = (qIndex + delta_qindex);
 #endif
 
     const int rdmult = av2_compute_rd_mult_based_on_qindex_bit_depth(
-        pcs->av2_cm, qIndex, 1, pcs->scs->static_config.pred_structure == LOW_DELAY ? 0 : 1, SVT_EIGHT_BIT);
+        pcs->av2_cm,
+        qIndex,
+        1,
+        pcs->scs->static_config.pred_structure == LOW_DELAY ? 0 : 1,
+        scs->static_config.encoder_bit_depth);
 #if AVM_TPL_Q
     *base_rdmult = rdmult / 6;
 #else
@@ -1232,7 +1106,7 @@ static void tpl_mc_flow_dispenser(EncodeContext* enc_ctx, SequenceControlSet* sc
 
 #if CONFIG_SINGLE_THREAD_KERNEL
         if (scs->lp == 1) {
-            tpl_dispenser_st(enc_ctx, scs, pcs, frame_idx, qIndex);
+            tpl_dispenser_st(enc_ctx, scs, pcs, frame_idx, qIndex, context_ptr->tpl_xd);
         } else
 #endif
         {
@@ -1259,12 +1133,21 @@ static void tpl_mc_flow_dispenser(EncodeContext* enc_ctx, SequenceControlSet* sc
     }
 
     // padding current recon picture
-    svt_aom_generate_padding(recon_pic->y_buffer,
-                             recon_pic->y_stride,
-                             recon_pic->width,
-                             recon_pic->height,
-                             recon_pic->border,
-                             recon_pic->border);
+    if (recon_pic->packed_flag) {
+        svt_aom_generate_padding16_bit((uint16_t*)recon_pic->y_buffer,
+                                       recon_pic->y_stride,
+                                       recon_pic->width,
+                                       recon_pic->height,
+                                       recon_pic->border,
+                                       recon_pic->border);
+    } else {
+        svt_aom_generate_padding(recon_pic->y_buffer,
+                                 recon_pic->y_stride,
+                                 recon_pic->width,
+                                 recon_pic->height,
+                                 recon_pic->border,
+                                 recon_pic->border);
+    }
 
     return;
 }
@@ -1765,7 +1648,8 @@ SvtErrorType svt_aom_tpl_disp_kernel_iter(void* context) {
                         frame_idx,
                         context_ptr->sb_index,
                         in_results_ptr->qIndex,
-                        is_b64_complete(pcs, context_ptr->sb_index) ? pcs->tpl_ctrls.dispenser_search_level : 0);
+                        is_b64_complete(pcs, context_ptr->sb_index) ? pcs->tpl_ctrls.dispenser_search_level : 0,
+                        context_ptr->tpl_xd);
                     context_ptr->coded_sb_count++;
                 }
 
@@ -1787,7 +1671,7 @@ SvtErrorType svt_aom_tpl_disp_kernel_iter(void* context) {
         }
     } else {
         // Tiles path does not suupport segments
-        tpl_dispenser_st(pcs->scs->enc_ctx, scs, pcs, frame_idx, in_results_ptr->qIndex);
+        tpl_dispenser_st(pcs->scs->enc_ctx, scs, pcs, frame_idx, in_results_ptr->qIndex, context_ptr->tpl_xd);
         svt_post_semaphore(pcs->tpl_disp_done_semaphore);
     }
         svt_release_object(in_results_wrapper_ptr);
