@@ -343,7 +343,8 @@ static void set_tpl_params(PictureParentControlSet* pcs, uint8_t tpl_level) {
         tpl_ctrls->intra_use_recon_neighbours = 1;
         tpl_ctrls->use_sad_in_src_search   = 0;
         tpl_ctrls->dispenser_search_level  = 0;
-        tpl_ctrls->subpel_depth            = FULL_PEL;
+        tpl_ctrls->subpel_depth            = EIGHTH_PEL;
+        tpl_ctrls->subpel_search_type      = USE_2_TAPS;
         break;
     case 1:
         tpl_ctrls->compute_rate            = 1;
@@ -352,7 +353,8 @@ static void set_tpl_params(PictureParentControlSet* pcs, uint8_t tpl_level) {
         tpl_ctrls->intra_use_recon_neighbours = 1;
         tpl_ctrls->use_sad_in_src_search   = 0;
         tpl_ctrls->dispenser_search_level  = 0;
-        tpl_ctrls->subpel_depth            = QUARTER_PEL;
+        tpl_ctrls->subpel_depth            = EIGHTH_PEL;
+        tpl_ctrls->subpel_search_type      = USE_2_TAPS;
         break;
     case 2:
         tpl_ctrls->compute_rate            = 0;
@@ -361,7 +363,8 @@ static void set_tpl_params(PictureParentControlSet* pcs, uint8_t tpl_level) {
         tpl_ctrls->intra_use_recon_neighbours = 1;
         tpl_ctrls->use_sad_in_src_search   = 1;
         tpl_ctrls->dispenser_search_level  = 0;
-        tpl_ctrls->subpel_depth            = QUARTER_PEL;
+        tpl_ctrls->subpel_depth            = EIGHTH_PEL;
+        tpl_ctrls->subpel_search_type      = USE_2_TAPS;
         break;
     case 3:
         tpl_ctrls->compute_rate            = 0;
@@ -370,7 +373,8 @@ static void set_tpl_params(PictureParentControlSet* pcs, uint8_t tpl_level) {
         tpl_ctrls->intra_use_recon_neighbours = 1;
         tpl_ctrls->use_sad_in_src_search   = 1;
         tpl_ctrls->dispenser_search_level  = 0;
-        tpl_ctrls->subpel_depth            = QUARTER_PEL;
+        tpl_ctrls->subpel_depth            = EIGHTH_PEL;
+        tpl_ctrls->subpel_search_type      = USE_2_TAPS;
         break;
     case 4:
         tpl_ctrls->compute_rate            = 0;
@@ -379,7 +383,8 @@ static void set_tpl_params(PictureParentControlSet* pcs, uint8_t tpl_level) {
         tpl_ctrls->intra_use_recon_neighbours = 1;
         tpl_ctrls->use_sad_in_src_search   = 1;
         tpl_ctrls->dispenser_search_level  = 0;
-        tpl_ctrls->subpel_depth            = FULL_PEL;
+        tpl_ctrls->subpel_depth            = EIGHTH_PEL;
+        tpl_ctrls->subpel_search_type      = USE_2_TAPS;
         break;
     case 5:
         tpl_ctrls->compute_rate            = 0;
@@ -388,7 +393,8 @@ static void set_tpl_params(PictureParentControlSet* pcs, uint8_t tpl_level) {
         tpl_ctrls->intra_use_recon_neighbours = 1;
         tpl_ctrls->use_sad_in_src_search   = 1;
         tpl_ctrls->dispenser_search_level  = 1;
-        tpl_ctrls->subpel_depth            = FULL_PEL;
+        tpl_ctrls->subpel_depth            = EIGHTH_PEL;
+        tpl_ctrls->subpel_search_type      = USE_2_TAPS;
         break;
     default:
         assert(0);

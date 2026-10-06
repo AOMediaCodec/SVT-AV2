@@ -426,7 +426,7 @@ static void tpl_subpel_search(PictureParentControlSet* pcs, PictureBufferDesc* r
     SV1_SUBPEL_MOTION_SEARCH_PARAMS  ms_params_struct;
     SV1_SUBPEL_MOTION_SEARCH_PARAMS* ms_params = &ms_params_struct;
 
-    ms_params->allow_hp       = 0; // Allow MAX QUARTER_PEL because the frame MV precision is not set yet
+    ms_params->allow_hp       = 1;
     ms_params->forced_stop    = pcs->tpl_ctrls.subpel_depth;
     ms_params->iters_per_step = 2; // Maximum number of steps in logarithmic subpel search before giving up. [1, 2]
 
@@ -451,7 +451,7 @@ static void tpl_subpel_search(PictureParentControlSet* pcs, PictureBufferDesc* r
 
     // Subpel variance params
     ms_params->var_params.vfp                = &svt_aom_mefn_ptr[block_size];
-    ms_params->var_params.subpel_search_type = USE_4_TAPS;
+    ms_params->var_params.subpel_search_type = pcs->tpl_ctrls.subpel_search_type;
     ms_params->var_params.w                  = block_size_wide[block_size];
     ms_params->var_params.h                  = block_size_high[block_size];
 

@@ -581,10 +581,12 @@ typedef struct TplControls {
     // syntheszier block size, support 8x8 and 16x16 for now. NOTE: this field must be modified
     // inside the get_ function, as it is linked to memory allocation at init time
     uint8_t synth_blk_size;
-    // max subpel depth to search for TPL; FULL_PEL corresponds to subpel off in TPL, QUARTER_PEL is
+    // max subpel depth to search for TPL; FULL_PEL corresponds to subpel off in TPL, EIGHTH_PEL is
     // the max precision for TPL subpel
     SUBPEL_FORCE_STOP
     subpel_depth;
+    // Sub-pel search filter: USE_2_TAPS, USE_4_TAPS, USE_8_TAPS
+    uint8_t subpel_search_type;
     // Specifies the subpel accuracy for diagonal position(s)
 } TplControls;
 
