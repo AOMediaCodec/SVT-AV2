@@ -1287,7 +1287,6 @@ void svt_aom_full_cost(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* ca
 
                 cand_bf->cand->transform_type_uv = DCT_DCT;
                 //memset(cand_bf->cand->transform_type, DCT_DCT, 16 * sizeof(cand_bf->cand->transform_type[0]));
-                memset(&cand_bf->eob, 0, sizeof(EobData));
                 memset(cand_bf->eob_per_tx, 0, sizeof(cand_bf->eob_per_tx));
                 // A skip_txfm block hands an all-zero entropy context to its neighbors (see
                 // av2_reset_entropy_context() on the entropy coding side), not the one its encode left.

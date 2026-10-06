@@ -1383,7 +1383,7 @@ void svt_aom_full_loop_uv(PictureControlSet* pcs, ModeDecisionContext* ctx, Mode
                                           chroma_qindex,
                                           seg_qindex,
                                           tx_size_uv,
-                                          &cand_bf->eob.u[txb_itr],
+                                          &cand_bf->eob_per_tx[AVM_PLANE_U][txb_itr],
                                           COMPONENT_CHROMA_CB,
                                           ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT,
                                           cand_bf->cand->transform_type_uv,
@@ -1394,7 +1394,7 @@ void svt_aom_full_loop_uv(PictureControlSet* pcs, ModeDecisionContext* ctx, Mode
                                           false);
 
             if (is_full_loop && ctx->mds_do_spatial_sse) {
-                uint32_t cb_has_coeff = cand_bf->eob.u[txb_itr] > 0;
+                uint32_t cb_has_coeff = cand_bf->eob_per_tx[AVM_PLANE_U][txb_itr] > 0;
 
                 if (cb_has_coeff) {
                     svt_aom_inv_transform_recon_wrapper(pcs,
@@ -1411,7 +1411,7 @@ void svt_aom_full_loop_uv(PictureControlSet* pcs, ModeDecisionContext* ctx, Mode
                                                         tx_size_uv,
                                                         cand_bf->cand->transform_type_uv,
                                                         PLANE_TYPE_UV,
-                                                        (uint32_t)cand_bf->eob.u[txb_itr]);
+                                                        (uint32_t)cand_bf->eob_per_tx[AVM_PLANE_U][txb_itr]);
                 } else {
                     svt_av2_picture_copy_cb(cand_bf->pred,
                                             tu_cb_origin_index,
@@ -1522,7 +1522,7 @@ void svt_aom_full_loop_uv(PictureControlSet* pcs, ModeDecisionContext* ctx, Mode
                     bwidth,
                     bheight,
                     txb_full_distortion[DIST_SSD][1],
-                    cand_bf->eob.u[txb_itr]);
+                    cand_bf->eob_per_tx[AVM_PLANE_U][txb_itr]);
 
                 const int32_t chroma_shift = (MAX_TX_SCALE - av1_get_tx_scale_tab[tx_size_uv]) * 2;
                 txb_full_distortion[DIST_SSD][1][DIST_CALC_RESIDUAL] = RIGHT_SIGNED_SHIFT(
@@ -1530,7 +1530,7 @@ void svt_aom_full_loop_uv(PictureControlSet* pcs, ModeDecisionContext* ctx, Mode
                 txb_full_distortion[DIST_SSD][1][DIST_CALC_PREDICTION] = RIGHT_SIGNED_SHIFT(
                     txb_full_distortion[DIST_SSD][1][DIST_CALC_PREDICTION], chroma_shift);
             }
-            cand_bf->u_has_coeff |= (cand_bf->eob.u[txb_itr] != 0);
+            cand_bf->u_has_coeff |= (cand_bf->eob_per_tx[AVM_PLANE_U][txb_itr] != 0);
             cb_full_distortion[DIST_SSIM][DIST_CALC_RESIDUAL] += txb_full_distortion[DIST_SSIM][1][DIST_CALC_RESIDUAL];
             cb_full_distortion[DIST_SSIM][DIST_CALC_PREDICTION] +=
                 txb_full_distortion[DIST_SSIM][1][DIST_CALC_PREDICTION];
@@ -1583,7 +1583,7 @@ void svt_aom_full_loop_uv(PictureControlSet* pcs, ModeDecisionContext* ctx, Mode
                                           chroma_qindex,
                                           seg_qindex,
                                           tx_size_uv,
-                                          &cand_bf->eob.v[txb_itr],
+                                          &cand_bf->eob_per_tx[AVM_PLANE_V][txb_itr],
                                           COMPONENT_CHROMA_CR,
                                           ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT,
                                           cand_bf->cand->transform_type_uv,
@@ -1593,7 +1593,7 @@ void svt_aom_full_loop_uv(PictureControlSet* pcs, ModeDecisionContext* ctx, Mode
                                           full_lambda,
                                           false);
             if (is_full_loop && ctx->mds_do_spatial_sse) {
-                uint32_t cr_has_coeff = cand_bf->eob.v[txb_itr] > 0;
+                uint32_t cr_has_coeff = cand_bf->eob_per_tx[AVM_PLANE_V][txb_itr] > 0;
 
                 if (cr_has_coeff) {
                     svt_aom_inv_transform_recon_wrapper(pcs,
@@ -1610,7 +1610,7 @@ void svt_aom_full_loop_uv(PictureControlSet* pcs, ModeDecisionContext* ctx, Mode
                                                         tx_size_uv,
                                                         cand_bf->cand->transform_type_uv,
                                                         PLANE_TYPE_UV,
-                                                        (uint32_t)cand_bf->eob.v[txb_itr]);
+                                                        (uint32_t)cand_bf->eob_per_tx[AVM_PLANE_V][txb_itr]);
                 } else {
                     svt_av2_picture_copy_cr(cand_bf->pred,
                                             tu_cb_origin_index,
@@ -1720,7 +1720,7 @@ void svt_aom_full_loop_uv(PictureControlSet* pcs, ModeDecisionContext* ctx, Mode
                     bwidth,
                     bheight,
                     txb_full_distortion[DIST_SSD][2],
-                    cand_bf->eob.v[txb_itr]);
+                    cand_bf->eob_per_tx[AVM_PLANE_V][txb_itr]);
 
                 const int32_t chroma_shift = (MAX_TX_SCALE - av1_get_tx_scale_tab[tx_size_uv]) * 2;
                 txb_full_distortion[DIST_SSD][2][DIST_CALC_RESIDUAL] = RIGHT_SIGNED_SHIFT(
@@ -1728,7 +1728,7 @@ void svt_aom_full_loop_uv(PictureControlSet* pcs, ModeDecisionContext* ctx, Mode
                 txb_full_distortion[DIST_SSD][2][DIST_CALC_PREDICTION] = RIGHT_SIGNED_SHIFT(
                     txb_full_distortion[DIST_SSD][2][DIST_CALC_PREDICTION], chroma_shift);
             }
-            cand_bf->v_has_coeff |= (cand_bf->eob.v[txb_itr] != 0);
+            cand_bf->v_has_coeff |= (cand_bf->eob_per_tx[AVM_PLANE_V][txb_itr] != 0);
             cr_full_distortion[DIST_SSIM][DIST_CALC_RESIDUAL] += txb_full_distortion[DIST_SSIM][2][DIST_CALC_RESIDUAL];
             cr_full_distortion[DIST_SSIM][DIST_CALC_PREDICTION] +=
                 txb_full_distortion[DIST_SSIM][2][DIST_CALC_PREDICTION];
@@ -1755,8 +1755,8 @@ void svt_aom_full_loop_uv(PictureControlSet* pcs, ModeDecisionContext* ctx, Mode
                                         txb_1d_offset,
                                         cand_bf->quant,
                                         0 /*y_eob, unused for CHROMA-ONLY*/,
-                                        cand_bf->eob.u[txb_itr],
-                                        cand_bf->eob.v[txb_itr],
+                                        cand_bf->eob_per_tx[AVM_PLANE_U][txb_itr],
+                                        cand_bf->eob_per_tx[AVM_PLANE_V][txb_itr],
                                         &y_txb_coeff_bits,
                                         &cb_txb_coeff_bits,
                                         &cr_txb_coeff_bits,

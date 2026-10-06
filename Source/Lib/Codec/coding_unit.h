@@ -124,11 +124,6 @@ typedef struct IntraBcContext {
     uint8_t approx_inter_rate;
 } IntraBcContext;
 
-typedef struct EobData {
-    uint16_t u[MAX_TXB_COUNT_UV];
-    uint16_t v[MAX_TXB_COUNT_UV];
-} EobData;
-
 // Maximum number of transform blocks in one plane of a coding block: a 128x128 block holds
 // four 64x64 units, each of which may be split into up to MAX_TX_PARTITIONS transforms.
 #define MAX_TXBS_PER_BLOCK (4 * MAX_TX_PARTITIONS)
