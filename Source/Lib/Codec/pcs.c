@@ -1336,8 +1336,8 @@ static SvtErrorType picture_parent_control_set_ctor(PictureParentControlSet* obj
 static void me_dctor(Ptr p) {
     MotionEstimationData* obj = (MotionEstimationData*)p;
     SVT_FREE_2D(obj->me_results);
-    if (obj->tpl_stats) {
-        SVT_FREE_2D(obj->tpl_stats);
+    if (obj->tpl_frame.tpl_stats_ptr) {
+        SVT_FREE_ARRAY(obj->tpl_frame.tpl_stats_ptr);
     }
     if (obj->tpl_beta) {
         SVT_FREE_ARRAY(obj->tpl_beta);
@@ -1412,8 +1412,8 @@ static SvtErrorType me_ctor(MotionEstimationData* object_ptr, Ptr object_init_da
             adaptive_picture_width_in_mb  = (uint16_t)((init_data_ptr->picture_width + 31) / 32);
             adaptive_picture_height_in_mb = (uint16_t)((init_data_ptr->picture_height + 31) / 32);
         }
-        SVT_MALLOC_2D(
-            object_ptr->tpl_stats, (uint32_t)((adaptive_picture_width_in_mb) * (adaptive_picture_height_in_mb)), 1);
+        SVT_MALLOC_ARRAY(object_ptr->tpl_frame.tpl_stats_ptr,
+                         (uint32_t)((adaptive_picture_width_in_mb) * (adaptive_picture_height_in_mb)));
         if (init_data_ptr->tpl_lad_mg > 0) {
             SVT_MALLOC_ARRAY(object_ptr->tpl_src_stats_buffer,
                              (uint32_t)picture_width_in_mb * (uint32_t)picture_height_in_mb);
@@ -1426,7 +1426,7 @@ static SvtErrorType me_ctor(MotionEstimationData* object_ptr, Ptr object_init_da
         SVT_MALLOC_ARRAY(object_ptr->tpl_sb_rdmult_scaling_factors,
                          adaptive_picture_width_in_mb * adaptive_picture_height_in_mb);
     } else {
-        object_ptr->tpl_stats                     = NULL;
+        object_ptr->tpl_frame.tpl_stats_ptr       = NULL;
         object_ptr->tpl_beta                      = NULL;
         object_ptr->tpl_rdmult_scaling_factors    = NULL;
         object_ptr->tpl_sb_rdmult_scaling_factors = NULL;

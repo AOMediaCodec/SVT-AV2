@@ -34,6 +34,7 @@
 #include "firstpass.h"
 #include "avm_compat/av2/common/av2_common_int.h"
 #include "avm_compat/av2/encoder/block.h"
+#include "avm_compat/av2/encoder/tpl_model.h"
 #include "avm_compat/av2/encoder/pickccso.h"
 
 #ifdef __cplusplus
@@ -553,7 +554,7 @@ typedef struct MotionEstimationData {
     uint16_t      b64_total_count;
     uint16_t      init_b64_total_count;
     uint8_t       max_cand; // total max me candidates given the active references
-    TplStats**    tpl_stats;
+    TplDepFrame   tpl_frame; // TPL stats grid (synthesizer block size)
 
     TplSrcStats* tpl_src_stats_buffer; // tpl src based stats
 

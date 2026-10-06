@@ -189,7 +189,7 @@ void generate_lambda_scaling_factor(PictureParentControlSet* pcs, int64_t mc_dep
     const int    num_mi_h              = mi_size_high[block_size];
     const int    num_cols              = (mi_cols_sr + num_mi_w - 1) / num_mi_w;
     const int    num_rows              = (cm->mi_rows + num_mi_h - 1) / num_mi_h;
-    const int    stride                = mi_cols_sr >> tpl_synth_size_offset;
+    const int    stride                = pcs->pa_me_data->tpl_frame.stride;
     const double c                     = 1.2;
 
     for (int row = 0; row < num_rows; row++) {
@@ -205,8 +205,8 @@ void generate_lambda_scaling_factor(PictureParentControlSet* pcs, int64_t mc_dep
 
                     const int index1 = (mi_row >> (tpl_synth_size_offset)) * stride +
                         (mi_col >> (tpl_synth_size_offset));
-                    TplStats* tpl_stats_ptr = pcs->pa_me_data->tpl_stats[index1];
-                    int64_t   mc_dep_delta  = RDCOST(
+                    const TplDepStats* tpl_stats_ptr = &pcs->pa_me_data->tpl_frame.tpl_stats_ptr[index1];
+                    int64_t            mc_dep_delta  = RDCOST(
                         pcs->pa_me_data->base_rdmult, tpl_stats_ptr->mc_dep_rate, tpl_stats_ptr->mc_dep_dist);
                     recrf_dist_sum += tpl_stats_ptr->recrf_dist;
                     mc_dep_delta_sum += mc_dep_delta;
@@ -293,79 +293,55 @@ static void tpl_av2_intra_pred(const AV2_COMMON* cm, PREDICTION_MODE mode, TxSiz
     }
 }
 
-static void result_model_store(PictureParentControlSet* pcs, TplStats* tpl_stats_ptr, uint32_t mb_origin_x,
-                               uint32_t mb_origin_y, uint32_t size) {
-    tpl_stats_ptr->srcrf_dist = AOMMAX(1, tpl_stats_ptr->srcrf_dist);
-    tpl_stats_ptr->recrf_dist = AOMMAX(1, tpl_stats_ptr->recrf_dist);
-    tpl_stats_ptr->srcrf_rate = AOMMAX(1, tpl_stats_ptr->srcrf_rate);
-    tpl_stats_ptr->recrf_rate = AOMMAX(1, tpl_stats_ptr->recrf_rate);
-    if (pcs->tpl_ctrls.synth_blk_size == 32) {
-        const int stride  = (((pcs->aligned_width + 31) / 32));
-        TplStats* dst_ptr = pcs->pa_me_data->tpl_stats[(mb_origin_y >> 5) * stride + (mb_origin_x >> 5)];
+static uint8_t tpl_stats_block_mis_log2(const PictureParentControlSet* pcs) {
+    return pcs->tpl_ctrls.synth_blk_size == 8 ? 1 : pcs->tpl_ctrls.synth_blk_size == 16 ? 2 : 3;
+}
 
-        //write to a 32x32 grid
-        *dst_ptr = *tpl_stats_ptr;
-    } else if (pcs->tpl_ctrls.synth_blk_size == 16) {
-        const int stride  = ((pcs->aligned_width + 15) / 16);
-        TplStats* dst_ptr = pcs->pa_me_data->tpl_stats[(mb_origin_y >> 4) * stride + (mb_origin_x >> 4)];
+// Stats normalized per 4x4 on the synthesizer grid
+static void result_model_store(PictureParentControlSet* pcs, const TplStats* tpl_stats_ptr, int32_t ref_idx,
+                               uint32_t mb_origin_x, uint32_t mb_origin_y, uint32_t size) {
+    TplDepFrame* tpl_frame = &pcs->pa_me_data->tpl_frame;
+    TplDepStats  src_stats;
+    memset(&src_stats, 0, sizeof(src_stats));
+    src_stats.srcrf_dist      = tpl_stats_ptr->srcrf_dist;
+    src_stats.recrf_dist      = tpl_stats_ptr->recrf_dist;
+    src_stats.srcrf_rate      = tpl_stats_ptr->srcrf_rate;
+    src_stats.recrf_rate      = tpl_stats_ptr->recrf_rate;
+    src_stats.ref_frame_index = ref_idx;
+    if (ref_idx >= 0) {
+        src_stats.mv[ref_idx].as_mv.row = tpl_stats_ptr->mv.y;
+        src_stats.mv[ref_idx].as_mv.col = tpl_stats_ptr->mv.x;
+    }
+    const int     mi_row   = mb_origin_y >> MI_SIZE_LOG2;
+    const int     mi_col   = mb_origin_x >> MI_SIZE_LOG2;
+    const uint8_t mis_log2 = tpl_stats_block_mis_log2(pcs);
+    if ((int)size < (MI_SIZE << mis_log2)) {
+        // Block smaller than the grid cell (16x16 into 32x32): the last block wins, as before
+        TplDepStats* cell = &tpl_frame->tpl_stats_ptr[av2_tpl_ptr_pos(mi_row, mi_col, tpl_frame->stride, mis_log2)];
+        tpl_model_store(cell, 0, 0, convert_length_to_bsize(size), 0, &src_stats, 2);
+        return;
+    }
+    tpl_model_store(
+        tpl_frame->tpl_stats_ptr, mi_row, mi_col, convert_length_to_bsize(size), tpl_frame->stride, &src_stats, mis_log2);
+}
 
-        //write to a 16x16 grid
-        if (size == 32) {
-            //normalize based on the block size 16x16
-            tpl_stats_ptr->srcrf_dist = AOMMAX(1, tpl_stats_ptr->srcrf_dist / 4);
-            tpl_stats_ptr->recrf_dist = AOMMAX(1, tpl_stats_ptr->recrf_dist / 4);
-            tpl_stats_ptr->srcrf_rate = AOMMAX(1, tpl_stats_ptr->srcrf_rate / 4);
-            tpl_stats_ptr->recrf_rate = AOMMAX(1, tpl_stats_ptr->recrf_rate / 4);
-            dst_ptr[0]                = *tpl_stats_ptr;
-            dst_ptr[1]                = *tpl_stats_ptr;
-            dst_ptr[stride]           = *tpl_stats_ptr;
-            dst_ptr[stride + 1]       = *tpl_stats_ptr;
-        } else if (size == 16) {
-            *dst_ptr = *tpl_stats_ptr;
-        }
-    } else {
-        //for small resolution, the 16x16 data is duplicated at an 8x8 grid
-        const int stride  = ((pcs->aligned_width + 15) / 16) << 1;
-        TplStats* dst_ptr = pcs->pa_me_data->tpl_stats[(mb_origin_y >> 3) * stride + (mb_origin_x >> 3)];
-
-        //write to a 8x8 grid
-        if (size == 32) {
-            //normalize based on the block size 8x8
-            tpl_stats_ptr->srcrf_dist = AOMMAX(1, tpl_stats_ptr->srcrf_dist / 16);
-            tpl_stats_ptr->recrf_dist = AOMMAX(1, tpl_stats_ptr->recrf_dist / 16);
-            tpl_stats_ptr->srcrf_rate = AOMMAX(1, tpl_stats_ptr->srcrf_rate / 16);
-            tpl_stats_ptr->recrf_rate = AOMMAX(1, tpl_stats_ptr->recrf_rate / 16);
-            dst_ptr[0]                = *tpl_stats_ptr;
-            dst_ptr[1]                = *tpl_stats_ptr;
-            dst_ptr[2]                = *tpl_stats_ptr;
-            dst_ptr[3]                = *tpl_stats_ptr;
-
-            dst_ptr[stride]     = *tpl_stats_ptr;
-            dst_ptr[stride + 1] = *tpl_stats_ptr;
-            dst_ptr[stride + 2] = *tpl_stats_ptr;
-            dst_ptr[stride + 3] = *tpl_stats_ptr;
-
-            dst_ptr[(stride * 2)]     = *tpl_stats_ptr;
-            dst_ptr[(stride * 2) + 1] = *tpl_stats_ptr;
-            dst_ptr[(stride * 2) + 2] = *tpl_stats_ptr;
-            dst_ptr[(stride * 2) + 3] = *tpl_stats_ptr;
-
-            dst_ptr[(stride * 3)]     = *tpl_stats_ptr;
-            dst_ptr[(stride * 3) + 1] = *tpl_stats_ptr;
-            dst_ptr[(stride * 3) + 2] = *tpl_stats_ptr;
-            dst_ptr[(stride * 3) + 3] = *tpl_stats_ptr;
-
-        } else if (size == 16) {
-            //normalize based on the block size 8x8
-            tpl_stats_ptr->srcrf_dist = AOMMAX(1, tpl_stats_ptr->srcrf_dist / 4);
-            tpl_stats_ptr->recrf_dist = AOMMAX(1, tpl_stats_ptr->recrf_dist / 4);
-            tpl_stats_ptr->srcrf_rate = AOMMAX(1, tpl_stats_ptr->srcrf_rate / 4);
-            tpl_stats_ptr->recrf_rate = AOMMAX(1, tpl_stats_ptr->recrf_rate / 4);
-            dst_ptr[0]                = *tpl_stats_ptr;
-            dst_ptr[1]                = *tpl_stats_ptr;
-            dst_ptr[stride]           = *tpl_stats_ptr;
-            dst_ptr[stride + 1]       = *tpl_stats_ptr;
-        }
+// Reset the frame's TPL stats; ref_map_index maps its refs into the TPL group
+static void tpl_init_frame_stats(PictureParentControlSet* pcs) {
+    TplDepFrame* tpl_frame = &pcs->pa_me_data->tpl_frame;
+    const int    synth     = pcs->tpl_ctrls.synth_blk_size;
+    tpl_frame->stride      = (pcs->aligned_width + synth - 1) / synth;
+    tpl_frame->width       = tpl_frame->stride;
+    tpl_frame->height      = (pcs->aligned_height + synth - 1) / synth;
+    tpl_frame->mi_rows     = pcs->av1_cm->mi_rows;
+    tpl_frame->mi_cols     = pcs->av1_cm->mi_cols;
+    const int count        = tpl_frame->stride * tpl_frame->height;
+    memset(tpl_frame->tpl_stats_ptr, 0, sizeof(*tpl_frame->tpl_stats_ptr) * count);
+    for (int i = 0; i < count; i++) {
+        tpl_frame->tpl_stats_ptr[i].ref_frame_index = -1;
+    }
+    const int num_refs = pcs->tpl_data.tpl_slice_type == I_SLICE ? 0 : pcs->av2_cm->ref_frames_info.num_total_refs;
+    for (int ref = 0; ref < REF_FRAMES; ref++) {
+        tpl_frame->ref_map_index[ref] = ref < num_refs ? pcs->tpl_data.ref_tpl_group_idx[ref] : -1;
     }
 }
 
@@ -1052,13 +1028,14 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
 
         tpl_stats.recrf_dist = AOMMAX(tpl_stats.srcrf_dist, tpl_stats.recrf_dist);
         tpl_stats.recrf_rate = AOMMAX(tpl_stats.srcrf_rate, tpl_stats.recrf_rate);
+        int32_t ref_idx = -1;
         if (pcs->tpl_data.tpl_slice_type != I_SLICE && best_rf_idx != -1) {
-            tpl_stats.mv            = final_best_mv;
-            tpl_stats.ref_frame_poc = best_ref_poc;
+            tpl_stats.mv = final_best_mv;
+            ref_idx      = best_rf_idx;
         }
 
         // Motion flow dependency dispenser.
-        result_model_store(pcs, &tpl_stats, mb_origin_x, mb_origin_y, size);
+        result_model_store(pcs, &tpl_stats, ref_idx, mb_origin_x, mb_origin_y, size);
     }
 }
 
@@ -1292,185 +1269,28 @@ static void tpl_mc_flow_dispenser(EncodeContext* enc_ctx, SequenceControlSet* sc
     return;
 }
 
-static int get_overlap_area(int grid_pos_row, int grid_pos_col, int ref_pos_row, int ref_pos_col, int block,
-                            BLOCK_SIZE bsize) {
-    int width = 0, height = 0;
-    int bw = 4 << mi_size_wide_log2[bsize];
-    int bh = 4 << mi_size_high_log2[bsize];
-
-    switch (block) {
-    case 0:
-        width  = grid_pos_col + bw - ref_pos_col;
-        height = grid_pos_row + bh - ref_pos_row;
-        break;
-    case 1:
-        width  = ref_pos_col + bw - grid_pos_col;
-        height = grid_pos_row + bh - ref_pos_row;
-        break;
-    case 2:
-        width  = grid_pos_col + bw - ref_pos_col;
-        height = ref_pos_row + bh - grid_pos_row;
-        break;
-    case 3:
-        width  = ref_pos_col + bw - grid_pos_col;
-        height = ref_pos_row + bh - grid_pos_row;
-        break;
-    default:
-        assert(0);
-    }
-
-    return width * height;
-}
-
-static int round_floor(int ref_pos, int bsize_pix) {
-    int round;
-    if (ref_pos < 0) {
-        round = -(1 + (-ref_pos - 1) / bsize_pix);
-    } else {
-        round = ref_pos / bsize_pix;
-    }
-
-    return round;
-}
-
-static int64_t delta_rate_cost(int64_t delta_rate, int64_t recrf_dist, int64_t srcrf_dist, int pix_num) {
-    double  beta      = (double)srcrf_dist / recrf_dist;
-    int64_t rate_cost = delta_rate;
-
-    if (srcrf_dist <= 128) {
-        return rate_cost;
-    }
-
-    double dr = (double)(delta_rate >> (TPL_DEP_COST_SCALE_LOG2 + AV2_PROB_COST_SHIFT)) / pix_num;
-
-    double log_den = log(beta) / log(2.0) + 2.0 * dr;
-
-    if (log_den > log(10.0) / log(2.0)) {
-        rate_cost = (int64_t)((log(1.0 / beta) * pix_num) / log(2.0) / 2.0);
-        rate_cost <<= (TPL_DEP_COST_SCALE_LOG2 + AV2_PROB_COST_SHIFT);
-        return rate_cost;
-    }
-
-    double num = pow(2.0, log_den);
-    double den = num * beta + (1 - beta) * beta;
-
-    rate_cost = (int64_t)((pix_num * log(num / den)) / log(2.0) / 2.0);
-
-    rate_cost <<= (TPL_DEP_COST_SCALE_LOG2 + AV2_PROB_COST_SHIFT);
-
-    return rate_cost;
-}
-
-/************************************************
-* Genrate TPL MC Flow Synthesizer
-************************************************/
-
-static AOM_INLINE void tpl_model_update_b(PictureParentControlSet* ref_pcs_ptr, PictureParentControlSet* pcs,
-                                          TplStats* tpl_stats_ptr, int mi_row, int mi_col, const BLOCK_SIZE bsize) {
-    Av1Common* ref_cm = ref_pcs_ptr->av1_cm;
-    TplStats*  ref_tpl_stats_ptr;
-
-    const Mv  full_mv     = SV1_get_fullmv_from_mv(&tpl_stats_ptr->mv);
-    const int ref_pos_row = mi_row * MI_SIZE + full_mv.y;
-    const int ref_pos_col = mi_col * MI_SIZE + full_mv.x;
-
-    const int bw         = 4 << mi_size_wide_log2[bsize];
-    const int bh         = 4 << mi_size_high_log2[bsize];
-    const int mi_height  = mi_size_high[bsize];
-    const int mi_width   = mi_size_wide[bsize];
-    const int pix_num    = bw * bh;
-    const int shift      = pcs->tpl_ctrls.synth_blk_size == 8 ? 1 : pcs->tpl_ctrls.synth_blk_size == 16 ? 2 : 3;
-    const int mi_cols_sr = ((ref_pcs_ptr->aligned_width + 15) / 16) << 2;
-
-    // top-left on grid block location in pixel
-    int grid_pos_row_base = round_floor(ref_pos_row, bh) * bh;
-    int grid_pos_col_base = round_floor(ref_pos_col, bw) * bw;
-    int block;
-
-    int64_t cur_dep_dist = tpl_stats_ptr->recrf_dist - tpl_stats_ptr->srcrf_dist;
-    int64_t mc_dep_dist  = tpl_stats_ptr->mc_dep_dist * (tpl_stats_ptr->recrf_dist - tpl_stats_ptr->srcrf_dist) /
-        tpl_stats_ptr->recrf_dist;
-    int64_t delta_rate  = tpl_stats_ptr->recrf_rate - tpl_stats_ptr->srcrf_rate;
-    int64_t mc_dep_rate = pcs->tpl_ctrls.compute_rate
-        ? delta_rate_cost(tpl_stats_ptr->mc_dep_rate, tpl_stats_ptr->recrf_dist, tpl_stats_ptr->srcrf_dist, pix_num)
-        : 0;
-
-    for (block = 0; block < 4; ++block) {
-        int grid_pos_row = grid_pos_row_base + bh * (block >> 1);
-        int grid_pos_col = grid_pos_col_base + bw * (block & 0x01);
-
-        if (grid_pos_row >= 0 && grid_pos_row < ref_cm->mi_rows * MI_SIZE && grid_pos_col >= 0 &&
-            grid_pos_col < ref_cm->mi_cols * MI_SIZE) {
-            int overlap_area = get_overlap_area(grid_pos_row, grid_pos_col, ref_pos_row, ref_pos_col, block, bsize);
-            int ref_mi_row   = round_floor(grid_pos_row, bh) * mi_height;
-            int ref_mi_col   = round_floor(grid_pos_col, bw) * mi_width;
-            const int step   = 1 << (shift);
-
-            for (int idy = 0; idy < mi_height; idy += step) {
-                for (int idx = 0; idx < mi_width; idx += step) {
-                    ref_tpl_stats_ptr =
-                        ref_pcs_ptr->pa_me_data->tpl_stats[((ref_mi_row + idy) >> shift) * (mi_cols_sr >> shift) +
-                                                           ((ref_mi_col + idx) >> shift)];
-                    ref_tpl_stats_ptr->mc_dep_dist += ((cur_dep_dist + mc_dep_dist) * overlap_area) / pix_num;
-                    ref_tpl_stats_ptr->mc_dep_rate += ((delta_rate + mc_dep_rate) * overlap_area) / pix_num;
-                    assert(overlap_area >= 0);
-                }
-            }
-        }
-    }
-}
-
-/************************************************
-* Genrate TPL MC Flow Synthesizer
-************************************************/
-
-static AOM_INLINE void svt_tpl_model_update(PictureParentControlSet* pcs_array[MAX_TPL_LA_SW], int32_t frame_idx,
-                                        int mi_row, int mi_col, const BLOCK_SIZE bsize, uint8_t frames_in_sw) {
-    const int                mi_height = mi_size_high[bsize];
-    const int                mi_width  = mi_size_wide[bsize];
-    PictureParentControlSet* pcs       = pcs_array[frame_idx];
-
-    const BLOCK_SIZE block_size = pcs->tpl_ctrls.synth_blk_size == 8 ? BLOCK_8X8
-        : pcs->tpl_ctrls.synth_blk_size == 16                        ? BLOCK_16X16
-                                                                     : BLOCK_32X32;
-    const int       shift      = pcs->tpl_ctrls.synth_blk_size == 8 ? 1 : pcs->tpl_ctrls.synth_blk_size == 16 ? 2 : 3;
-    const int       step       = 1 << (shift);
-    const int       mi_cols_sr = ((pcs->aligned_width + 15) / 16) << 2;
-    int             i          = 0;
-
-    for (int idy = 0; idy < mi_height; idy += step) {
-        for (int idx = 0; idx < mi_width; idx += step) {
-            TplStats* tpl_stats_ptr = pcs->pa_me_data->tpl_stats[(((mi_row + idy) >> shift) * (mi_cols_sr >> shift)) +
-                                                                 ((mi_col + idx) >> shift)];
-
-            while (i < frames_in_sw && pcs_array[i]->picture_number != tpl_stats_ptr->ref_frame_poc) {
-                i++;
-            }
-            if (i < frames_in_sw) {
-                tpl_model_update_b(pcs_array[i], pcs, tpl_stats_ptr, mi_row + idy, mi_col + idx, block_size);
-            }
-        }
-    }
-}
-
-/************************************************
-* Genrate TPL MC Flow Synthesizer Based on Lookahead
-** LAD Window: sliding window size
-************************************************/
-
+// tpl_model_update: propagate this frame's dependency into its references
 void tpl_mc_flow_synthesizer(PictureParentControlSet* pcs_array[MAX_TPL_LA_SW], int32_t frame_idx,
                              uint8_t frames_in_sw) {
-    Av1Common*      cm    = pcs_array[frame_idx]->av1_cm;
-    const BLOCK_SIZE bsize     = pcs_array[frame_idx]->tpl_ctrls.synth_blk_size == 32 ? BLOCK_32X32 : BLOCK_16X16;
-    const int        mi_height = mi_size_high[bsize];
-    const int        mi_width  = mi_size_wide[bsize];
+    TplDepFrame* frames[MAX_TPL_LA_SW];
+    for (int i = 0; i < frames_in_sw; i++) {
+        frames[i] = &pcs_array[i]->pa_me_data->tpl_frame;
+    }
+    TplParams tpl_data;
+    memset(&tpl_data, 0, sizeof(tpl_data));
+    tpl_data.tpl_frame                = frames;
+    tpl_data.tpl_stats_block_mis_log2 = tpl_stats_block_mis_log2(pcs_array[frame_idx]);
 
-    for (int mi_row = 0; mi_row < cm->mi_rows; mi_row += mi_height) {
-        for (int mi_col = 0; mi_col < cm->mi_cols; mi_col += mi_width) {
-            svt_tpl_model_update(pcs_array, frame_idx, mi_row, mi_col, bsize, frames_in_sw);
+    const TplDepFrame* tpl_frame = frames[frame_idx];
+    const BLOCK_SIZE   bsize     = pcs_array[frame_idx]->tpl_ctrls.synth_blk_size == 32 ? BLOCK_32X32 : BLOCK_16X16;
+    const int          mi_height = mi_size_high[bsize];
+    const int          mi_width  = mi_size_wide[bsize];
+
+    for (int mi_row = 0; mi_row < tpl_frame->mi_rows; mi_row += mi_height) {
+        for (int mi_col = 0; mi_col < tpl_frame->mi_cols; mi_col += mi_width) {
+            tpl_model_update(&tpl_data, mi_row, mi_col, bsize, frame_idx, frames_in_sw);
         }
     }
-    return;
 }
 
 void svt_aom_generate_r0beta(PictureParentControlSet* pcs) {
@@ -1490,8 +1310,9 @@ void svt_aom_generate_r0beta(PictureParentControlSet* pcs) {
 
     for (int row = 0; row < cm->mi_rows; row += step) {
         for (int col = 0; col < mi_cols_sr; col += col_step_sr) {
-            TplStats* tpl_stats_ptr =
-                pcs->pa_me_data->tpl_stats[(row >> shift) * (mi_cols_sr >> shift) + (col >> shift)];
+            const TplDepStats* tpl_stats_ptr =
+                &pcs->pa_me_data->tpl_frame.tpl_stats_ptr[(row >> shift) * pcs->pa_me_data->tpl_frame.stride +
+                                                          (col >> shift)];
             int64_t mc_dep_delta = RDCOST(
                 pcs->pa_me_data->base_rdmult, tpl_stats_ptr->mc_dep_rate, tpl_stats_ptr->mc_dep_dist);
             recrf_dist_base_sum += tpl_stats_ptr->recrf_dist;
@@ -1546,9 +1367,9 @@ void svt_aom_generate_r0beta(PictureParentControlSet* pcs) {
                         continue;
                     }
 
-                    int       index         = (row >> shift) * (mi_cols_sr >> shift) + (col >> shift);
-                    TplStats* tpl_stats_ptr = pcs->pa_me_data->tpl_stats[index];
-                    int64_t   mc_dep_delta  = RDCOST(
+                    int                index = (row >> shift) * pcs->pa_me_data->tpl_frame.stride + (col >> shift);
+                    const TplDepStats* tpl_stats_ptr = &pcs->pa_me_data->tpl_frame.tpl_stats_ptr[index];
+                    int64_t            mc_dep_delta  = RDCOST(
                         pcs->pa_me_data->base_rdmult, tpl_stats_ptr->mc_dep_rate, tpl_stats_ptr->mc_dep_dist);
                     recrf_dist_sum += tpl_stats_ptr->recrf_dist;
                     mc_dep_delta_sum += mc_dep_delta;
@@ -1677,16 +1498,6 @@ static SvtErrorType tpl_mc_flow(EncodeContext* enc_ctx, SequenceControlSet* scs,
                                 SourceBasedOperationsContext* context_ptr) {
     SvtErrorType return_error         = SVT_ErrorNone;
     int32_t      frames_in_sw         = MIN(MAX_TPL_LA_SW, pcs->tpl_group_size);
-    uint32_t picture_width_in_mb  = (pcs->enhanced_pic->width + 16 - 1) / 16;
-    uint32_t picture_height_in_mb = (pcs->enhanced_pic->height + 16 - 1) / 16;
-
-    if (pcs->tpl_ctrls.synth_blk_size == 8) {
-        picture_width_in_mb  = picture_width_in_mb << 1;
-        picture_height_in_mb = picture_height_in_mb << 1;
-    } else if (pcs->tpl_ctrls.synth_blk_size == 32) {
-        picture_width_in_mb  = (pcs->enhanced_pic->width + 31) / 32;
-        picture_height_in_mb = (pcs->enhanced_pic->height + 31) / 32;
-    }
     // wait for PA ME to be done.
     for (uint32_t i = 1; i < pcs->tpl_group_size; i++) {
         svt_wait_cond_var(&pcs->tpl_group[i]->me_ready, 0);
@@ -1739,11 +1550,7 @@ static SvtErrorType tpl_mc_flow(EncodeContext* enc_ctx, SequenceControlSet* scs,
                     break;
                 }
             }
-            for (uint32_t blky = 0; blky < (picture_height_in_mb); blky++) {
-                memset(pcs->tpl_group[frame_idx]->pa_me_data->tpl_stats[blky * (picture_width_in_mb)],
-                       0,
-                       (picture_width_in_mb) * sizeof(TplStats));
-            }
+            tpl_init_frame_stats(pcs->tpl_group[frame_idx]);
             tpl_on = pcs->tpl_valid_pic[frame_idx];
             if (tpl_on) {
                 tpl_mc_flow_dispenser(enc_ctx,
@@ -1803,8 +1610,9 @@ static SvtErrorType tpl_mc_flow(EncodeContext* enc_ctx, SequenceControlSet* scs,
 #endif
             for (int row = 0; row < cm->mi_rows; row += step) {
                 for (int col = 0; col < mi_cols_sr; col += step) {
-                    TplStats* tpl_stats_ptr =
-                        pcs_ptr_tmp->pa_me_data->tpl_stats[(row >> shift) * (mi_cols_sr >> shift) + (col >> shift)];
+                    const TplDepStats* tpl_stats_ptr =
+                        &pcs_ptr_tmp->pa_me_data->tpl_frame
+                             .tpl_stats_ptr[(row >> shift) * pcs_ptr_tmp->pa_me_data->tpl_frame.stride + (col >> shift)];
                     int64_t mc_dep_delta = RDCOST(
                         pcs->pa_me_data->base_rdmult, tpl_stats_ptr->mc_dep_rate, tpl_stats_ptr->mc_dep_dist);
                     intra_cost_base += (tpl_stats_ptr->recrf_dist << RDDIV_BITS);
