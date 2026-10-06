@@ -36,6 +36,7 @@
 #include "resize.h"
 #include "av2/common/scan.h"
 #include "av2/encoder/tpl_model.h"
+#include "recon_intra.h"
 
 
 #define MAX_TPL_MODE 3
@@ -241,6 +242,57 @@ static void tpl_inv_txfm_8bit(const TranLow* dqcoeff, uint8_t* dst, int dst_stri
     }
 }
 
+static MB_MODE_INFO      tpl_intra_mbmi;
+static MB_MODE_INFO*     tpl_intra_mi = &tpl_intra_mbmi;
+static const MACROBLOCKD tpl_intra_xd = {.mi = &tpl_intra_mi, .bd = 8};
+
+static void tpl_av2_intra_pred(const AV2_COMMON* cm, PREDICTION_MODE mode, TxSize tx_size, uint32_t org_x,
+                               uint32_t org_y, uint32_t pic_width, uint32_t pic_height, const uint8_t* above,
+                               const uint8_t* left, uint8_t* dst, int dst_stride) {
+
+    const TX_SIZE avm_tx_size = (TX_SIZE)tx_size;
+    const int     size        = tx_size_wide[avm_tx_size];
+    DECLARE_ALIGNED(16, uint16_t, above16[2 * MAX_TPL_SIZE + 1]);
+    DECLARE_ALIGNED(16, uint16_t, left16[2 * MAX_TPL_SIZE + 1]);
+    DECLARE_ALIGNED(32, uint16_t, dst16[MAX_TPL_SAMPLES_PER_BLOCK]);
+    for (int i = 0; i <= 2 * size; i++) {
+        above16[i] = above[i];
+        left16[i]  = left[i];
+    }
+
+    const int p_angle   = av2_is_directional_mode(mode) ? mode_to_angle_map[mode] : 0;
+    const int apply_ibp = cm->seq_params.enable_ibp && avm_tx_size != TX_4X4;
+    const int n_top     = org_y ? AOMMIN(size, (int)(pic_width - org_x)) : 0;
+    const int n_left    = org_x ? AOMMIN(size, (int)(pic_height - org_y)) : 0;
+
+    av2_init_intra_predictors();
+    av2_build_intra_predictors_high_default(&tpl_intra_xd,
+                                            NULL,
+                                            1,
+                                            dst16,
+                                            size,
+                                            mode,
+                                            p_angle,
+                                            0,
+                                            avm_tx_size,
+                                            !cm->seq_params.enable_intra_edge_filter,
+                                            n_top,
+                                            0,
+                                            n_left,
+                                            0,
+                                            AVM_PLANE_Y,
+                                            apply_ibp,
+                                            cm->ibp_directional_weights,
+                                            0,
+                                            above16,
+                                            left16);
+    for (int i = 0; i < size; i++) {
+        for (int j = 0; j < size; j++) {
+            dst[i * dst_stride + j] = (uint8_t)dst16[i * size + j];
+        }
+    }
+}
+
 static void result_model_store(PictureParentControlSet* pcs, TplStats* tpl_stats_ptr, uint32_t mb_origin_x,
                                uint32_t mb_origin_y, uint32_t size) {
     tpl_stats_ptr->srcrf_dist = AOMMAX(1, tpl_stats_ptr->srcrf_dist);
@@ -322,23 +374,6 @@ static void result_model_store(PictureParentControlSet* pcs, TplStats* tpl_stats
 */
 static uint8_t tpl_blk_idx_tab[21] = {
     /*CU index*/ 0, 1, 22, 43, 64, 2, 7, 12, 17, 23, 28, 33, 38, 44, 49, 54, 59, 65, 70, 75, 80};
-
-/*
-neigh array for DC prediction and avail references
-*/
-static inline void get_neighbor_samples_dc(uint8_t* src, uint32_t src_stride, uint8_t* above0_row, uint8_t* left0_col,
-                                           uint8_t bsize) {
-    //top left
-    above0_row[-1] = left0_col[-1] = src[-(int)src_stride - 1];
-    //top
-    memcpy(above0_row, src - src_stride, bsize);
-    //left
-    uint8_t* read_ptr = src - 1;
-    for (uint32_t idx = 0; idx < bsize; ++idx) {
-        left0_col[idx] = *read_ptr;
-        read_ptr += src_stride;
-    }
-}
 
 static void svt_tpl_init_mv_cost_params(svt_mv_cost_param* mv_cost_params, const Mv* ref_mv, uint16_t base_q_idx,
                                         uint32_t rdmult, uint8_t hbd_md) {
@@ -505,7 +540,7 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
     const uint8_t disable_intra_pred = (pcs->tpl_ctrls.disable_intra_pred_nref &&
                                         (pcs->temporal_layer_index == pcs->hierarchical_levels));
     const uint8_t intra_dc_sad_path  = pcs->tpl_ctrls.use_sad_in_src_search &&
-        pcs->tpl_ctrls.intra_mode_end == SV1_DC_PRED;
+        pcs->tpl_ctrls.intra_mode_end == DC_PRED;
 
     const uint8_t intra_use_recon_neighbours = pcs->tpl_ctrls.intra_use_recon_neighbours;
 
@@ -543,7 +578,7 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
         uint8_t best_mode = SV1_DC_PRED;
         memset(&tpl_stats, 0, sizeof(tpl_stats));
 
-        PredictionMode best_intra_mode = SV1_DC_PRED;
+        PREDICTION_MODE best_intra_mode = DC_PRED;
 
         TplSrcStats* tpl_src_stats_buffer =
             &pcs->pa_me_data->tpl_src_stats_buffer[(mb_origin_y >> 4) * aligned16_width + (mb_origin_x >> 4)];
@@ -561,30 +596,7 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
                     uint8_t* above0_row = above0_data + MAX_TPL_SIZE;
                     uint8_t* left0_col  = left0_data + MAX_TPL_SIZE;
 
-                    const uint8_t mb_inside = (mb_origin_x + size <= pcs->enhanced_pic->width) &&
-                        (mb_origin_y + size <= pcs->enhanced_pic->height);
-                    if (!intra_use_recon_neighbours) {
-                        if (mb_origin_x > 0 && mb_origin_y > 0 && mb_inside) {
-                            get_neighbor_samples_dc(src_mb, src_stride, above0_row, left0_col, bsize);
-                        } else {
-                            svt_aom_update_neighbor_samples_array_open_loop_mb(1,
-                                                                               1,
-                                                                               above0_row - 1,
-                                                                               left0_col - 1,
-                                                                               input_pic,
-                                                                               src_stride,
-                                                                               mb_origin_x,
-                                                                               mb_origin_y,
-                                                                               bsize,
-                                                                               bsize);
-                        }
-                    } else if (mb_origin_x > 0 && mb_origin_y > 0 && mb_inside) {
-                        get_neighbor_samples_dc(recon_pic->y_buffer + mb_origin_x + mb_origin_y * dst_buffer_stride,
-                                                dst_buffer_stride,
-                                                above0_row,
-                                                left0_col,
-                                                bsize);
-                    } else {
+                    if (intra_use_recon_neighbours) {
                         svt_aom_update_neighbor_samples_array_open_loop_mb_recon(1,
                                                                                  1,
                                                                                  above0_row - 1,
@@ -597,30 +609,37 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
                                                                                  size,
                                                                                  input_pic->width,
                                                                                  input_pic->height);
+                    } else {
+                        svt_aom_update_neighbor_samples_array_open_loop_mb(1,
+                                                                           1,
+                                                                           above0_row - 1,
+                                                                           left0_col - 1,
+                                                                           input_pic,
+                                                                           src_stride,
+                                                                           mb_origin_x,
+                                                                           mb_origin_y,
+                                                                           bsize,
+                                                                           bsize);
                     }
 
-                    //TODO: combine dc prediction+sad into one kernel
-                    svt_aom_intra_prediction_open_loop_mb(
-                        0,
-                        SV1_DC_PRED,
-                        mb_origin_x,
-                        mb_origin_y,
-                        tx_size_array[dispenser_search_level], // use full block for prediction
-                        above0_row,
-                        left0_col,
-                        predictor,
-                        size);
+                    tpl_av2_intra_pred(pcs->av2_cm,
+                                       DC_PRED,
+                                       tx_size_array[dispenser_search_level],
+                                       mb_origin_x,
+                                       mb_origin_y,
+                                       input_pic->width,
+                                       input_pic->height,
+                                       above0_row - 1,
+                                       left0_col - 1,
+                                       predictor,
+                                       size);
 
                     best_intra_cost = svt_nxm_sad_kernel(src_mb, src_stride, predictor, size, size, size);
 
                 } else {
                     DECLARE_ALIGNED(MAX_TPL_SIZE, uint8_t, left0_data[MAX_TX_SIZE * 2 + MAX_TPL_SIZE * 2]);
                     DECLARE_ALIGNED(MAX_TPL_SIZE, uint8_t, above0_data[MAX_TX_SIZE * 2 + MAX_TPL_SIZE * 2]);
-                    DECLARE_ALIGNED(MAX_TPL_SIZE, uint8_t, left_data[MAX_TX_SIZE * 2 + MAX_TPL_SIZE * 2]);
-                    DECLARE_ALIGNED(MAX_TPL_SIZE, uint8_t, above_data[MAX_TX_SIZE * 2 + MAX_TPL_SIZE * 2]);
 
-                    uint8_t* above_row;
-                    uint8_t* left_col;
                     uint8_t* above0_row;
                     uint8_t* left0_col;
                     above0_row = above0_data + MAX_TPL_SIZE;
@@ -654,40 +673,19 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
                     }
                     uint8_t intra_mode_end = pcs->tpl_ctrls.intra_mode_end;
 
-                    for (uint8_t ois_intra_mode = SV1_DC_PRED; ois_intra_mode <= intra_mode_end; ++ois_intra_mode) {
-                        int32_t p_angle = av1_is_directional_mode((PredictionMode)ois_intra_mode)
-                            ? SV1_mode_to_angle_map[(PredictionMode)ois_intra_mode]
-                            : 0;
+                    for (uint8_t ois_intra_mode = DC_PRED; ois_intra_mode <= intra_mode_end; ++ois_intra_mode) {
 
-                        // Edge filter
-                        if (av1_is_directional_mode((PredictionMode)ois_intra_mode)) {
-                            svt_memcpy(left_data, left0_data, sizeof(uint8_t) * (MAX_TX_SIZE * 2 + MAX_TPL_SIZE * 2));
-                            svt_memcpy(above_data, above0_data, sizeof(uint8_t) * (MAX_TX_SIZE * 2 + MAX_TPL_SIZE * 2));
-                            above_row = above_data + MAX_TPL_SIZE;
-                            left_col  = left_data + MAX_TPL_SIZE;
-                            svt_aom_filter_intra_edge(ois_intra_mode,
-                                                      scs->max_input_luma_width,
-                                                      scs->max_input_luma_height,
-                                                      p_angle,
-                                                      (int32_t)mb_origin_x,
-                                                      (int32_t)mb_origin_y,
-                                                      above_row,
-                                                      left_col);
-                        } else {
-                            above_row = above0_row;
-                            left_col  = left0_col;
-                        }
-                        // PRED
-                        svt_aom_intra_prediction_open_loop_mb(
-                            p_angle,
-                            ois_intra_mode,
-                            mb_origin_x,
-                            mb_origin_y,
-                            tx_size_array[dispenser_search_level], // use full block for prediction
-                            above_row,
-                            left_col,
-                            predictor,
-                            size);
+                        tpl_av2_intra_pred(pcs->av2_cm,
+                                           (PREDICTION_MODE)ois_intra_mode,
+                                           tx_size_array[dispenser_search_level],
+                                           mb_origin_x,
+                                           mb_origin_y,
+                                           input_pic->width,
+                                           input_pic->height,
+                                           above0_row - 1,
+                                           left0_col - 1,
+                                           predictor,
+                                           size);
 
                         // Distortion
                         int64_t intra_cost;
@@ -705,7 +703,7 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
                         if (intra_cost < best_intra_cost) {
                             best_mode       = ois_intra_mode;
                             best_intra_cost = intra_cost;
-                            best_intra_mode = ois_intra_mode;
+                            best_intra_mode = (PREDICTION_MODE)ois_intra_mode;
                         }
                     }
                 }
@@ -1005,81 +1003,29 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
 
             uint8_t* recon_buffer = recon_pic->y_buffer;
 
-            if (intra_dc_sad_path) {
-                const uint8_t mb_inside = (mb_origin_x + size <= pcs->enhanced_pic->width) &&
-                    (mb_origin_y + size <= pcs->enhanced_pic->height);
-                if (mb_origin_x > 0 && mb_origin_y > 0 && mb_inside) {
-                    get_neighbor_samples_dc(recon_buffer + mb_origin_x + mb_origin_y * dst_buffer_stride,
-                                            dst_buffer_stride,
-                                            above_row,
-                                            left_col,
-                                            bsize);
-                } else {
-                    svt_aom_update_neighbor_samples_array_open_loop_mb_recon(1, // use_top_righ_bottom_left
-                                                                             1, // update_top_neighbor
-                                                                             above_row - 1,
-                                                                             left_col - 1,
-                                                                             recon_buffer,
-                                                                             dst_buffer_stride,
-                                                                             mb_origin_x,
-                                                                             mb_origin_y,
-                                                                             size,
-                                                                             size,
-                                                                             input_pic->width,
-                                                                             input_pic->height);
-                }
-
-                svt_aom_intra_prediction_open_loop_mb(
-                    0,
-                    SV1_DC_PRED,
-                    mb_origin_x,
-                    mb_origin_y,
-                    tx_size_array[dispenser_search_level], // use full block for prediction
-                    above_row,
-                    left_col,
-                    dst_buffer,
-                    dst_buffer_stride);
-
-            } else {
-                svt_aom_update_neighbor_samples_array_open_loop_mb_recon(1, // use_top_righ_bottom_left
-                                                                         1, // update_top_neighbor
-                                                                         above_row - 1,
-                                                                         left_col - 1,
-                                                                         recon_buffer,
-                                                                         dst_buffer_stride,
-                                                                         mb_origin_x,
-                                                                         mb_origin_y,
-                                                                         size,
-                                                                         size,
-                                                                         input_pic->width,
-                                                                         input_pic->height);
-                uint8_t ois_intra_mode = best_intra_mode;
-                int32_t p_angle        = av1_is_directional_mode((PredictionMode)ois_intra_mode)
-                           ? SV1_mode_to_angle_map[(PredictionMode)ois_intra_mode]
-                           : 0;
-                // Edge filter
-                if (av1_is_directional_mode((PredictionMode)ois_intra_mode)) {
-                    svt_aom_filter_intra_edge(ois_intra_mode,
-                                              scs->max_input_luma_width,
-                                              scs->max_input_luma_height,
-                                              p_angle,
-                                              mb_origin_x,
-                                              mb_origin_y,
-                                              above_row,
-                                              left_col);
-                }
-                // PRED
-                svt_aom_intra_prediction_open_loop_mb(
-                    p_angle,
-                    ois_intra_mode,
-                    mb_origin_x,
-                    mb_origin_y,
-                    tx_size_array[dispenser_search_level], // use full block for prediction
-                    above_row,
-                    left_col,
-                    dst_buffer,
-                    dst_buffer_stride);
-            }
+            svt_aom_update_neighbor_samples_array_open_loop_mb_recon(1, // use_top_righ_bottom_left
+                                                                     1, // update_top_neighbor
+                                                                     above_row - 1,
+                                                                     left_col - 1,
+                                                                     recon_buffer,
+                                                                     dst_buffer_stride,
+                                                                     mb_origin_x,
+                                                                     mb_origin_y,
+                                                                     size,
+                                                                     size,
+                                                                     input_pic->width,
+                                                                     input_pic->height);
+            tpl_av2_intra_pred(pcs->av2_cm,
+                               intra_dc_sad_path ? DC_PRED : best_intra_mode,
+                               tx_size_array[dispenser_search_level],
+                               mb_origin_x,
+                               mb_origin_y,
+                               input_pic->width,
+                               input_pic->height,
+                               above_row - 1,
+                               left_col - 1,
+                               dst_buffer,
+                               dst_buffer_stride);
         }
 
         svt_aom_subtract_block(

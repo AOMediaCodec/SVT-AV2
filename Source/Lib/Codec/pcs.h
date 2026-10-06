@@ -565,10 +565,10 @@ typedef struct MotionEstimationData {
 } MotionEstimationData;
 
 typedef struct TplControls {
-    uint8_t        enable; // 0: TPL OFF; 1: TPL ON
-    uint8_t        compute_rate; // 1: use rate 1: no rate
-    uint8_t        disable_intra_pred_nref; // 0:OFF 1:ON - Disable intra prediction in NREF
-    PredictionMode intra_mode_end; // The MAX intra mode to be tested in TPL
+    uint8_t         enable; // 0: TPL OFF; 1: TPL ON
+    uint8_t         compute_rate; // 1: use rate 1: no rate
+    uint8_t         disable_intra_pred_nref; // 0:OFF 1:ON - Disable intra prediction in NREF
+    PREDICTION_MODE intra_mode_end; // The MAX intra mode to be tested in TPL
     // Intra search neighbours: 0: source; 1: TPL reconstruction
     uint8_t intra_use_recon_neighbours;
     // Use SAD as a distortion metric when searching the best mode (based on src pic). If false, will use SATD

@@ -4691,7 +4691,7 @@ static void set_intra_ctrls(PictureControlSet* pcs, ModeDecisionContext* ctx, ui
         ctrls->intra_mode_end     = SMOOTH_H_PRED;
         ctrls->angular_pred_level = angular_pred_level[intra_level];
         // Only use TPL info if all INTRA modes are tested
-        if (ppcs->tpl_ctrls.enable && ppcs->tpl_ctrls.intra_mode_end == SV1_PAETH_PRED) {
+        if (ppcs->tpl_ctrls.enable && ppcs->tpl_ctrls.intra_mode_end == PAETH_PRED) {
             int            sb_ang_intra_count;
             PredictionMode sb_max_intra;
             int            sb_intra_count;
@@ -4710,7 +4710,7 @@ static void set_intra_ctrls(PictureControlSet* pcs, ModeDecisionContext* ctx, ui
         ctrls->intra_mode_end     = PAETH_PRED;
         ctrls->angular_pred_level = angular_pred_level[intra_level];
         // Only use TPL info if all INTRA modes are tested
-        if (ppcs->tpl_ctrls.enable && ppcs->tpl_ctrls.intra_mode_end == SV1_PAETH_PRED) {
+        if (ppcs->tpl_ctrls.enable && ppcs->tpl_ctrls.intra_mode_end == PAETH_PRED) {
             int            sb_ang_intra_count;
             PredictionMode sb_max_intra;
             int            sb_intra_count;
@@ -4730,7 +4730,7 @@ static void set_intra_ctrls(PictureControlSet* pcs, ModeDecisionContext* ctx, ui
         ctrls->intra_mode_end     = SMOOTH_H_PRED;
         ctrls->angular_pred_level = angular_pred_level[intra_level];
         // Only use TPL info if all INTRA modes are tested
-        if (ppcs->tpl_ctrls.enable && ppcs->tpl_ctrls.intra_mode_end == SV1_PAETH_PRED) {
+        if (ppcs->tpl_ctrls.enable && ppcs->tpl_ctrls.intra_mode_end == PAETH_PRED) {
             int            sb_ang_intra_count;
             PredictionMode sb_max_intra;
             int            sb_intra_count;
