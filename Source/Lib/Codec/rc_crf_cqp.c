@@ -184,6 +184,66 @@ static void adjust_active_best_and_worst_quality(PictureParentControlSet* ppcs, 
     *active_worst = active_worst_quality;
 }
 
+static int get_frames_to_key(PictureParentControlSet* ppcs) {
+    SequenceControlSet* scs = ppcs->scs;
+    if (scs->static_config.intra_period_length < 0) {
+        return INT32_MAX;
+    }
+
+    int key_max          = scs->static_config.intra_period_length + 1;
+    int frames_since_key = (int)(ppcs->decode_order - ppcs->last_idr_picture);
+    return AOMMAX(key_max - frames_since_key, 0);
+}
+
+// Fixed q index offsets per pyramid level: the q step of the user QP is lowered by a fixed percentage of itself
+// (key frame, then layer depth 1..max pyramid height; the leaves of every mini-GOP, short ones included, and
+// overlays keep the user QP), then intra and base layer frames get a small q index bump for TCQ.
+static int fixed_offsets_qindex(PictureParentControlSet* ppcs, int qp) {
+    static const int    percents_ra[FIXED_QP_OFFSET_COUNT] = {76, 61, 38, 20, 10, 4};
+    static const int    percents_ld[FIXED_QP_OFFSET_COUNT] = {78, 60, 32, 15, 8, 4};
+    SequenceControlSet* scs                                = ppcs->scs;
+    const SvtBitDepth   bit_depth                          = scs->static_config.encoder_bit_depth;
+    const bool          is_ra                              = scs->static_config.pred_structure != LOW_DELAY;
+    const bool          intra                              = SV1_frame_is_intra_only(ppcs);
+    const int           max_pyr                            = scs->static_config.hierarchical_levels;
+
+    int offset_idx = -1;
+    if (intra) {
+        // intra-only coding keeps the user QP
+        if (get_frames_to_key(ppcs) > 1) {
+            offset_idx = 0;
+        }
+    } else if (!ppcs->is_overlay && !ppcs->is_highest_layer) {
+        offset_idx = MIN(ppcs->layer_depth, max_pyr);
+    }
+
+    int qindex = qp;
+    if (offset_idx >= 0) {
+        // the offset q index stops at the min QP plus the bit-depth offset (48 at 10-bit), not at the lower auto
+        // floor
+        const int    min_qindex = AOMMAX((int)scs->static_config.min_qp_allowed,
+                                         svt_av2_get_qindex_bit_depth_offset(bit_depth));
+        const double q_val      = svt_av2_convert_qindex_to_q(qp, bit_depth);
+        const double pct        = is_ra ? percents_ra[offset_idx] : percents_ld[offset_idx];
+        const double q_target   = AOMMAX(q_val - q_val * pct / 100, 0.0);
+        qindex                  = AOMMAX(
+            qp + svt_av2_compute_qdelta(q_val, q_target, min_qindex, scs->static_config.max_qp_allowed, bit_depth), 0);
+    }
+
+    // TCQ bump: intra frames and the base layer get a slightly higher q index (none for lossless)
+    if (qindex == 0) {
+        return qindex;
+    }
+    int tcq_shift = 0;
+    if (intra || ppcs->layer_depth <= 1) {
+        tcq_shift = (intra || !is_ra) ? 2 : 1;
+        if (bit_depth != SVT_EIGHT_BIT) {
+            tcq_shift <<= 1;
+        }
+    }
+    return qindex + tcq_shift;
+}
+
 #if AVM_Q_QPS_CORE
 static int get_active_quality(int q, int gfu_boost, int low, int high, const int* low_motion_minq,
                               const int* high_motion_minq) {
@@ -237,17 +297,6 @@ static int get_gf_high_motion_quality(int q, int is_lowdelay, avm_bit_depth_t bi
         ASSIGN_MINQ_TABLE(bit_depth, arfgf_high_motion_minq);
         return arfgf_high_motion_minq[q];
     }
-}
-
-static int get_frames_to_key(PictureParentControlSet* ppcs) {
-    SequenceControlSet* scs = ppcs->scs;
-    if (scs->static_config.intra_period_length < 0) {
-        return INT32_MAX;
-    }
-
-    int key_max          = scs->static_config.intra_period_length + 1;
-    int frames_since_key = (int)(ppcs->decode_order - ppcs->last_idr_picture);
-    return AOMMAX(key_max - frames_since_key, 0);
 }
 
 static void set_avm_q_qps_rc_defaults(PictureControlSet* pcs, RATE_CONTROL* rc, int qp) {
@@ -690,7 +739,7 @@ void svt_av2_rc_calc_qindex_crf_cqp(PictureControlSet* pcs, SequenceControlSet* 
 
         if (scs->static_config.use_fixed_qindex_offsets) {
             if (scs->static_config.use_fixed_qindex_offsets == 1) {
-                new_qindex = scs_qindex;
+                new_qindex = fixed_offsets_qindex(ppcs, scs_qindex);
             }
             if (!SV1_frame_is_intra_only(ppcs)) {
                 new_qindex += scs->static_config.qindex_offsets[pcs->temporal_layer_index];
