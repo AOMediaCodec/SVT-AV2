@@ -1099,6 +1099,18 @@ static int create_pa_ref_buf_descs(EncHandle* enc_handle_ptr, bool single_thread
     eb_pa_ref_obj_ect_desc_init_data_structure.quarter_picture_desc_init_data   = quart_pic_buf_desc_init_data;
     eb_pa_ref_obj_ect_desc_init_data_structure.sixteenth_picture_desc_init_data = sixteenth_pic_buf_desc_init_data;
     eb_pa_ref_obj_ect_desc_init_data_structure.static_config                    = &scs->static_config;
+    // 16-bit luma source for high bit depth TPL
+    PictureBufferDescInitData tpl_src_init_data = {0};
+    if (scs->tpl && scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT) {
+        tpl_src_init_data.max_width          = scs->max_input_luma_width;
+        tpl_src_init_data.max_height         = scs->max_input_luma_height;
+        tpl_src_init_data.bit_depth          = SVT_TEN_BIT;
+        tpl_src_init_data.color_format       = SVT_YUV420;
+        tpl_src_init_data.buffer_enable_mask = PICTURE_BUFFER_DESC_Y_FLAG;
+        tpl_src_init_data.border             = TPL_PAD;
+        tpl_src_init_data.sb_total_count     = scs->sb_total_count;
+    }
+    eb_pa_ref_obj_ect_desc_init_data_structure.tpl_source_desc_init_data = tpl_src_init_data;
     // Reference Picture Buffers
     SVT_NEW(enc_handle_ptr->pa_reference_picture_pool_ptr,
             svt_system_resource_ctor,
@@ -1126,7 +1138,7 @@ static int create_tpl_ref_buf_descs(EncHandle* enc_handle_ptr, bool single_threa
     // Currently, only Luma samples are needed in the PA
     ref_pic_buf_desc_init_data.max_width    = scs->max_input_luma_width;
     ref_pic_buf_desc_init_data.max_height   = scs->max_input_luma_height;
-    ref_pic_buf_desc_init_data.bit_depth    = SVT_EIGHT_BIT;
+    ref_pic_buf_desc_init_data.bit_depth    = (SvtBitDepth)scs->static_config.encoder_bit_depth;
     ref_pic_buf_desc_init_data.color_format = SVT_YUV420; //use 420 for picture analysis
 
     // Allocate one ref pic to be used in TPL

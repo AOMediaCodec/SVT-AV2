@@ -226,6 +226,7 @@ static void svt_pa_reference_object_dctor(Ptr p) {
         return;
     }
     SVT_DELETE(obj->input_padded_pic);
+    SVT_DELETE(obj->tpl_source_picture);
     SVT_DELETE(obj->quarter_downsampled_picture_ptr);
     SVT_DELETE(obj->sixteenth_downsampled_picture_ptr);
     for (uint8_t resize_denom_idx = 0; resize_denom_idx < NUM_RESIZE_SCALES + 1; resize_denom_idx++) {
@@ -291,6 +292,14 @@ SvtErrorType svt_pa_reference_param_update(PaReferenceObject* pa_ref_obj, Sequen
     svt_picture_buffer_desc_update(pa_ref_obj->quarter_downsampled_picture_ptr, (Ptr)&quart_pic_buf_desc_init_data);
     svt_picture_buffer_desc_update(pa_ref_obj->sixteenth_downsampled_picture_ptr,
                                    (Ptr)&sixteenth_pic_buf_desc_init_data);
+    if (pa_ref_obj->tpl_source_picture) {
+        PictureBufferDescInitData tpl_src_init_data = {0};
+        tpl_src_init_data.max_width                 = scs->max_input_luma_width;
+        tpl_src_init_data.max_height                = scs->max_input_luma_height;
+        tpl_src_init_data.color_format              = SVT_YUV420;
+        tpl_src_init_data.border                    = TPL_PAD;
+        svt_picture_buffer_desc_update(pa_ref_obj->tpl_source_picture, (Ptr)&tpl_src_init_data);
+    }
     return SVT_ErrorNone;
 }
 
@@ -318,6 +327,11 @@ SvtErrorType svt_pa_reference_object_ctor(PaReferenceObject* pa_ref_obj_, Ptr ob
         SVT_NEW(pa_ref_obj_->sixteenth_downsampled_picture_ptr,
                 svt_picture_buffer_desc_ctor,
                 (Ptr)(picture_buffer_desc_init_data_ptr + 2));
+    }
+    if (init_data->tpl_source_desc_init_data.buffer_enable_mask) {
+        SVT_NEW(pa_ref_obj_->tpl_source_picture,
+                svt_picture_buffer_desc_ctor,
+                (Ptr)&init_data->tpl_source_desc_init_data);
     }
     // set all supplemental downscaled reference picture pointers to NULL
     const bool scaling_enabled = init_data->static_config->resize_mode > RESIZE_NONE;
@@ -353,7 +367,7 @@ SvtErrorType svt_tpl_reference_param_update(TplReferenceObject* tpl_ref_obj, Seq
     // Currently, only Luma samples are needed in the PA
     ref_pic_buf_desc_init_data.max_width    = scs->max_input_luma_width;
     ref_pic_buf_desc_init_data.max_height   = scs->max_input_luma_height;
-    ref_pic_buf_desc_init_data.bit_depth    = SVT_EIGHT_BIT;
+    ref_pic_buf_desc_init_data.bit_depth    = (SvtBitDepth)scs->static_config.encoder_bit_depth;
     ref_pic_buf_desc_init_data.color_format = SVT_YUV420; //use 420 for picture analysis
 
     // Allocate one ref pic to be used in TPL

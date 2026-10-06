@@ -67,6 +67,7 @@ typedef struct ReferenceObjectDescInitData {
 typedef struct PaReferenceObject {
     Dctor              dctor;
     PictureBufferDesc* input_padded_pic;
+    PictureBufferDesc* tpl_source_picture; // 16-bit luma source for TPL; high bit depth only
     PictureBufferDesc* quarter_downsampled_picture_ptr;
     PictureBufferDesc* sixteenth_downsampled_picture_ptr;
     // downscaled reference pointers
@@ -86,6 +87,7 @@ typedef struct PaReferenceObjectDescInitData {
     PictureBufferDescInitData reference_picture_desc_init_data;
     PictureBufferDescInitData quarter_picture_desc_init_data;
     PictureBufferDescInitData sixteenth_picture_desc_init_data;
+    PictureBufferDescInitData tpl_source_desc_init_data;
     SvtAv2EncConfiguration*   static_config;
 } PaReferenceObjectDescInitData;
 

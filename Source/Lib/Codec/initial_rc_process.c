@@ -21,6 +21,7 @@
 #include "reference_object.h"
 #include "resize.h"
 #include "common_dsp_rtcd.h"
+#include "pic_operators.h"
 #include "svt_log.h"
 #include "pd_process.h"
 #include "firstpass.h"
@@ -330,6 +331,27 @@ static uint8_t get_tpl_params_level(int8_t enc_mode) {
         tpl_params_level = 5;
     }
     return tpl_params_level;
+}
+
+// 16-bit luma copy of the source for high bit depth TPL (the PA picture keeps only the upper 8 bits)
+static void prepare_tpl_source(PictureParentControlSet* pcs) {
+    const PictureBufferDesc* src = pcs->enhanced_pic;
+    PictureBufferDesc*       dst = ((PaReferenceObject*)pcs->pa_ref_pic_wrapper->object_ptr)->tpl_source_picture;
+
+    dst->width  = src->width;
+    dst->height = src->height;
+    uint16_t* dst_y = (uint16_t*)dst->y_buffer;
+    const uint32_t y_w = (src->width + 3) & ~3u;
+    assert(src->y_buffer_bit_inc != NULL);
+    svt_compressed_packmsb(src->y_buffer,
+                           src->y_stride,
+                           src->y_buffer_bit_inc,
+                           src->y_stride_bit_inc / 4,
+                           dst_y,
+                           dst->y_stride,
+                           y_w,
+                           src->height);
+    svt_aom_generate_padding16_bit(dst_y, dst->y_stride, dst->width, dst->height, dst->border, dst->border);
 }
 
 static void set_tpl_params(PictureParentControlSet* pcs, uint8_t tpl_level) {
@@ -821,6 +843,10 @@ SvtErrorType svt_aom_initial_rate_control_kernel_iter(void* context) {
             // Set the one pass VBR parameters based on the look ahead data
             if (scs->lap_rc) {
                 set_1pvbr_param(pcs);
+            }
+            // 16-bit TPL source: high bit depth only
+            if (scs->tpl && scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT) {
+                prepare_tpl_source(pcs);
             }
             if (pcs->tpl_ctrls.enable) {
                 svt_set_cond_var(&pcs->me_ready, 1);
