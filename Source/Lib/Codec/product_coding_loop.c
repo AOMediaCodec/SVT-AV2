@@ -964,10 +964,8 @@ static void md_stage_0(PictureControlSet* pcs, ModeDecisionContext* ctx,
             // The buffer now holds a different candidate, so it carries no searched TX partition
             cand_bf->valid_tx_part = false;
             // Note the cand->mbmi hasn't been copied to ctx->av2x->e_mbd yet
-            if (cand->mbmi.motion_mode != INTERINTRA) {
-                set_default_interp_filters(
-                    &cand->mbmi, pcs->ppcs->av2_cm, &ctx->av2x->e_mbd, pcs->ppcs->av2_cm->features.interp_filter);
-            }
+            set_default_interp_filters(
+                &cand->mbmi, pcs->ppcs->av2_cm, &ctx->av2x->e_mbd, pcs->ppcs->av2_cm->features.interp_filter);
             cand->block_mi.interp_filters = av1_broadcast_interp_filter(cand->mbmi.interp_fltr);
             // Check whether a candidate should be considered in the current iteration
             if (tot_itr > 1) {

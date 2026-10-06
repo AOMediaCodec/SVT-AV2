@@ -236,6 +236,7 @@ static AVM_INLINE int skip_cctx_eval_based_on_eob(int plane, int is_inter,
   return 0;
 }
 
+#if 0
 /*!\brief Transform type search for luma macroblock with fixed transform size.
  *
  * \ingroup transform_search
@@ -255,10 +256,11 @@ static AVM_INLINE int skip_cctx_eval_based_on_eob(int plane, int is_inter,
                                 should be skipped
  * \return       An int64_t value that is the best RD cost found.
  */
-int64_t av2_uniform_txfm_yrd(const AV2_COMMON *cm /*const AV2_COMP *const cpi*/, MACROBLOCK *x,
+int64_t av2_uniform_txfm_yrd(const AV2_COMP *const cpi, MACROBLOCK *x,
                              RD_STATS *rd_stats, int64_t ref_best_rd,
                              BLOCK_SIZE bs, TX_SIZE tx_size,
                              FAST_TX_SEARCH_MODE ftxs_mode, int skip_trellis);
+#endif
 
 /*!\brief Recursive transform size and type search.
  *

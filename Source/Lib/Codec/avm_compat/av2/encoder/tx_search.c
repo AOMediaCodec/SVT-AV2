@@ -1792,7 +1792,7 @@ get_tx_mask(const AV2_COMMON *cm /*const AV2_COMP *cpi*/, MACROBLOCK *x, int pla
       (is_inter && /*txfm_params->use_default_inter_tx_type*/ 0)) {
     txk_allowed =
         get_default_tx_type(0, xd, tx_size, /*cpi->is_screen_content_type*/ 0);
-  } else if (x->rd_model == LOW_TXFM_RD) {
+  } else if (0 /*x->rd_model == LOW_TXFM_RD*/) {
     if (plane == 0) txk_allowed = DCT_DCT;
   }
   // When MD stage disabled the luma TXT search; the TXS search still needs a
@@ -2529,7 +2529,7 @@ static INLINE bool prune_tx_type_rd_calc_using_tx_domain_dist(
   // decided.
   int calc_pixel_domain_distortion_final =
       /*txfm_params->use_transform_domain_distortion*/ 0 == 1 &&
-      use_transform_domain_distortion && x->rd_model != LOW_TXFM_RD;
+      use_transform_domain_distortion && 1 /*x->rd_model != LOW_TXFM_RD*/;
   if (calc_pixel_domain_distortion_final &&
       (txk_allowed < PRIMARY_TX_TYPES || allowed_tx_mask == 0x0001))
     calc_pixel_domain_distortion_final = use_transform_domain_distortion = 0;
@@ -2582,7 +2582,7 @@ static INLINE bool prune_tx_type_rd_calc_using_tx_domain_dist(
                           txb_ctx ? txb_ctx->dc_sign_ctx : 0) ^
         (tx_size << 1);
     tx_cache_key = av2_tx_cache_mix(
-        base, 0u, 0u, is_inter, is_fsc, intra_mode, x->rd_model, skip_trellis,
+        base, 0u, 0u, is_inter, is_fsc, intra_mode, /*x->rd_model*/ 0, skip_trellis,
         av2_get_ext_tx_set_type(tx_size, is_inter,
                                 cm->features.reduced_tx_set_used),
         av2_use_qmatrix(&cm->quant_params, xd, mbmi->segment_id), x->rdmult);
@@ -4082,8 +4082,9 @@ static AVM_INLINE void block_rd_txfm(int plane, int block, int blk_row,
   args->current_rd += rd;
   if (args->current_rd > args->best_rd) args->exit_early = 1;
 }
+#if 0
 
-int64_t av2_uniform_txfm_yrd(const AV2_COMMON *cm /*const AV2_COMP *const cpi*/, MACROBLOCK *x,
+int64_t av2_uniform_txfm_yrd(const AV2_COMP *const cpi, MACROBLOCK *x,
                              RD_STATS *rd_stats, int64_t ref_best_rd,
                              BLOCK_SIZE bs, TX_SIZE tx_size,
                              FAST_TX_SEARCH_MODE ftxs_mode, int skip_trellis) {
@@ -4112,15 +4113,15 @@ int64_t av2_uniform_txfm_yrd(const AV2_COMMON *cm /*const AV2_COMP *const cpi*/,
       is_inter ? RDCOST(x->rdmult, no_skip_txfm_rate + tx_size_rate, 0) : 0;
   if (xd->lossless[mbmi->segment_id]) {
     get_tx_partition_sizes(mbmi->tx_partition_type[0], TX_4X4, &mbmi->txb_pos,
-                           mbmi->sub_txs /*, xd->error_info*/);
+                           mbmi->sub_txs, xd->error_info);
   } else {
     get_tx_partition_sizes(mbmi->tx_partition_type[0],
                            max_txsize_rect_lookup[bs], &mbmi->txb_pos,
-                           mbmi->sub_txs /*, xd->error_info*/);
+                           mbmi->sub_txs, xd->error_info);
   }
 
   mbmi->tx_size = mbmi->sub_txs[mbmi->txb_pos.n_partitions - 1];
-  av2_txfm_rd_in_plane(x, cm /*cpi*/, rd_stats, ref_best_rd,
+  av2_txfm_rd_in_plane(x, cpi, rd_stats, ref_best_rd,
                        AVMMIN(no_this_rd, skip_txfm_rd), AVM_PLANE_Y, bs,
                        ftxs_mode, skip_trellis);
 
@@ -4155,6 +4156,8 @@ int64_t av2_uniform_txfm_yrd(const AV2_COMMON *cm /*const AV2_COMP *const cpi*/,
 
   return rd;
 }
+
+#endif
 
 // Search for the best cross chroma component transform (cctx) type for the
 // given transform block and obtain the corresponding RD cost.

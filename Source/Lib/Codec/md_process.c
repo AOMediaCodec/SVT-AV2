@@ -63,6 +63,11 @@ static void mode_decision_context_dctor(Ptr p) {
     SVT_FREE_ALIGNED_ARRAY(obj->bawp_off_pred[1]);
     SVT_FREE_ALIGNED_ARRAY(obj->dlk_rd_luma);
     SVT_FREE_ALIGNED_ARRAY(obj->dlk_rd_src);
+    for (int mode = 0; mode < INTERINTRA_MODES; mode++) {
+        SVT_FREE_ALIGNED_ARRAY(obj->ii_intra_pred[mode]);
+    }
+    SVT_FREE_ALIGNED_ARRAY(obj->ii_inter_pred);
+    SVT_FREE_ALIGNED_ARRAY(obj->ii_blend);
     SVT_FREE_ARRAY(obj->dlk_rd_mi_save);
     SVT_FREE(obj->ibc_recon_mirror_y);
     SVT_FREE(obj->ibc_recon_mirror_u);
@@ -633,6 +638,13 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     SVT_NEW(ctx->tx_coeffs, svt_picture_buffer_desc_ctor, (Ptr)&thirty_two_width_picture_buffer_desc_init_data);
     SVT_MALLOC_ALIGNED_ARRAY(ctx->cfl_win_coeff, 4 * CFL_WIN_COEFF_PER_PLANE);
     SVT_MALLOC_ALIGNED_ARRAY(ctx->cctx_scratch_qcoeff, 2 * CCTX_SCRATCH_COEFF_PER_PLANE);
+    if (svt_aom_get_inter_intra_level(enc_mode, 0)) {
+        for (int mode = 0; mode < INTERINTRA_MODES; mode++) {
+            SVT_MALLOC_ALIGNED_ARRAY(ctx->ii_intra_pred[mode], MAX_INTERINTRA_SB_SQUARE);
+        }
+        SVT_MALLOC_ALIGNED_ARRAY(ctx->ii_inter_pred, MAX_INTERINTRA_SB_SQUARE);
+        SVT_MALLOC_ALIGNED_ARRAY(ctx->ii_blend, MAX_INTERINTRA_SB_SQUARE);
+    }
     SVT_NEW(ctx->scratch_prediction_ptr, svt_picture_buffer_desc_ctor, (Ptr)&picture_buffer_desc_init_data);
     PictureBufferDescInitData double_width_picture_buffer_desc_init_data;
     double_width_picture_buffer_desc_init_data.max_width          = sb_size;

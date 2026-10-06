@@ -16,7 +16,7 @@
 #define AVM_AV2_ENCODER_COMPOUND_TYPE_H_
 
 // #include "avm_compat/av2/encoder/encoder.h"
-#include "avm_compat/av2/encoder/interp_search.h"
+// #include "avm_compat/av2/encoder/interp_search.h"
 #include "avm_compat/av2/encoder/block.h"
 
 #ifdef __cplusplus
@@ -32,14 +32,14 @@ extern "C" {
 //   int8_t cwp_idx;
 // } BEST_COMP_TYPE_STATS;
 
-#define IGNORE_MODE -1
-// Searches for the best inter-intra mode. Returns IGNORE_MODE if no good mode
-// is found, 0 otherwise.
-int av2_handle_inter_intra_mode(const AV2_COMMON *const cm /*const AV2_COMP *const cpi*/, MACROBLOCK *const x,
-                                BLOCK_SIZE bsize, MB_MODE_INFO *mbmi,
-                                HandleInterModeArgs *args, int64_t ref_best_rd,
-                                int *rate_mv, int *tmp_rate2,
-                                const BUFFER_SET *orig_dst);
+// #define IGNORE_MODE -1
+// // Searches for the best inter-intra mode. Returns IGNORE_MODE if no good mode
+// // is found, 0 otherwise.
+// int av2_handle_inter_intra_mode(const AV2_COMP *const cpi, MACROBLOCK *const x,
+//                                 BLOCK_SIZE bsize, MB_MODE_INFO *mbmi,
+//                                 HandleInterModeArgs *args, int64_t ref_best_rd,
+//                                 int *rate_mv, int *tmp_rate2,
+//                                 const BUFFER_SET *orig_dst);
 
 // int av2_compound_type_rd(const AV2_COMP *const cpi, MACROBLOCK *x,
 //                          BLOCK_SIZE bsize, int_mv *cur_mv, int mode_search_mask,
@@ -66,6 +66,17 @@ int64_t pick_interinter_seg(MACROBLOCK *const x, const BLOCK_SIZE bsize, const v
 
 void get_inter_predictor_masked_compound_y(MACROBLOCK *x, const BLOCK_SIZE bsize, uint16_t *pred0, uint16_t *pred1,
                                            int16_t *residual1, int16_t *diff10, int stride);
+
+typedef struct SvtInterIntraPick {
+    int64_t         rd;
+    INTERINTRA_MODE mode;
+    int8_t          wedge_index;
+    int8_t          wedge_boundary_index;
+} SvtInterIntraPick;
+
+void svt_av2_pick_interintra(const AV2_COMMON* const cm, MACROBLOCK* const x, BLOCK_SIZE bsize,
+                             const uint16_t* inter_pred, uint16_t* const intra_pred[INTERINTRA_MODES], int wedge_once,
+                             SvtInterIntraPick* smooth, SvtInterIntraPick* wedge);
 
 #ifdef __cplusplus
 }  // extern "C"
