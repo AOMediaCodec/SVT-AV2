@@ -25,8 +25,8 @@ extern "C" {
 
 /* clang-format off */
 // #define MAX_REF_MV_SEARCH (MAX_REF_MV_STACK_SIZE)
-#define INTER_INTRA_RD_THRESH_SCALE 9
-#define INTER_INTRA_RD_THRESH_SHIFT 4
+// #define INTER_INTRA_RD_THRESH_SCALE 9
+// #define INTER_INTRA_RD_THRESH_SHIFT 4
 //
 static AVM_INLINE void restore_dst_buf(MACROBLOCKD *xd, const BUFFER_SET dst,
                                        const int num_planes) {
@@ -37,18 +37,18 @@ static AVM_INLINE void restore_dst_buf(MACROBLOCKD *xd, const BUFFER_SET dst,
 }
 //
 // /* clang-format on */
-// Calculate rd threshold based on ref best rd and relevant scaling factors
-static AVM_INLINE int64_t get_rd_thresh_from_best_rd(int64_t ref_best_rd,
-                                                     int mul_factor,
-                                                     int div_factor) {
-  int64_t rd_thresh = ref_best_rd;
-  if (div_factor != 0) {
-    rd_thresh = ref_best_rd < (div_factor * (INT64_MAX / mul_factor))
-                    ? ((ref_best_rd / div_factor) * mul_factor)
-                    : INT64_MAX;
-  }
-  return rd_thresh;
-}
+// // Calculate rd threshold based on ref best rd and relevant scaling factors
+// static AVM_INLINE int64_t get_rd_thresh_from_best_rd(int64_t ref_best_rd,
+//                                                      int mul_factor,
+//                                                      int div_factor) {
+//   int64_t rd_thresh = ref_best_rd;
+//   if (div_factor != 0) {
+//     rd_thresh = ref_best_rd < (div_factor * (INT64_MAX / mul_factor))
+//                     ? ((ref_best_rd / div_factor) * mul_factor)
+//                     : INT64_MAX;
+//   }
+//   return rd_thresh;
+// }
 //
 // static AVM_INLINE int inter_mode_data_block_idx(BLOCK_SIZE bsize) {
 //   if (bsize == BLOCK_4X4 || bsize == BLOCK_4X8 || bsize == BLOCK_8X4 ||

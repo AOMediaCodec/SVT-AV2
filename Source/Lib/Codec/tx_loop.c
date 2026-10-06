@@ -309,7 +309,7 @@ static void dump_cand_recon_to_file(ModeDecisionContext* ctx, const ModeDecision
 }
 #endif
 
-void svt_av2_bind_tx_buffers(ModeDecisionContext* ctx, MACROBLOCK* x, ModeDecisionCandidateBuffer* cand_bf) {
+static void init_x_from_cand_bf(MACROBLOCK* x, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf) {
     x->plane[0].coeff           = (tran_low_t*)&(((int32_t*)ctx->tx_coeffs->y_buffer)[0]);
     x->plane[0].qcoeff          = (tran_low_t*)cand_bf->quant->y_buffer;
     x->plane[0].dqcoeff         = (tran_low_t*)cand_bf->rec_coeff->y_buffer;
@@ -331,61 +331,18 @@ void svt_av2_bind_tx_buffers(ModeDecisionContext* ctx, MACROBLOCK* x, ModeDecisi
     x->plane[2].bobs            = ctx->avm_bob.v;
     x->plane[2].txb_entropy_ctx = ctx->avm_txb_ctx.v;
 
+    MACROBLOCKD* xd = &x->e_mbd;
+    for (int32_t plane = 0; plane < 3; ++plane) {
+        xd->plane[plane].dst.buf    = cand_bf->pred_buf16[plane];
+        xd->plane[plane].dst.stride = cand_bf->pred_stride16;
+    }
+
     // RDOQ needs a scratch coef_info buffer on the MACROBLOCK.
     // coef_info is a per-coefficient parity-hiding scratch buffer
     // sized for MAX_TX_SQUARE (64x64 = 4096 entries). The init loop in
     // av2_optimize_txb_new clears coef_info[0..eob) unconditionally even
     // though parity hiding is off in SVT, so the pointer must be valid.
     x->coef_info = ctx->rdoq_coef_info_buf;
-}
-
-void svt_av2_set_tx_search_state(ModeDecisionContext* ctx, MACROBLOCK* x) {
-#if USE_AV2_RDOQ
-    MACROBLOCKD* xd = &x->e_mbd;
-    // Point pd->above/left_entropy_context at SVT's MD neighbor arrays
-    // so the vendored av2_get_entropy_contexts (restored in rd.c) can
-    // memcpy real neighbor context into local ta[]/tl[]. The vendored
-    // get_txb_ctx then derives TXB_CTX from those arrays directly.
-    for (int plane = 0; plane < MAX_MB_PLANE; ++plane) {
-        NeighborArrayUnit*        na = (plane == 0)
-            ? ctx->luma_dc_sign_level_coeff_na
-            : (plane == 1 ? ctx->cb_dc_sign_level_coeff_na : ctx->cr_dc_sign_level_coeff_na);
-        struct macroblockd_plane* pd = &xd->plane[plane];
-        if (na) {
-            const uint32_t org_x      = (plane == 0) ? ctx->blk_org_x : (ctx->round_origin_x >> 1);
-            const uint32_t org_y      = (plane == 0) ? ctx->blk_org_y : (ctx->round_origin_y >> 1);
-            const uint32_t top_idx    = get_neighbor_array_unit_top_index(na, org_x);
-            const uint32_t left_idx   = get_neighbor_array_unit_left_index(na, org_y);
-            pd->above_entropy_context = (ENTROPY_CONTEXT*)(na->top_array + top_idx);
-            pd->left_entropy_context  = (ENTROPY_CONTEXT*)(na->left_array + left_idx);
-        } else {
-            pd->above_entropy_context = NULL;
-            pd->left_entropy_context  = NULL;
-        }
-    }
-    memset(x->svt_rdoq_rate, 0, sizeof(x->svt_rdoq_rate));
-    x->svt_txt_skip_tx_search                 = ctx->txt_ctrls.skip_tx_search;
-    x->svt_txt_eob_adapt_skip_tx_search       = ctx->txt_ctrls.eob_adapt_skip_tx_search;
-    x->svt_txt_skip_tx_search_max_eob         = ctx->txt_ctrls.skip_tx_search_max_eob;
-    x->svt_txt_prune_ist_stx_zero_eob         = ctx->txt_ctrls.prune_ist_stx_zero_eob;
-    x->svt_txt_intra_idtx_off                 = ctx->txt_ctrls.intra_idtx_off;
-    x->txt_skip_pixel_dist_calc_using_tx_dist = ctx->txt_ctrls.skip_pixel_dist_calc_using_tx_dist;
-    x->svt_txt_use_tx_result_cache_qidx_th    = ctx->txt_ctrls.use_tx_result_cache_qidx_th;
-    x->svt_tcq_dead_zoning_q_th               = ctx->tcq_ctrls.dead_zoning_q_th;
-#else
-    (void)ctx;
-    (void)x;
-#endif
-}
-
-static void init_x_from_cand_bf(MACROBLOCK* x, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf) {
-    svt_av2_bind_tx_buffers(ctx, x, cand_bf);
-
-    MACROBLOCKD* xd = &x->e_mbd;
-    for (int32_t plane = 0; plane < 3; ++plane) {
-        xd->plane[plane].dst.buf    = cand_bf->pred_buf16[plane];
-        xd->plane[plane].dst.stride = cand_bf->pred_stride16;
-    }
 
     copy_cand_to_xd(cand_bf, xd);
 }
@@ -1419,7 +1376,40 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
     cand_bf->u_has_coeff = false;
     cand_bf->v_has_coeff = false;
 
-    svt_av2_set_tx_search_state(ctx, x);
+#if USE_AV2_RDOQ
+    // Point pd->above/left_entropy_context at SVT's MD neighbor arrays
+    // so the vendored av2_get_entropy_contexts (restored in rd.c) can
+    // memcpy real neighbor context into local ta[]/tl[]. The vendored
+    // get_txb_ctx then derives TXB_CTX from those arrays directly.
+    {
+        for (int plane = 0; plane < MAX_MB_PLANE; ++plane) {
+            NeighborArrayUnit*        na = (plane == 0)
+                ? ctx->luma_dc_sign_level_coeff_na
+                : (plane == 1 ? ctx->cb_dc_sign_level_coeff_na : ctx->cr_dc_sign_level_coeff_na);
+            struct macroblockd_plane* pd = &xd->plane[plane];
+            if (na) {
+                const uint32_t org_x      = (plane == 0) ? ctx->blk_org_x : (ctx->round_origin_x >> 1);
+                const uint32_t org_y      = (plane == 0) ? ctx->blk_org_y : (ctx->round_origin_y >> 1);
+                const uint32_t top_idx    = get_neighbor_array_unit_top_index(na, org_x);
+                const uint32_t left_idx   = get_neighbor_array_unit_left_index(na, org_y);
+                pd->above_entropy_context = (ENTROPY_CONTEXT*)(na->top_array + top_idx);
+                pd->left_entropy_context  = (ENTROPY_CONTEXT*)(na->left_array + left_idx);
+            } else {
+                pd->above_entropy_context = NULL;
+                pd->left_entropy_context  = NULL;
+            }
+        }
+    }
+    memset(x->svt_rdoq_rate, 0, sizeof(x->svt_rdoq_rate));
+    x->svt_txt_skip_tx_search           = ctx->txt_ctrls.skip_tx_search;
+    x->svt_txt_eob_adapt_skip_tx_search = ctx->txt_ctrls.eob_adapt_skip_tx_search;
+    x->svt_txt_skip_tx_search_max_eob   = ctx->txt_ctrls.skip_tx_search_max_eob;
+    x->svt_txt_prune_ist_stx_zero_eob   = ctx->txt_ctrls.prune_ist_stx_zero_eob;
+    x->svt_txt_intra_idtx_off           = ctx->txt_ctrls.intra_idtx_off;
+    x->txt_skip_pixel_dist_calc_using_tx_dist = ctx->txt_ctrls.skip_pixel_dist_calc_using_tx_dist;
+    x->svt_txt_use_tx_result_cache_qidx_th = ctx->txt_ctrls.use_tx_result_cache_qidx_th;
+    x->svt_tcq_dead_zoning_q_th         = ctx->tcq_ctrls.dead_zoning_q_th;
+#endif
 
     {
         memset(&ctx->avm_eob, 0, sizeof(ctx->avm_eob));

@@ -218,13 +218,6 @@ void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_
 
         x->delta_qindex = ctx->qp_index - cm->quant_params.base_qindex;
 
-        x->txfm_search_params.tx_size_search_method = cm->features.tx_mode == TX_MODE_LARGEST ? USE_LARGESTALL
-                                                                                              : USE_FULL_RD;
-        x->txfm_search_params.tx_mode_search_type   = cm->features.tx_mode;
-        for (int i = 0; i < MAX_COMPOUND_REF_INDEX; i++) {
-            ctx->interintra_modes[i] = INTERINTRA_MODES;
-        }
-
         av2_frame_init_quantizer(cm, pcs->ppcs->scs->enc_ctx->enc_quant_dequant_params, x);
 
         xd->mi[0]->current_qindex = x->qindex_without_seg_delta;

@@ -132,8 +132,8 @@ typedef struct InterIntraCompCtrls {
     bool     prune_interintra_by_ref_idx;
     bool     wedge_search_var_gate;
     uint32_t disable_wedge_search_var_thresh;
-    bool     wedge_tx_rd_budget;
     bool     disable_smooth_intra;
+    bool     wedge_once;
 } InterIntraCompCtrls;
 
 typedef struct TxtControls {
@@ -985,7 +985,10 @@ typedef struct ModeDecisionContext {
     PmeResults             pme_res[INTER_REFS_PER_FRAME];
     InterCompCtrls         inter_comp_ctrls;
     InterIntraCompCtrls    inter_intra_comp_ctrls;
-    INTERINTRA_MODE        interintra_modes[MAX_COMPOUND_REF_INDEX];
+    uint16_t*              ii_intra_pred[INTERINTRA_MODES];
+    uint16_t*              ii_inter_pred;
+    uint16_t*              ii_blend;
+    bool                   ii_blk_ready;
     RefResults             ref_filtering_res[TOT_INTER_GROUP][INTER_REFS_PER_FRAME];
     RefPruningControls     ref_pruning_ctrls;
     CflCtrls               cfl_ctrls;

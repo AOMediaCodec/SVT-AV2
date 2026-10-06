@@ -1753,8 +1753,7 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
 
     // Interpolation filter search (AVM). Runs at the IFS MD stage on switchable frames.
     if (ctx->mds_do_ifs && pcs->ppcs->av2_cm->features.interp_filter == SWITCHABLE &&
-        av2_is_interp_needed(pcs->ppcs->av2_cm, xd) && !cand->mbmi.use_intrabc[xd->tree_type == CHROMA_PART] &&
-        cand->mbmi.motion_mode != INTERINTRA) {
+        av2_is_interp_needed(pcs->ppcs->av2_cm, xd) && !cand->mbmi.use_intrabc[xd->tree_type == CHROMA_PART]) {
         MACROBLOCK*         x = ctx->av2x;
         HandleInterModeArgs ifs_args;
         ifs_args.interp_filter_stats_idx = 0;
@@ -1777,9 +1776,6 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
         cand->block_mi.interp_filters = av1_broadcast_interp_filter(ifs_best);
         cand->mbmi.interp_fltr        = ifs_best;
         cand_bf->fast_luma_rate += ifs_switchable_rate;
-    }
-    if (ctx->mds_do_ifs && cand->mbmi.motion_mode == INTERINTRA && av2_is_interp_needed(pcs->ppcs->av2_cm, xd)) {
-        cand_bf->fast_luma_rate += av2_get_switchable_rate(ctx->av2x, xd, pcs->ppcs->av2_cm->features.interp_filter);
     }
 
     av2_enc_build_inter_predictor(pcs->ppcs->av2_cm, xd, xd->mi_row, xd->mi_col, pred_dst, bsize, plane_from, plane_to);

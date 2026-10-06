@@ -40,10 +40,9 @@
 #include "entropy_coding.h"
 #include "avm_compat/av2/encoder/rdopt.h"
 #include "avm_compat/av2/encoder/compound_type.h"
-#include "avm_compat/av2/encoder/interp_search.h"
+#include "avm_compat/av2/encoder/reconinter_enc.h"
 #include "avm_compat/av2/encoder/rdopt_utils.h"
 #include "enc_intra_prediction.h"
-#include "tx_loop.h"
 
 #include "av1me.h"
 #include "avm_compat/av2/common/mvref_common.h"
@@ -897,6 +896,8 @@ static INLINE bool svt2_skip_flex_mv_precision(const ModeDecisionContext* ctx, c
 
 static void av2_inject_bawp_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                        const ModeDecisionCandidate* base_cand, uint32_t* cand_total_cnt);
+static void av2_inject_interintra_from_base(PictureControlSet* pcs, ModeDecisionContext* ctx,
+                                            const ModeDecisionCandidate* base_cand, uint32_t* cand_total_cnt);
 
 // Inject base_cand (a NEWMV-type candidate at the frame MV precision) at the MV precisions below the frame MV precision
 // (flexible MV resolution). The MVDs are coded at the lower precision, so the coded MVs are rounded to it (no search).
@@ -1000,6 +1001,7 @@ static void av2_inject_flex_mv_candidates(PictureControlSet* pcs, ModeDecisionCo
         }
         INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
         av2_inject_bawp_candidates(pcs, ctx, cand, &cand_idx);
+        av2_inject_interintra_from_base(pcs, ctx, cand, &cand_idx);
     }
     RESTORE_MI(xd->mi[0], mi0org);
     *cand_total_cnt = cand_idx;
@@ -1096,165 +1098,139 @@ static bool newmv_already_injected(const ModeDecisionContext* ctx, uint32_t cand
     return false;
 }
 
-static void av2_inject_interintra_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx,
-                                             uint32_t* cand_total_cnt) {
-    const BLOCK_SIZE bsize = ctx->blk_geom->bsize;
-    if (!ctx->inter_intra_comp_ctrls.enabled || !is_interintra_allowed_bsize(bsize)) {
+static void av2_inject_interintra_from_base(PictureControlSet* pcs, ModeDecisionContext* ctx,
+                                            const ModeDecisionCandidate* base_cand, uint32_t* cand_total_cnt) {
+    const InterIntraCompCtrls* ii_ctrls = &ctx->inter_intra_comp_ctrls;
+    const BLOCK_SIZE           bsize    = ctx->blk_geom->bsize;
+    if (!ii_ctrls->enabled || !is_interintra_allowed_bsize(bsize)) {
         return;
     }
-    const AV2_COMMON* const cm         = pcs->ppcs->av2_cm;
-    MACROBLOCK* const       x          = ctx->av2x;
-    MACROBLOCKD* const      xd         = &x->e_mbd;
-    const int               num_planes = av2_num_planes(cm);
-    ModeDecisionCandidate*  cand_array = ctx->fast_cand_array;
-    uint32_t                cand_idx   = *cand_total_cnt;
-    const uint32_t          base_cnt   = cand_idx;
-
-    svt_av2_copy_interintra_neighbors(ctx, cm, xd);
-    x->svt_ii_enable_smooth_interintra        = ctx->inter_intra_comp_ctrls.enable_smooth_interintra;
-    x->svt_ii_enable_interintra_wedge         = ctx->inter_intra_comp_ctrls.enable_interintra_wedge;
-    x->svt_ii_wedge_search_var_gate           = ctx->inter_intra_comp_ctrls.wedge_search_var_gate;
-    x->svt_ii_disable_wedge_search_var_thresh = ctx->inter_intra_comp_ctrls.disable_wedge_search_var_thresh;
-    x->svt_ii_wedge_tx_rd_budget              = ctx->inter_intra_comp_ctrls.wedge_tx_rd_budget;
-    x->svt_ii_disable_smooth_intra            = ctx->inter_intra_comp_ctrls.disable_smooth_intra;
-    if (x->svt_ii_wedge_search_var_gate) {
-        x->source_variance = av2_high_get_sby_perpixel_variance(&x->plane[0].src, bsize, xd->bd);
+    const MB_MODE_INFO* base_mbmi = &base_cand->mbmi;
+    if (is_intra_mode(base_cand->block_mi.mode) || base_cand->block_mi.use_intrabc || base_mbmi->skip_mode) {
+        return;
     }
-    svt_av2_bind_tx_buffers(ctx, x, ctx->cand_bf_tx_depth_1);
-    svt_av2_set_tx_search_state(ctx, x);
-
-    const BUFFER_SET orig_dst = {
-        {ctx->pred_buf16[0], ctx->pred_buf16[1], ctx->pred_buf16[2]},
-        {MAX_SB_SIZE, MAX_SB_SIZE, MAX_SB_SIZE},
-    };
-    HandleInterModeArgs args;
-    args.inter_intra_mode        = ctx->interintra_modes;
-    args.interp_filter_stats_idx = 0;
-
+    const int is_warpmv = base_mbmi->mode == WARPMV;
+    if (is_warpmv && pcs->scs->static_config.pred_structure == LOW_DELAY) {
+        return;
+    }
+    if (!is_warpmv && (base_mbmi->motion_mode != SIMPLE_TRANSLATION || base_mbmi->refinemv_flag)) {
+        return;
+    }
+    if (!is_warpmv && ii_ctrls->prune_interintra_by_ref_idx && base_mbmi->ref_frame[0] > 1) {
+        return;
+    }
+    uint32_t cand_idx = *cand_total_cnt;
+    if (cand_idx + 1 >= pcs->ppcs->max_can_count) {
+        return;
+    }
+    PictureBufferDesc* ref_pic = svt_aom_get_ref_pic16b_buffer(pcs, base_cand->block_mi.ref_frame[0]);
+    if (!ref_pic) {
+        return;
+    }
+    const AV2_COMMON* const cm   = pcs->ppcs->av2_cm;
+    MACROBLOCK* const       x    = ctx->av2x;
+    MACROBLOCKD* const      xd   = &x->e_mbd;
+    ModeDecisionCandidate*  cand = &ctx->fast_cand_array[cand_idx];
+    MB_MODE_INFO* const     mbmi = &cand->mbmi;
+    *cand                        = *base_cand;
     MB_MODE_INFO* mi0org;
-    struct buf_2d saved_pre[MAX_MB_PLANE];
-    struct buf_2d saved_dst[MAX_MB_PLANE];
     SAVE_MI(mi0org, xd->mi[0]);
-    for (int plane = 0; plane < num_planes; plane++) {
-        saved_pre[plane] = xd->plane[plane].pre[0];
-        saved_dst[plane] = xd->plane[plane].dst;
+    SET_MI(xd->mi[0], mbmi);
+    const bool allowed = is_warpmv ? allow_warp_inter_intra(mbmi)
+                                   : (motion_mode_allowed(cm, xd, NULL, mbmi) & (1 << INTERINTRA)) != 0;
+    if (!allowed || !av2_check_newmv_joint_nonzero(cm, x)) {
+        RESTORE_MI(xd->mi[0], mi0org);
+        return;
     }
 
-    const int is_low_delay_enc = pcs->scs->static_config.pred_structure == LOW_DELAY;
-    for (uint32_t i = 0; i < base_cnt; i++) {
-        const ModeDecisionCandidate* base_cand = &cand_array[i];
-        const MB_MODE_INFO*          base_mbmi = &base_cand->mbmi;
-        if (is_intra_mode(base_cand->block_mi.mode) || base_cand->block_mi.use_intrabc || base_mbmi->skip_mode) {
-            continue;
-        }
-        const int is_warpmv = base_mbmi->mode == WARPMV;
-        if (is_warpmv && is_low_delay_enc) {
-            continue;
-        }
-        if (!is_warpmv && (base_mbmi->motion_mode != SIMPLE_TRANSLATION || base_mbmi->refinemv_flag)) {
-            continue;
-        }
-        if (!is_warpmv && ctx->inter_intra_comp_ctrls.prune_interintra_by_ref_idx && base_mbmi->ref_frame[0] > 1) {
-            continue;
-        }
-        if (cand_idx + 1 >= pcs->ppcs->max_can_count) {
-            break;
-        }
-        ModeDecisionCandidate* cand = &cand_array[cand_idx];
-        *cand                       = *base_cand;
-        MB_MODE_INFO* const mbmi    = &cand->mbmi;
-        SET_MI(xd->mi[0], mbmi);
-        if (is_warpmv && !allow_warp_inter_intra(mbmi)) {
-            continue;
-        }
-        if (!is_warpmv && !(motion_mode_allowed(cm, xd, NULL, mbmi) & (1 << INTERINTRA))) {
-            continue;
-        }
-        PictureBufferDesc* ref_pic = svt_aom_get_ref_pic16b_buffer(pcs, cand->block_mi.ref_frame[0]);
-        if (!ref_pic) {
-            continue;
-        }
-        for (int plane = 0; plane < num_planes; plane++) {
-            if (plane && !xd->is_chroma_ref) {
-                break;
-            }
-            struct macroblockd_plane* pd     = &xd->plane[plane];
-            const int                 width  = (int)ref_pic->width >> pd->subsampling_x;
-            const int                 height = (int)ref_pic->height >> pd->subsampling_y;
-            setup_pred_plane(&pd->pre[0],
-                             (uint16_t*)ref_pic->buffer[plane],
-                             width,
-                             height,
-                             width,
-                             height,
-                             (int)ref_pic->stride[plane],
-                             xd->mi_row,
-                             xd->mi_col,
-                             NULL,
-                             pd->subsampling_x,
-                             pd->subsampling_y,
-                             &mbmi->chroma_ref_info);
-        }
-        restore_dst_buf(xd, orig_dst, num_planes);
+    struct macroblockd_plane* pd        = &xd->plane[0];
+    const struct buf_2d       saved_pre = pd->pre[0];
+    const struct buf_2d       saved_dst = pd->dst;
+    const int                 bw        = block_size_wide[bsize];
+    const BUFFER_SET          ii_dst    = {{ctx->ii_inter_pred, NULL, NULL}, {bw, 0, 0}};
+    setup_pred_plane(&pd->pre[0],
+                     (uint16_t*)ref_pic->buffer[0],
+                     (int)ref_pic->width,
+                     (int)ref_pic->height,
+                     (int)ref_pic->width,
+                     (int)ref_pic->height,
+                     (int)ref_pic->stride[0],
+                     xd->mi_row,
+                     xd->mi_col,
+                     NULL,
+                     pd->subsampling_x,
+                     pd->subsampling_y,
+                     &mbmi->chroma_ref_info);
+    pd->dst.buf    = ctx->ii_inter_pred;
+    pd->dst.stride = bw;
+    av2_enc_build_inter_predictor(cm, xd, xd->mi_row, xd->mi_col, &ii_dst, bsize, AVM_PLANE_Y, AVM_PLANE_Y);
 
-        int rate_mv = 0;
-        if (have_newmv_in_inter_mode(mbmi->mode)) {
-            const int_mv ref_mv = av2_get_ref_mv(x, 0);
-            rate_mv             = av2_mv_bit_cost(&mbmi->mv[0].as_mv,
-                                                  &ref_mv.as_mv,
-                                                  mbmi->pb_mv_precision,
-                                                  x->mv_costs,
-                                                  MV_COST_WEIGHT,
-                                                  enable_adaptive_mvd_resolution(cm, mbmi));
-        } else if (is_warpmv && mbmi->warpmv_with_mvd_flag) {
-            WarpedMotionParams ref_model  = xd->warp_param_stack[mbmi->ref_frame[0]][mbmi->warp_ref_idx].wm_params;
-            const int_mv       wrl_ref_mv = get_mv_from_wrl(
-                xd, &ref_model, mbmi->pb_mv_precision, bsize, xd->mi_col, xd->mi_row);
-            rate_mv = av2_mv_bit_cost(&mbmi->mv[0].as_mv,
-                                      &wrl_ref_mv.as_mv,
-                                      mbmi->pb_mv_precision,
-                                      x->mv_costs,
-                                      MV_COST_WEIGHT,
-                                      enable_adaptive_mvd_resolution(cm, mbmi));
-        }
+    if (is_warpmv) {
+        mbmi->interp_fltr      = av2_unswitchable_filter(cm->features.interp_filter);
+        mbmi->warp_inter_intra = 1;
+    } else {
+        mbmi->warp_ref_idx            = 0;
+        mbmi->max_num_warp_candidates = 0;
+        mbmi->motion_mode             = INTERINTRA;
+        mbmi->warpmv_with_mvd_flag    = 0;
+        mbmi->warp_inter_intra        = 0;
+        mbmi->warp_precision_idx      = 0;
+    }
+    mbmi->angle_delta[PLANE_TYPE_Y]  = 0;
+    mbmi->angle_delta[PLANE_TYPE_UV] = 0;
+    mbmi->use_dpcm_y                 = 0;
+    mbmi->dpcm_mode_y                = 0;
+    mbmi->use_dpcm_uv                = 0;
+    mbmi->dpcm_mode_uv               = 0;
+    mbmi->use_intra_dip              = 0;
 
-        int64_t ifs_rd              = INT64_MAX;
-        int     ifs_switchable_rate = 0;
-        int     ifs_skip_build_pred = 0;
-        av2_interpolation_filter_search(
-            x, cm, bsize, &orig_dst, &orig_dst, &ifs_rd, &ifs_switchable_rate, &ifs_skip_build_pred, &args, INT64_MAX);
+    if (!ctx->ii_blk_ready) {
+        x->svt_ii_enable_smooth_interintra        = ii_ctrls->enable_smooth_interintra;
+        x->svt_ii_enable_interintra_wedge         = ii_ctrls->enable_interintra_wedge;
+        x->svt_ii_wedge_search_var_gate           = ii_ctrls->wedge_search_var_gate;
+        x->svt_ii_disable_wedge_search_var_thresh = ii_ctrls->disable_wedge_search_var_thresh;
+        x->svt_ii_disable_smooth_intra            = ii_ctrls->disable_smooth_intra;
+        if (x->svt_ii_wedge_search_var_gate) {
+            x->source_variance = av2_high_get_sby_perpixel_variance(&x->plane[0].src, bsize, xd->bd);
+        }
+        svt_av2_copy_interintra_neighbors(ctx, cm, xd);
+        for (INTERINTRA_MODE mode = 0; mode < INTERINTRA_MODES; mode++) {
+            mbmi->interintra_mode = mode;
+            av2_build_intra_predictors_for_interintra(cm,
+                                                      xd,
+                                                      0,
+                                                      &ii_dst,
+                                                      ctx->ii_intra_pred[mode],
+                                                      bw,
+                                                      xd->interintra_top_neigh[0],
+                                                      xd->interintra_left_neigh[0]);
+        }
+        ctx->ii_blk_ready = true;
+    }
 
-        if (is_warpmv) {
-            mbmi->interp_fltr      = av2_unswitchable_filter(cm->features.interp_filter);
-            mbmi->warp_inter_intra = 1;
-        } else {
-            mbmi->warp_ref_idx            = 0;
-            mbmi->max_num_warp_candidates = 0;
-            mbmi->motion_mode             = INTERINTRA;
-            mbmi->warpmv_with_mvd_flag    = 0;
-            mbmi->warp_inter_intra        = 0;
-            mbmi->warp_precision_idx      = 0;
-        }
-        mbmi->angle_delta[PLANE_TYPE_Y]  = 0;
-        mbmi->angle_delta[PLANE_TYPE_UV] = 0;
-        mbmi->use_dpcm_y                 = 0;
-        mbmi->dpcm_mode_y                = 0;
-        mbmi->use_dpcm_uv                = 0;
-        mbmi->dpcm_mode_uv               = 0;
-        mbmi->use_intra_dip              = 0;
-        int tmp_rate2                    = 0;
-        if (av2_handle_inter_intra_mode(cm, x, bsize, mbmi, &args, INT64_MAX, &rate_mv, &tmp_rate2, &orig_dst) < 0 ||
-            !av2_check_newmv_joint_nonzero(cm, x)) {
-            continue;
-        }
-        cand->block_mi.mv[0].x = mbmi->mv[0].as_mv.col;
-        cand->block_mi.mv[0].y = mbmi->mv[0].as_mv.row;
+    pd->dst.buf              = ctx->ii_blend;
+    pd->dst.stride           = bw;
+    SvtInterIntraPick smooth = {0};
+    SvtInterIntraPick wedge  = {0};
+    svt_av2_pick_interintra(
+        cm, x, bsize, ctx->ii_inter_pred, ctx->ii_intra_pred, ii_ctrls->wedge_once, &smooth, &wedge);
+    pd->pre[0] = saved_pre;
+    pd->dst    = saved_dst;
+
+    const ModeDecisionCandidate ii_cand = *cand;
+    if (smooth.rd != INT64_MAX) {
+        mbmi->use_wedge_interintra = 0;
+        mbmi->interintra_mode      = smooth.mode;
         INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
     }
-
-    for (int plane = 0; plane < num_planes; plane++) {
-        xd->plane[plane].pre[0] = saved_pre[plane];
-        xd->plane[plane].dst    = saved_dst[plane];
+    if (wedge.rd != INT64_MAX && cand_idx + 1 < pcs->ppcs->max_can_count) {
+        cand                              = &ctx->fast_cand_array[cand_idx];
+        *cand                             = ii_cand;
+        cand->mbmi.use_wedge_interintra   = 1;
+        cand->mbmi.interintra_mode        = wedge.mode;
+        cand->mbmi.interintra_wedge_index = wedge.wedge_index;
+        cand->mbmi.wedge_boundary_index   = wedge.wedge_boundary_index;
+        INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
     }
     RESTORE_MI(xd->mi[0], mi0org);
     *cand_total_cnt = cand_idx;
@@ -1362,6 +1338,7 @@ static void av2_inject_near_candidates(PictureControlSet* pcs, ModeDecisionConte
 
                     INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
                     av2_inject_bawp_candidates(pcs, ctx, cand, &cand_idx);
+                    av2_inject_interintra_from_base(pcs, ctx, cand, &cand_idx);
                     ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv.as_int;
                     ctx->injected_ref_types[ctx->injected_mv_count]     = ref_frame_type;
                     ++ctx->injected_mv_count;
@@ -2164,6 +2141,7 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
                 INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
                 av2_inject_flex_mv_candidates(pcs, ctx, cand, &cand_total_cnt);
                 av2_inject_bawp_candidates(pcs, ctx, cand, &cand_total_cnt);
+                av2_inject_interintra_from_base(pcs, ctx, cand, &cand_total_cnt);
                 ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv.as_int;
                 ctx->injected_ref_types[ctx->injected_mv_count]     = ref_frame_type;
                 ++ctx->injected_mv_count;
@@ -2294,6 +2272,7 @@ static void inject_zz_backup_candidate(PictureControlSet* pcs, ModeDecisionConte
     // limit, and there would be nothing to fall back on if it did
 
     INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
+    av2_inject_interintra_from_base(pcs, ctx, cand, &cand_idx);
     *cand_total_cnt = cand_idx;
 }
 
@@ -2652,6 +2631,7 @@ static void av2_inject_amvd_candidates(PictureControlSet* pcs, ModeDecisionConte
                         (!mv_is_already_injected(ctx, cand->mbmi.mv[0], cand->mbmi.mv[0], ref_frame_type))*/) {
                         INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
                         av2_inject_bawp_candidates(pcs, ctx, cand, &cand_idx);
+                        av2_inject_interintra_from_base(pcs, ctx, cand, &cand_idx);
                         //ctx->injected_mvs[ctx->injected_mv_count][0].as_int = cand->mbmi.mv[0].as_int;
                         //ctx->injected_ref_types[ctx->injected_mv_count] = ref_frame_type;
                         //++ctx->injected_mv_count;
@@ -2910,6 +2890,7 @@ static void av2_inject_global_candidates(PictureControlSet* pcs, ModeDecisionCon
             set_most_probable_mv_precision(NULL, &cand->mbmi, NOT_USED_VALUE);
 
             INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
+            av2_inject_interintra_from_base(pcs, ctx, cand, &cand_idx);
             // Deliberately NOT recorded in ctx->injected_mvs: AVM evaluates GLOBALMV and NEWMV
             // independently (skip_repeated_mv only ever arbitrates GLOBALMV against NEARMV), and
             // with an identity model gmv is (0,0), which would otherwise suppress the very common
@@ -3113,6 +3094,7 @@ static void av2_inject_warp_candidates(PictureControlSet* pcs, ModeDecisionConte
 
                     INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
                     RESTORE_MI(xd->mi[0], mi0org);
+                    av2_inject_interintra_from_base(pcs, ctx, cand, &cand_idx);
                     //ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv.as_int;
                     //ctx->injected_ref_types[ctx->injected_mv_count]     = frame_type;
                     //++ctx->injected_mv_count;
@@ -4024,6 +4006,7 @@ static void av2_inject_unipred3x3_candidates(PictureControlSet* pcs, ModeDecisio
                 }
                 INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
                 av2_inject_bawp_candidates(pcs, ctx, cand, &cand_total_cnt);
+                av2_inject_interintra_from_base(pcs, ctx, cand, &cand_total_cnt);
 
                 ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv.as_int;
                 ctx->injected_ref_types[ctx->injected_mv_count]     = ref_frame_type;
@@ -4283,6 +4266,7 @@ static void av2_inject_pme_candidates(PictureControlSet* pcs, ModeDecisionContex
                         av2_inject_flex_mv_candidates(pcs, ctx, cand, &cand_total_cnt);
                     }
                     av2_inject_bawp_candidates(pcs, ctx, cand, &cand_total_cnt);
+                    av2_inject_interintra_from_base(pcs, ctx, cand, &cand_total_cnt);
 
                     ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv.as_int;
                     ctx->injected_ref_types[ctx->injected_mv_count]     = ref_frame_type;
@@ -5206,6 +5190,7 @@ void generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContext* ctx, 
     ctx->injected_mv_count = 0;
     ctx->inject_new_me     = 1;
     ctx->inject_new_pme    = 1;
+    ctx->ii_blk_ready       = false;
     xd->mi[0]->bawp_flag[0] = 0;
     xd->mi[0]->bawp_flag[1] = 0;
 
@@ -5297,7 +5282,6 @@ void generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContext* ctx, 
                 av2_inject_near_candidates(pcs, ctx, &cand_total_cnt, allow_bipred);
             }
         }
-        av2_inject_interintra_candidates(pcs, ctx, &cand_total_cnt);
     }
 
     // TODO: AV1 ref frame based pruning was removed. When support for S frames is added, need to re-check this

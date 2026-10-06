@@ -1115,7 +1115,6 @@ typedef struct macroblock {
     bool         svt_ii_enable_interintra_wedge;
     bool         svt_ii_wedge_search_var_gate;
     unsigned int svt_ii_disable_wedge_search_var_thresh;
-    bool         svt_ii_wedge_tx_rd_budget;
     bool         svt_ii_disable_smooth_intra;
     /*!\brief Number of pixels in current thread that choose palette mode in the
    * fast encoding stage for screen content tool detemination.

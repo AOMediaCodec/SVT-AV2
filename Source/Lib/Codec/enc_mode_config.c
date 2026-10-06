@@ -4302,18 +4302,18 @@ static void set_inter_intra_ctrls(ModeDecisionContext* ctx, uint8_t inter_intra_
         ii_ctrls->prune_interintra_by_ref_idx     = 0;
         ii_ctrls->wedge_search_var_gate           = 0;
         ii_ctrls->disable_wedge_search_var_thresh = 0;
-        ii_ctrls->wedge_tx_rd_budget              = 0;
         ii_ctrls->disable_smooth_intra            = 0;
+        ii_ctrls->wedge_once                      = 0;
         break;
     case 1:
         ii_ctrls->enabled                         = 1;
         ii_ctrls->enable_smooth_interintra        = 1;
         ii_ctrls->enable_interintra_wedge         = 1;
-        ii_ctrls->prune_interintra_by_ref_idx     = 0;
-        ii_ctrls->wedge_search_var_gate           = 0;
+        ii_ctrls->prune_interintra_by_ref_idx     = 1;
+        ii_ctrls->wedge_search_var_gate           = 1;
         ii_ctrls->disable_wedge_search_var_thresh = 0;
-        ii_ctrls->wedge_tx_rd_budget              = 0;
-        ii_ctrls->disable_smooth_intra            = 0;
+        ii_ctrls->disable_smooth_intra            = 1;
+        ii_ctrls->wedge_once                      = 0;
         break;
     case 2:
         ii_ctrls->enabled                         = 1;
@@ -4322,8 +4322,8 @@ static void set_inter_intra_ctrls(ModeDecisionContext* ctx, uint8_t inter_intra_
         ii_ctrls->prune_interintra_by_ref_idx     = 1;
         ii_ctrls->wedge_search_var_gate           = 1;
         ii_ctrls->disable_wedge_search_var_thresh = 0;
-        ii_ctrls->wedge_tx_rd_budget              = 1;
         ii_ctrls->disable_smooth_intra            = 1;
+        ii_ctrls->wedge_once                      = 1;
         break;
     default:
         assert(0);
