@@ -42,9 +42,9 @@ static void copy_xd_tx_to_cand_buffer(PictureControlSet* pcs, ModeDecisionContex
     MB_MODE_INFO* mbmi = xd->mi[0];
     AV2_COMMON*   cm   = pcs->ppcs->av2_cm;
 
-    cand_bf->y_has_coeff = 0;
-    cand_bf->u_has_coeff = 0;
-    cand_bf->v_has_coeff = 0;
+    cand_bf->y_has_coeff = false;
+    cand_bf->u_has_coeff = false;
+    cand_bf->v_has_coeff = false;
 
     const int plane_start = get_partition_plane_start(xd->tree_type);
     const int plane_end   = get_partition_plane_end(xd->tree_type, ctx->mds_do_chroma ? av2_num_planes(cm) : 1);
@@ -70,15 +70,15 @@ static void copy_xd_tx_to_cand_buffer(PictureControlSet* pcs, ModeDecisionContex
         }
 
         if (plane == AVM_PLANE_Y) {
-            cand_bf->y_has_coeff = plane_has_coeff ? 1 : 0;
+            cand_bf->y_has_coeff = plane_has_coeff;
         } else if (plane == AVM_PLANE_U) {
-            cand_bf->u_has_coeff = plane_has_coeff ? 1 : 0;
+            cand_bf->u_has_coeff = plane_has_coeff;
         } else if (plane == AVM_PLANE_V) {
-            cand_bf->v_has_coeff = plane_has_coeff ? 1 : 0;
+            cand_bf->v_has_coeff = plane_has_coeff;
         }
     }
 
-    cand_bf->block_has_coeff = (cand_bf->y_has_coeff || cand_bf->u_has_coeff || cand_bf->v_has_coeff) ? true : false;
+    cand_bf->block_has_coeff = cand_bf->y_has_coeff || cand_bf->u_has_coeff || cand_bf->v_has_coeff;
 
     // Save candidate tx types from the final xd map
     {
@@ -1372,9 +1372,9 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
     }
 
     // Initialize luma CBF
-    cand_bf->y_has_coeff = 0;
-    cand_bf->u_has_coeff = 0;
-    cand_bf->v_has_coeff = 0;
+    cand_bf->y_has_coeff = false;
+    cand_bf->u_has_coeff = false;
+    cand_bf->v_has_coeff = false;
 
 #if USE_AV2_RDOQ
     // Point pd->above/left_entropy_context at SVT's MD neighbor arrays
@@ -1499,7 +1499,7 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
         cand_bf->valid_tx_part = is_inter ? true : false;
         // Encoding overwrites xd->plane[0].dst with the reconstruction, so the cached luma prediction is no longer
         // valid. Mark it as invalid so the next av2_full_loop_core() call restores it from cand_bf->pred.
-        cand_bf->valid_luma_pred = cand_bf->y_has_coeff ? 0 : 1;
+        cand_bf->valid_luma_pred = !cand_bf->y_has_coeff;
 
         if (ctx->has_uv && ctx->cctx_ctrls.enabled && is_cctx_allowed(pcs->ppcs->av2_cm, xd)) {
             const BLOCK_SIZE uv_bs_dbg = get_mb_plane_block_size(

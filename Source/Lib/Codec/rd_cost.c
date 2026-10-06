@@ -1279,10 +1279,10 @@ void svt_aom_full_cost(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* ca
             if (skip_cost < non_skip_cost) {
                 coeff_rate                                    = 0;
                 recon_dist                                    = (int64_t)pred_dist_rd;
-                cand_bf->block_has_coeff                      = 0;
-                cand_bf->y_has_coeff                          = 0;
-                cand_bf->u_has_coeff                          = 0;
-                cand_bf->v_has_coeff                          = 0;
+                cand_bf->block_has_coeff                      = false;
+                cand_bf->y_has_coeff                          = false;
+                cand_bf->u_has_coeff                          = false;
+                cand_bf->v_has_coeff                          = false;
                 mbmi->skip_txfm[xd->tree_type == CHROMA_PART] = 1;
 
                 cand_bf->cand->transform_type_uv = DCT_DCT;

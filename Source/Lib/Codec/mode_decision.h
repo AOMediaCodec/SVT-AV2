@@ -87,10 +87,10 @@ typedef struct ModeDecisionCandidateBuffer {
     // 4x4-granular tx type map
     uint16_t eob_per_tx[MAX_PLANES][MAX_TXBS_PER_BLOCK];
     TX_TYPE  tx_type_map[MAX_SB_SQUARE / (TX_SIZE_W_MIN * TX_SIZE_H_MIN)];
-    uint8_t  block_has_coeff;
-    uint8_t  y_has_coeff;
-    uint8_t  u_has_coeff;
-    uint8_t  v_has_coeff;
+    bool     block_has_coeff;
+    bool     y_has_coeff;
+    bool     u_has_coeff;
+    bool     v_has_coeff;
     // Tracks whether the stored SV1_SIMPLE_TRANSLATION luma prediction is valid for reuse.
     bool valid_luma_pred;
     // Tracks whether cand->mbmi.tx_partition_type holds a TX partition this candidate was encoded

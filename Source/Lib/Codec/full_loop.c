@@ -1278,8 +1278,8 @@ void svt_aom_full_loop_uv(PictureControlSet* pcs, ModeDecisionContext* ctx, Mode
     if (ssim_level > SSIM_LVL_0) {
         assert(ctx->md_stage == MD_STAGE_3);
     }
-    cand_bf->u_has_coeff = 0;
-    cand_bf->v_has_coeff = 0;
+    cand_bf->u_has_coeff = false;
+    cand_bf->v_has_coeff = false;
     int16_t* chroma_residual_ptr;
     uint32_t full_lambda = ctx->hbd_md ? ctx->rdmult[SVT_10_BIT_MD] : ctx->rdmult[SVT_8_BIT_MD];
 
@@ -1530,7 +1530,7 @@ void svt_aom_full_loop_uv(PictureControlSet* pcs, ModeDecisionContext* ctx, Mode
                 txb_full_distortion[DIST_SSD][1][DIST_CALC_PREDICTION] = RIGHT_SIGNED_SHIFT(
                     txb_full_distortion[DIST_SSD][1][DIST_CALC_PREDICTION], chroma_shift);
             }
-            cand_bf->u_has_coeff |= ((cand_bf->eob.u[txb_itr] != 0) << txb_itr);
+            cand_bf->u_has_coeff |= (cand_bf->eob.u[txb_itr] != 0);
             cb_full_distortion[DIST_SSIM][DIST_CALC_RESIDUAL] += txb_full_distortion[DIST_SSIM][1][DIST_CALC_RESIDUAL];
             cb_full_distortion[DIST_SSIM][DIST_CALC_PREDICTION] +=
                 txb_full_distortion[DIST_SSIM][1][DIST_CALC_PREDICTION];
@@ -1728,7 +1728,7 @@ void svt_aom_full_loop_uv(PictureControlSet* pcs, ModeDecisionContext* ctx, Mode
                 txb_full_distortion[DIST_SSD][2][DIST_CALC_PREDICTION] = RIGHT_SIGNED_SHIFT(
                     txb_full_distortion[DIST_SSD][2][DIST_CALC_PREDICTION], chroma_shift);
             }
-            cand_bf->v_has_coeff |= ((cand_bf->eob.v[txb_itr] != 0) << txb_itr);
+            cand_bf->v_has_coeff |= (cand_bf->eob.v[txb_itr] != 0);
             cr_full_distortion[DIST_SSIM][DIST_CALC_RESIDUAL] += txb_full_distortion[DIST_SSIM][2][DIST_CALC_RESIDUAL];
             cr_full_distortion[DIST_SSIM][DIST_CALC_PREDICTION] +=
                 txb_full_distortion[DIST_SSIM][2][DIST_CALC_PREDICTION];

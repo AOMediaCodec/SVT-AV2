@@ -5381,7 +5381,7 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
     }
 
     // Set TX and coeff-related data
-    blk_ptr->block_has_coeff = ((cand_bf->block_has_coeff) > 0) ? true : false;
+    blk_ptr->block_has_coeff = cand_bf->block_has_coeff;
 
     svt_memcpy(blk_ptr->cctx_type, cand->cctx_type, sizeof(blk_ptr->cctx_type[0]) * MAX_TXB_COUNT_UV);
     // The map is packed with stride = block width in 4x4 units; only the block's own entries are set.
