@@ -219,6 +219,7 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_AVX2(svt_aom_sse, svt_aom_sse_c, svt_aom_sse_avx2);
     SET_AVX2(svt_aom_highbd_sse, svt_aom_highbd_sse_c, svt_aom_highbd_sse_avx2);
     SET_AVX2(svt_av2_wedge_compute_delta_squares, svt_av2_wedge_compute_delta_squares_c, svt_av2_wedge_compute_delta_squares_avx2);
+    SET_SSE2_AVX2(svt_av2_wedge_sign_from_residuals, svt_av2_wedge_sign_from_residuals_c, svt_av2_wedge_sign_from_residuals_sse2, svt_av2_wedge_sign_from_residuals_avx2);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
 #endif
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
@@ -684,6 +685,7 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_NEON_NEON_DOTPROD(svt_aom_sse, svt_aom_sse_c, svt_aom_sse_neon, svt_aom_sse_neon_dotprod);
     SET_NEON_SVE(svt_aom_highbd_sse, svt_aom_highbd_sse_c, svt_aom_highbd_sse_neon, svt_aom_highbd_sse_sve);
     SET_NEON(svt_av2_wedge_compute_delta_squares, svt_av2_wedge_compute_delta_squares_c, svt_av2_wedge_compute_delta_squares_neon);
+    SET_NEON_SVE(svt_av2_wedge_sign_from_residuals, svt_av2_wedge_sign_from_residuals_c, svt_av2_wedge_sign_from_residuals_neon, svt_av2_wedge_sign_from_residuals_sve);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
 #endif
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
@@ -1151,6 +1153,7 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(svt_aom_sse, svt_aom_sse_c);
     SET_ONLY_C(svt_aom_highbd_sse, svt_aom_highbd_sse_c);
     SET_ONLY_C(svt_av2_wedge_compute_delta_squares, svt_av2_wedge_compute_delta_squares_c);
+    SET_ONLY_C(svt_av2_wedge_sign_from_residuals, svt_av2_wedge_sign_from_residuals_c);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
 #endif
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH

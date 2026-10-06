@@ -52,6 +52,8 @@ int64_t svt_aom_highbd_sse_c(const uint8_t *a8, int a_stride, const uint8_t *b8,
 RTCD_EXTERN int64_t(*svt_aom_highbd_sse)(const uint8_t *a8, int a_stride, const uint8_t *b8, int b_stride, int width, int height);
 void svt_av2_wedge_compute_delta_squares_c(int16_t *d, const int16_t *a, const int16_t *b, int N);
 RTCD_EXTERN void(*svt_av2_wedge_compute_delta_squares)(int16_t *d, const int16_t *a, const int16_t *b, int N);
+int8_t svt_av2_wedge_sign_from_residuals_c(const int16_t *ds, const uint8_t *m, int N, int64_t limit);
+RTCD_EXTERN int8_t(*svt_av2_wedge_sign_from_residuals)(const int16_t *ds, const uint8_t *m, int N, int64_t limit);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
 #endif
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
@@ -1288,6 +1290,8 @@ int64_t svt_aom_highbd_sse_neon(const uint8_t *a8, int a_stride, const uint8_t *
 int64_t svt_aom_highbd_sse_sve(const uint8_t *a8, int a_stride, const uint8_t *b8, int b_stride, int width, int height);
 int64_t svt_av2_block_error_neon(const TranLow *coeff, const TranLow *dqcoeff, intptr_t block_size, int64_t *ssz);
 int64_t svt_av2_block_error_sve(const TranLow *coeff, const TranLow *dqcoeff, intptr_t block_size, int64_t *ssz);
+int8_t svt_av2_wedge_sign_from_residuals_neon(const int16_t *ds, const uint8_t *m, int N, int64_t limit);
+int8_t svt_av2_wedge_sign_from_residuals_sve(const int16_t *ds, const uint8_t *m, int N, int64_t limit);
 void svt_av2_wedge_compute_delta_squares_neon(int16_t *d, const int16_t *a, const int16_t *b, int N);
 void svt_aom_get_final_filtered_pixels_neon(struct MeContext *me_ctx, Byte *src_center_ptr_start, uint16_t **altref_buffer_highbd_start, uint32_t **accum, uint16_t **count, const uint32_t *stride, int blk_y_src_offset, int blk_ch_src_offset, uint16_t blk_width_ch, uint16_t blk_height_ch, bool is_highbd);
 void svt_aom_get_final_filtered_pixels_sve(struct MeContext *me_ctx, Byte *src_center_ptr_start, uint16_t **altref_buffer_highbd_start, uint32_t **accum, uint16_t **count, const uint32_t *stride, int blk_y_src_offset, int blk_ch_src_offset, uint16_t blk_width_ch, uint16_t blk_height_ch, bool is_highbd);
@@ -1427,6 +1431,9 @@ int64_t svt_aom_highbd_sse_avx2(const uint8_t *a8, int a_stride, const uint8_t *
 
 void svt_av2_wedge_compute_delta_squares_avx2(int16_t *d, const int16_t *a, const int16_t *b, int N);
 
+
+int8_t svt_av2_wedge_sign_from_residuals_sse2(const int16_t *ds, const uint8_t *m, int N, int64_t limit);
+int8_t svt_av2_wedge_sign_from_residuals_avx2(const int16_t *ds, const uint8_t *m, int N, int64_t limit);
 
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
 #endif
