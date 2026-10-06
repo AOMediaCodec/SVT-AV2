@@ -5187,11 +5187,11 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         ctrls->enable_3way_parts             = 1;
         ctrls->enable_4way_parts               = 1;
         ctrls->enable_4xN_blocks             = 1;
-        ctrls->max_pb_aspect_ratio           = 4;
+        ctrls->max_pb_aspect_ratio             = 8;
         ctrls->bslice_4xN_level              = 1;
-        ctrls->current_depth_split_cost_th   = 50;
+        ctrls->current_depth_split_cost_th     = 0;
         ctrls->current_depth_early_exit_th   = 0;
-        ctrls->parent_depth_split_cost_th    = 100;
+        ctrls->parent_depth_split_cost_th      = 0;
         ctrls->parent_depth_early_exit_th    = 0;
         ctrls->H_vs_V_split_rate_th          = 0;
         ctrls->ext_part_rate_th              = 0;
