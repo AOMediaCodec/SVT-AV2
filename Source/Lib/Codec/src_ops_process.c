@@ -507,6 +507,8 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
     const uint8_t intra_dc_sad_path  = pcs->tpl_ctrls.use_sad_in_src_search &&
         pcs->tpl_ctrls.intra_mode_end == SV1_DC_PRED;
 
+    const uint8_t intra_use_recon_neighbours = pcs->tpl_ctrls.intra_use_recon_neighbours;
+
     for (uint32_t blk_index = blk_start; blk_index <= blk_end; blk_index++) {
         uint32_t               z_blk_index   = tpl_blk_idx_tab[blk_index];
         const CodedBlockStats* blk_stats_ptr = svt_aom_get_coded_blk_stats(z_blk_index);
@@ -546,11 +548,10 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
         TplSrcStats* tpl_src_stats_buffer =
             &pcs->pa_me_data->tpl_src_stats_buffer[(mb_origin_y >> 4) * aligned16_width + (mb_origin_x >> 4)];
 
-        //perform src based path if not yet done in previous TPL groups
-        if (pcs->tpl_src_data_ready == 0) {
-            int64_t inter_cost;
-            int64_t best_inter_cost = INT64_MAX;
-            int64_t best_intra_cost = INT64_MAX;
+        int64_t best_inter_cost = INT64_MAX;
+        int64_t best_intra_cost = INT64_MAX;
+        // Intra search; redone in every TPL group since TPL-recon neighbours change per group
+        {
             if (!disable_intra_pred) {
                 // ois always process as block16x16 even bsize or tx_size is 8x8
                 // fast (DC only + sad ) path
@@ -562,19 +563,40 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
 
                     const uint8_t mb_inside = (mb_origin_x + size <= pcs->enhanced_pic->width) &&
                         (mb_origin_y + size <= pcs->enhanced_pic->height);
-                    if (mb_origin_x > 0 && mb_origin_y > 0 && mb_inside) {
-                        get_neighbor_samples_dc(src_mb, src_stride, above0_row, left0_col, bsize);
+                    if (!intra_use_recon_neighbours) {
+                        if (mb_origin_x > 0 && mb_origin_y > 0 && mb_inside) {
+                            get_neighbor_samples_dc(src_mb, src_stride, above0_row, left0_col, bsize);
+                        } else {
+                            svt_aom_update_neighbor_samples_array_open_loop_mb(1,
+                                                                               1,
+                                                                               above0_row - 1,
+                                                                               left0_col - 1,
+                                                                               input_pic,
+                                                                               src_stride,
+                                                                               mb_origin_x,
+                                                                               mb_origin_y,
+                                                                               bsize,
+                                                                               bsize);
+                        }
+                    } else if (mb_origin_x > 0 && mb_origin_y > 0 && mb_inside) {
+                        get_neighbor_samples_dc(recon_pic->y_buffer + mb_origin_x + mb_origin_y * dst_buffer_stride,
+                                                dst_buffer_stride,
+                                                above0_row,
+                                                left0_col,
+                                                bsize);
                     } else {
-                        svt_aom_update_neighbor_samples_array_open_loop_mb(1,
-                                                                           1,
-                                                                           above0_row - 1,
-                                                                           left0_col - 1,
-                                                                           input_pic,
-                                                                           src_stride,
-                                                                           mb_origin_x,
-                                                                           mb_origin_y,
-                                                                           bsize,
-                                                                           bsize);
+                        svt_aom_update_neighbor_samples_array_open_loop_mb_recon(1,
+                                                                                 1,
+                                                                                 above0_row - 1,
+                                                                                 left0_col - 1,
+                                                                                 recon_pic->y_buffer,
+                                                                                 dst_buffer_stride,
+                                                                                 mb_origin_x,
+                                                                                 mb_origin_y,
+                                                                                 size,
+                                                                                 size,
+                                                                                 input_pic->width,
+                                                                                 input_pic->height);
                     }
 
                     //TODO: combine dc prediction+sad into one kernel
@@ -605,16 +627,31 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
                     left0_col  = left0_data + MAX_TPL_SIZE;
 
                     // Fill Neighbor Arrays
-                    svt_aom_update_neighbor_samples_array_open_loop_mb(1,
-                                                                       1,
-                                                                       above0_row - 1,
-                                                                       left0_col - 1,
-                                                                       input_pic,
-                                                                       input_pic->y_stride,
-                                                                       mb_origin_x,
-                                                                       mb_origin_y,
-                                                                       bsize,
-                                                                       bsize);
+                    if (intra_use_recon_neighbours) {
+                        svt_aom_update_neighbor_samples_array_open_loop_mb_recon(1,
+                                                                                 1,
+                                                                                 above0_row - 1,
+                                                                                 left0_col - 1,
+                                                                                 recon_pic->y_buffer,
+                                                                                 dst_buffer_stride,
+                                                                                 mb_origin_x,
+                                                                                 mb_origin_y,
+                                                                                 size,
+                                                                                 size,
+                                                                                 input_pic->width,
+                                                                                 input_pic->height);
+                    } else {
+                        svt_aom_update_neighbor_samples_array_open_loop_mb(1,
+                                                                           1,
+                                                                           above0_row - 1,
+                                                                           left0_col - 1,
+                                                                           input_pic,
+                                                                           input_pic->y_stride,
+                                                                           mb_origin_x,
+                                                                           mb_origin_y,
+                                                                           bsize,
+                                                                           bsize);
+                    }
                     uint8_t intra_mode_end = pcs->tpl_ctrls.intra_mode_end;
 
                     for (uint8_t ois_intra_mode = SV1_DC_PRED; ois_intra_mode <= intra_mode_end; ++ois_intra_mode) {
@@ -673,7 +710,11 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
                     }
                 }
             }
+        }
 
+        //perform src based path if not yet done in previous TPL groups
+        if (pcs->tpl_src_data_ready == 0) {
+            int64_t inter_cost;
             //Inter Src path
             me_mb_offset = svt_aom_get_me_block_offset(
                 mb_origin_x, mb_origin_y, block_size, pcs->enable_me_8x8, pcs->enable_me_16x16);
@@ -795,11 +836,7 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
                 }
             } // rf_idx
 
-            if (best_inter_cost < best_intra_cost) {
-                best_mode = SV1_NEWMV;
-            }
-
-            if (best_mode == SV1_NEWMV) {
+            if (best_rf_idx != -1) {
                 uint16_t eob = 0;
 
                 if (pcs->tpl_ctrls.use_sad_in_src_search) {
@@ -871,8 +908,7 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
                 tpl_src_stats_buffer->mv              = final_best_mv;
                 tpl_src_stats_buffer->best_rf_idx     = best_rf_idx;
                 tpl_src_stats_buffer->ref_frame_poc   = best_ref_poc;
-                tpl_src_stats_buffer->best_mode       = best_mode;
-                tpl_src_stats_buffer->best_intra_mode = best_intra_mode;
+                tpl_src_stats_buffer->best_inter_cost = best_inter_cost;
             }
         } else {
             // get src based stats from previously computed data
@@ -881,8 +917,15 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
             final_best_mv        = tpl_src_stats_buffer->mv;
             best_rf_idx          = tpl_src_stats_buffer->best_rf_idx;
             best_ref_poc         = tpl_src_stats_buffer->ref_frame_poc;
-            best_mode            = tpl_src_stats_buffer->best_mode;
-            best_intra_mode      = tpl_src_stats_buffer->best_intra_mode;
+            best_inter_cost      = tpl_src_stats_buffer->best_inter_cost;
+        }
+
+        if (best_inter_cost < best_intra_cost) {
+            best_mode = SV1_NEWMV;
+        }
+        if (scs->tpl_lad_mg > 0) {
+            tpl_src_stats_buffer->best_mode       = best_mode;
+            tpl_src_stats_buffer->best_intra_mode = best_intra_mode;
         }
 
         //Recon path

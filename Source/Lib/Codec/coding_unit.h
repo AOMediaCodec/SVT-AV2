@@ -209,6 +209,7 @@ typedef struct TplSrcStats {
     uint8_t        best_mode;
     int32_t        best_rf_idx;
     PredictionMode best_intra_mode;
+    int64_t        best_inter_cost;
 } TplSrcStats;
 
 typedef struct SuperBlock {
