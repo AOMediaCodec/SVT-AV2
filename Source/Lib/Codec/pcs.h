@@ -336,6 +336,7 @@ typedef struct PictureControlSet {
     uint8_t disallow_8x8_all_frames;
     uint8_t wm_level; // warped motion level
     uint8_t cwp_level; // compound weighted prediction level
+    uint8_t bawp_level;
     uint8_t mrls_level; // Multi-line reference intra prediction level
     uint8_t dip_level; // Intra DIP level
     uint8_t flex_mv_level; // flexible MV resolution level
