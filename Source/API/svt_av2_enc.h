@@ -545,7 +545,7 @@ typedef struct SvtAv2EncConfiguration {
     // Individual tuning flags
     /* use fixed qp offset for every picture based on temporal layer index
     * 0: off (use the auto mode QP)
-    * 1: on (the offset is applied on top of the user QP)
+    * 1: on (the offset is applied on top of fixed per-level offsets from the user QP)
     * 2: on (the offset is applied on top of the auto mode QP)
     *
     * Default is 0.*/

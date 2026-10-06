@@ -146,10 +146,19 @@ The SVT-AV2 encoder uses quantization parameters (QP) which are converted intern
 `KeyFrameChromaQIndexOffset`) are used together to specify the qindex offsets
 based on frame type and temporal layer when rc is set to 0.
 
-QP value specified by the `--qp` argument is assigned to the pictures at the
-highest temporal layer. It is first converted to a qindex, then the
-corresponding qindex offsets are added on top of it based on the frame types
-(Key/Inter) and temporal layer id.
+With `--use-fixed-qindex-offsets 1`, the qindex value specified by the `--qp`
+argument is assigned to the pictures at the highest temporal layer, and the
+other pictures get fixed offsets that do not depend on the content, the same
+as the AVM reference encoder with `--use-fixed-qp-offsets=1`. The quantizer
+step of `--qp` is lowered by 76% for key frames and by 61%, 38%, 20%, 10% and
+4% for temporal layers 0 to 4 (78%, 60%, 32%, 15%, 8% and 4% in low delay).
+Key frames then get a qindex bump of 2 and temporal layer 0 frames a bump of 1
+(2 in low delay), doubled above 8-bit, to account for trellis coded
+quantization. The `--qindex-offsets` and `--key-frame-qindex-offset` values
+are added on top based on the frame types (Key/Inter) and temporal layer id.
+
+With `--use-fixed-qindex-offsets 2`, the same offsets are added on top of the
+qindex picked by the default QP assignment.
 
 Qindex offset can be negative. The final qindex value will be clamped within
 the valid min/max qindex range.
@@ -166,18 +175,19 @@ list.
 An example command line is:
 
 ```bash
-SvtAv2EncApp -i in.y4m -b out.ivf --rc 0 -q 42 --hierarchical-levels 3 --use-fixed-qindex-offsets 1 --qindex-offsets [-12,-8,-4,0] --key-frame-qindex-offset -20 --key-frame-chroma-qindex-offset -6 --chroma-qindex-offsets [-6,0,12,24]
+SvtAv2EncApp -i in.y4m -b out.ivf --rc 0 -q 160 --hierarchical-levels 4 --use-fixed-qindex-offsets 1 --key-frame-qindex-offset -5 --key-frame-chroma-qindex-offset -6 --chroma-qindex-offsets [-6,0,12,24,0]
 ```
 
-For this command line, corresponding qindex values are:
+For this command line on an 8-bit input, corresponding qindex values are:
 
 | **Frame Type**   | **Luma qindex** | **Chroma qindex** |
 |------------------|-----------------|-------------------|
-| **Key Frame**    | 148 (42x4 - 20) | 142 (148 - 6)     |
-| **Layer0 Frame** | 156 (42x4 - 12) | 150 (156 - 6)     |
-| **Layer1 Frame** | 160 (42x4 - 8)  | 160 (160 + 0)     |
-| **Layer2 Frame** | 164 (42x4 - 4)  | 176 (164 + 12)    |
-| **Layer3 Frame** | 168 (42x4 + 0)  | 192 (168 + 24)    |
+| **Key Frame**    | 108 (113 - 5)   | 102 (108 - 6)     |
+| **Layer0 Frame** | 129             | 123 (129 - 6)     |
+| **Layer1 Frame** | 144             | 144 (144 + 0)     |
+| **Layer2 Frame** | 153             | 165 (153 + 12)    |
+| **Layer3 Frame** | 157             | 181 (157 + 24)    |
+| **Layer4 Frame** | 160             | 160 (160 + 0)     |
 
 ### **EnableQM** and more information
 
