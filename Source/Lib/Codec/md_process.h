@@ -702,6 +702,8 @@ typedef struct DipCtrls {
 typedef struct FscCtrls {
     // 0: no FSC intra search
     bool enabled;
+    // 0: every FSC candidate surviving the model prune gets the full RD (MDS3); N: only the best N by MDS1 (luma) cost
+    uint8_t max_mds3_cands;
 } FscCtrls;
 
 typedef struct FlexMvCtrls {
