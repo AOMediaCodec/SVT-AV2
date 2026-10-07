@@ -82,12 +82,6 @@ void svt_aom_dr_predictor(uint8_t* dst, ptrdiff_t stride, TxSize tx_size, const 
 
 void filter_intra_edge_corner(uint8_t* p_above, uint8_t* p_left);
 
-void svt_aom_filter_intra_edge(uint8_t mode, uint16_t max_frame_width, uint16_t max_frame_height, int32_t p_angle,
-                               int32_t cu_origin_x, int32_t cu_origin_y, uint8_t* above_row, uint8_t* left_col);
-SvtErrorType svt_aom_intra_prediction_open_loop_mb(int32_t p_angle, uint8_t ois_intra_mode, uint32_t srcOriginX,
-                                                   uint32_t srcOriginY, TxSize tx_size, uint8_t* above_row,
-                                                   uint8_t* left_col, uint8_t* dst, uint32_t dst_stride);
-
 static INLINE int32_t av1_is_directional_mode(PredictionMode mode) {
     return mode >= SV1_V_PRED && mode <= SV1_D67_PRED;
 }
