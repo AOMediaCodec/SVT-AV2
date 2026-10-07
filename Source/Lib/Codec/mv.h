@@ -30,14 +30,6 @@ extern "C" {
 #define SV1_INVALID_MV 0x80008000
 #define SV1_CHECK_MV_EQUAL(mv1, mv2) (((mv1).y == (mv2).y) && ((mv1).x == (mv2).x))
 
-// The mv limit for fullpel mvs
-typedef struct {
-    int col_min;
-    int col_max;
-    int row_min;
-    int row_max;
-} SV1_FullMvLimits;
-
 // Keep natural alignment: x/y are read as int16_t through pointers into Mv arrays
 // (e.g. clip_mv_on_pic_boundary), so the type must not be byte-packed.
 typedef union Mv {

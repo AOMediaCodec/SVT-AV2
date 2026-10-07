@@ -37,17 +37,6 @@ void         svt2_build_av2_intra_prediction(struct ModeDecisionContext* ctx, st
 void svt_av2_copy_recon_neighbors(struct ModeDecisionContext* ctx, int plane, int blk_org_x, int blk_org_y, int bwidth,
                                   int bheight, uint16_t* top_neigh_array, uint16_t* left_neigh_array);
 void svt_av2_copy_interintra_neighbors(struct ModeDecisionContext* ctx, const struct AV2Common* cm, MACROBLOCKD* xd);
-SvtErrorType svt_aom_update_neighbor_samples_array_open_loop_mb(uint8_t use_top_righ_bottom_left,
-                                                                uint8_t update_top_neighbor, uint8_t* above_ref,
-                                                                uint8_t* left_ref, PictureBufferDesc* input_ptr,
-                                                                uint32_t stride, uint32_t srcOriginX,
-                                                                uint32_t srcOriginY, uint8_t bwidth, uint8_t bheight);
-SvtErrorType svt_aom_update_neighbor_samples_array_open_loop_mb_recon(uint8_t use_top_righ_bottom_left,
-                                                                      uint8_t update_top_neighbor, uint8_t* above_ref,
-                                                                      uint8_t* left_ref, uint8_t* recon_ptr,
-                                                                      uint32_t stride, uint32_t src_origin_x,
-                                                                      uint32_t src_origin_y, uint8_t bwidth,
-                                                                      uint8_t bheight, uint32_t width, uint32_t height);
 
 #ifdef __cplusplus
 }

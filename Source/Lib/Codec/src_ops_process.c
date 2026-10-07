@@ -321,8 +321,7 @@ static INLINE uint16_t tpl_pel(const PictureBufferDesc* pic, ptrdiff_t pos) {
     return pic->packed_flag ? ((const uint16_t*)pic->y_buffer)[pos] : pic->y_buffer[pos];
 }
 
-// Intra neighbours as 16-bit: [0] top-left, then 2 * size samples (top-right / bottom-left padded);
-// same fill as svt_aom_update_neighbor_samples_array_open_loop_mb_recon
+// Intra neighbours as 16-bit: [0] top-left, then 2 * size samples (top-right / bottom-left padded)
 static void tpl_intra_neighbors(const PictureBufferDesc* pic, uint32_t x, uint32_t y, uint32_t size, uint32_t width,
                                 uint32_t height, int bd, uint16_t* above, uint16_t* left) {
     const uint32_t  n      = size << 1;

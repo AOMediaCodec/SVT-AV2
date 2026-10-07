@@ -48,79 +48,8 @@ typedef struct svt_mv_cost_param {
     int sad_per_bit;
 } svt_mv_cost_param;
 
-// =============================================================================
-//  Motion Search
-// =============================================================================
-typedef struct svt_buf_2d {
-    uint8_t* buf;
-    int      width;
-    int      height;
-    int      stride;
-} svt_buf_2d;
-
-typedef struct {
-    // The reference buffer
-    svt_buf_2d* ref;
-
-    // The source and predictors/mask used by translational search
-    svt_buf_2d* src;
-} SV1_MSBuffers;
-
-// =============================================================================
-//  Subpixel Motion Search
-// =============================================================================
-typedef struct {
-    const AomVarianceFnPtr* vfp;
-
-    SUBPEL_SEARCH_TYPE subpel_search_type;
-
-    // Source and reference buffers
-    SV1_MSBuffers ms_buffers;
-
-    int w, h;
-} SV1_SUBPEL_SEARCH_VAR_PARAMS;
-
-// This struct holds subpixel motion search parameters that should be constant
-// during the search
-typedef struct {
-    // High level motion search settings
-    int               allow_hp;
-    SUBPEL_FORCE_STOP forced_stop;
-    int               iters_per_step;
-    SubpelMvLimits    mv_limits;
-    // For calculating mv cost
-    svt_mv_cost_param mv_cost_params;
-
-    // Distortion calculation params
-    SV1_SUBPEL_SEARCH_VAR_PARAMS var_params;
-} SV1_SUBPEL_MOTION_SEARCH_PARAMS;
-
-typedef int(SV1_fractional_mv_step_fp)(MacroBlockD* xd, const struct Av1Common* const cm,
-                                       SV1_SUBPEL_MOTION_SEARCH_PARAMS* ms_params, Mv start_mv, Mv* bestmv,
-                                       int* distortion, unsigned int* sse1);
-extern SV1_fractional_mv_step_fp svt_av2_find_best_sub_pixel_tree;
-
 int svt_aom_fp_mv_err_cost(const Mv* mv, const svt_mv_cost_param* mv_cost_params);
 int svt_aom_fp_mvsad_err_cost(const Mv* mv, const svt_mv_cost_param* mv_cost_params);
-
-static INLINE void svt_av2_set_subpel_mv_search_range(SubpelMvLimits* subpel_limits, const SV1_FullMvLimits* mv_limits,
-                                                      const Mv* ref_mv) {
-    const int max_mv = GET_MV_SUBPEL(SV1_MAX_FULL_PEL_VAL);
-    const int minc   = AOMMAX(GET_MV_SUBPEL(mv_limits->col_min), ref_mv->x - max_mv);
-    const int maxc   = AOMMIN(GET_MV_SUBPEL(mv_limits->col_max), ref_mv->x + max_mv);
-    const int minr   = AOMMAX(GET_MV_SUBPEL(mv_limits->row_min), ref_mv->y - max_mv);
-    const int maxr   = AOMMIN(GET_MV_SUBPEL(mv_limits->row_max), ref_mv->y + max_mv);
-
-    subpel_limits->col_min = AOMMAX(MV_LOW + 1, minc);
-    subpel_limits->col_max = AOMMIN(MV_UPP - 1, maxc);
-    subpel_limits->row_min = AOMMAX(MV_LOW + 1, minr);
-    subpel_limits->row_max = AOMMIN(MV_UPP - 1, maxr);
-}
-
-static INLINE int svt_av2_is_subpelmv_in_range(const SubpelMvLimits* mv_limits, Mv mv) {
-    return (mv.x >= mv_limits->col_min) && (mv.x <= mv_limits->col_max) && (mv.y >= mv_limits->row_min) &&
-        (mv.y <= mv_limits->row_max);
-}
 
 // Returns the rate of encoding the current motion vector based on the
 // joint_cost and comp_cost. joint_costs covers the cost of transmitting

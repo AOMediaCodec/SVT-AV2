@@ -311,7 +311,6 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_SSE41(svt_av2_fwht4x4, svt_av2_fwht4x4_c, svt_av2_fwht4x4_sse4_1);
     SET_AVX2(svt_aom_satd, svt_aom_satd_c, svt_aom_satd_avx2);
     SET_AVX2(svt_av2_block_error, svt_av2_block_error_c, svt_av2_block_error_avx2);
-    SET_SSE2(svt_aom_upsampled_pred, svt_aom_upsampled_pred_c, svt_aom_upsampled_pred_sse2);
 
 
     //VARIANCE
@@ -777,7 +776,6 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_NEON(svt_av2_txb_init_levels, svt_av2_txb_init_levels_c, svt_av2_txb_init_levels_neon);
     SET_NEON(svt_aom_satd, svt_aom_satd_c, svt_aom_satd_neon);
     SET_NEON_SVE(svt_av2_block_error, svt_av2_block_error_c, svt_av2_block_error_neon, svt_av2_block_error_sve);
-    SET_NEON(svt_aom_upsampled_pred, svt_aom_upsampled_pred_c, svt_aom_upsampled_pred_neon);
 
 
     //VARIANCE
@@ -1243,7 +1241,6 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(svt_av2_txb_init_levels, svt_av2_txb_init_levels_c);
     SET_ONLY_C(svt_aom_satd, svt_aom_satd_c);
     SET_ONLY_C(svt_av2_block_error, svt_av2_block_error_c);
-    SET_ONLY_C(svt_aom_upsampled_pred, svt_aom_upsampled_pred_c);
 
 
     //VARIANCE

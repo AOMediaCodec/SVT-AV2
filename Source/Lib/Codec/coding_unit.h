@@ -191,14 +191,11 @@ typedef struct EcBlkStruct {
 } EcBlkStruct;
 
 typedef struct TplStats {
-    int64_t  srcrf_dist;
-    int64_t  recrf_dist;
-    int64_t  srcrf_rate;
-    int64_t  recrf_rate;
-    int64_t  mc_dep_rate;
-    int64_t  mc_dep_dist;
-    Mv       mv;
-    uint64_t ref_frame_poc;
+    int64_t srcrf_dist;
+    int64_t recrf_dist;
+    int64_t srcrf_rate;
+    int64_t recrf_rate;
+    Mv      mv;
 } TplStats;
 
 typedef struct TplSrcStats {
