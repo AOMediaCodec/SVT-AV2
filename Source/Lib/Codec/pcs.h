@@ -340,6 +340,7 @@ typedef struct PictureControlSet {
     uint8_t bawp_level;
     uint8_t mrls_level; // Multi-line reference intra prediction level
     uint8_t dip_level; // Intra DIP level
+    uint8_t fsc_level; // Forward skip coding (FSC) intra level
     uint8_t flex_mv_level; // flexible MV resolution level
     uint8_t jmvd_level; // joint MVD coding level
     uint8_t amvd_level; // adaptive MVD resolution level

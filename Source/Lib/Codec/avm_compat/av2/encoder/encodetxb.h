@@ -294,9 +294,9 @@ int av2_write_sig_txtype(const AV2_COMMON* const cm, MACROBLOCK* const x, avm_wr
  * the currernt transform block
  * \param[in]    tx_size        The given transform size
  */
-//void av2_write_coeffs_txb_skip(const AV2_COMMON *const cm, MACROBLOCK *const x,
-//                               avm_writer *w, int blk_row, int blk_col,
-//                               int plane, int block, TX_SIZE tx_size);
+void av2_write_coeffs_txb_skip(const AV2_COMMON *const cm, MACROBLOCK *const x,
+                               avm_writer *w, int blk_row, int blk_col,
+                               int plane, int block, TX_SIZE tx_size);
 
 /*!\brief Write quantized coefficients of all transform blocks in an intra
  * macroblock into the bitstream using entropy coding.
@@ -507,6 +507,11 @@ int av2_optimize_txb_new(const AV2_COMMON* cm, MACROBLOCK* x, int plane, int blo
 //                           int block, TX_SIZE tx_size, TX_TYPE tx_type,
 //                           const TXB_CTX *const txb_ctx, int *rate_cost,
 //                           int sharpness);
+// changed signature: dropped `const struct AV2_COMP *cpi`, added `const AV2_COMMON *cm`.
+int av2_optimize_fsc_block(const AV2_COMMON *cm, MACROBLOCK *x, int plane,
+                           int block, TX_SIZE tx_size, TX_TYPE tx_type,
+                           const TXB_CTX *const txb_ctx, int *rate_cost,
+                           int sharpness);
 
 /*!\brief Get the corresponding \ref CB_COEFF_BUFFER of the current macro block.
  *

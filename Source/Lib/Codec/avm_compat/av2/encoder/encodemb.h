@@ -126,6 +126,10 @@ void av2_quant(const int use_tcq_deadzone_boost, MACROBLOCK* x, int plane, int b
 // int av2_optimize_fsc(const struct AV2_COMP *cpi, MACROBLOCK *mb, int plane,
 //                      int block, TX_SIZE tx_size, TX_TYPE tx_type,
 //                      const TXB_CTX *const txb_ctx, int *rate_cost);
+// changed signature: dropped `const struct AV2_COMP *cpi`, added `const AV2_COMMON *cm`.
+int av2_optimize_fsc(const AV2_COMMON *cm, MACROBLOCK *mb, int plane,
+                     int block, TX_SIZE tx_size, TX_TYPE tx_type,
+                     const TXB_CTX *const txb_ctx, int *rate_cost);
 
 // Original AVM signature:
 // int av2_optimize_b(const struct AV2_COMP *cpi, MACROBLOCK *mb, int plane,

@@ -55,6 +55,8 @@ extern "C" {
 #define USE_AV2_COEFF_COST  1 // Use AV2 transform-coeff rate-cost model (avm av2_cost_coeffs_txb) in MD
 #define USE_AV2_RDOQ        1 // Run AVM RDOQ trellis (av2_optimize_b -> av2_optimize_txb_new) after av2_xform_quant
 #define USE_AV2_PH          1 // Enable AV2 parity hiding (seq_params.enable_parity_hiding + features.allow_parity_hiding)
+#define FTR_FSC             1 // Forward skip coding: signal fsc_mode (IDTX-only intra luma) and search FSC intra candidates
+#define FTR_FSC_RESIDUAL    1 // Forward skip coding: enable_fsc=1, code intra-FSC and inter/IntraBC IDTX luma with the FSC residual coder
 #define BYPASS_ENCDEC       1 // Force bypassing encdec
 #define FIX_BOUNDARY_PAD    1 // Fix recon padding to not overwrite properly predicted pixels at frame boundary
 #define FORCE_ALL_INTRA     0 // Force every frame to be a keyframe since only keyframes are supported for now

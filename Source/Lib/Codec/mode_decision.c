@@ -5118,6 +5118,32 @@ static void inject_intra_candidates(PictureControlSet* pcs, ModeDecisionContext*
     return;
 }
 
+// Inject an FSC copy (fsc_mode=1: IDTX-only luma, no tx-type/IST signaling) of each regular intra candidate. Which of
+// them are searched is decided after the regular intra MDS1 winner is known (fsc_winner_search). As in AVM's
+// search_fsc_mode, FSC is not combined with DIP or palette.
+static void inject_fsc_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t first_intra_cand,
+                                  uint32_t* candidate_total_cnt) {
+    const AV2_COMMON* const      cm             = pcs->ppcs->av2_cm;
+    ModeDecisionCandidate* const cand_array     = ctx->fast_cand_array;
+    const BLOCK_SIZE             bsize          = ctx->blk_geom->bsize;
+    const uint32_t               last_intra     = *candidate_total_cnt;
+    uint32_t                     cand_total_cnt = *candidate_total_cnt;
+    if (!allow_fsc_intra(cm, bsize, &cand_array[first_intra_cand].mbmi)) {
+        return;
+    }
+    for (uint32_t cand_i = first_intra_cand; cand_i < last_intra; ++cand_i) {
+        const MB_MODE_INFO* const mbmi = &cand_array[cand_i].mbmi;
+        if (mbmi->use_intra_dip || mbmi->palette_mode_info.palette_size[0] || mbmi->use_intrabc[0]) {
+            continue;
+        }
+        cand_array[cand_total_cnt]                              = cand_array[cand_i];
+        cand_array[cand_total_cnt].mbmi.fsc_mode[PLANE_TYPE_Y]  = 1;
+        cand_array[cand_total_cnt].mbmi.fsc_mode[PLANE_TYPE_UV] = 0;
+        INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
+    }
+    *candidate_total_cnt = cand_total_cnt;
+}
+
 static void inject_palette_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t* cand_total_cnt) {
     ModeDecisionCandidate* const cand_array = ctx->fast_cand_array;
     AV2_COMMON* const            cm         = pcs->ppcs->av2_cm;
@@ -5191,7 +5217,11 @@ void generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContext* ctx, 
     }
     if (is_intra_mode_allowed && ctx->intra_ctrls.enable_intra) {
         if (ctx->blk_geom->sq_size < 128) {
+            const uint32_t first_intra_cand = cand_total_cnt;
             inject_intra_candidates(pcs, ctx, &cand_total_cnt);
+            if (ctx->fsc_ctrls.enabled && cand_total_cnt > first_intra_cand) {
+                inject_fsc_candidates(pcs, ctx, first_intra_cand, &cand_total_cnt);
+            }
         } else {
             assert(slice_type != I_SLICE);
         }
@@ -5286,8 +5316,12 @@ void generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContext* ctx, 
         cand->cctx_type[0]          = CCTX_NONE;
         if (!is_inter_mode(cand->mbmi.mode)) {
             // Intra prediction
-            if (cand->mbmi.palette_mode_info.palette_size[0] == 0 &&
-                cand->mbmi.use_intrabc[xd->tree_type == CHROMA_PART] == 0) {
+            if (cand->mbmi.fsc_mode[PLANE_TYPE_Y]) {
+                // FSC intra: own class, searched after the regular intra winner is known (fsc_winner_search)
+                cand->cand_class = CAND_CLASS_5;
+                ctx->md_stage_0_count[CAND_CLASS_5]++;
+            } else if (cand->mbmi.palette_mode_info.palette_size[0] == 0 &&
+                       cand->mbmi.use_intrabc[xd->tree_type == CHROMA_PART] == 0) {
                 cand->cand_class = CAND_CLASS_0;
                 ctx->md_stage_0_count[CAND_CLASS_0]++;
             } else if (cand->mbmi.use_intrabc[xd->tree_type == CHROMA_PART] == 0) {

@@ -648,6 +648,12 @@ typedef struct DipCtrls {
     bool allow_intra_dip_transpose;
 } DipCtrls;
 
+// Forward skip coding (FSC) intra search control
+typedef struct FscCtrls {
+    // 0: no FSC intra search
+    bool enabled;
+} FscCtrls;
+
 typedef struct FlexMvCtrls {
     // Allow/disallow the flexible MV resolution (MV precision per block)
     bool enabled;
@@ -959,6 +965,7 @@ typedef struct ModeDecisionContext {
     IntraCtrls     intra_ctrls;
     MrlCtrls       mrls_ctrls;
     DipCtrls       dip_ctrls;
+    FscCtrls       fsc_ctrls;
     FlexMvCtrls    flex_mv_ctrls;
     MdRateEstCtrls rate_est_ctrls;
     // use coeff rate and slipt flag rate only (no MVP derivation)

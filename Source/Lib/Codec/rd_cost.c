@@ -418,7 +418,11 @@ static int intra_y_mode_rate(AV2_COMMON* cm, MACROBLOCKD* const xd, MB_MODE_INFO
         rate += av2_cost_literal(4);
     }
 
-    // Update FSC rate later
+    const BLOCK_SIZE bsize = mbmi->sb_type[PLANE_TYPE_Y];
+    if (allow_fsc_intra(cm, bsize, mbmi)) {
+        const int fsc_ctx = get_fsc_mode_ctx(xd, mbmi->region_type == INTRA_REGION);
+        rate += mode_costs->fsc_cost[fsc_ctx][fsc_bsize_groups[bsize]][mbmi->fsc_mode[PLANE_TYPE_Y]];
+    }
 
     // MRLS rate
     int mrl_ctx = get_mrl_index_ctx(xd->neighbors[0], xd->neighbors[1]);
