@@ -26,6 +26,12 @@
  *
  ******************************************************************************/
 #include "gtest/gtest.h"
+#include <cstddef>
+#include <cstdint>
+#include "av2/common/common_data.h"
+#include "av2/common/enums.h"
+#include "common_dsp_rtcd.h"
+#include "avm_compat/config/avm_dsp_rtcd.h"
 #include "definitions.h"
 #include "utility.h"
 #include "aom_dsp_rtcd.h"
@@ -956,6 +962,70 @@ INSTANTIATE_TEST_SUITE_P(
                        ::testing::Values(svt_aom_highbd_subtract_block_neon)));
 #endif  // ARCH_AARCH64
 
-#endif
+#endif  // CONFIG_ENABLE_HIGH_BIT_DEPTH
+
+typedef void (*AvmHighbdSubtractBlockFunc)(int, int, int16_t *, ptrdiff_t,
+                                           const uint16_t *, ptrdiff_t,
+                                           const uint16_t *, ptrdiff_t, int);
+
+typedef ::testing::tuple<BLOCK_SIZE, AvmHighbdSubtractBlockFunc>
+    AvmHighbdSubtractBlockParam;
+
+class AvmHighbdSubtractBlockTest
+    : public ::testing::TestWithParam<AvmHighbdSubtractBlockParam> {
+  public:
+    AvmHighbdSubtractBlockTest() : rnd_(0, (1 << 12) - 1) {};
+
+    virtual ~AvmHighbdSubtractBlockTest() {
+    }
+
+    void TearDown() override {
+    }
+
+    void run_test() {
+        const int block_size = TEST_GET_PARAM(0);
+        AvmHighbdSubtractBlockFunc test_impl = TEST_GET_PARAM(1);
+
+        const int width = block_size_wide[block_size];
+        const int height = block_size_high[block_size];
+
+        DECLARE_ALIGNED(16, int16_t, diff_ref_[MAX_SB_SQUARE]);
+        DECLARE_ALIGNED(16, int16_t, diff_tst_[MAX_SB_SQUARE]);
+        DECLARE_ALIGNED(16, uint16_t, src_[MAX_SB_SQUARE]);
+        DECLARE_ALIGNED(16, uint16_t, pred_[MAX_SB_SQUARE]);
+        const int run_times = 100;
+        for (int i = 0; i < run_times; ++i) {
+            memset(src_, 0, sizeof(src_));
+            memset(pred_, 0, sizeof(pred_));
+            for (int j = 0; j < width * height; j++) {
+                src_[j] = rnd_.random();
+                pred_[j] = rnd_.random();
+            }
+            memset(diff_ref_, 0, sizeof(diff_ref_));
+            memset(diff_tst_, 0, sizeof(diff_tst_));
+
+            avm_highbd_subtract_block_c(
+                height, width, diff_ref_, width, src_, width, pred_, width, 12);
+            test_impl(
+                height, width, diff_tst_, width, src_, width, pred_, width, 12);
+
+            ASSERT_EQ(0, memcmp(diff_ref_, diff_tst_, sizeof(diff_ref_)));
+        }
+    }
+
+  private:
+    SVTRandom rnd_;
+};
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(AvmHighbdSubtractBlockTest);
+
+TEST_P(AvmHighbdSubtractBlockTest, MatchTest) {
+    run_test();
+}
+#ifdef ARCH_X86_64
+INSTANTIATE_TEST_SUITE_P(
+    SSE2, AvmHighbdSubtractBlockTest,
+    ::testing::Combine(::testing::Range(BLOCK_4X4, BLOCK_SIZES_ALL),
+                       ::testing::Values(avm_highbd_subtract_block_sse2)));
+#endif  // ARCH_X86_64
 
 }  // namespace
