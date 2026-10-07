@@ -390,14 +390,15 @@ MD_COMP_TYPE svt_aom_determine_best_compound_type(PictureControlSet* pcs, ModeDe
     uint64_t avg_sse = svt_av2_wedge_sse_from_residuals(residual1, diff10, avg_mask, n);
     avg_sse          = ROUND_POWER_OF_TWO(avg_sse, bd_round);
     int     avg_rate = 0;
-    int64_t avg_dist = 0;
-    svt_avm_model_rd_masked_compound(x, bsize, avg_sse, n, &avg_rate, &avg_dist);
+    //int64_t avg_dist = 0;
+    //svt_avm_model_rd_masked_compound(x, bsize, avg_sse, n, &avg_rate, &avg_dist);
 
     tmp_mbmi.comp_group_idx       = 0;
     tmp_mbmi.interinter_comp.type = COMPOUND_AVERAGE;
     avg_rate += svt_aom_calc_masked_type_cost(cm, xd, &tmp_mbmi, mode_costs);
 
-    int64_t      best_rd   = RDCOST(x->rdmult, avg_rate, avg_dist);
+    //int64_t      best_rd   = RDCOST(x->rdmult, avg_rate, avg_dist);
+    int64_t      best_rd   = RDCOST(x->rdmult, avg_rate, avg_sse << 4);
     MD_COMP_TYPE best_type = MD_COMP_AVG;
 
     const INTERINTER_COMPOUND_DATA saved_comp = xd->mi[0]->interinter_comp;
