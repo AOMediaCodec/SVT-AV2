@@ -345,7 +345,7 @@ static void cyclic_sb_qp_derivation(PictureControlSet* pcs) {
     }
 
     int rate_boost_fac = cr->rate_boost_fac;
-    if (!ppcs->sc_class1 && cr->actual_num_seg2_sbs) {
+    if (cr->actual_num_seg2_sbs) {
         seg2_dist    = seg2_dist / cr->actual_num_seg2_sbs;
         uint64_t dev = (avg_me_dist - seg2_dist) * 100 / avg_me_dist;
         // Quadratic Scaling; boost = BOOST_MAX * (dev/100)^2
