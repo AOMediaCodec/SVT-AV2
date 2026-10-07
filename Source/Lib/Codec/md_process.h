@@ -45,6 +45,11 @@ extern "C" {
 #define MRL_NBR_LUMA_MARGIN MRL_LINE_NUMBER
 #define MRL_NBR_LUMA_ALIGN_MARGIN 8
 #define MRL_NBR_LUMA_DIM (CFL_BUF_LINE + 2 * MRL_NBR_LUMA_ALIGN_MARGIN) // 144
+
+#define INTRA_WIN_ORIGIN_X 16 // 32-byte aligned origin: the SIMD intra kernels may use aligned stores
+#define INTRA_WIN_ORIGIN_Y 1
+#define INTRA_WIN_DIM_X (INTRA_WIN_ORIGIN_X + 2 * 64) // 144
+#define INTRA_WIN_DIM_Y (INTRA_WIN_ORIGIN_Y + 2 * 64) // 129
 // Partition-search trial deblock: above/left context staged around the block (filters reach 14 px)
 #define DLK_RD_MARGIN 16
 
@@ -917,6 +922,12 @@ typedef struct ModeDecisionContext {
     MB_MODE_INFO   dlk_rd_mbmi;
     MB_MODE_INFO** dlk_rd_mi_save;
     bool      mrl_recon_staged;
+
+    uint16_t* intra_win_luma;
+    uint32_t  intra_win_stride;
+    // Debug: TX partition type forced on every legal luma intra block (TX_PARTITION_NONE: off). Read from the
+    // SVT_AV2_FORCE_INTRA_TX_PART environment variable.
+    uint8_t        dbg_force_intra_tx_part;
     uint16_t*      bawp_win[MAX_MB_PLANE];
     uint32_t       bawp_win_stride[MAX_MB_PLANE];
     uint16_t*      bawp_off_pred16[2];
