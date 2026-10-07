@@ -3401,7 +3401,9 @@ static bool fsc_prune_intra_y_mode(uint64_t cost, uint64_t top[FSC_TOP_INTRA_MOD
 // Inter frames (avm av2_rd_pick_inter_mode_sb intra loop): every mode on reference line 0, pruned with the top intra
 //   model list already holding the regular modes; intra is skipped when far from the best (avm skip_intra_modes,
 //   1.5x best_rd).
-// Every candidate surviving the model prune is evaluated with full RD (MDS1, then MDS3).
+// Every candidate surviving the model prune is evaluated on luma (MDS1); then all of them, or only the best
+// fsc_ctrls.max_mds3_cands by MDS1 cost, get the full RD with chroma (MDS3). avm keeps a single FSC winner from its
+// luma-only search and searches chroma once afterwards.
 static void fsc_winner_search(PictureControlSet* pcs, ModeDecisionContext* ctx,
                               ModeDecisionCandidateBuffer** cand_bf_ptr_array_base, uint32_t fast_cand_count,
                               PictureBufferDesc* input_pic, BlockLocation* loc, uint32_t buffer_start_idx,
@@ -3494,7 +3496,8 @@ static void fsc_winner_search(PictureControlSet* pcs, ModeDecisionContext* ctx,
     }
     ctx->md_stage_1_count[CAND_CLASS_5] = n_sel;
     ctx->md_stage_2_count[CAND_CLASS_5] = n_sel;
-    ctx->md_stage_3_count[CAND_CLASS_5] = n_sel;
+    ctx->md_stage_3_count[CAND_CLASS_5] = ctx->fsc_ctrls.max_mds3_cands ? MIN(ctx->fsc_ctrls.max_mds3_cands, n_sel)
+                                                                        : n_sel;
     ctx->md_stage_1_total_count += n_sel;
 }
 

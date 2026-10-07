@@ -3411,22 +3411,32 @@ void svt_aom_set_intra_dip_controls(ModeDecisionContext* ctx, uint8_t dip_level)
 uint8_t svt_aom_get_fsc_level_default(EncMode enc_mode) {
     uint8_t fsc_level;
 
-    (void)enc_mode;
-    fsc_level = FTR_FSC ? 1 : 0;
+    if (!FTR_FSC) {
+        fsc_level = 0;
+    } else if (enc_mode <= ENC_M0) {
+        fsc_level = 1;
+    } else {
+        fsc_level = 2;
+    }
     return fsc_level;
 }
 
 uint8_t svt_aom_get_fsc_level_rtc(EncMode enc_mode) {
     (void)enc_mode;
-    uint8_t fsc_level = FTR_FSC ? 1 : 0;
+    uint8_t fsc_level = FTR_FSC ? 2 : 0;
     return fsc_level;
 }
 
 uint8_t svt_aom_get_fsc_level_allintra(EncMode enc_mode) {
     uint8_t fsc_level;
 
-    (void)enc_mode;
-    fsc_level = FTR_FSC ? 1 : 0;
+    if (!FTR_FSC) {
+        fsc_level = 0;
+    } else if (enc_mode <= ENC_M0) {
+        fsc_level = 1;
+    } else {
+        fsc_level = 2;
+    }
     return fsc_level;
 }
 
@@ -3435,10 +3445,16 @@ void svt_aom_set_fsc_controls(ModeDecisionContext* ctx, uint8_t fsc_level) {
 
     switch (fsc_level) {
     case 0:
-        fsc_ctrls->enabled = 0;
+        fsc_ctrls->enabled        = 0;
+        fsc_ctrls->max_mds3_cands = 0;
         break;
     case 1:
-        fsc_ctrls->enabled = 1;
+        fsc_ctrls->enabled        = 1;
+        fsc_ctrls->max_mds3_cands = 0;
+        break;
+    case 2:
+        fsc_ctrls->enabled        = 1;
+        fsc_ctrls->max_mds3_cands = 1;
         break;
     default:
         assert(0);
