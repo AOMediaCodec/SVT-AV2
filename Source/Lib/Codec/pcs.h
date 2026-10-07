@@ -1231,6 +1231,7 @@ typedef struct PictureControlSetInitData {
     // in mi unit
     uint8_t log2_sb_size;
     bool    is_16bit_pipeline;
+    bool    ibc_recon16;
 
     uint16_t   non_m8_pad_w;
     uint16_t   non_m8_pad_h;
