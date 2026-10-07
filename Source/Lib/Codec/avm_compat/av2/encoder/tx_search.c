@@ -2912,8 +2912,11 @@ static INLINE bool prune_tx_type_rd_calc_using_tx_domain_dist(
   // can use them for prediction. If cctx is enabled, this reconstruction
   // should be done later in search_cctx_type, when cctx type is chosen.
   if (plane == AVM_PLANE_Y || !is_cctx_allowed(cm, xd)) {
-    recon_intra(cm, x, plane, block, blk_row, blk_col, plane_bsize, tx_size,
-                txb_ctx, skip_trellis, best_tx_type, 0, &rate_cost, best_eob);
+    if (!x->txfm_search_params.svt_skip_intra_recon) {
+      recon_intra(cm, x, plane, block, blk_row, blk_col, plane_bsize, tx_size,
+                  txb_ctx, skip_trellis, best_tx_type, 0, &rate_cost,
+                  best_eob);
+    }
     mb_plane->dqcoeff = orig_dqcoeff;
   }
 }

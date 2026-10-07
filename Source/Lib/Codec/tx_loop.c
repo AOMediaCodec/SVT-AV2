@@ -84,6 +84,13 @@ static void copy_xd_tx_to_cand_buffer(PictureControlSet* pcs, ModeDecisionContex
     {
         memcpy(&cand_bf->cand->mbmi.tx_partition_type, mbmi->tx_partition_type, sizeof(mbmi->tx_partition_type));
 
+        if (intra_with_txs_part(xd)) {
+            for (int i = 0; i < MAX_TX_PARTITIONS; ++i) {
+                cand_bf->cand->mbmi.is_wide_angle[PLANE_TYPE_Y][i]     = mbmi->is_wide_angle[PLANE_TYPE_Y][i];
+                cand_bf->cand->mbmi.mapped_intra_mode[PLANE_TYPE_Y][i] = mbmi->mapped_intra_mode[PLANE_TYPE_Y][i];
+            }
+        }
+
         const BLOCK_SIZE bsize             = mbmi->sb_type[xd->tree_type == CHROMA_PART];
         const uint32_t   plane_unit_width  = block_size_wide[bsize] / TX_SIZE_W_MIN;
         const uint32_t   plane_unit_height = block_size_high[bsize] / TX_SIZE_H_MIN;
@@ -1328,6 +1335,9 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
     const uint32_t         input_origin_index       = loc->input_origin_index;
     const uint32_t         input_cb_origin_in_index = loc->input_cb_origin_in_index;
 
+    //if(ctx->pd_pass==PD_PASS_1)
+    //   printf("PD pass is 1\n");
+
     MACROBLOCK* const x = ctx->av2x;
     init_x_from_cand_bf(x, ctx, cand_bf);
     MACROBLOCKD* const xd   = &x->e_mbd;
@@ -1607,7 +1617,10 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
         // which is what get_txb_ctx() reads for the next block.
         svt_memcpy(&cand_bf->ent_ctx, &ctx->avm_ent_ctx, sizeof(EntropyCtxData));
 
-        assert(IMPLIES(!cand_bf->block_has_coeff, pred_sse == cand_bf->full_dist));
+        // With a TX partition the coded luma prediction is made of the sub-TX predictions, not of cand_bf->pred
+        const bool luma_has_tx_part_dbg = !is_inter && intra_with_txs_part(xd);
+        (void)luma_has_tx_part_dbg;
+        assert(IMPLIES(!cand_bf->block_has_coeff && !luma_has_tx_part_dbg, pred_sse == cand_bf->full_dist));
         assert(rdmult == x->rdmult);
         svt_aom_full_cost(ctx, cand_bf, rdmult, pred_sse);
 #endif

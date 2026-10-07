@@ -1508,7 +1508,6 @@ void av2_build_intra_predictors_high_default(
     const IbpWeightsType ibp_weights[][IBP_WEIGHT_SIZE][DIR_MODES_0_90],
     uint8_t mrl_index, uint16_t *top_neigh_array, uint16_t *left_neigh_array) {
   (void)mrl_index;
-  UNUSED(ref);
   UNUSED(angle_delta);
   UNUSED(disable_edge_filter);
   UNUSED(plane);
@@ -1526,15 +1525,19 @@ void av2_build_intra_predictors_high_default(
   const int txwpx = tx_size_wide[tx_size];
   const int txhpx = tx_size_high[tx_size];
 
-#if 1
-  // SVT neighbor arrays are laid out as:
-  // [0] = top-left, [1..] = top/left reference samples.
-  const uint16_t *const above_ref_1st = top_neigh_array + 1; /* row above */
-  const uint16_t *const left_ref_1st = left_neigh_array + 1; /* left col */
-#else
-  const uint16_t *above_ref_1st = ref - ref_stride;
-  const uint16_t *left_ref_1st = ref - 1;
-#endif
+  // Neighbour source:
+  // - ref == NULL: SVT flat neighbour arrays, laid out as [0] = top-left,
+  //   [1..] = top/left reference samples. The left column is contiguous, and
+  //   the caller passes ref_stride == 1 so it is read with the same stride.
+  // - ref != NULL: AVM layout. ref points at the top-left sample of the
+  //   transform block inside a reconstructed window, and the neighbours are
+  //   read around it, so the left column is strided by ref_stride.
+  const int use_ref = ref != NULL;
+  assert(use_ref || (top_neigh_array && left_neigh_array && ref_stride == 1));
+  const uint16_t *const above_ref_1st =
+      use_ref ? ref - ref_stride : top_neigh_array + 1; /* row above */
+  const uint16_t *const left_ref_1st =
+      use_ref ? ref - 1 : left_neigh_array + 1; /* left col */
 
   const int is_dr_mode = av2_is_directional_mode(mode);
   const int use_intra_dip = mbmi->use_intra_dip && plane == PLANE_TYPE_Y;
@@ -2276,7 +2279,8 @@ void av2_predict_intra_block_facade(const AV2_COMMON *cm, MACROBLOCKD *xd,
   MB_MODE_INFO *const mbmi = xd->mi[0];
   const struct macroblockd_plane *pd = &xd->plane[plane];
   const int dst_stride = pd->dst.stride;
-  uint16_t *dst = (uint16_t *)pd->dst.buf;
+  uint16_t *dst =
+      &((uint16_t *)pd->dst.buf)[(blk_row * dst_stride + blk_col) << MI_SIZE_LOG2];
   const PREDICTION_MODE mode =
       (plane == AVM_PLANE_Y) ? mbmi->mode : get_uv_mode(mbmi->uv_mode);
   const int use_palette = mbmi->palette_mode_info.palette_size[plane != 0] > 0;
@@ -2386,10 +2390,15 @@ void av2_predict_intra_block_facade(const AV2_COMMON *cm, MACROBLOCKD *xd,
         return;
     }
 
+  // The neighbours come from the flat arrays when the caller gathered them (the whole block is predicted at once),
+  // else they are read around dst, which then sits inside a reconstructed window: each sub-TX of a TX partition
+  // is predicted from the reconstruction of the previous ones.
+  const int use_ref = (top_neigh_array == NULL);
+
   av2_predict_intra_block(cm, xd, pd->width, pd->height, tx_size, mode,
-                          angle_delta, use_palette, NULL, 1, dst, dst_stride,
-                          blk_col, blk_row, plane, top_neigh_array,
-                          left_neigh_array);
+                          angle_delta, use_palette, use_ref ? dst : NULL,
+                          use_ref ? dst_stride : 1, dst, dst_stride, blk_col,
+                          blk_row, plane, top_neigh_array, left_neigh_array);
 }
 
 DECLARE_ALIGNED(16, const int8_t,

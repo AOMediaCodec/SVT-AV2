@@ -9,6 +9,10 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
+//for getenv on windows
+#if defined(_WIN32) && !defined(_CRT_SECURE_NO_WARNINGS)
+#define _CRT_SECURE_NO_WARNINGS
+#endif
 #include <stdlib.h>
 
 #include "utility.h"
@@ -54,6 +58,7 @@ static void mode_decision_context_dctor(Ptr p) {
     SVT_FREE_ALIGNED_ARRAY(obj->cfl_temp_luma_recon);
     SVT_FREE_ALIGNED_ARRAY(obj->cfl_temp_chroma_recon);
     SVT_FREE_ALIGNED_ARRAY(obj->mrl_temp_luma_recon);
+    SVT_FREE_ALIGNED_ARRAY(obj->intra_win_luma);
     SVT_FREE_ALIGNED_ARRAY(obj->bawp_win[0]);
     SVT_FREE_ALIGNED_ARRAY(obj->bawp_win[1]);
     SVT_FREE_ALIGNED_ARRAY(obj->bawp_win[2]);
@@ -513,6 +518,16 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
         const uint32_t mrl_h      = MRL_NBR_LUMA_DIM;
         ctx->mrl_temp_luma_stride = mrl_w;
         SVT_MALLOC_ALIGNED(ctx->mrl_temp_luma_recon, sizeof(uint16_t) * mrl_w * mrl_h);
+    }
+    // Luma window of the intra blocks coded with a TX partition
+    ctx->intra_win_stride = INTRA_WIN_DIM_X;
+    SVT_MALLOC_ALIGNED(ctx->intra_win_luma, sizeof(uint16_t) * INTRA_WIN_DIM_X * INTRA_WIN_DIM_Y);
+    {
+        const char* force_tx_part    = getenv("SVT_AV2_FORCE_INTRA_TX_PART");
+        const int   force_type       = force_tx_part ? atoi(force_tx_part) : TX_PARTITION_NONE;
+        ctx->dbg_force_intra_tx_part = (force_type > TX_PARTITION_NONE && force_type < TX_PARTITION_TYPES)
+            ? (uint8_t)force_type
+            : TX_PARTITION_NONE;
     }
     for (int plane = 0; plane < MAX_MB_PLANE; ++plane) {
         const uint32_t dim          = (uint32_t)ctx->sb_size >> (plane ? 1 : 0);

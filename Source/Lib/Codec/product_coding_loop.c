@@ -3369,6 +3369,10 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     ctx->blk_lambda_tuning       = pcs->ppcs->blk_lambda_tuning;
     ctx->tune_ssim_level         = SSIM_LVL_0;
     ctx->ref_costs_initialized   = 0;
+    //TODO add check under txs.intra_enabled
+    if (ctx->dbg_force_intra_tx_part && blk_geom->sq_size < 128) {
+        svt_aom_intra_win_stage_luma(ctx);
+    }
 
     if (pcs->ppcs->frm_hdr.segmentation_params.segmentation_enabled) {
         SuperBlock*    sb_ptr  = ctx->sb_ptr;

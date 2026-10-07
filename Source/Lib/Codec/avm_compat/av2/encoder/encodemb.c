@@ -36,6 +36,7 @@
 #include "encodemb.h"
 #include "tx_search.h"
 #include "md_process.h"
+#include "enc_intra_prediction.h"
 #include "av2/encoder/encodetxb.h"
 #include "av2/encoder/hybrid_fwd_txfm.h"
 #include "av2/encoder/rd.h"
@@ -1538,7 +1539,7 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
     struct encode_b_args* const     args       = &((struct encode_intra_b_args*)arg)->args;
     const AV2_COMMON* const         cm         = args->cm;
     MACROBLOCK* const               x          = args->x;
-    MACROBLOCKD* const          xd   = &x->e_mbd;
+    MACROBLOCKD* const              xd         = &x->e_mbd;
     MB_MODE_INFO* const             mbmi       = xd->mi[0];
     const int                       is_inter   = is_inter_block(mbmi, xd->tree_type);
 
@@ -1553,7 +1554,10 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
     uint16_t* dst        = &pd->dst.buf[(blk_row * dst_stride + blk_col) << MI_SIZE_LOG2];
     int       dummy_rate_cost = 0;
 
-    //av2_predict_intra_block_facade(cm, xd, plane, blk_col, blk_row, tx_size);
+
+    if (plane == PLANE_TYPE_Y && intra_with_txs_part(xd)) {
+        av2_predict_intra_block_facade(cm, xd, plane, blk_col, blk_row, tx_size, NULL, NULL);
+    }
 
 #if CONFIG_MISMATCH_DEBUG
     if (args->dry_run == OUTPUT_ENABLED) {
@@ -1618,6 +1622,8 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
                 0 /*mbmi->fsc_mode[xd->tree_type == CHROMA_PART] && cm->seq_params.enable_fsc; FSC not ported in SVT*/);
             RD_STATS tx_rd_stats;
             int      coeffs_available = 0;
+            // The TX block is quantized and reconstructed below: the search must not reconstruct it as well
+            x->txfm_search_params.svt_skip_intra_recon = 1;
             search_tx_type(cm,
                            x,
                            plane,
@@ -1632,6 +1638,7 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
                            !use_trellis,
                            INT64_MAX,
                            &tx_rd_stats);
+            x->txfm_search_params.svt_skip_intra_recon = 0;
         }
         tx_type = av2_get_tx_type(xd, plane_type, blk_row, blk_col, tx_size, is_reduced_tx_set_used(cm, plane_type));
         PRIMARY_TX_TYPE primary_tx_type = tx_type.primary_tx;
@@ -1828,6 +1835,21 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
     *(args->skip) = 0;
 }
 
+// Debug (SVT_AV2_FORCE_INTRA_TX_PART): the TX partition forced on the luma of an intra candidate, without any RD
+// search. TX_PARTITION_NONE if nothing is forced, or if the forced type isn't legal for the candidate. Only the
+// candidates the window supports are eligible: no MRL, no palette.
+static TX_PARTITION_TYPE dbg_forced_intra_tx_part(const ModeDecisionContext* ctx, const AV2_COMMON* cm,
+                                                  const MACROBLOCKD* xd) {
+    const MB_MODE_INFO* const mbmi  = xd->mi[0];
+    const TX_PARTITION_TYPE   type  = (TX_PARTITION_TYPE)ctx->dbg_force_intra_tx_part;
+    const BLOCK_SIZE          bsize = mbmi->sb_type[PLANE_TYPE_Y];
+    if (type == TX_PARTITION_NONE || cm->features.tx_mode != TX_MODE_SELECT || !block_signals_txsize(bsize) ||
+        mbmi->mrl_index != 0 || mbmi->palette_mode_info.palette_size[PLANE_TYPE_Y] > 0) {
+        return TX_PARTITION_NONE;
+    }
+    return use_tx_partition(type, bsize, max_txsize_rect_lookup[bsize]) ? type : TX_PARTITION_NONE;
+}
+
 void av2_encode_intra_block_plane(ModeDecisionContext* md_ctx, const AV2_COMMON* cm, MACROBLOCK* x, BLOCK_SIZE bsize,
                                   int plane, RUN_TYPE dry_run, TRELLIS_OPT_TYPE enable_optimize_b) {
     const MACROBLOCKD* const xd = &x->e_mbd;
@@ -1858,6 +1880,25 @@ void av2_encode_intra_block_plane(ModeDecisionContext* md_ctx, const AV2_COMMON*
     if (plane == AVM_PLANE_Y && !xd->lossless[xd->mi[0]->segment_id]) {
         MB_MODE_INFO* mbmi        = xd->mi[0];
         const TX_SIZE max_tx_size = max_txsize_rect_lookup[plane_bsize];
+        // The TX partition of the luma is picked here: this is where the intra TXS search will go. For now it is only
+        // forced by the debug harness.
+        mbmi->tx_partition_type[0] = dbg_forced_intra_tx_part(md_ctx, cm, xd);
+        // A block coded with a TX partition is predicted and reconstructed one sub-TX at a time, each sub-TX reading
+        // the reconstruction of the previous ones and, at the block edges, the neighbours of the block. The
+        // per-candidate buffer holds no neighbours, so the encode runs in the luma window (border filled at the start
+        // of the block) and its result is copied back below. Everything outside this function finds the luma recon in
+        // the per-candidate buffer, whatever the TX partition.
+        struct macroblockd_plane* const pd_y        = &x->e_mbd.plane[AVM_PLANE_Y];
+        uint16_t* const                 cand_dst    = pd_y->dst.buf;
+        const int                       cand_stride = pd_y->dst.stride;
+        uint16_t* const                 win_dst     = intra_with_txs_part(xd)
+                            ? md_ctx->intra_win_luma + (size_t)INTRA_WIN_ORIGIN_Y * md_ctx->intra_win_stride +
+                INTRA_WIN_ORIGIN_X
+                            : NULL;
+        if (win_dst) {
+            pd_y->dst.buf    = win_dst;
+            pd_y->dst.stride = (int)md_ctx->intra_win_stride;
+        }
         get_tx_partition_sizes(
             mbmi->tx_partition_type[0], max_tx_size, &mbmi->txb_pos, mbmi->sub_txs); //, xd->error_info);
         // If mb_to_right_edge is < 0 we are in a situation in which
@@ -1905,6 +1946,16 @@ void av2_encode_intra_block_plane(ModeDecisionContext* md_ctx, const AV2_COMMON*
                     }
                 }
             }
+        }
+        // Put the reconstruction where the rest of the encoder expects it, and re-aim the plane there.
+        if (win_dst) {
+            for (int r = 0; r < block_size_high[plane_bsize]; ++r) {
+                memcpy(&cand_dst[(size_t)r * cand_stride],
+                       &win_dst[(size_t)r * md_ctx->intra_win_stride],
+                       (size_t)block_size_wide[plane_bsize] * sizeof(uint16_t));
+            }
+            pd_y->dst.buf    = cand_dst;
+            pd_y->dst.stride = cand_stride;
         }
     } else {
         av2_foreach_transformed_block_in_plane(xd, plane_bsize, plane, encode_block_intra_and_set_context, &arg);

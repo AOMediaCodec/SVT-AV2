@@ -200,6 +200,7 @@ void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_
         // and mbmi.chroma_ref_info.bsize_base. More may be updated/added in the future.
         // Set other fields to be copied to mbmi of all candidates from xd->mi[0].
         xd->mi[0]->tx_partition_type[0] = TX_PARTITION_NONE;
+        xd->mi[0]->txb_idx              = 0;
         xd->mi[0]->skip_txfm[0]         = 0;
         xd->mi[0]->skip_txfm[1]         = 0;
         xd->mi[0]->skip_mode            = 0;

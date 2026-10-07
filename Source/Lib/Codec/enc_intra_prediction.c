@@ -236,6 +236,42 @@ void svt_av2_copy_interintra_neighbors(ModeDecisionContext* ctx, const AV2_COMMO
     }
 }
 
+// Fill the border of the luma window with the neighbours of the current block, at the start of the block
+void svt_aom_intra_win_stage_luma(ModeDecisionContext* ctx) {
+    const int          stride      = (int)ctx->intra_win_stride;
+    uint16_t* const    org         = ctx->intra_win_luma + (size_t)INTRA_WIN_ORIGIN_Y * stride + INTRA_WIN_ORIGIN_X;
+    const int          bwidth      = ctx->blk_geom->bwidth;
+    const int          bheight     = ctx->blk_geom->bheight;
+    const int          blk_org_x   = ctx->blk_org_x;
+    const int          blk_org_y   = ctx->blk_org_y;
+    const bool         is_16bit    = ctx->hbd_md != 0;
+    NeighborArrayUnit* recon_neigh = is_16bit ? ctx->luma_recon_na_16bit : ctx->recon_neigh_y;
+    assert(bwidth <= 64 && bheight <= 64);
+
+    // Row above and top-right
+    if (blk_org_y != 0) {
+        const uint8_t* top = svt_aom_na_top_ptr(recon_neigh, blk_org_x);
+        if (is_16bit) {
+            svt_memcpy(org - stride, top, (size_t)bwidth * 2 * sizeof(uint16_t));
+        } else {
+            svt_convert_8bit_to_16bit(
+                (uint8_t*)top, (uint32_t)bwidth * 2, org - stride, (uint32_t)stride, (uint32_t)bwidth * 2, 1);
+        }
+    }
+    // Column left and bottom-left
+    if (blk_org_x != 0) {
+        const uint8_t* left = svt_aom_na_left_ptr(recon_neigh, blk_org_y);
+        for (int i = 0; i < bheight * 2; i++) {
+            org[i * stride - 1] = is_16bit ? ((const uint16_t*)left)[i] : left[i];
+        }
+    }
+    // Top-left
+    if (blk_org_y != 0 && blk_org_x != 0) {
+        const uint8_t* top_left = svt_aom_na_topleft_ptr(recon_neigh, blk_org_x, blk_org_y);
+        org[-stride - 1]        = is_16bit ? *(const uint16_t*)top_left : *top_left;
+    }
+}
+
 void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, MACROBLOCKD* xd,
                                      ModeDecisionCandidateBuffer* cand_bf) {
     const MB_MODE_INFO* const mbmi = xd->mi[0];
@@ -305,7 +341,7 @@ void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, M
         /* Ensure predictor dispatch tables are initialised (lazy, idempotent). */
         av2_init_intra_predictors();
 
-        int blk_col = 0; //0 for no TU splitting
+        int blk_col = 0; //0 for no TU splitting - this function continues to be TXS-OFF path
         int blk_row = 0; //0 for no TU splitting
 
         av2_predict_intra_block_facade(cm, xd, plane, blk_col, blk_row, tx_size, top_neigh_array, left_neigh_array);

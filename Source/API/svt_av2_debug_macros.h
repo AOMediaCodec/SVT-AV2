@@ -44,11 +44,21 @@ extern "C" {
 #define ALWAYS_USE_INTRA    1 // Stop intra from being skipped for non-ref pics (will break candidate injection, which relies on DC)
 #define MDS0_3_ONLY         0
 #define IND_UV_OFF          1 // Disable independent chroma search
+
+#define CHKN_TXS_TEMP         0 // Temporary macro to check TXS (transform size) related changes
+#if CHKN_TXS_TEMP
+#define SHUT_DLF            1 // Shut DLF
+#define SHUT_CDEF           1// Shut CDEF
+#define SHUT_RESTORATION    1 // Shut Restoration
+#define SHUT_CCSO           1 // Shut CCSO
+#define SHUT_GDF            1 // Shut GDF
+#else
 #define SHUT_DLF            0 // Shut DLF
 #define SHUT_CDEF           0 // Shut CDEF
 #define SHUT_RESTORATION    0 // Shut Restoration
 #define SHUT_CCSO           0 // Shut CCSO
 #define SHUT_GDF            0 // Shut GDF
+#endif
 #define TEMP_NO_RECON       1 // Copy recon from TX path instead of regenerating - temprorary until inv TX is applied everywhere
 #define USE_REAL_COEFFS     1 // Copy coeffs for EC from encdec, otherwise send 0 coeffs to decoder (done to avoid CI issues)
 #define USE_AV2_COEFF_COST  1 // Use AV2 transform-coeff rate-cost model (avm av2_cost_coeffs_txb) in MD

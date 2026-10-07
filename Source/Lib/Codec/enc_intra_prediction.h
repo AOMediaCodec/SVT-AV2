@@ -38,6 +38,15 @@ void svt_av2_copy_recon_neighbors(struct ModeDecisionContext* ctx, int plane, in
                                   int bheight, uint16_t* top_neigh_array, uint16_t* left_neigh_array);
 void svt_av2_copy_interintra_neighbors(struct ModeDecisionContext* ctx, const struct AV2Common* cm, MACROBLOCKD* xd);
 
+static INLINE bool intra_with_txs_part(const MACROBLOCKD* xd) {
+    const MB_MODE_INFO* const mbmi = xd->mi[0];
+    return !is_inter_block(mbmi, xd->tree_type) && mbmi->tx_partition_type[0] != TX_PARTITION_NONE;
+}
+
+// Fills the border of the luma window with the neighbours of the current block. Called at the start of the block, which
+// must be up to 64x64
+void svt_aom_intra_win_stage_luma(struct ModeDecisionContext* ctx);
+
 #ifdef __cplusplus
 }
 #endif
