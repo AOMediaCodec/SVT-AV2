@@ -329,9 +329,8 @@ SvtErrorType svt_pa_reference_object_ctor(PaReferenceObject* pa_ref_obj_, Ptr ob
                 (Ptr)(picture_buffer_desc_init_data_ptr + 2));
     }
     if (init_data->tpl_source_desc_init_data.buffer_enable_mask) {
-        SVT_NEW(pa_ref_obj_->tpl_source_picture,
-                svt_picture_buffer_desc_ctor,
-                (Ptr)&init_data->tpl_source_desc_init_data);
+        SVT_NEW(
+            pa_ref_obj_->tpl_source_picture, svt_picture_buffer_desc_ctor, (Ptr)&init_data->tpl_source_desc_init_data);
     }
     // set all supplemental downscaled reference picture pointers to NULL
     const bool scaling_enabled = init_data->static_config->resize_mode > RESIZE_NONE;
