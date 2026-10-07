@@ -49,12 +49,34 @@ void     svt_av2_fast_rate(PictureControlSet* pcs, ModeDecisionContext* ctx, Mod
 static INLINE void av2_set_error_per_bit(MvCosts* mv_costs, int rdmult) {
     mv_costs->errorperbit = AVMMAX(rdmult >> RD_EPB_SHIFT, 1);
 }
-void     svt_aom_full_cost(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf, uint64_t lambda,
-                           uint64_t pred_dist);
+
+void svt_aom_full_cost(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf, uint64_t lambda,
+                       uint64_t pred_dist);
 
 int get_drl_cost(ModeDecisionContext* ctx, int max_drl_bits, const MB_MODE_INFO* mbmi, const ModeCosts* mode_costs);
 int get_mv_diff_cost(const AV2_COMMON* const cm, MACROBLOCKD* const xd, const MB_MODE_INFO* mbmi,
                      const MvCosts* mv_costs);
+
+// MVD sign derivation (enable_mvd_sign_derive): state of the coded MVDs
+typedef struct MvdSignState {
+    int num_nonzero; // number of non-zero coded MVD components
+    int last_ref; // ref list of the last non-zero component (-1: none)
+    int last_comp; // 0: row, 1: col (-1: none)
+    int last_sign; // 1: negative
+    int sum_parity; // parity of sum(|mvd component| >> precision_shift)
+    int out_of_range; // a component exceeds MV_MAX
+} MvdSignState;
+
+// Returns the number of MVDs coded for mbmi (and their ref MVs), indexed by ref list
+// Returns 0 for modes without a coded MVD.
+int svt_av2_get_coded_mvds(const AV2_COMMON* const cm, MACROBLOCKD* const xd, const MB_MODE_INFO* mbmi, MV ref_mvs[2],
+                           MV mvds[2], int* start_idx);
+// Populates the struct MvdSignState with the state of the coded MVDs
+void svt_av2_get_mvd_sign_state(const MV mvds[2], int start_idx, int num_mvd, MvSubpelPrecision precision,
+                                MvdSignState* s);
+// Returns true when MVD sign may be derived (or derivation does not
+// apply because there are fewer non-zero components than the threshold).
+bool svt_av2_mvd_sign_is_derivable(const MvdSignState* s, int th_for_num_nonzero);
 
 MV_JOINT_TYPE svt_av2_get_mv_joint(const Mv* mv);
 int32_t       svt_av2_mv_bit_cost(const Mv* mv, const Mv* ref, const int32_t* mvjcost, const int32_t* const mvcost[2],

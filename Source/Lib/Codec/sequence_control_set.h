@@ -208,14 +208,15 @@ typedef struct SequenceControlSet {
     * cpi->framerate is updated with new_framerate during
     * post encode updates for parallel frames.
     */
-    double       new_framerate;
-    ScaleFactors sf_identity;
-    VqCtrls      vq_ctrls;
-    uint8_t      calc_hist;
-    TfControls   tf_params_per_type[3]; // [I_SLICE][BASE][L1]
-    MrpCtrls     mrp_ctrls;
+    double        new_framerate;
+    ScaleFactors  sf_identity;
+    VqCtrls       vq_ctrls;
+    uint8_t       calc_hist;
+    TfControls    tf_params_per_type[3]; // [I_SLICE][BASE][L1]
+    MrpCtrls      mrp_ctrls;
     TipCtrls      tip_ctrls;
     RefinemvCtrls refinemv_ctrls;
+    MVDsignCtrls  mvd_sign_derive_ctrls;
     OpflCtrls     opfl_ctrls;
     /*!< The RC stat generation pass mode (0: The default, 1: optimized)*/
     uint8_t rc_stat_gen_pass_mode;
