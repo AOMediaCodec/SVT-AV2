@@ -935,7 +935,64 @@ int get_drl_cost(ModeDecisionContext* ctx, int max_drl_bits, const MB_MODE_INFO*
     return cost;
 }
 
-// Computes the cost of signaling the MV difference (when applicable)
+int svt_av2_get_coded_mvds(const AV2_COMMON* const cm, MACROBLOCKD* const xd, const MB_MODE_INFO* mbmi, MV ref_mvs[2],
+                           MV mvds[2], int* start_idx) {
+    const int is_adaptive_mvd    = enable_adaptive_mvd_resolution(cm, mbmi);
+    const int jmvd_base_ref_list = get_joint_mvd_base_ref_list(cm, mbmi);
+    int       start = 0, num = 0;
+    // Same mode -> coded-MVD mapping as pack_inter_mode_mvs() (WARPMV with MVD is never sign-derived)
+    if (have_newmv_in_each_reference(mbmi->mode)) {
+        num = 1 + has_second_ref(mbmi);
+    } else if (mbmi->mode == NEAR_NEWMV || mbmi->mode == NEAR_NEWMV_OPTFLOW ||
+               (is_joint_mvd_coding_mode(mbmi->mode) && jmvd_base_ref_list == 1)) {
+        start = 1;
+        num   = 1;
+    } else if (mbmi->mode == NEW_NEARMV || mbmi->mode == NEW_NEARMV_OPTFLOW ||
+               (is_joint_mvd_coding_mode(mbmi->mode) && jmvd_base_ref_list == 0)) {
+        num = 1;
+    }
+    for (int ref = start; ref < start + num; ref++) {
+        const int_mv ref_mv = av2_get_ref_mv_from_stack(
+            ref, mbmi->ref_frame, get_ref_mv_idx(mbmi, ref), /*x->mbmi_ext*/ xd, mbmi);
+        ref_mvs[ref] = ref_mv.as_mv;
+        get_mvd_from_ref_mv(mbmi->mv[ref].as_mv, ref_mv.as_mv, is_adaptive_mvd, mbmi->pb_mv_precision, &mvds[ref]);
+    }
+    *start_idx = start;
+    return num;
+}
+
+void svt_av2_get_mvd_sign_state(const MV mvds[2], int start_idx, int num_mvd, MvSubpelPrecision precision,
+                                MvdSignState* s) {
+    const int precision_shift = MV_PRECISION_ONE_EIGHTH_PEL - precision;
+    int       sum_mvd         = 0;
+    s->num_nonzero            = 0;
+    s->last_ref = s->last_comp = -1;
+    s->last_sign = s->out_of_range = 0;
+    for (int ref = start_idx; ref < start_idx + num_mvd; ref++) {
+        for (int comp = 0; comp < 2; comp++) {
+            const int c = comp == 0 ? mvds[ref].row : mvds[ref].col;
+            if (abs(c) > MV_MAX) {
+                s->out_of_range = 1;
+            }
+            if (c) {
+                s->last_ref  = ref;
+                s->last_comp = comp;
+                s->last_sign = c < 0;
+                sum_mvd += abs(c) >> precision_shift;
+                s->num_nonzero++;
+            }
+        }
+    }
+    s->sum_parity = sum_mvd & 0x1;
+}
+
+bool svt_av2_mvd_sign_is_derivable(const MvdSignState* s, int th_for_num_nonzero) {
+    if (s->num_nonzero < th_for_num_nonzero) {
+        return true;
+    }
+    return !s->out_of_range && s->last_sign == s->sum_parity;
+}
+
 int get_mv_diff_cost(const AV2_COMMON* const cm, MACROBLOCKD* const xd, const MB_MODE_INFO* mbmi,
                      const MvCosts* mv_costs) {
     int       rate               = 0;
@@ -957,6 +1014,19 @@ int get_mv_diff_cost(const AV2_COMMON* const cm, MACROBLOCKD* const xd, const MB
         int_mv    ref_mv     = av2_get_ref_mv_from_stack(1, mbmi->ref_frame, ref_mv_idx, /*x->mbmi_ext*/ xd, mbmi);
         rate += av2_mv_bit_cost(
             &mbmi->mv[1].as_mv, &ref_mv.as_mv, mbmi->pb_mv_precision, mv_costs, MV_COST_WEIGHT, is_adaptive_mvd);
+    }
+    // MVD sign derivation: the last non-zero MVD sign is not coded
+    if (is_mvd_sign_derive_allowed(cm, xd, mbmi)) {
+        MV           ref_mvs[2] = {kZeroMv, kZeroMv}, mvds[2] = {kZeroMv, kZeroMv};
+        int          start_idx = 0;
+        const int    num_mvd   = svt_av2_get_coded_mvds(cm, xd, mbmi, ref_mvs, mvds, &start_idx);
+        MvdSignState s;
+        svt_av2_get_mvd_sign_state(mvds, start_idx, num_mvd, mbmi->pb_mv_precision, &s);
+        if (num_mvd && s.num_nonzero >= get_derive_sign_nzero_th(mbmi)) {
+            rate -= (int)ROUND_POWER_OF_TWO_64(
+                (int64_t)mv_costs->nmv_sign_cost[s.last_comp][s.last_sign] * MV_COST_WEIGHT, 7);
+            rate = AVMMAX(rate, 0);
+        }
     }
     return rate;
 }
@@ -1263,9 +1333,9 @@ void svt_aom_full_cost(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* ca
     MB_MODE_INFO*      mbmi          = &cand_bf->cand->mbmi;
     const int          skip_txfm_ctx = av2_get_skip_txfm_context(xd);
 
-    const uint64_t     pred_dist_rd  = svt_aom_sse_to_8bit(pred_dist << 4, ctx->hbd_md);
-    int64_t            recon_dist    = (int64_t)svt_aom_sse_to_8bit((uint64_t)cand_bf->full_dist << 4, ctx->hbd_md);
-    int                coeff_rate    = x->svt_rdoq_rate[0] + x->svt_rdoq_rate[1] + x->svt_rdoq_rate[2];
+    const uint64_t pred_dist_rd = svt_aom_sse_to_8bit(pred_dist << 4, ctx->hbd_md);
+    int64_t        recon_dist   = (int64_t)svt_aom_sse_to_8bit((uint64_t)cand_bf->full_dist << 4, ctx->hbd_md);
+    int            coeff_rate   = x->svt_rdoq_rate[0] + x->svt_rdoq_rate[1] + x->svt_rdoq_rate[2];
     if (is_inter_block(mbmi, xd->tree_type)) {
         // Decide if block should be signalled as skip_txfm (send no coeffs)
         if (!xd->lossless[mbmi->segment_id]) {
@@ -1314,7 +1384,7 @@ void svt_aom_full_cost(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* ca
  * Coding Loop Context Generation
  ************************************************************/
 void svt_aom_coding_loop_context_generation(PictureControlSet* pcs, ModeDecisionContext* ctx) {
-    BlkStruct*   blk_ptr = ctx->blk_ptr;
+    BlkStruct* blk_ptr = ctx->blk_ptr;
     // Collect Neighbor ref cout
     if (pcs->slice_type != I_SLICE || pcs->ppcs->av2_cm->features.allow_intrabc) {
         svt_aom_collect_neighbors_ref_counts_new(blk_ptr->av1xd);

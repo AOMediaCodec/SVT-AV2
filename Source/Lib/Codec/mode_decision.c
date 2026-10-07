@@ -56,6 +56,7 @@
 #include "avm_compat/av2/encoder/encodemv.h"
 #include "avm_compat/av2/encoder/palette.h"
 #include "avm_compat/av2/encoder/mcomp2.h"
+#include "avm_compat/av2/encoder/model_rd.h"
 #include "avm_compat/avm_dsp/variance.h"
 #include "avm_compat/av2/common/intra_dip.h"
 #include "enc_dec_process.h"
@@ -491,7 +492,7 @@ SvtErrorType svt_aom_mode_decision_cand_bf_ctor(ModeDecisionCandidateBuffer* buf
                                                 uint64_t* fast_cost, uint64_t* full_cost, uint64_t* full_cost_ssim) {
     buffer_ptr->dctor          = mode_decision_cand_bf_dctor;
     buffer_ptr->cand           = NULL;
-    buffer_ptr->pred_stride16 = MAX_SB_SIZE;
+    buffer_ptr->pred_stride16  = MAX_SB_SIZE;
     buffer_ptr->pred           = pred;
     buffer_ptr->rec_coeff      = rec_coeff;
     buffer_ptr->quant          = quant;
@@ -630,6 +631,383 @@ static bool is_valid_mv_diff(ModeDecisionContext* ctx, const AV2_COMMON* const c
     return true;
 }
 
+static bool svt2_setup_subpel_ms_params(PictureControlSet* pcs, ModeDecisionContext* ctx,
+                                        const ModeDecisionCandidate* cand, const MV* ref_mv, BLOCK_SIZE bsize,
+                                        SUBPEL_MOTION_SEARCH_PARAMS* ms_params, struct buf_2d* src_struct) {
+    AV2_COMMON*        cm = pcs->ppcs->av2_cm;
+    MACROBLOCKD* const xd = &ctx->av2x->e_mbd;
+
+    struct macroblockd_plane* pd = &xd->plane[0];
+    if (is_tip_ref_frame(cand->mbmi.ref_frame[0])) {
+        assert(cm->seq_params.enable_tip && cm->features.tip_frame_mode);
+        assert(cm->tip_ref.tip_frame != NULL);
+        if (!cm->seq_params.enable_tip || !cm->features.tip_frame_mode || !cm->tip_ref.tip_frame) {
+            return false;
+        }
+        assert(!has_second_ref(&cand->mbmi));
+
+        // Match AVM's setup_buffer_ref_mvs_inter() and prediction-reference
+        // selection: search the generated TIP picture, not its two source refs.
+
+        const YV12_BUFFER_CONFIG* tip_buf = &cm->tip_ref.tip_frame->buf;
+
+        setup_pred_plane(&pd->pre[0],
+                         tip_buf->y_buffer,
+                         tip_buf->y_width,
+                         tip_buf->y_height,
+                         tip_buf->y_crop_width,
+                         tip_buf->y_crop_height,
+                         tip_buf->y_stride,
+                         xd->mi_row,
+                         xd->mi_col,
+                         NULL,
+                         0,
+                         0,
+                         NULL);
+    } else {
+        PictureBufferDesc* ref_pic0 = svt_aom_get_ref_pic16b_buffer(pcs, cand->block_mi.ref_frame[0]);
+
+        pd->pre[0].buf0        = (uint16_t*)ref_pic0->y_buffer;
+        pd->pre[0].buf         = (uint16_t*)ref_pic0->y_buffer;
+        pd->pre[0].stride      = (int)ref_pic0->y_stride;
+        pd->pre[0].width       = (int)ref_pic0->width;
+        pd->pre[0].height      = (int)ref_pic0->height;
+        pd->pre[0].crop_width  = (int)ref_pic0->width;
+        pd->pre[0].crop_height = (int)ref_pic0->height;
+    }
+    if (has_second_ref(&cand->mbmi)) {
+        PictureBufferDesc* ref_pic1 = svt_aom_get_ref_pic16b_buffer(pcs, cand->block_mi.ref_frame[1]);
+        if (!ref_pic1) {
+            return false;
+        }
+        pd->pre[1].buf0        = (uint16_t*)ref_pic1->y_buffer;
+        pd->pre[1].buf         = (uint16_t*)ref_pic1->y_buffer;
+        pd->pre[1].stride      = (int)ref_pic1->y_stride;
+        pd->pre[1].width       = (int)ref_pic1->width;
+        pd->pre[1].height      = (int)ref_pic1->height;
+        pd->pre[1].crop_width  = (int)ref_pic1->width;
+        pd->pre[1].crop_height = (int)ref_pic1->height;
+    }
+    // Destination buffer (16-bit pred_buf16). ctx->pred_buf16 is a flat [MAX_SB_SQUARE]
+    // array, so its row stride is MAX_SB_SIZE; ctx->pred_stride16 is never assigned.
+    pd->dst.buf    = ctx->pred_buf16[0];
+    pd->dst.stride = MAX_SB_SIZE;
+
+    PictureBufferDesc* input_pic = pcs->input_frame16bit;
+    if (!input_pic) {
+        return false;
+    }
+    const uint32_t input_origin_index = (ctx->blk_org_y) * input_pic->y_stride + (ctx->blk_org_x);
+    src_struct->buf                   = ((uint16_t*)input_pic->y_buffer) + input_origin_index;
+    src_struct->buf0                  = (uint16_t*)input_pic->y_buffer;
+    src_struct->width                 = input_pic->width;
+    src_struct->height                = input_pic->height;
+    src_struct->crop_width            = input_pic->width;
+    src_struct->crop_height           = input_pic->height;
+    src_struct->stride                = input_pic->y_stride;
+
+    ctx->av2x->plane[0].src = *src_struct;
+
+    // Buffers/limits are set up above; fill ms_params exactly the way avm does.
+    av2_make_default_subpel_ms_params(ms_params, cm, ctx->av2x, bsize, ref_mv, cand->mbmi.pb_mv_precision, 0, NULL);
+    return ms_params->var_params.vfp != NULL;
+}
+
+// MV rate of the coded MVDs at mvs, without the sign that is derived
+static int svt2_mvd_sign_mv_rate(ModeDecisionContext* ctx, const MV mvs[2], const MV ref_mvs[2], int start, int num_mvd,
+                                 MvSubpelPrecision precision, const MvdSignState* s, int th) {
+    const MvCosts* mv_costs = &ctx->md_rate_est_ctx->mv_costs;
+    int            rate     = 0;
+    for (int ref = start; ref < start + num_mvd; ref++) {
+        rate += av2_mv_bit_cost(&mvs[ref], &ref_mvs[ref], precision, mv_costs, MV_COST_WEIGHT, 0);
+    }
+    if (s->num_nonzero >= th) {
+        rate -= (int)ROUND_POWER_OF_TWO_64(
+            (int64_t)mv_costs->nmv_sign_cost[s->last_comp][s->last_sign] * MV_COST_WEIGHT, 7);
+    }
+    return rate;
+}
+
+// Model RD of mbmi at mvs: luma prediction + curve-fit residual model + MV rate.
+static int64_t svt2_mvd_sign_model_rd(PictureControlSet* pcs, ModeDecisionContext* ctx, MB_MODE_INFO* mbmi,
+                                      const MV mvs[2], int mv_rate, bool have_pred) {
+    MACROBLOCK* const  x  = ctx->av2x;
+    MACROBLOCKD* const xd = &x->e_mbd;
+    if (!have_pred) {
+        return RDCOST(x->rdmult, mv_rate, 0);
+    }
+    AV2_COMMON* const cm    = pcs->ppcs->av2_cm;
+    const BLOCK_SIZE  bsize = ctx->blk_geom->bsize;
+    mbmi->mv[0].as_mv       = mvs[0];
+    mbmi->mv[1].as_mv       = mvs[1];
+    const BUFFER_SET dst    = {{ctx->pred_buf16[0], NULL, NULL}, {MAX_SB_SIZE, 0, 0}};
+    av2_enc_build_inter_predictor(cm, xd, xd->mi_row, xd->mi_col, &dst, bsize, AVM_PLANE_Y, AVM_PLANE_Y);
+    int     rate_sum = 0;
+    int64_t dist_sum = 0;
+    model_rd_for_sb_with_curvfit(cm, bsize, x, xd, 0, 0, &rate_sum, &dist_sum, NULL, NULL, NULL, NULL, NULL);
+    return RDCOST(x->rdmult, mv_rate + rate_sum, dist_sum);
+}
+
+/*
+When MVD sign derivation (enable_mvd_sign_derive)applies, the decoder does not read the sign of the last non-zero
+coded MVD component: it takes it from the parity of the MVD sum. If the candidate's MVD(s) do not satisfy that, adjust the MVD(s)
+and keep the one with the lowest model RD: build the luma prediction,
+estimate its residual rate/distortion with the curve-fit model, and add the MV rate without the derived sign.
+- One coded MVD: each position of the 3x3 neighbourhood (-1/0/+1 step at pb_mv_precision in row and col) whose
+  parity is valid. For JOINT_NEWMV(_OPTFLOW) the other MV is
+  re-derived.
+- Two coded MVDs (NEW_NEWMV(_OPTFLOW)): one component at a time, +1 then -1 step, in coding order (ref 0 row/col,
+  ref 1 row/col).
+
+This runs at injection. The candidate's MVs are only changed here, so no later predictor rebuild is needed.
+Returns false when no valid position exists (the candidate must then not be injected).
+*/
+static bool svt2_mvd_sign_derive_adjust(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidate* cand) {
+    const AV2_COMMON* const cm   = pcs->ppcs->av2_cm;
+    MACROBLOCK* const       x    = ctx->av2x;
+    MACROBLOCKD* const      xd   = &x->e_mbd;
+    MB_MODE_INFO* const     mbmi = &cand->mbmi;
+
+    if (!is_mvd_sign_derive_allowed(cm, xd, mbmi)) {
+        return true;
+    }
+    MV        ref_mvs[2] = {kZeroMv, kZeroMv}, mvds[2] = {kZeroMv, kZeroMv};
+    int       start   = 0;
+    const int num_mvd = svt_av2_get_coded_mvds(cm, xd, mbmi, ref_mvs, mvds, &start);
+    const int th      = get_derive_sign_nzero_th(mbmi);
+    if (!num_mvd) {
+        return true;
+    }
+    MvdSignState state;
+    svt_av2_get_mvd_sign_state(mvds, start, num_mvd, mbmi->pb_mv_precision, &state);
+    if (svt_av2_mvd_sign_is_derivable(&state, th)) {
+        return true;
+    }
+
+    const BLOCK_SIZE        bsize       = ctx->blk_geom->bsize;
+    const MvSubpelPrecision precision   = mbmi->pb_mv_precision;
+    const int               is_adaptive = enable_adaptive_mvd_resolution(cm, mbmi);
+    const int               is_compound = has_second_ref(mbmi);
+    const int               num_refs    = 1 + is_compound;
+    const bool              joint       = is_joint_mvd_coding_mode(mbmi->mode);
+    const int               jmvd_base   = joint ? get_joint_mvd_base_ref_list(cm, mbmi) : 0;
+    const int               mv_delta    = 1 << (MV_PRECISION_ONE_EIGHTH_PEL - precision);
+    assert(!is_adaptive);
+
+    MB_MODE_INFO* mi0org;
+    SAVE_MI(mi0org, xd->mi[0]);
+    SET_MI(xd->mi[0], mbmi);
+    const struct buf_2d saved_pre0 = xd->plane[0].pre[0];
+    const struct buf_2d saved_pre1 = xd->plane[0].pre[1];
+    const struct buf_2d saved_dst  = xd->plane[0].dst;
+    const struct buf_2d saved_src  = x->plane[0].src;
+
+    // Ref MVs of both lists
+    for (int ref = 0; ref < num_refs; ref++) {
+        if (ref < start || ref >= start + num_mvd) {
+            ref_mvs[ref] = av2_get_ref_mv_from_stack(ref, mbmi->ref_frame, get_ref_mv_idx(mbmi, ref), xd, mbmi).as_mv;
+        }
+    }
+    // MV limits per reference and the source (x->plane[0].src), as for the other MD subpel searches
+    SUBPEL_MOTION_SEARCH_PARAMS ms[2];
+    struct buf_2d               src_struct;
+    bool                        have_pred = true;
+    for (int ref = 0; ref < num_refs && have_pred; ref++) {
+        have_pred = svt2_setup_subpel_ms_params(pcs, ctx, cand, &ref_mvs[ref], bsize, &ms[ref], &src_struct);
+    }
+    // Luma prediction setup, as svt_aom_inter_pu_prediction_av1(): references at the frame origin
+    if (have_pred) {
+        AV2_COMMON* const         cm_rw = pcs->ppcs->av2_cm;
+        struct macroblockd_plane* pd    = &xd->plane[0];
+        if (is_tip_ref_frame(mbmi->ref_frame[0])) {
+            setup_pred_planes_for_tip(&cm_rw->tip_ref, xd, AVM_PLANE_Y, AVM_PLANE_Y + 1, xd->mi_col, xd->mi_row);
+        } else {
+            for (int ref = 0; ref < num_refs && have_pred; ref++) {
+                PictureBufferDesc* ref_pic = svt_aom_get_ref_pic16b_buffer(pcs, cand->block_mi.ref_frame[ref]);
+                if (!ref_pic) {
+                    have_pred = false;
+                    break;
+                }
+                pd->pre[ref].buf0   = (uint16_t*)ref_pic->buffer[0];
+                pd->pre[ref].buf    = (uint16_t*)ref_pic->buffer[0];
+                pd->pre[ref].stride = (int)ref_pic->stride[0];
+                pd->pre[ref].width  = (int)ref_pic->width;
+                pd->pre[ref].height = (int)ref_pic->height;
+            }
+        }
+        PictureBufferDesc* recon_pic = NULL;
+        svt_aom_get_recon_pic(pcs, &recon_pic, ctx->hbd_md);
+        pd->dst.buf    = ctx->pred_buf16[0];
+        pd->dst.stride = MAX_SB_SIZE;
+        pd->dst.width  = (int)recon_pic->width;
+        pd->dst.height = (int)recon_pic->height;
+    }
+
+    // Base MV of a coded list
+    MV base_ref[2] = {ref_mvs[0], ref_mvs[1]};
+    for (int ref = 0; ref < num_refs; ref++) {
+        if (!is_adaptive && precision < MV_PRECISION_HALF_PEL) {
+            lower_mv_precision(&base_ref[ref], precision);
+        }
+    }
+
+    const MV init_mvs[2] = {mbmi->mv[0].as_mv, mbmi->mv[1].as_mv};
+    MV       best_mvs[2] = {init_mvs[0], init_mvs[1]};
+    int64_t  best_rd     = INT64_MAX;
+
+    // Positions to try: lists of MVDs (at most 9)
+    MV  pos_mvds[9][2];
+    int num_pos = 0;
+    if (num_mvd == 1) {
+        // AVM av2_adjust_mvs_for_derive_sign_single_mvd(): the 3x3 neighbourhood of the coded MVD
+        for (int r = -1; r <= 1; r++) {
+            for (int c = -1; c <= 1; c++) {
+                pos_mvds[num_pos][0] = mvds[0];
+                pos_mvds[num_pos][1] = mvds[1];
+                pos_mvds[num_pos][start].row += (int16_t)(r * mv_delta);
+                pos_mvds[num_pos][start].col += (int16_t)(c * mv_delta);
+                num_pos++;
+            }
+        }
+    }
+
+    for (int pos = 0; pos < num_pos; pos++) {
+        MvdSignState s;
+        svt_av2_get_mvd_sign_state(pos_mvds[pos], start, num_mvd, precision, &s);
+        if (!svt_av2_mvd_sign_is_derivable(&s, th)) {
+            continue;
+        }
+        MV this_mvs[2]      = {init_mvs[0], init_mvs[1]};
+        this_mvs[start].row = base_ref[start].row + pos_mvds[pos][start].row;
+        this_mvs[start].col = base_ref[start].col + pos_mvds[pos][start].col;
+        if (have_pred && !av2_is_subpelmv_in_range(&ms[start].mv_limits, this_mvs[start])) {
+            continue;
+        }
+        if (joint) {
+            MV other_mv               = kZeroMv;
+            mbmi->mv[jmvd_base].as_mv = this_mvs[jmvd_base];
+            if (!get_othermv_for_jointmv_mode(
+                    cm, bsize, x, mbmi, this_mvs[jmvd_base], &other_mv, precision, is_adaptive, jmvd_base)) {
+                continue;
+            }
+            this_mvs[1 - jmvd_base] = other_mv;
+        }
+        const int     mv_rate = svt2_mvd_sign_mv_rate(ctx, this_mvs, ref_mvs, start, num_mvd, precision, &s, th);
+        const int64_t rd      = svt2_mvd_sign_model_rd(pcs, ctx, mbmi, this_mvs, mv_rate, have_pred);
+        if (rd < best_rd) {
+            best_rd     = rd;
+            best_mvs[0] = this_mvs[0];
+            best_mvs[1] = this_mvs[1];
+        }
+    }
+
+    if (num_mvd == 2) {
+        // AVM av2_adjust_mvs_for_derive_sign() with two coded MVDs: change one component at a time by +1 then -1 step
+        int init_last_pos = 0, init_last_sign = -1, init_num_nonzero = 0;
+        for (int ref = start, cur = 0; ref < start + num_mvd; ref++) {
+            for (int comp = 0; comp < 2; comp++, cur++) {
+                const int c = comp == 0 ? mvds[ref].row : mvds[ref].col;
+                if (c) {
+                    init_last_pos  = cur;
+                    init_last_sign = c < 0;
+                    init_num_nonzero++;
+                }
+            }
+        }
+        assert(init_num_nonzero >= th);
+        static const int offsets[2] = {1, -1};
+        int              cur        = 0;
+        for (int ref = start; ref < start + num_mvd; ref++) {
+            for (int comp = 0; comp < 2; comp++, cur++) {
+                if (cur > init_last_pos && best_rd != INT64_MAX) {
+                    continue;
+                }
+                const int c = comp == 0 ? mvds[ref].row : mvds[ref].col;
+                for (int it = 0; it < 2; it++) {
+                    const int mod = c + mv_delta * offsets[it];
+                    if (abs(mod) > MV_MAX) {
+                        continue;
+                    }
+                    MV this_mvds[2] = {mvds[0], mvds[1]};
+                    if (comp == 0) {
+                        this_mvds[ref].row = (int16_t)mod;
+                    } else {
+                        this_mvds[ref].col = (int16_t)mod;
+                    }
+                    MvdSignState s;
+                    svt_av2_get_mvd_sign_state(this_mvds, start, num_mvd, precision, &s);
+                    if (!svt_av2_mvd_sign_is_derivable(&s, th)) {
+                        continue;
+                    }
+                    // A component may not become 0 when the non-zero count is at the threshold, nor the last one
+                    if (mod == 0 && (init_num_nonzero == th || cur == init_last_pos)) {
+                        continue;
+                    }
+                    // The last non-zero component may not change sign
+                    if (cur == init_last_pos && init_last_sign != (mod < 0)) {
+                        continue;
+                    }
+                    MV this_mvs[2]    = {init_mvs[0], init_mvs[1]};
+                    this_mvs[ref].row = base_ref[ref].row + this_mvds[ref].row;
+                    this_mvs[ref].col = base_ref[ref].col + this_mvds[ref].col;
+                    if (have_pred && !av2_is_subpelmv_in_range(&ms[ref].mv_limits, this_mvs[ref])) {
+                        continue;
+                    }
+                    const int mv_rate = svt2_mvd_sign_mv_rate(
+                        ctx, this_mvs, ref_mvs, start, num_mvd, precision, &s, th);
+                    const int64_t rd = svt2_mvd_sign_model_rd(pcs, ctx, mbmi, this_mvs, mv_rate, have_pred);
+                    if (rd < best_rd) {
+                        best_rd     = rd;
+                        best_mvs[0] = this_mvs[0];
+                        best_mvs[1] = this_mvs[1];
+                    }
+                }
+            }
+        }
+    }
+
+    xd->plane[0].pre[0] = saved_pre0;
+    xd->plane[0].pre[1] = saved_pre1;
+    xd->plane[0].dst    = saved_dst;
+    x->plane[0].src     = saved_src;
+    if (best_rd == INT64_MAX) {
+        mbmi->mv[0].as_mv = init_mvs[0];
+        mbmi->mv[1].as_mv = init_mvs[1];
+        RESTORE_MI(xd->mi[0], mi0org);
+        return false;
+    }
+    mbmi->mv[0].as_mv = best_mvs[0];
+    if (is_compound) {
+        mbmi->mv[1].as_mv = best_mvs[1];
+    }
+    cand->block_mi.mv[0].x = best_mvs[0].col;
+    cand->block_mi.mv[0].y = best_mvs[0].row;
+    if (is_compound) {
+        cand->block_mi.mv[1].x = best_mvs[1].col;
+        cand->block_mi.mv[1].y = best_mvs[1].row;
+    }
+#ifndef NDEBUG
+    {
+        MV           chk_ref[2] = {kZeroMv, kZeroMv}, chk_mvd[2] = {kZeroMv, kZeroMv};
+        int          chk_start = 0;
+        const int    chk_num   = svt_av2_get_coded_mvds(cm, xd, mbmi, chk_ref, chk_mvd, &chk_start);
+        MvdSignState chk;
+        svt_av2_get_mvd_sign_state(chk_mvd, chk_start, chk_num, precision, &chk);
+        assert(svt_av2_mvd_sign_is_derivable(&chk, th));
+    }
+#endif
+    RESTORE_MI(xd->mi[0], mi0org);
+    return true;
+}
+
+// is_valid_mv_diff() For an injected NEWMV-type candidate, check if it is valid after applying the MVD sign-derivation adjustment
+static bool svt2_is_valid_new_mv(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidate* cand) {
+    if (!svt2_mvd_sign_derive_adjust(pcs, ctx, cand)) {
+        return false;
+    }
+    return is_valid_mv_diff(ctx, pcs->ppcs->av2_cm, &cand->mbmi, &ctx->av2x->e_mbd);
+}
+
 static bool is_valid_bipred_ref(ModeDecisionContext* ctx, uint8_t inter_cand_group, int ref_0, int ref_1) {
     if (!ctx->ref_pruning_ctrls.enabled) {
         return true;
@@ -672,7 +1050,7 @@ static const int comp_ref_priority[15][2] = {
 // False if (ref_0, ref_1) should be pruned per reduce_comp_refs
 static bool is_valid_comp_ref_priority(ModeDecisionContext* ctx, PREDICTION_MODE mode, int ref_0, int ref_1) {
     RefPruningControls* ref_pruning_ctrls = &ctx->ref_pruning_ctrls;
-    const uint8_t reduce_comp_refs = ref_pruning_ctrls->reduce_comp_refs;
+    const uint8_t       reduce_comp_refs  = ref_pruning_ctrls->reduce_comp_refs;
     if (!reduce_comp_refs || ref_0 == ref_1) {
         return true;
     }
@@ -990,7 +1368,7 @@ static void av2_inject_flex_mv_candidates(PictureControlSet* pcs, ModeDecisionCo
         }
 
         // If MV diff is not valid, don't inject the candidate because it will not be conformant
-        if (!is_valid_mv_diff(ctx, cm, mbmi, xd) || !av2_check_newmv_joint_nonzero(cm, x) ||
+        if (!svt2_is_valid_new_mv(pcs, ctx, cand) || !av2_check_newmv_joint_nonzero(cm, x) ||
             svt2_is_flex_mv_cand_injected(cand_array, cand_idx, mbmi)) {
             continue;
         }
@@ -1055,6 +1433,10 @@ static void av2_inject_optflow_candidates(PictureControlSet* pcs, ModeDecisionCo
         *cand                       = *base_cand;
         cand->mbmi.mode             = opfl_mode;
         cand->mbmi.refinemv_flag    = get_default_refinemv_flag(cm, &cand->mbmi);
+        // Same MVDs as the base candidate (already adjusted); re-check under the OPTFLOW mode
+        if (!svt2_mvd_sign_derive_adjust(pcs, ctx, cand)) {
+            continue;
+        }
         INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
     }
     *cand_total_cnt = cand_idx;
@@ -1117,7 +1499,7 @@ static void av2_inject_interintra_candidates(PictureControlSet* pcs, ModeDecisio
         return;
     }
     const int is_warpmv = base_mbmi->mode == WARPMV;
-    uint32_t cand_idx = *cand_total_cnt;
+    uint32_t  cand_idx  = *cand_total_cnt;
     if (cand_idx + 1 >= pcs->ppcs->max_can_count) {
         return;
     }
@@ -1591,10 +1973,6 @@ static void av2_inject_skip_mode_candidates(PictureControlSet* pcs, ModeDecision
     //update tot Candidate count
     *cand_total_cnt = cand_idx;
 }
-
-static bool svt2_setup_subpel_ms_params(PictureControlSet* pcs, ModeDecisionContext* ctx,
-                                        const ModeDecisionCandidate* cand, const MV* ref_mv, BLOCK_SIZE bsize,
-                                        SUBPEL_MOTION_SEARCH_PARAMS* ms_params, struct buf_2d* src_struct);
 
 // Refine the NEW MV(s) of a compound candidate against the other reference's prediction: new_idx 0 / 1 searches
 // that side only, 2 searches both jointly. The candidate keeps its MVs if the result can not be signalled.
@@ -2154,7 +2532,7 @@ static void av2_inject_tip_new_candidates(PictureControlSet* pcs, ModeDecisionCo
     RESTORE_MI(xd->mi[0], mi0org);
 
     make_mv_precision_compliant(xd, &cand->mbmi, 0);
-    if (!is_valid_mv_diff(ctx, cm, &cand->mbmi, xd)) {
+    if (!svt2_is_valid_new_mv(pcs, ctx, cand)) {
         return;
     }
     INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
@@ -2220,7 +2598,7 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
                 make_mv_precision_compliant(xd, &cand->mbmi, 0);
 
                 // If MV diff is not valid, don't inject the candidate because it will not be conformant
-                if (!is_valid_mv_diff(ctx, cm, &cand->mbmi, xd)) {
+                if (!svt2_is_valid_new_mv(pcs, ctx, cand)) {
                     continue;
                 }
                 if (mv_injected) {
@@ -2304,7 +2682,7 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
                 }
 
                 // If MV diff is not valid, don't inject the candidate because it will not be conformant
-                if (!is_valid_mv_diff(ctx, cm, &cand->mbmi, xd)) {
+                if (!svt2_is_valid_new_mv(pcs, ctx, cand)) {
                     continue;
                 }
 
@@ -2366,94 +2744,14 @@ static void inject_zz_backup_candidate(PictureControlSet* pcs, ModeDecisionConte
     set_precision_set(NULL, NULL, &cand->mbmi, NOT_USED_VALUE, NULL);
     set_most_probable_mv_precision(NULL, &cand->mbmi, NOT_USED_VALUE);
     make_mv_precision_compliant(xd, &cand->mbmi, 0);
-    // No is_valid_mv_diff() check: the diff against a (0,0) MV cannot come near the MV_IN_USE_BITS
-    // limit, and there would be nothing to fall back on if it did
+
+    // MVD sign derivation never applies at the frame MV precision (it needs pb_mv_precision < QTR_PEL), so the
+    // zero MV needs no sign adjustment
+    assert(!is_mvd_sign_derive_allowed(cm, xd, &cand->mbmi));
 
     INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
     av2_inject_interintra_candidates(pcs, ctx, cand, &cand_idx);
     *cand_total_cnt = cand_idx;
-}
-
-static bool svt2_setup_subpel_ms_params(PictureControlSet* pcs, ModeDecisionContext* ctx,
-                                        const ModeDecisionCandidate* cand, const MV* ref_mv, BLOCK_SIZE bsize,
-                                        SUBPEL_MOTION_SEARCH_PARAMS* ms_params, struct buf_2d* src_struct) {
-    AV2_COMMON*        cm = pcs->ppcs->av2_cm;
-    MACROBLOCKD* const xd = &ctx->av2x->e_mbd;
-
-    struct macroblockd_plane* pd = &xd->plane[0];
-    if (is_tip_ref_frame(cand->mbmi.ref_frame[0])) {
-        assert(cm->seq_params.enable_tip && cm->features.tip_frame_mode);
-        assert(cm->tip_ref.tip_frame != NULL);
-        if (!cm->seq_params.enable_tip || !cm->features.tip_frame_mode || !cm->tip_ref.tip_frame) {
-            return false;
-        }
-        assert(!has_second_ref(&cand->mbmi));
-
-        // Match AVM's setup_buffer_ref_mvs_inter() and prediction-reference
-        // selection: search the generated TIP picture, not its two source refs.
-
-        const YV12_BUFFER_CONFIG* tip_buf = &cm->tip_ref.tip_frame->buf;
-
-        setup_pred_plane(&pd->pre[0],
-                         tip_buf->y_buffer,
-                         tip_buf->y_width,
-                         tip_buf->y_height,
-                         tip_buf->y_crop_width,
-                         tip_buf->y_crop_height,
-                         tip_buf->y_stride,
-                         xd->mi_row,
-                         xd->mi_col,
-                         NULL,
-                         0,
-                         0,
-                         NULL);
-    } else {
-        PictureBufferDesc* ref_pic0 = svt_aom_get_ref_pic16b_buffer(pcs, cand->block_mi.ref_frame[0]);
-
-        pd->pre[0].buf0        = (uint16_t*)ref_pic0->y_buffer;
-        pd->pre[0].buf         = (uint16_t*)ref_pic0->y_buffer;
-        pd->pre[0].stride      = (int)ref_pic0->y_stride;
-        pd->pre[0].width       = (int)ref_pic0->width;
-        pd->pre[0].height      = (int)ref_pic0->height;
-        pd->pre[0].crop_width  = (int)ref_pic0->width;
-        pd->pre[0].crop_height = (int)ref_pic0->height;
-    }
-    if (has_second_ref(&cand->mbmi)) {
-        PictureBufferDesc* ref_pic1 = svt_aom_get_ref_pic16b_buffer(pcs, cand->block_mi.ref_frame[1]);
-        if (!ref_pic1) {
-            return false;
-        }
-        pd->pre[1].buf0        = (uint16_t*)ref_pic1->y_buffer;
-        pd->pre[1].buf         = (uint16_t*)ref_pic1->y_buffer;
-        pd->pre[1].stride      = (int)ref_pic1->y_stride;
-        pd->pre[1].width       = (int)ref_pic1->width;
-        pd->pre[1].height      = (int)ref_pic1->height;
-        pd->pre[1].crop_width  = (int)ref_pic1->width;
-        pd->pre[1].crop_height = (int)ref_pic1->height;
-    }
-    // Destination buffer (16-bit pred_buf16). ctx->pred_buf16 is a flat [MAX_SB_SQUARE]
-    // array, so its row stride is MAX_SB_SIZE; ctx->pred_stride16 is never assigned.
-    pd->dst.buf    = ctx->pred_buf16[0];
-    pd->dst.stride = MAX_SB_SIZE;
-
-    PictureBufferDesc* input_pic = pcs->input_frame16bit;
-    if (!input_pic) {
-        return false;
-    }
-    const uint32_t input_origin_index = (ctx->blk_org_y) * input_pic->y_stride + (ctx->blk_org_x);
-    src_struct->buf                   = ((uint16_t*)input_pic->y_buffer) + input_origin_index;
-    src_struct->buf0                  = (uint16_t*)input_pic->y_buffer;
-    src_struct->width                 = input_pic->width;
-    src_struct->height                = input_pic->height;
-    src_struct->crop_width            = input_pic->width;
-    src_struct->crop_height           = input_pic->height;
-    src_struct->stride                = input_pic->y_stride;
-
-    ctx->av2x->plane[0].src = *src_struct;
-
-    // Buffers/limits are set up above; fill ms_params exactly the way avm does.
-    av2_make_default_subpel_ms_params(ms_params, cm, ctx->av2x, bsize, ref_mv, cand->mbmi.pb_mv_precision, 0, NULL);
-    return ms_params->var_params.vfp != NULL;
 }
 
 static void av2_inject_jmvd_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t* cand_total_cnt) {
@@ -2605,6 +2903,10 @@ static void av2_inject_jmvd_candidates(PictureControlSet* pcs, ModeDecisionConte
                     cand->mbmi.mv[jmvd_base_ref_list]           = cur_mv[jmvd_base_ref_list];
                     cand->mbmi.mv[1 - jmvd_base_ref_list].as_mv = other_mv;
                     accept                                      = av2_check_newmv_joint_nonzero(cm, x);
+                }
+                // MVD sign derivation may move the coded MVD (and re-derive the other MV)
+                if (accept) {
+                    accept = svt2_mvd_sign_derive_adjust(pcs, ctx, cand) && av2_check_newmv_joint_nonzero(cm, x);
                 }
                 RESTORE_MI(xd->mi[0], mi0org);
 
@@ -3093,13 +3395,13 @@ static void av2_inject_warp_candidates(PictureControlSet* pcs, ModeDecisionConte
                 cand->mbmi.comp_group_idx       = 0;
                 cand->mbmi.interinter_comp.type = COMPOUND_AVERAGE;
                 SET_MI(xd->mi[0], &cand->mbmi);
-                cand->mbmi.mode                 = WARPMV;
-                cand->mbmi.motion_mode          = WARP_DELTA;
-                cand->mbmi.ref_frame[0]         = rf[0];
-                cand->mbmi.ref_frame[1]         = NONE_FRAME;
-                cand->mbmi.ref_mv_idx[0]        = 0;
-                cand->mbmi.ref_mv_idx[1]        = 0;
-                cand->mbmi.warp_inter_intra     = 0;
+                cand->mbmi.mode             = WARPMV;
+                cand->mbmi.motion_mode      = WARP_DELTA;
+                cand->mbmi.ref_frame[0]     = rf[0];
+                cand->mbmi.ref_frame[1]     = NONE_FRAME;
+                cand->mbmi.ref_mv_idx[0]    = 0;
+                cand->mbmi.ref_mv_idx[1]    = 0;
+                cand->mbmi.warp_inter_intra = 0;
 
                 cand->mbmi.max_num_warp_candidates   = MAX_WARP_REF_CANDIDATES;
                 cand->mbmi.warp_ref_idx              = warp_ref_idx;
@@ -3529,7 +3831,7 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
                 cand->mbmi.ref_mv_idx[0] = svt2_choose_best_warp_mvref(pcs, ctx, &cand->mbmi);
 
                 // If MV diff is not valid, don't inject the candidate because it will not be conformant
-                if (!is_valid_mv_diff(ctx, cm, &cand->mbmi, xd)) {
+                if (!svt2_is_valid_new_mv(pcs, ctx, cand)) {
                     continue;
                 }
 
@@ -3604,7 +3906,7 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
                         assign_warpmv(cm, xd->submi, bsize, &cand->mbmi.wm_params[0], mi_row, mi_col, 0);
                     }
                     // If MV diff is not valid, don't inject the candidate because it will not be conformant
-                    if (!is_valid_mv_diff(ctx, cm, &cand->mbmi, xd)) {
+                    if (!svt2_is_valid_new_mv(pcs, ctx, cand)) {
                         continue;
                     }
                     INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
@@ -3753,7 +4055,7 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
                             }
 
                             // If MV diff is not valid, don't inject the candidate because it will not be conformant
-                            if (!is_valid_mv_diff(ctx, cm, &cand->mbmi, xd)) {
+                            if (!svt2_is_valid_new_mv(pcs, ctx, cand)) {
                                 continue;
                             }
                             assign_warpmv(cm, xd->submi, bsize, &cand->mbmi.wm_params[0], mi_row, mi_col, 0);
@@ -3966,7 +4268,7 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
                     cand->block_mi.mv[0].y = cand->mbmi.mv[0].as_mv.row;
 
                     // If MV diff is not valid, don't inject the candidate because it will not be conformant
-                    if (!is_valid_mv_diff(ctx, cm, &cand->mbmi, xd)) {
+                    if (!svt2_is_valid_new_mv(pcs, ctx, cand)) {
                         continue;
                     }
                     assign_warpmv(cm, xd->submi, bsize, &cand->mbmi.wm_params[0], mi_row, mi_col, 0);
@@ -4090,7 +4392,7 @@ static void av2_inject_unipred3x3_candidates(PictureControlSet* pcs, ModeDecisio
                 make_mv_precision_compliant(xd, &cand->mbmi, 0);
 
                 // If MV diff is not valid, don't inject the candidate because it will not be conformant
-                if (!is_valid_mv_diff(ctx, cm, &cand->mbmi, xd)) {
+                if (!svt2_is_valid_new_mv(pcs, ctx, cand)) {
                     continue;
                 }
                 INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
@@ -4205,7 +4507,7 @@ static void av2_inject_bipred3x3_candidates(PictureControlSet* pcs, ModeDecision
                     cand->mbmi.comp_group_idx       = 0;
 
                     // If MV diff is not valid, don't inject the candidate because it will not be conformant
-                    if (!is_valid_mv_diff(ctx, cm, &cand->mbmi, xd)) {
+                    if (!svt2_is_valid_new_mv(pcs, ctx, cand)) {
                         continue;
                     }
                     INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
@@ -4277,7 +4579,7 @@ static void av2_inject_bipred3x3_candidates(PictureControlSet* pcs, ModeDecision
                     cand->mbmi.comp_group_idx       = 0;
 
                     // If MV diff is not valid, don't inject the candidate because it will not be conformant
-                    if (!is_valid_mv_diff(ctx, cm, &cand->mbmi, xd)) {
+                    if (!svt2_is_valid_new_mv(pcs, ctx, cand)) {
                         continue;
                     }
                     INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
@@ -4347,7 +4649,7 @@ static void av2_inject_pme_candidates(PictureControlSet* pcs, ModeDecisionContex
                     make_mv_precision_compliant(xd, &cand->mbmi, 0);
 
                     // If MV diff is not valid, don't inject the candidate because it will not be conformant
-                    if (!is_valid_mv_diff(ctx, cm, &cand->mbmi, xd)) {
+                    if (!svt2_is_valid_new_mv(pcs, ctx, cand)) {
                         continue;
                     }
                     INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
@@ -4411,7 +4713,7 @@ static void av2_inject_pme_candidates(PictureControlSet* pcs, ModeDecisionContex
                     cand->mbmi.comp_group_idx       = 0;
 
                     // If MV diff is not valid, don't inject the candidate because it will not be conformant
-                    if (!is_valid_mv_diff(ctx, cm, &cand->mbmi, xd)) {
+                    if (!svt2_is_valid_new_mv(pcs, ctx, cand)) {
                         continue;
                     }
                     INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
@@ -5061,12 +5363,12 @@ static void inject_intra_bc_candidates(PictureControlSet* pcs, ModeDecisionConte
 
     ModeDecisionCandidate* cand_array = ctx->fast_cand_array;
 
-    const AV2_COMMON* const av2cm     = pcs->ppcs->av2_cm;
-    MACROBLOCKD* const      av2xd     = &ctx->av2x->e_mbd;
-    MacroBlockD* const      xd_sv     = blk_ptr->av1xd;
-    const int               mi_row    = -xd_sv->mb_to_top_edge / (8 * MI_SIZE);
-    const int               mi_col    = -xd_sv->mb_to_left_edge / (8 * MI_SIZE);
-    const BLOCK_SIZE        bsize     = ctx->blk_geom->bsize;
+    const AV2_COMMON* const av2cm  = pcs->ppcs->av2_cm;
+    MACROBLOCKD* const      av2xd  = &ctx->av2x->e_mbd;
+    MacroBlockD* const      xd_sv  = blk_ptr->av1xd;
+    const int               mi_row = -xd_sv->mb_to_top_edge / (8 * MI_SIZE);
+    const int               mi_col = -xd_sv->mb_to_left_edge / (8 * MI_SIZE);
+    const BLOCK_SIZE        bsize  = ctx->blk_geom->bsize;
 
     for (uint32_t dv_i = 0; dv_i < num_dv_cand; dv_i++) {
         ModeDecisionCandidate* cand               = &cand_array[*cand_cnt];
@@ -5280,9 +5582,9 @@ void generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContext* ctx, 
     const SliceType         slice_type     = pcs->slice_type;
     uint32_t                cand_total_cnt = 0;
     // Reset duplicates variables
-    ctx->injected_mv_count = 0;
-    ctx->inject_new_me     = 1;
-    ctx->inject_new_pme    = 1;
+    ctx->injected_mv_count  = 0;
+    ctx->inject_new_me      = 1;
+    ctx->inject_new_pme     = 1;
     ctx->ii_blk_ready       = false;
     xd->mi[0]->bawp_flag[0] = 0;
     xd->mi[0]->bawp_flag[1] = 0;
@@ -5749,8 +6051,8 @@ void svt_aom_set_tuned_blk_lambda(ModeDecisionContext* ctx, PictureControlSet* p
     Av1Common*               cm   = ppcs->av1_cm;
 
     BLOCK_SIZE bsize  = ctx->blk_geom->bsize;
-    int       mi_row = ctx->blk_org_y / 4;
-    int       mi_col = ctx->blk_org_x / 4;
+    int        mi_row = ctx->blk_org_y / 4;
+    int        mi_col = ctx->blk_org_x / 4;
 
     const int mi_col_sr         = mi_col;
     const int mi_cols_sr        = ((ppcs->enhanced_unscaled_pic->width + 15) / 16) << 2; // picture column boundary

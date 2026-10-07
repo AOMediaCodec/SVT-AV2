@@ -4167,4 +4167,5 @@ void fill_subblock_refine_mv(REFINEMV_SUBMB_INFO *refinemv_subinfo, int bw,
    av2_make_bawp_block(dst, dst_stride, alpha, beta, shift, bw, bh, xd->bd);
    return true;
  }
+
 /* clang-format on */

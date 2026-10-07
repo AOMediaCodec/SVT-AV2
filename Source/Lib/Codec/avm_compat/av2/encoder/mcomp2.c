@@ -4841,110 +4841,106 @@ unsigned int av2_refine_warped_mv(MACROBLOCKD *xd, const AV2_COMMON *const cm,
   return bestmse;
 }
 //
-//// This function check if the MV adjust is required  for MVD sign derivation
-//uint8_t need_mv_adjustment(MACROBLOCKD *xd, const AV2_COMMON *const cm,
-//                           MACROBLOCK *const x, MB_MODE_INFO *mbmi,
-//                           BLOCK_SIZE bsize, MV *mv_diffs, MV *ref_mvs,
-//                           MvSubpelPrecision pb_mv_precision,
-//                           int *num_signaled_mvd, int *start_signaled_mvd_idx,
-//                           int *num_nonzero_mvd) {
-//  uint16_t sum_mvd = 0;
-//  int last_ref = 0;
-//  int last_comp = 0;
-//  int num_nonzero_mvd_comp = 0;
-//  int precision_shift = MV_PRECISION_ONE_EIGHTH_PEL - pb_mv_precision;
-//  int th_for_num_nonzero = get_derive_sign_nzero_th(mbmi);
-//  const int is_adaptive_mvd = enable_adaptive_mvd_resolution(cm, mbmi);
-//  const int jmvd_base_ref_list = get_joint_mvd_base_ref_list(cm, mbmi);
-//
-//  if (num_signaled_mvd) *num_signaled_mvd = 0;
-//  if (start_signaled_mvd_idx) *start_signaled_mvd_idx = 0;
-//
-//  if (mbmi->mode == WARPMV && mbmi->warpmv_with_mvd_flag) {
-//    WarpedMotionParams ref_warp_model =
-//        x->mbmi_ext
-//            ->warp_param_stack[av2_ref_frame_type(mbmi->ref_frame)]
-//                              [mbmi->warp_ref_idx]
-//            .wm_params;
-//    int_mv ref_mv = get_mv_from_wrl(xd, &ref_warp_model, mbmi->pb_mv_precision,
-//                                    bsize, xd->mi_col, xd->mi_row);
-//    ref_mvs[0] = ref_mv.as_mv;
-//    get_mvd_from_ref_mv(mbmi->mv[0].as_mv, ref_mv.as_mv, is_adaptive_mvd,
-//                        pb_mv_precision, &mv_diffs[0]);
-//    if (num_signaled_mvd) *num_signaled_mvd = 1;
-//    for (int comp = 0; comp < 2; comp++) {
-//      int this_mvd_comp = comp == 0 ? mv_diffs[0].row : mv_diffs[0].col;
-//      if (this_mvd_comp) {
-//        last_ref = 0;
-//        last_comp = comp;
-//        sum_mvd += (abs(this_mvd_comp) >> precision_shift);
-//        num_nonzero_mvd_comp++;
-//      }
-//    }
-//  } else if (have_newmv_in_each_reference(mbmi->mode)) {
-//    if (num_signaled_mvd) *num_signaled_mvd = 1 + has_second_ref(mbmi);
-//    for (int ref = 0; ref < 1 + has_second_ref(mbmi); ++ref) {
-//      const int_mv ref_mv = av2_get_ref_mv(x, ref);
-//      get_mvd_from_ref_mv(mbmi->mv[ref].as_mv, ref_mv.as_mv, is_adaptive_mvd,
-//                          pb_mv_precision, &mv_diffs[ref]);
-//      ref_mvs[ref] = ref_mv.as_mv;
-//      for (int comp = 0; comp < 2; comp++) {
-//        int this_mvd_comp = comp == 0 ? mv_diffs[ref].row : mv_diffs[ref].col;
-//        if (this_mvd_comp) {
-//          last_ref = ref;
-//          last_comp = comp;
-//          sum_mvd += (abs(this_mvd_comp) >> precision_shift);
-//          num_nonzero_mvd_comp++;
-//        }
-//      }
-//    }
-//  } else if (mbmi->mode == NEAR_NEWMV || mbmi->mode == NEAR_NEWMV_OPTFLOW ||
-//             (is_joint_mvd_coding_mode(mbmi->mode) &&
-//              jmvd_base_ref_list == 1)) {
-//    const int_mv ref_mv = av2_get_ref_mv(x, 1);
-//    get_mvd_from_ref_mv(mbmi->mv[1].as_mv, ref_mv.as_mv, is_adaptive_mvd,
-//                        pb_mv_precision, &mv_diffs[1]);
-//    ref_mvs[1] = ref_mv.as_mv;
-//    if (start_signaled_mvd_idx) *start_signaled_mvd_idx = 1;
-//    if (num_signaled_mvd) *num_signaled_mvd = 1;
-//    for (int comp = 0; comp < 2; comp++) {
-//      int this_mvd_comp = comp == 0 ? mv_diffs[1].row : mv_diffs[1].col;
-//      if (this_mvd_comp) {
-//        last_ref = 1;
-//        last_comp = comp;
-//        sum_mvd += (abs(this_mvd_comp) >> precision_shift);
-//        num_nonzero_mvd_comp++;
-//      }
-//    }
-//  } else if (mbmi->mode == NEW_NEARMV || mbmi->mode == NEW_NEARMV_OPTFLOW ||
-//             (is_joint_mvd_coding_mode(mbmi->mode) &&
-//              jmvd_base_ref_list == 0)) {
-//    const int_mv ref_mv = av2_get_ref_mv(x, 0);
-//    get_mvd_from_ref_mv(mbmi->mv[0].as_mv, ref_mv.as_mv, is_adaptive_mvd,
-//                        pb_mv_precision, &mv_diffs[0]);
-//    ref_mvs[0] = ref_mv.as_mv;
-//    if (num_signaled_mvd) *num_signaled_mvd = 1;
-//    for (int comp = 0; comp < 2; comp++) {
-//      int this_mvd_comp = comp == 0 ? mv_diffs[0].row : mv_diffs[0].col;
-//      if (this_mvd_comp) {
-//        last_ref = 0;
-//        last_comp = comp;
-//        sum_mvd += (abs(this_mvd_comp) >> precision_shift);
-//        num_nonzero_mvd_comp++;
-//      }
-//    }
-//  }
-//
-//  *num_nonzero_mvd = num_nonzero_mvd_comp;
-//  if (num_nonzero_mvd_comp < th_for_num_nonzero) return 0;
-//  int last_mvd_comp_value =
-//      (last_comp == 0) ? mv_diffs[last_ref].row : mv_diffs[last_ref].col;
-//  assert(last_mvd_comp_value != 0);
-//  int last_sign = last_mvd_comp_value < 0;
-//  int sum_parity = sum_mvd & 0x1;
-//  return (last_sign == sum_parity) ? 0 : 1;
-//}
-//
+// This function check if the MV adjust is required  for MVD sign derivation
+uint8_t need_mv_adjustment(MACROBLOCKD *xd, const AV2_COMMON *const cm,
+                           MACROBLOCK *const x, MB_MODE_INFO *mbmi,
+                           BLOCK_SIZE bsize, MV *mv_diffs, MV *ref_mvs,
+                           MvSubpelPrecision pb_mv_precision,
+                           int *num_signaled_mvd, int *start_signaled_mvd_idx,
+                           int *num_nonzero_mvd) {
+  uint16_t sum_mvd = 0;
+  int last_ref = 0;
+  int last_comp = 0;
+  int num_nonzero_mvd_comp = 0;
+  int precision_shift = MV_PRECISION_ONE_EIGHTH_PEL - pb_mv_precision;
+  int th_for_num_nonzero = get_derive_sign_nzero_th(mbmi);
+  const int is_adaptive_mvd = enable_adaptive_mvd_resolution(cm, mbmi);
+  const int jmvd_base_ref_list = get_joint_mvd_base_ref_list(cm, mbmi);
+
+  if (num_signaled_mvd) *num_signaled_mvd = 0;
+  if (start_signaled_mvd_idx) *start_signaled_mvd_idx = 0;
+
+  if (mbmi->mode == WARPMV && mbmi->warpmv_with_mvd_flag) {
+    WarpedMotionParams ref_warp_model = x->mbmi_ext_frame->warp_param_stack[mbmi->warp_ref_idx].wm_params;
+    int_mv ref_mv = get_mv_from_wrl(xd, &ref_warp_model, mbmi->pb_mv_precision,
+                                    bsize, xd->mi_col, xd->mi_row);
+    ref_mvs[0] = ref_mv.as_mv;
+    get_mvd_from_ref_mv(mbmi->mv[0].as_mv, ref_mv.as_mv, is_adaptive_mvd,
+                        pb_mv_precision, &mv_diffs[0]);
+    if (num_signaled_mvd) *num_signaled_mvd = 1;
+    for (int comp = 0; comp < 2; comp++) {
+      int this_mvd_comp = comp == 0 ? mv_diffs[0].row : mv_diffs[0].col;
+      if (this_mvd_comp) {
+        last_ref = 0;
+        last_comp = comp;
+        sum_mvd += (abs(this_mvd_comp) >> precision_shift);
+        num_nonzero_mvd_comp++;
+      }
+    }
+  } else if (have_newmv_in_each_reference(mbmi->mode)) {
+    if (num_signaled_mvd) *num_signaled_mvd = 1 + has_second_ref(mbmi);
+    for (int ref = 0; ref < 1 + has_second_ref(mbmi); ++ref) {
+      const int_mv ref_mv = av2_get_ref_mv(x, ref);
+      get_mvd_from_ref_mv(mbmi->mv[ref].as_mv, ref_mv.as_mv, is_adaptive_mvd,
+                          pb_mv_precision, &mv_diffs[ref]);
+      ref_mvs[ref] = ref_mv.as_mv;
+      for (int comp = 0; comp < 2; comp++) {
+        int this_mvd_comp = comp == 0 ? mv_diffs[ref].row : mv_diffs[ref].col;
+        if (this_mvd_comp) {
+          last_ref = ref;
+          last_comp = comp;
+          sum_mvd += (abs(this_mvd_comp) >> precision_shift);
+          num_nonzero_mvd_comp++;
+        }
+      }
+    }
+  } else if (mbmi->mode == NEAR_NEWMV || mbmi->mode == NEAR_NEWMV_OPTFLOW ||
+             (is_joint_mvd_coding_mode(mbmi->mode) &&
+              jmvd_base_ref_list == 1)) {
+    const int_mv ref_mv = av2_get_ref_mv(x, 1);
+    get_mvd_from_ref_mv(mbmi->mv[1].as_mv, ref_mv.as_mv, is_adaptive_mvd,
+                        pb_mv_precision, &mv_diffs[1]);
+    ref_mvs[1] = ref_mv.as_mv;
+    if (start_signaled_mvd_idx) *start_signaled_mvd_idx = 1;
+    if (num_signaled_mvd) *num_signaled_mvd = 1;
+    for (int comp = 0; comp < 2; comp++) {
+      int this_mvd_comp = comp == 0 ? mv_diffs[1].row : mv_diffs[1].col;
+      if (this_mvd_comp) {
+        last_ref = 1;
+        last_comp = comp;
+        sum_mvd += (abs(this_mvd_comp) >> precision_shift);
+        num_nonzero_mvd_comp++;
+      }
+    }
+  } else if (mbmi->mode == NEW_NEARMV || mbmi->mode == NEW_NEARMV_OPTFLOW ||
+             (is_joint_mvd_coding_mode(mbmi->mode) &&
+              jmvd_base_ref_list == 0)) {
+    const int_mv ref_mv = av2_get_ref_mv(x, 0);
+    get_mvd_from_ref_mv(mbmi->mv[0].as_mv, ref_mv.as_mv, is_adaptive_mvd,
+                        pb_mv_precision, &mv_diffs[0]);
+    ref_mvs[0] = ref_mv.as_mv;
+    if (num_signaled_mvd) *num_signaled_mvd = 1;
+    for (int comp = 0; comp < 2; comp++) {
+      int this_mvd_comp = comp == 0 ? mv_diffs[0].row : mv_diffs[0].col;
+      if (this_mvd_comp) {
+        last_ref = 0;
+        last_comp = comp;
+        sum_mvd += (abs(this_mvd_comp) >> precision_shift);
+        num_nonzero_mvd_comp++;
+      }
+    }
+  }
+
+  *num_nonzero_mvd = num_nonzero_mvd_comp;
+  if (num_nonzero_mvd_comp < th_for_num_nonzero) return 0;
+  int last_mvd_comp_value =
+      (last_comp == 0) ? mv_diffs[last_ref].row : mv_diffs[last_ref].col;
+  assert(last_mvd_comp_value != 0);
+  int last_sign = last_mvd_comp_value < 0;
+  int sum_parity = sum_mvd & 0x1;
+  return (last_sign == sum_parity) ? 0 : 1;
+}
+
 #define MAX_WARP_DELTA_ITERS_EXT 14
 #define MAX_WARP_DELTA_ITERS 8
 // This function is used to search the translational MV part of the warp model

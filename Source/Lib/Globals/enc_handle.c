@@ -1350,25 +1350,25 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
     {
         // The segment Width & Height Arrays are in units of SBs, not samples
         PictureControlSetInitData input_data;
-        input_data.picture_width        = scs->max_input_luma_width;
-        input_data.picture_height       = scs->max_input_luma_height;
-        input_data.border               = scs->border;
-        input_data.color_format         = color_format;
-        input_data.b64_size             = scs->b64_size;
-        input_data.enc_mode             = scs->static_config.enc_mode;
-        input_data.hbd_md               = scs->enable_hbd_mode_decision;
-        input_data.bit_depth            = scs->static_config.encoder_bit_depth;
-        input_data.log2_tile_rows       = scs->static_config.tile_rows;
-        input_data.log2_tile_cols       = scs->static_config.tile_columns;
-        input_data.log2_sb_size         = (scs->super_block_size == 128) ? 5 : 4;
-        input_data.is_16bit_pipeline    = scs->is_16bit_pipeline;
-        input_data.non_m8_pad_w         = scs->max_input_pad_right;
-        input_data.non_m8_pad_h         = scs->max_input_pad_bottom;
-        input_data.enable_tpl_la        = scs->tpl;
-        input_data.enc_dec_segment_col  = (uint16_t)scs->tpl_segment_col_count_array;
-        input_data.enc_dec_segment_row  = (uint16_t)scs->tpl_segment_row_count_array;
-        MrpCtrls* mrp_ctrl              = &(scs->mrp_ctrls);
-        input_data.ref_count_used       = MAX(mrp_ctrl->base_ref_count, mrp_ctrl->non_base_ref_count);
+        input_data.picture_width       = scs->max_input_luma_width;
+        input_data.picture_height      = scs->max_input_luma_height;
+        input_data.border              = scs->border;
+        input_data.color_format        = color_format;
+        input_data.b64_size            = scs->b64_size;
+        input_data.enc_mode            = scs->static_config.enc_mode;
+        input_data.hbd_md              = scs->enable_hbd_mode_decision;
+        input_data.bit_depth           = scs->static_config.encoder_bit_depth;
+        input_data.log2_tile_rows      = scs->static_config.tile_rows;
+        input_data.log2_tile_cols      = scs->static_config.tile_columns;
+        input_data.log2_sb_size        = (scs->super_block_size == 128) ? 5 : 4;
+        input_data.is_16bit_pipeline   = scs->is_16bit_pipeline;
+        input_data.non_m8_pad_w        = scs->max_input_pad_right;
+        input_data.non_m8_pad_h        = scs->max_input_pad_bottom;
+        input_data.enable_tpl_la       = scs->tpl;
+        input_data.enc_dec_segment_col = (uint16_t)scs->tpl_segment_col_count_array;
+        input_data.enc_dec_segment_row = (uint16_t)scs->tpl_segment_row_count_array;
+        MrpCtrls* mrp_ctrl             = &(scs->mrp_ctrls);
+        input_data.ref_count_used      = MAX(mrp_ctrl->base_ref_count, mrp_ctrl->non_base_ref_count);
         input_data.tpl_synth_size = svt_aom_set_tpl_group(NULL,
                                                           svt_aom_get_tpl_group_level(1, scs->static_config.enc_mode),
                                                           input_data.picture_width,
@@ -3278,114 +3278,114 @@ static void set_mrp_ctrl(SequenceControlSet* scs, uint8_t mrp_level) {
 
     switch (mrp_level) {
     case 0:
-        mrp_ctrl->referencing_scheme       = 0;
-        mrp_ctrl->base_ref_count           = 1;
-        mrp_ctrl->non_base_ref_count       = 1;
-        mrp_ctrl->more_5L_refs             = 0;
-        mrp_ctrl->safe_limit_nref          = 0;
-        mrp_ctrl->safe_limit_zz_th         = 0;
-        mrp_ctrl->pme_ref0_only            = 0;
+        mrp_ctrl->referencing_scheme = 0;
+        mrp_ctrl->base_ref_count     = 1;
+        mrp_ctrl->non_base_ref_count = 1;
+        mrp_ctrl->more_5L_refs       = 0;
+        mrp_ctrl->safe_limit_nref    = 0;
+        mrp_ctrl->safe_limit_zz_th   = 0;
+        mrp_ctrl->pme_ref0_only      = 0;
         break;
 
     case 1:
-        mrp_ctrl->referencing_scheme       = 1;
-        mrp_ctrl->base_ref_count           = 7;
-        mrp_ctrl->non_base_ref_count       = 7;
-        mrp_ctrl->more_5L_refs             = 1;
-        mrp_ctrl->safe_limit_nref          = 0;
-        mrp_ctrl->safe_limit_zz_th         = 0;
-        mrp_ctrl->pme_ref0_only            = 0;
+        mrp_ctrl->referencing_scheme = 1;
+        mrp_ctrl->base_ref_count     = 7;
+        mrp_ctrl->non_base_ref_count = 7;
+        mrp_ctrl->more_5L_refs       = 1;
+        mrp_ctrl->safe_limit_nref    = 0;
+        mrp_ctrl->safe_limit_zz_th   = 0;
+        mrp_ctrl->pme_ref0_only      = 0;
         break;
 
     case 2:
-        mrp_ctrl->referencing_scheme       = 1;
-        mrp_ctrl->base_ref_count           = 7;
-        mrp_ctrl->non_base_ref_count       = 7;
-        mrp_ctrl->more_5L_refs             = 1;
-        mrp_ctrl->safe_limit_nref          = 0;
-        mrp_ctrl->safe_limit_zz_th         = 0;
-        mrp_ctrl->pme_ref0_only            = 0;
+        mrp_ctrl->referencing_scheme = 1;
+        mrp_ctrl->base_ref_count     = 7;
+        mrp_ctrl->non_base_ref_count = 7;
+        mrp_ctrl->more_5L_refs       = 1;
+        mrp_ctrl->safe_limit_nref    = 0;
+        mrp_ctrl->safe_limit_zz_th   = 0;
+        mrp_ctrl->pme_ref0_only      = 0;
         break;
     case 3:
-        mrp_ctrl->referencing_scheme       = 1;
-        mrp_ctrl->base_ref_count           = 7;
-        mrp_ctrl->non_base_ref_count       = 7;
-        mrp_ctrl->more_5L_refs             = 1;
-        mrp_ctrl->safe_limit_nref          = 0;
-        mrp_ctrl->safe_limit_zz_th         = 0;
-        mrp_ctrl->pme_ref0_only            = 0;
+        mrp_ctrl->referencing_scheme = 1;
+        mrp_ctrl->base_ref_count     = 7;
+        mrp_ctrl->non_base_ref_count = 7;
+        mrp_ctrl->more_5L_refs       = 1;
+        mrp_ctrl->safe_limit_nref    = 0;
+        mrp_ctrl->safe_limit_zz_th   = 0;
+        mrp_ctrl->pme_ref0_only      = 0;
         break;
     case 4:
-        mrp_ctrl->referencing_scheme       = 1;
-        mrp_ctrl->base_ref_count           = 7;
-        mrp_ctrl->non_base_ref_count       = 7;
-        mrp_ctrl->more_5L_refs             = 1;
-        mrp_ctrl->safe_limit_nref          = 1;
-        mrp_ctrl->safe_limit_zz_th         = 60000;
-        mrp_ctrl->pme_ref0_only            = 1;
+        mrp_ctrl->referencing_scheme = 1;
+        mrp_ctrl->base_ref_count     = 7;
+        mrp_ctrl->non_base_ref_count = 7;
+        mrp_ctrl->more_5L_refs       = 1;
+        mrp_ctrl->safe_limit_nref    = 1;
+        mrp_ctrl->safe_limit_zz_th   = 60000;
+        mrp_ctrl->pme_ref0_only      = 1;
         break;
     case 5:
-        mrp_ctrl->referencing_scheme       = 0;
-        mrp_ctrl->base_ref_count           = 7;
-        mrp_ctrl->non_base_ref_count       = 7;
-        mrp_ctrl->more_5L_refs             = 0;
-        mrp_ctrl->safe_limit_nref          = 1;
-        mrp_ctrl->safe_limit_zz_th         = 60000;
-        mrp_ctrl->pme_ref0_only            = 1;
+        mrp_ctrl->referencing_scheme = 0;
+        mrp_ctrl->base_ref_count     = 7;
+        mrp_ctrl->non_base_ref_count = 7;
+        mrp_ctrl->more_5L_refs       = 0;
+        mrp_ctrl->safe_limit_nref    = 1;
+        mrp_ctrl->safe_limit_zz_th   = 60000;
+        mrp_ctrl->pme_ref0_only      = 1;
         break;
     case 6:
-        mrp_ctrl->referencing_scheme       = 0;
-        mrp_ctrl->base_ref_count           = 5;
-        mrp_ctrl->non_base_ref_count       = 5;
-        mrp_ctrl->more_5L_refs             = 0;
-        mrp_ctrl->safe_limit_nref          = 1;
-        mrp_ctrl->safe_limit_zz_th         = 60000;
-        mrp_ctrl->pme_ref0_only            = 1;
+        mrp_ctrl->referencing_scheme = 0;
+        mrp_ctrl->base_ref_count     = 5;
+        mrp_ctrl->non_base_ref_count = 5;
+        mrp_ctrl->more_5L_refs       = 0;
+        mrp_ctrl->safe_limit_nref    = 1;
+        mrp_ctrl->safe_limit_zz_th   = 60000;
+        mrp_ctrl->pme_ref0_only      = 1;
         break;
     case 7:
-        mrp_ctrl->referencing_scheme       = 0;
-        mrp_ctrl->base_ref_count           = 5;
-        mrp_ctrl->non_base_ref_count       = 4;
-        mrp_ctrl->more_5L_refs             = 0;
-        mrp_ctrl->safe_limit_nref          = 1;
-        mrp_ctrl->safe_limit_zz_th         = 60000;
-        mrp_ctrl->pme_ref0_only            = 1;
+        mrp_ctrl->referencing_scheme = 0;
+        mrp_ctrl->base_ref_count     = 5;
+        mrp_ctrl->non_base_ref_count = 4;
+        mrp_ctrl->more_5L_refs       = 0;
+        mrp_ctrl->safe_limit_nref    = 1;
+        mrp_ctrl->safe_limit_zz_th   = 60000;
+        mrp_ctrl->pme_ref0_only      = 1;
         break;
     case 8:
-        mrp_ctrl->referencing_scheme       = 0;
-        mrp_ctrl->base_ref_count           = 4;
-        mrp_ctrl->non_base_ref_count       = 4;
-        mrp_ctrl->more_5L_refs             = 0;
-        mrp_ctrl->safe_limit_nref          = 1;
-        mrp_ctrl->safe_limit_zz_th         = 60000;
-        mrp_ctrl->pme_ref0_only            = 1;
+        mrp_ctrl->referencing_scheme = 0;
+        mrp_ctrl->base_ref_count     = 4;
+        mrp_ctrl->non_base_ref_count = 4;
+        mrp_ctrl->more_5L_refs       = 0;
+        mrp_ctrl->safe_limit_nref    = 1;
+        mrp_ctrl->safe_limit_zz_th   = 60000;
+        mrp_ctrl->pme_ref0_only      = 1;
         break;
     case 9:
-        mrp_ctrl->referencing_scheme       = 0;
-        mrp_ctrl->base_ref_count           = 5;
-        mrp_ctrl->non_base_ref_count       = 2;
-        mrp_ctrl->more_5L_refs             = 0;
-        mrp_ctrl->safe_limit_nref          = 1;
-        mrp_ctrl->safe_limit_zz_th         = 60000;
-        mrp_ctrl->pme_ref0_only            = 1;
+        mrp_ctrl->referencing_scheme = 0;
+        mrp_ctrl->base_ref_count     = 5;
+        mrp_ctrl->non_base_ref_count = 2;
+        mrp_ctrl->more_5L_refs       = 0;
+        mrp_ctrl->safe_limit_nref    = 1;
+        mrp_ctrl->safe_limit_zz_th   = 60000;
+        mrp_ctrl->pme_ref0_only      = 1;
         break;
     case 10:
-        mrp_ctrl->referencing_scheme       = 0;
-        mrp_ctrl->base_ref_count           = 4;
-        mrp_ctrl->non_base_ref_count       = 2;
-        mrp_ctrl->more_5L_refs             = 0;
-        mrp_ctrl->safe_limit_nref          = 1;
-        mrp_ctrl->safe_limit_zz_th         = 60000;
-        mrp_ctrl->pme_ref0_only            = 1;
+        mrp_ctrl->referencing_scheme = 0;
+        mrp_ctrl->base_ref_count     = 4;
+        mrp_ctrl->non_base_ref_count = 2;
+        mrp_ctrl->more_5L_refs       = 0;
+        mrp_ctrl->safe_limit_nref    = 1;
+        mrp_ctrl->safe_limit_zz_th   = 60000;
+        mrp_ctrl->pme_ref0_only      = 1;
         break;
     case 11:
-        mrp_ctrl->referencing_scheme       = 0;
-        mrp_ctrl->base_ref_count           = 2;
-        mrp_ctrl->non_base_ref_count       = 2;
-        mrp_ctrl->more_5L_refs             = 0;
-        mrp_ctrl->safe_limit_nref          = 0;
-        mrp_ctrl->safe_limit_zz_th         = 0;
-        mrp_ctrl->pme_ref0_only            = 0;
+        mrp_ctrl->referencing_scheme = 0;
+        mrp_ctrl->base_ref_count     = 2;
+        mrp_ctrl->non_base_ref_count = 2;
+        mrp_ctrl->more_5L_refs       = 0;
+        mrp_ctrl->safe_limit_nref    = 0;
+        mrp_ctrl->safe_limit_zz_th   = 0;
+        mrp_ctrl->pme_ref0_only      = 0;
         break;
     default:
         assert(0);
@@ -3394,10 +3394,10 @@ static void set_mrp_ctrl(SequenceControlSet* scs, uint8_t mrp_level) {
     // For low delay mode, list1 references are not used
     if (scs->static_config.pred_structure == LOW_DELAY && scs->static_config.rate_control_mode == SVT_AV2_RC_MODE_CBR) {
         if (scs->use_flat_ipp) {
-            mrp_ctrl->referencing_scheme  = 0;
-            mrp_ctrl->more_5L_refs        = 0;
-            mrp_ctrl->safe_limit_nref     = 0;
-            mrp_ctrl->pme_ref0_only       = 0;
+            mrp_ctrl->referencing_scheme = 0;
+            mrp_ctrl->more_5L_refs       = 0;
+            mrp_ctrl->safe_limit_nref    = 0;
+            mrp_ctrl->pme_ref0_only      = 0;
         }
     }
     if (scs->static_config.pred_structure == LOW_DELAY) {
@@ -3918,6 +3918,8 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
     set_tip_ctrls(&scs->tip_ctrls, svt_aom_get_tip_level(scs->static_config.enc_mode));
     set_opfl_ctrls(&scs->opfl_ctrls, svt_aom_get_opfl_level(scs->static_config.enc_mode));
     set_refinemv_ctrls(&scs->refinemv_ctrls, svt_aom_get_refinemv_level(scs->static_config.enc_mode));
+    set_mvd_sign_derive_ctrls(&scs->mvd_sign_derive_ctrls,
+                              svt_aom_get_mvd_sign_derive_level(scs->static_config.enc_mode));
     scs->is_short_clip = scs->static_config.gop_constraint_rc
         ? 1
         : 0; // set to 1 if multipass and less than 200 frames in resourcecordination
@@ -3963,7 +3965,7 @@ static void copy_api_from_app(SequenceControlSet* scs, SvtAv2EncConfiguration* c
 #if CDF_MD_EC_DBG
     scs->pic_based_rate_est = true;
 #else
-    scs->pic_based_rate_est   = false;
+    scs->pic_based_rate_est = false;
 #endif
     // Padding Offsets
     scs->b64_size = 64;
@@ -5080,9 +5082,9 @@ SVT_API SvtErrorType svt_av2_enc_send_picture(SvtComponentType* svt_enc_componen
 
     SequenceControlSet* scs = enc_handle_ptr->scs_instance->scs;
     if (scs->static_config.avif && (p_buffer->flags & SVT_BUFFERFLAG_EOS) != SVT_BUFFERFLAG_EOS && p_buffer->pts == 3) {
-        p_buffer->flags              = SVT_BUFFERFLAG_EOS;
-        p_buffer->pic_type           = SVT_AV2_INVALID_PICTURE;
-        return_val                   = SVT_ErrorBadParameter;
+        p_buffer->flags    = SVT_BUFFERFLAG_EOS;
+        p_buffer->pic_type = SVT_AV2_INVALID_PICTURE;
+        return_val         = SVT_ErrorBadParameter;
         SVT_ERROR(
             "AVIF flag is specified, but more than 3 frames were sent. This will not produce an AVIF image sequence "
             "(avis)!\n");
@@ -5090,9 +5092,9 @@ SVT_API SvtErrorType svt_av2_enc_send_picture(SvtComponentType* svt_enc_componen
 
     // Exit the library if we detect an invalid API input buffer @ the previous library call
     if (enc_handle_ptr->is_prev_valid == false) {
-        p_buffer->flags              = SVT_BUFFERFLAG_EOS;
-        p_buffer->pic_type           = SVT_AV2_INVALID_PICTURE;
-        return_val                   = SVT_ErrorBadParameter;
+        p_buffer->flags    = SVT_BUFFERFLAG_EOS;
+        p_buffer->pic_type = SVT_AV2_INVALID_PICTURE;
+        return_val         = SVT_ErrorBadParameter;
         SVT_ERROR("Invalid API input buffer size detected. Please ignore the output stream\n");
     }
 

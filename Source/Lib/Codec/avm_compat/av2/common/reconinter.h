@@ -1320,35 +1320,35 @@ static INLINE int allow_warpmv_with_mvd_coding(const AV2_COMMON *const cm,
   return (mbmi->mode == WARPMV && mbmi->warp_ref_idx < 2);
 }
 
-// // Return the threshold value for number of non-zero componenets for sign
-// // derivation.
-// static INLINE int get_derive_sign_nzero_th(const MB_MODE_INFO *mbmi) {
-//   return (mbmi->mode == NEW_NEWMV || mbmi->mode == NEW_NEWMV_OPTFLOW) ? 4 : 1;
-// }
-// // Check if the sign derivation method is allowed or not for current block
-// static INLINE int is_mvd_sign_derive_allowed(const AV2_COMMON *const cm,
-//                                              const MACROBLOCKD *const xd,
-//                                              const MB_MODE_INFO *mbmi) {
-//   if (!cm->seq_params.enable_mvd_sign_derive ||
-//       mbmi->motion_mode != SIMPLE_TRANSLATION ||
-//       is_intrabc_block(mbmi, xd->tree_type) ||
-//       enable_adaptive_mvd_resolution(cm, mbmi) || mbmi->skip_mode ||
-//       cm->features.allow_screen_content_tools ||
-//       cm->features.fr_mv_precision > MV_PRECISION_QTR_PEL ||
-//       mbmi->pb_mv_precision >= MV_PRECISION_QTR_PEL)
-//     return 0;
-//
-//   if (has_second_ref(mbmi)) {
-//     int drl_idx = mbmi->ref_mv_idx[0];
-//     if (has_second_drl(mbmi)) {
-//       drl_idx = AVMMAX(mbmi->ref_mv_idx[0], mbmi->ref_mv_idx[1]);
-//     }
-//     if (drl_idx > 0) return 0;
-//   }
-//   return (mbmi->mode == NEWMV || mbmi->mode == WARP_NEWMV ||
-//           mbmi->mode == JOINT_NEWMV || mbmi->mode == JOINT_NEWMV_OPTFLOW ||
-//           mbmi->mode == NEW_NEWMV || mbmi->mode == NEW_NEWMV_OPTFLOW);
-// }
+ // Return the threshold value for number of non-zero componenets for sign
+ // derivation.
+ static INLINE int get_derive_sign_nzero_th(const MB_MODE_INFO *mbmi) {
+   return (mbmi->mode == NEW_NEWMV || mbmi->mode == NEW_NEWMV_OPTFLOW) ? 4 : 1;
+ }
+ // Check if the sign derivation method is allowed or not for current block
+ static INLINE int is_mvd_sign_derive_allowed(const AV2_COMMON *const cm,
+                                              const MACROBLOCKD *const xd,
+                                              const MB_MODE_INFO *mbmi) {
+   if (!cm->seq_params.enable_mvd_sign_derive ||
+       mbmi->motion_mode != SIMPLE_TRANSLATION ||
+       is_intrabc_block(mbmi, xd->tree_type) ||
+       enable_adaptive_mvd_resolution(cm, mbmi) || mbmi->skip_mode ||
+       cm->features.allow_screen_content_tools ||
+       cm->features.fr_mv_precision > MV_PRECISION_QTR_PEL ||
+       mbmi->pb_mv_precision >= MV_PRECISION_QTR_PEL)
+     return 0;
+
+   if (has_second_ref(mbmi)) {
+     int drl_idx = mbmi->ref_mv_idx[0];
+     if (has_second_drl(mbmi)) {
+       drl_idx = AVMMAX(mbmi->ref_mv_idx[0], mbmi->ref_mv_idx[1]);
+     }
+     if (drl_idx > 0) return 0;
+   }
+   return (mbmi->mode == NEWMV || mbmi->mode == WARP_NEWMV ||
+           mbmi->mode == JOINT_NEWMV || mbmi->mode == JOINT_NEWMV_OPTFLOW ||
+           mbmi->mode == NEW_NEWMV || mbmi->mode == NEW_NEWMV_OPTFLOW);
+ }
 
 bool av2_build_morph_pred(const AV2_COMMON *const cm, MACROBLOCKD *const xd,
                           const BLOCK_SIZE bsize, const int mi_row,

@@ -3267,6 +3267,20 @@ void set_refinemv_ctrls(RefinemvCtrls* ctrls, uint8_t refinemv_level) {
     }
 }
 
+void set_mvd_sign_derive_ctrls(MVDsignCtrls* ctrls, uint8_t mvd_sign_derive_level) {
+    switch (mvd_sign_derive_level) {
+    case 0:
+        ctrls->enabled = 0;
+        break;
+    case 1:
+        ctrls->enabled = 1;
+        break;
+    default:
+        assert(0);
+        break;
+    }
+}
+
 void svt_aom_set_cwp_controls(ModeDecisionContext* ctx, uint8_t cwp_level) {
     CwpCtrls* cwp_ctrls = &ctx->cwp_ctrls;
 
@@ -3508,6 +3522,18 @@ uint8_t svt_aom_get_jmvd_level_allintra(EncMode enc_mode) {
     (void)enc_mode;
     uint8_t jmvd_level = 0;
     return jmvd_level;
+}
+
+uint8_t svt_aom_get_mvd_sign_derive_level(EncMode enc_mode) {
+    uint8_t mvd_sign_derive_level;
+
+    if (enc_mode <= ENC_M0) {
+        mvd_sign_derive_level = 1;
+    } else {
+        mvd_sign_derive_level = 0;
+    }
+
+    return mvd_sign_derive_level;
 }
 
 static void set_jmvd_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, uint8_t jmvd_level) {

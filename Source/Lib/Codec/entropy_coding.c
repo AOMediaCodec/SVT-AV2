@@ -1498,8 +1498,8 @@ static AVM_INLINE void av2_write_coeffs_txb_facade(avm_writer* w, const AV2_COMM
     const int        txb_offset   = x->mbmi_ext_frame->cb_offset[plane] / (TX_SIZE_W_MIN * TX_SIZE_H_MIN);
     uint8_t* const   entropy_ctx  = cb_coef_buff->entropy_ctx[plane] + txb_offset;
 
-    entropy_ctx[block]            = (uint8_t)((txb_ctx.txb_skip_ctx & TXB_SKIP_CTX_MASK) |
-                                              (txb_ctx.dc_sign_ctx << DC_SIGN_CTX_SHIFT));
+    entropy_ctx[block] = (uint8_t)((txb_ctx.txb_skip_ctx & TXB_SKIP_CTX_MASK) |
+                                   (txb_ctx.dc_sign_ctx << DC_SIGN_CTX_SHIFT));
 
     // code significance and TXB
     const int     code_rest = av2_write_sig_txtype(cm, x, w, blk_row, blk_col, plane, block, tx_size);
@@ -2346,9 +2346,9 @@ static AVM_INLINE void write_ccso(const AV2_COMMON* cm, MACROBLOCKD* const xd, a
     const int                         mi_row        = xd->mi_row;
     const int                         mi_col        = xd->mi_col;
     const int                         ccso_blk_size = get_ccso_unit_size_log2_adaptive_tile(cm);
-    const int           blk_size_y = (1 << (ccso_blk_size - MI_SIZE_LOG2)) - 1;
-    const int           blk_size_x = (1 << (ccso_blk_size - MI_SIZE_LOG2)) - 1;
-    const MB_MODE_INFO* mbmi =
+    const int                         blk_size_y    = (1 << (ccso_blk_size - MI_SIZE_LOG2)) - 1;
+    const int                         blk_size_x    = (1 << (ccso_blk_size - MI_SIZE_LOG2)) - 1;
+    const MB_MODE_INFO*               mbmi =
         mi_params->mi_grid_base[(mi_row & ~blk_size_y) * mi_params->mi_stride + (mi_col & ~blk_size_x)];
 
     if (!(mi_row & blk_size_y) && !(mi_col & blk_size_x) && cm->ccso_info.ccso_enable[0]) {
@@ -2995,36 +2995,37 @@ static AVM_INLINE void pack_inter_mode_mvs(AV2_COMMON* const cm, MACROBLOCK* x, 
 
         // Code sign in the second pass
         if (num_signaled_mvd > 0) {
-            int last_ref  = -1;
-            int last_comp = -1;
-            //uint16_t sum_mvd = 0;
-            //  int precision_shift = MV_PRECISION_ONE_EIGHTH_PEL - pb_mv_precision;
-            //  int th_for_num_nonzero = get_derive_sign_nzero_th(mbmi);
-            //  uint8_t num_nonzero_mvd_comp = 0;
-            uint8_t enable_sign_derive = 0;
-            //   if (is_mvd_sign_derive_allowed(cm, xd, mbmi)) {
-            //     for (ref = start_signaled_mvd_idx;
-            //          ref < start_signaled_mvd_idx + num_signaled_mvd; ++ref) {
-            //       assert(ref == 0 || ref == 1);
-            //       for (int comp = 0; comp < 2; comp++) {
-            //         int this_mvd_comp = comp == 0 ? mv_diff[ref].row : mv_diff[ref].col;
-            //         if (this_mvd_comp) {
-            //           last_ref = ref;
-            //           last_comp = comp;
-            //           sum_mvd = sum_mvd + (abs(this_mvd_comp) >> precision_shift);
-            //           num_nonzero_mvd_comp++;
-            //         }
-            //       }
-            //     }
-            //     if (num_nonzero_mvd_comp >= th_for_num_nonzero) enable_sign_derive = 1;
-            //   }
+            int      last_ref             = -1;
+            int      last_comp            = -1;
+            uint16_t sum_mvd              = 0;
+            int      precision_shift      = MV_PRECISION_ONE_EIGHTH_PEL - pb_mv_precision;
+            int      th_for_num_nonzero   = get_derive_sign_nzero_th(mbmi);
+            uint8_t  num_nonzero_mvd_comp = 0;
+            uint8_t  enable_sign_derive   = 0;
+            if (is_mvd_sign_derive_allowed(cm, xd, mbmi)) {
+                for (ref = start_signaled_mvd_idx; ref < start_signaled_mvd_idx + num_signaled_mvd; ++ref) {
+                    assert(ref == 0 || ref == 1);
+                    for (int comp = 0; comp < 2; comp++) {
+                        int this_mvd_comp = comp == 0 ? mv_diff[ref].row : mv_diff[ref].col;
+                        if (this_mvd_comp) {
+                            last_ref  = ref;
+                            last_comp = comp;
+                            sum_mvd   = sum_mvd + (abs(this_mvd_comp) >> precision_shift);
+                            num_nonzero_mvd_comp++;
+                        }
+                    }
+                }
+                if (num_nonzero_mvd_comp >= th_for_num_nonzero) {
+                    enable_sign_derive = 1;
+                }
+            }
 
             for (ref = start_signaled_mvd_idx; ref < start_signaled_mvd_idx + num_signaled_mvd; ++ref) {
                 assert(ref == 0 || ref == 1);
                 for (int comp = 0; comp < 2; comp++) {
                     int this_mvd_comp = comp == 0 ? mv_diff[ref].row : mv_diff[ref].col;
                     if (enable_sign_derive && (ref == last_ref && comp == last_comp)) {
-                        //assert((this_mvd_comp < 0) == (sum_mvd & 0x1));
+                        assert((this_mvd_comp < 0) == (sum_mvd & 0x1));
                         continue;
                     }
                     if (this_mvd_comp) {
