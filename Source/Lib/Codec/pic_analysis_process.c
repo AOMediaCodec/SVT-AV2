@@ -1277,31 +1277,31 @@ void svt_aom_is_screen_content_antialiasing_aware(PictureParentControlSet* pcs) 
 
     // The threshold values are selected experimentally.
     // Penalize presence of photo-like blocks (1/16th the weight of a palettizable block)
-    pcs->sc_class0 = ((count_palette_16 - count_photo_16 / 16) * blk_area8 * 10 > area);
+    pcs->sc_class0 = ((count_palette_16 - count_photo_16 / 16) * blk_area16 * 10 > area);
 
     // IntraBC would force loop filters off, so we use more strict rules that also
     // requires that the block has high variance.
     // Penalize presence of photo-like blocks (1/16th the weight of a palettizable block)
-    pcs->sc_class1 = pcs->sc_class0 && ((count_intrabc_16 - count_photo_16 / 16) * blk_area8 * 12 > area);
+    pcs->sc_class1 = pcs->sc_class0 && ((count_intrabc_16 - count_photo_16 / 16) * blk_area16 * 12 > area);
 
     pcs->sc_class2 = pcs->sc_class1 ||
-        (count_palette_16 * blk_area8 * 15 > area * 4 && count_intrabc_16 * blk_area8 * 30 > area);
+        (count_palette_16 * blk_area16 * 15 > area * 4 && count_intrabc_16 * blk_area16 * 30 > area);
 
     pcs->sc_class3 = pcs->sc_class1 ||
-        (count_palette_16 * blk_area8 * 8 > area && count_intrabc_16 * blk_area8 * 50 > area);
+        (count_palette_16 * blk_area16 * 8 > area && count_intrabc_16 * blk_area16 * 50 > area);
 
     const int64_t region_area = area >> 2; // area/4 for 2x2 regions
     int           pass        = 0;
 
     for (int i = 0; i < 4; ++i) {
-        if ((counts_8X8.region_palette[i] * blk_area8 * 18 > region_area) &&
-            (counts_8X8.region_intrabc[i] * blk_area8 * 50 > region_area)) {
+        if ((counts_8X8.region_palette[i] * blk_area8 * 10 > region_area) &&
+            (counts_8X8.region_intrabc[i] * blk_area8 * 25 > region_area)) {
             pass++;
         }
     }
     pcs->sc_class4 = (pass >= 3) && (count_palette_8 * blk_area8 * 5 > area);
-    pcs->sc_class5 = (pass >= 2) &&
-        ((count_palette_8 * blk_area8 * 18 > area) && (count_intrabc_8 * blk_area8 * 50 > area));
+    pcs->sc_class5 = (pass >= 3) &&
+        ((count_palette_8 * blk_area8 * 10 > area) && (count_intrabc_8 * blk_area8 * 23 > area));
 
 #if DEBUG_AA_SCM
     fprintf(stats_file,
@@ -1648,10 +1648,12 @@ SvtErrorType svt_aom_picture_analysis_kernel_iter(void* context) {
             if (scs->static_config.level_of_parallelism != 1) {
                 switch (scs->static_config.screen_content_mode) {
                 case 0:
-                    pcs->sc_class0 = pcs->sc_class1 = pcs->sc_class2 = pcs->sc_class3 = pcs->sc_class4 = 0;
+                    pcs->sc_class0 = pcs->sc_class1 = pcs->sc_class2 = pcs->sc_class3 = pcs->sc_class4 =
+                        pcs->sc_class5                                                = 0;
                     break;
                 case 1:
-                    pcs->sc_class0 = pcs->sc_class1 = pcs->sc_class2 = pcs->sc_class3 = pcs->sc_class4 = 1;
+                    pcs->sc_class0 = pcs->sc_class1 = pcs->sc_class2 = pcs->sc_class3 = pcs->sc_class4 =
+                        pcs->sc_class5                                                = 1;
                     break;
                 case 2:
                     // SC Detection is OFF for 4K and higher
