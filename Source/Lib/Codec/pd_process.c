@@ -3065,6 +3065,7 @@ void perform_simple_picture_analysis_for_overlay(PictureParentControlSet* pcs) {
     pcs->sc_class2 = pcs->alt_ref_ppcs_ptr->sc_class2;
     pcs->sc_class3 = pcs->alt_ref_ppcs_ptr->sc_class3;
     pcs->sc_class4 = pcs->alt_ref_ppcs_ptr->sc_class4;
+    pcs->sc_class5 = pcs->alt_ref_ppcs_ptr->sc_class5;
 }
 
 /***************************************************************************************************
@@ -4218,10 +4219,10 @@ static void perform_sc_detection(SequenceControlSet* scs, PictureParentControlSe
         if (scs->static_config.level_of_parallelism == 1) {
             switch (scs->static_config.screen_content_mode) {
             case 0:
-                pcs->sc_class0 = pcs->sc_class1 = pcs->sc_class2 = pcs->sc_class3 = pcs->sc_class4 = 0;
+                pcs->sc_class0 = pcs->sc_class1 = pcs->sc_class2 = pcs->sc_class3 = pcs->sc_class4 = pcs->sc_class5 = 0;
                 break;
             case 1:
-                pcs->sc_class0 = pcs->sc_class1 = pcs->sc_class2 = pcs->sc_class3 = pcs->sc_class4 = 1;
+                pcs->sc_class0 = pcs->sc_class1 = pcs->sc_class2 = pcs->sc_class3 = pcs->sc_class4 = pcs->sc_class5 = 1;
                 break;
             case 2:
                 // SC Detection is OFF for 4K and higher
@@ -4239,6 +4240,7 @@ static void perform_sc_detection(SequenceControlSet* scs, PictureParentControlSe
         ctx->last_i_picture_sc_class2 = pcs->sc_class2;
         ctx->last_i_picture_sc_class3 = pcs->sc_class3;
         ctx->last_i_picture_sc_class4 = pcs->sc_class4;
+        ctx->last_i_picture_sc_class5 = pcs->sc_class5;
 
     } else {
         pcs->sc_class0 = ctx->last_i_picture_sc_class0;
@@ -4246,6 +4248,7 @@ static void perform_sc_detection(SequenceControlSet* scs, PictureParentControlSe
         pcs->sc_class2 = ctx->last_i_picture_sc_class2;
         pcs->sc_class3 = ctx->last_i_picture_sc_class3;
         pcs->sc_class4 = ctx->last_i_picture_sc_class4;
+        pcs->sc_class5 = ctx->last_i_picture_sc_class5;
     }
 }
 

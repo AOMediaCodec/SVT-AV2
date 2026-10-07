@@ -787,7 +787,7 @@ SvtErrorType svt_aom_mode_decision_configuration_kernel_iter(void* context) {
         pcs->coeff_lvl = INVALID_LVL;
         if (scs->allintra) {
             derive_intra_coeff_level(pcs);
-        } else if (!scs->static_config.rtc && pcs->slice_type != I_SLICE && !pcs->ppcs->sc_class1) {
+        } else if (!scs->static_config.rtc && pcs->slice_type != I_SLICE && !pcs->ppcs->sc_class2) {
             derive_inter_coeff_level(pcs);
         }
         // -------
