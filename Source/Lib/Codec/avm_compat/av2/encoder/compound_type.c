@@ -28,13 +28,13 @@
 #define av2_wedge_sse_from_residuals svt_av2_wedge_sse_from_residuals
 #define av2_wedge_compute_delta_squares svt_av2_wedge_compute_delta_squares
 
-void svt_avm_model_rd_masked_compound(const MACROBLOCK *const x,
-                                      const BLOCK_SIZE bsize, int64_t sse,
-                                      int num_samples, int *rate,
-                                      int64_t *dist) {
-  model_rd_sse_fn[MODELRD_TYPE_MASKED_COMPOUND](x, bsize, 0, sse, num_samples,
-                                                rate, dist);
-}
+//void svt_avm_model_rd_masked_compound(const MACROBLOCK *const x,
+//                                      const BLOCK_SIZE bsize, int64_t sse,
+//                                      int num_samples, int *rate,
+//                                      int64_t *dist) {
+//  model_rd_sse_fn[MODELRD_TYPE_MASKED_COMPOUND](x, bsize, 0, sse, num_samples,
+//                                                rate, dist);
+//}
 
 // typedef int64_t (*pick_interinter_mask_type)(
 //     const AV2_COMP *const cpi, MACROBLOCK *x, const BLOCK_SIZE bsize,
@@ -246,7 +246,7 @@ static int64_t pick_wedge(/*const AV2_COMP *const cpi,*/ const MACROBLOCK *const
   assert(N >= 64);
   assert(IMPLIES(use_fixed_wedge_sign, *best_wedge_sign >= 0));
   int rate;
-  int64_t dist;
+  //int64_t dist;
   int64_t rd, best_rd = INT64_MAX;
   const int8_t wedge_types = get_wedge_types_lookup(bsize);
   const int bd_round = (xd->bd - 8) * 2;
@@ -270,11 +270,13 @@ static int64_t pick_wedge(/*const AV2_COMP *const cpi,*/ const MACROBLOCK *const
       uint64_t sse = av2_wedge_sse_from_residuals(residual1, diff10, mask, N);
       sse = ROUND_POWER_OF_TWO(sse, bd_round);
 
-      model_rd_sse_fn[MODELRD_TYPE_MASKED_COMPOUND](/*cpi,*/ x, bsize, 0, sse, N,
-                                                    &rate, &dist);
+      //model_rd_sse_fn[MODELRD_TYPE_MASKED_COMPOUND](/*cpi,*/ x, bsize, 0, sse, N,
+      //                                              &rate, &dist);
 
-      rate += get_wedge_cost(wedge_index, x);
-      rd = RDCOST(x->rdmult, rate, dist);
+      //rate += get_wedge_cost(wedge_index, x);
+      //rd = RDCOST(x->rdmult, rate, dist);
+      rate = get_wedge_cost(wedge_index, x);
+      rd = RDCOST(x->rdmult, rate, sse << 4);
 
       if (rd < best_rd) {
         *best_wedge_index = wedge_index;
@@ -357,8 +359,8 @@ static int64_t pick_wedge(/*const AV2_COMP *const cpi,*/ const MACROBLOCK *const
   const int bw = block_size_wide[bsize];
   const int bh = block_size_high[bsize];
   const int N = 1 << num_pels_log2_lookup[bsize];
-  int rate;
-  int64_t dist;
+  //int rate;
+  //int64_t dist;
   DIFFWTD_MASK_TYPE cur_mask_type;
   int64_t best_rd = INT64_MAX;
   DIFFWTD_MASK_TYPE best_mask_type = 0;
@@ -386,9 +388,10 @@ static int64_t pick_wedge(/*const AV2_COMP *const cpi,*/ const MACROBLOCK *const
                                                 tmp_mask[cur_mask_type], N);
     sse = ROUND_POWER_OF_TWO(sse, bd_round);
 
-    model_rd_sse_fn[MODELRD_TYPE_MASKED_COMPOUND](/*cpi,*/ x, bsize, 0, sse, N,
-                                                  &rate, &dist);
-    const int64_t rd0 = RDCOST(x->rdmult, rate, dist);
+    //model_rd_sse_fn[MODELRD_TYPE_MASKED_COMPOUND](/*cpi,*/ x, bsize, 0, sse, N,
+    //                                              &rate, &dist);
+    //const int64_t rd0 = RDCOST(x->rdmult, rate, dist);
+    const int64_t rd0 = RDCOST(x->rdmult, 0, sse << 4);
 
     if (rd0 < best_rd) {
       best_mask_type = cur_mask_type;

@@ -51,8 +51,8 @@ extern "C" {
 //                          int64_t rd_thresh);
 
 
-void svt_avm_model_rd_masked_compound(const MACROBLOCK *const x, const BLOCK_SIZE bsize, int64_t sse, int num_samples,
-                                      int *rate, int64_t *dist);
+//void svt_avm_model_rd_masked_compound(const MACROBLOCK *const x, const BLOCK_SIZE bsize, int64_t sse, int num_samples,
+//                                      int *rate, int64_t *dist);
 
 
 int64_t pick_interinter_wedge(MACROBLOCK *const x, const BLOCK_SIZE bsize, const void *const p0,
