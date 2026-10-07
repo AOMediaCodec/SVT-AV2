@@ -748,12 +748,42 @@ static AVM_INLINE void av2_write_coeffs_txb_facade(avm_writer* w, const AV2_COMM
                                                    MACROBLOCKD* xd, const MB_MODE_INFO* mbmi, int plane, int block,
                                                    int blk_row, int blk_col, TX_SIZE tx_size);
 
+// FSC codes the first nonzero scan position (BOB) in place of the eob, rotated as set_bob() does. BOB is a pure
+// function of the final coefficients, so derive it here rather than carrying it through MD/EncDec; this keeps the
+// coded BOB consistent with tcoeff by construction (nothing before BOB may be nonzero).
+static void svt_av2_set_fsc_bob(const AV2_COMMON* cm, MACROBLOCK* x, const MB_MODE_INFO* mbmi, int plane, int block,
+                                TX_SIZE tx_size, TX_TYPE tx_type) {
+    MACROBLOCKD* xd       = &x->e_mbd;
+    const int    is_inter = is_inter_block(mbmi, xd->tree_type);
+    const int    is_fsc   = (cm->seq_params.enable_fsc && mbmi->fsc_mode[xd->tree_type == CHROMA_PART] &&
+                        tx_type.primary_tx == IDTX && plane == PLANE_TYPE_Y) ||
+        use_inter_fsc(cm, plane, tx_type.primary_tx, is_inter);
+    if (!is_fsc) {
+        return;
+    }
+    CB_COEFF_BUFFER* cb_coef_buff = x->cb_coef_buff;
+    const int        txb_offset   = x->mbmi_ext_frame->cb_offset[plane] / (TX_SIZE_W_MIN * TX_SIZE_H_MIN);
+    const uint16_t   eob          = cb_coef_buff->eobs[plane][txb_offset + block];
+    if (eob == 0) {
+        return;
+    }
+    assert(eob == av2_get_max_eob(tx_size));
+    const tran_low_t* tcoeff = cb_coef_buff->tcoeff[plane] + x->mbmi_ext_frame->cb_offset[plane] + BLOCK_OFFSET(block);
+    const int16_t*    scan   = get_scan(tx_size, IDTX)->scan;
+    int               bob    = 0;
+    while (bob < eob && tcoeff[scan[bob]] == 0) {
+        bob++;
+    }
+    assert(bob < eob);
+    cb_coef_buff->bobs[plane][txb_offset + block] = (uint16_t)(av2_get_max_eob(tx_size) - bob);
+}
+
 void av2_write_intra_coeffs_mb(const AV2_COMMON* const cm, MACROBLOCK* x, avm_writer* w, BLOCK_SIZE bsize) {
-    MACROBLOCKD*              xd   = &x->e_mbd;
-    const MB_MODE_INFO* const mbmi = xd->mi[0];
-    //const int is_inter = is_inter_block(mbmi, xd->tree_type);
-    int block[MAX_MB_PLANE] = {0};
-    int row, col;
+    MACROBLOCKD*              xd                  = &x->e_mbd;
+    const MB_MODE_INFO* const mbmi                = xd->mi[0];
+    const int                 is_inter            = is_inter_block(mbmi, xd->tree_type);
+    int                       block[MAX_MB_PLANE] = {0};
+    int                       row, col;
     assert(bsize == get_plane_block_size(bsize, xd->plane[0].subsampling_x, xd->plane[0].subsampling_y));
     const int        max_blocks_wide = max_block_wide(xd, bsize, 0);
     const int        max_blocks_high = max_block_high(xd, bsize, 0);
@@ -818,9 +848,6 @@ void av2_write_intra_coeffs_mb(const AV2_COMMON* const cm, MACROBLOCK* x, avm_wr
                                 entropy_ctx[block[plane]]  = (uint8_t)((txb_ctx.txb_skip_ctx & TXB_SKIP_CTX_MASK) |
                                                                        (txb_ctx.dc_sign_ctx << DC_SIGN_CTX_SHIFT));
 
-                                const int code_rest = av2_write_sig_txtype(
-                                    cm, x, w, blk_row, blk_col, plane, block[plane], tx_size);
-
                                 const TX_TYPE tx_type = av2_get_tx_type(
                                     xd,
                                     get_plane_type(plane),
@@ -828,19 +855,20 @@ void av2_write_intra_coeffs_mb(const AV2_COMMON* const cm, MACROBLOCK* x, avm_wr
                                     blk_col,
                                     tx_size,
                                     is_reduced_tx_set_used(cm, get_plane_type(plane)));
+                                svt_av2_set_fsc_bob(cm, x, mbmi, plane, block[plane], tx_size, tx_type);
+
+                                const int code_rest = av2_write_sig_txtype(
+                                    cm, x, w, blk_row, blk_col, plane, block[plane], tx_size);
 
                                 if (code_rest) {
-                                    //if (((cm->seq_params.enable_fsc &&
-                                    //    mbmi->fsc_mode[xd->tree_type == CHROMA_PART] &&
-                                    //    get_primary_tx_type(tx_type) == IDTX &&
-                                    //    plane == PLANE_TYPE_Y) ||
-                                    //    use_inter_fsc(cm, plane, tx_type, is_inter))) {
-                                    //    av2_write_coeffs_txb_skip(cm, x, w, blk_row, blk_col, plane,
-                                    //        block[plane], tx_size);
-                                    //}
-                                    //else {
-                                    av2_write_coeffs_txb(cm, x, w, blk_row, blk_col, plane, block[plane], tx_size);
-                                    //}
+                                    if (((cm->seq_params.enable_fsc && mbmi->fsc_mode[xd->tree_type == CHROMA_PART] &&
+                                          tx_type.primary_tx == IDTX && plane == PLANE_TYPE_Y) ||
+                                         use_inter_fsc(cm, plane, tx_type.primary_tx, is_inter))) {
+                                        av2_write_coeffs_txb_skip(
+                                            cm, x, w, blk_row, blk_col, plane, block[plane], tx_size);
+                                    } else {
+                                        av2_write_coeffs_txb(cm, x, w, blk_row, blk_col, plane, block[plane], tx_size);
+                                    }
                                 }
 
                                 // Update neighbour arrays: compute cul_level from actual coefficients
@@ -1502,22 +1530,20 @@ static AVM_INLINE void av2_write_coeffs_txb_facade(avm_writer* w, const AV2_COMM
                                    (txb_ctx.dc_sign_ctx << DC_SIGN_CTX_SHIFT));
 
     // code significance and TXB
-    const int     code_rest = av2_write_sig_txtype(cm, x, w, blk_row, blk_col, plane, block, tx_size);
-    const TX_TYPE tx_type   = av2_get_tx_type(
+    const TX_TYPE tx_type = av2_get_tx_type(
         xd, get_plane_type(plane), blk_row, blk_col, tx_size, is_reduced_tx_set_used(cm, get_plane_type(plane)));
+    svt_av2_set_fsc_bob(cm, x, mbmi, plane, block, tx_size, tx_type);
+    const int code_rest = av2_write_sig_txtype(cm, x, w, blk_row, blk_col, plane, block, tx_size);
 
-    //const int is_inter = is_inter_block(mbmi, xd->tree_type);
+    const int is_inter = is_inter_block(mbmi, xd->tree_type);
     if (code_rest) {
-        // if (((cm->seq_params.enable_fsc &&
-        //       mbmi->fsc_mode[xd->tree_type == CHROMA_PART] &&
-        //       get_primary_tx_type(tx_type) == IDTX && plane == PLANE_TYPE_Y) ||
-        //      use_inter_fsc(cm, plane, tx_type, is_inter))) {
-        //   av2_write_coeffs_txb_skip(cm, x, w, blk_row, blk_col, plane, block,
-        //                             tx_size);
-        // } else
-        // {
-        av2_write_coeffs_txb(cm, x, w, blk_row, blk_col, plane, block, tx_size);
-        //}
+        if (((cm->seq_params.enable_fsc && mbmi->fsc_mode[xd->tree_type == CHROMA_PART] && tx_type.primary_tx == IDTX &&
+              plane == PLANE_TYPE_Y) ||
+             use_inter_fsc(cm, plane, tx_type.primary_tx, is_inter))) {
+            av2_write_coeffs_txb_skip(cm, x, w, blk_row, blk_col, plane, block, tx_size);
+        } else {
+            av2_write_coeffs_txb(cm, x, w, blk_row, blk_col, plane, block, tx_size);
+        }
     }
 
     //CHKN
@@ -2243,10 +2269,9 @@ static AVM_INLINE void write_multi_line_mrl(FRAME_CONTEXT* ec_ctx, const MB_MODE
 //   avm_write_symbol(w, dpcm_uv_vert_horz_mode, ec_ctx->dpcm_uv_vert_horz_cdf, 2);
 // }
 
-// static AVM_INLINE void write_fsc_mode(uint8_t fsc_mode, avm_writer *w,
-//                                       avm_cdf_prob *fsc_cdf) {
-//   avm_write_symbol(w, fsc_mode, fsc_cdf, FSC_MODES);
-// }
+static AVM_INLINE void write_fsc_mode(uint8_t fsc_mode, avm_writer* w, avm_cdf_prob* fsc_cdf) {
+    avm_write_symbol(w, fsc_mode, fsc_cdf, FSC_MODES);
+}
 
 static AVM_INLINE void write_cfl_mhccp_switch(FRAME_CONTEXT* ec_ctx, uint8_t cfl_mhccp_switch, avm_writer* w) {
     avm_write_symbol(w, cfl_mhccp_switch, ec_ctx->cfl_mhccp_cdf, CFL_MHCCP_SWITCH_NUM);
@@ -2519,7 +2544,6 @@ static AVM_INLINE void write_intra_uv_mode(MACROBLOCKD* const xd, CFL_ALLOWED_TY
 
 static AVM_INLINE void write_intra_prediction_modes(const AV2_COMMON* const cm, MACROBLOCKD* const xd, int is_keyframe,
                                                     avm_writer* w) {
-    UNUSED(is_keyframe);
     FRAME_CONTEXT*            ec_ctx = xd->tile_ctx;
     const MB_MODE_INFO* const mbmi   = xd->mi[0];
     const PREDICTION_MODE     mode   = mbmi->mode;
@@ -2542,10 +2566,10 @@ static AVM_INLINE void write_intra_prediction_modes(const AV2_COMMON* const cm, 
         write_intra_luma_mode(xd, w);
         //}
 
-        //if (allow_fsc_intra(cm, bsize, mbmi) && xd->tree_type != CHROMA_PART) {
-        //    avm_cdf_prob* fsc_cdf = get_fsc_mode_cdf(xd, bsize, is_keyframe);
-        //    write_fsc_mode(mbmi->fsc_mode[xd->tree_type == CHROMA_PART], w, fsc_cdf);
-        //}
+        if (allow_fsc_intra(cm, bsize, mbmi) && xd->tree_type != CHROMA_PART) {
+            avm_cdf_prob* fsc_cdf = get_fsc_mode_cdf(xd, bsize, is_keyframe);
+            write_fsc_mode(mbmi->fsc_mode[xd->tree_type == CHROMA_PART], w, fsc_cdf);
+        }
 
         // Encoding reference line index
         if (cm->seq_params.enable_mrls && av2_is_directional_mode(mode)) {
