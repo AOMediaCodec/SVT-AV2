@@ -215,6 +215,8 @@ void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_
         xd->mi[0]->use_intrabc[1]                    = 0;
         xd->mi[0]->palette_mode_info.palette_size[0] = 0;
         xd->mi[0]->palette_mode_info.palette_size[1] = 0;
+        xd->mi[0]->fsc_mode[0]                       = 0;
+        xd->mi[0]->fsc_mode[1]                       = 0;
 
         setup_src_planes(pcs, ctx);
 
