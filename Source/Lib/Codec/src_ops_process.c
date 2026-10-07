@@ -421,10 +421,11 @@ static uint8_t tpl_stats_block_mis_log2(const PictureParentControlSet* pcs) {
 
 // Stats normalized per 4x4 on the synthesizer grid
 static void result_model_store(PictureParentControlSet* pcs, const TplStats* tpl_stats_ptr, int32_t ref_idx,
-                               uint32_t mb_origin_x, uint32_t mb_origin_y, uint32_t size) {
+                               const int_mv* ref_mvs, uint32_t mb_origin_x, uint32_t mb_origin_y, uint32_t size) {
     TplDepFrame* tpl_frame = &pcs->pa_me_data->tpl_frame;
     TplDepStats  src_stats;
     memset(&src_stats, 0, sizeof(src_stats));
+    memcpy(src_stats.mv, ref_mvs, sizeof(src_stats.mv));
     src_stats.srcrf_dist      = tpl_stats_ptr->srcrf_dist;
     src_stats.recrf_dist      = tpl_stats_ptr->recrf_dist;
     src_stats.srcrf_rate      = tpl_stats_ptr->srcrf_rate;
@@ -482,10 +483,10 @@ static void tpl_patch_buf(const uint16_t* patch, int size, struct buf_2d* buf) {
     buf->stride                    = TPL_INTER_STRIDE;
 }
 
-// AVM sub-pel search around the full-pel seed (patch centre); returns the refinement in 1/8 pel
+// Sub-pel search around the full-pel MV; returns the refinement in 1/8 pel and its error
 static MV tpl_av2_subpel_search(const AV2_COMMON* cm, MACROBLOCKD* xd, const TplControls* ctrls,
                                 const avm_variance_fn_ptr_t* vfp, const uint16_t* patch, const uint16_t* src,
-                                int size, const SubpelMvLimits* limits) {
+                                int size, const SubpelMvLimits* limits, unsigned int* err) {
     const MV      zero_mv = {0, 0};
     struct buf_2d ref_buf;
     struct buf_2d src_buf;
@@ -513,7 +514,7 @@ static MV tpl_av2_subpel_search(const AV2_COMMON* cm, MACROBLOCKD* xd, const Tpl
     MV           best_mv;
     int          distortion;
     unsigned int sse;
-    av2_find_best_sub_pixel_tree(xd, cm, &params, zero_mv, &best_mv, &distortion, &sse, NULL);
+    *err = (unsigned int)av2_find_best_sub_pixel_tree(xd, cm, &params, zero_mv, &best_mv, &distortion, &sse, NULL);
     return best_mv;
 }
 
@@ -640,6 +641,11 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
 
         PREDICTION_MODE best_intra_mode = DC_PRED;
 
+        int_mv ref_mvs[INTER_REFS_PER_FRAME];
+        for (int ref = 0; ref < INTER_REFS_PER_FRAME; ref++) {
+            ref_mvs[ref].as_int = INVALID_MV;
+        }
+
         TplSrcStats* tpl_src_stats_buffer =
             &pcs->pa_me_data->tpl_src_stats_buffer[(mb_origin_y >> 4) * aligned16_width + (mb_origin_x >> 4)];
 
@@ -694,6 +700,12 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
         if (pcs->tpl_src_data_ready == 0) {
             int64_t inter_cost;
             //Inter Src path
+            // TPL stats grid of this frame, for the neighbour MVs
+            const TplDepFrame* tpl_frame = &pcs->pa_me_data->tpl_frame;
+            const uint8_t      mis_log2  = tpl_stats_block_mis_log2(pcs);
+            const int          mi_row    = mb_origin_y >> MI_SIZE_LOG2;
+            const int          mi_col    = mb_origin_x >> MI_SIZE_LOG2;
+            const int          mi_size   = (int)size >> MI_SIZE_LOG2;
             me_mb_offset = svt_aom_get_me_block_offset(
                 mb_origin_x, mb_origin_y, block_size, pcs->enable_me_8x8, pcs->enable_me_16x16);
             const MeCandidate* me_results       = pcs->pa_me_data->me_results[sb_index];
@@ -710,46 +722,69 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
                 if (ref_grp_idx > 0 && pcs->tpl_data.base_pcs->tpl_valid_pic[ref_grp_idx] == 0) {
                     continue;
                 }
-                x_curr_mv                = (me_cand->mv.x) * 8;
-                y_curr_mv                = (me_cand->mv.y) * 8;
-
                 ref_pic_ptr = (PictureBufferDesc*)pcs->tpl_data.tpl_ref_ds_ptr_array[ref].picture_ptr;
 
-                if (((int)mb_origin_x + (x_curr_mv >> 3)) < -TPL_PAD) {
-                    x_curr_mv = (-TPL_PAD - mb_origin_x) * 8;
+                // Start points: PA-ME, then this reference's TPL MV for the above and left blocks
+                int16_t cand_x[3], cand_y[3];
+                int     cand_count = 0;
+                int_mv  nb_mvs[2];
+                int     nb_count = 0;
+                if (mi_row >= mi_size) {
+                    nb_mvs[nb_count++] = tpl_frame->tpl_stats_ptr[av2_tpl_ptr_pos(
+                        mi_row - mi_size, mi_col, tpl_frame->stride, mis_log2)].mv[ref];
+                }
+                if (mi_col >= mi_size) {
+                    nb_mvs[nb_count++] = tpl_frame->tpl_stats_ptr[av2_tpl_ptr_pos(
+                        mi_row, mi_col - mi_size, tpl_frame->stride, mis_log2)].mv[ref];
+                }
+                for (int c = -1; c < nb_count; c++) {
+                    if (c >= 0 && nb_mvs[c].as_int == INVALID_MV) {
+                        continue;
+                    }
+                    x_curr_mv = c < 0 ? (me_cand->mv.x) * 8 : (int16_t)(GET_MV_RAWPEL(nb_mvs[c].as_mv.col) * 8);
+                    y_curr_mv = c < 0 ? (me_cand->mv.y) * 8 : (int16_t)(GET_MV_RAWPEL(nb_mvs[c].as_mv.row) * 8);
+                    // Same full-pel start, same result
+                    int dup = 0;
+                    for (int i = 0; i < cand_count; i++) {
+                        dup |= cand_x[i] == x_curr_mv && cand_y[i] == y_curr_mv;
+                    }
+                    if (!dup) {
+                        cand_x[cand_count]   = x_curr_mv;
+                        cand_y[cand_count++] = y_curr_mv;
+                    }
                 }
 
-                if (((int)mb_origin_x + (int)bsize + (x_curr_mv >> 3)) > (TPL_PAD + (int)ref_pic_ptr->max_width - 1)) {
-                    x_curr_mv = ((TPL_PAD + ref_pic_ptr->max_width - 1) - (mb_origin_x + bsize)) * 8;
+                // Perform sub-pel search from each start point; the candidate with the lowest error wins. A +/-2 pel range keeps
+                // the search and filter taps within the patch margin (the patch load clamps to the padded reference).
+                const SubpelMvLimits limits    = {.col_min = -16, .col_max = 16, .row_min = -16, .row_max = 16};
+                int                  best_cand = 0;
+                MV                   rel_mv    = {0, 0};
+                unsigned int         best_err  = UINT32_MAX;
+                for (int i = 0; i < cand_count; i++) {
+                    tpl_load_ref_patch(ref_pic_ptr,
+                                       (int)mb_origin_x + (cand_x[i] >> 3),
+                                       (int)mb_origin_y + (cand_y[i] >> 3),
+                                       size,
+                                       patch);
+                    unsigned int err;
+                    const MV     rel = tpl_av2_subpel_search(
+                        pcs->av2_cm, tpl_xd, &pcs->tpl_ctrls, vfp, patch, src16, size, &limits, &err);
+                    if (err < best_err) {
+                        best_err  = err;
+                        best_cand = i;
+                        rel_mv    = rel;
+                    }
                 }
-
-                if (((int)mb_origin_y + (y_curr_mv >> 3)) < -TPL_PAD) {
-                    y_curr_mv = (-TPL_PAD - mb_origin_y) * 8;
+                if (best_cand != cand_count - 1) {
+                    tpl_load_ref_patch(ref_pic_ptr,
+                                       (int)mb_origin_x + (cand_x[best_cand] >> 3),
+                                       (int)mb_origin_y + (cand_y[best_cand] >> 3),
+                                       size,
+                                       patch);
                 }
-
-                if (((int)mb_origin_y + (int)bsize + (y_curr_mv >> 3)) > (TPL_PAD + (int)ref_pic_ptr->max_height - 1)) {
-                    y_curr_mv = ((TPL_PAD + ref_pic_ptr->max_height - 1) - (mb_origin_y + bsize)) * 8;
-                }
-
-                Mv best_mv = {{x_curr_mv, y_curr_mv}};
-
-                tpl_load_ref_patch(
-                    ref_pic_ptr, (int)mb_origin_x + (x_curr_mv >> 3), (int)mb_origin_y + (y_curr_mv >> 3), size, patch);
-                MV rel_mv = {0, 0};
-                if (pcs->tpl_ctrls.subpel_depth != FULL_PEL) {
-                    // AVM sub-pel search, kept inside the full-pel clamp above
-                    SubpelMvLimits limits;
-                    limits.col_min = AOMMAX(-16, (-TPL_PAD - (int)mb_origin_x) * 8 - x_curr_mv);
-                    limits.col_max = AOMMIN(
-                        16, ((TPL_PAD + (int)ref_pic_ptr->max_width - 1) - ((int)mb_origin_x + bsize)) * 8 - x_curr_mv);
-                    limits.row_min = AOMMAX(-16, (-TPL_PAD - (int)mb_origin_y) * 8 - y_curr_mv);
-                    limits.row_max = AOMMIN(
-                        16, ((TPL_PAD + (int)ref_pic_ptr->max_height - 1) - ((int)mb_origin_y + bsize)) * 8 - y_curr_mv);
-                    rel_mv = tpl_av2_subpel_search(
-                        pcs->av2_cm, tpl_xd, &pcs->tpl_ctrls, vfp, patch, src16, size, &limits);
-                    best_mv.x += rel_mv.col;
-                    best_mv.y += rel_mv.row;
-                }
+                Mv best_mv = {{cand_x[best_cand] + rel_mv.col, cand_y[best_cand] + rel_mv.row}};
+                ref_mvs[ref].as_mv.row = best_mv.y;
+                ref_mvs[ref].as_mv.col = best_mv.x;
 
                 // Prediction: AVM filter for sub-pel, else straight from the patch
                 const uint16_t* pred;
@@ -903,7 +938,7 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
         }
 
         // Motion flow dependency dispenser.
-        result_model_store(pcs, &tpl_stats, ref_idx, mb_origin_x, mb_origin_y, size);
+        result_model_store(pcs, &tpl_stats, ref_idx, ref_mvs, mb_origin_x, mb_origin_y, size);
     }
 }
 
