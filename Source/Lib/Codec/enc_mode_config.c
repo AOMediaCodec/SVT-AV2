@@ -3686,8 +3686,7 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level) {
 }
 
 // Get the nic_level used for each preset (to be passed to setting function: svt_aom_set_nic_controls())
-uint8_t svt_aom_get_nic_level_default(EncMode enc_mode, uint8_t is_base, uint8_t sc_class1) {
-    (void)sc_class1;
+uint8_t svt_aom_get_nic_level_default(EncMode enc_mode, uint8_t is_base) {
     uint8_t nic_level;
     if (enc_mode <= ENC_M1) {
         nic_level = is_base ? 4 : 6;
@@ -5681,12 +5680,7 @@ uint8_t svt_aom_get_refmvbank_level(EncMode enc_mode) {
     return refmvbank_level;
 }
 
-uint8_t svt_aom_get_update_cdf_level_default(EncMode enc_mode, SliceType is_islice, uint8_t is_base,
-                                             uint8_t sc_class1) {
-    (void)is_islice;
-    (void)is_base;
-    (void)sc_class1;
-
+uint8_t svt_aom_get_update_cdf_level_default(EncMode enc_mode) {
     uint8_t update_cdf_level;
     if (enc_mode <= ENC_M0) {
         update_cdf_level = 1;
@@ -5858,7 +5852,6 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     const uint8_t            is_base            = ppcs->temporal_layer_index == 0;
     const ResolutionRange    input_resolution   = ppcs->input_resolution;
     const uint8_t            is_islice          = pcs->slice_type == I_SLICE;
-    const uint8_t            sc_class1          = ppcs->sc_class1;
     const uint8_t            sc_class2          = ppcs->sc_class2;
     const uint8_t            fast_decode        = scs->static_config.fast_decode;
     const bool               transition_present = (ppcs->transition_present == 1);
@@ -5884,7 +5877,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     }
     mfmv_controls(pcs, mfmv_level);
 
-    uint8_t update_cdf_level = svt_aom_get_update_cdf_level_default(enc_mode, is_islice, is_base, sc_class1);
+    uint8_t update_cdf_level = svt_aom_get_update_cdf_level_default(enc_mode);
     set_cdf_controls(pcs, update_cdf_level);
     //if (pcs->cdf_ctrl.enabled) { xd->tile_ctx is wired to ec_ctx_array unconditionally
     const uint16_t picture_sb_w = ppcs->picture_sb_width;
@@ -6053,7 +6046,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     frm_hdr->tx_mode                    = (pcs->txs_level) ? TX_MODE_SELECT : TX_MODE_LARGEST;
     pcs->ppcs->av2_cm->features.tx_mode = frm_hdr->tx_mode;
     // Set the level for nic
-    pcs->nic_level = svt_aom_get_nic_level_default(enc_mode, is_base, sc_class1);
+    pcs->nic_level = svt_aom_get_nic_level_default(enc_mode, is_base);
 
     // Set the level for MD ME refinement
     if (enc_mode <= ENC_M1) {
