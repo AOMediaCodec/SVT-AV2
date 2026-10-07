@@ -1028,4 +1028,11 @@ INSTANTIATE_TEST_SUITE_P(
                        ::testing::Values(avm_highbd_subtract_block_sse2)));
 #endif  // ARCH_X86_64
 
+#ifdef ARCH_AARCH64
+INSTANTIATE_TEST_SUITE_P(
+    NEON, AvmHighbdSubtractBlockTest,
+    ::testing::Combine(::testing::Range(BLOCK_4X4, BLOCK_SIZES_ALL),
+                       ::testing::Values(avm_highbd_subtract_block_neon)));
+#endif  // ARCH_AARCH64
+
 }  // namespace

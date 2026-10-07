@@ -20,8 +20,9 @@ target_sources(
   PUBLIC av1_inv_txfm_neon.c
   PUBLIC av1_inv_txfm_neon.c
   PUBLIC av1_quantize_neon.c
-  PUBLIC avm_encodetxb_neon.c
   PUBLIC av2_highbd_cwp_convolve_neon.c
+  PUBLIC avm_encodetxb_neon.c
+  PUBLIC avm_highbd_subtract_block_neon.c
   PUBLIC blend_a64_mask_neon.c
   PUBLIC block_error_neon.c
   PUBLIC cdef_block_neon.c
