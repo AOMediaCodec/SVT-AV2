@@ -42,7 +42,6 @@
 #include "av2/encoder/reconinter_enc.h"
 #include "recon_intra.h"
 
-
 #define MAX_TPL_MODE 3
 #if AVM_TPL_Q
 #define TPL_RATE_SCALE_LOG2 TPL_DEP_COST_SCALE_LOG2
@@ -51,10 +50,10 @@
 #endif
 #define MAX_TPL_SIZE 32
 #define MAX_TPL_SAMPLES_PER_BLOCK MAX_TPL_SIZE* MAX_TPL_SIZE
-static uint32_t size_array[MAX_TPL_MODE] = { 16, 32, 64 };
-static uint32_t blk_start_array[MAX_TPL_MODE] = { 5, 1, 0 };
-static uint32_t blk_end_array[MAX_TPL_MODE] = { 20, 4, 0 };
-static TxSize   tx_size_array[MAX_TPL_MODE] = { SV1_TX_16X16, SV1_TX_32X32, SV1_TX_64X64 };
+static uint32_t size_array[MAX_TPL_MODE]      = {16, 32, 64};
+static uint32_t blk_start_array[MAX_TPL_MODE] = {5, 1, 0};
+static uint32_t blk_end_array[MAX_TPL_MODE]   = {20, 4, 0};
+static TxSize   tx_size_array[MAX_TPL_MODE]   = {SV1_TX_16X16, SV1_TX_32X32, SV1_TX_64X64};
 
 #define TPL_INTER_MARGIN 8
 #define TPL_INTER_STRIDE (MAX_TPL_SIZE + 2 * TPL_INTER_MARGIN)
@@ -383,8 +382,8 @@ static const MACROBLOCKD tpl_intra_xd_hbd = {.mi = &tpl_intra_mi, .bd = 10};
 
 // AV2 intra prediction; above/left: [0] top-left, then 2 * size samples (top-right / bottom-left padded)
 static void tpl_av2_intra_pred(const AV2_COMMON* cm, int bd, PREDICTION_MODE mode, TxSize tx_size, uint32_t org_x,
-                               uint32_t org_y, uint32_t pic_width, uint32_t pic_height, uint16_t* above,
-                               uint16_t* left, uint16_t* dst, int dst_stride) {
+                               uint32_t org_y, uint32_t pic_width, uint32_t pic_height, uint16_t* above, uint16_t* left,
+                               uint16_t* dst, int dst_stride) {
     const TX_SIZE avm_tx_size = (TX_SIZE)tx_size;
     const int     size        = tx_size_wide[avm_tx_size];
     const int     p_angle     = av2_is_directional_mode(mode) ? mode_to_angle_map[mode] : 0;
@@ -444,8 +443,13 @@ static void result_model_store(PictureParentControlSet* pcs, const TplStats* tpl
         tpl_model_store(cell, 0, 0, convert_length_to_bsize(size), 0, &src_stats, 2);
         return;
     }
-    tpl_model_store(
-        tpl_frame->tpl_stats_ptr, mi_row, mi_col, convert_length_to_bsize(size), tpl_frame->stride, &src_stats, mis_log2);
+    tpl_model_store(tpl_frame->tpl_stats_ptr,
+                    mi_row,
+                    mi_col,
+                    convert_length_to_bsize(size),
+                    tpl_frame->stride,
+                    &src_stats,
+                    mis_log2);
 }
 
 // Reset the frame's TPL stats; ref_map_index maps its refs into the TPL group
@@ -485,8 +489,8 @@ static void tpl_patch_buf(const uint16_t* patch, int size, struct buf_2d* buf) {
 
 // Sub-pel search around the full-pel MV; returns the refinement in 1/8 pel and its error
 static MV tpl_av2_subpel_search(const AV2_COMMON* cm, MACROBLOCKD* xd, const TplControls* ctrls,
-                                const avm_variance_fn_ptr_t* vfp, const uint16_t* patch, const uint16_t* src,
-                                int size, const SubpelMvLimits* limits, unsigned int* err) {
+                                const avm_variance_fn_ptr_t* vfp, const uint16_t* patch, const uint16_t* src, int size,
+                                const SubpelMvLimits* limits, unsigned int* err) {
     const MV      zero_mv = {0, 0};
     struct buf_2d ref_buf;
     struct buf_2d src_buf;
@@ -498,18 +502,18 @@ static MV tpl_av2_subpel_search(const AV2_COMMON* cm, MACROBLOCKD* xd, const Tpl
 
     SUBPEL_MOTION_SEARCH_PARAMS params;
     memset(&params, 0, sizeof(params));
-    params.forced_stop                     = ctrls->subpel_depth;
-    params.iters_per_step                  = 2;
-    params.mv_limits                       = *limits;
-    params.mv_cost_params.ref_mv           = &zero_mv;
-    params.mv_cost_params.mv_cost_type     = MV_COST_NONE;
-    params.mv_cost_params.pb_mv_precision  = MV_PRECISION_ONE_EIGHTH_PEL;
-    params.var_params.vfp                  = vfp;
-    params.var_params.subpel_search_type   = ctrls->subpel_search_type;
-    params.var_params.w                    = size;
-    params.var_params.h                    = size;
-    params.var_params.ms_buffers.ref       = &ref_buf;
-    params.var_params.ms_buffers.src       = &src_buf;
+    params.forced_stop                    = ctrls->subpel_depth;
+    params.iters_per_step                 = 2;
+    params.mv_limits                      = *limits;
+    params.mv_cost_params.ref_mv          = &zero_mv;
+    params.mv_cost_params.mv_cost_type    = MV_COST_NONE;
+    params.mv_cost_params.pb_mv_precision = MV_PRECISION_ONE_EIGHTH_PEL;
+    params.var_params.vfp                 = vfp;
+    params.var_params.subpel_search_type  = ctrls->subpel_search_type;
+    params.var_params.w                   = size;
+    params.var_params.h                   = size;
+    params.var_params.ms_buffers.ref      = &ref_buf;
+    params.var_params.ms_buffers.src      = &src_buf;
 
     MV           best_mv;
     int          distortion;
@@ -594,7 +598,8 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
     mb_plane.dequant_QTX     = dequants->y_dequant_qtx[qIndex];
 
     struct scale_factors sf;
-    av2_setup_scale_factors_for_frame(&sf, pcs->aligned_width, pcs->aligned_height, pcs->aligned_width, pcs->aligned_height);
+    av2_setup_scale_factors_for_frame(
+        &sf, pcs->aligned_width, pcs->aligned_height, pcs->aligned_width, pcs->aligned_height);
     const avm_variance_fn_ptr_t* vfp = svt_get_avm_vfp(size == 32 ? BLOCK_32X32 : BLOCK_16X16, bd);
     // Read by sub-pel search
     tpl_xd->bd                         = bd;
@@ -606,8 +611,7 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
 
     const uint8_t disable_intra_pred = (pcs->tpl_ctrls.disable_intra_pred_nref &&
                                         (pcs->temporal_layer_index == pcs->hierarchical_levels));
-    const uint8_t intra_dc_sad_path  = pcs->tpl_ctrls.use_sad_in_src_search &&
-        pcs->tpl_ctrls.intra_mode_end == DC_PRED;
+    const uint8_t intra_dc_sad_path  = pcs->tpl_ctrls.use_sad_in_src_search && pcs->tpl_ctrls.intra_mode_end == DC_PRED;
 
     const uint8_t intra_use_recon_neighbours = pcs->tpl_ctrls.intra_use_recon_neighbours;
 
@@ -651,8 +655,13 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
 
         int64_t best_inter_cost = INT64_MAX;
         int64_t best_intra_cost = INT64_MAX;
-        // Intra search; redone in every TPL group since TPL-recon neighbours change per group
-        if (!disable_intra_pred) {
+        // Intra search: redone in every TPL group with recon neighbours (they change per group); with source
+        // neighbours later groups reuse the first result
+        if (!intra_use_recon_neighbours && pcs->tpl_src_data_ready) {
+            best_intra_cost = tpl_src_stats_buffer->best_intra_cost;
+            best_intra_mode = tpl_src_stats_buffer->best_intra_mode;
+            best_mode       = (uint8_t)best_intra_mode;
+        } else if (!disable_intra_pred) {
             tpl_intra_neighbors(intra_use_recon_neighbours ? recon_pic : src_pic,
                                 mb_origin_x,
                                 mb_origin_y,
@@ -730,12 +739,14 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
                 int_mv  nb_mvs[2];
                 int     nb_count = 0;
                 if (mi_row >= mi_size) {
-                    nb_mvs[nb_count++] = tpl_frame->tpl_stats_ptr[av2_tpl_ptr_pos(
-                        mi_row - mi_size, mi_col, tpl_frame->stride, mis_log2)].mv[ref];
+                    nb_mvs[nb_count++] =
+                        tpl_frame->tpl_stats_ptr[av2_tpl_ptr_pos(mi_row - mi_size, mi_col, tpl_frame->stride, mis_log2)]
+                            .mv[ref];
                 }
                 if (mi_col >= mi_size) {
-                    nb_mvs[nb_count++] = tpl_frame->tpl_stats_ptr[av2_tpl_ptr_pos(
-                        mi_row, mi_col - mi_size, tpl_frame->stride, mis_log2)].mv[ref];
+                    nb_mvs[nb_count++] =
+                        tpl_frame->tpl_stats_ptr[av2_tpl_ptr_pos(mi_row, mi_col - mi_size, tpl_frame->stride, mis_log2)]
+                            .mv[ref];
                 }
                 for (int c = -1; c < nb_count; c++) {
                     if (c >= 0 && nb_mvs[c].as_int == INVALID_MV) {
@@ -782,7 +793,7 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
                                        size,
                                        patch);
                 }
-                Mv best_mv = {{cand_x[best_cand] + rel_mv.col, cand_y[best_cand] + rel_mv.row}};
+                Mv best_mv             = {{cand_x[best_cand] + rel_mv.col, cand_y[best_cand] + rel_mv.row}};
                 ref_mvs[ref].as_mv.row = best_mv.y;
                 ref_mvs[ref].as_mv.col = best_mv.x;
 
@@ -862,6 +873,7 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
         if (scs->tpl_lad_mg > 0) {
             tpl_src_stats_buffer->best_mode       = best_mode;
             tpl_src_stats_buffer->best_intra_mode = best_intra_mode;
+            tpl_src_stats_buffer->best_intra_cost = best_intra_cost;
         }
 
         //Recon path
@@ -931,7 +943,7 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
 
         tpl_stats.recrf_dist = AOMMAX(tpl_stats.srcrf_dist, tpl_stats.recrf_dist);
         tpl_stats.recrf_rate = AOMMAX(tpl_stats.srcrf_rate, tpl_stats.recrf_rate);
-        int32_t ref_idx = -1;
+        int32_t ref_idx      = -1;
         if (pcs->tpl_data.tpl_slice_type != I_SLICE && best_rf_idx != -1) {
             tpl_stats.mv = final_best_mv;
             ref_idx      = best_rf_idx;
@@ -1098,29 +1110,28 @@ static void tpl_mc_flow_dispenser(EncodeContext* enc_ctx, SequenceControlSet* sc
     qIndex                       = AOMMIN(max_qindex, qIndex);
 
 #if !AVM_TPL_Q
-	static const double delta_rate_new[7][6] = {
-		{1.0, 1.0, 1.0, 1.0, 1.0, 1.0}, // 1L
-		{0.6, 1.0, 1.0, 1.0, 1.0, 1.0}, // 2L
-		{0.6, 0.8, 1.0, 1.0, 1.0, 1.0}, // 3L
-		{0.6, 0.8, 0.9, 1.0, 1.0, 1.0}, // 4L
-		{0.35, 0.6, 0.8, 0.9, 1.0, 1.0}, //5L
-		{0.35, 0.6, 0.8, 0.9, 0.95, 1.0} //6L
-	};
-	double q_val;
-	q_val = svt_av2_convert_qindex_to_q(qIndex, bit_depth);
-	int32_t delta_qindex;
-	if (pcs->tpl_data.tpl_slice_type == I_SLICE) {
-		delta_qindex = svt_av2_compute_qdelta(q_val, q_val * 0.25, 0, max_qindex, bit_depth);
-	}
-	else {
-		delta_qindex = svt_av2_compute_qdelta(
-			q_val,
-			q_val * delta_rate_new[pcs->hierarchical_levels][pcs->tpl_data.tpl_temporal_layer_index],
-			0,
-			max_qindex,
-			bit_depth);
-	}
-	qIndex = (qIndex + delta_qindex);
+    static const double delta_rate_new[7][6] = {
+        {1.0, 1.0, 1.0, 1.0, 1.0, 1.0}, // 1L
+        {0.6, 1.0, 1.0, 1.0, 1.0, 1.0}, // 2L
+        {0.6, 0.8, 1.0, 1.0, 1.0, 1.0}, // 3L
+        {0.6, 0.8, 0.9, 1.0, 1.0, 1.0}, // 4L
+        {0.35, 0.6, 0.8, 0.9, 1.0, 1.0}, //5L
+        {0.35, 0.6, 0.8, 0.9, 0.95, 1.0} //6L
+    };
+    double q_val;
+    q_val = svt_av2_convert_qindex_to_q(qIndex, bit_depth);
+    int32_t delta_qindex;
+    if (pcs->tpl_data.tpl_slice_type == I_SLICE) {
+        delta_qindex = svt_av2_compute_qdelta(q_val, q_val * 0.25, 0, max_qindex, bit_depth);
+    } else {
+        delta_qindex = svt_av2_compute_qdelta(
+            q_val,
+            q_val * delta_rate_new[pcs->hierarchical_levels][pcs->tpl_data.tpl_temporal_layer_index],
+            0,
+            max_qindex,
+            bit_depth);
+    }
+    qIndex = (qIndex + delta_qindex);
 #endif
 
     const int rdmult = av2_compute_rd_mult_based_on_qindex_bit_depth(
@@ -1229,8 +1240,8 @@ void svt_aom_generate_r0beta(PictureParentControlSet* pcs) {
     for (int row = 0; row < cm->mi_rows; row += step) {
         for (int col = 0; col < mi_cols_sr; col += col_step_sr) {
             const TplDepStats* tpl_stats_ptr =
-                &pcs->pa_me_data->tpl_frame.tpl_stats_ptr[(row >> shift) * pcs->pa_me_data->tpl_frame.stride +
-                                                          (col >> shift)];
+                &pcs->pa_me_data->tpl_frame
+                     .tpl_stats_ptr[(row >> shift) * pcs->pa_me_data->tpl_frame.stride + (col >> shift)];
             int64_t mc_dep_delta = RDCOST(
                 pcs->pa_me_data->base_rdmult, tpl_stats_ptr->mc_dep_rate, tpl_stats_ptr->mc_dep_dist);
             recrf_dist_base_sum += tpl_stats_ptr->recrf_dist;
@@ -1530,7 +1541,8 @@ static SvtErrorType tpl_mc_flow(EncodeContext* enc_ctx, SequenceControlSet* scs,
                 for (int col = 0; col < mi_cols_sr; col += step) {
                     const TplDepStats* tpl_stats_ptr =
                         &pcs_ptr_tmp->pa_me_data->tpl_frame
-                             .tpl_stats_ptr[(row >> shift) * pcs_ptr_tmp->pa_me_data->tpl_frame.stride + (col >> shift)];
+                             .tpl_stats_ptr[(row >> shift) * pcs_ptr_tmp->pa_me_data->tpl_frame.stride +
+                                            (col >> shift)];
                     int64_t mc_dep_delta = RDCOST(
                         pcs->pa_me_data->base_rdmult, tpl_stats_ptr->mc_dep_rate, tpl_stats_ptr->mc_dep_dist);
                     intra_cost_base += (tpl_stats_ptr->recrf_dist << RDDIV_BITS);
