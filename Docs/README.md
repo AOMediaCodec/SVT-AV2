@@ -23,6 +23,7 @@
 - [Compound Mode Prediction Appendix](Appendix-Compound-Mode-Prediction.md)
 - [Deblocking Loop Filter (LF) Appendix](Appendix-DLF.md)
 - [Film Grain Synthesis](Appendix-Film-Grain-Synthesis.md)
+- [Forward Skip Coding Appendix](Appendix-Forward-Skip-Coding.md)
 - [Global Motion Appendix](Appendix-Global-Motion.md)
 - [Intra Block Copy Appendix](Appendix-Intra-Block-Copy.md)
 - [Local Warped Motion appendix](Appendix-Local-Warped-Motion.md)
