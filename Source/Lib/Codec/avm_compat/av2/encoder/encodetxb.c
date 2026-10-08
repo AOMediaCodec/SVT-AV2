@@ -787,8 +787,6 @@ void av2_write_coeffs_txb_skip(const AV2_COMMON *const cm, MACROBLOCK *const x,
   av2_txb_init_levels_signs(tcoeff, width, height, levels_buf, signs_buf);
   uint8_t *const levels = set_levels(levels_buf, width);
   int8_t *const signs = set_signs(signs_buf, width);
-  // const SCAN_ORDER *const scan_order = get_scan(tx_size, tx_type);
-  // changed call: SVT TX_TYPE is a union; get_scan() takes the primary tx type
   const SCAN_ORDER *const scan_order = get_scan(tx_size, tx_type.primary_tx);
   const int16_t *const scan = scan_order->scan;
   const int bwl = get_txb_bwl(tx_size);
@@ -1534,8 +1532,6 @@ static AVM_FORCE_INLINE int warehouse_efficients_txb_skip(
   const int bwl = get_txb_bwl(tx_size);
   const int width = get_txb_wide(tx_size);
   const int height = get_txb_high(tx_size);
-  // const SCAN_ORDER *const scan_order = get_scan(tx_size, tx_type);
-  // changed call: SVT TX_TYPE is a union; get_scan() takes the primary tx type
   const SCAN_ORDER *const scan_order = get_scan(tx_size, tx_type.primary_tx);
   const int16_t *const scan = scan_order->scan;
   uint8_t levels_buf[TX_PAD_2D];
@@ -1553,8 +1549,6 @@ static AVM_FORCE_INLINE int warehouse_efficients_txb_skip(
   const int is_fsc = ((cm->seq_params.enable_fsc &&
                        xd->mi[0]->fsc_mode[xd->tree_type == CHROMA_PART] &&
                        plane == PLANE_TYPE_Y) ||
-                      // use_inter_fsc(cm, plane, tx_type, is_inter));
-                      // changed call: SVT use_inter_fsc() takes the primary tx type (TX_TYPE is a union)
                       use_inter_fsc(cm, plane, tx_type.primary_tx, is_inter));
   cost += get_tx_type_cost(x, xd, plane, tx_size, tx_type, reduced_tx_set_used,
                            eob, bob_code, is_fsc);
@@ -2042,13 +2036,6 @@ int av2_cost_coeffs_txb(const AV2_COMMON* cm, const MACROBLOCK* x, const int pla
         plane == PLANE_TYPE_Y && ph_allowed_tx_types[tx_type.primary_tx] && (eob > PHTHRESH);
 
     const MB_MODE_INFO *mbmi = xd->mi[0];
-    // if (((cm->seq_params.enable_fsc &&
-    //       mbmi->fsc_mode[xd->tree_type == CHROMA_PART] &&
-    //       get_primary_tx_type(tx_type) == IDTX && plane == PLANE_TYPE_Y) ||
-    //      use_inter_fsc(cm, plane, tx_type,
-    //                    is_inter_block(mbmi, xd->tree_type)))) {
-    // changed call: SVT TX_TYPE is a union; get_primary_tx_type(x) -> x.primary_tx, and use_inter_fsc() takes the
-    // primary tx type
     if (((cm->seq_params.enable_fsc &&
           mbmi->fsc_mode[xd->tree_type == CHROMA_PART] &&
           tx_type.primary_tx == IDTX && plane == PLANE_TYPE_Y) ||
@@ -3429,12 +3416,6 @@ static AVM_FORCE_INLINE bool parity_hide_tb(const int eob, const int16_t* scan, 
  Helper function to aid coefficient optimization over the quantized coefficient
  samples when the transform type is 2D IDTX. See av2_optimize_fsc(...).
  */
-// Original AVM signature:
-//int av2_optimize_fsc_block(const struct AV2_COMP *cpi, MACROBLOCK *x, int plane,
-//                           int block, TX_SIZE tx_size, TX_TYPE tx_type,
-//                           const TXB_CTX *const txb_ctx, int *rate_cost,
-//                           int sharpness);
-// changed signature: dropped `const struct AV2_COMP *cpi`, added `const AV2_COMMON *cm`.
 // SVT does not port AV2_COMP. SVT-side hard constants inlined:
 //   cpi->common                  -> cm (passed in)
 //   cpi->oxcf.q_cfg.aq_mode      -> NO_AQ        (VARIANCE_AQ branch commented)
@@ -3446,8 +3427,6 @@ int av2_optimize_fsc_block(const AV2_COMMON *cm, MACROBLOCK *x, int plane,
   MACROBLOCKD *xd = &x->e_mbd;
   const struct macroblock_plane *p = &x->plane[plane];
   const SCAN_ORDER *scan_order =
-      // get_scan(tx_size, get_primary_tx_type(tx_type));
-      // changed call: SVT TX_TYPE is a union; get_scan() takes the primary tx type
       get_scan(tx_size, tx_type.primary_tx);
   const int16_t *scan = scan_order->scan;
   const int shift = av2_get_tx_scale(tx_size);
@@ -3457,15 +3436,12 @@ int av2_optimize_fsc_block(const AV2_COMMON *cm, MACROBLOCK *x, int plane,
   int hr_level_avg = 0;
   const int32_t *dequant = p->dequant_QTX;
   const qm_val_t *iqmatrix =
-      // av2_get_iqmatrix(&cpi->common.quant_params, xd, plane, tx_size, tx_type);
-      // changed call: cpi->common -> cm; SVT av2_get_iqmatrix() takes the primary tx type
       av2_get_iqmatrix(&cm->quant_params, xd, plane, tx_size, tx_type.primary_tx);
   const int block_offset = BLOCK_OFFSET(block);
   tran_low_t *qcoeff = p->qcoeff + block_offset;
   tran_low_t *dqcoeff = p->dqcoeff + block_offset;
   const tran_low_t *tcoeff = p->coeff + block_offset;
   const CoeffCosts *coeff_costs = x->coeff_costs;
-  // const AV2_COMMON *cm = &cpi->common;  (cm is a parameter in SVT)
   const PLANE_TYPE plane_type = get_plane_type(plane);
   const TX_SIZE txs_ctx = get_txsize_entropy_ctx(tx_size);
   const MB_MODE_INFO *mbmi = xd->mi[0];
@@ -3476,8 +3452,6 @@ int av2_optimize_fsc_block(const AV2_COMMON *cm, MACROBLOCK *x, int plane,
   const int is_fsc = ((cm->seq_params.enable_fsc &&
                        xd->mi[0]->fsc_mode[xd->tree_type == CHROMA_PART] &&
                        plane == PLANE_TYPE_Y) ||
-                      // use_inter_fsc(&cpi->common, plane, tx_type, is_inter));
-                      // changed call: cpi->common -> cm; SVT use_inter_fsc() takes the primary tx type (TX_TYPE is a union)
                       use_inter_fsc(cm, plane, tx_type.primary_tx, is_inter));
   const LV_MAP_COEFF_COST *txb_costs =
       &coeff_costs->coeff_costs[txs_ctx][plane_type];

@@ -323,11 +323,6 @@ void av2_subtract_plane(MACROBLOCK *x, BLOCK_SIZE plane_bsize, int plane,
 //    EOB=0, otherwise moves the first position index closer to the end of block by
 //    shrinking the number of coefficient samples to be encoded.
 // */
-// Original AVM signature:
-// int av2_optimize_fsc(const struct AV2_COMP *cpi, MACROBLOCK *x, int plane,
-//                      int block, TX_SIZE tx_size, TX_TYPE tx_type,
-//                      const TXB_CTX *const txb_ctx, int *rate_cost) {
-// changed signature: dropped `const struct AV2_COMP *cpi`, added `const AV2_COMMON *cm`.
 // SVT does not port AV2_COMP. SVT-side hard constants inlined:
 //   cpi->optimize_seg_arr[*]      -> true (RDOQ enabled for all segments)
 //   cpi->oxcf.algo_cfg.sharpness  -> 0
@@ -927,7 +922,7 @@ static void encode_block(ModeDecisionContext* md_ctx, int plane, int block, int 
                 a,
                 l,
                 &txb_ctx_search,
-                /*0*/ mbmi->fsc_mode[xd->tree_type == CHROMA_PART] && cm->seq_params.enable_fsc);
+                mbmi->fsc_mode[xd->tree_type == CHROMA_PART] && cm->seq_params.enable_fsc);
             RD_STATS tx_rd_stats;
             int      coeffs_available = 0;
             search_tx_type(cm,
@@ -1060,11 +1055,7 @@ static void encode_block(ModeDecisionContext* md_ctx, int plane, int block, int 
     if (quant_param.use_optimize_b && do_trellis && !svt_reuse_uv) {
       TXB_CTX txb_ctx;
       get_txb_ctx(plane_bsize, tx_size, plane, a, l, &txb_ctx,
-                  /*0*/ mbmi->fsc_mode[xd->tree_type == CHROMA_PART] && cm->seq_params.enable_fsc);
-      //   if (fsc_mode)
-      //     av2_optimize_fsc(args->cpi, x, plane, block, tx_size, tx_type, &txb_ctx,
-      //                      &dummy_rate_cost);
-      //   else
+                  mbmi->fsc_mode[xd->tree_type == CHROMA_PART] && cm->seq_params.enable_fsc);
       // changed signature: dropped `const struct AV2_COMP *cpi` (args->cpi), added `const AV2_COMMON *cm`.
       if (fsc_mode)
         av2_optimize_fsc(cm, x, plane, block, tx_size, tx_type, &txb_ctx,
@@ -1629,7 +1620,7 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
                 a,
                 l,
                 &txb_ctx_search,
-                /*0*/ mbmi->fsc_mode[xd->tree_type == CHROMA_PART] && cm->seq_params.enable_fsc);
+                mbmi->fsc_mode[xd->tree_type == CHROMA_PART] && cm->seq_params.enable_fsc);
             RD_STATS tx_rd_stats;
             int      coeffs_available = 0;
             search_tx_type(cm,
@@ -1714,11 +1705,7 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
         if (quant_param.use_optimize_b && do_trellis) {
             TXB_CTX txb_ctx;
             get_txb_ctx(plane_bsize, tx_size, plane, a, l, &txb_ctx,
-                        /*0*/ mbmi->fsc_mode[xd->tree_type == CHROMA_PART] && cm->seq_params.enable_fsc);
-            //   if (fsc_mode)
-            //     av2_optimize_fsc(args->cpi, x, plane, block, tx_size, tx_type, &txb_ctx,
-            //                      &dummy_rate_cost);
-            //   else
+                        mbmi->fsc_mode[xd->tree_type == CHROMA_PART] && cm->seq_params.enable_fsc);
             // changed signature: dropped `const struct AV2_COMP *cpi` (args->cpi), added `const AV2_COMMON *cm`.
             if (fsc_mode)
                 av2_optimize_fsc(cm, x, plane, block, tx_size, tx_type, &txb_ctx, &dummy_rate_cost);
@@ -1746,11 +1733,7 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
             if (quant_param.use_optimize_b && do_trellis) {
                 TXB_CTX txb_ctx;
                 get_txb_ctx(plane_bsize, tx_size, plane, a, l, &txb_ctx,
-                            /*0*/ mbmi->fsc_mode[xd->tree_type == CHROMA_PART] && cm->seq_params.enable_fsc);
-                //   if (fsc_mode)
-                //     av2_optimize_fsc(args->cpi, x, plane, block, tx_size, tx_type,
-                //                      &txb_ctx, &dummy_rate_cost);
-                //   else
+                            mbmi->fsc_mode[xd->tree_type == CHROMA_PART] && cm->seq_params.enable_fsc);
                 // changed signature: dropped `const struct AV2_COMP *cpi` (args->cpi), added `const AV2_COMMON *cm`.
                 if (fsc_mode)
                     av2_optimize_fsc(cm, x, plane, block, tx_size, tx_type, &txb_ctx, &dummy_rate_cost);
@@ -1777,7 +1760,7 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
         if (!quant_param.use_optimize_b) {
             TXB_CTX txb_ctx;
             get_txb_ctx(plane_bsize, tx_size, plane, a, l, &txb_ctx,
-                        /*0*/ mbmi->fsc_mode[xd->tree_type == CHROMA_PART] && cm->seq_params.enable_fsc);
+                        mbmi->fsc_mode[xd->tree_type == CHROMA_PART] && cm->seq_params.enable_fsc);
             dummy_rate_cost = av2_cost_coeffs_txb(
                 cm, x, plane, block, tx_size, tx_type, CCTX_NONE, &txb_ctx, is_reduced_tx_set_used(cm, plane_type));
         }

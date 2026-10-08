@@ -962,9 +962,6 @@ static INLINE void recon_intra(const AV2_COMMON *cm /*const AV2_COMP *cpi*/,
                       &quant_param_intra);
 
       if (fsc_mode && quant_param_intra.use_optimize_b) {
-        // av2_optimize_fsc(cpi, x, plane, block, tx_size, best_tx_type, txb_ctx,
-        //                  rate_cost);
-        // changed signature: dropped `const struct AV2_COMP *cpi`, added `const AV2_COMMON *cm`.
         av2_optimize_fsc(cm, x, plane, block, tx_size, best_tx_type, txb_ctx,
                          rate_cost);
       } else if (quant_param_intra.use_optimize_b) {
@@ -2763,9 +2760,6 @@ static INLINE bool prune_tx_type_rd_calc_using_tx_domain_dist(
           }
         }
         if (fsc_mode_in && quant_param.use_optimize_b) {
-          // av2_optimize_fsc(cpi, x, plane, block, tx_size, tx_type, txb_ctx,
-          //                  &rate_cost);
-          // changed signature: dropped `const struct AV2_COMP *cpi`, added `const AV2_COMMON *cm`.
           av2_optimize_fsc(cm, x, plane, block, tx_size, tx_type, txb_ctx,
                            &rate_cost);
         } else if (quant_param.use_optimize_b) {
@@ -3068,12 +3062,6 @@ static void search_cctx_type(const AV2_COMMON *cm /*const AV2_COMP *cpi*/, MACRO
            use_inter_fsc(cm, plane, tx_type.primary_tx, is_inter));
       (void)fsc_mode;
       if (quant_param.use_optimize_b) {
-        // if (fsc_mode)
-          // av2_optimize_fsc(cpi, x, plane, block, tx_size, tx_type,
-                           // &txb_ctx_uv[plane - AVM_PLANE_U],
-                           // &rate_cost[plane - AVM_PLANE_U]);
-        // else
-        // changed signature: dropped `const struct AV2_COMP *cpi`, added `const AV2_COMMON *cm`.
         if (fsc_mode)
           av2_optimize_fsc(cm, x, plane, block, tx_size, tx_type,
                            &txb_ctx_uv[plane - AVM_PLANE_U],
