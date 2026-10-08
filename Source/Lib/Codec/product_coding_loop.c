@@ -3434,7 +3434,9 @@ static void fsc_winner_search(PictureControlSet* pcs, ModeDecisionContext* ctx,
         }
         const MB_MODE_INFO* m = &c->mbmi;
         bool                eligible;
-        if (intra_frame) {
+        if (!ctx->fsc_ctrls.second_list && m->y_mode_idx >= FIRST_MODE_COUNT) {
+            eligible = false;
+        } else if (intra_frame) {
             const bool delta_ok = m->y_mode_idx < FIRST_MODE_COUNT ||
                 m->angle_delta[PLANE_TYPE_Y] == win->angle_delta[PLANE_TYPE_Y];
             const bool mrl_ok = m->mrl_index == 0 ||
@@ -3499,6 +3501,19 @@ static void fsc_winner_search(PictureControlSet* pcs, ModeDecisionContext* ctx,
     ctx->md_stage_3_count[CAND_CLASS_5] = ctx->fsc_ctrls.max_mds3_cands ? MIN(ctx->fsc_ctrls.max_mds3_cands, n_sel)
                                                                         : n_sel;
     ctx->md_stage_1_total_count += n_sel;
+}
+
+// avm keeps the FSC winner only when it beats the regular intra winner: compare the best MDS1 (luma) costs, with a
+// slack of fsc_ctrls.mds1_gate_th percent.
+static bool fsc_beats_regular_intra(const ModeDecisionContext* ctx) {
+    const uint64_t fsc_cost = *ctx->cand_bf_ptr_array[ctx->cand_buff_indices[CAND_CLASS_5][0]]->full_cost;
+    for (uint32_t i = 0; i < ctx->md_stage_1_count[CAND_CLASS_0]; i++) {
+        const ModeDecisionCandidateBuffer* cb = ctx->cand_bf_ptr_array[ctx->cand_buff_indices[CAND_CLASS_0][i]];
+        if (!cb->cand->mbmi.use_intra_dip) {
+            return fsc_cost * 100 <= *cb->full_cost * (uint64_t)(100 + ctx->fsc_ctrls.mds1_gate_th);
+        }
+    }
+    return true;
 }
 
 static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_TREE* const pc_tree,
@@ -3708,6 +3723,11 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
                 if (ctx->md_stage_1_count[cand_class_it]) {
                     sort_full_cost_based_candidates(
                         ctx, ctx->md_stage_1_count[cand_class_it], ctx->cand_buff_indices[cand_class_it]);
+                }
+                if (cand_class_it == CAND_CLASS_5 && ctx->fsc_ctrls.mds1_gate_th >= 0 &&
+                    !fsc_beats_regular_intra(ctx)) {
+                    ctx->md_stage_2_count[CAND_CLASS_5] = 0;
+                    ctx->md_stage_3_count[CAND_CLASS_5] = 0;
                 }
                 uint32_t* cand_buff_indices = ctx->cand_buff_indices[cand_class_it];
                 if (*(ctx->cand_bf_ptr_array[cand_buff_indices[0]]->full_cost) < best_md_stage_cost) {
