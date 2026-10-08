@@ -784,9 +784,7 @@ void av2_write_coeffs_txb_skip(const AV2_COMMON *const cm, MACROBLOCK *const x,
   const tran_low_t *tcoeff_txb =
       cb_coef_buff->tcoeff[plane] + x->mbmi_ext_frame->cb_offset[plane];
   const tran_low_t *tcoeff = tcoeff_txb + BLOCK_OFFSET(block);
-  // av2_txb_init_levels_signs(tcoeff, width, height, levels_buf, signs_buf);
-  // changed call: av2_txb_init_levels_signs -> av2_txb_init_levels_signs_c (rtcd dispatch not defined in SVT)
-  av2_txb_init_levels_signs_c(tcoeff, width, height, levels_buf, signs_buf);
+  av2_txb_init_levels_signs(tcoeff, width, height, levels_buf, signs_buf);
   uint8_t *const levels = set_levels(levels_buf, width);
   int8_t *const signs = set_signs(signs_buf, width);
   // const SCAN_ORDER *const scan_order = get_scan(tx_size, tx_type);
@@ -1549,9 +1547,7 @@ static AVM_FORCE_INLINE int warehouse_efficients_txb_skip(
   int cost = coeff_costs->txb_skip_cost[pred_mode_ctx][txb_skip_ctx][0];
   int8_t signs_buf[TX_PAD_2D];
   int8_t *const signs = set_signs(signs_buf, width);
-  // av2_txb_init_levels_signs(qcoeff, width, height, levels_buf, signs_buf);
-  // changed call: av2_txb_init_levels_signs -> av2_txb_init_levels_signs_c (rtcd dispatch not defined in SVT)
-  av2_txb_init_levels_signs_c(qcoeff, width, height, levels_buf, signs_buf);
+  av2_txb_init_levels_signs(qcoeff, width, height, levels_buf, signs_buf);
   const int bob_code = p->bobs[block];
   const int bob = av2_get_max_eob(tx_size) - bob_code;
   const int is_fsc = ((cm->seq_params.enable_fsc &&
@@ -3506,9 +3502,7 @@ int av2_optimize_fsc_block(const AV2_COMMON *cm, MACROBLOCK *x, int plane,
   int8_t signs_buf[TX_PAD_2D];
   uint8_t *const levels = set_levels(levels_buf, width);
   int8_t *const signs = set_signs(signs_buf, width);
-  // av2_txb_init_levels_signs(qcoeff, width, height, levels_buf, signs_buf);
-  // changed call: av2_txb_init_levels_signs -> av2_txb_init_levels_signs_c (rtcd dispatch not defined in SVT)
-  av2_txb_init_levels_signs_c(qcoeff, width, height, levels_buf, signs_buf);
+  av2_txb_init_levels_signs(qcoeff, width, height, levels_buf, signs_buf);
   int txb_skip_ctx = txb_ctx->txb_skip_ctx;
   const int pred_mode_ctx =
       (is_inter || mbmi->fsc_mode[xd->tree_type == CHROMA_PART]) ? 1 : 0;
@@ -4204,7 +4198,7 @@ void av2_update_and_record_txb_skip_context(int plane, int block, int blk_row,
     uint8_t *const levels = set_levels(levels_buf, width);
     int8_t signs_buf[TX_PAD_2D];
     int8_t *const signs = set_signs(signs_buf, width);
-    av2_txb_init_levels_signs_c(tcoeff, width, height, levels_buf, signs_buf);
+    av2_txb_init_levels_signs(tcoeff, width, height, levels_buf, signs_buf);
     update_tx_type_count(cm/*cpi*/, xd, blk_row, blk_col, plane, tx_size,
                          NULL/*td->counts*/, allow_update_cdf, eob, bob_code,
                          1 /* is_fsc */);
