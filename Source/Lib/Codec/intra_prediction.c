@@ -1156,15 +1156,6 @@ void svt_aom_dr_predictor(uint8_t* dst, ptrdiff_t stride, TxSize tx_size, const 
     }
 }
 
-void filter_intra_edge_corner(uint8_t* p_above, uint8_t* p_left) {
-    const int32_t kernel[3] = {5, 6, 5};
-
-    int32_t s   = (p_left[0] * kernel[0]) + (p_above[-1] * kernel[1]) + (p_above[0] * kernel[2]);
-    s           = (s + 8) >> 4;
-    p_above[-1] = (uint8_t)s;
-    p_left[-1]  = (uint8_t)s;
-}
-
 /*static INLINE*/ BLOCK_SIZE svt_aom_scale_chroma_bsize(BLOCK_SIZE bsize, int32_t subsampling_x,
                                                         int32_t subsampling_y) {
     BLOCK_SIZE bs = bsize;

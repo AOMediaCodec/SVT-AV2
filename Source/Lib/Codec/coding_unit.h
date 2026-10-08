@@ -206,7 +206,7 @@ typedef struct TplSrcStats {
     uint8_t         best_mode;
     int32_t         best_rf_idx;
     PREDICTION_MODE best_intra_mode;
-    int64_t         best_inter_cost;
+    int64_t         best_inter_cost; // source block vs source reference
     int64_t         best_intra_cost; // source-neighbour intra search only
 } TplSrcStats;
 

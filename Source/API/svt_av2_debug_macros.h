@@ -69,8 +69,6 @@ extern "C" {
 #define DEBUG_REF_UNPACK    0 // Debug reference frame unpacking
 
 
-#define AVM_TPL_Q           0 // TPL q/rdmult/rate scale: 1: AVM leaf q, rdmult/6, rate<<4; 0: master per-layer q, full rdmult, unscaled rate
-
 //FOR DEBUGGING - Do not remove
 #define LOG_ENC_DONE            0 // log encoder job one
 #define DEBUG_TPL               0 // Prints to debug TPL
