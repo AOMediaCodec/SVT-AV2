@@ -80,8 +80,6 @@ extern IntraPredFn svt_aom_dc_pred[2][2][SV1_TX_SIZES_ALL];
 void svt_aom_dr_predictor(uint8_t* dst, ptrdiff_t stride, TxSize tx_size, const uint8_t* above, const uint8_t* left,
                           int32_t upsample_above, int32_t upsample_left, int32_t angle);
 
-void filter_intra_edge_corner(uint8_t* p_above, uint8_t* p_left);
-
 static INLINE int32_t av1_is_directional_mode(PredictionMode mode) {
     return mode >= SV1_V_PRED && mode <= SV1_D67_PRED;
 }

@@ -43,11 +43,6 @@
 #include "recon_intra.h"
 
 #define MAX_TPL_MODE 3
-#if AVM_TPL_Q
-#define TPL_RATE_SCALE_LOG2 TPL_DEP_COST_SCALE_LOG2
-#else
-#define TPL_RATE_SCALE_LOG2 0
-#endif
 #define MAX_TPL_SIZE 32
 #define MAX_TPL_SAMPLES_PER_BLOCK MAX_TPL_SIZE* MAX_TPL_SIZE
 static uint32_t size_array[MAX_TPL_MODE]      = {16, 32, 64};
@@ -585,16 +580,16 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
     DECLARE_ALIGNED(32, TranLow, best_coeff[MAX_TPL_SAMPLES_PER_BLOCK]);
 
     // Quantizer at the coded bit depth
-    const Quants*       quants   = bd == SVT_EIGHT_BIT ? &scs->enc_ctx->quants_8bit : &scs->enc_ctx->quants_bd;
-    const SV1_Dequants* dequants = bd == SVT_EIGHT_BIT ? &scs->enc_ctx->deq_8bit : &scs->enc_ctx->deq_bd;
-    MACROBLOCK_PLANE    mb_plane;
+    const QUANTS*    quants   = &scs->enc_ctx->enc_quant_dequant_params->quants;
+    const Dequants*  dequants = &scs->enc_ctx->enc_quant_dequant_params->dequants;
+    MACROBLOCK_PLANE mb_plane;
     mb_plane.quant_QTX       = quants->y_quant[qIndex];
     mb_plane.quant_fp_QTX    = quants->y_quant_fp[qIndex];
     mb_plane.round_fp_QTX    = quants->y_round_fp[qIndex];
     mb_plane.quant_shift_QTX = quants->y_quant_shift[qIndex];
     mb_plane.zbin_QTX        = quants->y_zbin[qIndex];
     mb_plane.round_QTX       = quants->y_round[qIndex];
-    mb_plane.dequant_QTX     = dequants->y_dequant_qtx[qIndex];
+    mb_plane.dequant_QTX     = dequants->y_dequant_QTX[qIndex];
 
     struct scale_factors sf;
     av2_setup_scale_factors_for_frame(
@@ -672,10 +667,10 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
                                 left16);
             // fast (DC only + sad ) path
             const PREDICTION_MODE intra_mode_end = intra_dc_sad_path ? DC_PRED : pcs->tpl_ctrls.intra_mode_end;
-            for (uint8_t ois_intra_mode = DC_PRED; ois_intra_mode <= intra_mode_end; ++ois_intra_mode) {
+            for (PREDICTION_MODE intra_mode = DC_PRED; intra_mode <= intra_mode_end; ++intra_mode) {
                 tpl_av2_intra_pred(pcs->av2_cm,
                                    bd,
-                                   (PREDICTION_MODE)ois_intra_mode,
+                                   intra_mode,
                                    tx_size,
                                    mb_origin_x,
                                    mb_origin_y,
@@ -697,9 +692,9 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
                 }
 
                 if (intra_cost < best_intra_cost) {
-                    best_mode       = ois_intra_mode;
+                    best_mode       = intra_mode;
                     best_intra_cost = intra_cost;
-                    best_intra_mode = (PREDICTION_MODE)ois_intra_mode;
+                    best_intra_mode = intra_mode;
                 }
             }
         }
@@ -844,7 +839,7 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
                 get_quantize_error(&mb_plane, bd, best_coeff, qcoeff, dqcoeff, tx_size, &eob, &recon_error, &sse);
 
                 int64_t rate_cost    = pcs->tpl_ctrls.compute_rate ? rate_estimator(qcoeff, eob, tx_size) : 0;
-                tpl_stats.srcrf_rate = rate_cost << TPL_RATE_SCALE_LOG2;
+                tpl_stats.srcrf_rate = rate_cost;
                 tpl_stats.srcrf_dist = recon_error << TPL_DEP_COST_SCALE_LOG2;
             }
             if (scs->tpl_lad_mg > 0) {
@@ -934,10 +929,10 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
         tpl_store_block(recon_pic, mb_origin_x, mb_origin_y, size, dst16);
 
         tpl_stats.recrf_dist = recon_error << TPL_DEP_COST_SCALE_LOG2;
-        tpl_stats.recrf_rate = rate_cost << TPL_RATE_SCALE_LOG2;
+        tpl_stats.recrf_rate = rate_cost;
         if (best_mode != SV1_NEWMV) {
             tpl_stats.srcrf_dist = recon_error << TPL_DEP_COST_SCALE_LOG2;
-            tpl_stats.srcrf_rate = rate_cost << TPL_RATE_SCALE_LOG2;
+            tpl_stats.srcrf_rate = rate_cost;
         }
 
         tpl_stats.recrf_dist = AOMMAX(tpl_stats.srcrf_dist, tpl_stats.recrf_dist);
@@ -1101,14 +1096,13 @@ static void tpl_mc_flow_dispenser(EncodeContext* enc_ctx, SequenceControlSet* sc
                                   SourceBasedOperationsContext* context_ptr) {
     PictureBufferDesc* recon_pic = enc_ctx->mc_flow_rec_picture_buffer[frame_idx];
 
-    // AVM: every TPL frame uses the leaf-frame q
+    // Leaf-frame q, then the per-layer TPL offset
     int32_t qIndex = scs->static_config.qp;
 
     const SvtBitDepth bit_depth  = (SvtBitDepth)scs->static_config.encoder_bit_depth;
     const int         max_qindex = MAXQ_FOR_GIVEN_BIT_DEPTH(bit_depth);
     qIndex                       = AOMMIN(max_qindex, qIndex);
 
-#if !AVM_TPL_Q
     static const double delta_rate_new[7][6] = {
         {1.0, 1.0, 1.0, 1.0, 1.0, 1.0}, // 1L
         {0.6, 1.0, 1.0, 1.0, 1.0, 1.0}, // 2L
@@ -1131,7 +1125,6 @@ static void tpl_mc_flow_dispenser(EncodeContext* enc_ctx, SequenceControlSet* sc
             bit_depth);
     }
     qIndex = (qIndex + delta_qindex);
-#endif
 
     const int rdmult = av2_compute_rd_mult_based_on_qindex_bit_depth(
         pcs->av2_cm,
@@ -1139,11 +1132,7 @@ static void tpl_mc_flow_dispenser(EncodeContext* enc_ctx, SequenceControlSet* sc
         1,
         pcs->scs->static_config.pred_structure == LOW_DELAY ? 0 : 1,
         scs->static_config.encoder_bit_depth);
-#if AVM_TPL_Q
-    *base_rdmult = rdmult / 6;
-#else
     *base_rdmult = rdmult;
-#endif
 
     {
         // reset number of TPLed sbs per pic
