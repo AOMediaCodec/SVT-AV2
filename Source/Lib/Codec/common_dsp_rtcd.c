@@ -1288,6 +1288,7 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_AVX2(gdf_compensation_unit, gdf_compensation_unit_c, gdf_compensation_unit_avx2);
 
     SET_SSE41_AVX2(av2_txb_init_levels, av2_txb_init_levels_c, av2_txb_init_levels_sse4_1, av2_txb_init_levels_avx2);
+    SET_SSE41_AVX2(av2_txb_init_levels_signs, av2_txb_init_levels_signs_c, av2_txb_init_levels_signs_sse4_1, av2_txb_init_levels_signs_avx2);
     SET_SSE2(av2_get_nz_map_contexts, av2_get_nz_map_contexts_c, av2_get_nz_map_contexts_sse2);
 
     SET_AVX2(av2_lossless_fwd_idtx, av2_lossless_fwd_idtx_c, av2_lossless_fwd_idtx_avx2);
@@ -2111,6 +2112,7 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(gdf_compensation_unit, gdf_compensation_unit_c);
 
     SET_NEON(av2_txb_init_levels, av2_txb_init_levels_c, av2_txb_init_levels_neon);
+    SET_NEON(av2_txb_init_levels_signs, av2_txb_init_levels_signs_c, av2_txb_init_levels_signs_neon);
     SET_ONLY_C(av2_get_nz_map_contexts, av2_get_nz_map_contexts_c);
 
     SET_ONLY_C(av2_lossless_fwd_idtx, av2_lossless_fwd_idtx_c);
@@ -2924,6 +2926,7 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(gdf_compensation_unit, gdf_compensation_unit_c);
 
     SET_ONLY_C(av2_txb_init_levels, av2_txb_init_levels_c);
+    SET_ONLY_C(av2_txb_init_levels_signs, av2_txb_init_levels_signs_c);
     SET_ONLY_C(av2_get_nz_map_contexts, av2_get_nz_map_contexts_c);
 
     SET_ONLY_C(av2_lossless_fwd_idtx, av2_lossless_fwd_idtx_c);
