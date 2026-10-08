@@ -503,11 +503,6 @@ int av2_optimize_txb_new(const AV2_COMMON* cm, MACROBLOCK* x, int plane, int blo
  coefficients
  * and therefore preserve the sharpness of the reconstructed block.
  */
-//int av2_optimize_fsc_block(const struct AV2_COMP *cpi, MACROBLOCK *x, int plane,
-//                           int block, TX_SIZE tx_size, TX_TYPE tx_type,
-//                           const TXB_CTX *const txb_ctx, int *rate_cost,
-//                           int sharpness);
-// changed signature: dropped `const struct AV2_COMP *cpi`, added `const AV2_COMMON *cm`.
 int av2_optimize_fsc_block(const AV2_COMMON *cm, MACROBLOCK *x, int plane,
                            int block, TX_SIZE tx_size, TX_TYPE tx_type,
                            const TXB_CTX *const txb_ctx, int *rate_cost,
