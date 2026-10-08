@@ -3870,6 +3870,7 @@ static AVM_INLINE void combine_interintra_highbd(
     return;
   }
 
+  // interintra masks are initialized at init time, so don't recompute for each prediction
   //uint8_t mask[MAX_SB_SQUARE];
   //build_smooth_interintra_mask(mask, bw, plane_bsize, mode);
   avm_highbd_blend_a64_mask(comppred8, compstride, intrapred8, intrastride,

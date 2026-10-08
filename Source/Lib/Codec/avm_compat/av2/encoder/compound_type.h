@@ -75,8 +75,9 @@ typedef struct SvtInterIntraPick {
 } SvtInterIntraPick;
 
 void svt_av2_pick_interintra(const AV2_COMMON* const cm, MACROBLOCK* const x, BLOCK_SIZE bsize,
-                             const uint16_t* inter_pred, uint16_t* const intra_pred[INTERINTRA_MODES], int wedge_once,
-                             SvtInterIntraPick* smooth, SvtInterIntraPick* wedge);
+                             const uint16_t* inter_pred, uint16_t* const intra_pred[INTERINTRA_MODES],
+                             INTERINTRA_MODE max_ii_mode, bool test_wedge, bool wedge_test_best_reg_ii_only,
+                             SvtInterIntraPick* smooth, SvtInterIntraPick* wedge, int64_t ii_off_cost, int skip_wedge_search_th);
 
 #ifdef __cplusplus
 }  // extern "C"

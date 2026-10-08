@@ -390,6 +390,9 @@ MD_COMP_TYPE svt_aom_determine_best_compound_type(PictureControlSet* pcs, ModeDe
     uint64_t avg_sse = svt_av2_wedge_sse_from_residuals(residual1, diff10, avg_mask, n);
     avg_sse          = ROUND_POWER_OF_TWO(avg_sse, bd_round);
     int     avg_rate = 0;
+    // svt_avm_model_rd_masked_compound was found to provide no BD-rate improvement over using SSE directly
+    // in the cost (but cost signifcantly more in speed). Therefore, depart from libavm search
+    // to use SSE only instead of model rd.
     //int64_t avg_dist = 0;
     //svt_avm_model_rd_masked_compound(x, bsize, avg_sse, n, &avg_rate, &avg_dist);
 
