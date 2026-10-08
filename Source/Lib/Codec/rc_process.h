@@ -46,6 +46,7 @@
 
 #define MAX_GF_INTERVAL 32
 #define MAX_ARF_LAYERS 6
+#define DEFAULT_GF_BOOST 2000
 
 typedef enum rate_factor_level {
     INTER_NORMAL       = 0,

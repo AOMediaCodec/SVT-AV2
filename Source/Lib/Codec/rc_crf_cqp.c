@@ -22,7 +22,6 @@
 
 #if AVM_Q_QPS_CORE
 #define DEFAULT_KF_BOOST 2300
-#define DEFAULT_GF_BOOST 2000
 #endif
 
 static uint16_t NOINLINE clamp_qindex(SequenceControlSet* scs, int qindex) {

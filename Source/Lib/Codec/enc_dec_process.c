@@ -202,13 +202,13 @@ static void reset_enc_dec(EncDecContext* ed_ctx, PictureControlSet* pcs, Sequenc
     ed_ctx->is_16bit                 = scs->is_16bit_pipeline;
     ed_ctx->bit_depth                = scs->static_config.encoder_bit_depth;
     uint16_t tile_group_idx          = ed_ctx->tile_group_index;
-    ed_ctx->pic_rdmult[SVT_8_BIT_MD] = (uint32_t)av2_compute_rd_mult_based_on_qindex_bit_depth(
+    ed_ctx->pic_rdmult[SVT_8_BIT_MD] = (uint32_t)av2_compute_rd_mult_bit_depth(
         pcs->ppcs->av2_cm,
         pcs->ppcs->frm_hdr.quantization_params.base_q_idx,
         pcs->scs->allintra ? 0 : 1,
         pcs->scs->static_config.pred_structure == LOW_DELAY ? 0 : 1,
         SVT_EIGHT_BIT);
-    ed_ctx->pic_rdmult[SVT_10_BIT_MD] = (uint32_t)av2_compute_rd_mult_based_on_qindex_bit_depth(
+    ed_ctx->pic_rdmult[SVT_10_BIT_MD] = (uint32_t)av2_compute_rd_mult_bit_depth(
         pcs->ppcs->av2_cm,
         pcs->ppcs->frm_hdr.quantization_params.base_q_idx,
         pcs->scs->allintra ? 0 : 1,

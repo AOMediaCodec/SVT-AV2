@@ -237,6 +237,20 @@ int svt_av2_get_gfu_boost_from_r0_lap(double min_factor, double max_factor, doub
     return (int)rint(factor / r0);
 }
 
+// Set the per-frame inputs of av2_compute_rd_mult()
+static void set_rd_mult_ctrls(PictureControlSet* pcs, SequenceControlSet* scs) {
+    PictureParentControlSet* ppcs = pcs->ppcs;
+    AV2_COMMON*              cm   = ppcs->av2_cm;
+
+    cm->rd_mult_ctrls.key_freq_max  = scs->allintra ? 0 : 1;
+    cm->rd_mult_ctrls.lag_in_frames = scs->static_config.pred_structure == LOW_DELAY ? 0 : 1;
+    // AVM look-ahead: good quality, non-CBR, lag > 0
+    cm->rd_mult_ctrls.use_lap = cm->rd_mult_ctrls.lag_in_frames && !scs->static_config.rtc &&
+        scs->enc_ctx->rc_cfg.mode != AOM_CBR;
+    cm->rd_mult_ctrls.layer_depth = ppcs->is_highest_layer ? MAX_ARF_LAYERS : ppcs->temporal_layer_index + 1;
+    cm->rd_mult_ctrls.gfu_boost   = DEFAULT_GF_BOOST;
+}
+
 int svt_av2_rc_bits_per_mb(FrameType frame_type, int qindex, double correction_factor, int bit_depth,
                            int is_screen_content_type) {
     double q = svt_av2_convert_qindex_to_q(qindex, bit_depth);
@@ -609,6 +623,7 @@ SvtErrorType svt_aom_rate_control_kernel_iter(void* context) {
                     svt_av2_rc_calc_qindex_rate_control(pcs, scs);
                 }
             }
+            set_rd_mult_ctrls(pcs, scs);
 
             if (ppcs->is_alt_ref) {
                 // overlay use the same QP with alt_ref, to align with
