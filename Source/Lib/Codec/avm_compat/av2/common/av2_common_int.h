@@ -2518,6 +2518,17 @@ typedef struct {
   /**@}*/
 } GlobalMotionInfo;
 
+/*!
+ * cpi state read by av2_compute_rd_mult(), set per frame by RC
+ */
+typedef struct RdMultCtrls {
+  int key_freq_max;
+  int lag_in_frames;
+  int use_lap;
+  int layer_depth;
+  int gfu_boost;
+} RdMultCtrls;
+
 typedef struct AV2Common {
 #if CONFIG_THROUGHPUT_ANALYSIS
   /*!
@@ -3173,6 +3184,11 @@ typedef struct AV2Common {
    * with restricted references.
    */
   bool restricted_prediction_switch;
+
+  /*!
+   * SVT2: cpi state read by av2_compute_rd_mult(), set per frame by RC
+   */
+  RdMultCtrls rd_mult_ctrls;
 } AV2_COMMON;
 
 /*!\cond */

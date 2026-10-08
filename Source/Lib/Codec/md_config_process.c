@@ -282,12 +282,11 @@ static void init_frame_rate_tables(PictureControlSet* pcs) {
                           cm->features.cur_frame_force_integer_mv,
                           cm->features.fr_mv_precision,
                           &md_rate_est_ctx->mv_costs);
-    const int rdmult = av2_compute_rd_mult_based_on_qindex_bit_depth(
-        cm,
-        pcs->ppcs->frm_hdr.quantization_params.base_q_idx,
-        pcs->scs->allintra ? 0 : 1,
-        pcs->scs->static_config.pred_structure == LOW_DELAY ? 0 : 1,
-        pcs->scs->static_config.encoder_bit_depth);
+    const int rdmult      = av2_compute_rd_mult_bit_depth(cm,
+                                                          pcs->ppcs->frm_hdr.quantization_params.base_q_idx,
+                                                          pcs->scs->allintra ? 0 : 1,
+                                                          pcs->scs->static_config.pred_structure == LOW_DELAY ? 0 : 1,
+                                                          pcs->scs->static_config.encoder_bit_depth);
     int errorperbit = rdmult >> RD_EPB_SHIFT;
     errorperbit += (errorperbit == 0);
     md_rate_est_ctx->mv_costs.errorperbit = errorperbit;

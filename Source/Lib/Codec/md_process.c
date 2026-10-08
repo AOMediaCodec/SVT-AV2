@@ -790,13 +790,13 @@ void svt_aom_reset_mode_decision_neighbor_arrays(PictureControlSet* pcs, uint16_
 // further adjusted on a per-block basis by svt_aom_set_tuned_blk_lambda(),
 // while ctx->rdmult_sb retains the original SB-level lambda.
 static void set_md_sb_lambda(PictureControlSet* pcs, ModeDecisionContext* ctx) {
-    ctx->rdmult[0] = (uint32_t)av2_compute_rd_mult_based_on_qindex_bit_depth(
+    ctx->rdmult[0] = (uint32_t)av2_compute_rd_mult_bit_depth(
         pcs->ppcs->av2_cm,
         ctx->qp_index,
         pcs->scs->allintra ? 0 : 1,
         pcs->scs->static_config.pred_structure == LOW_DELAY ? 0 : 1,
         SVT_EIGHT_BIT);
-    ctx->rdmult[1] = (uint32_t)av2_compute_rd_mult_based_on_qindex_bit_depth(
+    ctx->rdmult[1] = (uint32_t)av2_compute_rd_mult_bit_depth(
         pcs->ppcs->av2_cm,
         ctx->qp_index,
         pcs->scs->allintra ? 0 : 1,

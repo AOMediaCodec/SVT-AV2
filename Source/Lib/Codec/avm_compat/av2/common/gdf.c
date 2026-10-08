@@ -522,7 +522,7 @@ void gdf_optimizer(const YV12_BUFFER_CONFIG* src, AV2_COMMON* cm) {
             SVT_CALLOC_NO_CHECK(flg_pic_error[scale_idx][qp_idx], cm->gdf_info.gdf_block_num, sizeof(int64_t));
         }
     }
-    const int64_t rdmult = av2_compute_rd_mult(cm, cm->quant_params.base_qindex);
+    const int64_t rdmult = av2_compute_rd_mult_based_on_qindex(/*cpi,*/ cm, cm->quant_params.base_qindex);
 
     int* block_ids;
     SVT_CALLOC_NO_CHECK(block_ids, cm->gdf_info.gdf_block_num, sizeof(int));
