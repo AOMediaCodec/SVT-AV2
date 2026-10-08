@@ -704,6 +704,11 @@ typedef struct FscCtrls {
     bool enabled;
     // 0: every FSC candidate surviving the model prune gets the full RD (MDS3); N: only the best N by MDS1 (luma) cost
     uint8_t max_mds3_cands;
+    // -1: off; otherwise FSC goes to MDS3 only if its best MDS1 cost is within mds1_gate_th percent of the best regular
+    // intra MDS1 cost (avm keeps the FSC winner only when it beats the regular intra winner)
+    int16_t mds1_gate_th;
+    // Search second-list luma modes (intra frames: at the regular intra winner's angle delta)
+    bool second_list;
 } FscCtrls;
 
 typedef struct FlexMvCtrls {
