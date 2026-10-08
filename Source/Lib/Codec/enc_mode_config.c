@@ -3515,7 +3515,7 @@ uint8_t svt_av2_get_md_dlk_rd(EncMode enc_mode) {
 uint8_t svt_aom_get_amvd_level_default(EncMode enc_mode) {
     uint8_t amvd_level;
 
-    if (enc_mode <= ENC_M2) {
+    if (enc_mode <= ENC_MR) {
         amvd_level = 2;
     } else {
         amvd_level = 0;
