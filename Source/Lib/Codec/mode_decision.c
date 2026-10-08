@@ -4694,11 +4694,12 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     av2mbmi->use_intrabc[av2xd->tree_type == CHROMA_PART] = 0;
     av2_copy_usable_ref_mv_stack_and_weight(av2xd, &mbmi_ext, INTRA_FRAME);
 
-    Mv dv_ref;
-    dv_ref.as_int = av2_find_best_ref_mv_from_stack(&mbmi_ext, av2mbmi, INTRA_FRAME, av2mbmi->pb_mv_precision).as_int;
-    if (dv_ref.as_int == SV1_INVALID_MV) {
-        dv_ref.as_int = 0;
+    int_mv dv;
+    dv.as_int = av2_find_best_ref_mv_from_stack(&mbmi_ext, av2mbmi, INTRA_FRAME, av2mbmi->pb_mv_precision).as_int;
+    if (dv.as_int == INVALID_MV) {
+        dv.as_int = 0;
     }
+    Mv dv_ref = {{(int16_t)dv.as_mv.col, (int16_t)dv.as_mv.row}};
     if (dv_ref.as_int == 0) {
         svt_aom_find_ref_dv(&dv_ref, tile, scs->seq_header.sb_mi_size, mi_row, mi_col);
     }
