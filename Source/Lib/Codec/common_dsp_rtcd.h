@@ -162,6 +162,11 @@ void av2_txb_init_levels_sse4_1(const tran_low_t *const coeff, const int width, 
 void av2_txb_init_levels_avx2(const tran_low_t *const coeff, const int width, const int height, uint8_t *const levels);
 void av2_txb_init_levels_neon(const tran_low_t *const coeff, const int width, const int height, uint8_t *const levels);
 RTCD_EXTERN void(*av2_txb_init_levels)(const tran_low_t *const coeff, const int width, const int height, uint8_t *const levels);
+void av2_txb_init_levels_signs_c(const tran_low_t *const coeff, const int width, const int height, uint8_t *const levels, int8_t *const signs);
+void av2_txb_init_levels_signs_sse4_1(const tran_low_t *const coeff, const int width, const int height, uint8_t *const levels, int8_t *const signs);
+void av2_txb_init_levels_signs_avx2(const tran_low_t *const coeff, const int width, const int height, uint8_t *const levels, int8_t *const signs);
+void av2_txb_init_levels_signs_neon(const tran_low_t *const coeff, const int width, const int height, uint8_t *const levels, int8_t *const signs);
+RTCD_EXTERN void(*av2_txb_init_levels_signs)(const tran_low_t *const coeff, const int width, const int height, uint8_t *const levels, int8_t *const signs);
 
 void av2_get_nz_map_contexts_c(const uint8_t *const levels, const int16_t *const scan, const uint16_t eob, const TX_SIZE tx_size, const TX_CLASS tx_class, int8_t *const coeff_contexts, const int plane);
 void av2_get_nz_map_contexts_sse2(const uint8_t *const levels, const int16_t *const scan, const uint16_t eob, const TX_SIZE tx_size, const TX_CLASS tx_class, int8_t *const coeff_contexts, const int plane);

@@ -125,7 +125,6 @@ void av2_txb_init_levels_avx2(const tran_low_t* const coeff, const int width, co
 
 /* clang-format off */
 
-#if 0 // parked: _yy256_fill_buffer is not dispatched in SVT today; kept verbatim from AVM c5df8310f
 static INLINE void _yy256_fill_buffer(__m256i *buff, __m256i *end,
                                       __m256i zeros) {
   do {
@@ -133,7 +132,6 @@ static INLINE void _yy256_fill_buffer(__m256i *buff, __m256i *end,
     buff++;
   } while (buff < end);
 }
-#endif
 
 #if 0 // parked: av2_txb_init_levels_skip_avx2 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
 void av2_txb_init_levels_skip_avx2(const tran_low_t *const coeff,
@@ -236,7 +234,6 @@ void av2_txb_init_levels_skip_avx2(const tran_low_t *const coeff,
 }
 #endif
 
-#if 0 // parked: av2_txb_init_levels_signs_avx2 is not dispatched in SVT today; kept verbatim from AVM c5df8310f
 void av2_txb_init_levels_signs_avx2(const tran_low_t *const coeff,
                                     const int width, const int height,
                                     uint8_t *const levels,
@@ -397,6 +394,5 @@ void av2_txb_init_levels_signs_avx2(const tran_low_t *const coeff,
     } while (i < height);
   }
 }
-#endif
 
 /* clang-format on */

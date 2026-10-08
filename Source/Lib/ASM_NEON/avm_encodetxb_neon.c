@@ -82,6 +82,55 @@ void av2_txb_init_levels_neon(const tran_low_t* const coeff, const int width, co
     }
 }
 
+// Same buffers as av2_txb_init_levels_signs_c: TX_PAD_TOP zero rows, then per row TX_PAD_LEFT zeros followed by the
+// width values, then TX_PAD_BOTTOM zero rows and TX_PAD_END bytes. levels = min(|coeff|, 127), signs = coeff > 0 ? 1 : -1.
+void av2_txb_init_levels_signs_neon(const tran_low_t* const coeff, const int width, const int height,
+                                    uint8_t* const levels, int8_t* const signs) {
+    const int stride = width + TX_PAD_LEFT;
+    memset(levels, 0, sizeof(*levels) * TX_PAD_TOP * stride);
+    memset(signs, 0, sizeof(*signs) * TX_PAD_TOP * stride);
+    memset(levels + stride * (height + TX_PAD_TOP), 0, sizeof(*levels) * (TX_PAD_BOTTOM * stride + TX_PAD_END));
+    memset(signs + stride * (height + TX_PAD_TOP), 0, sizeof(*signs) * (TX_PAD_BOTTOM * stride + TX_PAD_END));
+
+    const int16x8_t   zero16 = vdupq_n_s16(0);
+    const int8x8_t    one    = vdup_n_s8(1);
+    const int8x8_t    two    = vdup_n_s8(2);
+    uint8_t*          ls     = levels + TX_PAD_TOP * stride;
+    int8_t*           si     = signs + TX_PAD_TOP * stride;
+    const tran_low_t* cf     = coeff;
+    if (width == 4) {
+        // Two rows of 4 per iteration: [0 0 0 0 v0 v1 v2 v3] and [0 0 0 0 v4 v5 v6 v7]
+        const uint8x8_t zero8 = vdup_n_u8(0);
+        for (int i = 0; i < height; i += 2) {
+            const int16x8_t c   = vcombine_s16(vqmovn_s32(vld1q_s32(cf)), vqmovn_s32(vld1q_s32(cf + 4)));
+            const uint8x8_t lv  = vreinterpret_u8_s8(vqmovn_s16(vqabsq_s16(c)));
+            const int8x8_t  pos = vreinterpret_s8_u8(vmovn_u16(vcgtq_s16(c, zero16)));
+            const uint8x8_t sg  = vreinterpret_u8_s8(vsub_s8(vand_s8(pos, two), one));
+            vst1_u8(ls, vext_u8(zero8, lv, 4));
+            vst1_u8(ls + stride, vreinterpret_u8_u32(vset_lane_u32(0, vreinterpret_u32_u8(lv), 0)));
+            vst1_u8((uint8_t*)si, vext_u8(zero8, sg, 4));
+            vst1_u8((uint8_t*)si + stride, vreinterpret_u8_u32(vset_lane_u32(0, vreinterpret_u32_u8(sg), 0)));
+            ls += stride << 1;
+            si += stride << 1;
+            cf += width << 1;
+        }
+    } else {
+        for (int i = 0; i < height; i++) {
+            memset(ls, 0, TX_PAD_LEFT);
+            memset(si, 0, TX_PAD_LEFT);
+            for (int j = 0; j < width; j += 8) {
+                const int16x8_t c   = vcombine_s16(vqmovn_s32(vld1q_s32(cf + j)), vqmovn_s32(vld1q_s32(cf + j + 4)));
+                const int8x8_t  pos = vreinterpret_s8_u8(vmovn_u16(vcgtq_s16(c, zero16)));
+                vst1_u8(ls + TX_PAD_LEFT + j, vreinterpret_u8_s8(vqmovn_s16(vqabsq_s16(c))));
+                vst1_s8(si + TX_PAD_LEFT + j, vsub_s8(vand_s8(pos, two), one));
+            }
+            ls += stride;
+            si += stride;
+            cf += width;
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------
 // The rest of AVM av2/encoder/arm/neon/encodetxb_neon.c at c5df8310f, kept so this file holds the whole
 // original and nothing has to be fetched from AVM to revive it. None of it is
