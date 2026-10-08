@@ -3870,10 +3870,10 @@ static AVM_INLINE void combine_interintra_highbd(
     return;
   }
 
-  uint8_t mask[MAX_SB_SQUARE];
-  build_smooth_interintra_mask(mask, bw, plane_bsize, mode);
+  //uint8_t mask[MAX_SB_SQUARE];
+  //build_smooth_interintra_mask(mask, bw, plane_bsize, mode);
   avm_highbd_blend_a64_mask(comppred8, compstride, intrapred8, intrastride,
-                            interpred8, interstride, mask, bw, bw, bh, 0, 0,
+                            interpred8, interstride, /*mask*/smooth_interintra_mask_buf[mode][plane_bsize], bw, bw, bh, 0, 0,
                             bd);
 }
 
