@@ -42,6 +42,7 @@
 #include "avm_compat/av2/encoder/compound_type.h"
 #include "avm_compat/av2/encoder/reconinter_enc.h"
 #include "avm_compat/av2/encoder/rdopt_utils.h"
+#include "avm_compat/av2/encoder/model_rd.h"
 #include "enc_intra_prediction.h"
 
 #include "av1me.h"
@@ -1112,13 +1113,10 @@ static void av2_inject_interintra_candidates(PictureControlSet* pcs, ModeDecisio
     if (!is_inter_mode(base_mbmi->mode) || is_intrabc_block(base_mbmi, xd->tree_type) || base_mbmi->skip_mode) {
         return;
     }
+    if (!svt_aom_is_valid_unipred_ref(ctx, INTER_INTRA_GROUP, base_mbmi->ref_frame[0])) {
+        return;
+    }
     const int is_warpmv = base_mbmi->mode == WARPMV;
-    if (is_warpmv && xd->warp_param_stack[base_mbmi->ref_frame[0]][base_mbmi->warp_ref_idx].proj_type == PROJ_DEFAULT) {
-        return;
-    }
-    if (!is_warpmv && ii_ctrls->prune_interintra_by_ref_idx && base_mbmi->ref_frame[0] > 1) {
-        return;
-    }
     uint32_t cand_idx = *cand_total_cnt;
     if (cand_idx + 1 >= pcs->ppcs->max_can_count) {
         return;
@@ -1144,6 +1142,7 @@ static void av2_inject_interintra_candidates(PictureControlSet* pcs, ModeDecisio
     const struct buf_2d       saved_pre = pd->pre[0];
     const struct buf_2d       saved_dst = pd->dst;
     const int                 bw        = block_size_wide[bsize];
+    const int                 bh        = block_size_high[bsize];
     const BUFFER_SET          ii_dst    = {{ctx->ii_inter_pred, NULL, NULL}, {bw, 0, 0}};
     setup_pred_plane(&pd->pre[0],
                      (uint16_t*)ref_pic->buffer[0],
@@ -1161,6 +1160,23 @@ static void av2_inject_interintra_candidates(PictureControlSet* pcs, ModeDecisio
     pd->dst.buf    = ctx->ii_inter_pred;
     pd->dst.stride = bw;
     av2_enc_build_inter_predictor(cm, xd, xd->mi_row, xd->mi_col, &ii_dst, bsize, AVM_PLANE_Y, AVM_PLANE_Y);
+
+    const int64_t          sse         = calculate_sse(xd, &x->plane[0], &xd->plane[0], bw, bh);
+    const ModeCosts* const mode_costs  = x->mode_costs;
+    int                    ii_off_rate = is_warpmv ? mode_costs->warp_interintra_cost[size_group_lookup[bsize]][0]
+                                                   : mode_costs->interintra_cost[size_group_lookup[bsize]][0];
+    const int64_t          ii_off_cost = RDCOST(x->rdmult, ii_off_rate, sse << 4);
+    if (ii_ctrls->skip_ii_on_reg_th) {
+        const int interintra_mode_cost = mode_costs->interintra_mode_cost[size_group_lookup[bsize]][0];
+        int       wedge_off_rate       = av2_is_wedge_used(bsize) ? mode_costs->wedge_interintra_cost[0] : 0;
+        int       ii_on_rate           = is_warpmv
+            ? mode_costs->warp_interintra_cost[size_group_lookup[bsize]][1] + interintra_mode_cost + wedge_off_rate
+            : mode_costs->interintra_cost[size_group_lookup[bsize]][1] + interintra_mode_cost + wedge_off_rate;
+        if (ii_off_cost < RDCOST(x->rdmult, ii_on_rate, (bw * bh * ii_ctrls->skip_ii_on_reg_th) << 4)) {
+            RESTORE_MI(xd->mi[0], mi0org);
+            return;
+        }
+    }
 
     if (is_warpmv) {
         mbmi->interp_fltr      = av2_unswitchable_filter(cm->features.interp_filter);
@@ -1182,14 +1198,6 @@ static void av2_inject_interintra_candidates(PictureControlSet* pcs, ModeDecisio
     mbmi->use_intra_dip              = 0;
 
     if (!ctx->ii_blk_ready) {
-        x->svt_ii_enable_smooth_interintra        = ii_ctrls->enable_smooth_interintra;
-        x->svt_ii_enable_interintra_wedge         = ii_ctrls->enable_interintra_wedge;
-        x->svt_ii_wedge_search_var_gate           = ii_ctrls->wedge_search_var_gate;
-        x->svt_ii_disable_wedge_search_var_thresh = ii_ctrls->disable_wedge_search_var_thresh;
-        x->svt_ii_disable_smooth_intra            = ii_ctrls->disable_smooth_intra;
-        if (x->svt_ii_wedge_search_var_gate) {
-            x->source_variance = av2_high_get_sby_perpixel_variance(&x->plane[0].src, bsize, xd->bd);
-        }
         svt_av2_copy_interintra_neighbors(ctx, cm, xd);
         for (INTERINTRA_MODE mode = 0; mode < INTERINTRA_MODES; mode++) {
             mbmi->interintra_mode = mode;
@@ -1209,11 +1217,34 @@ static void av2_inject_interintra_candidates(PictureControlSet* pcs, ModeDecisio
     pd->dst.stride           = bw;
     SvtInterIntraPick smooth = {0};
     SvtInterIntraPick wedge  = {0};
-    svt_av2_pick_interintra(
-        cm, x, bsize, ctx->ii_inter_pred, ctx->ii_intra_pred, ii_ctrls->wedge_once, &smooth, &wedge);
+    svt_av2_pick_interintra(cm,
+                            x,
+                            bsize,
+                            ctx->ii_inter_pred,
+                            ctx->ii_intra_pred,
+                            ii_ctrls->max_ii_mode,
+                            ii_ctrls->enable_interintra_wedge,
+                            ii_ctrls->wedge_test_best_reg_ii_only,
+                            &smooth,
+                            &wedge,
+                            ii_off_cost,
+                            ii_ctrls->skip_wedge_search_th);
     pd->pre[0] = saved_pre;
     pd->dst    = saved_dst;
 
+    // skip_ii_inj_level level 2 skips ii injection if ii off cost is better
+    if (ctx->inter_intra_comp_ctrls.skip_ii_inj_level == 2 && ii_off_cost < smooth.rd && ii_off_cost < wedge.rd) {
+        RESTORE_MI(xd->mi[0], mi0org);
+        return;
+    }
+    // skip_ii_inj_level level injects only best of wedge/regular ii
+    if (ctx->inter_intra_comp_ctrls.skip_ii_inj_level) {
+        if (wedge.rd < smooth.rd) {
+            smooth.rd = INT64_MAX;
+        } else {
+            wedge.rd = INT64_MAX;
+        }
+    }
     const ModeDecisionCandidate ii_cand = *cand;
     if (smooth.rd != INT64_MAX) {
         mbmi->use_wedge_interintra = 0;

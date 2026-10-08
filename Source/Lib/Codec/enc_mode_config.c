@@ -2154,13 +2154,7 @@ Output  : Pre-Analysis signal(s)
 void svt_aom_sig_deriv_pre_analysis_scs(SequenceControlSet* scs, int8_t enc_mode) {
     const bool allintra   = scs->allintra;
     const bool rtc_tune   = scs->static_config.rtc;
-    uint8_t    ii_allowed = 0;
-    for (uint8_t transition_present = 0; transition_present < 2; transition_present++) {
-        if (ii_allowed) {
-            break;
-        }
-        ii_allowed |= svt_aom_get_inter_intra_level(enc_mode, transition_present);
-    }
+    uint8_t    ii_allowed                      = svt_aom_get_inter_intra_level(enc_mode);
     scs->seq_header.enable_interintra_compound = (ii_allowed && !allintra && !rtc_tune) ? 1 : 0;
 
     if (get_inter_compound_level(enc_mode)) {
@@ -4193,33 +4187,39 @@ static void set_inter_intra_ctrls(ModeDecisionContext* ctx, uint8_t inter_intra_
     switch (inter_intra_level) {
     case 0:
         ii_ctrls->enabled                         = 0;
-        ii_ctrls->enable_smooth_interintra        = 0;
+        ii_ctrls->max_ii_mode                     = II_DC_PRED;
         ii_ctrls->enable_interintra_wedge         = 0;
-        ii_ctrls->prune_interintra_by_ref_idx     = 0;
-        ii_ctrls->wedge_search_var_gate           = 0;
-        ii_ctrls->disable_wedge_search_var_thresh = 0;
-        ii_ctrls->disable_smooth_intra            = 0;
-        ii_ctrls->wedge_once                      = 0;
+        ii_ctrls->wedge_test_best_reg_ii_only     = 0;
+        ii_ctrls->skip_ii_on_reg_th               = 0;
+        ii_ctrls->skip_ii_inj_level               = 0;
+        ii_ctrls->skip_wedge_search_th            = 0;
         break;
     case 1:
         ii_ctrls->enabled                         = 1;
-        ii_ctrls->enable_smooth_interintra        = 1;
+        ii_ctrls->max_ii_mode                     = II_SMOOTH_PRED;
         ii_ctrls->enable_interintra_wedge         = 1;
-        ii_ctrls->prune_interintra_by_ref_idx     = 1;
-        ii_ctrls->wedge_search_var_gate           = 1;
-        ii_ctrls->disable_wedge_search_var_thresh = 0;
-        ii_ctrls->disable_smooth_intra            = 1;
-        ii_ctrls->wedge_once                      = 0;
+        ii_ctrls->wedge_test_best_reg_ii_only     = 0;
+        ii_ctrls->skip_ii_on_reg_th               = 0;
+        ii_ctrls->skip_ii_inj_level               = 0;
+        ii_ctrls->skip_wedge_search_th            = 0;
         break;
     case 2:
         ii_ctrls->enabled                         = 1;
-        ii_ctrls->enable_smooth_interintra        = 1;
+        ii_ctrls->max_ii_mode                     = II_H_PRED; // no smooth
         ii_ctrls->enable_interintra_wedge         = 1;
-        ii_ctrls->prune_interintra_by_ref_idx     = 1;
-        ii_ctrls->wedge_search_var_gate           = 1;
-        ii_ctrls->disable_wedge_search_var_thresh = 0;
-        ii_ctrls->disable_smooth_intra            = 1;
-        ii_ctrls->wedge_once                      = 1;
+        ii_ctrls->wedge_test_best_reg_ii_only     = 1;
+        ii_ctrls->skip_ii_on_reg_th               = 60;
+        ii_ctrls->skip_ii_inj_level               = 2;
+        ii_ctrls->skip_wedge_search_th            = 100;
+        break;
+    case 3:
+        ii_ctrls->enabled                         = 1;
+        ii_ctrls->max_ii_mode                     = II_H_PRED; // no smooth
+        ii_ctrls->enable_interintra_wedge         = 1;
+        ii_ctrls->wedge_test_best_reg_ii_only     = 1;
+        ii_ctrls->skip_ii_on_reg_th               = 120;
+        ii_ctrls->skip_ii_inj_level               = 2;
+        ii_ctrls->skip_wedge_search_th            = 200;
         break;
     default:
         assert(0);
@@ -4360,7 +4360,7 @@ void svt_aom_set_dist_based_ref_pruning_controls(ModeDecisionContext* ctx, uint8
         ref_pruning_ctrls->max_dev_to_best[PRED_ME_GROUP]       = 60;
         ref_pruning_ctrls->max_dev_to_best[GLOBAL_GROUP]        = (uint32_t)~0;
         ref_pruning_ctrls->max_dev_to_best[WARP_GROUP]          = 30;
-        ref_pruning_ctrls->max_dev_to_best[INTER_INTRA_GROUP]   = 30;
+        ref_pruning_ctrls->max_dev_to_best[INTER_INTRA_GROUP]   = 0;
         ref_pruning_ctrls->max_dev_to_best[INTER_COMP_GROUP]    = 0;
         ref_pruning_ctrls->max_dev_to_best[AMVD_GROUP]          = 0;
         ref_pruning_ctrls->max_dev_to_best[JMVD_GROUP]          = 0;
@@ -5792,9 +5792,18 @@ uint8_t get_inter_compound_level(EncMode enc_mode) {
 }
 
 // Sets the AV2 sequence bit for inter-intra, and the MD inter-intra controls through the SVT-AV1 sequence flag
-uint8_t svt_aom_get_inter_intra_level(EncMode enc_mode, uint8_t transition_present) {
-    UNUSED(transition_present);
-    return enc_mode <= ENC_MR ? 2 : 0;
+uint8_t svt_aom_get_inter_intra_level(EncMode enc_mode) {
+    uint8_t ii_level = 0;
+    if (enc_mode <= ENC_MR) {
+        ii_level = 1;
+    } else if (enc_mode <= ENC_M2) {
+        ii_level = 2;
+    } else if (enc_mode <= ENC_M3) {
+        ii_level = 3;
+    } else {
+        ii_level = 0;
+    }
+    return ii_level;
 }
 
 static void mfmv_controls(PictureControlSet* pcs, uint8_t mfmv_level) {
@@ -6035,7 +6044,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
 
     // Set the level for inter-intra level
     if (!is_islice && scs->seq_header.enable_interintra_compound) {
-        pcs->inter_intra_level = svt_aom_get_inter_intra_level(enc_mode, transition_present);
+        pcs->inter_intra_level = svt_aom_get_inter_intra_level(enc_mode);
     } else {
         pcs->inter_intra_level = 0;
     }

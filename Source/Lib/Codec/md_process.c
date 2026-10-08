@@ -626,7 +626,7 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     SVT_NEW(ctx->tx_coeffs, svt_picture_buffer_desc_ctor, (Ptr)&thirty_two_width_picture_buffer_desc_init_data);
     SVT_MALLOC_ALIGNED_ARRAY(ctx->cfl_win_coeff, 4 * CFL_WIN_COEFF_PER_PLANE);
     SVT_MALLOC_ALIGNED_ARRAY(ctx->cctx_scratch_qcoeff, 2 * CCTX_SCRATCH_COEFF_PER_PLANE);
-    if (svt_aom_get_inter_intra_level(enc_mode, 0)) {
+    if (svt_aom_get_inter_intra_level(enc_mode)) {
         for (int mode = 0; mode < INTERINTRA_MODES; mode++) {
             SVT_MALLOC_ALIGNED_ARRAY(ctx->ii_intra_pred[mode], MAX_INTERINTRA_SB_SQUARE);
         }

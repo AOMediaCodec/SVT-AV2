@@ -121,28 +121,24 @@
 //   return 0;  // no match result found
 // }
 //
-static INLINE bool enable_wedge_search(MACROBLOCK *const x /*,
-                                       const AV2_COMP *const cpi*/) {
-  // Enable wedge search if source variance and edge strength are above
-  // the thresholds.
-  // return x->source_variance > cpi->sf.inter_sf.disable_wedge_search_var_thresh;
-  return !x->svt_ii_wedge_search_var_gate ||
-         x->source_variance > x->svt_ii_disable_wedge_search_var_thresh /*cpi->sf.inter_sf.disable_wedge_search_var_thresh*/;
-}
-//
-// static INLINE bool enable_wedge_interinter_search(MACROBLOCK *const x,
-//                                                   const AV2_COMP *const cpi) {
-//   return enable_wedge_search(x, cpi) &&
-//          cpi->oxcf.comp_type_cfg.enable_interinter_wedge &&
-//          !cpi->sf.inter_sf.disable_interinter_wedge;
-// }
-//
-static INLINE bool enable_wedge_interintra_search(MACROBLOCK *const x /*,
-                                                  const AV2_COMP *const cpi*/) {
-  return enable_wedge_search(x /*, cpi*/) &&
-         x->svt_ii_enable_interintra_wedge /*cpi->oxcf.comp_type_cfg.enable_interintra_wedge*/ /*&&
-         !cpi->sf.inter_sf.disable_wedge_interintra_search*/;
-}
+//static AVM_INLINE bool enable_wedge_search(MACROBLOCK *const x,
+//                                           const AV2_COMP *const cpi) {
+//  // Enable wedge search if source variance is above the threshold.
+//  return x->source_variance > cpi->sf.inter_sf.disable_wedge_search_var_thresh;
+//}
+
+//static AVM_INLINE bool enable_wedge_interinter_search(
+//    MACROBLOCK *const x, const AV2_COMP *const cpi) {
+//  return enable_wedge_search(x, cpi) &&
+//         cpi->oxcf.comp_type_cfg.enable_interinter_wedge &&
+//         !cpi->sf.inter_sf.disable_interinter_wedge;
+//}
+
+//static AVM_INLINE bool enable_wedge_interintra_search(
+//    MACROBLOCK *const x, const AV2_COMP *const cpi) {
+//  return enable_wedge_search(x, cpi) &&
+//         cpi->oxcf.comp_type_cfg.enable_interintra_wedge;
+//}
 //
 // static int8_t estimate_wedge_sign(const AV2_COMP *cpi, const MACROBLOCK *x,
 //                                   const BLOCK_SIZE bsize, const uint16_t *pred0,
@@ -270,6 +266,12 @@ static int64_t pick_wedge(/*const AV2_COMP *const cpi,*/ const MACROBLOCK *const
       uint64_t sse = av2_wedge_sse_from_residuals(residual1, diff10, mask, N);
       sse = ROUND_POWER_OF_TWO(sse, bd_round);
 
+      // model_rd_sse_fn was found to provide no BD-rate improvement over using SSE directly
+      // in the cost (but cost signifcantly more in speed). Therefore, depart from libavm search
+      // to use SSE only instead of model rd.
+      // Note that pick_wedge is used by both interinter and interintra searches. Interintra search
+      // should not use model_rd_sse_fn when skip_wedge_search_th is used because then the cost range
+      // may mismatch from the cost range of the non-wedge interintra candidates.
       //model_rd_sse_fn[MODELRD_TYPE_MASKED_COMPOUND](/*cpi,*/ x, bsize, 0, sse, N,
       //                                              &rate, &dist);
 
@@ -388,6 +390,9 @@ static int64_t pick_wedge(/*const AV2_COMP *const cpi,*/ const MACROBLOCK *const
                                                 tmp_mask[cur_mask_type], N);
     sse = ROUND_POWER_OF_TWO(sse, bd_round);
 
+    // model_rd_sse_fn was found to provide no BD-rate improvement over using SSE directly
+    // in the cost (but cost signifcantly more in speed). Therefore, depart from libavm search
+    // to use SSE only instead of model rd.
     //model_rd_sse_fn[MODELRD_TYPE_MASKED_COMPOUND](/*cpi,*/ x, bsize, 0, sse, N,
     //                                              &rate, &dist);
     //const int64_t rd0 = RDCOST(x->rdmult, rate, dist);
@@ -1511,8 +1516,9 @@ static int64_t pick_interintra_wedge(const AV2_COMMON *const cm /*const AV2_COMP
 // }
 
 void svt_av2_pick_interintra(const AV2_COMMON* const cm, MACROBLOCK* const x, BLOCK_SIZE bsize,
-                             const uint16_t* inter_pred, uint16_t* const intra_pred[INTERINTRA_MODES], int wedge_once,
-                             SvtInterIntraPick* smooth, SvtInterIntraPick* wedge) {
+                             const uint16_t* inter_pred, uint16_t* const intra_pred[INTERINTRA_MODES],
+                             INTERINTRA_MODE max_ii_mode, bool test_wedge, bool wedge_test_best_reg_ii_only,
+                             SvtInterIntraPick* smooth, SvtInterIntraPick* wedge, int64_t ii_off_cost, int skip_wedge_search_th) {
     MACROBLOCKD* const     xd                   = &x->e_mbd;
     MB_MODE_INFO* const    mbmi                 = xd->mi[0];
     const ModeCosts* const mode_costs           = x->mode_costs;
@@ -1523,35 +1529,50 @@ void svt_av2_pick_interintra(const AV2_COMMON* const cm, MACROBLOCK* const x, BL
 
     smooth->rd = INT64_MAX;
     wedge->rd  = INT64_MAX;
-    if (x->svt_ii_enable_smooth_interintra) {
-        mbmi->use_wedge_interintra = 0;
-        for (INTERINTRA_MODE mode = 0; mode < INTERINTRA_MODES; ++mode) {
-            if (x->svt_ii_disable_smooth_intra && mode == II_SMOOTH_PRED) {
-                continue;
-            }
-            mbmi->interintra_mode = mode;
-            av2_combine_interintra(xd, bsize, 0, inter_pred, bw, intra_pred[mode], bw);
-            const int64_t sse = calculate_sse(xd, &x->plane[0], &xd->plane[0], bw, bh);
-            const int64_t rd  = RDCOST(x->rdmult, interintra_mode_cost[mode], sse << 4);
-            if (rd < smooth->rd) {
-                smooth->rd   = rd;
-                smooth->mode = mode;
-            }
+
+    // Test regular (non-wedge) interintra modes
+    mbmi->use_wedge_interintra = 0;
+    for (INTERINTRA_MODE mode = II_DC_PRED; mode <= max_ii_mode; ++mode) {
+        mbmi->interintra_mode = mode;
+        av2_combine_interintra(xd, bsize, 0, inter_pred, bw, intra_pred[mode], bw);
+        const int64_t sse = calculate_sse(xd, &x->plane[0], &xd->plane[0], bw, bh);
+        const int64_t rd  = RDCOST(x->rdmult, interintra_mode_cost[mode], sse << 4);
+        if (rd < smooth->rd) {
+            smooth->rd   = rd;
+            smooth->mode = mode;
         }
     }
-    if (!is_wedge_used || !enable_wedge_interintra_search(x)) {
+
+    // Update cost to include rate of signalling ii on and wedge (if applicable)
+    const int wedge_off_rate = (is_wedge_used ? mode_costs->wedge_interintra_cost[0] : 0);
+    const int is_warpmv = mbmi->mode == WARPMV;
+    int ii_on_rate    = is_warpmv ? mode_costs->warp_interintra_cost[size_group_lookup[bsize]][1]
+                               : mode_costs->interintra_cost[size_group_lookup[bsize]][1];
+    smooth->rd += RDCOST(x->rdmult, ii_on_rate + wedge_off_rate, 0);
+    if (!is_wedge_used || !test_wedge) {
         return;
     }
-    INTERINTRA_MODE first_mode = 0;
-    INTERINTRA_MODE last_mode  = INTERINTRA_MODES - 1;
-    if (wedge_once) {
-        first_mode = last_mode = smooth->rd != INT64_MAX ? smooth->mode : (INTERINTRA_MODE)(INTERINTRA_MODES - 1);
+
+    // Skip wedge search if ii off cost is better than ii on (non-wedge) cost, based on a TH
+    if (skip_wedge_search_th) {
+      // Add estimate of wedge on signalling cost
+      int wedge_on_rate = mode_costs->wedge_interintra_cost[1] + get_wedge_cost(0, x);
+      int wedge_rate_cost_adj = (wedge_on_rate > wedge_off_rate ? 1 : -1) * RDCOST(x->rdmult, abs(wedge_on_rate - wedge_off_rate), 0);
+      if (ii_off_cost * 100 < (smooth->rd + wedge_rate_cost_adj) * skip_wedge_search_th) {
+        return;
+      }
+    }
+
+    INTERINTRA_MODE first_mode = II_DC_PRED;
+    INTERINTRA_MODE last_mode  = max_ii_mode;
+    if (wedge_test_best_reg_ii_only && smooth->rd != INT64_MAX) {
+        first_mode = last_mode = smooth->mode;
     }
     mbmi->use_wedge_interintra = 1;
     for (INTERINTRA_MODE mode = first_mode; mode <= last_mode; ++mode) {
         mbmi->interintra_mode = mode;
         int64_t rd = pick_interintra_wedge(cm, x, bsize, intra_pred[mode], inter_pred);
-        rd += RDCOST(x->rdmult, interintra_mode_cost[mode] + get_wedge_cost(mbmi->interintra_wedge_index, x), 0);
+        rd += RDCOST(x->rdmult, ii_on_rate + interintra_mode_cost[mode] + mode_costs->wedge_interintra_cost[1] + get_wedge_cost(mbmi->interintra_wedge_index, x), 0);
         if (rd < wedge->rd) {
             wedge->rd                   = rd;
             wedge->mode                 = mode;

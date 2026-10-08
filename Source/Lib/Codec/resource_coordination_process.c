@@ -590,7 +590,7 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     }
     const uint8_t seq_ii_level = (scs->allintra || scs->static_config.rtc)
         ? 0
-        : svt_aom_get_inter_intra_level((EncMode)scs->static_config.enc_mode, 0);
+        : svt_aom_get_inter_intra_level((EncMode)scs->static_config.enc_mode);
     if (seq_ii_level) {
         p->seq_enabled_motion_modes |= (1 << INTERINTRA);
     }

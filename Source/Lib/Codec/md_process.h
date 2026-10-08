@@ -127,15 +127,24 @@ typedef struct InterCompCtrls {
 } InterCompCtrls;
 
 typedef struct InterIntraCompCtrls {
-    uint8_t enabled;
-
-    bool     enable_smooth_interintra;
+    bool enabled;
+    // Max interintra mode to test (inclusive). Must test at least II_DC_PRED; max is II_SMOOTH_PRED
+    INTERINTRA_MODE max_ii_mode;
     bool     enable_interintra_wedge;
-    bool     prune_interintra_by_ref_idx;
-    bool     wedge_search_var_gate;
-    uint32_t disable_wedge_search_var_thresh;
-    bool     disable_smooth_intra;
-    bool     wedge_once;
+    // If the cost of the regular is below the TH, skip testing interintra for that candidate. The threshold
+    // is the per-pixel SSE, below which interintra will be skipped. The actual cost in the comparison also
+    // contains an estimate of the interintra signalling rate. 0: off, higher is more aggressive
+    int skip_ii_on_reg_th;
+    // 0: inject regular interintra and wedge
+    // 1: inject best of regular interintra and wedge
+    // 2: level 1 + don't inject interintra if interintra off cost is lower
+    int skip_ii_inj_level;
+    // Skip wedge search if ii off cost is below TH% of the best regular ii cost.
+    // 0: off, higher is more aggressive. 100 means skip if ii off is strictly better (regular ii cost
+    // includes an estimate of wedge signalling rate cost)
+    int skip_wedge_search_th;
+    // Only test wedge for best regular (non-wedge) ii mode
+    bool wedge_test_best_reg_ii_only;
 } InterIntraCompCtrls;
 
 typedef struct TxtControls {
