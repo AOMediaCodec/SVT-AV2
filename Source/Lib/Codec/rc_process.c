@@ -244,9 +244,10 @@ static void set_rd_mult_ctrls(PictureControlSet* pcs, SequenceControlSet* scs) {
 
     cm->rd_mult_ctrls.key_freq_max  = scs->allintra ? 0 : 1;
     cm->rd_mult_ctrls.lag_in_frames = scs->static_config.pred_structure == LOW_DELAY ? 0 : 1;
-    // AVM look-ahead: good quality, non-CBR, lag > 0
+    // AVM look-ahead: good quality, non-CBR, lag > 0. SVT2: fixed q offsets only, with SVT's adaptive (TPL) q
+    // pyramid the factor counts the layer step twice and loses luma
     cm->rd_mult_ctrls.use_lap = cm->rd_mult_ctrls.lag_in_frames && !scs->static_config.rtc &&
-        scs->enc_ctx->rc_cfg.mode != AOM_CBR;
+        scs->enc_ctx->rc_cfg.mode != AOM_CBR && !scs->allintra && scs->static_config.use_fixed_qindex_offsets == 1;
     cm->rd_mult_ctrls.layer_depth = ppcs->is_highest_layer ? MAX_ARF_LAYERS : ppcs->temporal_layer_index + 1;
     cm->rd_mult_ctrls.gfu_boost   = DEFAULT_GF_BOOST;
 }
