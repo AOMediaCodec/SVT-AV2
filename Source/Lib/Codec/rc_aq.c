@@ -478,7 +478,7 @@ void svt_aom_sb_qp_derivation_tpl_la(PictureControlSet* pcs) {
             SuperBlock* sb_ptr = pcs->sb_ptr_array[sb_addr];
             double      beta   = ppcs->pa_me_data->tpl_beta[sb_addr];
             int         offset = svt_av2_get_deltaq_offset(
-                scs->static_config.encoder_bit_depth, sb_ptr->qindex, scs->base_y_dc_delta_q, beta);
+                scs->static_config.encoder_bit_depth, sb_ptr->qindex, ppcs->av2_cm->seq_params.base_y_dc_delta_q, beta);
             offset = AOMMIN(offset, 9 * 4 - 1);
             offset = AOMMAX(offset, -9 * 4 + 1);
 

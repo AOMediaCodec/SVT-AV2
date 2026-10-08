@@ -183,10 +183,6 @@ typedef struct EncodeContext {
     uint32_t               cr_sb_end;
     SvtAv2RoiMapEvt*       roi_map_evt;
     EncQuantDequantParams* enc_quant_dequant_params;
-    Quants                 quants_bd; // follows input bit depth
-    SV1_Dequants           deq_bd; // follows input bit depth
-    Quants                 quants_8bit; // 8bit
-    SV1_Dequants           deq_8bit; // 8bit
 #if CONFIG_SINGLE_THREAD_KERNEL
     void* st_me_context;
 #endif
