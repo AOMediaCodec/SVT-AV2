@@ -816,30 +816,8 @@ SvtErrorType svt_aom_initial_rate_control_kernel_iter(void* context) {
             // The quant/dequant params derivation is performaed 1 time per sequence assuming the qindex offset(s) are 0
             // then adjusted per TU prior of the quantization at svt_aom_quantize_inv_quantize() depending on the qindex offset(s)
             if (pcs->picture_number == 0) {
-                Quants* const       quants_8bit = &scs->enc_ctx->quants_8bit;
-                SV1_Dequants* const deq_8bit    = &scs->enc_ctx->deq_8bit;
-                svt_av2_build_quantizer(SVT_EIGHT_BIT,
-                                        0,
-                                        0,
-                                        0,
-                                        0,
-                                        0,
-                                        scs->base_y_dc_delta_q,
-                                        scs->base_uv_dc_delta_q,
-                                        quants_8bit,
-                                        deq_8bit);
-
-                if (scs->static_config.encoder_bit_depth == SVT_TEN_BIT) {
-                    Quants* const       quants_bd = &scs->enc_ctx->quants_bd;
-                    SV1_Dequants* const deq_bd    = &scs->enc_ctx->deq_bd;
-                    svt_av2_build_quantizer(
-                        SVT_TEN_BIT, 0, 0, 0, 0, 0, scs->base_y_dc_delta_q, scs->base_uv_dc_delta_q, quants_bd, deq_bd);
-                }
-
-                {
-                    AV2_COMMON* cm = pcs->av2_cm;
-                    av2_init_quantizer(&cm->seq_params, scs->enc_ctx->enc_quant_dequant_params, cm);
-                }
+                AV2_COMMON* cm = pcs->av2_cm;
+                av2_init_quantizer(&cm->seq_params, scs->enc_ctx->enc_quant_dequant_params, cm);
             }
             // Set the one pass VBR parameters based on the look ahead data
             if (scs->lap_rc) {

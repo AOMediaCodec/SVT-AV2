@@ -1036,64 +1036,33 @@ uint8_t svt_aom_quantize_inv_quantize(PictureControlSet* pcs, ModeDecisionContex
         q_index += offset;
         q_index = (uint32_t)CLIP3(0, MAXQ, (int32_t)q_index);
     }
-    if (bit_depth == SVT_EIGHT_BIT) {
-        if (component_type == COMPONENT_LUMA) {
-            candidate_plane.quant_qtx       = enc_ctx->quants_8bit.y_quant[q_index];
-            candidate_plane.quant_fp_qtx    = enc_ctx->quants_8bit.y_quant_fp[q_index];
-            candidate_plane.round_fp_qtx    = enc_ctx->quants_8bit.y_round_fp[q_index];
-            candidate_plane.quant_shift_qtx = enc_ctx->quants_8bit.y_quant_shift[q_index];
-            candidate_plane.zbin_qtx        = enc_ctx->quants_8bit.y_zbin[q_index];
-            candidate_plane.round_qtx       = enc_ctx->quants_8bit.y_round[q_index];
-            candidate_plane.dequant_qtx     = enc_ctx->deq_8bit.y_dequant_qtx[q_index];
-        } else if (component_type == COMPONENT_CHROMA_CB) {
-            candidate_plane.quant_qtx       = enc_ctx->quants_8bit.u_quant[q_index];
-            candidate_plane.quant_fp_qtx    = enc_ctx->quants_8bit.u_quant_fp[q_index];
-            candidate_plane.round_fp_qtx    = enc_ctx->quants_8bit.u_round_fp[q_index];
-            candidate_plane.quant_shift_qtx = enc_ctx->quants_8bit.u_quant_shift[q_index];
-            candidate_plane.zbin_qtx        = enc_ctx->quants_8bit.u_zbin[q_index];
-            candidate_plane.round_qtx       = enc_ctx->quants_8bit.u_round[q_index];
-            candidate_plane.dequant_qtx     = enc_ctx->deq_8bit.u_dequant_qtx[q_index];
-        }
-
-        else {
-            candidate_plane.quant_qtx       = enc_ctx->quants_8bit.v_quant[q_index];
-            candidate_plane.quant_fp_qtx    = enc_ctx->quants_8bit.v_quant_fp[q_index];
-            candidate_plane.round_fp_qtx    = enc_ctx->quants_8bit.v_round_fp[q_index];
-            candidate_plane.quant_shift_qtx = enc_ctx->quants_8bit.v_quant_shift[q_index];
-            candidate_plane.zbin_qtx        = enc_ctx->quants_8bit.v_zbin[q_index];
-            candidate_plane.round_qtx       = enc_ctx->quants_8bit.v_round[q_index];
-            candidate_plane.dequant_qtx     = enc_ctx->deq_8bit.v_dequant_qtx[q_index];
-        }
+    // AV2 quantizer, built from the sequence header at the coded bit depth
+    const QUANTS*   quants   = &enc_ctx->enc_quant_dequant_params->quants;
+    const Dequants* dequants = &enc_ctx->enc_quant_dequant_params->dequants;
+    if (component_type == COMPONENT_LUMA) {
+        candidate_plane.quant_qtx       = quants->y_quant[q_index];
+        candidate_plane.quant_fp_qtx    = quants->y_quant_fp[q_index];
+        candidate_plane.round_fp_qtx    = quants->y_round_fp[q_index];
+        candidate_plane.quant_shift_qtx = quants->y_quant_shift[q_index];
+        candidate_plane.zbin_qtx        = quants->y_zbin[q_index];
+        candidate_plane.round_qtx       = quants->y_round[q_index];
+        candidate_plane.dequant_qtx     = dequants->y_dequant_QTX[q_index];
+    } else if (component_type == COMPONENT_CHROMA_CB) {
+        candidate_plane.quant_qtx       = quants->u_quant[q_index];
+        candidate_plane.quant_fp_qtx    = quants->u_quant_fp[q_index];
+        candidate_plane.round_fp_qtx    = quants->u_round_fp[q_index];
+        candidate_plane.quant_shift_qtx = quants->u_quant_shift[q_index];
+        candidate_plane.zbin_qtx        = quants->u_zbin[q_index];
+        candidate_plane.round_qtx       = quants->u_round[q_index];
+        candidate_plane.dequant_qtx     = dequants->u_dequant_QTX[q_index];
     } else {
-        if (component_type == COMPONENT_LUMA) {
-            candidate_plane.quant_qtx       = enc_ctx->quants_bd.y_quant[q_index];
-            candidate_plane.quant_fp_qtx    = enc_ctx->quants_bd.y_quant_fp[q_index];
-            candidate_plane.round_fp_qtx    = enc_ctx->quants_bd.y_round_fp[q_index];
-            candidate_plane.quant_shift_qtx = enc_ctx->quants_bd.y_quant_shift[q_index];
-            candidate_plane.zbin_qtx        = enc_ctx->quants_bd.y_zbin[q_index];
-            candidate_plane.round_qtx       = enc_ctx->quants_bd.y_round[q_index];
-            candidate_plane.dequant_qtx     = enc_ctx->deq_bd.y_dequant_qtx[q_index];
-        }
-
-        else if (component_type == COMPONENT_CHROMA_CB) {
-            candidate_plane.quant_qtx       = enc_ctx->quants_bd.u_quant[q_index];
-            candidate_plane.quant_fp_qtx    = enc_ctx->quants_bd.u_quant_fp[q_index];
-            candidate_plane.round_fp_qtx    = enc_ctx->quants_bd.u_round_fp[q_index];
-            candidate_plane.quant_shift_qtx = enc_ctx->quants_bd.u_quant_shift[q_index];
-            candidate_plane.zbin_qtx        = enc_ctx->quants_bd.u_zbin[q_index];
-            candidate_plane.round_qtx       = enc_ctx->quants_bd.u_round[q_index];
-            candidate_plane.dequant_qtx     = enc_ctx->deq_bd.u_dequant_qtx[q_index];
-        }
-
-        else {
-            candidate_plane.quant_qtx       = enc_ctx->quants_bd.v_quant[q_index];
-            candidate_plane.quant_fp_qtx    = enc_ctx->quants_bd.v_quant_fp[q_index];
-            candidate_plane.round_fp_qtx    = enc_ctx->quants_bd.v_round_fp[q_index];
-            candidate_plane.quant_shift_qtx = enc_ctx->quants_bd.v_quant_shift[q_index];
-            candidate_plane.zbin_qtx        = enc_ctx->quants_bd.v_zbin[q_index];
-            candidate_plane.round_qtx       = enc_ctx->quants_bd.v_round[q_index];
-            candidate_plane.dequant_qtx     = enc_ctx->deq_bd.v_dequant_qtx[q_index];
-        }
+        candidate_plane.quant_qtx       = quants->v_quant[q_index];
+        candidate_plane.quant_fp_qtx    = quants->v_quant_fp[q_index];
+        candidate_plane.round_fp_qtx    = quants->v_round_fp[q_index];
+        candidate_plane.quant_shift_qtx = quants->v_quant_shift[q_index];
+        candidate_plane.zbin_qtx        = quants->v_zbin[q_index];
+        candidate_plane.round_qtx       = quants->v_round[q_index];
+        candidate_plane.dequant_qtx     = dequants->v_dequant_QTX[q_index];
     }
 
     const ScanOrder* const scan_order = get_scan_order(txsize, tx_type);

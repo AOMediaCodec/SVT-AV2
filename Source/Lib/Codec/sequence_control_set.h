@@ -287,8 +287,6 @@ typedef struct SequenceControlSet {
     bool use_flat_ipp;
     // If true, enables fast anti-alias aware screen detection
     bool   fast_aa_aware_screen_detection_mode;
-    int8_t base_y_dc_delta_q;
-    int8_t base_uv_dc_delta_q;
     // AV2 CfL luma ds filter, auto-decided once from the first key picture and cached for all seq-header fills
     uint8_t cfl_ds_filter_index_auto;
     uint8_t cfl_ds_filter_decided;
