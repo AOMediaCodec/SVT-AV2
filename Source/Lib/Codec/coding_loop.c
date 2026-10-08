@@ -494,13 +494,14 @@ static void record_block_coeffs(PictureControlSet* pcs, EncDecContext* ctx, BlkS
     x->plane[AVM_PLANE_Y].bobs                = bobs_y;
     x->mbmi_ext_frame->cb_offset[AVM_PLANE_Y] = (int)coeff_org;
     // FSC TUs code the first nonzero position (BOB); derive it from the final coefficients as av2_quant does.
+    // av2_update_and_record_txb_context() records it for entropy coding along with the eob.
     for (int i = 0; i < n_txbs; ++i) {
         const TX_TYPE tx_type  = av2_get_tx_type(xd,
-                                                PLANE_TYPE_Y,
-                                                txbs[i].blk_row,
-                                                txbs[i].blk_col,
-                                                txbs[i].tx_size,
-                                                is_reduced_tx_set_used(cm, PLANE_TYPE_Y));
+                                                 PLANE_TYPE_Y,
+                                                 txbs[i].blk_row,
+                                                 txbs[i].blk_col,
+                                                 txbs[i].tx_size,
+                                                 is_reduced_tx_set_used(cm, PLANE_TYPE_Y));
         const int     is_inter = is_inter_block(mbmi, xd->tree_type);
         if ((cm->seq_params.enable_fsc && mbmi->fsc_mode[PLANE_TYPE_Y] && tx_type.primary_tx == IDTX) ||
             use_inter_fsc(cm, PLANE_TYPE_Y, tx_type.primary_tx, is_inter)) {

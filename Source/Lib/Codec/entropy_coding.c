@@ -748,36 +748,6 @@ static AVM_INLINE void av2_write_coeffs_txb_facade(avm_writer* w, const AV2_COMM
                                                    MACROBLOCKD* xd, const MB_MODE_INFO* mbmi, int plane, int block,
                                                    int blk_row, int blk_col, TX_SIZE tx_size);
 
-// FSC codes the first nonzero scan position (BOB) in place of the eob, rotated as set_bob() does. BOB is a pure
-// function of the final coefficients, so derive it here rather than carrying it through MD/EncDec; this keeps the
-// coded BOB consistent with tcoeff by construction (nothing before BOB may be nonzero).
-static void svt_av2_set_fsc_bob(const AV2_COMMON* cm, MACROBLOCK* x, const MB_MODE_INFO* mbmi, int plane, int block,
-                                TX_SIZE tx_size, TX_TYPE tx_type) {
-    MACROBLOCKD* xd       = &x->e_mbd;
-    const int    is_inter = is_inter_block(mbmi, xd->tree_type);
-    const int    is_fsc   = (cm->seq_params.enable_fsc && mbmi->fsc_mode[xd->tree_type == CHROMA_PART] &&
-                        tx_type.primary_tx == IDTX && plane == PLANE_TYPE_Y) ||
-        use_inter_fsc(cm, plane, tx_type.primary_tx, is_inter);
-    if (!is_fsc) {
-        return;
-    }
-    CB_COEFF_BUFFER* cb_coef_buff = x->cb_coef_buff;
-    const int        txb_offset   = x->mbmi_ext_frame->cb_offset[plane] / (TX_SIZE_W_MIN * TX_SIZE_H_MIN);
-    const uint16_t   eob          = cb_coef_buff->eobs[plane][txb_offset + block];
-    if (eob == 0) {
-        return;
-    }
-    assert(eob == av2_get_max_eob(tx_size));
-    const tran_low_t* tcoeff = cb_coef_buff->tcoeff[plane] + x->mbmi_ext_frame->cb_offset[plane] + BLOCK_OFFSET(block);
-    const int16_t*    scan   = get_scan(tx_size, IDTX)->scan;
-    int               bob    = 0;
-    while (bob < eob && tcoeff[scan[bob]] == 0) {
-        bob++;
-    }
-    assert(bob < eob);
-    cb_coef_buff->bobs[plane][txb_offset + block] = (uint16_t)(av2_get_max_eob(tx_size) - bob);
-}
-
 void av2_write_intra_coeffs_mb(const AV2_COMMON* const cm, MACROBLOCK* x, avm_writer* w, BLOCK_SIZE bsize) {
     MACROBLOCKD*              xd                  = &x->e_mbd;
     const MB_MODE_INFO* const mbmi                = xd->mi[0];
@@ -848,6 +818,9 @@ void av2_write_intra_coeffs_mb(const AV2_COMMON* const cm, MACROBLOCK* x, avm_wr
                                 entropy_ctx[block[plane]]  = (uint8_t)((txb_ctx.txb_skip_ctx & TXB_SKIP_CTX_MASK) |
                                                                        (txb_ctx.dc_sign_ctx << DC_SIGN_CTX_SHIFT));
 
+                                const int code_rest = av2_write_sig_txtype(
+                                    cm, x, w, blk_row, blk_col, plane, block[plane], tx_size);
+
                                 const TX_TYPE tx_type = av2_get_tx_type(
                                     xd,
                                     get_plane_type(plane),
@@ -855,10 +828,6 @@ void av2_write_intra_coeffs_mb(const AV2_COMMON* const cm, MACROBLOCK* x, avm_wr
                                     blk_col,
                                     tx_size,
                                     is_reduced_tx_set_used(cm, get_plane_type(plane)));
-                                svt_av2_set_fsc_bob(cm, x, mbmi, plane, block[plane], tx_size, tx_type);
-
-                                const int code_rest = av2_write_sig_txtype(
-                                    cm, x, w, blk_row, blk_col, plane, block[plane], tx_size);
 
                                 if (code_rest) {
                                     if (((cm->seq_params.enable_fsc && mbmi->fsc_mode[xd->tree_type == CHROMA_PART] &&
@@ -1530,10 +1499,9 @@ static AVM_INLINE void av2_write_coeffs_txb_facade(avm_writer* w, const AV2_COMM
                                    (txb_ctx.dc_sign_ctx << DC_SIGN_CTX_SHIFT));
 
     // code significance and TXB
-    const TX_TYPE tx_type = av2_get_tx_type(
+    const int     code_rest = av2_write_sig_txtype(cm, x, w, blk_row, blk_col, plane, block, tx_size);
+    const TX_TYPE tx_type   = av2_get_tx_type(
         xd, get_plane_type(plane), blk_row, blk_col, tx_size, is_reduced_tx_set_used(cm, get_plane_type(plane)));
-    svt_av2_set_fsc_bob(cm, x, mbmi, plane, block, tx_size, tx_type);
-    const int code_rest = av2_write_sig_txtype(cm, x, w, blk_row, blk_col, plane, block, tx_size);
 
     const int is_inter = is_inter_block(mbmi, xd->tree_type);
     if (code_rest) {

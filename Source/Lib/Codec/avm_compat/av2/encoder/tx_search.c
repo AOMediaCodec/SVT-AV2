@@ -3060,7 +3060,6 @@ static void search_cctx_type(const AV2_COMMON *cm /*const AV2_COMP *cpi*/, MACRO
             mbmi->fsc_mode[xd->tree_type == CHROMA_PART] &&
             plane == PLANE_TYPE_Y) ||
            use_inter_fsc(cm, plane, tx_type.primary_tx, is_inter));
-      (void)fsc_mode;
       if (quant_param.use_optimize_b) {
         if (fsc_mode)
           av2_optimize_fsc(cm, x, plane, block, tx_size, tx_type,
