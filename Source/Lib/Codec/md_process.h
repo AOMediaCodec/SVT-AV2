@@ -549,6 +549,10 @@ typedef struct JmvdCtrls {
     uint32_t dist_vs_mvd_th;
 } JmvdCtrls;
 
+typedef struct CompMvSearchCtrls {
+    bool enabled;
+} CompMvSearchCtrls;
+
 typedef struct AmvdCtrls {
     bool enabled;
     // inject the NEAR_NEWMV/NEW_NEARMV AMVD cands
@@ -890,6 +894,7 @@ typedef struct ModeDecisionContext {
     CwpCtrls          cwp_ctrls;
     BawpCtrls         bawp_ctrls;
     JmvdCtrls         jmvd_ctrls;
+    CompMvSearchCtrls comp_mv_search_ctrls;
     AmvdCtrls         amvd_ctrls;
     UvCtrls           uv_ctrls;
     uint8_t           unipred3x3_injection;

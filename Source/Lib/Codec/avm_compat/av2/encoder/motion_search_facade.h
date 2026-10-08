@@ -50,10 +50,11 @@ void av2_single_motion_search(/*const AV2_COMP *const cpi,*/
 //                                             const int_mv *start_mv,
 //                                             int_mv *best_mv);
 //
-//void av2_joint_motion_search(const AV2_COMP *cpi, MACROBLOCK *x,
-//                             BLOCK_SIZE bsize, int_mv *cur_mv,
-//                             const uint8_t *mask, int mask_stride,
-//                             int *rate_mv);
+void av2_joint_motion_search(/*const AV2_COMP *cpi,*/
+                             const AV2_COMMON *const cm, MACROBLOCK *x,
+                             BLOCK_SIZE bsize, int_mv *cur_mv,
+                             const uint8_t *mask, int mask_stride,
+                             int *rate_mv);
 //
 //int av2_interinter_compound_motion_search(const AV2_COMP *const cpi,
 //                                          MACROBLOCK *x,

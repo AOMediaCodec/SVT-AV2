@@ -3508,6 +3508,46 @@ static void set_jmvd_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, 
     }
 }
 
+uint8_t svt_aom_get_comp_mv_search_level_default(EncMode enc_mode) {
+    uint8_t comp_mv_search_level;
+
+    if (enc_mode <= ENC_M0) {
+        comp_mv_search_level = 1;
+    } else {
+        comp_mv_search_level = 0;
+    }
+
+    return comp_mv_search_level;
+}
+
+uint8_t svt_aom_get_comp_mv_search_level_rtc(EncMode enc_mode) {
+    (void)enc_mode;
+    uint8_t comp_mv_search_level = 0;
+    return comp_mv_search_level;
+}
+
+uint8_t svt_aom_get_comp_mv_search_level_allintra(EncMode enc_mode) {
+    (void)enc_mode;
+    uint8_t comp_mv_search_level = 0;
+    return comp_mv_search_level;
+}
+
+static void set_comp_mv_search_controls(ModeDecisionContext* ctx, uint8_t comp_mv_search_level) {
+    CompMvSearchCtrls* comp_mv_search_ctrls = &ctx->comp_mv_search_ctrls;
+
+    switch (comp_mv_search_level) {
+    case 0:
+        comp_mv_search_ctrls->enabled = 0;
+        break;
+    case 1:
+        comp_mv_search_ctrls->enabled = 1;
+        break;
+    default:
+        assert(0);
+        break;
+    }
+}
+
 uint8_t svt_av2_get_md_dlk_rd(EncMode enc_mode) {
     return enc_mode <= ENC_M0;
 }
@@ -5318,6 +5358,7 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
     svt_aom_set_intra_dip_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->dip_level);
     svt_aom_set_flex_mv_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->flex_mv_level);
     set_jmvd_controls(pcs, ctx, pd_pass == PD_PASS_0 ? 0 : pcs->jmvd_level);
+    set_comp_mv_search_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->comp_mv_search_level);
     set_amvd_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->amvd_level);
 
     ctx->unipred3x3_injection = pd_pass == PD_PASS_0 ? 0 : pcs->unipred3x3_injection;
@@ -5420,6 +5461,7 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
     svt_aom_set_intra_dip_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->dip_level);
     svt_aom_set_flex_mv_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->flex_mv_level);
     set_jmvd_controls(pcs, ctx, pd_pass == PD_PASS_0 ? 0 : pcs->jmvd_level);
+    set_comp_mv_search_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->comp_mv_search_level);
     set_amvd_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->amvd_level);
 
     ctx->unipred3x3_injection = pd_pass == PD_PASS_0 ? 0 : pcs->unipred3x3_injection;
@@ -5515,6 +5557,7 @@ void svt_aom_sig_deriv_enc_dec_allintra(PictureControlSet* pcs, ModeDecisionCont
     svt_aom_set_intra_dip_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->dip_level);
     svt_aom_set_flex_mv_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->flex_mv_level);
     set_jmvd_controls(pcs, ctx, pd_pass == PD_PASS_0 ? 0 : pcs->jmvd_level);
+    set_comp_mv_search_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->comp_mv_search_level);
     set_amvd_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->amvd_level);
     ctx->unipred3x3_injection = 0;
     svt_aom_set_bipred3x3_controls(ctx, 0);
@@ -5912,6 +5955,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     // Set flexible MV resolution level
     pcs->flex_mv_level = frame_is_intra_only(av2_cm) ? 0 : svt_aom_get_flex_mv_level_default(enc_mode);
     pcs->jmvd_level    = svt_aom_get_jmvd_level_default(enc_mode);
+    pcs->comp_mv_search_level = svt_aom_get_comp_mv_search_level_default(enc_mode);
     pcs->amvd_level    = svt_aom_get_amvd_level_default(enc_mode);
 
     bool enable_wm = pcs->wm_level ? 1 : 0;
@@ -6246,6 +6290,7 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
     // Set flexible MV resolution level
     pcs->flex_mv_level = frame_is_intra_only(ppcs->av2_cm) ? 0 : svt_aom_get_flex_mv_level_rtc(enc_mode);
     pcs->jmvd_level    = svt_aom_get_jmvd_level_rtc(enc_mode);
+    pcs->comp_mv_search_level = svt_aom_get_comp_mv_search_level_rtc(enc_mode);
     pcs->amvd_level    = svt_aom_get_amvd_level_rtc(enc_mode);
 
     frm_hdr->allow_warped_motion       = 0;
@@ -6482,6 +6527,7 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
     pcs->dip_level     = svt_aom_get_intra_dip_level_allintra(enc_mode);
     pcs->flex_mv_level = svt_aom_get_flex_mv_level_allintra(enc_mode);
     pcs->jmvd_level    = svt_aom_get_jmvd_level_allintra(enc_mode);
+    pcs->comp_mv_search_level = svt_aom_get_comp_mv_search_level_allintra(enc_mode);
     pcs->amvd_level    = svt_aom_get_amvd_level_allintra(enc_mode);
 
     pcs->approx_inter_rate = 0;

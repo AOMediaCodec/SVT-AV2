@@ -1592,6 +1592,68 @@ static void av2_inject_skip_mode_candidates(PictureControlSet* pcs, ModeDecision
     *cand_total_cnt = cand_idx;
 }
 
+static bool svt2_setup_subpel_ms_params(PictureControlSet* pcs, ModeDecisionContext* ctx,
+                                        const ModeDecisionCandidate* cand, const MV* ref_mv, BLOCK_SIZE bsize,
+                                        SUBPEL_MOTION_SEARCH_PARAMS* ms_params, struct buf_2d* src_struct);
+
+// Refine the NEW MV(s) of a compound candidate against the other reference's prediction: new_idx 0 / 1 searches
+// that side only, 2 searches both jointly. The candidate keeps its MVs if the result can not be signalled.
+static void svt2_compound_new_mv_search(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidate* cand,
+                                        int new_idx) {
+    AV2_COMMON* const  cm    = pcs->ppcs->av2_cm;
+    MACROBLOCK* const  x     = ctx->av2x;
+    MACROBLOCKD* const xd    = &x->e_mbd;
+    const BLOCK_SIZE   bsize = ctx->blk_geom->bsize;
+    MB_MODE_INFO*      mi0org;
+    SAVE_MI(mi0org, xd->mi[0]);
+    SET_MI(xd->mi[0], &cand->mbmi);
+
+    const struct buf_2d         saved_pre0 = xd->plane[0].pre[0];
+    const struct buf_2d         saved_pre1 = xd->plane[0].pre[1];
+    const int_mv                ref_mv     = av2_get_ref_mv(x, new_idx == 1);
+    SUBPEL_MOTION_SEARCH_PARAMS ms_params;
+    struct buf_2d               src_struct;
+    if (svt2_setup_subpel_ms_params(pcs, ctx, cand, &ref_mv.as_mv, bsize, &ms_params, &src_struct)) {
+        for (int i = 0; i < 2; i++) {
+            if (new_idx == 2 || i == new_idx) {
+                struct buf_2d* const pre = &xd->plane[0].pre[i];
+                pre->buf                 = pre->buf0 + (ptrdiff_t)ctx->blk_org_y * pre->stride + ctx->blk_org_x;
+            }
+        }
+        const int_mv start_mv[2] = {cand->mbmi.mv[0], cand->mbmi.mv[1]};
+        int_mv       cur_mv[2]   = {start_mv[0], start_mv[1]};
+        int          rate_mv     = 0;
+        // avm clamp_mv_in_range(): the searched MVs start inside their search range
+        for (int i = 0; i < 2; i++) {
+            if (new_idx == 2 || i == new_idx) {
+                const int_mv   i_ref_mv = av2_get_ref_mv(x, i);
+                SubpelMvLimits mv_limits;
+                av2_set_subpel_mv_search_range(&mv_limits, &x->mv_limits, &i_ref_mv.as_mv, cand->mbmi.pb_mv_precision);
+                clamp_mv(&cur_mv[i].as_mv, &mv_limits);
+            }
+        }
+        if (new_idx == 2) {
+            av2_joint_motion_search(cm, x, bsize, cur_mv, NULL, 0, &rate_mv);
+        } else {
+            av2_compound_single_motion_search_interinter(cm, x, bsize, cur_mv, NULL, 0, &rate_mv, new_idx);
+        }
+        cand->mbmi.mv[0] = cur_mv[0];
+        cand->mbmi.mv[1] = cur_mv[1];
+        if (cur_mv[0].as_int == INVALID_MV || cur_mv[1].as_int == INVALID_MV ||
+            !is_valid_mv_diff(ctx, cm, &cand->mbmi, xd) || !av2_check_newmv_joint_nonzero(cm, x)) {
+            cand->mbmi.mv[0] = start_mv[0];
+            cand->mbmi.mv[1] = start_mv[1];
+        }
+        cand->block_mi.mv[0].x = cand->mbmi.mv[0].as_mv.col;
+        cand->block_mi.mv[0].y = cand->mbmi.mv[0].as_mv.row;
+        cand->block_mi.mv[1].x = cand->mbmi.mv[1].as_mv.col;
+        cand->block_mi.mv[1].y = cand->mbmi.mv[1].as_mv.row;
+    }
+    xd->plane[0].pre[0] = saved_pre0;
+    xd->plane[0].pre[1] = saved_pre1;
+    RESTORE_MI(xd->mi[0], mi0org);
+}
+
 static void av2_inject_new_near_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t* cand_tot_cnt) {
     const AV2_COMMON* const cm         = pcs->ppcs->av2_cm;
     uint32_t                cand_idx   = *cand_tot_cnt;
@@ -1662,6 +1724,9 @@ static void av2_inject_new_near_candidates(PictureControlSet* pcs, ModeDecisionC
                     make_mv_precision_compliant(xd, &cand->mbmi, 0);
                     cand->block_mi.mv[0].x = cand->mbmi.mv[0].as_mv.col;
                     cand->block_mi.mv[0].y = cand->mbmi.mv[0].as_mv.row;
+                    if (ctx->comp_mv_search_ctrls.enabled) {
+                        svt2_compound_new_mv_search(pcs, ctx, cand, 0);
+                    }
 
                     INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
 
@@ -1672,7 +1737,7 @@ static void av2_inject_new_near_candidates(PictureControlSet* pcs, ModeDecisionC
                     }
                     av2_inject_flex_mv_candidates(pcs, ctx, cand, &cand_idx);
 
-                    ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv0.as_int;
+                    ctx->injected_mvs[ctx->injected_mv_count][0].as_int = cand->mbmi.mv[0].as_int;
                     ctx->injected_mvs[ctx->injected_mv_count][1].as_int = av2_nearmv.as_int;
                     ctx->injected_ref_types[ctx->injected_mv_count]     = ref_frame_type;
                     ++ctx->injected_mv_count;
@@ -1732,6 +1797,9 @@ static void av2_inject_new_near_candidates(PictureControlSet* pcs, ModeDecisionC
 
                     // Ensure the current MV can be signaled with the MV precision
                     make_mv_precision_compliant(xd, &cand->mbmi, 1);
+                    if (ctx->comp_mv_search_ctrls.enabled) {
+                        svt2_compound_new_mv_search(pcs, ctx, cand, 1);
+                    }
 
                     INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
 
@@ -1743,7 +1811,7 @@ static void av2_inject_new_near_candidates(PictureControlSet* pcs, ModeDecisionC
                     av2_inject_flex_mv_candidates(pcs, ctx, cand, &cand_idx);
 
                     ctx->injected_mvs[ctx->injected_mv_count][0].as_int = av2_nearmv.as_int;
-                    ctx->injected_mvs[ctx->injected_mv_count][1].as_int = to_inj_mv1.as_int;
+                    ctx->injected_mvs[ctx->injected_mv_count][1].as_int = cand->mbmi.mv[1].as_int;
                     ctx->injected_ref_types[ctx->injected_mv_count]     = ref_frame_type;
                     ++ctx->injected_mv_count;
                 }
@@ -1799,6 +1867,9 @@ static void av2_inject_new_near_candidates(PictureControlSet* pcs, ModeDecisionC
 
                 // Ensure the current MV can be signaled with the MV precision
                 make_mv_precision_compliant(xd, &cand->mbmi, 1);
+                if (ctx->comp_mv_search_ctrls.enabled) {
+                    svt2_compound_new_mv_search(pcs, ctx, cand, 1);
+                }
 
                 INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
             }
@@ -1907,10 +1978,6 @@ static int svt2_choose_best_warp_mvref(PictureControlSet* pcs, ModeDecisionConte
     mbmi->mv[0]         = saved_mv;
     return best_idx;
 }
-
-static bool svt2_setup_subpel_ms_params(PictureControlSet* pcs, ModeDecisionContext* ctx,
-                                        const ModeDecisionCandidate* cand, const MV* ref_mv, BLOCK_SIZE bsize,
-                                        SUBPEL_MOTION_SEARCH_PARAMS* ms_params, struct buf_2d* src_struct);
 
 // Adds the non-SIMPLE_TRANSLATION motion modes, templated on the simple translation candidate.
 static void av2_inj_non_simple_modes(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t* cand_total_cnt) {
@@ -2232,6 +2299,9 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
                 cand->mbmi.interinter_comp.type = COMPOUND_AVERAGE;
                 cand->mbmi.comp_group_idx       = 0;
                 cand->mbmi.motion_mode          = SIMPLE_TRANSLATION;
+                if (ctx->comp_mv_search_ctrls.enabled) {
+                    svt2_compound_new_mv_search(pcs, ctx, cand, 2);
+                }
 
                 // If MV diff is not valid, don't inject the candidate because it will not be conformant
                 if (!is_valid_mv_diff(ctx, cm, &cand->mbmi, xd)) {
@@ -2251,8 +2321,8 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
                 av2_inj_non_simple_modes(pcs, ctx, &cand_total_cnt);
                 av2_inject_flex_mv_candidates(pcs, ctx, cand, &cand_total_cnt);
 
-                ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv0.as_int;
-                ctx->injected_mvs[ctx->injected_mv_count][1].as_int = to_inj_mv1.as_int;
+                ctx->injected_mvs[ctx->injected_mv_count][0].as_int = cand->mbmi.mv[0].as_int;
+                ctx->injected_mvs[ctx->injected_mv_count][1].as_int = cand->mbmi.mv[1].as_int;
                 ctx->injected_ref_types[ctx->injected_mv_count]     = ref_frame_type;
                 ++ctx->injected_mv_count;
             }
