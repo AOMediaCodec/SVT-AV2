@@ -339,8 +339,6 @@ int av2_optimize_fsc(const AV2_COMMON *cm, MACROBLOCK *x, int plane,
         av2_cost_skip_txb(x->coeff_costs, txb_ctx, plane, tx_size, x, block);
     return eob;
   }
-  // return av2_optimize_fsc_block(cpi, x, plane, block, tx_size, tx_type, txb_ctx,
-  //                               rate_cost, cpi->oxcf.algo_cfg.sharpness);
   return av2_optimize_fsc_block(cm, x, plane, block, tx_size, tx_type, txb_ctx,
                                 rate_cost, 0 /*cpi->oxcf.algo_cfg.sharpness*/);
 }

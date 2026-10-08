@@ -83,8 +83,8 @@ class AvmTxbInitLevelsSignsTest
         memset(tst_levels_, 0x55, sizeof(tst_levels_));
         memset(ref_signs_, 0xAA, sizeof(ref_signs_));
         memset(tst_signs_, 0x55, sizeof(tst_signs_));
-        av2_txb_init_levels_signs_c(coeff_, width, height, ref_levels_,
-                                    ref_signs_);
+        av2_txb_init_levels_signs_c(
+            coeff_, width, height, ref_levels_, ref_signs_);
         p_.tst_func(coeff_, width, height, tst_levels_, tst_signs_);
 
         // Levels: the whole padded area (top, left and bottom padding included)
@@ -101,8 +101,8 @@ class AvmTxbInitLevelsSignsTest
                 const int idx = (TX_PAD_TOP + r) * stride + TX_PAD_LEFT + c;
                 if (ref_levels_[idx]) {
                     ASSERT_EQ(ref_signs_[idx], tst_signs_[idx])
-                        << "signs mismatch " << width << "x" << height
-                        << " at " << r << "," << c;
+                        << "signs mismatch " << width << "x" << height << " at "
+                        << r << "," << c;
                 }
             }
         }
