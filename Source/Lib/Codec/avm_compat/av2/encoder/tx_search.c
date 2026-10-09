@@ -3992,8 +3992,10 @@ static void choose_tx_size_type_from_rd(const AV2_COMMON *cm /*const AV2_COMP *c
           break;
         }
       }
-      if (x->top_tx_part_rd[TOP_TX_PART_COUNT - 1] != INT64_MAX &&
-          cur_rd > x->top_tx_part_rd[TOP_TX_PART_COUNT - 1])
+      // SVT: prune_tx_partition is the rank N (1..TOP_TX_PART_COUNT) the NONE cost must be within
+      const int rank = AVMMIN(x->prune_tx_partition, TOP_TX_PART_COUNT) - 1;
+      if (x->top_tx_part_rd[rank] != INT64_MAX &&
+          cur_rd > x->top_tx_part_rd[rank])
         break;
     }
   }

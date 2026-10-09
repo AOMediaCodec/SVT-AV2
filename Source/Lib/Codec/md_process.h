@@ -475,6 +475,9 @@ typedef struct TxsControls {
     uint8_t intra_skip_opposite_4way_tx_part;
     // Intra: stop testing TX partitions once one yields 4x4 TXs
     uint8_t intra_tx_4x4_early_break;
+    // Intra: skip the other TX partitions if the NONE cost is not among the N best NONE costs of the MD stage.
+    // 0 is off, 1..4: lower is more aggressive
+    uint8_t intra_prune_tx_part_rd_eval;
     // If true, skip testing the other TX partitions when NONE has no coeffs
     uint8_t txb_split_cap;
     // Skip testing the other TX partitions if the NONE cost is not among the N best NONE costs of the MD stage.

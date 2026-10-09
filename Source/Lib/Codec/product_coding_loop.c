@@ -2079,6 +2079,11 @@ static void init_txs_stage_history(ModeDecisionContext* ctx) {
     if (ctx->txs_ctrls.enabled && ctx->txs_ctrls.prune_inter_tx_part_rd_eval) {
         svt_av2_init_top_tx_part_rd_inter(ctx->av2x, ctx->blk_geom->bsize);
     }
+    if (ctx->txs_ctrls.intra_enabled && ctx->txs_ctrls.intra_prune_tx_part_rd_eval) {
+        for (int i = 0; i < TOP_TX_PART_COUNT; i++) {
+            ctx->av2x->top_tx_part_rd[i] = INT64_MAX;
+        }
+    }
 }
 
 // Track the best full cost of the current MD stage
