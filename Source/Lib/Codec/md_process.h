@@ -469,6 +469,8 @@ typedef struct TxsControls {
     // Skip testing the 4-way/5-way TX partitions unless the matching HORZ/VERT partition is the best so far.
     // 0 is off, higher is more aggressive (3: test NONE and SPLIT only)
     uint8_t restrict_tx_partition_type_search;
+    // Same as restrict_tx_partition_type_search, for the intra luma TX partition search
+    uint8_t intra_restrict_tx_partition_type_search;
     // If true, skip testing the other TX partitions when NONE has no coeffs
     uint8_t txb_split_cap;
     // Skip testing the other TX partitions if the NONE cost is not among the N best NONE costs of the MD stage.
