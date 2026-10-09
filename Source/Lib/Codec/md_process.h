@@ -473,6 +473,8 @@ typedef struct TxsControls {
     uint8_t intra_restrict_tx_partition_type_search;
     // Intra: skip HORZ4 when VERT is the best TX partition so far, and VERT4 when HORZ is
     uint8_t intra_skip_opposite_4way_tx_part;
+    // Intra: stop testing TX partitions once one yields 4x4 TXs
+    uint8_t intra_tx_4x4_early_break;
     // If true, skip testing the other TX partitions when NONE has no coeffs
     uint8_t txb_split_cap;
     // Skip testing the other TX partitions if the NONE cost is not among the N best NONE costs of the MD stage.
