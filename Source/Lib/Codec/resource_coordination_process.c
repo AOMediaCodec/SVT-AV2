@@ -543,7 +543,8 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     p->force_screen_content_tools = 2; /* adaptive */
     p->force_integer_mv           = 2; /* adaptive */
     //p->seq_seg_info_present_flag                = 1;
-    p->enable_intra_edge_filter = 1;
+    // Temporarily disabled until debugged
+    p->enable_intra_edge_filter = 0;
     // CfL/MHCCP use 8-bit-only neighbor + recon-frame buffers, so keep them disabled for 10-bit
     // content (both the SPS bit the decoder reads and the encoder-side CfL gate derive from these).
     const uint8_t cfl_mhccp_bd_allowed = (scs->static_config.encoder_bit_depth == SVT_EIGHT_BIT) ? 1 : 0;
