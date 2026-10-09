@@ -1917,7 +1917,7 @@ void av2_encode_intra_block_plane(ModeDecisionContext* md_ctx, const AV2_COMMON*
 
         // Pick the TX partition of the luma: the RD search when intra TXS is on, else the debug harness
         // (SVT_AV2_FORCE_INTRA_TX_PART), else TX_PARTITION_NONE.
-        if (md_ctx->mds_do_intra_txs && md_ctx->txs_ctrls.intra_enabled && intra_txs_allowed(cm, xd)) {
+        if (md_ctx->mds_do_intra_txs && intra_txs_allowed(cm, xd)) {
             TxfmSearchParams* txfm_params      = &x->txfm_search_params;
             txfm_params->tx_mode_search_type   = TX_MODE_SELECT;
             txfm_params->tx_size_search_method = 0;

@@ -4588,6 +4588,14 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
         assert(0);
         break;
     }
+
+    // Intra TXS roughly doubles the intra TX search cost, so spend it only on base-layer pictures: they are
+    // referenced by the whole mini-GOP, so their reconstruction propagates, while a non-base picture is mostly
+    // predicted from them and codes few intra blocks. Clearing the control here (rather than gating the search
+    // itself) also skips the per-block luma window border fill in md_encode_block().
+    if (pcs->temporal_layer_index != 0) {
+        txs_ctrls->intra_enabled = 0;
+    }
 }
 
 static void set_spatial_sse_full_loop_level(ModeDecisionContext* ctx, uint8_t spatial_sse_full_loop_level) {
