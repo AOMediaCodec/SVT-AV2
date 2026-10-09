@@ -492,9 +492,6 @@ static void record_block_coeffs(PictureControlSet* pcs, EncDecContext* ctx, BlkS
     x->plane[AVM_PLANE_Y].bobs                = bobs_y;
     x->mbmi_ext_frame->cb_offset[AVM_PLANE_Y] = (int)coeff_org;
     for (int i = 0; i < n_txbs; ++i) {
-        // The luma intra mode the coefficient CDFs are keyed on is read per sub-TX via mbmi->txb_idx
-        // (get_intra_mode), and the bitstream writer walks the sub-TXs setting it; do the same here, or the
-        // recorded context uses the wrong wide-angle mapping for every sub-TX but one.
         xd->mi[0]->txb_idx = txbs[i].txb_idx;
         av2_update_and_record_txb_context(
             AVM_PLANE_Y, txbs[i].block, txbs[i].blk_row, txbs[i].blk_col, bsize, txbs[i].tx_size, &args);

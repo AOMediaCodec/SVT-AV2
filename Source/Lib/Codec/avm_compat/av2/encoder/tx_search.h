@@ -288,13 +288,6 @@ void av2_pick_recursive_tx_size_type_yrd(const AV2_COMMON *cm, MACROBLOCK *x,
 // SVT: reset the NONE TX partition costs of bsize
 void svt_av2_init_top_tx_part_rd_inter(MACROBLOCK *x, BLOCK_SIZE bsize);
 
-/*!\brief SVT: pick the luma TX partition of an intra block by RD.
- *
- * \ingroup transform_search
- * Evaluates every legal TX partition of the block and leaves the winner in
- * mbmi->tx_partition_type[], with its transform types in xd->tx_type_map and its
- * per-sub-TX wide-angle mapping in mbmi->is_wide_angle/mapped_intra_mode.
- */
 void svt_av2_pick_intra_tx_partition(const AV2_COMMON *cm, MACROBLOCK *x,
                                      RD_STATS *rd_stats, BLOCK_SIZE bs,
                                      int64_t ref_best_rd);

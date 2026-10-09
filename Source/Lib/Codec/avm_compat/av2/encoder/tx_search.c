@@ -3860,13 +3860,9 @@ static AVM_INLINE void choose_lossless_tx_size(const AV2_COMP *const cpi,
   }
 }
 
-#endif // choose_largest_tx_size / choose_lossless_tx_size stay unported
+#endif
 
 // Search for the best uniform transform size and type for current coding block.
-// Pick the luma TX partition of an intra block by RD, and leave it in mbmi->tx_partition_type[].
-// SVT: cpi -> cm; the speed features come from txfm_search_params.svt_* (no AV2_COMP here); there is no
-// WINNER_MODE_EVAL, so skip_tx_partition_by_eval_type() and the eval-type seeding of the incumbent are
-// dropped; get_tx_partition_sizes() has no error_info argument.
 static void choose_tx_size_type_from_rd(const AV2_COMMON *cm /*const AV2_COMP *const cpi*/,
                                         MACROBLOCK *x, RD_STATS *rd_stats,
                                         int64_t ref_best_rd, BLOCK_SIZE bs) {
@@ -3894,20 +3890,15 @@ static void choose_tx_size_type_from_rd(const AV2_COMMON *cm /*const AV2_COMP *c
   x->rd_model = FULL_TXFM_RD;
   int64_t cur_rd = INT64_MAX;
   const bool is_rect = is_rect_tx(max_tx_size);
-  (void)is_rect; // only read by the disabled restrict_tx_partition_type_search shortcut
-  // SVT: the luma of a multi-TX partition is predicted and reconstructed sub-TX by sub-TX, so it is
-  // evaluated in the intra window, whose border carries the neighbours of the block. TX_PARTITION_NONE is
-  // evaluated in place on the per-candidate buffer, which already holds the whole-block prediction; nothing
-  // on this path writes a reconstruction over it (recon_intra() only fires for a non-last sub-TX, and
-  // dist_block_px_domain() reconstructs into its own scratch).
+  (void)is_rect;
+
   uint16_t *const svt_cand_luma_buf = xd->plane[AVM_PLANE_Y].dst.buf;
   const int svt_cand_luma_stride = xd->plane[AVM_PLANE_Y].dst.stride;
   for (TX_PARTITION_TYPE type = 0; type < TX_PARTITION_TYPES; ++type) {
     if (cm->seq_params.reduced_tx_part_set && type > TX_PARTITION_VERT) {
       break;
     }
-    // SVT SHORTCUT (disabled while BD-rate is being measured): in a rough MD stage, test fewer partitions,
-    // mirroring the inter path. Re-enable with the other shortcuts below once the gain is known.
+
     // if (txfm_params->svt_disable_multiway_tx_part_in_rough_mode == 1 &&
     //     type > TX_PARTITION_VERT) {
     //   break;
@@ -3938,8 +3929,7 @@ static void choose_tx_size_type_from_rd(const AV2_COMMON *cm /*const AV2_COMP *c
     }
 #endif
 
-    // AVM SHORTCUT (disabled while BD-rate is being measured): don't test a 4-way split across the
-    // direction the incumbent already split the other way.
+
     // if ((type == TX_PARTITION_HORZ4 &&
     //      best_tx_partition_type == TX_PARTITION_VERT) ||
     //     (type == TX_PARTITION_VERT4 &&
@@ -3947,9 +3937,7 @@ static void choose_tx_size_type_from_rd(const AV2_COMMON *cm /*const AV2_COMP *c
     //   continue;
     // }
 
-    // SVT SHORTCUT (disabled while BD-rate is being measured): restrict_tx_partition_type_search only tests
-    // a 4-way/5-way split when the matching 2-way split is the incumbent, skips 4-way on square TXs, and at
-    // level >= 3 tests NONE/SPLIT only.
+
     // if (txfm_params->svt_restrict_tx_partition_type_search) {
     //   if ((type == TX_PARTITION_HORZ4 &&
     //        best_tx_partition_type != TX_PARTITION_HORZ) ||
@@ -3994,7 +3982,7 @@ static void choose_tx_size_type_from_rd(const AV2_COMMON *cm /*const AV2_COMP *c
       best_rd = cur_rd;
       *rd_stats = this_rd_stats;
     }
-    // AVM SHORTCUT (disabled while BD-rate is being measured): stop once a partition reaches 4x4 sub-TXs.
+
     // if (cur_tx_size == TX_4X4) break;
     if (x->prune_tx_partition && type == 0) {
       for (int i = 0; i < TOP_TX_PART_COUNT; i++) {
@@ -4025,14 +4013,12 @@ static void choose_tx_size_type_from_rd(const AV2_COMMON *cm /*const AV2_COMP *c
     av2_copy_array(xd->tx_type_map, best_txk_type_map, num_blks);
     av2_copy_array(txfm_info->blk_skip[AVM_PLANE_Y], best_blk_skip, num_blks);
   }
-  // SVT: hand the luma plane back to the per-candidate buffer; the caller re-aims it at the window if the
-  // winning partition needs it for the encode.
+  // restore the pd->dst pointer
   xd->plane[AVM_PLANE_Y].dst.buf = svt_cand_luma_buf;
   xd->plane[AVM_PLANE_Y].dst.stride = svt_cand_luma_stride;
 }
 
-// Pick the luma TX partition of an intra block by RD (SVT entry point; AVM reaches
-// choose_tx_size_type_from_rd() through av2_pick_uniform_tx_size_type_yrd, which SVT does not use).
+
 void svt_av2_pick_intra_tx_partition(const AV2_COMMON *cm, MACROBLOCK *x,
                                      RD_STATS *rd_stats, BLOCK_SIZE bs,
                                      int64_t ref_best_rd) {
@@ -4061,7 +4047,7 @@ static AVM_INLINE void block_rd_txfm(int plane, int block, int blk_row,
   av2_init_rd_stats(&this_rd_stats);
 
   if (!is_inter) {
-    // SVT: only the sub-TXs of a luma TX partition are predicted here, around dst in the intra window,
+    // only the sub-TXs of a luma TX partition are predicted here, around dst in the intra window,
     // from the reconstruction of the previous sub-TXs. Everything else was predicted as a whole block
     // before the RD search and is already sitting at dst.
     if (plane == AVM_PLANE_Y &&
@@ -4129,8 +4115,7 @@ static AVM_INLINE void block_rd_txfm(int plane, int block, int blk_row,
   args->current_rd += rd;
   if (args->current_rd > args->best_rd) args->exit_early = 1;
 }
-// RD cost of coding the luma of this block with the TX partition currently in mbmi->tx_partition_type[0].
-// SVT: cpi -> cm, get_tx_partition_sizes() has no error_info argument here.
+
 int64_t av2_uniform_txfm_yrd(const AV2_COMMON *cm /*const AV2_COMP *const cpi*/,
                              MACROBLOCK *x,
                              RD_STATS *rd_stats, int64_t ref_best_rd,
@@ -4627,8 +4612,6 @@ void av2_pick_uniform_tx_size_type_yrd(const AV2_COMP *const cpi, MACROBLOCK *x,
   memset(xd->cctx_type_map, CCTX_NONE,
          sizeof(xd->cctx_type_map[0]) * num_4x4_blk_chroma);
 
-  // SVT: this #if 0 block will not compile as it stands - choose_lossless_tx_size() and
-  // choose_largest_tx_size() are unported, and choose_tx_size_type_from_rd() now takes `cm`, not `cpi`.
   if (xd->lossless[mbmi->segment_id]) {
     choose_lossless_tx_size(cpi, x, rd_stats, ref_best_rd, bs);
   } else if (tx_params->tx_size_search_method == USE_LARGESTALL) {

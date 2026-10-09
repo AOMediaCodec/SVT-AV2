@@ -2086,11 +2086,6 @@ static INLINE void update_txs_best_full_cost(ModeDecisionContext* ctx, ModeDecis
     ctx->txs_best_full_cost = MIN(ctx->txs_best_full_cost, *cand_bf->full_cost);
 }
 
-// Return true if TXS is performed for the luma of an intra block of the current block size.
-// Intra has its own switch (intra_enabled, base-layer pictures only), so this does not read txs_ctrls.enabled:
-// the two searches are gated independently. use_largest_tx_size_for_small_bsize is likewise not consulted - it
-// is an inter speed feature that keys off the slice type, so in an inter frame it would also switch off the
-// intra search, which is not what it is there for.
 static INLINE bool get_mds_do_intra_txs(ModeDecisionContext* ctx) {
     return ctx->txs_ctrls.intra_enabled;
 }
@@ -2117,10 +2112,7 @@ static void md_stage_1(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
     ModeDecisionCandidateBuffer** cand_bf_ptr_array = &(ctx->cand_bf_ptr_array[0]);
 
     // Set MD Staging full_loop_core settings
-    ctx->mds_do_txs = get_mds_do_txs(pcs, ctx);
-    // Intra TXS is skipped in this rough stage: it is the most expensive part of the intra TX search and MDS1
-    // only has to rank candidates, which it does with TX_PARTITION_NONE (as it already does with DCT-only TXT).
-    // The partition is searched for the surviving candidates in MDS2/MDS3.
+    ctx->mds_do_txs        = get_mds_do_txs(pcs, ctx);
     ctx->mds_do_intra_txs  = false;
     ctx->mds_reuse_tx_part = false;
     ctx->mds_do_txt        = false;
@@ -3384,10 +3376,8 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     ctx->blk_lambda_tuning       = pcs->ppcs->blk_lambda_tuning;
     ctx->tune_ssim_level         = SSIM_LVL_0;
     ctx->ref_costs_initialized   = 0;
-    // The luma sub-TXs of an intra block coded with a TX partition are predicted from the neighbours of the block,
-    // which are the same for all its candidates: put them in the border of the intra window once, here. Both
-    // producers of a TX partition need it, the RD search and the debug forcing. Intra blocks are up to 64x64.
-    if ((ctx->txs_ctrls.intra_enabled || ctx->dbg_force_intra_tx_part) && blk_geom->sq_size < 128) {
+
+    if (ctx->txs_ctrls.intra_enabled && blk_geom->sq_size < 128) {
         svt_aom_intra_win_stage_luma(ctx);
     }
 

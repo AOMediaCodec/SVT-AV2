@@ -43,8 +43,6 @@ static INLINE bool intra_with_txs_part(const MACROBLOCKD* xd) {
     return !is_inter_block(mbmi, xd->tree_type) && mbmi->tx_partition_type[0] != TX_PARTITION_NONE;
 }
 
-// Fills the border of the luma window with the neighbours of the current block. Called at the start of the block, which
-// must be up to 64x64
 void svt_aom_intra_win_stage_luma(struct ModeDecisionContext* ctx);
 
 #ifdef __cplusplus

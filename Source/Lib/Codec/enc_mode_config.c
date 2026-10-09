@@ -3155,9 +3155,6 @@ uint8_t svt_aom_get_wm_level_default(EncMode enc_mode, uint8_t is_not_last_layer
     } else {
         wm_level = 0;
     }
-#if CHKN_TXS_TEMP
-    wm_level = 0;
-#endif
     return wm_level;
 }
 
@@ -3169,9 +3166,7 @@ uint8_t svt_aom_get_cwp_level_default(EncMode enc_mode) {
     } else {
         cwp_level = 0;
     }
-#if CHKN_TXS_TEMP
-    cwp_level = 0;
-#endif
+
     return cwp_level;
 }
 
@@ -3196,9 +3191,6 @@ uint8_t svt_aom_get_tip_level(EncMode enc_mode) {
     } else {
         tip_level = 2;
     }
-#if CHKN_TXS_TEMP
-    tip_level = 0;
-#endif
     return tip_level;
 }
 
@@ -3235,9 +3227,6 @@ uint8_t svt_aom_get_opfl_level(EncMode enc_mode) {
     } else {
         opfl_level = 2;
     }
-#if CHKN_TXS_TEMP
-    opfl_level = 0;
-#endif
     return opfl_level;
 }
 
@@ -3261,9 +3250,6 @@ void set_opfl_ctrls(OpflCtrls* ctrls, uint8_t opfl_level) {
 uint8_t svt_aom_get_refinemv_level(EncMode enc_mode) {
     (void)enc_mode;
     uint8_t refinemv_level = 1;
-#if CHKN_TXS_TEMP
-    refinemv_level = 0;
-#endif
     return refinemv_level;
 }
 
@@ -3454,9 +3440,6 @@ uint8_t svt_aom_get_flex_mv_level_default(EncMode enc_mode) {
     } else {
         flex_mv_level = 0;
     }
-#if CHKN_TXS_TEMP
-    flex_mv_level = 0;
-#endif
     return flex_mv_level;
 }
 
@@ -3511,9 +3494,7 @@ uint8_t svt_aom_get_jmvd_level_default(EncMode enc_mode) {
     } else {
         jmvd_level = 0;
     }
-#if CHKN_TXS_TEMP
-    jmvd_level = 0;
-#endif
+
     return jmvd_level;
 }
 
@@ -3610,9 +3591,7 @@ uint8_t svt_aom_get_amvd_level_default(EncMode enc_mode) {
     } else {
         amvd_level = 0;
     }
-#if CHKN_TXS_TEMP
-    amvd_level = 0;
-#endif
+
     return amvd_level;
 }
 
@@ -4589,10 +4568,7 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
         break;
     }
 
-    // Intra TXS roughly doubles the intra TX search cost, so spend it only on base-layer pictures: they are
-    // referenced by the whole mini-GOP, so their reconstruction propagates, while a non-base picture is mostly
-    // predicted from them and codes few intra blocks. Clearing the control here (rather than gating the search
-    // itself) also skips the per-block luma window border fill in md_encode_block().
+    // CHKN_TXS_TEMP
     if (pcs->temporal_layer_index != 0) {
         txs_ctrls->intra_enabled = 0;
     }
@@ -5364,10 +5340,6 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         assert(0);
         break;
     }
-
-#if CHKN_TXS_TEMP
-    ctrls->use_sq_only = 1;
-#endif
 
     // If only using square blocks, don't skip testing H/V based on their relative rates
     // because only one should be tested anyway and skipping may result in some depths not
