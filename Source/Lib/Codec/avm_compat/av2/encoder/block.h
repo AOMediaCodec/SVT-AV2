@@ -123,6 +123,11 @@ typedef struct TxfmSearchParams {
     int     svt_prune_tx_part_stationarity; // TxsControls.prune_tx_part_stationarity
     int     svt_adaptive_tx_partition_type_search_idx; // TxsControls.adaptive_tx_partition_type_search_idx
     int     svt_disable_multiway_tx_part_in_rough_mode; // TxsControls.disable_multiway_tx_part_in_rough_mode
+    // Intra TXS search: origin of the luma window the multi-TX partitions are evaluated in. Set by
+    // av2_encode_intra_block_plane() immediately before the search and cleared immediately after, so it
+    // is always valid where choose_tx_size_type_from_rd() reads it.
+    uint16_t* svt_intra_win_buf;
+    int       svt_intra_win_stride;
     int64_t svt_txs_ref_best_rd; // TXS budget of the block (INT64_MAX: none)
     int64_t svt_tx_part_ref_rd; // TXS budget left for the current TX block
 } TxfmSearchParams;

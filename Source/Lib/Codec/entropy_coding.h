@@ -53,6 +53,9 @@ typedef struct TxbBlockInfo {
     int     blk_row;
     int     blk_col;
     TX_SIZE tx_size;
+    // Index of this transform block inside its TX partition. The luma intra mode the coefficient CDFs are
+    // keyed on is read per sub-TX through mbmi->txb_idx (get_intra_mode), so the caller has to restore it.
+    int txb_idx;
 } TxbBlockInfo;
 
 int svt_av2_get_txb_blocks(MACROBLOCKD* xd, const MB_MODE_INFO* mbmi, int plane, TxbBlockInfo* txbs, int max_txbs);

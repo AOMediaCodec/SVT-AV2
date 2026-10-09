@@ -464,6 +464,8 @@ typedef struct PartitionCtrls {
 // Transform partition search
 typedef struct TxsControls {
     uint8_t enabled;
+    // Search the TX partition of intra luma blocks too (the inter search is driven by `enabled`)
+    uint8_t intra_enabled;
     // Skip testing the 4-way/5-way TX partitions unless the matching HORZ/VERT partition is the best so far.
     // 0 is off, higher is more aggressive (3: test NONE and SPLIT only)
     uint8_t restrict_tx_partition_type_search;
@@ -971,6 +973,8 @@ typedef struct ModeDecisionContext {
     // Signals controlling which features are used at each MD stage
     bool mds_do_ifs;
     bool mds_do_txs;
+    // Same for the luma of intra blocks, which does not take the inter-only small-block shortcut
+    bool mds_do_intra_txs;
     // Encode inter blocks with the TX partition of a previous MD stage instead of searching it
     bool mds_reuse_tx_part;
     bool mds_do_txt;

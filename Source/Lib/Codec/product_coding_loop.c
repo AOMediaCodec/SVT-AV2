@@ -2086,6 +2086,13 @@ static INLINE void update_txs_best_full_cost(ModeDecisionContext* ctx, ModeDecis
     ctx->txs_best_full_cost = MIN(ctx->txs_best_full_cost, *cand_bf->full_cost);
 }
 
+// Return true if TXS is performed for the luma of an intra block of the current block size.
+// use_largest_tx_size_for_small_bsize is an inter speed feature: it keys off the slice type, so in an inter
+// frame it would also switch off the intra search, which is not what it is there for.
+static INLINE bool get_mds_do_intra_txs(ModeDecisionContext* ctx) {
+    return ctx->txs_ctrls.enabled;
+}
+
 // Return true if TXS is performed for the current block
 static INLINE bool get_mds_do_txs(PictureControlSet* pcs, ModeDecisionContext* ctx) {
     if (!ctx->txs_ctrls.enabled) {
@@ -2109,6 +2116,7 @@ static void md_stage_1(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
 
     // Set MD Staging full_loop_core settings
     ctx->mds_do_txs        = get_mds_do_txs(pcs, ctx);
+    ctx->mds_do_intra_txs  = get_mds_do_intra_txs(ctx);
     ctx->mds_reuse_tx_part = false;
     ctx->mds_do_txt        = false;
     // Rough mode: restrict the multiway TX partitions
@@ -2139,6 +2147,7 @@ static void md_stage_2(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
     ctx->mds_do_ifs         = (ctx->ifs_ctrls.level == IFS_MDS2 ||
                                (ctx->ifs_ctrls.level == IFS_MDS1 && (!ctx->perform_mds1 || ctx->bypass_md_stage_1)));
     ctx->mds_do_txs         = get_mds_do_txs(pcs, ctx);
+    ctx->mds_do_intra_txs   = get_mds_do_intra_txs(ctx);
     ctx->mds_reuse_tx_part  = false;
     ctx->mds_do_rdoq        = false;
     ctx->mds_do_tcq         = false;
@@ -2210,6 +2219,7 @@ static void md_stage_3(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
                                 (!ctx->perform_mds1 || (ctx->bypass_md_stage_1 && ctx->bypass_md_stage_2))) ||
                                (ctx->ifs_ctrls.level == IFS_MDS2 && (!ctx->perform_mds1 || ctx->bypass_md_stage_2)));
     ctx->mds_do_txs         = get_mds_do_txs(pcs, ctx);
+    ctx->mds_do_intra_txs   = get_mds_do_intra_txs(ctx);
     ctx->mds_do_rdoq = svt_av2_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) ? false : ctx->rdoq_ctrls.enabled;
     // TCQ is only used when RDOQ is enabled
     ctx->mds_do_tcq = ctx->mds_do_rdoq && ctx->tcq_ctrls.enabled;
@@ -3369,8 +3379,10 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     ctx->blk_lambda_tuning       = pcs->ppcs->blk_lambda_tuning;
     ctx->tune_ssim_level         = SSIM_LVL_0;
     ctx->ref_costs_initialized   = 0;
-    //TODO add check under txs.intra_enabled
-    if (ctx->dbg_force_intra_tx_part && blk_geom->sq_size < 128) {
+    // The luma sub-TXs of an intra block coded with a TX partition are predicted from the neighbours of the block,
+    // which are the same for all its candidates: put them in the border of the intra window once, here. Both
+    // producers of a TX partition need it, the RD search and the debug forcing. Intra blocks are up to 64x64.
+    if ((ctx->txs_ctrls.intra_enabled || ctx->dbg_force_intra_tx_part) && blk_geom->sq_size < 128) {
         svt_aom_intra_win_stage_luma(ctx);
     }
 
