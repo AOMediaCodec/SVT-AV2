@@ -2117,8 +2117,11 @@ static void md_stage_1(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
     ModeDecisionCandidateBuffer** cand_bf_ptr_array = &(ctx->cand_bf_ptr_array[0]);
 
     // Set MD Staging full_loop_core settings
-    ctx->mds_do_txs        = get_mds_do_txs(pcs, ctx);
-    ctx->mds_do_intra_txs  = get_mds_do_intra_txs(ctx);
+    ctx->mds_do_txs = get_mds_do_txs(pcs, ctx);
+    // Intra TXS is skipped in this rough stage: it is the most expensive part of the intra TX search and MDS1
+    // only has to rank candidates, which it does with TX_PARTITION_NONE (as it already does with DCT-only TXT).
+    // The partition is searched for the surviving candidates in MDS2/MDS3.
+    ctx->mds_do_intra_txs  = false;
     ctx->mds_reuse_tx_part = false;
     ctx->mds_do_txt        = false;
     // Rough mode: restrict the multiway TX partitions
