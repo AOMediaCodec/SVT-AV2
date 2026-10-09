@@ -174,7 +174,7 @@ uint8_t svt_aom_get_enable_me_16x16(EncMode enc_mode) {
 
 uint8_t svt_aom_get_gm_core_level(EncMode enc_mode) {
     uint8_t gm_level = 0;
-    if (enc_mode <= ENC_M3) {
+    if (enc_mode <= ENC_MR) {
         gm_level = 3;
     } else {
         gm_level = 0;
@@ -3130,7 +3130,7 @@ uint8_t svt_aom_get_wm_level_default(EncMode enc_mode, uint8_t is_not_last_layer
 uint8_t svt_aom_get_cwp_level_default(EncMode enc_mode) {
     uint8_t cwp_level;
 
-    if (enc_mode <= ENC_M3) {
+    if (enc_mode <= ENC_MR) {
         cwp_level = 2;
     } else {
         cwp_level = 0;
