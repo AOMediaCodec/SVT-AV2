@@ -3926,12 +3926,13 @@ static void choose_tx_size_type_from_rd(const AV2_COMMON *cm /*const AV2_COMP *c
 #endif
 
 
-    // if ((type == TX_PARTITION_HORZ4 &&
-    //      best_tx_partition_type == TX_PARTITION_VERT) ||
-    //     (type == TX_PARTITION_VERT4 &&
-    //      best_tx_partition_type == TX_PARTITION_HORZ)) {
-    //   continue;
-    // }
+    if (txfm_params->svt_intra_skip_opposite_4way_tx_part &&
+        ((type == TX_PARTITION_HORZ4 &&
+          best_tx_partition_type == TX_PARTITION_VERT) ||
+         (type == TX_PARTITION_VERT4 &&
+          best_tx_partition_type == TX_PARTITION_HORZ))) {
+      continue;
+    }
 
 
     if (txfm_params->svt_restrict_tx_partition_type_search) {
