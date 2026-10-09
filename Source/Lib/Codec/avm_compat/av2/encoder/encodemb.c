@@ -1894,7 +1894,7 @@ void av2_encode_intra_block_plane(ModeDecisionContext* md_ctx, const AV2_COMMON*
             txfm_params->skip_txfm_level       = 0;
             txfm_params->svt_force_dct_luma                         = !md_ctx->mds_do_txt;
             txfm_params->svt_skip_trellis                           = !md_ctx->mds_do_rdoq;
-            // txfm_params->svt_restrict_tx_partition_type_search      = md_ctx->txs_ctrls.restrict_tx_partition_type_search;
+            txfm_params->svt_restrict_tx_partition_type_search      = md_ctx->txs_ctrls.intra_restrict_tx_partition_type_search;
             // txfm_params->svt_disable_multiway_tx_part_in_rough_mode = md_ctx->mds_disable_multiway_tx_part;
             txfm_params->svt_intra_win_buf                          = win_org;
             txfm_params->svt_intra_win_stride                       = (int)md_ctx->intra_win_stride;
@@ -1910,7 +1910,7 @@ void av2_encode_intra_block_plane(ModeDecisionContext* md_ctx, const AV2_COMMON*
 
             txfm_params->svt_force_dct_luma                         = 0;
             txfm_params->svt_skip_trellis                           = 0;
-            // txfm_params->svt_restrict_tx_partition_type_search      = 0;
+            txfm_params->svt_restrict_tx_partition_type_search      = 0;
             // txfm_params->svt_disable_multiway_tx_part_in_rough_mode = 0;
             txfm_params->svt_intra_win_buf                          = NULL;
             txfm_params->svt_intra_win_stride                       = 0;

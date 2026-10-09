@@ -3887,7 +3887,6 @@ static void choose_tx_size_type_from_rd(const AV2_COMMON *cm /*const AV2_COMP *c
   x->rd_model = FULL_TXFM_RD;
   int64_t cur_rd = INT64_MAX;
   const bool is_rect = is_rect_tx(max_tx_size);
-  (void)is_rect;
 
   uint16_t *const svt_cand_luma_buf = xd->plane[AVM_PLANE_Y].dst.buf;
   const int svt_cand_luma_stride = xd->plane[AVM_PLANE_Y].dst.stride;
@@ -3935,32 +3934,32 @@ static void choose_tx_size_type_from_rd(const AV2_COMMON *cm /*const AV2_COMP *c
     // }
 
 
-    // if (txfm_params->svt_restrict_tx_partition_type_search) {
-    //   if ((type == TX_PARTITION_HORZ4 &&
-    //        best_tx_partition_type != TX_PARTITION_HORZ) ||
-    //       (type == TX_PARTITION_VERT4 &&
-    //        best_tx_partition_type != TX_PARTITION_VERT)) {
-    //     continue;
-    //   }
-    //
-    //   if ((type == TX_PARTITION_HORZ5 &&
-    //        best_tx_partition_type != TX_PARTITION_HORZ &&
-    //        best_tx_partition_type != TX_PARTITION_HORZ4) ||
-    //       (type == TX_PARTITION_VERT5 &&
-    //        best_tx_partition_type != TX_PARTITION_VERT &&
-    //        best_tx_partition_type != TX_PARTITION_VERT4)) {
-    //     continue;
-    //   }
-    //
-    //   if (type >= TX_PARTITION_HORZ4 && !is_rect) {
-    //     continue;
-    //   }
-    //
-    //   if (txfm_params->svt_restrict_tx_partition_type_search >= 3 &&
-    //       type >= TX_PARTITION_HORZ) {
-    //     continue;
-    //   }
-    // }
+    if (txfm_params->svt_restrict_tx_partition_type_search) {
+      if ((type == TX_PARTITION_HORZ4 &&
+           best_tx_partition_type != TX_PARTITION_HORZ) ||
+          (type == TX_PARTITION_VERT4 &&
+           best_tx_partition_type != TX_PARTITION_VERT)) {
+        continue;
+      }
+
+      if ((type == TX_PARTITION_HORZ5 &&
+           best_tx_partition_type != TX_PARTITION_HORZ &&
+           best_tx_partition_type != TX_PARTITION_HORZ4) ||
+          (type == TX_PARTITION_VERT5 &&
+           best_tx_partition_type != TX_PARTITION_VERT &&
+           best_tx_partition_type != TX_PARTITION_VERT4)) {
+        continue;
+      }
+
+      if (type >= TX_PARTITION_HORZ4 && !is_rect) {
+        continue;
+      }
+
+      if (txfm_params->svt_restrict_tx_partition_type_search >= 3 &&
+          type >= TX_PARTITION_HORZ) {
+        continue;
+      }
+    }
 
     RD_STATS this_rd_stats;
     cur_rd = av2_uniform_txfm_yrd(cm, x, &this_rd_stats, ref_best_rd, bs,
