@@ -1903,7 +1903,7 @@ void av2_encode_intra_block_plane(ModeDecisionContext* md_ctx, const AV2_COMMON*
             if (!md_ctx->mds_do_txt) {
                 x->e_mbd.enable_ist = 0;
             }
-            x->prune_tx_partition = 0; // CHKN_TXS_TODO top-N pruning is not wired for intra yet
+            x->prune_tx_partition = md_ctx->txs_ctrls.intra_prune_tx_part_rd_eval;
 
             RD_STATS rd_stats_txs;
             svt_av2_pick_intra_tx_partition(cm, x, &rd_stats_txs, plane_bsize, INT64_MAX);

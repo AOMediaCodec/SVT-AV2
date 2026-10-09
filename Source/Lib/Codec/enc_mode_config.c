@@ -4514,10 +4514,12 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
     case 1:
         txs_ctrls->enabled                                 = 1;
         txs_ctrls->intra_enabled                           = 1;
-        txs_ctrls->restrict_tx_partition_type_search       = 0;
+        //intra txs controls
         txs_ctrls->intra_restrict_tx_partition_type_search = 0;
         txs_ctrls->intra_skip_opposite_4way_tx_part        = 0;
         txs_ctrls->intra_tx_4x4_early_break                = 0;
+        txs_ctrls->intra_prune_tx_part_rd_eval             = 0;
+        txs_ctrls->restrict_tx_partition_type_search       = 0;
         txs_ctrls->txb_split_cap                           = 0;
         txs_ctrls->prune_inter_tx_part_rd_eval             = 0;
         txs_ctrls->prune_tx_part_stationarity              = 2;
@@ -4530,10 +4532,12 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
     case 2:
         txs_ctrls->enabled                                 = 1;
         txs_ctrls->intra_enabled                           = 1;
-        txs_ctrls->restrict_tx_partition_type_search       = 0;
+        //intra txs controls
         txs_ctrls->intra_restrict_tx_partition_type_search = 0;
         txs_ctrls->intra_skip_opposite_4way_tx_part        = 0;
         txs_ctrls->intra_tx_4x4_early_break                = 0;
+        txs_ctrls->intra_prune_tx_part_rd_eval             = 0;
+        txs_ctrls->restrict_tx_partition_type_search       = 0;
         txs_ctrls->txb_split_cap                           = 0;
         txs_ctrls->prune_inter_tx_part_rd_eval             = 1;
         txs_ctrls->prune_tx_part_stationarity              = 2;
@@ -4546,10 +4550,12 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
     case 3:
         txs_ctrls->enabled                                 = 1;
         txs_ctrls->intra_enabled                           = 1;
-        txs_ctrls->restrict_tx_partition_type_search       = 2;
+        //intra txs controls
         txs_ctrls->intra_restrict_tx_partition_type_search = 0;
         txs_ctrls->intra_skip_opposite_4way_tx_part        = 0;
         txs_ctrls->intra_tx_4x4_early_break                = 0;
+        txs_ctrls->intra_prune_tx_part_rd_eval             = 0;
+        txs_ctrls->restrict_tx_partition_type_search       = 2;
         txs_ctrls->txb_split_cap                           = 0;
         txs_ctrls->prune_inter_tx_part_rd_eval             = 1;
         txs_ctrls->prune_tx_part_stationarity              = 2;
@@ -4562,10 +4568,12 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
     case 4:
         txs_ctrls->enabled                                 = 1;
         txs_ctrls->intra_enabled                           = 0;
-        txs_ctrls->restrict_tx_partition_type_search       = 2;
+        //intra txs controls
         txs_ctrls->intra_restrict_tx_partition_type_search = 0;
         txs_ctrls->intra_skip_opposite_4way_tx_part        = 0;
         txs_ctrls->intra_tx_4x4_early_break                = 0;
+        txs_ctrls->intra_prune_tx_part_rd_eval             = 0;
+        txs_ctrls->restrict_tx_partition_type_search       = 2;
         txs_ctrls->txb_split_cap                           = 0;
         txs_ctrls->prune_inter_tx_part_rd_eval             = 1;
         txs_ctrls->prune_tx_part_stationarity              = 2;
