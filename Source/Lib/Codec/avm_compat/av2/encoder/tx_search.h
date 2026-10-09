@@ -236,7 +236,6 @@ static AVM_INLINE int skip_cctx_eval_based_on_eob(int plane, int is_inter,
   return 0;
 }
 
-#if 0
 /*!\brief Transform type search for luma macroblock with fixed transform size.
  *
  * \ingroup transform_search
@@ -256,11 +255,11 @@ static AVM_INLINE int skip_cctx_eval_based_on_eob(int plane, int is_inter,
                                 should be skipped
  * \return       An int64_t value that is the best RD cost found.
  */
-int64_t av2_uniform_txfm_yrd(const AV2_COMP *const cpi, MACROBLOCK *x,
+int64_t av2_uniform_txfm_yrd(const AV2_COMMON *cm /*const AV2_COMP *const cpi*/,
+                             MACROBLOCK *x,
                              RD_STATS *rd_stats, int64_t ref_best_rd,
                              BLOCK_SIZE bs, TX_SIZE tx_size,
                              FAST_TX_SEARCH_MODE ftxs_mode, int skip_trellis);
-#endif
 
 /*!\brief Recursive transform size and type search.
  *
@@ -288,6 +287,17 @@ void av2_pick_recursive_tx_size_type_yrd(const AV2_COMMON *cm, MACROBLOCK *x,
 
 // SVT: reset the NONE TX partition costs of bsize
 void svt_av2_init_top_tx_part_rd_inter(MACROBLOCK *x, BLOCK_SIZE bsize);
+
+/*!\brief SVT: pick the luma TX partition of an intra block by RD.
+ *
+ * \ingroup transform_search
+ * Evaluates every legal TX partition of the block and leaves the winner in
+ * mbmi->tx_partition_type[], with its transform types in xd->tx_type_map and its
+ * per-sub-TX wide-angle mapping in mbmi->is_wide_angle/mapped_intra_mode.
+ */
+void svt_av2_pick_intra_tx_partition(const AV2_COMMON *cm, MACROBLOCK *x,
+                                     RD_STATS *rd_stats, BLOCK_SIZE bs,
+                                     int64_t ref_best_rd);
 
 // SVT: return 1 if the TXS search can be skipped based on the modeled cost
 int svt_av2_model_based_tx_search_prune(const AV2_COMMON *cm, MACROBLOCK *x,

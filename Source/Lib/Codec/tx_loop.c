@@ -84,7 +84,12 @@ static void copy_xd_tx_to_cand_buffer(PictureControlSet* pcs, ModeDecisionContex
     {
         memcpy(&cand_bf->cand->mbmi.tx_partition_type, mbmi->tx_partition_type, sizeof(mbmi->tx_partition_type));
 
-        if (intra_with_txs_part(xd)) {
+        // The luma wide-angle mapping is derived per sub-TX by the predictor (slot = txb_idx): in the encode loop of a
+        // block coded with a TX partition, or for slot 0 by the whole-block prediction. The transform type set, the
+        // coefficient coding and the bitstream writer read it per sub-TX, so the candidate has to carry what the final
+        // encode of this stage left, whatever the partition: a block coded whole after a stage that split it would
+        // otherwise keep that stage's sub-TX mapping in slot 0.
+        if (!is_inter_block(mbmi, xd->tree_type)) {
             for (int i = 0; i < MAX_TX_PARTITIONS; ++i) {
                 cand_bf->cand->mbmi.is_wide_angle[PLANE_TYPE_Y][i]     = mbmi->is_wide_angle[PLANE_TYPE_Y][i];
                 cand_bf->cand->mbmi.mapped_intra_mode[PLANE_TYPE_Y][i] = mbmi->mapped_intra_mode[PLANE_TYPE_Y][i];
@@ -95,11 +100,12 @@ static void copy_xd_tx_to_cand_buffer(PictureControlSet* pcs, ModeDecisionContex
         const uint32_t   plane_unit_width  = block_size_wide[bsize] / TX_SIZE_W_MIN;
         const uint32_t   plane_unit_height = block_size_high[bsize] / TX_SIZE_H_MIN;
 
-        for (uint32_t r = 0; r < plane_unit_height; ++r) {
-            for (uint32_t c = 0; c < plane_unit_width; ++c) {
-                cand_bf->tx_type_map[r * plane_unit_width + c] = xd->tx_type_map[r * xd->tx_type_map_stride + c];
-            }
-        }
+        // av2_full_loop_core() aims xd->tx_type_map at the per-block scratch, whose stride is the block width in
+        // 4x4 units, i.e. plane_unit_width: the block's map is contiguous, so it copies in one go.
+        assert((uint32_t)xd->tx_type_map_stride == plane_unit_width);
+        svt_memcpy(cand_bf->tx_type_map,
+                   xd->tx_type_map,
+                   (size_t)plane_unit_width * plane_unit_height * sizeof(cand_bf->tx_type_map[0]));
     }
 }
 
@@ -379,7 +385,7 @@ static int av2_tx_partition_rate(AV2_COMMON* cm, MACROBLOCK* x) {
 
     const TX_SIZE max_tx_size = get_vartx_max_txsize(xd, bsize, 0);
     if (!is_inter_block(mbmi, xd->tree_type)) {
-        // cost of intra is always TX_PARTITION_NONE for now  //CHKN_TXS_TEMP
+        // An intra block signals its TX partition once, for the whole block
         return intra_tx_partition_cost(x, mbmi->tx_partition_type[0], max_tx_size);
     }
 
@@ -1439,22 +1445,27 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
             // no chroma mi offsets: set_offsets() already starts cctx_type_map at the chroma-ref base
             update_cctx_array(xd, 0, 0, 0, 0, av2_get_tx_size(AVM_PLANE_U, xd), CCTX_NONE);
         }
-        if (is_inter) {
-            // TXS saves and restores a packed block-local transform type map.
-            xd->tx_type_map        = x->txfm_search_info.tx_type_map_;
-            xd->tx_type_map_stride = mi_size_wide[mbmi->sb_type[xd->tree_type == CHROMA_PART]];
+        // TXS saves and restores a packed block-local transform type map. Intra needs it too: the intra TXS search
+        // copies the map as a packed per-block array (choose_tx_size_type_from_rd), which the frame map's stride
+        // would break.
+        xd->tx_type_map        = x->txfm_search_info.tx_type_map_;
+        xd->tx_type_map_stride = mi_size_wide[mbmi->sb_type[xd->tree_type == CHROMA_PART]];
 
-            // TXS budget: the best full cost of the MD stage minus the mode cost of this candidate
-            ctx->txs_ref_best_rd = INT64_MAX;
-            if (ctx->mds_do_txs &&
-                (ctx->txs_ctrls.adaptive_tx_partition_type_search_idx ||
-                 ctx->txs_ctrls.model_based_prune_tx_search_level) &&
-                ctx->txs_best_full_cost != UINT64_MAX) {
-                const int64_t best_rd = (int64_t)MIN(ctx->txs_best_full_cost, (uint64_t)INT64_MAX - 1);
-                const int64_t mode_rd = RDCOST(rdmult, cand_bf->fast_luma_rate + cand_bf->fast_chroma_rate, 0);
-                ctx->txs_ref_best_rd  = best_rd - mode_rd;
-            }
+        // TXS budget: the best full cost of the MD stage minus the mode cost of this candidate. The stage's best
+        // cost (txs_best_full_cost) is tracked over all candidates, intra included.
+        ctx->txs_ref_best_rd = INT64_MAX;
+        if (ctx->mds_do_txs &&
+            (ctx->txs_ctrls.adaptive_tx_partition_type_search_idx ||
+             ctx->txs_ctrls.model_based_prune_tx_search_level) &&
+            ctx->txs_best_full_cost != UINT64_MAX) {
+            const int64_t best_rd = (int64_t)MIN(ctx->txs_best_full_cost, (uint64_t)INT64_MAX - 1);
+            const int64_t mode_rd = RDCOST(rdmult, cand_bf->fast_luma_rate + cand_bf->fast_chroma_rate, 0);
+            ctx->txs_ref_best_rd  = best_rd - mode_rd;
+        }
+
+        if (is_inter) {
             // Skip the TXS search if the partition is inherited, or if the modeled cost is well above the budget
+            // (svt_av2_model_based_tx_search_prune reads ref_frame, so it stays inter-only)
             const bool skip_txs_search = ctx->mds_do_txs &&
                 (reuse_tx_part ||
                  (ctx->txs_ctrls.model_based_prune_tx_search_level &&
@@ -1507,7 +1518,10 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
         cand_bf->valid_tx_part = is_inter ? true : false;
         // Encoding overwrites xd->plane[0].dst with the reconstruction, so the cached luma prediction is no longer
         // valid. Mark it as invalid so the next av2_full_loop_core() call restores it from cand_bf->pred.
-        cand_bf->valid_luma_pred = !cand_bf->y_has_coeff;
+        // A TX partition leaves the per-sub-TX reconstruction there even with no coefficients, which is not the
+        // whole-block prediction a later stage would need, so it never counts as a valid prediction.
+        const bool luma_has_tx_part = !is_inter && intra_with_txs_part(xd);
+        cand_bf->valid_luma_pred    = (cand_bf->y_has_coeff || luma_has_tx_part) ? 0 : 1;
 
         if (ctx->has_uv && ctx->cctx_ctrls.enabled && is_cctx_allowed(pcs->ppcs->av2_cm, xd)) {
             const BLOCK_SIZE uv_bs_dbg = get_mb_plane_block_size(
@@ -1618,9 +1632,7 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
         svt_memcpy(&cand_bf->ent_ctx, &ctx->avm_ent_ctx, sizeof(EntropyCtxData));
 
         // With a TX partition the coded luma prediction is made of the sub-TX predictions, not of cand_bf->pred
-        const bool luma_has_tx_part_dbg = !is_inter && intra_with_txs_part(xd);
-        (void)luma_has_tx_part_dbg;
-        assert(IMPLIES(!cand_bf->block_has_coeff && !luma_has_tx_part_dbg, pred_sse == cand_bf->full_dist));
+        assert(IMPLIES(!cand_bf->block_has_coeff && !luma_has_tx_part, pred_sse == cand_bf->full_dist));
         assert(rdmult == x->rdmult);
         svt_aom_full_cost(ctx, cand_bf, rdmult, pred_sse);
 #endif

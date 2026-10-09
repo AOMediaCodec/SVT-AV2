@@ -1600,13 +1600,18 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
         const ENTROPY_CONTEXT* a = &args->ta[blk_col];
         const ENTROPY_CONTEXT* l = &args->tl[blk_row];
         const int              use_trellis = is_trellis_used(args->enable_optimize_b, args->dry_run);
+        // The TX partition search, when it ran, already evaluated every transform type of every sub-TX of this
+        // block and left the winner in xd->tx_type_map, so searching again below would only repeat it; the inter
+        // path skips its search the same way, on `!md_ctx->mds_do_txs`. Like chroma, such a block only still needs
+        // xd->enable_ist, because search_tx_type() is what would otherwise set it (same expression, tx_search.c).
+        const int txs_searched = ((struct encode_intra_b_args*)arg)->txs_searched;
         if (!md_ctx->mds_do_txt) {
             xd->enable_ist = 0;
             if (plane == PLANE_TYPE_Y) {
                 xd->tx_type_map[blk_row * xd->tx_type_map_stride + blk_col] =
                     MAKE_TX_TYPE_FROM_PRIMARY_TX_TYPE(DCT_DCT);
             }
-        } else if (plane != PLANE_TYPE_Y) {
+        } else if (plane != PLANE_TYPE_Y || txs_searched) {
             xd->enable_ist = (is_inter ? cm->seq_params.enable_inter_ist : cm->seq_params.enable_ist) &&
                 !mbmi->fsc_mode[xd->tree_type == CHROMA_PART] && !xd->lossless[mbmi->segment_id];
         } else {
@@ -1835,16 +1840,22 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
     *(args->skip) = 0;
 }
 
+// The intra candidates whose luma may be coded with a TX partition. The block has to signal a TX partition at
+// all, and the sub-TX prediction has to be something the luma window supports: v1 leaves MRL candidates to
+// their own staging and palette blocks to their own predictor.
+static bool intra_txs_allowed(const AV2_COMMON* cm, const MACROBLOCKD* xd) {
+    const MB_MODE_INFO* const mbmi = xd->mi[0];
+    return cm->features.tx_mode == TX_MODE_SELECT && block_signals_txsize(mbmi->sb_type[PLANE_TYPE_Y]) &&
+        mbmi->mrl_index == 0 && mbmi->palette_mode_info.palette_size[PLANE_TYPE_Y] == 0;
+}
+
 // Debug (SVT_AV2_FORCE_INTRA_TX_PART): the TX partition forced on the luma of an intra candidate, without any RD
-// search. TX_PARTITION_NONE if nothing is forced, or if the forced type isn't legal for the candidate. Only the
-// candidates the window supports are eligible: no MRL, no palette.
+// search. TX_PARTITION_NONE if nothing is forced, or if the forced type isn't legal for the candidate.
 static TX_PARTITION_TYPE dbg_forced_intra_tx_part(const ModeDecisionContext* ctx, const AV2_COMMON* cm,
                                                   const MACROBLOCKD* xd) {
-    const MB_MODE_INFO* const mbmi  = xd->mi[0];
-    const TX_PARTITION_TYPE   type  = (TX_PARTITION_TYPE)ctx->dbg_force_intra_tx_part;
-    const BLOCK_SIZE          bsize = mbmi->sb_type[PLANE_TYPE_Y];
-    if (type == TX_PARTITION_NONE || cm->features.tx_mode != TX_MODE_SELECT || !block_signals_txsize(bsize) ||
-        mbmi->mrl_index != 0 || mbmi->palette_mode_info.palette_size[PLANE_TYPE_Y] > 0) {
+    const TX_PARTITION_TYPE type  = (TX_PARTITION_TYPE)ctx->dbg_force_intra_tx_part;
+    const BLOCK_SIZE        bsize = xd->mi[0]->sb_type[PLANE_TYPE_Y];
+    if (type == TX_PARTITION_NONE || !intra_txs_allowed(cm, xd)) {
         return TX_PARTITION_NONE;
     }
     return use_tx_partition(type, bsize, max_txsize_rect_lookup[bsize]) ? type : TX_PARTITION_NONE;
@@ -1864,7 +1875,7 @@ void av2_encode_intra_block_plane(ModeDecisionContext* md_ctx, const AV2_COMMON*
     ENTROPY_CONTEXT                       tl[MAX_MIB_SIZE] = {0};
     int8_t*                               skip_txfm        = &(xd->mi[0]->skip_txfm[xd->tree_type == CHROMA_PART]);
 
-    struct encode_intra_b_args arg         = {{cm, x, NULL, skip_txfm, ta, tl, dry_run, enable_optimize_b}, md_ctx};
+    struct encode_intra_b_args arg = {{cm, x, NULL, skip_txfm, ta, tl, dry_run, enable_optimize_b}, md_ctx, 0};
     const BLOCK_SIZE     plane_bsize = get_mb_plane_block_size(xd, xd->mi[0], plane, ss_x, ss_y);
     (void)bsize;
     // Original AVM guard: if (enable_optimize_b)
@@ -1880,9 +1891,19 @@ void av2_encode_intra_block_plane(ModeDecisionContext* md_ctx, const AV2_COMMON*
     if (plane == AVM_PLANE_Y && !xd->lossless[xd->mi[0]->segment_id]) {
         MB_MODE_INFO* mbmi        = xd->mi[0];
         const TX_SIZE max_tx_size = max_txsize_rect_lookup[plane_bsize];
-        // The TX partition of the luma is picked here: this is where the intra TXS search will go. For now it is only
-        // forced by the debug harness.
-        mbmi->tx_partition_type[0] = dbg_forced_intra_tx_part(md_ctx, cm, xd);
+        // The luma wide-angle mapping is kept per sub-TX in mbmi (slot = txb_idx). A previous MD stage that coded
+        // this candidate with a TX partition left its sub-TX mappings there, and a TX_PARTITION_NONE block is not
+        // re-predicted here, so slot 0 would keep a sub-TX's mapping where the decoder derives the whole block's: the
+        // TX type set, the transform kernel and the coefficient contexts all key on it. Recompute it exactly as the
+        // whole-block prediction does (av2_predict_intra_block_facade: mode, angle_delta * ANGLE_STEP, the block's TX
+        // size; the mapping resets the slot and maps directional modes only), so the NONE trial, the final encode
+        // and the candidate all see what the decoder will see. Palette blocks are predicted without touching it.
+        assert(!is_inter_block(mbmi, xd->tree_type));
+        if (mbmi->palette_mode_info.palette_size[PLANE_TYPE_Y] == 0) {
+            mbmi->txb_idx = 0;
+            wide_angle_mapping(
+                mbmi, mbmi->angle_delta[PLANE_TYPE_Y] * ANGLE_STEP, max_tx_size, mbmi->mode, AVM_PLANE_Y);
+        }
         // A block coded with a TX partition is predicted and reconstructed one sub-TX at a time, each sub-TX reading
         // the reconstruction of the previous ones and, at the block edges, the neighbours of the block. The
         // per-candidate buffer holds no neighbours, so the encode runs in the luma window (border filled at the start
@@ -1891,10 +1912,45 @@ void av2_encode_intra_block_plane(ModeDecisionContext* md_ctx, const AV2_COMMON*
         struct macroblockd_plane* const pd_y        = &x->e_mbd.plane[AVM_PLANE_Y];
         uint16_t* const                 cand_dst    = pd_y->dst.buf;
         const int                       cand_stride = pd_y->dst.stride;
-        uint16_t* const                 win_dst     = intra_with_txs_part(xd)
-                            ? md_ctx->intra_win_luma + (size_t)INTRA_WIN_ORIGIN_Y * md_ctx->intra_win_stride +
-                INTRA_WIN_ORIGIN_X
-                            : NULL;
+        uint16_t* const                 win_org     = md_ctx->intra_win_luma +
+            (size_t)INTRA_WIN_ORIGIN_Y * md_ctx->intra_win_stride + INTRA_WIN_ORIGIN_X;
+
+        // Pick the TX partition of the luma: the RD search when intra TXS is on, else the debug harness
+        // (SVT_AV2_FORCE_INTRA_TX_PART), else TX_PARTITION_NONE.
+        if (md_ctx->mds_do_intra_txs && md_ctx->txs_ctrls.intra_enabled && intra_txs_allowed(cm, xd)) {
+            TxfmSearchParams* txfm_params      = &x->txfm_search_params;
+            txfm_params->tx_mode_search_type   = TX_MODE_SELECT;
+            txfm_params->tx_size_search_method = 0;
+            txfm_params->skip_txfm_level       = 0;
+            // The tx_search API has no ModeDecisionContext: carry the stage's TXT/RDOQ/TXS controls.
+            txfm_params->svt_force_dct_luma                         = !md_ctx->mds_do_txt;
+            txfm_params->svt_skip_trellis                           = !md_ctx->mds_do_rdoq;
+            // The intra search evaluates every legal partition while BD-rate is being measured, so its
+            // shortcuts are not fed in (see choose_tx_size_type_from_rd):
+            // txfm_params->svt_restrict_tx_partition_type_search      = md_ctx->txs_ctrls.restrict_tx_partition_type_search;
+            // txfm_params->svt_disable_multiway_tx_part_in_rough_mode = md_ctx->mds_disable_multiway_tx_part;
+            txfm_params->svt_intra_win_buf                          = win_org;
+            txfm_params->svt_intra_win_stride                       = (int)md_ctx->intra_win_stride;
+            if (!md_ctx->mds_do_txt) {
+                x->e_mbd.enable_ist = 0;
+            }
+            x->prune_tx_partition = 0; // top-N pruning is not wired for intra yet
+
+            RD_STATS rd_stats_txs;
+            svt_av2_pick_intra_tx_partition(cm, x, &rd_stats_txs, plane_bsize, INT64_MAX);
+            // Every sub-TX's transform type is now in xd->tx_type_map; stop the per-TX callback re-searching it.
+            arg.txs_searched = 1;
+
+            txfm_params->svt_force_dct_luma                         = 0;
+            txfm_params->svt_skip_trellis                           = 0;
+            // txfm_params->svt_restrict_tx_partition_type_search      = 0;
+            // txfm_params->svt_disable_multiway_tx_part_in_rough_mode = 0;
+            txfm_params->svt_intra_win_buf                          = NULL;
+            txfm_params->svt_intra_win_stride                       = 0;
+        } else {
+            mbmi->tx_partition_type[0] = dbg_forced_intra_tx_part(md_ctx, cm, xd);
+        }
+        uint16_t* const win_dst = intra_with_txs_part(xd) ? win_org : NULL;
         if (win_dst) {
             pd_y->dst.buf    = win_dst;
             pd_y->dst.stride = (int)md_ctx->intra_win_stride;
@@ -2213,7 +2269,7 @@ void av2_encode_intra_block_joint_uv(ModeDecisionContext *md_ctx,
     { cm /*cpi*/, x, NULL,
       &(xd->mi[0]->skip_txfm[xd->tree_type == CHROMA_PART]),
       ta, tl, dry_run, enable_optimize_b },
-    md_ctx
+    md_ctx, 0 /* txs_searched: chroma only */
   };
   const BLOCK_SIZE plane_bsize =
       get_mb_plane_block_size(xd, xd->mi[0], AVM_PLANE_U, ss_x, ss_y);

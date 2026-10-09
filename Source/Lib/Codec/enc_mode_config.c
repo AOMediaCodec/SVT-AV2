@@ -4529,10 +4529,12 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
 
     switch (txs_level) {
     case 0:
-        txs_ctrls->enabled = 0;
+        txs_ctrls->enabled       = 0;
+        txs_ctrls->intra_enabled = 0;
         break;
     case 1:
         txs_ctrls->enabled                                = 1;
+        txs_ctrls->intra_enabled                          = 1;
         txs_ctrls->restrict_tx_partition_type_search      = 0;
         txs_ctrls->txb_split_cap                          = 0;
         txs_ctrls->prune_inter_tx_part_rd_eval            = 0;
@@ -4545,6 +4547,7 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
         break;
     case 2:
         txs_ctrls->enabled                                = 1;
+        txs_ctrls->intra_enabled                          = 1;
         txs_ctrls->restrict_tx_partition_type_search      = 0;
         txs_ctrls->txb_split_cap                          = 0;
         txs_ctrls->prune_inter_tx_part_rd_eval            = 1;
@@ -4557,6 +4560,7 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
         break;
     case 3:
         txs_ctrls->enabled                                = 1;
+        txs_ctrls->intra_enabled                          = 1;
         txs_ctrls->restrict_tx_partition_type_search      = 2;
         txs_ctrls->txb_split_cap                          = 0;
         txs_ctrls->prune_inter_tx_part_rd_eval            = 1;
@@ -4569,6 +4573,7 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
         break;
     case 4:
         txs_ctrls->enabled                                = 1;
+        txs_ctrls->intra_enabled                          = 1;
         txs_ctrls->restrict_tx_partition_type_search      = 2;
         txs_ctrls->txb_split_cap                          = 0;
         txs_ctrls->prune_inter_tx_part_rd_eval            = 1;

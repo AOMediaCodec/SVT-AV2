@@ -1634,6 +1634,7 @@ int svt_av2_get_txb_blocks(MACROBLOCKD* xd, const MB_MODE_INFO* mbmi, int plane,
                             txbs[n].blk_row = blk_row;
                             txbs[n].blk_col = blk_col;
                             txbs[n].tx_size = max_tx_size;
+                            txbs[n].txb_idx = 0;
                             ++n;
                         } else {
                             TXB_POS_INFO txb_pos;
@@ -1653,6 +1654,7 @@ int svt_av2_get_txb_blocks(MACROBLOCKD* xd, const MB_MODE_INFO* mbmi, int plane,
                                 txbs[n].blk_row = offsetr;
                                 txbs[n].blk_col = offsetc;
                                 txbs[n].tx_size = sub_txs[txb_idx];
+                                txbs[n].txb_idx = txb_idx;
                                 ++n;
                                 sub_block += tx_size_wide_unit[sub_txs[txb_idx]] * tx_size_high_unit[sub_txs[txb_idx]];
                             }

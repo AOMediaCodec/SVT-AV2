@@ -82,6 +82,9 @@ struct encode_b_args {
 struct encode_intra_b_args {
     struct encode_b_args args;
     struct ModeDecisionContext* md_ctx;
+    // The intra TXS search ran for this block and left every sub-TX's transform type in xd->tx_type_map, so the
+    // per-transform-block callback must not search again. Only ever set for luma.
+    int txs_searched;
 };
 
 void av2_encode_sb(struct ModeDecisionContext* md_ctx, AV2_COMMON *cm, MACROBLOCK *x, BLOCK_SIZE bsize,
