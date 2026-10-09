@@ -2087,10 +2087,12 @@ static INLINE void update_txs_best_full_cost(ModeDecisionContext* ctx, ModeDecis
 }
 
 // Return true if TXS is performed for the luma of an intra block of the current block size.
-// use_largest_tx_size_for_small_bsize is an inter speed feature: it keys off the slice type, so in an inter
-// frame it would also switch off the intra search, which is not what it is there for.
+// Intra has its own switch (intra_enabled, base-layer pictures only), so this does not read txs_ctrls.enabled:
+// the two searches are gated independently. use_largest_tx_size_for_small_bsize is likewise not consulted - it
+// is an inter speed feature that keys off the slice type, so in an inter frame it would also switch off the
+// intra search, which is not what it is there for.
 static INLINE bool get_mds_do_intra_txs(ModeDecisionContext* ctx) {
-    return ctx->txs_ctrls.enabled;
+    return ctx->txs_ctrls.intra_enabled;
 }
 
 // Return true if TXS is performed for the current block
