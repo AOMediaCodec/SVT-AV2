@@ -3980,7 +3980,8 @@ static void choose_tx_size_type_from_rd(const AV2_COMMON *cm /*const AV2_COMP *c
       *rd_stats = this_rd_stats;
     }
 
-    // if (cur_tx_size == TX_4X4) break;
+    if (txfm_params->svt_intra_tx_4x4_early_break && cur_tx_size == TX_4X4)
+      break;
     if (x->prune_tx_partition && type == 0) {
       for (int i = 0; i < TOP_TX_PART_COUNT; i++) {
         if (cur_rd < x->top_tx_part_rd[i]) {
