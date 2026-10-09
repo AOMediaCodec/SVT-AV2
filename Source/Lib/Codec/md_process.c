@@ -9,10 +9,6 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-//for getenv on windows
-#if defined(_WIN32) && !defined(_CRT_SECURE_NO_WARNINGS)
-#define _CRT_SECURE_NO_WARNINGS
-#endif
 #include <stdlib.h>
 
 #include "utility.h"
@@ -522,13 +518,6 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     // Luma window of the intra blocks coded with a TX partition
     ctx->intra_win_stride = INTRA_WIN_DIM_X;
     SVT_MALLOC_ALIGNED(ctx->intra_win_luma, sizeof(uint16_t) * INTRA_WIN_DIM_X * INTRA_WIN_DIM_Y);
-    {
-        const char* force_tx_part    = getenv("SVT_AV2_FORCE_INTRA_TX_PART");
-        const int   force_type       = force_tx_part ? atoi(force_tx_part) : TX_PARTITION_NONE;
-        ctx->dbg_force_intra_tx_part = (force_type > TX_PARTITION_NONE && force_type < TX_PARTITION_TYPES)
-            ? (uint8_t)force_type
-            : TX_PARTITION_NONE;
-    }
     for (int plane = 0; plane < MAX_MB_PLANE; ++plane) {
         const uint32_t dim          = (uint32_t)ctx->sb_size >> (plane ? 1 : 0);
         ctx->bawp_win_stride[plane] = dim + BAWP_WIN_LEFT_MARGIN;

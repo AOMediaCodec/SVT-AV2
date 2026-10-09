@@ -116,16 +116,13 @@ typedef struct TxfmSearchParams {
     // SVT: MD-stage controls for the TXS search, which has no ModeDecisionContext.
     int svt_force_dct_luma; // luma TXT search off (mds_do_txt == 0): DCT_DCT only
     int svt_skip_trellis; // RDOQ off (mds_do_rdoq == 0)
-    int     svt_skip_intra_recon;
+    int       svt_skip_intra_recon;
     int     svt_restrict_tx_partition_type_search; // TxsControls.restrict_tx_partition_type_search
     int     svt_txb_split_cap; // TxsControls.txb_split_cap
     int     svt_prune_inter_tx_part_rd_eval; // TxsControls.prune_inter_tx_part_rd_eval
     int     svt_prune_tx_part_stationarity; // TxsControls.prune_tx_part_stationarity
     int     svt_adaptive_tx_partition_type_search_idx; // TxsControls.adaptive_tx_partition_type_search_idx
     int     svt_disable_multiway_tx_part_in_rough_mode; // TxsControls.disable_multiway_tx_part_in_rough_mode
-    // Intra TXS search: origin of the luma window the multi-TX partitions are evaluated in. Set by
-    // av2_encode_intra_block_plane() immediately before the search and cleared immediately after, so it
-    // is always valid where choose_tx_size_type_from_rd() reads it.
     uint16_t* svt_intra_win_buf;
     int       svt_intra_win_stride;
     int64_t svt_txs_ref_best_rd; // TXS budget of the block (INT64_MAX: none)

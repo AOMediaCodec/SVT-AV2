@@ -1526,7 +1526,7 @@ void av2_build_intra_predictors_high_default(
   const int txhpx = tx_size_high[tx_size];
 
   // Neighbour source:
-  // - ref == NULL: SVT flat neighbour arrays, laid out as [0] = top-left,
+  // - ref == NULL: SVT neighbour arrays, laid out as [0] = top-left,
   //   [1..] = top/left reference samples. The left column is contiguous, and
   //   the caller passes ref_stride == 1 so it is read with the same stride.
   // - ref != NULL: AVM layout. ref points at the top-left sample of the
@@ -2390,9 +2390,7 @@ void av2_predict_intra_block_facade(const AV2_COMMON *cm, MACROBLOCKD *xd,
         return;
     }
 
-  // The neighbours come from the flat arrays when the caller gathered them (the whole block is predicted at once),
-  // else they are read around dst, which then sits inside a reconstructed window: each sub-TX of a TX partition
-  // is predicted from the reconstruction of the previous ones.
+  // set the right neighnoring model
   const int use_ref = (top_neigh_array == NULL);
 
   av2_predict_intra_block(cm, xd, pd->width, pd->height, tx_size, mode,

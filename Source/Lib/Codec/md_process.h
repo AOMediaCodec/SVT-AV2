@@ -925,11 +925,8 @@ typedef struct ModeDecisionContext {
     MB_MODE_INFO** dlk_rd_mi_save;
     bool      mrl_recon_staged;
 
-    uint16_t* intra_win_luma;
-    uint32_t  intra_win_stride;
-    // Debug: TX partition type forced on every legal luma intra block (TX_PARTITION_NONE: off). Read from the
-    // SVT_AV2_FORCE_INTRA_TX_PART environment variable.
-    uint8_t        dbg_force_intra_tx_part;
+    uint16_t*      intra_win_luma;
+    uint32_t       intra_win_stride;
     uint16_t*      bawp_win[MAX_MB_PLANE];
     uint32_t       bawp_win_stride[MAX_MB_PLANE];
     uint16_t*      bawp_off_pred16[2];
@@ -973,7 +970,6 @@ typedef struct ModeDecisionContext {
     // Signals controlling which features are used at each MD stage
     bool mds_do_ifs;
     bool mds_do_txs;
-    // Same for the luma of intra blocks, which does not take the inter-only small-block shortcut
     bool mds_do_intra_txs;
     // Encode inter blocks with the TX partition of a previous MD stage instead of searching it
     bool mds_reuse_tx_part;
