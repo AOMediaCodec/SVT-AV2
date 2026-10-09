@@ -35,6 +35,16 @@ constexpr uint32_t kHeight = 64;
 constexpr uint32_t kHierarchicalLevels = 4;
 constexpr uint32_t kMiniGopSize = 1U << kHierarchicalLevels;
 constexpr uint32_t kShorterThanMiniGop = 7;
+// Kernel set for the preset-0 stress case. Pinned (rather than
+// SVT_CPU_FLAGS_ALL) so the run time does not depend on which runner picks the
+// test up; "up to AVX2" is what every x86-64 CI machine has and is the same
+// mask the library's --asm avx2 setting resolves to. The C kernels alone made
+// the two encodes several times slower than the per-test budget allows.
+#ifdef ARCH_X86_64
+constexpr uint64_t kStressCaseCpuFlags = (SVT_CPU_FLAGS_AVX2 << 1) - 1;
+#else
+constexpr uint64_t kStressCaseCpuFlags = SVT_CPU_FLAGS_ALL;
+#endif
 
 class TestVideoSource {
   public:
@@ -1480,8 +1490,7 @@ INSTANTIATE_TEST_SUITE_P(
                       EncodeCase{RANDOM_ACCESS, kMiniGopSize},
                       MakeStressCase("RaHl3SlowCrfTfOverlay", RANDOM_ACCESS, 9,
                                      3, 0, SVT_AV2_RC_MODE_CQP_OR_CRF, 1, true,
-                                     1, 0, true, 16, true,
-                                     /*use_cpu_flags=*/0),
+                                     1, 0, true, 16, true, kStressCaseCpuFlags),
                       MakeStressCase("RaHl4FastScreenContent", RANDOM_ACCESS, 7,
                                      4, 11, SVT_AV2_RC_MODE_CQP_OR_CRF, 0,
                                      false, 0, 1, false, 0, true),
