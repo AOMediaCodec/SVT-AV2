@@ -1440,10 +1440,12 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
 
         // TXS budget: the best full cost of the MD stage minus the mode cost of this candidate
         ctx->txs_ref_best_rd = INT64_MAX;
-        if (ctx->mds_do_txs &&
-            (ctx->txs_ctrls.adaptive_tx_partition_type_search_idx ||
-             ctx->txs_ctrls.model_based_prune_tx_search_level) &&
-            ctx->txs_best_full_cost != UINT64_MAX) {
+        const bool use_txs_budget = is_inter
+            ? (ctx->mds_do_txs &&
+               (ctx->txs_ctrls.adaptive_tx_partition_type_search_idx ||
+                ctx->txs_ctrls.model_based_prune_tx_search_level))
+            : (ctx->mds_do_intra_txs && ctx->txs_ctrls.intra_txs_ref_best_rd);
+        if (use_txs_budget && ctx->txs_best_full_cost != UINT64_MAX) {
             const int64_t best_rd = (int64_t)MIN(ctx->txs_best_full_cost, (uint64_t)INT64_MAX - 1);
             const int64_t mode_rd = RDCOST(rdmult, cand_bf->fast_luma_rate + cand_bf->fast_chroma_rate, 0);
             ctx->txs_ref_best_rd  = best_rd - mode_rd;

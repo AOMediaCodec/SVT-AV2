@@ -1905,10 +1905,21 @@ void av2_encode_intra_block_plane(ModeDecisionContext* md_ctx, const AV2_COMMON*
             }
             x->prune_tx_partition = md_ctx->txs_ctrls.intra_prune_tx_part_rd_eval;
 
-            RD_STATS rd_stats_txs;
-            svt_av2_pick_intra_tx_partition(cm, x, &rd_stats_txs, plane_bsize, INT64_MAX);
-            // Every sub-TX's transform type is now in xd->tx_type_map; stop the per-TX callback re-searching it.
-            arg.txs_searched = 1;
+            const int64_t ref_best_rd = md_ctx->txs_ctrls.intra_txs_ref_best_rd ? md_ctx->txs_ref_best_rd : INT64_MAX;
+            RD_STATS      rd_stats_txs;
+            svt_av2_pick_intra_tx_partition(cm, x, &rd_stats_txs, plane_bsize, ref_best_rd);
+            if (rd_stats_txs.rate != INT_MAX) {
+                // Every sub-TX's transform type is now in xd->tx_type_map; stop the per-TX callback re-searching it.
+                arg.txs_searched = 1;
+            } else {
+                // Every TX partition went over the budget: code the block with TX_PARTITION_NONE
+                mbmi->tx_partition_type[0] = TX_PARTITION_NONE;
+                if (mbmi->palette_mode_info.palette_size[PLANE_TYPE_Y] == 0) {
+                    mbmi->txb_idx = 0;
+                    wide_angle_mapping(
+                        mbmi, mbmi->angle_delta[PLANE_TYPE_Y] * ANGLE_STEP, max_tx_size, mbmi->mode, AVM_PLANE_Y);
+                }
+            }
 
             txfm_params->svt_force_dct_luma                         = 0;
             txfm_params->svt_skip_trellis                           = 0;
