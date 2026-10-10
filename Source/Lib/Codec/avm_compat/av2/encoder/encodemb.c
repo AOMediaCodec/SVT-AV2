@@ -1897,8 +1897,11 @@ void av2_encode_intra_block_plane(ModeDecisionContext* md_ctx, const AV2_COMMON*
             txfm_params->svt_restrict_tx_partition_type_search      = md_ctx->txs_ctrls.intra_restrict_tx_partition_type_search;
             txfm_params->svt_intra_skip_opposite_4way_tx_part       = md_ctx->txs_ctrls.intra_skip_opposite_4way_tx_part;
             txfm_params->svt_intra_tx_4x4_early_break               = md_ctx->txs_ctrls.intra_tx_4x4_early_break;
+            // Rough mode: the first MD stage running the intra TXS search
+            const bool intra_txs_rough_stage = md_ctx->md_stage < MD_STAGE_3 || !md_ctx->perform_mds1 ||
+                md_ctx->bypass_md_stage_2;
             txfm_params->svt_disable_multiway_tx_part_in_rough_mode =
-                (md_ctx->md_stage < MD_STAGE_3 && !frame_is_intra_only(cm))
+                (intra_txs_rough_stage && !frame_is_intra_only(cm))
                 ? md_ctx->txs_ctrls.intra_disable_multiway_tx_part
                 : 0;
             if (md_ctx->md_stage < MD_STAGE_3 && md_ctx->txs_ctrls.intra_dry_pass_tx_part_cap) {
