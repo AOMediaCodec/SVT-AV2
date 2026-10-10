@@ -485,8 +485,10 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
 
     object_ptr->dctor = picture_control_set_dctor;
 
-    object_ptr->intrabc_hash_info.g_crc_initialized                 = 0;
-    object_ptr->intrabc_hash_info.intrabc_hash_table.p_lookup_table = NULL;
+    object_ptr->intrabc_hash_info.g_crc_initialized = 0;
+    memset(&object_ptr->intrabc_hash_info.intrabc_hash_table,
+           0,
+           sizeof(object_ptr->intrabc_hash_info.intrabc_hash_table));
 
     // Init Picture Init data
     uint16_t padding = init_data_ptr->sb_size + 32;

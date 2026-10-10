@@ -18,6 +18,7 @@
 
 #include "hash.h"
 #include "hash_motion.h"
+#include "svt_malloc.h"
 
 #define kSrcBits 16
 #define kBlockSizeBits 3
@@ -77,58 +78,49 @@ void av2_hash_table_init(IntraBCHashInfo* intrabc_hash_info) {
         av2_crc32c_calculator_init(&intrabc_hash_info->crc32c);
         intrabc_hash_info->g_crc_initialized = 1;
     }
-    intrabc_hash_info->intrabc_hash_table.p_lookup_table = NULL;
+    memset(&intrabc_hash_info->intrabc_hash_table, 0, sizeof(intrabc_hash_info->intrabc_hash_table));
 }
 
 void av2_hash_table_clear_all(hash_table* p_hash_table) {
-    if (p_hash_table->p_lookup_table == NULL) {
+    if (p_hash_table->bucket_count == NULL) {
         return;
     }
-    for (int i = 0; i < kMaxAddr; i++) {
-        if (p_hash_table->p_lookup_table[i] != NULL) {
-            svt_aom_vector_destroy(p_hash_table->p_lookup_table[i]);
-            free(p_hash_table->p_lookup_table[i]);
-            p_hash_table->p_lookup_table[i] = NULL;
-        }
-    }
+    memset(p_hash_table->bucket_count, 0, sizeof(*p_hash_table->bucket_count) * kMaxAddr);
+    p_hash_table->num_entries = 0;
 }
 
 void av2_hash_table_destroy(hash_table* p_hash_table) {
-    av2_hash_table_clear_all(p_hash_table);
-    free(p_hash_table->p_lookup_table);
-    p_hash_table->p_lookup_table = NULL;
+    SVT_FREE_ARRAY(p_hash_table->bucket_start);
+    SVT_FREE_ARRAY(p_hash_table->bucket_count);
+    SVT_FREE_ARRAY(p_hash_table->fill_cursor);
+    SVT_FREE_ARRAY(p_hash_table->entries);
+    p_hash_table->num_entries      = 0;
+    p_hash_table->entries_capacity = 0;
 }
 
 void av2_hash_table_create(hash_table* p_hash_table) {
-    if (p_hash_table->p_lookup_table != NULL) {
+    if (p_hash_table->bucket_count != NULL) {
         av2_hash_table_clear_all(p_hash_table);
         return;
     }
-    p_hash_table->p_lookup_table = (Vector**)malloc(sizeof(p_hash_table->p_lookup_table[0]) * kMaxAddr);
-    memset(p_hash_table->p_lookup_table, 0, sizeof(p_hash_table->p_lookup_table[0]) * kMaxAddr);
-}
-
-static void hash_table_add_to_table(hash_table* p_hash_table, uint32_t hash_value, block_hash* curr_block_hash) {
-    if (p_hash_table->p_lookup_table[hash_value] == NULL) {
-        p_hash_table->p_lookup_table[hash_value] = malloc(sizeof(p_hash_table->p_lookup_table[0][0]));
-        svt_aom_vector_setup(p_hash_table->p_lookup_table[hash_value], 10, sizeof(curr_block_hash[0]));
-        svt_aom_vector_push_back(p_hash_table->p_lookup_table[hash_value], curr_block_hash);
-    } else {
-        svt_aom_vector_push_back(p_hash_table->p_lookup_table[hash_value], curr_block_hash);
-    }
+    SVT_MALLOC_ARRAY_NO_CHECK(p_hash_table->bucket_start, kMaxAddr);
+    SVT_CALLOC_ARRAY_NO_CHECK(p_hash_table->bucket_count, kMaxAddr);
+    SVT_MALLOC_ARRAY_NO_CHECK(p_hash_table->fill_cursor, 1 << kSrcBits);
+    p_hash_table->entries          = NULL;
+    p_hash_table->num_entries      = 0;
+    p_hash_table->entries_capacity = 0;
 }
 
 int32_t av2_hash_table_count(const hash_table* p_hash_table, uint32_t hash_value) {
-    if (p_hash_table->p_lookup_table[hash_value] == NULL) {
+    if (p_hash_table->bucket_count == NULL) {
         return 0;
-    } else {
-        return (int32_t)(p_hash_table->p_lookup_table[hash_value]->size);
     }
+    return (int32_t)p_hash_table->bucket_count[hash_value];
 }
 
-Iterator av2_hash_get_first_iterator(hash_table* p_hash_table, uint32_t hash_value) {
+const block_hash* av2_hash_get_first(const hash_table* p_hash_table, uint32_t hash_value) {
     assert(av2_hash_table_count(p_hash_table, hash_value) > 0);
-    return svt_aom_vector_begin(p_hash_table->p_lookup_table[hash_value]);
+    return &p_hash_table->entries[p_hash_table->bucket_start[hash_value]];
 }
 
 void av2_generate_block_2x2_hash_value(IntraBCHashInfo* intrabc_hash_info, const uint16_t* y_buffer, int y_stride,
@@ -218,35 +210,68 @@ void av2_generate_block_hash_value(IntraBCHashInfo* intrabc_hash_info, int y_cro
     }
 }
 
-void av2_add_to_hash_map_by_row_with_precal_data(hash_table* p_hash_table, uint32_t* pic_hash[2], int8_t* pic_is_same,
-                                                 int pic_width, int pic_height, int block_size) {
-    const int x_end = pic_width - block_size + 1;
-    const int y_end = pic_height - block_size + 1;
-
-    const int8_t*   src_is_added = pic_is_same;
-    const uint32_t* src_hash[2]  = {pic_hash[0], pic_hash[1]};
-
-    int add_value = hash_block_size_to_index(block_size);
-    assert(add_value >= 0);
-    add_value <<= kSrcBits;
-    const int crc_mask = (1 << kSrcBits) - 1;
+// Counts (!fill) or writes (fill) the entries of one block size, both passes in the same block order.
+static void explore_blocks(hash_table* p_hash_table, const uint32_t* const pic_hash[2], const int8_t* pic_is_same,
+                           int pic_width, int x_end, int y_end, int add_value, bool fill) {
+    const uint32_t  crc_mask = (1 << kSrcBits) - 1;
+    uint32_t*       count    = p_hash_table->bucket_count;
+    const uint32_t* start    = p_hash_table->bucket_start;
+    uint32_t*       cursor   = p_hash_table->fill_cursor;
+    block_hash*     entries  = p_hash_table->entries;
 
     for (int x_pos = 0; x_pos < x_end; x_pos++) {
         for (int y_pos = 0; y_pos < y_end; y_pos++) {
             const int pos = y_pos * pic_width + x_pos;
             // valid data
-            if (src_is_added[pos]) {
-                block_hash curr_block_hash;
-                curr_block_hash.x = x_pos;
-                curr_block_hash.y = y_pos;
-
-                const uint32_t hash_value1  = (src_hash[0][pos] & crc_mask) + add_value;
-                curr_block_hash.hash_value2 = src_hash[1][pos];
-
-                hash_table_add_to_table(p_hash_table, hash_value1, &curr_block_hash);
+            if (pic_is_same[pos]) {
+                const uint32_t bucket      = pic_hash[0][pos] & crc_mask;
+                const uint32_t hash_value1 = bucket + add_value;
+                if (!fill) {
+                    count[hash_value1]++;
+                } else {
+                    block_hash* e  = &entries[start[hash_value1] + cursor[bucket]++];
+                    e->x           = x_pos;
+                    e->y           = y_pos;
+                    e->hash_value2 = pic_hash[1][pos];
+                }
             }
         }
     }
+}
+
+void av2_add_to_hash_map_by_row_with_precal_data(hash_table* p_hash_table, uint32_t* pic_hash[2], int8_t* pic_is_same,
+                                                 int pic_width, int pic_height, int block_size) {
+    const int x_end = pic_width - block_size + 1;
+    const int y_end = pic_height - block_size + 1;
+
+    const uint32_t* const src_hash[2] = {pic_hash[0], pic_hash[1]};
+
+    int add_value = hash_block_size_to_index(block_size);
+    assert(add_value >= 0);
+    add_value <<= kSrcBits;
+
+    explore_blocks(p_hash_table, src_hash, pic_is_same, pic_width, x_end, y_end, add_value, false);
+
+    uint32_t total = p_hash_table->num_entries;
+    for (int b = 0; b < (1 << kSrcBits); b++) {
+        p_hash_table->bucket_start[add_value + b] = total;
+        total += p_hash_table->bucket_count[add_value + b];
+    }
+    if (total > p_hash_table->entries_capacity) {
+        SVT_REALLOC_ARRAY_NO_CHECK(p_hash_table->entries, total);
+        if (p_hash_table->entries == NULL) {
+            // The failed realloc freed all entries.
+            memset(p_hash_table->bucket_count, 0, sizeof(*p_hash_table->bucket_count) * kMaxAddr);
+            p_hash_table->num_entries      = 0;
+            p_hash_table->entries_capacity = 0;
+            return;
+        }
+        p_hash_table->entries_capacity = total;
+    }
+    p_hash_table->num_entries = total;
+
+    memset(p_hash_table->fill_cursor, 0, sizeof(*p_hash_table->fill_cursor) << kSrcBits);
+    explore_blocks(p_hash_table, src_hash, pic_is_same, pic_width, x_end, y_end, add_value, true);
 }
 
 int av2_hash_is_horizontal_perfect(const uint16_t* y_buffer, int y_stride, int block_size, int x_start, int y_start) {

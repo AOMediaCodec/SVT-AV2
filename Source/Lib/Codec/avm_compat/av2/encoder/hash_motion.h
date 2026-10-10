@@ -32,8 +32,14 @@ typedef struct _block_hash {
     uint32_t hash_value2;
 } block_hash;
 
+// Bucket h holds bucket_count[h] entries starting at entries[bucket_start[h]].
 typedef struct _hash_table {
-    Vector** p_lookup_table;
+    uint32_t*   bucket_start;
+    uint32_t*   bucket_count;
+    uint32_t*   fill_cursor;
+    block_hash* entries;
+    uint32_t    num_entries;
+    uint32_t    entries_capacity;
 } hash_table;
 
 struct intrabc_hash_info;
@@ -57,7 +63,7 @@ void     av2_hash_table_clear_all(hash_table* p_hash_table);
 void     av2_hash_table_destroy(hash_table* p_hash_table);
 void     av2_hash_table_create(hash_table* p_hash_table);
 int32_t  av2_hash_table_count(const hash_table* p_hash_table, uint32_t hash_value);
-Iterator av2_hash_get_first_iterator(hash_table* p_hash_table, uint32_t hash_value);
+const block_hash* av2_hash_get_first(const hash_table* p_hash_table, uint32_t hash_value);
 void     av2_generate_block_2x2_hash_value(IntraBCHashInfo* intra_bc_hash_info, const uint16_t* y_buffer, int y_stride,
                                            int y_crop_width, int y_crop_height, uint32_t* pic_block_hash[2],
                                            int8_t* pic_block_same_info[3]);

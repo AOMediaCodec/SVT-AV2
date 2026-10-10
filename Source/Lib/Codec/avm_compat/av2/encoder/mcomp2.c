@@ -2727,10 +2727,13 @@ int av2_intrabc_hash_search(const FULLPEL_MOTION_SEARCH_PARAMS *ms_params,
     return INT_MAX;
   }
 
-  Iterator iterator = av2_hash_get_first_iterator(ref_frame_hash, hash_value1);
-  for (int i = 0; i < count; i++, svt_aom_iterator_increment(&iterator)) {
-    block_hash ref_block_hash =
-        *(block_hash *)(svt_aom_iterator_get(&iterator));
+  // Iterator iterator = av2_hash_get_first_iterator(ref_frame_hash, hash_value1);
+  // for (int i = 0; i < count; i++, svt_aom_iterator_increment(&iterator)) {
+  //   block_hash ref_block_hash =
+  //       *(block_hash *)(svt_aom_iterator_get(&iterator));
+  const block_hash *bucket = av2_hash_get_first(ref_frame_hash, hash_value1);
+  for (int i = 0; i < count; i++) {
+    block_hash ref_block_hash = bucket[i];
     if (hash_value2 == ref_block_hash.hash_value2) {
       // Make sure the prediction is from valid area.
       const MV dv = { GET_MV_SUBPEL(ref_block_hash.y - y_pos),
