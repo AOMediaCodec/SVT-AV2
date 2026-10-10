@@ -478,6 +478,9 @@ typedef struct TxsControls {
     // Intra: skip the other TX partitions if the NONE cost is not among the N best NONE costs of the MD stage.
     // 0 is off, 1..4: lower is more aggressive
     uint8_t intra_prune_tx_part_rd_eval;
+    // Intra: stop evaluating a TX partition once its cost exceeds the TXS budget (best full cost of the MD stage
+    // minus the candidate mode cost)
+    uint8_t intra_txs_ref_best_rd;
     // If true, skip testing the other TX partitions when NONE has no coeffs
     uint8_t txb_split_cap;
     // Skip testing the other TX partitions if the NONE cost is not among the N best NONE costs of the MD stage.
