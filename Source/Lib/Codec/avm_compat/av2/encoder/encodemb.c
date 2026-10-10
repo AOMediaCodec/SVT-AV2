@@ -1904,7 +1904,7 @@ void av2_encode_intra_block_plane(ModeDecisionContext* md_ctx, const AV2_COMMON*
                 (intra_txs_rough_stage && !frame_is_intra_only(cm))
                 ? md_ctx->txs_ctrls.intra_disable_multiway_tx_part
                 : 0;
-            if (md_ctx->md_stage < MD_STAGE_3 && md_ctx->txs_ctrls.intra_dry_pass_tx_part_cap) {
+            if (intra_txs_rough_stage && md_ctx->txs_ctrls.intra_dry_pass_tx_part_cap) {
                 txfm_params->svt_disable_multiway_tx_part_in_rough_mode = 2; // NONE/SPLIT only
             }
             txfm_params->svt_intra_win_buf                          = win_org;
