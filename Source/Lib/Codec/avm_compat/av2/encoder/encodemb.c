@@ -1624,8 +1624,6 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
                 0 /*mbmi->fsc_mode[xd->tree_type == CHROMA_PART] && cm->seq_params.enable_fsc; FSC not ported in SVT*/);
             RD_STATS tx_rd_stats;
             int      coeffs_available = 0;
-            // The TX block is quantized and reconstructed below: the search must not reconstruct it as well
-            x->txfm_search_params.svt_skip_intra_recon = 1;
             search_tx_type(cm,
                            x,
                            plane,
@@ -1640,7 +1638,6 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
                            !use_trellis,
                            INT64_MAX,
                            &tx_rd_stats);
-            x->txfm_search_params.svt_skip_intra_recon = 0;
         }
         tx_type = av2_get_tx_type(xd, plane_type, blk_row, blk_col, tx_size, is_reduced_tx_set_used(cm, plane_type));
         PRIMARY_TX_TYPE primary_tx_type = tx_type.primary_tx;
