@@ -3895,14 +3895,14 @@ static void choose_tx_size_type_from_rd(const AV2_COMMON *cm /*const AV2_COMP *c
       break;
     }
 
-    // if (txfm_params->svt_disable_multiway_tx_part_in_rough_mode == 1 &&
-    //     type > TX_PARTITION_VERT) {
-    //   break;
-    // }
-    // if (txfm_params->svt_disable_multiway_tx_part_in_rough_mode == 2 &&
-    //     type > TX_PARTITION_SPLIT) {
-    //   break;
-    // }
+    if (txfm_params->svt_disable_multiway_tx_part_in_rough_mode == 1 &&
+        type > TX_PARTITION_VERT) {
+      break;
+    }
+    if (txfm_params->svt_disable_multiway_tx_part_in_rough_mode == 2 &&
+        type > TX_PARTITION_SPLIT) {
+      break;
+    }
 
     // Skip any illegal partitions for this block size
     if (!use_tx_partition(type, bs, max_tx_size)) continue;
