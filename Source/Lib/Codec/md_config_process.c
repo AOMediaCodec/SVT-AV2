@@ -388,36 +388,30 @@ static void generate_ibc_data(PictureControlSet* pcs) {
         av2_hash_table_init(info); // init the two 24-bit CRCs (once per pcs) + null the table
         av2_hash_table_create(&info->intrabc_hash_table);
 
-        uint32_t* avm_hash[2][2];
-        int8_t*   avm_same[2][3];
-        for (int k = 0; k < 2; k++) {
-            for (int hj = 0; hj < 2; hj++) {
-                SVT_MALLOC_ARRAY_NO_CHECK(avm_hash[k][hj], cw * ch);
-            }
-            for (int sj = 0; sj < 3; sj++) {
-                SVT_MALLOC_ARRAY_NO_CHECK(avm_same[k][sj], cw * ch);
-            }
+        // Updated in place: each output position only reads the same or later positions.
+        uint32_t* avm_hash[2];
+        int8_t*   avm_same[3];
+        for (int hj = 0; hj < 2; hj++) {
+            SVT_MALLOC_ARRAY_NO_CHECK(avm_hash[hj], cw * ch);
+        }
+        for (int sj = 0; sj < 3; sj++) {
+            SVT_MALLOC_ARRAY_NO_CHECK(avm_same[sj], cw * ch);
         }
 
-        av2_generate_block_2x2_hash_value(info, y16, stride, cw, ch, avm_hash[0], avm_same[0]);
-        int a_src = 0;
-        for (int size = 4; size <= max_sb_size; size <<= 1, a_src = !a_src) {
-            const int a_dst = !a_src;
-            av2_generate_block_hash_value(
-                info, cw, ch, size, avm_hash[a_src], avm_hash[a_dst], avm_same[a_src], avm_same[a_dst]);
+        av2_generate_block_2x2_hash_value(info, y16, stride, cw, ch, avm_hash, avm_same);
+        for (int size = 4; size <= max_sb_size; size <<= 1) {
+            av2_generate_block_hash_value(info, cw, ch, size, avm_hash, avm_hash, avm_same, avm_same);
             if (size != 4 || enable_4x4) {
                 av2_add_to_hash_map_by_row_with_precal_data(
-                    &info->intrabc_hash_table, avm_hash[a_dst], avm_same[a_dst][2], cw, ch, size);
+                    &info->intrabc_hash_table, avm_hash, avm_same[2], cw, ch, size);
             }
         }
 
-        for (int k = 0; k < 2; k++) {
-            for (int hj = 0; hj < 2; hj++) {
-                SVT_FREE_ARRAY(avm_hash[k][hj]);
-            }
-            for (int sj = 0; sj < 3; sj++) {
-                SVT_FREE_ARRAY(avm_same[k][sj]);
-            }
+        for (int hj = 0; hj < 2; hj++) {
+            SVT_FREE_ARRAY(avm_hash[hj]);
+        }
+        for (int sj = 0; sj < 3; sj++) {
+            SVT_FREE_ARRAY(avm_same[sj]);
         }
     }
 }
