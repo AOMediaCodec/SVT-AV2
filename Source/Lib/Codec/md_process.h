@@ -484,6 +484,8 @@ typedef struct TxsControls {
     // Intra, inter frames: test fewer TX partitions before MDS3. 0: off, 1: NONE/SPLIT/HORZ/VERT only,
     // 2: NONE/SPLIT only
     uint8_t intra_disable_multiway_tx_part;
+    // Intra, all frames: test NONE/SPLIT only before MDS3
+    uint8_t intra_dry_pass_tx_part_cap;
     // If true, skip testing the other TX partitions when NONE has no coeffs
     uint8_t txb_split_cap;
     // Skip testing the other TX partitions if the NONE cost is not among the N best NONE costs of the MD stage.
