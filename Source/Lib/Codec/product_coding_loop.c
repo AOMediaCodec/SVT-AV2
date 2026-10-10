@@ -2091,8 +2091,17 @@ static INLINE void update_txs_best_full_cost(ModeDecisionContext* ctx, ModeDecis
     ctx->txs_best_full_cost = MIN(ctx->txs_best_full_cost, *cand_bf->full_cost);
 }
 
-static INLINE bool get_mds_do_intra_txs(ModeDecisionContext* ctx) {
-    return ctx->txs_ctrls.intra_enabled;
+static INLINE bool get_mds_do_intra_txs(PictureControlSet* pcs, ModeDecisionContext* ctx) {
+    if (!ctx->txs_ctrls.intra_enabled) {
+        return false;
+    }
+    // Use the largest TX size for blocks of 16x16 and smaller in inter frames
+    const BLOCK_SIZE bsize = ctx->blk_geom->bsize;
+    if (ctx->txs_ctrls.intra_largest_tx_size_for_small_bsize && pcs->slice_type != I_SLICE &&
+        block_size_wide[bsize] <= 16 && block_size_high[bsize] <= 16) {
+        return false;
+    }
+    return true;
 }
 
 // Return true if TXS is performed for the current block
@@ -2149,7 +2158,7 @@ static void md_stage_2(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
     ctx->mds_do_ifs         = (ctx->ifs_ctrls.level == IFS_MDS2 ||
                                (ctx->ifs_ctrls.level == IFS_MDS1 && (!ctx->perform_mds1 || ctx->bypass_md_stage_1)));
     ctx->mds_do_txs         = get_mds_do_txs(pcs, ctx);
-    ctx->mds_do_intra_txs   = get_mds_do_intra_txs(ctx);
+    ctx->mds_do_intra_txs   = get_mds_do_intra_txs(pcs, ctx);
     ctx->mds_reuse_tx_part  = false;
     ctx->mds_do_rdoq        = false;
     ctx->mds_do_tcq         = false;
@@ -2221,7 +2230,7 @@ static void md_stage_3(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
                                 (!ctx->perform_mds1 || (ctx->bypass_md_stage_1 && ctx->bypass_md_stage_2))) ||
                                (ctx->ifs_ctrls.level == IFS_MDS2 && (!ctx->perform_mds1 || ctx->bypass_md_stage_2)));
     ctx->mds_do_txs         = get_mds_do_txs(pcs, ctx);
-    ctx->mds_do_intra_txs   = get_mds_do_intra_txs(ctx);
+    ctx->mds_do_intra_txs   = get_mds_do_intra_txs(pcs, ctx);
     ctx->mds_do_rdoq = svt_av2_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) ? false : ctx->rdoq_ctrls.enabled;
     // TCQ is only used when RDOQ is enabled
     ctx->mds_do_tcq = ctx->mds_do_rdoq && ctx->tcq_ctrls.enabled;
