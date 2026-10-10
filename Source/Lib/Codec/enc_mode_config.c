@@ -1309,7 +1309,7 @@ static void set_intrabc_level(PictureParentControlSet* pcs, uint8_t ibc_level) {
     case 1:
         intrabc_ctrls->enabled                       = 1;
         intrabc_ctrls->inter_skip_dist_th            = 0;
-        intrabc_ctrls->max_block_size_hash           = 64;
+        intrabc_ctrls->max_block_size_hash           = 32;
         intrabc_ctrls->exhaustive_mesh_thresh        = (1 << 20);
         intrabc_ctrls->mesh_search_mv_diff_threshold = 16;
         intrabc_ctrls->mesh_patterns[0]              = (MeshPattern){128, 1};
@@ -1324,7 +1324,7 @@ static void set_intrabc_level(PictureParentControlSet* pcs, uint8_t ibc_level) {
     case 2:
         intrabc_ctrls->enabled                       = 1;
         intrabc_ctrls->inter_skip_dist_th            = 0;
-        intrabc_ctrls->max_block_size_hash           = 64;
+        intrabc_ctrls->max_block_size_hash           = 32;
         intrabc_ctrls->exhaustive_mesh_thresh        = (1 << 20);
         intrabc_ctrls->mesh_search_mv_diff_threshold = 16;
         intrabc_ctrls->mesh_patterns[0]              = (MeshPattern){64, 1};
@@ -1339,7 +1339,7 @@ static void set_intrabc_level(PictureParentControlSet* pcs, uint8_t ibc_level) {
     case 3:
         intrabc_ctrls->enabled                       = 1;
         intrabc_ctrls->inter_skip_dist_th            = 64;
-        intrabc_ctrls->max_block_size_hash           = 64;
+        intrabc_ctrls->max_block_size_hash           = 32;
         intrabc_ctrls->exhaustive_mesh_thresh        = (1 << 20);
         intrabc_ctrls->mesh_search_mv_diff_threshold = 16;
         intrabc_ctrls->mesh_patterns[0]              = (MeshPattern){64, 1};
@@ -1354,7 +1354,7 @@ static void set_intrabc_level(PictureParentControlSet* pcs, uint8_t ibc_level) {
     case 4:
         intrabc_ctrls->enabled                       = 1;
         intrabc_ctrls->inter_skip_dist_th            = 128;
-        intrabc_ctrls->max_block_size_hash           = 64;
+        intrabc_ctrls->max_block_size_hash           = 32;
         intrabc_ctrls->exhaustive_mesh_thresh        = (1 << 20);
         intrabc_ctrls->mesh_search_mv_diff_threshold = 16;
         intrabc_ctrls->mesh_patterns[0]              = (MeshPattern){64, 1};
