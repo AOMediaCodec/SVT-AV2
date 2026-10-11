@@ -4516,10 +4516,7 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
         txs_ctrls->intra_enabled                           = 1;
         //intra txs controls
         txs_ctrls->intra_restrict_tx_partition_type_search = 0;
-        txs_ctrls->intra_skip_opposite_4way_tx_part        = 0;
-        txs_ctrls->intra_tx_4x4_early_break                = 0;
         txs_ctrls->intra_prune_tx_part_rd_eval             = 0;
-        txs_ctrls->intra_txs_ref_best_rd                   = 0;
         txs_ctrls->intra_disable_multiway_tx_part          = 0;
         txs_ctrls->intra_dry_pass_tx_part_cap              = 0;
         txs_ctrls->intra_largest_tx_size_for_small_bsize   = 0;
@@ -4538,10 +4535,7 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
         txs_ctrls->intra_enabled                           = 1;
         //intra txs controls
         txs_ctrls->intra_restrict_tx_partition_type_search = 0;
-        txs_ctrls->intra_skip_opposite_4way_tx_part        = 0;
-        txs_ctrls->intra_tx_4x4_early_break                = 0;
         txs_ctrls->intra_prune_tx_part_rd_eval             = 0;
-        txs_ctrls->intra_txs_ref_best_rd                   = 0;
         txs_ctrls->intra_disable_multiway_tx_part          = 0;
         txs_ctrls->intra_dry_pass_tx_part_cap              = 0;
         txs_ctrls->intra_largest_tx_size_for_small_bsize   = 0;
@@ -4560,10 +4554,7 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
         txs_ctrls->intra_enabled                           = 1;
         //intra txs controls
         txs_ctrls->intra_restrict_tx_partition_type_search = 0;
-        txs_ctrls->intra_skip_opposite_4way_tx_part        = 0;
-        txs_ctrls->intra_tx_4x4_early_break                = 0;
         txs_ctrls->intra_prune_tx_part_rd_eval             = 0;
-        txs_ctrls->intra_txs_ref_best_rd                   = 0;
         txs_ctrls->intra_disable_multiway_tx_part          = 0;
         txs_ctrls->intra_dry_pass_tx_part_cap              = 0;
         txs_ctrls->intra_largest_tx_size_for_small_bsize   = 0;
@@ -4582,10 +4573,7 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
         txs_ctrls->intra_enabled                           = 0;
         //intra txs controls
         txs_ctrls->intra_restrict_tx_partition_type_search = 0;
-        txs_ctrls->intra_skip_opposite_4way_tx_part        = 0;
-        txs_ctrls->intra_tx_4x4_early_break                = 0;
         txs_ctrls->intra_prune_tx_part_rd_eval             = 0;
-        txs_ctrls->intra_txs_ref_best_rd                   = 0;
         txs_ctrls->intra_disable_multiway_tx_part          = 0;
         txs_ctrls->intra_dry_pass_tx_part_cap              = 0;
         txs_ctrls->intra_largest_tx_size_for_small_bsize   = 0;

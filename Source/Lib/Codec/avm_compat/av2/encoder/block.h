@@ -117,8 +117,6 @@ typedef struct TxfmSearchParams {
     int svt_force_dct_luma; // luma TXT search off (mds_do_txt == 0): DCT_DCT only
     int svt_skip_trellis; // RDOQ off (mds_do_rdoq == 0)
     int     svt_restrict_tx_partition_type_search; // TxsControls.restrict_tx_partition_type_search
-    int     svt_intra_skip_opposite_4way_tx_part; // TxsControls.intra_skip_opposite_4way_tx_part
-    int     svt_intra_tx_4x4_early_break; // TxsControls.intra_tx_4x4_early_break
     int     svt_txb_split_cap; // TxsControls.txb_split_cap
     int     svt_prune_inter_tx_part_rd_eval; // TxsControls.prune_inter_tx_part_rd_eval
     int     svt_prune_tx_part_stationarity; // TxsControls.prune_tx_part_stationarity

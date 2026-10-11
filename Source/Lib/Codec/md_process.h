@@ -471,16 +471,9 @@ typedef struct TxsControls {
     uint8_t restrict_tx_partition_type_search;
     // Same as restrict_tx_partition_type_search, for the intra luma TX partition search
     uint8_t intra_restrict_tx_partition_type_search;
-    // Intra: skip HORZ4 when VERT is the best TX partition so far, and VERT4 when HORZ is
-    uint8_t intra_skip_opposite_4way_tx_part;
-    // Intra: stop testing TX partitions once one yields 4x4 TXs
-    uint8_t intra_tx_4x4_early_break;
     // Intra: skip the other TX partitions if the NONE cost is not among the N best NONE costs of the MD stage.
     // 0 is off, 1..4: lower is more aggressive
     uint8_t intra_prune_tx_part_rd_eval;
-    // Intra: stop evaluating a TX partition once its cost exceeds the TXS budget (best full cost of the MD stage
-    // minus the candidate mode cost)
-    uint8_t intra_txs_ref_best_rd;
     // Intra, inter frames: test fewer TX partitions before MDS3. 0: off, 1: NONE/SPLIT/HORZ/VERT only,
     // 2: NONE/SPLIT only
     uint8_t intra_disable_multiway_tx_part;
