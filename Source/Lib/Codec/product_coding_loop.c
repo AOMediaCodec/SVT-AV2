@@ -2940,9 +2940,7 @@ static void post_mds1_nic_pruning(PictureControlSet* pcs, ModeDecisionContext* c
     ModeDecisionCandidateBuffer** cand_bf_arr = ctx->cand_bf_ptr_array;
     for (CandClass cidx = CAND_CLASS_0; cidx < CAND_CLASS_TOTAL; cidx++) {
         // Inter frames: exempt CAND_CLASS_4 (IBC) from NIC pruning so it survives to full RD; its NIC budget caps the count.
-        // FSC: the class count is set by fsc_winner_search.
-        if (cidx != CAND_CLASS_5 &&
-            !(cidx == CAND_CLASS_4 && pcs->slice_type != I_SLICE && pcs->ppcs->av2_cm->features.allow_intrabc) &&
+        if (!(cidx == CAND_CLASS_4 && pcs->slice_type != I_SLICE && pcs->ppcs->av2_cm->features.allow_intrabc) &&
             (mds2_cand_th != (uint64_t)~0 || mds2_class_th != (uint64_t)~0) && ctx->md_stage_1_count[cidx] > 0 &&
             ctx->md_stage_2_count[cidx] > 0) {
             const uint32_t* cand_buff = ctx->cand_buff_indices[cidx];
@@ -3027,9 +3025,7 @@ static void post_mds2_nic_pruning(PictureControlSet* pcs, ModeDecisionContext* c
     ctx->md_stage_3_total_count                 = 0;
     for (CandClass cidx = CAND_CLASS_0; cidx < CAND_CLASS_TOTAL; cidx++) {
         // Inter frames: exempt CAND_CLASS_4 (IBC) from NIC pruning so it survives to full RD; its NIC budget caps the count.
-        // FSC: the class count is set by fsc_winner_search.
-        if (cidx != CAND_CLASS_5 &&
-            !(cidx == CAND_CLASS_4 && pcs->slice_type != I_SLICE && pcs->ppcs->av2_cm->features.allow_intrabc) &&
+        if (!(cidx == CAND_CLASS_4 && pcs->slice_type != I_SLICE && pcs->ppcs->av2_cm->features.allow_intrabc) &&
             (mds3_cand_th != (uint64_t)~0 || mds3_class_th != (uint64_t)~0) && ctx->md_stage_2_count[cidx] > 0 &&
             // Perform pruning with post-MDS2 THs to preserve the onion ring
             ctx->md_stage_3_count[cidx] > 0) {
@@ -3383,162 +3379,6 @@ void svt2_generate_mvp_table(ModeDecisionContext* ctx, PictureControlSet* pcs) {
 
 double av2_convert_qindex_to_q(int qindex, avm_bit_depth_t bit_depth);
 
-#define FSC_TOP_INTRA_MODEL_COUNT 6 // avm TOP_INTRA_MODEL_COUNT
-
-// Cost of a candidate as avm intra_model_yrd() sees it (used for the top intra model list): the MDS0 fast cost without
-// the fsc_mode flag rate, so an FSC candidate and its regular counterpart compare equal.
-static uint64_t fsc_model_cost(const PictureControlSet* pcs, const ModeDecisionContext* ctx,
-                               const ModeDecisionCandidateBuffer* cand_bf) {
-    if (ctx->shut_fast_rate) {
-        return *cand_bf->fast_cost;
-    }
-    const AV2_COMMON* const   cm          = pcs->ppcs->av2_cm;
-    const MB_MODE_INFO* const mbmi        = &cand_bf->cand->mbmi;
-    const BLOCK_SIZE          bsize       = mbmi->sb_type[PLANE_TYPE_Y];
-    const uint32_t            full_lambda = ctx->hbd_md ? ctx->rdmult[SVT_10_BIT_MD] : ctx->rdmult[SVT_8_BIT_MD];
-    const int                 fsc_ctx     = get_fsc_mode_ctx(&ctx->av2x->e_mbd, frame_is_intra_only(cm));
-    const int                 flag_rate =
-        ctx->md_rate_est_ctx->mode_costs.fsc_cost[fsc_ctx][fsc_bsize_groups[bsize]][mbmi->fsc_mode[PLANE_TYPE_Y]];
-    const uint64_t rate = cand_bf->fast_luma_rate + cand_bf->fast_chroma_rate - flag_rate;
-    return RDCOST(full_lambda, rate, (uint64_t)cand_bf->luma_fast_dist << 4);
-}
-
-// avm prune_intra_y_mode(): insert into the sorted top-TOP_INTRA_MODEL_COUNT list, prune if the list is full and the
-// cost is above its last entry.
-static bool fsc_prune_intra_y_mode(uint64_t cost, uint64_t top[FSC_TOP_INTRA_MODEL_COUNT]) {
-    for (int i = 0; i < FSC_TOP_INTRA_MODEL_COUNT; i++) {
-        if (cost < top[i]) {
-            for (int k = FSC_TOP_INTRA_MODEL_COUNT - 1; k > i; k--) {
-                top[k] = top[k - 1];
-            }
-            top[i] = cost;
-            break;
-        }
-    }
-    return top[FSC_TOP_INTRA_MODEL_COUNT - 1] != UINT64_MAX && cost > top[FSC_TOP_INTRA_MODEL_COUNT - 1];
-}
-
-// The FSC intra search of avm, run once the regular intra MDS1 winner is known.
-// Intra frames (avm search_fsc_mode): every first-list mode, second-list modes only at the regular winner's angle
-//   delta, reference line 0 then the winner's line, pruned with a fresh top intra model list.
-// Inter frames (avm av2_rd_pick_inter_mode_sb intra loop): every mode on reference line 0, pruned with the top intra
-//   model list already holding the regular modes; intra is skipped when far from the best (avm skip_intra_modes,
-//   1.5x best_rd).
-// Every candidate surviving the model prune is evaluated on luma (MDS1); then all of them, or only the best
-// fsc_ctrls.max_mds3_cands by MDS1 cost, get the full RD with chroma (MDS3). avm keeps a single FSC winner from its
-// luma-only search and searches chroma once afterwards.
-static void fsc_winner_search(PictureControlSet* pcs, ModeDecisionContext* ctx,
-                              ModeDecisionCandidateBuffer** cand_bf_ptr_array_base, uint32_t fast_cand_count,
-                              PictureBufferDesc* input_pic, BlockLocation* loc, uint32_t buffer_start_idx,
-                              uint64_t best_md_stage_cost, const uint64_t reg_top_model[FSC_TOP_INTRA_MODEL_COUNT]) {
-    ctx->md_stage_1_count[CAND_CLASS_5] = 0;
-    const bool intra_frame              = frame_is_intra_only(pcs->ppcs->av2_cm);
-    // Regular intra winner (DIP and palette are searched after FSC in avm)
-    const ModeDecisionCandidateBuffer* best_reg = NULL;
-    for (uint32_t i = 0; i < ctx->md_stage_1_count[CAND_CLASS_0]; i++) {
-        const ModeDecisionCandidateBuffer* cb = ctx->cand_bf_ptr_array[ctx->cand_buff_indices[CAND_CLASS_0][i]];
-        if (!cb->cand->mbmi.use_intra_dip) {
-            best_reg = cb;
-            break;
-        }
-    }
-    if (best_reg == NULL) {
-        return;
-    }
-    if (!intra_frame && *best_reg->full_cost > best_md_stage_cost + (best_md_stage_cost >> 1)) {
-        return;
-    }
-    const MB_MODE_INFO* win        = &best_reg->cand->mbmi;
-    uint32_t            n_eligible = 0;
-    for (uint32_t i = 0; i < fast_cand_count; i++) {
-        ModeDecisionCandidate* c = &ctx->fast_cand_array[i];
-        if (c->cand_class != CAND_CLASS_5) {
-            continue;
-        }
-        const MB_MODE_INFO* m = &c->mbmi;
-        bool                eligible;
-        if (!ctx->fsc_ctrls.second_list && m->y_mode_idx >= FIRST_MODE_COUNT) {
-            eligible = false;
-        } else if (intra_frame) {
-            const bool delta_ok = m->y_mode_idx < FIRST_MODE_COUNT ||
-                m->angle_delta[PLANE_TYPE_Y] == win->angle_delta[PLANE_TYPE_Y];
-            const bool mrl_ok = m->mrl_index == 0 ||
-                (m->mrl_index == win->mrl_index &&
-                 (m->multi_line_mrl == 0 || m->multi_line_mrl == win->multi_line_mrl));
-            eligible = delta_ok && mrl_ok;
-        } else {
-            eligible = m->mrl_index == 0;
-        }
-        if (eligible) {
-            n_eligible++;
-        } else {
-            c->cand_class = CAND_CLASS_TOTAL; // not searched for this block
-        }
-    }
-    if (!n_eligible) {
-        return;
-    }
-    // Prediction (MDS0) of every eligible candidate, one buffer each, in injection (mode) order
-    const uint32_t buffer_count         = MIN(n_eligible + 1, ctx->max_nics - buffer_start_idx);
-    ctx->md_stage_1_count[CAND_CLASS_5] = n_eligible;
-    const MdStage md_stage              = ctx->md_stage;
-    const uint8_t pruning_method_th     = ctx->mds0_ctrls.pruning_method_th;
-    ctx->mds0_ctrls.pruning_method_th   = 0;
-    ctx->md_stage                       = MD_STAGE_0;
-    ctx->target_class                   = CAND_CLASS_5;
-    md_stage_0(pcs,
-               ctx,
-               cand_bf_ptr_array_base,
-               ctx->fast_cand_array,
-               fast_cand_count,
-               input_pic,
-               loc,
-               buffer_start_idx,
-               buffer_count);
-    ctx->md_stage                     = md_stage;
-    ctx->mds0_ctrls.pruning_method_th = pruning_method_th;
-    const uint32_t n_cands            = MIN(ctx->md_stage_1_count[CAND_CLASS_5], buffer_count - 1);
-
-    // Model prune in avm search order: reference line 0 first, then the winner's line (single, then multi-line)
-    uint64_t top[FSC_TOP_INTRA_MODEL_COUNT];
-    for (int k = 0; k < FSC_TOP_INTRA_MODEL_COUNT; k++) {
-        top[k] = intra_frame ? UINT64_MAX : reg_top_model[k];
-    }
-    uint32_t* cand_buff_indices = ctx->cand_buff_indices[CAND_CLASS_5];
-    uint32_t  n_sel             = 0;
-    for (int pass = 0; pass < 3; pass++) {
-        for (uint32_t b = 0; b < n_cands; b++) {
-            const ModeDecisionCandidateBuffer* cb  = cand_bf_ptr_array_base[buffer_start_idx + b];
-            const MB_MODE_INFO*                m   = &cb->cand->mbmi;
-            const int                          grp = m->mrl_index == 0 ? 0 : 1 + m->multi_line_mrl;
-            if (grp != pass || *cb->fast_cost == MAX_CU_COST) {
-                continue;
-            }
-            if (!fsc_prune_intra_y_mode(fsc_model_cost(pcs, ctx, cb), top)) {
-                cand_buff_indices[n_sel++] = buffer_start_idx + b;
-            }
-        }
-    }
-    ctx->md_stage_1_count[CAND_CLASS_5] = n_sel;
-    ctx->md_stage_2_count[CAND_CLASS_5] = n_sel;
-    ctx->md_stage_3_count[CAND_CLASS_5] = ctx->fsc_ctrls.max_mds3_cands ? MIN(ctx->fsc_ctrls.max_mds3_cands, n_sel)
-                                                                        : n_sel;
-    ctx->md_stage_1_total_count += n_sel;
-}
-
-// avm keeps the FSC winner only when it beats the regular intra winner: compare the best MDS1 (luma) costs, with a
-// slack of fsc_ctrls.mds1_gate_th percent.
-static bool fsc_beats_regular_intra(const ModeDecisionContext* ctx) {
-    const uint64_t fsc_cost = *ctx->cand_bf_ptr_array[ctx->cand_buff_indices[CAND_CLASS_5][0]]->full_cost;
-    for (uint32_t i = 0; i < ctx->md_stage_1_count[CAND_CLASS_0]; i++) {
-        const ModeDecisionCandidateBuffer* cb = ctx->cand_bf_ptr_array[ctx->cand_buff_indices[CAND_CLASS_0][i]];
-        if (!cb->cand->mbmi.use_intra_dip) {
-            return fsc_cost * 100 <= *cb->full_cost * (uint64_t)(100 + ctx->fsc_ctrls.mds1_gate_th);
-        }
-    }
-    return true;
-}
-
 static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_TREE* const pc_tree,
                             PictureBufferDesc* input_pic) {
     ModeDecisionCandidateBuffer** cand_bf_ptr_array_base = ctx->cand_bf_ptr_array;
@@ -3643,22 +3483,10 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     ctx->mds0_best_cost        = (uint64_t)~0;
     ctx->mds0_best_class       = 0;
     ctx->mds0_best_class0_cost = (uint64_t)~0;
-    const bool fsc_deferred    = ctx->fsc_ctrls.enabled && ctx->md_stage_0_count[CAND_CLASS_5] > 0;
-    uint32_t   fsc_buffer_idx  = 0;
-    uint64_t   fsc_reg_top_model[FSC_TOP_INTRA_MODEL_COUNT];
-    for (int k = 0; k < FSC_TOP_INTRA_MODEL_COUNT; k++) {
-        fsc_reg_top_model[k] = UINT64_MAX;
-    }
     for (cand_class_it = CAND_CLASS_0; cand_class_it < CAND_CLASS_TOTAL; cand_class_it++) {
         //number of next level candidates could not exceed number of curr level candidates
         ctx->md_stage_1_count[cand_class_it] = MIN(ctx->md_stage_0_count[cand_class_it],
                                                    ctx->md_stage_1_count[cand_class_it]);
-        if (fsc_deferred && cand_class_it == CAND_CLASS_5) {
-            // searched after the regular intra MDS1 winner is known (fsc_winner_search)
-            fsc_buffer_idx                      = buffer_start_idx;
-            ctx->md_stage_1_count[CAND_CLASS_5] = 0;
-            continue;
-        }
 
         if (ctx->md_stage_0_count[cand_class_it] > 0 && ctx->md_stage_1_count[cand_class_it] > 0) {
             buffer_count_for_curr_class = ctx->md_stage_1_count[cand_class_it] + 1;
@@ -3696,15 +3524,6 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
                 ctx->mds0_best_idx      = cand_buff_indices[0];
                 ctx->mds0_best_class_it = cand_class_it;
             }
-            // Top intra model list of the regular modes, the starting point of the inter-frame FSC search
-            if (fsc_deferred && cand_class_it == CAND_CLASS_0) {
-                for (uint32_t i = 0; i < ctx->md_stage_1_count[CAND_CLASS_0]; i++) {
-                    const ModeDecisionCandidateBuffer* cb = ctx->cand_bf_ptr_array[cand_buff_indices[i]];
-                    if (!cb->cand->mbmi.use_intra_dip && *cb->fast_cost != MAX_CU_COST) {
-                        fsc_prune_intra_y_mode(fsc_model_cost(pcs, ctx, cb), fsc_reg_top_model);
-                    }
-                }
-            }
 
             buffer_start_idx += buffer_count_for_curr_class; //for next iteration.
         }
@@ -3726,17 +3545,6 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     ctx->md_stage = MD_STAGE_1;
     init_txs_stage_history(ctx);
     for (cand_class_it = CAND_CLASS_0; cand_class_it < CAND_CLASS_TOTAL; cand_class_it++) {
-        if (fsc_deferred && cand_class_it == CAND_CLASS_5 && ctx->perform_mds1 && !ctx->bypass_md_stage_1) {
-            fsc_winner_search(pcs,
-                              ctx,
-                              cand_bf_ptr_array_base,
-                              fast_candidate_total_count,
-                              input_pic,
-                              &loc,
-                              fsc_buffer_idx,
-                              best_md_stage_cost,
-                              fsc_reg_top_model);
-        }
         //number of next level candidates could not exceed number of curr level candidates
         ctx->md_stage_2_count[cand_class_it] = MIN(ctx->md_stage_1_count[cand_class_it],
                                                    ctx->md_stage_2_count[cand_class_it]);
@@ -3752,11 +3560,6 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
                 if (ctx->md_stage_1_count[cand_class_it]) {
                     sort_full_cost_based_candidates(
                         ctx, ctx->md_stage_1_count[cand_class_it], ctx->cand_buff_indices[cand_class_it]);
-                }
-                if (cand_class_it == CAND_CLASS_5 && ctx->fsc_ctrls.mds1_gate_th >= 0 &&
-                    !fsc_beats_regular_intra(ctx)) {
-                    ctx->md_stage_2_count[CAND_CLASS_5] = 0;
-                    ctx->md_stage_3_count[CAND_CLASS_5] = 0;
                 }
                 uint32_t* cand_buff_indices = ctx->cand_buff_indices[cand_class_it];
                 if (*(ctx->cand_bf_ptr_array[cand_buff_indices[0]]->full_cost) < best_md_stage_cost) {
