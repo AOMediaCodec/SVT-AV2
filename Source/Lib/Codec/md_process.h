@@ -459,6 +459,8 @@ typedef struct PartitionCtrls {
     // Skip testing a partition if the signalling rate of that partition is larger than th% of the
     // rate of the NONE partition. 0 is off. Higher is more aggressive. Applies when NONE uses TIP.
     uint32_t part_rate_vs_none_rate_th_tip;
+    // Skip all but SPLIT if NONE has no coeffs and a low rate and distortion; 0: off, 1: every NONE, 2: TIP NONE only
+    uint8_t skip_breakout;
 } PartitionCtrls;
 
 // Transform partition search

@@ -5245,6 +5245,7 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         ctrls->use_split_only                = 1;
         ctrls->part_rate_vs_none_rate_th     = 200;
         ctrls->part_rate_vs_none_rate_th_tip = 15;
+        ctrls->skip_breakout                   = 0;
         break;
     case 1:
         ctrls->use_sq_only                   = 0;
@@ -5275,6 +5276,7 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         ctrls->use_split_only                = 0;
         ctrls->part_rate_vs_none_rate_th     = 0;
         ctrls->part_rate_vs_none_rate_th_tip = 0;
+        ctrls->skip_breakout                   = 0;
         break;
     case 2:
         ctrls->use_sq_only                   = 0;
@@ -5305,6 +5307,7 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         ctrls->use_split_only                = 1;
         ctrls->part_rate_vs_none_rate_th     = 200;
         ctrls->part_rate_vs_none_rate_th_tip = 0;
+        ctrls->skip_breakout                   = 2;
         break;
     case 3:
         ctrls->use_sq_only                   = 0;
@@ -5335,6 +5338,7 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         ctrls->use_split_only                = 1;
         ctrls->part_rate_vs_none_rate_th     = 200;
         ctrls->part_rate_vs_none_rate_th_tip = 15;
+        ctrls->skip_breakout                   = 0;
         break;
     case 4:
         ctrls->use_sq_only                   = 0;
@@ -5365,6 +5369,7 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         ctrls->use_split_only                = 1;
         ctrls->part_rate_vs_none_rate_th     = 200;
         ctrls->part_rate_vs_none_rate_th_tip = 15;
+        ctrls->skip_breakout                   = 0;
         break;
     case 5:
         ctrls->use_sq_only                   = 0;
@@ -5395,6 +5400,7 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
         ctrls->use_split_only                = 1;
         ctrls->part_rate_vs_none_rate_th     = 200;
         ctrls->part_rate_vs_none_rate_th_tip = 15;
+        ctrls->skip_breakout                   = 0;
         break;
     default:
         assert(0);

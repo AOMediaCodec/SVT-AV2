@@ -4454,6 +4454,26 @@ static void update_ext_part_prunes(const ModeDecisionContext* ctx, const AV2_COM
     }
 }
 
+static bool skip_breakout(const PictureControlSet* pcs, const ModeDecisionContext* ctx, const PC_TREE* pc_tree,
+                          int none_partition_rate) {
+    const BlkStruct* const  blk = pc_tree->blk_data;
+    const AV2_COMMON* const cm  = pcs->ppcs->av2_cm;
+    if (!ctx->part_ctrls.skip_breakout || blk->block_has_coeff || frame_is_intra_only(cm) ||
+        ctx->av2x->e_mbd.lossless[blk->mbmi.segment_id] ||
+        (ctx->part_ctrls.skip_breakout == 2 && blk->mbmi.ref_frame[0] != TIP_FRAME)) {
+        return false;
+    }
+    const bool       is_720p_or_larger = AVMMIN(cm->width, cm->height) >= 720;
+    const int64_t    dist_th_128       = (int64_t)1 << (is_720p_or_larger ? 26 + 4 : 24 + 4);
+    const bool       top_layers        = pcs->temporal_layer_index + 2 > pcs->ppcs->hierarchical_levels;
+    const uint64_t   rate_th           = (uint64_t)(is_720p_or_larger ? 100 : 60) << top_layers;
+    const BLOCK_SIZE bsize             = pc_tree->bsize;
+    const int        right_shift = 2 * BLOCK_128_MI_SIZE_LOG2 - (mi_size_wide_log2[bsize] + mi_size_high_log2[bsize]);
+    const int64_t    dist_th     = right_shift >= 0 ? dist_th_128 >> right_shift : dist_th_128 << -right_shift;
+    return (int64_t)blk->full_dist < dist_th &&
+        blk->total_rate + none_partition_rate < rate_th * num_pels_log2_lookup[bsize];
+}
+
 /*
  * Returns true if partition at (mi_row, mi_col) for pc_tree (bsize/region_type/chroma_ref_info) is
  * valid. Considers normative restrictions, Multi-Pass PD and MD speed features.
@@ -4606,6 +4626,9 @@ static bool is_valid_av2_split_partition(PictureControlSet* pcs, ModeDecisionCon
     }
 
     if (pc_tree->tested_blk) {
+        if (partition != PARTITION_SPLIT && skip_breakout(pcs, ctx, pc_tree, partition_rates[PARTITION_NONE])) {
+            return false;
+        }
         // distortion/rate are scaled by block size; distortion is shifted by 4 b/c blk_data->full_dist is shifted by 4 in MD
         if (pc_tree->blk_data->full_dist <
                 (uint64_t)((ctx->part_ctrls.dist_exit_th * num_pels_log2_lookup[bsize]) << 4) &&
