@@ -481,8 +481,11 @@ SvtErrorType svt_aom_rest_kernel_iter(void* context) {
             ppcs->av2_cm->gdf_info.gdf_mode = 0;
         }
 
-        if (compute_tip_direct_output_mode_RD(ppcs->av2_cm, pcs->input_frame16bit, &pcs->tip_direct_output_rd) != 0) {
-            SVT_LOG("TIP direct-output evaluation failed; retaining normal coding.\n");
+        if (scs->tip_ctrls.output_early_term_margin < 0) {
+            if (compute_tip_direct_output_mode_RD(
+                    ppcs->av2_cm, pcs->input_frame16bit, &pcs->tip_direct_output_rd, 0, 0, -1) != 0) {
+                SVT_LOG("TIP direct-output evaluation failed; retaining normal coding.\n");
+            }
         }
         SVT_DELETE(pcs->scaled_input_pic);
 

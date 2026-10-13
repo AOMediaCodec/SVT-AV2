@@ -166,6 +166,7 @@ void av2_get_entropy_contexts(BLOCK_SIZE plane_bsize, const struct macroblockd_p
 void svt_av2_fill_mv_costs(const FRAME_CONTEXT* fc, int integer_mv, MvSubpelPrecision fr_mv_precision,
                            MvCosts* mv_costs);
 int  av2_compute_rd_mult(const AV2_COMMON* cm, int qindex);
+int  av2_compute_rd_mult_tip_output(const AV2_COMMON* cm, int qindex);
 int av2_compute_rd_mult_bit_depth(const AV2_COMMON* cm, int qindex, int key_freq_max, int lag_in_frames, int bit_depth);
 
 void av2_model_rd_from_var_lapndz(int64_t var, unsigned int n, unsigned int qstep, int* rate, int64_t* dist);

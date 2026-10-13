@@ -3201,18 +3201,21 @@ void set_tip_ctrls(TipCtrls* ctrls, uint8_t tip_level) {
         ctrls->hole_fill          = 0;
         ctrls->newmv_search_range = 0;
         ctrls->tip_refinemv       = 0;
+        ctrls->output_early_term_margin = -1;
         break;
     case 1:
         ctrls->enabled            = 1;
         ctrls->hole_fill          = 1;
         ctrls->newmv_search_range = 4;
         ctrls->tip_refinemv       = 1;
+        ctrls->output_early_term_margin = 20;
         break;
     case 2:
         ctrls->enabled            = 2;
         ctrls->hole_fill          = 1;
         ctrls->newmv_search_range = 4;
         ctrls->tip_refinemv       = 1;
+        ctrls->output_early_term_margin = -1;
         break;
     default:
         assert(0);

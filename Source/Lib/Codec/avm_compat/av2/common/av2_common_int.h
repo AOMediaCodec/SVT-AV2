@@ -2527,6 +2527,7 @@ typedef struct RdMultCtrls {
   int use_lap;
   int layer_depth;
   int gfu_boost;
+  int gfu_boost_tip;
 } RdMultCtrls;
 
 typedef struct AV2Common {

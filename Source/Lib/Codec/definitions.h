@@ -123,6 +123,8 @@ typedef struct TipCtrls {
     int32_t newmv_search_range;
     // RefineMV on TIP blocks; sets enable_tip_refinemv (only signalled when refinemv_ctrls.enabled)
     uint8_t tip_refinemv;
+    // Early exit of the TIP direct-output search: -1 off, else the distortion margin (%) of the offset/filter searches
+    int8_t output_early_term_margin;
 } TipCtrls;
 
 typedef struct OpflCtrls {

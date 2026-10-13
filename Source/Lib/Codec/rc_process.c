@@ -237,6 +237,50 @@ int svt_av2_get_gfu_boost_from_r0_lap(double min_factor, double max_factor, doub
     return (int)rint(factor / r0);
 }
 
+static int avm_gfu_boost_fixed_offsets(PictureParentControlSet* ppcs) {
+    const int gf_interval   = 1 << ppcs->hierarchical_levels;
+    int       frames_to_key = INT32_MAX;
+    if (ppcs->scs->static_config.intra_period_length >= 0) {
+        frames_to_key = AOMMAX(
+            ppcs->scs->static_config.intra_period_length + 1 - (int)(ppcs->decode_order - ppcs->last_idr_picture), 0);
+    }
+    const int forward_frames = (frames_to_key - gf_interval >= gf_interval) ? gf_interval
+                                                                            : AOMMAX(0, frames_to_key - gf_interval);
+    return AOMMIN(AVM_MAX_GF_BOOST, (gf_interval + forward_frames) * AVM_GF_BOOST_SCALE);
+}
+
+static int avm_gfu_boost_from_tpl(int prior_boost, double r0, int gf_interval) {
+    const double min_boost_factor = sqrt((double)gf_interval);
+    const int    num_stats        = 0;
+    // get_gfu_boost_from_r0_lap()
+    double factor       = sqrt((double)num_stats);
+    factor              = AOMMIN(factor, MAX_GFUBOOST_FACTOR);
+    factor              = AOMMAX(factor, min_boost_factor);
+    factor              = 200.0 + 10.0 * factor;
+    const int tpl_boost = (int)rint(factor / r0);
+    // combine_prior_with_tpl_boost()
+    double       w     = sqrt((double)num_stats);
+    const double range = AVM_MAX_BOOST_COMBINE_FACTOR - min_boost_factor;
+    w                  = AOMMIN(w, AVM_MAX_BOOST_COMBINE_FACTOR);
+    w                  = AOMMAX(w, min_boost_factor);
+    w -= min_boost_factor;
+    return (int)((w * prior_boost + (range - w) * tpl_boost) / range);
+}
+
+static void set_avm_gfu_boost(PictureParentControlSet* ppcs) {
+    if (ppcs->temporal_layer_index != 0) {
+        return;
+    }
+    const int prior     = avm_gfu_boost_fixed_offsets(ppcs);
+    const int boost     = (ppcs->r0_gen && ppcs->tpl_is_valid && ppcs->r0 > 0)
+        ? avm_gfu_boost_from_tpl(prior, ppcs->r0, 1 << ppcs->hierarchical_levels)
+        : prior;
+    ppcs->avm_gfu_boost = AOMMAX(boost, 1);
+    for (uint32_t i = 0; i < ppcs->tpl_group_size; ++i) {
+        ppcs->tpl_group[i]->avm_gfu_boost = ppcs->avm_gfu_boost;
+    }
+}
+
 // Set the per-frame inputs of av2_compute_rd_mult()
 static void set_rd_mult_ctrls(PictureControlSet* pcs, SequenceControlSet* scs) {
     PictureParentControlSet* ppcs = pcs->ppcs;
@@ -250,6 +294,7 @@ static void set_rd_mult_ctrls(PictureControlSet* pcs, SequenceControlSet* scs) {
         scs->enc_ctx->rc_cfg.mode != AOM_CBR && !scs->allintra && scs->static_config.use_fixed_qindex_offsets == 1;
     cm->rd_mult_ctrls.layer_depth = ppcs->is_highest_layer ? MAX_ARF_LAYERS : ppcs->temporal_layer_index + 1;
     cm->rd_mult_ctrls.gfu_boost   = DEFAULT_GF_BOOST;
+    cm->rd_mult_ctrls.gfu_boost_tip = ppcs->avm_gfu_boost ? ppcs->avm_gfu_boost : avm_gfu_boost_fixed_offsets(ppcs);
 }
 
 int svt_av2_rc_bits_per_mb(FrameType frame_type, int qindex, double correction_factor, int bit_depth,
@@ -450,6 +495,7 @@ static void rc_init_frame_stats(PictureControlSet* pcs, SequenceControlSet* scs)
     if (ppcs->r0_gen) {
         svt_aom_generate_r0beta(ppcs);
     }
+    set_avm_gfu_boost(ppcs);
 
     if (scs->static_config.aq_mode && scs->super_block_size == 64 && scs->enc_ctx->rc_cfg.mode == AOM_CBR) {
         svt_aom_cyclic_refresh_init(ppcs);
