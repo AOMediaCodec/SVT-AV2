@@ -618,9 +618,9 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
         : scs->static_config.rtc                      ? svt_aom_get_fsc_level_rtc(scs->static_config.enc_mode)
                                                       : svt_aom_get_fsc_level_default(scs->static_config.enc_mode);
     // enable_idtx_intra signals fsc_mode (IDTX-only intra luma); enable_fsc selects the FSC residual coder. The decoder
-    // infers enable_idtx_intra=1 when enable_fsc=1 (AVM encoder.c / decodeframe.c), so enable_fsc requires it.
+    // infers enable_idtx_intra=1 when enable_fsc=1 (AVM encoder.c / decodeframe.c).
     p->enable_idtx_intra              = seq_fsc_level ? 1 : 0;
-    p->enable_fsc                     = (FTR_FSC_RESIDUAL && p->enable_idtx_intra) ? 1 : 0;
+    p->enable_fsc                     = p->enable_idtx_intra;
     const uint8_t seq_flex_mv_level   = scs->allintra ? svt_aom_get_flex_mv_level_allintra(scs->static_config.enc_mode)
         : scs->static_config.rtc                      ? svt_aom_get_flex_mv_level_rtc(scs->static_config.enc_mode)
                                                       : svt_aom_get_flex_mv_level_default(scs->static_config.enc_mode);
