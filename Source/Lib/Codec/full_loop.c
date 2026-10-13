@@ -1267,10 +1267,8 @@ void svt_aom_full_loop_uv(PictureControlSet* pcs, ModeDecisionContext* ctx, Mode
     const uint32_t         chroma_org_y   = cri->mi_row_chroma_base << MI_SIZE_LOG2;
     uint32_t               txb_1d_offset  = 0;
 
-    // A single transform unit. Every call site of this function is guarded by
-    // blk_geom->sq_size < 128, and every block size that fits inside a 64x64 square carries
-    // exactly one max-size luma transform, so the legacy multi-TU walk could never advance past
-    // the first unit. That unit starts at the block origin.
+    // A single transform unit: with 4:2:0 a chroma block is at most 64x64, which is one max-size
+    // chroma transform starting at the block origin.
     const int      txb_itr      = 0;
     const uint32_t txb_origin_x = 0;
     const uint32_t txb_origin_y = 0;

@@ -19,17 +19,19 @@
 #define AVM_AV2_ENCODER_INTRA_MODE_SEARCH_UTILS_H_
 
 #include "av2/common/pred_common.h"
-#include "av2/common/reconintra.h"
+// #include "av2/common/reconintra.h"
+#include "recon_intra.h"
 #include "av2/common/intra_dip.h"
 
-#include "av2/encoder/encoder.h"
+// #include "av2/encoder/encoder.h"
+#include "av2/encoder/block.h"
 #include "av2/encoder/model_rd.h"
 #include "av2/encoder/palette.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
-
+/* clang-format off */
 /*!\cond */
 #define BINS 32
 static const float intra_hog_model_bias[DIRECTIONAL_MODES] = {
@@ -159,7 +161,7 @@ static AVM_INLINE void generate_hog_hbd(const uint16_t *src, int stride,
 static AVM_INLINE void prune_intra_mode_with_hog(
     const MACROBLOCK *x, BLOCK_SIZE bsize, float th,
     uint8_t *directional_mode_skip_mask) {
-  avm_clear_system_state();
+  // avm_clear_system_state();
 
   const int bh = block_size_high[bsize];
   const int bw = block_size_wide[bsize];
@@ -182,7 +184,7 @@ static AVM_INLINE void prune_intra_mode_with_hog(
     if (this_score < th) directional_mode_skip_mask[i + 1] = 1;
   }
 
-  avm_clear_system_state();
+  // avm_clear_system_state();
 }
 #undef BINS
 
@@ -198,90 +200,90 @@ static AVM_INLINE int write_uniform_cost(int n, int v) {
 }
 /*!\endcond */
 
-/*!\brief Returns the rate cost for luma prediction mode info of intra blocks.
- *
- * \callergraph
- */
-static AVM_INLINE int intra_mode_info_cost_y(const AV2_COMP *cpi,
-                                             const MACROBLOCK *x,
-                                             const MB_MODE_INFO *mbmi,
-                                             BLOCK_SIZE bsize, int mode_cost) {
-  int total_rate = mode_cost;
-  const ModeCosts *mode_costs = &x->mode_costs;
-  const int use_palette = mbmi->palette_mode_info.palette_size[0] > 0;
-  const MACROBLOCKD *xd = &x->e_mbd;
-  const int use_intrabc = mbmi->use_intrabc[PLANE_TYPE_Y];
-  // Can only activate one mode.
-  assert(((mbmi->mode != DC_PRED) + use_palette + use_intrabc) <= 1);
-  const int try_palette = av2_allow_palette(
-      PLANE_TYPE_Y, cpi->common.features.allow_screen_content_tools,
-      mbmi->sb_type[PLANE_TYPE_Y]);
-  if (try_palette && mbmi->mode == DC_PRED) {
-    total_rate += mode_costs->palette_y_mode_cost[use_palette];
-    if (use_palette) {
-      const uint8_t *const color_map = xd->plane[0].color_index_map;
-      int block_width, block_height, rows, cols;
-      av2_get_block_dimensions(bsize, 0, xd, &block_width, &block_height, &rows,
-                               &cols);
-      const int plt_size = mbmi->palette_mode_info.palette_size[0];
-      int palette_mode_cost =
-          mode_costs->palette_y_size_cost[plt_size - PALETTE_MIN_SIZE] +
-          write_uniform_cost(plt_size, color_map[0]);
-      uint16_t color_cache[2 * PALETTE_MAX_SIZE];
-      const int n_cache = av2_get_palette_cache(xd, 0, color_cache);
-      palette_mode_cost +=
-          av2_palette_color_cost_y(&mbmi->palette_mode_info, color_cache,
-                                   n_cache, cpi->common.seq_params.bit_depth);
-      palette_mode_cost +=
-          av2_cost_color_map(x, 0, bsize, mbmi->tx_size, PALETTE_MAP);
-      total_rate += palette_mode_cost;
-    }
-  }
-  if (allow_fsc_intra(&cpi->common, bsize, mbmi)) {
-    const int use_fsc = mbmi->fsc_mode[PLANE_TYPE_Y];
-    const int fsc_ctx = get_fsc_mode_ctx(xd, frame_is_intra_only(&cpi->common));
-    total_rate +=
-        mode_costs->fsc_cost[fsc_ctx][fsc_bsize_groups[bsize]][use_fsc];
-  }
-  const int use_intra_dip = mbmi->use_intra_dip;
-  if (av2_intra_dip_allowed(&cpi->common, mbmi)) {
-    int ctx = get_intra_dip_ctx(xd->neighbors[0], xd->neighbors[1], bsize);
-    total_rate += mode_costs->intra_dip_cost[ctx][use_intra_dip];
-    if (use_intra_dip) {
-      int n_modes = av2_intra_dip_modes(bsize);
-      int has_transpose = av2_intra_dip_has_transpose(bsize);
-      if (has_transpose) total_rate += av2_cost_literal(1);  // transpose bit
-      if (n_modes > 1) {
-        total_rate +=
-            mode_costs->intra_dip_mode_cost[mbmi->intra_dip_mode & 15];
-      }
-    }
-  }
-  if (av2_allow_intrabc(&cpi->common, xd,
-                        mbmi->sb_type[xd->tree_type == CHROMA_PART]) &&
-      xd->tree_type != CHROMA_PART) {
-    const int intrabc_ctx = get_intrabc_ctx(xd);
-    total_rate += mode_costs->intrabc_cost[intrabc_ctx][use_intrabc];
-  }
-  return total_rate;
-}
+// /*!\brief Returns the rate cost for luma prediction mode info of intra blocks.
+//  *
+//  * \callergraph
+//  */
+// static AVM_INLINE int intra_mode_info_cost_y(const AV2_COMP *cpi,
+//                                              const MACROBLOCK *x,
+//                                              const MB_MODE_INFO *mbmi,
+//                                              BLOCK_SIZE bsize, int mode_cost) {
+//   int total_rate = mode_cost;
+//   const ModeCosts *mode_costs = &x->mode_costs;
+//   const int use_palette = mbmi->palette_mode_info.palette_size[0] > 0;
+//   const MACROBLOCKD *xd = &x->e_mbd;
+//   const int use_intrabc = mbmi->use_intrabc[PLANE_TYPE_Y];
+//   // Can only activate one mode.
+//   assert(((mbmi->mode != DC_PRED) + use_palette + use_intrabc) <= 1);
+//   const int try_palette = av2_allow_palette(
+//       PLANE_TYPE_Y, cpi->common.features.allow_screen_content_tools,
+//       mbmi->sb_type[PLANE_TYPE_Y]);
+//   if (try_palette && mbmi->mode == DC_PRED) {
+//     total_rate += mode_costs->palette_y_mode_cost[use_palette];
+//     if (use_palette) {
+//       const uint8_t *const color_map = xd->plane[0].color_index_map;
+//       int block_width, block_height, rows, cols;
+//       av2_get_block_dimensions(bsize, 0, xd, &block_width, &block_height, &rows,
+//                                &cols);
+//       const int plt_size = mbmi->palette_mode_info.palette_size[0];
+//       int palette_mode_cost =
+//           mode_costs->palette_y_size_cost[plt_size - PALETTE_MIN_SIZE] +
+//           write_uniform_cost(plt_size, color_map[0]);
+//       uint16_t color_cache[2 * PALETTE_MAX_SIZE];
+//       const int n_cache = av2_get_palette_cache(xd, 0, color_cache);
+//       palette_mode_cost +=
+//           av2_palette_color_cost_y(&mbmi->palette_mode_info, color_cache,
+//                                    n_cache, cpi->common.seq_params.bit_depth);
+//       palette_mode_cost +=
+//           av2_cost_color_map(x, 0, bsize, mbmi->tx_size, PALETTE_MAP);
+//       total_rate += palette_mode_cost;
+//     }
+//   }
+//   if (allow_fsc_intra(&cpi->common, bsize, mbmi)) {
+//     const int use_fsc = mbmi->fsc_mode[PLANE_TYPE_Y];
+//     const int fsc_ctx = get_fsc_mode_ctx(xd, frame_is_intra_only(&cpi->common));
+//     total_rate +=
+//         mode_costs->fsc_cost[fsc_ctx][fsc_bsize_groups[bsize]][use_fsc];
+//   }
+//   const int use_intra_dip = mbmi->use_intra_dip;
+//   if (av2_intra_dip_allowed(&cpi->common, mbmi)) {
+//     int ctx = get_intra_dip_ctx(xd->neighbors[0], xd->neighbors[1], bsize);
+//     total_rate += mode_costs->intra_dip_cost[ctx][use_intra_dip];
+//     if (use_intra_dip) {
+//       int n_modes = av2_intra_dip_modes(bsize);
+//       int has_transpose = av2_intra_dip_has_transpose(bsize);
+//       if (has_transpose) total_rate += av2_cost_literal(1);  // transpose bit
+//       if (n_modes > 1) {
+//         total_rate +=
+//             mode_costs->intra_dip_mode_cost[mbmi->intra_dip_mode & 15];
+//       }
+//     }
+//   }
+//   if (av2_allow_intrabc(&cpi->common, xd,
+//                         mbmi->sb_type[xd->tree_type == CHROMA_PART]) &&
+//       xd->tree_type != CHROMA_PART) {
+//     const int intrabc_ctx = get_intrabc_ctx(xd);
+//     total_rate += mode_costs->intrabc_cost[intrabc_ctx][use_intrabc];
+//   }
+//   return total_rate;
+// }
 
 /*!\cond */
 // Makes a quick luma prediction and estimate the rdcost with a model without
 // going through the whole txfm/quantize/itxfm process.
-static int64_t intra_model_yrd(const AV2_COMP *const cpi, MACROBLOCK *const x,
-                               BLOCK_SIZE bsize, int mode_cost) {
-  const AV2_COMMON *cm = &cpi->common;
+static /*int64_t*/ void intra_model_yrd(/*const AV2_COMP *const cpi*/ const AV2_COMMON *cm, MACROBLOCK *const x,
+                               BLOCK_SIZE bsize/*, int mode_cost*/) {
+  // const AV2_COMMON *cm = &cpi->common;
   MACROBLOCKD *const xd = &x->e_mbd;
   MB_MODE_INFO *const mbmi = xd->mi[0];
   assert(!is_inter_block(mbmi, xd->tree_type));
-  RD_STATS this_rd_stats;
+  // RD_STATS this_rd_stats;
   int row, col;
-  int64_t temp_sse, this_rd;
-  const ModeCosts *mode_costs = &x->mode_costs;
-  const TxfmSearchParams *txfm_params = &x->txfm_search_params;
+  // int64_t temp_sse, this_rd;
+  // const ModeCosts *mode_costs = &x->mode_costs;
+  // const TxfmSearchParams *txfm_params = &x->txfm_search_params;
   TX_SIZE tx_size =
-      tx_size_from_tx_mode(bsize, txfm_params->tx_mode_search_type);
+      tx_size_from_tx_mode(bsize, /*txfm_params->tx_mode_search_type*/ cm->features.tx_mode);
   const int stepr = tx_size_high_unit[tx_size];
   const int stepc = tx_size_wide_unit[tx_size];
   const int max_blocks_wide = max_block_wide(xd, bsize, 0);
@@ -296,7 +298,7 @@ static int64_t intra_model_yrd(const AV2_COMP *const cpi, MACROBLOCK *const x,
 
   mbmi->tx_partition_type[0] = TX_PARTITION_NONE;
   get_tx_partition_sizes(mbmi->tx_partition_type[0], tx_size, &mbmi->txb_pos,
-                         mbmi->sub_txs, xd->error_info);
+                         mbmi->sub_txs/*, xd->error_info*/);
   mbmi->txb_idx = 0;
 
   // Prediction.
@@ -311,60 +313,60 @@ static int64_t intra_model_yrd(const AV2_COMP *const cpi, MACROBLOCK *const x,
            row += stepr) {
         for (col = col128; col < AVMMIN(col128 + mu128_wide, max_blocks_wide);
              col += stepc) {
-          av2_predict_intra_block_facade(cm, xd, 0, col, row, tx_size);
+          av2_predict_intra_block_facade(cm, xd, 0, col, row, tx_size, NULL, NULL);
         }
       }
     }
   }
-  // RD estimation.
-  model_rd_sb_fn[MODELRD_TYPE_INTRA](
-      cpi, bsize, x, xd, 0, 0, &this_rd_stats.rate, &this_rd_stats.dist,
-      &this_rd_stats.skip_txfm, &temp_sse, NULL, NULL, NULL);
-  const int use_intra_dip = mbmi->use_intra_dip;
-  if (av2_intra_dip_allowed(&cpi->common, mbmi)) {
-    int ctx = get_intra_dip_ctx(xd->neighbors[0], xd->neighbors[1], bsize);
-    mode_cost += mode_costs->intra_dip_cost[ctx][use_intra_dip];
-    if (use_intra_dip) {
-      int n_modes = av2_intra_dip_modes(bsize);
-      int has_transpose = av2_intra_dip_has_transpose(bsize);
-      if (has_transpose) {
-        mode_cost += av2_cost_literal(1);
-      }
-      if (n_modes > 1) {
-        mode_cost += mode_costs->intra_dip_mode_cost[mbmi->intra_dip_mode & 15];
-      }
-    }
-  }
-  this_rd =
-      RDCOST(x->rdmult, this_rd_stats.rate + mode_cost, this_rd_stats.dist);
-  return this_rd;
+//   // RD estimation.
+//   model_rd_sb_fn[MODELRD_TYPE_INTRA](
+//       cpi, bsize, x, xd, 0, 0, &this_rd_stats.rate, &this_rd_stats.dist,
+//       &this_rd_stats.skip_txfm, &temp_sse, NULL, NULL, NULL);
+//   const int use_intra_dip = mbmi->use_intra_dip;
+//   if (av2_intra_dip_allowed(&cpi->common, mbmi)) {
+//     int ctx = get_intra_dip_ctx(xd->neighbors[0], xd->neighbors[1], bsize);
+//     mode_cost += mode_costs->intra_dip_cost[ctx][use_intra_dip];
+//     if (use_intra_dip) {
+//       int n_modes = av2_intra_dip_modes(bsize);
+//       int has_transpose = av2_intra_dip_has_transpose(bsize);
+//       if (has_transpose) {
+//         mode_cost += av2_cost_literal(1);
+//       }
+//       if (n_modes > 1) {
+//         mode_cost += mode_costs->intra_dip_mode_cost[mbmi->intra_dip_mode & 15];
+//       }
+//     }
+//   }
+//   this_rd =
+//       RDCOST(x->rdmult, this_rd_stats.rate + mode_cost, this_rd_stats.dist);
+//   return this_rd;
 }
 /*!\endcond */
 
-/*!\brief Estimate the luma rdcost of a given intra mode and try to prune it.
- *
- * \ingroup intra_mode_search
- * \callergraph
- * This function first makes a quick luma prediction and estimates the rdcost
- * with a model without going through the txfm, then try to prune the current
- * mode if the new estimate y_rd > 1.5 * best_model_rd.
- *
- * \return Returns 1 if the given mode is prune; 0 otherwise.
- */
-static AVM_INLINE int model_intra_yrd_and_prune(const AV2_COMP *const cpi,
-                                                MACROBLOCK *x, BLOCK_SIZE bsize,
-                                                int mode_info_cost,
-                                                int64_t *best_model_rd) {
-  const int64_t this_model_rd = intra_model_yrd(cpi, x, bsize, mode_info_cost);
-  if (*best_model_rd != INT64_MAX &&
-      this_model_rd > *best_model_rd + (*best_model_rd >> 1)) {
-    return 1;
-  } else if (this_model_rd < *best_model_rd) {
-    *best_model_rd = this_model_rd;
-  }
-  return 0;
-}
-
+// /*!\brief Estimate the luma rdcost of a given intra mode and try to prune it.
+//  *
+//  * \ingroup intra_mode_search
+//  * \callergraph
+//  * This function first makes a quick luma prediction and estimates the rdcost
+//  * with a model without going through the txfm, then try to prune the current
+//  * mode if the new estimate y_rd > 1.5 * best_model_rd.
+//  *
+//  * \return Returns 1 if the given mode is prune; 0 otherwise.
+//  */
+// static AVM_INLINE int model_intra_yrd_and_prune(const AV2_COMP *const cpi,
+//                                                 MACROBLOCK *x, BLOCK_SIZE bsize,
+//                                                 int mode_info_cost,
+//                                                 int64_t *best_model_rd) {
+//   const int64_t this_model_rd = intra_model_yrd(cpi, x, bsize, mode_info_cost);
+//   if (*best_model_rd != INT64_MAX &&
+//       this_model_rd > *best_model_rd + (*best_model_rd >> 1)) {
+//     return 1;
+//   } else if (this_model_rd < *best_model_rd) {
+//     *best_model_rd = this_model_rd;
+//   }
+//   return 0;
+// }
+/* clang-format off */
 #ifdef __cplusplus
 }  // extern "C"
 #endif

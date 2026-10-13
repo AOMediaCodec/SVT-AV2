@@ -516,9 +516,8 @@ static void av2_cfl_stage_neighbor_luma(PictureControlSet* pcs, ModeDecisionCont
     const bool           hbd         = ctx->hbd_md != 0;
     assert(luma_scratch && recon_frame);
 
-    // >64 dimensions not currently supported
-    assert(blk_height <= 64);
-    assert(blk_width <= 64);
+    assert(blk_height <= CFL_BUF_LINE);
+    assert(blk_width <= CFL_BUF_LINE);
     // MHCCP requires up to bsize top right/bottom left pixels, so copy 2 * bwidth/bheight in the neighbour pixels
     const int row_start   = MAX(-margin, -blk_org_y);
     const int row_end     = MIN((row_offset << MI_SIZE_LOG2) + blk_height * 2, frame_height - blk_org_y);
@@ -1613,7 +1612,8 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
         // valid. Mark it as invalid so the next av2_full_loop_core() call restores it from cand_bf->pred.
         // A TX partition leaves the per-sub-TX reconstruction there even with no coefficients, which is not the
         // TX_NONE based prediction.
-        const bool luma_has_tx_part = !is_inter && intra_with_txs_part(xd);
+        const bool luma_has_tx_part = !is_inter &&
+            (intra_with_txs_part(xd) || coding_block_disallows_tx_partitioning(xd->mi[0]->sb_type[PLANE_TYPE_Y]));
         cand_bf->valid_luma_pred    = (cand_bf->y_has_coeff || luma_has_tx_part) ? 0 : 1;
 
         if (ctx->has_uv && ctx->cctx_ctrls.enabled && is_cctx_allowed(pcs->ppcs->av2_cm, xd)) {

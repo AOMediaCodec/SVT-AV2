@@ -20,6 +20,7 @@
 #include "common_utils.h"
 #include "avm_compat/av2/encoder/block.h"
 #include "enc_inter_prediction.h"
+#include "avm_compat/av2/encoder/intra_mode_search_utils.h"
 
 void copy_cand_to_xd(ModeDecisionCandidateBuffer* cand_bf, MACROBLOCKD* xd) {
     memcpy(xd->mi[0], &cand_bf->cand->mbmi, sizeof(MB_MODE_INFO));
@@ -246,22 +247,24 @@ void svt_aom_intra_win_stage_luma(ModeDecisionContext* ctx) {
     const int          blk_org_y   = ctx->blk_org_y;
     const bool         is_16bit    = ctx->hbd_md != 0;
     NeighborArrayUnit* recon_neigh = is_16bit ? ctx->luma_recon_na_16bit : ctx->recon_neigh_y;
-    assert(bwidth <= 64 && bheight <= 64);
+    assert(bwidth <= 128 && bheight <= 128);
 
-    // Row above and top-right
+    // Row above and top-right, clamped to the neighbour array
     if (blk_org_y != 0) {
-        const uint8_t* top = svt_aom_na_top_ptr(recon_neigh, blk_org_x);
+        const uint8_t* top   = svt_aom_na_top_ptr(recon_neigh, blk_org_x);
+        const int      top_n = AVMMIN(bwidth * 2, (int)recon_neigh->top_array_size - blk_org_x);
         if (is_16bit) {
-            svt_memcpy(org - stride, top, (size_t)bwidth * 2 * sizeof(uint16_t));
+            svt_memcpy(org - stride, top, (size_t)top_n * sizeof(uint16_t));
         } else {
             svt_convert_8bit_to_16bit(
-                (uint8_t*)top, (uint32_t)bwidth * 2, org - stride, (uint32_t)stride, (uint32_t)bwidth * 2, 1);
+                (uint8_t*)top, (uint32_t)top_n, org - stride, (uint32_t)stride, (uint32_t)top_n, 1);
         }
     }
-    // Column left and bottom-left
+    // Column left and bottom-left, clamped to the neighbour array
     if (blk_org_x != 0) {
-        const uint8_t* left = svt_aom_na_left_ptr(recon_neigh, blk_org_y);
-        for (int i = 0; i < bheight * 2; i++) {
+        const uint8_t* left   = svt_aom_na_left_ptr(recon_neigh, blk_org_y);
+        const int      left_n = AVMMIN(bheight * 2, (int)recon_neigh->left_array_size - blk_org_y);
+        for (int i = 0; i < left_n; i++) {
             org[i * stride - 1] = is_16bit ? ((const uint16_t*)left)[i] : left[i];
         }
     }
@@ -269,6 +272,78 @@ void svt_aom_intra_win_stage_luma(ModeDecisionContext* ctx) {
     if (blk_org_y != 0 && blk_org_x != 0) {
         const uint8_t* top_left = svt_aom_na_topleft_ptr(recon_neigh, blk_org_x, blk_org_y);
         org[-stride - 1]        = is_16bit ? *(const uint16_t*)top_left : *top_left;
+    }
+
+    // MRL reference lines 2..MRL_LINE_NUMBER of a block larger than 64, from the recon picture
+    if (!ctx->mrls_ctrls.enabled || !coding_block_disallows_tx_partitioning(ctx->blk_geom->bsize)) {
+        return;
+    }
+    PictureBufferDesc* recon_pic = NULL;
+    svt_aom_get_recon_pic(ctx->pcs, &recon_pic, ctx->hbd_md);
+    const uint8_t* const recon_frame  = recon_pic->y_buffer;
+    const uint32_t       rf_stride    = (uint32_t)recon_pic->y_stride;
+    const int            margin       = MRL_LINE_NUMBER;
+    const int            above_margin = (blk_org_y % ctx->sb_size) == 0 ? 1 : margin;
+    const int            col_end      = AVMMIN((int)recon_pic->width - blk_org_x, INTRA_WIN_DIM_X - INTRA_WIN_ORIGIN_X);
+    const int            row_end = AVMMIN((int)recon_pic->height - blk_org_y, INTRA_WIN_DIM_Y - INTRA_WIN_ORIGIN_Y);
+    for (int d = 2; d <= above_margin && blk_org_y - d >= 0; ++d) {
+        for (int c = -margin; c < col_end; ++c) {
+            if (blk_org_x + c >= 0) {
+                org[-d * stride + c] = recon_sample(
+                    recon_frame, rf_stride, (uint32_t)(blk_org_x + c), (uint32_t)(blk_org_y - d), is_16bit);
+            }
+        }
+    }
+    for (int d = 2; d <= margin && blk_org_x - d >= 0; ++d) {
+        for (int r = -1; r < row_end; ++r) {
+            if (blk_org_y + r >= 0) {
+                org[r * stride - d] = recon_sample(
+                    recon_frame, rf_stride, (uint32_t)(blk_org_x - d), (uint32_t)(blk_org_y + r), is_16bit);
+            }
+        }
+    }
+}
+
+// Luma prediction of a block larger than 64: predict each 64x64 TX unit in the intra window, using the
+// prediction of the previous units as their neighbours, then copy the block to the candidate buffers.
+static void build_luma_pred_above_64(ModeDecisionContext* ctx, const AV2_COMMON* cm, MACROBLOCKD* xd,
+                                     ModeDecisionCandidateBuffer* cand_bf) {
+    struct macroblockd_plane* const pd         = &xd->plane[AVM_PLANE_Y];
+    const BLOCK_SIZE                bsize      = xd->mi[0]->sb_type[PLANE_TYPE_Y];
+    const int                       bwidth     = block_size_wide[bsize];
+    const int                       bheight    = block_size_high[bsize];
+    const int                       win_stride = (int)ctx->intra_win_stride;
+    uint16_t* const win_org = ctx->intra_win_luma + (size_t)INTRA_WIN_ORIGIN_Y * win_stride + INTRA_WIN_ORIGIN_X;
+    pd->dst.buf             = win_org;
+    pd->dst.stride          = win_stride;
+    intra_model_yrd(cm, ctx->av2x, bsize);
+    const int wtxb                                 = get_tx_partition_idx(xd->mi[0], AVM_PLANE_Y);
+    cand_bf->cand->mbmi.is_wide_angle[0][wtxb]     = xd->mi[0]->is_wide_angle[0][wtxb];
+    cand_bf->cand->mbmi.mapped_intra_mode[0][wtxb] = xd->mi[0]->mapped_intra_mode[0][wtxb];
+
+    for (int r = 0; r < bheight; ++r) {
+        svt_memcpy(&cand_bf->pred_buf16[AVM_PLANE_Y][r * cand_bf->pred_stride16],
+                   &win_org[(size_t)r * win_stride],
+                   (size_t)bwidth * sizeof(uint16_t));
+    }
+    pd->dst.buf    = cand_bf->pred_buf16[AVM_PLANE_Y];
+    pd->dst.stride = cand_bf->pred_stride16;
+
+    const int32_t dst_stride = cand_bf->pred->stride[AVM_PLANE_Y];
+    if (ctx->hbd_md) {
+        uint16_t* dst16 = (uint16_t*)cand_bf->pred->buffer[AVM_PLANE_Y];
+        for (int r = 0; r < bheight; ++r) {
+            svt_memcpy(&dst16[r * dst_stride],
+                       &cand_bf->pred_buf16[AVM_PLANE_Y][r * cand_bf->pred_stride16],
+                       (size_t)bwidth * sizeof(uint16_t));
+        }
+    } else {
+        uint8_t* dst = cand_bf->pred->buffer[AVM_PLANE_Y];
+        for (int r = 0; r < bheight; ++r) {
+            for (int c = 0; c < bwidth; ++c) {
+                dst[r * dst_stride + c] = (uint8_t)cand_bf->pred_buf16[AVM_PLANE_Y][r * cand_bf->pred_stride16 + c];
+            }
+        }
     }
 }
 
@@ -287,6 +362,10 @@ void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, M
     int32_t                   end_plane   = ctx->mds_do_chroma && xd->is_chroma_ref ? MAX_PLANES : 1;
 
     for (int32_t plane = start_plane; plane < end_plane; ++plane) {
+        if (plane == AVM_PLANE_Y && coding_block_disallows_tx_partitioning(ctx->blk_geom->bsize)) {
+            build_luma_pred_above_64(ctx, cm, xd, cand_bf);
+            continue;
+        }
         //TODO CHKN: when is the best time to do xd <- cand
         if (ctx->cfl_recon_staged && plane != AVM_PLANE_Y) {
             av2_cfl_stage_neighbor_chroma(ctx, xd, plane);

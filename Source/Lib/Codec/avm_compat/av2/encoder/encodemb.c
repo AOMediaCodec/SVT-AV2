@@ -1558,7 +1558,10 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
     int       dummy_rate_cost = 0;
 
 
-    if (plane == PLANE_TYPE_Y && intra_with_txs_part(xd)) {
+    // av2_predict_intra_block_facade(cm, xd, plane, blk_col, blk_row, tx_size);
+    if (plane == PLANE_TYPE_Y && !is_inter &&
+        (mbmi->tx_partition_type[0] != TX_PARTITION_NONE ||
+         coding_block_disallows_tx_partitioning(mbmi->sb_type[PLANE_TYPE_Y]))) {
         av2_predict_intra_block_facade(cm, xd, plane, blk_col, blk_row, tx_size, NULL, NULL);
     }
 
@@ -1888,8 +1891,10 @@ void av2_encode_intra_block_plane(ModeDecisionContext* md_ctx, const AV2_COMMON*
         uint16_t* const                 win_org     = md_ctx->intra_win_luma +
             (size_t)INTRA_WIN_ORIGIN_Y * md_ctx->intra_win_stride + INTRA_WIN_ORIGIN_X;
 
-        // Pick the TX partition of the luma: the RD search when intra TXS is on, else TX_PARTITION_NONE.
-        if (md_ctx->mds_do_intra_txs && intra_txs_allowed(cm, xd)) {
+        // Pick the TX partition of the luma: the RD search when intra TXS is on or the block is larger than 64,
+        // else TX_PARTITION_NONE.
+        if ((md_ctx->mds_do_intra_txs && intra_txs_allowed(cm, xd)) ||
+            coding_block_disallows_tx_partitioning(mbmi->sb_type[PLANE_TYPE_Y])) {
             TxfmSearchParams* txfm_params      = &x->txfm_search_params;
             txfm_params->tx_mode_search_type   = TX_MODE_SELECT;
             txfm_params->tx_size_search_method = 0;
@@ -1929,7 +1934,10 @@ void av2_encode_intra_block_plane(ModeDecisionContext* md_ctx, const AV2_COMMON*
             mbmi->tx_partition_type[0] = TX_PARTITION_NONE;
         }
 
-        uint16_t* const win_dst = intra_with_txs_part(xd) ? win_org : NULL;
+        uint16_t* const win_dst = (mbmi->tx_partition_type[0] != TX_PARTITION_NONE ||
+                                   coding_block_disallows_tx_partitioning(mbmi->sb_type[PLANE_TYPE_Y]))
+            ? win_org
+            : NULL;
         if (win_dst) {
             pd_y->dst.buf    = win_dst;
             pd_y->dst.stride = (int)md_ctx->intra_win_stride;

@@ -2194,7 +2194,7 @@ static void update_intra_chroma_mode(PictureControlSet* pcs, ModeDecisionContext
                                      ModeDecisionCandidateBuffer* cand_bf) {
     ModeDecisionCandidate* cand     = cand_bf->cand;
     const uint8_t          is_inter = (SV1_is_inter_mode(cand->block_mi.mode) || cand->block_mi.use_intrabc);
-    if (!is_inter && ctx->blk_geom->sq_size < 128 && ctx->has_uv) {
+    if (!is_inter && ctx->has_uv) {
         const UvPredictionMode intra_chroma_mode = ctx->best_uv_mode[cand->block_mi.mode];
         const int32_t          angle_delta       = ctx->best_uv_angle[cand->block_mi.mode];
 
@@ -3393,7 +3393,8 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     ctx->tune_ssim_level         = SSIM_LVL_0;
     ctx->ref_costs_initialized   = 0;
 
-    if (ctx->txs_ctrls.intra_enabled && blk_geom->sq_size < 128) {
+    // Blocks larger than 64 always predict luma per 64x64 TX unit in the window
+    if (ctx->txs_ctrls.intra_enabled || coding_block_disallows_tx_partitioning(blk_geom->bsize)) {
         svt_aom_intra_win_stage_luma(ctx);
     }
 
@@ -3427,8 +3428,7 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
 
     ctx->ind_uv_avail = 0;
     // Search for the best independent intra chroma mode if search is enabled to be done before MDS0
-    if (ctx->uv_ctrls.uv_mode == CHROMA_MODE_0 && !ctx->uv_ctrls.ind_uv_last_mds && ctx->blk_geom->sq_size < 128 &&
-        ctx->has_uv) {
+    if (ctx->uv_ctrls.uv_mode == CHROMA_MODE_0 && !ctx->uv_ctrls.ind_uv_last_mds && ctx->has_uv) {
         // Set MD stage to 0 to avoid using TX shortcuts in chroma transform path that are
         // meant to be based on luma TX data, which is not available
         ctx->md_stage = MD_STAGE_0;
@@ -3623,8 +3623,8 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
 
     // Search the best independent intra chroma mode if search is to be performed before the last MD stage
     // and if the search is allowed (if there are intra candidates remaining or based on speed features).
-    if (ctx->uv_ctrls.uv_mode == CHROMA_MODE_0 && ctx->uv_ctrls.ind_uv_last_mds && ctx->blk_geom->sq_size < 128 &&
-        ctx->has_uv && perform_ind_uv_search_last_mds(ctx, cand_bf_ptr_array, ctx->best_candidate_index_array)) {
+    if (ctx->uv_ctrls.uv_mode == CHROMA_MODE_0 && ctx->uv_ctrls.ind_uv_last_mds && ctx->has_uv &&
+        perform_ind_uv_search_last_mds(ctx, cand_bf_ptr_array, ctx->best_candidate_index_array)) {
         if (ctx->uv_ctrls.ind_uv_last_mds == 2) {
             search_best_mds3_uv_mode(pcs,
                                      input_pic,
@@ -4515,15 +4515,14 @@ static bool is_valid_av2_split_partition(PictureControlSet* pcs, ModeDecisionCon
     int max_dim;
     get_subblock_dim_range(bsize, partition, &min_dim, &max_dim);
 
-    // Intra prediction not supported for >64x64 blocks
-    if (pcs->slice_type == I_SLICE && partition == PARTITION_NONE && max_dim > 64) {
-        return false;
-    }
-
-    // split only allowed for 128x128 and 256x256
-    if (pcs->slice_type == I_SLICE && partition_allowed[PARTITION_SPLIT] && partition != PARTITION_SPLIT) {
-        assert(is_square_split_eligible(bsize, cm->sb_size));
-        return false;
+    // Intra in blocks larger than 64 is off: split the 128x128 of an I_SLICE
+    if (!pcs->intra_128_level && pcs->slice_type == I_SLICE) {
+        if (partition == PARTITION_NONE && max_dim > 64) {
+            return false;
+        }
+        if (partition_allowed[PARTITION_SPLIT] && partition != PARTITION_SPLIT) {
+            return false;
+        }
     }
 
     if (!ctx->part_ctrls.enable_4xN_blocks && min_dim <= 4) {
@@ -4574,10 +4573,8 @@ static bool is_valid_av2_split_partition(PictureControlSet* pcs, ModeDecisionCon
         }
     }
 
-    // Only skip on H/V rates if both shapes are allowed. Don't skip for ISLICE when max_dim > 64
-    // b/c ISLICE doesn't support those larger dims and split must be performed (will use split, unless
-    // it's not available, e.g. at pic boundary)
-    if (ctx->part_ctrls.H_vs_V_split_rate_th && (pcs->slice_type != I_SLICE || max_dim <= 64) &&
+    // Only skip on H/V rates if both shapes are allowed
+    if (ctx->part_ctrls.H_vs_V_split_rate_th && (pcs->intra_128_level || pcs->slice_type != I_SLICE || max_dim <= 64) &&
         (partition_rates[PARTITION_HORZ] && partition_rates[PARTITION_VERT])) {
         // partition rates should only be non-zero when both partitions are allowed
         assert(partition_allowed[PARTITION_HORZ] && partition_allowed[PARTITION_VERT]);
