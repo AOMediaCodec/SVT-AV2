@@ -3326,6 +3326,49 @@ void set_mvd_sign_derive_ctrls(MVDsignCtrls* ctrls, uint8_t mvd_sign_derive_leve
     }
 }
 
+// SDP key frames with separate luma and chroma MD: the luma tree is searched first (luma only), then the chroma tree
+// (chroma only). Needs chroma_search_level > 0; 10-bit content is supported with full 10-bit MD only (hbd_md 1), as the
+// chroma-tree search currently has no 8-bit / 10-bit mixed path. If chroma_search_level = 0 the chroma tree follows the luma tree.
+// Note: The chroma_search_level = 0 is for testing the implementation correctness of two seperate trees only.
+bool svt_av2_sdp_split_md(const PictureControlSet* pcs) {
+    return is_sdp_enabled_in_keyframe(pcs->ppcs->av2_cm) && pcs->scs->sdp_ctrls.chroma_search_level > 0 &&
+        (pcs->scs->static_config.encoder_bit_depth == SVT_EIGHT_BIT || pcs->hbd_md == 1);
+}
+
+// SDP level per preset.
+uint8_t svt_aom_get_sdp_level(EncMode enc_mode) {
+    uint8_t sdp_level;
+    if (enc_mode <= ENC_M0) {
+        sdp_level = SDP_TEST_LEVEL;
+    } else {
+        sdp_level = 0;
+    }
+    return sdp_level;
+}
+
+void set_sdp_ctrls(SdpCtrls* ctrls, uint8_t sdp_level) {
+    switch (sdp_level) {
+    case 0:
+        ctrls->intra_sdp           = 0;
+        ctrls->ext_sdp             = 0;
+        ctrls->chroma_search_level = 0;
+        break;
+    case 1: // intra SDP, chroma tree follows the luma tree
+        ctrls->intra_sdp           = 1;
+        ctrls->ext_sdp             = 0;
+        ctrls->chroma_search_level = 0;
+        break;
+    case 2: // intra SDP with chroma-tree search
+        ctrls->intra_sdp           = 1;
+        ctrls->ext_sdp             = 0;
+        ctrls->chroma_search_level = 1;
+        break;
+    default:
+        assert(0);
+        break;
+    }
+}
+
 void svt_aom_set_cwp_controls(ModeDecisionContext* ctx, uint8_t cwp_level) {
     CwpCtrls* cwp_ctrls = &ctx->cwp_ctrls;
 
@@ -5639,6 +5682,13 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
     set_txs_controls(pcs, ctx, pd_pass == PD_PASS_0 ? 0 : pcs->txs_level);
 
     ctx->md_allow_intrabc = pd_pass == PD_PASS_0 ? 0 : pcs->ppcs->av2_cm->features.allow_intrabc;
+    // SDP key frames with the chroma tree following the luma tree: the chroma of an IntraBC block could not be
+    // coded, so IntraBC is not searched.
+    // With separate trees IntraBC is searched in the luma tree only (the chroma
+    // tree has no IntraBC).
+    if (is_sdp_enabled_in_keyframe(pcs->ppcs->av2_cm) && !svt_av2_sdp_split_md(pcs)) {
+        ctx->md_allow_intrabc = 0;
+    }
     ctx->md_palette_level = pd_pass == PD_PASS_0 ? 0 : pcs->ppcs->palette_level;
 
     uint8_t pf_level = 1;
@@ -5744,6 +5794,13 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
     set_txs_controls(pcs, ctx, pd_pass == PD_PASS_0 ? 0 : pcs->txs_level);
 
     ctx->md_allow_intrabc = ctx->pd_pass == PD_PASS_0 ? 0 : pcs->ppcs->av2_cm->features.allow_intrabc;
+    // SDP key frames with the chroma tree following the luma tree: the chroma of an IntraBC block could not be
+    // coded, so IntraBC is not searched.
+    // With separate trees IntraBC is searched in the luma tree only (the chroma
+    // tree has no IntraBC).
+    if (is_sdp_enabled_in_keyframe(pcs->ppcs->av2_cm) && !svt_av2_sdp_split_md(pcs)) {
+        ctx->md_allow_intrabc = 0;
+    }
     ctx->md_palette_level = ctx->pd_pass == PD_PASS_0 ? 0 : pcs->ppcs->palette_level;
 
     uint8_t pf_level = 1;
@@ -5842,6 +5899,13 @@ void svt_aom_sig_deriv_enc_dec_allintra(PictureControlSet* pcs, ModeDecisionCont
     set_txs_controls(pcs, ctx, pd_pass == PD_PASS_0 ? 0 : pcs->txs_level);
 
     ctx->md_allow_intrabc = pd_pass == PD_PASS_0 ? 0 : pcs->ppcs->av2_cm->features.allow_intrabc;
+    // SDP key frames with the chroma tree following the luma tree: the chroma of an IntraBC block could not be
+    // coded, so IntraBC is not searched.
+    // With separate trees (1B) IntraBC is searched in the luma tree only (the chroma
+    // tree has no IntraBC).
+    if (is_sdp_enabled_in_keyframe(pcs->ppcs->av2_cm) && !svt_av2_sdp_split_md(pcs)) {
+        ctx->md_allow_intrabc = 0;
+    }
     ctx->md_palette_level = pd_pass == PD_PASS_0 ? 0 : pcs->ppcs->palette_level;
 
     uint8_t pf_level = 1;

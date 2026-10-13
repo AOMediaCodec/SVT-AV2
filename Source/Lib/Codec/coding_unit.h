@@ -215,9 +215,11 @@ typedef struct SuperBlock {
     Dctor                     dctor;
     struct PictureControlSet* pcs;
     EcBlkStruct*              final_blk_arr;
+    // Final partition trees of the SB, as written to the bitstream: [0] the shared tree, or
+    // the luma tree with SDP; [1] the chroma tree (key / intra-only frames with enable_sdp), else NULL.
     // Allocated on the fly, one node at a time, via av2_alloc_ptree_node(); NULL when not in use.
     // Freed recursively via av2_free_ptree_recursive().
-    struct PARTITION_TREE* ptree;
+    struct PARTITION_TREE* ptree_root[2];
     unsigned               index : 32;
     unsigned               org_x : 32;
     unsigned               org_y : 32;

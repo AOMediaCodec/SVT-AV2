@@ -220,6 +220,7 @@ typedef struct SequenceControlSet {
     RefinemvCtrls refinemv_ctrls;
     MVDsignCtrls  mvd_sign_derive_ctrls;
     OpflCtrls     opfl_ctrls;
+    SdpCtrls         sdp_ctrls;
     /*!< The RC stat generation pass mode (0: The default, 1: optimized)*/
     uint8_t rc_stat_gen_pass_mode;
 #if TUNE_CQP_CHROMA_SSIM

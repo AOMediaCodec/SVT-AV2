@@ -81,7 +81,7 @@ static const PredictionFunc product_prediction_fun_table[2] = {svt_av2_intra_pre
 // bytes_per_sample follows hbd_md.
 static void copy_blk_recon_to_recon_pic(PictureControlSet* pcs, ModeDecisionContext* ctx, int org_x, int org_y,
                                         int bwidth, int bheight, int org_x_uv, int org_y_uv, int bwidth_uv,
-                                        int bheight_uv, bool has_chroma) {
+                                        int bheight_uv, bool has_luma, bool has_chroma) {
     if (ctx->fixed_partition || !ctx->blk_ptr->recon_tmp) {
         return;
     }
@@ -94,11 +94,13 @@ static void copy_blk_recon_to_recon_pic(PictureControlSet* pcs, ModeDecisionCont
     const PictureBufferDesc* const rt  = ctx->blk_ptr->recon_tmp;
     const size_t                   bps = ctx->hbd_md ? sizeof(uint16_t) : sizeof(uint8_t);
 
-    uint8_t* const yp = recon_pic->y_buffer + ((size_t)org_y * recon_pic->y_stride + (size_t)org_x) * bps;
-    for (int r = 0; r < bheight; ++r) {
-        svt_memcpy(yp + (size_t)r * recon_pic->y_stride * bps,
-                   rt->y_buffer + (size_t)r * rt->y_stride * bps,
-                   (size_t)bwidth * bps);
+    if (has_luma) {
+        uint8_t* const yp = recon_pic->y_buffer + ((size_t)org_y * recon_pic->y_stride + (size_t)org_x) * bps;
+        for (int r = 0; r < bheight; ++r) {
+            svt_memcpy(yp + (size_t)r * recon_pic->y_stride * bps,
+                       rt->y_buffer + (size_t)r * rt->y_stride * bps,
+                       (size_t)bwidth * bps);
+        }
     }
     if (has_chroma) {
         uint8_t* const up = recon_pic->u_buffer + ((size_t)org_y_uv * recon_pic->u_stride + (size_t)org_x_uv) * bps;
@@ -131,14 +133,16 @@ static void update_ctx_na_from_blk(PictureControlSet* pcs, ModeDecisionContext* 
     const int        bwidth_uv       = block_size_wide[bsize_uv];
     const int        bheight_uv      = block_size_high[bsize_uv];
     const bool       has_chroma      = pc_tree->chroma_ref_info.is_chroma_ref;
+    const bool       has_luma        = pc_tree->tree_type != CHROMA_PART;
 
     PARTITION_CONTEXT above = partition_context_lookup[bsize].above;
     PARTITION_CONTEXT left  = partition_context_lookup[bsize].left;
+    NeighborArrayUnit* part_na = has_luma ? ctx->leaf_partition_na : ctx->leaf_partition_na_chroma;
     svt_aom_neighbor_array_unit_mode_write_pu(
-        ctx->leaf_partition_na, (uint8_t*)&above, org_x, org_y, bwidth, bheight, NEIGHBOR_ARRAY_UNIT_TOP_MASK);
+        part_na, (uint8_t*)&above, org_x, org_y, bwidth, bheight, NEIGHBOR_ARRAY_UNIT_TOP_MASK);
     svt_aom_neighbor_array_unit_mode_write_pu(
-        ctx->leaf_partition_na, (uint8_t*)&left, org_x, org_y, bwidth, bheight, NEIGHBOR_ARRAY_UNIT_LEFT_MASK);
-    if (ctx->rate_est_ctrls.update_skip_ctx_dc_sign_ctx) {
+        part_na, (uint8_t*)&left, org_x, org_y, bwidth, bheight, NEIGHBOR_ARRAY_UNIT_LEFT_MASK);
+    if (ctx->rate_est_ctrls.update_skip_ctx_dc_sign_ctx && has_luma) {
         // The entropy context this block hands to its neighbors was captured per 4x4 unit during the
         // encode (BlkStruct::ent_ctx), so it is already TX-partition- and sub-TX-correct; copy it
         // straight into the arrays that tx_loop.c hands to get_txb_ctx() as pd->above/left_entropy_context.
@@ -147,7 +151,9 @@ static void update_ctx_na_from_blk(PictureControlSet* pcs, ModeDecisionContext* 
             svt_aom_na_top_ptr_pu(ctx->luma_dc_sign_level_coeff_na, org_x), ent_ctx->above[AVM_PLANE_Y], bwidth >> 2);
         svt_memcpy(
             svt_aom_na_left_ptr_pu(ctx->luma_dc_sign_level_coeff_na, org_y), ent_ctx->left[AVM_PLANE_Y], bheight >> 2);
-
+    }
+    if (ctx->rate_est_ctrls.update_skip_ctx_dc_sign_ctx) {
+        const EntropyCtxData* const ent_ctx = &ctx->blk_ptr->ent_ctx;
         if (has_chroma && ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1) {
             svt_memcpy(svt_aom_na_top_ptr_pu(ctx->cb_dc_sign_level_coeff_na, blk_origin_x_uv),
                        ent_ctx->above[AVM_PLANE_U],
@@ -163,7 +169,7 @@ static void update_ctx_na_from_blk(PictureControlSet* pcs, ModeDecisionContext* 
                        bheight_uv >> 2);
         }
     }
-    if (pcs->ppcs->frm_hdr.tx_mode == TX_MODE_SELECT) {
+    if (pcs->ppcs->frm_hdr.tx_mode == TX_MODE_SELECT && has_luma) {
         uint8_t      tx_size = blk_size_to_tx_size[bsize];
         TXFM_CONTEXT bw      = tx_size_wide[tx_size];
         TXFM_CONTEXT bh      = tx_size_high[tx_size];
@@ -177,14 +183,15 @@ static void update_ctx_na_from_blk(PictureControlSet* pcs, ModeDecisionContext* 
     if (!ctx->skip_intra || ctx->inter_intra_comp_ctrls.enabled) {
         if (ctx->encoder_bit_depth > SVT_EIGHT_BIT && ctx->bypass_encdec && !ctx->hbd_md) {
             // copy HBD
-            svt_aom_update_recon_neighbor_array16bit(ctx->luma_recon_na_16bit,
-                                                     ctx->blk_ptr->neigh_top_recon_16bit[0],
-                                                     ctx->blk_ptr->neigh_left_recon_16bit[0],
-                                                     org_x,
-                                                     org_y,
-                                                     bwidth,
-                                                     bheight);
-
+            if (has_luma) {
+                svt_aom_update_recon_neighbor_array16bit(ctx->luma_recon_na_16bit,
+                                                         ctx->blk_ptr->neigh_top_recon_16bit[0],
+                                                         ctx->blk_ptr->neigh_left_recon_16bit[0],
+                                                         org_x,
+                                                         org_y,
+                                                         bwidth,
+                                                         bheight);
+            }
 
             if (has_chroma && ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1) {
                 svt_aom_update_recon_neighbor_array16bit(ctx->cb_recon_na_16bit,
@@ -204,14 +211,15 @@ static void update_ctx_na_from_blk(PictureControlSet* pcs, ModeDecisionContext* 
             }
 
             // copy 8 bit
-            svt_aom_update_recon_neighbor_array(ctx->recon_neigh_y,
-                                                ctx->blk_ptr->neigh_top_recon[0],
-                                                ctx->blk_ptr->neigh_left_recon[0],
-                                                org_x,
-                                                org_y,
-                                                bwidth,
-                                                bheight);
-
+            if (has_luma) {
+                svt_aom_update_recon_neighbor_array(ctx->recon_neigh_y,
+                                                    ctx->blk_ptr->neigh_top_recon[0],
+                                                    ctx->blk_ptr->neigh_left_recon[0],
+                                                    org_x,
+                                                    org_y,
+                                                    bwidth,
+                                                    bheight);
+            }
 
             if (has_chroma && ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1) {
                 svt_aom_update_recon_neighbor_array(ctx->recon_neigh_cb,
@@ -230,13 +238,15 @@ static void update_ctx_na_from_blk(PictureControlSet* pcs, ModeDecisionContext* 
                                                     bheight_uv);
             }
         } else if (!ctx->hbd_md) {
-            svt_aom_update_recon_neighbor_array(ctx->recon_neigh_y,
-                                                ctx->blk_ptr->neigh_top_recon[0],
-                                                ctx->blk_ptr->neigh_left_recon[0],
-                                                org_x,
-                                                org_y,
-                                                bwidth,
-                                                bheight);
+            if (has_luma) {
+                svt_aom_update_recon_neighbor_array(ctx->recon_neigh_y,
+                                                    ctx->blk_ptr->neigh_top_recon[0],
+                                                    ctx->blk_ptr->neigh_left_recon[0],
+                                                    org_x,
+                                                    org_y,
+                                                    bwidth,
+                                                    bheight);
+            }
             copy_blk_recon_to_recon_pic(pcs,
                                         ctx,
                                         org_x,
@@ -247,6 +257,7 @@ static void update_ctx_na_from_blk(PictureControlSet* pcs, ModeDecisionContext* 
                                         blk_origin_y_uv,
                                         bwidth_uv,
                                         bheight_uv,
+                                        has_luma,
                                         has_chroma);
             if (has_chroma && ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1) {
                 svt_aom_update_recon_neighbor_array(ctx->recon_neigh_cb,
@@ -265,13 +276,15 @@ static void update_ctx_na_from_blk(PictureControlSet* pcs, ModeDecisionContext* 
                                                     bheight_uv);
             }
         } else {
-            svt_aom_update_recon_neighbor_array16bit(ctx->luma_recon_na_16bit,
-                                                     ctx->blk_ptr->neigh_top_recon_16bit[0],
-                                                     ctx->blk_ptr->neigh_left_recon_16bit[0],
-                                                     org_x,
-                                                     org_y,
-                                                     bwidth,
-                                                     bheight);
+            if (has_luma) {
+                svt_aom_update_recon_neighbor_array16bit(ctx->luma_recon_na_16bit,
+                                                         ctx->blk_ptr->neigh_top_recon_16bit[0],
+                                                         ctx->blk_ptr->neigh_left_recon_16bit[0],
+                                                         org_x,
+                                                         org_y,
+                                                         bwidth,
+                                                         bheight);
+            }
             copy_blk_recon_to_recon_pic(pcs,
                                         ctx,
                                         org_x,
@@ -282,6 +295,7 @@ static void update_ctx_na_from_blk(PictureControlSet* pcs, ModeDecisionContext* 
                                         blk_origin_y_uv,
                                         bwidth_uv,
                                         bheight_uv,
+                                        has_luma,
                                         has_chroma);
             if (has_chroma && ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1) {
                 svt_aom_update_recon_neighbor_array16bit(ctx->cb_recon_na_16bit,
@@ -329,6 +343,16 @@ void svt_aom_copy_neighbour_arrays(PictureControlSet* pcs, ModeDecisionContext* 
                               bwidth,
                               bheight,
                               NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
+    // SDP: the chroma-tree partition context is only written when SDP splits the trees
+    if (pcs->ppcs->av2_cm->seq_params.enable_sdp) {
+        svt_aom_copy_neigh_arr_pu(pcs->mdleaf_partition_na_chroma[src_idx][tile_idx],
+                                  pcs->mdleaf_partition_na_chroma[dst_idx][tile_idx],
+                                  blk_org_x,
+                                  blk_org_y,
+                                  bwidth,
+                                  bheight,
+                                  NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
+    }
 
     // if using 8bit MD and bypassing encdec, need to save 8bit and 10bit recon
     if (ctx->encoder_bit_depth > SVT_EIGHT_BIT && ctx->bypass_encdec && !ctx->hbd_md) {
@@ -2260,13 +2284,14 @@ static void md_stage_3(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
     }
 }
 
-void svt_aom_move_blk_data(BlkStruct* src, EcBlkStruct* dst, AV2_COMMON* cm, int mi_row, int mi_col) {
+void svt_aom_move_blk_data(BlkStruct* src, EcBlkStruct* dst, AV2_COMMON* cm, int mi_row, int mi_col,
+                           bool publish_tx_types) {
     svt_memcpy(dst->cctx_type, src->cctx_type, sizeof(src->cctx_type[0]) * MAX_TXB_COUNT_UV);
     svt_memcpy(dst->eob_per_tx, src->eob_per_tx, sizeof(src->eob_per_tx));
     // Publish the block's tx types into the frame map, which entropy coding reads through
     // xd->tx_type_map, as avm's update_state() does. The block copy is packed with stride = block
     // width in 4x4 units, the frame map with the mi stride.
-    {
+    if (publish_tx_types) {
         const BLOCK_SIZE bsize   = src->mbmi.sb_type[PLANE_TYPE_Y];
         const int        tx_cols = mi_size_wide[bsize];
         const int        tx_rows = mi_size_high[bsize];
@@ -3700,6 +3725,116 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
 }
 
 /*
+SDP chroma tree (key frames): mode decision of one chroma-tree block (the counterpart of md_encode_block() for
+CHROMA_PART nodes). The block codes chroma only; Fills ctx->blk_ptr like svt_aom_product_full_mode_decision().
+*/
+static void md_encode_chroma_block(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_TREE* const pc_tree,
+                                   PictureBufferDesc* input_pic, CFL_ALLOWED_FOR_SDP_TYPE cfl_allowed) {
+    const AV2_COMMON* const cm      = pcs->ppcs->av2_cm;
+    MACROBLOCKD* const      xd      = &ctx->av2x->e_mbd;
+    BlkStruct* const        blk_ptr = ctx->blk_ptr;
+    BlockLocation           loc;
+    loc.input_origin_index       = (ctx->blk_org_y) * input_pic->y_stride + (ctx->blk_org_x);
+    loc.input_cb_origin_in_index = ((ctx->round_origin_y >> 1)) * input_pic->u_stride + ((ctx->round_origin_x >> 1));
+    ctx->blk_lambda_tuning       = pcs->ppcs->blk_lambda_tuning;
+    ctx->tune_ssim_level         = SSIM_LVL_0;
+    ctx->ref_costs_initialized   = 0;
+    ctx->need_hbd_comp_mds3      = 0;
+    assert(pc_tree->tree_type == CHROMA_PART && ctx->has_uv);
+
+    // Lambda of the block, as in md_encode_block()
+    if (pcs->ppcs->blk_lambda_tuning) {
+        svt_aom_set_tuned_blk_lambda(ctx, pcs);
+    } else if (pcs->ppcs->scs->static_config.tune == TUNE_SSIM || pcs->ppcs->scs->static_config.tune == TUNE_IQ ||
+               pcs->ppcs->scs->static_config.tune == TUNE_MS_SSIM) {
+        aom_av1_set_ssim_rdmult(ctx, pcs, ctx->blk_org_y / 4, ctx->blk_org_x / 4);
+    }
+
+    svt_aom_init_xd(pcs, ctx, pc_tree);
+    xd->is_cfl_allowed_in_sdp = cm->seq_params.enable_cfl_intra || cm->seq_params.enable_mhccp
+        ? cfl_allowed
+        : CFL_DISALLOWED_FOR_CHROMA;
+
+    // Final-stage (MDS3) transform settings, as md_stage_3() sets them
+    ctx->md_stage = MD_STAGE_3;
+    if (ctx->bypass_encdec) {
+        ctx->pf_ctrls.pf_shape       = DEFAULT_SHAPE;
+        ctx->rdoq_ctrls.skip_uv      = 0;
+        ctx->rdoq_ctrls.dct_dct_only = 0;
+    }
+    const bool lossless               = svt_av2_is_lossless_segment(pcs, blk_ptr->segment_id);
+    ctx->mds_do_ifs                   = false;
+    ctx->mds_do_txs                   = false;
+    ctx->mds_do_intra_txs             = false;
+    ctx->mds_do_rdoq                  = lossless ? false : ctx->rdoq_ctrls.enabled;
+    ctx->mds_do_tcq                   = ctx->mds_do_rdoq && ctx->tcq_ctrls.enabled;
+    ctx->mds_reuse_tx_part            = false;
+    ctx->mds_disable_multiway_tx_part = 0;
+    ctx->mds_do_spatial_sse           = ctx->spatial_sse_ctrls.level <= SSSE_MDS3;
+    ctx->mds_fast_coeff_est_level     = 1;
+    ctx->mds_do_chroma                = true;
+    ctx->mds_do_txt                   = lossless ? 0 : ctx->txt_ctrls.enabled;
+
+    // One candidate: the luma-tree mode info at the top-left of the block, whose chroma fields are searched
+    ModeDecisionCandidate* const cand = &ctx->fast_cand_array[0];
+    memset(&cand->block_mi, 0, sizeof(cand->block_mi));
+    cand->block_mi.mode         = SV1_DC_PRED;
+    cand->block_mi.uv_mode      = UV_DC_PRED;
+    cand->block_mi.ref_frame[0] = SV1_INTRA_FRAME;
+    cand->block_mi.ref_frame[1] = SV1_NONE_FRAME;
+    cand->block_mi.motion_mode  = SV1_SIMPLE_TRANSLATION;
+    cand->transform_type[0]     = MAKE_TX_TYPE_FROM_PRIMARY_TX_TYPE(DCT_DCT);
+    cand->transform_type_uv     = DCT_DCT;
+    cand->cctx_type[0]          = CCTX_NONE;
+    cand->cand_class            = CAND_CLASS_0;
+    cand->palette_map_idx       = 0;
+    svt_memcpy(&cand->mbmi, xd->mi[0], sizeof(MB_MODE_INFO));
+
+    ModeDecisionCandidateBuffer* const cand_bf = ctx->cand_bf_ptr_array[0];
+    cand_bf->cand                              = cand;
+    cand_bf->valid_luma_pred                   = 0;
+    cand_bf->valid_tx_part                     = false;
+    svt_av2_sdp_chroma_search(pcs, ctx, cand_bf, input_pic, &loc);
+    ctx->uv_intra_comp_only = false;
+
+    // Store the decision (svt_aom_product_full_mode_decision(), chroma planes)
+    const uint32_t full_lambda = ctx->hbd_md ? ctx->rdmult_sb[SVT_10_BIT_MD] : ctx->rdmult_sb[SVT_8_BIT_MD];
+    blk_ptr->total_rate        = cand_bf->total_rate;
+    blk_ptr->cost              = RDCOST(full_lambda, cand_bf->total_rate, cand_bf->full_dist);
+    blk_ptr->full_dist         = cand_bf->full_dist;
+    svt_memcpy(&blk_ptr->block_mi, &cand->block_mi, sizeof(BlockModeInfo));
+    svt_memcpy(&blk_ptr->mbmi, &cand->mbmi, sizeof(MB_MODE_INFO));
+    blk_ptr->block_has_coeff = cand_bf->block_has_coeff;
+    svt_memcpy(blk_ptr->cctx_type, cand->cctx_type, sizeof(blk_ptr->cctx_type[0]) * MAX_TXB_COUNT_UV);
+    svt_memcpy(blk_ptr->eob_per_tx, cand_bf->eob_per_tx, sizeof(blk_ptr->eob_per_tx));
+    svt_memcpy(&blk_ptr->ent_ctx, &cand_bf->ent_ctx, sizeof(EntropyCtxData));
+
+    if (ctx->bypass_encdec) {
+        const BLOCK_SIZE plane_bsize_uv = get_plane_block_size(blk_ptr->mbmi.chroma_ref_info.bsize_base, 1, 1);
+        const int        uv_w           = block_size_wide[plane_bsize_uv];
+        const int        uv_h           = block_size_high[plane_bsize_uv];
+        const uint32_t   uv_area        = (uint32_t)uv_w * (uint32_t)uv_h;
+        svt_memcpy(blk_ptr->coeff_tmp->u_buffer, cand_bf->quant->u_buffer, uv_area * sizeof(int32_t));
+        svt_memcpy(blk_ptr->coeff_tmp->v_buffer, cand_bf->quant->v_buffer, uv_area * sizeof(int32_t));
+        if (!ctx->fixed_partition) {
+            // recon_tmp and cand_bf->recon are both at the MD bit depth
+            PictureBufferDesc* const dst = blk_ptr->recon_tmp;
+            const size_t             bps = ctx->hbd_md ? sizeof(uint16_t) : sizeof(uint8_t);
+            for (int row = 0; row < uv_h; ++row) {
+                svt_memcpy(dst->u_buffer + (size_t)row * dst->u_stride * bps,
+                           cand_bf->recon->u_buffer + (size_t)row * cand_bf->recon->u_stride * bps,
+                           (size_t)uv_w * bps);
+                svt_memcpy(dst->v_buffer + (size_t)row * dst->v_stride * bps,
+                           cand_bf->recon->v_buffer + (size_t)row * cand_bf->recon->v_stride * bps,
+                           (size_t)uv_w * bps);
+            }
+        }
+    }
+
+    save_recon_to_blk_na(pcs, ctx, cand_bf);
+}
+
+/*
  * Pad high bit depth pictures.
  *
  * Returns pointer to padded data.
@@ -3801,6 +3936,11 @@ static void init_ctx_na_ptrs_from_pcs(PictureControlSet* pcs, ModeDecisionContex
     // are used in init_partition_costs
     ctx->av2x->e_mbd.above_partition_context[0] = (PARTITION_CONTEXT*)ctx->leaf_partition_na->top_array;
     ctx->av2x->e_mbd.left_partition_context[0]  = (PARTITION_CONTEXT*)ctx->leaf_partition_na->left_array +
+        ((ctx->sb_origin_y >> MI_SIZE_LOG2) & ~MAX_MIB_MASK);
+    // SDP: chroma-tree partition context
+    ctx->leaf_partition_na_chroma               = pcs->mdleaf_partition_na_chroma[MD_NEIGHBOR_ARRAY_INDEX][tile_idx];
+    ctx->av2x->e_mbd.above_partition_context[1] = (PARTITION_CONTEXT*)ctx->leaf_partition_na_chroma->top_array;
+    ctx->av2x->e_mbd.left_partition_context[1]  = (PARTITION_CONTEXT*)ctx->leaf_partition_na_chroma->left_array +
         ((ctx->sb_origin_y >> MI_SIZE_LOG2) & ~MAX_MIB_MASK);
 
     if (ctx->encoder_bit_depth > SVT_EIGHT_BIT && ctx->bypass_encdec && !ctx->hbd_md) {
@@ -4222,20 +4362,23 @@ void svt_aom_record_pd0_info(const AV2_COMMON* const cm, ModeDecisionContext* ct
 
 // Update partition_allowed to be true for allowable partitions, false otherwise.
 // Return the number of allowed partitions
-static int get_allowed_partitions(const AV2_COMMON* const cm, const PC_TREE* pc_tree,
+// ptree_luma: with SDP, the co-located node of the luma tree while the chroma tree still shares the luma partitions
+// (64x64 and above), else NULL
+static int get_allowed_partitions(const AV2_COMMON* const cm, const PC_TREE* pc_tree, const PARTITION_TREE* ptree_luma,
                                   bool partition_allowed[ALL_PARTITION_TYPES]) {
     const BLOCK_SIZE bsize  = pc_tree->bsize;
     const int        mi_row = pc_tree->mi_row;
     const int        mi_col = pc_tree->mi_col;
     const int        ssx    = cm->seq_params.subsampling_x;
     const int        ssy    = cm->seq_params.subsampling_y;
+    const TREE_TYPE  tree_type = pc_tree->tree_type;
 
     PARTITION_TYPE derived_partition = av2_get_normative_forced_partition_type(
-        &cm->mi_params, SHARED_PART, ssx, ssy, mi_row, mi_col, bsize, /*ptree_luma*/ NULL);
+        &cm->mi_params, tree_type, ssx, ssy, mi_row, mi_col, bsize, ptree_luma);
 
     init_allowed_partitions_for_signaling(partition_allowed,
                                           cm,
-                                          SHARED_PART,
+                                          tree_type,
                                           (pc_tree->parent ? pc_tree->parent->region_type : INTRA_REGION),
                                           mi_row,
                                           mi_col,
@@ -4243,6 +4386,39 @@ static int get_allowed_partitions(const AV2_COMMON* const cm, const PC_TREE* pc_
                                           ssy,
                                           bsize,
                                           &pc_tree->chroma_ref_info);
+    // SDP key frames: at 64x64 and below with chroma_search_level = 0
+    // the chroma tree repeats the luma partitions, and the chroma of each block is the one MD chose for it. So keep only
+    // the partitions that (a) give every sub-block its own chroma block (no sub-block with a chroma size below 4x4)
+    // and (b) the chroma tree may also use at this node (it allows fewer 3-way / 4-way partitions).
+    // Note: The chroma_search_level = 0 is for testing the implementation correctness of two seperate trees only.
+    // With separate luma and chroma MD, the trees are LUMA_PART /
+    // CHROMA_PART and each uses its own normative rules.
+    if (is_sdp_enabled_in_keyframe(cm) && tree_type == SHARED_PART &&
+        (!is_bsize_above_decoupled_thresh(bsize) || bsize == BLOCK_64X64)) {
+        bool                  chroma_allowed[ALL_PARTITION_TYPES];
+        const CHROMA_REF_INFO chroma_info = {1, 0, mi_row, mi_col, bsize, bsize};
+        init_allowed_partitions_for_signaling(chroma_allowed,
+                                              cm,
+                                              CHROMA_PART,
+                                              (pc_tree->parent ? pc_tree->parent->region_type : INTRA_REGION),
+                                              mi_row,
+                                              mi_col,
+                                              ssx,
+                                              ssy,
+                                              bsize,
+                                              &chroma_info);
+        bool keep[ALL_PARTITION_TYPES];
+        int  remaining = 0;
+        for (PARTITION_TYPE part = 0; part < ALL_PARTITION_TYPES; part++) {
+            keep[part] = partition_allowed[part] &&
+                (part == derived_partition ||
+                 (chroma_allowed[part] && !have_nz_chroma_ref_offset(bsize, part, ssx, ssy)));
+            remaining += keep[part];
+        }
+        if (remaining) {
+            memcpy(partition_allowed, keep, sizeof(keep));
+        }
+    }
     if (derived_partition != PARTITION_INVALID && partition_allowed[derived_partition]) {
         memset(partition_allowed, 0, sizeof(*partition_allowed) * ALL_PARTITION_TYPES);
         partition_allowed[derived_partition] = 1;
@@ -4671,8 +4847,9 @@ static uint8_t* prev_partition_entry(ModeDecisionContext* ctx, const PC_TREE* pc
     return &ctx->prev_partition[pc_tree->bsize][mi_row_in_sb * MAX_MIB_SIZE + mi_col_in_sb];
 }
 
-bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_TREE* pc_tree, int mi_row, int mi_col,
-                            int parent_partition_rate, int max_recursion_depth) {
+bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_TREE* pc_tree,
+                            const PARTITION_TREE* ptree_luma, int mi_row, int mi_col, int parent_partition_rate,
+                            int max_recursion_depth) {
     AV2_COMMON*  cm      = pcs->ppcs->av2_cm;
     MACROBLOCKD* xd      = &ctx->av2x->e_mbd;
     const int    mi_rows = cm->mi_params.mi_rows;
@@ -4682,13 +4859,21 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
     if (mi_row >= mi_rows || mi_col >= mi_cols) {
         return false;
     }
+    // SDP: the partition contexts, coded-block maps and partition rules are those of the node's tree
+    xd->tree_type          = pc_tree->tree_type;
+    const bool chroma_tree = pc_tree->tree_type == CHROMA_PART;
+    // SDP chroma tree: while it still shares the luma partitions (64x64 and above) the children follow the luma children
+    const bool track_ptree_luma = chroma_tree &&
+        is_luma_chroma_share_same_partition(CHROMA_PART, ptree_luma, pc_tree->bsize);
 
     // Pre-compute the rates for all partitions
     bool partition_allowed[ALL_PARTITION_TYPES] = {0};
-    int  allowed_part_count                     = get_allowed_partitions(cm, pc_tree, partition_allowed);
+    int  allowed_part_count                     = get_allowed_partitions(cm, pc_tree, ptree_luma, partition_allowed);
 
-    // Multi-Pass PD: use PD_PASS_0's decision to constrain PD_PASS_1 search.
-    const bool use_pd0_info = ctx->pd_pass == PD_PASS_1 && pcs->ppcs->multi_pass_pd_level == MULTI_PASS_PD_ON;
+    // Multi-Pass PD: use PD_PASS_0's decision to constrain PD_PASS_1 search. The SDP chroma tree is searched in a
+    // single pass, so the PD_PASS_0 decision (of the luma tree) does not apply to it.
+    const bool use_pd0_info = ctx->pd_pass == PD_PASS_1 && pcs->ppcs->multi_pass_pd_level == MULTI_PASS_PD_ON &&
+        !chroma_tree;
     bool       pd0_partition_allowed[ALL_PARTITION_TYPES];
     int        pd0_allowed_part_count = 0;
     if (use_pd0_info) {
@@ -4706,7 +4891,7 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
     if (allowed_part_count > 1) {
         svt_aom_init_partition_costs(&ctx->av2x->e_mbd,
                                      pc_tree,
-                                     SHARED_PART,
+                                     pc_tree->tree_type,
                                      &ctx->md_rate_est_ctx->mode_costs,
                                      allowed_part_count,
                                      partition_allowed,
@@ -4870,14 +5055,20 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
 
                 // encode the current block
                 // TODO: Add check for redundant blocks, then copy the data from redundant blk
-                md_encode_block(pcs, ctx, pc_tree, input_pic);
+                if (chroma_tree) {
+                    const CFL_ALLOWED_FOR_SDP_TYPE cfl_allowed = pc_tree->is_cfl_allowed_for_this_chroma_partition |
+                        is_cfl_allowed_for_sdp(cm, xd, ptree_luma, PARTITION_NONE, pc_tree->bsize);
+                    md_encode_chroma_block(pcs, ctx, pc_tree, input_pic, cfl_allowed);
+                } else {
+                    md_encode_block(pcs, ctx, pc_tree, input_pic);
+                }
 
                 pc_tree->tested_blk = true;
 
                 // Deblock-aware NONE cost (avm none_partition_search): lower the NONE distortion by
                 // what deblocking its top/left edges removes. avm's 9/8 NONE budget has no SVT
                 // counterpart: NONE is searched first here, with no incumbent cost to scale.
-                if (dlk_rd_allowed(pcs, ctx, pc_tree)) {
+                if (!chroma_tree && dlk_rd_allowed(pcs, ctx, pc_tree)) {
                     const int64_t offset = get_dist_offset_by_deblock(pcs, ctx, pc_tree);
                     if (offset) {
                         BlkStruct* const blk      = pc_tree->blk_data;
@@ -4892,11 +5083,17 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
                 // Allocate the child pc_tree node on the fly, the first time it's tested.
                 if (!pc_tree->split[partition][i]) {
                     pc_tree->split[partition][i] = svt_aom_alloc_pc_tree_node(
-                        cm, pc_tree, i, subsize, mi_row + mi_row_offset, mi_col + mi_col_offset);
+                        cm, pc_tree, i, subsize, mi_row + mi_row_offset, mi_col + mi_col_offset, pc_tree->tree_type);
+                    if (chroma_tree) {
+                        pc_tree->split[partition][i]->is_cfl_allowed_for_this_chroma_partition =
+                            pc_tree->is_cfl_allowed_for_this_chroma_partition |
+                            is_cfl_allowed_for_sdp(cm, xd, ptree_luma, partition, pc_tree->bsize);
+                    }
                 }
                 const bool valid_subblock = svt_av2_pick_partition(pcs,
                                                                    ctx,
                                                                    pc_tree->split[partition][i],
+                                                                   track_ptree_luma ? ptree_luma->sub_tree[i] : NULL,
                                                                    mi_row + mi_row_offset,
                                                                    mi_col + mi_col_offset,
                                                                    partition_rate,

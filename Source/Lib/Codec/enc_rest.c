@@ -308,16 +308,20 @@ void svt_aom_lr_set_block_txskip(AV2_COMMON* av2cm, MACROBLOCKD* xd, const EcBlk
     if (!m) {
         return;
     }
-    const BLOCK_SIZE bs         = m->sb_type[0];
-    const int        num_planes = av2_num_planes(av2cm);
+    // SDP: a luma-tree block records the luma plane only, a chroma-tree block the chroma planes only
+    const TREE_TYPE  tree_type   = xd->tree_type;
+    const int        tree_idx    = av2_get_sdp_idx(tree_type);
+    const BLOCK_SIZE bs          = m->sb_type[tree_idx];
+    const int        plane_start = get_partition_plane_start(tree_type);
+    const int        plane_end   = get_partition_plane_end(tree_type, av2_num_planes(av2cm));
 
     // A skipped block codes no coefficients, so every unit under it is skipped. Out-of-picture parts
     // of a boundary block have no transform unit either, which the 0 seed leaves as the decoder has it.
-    if (m->skip_txfm[0]) {
-        av2_init_txk_skip_array(av2cm, mr, mc, bs, 1, SHARED_PART, &m->chroma_ref_info, 0, num_planes);
+    if (m->skip_txfm[tree_idx]) {
+        av2_init_txk_skip_array(av2cm, mr, mc, bs, 1, tree_type, &m->chroma_ref_info, plane_start, plane_end);
         return;
     }
-    av2_init_txk_skip_array(av2cm, mr, mc, bs, 0, SHARED_PART, &m->chroma_ref_info, 0, num_planes);
+    av2_init_txk_skip_array(av2cm, mr, mc, bs, 0, tree_type, &m->chroma_ref_info, plane_start, plane_end);
 
     // svt_av2_get_txb_blocks() sizes the units through get_vartx_max_txsize(), which it asserts is
     // only called outside lossless; a lossless segment codes every unit, which the 0 seed says.
@@ -325,8 +329,8 @@ void svt_aom_lr_set_block_txskip(AV2_COMMON* av2cm, MACROBLOCKD* xd, const EcBlk
         return;
     }
 
-    const int plane_end = m->chroma_ref_info.is_chroma_ref ? num_planes : 1;
-    for (int plane = 0; plane < plane_end; plane++) {
+    const int last_plane = m->chroma_ref_info.is_chroma_ref ? plane_end : AVMMIN(plane_end, 1);
+    for (int plane = plane_start; plane < last_plane; plane++) {
         TxbBlockInfo txbs[MAX_TXBS_PER_BLOCK];
         const int    n_txbs = svt_av2_get_txb_blocks(xd, m, plane, txbs, MAX_TXBS_PER_BLOCK);
         for (int i = 0; i < n_txbs; i++) {
@@ -334,7 +338,7 @@ void svt_aom_lr_set_block_txskip(AV2_COMMON* av2cm, MACROBLOCKD* xd, const EcBlk
                 av2_update_txk_skip_array(av2cm,
                                           mr,
                                           mc,
-                                          SHARED_PART,
+                                          tree_type,
                                           &m->chroma_ref_info,
                                           plane,
                                           txbs[i].blk_row,

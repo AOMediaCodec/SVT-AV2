@@ -24,6 +24,7 @@
 #include "rest_process.h"
 #include "avm_compat/av2/common/entropymode.h"
 #include "avm_compat/avm_dsp/bitwriter.h"
+
 static void rest_context_dctor(Ptr p) {
     ThreadContext*        thread_ctx = (ThreadContext*)p;
     EntropyCodingContext* obj        = (EntropyCodingContext*)thread_ctx->priv;
@@ -63,6 +64,7 @@ static void entropy_coding_reset_neighbor_arrays(PictureControlSet* pcs, uint16_
     // Zero-init so libavm's get_txb_ctx reads 0 (no-neighbour) at boundaries
     // instead of the 0xFF sentinel used by SVT's svt_aom_get_txb_ctx.
     svt_aom_neighbor_array_unit_reset_zero(pcs->partition_context_na[tile_idx]);
+    svt_aom_neighbor_array_unit_reset_zero(pcs->partition_context_na_chroma[tile_idx]);
     svt_aom_neighbor_array_unit_reset_zero(pcs->luma_dc_sign_level_coeff_na[tile_idx]);
     svt_aom_neighbor_array_unit_reset_zero(pcs->cb_dc_sign_level_coeff_na[tile_idx]);
     svt_aom_neighbor_array_unit_reset_zero(pcs->cr_dc_sign_level_coeff_na[tile_idx]);
@@ -291,6 +293,11 @@ SvtErrorType svt_aom_entropy_coding_kernel_iter(void* context) {
                         (PARTITION_CONTEXT*)pcs->partition_context_na[tile_idx]->top_array;
                     xd->left_partition_context[/*plane*/ 0] =
                         (PARTITION_CONTEXT*)(pcs->partition_context_na[tile_idx]->left_array);
+                    // SDP chroma tree
+                    xd->above_partition_context[1] =
+                        (PARTITION_CONTEXT*)pcs->partition_context_na_chroma[tile_idx]->top_array;
+                    xd->left_partition_context[1] =
+                        (PARTITION_CONTEXT*)(pcs->partition_context_na_chroma[tile_idx]->left_array);
                     // Mirror decoder's av2_zero_left_context: reset left partition context at
                     // the start of each new SB row (x_sb_index == 0) to prevent stale values
                     // from the last block of the previous row overflowing into this row's region.
@@ -303,6 +310,8 @@ SvtErrorType svt_aom_entropy_coding_kernel_iter(void* context) {
                         int bh = mi_size_high[av2cm->sb_size]; // granularity of array is mi size
                         memset(
                             xd->left_partition_context[0] + (mi_row & MAX_MIB_MASK), 0, bh * sizeof(PARTITION_CONTEXT));
+                        memset(
+                            xd->left_partition_context[1] + (mi_row & MAX_MIB_MASK), 0, bh * sizeof(PARTITION_CONTEXT));
                     }
 
                     // Assign neighbour arrays for TX. The above entropy context is with respect to the frame.
@@ -355,7 +364,8 @@ SvtErrorType svt_aom_entropy_coding_kernel_iter(void* context) {
 
                     // End temporary initializations
 #endif
-                    PARTITION_TREE* av2_ptree = sb_ptr->ptree;
+                    // [0] shared (or SDP luma) tree; [1] SDP chroma tree
+                    PARTITION_TREE* av2_ptree = sb_ptr->ptree_root[0];
 
                     // QP is constant inside an SB: carry the SB qindex to the entropy coder.
                     x->qindex = sb_ptr->qindex;
@@ -385,12 +395,15 @@ SvtErrorType svt_aom_entropy_coding_kernel_iter(void* context) {
                                            pcs->ec_info[tile_idx]->ec,
                                            //coeff_picture_ptr,
                                            av2_ptree,
+                                           sb_ptr->ptree_root[1], // SDP chroma tree, NULL otherwise
                                            sb_origin_y >> MI_SIZE_LOG2,
                                            sb_origin_x >> MI_SIZE_LOG2,
                                            av2cm->sb_size);
 
-                    av2_free_ptree_recursive(av2_ptree);
-                    sb_ptr->ptree = NULL;
+                    for (int t = 0; t < 2; t++) {
+                        av2_free_ptree_recursive(sb_ptr->ptree_root[t]);
+                        sb_ptr->ptree_root[t] = NULL;
+                    }
                 }
             }
         }

@@ -786,18 +786,20 @@ typedef struct PC_TREE {
     // Origin of the current depth (square shape)
     int mi_row;
     int mi_col;
-    // Set once when the node is allocated (see svt_aom_alloc_pc_tree_node) and always kept
-    // up to date: region_type is inherited from the parent (constant across the whole SB, since
-    // SVT doesn't yet implement AV2 SDP region switching); chroma_ref_info is derived per node via
-    // set_chroma_ref_info() (same state machine used by set_offsets()), using the parent node's own
-    // chroma_ref_info/bsize/partition - needed to correctly track offset_started/mi_row_chroma_base/
-    // bsize_base for narrow partitions whose chroma is shared with a sibling luma block. Consumed by
-    // svt_aom_encode_sb when building the final AV2 PARTITION_TREE (ptree->region_type /
-    // ptree->chroma_ref_info).
+    // The region (INTRA_REGION or MIXED_INTER_INTRA_REGION) this node belongs to.
     REGION_TYPE     region_type;
+    // Stores whether this node codes chroma, its coordinates and block size info.
     CHROMA_REF_INFO chroma_ref_info;
     // Partition of the SB root this node descends from
     int sb_root_partition_info;
+    // SDP: the partition tree this node belongs to. SHARED_PART unless SDP splits luma and chroma: LUMA_PART /
+    // CHROMA_PART for the trees below 64x64 of an SDP key frame, and for the sub-tree / chroma block of an
+    // INTRA_REGION in an inter frame (extended SDP).
+    TREE_TYPE tree_type;
+    // SDP: whether CfL / MHCCP may be used in this chroma-tree node
+    CFL_ALLOWED_FOR_SDP_TYPE is_cfl_allowed_for_this_chroma_partition;
+    // Extended SDP: whether this node may signal region_type
+    uint8_t extended_sdp_allowed_flag;
 } PC_TREE;
 
 // Temporary buffers used by AVM encode path. The buffers are indexed by block offset (mi units) rather than
@@ -848,6 +850,9 @@ typedef struct ModeDecisionContext {
     // Used to store results of MD; allocated on the fly, one node at a time (see
     // svt_aom_alloc_pc_tree_node/svt_aom_free_pc_tree), NULL when not in use.
     PC_TREE*           pc_tree;
+    // SDP: root of the chroma partition tree of the SB (key / intra-only frames with enable_sdp)
+    // Allocated and freed like pc_tree.
+    PC_TREE* pc_tree_chroma;
     // prev_partition (SimpleMotionData) per bsize and 4x4 position in the SB; PARTITION_INVALID when not searched
     uint8_t            prev_partition[BLOCK_SIZES_ALL][MAX_MIB_SQUARE];
     // partition_boundaries, one MAX_MIB_SQUARE map per partition recursion depth
@@ -881,6 +886,7 @@ typedef struct ModeDecisionContext {
     NeighborArrayUnit*    cb_dc_sign_level_coeff_na;
     NeighborArrayUnit*    txfm_context_array;
     NeighborArrayUnit*    leaf_partition_na;
+    NeighborArrayUnit*    leaf_partition_na_chroma; // SDP chroma-tree partition context
     struct EncDecContext* ed_ctx;
 
     uint64_t* fast_cost_array;
@@ -1227,7 +1233,7 @@ void svt_aom_free_blk_struct(BlkStruct** blk_ptr_ptr);
 // is responsible for linking the returned node into parent->split[index] (or ctx->pc_tree for
 // the root).
 PC_TREE* svt_aom_alloc_pc_tree_node(const AV2_COMMON* const cm, PC_TREE* parent, int index, BLOCK_SIZE bsize,
-                                    int mi_row, int mi_col);
+                                    int mi_row, int mi_col, TREE_TYPE tree_type);
 
 // Multi-Pass PD: Clear the previous pass's search results while keeping the allocated tree.
 void svt_aom_reset_pc_tree(ModeDecisionContext* ctx);

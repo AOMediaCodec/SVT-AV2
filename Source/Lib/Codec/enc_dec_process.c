@@ -31,6 +31,7 @@
 #include "enc_mode_config.h"
 #include "rc_process.h"
 #include "md_process.h"
+#include "adaptive_mv_pred.h"
 
 #include "pack_unpack_c.h"
 #include "deblocking_filter.h"
@@ -187,6 +188,7 @@ static void reset_encode_pass_neighbor_arrays(PictureControlSet* pcs, uint16_t t
     svt_aom_neighbor_array_unit_reset_zero(pcs->ep_cb_dc_sign_level_coeff_na_update[tile_idx]);
     svt_aom_neighbor_array_unit_reset_zero(pcs->ep_cr_dc_sign_level_coeff_na_update[tile_idx]);
     svt_aom_neighbor_array_unit_reset_zero(pcs->ep_partition_context_na[tile_idx]);
+    svt_aom_neighbor_array_unit_reset_zero(pcs->ep_partition_context_na_chroma[tile_idx]);
     // TODO(Joel): 8-bit ep_luma_recon_na (Cb,Cr) when is_16bit==0?
     if (pcs->ppcs->scs->is_16bit_pipeline) {
         svt_aom_neighbor_array_unit_reset(pcs->ep_luma_recon_na_16bit[tile_idx]);
@@ -1667,6 +1669,10 @@ static void assign_ep_neighbor_arrays(PictureControlSet* pcs, EncDecContext* ed_
     xd->above_partition_context[/*plane*/ 0] = (PARTITION_CONTEXT*)pcs->ep_partition_context_na[tile_i]->top_array;
     xd->left_partition_context[/*plane*/ 0]  = (PARTITION_CONTEXT*)(pcs->ep_partition_context_na[tile_i]->left_array) +
         (mi_row & ~MAX_MIB_MASK);
+    // SDP chroma tree
+    xd->above_partition_context[1] = (PARTITION_CONTEXT*)pcs->ep_partition_context_na_chroma[tile_i]->top_array;
+    xd->left_partition_context[1]  = (PARTITION_CONTEXT*)(pcs->ep_partition_context_na_chroma[tile_i]->left_array) +
+        (mi_row & ~MAX_MIB_MASK);
 
     xd->above_entropy_context[0] = (ENTROPY_CONTEXT*)pcs->ep_luma_dc_sign_level_coeff_na_update[tile_i]->top_array;
     xd->left_entropy_context[0]  = (ENTROPY_CONTEXT*)(pcs->ep_luma_dc_sign_level_coeff_na_update[tile_i]->left_array) +
@@ -1681,6 +1687,7 @@ static void assign_ep_neighbor_arrays(PictureControlSet* pcs, EncDecContext* ed_
     if (x_sb_index == 0) {
         int bh = mi_size_high[pcs->ppcs->av2_cm->sb_size];
         memset(xd->left_partition_context[0] + (mi_row & MAX_MIB_MASK), 0, bh * sizeof(PARTITION_CONTEXT));
+        memset(xd->left_partition_context[1] + (mi_row & MAX_MIB_MASK), 0, bh * sizeof(PARTITION_CONTEXT));
         memset(xd->left_entropy_context[0] + (mi_row & MAX_MIB_MASK), 0, bh * sizeof(ENTROPY_CONTEXT));
         memset(xd->left_entropy_context[1] + ((mi_row & MAX_MIB_MASK) >> 1), 0, (bh >> 1) * sizeof(ENTROPY_CONTEXT));
         memset(xd->left_entropy_context[2] + ((mi_row & MAX_MIB_MASK) >> 1), 0, (bh >> 1) * sizeof(ENTROPY_CONTEXT));
@@ -1900,6 +1907,10 @@ SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
                         // Mode Decision - Obtain the final partitioning decision using more accurate info
                         // than previous stages.  Reduce the total number of partitions to 1.
 
+                        // SDP key frames with separate trees: the luma tree of the SB
+                        // is searched and encoded first (luma only), then the chroma tree (chroma only)
+                        const bool sdp_split_md = svt_av2_sdp_split_md(pcs);
+
                         // Allocate the root pc_tree node on the fly; child nodes are allocated as
                         // needed when their split partition is tested (see svt_av2_pick_partition).
                         md_ctx->pc_tree = svt_aom_alloc_pc_tree_node(ppcs->av2_cm,
@@ -1907,7 +1918,8 @@ SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
                                                                      0,
                                                                      svt_aom_get_frame_sb_bsize(scs, pcs->slice_type),
                                                                      md_ctx->sb_origin_y >> 2,
-                                                                     md_ctx->sb_origin_x >> 2);
+                                                                     md_ctx->sb_origin_x >> 2,
+                                                                     sdp_split_md ? LUMA_PART : SHARED_PART);
                         // The root's region_type defaults to INTRA_REGION (see
                         // svt_aom_alloc_pc_tree_node); override it with the real frame-type-derived
                         // value here, since it's inherited unchanged by every node in the tree.
@@ -1929,6 +1941,7 @@ SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
                             svt_av2_pick_partition(pcs,
                                                    md_ctx,
                                                    md_ctx->pc_tree,
+                                                   NULL,
                                                    md_ctx->sb_origin_y >> 2,
                                                    md_ctx->sb_origin_x >> 2,
                                                    0,
@@ -1964,6 +1977,7 @@ SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
                         svt_av2_pick_partition(pcs,
                                                md_ctx,
                                                md_ctx->pc_tree,
+                                               NULL,
                                                md_ctx->sb_origin_y >> 2,
                                                md_ctx->sb_origin_x >> 2,
                                                0,
@@ -1993,15 +2007,61 @@ SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
 
                         // Allocate the root ptree node on the fly; child nodes are allocated as
                         // needed for each split partition (see svt_aom_encode_sb).
-                        sb_ptr->ptree = av2_alloc_ptree_node(NULL, 0);
+                        sb_ptr->ptree_root[0]         = av2_alloc_ptree_node(NULL, 0);
+                        md_ctx->av2x->e_mbd.tree_type = md_ctx->pc_tree->tree_type;
                         svt_aom_encode_sb(scs,
                                           pcs,
                                           ed_ctx,
                                           sb_ptr,
                                           md_ctx->pc_tree,
-                                          sb_ptr->ptree,
+                                          sb_ptr->ptree_root[0],
+                                          NULL,
                                           md_ctx->sb_origin_y >> 2,
                                           md_ctx->sb_origin_x >> 2);
+                        if (sdp_split_md) {
+                            // Each 4x4 mi gets its own copy of the luma-tree mi (the chroma tree also writes
+                            // its chroma fields per 4x4), then the chroma tree is searched in one MD pass, with the luma
+                            // tree as ptree_luma and encoded.
+                            svt_av2_sdp_copy_luma_mi_per_4x4(
+                                ppcs->av2_cm, md_ctx->sb_origin_y >> 2, md_ctx->sb_origin_x >> 2);
+                            md_ctx->pc_tree_chroma = svt_aom_alloc_pc_tree_node(
+                                ppcs->av2_cm,
+                                NULL,
+                                0,
+                                svt_aom_get_frame_sb_bsize(scs, pcs->slice_type),
+                                md_ctx->sb_origin_y >> 2,
+                                md_ctx->sb_origin_x >> 2,
+                                CHROMA_PART);
+                            md_ctx->pc_tree_chroma->region_type = md_ctx->pc_tree->region_type;
+                            md_ctx->pc_tree_chroma->is_cfl_allowed_for_this_chroma_partition =
+                                CFL_DISALLOWED_FOR_CHROMA;
+                            svt_aom_init_sb_data(scs, pcs, md_ctx);
+                            svt_av2_pick_partition(pcs,
+                                                   md_ctx,
+                                                   md_ctx->pc_tree_chroma,
+                                                   sb_ptr->ptree_root[0],
+                                                   md_ctx->sb_origin_y >> 2,
+                                                   md_ctx->sb_origin_x >> 2,
+                                                   0,
+                                                   INT_MAX);
+                            assert(md_ctx->pc_tree_chroma->partition != PARTITION_INVALID);
+                            sb_ptr->ptree_root[1]         = av2_alloc_ptree_node(NULL, 0);
+                            md_ctx->av2x->e_mbd.tree_type = CHROMA_PART;
+                            svt_aom_encode_sb(scs,
+                                              pcs,
+                                              ed_ctx,
+                                              sb_ptr,
+                                              md_ctx->pc_tree_chroma,
+                                              sb_ptr->ptree_root[1],
+                                              sb_ptr->ptree_root[0],
+                                              md_ctx->sb_origin_y >> 2,
+                                              md_ctx->sb_origin_x >> 2);
+                            md_ctx->av2x->e_mbd.tree_type = SHARED_PART;
+                        } else if (is_sdp_enabled_in_keyframe(pcs->ppcs->av2_cm)) {
+                            // SDP key frames, chroma tree following the luma tree
+                            sb_ptr->ptree_root[1] = svt_av2_sdp_build_chroma_ptree(
+                                pcs->ppcs->av2_cm, sb_ptr->ptree_root[0], NULL, 0);
+                        }
                         svt_aom_ibc_update_recon16_sb(pcs, (int)md_ctx->sb_origin_x, (int)md_ctx->sb_origin_y);
 
                         pcs->ref_mv_bank_array[sb_index]     = ed_ctx->md_ctx->av2x->e_mbd.ref_mv_bank;
