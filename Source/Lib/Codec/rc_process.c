@@ -250,6 +250,8 @@ static int avm_gfu_boost_fixed_offsets(PictureParentControlSet* ppcs) {
 }
 
 static int avm_gfu_boost_from_tpl(int prior_boost, double r0, int gf_interval) {
+    // avm's rc.num_stats_{used,required}_for_gfu_boost: only av2_calc_arf_boost() sets them and fixed-qp-offset Q
+    // mode skips it, so both stay 0 (the prior gets no weight)
     const double min_boost_factor = sqrt((double)gf_interval);
     const int    num_stats        = 0;
     // get_gfu_boost_from_r0_lap()
