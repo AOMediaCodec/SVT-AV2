@@ -36,9 +36,9 @@ extern "C" {
 #define CFL_WIN_COEFF_PER_PLANE 1024
 
 #define CFL_NBR_LUMA_MARGIN 4
-#define CFL_NBR_LUMA_DIM (CFL_BUF_LINE + 2 * CFL_NBR_LUMA_MARGIN) // 136
+#define CFL_NBR_LUMA_DIM (2 * CFL_BUF_LINE + 2 * CFL_NBR_LUMA_MARGIN) // 264: 2x the block for MHCCP
 #define CFL_NBR_CHROMA_MARGIN 16
-#define CFL_NBR_CHROMA_DIM ((CFL_BUF_LINE >> 1) + 2 * CFL_NBR_CHROMA_MARGIN) // 96
+#define CFL_NBR_CHROMA_DIM (CFL_BUF_LINE + 2 * CFL_NBR_CHROMA_MARGIN) // 160
 
 // MRLS (Multiple Reference Line Selection) neighbor window, staged the same way as the CfL
 // window. Margin = MRL_LINE_NUMBER real reference lines.
@@ -47,9 +47,9 @@ extern "C" {
 #define MRL_NBR_LUMA_DIM (CFL_BUF_LINE + 2 * MRL_NBR_LUMA_ALIGN_MARGIN) // 144
 
 #define INTRA_WIN_ORIGIN_X 16 // 32-byte aligned origin: the SIMD intra kernels may use aligned stores
-#define INTRA_WIN_ORIGIN_Y 1
-#define INTRA_WIN_DIM_X (INTRA_WIN_ORIGIN_X + 2 * 64) // 144
-#define INTRA_WIN_DIM_Y (INTRA_WIN_ORIGIN_Y + 2 * 64) // 129
+#define INTRA_WIN_ORIGIN_Y MRL_LINE_NUMBER // the MRL reference lines above
+#define INTRA_WIN_DIM_X (INTRA_WIN_ORIGIN_X + 2 * 128 + 16) // 288: 32-byte aligned rows, room for the MRL lines
+#define INTRA_WIN_DIM_Y (INTRA_WIN_ORIGIN_Y + 2 * 128 + MRL_LINE_NUMBER) // 264
 // Partition-search trial deblock: above/left context staged around the block (filters reach 14 px)
 #define DLK_RD_MARGIN 16
 

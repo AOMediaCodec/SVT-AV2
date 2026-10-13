@@ -3360,6 +3360,17 @@ uint8_t svt_aom_get_mrls_level_default(EncMode enc_mode) {
     return mrls_level;
 }
 
+uint8_t svt_aom_get_intra_128_level(EncMode enc_mode, ResolutionRange input_resolution) {
+    uint8_t intra_128_level;
+
+    if (enc_mode <= ENC_M3) {
+        intra_128_level = input_resolution < INPUT_SIZE_1080p_RANGE ? 0 : 1;
+    } else {
+        intra_128_level = 0;
+    }
+    return intra_128_level;
+}
+
 uint8_t svt_aom_get_mrls_level_rtc(EncMode enc_mode) {
     (void)enc_mode;
     uint8_t mrls_level = 0;
@@ -6131,6 +6142,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     pcs->cwp_level  = svt_aom_get_cwp_level_default(enc_mode);
     pcs->bawp_level = svt_aom_get_bawp_level_default(enc_mode);
     pcs->mrls_level = svt_aom_get_mrls_level_default(enc_mode);
+    pcs->intra_128_level = svt_aom_get_intra_128_level(enc_mode, input_resolution);
     pcs->dip_level  = svt_aom_get_intra_dip_level_default(enc_mode);
     pcs->fsc_level  = svt_aom_get_fsc_level_default(enc_mode);
     // Set flexible MV resolution level
@@ -6467,6 +6479,7 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
     pcs->cwp_level  = svt_aom_get_cwp_level_rtc(enc_mode);
     pcs->bawp_level = svt_aom_get_bawp_level_rtc(enc_mode);
     pcs->mrls_level = svt_aom_get_mrls_level_rtc(enc_mode);
+    pcs->intra_128_level = svt_aom_get_intra_128_level(enc_mode, input_resolution);
     pcs->dip_level  = svt_aom_get_intra_dip_level_rtc(enc_mode);
     pcs->fsc_level  = svt_aom_get_fsc_level_rtc(enc_mode);
     // Set flexible MV resolution level
@@ -6706,6 +6719,7 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
     pcs->cwp_level     = svt_aom_get_cwp_level_allintra(enc_mode);
     pcs->bawp_level    = svt_aom_get_bawp_level_allintra(enc_mode);
     pcs->mrls_level    = svt_aom_get_mrls_level_allintra(enc_mode);
+    pcs->intra_128_level      = svt_aom_get_intra_128_level(enc_mode, input_resolution);
     pcs->dip_level     = svt_aom_get_intra_dip_level_allintra(enc_mode);
     pcs->fsc_level            = svt_aom_get_fsc_level_allintra(enc_mode);
     pcs->flex_mv_level = svt_aom_get_flex_mv_level_allintra(enc_mode);

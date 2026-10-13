@@ -3907,10 +3907,10 @@ static void choose_tx_size_type_from_rd(const AV2_COMMON *cm /*const AV2_COMP *c
     if (!use_tx_partition(type, bs, max_tx_size)) continue;
 
     mbmi->tx_partition_type[0] = type;
-    xd->plane[AVM_PLANE_Y].dst.buf = type == TX_PARTITION_NONE
+    xd->plane[AVM_PLANE_Y].dst.buf = type == TX_PARTITION_NONE && !coding_block_disallows_tx_partitioning(bs)
                                          ? svt_cand_luma_buf
                                          : txfm_params->svt_intra_win_buf;
-    xd->plane[AVM_PLANE_Y].dst.stride = type == TX_PARTITION_NONE
+    xd->plane[AVM_PLANE_Y].dst.stride = type == TX_PARTITION_NONE && !coding_block_disallows_tx_partitioning(bs)
                                             ? svt_cand_luma_stride
                                             : txfm_params->svt_intra_win_stride;
     get_tx_partition_sizes(type, max_tx_size, &mbmi->txb_pos,
@@ -4044,11 +4044,13 @@ static AVM_INLINE void block_rd_txfm(int plane, int block, int blk_row,
   av2_init_rd_stats(&this_rd_stats);
 
   if (!is_inter) {
-    // only the sub-TXs of a luma TX partition are predicted here, around dst in the intra window,
-    // from the reconstruction of the previous sub-TXs. Everything else was predicted as a whole block
-    // before the RD search and is already sitting at dst.
+    // av2_predict_intra_block_facade(cm, xd, plane, blk_col, blk_row, tx_size);
+    // only the sub-TXs of a luma TX partition, or the TX units of a block larger than 64, are predicted
+    // here, around dst in the intra window, from the reconstruction of the previous TXs. Everything else
+    // was predicted as a whole block before the RD search and is already sitting at dst.
     if (plane == AVM_PLANE_Y &&
-        xd->mi[0]->tx_partition_type[0] != TX_PARTITION_NONE) {
+        (xd->mi[0]->tx_partition_type[0] != TX_PARTITION_NONE ||
+         coding_block_disallows_tx_partitioning(xd->mi[0]->sb_type[PLANE_TYPE_Y]))) {
       av2_predict_intra_block_facade(cm, xd, plane, blk_col, blk_row, tx_size,
                                      NULL, NULL);
     }

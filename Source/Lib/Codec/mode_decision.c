@@ -5929,10 +5929,8 @@ void generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContext* ctx, 
         is_intra_mode_allowed = 0;
     }
     if (is_intra_mode_allowed && ctx->intra_ctrls.enable_intra) {
-        if (ctx->blk_geom->sq_size < 128) {
+        if (pcs->intra_128_level || !coding_block_disallows_tx_partitioning(ctx->blk_geom->bsize)) {
             inject_intra_candidates(pcs, ctx, &cand_total_cnt);
-        } else {
-            assert(slice_type != I_SLICE);
         }
 
         if (!ctx->hbd_md && ctx->md_palette_level &&
@@ -6051,12 +6049,6 @@ void generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContext* ctx, 
         }
     }
     assert(cand_total_cnt > 0);
-    if (ctx->blk_geom->sq_size >= 128) {
-        assert(ctx->md_stage_0_count[CAND_CLASS_0] == 0);
-        assert(ctx->md_stage_0_count[CAND_CLASS_3] == 0);
-        assert(ctx->md_stage_0_count[CAND_CLASS_4] == 0);
-        assert(ctx->md_stage_0_count[CAND_CLASS_1] > 0 || ctx->md_stage_0_count[CAND_CLASS_2] > 0);
-    }
 }
 
 static INLINE double derive_ssim_threshold_factor_for_full_md(SequenceControlSet* scs) {
