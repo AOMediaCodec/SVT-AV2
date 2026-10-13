@@ -3688,6 +3688,12 @@ static void build_inter_predictors_8x8_and_bigger_facade(
     int blk_width = unit_blk_size;
     const int end_pixel_row = mi_y + height;
     const int end_pixel_col = mi_x + width;
+    const TipUnitHooks *hooks = xd->svt_tip_unit_hooks;
+    if (hooks != NULL &&
+        !hooks->begin(hooks->ctx, cm, xd, plane, mi,
+                      is_mv_refine_allowed(cm, mi, AVM_PLANE_Y), unit_blk_size,
+                      build_for_refine_mv_only))
+      hooks = NULL;
 
     for (int pixel_row = mi_y; pixel_row < end_pixel_row;
          pixel_row += unit_blk_size) {
@@ -3752,6 +3758,15 @@ static void build_inter_predictors_8x8_and_bigger_facade(
                        ((row_offset << TMVP_MI_SZ_LOG2) >> ss_y) * dst_stride +
                        ((col_offset << TMVP_MI_SZ_LOG2) >> ss_x);
 
+        if (hooks != NULL) {
+          if (hooks->lookup(hooks->ctx, xd, plane, pixel_col, pixel_row, tip_mv,
+                            bw, bh, dst_buf->buf, dst_stride, 8 >> ss_x,
+                            8 >> ss_y, &xd->mv_refined[tip_mv_offset],
+                            &xd->refinemv_subinfo[refinemv_offset],
+                            &xd->opfl_vxy_bufs[opfl_vxy_offset]))
+            continue;
+        }
+
         build_inter_predictors_8x8_and_bigger(
             cm, xd, plane, mi, dst_orig, build_for_decode, blk_width,
             unit_blk_size, pixel_col, pixel_row, mc_buf, tip_mv,
@@ -3760,6 +3775,7 @@ static void build_inter_predictors_8x8_and_bigger_facade(
             &xd->mv_refined[tip_mv_offset],
             &xd->refinemv_subinfo[refinemv_offset],
             &xd->opfl_vxy_bufs[opfl_vxy_offset]);
+        if (hooks != NULL) hooks->store(hooks->ctx, xd, plane);
       }
     }
 

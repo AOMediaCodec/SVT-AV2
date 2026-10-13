@@ -1161,6 +1161,7 @@ typedef struct ModeDecisionContext {
     uint8_t*  seg_mask_buf; // hoisted masked-compound seg mask (2 * MAX_SB_SQUARE)
     uint8_t   md_levels_buf[SV1_TX_PAD_2D]; // hoisted svt_av2_optimize_b levels scratch
 
+    struct TipUnitMemo* tip_unit_memo;
 } ModeDecisionContext;
 
 // True when the deblock-aware partition search needs MD's per-block recon (recon_tmp + recon picture).

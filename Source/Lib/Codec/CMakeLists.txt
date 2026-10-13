@@ -412,6 +412,8 @@ set(avm_compat_files
         avm_compat/av2/encoder/partition_search.c
         avm_compat/av2/encoder/palette.h
         avm_compat/av2/encoder/palette.c
+        avm_compat/av2/encoder/tip_memo.h
+        avm_compat/av2/encoder/tip_memo.c
         avm_compat/av2/encoder/k_means_template.h
         avm_compat/av2/encoder/tokenize.h
         avm_compat/av2/encoder/tokenize.c

@@ -2382,6 +2382,8 @@ typedef struct macroblockd {
   CFL_ALLOWED_FOR_SDP_TYPE is_cfl_allowed_in_sdp;
   /*! \brief Flag to indicate whether reduced transform partition mode is on */
   int reduced_tx_part_set;
+  /*! \brief Passes TIP unit memo hooks to av2_build_inter_predictors() */
+  const struct TipUnitHooks *svt_tip_unit_hooks;
 } MACROBLOCKD;
 
 /*!\cond */
