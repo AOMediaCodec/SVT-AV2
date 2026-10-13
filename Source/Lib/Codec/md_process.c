@@ -63,6 +63,9 @@ static void mode_decision_context_dctor(Ptr p) {
     SVT_FREE_ALIGNED_ARRAY(obj->bawp_off_pred16[1]);
     SVT_FREE_ALIGNED_ARRAY(obj->bawp_off_pred[0]);
     SVT_FREE_ALIGNED_ARRAY(obj->bawp_off_pred[1]);
+    SVT_FREE_ALIGNED_ARRAY(obj->fsc_save_recon);
+    SVT_FREE_ALIGNED_ARRAY(obj->fsc_save_qcoeff);
+    SVT_FREE_ALIGNED_ARRAY(obj->fsc_save_dqcoeff);
     SVT_FREE_ALIGNED_ARRAY(obj->dlk_rd_luma);
     SVT_FREE_ALIGNED_ARRAY(obj->dlk_rd_src);
     for (int mode = 0; mode < INTERINTRA_MODES; mode++) {
@@ -541,6 +544,12 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
         const uint32_t dim = (uint32_t)ctx->sb_size >> 1;
         SVT_MALLOC_ALIGNED(ctx->bawp_off_pred16[i], sizeof(uint16_t) * dim * dim);
         SVT_MALLOC_ALIGNED(ctx->bawp_off_pred[i], sizeof(uint16_t) * dim * dim);
+    }
+    {
+        const uint32_t n = (uint32_t)ctx->sb_size * ctx->sb_size;
+        SVT_MALLOC_ALIGNED(ctx->fsc_save_recon, sizeof(uint16_t) * n);
+        SVT_MALLOC_ALIGNED(ctx->fsc_save_qcoeff, sizeof(int32_t) * n);
+        SVT_MALLOC_ALIGNED(ctx->fsc_save_dqcoeff, sizeof(int32_t) * n);
     }
     // MD rate estimation memory
     SVT_CALLOC_ARRAY(ctx->rate_est_table, 1);

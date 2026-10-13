@@ -700,15 +700,8 @@ typedef struct DipCtrls {
 
 // Forward skip coding (FSC) intra search control
 typedef struct FscCtrls {
-    // 0: no FSC intra search
+    // 0: off; 1: FSC refinement in MD stage 3 for the regular and palette intra candidates reaching it
     bool enabled;
-    // 0: every FSC candidate surviving the model prune gets the full RD (MDS3); N: only the best N by MDS1 (luma) cost
-    uint8_t max_mds3_cands;
-    // -1: off; otherwise FSC goes to MDS3 only if its best MDS1 cost is within mds1_gate_th percent of the best regular
-    // intra MDS1 cost (avm keeps the FSC winner only when it beats the regular intra winner)
-    int16_t mds1_gate_th;
-    // Search second-list luma modes (intra frames: at the regular intra winner's angle delta)
-    bool second_list;
 } FscCtrls;
 
 typedef struct FlexMvCtrls {
@@ -976,6 +969,10 @@ typedef struct ModeDecisionContext {
     uint32_t       bawp_win_stride[MAX_MB_PLANE];
     uint16_t*      bawp_off_pred16[2];
     uint16_t*      bawp_off_pred[2];
+    // FSC MD stage 3 refinement: the regular luma coding saved while the FSC luma is tried
+    uint16_t*      fsc_save_recon;
+    int32_t*       fsc_save_qcoeff;
+    int32_t*       fsc_save_dqcoeff;
 
     Mv                 sb_me_mv[INTER_REFS_PER_FRAME];
     Mv                 fp_me_mv[INTER_REFS_PER_FRAME];

@@ -1069,6 +1069,104 @@ static void av2_cfl_prediction(PictureControlSet* pcs, ModeDecisionContext* ctx,
     cfl_win_restore(ctx, x, cand_bf);
 }
 
+// FSC refinement in MD stage 3 for regular and palette intra candidates.
+// NSC: only when the TX type search is on. SC: always (FSC is the only intra IDTX).
+static bool fsc_mds3_txt_allowed(PictureControlSet* pcs, ModeDecisionContext* ctx, const MB_MODE_INFO* mbmi) {
+    return ctx->fsc_ctrls.enabled && ctx->md_stage == MD_STAGE_3 && (ctx->mds_do_txt || pcs->ppcs->sc_class1) &&
+        !svt_av2_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) && !mbmi->fsc_mode[PLANE_TYPE_Y] &&
+        !mbmi->use_intra_dip && !mbmi->use_intrabc[0] &&
+        allow_fsc_intra(pcs->ppcs->av2_cm, ctx->blk_geom->bsize, mbmi);
+}
+
+// Luma RD cost of the coded luma: coefficient rate + fsc_mode flag rate, and recon SSE
+static uint64_t fsc_luma_rd_cost(PictureControlSet* pcs, ModeDecisionContext* ctx, int flag_rate) {
+    MACROBLOCK* const   x    = ctx->av2x;
+    MACROBLOCKD* const  xd   = &x->e_mbd;
+    const uint32_t      y_w  = MIN(ctx->blk_geom->bwidth, pcs->ppcs->aligned_width - ctx->blk_org_x);
+    const uint32_t      y_h  = MIN(ctx->blk_geom->bheight, pcs->ppcs->aligned_height - ctx->blk_org_y);
+    const uint64_t      sse  = svt_full_distortion_kernel16_bits((uint8_t*)x->plane[0].src.buf,
+                                                           0,
+                                                           x->plane[0].src.stride,
+                                                           (uint8_t*)xd->plane[0].dst.buf,
+                                                           0,
+                                                           xd->plane[0].dst.stride,
+                                                           y_w,
+                                                           y_h);
+    const uint32_t      rdmult = ctx->rdmult[ctx->hbd_md ? SVT_10_BIT_MD : SVT_8_BIT_MD];
+    return RDCOST(rdmult, x->svt_rdoq_rate[0] + flag_rate, svt_aom_sse_to_8bit(sse << 4, ctx->hbd_md));
+}
+
+// Re-code the luma with fsc_mode=1 (IDTX + FSC coefficient coding) on the same prediction and keep the cheaper
+// luma by RD cost. Chroma is coded afterwards on the kept luma.
+static void fsc_mds3_txt_search(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
+                                TRELLIS_OPT_TYPE y_optimize_b) {
+    MACROBLOCK* const   x     = ctx->av2x;
+    MACROBLOCKD* const  xd    = &x->e_mbd;
+    MB_MODE_INFO* const mbmi  = xd->mi[0];
+    const BLOCK_SIZE    bsize = ctx->blk_geom->bsize;
+    const int           bw    = ctx->blk_geom->bwidth;
+    const int           bh    = ctx->blk_geom->bheight;
+    const int           n_px  = bw * bh;
+    const int           mi_w  = mi_size_wide[bsize];
+    const int           mi_h  = mi_size_high[bsize];
+
+    const int        fsc_ctx      = get_fsc_mode_ctx(xd, mbmi->region_type == INTRA_REGION);
+    const int* const flag_cost    = ctx->md_rate_est_ctx->mode_costs.fsc_cost[fsc_ctx][fsc_bsize_groups[bsize]];
+    const uint64_t   regular_cost = fsc_luma_rd_cost(pcs, ctx, flag_cost[0]);
+
+    // Save the regular luma coding
+    const MB_MODE_INFO save_mbmi = *mbmi;
+    const int          save_rate = x->svt_rdoq_rate[0];
+    uint16_t           save_eob[MAX_TXB_BLOCK_INDEX];
+    uint16_t           save_bob[MAX_TXB_BLOCK_INDEX];
+    uint8_t            save_txb_ctx[MAX_TXB_BLOCK_INDEX];
+    uint8_t            save_above[MAX_MIB_SIZE];
+    uint8_t            save_left[MAX_MIB_SIZE];
+    TX_TYPE            save_tx_type[MAX_MIB_SIZE * MAX_MIB_SIZE];
+    svt_memcpy(save_eob, ctx->avm_eob.y, sizeof(save_eob));
+    svt_memcpy(save_bob, ctx->avm_bob.y, sizeof(save_bob));
+    svt_memcpy(save_txb_ctx, ctx->avm_txb_ctx.y, sizeof(save_txb_ctx));
+    svt_memcpy(save_above, ctx->avm_ent_ctx.above[AVM_PLANE_Y], sizeof(save_above));
+    svt_memcpy(save_left, ctx->avm_ent_ctx.left[AVM_PLANE_Y], sizeof(save_left));
+    for (int r = 0; r < mi_h; ++r) {
+        svt_memcpy(save_tx_type + r * mi_w, xd->tx_type_map + r * xd->tx_type_map_stride, mi_w * sizeof(TX_TYPE));
+    }
+    for (int r = 0; r < bh; ++r) {
+        svt_memcpy(ctx->fsc_save_recon + r * bw, xd->plane[0].dst.buf + r * xd->plane[0].dst.stride, bw * sizeof(uint16_t));
+    }
+    svt_memcpy(ctx->fsc_save_qcoeff, x->plane[0].qcoeff, n_px * sizeof(int32_t));
+    svt_memcpy(ctx->fsc_save_dqcoeff, x->plane[0].dqcoeff, n_px * sizeof(int32_t));
+
+    // FSC luma on the same prediction
+    mbmi->fsc_mode[PLANE_TYPE_Y] = 1;
+    x->svt_rdoq_rate[0]          = 0;
+    copy_cand_luma_pred_to_xd_dst_buffer(xd, ctx, cand_bf);
+    av2_encode_intra_block_plane(ctx, pcs->ppcs->av2_cm, x, bsize, AVM_PLANE_Y, OUTPUT_ENABLED, y_optimize_b);
+    const uint64_t fsc_cost = fsc_luma_rd_cost(pcs, ctx, flag_cost[1]);
+
+    if (fsc_cost < regular_cost) {
+        cand_bf->cand->mbmi.fsc_mode[PLANE_TYPE_Y] = 1;
+        cand_bf->fast_luma_rate += flag_cost[1] - flag_cost[0];
+        return;
+    }
+    // Keep the regular luma
+    *mbmi               = save_mbmi;
+    x->svt_rdoq_rate[0] = save_rate;
+    svt_memcpy(ctx->avm_eob.y, save_eob, sizeof(save_eob));
+    svt_memcpy(ctx->avm_bob.y, save_bob, sizeof(save_bob));
+    svt_memcpy(ctx->avm_txb_ctx.y, save_txb_ctx, sizeof(save_txb_ctx));
+    svt_memcpy(ctx->avm_ent_ctx.above[AVM_PLANE_Y], save_above, sizeof(save_above));
+    svt_memcpy(ctx->avm_ent_ctx.left[AVM_PLANE_Y], save_left, sizeof(save_left));
+    for (int r = 0; r < mi_h; ++r) {
+        svt_memcpy(xd->tx_type_map + r * xd->tx_type_map_stride, save_tx_type + r * mi_w, mi_w * sizeof(TX_TYPE));
+    }
+    for (int r = 0; r < bh; ++r) {
+        svt_memcpy(xd->plane[0].dst.buf + r * xd->plane[0].dst.stride, ctx->fsc_save_recon + r * bw, bw * sizeof(uint16_t));
+    }
+    svt_memcpy(x->plane[0].qcoeff, ctx->fsc_save_qcoeff, n_px * sizeof(int32_t));
+    svt_memcpy(x->plane[0].dqcoeff, ctx->fsc_save_dqcoeff, n_px * sizeof(int32_t));
+}
+
 static void av2_encode_intra_planes(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                     ModeDecisionCandidateBuffer* cand_bf, PictureBufferDesc* input_pic,
                                     BlockLocation* loc) {
@@ -1109,18 +1207,15 @@ static void av2_encode_intra_planes(PictureControlSet* pcs, ModeDecisionContext*
                              ctx->blk_geom->bheight_uv);
 #endif
     // Code luma first: CFL predicts chroma from the *reconstructed* luma.
-    av2_encode_intra_block_plane(ctx,
-                                 pcs->ppcs->av2_cm,
-                                 x,
-                                 bsize,
-                                 start_plane,
-                                 OUTPUT_ENABLED,
 #if USE_AV2_RDOQ
-                                 ctx->mds_do_rdoq ? FULL_TRELLIS_OPT : NO_TRELLIS_OPT
+    const TRELLIS_OPT_TYPE y_optimize_b = ctx->mds_do_rdoq ? FULL_TRELLIS_OPT : NO_TRELLIS_OPT;
 #else
-                                 NO_TRELLIS_OPT
+    const TRELLIS_OPT_TYPE y_optimize_b = NO_TRELLIS_OPT;
 #endif
-    );
+    av2_encode_intra_block_plane(ctx, pcs->ppcs->av2_cm, x, bsize, start_plane, OUTPUT_ENABLED, y_optimize_b);
+    if (fsc_mds3_txt_allowed(pcs, ctx, xd->mi[0])) {
+        fsc_mds3_txt_search(pcs, ctx, cand_bf, y_optimize_b);
+    }
 
     ctx->chroma_complexity = COMPONENT_LUMA;
     ctx->cfl_complexity    = COMPONENT_LUMA;

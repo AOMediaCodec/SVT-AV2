@@ -541,7 +541,6 @@ typedef enum CandClass {
     CAND_CLASS_2,
     CAND_CLASS_3,
     CAND_CLASS_4,
-    CAND_CLASS_5, // FSC intra (fsc_mode=1)
     CAND_CLASS_TOTAL
 } CandClass;
 
@@ -555,16 +554,16 @@ typedef enum MdStagingMode {
 } MdStagingMode;
 
 static INLINE bool is_intra_class(CandClass c) {
-    return (c == CAND_CLASS_0 || c == CAND_CLASS_3 || c == CAND_CLASS_4 || c == CAND_CLASS_5);
+    return (c == CAND_CLASS_0 || c == CAND_CLASS_3 || c == CAND_CLASS_4);
 }
 
 #define NICS_PIC_TYPE 3
 #define NICS_SCALING_LEVELS 16
 static const uint32_t MD_STAGE_NICS[NICS_PIC_TYPE][CAND_CLASS_TOTAL] = {
-    // C0    C1    C2    C3    C4    C5
-    {64, 0, 0, 64, 64, 16}, // I SLICE
-    {32, 32, 32, 32, 4, 8}, // REF FRAMES
-    {16, 16, 16, 16, 4, 4}, // NON-REF FRAMES
+    // C0    C1    C2    C3    C4
+    {64, 0, 0, 64, 64}, // I SLICE
+    {32, 32, 32, 32, 4}, // REF FRAMES
+    {16, 16, 16, 16, 4}, // NON-REF FRAMES
 };
 #define MD_STAGE_NICS_SCAL_DENUM 16
 
