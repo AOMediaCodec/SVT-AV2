@@ -632,6 +632,20 @@ int av2_compute_rd_mult(/*const AV2_COMP* cpi, */ const AV2_COMMON* cm, int qind
     return (int)rdmult;
 }
 
+// av2_compute_rd_mult() for the TIP direct-output decision: layer-depth and GF-boost scaling with look-ahead
+int av2_compute_rd_mult_tip_output(const AV2_COMMON* cm, int qindex) {
+    int64_t rdmult = av2_compute_rd_mult_based_on_qindex(cm, qindex);
+    if (cm->rd_mult_ctrls.key_freq_max && cm->rd_mult_ctrls.lag_in_frames &&
+        cm->current_frame.frame_type != KEY_FRAME) {
+        const int boost_index = AVMMIN(15, cm->rd_mult_ctrls.gfu_boost_tip / 100);
+        const int layer_depth = AVMMIN(cm->rd_mult_ctrls.layer_depth, 5);
+
+        rdmult = (rdmult * rd_layer_depth_factor[layer_depth]) >> 7;
+        rdmult += ((rdmult * rd_boost_factor[boost_index]) >> 7);
+    }
+    return (int)rdmult;
+}
+
 // SVT2: av2_compute_rd_mult() at an explicit bit depth, for the 8- and 10-bit MD / EncDec lambdas
 int av2_compute_rd_mult_bit_depth(const AV2_COMMON* cm, int qindex, int key_freq_max, int lag_in_frames,
                                   int bit_depth) {

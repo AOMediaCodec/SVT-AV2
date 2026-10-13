@@ -807,6 +807,7 @@ static SvtErrorType reset_pcs_av1(PictureParentControlSet* pcs) {
     pcs->gm_pp_detected      = false;
     pcs->gm_pp_enabled       = false;
     pcs->gf_interval         = 0;
+    pcs->avm_gfu_boost       = 0;
 
     for (int ref = 0; ref < INTER_REFS_PER_FRAME; ++ref) {
         pcs->av2_cm->global_motion[ref] = default_warp_params;

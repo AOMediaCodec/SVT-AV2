@@ -65,6 +65,9 @@ typedef enum rate_factor_level {
 #define OPTIMAL_BUFFER_LEVEL 70
 
 #define MAX_GFUBOOST_FACTOR 10.0
+#define AVM_GF_BOOST_SCALE 50
+#define AVM_MAX_GF_BOOST 5400
+#define AVM_MAX_BOOST_COMBINE_FACTOR 12.0
 
 #define MIN_BPB_FACTOR 0.005
 #define MAX_BPB_FACTOR 50

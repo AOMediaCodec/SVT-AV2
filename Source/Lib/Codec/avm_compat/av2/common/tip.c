@@ -1216,9 +1216,14 @@ bool allow_tip_direct_output(const AV2_COMMON *cm) {
   return false;
 }
 
+// Early termination of the TIP direct output search: bits of a TIP output frame
+#define TIP_OUTPUT_MIN_BITS 40
+
 int compute_tip_direct_output_mode_RD(AV2_COMMON *cm,
                                       const PictureBufferDesc *source_pic,
-                                      TipDirectOutputRD *result) {
+                                      TipDirectOutputRD *result,
+                                      int64_t coded_rate, int64_t coded_sse,
+                                      int early_term_margin) {
 
   memset(result, 0, sizeof(*result));
   result->sse = result->rate = INT64_MAX;
@@ -1253,7 +1258,7 @@ int compute_tip_direct_output_mode_RD(AV2_COMMON *cm,
     );
 
     const int64_t rdmult =
-      av2_compute_rd_mult(cm, cm->quant_params.base_qindex);
+      av2_compute_rd_mult_tip_output(cm, cm->quant_params.base_qindex);
 
 
     if (cm->seq_params.enable_lf_sub_pu && cm->features.allow_lf_sub_pu) {
@@ -1301,6 +1306,24 @@ int compute_tip_direct_output_mode_RD(AV2_COMMON *cm,
       { 0, 1 },   { 1, -1 }, { 1, 0 },  { 1, 1 },
     };
     int64_t best_sse = tip_source_sse(cm, source_pic);
+    if (early_term_margin >= 0) {
+      const double coded_rdcost = RDCOST_DBL_WITH_NATIVE_BD_DIST(
+          rdmult, coded_rate, coded_sse, cm->seq_params.bit_depth);
+      const double tip_rdcost_bound = RDCOST_DBL_WITH_NATIVE_BD_DIST(
+          rdmult, TIP_OUTPUT_MIN_BITS << 5,
+          best_sse * 100 / (100 + early_term_margin),
+          cm->seq_params.bit_depth);
+      if (tip_rdcost_bound >= coded_rdcost) {
+        cm->features.coded_lossless = backup_coded_lossless;
+        cm->features.all_lossless = backup_all_lossless;
+        cm->features.tip_frame_mode = saved_mode;
+        cm->tip_global_motion = saved_mv;
+        cm->tip_interp_filter = saved_filter;
+        tip_free_xd_scratch(xd);
+        SVT_FREE(xd);
+        return 0;
+      }
+    }
     int_mv ref_mv;
     ref_mv.as_int = 0;
 
@@ -1451,8 +1474,10 @@ void svt_av2_tip_prepare_output_state(AV2_COMMON *cm) {
 
   int svt_av2_finalize_tip_mode(PictureControlSet *pcs) {
     AV2_COMMON *cm = pcs->ppcs->av2_cm;
-    const TipDirectOutputRD *tip = &pcs->tip_direct_output_rd;
-    if (!tip->valid || !allow_tip_direct_output(cm)) return 0;
+    TipDirectOutputRD *tip = &pcs->tip_direct_output_rd;
+    const int early_term_margin = pcs->scs->tip_ctrls.output_early_term_margin;
+    if (early_term_margin < 0 && !tip->valid) return 0;
+    if (!allow_tip_direct_output(cm)) return 0;
 
     // Measure the normal frame OBU only when we have a valid  TIP candidate.
     svt_aom_bitstream_reset(pcs->bitstream_ptr);
@@ -1464,7 +1489,13 @@ void svt_av2_tip_prepare_output_state(AV2_COMMON *cm) {
     PictureBufferDesc *recon;
     svt_aom_get_recon_pic(pcs, &recon, pcs->scs->is_16bit_pipeline);
     const int64_t normal_sse = normal_source_sse(pcs, recon);
-    const int64_t rdmult = av2_compute_rd_mult(cm, cm->quant_params.base_qindex);
+    const int64_t rdmult = av2_compute_rd_mult_tip_output(cm, cm->quant_params.base_qindex);
+    if (early_term_margin >= 0) {
+      if (compute_tip_direct_output_mode_RD(cm, pcs->input_frame16bit, tip, normal_rate, normal_sse,
+                                            early_term_margin) != 0)
+        return -1;
+      if (!tip->valid) return 0;
+    }
     const double normal_cost = RDCOST_DBL_WITH_NATIVE_BD_DIST(
       rdmult, normal_rate, normal_sse, cm->seq_params.bit_depth);
      double tip_cost = RDCOST_DBL_WITH_NATIVE_BD_DIST(

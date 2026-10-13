@@ -57,7 +57,8 @@ void svt_av2_tip_prepare_output_state(AV2_COMMON* cm);
 
 int svt_av2_finalize_tip_mode(struct PictureControlSet* pcs);
 
-int compute_tip_direct_output_mode_RD(AV2_COMMON* cm, const PictureBufferDesc* source_pic, TipDirectOutputRD* result);
+int compute_tip_direct_output_mode_RD(AV2_COMMON* cm, const PictureBufferDesc* source_pic, TipDirectOutputRD* result,
+                                      int64_t coded_rate, int64_t coded_sse, int early_term_margin);
 
 #define HISTOGRAM_NUMBER_OF_BINS 256
 #define MAX_NUMBER_OF_REGIONS_IN_WIDTH 4
@@ -897,6 +898,7 @@ typedef struct PictureParentControlSet {
     Handle    me_processed_b64_mutex;
     double    ts_duration;
     double    r0;
+    int       avm_gfu_boost;
     // track pictures that are processd in two different TPL groups
     uint8_t tpl_src_data_ready;
     bool    blk_lambda_tuning;
