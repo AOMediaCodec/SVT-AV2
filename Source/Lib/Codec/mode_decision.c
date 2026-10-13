@@ -2153,6 +2153,7 @@ static void av2_inject_tip_new_candidates(PictureControlSet* pcs, ModeDecisionCo
     cand->block_mi.mv[0].y = cand->mbmi.mv[0].as_mv.row;
     RESTORE_MI(xd->mi[0], mi0org);
 
+    cand->mbmi.ref_mv_idx[0] = av2_choose_best_mvref(cm, ctx, &cand->mbmi);
     make_mv_precision_compliant(xd, &cand->mbmi, 0);
     if (!is_valid_mv_diff(ctx, cm, &cand->mbmi, xd)) {
         return;
