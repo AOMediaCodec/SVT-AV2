@@ -280,7 +280,7 @@ void svt_aom_free_blk_struct(BlkStruct** blk_ptr_ptr) {
  * the root).
  */
 PC_TREE* svt_aom_alloc_pc_tree_node(const AV2_COMMON* const cm, PC_TREE* parent, int index, BLOCK_SIZE bsize,
-                                    int mi_row, int mi_col) {
+                                    int mi_row, int mi_col, TREE_TYPE tree_type) {
     PC_TREE* pc_tree;
     SVT_NO_THROW_CALLOC(pc_tree, 1, sizeof(*pc_tree));
     pc_tree->parent = parent;
@@ -297,8 +297,14 @@ PC_TREE* svt_aom_alloc_pc_tree_node(const AV2_COMMON* const cm, PC_TREE* parent,
     // defaults to INTRA_REGION; the caller must overwrite it with the correct frame-type-derived
     // value right after allocating the root (see enc_dec_process.c).
     pc_tree->region_type = parent ? parent->region_type : INTRA_REGION;
+    // SDP: the tree type this node belongs to, and the CfL / extended-SDP flags, inherited
+    // from the parent for now
+    pc_tree->tree_type                                = tree_type;
+    pc_tree->is_cfl_allowed_for_this_chroma_partition = parent ? parent->is_cfl_allowed_for_this_chroma_partition
+                                                               : CFL_ALLOWED_FOR_CHROMA;
+    pc_tree->extended_sdp_allowed_flag                = parent ? parent->extended_sdp_allowed_flag : 0;
 
-    set_chroma_ref_info(SHARED_PART,
+    set_chroma_ref_info(tree_type,
                         mi_row,
                         mi_col,
                         index,
@@ -365,6 +371,8 @@ static void free_pc_tree_node_recursive(PC_TREE* pc_tree) {
 void svt_aom_free_pc_tree(ModeDecisionContext* ctx) {
     free_pc_tree_node_recursive(ctx->pc_tree);
     ctx->pc_tree = NULL;
+    free_pc_tree_node_recursive(ctx->pc_tree_chroma);
+    ctx->pc_tree_chroma = NULL;
 }
 
 void svt_aom_free_pc_tree_shape(PC_TREE* pc_tree, PARTITION_TYPE partition) {
@@ -479,12 +487,12 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     }
     const uint8_t ind_uv_cands = is_chroma_mode_0 ? 84 : 0;
     max_nics += CAND_CLASS_TOTAL; //need one extra temp buffer for each fast loop call
-    ctx->max_nics                     = max_nics;
-    ctx->max_nics_uv                  = max_nics + ind_uv_cands;
-    ctx->ibc_recon16_pcs              = NULL;
-    ctx->ibc_recon16_pic_num          = 0;
-    ctx->ibc_recon16_blk_x            = -1;
-    ctx->ibc_recon16_blk_y            = -1;
+    ctx->max_nics            = max_nics;
+    ctx->max_nics_uv         = max_nics + ind_uv_cands;
+    ctx->ibc_recon16_pcs     = NULL;
+    ctx->ibc_recon16_pic_num = 0;
+    ctx->ibc_recon16_blk_x   = -1;
+    ctx->ibc_recon16_blk_y   = -1;
 
     // Cfl scratch memory
     ctx->cfl_recon_staged = false;
@@ -751,6 +759,7 @@ void svt_aom_reset_mode_decision_neighbor_arrays(PictureControlSet* pcs, uint16_
         // neighbour", not SVT's usual 0xFF (INVALID_NEIGHBOR_DATA) sentinel - same reasoning as the
         // dc-sign-level-coeff arrays below (USE_AV2_RDOQ comment).
         svt_aom_neighbor_array_unit_reset_zero(pcs->mdleaf_partition_na[depth][tile_idx]);
+        svt_aom_neighbor_array_unit_reset_zero(pcs->mdleaf_partition_na_chroma[depth][tile_idx]);
         if (pcs->hbd_md != SVT_10_BIT_MD) {
             svt_aom_neighbor_array_unit_reset(pcs->md_luma_recon_na[depth][tile_idx]);
             svt_aom_neighbor_array_unit_reset(pcs->md_cb_recon_na[depth][tile_idx]);

@@ -136,6 +136,17 @@ typedef struct RefinemvCtrls {
     uint8_t enabled;
 } RefinemvCtrls;
 
+typedef struct SdpCtrls {
+    // Semi-decoupled partitioning (separate luma and chroma partition trees below 64x64) on key and intra-only
+    // frames; sets enable_sdp
+    uint8_t intra_sdp;
+    // Extended SDP: INTRA_REGION sub-trees (intra luma tree + one chroma block) in inter frames; sets
+    // enable_extended_sdp.
+    uint8_t ext_sdp;
+    // Chroma-tree partition search: 0 = chroma tree follows the luma tree, higher = more chroma partitions searched
+    uint8_t chroma_search_level;
+} SdpCtrls;
+
 typedef struct TfControls {
     // Filtering set
     uint8_t enabled; // Specifies whether the current input will be filtered or not (0: OFF, 1: ON)
@@ -583,7 +594,6 @@ enum {
     SPEL_PME, //PME
 } UENUM1BYTE(SUBPEL_STAGE);
 
-
 enum { EIGHTH_PEL, QUARTER_PEL, HALF_PEL, FULL_PEL } UENUM1BYTE(SUBPEL_FORCE_STOP);
 
 typedef struct SV1_InterpFilterParams {
@@ -624,7 +634,6 @@ typedef uint8_t QmVal;
 
 // Offset a possibly-NULL pointer without forming NULL + offset (UB).
 #define ADD_OFFSET_OR_NULL(base, offset) ((base) ? (base) + (offset) : NULL)
-
 
 typedef enum ATTRIBUTE_PACKED {
     // DCT only
@@ -777,7 +786,6 @@ typedef enum ATTRIBUTE_PACKED {
 //       compound prediction. The use of skip mode, on the other hand, makes it
 //       possible to have a reference pair not listed for explicit signaling.
 #define SV1_MODE_CTX_REF_FRAMES (SV1_TOTAL_REFS_PER_FRAME + TOTAL_COMP_REFS)
-
 
 #define SCALE_NUMERATOR 8
 #define NUM_RESIZE_SCALES 9 // number of resize scales, index 0~8 means 8/8~8/16 and index 9 means 3/4 for dynamic mode

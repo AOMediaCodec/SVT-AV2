@@ -161,7 +161,8 @@ void svt_aom_update_mi_map_enc_dec(BlkStruct* blk_ptr, ModeDecisionContext* ctx,
 
 // Copy recon to EncDec buffers if EncDec was bypassed. If pred depth only was used and NSQ is OFF data
 // was copied directly to EncDec buffers in MD.
-static void copy_recon(PictureControlSet* pcs, ModeDecisionContext* ctx, BlkStruct* blk_ptr) {
+// has_luma: false for an SDP chroma-tree block (chroma only)
+static void copy_recon(PictureControlSet* pcs, ModeDecisionContext* ctx, BlkStruct* blk_ptr, bool has_luma) {
     const bool         is_16bit = ctx->ed_ctx->is_16bit;
     PictureBufferDesc* recon_buffer;
     svt_aom_get_recon_pic(pcs, &recon_buffer, is_16bit);
@@ -170,7 +171,7 @@ static void copy_recon(PictureControlSet* pcs, ModeDecisionContext* ctx, BlkStru
         uint16_t* ep_recon          = ((uint16_t*)(recon_buffer->y_buffer)) + recon_luma_offset;
         uint16_t* md_recon          = (uint16_t*)(blk_ptr->recon_tmp->y_buffer);
 
-        for (uint32_t i = 0; i < ctx->blk_geom->bheight; i++) {
+        for (uint32_t i = 0; has_luma && i < ctx->blk_geom->bheight; i++) {
             svt_memcpy(ep_recon + i * recon_buffer->y_stride,
                        md_recon + i * blk_ptr->recon_tmp->y_stride,
                        ctx->blk_geom->bwidth * sizeof(uint16_t));
@@ -211,7 +212,7 @@ static void copy_recon(PictureControlSet* pcs, ModeDecisionContext* ctx, BlkStru
         uint8_t* ep_recon          = recon_buffer->y_buffer + recon_luma_offset;
         uint8_t* md_recon          = blk_ptr->recon_tmp->y_buffer;
 
-        for (uint32_t i = 0; i < ctx->blk_geom->bheight; i++) {
+        for (uint32_t i = 0; has_luma && i < ctx->blk_geom->bheight; i++) {
             svt_memcpy(ep_recon + i * recon_buffer->y_stride,
                        md_recon + i * blk_ptr->recon_tmp->y_stride,
                        ctx->blk_geom->bwidth * sizeof(uint8_t));
@@ -471,10 +472,12 @@ static void record_block_coeffs(PictureControlSet* pcs, EncDecContext* ctx, BlkS
     // Luma: one call per transform block of the block, in entropy coder order, with the block
     // index, position and size AVM's tokenize_vartx() would pass. cb_offset[] carries the
     // block's own base in the superblock coefficient buffer, which every offset derived inside
-    // the record function is relative to.
+    // the record function is relative to. (An SDP chroma-tree block has no luma.)
     TxbBlockInfo txbs[MAX_TXBS_PER_BLOCK];
-    const int    n_txbs = svt_av2_get_txb_blocks(xd, mbmi, AVM_PLANE_Y, txbs, MAX_TXBS_PER_BLOCK);
-    assert(n_txbs > 0);
+    const int    n_txbs = xd->tree_type == CHROMA_PART
+        ? 0
+        : svt_av2_get_txb_blocks(xd, mbmi, AVM_PLANE_Y, txbs, MAX_TXBS_PER_BLOCK);
+    assert(n_txbs > 0 || xd->tree_type == CHROMA_PART);
 
     // AVM indexes eobs/bobs by the 4x4-unit index of the transform block, while MD hands them
     // over compacted into entropy coder order; scatter them back. Only the entries the walk
@@ -537,9 +540,12 @@ static void publish_dc_sign_neighbor_arrays(PictureControlSet* pcs, EncDecContex
     const uint16_t              tile_idx = ctx->tile_index;
     const EntropyCtxData* const ent_ctx  = &blk_ptr->ent_ctx;
 
-    NeighborArrayUnit* const na_y = pcs->ep_luma_dc_sign_level_coeff_na_update[tile_idx];
-    svt_memcpy(svt_aom_na_top_ptr_pu(na_y, ctx->blk_org_x), ent_ctx->above[AVM_PLANE_Y], blk_geom->bwidth >> 2);
-    svt_memcpy(svt_aom_na_left_ptr_pu(na_y, ctx->blk_org_y), ent_ctx->left[AVM_PLANE_Y], blk_geom->bheight >> 2);
+    // (an SDP chroma-tree block has no luma)
+    if (ctx->md_ctx->av2x->e_mbd.tree_type != CHROMA_PART) {
+        NeighborArrayUnit* const na_y = pcs->ep_luma_dc_sign_level_coeff_na_update[tile_idx];
+        svt_memcpy(svt_aom_na_top_ptr_pu(na_y, ctx->blk_org_x), ent_ctx->above[AVM_PLANE_Y], blk_geom->bwidth >> 2);
+        svt_memcpy(svt_aom_na_left_ptr_pu(na_y, ctx->blk_org_y), ent_ctx->left[AVM_PLANE_Y], blk_geom->bheight >> 2);
+    }
 
     if (ctx->md_ctx->has_uv) {
         // Chroma is indexed from the merged chroma-reference region's origin and spans its plane
@@ -579,10 +585,14 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
     SuperBlock*      sb_ptr   = md_ctx->sb_ptr;
     int              sb_index = ctx->sb_index;
     AV2_COMMON*      cm       = pcs->ppcs->av2_cm;
+    // SDP: a chroma-tree block codes chroma only; a luma-tree block has no chroma
+    // (is_chroma_ref is 0)
+    const bool chroma_tree = pc_tree->tree_type == CHROMA_PART;
+    assert(md_ctx->av2x->e_mbd.tree_type == pc_tree->tree_type);
 
     const bool skip_txfm = blk_ptr->mbmi.skip_txfm[md_ctx->av2x->e_mbd.tree_type == CHROMA_PART];
 
-    if (!pcs->scs->allintra) {
+    if (!pcs->scs->allintra && !chroma_tree) {
         if (is_intra_mode(blk_ptr->block_mi.mode)) {
             ctx->tot_intra_coded_area += blk_geom->bwidth * blk_geom->bheight;
             pcs->sb_intra[sb_index] = 1;
@@ -622,7 +632,7 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
     if (md_ctx->bypass_encdec && !(md_ctx->fixed_partition) &&
         !(pcs->ppcs->av2_cm->seq_params.enable_cfl_intra || pcs->ppcs->av2_cm->seq_params.enable_mhccp ||
           pcs->ppcs->av2_cm->seq_params.enable_mrls)) {
-        copy_recon(pcs, md_ctx, blk_ptr);
+        copy_recon(pcs, md_ctx, blk_ptr, !chroma_tree);
     }
 
     // Where this block starts in the destination superblock coefficient buffer. Both offsets are
@@ -650,7 +660,9 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
     // Advance the superblock coefficient-buffer offsets past this block. Both advance for every
     // block, skip_txfm included, to stay in step with the cb_offset bookkeeping of the entropy
     // coder, which it also advances for skipped blocks.
-    ctx->coded_area_sb += blk_geom->bwidth * blk_geom->bheight;
+    if (!chroma_tree) {
+        ctx->coded_area_sb += blk_geom->bwidth * blk_geom->bheight;
+    }
     if (md_ctx->has_uv) {
         // The chroma destination offset advances by the luma-equivalent area of the merged
         // chroma-reference region, mirroring the cb_offset bookkeeping in libavm write_modes_b().
@@ -672,9 +684,11 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
 
     // Copy final symbols and mode info from MD array to SB ptr
     // ENCDEC palette info buffer
+    assert(sb_ptr->final_blk_cnt < pcs->sb_final_blk_arr_stride);
     sb_ptr->final_blk_arr[sb_ptr->final_blk_cnt].color_index_map = NULL;
     sb_ptr->final_blk_arr[sb_ptr->final_blk_cnt].palette_tok     = NULL;
-    if (av2_allow_palette(PLANE_TYPE_Y, cm->features.allow_screen_content_tools, blk_geom->bsize)) {
+    // (luma palette only: not for an SDP chroma-tree block)
+    if (!chroma_tree && av2_allow_palette(PLANE_TYPE_Y, cm->features.allow_screen_content_tools, blk_geom->bsize)) {
         const int num_pix = blk_geom->bwidth * blk_geom->bheight;
         if (num_pix <= MAX_PALETTE_SQUARE) {
             EcBlkStruct* ec_blk = &sb_ptr->final_blk_arr[sb_ptr->final_blk_cnt];
@@ -691,12 +705,13 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
     BlkStruct*   src_cu = blk_ptr;
     EcBlkStruct* dst_cu = &sb_ptr->final_blk_arr[sb_ptr->final_blk_cnt];
     *output_blk_ptr     = &sb_ptr->final_blk_arr[sb_ptr->final_blk_cnt];
-    svt_aom_move_blk_data(src_cu, dst_cu, cm, mi_row, mi_col);
+    svt_aom_move_blk_data(src_cu, dst_cu, cm, mi_row, mi_col, !chroma_tree);
     sb_ptr->final_blk_cnt++;
 
-    // Loop-restoration tx-skip map: set this block's per-4x4 flags
+    // Loop-restoration tx-skip map: set this block's per-4x4 flags (with SDP, each tree sets its own planes)
     if (pcs->ppcs->enable_restoration && cm->mi_params.tx_skip[0]) {
-        svt_aom_lr_set_block_txskip(cm, dst_cu, mi_row, mi_col);
+        svt_aom_lr_set_block_txskip(
+            cm, dst_cu, mi_row, mi_col, pc_tree->tree_type, pc_tree->bsize, &pc_tree->chroma_ref_info);
     }
 
     // MFMV Update
@@ -741,8 +756,52 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
 *   Coefficient Samples
 *
 *******************************************/
+/*
+SDP key frames: build the chroma partition tree of a SB from its luma tree. While the chroma
+tree follows the luma tree (no chroma-tree search yet), it has the same partitions: MD does not use partitions whose
+sub-blocks would share a chroma block (get_allowed_partitions()), so every luma block has its own chroma block, and the
+chroma-tree leaf points at the same EcBlkStruct. Nodes of 64x64 and below belong to the chroma tree (CHROMA_PART chroma
+info: each block codes its own chroma); larger nodes are shared by both trees and keep the luma node's chroma info.
+*/
+PARTITION_TREE* svt_av2_sdp_build_chroma_ptree(const AV2_COMMON* cm, const PARTITION_TREE* luma, PARTITION_TREE* parent,
+                                               int index) {
+    if (!luma) {
+        return NULL;
+    }
+    PARTITION_TREE* chroma            = av2_alloc_ptree_node(parent, index);
+    chroma->blk_data                  = luma->blk_data;
+    chroma->partition                 = luma->partition;
+    chroma->bsize                     = luma->bsize;
+    chroma->mi_row                    = luma->mi_row;
+    chroma->mi_col                    = luma->mi_col;
+    chroma->region_type               = luma->region_type;
+    chroma->extended_sdp_allowed_flag = luma->extended_sdp_allowed_flag;
+    // Set while writing the chroma tree
+    chroma->is_cfl_allowed_for_this_chroma_partition = CFL_DISALLOWED_FOR_CHROMA;
+    if (is_bsize_above_decoupled_thresh(luma->bsize) && luma->bsize > BLOCK_64X64) {
+        chroma->chroma_ref_info = luma->chroma_ref_info;
+    } else {
+        set_chroma_ref_info(CHROMA_PART,
+                            luma->mi_row,
+                            luma->mi_col,
+                            index,
+                            luma->bsize,
+                            &chroma->chroma_ref_info,
+                            parent ? &parent->chroma_ref_info : NULL,
+                            parent ? parent->bsize : BLOCK_INVALID,
+                            parent ? parent->partition : PARTITION_NONE,
+                            cm->seq_params.subsampling_x,
+                            cm->seq_params.subsampling_y);
+    }
+    for (int i = 0; i < 4; i++) {
+        chroma->sub_tree[i] = svt_av2_sdp_build_chroma_ptree(cm, luma->sub_tree[i], chroma, i);
+    }
+    return chroma;
+}
+
 void svt_aom_encode_sb(SequenceControlSet* scs, PictureControlSet* pcs, EncDecContext* ctx, SuperBlock* sb_ptr,
-                       PC_TREE* pc_tree, PARTITION_TREE* ptree, int mi_row, int mi_col) {
+                       PC_TREE* pc_tree, PARTITION_TREE* ptree, const PARTITION_TREE* ptree_luma, int mi_row,
+                       int mi_col) {
     if (!pc_tree || mi_row >= pcs->ppcs->av1_cm->mi_rows || mi_col >= pcs->ppcs->av1_cm->mi_cols) {
         return;
     }
@@ -759,8 +818,13 @@ void svt_aom_encode_sb(SequenceControlSet* scs, PictureControlSet* pcs, EncDecCo
 
     MACROBLOCKD* const xd      = &ctx->md_ctx->av2x->e_mbd;
     const BLOCK_SIZE   subsize = get_partition_subsize(bsize, partition);
+    // SDP: the tree being encoded (set by the caller for the whole tree)
+    assert(xd->tree_type == pc_tree->tree_type);
+    const bool chroma_tree = pc_tree->tree_type == CHROMA_PART;
+    // SDP chroma tree: above 64x64 the partition is shared with the luma tree
+    const bool shared_node = chroma_tree && is_bsize_above_decoupled_thresh(bsize) && bsize > BLOCK_64X64;
 
-    if (pcs->cdf_ctrl.update_se && is_partition_point(bsize)) {
+    if (pcs->cdf_ctrl.update_se && is_partition_point(bsize) && !shared_node) {
         AV2_COMMON* const                 cm        = pcs->ppcs->av2_cm;
         const CommonModeInfoParams* const mi_params = &cm->mi_params;
 
@@ -770,7 +834,7 @@ void svt_aom_encode_sb(SequenceControlSet* scs, PictureControlSet* pcs, EncDecCo
                                (pc_tree->parent ? pc_tree->parent->region_type : INTRA_REGION),
                                /*allow_update_cdf=*/1,
                                mi_params,
-                               /*ptree_luma=*/NULL,
+                               ptree_luma,
                                &pc_tree->chroma_ref_info,
                                partition,
                                mi_row,
@@ -782,6 +846,9 @@ void svt_aom_encode_sb(SequenceControlSet* scs, PictureControlSet* pcs, EncDecCo
     if (partition == PARTITION_NONE) {
         update_b(pcs, ctx, pc_tree->blk_data, &ptree->blk_data, pc_tree);
     } else {
+        // SDP chroma tree: the children follow the luma children while the trees share the partitions
+        const bool track_ptree_luma = chroma_tree &&
+            is_luma_chroma_share_same_partition(CHROMA_PART, ptree_luma, bsize);
         // Recurse into whichever sub-blocks are populated for the CHOSEN partition.
         const int num_children = svt_aom_num_av2_partition_subblocks(partition);
         for (int i = 0; i < num_children; ++i) {
@@ -793,7 +860,15 @@ void svt_aom_encode_sb(SequenceControlSet* scs, PictureControlSet* pcs, EncDecCo
             if (!ptree->sub_tree[i]) {
                 ptree->sub_tree[i] = av2_alloc_ptree_node(ptree, i);
             }
-            svt_aom_encode_sb(scs, pcs, ctx, sb_ptr, child, ptree->sub_tree[i], child->mi_row, child->mi_col);
+            svt_aom_encode_sb(scs,
+                              pcs,
+                              ctx,
+                              sb_ptr,
+                              child,
+                              ptree->sub_tree[i],
+                              track_ptree_luma ? ptree_luma->sub_tree[i] : NULL,
+                              child->mi_row,
+                              child->mi_col);
         }
     }
 

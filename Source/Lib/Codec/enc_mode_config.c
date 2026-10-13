@@ -2183,8 +2183,8 @@ Input   : encoder mode and tune
 Output  : Pre-Analysis signal(s)
 ******************************************************/
 void svt_aom_sig_deriv_pre_analysis_scs(SequenceControlSet* scs, int8_t enc_mode) {
-    const bool allintra   = scs->allintra;
-    const bool rtc_tune   = scs->static_config.rtc;
+    const bool allintra                        = scs->allintra;
+    const bool rtc_tune                        = scs->static_config.rtc;
     uint8_t    ii_allowed                      = svt_aom_get_inter_intra_level(enc_mode);
     scs->seq_header.enable_interintra_compound = (ii_allowed && !allintra && !rtc_tune) ? 1 : 0;
 
@@ -3267,6 +3267,49 @@ void set_refinemv_ctrls(RefinemvCtrls* ctrls, uint8_t refinemv_level) {
     }
 }
 
+// SDP key frames with separate luma and chroma MD: the luma tree is searched first (luma only), then the chroma tree
+// (chroma only). Needs chroma_search_level > 0; 10-bit content is supported with full 10-bit MD only (hbd_md 1), as the
+// chroma-tree search currently has no 8-bit / 10-bit mixed path. If chroma_search_level = 0 the chroma tree follows the luma tree.
+// Note: The chroma_search_level = 0 is for testing the implementation correctness of two seperate trees only.
+bool svt_av2_sdp_split_md(const PictureControlSet* pcs) {
+    return is_sdp_enabled_in_keyframe(pcs->ppcs->av2_cm) && pcs->scs->sdp_ctrls.chroma_search_level > 0 &&
+        (pcs->scs->static_config.encoder_bit_depth == SVT_EIGHT_BIT || pcs->hbd_md == 1);
+}
+
+// SDP level per preset.
+uint8_t svt_aom_get_sdp_level(EncMode enc_mode) {
+    uint8_t sdp_level;
+    if (enc_mode <= ENC_M0) {
+        sdp_level = SDP_TEST_LEVEL;
+    } else {
+        sdp_level = 0;
+    }
+    return sdp_level;
+}
+
+void set_sdp_ctrls(SdpCtrls* ctrls, uint8_t sdp_level) {
+    switch (sdp_level) {
+    case 0:
+        ctrls->intra_sdp           = 0;
+        ctrls->ext_sdp             = 0;
+        ctrls->chroma_search_level = 0;
+        break;
+    case 1: // intra SDP, chroma tree follows the luma tree
+        ctrls->intra_sdp           = 1;
+        ctrls->ext_sdp             = 0;
+        ctrls->chroma_search_level = 0;
+        break;
+    case 2: // intra SDP with chroma-tree search
+        ctrls->intra_sdp           = 1;
+        ctrls->ext_sdp             = 0;
+        ctrls->chroma_search_level = 1;
+        break;
+    default:
+        assert(0);
+        break;
+    }
+}
+
 void svt_aom_set_cwp_controls(ModeDecisionContext* ctx, uint8_t cwp_level) {
     CwpCtrls* cwp_ctrls = &ctx->cwp_ctrls;
 
@@ -4257,40 +4300,40 @@ static void set_inter_intra_ctrls(ModeDecisionContext* ctx, uint8_t inter_intra_
 
     switch (inter_intra_level) {
     case 0:
-        ii_ctrls->enabled                         = 0;
-        ii_ctrls->max_ii_mode                     = II_DC_PRED;
-        ii_ctrls->enable_interintra_wedge         = 0;
-        ii_ctrls->wedge_test_best_reg_ii_only     = 0;
-        ii_ctrls->skip_ii_on_reg_th               = 0;
-        ii_ctrls->skip_ii_inj_level               = 0;
-        ii_ctrls->skip_wedge_search_th            = 0;
+        ii_ctrls->enabled                     = 0;
+        ii_ctrls->max_ii_mode                 = II_DC_PRED;
+        ii_ctrls->enable_interintra_wedge     = 0;
+        ii_ctrls->wedge_test_best_reg_ii_only = 0;
+        ii_ctrls->skip_ii_on_reg_th           = 0;
+        ii_ctrls->skip_ii_inj_level           = 0;
+        ii_ctrls->skip_wedge_search_th        = 0;
         break;
     case 1:
-        ii_ctrls->enabled                         = 1;
-        ii_ctrls->max_ii_mode                     = II_SMOOTH_PRED;
-        ii_ctrls->enable_interintra_wedge         = 1;
-        ii_ctrls->wedge_test_best_reg_ii_only     = 0;
-        ii_ctrls->skip_ii_on_reg_th               = 0;
-        ii_ctrls->skip_ii_inj_level               = 0;
-        ii_ctrls->skip_wedge_search_th            = 0;
+        ii_ctrls->enabled                     = 1;
+        ii_ctrls->max_ii_mode                 = II_SMOOTH_PRED;
+        ii_ctrls->enable_interintra_wedge     = 1;
+        ii_ctrls->wedge_test_best_reg_ii_only = 0;
+        ii_ctrls->skip_ii_on_reg_th           = 0;
+        ii_ctrls->skip_ii_inj_level           = 0;
+        ii_ctrls->skip_wedge_search_th        = 0;
         break;
     case 2:
-        ii_ctrls->enabled                         = 1;
-        ii_ctrls->max_ii_mode                     = II_H_PRED; // no smooth
-        ii_ctrls->enable_interintra_wedge         = 1;
-        ii_ctrls->wedge_test_best_reg_ii_only     = 1;
-        ii_ctrls->skip_ii_on_reg_th               = 60;
-        ii_ctrls->skip_ii_inj_level               = 2;
-        ii_ctrls->skip_wedge_search_th            = 100;
+        ii_ctrls->enabled                     = 1;
+        ii_ctrls->max_ii_mode                 = II_H_PRED; // no smooth
+        ii_ctrls->enable_interintra_wedge     = 1;
+        ii_ctrls->wedge_test_best_reg_ii_only = 1;
+        ii_ctrls->skip_ii_on_reg_th           = 60;
+        ii_ctrls->skip_ii_inj_level           = 2;
+        ii_ctrls->skip_wedge_search_th        = 100;
         break;
     case 3:
-        ii_ctrls->enabled                         = 1;
-        ii_ctrls->max_ii_mode                     = II_H_PRED; // no smooth
-        ii_ctrls->enable_interintra_wedge         = 1;
-        ii_ctrls->wedge_test_best_reg_ii_only     = 1;
-        ii_ctrls->skip_ii_on_reg_th               = 120;
-        ii_ctrls->skip_ii_inj_level               = 2;
-        ii_ctrls->skip_wedge_search_th            = 200;
+        ii_ctrls->enabled                     = 1;
+        ii_ctrls->max_ii_mode                 = II_H_PRED; // no smooth
+        ii_ctrls->enable_interintra_wedge     = 1;
+        ii_ctrls->wedge_test_best_reg_ii_only = 1;
+        ii_ctrls->skip_ii_on_reg_th           = 120;
+        ii_ctrls->skip_ii_inj_level           = 2;
+        ii_ctrls->skip_wedge_search_th        = 200;
         break;
     default:
         assert(0);
@@ -4349,131 +4392,131 @@ void svt_aom_set_dist_based_ref_pruning_controls(ModeDecisionContext* ctx, uint8
         ref_pruning_ctrls->enabled          = 1;
         ref_pruning_ctrls->reduce_comp_refs = 2;
 
-        ref_pruning_ctrls->max_dev_to_best[PA_ME_GROUP]         = (uint32_t)~0;
-        ref_pruning_ctrls->max_dev_to_best[UNI_3x3_GROUP]       = (uint32_t)~0;
-        ref_pruning_ctrls->max_dev_to_best[BI_3x3_GROUP]        = (uint32_t)~0;
-        ref_pruning_ctrls->max_dev_to_best[NEW_NEAR_GROUP]      = (uint32_t)~0;
-        ref_pruning_ctrls->max_dev_to_best[NEAR_GROUP]          = (uint32_t)~0;
-        ref_pruning_ctrls->max_dev_to_best[PRED_ME_GROUP]       = (uint32_t)~0;
-        ref_pruning_ctrls->max_dev_to_best[GLOBAL_GROUP]        = (uint32_t)~0;
-        ref_pruning_ctrls->max_dev_to_best[WARP_GROUP]          = (uint32_t)~0;
-        ref_pruning_ctrls->max_dev_to_best[INTER_INTRA_GROUP]   = (uint32_t)~0;
-        ref_pruning_ctrls->max_dev_to_best[INTER_COMP_GROUP]    = (uint32_t)~0;
-        ref_pruning_ctrls->max_dev_to_best[AMVD_GROUP]          = (uint32_t)~0;
-        ref_pruning_ctrls->max_dev_to_best[JMVD_GROUP]          = (uint32_t)~0;
-        ref_pruning_ctrls->max_dev_to_best[FLEX_MV_RES_GROUP]   = (uint32_t)~0;
-        ref_pruning_ctrls->max_dev_to_best[OPTFLOW_GROUP]       = (uint32_t)~0;
+        ref_pruning_ctrls->max_dev_to_best[PA_ME_GROUP]       = (uint32_t)~0;
+        ref_pruning_ctrls->max_dev_to_best[UNI_3x3_GROUP]     = (uint32_t)~0;
+        ref_pruning_ctrls->max_dev_to_best[BI_3x3_GROUP]      = (uint32_t)~0;
+        ref_pruning_ctrls->max_dev_to_best[NEW_NEAR_GROUP]    = (uint32_t)~0;
+        ref_pruning_ctrls->max_dev_to_best[NEAR_GROUP]        = (uint32_t)~0;
+        ref_pruning_ctrls->max_dev_to_best[PRED_ME_GROUP]     = (uint32_t)~0;
+        ref_pruning_ctrls->max_dev_to_best[GLOBAL_GROUP]      = (uint32_t)~0;
+        ref_pruning_ctrls->max_dev_to_best[WARP_GROUP]        = (uint32_t)~0;
+        ref_pruning_ctrls->max_dev_to_best[INTER_INTRA_GROUP] = (uint32_t)~0;
+        ref_pruning_ctrls->max_dev_to_best[INTER_COMP_GROUP]  = (uint32_t)~0;
+        ref_pruning_ctrls->max_dev_to_best[AMVD_GROUP]        = (uint32_t)~0;
+        ref_pruning_ctrls->max_dev_to_best[JMVD_GROUP]        = (uint32_t)~0;
+        ref_pruning_ctrls->max_dev_to_best[FLEX_MV_RES_GROUP] = (uint32_t)~0;
+        ref_pruning_ctrls->max_dev_to_best[OPTFLOW_GROUP]     = (uint32_t)~0;
 
         ref_pruning_ctrls->use_tpl_info_offset      = 0;
         ref_pruning_ctrls->check_closest_multiplier = 0;
 
-        ref_pruning_ctrls->closest_refs[PA_ME_GROUP]         = 1;
-        ref_pruning_ctrls->closest_refs[UNI_3x3_GROUP]       = 1;
-        ref_pruning_ctrls->closest_refs[BI_3x3_GROUP]        = 1;
-        ref_pruning_ctrls->closest_refs[NEW_NEAR_GROUP]      = 1;
-        ref_pruning_ctrls->closest_refs[NEAR_GROUP]          = 1;
-        ref_pruning_ctrls->closest_refs[PRED_ME_GROUP]       = 1;
-        ref_pruning_ctrls->closest_refs[GLOBAL_GROUP]        = 1;
-        ref_pruning_ctrls->closest_refs[WARP_GROUP]          = 1;
-        ref_pruning_ctrls->closest_refs[INTER_INTRA_GROUP]   = 1;
-        ref_pruning_ctrls->closest_refs[INTER_COMP_GROUP]    = 1;
-        ref_pruning_ctrls->closest_refs[AMVD_GROUP]          = 1;
-        ref_pruning_ctrls->closest_refs[JMVD_GROUP]          = 1;
-        ref_pruning_ctrls->closest_refs[FLEX_MV_RES_GROUP]   = 1;
-        ref_pruning_ctrls->closest_refs[OPTFLOW_GROUP]       = 1;
+        ref_pruning_ctrls->closest_refs[PA_ME_GROUP]       = 1;
+        ref_pruning_ctrls->closest_refs[UNI_3x3_GROUP]     = 1;
+        ref_pruning_ctrls->closest_refs[BI_3x3_GROUP]      = 1;
+        ref_pruning_ctrls->closest_refs[NEW_NEAR_GROUP]    = 1;
+        ref_pruning_ctrls->closest_refs[NEAR_GROUP]        = 1;
+        ref_pruning_ctrls->closest_refs[PRED_ME_GROUP]     = 1;
+        ref_pruning_ctrls->closest_refs[GLOBAL_GROUP]      = 1;
+        ref_pruning_ctrls->closest_refs[WARP_GROUP]        = 1;
+        ref_pruning_ctrls->closest_refs[INTER_INTRA_GROUP] = 1;
+        ref_pruning_ctrls->closest_refs[INTER_COMP_GROUP]  = 1;
+        ref_pruning_ctrls->closest_refs[AMVD_GROUP]        = 1;
+        ref_pruning_ctrls->closest_refs[JMVD_GROUP]        = 1;
+        ref_pruning_ctrls->closest_refs[FLEX_MV_RES_GROUP] = 1;
+        ref_pruning_ctrls->closest_refs[OPTFLOW_GROUP]     = 1;
         break;
     case 2:
         ref_pruning_ctrls->enabled          = 1;
         ref_pruning_ctrls->reduce_comp_refs = 2;
 
-        ref_pruning_ctrls->max_dev_to_best[PA_ME_GROUP]         = 60;
-        ref_pruning_ctrls->max_dev_to_best[UNI_3x3_GROUP]       = 30;
-        ref_pruning_ctrls->max_dev_to_best[BI_3x3_GROUP]        = 30;
-        ref_pruning_ctrls->max_dev_to_best[NEW_NEAR_GROUP]      = 60;
-        ref_pruning_ctrls->max_dev_to_best[NEAR_GROUP]          = 60;
-        ref_pruning_ctrls->max_dev_to_best[PRED_ME_GROUP]       = 60;
-        ref_pruning_ctrls->max_dev_to_best[GLOBAL_GROUP]        = (uint32_t)~0;
-        ref_pruning_ctrls->max_dev_to_best[WARP_GROUP]          = 60;
-        ref_pruning_ctrls->max_dev_to_best[INTER_INTRA_GROUP]   = 30;
-        ref_pruning_ctrls->max_dev_to_best[INTER_COMP_GROUP]    = 30;
-        ref_pruning_ctrls->max_dev_to_best[AMVD_GROUP]          = 30;
-        ref_pruning_ctrls->max_dev_to_best[JMVD_GROUP]          = 30;
-        ref_pruning_ctrls->max_dev_to_best[FLEX_MV_RES_GROUP]   = 30;
-        ref_pruning_ctrls->max_dev_to_best[OPTFLOW_GROUP]       = (uint32_t)~0;
+        ref_pruning_ctrls->max_dev_to_best[PA_ME_GROUP]       = 60;
+        ref_pruning_ctrls->max_dev_to_best[UNI_3x3_GROUP]     = 30;
+        ref_pruning_ctrls->max_dev_to_best[BI_3x3_GROUP]      = 30;
+        ref_pruning_ctrls->max_dev_to_best[NEW_NEAR_GROUP]    = 60;
+        ref_pruning_ctrls->max_dev_to_best[NEAR_GROUP]        = 60;
+        ref_pruning_ctrls->max_dev_to_best[PRED_ME_GROUP]     = 60;
+        ref_pruning_ctrls->max_dev_to_best[GLOBAL_GROUP]      = (uint32_t)~0;
+        ref_pruning_ctrls->max_dev_to_best[WARP_GROUP]        = 60;
+        ref_pruning_ctrls->max_dev_to_best[INTER_INTRA_GROUP] = 30;
+        ref_pruning_ctrls->max_dev_to_best[INTER_COMP_GROUP]  = 30;
+        ref_pruning_ctrls->max_dev_to_best[AMVD_GROUP]        = 30;
+        ref_pruning_ctrls->max_dev_to_best[JMVD_GROUP]        = 30;
+        ref_pruning_ctrls->max_dev_to_best[FLEX_MV_RES_GROUP] = 30;
+        ref_pruning_ctrls->max_dev_to_best[OPTFLOW_GROUP]     = (uint32_t)~0;
 
         ref_pruning_ctrls->use_tpl_info_offset      = 0;
         ref_pruning_ctrls->check_closest_multiplier = 0;
 
-        ref_pruning_ctrls->closest_refs[PA_ME_GROUP]         = 1;
-        ref_pruning_ctrls->closest_refs[UNI_3x3_GROUP]       = 1;
-        ref_pruning_ctrls->closest_refs[BI_3x3_GROUP]        = 1;
-        ref_pruning_ctrls->closest_refs[NEW_NEAR_GROUP]      = 1;
-        ref_pruning_ctrls->closest_refs[NEAR_GROUP]          = 1;
-        ref_pruning_ctrls->closest_refs[PRED_ME_GROUP]       = 1;
-        ref_pruning_ctrls->closest_refs[GLOBAL_GROUP]        = 1;
-        ref_pruning_ctrls->closest_refs[WARP_GROUP]          = 1;
-        ref_pruning_ctrls->closest_refs[INTER_INTRA_GROUP]   = 1;
-        ref_pruning_ctrls->closest_refs[INTER_COMP_GROUP]    = 1;
-        ref_pruning_ctrls->closest_refs[AMVD_GROUP]          = 1;
-        ref_pruning_ctrls->closest_refs[JMVD_GROUP]          = 1;
-        ref_pruning_ctrls->closest_refs[FLEX_MV_RES_GROUP]   = 1;
-        ref_pruning_ctrls->closest_refs[OPTFLOW_GROUP]       = 1;
+        ref_pruning_ctrls->closest_refs[PA_ME_GROUP]       = 1;
+        ref_pruning_ctrls->closest_refs[UNI_3x3_GROUP]     = 1;
+        ref_pruning_ctrls->closest_refs[BI_3x3_GROUP]      = 1;
+        ref_pruning_ctrls->closest_refs[NEW_NEAR_GROUP]    = 1;
+        ref_pruning_ctrls->closest_refs[NEAR_GROUP]        = 1;
+        ref_pruning_ctrls->closest_refs[PRED_ME_GROUP]     = 1;
+        ref_pruning_ctrls->closest_refs[GLOBAL_GROUP]      = 1;
+        ref_pruning_ctrls->closest_refs[WARP_GROUP]        = 1;
+        ref_pruning_ctrls->closest_refs[INTER_INTRA_GROUP] = 1;
+        ref_pruning_ctrls->closest_refs[INTER_COMP_GROUP]  = 1;
+        ref_pruning_ctrls->closest_refs[AMVD_GROUP]        = 1;
+        ref_pruning_ctrls->closest_refs[JMVD_GROUP]        = 1;
+        ref_pruning_ctrls->closest_refs[FLEX_MV_RES_GROUP] = 1;
+        ref_pruning_ctrls->closest_refs[OPTFLOW_GROUP]     = 1;
         break;
     case 3:
-        ref_pruning_ctrls->enabled                              = 1;
-        ref_pruning_ctrls->reduce_comp_refs                     = 2;
+        ref_pruning_ctrls->enabled          = 1;
+        ref_pruning_ctrls->reduce_comp_refs = 2;
 
-        ref_pruning_ctrls->max_dev_to_best[PA_ME_GROUP]         = 30;
-        ref_pruning_ctrls->max_dev_to_best[UNI_3x3_GROUP]       = 0;
-        ref_pruning_ctrls->max_dev_to_best[BI_3x3_GROUP]        = 30;
-        ref_pruning_ctrls->max_dev_to_best[NEW_NEAR_GROUP]      = 30;
-        ref_pruning_ctrls->max_dev_to_best[NEAR_GROUP]          = 30;
-        ref_pruning_ctrls->max_dev_to_best[PRED_ME_GROUP]       = 60;
-        ref_pruning_ctrls->max_dev_to_best[GLOBAL_GROUP]        = (uint32_t)~0;
-        ref_pruning_ctrls->max_dev_to_best[WARP_GROUP]          = 30;
-        ref_pruning_ctrls->max_dev_to_best[INTER_INTRA_GROUP]   = 0;
-        ref_pruning_ctrls->max_dev_to_best[INTER_COMP_GROUP]    = 0;
-        ref_pruning_ctrls->max_dev_to_best[AMVD_GROUP]          = 0;
-        ref_pruning_ctrls->max_dev_to_best[JMVD_GROUP]          = 0;
-        ref_pruning_ctrls->max_dev_to_best[FLEX_MV_RES_GROUP]   = 30;
-        ref_pruning_ctrls->max_dev_to_best[OPTFLOW_GROUP]       = (uint32_t)~0;
+        ref_pruning_ctrls->max_dev_to_best[PA_ME_GROUP]       = 30;
+        ref_pruning_ctrls->max_dev_to_best[UNI_3x3_GROUP]     = 0;
+        ref_pruning_ctrls->max_dev_to_best[BI_3x3_GROUP]      = 30;
+        ref_pruning_ctrls->max_dev_to_best[NEW_NEAR_GROUP]    = 30;
+        ref_pruning_ctrls->max_dev_to_best[NEAR_GROUP]        = 30;
+        ref_pruning_ctrls->max_dev_to_best[PRED_ME_GROUP]     = 60;
+        ref_pruning_ctrls->max_dev_to_best[GLOBAL_GROUP]      = (uint32_t)~0;
+        ref_pruning_ctrls->max_dev_to_best[WARP_GROUP]        = 30;
+        ref_pruning_ctrls->max_dev_to_best[INTER_INTRA_GROUP] = 0;
+        ref_pruning_ctrls->max_dev_to_best[INTER_COMP_GROUP]  = 0;
+        ref_pruning_ctrls->max_dev_to_best[AMVD_GROUP]        = 0;
+        ref_pruning_ctrls->max_dev_to_best[JMVD_GROUP]        = 0;
+        ref_pruning_ctrls->max_dev_to_best[FLEX_MV_RES_GROUP] = 30;
+        ref_pruning_ctrls->max_dev_to_best[OPTFLOW_GROUP]     = (uint32_t)~0;
 
         ref_pruning_ctrls->use_tpl_info_offset      = 20;
         ref_pruning_ctrls->check_closest_multiplier = 1;
 
-        ref_pruning_ctrls->closest_refs[PA_ME_GROUP]         = 1;
-        ref_pruning_ctrls->closest_refs[UNI_3x3_GROUP]       = 1;
-        ref_pruning_ctrls->closest_refs[BI_3x3_GROUP]        = 1;
-        ref_pruning_ctrls->closest_refs[NEW_NEAR_GROUP]      = 1;
-        ref_pruning_ctrls->closest_refs[NEAR_GROUP]          = 1;
-        ref_pruning_ctrls->closest_refs[PRED_ME_GROUP]       = 1;
-        ref_pruning_ctrls->closest_refs[GLOBAL_GROUP]        = 1;
-        ref_pruning_ctrls->closest_refs[WARP_GROUP]          = 1;
-        ref_pruning_ctrls->closest_refs[INTER_INTRA_GROUP]   = 1;
-        ref_pruning_ctrls->closest_refs[INTER_COMP_GROUP]    = 1;
-        ref_pruning_ctrls->closest_refs[AMVD_GROUP]          = 1;
-        ref_pruning_ctrls->closest_refs[JMVD_GROUP]          = 1;
-        ref_pruning_ctrls->closest_refs[FLEX_MV_RES_GROUP]   = 1;
-        ref_pruning_ctrls->closest_refs[OPTFLOW_GROUP]       = 1;
+        ref_pruning_ctrls->closest_refs[PA_ME_GROUP]       = 1;
+        ref_pruning_ctrls->closest_refs[UNI_3x3_GROUP]     = 1;
+        ref_pruning_ctrls->closest_refs[BI_3x3_GROUP]      = 1;
+        ref_pruning_ctrls->closest_refs[NEW_NEAR_GROUP]    = 1;
+        ref_pruning_ctrls->closest_refs[NEAR_GROUP]        = 1;
+        ref_pruning_ctrls->closest_refs[PRED_ME_GROUP]     = 1;
+        ref_pruning_ctrls->closest_refs[GLOBAL_GROUP]      = 1;
+        ref_pruning_ctrls->closest_refs[WARP_GROUP]        = 1;
+        ref_pruning_ctrls->closest_refs[INTER_INTRA_GROUP] = 1;
+        ref_pruning_ctrls->closest_refs[INTER_COMP_GROUP]  = 1;
+        ref_pruning_ctrls->closest_refs[AMVD_GROUP]        = 1;
+        ref_pruning_ctrls->closest_refs[JMVD_GROUP]        = 1;
+        ref_pruning_ctrls->closest_refs[FLEX_MV_RES_GROUP] = 1;
+        ref_pruning_ctrls->closest_refs[OPTFLOW_GROUP]     = 1;
         break;
     case 4:
         ref_pruning_ctrls->enabled          = 1;
         ref_pruning_ctrls->reduce_comp_refs = 2;
 
-        ref_pruning_ctrls->max_dev_to_best[PA_ME_GROUP]         = 0;
-        ref_pruning_ctrls->max_dev_to_best[UNI_3x3_GROUP]       = 0;
-        ref_pruning_ctrls->max_dev_to_best[BI_3x3_GROUP]        = 0;
-        ref_pruning_ctrls->max_dev_to_best[NEW_NEAR_GROUP]      = 0;
-        ref_pruning_ctrls->max_dev_to_best[NEAR_GROUP]          = 0;
-        ref_pruning_ctrls->max_dev_to_best[PRED_ME_GROUP]       = 0;
-        ref_pruning_ctrls->max_dev_to_best[GLOBAL_GROUP]        = 0;
-        ref_pruning_ctrls->max_dev_to_best[WARP_GROUP]          = 0;
-        ref_pruning_ctrls->max_dev_to_best[INTER_INTRA_GROUP]   = 0;
-        ref_pruning_ctrls->max_dev_to_best[INTER_COMP_GROUP]    = 0;
-        ref_pruning_ctrls->max_dev_to_best[AMVD_GROUP]          = 0;
-        ref_pruning_ctrls->max_dev_to_best[JMVD_GROUP]          = 0;
-        ref_pruning_ctrls->max_dev_to_best[FLEX_MV_RES_GROUP]   = 0;
-        ref_pruning_ctrls->max_dev_to_best[OPTFLOW_GROUP]       = 0;
+        ref_pruning_ctrls->max_dev_to_best[PA_ME_GROUP]       = 0;
+        ref_pruning_ctrls->max_dev_to_best[UNI_3x3_GROUP]     = 0;
+        ref_pruning_ctrls->max_dev_to_best[BI_3x3_GROUP]      = 0;
+        ref_pruning_ctrls->max_dev_to_best[NEW_NEAR_GROUP]    = 0;
+        ref_pruning_ctrls->max_dev_to_best[NEAR_GROUP]        = 0;
+        ref_pruning_ctrls->max_dev_to_best[PRED_ME_GROUP]     = 0;
+        ref_pruning_ctrls->max_dev_to_best[GLOBAL_GROUP]      = 0;
+        ref_pruning_ctrls->max_dev_to_best[WARP_GROUP]        = 0;
+        ref_pruning_ctrls->max_dev_to_best[INTER_INTRA_GROUP] = 0;
+        ref_pruning_ctrls->max_dev_to_best[INTER_COMP_GROUP]  = 0;
+        ref_pruning_ctrls->max_dev_to_best[AMVD_GROUP]        = 0;
+        ref_pruning_ctrls->max_dev_to_best[JMVD_GROUP]        = 0;
+        ref_pruning_ctrls->max_dev_to_best[FLEX_MV_RES_GROUP] = 0;
+        ref_pruning_ctrls->max_dev_to_best[OPTFLOW_GROUP]     = 0;
 
         ref_pruning_ctrls->use_tpl_info_offset      = 20;
         ref_pruning_ctrls->check_closest_multiplier = 1;
@@ -5188,184 +5231,184 @@ int get_partition_level_allintra(EncMode enc_mode) {
 void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
     switch (partition_level) {
     case 0:
-        ctrls->use_sq_only                   = 1;
-        ctrls->enable_3way_parts             = 0;
-        ctrls->enable_4way_parts             = 0;
-        ctrls->enable_4xN_blocks             = 0;
-        ctrls->max_pb_aspect_ratio           = 4;
-        ctrls->bslice_4xN_level              = 0;
-        ctrls->current_depth_split_cost_th   = 50;
-        ctrls->current_depth_early_exit_th   = 0;
-        ctrls->parent_depth_split_cost_th    = 50;
-        ctrls->parent_depth_early_exit_th    = 0;
-        ctrls->H_vs_V_split_rate_th          = 0;
-        ctrls->ext_part_rate_th              = 0;
-        ctrls->prune_ext_part_none           = 0;
+        ctrls->use_sq_only                     = 1;
+        ctrls->enable_3way_parts               = 0;
+        ctrls->enable_4way_parts               = 0;
+        ctrls->enable_4xN_blocks               = 0;
+        ctrls->max_pb_aspect_ratio             = 4;
+        ctrls->bslice_4xN_level                = 0;
+        ctrls->current_depth_split_cost_th     = 50;
+        ctrls->current_depth_early_exit_th     = 0;
+        ctrls->parent_depth_split_cost_th      = 50;
+        ctrls->parent_depth_early_exit_th      = 0;
+        ctrls->H_vs_V_split_rate_th            = 0;
+        ctrls->ext_part_rate_th                = 0;
+        ctrls->prune_ext_part_none             = 0;
         ctrls->prune_part_4b_with_part_4a      = 0;
         ctrls->prune_4b_cost_th                = 0;
         ctrls->prune_part_4_with_part_3        = 0;
         ctrls->uneven_4way_recur_depth_level   = 0;
         ctrls->skip_4way_top_layer             = 0;
         ctrls->prune_4way_with_boundary        = 0;
-        ctrls->reuse_prev_partition          = 0;
+        ctrls->reuse_prev_partition            = 0;
         ctrls->adaptive_partition_search_order = 0;
-        ctrls->prune_ext_part_rect           = 0;
+        ctrls->prune_ext_part_rect             = 0;
         ctrls->ext_recur_depth_level           = 0;
-        ctrls->dist_exit_th                  = 2;
-        ctrls->rate_exit_th                  = 2500;
-        ctrls->use_split_only                = 1;
-        ctrls->part_rate_vs_none_rate_th     = 200;
-        ctrls->part_rate_vs_none_rate_th_tip = 15;
+        ctrls->dist_exit_th                    = 2;
+        ctrls->rate_exit_th                    = 2500;
+        ctrls->use_split_only                  = 1;
+        ctrls->part_rate_vs_none_rate_th       = 200;
+        ctrls->part_rate_vs_none_rate_th_tip   = 15;
         break;
     case 1:
-        ctrls->use_sq_only                   = 0;
-        ctrls->enable_3way_parts             = 1;
+        ctrls->use_sq_only                     = 0;
+        ctrls->enable_3way_parts               = 1;
         ctrls->enable_4way_parts               = 1;
-        ctrls->enable_4xN_blocks             = 1;
+        ctrls->enable_4xN_blocks               = 1;
         ctrls->max_pb_aspect_ratio             = 8;
-        ctrls->bslice_4xN_level              = 1;
+        ctrls->bslice_4xN_level                = 1;
         ctrls->current_depth_split_cost_th     = 0;
-        ctrls->current_depth_early_exit_th   = 0;
+        ctrls->current_depth_early_exit_th     = 0;
         ctrls->parent_depth_split_cost_th      = 0;
-        ctrls->parent_depth_early_exit_th    = 0;
-        ctrls->H_vs_V_split_rate_th          = 0;
-        ctrls->ext_part_rate_th              = 0;
-        ctrls->prune_ext_part_none           = 0;
+        ctrls->parent_depth_early_exit_th      = 0;
+        ctrls->H_vs_V_split_rate_th            = 0;
+        ctrls->ext_part_rate_th                = 0;
+        ctrls->prune_ext_part_none             = 0;
         ctrls->prune_part_4b_with_part_4a      = 0;
         ctrls->prune_4b_cost_th                = 0;
         ctrls->prune_part_4_with_part_3        = 0;
         ctrls->uneven_4way_recur_depth_level   = 0;
         ctrls->skip_4way_top_layer             = 0;
         ctrls->prune_4way_with_boundary        = 0;
-        ctrls->reuse_prev_partition          = 0;
+        ctrls->reuse_prev_partition            = 0;
         ctrls->adaptive_partition_search_order = 0;
-        ctrls->prune_ext_part_rect           = 0;
+        ctrls->prune_ext_part_rect             = 0;
         ctrls->ext_recur_depth_level           = 0;
-        ctrls->dist_exit_th                  = 0;
-        ctrls->rate_exit_th                  = 0;
-        ctrls->use_split_only                = 0;
-        ctrls->part_rate_vs_none_rate_th     = 0;
-        ctrls->part_rate_vs_none_rate_th_tip = 0;
+        ctrls->dist_exit_th                    = 0;
+        ctrls->rate_exit_th                    = 0;
+        ctrls->use_split_only                  = 0;
+        ctrls->part_rate_vs_none_rate_th       = 0;
+        ctrls->part_rate_vs_none_rate_th_tip   = 0;
         break;
     case 2:
-        ctrls->use_sq_only                   = 0;
-        ctrls->enable_3way_parts             = 1;
+        ctrls->use_sq_only                     = 0;
+        ctrls->enable_3way_parts               = 1;
         ctrls->enable_4way_parts               = 1;
-        ctrls->enable_4xN_blocks             = 1;
-        ctrls->max_pb_aspect_ratio           = 8;
-        ctrls->bslice_4xN_level              = 2;
-        ctrls->current_depth_split_cost_th   = 50;
-        ctrls->current_depth_early_exit_th   = 0;
-        ctrls->parent_depth_split_cost_th    = 100;
-        ctrls->parent_depth_early_exit_th    = 0;
-        ctrls->H_vs_V_split_rate_th          = 20;
-        ctrls->ext_part_rate_th              = 10;
-        ctrls->prune_ext_part_none           = 1;
+        ctrls->enable_4xN_blocks               = 1;
+        ctrls->max_pb_aspect_ratio             = 8;
+        ctrls->bslice_4xN_level                = 2;
+        ctrls->current_depth_split_cost_th     = 50;
+        ctrls->current_depth_early_exit_th     = 0;
+        ctrls->parent_depth_split_cost_th      = 100;
+        ctrls->parent_depth_early_exit_th      = 0;
+        ctrls->H_vs_V_split_rate_th            = 20;
+        ctrls->ext_part_rate_th                = 10;
+        ctrls->prune_ext_part_none             = 1;
         ctrls->prune_part_4b_with_part_4a      = 1;
         ctrls->prune_4b_cost_th                = 50;
         ctrls->prune_part_4_with_part_3        = 1;
         ctrls->uneven_4way_recur_depth_level   = 1;
         ctrls->skip_4way_top_layer             = 1;
         ctrls->prune_4way_with_boundary        = 1;
-        ctrls->reuse_prev_partition          = 1;
+        ctrls->reuse_prev_partition            = 1;
         ctrls->adaptive_partition_search_order = 1;
-        ctrls->prune_ext_part_rect           = 1;
+        ctrls->prune_ext_part_rect             = 1;
         ctrls->ext_recur_depth_level           = 1;
-        ctrls->dist_exit_th                  = 150;
-        ctrls->rate_exit_th                  = 2500;
-        ctrls->use_split_only                = 1;
-        ctrls->part_rate_vs_none_rate_th     = 200;
-        ctrls->part_rate_vs_none_rate_th_tip = 0;
+        ctrls->dist_exit_th                    = 150;
+        ctrls->rate_exit_th                    = 2500;
+        ctrls->use_split_only                  = 1;
+        ctrls->part_rate_vs_none_rate_th       = 200;
+        ctrls->part_rate_vs_none_rate_th_tip   = 0;
         break;
     case 3:
-        ctrls->use_sq_only                   = 0;
-        ctrls->enable_3way_parts             = 0;
-        ctrls->enable_4way_parts             = 0;
-        ctrls->enable_4xN_blocks             = 1;
-        ctrls->max_pb_aspect_ratio           = 4;
-        ctrls->bslice_4xN_level              = 2;
-        ctrls->current_depth_split_cost_th   = 50;
-        ctrls->current_depth_early_exit_th   = 0;
-        ctrls->parent_depth_split_cost_th    = 100;
-        ctrls->parent_depth_early_exit_th    = 0;
-        ctrls->H_vs_V_split_rate_th          = 40;
-        ctrls->ext_part_rate_th              = 10;
-        ctrls->prune_ext_part_none           = 1;
+        ctrls->use_sq_only                     = 0;
+        ctrls->enable_3way_parts               = 0;
+        ctrls->enable_4way_parts               = 0;
+        ctrls->enable_4xN_blocks               = 1;
+        ctrls->max_pb_aspect_ratio             = 4;
+        ctrls->bslice_4xN_level                = 2;
+        ctrls->current_depth_split_cost_th     = 50;
+        ctrls->current_depth_early_exit_th     = 0;
+        ctrls->parent_depth_split_cost_th      = 100;
+        ctrls->parent_depth_early_exit_th      = 0;
+        ctrls->H_vs_V_split_rate_th            = 40;
+        ctrls->ext_part_rate_th                = 10;
+        ctrls->prune_ext_part_none             = 1;
         ctrls->prune_part_4b_with_part_4a      = 1;
         ctrls->prune_4b_cost_th                = 50;
         ctrls->prune_part_4_with_part_3        = 1;
         ctrls->uneven_4way_recur_depth_level   = 1;
         ctrls->skip_4way_top_layer             = 1;
         ctrls->prune_4way_with_boundary        = 1;
-        ctrls->reuse_prev_partition          = 1;
+        ctrls->reuse_prev_partition            = 1;
         ctrls->adaptive_partition_search_order = 1;
         ctrls->prune_ext_part_rect             = 1;
         ctrls->ext_recur_depth_level           = 1;
-        ctrls->dist_exit_th                  = 150;
-        ctrls->rate_exit_th                  = 2500;
-        ctrls->use_split_only                = 1;
-        ctrls->part_rate_vs_none_rate_th     = 200;
-        ctrls->part_rate_vs_none_rate_th_tip = 15;
+        ctrls->dist_exit_th                    = 150;
+        ctrls->rate_exit_th                    = 2500;
+        ctrls->use_split_only                  = 1;
+        ctrls->part_rate_vs_none_rate_th       = 200;
+        ctrls->part_rate_vs_none_rate_th_tip   = 15;
         break;
     case 4:
-        ctrls->use_sq_only                   = 0;
-        ctrls->enable_3way_parts             = 0;
-        ctrls->enable_4way_parts             = 0;
-        ctrls->enable_4xN_blocks             = 1;
-        ctrls->max_pb_aspect_ratio           = 4;
-        ctrls->bslice_4xN_level              = 2;
-        ctrls->current_depth_split_cost_th   = 50;
-        ctrls->current_depth_early_exit_th   = 0;
-        ctrls->parent_depth_split_cost_th    = 50;
-        ctrls->parent_depth_early_exit_th    = 0;
-        ctrls->H_vs_V_split_rate_th          = 75;
-        ctrls->ext_part_rate_th              = 10;
-        ctrls->prune_ext_part_none           = 1;
+        ctrls->use_sq_only                     = 0;
+        ctrls->enable_3way_parts               = 0;
+        ctrls->enable_4way_parts               = 0;
+        ctrls->enable_4xN_blocks               = 1;
+        ctrls->max_pb_aspect_ratio             = 4;
+        ctrls->bslice_4xN_level                = 2;
+        ctrls->current_depth_split_cost_th     = 50;
+        ctrls->current_depth_early_exit_th     = 0;
+        ctrls->parent_depth_split_cost_th      = 50;
+        ctrls->parent_depth_early_exit_th      = 0;
+        ctrls->H_vs_V_split_rate_th            = 75;
+        ctrls->ext_part_rate_th                = 10;
+        ctrls->prune_ext_part_none             = 1;
         ctrls->prune_part_4b_with_part_4a      = 1;
         ctrls->prune_4b_cost_th                = 50;
         ctrls->prune_part_4_with_part_3        = 1;
         ctrls->uneven_4way_recur_depth_level   = 1;
         ctrls->skip_4way_top_layer             = 1;
         ctrls->prune_4way_with_boundary        = 1;
-        ctrls->reuse_prev_partition          = 1;
+        ctrls->reuse_prev_partition            = 1;
         ctrls->adaptive_partition_search_order = 1;
         ctrls->prune_ext_part_rect             = 1;
         ctrls->ext_recur_depth_level           = 1;
-        ctrls->dist_exit_th                  = 300;
-        ctrls->rate_exit_th                  = 3000;
-        ctrls->use_split_only                = 1;
-        ctrls->part_rate_vs_none_rate_th     = 200;
-        ctrls->part_rate_vs_none_rate_th_tip = 15;
+        ctrls->dist_exit_th                    = 300;
+        ctrls->rate_exit_th                    = 3000;
+        ctrls->use_split_only                  = 1;
+        ctrls->part_rate_vs_none_rate_th       = 200;
+        ctrls->part_rate_vs_none_rate_th_tip   = 15;
         break;
     case 5:
-        ctrls->use_sq_only                   = 0;
-        ctrls->enable_3way_parts             = 0;
-        ctrls->enable_4way_parts             = 0;
-        ctrls->enable_4xN_blocks             = 1;
-        ctrls->max_pb_aspect_ratio           = 4;
-        ctrls->bslice_4xN_level              = 2;
-        ctrls->current_depth_split_cost_th   = 50;
-        ctrls->current_depth_early_exit_th   = 0;
-        ctrls->parent_depth_split_cost_th    = 50;
-        ctrls->parent_depth_early_exit_th    = 0;
-        ctrls->H_vs_V_split_rate_th          = 90;
-        ctrls->ext_part_rate_th              = 10;
-        ctrls->prune_ext_part_none           = 1;
+        ctrls->use_sq_only                     = 0;
+        ctrls->enable_3way_parts               = 0;
+        ctrls->enable_4way_parts               = 0;
+        ctrls->enable_4xN_blocks               = 1;
+        ctrls->max_pb_aspect_ratio             = 4;
+        ctrls->bslice_4xN_level                = 2;
+        ctrls->current_depth_split_cost_th     = 50;
+        ctrls->current_depth_early_exit_th     = 0;
+        ctrls->parent_depth_split_cost_th      = 50;
+        ctrls->parent_depth_early_exit_th      = 0;
+        ctrls->H_vs_V_split_rate_th            = 90;
+        ctrls->ext_part_rate_th                = 10;
+        ctrls->prune_ext_part_none             = 1;
         ctrls->prune_part_4b_with_part_4a      = 1;
         ctrls->prune_4b_cost_th                = 50;
         ctrls->prune_part_4_with_part_3        = 1;
         ctrls->uneven_4way_recur_depth_level   = 1;
         ctrls->skip_4way_top_layer             = 1;
         ctrls->prune_4way_with_boundary        = 1;
-        ctrls->reuse_prev_partition          = 1;
+        ctrls->reuse_prev_partition            = 1;
         ctrls->adaptive_partition_search_order = 1;
         ctrls->prune_ext_part_rect             = 1;
         ctrls->ext_recur_depth_level           = 1;
-        ctrls->dist_exit_th                  = 300;
-        ctrls->rate_exit_th                  = 3000;
-        ctrls->use_split_only                = 1;
-        ctrls->part_rate_vs_none_rate_th     = 200;
-        ctrls->part_rate_vs_none_rate_th_tip = 15;
+        ctrls->dist_exit_th                    = 300;
+        ctrls->rate_exit_th                    = 3000;
+        ctrls->use_split_only                  = 1;
+        ctrls->part_rate_vs_none_rate_th       = 200;
+        ctrls->part_rate_vs_none_rate_th_tip   = 15;
         break;
     default:
         assert(0);
@@ -5448,6 +5491,13 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
     set_txs_controls(pcs, ctx, pd_pass == PD_PASS_0 ? 0 : pcs->txs_level);
 
     ctx->md_allow_intrabc = pd_pass == PD_PASS_0 ? 0 : pcs->ppcs->av2_cm->features.allow_intrabc;
+    // SDP key frames with the chroma tree following the luma tree: the chroma of an IntraBC block could not be
+    // coded, so IntraBC is not searched.
+    // With separate trees IntraBC is searched in the luma tree only (the chroma
+    // tree has no IntraBC).
+    if (is_sdp_enabled_in_keyframe(pcs->ppcs->av2_cm) && !svt_av2_sdp_split_md(pcs)) {
+        ctx->md_allow_intrabc = 0;
+    }
     ctx->md_palette_level = pd_pass == PD_PASS_0 ? 0 : pcs->ppcs->palette_level;
 
     uint8_t pf_level = 1;
@@ -5550,6 +5600,13 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
     set_txs_controls(pcs, ctx, pd_pass == PD_PASS_0 ? 0 : pcs->txs_level);
 
     ctx->md_allow_intrabc = ctx->pd_pass == PD_PASS_0 ? 0 : pcs->ppcs->av2_cm->features.allow_intrabc;
+    // SDP key frames with the chroma tree following the luma tree: the chroma of an IntraBC block could not be
+    // coded, so IntraBC is not searched.
+    // With separate trees IntraBC is searched in the luma tree only (the chroma
+    // tree has no IntraBC).
+    if (is_sdp_enabled_in_keyframe(pcs->ppcs->av2_cm) && !svt_av2_sdp_split_md(pcs)) {
+        ctx->md_allow_intrabc = 0;
+    }
     ctx->md_palette_level = ctx->pd_pass == PD_PASS_0 ? 0 : pcs->ppcs->palette_level;
 
     uint8_t pf_level = 1;
@@ -5645,6 +5702,13 @@ void svt_aom_sig_deriv_enc_dec_allintra(PictureControlSet* pcs, ModeDecisionCont
     set_txs_controls(pcs, ctx, pd_pass == PD_PASS_0 ? 0 : pcs->txs_level);
 
     ctx->md_allow_intrabc = pd_pass == PD_PASS_0 ? 0 : pcs->ppcs->av2_cm->features.allow_intrabc;
+    // SDP key frames with the chroma tree following the luma tree: the chroma of an IntraBC block could not be
+    // coded, so IntraBC is not searched.
+    // With separate trees (1B) IntraBC is searched in the luma tree only (the chroma
+    // tree has no IntraBC).
+    if (is_sdp_enabled_in_keyframe(pcs->ppcs->av2_cm) && !svt_av2_sdp_split_md(pcs)) {
+        ctx->md_allow_intrabc = 0;
+    }
     ctx->md_palette_level = pd_pass == PD_PASS_0 ? 0 : pcs->ppcs->palette_level;
 
     uint8_t pf_level = 1;
@@ -6025,10 +6089,10 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     pcs->mrls_level = svt_aom_get_mrls_level_default(enc_mode);
     pcs->dip_level  = svt_aom_get_intra_dip_level_default(enc_mode);
     // Set flexible MV resolution level
-    pcs->flex_mv_level = frame_is_intra_only(av2_cm) ? 0 : svt_aom_get_flex_mv_level_default(enc_mode);
-    pcs->jmvd_level    = svt_aom_get_jmvd_level_default(enc_mode);
+    pcs->flex_mv_level        = frame_is_intra_only(av2_cm) ? 0 : svt_aom_get_flex_mv_level_default(enc_mode);
+    pcs->jmvd_level           = svt_aom_get_jmvd_level_default(enc_mode);
     pcs->comp_mv_search_level = svt_aom_get_comp_mv_search_level_default(enc_mode);
-    pcs->amvd_level    = svt_aom_get_amvd_level_default(enc_mode);
+    pcs->amvd_level           = svt_aom_get_amvd_level_default(enc_mode);
 
     bool enable_wm = pcs->wm_level ? 1 : 0;
     if (av2_cm->seq_params.seq_frame_motion_modes_present_flag) {
@@ -6360,10 +6424,10 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
     pcs->mrls_level = svt_aom_get_mrls_level_rtc(enc_mode);
     pcs->dip_level  = svt_aom_get_intra_dip_level_rtc(enc_mode);
     // Set flexible MV resolution level
-    pcs->flex_mv_level = frame_is_intra_only(ppcs->av2_cm) ? 0 : svt_aom_get_flex_mv_level_rtc(enc_mode);
-    pcs->jmvd_level    = svt_aom_get_jmvd_level_rtc(enc_mode);
+    pcs->flex_mv_level        = frame_is_intra_only(ppcs->av2_cm) ? 0 : svt_aom_get_flex_mv_level_rtc(enc_mode);
+    pcs->jmvd_level           = svt_aom_get_jmvd_level_rtc(enc_mode);
     pcs->comp_mv_search_level = svt_aom_get_comp_mv_search_level_rtc(enc_mode);
-    pcs->amvd_level    = svt_aom_get_amvd_level_rtc(enc_mode);
+    pcs->amvd_level           = svt_aom_get_amvd_level_rtc(enc_mode);
 
     frm_hdr->allow_warped_motion       = 0;
     frm_hdr->is_motion_mode_switchable = 0;
@@ -6593,14 +6657,14 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
 
     pcs->wm_level = 0;
 
-    pcs->cwp_level     = svt_aom_get_cwp_level_allintra(enc_mode);
-    pcs->bawp_level    = svt_aom_get_bawp_level_allintra(enc_mode);
-    pcs->mrls_level    = svt_aom_get_mrls_level_allintra(enc_mode);
-    pcs->dip_level     = svt_aom_get_intra_dip_level_allintra(enc_mode);
-    pcs->flex_mv_level = svt_aom_get_flex_mv_level_allintra(enc_mode);
-    pcs->jmvd_level    = svt_aom_get_jmvd_level_allintra(enc_mode);
+    pcs->cwp_level            = svt_aom_get_cwp_level_allintra(enc_mode);
+    pcs->bawp_level           = svt_aom_get_bawp_level_allintra(enc_mode);
+    pcs->mrls_level           = svt_aom_get_mrls_level_allintra(enc_mode);
+    pcs->dip_level            = svt_aom_get_intra_dip_level_allintra(enc_mode);
+    pcs->flex_mv_level        = svt_aom_get_flex_mv_level_allintra(enc_mode);
+    pcs->jmvd_level           = svt_aom_get_jmvd_level_allintra(enc_mode);
     pcs->comp_mv_search_level = svt_aom_get_comp_mv_search_level_allintra(enc_mode);
-    pcs->amvd_level    = svt_aom_get_amvd_level_allintra(enc_mode);
+    pcs->amvd_level           = svt_aom_get_amvd_level_allintra(enc_mode);
 
     pcs->approx_inter_rate = 0;
 

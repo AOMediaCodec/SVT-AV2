@@ -24,6 +24,7 @@
 #include "rest_process.h"
 #include "avm_compat/av2/common/entropymode.h"
 #include "avm_compat/avm_dsp/bitwriter.h"
+
 static void rest_context_dctor(Ptr p) {
     ThreadContext*        thread_ctx = (ThreadContext*)p;
     EntropyCodingContext* obj        = (EntropyCodingContext*)thread_ctx->priv;
@@ -63,6 +64,7 @@ static void entropy_coding_reset_neighbor_arrays(PictureControlSet* pcs, uint16_
     // Zero-init so libavm's get_txb_ctx reads 0 (no-neighbour) at boundaries
     // instead of the 0xFF sentinel used by SVT's svt_aom_get_txb_ctx.
     svt_aom_neighbor_array_unit_reset_zero(pcs->partition_context_na[tile_idx]);
+    svt_aom_neighbor_array_unit_reset_zero(pcs->partition_context_na_chroma[tile_idx]);
     svt_aom_neighbor_array_unit_reset_zero(pcs->luma_dc_sign_level_coeff_na[tile_idx]);
     svt_aom_neighbor_array_unit_reset_zero(pcs->cb_dc_sign_level_coeff_na[tile_idx]);
     svt_aom_neighbor_array_unit_reset_zero(pcs->cr_dc_sign_level_coeff_na[tile_idx]);
@@ -172,307 +174,310 @@ SvtErrorType svt_aom_entropy_coding_kernel_iter(void* context) {
         return status;
     }
 
-        RestResults*        rest_results = (RestResults*)rest_results_wrapper->object_ptr;
-        PictureControlSet*  pcs          = (PictureControlSet*)rest_results->pcs_wrapper->object_ptr;
-        SequenceControlSet* scs          = pcs->scs;
-        // SB Constants
+    RestResults*        rest_results = (RestResults*)rest_results_wrapper->object_ptr;
+    PictureControlSet*  pcs          = (PictureControlSet*)rest_results->pcs_wrapper->object_ptr;
+    SequenceControlSet* scs          = pcs->scs;
+    // SB Constants
 
-        uint32_t sb_size = scs->sb_size;
+    uint32_t sb_size = scs->sb_size;
 
-        uint8_t          sb_size_log2    = (uint8_t)svt_log2f(sb_size);
-        uint32_t         pic_width_in_sb = (pcs->ppcs->aligned_width + sb_size - 1) >> sb_size_log2;
-        uint16_t         tile_idx        = rest_results->tile_index;
-        Av1Common* const cm              = pcs->ppcs->av1_cm;
-        const uint16_t   tile_cnt        = cm->tiles_info.tile_rows * cm->tiles_info.tile_cols;
-        const uint16_t   tile_col        = tile_idx % cm->tiles_info.tile_cols;
-        const uint16_t   tile_row        = tile_idx / cm->tiles_info.tile_cols;
-        const uint16_t   tile_sb_start_x = cm->tiles_info.tile_col_start_mi[tile_col] >> scs->seq_header.sb_size_log2;
-        const uint16_t   tile_sb_start_y = cm->tiles_info.tile_row_start_mi[tile_row] >> scs->seq_header.sb_size_log2;
+    uint8_t          sb_size_log2    = (uint8_t)svt_log2f(sb_size);
+    uint32_t         pic_width_in_sb = (pcs->ppcs->aligned_width + sb_size - 1) >> sb_size_log2;
+    uint16_t         tile_idx        = rest_results->tile_index;
+    Av1Common* const cm              = pcs->ppcs->av1_cm;
+    const uint16_t   tile_cnt        = cm->tiles_info.tile_rows * cm->tiles_info.tile_cols;
+    const uint16_t   tile_col        = tile_idx % cm->tiles_info.tile_cols;
+    const uint16_t   tile_row        = tile_idx / cm->tiles_info.tile_cols;
+    const uint16_t   tile_sb_start_x = cm->tiles_info.tile_col_start_mi[tile_col] >> scs->seq_header.sb_size_log2;
+    const uint16_t   tile_sb_start_y = cm->tiles_info.tile_row_start_mi[tile_row] >> scs->seq_header.sb_size_log2;
 
 #if CONFIG_SINGLE_THREAD_KERNEL
-        if (scs->lp == 1 && tile_idx + 1 == tile_cnt) {
-            SvtErrorType reserve_status = svt_get_empty_object(context_ptr->entropy_coding_output_fifo_ptr,
-                                                               &entropy_coding_results_wrapper_ptr);
-            if (reserve_status == SVT_ErrorNone && pcs->ppcs->av2_cm->seq_params.enable_tip &&
-                scs->static_config.recon_enabled && !pcs->ppcs->is_alt_ref) {
-                reserve_status = svt_get_empty_object(scs->enc_ctx->recon_output_fifo_ptr, &output_recon_wrapper_ptr);
+    if (scs->lp == 1 && tile_idx + 1 == tile_cnt) {
+        SvtErrorType reserve_status = svt_get_empty_object(context_ptr->entropy_coding_output_fifo_ptr,
+                                                           &entropy_coding_results_wrapper_ptr);
+        if (reserve_status == SVT_ErrorNone && pcs->ppcs->av2_cm->seq_params.enable_tip &&
+            scs->static_config.recon_enabled && !pcs->ppcs->is_alt_ref) {
+            reserve_status = svt_get_empty_object(scs->enc_ctx->recon_output_fifo_ptr, &output_recon_wrapper_ptr);
+        }
+        if (reserve_status == SVT_ErrorNone && pcs->ppcs->av2_cm->seq_params.enable_tip && pcs->ppcs->is_ref) {
+            reserve_status = svt_get_empty_object(context_ptr->picture_demux_fifo_ptr, &picture_demux_wrapper_ptr);
+        }
+        if (reserve_status != SVT_ErrorNone) {
+            if (picture_demux_wrapper_ptr != NULL) {
+                svt_release_object(picture_demux_wrapper_ptr);
             }
-            if (reserve_status == SVT_ErrorNone && pcs->ppcs->av2_cm->seq_params.enable_tip && pcs->ppcs->is_ref) {
-                reserve_status = svt_get_empty_object(context_ptr->picture_demux_fifo_ptr, &picture_demux_wrapper_ptr);
+            if (output_recon_wrapper_ptr != NULL) {
+                svt_release_object(output_recon_wrapper_ptr);
             }
-            if (reserve_status != SVT_ErrorNone) {
-                if (picture_demux_wrapper_ptr != NULL) {
-                    svt_release_object(picture_demux_wrapper_ptr);
+            if (entropy_coding_results_wrapper_ptr != NULL) {
+                svt_release_object(entropy_coding_results_wrapper_ptr);
+            }
+            return svt_handle_input_backpressure(
+                context_ptr->enc_dec_input_fifo_ptr, rest_results_wrapper, reserve_status);
+        }
+    }
+#endif
+
+    uint16_t tile_width_in_sb = (cm->tiles_info.tile_col_start_mi[tile_col + 1] -
+                                 cm->tiles_info.tile_col_start_mi[tile_col]) >>
+        scs->seq_header.sb_size_log2;
+    uint16_t tile_height_in_sb = (cm->tiles_info.tile_row_start_mi[tile_row + 1] -
+                                  cm->tiles_info.tile_row_start_mi[tile_row]) >>
+        scs->seq_header.sb_size_log2;
+
+    svt_block_on_mutex(pcs->entropy_coding_pic_mutex);
+    if (pcs->entropy_coding_pic_reset_flag) {
+        pcs->entropy_coding_pic_reset_flag = false;
+
+        reset_entropy_coding_picture(context_ptr, pcs, scs);
+    }
+    svt_release_mutex(pcs->entropy_coding_pic_mutex);
+
+    if (!svt_aom_is_pic_skipped(pcs->ppcs)) {
+        AV2_COMMON* av2cm = pcs->ppcs->av2_cm;
+        MACROBLOCK* x     = context_ptr->av2x;
+        memset(x, 0, sizeof(*x));
+        MACROBLOCKD*           xd = &x->e_mbd;
+        MB_MODE_INFO_EXT_FRAME mbmi_ext_frame;
+
+        x->mbmi_ext_frame       = &mbmi_ext_frame;
+        xd->current_base_qindex = av2cm->quant_params.base_qindex;
+        for (uint32_t y_sb_index = 0; y_sb_index < tile_height_in_sb; ++y_sb_index) {
+            for (uint32_t x_sb_index = 0; x_sb_index < tile_width_in_sb; ++x_sb_index) {
+                uint16_t sb_index     = (uint16_t)((x_sb_index + tile_sb_start_x) +
+                                                   (y_sb_index + tile_sb_start_y) * pic_width_in_sb);
+                context_ptr->sb_index = sb_index;
+                SuperBlock* sb_ptr    = pcs->sb_ptr_array[sb_index];
+
+                const uint32_t sb_origin_x = (x_sb_index + tile_sb_start_x) << sb_size_log2;
+                const uint32_t sb_origin_y = (y_sb_index + tile_sb_start_y) << sb_size_log2;
+
+                av2_zero(context_ptr->is_mi_coded);
+                context_ptr->is_mi_coded_stride = pcs->ppcs->av2_cm->mib_size;
+
+#if 1
+                // Start temporary initializations
+                int mi_row = sb_origin_y >> MI_SIZE_LOG2;
+                //int                    mi_col       = sb_origin_x >> MI_SIZE_LOG2;
+                CB_COEFF_BUFFER* cb_coef_buff   = &pcs->coeff_buffer_base[context_ptr->sb_index];
+                x->cb_coef_buff                 = cb_coef_buff;
+                x->mbmi_ext_frame->cb_offset[0] = 0;
+                x->mbmi_ext_frame->cb_offset[1] = 0;
+                x->mbmi_ext_frame->cb_offset[2] = 0;
+                xd->is_mi_coded[0]              = context_ptr->is_mi_coded[0];
+                xd->is_mi_coded[1]              = context_ptr->is_mi_coded[1];
+                xd->is_mi_coded_stride          = context_ptr->is_mi_coded_stride;
+                xd->tree_type                   = SHARED_PART;
+                xd->global_motion               = av2cm->global_motion;
+                xd->tile_ctx                    = pcs->ec_info[tile_idx]->ec->fc;
+                xd->tile.mi_row_start           = 0;
+                xd->tile.mi_col_start           = 0;
+                xd->tile.mi_row_end             = av2cm->mi_params.mi_rows;
+                xd->tile.mi_col_end             = av2cm->mi_params.mi_cols;
+                xd->above_right_mbmi            = NULL;
+                xd->bottom_left_mbmi            = NULL;
+                xd->is_chroma_ref               = 1;
+                xd->plane[0].subsampling_x      = 0;
+                xd->plane[0].subsampling_y      = 0;
+                xd->plane[1].subsampling_x      = 1;
+                xd->plane[1].subsampling_y      = 1;
+                xd->plane[2].subsampling_x      = 1;
+                xd->plane[2].subsampling_y      = 1;
+                xd->lossless[0]                 = 0;
+                xd->eob_u_flag                  = 0;
+
+                // Assign neighbour arrays for partition. The above partition context is with respect to the frame.
+                // The left partition context is with respect to the superblock (hence we apply an offset).
+                xd->above_partition_context[/*plane*/ 0] =
+                    (PARTITION_CONTEXT*)pcs->partition_context_na[tile_idx]->top_array;
+                xd->left_partition_context[/*plane*/ 0] =
+                    (PARTITION_CONTEXT*)(pcs->partition_context_na[tile_idx]->left_array);
+                // SDP chroma tree
+                xd->above_partition_context[1] =
+                    (PARTITION_CONTEXT*)pcs->partition_context_na_chroma[tile_idx]->top_array;
+                xd->left_partition_context[1] =
+                    (PARTITION_CONTEXT*)(pcs->partition_context_na_chroma[tile_idx]->left_array);
+                // Mirror decoder's av2_zero_left_context: reset left partition context at
+                // the start of each new SB row (x_sb_index == 0) to prevent stale values
+                // from the last block of the previous row overflowing into this row's region.
+                // zero out the SB size, since these are pointers to a frame-level buffer, instead of MAX_MIB_SIZE.
+                // Must zero at offset (mi_row & MAX_MIB_MASK) because partition_plane_context
+                // accesses left_partition_context[mi_row & MAX_MIB_MASK], not index 0.
+                if (x_sb_index == 0) {
+                    // TODO: is copying full SB height too much for blocks at the bottom boundary
+                    // if larger SB sizes were used?
+                    int bh = mi_size_high[av2cm->sb_size]; // granularity of array is mi size
+                    memset(xd->left_partition_context[0] + (mi_row & MAX_MIB_MASK), 0, bh * sizeof(PARTITION_CONTEXT));
+                    memset(xd->left_partition_context[1] + (mi_row & MAX_MIB_MASK), 0, bh * sizeof(PARTITION_CONTEXT));
                 }
-                if (output_recon_wrapper_ptr != NULL) {
-                    svt_release_object(output_recon_wrapper_ptr);
+
+                // Assign neighbour arrays for TX. The above entropy context is with respect to the frame.
+                // The left entropy context array is wrt (mi_row & MAX_MIB_MASK), and therefore, requires an
+                // offset when zeroing out below. Referencing xd->left_entropy_context wrt (mi_row & MAX_MIB_MASK)
+                // is to maintain consistency with libavm.
+                xd->above_entropy_context[0] = (ENTROPY_CONTEXT*)pcs->luma_dc_sign_level_coeff_na[tile_idx]->top_array;
+                xd->left_entropy_context[0]  = (ENTROPY_CONTEXT*)pcs->luma_dc_sign_level_coeff_na[tile_idx]->left_array;
+
+                xd->above_entropy_context[1] = (ENTROPY_CONTEXT*)pcs->cb_dc_sign_level_coeff_na[tile_idx]->top_array;
+                xd->left_entropy_context[1]  = (ENTROPY_CONTEXT*)pcs->cb_dc_sign_level_coeff_na[tile_idx]->left_array;
+
+                xd->above_entropy_context[2] = (ENTROPY_CONTEXT*)pcs->cr_dc_sign_level_coeff_na[tile_idx]->top_array;
+                xd->left_entropy_context[2]  = (ENTROPY_CONTEXT*)pcs->cr_dc_sign_level_coeff_na[tile_idx]->left_array;
+
+                // Mirror decoder's av2_zero_left_context: reset left entropy context at the
+                // start of each new SB row to prevent stale overflow values from the previous row.
+                // zero out the SB size, since these are pointers to a frame-level buffer, instead of MAX_MIB_SIZE.
+                // Luma: set_entropy_context accesses left_entropy_context[0][mi_row & MAX_MIB_MASK],
+                // so zero at that offset (same issue as partition context above).
+                // UV (planes 1,2): indexing halves the offset, so the existing base-0 zero covers the
+                // actual access range — no offset adjustment needed.
+                if (x_sb_index == 0) {
+                    // TODO: is copying full SB height too much for blocks at the bottom boundary
+                    // if larger SB sizes were used?
+                    int bh = mi_size_high[av2cm->sb_size]; // granularity of array is mi size
+                    memset(xd->left_entropy_context[0] + (mi_row & MAX_MIB_MASK), 0, bh * sizeof(ENTROPY_CONTEXT));
+                    // NB chroma neighbour arrays are allocated with the same size as the luma arrays, so offsetting
+                    // with mi_row (with no subsampling) is ok, even for small pics. The chroma arrays are accessed
+                    // with idx chroma_ref_info->mi_row_chroma_base, which is set to mi_row, so the offset below is ok.
+                    memset(xd->left_entropy_context[1] + (mi_row & MAX_MIB_MASK), 0, bh * sizeof(ENTROPY_CONTEXT));
+                    memset(xd->left_entropy_context[2] + (mi_row & MAX_MIB_MASK), 0, bh * sizeof(ENTROPY_CONTEXT));
                 }
+
+                // set_entropy_context (in write_modes_b) will set pd->above/left_entropy_context
+                // per-block using (mi_col, mi_row & MAX_MIB_MASK), so these initial values are
+                // overridden before use. Still set them for consistency.
+                //xd->plane[0].above_entropy_context = xd->above_entropy_context[0] + mi_col;
+                //xd->plane[0].left_entropy_context  = xd->left_entropy_context[0]; // left array wrt SB, so no offset
+                //xd->plane[1].above_entropy_context = xd->above_entropy_context[1] + (mi_col >> 1);
+                //xd->plane[1].left_entropy_context  = xd->left_entropy_context[1]; // left array wrt SB, so no offset
+                //xd->plane[2].above_entropy_context = xd->above_entropy_context[2] + (mi_col >> 1);
+                //xd->plane[2].left_entropy_context  = xd->left_entropy_context[2]; // left array wrt SB, so no offset
+
+                // End temporary initializations
+#endif
+                // [0] shared (or SDP luma) tree; [1] SDP chroma tree
+                PARTITION_TREE* av2_ptree = sb_ptr->ptree_root[0];
+
+                // QP is constant inside an SB: carry the SB qindex to the entropy coder.
+                x->qindex = sb_ptr->qindex;
+
+#if !USE_REAL_COEFFS
+                // Coefficients/EOBs are copied directly into pcs->coeff_buffer_base during EncDec
+                // (see copy_coeff_eob_to_cb_buffer in coding_loop.c) when USE_REAL_COEFFS is set;
+                // otherwise send 0 coeffs to the decoder (done to avoid CI issues).
+                memset(cb_coef_buff->eobs, 0, sizeof(cb_coef_buff->eobs));
+#endif
+
+                if (x_sb_index == 0 && y_sb_index == 0) {
+                    int num_filter_classes[MAX_MB_PLANE];
+                    for (int lp = 0; lp < MAX_MB_PLANE; ++lp) {
+                        num_filter_classes[lp] = av2cm->rst_info[lp].num_filter_classes > 0
+                            ? av2cm->rst_info[lp].num_filter_classes
+                            : 1;
+                    }
+                    av2_reset_loop_restoration(xd, 0, MAX_MB_PLANE, num_filter_classes);
+                }
+
+                svt_avm_write_modes_sb(av2cm,
+                                       x,
+                                       context_ptr,
+                                       pcs,
+                                       tile_idx,
+                                       pcs->ec_info[tile_idx]->ec,
+                                       //coeff_picture_ptr,
+                                       av2_ptree,
+                                       sb_ptr->ptree_root[1], // SDP chroma tree, NULL otherwise
+                                       sb_origin_y >> MI_SIZE_LOG2,
+                                       sb_origin_x >> MI_SIZE_LOG2,
+                                       av2cm->sb_size);
+
+                for (int t = 0; t < 2; t++) {
+                    av2_free_ptree_recursive(sb_ptr->ptree_root[t]);
+                    sb_ptr->ptree_root[t] = NULL;
+                }
+            }
+        }
+    }
+    bool pic_ready = true;
+
+    // Current tile ready
+    avm_stop_encode(&pcs->ec_info[tile_idx]->ec->ec_writer);
+
+    svt_block_on_mutex(pcs->entropy_coding_pic_mutex);
+    pcs->ec_info[tile_idx]->entropy_coding_tile_done = true;
+    for (uint16_t i = 0; i < tile_cnt; i++) {
+        if (pcs->ec_info[i]->entropy_coding_tile_done == false) {
+            pic_ready = false;
+            break;
+        }
+    }
+    svt_release_mutex(pcs->entropy_coding_pic_mutex);
+    if (pic_ready) {
+        if (pcs->ppcs->valid_qindex_area) {
+            pcs->ppcs->avg_qp = ((pcs->ppcs->tot_qindex / pcs->ppcs->valid_qindex_area) + 2) >> 2;
+        }
+
+        //------------- TIP start
+        PictureParentControlSet* ppcs         = pcs->ppcs;
+        AV2_COMMON*              av2cm        = ppcs->av2_cm;
+        const int                tip_selected = svt_av2_finalize_tip_mode(pcs);
+        if (tip_selected < 0) {
+            SVT_LOG("TIP output finalization failed; retaining normal coding.\n");
+        }
+
+        if (tip_selected <= 0) {
+            for (uint16_t tile = 0; tile < tile_cnt; ++tile) {
+                svt_av2_reset_cdf_symbol_counters(pcs->ec_info[tile]->ec->fc);
+            }
+            av2cm->fc = pcs->ec_info[tile_cnt - 1]->ec->fc;
+        }
+        if (ppcs->is_ref && ppcs->ref_pic_wrapper) {
+            ReferenceObject* ref = ppcs->ref_pic_wrapper->object_ptr;
+            ref->frame_context   = *av2cm->fc;
+        }
+
+        av2cm->cur_frame->base_qindex  = av2cm->quant_params.base_qindex;
+        av2cm->cur_frame->u_ac_delta_q = av2cm->quant_params.u_ac_delta_q;
+        av2cm->cur_frame->v_ac_delta_q = av2cm->quant_params.v_ac_delta_q;
+
+        if (av2cm->seq_params.enable_tip) {
+            const SvtErrorType return_error = svt_av2_publish_reconstruction(
+                pcs, context_ptr->picture_demux_fifo_ptr, output_recon_wrapper_ptr, picture_demux_wrapper_ptr);
+            if (return_error != SVT_ErrorNone) {
                 if (entropy_coding_results_wrapper_ptr != NULL) {
                     svt_release_object(entropy_coding_results_wrapper_ptr);
                 }
-                return svt_handle_input_backpressure(
-                    context_ptr->enc_dec_input_fifo_ptr, rest_results_wrapper, reserve_status);
-            }
-        }
-#endif
-
-        uint16_t tile_width_in_sb = (cm->tiles_info.tile_col_start_mi[tile_col + 1] -
-                                     cm->tiles_info.tile_col_start_mi[tile_col]) >>
-            scs->seq_header.sb_size_log2;
-        uint16_t tile_height_in_sb = (cm->tiles_info.tile_row_start_mi[tile_row + 1] -
-                                      cm->tiles_info.tile_row_start_mi[tile_row]) >>
-            scs->seq_header.sb_size_log2;
-
-        svt_block_on_mutex(pcs->entropy_coding_pic_mutex);
-        if (pcs->entropy_coding_pic_reset_flag) {
-            pcs->entropy_coding_pic_reset_flag = false;
-
-            reset_entropy_coding_picture(context_ptr, pcs, scs);
-        }
-        svt_release_mutex(pcs->entropy_coding_pic_mutex);
-
-        if (!svt_aom_is_pic_skipped(pcs->ppcs)) {
-            AV2_COMMON* av2cm = pcs->ppcs->av2_cm;
-            MACROBLOCK* x     = context_ptr->av2x;
-            memset(x, 0, sizeof(*x));
-            MACROBLOCKD*           xd = &x->e_mbd;
-            MB_MODE_INFO_EXT_FRAME mbmi_ext_frame;
-
-            x->mbmi_ext_frame       = &mbmi_ext_frame;
-            xd->current_base_qindex = av2cm->quant_params.base_qindex;
-            for (uint32_t y_sb_index = 0; y_sb_index < tile_height_in_sb; ++y_sb_index) {
-                for (uint32_t x_sb_index = 0; x_sb_index < tile_width_in_sb; ++x_sb_index) {
-                    uint16_t sb_index     = (uint16_t)((x_sb_index + tile_sb_start_x) +
-                                                   (y_sb_index + tile_sb_start_y) * pic_width_in_sb);
-                    context_ptr->sb_index = sb_index;
-                    SuperBlock* sb_ptr    = pcs->sb_ptr_array[sb_index];
-
-                    const uint32_t sb_origin_x = (x_sb_index + tile_sb_start_x) << sb_size_log2;
-                    const uint32_t sb_origin_y = (y_sb_index + tile_sb_start_y) << sb_size_log2;
-
-                    av2_zero(context_ptr->is_mi_coded);
-                    context_ptr->is_mi_coded_stride = pcs->ppcs->av2_cm->mib_size;
-
-#if 1
-                    // Start temporary initializations
-                    int mi_row = sb_origin_y >> MI_SIZE_LOG2;
-                    //int                    mi_col       = sb_origin_x >> MI_SIZE_LOG2;
-                    CB_COEFF_BUFFER*       cb_coef_buff = &pcs->coeff_buffer_base[context_ptr->sb_index];
-                    x->cb_coef_buff                 = cb_coef_buff;
-                    x->mbmi_ext_frame->cb_offset[0] = 0;
-                    x->mbmi_ext_frame->cb_offset[1] = 0;
-                    x->mbmi_ext_frame->cb_offset[2] = 0;
-                    xd->is_mi_coded[0]              = context_ptr->is_mi_coded[0];
-                    xd->is_mi_coded[1]              = context_ptr->is_mi_coded[1];
-                    xd->is_mi_coded_stride          = context_ptr->is_mi_coded_stride;
-                    xd->tree_type                   = SHARED_PART;
-                    xd->global_motion               = av2cm->global_motion;
-                    xd->tile_ctx                    = pcs->ec_info[tile_idx]->ec->fc;
-                    xd->tile.mi_row_start           = 0;
-                    xd->tile.mi_col_start           = 0;
-                    xd->tile.mi_row_end             = av2cm->mi_params.mi_rows;
-                    xd->tile.mi_col_end             = av2cm->mi_params.mi_cols;
-                    xd->above_right_mbmi            = NULL;
-                    xd->bottom_left_mbmi            = NULL;
-                    xd->is_chroma_ref               = 1;
-                    xd->plane[0].subsampling_x      = 0;
-                    xd->plane[0].subsampling_y      = 0;
-                    xd->plane[1].subsampling_x      = 1;
-                    xd->plane[1].subsampling_y      = 1;
-                    xd->plane[2].subsampling_x      = 1;
-                    xd->plane[2].subsampling_y      = 1;
-                    xd->lossless[0]                 = 0;
-                    xd->eob_u_flag                  = 0;
-
-                    // Assign neighbour arrays for partition. The above partition context is with respect to the frame.
-                    // The left partition context is with respect to the superblock (hence we apply an offset).
-                    xd->above_partition_context[/*plane*/ 0] =
-                        (PARTITION_CONTEXT*)pcs->partition_context_na[tile_idx]->top_array;
-                    xd->left_partition_context[/*plane*/ 0] =
-                        (PARTITION_CONTEXT*)(pcs->partition_context_na[tile_idx]->left_array);
-                    // Mirror decoder's av2_zero_left_context: reset left partition context at
-                    // the start of each new SB row (x_sb_index == 0) to prevent stale values
-                    // from the last block of the previous row overflowing into this row's region.
-                    // zero out the SB size, since these are pointers to a frame-level buffer, instead of MAX_MIB_SIZE.
-                    // Must zero at offset (mi_row & MAX_MIB_MASK) because partition_plane_context
-                    // accesses left_partition_context[mi_row & MAX_MIB_MASK], not index 0.
-                    if (x_sb_index == 0) {
-                        // TODO: is copying full SB height too much for blocks at the bottom boundary
-                        // if larger SB sizes were used?
-                        int bh = mi_size_high[av2cm->sb_size]; // granularity of array is mi size
-                        memset(
-                            xd->left_partition_context[0] + (mi_row & MAX_MIB_MASK), 0, bh * sizeof(PARTITION_CONTEXT));
-                    }
-
-                    // Assign neighbour arrays for TX. The above entropy context is with respect to the frame.
-                    // The left entropy context array is wrt (mi_row & MAX_MIB_MASK), and therefore, requires an
-                    // offset when zeroing out below. Referencing xd->left_entropy_context wrt (mi_row & MAX_MIB_MASK)
-                    // is to maintain consistency with libavm.
-                    xd->above_entropy_context[0] =
-                        (ENTROPY_CONTEXT*)pcs->luma_dc_sign_level_coeff_na[tile_idx]->top_array;
-                    xd->left_entropy_context[0] =
-                        (ENTROPY_CONTEXT*)pcs->luma_dc_sign_level_coeff_na[tile_idx]->left_array;
-
-                    xd->above_entropy_context[1] =
-                        (ENTROPY_CONTEXT*)pcs->cb_dc_sign_level_coeff_na[tile_idx]->top_array;
-                    xd->left_entropy_context[1] =
-                        (ENTROPY_CONTEXT*)pcs->cb_dc_sign_level_coeff_na[tile_idx]->left_array;
-
-                    xd->above_entropy_context[2] =
-                        (ENTROPY_CONTEXT*)pcs->cr_dc_sign_level_coeff_na[tile_idx]->top_array;
-                    xd->left_entropy_context[2] =
-                        (ENTROPY_CONTEXT*)pcs->cr_dc_sign_level_coeff_na[tile_idx]->left_array;
-
-                    // Mirror decoder's av2_zero_left_context: reset left entropy context at the
-                    // start of each new SB row to prevent stale overflow values from the previous row.
-                    // zero out the SB size, since these are pointers to a frame-level buffer, instead of MAX_MIB_SIZE.
-                    // Luma: set_entropy_context accesses left_entropy_context[0][mi_row & MAX_MIB_MASK],
-                    // so zero at that offset (same issue as partition context above).
-                    // UV (planes 1,2): indexing halves the offset, so the existing base-0 zero covers the
-                    // actual access range — no offset adjustment needed.
-                    if (x_sb_index == 0) {
-                        // TODO: is copying full SB height too much for blocks at the bottom boundary
-                        // if larger SB sizes were used?
-                        int bh = mi_size_high[av2cm->sb_size]; // granularity of array is mi size
-                        memset(xd->left_entropy_context[0] + (mi_row & MAX_MIB_MASK), 0, bh * sizeof(ENTROPY_CONTEXT));
-                        // NB chroma neighbour arrays are allocated with the same size as the luma arrays, so offsetting
-                        // with mi_row (with no subsampling) is ok, even for small pics. The chroma arrays are accessed
-                        // with idx chroma_ref_info->mi_row_chroma_base, which is set to mi_row, so the offset below is ok.
-                        memset(xd->left_entropy_context[1] + (mi_row & MAX_MIB_MASK), 0, bh * sizeof(ENTROPY_CONTEXT));
-                        memset(xd->left_entropy_context[2] + (mi_row & MAX_MIB_MASK), 0, bh * sizeof(ENTROPY_CONTEXT));
-                    }
-
-                    // set_entropy_context (in write_modes_b) will set pd->above/left_entropy_context
-                    // per-block using (mi_col, mi_row & MAX_MIB_MASK), so these initial values are
-                    // overridden before use. Still set them for consistency.
-                    //xd->plane[0].above_entropy_context = xd->above_entropy_context[0] + mi_col;
-                    //xd->plane[0].left_entropy_context  = xd->left_entropy_context[0]; // left array wrt SB, so no offset
-                    //xd->plane[1].above_entropy_context = xd->above_entropy_context[1] + (mi_col >> 1);
-                    //xd->plane[1].left_entropy_context  = xd->left_entropy_context[1]; // left array wrt SB, so no offset
-                    //xd->plane[2].above_entropy_context = xd->above_entropy_context[2] + (mi_col >> 1);
-                    //xd->plane[2].left_entropy_context  = xd->left_entropy_context[2]; // left array wrt SB, so no offset
-
-                    // End temporary initializations
-#endif
-                    PARTITION_TREE* av2_ptree = sb_ptr->ptree;
-
-                    // QP is constant inside an SB: carry the SB qindex to the entropy coder.
-                    x->qindex = sb_ptr->qindex;
-
-#if !USE_REAL_COEFFS
-                    // Coefficients/EOBs are copied directly into pcs->coeff_buffer_base during EncDec
-                    // (see copy_coeff_eob_to_cb_buffer in coding_loop.c) when USE_REAL_COEFFS is set;
-                    // otherwise send 0 coeffs to the decoder (done to avoid CI issues).
-                    memset(cb_coef_buff->eobs, 0, sizeof(cb_coef_buff->eobs));
-#endif
-
-                    if (x_sb_index == 0 && y_sb_index == 0) {
-                        int num_filter_classes[MAX_MB_PLANE];
-                        for (int lp = 0; lp < MAX_MB_PLANE; ++lp) {
-                            num_filter_classes[lp] = av2cm->rst_info[lp].num_filter_classes > 0
-                                ? av2cm->rst_info[lp].num_filter_classes
-                                : 1;
-                        }
-                        av2_reset_loop_restoration(xd, 0, MAX_MB_PLANE, num_filter_classes);
-                    }
-
-                    svt_avm_write_modes_sb(av2cm,
-                                           x,
-                                           context_ptr,
-                                           pcs,
-                                           tile_idx,
-                                           pcs->ec_info[tile_idx]->ec,
-                                           //coeff_picture_ptr,
-                                           av2_ptree,
-                                           sb_origin_y >> MI_SIZE_LOG2,
-                                           sb_origin_x >> MI_SIZE_LOG2,
-                                           av2cm->sb_size);
-
-                    av2_free_ptree_recursive(av2_ptree);
-                    sb_ptr->ptree = NULL;
-                }
-            }
-        }
-        bool pic_ready = true;
-
-        // Current tile ready
-        avm_stop_encode(&pcs->ec_info[tile_idx]->ec->ec_writer);
-
-        svt_block_on_mutex(pcs->entropy_coding_pic_mutex);
-        pcs->ec_info[tile_idx]->entropy_coding_tile_done = true;
-        for (uint16_t i = 0; i < tile_cnt; i++) {
-            if (pcs->ec_info[i]->entropy_coding_tile_done == false) {
-                pic_ready = false;
-                break;
-            }
-        }
-        svt_release_mutex(pcs->entropy_coding_pic_mutex);
-        if (pic_ready) {
-            if (pcs->ppcs->valid_qindex_area) {
-                pcs->ppcs->avg_qp = ((pcs->ppcs->tot_qindex / pcs->ppcs->valid_qindex_area) + 2) >> 2;
-            }
-
-            //------------- TIP start
-            PictureParentControlSet* ppcs         = pcs->ppcs;
-            AV2_COMMON*              av2cm        = ppcs->av2_cm;
-            const int                tip_selected = svt_av2_finalize_tip_mode(pcs);
-            if (tip_selected < 0) {
-                SVT_LOG("TIP output finalization failed; retaining normal coding.\n");
-            }
-
-            if (tip_selected <= 0) {
-                for (uint16_t tile = 0; tile < tile_cnt; ++tile) {
-                    svt_av2_reset_cdf_symbol_counters(pcs->ec_info[tile]->ec->fc);
-                }
-                av2cm->fc = pcs->ec_info[tile_cnt - 1]->ec->fc;
-            }
-            if (ppcs->is_ref && ppcs->ref_pic_wrapper) {
-                ReferenceObject* ref = ppcs->ref_pic_wrapper->object_ptr;
-                ref->frame_context   = *av2cm->fc;
-            }
-
-            av2cm->cur_frame->base_qindex  = av2cm->quant_params.base_qindex;
-            av2cm->cur_frame->u_ac_delta_q = av2cm->quant_params.u_ac_delta_q;
-            av2cm->cur_frame->v_ac_delta_q = av2cm->quant_params.v_ac_delta_q;
-
-            if (av2cm->seq_params.enable_tip) {
-                const SvtErrorType return_error = svt_av2_publish_reconstruction(
-                    pcs, context_ptr->picture_demux_fifo_ptr, output_recon_wrapper_ptr, picture_demux_wrapper_ptr);
-                if (return_error != SVT_ErrorNone) {
-                    if (entropy_coding_results_wrapper_ptr != NULL) {
-                        svt_release_object(entropy_coding_results_wrapper_ptr);
-                    }
-                    svt_release_object(rest_results_wrapper);
-                    return return_error;
-                }
-            }
-            //------------- TIP done
-
-            // Get Empty Entropy Coding Results
-            SvtErrorType return_error = SVT_ErrorNone;
-            if (entropy_coding_results_wrapper_ptr == NULL) {
-                return_error = svt_get_empty_object(context_ptr->entropy_coding_output_fifo_ptr,
-                                                    &entropy_coding_results_wrapper_ptr);
-                if (return_error != SVT_ErrorNone) {
-                    svt_release_object(rest_results_wrapper);
-                    return return_error;
-                }
-            }
-            entropy_coding_results_ptr = (EntropyCodingResults*)entropy_coding_results_wrapper_ptr->object_ptr;
-            entropy_coding_results_ptr->pcs_wrapper = rest_results->pcs_wrapper;
-
-            // Post EntropyCoding Results
-            return_error = svt_post_full_object(entropy_coding_results_wrapper_ptr);
-            if (return_error != SVT_ErrorNone) {
-                svt_release_object(entropy_coding_results_wrapper_ptr);
                 svt_release_object(rest_results_wrapper);
                 return return_error;
             }
         }
+        //------------- TIP done
 
-        // Release Mode Decision Results
-        svt_release_object(rest_results_wrapper);
-        return SVT_ErrorNone;
+        // Get Empty Entropy Coding Results
+        SvtErrorType return_error = SVT_ErrorNone;
+        if (entropy_coding_results_wrapper_ptr == NULL) {
+            return_error = svt_get_empty_object(context_ptr->entropy_coding_output_fifo_ptr,
+                                                &entropy_coding_results_wrapper_ptr);
+            if (return_error != SVT_ErrorNone) {
+                svt_release_object(rest_results_wrapper);
+                return return_error;
+            }
+        }
+        entropy_coding_results_ptr              = (EntropyCodingResults*)entropy_coding_results_wrapper_ptr->object_ptr;
+        entropy_coding_results_ptr->pcs_wrapper = rest_results->pcs_wrapper;
+
+        // Post EntropyCoding Results
+        return_error = svt_post_full_object(entropy_coding_results_wrapper_ptr);
+        if (return_error != SVT_ErrorNone) {
+            svt_release_object(entropy_coding_results_wrapper_ptr);
+            svt_release_object(rest_results_wrapper);
+            return return_error;
+        }
+    }
+
+    // Release Mode Decision Results
+    svt_release_object(rest_results_wrapper);
+    return SVT_ErrorNone;
 }
 
 void* svt_aom_entropy_coding_kernel(void* input_ptr) {

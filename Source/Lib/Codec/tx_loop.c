@@ -35,7 +35,6 @@
 static const PredictionFunc product_prediction_fun_table[2] = {svt_av2_intra_prediction,
                                                                svt_aom_inter_pu_prediction_av1};
 
-
 static void copy_xd_tx_to_cand_buffer(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                       ModeDecisionCandidateBuffer* cand_bf, MACROBLOCK* x) {
     MACROBLOCKD*  xd   = &x->e_mbd;
@@ -200,12 +199,12 @@ static void copy_xd_plane_to_recon(const uint16_t* src, int src_stride, uint8_t*
 static void copy_xd_recon_to_cand_buffer(MACROBLOCKD* xd, ModeDecisionContext* ctx,
                                          ModeDecisionCandidateBuffer* cand_bf) {
     const bool hbd          = ctx->hbd_md != 0;
-    uint8_t*  dst_y        = cand_bf->recon->y_buffer;
-    uint16_t* src_y        = xd->plane[0].dst.buf;
-    const int y_w          = ctx->blk_geom->bwidth;
-    const int y_h          = ctx->blk_geom->bheight;
-    const int y_src_stride = xd->plane[0].dst.stride;
-    const int y_dst_stride = cand_bf->recon->y_stride;
+    uint8_t*   dst_y        = cand_bf->recon->y_buffer;
+    uint16_t*  src_y        = xd->plane[0].dst.buf;
+    const int  y_w          = ctx->blk_geom->bwidth;
+    const int  y_h          = ctx->blk_geom->bheight;
+    const int  y_src_stride = xd->plane[0].dst.stride;
+    const int  y_dst_stride = cand_bf->recon->y_stride;
     copy_xd_plane_to_recon(src_y, y_src_stride, dst_y, y_dst_stride, y_w, y_h, hbd);
 
     if (!ctx->mds_do_chroma) {
@@ -541,10 +540,23 @@ static void av2_cfl_stage_neighbor_luma(PictureControlSet* pcs, ModeDecisionCont
     }
 
     // Block's own reconstructed luma (coded before chroma) -> the window interior.
-    const uint16_t* const blk_recon = cand_bf->pred_buf16[0];
+    const uint16_t* const blk_recon       = cand_bf->pred_buf16[0];
     const BLOCK_SIZE      luma_bsize      = get_bsize_base(xd, xd->mi[0], PLANE_TYPE_Y);
     const int             blk_width_luma  = block_size_wide[luma_bsize];
     const int             blk_height_luma = block_size_high[luma_bsize];
+    if (xd->tree_type == CHROMA_PART) {
+        // SDP chroma tree: the co-located luma is the final luma-tree recon, already in the recon picture (the whole
+        // luma tree of the SB is coded first).
+        const int w = AVMMIN(blk_width_luma, frame_width - blk_org_x);
+        const int h = AVMMIN(blk_height_luma, frame_height - blk_org_y);
+        for (int r = 0; r < h; ++r) {
+            for (int c = 0; c < w; ++c) {
+                luma_scratch[r * scratch_stride + c] = recon_sample(
+                    recon_frame, rf_stride, (uint32_t)(c + blk_org_x), (uint32_t)(r + blk_org_y), hbd);
+            }
+        }
+        return;
+    }
     for (int r = 0; r < blk_height_luma; ++r) {
         memcpy(&luma_scratch[((row_offset << MI_SIZE_LOG2) + r) * scratch_stride + (col_offset << MI_SIZE_LOG2)],
                &blk_recon[(uint32_t)r * (uint32_t)cand_bf->pred_stride16],
@@ -899,7 +911,9 @@ static void av2_cfl_prediction(PictureControlSet* pcs, ModeDecisionContext* ctx,
     // Non-CFL candidate: transform-RD of the block's existing chroma prediction
     uint64_t non_cfl_dist       = 0;
     int      non_cfl_coeff_rate = 0;
-    xd->is_cfl_allowed_in_sdp          = CFL_ALLOWED_FOR_CHROMA;
+    if (xd->tree_type != CHROMA_PART) {
+        xd->is_cfl_allowed_in_sdp = CFL_ALLOWED_FOR_CHROMA;
+    }
     const uint32_t         rdmult      = ctx->rdmult[ctx->hbd_md ? SVT_10_BIT_MD : SVT_8_BIT_MD];
     const ModeCosts* const mode_costs  = &ctx->md_rate_est_ctx->mode_costs;
     const int              cfl_allowed = is_cfl_allowed(cm->seq_params.enable_cfl_intra, xd);
@@ -1007,7 +1021,6 @@ static void av2_cfl_prediction(PictureControlSet* pcs, ModeDecisionContext* ctx,
         }
         mbmi->mh_dir = best_mh_dir;
     }
-
 
     if (winner == CAND_NON_CFL) {
         // Restore the original non-CFL chroma mode-info (cand->mbmi/block_mi were never modified).
@@ -1406,14 +1419,14 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
         }
     }
     memset(x->svt_rdoq_rate, 0, sizeof(x->svt_rdoq_rate));
-    x->svt_txt_skip_tx_search           = ctx->txt_ctrls.skip_tx_search;
-    x->svt_txt_eob_adapt_skip_tx_search = ctx->txt_ctrls.eob_adapt_skip_tx_search;
-    x->svt_txt_skip_tx_search_max_eob   = ctx->txt_ctrls.skip_tx_search_max_eob;
-    x->svt_txt_prune_ist_stx_zero_eob   = ctx->txt_ctrls.prune_ist_stx_zero_eob;
-    x->svt_txt_intra_idtx_off           = ctx->txt_ctrls.intra_idtx_off;
+    x->svt_txt_skip_tx_search                 = ctx->txt_ctrls.skip_tx_search;
+    x->svt_txt_eob_adapt_skip_tx_search       = ctx->txt_ctrls.eob_adapt_skip_tx_search;
+    x->svt_txt_skip_tx_search_max_eob         = ctx->txt_ctrls.skip_tx_search_max_eob;
+    x->svt_txt_prune_ist_stx_zero_eob         = ctx->txt_ctrls.prune_ist_stx_zero_eob;
+    x->svt_txt_intra_idtx_off                 = ctx->txt_ctrls.intra_idtx_off;
     x->txt_skip_pixel_dist_calc_using_tx_dist = ctx->txt_ctrls.skip_pixel_dist_calc_using_tx_dist;
-    x->svt_txt_use_tx_result_cache_qidx_th = ctx->txt_ctrls.use_tx_result_cache_qidx_th;
-    x->svt_tcq_dead_zoning_q_th         = ctx->tcq_ctrls.dead_zoning_q_th;
+    x->svt_txt_use_tx_result_cache_qidx_th    = ctx->txt_ctrls.use_tx_result_cache_qidx_th;
+    x->svt_tcq_dead_zoning_q_th               = ctx->tcq_ctrls.dead_zoning_q_th;
 #endif
 
     {
@@ -1624,4 +1637,193 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
 
         return;
     }
+}
+
+// Chroma SSE between the source and cand_bf->recon (U + V)
+static uint64_t sdp_chroma_recon_sse(PictureControlSet* pcs, ModeDecisionContext* ctx, MACROBLOCKD* xd,
+                                     ModeDecisionCandidateBuffer* cand_bf, uint32_t input_cb_origin_in_index) {
+    const BLOCK_SIZE plane_bsize_uv = get_mb_plane_block_size(
+        xd, xd->mi[0], AVM_PLANE_U, xd->plane[AVM_PLANE_U].subsampling_x, xd->plane[AVM_PLANE_U].subsampling_y);
+    const SpatialFullDistType dist_fn = ctx->hbd_md ? svt_full_distortion_kernel16_bits
+                                                    : svt_spatial_full_distortion_kernel;
+    PictureBufferDesc*        src     = ctx->hbd_md ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
+    const uint32_t            uv_w    = MIN((uint32_t)block_size_wide[plane_bsize_uv],
+                                            (pcs->ppcs->aligned_width >> 1) - (ctx->round_origin_x >> 1));
+    const uint32_t            uv_h    = MIN((uint32_t)block_size_high[plane_bsize_uv],
+                                            (pcs->ppcs->aligned_height >> 1) - (ctx->round_origin_y >> 1));
+    uint64_t                  sse     = dist_fn(src->u_buffer,
+                                                input_cb_origin_in_index,
+                                                src->u_stride,
+                                                cand_bf->recon->u_buffer,
+                                                0,
+                                                cand_bf->recon->u_stride,
+                                                uv_w,
+                                                uv_h);
+    sse += dist_fn(src->v_buffer,
+                   input_cb_origin_in_index,
+                   src->v_stride,
+                   cand_bf->recon->v_buffer,
+                   0,
+                   cand_bf->recon->v_stride,
+                   uv_w,
+                   uv_h);
+    return sse;
+}
+
+/*
+SDP chroma tree (key frames): mode decision and encode of one chroma-tree block.
+
+On entry xd->mi[0] is the mode info at the top-left of the block;cand_bf->cand->mbmi is a
+copy of it.
+
+1. Each chroma intra mode of the list (get_uv_intra_mode_set()) is predicted and costed with a chroma transform RD
+   (uv_txfm_rd()) plus its mode rate; the uv angle delta follows the luma one when the modes match.
+2. The best mode is compared with CfL / MHCCP (with the co-located luma taken from the recon
+   picture).
+3. The winner is encoded (U and V, or jointly with CCTX), its recon / coefficients / eobs copied to cand_bf, and the
+   chroma-only cost set: total_rate = chroma coefficient rate + chroma mode rate, full_dist = chroma distortion.
+*/
+void svt_av2_sdp_chroma_search(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
+                               PictureBufferDesc* input_pic, BlockLocation* loc) {
+    AV2_COMMON* const      cm         = pcs->ppcs->av2_cm;
+    MACROBLOCK* const      x          = ctx->av2x;
+    MACROBLOCKD* const     xd         = &x->e_mbd;
+    const uint32_t         rdmult     = ctx->hbd_md ? ctx->rdmult[SVT_10_BIT_MD] : ctx->rdmult[SVT_8_BIT_MD];
+    const ModeCosts* const mode_costs = &ctx->md_rate_est_ctx->mode_costs;
+    (void)input_pic;
+    assert(xd->tree_type == CHROMA_PART && xd->is_chroma_ref);
+
+    init_x_from_cand_bf(x, ctx, cand_bf);
+    MB_MODE_INFO* const mbmi = xd->mi[0];
+
+    // Entropy contexts of the chroma planes (MD dc_sign / level neighbor arrays)
+    for (int plane = AVM_PLANE_U; plane < MAX_MB_PLANE; ++plane) {
+        NeighborArrayUnit* na = plane == AVM_PLANE_U ? ctx->cb_dc_sign_level_coeff_na : ctx->cr_dc_sign_level_coeff_na;
+        struct macroblockd_plane* pd = &xd->plane[plane];
+        if (na) {
+            pd->above_entropy_context =
+                (ENTROPY_CONTEXT*)(na->top_array + get_neighbor_array_unit_top_index(na, ctx->round_origin_x >> 1));
+            pd->left_entropy_context =
+                (ENTROPY_CONTEXT*)(na->left_array + get_neighbor_array_unit_left_index(na, ctx->round_origin_y >> 1));
+        } else {
+            pd->above_entropy_context = NULL;
+            pd->left_entropy_context  = NULL;
+        }
+    }
+    memset(x->svt_rdoq_rate, 0, sizeof(x->svt_rdoq_rate));
+    x->svt_txt_skip_tx_search                 = ctx->txt_ctrls.skip_tx_search;
+    x->svt_txt_eob_adapt_skip_tx_search       = ctx->txt_ctrls.eob_adapt_skip_tx_search;
+    x->svt_txt_skip_tx_search_max_eob         = ctx->txt_ctrls.skip_tx_search_max_eob;
+    x->svt_txt_prune_ist_stx_zero_eob         = ctx->txt_ctrls.prune_ist_stx_zero_eob;
+    x->svt_txt_intra_idtx_off                 = ctx->txt_ctrls.intra_idtx_off;
+    x->txt_skip_pixel_dist_calc_using_tx_dist = ctx->txt_ctrls.skip_pixel_dist_calc_using_tx_dist;
+    x->svt_txt_use_tx_result_cache_qidx_th    = ctx->txt_ctrls.use_tx_result_cache_qidx_th;
+    x->svt_tcq_dead_zoning_q_th               = ctx->tcq_ctrls.dead_zoning_q_th;
+    memset(&ctx->avm_eob, 0, sizeof(ctx->avm_eob));
+    memset(&ctx->avm_bob, 0, sizeof(ctx->avm_bob));
+    memset(&ctx->avm_txb_ctx, 0, sizeof(ctx->avm_txb_ctx));
+    memset(&ctx->avm_ent_ctx, 0, sizeof(ctx->avm_ent_ctx));
+    x->svt_cctx_reuse_valid = 0;
+    const bool cctx_on      = ctx->cctx_ctrls.enabled && is_cctx_allowed(cm, xd);
+    if (cctx_on) {
+        // no chroma mi offsets: the chroma tree has no chroma-reference offset
+        update_cctx_array(xd, 0, 0, 0, 0, av2_get_tx_size(AVM_PLANE_U, xd), CCTX_NONE);
+    }
+    xd->tx_type_map                = x->txfm_search_info.tx_type_map_;
+    xd->tx_type_map_stride         = mi_size_wide[mbmi->sb_type[PLANE_TYPE_UV]];
+    mbmi->skip_txfm[PLANE_TYPE_UV] = 0;
+
+    const BLOCK_SIZE uv_bsize = get_mb_plane_block_size(
+        xd, mbmi, AVM_PLANE_U, xd->plane[AVM_PLANE_U].subsampling_x, xd->plane[AVM_PLANE_U].subsampling_y);
+
+    // 1. Chroma intra modes (UV_CFL_PRED is not in the list; it is signalled separately)
+    ctx->uv_intra_comp_only = true;
+    ctx->mds_do_chroma      = true;
+    get_uv_intra_mode_set(mbmi);
+    uint64_t best_cost = UINT64_MAX;
+    int      best_idx  = 0;
+    for (int idx = 0; idx < UV_INTRA_MODES - 1; ++idx) {
+        mbmi->uv_mode_idx                = (uint8_t)idx;
+        mbmi->uv_mode                    = (UV_PREDICTION_MODE)mbmi->uv_intra_mode_list[idx];
+        mbmi->angle_delta[PLANE_TYPE_UV] = mbmi->uv_mode == (UV_PREDICTION_MODE)mbmi->mode
+            ? mbmi->angle_delta[PLANE_TYPE_Y]
+            : 0;
+        svt2_build_av2_intra_prediction(ctx, cm, xd, cand_bf);
+        uint64_t dist = 0;
+        int      rate = 0;
+        uv_txfm_rd(ctx, cm, cand_bf, uv_bsize, &dist, &rate, NULL);
+        rate += intra_uv_mode_rate(cm, xd, mbmi, mode_costs);
+        const uint64_t cost = RDCOST(rdmult, rate, dist);
+        if (cost < best_cost) {
+            best_cost = cost;
+            best_idx  = idx;
+        }
+    }
+    mbmi->uv_mode_idx                = (uint8_t)best_idx;
+    mbmi->uv_mode                    = (UV_PREDICTION_MODE)mbmi->uv_intra_mode_list[best_idx];
+    mbmi->angle_delta[PLANE_TYPE_UV] = mbmi->uv_mode == (UV_PREDICTION_MODE)mbmi->mode ? mbmi->angle_delta[PLANE_TYPE_Y]
+                                                                                       : 0;
+    if (cctx_on) {
+        update_cctx_array(xd, 0, 0, 0, 0, av2_get_tx_size(AVM_PLANE_U, xd), CCTX_NONE);
+    }
+    svt2_build_av2_intra_prediction(ctx, cm, xd, cand_bf);
+    svt_memcpy(&cand_bf->cand->mbmi, mbmi, sizeof(MB_MODE_INFO));
+
+    // 2. CfL / MHCCP against the best chroma mode
+    ctx->cfl_win_valid = false;
+    if (ctx->cfl_ctrls.enabled && (cm->seq_params.enable_cfl_intra || cm->seq_params.enable_mhccp) &&
+        AVMMAX(ctx->blk_geom->bwidth, ctx->blk_geom->bheight) <= CFL_BUF_LINE) {
+        av2_cfl_prediction(pcs, ctx, xd, cand_bf);
+    }
+    cand_bf->fast_luma_rate   = 0;
+    cand_bf->fast_chroma_rate = intra_uv_mode_rate(cm, xd, mbmi, mode_costs);
+
+    // 3. Encode the winner
+    x->svt_rdoq_rate[AVM_PLANE_U]        = 0;
+    x->svt_rdoq_rate[AVM_PLANE_V]        = 0;
+    const BLOCK_SIZE       bsize         = mbmi->sb_type[PLANE_TYPE_UV];
+    const TRELLIS_OPT_TYPE uv_optimize_b = chroma_trellis_on(ctx, cm) ? FULL_TRELLIS_OPT : NO_TRELLIS_OPT;
+    for (int plane = AVM_PLANE_U; plane < MAX_MB_PLANE; ++plane) {
+#if USE_AV2_RDOQ
+        // V's RDOQ reads U's coefficient signs
+        if (plane == AVM_PLANE_V) {
+            const TX_SIZE     chroma_tx = av2_get_tx_size(AVM_PLANE_U, xd);
+            const int         n_coeffs  = av2_get_max_eob(chroma_tx);
+            const tran_low_t* u_qcoeff  = x->plane[AVM_PLANE_U].qcoeff;
+            memset(xd->tmp_sign, 0, n_coeffs * sizeof(xd->tmp_sign[0]));
+            for (int i = 0; i < n_coeffs; i++) {
+                if (u_qcoeff[i] != 0) {
+                    xd->tmp_sign[i] = (u_qcoeff[i] < 0) ? 2 : 1;
+                }
+            }
+        }
+#endif
+        if (!cctx_on) {
+            av2_encode_intra_block_plane(ctx, cm, x, bsize, plane, OUTPUT_ENABLED, uv_optimize_b);
+        } else if (plane == AVM_PLANE_U) {
+            av2_encode_intra_block_joint_uv(ctx, cm, x, bsize, OUTPUT_ENABLED, uv_optimize_b);
+            ctx->cfl_win_valid = false;
+        }
+    }
+
+    copy_xd_recon_to_cand_buffer(xd, ctx, cand_bf);
+    copy_xd_tx_to_cand_buffer(pcs, ctx, cand_bf, x);
+    cand_bf->valid_tx_part = false;
+    if (cctx_on) {
+        cand_bf->cand->cctx_type[0] = av2_get_cctx_type(xd, 0, 0);
+    }
+    // the chroma fields set while predicting / encoding (CfL parameters, wide-angle mapping)
+    svt_memcpy(&cand_bf->cand->mbmi, mbmi, sizeof(MB_MODE_INFO));
+
+#if USE_AV2_RDOQ
+    svt_memcpy(&cand_bf->ent_ctx, &ctx->avm_ent_ctx, sizeof(EntropyCtxData));
+#endif
+    // Chroma-only cost (no skip flag: intra chroma always codes its coefficients)
+    const uint64_t sse        = sdp_chroma_recon_sse(pcs, ctx, xd, cand_bf, loc->input_cb_origin_in_index);
+    const uint64_t recon_dist = svt_aom_sse_to_8bit(sse << 4, ctx->hbd_md);
+    const uint64_t rate       = (uint64_t)x->svt_rdoq_rate[AVM_PLANE_U] + (uint64_t)x->svt_rdoq_rate[AVM_PLANE_V] +
+        cand_bf->fast_chroma_rate;
+    *(cand_bf->full_cost) = RDCOST(rdmult, rate, recon_dist);
+    cand_bf->total_rate   = rate;
+    cand_bf->full_dist    = recon_dist;
 }

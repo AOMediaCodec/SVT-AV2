@@ -290,8 +290,18 @@ void svt_aom_lr_free_shadows(PictureControlSet* pcs) {
 // ===================================================================================================
 
 // Records one coded block's transform-skip flags into the frame's per-4x4 tx-skip map (luma per-TU, chroma per-block).
-void svt_aom_lr_set_block_txskip(AV2_COMMON* av2cm, const EcBlkStruct* blk, int mr, int mc) {
+void svt_aom_lr_set_block_txskip(AV2_COMMON* av2cm, const EcBlkStruct* blk, int mr, int mc, int tree_type, int bsize,
+                                 const void* chroma_ref_info) {
     if (!blk) {
+        return;
+    }
+    // SDP chroma tree:
+    if (tree_type == CHROMA_PART) {
+        const CHROMA_REF_INFO* cri = (const CHROMA_REF_INFO*)chroma_ref_info;
+        av2_init_txk_skip_array(
+            av2cm, mr, mc, (BLOCK_SIZE)bsize, (uint8_t)(blk->eob_per_tx[1][0] == 0), CHROMA_PART, cri, 1, 2);
+        av2_init_txk_skip_array(
+            av2cm, mr, mc, (BLOCK_SIZE)bsize, (uint8_t)(blk->eob_per_tx[2][0] == 0), CHROMA_PART, cri, 2, 3);
         return;
     }
     CommonModeInfoParams* mip = &av2cm->mi_params;
@@ -351,6 +361,10 @@ void svt_aom_lr_set_block_txskip(AV2_COMMON* av2cm, const EcBlkStruct* blk, int 
         }
     }
 
+    // SDP luma tree:
+    if (tree_type == LUMA_PART) {
+        return;
+    }
     // CHROMA: whole-block from the first-TU eob (single chroma TU per block).
     av2_init_txk_skip_array(
         av2cm, mr, mc, bs, (uint8_t)(skp || blk->eob_per_tx[1][0] == 0), SHARED_PART, &m->chroma_ref_info, 1, 2);

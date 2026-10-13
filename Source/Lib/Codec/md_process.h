@@ -135,7 +135,7 @@ typedef struct InterIntraCompCtrls {
     bool enabled;
     // Max interintra mode to test (inclusive). Must test at least II_DC_PRED; max is II_SMOOTH_PRED
     INTERINTRA_MODE max_ii_mode;
-    bool     enable_interintra_wedge;
+    bool            enable_interintra_wedge;
     // If the cost of the regular is below the TH, skip testing interintra for that candidate. The threshold
     // is the per-pixel SSE, below which interintra will be skipped. The actual cost in the comparison also
     // contains an estimate of the interintra signalling rate. 0: off, higher is more aggressive
@@ -556,7 +556,7 @@ typedef struct BawpCtrls {
 } BawpCtrls;
 
 typedef struct JmvdCtrls {
-    bool    enabled;
+    bool enabled;
     // max drl index to search and inject jmvd candidates for
     uint8_t max_drl;
     // If the per-pixel unipred MVP distortion for both ref frames is below mvp_dist_th, jmvd
@@ -756,16 +756,18 @@ typedef struct PC_TREE {
     // Origin of the current depth (square shape)
     int mi_row;
     int mi_col;
-    // Set once when the node is allocated (see svt_aom_alloc_pc_tree_node) and always kept
-    // up to date: region_type is inherited from the parent (constant across the whole SB, since
-    // SVT doesn't yet implement AV2 SDP region switching); chroma_ref_info is derived per node via
-    // set_chroma_ref_info() (same state machine used by set_offsets()), using the parent node's own
-    // chroma_ref_info/bsize/partition - needed to correctly track offset_started/mi_row_chroma_base/
-    // bsize_base for narrow partitions whose chroma is shared with a sibling luma block. Consumed by
-    // svt_aom_encode_sb when building the final AV2 PARTITION_TREE (ptree->region_type /
-    // ptree->chroma_ref_info).
-    REGION_TYPE     region_type;
+    // The region (INTRA_REGION or MIXED_INTER_INTRA_REGION) this node belongs to.
+    REGION_TYPE region_type;
+    // Stores whether this node codes chroma, its coordinates and block size info.
     CHROMA_REF_INFO chroma_ref_info;
+    // SDP: the partition tree this node belongs to. SHARED_PART unless SDP splits luma and chroma: LUMA_PART /
+    // CHROMA_PART for the trees below 64x64 of an SDP key frame, and for the sub-tree / chroma block of an
+    // INTRA_REGION in an inter frame (extended SDP).
+    TREE_TYPE tree_type;
+    // SDP: whether CfL / MHCCP may be used in this chroma-tree node
+    CFL_ALLOWED_FOR_SDP_TYPE is_cfl_allowed_for_this_chroma_partition;
+    // Extended SDP: whether this node may signal region_type
+    uint8_t extended_sdp_allowed_flag;
 } PC_TREE;
 
 // Temporary buffers used by AVM encode path. The buffers are indexed by block offset (mi units) rather than
@@ -804,10 +806,10 @@ typedef struct ModeDecisionContext {
 #if TEMP_NO_RECON
     SvtPicBufDescPool cand_recon_pool;
 #endif
-    MdRateEstimationContext*     md_rate_est_ctx;
-    MdRateEstimationContext*     rate_est_table;
-    struct macroblock*           av2x;
-    coeff_info                   rdoq_coef_info_buf[MAX_TX_SQUARE];
+    MdRateEstimationContext* md_rate_est_ctx;
+    MdRateEstimationContext* rate_est_table;
+    struct macroblock*       av2x;
+    coeff_info               rdoq_coef_info_buf[MAX_TX_SQUARE];
     // Min/max SQ block size (in luma samples) allowed to be tested in MD for the current SB;
     // derived once per SB from depth-removal/disallow signals (see svt_aom_derive_md_depth_bounds).
     uint8_t min_sq_size;
@@ -816,9 +818,12 @@ typedef struct ModeDecisionContext {
     Pd0Info pd0_info[MAX_MIB_SQUARE];
     // Used to store results of MD; allocated on the fly, one node at a time (see
     // svt_aom_alloc_pc_tree_node/svt_aom_free_pc_tree), NULL when not in use.
-    PC_TREE*           pc_tree;
+    PC_TREE* pc_tree;
+    // SDP: root of the chroma partition tree of the SB (key / intra-only frames with enable_sdp)
+    // Allocated and freed like pc_tree.
+    PC_TREE* pc_tree_chroma;
     // prev_partition (SimpleMotionData) per bsize and 4x4 position in the SB; PARTITION_INVALID when not searched
-    uint8_t            prev_partition[BLOCK_SIZES_ALL][MAX_MIB_SQUARE];
+    uint8_t prev_partition[BLOCK_SIZES_ALL][MAX_MIB_SQUARE];
     // partition_boundaries, one MAX_MIB_SQUARE map per partition recursion depth
     uint8_t*           part_boundaries;
     bool               copied_neigh_arrays;
@@ -850,6 +855,7 @@ typedef struct ModeDecisionContext {
     NeighborArrayUnit*    cb_dc_sign_level_coeff_na;
     NeighborArrayUnit*    txfm_context_array;
     NeighborArrayUnit*    leaf_partition_na;
+    NeighborArrayUnit*    leaf_partition_na_chroma; // SDP chroma-tree partition context
     struct EncDecContext* ed_ctx;
 
     uint64_t* fast_cost_array;
@@ -927,22 +933,22 @@ typedef struct ModeDecisionContext {
     uint64_t       ibc_recon16_pic_num;
     int            ibc_recon16_blk_x;
     int            ibc_recon16_blk_y;
-    bool      cfl_recon_staged;
-    uint16_t* mrl_temp_luma_recon;
-    uint32_t  mrl_temp_luma_stride;
+    bool           cfl_recon_staged;
+    uint16_t*      mrl_temp_luma_recon;
+    uint32_t       mrl_temp_luma_stride;
     uint16_t*      dlk_rd_luma;
     uint16_t*      dlk_rd_src; // 16-bit source of the measured area (8-bit MD)
     uint32_t       dlk_rd_luma_stride;
     MB_MODE_INFO   dlk_rd_mbmi;
     MB_MODE_INFO** dlk_rd_mi_save;
-    bool      mrl_recon_staged;
+    bool           mrl_recon_staged;
 
-    uint16_t*      intra_win_luma;
-    uint32_t       intra_win_stride;
-    uint16_t*      bawp_win[MAX_MB_PLANE];
-    uint32_t       bawp_win_stride[MAX_MB_PLANE];
-    uint16_t*      bawp_off_pred16[2];
-    uint16_t*      bawp_off_pred[2];
+    uint16_t* intra_win_luma;
+    uint32_t  intra_win_stride;
+    uint16_t* bawp_win[MAX_MB_PLANE];
+    uint32_t  bawp_win_stride[MAX_MB_PLANE];
+    uint16_t* bawp_off_pred16[2];
+    uint16_t* bawp_off_pred[2];
 
     Mv                 sb_me_mv[INTER_REFS_PER_FRAME];
     Mv                 fp_me_mv[INTER_REFS_PER_FRAME];
@@ -984,12 +990,12 @@ typedef struct ModeDecisionContext {
     bool mds_do_txs;
     bool mds_do_intra_txs;
     // Encode inter blocks with the TX partition of a previous MD stage instead of searching it
-    bool mds_reuse_tx_part;
-    bool mds_do_txt;
-    bool mds_do_rdoq;
-    bool mds_do_tcq;
-    bool mds_do_spatial_sse;
-    bool mds_do_chroma;
+    bool           mds_reuse_tx_part;
+    bool           mds_do_txt;
+    bool           mds_do_rdoq;
+    bool           mds_do_tcq;
+    bool           mds_do_spatial_sse;
+    bool           mds_do_chroma;
     IntraCtrls     intra_ctrls;
     MrlCtrls       mrls_ctrls;
     DipCtrls       dip_ctrls;
@@ -1011,43 +1017,43 @@ typedef struct ModeDecisionContext {
     DepthRemovalCtrls  depth_removal_ctrls;
     PfCtrls            pf_ctrls;
     // Control signals for MD ME refinement of blocks without an exact PA ME footprint
-    MdMeRefinementCtrls    md_me_refinement_ctrls;
-    MdPmeCtrls             md_pme_ctrls;
-    MdSubPelSearchCtrls    md_subpel_me_ctrls;
-    MdSubPelSearchCtrls    md_subpel_pme_ctrls;
-    search_site_config     av2_search_sites[NUM_DISTINCT_SEARCH_METHODS];
-    int                    av2_search_sites_stride;
-    IntraBCHashInfo        intrabc_hash_info;
-    PmeResults             pme_res[INTER_REFS_PER_FRAME];
-    InterCompCtrls         inter_comp_ctrls;
-    InterIntraCompCtrls    inter_intra_comp_ctrls;
-    uint16_t*              ii_intra_pred[INTERINTRA_MODES];
-    uint16_t*              ii_inter_pred;
-    uint16_t*              ii_blend;
-    bool                   ii_blk_ready;
-    RefResults             ref_filtering_res[TOT_INTER_GROUP][INTER_REFS_PER_FRAME];
-    RefPruningControls     ref_pruning_ctrls;
-    CflCtrls               cfl_ctrls;
-    MhccpCtrls             mhccp_ctrls;
-    TxsControls            txs_ctrls;
+    MdMeRefinementCtrls md_me_refinement_ctrls;
+    MdPmeCtrls          md_pme_ctrls;
+    MdSubPelSearchCtrls md_subpel_me_ctrls;
+    MdSubPelSearchCtrls md_subpel_pme_ctrls;
+    search_site_config  av2_search_sites[NUM_DISTINCT_SEARCH_METHODS];
+    int                 av2_search_sites_stride;
+    IntraBCHashInfo     intrabc_hash_info;
+    PmeResults          pme_res[INTER_REFS_PER_FRAME];
+    InterCompCtrls      inter_comp_ctrls;
+    InterIntraCompCtrls inter_intra_comp_ctrls;
+    uint16_t*           ii_intra_pred[INTERINTRA_MODES];
+    uint16_t*           ii_inter_pred;
+    uint16_t*           ii_blend;
+    bool                ii_blk_ready;
+    RefResults          ref_filtering_res[TOT_INTER_GROUP][INTER_REFS_PER_FRAME];
+    RefPruningControls  ref_pruning_ctrls;
+    CflCtrls            cfl_ctrls;
+    MhccpCtrls          mhccp_ctrls;
+    TxsControls         txs_ctrls;
     // Best full cost of the current MD stage, and the TXS budget of the current candidate
     uint64_t txs_best_full_cost;
     int64_t  txs_ref_best_rd;
     // Disable multiway TX partitions in the current MD stage
-    uint8_t                mds_disable_multiway_tx_part;
-    TxtControls            txt_ctrls;
-    CctxControls           cctx_ctrls;
-    PartitionCtrls         part_ctrls;
-    DepthRefinementCtrls   depth_refinement_ctrls;
-    RdoqCtrls              rdoq_ctrls;
-    TcqCtrls               tcq_ctrls;
-    uint8_t                sb_size;
+    uint8_t              mds_disable_multiway_tx_part;
+    TxtControls          txt_ctrls;
+    CctxControls         cctx_ctrls;
+    PartitionCtrls       part_ctrls;
+    DepthRefinementCtrls depth_refinement_ctrls;
+    RdoqCtrls            rdoq_ctrls;
+    TcqCtrls             tcq_ctrls;
+    uint8_t              sb_size;
 
     // Data to store eob/bob/txb_ctx for avm encode paths. avm uses block offsets, rather than txb_itr to index the fields.
     // Hence we add dedicated (larger) structs to use just for the avm encode paths (data copied to smaller svt structures after).
-    AvmEobData         avm_eob;
-    AvmBobData         avm_bob;
-    AvmTxbCtxData      avm_txb_ctx;
+    AvmEobData    avm_eob;
+    AvmBobData    avm_bob;
+    AvmTxbCtxData avm_txb_ctx;
     // avm's per-4x4-unit entropy context (cul_level packed with the dc_sign bits) for the block just
     // encoded, captured from the ta[]/tl[] arrays that av2_set_txb_context() paints during
     // av2_encode_sb()/av2_encode_intra_block_plane()/av2_encode_intra_block_joint_uv().
@@ -1083,28 +1089,28 @@ typedef struct ModeDecisionContext {
     uint32_t best_fp_mvp_dist[INTER_REFS_PER_FRAME];
     uint32_t fp_me_dist[INTER_REFS_PER_FRAME];
     // Start/end position for MD sparse search
-    int16_t         sprs_lev0_start_x;
-    int16_t         sprs_lev0_end_x;
-    int16_t         sprs_lev0_start_y;
-    int16_t         sprs_lev0_end_y;
-    NicCtrls        nic_ctrls;
-    Mv              ref_mv;
-    uint16_t        sb_index;
-    uint8_t         max_block_size;
-    uint64_t        mds0_best_cost_per_class[CAND_CLASS_TOTAL];
-    uint64_t        mds0_best_cost;
-    uint8_t         mds0_best_class;
-    uint32_t        mds0_best_idx;
-    CandClass       mds0_best_class_it;
-    uint64_t        mds0_best_class0_cost;
-    uint32_t        mds1_best_idx;
-    CandClass       mds1_best_class_it;
-    Mds0Ctrls       mds0_ctrls;
-    uint32_t        md_me_dist;
-    uint32_t        md_pme_dist;
-    uint8_t         inject_new_me;
-    uint8_t         inject_new_pme;
-    uint8_t         reduce_comp_refs_near_near;
+    int16_t   sprs_lev0_start_x;
+    int16_t   sprs_lev0_end_x;
+    int16_t   sprs_lev0_start_y;
+    int16_t   sprs_lev0_end_y;
+    NicCtrls  nic_ctrls;
+    Mv        ref_mv;
+    uint16_t  sb_index;
+    uint8_t   max_block_size;
+    uint64_t  mds0_best_cost_per_class[CAND_CLASS_TOTAL];
+    uint64_t  mds0_best_cost;
+    uint8_t   mds0_best_class;
+    uint32_t  mds0_best_idx;
+    CandClass mds0_best_class_it;
+    uint64_t  mds0_best_class0_cost;
+    uint32_t  mds1_best_idx;
+    CandClass mds1_best_class_it;
+    Mds0Ctrls mds0_ctrls;
+    uint32_t  md_me_dist;
+    uint32_t  md_pme_dist;
+    uint8_t   inject_new_me;
+    uint8_t   inject_new_pme;
+    uint8_t   reduce_comp_refs_near_near;
     // Search one fewer DRL candidate per list for two-DRL modes (NEAR_NEARMV, NEAR_NEWMV). On/off.
     uint8_t         reduce_max_drl_refmvs;
     TxShortcutCtrls tx_shortcut_ctrls;
@@ -1192,7 +1198,7 @@ void svt_aom_free_blk_struct(BlkStruct** blk_ptr_ptr);
 // is responsible for linking the returned node into parent->split[index] (or ctx->pc_tree for
 // the root).
 PC_TREE* svt_aom_alloc_pc_tree_node(const AV2_COMMON* const cm, PC_TREE* parent, int index, BLOCK_SIZE bsize,
-                                    int mi_row, int mi_col);
+                                    int mi_row, int mi_col, TREE_TYPE tree_type);
 
 // Multi-Pass PD: Clear the previous pass's search results while keeping the allocated tree.
 void svt_aom_reset_pc_tree(ModeDecisionContext* ctx);

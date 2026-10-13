@@ -55,6 +55,10 @@ static AVM_INLINE void set_offsets(AV2_COMMON* const cm, MACROBLOCKD* const xd, 
 
     set_mi_offsets(mi_params, xd, mi_row, mi_col, x_inside_boundary, y_inside_boundary);
     xd->mi_stride = cm->mi_params.mi_stride;
+    // Setting the CCTX pointer for luma tree to avoid crash due to NULL pointer
+    if (xd->tree_type == LUMA_PART) {
+        xd->cctx_type_map = mi_params->cctx_type_map + get_mi_grid_idx(mi_params, mi_row, mi_col);
+    }
 
     xd->mi[0]->sb_type[xd->tree_type == CHROMA_PART] = bsize;
     if (xd->tree_type == SHARED_PART) {
@@ -70,7 +74,8 @@ static AVM_INLINE void set_offsets(AV2_COMMON* const cm, MACROBLOCKD* const xd, 
     xd->mi[0]->mi_col = mi_col;
 #endif
 
-    if (xd->tree_type == SHARED_PART) {
+    // SDP: the luma tree is searched like a shared tree
+    if (xd->tree_type != CHROMA_PART) {
         // all 4x4 mi in a block point to the top-left of the block
         assert(x_inside_boundary && y_inside_boundary);
         for (int x = 1; x < x_inside_boundary; ++x) {
@@ -154,16 +159,18 @@ void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_
         MACROBLOCK* const  x      = ctx->av2x;
         int32_t            mi_row = ctx->blk_org_y >> MI_SIZE_LOG2;
         int32_t            mi_col = ctx->blk_org_x >> MI_SIZE_LOG2;
-        BLOCK_SIZE         bsize       = ctx->blk_geom->bsize;
+        BLOCK_SIZE         bsize  = ctx->blk_geom->bsize;
         const int          bw     = mi_size_wide[bsize];
         const int          bh     = mi_size_high[bsize];
         const int          x_mis  = AVMMIN(bw, cm->mi_params.mi_cols - mi_col);
         const int          y_mis  = AVMMIN(bh, cm->mi_params.mi_rows - mi_row);
         MACROBLOCKD* const xd     = &x->e_mbd;
-        xd->tree_type             = SHARED_PART;
-        xd->is_cfl_allowed_in_sdp = CFL_ALLOWED_FOR_CHROMA;
+        // The tree type of the node being coded
+        xd->tree_type                  = pc_tree->tree_type;
+        const bool chroma_tree         = xd->tree_type == CHROMA_PART;
+        xd->is_cfl_allowed_in_sdp      = CFL_ALLOWED_FOR_CHROMA;
         xd->reduced_tx_part_set        = cm->seq_params.reduced_tx_part_set;
-        xd->global_motion         = cm->global_motion;
+        xd->global_motion              = cm->global_motion;
         xd->block_ref_scale_factors[0] = &cm->sf_identity;
         xd->block_ref_scale_factors[1] = &cm->sf_identity;
         // cost tables used for RDOQ/coeff rate est. and IFS (possibly other places as well)
@@ -174,6 +181,30 @@ void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_
         av2_set_mv_limits(&cm->mi_params, &x->mv_limits, mi_row, mi_col, bh, bw, AVM_BORDER_IN_PIXELS);
         av2_tile_init(&xd->tile, cm, 0, 0); //TODO: get from sb
         set_offsets(cm, xd, bsize, mi_row, mi_col, bw, bh, x_mis, y_mis, pc_tree->parent, pc_tree->index);
+
+        // The tree the mode info belongs to. Initialize the chroma related parameters
+        xd->mi[0]->tree_type = xd->tree_type;
+        if (chroma_tree) {
+            xd->mi[0]->uv_mode                           = UV_DC_PRED;
+            xd->mi[0]->uv_mode_idx                       = 0;
+            xd->mi[0]->angle_delta[PLANE_TYPE_UV]        = 0;
+            xd->mi[0]->cfl_idx                           = 0;
+            xd->mi[0]->cfl_alpha_signs                   = 0;
+            xd->mi[0]->cfl_alpha_idx                     = 0;
+            xd->mi[0]->mh_dir                            = 0;
+            xd->mi[0]->skip_txfm[1]                      = 0;
+            xd->mi[0]->use_intrabc[1]                    = 0;
+            xd->mi[0]->palette_mode_info.palette_size[1] = 0;
+            xd->mi[0]->use_dpcm_uv                       = 0;
+            xd->mi[0]->dpcm_mode_uv                      = 0;
+            setup_src_planes(pcs, ctx);
+            x->delta_qindex = ctx->qp_index - cm->quant_params.base_qindex;
+            av2_frame_init_quantizer(cm, pcs->ppcs->scs->enc_ctx->enc_quant_dequant_params, x);
+            xd->is_mi_coded[0]     = ctx->is_mi_coded[0];
+            xd->is_mi_coded[1]     = ctx->is_mi_coded[1];
+            xd->is_mi_coded_stride = ctx->is_mi_coded_stride;
+            return;
+        }
 
         // Initialize submi grid with zero MVs for clean state during candidate evaluation
         // This ensures warped MVs computed by assign_warpmv() start from a known state
@@ -417,10 +448,96 @@ void enc_setup_mi(CommonModeInfoParams* mi_params) {
     // av2_reset_txk_skip_array_using_mi_params(mi_params);
 }
 
+// SDP: Copy the chroma related parameters of chroma-tree block into a 4x4 mi
+static void sdp_copy_chroma_mi(MB_MODE_INFO* dst, const MB_MODE_INFO* src, const AV2_COMMON* cm, BLOCK_SIZE bsize) {
+    dst->sb_type[PLANE_TYPE_UV]     = src->sb_type[PLANE_TYPE_UV];
+    dst->uv_mode                    = src->uv_mode;
+    dst->angle_delta[PLANE_TYPE_UV] = src->angle_delta[PLANE_TYPE_UV];
+    dst->cfl_alpha_signs            = src->cfl_alpha_signs;
+    dst->cfl_alpha_idx              = src->cfl_alpha_idx;
+    dst->partition                  = src->partition;
+    dst->chroma_mi_row_start        = src->chroma_mi_row_start;
+    dst->chroma_mi_col_start        = src->chroma_mi_col_start;
+    if (av2_allow_palette(PLANE_TYPE_UV, cm->features.allow_screen_content_tools, bsize)) {
+        dst->palette_mode_info.palette_size[PLANE_TYPE_UV] = src->palette_mode_info.palette_size[PLANE_TYPE_UV];
+        for (int i = PALETTE_MAX_SIZE; i < 3 * PALETTE_MAX_SIZE; i++) {
+            dst->palette_mode_info.palette_colors[i] = src->palette_mode_info.palette_colors[i];
+        }
+    }
+}
+
+// SDP: commit a chroma-tree block to the mi grid. The top-left mi gets every chroma field the block codes or derives
+static void sdp_commit_chroma_mi(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_TREE* pc_tree) {
+    AV2_COMMON* const           cm        = pcs->ppcs->av2_cm;
+    MACROBLOCKD* const          xd        = &ctx->av2x->e_mbd;
+    CommonModeInfoParams* const mi_params = &cm->mi_params;
+    const BLOCK_SIZE            bsize     = pc_tree->bsize;
+    const int                   mi_row    = pc_tree->mi_row;
+    const int                   mi_col    = pc_tree->mi_col;
+    const int                   bw        = mi_size_wide[bsize];
+    const int                   bh        = mi_size_high[bsize];
+    const int                   x_mis     = AVMMIN(bw, mi_params->mi_cols - mi_col);
+    const int                   y_mis     = AVMMIN(bh, mi_params->mi_rows - mi_row);
+    const MB_MODE_INFO* const   src       = &ctx->blk_ptr->mbmi;
+    const int                   grid_idx  = get_mi_grid_idx(mi_params, mi_row, mi_col);
+    const int                   stride    = mi_params->mi_stride;
+    assert(src->sb_type[PLANE_TYPE_UV] == bsize);
+
+    for (int y = 0; y < y_mis; ++y) {
+        for (int x = 0; x < x_mis; ++x) {
+            MB_MODE_INFO* const mi = mi_params->mi_grid_base[grid_idx + y * stride + x];
+            assert(mi == &mi_params->mi_alloc[get_alloc_mi_idx(mi_params, mi_row + y, mi_col + x)]);
+            sdp_copy_chroma_mi(mi, src, cm, bsize);
+        }
+    }
+    MB_MODE_INFO* const tl = mi_params->mi_grid_base[grid_idx];
+    tl->tree_type          = CHROMA_PART;
+    tl->uv_mode_idx        = src->uv_mode_idx;
+    tl->cfl_idx            = src->cfl_idx;
+    tl->mh_dir             = src->mh_dir;
+    memcpy(tl->cfl_implicit_alpha, src->cfl_implicit_alpha, sizeof(tl->cfl_implicit_alpha));
+    tl->chroma_ref_info                               = src->chroma_ref_info;
+    tl->skip_txfm[PLANE_TYPE_UV]                      = src->skip_txfm[PLANE_TYPE_UV];
+    tl->use_intrabc[PLANE_TYPE_UV]                    = src->use_intrabc[PLANE_TYPE_UV];
+    tl->fsc_mode[PLANE_TYPE_UV]                       = src->fsc_mode[PLANE_TYPE_UV];
+    tl->use_dpcm_uv                                   = src->use_dpcm_uv;
+    tl->dpcm_mode_uv                                  = src->dpcm_mode_uv;
+    tl->palette_mode_info.palette_size[PLANE_TYPE_UV] = src->palette_mode_info.palette_size[PLANE_TYPE_UV];
+    memcpy(tl->is_wide_angle[PLANE_TYPE_UV], src->is_wide_angle[PLANE_TYPE_UV], sizeof(tl->is_wide_angle[0]));
+    memcpy(
+        tl->mapped_intra_mode[PLANE_TYPE_UV], src->mapped_intra_mode[PLANE_TYPE_UV], sizeof(tl->mapped_intra_mode[0]));
+
+    // Point xd at the block
+    xd->tree_type = CHROMA_PART;
+    set_offsets(cm, xd, bsize, mi_row, mi_col, bw, bh, x_mis, y_mis, pc_tree->parent, pc_tree->index);
+}
+
+// SDP: give each 4x4 mi of the SB its own copy of the luma-tree mi it points to.
+void svt_av2_sdp_copy_luma_mi_per_4x4(AV2_COMMON* cm, int sb_mi_row, int sb_mi_col) {
+    CommonModeInfoParams* const mi_params = &cm->mi_params;
+    const int                   row_end   = AVMMIN(sb_mi_row + cm->mib_size, mi_params->mi_rows);
+    const int                   col_end   = AVMMIN(sb_mi_col + cm->mib_size, mi_params->mi_cols);
+    for (int r = sb_mi_row; r < row_end; ++r) {
+        for (int c = sb_mi_col; c < col_end; ++c) {
+            const int           grid_idx = get_mi_grid_idx(mi_params, r, c);
+            MB_MODE_INFO* const own      = &mi_params->mi_alloc[get_alloc_mi_idx(mi_params, r, c)];
+            assert(mi_params->mi_grid_base[grid_idx]);
+            if (mi_params->mi_grid_base[grid_idx] != own) {
+                *own                              = *mi_params->mi_grid_base[grid_idx];
+                mi_params->mi_grid_base[grid_idx] = own;
+            }
+        }
+    }
+}
+
 void svt_aom_update_mi_map(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_TREE* pc_tree) {
+    if (pc_tree->tree_type == CHROMA_PART) {
+        sdp_commit_chroma_mi(pcs, ctx, pc_tree);
+        return;
+    }
     const BLOCK_SIZE bsize     = pc_tree->bsize;
-    const int       mi_row    = pc_tree->mi_row;
-    const int       mi_col    = pc_tree->mi_col;
+    const int        mi_row    = pc_tree->mi_row;
+    const int        mi_col    = pc_tree->mi_col;
     BlkStruct*       blk_ptr   = ctx->blk_ptr;
     const uint32_t   mi_stride = pcs->mi_stride;
     const int        blk_org_y = mi_row << MI_SIZE_LOG2;
@@ -443,14 +560,14 @@ void svt_aom_update_mi_map(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_
         xd->mi = mi_params->mi_grid_base + mi_grid_idx;
         svt_memcpy(xd->mi[0], &blk_ptr->mbmi, sizeof(MB_MODE_INFO));
 
-        xd->tree_type      = SHARED_PART;
+        xd->tree_type      = pc_tree->tree_type;
         MB_MODE_INFO* mbmi = xd->mi[0];
         assert(pc_tree->bsize == mbmi->sb_type[xd->tree_type == CHROMA_PART]);
-        const BLOCK_SIZE   mbmi_bsize = mbmi->sb_type[xd->tree_type == CHROMA_PART];
-        const int          bw         = mi_size_wide[mbmi_bsize];
-        const int          bh         = mi_size_high[mbmi_bsize];
-        const int          x_mis = AVMMIN(bw, cm->mi_params.mi_cols - mi_col);
-        const int          y_mis = AVMMIN(bh, cm->mi_params.mi_rows - mi_row);
+        const BLOCK_SIZE mbmi_bsize = mbmi->sb_type[xd->tree_type == CHROMA_PART];
+        const int        bw         = mi_size_wide[mbmi_bsize];
+        const int        bh         = mi_size_high[mbmi_bsize];
+        const int        x_mis      = AVMMIN(bw, cm->mi_params.mi_cols - mi_col);
+        const int        y_mis      = AVMMIN(bh, cm->mi_params.mi_rows - mi_row);
         assert(IMPLIES(xd->tree_type == SHARED_PART && av2_num_planes(cm) > 1,
                        mbmi->sb_type[PLANE_TYPE_Y] == mbmi->sb_type[PLANE_TYPE_UV]));
         assert(mbmi_bsize <= cm->sb_size || (mbmi_bsize > BLOCK_LARGEST && mbmi_bsize < BLOCK_SIZES_ALL));

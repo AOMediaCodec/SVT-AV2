@@ -208,15 +208,16 @@ typedef struct SequenceControlSet {
     * cpi->framerate is updated with new_framerate during
     * post encode updates for parallel frames.
     */
-    double       new_framerate;
-    ScaleFactors sf_identity;
-    VqCtrls      vq_ctrls;
-    uint8_t      calc_hist;
-    TfControls   tf_params_per_type[3]; // [I_SLICE][BASE][L1]
-    MrpCtrls     mrp_ctrls;
+    double        new_framerate;
+    ScaleFactors  sf_identity;
+    VqCtrls       vq_ctrls;
+    uint8_t       calc_hist;
+    TfControls    tf_params_per_type[3]; // [I_SLICE][BASE][L1]
+    MrpCtrls      mrp_ctrls;
     TipCtrls      tip_ctrls;
     RefinemvCtrls refinemv_ctrls;
     OpflCtrls     opfl_ctrls;
+    SdpCtrls      sdp_ctrls;
     /*!< The RC stat generation pass mode (0: The default, 1: optimized)*/
     uint8_t rc_stat_gen_pass_mode;
 #if TUNE_CQP_CHROMA_SSIM
@@ -286,7 +287,7 @@ typedef struct SequenceControlSet {
     // If true, use a flat IPP pred structure, where each pic uses only the previous frame as ref
     bool use_flat_ipp;
     // If true, enables fast anti-alias aware screen detection
-    bool   fast_aa_aware_screen_detection_mode;
+    bool fast_aa_aware_screen_detection_mode;
     // AV2 CfL luma ds filter, auto-decided once from the first key picture and cached for all seq-header fills
     uint8_t cfl_ds_filter_index_auto;
     uint8_t cfl_ds_filter_decided;

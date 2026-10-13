@@ -18,8 +18,10 @@
 
 void svt_aom_largest_coding_unit_dctor(Ptr p) {
     SuperBlock* obj = (SuperBlock*)p;
-    av2_free_ptree_recursive(obj->ptree);
-    obj->ptree = NULL;
+    for (int i = 0; i < 2; i++) {
+        av2_free_ptree_recursive(obj->ptree_root[i]);
+        obj->ptree_root[i] = NULL;
+    }
 }
 
 /*
@@ -75,7 +77,8 @@ SvtErrorType svt_aom_largest_coding_unit_ctor(SuperBlock* larget_coding_unit_ptr
 
     // ptree is allocated on the fly, one node at a time, via av2_alloc_ptree_node(); the root is
     // allocated before svt_aom_encode_sb starts for each SB (see enc_dec_process.c).
-    larget_coding_unit_ptr->ptree = NULL;
+    larget_coding_unit_ptr->ptree_root[0] = NULL;
+    larget_coding_unit_ptr->ptree_root[1] = NULL;
 
     return SVT_ErrorNone;
 }

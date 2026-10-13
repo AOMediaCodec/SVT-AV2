@@ -31,6 +31,7 @@
 #include "enc_mode_config.h"
 #include "rc_process.h"
 #include "md_process.h"
+#include "adaptive_mv_pred.h"
 
 #include "pack_unpack_c.h"
 #include "deblocking_filter.h"
@@ -185,6 +186,7 @@ static void reset_encode_pass_neighbor_arrays(PictureControlSet* pcs, uint16_t t
     svt_aom_neighbor_array_unit_reset_zero(pcs->ep_cb_dc_sign_level_coeff_na_update[tile_idx]);
     svt_aom_neighbor_array_unit_reset_zero(pcs->ep_cr_dc_sign_level_coeff_na_update[tile_idx]);
     svt_aom_neighbor_array_unit_reset_zero(pcs->ep_partition_context_na[tile_idx]);
+    svt_aom_neighbor_array_unit_reset_zero(pcs->ep_partition_context_na_chroma[tile_idx]);
     // TODO(Joel): 8-bit ep_luma_recon_na (Cb,Cr) when is_16bit==0?
     if (pcs->ppcs->scs->is_16bit_pipeline) {
         svt_aom_neighbor_array_unit_reset(pcs->ep_luma_recon_na_16bit[tile_idx]);
@@ -275,9 +277,9 @@ static void reset_enc_dec(EncDecContext* ed_ctx, PictureControlSet* pcs, Sequenc
  ******************************************************/
 static SvtErrorType assign_enc_dec_segments(EncDecSegments* segmentPtr, uint16_t* segmentInOutIndex,
                                             EncDecTasks* taskPtr, Fifo* srmFifoPtr, bool* continue_processing) {
-    bool continue_processing_flag     = false;
-    *continue_processing              = false;
-    uint32_t row_segment_index        = 0;
+    bool continue_processing_flag = false;
+    *continue_processing          = false;
+    uint32_t row_segment_index    = 0;
     uint32_t segment_index;
     uint32_t right_segment_index;
     uint32_t bottom_left_segment_index;
@@ -1696,6 +1698,10 @@ static void assign_ep_neighbor_arrays(PictureControlSet* pcs, EncDecContext* ed_
     xd->above_partition_context[/*plane*/ 0] = (PARTITION_CONTEXT*)pcs->ep_partition_context_na[tile_i]->top_array;
     xd->left_partition_context[/*plane*/ 0]  = (PARTITION_CONTEXT*)(pcs->ep_partition_context_na[tile_i]->left_array) +
         (mi_row & ~MAX_MIB_MASK);
+    // SDP chroma tree
+    xd->above_partition_context[1] = (PARTITION_CONTEXT*)pcs->ep_partition_context_na_chroma[tile_i]->top_array;
+    xd->left_partition_context[1]  = (PARTITION_CONTEXT*)(pcs->ep_partition_context_na_chroma[tile_i]->left_array) +
+        (mi_row & ~MAX_MIB_MASK);
 
     xd->above_entropy_context[0] = (ENTROPY_CONTEXT*)pcs->ep_luma_dc_sign_level_coeff_na_update[tile_i]->top_array;
     xd->left_entropy_context[0]  = (ENTROPY_CONTEXT*)(pcs->ep_luma_dc_sign_level_coeff_na_update[tile_i]->left_array) +
@@ -1710,6 +1716,7 @@ static void assign_ep_neighbor_arrays(PictureControlSet* pcs, EncDecContext* ed_
     if (x_sb_index == 0) {
         int bh = mi_size_high[pcs->ppcs->av2_cm->sb_size];
         memset(xd->left_partition_context[0] + (mi_row & MAX_MIB_MASK), 0, bh * sizeof(PARTITION_CONTEXT));
+        memset(xd->left_partition_context[1] + (mi_row & MAX_MIB_MASK), 0, bh * sizeof(PARTITION_CONTEXT));
         memset(xd->left_entropy_context[0] + (mi_row & MAX_MIB_MASK), 0, bh * sizeof(ENTROPY_CONTEXT));
         memset(xd->left_entropy_context[1] + ((mi_row & MAX_MIB_MASK) >> 1), 0, (bh >> 1) * sizeof(ENTROPY_CONTEXT));
         memset(xd->left_entropy_context[2] + ((mi_row & MAX_MIB_MASK) >> 1), 0, (bh >> 1) * sizeof(ENTROPY_CONTEXT));
@@ -1753,399 +1760,444 @@ SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
         return status;
     }
 
-        EncDecTasks*             enc_dec_tasks = (EncDecTasks*)enc_dec_tasks_wrapper->object_ptr;
-        PictureControlSet*       pcs           = (PictureControlSet*)enc_dec_tasks->pcs_wrapper->object_ptr;
-        SequenceControlSet*      scs           = pcs->scs;
-        ModeDecisionContext*     md_ctx        = ed_ctx->md_ctx;
-        PictureParentControlSet* ppcs          = pcs->ppcs;
+    EncDecTasks*             enc_dec_tasks = (EncDecTasks*)enc_dec_tasks_wrapper->object_ptr;
+    PictureControlSet*       pcs           = (PictureControlSet*)enc_dec_tasks->pcs_wrapper->object_ptr;
+    SequenceControlSet*      scs           = pcs->scs;
+    ModeDecisionContext*     md_ctx        = ed_ctx->md_ctx;
+    PictureParentControlSet* ppcs          = pcs->ppcs;
 
-        md_ctx->pcs                = pcs;
-        md_ctx->encoder_bit_depth  = (uint8_t)scs->static_config.encoder_bit_depth;
-        md_ctx->corrupted_mv_check = (pcs->ppcs->aligned_width >= (1 << (MV_IN_USE_BITS - 3))) ||
-            (pcs->ppcs->aligned_height >= (1 << (MV_IN_USE_BITS - 3)));
-        ed_ctx->tile_group_index = enc_dec_tasks->tile_group_index;
-        ed_ctx->coded_sb_count   = 0;
-        segments_ptr             = pcs->enc_dec_segment_ctrl[ed_ctx->tile_group_index];
-        // SB Constants
-        uint8_t  sb_size                = (uint8_t)scs->sb_size;
-        uint8_t  sb_size_log2           = (uint8_t)svt_log2f(sb_size);
-        uint32_t pic_width_in_sb        = (pcs->ppcs->aligned_width + sb_size - 1) >> sb_size_log2;
-        uint16_t tile_group_width_in_sb = pcs->ppcs->tile_group_info[ed_ctx->tile_group_index].tile_group_width_in_sb;
-        ed_ctx->tot_intra_coded_area    = 0;
-        ed_ctx->tot_skip_coded_area     = 0;
-        ed_ctx->tot_hp_coded_area       = 0;
-        ed_ctx->tot_cnt_zero_mv         = 0;
-        ed_ctx->tot_total_rate          = 0;
-        // Bypass encdec for the first pass
-        if (svt_aom_is_pic_skipped(pcs->ppcs)) {
-            svt_release_object(pcs->ppcs->me_data_wrapper);
-            pcs->ppcs->me_data_wrapper = (ObjectWrapper*)NULL;
-            pcs->ppcs->pa_me_data      = NULL;
-            // Get Empty EncDec Results
-            SvtErrorType return_error = svt_get_empty_object(ed_ctx->enc_dec_output_fifo_ptr, &enc_dec_results_wrapper);
+    md_ctx->pcs                = pcs;
+    md_ctx->encoder_bit_depth  = (uint8_t)scs->static_config.encoder_bit_depth;
+    md_ctx->corrupted_mv_check = (pcs->ppcs->aligned_width >= (1 << (MV_IN_USE_BITS - 3))) ||
+        (pcs->ppcs->aligned_height >= (1 << (MV_IN_USE_BITS - 3)));
+    ed_ctx->tile_group_index = enc_dec_tasks->tile_group_index;
+    ed_ctx->coded_sb_count   = 0;
+    segments_ptr             = pcs->enc_dec_segment_ctrl[ed_ctx->tile_group_index];
+    // SB Constants
+    uint8_t  sb_size                = (uint8_t)scs->sb_size;
+    uint8_t  sb_size_log2           = (uint8_t)svt_log2f(sb_size);
+    uint32_t pic_width_in_sb        = (pcs->ppcs->aligned_width + sb_size - 1) >> sb_size_log2;
+    uint16_t tile_group_width_in_sb = pcs->ppcs->tile_group_info[ed_ctx->tile_group_index].tile_group_width_in_sb;
+    ed_ctx->tot_intra_coded_area    = 0;
+    ed_ctx->tot_skip_coded_area     = 0;
+    ed_ctx->tot_hp_coded_area       = 0;
+    ed_ctx->tot_cnt_zero_mv         = 0;
+    ed_ctx->tot_total_rate          = 0;
+    // Bypass encdec for the first pass
+    if (svt_aom_is_pic_skipped(pcs->ppcs)) {
+        svt_release_object(pcs->ppcs->me_data_wrapper);
+        pcs->ppcs->me_data_wrapper = (ObjectWrapper*)NULL;
+        pcs->ppcs->pa_me_data      = NULL;
+        // Get Empty EncDec Results
+        SvtErrorType return_error = svt_get_empty_object(ed_ctx->enc_dec_output_fifo_ptr, &enc_dec_results_wrapper);
+        if (return_error != SVT_ErrorNone) {
+            svt_release_object(enc_dec_tasks_wrapper);
+            return return_error;
+        }
+        enc_dec_results              = (EncDecResults*)enc_dec_results_wrapper->object_ptr;
+        enc_dec_results->pcs_wrapper = enc_dec_tasks->pcs_wrapper;
+
+        // Post EncDec Results
+        return_error = svt_post_full_object(enc_dec_results_wrapper);
+        if (return_error != SVT_ErrorNone) {
+            svt_release_object(enc_dec_results_wrapper);
+            svt_release_object(enc_dec_tasks_wrapper);
+            return return_error;
+        }
+    } else {
+        // Initialize non-adaptive rate costs independently of CDF updates.
+        // Enabled sub-flags are refreshed per SB in update_sb_cdf_and_rate_est().
+        if (!pcs->cdf_ctrl.update_se) {
+            svt_av2_fill_mode_rates(ppcs->av2_cm, &ed_ctx->md_ctx->rate_est_table->mode_costs, &pcs->md_frame_context);
+
+            if (pcs->slice_type != I_SLICE) {
+                svt_av2_fill_mv_costs(&pcs->md_frame_context,
+                                      ppcs->av2_cm->features.cur_frame_force_integer_mv,
+                                      ppcs->av2_cm->features.fr_mv_precision,
+                                      &ed_ctx->md_ctx->rate_est_table->mv_costs);
+            }
+            if (ppcs->av2_cm->features.allow_intrabc) {
+                svt_av2_fill_dv_costs(&ed_ctx->md_ctx->rate_est_table->dv_costs,
+                                      &pcs->md_frame_context,
+                                      &ed_ctx->md_ctx->rate_est_table->mv_costs);
+            }
+        }
+        if (!pcs->cdf_ctrl.update_coef) {
+            svt_av2_fill_coeff_costs(
+                &ed_ctx->md_ctx->rate_est_table->coeff_costs, &pcs->md_frame_context, av2_num_planes(ppcs->av2_cm));
+        }
+        // Segment-loop
+        for (;;) {
+            bool         continue_processing;
+            SvtErrorType return_error = assign_enc_dec_segments(
+                segments_ptr, &segment_index, enc_dec_tasks, ed_ctx->enc_dec_feedback_fifo_ptr, &continue_processing);
             if (return_error != SVT_ErrorNone) {
                 svt_release_object(enc_dec_tasks_wrapper);
                 return return_error;
             }
-            enc_dec_results              = (EncDecResults*)enc_dec_results_wrapper->object_ptr;
-            enc_dec_results->pcs_wrapper = enc_dec_tasks->pcs_wrapper;
-
-            // Post EncDec Results
-            return_error = svt_post_full_object(enc_dec_results_wrapper);
-            if (return_error != SVT_ErrorNone) {
-                svt_release_object(enc_dec_results_wrapper);
-                svt_release_object(enc_dec_tasks_wrapper);
-                return return_error;
+            if (!continue_processing) {
+                break;
             }
-        } else {
-            // Initialize non-adaptive rate costs independently of CDF updates.
-            // Enabled sub-flags are refreshed per SB in update_sb_cdf_and_rate_est().
-            if (!pcs->cdf_ctrl.update_se) {
-                svt_av2_fill_mode_rates(
-                    ppcs->av2_cm, &ed_ctx->md_ctx->rate_est_table->mode_costs, &pcs->md_frame_context);
+            x_sb_start_index = segments_ptr->x_start_array[segment_index];
+            y_sb_start_index = segments_ptr->y_start_array[segment_index];
+            sb_start_index   = y_sb_start_index * tile_group_width_in_sb + x_sb_start_index;
+            sb_segment_count = segments_ptr->valid_sb_count_array[segment_index];
 
-                if (pcs->slice_type != I_SLICE) {
-                    svt_av2_fill_mv_costs(&pcs->md_frame_context,
-                                          ppcs->av2_cm->features.cur_frame_force_integer_mv,
-                                          ppcs->av2_cm->features.fr_mv_precision,
-                                          &ed_ctx->md_ctx->rate_est_table->mv_costs);
-                }
-                if (ppcs->av2_cm->features.allow_intrabc) {
-                    svt_av2_fill_dv_costs(&ed_ctx->md_ctx->rate_est_table->dv_costs,
-                                          &pcs->md_frame_context,
-                                          &ed_ctx->md_ctx->rate_est_table->mv_costs);
-                }
-            }
-            if (!pcs->cdf_ctrl.update_coef) {
-                svt_av2_fill_coeff_costs(
-                    &ed_ctx->md_ctx->rate_est_table->coeff_costs, &pcs->md_frame_context, av2_num_planes(ppcs->av2_cm));
-            }
-            // Segment-loop
-            for (;;) {
-                bool         continue_processing;
-                SvtErrorType return_error = assign_enc_dec_segments(segments_ptr,
-                                                                    &segment_index,
-                                                                    enc_dec_tasks,
-                                                                    ed_ctx->enc_dec_feedback_fifo_ptr,
-                                                                    &continue_processing);
-                if (return_error != SVT_ErrorNone) {
-                    svt_release_object(enc_dec_tasks_wrapper);
-                    return return_error;
-                }
-                if (!continue_processing) {
-                    break;
-                }
-                x_sb_start_index = segments_ptr->x_start_array[segment_index];
-                y_sb_start_index = segments_ptr->y_start_array[segment_index];
-                sb_start_index   = y_sb_start_index * tile_group_width_in_sb + x_sb_start_index;
-                sb_segment_count = segments_ptr->valid_sb_count_array[segment_index];
+            segment_row_index  = segment_index / segments_ptr->segment_band_count;
+            segment_band_index = segment_index - segment_row_index * segments_ptr->segment_band_count;
+            segment_band_size  = (segments_ptr->sb_band_count * (segment_band_index + 1) +
+                                  segments_ptr->segment_band_count - 1) /
+                segments_ptr->segment_band_count;
 
-                segment_row_index  = segment_index / segments_ptr->segment_band_count;
-                segment_band_index = segment_index - segment_row_index * segments_ptr->segment_band_count;
-                segment_band_size  = (segments_ptr->sb_band_count * (segment_band_index + 1) +
-                                      segments_ptr->segment_band_count - 1) /
-                    segments_ptr->segment_band_count;
+            // Reset Coding Loop State
+            svt_aom_reset_mode_decision(scs, ed_ctx->md_ctx, pcs, ed_ctx->tile_group_index, segment_index);
 
-                // Reset Coding Loop State
-                svt_aom_reset_mode_decision(scs, ed_ctx->md_ctx, pcs, ed_ctx->tile_group_index, segment_index);
+            // Reset EncDec Coding State
+            reset_enc_dec( // HT done
+                ed_ctx,
+                pcs,
+                scs,
+                segment_index);
 
-                // Reset EncDec Coding State
-                reset_enc_dec( // HT done
-                    ed_ctx,
-                    pcs,
-                    scs,
-                    segment_index);
-
-                for (y_sb_index = y_sb_start_index, sb_segment_index = sb_start_index;
+            for (y_sb_index = y_sb_start_index, sb_segment_index = sb_start_index;
+                 sb_segment_index < sb_start_index + sb_segment_count;
+                 ++y_sb_index) {
+                for (x_sb_index = x_sb_start_index;
+                     x_sb_index < tile_group_width_in_sb && (x_sb_index + y_sb_index < segment_band_size) &&
                      sb_segment_index < sb_start_index + sb_segment_count;
-                     ++y_sb_index) {
-                    for (x_sb_index = x_sb_start_index;
-                         x_sb_index < tile_group_width_in_sb && (x_sb_index + y_sb_index < segment_band_size) &&
-                         sb_segment_index < sb_start_index + sb_segment_count;
-                         ++x_sb_index, ++sb_segment_index) {
-                        uint16_t tile_group_y_sb_start =
-                            pcs->ppcs->tile_group_info[ed_ctx->tile_group_index].tile_group_sb_start_y;
-                        uint16_t tile_group_x_sb_start =
-                            pcs->ppcs->tile_group_info[ed_ctx->tile_group_index].tile_group_sb_start_x;
-                        sb_index = ed_ctx->md_ctx->sb_index = (uint16_t)((y_sb_index + tile_group_y_sb_start) *
-                                                                             pic_width_in_sb +
-                                                                         x_sb_index + tile_group_x_sb_start);
-                        sb_ptr = ed_ctx->md_ctx->sb_ptr = pcs->sb_ptr_array[sb_index];
-                        sb_origin_x                     = (x_sb_index + tile_group_x_sb_start) << sb_size_log2;
-                        sb_origin_y                     = (y_sb_index + tile_group_y_sb_start) << sb_size_log2;
-                        ed_ctx->tile_index              = sb_ptr->tile_info.tile_rs_index;
-                        ed_ctx->md_ctx->tile_index      = sb_ptr->tile_info.tile_rs_index;
-                        ed_ctx->md_ctx->sb_origin_x     = sb_origin_x;
-                        ed_ctx->md_ctx->sb_origin_y     = sb_origin_y;
-                        ed_ctx->sb_index                = sb_index;
+                     ++x_sb_index, ++sb_segment_index) {
+                    uint16_t tile_group_y_sb_start =
+                        pcs->ppcs->tile_group_info[ed_ctx->tile_group_index].tile_group_sb_start_y;
+                    uint16_t tile_group_x_sb_start =
+                        pcs->ppcs->tile_group_info[ed_ctx->tile_group_index].tile_group_sb_start_x;
+                    sb_index = ed_ctx->md_ctx->sb_index = (uint16_t)((y_sb_index + tile_group_y_sb_start) *
+                                                                         pic_width_in_sb +
+                                                                     x_sb_index + tile_group_x_sb_start);
+                    sb_ptr = ed_ctx->md_ctx->sb_ptr = pcs->sb_ptr_array[sb_index];
+                    sb_origin_x                     = (x_sb_index + tile_group_x_sb_start) << sb_size_log2;
+                    sb_origin_y                     = (y_sb_index + tile_group_y_sb_start) << sb_size_log2;
+                    ed_ctx->tile_index              = sb_ptr->tile_info.tile_rs_index;
+                    ed_ctx->md_ctx->tile_index      = sb_ptr->tile_info.tile_rs_index;
+                    ed_ctx->md_ctx->sb_origin_x     = sb_origin_x;
+                    ed_ctx->md_ctx->sb_origin_y     = sb_origin_y;
+                    ed_ctx->sb_index                = sb_index;
 
-                        if (sb_origin_x == 0) { //TODO tile start check
-                            av2_zero(ed_ctx->md_ctx->av2x->e_mbd.ref_mv_bank);
-                            av2_zero(ed_ctx->md_ctx->av2x->e_mbd.warp_param_bank);
-                        } else {
-                            //this update is needed only when mult=threading is ON
-                            ed_ctx->md_ctx->av2x->e_mbd.ref_mv_bank     = pcs->ref_mv_bank_array[sb_index - 1];
-                            ed_ctx->md_ctx->av2x->e_mbd.warp_param_bank = pcs->warp_param_bank_array[sb_index - 1];
-                        }
+                    if (sb_origin_x == 0) { //TODO tile start check
+                        av2_zero(ed_ctx->md_ctx->av2x->e_mbd.ref_mv_bank);
+                        av2_zero(ed_ctx->md_ctx->av2x->e_mbd.warp_param_bank);
+                    } else {
+                        //this update is needed only when mult=threading is ON
+                        ed_ctx->md_ctx->av2x->e_mbd.ref_mv_bank     = pcs->ref_mv_bank_array[sb_index - 1];
+                        ed_ctx->md_ctx->av2x->e_mbd.warp_param_bank = pcs->warp_param_bank_array[sb_index - 1];
+                    }
 
-                        av2_tile_init(&ed_ctx->md_ctx->av2x->e_mbd.tile, pcs->ppcs->av2_cm, 0, 0);
-                        av2_reset_refmv_bank(pcs->ppcs->av2_cm,
-                                             &ed_ctx->md_ctx->av2x->e_mbd,
-                                             &ed_ctx->md_ctx->av2x->e_mbd.tile,
-                                             sb_origin_y / 4,
-                                             sb_origin_x / 4);
+                    av2_tile_init(&ed_ctx->md_ctx->av2x->e_mbd.tile, pcs->ppcs->av2_cm, 0, 0);
+                    av2_reset_refmv_bank(pcs->ppcs->av2_cm,
+                                         &ed_ctx->md_ctx->av2x->e_mbd,
+                                         &ed_ctx->md_ctx->av2x->e_mbd.tile,
+                                         sb_origin_y / 4,
+                                         sb_origin_x / 4);
 
-                        pcs->ec_ctx_array[sb_index] = pcs->md_frame_context;
-                        if (pcs->cdf_ctrl.enabled) {
-                            update_sb_cdf_and_rate_est(
-                                pcs, ed_ctx, sb_ptr, sb_index, sb_origin_x, sb_origin_y, pic_width_in_sb, sb_size_log2);
-                        }
-                        ed_ctx->md_ctx->md_rate_est_ctx = ed_ctx->md_ctx->rate_est_table;
+                    pcs->ec_ctx_array[sb_index] = pcs->md_frame_context;
+                    if (pcs->cdf_ctrl.enabled) {
+                        update_sb_cdf_and_rate_est(
+                            pcs, ed_ctx, sb_ptr, sb_index, sb_origin_x, sb_origin_y, pic_width_in_sb, sb_size_log2);
+                    }
+                    ed_ctx->md_ctx->md_rate_est_ctx = ed_ctx->md_ctx->rate_est_table;
 
-                        // Configure the SB
-                        svt_aom_mode_decision_configure_sb(ed_ctx->md_ctx, pcs, sb_ptr->qindex);
-                        // signals set once per SB (i.e. not per PD)
-                        svt_aom_sig_deriv_enc_dec_common(scs, pcs, ed_ctx->md_ctx);
+                    // Configure the SB
+                    svt_aom_mode_decision_configure_sb(ed_ctx->md_ctx, pcs, sb_ptr->qindex);
+                    // signals set once per SB (i.e. not per PD)
+                    svt_aom_sig_deriv_enc_dec_common(scs, pcs, ed_ctx->md_ctx);
 
-                        if (pcs->ppcs->palette_level) {
-                            rtime_alloc_palette_search_buffers(ed_ctx->md_ctx);
-                        }
+                    if (pcs->ppcs->palette_level) {
+                        rtime_alloc_palette_search_buffers(ed_ctx->md_ctx);
+                    }
 
-                        // Signal initialized here; if needed, will be set in md_encode_block before MDS3
-                        md_ctx->need_hbd_comp_mds3 = 0;
+                    // Signal initialized here; if needed, will be set in md_encode_block before MDS3
+                    md_ctx->need_hbd_comp_mds3 = 0;
 
-                        // If there is only one depth and no NSQ search at PD1, then the partition structure
-                        // is fixed.
-                        md_ctx->fixed_partition = 0;
+                    // If there is only one depth and no NSQ search at PD1, then the partition structure
+                    // is fixed.
+                    md_ctx->fixed_partition = 0;
 
-                        // Mode Decision - Obtain the final partitioning decision using more accurate info
-                        // than previous stages.  Reduce the total number of partitions to 1.
+                    // Mode Decision - Obtain the final partitioning decision using more accurate info
+                    // than previous stages.  Reduce the total number of partitions to 1.
 
-                        // Allocate the root pc_tree node on the fly; child nodes are allocated as
-                        // needed when their split partition is tested (see svt_av2_pick_partition).
-                        md_ctx->pc_tree = svt_aom_alloc_pc_tree_node(ppcs->av2_cm,
-                                                                     NULL,
-                                                                     0,
-                                                                     scs->seq_header.sb_size,
-                                                                     md_ctx->sb_origin_y >> 2,
-                                                                     md_ctx->sb_origin_x >> 2);
-                        // The root's region_type defaults to INTRA_REGION (see
-                        // svt_aom_alloc_pc_tree_node); override it with the real frame-type-derived
-                        // value here, since it's inherited unchanged by every node in the tree.
-                        md_ctx->pc_tree->region_type = frame_is_intra_only(pcs->ppcs->av2_cm)
-                            ? INTRA_REGION
-                            : MIXED_INTER_INTRA_REGION;
+                    // SDP key frames with separate trees: the luma tree of the SB
+                    // is searched and encoded first (luma only), then the chroma tree (chroma only)
+                    const bool sdp_split_md = svt_av2_sdp_split_md(pcs);
 
-                        if (ppcs->multi_pass_pd_level == MULTI_PASS_PD_ON) {
-                            // PD_PASS_0 produces only decision info, so PD_PASS_1 must restart
-                            // from the SB entry state.
-                            md_ctx->pd_pass = PD_PASS_0;
-                            sig_deriv_enc_dec(scs, pcs, md_ctx);
+                    // Allocate the root pc_tree node on the fly; child nodes are allocated as
+                    // needed when their split partition is tested (see svt_av2_pick_partition).
+                    md_ctx->pc_tree = svt_aom_alloc_pc_tree_node(ppcs->av2_cm,
+                                                                 NULL,
+                                                                 0,
+                                                                 scs->seq_header.sb_size,
+                                                                 md_ctx->sb_origin_y >> 2,
+                                                                 md_ctx->sb_origin_x >> 2,
+                                                                 sdp_split_md ? LUMA_PART : SHARED_PART);
+                    // The root's region_type defaults to INTRA_REGION (see
+                    // svt_aom_alloc_pc_tree_node); override it with the real frame-type-derived
+                    // value here, since it's inherited unchanged by every node in the tree.
+                    md_ctx->pc_tree->region_type = frame_is_intra_only(pcs->ppcs->av2_cm) ? INTRA_REGION
+                                                                                          : MIXED_INTER_INTRA_REGION;
 
-                            // Save the SB entry neighbour state before PD_PASS_0 modifies it.
-                            svt_aom_copy_neighbour_arrays(
-                                pcs, md_ctx, MD_NEIGHBOR_ARRAY_INDEX, MD_NEIGHBOR_ARRAY_PD_SAVE, md_ctx->pc_tree);
-
-                            svt_aom_init_sb_data(scs, pcs, md_ctx);
-                            svt_av2_pick_partition(pcs,
-                                                   md_ctx,
-                                                   md_ctx->pc_tree,
-                                                   md_ctx->sb_origin_y >> 2,
-                                                   md_ctx->sb_origin_x >> 2,
-                                                   0,
-                                                   INT_MAX);
-
-                            // Record PD_PASS_0 decision info for PD_PASS_1.
-                            svt_aom_record_pd0_info(ppcs->av2_cm, md_ctx, md_ctx->pc_tree);
-
-                            // Reset the tree and restore the SB entry neighbour state.
-                            svt_aom_reset_pc_tree(md_ctx);
-                            svt_aom_copy_neighbour_arrays(
-                                pcs, md_ctx, MD_NEIGHBOR_ARRAY_PD_SAVE, MD_NEIGHBOR_ARRAY_INDEX, md_ctx->pc_tree);
-
-                            // Restore other SB entry state updated during MD.
-                            if (md_ctx->sb_origin_x == 0) { //TODO tile start check
-                                av2_zero(md_ctx->av2x->e_mbd.ref_mv_bank);
-                                av2_zero(md_ctx->av2x->e_mbd.warp_param_bank);
-                            } else {
-                                md_ctx->av2x->e_mbd.ref_mv_bank     = pcs->ref_mv_bank_array[sb_index - 1];
-                                md_ctx->av2x->e_mbd.warp_param_bank = pcs->warp_param_bank_array[sb_index - 1];
-                            }
-                            av2_reset_refmv_bank(pcs->ppcs->av2_cm,
-                                                 &md_ctx->av2x->e_mbd,
-                                                 &md_ctx->av2x->e_mbd.tile,
-                                                 sb_origin_y / 4,
-                                                 sb_origin_x / 4);
-                        }
-
-                        // PD1 MD Tool(s): default MD Tool(s)
-                        md_ctx->pd_pass = PD_PASS_1;
+                    if (ppcs->multi_pass_pd_level == MULTI_PASS_PD_ON) {
+                        // PD_PASS_0 produces only decision info, so PD_PASS_1 must restart
+                        // from the SB entry state.
+                        md_ctx->pd_pass = PD_PASS_0;
                         sig_deriv_enc_dec(scs, pcs, md_ctx);
+
+                        // Save the SB entry neighbour state before PD_PASS_0 modifies it.
+                        svt_aom_copy_neighbour_arrays(
+                            pcs, md_ctx, MD_NEIGHBOR_ARRAY_INDEX, MD_NEIGHBOR_ARRAY_PD_SAVE, md_ctx->pc_tree);
+
                         svt_aom_init_sb_data(scs, pcs, md_ctx);
                         svt_av2_pick_partition(pcs,
                                                md_ctx,
                                                md_ctx->pc_tree,
+                                               NULL,
                                                md_ctx->sb_origin_y >> 2,
                                                md_ctx->sb_origin_x >> 2,
                                                0,
                                                INT_MAX);
-                        // Check that the first partition isn't invalid. A valid first partition doesn't guarantee
-                        // the whole tree is valid, but will catch an obviously wrong tree.
-                        assert(md_ctx->pc_tree->partition != PARTITION_INVALID);
-                        //  Encode Pass
-                        if (!ed_ctx->md_ctx->bypass_encdec) {
-                            ed_ctx->input_samples = pcs->ppcs->enhanced_pic;
-                            prepare_input_picture(scs, pcs, ed_ctx, pcs->ppcs->enhanced_pic, sb_origin_x, sb_origin_y);
-                        }
-                        if (sb_index == 0) {
-                            pcs->ppcs->pcs_total_rate = 0;
-                        }
-                        ed_ctx->coded_area_sb              = 0;
-                        ed_ctx->coded_area_sb_cb_offset_uv = 0;
-                        if (!scs->allintra) {
-                            pcs->sb_intra[sb_index]       = 0;
-                            pcs->sb_min_sq_size[sb_index] = 128;
-                            pcs->sb_max_sq_size[sb_index] = 0;
-                        }
-                        sb_ptr->final_blk_cnt = 0;
 
-                        // Assign the encode-pass partition/entropy neighbour arrays for this SB, mirroring the EC pass
-                        assign_ep_neighbor_arrays(pcs, ed_ctx, sb_index, x_sb_index);
+                        // Record PD_PASS_0 decision info for PD_PASS_1.
+                        svt_aom_record_pd0_info(ppcs->av2_cm, md_ctx, md_ctx->pc_tree);
 
-                        // Allocate the root ptree node on the fly; child nodes are allocated as
-                        // needed for each split partition (see svt_aom_encode_sb).
-                        sb_ptr->ptree = av2_alloc_ptree_node(NULL, 0);
+                        // Reset the tree and restore the SB entry neighbour state.
+                        svt_aom_reset_pc_tree(md_ctx);
+                        svt_aom_copy_neighbour_arrays(
+                            pcs, md_ctx, MD_NEIGHBOR_ARRAY_PD_SAVE, MD_NEIGHBOR_ARRAY_INDEX, md_ctx->pc_tree);
+
+                        // Restore other SB entry state updated during MD.
+                        if (md_ctx->sb_origin_x == 0) { //TODO tile start check
+                            av2_zero(md_ctx->av2x->e_mbd.ref_mv_bank);
+                            av2_zero(md_ctx->av2x->e_mbd.warp_param_bank);
+                        } else {
+                            md_ctx->av2x->e_mbd.ref_mv_bank     = pcs->ref_mv_bank_array[sb_index - 1];
+                            md_ctx->av2x->e_mbd.warp_param_bank = pcs->warp_param_bank_array[sb_index - 1];
+                        }
+                        av2_reset_refmv_bank(pcs->ppcs->av2_cm,
+                                             &md_ctx->av2x->e_mbd,
+                                             &md_ctx->av2x->e_mbd.tile,
+                                             sb_origin_y / 4,
+                                             sb_origin_x / 4);
+                    }
+
+                    // PD1 MD Tool(s): default MD Tool(s)
+                    md_ctx->pd_pass = PD_PASS_1;
+                    sig_deriv_enc_dec(scs, pcs, md_ctx);
+                    svt_aom_init_sb_data(scs, pcs, md_ctx);
+                    svt_av2_pick_partition(pcs,
+                                           md_ctx,
+                                           md_ctx->pc_tree,
+                                           NULL,
+                                           md_ctx->sb_origin_y >> 2,
+                                           md_ctx->sb_origin_x >> 2,
+                                           0,
+                                           INT_MAX);
+                    // Check that the first partition isn't invalid. A valid first partition doesn't guarantee
+                    // the whole tree is valid, but will catch an obviously wrong tree.
+                    assert(md_ctx->pc_tree->partition != PARTITION_INVALID);
+                    //  Encode Pass
+                    if (!ed_ctx->md_ctx->bypass_encdec) {
+                        ed_ctx->input_samples = pcs->ppcs->enhanced_pic;
+                        prepare_input_picture(scs, pcs, ed_ctx, pcs->ppcs->enhanced_pic, sb_origin_x, sb_origin_y);
+                    }
+                    if (sb_index == 0) {
+                        pcs->ppcs->pcs_total_rate = 0;
+                    }
+                    ed_ctx->coded_area_sb              = 0;
+                    ed_ctx->coded_area_sb_cb_offset_uv = 0;
+                    if (!scs->allintra) {
+                        pcs->sb_intra[sb_index]       = 0;
+                        pcs->sb_min_sq_size[sb_index] = 128;
+                        pcs->sb_max_sq_size[sb_index] = 0;
+                    }
+                    sb_ptr->final_blk_cnt = 0;
+
+                    // Assign the encode-pass partition/entropy neighbour arrays for this SB, mirroring the EC pass
+                    assign_ep_neighbor_arrays(pcs, ed_ctx, sb_index, x_sb_index);
+
+                    // Allocate the root ptree node on the fly; child nodes are allocated as
+                    // needed for each split partition (see svt_aom_encode_sb).
+                    sb_ptr->ptree_root[0]         = av2_alloc_ptree_node(NULL, 0);
+                    md_ctx->av2x->e_mbd.tree_type = md_ctx->pc_tree->tree_type;
+                    svt_aom_encode_sb(scs,
+                                      pcs,
+                                      ed_ctx,
+                                      sb_ptr,
+                                      md_ctx->pc_tree,
+                                      sb_ptr->ptree_root[0],
+                                      NULL,
+                                      md_ctx->sb_origin_y >> 2,
+                                      md_ctx->sb_origin_x >> 2);
+                    if (sdp_split_md) {
+                        // Each 4x4 mi gets its own copy of the luma-tree mi (the chroma tree also writes
+                        // its chroma fields per 4x4), then the chroma tree is searched in one MD pass, with the luma
+                        // tree as ptree_luma and encoded.
+                        svt_av2_sdp_copy_luma_mi_per_4x4(
+                            ppcs->av2_cm, md_ctx->sb_origin_y >> 2, md_ctx->sb_origin_x >> 2);
+                        md_ctx->pc_tree_chroma              = svt_aom_alloc_pc_tree_node(ppcs->av2_cm,
+                                                                                         NULL,
+                                                                                         0,
+                                                                                         scs->seq_header.sb_size,
+                                                                                         md_ctx->sb_origin_y >> 2,
+                                                                                         md_ctx->sb_origin_x >> 2,
+                                                                                         CHROMA_PART);
+                        md_ctx->pc_tree_chroma->region_type = md_ctx->pc_tree->region_type;
+                        md_ctx->pc_tree_chroma->is_cfl_allowed_for_this_chroma_partition = CFL_DISALLOWED_FOR_CHROMA;
+                        svt_aom_init_sb_data(scs, pcs, md_ctx);
+                        svt_av2_pick_partition(pcs,
+                                               md_ctx,
+                                               md_ctx->pc_tree_chroma,
+                                               sb_ptr->ptree_root[0],
+                                               md_ctx->sb_origin_y >> 2,
+                                               md_ctx->sb_origin_x >> 2,
+                                               0,
+                                               INT_MAX);
+                        assert(md_ctx->pc_tree_chroma->partition != PARTITION_INVALID);
+                        sb_ptr->ptree_root[1]         = av2_alloc_ptree_node(NULL, 0);
+                        md_ctx->av2x->e_mbd.tree_type = CHROMA_PART;
                         svt_aom_encode_sb(scs,
                                           pcs,
                                           ed_ctx,
                                           sb_ptr,
-                                          md_ctx->pc_tree,
-                                          sb_ptr->ptree,
+                                          md_ctx->pc_tree_chroma,
+                                          sb_ptr->ptree_root[1],
+                                          sb_ptr->ptree_root[0],
                                           md_ctx->sb_origin_y >> 2,
                                           md_ctx->sb_origin_x >> 2);
-                        svt_aom_ibc_update_recon16_sb(pcs, (int)md_ctx->sb_origin_x, (int)md_ctx->sb_origin_y);
-
-                        pcs->ref_mv_bank_array[sb_index]     = ed_ctx->md_ctx->av2x->e_mbd.ref_mv_bank;
-                        pcs->warp_param_bank_array[sb_index] = ed_ctx->md_ctx->av2x->e_mbd.warp_param_bank;
-                        // Free the BlkStruct(s) allocated on the fly during MD for this SB (and their
-                        // sub-fields, e.g. MD palette info buffer) along with the pc_tree itself; the
-                        // data is no longer needed once the SB has been encoded.
-                        svt_aom_free_pc_tree(md_ctx);
-
-                        ed_ctx->coded_sb_count++;
+                        md_ctx->av2x->e_mbd.tree_type = SHARED_PART;
+                    } else if (is_sdp_enabled_in_keyframe(pcs->ppcs->av2_cm)) {
+                        // SDP key frames, chroma tree following the luma tree
+                        sb_ptr->ptree_root[1] = svt_av2_sdp_build_chroma_ptree(
+                            pcs->ppcs->av2_cm, sb_ptr->ptree_root[0], NULL, 0);
                     }
-                    x_sb_start_index = (x_sb_start_index > 0) ? x_sb_start_index - 1 : 0;
+                    svt_aom_ibc_update_recon16_sb(pcs, (int)md_ctx->sb_origin_x, (int)md_ctx->sb_origin_y);
+
+                    pcs->ref_mv_bank_array[sb_index]     = ed_ctx->md_ctx->av2x->e_mbd.ref_mv_bank;
+                    pcs->warp_param_bank_array[sb_index] = ed_ctx->md_ctx->av2x->e_mbd.warp_param_bank;
+                    // Free the BlkStruct(s) allocated on the fly during MD for this SB (and their
+                    // sub-fields, e.g. MD palette info buffer) along with the pc_tree itself; the
+                    // data is no longer needed once the SB has been encoded.
+                    svt_aom_free_pc_tree(md_ctx);
+
+                    ed_ctx->coded_sb_count++;
                 }
+                x_sb_start_index = (x_sb_start_index > 0) ? x_sb_start_index - 1 : 0;
+            }
+        }
+
+        svt_block_on_mutex(pcs->intra_mutex);
+        pcs->intra_coded_area += (uint32_t)ed_ctx->tot_intra_coded_area;
+        pcs->skip_coded_area += (uint32_t)ed_ctx->tot_skip_coded_area;
+        pcs->hp_coded_area += (uint32_t)ed_ctx->tot_hp_coded_area;
+        pcs->avg_cnt_zeromv += (uint32_t)ed_ctx->tot_cnt_zero_mv;
+        pcs->ppcs->pcs_total_rate += ed_ctx->tot_total_rate;
+        // Accumulate block selection
+        pcs->enc_dec_coded_sb_count += (uint32_t)ed_ctx->coded_sb_count;
+        bool last_sb_flag = (pcs->sb_total_count == pcs->enc_dec_coded_sb_count);
+        svt_release_mutex(pcs->intra_mutex);
+
+        if (last_sb_flag) {
+            bool do_recode = false;
+            if ((scs->static_config.rate_control_mode == SVT_AV2_RC_MODE_VBR || scs->static_config.max_bit_rate != 0) &&
+                scs->enc_ctx->recode_loop != DISALLOW_RECODE) {
+                recode_loop_decision_maker(pcs, scs, &do_recode);
             }
 
-            svt_block_on_mutex(pcs->intra_mutex);
-            pcs->intra_coded_area += (uint32_t)ed_ctx->tot_intra_coded_area;
-            pcs->skip_coded_area += (uint32_t)ed_ctx->tot_skip_coded_area;
-            pcs->hp_coded_area += (uint32_t)ed_ctx->tot_hp_coded_area;
-            pcs->avg_cnt_zeromv += (uint32_t)ed_ctx->tot_cnt_zero_mv;
-            pcs->ppcs->pcs_total_rate += ed_ctx->tot_total_rate;
-            // Accumulate block selection
-            pcs->enc_dec_coded_sb_count += (uint32_t)ed_ctx->coded_sb_count;
-            bool last_sb_flag = (pcs->sb_total_count == pcs->enc_dec_coded_sb_count);
-            svt_release_mutex(pcs->intra_mutex);
+            if (do_recode) {
+                // Deallocate the palette data
+                for (sb_index = 0; sb_index < pcs->enc_dec_coded_sb_count; ++sb_index) {
+                    sb_ptr = pcs->sb_ptr_array[sb_index];
+                    for (uint16_t blk_cnt = 0; blk_cnt < sb_ptr->final_blk_cnt; blk_cnt++) {
+                        EcBlkStruct* final_blk_arr = &(sb_ptr->final_blk_arr[blk_cnt]);
+                        SVT_FREE(final_blk_arr->color_index_map);
+                        final_blk_arr->color_index_map = NULL;
+                        SVT_FREE(final_blk_arr->palette_tok);
+                        final_blk_arr->palette_tok = NULL;
+                    }
+                }
+                pcs->enc_dec_coded_sb_count = 0;
+                // re-init mode decision configuration for qp update for re-encode frame
+                mdc_init_qp_update(pcs);
+                // init segment for re-encode frame
+                svt_aom_init_enc_dec_segement(pcs->ppcs);
+                uint16_t tg_count = pcs->ppcs->tile_group_cols * pcs->ppcs->tile_group_rows;
+                for (uint16_t tile_group_idx = 0; tile_group_idx < tg_count; tile_group_idx++) {
+                    ObjectWrapper* enc_dec_re_encode_tasks_wrapper = NULL;
+                    SvtErrorType   return_error = svt_get_empty_object(ed_ctx->enc_dec_feedback_fifo_ptr,
+                                                                       &enc_dec_re_encode_tasks_wrapper);
+                    if (return_error != SVT_ErrorNone) {
+                        svt_release_object(enc_dec_tasks_wrapper);
+                        return return_error;
+                    }
 
-            if (last_sb_flag) {
-                bool do_recode = false;
-                if ((scs->static_config.rate_control_mode == SVT_AV2_RC_MODE_VBR ||
-                     scs->static_config.max_bit_rate != 0) &&
-                    scs->enc_ctx->recode_loop != DISALLOW_RECODE) {
-                    recode_loop_decision_maker(pcs, scs, &do_recode);
+                    EncDecTasks* enc_dec_re_encode_tasks_ptr      = (EncDecTasks*)
+                                                                        enc_dec_re_encode_tasks_wrapper->object_ptr;
+                    enc_dec_re_encode_tasks_ptr->pcs_wrapper      = enc_dec_tasks->pcs_wrapper;
+                    enc_dec_re_encode_tasks_ptr->input_type       = ENCDEC_TASKS_MDC_INPUT;
+                    enc_dec_re_encode_tasks_ptr->tile_group_index = tile_group_idx;
+
+                    // Post the Full Results Object
+                    return_error = svt_post_full_object(enc_dec_re_encode_tasks_wrapper);
+                    if (return_error != SVT_ErrorNone) {
+                        svt_release_object(enc_dec_re_encode_tasks_wrapper);
+                        svt_release_object(enc_dec_tasks_wrapper);
+                        return return_error;
+                    }
                 }
 
-                if (do_recode) {
-                    // Deallocate the palette data
-                    for (sb_index = 0; sb_index < pcs->enc_dec_coded_sb_count; ++sb_index) {
-                        sb_ptr = pcs->sb_ptr_array[sb_index];
-                        for (uint16_t blk_cnt = 0; blk_cnt < sb_ptr->final_blk_cnt; blk_cnt++) {
-                            EcBlkStruct* final_blk_arr = &(sb_ptr->final_blk_arr[blk_cnt]);
-                            SVT_FREE(final_blk_arr->color_index_map);
-                            final_blk_arr->color_index_map = NULL;
-                            SVT_FREE(final_blk_arr->palette_tok);
-                            final_blk_arr->palette_tok = NULL;
-                        }
+            } else {
+                // A superblock coded as a single skipped block signals no delta-q, so the decoder keeps
+                // the qindex of the previous superblock. Matching that behavior requires a raster scan of
+                // the superblocks of each tile, which is only possible here, once the whole picture is
+                // coded: during mode decision the previous superblock in raster scan order may belong to
+                // another segment and is not necessarily coded yet.
+                update_qindex_for_skipped_sb(pcs);
+
+                SVT_FREE_ARRAY(pcs->ec_ctx_array);
+                // Copy film grain data from parent picture set to the reference object for
+                // further reference
+                if (scs->seq_header.film_grain_params_present) {
+                    if (pcs->ppcs->is_ref == true && pcs->ppcs->ref_pic_wrapper) {
+                        ((ReferenceObject*)pcs->ppcs->ref_pic_wrapper->object_ptr)->film_grain_params =
+                            pcs->ppcs->frm_hdr.film_grain_params;
                     }
-                    pcs->enc_dec_coded_sb_count = 0;
-                    // re-init mode decision configuration for qp update for re-encode frame
-                    mdc_init_qp_update(pcs);
-                    // init segment for re-encode frame
-                    svt_aom_init_enc_dec_segement(pcs->ppcs);
-                    uint16_t tg_count = pcs->ppcs->tile_group_cols * pcs->ppcs->tile_group_rows;
-                    for (uint16_t tile_group_idx = 0; tile_group_idx < tg_count; tile_group_idx++) {
-                        ObjectWrapper* enc_dec_re_encode_tasks_wrapper = NULL;
-                        SvtErrorType   return_error = svt_get_empty_object(ed_ctx->enc_dec_feedback_fifo_ptr,
-                                                                           &enc_dec_re_encode_tasks_wrapper);
-                        if (return_error != SVT_ErrorNone) {
-                            svt_release_object(enc_dec_tasks_wrapper);
-                            return return_error;
-                        }
+                }
 
-                        EncDecTasks* enc_dec_re_encode_tasks_ptr      = (EncDecTasks*)
-                                                                            enc_dec_re_encode_tasks_wrapper->object_ptr;
-                        enc_dec_re_encode_tasks_ptr->pcs_wrapper      = enc_dec_tasks->pcs_wrapper;
-                        enc_dec_re_encode_tasks_ptr->input_type       = ENCDEC_TASKS_MDC_INPUT;
-                        enc_dec_re_encode_tasks_ptr->tile_group_index = tile_group_idx;
+                pcs->ppcs->av1x->rdmult =
+                    ed_ctx->pic_rdmult[(ed_ctx->bit_depth == SVT_TEN_BIT) ? SVT_10_BIT_MD : SVT_8_BIT_MD];
+                svt_release_object(pcs->ppcs->me_data_wrapper);
+                pcs->ppcs->me_data_wrapper = (ObjectWrapper*)NULL;
+                pcs->ppcs->pa_me_data      = NULL;
+                // Get Empty EncDec Results
+                enc_dec_results_wrapper   = NULL;
+                SvtErrorType return_error = svt_get_empty_object(ed_ctx->enc_dec_output_fifo_ptr,
+                                                                 &enc_dec_results_wrapper);
+                if (return_error != SVT_ErrorNone) {
+                    svt_release_object(enc_dec_tasks_wrapper);
+                    return return_error;
+                }
+                enc_dec_results              = (EncDecResults*)enc_dec_results_wrapper->object_ptr;
+                enc_dec_results->pcs_wrapper = enc_dec_tasks->pcs_wrapper;
 
-                        // Post the Full Results Object
-                        return_error = svt_post_full_object(enc_dec_re_encode_tasks_wrapper);
-                        if (return_error != SVT_ErrorNone) {
-                            svt_release_object(enc_dec_re_encode_tasks_wrapper);
-                            svt_release_object(enc_dec_tasks_wrapper);
-                            return return_error;
-                        }
-                    }
-
-                } else {
-                    // A superblock coded as a single skipped block signals no delta-q, so the decoder keeps
-                    // the qindex of the previous superblock. Matching that behavior requires a raster scan of
-                    // the superblocks of each tile, which is only possible here, once the whole picture is
-                    // coded: during mode decision the previous superblock in raster scan order may belong to
-                    // another segment and is not necessarily coded yet.
-                    update_qindex_for_skipped_sb(pcs);
-
-                    SVT_FREE_ARRAY(pcs->ec_ctx_array);
-                    // Copy film grain data from parent picture set to the reference object for
-                    // further reference
-                    if (scs->seq_header.film_grain_params_present) {
-                        if (pcs->ppcs->is_ref == true && pcs->ppcs->ref_pic_wrapper) {
-                            ((ReferenceObject*)pcs->ppcs->ref_pic_wrapper->object_ptr)->film_grain_params =
-                                pcs->ppcs->frm_hdr.film_grain_params;
-                        }
-                    }
-
-                    pcs->ppcs->av1x->rdmult =
-                        ed_ctx->pic_rdmult[(ed_ctx->bit_depth == SVT_TEN_BIT) ? SVT_10_BIT_MD : SVT_8_BIT_MD];
-                    svt_release_object(pcs->ppcs->me_data_wrapper);
-                    pcs->ppcs->me_data_wrapper = (ObjectWrapper*)NULL;
-                    pcs->ppcs->pa_me_data      = NULL;
-                    // Get Empty EncDec Results
-                    enc_dec_results_wrapper   = NULL;
-                    SvtErrorType return_error = svt_get_empty_object(ed_ctx->enc_dec_output_fifo_ptr,
-                                                                     &enc_dec_results_wrapper);
-                    if (return_error != SVT_ErrorNone) {
-                        svt_release_object(enc_dec_tasks_wrapper);
-                        return return_error;
-                    }
-                    enc_dec_results              = (EncDecResults*)enc_dec_results_wrapper->object_ptr;
-                    enc_dec_results->pcs_wrapper = enc_dec_tasks->pcs_wrapper;
-
-                    // Post EncDec Results
-                    return_error = svt_post_full_object(enc_dec_results_wrapper);
-                    if (return_error != SVT_ErrorNone) {
-                        svt_release_object(enc_dec_results_wrapper);
-                        svt_release_object(enc_dec_tasks_wrapper);
-                        return return_error;
-                    }
+                // Post EncDec Results
+                return_error = svt_post_full_object(enc_dec_results_wrapper);
+                if (return_error != SVT_ErrorNone) {
+                    svt_release_object(enc_dec_results_wrapper);
+                    svt_release_object(enc_dec_tasks_wrapper);
+                    return return_error;
                 }
             }
         }
-        // Release Mode Decision Results
-        svt_release_object(enc_dec_tasks_wrapper);
-        return SVT_ErrorNone;
+    }
+    // Release Mode Decision Results
+    svt_release_object(enc_dec_tasks_wrapper);
+    return SVT_ErrorNone;
 }
 
 void* svt_aom_mode_decision_kernel(void* input_ptr) {

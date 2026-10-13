@@ -38,10 +38,12 @@ extern "C" {
 //void svt_avm_write_modes_sb(EntropyCodingContext* ec_ctx, SuperBlock* sb_ptr, PictureControlSet* pcs, uint16_t tile_idx,
 //                            EntropyCoder* ec, PictureBufferDesc* coeff_ptr, struct PARTITION_TREE* ptree, int mi_row,
 //                            int mi_col);
+// ptree_luma: the parallel tree for SDP key frames (the chroma tree while writing the shared / luma tree, the luma
+// tree while writing the chroma tree), NULL otherwise
 void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCK* x, EntropyCodingContext* ec_ctx,
                             /*SuperBlock* sb_ptr, */ PictureControlSet* pcs, uint16_t tile_idx, EntropyCoder* ec,
-                            /*PictureBufferDesc* coeff_ptr,*/ PARTITION_TREE* ptree, int mi_row, int mi_col,
-                            BLOCK_SIZE bsize);
+                            /*PictureBufferDesc* coeff_ptr,*/ PARTITION_TREE* ptree, PARTITION_TREE* ptree_luma,
+                            int mi_row, int mi_col, BLOCK_SIZE bsize);
 
 int svt_aom_get_wedge_params_bits(BLOCK_SIZE bsize);
 

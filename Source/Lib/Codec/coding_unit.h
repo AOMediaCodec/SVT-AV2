@@ -162,8 +162,8 @@ typedef struct BlkStruct {
     CctxType           cctx_type[MAX_TXB_COUNT_UV];
     // 4x4-granular tx type map of the block; the only transform-type record the encode pass and
     // entropy coding consume, both through xd->tx_type_map
-    TX_TYPE*           tx_type_map;
-    uint16_t           eob_per_tx[MAX_PLANES][MAX_TXBS_PER_BLOCK];
+    TX_TYPE* tx_type_map;
+    uint16_t eob_per_tx[MAX_PLANES][MAX_TXBS_PER_BLOCK];
     // AV2 palette color index map; luma only (AV2 has no chroma palette)
     uint8_t* color_index_map;
     // AV2 palette color map tokens; per-block instead of avm's per-tile stream
@@ -180,8 +180,8 @@ typedef struct BlkStruct {
 } BlkStruct;
 
 typedef struct EcBlkStruct {
-    CctxType     cctx_type[MAX_TXB_COUNT_UV];
-    uint16_t     eob_per_tx[MAX_PLANES][MAX_TXBS_PER_BLOCK];
+    CctxType cctx_type[MAX_TXB_COUNT_UV];
+    uint16_t eob_per_tx[MAX_PLANES][MAX_TXBS_PER_BLOCK];
     // AV2 palette color index map; luma only (AV2 has no chroma palette)
     uint8_t* color_index_map;
     // AV2 palette color map tokens; per-block instead of avm's per-tile stream
@@ -214,9 +214,11 @@ typedef struct SuperBlock {
     Dctor                     dctor;
     struct PictureControlSet* pcs;
     EcBlkStruct*              final_blk_arr;
+    // Final partition trees of the SB, as written to the bitstream: [0] the shared tree, or
+    // the luma tree with SDP; [1] the chroma tree (key / intra-only frames with enable_sdp), else NULL.
     // Allocated on the fly, one node at a time, via av2_alloc_ptree_node(); NULL when not in use.
     // Freed recursively via av2_free_ptree_recursive().
-    struct PARTITION_TREE* ptree;
+    struct PARTITION_TREE* ptree_root[2];
     unsigned               index : 32;
     unsigned               org_x : 32;
     unsigned               org_y : 32;
