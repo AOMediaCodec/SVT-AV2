@@ -20,6 +20,7 @@
 #include "entropy_coding.h"
 #include "avm_compat/av2/encoder/block.h"
 #include "avm_compat/av2/encoder/rd.h"
+#include "avm_compat/av2/encoder/tip_memo.h"
 
 const int percents[2][FIXED_QP_OFFSET_COUNT] = {
     {75, 70, 60, 20, 15, 0}, {76, 60, 30, 15, 8, 4} // libaom offsets
@@ -95,6 +96,7 @@ static void mode_decision_context_dctor(Ptr p) {
         SVT_FREE(obj->av2x->comp_rd_buffer.diff10);
     }
     SVT_FREE_ARRAY(obj->av2x);
+    av2_tip_memo_free(&obj->tip_unit_memo);
 
     // Free any BlkStruct(s) still allocated in the pc_tree, and the pc_tree nodes themselves
     // (should normally already be freed after each SB's encode_sb call via svt_aom_free_pc_tree,

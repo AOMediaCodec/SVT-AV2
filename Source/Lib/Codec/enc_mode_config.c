@@ -3202,6 +3202,7 @@ void set_tip_ctrls(TipCtrls* ctrls, uint8_t tip_level) {
         ctrls->newmv_search_range = 0;
         ctrls->tip_refinemv       = 0;
         ctrls->output_early_term_margin = -1;
+        ctrls->unit_memo                = 0;
         break;
     case 1:
         ctrls->enabled            = 1;
@@ -3209,6 +3210,7 @@ void set_tip_ctrls(TipCtrls* ctrls, uint8_t tip_level) {
         ctrls->newmv_search_range = 4;
         ctrls->tip_refinemv       = 1;
         ctrls->output_early_term_margin = 20;
+        ctrls->unit_memo                = 1;
         break;
     case 2:
         ctrls->enabled            = 2;
@@ -3216,6 +3218,7 @@ void set_tip_ctrls(TipCtrls* ctrls, uint8_t tip_level) {
         ctrls->newmv_search_range = 4;
         ctrls->tip_refinemv       = 1;
         ctrls->output_early_term_margin = -1;
+        ctrls->unit_memo                = 1;
         break;
     default:
         assert(0);

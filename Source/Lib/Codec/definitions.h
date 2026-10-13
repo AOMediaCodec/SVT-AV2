@@ -125,6 +125,8 @@ typedef struct TipCtrls {
     uint8_t tip_refinemv;
     // Early exit of the TIP direct-output search: -1 off, else the distortion margin (%) of the offset/filter searches
     int8_t output_early_term_margin;
+    // Memoize TIP unit predictions within a superblock; does not change the output
+    uint8_t unit_memo;
 } TipCtrls;
 
 typedef struct OpflCtrls {

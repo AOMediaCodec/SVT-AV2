@@ -38,6 +38,7 @@
 #include "avm_compat/av2/common/av2_common_int.h"
 #include "avm_compat/av2/common/quant_common.h"
 #include "avm_compat/av2/common/seg_common.h"
+#include "avm_compat/av2/encoder/tip_memo.h"
 
 void av2_tile_init(TileInfo* tile, const AV2_COMMON* cm, int row, int col);
 
@@ -1878,6 +1879,9 @@ SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
                         ed_ctx->md_ctx->sb_origin_x     = sb_origin_x;
                         ed_ctx->md_ctx->sb_origin_y     = sb_origin_y;
                         ed_ctx->sb_index                = sb_index;
+                        ed_ctx->md_ctx->av2x->e_mbd.svt_tip_unit_hooks = scs->tip_ctrls.unit_memo
+                            ? av2_tip_memo_sb_begin(pcs->ppcs->av2_cm, &ed_ctx->md_ctx->tip_unit_memo)
+                            : NULL;
 
                         if (sb_origin_x == 0) { //TODO tile start check
                             av2_zero(ed_ctx->md_ctx->av2x->e_mbd.ref_mv_bank);

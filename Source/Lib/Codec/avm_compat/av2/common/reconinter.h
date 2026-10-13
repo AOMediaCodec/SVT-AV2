@@ -497,6 +497,18 @@ typedef void (*CalcSubpelParamsFunc)(const MV *const src_mv,
                                      SubpelParams *subpel_params,
                                      int *src_stride);
 
+typedef struct TipUnitHooks {
+  void *ctx;
+  int (*begin)(void *ctx, const AV2_COMMON *cm, const MACROBLOCKD *xd,
+               int plane, const MB_MODE_INFO *mi, int refine_y,
+               int unit_blk_size, int build_for_refine_mv_only);
+  int (*lookup)(void *ctx, const MACROBLOCKD *xd, int plane, int x, int y,
+                const MV tip_mv[2], int pu_width, int pu_height, uint16_t *dst,
+                int dst_stride, int unit_w, int unit_h, int_mv *mv_refined,
+                REFINEMV_SUBMB_INFO *refinemv_subinfo, int *opfl_vxy);
+  void (*store)(void *ctx, const MACROBLOCKD *xd, int plane);
+} TipUnitHooks;
+
 void av2_build_one_inter_predictor(
     uint16_t *dst, int dst_stride, const MV *const src_mv,
     InterPredParams *inter_pred_params, MACROBLOCKD *xd, int mi_x, int mi_y,
