@@ -700,8 +700,10 @@ typedef struct DipCtrls {
 
 // Forward skip coding (FSC) intra search control
 typedef struct FscCtrls {
-    // 0: off; 1: FSC refinement in MD stage 3 for the regular and palette intra candidates reaching it
+    // Enable FSC for the regular and palette intra candidates (0: off)
     bool enabled;
+    // Enable FSC also in MD stage 1 (ranking only; the final FSC decision is made in MD stage 3)
+    bool allow_fsc_in_mds1;
 } FscCtrls;
 
 typedef struct FlexMvCtrls {
@@ -969,7 +971,7 @@ typedef struct ModeDecisionContext {
     uint32_t       bawp_win_stride[MAX_MB_PLANE];
     uint16_t*      bawp_off_pred16[2];
     uint16_t*      bawp_off_pred[2];
-    // FSC MD stage 3 refinement: the regular luma coding saved while the FSC luma is tried
+    // FSC: the regular luma coding saved while the FSC luma is tried
     uint16_t*      fsc_save_recon;
     int32_t*       fsc_save_qcoeff;
     int32_t*       fsc_save_dqcoeff;

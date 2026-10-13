@@ -1069,10 +1069,10 @@ static void av2_cfl_prediction(PictureControlSet* pcs, ModeDecisionContext* ctx,
     cfl_win_restore(ctx, x, cand_bf);
 }
 
-// FSC refinement in MD stage 3 for regular and palette intra candidates.
-// NSC: only when the TX type search is on. SC: always (FSC is the only intra IDTX).
-static bool fsc_mds3_txt_allowed(PictureControlSet* pcs, ModeDecisionContext* ctx, const MB_MODE_INFO* mbmi) {
-    return ctx->fsc_ctrls.enabled && ctx->md_stage == MD_STAGE_3 && (ctx->mds_do_txt || pcs->ppcs->sc_class1) &&
+// Enable FSC in MD stage 3 (and MD stage 1 when allow_fsc_in_mds1) for regular and palette intra candidates.
+static bool fsc_allowed(PictureControlSet* pcs, ModeDecisionContext* ctx, const MB_MODE_INFO* mbmi) {
+    return ctx->fsc_ctrls.enabled &&
+        (ctx->md_stage == MD_STAGE_3 || (ctx->md_stage == MD_STAGE_1 && ctx->fsc_ctrls.allow_fsc_in_mds1)) &&
         !svt_av2_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) && !mbmi->fsc_mode[PLANE_TYPE_Y] &&
         !mbmi->use_intra_dip && !mbmi->use_intrabc[0] &&
         allow_fsc_intra(pcs->ppcs->av2_cm, ctx->blk_geom->bsize, mbmi);
@@ -1098,8 +1098,8 @@ static uint64_t fsc_luma_rd_cost(PictureControlSet* pcs, ModeDecisionContext* ct
 
 // Re-code the luma with fsc_mode=1 (IDTX + FSC coefficient coding) on the same prediction and keep the cheaper
 // luma by RD cost. Chroma is coded afterwards on the kept luma.
-static void fsc_mds3_txt_search(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
-                                TRELLIS_OPT_TYPE y_optimize_b) {
+static void fsc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
+                       TRELLIS_OPT_TYPE y_optimize_b) {
     MACROBLOCK* const   x     = ctx->av2x;
     MACROBLOCKD* const  xd    = &x->e_mbd;
     MB_MODE_INFO* const mbmi  = xd->mi[0];
@@ -1212,9 +1212,17 @@ static void av2_encode_intra_planes(PictureControlSet* pcs, ModeDecisionContext*
 #else
     const TRELLIS_OPT_TYPE y_optimize_b = NO_TRELLIS_OPT;
 #endif
+    // A candidate that selected FSC in MD stage 1 is decided again in MD stage 3, against its TX type search
+    if (ctx->md_stage == MD_STAGE_3 && ctx->fsc_ctrls.allow_fsc_in_mds1 && xd->mi[0]->fsc_mode[PLANE_TYPE_Y]) {
+        const int        fsc_ctx   = get_fsc_mode_ctx(xd, xd->mi[0]->region_type == INTRA_REGION);
+        const int* const flag_cost = ctx->md_rate_est_ctx->mode_costs.fsc_cost[fsc_ctx][fsc_bsize_groups[bsize]];
+        xd->mi[0]->fsc_mode[PLANE_TYPE_Y]          = 0;
+        cand_bf->cand->mbmi.fsc_mode[PLANE_TYPE_Y] = 0;
+        cand_bf->fast_luma_rate -= flag_cost[1] - flag_cost[0];
+    }
     av2_encode_intra_block_plane(ctx, pcs->ppcs->av2_cm, x, bsize, start_plane, OUTPUT_ENABLED, y_optimize_b);
-    if (fsc_mds3_txt_allowed(pcs, ctx, xd->mi[0])) {
-        fsc_mds3_txt_search(pcs, ctx, cand_bf, y_optimize_b);
+    if (fsc_allowed(pcs, ctx, xd->mi[0])) {
+        fsc_search(pcs, ctx, cand_bf, y_optimize_b);
     }
 
     ctx->chroma_complexity = COMPONENT_LUMA;
