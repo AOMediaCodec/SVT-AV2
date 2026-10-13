@@ -154,6 +154,17 @@ typedef struct MVDsignCtrls {
     uint8_t enabled;
 } MVDsignCtrls;
 
+typedef struct SdpCtrls {
+    // Semi-decoupled partitioning (separate luma and chroma partition trees below 64x64) on key and intra-only
+    // frames; sets enable_sdp
+    uint8_t intra_sdp;
+    // Extended SDP: INTRA_REGION sub-trees (intra luma tree + one chroma block) in inter frames; sets
+    // enable_extended_sdp.
+    uint8_t ext_sdp;
+    // Chroma-tree partition search: 0 = chroma tree follows the luma tree, higher = more chroma partitions searched
+    uint8_t chroma_search_level;
+} SdpCtrls;
+
 typedef struct TfControls {
     // Filtering set
     uint8_t enabled; // Specifies whether the current input will be filtered or not (0: OFF, 1: ON)

@@ -20,6 +20,9 @@ extern "C" {
 
 void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
                         PictureBufferDesc* input_pic, BlockLocation* loc);
+// SDP chroma tree: chroma-only mode decision and encode of one chroma-tree block
+void svt_av2_sdp_chroma_search(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
+                               PictureBufferDesc* input_pic, BlockLocation* loc);
 
 #ifdef __cplusplus
 }

@@ -112,6 +112,7 @@ static void picture_control_set_dctor(Ptr p) {
     SVT_DELETE_PTR_ARRAY(obj->ep_cb_dc_sign_level_coeff_na_update, tile_cnt);
     SVT_DELETE_PTR_ARRAY(obj->ep_cr_dc_sign_level_coeff_na_update, tile_cnt);
     SVT_DELETE_PTR_ARRAY(obj->partition_context_na, tile_cnt);
+    SVT_DELETE_PTR_ARRAY(obj->partition_context_na_chroma, tile_cnt);
     SVT_DELETE_PTR_ARRAY(obj->luma_dc_sign_level_coeff_na, tile_cnt);
     SVT_DELETE_PTR_ARRAY(obj->cr_dc_sign_level_coeff_na, tile_cnt);
     SVT_DELETE_PTR_ARRAY(obj->cb_dc_sign_level_coeff_na, tile_cnt);
@@ -122,9 +123,11 @@ static void picture_control_set_dctor(Ptr p) {
     SVT_DELETE_PTR_ARRAY(obj->ep_cr_recon_na_16bit, tile_cnt);
     // SVT_DELETE(obj->ep_partition_context_na); //Jing: Double check here
     SVT_DELETE_PTR_ARRAY(obj->ep_partition_context_na, tile_cnt);
+    SVT_DELETE_PTR_ARRAY(obj->ep_partition_context_na_chroma, tile_cnt);
 
     for (depth = 0; depth < NA_TOT_CNT; depth++) {
         SVT_DELETE_PTR_ARRAY(obj->mdleaf_partition_na[depth], tile_cnt);
+        SVT_DELETE_PTR_ARRAY(obj->mdleaf_partition_na_chroma[depth], tile_cnt);
 
         SVT_DELETE_PTR_ARRAY(obj->md_luma_recon_na_16bit[depth], tile_cnt);
         SVT_DELETE_PTR_ARRAY(obj->md_cb_recon_na_16bit[depth], tile_cnt);
@@ -588,9 +591,10 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
     set_partition_ctrls(&part_ctrls, part_lvl, NULL);
 
     // The active mode can change after construction, so allocate for the maximum 4xN partition capacity.
-    object_ptr->sb_final_blk_arr_stride = init_data_ptr->sb_size == 256 ? 4096
-        : init_data_ptr->sb_size == 128                                 ? 1024
-                                                                        : 256;
+    // SDP key frames also store the chroma-tree blocks of the SB: at most one per 8x8 (chroma blocks are at least 4x4)
+    object_ptr->sb_final_blk_arr_stride = init_data_ptr->sb_size == 256 ? 4096 + 1024
+        : init_data_ptr->sb_size == 128                                 ? 1024 + 256
+                                                                        : 256 + 64;
     SVT_MALLOC_ARRAY(object_ptr->sb_final_blk_arr_pool, (size_t)all_sb * object_ptr->sb_final_blk_arr_stride);
     object_ptr->mi_params->mi_alloc_bsize = BLOCK_4X4;
     set_mb_mi(object_ptr->mi_params, init_data_ptr->picture_width, init_data_ptr->picture_height);
@@ -624,6 +628,7 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
     uint8_t depth;
     for (depth = 0; depth < NA_TOT_CNT; depth++) {
         SVT_ALLOC_PTR_ARRAY(object_ptr->mdleaf_partition_na[depth], total_tile_cnt);
+        SVT_ALLOC_PTR_ARRAY(object_ptr->mdleaf_partition_na_chroma[depth], total_tile_cnt);
         SVT_ALLOC_PTR_ARRAY(object_ptr->md_y_dcs_na[depth], total_tile_cnt);
         SVT_ALLOC_PTR_ARRAY(object_ptr->md_cr_dc_sign_level_coeff_na[depth], total_tile_cnt);
         SVT_ALLOC_PTR_ARRAY(object_ptr->md_cb_dc_sign_level_coeff_na[depth], total_tile_cnt);
@@ -648,6 +653,15 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
             InitData data0[] = {
                 {
                     &object_ptr->mdleaf_partition_na[depth][tile_idx],
+                    na_max_pic_w,
+                    na_max_pic_h,
+                    sizeof(PARTITION_CONTEXT),
+                    PU_NEIGHBOR_ARRAY_GRANULARITY,
+                    NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK,
+                },
+                // SDP chroma-tree partition context
+                {
+                    &object_ptr->mdleaf_partition_na_chroma[depth][tile_idx],
                     na_max_pic_w,
                     na_max_pic_h,
                     sizeof(PARTITION_CONTEXT),
@@ -770,8 +784,10 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
     SVT_ALLOC_PTR_ARRAY(object_ptr->ep_cb_dc_sign_level_coeff_na_update, total_tile_cnt);
     SVT_ALLOC_PTR_ARRAY(object_ptr->ep_cr_dc_sign_level_coeff_na_update, total_tile_cnt);
     SVT_ALLOC_PTR_ARRAY(object_ptr->ep_partition_context_na, total_tile_cnt);
+    SVT_ALLOC_PTR_ARRAY(object_ptr->ep_partition_context_na_chroma, total_tile_cnt);
     // Entropy
     SVT_ALLOC_PTR_ARRAY(object_ptr->partition_context_na, total_tile_cnt);
+    SVT_ALLOC_PTR_ARRAY(object_ptr->partition_context_na_chroma, total_tile_cnt);
     SVT_ALLOC_PTR_ARRAY(object_ptr->luma_dc_sign_level_coeff_na, total_tile_cnt);
     SVT_ALLOC_PTR_ARRAY(object_ptr->cr_dc_sign_level_coeff_na, total_tile_cnt);
     SVT_ALLOC_PTR_ARRAY(object_ptr->cb_dc_sign_level_coeff_na, total_tile_cnt);
@@ -845,9 +861,26 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
                 PU_NEIGHBOR_ARRAY_GRANULARITY,
                 NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK,
             },
+            // SDP chroma-tree encode pass partition neighbor array
+            {
+                &object_ptr->ep_partition_context_na_chroma[tile_idx],
+                na_max_pic_w,
+                na_max_pic_h,
+                sizeof(PARTITION_CONTEXT),
+                PU_NEIGHBOR_ARRAY_GRANULARITY,
+                NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK,
+            },
             // Entropy Coding Neighbor Arrays
             {
                 &object_ptr->partition_context_na[tile_idx],
+                na_max_pic_w,
+                na_max_pic_h,
+                sizeof(PARTITION_CONTEXT),
+                PU_NEIGHBOR_ARRAY_GRANULARITY,
+                NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK,
+            },
+            {
+                &object_ptr->partition_context_na_chroma[tile_idx],
                 na_max_pic_w,
                 na_max_pic_h,
                 sizeof(PARTITION_CONTEXT),

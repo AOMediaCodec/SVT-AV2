@@ -3613,17 +3613,26 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
     const int bw = mi_size_wide[bsize];
 
     // Check that mi_row/col are set properly in mbmi; if not, there was likely an
-    // erroneous update in MD.
-    assert(xd->mi[0]->mi_row_start == mi_row);
-    assert(xd->mi[0]->mi_col_start == mi_col);
+    // erroneous update in MD. (The mi of an SDP chroma-tree block is that of the luma-tree block at its top-left.)
+    assert(xd->tree_type == CHROMA_PART || xd->mi[0]->mi_row_start == mi_row);
+    assert(xd->tree_type == CHROMA_PART || xd->mi[0]->mi_col_start == mi_col);
     xd->mi_stride = mi_params->mi_stride;
-    set_mi_row_col(
-        cm, xd, tile, mi_row, bh, mi_col, bw, mi_params->mi_rows, mi_params->mi_cols, &mbmi->chroma_ref_info);
+    // Setting Chroma info of the block
+    CHROMA_REF_INFO chroma_ref_info = mbmi->chroma_ref_info;
+    if (xd->tree_type != SHARED_PART) {
+        chroma_ref_info.is_chroma_ref      = xd->tree_type == CHROMA_PART;
+        chroma_ref_info.offset_started     = 0;
+        chroma_ref_info.mi_row_chroma_base = mi_row;
+        chroma_ref_info.mi_col_chroma_base = mi_col;
+        chroma_ref_info.bsize              = bsize;
+        chroma_ref_info.bsize_base         = bsize;
+    }
+    set_mi_row_col(cm, xd, tile, mi_row, bh, mi_col, bw, mi_params->mi_rows, mi_params->mi_cols, &chroma_ref_info);
 
     // Update per-plane entropy context pointers for this block's (mi_row, mi_col).
     // Without this, all blocks in the SB use context pointers set at SB granularity
     // in ec_process.c, causing wrong dc_sign_ctx for blocks whose position != SB origin.
-    set_entropy_context(xd, mi_row, mi_col, av2_num_planes(cm), &mbmi->chroma_ref_info);
+    set_entropy_context(xd, mi_row, mi_col, av2_num_planes(cm), &chroma_ref_info);
 
     if (is_cctx_enabled(cm, xd) && xd->tree_type != LUMA_PART && xd->is_chroma_ref) {
         int row_offset, col_offset;
@@ -3750,7 +3759,8 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
     // Temporary check that blk_ptr is non-null since we for PARTITION_NONE, which may not
     // be accurate for incomplete blocks
 
-    if (blk_ptr) {
+    // (with SDP, the chroma-tree pass writes the same block again)
+    if (blk_ptr && xd->tree_type != CHROMA_PART) {
         svt_block_on_mutex(pcs->entropy_coding_pic_mutex);
         pcs->ppcs->tot_qindex += blk_ptr->qindex * bw * bh;
         pcs->ppcs->valid_qindex_area += bw * bh;
@@ -3909,10 +3919,13 @@ static AVM_INLINE PARTITION_TYPE write_partition(const AV2_COMMON* const cm, con
 /**********************************************
  * Write sb
  **********************************************/
+// SDP: child i of a parallel partition tree (the chroma tree while writing the luma / shared tree, and vice versa)
+#define SDP_SUBTREE(t, i) ((t) ? (t)->sub_tree[i] : NULL)
+
 void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCK* x, EntropyCodingContext* ec_ctx,
                             /*SuperBlock* sb_ptr, */ PictureControlSet* pcs, uint16_t tile_idx, EntropyCoder* ec,
-                            /*PictureBufferDesc* coeff_ptr,*/ PARTITION_TREE* ptree, int mi_row, int mi_col,
-                            BLOCK_SIZE bsize) {
+                            /*PictureBufferDesc* coeff_ptr,*/ PARTITION_TREE* ptree, PARTITION_TREE* ptree_luma,
+                            int mi_row, int mi_col, BLOCK_SIZE bsize) {
     // Temporarily unused - commented out to avoid build warnings
     //FRAME_CONTEXT*     frame_context        = ec->fc;
     avm_writer* ec_writer = &ec->ec_writer;
@@ -3957,21 +3970,19 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCK* x, EntropyCodingContext*
     //        }
     //    }
     //
-    //    const int intra_sdp_enabled = is_sdp_enabled_in_keyframe(cm);
-    //    const int total_loop_num =
-    //        (intra_sdp_enabled && bsize == BLOCK_64X64) ? 2 : 1;
-    //    if (total_loop_num == 2 && xd->tree_type == SHARED_PART) {
-    //        xd->tree_type = LUMA_PART;
-    //        write_modes_sb(cpi, tile, w, tok, tok_end, tok_chroma, tok_chroma_end,
-    //            ptree, ptree_luma, mi_row, mi_col, bsize);
-    //        xd->tree_type = CHROMA_PART;
-    //        assert(ptree_luma);
-    //
-    //        write_modes_sb(cpi, tile, w, tok, tok_end, tok_chroma, tok_chroma_end,
-    //            ptree_luma, ptree, mi_row, mi_col, bsize);
-    //        xd->tree_type = SHARED_PART;
-    //        return;
-    //    }
+    // SDP key frames: at 64x64 the shared tree splits into the luma tree, written first, then the chroma tree of the
+    // same 64x64 . In the chroma call the two trees swap places: ptree is the chroma tree and
+    // ptree_luma the luma tree.
+    const int intra_sdp_enabled = is_sdp_enabled_in_keyframe(cm);
+    if (intra_sdp_enabled && bsize == BLOCK_64X64 && xd->tree_type == SHARED_PART) {
+        assert(ptree_luma);
+        xd->tree_type = LUMA_PART;
+        svt_avm_write_modes_sb(cm, x, ec_ctx, pcs, tile_idx, ec, ptree, ptree_luma, mi_row, mi_col, bsize);
+        xd->tree_type = CHROMA_PART;
+        svt_avm_write_modes_sb(cm, x, ec_ctx, pcs, tile_idx, ec, ptree_luma, ptree, mi_row, mi_col, bsize);
+        xd->tree_type = SHARED_PART;
+        return;
+    }
 
     const int plane_start = get_partition_plane_start(xd->tree_type);
     const int plane_end   = get_partition_plane_end(xd->tree_type, av2_num_planes(cm));
@@ -3997,19 +4008,24 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCK* x, EntropyCodingContext*
         }
     }
 
-    const PARTITION_TYPE p = write_partition(cm,
-                                             xd,
-                                             mi_row,
-                                             mi_col,
-                                             partition,
-                                             bsize,
-                                             ptree,
-                                             /*ptree_luma*/ NULL /*no SDP*/,
-                                             &ec->ec_writer);
+    const PARTITION_TYPE p = write_partition(
+        cm, xd, mi_row, mi_col, partition, bsize, ptree, ptree_luma, &ec->ec_writer);
     UNUSED(p);
+    // CfL / MHCCP allowed in the chroma tree: reset at the SB root, OR-ed with this node's
+    // rule and inherited by the children
+    if (bsize == cm->sb_size) {
+        ptree->is_cfl_allowed_for_this_chroma_partition = CFL_DISALLOWED_FOR_CHROMA;
+    }
+    ptree->is_cfl_allowed_for_this_chroma_partition |= is_cfl_allowed_for_sdp(cm, xd, ptree_luma, partition, bsize);
     if (partition == PARTITION_NONE) {
-        xd->is_cfl_allowed_in_sdp = ptree->is_cfl_allowed_for_this_chroma_partition |
-            is_cfl_allowed_for_sdp(cm, xd, /*ptree_luma*/ NULL, partition, bsize);
+        xd->is_cfl_allowed_in_sdp = ptree->is_cfl_allowed_for_this_chroma_partition;
+    } else {
+        for (int i = 0; i < 4; i++) {
+            if (ptree->sub_tree[i]) {
+                ptree->sub_tree[i]->is_cfl_allowed_for_this_chroma_partition =
+                    ptree->is_cfl_allowed_for_this_chroma_partition;
+            }
+        }
     }
     //const int is_sb_root = bsize == cm->sb_size;
     //PARTITION_TREE* parent = ptree->parent;
@@ -4088,16 +4104,8 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCK* x, EntropyCodingContext*
                       mi_col);
         break;
     case PARTITION_HORZ:
-        svt_avm_write_modes_sb(cm,
-                               x,
-                               ec_ctx,
-                               pcs,
-                               tile_idx,
-                               ec,
-                               ptree->sub_tree[0],
-                               /*get_partition_subtree_const(ptree_luma, 0),*/ mi_row,
-                               mi_col,
-                               subsize);
+        svt_avm_write_modes_sb(
+            cm, x, ec_ctx, pcs, tile_idx, ec, ptree->sub_tree[0], SDP_SUBTREE(ptree_luma, 0), mi_row, mi_col, subsize);
         svt_avm_write_modes_sb(cm,
                                x,
                                ec_ctx,
@@ -4105,21 +4113,14 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCK* x, EntropyCodingContext*
                                tile_idx,
                                ec,
                                ptree->sub_tree[1],
-                               /*get_partition_subtree_const(ptree_luma, 1),*/ mi_row + hbs_h,
+                               SDP_SUBTREE(ptree_luma, 1),
+                               mi_row + hbs_h,
                                mi_col,
                                subsize);
         break;
     case PARTITION_VERT:
-        svt_avm_write_modes_sb(cm,
-                               x,
-                               ec_ctx,
-                               pcs,
-                               tile_idx,
-                               ec,
-                               ptree->sub_tree[0],
-                               /*get_partition_subtree_const(ptree_luma, 0),*/ mi_row,
-                               mi_col,
-                               subsize);
+        svt_avm_write_modes_sb(
+            cm, x, ec_ctx, pcs, tile_idx, ec, ptree->sub_tree[0], SDP_SUBTREE(ptree_luma, 0), mi_row, mi_col, subsize);
         svt_avm_write_modes_sb(cm,
                                x,
                                ec_ctx,
@@ -4127,7 +4128,8 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCK* x, EntropyCodingContext*
                                tile_idx,
                                ec,
                                ptree->sub_tree[1],
-                               /*get_partition_subtree_const(ptree_luma, 1),*/ mi_row,
+                               SDP_SUBTREE(ptree_luma, 1),
+                               mi_row,
                                mi_col + hbs_w,
                                subsize);
         break;
@@ -4135,16 +4137,8 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCK* x, EntropyCodingContext*
         const BLOCK_SIZE bsize_big = get_partition_subsize(bsize, PARTITION_HORZ);
         const BLOCK_SIZE bsize_med = subsize_lookup[PARTITION_HORZ][bsize_big];
         assert(subsize == subsize_lookup[PARTITION_HORZ][bsize_med]);
-        svt_avm_write_modes_sb(cm,
-                               x,
-                               ec_ctx,
-                               pcs,
-                               tile_idx,
-                               ec,
-                               ptree->sub_tree[0],
-                               /*get_partition_subtree_const(ptree_luma, 0),*/ mi_row,
-                               mi_col,
-                               subsize);
+        svt_avm_write_modes_sb(
+            cm, x, ec_ctx, pcs, tile_idx, ec, ptree->sub_tree[0], SDP_SUBTREE(ptree_luma, 0), mi_row, mi_col, subsize);
         svt_avm_write_modes_sb(cm,
                                x,
                                ec_ctx,
@@ -4152,7 +4146,8 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCK* x, EntropyCodingContext*
                                tile_idx,
                                ec,
                                ptree->sub_tree[1],
-                               /*get_partition_subtree_const(ptree_luma, 1),*/ mi_row + ebs_h,
+                               SDP_SUBTREE(ptree_luma, 1),
+                               mi_row + ebs_h,
                                mi_col,
                                bsize_med);
         svt_avm_write_modes_sb(cm,
@@ -4162,6 +4157,7 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCK* x, EntropyCodingContext*
                                tile_idx,
                                ec,
                                ptree->sub_tree[2],
+                               SDP_SUBTREE(ptree_luma, 2),
                                //get_partition_subtree_const(ptree_luma, 2),
                                mi_row + 3 * ebs_h,
                                mi_col,
@@ -4173,6 +4169,7 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCK* x, EntropyCodingContext*
                                tile_idx,
                                ec,
                                ptree->sub_tree[3],
+                               SDP_SUBTREE(ptree_luma, 3),
                                //get_partition_subtree_const(ptree_luma, 3),
                                mi_row + 7 * ebs_h,
                                mi_col,
@@ -4183,16 +4180,8 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCK* x, EntropyCodingContext*
         const BLOCK_SIZE bsize_big = get_partition_subsize(bsize, PARTITION_HORZ);
         const BLOCK_SIZE bsize_med = subsize_lookup[PARTITION_HORZ][bsize_big];
         assert(subsize == subsize_lookup[PARTITION_HORZ][bsize_med]);
-        svt_avm_write_modes_sb(cm,
-                               x,
-                               ec_ctx,
-                               pcs,
-                               tile_idx,
-                               ec,
-                               ptree->sub_tree[0],
-                               /*get_partition_subtree_const(ptree_luma, 0),*/ mi_row,
-                               mi_col,
-                               subsize);
+        svt_avm_write_modes_sb(
+            cm, x, ec_ctx, pcs, tile_idx, ec, ptree->sub_tree[0], SDP_SUBTREE(ptree_luma, 0), mi_row, mi_col, subsize);
         svt_avm_write_modes_sb(cm,
                                x,
                                ec_ctx,
@@ -4200,7 +4189,8 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCK* x, EntropyCodingContext*
                                tile_idx,
                                ec,
                                ptree->sub_tree[1],
-                               /*get_partition_subtree_const(ptree_luma, 1),*/ mi_row + ebs_h,
+                               SDP_SUBTREE(ptree_luma, 1),
+                               mi_row + ebs_h,
                                mi_col,
                                bsize_big);
         svt_avm_write_modes_sb(cm,
@@ -4210,6 +4200,7 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCK* x, EntropyCodingContext*
                                tile_idx,
                                ec,
                                ptree->sub_tree[2],
+                               SDP_SUBTREE(ptree_luma, 2),
                                //get_partition_subtree_const(ptree_luma, 2),
                                mi_row + 5 * ebs_h,
                                mi_col,
@@ -4221,6 +4212,7 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCK* x, EntropyCodingContext*
                                tile_idx,
                                ec,
                                ptree->sub_tree[3],
+                               SDP_SUBTREE(ptree_luma, 3),
                                //get_partition_subtree_const(ptree_luma, 3),
                                mi_row + 7 * ebs_h,
                                mi_col,
@@ -4231,16 +4223,8 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCK* x, EntropyCodingContext*
         const BLOCK_SIZE bsize_big = get_partition_subsize(bsize, PARTITION_VERT);
         const BLOCK_SIZE bsize_med = subsize_lookup[PARTITION_VERT][bsize_big];
         assert(subsize == subsize_lookup[PARTITION_VERT][bsize_med]);
-        svt_avm_write_modes_sb(cm,
-                               x,
-                               ec_ctx,
-                               pcs,
-                               tile_idx,
-                               ec,
-                               ptree->sub_tree[0],
-                               /*get_partition_subtree_const(ptree_luma, 0),*/ mi_row,
-                               mi_col,
-                               subsize);
+        svt_avm_write_modes_sb(
+            cm, x, ec_ctx, pcs, tile_idx, ec, ptree->sub_tree[0], SDP_SUBTREE(ptree_luma, 0), mi_row, mi_col, subsize);
         svt_avm_write_modes_sb(cm,
                                x,
                                ec_ctx,
@@ -4248,7 +4232,8 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCK* x, EntropyCodingContext*
                                tile_idx,
                                ec,
                                ptree->sub_tree[1],
-                               /*get_partition_subtree_const(ptree_luma, 1),*/ mi_row,
+                               SDP_SUBTREE(ptree_luma, 1),
+                               mi_row,
                                mi_col + ebs_w,
                                bsize_med);
         svt_avm_write_modes_sb(cm,
@@ -4258,7 +4243,8 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCK* x, EntropyCodingContext*
                                tile_idx,
                                ec,
                                ptree->sub_tree[2],
-                               /*get_partition_subtree_const(ptree_luma, 2),*/ mi_row,
+                               SDP_SUBTREE(ptree_luma, 2),
+                               mi_row,
                                mi_col + 3 * ebs_w,
                                bsize_big);
         svt_avm_write_modes_sb(cm,
@@ -4268,7 +4254,8 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCK* x, EntropyCodingContext*
                                tile_idx,
                                ec,
                                ptree->sub_tree[3],
-                               /*get_partition_subtree_const(ptree_luma, 3),*/ mi_row,
+                               SDP_SUBTREE(ptree_luma, 3),
+                               mi_row,
                                mi_col + 7 * ebs_w,
                                subsize);
         break;
@@ -4277,16 +4264,8 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCK* x, EntropyCodingContext*
         const BLOCK_SIZE bsize_big = get_partition_subsize(bsize, PARTITION_VERT);
         const BLOCK_SIZE bsize_med = subsize_lookup[PARTITION_VERT][bsize_big];
         assert(subsize == subsize_lookup[PARTITION_VERT][bsize_med]);
-        svt_avm_write_modes_sb(cm,
-                               x,
-                               ec_ctx,
-                               pcs,
-                               tile_idx,
-                               ec,
-                               ptree->sub_tree[0],
-                               /*get_partition_subtree_const(ptree_luma, 0),*/ mi_row,
-                               mi_col,
-                               subsize);
+        svt_avm_write_modes_sb(
+            cm, x, ec_ctx, pcs, tile_idx, ec, ptree->sub_tree[0], SDP_SUBTREE(ptree_luma, 0), mi_row, mi_col, subsize);
         svt_avm_write_modes_sb(cm,
                                x,
                                ec_ctx,
@@ -4294,7 +4273,8 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCK* x, EntropyCodingContext*
                                tile_idx,
                                ec,
                                ptree->sub_tree[1],
-                               /*get_partition_subtree_const(ptree_luma, 1),*/ mi_row,
+                               SDP_SUBTREE(ptree_luma, 1),
+                               mi_row,
                                mi_col + ebs_w,
                                bsize_big);
         svt_avm_write_modes_sb(cm,
@@ -4304,7 +4284,8 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCK* x, EntropyCodingContext*
                                tile_idx,
                                ec,
                                ptree->sub_tree[2],
-                               /*get_partition_subtree_const(ptree_luma, 2),*/ mi_row,
+                               SDP_SUBTREE(ptree_luma, 2),
+                               mi_row,
                                mi_col + 5 * ebs_w,
                                bsize_med);
         svt_avm_write_modes_sb(cm,
@@ -4314,7 +4295,8 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCK* x, EntropyCodingContext*
                                tile_idx,
                                ec,
                                ptree->sub_tree[3],
-                               /*get_partition_subtree_const(ptree_luma, 3),*/ mi_row,
+                               SDP_SUBTREE(ptree_luma, 3),
+                               mi_row,
                                mi_col + 7 * ebs_w,
                                subsize);
         break;
@@ -4339,22 +4321,15 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCK* x, EntropyCodingContext*
                                    tile_idx,
                                    ec,
                                    ptree->sub_tree[i],
-                                   /*get_partition_subtree_const(ptree_luma, i),*/ this_mi_row,
+                                   SDP_SUBTREE(ptree_luma, i),
+                                   this_mi_row,
                                    this_mi_col,
                                    this_bsize);
         }
         break;
     case PARTITION_SPLIT:
-        svt_avm_write_modes_sb(cm,
-                               x,
-                               ec_ctx,
-                               pcs,
-                               tile_idx,
-                               ec,
-                               ptree->sub_tree[0],
-                               /*get_partition_subtree_const(ptree_luma, 0),*/ mi_row,
-                               mi_col,
-                               subsize);
+        svt_avm_write_modes_sb(
+            cm, x, ec_ctx, pcs, tile_idx, ec, ptree->sub_tree[0], SDP_SUBTREE(ptree_luma, 0), mi_row, mi_col, subsize);
         svt_avm_write_modes_sb(cm,
                                x,
                                ec_ctx,
@@ -4362,7 +4337,8 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCK* x, EntropyCodingContext*
                                tile_idx,
                                ec,
                                ptree->sub_tree[1],
-                               /*get_partition_subtree_const(ptree_luma, 1),*/ mi_row,
+                               SDP_SUBTREE(ptree_luma, 1),
+                               mi_row,
                                mi_col + hbs_w,
                                subsize);
         svt_avm_write_modes_sb(cm,
@@ -4372,7 +4348,8 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCK* x, EntropyCodingContext*
                                tile_idx,
                                ec,
                                ptree->sub_tree[2],
-                               /*get_partition_subtree_const(ptree_luma, 2),*/ mi_row + hbs_h,
+                               SDP_SUBTREE(ptree_luma, 2),
+                               mi_row + hbs_h,
                                mi_col,
                                subsize);
         svt_avm_write_modes_sb(cm,
@@ -4382,7 +4359,8 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCK* x, EntropyCodingContext*
                                tile_idx,
                                ec,
                                ptree->sub_tree[3],
-                               /*get_partition_subtree_const(ptree_luma, 3),*/ mi_row + hbs_h,
+                               SDP_SUBTREE(ptree_luma, 3),
+                               mi_row + hbs_h,
                                mi_col + hbs_w,
                                subsize);
         break;
@@ -4408,11 +4386,12 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCK* x, EntropyCodingContext*
 
     // update partition context
     update_ext_partition_context(xd, mi_row, mi_col, subsize, bsize, partition);
-    //if (intra_sdp_enabled && xd->tree_type == SHARED_PART) {
-    //    xd->tree_type = CHROMA_PART;
-    //    update_ext_partition_context(xd, mi_row, mi_col, subsize, bsize, partition);
-    //    xd->tree_type = SHARED_PART;
-    //}
+    // SDP key frames: partitions above 64x64 are shared, so they update the chroma-tree context too
+    if (intra_sdp_enabled && xd->tree_type == SHARED_PART) {
+        xd->tree_type = CHROMA_PART;
+        update_ext_partition_context(xd, mi_row, mi_col, subsize, bsize, partition);
+        xd->tree_type = SHARED_PART;
+    }
 }
 
 // static AVM_INLINE void write_modes(AV2_COMP *const cpi,
