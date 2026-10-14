@@ -1406,6 +1406,9 @@ static void av2_inject_optflow_candidates(PictureControlSet* pcs, ModeDecisionCo
         if (is_intra_mode(base_cand->block_mi.mode) || base_cand->block_mi.use_intrabc || mbmi->skip_mode) {
             continue;
         }
+        if (mbmi->use_amvd && !ctx->amvd_ctrls.inj_opfl) {
+            continue;
+        }
         // Only the explicit compound-average, equal-weight, translational modes have an optical-flow variant
         // NEAR_NEARMV and NEAR_NEWMV signal a second DRL index that their optical-flow variants do not have, so
         // those variants are built from the compound MV stack in their injectors instead of copied here
@@ -2948,7 +2951,6 @@ static void av2_inject_amvd_candidates(PictureControlSet* pcs, ModeDecisionConte
         const MV_REFERENCE_FRAME ref_frame_type = ctx->av2_ref_frame_type_arr[ref_it];
         MV_REFERENCE_FRAME       rf[2];
         av2_set_ref_frame(rf, ref_frame_type);
-
         if (rf[1] == NONE_FRAME) {
             if (!svt_aom_is_valid_unipred_ref(ctx, AMVD_GROUP, rf[0])) {
                 continue;
@@ -2957,9 +2959,24 @@ static void av2_inject_amvd_candidates(PictureControlSet* pcs, ModeDecisionConte
                 continue;
             }
 
+            {
+                // Generate an estimate of the MVD signalling cost
+                MV_COST_PARAMS mv_cost_params;
+                MV             ref_mv      = kZeroMv;
+                MV             mv_dist_est = {.row = 0, .col = 4};
+                init_mv_cost_params(&mv_cost_params, x->mv_costs, 1, &ref_mv, cm->features.fr_mv_precision, 0);
+                int      mv_cost    = av2_get_mv_err_cost(&mv_dist_est, &mv_cost_params);
+                uint32_t distortion = ctx->best_fp_mvp_dist[rf[0]];
+
+                // Skip this ref pair if the MVD rate estimate is too high to justify the potential improvement in distortion
+                if (distortion < (uint32_t)mv_cost * ctx->amvd_ctrls.dist_vs_mvd_th) {
+                    continue;
+                }
+            }
             if (ctx->amvd_ctrls.inj_new) {
-                const int max_drl_index = get_drl_refmv_count(
+                int max_drl_index = get_drl_refmv_count(
                     pcs->ppcs->av2_cm->features.max_drl_bits, ctx->av2x, rf, NEWMV, 0, 0, 1, 0);
+                max_drl_index = MIN(ctx->amvd_ctrls.max_drl, max_drl_index);
                 for (int drl = 0; drl < max_drl_index; drl++) {
                     ModeDecisionCandidate* cand = &cand_array[cand_idx];
                     cand->block_mi.use_intrabc  = 0;
@@ -3040,10 +3057,24 @@ static void av2_inject_amvd_candidates(PictureControlSet* pcs, ModeDecisionConte
                 }
             }
         } else if (allow_bipred) {
-            if (ctx->amvd_ctrls.inj_near_new) {
-                if (!is_valid_bipred_ref(ctx, AMVD_GROUP, rf[0], rf[1])) {
+            if (!is_valid_bipred_ref(ctx, AMVD_GROUP, rf[0], rf[1])) {
+                continue;
+            }
+            {
+                // Generate an estimate of the MVD signalling cost
+                MV_COST_PARAMS mv_cost_params;
+                MV             ref_mv      = kZeroMv;
+                MV             mv_dist_est = {.row = 0, .col = 4};
+                init_mv_cost_params(&mv_cost_params, x->mv_costs, 1, &ref_mv, cm->features.fr_mv_precision, 0);
+                int      mv_cost    = av2_get_mv_err_cost(&mv_dist_est, &mv_cost_params);
+                uint32_t distortion = MAX(ctx->best_fp_mvp_dist[rf[0]], ctx->best_fp_mvp_dist[rf[1]]);
+
+                // Skip this ref pair if the MVD rate estimate is too high to justify the potential improvement in distortion
+                if (distortion < (uint32_t)mv_cost * ctx->amvd_ctrls.dist_vs_mvd_th) {
                     continue;
                 }
+            }
+            if (ctx->amvd_ctrls.inj_near_new) {
                 if (!is_valid_comp_ref_priority(ctx, NEW_NEARMV, rf[0], rf[1])) {
                     continue;
                 }
@@ -3071,7 +3102,8 @@ static void av2_inject_amvd_candidates(PictureControlSet* pcs, ModeDecisionConte
                             max_drl_index_2nd--;
                         }
                     }
-
+                    max_drl_index     = MIN(ctx->amvd_ctrls.max_drl, max_drl_index);
+                    max_drl_index_2nd = MIN(ctx->amvd_ctrls.max_drl, max_drl_index_2nd);
                     for (uint8_t drli = 0; drli < max_drl_index; drli++) {
                         for (uint8_t drli2 = 0; drli2 < max_drl_index_2nd; drli2++) {
                             ModeDecisionCandidate* cand = &cand_array[cand_idx];
@@ -3159,6 +3191,305 @@ static void av2_inject_amvd_candidates(PictureControlSet* pcs, ModeDecisionConte
                             INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
                         }
                     }
+                }
+            }
+            // NEW_NEWMV AMVD: as in avm's handle_newmv(), both MVs come from av2_amvd_joint_motion_search(), an AMVD
+            // search that alternates between the two refs starting from the ref MVs. NEW_NEWMV_OPTFLOW reuses these
+            // MVs (avm's reuse_comp_mv_for_opfl) and is copied from this cand by av2_inject_optflow_candidates
+            if (ctx->amvd_ctrls.inj_new_new && is_valid_comp_ref_priority(ctx, NEW_NEWMV, rf[0], rf[1]) &&
+                svt_aom_is_me_data_present(ctx->me_cand_offset, me_results, rf[0]) &&
+                svt_aom_is_me_data_present(ctx->me_cand_offset, me_results, rf[1])) {
+                uint8_t max_drl_index = (uint8_t)get_drl_refmv_count(
+                    cm->features.max_drl_bits, x, rf, NEW_NEWMV, 0, 0, 1, 0);
+
+                max_drl_index = MIN(ctx->amvd_ctrls.max_drl, max_drl_index);
+                for (uint8_t drli = 0; drli < max_drl_index; drli++) {
+                    ModeDecisionCandidate* cand = &cand_array[cand_idx];
+
+                    memcpy(&cand->mbmi, mi0org, sizeof(MB_MODE_INFO));
+                    cand->mbmi.mode                 = NEW_NEWMV;
+                    cand->mbmi.motion_mode          = SIMPLE_TRANSLATION;
+                    cand->mbmi.ref_frame[0]         = rf[0];
+                    cand->mbmi.ref_frame[1]         = rf[1];
+                    cand->mbmi.ref_mv_idx[0]        = drli;
+                    cand->mbmi.ref_mv_idx[1]        = 0;
+                    cand->mbmi.use_amvd             = 1;
+                    cand->mbmi.jmvd_scale_mode      = 0;
+                    cand->mbmi.cwp_idx              = CWP_EQUAL;
+                    cand->mbmi.interinter_comp.type = COMPOUND_AVERAGE;
+                    cand->mbmi.comp_group_idx       = 0;
+
+                    cand->mbmi.max_mv_precision = cm->features.fr_mv_precision;
+                    cand->mbmi.pb_mv_precision  = cm->features.fr_mv_precision;
+                    set_precision_set(NULL, NULL, &cand->mbmi, NOT_USED_VALUE, NULL);
+                    set_most_probable_mv_precision(NULL, &cand->mbmi, NOT_USED_VALUE);
+                    cand->mbmi.refinemv_flag = get_default_refinemv_flag(cm, &cand->mbmi);
+
+                    cand->block_mi.mode         = SV1_NEW_NEWMV;
+                    cand->block_mi.motion_mode  = SV1_SIMPLE_TRANSLATION;
+                    cand->block_mi.use_intrabc  = 0;
+                    cand->block_mi.ref_frame[0] = av2_ref_to_av1_ref(rf[0]);
+                    cand->block_mi.ref_frame[1] = av2_ref_to_av1_ref(rf[1]);
+
+                    SET_MI(xd->mi[0], &cand->mbmi);
+
+                    const int_mv ref_mv = av2_get_ref_mv(x, 0);
+
+                    const struct buf_2d         saved_pre0 = xd->plane[0].pre[0];
+                    const struct buf_2d         saved_pre1 = xd->plane[0].pre[1];
+                    SUBPEL_MOTION_SEARCH_PARAMS ms_params;
+                    struct buf_2d               src_struct;
+                    if (!svt2_setup_subpel_ms_params(pcs, ctx, cand, &ref_mv.as_mv, bsize, &ms_params, &src_struct)) {
+                        xd->plane[0].pre[0] = saved_pre0;
+                        xd->plane[0].pre[1] = saved_pre1;
+                        RESTORE_MI(xd->mi[0], mi0org);
+                        continue;
+                    }
+
+                    // The joint search alternates the searched ref, so both refs are needed at the block origin
+                    for (int ref = 0; ref < 2; ref++) {
+                        struct buf_2d* const pre = &xd->plane[0].pre[ref];
+                        pre->buf                 = pre->buf0 + (ptrdiff_t)ctx->blk_org_y * pre->stride + ctx->blk_org_x;
+                    }
+
+                    int_mv cur_mv[2];
+                    int    rate_mv = 0;
+                    assert(cand->mbmi.pb_mv_precision == cand->mbmi.max_mv_precision);
+                    av2_amvd_joint_motion_search(cm, x, bsize, cur_mv, NULL, 0, &rate_mv);
+
+                    xd->plane[0].pre[0] = saved_pre0;
+                    xd->plane[0].pre[1] = saved_pre1;
+
+                    // The search leaves an MV at its ref MV when no better AMVD position exists; then no MVD exists
+                    cand->mbmi.mv[0] = cur_mv[0];
+                    cand->mbmi.mv[1] = cur_mv[1];
+                    const int accept = av2_check_newmv_joint_nonzero(cm, x);
+                    RESTORE_MI(xd->mi[0], mi0org);
+
+                    if (!accept) {
+                        continue;
+                    }
+
+                    cand->block_mi.mv[0].x = cand->mbmi.mv[0].as_mv.col;
+                    cand->block_mi.mv[0].y = cand->mbmi.mv[0].as_mv.row;
+                    cand->block_mi.mv[1].x = cand->mbmi.mv[1].as_mv.col;
+                    cand->block_mi.mv[1].y = cand->mbmi.mv[1].as_mv.row;
+
+                    determine_compound_mode(ctx, cand, MD_COMP_AVG, NULL);
+
+                    INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
+                }
+            }
+            // JOINT_NEWMV AMVD: as in avm's handle_newmv(), the base-ref MV comes from
+            // av2_compound_single_motion_search_interinter(), whose joint AMVD branch (av2_joint_amvd_motion_search)
+            // starts from the ref MVs and moves the other MV with the projected and scaled MVD. Only the first
+            // JOINT_AMVD_SCALE_FACTOR_CNT scale modes are valid with AMVD. JOINT_NEWMV_OPTFLOW reuses these MVs and is
+            // copied from this cand by av2_inject_optflow_candidates
+            if (ctx->amvd_ctrls.inj_joint_new && rf[0] != rf[1] &&
+                is_valid_comp_ref_priority(ctx, JOINT_NEWMV, rf[0], rf[1])) {
+                MB_MODE_INFO base_mbmi         = *mi0org;
+                base_mbmi.mode                 = JOINT_NEWMV;
+                base_mbmi.motion_mode          = SIMPLE_TRANSLATION;
+                base_mbmi.ref_frame[0]         = rf[0];
+                base_mbmi.ref_frame[1]         = rf[1];
+                base_mbmi.ref_mv_idx[0]        = 0;
+                base_mbmi.ref_mv_idx[1]        = 0;
+                base_mbmi.use_amvd             = 1;
+                base_mbmi.jmvd_scale_mode      = 0;
+                base_mbmi.cwp_idx              = CWP_EQUAL;
+                base_mbmi.interinter_comp.type = COMPOUND_AVERAGE;
+                base_mbmi.comp_group_idx       = 0;
+                base_mbmi.max_mv_precision     = cm->features.fr_mv_precision;
+                base_mbmi.pb_mv_precision      = cm->features.fr_mv_precision;
+                set_precision_set(NULL, NULL, &base_mbmi, NOT_USED_VALUE, NULL);
+                set_most_probable_mv_precision(NULL, &base_mbmi, NOT_USED_VALUE);
+                base_mbmi.refinemv_flag = get_default_refinemv_flag(cm, &base_mbmi);
+
+                const bool jmvd_valid = !is_ref_frame_same_side(cm, &base_mbmi) &&
+                    is_ref_frame_same_dist(cm, &base_mbmi);
+                const int     jmvd_base_ref_list = jmvd_valid ? get_joint_mvd_base_ref_list(cm, &base_mbmi) : 0;
+                const uint8_t base_ref           = jmvd_base_ref_list ? rf[1] : rf[0];
+                uint8_t       max_drl_index      = jmvd_valid &&
+                        svt_aom_is_me_data_present(ctx->me_cand_offset, me_results, base_ref)
+                    ? (uint8_t)get_drl_refmv_count(cm->features.max_drl_bits, x, rf, JOINT_NEWMV, 0, 0, 1, 0)
+                    : 0;
+
+                max_drl_index = MIN(ctx->amvd_ctrls.max_drl, max_drl_index);
+                for (uint8_t drli = 0; drli < max_drl_index; drli++) {
+                    for (uint8_t scale_mode = 0; scale_mode < JOINT_AMVD_SCALE_FACTOR_CNT; scale_mode++) {
+                        if (cand_idx + 1 >= pcs->ppcs->max_can_count) {
+                            SVT_ERROR("Mode decision candidate count exceeded");
+                            break;
+                        }
+                        ModeDecisionCandidate* cand = &cand_array[cand_idx];
+
+                        cand->mbmi                 = base_mbmi;
+                        cand->mbmi.ref_mv_idx[0]   = drli;
+                        cand->mbmi.jmvd_scale_mode = scale_mode;
+
+                        cand->block_mi.mode         = SV1_NEW_NEWMV;
+                        cand->block_mi.motion_mode  = SV1_SIMPLE_TRANSLATION;
+                        cand->block_mi.use_intrabc  = 0;
+                        cand->block_mi.ref_frame[0] = av2_ref_to_av1_ref(rf[0]);
+                        cand->block_mi.ref_frame[1] = av2_ref_to_av1_ref(rf[1]);
+
+                        SET_MI(xd->mi[0], &cand->mbmi);
+
+                        // The AMVD search starts from the ref MVs (the other MV is reset to its ref MV by the search)
+                        int_mv cur_mv[2] = {av2_get_ref_mv(x, 0), av2_get_ref_mv(x, 1)};
+
+                        const struct buf_2d         saved_pre0 = xd->plane[0].pre[0];
+                        const struct buf_2d         saved_pre1 = xd->plane[0].pre[1];
+                        SUBPEL_MOTION_SEARCH_PARAMS ms_params;
+                        struct buf_2d               src_struct;
+                        if (!svt2_setup_subpel_ms_params(
+                                pcs, ctx, cand, &cur_mv[jmvd_base_ref_list].as_mv, bsize, &ms_params, &src_struct)) {
+                            xd->plane[0].pre[0] = saved_pre0;
+                            xd->plane[0].pre[1] = saved_pre1;
+                            RESTORE_MI(xd->mi[0], mi0org);
+                            continue;
+                        }
+
+                        struct buf_2d* const base_pre = &xd->plane[0].pre[jmvd_base_ref_list];
+                        base_pre->buf = base_pre->buf0 + (ptrdiff_t)ctx->blk_org_y * base_pre->stride + ctx->blk_org_x;
+
+                        int rate_mv = 0;
+                        av2_compound_single_motion_search_interinter(
+                            cm, x, bsize, cur_mv, NULL, 0, &rate_mv, jmvd_base_ref_list);
+
+                        // Derive the other MV from the coded MVD as the decoder does
+                        MV  other_mv = kZeroMv;
+                        int accept   = cur_mv[jmvd_base_ref_list].as_int != INVALID_MV &&
+                            get_othermv_for_jointmv_mode(cm,
+                                                         bsize,
+                                                         x,
+                                                         &cand->mbmi,
+                                                         cur_mv[jmvd_base_ref_list].as_mv,
+                                                         &other_mv,
+                                                         cand->mbmi.pb_mv_precision,
+                                                         enable_adaptive_mvd_resolution(cm, &cand->mbmi),
+                                                         jmvd_base_ref_list);
+
+                        xd->plane[0].pre[0] = saved_pre0;
+                        xd->plane[0].pre[1] = saved_pre1;
+
+                        if (accept) {
+                            cand->mbmi.mv[jmvd_base_ref_list]           = cur_mv[jmvd_base_ref_list];
+                            cand->mbmi.mv[1 - jmvd_base_ref_list].as_mv = other_mv;
+                            accept                                      = av2_check_newmv_joint_nonzero(cm, x);
+                        }
+                        RESTORE_MI(xd->mi[0], mi0org);
+
+                        if (!accept) {
+                            continue;
+                        }
+
+                        cand->block_mi.mv[0].x = cand->mbmi.mv[0].as_mv.col;
+                        cand->block_mi.mv[0].y = cand->mbmi.mv[0].as_mv.row;
+                        cand->block_mi.mv[1].x = cand->mbmi.mv[1].as_mv.col;
+                        cand->block_mi.mv[1].y = cand->mbmi.mv[1].as_mv.row;
+
+                        determine_compound_mode(ctx, cand, MD_COMP_AVG, NULL);
+
+                        INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
+                    }
+                }
+            }
+            // NEAR_NEWMV_OPTFLOW AMVD: av2_inject_optflow_candidates does not copy NEAR_NEWMV (its optical-flow
+            // variant has no second DRL), so the cand is built here. The near MV and the NEW ref MV come from the
+            // compound MV stack with a single DRL index; the NEW MV is searched around its ref MV as for NEAR_NEWMV
+            if (ctx->amvd_ctrls.inj_near_new_opfl && cm->features.opfl_refine_type == REFINE_SWITCHABLE &&
+                is_valid_bipred_ref(ctx, OPTFLOW_GROUP, rf[0], rf[1]) &&
+                is_valid_comp_ref_priority(ctx, NEAR_NEWMV_OPTFLOW, rf[0], rf[1]) &&
+                svt_aom_is_me_data_present(ctx->me_cand_offset, me_results, rf[1])) {
+                const PREDICTION_MODE mode          = NEAR_NEWMV_OPTFLOW;
+                const int             new_ref_idx   = 1;
+                uint8_t               max_drl_index = (uint8_t)get_drl_refmv_count(
+                    cm->features.max_drl_bits, x, rf, mode, 0, 0, 1, 0);
+
+                max_drl_index = MIN(ctx->amvd_ctrls.max_drl, max_drl_index);
+                for (uint8_t drli = 0; drli < max_drl_index; drli++) {
+                    ModeDecisionCandidate* cand    = &cand_array[cand_idx];
+                    const MV               near_mv = xd->ref_mv_stack[ref_frame_type][drli].this_mv.as_mv;
+
+                    memcpy(&cand->mbmi, mi0org, sizeof(MB_MODE_INFO));
+                    cand->mbmi.mode                 = mode;
+                    cand->mbmi.motion_mode          = SIMPLE_TRANSLATION;
+                    cand->mbmi.ref_frame[0]         = rf[0];
+                    cand->mbmi.ref_frame[1]         = rf[1];
+                    cand->mbmi.ref_mv_idx[0]        = drli;
+                    cand->mbmi.ref_mv_idx[1]        = 0;
+                    cand->mbmi.use_amvd             = 1;
+                    cand->mbmi.jmvd_scale_mode      = 0;
+                    cand->mbmi.cwp_idx              = CWP_EQUAL;
+                    cand->mbmi.interinter_comp.type = COMPOUND_AVERAGE;
+                    cand->mbmi.comp_group_idx       = 0;
+                    cand->mbmi.mv[0].as_mv          = near_mv;
+                    if (!opfl_allowed_cur_refs_bsize(cm, xd, &cand->mbmi) ||
+                        !is_translational_refinement_allowed(cm, bsize, xd, mode)) {
+                        break;
+                    }
+
+                    cand->mbmi.max_mv_precision = cm->features.fr_mv_precision;
+                    cand->mbmi.pb_mv_precision  = cm->features.fr_mv_precision;
+                    set_precision_set(NULL, NULL, &cand->mbmi, NOT_USED_VALUE, NULL);
+                    set_most_probable_mv_precision(NULL, &cand->mbmi, NOT_USED_VALUE);
+                    cand->mbmi.refinemv_flag = get_default_refinemv_flag(cm, &cand->mbmi);
+
+                    cand->block_mi.mode         = SV1_NEAR_NEWMV;
+                    cand->block_mi.motion_mode  = SV1_SIMPLE_TRANSLATION;
+                    cand->block_mi.use_intrabc  = 0;
+                    cand->block_mi.ref_frame[0] = av2_ref_to_av1_ref(rf[0]);
+                    cand->block_mi.ref_frame[1] = av2_ref_to_av1_ref(rf[1]);
+
+                    SET_MI(xd->mi[0], &cand->mbmi);
+
+                    const int_mv ref_mv = av2_get_ref_mv(x, new_ref_idx);
+
+                    const struct buf_2d         saved_pre0 = xd->plane[0].pre[0];
+                    const struct buf_2d         saved_pre1 = xd->plane[0].pre[1];
+                    SUBPEL_MOTION_SEARCH_PARAMS ms_params;
+                    struct buf_2d               src_struct;
+                    if (!svt2_setup_subpel_ms_params(pcs, ctx, cand, &ref_mv.as_mv, bsize, &ms_params, &src_struct)) {
+                        xd->plane[0].pre[0] = saved_pre0;
+                        xd->plane[0].pre[1] = saved_pre1;
+                        RESTORE_MI(xd->mi[0], mi0org);
+                        continue;
+                    }
+
+                    struct buf_2d* const search_pre = &xd->plane[0].pre[new_ref_idx];
+                    search_pre->buf = search_pre->buf0 + (ptrdiff_t)ctx->blk_org_y * search_pre->stride +
+                        ctx->blk_org_x;
+
+                    int_mv cur_mv[2];
+                    cur_mv[0].as_mv            = near_mv;
+                    cur_mv[new_ref_idx].as_int = 0;
+
+                    int rate_mv = 0;
+                    av2_compound_single_motion_search_interinter(cm, x, bsize, cur_mv, NULL, 0, &rate_mv, new_ref_idx);
+
+                    xd->plane[0].pre[0] = saved_pre0;
+                    xd->plane[0].pre[1] = saved_pre1;
+
+                    int accept = cur_mv[new_ref_idx].as_int != INVALID_MV;
+                    if (accept) {
+                        cand->mbmi.mv[new_ref_idx] = cur_mv[new_ref_idx];
+                        accept                     = av2_check_newmv_joint_nonzero(cm, x);
+                    }
+                    RESTORE_MI(xd->mi[0], mi0org);
+
+                    if (!accept) {
+                        continue;
+                    }
+
+                    cand->block_mi.mv[0].x = cand->mbmi.mv[0].as_mv.col;
+                    cand->block_mi.mv[0].y = cand->mbmi.mv[0].as_mv.row;
+                    cand->block_mi.mv[1].x = cand->mbmi.mv[1].as_mv.col;
+                    cand->block_mi.mv[1].y = cand->mbmi.mv[1].as_mv.row;
+
+                    determine_compound_mode(ctx, cand, MD_COMP_AVG, NULL);
+
+                    INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
                 }
             }
         }

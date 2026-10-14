@@ -3617,13 +3617,11 @@ uint8_t svt_av2_get_md_dlk_rd(EncMode enc_mode) {
 
 uint8_t svt_aom_get_amvd_level_default(EncMode enc_mode) {
     uint8_t amvd_level;
-
     if (enc_mode <= ENC_MR) {
-        amvd_level = 2;
+        amvd_level = 1;
     } else {
         amvd_level = 0;
     }
-
     return amvd_level;
 }
 
@@ -3639,24 +3637,43 @@ uint8_t svt_aom_get_amvd_level_allintra(EncMode enc_mode) {
     return amvd_level;
 }
 
-static void set_amvd_controls(ModeDecisionContext* ctx, uint8_t amvd_level) {
+static void set_amvd_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, uint8_t amvd_level) {
     AmvdCtrls* amvd_ctrls = &ctx->amvd_ctrls;
+    const int  max_drl    = pcs->ppcs->av2_cm->features.max_drl_bits + 1;
 
     switch (amvd_level) {
     case 0:
-        amvd_ctrls->enabled      = 0;
-        amvd_ctrls->inj_near_new = 0;
-        amvd_ctrls->inj_new      = 0;
+        amvd_ctrls->enabled           = 0;
+        amvd_ctrls->inj_near_new      = 0;
+        amvd_ctrls->inj_new           = 0;
+        amvd_ctrls->inj_new_new       = 0;
+        amvd_ctrls->inj_joint_new     = 0;
+        amvd_ctrls->inj_near_new_opfl = 0;
+        amvd_ctrls->inj_opfl          = 0;
+        amvd_ctrls->max_drl           = max_drl;
+        amvd_ctrls->dist_vs_mvd_th    = 0;
         break;
     case 1:
-        amvd_ctrls->enabled      = 1;
-        amvd_ctrls->inj_near_new = 1;
-        amvd_ctrls->inj_new      = 1;
+        amvd_ctrls->enabled           = 1;
+        amvd_ctrls->inj_near_new      = 1;
+        amvd_ctrls->inj_new           = 1;
+        amvd_ctrls->inj_new_new       = 1;
+        amvd_ctrls->inj_joint_new     = 1;
+        amvd_ctrls->inj_near_new_opfl = 1;
+        amvd_ctrls->inj_opfl          = 1;
+        amvd_ctrls->max_drl           = max_drl;
+        amvd_ctrls->dist_vs_mvd_th    = 0;
         break;
     case 2:
-        amvd_ctrls->enabled      = 1;
-        amvd_ctrls->inj_near_new = 0;
-        amvd_ctrls->inj_new      = 1;
+        amvd_ctrls->enabled           = 1;
+        amvd_ctrls->inj_near_new      = 0;
+        amvd_ctrls->inj_new           = 1;
+        amvd_ctrls->inj_new_new       = 1;
+        amvd_ctrls->inj_joint_new     = 1;
+        amvd_ctrls->inj_near_new_opfl = 0;
+        amvd_ctrls->inj_opfl          = 1;
+        amvd_ctrls->max_drl           = 2;
+        amvd_ctrls->dist_vs_mvd_th    = 20;
         break;
     default:
         assert(0);
@@ -5470,7 +5487,7 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
     svt_aom_set_flex_mv_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->flex_mv_level);
     set_jmvd_controls(pcs, ctx, pd_pass == PD_PASS_0 ? 0 : pcs->jmvd_level);
     set_comp_mv_search_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->comp_mv_search_level);
-    set_amvd_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->amvd_level);
+    set_amvd_controls(pcs, ctx, pd_pass == PD_PASS_0 ? 0 : pcs->amvd_level);
 
     ctx->unipred3x3_injection = pd_pass == PD_PASS_0 ? 0 : pcs->unipred3x3_injection;
     svt_aom_set_bipred3x3_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->bipred3x3_injection);
@@ -5573,7 +5590,7 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
     svt_aom_set_flex_mv_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->flex_mv_level);
     set_jmvd_controls(pcs, ctx, pd_pass == PD_PASS_0 ? 0 : pcs->jmvd_level);
     set_comp_mv_search_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->comp_mv_search_level);
-    set_amvd_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->amvd_level);
+    set_amvd_controls(pcs, ctx, pd_pass == PD_PASS_0 ? 0 : pcs->amvd_level);
 
     ctx->unipred3x3_injection = pd_pass == PD_PASS_0 ? 0 : pcs->unipred3x3_injection;
     svt_aom_set_bipred3x3_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->bipred3x3_injection);
@@ -5669,7 +5686,7 @@ void svt_aom_sig_deriv_enc_dec_allintra(PictureControlSet* pcs, ModeDecisionCont
     svt_aom_set_flex_mv_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->flex_mv_level);
     set_jmvd_controls(pcs, ctx, pd_pass == PD_PASS_0 ? 0 : pcs->jmvd_level);
     set_comp_mv_search_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->comp_mv_search_level);
-    set_amvd_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->amvd_level);
+    set_amvd_controls(pcs, ctx, pd_pass == PD_PASS_0 ? 0 : pcs->amvd_level);
     ctx->unipred3x3_injection = 0;
     svt_aom_set_bipred3x3_controls(ctx, 0);
     set_inter_comp_controls(ctx, 0);
