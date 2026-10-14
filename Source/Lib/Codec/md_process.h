@@ -578,6 +578,22 @@ typedef struct AmvdCtrls {
     bool inj_near_new;
     // inject the NEWMV AMVD
     bool inj_new;
+    // inject the NEW_NEWMV AMVD cands
+    bool inj_new_new;
+    // inject the JOINT_NEWMV AMVD cands
+    bool inj_joint_new;
+    // inject the NEAR_NEWMV_OPTFLOW AMVD cands (the other optical-flow AMVD modes are copied from their base-mode
+    // cands by av2_inject_optflow_candidates; NEAR_NEWMV is not because its optical-flow variant has no second DRL)
+    bool inj_near_new_opfl;
+    // inject the non-NEAR_NEWMV_OPTFLOW opfl AMVD cands (i.e. the AMVD opfl modes which are copied from their base-mode
+    // cands in av2_inject_optflow_candidates; NEAR_NEWMV -above - is not because its optical-flow variant has no second DRL)
+    bool inj_opfl;
+    // max drl index to search and inject amvd candidates for
+    uint8_t max_drl;
+    // If the unipred MVP distortion for both ref frames is below an estimate of the MVD cost times this TH
+    // then jmvd candidates will be skipped for that ref pair. This assumes the distortion would not be improved
+    // enough to justify the MVD signalling. 0 is off; higher is more aggressive
+    uint32_t dist_vs_mvd_th;
 } AmvdCtrls;
 
 typedef struct UvCtrls {
