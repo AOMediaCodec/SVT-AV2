@@ -3455,7 +3455,7 @@ void svt_aom_set_intra_dip_controls(ModeDecisionContext* ctx, uint8_t dip_level)
 
 uint8_t svt_aom_get_fsc_level_default(EncMode enc_mode) {
     (void)enc_mode;
-    uint8_t fsc_level = 2;
+    uint8_t fsc_level = 1;
 #if SHUT_FSC
     fsc_level = 0;
 #endif
@@ -3464,7 +3464,7 @@ uint8_t svt_aom_get_fsc_level_default(EncMode enc_mode) {
 
 uint8_t svt_aom_get_fsc_level_rtc(EncMode enc_mode) {
     (void)enc_mode;
-    uint8_t fsc_level = 2;
+    uint8_t fsc_level = 1;
 #if SHUT_FSC
     fsc_level = 0;
 #endif
@@ -3473,7 +3473,7 @@ uint8_t svt_aom_get_fsc_level_rtc(EncMode enc_mode) {
 
 uint8_t svt_aom_get_fsc_level_allintra(EncMode enc_mode) {
     (void)enc_mode;
-    uint8_t fsc_level = 2;
+    uint8_t fsc_level = 1;
 #if SHUT_FSC
     fsc_level = 0;
 #endif
@@ -6707,7 +6707,7 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
     pcs->bawp_level    = svt_aom_get_bawp_level_allintra(enc_mode);
     pcs->mrls_level    = svt_aom_get_mrls_level_allintra(enc_mode);
     pcs->dip_level     = svt_aom_get_intra_dip_level_allintra(enc_mode);
-    pcs->fsc_level     = svt_aom_get_fsc_level_allintra(enc_mode);
+    pcs->fsc_level            = svt_aom_get_fsc_level_allintra(enc_mode);
     pcs->flex_mv_level = svt_aom_get_flex_mv_level_allintra(enc_mode);
     pcs->jmvd_level    = svt_aom_get_jmvd_level_allintra(enc_mode);
     pcs->comp_mv_search_level = svt_aom_get_comp_mv_search_level_allintra(enc_mode);

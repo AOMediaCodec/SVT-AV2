@@ -1074,25 +1074,24 @@ static bool fsc_allowed(PictureControlSet* pcs, ModeDecisionContext* ctx, const 
     return ctx->fsc_ctrls.enabled &&
         (ctx->md_stage == MD_STAGE_3 || (ctx->md_stage == MD_STAGE_1 && ctx->fsc_ctrls.allow_fsc_in_mds1)) &&
         !svt_av2_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) && !mbmi->fsc_mode[PLANE_TYPE_Y] &&
-        !mbmi->use_intra_dip && !mbmi->use_intrabc[0] &&
-        allow_fsc_intra(pcs->ppcs->av2_cm, ctx->blk_geom->bsize, mbmi);
+        !mbmi->use_intra_dip && !mbmi->use_intrabc[0] && allow_fsc_intra(pcs->ppcs->av2_cm, ctx->blk_geom->bsize, mbmi);
 }
 
 // Luma RD cost of the coded luma: coefficient rate + fsc_mode flag rate, and recon SSE
 static uint64_t fsc_luma_rd_cost(PictureControlSet* pcs, ModeDecisionContext* ctx, int flag_rate) {
-    MACROBLOCK* const   x    = ctx->av2x;
-    MACROBLOCKD* const  xd   = &x->e_mbd;
-    const uint32_t      y_w  = MIN(ctx->blk_geom->bwidth, pcs->ppcs->aligned_width - ctx->blk_org_x);
-    const uint32_t      y_h  = MIN(ctx->blk_geom->bheight, pcs->ppcs->aligned_height - ctx->blk_org_y);
-    const uint64_t      sse  = svt_full_distortion_kernel16_bits((uint8_t*)x->plane[0].src.buf,
-                                                           0,
-                                                           x->plane[0].src.stride,
-                                                           (uint8_t*)xd->plane[0].dst.buf,
-                                                           0,
-                                                           xd->plane[0].dst.stride,
-                                                           y_w,
-                                                           y_h);
-    const uint32_t      rdmult = ctx->rdmult[ctx->hbd_md ? SVT_10_BIT_MD : SVT_8_BIT_MD];
+    MACROBLOCK* const  x      = ctx->av2x;
+    MACROBLOCKD* const xd     = &x->e_mbd;
+    const uint32_t     y_w    = MIN(ctx->blk_geom->bwidth, pcs->ppcs->aligned_width - ctx->blk_org_x);
+    const uint32_t     y_h    = MIN(ctx->blk_geom->bheight, pcs->ppcs->aligned_height - ctx->blk_org_y);
+    const uint64_t     sse    = svt_full_distortion_kernel16_bits((uint8_t*)x->plane[0].src.buf,
+                                                                  0,
+                                                                  x->plane[0].src.stride,
+                                                                  (uint8_t*)xd->plane[0].dst.buf,
+                                                                  0,
+                                                                  xd->plane[0].dst.stride,
+                                                                  y_w,
+                                                                  y_h);
+    const uint32_t     rdmult = ctx->rdmult[ctx->hbd_md ? SVT_10_BIT_MD : SVT_8_BIT_MD];
     return RDCOST(rdmult, x->svt_rdoq_rate[0] + flag_rate, svt_aom_sse_to_8bit(sse << 4, ctx->hbd_md));
 }
 
@@ -1138,7 +1137,8 @@ static void fsc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDec
         svt_memcpy(save_tx_type + r * mi_w, xd->tx_type_map + r * xd->tx_type_map_stride, mi_w * sizeof(TX_TYPE));
     }
     for (int r = 0; r < bh; ++r) {
-        svt_memcpy(ctx->fsc_save_recon + r * bw, xd->plane[0].dst.buf + r * xd->plane[0].dst.stride, bw * sizeof(uint16_t));
+        svt_memcpy(
+            ctx->fsc_save_recon + r * bw, xd->plane[0].dst.buf + r * xd->plane[0].dst.stride, bw * sizeof(uint16_t));
     }
     svt_memcpy(ctx->fsc_save_qcoeff, x->plane[0].qcoeff, n_px * sizeof(int32_t));
 
@@ -1166,7 +1166,8 @@ static void fsc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDec
         svt_memcpy(xd->tx_type_map + r * xd->tx_type_map_stride, save_tx_type + r * mi_w, mi_w * sizeof(TX_TYPE));
     }
     for (int r = 0; r < bh; ++r) {
-        svt_memcpy(xd->plane[0].dst.buf + r * xd->plane[0].dst.stride, ctx->fsc_save_recon + r * bw, bw * sizeof(uint16_t));
+        svt_memcpy(
+            xd->plane[0].dst.buf + r * xd->plane[0].dst.stride, ctx->fsc_save_recon + r * bw, bw * sizeof(uint16_t));
     }
     svt_memcpy(x->plane[0].qcoeff, ctx->fsc_save_qcoeff, n_px * sizeof(int32_t));
 }
@@ -1218,9 +1219,9 @@ static void av2_encode_intra_planes(PictureControlSet* pcs, ModeDecisionContext*
 #endif
     // A candidate that selected FSC in MD stage 1 is decided again in MD stage 3, against its TX type search
     if (ctx->md_stage == MD_STAGE_3 && ctx->fsc_ctrls.allow_fsc_in_mds1 && xd->mi[0]->fsc_mode[PLANE_TYPE_Y]) {
-        const int        fsc_ctx   = get_fsc_mode_ctx(xd, xd->mi[0]->region_type == INTRA_REGION);
-        const int* const flag_cost = ctx->md_rate_est_ctx->mode_costs.fsc_cost[fsc_ctx][fsc_bsize_groups[bsize]];
-        xd->mi[0]->fsc_mode[PLANE_TYPE_Y]          = 0;
+        const int        fsc_ctx          = get_fsc_mode_ctx(xd, xd->mi[0]->region_type == INTRA_REGION);
+        const int* const flag_cost        = ctx->md_rate_est_ctx->mode_costs.fsc_cost[fsc_ctx][fsc_bsize_groups[bsize]];
+        xd->mi[0]->fsc_mode[PLANE_TYPE_Y] = 0;
         cand_bf->cand->mbmi.fsc_mode[PLANE_TYPE_Y] = 0;
         cand_bf->fast_luma_rate -= flag_cost[1] - flag_cost[0];
     }
