@@ -766,6 +766,8 @@ typedef struct PC_TREE {
     // ptree->chroma_ref_info).
     REGION_TYPE     region_type;
     CHROMA_REF_INFO chroma_ref_info;
+    // Partition of the SB root this node descends from
+    int sb_root_partition_info;
 } PC_TREE;
 
 // Temporary buffers used by AVM encode path. The buffers are indexed by block offset (mi units) rather than

@@ -187,6 +187,7 @@ void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_
         xd->mi[0]->jmvd_scale_mode          = 0;
         xd->mi[0]->use_amvd                 = 0;
         xd->mi[0]->region_type              = frame_is_intra_only(cm) ? INTRA_REGION : MIXED_INTER_INTRA_REGION;
+        xd->mi[0]->sb_root_partition_info   = pc_tree->sb_root_partition_info;
         xd->mi[0]->joint_y_mode_delta_angle = 0;
         xd->mi[0]->use_intra_dip            = 0;
         xd->mi[0]->use_wedge_interintra     = 0;

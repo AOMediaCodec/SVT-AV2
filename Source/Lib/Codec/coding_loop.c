@@ -750,12 +750,13 @@ void svt_aom_encode_sb(SequenceControlSet* scs, PictureControlSet* pcs, EncDecCo
     const BLOCK_SIZE     bsize     = pc_tree->bsize;
     const PARTITION_TYPE partition = pc_tree->partition;
 
-    ptree->partition       = partition;
-    ptree->bsize           = bsize;
-    ptree->mi_row          = mi_row;
-    ptree->mi_col          = mi_col;
-    ptree->region_type     = pc_tree->region_type;
-    ptree->chroma_ref_info = pc_tree->chroma_ref_info;
+    ptree->partition              = partition;
+    ptree->bsize                  = bsize;
+    ptree->mi_row                 = mi_row;
+    ptree->mi_col                 = mi_col;
+    ptree->region_type            = pc_tree->region_type;
+    ptree->chroma_ref_info        = pc_tree->chroma_ref_info;
+    ptree->sb_root_partition_info = pc_tree->sb_root_partition_info;
 
     MACROBLOCKD* const xd      = &ctx->md_ctx->av2x->e_mbd;
     const BLOCK_SIZE   subsize = get_partition_subsize(bsize, partition);

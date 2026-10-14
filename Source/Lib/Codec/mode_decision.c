@@ -4762,10 +4762,13 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, co
                      0,
                      NULL);
     av2mbmi->use_intrabc[av2xd->tree_type == CHROMA_PART] = 0;
+
+    av2xd->ref_mv_count[INTRA_FRAME] = mbmi_ext.ref_mv_count[INTRA_FRAME];
     av2_copy_usable_ref_mv_stack_and_weight(av2xd, &mbmi_ext, INTRA_FRAME);
 
+    // CHKN: the round to one-pel is needed to produce full pel mv, passing the assert below
     int_mv dv;
-    dv.as_int = av2_find_best_ref_mv_from_stack(&mbmi_ext, av2mbmi, INTRA_FRAME, av2mbmi->pb_mv_precision).as_int;
+    dv.as_int = av2_find_best_ref_mv_from_stack(&mbmi_ext, av2mbmi, INTRA_FRAME, MV_PRECISION_ONE_PEL).as_int;
     if (dv.as_int == INVALID_MV) {
         dv.as_int = 0;
     }
