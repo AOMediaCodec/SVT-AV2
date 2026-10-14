@@ -22,39 +22,33 @@ FSC has three parts:
 
 FSC helps both natural and screen content. The gains are largest on screen
 content, where sharp edges and flat regions leave sparse pixel-domain
-residuals: about 7% to 14% luma BD-rate at M1 to M5. Natural content also
-gains: about 0.5% to 1.5% luma BD-rate on average, and over 2% on some clips
-(section 5).
+residuals (section 5).
 
 ## 2. Implementation of the algorithm
 
 ### Mode decision
 
-The FSC search follows the AVM `search_fsc_mode()` search, mapped onto the SVT
-mode decision stages: MDS0 (prediction and fast cost), MDS1 (luma-only RD) and
-MDS3 (full RD with chroma, transform search and RDOQ/TCQ).
+FSC is evaluated as an alternative coding of the luma of an intra candidate.
+The search runs in MD stage 3 and, depending on the FSC level, also in MD
+stage 1.
 
-- **Candidate injection.** `inject_fsc_candidates()` adds an FSC copy
-  (`fsc_mode = 1`) of each regular intra candidate, including the multiple
-  reference line (MRL) candidates. DIP, palette and IntraBC candidates are not
-  copied. FSC candidates form their own candidate class, `CAND_CLASS_5`, so
-  that they have their own candidate budget and ranking.
-- **Deferred search.** MDS0 for the FSC class runs after the regular intra
-  MDS1 winner (non-DIP) is known. `fsc_winner_search()` then selects the
-  candidates the way AVM does:
-  - Intra frames: all first-list luma modes, second-list modes only at the
-    regular winner's angle delta, and reference line 0 followed by the winner's
-    reference line.
-  - Inter frames: reference line 0 only. The search is skipped when the best
-    regular intra cost is more than 1.5 times the best cost so far.
-- **Model prune.** `fsc_prune_intra_y_mode()` keeps a running list of the 6
-  best candidates on the fast cost without the `fsc_mode` flag rate
-  (`fsc_model_cost()`), as AVM `prune_intra_y_mode()` does. The list starts
-  empty in intra frames and is seeded with the regular intra modes in inter
-  frames.
-- **RD.** Every candidate surviving the model prune gets MDS1. How many of them
-  get MDS3 depends on the FSC level (section 3). The FSC class is exempt from
-  the regular NIC pruning.
+- **FSC search.** After the luma of a candidate is coded, `fsc_search()`
+  (`tx_loop.c`) codes it again with `fsc_mode = 1` (IDTX and the FSC
+  coefficient coder) using the same prediction. The coding with the lower luma
+  RD cost (coefficient rate, `fsc_mode` flag rate and distortion) is kept, and
+  chroma is coded on the kept luma.
+- **MD stage 3.** The FSC coding is compared with the transform type and
+  transform size selected for the candidate.
+- **MD stage 1.** When `allow_fsc_in_mds1` is set, the FSC search also runs in
+  MD stage 1, and the resulting cost is used to rank the candidates for
+  MD stage 3. In MD stage 3, `fsc_mode` is reset to 0, the flag rate is
+  removed, and FSC is evaluated again.
+- **Eligible candidates.** `fsc_allowed()` enables the search for regular and
+  palette intra candidates whose block size allows `fsc_mode`. DIP, IntraBC
+  and lossless segments are excluded.
+- **Inter and IntraBC blocks.** These blocks have no `fsc_mode` flag. Their
+  luma transform blocks that use IDTX are coded with the FSC coefficient coder
+  (section 4).
 
 The `fsc_mode` flag rate is added to the intra luma mode rate in
 `intra_y_mode_rate()`.
@@ -92,10 +86,10 @@ FSC has no command line token. It is on at every preset.
 | **Flag**                       | **Level (Sequence/Picture/Block)** | **Description**                                                                                                         |
 | ---                            | ---                                | ---                                                                                                                     |
 | enable_idtx_intra              | Sequence                           | Allows `fsc_mode` (IDTX-only intra luma). Set to 1 when the FSC level is nonzero.                                       |
-| enable_fsc                     | Sequence                           | Enables the FSC residual coder. Set to 1 when `enable_idtx_intra` is 1 and `FTR_FSC_RESIDUAL` is set.                  |
-| fsc_level                      | Picture                            | FSC search level: 0 is off, 1 to 3 trade search effort for speed (section 3).                                           |
+| enable_fsc                     | Sequence                           | Enables the FSC residual coder. Set to 1 when `enable_idtx_intra` is 1.                                                 |
+| fsc_level                      | Picture                            | FSC search level: 0 is off, 1 and 2 set the MD stages where FSC is evaluated (section 3).                              |
 | fsc_mode                       | Block                              | Signaled per intra block. 1: the block uses IDTX for luma and the FSC residual coder.                                   |
-| FTR_FSC / FTR_FSC_RESIDUAL     | Build                              | Feature macros in `svt_av2_debug_macros.h`. With both set to 0, the encoder output is the same as without FSC.          |
+| SHUT_FSC                       | Build                              | Debug macro in `svt_av2_debug_macros.h`. Set to 1, it forces the FSC level to 0.                                        |
 
 ## 3. Optimization of the algorithm
 
@@ -105,27 +99,22 @@ The FSC level is set per preset by `svt_aom_get_fsc_level_default()`,
 
 ##### Table 2. Optimization signals associated with the FSC feature.
 
-| **Signal**     | **Description**                                                                                                                                         |
-| ---            | ---                                                                                                                                                     |
-| enabled        | 0: no FSC candidates are searched.                                                                                                                      |
-| max_mds3_cands | 0: every FSC candidate surviving the model prune gets the full RD (MDS3). N: only the best N FSC candidates by MDS1 (luma) cost get MDS3.               |
-| mds1_gate_th   | -1: off. Otherwise FSC goes to MDS3 only if its best MDS1 cost is within `mds1_gate_th` percent of the best regular intra MDS1 cost. AVM likewise keeps the FSC winner only when it beats the regular intra winner. |
-| second_list    | 1: search second-list luma modes (in intra frames, at the regular winner's angle delta). 0: first-list modes only.                                      |
+| **Signal**        | **Description**                                                                                          |
+| ---               | ---                                                                                                      |
+| enabled           | 0: FSC is not evaluated. 1: FSC is evaluated in MD stage 3 for the regular and palette intra candidates. |
+| allow_fsc_in_mds1 | 1: FSC is also evaluated in MD stage 1 (ranking only; the final decision is made in MD stage 3).         |
 
 ##### Table 3. FSC levels and presets.
 
-| **Level** | **enabled** | **max_mds3_cands** | **mds1_gate_th** | **second_list** | **Presets**              |
-| ---       | ---         | ---                | ---              | ---             | ---                      |
-| 0         | 0           |                    |                  |                 | FSC off (`FTR_FSC` = 0)  |
-| 1         | 1           | 0 (all)            | -1 (off)         | 1               | MR, M0                   |
-| 2         | 1           | 1                  | -1 (off)         | 1               | M1 to M4                 |
-| 3         | 1           | 1                  | 0                | 0               | M5 to M13, rtc           |
+| **Level** | **enabled** | **allow_fsc_in_mds1** | **Presets**                 |
+| ---       | ---         | ---                   | ---                         |
+| 0         | 0           | 0                     | FSC off (`SHUT_FSC` = 1)    |
+| 1         | 1           | 1                     | All presets (RA, rtc, AI)   |
+| 2         | 1           | 0                     |                             |
 
-Level 1 is the full AVM search. Level 2 keeps the same search but gives the
-full RD only to the best FSC candidate, as AVM keeps a single FSC winner from
-its luma-only search and searches chroma once. Level 3 also requires FSC to
-beat regular intra on luma before the full RD and searches first-list modes
-only.
+Level 1 gains more than level 2 because more candidates that benefit from FSC
+survive the pruning between MD stage 1 and MD stage 3. It costs one more luma
+coding per intra candidate in MD stage 1.
 
 ## 4. Signaling
 
@@ -144,100 +133,24 @@ only.
 
 ### Test conditions
 
-- BD-rate: cubic fit of log rate against PSNR over qindex 110, 140, 170 and
-  200, with `--rc 0 --aq-mode 0`. PSNR is measured on the decoded output.
-  Negative is better.
-- All intra (AI): `--keyint 1`, first 15 frames. Random access (RA): default
-  GOP, first 17 frames.
-- CPU: total encoder user+sys time over all clips and QPs, with one encode at a
-  time.
-- Every FSC bitstream was decoded with the AVM reference decoder, and the
+- Random access (RA), presets M0 and M3.
+- Natural content: AOM CTC classes A3, A4 and A5. Screen content: AOM CTC
+  class B2, encoded with `--scm 1`.
+- Anchor: master 366aee127 at the same preset.
+- BD-rate: negative is better. Speed deviation: negative is slower.
+- The FSC bitstreams were decoded with the AVM reference decoder, and the
   decoded output matched the encoder reconstruction.
-- Anchor: master at the same preset (commit d8c7e4b35). After a rebase onto
-  master 6ff414b6d, M3 gives -7.35% Y at +5.2% CPU, against -7.43% Y at +4.7%
-  before.
 
-### Results per preset
+### Results
 
-The 23-clip set (Table 6) has 9 screen content and 12 natural clips in AI
-(the two 10-bit clips are not run in AI) and 9 screen content and 13 natural
-clips in RA. The 8-clip set has 4 screen content and 4 natural clips, so its
-averages weigh screen content more heavily.
+##### Table 4. FSC level 1 vs master at the same preset (RA).
 
-##### Table 4. FSC vs master at the same preset.
-
-| **Preset** | **FSC level** | **Test**  | **Clips** | **Y**   | **U**   | **V**   | **Screen content Y** | **Natural Y** | **CPU** |
-| ---        | ---           | ---       | ---       | ---     | ---     | ---     | ---                  | ---           | ---     |
-| M1         | 2             | AI        | 8         | -6.86%  | -5.98%  | -6.59%  | -12.71%              | -1.00%        | +8.9%   |
-| M2         | 2             | AI        | 21        | -4.41%  | -3.06%  | -3.35%  | -9.34%               | -0.71%        | +8.0%   |
-| M2         | 2             | RA        | 22        | -3.42%  | -6.54%  | -3.89%  | -7.71%               | -0.46%        | +1.7%   |
-| M2         | 2             | AI        | 8         | -6.66%  | -5.25%  | -5.72%  | -12.24%              | -1.08%        | +9.7%   |
-| M3         | 2             | AI        | 8         | -7.43%  | -5.81%  | -6.63%  | -13.70%              | -1.15%        | +4.7%   |
-| M5         | 3             | AI        | 8         | -6.44%  | -4.67%  | -4.68%  | -11.83%              | -1.05%        | -4.5%   |
-| M8         | 3             | AI        | 8         | -13.32% | -11.14% | -10.13% | -25.17%              | -1.48%        | +8.2%   |
-
-FSC helps both content types. Screen content gains 7.7% to 13.7% luma BD-rate
-at M1 to M5 and 25% at M8. Natural content gains 0.5% to 1.5% on average; on
-the 23-clip AI set, the largest natural-content gains are BlueSky (-2.05%),
-WestWindEasy (-1.42%) and RedKayak (-1.23%). At M5, the FSC encoder is faster
-than master.
-
-Level 1 (MR, M0) was not measured on these sets. On a 5-clip AI set (3
-frames) at M2, the full search gave -6.69% Y at +44.3% CPU against master;
-level 2 gave up 0.16% Y for 21% less CPU.
-
-### FSC level per preset
-
-Each preset was run on the 8-clip set (AI) with master and FSC levels 2 and 3.
-A level step was taken only if it gains more BD-rate per unit of CPU than
-moving to the next slower preset.
-
-##### Table 5. FSC levels 2 and 3 at each preset (8-clip set, AI).
-
-| **Preset** | **FSC level** | **Y vs master** | **Screen content Y** | **Natural Y** | **CPU vs master** | **Used in code** |
-| ---        | ---           | ---             | ---                  | ---           | ---               | ---              |
-| M1         | 2             | -6.86%          | -12.71%              | -1.00%        | +8.9%             | yes              |
-| M1         | 3             | -6.68%          | -12.44%              | -0.93%        | +4.9%             |                  |
-| M2         | 2             | -6.66%          | -12.24%              | -1.08%        | +9.7%             | yes              |
-| M2         | 3             | -6.57%          | -12.16%              | -0.97%        | +9.1%             |                  |
-| M5         | 2             | -6.58%          | -12.07%              | -1.09%        | -2.7%             |                  |
-| M5         | 3             | -6.44%          | -11.83%              | -1.05%        | -4.5%             | yes              |
-| M8         | 2             | -13.86%         | -26.15%              | -1.57%        | +14.8%            |                  |
-| M8         | 3             | -13.32%         | -25.17%              | -1.48%        | +8.2%             | yes              |
-
-### Test clips
-
-##### Table 6. Test clips (SVT-AV2 guardrail set).
-
-| **Clip**                                  | **Class** | **Content** | **Resolution** | **8-clip set** | **23-clip AI** | **23-clip RA** |
-| ---                                       | ---       | ---         | ---            | ---            | ---            | ---            |
-| ControlledBurn_1280x720p30_420            | A3 720p   | Natural     | 1280x720       | yes            | yes            | yes            |
-| DrivingPOV_1280x720p_5994_10bit_420       | A3 720p   | Natural     | 1280x720       |                | no (10-bit)    | yes            |
-| Johnny_1280x720_60                        | A3 720p   | Natural     | 1280x720       | yes            | yes            | yes            |
-| KristenAndSara_1280x720_60                | A3 720p   | Natural     | 1280x720       |                | yes            | no (see note)  |
-| RollerCoaster_1280x720p_5994_10bit_420    | A3 720p   | Natural     | 1280x720       |                | no (10-bit)    | yes            |
-| Vidyo3_1280x720p_60fps                    | A3 720p   | Natural     | 1280x720       |                | yes            | yes            |
-| Vidyo4_1280x720p_60fps                    | A3 720p   | Natural     | 1280x720       |                | yes            | yes            |
-| WestWindEasy_1280x720p30_420              | A3 720p   | Natural     | 1280x720       |                | yes            | yes            |
-| BlueSky_360p25_v2                         | A4 360p   | Natural     | 640x360        | yes            | yes            | yes            |
-| RedKayak_360_2997                         | A4 360p   | Natural     | 640x360        | yes            | yes            | yes            |
-| SnowMountain_640x360_2997                 | A4 360p   | Natural     | 640x360        |                | yes            | yes            |
-| SpeedBag_640x360_2997                     | A4 360p   | Natural     | 640x360        |                | yes            | yes            |
-| Stockholm_640x360_5994                    | A4 360p   | Natural     | 640x360        |                | yes            | yes            |
-| TouchdownPass_640x360_2997                | A4 360p   | Natural     | 640x360        |                | yes            | yes            |
-| Debugging_1920x1080_30fps_8bit_420        | B2 SCC    | Screen      | 1920x1080      |                | yes            | yes            |
-| MissionControlClip3_1920x1080_60_420      | B2 SCC    | Screen      | 1920x1080      | yes            | yes            | yes            |
-| MobileDeviceScreenSharing                 | B2 SCC    | Screen      | 1078x2220      |                | yes            | yes            |
-| SceneComposition_1                        | B2 SCC    | Screen      | 1920x1080      | yes            | yes            | yes            |
-| SceneComposition_2                        | B2 SCC    | Screen      | 1920x1080      |                | yes            | yes            |
-| Slides1_1920x1080_30fps_8bit_420          | B2 SCC    | Screen      | 1920x1080      | yes            | yes            | yes            |
-| Slides2r_1920x1080_30fps_8bit_420         | B2 SCC    | Screen      | 1920x1080      |                | yes            | yes            |
-| Spreadsheet_1920x1080_30fps_8bit_420_130f | B2 SCC    | Screen      | 1920x1080      |                | yes            | yes            |
-| Wikipedia_1920x1080p30                    | B2 SCC    | Screen      | 1920x1080      | yes            | yes            | yes            |
-
-The two 10-bit clips were not run in AI because the master encoder fails on
-10-bit all intra at M2. KristenAndSara is excluded from the RA average because
-one of its master encodes crashed.
+| **Content**     | **Preset** | **PSNR YUV** | **SSIM Y** | **VMAF** | **Speed dev** |
+| ---             | ---        | ---          | ---        | ---      | ---           |
+| Natural (A3-A5) | M0         | -0.18%       | -0.44%     | +0.44%   | +0.32%        |
+| Natural (A3-A5) | M3         | -0.32%       | -0.45%     | +0.40%   | -1.02%        |
+| Screen (B2)     | M0         | -3.13%       | -2.51%     | -0.76%   | -0.95%        |
+| Screen (B2)     | M3         | -3.70%       | -2.98%     | -1.16%   | -0.50%        |
 
 ## Notes
 
