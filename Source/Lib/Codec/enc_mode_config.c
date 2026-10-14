@@ -313,7 +313,7 @@ static void set_me_search_params(SequenceControlSet* scs, PictureParentControlSe
     } else if (enc_mode <= ENC_MR) {
         me_ctx->me_sa.sa_min = (SearchArea){96, 96};
         me_ctx->me_sa.sa_max = (SearchArea){256, 256};
-    } else if (enc_mode <= ENC_M3) {
+    } else if (enc_mode <= ENC_M2) {
         me_ctx->me_sa.sa_min = (SearchArea){84, 84};
         me_ctx->me_sa.sa_max = (SearchArea){224, 224};
     } else if (enc_mode <= ENC_M4) {
@@ -793,7 +793,7 @@ void svt_aom_sig_deriv_me(SequenceControlSet* scs, PictureParentControlSet* pcs,
 
     uint8_t me_8x8_var_lvl = 2;
     svt_aom_set_me_8x8_var_ctrls(me_ctx, me_8x8_var_lvl);
-    if (enc_mode <= ENC_M3) {
+    if (enc_mode <= ENC_M2) {
         me_ctx->prune_me_candidates_th = 0;
     } else {
         me_ctx->prune_me_candidates_th = 65;
@@ -3388,7 +3388,7 @@ void svt_aom_set_mrls_controls(ModeDecisionContext* ctx, uint8_t mrls_level) {
 uint8_t svt_aom_get_intra_dip_level_default(EncMode enc_mode) {
     uint8_t dip_level;
 
-    if (enc_mode <= ENC_M2) {
+    if (enc_mode <= ENC_M3) {
         dip_level = 1;
     } else {
         dip_level = 0;
@@ -3435,7 +3435,7 @@ void svt_aom_set_intra_dip_controls(ModeDecisionContext* ctx, uint8_t dip_level)
 
 uint8_t svt_aom_get_flex_mv_level_default(EncMode enc_mode) {
     uint8_t flex_mv_level;
-    if (enc_mode <= ENC_M3) {
+    if (enc_mode <= ENC_M2) {
         flex_mv_level = 2;
     } else {
         flex_mv_level = 0;
@@ -5898,7 +5898,7 @@ uint8_t svt_aom_get_chroma_level_allintra(EncMode enc_mode) {
 uint8_t get_inter_compound_level(EncMode enc_mode) {
     uint8_t comp_level;
 
-    if (enc_mode <= ENC_M2) {
+    if (enc_mode <= ENC_M3) {
         comp_level = 1;
     } else {
         comp_level = 0;
@@ -6184,7 +6184,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     // Set the level for PME search
     if (enc_mode <= ENC_MR) {
         pcs->md_pme_level = 1;
-    } else if (enc_mode <= ENC_M3) {
+    } else if (enc_mode <= ENC_M2) {
         pcs->md_pme_level = 2;
     } else if (enc_mode <= ENC_M5) {
         pcs->md_pme_level = 3;
