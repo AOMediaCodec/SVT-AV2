@@ -1070,7 +1070,7 @@ static void av2_cfl_prediction(PictureControlSet* pcs, ModeDecisionContext* ctx,
 }
 
 // Enable FSC in MD stage 3 (and MD stage 1 when allow_fsc_in_mds1) for regular and palette intra candidates.
-static bool fsc_allowed(PictureControlSet* pcs, ModeDecisionContext* ctx, const MB_MODE_INFO* mbmi) {
+static bool fsc_search_allowed(PictureControlSet* pcs, ModeDecisionContext* ctx, const MB_MODE_INFO* mbmi) {
     return ctx->fsc_ctrls.enabled &&
         (ctx->md_stage == MD_STAGE_3 || (ctx->md_stage == MD_STAGE_1 && ctx->fsc_ctrls.allow_fsc_in_mds1)) &&
         !svt_av2_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) && !mbmi->fsc_mode[PLANE_TYPE_Y] &&
@@ -1226,7 +1226,7 @@ static void av2_encode_intra_planes(PictureControlSet* pcs, ModeDecisionContext*
         cand_bf->fast_luma_rate -= flag_cost[1] - flag_cost[0];
     }
     av2_encode_intra_block_plane(ctx, pcs->ppcs->av2_cm, x, bsize, start_plane, OUTPUT_ENABLED, y_optimize_b);
-    if (fsc_allowed(pcs, ctx, xd->mi[0])) {
+    if (fsc_search_allowed(pcs, ctx, xd->mi[0])) {
         fsc_search(pcs, ctx, cand_bf, y_optimize_b);
     }
 
