@@ -974,7 +974,6 @@ typedef struct ModeDecisionContext {
     // FSC: the regular luma coding saved while the FSC luma is tried
     uint16_t*      fsc_save_recon;
     int32_t*       fsc_save_qcoeff;
-    int32_t*       fsc_save_dqcoeff;
 
     Mv                 sb_me_mv[INTER_REFS_PER_FRAME];
     Mv                 fp_me_mv[INTER_REFS_PER_FRAME];

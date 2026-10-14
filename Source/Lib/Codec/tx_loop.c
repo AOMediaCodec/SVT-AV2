@@ -1096,6 +1096,9 @@ static uint64_t fsc_luma_rd_cost(PictureControlSet* pcs, ModeDecisionContext* ct
     return RDCOST(rdmult, x->svt_rdoq_rate[0] + flag_rate, svt_aom_sse_to_8bit(sse << 4, ctx->hbd_md));
 }
 
+// Largest FSC block side in 4x4 units
+#define FSC_MAX_MI (AVMMAX(FSC_MAXWIDTH, FSC_MAXHEIGHT) >> MI_SIZE_LOG2)
+
 // Re-code the luma with fsc_mode=1 (IDTX + FSC coefficient coding) on the same prediction and keep the cheaper
 // luma by RD cost. Chroma is coded afterwards on the kept luma.
 static void fsc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
@@ -1109,25 +1112,28 @@ static void fsc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDec
     const int           n_px  = bw * bh;
     const int           mi_w  = mi_size_wide[bsize];
     const int           mi_h  = mi_size_high[bsize];
+    // The per-TU arrays are indexed by the TU's first 4x4 unit, so a block uses at most mi_w * mi_h entries
+    const int n_txb = mi_w * mi_h;
+    assert(mi_w <= FSC_MAX_MI && mi_h <= FSC_MAX_MI);
 
     const int        fsc_ctx      = get_fsc_mode_ctx(xd, mbmi->region_type == INTRA_REGION);
     const int* const flag_cost    = ctx->md_rate_est_ctx->mode_costs.fsc_cost[fsc_ctx][fsc_bsize_groups[bsize]];
     const uint64_t   regular_cost = fsc_luma_rd_cost(pcs, ctx, flag_cost[0]);
 
-    // Save the regular luma coding
+    // Save the regular luma coding (only the entries of this block)
     const MB_MODE_INFO save_mbmi = *mbmi;
     const int          save_rate = x->svt_rdoq_rate[0];
-    uint16_t           save_eob[MAX_TXB_BLOCK_INDEX];
-    uint16_t           save_bob[MAX_TXB_BLOCK_INDEX];
-    uint8_t            save_txb_ctx[MAX_TXB_BLOCK_INDEX];
-    uint8_t            save_above[MAX_MIB_SIZE];
-    uint8_t            save_left[MAX_MIB_SIZE];
-    TX_TYPE            save_tx_type[MAX_MIB_SIZE * MAX_MIB_SIZE];
-    svt_memcpy(save_eob, ctx->avm_eob.y, sizeof(save_eob));
-    svt_memcpy(save_bob, ctx->avm_bob.y, sizeof(save_bob));
-    svt_memcpy(save_txb_ctx, ctx->avm_txb_ctx.y, sizeof(save_txb_ctx));
-    svt_memcpy(save_above, ctx->avm_ent_ctx.above[AVM_PLANE_Y], sizeof(save_above));
-    svt_memcpy(save_left, ctx->avm_ent_ctx.left[AVM_PLANE_Y], sizeof(save_left));
+    uint16_t           save_eob[FSC_MAX_MI * FSC_MAX_MI];
+    uint16_t           save_bob[FSC_MAX_MI * FSC_MAX_MI];
+    uint8_t            save_txb_ctx[FSC_MAX_MI * FSC_MAX_MI];
+    uint8_t            save_above[FSC_MAX_MI];
+    uint8_t            save_left[FSC_MAX_MI];
+    TX_TYPE            save_tx_type[FSC_MAX_MI * FSC_MAX_MI];
+    svt_memcpy(save_eob, ctx->avm_eob.y, n_txb * sizeof(save_eob[0]));
+    svt_memcpy(save_bob, ctx->avm_bob.y, n_txb * sizeof(save_bob[0]));
+    svt_memcpy(save_txb_ctx, ctx->avm_txb_ctx.y, n_txb * sizeof(save_txb_ctx[0]));
+    svt_memcpy(save_above, ctx->avm_ent_ctx.above[AVM_PLANE_Y], mi_w * sizeof(save_above[0]));
+    svt_memcpy(save_left, ctx->avm_ent_ctx.left[AVM_PLANE_Y], mi_h * sizeof(save_left[0]));
     for (int r = 0; r < mi_h; ++r) {
         svt_memcpy(save_tx_type + r * mi_w, xd->tx_type_map + r * xd->tx_type_map_stride, mi_w * sizeof(TX_TYPE));
     }
@@ -1135,7 +1141,6 @@ static void fsc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDec
         svt_memcpy(ctx->fsc_save_recon + r * bw, xd->plane[0].dst.buf + r * xd->plane[0].dst.stride, bw * sizeof(uint16_t));
     }
     svt_memcpy(ctx->fsc_save_qcoeff, x->plane[0].qcoeff, n_px * sizeof(int32_t));
-    svt_memcpy(ctx->fsc_save_dqcoeff, x->plane[0].dqcoeff, n_px * sizeof(int32_t));
 
     // FSC luma on the same prediction
     mbmi->fsc_mode[PLANE_TYPE_Y] = 1;
@@ -1152,11 +1157,11 @@ static void fsc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDec
     // Keep the regular luma
     *mbmi               = save_mbmi;
     x->svt_rdoq_rate[0] = save_rate;
-    svt_memcpy(ctx->avm_eob.y, save_eob, sizeof(save_eob));
-    svt_memcpy(ctx->avm_bob.y, save_bob, sizeof(save_bob));
-    svt_memcpy(ctx->avm_txb_ctx.y, save_txb_ctx, sizeof(save_txb_ctx));
-    svt_memcpy(ctx->avm_ent_ctx.above[AVM_PLANE_Y], save_above, sizeof(save_above));
-    svt_memcpy(ctx->avm_ent_ctx.left[AVM_PLANE_Y], save_left, sizeof(save_left));
+    svt_memcpy(ctx->avm_eob.y, save_eob, n_txb * sizeof(save_eob[0]));
+    svt_memcpy(ctx->avm_bob.y, save_bob, n_txb * sizeof(save_bob[0]));
+    svt_memcpy(ctx->avm_txb_ctx.y, save_txb_ctx, n_txb * sizeof(save_txb_ctx[0]));
+    svt_memcpy(ctx->avm_ent_ctx.above[AVM_PLANE_Y], save_above, mi_w * sizeof(save_above[0]));
+    svt_memcpy(ctx->avm_ent_ctx.left[AVM_PLANE_Y], save_left, mi_h * sizeof(save_left[0]));
     for (int r = 0; r < mi_h; ++r) {
         svt_memcpy(xd->tx_type_map + r * xd->tx_type_map_stride, save_tx_type + r * mi_w, mi_w * sizeof(TX_TYPE));
     }
@@ -1164,7 +1169,6 @@ static void fsc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDec
         svt_memcpy(xd->plane[0].dst.buf + r * xd->plane[0].dst.stride, ctx->fsc_save_recon + r * bw, bw * sizeof(uint16_t));
     }
     svt_memcpy(x->plane[0].qcoeff, ctx->fsc_save_qcoeff, n_px * sizeof(int32_t));
-    svt_memcpy(x->plane[0].dqcoeff, ctx->fsc_save_dqcoeff, n_px * sizeof(int32_t));
 }
 
 static void av2_encode_intra_planes(PictureControlSet* pcs, ModeDecisionContext* ctx,
