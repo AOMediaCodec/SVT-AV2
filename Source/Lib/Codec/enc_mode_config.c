@@ -5986,10 +5986,10 @@ static void mfmv_controls(PictureControlSet* pcs, uint8_t mfmv_level) {
     switch (mfmv_level) {
     case 0:
         cm->features.allow_ref_frame_mvs = 0;
-        break;
+        return;
     case 1:
         cm->features.allow_ref_frame_mvs = 1;
-        break;
+        return;
     case 2:
         r0_th = ppcs->scs->tpl ? 0.15 : 0;
         break;

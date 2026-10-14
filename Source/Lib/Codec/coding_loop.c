@@ -700,8 +700,7 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
     }
 
     // MFMV Update
-    // scs->mfmv_enabled is related to memory allocation. Currently MFMV is always signalled true in the
-    // sequence header, but may actually be off in certain presets, which would be controlled by scs->mfmv_enabled
+    // scs->mfmv_enabled is related to memory allocation.
     if (pcs->scs->mfmv_enabled && cm->seq_params.order_hint_info.enable_ref_frame_mvs && pcs->slice_type != I_SLICE &&
         pcs->ppcs->is_ref) {
         MACROBLOCKD*                      xd          = &md_ctx->av2x->e_mbd;
