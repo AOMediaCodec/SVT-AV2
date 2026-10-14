@@ -298,6 +298,17 @@ PC_TREE* svt_aom_alloc_pc_tree_node(const AV2_COMMON* const cm, PC_TREE* parent,
     // value right after allocating the root (see enc_dec_process.c).
     pc_tree->region_type = parent ? parent->region_type : INTRA_REGION;
 
+    if (!parent) {
+        pc_tree->sb_root_partition_info = INVALID_INTRABC_SB_PARTITION;
+    } else if (parent->bsize == cm->sb_size) {
+        pc_tree->sb_root_partition_info = parent->partition == PARTITION_VERT ? SB_VERT_PARTITION
+            : (parent->partition == PARTITION_HORZ || parent->partition == PARTITION_SPLIT)
+            ? SB_HORZ_OR_QUAD_PARTITION
+            : INVALID_INTRABC_SB_PARTITION;
+    } else {
+        pc_tree->sb_root_partition_info = parent->sb_root_partition_info;
+    }
+
     set_chroma_ref_info(SHARED_PART,
                         mi_row,
                         mi_col,
