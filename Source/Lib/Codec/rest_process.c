@@ -67,7 +67,7 @@ SvtErrorType svt_aom_rest_context_ctor(ThreadContext* thread_ctx, const EncHandl
     return SVT_ErrorNone;
 }
 
-static void copy_statistics_to_ref_obj_ect(PictureControlSet* pcs, SequenceControlSet* scs) {
+static void copy_statistics_to_ref_obj_ect(PictureControlSet* pcs) {
     PictureParentControlSet* ppcs    = pcs->ppcs;
     FrameHeader*             frm_hdr = &ppcs->frm_hdr;
     const CdefInfo* const    cdef_info = &ppcs->av2_cm->cdef_info;
@@ -115,11 +115,9 @@ static void copy_statistics_to_ref_obj_ect(PictureControlSet* pcs, SequenceContr
     obj->tmp_layer_idx   = pcs->temporal_layer_index;
     obj->is_scene_change = ppcs->scene_change_flag;
 
-    if (scs->mfmv_enabled || !ppcs->is_not_scaled) {
-        obj->frame_type = frm_hdr->frame_type;
-        obj->order_hint = ppcs->cur_order_hint;
-        svt_memcpy(obj->ref_order_hint, ppcs->ref_order_hint, sizeof(obj->ref_order_hint));
-    }
+    obj->frame_type = frm_hdr->frame_type;
+    obj->order_hint = ppcs->cur_order_hint;
+    svt_memcpy(obj->ref_order_hint, ppcs->ref_order_hint, sizeof(obj->ref_order_hint));
 }
 
 // With TIP disabled, publish from restoration as in the original pipeline.
@@ -139,7 +137,7 @@ SvtErrorType svt_av2_publish_reconstruction(PictureControlSet* pcs, Fifo* pictur
     if (ppcs->ref_pic_wrapper != NULL) {
         // copy stat to ref object (intra_coded_area, Luminance, Scene change detection
         // flags)
-        copy_statistics_to_ref_obj_ect(pcs, scs);
+        copy_statistics_to_ref_obj_ect(pcs);
     }
 
     // Pad the reference picture and set ref POC
