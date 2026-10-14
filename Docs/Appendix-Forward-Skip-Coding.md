@@ -43,9 +43,9 @@ stage 1.
   MD stage 1, and the resulting cost is used to rank the candidates for
   MD stage 3. In MD stage 3, `fsc_mode` is reset to 0, the flag rate is
   removed, and FSC is evaluated again.
-- **Eligible candidates.** `fsc_allowed()` enables the search for regular and
-  palette intra candidates whose block size allows `fsc_mode`. DIP, IntraBC
-  and lossless segments are excluded.
+- **Eligible candidates.** `fsc_search_allowed()` enables the search for
+  regular and palette intra candidates whose block size allows `fsc_mode`.
+  DIP, IntraBC and lossless segments are excluded.
 - **Inter and IntraBC blocks.** These blocks have no `fsc_mode` flag. Their
   luma transform blocks that use IDTX are coded with the FSC coefficient coder
   (section 4).
