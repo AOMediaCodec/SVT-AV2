@@ -995,13 +995,16 @@ static void svt_aom_set_ccso_ctrls(PictureParentControlSet* ppcs, uint8_t ccso_l
     switch (ccso_lvl) {
     case 0:
         ctrls->enabled                = 0; // CCSO off
-        ctrls->ccso_early_termination = 0; // disable CCSO search early termination
-        ctrls->ccso_luma_bypass       = 0; // disable CCSO luma search skip based on chroma decision
-        ctrls->ccso_param_reuse       = 0; // disable CCSO parameters reuse from a reference frame
         break;
     case 1:
         ctrls->enabled                = 1; // CCSO on
         ctrls->ccso_early_termination = 1; // enable CCSO search early termination
+        ctrls->ccso_luma_bypass       = 1; // enable CCSO luma search skip based on chroma decision
+        ctrls->ccso_param_reuse       = 1; // enable CCSO parameters reuse from a reference frame
+        break;
+    case 2:
+        ctrls->enabled                = 1; // CCSO on
+        ctrls->ccso_early_termination = 2; // enable CCSO search early termination
         ctrls->ccso_luma_bypass       = 1; // enable CCSO luma search skip based on chroma decision
         ctrls->ccso_param_reuse       = 1; // enable CCSO parameters reuse from a reference frame
         break;
@@ -1032,8 +1035,10 @@ uint8_t svt_aom_get_ccso_level_default(EncMode enc_mode) {
     return 0;
 #endif
     uint8_t ccso_lvl;
-    if (enc_mode <= ENC_M1) {
+    if (enc_mode <= ENC_M0) {
         ccso_lvl = 1;
+    } else if (enc_mode <= ENC_M1) {
+        ccso_lvl = 2;
     } else {
         ccso_lvl = 0;
     }
