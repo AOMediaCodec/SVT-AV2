@@ -1181,14 +1181,17 @@ static void derive_me_offsets(const SequenceControlSet* scs, PictureControlSet* 
     ctx->geom_offset_x = 0;
     ctx->geom_offset_y = 0;
 
-    if (scs->seq_header.sb_size == BLOCK_128X128) {
+    if (scs->seq_header.sb_size != BLOCK_64X64) {
         uint32_t me_sb_size         = scs->b64_size;
         uint32_t me_pic_width_in_sb = (pcs->ppcs->aligned_width + scs->b64_size - 1) / me_sb_size;
         uint32_t me_sb_x            = (ctx->blk_org_x / me_sb_size);
         uint32_t me_sb_y            = (ctx->blk_org_y / me_sb_size);
+        // ME data is tracked per b64 unit; mask selects this block's b64 position within the coding SB
+        // (sb_mask covers a 2x2 b64 grid for SB128, 4x4 for SB256).
+        uint32_t sb_mask            = (scs->sb_size / me_sb_size) - 1;
         ctx->me_sb_addr             = me_sb_x + me_sb_y * me_pic_width_in_sb;
-        ctx->geom_offset_x          = (me_sb_x & 0x1) * me_sb_size;
-        ctx->geom_offset_y          = (me_sb_y & 0x1) * me_sb_size;
+        ctx->geom_offset_x          = (me_sb_x & sb_mask) * me_sb_size;
+        ctx->geom_offset_y          = (me_sb_y & sb_mask) * me_sb_size;
         ctx->me_block_offset        = svt_aom_get_me_block_offset(
             ctx->blk_org_x, ctx->blk_org_y, ctx->blk_geom->bsize, pcs->ppcs->enable_me_8x8, pcs->ppcs->enable_me_16x16);
     } else {

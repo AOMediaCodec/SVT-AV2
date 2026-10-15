@@ -837,10 +837,6 @@ typedef struct ModeDecisionContext {
     MdRateEstimationContext*     rate_est_table;
     struct macroblock*           av2x;
     coeff_info                   rdoq_coef_info_buf[MAX_TX_SQUARE];
-    // Min/max SQ block size (in luma samples) allowed to be tested in MD for the current SB;
-    // derived once per SB from depth-removal/disallow signals (see svt_aom_derive_md_depth_bounds).
-    uint8_t min_sq_size;
-    uint8_t max_sq_size;
     // Multi-Pass PD: per-4x4 PD_PASS_0 decision info for the SB
     Pd0Info pd0_info[MAX_MIB_SQUARE];
     // Used to store results of MD; allocated on the fly, one node at a time (see
