@@ -699,7 +699,7 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(av2_get_coeff_ctx, av2_get_coeff_ctx_c);
     SET_ONLY_C(av2_get_rate_dist_def_luma, av2_get_rate_dist_def_luma_c);
     SET_ONLY_C(av2_get_rate_dist_lf_luma, av2_get_rate_dist_lf_luma_c);
-    SET_ONLY_C(av2_trellis_loop_diagonal_st8, av2_trellis_loop_diagonal_st8_c);
+    SET_NEON(av2_trellis_loop_diagonal_st8, av2_trellis_loop_diagonal_st8_c, av2_trellis_loop_diagonal_st8_neon);
     SET_ONLY_C(av2_calc_block_eob_rate, av2_calc_block_eob_rate_c);
     SET_ONLY_C(av2_find_best_path, av2_find_best_path_c);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
