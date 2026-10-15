@@ -63,6 +63,7 @@ target_sources(
   PUBLIC subtract_block_neon.c
   PUBLIC temporal_filtering_neon.c
   PUBLIC transforms_intrin_neon.c
+  PUBLIC trellis_quant_neon.c
   PUBLIC variance_neon.c
   PUBLIC warp_plane_neon.c
   PUBLIC wedge_utils_neon.c)

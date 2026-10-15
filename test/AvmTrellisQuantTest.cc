@@ -16,6 +16,7 @@
  * @brief Unit test for the TCQ trellis loop kernels
  * (av2_trellis_loop_diagonal_st8) against the C reference:
  * - av2_trellis_loop_diagonal_st8_avx2
+ * - av2_trellis_loop_diagonal_st8_neon
  *
  ******************************************************************************/
 
@@ -342,5 +343,12 @@ INSTANTIATE_TEST_SUITE_P(AVX2, AvmTrellisQuantTest,
                              av2_trellis_loop_diagonal_st8_avx2,
                              SVT_CPU_FLAGS_AVX2}));
 #endif  // ARCH_X86_64
+
+#if ARCH_AARCH64
+INSTANTIATE_TEST_SUITE_P(NEON, AvmTrellisQuantTest,
+                         ::testing::Values(TrellisLoopParam{
+                             av2_trellis_loop_diagonal_st8_neon,
+                             SVT_CPU_FLAGS_NEON}));
+#endif  // ARCH_AARCH64
 
 }  // namespace
