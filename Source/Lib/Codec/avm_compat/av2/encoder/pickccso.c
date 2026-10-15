@@ -1072,7 +1072,7 @@ static void derive_ccso_filter(CcsoCtx* ctx, AV2_COMMON* cm, const int plane, MA
                                ThreadData* td
 #endif
                                ,
-                               const bool ccso_early_termination, const bool ccso_param_reuse) {
+                               const uint8_t ccso_early_termination, const bool ccso_param_reuse) {
     const CommonModeInfoParams* const mi_params               = &cm->mi_params;
     const int                         ccso_blk_size           = get_ccso_unit_size_log2_adaptive_tile(cm);
     const int                         log2_filter_unit_size_y = ccso_blk_size - xd->plane[plane].subsampling_y;
@@ -1669,6 +1669,11 @@ static void derive_ccso_filter(CcsoCtx* ctx, AV2_COMMON* cm, const int plane, MA
                                        ctx->best_filter_control,
                                        sizeof(*ctx->best_filter_control) * sb_count);
                             }
+                            // Early termination level 2: stop the plane search at the first band size with no gain
+                            if (ccso_early_termination == 2 && final_filtered_cost != UINT64_MAX &&
+                                1.001 * final_filtered_cost > last_best_cost) {
+                                goto ccso_search_done;
+                            }
                         }
                         // CCSO early termination based on cost threshold: checked once per edge_clf
                         // iteration, after the full max_band_log2 search
@@ -1688,6 +1693,7 @@ static void derive_ccso_filter(CcsoCtx* ctx, AV2_COMMON* cm, const int plane, MA
         }
     }
 
+ccso_search_done:
     if (best_unfiltered_cost < final_filtered_cost) {
         memset(ctx->final_filter_control, 0, sizeof(*ctx->final_filter_control) * sb_count);
         cm->ccso_info.ccso_enable[plane] = false;
@@ -1853,7 +1859,7 @@ void ccso_search(AV2_COMMON* cm, MACROBLOCKD* xd, YV12_BUFFER_CONFIG* frame, Ccs
                  ThreadData* td
 #endif
                  ,
-                 const bool ccso_early_termination, const bool ccso_luma_bypass, const bool ccso_param_reuse,
+                 const uint8_t ccso_early_termination, const bool ccso_luma_bypass, const bool ccso_param_reuse,
                  CcsoCtx* ctx) {
     int rdmult_weight = clamp(cm->quant_params.base_qindex >> 3, 1, 37);
     int rdmult_orig   = rdmult;

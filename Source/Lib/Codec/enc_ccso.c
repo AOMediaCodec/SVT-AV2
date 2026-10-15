@@ -213,10 +213,10 @@ void svt_av2_ccso_search_and_frame(SequenceControlSet* scs, PictureControlSet* p
     // 3. Search + apply CCSO
     CcsoInfo* cur_frame_ccso_info = &av2cm->cur_frame->ccso_info;
 
-    const int  full_lambda            = av2_compute_rd_mult(av2cm, frm_hdr->quantization_params.base_q_idx);
-    const bool ccso_early_termination = pcs->ppcs->ccso_ctrls.ccso_early_termination;
-    const bool ccso_luma_bypass       = pcs->ppcs->ccso_ctrls.ccso_luma_bypass;
-    const bool ccso_param_reuse       = pcs->ppcs->ccso_ctrls.ccso_param_reuse;
+    const int     full_lambda            = av2_compute_rd_mult(av2cm, frm_hdr->quantization_params.base_q_idx);
+    const uint8_t ccso_early_termination = pcs->ppcs->ccso_ctrls.ccso_early_termination;
+    const bool    ccso_luma_bypass       = pcs->ppcs->ccso_ctrls.ccso_luma_bypass;
+    const bool    ccso_param_reuse       = pcs->ppcs->ccso_ctrls.ccso_param_reuse;
     ccso_search(av2cm,
                 xd,
                 &recon16,

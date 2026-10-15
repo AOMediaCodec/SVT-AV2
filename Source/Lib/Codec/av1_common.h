@@ -40,10 +40,10 @@ typedef struct WnFilterCtrls {
 } WnFilterCtrls;
 
 typedef struct CcsoCtrls {
-    bool enabled; // 1: run the CCSO search + apply for this frame
-    bool ccso_early_termination; // 1: enable CCSO early termination
-    bool ccso_luma_bypass; // 1 : enable CCSO luma search bypass based on chroma decision
-    bool ccso_param_reuse; // 1: reuse CCSO parameters from a signaled reference frame
+    bool    enabled; // 1: run the CCSO search + apply for this frame
+    uint8_t ccso_early_termination; // 1: skip the scale/BO pair after 3 misses, 2: stop plane search once cost stalls
+    bool    ccso_luma_bypass; // 1 : enable CCSO luma search bypass based on chroma decision
+    bool    ccso_param_reuse; // 1: reuse CCSO parameters from a signaled reference frame
 } CcsoCtrls;
 
 typedef struct GdfCtrls {
