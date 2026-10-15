@@ -520,7 +520,9 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     p->num_bits_height  = (p->max_frame_height > 1) ? get_msb(p->max_frame_height - 1) + 1 : 1;
     assert(p->num_bits_width <= 16);
     assert(p->num_bits_height <= 16);
-    p->sb_size                                 = scs->super_block_size == 64 ? BLOCK_64X64 : BLOCK_128X128;
+    p->sb_size = scs->super_block_size == 256 ? BLOCK_256X256
+        : scs->super_block_size == 128        ? BLOCK_128X128
+                                               : BLOCK_64X64;
     p->mib_size                                = mi_size_wide[p->sb_size];
     p->mib_size_log2                           = mi_size_wide_log2[p->sb_size];
     p->ref_frames                              = 8;

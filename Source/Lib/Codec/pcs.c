@@ -574,7 +574,9 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
     set_partition_ctrls(&part_ctrls, part_lvl, NULL);
 
     // The active mode can change after construction, so allocate for the maximum 4xN partition capacity.
-    object_ptr->sb_final_blk_arr_stride = init_data_ptr->sb_size == 128 ? 1024 : 256;
+    object_ptr->sb_final_blk_arr_stride = init_data_ptr->sb_size == 256 ? 4096
+        : init_data_ptr->sb_size == 128                                 ? 1024
+                                                                         : 256;
     SVT_MALLOC_ARRAY(object_ptr->sb_final_blk_arr_pool, (size_t)all_sb * object_ptr->sb_final_blk_arr_stride);
     object_ptr->mi_params->mi_alloc_bsize = BLOCK_4X4;
     set_mb_mi(object_ptr->mi_params, init_data_ptr->picture_width, init_data_ptr->picture_height);

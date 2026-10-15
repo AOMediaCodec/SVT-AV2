@@ -1454,36 +1454,6 @@ static void prepare_input_picture(SequenceControlSet* scs, PictureControlSet* pc
 #endif
 }
 
-/* Derive the min/max SQ block size (in luma samples) that MD is allowed to test for the current
-SB, based on depth-removal/disallow signals. Stored on ctx and consumed directly by
-svt_aom_pick_partition/svt_av2_pick_partition/test_depth (product_coding_loop.c) to decide which
-depths/shapes to search; computed per PD since part_ctrls is set per PD.
-*/
-static void derive_md_depth_bounds(SequenceControlSet* scs, PictureControlSet* pcs, ModeDecisionContext* ctx) {
-    int min_sq_size = (ctx->depth_removal_ctrls.enabled && ctx->depth_removal_ctrls.disallow_below_64x64) ? 64
-        : (ctx->depth_removal_ctrls.enabled && ctx->depth_removal_ctrls.disallow_below_32x32)             ? 32
-        : (ctx->depth_removal_ctrls.enabled && ctx->depth_removal_ctrls.disallow_below_16x16)             ? 16
-        : (ctx->depth_removal_ctrls.enabled && ctx->depth_removal_ctrls.disallow_below_8x8) ||
-            !ctx->part_ctrls.enable_4xN_blocks
-        ? 8
-        : 4;
-
-    int max_sq_size = ctx->max_block_size;
-    if (pcs->mimic_only_tx_4x4) {
-        max_sq_size = MIN(max_sq_size, 8);
-    } else if (scs->static_config.max_tx_size == 32) {
-        max_sq_size = MIN(max_sq_size, 32);
-    } else if (pcs->slice_type == I_SLICE) {
-        max_sq_size = MIN(max_sq_size, 64);
-    }
-    // Safety check: Restrict min sq size so mode decision can always find at least one valid partition scheme
-    min_sq_size = MIN(min_sq_size, scs->static_config.max_tx_size);
-
-    assert(min_sq_size <= max_sq_size);
-    ctx->min_sq_size = (uint8_t)min_sq_size;
-    ctx->max_sq_size = (uint8_t)max_sq_size;
-}
-
 /* Derive the MD tool levels for the current pass
 */
 static void sig_deriv_enc_dec(SequenceControlSet* scs, PictureControlSet* pcs, ModeDecisionContext* ctx) {
@@ -1494,8 +1464,6 @@ static void sig_deriv_enc_dec(SequenceControlSet* scs, PictureControlSet* pcs, M
     } else {
         svt_aom_sig_deriv_enc_dec_default(pcs, ctx);
     }
-    // Per PD, as it depends on part_ctrls
-    derive_md_depth_bounds(scs, pcs, ctx);
 }
 
 void mdc_init_qp_update(PictureControlSet* pcs);

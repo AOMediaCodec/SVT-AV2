@@ -247,12 +247,10 @@ void set_segments_numbers(SequenceControlSet* scs) {
 
     scs->enc_dec_segment_row_count_array =
         (lp == PARALLEL_LEVEL_1 || is_pic_dimension_single_sb(scs->super_block_size, scs->max_input_luma_width)) ? 1
-        : (scs->super_block_size == 128) ? MAX((int32_t)((scs->max_input_luma_height + 64) / 128), 1)
-                                         : MAX((int32_t)((scs->max_input_luma_height + 32) / 64), 1);
+        : MAX((int32_t)((scs->max_input_luma_height + scs->super_block_size / 2) / scs->super_block_size), 1);
     scs->enc_dec_segment_col_count_array =
         (lp == PARALLEL_LEVEL_1 || is_pic_dimension_single_sb(scs->super_block_size, scs->max_input_luma_height)) ? 1
-        : (scs->super_block_size == 128) ? MAX((int32_t)((scs->max_input_luma_width + 64) / 128), 1)
-                                         : MAX((int32_t)((scs->max_input_luma_width + 32) / 64), 1);
+        : MAX((int32_t)((scs->max_input_luma_width + scs->super_block_size / 2) / scs->super_block_size), 1);
 
     scs->me_segment_row_count_array = scs->tf_segment_row_count = (lp == PARALLEL_LEVEL_1) ? 1
         : (((scs->max_input_luma_height + 32) / BLOCK_SIZE_64) < 6)                        ? 1
@@ -1362,7 +1360,9 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
         input_data.bit_depth           = scs->static_config.encoder_bit_depth;
         input_data.log2_tile_rows      = scs->static_config.tile_rows;
         input_data.log2_tile_cols      = scs->static_config.tile_columns;
-        input_data.log2_sb_size        = (scs->super_block_size == 128) ? 5 : 4;
+        input_data.log2_sb_size        = (scs->super_block_size == 256) ? 6
+            : (scs->super_block_size == 128)                            ? 5
+                                                                         : 4;
         input_data.is_16bit_pipeline   = scs->is_16bit_pipeline;
         input_data.non_m8_pad_w        = scs->max_input_pad_right;
         input_data.non_m8_pad_h        = scs->max_input_pad_bottom;
@@ -3804,6 +3804,8 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
         scs->static_config.enable_variance_boost) {
         scs->super_block_size = 64;
     } else if (scs->static_config.enc_mode <= ENC_M3) {
+        scs->super_block_size = 256;
+    } else if (scs->static_config.enc_mode <= ENC_M4) {
         scs->super_block_size = 128;
     } else {
         scs->super_block_size = 64;
@@ -3814,7 +3816,12 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
     }
 
     // Set config info related to SB size
-    if (scs->super_block_size == 128) {
+    if (scs->super_block_size == 256) {
+        scs->seq_header.sb_size      = BLOCK_256X256;
+        scs->sb_size                 = 256;
+        scs->seq_header.sb_mi_size   = 64; // Size of the superblock in units of MI blocks
+        scs->seq_header.sb_size_log2 = 6;
+    } else if (scs->super_block_size == 128) {
         scs->seq_header.sb_size      = BLOCK_128X128;
         scs->sb_size                 = 128;
         scs->seq_header.sb_mi_size   = 32; // Size of the superblock in units of MI blocks
