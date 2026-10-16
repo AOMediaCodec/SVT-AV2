@@ -34,7 +34,7 @@ extern "C" {
 
 // Macros for deblocking filter
 #define MAX_CU_COST (0xFFFFFFFFFFFFFFFFull >> 1)
-#define MAX_MODE_COST (13754408443200 * 8) // RDCOST(6544618, 128 * 128 * 255 * 255, 128 * 128 * 255 * 255) * 8;
+#define MAX_MODE_COST (13754408443200ull * 8 * ((MAX_SB_SIZE / 128) * (MAX_SB_SIZE / 128)))
 
 typedef struct MacroBlockDPlane {
     int   subsampling_x;
@@ -124,9 +124,10 @@ typedef struct IntraBcContext {
     uint8_t approx_inter_rate;
 } IntraBcContext;
 
-// Maximum number of transform blocks in one plane of a coding block: a 128x128 block holds
-// four 64x64 units, each of which may be split into up to MAX_TX_PARTITIONS transforms.
-#define MAX_TXBS_PER_BLOCK (4 * MAX_TX_PARTITIONS)
+// Maximum number of transform blocks in one plane of a coding block: the largest block holds
+// (MAX_SB_SIZE / MAX_TX_SIZE)^2 max-size units, each of which may be split into up to
+// MAX_TX_PARTITIONS transforms.
+#define MAX_TXBS_PER_BLOCK ((MAX_SB_SIZE / MAX_TX_SIZE) * (MAX_SB_SIZE / MAX_TX_SIZE) * MAX_TX_PARTITIONS)
 
 // The entropy context (cul_level packed with the dc_sign bits) a block leaves behind for its
 // neighbors, per plane: above[] holds one value per 4x4 column, left[] one per 4x4 row, both
@@ -225,7 +226,7 @@ typedef struct SuperBlock {
     uint16_t               final_blk_cnt; // number of block(s) posted from EncDec to EC
 } SuperBlock;
 
-SvtErrorType svt_aom_largest_coding_unit_ctor(SuperBlock* larget_coding_unit_ptr, uint8_t sb_size, uint16_t sb_origin_x,
+SvtErrorType svt_aom_largest_coding_unit_ctor(SuperBlock* larget_coding_unit_ptr, uint16_t sb_size, uint16_t sb_origin_x,
                                               uint16_t sb_origin_y, uint16_t sb_index, EncMode enc_mode, bool rtc,
                                               bool allintra, struct PictureControlSet* pcs);
 #ifdef __cplusplus

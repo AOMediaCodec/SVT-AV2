@@ -1052,7 +1052,7 @@ static void av2_cfl_prediction(PictureControlSet* pcs, ModeDecisionContext* ctx,
             : winner == CAND_DERIVED                     ? derived_cctx
                                                          : mhccp_cctx;
         // no chroma mi offsets: set_offsets() already starts cctx_type_map at the chroma-ref base
-        update_cctx_array(xd, 0, 0, 0, 0, av2_get_tx_size(AVM_PLANE_U, xd), win_cctx);
+        svt_aom_set_blk_cctx_type(xd, 0, 0, win_cctx);
     }
 
     // Re-predict with the winner so pred_buf16 holds the chosen chroma prediction for the encode below.
@@ -1539,7 +1539,7 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
         x->svt_cctx_reuse_valid = 0;
         if (ctx->has_uv && ctx->cctx_ctrls.enabled && is_cctx_allowed(pcs->ppcs->av2_cm, xd)) {
             // no chroma mi offsets: set_offsets() already starts cctx_type_map at the chroma-ref base
-            update_cctx_array(xd, 0, 0, 0, 0, av2_get_tx_size(AVM_PLANE_U, xd), CCTX_NONE);
+            svt_aom_set_blk_cctx_type(xd, 0, 0, CCTX_NONE);
         }
         // TXS saves and restores a packed block-local transform type map.
         xd->tx_type_map        = x->txfm_search_info.tx_type_map_;
@@ -1616,13 +1616,7 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
         cand_bf->valid_luma_pred    = (cand_bf->y_has_coeff || luma_has_tx_part) ? 0 : 1;
 
         if (ctx->has_uv && ctx->cctx_ctrls.enabled && is_cctx_allowed(pcs->ppcs->av2_cm, xd)) {
-            const BLOCK_SIZE uv_bs_dbg = get_mb_plane_block_size(
-                xd, xd->mi[0], AVM_PLANE_U, xd->plane[1].subsampling_x, xd->plane[1].subsampling_y);
-            const TxSize uv_tx_dbg = av2_get_tx_size(AVM_PLANE_U, xd);
-            assert(tx_size_wide_unit[uv_tx_dbg] >= max_block_wide(xd, uv_bs_dbg, AVM_PLANE_U) &&
-                   tx_size_high_unit[uv_tx_dbg] >= max_block_high(xd, uv_bs_dbg, AVM_PLANE_U));
-            (void)uv_bs_dbg;
-            (void)uv_tx_dbg;
+
             cand_bf->cand->cctx_type[0] = av2_get_cctx_type(xd, 0, 0);
         }
 

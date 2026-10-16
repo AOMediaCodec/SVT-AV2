@@ -44,12 +44,12 @@ extern "C" {
 // window. Margin = MRL_LINE_NUMBER real reference lines.
 #define MRL_NBR_LUMA_MARGIN MRL_LINE_NUMBER
 #define MRL_NBR_LUMA_ALIGN_MARGIN 8
-#define MRL_NBR_LUMA_DIM (CFL_BUF_LINE + 2 * MRL_NBR_LUMA_ALIGN_MARGIN) // 144
+#define MRL_NBR_LUMA_DIM (MAX_SB_SIZE + 2 * MRL_NBR_LUMA_ALIGN_MARGIN)
 
 #define INTRA_WIN_ORIGIN_X 16 // 32-byte aligned origin: the SIMD intra kernels may use aligned stores
 #define INTRA_WIN_ORIGIN_Y MRL_LINE_NUMBER // the MRL reference lines above
-#define INTRA_WIN_DIM_X (INTRA_WIN_ORIGIN_X + 2 * 128 + 16) // 288: 32-byte aligned rows, room for the MRL lines
-#define INTRA_WIN_DIM_Y (INTRA_WIN_ORIGIN_Y + 2 * 128 + MRL_LINE_NUMBER) // 264
+#define INTRA_WIN_DIM_X (INTRA_WIN_ORIGIN_X + 2 * MAX_SB_SIZE + 16) // 32-byte aligned rows
+#define INTRA_WIN_DIM_Y (INTRA_WIN_ORIGIN_Y + 2 * MAX_SB_SIZE + MRL_LINE_NUMBER)
 // Partition-search trial deblock: above/left context staged around the block (filters reach 14 px)
 #define DLK_RD_MARGIN 16
 
@@ -798,8 +798,8 @@ typedef struct PC_TREE {
 } PC_TREE;
 
 // Temporary buffers used by AVM encode path. The buffers are indexed by block offset (mi units) rather than
-// the SVT-style txb offset. Size will need to increase when additional TX blocks or larger SB size are added.
-#define MAX_TXB_BLOCK_INDEX 1024
+// the SVT-style txb offset.
+#define MAX_TXB_BLOCK_INDEX MAX_MIB_SQUARE
 
 typedef struct AvmEobData {
     uint16_t y[MAX_TXB_BLOCK_INDEX];
@@ -1070,7 +1070,7 @@ typedef struct ModeDecisionContext {
     DepthRefinementCtrls   depth_refinement_ctrls;
     RdoqCtrls              rdoq_ctrls;
     TcqCtrls               tcq_ctrls;
-    uint8_t                sb_size;
+    uint16_t               sb_size;
 
     // Data to store eob/bob/txb_ctx for avm encode paths. avm uses block offsets, rather than txb_itr to index the fields.
     // Hence we add dedicated (larger) structs to use just for the avm encode paths (data copied to smaller svt structures after).
@@ -1119,7 +1119,6 @@ typedef struct ModeDecisionContext {
     NicCtrls        nic_ctrls;
     Mv              ref_mv;
     uint16_t        sb_index;
-    uint8_t         max_block_size;
     uint64_t        mds0_best_cost_per_class[CAND_CLASS_TOTAL];
     uint64_t        mds0_best_cost;
     uint8_t         mds0_best_class;
@@ -1183,7 +1182,7 @@ typedef struct ModeDecisionContext {
 
     PictureControlSet* pcs;
 
-    uint16_t* tmp_conv_buf; // hoisted inter-pred conv scratch (>= 128x128 uint16)
+    uint16_t* tmp_conv_buf; // hoisted inter-pred conv scratch (MAX_SB_SQUARE uint16)
     uint16_t* inter_pred_packed_buf; // packed split-reference scratch (PACKED_BUFFER_SIZE * 4)
     uint8_t*  seg_mask_buf; // hoisted masked-compound seg mask (2 * MAX_SB_SQUARE)
     uint8_t   md_levels_buf[SV1_TX_PAD_2D]; // hoisted svt_av2_optimize_b levels scratch
@@ -1198,7 +1197,7 @@ bool svt_av2_md_dlk_rd_recon(const PictureControlSet* pcs, const ModeDecisionCon
  * Extern Function Declarations
  **************************************/
 extern SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, SequenceControlSet* scs,
-                                                       SvtColorFormat color_format, uint8_t sb_size, EncMode enc_mode,
+                                                       SvtColorFormat color_format, uint16_t sb_size, EncMode enc_mode,
                                                        uint32_t encoder_bit_depth,
                                                        Fifo*    mode_decision_configuration_input_fifo_ptr,
                                                        Fifo*    mode_decision_output_fifo_ptr,

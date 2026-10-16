@@ -6435,7 +6435,7 @@ int64_t get_dist_offset_by_deblock(PictureControlSet* pcs, ModeDecisionContext* 
     // Neighbour qindex is set only for the deblock and restored afterwards: the committed neighbour
     // mode info is still read by the encoder before enc_dec_process.c derives the final values.
     const int      mib_size        = cm->mib_size;
-    const uint32_t pic_width_in_sb = (uint32_t)DIVIDE_AND_CEIL(pcs->scs->max_input_luma_width, pcs->scs->sb_size);
+    const uint32_t pic_width_in_sb = (uint32_t)DIVIDE_AND_CEIL(mi_params->mi_cols, mib_size);
     MB_MODE_INFO*  nb_mbmi[2 * MAX_MIB_SIZE];
     int            nb_qindex[2 * MAX_MIB_SIZE][2][MAX_MB_PLANE];
     int            nb_count = 0;

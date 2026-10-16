@@ -104,13 +104,16 @@ static void copy_statistics_to_ref_obj_ect(PictureControlSet* pcs) {
         obj->ref_cdef_strengths[0][i] = cdef_info->cdef_strengths[i];
         obj->ref_cdef_strengths[1][i] = cdef_info->cdef_uv_strengths[i];
     }
-    uint32_t sb_index;
-    for (sb_index = 0; sb_index < pcs->b64_total_count; ++sb_index) {
-        obj->sb_intra[sb_index]           = pcs->sb_intra[sb_index];
-        obj->sb_me_64x64_dist[sb_index]   = ppcs->me_64x64_distortion[sb_index];
-        obj->sb_me_8x8_cost_var[sb_index] = ppcs->me_8x8_cost_variance[sb_index];
-        obj->sb_min_sq_size[sb_index]     = pcs->sb_min_sq_size[sb_index];
-        obj->sb_max_sq_size[sb_index]     = pcs->sb_max_sq_size[sb_index];
+    // sb_index
+    for (uint32_t sb_index = 0; sb_index < pcs->sb_total_count; ++sb_index) {
+        obj->sb_intra[sb_index]       = pcs->sb_intra[sb_index];
+        obj->sb_min_sq_size[sb_index] = pcs->sb_min_sq_size[sb_index];
+        obj->sb_max_sq_size[sb_index] = pcs->sb_max_sq_size[sb_index];
+    }
+    // b64_index
+    for (uint32_t b64_index = 0; b64_index < pcs->b64_total_count; ++b64_index) {
+        obj->sb_me_64x64_dist[b64_index]   = ppcs->me_64x64_distortion[b64_index];
+        obj->sb_me_8x8_cost_var[b64_index] = ppcs->me_8x8_cost_variance[b64_index];
     }
     obj->tmp_layer_idx   = pcs->temporal_layer_index;
     obj->is_scene_change = ppcs->scene_change_flag;

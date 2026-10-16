@@ -66,6 +66,16 @@ void svt_aom_get_max_allocated_me_refs(uint8_t ref_count_used, uint8_t* max_cand
     *max_cand_to_alloc = MIN(ref_count_used, INTER_REFS_PER_FRAME);
 }
 
+BLOCK_SIZE svt_aom_get_frame_sb_bsize(const SequenceControlSet* scs, SliceType slice_type) {
+    const BLOCK_SIZE seq_sb_bsize = scs->super_block_size == 256 ? BLOCK_256X256
+        : scs->super_block_size == 128                           ? BLOCK_128X128
+                                                                  : BLOCK_64X64;
+    if (slice_type == I_SLICE && seq_sb_bsize == BLOCK_256X256) {
+        return BLOCK_128X128;
+    }
+    return seq_sb_bsize;
+}
+
 void recon_coef_dctor(Ptr p) {
     EncDecSet* obj = (EncDecSet*)p;
 
@@ -211,9 +221,9 @@ SvtErrorType recon_coef_update_param(EncDecSet* object_ptr, SequenceControlSet* 
     input_pic_buf_desc_init_data.bit_depth          = scs->encoder_bit_depth;
     input_pic_buf_desc_init_data.buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK;
     input_pic_buf_desc_init_data.color_format       = scs->static_config.encoder_color_format;
-    uint16_t padding                                = scs->sb_size + 32;
+    uint16_t padding                                = scs->super_block_size + 32;
     if (scs->static_config.resize_mode > RESIZE_NONE) {
-        padding += scs->sb_size;
+        padding += scs->super_block_size;
     }
     input_pic_buf_desc_init_data.border     = padding;
     input_pic_buf_desc_init_data.split_mode = false;
@@ -411,10 +421,12 @@ SvtErrorType pcs_update_param(PictureControlSet* pcs, int8_t enc_mode) {
     sb_origin_x          = 0;
     sb_origin_y          = 0;
 
-    const uint16_t picture_sb_w = (uint16_t)DIVIDE_AND_CEIL(scs->max_input_luma_width, scs->sb_size);
-    const uint16_t picture_sb_h = (uint16_t)DIVIDE_AND_CEIL(scs->max_input_luma_height, scs->sb_size);
+    // Only reached on a resolution change, which forces a 64px SB, so the sequence value is
+    // also the frame value here; no intra downgrade to account for.
+    const uint16_t picture_sb_w = (uint16_t)DIVIDE_AND_CEIL(scs->max_input_luma_width, scs->super_block_size);
+    const uint16_t picture_sb_h = (uint16_t)DIVIDE_AND_CEIL(scs->max_input_luma_height, scs->super_block_size);
     const uint16_t all_sb       = picture_sb_w * picture_sb_h;
-    pcs->sb_total_count         = scs->sb_total_count;
+    pcs->sb_total_count         = all_sb;
 
     for (sb_index = 0; sb_index < all_sb; ++sb_index) {
         pcs->sb_ptr_array[sb_index]->org_x = (uint16_t)(sb_origin_x * max_blk_size);
@@ -426,9 +438,9 @@ SvtErrorType pcs_update_param(PictureControlSet* pcs, int8_t enc_mode) {
         sb_origin_x = (sb_origin_x == picture_sb_w - 1) ? 0 : sb_origin_x + 1;
     }
 
-    uint32_t mi_stride = picture_sb_w * (scs->sb_size >> MI_SIZE_LOG2);
-    for (uint16_t mi_h = 0; mi_h < picture_sb_h * (scs->sb_size >> MI_SIZE_LOG2); mi_h++) {
-        for (uint16_t mi_w = 0; mi_w < picture_sb_w * (scs->sb_size >> MI_SIZE_LOG2); mi_w++) {
+    uint32_t mi_stride = picture_sb_w * (scs->super_block_size >> MI_SIZE_LOG2);
+    for (uint16_t mi_h = 0; mi_h < picture_sb_h * (scs->super_block_size >> MI_SIZE_LOG2); mi_h++) {
+        for (uint16_t mi_w = 0; mi_w < picture_sb_w * (scs->super_block_size >> MI_SIZE_LOG2); mi_w++) {
             uint16_t mi_grid_idx = mi_h * mi_stride + mi_w;
             uint16_t mip_idx     = (mi_h >> (pcs->disallow_4x4_all_frames + pcs->disallow_8x8_all_frames)) *
                     (mi_stride >> (pcs->disallow_4x4_all_frames + pcs->disallow_8x8_all_frames)) +
@@ -436,7 +448,7 @@ SvtErrorType pcs_update_param(PictureControlSet* pcs, int8_t enc_mode) {
             pcs->mi_grid_base[mi_grid_idx] = pcs->mip + mip_idx;
         }
     }
-    pcs->mi_stride = picture_sb_w * (scs->sb_size >> MI_SIZE_LOG2);
+    pcs->mi_stride = picture_sb_w * (scs->super_block_size >> MI_SIZE_LOG2);
     if (svt_aom_get_tip_level(scs, enc_mode)) {
         avm_realloc_tip_frame_buffer(&pcs->tip_frame.buf,
                                      scs->max_input_luma_width,
@@ -556,7 +568,9 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
 
     const uint16_t picture_sb_w = (uint16_t)DIVIDE_AND_CEIL(init_data_ptr->picture_width, init_data_ptr->sb_size);
     const uint16_t picture_sb_h = (uint16_t)DIVIDE_AND_CEIL(init_data_ptr->picture_height, init_data_ptr->sb_size);
-    const uint16_t all_sb       = picture_sb_w * picture_sb_h;
+    // Raw sb_size above keeps picture_sb_w/h consistent with the mi-per-SB factor used by the
+    // mi_grid loop below; all_sb is the only count that needs the 128 worst case.
+    const uint16_t all_sb = init_data_ptr->sb_total_count;
 
     object_ptr->sb_total_count          = all_sb;
     object_ptr->sb_total_count_unscaled = all_sb;
@@ -586,7 +600,7 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
     for (sb_index = 0; sb_index < all_sb; ++sb_index) {
         SVT_NEW(object_ptr->sb_ptr_array[sb_index],
                 svt_aom_largest_coding_unit_ctor,
-                (uint8_t)init_data_ptr->sb_size,
+                (uint16_t)init_data_ptr->sb_size,
                 (uint16_t)(sb_origin_x * max_blk_size),
                 (uint16_t)(sb_origin_y * max_blk_size),
                 (uint16_t)sb_index,

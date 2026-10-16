@@ -31,7 +31,7 @@ Tasks & Questions
     -Need a ReconPicture for each candidate.
     -I don't see a way around doing the copies in temp memory and then copying it in...
 */
-SvtErrorType svt_aom_largest_coding_unit_ctor(SuperBlock* larget_coding_unit_ptr, uint8_t sb_size_pix,
+SvtErrorType svt_aom_largest_coding_unit_ctor(SuperBlock* larget_coding_unit_ptr, uint16_t sb_size_pix,
                                               uint16_t sb_origin_x, uint16_t sb_origin_y, uint16_t sb_index,
                                               EncMode enc_mode, bool rtc, bool allintra, PictureControlSet* pcs) {
     larget_coding_unit_ptr->dctor = svt_aom_largest_coding_unit_dctor;
@@ -54,17 +54,13 @@ SvtErrorType svt_aom_largest_coding_unit_ctor(SuperBlock* larget_coding_unit_ptr
     set_partition_ctrls(&part_ctrls, part_lvl, NULL);
 
     uint32_t tot_blk_num;
-    if (sb_size_pix == 128) {
-        // If 4xN blocks are not used, memory can be allocated for an 8x8 grid instead
-        if (!part_ctrls.enable_4xN_blocks) {
-            tot_blk_num = 256;
-        } else {
-            tot_blk_num = 1024;
-        }
-    } else if (!part_ctrls.enable_4xN_blocks) {
-        tot_blk_num = 64;
+    // Grid is 8x8 units if 4xN blocks are disallowed, else 4x4 units.
+    if (sb_size_pix == 256) {
+        tot_blk_num = !part_ctrls.enable_4xN_blocks ? 1024 : 4096;
+    } else if (sb_size_pix == 128) {
+        tot_blk_num = !part_ctrls.enable_4xN_blocks ? 256 : 1024;
     } else {
-        tot_blk_num = 256;
+        tot_blk_num = !part_ctrls.enable_4xN_blocks ? 64 : 256;
     }
     // The immutable PCS stride keeps every SB slice stable if enc_mode changes later.
     if (tot_blk_num > pcs->sb_final_blk_arr_stride) {

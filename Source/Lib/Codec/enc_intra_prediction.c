@@ -247,7 +247,9 @@ void svt_aom_intra_win_stage_luma(ModeDecisionContext* ctx) {
     const int          blk_org_y   = ctx->blk_org_y;
     const bool         is_16bit    = ctx->hbd_md != 0;
     NeighborArrayUnit* recon_neigh = is_16bit ? ctx->luma_recon_na_16bit : ctx->recon_neigh_y;
-    assert(bwidth <= 128 && bheight <= 128);
+
+    assert(bwidth * 2 <= INTRA_WIN_DIM_X - INTRA_WIN_ORIGIN_X);
+    assert(bheight * 2 <= INTRA_WIN_DIM_Y - INTRA_WIN_ORIGIN_Y);
 
     // Row above and top-right, clamped to the neighbour array
     if (blk_org_y != 0) {

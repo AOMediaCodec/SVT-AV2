@@ -177,17 +177,18 @@ SvtErrorType svt_aom_entropy_coding_kernel_iter(void* context) {
         SequenceControlSet* scs          = pcs->scs;
         // SB Constants
 
-        uint32_t sb_size = scs->sb_size;
+        uint32_t sb_size = block_size_wide[svt_aom_get_frame_sb_bsize(scs, pcs->slice_type)];
 
         uint8_t          sb_size_log2    = (uint8_t)svt_log2f(sb_size);
+        const uint8_t    mi_sb_size_log2 = (uint8_t)pcs->ppcs->av2_cm->mib_size_log2;
         uint32_t         pic_width_in_sb = (pcs->ppcs->aligned_width + sb_size - 1) >> sb_size_log2;
         uint16_t         tile_idx        = rest_results->tile_index;
         Av1Common* const cm              = pcs->ppcs->av1_cm;
         const uint16_t   tile_cnt        = cm->tiles_info.tile_rows * cm->tiles_info.tile_cols;
         const uint16_t   tile_col        = tile_idx % cm->tiles_info.tile_cols;
         const uint16_t   tile_row        = tile_idx / cm->tiles_info.tile_cols;
-        const uint16_t   tile_sb_start_x = cm->tiles_info.tile_col_start_mi[tile_col] >> scs->seq_header.sb_size_log2;
-        const uint16_t   tile_sb_start_y = cm->tiles_info.tile_row_start_mi[tile_row] >> scs->seq_header.sb_size_log2;
+        const uint16_t   tile_sb_start_x = cm->tiles_info.tile_col_start_mi[tile_col] >> mi_sb_size_log2;
+        const uint16_t   tile_sb_start_y = cm->tiles_info.tile_row_start_mi[tile_row] >> mi_sb_size_log2;
 
 #if CONFIG_SINGLE_THREAD_KERNEL
         if (scs->lp == 1 && tile_idx + 1 == tile_cnt) {
@@ -218,10 +219,10 @@ SvtErrorType svt_aom_entropy_coding_kernel_iter(void* context) {
 
         uint16_t tile_width_in_sb = (cm->tiles_info.tile_col_start_mi[tile_col + 1] -
                                      cm->tiles_info.tile_col_start_mi[tile_col]) >>
-            scs->seq_header.sb_size_log2;
+            mi_sb_size_log2;
         uint16_t tile_height_in_sb = (cm->tiles_info.tile_row_start_mi[tile_row + 1] -
                                       cm->tiles_info.tile_row_start_mi[tile_row]) >>
-            scs->seq_header.sb_size_log2;
+            mi_sb_size_log2;
 
         svt_block_on_mutex(pcs->entropy_coding_pic_mutex);
         if (pcs->entropy_coding_pic_reset_flag) {

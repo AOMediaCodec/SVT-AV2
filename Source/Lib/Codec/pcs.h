@@ -279,8 +279,8 @@ typedef struct PictureControlSet {
     EcBlkStruct* sb_final_blk_arr_pool;
     uint32_t     sb_final_blk_arr_stride;
     uint8_t*     sb_intra;
-    uint8_t*     sb_min_sq_size;
-    uint8_t*     sb_max_sq_size;
+    uint16_t*    sb_min_sq_size;
+    uint16_t*    sb_max_sq_size;
     // qindex per 64x64 using ME distortions (to be used for lambda modulation only; not at Q/Q-1)
     // Mode Decision Neighbor Arrays
     NeighborArrayUnit** md_luma_recon_na[NA_TOT_CNT];
@@ -339,8 +339,8 @@ typedef struct PictureControlSet {
     uint8_t wm_level; // warped motion level
     uint8_t cwp_level; // compound weighted prediction level
     uint8_t bawp_level;
-    uint8_t mrls_level; // Multi-line reference intra prediction level
-    uint8_t intra_128_level; // Intra in blocks larger than 64 (0: off, 1: on)
+    uint8_t mrls_level; // Multi-line reference intra prediction level  
+    uint8_t intra_max_size_level; // 0: 64x64, 1: 128x128, 2: 256x256
     uint8_t dip_level; // Intra DIP level
     uint8_t fsc_level; // Forward skip coding (FSC) intra level
     uint8_t flex_mv_level; // flexible MV resolution level
@@ -1223,6 +1223,7 @@ typedef struct PictureControlSetInitData {
     // both128x128 and 64x64, ultimately the fixed code supporting 64x64 should be upgraded to use
     // 128x128 and sb_size could be removed.
     uint32_t               sb_size;
+    uint16_t               sb_total_count;
     uint16_t               enc_dec_segment_col;
     uint16_t               enc_dec_segment_row;
     EncMode                enc_mode;
@@ -1279,6 +1280,7 @@ SvtErrorType me_update_param(MotionEstimationData* me_data, struct SequenceContr
 SvtErrorType recon_coef_update_param(EncDecSet* recon_coef, struct SequenceControlSet* scs);
 bool         svt_aom_is_pic_skipped(PictureParentControlSet* pcs);
 void svt_aom_get_gm_needed_resolutions(uint8_t ds_lvl, bool* gm_need_full, bool* gm_need_quart, bool* gm_need_sixteen);
+BLOCK_SIZE svt_aom_get_frame_sb_bsize(const struct SequenceControlSet* scs, SliceType slice_type);
 
 #ifdef __cplusplus
 }

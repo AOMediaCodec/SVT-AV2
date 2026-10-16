@@ -162,6 +162,9 @@ static void highbd_10_variance(const uint8_t* a8, int a_stride, const uint8_t* b
         return (var >= 0) ? (uint32_t)var : 0;                                           \
     }
 
+HIGHBD_VAR(256, 256)
+HIGHBD_VAR(256, 128)
+HIGHBD_VAR(128, 256)
 HIGHBD_VAR(128, 128)
 HIGHBD_VAR(128, 64)
 HIGHBD_VAR(64, 128)

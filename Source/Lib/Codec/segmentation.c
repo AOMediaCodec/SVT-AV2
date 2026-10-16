@@ -96,11 +96,11 @@ static void roi_map_apply_segmentation_based_quantization(PictureControlSet* pcs
     SegmentationParams*    segmentation_params = &pcs->ppcs->frm_hdr.segmentation_params;
     const int              stride_b64          = (scs->max_input_luma_width + 63) / 64;
     uint8_t                segment_id          = MAX_SEGMENTS;
-    if (scs->seq_header.sb_size == BLOCK_64X64) {
+    if (pcs->ppcs->av2_cm->sb_size == BLOCK_64X64) {
         const int column_b64 = sb_ptr->org_x >> 6;
         const int row_b64    = sb_ptr->org_y >> 6;
         segment_id           = roi_map->b64_seg_map[row_b64 * stride_b64 + column_b64];
-    } else { // sb128
+    } else { 
         // 4 b64 blocks to check intersection
         const int b64_seg_columns[4] = {sb_ptr->org_x, sb_ptr->org_x + 64, sb_ptr->org_x, sb_ptr->org_x + 64};
         const int b64_seg_rows[4]    = {sb_ptr->org_y, sb_ptr->org_y, sb_ptr->org_y + 64, sb_ptr->org_y + 64};

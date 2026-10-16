@@ -111,7 +111,7 @@ SvtErrorType svt_aom_mode_decision_cand_bf_ctor(ModeDecisionCandidateBuffer* buf
                                                 PictureBufferDesc* residual, PictureBufferDesc* recon,
                                                 uint64_t* fast_cost, uint64_t* full_cost, uint64_t* full_cost_ssim_ptr);
 
-SvtErrorType svt_aom_mode_decision_scratch_cand_bf_ctor(ModeDecisionCandidateBuffer* buffer_ptr, uint8_t sb_size,
+SvtErrorType svt_aom_mode_decision_scratch_cand_bf_ctor(ModeDecisionCandidateBuffer* buffer_ptr, uint16_t sb_size,
                                                         SvtBitDepth max_bitdepth);
 
 uint32_t     svt_aom_product_full_mode_decision(PictureControlSet* pcs, struct ModeDecisionContext* ctx,
@@ -130,6 +130,8 @@ bool     svt_aom_is_me_data_present(uint32_t me_cand_offset, const MeCandidate* 
 
 bool svt_aom_has_exact_me_block(uint32_t org_x, uint32_t org_y, BLOCK_SIZE bsize, uint8_t enable_me_8x8,
                                 uint8_t enable_me_16x16);
+
+void svt_aom_set_blk_cctx_type(MACROBLOCKD* xd, int row_offset, int col_offset, CctxType cctx_type);
 
 // Inherited MV, up to 16 spatial PA seeds, and zero MV. MVs are in 1/8-pel units.
 #define MAX_MD_ME_SEARCH_MVS 18

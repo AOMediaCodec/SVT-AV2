@@ -52,8 +52,8 @@ typedef struct ReferenceObject {
     uint8_t*           sb_intra;
     uint32_t*          sb_me_64x64_dist;
     uint32_t*          sb_me_8x8_cost_var;
-    uint8_t*           sb_min_sq_size;
-    uint8_t*           sb_max_sq_size;
+    uint16_t*          sb_min_sq_size;
+    uint16_t*          sb_max_sq_size;
     int32_t            mi_cols;
     int32_t            mi_rows;
 } ReferenceObject;

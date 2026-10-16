@@ -1133,8 +1133,8 @@ typedef struct macroblock {
 
 } MACROBLOCK;
 
-// scs->super_block_size, which is 64 or 128 (resource_coordination_process.c), and the format is
-#define CCTX_SCRATCH_COEFF_PER_PLANE (((128) * (128)) >> 2)
+// scs->super_block_size, which is 64, 128, or 256 (resource_coordination_process.c), and the format is
+#define CCTX_SCRATCH_COEFF_PER_PLANE (((MAX_SB_SIZE) * (MAX_SB_SIZE)) >> 2)
 
 static INLINE int is_rect_tx_allowed_bsize(BLOCK_SIZE bsize) {
     static const char LUT[BLOCK_SIZES_ALL] = {

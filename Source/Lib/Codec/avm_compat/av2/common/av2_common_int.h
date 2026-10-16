@@ -4796,7 +4796,6 @@ static AVM_INLINE CFL_ALLOWED_FOR_SDP_TYPE is_cfl_allowed_for_sdp(
      assert(ptree_luma);
      return sdp_chroma_part_from_luma(bsize, ptree_luma->partition, ss_x, ss_y);
    }
-
    // Partitions forced by boundary
    PARTITION_TYPE implied_partition;
    const bool is_part_implied = is_partition_implied_at_boundary(

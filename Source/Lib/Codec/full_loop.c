@@ -1267,12 +1267,14 @@ void svt_aom_full_loop_uv(PictureControlSet* pcs, ModeDecisionContext* ctx, Mode
     const uint32_t         chroma_org_y   = cri->mi_row_chroma_base << MI_SIZE_LOG2;
     uint32_t               txb_1d_offset  = 0;
 
-    // A single transform unit: with 4:2:0 a chroma block is at most 64x64, which is one max-size
-    // chroma transform starting at the block origin.
-    const int      txb_itr      = 0;
-    const uint32_t txb_origin_x = 0;
-    const uint32_t txb_origin_y = 0;
-    {
+    TxbBlockInfo uv_txbs[MAX_TXBS_PER_BLOCK];
+    const int    uv_txb_cnt = svt_av2_get_txb_blocks(
+        &ctx->av2x->e_mbd, &cand_bf->cand->mbmi, AVM_PLANE_U, uv_txbs, MAX_TXBS_PER_BLOCK);
+    for (int txb_itr = 0; txb_itr < uv_txb_cnt; txb_itr++) {
+        // Unit offset inside the chroma block, in luma units: chroma 4x4 units -> luma pixels
+        const uint32_t txb_origin_x = (uint32_t)uv_txbs[txb_itr].blk_col << (MI_SIZE_LOG2 + 1);
+        const uint32_t txb_origin_y = (uint32_t)uv_txbs[txb_itr].blk_row << (MI_SIZE_LOG2 + 1);
+        assert(uv_txbs[txb_itr].tx_size == tx_size_uv);
         // Chroma is addressed through the chroma reference group's own origin (chroma_org_x/y)
         // rather than this block's own origin, since the two do not necessarily coincide
         // (H3/V3 partitions).
@@ -1729,12 +1731,18 @@ void svt_aom_full_loop_uv(PictureControlSet* pcs, ModeDecisionContext* ctx, Mode
                                         &cr_txb_coeff_bits,
                                         tx_size,
                                         tx_size_uv,
-                                        cand_bf->cand->transform_type[txb_itr].primary_tx,
+                                        // luma tx type, unused for CHROMA-ONLY; only index 0 is
+                                        // ever set, so it is not indexed per chroma unit
+                                        cand_bf->cand->transform_type[0].primary_tx,
                                         cand_bf->cand->transform_type_uv,
                                         component_type);
 
         *cb_coeff_bits += cb_txb_coeff_bits;
         *cr_coeff_bits += cr_txb_coeff_bits;
+
+        // Each unit owns tx_width_uv * tx_height_uv coefficients in the block's chroma slice,
+        // matching AVM's BLOCK_OFFSET(block) stride on the entropy side.
+        txb_1d_offset += tx_width_uv * tx_height_uv;
     }
 }
 

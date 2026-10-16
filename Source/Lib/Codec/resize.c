@@ -1234,8 +1234,9 @@ void scale_pcs_params(SequenceControlSet* scs, PictureParentControlSet* pcs, res
     pcs->aligned_height = aligned_height;
 
     // number of SBs
-    const uint16_t picture_sb_width  = (uint16_t)((aligned_width + scs->sb_size - 1) / scs->sb_size);
-    const uint16_t picture_sb_height = (uint16_t)((aligned_height + scs->sb_size - 1) / scs->sb_size);
+    const uint16_t frame_sb_size = block_size_wide[svt_aom_get_frame_sb_bsize(scs, pcs->slice_type)];
+    const uint16_t picture_sb_width  = (uint16_t)((aligned_width + frame_sb_size - 1) / frame_sb_size);
+    const uint16_t picture_sb_height = (uint16_t)((aligned_height + frame_sb_size - 1) / frame_sb_size);
 
     pcs->picture_sb_width  = picture_sb_width; // TODO: use this instead of re-computing
     pcs->picture_sb_height = picture_sb_height;
@@ -1246,7 +1247,7 @@ void scale_pcs_params(SequenceControlSet* scs, PictureParentControlSet* pcs, res
     pcs->b64_total_count              = picture_b64_width * picture_b64_height;
 
     // mi params
-    cm->mi_stride = picture_sb_width * (scs->sb_size >> MI_SIZE_LOG2);
+    cm->mi_stride = picture_sb_width * (frame_sb_size >> MI_SIZE_LOG2);
     cm->mi_cols   = aligned_width >> MI_SIZE_LOG2;
     cm->mi_rows   = aligned_height >> MI_SIZE_LOG2;
 

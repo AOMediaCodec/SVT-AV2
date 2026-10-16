@@ -1181,14 +1181,14 @@ static void derive_me_offsets(const SequenceControlSet* scs, PictureControlSet* 
     ctx->geom_offset_x = 0;
     ctx->geom_offset_y = 0;
 
-    if (scs->seq_header.sb_size != BLOCK_64X64) {
+    if (scs->super_block_size != 64) {
         uint32_t me_sb_size         = scs->b64_size;
         uint32_t me_pic_width_in_sb = (pcs->ppcs->aligned_width + scs->b64_size - 1) / me_sb_size;
         uint32_t me_sb_x            = (ctx->blk_org_x / me_sb_size);
         uint32_t me_sb_y            = (ctx->blk_org_y / me_sb_size);
         // ME data is tracked per b64 unit; mask selects this block's b64 position within the coding SB
         // (sb_mask covers a 2x2 b64 grid for SB128, 4x4 for SB256).
-        uint32_t sb_mask            = (scs->sb_size / me_sb_size) - 1;
+        uint32_t sb_mask = (block_size_wide[svt_aom_get_frame_sb_bsize(scs, pcs->slice_type)] / me_sb_size) - 1;
         ctx->me_sb_addr             = me_sb_x + me_sb_y * me_pic_width_in_sb;
         ctx->geom_offset_x          = (me_sb_x & sb_mask) * me_sb_size;
         ctx->geom_offset_y          = (me_sb_y & sb_mask) * me_sb_size;
@@ -2368,7 +2368,7 @@ static void search_best_mds3_uv_mode(PictureControlSet* pcs, PictureBufferDesc* 
         cand_array[uv_mode_total_count].block_mi.cfl_alpha_signs           = 0;
         cand_array[uv_mode_total_count].block_mi.cfl_alpha_idx             = 0;
         cand_array[uv_mode_total_count].transform_type[0]                  = MAKE_TX_TYPE_FROM_PRIMARY_TX_TYPE(DCT_DCT);
-        cand_array[uv_mode_total_count].cctx_type[0]                       = CCTX_NONE;
+        memset(cand_array[uv_mode_total_count].cctx_type, CCTX_NONE, sizeof(cand_array[0].cctx_type));
         cand_array[uv_mode_total_count].block_mi.ref_frame[0]              = SV1_INTRA_FRAME;
         cand_array[uv_mode_total_count].block_mi.ref_frame[1]              = SV1_NONE_FRAME;
         cand_array[uv_mode_total_count].block_mi.motion_mode               = SV1_SIMPLE_TRANSLATION;
@@ -2580,7 +2580,7 @@ static void search_best_independent_uv_mode(PictureControlSet* pcs, PictureBuffe
                 cand_array[uv_mode_total_count].block_mi.cfl_alpha_signs            = 0;
                 cand_array[uv_mode_total_count].block_mi.cfl_alpha_idx              = 0;
                 cand_array[uv_mode_total_count].transform_type[0]     = MAKE_TX_TYPE_FROM_PRIMARY_TX_TYPE(DCT_DCT);
-                cand_array[uv_mode_total_count].cctx_type[0]          = CCTX_NONE;
+                memset(cand_array[uv_mode_total_count].cctx_type, CCTX_NONE, sizeof(cand_array[0].cctx_type));
                 cand_array[uv_mode_total_count].block_mi.ref_frame[0] = SV1_INTRA_FRAME;
                 cand_array[uv_mode_total_count].block_mi.ref_frame[1] = SV1_NONE_FRAME;
                 cand_array[uv_mode_total_count].block_mi.motion_mode  = SV1_SIMPLE_TRANSLATION;
@@ -3721,8 +3721,9 @@ static PictureBufferDesc* pad_hbd_pictures(SequenceControlSet* scs, PictureContr
         const uint32_t input_cb_offset   = (((sb_org_y) >> 1) * in_pic->u_stride) + ((sb_org_x) >> 1);
         const uint32_t input_cr_offset   = (((sb_org_y) >> 1) * in_pic->v_stride) + ((sb_org_x) >> 1);
 
-        uint32_t sb_width  = MIN(scs->sb_size, pcs->ppcs->aligned_width - sb_org_x);
-        uint32_t sb_height = MIN(scs->sb_size, pcs->ppcs->aligned_height - sb_org_y);
+        uint32_t sb_size   = block_size_wide[pcs->ppcs->av2_cm->sb_size];
+        uint32_t sb_width  = MIN(sb_size, pcs->ppcs->aligned_width - sb_org_x);
+        uint32_t sb_height = MIN(sb_size, pcs->ppcs->aligned_height - sb_org_y);
 
         //sb_width is n*8 so the 2bit-decompression kernel works properly
         uint32_t comp_stride_y           = in_pic->y_stride / 4;
@@ -3762,11 +3763,11 @@ static PictureBufferDesc* pad_hbd_pictures(SequenceControlSet* scs, PictureContr
                                         ctx->input_sample16bit_buffer->y_stride,
                                         sb_width,
                                         sb_height,
-                                        scs->sb_size - sb_width,
-                                        scs->sb_size - sb_height);
+                                        sb_size - sb_width,
+                                        sb_size - sb_height);
 
-        uint32_t chroma_pad_width  = (scs->sb_size - sb_width) >> 1;
-        uint32_t chroma_pad_height = (scs->sb_size - sb_height) >> 1;
+        uint32_t chroma_pad_width  = (sb_size - sb_width) >> 1;
+        uint32_t chroma_pad_height = (sb_size - sb_height) >> 1;
 
         svt_aom_pad_input_picture_16bit((uint16_t*)ctx->input_sample16bit_buffer->u_buffer,
                                         ctx->input_sample16bit_buffer->u_stride,
@@ -3782,7 +3783,7 @@ static PictureBufferDesc* pad_hbd_pictures(SequenceControlSet* scs, PictureContr
                                         chroma_pad_width,
                                         chroma_pad_height);
         svt_aom_store16bit_input_src(
-            ctx->input_sample16bit_buffer, pcs, sb_org_x, sb_org_y, scs->sb_size, scs->sb_size);
+            ctx->input_sample16bit_buffer, pcs, sb_org_x, sb_org_y, sb_size, sb_size);
 
         ctx->hbd_pack_done = 1;
     }
@@ -4253,7 +4254,6 @@ static int get_allowed_partitions(const AV2_COMMON* const cm, const PC_TREE* pc_
         partition_allowed[derived_partition] = 1;
         return 1;
     }
-
     int allowed_part_count = 0;
     for (PARTITION_TYPE part = 0; part < ALL_PARTITION_TYPES; part++) {
         allowed_part_count += partition_allowed[part];
@@ -4509,18 +4509,14 @@ static bool is_valid_av2_split_partition(PictureControlSet* pcs, ModeDecisionCon
         return false;
     }
 
-    // 256xN blocks are not coded yet
-    if (subsize == BLOCK_128X256 || subsize == BLOCK_256X128 || subsize == BLOCK_256X256) {
-        return false;
-    }
-
     int min_dim;
     int max_dim;
     get_subblock_dim_range(bsize, partition, &min_dim, &max_dim);
 
-    // Intra in blocks larger than 64 is off: split the 128x128 of an I_SLICE
-    if (!pcs->intra_128_level && pcs->slice_type == I_SLICE) {
-        if (partition == PARTITION_NONE && max_dim > 64) {
+    // Split an I-slice block to the maximum intra size
+    const int intra_max_dim = 64 << pcs->intra_max_size_level;
+    if (pcs->slice_type == I_SLICE && max_dim > intra_max_dim) {
+        if (partition == PARTITION_NONE) {
             return false;
         }
         if (partition_allowed[PARTITION_SPLIT] && partition != PARTITION_SPLIT) {
@@ -4577,7 +4573,7 @@ static bool is_valid_av2_split_partition(PictureControlSet* pcs, ModeDecisionCon
     }
 
     // Only skip on H/V rates if both shapes are allowed
-    if (ctx->part_ctrls.H_vs_V_split_rate_th && (pcs->intra_128_level || pcs->slice_type != I_SLICE || max_dim <= 64) &&
+    if (ctx->part_ctrls.H_vs_V_split_rate_th && (pcs->slice_type != I_SLICE || max_dim <= intra_max_dim) &&
         (partition_rates[PARTITION_HORZ] && partition_rates[PARTITION_VERT])) {
         // partition rates should only be non-zero when both partitions are allowed
         assert(partition_allowed[PARTITION_HORZ] && partition_allowed[PARTITION_VERT]);

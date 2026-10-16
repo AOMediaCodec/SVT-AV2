@@ -137,6 +137,9 @@ uint32_t svt_aom_variance_highbd_c(const uint16_t* a, int a_stride, const uint16
 #define VARIANCES(W, H) \
     VAR(W, H)           \
     SUBPIX_VAR(W, H)
+VARIANCES(256, 256)
+VARIANCES(256, 128)
+VARIANCES(128, 256)
 VARIANCES(128, 128)
 VARIANCES(128, 64)
 VARIANCES(64, 128)
@@ -163,6 +166,8 @@ VARIANCES(4, 32)
 VARIANCES(32, 4)
 VARIANCES(8, 64)
 VARIANCES(64, 8)
+
+
 
 uint32_t svt_aom_highbd_mse16x16_c(const uint8_t* src_ptr, int32_t source_stride, const uint8_t* ref_ptr,
                                    int32_t recon_stride) {

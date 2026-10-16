@@ -125,10 +125,11 @@ typedef struct SequenceControlSet {
     uint16_t pic_width_in_b64;
     uint16_t pic_height_in_b64;
     uint16_t b64_total_count;
-    uint16_t sb_size;
-    uint16_t picture_width_in_sb;
-    uint16_t picture_height_in_sb;
+    // Counted at the smallest SB any frame may use (128 when super_block_size is 256, since
+    // SB256 downgrades on intra), so it is the max over the sequence. Allocation only.
     uint16_t sb_total_count;
+    // Frame's shorter side
+    uint16_t min_input_luma_dim;
     // Pointer to block geometry table (owned by EncHandle)
     struct BlockGeom* blk_geom_mds;
     /*!< Sub picture reagions for picture analysis */

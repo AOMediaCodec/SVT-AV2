@@ -1261,9 +1261,10 @@ void svt_aom_generate_r0beta(PictureParentControlSet* pcs) {
 #endif
     generate_lambda_scaling_factor(pcs, mc_dep_cost_base);
 
-    const int32_t  sb_mi_sz          = (int32_t)(scs->sb_size >> 2);
-    const uint32_t picture_sb_width  = (uint32_t)((pcs->aligned_width + scs->sb_size - 1) / scs->sb_size);
-    const uint32_t picture_sb_height = (uint32_t)((pcs->aligned_height + scs->sb_size - 1) / scs->sb_size);
+    const uint16_t frame_sb_size      = block_size_wide[svt_aom_get_frame_sb_bsize(scs, pcs->slice_type)];
+    const int32_t  sb_mi_sz          = (int32_t)(frame_sb_size >> 2);
+    const uint32_t picture_sb_width  = (uint32_t)((pcs->aligned_width + frame_sb_size - 1) / frame_sb_size);
+    const uint32_t picture_sb_height = (uint32_t)((pcs->aligned_height + frame_sb_size - 1) / frame_sb_size);
     const int32_t  mi_high           = sb_mi_sz; // sb size in 4x4 units
     const int32_t  mi_wide           = sb_mi_sz;
     for (uint32_t sb_y = 0; sb_y < picture_sb_height; ++sb_y) {
@@ -1332,17 +1333,23 @@ static void init_tpl_segments(SequenceControlSet* scs, PictureParentControlSet* 
         // Valid when only one tile used
         // TPL segments + tiles (not working)
         // TPL segments are 64x64 SB based
-        uint16_t pic_width_in_sb;
-        uint16_t pic_height_in_sb;
-        pic_width_in_sb  = (pcs->aligned_width + scs->b64_size - 1) / scs->b64_size;
-        pic_height_in_sb = (pcs->aligned_height + scs->b64_size - 1) / scs->b64_size;
+        uint16_t pic_width_in_b64;
+        uint16_t pic_height_in_b64;
+        pic_width_in_b64  = (pcs->aligned_width + scs->b64_size - 1) / scs->b64_size;
+        pic_height_in_b64 = (pcs->aligned_height + scs->b64_size - 1) / scs->b64_size;
+        // tile_group_sb_end_x/y below are shared with svt_aom_init_enc_dec_segement
+        // (pic_manager_process.c), which uses real SB units; must match here too.
+        const BLOCK_SIZE frame_sb_bsize = svt_aom_get_frame_sb_bsize(scs, pcs_array[frame_idx]->slice_type);
+        const uint16_t   frame_sb_size  = block_size_wide[frame_sb_bsize];
+        const uint16_t   pic_width_in_sb  = (pcs->aligned_width + frame_sb_size - 1) / frame_sb_size;
+        const uint16_t   pic_height_in_sb = (pcs->aligned_height + frame_sb_size - 1) / frame_sb_size;
 
         if (tile_group_cols * tile_group_rows > 1) {
-            enc_dec_seg_col_cnt = MIN(enc_dec_seg_col_cnt, (uint8_t)(pic_width_in_sb / tile_group_cols));
-            enc_dec_seg_row_cnt = MIN(enc_dec_seg_row_cnt, (uint8_t)(pic_height_in_sb / tile_group_rows));
+            enc_dec_seg_col_cnt = MIN(enc_dec_seg_col_cnt, (uint8_t)(pic_width_in_b64 / tile_group_cols));
+            enc_dec_seg_row_cnt = MIN(enc_dec_seg_row_cnt, (uint8_t)(pic_height_in_b64 / tile_group_rows));
         }
         // Init segments within the tile group
-        int sb_size_log2 = scs->seq_header.sb_size_log2;
+        int sb_size_log2 = mi_size_wide_log2[frame_sb_bsize];
 
         uint8_t tile_group_col_start_tile_idx[1024];
         uint8_t tile_group_row_start_tile_idx[1024];

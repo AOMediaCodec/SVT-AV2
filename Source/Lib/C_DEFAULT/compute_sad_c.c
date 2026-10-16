@@ -115,6 +115,18 @@ void svt_sad_loop_kernel_c(uint8_t*  src, // input parameter, source samples Ptr
         }                                                                                                            \
     }
 
+// 256x256
+sadMxN(256, 256);
+sadMxNx4D(256, 256);
+
+// 256x128
+sadMxN(256, 128);
+sadMxNx4D(256, 128);
+
+// 128x256
+sadMxN(128, 256);
+sadMxNx4D(128, 256);
+
 // 128x128
 sadMxN(128, 128);
 sadMxNx4D(128, 128);

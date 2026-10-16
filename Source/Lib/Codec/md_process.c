@@ -219,7 +219,7 @@ SvtErrorType svt_aom_alloc_blk_struct(ModeDecisionContext* ctx, const BlockGeom*
         blk_ptr->neigh_top_recon_16bit[i]  = NULL;
     }
 
-    const uint8_t sb_size = ctx->sb_size;
+    const uint16_t sb_size = ctx->sb_size;
     // Mirrors the "ctx->hbd_md > SVT_8_BIT_MD" condition used to bulk-allocate the 16bit neighbour
     // buffers in the ctor, plus the case where hbd_md starts at 0 for the picture, but MDS3 may
     // temporarily switch to a 10bit compensation pass (see "need_hbd_comp_mds3" in product_coding_loop.c),
@@ -396,7 +396,7 @@ void svt_aom_free_pc_tree_shape(PC_TREE* pc_tree, PARTITION_TYPE partition) {
  * Mode Decision Context Constructor
  ******************************************************/
 SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, SequenceControlSet* scs,
-                                                SvtColorFormat color_format, uint8_t sb_size, EncMode enc_mode,
+                                                SvtColorFormat color_format, uint16_t sb_size, EncMode enc_mode,
                                                 uint32_t encoder_bit_depth,
                                                 Fifo*    mode_decision_configuration_input_fifo_ptr,
                                                 Fifo* mode_decision_output_fifo_ptr, uint8_t enable_hbd_mode_decision) {

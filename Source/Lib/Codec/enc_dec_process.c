@@ -51,7 +51,8 @@ static void update_qindex_for_skipped_sb(PictureControlSet* pcs) {
     const TilesInfo* const      tiles_info = &pcs->ppcs->av1_cm->tiles_info;
     CommonModeInfoParams* const mi_params  = &cm->mi_params;
     const int                   mib_size   = cm->mib_size;
-    const uint32_t pic_width_in_sb = (uint32_t)DIVIDE_AND_CEIL(pcs->scs->max_input_luma_width, pcs->scs->sb_size);
+    const uint32_t pic_width_in_sb = (uint32_t)DIVIDE_AND_CEIL(pcs->scs->max_input_luma_width,
+                                                               block_size_wide[cm->sb_size]);
 
     for (int tile_row = 0; tile_row < tiles_info->tile_rows; ++tile_row) {
         for (int tile_col = 0; tile_col < tiles_info->tile_cols; ++tile_col) {
@@ -1340,8 +1341,9 @@ static void prepare_input_picture(SequenceControlSet* scs, PictureControlSet* pc
     (void)sb_org_y;
 #if 0
     bool     is_16bit  = ctx->is_16bit;
-    uint32_t sb_width  = MIN(scs->sb_size, pcs->ppcs->aligned_width - sb_org_x);
-    uint32_t sb_height = MIN(scs->sb_size, pcs->ppcs->aligned_height - sb_org_y);
+    uint32_t sb_size   = block_size_wide[pcs->ppcs->av2_cm->sb_size];
+    uint32_t sb_width  = MIN(sb_size, pcs->ppcs->aligned_width - sb_org_x);
+    uint32_t sb_height = MIN(sb_size, pcs->ppcs->aligned_height - sb_org_y);
 
     if (is_16bit && scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT) {
         //SB128_TODO change 10bit SB creation
@@ -1388,28 +1390,28 @@ static void prepare_input_picture(SequenceControlSet* scs, PictureControlSet* pc
                                         ctx->input_sample16bit_buffer->y_stride,
                                         sb_width,
                                         sb_height,
-                                        scs->sb_size - sb_width,
-                                        scs->sb_size - sb_height);
+                                        sb_size - sb_width,
+                                        sb_size - sb_height);
 
-        // Safe to divide by 2 (scs->sb_size - sb_width) >> 1), with no risk of off-of-one issues
+        // Safe to divide by 2 (sb_size - sb_width) >> 1), with no risk of off-of-one issues
         // from chroma subsampling as picture is already 8px aligned
         svt_aom_pad_input_picture_16bit((uint16_t*)ctx->input_sample16bit_buffer->u_buffer,
                                         ctx->input_sample16bit_buffer->u_stride,
                                         sb_width >> 1,
                                         sb_height >> 1,
-                                        (scs->sb_size - sb_width) >> 1,
-                                        (scs->sb_size - sb_height) >> 1);
+                                        (sb_size - sb_width) >> 1,
+                                        (sb_size - sb_height) >> 1);
 
         svt_aom_pad_input_picture_16bit((uint16_t*)ctx->input_sample16bit_buffer->v_buffer,
                                         ctx->input_sample16bit_buffer->v_stride,
                                         sb_width >> 1,
                                         sb_height >> 1,
-                                        (scs->sb_size - sb_width) >> 1,
-                                        (scs->sb_size - sb_height) >> 1);
+                                        (sb_size - sb_width) >> 1,
+                                        (sb_size - sb_height) >> 1);
 
         if (ctx->md_ctx->hbd_md == 0) {
             svt_aom_store16bit_input_src(
-                ctx->input_sample16bit_buffer, pcs, sb_org_x, sb_org_y, scs->sb_size, scs->sb_size);
+                ctx->input_sample16bit_buffer, pcs, sb_org_x, sb_org_y, sb_size, sb_size);
         }
     }
 
@@ -1419,10 +1421,10 @@ static void prepare_input_picture(SequenceControlSet* scs, PictureControlSet* pc
         const uint32_t input_cr_offset   = (((sb_org_y) >> 1) * input_pic->v_stride) + ((sb_org_x) >> 1);
 
         sb_width  = ((sb_width < MIN_SB_SIZE) || ((sb_width > MIN_SB_SIZE) && (sb_width < MAX_SB_SIZE)))
-             ? MIN(scs->sb_size, (pcs->ppcs->aligned_width + scs->border) - sb_org_x)
+             ? MIN(sb_size, (pcs->ppcs->aligned_width + scs->border) - sb_org_x)
              : sb_width;
         sb_height = ((sb_height < MIN_SB_SIZE) || ((sb_height > MIN_SB_SIZE) && (sb_height < MAX_SB_SIZE)))
-            ? MIN(scs->sb_size, (pcs->ppcs->aligned_height + scs->border) - sb_org_y)
+            ? MIN(sb_size, (pcs->ppcs->aligned_height + scs->border) - sb_org_y)
             : sb_height;
 
         // PACK Y
@@ -1736,7 +1738,8 @@ SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
         ed_ctx->coded_sb_count   = 0;
         segments_ptr             = pcs->enc_dec_segment_ctrl[ed_ctx->tile_group_index];
         // SB Constants
-        uint8_t  sb_size                = (uint8_t)scs->sb_size;
+        const BLOCK_SIZE frame_sb_bsize = svt_aom_get_frame_sb_bsize(scs, pcs->slice_type);
+        uint16_t sb_size                = block_size_wide[frame_sb_bsize];
         uint8_t  sb_size_log2           = (uint8_t)svt_log2f(sb_size);
         uint32_t pic_width_in_sb        = (pcs->ppcs->aligned_width + sb_size - 1) >> sb_size_log2;
         uint16_t tile_group_width_in_sb = pcs->ppcs->tile_group_info[ed_ctx->tile_group_index].tile_group_width_in_sb;
@@ -1902,7 +1905,7 @@ SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
                         md_ctx->pc_tree = svt_aom_alloc_pc_tree_node(ppcs->av2_cm,
                                                                      NULL,
                                                                      0,
-                                                                     scs->seq_header.sb_size,
+                                                                     svt_aom_get_frame_sb_bsize(scs, pcs->slice_type),
                                                                      md_ctx->sb_origin_y >> 2,
                                                                      md_ctx->sb_origin_x >> 2);
                         // The root's region_type defaults to INTRA_REGION (see
@@ -1980,7 +1983,7 @@ SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
                         ed_ctx->coded_area_sb_cb_offset_uv = 0;
                         if (!scs->allintra) {
                             pcs->sb_intra[sb_index]       = 0;
-                            pcs->sb_min_sq_size[sb_index] = 128;
+                            pcs->sb_min_sq_size[sb_index] = MAX_SB_SIZE;
                             pcs->sb_max_sq_size[sb_index] = 0;
                         }
                         sb_ptr->final_blk_cnt = 0;
