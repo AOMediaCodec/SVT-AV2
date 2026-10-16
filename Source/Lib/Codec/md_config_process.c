@@ -369,7 +369,10 @@ static void generate_ibc_data(PictureControlSet* pcs) {
     const uint8_t max_sb_size = pcs->ppcs->intrabc_ctrls.max_block_size_hash;
     const int      part_lvl    = pcs->scs->allintra ? get_partition_level_allintra(pcs->enc_mode)
         : pcs->scs->static_config.rtc ? get_partition_level_rtc(pcs->enc_mode)
-                                      : get_partition_level_default(pcs->enc_mode, svt_aom_get_banding_qp(pcs->scs));
+                                      : get_partition_level_default(pcs->enc_mode,
+                                                                    pcs->scs->static_config.qp,
+                                                                    pcs->scs->static_config.encoder_bit_depth,
+                                                                    pcs->scs->seq_qp_mod);
     PartitionCtrls part_ctrls  = {0};
     set_partition_ctrls(&part_ctrls, part_lvl);
     const uint8_t enable_4x4 = part_ctrls.enable_4xN_blocks;

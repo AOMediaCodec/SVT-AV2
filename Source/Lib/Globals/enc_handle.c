@@ -3707,6 +3707,8 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
     }
     svt_aom_derive_input_resolution(&scs->input_resolution, scs->max_input_luma_width * scs->max_input_luma_height);
 
+    scs->seq_qp_mod = 1;
+
     (allintra       ? set_qp_based_th_scaling_ctrls_all_intra
          : rtc_tune ? set_qp_based_th_scaling_ctrls_rtc
                     : set_qp_based_th_scaling_ctrls_default)(scs);

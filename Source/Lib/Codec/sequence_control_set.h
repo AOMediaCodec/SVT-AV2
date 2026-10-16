@@ -278,6 +278,10 @@ typedef struct SequenceControlSet {
     bool stats_based_sb_lambda_modulation;
     // Desired dimensions for an externally triggered resize
     ResizePendingParams resize_pending_params;
+    // Control if feature levels are directly modulated using the sequence QP (QP-banding)
+    // 0: No seq QP modulation
+    // 1: (Default) Enable seq QP modulation (apply aggressive levels at low QP)
+    uint8_t seq_qp_mod;
     // Control per tool whether we use the qp in calculating the scaling factors for the exponential QP-based function
     // 0: Automatically assign 1 to ret_q_weight and to ret_q_weight_denom.
     // 1: Use the qp to calculate ret_q_weight and to ret_q_weight_denom.

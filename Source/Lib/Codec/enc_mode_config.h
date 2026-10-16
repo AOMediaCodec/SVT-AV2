@@ -12,7 +12,8 @@ void     svt_aom_md_pme_search_controls(ModeDecisionContext* ctx, uint8_t md_pme
 
 void    svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level, uint32_t encoder_bit_depth);
 void    svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level);
-uint8_t svt_aom_get_wm_level_default(EncMode enc_mode, uint8_t is_not_last_layer, uint32_t qp);
+uint8_t svt_aom_get_wm_level_default(EncMode enc_mode, uint8_t is_not_last_layer, int32_t qp,
+                                     uint32_t encoder_bit_depth, uint8_t seq_qp_mod);
 void    svt_aom_set_cwp_controls(ModeDecisionContext* ctx, uint8_t cwp_level);
 uint8_t svt_aom_get_cwp_level_default(EncMode enc_mode);
 uint8_t svt_aom_get_cwp_level_rtc(EncMode enc_mode);
@@ -56,7 +57,7 @@ void    svt_aom_set_cctx_controls(ModeDecisionContext* ctx, uint8_t cctx_level);
 uint8_t svt_aom_get_cctx_level_default(EncMode enc_mode);
 uint8_t svt_aom_get_cctx_level_rtc(EncMode enc_mode);
 uint8_t svt_aom_get_cctx_level_allintra(EncMode enc_mode);
-uint8_t svt_aom_get_txs_level_default(EncMode enc_mode, uint32_t qp);
+uint8_t svt_aom_get_txs_level_default(EncMode enc_mode, int32_t qp, uint32_t encoder_bit_depth, uint8_t seq_qp_mod);
 uint8_t svt_aom_get_txs_level_rtc(EncMode enc_mode);
 uint8_t svt_aom_get_txs_level_allintra(EncMode enc_mode);
 uint8_t svt_aom_set_nic_controls(ModeDecisionContext* ctx, uint8_t nic_level);
@@ -113,10 +114,7 @@ uint8_t svt_aom_get_enable_restoration_allintra(EncMode enc_mode, int8_t config_
 uint8_t svt_aom_get_gdf_level_default(EncMode enc_mode, int8_t config_enable_gdf);
 void    svt_aom_set_dist_based_ref_pruning_controls(ModeDecisionContext* ctx, uint8_t dist_based_ref_pruning_level);
 
-int get_partition_level_default(EncMode enc_mode, uint32_t qp);
-// Banding QP: the input QP (-q, 8-bit qindex scale); BANDING_QP_OFF gives the unbanded (largest) levels
-#define BANDING_QP_OFF 255
-uint32_t svt_aom_get_banding_qp(const SequenceControlSet* scs);
+int     get_partition_level_default(EncMode enc_mode, int32_t qp, uint32_t encoder_bit_depth, uint8_t seq_qp_mod);
 int     get_partition_level_rtc(EncMode enc_mode);
 int     get_partition_level_allintra(EncMode enc_mode);
 void    set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level);

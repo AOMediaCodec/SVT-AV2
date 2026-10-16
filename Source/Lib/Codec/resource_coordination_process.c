@@ -580,7 +580,11 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     p->seq_enabled_motion_modes = (1 << SIMPLE_TRANSLATION);
     const uint8_t seq_wm_level  = (scs->allintra || scs->static_config.rtc)
         ? 0
-        : svt_aom_get_wm_level_default((EncMode)scs->static_config.enc_mode, 1, svt_aom_get_banding_qp(scs));
+        : svt_aom_get_wm_level_default((EncMode)scs->static_config.enc_mode,
+                                       1,
+                                       scs->static_config.qp,
+                                       scs->static_config.encoder_bit_depth,
+                                       scs->seq_qp_mod);
     if (seq_wm_level) {
         p->seq_enabled_motion_modes |= (1 << WARP_CAUSAL) | (1 << WARP_DELTA) | (1 << WARP_EXTEND);
         p->enable_six_param_warp_delta         = 1;
@@ -599,9 +603,11 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     p->enable_global_motion = !p->single_picture_header_flag && gm_level;
     // The TX partition set is only signalled with TXS on; use the reduced set otherwise
     const uint8_t seq_txs_level = scs->allintra ? svt_aom_get_txs_level_allintra(scs->static_config.enc_mode)
-        : scs->static_config.rtc
-        ? svt_aom_get_txs_level_rtc(scs->static_config.enc_mode)
-        : svt_aom_get_txs_level_default(scs->static_config.enc_mode, svt_aom_get_banding_qp(scs));
+        : scs->static_config.rtc                ? svt_aom_get_txs_level_rtc(scs->static_config.enc_mode)
+                                                : svt_aom_get_txs_level_default(scs->static_config.enc_mode,
+                                                                                scs->static_config.qp,
+                                                                                scs->static_config.encoder_bit_depth,
+                                                                                scs->seq_qp_mod);
     p->reduced_tx_part_set      = seq_txs_level ? false : true;
 #if USE_FIXED_PTX_STX
     p->enable_ist       = 1;
@@ -674,9 +680,11 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     const uint8_t seq_mrls_level = svt_aom_get_mrls_level_default(scs->static_config.enc_mode);
     p->enable_mrls               = seq_mrls_level ? 1 : 0;
     int            part_level    = scs->allintra ? get_partition_level_allintra(scs->static_config.enc_mode)
-                   : scs->static_config.rtc
-        ? get_partition_level_rtc(scs->static_config.enc_mode)
-        : get_partition_level_default(scs->static_config.enc_mode, svt_aom_get_banding_qp(scs));
+                   : scs->static_config.rtc      ? get_partition_level_rtc(scs->static_config.enc_mode)
+                                                 : get_partition_level_default(scs->static_config.enc_mode,
+                                                                               scs->static_config.qp,
+                                                                               scs->static_config.encoder_bit_depth,
+                                                                               scs->seq_qp_mod);
     PartitionCtrls part_ctrls    = {0};
     set_partition_ctrls(&part_ctrls, part_level);
     p->enable_ext_partitions         = part_ctrls.enable_3way_parts ? 1 : 0;
@@ -762,9 +770,11 @@ static void av2_fill_common_from_svt2(AV2_COMMON* cm, PictureParentControlSet* p
     /* Feature flags — all tools off for initial port */
     // Sequence-level default; svt_aom_sig_deriv_mode_decision_config_*() sets it per picture from pcs->txs_level
     const uint8_t seq_txs_level     = scs->allintra ? svt_aom_get_txs_level_allintra(scs->static_config.enc_mode)
-        : scs->static_config.rtc
-        ? svt_aom_get_txs_level_rtc(scs->static_config.enc_mode)
-        : svt_aom_get_txs_level_default(scs->static_config.enc_mode, svt_aom_get_banding_qp(scs));
+        : scs->static_config.rtc ? svt_aom_get_txs_level_rtc(scs->static_config.enc_mode)
+                                 : svt_aom_get_txs_level_default(scs->static_config.enc_mode,
+                                                                 scs->static_config.qp,
+                                                                 scs->static_config.encoder_bit_depth,
+                                                                 scs->seq_qp_mod);
     cm->features.tx_mode            = seq_txs_level ? TX_MODE_SELECT : TX_MODE_LARGEST;
     cm->features.disable_cdf_update = 0;
     cm->features.tip_frame_mode     = 0; /* not TIP_FRAME_AS_OUTPUT */
