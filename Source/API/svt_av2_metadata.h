@@ -70,7 +70,7 @@ typedef struct SvtMetadataFrameSize {
  * \return Returns the newly allocated SvtMetadataT struct. If data is NULL,
  * sz is 0, or memory allocation fails, it returns NULL.
  */
-SVT_API SvtMetadataT* svt_metadata_alloc(const uint32_t type, const uint8_t* data, const size_t sz);
+SVT_API SvtMetadataT* svt_av2_metadata_alloc(const uint32_t type, const uint8_t* data, const size_t sz);
 
 /*!\brief Free metadata struct.
  *
@@ -78,7 +78,7 @@ SVT_API SvtMetadataT* svt_metadata_alloc(const uint32_t type, const uint8_t* dat
  *
  * \param[in]    ptr       Metadata struct pointer
  */
-SVT_API void svt_metadata_free(void* ptr);
+SVT_API void svt_av2_metadata_free(void* ptr);
 
 /*!\brief Alloc memory for SvtMetadataArrayT struct.
  *
@@ -89,7 +89,7 @@ SVT_API void svt_metadata_free(void* ptr);
  *
  * \param[in]    sz       Size of internal metadata list buffer
  */
-SVT_API SvtMetadataArrayT* svt_metadata_array_alloc(const size_t sz);
+SVT_API SvtMetadataArrayT* svt_av2_metadata_array_alloc(const size_t sz);
 
 /*!\brief Free metadata array struct.
  *
@@ -97,7 +97,7 @@ SVT_API SvtMetadataArrayT* svt_metadata_array_alloc(const size_t sz);
  *
  * \param[in]    arr       Metadata array struct pointer
  */
-SVT_API void svt_metadata_array_free(void* arr);
+SVT_API void svt_av2_metadata_array_free(void* arr);
 
 /*!\brief Add metadata to image.
  *
@@ -113,8 +113,8 @@ SVT_API void svt_metadata_array_free(void* arr);
  * \return Returns 0 on success. If buffer or data is NULL, sz is 0, or memory
  * allocation fails, it returns -1.
  */
-SVT_API int svt_add_metadata(struct SvtBufferHeaderType* buffer, const uint32_t type, const uint8_t* data,
-                             const size_t sz);
+SVT_API int svt_av2_add_metadata(struct SvtBufferHeaderType* buffer, const uint32_t type, const uint8_t* data,
+                                 const size_t sz);
 
 /*!\brief Return metadata size.
  *
@@ -123,7 +123,7 @@ SVT_API int svt_add_metadata(struct SvtBufferHeaderType* buffer, const uint32_t 
  * \param[in]    metadata       Metadata array struct pointer
  * \param[in]    type           Metadata type descriptor
  */
-SVT_API size_t svt_metadata_size(SvtMetadataArrayT* metadata, const SvtAv2MetadataType type);
+SVT_API size_t svt_av2_metadata_size(SvtMetadataArrayT* metadata, const SvtAv2MetadataType type);
 
 /*!\brief Parse string into SvtAv2MasteringDisplayInfo struct.
  *
@@ -135,7 +135,7 @@ SVT_API size_t svt_metadata_size(SvtMetadataArrayT* metadata, const SvtAv2Metada
  *
  * \return Returns 1 on success. 0 on failure.
  */
-SVT_API int svt_aom_parse_mastering_display(struct SvtAv2MasteringDisplayInfo* mdi, const char* md_str);
+SVT_API int svt_av2_parse_mastering_display(struct SvtAv2MasteringDisplayInfo* mdi, const char* md_str);
 
 /*!\brief Parse string into SvtContentLightLevel struct.
  *
@@ -147,7 +147,7 @@ SVT_API int svt_aom_parse_mastering_display(struct SvtAv2MasteringDisplayInfo* m
  *
  * \return Returns 1 on success. 0 on failure.
  */
-SVT_API int svt_aom_parse_content_light_level(struct SvtContentLightLevel* cll, const char* cll_str);
+SVT_API int svt_av2_parse_content_light_level(struct SvtContentLightLevel* cll, const char* cll_str);
 
 #ifdef __cplusplus
 }
