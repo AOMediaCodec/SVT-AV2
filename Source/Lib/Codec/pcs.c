@@ -569,7 +569,7 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
     SVT_CALLOC_ARRAY(object_ptr->mi_params, 1);
     int            part_lvl   = allintra ? get_partition_level_allintra(init_data_ptr->enc_mode)
                    : rtc_tune            ? get_partition_level_rtc(init_data_ptr->enc_mode)
-                                         : get_partition_level_default(init_data_ptr->enc_mode);
+                                         : get_partition_level_default(init_data_ptr->enc_mode, BANDING_QP_OFF);
     PartitionCtrls part_ctrls = {0};
     set_partition_ctrls(&part_ctrls, part_lvl);
 
