@@ -1008,16 +1008,24 @@ int get_mv_diff_cost(const AV2_COMMON* const cm, MACROBLOCKD* const xd, const MB
         // Get the ref_mv and compute the MV diff rate for the first ref
         const int ref_mv_idx = get_ref_mv_idx(mbmi, 0);
         int_mv    ref_mv     = av2_get_ref_mv_from_stack(0, mbmi->ref_frame, ref_mv_idx, /*x->mbmi_ext*/ xd, mbmi);
-        rate += av2_mv_bit_cost(
-            &mbmi->mv[0].as_mv, &ref_mv.as_mv, mbmi->pb_mv_precision, mv_costs, MV_COST_WEIGHT, is_adaptive_mvd);
+        rate += av2_mv_bit_cost(&mbmi->mv[0].as_mv,
+                                &ref_mv.as_mv,
+                                mbmi->pb_mv_precision,
+                                mv_costs,
+                                MV_COST_WEIGHT_FAST_RATE,
+                                is_adaptive_mvd);
     }
     if ((have_newmv_in_each_reference(mbmi->mode) && has_second_ref(mbmi)) || mbmi->mode == NEAR_NEWMV ||
         mbmi->mode == NEAR_NEWMV_OPTFLOW || (is_joint_mvd_coding_mode(mbmi->mode) && jmvd_base_ref_list == 1)) {
         // Get the ref_mv and compute the MV diff rate for the second ref
         const int ref_mv_idx = get_ref_mv_idx(mbmi, 1);
         int_mv    ref_mv     = av2_get_ref_mv_from_stack(1, mbmi->ref_frame, ref_mv_idx, /*x->mbmi_ext*/ xd, mbmi);
-        rate += av2_mv_bit_cost(
-            &mbmi->mv[1].as_mv, &ref_mv.as_mv, mbmi->pb_mv_precision, mv_costs, MV_COST_WEIGHT, is_adaptive_mvd);
+        rate += av2_mv_bit_cost(&mbmi->mv[1].as_mv,
+                                &ref_mv.as_mv,
+                                mbmi->pb_mv_precision,
+                                mv_costs,
+                                MV_COST_WEIGHT_FAST_RATE,
+                                is_adaptive_mvd);
     }
     // MVD sign derivation: the last non-zero MVD sign is not coded
     if (is_mvd_sign_derive_allowed(cm, xd, mbmi)) {
