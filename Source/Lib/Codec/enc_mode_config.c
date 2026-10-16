@@ -1765,14 +1765,11 @@ void svt_aom_sig_deriv_multi_processes_rtc(SequenceControlSet* scs, PictureParen
     // Set whether restoration filtering is enabled for this frame
     pcs->enable_restoration = (wn > 0);
 
-    if (scs->enable_hbd_mode_decision == DEFAULT) {
-        if (enc_mode <= ENC_MR) {
-            pcs->hbd_md = 1;
-        } else if (enc_mode <= ENC_M5) {
-            pcs->hbd_md = is_base ? 2 : 0;
-        } else {
-            pcs->hbd_md = is_islice ? 2 : 0;
-        }
+    // 8-bit: 8-bit MD. 10-bit: full 10-bit MD; other MD modes are untested for 10-bit.
+    if (scs->static_config.encoder_bit_depth == SVT_EIGHT_BIT) {
+        pcs->hbd_md = 0;
+    } else if (scs->enable_hbd_mode_decision == DEFAULT) {
+        pcs->hbd_md = 1;
     } else {
         pcs->hbd_md = scs->enable_hbd_mode_decision;
     }
@@ -1901,10 +1898,14 @@ void svt_aom_sig_deriv_multi_processes_allintra(SequenceControlSet* scs, Picture
     // Set whether restoration filtering is enabled for this frame
     pcs->enable_restoration = (wn > 0);
 
-    // 10-bit: full 10-bit MD, as in the default path. Dual-bit MD does not support non-reference pictures, and
-    // every all-intra picture is a non-reference picture.
-    if (scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT && scs->enable_hbd_mode_decision == DEFAULT) {
+    // 8-bit: 8-bit MD. 10-bit: full 10-bit MD, as in the default path. Dual-bit MD does not support non-reference
+    // pictures, and every all-intra picture is a non-reference picture.
+    if (scs->static_config.encoder_bit_depth == SVT_EIGHT_BIT) {
+        pcs->hbd_md = 0;
+    } else if (scs->enable_hbd_mode_decision == DEFAULT) {
         pcs->hbd_md = 1;
+    } else {
+        pcs->hbd_md = scs->enable_hbd_mode_decision;
     }
 
     pcs->max_can_count = svt_aom_get_max_can_count(enc_mode);
