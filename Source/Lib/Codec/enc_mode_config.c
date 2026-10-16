@@ -3158,7 +3158,7 @@ uint8_t svt_aom_get_wm_level_default(EncMode enc_mode, uint8_t is_not_last_layer
     uint8_t wm_level;
     if (enc_mode <= ENC_MR) {
         wm_level = 1;
-    } else if (enc_mode <= ENC_M0) {
+    } else if (enc_mode <= ENC_M1) {
         wm_level = 2;
     } else if (enc_mode <= ENC_M3) {
         wm_level = is_not_last_layer ? 3 : 0;
@@ -5240,6 +5240,9 @@ void svt_aom_sig_deriv_enc_dec_common(SequenceControlSet* scs, PictureControlSet
     if (scs->seq_qp_mod && !(enc_mode <= ENC_MR) && !rtc_tune && !allintra &&
         sq_qp <= 125 + svt_av2_get_qindex_bit_depth_offset(scs->static_config.encoder_bit_depth)) {
         depth_refinement_level = depth_refinement_level ? MAX(4, depth_refinement_level) : depth_refinement_level;
+    } else if (scs->seq_qp_mod && !(enc_mode <= ENC_M0) && !rtc_tune && !allintra &&
+               sq_qp <= 125 + svt_av2_get_qindex_bit_depth_offset(scs->static_config.encoder_bit_depth)) {
+        depth_refinement_level = depth_refinement_level ? MAX(5, depth_refinement_level) : depth_refinement_level;
     }
 
     set_block_based_depth_refinement_controls(scs, &ctx->depth_refinement_ctrls, depth_refinement_level);
@@ -5285,6 +5288,9 @@ int get_partition_level_default(EncMode enc_mode, int32_t qp, uint32_t encoder_b
     // QP-banding
     if (seq_qp_mod && !(enc_mode <= ENC_MR) && qp <= 145 + svt_av2_get_qindex_bit_depth_offset(encoder_bit_depth)) {
         part_level = part_level ? MAX(3, part_level) : part_level;
+    } else if (seq_qp_mod && !(enc_mode <= ENC_M0) &&
+               qp <= 145 + svt_av2_get_qindex_bit_depth_offset(encoder_bit_depth)) {
+        part_level = part_level ? MAX(4, part_level) : part_level;
     }
     return part_level;
 }
@@ -5920,7 +5926,7 @@ uint8_t svt_aom_get_imp_msk_bld_level(EncMode enc_mode) {
 
 uint8_t svt_aom_get_avg_cdf_level(EncMode enc_mode) {
     uint8_t avg_cdf_level;
-    if (enc_mode <= ENC_M0) {
+    if (enc_mode <= ENC_M1) {
         avg_cdf_level = 1;
     } else {
         avg_cdf_level = 0;
@@ -5930,7 +5936,7 @@ uint8_t svt_aom_get_avg_cdf_level(EncMode enc_mode) {
 
 uint8_t svt_aom_get_refmvbank_level(EncMode enc_mode) {
     uint8_t refmvbank_level;
-    if (enc_mode <= ENC_M0) {
+    if (enc_mode <= ENC_M1) {
         refmvbank_level = 1;
     } else {
         refmvbank_level = 0;
