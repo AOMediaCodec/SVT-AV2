@@ -31,7 +31,7 @@
 // The entries of a memo belong to one superblock of one frame (see
 // av2_tip_memo_sb_begin()), so frame-level inputs are left out of the key:
 // the reference frames and their scale factors, the TIP/OPFL/DMVR frame
-// modes, the TIP weight and filter, and the bit depth.
+// modes, the TIP weight, and the bit depth.
 //
 // Apart from the MV clamp (see tip_memo_clamp_free()), the block size cannot
 // change the outputs of a unit build: the luma DMVR and OPFL enables that
@@ -87,7 +87,8 @@ typedef struct {
   int32_t chroma_row_start, chroma_col_start;
   int8_t tree_type, cwp_idx, comp_type, motion_mode;
   int8_t use_intrabc, refinemv_flag, ref_frame1, refine_y;
-  int8_t opfl_y, clamp_free, unused[6];
+  // int8_t opfl_y, clamp_free, unused[6];
+  int8_t opfl_y, clamp_free, interp_fltr, unused[5];
 } TipMemoKey;
 // static_assert(sizeof(TipMemoKey) == 2 * sizeof(const uint16_t *) + 96,
 //               "TipMemoKey must not have padding");
@@ -147,6 +148,7 @@ static int tip_memo_block_key(TipUnitMemo *memo, const AV2_COMMON *cm,
   key->motion_mode = (int8_t)mi->motion_mode;
   key->use_intrabc = (int8_t)mi->use_intrabc[0];
   key->refinemv_flag = (int8_t)mi->refinemv_flag;
+  key->interp_fltr = (int8_t)mi->interp_fltr;
   key->ref_frame1 = mi->ref_frame[1];
   // Luma enables, which depend on the block size; chroma reads them too.
   key->refine_y = (int8_t)refine_y;
