@@ -1882,6 +1882,10 @@ SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
                         ed_ctx->md_ctx->av2x->e_mbd.svt_tip_unit_hooks = scs->tip_ctrls.unit_memo
                             ? av2_tip_memo_sb_begin(pcs->ppcs->av2_cm, &ed_ctx->md_ctx->tip_unit_memo)
                             : NULL;
+                        // The transform search result cache is per thread, so it must not carry results across
+                        // superblocks: which superblocks a thread encodes depends on the scheduling, which would
+                        // make the output depend on it too. A superblock is always encoded by one thread, in order.
+                        av2_tx_cache_new_scope(&ed_ctx->md_ctx->av2x->tx_result_cache);
 
                         if (sb_origin_x == 0) { //TODO tile start check
                             av2_zero(ed_ctx->md_ctx->av2x->e_mbd.ref_mv_bank);

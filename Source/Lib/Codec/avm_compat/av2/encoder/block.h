@@ -1101,7 +1101,7 @@ typedef struct macroblock {
     bool    txt_skip_pixel_dist_calc_using_tx_dist;
     int     svt_txt_use_tx_result_cache_qidx_th;
     int  svt_tcq_dead_zoning_q_th;
-    TxCache tx_result_cache; // frame-scoped transform result cache, see tx_cache.h
+    TxCache tx_result_cache; // superblock-scoped transform result cache, see tx_cache.h
     // SVT integration hook: search_cctx_type (tx_search.c) leaves the winning
     // cross-chroma transform type's quantized coefficients in x->plane[U/V].qcoeff
     int         svt_cctx_reuse_valid;
