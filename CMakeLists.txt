@@ -408,6 +408,19 @@ macro(add_clike_and_ld_flags)
     set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} ${add_clike_and_ld_flags}")
 endmacro()
 
+# SVT-AV2 inherited much of its code, and with it thousands of internal symbol
+# names, from SVT-AV1. Static archives ignore -fvisibility=hidden, so linking
+# both encoders into one binary (e.g. FFmpeg) fails with duplicate symbols.
+# Only keep the public svt_av2_ API global in static builds. Not in sanitizer
+# builds, whose per-object metadata (e.g. ASan globals) breaks with ld -r.
+if(NOT BUILD_SHARED_LIBS AND CMAKE_C_COMPILER_ID MATCHES "GNU|Clang" AND NOT APPLE AND NOT WIN32 AND NOT SANITIZER)
+    set(svt_av2_localize_default ON)
+else()
+    set(svt_av2_localize_default OFF)
+endif()
+option(SVT_AV2_LOCALIZE_SYMBOLS "Only export the public svt_av2_ API from the static library (ELF only)"
+       ${svt_av2_localize_default})
+
 if((CMAKE_C_COMPILER_ID STREQUAL "GNU" AND CMAKE_C_COMPILER_VERSION VERSION_GREATER_EQUAL "9.0") OR
    (CMAKE_C_COMPILER_ID STREQUAL "Clang" AND CMAKE_C_COMPILER_VERSION VERSION_GREATER_EQUAL "12.0"))
     option(SVT_AV2_LTO "Attempt to enable Link Time Optimization if available" ON)
@@ -417,7 +430,11 @@ endif()
 if(SVT_AV2_LTO)
     include(CheckIPOSupported)
     check_ipo_supported(RESULT svt_av2_ipo_supported)
-    if(svt_av2_ipo_supported AND NOT DEFINED CMAKE_INTERPROCEDURAL_OPTIMIZATION)
+    if(SVT_AV2_LOCALIZE_SYMBOLS AND NOT BUILD_SHARED_LIBS AND NOT CMAKE_C_COMPILER_ID STREQUAL "GNU")
+        # The static library is prelinked with ld -r, which cannot read LLVM
+        # bitcode, so only GCC keeps LTO when localizing symbols.
+        message(STATUS "SVT_AV2_LOCALIZE_SYMBOLS: LTO disabled for static non-GCC builds")
+    elseif(svt_av2_ipo_supported AND NOT DEFINED CMAKE_INTERPROCEDURAL_OPTIMIZATION)
         set(CMAKE_INTERPROCEDURAL_OPTIMIZATION ON)
     endif()
 endif()
