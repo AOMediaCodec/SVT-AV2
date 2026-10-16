@@ -5336,7 +5336,7 @@ SVT_API SvtErrorType svt_av2_get_recon(SvtComponentType* svt_enc_component, SvtB
                 return_error = SVT_ErrorMax;
             }
             if (obj_ptr->metadata) {
-                svt_metadata_array_free(&obj_ptr->metadata);
+                svt_av2_metadata_array_free(&obj_ptr->metadata);
             }
             svt_release_object((ObjectWrapper*)eb_wrapper_ptr);
         } else {

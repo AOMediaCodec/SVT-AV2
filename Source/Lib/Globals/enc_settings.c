@@ -1949,7 +1949,7 @@ static SvtErrorType str_to_sframe_qp_offset(const char* nptr, SvtAv2SFramePositi
 #define COLOR_METADATA_OPT(par, opt)                                                                        \
     do {                                                                                                    \
         if (!strcmp(name, par))                                                                             \
-            return svt_aom_parse_##opt(&config_struct->opt, value) ? SVT_ErrorNone : SVT_ErrorBadParameter; \
+            return svt_av2_parse_##opt(&config_struct->opt, value) ? SVT_ErrorNone : SVT_ErrorBadParameter; \
     } while (0)
 
 SVT_API SvtErrorType svt_av2_enc_parse_parameter(SvtAv2EncConfiguration* config_struct, const char* name,

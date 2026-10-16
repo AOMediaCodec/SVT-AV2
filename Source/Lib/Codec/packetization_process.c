@@ -622,16 +622,16 @@ SvtErrorType svt_aom_packetization_kernel_iter(void* context) {
 
     if (frm_hdr->frame_type == KEY_FRAME) {
         if (scs->static_config.mastering_display.max_luma) {
-            svt_add_metadata(pcs->ppcs->input_ptr,
-                             SVT_AV2_METADATA_TYPE_HDR_MDCV,
-                             (const uint8_t*)&scs->static_config.mastering_display,
-                             sizeof(scs->static_config.mastering_display));
+            svt_av2_add_metadata(pcs->ppcs->input_ptr,
+                                 SVT_AV2_METADATA_TYPE_HDR_MDCV,
+                                 (const uint8_t*)&scs->static_config.mastering_display,
+                                 sizeof(scs->static_config.mastering_display));
         }
         if (scs->static_config.content_light_level.max_cll) {
-            svt_add_metadata(pcs->ppcs->input_ptr,
-                             SVT_AV2_METADATA_TYPE_HDR_CLL,
-                             (const uint8_t*)&scs->static_config.content_light_level,
-                             sizeof(scs->static_config.content_light_level));
+            svt_av2_add_metadata(pcs->ppcs->input_ptr,
+                                 SVT_AV2_METADATA_TYPE_HDR_CLL,
+                                 (const uint8_t*)&scs->static_config.content_light_level,
+                                 sizeof(scs->static_config.content_light_level));
         }
     }
 
@@ -716,7 +716,7 @@ SvtErrorType svt_aom_packetization_kernel_iter(void* context) {
                                enc_ctx->app_callback_ptr,
                                SVT_ENC_EC_ERROR2);
         }
-        svt_metadata_array_free(&pcs->ppcs->input_ptr->metadata);
+        svt_av2_metadata_array_free(&pcs->ppcs->input_ptr->metadata);
     } else {
         // Copy metadata pointer to the queue entry related to current frame number
         uint64_t current_picture_number = pcs->picture_number;
@@ -725,7 +725,7 @@ SvtErrorType svt_aom_packetization_kernel_iter(void* context) {
             enc_ctx->packetization_reorder_queue[current_picture_number % enc_ctx->packetization_reorder_queue_size];
         temp_entry->metadata           = pcs->ppcs->input_ptr->metadata;
         pcs->ppcs->input_ptr->metadata = NULL;
-        metadata_sz                    = svt_metadata_size(temp_entry->metadata, SVT_AV2_METADATA_TYPE_ITUT_T35);
+        metadata_sz                    = svt_av2_metadata_size(temp_entry->metadata, SVT_AV2_METADATA_TYPE_ITUT_T35);
     }
 
     CHECK_REPORT_ERROR(svt_avm_write_frame_obu(pcs->bitstream_ptr, pcs, 0) == SVT_ErrorNone,
@@ -758,7 +758,7 @@ SvtErrorType svt_aom_packetization_kernel_iter(void* context) {
         CHECK_REPORT_ERROR(svt_avm_write_frame_obu(queue_entry_ptr->bitstream_ptr, pcs, 1) == SVT_ErrorNone,
                            enc_ctx->app_callback_ptr,
                            SVT_ENC_EC_ERROR2);
-        svt_metadata_array_free(&temp_entry->metadata);
+        svt_av2_metadata_array_free(&temp_entry->metadata);
     }
 #endif
 

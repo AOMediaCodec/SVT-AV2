@@ -626,7 +626,7 @@ SvtErrorType svt_aom_recon_output(PictureControlSet* pcs, SequenceControlSet* sc
                 frame_size.stride                = recon_w;
                 frame_size.subsampling_x         = ss_x;
                 frame_size.subsampling_y         = ss_y;
-                svt_add_metadata(
+                svt_av2_add_metadata(
                     output_recon_ptr, SVT_AV2_METADATA_TYPE_FRAME_SIZE, (uint8_t*)&frame_size, sizeof(frame_size));
             }
 

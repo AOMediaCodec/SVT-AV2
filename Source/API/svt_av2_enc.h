@@ -353,11 +353,11 @@ typedef struct SvtAv2EncConfiguration {
     Default is 0. */
     SvtColorRange color_range;
     /* Mastering display metadata
-    * values are from set using svt_aom_parse_mastering_display()
+    * values are from set using svt_av2_parse_mastering_display()
     */
     struct SvtAv2MasteringDisplayInfo mastering_display;
     /* Content light level
-    * values are from set using svt_aom_parse_content_light_level()
+    * values are from set using svt_av2_parse_content_light_level()
     */
     struct SvtContentLightLevel content_light_level;
 

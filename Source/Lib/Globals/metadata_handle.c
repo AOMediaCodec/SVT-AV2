@@ -19,7 +19,7 @@
 #include "svt_log.h"
 #include "svt_malloc.h"
 
-SVT_API SvtMetadataT* svt_metadata_alloc(const uint32_t type, const uint8_t* data, const size_t sz) {
+SVT_API SvtMetadataT* svt_av2_metadata_alloc(const uint32_t type, const uint8_t* data, const size_t sz) {
     if (!data || sz == 0) {
         return NULL;
     }
@@ -39,7 +39,7 @@ SVT_API SvtMetadataT* svt_metadata_alloc(const uint32_t type, const uint8_t* dat
     return metadata;
 }
 
-SVT_API void svt_metadata_free(void* ptr) {
+SVT_API void svt_av2_metadata_free(void* ptr) {
     SvtMetadataT** metadata = (SvtMetadataT**)ptr;
     if (*metadata) {
         if ((*metadata)->payload) {
@@ -51,7 +51,7 @@ SVT_API void svt_metadata_free(void* ptr) {
     }
 }
 
-SVT_API SvtMetadataArrayT* svt_metadata_array_alloc(const size_t sz) {
+SVT_API SvtMetadataArrayT* svt_av2_metadata_array_alloc(const size_t sz) {
     SvtMetadataArrayT* arr;
     SVT_CALLOC_ARRAY_NO_CHECK(arr, 1);
     if (!arr) {
@@ -60,7 +60,7 @@ SVT_API SvtMetadataArrayT* svt_metadata_array_alloc(const size_t sz) {
     if (sz > 0) {
         SVT_CALLOC_ARRAY_NO_CHECK(arr->metadata_array, sz);
         if (!arr->metadata_array) {
-            svt_metadata_array_free(&arr);
+            svt_av2_metadata_array_free(&arr);
             return NULL;
         }
         arr->sz = sz;
@@ -68,12 +68,12 @@ SVT_API SvtMetadataArrayT* svt_metadata_array_alloc(const size_t sz) {
     return arr;
 }
 
-SVT_API void svt_metadata_array_free(void* arr) {
+SVT_API void svt_av2_metadata_array_free(void* arr) {
     SvtMetadataArrayT** metadata = (SvtMetadataArrayT**)arr;
     if (*metadata) {
         if ((*metadata)->metadata_array) {
             for (size_t i = 0; i < (*metadata)->sz; i++) {
-                svt_metadata_free(&((*metadata)->metadata_array[i]));
+                svt_av2_metadata_free(&((*metadata)->metadata_array[i]));
             }
             SVT_FREE((*metadata)->metadata_array);
         }
@@ -82,23 +82,24 @@ SVT_API void svt_metadata_array_free(void* arr) {
     *metadata = NULL;
 }
 
-SVT_API int svt_add_metadata(SvtBufferHeaderType* buffer, const uint32_t type, const uint8_t* data, const size_t sz) {
+SVT_API int svt_av2_add_metadata(SvtBufferHeaderType* buffer, const uint32_t type, const uint8_t* data,
+                                 const size_t sz) {
     if (!buffer) {
         return -1;
     }
     if (!buffer->metadata) {
-        buffer->metadata = svt_metadata_array_alloc(0);
+        buffer->metadata = svt_av2_metadata_array_alloc(0);
         if (!buffer->metadata) {
             return -1;
         }
     }
-    SvtMetadataT* metadata = svt_metadata_alloc(type, data, sz);
+    SvtMetadataT* metadata = svt_av2_metadata_alloc(type, data, sz);
     if (!metadata) {
         return -1;
     }
     SVT_REALLOC_ARRAY_NO_CHECK(buffer->metadata->metadata_array, buffer->metadata->sz + 1);
     if (!buffer->metadata->metadata_array) {
-        svt_metadata_free(&metadata);
+        svt_av2_metadata_free(&metadata);
         return -1;
     }
     buffer->metadata->metadata_array[buffer->metadata->sz] = metadata;
@@ -117,7 +118,7 @@ SvtErrorType svt_aom_copy_metadata_buffer(SvtBufferHeaderType* dst, const SvtMet
         const uint8_t* payload          = current_metadata->payload;
         const size_t   sz               = current_metadata->sz;
 
-        if (svt_add_metadata(dst, type, payload, sz)) {
+        if (svt_av2_add_metadata(dst, type, payload, sz)) {
             return_error = SVT_ErrorInsufficientResources;
             SVT_ERROR("Metadata of type %d could not be added to the buffer.\n", type);
         }
@@ -125,7 +126,7 @@ SvtErrorType svt_aom_copy_metadata_buffer(SvtBufferHeaderType* dst, const SvtMet
     return return_error;
 }
 
-SVT_API size_t svt_metadata_size(SvtMetadataArrayT* metadata, const SvtAv2MetadataType type) {
+SVT_API size_t svt_av2_metadata_size(SvtMetadataArrayT* metadata, const SvtAv2MetadataType type) {
     size_t sz = 0;
     if (!metadata || !metadata->metadata_array || metadata->sz == 0) {
         return 0;
@@ -170,7 +171,7 @@ static inline char* parse_double(const char* p, double* d1, double* d2) {
     return *endptr == ')' ? endptr + 1 : NULL;
 }
 
-SVT_API int svt_aom_parse_mastering_display(struct SvtAv2MasteringDisplayInfo* mdi, const char* md_str) {
+SVT_API int svt_av2_parse_mastering_display(struct SvtAv2MasteringDisplayInfo* mdi, const char* md_str) {
     if (!mdi || !md_str) {
         return 0;
     }
@@ -240,7 +241,7 @@ SVT_API int svt_aom_parse_mastering_display(struct SvtAv2MasteringDisplayInfo* m
     return 1;
 }
 
-SVT_API int svt_aom_parse_content_light_level(struct SvtContentLightLevel* cll, const char* cll_str) {
+SVT_API int svt_av2_parse_content_light_level(struct SvtContentLightLevel* cll, const char* cll_str) {
     if (!cll || !cll_str) {
         return 0;
     }
