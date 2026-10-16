@@ -1,0 +1,74 @@
+From 1a89b29159585910d9087563d59d3db7d6b4c1b8 Mon Sep 17 00:00:00 2001
+From: Hassene Tmar <htmar@fb.com>
+Date: Fri, 16 Oct 2026 12:22:18 -0700
+Subject: [PATCH 1/3] avcodec: add AV2 codec ID
+
+Add AV_CODEC_ID_AV2 and its descriptor for the Alliance for Open Media
+AV2 video format.
+---
+ doc/APIchanges          | 3 +++
+ libavcodec/codec_desc.c | 7 +++++++
+ libavcodec/codec_id.h   | 1 +
+ libavcodec/version.h    | 2 +-
+ 4 files changed, 12 insertions(+), 1 deletion(-)
+
+diff --git a/doc/APIchanges b/doc/APIchanges
+index 02481f3..084cc1f 100644
+--- a/doc/APIchanges
++++ b/doc/APIchanges
+@@ -2,6 +2,9 @@ The last version increases of all libraries were on 2026-06-23.
+ 
+ API changes, most recent first:
+ 
++2026-10-16 - xxxxxxxxxx - lavc 63.2.100 - codec_id.h
++  Add AV_CODEC_ID_AV2.
++
+ 2026-06-23 - 61693f6c35f - lavu 60.34.100 - hwcontext_vulkan.h
+   Switch AVVkFrame.access to VkAccessFlagBits2.
+ 
+diff --git a/libavcodec/codec_desc.c b/libavcodec/codec_desc.c
+index 81c095b..63b8be7 100644
+--- a/libavcodec/codec_desc.c
++++ b/libavcodec/codec_desc.c
+@@ -1992,6 +1992,13 @@ static const AVCodecDescriptor codec_descriptors[] = {
+         .props     = AV_CODEC_PROP_LOSSY | AV_CODEC_PROP_LOSSLESS,
+         .mime_types= MT("image/webp"),
+     },
++    {
++        .id        = AV_CODEC_ID_AV2,
++        .type      = AVMEDIA_TYPE_VIDEO,
++        .name      = "av2",
++        .long_name = NULL_IF_CONFIG_SMALL("Alliance for Open Media AV2"),
++        .props     = AV_CODEC_PROP_LOSSY | AV_CODEC_PROP_LOSSLESS,
++    },
+ 
+     /* various PCM "codecs" */
+     {
+diff --git a/libavcodec/codec_id.h b/libavcodec/codec_id.h
+index 668a068..45e670f 100644
+--- a/libavcodec/codec_id.h
++++ b/libavcodec/codec_id.h
+@@ -324,6 +324,7 @@ enum AVCodecID {
+     AV_CODEC_ID_PRORES_RAW,
+     AV_CODEC_ID_JPEGXS,
+     AV_CODEC_ID_WEBP_ANIM,
++    AV_CODEC_ID_AV2,
+ 
+     /* various PCM "codecs" */
+     AV_CODEC_ID_FIRST_AUDIO = 0x10000,     ///< A dummy id pointing at the start of audio codecs
+diff --git a/libavcodec/version.h b/libavcodec/version.h
+index 5957009..0550d7b 100644
+--- a/libavcodec/version.h
++++ b/libavcodec/version.h
+@@ -29,7 +29,7 @@
+ 
+ #include "version_major.h"
+ 
+-#define LIBAVCODEC_VERSION_MINOR   1
++#define LIBAVCODEC_VERSION_MINOR   2
+ #define LIBAVCODEC_VERSION_MICRO 100
+ 
+ #define LIBAVCODEC_VERSION_INT  AV_VERSION_INT(LIBAVCODEC_VERSION_MAJOR, \
+-- 
+2.53.0-Meta
+
