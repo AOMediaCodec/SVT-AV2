@@ -287,11 +287,19 @@ void svt_aom_intra_win_stage_luma(ModeDecisionContext* ctx) {
     const int            col_end      = AVMMIN((int)recon_pic->width - blk_org_x, INTRA_WIN_DIM_X - INTRA_WIN_ORIGIN_X);
     const int            row_end = AVMMIN((int)recon_pic->height - blk_org_y, INTRA_WIN_DIM_Y - INTRA_WIN_ORIGIN_Y);
     for (int d = 2; d <= above_margin && blk_org_y - d >= 0; ++d) {
-        for (int c = -margin; c < col_end; ++c) {
-            if (blk_org_x + c >= 0) {
-                org[-d * stride + c] = recon_sample(
-                    recon_frame, rf_stride, (uint32_t)(blk_org_x + c), (uint32_t)(blk_org_y - d), is_16bit);
-            }
+        const int c_start = AVMMAX(-margin, -blk_org_x);
+        const int width   = col_end - c_start;
+        if (width <= 0) {
+            continue;
+        }
+        uint16_t* const dst_row = org - d * stride + c_start;
+        if (is_16bit) {
+            const uint16_t* const src_row = (const uint16_t*)recon_frame + (size_t)(blk_org_y - d) * rf_stride +
+                (blk_org_x + c_start);
+            svt_memcpy(dst_row, src_row, (size_t)width * sizeof(uint16_t));
+        } else {
+            const uint8_t* const src_row = recon_frame + (size_t)(blk_org_y - d) * rf_stride + (blk_org_x + c_start);
+            svt_convert_8bit_to_16bit((uint8_t*)src_row, rf_stride, dst_row, (uint32_t)stride, (uint32_t)width, 1);
         }
     }
     for (int d = 2; d <= margin && blk_org_x - d >= 0; ++d) {
@@ -338,12 +346,12 @@ static void build_luma_pred_above_64(ModeDecisionContext* ctx, const AV2_COMMON*
                        (size_t)bwidth * sizeof(uint16_t));
         }
     } else {
-        uint8_t* dst = cand_bf->pred->buffer[AVM_PLANE_Y];
-        for (int r = 0; r < bheight; ++r) {
-            for (int c = 0; c < bwidth; ++c) {
-                dst[r * dst_stride + c] = (uint8_t)cand_bf->pred_buf16[AVM_PLANE_Y][r * cand_bf->pred_stride16 + c];
-            }
-        }
+        svt_convert_16bit_to_8bit(cand_bf->pred_buf16[AVM_PLANE_Y],
+                                  (uint32_t)cand_bf->pred_stride16,
+                                  cand_bf->pred->buffer[AVM_PLANE_Y],
+                                  (uint32_t)dst_stride,
+                                  (uint32_t)bwidth,
+                                  (uint32_t)bheight);
     }
 }
 

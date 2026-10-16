@@ -1557,11 +1557,7 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
     uint16_t* dst        = &pd->dst.buf[(blk_row * dst_stride + blk_col) << MI_SIZE_LOG2];
     int       dummy_rate_cost = 0;
 
-
-    // av2_predict_intra_block_facade(cm, xd, plane, blk_col, blk_row, tx_size);
-    if (plane == PLANE_TYPE_Y && !is_inter &&
-        (mbmi->tx_partition_type[0] != TX_PARTITION_NONE ||
-         coding_block_disallows_tx_partitioning(mbmi->sb_type[PLANE_TYPE_Y]))) {
+    if (plane == PLANE_TYPE_Y && !is_inter && has_tx_part(xd)) {
         av2_predict_intra_block_facade(cm, xd, plane, blk_col, blk_row, tx_size, NULL, NULL);
     }
 
@@ -1608,7 +1604,11 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
         const int              use_trellis = is_trellis_used(args->enable_optimize_b, args->dry_run);
 
         const int txs_searched = ((struct encode_intra_b_args*)arg)->txs_searched;
-        if (!md_ctx->mds_do_txt) {
+        // TX_64X64 only has EXT_TX_SET_DCTONLY (av2_get_ext_tx_set_type): DCT_DCT is the only legal
+        // type, so a block larger than 64 (always TX_64X64 luma sub-units) never needs a type search.
+        const bool luma_tx64_dct_only = plane == PLANE_TYPE_Y &&
+            coding_block_disallows_tx_partitioning(mbmi->sb_type[PLANE_TYPE_Y]);
+        if (!md_ctx->mds_do_txt || luma_tx64_dct_only) {
             xd->enable_ist = 0;
             if (plane == PLANE_TYPE_Y) {
                 xd->tx_type_map[blk_row * xd->tx_type_map_stride + blk_col] =
@@ -1891,10 +1891,9 @@ void av2_encode_intra_block_plane(ModeDecisionContext* md_ctx, const AV2_COMMON*
         uint16_t* const                 win_org     = md_ctx->intra_win_luma +
             (size_t)INTRA_WIN_ORIGIN_Y * md_ctx->intra_win_stride + INTRA_WIN_ORIGIN_X;
 
-        // Pick the TX partition of the luma: the RD search when intra TXS is on or the block is larger than 64,
-        // else TX_PARTITION_NONE.
-        if ((md_ctx->mds_do_intra_txs && intra_txs_allowed(cm, xd)) ||
-            coding_block_disallows_tx_partitioning(mbmi->sb_type[PLANE_TYPE_Y])) {
+        // Pick the TX partition of the luma: the RD search when intra TXS is on, else TX_PARTITION_NONE.
+        if (md_ctx->mds_do_intra_txs && intra_txs_allowed(cm, xd) &&
+            !coding_block_disallows_tx_partitioning(mbmi->sb_type[PLANE_TYPE_Y])) {
             TxfmSearchParams* txfm_params      = &x->txfm_search_params;
             txfm_params->tx_mode_search_type   = TX_MODE_SELECT;
             txfm_params->tx_size_search_method = 0;
@@ -1934,10 +1933,7 @@ void av2_encode_intra_block_plane(ModeDecisionContext* md_ctx, const AV2_COMMON*
             mbmi->tx_partition_type[0] = TX_PARTITION_NONE;
         }
 
-        uint16_t* const win_dst = (mbmi->tx_partition_type[0] != TX_PARTITION_NONE ||
-                                   coding_block_disallows_tx_partitioning(mbmi->sb_type[PLANE_TYPE_Y]))
-            ? win_org
-            : NULL;
+        uint16_t* const win_dst = has_tx_part(xd) ? win_org : NULL;
         if (win_dst) {
             pd_y->dst.buf    = win_dst;
             pd_y->dst.stride = (int)md_ctx->intra_win_stride;
@@ -1990,6 +1986,10 @@ void av2_encode_intra_block_plane(ModeDecisionContext* md_ctx, const AV2_COMMON*
                 }
             }
         }
+        if (coding_block_disallows_tx_partitioning(mbmi->sb_type[PLANE_TYPE_Y])) {
+            x->txfm_search_params.svt_force_dct_luma = 0;
+            x->txfm_search_params.svt_skip_trellis   = 0;
+        }
         // Put the reconstruction back to the pd->dst cand buffer.
         if (win_dst) {
             for (int r = 0; r < block_size_high[plane_bsize]; ++r) {
@@ -2032,11 +2032,6 @@ void av2_encode_block_intra_joint_uv(int block, int blk_row, int blk_col,
   uint16_t *dst_c2 =
       &pd_c2->dst.buf[(blk_row * dst_stride + blk_col) << MI_SIZE_LOG2];
   int dummy_rate_cost = 0;
-
-  //av2_predict_intra_block_facade(cm, xd, AVM_PLANE_U, blk_col, blk_row,
-  //                               tx_size);
-  //av2_predict_intra_block_facade(cm, xd, AVM_PLANE_V, blk_col, blk_row,
-  //                               tx_size);
 
 #if CONFIG_MISMATCH_DEBUG
   if (args->dry_run == OUTPUT_ENABLED) {

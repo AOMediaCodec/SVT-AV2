@@ -32,6 +32,7 @@
 #include "avm_dsp/variance.h"
 #include "av2/common/pred_common.h"
 #include "recon_intra.h"
+#include "enc_intra_prediction.h"
 #include "svt_malloc.h"
 #include "aom_dsp_rtcd.h"
 #include "config/avm_dsp_rtcd.h"
@@ -4048,9 +4049,7 @@ static AVM_INLINE void block_rd_txfm(int plane, int block, int blk_row,
     // only the sub-TXs of a luma TX partition, or the TX units of a block larger than 64, are predicted
     // here, around dst in the intra window, from the reconstruction of the previous TXs. Everything else
     // was predicted as a whole block before the RD search and is already sitting at dst.
-    if (plane == AVM_PLANE_Y &&
-        (xd->mi[0]->tx_partition_type[0] != TX_PARTITION_NONE ||
-         coding_block_disallows_tx_partitioning(xd->mi[0]->sb_type[PLANE_TYPE_Y]))) {
+    if (plane == AVM_PLANE_Y && has_tx_part(xd)) {
       av2_predict_intra_block_facade(cm, xd, plane, blk_col, blk_row, tx_size,
                                      NULL, NULL);
     }
