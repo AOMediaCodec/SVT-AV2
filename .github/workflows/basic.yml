@@ -288,6 +288,129 @@ jobs:
           ./Bin/Release/SvtAv2EncApp -i ${{ matrix.filename }} --rc 2 --tbr 100 --lp 1 \
             -b cbr-pr-Linux_x86_64-Release-${{ matrix.bitness }}bit-m12.ivf --pred-struct 1 --preset 12
 
+  linux-ffmpeg-static:
+    name: Linux FFmpeg (SVT-AV1 + SVT-AV2, Static)
+    runs-on: [self-hosted, linux]
+    container:
+      image: registry.gitlab.com/aomediacodec/aom-testing/ubuntu2404:20260303202728
+    env:
+      CC: gcc
+      CXX: g++
+      CFLAGS: -pipe
+      CXXFLAGS: -pipe
+      DEBIAN_FRONTEND: noninteractive
+      SVT_AV1_TAG: v4.2.0
+      FFMPEG_TAG: n9.0
+    steps:
+      - name: Install dependencies
+        run: |
+          apt-get update
+          apt-get install -yq git cmake ninja-build build-essential nasm pkgconf
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          path: svt-av2
+          persist-credentials: false
+      - name: Clone SVT-AV1 and FFmpeg
+        run: |
+          git clone --depth 1 --branch "${SVT_AV1_TAG}" https://gitlab.com/AOMediaCodec/SVT-AV1.git svt-av1
+          git clone --depth 1 --branch "${FFMPEG_TAG}" https://github.com/FFmpeg/FFmpeg.git ffmpeg
+      - name: Build SVT-AV1 and SVT-AV2
+        run: |
+          cmake -S svt-av1 -B svt-av1-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
+            -DBUILD_APPS=OFF -DBUILD_TESTING=OFF -DCMAKE_INSTALL_PREFIX="$PWD/prefix" -DCMAKE_INSTALL_LIBDIR=lib
+          cmake --build svt-av1-build --target install
+          cmake -S svt-av2 -B svt-av2-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
+            -DBUILD_TESTING=OFF -DCMAKE_INSTALL_PREFIX="$PWD/prefix" -DCMAKE_INSTALL_LIBDIR=lib
+          cmake --build svt-av2-build --target install
+      - name: Check for symbol conflicts
+        run: |
+          # Each global symbol must be defined only once across both encoders,
+          # and libSvtAv2Enc.a must only export the public svt_av2_ API.
+          conflicts=$(
+            gcc-nm -Ag --defined-only prefix/lib/libSvtAv1Enc.a prefix/lib/libSvtAv2Enc.a |
+              grep -v ' [VvWw] ' |
+              sort -k3 |
+              uniq -D -f2 |
+              sed '/:$/d;/^$/d'
+          )
+          if [ -n "$conflicts" ]; then
+            printf 'Conflicts found!\n%s\n' "$conflicts"
+            exit 1
+          fi
+          exported=$(gcc-nm -g --defined-only prefix/lib/libSvtAv2Enc.a | awk 'NF == 3 && $3 !~ /^svt_av2_/')
+          if [ -n "$exported" ]; then
+            printf 'libSvtAv2Enc.a exports non svt_av2_ symbols:\n%s\n' "$exported"
+            exit 1
+          fi
+      - name: Build FFmpeg
+        run: |
+          export PKG_CONFIG_PATH="$PWD/prefix/lib/pkgconfig"
+          cd ffmpeg
+          for patch in ../svt-av2/ffmpeg_plugin/"${FFMPEG_TAG}"/*.patch; do
+            git apply "$patch"
+          done
+          ./configure --enable-libsvtav1 --enable-libsvtav2 --pkg-config-flags=--static \
+            --extra-libs="-lpthread -lm" --disable-doc --disable-debug
+          make -j"$(nproc)" ffmpeg ffprobe
+      - name: Encode with both encoders
+        run: |
+          ./ffmpeg/ffmpeg -hide_banner -encoders | grep -E ' libsvtav[12] '
+          ./ffmpeg/ffmpeg -hide_banner -y -f lavfi -i testsrc2=size=352x288:rate=30 -frames:v 30 \
+            -pix_fmt yuv420p -f rawvideo input.yuv
+          ff_in="-f rawvideo -pix_fmt yuv420p -s 352x288 -r 30 -i input.yuv"
+          ./ffmpeg/ffmpeg -hide_banner -y $ff_in -c:v libsvtav1 -preset 10 svtav1.ivf
+          ./ffmpeg/ffmpeg -hide_banner -y $ff_in -c:v libsvtav2 -preset 10 -svtav2-params lp=1 svtav2.ivf
+          test "$(./ffmpeg/ffprobe -v error -show_entries stream=codec_name -of csv=p=0 svtav1.ivf)" = av1
+          test "$(./ffmpeg/ffprobe -v error -show_entries stream=codec_name -of csv=p=0 svtav2.ivf)" = av2
+      - name: Compare libsvtav2 with SvtAv2EncApp
+        run: |
+          # The same input and settings must produce the same bitstream. Encode
+          # single-threaded, multi-threaded output is not deterministic. IVF
+          # carries no keyframe flags and FFmpeg has no AV2 parser, so
+          # -copyinkf is needed for stream copy to keep the packets.
+          ./prefix/bin/SvtAv2EncApp -i input.yuv -w 352 -h 288 --fps-num 30 --fps-denom 1 --preset 10 --lp 1 \
+            -b app.ivf
+          for bitstream in svtav2.ivf app.ivf; do
+            ./ffmpeg/ffmpeg -v error -i "$bitstream" -c copy -copyinkf -f framemd5 - | grep -v '^#' | cut -d, -f5,6 \
+              > "${bitstream}.md5"
+          done
+          diff app.ivf.md5 svtav2.ivf.md5
+      - name: Restore AVM decoder cache
+        id: avm-cache
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: avm/install
+          key: avm-decoder-${{ runner.os }}-${{ runner.arch }}-${{ env.AVM_TAG }}
+      - name: Build AVM decoder
+        if: steps.avm-cache.outputs.cache-hit != 'true'
+        run: |
+          rm -rf avm/src
+          git clone --depth 1 --branch "${AVM_TAG}" https://github.com/AOMediaCodec/avm.git avm/src
+          cmake -S avm/src -B avm/build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCONFIG_AV2_ENCODER=0 \
+            -DENABLE_TESTS=0 -DENABLE_DOCS=0 -DENABLE_TESTDATA=0 \
+            -DENABLE_EXAMPLES=1 -DENABLE_TOOLS=0
+          cmake --build avm/build --target avmdec
+          mkdir -p avm/install
+          cp "$(find avm/build -name avmdec -type f -perm -u+x | head -1)" avm/install/avmdec
+      - name: Save AVM decoder cache
+        if: always() && steps.avm-cache.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: avm/install
+          key: ${{ steps.avm-cache.outputs.cache-primary-key }}
+      - name: Decode libsvtav2 output with AVM
+        run: |
+          chmod +x avm/install/avmdec
+          # AV2 implicit output frames carry no coded data, so check that every
+          # input frame comes out of the decoder, not just one per packet.
+          ./avm/install/avmdec --summary -o svtav2.dec.y4m svtav2.ivf
+          frames=$(./ffmpeg/ffprobe -v error -count_frames -show_entries stream=nb_read_frames -of csv=p=0 \
+            svtav2.dec.y4m)
+          test "$frames" = 30
+
   # Build the target/default branch to enable bitstream regression detection.
   # Skipped when pushing directly to the default branch (nothing to compare against).
   linux-gcc-default-release:
