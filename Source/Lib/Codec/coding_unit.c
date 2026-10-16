@@ -49,7 +49,7 @@ SvtErrorType svt_aom_largest_coding_unit_ctor(SuperBlock* larget_coding_unit_ptr
 
     int            part_lvl   = allintra ? get_partition_level_allintra(enc_mode)
                    : rtc                 ? get_partition_level_rtc(enc_mode)
-                                         : get_partition_level_default(enc_mode, BANDING_QP_OFF);
+                                         : get_partition_level_default(enc_mode, 0, SVT_EIGHT_BIT, 0);
     PartitionCtrls part_ctrls = {0};
     set_partition_ctrls(&part_ctrls, part_lvl);
 

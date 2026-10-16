@@ -3011,7 +3011,7 @@ void svt_aom_set_cctx_controls(ModeDecisionContext* ctx, uint8_t cctx_level) {
     }
 }
 
-uint8_t svt_aom_get_txs_level_default(EncMode enc_mode, uint32_t qp) {
+uint8_t svt_aom_get_txs_level_default(EncMode enc_mode, int32_t qp, uint32_t encoder_bit_depth, uint8_t seq_qp_mod) {
     uint8_t txs_level;
 
     if (enc_mode <= ENC_M0) {
@@ -3026,7 +3026,7 @@ uint8_t svt_aom_get_txs_level_default(EncMode enc_mode, uint32_t qp) {
         txs_level = 0;
     }
     // QP-banding
-    if (enc_mode == ENC_M0 && qp <= 120) {
+    if (seq_qp_mod && !(enc_mode <= ENC_MR) && qp <= 120 + svt_av2_get_qindex_bit_depth_offset(encoder_bit_depth)) {
         txs_level = 0;
     }
 
@@ -3153,7 +3153,8 @@ uint8_t svt_aom_set_chroma_controls(ModeDecisionContext* ctx, uint8_t uv_level) 
 
 #define MAX_WARP_LVL 5
 
-uint8_t svt_aom_get_wm_level_default(EncMode enc_mode, uint8_t is_not_last_layer, uint32_t qp) {
+uint8_t svt_aom_get_wm_level_default(EncMode enc_mode, uint8_t is_not_last_layer, int32_t qp,
+                                     uint32_t encoder_bit_depth, uint8_t seq_qp_mod) {
     uint8_t wm_level;
     if (enc_mode <= ENC_MR) {
         wm_level = 1;
@@ -3165,8 +3166,8 @@ uint8_t svt_aom_get_wm_level_default(EncMode enc_mode, uint8_t is_not_last_layer
         wm_level = 0;
     }
     // QP-banding
-    if (enc_mode == ENC_M0 && qp <= 120) {
-        wm_level = 4;
+    if (seq_qp_mod && !(enc_mode <= ENC_MR) && qp <= 120 + svt_av2_get_qindex_bit_depth_offset(encoder_bit_depth)) {
+        wm_level = wm_level ? MAX(4, wm_level) : wm_level;
     }
     return wm_level;
 }
@@ -5211,10 +5212,10 @@ static void set_block_based_depth_refinement_controls(SequenceControlSet* scs, D
  * Generate per-SB MD settings (do not change per-PD)
  */
 void svt_aom_sig_deriv_enc_dec_common(SequenceControlSet* scs, PictureControlSet* pcs, ModeDecisionContext* ctx) {
-    EncMode        enc_mode = pcs->enc_mode;
-    const bool     rtc_tune = scs->static_config.rtc;
-    const bool     allintra = scs->allintra;
-    const uint32_t sq_qp    = svt_aom_get_banding_qp(scs);
+    EncMode       enc_mode = pcs->enc_mode;
+    const bool    rtc_tune = scs->static_config.rtc;
+    const bool    allintra = scs->allintra;
+    const int32_t sq_qp    = scs->static_config.qp;
 
     // Multi-Pass PD: set depth_refinement_level.
     int depth_refinement_level;
@@ -5226,8 +5227,9 @@ void svt_aom_sig_deriv_enc_dec_common(SequenceControlSet* scs, PictureControlSet
         depth_refinement_level = 4;
     }
     // QP-banding
-    if (enc_mode == ENC_M0 && !rtc_tune && !allintra && sq_qp <= 125) {
-        depth_refinement_level = 4;
+    if (scs->seq_qp_mod && !(enc_mode <= ENC_MR) && !rtc_tune && !allintra &&
+        sq_qp <= 125 + svt_av2_get_qindex_bit_depth_offset(scs->static_config.encoder_bit_depth)) {
+        depth_refinement_level = depth_refinement_level ? MAX(4, depth_refinement_level) : depth_refinement_level;
     }
 
     set_block_based_depth_refinement_controls(scs, &ctx->depth_refinement_ctrls, depth_refinement_level);
@@ -5255,13 +5257,7 @@ void svt_aom_sig_deriv_enc_dec_common(SequenceControlSet* scs, PictureControlSet
     }
 }
 
-uint32_t svt_aom_get_banding_qp(const SequenceControlSet* scs) {
-    const int32_t qp = (int32_t)scs->static_config.qp -
-        svt_av2_get_qindex_bit_depth_offset(scs->static_config.encoder_bit_depth);
-    return (uint32_t)AOMMAX(qp, 0);
-}
-
-int get_partition_level_default(EncMode enc_mode, uint32_t qp) {
+int get_partition_level_default(EncMode enc_mode, int32_t qp, uint32_t encoder_bit_depth, uint8_t seq_qp_mod) {
     int part_level = 0;
     if (enc_mode <= ENC_MR) {
         part_level = 1;
@@ -5277,8 +5273,8 @@ int get_partition_level_default(EncMode enc_mode, uint32_t qp) {
         part_level = 0;
     }
     // QP-banding
-    if (enc_mode == ENC_M0 && qp <= 145) {
-        part_level = 3;
+    if (seq_qp_mod && !(enc_mode <= ENC_MR) && qp <= 145 + svt_av2_get_qindex_bit_depth_offset(encoder_bit_depth)) {
+        part_level = part_level ? MAX(3, part_level) : part_level;
     }
     return part_level;
 }
@@ -5528,11 +5524,11 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
     EncMode                  enc_mode          = pcs->enc_mode;
     PictureParentControlSet* ppcs              = pcs->ppcs;
     const uint32_t           encoder_bit_depth = pcs->scs->static_config.encoder_bit_depth;
-    const uint32_t           sq_qp             = svt_aom_get_banding_qp(pcs->scs);
+    const int32_t            sq_qp             = pcs->scs->static_config.qp;
 
     PdPass pd_pass = ctx->pd_pass;
 
-    int part_level = get_partition_level_default(enc_mode, sq_qp);
+    int part_level = get_partition_level_default(enc_mode, sq_qp, encoder_bit_depth, pcs->scs->seq_qp_mod);
 
     set_partition_ctrls(&ctx->part_ctrls, pd_pass == PD_PASS_0 ? (part_level ? MAX(part_level, 5) : 0) : part_level);
     set_intra_uneven_4way_recur_depth(pcs, ctx);
@@ -6117,7 +6113,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     const uint8_t            fast_decode        = scs->static_config.fast_decode;
     const bool               transition_present = (ppcs->transition_present == 1);
     const bool               is_not_last_layer  = !ppcs->is_highest_layer;
-    const uint32_t           sq_qp              = svt_aom_get_banding_qp(scs);
+    const int32_t            sq_qp              = scs->static_config.qp;
     AV2_COMMON*              av2_cm             = ppcs->av2_cm;
 
     //MFMV
@@ -6156,7 +6152,8 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
         pcs->ppcs->frame_resize_enabled) {
         pcs->wm_level = 0;
     } else {
-        pcs->wm_level = svt_aom_get_wm_level_default(enc_mode, is_not_last_layer, sq_qp);
+        pcs->wm_level = svt_aom_get_wm_level_default(
+            enc_mode, is_not_last_layer, sq_qp, scs->static_config.encoder_bit_depth, scs->seq_qp_mod);
     }
     pcs->cwp_level  = svt_aom_get_cwp_level_default(enc_mode);
     pcs->bawp_level = svt_aom_get_bawp_level_default(enc_mode);
@@ -6304,7 +6301,8 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
         pcs->inter_intra_level = 0;
     }
 
-    pcs->txs_level = svt_aom_get_txs_level_default(enc_mode, sq_qp);
+    pcs->txs_level = svt_aom_get_txs_level_default(
+        enc_mode, sq_qp, scs->static_config.encoder_bit_depth, scs->seq_qp_mod);
 
     // Set tx_mode for the frame header
     frm_hdr->tx_mode                    = (pcs->txs_level) ? TX_MODE_SELECT : TX_MODE_LARGEST;
