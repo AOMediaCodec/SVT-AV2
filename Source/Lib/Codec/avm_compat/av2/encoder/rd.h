@@ -47,6 +47,8 @@ extern "C" {
 
 #define MV_COST_WEIGHT 108
 #define MV_COST_WEIGHT_SUB 120
+// MV cost weight to use for the actual fast rate
+#define MV_COST_WEIGHT_FAST_RATE 128
 
 #define SWITCHABLE_INTERP_RATE_FACTOR 1
 

@@ -4060,14 +4060,13 @@ uint8_t svt_aom_set_nic_controls(ModeDecisionContext* ctx, uint8_t nic_level) {
 
         if (nic_pruning_ctrls) {
             // Class pruning settings
-            nic_pruning_ctrls->mds1_class_th = 500;
-            nic_pruning_ctrls->mds1_band_cnt = 3;
+            nic_pruning_ctrls->mds1_class_th = (uint64_t)~0;
 
             nic_pruning_ctrls->mds2_class_th = 25;
-            nic_pruning_ctrls->mds2_band_cnt = 8;
+            nic_pruning_ctrls->mds2_band_cnt = 4;
 
-            nic_pruning_ctrls->mds3_class_th        = 20;
-            nic_pruning_ctrls->mds3_band_cnt        = 12;
+            nic_pruning_ctrls->mds3_class_th        = 25;
+            nic_pruning_ctrls->mds3_band_cnt        = 8;
             nic_pruning_ctrls->i_mds3_class_th_mult = 50;
             nic_pruning_ctrls->enable_skipping_mds1 = 0;
 
@@ -4116,13 +4115,13 @@ uint8_t svt_aom_set_nic_controls(ModeDecisionContext* ctx, uint8_t nic_level) {
 
         if (nic_pruning_ctrls) {
             // Class pruning settings
-            nic_pruning_ctrls->mds1_class_th = 200;
-            nic_pruning_ctrls->mds1_band_cnt = 16;
+            nic_pruning_ctrls->mds1_class_th = 300;
+            nic_pruning_ctrls->mds1_band_cnt = 4;
 
-            nic_pruning_ctrls->mds2_class_th = 10;
+            nic_pruning_ctrls->mds2_class_th = 25;
             nic_pruning_ctrls->mds2_band_cnt = 10;
 
-            nic_pruning_ctrls->mds3_class_th        = 5;
+            nic_pruning_ctrls->mds3_class_th        = 15;
             nic_pruning_ctrls->mds3_band_cnt        = 16;
             nic_pruning_ctrls->i_mds3_class_th_mult = 50;
             nic_pruning_ctrls->enable_skipping_mds1 = 0;
