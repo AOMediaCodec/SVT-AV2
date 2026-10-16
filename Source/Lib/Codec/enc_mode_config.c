@@ -1901,6 +1901,12 @@ void svt_aom_sig_deriv_multi_processes_allintra(SequenceControlSet* scs, Picture
     // Set whether restoration filtering is enabled for this frame
     pcs->enable_restoration = (wn > 0);
 
+    // 10-bit: full 10-bit MD, as in the default path. Dual-bit MD does not support non-reference pictures, and
+    // every all-intra picture is a non-reference picture.
+    if (scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT && scs->enable_hbd_mode_decision == DEFAULT) {
+        pcs->hbd_md = 1;
+    }
+
     pcs->max_can_count = svt_aom_get_max_can_count(enc_mode);
 }
 
