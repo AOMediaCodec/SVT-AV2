@@ -122,6 +122,32 @@ set_target_properties(SvtAv2Enc PROPERTIES SOVERSION ${PROJECT_VERSION_MAJOR})
 set_target_properties(SvtAv2Enc PROPERTIES C_VISIBILITY_PRESET hidden)
 set_target_properties(SvtAv2Enc PROPERTIES EXPORT_NAME ${SVT_AV2_TARGET})
 
+# Only keep the public svt_av2_ API global in static builds, see
+# SVT_AV2_LOCALIZE_SYMBOLS in the top-level CMakeLists.txt.
+if(SVT_AV2_LOCALIZE_SYMBOLS AND NOT BUILD_SHARED_LIBS)
+    if(NOT CMAKE_OBJCOPY OR NOT CMAKE_NM)
+        message(FATAL_ERROR "SVT_AV2_LOCALIZE_SYMBOLS requires objcopy and nm")
+    endif()
+    get_target_property(svt_av2_lto SvtAv2Enc INTERPROCEDURAL_OPTIMIZATION)
+    if(NOT svt_av2_lto)
+        set(svt_av2_lto OFF)
+    elseif(NOT CMAKE_C_COMPILER_ID STREQUAL "GNU")
+        # LTO code generation during the partial link is only wired up for GCC.
+        message(FATAL_ERROR "SVT_AV2_LOCALIZE_SYMBOLS with LTO requires GCC, disable one of them")
+    endif()
+    string(TOUPPER "${CMAKE_BUILD_TYPE}" svt_av2_build_type)
+    add_custom_command(
+        TARGET SvtAv2Enc
+        POST_BUILD
+        COMMAND
+            ${CMAKE_COMMAND} -DLIB=$<TARGET_FILE:SvtAv2Enc> -DC_COMPILER=${CMAKE_C_COMPILER} -DNM=${CMAKE_NM}
+            -DOBJCOPY=${CMAKE_OBJCOPY} -DAR=${CMAKE_AR} -DKEEP_REGEX=^svt_av2_ -DLTO=${svt_av2_lto}
+            "-DC_FLAGS=${CMAKE_C_FLAGS} ${CMAKE_C_FLAGS_${svt_av2_build_type}}" -P
+            ${PROJECT_SOURCE_DIR}/cmake/localize_symbols.cmake
+        COMMENT "Hiding internal symbols of the static SvtAv2Enc library"
+        VERBATIM)
+endif()
+
 target_link_libraries(SvtAv2Enc PUBLIC  "$<BUILD_INTERFACE:${PLATFORM_LIBS}>"
                                 PRIVATE "$<INSTALL_INTERFACE:${PLATFORM_LIBS}>")
 
