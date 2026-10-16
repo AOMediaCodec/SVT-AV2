@@ -245,6 +245,7 @@ typedef struct PictureBufferDescInitData {
     uint8_t mfmv;
     bool    is_16bit_pipeline;
     int32_t sb_total_count;
+    int32_t b64_total_count;
 } PictureBufferDescInitData;
 
 typedef struct SvtPicBufDescPool {

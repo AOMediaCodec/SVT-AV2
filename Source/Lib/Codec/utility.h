@@ -28,10 +28,10 @@ typedef struct BlockList {
 } BlockList_t;
 
 typedef struct BlockGeom {
-    uint8_t sq_size; // size of parent square
+    uint16_t sq_size; // size of parent square
 
-    uint8_t   bwidth; // block width
-    uint8_t   bheight; // block height
+    uint16_t   bwidth; // block width
+    uint16_t   bheight; // block height
     BLOCK_SIZE bsize; // bloc size
 } BlockGeom;
 

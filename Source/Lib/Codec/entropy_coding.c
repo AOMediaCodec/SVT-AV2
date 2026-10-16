@@ -481,7 +481,7 @@ void svt_aom_set_tile_info(PictureParentControlSet* pcs) {
         int       i            = 0;
         const int mi_rows      = ALIGN_POWER_OF_TWO(cm->mi_rows, pcs->log2_sb_size);
         const int sb_rows      = mi_rows >> pcs->log2_sb_size;
-        const int sb_size_log2 = pcs->scs->seq_header.sb_size_log2;
+        const int sb_size_log2 = pcs->log2_sb_size;
         for (int start_sb = 0; start_sb < sb_rows && i < MAX_TILE_ROWS; i++) {
             cm->tiles_info.tile_row_start_mi[i] = start_sb << sb_size_log2;
             start_sb += cm->tiles_info.max_tile_height_sb;
@@ -3614,27 +3614,18 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
     set_entropy_context(xd, mi_row, mi_col, av2_num_planes(cm), &mbmi->chroma_ref_info);
 
     if (is_cctx_enabled(cm, xd) && xd->tree_type != LUMA_PART && xd->is_chroma_ref) {
-        struct macroblockd_plane* const pd_u     = &xd->plane[AVM_PLANE_U];
-        const BLOCK_SIZE                uv_bsize = get_mb_plane_block_size(
-            xd, mbmi, AVM_PLANE_U, pd_u->subsampling_x, pd_u->subsampling_y);
         int row_offset, col_offset;
         get_chroma_mi_offsets(xd, &row_offset, &col_offset);
-        update_cctx_array(xd, 0, 0, row_offset, col_offset, max_txsize_rect_lookup[uv_bsize], blk_ptr->cctx_type[0]);
+        svt_aom_set_blk_cctx_type(xd, row_offset, col_offset, blk_ptr->cctx_type[0]);
     }
 
     // For skip blocks, reset the corresponding area in cctx_type_map to
-    // CCTX_NONE, which will be used as contexts for later blocks. No need to use
-    // av2_get_adjusted_tx_size because uv_txsize is intended to cover the entire
-    // prediction block area
+    // CCTX_NONE, which will be used as contexts for later blocks.
     if (is_cctx_enabled(cm, xd) && mbmi->skip_txfm[xd->tree_type == CHROMA_PART] && xd->tree_type != LUMA_PART &&
         xd->is_chroma_ref) {
-        struct macroblockd_plane* const pd       = &xd->plane[AVM_PLANE_U];
-        const BLOCK_SIZE                uv_bsize = get_mb_plane_block_size(
-            xd, mbmi, AVM_PLANE_U, pd->subsampling_x, pd->subsampling_y);
-        const TX_SIZE uv_txsize = max_txsize_rect_lookup[uv_bsize];
-        int           row_offset, col_offset;
+        int row_offset, col_offset;
         get_chroma_mi_offsets(xd, &row_offset, &col_offset);
-        update_cctx_array(xd, 0, 0, row_offset, col_offset, uv_txsize, CCTX_NONE);
+        svt_aom_set_blk_cctx_type(xd, row_offset, col_offset, CCTX_NONE);
     }
 
     // move write ccso to here in order to make get_ccso_context match

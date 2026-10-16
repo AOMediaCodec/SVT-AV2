@@ -328,10 +328,12 @@ static SvtErrorType preserve_picture_manager_input_on_backpressure(PictureManage
 */
 void svt_aom_init_enc_dec_segement(PictureParentControlSet* ppcs) {
     SequenceControlSet* scs                  = ppcs->scs;
-    uint8_t             pic_width_in_sb      = (uint8_t)((ppcs->aligned_width + scs->sb_size - 1) / scs->sb_size);
-    uint8_t             picture_height_in_sb = (uint8_t)((ppcs->aligned_height + scs->sb_size - 1) / scs->sb_size);
+    const BLOCK_SIZE     frame_sb_bsize       = svt_aom_get_frame_sb_bsize(scs, ppcs->slice_type);
+    const uint16_t       frame_sb_size        = block_size_wide[frame_sb_bsize];
+    uint8_t              pic_width_in_sb      = (uint8_t)((ppcs->aligned_width + frame_sb_size - 1) / frame_sb_size);
+    uint8_t              picture_height_in_sb = (uint8_t)((ppcs->aligned_height + frame_sb_size - 1) / frame_sb_size);
     svt_aom_set_tile_info(ppcs);
-    int              sb_size_log2        = scs->seq_header.sb_size_log2;
+    int                  sb_size_log2        = ppcs->av2_cm->mib_size_log2;
     uint32_t         enc_dec_seg_col_cnt = scs->enc_dec_segment_col_count_array;
     uint32_t         enc_dec_seg_row_cnt = scs->enc_dec_segment_row_count_array;
     Av1Common* const cm                  = ppcs->av1_cm;
@@ -793,11 +795,22 @@ SvtErrorType svt_aom_picture_manager_kernel_iter(void* context) {
             child_pcs->hbd_md                 = entry_ppcs->hbd_md;
 
             AV2_COMMON* av2_cm = entry_ppcs->av2_cm;
+            av2_cm->sb_size       = svt_aom_get_frame_sb_bsize(child_pcs->scs, child_pcs->slice_type);
+            av2_cm->mib_size      = mi_size_wide[av2_cm->sb_size];
+            av2_cm->mib_size_log2 = mi_size_wide_log2[av2_cm->sb_size];
+            entry_ppcs->log2_sb_size = (uint8_t)av2_cm->mib_size_log2;
             // mi_params is allocated in the child_pcs to save memory, since the fields
             // should only be used in the closed loop. It is memcopied to preserve the
             // pointers which point to the actually allocated locations, so av2_cm doesn't
             // need to reallocate all the grids.
             memcpy(&av2_cm->mi_params, child_pcs->mi_params, sizeof(av2_cm->mi_params));
+            av2_get_tile_limits(
+                &av2_cm->tiles, av2_cm->mi_params.mi_rows, av2_cm->mi_params.mi_cols, av2_cm->mib_size_log2);
+            av2_cm->tiles.uniform_spacing = 1;
+            av2_cm->tiles.log2_cols       = 0;
+            av2_cm->tiles.log2_rows       = 0;
+            av2_calculate_tile_cols(&av2_cm->tiles);
+            av2_calculate_tile_rows(&av2_cm->tiles);
             if (av2_cm->cur_frame == NULL) {
                 av2_cm->cur_frame      = &child_pcs->avm_ref_buf;
                 av2_cm->cur_frame->mvs = NULL;
@@ -864,14 +877,13 @@ SvtErrorType svt_aom_picture_manager_kernel_iter(void* context) {
                     decode_order_heap, heap_n, context_ptr->started_pics_dec_order_size, entry_ppcs->decode_order);
             }
             // 3.make all  init for ChildPCS
-            uint16_t pic_width_in_sb = (entry_ppcs->aligned_width + entry_scs_ptr->sb_size - 1) /
-                entry_scs_ptr->sb_size;
-            uint16_t pic_height_in_sb = (entry_ppcs->aligned_height + entry_scs_ptr->sb_size - 1) /
-                entry_scs_ptr->sb_size;
+            const BLOCK_SIZE frame_sb_bsize = svt_aom_get_frame_sb_bsize(entry_scs_ptr, entry_ppcs->slice_type);
+            const uint16_t   frame_sb_size  = block_size_wide[frame_sb_bsize];
+            uint16_t pic_width_in_sb = (entry_ppcs->aligned_width + frame_sb_size - 1) / frame_sb_size;
+            uint16_t pic_height_in_sb = (entry_ppcs->aligned_height + frame_sb_size - 1) / frame_sb_size;
 
             svt_aom_init_enc_dec_segement(entry_ppcs);
-
-            int                      sb_size_log2 = entry_scs_ptr->seq_header.sb_size_log2;
+            int                      sb_size_log2 = entry_ppcs->av2_cm->mib_size_log2;
             PictureParentControlSet* ppcs         = child_pcs->ppcs;
             const int                tile_cols    = ppcs->av1_cm->tiles_info.tile_cols;
             const int                tile_rows    = ppcs->av1_cm->tiles_info.tile_rows;
@@ -892,9 +904,9 @@ SvtErrorType svt_aom_picture_manager_kernel_iter(void* context) {
                 for (sb_index = 0; sb_index < child_pcs->sb_total_count; ++sb_index) {
                     svt_aom_largest_coding_unit_dctor(child_pcs->sb_ptr_array[sb_index]);
                     svt_aom_largest_coding_unit_ctor(child_pcs->sb_ptr_array[sb_index],
-                                                     (uint8_t)scs->sb_size,
-                                                     (uint16_t)(sb_origin_x * scs->sb_size),
-                                                     (uint16_t)(sb_origin_y * scs->sb_size),
+                                                     frame_sb_size,
+                                                     (uint16_t)(sb_origin_x * frame_sb_size),
+                                                     (uint16_t)(sb_origin_y * frame_sb_size),
                                                      (uint16_t)sb_index,
                                                      child_pcs->enc_mode,
                                                      scs->static_config.rtc,
@@ -909,10 +921,20 @@ SvtErrorType svt_aom_picture_manager_kernel_iter(void* context) {
                 if (scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT) {
                     svt_aom_copy_buffer_info(entry_ppcs->enhanced_pic, child_pcs->input_frame16bit);
                 }
+            } else {
+                uint16_t sb_index;
+                uint16_t sb_origin_x = 0;
+                uint16_t sb_origin_y = 0;
+                for (sb_index = 0; sb_index < child_pcs->sb_total_count; ++sb_index) {
+                    child_pcs->sb_ptr_array[sb_index]->org_x = (uint16_t)(sb_origin_x * frame_sb_size);
+                    child_pcs->sb_ptr_array[sb_index]->org_y = (uint16_t)(sb_origin_y * frame_sb_size);
+                    sb_origin_y = (sb_origin_x == pic_width_in_sb - 1) ? sb_origin_y + 1 : sb_origin_y;
+                    sb_origin_x = (sb_origin_x == pic_width_in_sb - 1) ? 0 : sb_origin_x + 1;
+                }
             }
 
             // Update pcs->mi_stride
-            child_pcs->mi_stride = pic_width_in_sb * (scs->sb_size >> MI_SIZE_LOG2);
+            child_pcs->mi_stride = pic_width_in_sb * (frame_sb_size >> MI_SIZE_LOG2);
 
             // copy buffer info from the downsampled picture to the input frame 16 bit
             // buffer

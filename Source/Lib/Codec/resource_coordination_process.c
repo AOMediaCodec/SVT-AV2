@@ -1535,9 +1535,11 @@ SvtErrorType svt_aom_resource_coordination_kernel_iter(void* context) {
         scs->pic_height_in_b64 = DIVIDE_AND_CEIL(scs->max_input_luma_height, scs->b64_size);
         scs->b64_total_count   = scs->pic_width_in_b64 * scs->pic_height_in_b64;
 
-        scs->picture_width_in_sb  = DIVIDE_AND_CEIL(scs->max_input_luma_width, scs->sb_size);
-        scs->picture_height_in_sb = DIVIDE_AND_CEIL(scs->max_input_luma_height, scs->sb_size);
-        scs->sb_total_count       = scs->picture_width_in_sb * scs->picture_height_in_sb;
+        // SB256 downgrades to 128 on intra frames, so the smaller SB gives the larger count.
+        const uint32_t sb_size = scs->super_block_size == 256 ? 128 : scs->super_block_size;
+        const uint16_t sb_w    = (uint16_t)DIVIDE_AND_CEIL(scs->max_input_luma_width, sb_size);
+        const uint16_t sb_h    = (uint16_t)DIVIDE_AND_CEIL(scs->max_input_luma_height, sb_size);
+        scs->sb_total_count    = sb_w * sb_h;
 
         // sf_identity
         svt_av2_setup_scale_factors_for_frame(&scs->sf_identity,

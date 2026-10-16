@@ -107,7 +107,8 @@ SvtErrorType svt_reference_param_update(ReferenceObject* ref_object, SequenceCon
     picture_buffer_desc_init_data_ptr.bit_depth          = scs->encoder_bit_depth;
     picture_buffer_desc_init_data_ptr.color_format       = scs->static_config.encoder_color_format;
     picture_buffer_desc_init_data_ptr.buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK;
-    picture_buffer_desc_init_data_ptr.sb_total_count     = scs->b64_total_count;
+    picture_buffer_desc_init_data_ptr.sb_total_count     = scs->sb_total_count;
+    picture_buffer_desc_init_data_ptr.b64_total_count    = scs->b64_total_count;
     uint16_t padding                                     = scs->super_block_size + 32;
     if (scs->static_config.resize_mode > RESIZE_NONE) {
         padding += scs->super_block_size;
@@ -203,11 +204,12 @@ SvtErrorType svt_reference_object_ctor(ReferenceObject* ref_object, Ptr object_i
     ref_object->mi_rows = mi_rows;
     ref_object->mi_cols = mi_cols;
     ref_object->r0      = 0.0;
+
     SVT_MALLOC_ARRAY(ref_object->sb_intra, picture_buffer_desc_init_data_ptr->sb_total_count);
-    SVT_CALLOC_ARRAY(ref_object->sb_me_64x64_dist, picture_buffer_desc_init_data_ptr->sb_total_count);
-    SVT_MALLOC_ARRAY(ref_object->sb_me_8x8_cost_var, picture_buffer_desc_init_data_ptr->sb_total_count);
     SVT_MALLOC_ARRAY(ref_object->sb_min_sq_size, picture_buffer_desc_init_data_ptr->sb_total_count);
     SVT_MALLOC_ARRAY(ref_object->sb_max_sq_size, picture_buffer_desc_init_data_ptr->sb_total_count);
+    SVT_CALLOC_ARRAY(ref_object->sb_me_64x64_dist, picture_buffer_desc_init_data_ptr->b64_total_count);
+    SVT_MALLOC_ARRAY(ref_object->sb_me_8x8_cost_var, picture_buffer_desc_init_data_ptr->b64_total_count);
     // CCSO unit on/off maps of this reference (read by later frames' CCSO reuse), allocated once
     const SvtErrorType ccso_err = svt_aom_ccso_alloc_frame_info(&ref_object->avm_ref_buf.ccso_info, mi_rows, mi_cols);
     if (ccso_err != SVT_ErrorNone) {

@@ -174,19 +174,6 @@ typedef struct SeqHeader {
      * element.*/
     uint8_t frame_id_length;
 
-    /*!< 1: Indicates that superblocks contain 128x128 luma samples
-     *   0: Indicates that superblocks contain 64x64 luma samples.*/
-    uint8_t use_128x128_superblock;
-
-    /*Size of the superblock used for this frame*/
-    BLOCK_SIZE sb_size;
-
-    /*!< superblock size in 4x4 MI unit */
-    uint8_t sb_mi_size;
-
-    /*!< superblock size inlog2 unit */
-    uint8_t sb_size_log2;
-
     /*!< Specifies whether the intra edge filtering process should be enabled */
     uint8_t enable_intra_edge_filter;
 

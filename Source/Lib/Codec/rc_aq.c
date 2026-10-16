@@ -197,12 +197,8 @@ void svt_av2_variance_adjust_qp(PictureControlSet* pcs) {
     SequenceControlSet*      scs  = ppcs->scs;
 
     ppcs->av2_cm->delta_q_info.delta_q_present_flag = 1;
-
-    // resized pictures have a different sb count, should use sb_total_count for each picture
-    uint16_t sb_cnt = scs->sb_total_count;
-    if (ppcs->frame_resize_enabled) {
-        sb_cnt = ppcs->b64_total_count;
-    }
+    
+    uint16_t sb_cnt = pcs->sb_total_count;
 
     uint16_t min_qindex = MAXQ;
     uint16_t max_qindex = MINQ;
@@ -403,14 +399,15 @@ static void sb_setup_lambda(PictureControlSet* pcs, SuperBlock* sb_ptr) {
     assert(ppcs->enhanced_unscaled_pic);
     // ALIGN_POWER_OF_TWO(pixels, 3) >> 2 ??
     int mi_cols_sr     = ((ppcs->enhanced_unscaled_pic->width + 15) / 16) << 2;
-    int sb_mi_width_sr = mi_size_wide[scs->seq_header.sb_size];
+    const BLOCK_SIZE frame_sb_bsize = svt_aom_get_frame_sb_bsize(scs, ppcs->slice_type);
+    int sb_mi_width_sr = mi_size_wide[frame_sb_bsize];
     int bsize_base     = ppcs->tpl_ctrls.synth_blk_size == 32 ? BLOCK_32X32 : BLOCK_16X16;
     int num_mi_w       = mi_size_wide[bsize_base];
     int num_mi_h       = mi_size_high[bsize_base];
     int num_cols       = (mi_cols_sr + num_mi_w - 1) / num_mi_w;
     int num_rows       = (ppcs->av1_cm->mi_rows + num_mi_h - 1) / num_mi_h;
     int num_bcols      = (sb_mi_width_sr + num_mi_w - 1) / num_mi_w;
-    int num_brows      = (mi_size_high[scs->seq_header.sb_size] + num_mi_h - 1) / num_mi_h;
+    int num_brows      = (mi_size_high[frame_sb_bsize] + num_mi_h - 1) / num_mi_h;
 
     int row, col;
 
@@ -465,11 +462,7 @@ void svt_aom_sb_qp_derivation_tpl_la(PictureControlSet* pcs) {
         ppcs->av2_cm->delta_q_info.delta_q_present_flag = 1;
     }
 
-    // resized pictures have a different sb count, should use sb_total_count for each picture
-    uint16_t sb_cnt = scs->sb_total_count;
-    if (ppcs->frame_resize_enabled) {
-        sb_cnt = pcs->sb_total_count;
-    }
+    uint16_t sb_cnt = pcs->sb_total_count;
     if (ppcs->r0_delta_qp_md && ppcs->tpl_is_valid == 1) {
 #if DEBUG_VAR_BOOST_STATS
         SVT_DEBUG("TPL qindex boost, frame %llu, temp. level %i\n", pcs->picture_number, pcs->temporal_layer_index);
@@ -503,7 +496,6 @@ void svt_aom_sb_qp_derivation_tpl_la(PictureControlSet* pcs) {
  ******************************************************/
 void svt_av2_normalize_sb_delta_q(PictureControlSet* pcs) {
     PictureParentControlSet* ppcs        = pcs->ppcs;
-    SequenceControlSet*      scs         = ppcs->scs;
     uint8_t                  delta_q_res = ppcs->av2_cm->delta_q_info.delta_q_res;
 
     assert(delta_q_res == 2 || delta_q_res == 4 || delta_q_res == 8);
@@ -513,11 +505,7 @@ void svt_av2_normalize_sb_delta_q(PictureControlSet* pcs) {
     // Adjustment to push sb qindex toward the nearest multiple of delta_q_res, relative to base_q_idx
     int8_t delta_q_adjustment = (delta_q_res - delta_q_remainder) - (delta_q_res / 2);
 
-    // resized pictures have a different sb count, should use sb_total_count for each picture
-    uint16_t sb_cnt = scs->sb_total_count;
-    if (ppcs->frame_resize_enabled) {
-        sb_cnt = ppcs->b64_total_count;
-    }
+    uint16_t sb_cnt = pcs->sb_total_count;
 #if DEBUG_VAR_BOOST_STATS
     SVT_LOG("Normalized delta q boost, frame %llu, temp. level %i, new delta_q_res %i\n",
             pcs->picture_number,
@@ -615,7 +603,7 @@ void svt_aom_cyclic_refresh_init(PictureParentControlSet* ppcs) {
         return;
     }
 
-    uint16_t sb_cnt    = scs->sb_total_count;
+    uint16_t sb_cnt    = ppcs->b64_total_count;
     cr->sb_start       = enc_ctx->cr_sb_end;
     cr->sb_end         = AOMMIN(cr->sb_start + sb_cnt * cr->percent_refresh / 100, sb_cnt);
     enc_ctx->cr_sb_end = cr->sb_end >= sb_cnt ? 0 : cr->sb_end;

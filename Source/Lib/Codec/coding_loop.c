@@ -351,8 +351,6 @@ static void record_block_coeffs(PictureControlSet* pcs, EncDecContext* ctx, BlkS
     ModeDecisionContext*     md_ctx       = ctx->md_ctx;
     const PictureBufferDesc* md_coeff     = blk_ptr->coeff_tmp;
     const uint16_t           tile_idx     = ctx->tile_index;
-    const BLOCK_SIZE         bsize_base   = blk_ptr->mbmi.chroma_ref_info.bsize_base;
-    const TxSize             tx_size_uv   = svt_av2_get_max_uv_txsize(bsize_base, 1, 1);
     const uint32_t           chroma_org_x = blk_ptr->mbmi.chroma_ref_info.mi_col_chroma_base << MI_SIZE_LOG2;
     const uint32_t           chroma_org_y = blk_ptr->mbmi.chroma_ref_info.mi_row_chroma_base << MI_SIZE_LOG2;
 
@@ -465,7 +463,7 @@ static void record_block_coeffs(PictureControlSet* pcs, EncDecContext* ctx, BlkS
     if (md_ctx->has_uv) {
         int row_offset, col_offset;
         get_chroma_mi_offsets(xd, &row_offset, &col_offset);
-        update_cctx_array(xd, 0, 0, row_offset, col_offset, tx_size_uv, blk_ptr->cctx_type[0]);
+        svt_aom_set_blk_cctx_type(xd, row_offset, col_offset, blk_ptr->cctx_type[0]);
     }
 
     struct tokenize_b_args args = {cm, x, allow_update_cdf};
@@ -514,20 +512,35 @@ static void record_block_coeffs(PictureControlSet* pcs, EncDecContext* ctx, BlkS
             AVM_PLANE_Y, txbs[i].block, txbs[i].blk_row, txbs[i].blk_col, bsize, txbs[i].tx_size, &args);
     }
 
-    // Chroma has no TX partitions, so one transform block per plane covers the whole plane
-    // block and the AVM block index is always 0.
+    // Chroma has no TX partitions, but it still takes more than one max-size transform once the
+    // luma block is above 128x128
     if (md_ctx->has_uv) {
-        uint16_t         eob_scratch[MAX_MB_PLANE];
-        uint16_t         bob_scratch[MAX_MB_PLANE] = {0, 0, 0};
-        const BLOCK_SIZE plane_bsize_av2           = get_mb_plane_block_size(xd, mbmi, AVM_PLANE_U, 1, 1);
+        const BLOCK_SIZE plane_bsize_av2 = get_mb_plane_block_size(xd, mbmi, AVM_PLANE_U, 1, 1);
+        TxbBlockInfo     uv_txbs[MAX_TXBS_PER_BLOCK];
+        const int        uv_txb_cnt = svt_av2_get_txb_blocks(xd, mbmi, AVM_PLANE_U, uv_txbs, MAX_TXBS_PER_BLOCK);
+        // Chroma is a quarter of the luma area, so a quarter of the luma block index range
+        uint16_t eobs_uv[MAX_MB_PLANE][MAX_TXB_BLOCK_INDEX >> 2];
+        uint16_t bobs_uv[MAX_MB_PLANE][MAX_TXB_BLOCK_INDEX >> 2];
         for (int plane = AVM_PLANE_U; plane <= AVM_PLANE_V; ++plane) {
-            eob_scratch[plane]     = blk_ptr->eob_per_tx[plane][0];
+            memset(eobs_uv[plane], 0, sizeof(eobs_uv[plane]));
+            memset(bobs_uv[plane], 0, sizeof(bobs_uv[plane]));
+            for (int i = 0; i < uv_txb_cnt; ++i) {
+                assert(uv_txbs[i].block < (MAX_TXB_BLOCK_INDEX >> 2));
+                eobs_uv[plane][uv_txbs[i].block] = blk_ptr->eob_per_tx[plane][i];
+            }
             x->plane[plane].qcoeff = (tran_low_t*)((plane == AVM_PLANE_U) ? md_coeff->u_buffer : md_coeff->v_buffer);
-            x->plane[plane].eobs   = &eob_scratch[plane];
-            x->plane[plane].bobs   = &bob_scratch[plane];
+            x->plane[plane].eobs   = eobs_uv[plane];
+            x->plane[plane].bobs   = bobs_uv[plane];
             x->mbmi_ext_frame->cb_offset[plane] = (int)cb_offset_uv;
-            av2_update_and_record_txb_context(
-                plane, 0 /*block*/, 0 /*blk_row*/, 0 /*blk_col*/, plane_bsize_av2, tx_size_uv, &args);
+            for (int i = 0; i < uv_txb_cnt; ++i) {
+                av2_update_and_record_txb_context(plane,
+                                                  uv_txbs[i].block,
+                                                  uv_txbs[i].blk_row,
+                                                  uv_txbs[i].blk_col,
+                                                  plane_bsize_av2,
+                                                  uv_txbs[i].tx_size,
+                                                  &args);
+            }
         }
     }
 

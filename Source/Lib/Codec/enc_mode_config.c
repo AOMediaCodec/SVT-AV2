@@ -118,34 +118,6 @@ static void get_sb128_me_data(PictureControlSet* pcs, ModeDecisionContext* ctx, 
     *me_8x8_cost_var = me_8x8_cost_variance;
 }
 
-/*
-* Estimate the variance of the 128x128 by averaging the variances of the sub-64x64 blocks
-*/
-static void get_sb128_variance(PictureControlSet* pcs, ModeDecisionContext* ctx, uint16_t* variance) {
-    uint32_t b64_size       = pcs->scs->b64_size;
-    uint32_t b64_pic_width  = (pcs->ppcs->aligned_width + b64_size - 1) / b64_size;
-    uint32_t b64_pic_height = (pcs->ppcs->aligned_height + b64_size - 1) / b64_size;
-    uint32_t b64_x          = (ctx->sb_origin_x / b64_size);
-    uint32_t b64_y          = (ctx->sb_origin_y / b64_size);
-    uint32_t b64_index      = b64_x + b64_y * b64_pic_width;
-    uint16_t var_64         = pcs->ppcs->variance[b64_index][ME_BLOCK_64x64];
-    uint8_t  count          = 1;
-    if (b64_x + 1 < b64_pic_width) {
-        var_64 += pcs->ppcs->variance[b64_index + 1][ME_BLOCK_64x64];
-        count++;
-    }
-    if (b64_y + 1 < b64_pic_height) {
-        var_64 += pcs->ppcs->variance[b64_index + b64_pic_width][ME_BLOCK_64x64];
-        count++;
-    }
-    if (b64_x + 1 < b64_pic_width && b64_y + 1 < b64_pic_height) {
-        var_64 += pcs->ppcs->variance[b64_index + b64_pic_width + 1][ME_BLOCK_64x64];
-        count++;
-    }
-    var_64 /= count;
-    *variance = var_64;
-}
-
 // use this function to set the enable_me_8x8 level
 uint8_t svt_aom_get_enable_me_8x8(EncMode enc_mode, ResolutionRange input_resolution, const bool rtc_tune,
                                   const bool flat_rtc_tune) {
@@ -2532,7 +2504,7 @@ static void set_depth_removal_level_controls(PictureControlSet* pcs, ModeDecisio
                 if (pcs->slice_type != I_SLICE && is_ref_l0_avail) {
                     ReferenceObject* ref_obj_l0 = (ReferenceObject*)pcs->ref_pic_ptr_array[0]->object_ptr;
 
-                    uint8_t sb_min_sq_size = (uint8_t)~0;
+                    uint16_t sb_min_sq_size = (uint16_t)~0;
 
                     if (abs((int)(pcs->picture_number - ref_obj_l0->ref_poc)) <= 1) {
                         sb_min_sq_size = ref_obj_l0->sb_min_sq_size[ctx->sb_index];
@@ -2546,7 +2518,7 @@ static void set_depth_removal_level_controls(PictureControlSet* pcs, ModeDecisio
                         }
                     }
 
-                    if (sb_min_sq_size != (uint8_t)~0) {
+                    if (sb_min_sq_size != (uint16_t)~0) {
                         if (sb_min_sq_size >= 64) {
                             dev_32x32_to_16x16_th = dev_32x32_to_16x16_th + 5;
                             dev_16x16_to_8x8_th   = dev_16x16_to_8x8_th + 20;
@@ -3443,15 +3415,15 @@ uint8_t svt_aom_get_mrls_level_default(EncMode enc_mode) {
     return mrls_level;
 }
 
-uint8_t svt_aom_get_intra_128_level(EncMode enc_mode, ResolutionRange input_resolution) {
-    uint8_t intra_128_level;
+uint8_t svt_aom_get_intra_max_size_level(EncMode enc_mode, const SequenceControlSet* scs) {
+    uint8_t intra_max_size_level;
 
     if (enc_mode <= ENC_M3) {
-        intra_128_level = input_resolution < INPUT_SIZE_1080p_RANGE ? 0 : 1;
+        intra_max_size_level = 0;
     } else {
-        intra_128_level = 0;
+        intra_max_size_level = 0;
     }
-    return intra_128_level;
+    return intra_max_size_level;
 }
 
 uint8_t svt_aom_get_mrls_level_rtc(EncMode enc_mode) {
@@ -5168,49 +5140,6 @@ static void set_mds0_controls(ModeDecisionContext* ctx, uint8_t mds0_level) {
     }
 }
 
-static void get_max_block_size_default(PictureControlSet* pcs, ModeDecisionContext* ctx) {
-    ctx->max_block_size = pcs->scs->super_block_size;
-}
-
-static void get_max_block_size_rtc(PictureControlSet* pcs, ModeDecisionContext* ctx) {
-    ctx->max_block_size = pcs->scs->super_block_size;
-}
-
-static void get_max_block_size_allintra(PictureControlSet* pcs, ModeDecisionContext* ctx) {
-    EncMode enc_mode = pcs->enc_mode;
-    // Base threshold
-    uint16_t base_var_th_cap;
-
-    if (enc_mode <= ENC_M7) {
-        base_var_th_cap = (uint16_t)~0;
-    } else {
-        base_var_th_cap = 7500;
-    }
-
-    // QP-based scaling
-    uint32_t q_weight, q_weight_denom;
-    svt_aom_get_qp_based_th_scaling_factors(pcs->scs->qp_based_th_scaling_ctrls.cap_max_size_qp_based_th_scaling,
-                                            &q_weight,
-                                            &q_weight_denom,
-                                            pcs->scs->static_config.qp,
-                                            pcs->scs->static_config.encoder_bit_depth);
-
-    uint16_t var_th_cap = (base_var_th_cap == (uint16_t)~0)
-        ? base_var_th_cap
-        : DIVIDE_AND_ROUND(base_var_th_cap * q_weight, q_weight_denom);
-
-    // Get variance
-    uint16_t variance;
-    if (pcs->scs->super_block_size == 64) {
-        variance = pcs->ppcs->variance[ctx->sb_index][ME_BLOCK_64x64];
-    } else {
-        get_sb128_variance(pcs, ctx, &variance);
-    }
-
-    // Set max block size
-    ctx->max_block_size = (variance <= var_th_cap) ? pcs->scs->super_block_size : pcs->scs->super_block_size >> 1;
-}
-
 // Multi-Pass PD: how far PD_PASS_1 may refine around the block PD_PASS_0 chose, and how close PD_PASS_0's
 // own decision has to have been for it to be allowed that far (svt_aom_record_pd0_info). Level 0 replays
 // PD_PASS_0's decision exactly.
@@ -5347,10 +5276,6 @@ void svt_aom_sig_deriv_enc_dec_common(SequenceControlSet* scs, PictureControlSet
     */
     ctx->depth_removal_ctrls.disallow_below_16x16 = 0;
     ctx->depth_removal_ctrls.disallow_below_8x8   = 0;
-    // Set max block-size
-    allintra       ? get_max_block_size_allintra(pcs, ctx)
-        : rtc_tune ? get_max_block_size_rtc(pcs, ctx)
-                   : get_max_block_size_default(pcs, ctx);
     set_depth_removal_level_controls(pcs, ctx, pcs->pic_depth_removal_level);
 
     if (scs->static_config.max_tx_size == 32) {
@@ -6311,7 +6236,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     pcs->cwp_level  = svt_aom_get_cwp_level_default(enc_mode);
     pcs->bawp_level = svt_aom_get_bawp_level_default(enc_mode);
     pcs->mrls_level = svt_aom_get_mrls_level_default(enc_mode);
-    pcs->intra_128_level = svt_aom_get_intra_128_level(enc_mode, input_resolution);
+    pcs->intra_max_size_level = svt_aom_get_intra_max_size_level(enc_mode, scs);
     pcs->dip_level  = svt_aom_get_intra_dip_level_default(enc_mode);
     pcs->fsc_level  = svt_aom_get_fsc_level_default(enc_mode);
     // Set flexible MV resolution level
@@ -6649,7 +6574,7 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
     pcs->cwp_level  = svt_aom_get_cwp_level_rtc(enc_mode);
     pcs->bawp_level = svt_aom_get_bawp_level_rtc(enc_mode);
     pcs->mrls_level = svt_aom_get_mrls_level_rtc(enc_mode);
-    pcs->intra_128_level = svt_aom_get_intra_128_level(enc_mode, input_resolution);
+    pcs->intra_max_size_level = svt_aom_get_intra_max_size_level(enc_mode, scs);
     pcs->dip_level  = svt_aom_get_intra_dip_level_rtc(enc_mode);
     pcs->fsc_level  = svt_aom_get_fsc_level_rtc(enc_mode);
     // Set flexible MV resolution level
@@ -6889,7 +6814,7 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
     pcs->cwp_level     = svt_aom_get_cwp_level_allintra(enc_mode);
     pcs->bawp_level    = svt_aom_get_bawp_level_allintra(enc_mode);
     pcs->mrls_level    = svt_aom_get_mrls_level_allintra(enc_mode);
-    pcs->intra_128_level      = svt_aom_get_intra_128_level(enc_mode, input_resolution);
+    pcs->intra_max_size_level      = svt_aom_get_intra_max_size_level(enc_mode, scs);
     pcs->dip_level     = svt_aom_get_intra_dip_level_allintra(enc_mode);
     pcs->fsc_level            = svt_aom_get_fsc_level_allintra(enc_mode);
     pcs->flex_mv_level = svt_aom_get_flex_mv_level_allintra(enc_mode);

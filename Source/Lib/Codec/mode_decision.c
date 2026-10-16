@@ -226,6 +226,20 @@ bool svt_aom_has_exact_me_block(uint32_t org_x, uint32_t org_y, BLOCK_SIZE bsize
     return width >= 32 || (enable_me_16x16 && (width == 16 || enable_me_8x8));
 }
 
+void svt_aom_set_blk_cctx_type(MACROBLOCKD* xd, int row_offset, int col_offset, CctxType cctx_type) {
+    const struct macroblockd_plane* const pd    = &xd->plane[AVM_PLANE_U];
+    const BLOCK_SIZE                      uv_bs = get_mb_plane_block_size(
+        xd, xd->mi[0], AVM_PLANE_U, pd->subsampling_x, pd->subsampling_y);
+    const TX_SIZE uv_tx = max_txsize_rect_lookup[uv_bs];
+    const int     txw   = tx_size_wide_unit[uv_tx];
+    const int     txh   = tx_size_high_unit[uv_tx];
+    for (int r = 0; r < mi_size_high[uv_bs]; r += txh) {
+        for (int c = 0; c < mi_size_wide[uv_bs]; c += txw) {
+            update_cctx_array(xd, r, c, row_offset, col_offset, uv_tx, cctx_type);
+        }
+    }
+}
+
 static void append_me_search_mv(Mv* mvs, uint8_t* count, uint8_t capacity, Mv mv) {
     for (uint8_t i = 0; i < *count; i++) {
         if (mvs[i].as_int == mv.as_int) {
@@ -504,7 +518,7 @@ SvtErrorType svt_aom_mode_decision_cand_bf_ctor(ModeDecisionCandidateBuffer* buf
     return SVT_ErrorNone;
 }
 
-SvtErrorType svt_aom_mode_decision_scratch_cand_bf_ctor(ModeDecisionCandidateBuffer* buffer_ptr, uint8_t sb_size,
+SvtErrorType svt_aom_mode_decision_scratch_cand_bf_ctor(ModeDecisionCandidateBuffer* buffer_ptr, uint16_t sb_size,
                                                         SvtBitDepth max_bitdepth) {
     PictureBufferDescInitData picture_buffer_desc_init_data;
     PictureBufferDescInitData double_width_picture_buffer_desc_init_data;
@@ -5357,8 +5371,8 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     const int              mi_col     = -xd->mb_to_left_edge / (8 * MI_SIZE);
     const int              w          = block_size_wide[bsize];
     const int              h          = block_size_high[bsize];
-    const int              sb_row     = mi_row >> scs->seq_header.sb_size_log2;
-    const int              sb_col     = mi_col >> scs->seq_header.sb_size_log2;
+    const int              sb_row     = mi_row >> pcs->ppcs->av2_cm->mib_size_log2;
+    const int              sb_col     = mi_col >> pcs->ppcs->av2_cm->mib_size_log2;
     const int              mi_width   = mi_size_wide[bsize];
     const int              mi_height  = mi_size_high[bsize];
 
@@ -5413,7 +5427,7 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     }
     Mv dv_ref = {{(int16_t)dv.as_mv.col, (int16_t)dv.as_mv.row}};
     if (dv_ref.as_int == 0) {
-        svt_aom_find_ref_dv(&dv_ref, tile, scs->seq_header.sb_mi_size, mi_row, mi_col);
+        svt_aom_find_ref_dv(&dv_ref, tile, pcs->ppcs->av2_cm->mib_size, mi_row, mi_col);
     }
 
     assert((dv_ref.x & 7) == 0);
@@ -5487,13 +5501,13 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, co
                     ibc_ctx->mv_limits.col_min = (tile->mi_col_start - mi_col) * MI_SIZE;
                     ibc_ctx->mv_limits.col_max = (tile->mi_col_end - mi_col) * MI_SIZE - w;
                     ibc_ctx->mv_limits.row_min = (tile->mi_row_start - mi_row) * MI_SIZE;
-                    ibc_ctx->mv_limits.row_max = (sb_row * scs->seq_header.sb_mi_size - mi_row) * MI_SIZE - h;
+                    ibc_ctx->mv_limits.row_max = (sb_row * pcs->ppcs->av2_cm->mib_size - mi_row) * MI_SIZE - h;
                     break;
                 case IBC_MOTION_LEFT: {
                     ibc_ctx->mv_limits.col_min = (tile->mi_col_start - mi_col) * MI_SIZE;
-                    ibc_ctx->mv_limits.col_max = (sb_col * scs->seq_header.sb_mi_size - mi_col) * MI_SIZE - w;
+                    ibc_ctx->mv_limits.col_max = (sb_col * pcs->ppcs->av2_cm->mib_size - mi_col) * MI_SIZE - w;
                     ibc_ctx->mv_limits.row_min = (tile->mi_row_start - mi_row) * MI_SIZE;
-                    int bottom_coded_mi_edge   = AOMMIN((sb_row + 1) * scs->seq_header.sb_mi_size, tile->mi_row_end);
+                    int bottom_coded_mi_edge   = AOMMIN((sb_row + 1) * pcs->ppcs->av2_cm->mib_size, tile->mi_row_end);
                     ibc_ctx->mv_limits.row_max = (bottom_coded_mi_edge - mi_row) * MI_SIZE - h;
                     break;
                 }
@@ -5501,8 +5515,8 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, co
                     assert(0);
                 }
             } else {
-                const int mib         = scs->seq_header.sb_mi_size;
-                const int mib_log2    = scs->seq_header.sb_size_log2;
+                const int mib         = pcs->ppcs->av2_cm->mib_size;
+                const int mib_log2    = pcs->ppcs->av2_cm->mib_size_log2;
                 const int num_left_sb = (INTRABC_BUFFER_NUM * (1 << (2 * INTRABC_BUFFER_SIZE_LOG2)) +
                                          (1 << (2 * (mib_log2 + MI_SIZE_LOG2))) - 1) >>
                     (2 * (mib_log2 + MI_SIZE_LOG2));
@@ -5934,7 +5948,7 @@ void generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContext* ctx, 
         is_intra_mode_allowed = 0;
     }
     if (is_intra_mode_allowed && ctx->intra_ctrls.enable_intra) {
-        if (pcs->intra_128_level || !coding_block_disallows_tx_partitioning(ctx->blk_geom->bsize)) {
+        if (MAX(ctx->blk_geom->bwidth, ctx->blk_geom->bheight) <= (64 << pcs->intra_max_size_level)) {
             inject_intra_candidates(pcs, ctx, &cand_total_cnt);
         }
 
@@ -6025,7 +6039,7 @@ void generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContext* ctx, 
 
     for (uint32_t cand_i = 0; cand_i < cand_total_cnt; cand_i++) {
         ModeDecisionCandidate* cand = &ctx->fast_cand_array[cand_i];
-        cand->cctx_type[0]          = CCTX_NONE;
+        memset(cand->cctx_type, CCTX_NONE, sizeof(cand->cctx_type));
         if (!is_inter_mode(cand->mbmi.mode)) {
             // Intra prediction
             if (cand->mbmi.palette_mode_info.palette_size[0] == 0 &&
