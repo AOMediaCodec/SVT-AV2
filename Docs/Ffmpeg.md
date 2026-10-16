@@ -4,13 +4,12 @@
 
 ## A Note on ffmpeg Versions
 
-Although ffmpeg has an SVT-AV2 wrapper, its functionality was severely limited
-prior to and including ffmpeg version 5.0.X. Any version starting with 5.1.0 will
-permit full SVT-AV2 functionality, including passing SVT-AV2 parameters directly
-via the `svtav2-params` keyword.
-
-If your ffmpeg version is 5.0.X or lower, we suggest you upgrade to a more recent version or
-use the [ffmpeg patch](../ffmpeg_plugin/README.md) included in the [SVT-AV2 repository](https://gitlab.com/AOMediaCodec/SVT-AV2/-/tree/master/ffmpeg_plugin).
+Upstream ffmpeg does not include an SVT-AV2 wrapper yet. Apply the
+[ffmpeg patches](../ffmpeg_plugin/README.md) included in the
+[SVT-AV2 repository](https://github.com/AOMediaCodec/SVT-AV2/tree/master/ffmpeg_plugin)
+to ffmpeg n9.0 and configure with `--enable-libsvtav2` to get the `libsvtav2`
+encoder, including passing SVT-AV2 parameters directly via the `svtav2-params`
+keyword.
 
 ## Most Common Options
 
