@@ -28,6 +28,14 @@ static INLINE uint16_t recon_sample(const uint8_t* plane, uint32_t stride, uint3
     return hbd ? ((const uint16_t*)plane)[(size_t)y * stride + x] : plane[(size_t)y * stride + x];
 }
 
+// Whether the luma TX of this block has more than one TX unit: either TXS split it, or it's a block
+// larger than 64 (which always has multiple 64x64 TX units with no signaled partition).
+static INLINE bool has_tx_part(const MACROBLOCKD* xd) {
+    const MB_MODE_INFO* const mbmi = xd->mi[0];
+    return mbmi->tx_partition_type[0] != TX_PARTITION_NONE ||
+        coding_block_disallows_tx_partitioning(mbmi->sb_type[PLANE_TYPE_Y]);
+}
+
 SvtErrorType svt_av2_intra_prediction(uint8_t hbd_md, struct ModeDecisionContext* ctx, PictureControlSet* pcs,
                                       ModeDecisionCandidateBuffer* cand_bf);
 struct AV2Common;
@@ -37,11 +45,6 @@ void         svt2_build_av2_intra_prediction(struct ModeDecisionContext* ctx, st
 void svt_av2_copy_recon_neighbors(struct ModeDecisionContext* ctx, int plane, int blk_org_x, int blk_org_y, int bwidth,
                                   int bheight, uint16_t* top_neigh_array, uint16_t* left_neigh_array);
 void svt_av2_copy_interintra_neighbors(struct ModeDecisionContext* ctx, const struct AV2Common* cm, MACROBLOCKD* xd);
-
-static INLINE bool intra_with_txs_part(const MACROBLOCKD* xd) {
-    const MB_MODE_INFO* const mbmi = xd->mi[0];
-    return !is_inter_block(mbmi, xd->tree_type) && mbmi->tx_partition_type[0] != TX_PARTITION_NONE;
-}
 
 void svt_aom_intra_win_stage_luma(struct ModeDecisionContext* ctx);
 

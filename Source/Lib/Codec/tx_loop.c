@@ -1612,8 +1612,7 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
         // valid. Mark it as invalid so the next av2_full_loop_core() call restores it from cand_bf->pred.
         // A TX partition leaves the per-sub-TX reconstruction there even with no coefficients, which is not the
         // TX_NONE based prediction.
-        const bool luma_has_tx_part = !is_inter &&
-            (intra_with_txs_part(xd) || coding_block_disallows_tx_partitioning(xd->mi[0]->sb_type[PLANE_TYPE_Y]));
+        const bool luma_has_tx_part = !is_inter && has_tx_part(xd);
         cand_bf->valid_luma_pred    = (cand_bf->y_has_coeff || luma_has_tx_part) ? 0 : 1;
 
         if (ctx->has_uv && ctx->cctx_ctrls.enabled && is_cctx_allowed(pcs->ppcs->av2_cm, xd)) {
