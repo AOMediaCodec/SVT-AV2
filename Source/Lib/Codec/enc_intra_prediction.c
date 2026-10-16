@@ -324,6 +324,8 @@ static void build_luma_pred_above_64(ModeDecisionContext* ctx, const AV2_COMMON*
     uint16_t* const win_org = ctx->intra_win_luma + (size_t)INTRA_WIN_ORIGIN_Y * win_stride + INTRA_WIN_ORIGIN_X;
     pd->dst.buf             = win_org;
     pd->dst.stride          = win_stride;
+    /* Ensure predictor dispatch tables are initialised (lazy, idempotent). */
+    av2_init_intra_predictors();
     intra_model_yrd(cm, ctx->av2x, bsize);
     const int wtxb                                 = get_tx_partition_idx(xd->mi[0], AVM_PLANE_Y);
     cand_bf->cand->mbmi.is_wide_angle[0][wtxb]     = xd->mi[0]->is_wide_angle[0][wtxb];
