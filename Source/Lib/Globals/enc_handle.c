@@ -4251,12 +4251,40 @@ static void copy_api_from_app(SequenceControlSet* scs, SvtAv2EncConfiguration* c
     scs->subsampling_y     = (scs->chroma_format_idc >= SVT_YUV422 ? 0 : 1);
     // Force screen-content detection OFF when allintra
     const bool allintra = scs->allintra;
-
-    if (allintra && config_struct->screen_content_mode > 1) {
-        scs->static_config.screen_content_mode = 0;
-        SVT_WARN("Screen-content detection is disabled for all-intra coding; forcing NSC path\n");
+    const bool rtc      = scs->static_config.rtc;
+    if (allintra) {
+        if (config_struct->screen_content_mode <= 1) {
+            scs->static_config.screen_content_mode = config_struct->screen_content_mode;
+        } else if (scs->static_config.enc_mode <= ENC_M7) {
+            scs->static_config.screen_content_mode = 3;
+        } else {
+            scs->static_config.screen_content_mode = 0;
+            SVT_WARN(
+                "Screen-content detection and tools are disabled for all-intra coding at M8 and above; forcing NSC "
+                "path\n");
+        }
+    } else if (rtc) {
+        if (config_struct->screen_content_mode <= 1 && scs->static_config.enc_mode <= ENC_M8) {
+            scs->static_config.screen_content_mode = config_struct->screen_content_mode;
+        } else if (scs->static_config.enc_mode <= ENC_M8) {
+            scs->static_config.screen_content_mode = 3;
+        } else {
+            scs->static_config.screen_content_mode = 0;
+            SVT_WARN(
+                "Screen-content detection and tools are disabled for RTC mode coding at M9 and above; forcing NSC "
+                "path\n");
+        }
     } else {
-        scs->static_config.screen_content_mode = config_struct->screen_content_mode;
+        if (config_struct->screen_content_mode <= 1 && scs->static_config.enc_mode <= ENC_M8) {
+            scs->static_config.screen_content_mode = config_struct->screen_content_mode;
+        } else if (scs->static_config.enc_mode <= ENC_M8) {
+            scs->static_config.screen_content_mode = 3;
+        } else {
+            scs->static_config.screen_content_mode = 0;
+            SVT_WARN(
+                "Screen-content detection and tools are disabled for RA mode coding at M9 and above; forcing NSC "
+                "path\n");
+        }
     }
     // Annex A parameters
     scs->static_config.profile     = config_struct->profile;
