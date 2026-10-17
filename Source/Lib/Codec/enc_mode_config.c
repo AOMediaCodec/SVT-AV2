@@ -3207,7 +3207,7 @@ uint8_t svt_aom_get_cwp_level_allintra(EncMode enc_mode) {
     return cwp_level;
 }
 
-uint8_t svt_aom_get_tip_level(EncMode enc_mode, int32_t qp, uint32_t encoder_bit_depth, uint8_t seq_qp_mod) {
+uint8_t svt_aom_get_tip_level(const SequenceControlSet* scs, EncMode enc_mode) {
     uint8_t tip_level = 0;
     if (enc_mode <= ENC_M2) {
         tip_level = 2;
@@ -3215,7 +3215,8 @@ uint8_t svt_aom_get_tip_level(EncMode enc_mode, int32_t qp, uint32_t encoder_bit
         tip_level = 3;
     }
     // QP-banding
-    if (seq_qp_mod && enc_mode <= ENC_M0 && qp >= 210 + svt_av2_get_qindex_bit_depth_offset(encoder_bit_depth)) {
+    if (tip_level && scs->seq_qp_mod && enc_mode <= ENC_M0 &&
+        scs->static_config.qp >= 210 + svt_av2_get_qindex_bit_depth_offset(scs->static_config.encoder_bit_depth)) {
         tip_level = 1;
     }
     return tip_level;
@@ -3255,7 +3256,7 @@ void set_tip_ctrls(TipCtrls* ctrls, uint8_t tip_level) {
         ctrls->hole_fill          = 1;
         ctrls->newmv_search_range = 4;
         ctrls->tip_refinemv       = 1;
-        ctrls->output_early_term_margin = -1;
+        ctrls->output_early_term_margin = 20;
         ctrls->unit_memo                = 1;
         ctrls->part_breakout            = 1;
         break;
@@ -5368,7 +5369,7 @@ int get_partition_level_allintra(EncMode enc_mode) {
     return part_level;
 }
 
-void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
+void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level, const TipCtrls* tip_ctrls) {
     switch (partition_level) {
     case 0:
         ctrls->use_sq_only                   = 1;
@@ -5567,6 +5568,11 @@ void set_partition_ctrls(PartitionCtrls* ctrls, uint8_t partition_level) {
     if (ctrls->use_sq_only) {
         ctrls->H_vs_V_split_rate_th = 0;
     }
+    // TIP levels without partition breakouts (tip_ctrls is NULL when only the partition shapes are needed)
+    if (tip_ctrls && tip_ctrls->enabled && !tip_ctrls->part_breakout) {
+        ctrls->skip_breakout                 = 0;
+        ctrls->part_rate_vs_none_rate_th_tip = 0;
+    }
 #if DISALLOW_4X4
     ctrls->enable_4xN_blocks = 0;
 #endif
@@ -5591,11 +5597,9 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
 
     int part_level = get_partition_level_default(enc_mode, sq_qp, encoder_bit_depth, pcs->scs->seq_qp_mod);
 
-    set_partition_ctrls(&ctx->part_ctrls, pd_pass == PD_PASS_0 ? (part_level ? MAX(part_level, 5) : 0) : part_level);
-    if (pcs->scs->tip_ctrls.enabled && !pcs->scs->tip_ctrls.part_breakout) {
-        ctx->part_ctrls.skip_breakout                 = 0;
-        ctx->part_ctrls.part_rate_vs_none_rate_th_tip = 0;
-    }
+    set_partition_ctrls(&ctx->part_ctrls,
+                        pd_pass == PD_PASS_0 ? (part_level ? MAX(part_level, 5) : 0) : part_level,
+                        &pcs->scs->tip_ctrls);
     set_intra_uneven_4way_recur_depth(pcs, ctx);
     svt_aom_set_nic_controls(ctx, pd_pass == PD_PASS_0 ? 11 : pcs->nic_level);
 
@@ -5699,7 +5703,9 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
 
     int part_level = get_partition_level_rtc(enc_mode);
 
-    set_partition_ctrls(&ctx->part_ctrls, pd_pass == PD_PASS_0 ? (part_level ? MAX(part_level, 5) : 0) : part_level);
+    set_partition_ctrls(&ctx->part_ctrls,
+                        pd_pass == PD_PASS_0 ? (part_level ? MAX(part_level, 5) : 0) : part_level,
+                        &pcs->scs->tip_ctrls);
     set_intra_uneven_4way_recur_depth(pcs, ctx);
     svt_aom_set_nic_controls(ctx, pd_pass == PD_PASS_0 ? 11 : pcs->nic_level);
 
@@ -5800,7 +5806,9 @@ void svt_aom_sig_deriv_enc_dec_allintra(PictureControlSet* pcs, ModeDecisionCont
 
     int part_level = get_partition_level_allintra(enc_mode);
 
-    set_partition_ctrls(&ctx->part_ctrls, pd_pass == PD_PASS_0 ? (part_level ? MAX(part_level, 5) : 0) : part_level);
+    set_partition_ctrls(&ctx->part_ctrls,
+                        pd_pass == PD_PASS_0 ? (part_level ? MAX(part_level, 5) : 0) : part_level,
+                        &pcs->scs->tip_ctrls);
     set_intra_uneven_4way_recur_depth(pcs, ctx);
     ctx->max_refs = INTER_REFS_PER_FRAME;
     svt_aom_set_nic_controls(ctx, pd_pass == PD_PASS_0 ? 11 : pcs->nic_level);
