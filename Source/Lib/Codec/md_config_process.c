@@ -374,7 +374,7 @@ static void generate_ibc_data(PictureControlSet* pcs) {
                                                                     pcs->scs->static_config.encoder_bit_depth,
                                                                     pcs->scs->seq_qp_mod);
     PartitionCtrls part_ctrls  = {0};
-    set_partition_ctrls(&part_ctrls, part_lvl);
+    set_partition_ctrls(&part_ctrls, part_lvl, NULL);
     const uint8_t enable_4x4 = part_ctrls.enable_4xN_blocks;
 
     // --- AVM IBC hash dictionary (24-bit CRC). ---

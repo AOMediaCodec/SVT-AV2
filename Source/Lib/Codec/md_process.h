@@ -542,7 +542,8 @@ typedef struct WmCtrls {
     uint8_t six_param_winner_min_pyr;
     // Same as six_param_winner_min_pyr, for four-param WARP_DELTA cands
     uint8_t four_param_winner_min_pyr;
-    // Max number of MDS0 survivors that get the deferred delta search
+    // Max number of MDS0 survivors that get the deferred delta search; only used when six_param_winner_min_pyr or
+    // four_param_winner_min_pyr is set
     uint8_t max_winner_cands;
 } WmCtrls;
 

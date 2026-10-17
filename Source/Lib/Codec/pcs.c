@@ -437,7 +437,7 @@ SvtErrorType pcs_update_param(PictureControlSet* pcs, int8_t enc_mode) {
         }
     }
     pcs->mi_stride = picture_sb_w * (scs->sb_size >> MI_SIZE_LOG2);
-    if (svt_aom_get_tip_level(enc_mode, scs->static_config.qp, scs->static_config.encoder_bit_depth, scs->seq_qp_mod)) {
+    if (svt_aom_get_tip_level(scs, enc_mode)) {
         avm_realloc_tip_frame_buffer(&pcs->tip_frame.buf,
                                      scs->max_input_luma_width,
                                      scs->max_input_luma_height,
@@ -571,7 +571,7 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
                    : rtc_tune ? get_partition_level_rtc(init_data_ptr->enc_mode)
                               : get_partition_level_default(init_data_ptr->enc_mode, 0, init_data_ptr->bit_depth, 0);
     PartitionCtrls part_ctrls = {0};
-    set_partition_ctrls(&part_ctrls, part_lvl);
+    set_partition_ctrls(&part_ctrls, part_lvl, NULL);
 
     // The active mode can change after construction, so allocate for the maximum 4xN partition capacity.
     object_ptr->sb_final_blk_arr_stride = init_data_ptr->sb_size == 128 ? 1024 : 256;
