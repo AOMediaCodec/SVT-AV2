@@ -1100,7 +1100,7 @@ void av2_fwd_stxfm(struct macroblock_plane* p, tran_low_t* coeff, TxfmParam* txf
         const int st_size_class = (width == 8 && height == 8 && txfm_param->primary_tx_type == DCT_DCT) ? 1
             : (width >= 8 && height >= 8) ? (txfm_param->primary_tx_type == DCT_DCT ? 2 : 3)
                                           : 0;
-        tran_low_t buf1[32]      = {0};
+        tran_low_t buf1[IST_8x8_HEIGHT] = {0};
         fwd_stxfm(p->ist_input_buf[ist_slot_idx], buf1, mode_t, stx_type - 1, st_size_class, txfm_param->bd);
         const int reduced_height = (st_size_class == 0) ? IST_4x4_HEIGHT
             : (st_size_class == 1)                      ? IST_8x8_HEIGHT_RED
