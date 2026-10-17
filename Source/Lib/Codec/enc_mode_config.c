@@ -3205,12 +3205,16 @@ uint8_t svt_aom_get_cwp_level_allintra(EncMode enc_mode) {
     return cwp_level;
 }
 
-uint8_t svt_aom_get_tip_level(EncMode enc_mode) {
+uint8_t svt_aom_get_tip_level(EncMode enc_mode, int32_t qp, uint32_t encoder_bit_depth, uint8_t seq_qp_mod) {
     uint8_t tip_level = 0;
     if (enc_mode <= ENC_M2) {
-        tip_level = 1;
-    } else {
         tip_level = 2;
+    } else {
+        tip_level = 3;
+    }
+    // QP-banding
+    if (seq_qp_mod && enc_mode <= ENC_M0 && qp >= 210 + svt_av2_get_qindex_bit_depth_offset(encoder_bit_depth)) {
+        tip_level = 1;
     }
     return tip_level;
 }
@@ -3224,22 +3228,34 @@ void set_tip_ctrls(TipCtrls* ctrls, uint8_t tip_level) {
         ctrls->tip_refinemv       = 0;
         ctrls->output_early_term_margin = -1;
         ctrls->unit_memo                = 0;
+        ctrls->part_breakout            = 0;
         break;
     case 1:
+        ctrls->enabled                  = 1;
+        ctrls->hole_fill                = 1;
+        ctrls->newmv_search_range       = INT_MAX;
+        ctrls->tip_refinemv             = 1;
+        ctrls->output_early_term_margin = -1;
+        ctrls->unit_memo                = 1;
+        ctrls->part_breakout            = 0;
+        break;
+    case 2:
         ctrls->enabled            = 1;
         ctrls->hole_fill          = 1;
         ctrls->newmv_search_range = 4;
         ctrls->tip_refinemv       = 1;
         ctrls->output_early_term_margin = 20;
         ctrls->unit_memo                = 1;
+        ctrls->part_breakout            = 1;
         break;
-    case 2:
+    case 3:
         ctrls->enabled            = 2;
         ctrls->hole_fill          = 1;
         ctrls->newmv_search_range = 4;
         ctrls->tip_refinemv       = 1;
         ctrls->output_early_term_margin = -1;
         ctrls->unit_memo                = 1;
+        ctrls->part_breakout            = 1;
         break;
     default:
         assert(0);
@@ -3883,7 +3899,9 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level) {
 // Get the nic_level used for each preset (to be passed to setting function: svt_aom_set_nic_controls())
 uint8_t svt_aom_get_nic_level_default(EncMode enc_mode, uint8_t is_base) {
     uint8_t nic_level;
-    if (enc_mode <= ENC_M1) {
+    if (enc_mode <= ENC_M0) {
+        nic_level = is_base ? 3 : 5;
+    } else if (enc_mode <= ENC_M1) {
         nic_level = is_base ? 4 : 6;
     } else if (enc_mode <= ENC_M2) {
         nic_level = is_base ? 5 : 8;
@@ -5554,6 +5572,10 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
     int part_level = get_partition_level_default(enc_mode, sq_qp, encoder_bit_depth, pcs->scs->seq_qp_mod);
 
     set_partition_ctrls(&ctx->part_ctrls, pd_pass == PD_PASS_0 ? (part_level ? MAX(part_level, 5) : 0) : part_level);
+    if (pcs->scs->tip_ctrls.enabled && !pcs->scs->tip_ctrls.part_breakout) {
+        ctx->part_ctrls.skip_breakout                 = 0;
+        ctx->part_ctrls.part_rate_vs_none_rate_th_tip = 0;
+    }
     set_intra_uneven_4way_recur_depth(pcs, ctx);
     svt_aom_set_nic_controls(ctx, pd_pass == PD_PASS_0 ? 11 : pcs->nic_level);
 
