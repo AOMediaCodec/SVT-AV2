@@ -104,7 +104,8 @@ void svt_aom_ccso_build_ext_rec_y(SequenceControlSet* scs, PictureControlSet* pc
     YV12_BUFFER_CONFIG luma_wrap;
     ccso_wrap_yv12(&luma_wrap, av2cm, pcs->cdef_shadow_recon, 1, mi_cols, mi_rows);
 
-    const int    ext_stride = stride + (CCSO_PADDING_SIZE << 1);
+    const int    width      = mi_cols << MI_SIZE_LOG2;
+    const int    ext_stride = width + (CCSO_PADDING_SIZE << 1);
     const int    ext_height = height + (CCSO_PADDING_SIZE << 1);
     const size_t ext_size   = sizeof(*pcs->ccso_ext_rec_y) * (size_t)ext_stride * ext_height;
     SVT_MALLOC_NO_CHECK(pcs->ccso_ext_rec_y, ext_size);
@@ -112,7 +113,7 @@ void svt_aom_ccso_build_ext_rec_y(SequenceControlSet* scs, PictureControlSet* pc
 
     const uint16_t* rec_y = pcs->cdef_shadow_recon[AVM_PLANE_Y];
     for (int r = 0; r < height; r++) {
-        for (int c = 0; c < stride; c++) {
+        for (int c = 0; c < width; c++) {
             pcs->ccso_ext_rec_y[(r + CCSO_PADDING_SIZE) * ext_stride + c + CCSO_PADDING_SIZE] = rec_y[r * stride + c];
         }
     }

@@ -1006,8 +1006,16 @@ int get_mv_diff_cost(const AV2_COMMON* const cm, MACROBLOCKD* const xd, const MB
         mbmi->mode == NEW_NEARMV || mbmi->mode == NEW_NEARMV_OPTFLOW ||
         (is_joint_mvd_coding_mode(mbmi->mode) && jmvd_base_ref_list == 0)) {
         // Get the ref_mv and compute the MV diff rate for the first ref
-        const int ref_mv_idx = get_ref_mv_idx(mbmi, 0);
-        int_mv    ref_mv     = av2_get_ref_mv_from_stack(0, mbmi->ref_frame, ref_mv_idx, /*x->mbmi_ext*/ xd, mbmi);
+        int_mv ref_mv;
+        if (mbmi->mode == WARPMV) {
+            // WARPMV codes its MVD against the MV of the warp reference model (as pack_inter_mode_mvs())
+            const WarpedMotionParams ref_warp_model =
+                xd->warp_param_stack[av2_ref_frame_type(mbmi->ref_frame)][mbmi->warp_ref_idx].wm_params;
+            ref_mv = get_mv_from_wrl(
+                xd, &ref_warp_model, mbmi->pb_mv_precision, mbmi->sb_type[PLANE_TYPE_Y], xd->mi_col, xd->mi_row);
+        } else {
+            ref_mv = av2_get_ref_mv_from_stack(0, mbmi->ref_frame, get_ref_mv_idx(mbmi, 0), /*x->mbmi_ext*/ xd, mbmi);
+        }
         rate += av2_mv_bit_cost(&mbmi->mv[0].as_mv,
                                 &ref_mv.as_mv,
                                 mbmi->pb_mv_precision,
