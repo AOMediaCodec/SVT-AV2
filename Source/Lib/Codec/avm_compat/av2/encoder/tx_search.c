@@ -2425,7 +2425,8 @@ static AVM_FORCE_INLINE void evaluate_tx_candidate(
     int skip_trellis, int skip_trellis_in, int *skip_trellis_based_on_satd,
     int *coeffs_available, bool *eob_found, int64_t *best_rd,
     RD_STATS *best_rd_stats, TX_TYPE *best_tx_type, uint8_t *best_txb_ctx,
-    uint16_t *best_eob, tran_low_t **best_dqcoeff, bool *early_term) {
+    uint16_t *best_eob, tran_low_t **best_dqcoeff, bool *early_term,
+    int *ist_buf_filled) {
   const AV2_COMMON *const cm = ctx->cm;
   MACROBLOCK *const x = ctx->x;
   MACROBLOCKD *const xd = &x->e_mbd;
@@ -2451,7 +2452,7 @@ static AVM_FORCE_INLINE void evaluate_tx_candidate(
       /*tx_sf->prune_tx_rd_eval_sec_tx_sse*/ false ? &sec_tx_sse_to_be_coded : NULL;
   if (!ctx->dc_only_blk)
     av2_xform(x, ctx->plane, ctx->block, ctx->blk_row, ctx->blk_col,
-              ctx->plane_bsize, txfm_param, 1, sec_tx_sse_ptr);
+              ctx->plane_bsize, txfm_param, 1, sec_tx_sse_ptr, ist_buf_filled);
   else
     av2_xform_dc_only(x, ctx->plane, ctx->block, txfm_param, ctx->per_px_mean);
   if (prune_sec_txfm_rd_eval(sec_tx_sse_to_be_coded, ctx->block_sse, *best_rd,
@@ -2918,6 +2919,7 @@ static AVM_FORCE_INLINE void evaluate_tx_candidate(
     const int max_set_id =
         get_ist_max_set_id(skip_stx, is_inter, txw, txh, primary_tx_type);
     assert(max_set_id < IST_SET_SIZE);
+    int ist_buf_filled[IST_INPUT_BUF_SLOTS] = { 0 };
 
     // Primary transform search (stx = 0).
     txfm_param.sec_tx_set_idx = 0;
@@ -2927,7 +2929,8 @@ static AVM_FORCE_INLINE void evaluate_tx_candidate(
                           &quant_param, skip_trellis, skip_trellis_in,
                           skip_trellis_based_on_satd, coeffs_available,
                           &eob_found, &best_rd, best_rd_stats, &best_tx_type,
-                          &best_txb_ctx, &best_eob, &best_dqcoeff, &skip_idx);
+                          &best_txb_ctx, &best_eob, &best_dqcoeff, &skip_idx,
+                          ist_buf_filled);
     if (skip_idx) break;
 
     // Only the DCT_DCT primary trial (stx == 0) can set eob_found, so it
@@ -2958,7 +2961,8 @@ static AVM_FORCE_INLINE void evaluate_tx_candidate(
             &ctx, primary_tx_type, stx, stx_set, &txfm_param, &quant_param,
             skip_trellis, skip_trellis_in, skip_trellis_based_on_satd,
             coeffs_available, &eob_found, &best_rd, best_rd_stats,
-            &best_tx_type, &best_txb_ctx, &best_eob, &best_dqcoeff, &skip_idx);
+            &best_tx_type, &best_txb_ctx, &best_eob, &best_dqcoeff, &skip_idx,
+            ist_buf_filled);
       }
     }
     if (skip_idx) break;
@@ -3048,9 +3052,9 @@ static void search_cctx_type(const AV2_COMMON *cm /*const AV2_COMP *cpi*/, MACRO
 
   if (!uv_coeffs_available) {
     av2_xform(x, AVM_PLANE_U, block, blk_row, blk_col, plane_bsize, &txfm_param,
-              0, NULL);
+              0, NULL, NULL);
     av2_xform(x, AVM_PLANE_V, block, blk_row, blk_col, plane_bsize, &txfm_param,
-              0, NULL);
+              0, NULL, NULL);
     if (av2_use_qmatrix(&cm->quant_params, xd, mbmi->segment_id))
       av2_setup_qmatrix(&cm->quant_params, xd, AVM_PLANE_U, tx_size,
                         tx_type.primary_tx, &quant_param);

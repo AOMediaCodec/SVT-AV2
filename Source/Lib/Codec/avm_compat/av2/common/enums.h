@@ -399,6 +399,9 @@ enum {
 #define IST_8x8_HEIGHT_MAX 32
 #define IST_8x8_HEIGHT 32
 #define IST_ADST_NZ_CNT 20
+// Number of distinct IST input buffer slots; values in coeff8x8_mapping_idx
+// are always in [0, IST_INPUT_BUF_SLOTS - 1].
+#define IST_INPUT_BUF_SLOTS 3
 
 #define STX_SYNTAX_DEBUG 0
 #define STX_COEFF_DEBUG 0

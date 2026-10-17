@@ -21,7 +21,9 @@ extern "C" {
 
 void av2_fwd_txfm(const int16_t* src_diff, tran_low_t* coeff, int diff_stride, TxfmParam* txfm_param);
 
-void av2_fwd_stxfm(tran_low_t* coeff, TxfmParam* txfm_param, int64_t* sec_tx_sse);
+struct macroblock_plane;
+void av2_fwd_stxfm(struct macroblock_plane* p, tran_low_t* coeff, TxfmParam* txfm_param, int64_t* sec_tx_sse,
+                   int* ist_buf_filled);
 
 #ifdef __cplusplus
 } // extern "C"
