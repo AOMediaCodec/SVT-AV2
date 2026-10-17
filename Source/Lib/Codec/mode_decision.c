@@ -2519,7 +2519,7 @@ static void av2_inject_tip_new_candidates(PictureControlSet* pcs, ModeDecisionCo
 
         av2_single_motion_search(
             cm,
-            svt_get_avm_search_sites(ctx->av2_search_sites, &ctx->av2_search_sites_stride, src_struct.stride),
+            svt_get_avm_search_sites(ctx->av2_search_sites, &ctx->av2_search_sites_stride, xd->plane[0].pre[0].stride),
             ctx->av2x,
             bsize,
             0,
@@ -3714,6 +3714,9 @@ static void av2_inject_warp_candidates(PictureControlSet* pcs, ModeDecisionConte
 
         int max_warp_ref_idx = xd->valid_num_warp_candidates[rf[0]];
         for (int warp_ref_idx = 0; warp_ref_idx < max_warp_ref_idx; warp_ref_idx++) {
+            if (xd->warp_param_stack[rf[0]][warp_ref_idx].proj_type == PROJ_DEFAULT) {
+                continue;
+            }
             const int mvd_refs = ctx->wm_ctrls.warpmv_mvd_refs;
             for (int mvd_flag = 0; mvd_flag < 1 + (warp_ref_idx < mvd_refs); mvd_flag++) {
                 ModeDecisionCandidate* cand = &cand_array[cand_idx];
@@ -3739,6 +3742,7 @@ static void av2_inject_warp_candidates(PictureControlSet* pcs, ModeDecisionConte
                 cand->mbmi.warp_ref_idx              = warp_ref_idx;
                 cand->mbmi.six_param_warp_model_flag = 0;
                 if (mvd_flag && !allow_warpmv_with_mvd_coding(cm, &cand->mbmi)) {
+                    RESTORE_MI(xd->mi[0], mi0org);
                     continue;
                 }
                 cand->mbmi.warpmv_with_mvd_flag = mvd_flag;
@@ -3757,6 +3761,7 @@ static void av2_inject_warp_candidates(PictureControlSet* pcs, ModeDecisionConte
                     xd->mi_row);
 
                 if (!is_warp_candidate_inside_of_frame(cm, xd, cand->mbmi.mv[0])) {
+                    RESTORE_MI(xd->mi[0], mi0org);
                     continue;
                 }
 
@@ -3774,6 +3779,7 @@ static void av2_inject_warp_candidates(PictureControlSet* pcs, ModeDecisionConte
                         if (!svt2_setup_subpel_ms_params(
                                 pcs, ctx, cand, &refmv.as_mv, bsize, &ms_params, &src_struct)) {
                             cand->mbmi.warpmv_with_mvd_flag = 0;
+                            RESTORE_MI(xd->mi[0], mi0org);
                             continue;
                         }
                         if (ctx->wm_ctrls.warpmv_mvd_fullpel) {
@@ -3784,7 +3790,7 @@ static void av2_inject_warp_candidates(PictureControlSet* pcs, ModeDecisionConte
                             av2_single_motion_search(
                                 cm,
                                 svt_get_avm_search_sites(
-                                    ctx->av2_search_sites, &ctx->av2_search_sites_stride, src_struct.stride),
+                                    ctx->av2_search_sites, &ctx->av2_search_sites_stride, xd->plane[0].pre[0].stride),
                                 ctx->av2x,
                                 bsize,
                                 0,
@@ -3802,6 +3808,7 @@ static void av2_inject_warp_candidates(PictureControlSet* pcs, ModeDecisionConte
                                                                      ctx->wm_ctrls.warp_search_method,
                                                                      ctx->wm_ctrls.refinement_iterations)) {
                             cand->mbmi.warpmv_with_mvd_flag = 0;
+                            RESTORE_MI(xd->mi[0], mi0org);
                             continue;
                         }
                         to_inj_mv.x                 = cand->mbmi.mv[0].as_mv.col;
