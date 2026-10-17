@@ -127,6 +127,8 @@ typedef struct TipCtrls {
     int8_t output_early_term_margin;
     // Memoize TIP unit predictions within a superblock; does not change the output
     uint8_t unit_memo;
+    // TIP partition breakouts (part_ctrls skip_breakout / part_rate_vs_none_rate_th_tip): 0 off, 1 as set by the partition level
+    uint8_t part_breakout;
 } TipCtrls;
 
 typedef struct OpflCtrls {

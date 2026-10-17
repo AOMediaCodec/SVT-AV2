@@ -3542,6 +3542,18 @@ void set_qp_based_th_scaling_ctrls_default(SequenceControlSet* scs) {
         qp_ctrls->pme_qp_based_th_scaling          = 0;
         qp_ctrls->txt_qp_based_th_scaling          = 0;
         qp_ctrls->cap_max_size_qp_based_th_scaling = 1;
+    } else if (enc_mode <= ENC_M0) {
+        qp_ctrls->tf_me_qp_based_th_scaling        = 1;
+        qp_ctrls->tf_ref_qp_based_th_scaling       = 1;
+        qp_ctrls->depths_qp_based_th_scaling       = 1;
+        qp_ctrls->hme_qp_based_th_scaling          = 1;
+        qp_ctrls->me_qp_based_th_scaling           = 1;
+        qp_ctrls->nsq_qp_based_th_scaling          = 1;
+        qp_ctrls->nic_max_qp_based_th_scaling      = 1;
+        qp_ctrls->nic_pruning_qp_based_th_scaling  = 0;
+        qp_ctrls->pme_qp_based_th_scaling          = 1;
+        qp_ctrls->txt_qp_based_th_scaling          = 1;
+        qp_ctrls->cap_max_size_qp_based_th_scaling = 1;
     } else {
         qp_ctrls->tf_me_qp_based_th_scaling        = 1;
         qp_ctrls->tf_ref_qp_based_th_scaling       = 1;
@@ -3917,7 +3929,10 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
     }
     //mrp_level = 1;
     set_mrp_ctrl(scs, mrp_level);
-    set_tip_ctrls(&scs->tip_ctrls, svt_aom_get_tip_level(scs->static_config.enc_mode));
+    set_tip_ctrls(
+        &scs->tip_ctrls,
+        svt_aom_get_tip_level(
+            scs->static_config.enc_mode, scs->static_config.qp, scs->static_config.encoder_bit_depth, scs->seq_qp_mod));
     set_opfl_ctrls(&scs->opfl_ctrls, svt_aom_get_opfl_level(scs->static_config.enc_mode));
     set_refinemv_ctrls(&scs->refinemv_ctrls, svt_aom_get_refinemv_level(scs->static_config.enc_mode));
     set_mvd_sign_derive_ctrls(&scs->mvd_sign_derive_ctrls,
