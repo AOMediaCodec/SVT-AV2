@@ -40,6 +40,11 @@ typedef struct macroblock_plane {
     DECLARE_ALIGNED(32, int16_t, src_diff[MAX_SB_SQUARE]);
     //! Temporary buffer for primary transform coeffs
     DECLARE_ALIGNED(32, int32_t, temp_coeff[4096]);
+    //! Pre-reordered IST input buffer; one slot per unique coeff8x8_mapping_idx
+    //! value (IST_INPUT_BUF_SLOTS slots), cached across the STX kernel search
+    //! loop to avoid redundant coefficient reordering for kernels sharing the
+    //! same mapping.
+    DECLARE_ALIGNED(32, int32_t, ist_input_buf[IST_INPUT_BUF_SLOTS][IST_8x8_WIDTH]);
     //! Dequantized coefficients
     tran_low_t* dqcoeff;
     //! Quantized coefficients
