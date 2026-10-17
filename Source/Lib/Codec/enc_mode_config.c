@@ -3158,23 +3158,25 @@ uint8_t svt_aom_set_chroma_controls(ModeDecisionContext* ctx, uint8_t uv_level) 
     return uv_mode;
 }
 
-#define MAX_WARP_LVL 5
+#define MAX_WARP_LVL 6
 
 uint8_t svt_aom_get_wm_level_default(EncMode enc_mode, uint8_t is_not_last_layer, int32_t qp,
                                      uint32_t encoder_bit_depth, uint8_t seq_qp_mod) {
     uint8_t wm_level;
     if (enc_mode <= ENC_MR) {
         wm_level = 1;
-    } else if (enc_mode <= ENC_M1) {
+    } else if (enc_mode <= ENC_M0) {
         wm_level = 2;
+    } else if (enc_mode <= ENC_M1) {
+        wm_level = 3;
     } else if (enc_mode <= ENC_M3) {
-        wm_level = is_not_last_layer ? 3 : 0;
+        wm_level = is_not_last_layer ? 4 : 0;
     } else {
         wm_level = 0;
     }
     // QP-banding
     if (seq_qp_mod && !(enc_mode <= ENC_MR) && qp <= 120 + svt_av2_get_qindex_bit_depth_offset(encoder_bit_depth)) {
-        wm_level = wm_level ? MAX(4, wm_level) : wm_level;
+        wm_level = wm_level ? MAX(5, wm_level) : wm_level;
     }
     return wm_level;
 }
@@ -3824,6 +3826,24 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level) {
         wm_ctrls->warp_newmv                           = 1;
         wm_ctrls->warp_causal                          = 1;
         wm_ctrls->warp_newmv_delta                     = 1;
+        wm_ctrls->warp_extend                          = 1;
+        wm_ctrls->refinement_iterations                = 8;
+        wm_ctrls->warp_search_method                   = WARP_SEARCH_DIAMOND;
+        wm_ctrls->warpmv_mvd_refs                      = 1;
+        wm_ctrls->warpmv_mvd_fullpel                   = 1;
+        wm_ctrls->six_param_warp_delta                 = 1;
+        wm_ctrls->fast_warp_delta_decoupled_search     = 0;
+        wm_ctrls->early_term_warp_delta_refine_th_perc = 95;
+        wm_ctrls->six_param_winner_min_pyr             = 3;
+        wm_ctrls->four_param_winner_min_pyr            = 4;
+        wm_ctrls->max_winner_cands                     = 6;
+        break;
+    case 3:
+        wm_ctrls->enabled                              = 1;
+        wm_ctrls->warpmv                               = 1;
+        wm_ctrls->warp_newmv                           = 1;
+        wm_ctrls->warp_causal                          = 1;
+        wm_ctrls->warp_newmv_delta                     = 1;
         wm_ctrls->warp_extend                          = 0;
         wm_ctrls->refinement_iterations                = 8;
         wm_ctrls->warp_search_method                   = WARP_SEARCH_DIAMOND;
@@ -3836,7 +3856,7 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level) {
         wm_ctrls->four_param_winner_min_pyr            = 4;
         wm_ctrls->max_winner_cands                     = 6;
         break;
-    case 3:
+    case 4:
         wm_ctrls->enabled                              = 1;
         wm_ctrls->warpmv                               = 1;
         wm_ctrls->warp_newmv                           = 1;
@@ -3854,7 +3874,7 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level) {
         wm_ctrls->four_param_winner_min_pyr            = 0;
         wm_ctrls->max_winner_cands                     = 0;
         break;
-    case 4:
+    case 5:
         wm_ctrls->enabled                              = 1;
         wm_ctrls->warpmv                               = 1;
         wm_ctrls->warp_newmv                           = 1;
