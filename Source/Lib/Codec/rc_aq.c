@@ -300,7 +300,7 @@ int svt_av2_compute_deltaq(PictureParentControlSet* ppcs, int q, double rate_rat
     rate_factor_level rf_lvl     = svt_av2_rate_factor_levels[ppcs->update_type];
     FrameType         frame_type = (rf_lvl == KF_STD) ? KEY_FRAME : INTER_FRAME;
 
-    int deltaq = svt_av2_compute_qdelta_by_rate(rc, frame_type, q, rate_ratio_qdelta, bit_depth, ppcs->sc_class1);
+    int deltaq = svt_av2_compute_qdelta_by_rate(rc, frame_type, q, rate_ratio_qdelta, bit_depth, ppcs->sc_class5);
     deltaq     = AOMMAX(deltaq, -ppcs->cyclic_refresh.max_qdelta_perc * q / 100);
 
     if (scs->enc_ctx->rc_cfg.mode != AOM_CBR) {
@@ -574,7 +574,7 @@ void svt_aom_cyclic_refresh_init(PictureParentControlSet* ppcs) {
 
     cr->percent_refresh = 20 + rc->percent_refresh_adjustment;
 
-    if (ppcs->sc_class1) {
+    if (ppcs->sc_class5) {
         cr->percent_refresh += 5;
     }
 
@@ -617,7 +617,7 @@ void svt_aom_cyclic_refresh_init(PictureParentControlSet* ppcs) {
     // For non svc screen content, after a scene change gradually reduce
     // this boost and suppress it further if either of the previous two
     // frames overshot.
-    if (!ppcs->sc_class1) {
+    if (!ppcs->sc_class5) {
         cr->rate_ratio_qdelta = (rc->frames_since_key <
                                  4 * (1 << scs->static_config.hierarchical_levels) * 100 / cr->percent_refresh)
             ? 1.50

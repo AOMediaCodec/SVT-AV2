@@ -658,7 +658,7 @@ static void tf_set_me_hme_params_oq(MeContext* me_ctx, PictureParentControlSet* 
 ******************************************************/
 void svt_aom_sig_deriv_me(SequenceControlSet* scs, PictureParentControlSet* pcs, MeContext* me_ctx) {
     EncMode         enc_mode         = pcs->enc_mode;
-    const uint8_t   sc_class1        = pcs->sc_class1;
+    const uint8_t   sc_class5        = pcs->sc_class5;
     ResolutionRange input_resolution = scs->input_resolution;
     const bool      rtc_tune         = scs->static_config.rtc;
     const bool      is_base          = pcs->temporal_layer_index == 0;
@@ -755,7 +755,7 @@ void svt_aom_sig_deriv_me(SequenceControlSet* scs, PictureParentControlSet* pcs,
         me_ctx->prune_me_candidates_th = 65;
     }
 
-    if (sc_class1) {
+    if (sc_class5) {
         if (enc_mode <= ENC_M2) {
             me_ctx->sc_class_me_boost = 1;
         } else if (enc_mode <= ENC_M5) {
@@ -1435,7 +1435,7 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
     const uint8_t         is_base           = pcs->temporal_layer_index == 0;
     const ResolutionRange input_resolution  = pcs->input_resolution;
     const uint8_t         fast_decode       = scs->static_config.fast_decode;
-    const uint8_t         sc_class1         = pcs->sc_class1;
+    const uint8_t         sc_class5         = pcs->sc_class5;
     const uint8_t         is_not_last_layer = !pcs->is_highest_layer;
 
     UNUSED(is_base);
@@ -1446,7 +1446,7 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
     // to ensure that resources are allocated for the downsampled pictures used in HME
     pcs->enable_hme_flag        = 1;
     pcs->enable_hme_level0_flag = 1;
-    if (sc_class1) {
+    if (sc_class5) {
         if (enc_mode <= ENC_M2) {
             pcs->enable_hme_level1_flag = 1;
             pcs->enable_hme_level2_flag = 1;
@@ -1498,7 +1498,7 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
 
     // Set intra-bc level
     uint8_t intrabc_level = 0;
-    if (sc_class1) {
+    if (sc_class5) {
         if (enc_mode <= ENC_M0) {
             intrabc_level = is_islice ? 1 : (is_base ? 3 : 0);
         } else if (enc_mode <= ENC_M2) {
@@ -1521,7 +1521,7 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
         pcs->av2_cm->seq_params.enable_bawp;
 
     // Set palette level
-    if (sc_class1) {
+    if (sc_class5) {
         if (enc_mode <= ENC_M3) {
             pcs->palette_level = 1;
         } else if (enc_mode <= ENC_M9) {
@@ -1617,7 +1617,7 @@ void svt_aom_sig_deriv_multi_processes_rtc(SequenceControlSet* scs, PictureParen
     EncMode       enc_mode          = pcs->enc_mode;
     const uint8_t is_islice         = pcs->slice_type == I_SLICE;
     const uint8_t is_base           = pcs->temporal_layer_index == 0;
-    const uint8_t sc_class1         = pcs->sc_class1;
+    const uint8_t sc_class5         = pcs->sc_class5;
     const uint8_t is_not_last_layer = !pcs->is_highest_layer;
     const bool    flat_rtc          = scs->use_flat_ipp;
     // Set GM ctrls assuming resize is off for gm-pp need
@@ -1677,7 +1677,7 @@ void svt_aom_sig_deriv_multi_processes_rtc(SequenceControlSet* scs, PictureParen
         pcs->av2_cm->seq_params.enable_bawp;
 
     // Set palette level
-    if (sc_class1) {
+    if (sc_class5) {
         pcs->palette_level = is_islice ? 3 : 0;
     } else {
         pcs->palette_level = 0;
@@ -1760,14 +1760,14 @@ void svt_aom_sig_deriv_multi_processes_allintra(SequenceControlSet* scs, Picture
     EncMode               enc_mode         = pcs->enc_mode;
     const ResolutionRange input_resolution = pcs->input_resolution;
     const uint8_t         fast_decode      = scs->static_config.fast_decode;
-    const uint8_t         sc_class1        = pcs->sc_class1;
+    const uint8_t         sc_class5        = pcs->sc_class5;
 
     // Set the Multi-Pass PD level
     pcs->multi_pass_pd_level = MULTI_PASS_PD_ON;
 
     // Set intra-bc level
     uint8_t intrabc_level;
-    if (sc_class1) {
+    if (sc_class5) {
         if (enc_mode <= ENC_M0) {
             intrabc_level = 1;
         } else {
@@ -1784,7 +1784,7 @@ void svt_aom_sig_deriv_multi_processes_allintra(SequenceControlSet* scs, Picture
         pcs->av2_cm->seq_params.enable_bawp;
 
     // Set palette level
-    if (sc_class1) {
+    if (sc_class5) {
         if (enc_mode <= ENC_M5) {
             pcs->palette_level = 1;
         } else if (enc_mode <= ENC_M6) {
@@ -6276,7 +6276,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     const uint8_t            is_base            = ppcs->temporal_layer_index == 0;
     const ResolutionRange    input_resolution   = ppcs->input_resolution;
     const uint8_t            is_islice          = pcs->slice_type == I_SLICE;
-    const uint8_t            sc_class1          = ppcs->sc_class1;
+    const uint8_t            sc_class5          = ppcs->sc_class5;
     const uint8_t            fast_decode        = scs->static_config.fast_decode;
     const bool               transition_present = (ppcs->transition_present == 1);
     const bool               is_not_last_layer  = !ppcs->is_highest_layer;
@@ -6525,7 +6525,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
         pcs->pic_depth_removal_level = 0;
     } else {
         // Set depth_removal_level_controls
-        if (sc_class1) {
+        if (sc_class5) {
             if (enc_mode <= ENC_M6) {
                 pcs->pic_depth_removal_level = 0;
             } else if (enc_mode <= ENC_M9) {
