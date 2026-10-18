@@ -1349,6 +1349,7 @@ void svt_aom_full_cost(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* ca
     int64_t        recon_dist   = (int64_t)svt_aom_sse_to_8bit((uint64_t)cand_bf->full_dist << 4, ctx->hbd_md);
     int            coeff_rate   = x->svt_rdoq_rate[0] + x->svt_rdoq_rate[1] + x->svt_rdoq_rate[2];
     if (is_inter_block(mbmi, xd->tree_type)) {
+        mbmi->skip_txfm[xd->tree_type == CHROMA_PART] = 0;
         // Decide if block should be signalled as skip_txfm (send no coeffs)
         if (!xd->lossless[mbmi->segment_id]) {
             const uint64_t non_skip_cost = RDCOST(
