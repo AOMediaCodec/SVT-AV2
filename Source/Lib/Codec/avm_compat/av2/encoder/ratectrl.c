@@ -205,6 +205,8 @@ double av2_convert_qindex_to_q(int qindex, avm_bit_depth_t bit_depth) {
         return -1.0;
     }
 }
+// Note: if this AVM rate control is enabled, set cpi->is_screen_content_type
+// from the SVT-AV2 screen content decision.
 #if 0
 int av2_rc_bits_per_mb(FRAME_TYPE frame_type, int qindex,
                        double correction_factor, avm_bit_depth_t bit_depth,

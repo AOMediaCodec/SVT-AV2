@@ -172,7 +172,7 @@ static void adjust_active_best_and_worst_quality(PictureParentControlSet* ppcs, 
     // Static forced key frames Q restrictions dealt with elsewhere.
     if (!SV1_frame_is_intra_only(ppcs)) {
         int bit_depth = scs->static_config.encoder_bit_depth;
-        int qdelta    = svt_av2_frame_type_qdelta(rc, rf_level, active_worst_quality, bit_depth, ppcs->sc_class1);
+        int qdelta    = svt_av2_frame_type_qdelta(rc, rf_level, active_worst_quality, bit_depth, ppcs->sc_class5);
         active_worst_quality = AOMMAX(active_worst_quality + qdelta, active_best_quality);
     }
 
@@ -336,7 +336,7 @@ static void get_intra_q_and_bounds(PictureParentControlSet* ppcs, RATE_CONTROL* 
     } else {
         double q_adj_factor = 1.0;
         active_best_quality = get_kf_active_quality(rc, active_worst_quality, bit_depth);
-        if (ppcs->sc_class1) {
+        if (ppcs->sc_class5) {
             active_best_quality /= 2;
         }
 
