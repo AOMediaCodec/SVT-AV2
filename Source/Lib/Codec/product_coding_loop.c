@@ -1571,7 +1571,7 @@ static bool get_sb_tpl_inter_stats(PictureControlSet* pcs, ModeDecisionContext* 
             for (int j = 0; j < sb_cols; j++) {
                 tot_cnt++;
                 if (!is_intra_mode(tpl_src_stats_buffer->best_mode)) {
-                    max_ref_idx = MAX(max_ref_idx, tpl_src_stats_buffer->best_rf_idx);
+                    max_ref_idx = MAX(max_ref_idx, ppcs->ref_order_remap[tpl_src_stats_buffer->best_rf_idx]);
                     inter_cnt++;
                 }
 

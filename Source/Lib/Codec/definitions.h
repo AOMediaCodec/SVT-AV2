@@ -131,6 +131,13 @@ typedef struct TipCtrls {
     uint8_t part_breakout;
 } TipCtrls;
 
+typedef struct ImplicitRefCtrls {
+    // Skip the explicit ref indices in the frame header when the implicit ref mapping matches
+    bool enabled;
+    // Use every DPB frame as a ref, ordered by the implicit ref ranking
+    bool ranked_refs;
+} ImplicitRefCtrls;
+
 typedef struct OpflCtrls {
     // Optical-flow MV refinement: 0 off, 1 switchable per block, 2 on for all eligible compound blocks; sets
     // enable_opfl_refine (also enables TIP refinement together with tip_ctrls.tip_refinemv)

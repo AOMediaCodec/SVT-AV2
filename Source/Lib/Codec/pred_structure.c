@@ -9,6 +9,7 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
+#include <limits.h>
 #include <stdlib.h>
 
 #include "pred_structure.h"
@@ -741,4 +742,146 @@ SvtErrorType svt_aom_prediction_structure_group_ctor(PredictionStructureGroup* p
         }
     }
     return SVT_ErrorNone;
+}
+
+#define IMPLICIT_REF_DIST_WEIGHT_BITS 6
+#define IMPLICIT_REF_DECAY_DIST_CAP 6
+
+// Score of the temporal distance when all references are in the past
+static const int implicit_ref_decay_dist_score[IMPLICIT_REF_DECAY_DIST_CAP + 1] = {0, 64, 96, 112, 120, 124, 126};
+
+typedef struct ImplicitRefScore {
+    int slot;
+    int score;
+    int distance;
+    int disp_order;
+    int base_q_idx;
+} ImplicitRefScore;
+
+// Pick the ref left out when there are more than 7 (AVM get_unmapped_ref)
+static int get_unranked_ref(const ImplicitRefScore* scores, int n_scores) {
+    int min_q = INT_MAX;
+    int max_q = INT_MIN;
+    for (int i = 0; i < n_scores; i++) {
+        min_q = MIN(min_q, scores[i].base_q_idx);
+        max_q = MAX(max_q, scores[i].base_q_idx);
+    }
+    const int q_thresh = (max_q + min_q + 1) / 2;
+
+    int unranked_past   = -1;
+    int unranked_future = -1;
+    int max_past_dist   = 0;
+    int max_future_dist = 0;
+    int n_past          = 0;
+    int n_future        = 0;
+    for (int i = 0; i < n_scores; i++) {
+        if (scores[i].base_q_idx < q_thresh) {
+            continue;
+        }
+        const int dist = scores[i].distance;
+        if (dist > 0) {
+            if (dist > max_past_dist) {
+                max_past_dist = dist;
+                unranked_past = i;
+            }
+            n_past++;
+        } else if (dist < 0) {
+            if (-dist > max_future_dist) {
+                max_future_dist = -dist;
+                unranked_future = i;
+            }
+            n_future++;
+        }
+    }
+    if (n_past > n_future) {
+        return unranked_past;
+    }
+    if (n_past < n_future) {
+        return unranked_future;
+    }
+    if (n_past > 0) {
+        return max_past_dist >= max_future_dist ? unranked_past : unranked_future;
+    }
+    return -1;
+}
+
+// Rank the DPB slots as the decoder does for the implicit ref mapping (AVM av2_get_ref_frames)
+uint8_t svt_av2_rank_implicit_refs(const ImplicitRefSlot* slots, int num_slots, int cur_disp_order,
+                                   int order_hint_bits_minus_1, uint8_t ranked_slots[INTER_REFS_PER_FRAME]) {
+    OrderHintInfo oh           = {0};
+    oh.order_hint_bits_minus_1 = order_hint_bits_minus_1;
+
+    // Give more weight to base_q_idx if all references are from the past
+    int max_disp = 0;
+    for (int i = 0; i < num_slots; i++) {
+        if (slots[i].valid) {
+            max_disp = MAX(max_disp, slots[i].disp_order);
+        }
+    }
+
+    ImplicitRefScore scores[REF_FRAMES];
+    int              n_scores = 0;
+    for (int i = 0; i < num_slots; i++) {
+        if (!slots[i].valid) {
+            continue;
+        }
+        bool is_dup = false;
+        for (int j = 0; j < i; j++) {
+            is_dup |= slots[j].valid && slots[j].decode_order == slots[i].decode_order;
+        }
+        if (is_dup) {
+            continue;
+        }
+        const int distance   = get_relative_dist(&oh, cur_disp_order, slots[i].disp_order);
+        const int tdist      = abs(distance);
+        const int dist_score = max_disp > cur_disp_order
+            ? tdist << IMPLICIT_REF_DIST_WEIGHT_BITS
+            : implicit_ref_decay_dist_score[MIN(tdist, IMPLICIT_REF_DECAY_DIST_CAP)] +
+                MAX(tdist - IMPLICIT_REF_DECAY_DIST_CAP, 0);
+        const int score      = dist_score + slots[i].base_q_idx;
+        bool      is_same    = false;
+        for (int j = 0; j < n_scores; j++) {
+            is_same |= scores[j].disp_order == slots[i].disp_order && scores[j].score == score;
+        }
+        if (is_same) {
+            continue;
+        }
+        scores[n_scores].slot       = i;
+        scores[n_scores].score      = score;
+        scores[n_scores].distance   = distance;
+        scores[n_scores].disp_order = slots[i].disp_order;
+        scores[n_scores].base_q_idx = slots[i].base_q_idx;
+        n_scores++;
+    }
+    if (n_scores > INTER_REFS_PER_FRAME) {
+        const int unranked = get_unranked_ref(scores, n_scores);
+        if (unranked >= 0) {
+            scores[unranked].score = INT_MAX;
+        }
+    }
+
+    // Stable sort by ascending score
+    for (int i = n_scores - 1; i > 0; i--) {
+        for (int j = 0; j < i; j++) {
+            if (scores[j].score > scores[j + 1].score) {
+                const ImplicitRefScore tmp = scores[j];
+                scores[j]                  = scores[j + 1];
+                scores[j + 1]              = tmp;
+            }
+        }
+    }
+
+    const int num_refs = MIN(n_scores, MIN(num_slots, INTER_REFS_PER_FRAME));
+    for (int i = 0; i < num_refs; i++) {
+        ranked_slots[i] = (uint8_t)scores[i].slot;
+    }
+    return (uint8_t)num_refs;
+}
+
+// The implicit ref mapping is used for single-layer inter frames at the full frame size, outside bridge frames
+bool svt_av2_implicit_ref_frame_map_allowed(const AV2_COMMON* cm, FRAME_TYPE frame_type) {
+    const SequenceHeader* const seq = &cm->seq_params;
+    return seq->enable_explicit_ref_frame_map && frame_type == INTER_FRAME && !cm->bridge_frame_info.is_bridge_frame &&
+        !seq->max_mlayer_id && !seq->max_tlayer_id && cm->width == seq->max_frame_width &&
+        cm->height == seq->max_frame_height;
 }

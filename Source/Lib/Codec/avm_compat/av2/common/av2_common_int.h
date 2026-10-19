@@ -3190,6 +3190,9 @@ typedef struct AV2Common {
    * SVT2: cpi state read by av2_compute_rd_mult(), set per frame by RC
    */
   RdMultCtrls rd_mult_ctrls;
+
+  // Skip the explicit ref indices in the frame header when the implicit ref mapping matches
+  int implicit_ref_frame_map;
 } AV2_COMMON;
 
 /*!\cond */

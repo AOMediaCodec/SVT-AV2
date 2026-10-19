@@ -3266,6 +3266,49 @@ void set_tip_ctrls(TipCtrls* ctrls, uint8_t tip_level) {
     }
 }
 
+uint8_t svt_aom_get_implicit_ref_level_default(EncMode enc_mode) {
+    uint8_t implicit_ref_level;
+    if (enc_mode <= ENC_M3) {
+        implicit_ref_level = 1;
+    } else {
+        implicit_ref_level = 2;
+    }
+    return implicit_ref_level;
+}
+
+uint8_t svt_aom_get_implicit_ref_level_rtc(EncMode enc_mode) {
+    (void)enc_mode;
+    uint8_t implicit_ref_level = 2;
+    return implicit_ref_level;
+}
+
+uint8_t svt_aom_get_implicit_ref_level_allintra(EncMode enc_mode) {
+    (void)enc_mode;
+    // Implicit ref is an inter tool, so it is not used in the all-intra path
+    uint8_t implicit_ref_level = 0;
+    return implicit_ref_level;
+}
+
+void set_implicit_ref_ctrls(ImplicitRefCtrls* ctrls, uint8_t implicit_ref_level) {
+    switch (implicit_ref_level) {
+    case 0:
+        ctrls->enabled     = 0;
+        ctrls->ranked_refs = 0;
+        break;
+    case 1:
+        ctrls->enabled     = 1;
+        ctrls->ranked_refs = 1;
+        break;
+    case 2:
+        ctrls->enabled     = 1;
+        ctrls->ranked_refs = 0;
+        break;
+    default:
+        assert(0);
+        break;
+    }
+}
+
 uint8_t svt_aom_get_opfl_level(EncMode enc_mode) {
     uint8_t opfl_level;
     if (enc_mode <= ENC_M3) {

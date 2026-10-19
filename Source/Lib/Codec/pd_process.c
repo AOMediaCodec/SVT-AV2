@@ -1384,7 +1384,7 @@ bool svt_aom_is_pic_used_as_ref(uint32_t hierarchical_levels, uint32_t temporal_
 * Note that the reference in the DPB will be valid, but the actual picture being referenced
 * will be different than expected.
 */
-static void set_ref_count(PictureParentControlSet* pcs) {
+static void set_ref_count(PictureParentControlSet* pcs, const PictureDecisionContext* ctx) {
     if (pcs->slice_type == I_SLICE) {
         pcs->av2_cm->ref_frames_info.num_total_refs = 0;
         return;
@@ -1436,6 +1436,24 @@ static void set_ref_count(PictureParentControlSet* pcs) {
             av1_rps->ref_poc_array[i] = av1_rps->ref_poc_array[0];
         } else {
             unique_count++;
+        }
+    }
+
+    // Add the DPB frames missing from the RPS for the implicit ref ranking
+    if (pcs->scs->implicit_ref_ctrls.enabled && pcs->scs->implicit_ref_ctrls.ranked_refs && !pcs->is_overlay) {
+        for (int slot = 0; slot < pcs->av2_cm->seq_params.ref_frames && unique_count < num_total_refs; slot++) {
+            if (!ctx->dpb[slot].ref_valid) {
+                continue;
+            }
+            bool in_list = false;
+            for (int j = 0; j < unique_count; j++) {
+                in_list |= av1_rps->ref_poc_array[j] == ctx->dpb[slot].picture_number;
+            }
+            if (!in_list) {
+                av1_rps->ref_dpb_index[unique_count] = slot;
+                av1_rps->ref_poc_array[unique_count] = ctx->dpb[slot].picture_number;
+                unique_count++;
+            }
         }
     }
 
@@ -1506,7 +1524,7 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
 #endif
         if (frm_hdr->frame_type == KEY_FRAME) {
             set_key_frame_rps(pcs, ctx);
-            set_ref_count(pcs);
+            set_ref_count(pcs, ctx);
             if (IS_SFRAME_FLEXIBLE_INSERT(scs->static_config.sframe_mode)) {
                 decide_sframe_mg(pcs, enc_ctx, ctx);
             }
@@ -1557,7 +1575,7 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
         }
 
         update_ref_poc_array(ref_dpb_index, ref_poc_array, ctx->dpb);
-        set_ref_count(pcs);
+        set_ref_count(pcs, ctx);
         set_frame_display_params(pcs, ctx, mg_idx);
     } else if (scs->static_config.pred_structure == LOW_DELAY &&
                scs->static_config.rate_control_mode == SVT_AV2_RC_MODE_CQP_OR_CRF) {
@@ -1618,7 +1636,7 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
 
         update_ref_poc_array(ref_dpb_index, ref_poc_array, ctx->dpb);
 
-        set_ref_count(pcs);
+        set_ref_count(pcs, ctx);
         // to make sure the long base reference is in base layer
         if (/*scs->static_config.pred_structure == LOW_DELAY &&*/ (pcs->picture_number - ctx->last_long_base_pic) >=
                 long_base_pic &&
@@ -1787,7 +1805,7 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
 
         update_ref_poc_array(ref_dpb_index, ref_poc_array, ctx->dpb);
 
-        set_ref_count(pcs);
+        set_ref_count(pcs, ctx);
         // to make sure the long base reference is in base layer
         if (scs->static_config.pred_structure == LOW_DELAY &&
             (pcs->picture_number - ctx->last_long_base_pic) >= long_base_pic && pcs->temporal_layer_index == 0) {
@@ -1814,7 +1832,7 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
         ref_dpb_index[6] = base7_idx;
 
         update_ref_poc_array(ref_dpb_index, ref_poc_array, ctx->dpb);
-        set_ref_count(pcs);
+        set_ref_count(pcs, ctx);
 
         ctx->lay0_toggle            = CIRC_INC(ctx->lay0_toggle, 0, 7);
         av1_rps->refresh_frame_mask = 1 << ctx->lay0_toggle;
@@ -1897,7 +1915,7 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
             break;
         }
         update_ref_poc_array(ref_dpb_index, ref_poc_array, ctx->dpb);
-        set_ref_count(pcs);
+        set_ref_count(pcs, ctx);
 
         if (!set_frame_display_params(pcs, ctx, mg_idx)) {
             if (temporal_layer < hierarchical_levels) {
@@ -2021,7 +2039,7 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
 
         update_ref_poc_array(ref_dpb_index, ref_poc_array, ctx->dpb);
 
-        set_ref_count(pcs);
+        set_ref_count(pcs, ctx);
         // to make sure the long base reference is in base layer
         if (scs->static_config.pred_structure == LOW_DELAY &&
             (pcs->picture_number - ctx->last_long_base_pic) >= long_base_pic && pcs->temporal_layer_index == 0) {
@@ -2206,7 +2224,7 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
         }
 
         update_ref_poc_array(ref_dpb_index, ref_poc_array, ctx->dpb);
-        set_ref_count(pcs);
+        set_ref_count(pcs, ctx);
 
         if (!set_frame_display_params(pcs, ctx, mg_idx)) {
             if (temporal_layer < hierarchical_levels) {
@@ -2475,7 +2493,7 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
         }
 
         update_ref_poc_array(ref_dpb_index, ref_poc_array, ctx->dpb);
-        set_ref_count(pcs);
+        set_ref_count(pcs, ctx);
 
         if (!set_frame_display_params(pcs, ctx, mg_idx)) {
             if (temporal_layer < hierarchical_levels) {
@@ -2890,7 +2908,7 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
         }
 
         update_ref_poc_array(ref_dpb_index, ref_poc_array, ctx->dpb);
-        set_ref_count(pcs);
+        set_ref_count(pcs, ctx);
 
         if (!set_frame_display_params(pcs, ctx, mg_idx)) {
             if (temporal_layer < hierarchical_levels) {
@@ -5187,6 +5205,14 @@ SvtErrorType svt_aom_picture_decision_kernel_iter(void* context) {
                             update_sframe_ref_order_hint(pcs, ctx);
                         }
 
+                        for (int i = 0; i < REF_FRAMES; i++) {
+                            pcs->dpb_decode_order[i]   = ctx->dpb[i].decode_order;
+                            pcs->dpb_picture_number[i] = ctx->dpb[i].picture_number;
+                        }
+                        for (int i = 0; i < INTER_REFS_PER_FRAME; i++) {
+                            pcs->ref_order_remap[i] = (uint8_t)i;
+                        }
+                        pcs->av2_cm->implicit_ref_frame_map = 0;
                         update_dpb(pcs, ctx);
 
                         // Set picture settings, incl. normative frame header fields and feature levels in signal_derivation function

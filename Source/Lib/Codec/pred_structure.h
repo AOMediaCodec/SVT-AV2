@@ -77,6 +77,19 @@ typedef struct Av1RpsNode {
     uint64_t ref_poc_array[INTER_REFS_PER_FRAME];
 } Av1RpsNode;
 
+// DPB slot info used by the implicit ref ranking
+typedef struct ImplicitRefSlot {
+    bool     valid;
+    uint64_t decode_order; // a frame held in several slots is ranked once
+    int32_t  disp_order;
+    int32_t  base_q_idx;
+} ImplicitRefSlot;
+
+uint8_t svt_av2_rank_implicit_refs(const ImplicitRefSlot* slots, int num_slots, int cur_disp_order,
+                                   int order_hint_bits_minus_1, uint8_t ranked_slots[INTER_REFS_PER_FRAME]);
+struct AV2Common;
+bool svt_av2_implicit_ref_frame_map_allowed(const struct AV2Common* cm, FRAME_TYPE frame_type);
+
 #ifdef __cplusplus
 }
 #endif
