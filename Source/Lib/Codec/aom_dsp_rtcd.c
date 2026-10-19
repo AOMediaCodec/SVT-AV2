@@ -303,13 +303,12 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_AVX2_AVX512(svt_aom_sad64x32, svt_aom_sad64x32_c, svt_aom_sad64x32_avx2, svt_aom_sad64x32_avx512);
     SET_AVX2_AVX512(svt_aom_sad64x64, svt_aom_sad64x64_c, svt_aom_sad64x64_avx2, svt_aom_sad64x64_avx512);
     SET_AVX2_AVX512(svt_aom_sad64x128, svt_aom_sad64x128_c, svt_aom_sad64x128_avx2, svt_aom_sad64x128_avx512);
-    // TODO:SB256 SIMD 
-    SET_ONLY_C(svt_aom_sad256x256, svt_aom_sad256x256_c);
-    SET_ONLY_C(svt_aom_sad256x256x4d, svt_aom_sad256x256x4d_c);
-    SET_ONLY_C(svt_aom_sad256x128, svt_aom_sad256x128_c);
-    SET_ONLY_C(svt_aom_sad256x128x4d, svt_aom_sad256x128x4d_c);
-    SET_ONLY_C(svt_aom_sad128x256, svt_aom_sad128x256_c);
-    SET_ONLY_C(svt_aom_sad128x256x4d, svt_aom_sad128x256x4d_c);
+    SET_AVX2(svt_aom_sad256x256, svt_aom_sad256x256_c, svt_aom_sad256x256_avx2);
+    SET_AVX2(svt_aom_sad256x256x4d, svt_aom_sad256x256x4d_c, svt_aom_sad256x256x4d_avx2);
+    SET_AVX2(svt_aom_sad256x128, svt_aom_sad256x128_c, svt_aom_sad256x128_avx2);
+    SET_AVX2(svt_aom_sad256x128x4d, svt_aom_sad256x128x4d_c, svt_aom_sad256x128x4d_avx2);
+    SET_AVX2(svt_aom_sad128x256, svt_aom_sad128x256_c, svt_aom_sad128x256_avx2);
+    SET_AVX2(svt_aom_sad128x256x4d, svt_aom_sad128x256x4d_c, svt_aom_sad128x256x4d_avx2);
     SET_AVX2_AVX512(svt_aom_sad128x128, svt_aom_sad128x128_c, svt_aom_sad128x128_avx2, svt_aom_sad128x128_avx512);
     SET_AVX2_AVX512(svt_aom_sad128x128x4d, svt_aom_sad128x128x4d_c, svt_aom_sad128x128x4d_avx2, svt_aom_sad128x128x4d_avx512);
     SET_AVX2_AVX512(svt_aom_sad128x64, svt_aom_sad128x64_c, svt_aom_sad128x64_avx2, svt_aom_sad128x64_avx512);
@@ -346,10 +345,9 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_SSE2_AVX2_AVX512(svt_aom_variance64x64, svt_aom_variance64x64_c, svt_aom_variance64x64_sse2, svt_aom_variance64x64_avx2, svt_aom_variance64x64_avx512);
     SET_SSE2_AVX2_AVX512(svt_aom_variance64x128, svt_aom_variance64x128_c, svt_aom_variance64x128_sse2, svt_aom_variance64x128_avx2, svt_aom_variance64x128_avx512);
     SET_SSE2_AVX2_AVX512(svt_aom_variance128x64, svt_aom_variance128x64_c, svt_aom_variance128x64_sse2, svt_aom_variance128x64_avx2, svt_aom_variance128x64_avx512);
-    // TODO:SB256 SIMD 
-    SET_ONLY_C(svt_aom_variance256x256, svt_aom_variance256x256_c);
-    SET_ONLY_C(svt_aom_variance256x128, svt_aom_variance256x128_c);
-    SET_ONLY_C(svt_aom_variance128x256, svt_aom_variance128x256_c);
+    SET_AVX2(svt_aom_variance256x256, svt_aom_variance256x256_c, svt_aom_variance256x256_avx2);
+    SET_AVX2(svt_aom_variance256x128, svt_aom_variance256x128_c, svt_aom_variance256x128_avx2);
+    SET_AVX2(svt_aom_variance128x256, svt_aom_variance128x256_c, svt_aom_variance128x256_avx2);
     SET_SSE2_AVX2_AVX512(svt_aom_variance128x128, svt_aom_variance128x128_c,svt_aom_variance128x128_sse2, svt_aom_variance128x128_avx2, svt_aom_variance128x128_avx512);
 
     //VARIANCEHBP
@@ -380,10 +378,9 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_SSE2_AVX2(svt_aom_highbd_10_variance64x128, svt_aom_highbd_10_variance64x128_c, svt_aom_highbd_10_variance64x128_sse2, svt_aom_highbd_10_variance64x128_avx2);
     SET_SSE2_AVX2(svt_aom_highbd_10_variance128x64, svt_aom_highbd_10_variance128x64_c, svt_aom_highbd_10_variance128x64_sse2, svt_aom_highbd_10_variance128x64_avx2);
     SET_SSE2_AVX2(svt_aom_highbd_10_variance128x128, svt_aom_highbd_10_variance128x128_c, svt_aom_highbd_10_variance128x128_sse2, svt_aom_highbd_10_variance128x128_avx2);
-    // TODO:SB256 SIMD 
-    SET_ONLY_C(svt_aom_highbd_10_variance256x256, svt_aom_highbd_10_variance256x256_c);
-    SET_ONLY_C(svt_aom_highbd_10_variance256x128, svt_aom_highbd_10_variance256x128_c);
-    SET_ONLY_C(svt_aom_highbd_10_variance128x256, svt_aom_highbd_10_variance128x256_c);
+    SET_AVX2(svt_aom_highbd_10_variance256x256, svt_aom_highbd_10_variance256x256_c, svt_aom_highbd_10_variance256x256_avx2);
+    SET_AVX2(svt_aom_highbd_10_variance256x128, svt_aom_highbd_10_variance256x128_c, svt_aom_highbd_10_variance256x128_avx2);
+    SET_AVX2(svt_aom_highbd_10_variance128x256, svt_aom_highbd_10_variance128x256_c, svt_aom_highbd_10_variance128x256_avx2);
 #endif
 
     // AVM's per-size variance set (avm_dsp/variance.c + the ASM_* trees), used by AV2 motion
@@ -537,7 +534,6 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_SSSE3(avm_highbd_10_masked_sub_pixel_variance256x128, avm_highbd_10_masked_sub_pixel_variance256x128_c, avm_highbd_10_masked_sub_pixel_variance256x128_ssse3);
     SET_SSSE3(avm_highbd_10_masked_sub_pixel_variance256x256, avm_highbd_10_masked_sub_pixel_variance256x256_c, avm_highbd_10_masked_sub_pixel_variance256x256_ssse3);
     SET_SSE2_AVX2(avm_highbd_comp_mask_pred, avm_highbd_comp_mask_pred_c, avm_highbd_comp_mask_pred_sse2, avm_highbd_comp_mask_pred_avx2);
-
     // TODO:SB256 SIMD 
     SET_ONLY_C(svt_aom_sub_pixel_variance256x256, svt_aom_sub_pixel_variance256x256_c);
     SET_ONLY_C(svt_aom_sub_pixel_variance256x128, svt_aom_sub_pixel_variance256x128_c);
@@ -1021,7 +1017,6 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(avm_highbd_10_masked_sub_pixel_variance256x128, avm_highbd_10_masked_sub_pixel_variance256x128_c);
     SET_ONLY_C(avm_highbd_10_masked_sub_pixel_variance256x256, avm_highbd_10_masked_sub_pixel_variance256x256_c);
     SET_ONLY_C(avm_highbd_comp_mask_pred, avm_highbd_comp_mask_pred_c);
-
     // TODO:SB256 SIMD 
     SET_ONLY_C(svt_aom_sub_pixel_variance256x256, svt_aom_sub_pixel_variance256x256_c);
     SET_ONLY_C(svt_aom_sub_pixel_variance256x128, svt_aom_sub_pixel_variance256x128_c);
