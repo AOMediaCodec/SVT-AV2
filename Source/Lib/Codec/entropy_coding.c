@@ -4090,6 +4090,12 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCK* x, EntropyCodingContext*
     //}
     switch (partition) {
     case PARTITION_NONE:
+        // SDP key frames: the chroma of a shared block (above 64x64) is coded by the chroma-tree pass, so its CCTX type
+        // is in the chroma-tree block, not in the luma-tree one written here
+        if (intra_sdp_enabled && xd->tree_type == SHARED_PART && ptree_luma && ptree_luma->blk_data &&
+            ptree->blk_data && ptree_luma->blk_data != ptree->blk_data) {
+            svt_memcpy(ptree->blk_data->cctx_type, ptree_luma->blk_data->cctx_type, sizeof(ptree->blk_data->cctx_type));
+        }
         write_modes_b(pcs,
                       ptree->blk_data,
                       cm,
