@@ -495,14 +495,14 @@ typedef struct {
   FRAME_TYPE frame_type;
   // 1 if this reference frame can be considered in the inference process (not
   // a repeated reference frame)
-  //int ref_frame_for_inference;
-  //int ref_frame_restricted;
+  int ref_frame_for_inference;
+  int ref_frame_restricted;
   //int pyr_level;
-  //int tlayer_id;
+  int tlayer_id;
   int disp_order;
   //int disp_order_removed;
   int base_qindex;
-  //int mlayer_id;
+  int mlayer_id;
   int width;
   int height;
 } RefFrameMapPair;

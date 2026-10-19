@@ -178,35 +178,36 @@ static void apply_implicit_ref_order(EncodeContext* enc_ctx, PictureParentContro
         slots[slot].base_q_idx   = ref_obj->base_q_idx;
     }
 
-    uint8_t ranked_slots[INTER_REFS_PER_FRAME];
-    if (svt_av2_rank_implicit_refs(slots,
-                                   cm->seq_params.ref_frames,
-                                   (int)cm->current_frame.display_order_hint,
-                                   cm->seq_params.order_hint_info.order_hint_bits_minus_1,
-                                   ranked_slots) != n_refs) {
-        return;
-    }
+    // Rank the refs with AVM's av2_get_ref_frames(), which sets remapped_ref_idx, the ref distances and the
+    // past/future lists; restore the ref state if the ranking does not give the same refs
+    const RefFramesInfo ref_frames_info = cm->ref_frames_info;
+    int                 remapped_ref_idx[INTER_REFS_PER_FRAME];
+    memcpy(remapped_ref_idx, cm->remapped_ref_idx, sizeof(remapped_ref_idx));
+    svt_av2_get_implicit_ref_frames(cm, slots);
 
     // New ref index -> old ref index
     uint8_t perm[INTER_REFS_PER_FRAME];
+    bool    ranked   = cm->ref_frames_info.num_total_refs == n_refs;
     bool    identity = true;
-    for (int i = 0; i < n_refs; i++) {
-        const uint64_t poc = ppcs->dpb_picture_number[ranked_slots[i]];
+    for (int i = 0; ranked && i < n_refs; i++) {
+        const uint64_t poc = ppcs->dpb_picture_number[cm->remapped_ref_idx[i]];
         int            ref = 0;
         while (ref < n_refs && rps->ref_poc_array[ref] != poc) {
             ref++;
         }
-        if (ref == n_refs) {
-            return;
-        }
+        ranked  = ref < n_refs;
         perm[i] = (uint8_t)ref;
         identity &= ref == i;
+    }
+    if (!ranked) {
+        cm->ref_frames_info = ref_frames_info;
+        memcpy(cm->remapped_ref_idx, remapped_ref_idx, sizeof(remapped_ref_idx));
+        return;
     }
 
     // The ranking may pick another slot holding the same frame
     for (int i = 0; i < n_refs; i++) {
-        rps->ref_dpb_index[i]   = ranked_slots[i];
-        cm->remapped_ref_idx[i] = ranked_slots[i];
+        rps->ref_dpb_index[i] = cm->remapped_ref_idx[i];
     }
     // The refs follow the decoder's ranking, so the frame header can use the implicit ref mapping
     cm->implicit_ref_frame_map = svt_av2_implicit_ref_frame_map_allowed(cm, ppcs->frm_hdr.frame_type);
@@ -215,35 +216,20 @@ static void apply_implicit_ref_order(EncodeContext* enc_ctx, PictureParentContro
     }
 
     uint64_t           poc[INTER_REFS_PER_FRAME];
-    int                dist[INTER_REFS_PER_FRAME], disp[INTER_REFS_PER_FRAME], order_hint[INTER_REFS_PER_FRAME];
+    int                disp[INTER_REFS_PER_FRAME], order_hint[INTER_REFS_PER_FRAME];
     WarpedMotionParams gm[INTER_REFS_PER_FRAME];
     for (int i = 0; i < n_refs; i++) {
         poc[i]        = rps->ref_poc_array[perm[i]];
-        dist[i]       = cm->ref_frames_info.ref_frame_distance[perm[i]];
-        disp[i]       = cm->ref_frames_info.ref_display_order_hint[perm[i]];
+        disp[i]       = ref_frames_info.ref_display_order_hint[perm[i]];
         order_hint[i] = ppcs->ref_order_hint[perm[i]];
         gm[i]         = cm->global_motion[perm[i]];
     }
-    int n_past   = 0;
-    int n_future = 0;
-    int n_cur    = 0;
     for (int i = 0; i < n_refs; i++) {
         rps->ref_poc_array[i]                         = poc[i];
-        cm->ref_frames_info.ref_frame_distance[i]     = dist[i];
         cm->ref_frames_info.ref_display_order_hint[i] = disp[i];
         ppcs->ref_order_hint[i]                       = order_hint[i];
         cm->global_motion[i]                          = gm[i];
-        if (dist[i] > 0) {
-            cm->ref_frames_info.past_refs[n_past++] = i;
-        } else if (dist[i] < 0) {
-            cm->ref_frames_info.future_refs[n_future++] = i;
-        } else {
-            cm->ref_frames_info.cur_refs[n_cur++] = i;
-        }
     }
-    cm->ref_frames_info.num_past_refs   = n_past;
-    cm->ref_frames_info.num_future_refs = n_future;
-    cm->ref_frames_info.num_cur_refs    = n_cur;
 
     const uint32_t pu_count = !ppcs->enable_me_16x16 ? ME_BLOCK_COUNT_NO_16X16
         : !ppcs->enable_me_8x8                       ? ME_BLOCK_COUNT_NO_8X8

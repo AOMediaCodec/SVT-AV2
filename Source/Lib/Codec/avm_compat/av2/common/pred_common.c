@@ -16,123 +16,123 @@
 #include "avm_compat/av2/common/seg_common.h"
 
 /* clang-format off */
-// // Comparison function to sort reference frames in ascending score order
-// static int compare_score_data_asc(const void *a, const void *b) {
-//   if (((RefScoreData *)a)->score == ((RefScoreData *)b)->score) {
-//     return 0;
-//   } else if (((const RefScoreData *)a)->score >
-//              ((const RefScoreData *)b)->score) {
-//     return 1;
-//   } else {
-//     return -1;
-//   }
-// }
+// Comparison function to sort reference frames in ascending score order
+static int compare_score_data_asc(const void *a, const void *b) {
+  if (((RefScoreData *)a)->score == ((RefScoreData *)b)->score) {
+    return 0;
+  } else if (((const RefScoreData *)a)->score >
+             ((const RefScoreData *)b)->score) {
+    return 1;
+  } else {
+    return -1;
+  }
+}
 
-// static void bubble_sort_ref_scores(RefScoreData *scores, int n_ranked) {
-//   for (int i = n_ranked - 1; i > 0; --i) {
-//     for (int j = 0; j < i; j++) {
-//       if (compare_score_data_asc(&scores[j], &scores[j + 1]) > 0) {
-//         RefScoreData score_temp = scores[j];
-//         scores[j] = scores[j + 1];
-//         scores[j + 1] = score_temp;
-//       }
-//     }
-//   }
-// }
+static void bubble_sort_ref_scores(RefScoreData *scores, int n_ranked) {
+  for (int i = n_ranked - 1; i > 0; --i) {
+    for (int j = 0; j < i; j++) {
+      if (compare_score_data_asc(&scores[j], &scores[j + 1]) > 0) {
+        RefScoreData score_temp = scores[j];
+        scores[j] = scores[j + 1];
+        scores[j + 1] = score_temp;
+      }
+    }
+  }
+}
 
-// // Checks to see if a particular reference frame is already in the reference
-// // frame map
-// static int is_in_ref_score(RefScoreData *map, int disp_order, int mlayer_id,
-//                            int score, int n_frames) {
-//   for (int i = 0; i < n_frames; i++) {
-//     if (disp_order == map[i].disp_order && mlayer_id == map[i].mlayer_id &&
-//         score == map[i].score)
-//       return 1;
-//   }
-//   return 0;
-// }
+// Checks to see if a particular reference frame is already in the reference
+// frame map
+static int is_in_ref_score(RefScoreData *map, int disp_order, int mlayer_id,
+                           int score, int n_frames) {
+  for (int i = 0; i < n_frames; i++) {
+    if (disp_order == map[i].disp_order && mlayer_id == map[i].mlayer_id &&
+        score == map[i].score)
+      return 1;
+  }
+  return 0;
+}
 
-// // Only 7 out of 8 reference buffers will be used as reference frames. This
-// // function applies heuristics to determine which one to be left out.
-// static int get_unmapped_ref(RefScoreData *scores, int n_bufs) {
-//   if (n_bufs < INTER_REFS_PER_FRAME) return INVALID_IDX;
+// Only 7 out of 8 reference buffers will be used as reference frames. This
+// function applies heuristics to determine which one to be left out.
+static int get_unmapped_ref(RefScoreData *scores, int n_bufs) {
+  if (n_bufs < INTER_REFS_PER_FRAME) return INVALID_IDX;
 
-//   int min_q = INT_MAX;
-//   int max_q = INT_MIN;
-//   for (int i = n_bufs - 1; i >= 0; i--) {
-//     min_q = AVMMIN(min_q, scores[i].base_qindex);
-//     max_q = AVMMAX(max_q, scores[i].base_qindex);
-//   }
-//   const int q_thresh = (max_q + min_q + 1) / 2;
+  int min_q = INT_MAX;
+  int max_q = INT_MIN;
+  for (int i = n_bufs - 1; i >= 0; i--) {
+    min_q = AVMMIN(min_q, scores[i].base_qindex);
+    max_q = AVMMAX(max_q, scores[i].base_qindex);
+  }
+  const int q_thresh = (max_q + min_q + 1) / 2;
 
-//   int unmapped_past_idx = INVALID_IDX;
-//   int unmapped_future_idx = INVALID_IDX;
-//   int max_past_score = 0;
-//   int max_future_score = 0;
-//   int n_past = 0;
-//   int n_future = 0;
-//   for (int i = 0; i < n_bufs; i++) {
-//     if (scores[i].base_qindex >= q_thresh) {
-//       int dist = scores[i].distance;
-//       if (dist > 0) {
-//         if (dist > max_past_score) {
-//           max_past_score = dist;
-//           unmapped_past_idx = i;
-//         }
-//         n_past++;
-//       } else if (dist < 0) {
-//         if (-dist > max_future_score) {
-//           max_future_score = -dist;
-//           unmapped_future_idx = i;
-//         }
-//         n_future++;
-//       }
-//     }
-//   }
-//   if (n_past > n_future) return unmapped_past_idx;
-//   if (n_past < n_future) return unmapped_future_idx;
-//   if (n_past == n_future && n_past > 0)
-//     return max_past_score >= max_future_score ? unmapped_past_idx
-//                                               : unmapped_future_idx;
+  int unmapped_past_idx = INVALID_IDX;
+  int unmapped_future_idx = INVALID_IDX;
+  int max_past_score = 0;
+  int max_future_score = 0;
+  int n_past = 0;
+  int n_future = 0;
+  for (int i = 0; i < n_bufs; i++) {
+    if (scores[i].base_qindex >= q_thresh) {
+      int dist = scores[i].distance;
+      if (dist > 0) {
+        if (dist > max_past_score) {
+          max_past_score = dist;
+          unmapped_past_idx = i;
+        }
+        n_past++;
+      } else if (dist < 0) {
+        if (-dist > max_future_score) {
+          max_future_score = -dist;
+          unmapped_future_idx = i;
+        }
+        n_future++;
+      }
+    }
+  }
+  if (n_past > n_future) return unmapped_past_idx;
+  if (n_past < n_future) return unmapped_future_idx;
+  if (n_past == n_future && n_past > 0)
+    return max_past_score >= max_future_score ? unmapped_past_idx
+                                              : unmapped_future_idx;
 
-//   return INVALID_IDX;
-// }
+  return INVALID_IDX;
+}
 
-// // Obtain the lists of past/cur/future reference frames and their sizes.
-// void av2_get_past_future_cur_ref_lists(AV2_COMMON *cm, RefScoreData *scores) {
-//   int n_future = 0;
-//   int n_past = 0;
-//   int n_cur = 0;
-//   for (int i = 0; i < cm->ref_frames_info.num_total_refs; i++) {
-//     int ref_idx = cm->remapped_ref_idx[i];
-//     if (cm->ref_frame_map[ref_idx] != NULL &&
-//         cm->ref_frame_map[ref_idx]->is_restricted)
-//       continue;
-//     // If order hint is disabled, the scores and past/future information are
-//     // not available to the decoder. Assume all references are from the past.
-//     if (scores[i].distance > 0) {
-//       cm->ref_frames_info.past_refs[n_past] = i;
-//       n_past++;
-//     } else if (scores[i].distance < 0) {
-//       cm->ref_frames_info.future_refs[n_future] = i;
-//       n_future++;
-//     } else {
-//       cm->ref_frames_info.cur_refs[n_cur] = i;
-//       n_cur++;
-//     }
-//   }
-//   cm->ref_frames_info.num_past_refs = n_past;
-//   cm->ref_frames_info.num_future_refs = n_future;
-//   cm->ref_frames_info.num_cur_refs = n_cur;
-// }
+// Obtain the lists of past/cur/future reference frames and their sizes.
+void av2_get_past_future_cur_ref_lists(AV2_COMMON *cm, RefScoreData *scores) {
+  int n_future = 0;
+  int n_past = 0;
+  int n_cur = 0;
+  for (int i = 0; i < cm->ref_frames_info.num_total_refs; i++) {
+    int ref_idx = cm->remapped_ref_idx[i];
+    if (cm->ref_frame_map[ref_idx] != NULL &&
+        cm->ref_frame_map[ref_idx]->is_restricted)
+      continue;
+    // If order hint is disabled, the scores and past/future information are
+    // not available to the decoder. Assume all references are from the past.
+    if (scores[i].distance > 0) {
+      cm->ref_frames_info.past_refs[n_past] = i;
+      n_past++;
+    } else if (scores[i].distance < 0) {
+      cm->ref_frames_info.future_refs[n_future] = i;
+      n_future++;
+    } else {
+      cm->ref_frames_info.cur_refs[n_cur] = i;
+      n_cur++;
+    }
+  }
+  cm->ref_frames_info.num_past_refs = n_past;
+  cm->ref_frames_info.num_future_refs = n_future;
+  cm->ref_frames_info.num_cur_refs = n_cur;
+}
 
-// #define DIST_WEIGHT_BITS 6
-// #define DECAY_DIST_CAP 6
-// #define RES_RATIO_LOG2_BITS 5
+#define DIST_WEIGHT_BITS 6
+#define DECAY_DIST_CAP 6
+#define RES_RATIO_LOG2_BITS 5
 
-// static const int temp_dist_score_lookup[7] = {
-//   0, 64, 96, 112, 120, 124, 126,
-// };
+static const int temp_dist_score_lookup[7] = {
+  0, 64, 96, 112, 120, 124, 126,
+};
 
 // // checks if the layer with current_layer_id is dropped according to the
 // // layer_drop_mask, where value 1 in the mask indicates the layers are dropped.
@@ -267,194 +267,194 @@
 //   return scores[0].index;  // return default index for invalid case
 // }
 
-// // Determine reference mapping by ranking the reference frames based on a
-// // score function.
-// int av2_get_ref_frames(AV2_COMMON *cm, int cur_frame_disp,
-//                        int resolution_available, int key_frame_only,
-//                        RefFrameMapPair *ref_frame_map_pairs) {
-//   RefScoreData scores[REF_FRAMES];
-//   memset(scores, 0, REF_FRAMES * sizeof(*scores));
-//   for (int i = 0; i < cm->seq_params.ref_frames; i++) {
-//     scores[i].score = INT_MAX;
-//   }
-//   for (int i = 0; i < INTER_REFS_PER_FRAME; i++) {
-//     if (!resolution_available) cm->remapped_ref_idx_res_indep[i] = INVALID_IDX;
-//     cm->remapped_ref_idx[i] = INVALID_IDX;
-//   }
-//   int remap_idx_sframe[REF_FRAMES] = { 0 };
-//   int n_ranked = 0;
-//   cm->ref_frames_info.num_restricted_ref = 0;
+// Determine reference mapping by ranking the reference frames based on a
+// score function.
+int av2_get_ref_frames(AV2_COMMON *cm, int cur_frame_disp,
+                       int resolution_available, int key_frame_only,
+                       RefFrameMapPair *ref_frame_map_pairs) {
+  RefScoreData scores[REF_FRAMES];
+  memset(scores, 0, REF_FRAMES * sizeof(*scores));
+  for (int i = 0; i < cm->seq_params.ref_frames; i++) {
+    scores[i].score = INT_MAX;
+  }
+  for (int i = 0; i < INTER_REFS_PER_FRAME; i++) {
+    if (!resolution_available) cm->remapped_ref_idx_res_indep[i] = INVALID_IDX;
+    cm->remapped_ref_idx[i] = INVALID_IDX;
+  }
+  int remap_idx_sframe[REF_FRAMES] = { 0 };
+  int n_ranked = 0;
+  cm->ref_frames_info.num_restricted_ref = 0;
 
-//   // Give more weight to base_qindex if all references are from the past
-//   int max_disp = 0;
-//   for (int i = 0; i < cm->seq_params.ref_frames; i++) {
-//     RefFrameMapPair cur_ref = ref_frame_map_pairs[i];
-//     if (cur_ref.ref_frame_restricted == 1) continue;
-//     if (cur_ref.ref_frame_for_inference == -1) continue;
-//     max_disp = AVMMAX(max_disp, cur_ref.disp_order);
-//   }
+  // Give more weight to base_qindex if all references are from the past
+  int max_disp = 0;
+  for (int i = 0; i < cm->seq_params.ref_frames; i++) {
+    RefFrameMapPair cur_ref = ref_frame_map_pairs[i];
+    if (cur_ref.ref_frame_restricted == 1) continue;
+    if (cur_ref.ref_frame_for_inference == -1) continue;
+    max_disp = AVMMAX(max_disp, cur_ref.disp_order);
+  }
 
-//   // Compute a score for each reference buffer
-//   for (int i = 0; i < cm->seq_params.ref_frames; i++) {
-//     // Get reference frame buffer
-//     RefFrameMapPair cur_ref = ref_frame_map_pairs[i];
-//     if (cur_ref.ref_frame_restricted == 1) {
-//       // Skip storing if this is a bridge frame and the index doesn't match
-//       if (!(cm->bridge_frame_info.is_bridge_frame &&
-//             i != cm->bridge_frame_info.bridge_frame_ref_idx)) {
-//         remap_idx_sframe[cm->ref_frames_info.num_restricted_ref] = i;
-//         cm->ref_frames_info.num_restricted_ref++;
-//       }
-//       continue;
-//     }
-//     if (cur_ref.ref_frame_for_inference == -1) continue;
-//     if (key_frame_only && cur_ref.frame_type != KEY_FRAME) continue;
-//     // In resize mode, only frames within 1/16 to 2 times the current frame in
-//     // each dimension can be used as references.
-//     if (resolution_available &&
-//         !valid_ref_frame_size(cur_ref.width, cur_ref.height, cm->width,
-//                               cm->height))
-//       continue;
+  // Compute a score for each reference buffer
+  for (int i = 0; i < cm->seq_params.ref_frames; i++) {
+    // Get reference frame buffer
+    RefFrameMapPair cur_ref = ref_frame_map_pairs[i];
+    if (cur_ref.ref_frame_restricted == 1) {
+      // Skip storing if this is a bridge frame and the index doesn't match
+      if (!(cm->bridge_frame_info.is_bridge_frame &&
+            i != cm->bridge_frame_info.bridge_frame_ref_idx)) {
+        remap_idx_sframe[cm->ref_frames_info.num_restricted_ref] = i;
+        cm->ref_frames_info.num_restricted_ref++;
+      }
+      continue;
+    }
+    if (cur_ref.ref_frame_for_inference == -1) continue;
+    if (key_frame_only && cur_ref.frame_type != KEY_FRAME) continue;
+    // In resize mode, only frames within 1/16 to 2 times the current frame in
+    // each dimension can be used as references.
+    if (resolution_available &&
+        !valid_ref_frame_size(cur_ref.width, cur_ref.height, cm->width,
+                              cm->height))
+      continue;
 
-//     const int ref_disp = cur_ref.disp_order;
-//     const int cur_mlayer_id = cm->current_frame.mlayer_id;
-//     const int ref_mlayer_id = cur_ref.mlayer_id;
-//     const int cur_tlayer_id = cm->current_frame.tlayer_id;
-//     const int ref_tlayer_id = cur_ref.tlayer_id;
-//     if (!is_tlayer_scalable_and_dependent(&cm->seq_params, cur_tlayer_id,
-//                                           ref_tlayer_id, cur_mlayer_id) ||
-//         !is_mlayer_scalable_and_dependent(&cm->seq_params, cur_mlayer_id,
-//                                           ref_mlayer_id))
-//       continue;
+    const int ref_disp = cur_ref.disp_order;
+    const int cur_mlayer_id = cm->current_frame.mlayer_id;
+    const int ref_mlayer_id = cur_ref.mlayer_id;
+    const int cur_tlayer_id = cm->current_frame.tlayer_id;
+    const int ref_tlayer_id = cur_ref.tlayer_id;
+    if (!is_tlayer_scalable_and_dependent(&cm->seq_params, cur_tlayer_id,
+                                          ref_tlayer_id, cur_mlayer_id) ||
+        !is_mlayer_scalable_and_dependent(&cm->seq_params, cur_mlayer_id,
+                                          ref_mlayer_id))
+      continue;
 
-//     // In error resilient mode, ref mapping must be independent of the
-//     // base_qindex to ensure decoding independency
-//     const int ref_base_qindex = cur_ref.base_qindex;
-//     const int disp_diff = get_relative_dist(&cm->seq_params.order_hint_info,
-//                                             cur_frame_disp, ref_disp);
-//     // The log2 ratio of current and reference frame resolution is
-//     // log2(num_pixel_cur) - log2(num_pixel_ref), where the first term is a
-//     // constant so it can be dropped. This term is included in the reference
-//     // score to prefer frames with higher resolutions
-//     const int res_ratio_log2 = -get_msb(cur_ref.width * cur_ref.height);
-//     // The current frame can only refer to a reference with the same layer id or
-//     // a reference with lower layer ids. The continue statement above makes sure
-//     // that 'ref_mlayer_id <= cur_mlayer_id' is always true
-//     const int layer_diff = cur_mlayer_id - ref_mlayer_id;
-//     assert(layer_diff >= 0);
-//     int tdist = abs(disp_diff) + layer_diff;
-//     const int score =
-//         (max_disp > cur_frame_disp
-//              ? (tdist << DIST_WEIGHT_BITS)
-//              : (temp_dist_score_lookup[AVMMIN(tdist, DECAY_DIST_CAP)] +
-//                 AVMMAX(tdist - DECAY_DIST_CAP, 0))) +
-//         res_ratio_log2 * (1 << RES_RATIO_LOG2_BITS) + ref_base_qindex;
-//     if (is_in_ref_score(scores, ref_disp, ref_mlayer_id, score, n_ranked))
-//       continue;
+    // In error resilient mode, ref mapping must be independent of the
+    // base_qindex to ensure decoding independency
+    const int ref_base_qindex = cur_ref.base_qindex;
+    const int disp_diff = get_relative_dist(&cm->seq_params.order_hint_info,
+                                            cur_frame_disp, ref_disp);
+    // The log2 ratio of current and reference frame resolution is
+    // log2(num_pixel_cur) - log2(num_pixel_ref), where the first term is a
+    // constant so it can be dropped. This term is included in the reference
+    // score to prefer frames with higher resolutions
+    const int res_ratio_log2 = -get_msb(cur_ref.width * cur_ref.height);
+    // The current frame can only refer to a reference with the same layer id or
+    // a reference with lower layer ids. The continue statement above makes sure
+    // that 'ref_mlayer_id <= cur_mlayer_id' is always true
+    const int layer_diff = cur_mlayer_id - ref_mlayer_id;
+    assert(layer_diff >= 0);
+    int tdist = abs(disp_diff) + layer_diff;
+    const int score =
+        (max_disp > cur_frame_disp
+             ? (tdist << DIST_WEIGHT_BITS)
+             : (temp_dist_score_lookup[AVMMIN(tdist, DECAY_DIST_CAP)] +
+                AVMMAX(tdist - DECAY_DIST_CAP, 0))) +
+        res_ratio_log2 * (1 << RES_RATIO_LOG2_BITS) + ref_base_qindex;
+    if (is_in_ref_score(scores, ref_disp, ref_mlayer_id, score, n_ranked))
+      continue;
 
-//     scores[n_ranked].index = i;
-//     scores[n_ranked].score = score;
-//     scores[n_ranked].distance = disp_diff;
-//     scores[n_ranked].disp_order = ref_disp;
-//     scores[n_ranked].base_qindex = ref_base_qindex;
-//     scores[n_ranked].mlayer_id = ref_mlayer_id;
-//     scores[n_ranked].res_ratio_log2 = res_ratio_log2;
-//     n_ranked++;
-//   }
-//   if (n_ranked > INTER_REFS_PER_FRAME) {
-//     const int unmapped_idx = get_unmapped_ref(scores, n_ranked);
-//     if (unmapped_idx != INVALID_IDX) scores[unmapped_idx].score = INT_MAX;
-//   }
+    scores[n_ranked].index = i;
+    scores[n_ranked].score = score;
+    scores[n_ranked].distance = disp_diff;
+    scores[n_ranked].disp_order = ref_disp;
+    scores[n_ranked].base_qindex = ref_base_qindex;
+    scores[n_ranked].mlayer_id = ref_mlayer_id;
+    scores[n_ranked].res_ratio_log2 = res_ratio_log2;
+    n_ranked++;
+  }
+  if (n_ranked > INTER_REFS_PER_FRAME) {
+    const int unmapped_idx = get_unmapped_ref(scores, n_ranked);
+    if (unmapped_idx != INVALID_IDX) scores[unmapped_idx].score = INT_MAX;
+  }
 
-//   // Sort the references according to their score
-//   bubble_sort_ref_scores(scores, n_ranked);
+  // Sort the references according to their score
+  bubble_sort_ref_scores(scores, n_ranked);
 
-//   const int max_num_ref_frames =
-//       AVMMIN(cm->seq_params.ref_frames, INTER_REFS_PER_FRAME);
-//   cm->ref_frames_info.num_total_refs = AVMMIN(n_ranked, max_num_ref_frames);
-//   if (!resolution_available)
-//     cm->ref_frames_info.num_total_refs_res_indep =
-//         cm->ref_frames_info.num_total_refs;
-//   int bridge_frame_ref_idx_remapped_found = 0;
-//   for (int i = 0; i < cm->ref_frames_info.num_total_refs; i++) {
-//     if (!resolution_available)
-//       cm->remapped_ref_idx_res_indep[i] = scores[i].index;
-//     cm->remapped_ref_idx[i] = scores[i].index;
-//     // The distance is not available to the decoder when order_hint is disabled.
-//     // In that case, set all distances to 1.
-//     cm->ref_frames_info.ref_frame_distance[i] = scores[i].distance;
-//     if (cm->bridge_frame_info.is_bridge_frame &&
-//         !bridge_frame_ref_idx_remapped_found &&
-//         cm->remapped_ref_idx[i] == cm->bridge_frame_info.bridge_frame_ref_idx) {
-//       cm->bridge_frame_info.bridge_frame_ref_idx_remapped = i;
-//       bridge_frame_ref_idx_remapped_found = 1;
-//     }
-//   }
+  const int max_num_ref_frames =
+      AVMMIN(cm->seq_params.ref_frames, INTER_REFS_PER_FRAME);
+  cm->ref_frames_info.num_total_refs = AVMMIN(n_ranked, max_num_ref_frames);
+  if (!resolution_available)
+    cm->ref_frames_info.num_total_refs_res_indep =
+        cm->ref_frames_info.num_total_refs;
+  int bridge_frame_ref_idx_remapped_found = 0;
+  for (int i = 0; i < cm->ref_frames_info.num_total_refs; i++) {
+    if (!resolution_available)
+      cm->remapped_ref_idx_res_indep[i] = scores[i].index;
+    cm->remapped_ref_idx[i] = scores[i].index;
+    // The distance is not available to the decoder when order_hint is disabled.
+    // In that case, set all distances to 1.
+    cm->ref_frames_info.ref_frame_distance[i] = scores[i].distance;
+    if (cm->bridge_frame_info.is_bridge_frame &&
+        !bridge_frame_ref_idx_remapped_found &&
+        cm->remapped_ref_idx[i] == cm->bridge_frame_info.bridge_frame_ref_idx) {
+      cm->bridge_frame_info.bridge_frame_ref_idx_remapped = i;
+      bridge_frame_ref_idx_remapped_found = 1;
+    }
+  }
 
-//   for (int i = 0; i < cm->ref_frames_info.num_restricted_ref; ++i) {
-//     if (i + cm->ref_frames_info.num_total_refs >= INTER_REFS_PER_FRAME) break;
-//     cm->remapped_ref_idx[i + cm->ref_frames_info.num_total_refs] =
-//         remap_idx_sframe[i];
-//     cm->ref_frames_info
-//         .ref_frame_distance[i + cm->ref_frames_info.num_total_refs] = INT_MAX;
-//   }
+  for (int i = 0; i < cm->ref_frames_info.num_restricted_ref; ++i) {
+    if (i + cm->ref_frames_info.num_total_refs >= INTER_REFS_PER_FRAME) break;
+    cm->remapped_ref_idx[i + cm->ref_frames_info.num_total_refs] =
+        remap_idx_sframe[i];
+    cm->ref_frames_info
+        .ref_frame_distance[i + cm->ref_frames_info.num_total_refs] = INT_MAX;
+  }
 
-//   if (cm->bridge_frame_info.is_bridge_frame &&
-//       !bridge_frame_ref_idx_remapped_found) {
-//     for (int i = cm->ref_frames_info.num_total_refs;
-//          i < cm->ref_frames_info.num_total_refs +
-//                  cm->ref_frames_info.num_restricted_ref;
-//          ++i) {
-//       if (i + cm->ref_frames_info.num_total_refs >= INTER_REFS_PER_FRAME) break;
-//       if (cm->remapped_ref_idx[i] ==
-//           cm->bridge_frame_info.bridge_frame_ref_idx) {
-//         cm->bridge_frame_info.bridge_frame_ref_idx_remapped = i;
-//         bridge_frame_ref_idx_remapped_found = true;
-//         break;
-//       }
-//     }
+  if (cm->bridge_frame_info.is_bridge_frame &&
+      !bridge_frame_ref_idx_remapped_found) {
+    for (int i = cm->ref_frames_info.num_total_refs;
+         i < cm->ref_frames_info.num_total_refs +
+                 cm->ref_frames_info.num_restricted_ref;
+         ++i) {
+      if (i + cm->ref_frames_info.num_total_refs >= INTER_REFS_PER_FRAME) break;
+      if (cm->remapped_ref_idx[i] ==
+          cm->bridge_frame_info.bridge_frame_ref_idx) {
+        cm->bridge_frame_info.bridge_frame_ref_idx_remapped = i;
+        bridge_frame_ref_idx_remapped_found = true;
+        break;
+      }
+    }
 
-//     if (!bridge_frame_ref_idx_remapped_found) {
-//       avm_internal_error(&cm->error, AVM_CODEC_ERROR,
-//                          "Bridge frame index into remapped not found");
-//     }
-//   }
+    // avm_internal_error(&cm->error, AVM_CODEC_ERROR,
+    //                    "Bridge frame index into remapped not found");
+    assert(bridge_frame_ref_idx_remapped_found &&
+           "Bridge frame index into remapped not found");
+  }
 
-//   // Fill in RefFramesInfo struct according to computed mapping
-//   av2_get_past_future_cur_ref_lists(cm, scores);
+  // Fill in RefFramesInfo struct according to computed mapping
+  av2_get_past_future_cur_ref_lists(cm, scores);
 
-//   cm->bru.ref_n_ranked = n_ranked;
-//   if (n_ranked > 0)
-//     memcpy(cm->bru.ref_scores, scores, REF_FRAMES * sizeof(*scores));
+  // cm->bru.ref_n_ranked = n_ranked;
+  // if (n_ranked > 0)
+  //   memcpy(cm->bru.ref_scores, scores, REF_FRAMES * sizeof(*scores));
 
-//   // Fill any slots that are empty (should only happen for the first 7 frames)
-//   for (int i = 0; i < INTER_REFS_PER_FRAME; i++) {
-//     // Instead of filling empty slots (remapped_ref_idx[i]) with zero,
-//     // the empty slots are filled with the first index (scores[0].index),
-//     // because the zero index may indicate an invalid slot,
-//     // when some frame OBUs are dropped for scalability operations.
-//     if (cm->remapped_ref_idx[i] == INVALID_IDX)
-//       cm->remapped_ref_idx[i] = scores[0].index;
-//     if (!resolution_available &&
-//         cm->remapped_ref_idx_res_indep[i] == INVALID_IDX)
-//       cm->remapped_ref_idx_res_indep[i] = scores[0].index;
-//   }
+  // Fill any slots that are empty (should only happen for the first 7 frames)
+  for (int i = 0; i < INTER_REFS_PER_FRAME; i++) {
+    // Instead of filling empty slots (remapped_ref_idx[i]) with zero,
+    // the empty slots are filled with the first index (scores[0].index),
+    // because the zero index may indicate an invalid slot,
+    // when some frame OBUs are dropped for scalability operations.
+    if (cm->remapped_ref_idx[i] == INVALID_IDX)
+      cm->remapped_ref_idx[i] = scores[0].index;
+    if (!resolution_available &&
+        cm->remapped_ref_idx_res_indep[i] == INVALID_IDX)
+      cm->remapped_ref_idx_res_indep[i] = scores[0].index;
+  }
 
-//   cm->ref_frames_info.num_valid_refs_without_restricted_ref =
-//       cm->ref_frames_info.num_total_refs;
-//   cm->ref_frames_info.num_valid_refs_with_restricted_ref =
-//       cm->ref_frames_info.num_total_refs +
-//       cm->ref_frames_info.num_restricted_ref;
+  cm->ref_frames_info.num_valid_refs_without_restricted_ref =
+      cm->ref_frames_info.num_total_refs;
+  cm->ref_frames_info.num_valid_refs_with_restricted_ref =
+      cm->ref_frames_info.num_total_refs +
+      cm->ref_frames_info.num_restricted_ref;
 
-//   if (cm->ref_frames_info.num_valid_refs_with_restricted_ref >
-//       max_num_ref_frames)
-//     cm->ref_frames_info.num_valid_refs_with_restricted_ref = max_num_ref_frames;
+  if (cm->ref_frames_info.num_valid_refs_with_restricted_ref >
+      max_num_ref_frames)
+    cm->ref_frames_info.num_valid_refs_with_restricted_ref = max_num_ref_frames;
 
-//   cm->ref_frames_info.num_total_refs =
-//       cm->ref_frames_info.num_valid_refs_with_restricted_ref;
+  cm->ref_frames_info.num_total_refs =
+      cm->ref_frames_info.num_valid_refs_with_restricted_ref;
 
-//   return n_ranked;
-// }
+  return n_ranked;
+}
 
 typedef struct {
   int idx;          // ref index
