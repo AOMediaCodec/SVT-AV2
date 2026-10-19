@@ -1962,11 +1962,9 @@ static void av2_inject_skip_mode_candidates(PictureControlSet* pcs, ModeDecision
             set_precision_set(NULL, NULL, &cand->mbmi, NOT_USED_VALUE, NULL);
             set_most_probable_mv_precision(NULL, &cand->mbmi, NOT_USED_VALUE);
 
+            // Skip mode is not registered in injected_mvs: as in avm, the regular NEAR_NEARMV with the same MVs is
+            // a different (separately signalled) candidate and must still be evaluated
             INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
-            ctx->injected_mvs[ctx->injected_mv_count][0].as_int = nearmv0.as_int;
-            ctx->injected_mvs[ctx->injected_mv_count][1].as_int = nearmv1.as_int;
-            ctx->injected_ref_types[ctx->injected_mv_count]     = ref_frame_type;
-            ++ctx->injected_mv_count;
         }
     }
 
