@@ -118,6 +118,9 @@ static void highbd_10_variance_avx2(const uint16_t* src, int src_stride, const u
         return (var >= 0) ? (uint32_t)var : 0;                                                     \
     }
 
+VAR_FN(256, 256, 16, 16);
+VAR_FN(256, 128, 16, 15);
+VAR_FN(128, 256, 16, 15);
 VAR_FN(128, 128, 16, 14);
 VAR_FN(128, 64, 16, 13);
 VAR_FN(64, 128, 16, 13);

@@ -222,6 +222,24 @@ static INLINE void variance128_avx2(const uint8_t* src, const int src_stride, co
     }
 }
 
+static INLINE void variance256_avx2(const uint8_t* src, const int src_stride, const uint8_t* ref, const int ref_stride,
+                                    const int h, __m256i* const vsse, __m256i* const vsum) {
+    *vsum = _mm256_setzero_si256();
+
+    for (int i = 0; i < h; i++) {
+        variance32_kernel_avx2(src + 0, ref + 0, vsse, vsum);
+        variance32_kernel_avx2(src + 32, ref + 32, vsse, vsum);
+        variance32_kernel_avx2(src + 64, ref + 64, vsse, vsum);
+        variance32_kernel_avx2(src + 96, ref + 96, vsse, vsum);
+        variance32_kernel_avx2(src + 128, ref + 128, vsse, vsum);
+        variance32_kernel_avx2(src + 160, ref + 160, vsse, vsum);
+        variance32_kernel_avx2(src + 192, ref + 192, vsse, vsum);
+        variance32_kernel_avx2(src + 224, ref + 224, vsse, vsum);
+        src += src_stride;
+        ref += ref_stride;
+    }
+}
+
 #define AOM_VAR_NO_LOOP_AVX2(bw, bh, bits)                                                           \
     unsigned int svt_aom_variance##bw##x##bh##_avx2(                                                 \
         const uint8_t* src, int src_stride, const uint8_t* ref, int ref_stride, unsigned int* sse) { \
@@ -275,6 +293,9 @@ AOM_VAR_LOOP_AVX2(64, 64, 12, 32); // 64x32 * ( 64/32)
 AOM_VAR_LOOP_AVX2(64, 128, 13, 32); // 64x32 * (128/32)
 AOM_VAR_LOOP_AVX2(128, 64, 13, 16); // 128x16 * ( 64/16)
 AOM_VAR_LOOP_AVX2(128, 128, 14, 16); // 128x16 * (128/16)
+AOM_VAR_LOOP_AVX2(128, 256, 15, 16); // 128x16 * (256/16)
+AOM_VAR_LOOP_AVX2(256, 128, 15, 8); // 256x8 * (128/8)
+AOM_VAR_LOOP_AVX2(256, 256, 16, 8); // 256x8 * (256/8)
 
 unsigned int svt_aom_sub_pixel_variance32xh_avx2(const uint8_t* src, int src_stride, int x_offset, int y_offset,
                                                  const uint8_t* dst, int dst_stride, int height, unsigned int* sse);
