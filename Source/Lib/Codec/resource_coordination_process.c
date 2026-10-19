@@ -813,6 +813,14 @@ static void av2_fill_common_from_svt2(AV2_COMMON* cm, PictureParentControlSet* p
         ? 0
         : 1;
 
+    // Reset the CCSO header state, which the CCSO search may skip setting, to discard stale values from a recycled PCS.
+    cm->ccso_info.ccso_frame_flag = false;
+    for (int pli = 0; pli < CCSO_NUM_COMPONENTS; pli++) {
+        cm->ccso_info.ccso_enable[pli]   = false;
+        cm->ccso_info.reuse_ccso[pli]    = false;
+        cm->ccso_info.sb_reuse_ccso[pli] = false;
+    }
+
     cm->delta_q_info.delta_q_present_flag = 0;
     cm->delta_q_info.delta_q_res = get_delta_q_res(scs->static_config.qp, scs->static_config.enable_variance_boost);
 
