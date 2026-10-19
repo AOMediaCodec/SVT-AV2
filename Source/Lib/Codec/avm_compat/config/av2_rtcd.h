@@ -222,6 +222,9 @@ void av2_highbd_convolve_x_sr_c(const uint16_t* src, int src_stride, uint16_t* d
 void av2_highbd_convolve_x_sr_neon(const uint16_t* src, int src_stride, uint16_t* dst, int dst_stride, int w, int h,
                                    const InterpFilterParams* filter_params_x, const int subpel_x_qn,
                                    ConvolveParams* conv_params, int bd);
+void av2_highbd_convolve_x_sr_sve(const uint16_t* src, int src_stride, uint16_t* dst, int dst_stride, int w, int h,
+                                  const InterpFilterParams* filter_params_x, const int subpel_x_qn,
+                                  ConvolveParams* conv_params, int bd);
 void av2_highbd_convolve_x_sr_ssse3(const uint16_t* src, int src_stride, uint16_t* dst, int dst_stride, int w, int h,
                                     const InterpFilterParams* filter_params_x, const int subpel_x_qn,
                                     ConvolveParams* conv_params, int bd);
