@@ -1633,35 +1633,35 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
             PictureBufferDesc*  src = ctx->hbd_md ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
             const uint32_t      y_w = MIN(ctx->blk_geom->bwidth, pcs->ppcs->aligned_width - ctx->blk_org_x);
             const uint32_t      y_h = MIN(ctx->blk_geom->bheight, pcs->ppcs->aligned_height - ctx->blk_org_y);
-            pred_sse += (uint32_t)spatial_full_dist_type_fun(src->y_buffer,
-                                                             input_origin_index,
-                                                             src->y_stride,
-                                                             cand_bf->pred->y_buffer,
-                                                             0,
-                                                             cand_bf->pred->y_stride,
-                                                             y_w,
-                                                             y_h);
+            pred_sse += spatial_full_dist_type_fun(src->y_buffer,
+                                                   input_origin_index,
+                                                   src->y_stride,
+                                                   cand_bf->pred->y_buffer,
+                                                   0,
+                                                   cand_bf->pred->y_stride,
+                                                   y_w,
+                                                   y_h);
             if (ctx->mds_do_chroma && ctx->has_uv && blk_width_uv) {
                 const uint32_t uv_w = MIN((uint32_t)blk_width_uv,
                                           (pcs->ppcs->aligned_width >> 1) - (ctx->round_origin_x >> 1));
                 const uint32_t uv_h = MIN((uint32_t)blk_height_uv,
                                           (pcs->ppcs->aligned_height >> 1) - (ctx->round_origin_y >> 1));
-                pred_sse += (uint32_t)spatial_full_dist_type_fun(src->u_buffer,
-                                                                 input_cb_origin_in_index,
-                                                                 src->u_stride,
-                                                                 cand_bf->pred->u_buffer,
-                                                                 0,
-                                                                 cand_bf->pred->u_stride,
-                                                                 uv_w,
-                                                                 uv_h);
-                pred_sse += (uint32_t)spatial_full_dist_type_fun(src->v_buffer,
-                                                                 input_cb_origin_in_index,
-                                                                 src->v_stride,
-                                                                 cand_bf->pred->v_buffer,
-                                                                 0,
-                                                                 cand_bf->pred->v_stride,
-                                                                 uv_w,
-                                                                 uv_h);
+                pred_sse += spatial_full_dist_type_fun(src->u_buffer,
+                                                       input_cb_origin_in_index,
+                                                       src->u_stride,
+                                                       cand_bf->pred->u_buffer,
+                                                       0,
+                                                       cand_bf->pred->u_stride,
+                                                       uv_w,
+                                                       uv_h);
+                pred_sse += spatial_full_dist_type_fun(src->v_buffer,
+                                                       input_cb_origin_in_index,
+                                                       src->v_stride,
+                                                       cand_bf->pred->v_buffer,
+                                                       0,
+                                                       cand_bf->pred->v_stride,
+                                                       uv_w,
+                                                       uv_h);
             }
         }
 
@@ -1676,35 +1676,35 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
             PictureBufferDesc*  src = ctx->hbd_md ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
             const uint32_t      y_w = MIN(ctx->blk_geom->bwidth, pcs->ppcs->aligned_width - ctx->blk_org_x);
             const uint32_t      y_h = MIN(ctx->blk_geom->bheight, pcs->ppcs->aligned_height - ctx->blk_org_y);
-            cand_bf->full_dist      = (uint32_t)spatial_full_dist_type_fun(src->y_buffer,
-                                                                           input_origin_index,
-                                                                           src->y_stride,
-                                                                           cand_bf->recon->y_buffer,
-                                                                           0,
-                                                                           cand_bf->recon->y_stride,
-                                                                           y_w,
-                                                                           y_h);
+            cand_bf->full_dist      = spatial_full_dist_type_fun(src->y_buffer,
+                                                                 input_origin_index,
+                                                                 src->y_stride,
+                                                                 cand_bf->recon->y_buffer,
+                                                                 0,
+                                                                 cand_bf->recon->y_stride,
+                                                                 y_w,
+                                                                 y_h);
             if (ctx->mds_do_chroma && ctx->has_uv && blk_width_uv) {
                 const uint32_t uv_w = MIN((uint32_t)blk_width_uv,
                                           (pcs->ppcs->aligned_width >> 1) - (ctx->round_origin_x >> 1));
                 const uint32_t uv_h = MIN((uint32_t)blk_height_uv,
                                           (pcs->ppcs->aligned_height >> 1) - (ctx->round_origin_y >> 1));
-                cand_bf->full_dist += (uint32_t)spatial_full_dist_type_fun(src->u_buffer,
-                                                                           input_cb_origin_in_index,
-                                                                           src->u_stride,
-                                                                           cand_bf->recon->u_buffer,
-                                                                           0,
-                                                                           cand_bf->recon->u_stride,
-                                                                           uv_w,
-                                                                           uv_h);
-                cand_bf->full_dist += (uint32_t)spatial_full_dist_type_fun(src->v_buffer,
-                                                                           input_cb_origin_in_index,
-                                                                           src->v_stride,
-                                                                           cand_bf->recon->v_buffer,
-                                                                           0,
-                                                                           cand_bf->recon->v_stride,
-                                                                           uv_w,
-                                                                           uv_h);
+                cand_bf->full_dist += spatial_full_dist_type_fun(src->u_buffer,
+                                                                 input_cb_origin_in_index,
+                                                                 src->u_stride,
+                                                                 cand_bf->recon->u_buffer,
+                                                                 0,
+                                                                 cand_bf->recon->u_stride,
+                                                                 uv_w,
+                                                                 uv_h);
+                cand_bf->full_dist += spatial_full_dist_type_fun(src->v_buffer,
+                                                                 input_cb_origin_in_index,
+                                                                 src->v_stride,
+                                                                 cand_bf->recon->v_buffer,
+                                                                 0,
+                                                                 cand_bf->recon->v_stride,
+                                                                 uv_w,
+                                                                 uv_h);
 
                 *cand_bf->full_cost = cand_bf->full_dist;
             }

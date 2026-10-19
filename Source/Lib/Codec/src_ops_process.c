@@ -1337,19 +1337,12 @@ static void init_tpl_segments(SequenceControlSet* scs, PictureParentControlSet* 
         uint16_t pic_height_in_b64;
         pic_width_in_b64  = (pcs->aligned_width + scs->b64_size - 1) / scs->b64_size;
         pic_height_in_b64 = (pcs->aligned_height + scs->b64_size - 1) / scs->b64_size;
-        // tile_group_sb_end_x/y below are shared with svt_aom_init_enc_dec_segement
-        // (pic_manager_process.c), which uses real SB units; must match here too.
-        const BLOCK_SIZE frame_sb_bsize = svt_aom_get_frame_sb_bsize(scs, pcs_array[frame_idx]->slice_type);
-        const uint16_t   frame_sb_size  = block_size_wide[frame_sb_bsize];
-        const uint16_t   pic_width_in_sb  = (pcs->aligned_width + frame_sb_size - 1) / frame_sb_size;
-        const uint16_t   pic_height_in_sb = (pcs->aligned_height + frame_sb_size - 1) / frame_sb_size;
-
         if (tile_group_cols * tile_group_rows > 1) {
             enc_dec_seg_col_cnt = MIN(enc_dec_seg_col_cnt, (uint8_t)(pic_width_in_b64 / tile_group_cols));
             enc_dec_seg_row_cnt = MIN(enc_dec_seg_row_cnt, (uint8_t)(pic_height_in_b64 / tile_group_rows));
         }
         // Init segments within the tile group
-        int sb_size_log2 = mi_size_wide_log2[frame_sb_bsize];
+        int sb_size_log2 = mi_size_wide_log2[BLOCK_64X64];
 
         uint8_t tile_group_col_start_tile_idx[1024];
         uint8_t tile_group_row_start_tile_idx[1024];
@@ -1384,10 +1377,10 @@ static void init_tpl_segments(SequenceControlSet* scs, PictureParentControlSet* 
                     sb_size_log2;
 
                 // Get the SB end of the bottom right tile
-                tg_info_ptr->tile_group_sb_end_x = pic_width_in_sb;
+                tg_info_ptr->tile_group_sb_end_x = pic_width_in_b64;
                 //(pcs->av1_cm->tiles_info.tile_col_start_mi[bottom_right_tile_col_idx] >>
                 //    sb_size_log2);
-                tg_info_ptr->tile_group_sb_end_y = pic_height_in_sb;
+                tg_info_ptr->tile_group_sb_end_y = pic_height_in_b64;
                 //(pcs->av1_cm->tiles_info.tile_row_start_mi[bottom_right_tile_row_idx] >>
                 //    sb_size_log2);
 

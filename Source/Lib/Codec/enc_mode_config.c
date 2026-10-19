@@ -58,63 +58,47 @@ void svt_aom_get_qp_based_th_scaling_factors(bool enable_qp_based_th_scaling, ui
 }
 
 /*
-* Get the equivalent ME distortion/variance for a 128x128 SB, based on the ME data stored in 64x64 granularity.
+* Get the equivalent ME distortion/variance for the SB, based on the ME data stored in 64x64 granularity.
 *
 * The equivalent values are stored in me_64x64_dist, me_32x32_dist, me_16x16_dist, me_8x8_dist, me_8x8_cost_var.
 * The distortion metrics will be averaged (sum of 64x64 dists/num 64x64 blocks in the SB), while the variance
 * will be the maximum of the 64x64 variances.
 */
-static void get_sb128_me_data(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t* me_64x64_dist,
-                              uint32_t* me_32x32_dist, uint32_t* me_16x16_dist, uint32_t* me_8x8_dist,
-                              uint32_t* me_8x8_cost_var) {
-    uint32_t me_sb_size          = pcs->scs->b64_size;
-    uint32_t me_pic_width_in_sb  = (pcs->ppcs->aligned_width + me_sb_size - 1) / me_sb_size;
-    uint32_t me_pic_height_in_sb = (pcs->ppcs->aligned_height + me_sb_size - 1) / me_sb_size;
-    uint32_t me_sb_x             = (ctx->sb_origin_x / me_sb_size);
-    uint32_t me_sb_y             = (ctx->sb_origin_y / me_sb_size);
-    uint32_t me_sb_addr          = me_sb_x + me_sb_y * me_pic_width_in_sb;
+static void get_sb_me_data(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t* me_64x64_dist,
+                           uint32_t* me_32x32_dist, uint32_t* me_16x16_dist, uint32_t* me_8x8_dist,
+                           uint32_t* me_8x8_cost_var) {
+    const uint32_t me_sb_size          = pcs->scs->b64_size;
+    const uint32_t me_pic_width_in_sb  = (pcs->ppcs->aligned_width + me_sb_size - 1) / me_sb_size;
+    const uint32_t me_pic_height_in_sb = (pcs->ppcs->aligned_height + me_sb_size - 1) / me_sb_size;
+    const uint32_t me_sb_x             = (ctx->sb_origin_x / me_sb_size);
+    const uint32_t me_sb_y             = (ctx->sb_origin_y / me_sb_size);
 
-    uint32_t dist_64              = pcs->ppcs->me_64x64_distortion[me_sb_addr];
-    uint32_t dist_32              = pcs->ppcs->me_32x32_distortion[me_sb_addr];
-    uint32_t dist_16              = pcs->ppcs->me_16x16_distortion[me_sb_addr];
-    uint32_t dist_8               = pcs->ppcs->me_8x8_distortion[me_sb_addr];
-    uint32_t me_8x8_cost_variance = pcs->ppcs->me_8x8_cost_variance[me_sb_addr];
-    int      count                = 1;
-    if (me_sb_x + 1 < me_pic_width_in_sb) {
-        dist_64 += pcs->ppcs->me_64x64_distortion[me_sb_addr + 1];
-        dist_32 += pcs->ppcs->me_32x32_distortion[me_sb_addr + 1];
-        dist_16 += pcs->ppcs->me_16x16_distortion[me_sb_addr + 1];
-        dist_8 += pcs->ppcs->me_8x8_distortion[me_sb_addr + 1];
-        me_8x8_cost_variance = MAX(me_8x8_cost_variance, pcs->ppcs->me_8x8_cost_variance[me_sb_addr + 1]);
-        count++;
-    }
-    if (me_sb_y + 1 < me_pic_height_in_sb) {
-        dist_64 += pcs->ppcs->me_64x64_distortion[me_sb_addr + me_pic_width_in_sb];
-        dist_32 += pcs->ppcs->me_32x32_distortion[me_sb_addr + me_pic_width_in_sb];
-        dist_16 += pcs->ppcs->me_16x16_distortion[me_sb_addr + me_pic_width_in_sb];
-        dist_8 += pcs->ppcs->me_8x8_distortion[me_sb_addr + me_pic_width_in_sb];
-        me_8x8_cost_variance = MAX(me_8x8_cost_variance,
-                                   pcs->ppcs->me_8x8_cost_variance[me_sb_addr + me_pic_width_in_sb]);
-        count++;
-    }
-    if (me_sb_x + 1 < me_pic_width_in_sb && me_sb_y + 1 < me_pic_height_in_sb) {
-        dist_64 += pcs->ppcs->me_64x64_distortion[me_sb_addr + me_pic_width_in_sb + 1];
-        dist_32 += pcs->ppcs->me_32x32_distortion[me_sb_addr + me_pic_width_in_sb + 1];
-        dist_16 += pcs->ppcs->me_16x16_distortion[me_sb_addr + me_pic_width_in_sb + 1];
-        dist_8 += pcs->ppcs->me_8x8_distortion[me_sb_addr + me_pic_width_in_sb + 1];
-        me_8x8_cost_variance = MAX(me_8x8_cost_variance,
-                                   pcs->ppcs->me_8x8_cost_variance[me_sb_addr + me_pic_width_in_sb + 1]);
-        count++;
-    }
-    dist_64 /= count;
-    dist_32 /= count;
-    dist_16 /= count;
-    dist_8 /= count;
+    const uint32_t sb_size    = block_size_wide[svt_aom_get_frame_sb_bsize(pcs->scs, pcs->slice_type)];
+    const uint32_t b64_per_sb = MAX(sb_size / me_sb_size, 1);
 
-    *me_64x64_dist   = dist_64;
-    *me_32x32_dist   = dist_32;
-    *me_16x16_dist   = dist_16;
-    *me_8x8_dist     = dist_8;
+    const uint32_t end_x = MIN(me_sb_x + b64_per_sb, me_pic_width_in_sb);
+    const uint32_t end_y = MIN(me_sb_y + b64_per_sb, me_pic_height_in_sb);
+
+    uint64_t dist_64 = 0, dist_32 = 0, dist_16 = 0, dist_8 = 0;
+    uint32_t me_8x8_cost_variance = 0;
+    int      count                = 0;
+    for (uint32_t y = me_sb_y; y < end_y; y++) {
+        for (uint32_t x = me_sb_x; x < end_x; x++) {
+            const uint32_t me_sb_addr = x + y * me_pic_width_in_sb;
+            dist_64 += pcs->ppcs->me_64x64_distortion[me_sb_addr];
+            dist_32 += pcs->ppcs->me_32x32_distortion[me_sb_addr];
+            dist_16 += pcs->ppcs->me_16x16_distortion[me_sb_addr];
+            dist_8 += pcs->ppcs->me_8x8_distortion[me_sb_addr];
+            me_8x8_cost_variance = MAX(me_8x8_cost_variance, pcs->ppcs->me_8x8_cost_variance[me_sb_addr]);
+            count++;
+        }
+    }
+    assert(count > 0);
+
+    *me_64x64_dist   = (uint32_t)(dist_64 / count);
+    *me_32x32_dist   = (uint32_t)(dist_32 / count);
+    *me_16x16_dist   = (uint32_t)(dist_16 / count);
+    *me_8x8_dist     = (uint32_t)(dist_8 / count);
     *me_8x8_cost_var = me_8x8_cost_variance;
 }
 
@@ -2536,7 +2520,7 @@ static void set_depth_removal_level_controls(PictureControlSet* pcs, ModeDecisio
                 dist_8               = pcs->ppcs->me_8x8_distortion[ctx->sb_index];
                 me_8x8_cost_variance = pcs->ppcs->me_8x8_cost_variance[ctx->sb_index];
             } else {
-                get_sb128_me_data(pcs, ctx, &dist_64, &dist_32, &dist_16, &dist_8, &me_8x8_cost_variance);
+                get_sb_me_data(pcs, ctx, &dist_64, &dist_32, &dist_16, &dist_8, &me_8x8_cost_variance);
             }
 
             //dev_16x16_to_8x8_th , dev_32x32_to_16x16_th = f(me_8x8_cost_variance)
@@ -3418,8 +3402,10 @@ uint8_t svt_aom_get_mrls_level_default(EncMode enc_mode) {
 uint8_t svt_aom_get_intra_max_size_level(EncMode enc_mode, const SequenceControlSet* scs) {
     uint8_t intra_max_size_level;
 
-    if (enc_mode <= ENC_M3) {
-        intra_max_size_level = 0;
+    if (enc_mode <= ENC_MR) {
+        intra_max_size_level = scs->input_resolution < INPUT_SIZE_720p_RANGE ? 0 : 1;
+    } else if (enc_mode <= ENC_M3) {
+        intra_max_size_level = scs->input_resolution < INPUT_SIZE_720p_RANGE ? 0 : 2;
     } else {
         intra_max_size_level = 0;
     }

@@ -100,20 +100,27 @@ static void roi_map_apply_segmentation_based_quantization(PictureControlSet* pcs
         const int column_b64 = sb_ptr->org_x >> 6;
         const int row_b64    = sb_ptr->org_y >> 6;
         segment_id           = roi_map->b64_seg_map[row_b64 * stride_b64 + column_b64];
-    } else { 
-        // 4 b64 blocks to check intersection
-        const int b64_seg_columns[4] = {sb_ptr->org_x, sb_ptr->org_x + 64, sb_ptr->org_x, sb_ptr->org_x + 64};
-        const int b64_seg_rows[4]    = {sb_ptr->org_y, sb_ptr->org_y, sb_ptr->org_y + 64, sb_ptr->org_y + 64};
-        const int blk_org_x          = sb_ptr->org_x + org_x;
-        const int blk_org_y          = sb_ptr->org_y + org_y;
-        const int bwidth             = block_size_wide[bsize];
-        const int bheight            = block_size_high[bsize];
-        for (int i = 0; i < 4; ++i) {
-            if (blk_org_x < b64_seg_columns[i] + 64 && blk_org_x + bwidth > b64_seg_columns[i] &&
-                blk_org_y < b64_seg_rows[i] + 64 && blk_org_y + bheight > b64_seg_rows[i]) {
-                const int column_b64 = b64_seg_columns[i] >> 6;
-                const int row_b64    = b64_seg_rows[i] >> 6;
-                segment_id           = MIN(segment_id, roi_map->b64_seg_map[row_b64 * stride_b64 + column_b64]);
+    } else {
+        const int b64_per_sb = block_size_wide[pcs->ppcs->av2_cm->sb_size] >> 6;
+        const int rows_b64   = (scs->max_input_luma_height + 63) / 64;
+        const int blk_org_x  = sb_ptr->org_x + org_x;
+        const int blk_org_y  = sb_ptr->org_y + org_y;
+        const int bwidth     = block_size_wide[bsize];
+        const int bheight    = block_size_high[bsize];
+        for (int r = 0; r < b64_per_sb; ++r) {
+            for (int c = 0; c < b64_per_sb; ++c) {
+                const int b64_org_x = sb_ptr->org_x + (c << 6);
+                const int b64_org_y = sb_ptr->org_y + (r << 6);
+                const int column_b64 = b64_org_x >> 6;
+                const int row_b64    = b64_org_y >> 6;
+                // A boundary SB can extend past the picture, so skip b64s outside the map
+                if (column_b64 >= stride_b64 || row_b64 >= rows_b64) {
+                    continue;
+                }
+                if (blk_org_x < b64_org_x + 64 && blk_org_x + bwidth > b64_org_x && blk_org_y < b64_org_y + 64 &&
+                    blk_org_y + bheight > b64_org_y) {
+                    segment_id = MIN(segment_id, roi_map->b64_seg_map[row_b64 * stride_b64 + column_b64]);
+                }
             }
         }
     }
