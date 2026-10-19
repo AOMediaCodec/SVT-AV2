@@ -139,7 +139,134 @@ SvtErrorType svt_aom_picture_manager_context_ctor(ThreadContext* thread_ctx, con
     return SVT_ErrorNone;
 }
 
-void svt_aom_set_tile_info(PictureParentControlSet* pcs);
+void                 svt_aom_set_tile_info(PictureParentControlSet* pcs);
+ReferenceQueueEntry* search_ref_in_ref_queue(EncodeContext* enc_ctx, uint64_t ref_poc);
+
+// Reorder the refs to the implicit ref ranking (done after ME, once the refs' base_q_idx is known)
+static void apply_implicit_ref_order(EncodeContext* enc_ctx, PictureParentControlSet* ppcs) {
+    AV2_COMMON* const           cm     = ppcs->av2_cm;
+    Av1RpsNode* const           rps    = &ppcs->av1_ref_signal;
+    MotionEstimationData* const me     = ppcs->pa_me_data;
+    const int                   n_refs = cm->ref_frames_info.num_total_refs;
+    if (me->max_cand < n_refs) {
+        return;
+    }
+
+    ImplicitRefSlot slots[REF_FRAMES];
+    for (int slot = 0; slot < cm->seq_params.ref_frames; slot++) {
+        const uint64_t poc = ppcs->dpb_picture_number[slot];
+        int            ref = 0;
+        while (ref < n_refs && rps->ref_poc_array[ref] != poc) {
+            ref++;
+        }
+        if (ref == n_refs) {
+            return;
+        }
+        svt_block_on_mutex(enc_ctx->ref_pic_list_mutex);
+        const ReferenceQueueEntry* ref_entry = search_ref_in_ref_queue(enc_ctx, poc);
+        svt_release_mutex(enc_ctx->ref_pic_list_mutex);
+        if (!ref_entry) {
+            return;
+        }
+        const ReferenceObject* ref_obj = (const ReferenceObject*)ref_entry->reference_object_ptr->object_ptr;
+        if (ref_obj->mi_cols != cm->mi_params.mi_cols || ref_obj->mi_rows != cm->mi_params.mi_rows) {
+            return;
+        }
+        slots[slot].valid        = true;
+        slots[slot].decode_order = ppcs->dpb_decode_order[slot];
+        slots[slot].disp_order   = (int32_t)ref_obj->ref_poc;
+        slots[slot].base_q_idx   = ref_obj->base_q_idx;
+    }
+
+    uint8_t ranked_slots[INTER_REFS_PER_FRAME];
+    if (svt_av2_rank_implicit_refs(slots,
+                                   cm->seq_params.ref_frames,
+                                   (int)cm->current_frame.display_order_hint,
+                                   cm->seq_params.order_hint_info.order_hint_bits_minus_1,
+                                   ranked_slots) != n_refs) {
+        return;
+    }
+
+    // New ref index -> old ref index
+    uint8_t perm[INTER_REFS_PER_FRAME];
+    bool    identity = true;
+    for (int i = 0; i < n_refs; i++) {
+        const uint64_t poc = ppcs->dpb_picture_number[ranked_slots[i]];
+        int            ref = 0;
+        while (ref < n_refs && rps->ref_poc_array[ref] != poc) {
+            ref++;
+        }
+        if (ref == n_refs) {
+            return;
+        }
+        perm[i] = (uint8_t)ref;
+        identity &= ref == i;
+    }
+
+    // The ranking may pick another slot holding the same frame
+    for (int i = 0; i < n_refs; i++) {
+        rps->ref_dpb_index[i]   = ranked_slots[i];
+        cm->remapped_ref_idx[i] = ranked_slots[i];
+    }
+    // The refs follow the decoder's ranking, so the frame header can use the implicit ref mapping
+    cm->implicit_ref_frame_map = svt_av2_implicit_ref_frame_map_allowed(cm, ppcs->frm_hdr.frame_type);
+    if (identity) {
+        return;
+    }
+
+    uint64_t           poc[INTER_REFS_PER_FRAME];
+    int                dist[INTER_REFS_PER_FRAME], disp[INTER_REFS_PER_FRAME], order_hint[INTER_REFS_PER_FRAME];
+    WarpedMotionParams gm[INTER_REFS_PER_FRAME];
+    for (int i = 0; i < n_refs; i++) {
+        poc[i]        = rps->ref_poc_array[perm[i]];
+        dist[i]       = cm->ref_frames_info.ref_frame_distance[perm[i]];
+        disp[i]       = cm->ref_frames_info.ref_display_order_hint[perm[i]];
+        order_hint[i] = ppcs->ref_order_hint[perm[i]];
+        gm[i]         = cm->global_motion[perm[i]];
+    }
+    int n_past   = 0;
+    int n_future = 0;
+    int n_cur    = 0;
+    for (int i = 0; i < n_refs; i++) {
+        rps->ref_poc_array[i]                         = poc[i];
+        cm->ref_frames_info.ref_frame_distance[i]     = dist[i];
+        cm->ref_frames_info.ref_display_order_hint[i] = disp[i];
+        ppcs->ref_order_hint[i]                       = order_hint[i];
+        cm->global_motion[i]                          = gm[i];
+        if (dist[i] > 0) {
+            cm->ref_frames_info.past_refs[n_past++] = i;
+        } else if (dist[i] < 0) {
+            cm->ref_frames_info.future_refs[n_future++] = i;
+        } else {
+            cm->ref_frames_info.cur_refs[n_cur++] = i;
+        }
+    }
+    cm->ref_frames_info.num_past_refs   = n_past;
+    cm->ref_frames_info.num_future_refs = n_future;
+    cm->ref_frames_info.num_cur_refs    = n_cur;
+
+    const uint32_t pu_count = !ppcs->enable_me_16x16 ? ME_BLOCK_COUNT_NO_16X16
+        : !ppcs->enable_me_8x8                       ? ME_BLOCK_COUNT_NO_8X8
+                                                     : ME_BLOCK_COUNT;
+    for (uint32_t b64 = 0; b64 < ppcs->b64_total_count; b64++) {
+        for (uint32_t pu = 0; pu < pu_count; pu++) {
+            MeCandidate* cands = &me->me_results[b64][pu * me->max_cand];
+            MeCandidate  tmp[INTER_REFS_PER_FRAME];
+            for (int i = 0; i < n_refs; i++) {
+                tmp[i] = cands[perm[i]];
+            }
+            memcpy(cands, tmp, n_refs * sizeof(*cands));
+        }
+    }
+
+    uint8_t inv[INTER_REFS_PER_FRAME];
+    for (int i = 0; i < n_refs; i++) {
+        inv[perm[i]] = (uint8_t)i;
+    }
+    for (int i = 0; i < n_refs; i++) {
+        ppcs->ref_order_remap[i] = inv[ppcs->ref_order_remap[i]];
+    }
+}
 
 static SvtErrorType preserve_picture_manager_input_on_backpressure(PictureManagerContext* context_ptr,
                                                                    ObjectWrapper*         input_wrapper,
@@ -653,6 +780,10 @@ SvtErrorType svt_aom_picture_manager_kernel_iter(void* context) {
                 av2_cm->cur_frame->mvs = NULL;
             }
             av2_cm->tip_ref.tip_frame = &child_pcs->tip_frame;
+            if (scs->implicit_ref_ctrls.enabled && scs->implicit_ref_ctrls.ranked_refs &&
+                entry_ppcs->slice_type == B_SLICE && !entry_ppcs->is_overlay) {
+                apply_implicit_ref_order(enc_ctx, entry_ppcs);
+            }
             { // init cur_frame fields
                 av2_cm->cur_frame->display_order_hint = (unsigned int)entry_ppcs->picture_number;
                 av2_cm->cur_frame->frame_type         = entry_ppcs->frm_hdr.frame_type;

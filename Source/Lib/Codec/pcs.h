@@ -928,6 +928,11 @@ typedef struct PictureParentControlSet {
     uint8_t  intra_pred_mode;
     //**********************************************************************************************************//
     Av1RpsNode av1_ref_signal;
+    // Decode order and picture number of each DPB slot before the refresh
+    uint64_t dpb_decode_order[REF_FRAMES];
+    uint64_t dpb_picture_number[REF_FRAMES];
+    // Ref index before (index) and after (value) the implicit ref reordering
+    uint8_t    ref_order_remap[INTER_REFS_PER_FRAME];
     bool       has_show_existing;
     /* maps fb_idx to reference slot */
     int32_t ref_frame_map[SV1_REF_FRAMES];

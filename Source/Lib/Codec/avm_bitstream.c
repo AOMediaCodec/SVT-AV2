@@ -2150,7 +2150,8 @@ static AVM_INLINE void write_uncompressed_header(
             // signaling happens only when enabled by the command line flag or in
             // error resilient mode
             const int explicit_ref_frame_map = (is_ras_frame == 1 || frame_is_sframe(cm) ||
-                                                seq_params->enable_explicit_ref_frame_map) &&
+                                                (seq_params->enable_explicit_ref_frame_map &&
+                                                 !cm->implicit_ref_frame_map)) &&
                 !cm->bridge_frame_info.is_bridge_frame;
             if (!frame_is_intra_only(cm) && !frame_is_sframe(cm) && seq_params->enable_explicit_ref_frame_map &&
                 !cm->bridge_frame_info.is_bridge_frame) {
