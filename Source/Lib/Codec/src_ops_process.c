@@ -385,7 +385,6 @@ static void tpl_av2_intra_pred(const AV2_COMMON* cm, int bd, PREDICTION_MODE mod
     const int     n_top       = org_y ? AOMMIN(size, (int)(pic_width - org_x)) : 0;
     const int     n_left      = org_x ? AOMMIN(size, (int)(pic_height - org_y)) : 0;
 
-    av2_init_intra_predictors();
     av2_build_intra_predictors_high_default(bd == 8 ? &tpl_intra_xd : &tpl_intra_xd_hbd,
                                             NULL,
                                             1,
