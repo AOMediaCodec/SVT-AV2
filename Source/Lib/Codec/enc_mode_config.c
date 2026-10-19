@@ -5332,14 +5332,17 @@ int get_partition_level_default(EncMode enc_mode, int32_t qp, uint32_t encoder_b
         part_level = 0;
     }
     // QP-banding
-    if (seq_qp_mod && !(enc_mode <= ENC_MR) && qp <= 145 + svt_av2_get_qindex_bit_depth_offset(encoder_bit_depth)) {
-        part_level = part_level ? MAX(4, part_level) : part_level;
-    } else if (seq_qp_mod && !(enc_mode <= ENC_M0) &&
-               qp <= 145 + svt_av2_get_qindex_bit_depth_offset(encoder_bit_depth)) {
-        part_level = part_level ? MAX(5, part_level) : part_level;
-    }
-    if (seq_qp_mod && enc_mode <= ENC_M0 && qp > 200 + svt_av2_get_qindex_bit_depth_offset(encoder_bit_depth)) {
-        part_level = part_level ? MIN(2, part_level) : part_level;
+    if (seq_qp_mod) {
+        const int32_t qp_bd_offset = svt_av2_get_qindex_bit_depth_offset(encoder_bit_depth);
+        if (qp <= 145 + qp_bd_offset) {
+            if (!(enc_mode <= ENC_MR)) {
+                part_level = part_level ? MAX(4, part_level) : part_level;
+            }
+        } else if (qp > 200 + qp_bd_offset) {
+            if (enc_mode <= ENC_M0) {
+                part_level = part_level ? MIN(2, part_level) : part_level;
+            }
+        }
     }
     return part_level;
 }
