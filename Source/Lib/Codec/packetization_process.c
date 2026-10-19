@@ -529,7 +529,7 @@ inline static void set_eos_flag(SvtBufferHeaderType* output_stream_ptr) {
 
 // Use the implicit ref mapping when the decoder's ranking gives the encoder's ref list
 static bool use_implicit_ref_frame_map(const PacketizationContext* context_ptr, const PictureParentControlSet* ppcs) {
-    const AV2_COMMON* const     cm  = ppcs->av2_cm;
+    AV2_COMMON* const           cm  = ppcs->av2_cm;
     const SequenceHeader* const seq = &cm->seq_params;
     if (!svt_av2_implicit_ref_frame_map_allowed(cm, cm->current_frame.frame_type)) {
         return false;
@@ -545,21 +545,17 @@ static bool use_implicit_ref_frame_map(const PacketizationContext* context_ptr, 
         slots[i] = info->slot;
     }
 
-    uint8_t       ranked_slots[INTER_REFS_PER_FRAME];
-    const uint8_t num_refs = svt_av2_rank_implicit_refs(slots,
-                                                        seq->ref_frames,
-                                                        (int)cm->current_frame.display_order_hint,
-                                                        seq->order_hint_info.order_hint_bits_minus_1,
-                                                        ranked_slots);
-    if (num_refs != cm->ref_frames_info.num_total_refs) {
-        return false;
-    }
-    for (int i = 0; i < num_refs; i++) {
-        if (ranked_slots[i] != cm->remapped_ref_idx[i]) {
-            return false;
-        }
-    }
-    return true;
+    // Rank the refs with AVM's av2_get_ref_frames(), compare with the encoder's mapping, then restore the ref state
+    const RefFramesInfo ref_frames_info = cm->ref_frames_info;
+    int                 remapped_ref_idx[INTER_REFS_PER_FRAME];
+    memcpy(remapped_ref_idx, cm->remapped_ref_idx, sizeof(remapped_ref_idx));
+    svt_av2_get_implicit_ref_frames(cm, slots);
+    const int  num_refs = ref_frames_info.num_total_refs;
+    const bool match    = cm->ref_frames_info.num_total_refs == num_refs &&
+        !memcmp(cm->remapped_ref_idx, remapped_ref_idx, num_refs * sizeof(*remapped_ref_idx));
+    cm->ref_frames_info = ref_frames_info;
+    memcpy(cm->remapped_ref_idx, remapped_ref_idx, sizeof(remapped_ref_idx));
+    return match;
 }
 
 static void store_implicit_ref_info(PacketizationContext* context_ptr, const PictureParentControlSet* ppcs) {

@@ -133,10 +133,10 @@ typedef struct {
 
 /*!\endcond */
 
-//void av2_get_past_future_cur_ref_lists(AV2_COMMON *cm, RefScoreData *scores);
-//int av2_get_ref_frames(AV2_COMMON *cm, int cur_frame_disp,
-//                       int resolution_available, int key_frame_only,
-//                       RefFrameMapPair *ref_frame_map_pairs);
+void av2_get_past_future_cur_ref_lists(AV2_COMMON *cm, RefScoreData *scores);
+int av2_get_ref_frames(AV2_COMMON *cm, int cur_frame_disp,
+                       int resolution_available, int key_frame_only,
+                       RefFrameMapPair *ref_frame_map_pairs);
 //
 //int is_layer_dropped(const int current_layer_id, const int max_layer_id);
 //
