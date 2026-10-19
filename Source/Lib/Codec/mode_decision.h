@@ -133,6 +133,8 @@ bool svt_aom_has_exact_me_block(uint32_t org_x, uint32_t org_y, BLOCK_SIZE bsize
 
 void svt_aom_set_blk_cctx_type(MACROBLOCKD* xd, int row_offset, int col_offset, CctxType cctx_type);
 
+int svt_aom_get_intra_max_dim(uint8_t intra_max_size_level);
+
 // Inherited MV, up to 16 spatial PA seeds, and zero MV. MVs are in 1/8-pel units.
 #define MAX_MD_ME_SEARCH_MVS 18
 uint8_t svt_aom_get_me_search_mvs(const PictureParentControlSet* ppcs, uint32_t org_x, uint32_t org_y, BLOCK_SIZE bsize,

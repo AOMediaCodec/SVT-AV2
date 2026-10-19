@@ -439,10 +439,10 @@ SvtErrorType pcs_update_param(PictureControlSet* pcs, int8_t enc_mode) {
     }
 
     uint32_t mi_stride = picture_sb_w * (scs->super_block_size >> MI_SIZE_LOG2);
-    for (uint16_t mi_h = 0; mi_h < picture_sb_h * (scs->super_block_size >> MI_SIZE_LOG2); mi_h++) {
-        for (uint16_t mi_w = 0; mi_w < picture_sb_w * (scs->super_block_size >> MI_SIZE_LOG2); mi_w++) {
-            uint16_t mi_grid_idx = mi_h * mi_stride + mi_w;
-            uint16_t mip_idx     = (mi_h >> (pcs->disallow_4x4_all_frames + pcs->disallow_8x8_all_frames)) *
+    for (uint32_t mi_h = 0; mi_h < picture_sb_h * (scs->super_block_size >> MI_SIZE_LOG2); mi_h++) {
+        for (uint32_t mi_w = 0; mi_w < picture_sb_w * (scs->super_block_size >> MI_SIZE_LOG2); mi_w++) {
+            uint32_t mi_grid_idx = mi_h * mi_stride + mi_w;
+            uint32_t mip_idx     = (mi_h >> (pcs->disallow_4x4_all_frames + pcs->disallow_8x8_all_frames)) *
                     (mi_stride >> (pcs->disallow_4x4_all_frames + pcs->disallow_8x8_all_frames)) +
                 (mi_w >> (pcs->disallow_4x4_all_frames + pcs->disallow_8x8_all_frames));
             pcs->mi_grid_base[mi_grid_idx] = pcs->mip + mip_idx;

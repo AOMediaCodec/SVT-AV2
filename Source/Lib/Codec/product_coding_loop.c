@@ -1061,14 +1061,14 @@ static void md_full_pel_search(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                int16_t mvx, int16_t mvy, int16_t search_position_start_x, int16_t search_position_end_x,
                                int16_t search_position_start_y, int16_t search_position_end_y,
                                int16_t sparse_search_step, uint8_t is_sprs_lev0_performed, int16_t* best_mvx,
-                               int16_t* best_mvy, uint32_t* best_cost, uint8_t hbd_md) {
+                               int16_t* best_mvy, uint64_t* best_cost, uint8_t hbd_md) {
     // Mvcost params
     svt_mv_cost_param mv_cost_params;
     FrameHeader*      frm_hdr = &pcs->ppcs->frm_hdr;
     uint32_t          rdmult  = ctx->rdmult[hbd_md ? SVT_10_BIT_MD : SVT_8_BIT_MD];
     svt_init_mv_cost_params(
         &mv_cost_params, ctx, &ctx->ref_mv, frm_hdr->quantization_params.base_q_idx, rdmult, hbd_md);
-    uint32_t cost;
+    uint64_t cost;
     // Search area adjustment
     if ((ctx->blk_org_x + (mvx >> 3) + search_position_start_x) < (-ref_pic->border + 1)) {
         search_position_start_x = (-ref_pic->border + 1) - (ctx->blk_org_x + (mvx >> 3));
@@ -1131,14 +1131,14 @@ static void md_full_pel_search(PictureControlSet* pcs, ModeDecisionContext* ctx,
                 SpatialFullDistType spatial_full_dist_type_fun = hbd_md ? svt_full_distortion_kernel16_bits
                                                                         : svt_spatial_full_distortion_kernel;
 
-                cost = (uint32_t)spatial_full_dist_type_fun(input_pic->y_buffer,
-                                                            input_origin_index,
-                                                            input_pic->y_stride,
-                                                            ref_pic->y_buffer,
-                                                            ref_origin_index,
-                                                            ref_pic->y_stride,
-                                                            ctx->blk_geom->bwidth,
-                                                            ctx->blk_geom->bheight);
+                cost = spatial_full_dist_type_fun(input_pic->y_buffer,
+                                                  input_origin_index,
+                                                  input_pic->y_stride,
+                                                  ref_pic->y_buffer,
+                                                  ref_origin_index,
+                                                  ref_pic->y_stride,
+                                                  ctx->blk_geom->bwidth,
+                                                  ctx->blk_geom->bheight);
             } else { // SAD
                 if (hbd_md) {
                     cost = sad_16b_kernel(((uint16_t*)input_pic->y_buffer) + input_origin_index,
@@ -1216,7 +1216,7 @@ static void md_me_refinement(PictureControlSet* pcs, ModeDecisionContext* ctx, P
     // Search Center
     int16_t            search_center_mvx  = mvc_array[0].x;
     int16_t            search_center_mvy  = mvc_array[0].y;
-    uint32_t           search_center_cost = (uint32_t)~0;
+    uint64_t           search_center_cost = MAX_CU_COST;
     uint8_t            hbd_md             = SVT_8_BIT_MD;
     ReferenceObject*   ref_obj            = pcs->ref_pic_ptr_array[ref]->object_ptr;
     PictureBufferDesc* ref_pic            = svt_aom_get_ref_pic_buffer(pcs, rf);
@@ -1253,7 +1253,7 @@ static void md_me_refinement(PictureControlSet* pcs, ModeDecisionContext* ctx, P
     *me_mv_y                  = search_center_mvy;
     int16_t  best_search_mvx  = (int16_t)~0;
     int16_t  best_search_mvy  = (int16_t)~0;
-    uint32_t best_search_cost = (uint32_t)~0;
+    uint64_t best_search_cost = MAX_CU_COST;
     md_full_pel_search(pcs,
                        ctx,
                        input_pic,
@@ -1774,7 +1774,7 @@ static void pme_search(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
 
         // Reset search variable(s)
         uint32_t best_mvp_cost           = (int32_t)~0;
-        uint32_t pme_mv_cost             = (int32_t)~0;
+        uint64_t pme_mv_cost             = MAX_CU_COST;
         uint32_t me_mv_cost              = (int32_t)~0;
         uint32_t post_subpel_pme_mv_cost = (int32_t)~0;
 
@@ -4514,7 +4514,7 @@ static bool is_valid_av2_split_partition(PictureControlSet* pcs, ModeDecisionCon
     get_subblock_dim_range(bsize, partition, &min_dim, &max_dim);
 
     // Split an I-slice block to the maximum intra size
-    const int intra_max_dim = 64 << pcs->intra_max_size_level;
+    const int intra_max_dim = svt_aom_get_intra_max_dim(pcs->intra_max_size_level);
     if (pcs->slice_type == I_SLICE && max_dim > intra_max_dim) {
         if (partition == PARTITION_NONE) {
             return false;

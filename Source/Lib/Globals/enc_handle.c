@@ -245,12 +245,14 @@ static bool is_pic_dimension_single_sb(uint32_t sb_size, uint16_t pic_dimension)
 void set_segments_numbers(SequenceControlSet* scs) {
     const uint32_t lp = scs->lp;
 
+    const uint32_t seg_sb_size = scs->super_block_size == 256 ? 128 : scs->super_block_size;
+
     scs->enc_dec_segment_row_count_array =
-        (lp == PARALLEL_LEVEL_1 || is_pic_dimension_single_sb(scs->super_block_size, scs->max_input_luma_width)) ? 1
-        : MAX((int32_t)((scs->max_input_luma_height + scs->super_block_size / 2) / scs->super_block_size), 1);
+        (lp == PARALLEL_LEVEL_1 || is_pic_dimension_single_sb(seg_sb_size, scs->max_input_luma_width)) ? 1
+        : MAX((int32_t)((scs->max_input_luma_height + seg_sb_size / 2) / seg_sb_size), 1);
     scs->enc_dec_segment_col_count_array =
-        (lp == PARALLEL_LEVEL_1 || is_pic_dimension_single_sb(scs->super_block_size, scs->max_input_luma_height)) ? 1
-        : MAX((int32_t)((scs->max_input_luma_width + scs->super_block_size / 2) / scs->super_block_size), 1);
+        (lp == PARALLEL_LEVEL_1 || is_pic_dimension_single_sb(seg_sb_size, scs->max_input_luma_height)) ? 1
+        : MAX((int32_t)((scs->max_input_luma_width + seg_sb_size / 2) / seg_sb_size), 1);
 
     scs->me_segment_row_count_array = scs->tf_segment_row_count = (lp == PARALLEL_LEVEL_1) ? 1
         : (((scs->max_input_luma_height + 32) / BLOCK_SIZE_64) < 6)                        ? 1

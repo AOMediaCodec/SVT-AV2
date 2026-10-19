@@ -226,6 +226,13 @@ bool svt_aom_has_exact_me_block(uint32_t org_x, uint32_t org_y, BLOCK_SIZE bsize
     return width >= 32 || (enable_me_16x16 && (width == 16 || enable_me_8x8));
 }
 
+// Max intra block dimension for a given intra_max_size_level
+int svt_aom_get_intra_max_dim(uint8_t intra_max_size_level) {
+    static const int intra_max_dim[3] = {64, 256, 128};
+    assert(intra_max_size_level < 3);
+    return intra_max_dim[intra_max_size_level];
+}
+
 void svt_aom_set_blk_cctx_type(MACROBLOCKD* xd, int row_offset, int col_offset, CctxType cctx_type) {
     const struct macroblockd_plane* const pd    = &xd->plane[AVM_PLANE_U];
     const BLOCK_SIZE                      uv_bs = get_mb_plane_block_size(
@@ -5948,7 +5955,8 @@ void generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContext* ctx, 
         is_intra_mode_allowed = 0;
     }
     if (is_intra_mode_allowed && ctx->intra_ctrls.enable_intra) {
-        if (MAX(ctx->blk_geom->bwidth, ctx->blk_geom->bheight) <= (64 << pcs->intra_max_size_level)) {
+        if (MAX(ctx->blk_geom->bwidth, ctx->blk_geom->bheight) <=
+            svt_aom_get_intra_max_dim(pcs->intra_max_size_level)) {
             inject_intra_candidates(pcs, ctx, &cand_total_cnt);
         }
 
