@@ -391,6 +391,11 @@ INSTANTIATE_TEST_SUITE_P(NEON, AV2ConvolveXHighbdTest,
                          BuildHighbdParams(av2_highbd_convolve_x_sr_neon));
 #endif
 
+#if HAVE_SVE
+INSTANTIATE_TEST_SUITE_P(SVE, AV2ConvolveXHighbdTest,
+                         BuildHighbdParams(av2_highbd_convolve_x_sr_sve));
+#endif
+
 #ifdef ARCH_X86_64
 INSTANTIATE_TEST_SUITE_P(SSSE3, AV2ConvolveXHighbdTest,
                          BuildHighbdParams(av2_highbd_convolve_x_sr_ssse3));
