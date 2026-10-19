@@ -1243,6 +1243,7 @@ void svt_av2_init_wedge_masks(void);
 void av2_init_wedge_masks(void);
 void init_cwp_masks(void);
 void av2_init_stxfm_kernels(void);
+void av2_init_intra_predictors(void);
 
 static ONCE_ROUTINE(init_global_tables) {
     svt_aom_asm_set_convolve_asm_table();
@@ -1258,6 +1259,7 @@ static ONCE_ROUTINE(init_global_tables) {
     av2_init_wedge_masks();
     init_cwp_masks();
     av2_init_stxfm_kernels();
+    av2_init_intra_predictors();
     ONCE_ROUTINE_EPILOG;
 }
 
