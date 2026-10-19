@@ -4801,7 +4801,7 @@ static bool is_valid_av2_split_partition(PictureControlSet* pcs, ModeDecisionCon
         return false;
     }
 
-    if (pc_tree->tested_blk) {
+    if (pc_tree->tested_blk && pc_tree->tree_type != CHROMA_PART) {
         if (partition != PARTITION_SPLIT && skip_breakout(pcs, ctx, pc_tree, partition_rates[PARTITION_NONE])) {
             return false;
         }
