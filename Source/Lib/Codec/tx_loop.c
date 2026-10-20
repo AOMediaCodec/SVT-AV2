@@ -1286,7 +1286,7 @@ static void av2_encode_intra_planes(PictureControlSet* pcs, ModeDecisionContext*
             }
         }
 #endif
-        if (!(ctx->cctx_ctrls.enabled && is_cctx_allowed(pcs->ppcs->av2_cm, xd))) {
+        if (!is_cctx_allowed(pcs->ppcs->av2_cm, xd)) {
             av2_encode_intra_block_plane(ctx, pcs->ppcs->av2_cm, x, bsize, plane, OUTPUT_ENABLED, uv_optimize_b);
         } else if (plane == AVM_PLANE_U) {
             av2_encode_intra_block_joint_uv(ctx, pcs->ppcs->av2_cm, x, bsize, OUTPUT_ENABLED, uv_optimize_b);
@@ -1552,7 +1552,7 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
             memset(mbmi->tx_partition_type, TX_PARTITION_NONE, sizeof(mbmi->tx_partition_type));
         }
         x->svt_cctx_reuse_valid = 0;
-        if (ctx->has_uv && ctx->cctx_ctrls.enabled && is_cctx_allowed(pcs->ppcs->av2_cm, xd)) {
+        if (ctx->has_uv && is_cctx_allowed(pcs->ppcs->av2_cm, xd)) {
             // no chroma mi offsets: set_offsets() already starts cctx_type_map at the chroma-ref base
             svt_aom_set_blk_cctx_type(xd, 0, 0, CCTX_NONE);
         }
@@ -1630,7 +1630,7 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
         const bool luma_has_tx_part = !is_inter && has_tx_part(xd);
         cand_bf->valid_luma_pred    = (cand_bf->y_has_coeff || luma_has_tx_part) ? 0 : 1;
 
-        if (ctx->has_uv && ctx->cctx_ctrls.enabled && is_cctx_allowed(pcs->ppcs->av2_cm, xd)) {
+        if (ctx->has_uv && is_cctx_allowed(pcs->ppcs->av2_cm, xd)) {
             cand_bf->cand->cctx_type[0] = av2_get_cctx_type(xd, 0, 0);
         }
 
@@ -1826,7 +1826,7 @@ void svt_av2_sdp_chroma_search(PictureControlSet* pcs, ModeDecisionContext* ctx,
     memset(&ctx->avm_txb_ctx, 0, sizeof(ctx->avm_txb_ctx));
     memset(&ctx->avm_ent_ctx, 0, sizeof(ctx->avm_ent_ctx));
     x->svt_cctx_reuse_valid = 0;
-    const bool cctx_on      = ctx->cctx_ctrls.enabled && is_cctx_allowed(cm, xd);
+    const bool cctx_on      = is_cctx_allowed(cm, xd);
     if (cctx_on) {
         // no chroma mi offsets: the chroma tree has no chroma-reference offset
         update_cctx_array(xd, 0, 0, 0, 0, av2_get_tx_size(AVM_PLANE_U, xd), CCTX_NONE);

@@ -3313,6 +3313,28 @@ static void search_cctx_type(const AV2_COMMON *cm /*const AV2_COMP *cpi*/, MACRO
   svt_aom_free(orig_coeff_c2);
 }
 
+// Reconstruct a chroma transform block with CCTX_NONE from the quantized
+// coefficients left in dqcoeff by search_tx_type(), for use when the CCTX
+// search is skipped. This matches the reconstruction at the end of
+// search_cctx_type() when CCTX_NONE wins.
+static void recon_intra_uv_cctx_none(const AV2_COMMON *cm /*const AV2_COMP *cpi*/, MACROBLOCK *x,
+                                     int block, int blk_row, int blk_col,
+                                     BLOCK_SIZE plane_bsize, TX_SIZE tx_size,
+                                     const TXB_CTX *const txb_ctx_v,
+                                     const int skip_trellis) {
+  // const AV2_COMMON *cm = &cpi->common;
+  MACROBLOCKD *xd = &x->e_mbd;
+  const TX_TYPE tx_type =
+      av2_get_tx_type(xd, PLANE_TYPE_UV, blk_row, blk_col, tx_size,
+                      is_reduced_tx_set_used(cm, PLANE_TYPE_UV));
+  int rate_cost = 0;
+  const uint16_t max_eob = AVMMAX(x->plane[AVM_PLANE_U].eobs[block],
+                                  x->plane[AVM_PLANE_V].eobs[block]);
+  recon_intra(cm, x, AVM_PLANE_V, block, blk_row, blk_col, plane_bsize,
+              tx_size, txb_ctx_v, skip_trellis, tx_type, 0, &rate_cost,
+              max_eob);
+}
+
 // Pick transform type for a luma transform block of tx_size. Note this function
 // is used only for inter-predicted blocks.
 static AVM_INLINE void tx_type_rd(const AV2_COMMON *cm, MACROBLOCK *x,
@@ -4370,17 +4392,24 @@ static AVM_INLINE void block_rd_txfm_joint_uv(int dummy_plane, int block,
     av2_merge_rd_stats(&rd_stats_joint_uv, this_rd_stats);
   }
 
-  // transform entirely (av2_encode_sb leaves skip_mode at 1 only when skip_txfm is already set, and
-  // block either: the caller's rd_stats_uv (tx_loop.c) is a local that is written by av2_txfm_uvrd
-  const int svt_skip_mode_blk =
-      xd->mi[0]->skip_mode == 1 && xd->mi[0]->skip_txfm[xd->tree_type == CHROMA_PART];
-  //if (!rd_stats_uv[0].skip_txfm || !rd_stats_uv[1].skip_txfm) {
-  if ((!rd_stats_uv[0].skip_txfm || !rd_stats_uv[1].skip_txfm) && !svt_skip_mode_blk) {
-    const int cctx_none_rate[2] = { rd_stats_uv[0].rate, rd_stats_uv[1].rate };
-    search_cctx_type(cm, x, block, blk_row, blk_col, plane_bsize, tx_size,
-                     uv_coeffs_available[0] && uv_coeffs_available[1],
-                     txb_ctx_uv, args->skip_trellis, cctx_none_rate,
-                     &rd_stats_joint_uv);
+  if (!rd_stats_uv[0].skip_txfm || !rd_stats_uv[1].skip_txfm) {
+    const bool skip_cctx_for_dry_pass =
+        /*x->apply_dry_pass_shortcuts*/ 0 && /*cpi->sf.tx_sf.disable_cctx_dry_pass*/ 0;
+    if (!skip_cctx_for_dry_pass) {
+      if (/*x->skip_cctx_search*/ 0) {
+        // Keep CCTX_NONE (set above) and only reconstruct the block, which
+        // search_cctx_type() would otherwise do for the next transform blocks'
+        // intra prediction.
+        recon_intra_uv_cctx_none(cm, x, block, blk_row, blk_col, plane_bsize,
+                                 tx_size, &txb_ctx_uv[1], args->skip_trellis);
+      } else {
+        const int cctx_none_rate[2] = { rd_stats_uv[0].rate, rd_stats_uv[1].rate };
+        search_cctx_type(cm, x, block, blk_row, blk_col, plane_bsize, tx_size,
+                         uv_coeffs_available[0] && uv_coeffs_available[1],
+                         txb_ctx_uv, args->skip_trellis, cctx_none_rate,
+                         &rd_stats_joint_uv);
+      }
+    }
   }
   av2_merge_rd_stats(&args->rd_stats, &rd_stats_joint_uv);
 }

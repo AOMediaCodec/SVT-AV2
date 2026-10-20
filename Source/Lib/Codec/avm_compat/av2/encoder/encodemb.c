@@ -985,8 +985,8 @@ static void encode_block(ModeDecisionContext* md_ctx, int plane, int block, int 
     av2_setup_xform(cm, x, plane, tx_size, tx_type, cctx_type, &txfm_param);
     av2_setup_quant(tx_size, use_trellis, quant_idx,
                     0/*cpi->oxcf.q_cfg.quant_b_adapt*/, &quant_param);
-    //av2_setup_qmatrix(&cm->quant_params, xd, plane, tx_size, tx_type,
-    //                  &quant_param);
+    av2_setup_qmatrix(&cm->quant_params, xd, plane, tx_size, tx_type.primary_tx,
+                      &quant_param);
     // Settings for optimization type. NOTE: To set optimization type for all
     // intra frames, both `KEY_BLOCK_OPT_TYPE` and `INTRA_BLOCK_OPT_TYPE` should
     // be set.
@@ -1646,8 +1646,8 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
 
         av2_setup_xform(cm, x, plane, tx_size, tx_type, CCTX_NONE, &txfm_param);
         av2_setup_quant(tx_size, use_trellis, quant_idx, 0 /*cpi->oxcf.q_cfg.quant_b_adapt*/, &quant_param);
-        //av2_setup_qmatrix(&cm->quant_params, xd, plane, tx_size, tx_type,
-        //                  &quant_param);
+        av2_setup_qmatrix(&cm->quant_params, xd, plane, tx_size, tx_type.primary_tx,
+                          &quant_param);
 
         // Settings for optimization type. NOTE: To set optimization type for all
         // intra frames, both `KEY_BLOCK_OPT_TYPE` and `INTRA_BLOCK_OPT_TYPE` should
@@ -1715,8 +1715,8 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
                 x, plane, plane_bsize, blk_col, blk_row, tx_size, cm->width, cm->height, tx_type.primary_tx);
             av2_setup_xform(cm, x, plane, tx_size, tx_type, CCTX_NONE, &txfm_param);
             av2_setup_quant(tx_size, use_trellis, quant_idx, 0 /*cpi->oxcf.q_cfg.quant_b_adapt*/, &quant_param);
-            /*av2_setup_qmatrix(&cm->quant_params, xd, plane, tx_size, tx_type,
-                             &quant_param);*/
+            av2_setup_qmatrix(&cm->quant_params, xd, plane, tx_size,
+                              tx_type.primary_tx, &quant_param);
             av2_xform_quant(
                 use_tcq_deadzone_boost, cm, x, plane, block, blk_row, blk_col, plane_bsize, &txfm_param, &quant_param);
             if (quant_param.use_optimize_b && do_trellis) {
