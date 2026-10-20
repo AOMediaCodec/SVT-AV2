@@ -91,6 +91,7 @@ set(multi_arch_files
     AvmHbdSadTest.cc
     AvmHighbdConvolveTest.cc
     AvmHighbdCwpConvolveTest.cc
+    AvmHighbdDrPredTest.cc
     AvmIntraDipTest.cc
     AvmOptflowRefineTest.cc
     AvmPrimaryTxfmTest.cc
@@ -105,6 +106,7 @@ set(multi_arch_files
     EncodeTxbAsmTest.cc
     FullDistortionPerfTest.cc
     FwdTxfm2dAsmTest.cc
+    GdfInferenceTest.cc
     HbdVarianceTest.cc
     InvTxfm2dAsmTest.cc
     MemTest.cc

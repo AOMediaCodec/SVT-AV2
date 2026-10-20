@@ -1515,12 +1515,12 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_NEON(svt_av2_dr_prediction_z1, svt_av2_dr_prediction_z1_c, svt_av2_dr_prediction_z1_neon);
     SET_NEON(svt_av2_dr_prediction_z2, svt_av2_dr_prediction_z2_c, svt_av2_dr_prediction_z2_neon);
     SET_NEON(svt_av2_dr_prediction_z3, svt_av2_dr_prediction_z3_c, svt_av2_dr_prediction_z3_neon);
-    SET_ONLY_C(av2_highbd_dr_prediction_z1, av2_highbd_dr_prediction_z1_c);
-    SET_ONLY_C(av2_highbd_dr_prediction_z2, av2_highbd_dr_prediction_z2_c);
-    SET_ONLY_C(av2_highbd_dr_prediction_z3, av2_highbd_dr_prediction_z3_c);
     SET_NEON(av2_highbd_dr_prediction_z1_idif, av2_highbd_dr_prediction_z1_idif_c, av2_highbd_dr_prediction_z1_idif_neon);
     SET_NEON(av2_highbd_dr_prediction_z2_idif, av2_highbd_dr_prediction_z2_idif_c, av2_highbd_dr_prediction_z2_idif_neon);
     SET_NEON(av2_highbd_dr_prediction_z3_idif, av2_highbd_dr_prediction_z3_idif_c, av2_highbd_dr_prediction_z3_idif_neon);
+    SET_NEON(av2_highbd_dr_prediction_z1, av2_highbd_dr_prediction_z1_c, av2_highbd_dr_prediction_z1_neon);
+    SET_NEON(av2_highbd_dr_prediction_z2, av2_highbd_dr_prediction_z2_c, av2_highbd_dr_prediction_z2_neon);
+    SET_NEON(av2_highbd_dr_prediction_z3, av2_highbd_dr_prediction_z3_c, av2_highbd_dr_prediction_z3_neon);
     SET_NEON(svt_aom_paeth_predictor_4x4, svt_aom_paeth_predictor_4x4_c, svt_aom_paeth_predictor_4x4_neon);
     SET_NEON(svt_aom_paeth_predictor_4x8, svt_aom_paeth_predictor_4x8_c, svt_aom_paeth_predictor_4x8_neon);
     SET_NEON(svt_aom_paeth_predictor_4x16, svt_aom_paeth_predictor_4x16_c, svt_aom_paeth_predictor_4x16_neon);
@@ -2123,7 +2123,7 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(compute_distortion_block, compute_distortion_block_c);
 
     SET_ONLY_C(gdf_set_lap_and_cls_unit, gdf_set_lap_and_cls_unit_c);
-    SET_ONLY_C(gdf_inference_unit, gdf_inference_unit_c);
+    SET_NEON(gdf_inference_unit, gdf_inference_unit_c, gdf_inference_unit_neon);
     SET_ONLY_C(gdf_compensation_unit, gdf_compensation_unit_c);
 
     SET_NEON(av2_txb_init_levels, av2_txb_init_levels_c, av2_txb_init_levels_neon);

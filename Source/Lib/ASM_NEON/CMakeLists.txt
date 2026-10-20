@@ -22,6 +22,7 @@ target_sources(
   PUBLIC av1_quantize_neon.c
   PUBLIC avm_encodetxb_neon.c
   PUBLIC avm_highbd_convolve_neon.c
+  PUBLIC avm_highbd_dr_prediction_neon.c
   PUBLIC avm_highbd_fwd_txfm_neon.c
   PUBLIC avm_highbd_inv_txfm_neon.c
   PUBLIC avm_highbd_warp_affine_neon.c
@@ -39,6 +40,7 @@ target_sources(
   PUBLIC dav1d_asm.S
   PUBLIC dav1d_util.S
   PUBLIC encodetxb_neon.c
+  PUBLIC gdf_block_neon.c
   PUBLIC hadamard_path_neon.c
   PUBLIC highbd_blend_a64_mask_neon.c
   PUBLIC highbd_convolve_neon.c
