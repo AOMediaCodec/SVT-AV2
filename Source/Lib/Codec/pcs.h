@@ -339,7 +339,7 @@ typedef struct PictureControlSet {
     uint8_t wm_level; // warped motion level
     uint8_t cwp_level; // compound weighted prediction level
     uint8_t bawp_level;
-    uint8_t mrls_level; // Multi-line reference intra prediction level  
+    uint8_t mrls_level; // Multi-line reference intra prediction level
     uint8_t intra_max_size_level; // 0: 64x64, 1: 256x256, 2: 128x128
     uint8_t dip_level; // Intra DIP level
     uint8_t fsc_level; // Forward skip coding (FSC) intra level
@@ -1280,7 +1280,7 @@ SvtErrorType me_update_param(MotionEstimationData* me_data, struct SequenceContr
 SvtErrorType recon_coef_update_param(EncDecSet* recon_coef, struct SequenceControlSet* scs);
 bool         svt_aom_is_pic_skipped(PictureParentControlSet* pcs);
 void svt_aom_get_gm_needed_resolutions(uint8_t ds_lvl, bool* gm_need_full, bool* gm_need_quart, bool* gm_need_sixteen);
-BLOCK_SIZE svt_aom_get_frame_sb_bsize(const struct SequenceControlSet* scs, SliceType slice_type);
+BLOCK_SIZE   svt_aom_get_frame_sb_bsize(const struct SequenceControlSet* scs, SliceType slice_type);
 
 #ifdef __cplusplus
 }

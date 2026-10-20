@@ -328,12 +328,12 @@ static SvtErrorType preserve_picture_manager_input_on_backpressure(PictureManage
 */
 void svt_aom_init_enc_dec_segement(PictureParentControlSet* ppcs) {
     SequenceControlSet* scs                  = ppcs->scs;
-    const BLOCK_SIZE     frame_sb_bsize       = svt_aom_get_frame_sb_bsize(scs, ppcs->slice_type);
-    const uint16_t       frame_sb_size        = block_size_wide[frame_sb_bsize];
-    uint8_t              pic_width_in_sb      = (uint8_t)((ppcs->aligned_width + frame_sb_size - 1) / frame_sb_size);
-    uint8_t              picture_height_in_sb = (uint8_t)((ppcs->aligned_height + frame_sb_size - 1) / frame_sb_size);
+    const BLOCK_SIZE    frame_sb_bsize       = svt_aom_get_frame_sb_bsize(scs, ppcs->slice_type);
+    const uint16_t      frame_sb_size        = block_size_wide[frame_sb_bsize];
+    uint8_t             pic_width_in_sb      = (uint8_t)((ppcs->aligned_width + frame_sb_size - 1) / frame_sb_size);
+    uint8_t             picture_height_in_sb = (uint8_t)((ppcs->aligned_height + frame_sb_size - 1) / frame_sb_size);
     svt_aom_set_tile_info(ppcs);
-    int                  sb_size_log2        = ppcs->av2_cm->mib_size_log2;
+    int              sb_size_log2        = ppcs->av2_cm->mib_size_log2;
     uint32_t         enc_dec_seg_col_cnt = scs->enc_dec_segment_col_count_array;
     uint32_t         enc_dec_seg_row_cnt = scs->enc_dec_segment_row_count_array;
     Av1Common* const cm                  = ppcs->av1_cm;
@@ -795,9 +795,9 @@ SvtErrorType svt_aom_picture_manager_kernel_iter(void* context) {
             child_pcs->hbd_md                 = entry_ppcs->hbd_md;
 
             AV2_COMMON* av2_cm = entry_ppcs->av2_cm;
-            av2_cm->sb_size       = svt_aom_get_frame_sb_bsize(child_pcs->scs, child_pcs->slice_type);
-            av2_cm->mib_size      = mi_size_wide[av2_cm->sb_size];
-            av2_cm->mib_size_log2 = mi_size_wide_log2[av2_cm->sb_size];
+            av2_cm->sb_size          = svt_aom_get_frame_sb_bsize(child_pcs->scs, child_pcs->slice_type);
+            av2_cm->mib_size         = mi_size_wide[av2_cm->sb_size];
+            av2_cm->mib_size_log2    = mi_size_wide_log2[av2_cm->sb_size];
             entry_ppcs->log2_sb_size = (uint8_t)av2_cm->mib_size_log2;
             // mi_params is allocated in the child_pcs to save memory, since the fields
             // should only be used in the closed loop. It is memcopied to preserve the
@@ -877,10 +877,10 @@ SvtErrorType svt_aom_picture_manager_kernel_iter(void* context) {
                     decode_order_heap, heap_n, context_ptr->started_pics_dec_order_size, entry_ppcs->decode_order);
             }
             // 3.make all  init for ChildPCS
-            const BLOCK_SIZE frame_sb_bsize = svt_aom_get_frame_sb_bsize(entry_scs_ptr, entry_ppcs->slice_type);
-            const uint16_t   frame_sb_size  = block_size_wide[frame_sb_bsize];
-            uint16_t pic_width_in_sb = (entry_ppcs->aligned_width + frame_sb_size - 1) / frame_sb_size;
-            uint16_t pic_height_in_sb = (entry_ppcs->aligned_height + frame_sb_size - 1) / frame_sb_size;
+            const BLOCK_SIZE frame_sb_bsize   = svt_aom_get_frame_sb_bsize(entry_scs_ptr, entry_ppcs->slice_type);
+            const uint16_t   frame_sb_size    = block_size_wide[frame_sb_bsize];
+            uint16_t         pic_width_in_sb  = (entry_ppcs->aligned_width + frame_sb_size - 1) / frame_sb_size;
+            uint16_t         pic_height_in_sb = (entry_ppcs->aligned_height + frame_sb_size - 1) / frame_sb_size;
 
             svt_aom_init_enc_dec_segement(entry_ppcs);
             int                      sb_size_log2 = entry_ppcs->av2_cm->mib_size_log2;

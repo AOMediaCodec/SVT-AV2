@@ -1605,56 +1605,68 @@ int svt_av2_get_txb_blocks(MACROBLOCKD* xd, const MB_MODE_INFO* mbmi, int plane,
     const int mu_wide = mi_size_wide[BLOCK_64X64];
     const int mu_high = mi_size_high[BLOCK_64X64];
 
+    // The 64x64 tiles are visited 128x128 tile by 128x128 tile, as AVM's walk does. block is a
+    // running accumulator, so the nesting decides every unit's index; a block above 128x128 (only
+    // reachable with a 256 superblock) gets the wrong index for every unit past the first 128 tile.
+    const int mu128_wide = mi_size_wide[BLOCK_128X128];
+    const int mu128_high = mi_size_high[BLOCK_128X128];
+
     int n     = 0;
     int block = 0;
 
-    for (int row = 0; row < num_4x4_h; row += mu_high) {
-        for (int col = 0; col < num_4x4_w; col += mu_wide) {
-            if (skip_parsing_recon(row, col, ss_x, ss_y, false)) {
-                continue;
-            }
-            const int unit_height = AVMMIN(mu_high + (row >> ss_y), p_num_4x4_h);
-            const int unit_width  = AVMMIN(mu_wide + (col >> ss_x), p_num_4x4_w);
-            for (int blk_row = row >> ss_y; blk_row < unit_height; blk_row += bkh) {
-                for (int blk_col = col >> ss_x; blk_col < unit_width; blk_col += bkw) {
-                    if (blk_row < max_blocks_high && blk_col < max_blocks_wide) {
-                        const int               index     = av2_get_txb_size_index(plane_bsize, blk_row, blk_col);
-                        const TX_PARTITION_TYPE partition = plane ? TX_PARTITION_NONE : mbmi->tx_partition_type[index];
-                        if (partition == TX_PARTITION_NONE) {
-                            if (n >= max_txbs) {
-                                return -1;
-                            }
-                            txbs[n].block   = block;
-                            txbs[n].blk_row = blk_row;
-                            txbs[n].blk_col = blk_col;
-                            txbs[n].tx_size = max_tx_size;
-                            txbs[n].txb_idx = 0;
-                            ++n;
-                        } else {
-                            TXB_POS_INFO txb_pos;
-                            TX_SIZE      sub_txs[MAX_TX_PARTITIONS] = {0};
-                            get_tx_partition_sizes(partition, max_tx_size, &txb_pos, sub_txs);
-                            int sub_block = block;
-                            for (int txb_idx = 0; txb_idx < txb_pos.n_partitions; ++txb_idx) {
-                                const int offsetr = blk_row + txb_pos.row_offset[txb_idx];
-                                const int offsetc = blk_col + txb_pos.col_offset[txb_idx];
-                                if (offsetr >= max_blocks_high || offsetc >= max_blocks_wide) {
-                                    continue;
+    for (int row128 = 0; row128 < num_4x4_h; row128 += mu128_high) {
+        for (int col128 = 0; col128 < num_4x4_w; col128 += mu128_wide) {
+            for (int row = row128; row < AVMMIN(row128 + mu128_high, num_4x4_h); row += mu_high) {
+                for (int col = col128; col < AVMMIN(col128 + mu128_wide, num_4x4_w); col += mu_wide) {
+                    if (skip_parsing_recon(row, col, ss_x, ss_y, false)) {
+                        continue;
+                    }
+                    const int unit_height = AVMMIN(mu_high + (row >> ss_y), p_num_4x4_h);
+                    const int unit_width  = AVMMIN(mu_wide + (col >> ss_x), p_num_4x4_w);
+                    for (int blk_row = row >> ss_y; blk_row < unit_height; blk_row += bkh) {
+                        for (int blk_col = col >> ss_x; blk_col < unit_width; blk_col += bkw) {
+                            if (blk_row < max_blocks_high && blk_col < max_blocks_wide) {
+                                const int index = av2_get_txb_size_index(plane_bsize, blk_row, blk_col);
+                                const TX_PARTITION_TYPE partition = plane ? TX_PARTITION_NONE
+                                                                          : mbmi->tx_partition_type[index];
+                                if (partition == TX_PARTITION_NONE) {
+                                    if (n >= max_txbs) {
+                                        return -1;
+                                    }
+                                    txbs[n].block   = block;
+                                    txbs[n].blk_row = blk_row;
+                                    txbs[n].blk_col = blk_col;
+                                    txbs[n].tx_size = max_tx_size;
+                                    txbs[n].txb_idx = 0;
+                                    ++n;
+                                } else {
+                                    TXB_POS_INFO txb_pos;
+                                    TX_SIZE      sub_txs[MAX_TX_PARTITIONS] = {0};
+                                    get_tx_partition_sizes(partition, max_tx_size, &txb_pos, sub_txs);
+                                    int sub_block = block;
+                                    for (int txb_idx = 0; txb_idx < txb_pos.n_partitions; ++txb_idx) {
+                                        const int offsetr = blk_row + txb_pos.row_offset[txb_idx];
+                                        const int offsetc = blk_col + txb_pos.col_offset[txb_idx];
+                                        if (offsetr >= max_blocks_high || offsetc >= max_blocks_wide) {
+                                            continue;
+                                        }
+                                        if (n >= max_txbs) {
+                                            return -1;
+                                        }
+                                        txbs[n].block   = sub_block;
+                                        txbs[n].blk_row = offsetr;
+                                        txbs[n].blk_col = offsetc;
+                                        txbs[n].tx_size = sub_txs[txb_idx];
+                                        txbs[n].txb_idx = txb_idx;
+                                        ++n;
+                                        sub_block += tx_size_wide_unit[sub_txs[txb_idx]] *
+                                            tx_size_high_unit[sub_txs[txb_idx]];
+                                    }
                                 }
-                                if (n >= max_txbs) {
-                                    return -1;
-                                }
-                                txbs[n].block   = sub_block;
-                                txbs[n].blk_row = offsetr;
-                                txbs[n].blk_col = offsetc;
-                                txbs[n].tx_size = sub_txs[txb_idx];
-                                txbs[n].txb_idx = txb_idx;
-                                ++n;
-                                sub_block += tx_size_wide_unit[sub_txs[txb_idx]] * tx_size_high_unit[sub_txs[txb_idx]];
                             }
+                            block += step;
                         }
                     }
-                    block += step;
                 }
             }
         }

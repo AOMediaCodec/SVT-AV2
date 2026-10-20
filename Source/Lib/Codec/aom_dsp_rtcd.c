@@ -534,7 +534,7 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_SSSE3(avm_highbd_10_masked_sub_pixel_variance256x128, avm_highbd_10_masked_sub_pixel_variance256x128_c, avm_highbd_10_masked_sub_pixel_variance256x128_ssse3);
     SET_SSSE3(avm_highbd_10_masked_sub_pixel_variance256x256, avm_highbd_10_masked_sub_pixel_variance256x256_c, avm_highbd_10_masked_sub_pixel_variance256x256_ssse3);
     SET_SSE2_AVX2(avm_highbd_comp_mask_pred, avm_highbd_comp_mask_pred_c, avm_highbd_comp_mask_pred_sse2, avm_highbd_comp_mask_pred_avx2);
-    // TODO:SB256 SIMD 
+    // TODO:SB256 SIMD
     SET_ONLY_C(svt_aom_sub_pixel_variance256x256, svt_aom_sub_pixel_variance256x256_c);
     SET_ONLY_C(svt_aom_sub_pixel_variance256x128, svt_aom_sub_pixel_variance256x128_c);
     SET_ONLY_C(svt_aom_sub_pixel_variance128x256, svt_aom_sub_pixel_variance128x256_c);
@@ -784,7 +784,7 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_NEON(svt_aom_sad64x32, svt_aom_sad64x32_c, svt_aom_sad64x32_neon);
     SET_NEON(svt_aom_sad64x64, svt_aom_sad64x64_c, svt_aom_sad64x64_neon);
     SET_NEON(svt_aom_sad64x128, svt_aom_sad64x128_c, svt_aom_sad64x128_neon);
-    // TODO:SB256 SIMD 
+    // TODO:SB256 SIMD
     SET_ONLY_C(svt_aom_sad256x256, svt_aom_sad256x256_c);
     SET_ONLY_C(svt_aom_sad256x256x4d, svt_aom_sad256x256x4d_c);
     SET_ONLY_C(svt_aom_sad256x128, svt_aom_sad256x128_c);
@@ -826,7 +826,7 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_NEON_NEON_DOTPROD(svt_aom_variance64x64, svt_aom_variance64x64_c,svt_aom_variance64x64_neon, svt_aom_variance64x64_neon_dotprod);
     SET_NEON_NEON_DOTPROD(svt_aom_variance64x128, svt_aom_variance64x128_c,svt_aom_variance64x128_neon, svt_aom_variance64x128_neon_dotprod);
     SET_NEON_NEON_DOTPROD(svt_aom_variance128x64, svt_aom_variance128x64_c,svt_aom_variance128x64_neon, svt_aom_variance128x64_neon_dotprod);
-    // TODO:SB256 SIMD 
+    // TODO:SB256 SIMD
     SET_ONLY_C(svt_aom_variance256x256, svt_aom_variance256x256_c);
     SET_ONLY_C(svt_aom_variance256x128, svt_aom_variance256x128_c);
     SET_ONLY_C(svt_aom_variance128x256, svt_aom_variance128x256_c);
@@ -860,7 +860,7 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_NEON_SVE(svt_aom_highbd_10_variance64x128, svt_aom_highbd_10_variance64x128_c, svt_aom_highbd_10_variance64x128_neon, svt_aom_highbd_10_variance64x128_sve);
     SET_NEON_SVE(svt_aom_highbd_10_variance128x64, svt_aom_highbd_10_variance128x64_c, svt_aom_highbd_10_variance128x64_neon, svt_aom_highbd_10_variance128x64_sve);
     SET_NEON_SVE(svt_aom_highbd_10_variance128x128, svt_aom_highbd_10_variance128x128_c, svt_aom_highbd_10_variance128x128_neon, svt_aom_highbd_10_variance128x128_sve);
-    // TODO:SB256 SIMD 
+    // TODO:SB256 SIMD
     SET_ONLY_C(svt_aom_highbd_10_variance256x256, svt_aom_highbd_10_variance256x256_c);
     SET_ONLY_C(svt_aom_highbd_10_variance256x128, svt_aom_highbd_10_variance256x128_c);
     SET_ONLY_C(svt_aom_highbd_10_variance128x256, svt_aom_highbd_10_variance128x256_c);
@@ -1017,7 +1017,7 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(avm_highbd_10_masked_sub_pixel_variance256x128, avm_highbd_10_masked_sub_pixel_variance256x128_c);
     SET_ONLY_C(avm_highbd_10_masked_sub_pixel_variance256x256, avm_highbd_10_masked_sub_pixel_variance256x256_c);
     SET_ONLY_C(avm_highbd_comp_mask_pred, avm_highbd_comp_mask_pred_c);
-    // TODO:SB256 SIMD 
+    // TODO:SB256 SIMD
     SET_ONLY_C(svt_aom_sub_pixel_variance256x256, svt_aom_sub_pixel_variance256x256_c);
     SET_ONLY_C(svt_aom_sub_pixel_variance256x128, svt_aom_sub_pixel_variance256x128_c);
     SET_ONLY_C(svt_aom_sub_pixel_variance128x256, svt_aom_sub_pixel_variance128x256_c);

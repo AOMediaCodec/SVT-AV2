@@ -6800,7 +6800,7 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
     pcs->cwp_level     = svt_aom_get_cwp_level_allintra(enc_mode);
     pcs->bawp_level    = svt_aom_get_bawp_level_allintra(enc_mode);
     pcs->mrls_level    = svt_aom_get_mrls_level_allintra(enc_mode);
-    pcs->intra_max_size_level      = svt_aom_get_intra_max_size_level(enc_mode, scs);
+    pcs->intra_max_size_level = svt_aom_get_intra_max_size_level(enc_mode, scs);
     pcs->dip_level     = svt_aom_get_intra_dip_level_allintra(enc_mode);
     pcs->fsc_level            = svt_aom_get_fsc_level_allintra(enc_mode);
     pcs->flex_mv_level = svt_aom_get_flex_mv_level_allintra(enc_mode);

@@ -286,18 +286,27 @@ RTCD_EXTERN void(*svt_av2_highbd_quantize_fp_qm)(const TranLow* coeff_ptr, intpt
 uint32_t svt_aom_highbd_mse16x16_c(const uint8_t *src_ptr, int32_t source_stride, const uint8_t *ref_ptr, int32_t recon_stride);
 RTCD_EXTERN uint32_t(*svt_aom_highbd_mse16x16)(const uint8_t *src_ptr, int32_t source_stride, const uint8_t *ref_ptr, int32_t recon_stride);
 #endif
-uint32_t svt_aom_sad256x256_c(const uint8_t *src_ptr, int src_stride, const uint8_t *ref_ptr, int ref_stride);
-RTCD_EXTERN uint32_t(*svt_aom_sad256x256)(const uint8_t *src_ptr, int src_stride, const uint8_t *ref_ptr, int ref_stride);
-void svt_aom_sad256x256x4d_c(const uint8_t *src_ptr, int src_stride, const uint8_t * const ref_ptr[], int ref_stride, uint32_t *sad_array);
-RTCD_EXTERN void(*svt_aom_sad256x256x4d)(const uint8_t *src_ptr, int src_stride, const uint8_t * const ref_ptr[], int ref_stride, uint32_t *sad_array);
-uint32_t svt_aom_sad256x128_c(const uint8_t *src_ptr, int src_stride, const uint8_t *ref_ptr, int ref_stride);
-RTCD_EXTERN uint32_t(*svt_aom_sad256x128)(const uint8_t *src_ptr, int src_stride, const uint8_t *ref_ptr, int ref_stride);
-void svt_aom_sad256x128x4d_c(const uint8_t *src_ptr, int src_stride, const uint8_t * const ref_ptr[], int ref_stride, uint32_t *sad_array);
-RTCD_EXTERN void(*svt_aom_sad256x128x4d)(const uint8_t *src_ptr, int src_stride, const uint8_t * const ref_ptr[], int ref_stride, uint32_t *sad_array);
-uint32_t svt_aom_sad128x256_c(const uint8_t *src_ptr, int src_stride, const uint8_t *ref_ptr, int ref_stride);
-RTCD_EXTERN uint32_t(*svt_aom_sad128x256)(const uint8_t *src_ptr, int src_stride, const uint8_t *ref_ptr, int ref_stride);
-void svt_aom_sad128x256x4d_c(const uint8_t *src_ptr, int src_stride, const uint8_t * const ref_ptr[], int ref_stride, uint32_t *sad_array);
-RTCD_EXTERN void(*svt_aom_sad128x256x4d)(const uint8_t *src_ptr, int src_stride, const uint8_t * const ref_ptr[], int ref_stride, uint32_t *sad_array);
+uint32_t    svt_aom_sad256x256_c(const uint8_t* src_ptr, int src_stride, const uint8_t* ref_ptr, int ref_stride);
+RTCD_EXTERN uint32_t (*svt_aom_sad256x256)(const uint8_t* src_ptr, int src_stride, const uint8_t* ref_ptr,
+                                           int ref_stride);
+void svt_aom_sad256x256x4d_c(const uint8_t* src_ptr, int src_stride, const uint8_t* const ref_ptr[], int ref_stride,
+                             uint32_t* sad_array);
+RTCD_EXTERN void (*svt_aom_sad256x256x4d)(const uint8_t* src_ptr, int src_stride, const uint8_t* const ref_ptr[],
+                                          int ref_stride, uint32_t* sad_array);
+uint32_t    svt_aom_sad256x128_c(const uint8_t* src_ptr, int src_stride, const uint8_t* ref_ptr, int ref_stride);
+RTCD_EXTERN uint32_t (*svt_aom_sad256x128)(const uint8_t* src_ptr, int src_stride, const uint8_t* ref_ptr,
+                                           int ref_stride);
+void svt_aom_sad256x128x4d_c(const uint8_t* src_ptr, int src_stride, const uint8_t* const ref_ptr[], int ref_stride,
+                             uint32_t* sad_array);
+RTCD_EXTERN void (*svt_aom_sad256x128x4d)(const uint8_t* src_ptr, int src_stride, const uint8_t* const ref_ptr[],
+                                          int ref_stride, uint32_t* sad_array);
+uint32_t    svt_aom_sad128x256_c(const uint8_t* src_ptr, int src_stride, const uint8_t* ref_ptr, int ref_stride);
+RTCD_EXTERN uint32_t (*svt_aom_sad128x256)(const uint8_t* src_ptr, int src_stride, const uint8_t* ref_ptr,
+                                           int ref_stride);
+void svt_aom_sad128x256x4d_c(const uint8_t* src_ptr, int src_stride, const uint8_t* const ref_ptr[], int ref_stride,
+                             uint32_t* sad_array);
+RTCD_EXTERN void (*svt_aom_sad128x256x4d)(const uint8_t* src_ptr, int src_stride, const uint8_t* const ref_ptr[],
+                                          int ref_stride, uint32_t* sad_array);
 uint32_t svt_aom_sad128x128_c(const uint8_t *src_ptr, int src_stride, const uint8_t *ref_ptr, int ref_stride);
 RTCD_EXTERN uint32_t(*svt_aom_sad128x128)(const uint8_t *src_ptr, int src_stride, const uint8_t *ref_ptr, int ref_stride);
 void svt_aom_sad128x128x4d_c(const uint8_t *src_ptr, int src_stride, const uint8_t * const ref_ptr[], int ref_stride, uint32_t *sad_array);
@@ -428,12 +437,18 @@ unsigned int svt_aom_variance64x128_c(const uint8_t *src_ptr, int source_stride,
 RTCD_EXTERN unsigned int(*svt_aom_variance64x128)(const uint8_t *src_ptr, int source_stride, const uint8_t *ref_ptr, int ref_stride, unsigned int *sse);
 unsigned int svt_aom_variance128x64_c(const uint8_t *src_ptr, int source_stride, const uint8_t *ref_ptr, int ref_stride, unsigned int *sse);
 RTCD_EXTERN unsigned int(*svt_aom_variance128x64)(const uint8_t *src_ptr, int source_stride, const uint8_t *ref_ptr, int ref_stride, unsigned int *sse);
-unsigned int svt_aom_variance256x256_c(const uint8_t *src_ptr, int source_stride, const uint8_t *ref_ptr, int ref_stride, unsigned int *sse);
-RTCD_EXTERN unsigned int(*svt_aom_variance256x256)(const uint8_t *src_ptr, int source_stride, const uint8_t *ref_ptr, int ref_stride, unsigned int *sse);
-unsigned int svt_aom_variance256x128_c(const uint8_t *src_ptr, int source_stride, const uint8_t *ref_ptr, int ref_stride, unsigned int *sse);
-RTCD_EXTERN unsigned int(*svt_aom_variance256x128)(const uint8_t *src_ptr, int source_stride, const uint8_t *ref_ptr, int ref_stride, unsigned int *sse);
-unsigned int svt_aom_variance128x256_c(const uint8_t *src_ptr, int source_stride, const uint8_t *ref_ptr, int ref_stride, unsigned int *sse);
-RTCD_EXTERN unsigned int(*svt_aom_variance128x256)(const uint8_t *src_ptr, int source_stride, const uint8_t *ref_ptr, int ref_stride, unsigned int *sse);
+unsigned int svt_aom_variance256x256_c(const uint8_t* src_ptr, int source_stride, const uint8_t* ref_ptr,
+                                       int ref_stride, unsigned int* sse);
+RTCD_EXTERN unsigned int (*svt_aom_variance256x256)(const uint8_t* src_ptr, int source_stride, const uint8_t* ref_ptr,
+                                                    int ref_stride, unsigned int* sse);
+unsigned int svt_aom_variance256x128_c(const uint8_t* src_ptr, int source_stride, const uint8_t* ref_ptr,
+                                       int ref_stride, unsigned int* sse);
+RTCD_EXTERN unsigned int (*svt_aom_variance256x128)(const uint8_t* src_ptr, int source_stride, const uint8_t* ref_ptr,
+                                                    int ref_stride, unsigned int* sse);
+unsigned int svt_aom_variance128x256_c(const uint8_t* src_ptr, int source_stride, const uint8_t* ref_ptr,
+                                       int ref_stride, unsigned int* sse);
+RTCD_EXTERN unsigned int (*svt_aom_variance128x256)(const uint8_t* src_ptr, int source_stride, const uint8_t* ref_ptr,
+                                                    int ref_stride, unsigned int* sse);
 unsigned int svt_aom_variance128x128_c(const uint8_t *src_ptr, int source_stride, const uint8_t *ref_ptr, int ref_stride, unsigned int *sse);
 RTCD_EXTERN unsigned int(*svt_aom_variance128x128)(const uint8_t *src_ptr, int source_stride, const uint8_t *ref_ptr, int ref_stride, unsigned int *sse);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
@@ -481,20 +496,38 @@ unsigned int svt_aom_highbd_10_variance128x64_c(const uint8_t *src_ptr, int sour
 RTCD_EXTERN unsigned int(*svt_aom_highbd_10_variance128x64)(const uint8_t *src_ptr, int source_stride, const uint8_t *ref_ptr, int ref_stride, unsigned int *sse);
 unsigned int svt_aom_highbd_10_variance128x128_c(const uint8_t *src_ptr, int source_stride, const uint8_t *ref_ptr, int ref_stride, unsigned int *sse);
 RTCD_EXTERN unsigned int(*svt_aom_highbd_10_variance128x128)(const uint8_t *src_ptr, int source_stride, const uint8_t *ref_ptr, int ref_stride, unsigned int *sse);
-unsigned int svt_aom_highbd_10_variance256x256_c(const uint8_t *src_ptr, int source_stride, const uint8_t *ref_ptr, int ref_stride, unsigned int *sse);
-RTCD_EXTERN unsigned int(*svt_aom_highbd_10_variance256x256)(const uint8_t *src_ptr, int source_stride, const uint8_t *ref_ptr, int ref_stride, unsigned int *sse);
-unsigned int svt_aom_highbd_10_variance256x128_c(const uint8_t *src_ptr, int source_stride, const uint8_t *ref_ptr, int ref_stride, unsigned int *sse);
-RTCD_EXTERN unsigned int(*svt_aom_highbd_10_variance256x128)(const uint8_t *src_ptr, int source_stride, const uint8_t *ref_ptr, int ref_stride, unsigned int *sse);
-unsigned int svt_aom_highbd_10_variance128x256_c(const uint8_t *src_ptr, int source_stride, const uint8_t *ref_ptr, int ref_stride, unsigned int *sse);
-RTCD_EXTERN unsigned int(*svt_aom_highbd_10_variance128x256)(const uint8_t *src_ptr, int source_stride, const uint8_t *ref_ptr, int ref_stride, unsigned int *sse);
+unsigned int svt_aom_highbd_10_variance256x256_c(const uint8_t* src_ptr, int source_stride, const uint8_t* ref_ptr,
+                                                 int ref_stride, unsigned int* sse);
+RTCD_EXTERN unsigned int (*svt_aom_highbd_10_variance256x256)(const uint8_t* src_ptr, int source_stride,
+                                                              const uint8_t* ref_ptr, int ref_stride,
+                                                              unsigned int* sse);
+unsigned int svt_aom_highbd_10_variance256x128_c(const uint8_t* src_ptr, int source_stride, const uint8_t* ref_ptr,
+                                                 int ref_stride, unsigned int* sse);
+RTCD_EXTERN unsigned int (*svt_aom_highbd_10_variance256x128)(const uint8_t* src_ptr, int source_stride,
+                                                              const uint8_t* ref_ptr, int ref_stride,
+                                                              unsigned int* sse);
+unsigned int svt_aom_highbd_10_variance128x256_c(const uint8_t* src_ptr, int source_stride, const uint8_t* ref_ptr,
+                                                 int ref_stride, unsigned int* sse);
+RTCD_EXTERN unsigned int (*svt_aom_highbd_10_variance128x256)(const uint8_t* src_ptr, int source_stride,
+                                                              const uint8_t* ref_ptr, int ref_stride,
+                                                              unsigned int* sse);
 #endif
 
-uint32_t svt_aom_sub_pixel_variance256x256_c(const uint8_t *src_ptr, int source_stride, int xoffset, int  yoffset, const uint8_t *ref_ptr, int ref_stride, uint32_t *sse);
-RTCD_EXTERN uint32_t(*svt_aom_sub_pixel_variance256x256)(const uint8_t *src_ptr, int source_stride, int xoffset, int  yoffset, const uint8_t *ref_ptr, int ref_stride, uint32_t *sse);
-uint32_t svt_aom_sub_pixel_variance256x128_c(const uint8_t *src_ptr, int source_stride, int xoffset, int  yoffset, const uint8_t *ref_ptr, int ref_stride, uint32_t *sse);
-RTCD_EXTERN uint32_t(*svt_aom_sub_pixel_variance256x128)(const uint8_t *src_ptr, int source_stride, int xoffset, int  yoffset, const uint8_t *ref_ptr, int ref_stride, uint32_t *sse);
-uint32_t svt_aom_sub_pixel_variance128x256_c(const uint8_t *src_ptr, int source_stride, int xoffset, int  yoffset, const uint8_t *ref_ptr, int ref_stride, uint32_t *sse);
-RTCD_EXTERN uint32_t(*svt_aom_sub_pixel_variance128x256)(const uint8_t *src_ptr, int source_stride, int xoffset, int  yoffset, const uint8_t *ref_ptr, int ref_stride, uint32_t *sse);
+uint32_t    svt_aom_sub_pixel_variance256x256_c(const uint8_t* src_ptr, int source_stride, int xoffset, int yoffset,
+                                                const uint8_t* ref_ptr, int ref_stride, uint32_t* sse);
+RTCD_EXTERN uint32_t (*svt_aom_sub_pixel_variance256x256)(const uint8_t* src_ptr, int source_stride, int xoffset,
+                                                          int yoffset, const uint8_t* ref_ptr, int ref_stride,
+                                                          uint32_t* sse);
+uint32_t    svt_aom_sub_pixel_variance256x128_c(const uint8_t* src_ptr, int source_stride, int xoffset, int yoffset,
+                                                const uint8_t* ref_ptr, int ref_stride, uint32_t* sse);
+RTCD_EXTERN uint32_t (*svt_aom_sub_pixel_variance256x128)(const uint8_t* src_ptr, int source_stride, int xoffset,
+                                                          int yoffset, const uint8_t* ref_ptr, int ref_stride,
+                                                          uint32_t* sse);
+uint32_t    svt_aom_sub_pixel_variance128x256_c(const uint8_t* src_ptr, int source_stride, int xoffset, int yoffset,
+                                                const uint8_t* ref_ptr, int ref_stride, uint32_t* sse);
+RTCD_EXTERN uint32_t (*svt_aom_sub_pixel_variance128x256)(const uint8_t* src_ptr, int source_stride, int xoffset,
+                                                          int yoffset, const uint8_t* ref_ptr, int ref_stride,
+                                                          uint32_t* sse);
 uint32_t svt_aom_sub_pixel_variance128x128_c(const uint8_t *src_ptr, int source_stride, int xoffset, int  yoffset, const uint8_t *ref_ptr, int ref_stride, uint32_t *sse);
 #ifdef ARCH_X86_64
 uint32_t svt_aom_sub_pixel_variance128x128_sse2(const uint8_t *src_ptr, int source_stride, int xoffset, int  yoffset, const uint8_t *ref_ptr, int ref_stride, uint32_t *sse);
@@ -1681,15 +1714,18 @@ uint32_t svt_aom_highbd_mse16x16_sse2(const uint8_t *src_ptr, int32_t source_str
 /* SV1_DC_PRED top */
 
 uint32_t svt_aom_sad128x128_avx2(const uint8_t *src_ptr, int src_stride, const uint8_t *ref_ptr, int ref_stride);
-uint32_t svt_aom_sad128x256_avx2(const uint8_t *src_ptr, int src_stride, const uint8_t *ref_ptr, int ref_stride);
-uint32_t svt_aom_sad256x128_avx2(const uint8_t *src_ptr, int src_stride, const uint8_t *ref_ptr, int ref_stride);
-uint32_t svt_aom_sad256x256_avx2(const uint8_t *src_ptr, int src_stride, const uint8_t *ref_ptr, int ref_stride);
+uint32_t svt_aom_sad128x256_avx2(const uint8_t* src_ptr, int src_stride, const uint8_t* ref_ptr, int ref_stride);
+uint32_t svt_aom_sad256x128_avx2(const uint8_t* src_ptr, int src_stride, const uint8_t* ref_ptr, int ref_stride);
+uint32_t svt_aom_sad256x256_avx2(const uint8_t* src_ptr, int src_stride, const uint8_t* ref_ptr, int ref_stride);
 uint32_t svt_aom_sad128x128_avx512(const uint8_t *src_ptr, int src_stride, const uint8_t *ref_ptr, int ref_stride);
 
 void svt_aom_sad128x128x4d_avx2(const uint8_t *src_ptr, int src_stride, const uint8_t * const ref_ptr[4], int ref_stride, uint32_t sad_array[4]);
-void svt_aom_sad128x256x4d_avx2(const uint8_t *src_ptr, int src_stride, const uint8_t * const ref_ptr[4], int ref_stride, uint32_t sad_array[4]);
-void svt_aom_sad256x128x4d_avx2(const uint8_t *src_ptr, int src_stride, const uint8_t * const ref_ptr[4], int ref_stride, uint32_t sad_array[4]);
-void svt_aom_sad256x256x4d_avx2(const uint8_t *src_ptr, int src_stride, const uint8_t * const ref_ptr[4], int ref_stride, uint32_t sad_array[4]);
+void svt_aom_sad128x256x4d_avx2(const uint8_t* src_ptr, int src_stride, const uint8_t* const ref_ptr[4], int ref_stride,
+                                uint32_t sad_array[4]);
+void svt_aom_sad256x128x4d_avx2(const uint8_t* src_ptr, int src_stride, const uint8_t* const ref_ptr[4], int ref_stride,
+                                uint32_t sad_array[4]);
+void svt_aom_sad256x256x4d_avx2(const uint8_t* src_ptr, int src_stride, const uint8_t* const ref_ptr[4], int ref_stride,
+                                uint32_t sad_array[4]);
 void svt_aom_sad128x128x4d_avx512(const uint8_t *src_ptr, int src_stride, const uint8_t * const ref_ptr[], int ref_stride, uint32_t *sad_array);
 
 uint32_t svt_aom_sad128x64_avx2(const uint8_t *src_ptr, int src_stride, const uint8_t *ref_ptr, int ref_stride);
@@ -1836,11 +1872,14 @@ unsigned int svt_aom_variance128x64_avx2(const uint8_t *src_ptr, int source_stri
 
 unsigned int svt_aom_variance128x128_avx2(const uint8_t *src_ptr, int source_stride, const uint8_t *ref_ptr, int ref_stride, unsigned int *sse);
 
-unsigned int svt_aom_variance128x256_avx2(const uint8_t *src_ptr, int source_stride, const uint8_t *ref_ptr, int ref_stride, unsigned int *sse);
+unsigned int svt_aom_variance128x256_avx2(const uint8_t* src_ptr, int source_stride, const uint8_t* ref_ptr,
+                                          int ref_stride, unsigned int* sse);
 
-unsigned int svt_aom_variance256x128_avx2(const uint8_t *src_ptr, int source_stride, const uint8_t *ref_ptr, int ref_stride, unsigned int *sse);
+unsigned int svt_aom_variance256x128_avx2(const uint8_t* src_ptr, int source_stride, const uint8_t* ref_ptr,
+                                          int ref_stride, unsigned int* sse);
 
-unsigned int svt_aom_variance256x256_avx2(const uint8_t *src_ptr, int source_stride, const uint8_t *ref_ptr, int ref_stride, unsigned int *sse);
+unsigned int svt_aom_variance256x256_avx2(const uint8_t* src_ptr, int source_stride, const uint8_t* ref_ptr,
+                                          int ref_stride, unsigned int* sse);
 
 unsigned int svt_aom_variance32x8_avx512(const uint8_t *src_ptr, int source_stride, const uint8_t *ref_ptr, int ref_stride, unsigned int *sse);
 
@@ -1914,9 +1953,12 @@ unsigned int svt_aom_highbd_10_variance64x64_avx2(const uint8_t *src_ptr, int so
 unsigned int svt_aom_highbd_10_variance64x128_avx2(const uint8_t *src_ptr, int source_stride, const uint8_t *ref_ptr, int ref_stride, unsigned int *sse);
 unsigned int svt_aom_highbd_10_variance128x64_avx2(const uint8_t *src_ptr, int source_stride, const uint8_t *ref_ptr, int ref_stride, unsigned int *sse);
 unsigned int svt_aom_highbd_10_variance128x128_avx2(const uint8_t *src_ptr, int source_stride, const uint8_t *ref_ptr, int ref_stride, unsigned int *sse);
-unsigned int svt_aom_highbd_10_variance128x256_avx2(const uint8_t *src_ptr, int source_stride, const uint8_t *ref_ptr, int ref_stride, unsigned int *sse);
-unsigned int svt_aom_highbd_10_variance256x128_avx2(const uint8_t *src_ptr, int source_stride, const uint8_t *ref_ptr, int ref_stride, unsigned int *sse);
-unsigned int svt_aom_highbd_10_variance256x256_avx2(const uint8_t *src_ptr, int source_stride, const uint8_t *ref_ptr, int ref_stride, unsigned int *sse);
+unsigned int svt_aom_highbd_10_variance128x256_avx2(const uint8_t* src_ptr, int source_stride, const uint8_t* ref_ptr,
+                                                    int ref_stride, unsigned int* sse);
+unsigned int svt_aom_highbd_10_variance256x128_avx2(const uint8_t* src_ptr, int source_stride, const uint8_t* ref_ptr,
+                                                    int ref_stride, unsigned int* sse);
+unsigned int svt_aom_highbd_10_variance256x256_avx2(const uint8_t* src_ptr, int source_stride, const uint8_t* ref_ptr,
+                                                    int ref_stride, unsigned int* sse);
 #endif
 
 void svt_aom_ifft16x16_float_avx2(const float *input, float *temp, float *output);

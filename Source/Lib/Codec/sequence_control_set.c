@@ -108,6 +108,13 @@ SvtErrorType svt_aom_scs_set_creator(Ptr* object_dbl_ptr, Ptr object_init_data_p
     return SVT_ErrorNone;
 }
 
+void svt_aom_set_sb_total_count(SequenceControlSet* scs) {
+    const uint32_t sb_size = scs->super_block_size == 256 ? 128 : scs->super_block_size;
+    const uint16_t sb_w    = (uint16_t)DIVIDE_AND_CEIL(scs->max_input_luma_width, sb_size);
+    const uint16_t sb_h    = (uint16_t)DIVIDE_AND_CEIL(scs->max_input_luma_height, sb_size);
+    scs->sb_total_count    = sb_w * sb_h;
+}
+
 SvtErrorType svt_aom_derive_input_resolution(ResolutionRange* input_resolution, uint32_t inputSize) {
     SvtErrorType return_error = SVT_ErrorNone;
     if (inputSize < INPUT_SIZE_240p_TH) {

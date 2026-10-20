@@ -692,11 +692,12 @@ void svt_aom_enc_make_inter_predictor(SequenceControlSet* scs, uint8_t* src_ptr,
                                       uint16_t* packed_ref_buf, uint8_t* dst_ptr, int16_t pre_y, int16_t pre_x, Mv mv,
                                       const struct ScaleFactors* const sf, ConvolveParams* conv_params,
                                       InterpFilters interp_filters, const InterInterCompoundData* const interinter_comp,
-                                      uint8_t* seg_mask, uint16_t frame_width, uint16_t frame_height, uint16_t blk_width,
-                                      uint16_t blk_height, BLOCK_SIZE bsize, MacroBlockD* av1xd, int32_t src_stride,
-                                      int32_t dst_stride, uint8_t plane, const uint32_t ss_y, const uint32_t ss_x,
-                                      uint8_t bit_depth, uint8_t use_intrabc, uint8_t is_masked_compound,
-                                      uint8_t is16bit, bool is_wm, WarpedMotionParams* wm_params) {
+                                      uint8_t* seg_mask, uint16_t frame_width, uint16_t frame_height,
+                                      uint16_t blk_width, uint16_t blk_height, BLOCK_SIZE bsize, MacroBlockD* av1xd,
+                                      int32_t src_stride, int32_t dst_stride, uint8_t plane, const uint32_t ss_y,
+                                      const uint32_t ss_x, uint8_t bit_depth, uint8_t use_intrabc,
+                                      uint8_t is_masked_compound, uint8_t is16bit, bool is_wm,
+                                      WarpedMotionParams* wm_params) {
     if (is_wm) {
         if (is_masked_compound) {
             conv_params->do_average = 0;
@@ -1114,8 +1115,8 @@ SvtErrorType svt_aom_inter_prediction(SequenceControlSet* scs, PictureControlSet
     int32_t fwd_offset = 0, bck_offset = 0, use_dist_wtd_comp_avg = 0;
 #endif
 
-    const uint16_t bwidth     = block_size_wide[bsize];
-    const uint16_t bheight    = block_size_high[bsize];
+    const uint16_t bwidth      = block_size_wide[bsize];
+    const uint16_t bheight     = block_size_high[bsize];
     ScaleFactors  sf_identity = scs->sf_identity;
 
     ScaleFactors ref0_scale_factors;
@@ -1229,9 +1230,9 @@ SvtErrorType svt_aom_inter_prediction(SequenceControlSet* scs, PictureControlSet
             ((ROUND_UV(dst_origin_x) / 2 + ROUND_UV(dst_origin_y) / 2 * pred_pic->u_stride) << is16bit);
         uint8_t* dst_ptr_cr = pred_pic->v_buffer +
             ((ROUND_UV(dst_origin_x) / 2 + ROUND_UV(dst_origin_y) / 2 * pred_pic->v_stride) << is16bit);
-        ConvolveParams  conv_params_cb = SV1_get_conv_params_no_round(
+        ConvolveParams conv_params_cb = SV1_get_conv_params_no_round(
             0, 0, 0, tmp_dst_cb, MAX_SB_SIZE / 2, is_compound, bit_depth);
-        ConvolveParams  conv_params_cr = SV1_get_conv_params_no_round(
+        ConvolveParams conv_params_cr = SV1_get_conv_params_no_round(
             0, 0, 0, tmp_dst_cr, MAX_SB_SIZE / 2, is_compound, bit_depth);
         const uint8_t   ss_x           = 1; // pd->subsampling_x;
         const uint8_t   ss_y           = 1; //pd->subsampling_y;

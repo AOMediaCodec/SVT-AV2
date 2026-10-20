@@ -1261,7 +1261,7 @@ void svt_aom_generate_r0beta(PictureParentControlSet* pcs) {
 #endif
     generate_lambda_scaling_factor(pcs, mc_dep_cost_base);
 
-    const uint16_t frame_sb_size      = block_size_wide[svt_aom_get_frame_sb_bsize(scs, pcs->slice_type)];
+    const uint16_t frame_sb_size     = block_size_wide[svt_aom_get_frame_sb_bsize(scs, pcs->slice_type)];
     const int32_t  sb_mi_sz          = (int32_t)(frame_sb_size >> 2);
     const uint32_t picture_sb_width  = (uint32_t)((pcs->aligned_width + frame_sb_size - 1) / frame_sb_size);
     const uint32_t picture_sb_height = (uint32_t)((pcs->aligned_height + frame_sb_size - 1) / frame_sb_size);
