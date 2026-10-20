@@ -276,8 +276,8 @@ void svt_aom_intra_win_stage_luma(ModeDecisionContext* ctx) {
         org[-stride - 1]        = is_16bit ? *(const uint16_t*)top_left : *top_left;
     }
 
-    // MRL reference lines 2..MRL_LINE_NUMBER of a block larger than 64, from the recon picture
-    if (!ctx->mrls_ctrls.enabled || !coding_block_disallows_tx_partitioning(ctx->blk_geom->bsize)) {
+    // MRL reference lines 2..MRL_LINE_NUMBER of the luma predicted in the window (TX partitioned or larger than 64)
+    if (!ctx->mrls_ctrls.enabled) {
         return;
     }
     PictureBufferDesc* recon_pic = NULL;
@@ -286,8 +286,8 @@ void svt_aom_intra_win_stage_luma(ModeDecisionContext* ctx) {
     const uint32_t       rf_stride    = (uint32_t)recon_pic->y_stride;
     const int            margin       = MRL_LINE_NUMBER;
     const int            above_margin = (blk_org_y % ctx->sb_size) == 0 ? 1 : margin;
-    const int            col_end      = AVMMIN((int)recon_pic->width - blk_org_x, INTRA_WIN_DIM_X - INTRA_WIN_ORIGIN_X);
-    const int            row_end = AVMMIN((int)recon_pic->height - blk_org_y, INTRA_WIN_DIM_Y - INTRA_WIN_ORIGIN_Y);
+    const int            col_end      = AVMMIN((int)recon_pic->width - blk_org_x, bwidth * 2);
+    const int            row_end      = AVMMIN((int)recon_pic->height - blk_org_y, bheight * 2);
     for (int d = 2; d <= above_margin && blk_org_y - d >= 0; ++d) {
         const int c_start = AVMMAX(-margin, -blk_org_x);
         const int width   = col_end - c_start;
@@ -391,7 +391,10 @@ void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, M
         // actually in use.
         ctx->mrl_recon_staged = (plane == AVM_PLANE_Y) && (mbmi->mrl_index != 0);
         if (ctx->mrl_recon_staged) {
-            av2_mrl_stage_neighbor_luma(ctx);
+            if (ctx->mrl_nbr_staged_hbd != (int8_t)ctx->hbd_md) {
+                av2_mrl_stage_neighbor_luma(ctx);
+                ctx->mrl_nbr_staged_hbd = (int8_t)ctx->hbd_md;
+            }
             // Origin uses MRL_NBR_LUMA_ALIGN_MARGIN (not MRL_NBR_LUMA_MARGIN) so dst lands on a
             // 16-byte boundary -- required by aligned SIMD predictors (e.g. `mova`-based SSE2
             // V_PRED/H_PRED) that can write here directly when a non-default mrl_index still

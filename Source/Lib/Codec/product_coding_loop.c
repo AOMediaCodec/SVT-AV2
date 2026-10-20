@@ -40,6 +40,7 @@
 
 #include "inter_prediction.h"
 #include "enc_intra_prediction.h"
+#include "recon_intra.h"
 #include "mode_decision.h"
 #include "adaptive_mv_pred.h"
 #include "segmentation.h"
@@ -870,58 +871,72 @@ static bool cost_dev_exceeds_th(uint64_t cost, uint64_t best_cost, int16_t th) {
 
 // returns true if the candidate should be processed during the current MDS0 iteration, false otherwise.
 // Function will only be applicate to classes which use multiple iterations.
-// Iteration layout (see md_stage_0): the default-reference-line iteration(s) come first, split into
-// regular (itr 0) then angular (itr 1) when use_angular_itr, followed by the MRLS iteration (the
-// last one) when use_mrl_itr.
-static bool process_cand_itr(ModeDecisionContext* ctx, const ModeDecisionCandidate* cand, uint8_t itr, uint8_t tot_itr,
-                             bool use_angular_itr, bool use_mrl_itr, const uint64_t best_reg_intra_cost,
-                             const uint64_t regular_intra_cost[INTRA_MODES][2 * MAX_ANGLE_DELTA + 1]) {
+// Iteration layout (see md_stage_0): regular (itr 0) then angular (itr 1).
+static bool process_cand_itr(ModeDecisionContext* ctx, const ModeDecisionCandidate* cand, uint8_t itr) {
     const PREDICTION_MODE mode        = cand->mbmi.mode;
     const int             angle_delta = cand->mbmi.angle_delta[PLANE_TYPE_Y];
-    const bool            is_mrl_cand = cand->mbmi.mrl_index != 0;
     assert(mode < INTRA_MODES);
     assert(abs(angle_delta) <= MAX_ANGLE_DELTA);
 
-    const bool is_mrl_itr     = use_mrl_itr && itr == tot_itr - 1;
-    const bool is_angular_itr = use_angular_itr && !is_mrl_itr && itr == 1;
-
     // Check whether the candidate belongs to the group evaluated by the current iteration.
-    // The MRLS iteration takes the MRLS candidates and only those; it is not filtered on the angle
-    // delta, as its pruning uses the per-angle-delta info from the earlier iterations.
-    if (itr == 0 && ((use_mrl_itr && is_mrl_cand) || (use_angular_itr && angle_delta))) {
-        return false;
-    }
-    if (use_mrl_itr && is_mrl_itr && !is_mrl_cand) {
-        return false;
-    }
-    if (use_angular_itr && is_angular_itr && ((use_mrl_itr && is_mrl_cand) || (angle_delta == 0))) {
+    if ((itr == 0) != (angle_delta == 0)) {
         return false;
     }
 
     // Angular iteration: use the regular info to reduce the angular processing.
     // Eval the child-angular if the parent-angular is the best out of the regular modes (i.e. the
     // regular iteration eval)
-    if (is_angular_itr) {
+    if (itr == 1) {
         const int8_t th = abs(angle_delta) == 1 ? ctx->intra_ctrls.skip_angular_delta1_th
             : abs(angle_delta) == 2             ? ctx->intra_ctrls.skip_angular_delta2_th
                                                 : ctx->intra_ctrls.skip_angular_delta3_th;
-        if (th != -1 && cost_dev_exceeds_th(regular_intra_cost[mode][0 + MAX_ANGLE_DELTA], best_reg_intra_cost, th)) {
-            return false;
-        }
-    }
-
-    // MRLS iteration: use the default-reference-line info to reduce the MRLS processing.
-    // Eval an MRLS candidate only if its default-reference-line counterpart (i.e. same mode and
-    // same angle delta) is close enough to the best default-reference-line cost
-    if (is_mrl_itr) {
-        if (cost_dev_exceeds_th(regular_intra_cost[mode][angle_delta + MAX_ANGLE_DELTA],
-                                best_reg_intra_cost,
-                                ctx->mrls_ctrls.mds0_prune_th)) {
+        if (th != -1 &&
+            cost_dev_exceeds_th(
+                ctx->mds0_reg_intra_cost[mode][0 + MAX_ANGLE_DELTA], ctx->mds0_best_reg_intra_cost, th)) {
             return false;
         }
     }
 
     return true;
+}
+
+// returns true if the MRLS (CLASS_5) candidate should be processed at MDS0 (see the MrlCtrls fields used)
+static bool mrl_cand_allowed(const ModeDecisionContext* ctx, const ModeDecisionCandidate* cand) {
+    if (ctx->mrls_ctrls.parent_survived &&
+        ctx->mds0_reg_intra_cost[cand->mbmi.mode][cand->mbmi.angle_delta[PLANE_TYPE_Y] + MAX_ANGLE_DELTA] >
+            ctx->mds0_reg_intra_cutoff) {
+        return false;
+    }
+    if (ctx->mrls_ctrls.first_list_modes && cand->mbmi.y_mode_idx < FIRST_MODE_COUNT) {
+        return true;
+    }
+    if (ctx->mrls_ctrls.mode_survived && !ctx->mrl0_mode_survived[cand->mbmi.mode]) {
+        return false;
+    }
+    return ctx->mrls_ctrls.mds0_prune_th == -1 ||
+        !cost_dev_exceeds_th(
+               ctx->mds0_reg_intra_cost[cand->mbmi.mode][cand->mbmi.angle_delta[PLANE_TYPE_Y] + MAX_ANGLE_DELTA],
+               ctx->mds0_best_reg_intra_cost,
+               ctx->mrls_ctrls.mds0_prune_th);
+}
+
+// Inject the MRLS candidates of the CLASS_0 modes not injected with them that pass the MDS0 prune
+static void inject_pruned_mrl_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t* cand_total_cnt) {
+    const uint32_t reg_cand_cnt = *cand_total_cnt;
+    for (uint32_t cand_idx = 0; cand_idx < reg_cand_cnt; cand_idx++) {
+        const ModeDecisionCandidate* cand = &ctx->fast_cand_array[cand_idx];
+        if (cand->cand_class != CAND_CLASS_0 || cand->mbmi.use_intra_dip || !av2_is_directional_mode(cand->mbmi.mode) ||
+            mrl_injected_with_mode(&ctx->mrls_ctrls, cand->mbmi.y_mode_idx) || !mrl_cand_allowed(ctx, cand)) {
+            continue;
+        }
+        const uint32_t start = *cand_total_cnt;
+        svt_av2_inject_mrl_candidates(pcs, ctx, cand_idx, cand_total_cnt);
+        for (uint32_t i = start; i < *cand_total_cnt; i++) {
+            ctx->fast_cand_array[i].cand_class   = CAND_CLASS_5;
+            ctx->fast_cand_array[i].cctx_type[0] = CCTX_NONE;
+            ctx->md_stage_0_count[CAND_CLASS_5]++;
+        }
+    }
 }
 
 static void md_stage_0(PictureControlSet* pcs, ModeDecisionContext* ctx,
@@ -943,34 +958,20 @@ static void md_stage_0(PictureControlSet* pcs, ModeDecisionContext* ctx,
     //    - skip pAngle !=0 of a given mode, if pAngle==0 of the same mode is not the best after the 1st iteration
     //      and if the cost to the best is significant
     //
-    // 3rd iteration : evaluate the MRLS (mrl_index!=0) mode(s)
-    //    - skip an MRLS candidate if the same mode/pAngle using the default reference line is not
-    //      close enough to the best default-reference-line cost
-    //
     // An iteration is only split off when the pruning it feeds is enabled; otherwise the candidates
     // of the merged iterations are evaluated together (in injection order) as a single iteration.
     const bool use_angular_itr = ctx->target_class == CAND_CLASS_0 &&
         (ctx->intra_ctrls.skip_angular_delta1_th != -1 || ctx->intra_ctrls.skip_angular_delta2_th != -1 ||
          ctx->intra_ctrls.skip_angular_delta3_th != -1);
-    const bool use_mrl_itr = ctx->target_class == CAND_CLASS_0 && ctx->mrls_ctrls.enabled &&
-        ctx->mrls_ctrls.mds0_prune_th != -1;
+    const uint8_t tot_itr = 1 + (use_angular_itr ? 1 : 0);
 
-    // The default-reference-line iteration(s) come first (one, or regular then angular), followed by
-    // the MRLS iteration when it is split off
-    const uint8_t tot_itr = 1 + (use_angular_itr ? 1 : 0) + (use_mrl_itr ? 1 : 0);
-
-    // Cost info gathered from the earlier iterations, used to prune the candidates of the later ones
-    // best cost over the default-reference-line modes; if use_angular_itr, then the first pass will only
-    // have angle_delta==0 initialized; other angle deltas will be init'd on second pass.
-    uint64_t best_reg_intra_cost = MAX_CU_COST;
-    // per-mode/per-angle-delta cost of the default-reference-line modes
-    uint64_t regular_intra_cost[INTRA_MODES][2 * MAX_ANGLE_DELTA + 1];
-    // Only CLASS_0 gathers/uses this info, and only when there is pruning to feed
-    const bool track_intra_costs = ctx->target_class == CAND_CLASS_0 && tot_itr > 1;
+    // Only CLASS_0 gathers the default-reference-line cost info, for its angular iteration and for CLASS_5
+    const bool track_intra_costs = ctx->target_class == CAND_CLASS_0 && (use_angular_itr || ctx->mrls_ctrls.enabled);
     if (track_intra_costs) {
+        ctx->mds0_best_reg_intra_cost = MAX_CU_COST;
         for (unsigned i = 0; i < INTRA_MODES; i++) {
             for (unsigned j = 0; j < 2 * MAX_ANGLE_DELTA + 1; j++) {
-                regular_intra_cost[i][j] = MAX_CU_COST;
+                ctx->mds0_reg_intra_cost[i][j] = MAX_CU_COST;
             }
         }
     }
@@ -992,17 +993,11 @@ static void md_stage_0(PictureControlSet* pcs, ModeDecisionContext* ctx,
                 &cand->mbmi, pcs->ppcs->av2_cm, &ctx->av2x->e_mbd, pcs->ppcs->av2_cm->features.interp_filter);
             cand->block_mi.interp_filters = av1_broadcast_interp_filter(cand->mbmi.interp_fltr);
             // Check whether a candidate should be considered in the current iteration
-            if (tot_itr > 1) {
-                if (!process_cand_itr(ctx,
-                                      cand,
-                                      itr,
-                                      tot_itr,
-                                      use_angular_itr,
-                                      use_mrl_itr,
-                                      best_reg_intra_cost,
-                                      regular_intra_cost)) {
-                    continue;
-                }
+            if (tot_itr > 1 && !process_cand_itr(ctx, cand, itr)) {
+                continue;
+            }
+            if (ctx->target_class == CAND_CLASS_5 && !mrl_cand_allowed(ctx, cand)) {
+                continue;
             }
 
             // Perform prediction and calculate cost
@@ -1020,15 +1015,13 @@ static void md_stage_0(PictureControlSet* pcs, ModeDecisionContext* ctx,
             if (*cand_bf->fast_cost < ctx->mds0_best_cost_per_class[cand_bf->cand->cand_class]) {
                 ctx->mds0_best_cost_per_class[cand_bf->cand->cand_class] = *cand_bf->fast_cost;
             }
-            // Record the cost info used to prune the candidates of the later iterations. Which
-            // iteration a candidate lands in depends on how the iterations were split, so key the
-            // bookkeeping off the candidate itself rather than off itr.
-            if (track_intra_costs && cand->mbmi.mrl_index == 0) {
-                const PREDICTION_MODE mode                              = cand->mbmi.mode;
-                const int             angle_delta                       = cand->mbmi.angle_delta[PLANE_TYPE_Y];
-                regular_intra_cost[mode][angle_delta + MAX_ANGLE_DELTA] = *cand_bf->fast_cost;
-                if (*cand_bf->fast_cost < best_reg_intra_cost) {
-                    best_reg_intra_cost = *cand_bf->fast_cost;
+            // Record the cost info used to prune the candidates of the later iteration and of CLASS_5
+            if (track_intra_costs) {
+                const PREDICTION_MODE mode                                    = cand->mbmi.mode;
+                const int             angle_delta                             = cand->mbmi.angle_delta[PLANE_TYPE_Y];
+                ctx->mds0_reg_intra_cost[mode][angle_delta + MAX_ANGLE_DELTA] = *cand_bf->fast_cost;
+                if (*cand_bf->fast_cost < ctx->mds0_best_reg_intra_cost) {
+                    ctx->mds0_best_reg_intra_cost = *cand_bf->fast_cost;
                 }
             }
 
@@ -2269,9 +2262,18 @@ static void md_stage_3(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
     ctx->mds_do_spatial_sse       = ctx->spatial_sse_ctrls.level <= SSSE_MDS3;
     ctx->mds_fast_coeff_est_level = 1;
     ctx->mds_do_chroma            = (ctx->has_uv && ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1) ? true : false;
+    // MRLS candidates come last, by increasing MDS1 cost, so the ones after a costly one are skipped
+    const int16_t mrl_exit_th = ctx->mrls_ctrls.mds3_exit_th;
+    bool          mrl_exit    = false;
+    uint64_t      best_cost   = MAX_CU_COST;
     for (uint32_t cand_cnt = 0; cand_cnt < cand_total_cnt; cand_cnt++) {
         uint32_t                     cand_bf_index = ctx->best_candidate_index_array[cand_cnt];
         ModeDecisionCandidateBuffer* cand_bf       = cand_bf_ptr_array[cand_bf_index];
+        const ModeDecisionCandidate* cand          = cand_bf->cand;
+        if (mrl_exit && cand->cand_class == CAND_CLASS_5) {
+            *(cand_bf->full_cost) = MAX_MODE_COST;
+            continue;
+        }
         ctx->mds_do_txt = svt_av2_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) ? 0 : ctx->txt_ctrls.enabled;
 
         // If independent chroma search was performed before the last MD stage, update the chroma data
@@ -2281,6 +2283,13 @@ static void md_stage_3(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
 
         av2_full_loop_core(pcs, ctx, cand_bf, input_pic, loc);
         update_txs_best_full_cost(ctx, cand_bf);
+        if (mrl_exit_th >= 0) {
+            if (cand->cand_class == CAND_CLASS_5 &&
+                cost_dev_exceeds_th(*(cand_bf->full_cost), best_cost, mrl_exit_th)) {
+                mrl_exit = true;
+            }
+            best_cost = MIN(best_cost, *(cand_bf->full_cost));
+        }
     }
 }
 
@@ -2877,6 +2886,48 @@ static void warp_delta_winner_search(PictureControlSet* pcs, ModeDecisionContext
     }
 }
 
+// MDS1 class pruning TH: % deviation of the best MDS0 cost of a class from the best one, ~0 when OFF
+static uint64_t get_mds1_class_th(PictureControlSet* pcs, ModeDecisionContext* ctx) {
+    const struct NicPruningCtrls* pruning_ctrls = &ctx->nic_ctrls.pruning_ctrls;
+    if (pcs->slice_type == I_SLICE || pruning_ctrls->mds1_class_th == (uint64_t)~0) {
+        return (uint64_t)~0;
+    }
+    uint32_t q_weight, q_weight_denom;
+    svt_aom_get_qp_based_th_scaling_factors(pcs->scs->qp_based_th_scaling_ctrls.nic_pruning_qp_based_th_scaling,
+                                            &q_weight,
+                                            &q_weight_denom,
+                                            pcs->ppcs->scs->static_config.qp,
+                                            pcs->ppcs->scs->static_config.encoder_bit_depth);
+    return DIVIDE_AND_ROUND(pruning_ctrls->mds1_class_th * q_weight, q_weight_denom);
+}
+
+// returns true if the MRLS candidates (CLASS_5) can be skipped: CLASS_0 is class pruned after MDS0, so would they be
+static bool skip_mrl_class(PictureControlSet* pcs, ModeDecisionContext* ctx, uint64_t best_md_stage_cost) {
+    const uint64_t th       = get_mds1_class_th(pcs, ctx);
+    const uint64_t reg_cost = ctx->mds0_best_cost_per_class[CAND_CLASS_0];
+    if (!ctx->mrls_ctrls.skip_if_reg_pruned || th == (uint64_t)~0 || !best_md_stage_cost || reg_cost == (uint64_t)~0 ||
+        reg_cost <= best_md_stage_cost) {
+        return false;
+    }
+    return th == 0 || ((reg_cost - best_md_stage_cost) * 100) / best_md_stage_cost >= th;
+}
+
+// Keep the first count candidates of CLASS_5 (sorted) that do not cost more than the last kept CLASS_0 one
+static uint32_t mrl_rank_prune(ModeDecisionContext* ctx, uint32_t count, uint32_t reg_count, bool full_cost) {
+    ModeDecisionCandidateBuffer**      cand_bf_arr = ctx->cand_bf_ptr_array;
+    const ModeDecisionCandidateBuffer* reg_last    = cand_bf_arr[ctx->cand_buff_indices[CAND_CLASS_0][reg_count - 1]];
+    const uint64_t                     reg_cost    = full_cost ? *reg_last->full_cost : *reg_last->fast_cost;
+    uint32_t                           kept        = 0;
+    while (kept < count) {
+        const ModeDecisionCandidateBuffer* cand_bf = cand_bf_arr[ctx->cand_buff_indices[CAND_CLASS_5][kept]];
+        if ((full_cost ? *cand_bf->full_cost : *cand_bf->fast_cost) > reg_cost) {
+            break;
+        }
+        kept++;
+    }
+    return kept;
+}
+
 // Perform the NIC class pruning and candidate pruning after MSD0
 static void post_mds0_nic_pruning(PictureControlSet* pcs, ModeDecisionContext* ctx, uint64_t best_md_stage_cost) {
     const struct NicPruningCtrls pruning_ctrls = ctx->nic_ctrls.pruning_ctrls;
@@ -2886,9 +2937,7 @@ static void post_mds0_nic_pruning(PictureControlSet* pcs, ModeDecisionContext* c
                                             &q_weight_denom,
                                             pcs->ppcs->scs->static_config.qp,
                                             pcs->ppcs->scs->static_config.encoder_bit_depth);
-    uint64_t mds1_class_th            = (pcs->slice_type == I_SLICE || pruning_ctrls.mds1_class_th == (uint64_t)~0)
-        ? (uint64_t)~0
-        : DIVIDE_AND_ROUND(pruning_ctrls.mds1_class_th * q_weight, q_weight_denom);
+    uint64_t mds1_class_th            = get_mds1_class_th(pcs, ctx);
     uint8_t  mds1_band_cnt            = pruning_ctrls.mds1_band_cnt;
     uint16_t mds1_cand_th_rank_factor = pruning_ctrls.mds1_cand_th_rank_factor;
 
@@ -2936,6 +2985,11 @@ static void post_mds0_nic_pruning(PictureControlSet* pcs, ModeDecisionContext* c
                 }
             }
             ctx->md_stage_1_count[cidx] = cand_count;
+        }
+        if (cidx == CAND_CLASS_5 && ctx->mrls_ctrls.rank_prune && ctx->md_stage_1_count[cidx] &&
+            ctx->md_stage_1_count[CAND_CLASS_0]) {
+            ctx->md_stage_1_count[cidx] = mrl_rank_prune(
+                ctx, ctx->md_stage_1_count[cidx], ctx->md_stage_1_count[CAND_CLASS_0], false);
         }
         ctx->md_stage_1_total_count += ctx->md_stage_1_count[cidx];
     }
@@ -3088,6 +3142,11 @@ static void post_mds2_nic_pruning(PictureControlSet* pcs, ModeDecisionContext* c
                 }
             }
             ctx->md_stage_3_count[cidx] = cand_count;
+        }
+        if (cidx == CAND_CLASS_5 && ctx->mrls_ctrls.rank_prune && ctx->md_stage_3_count[cidx] &&
+            ctx->md_stage_3_count[CAND_CLASS_0]) {
+            ctx->md_stage_3_count[cidx] = mrl_rank_prune(
+                ctx, ctx->md_stage_3_count[cidx], ctx->md_stage_3_count[CAND_CLASS_0], true);
         }
         ctx->md_stage_3_total_count += ctx->md_stage_3_count[cidx];
     }
@@ -3421,6 +3480,7 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     ctx->tune_ssim_level         = SSIM_LVL_0;
     ctx->ref_costs_initialized   = 0;
 
+    ctx->mrl_nbr_staged_hbd = -1;
     // Blocks larger than 64 always predict luma per 64x64 TX unit in the window
     if (ctx->txs_ctrls.intra_enabled || coding_block_disallows_tx_partitioning(blk_geom->bsize)) {
         svt_aom_intra_win_stage_luma(ctx);
@@ -3511,7 +3571,15 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     ctx->mds0_best_cost        = (uint64_t)~0;
     ctx->mds0_best_class       = 0;
     ctx->mds0_best_class0_cost = (uint64_t)~0;
+    ctx->mds0_reg_intra_cutoff = (uint64_t)~0;
     for (cand_class_it = CAND_CLASS_0; cand_class_it < CAND_CLASS_TOTAL; cand_class_it++) {
+        if (cand_class_it == CAND_CLASS_5 && ctx->mrls_ctrls.enabled) {
+            if (skip_mrl_class(pcs, ctx, best_md_stage_cost)) {
+                ctx->md_stage_1_count[cand_class_it] = 0;
+            } else {
+                inject_pruned_mrl_candidates(pcs, ctx, &fast_candidate_total_count);
+            }
+        }
         //number of next level candidates could not exceed number of curr level candidates
         ctx->md_stage_1_count[cand_class_it] = MIN(ctx->md_stage_0_count[cand_class_it],
                                                    ctx->md_stage_1_count[cand_class_it]);
@@ -3547,6 +3615,19 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
                     ctx->cand_buff_indices[cand_class_it]);
             }
 
+            if (cand_class_it == CAND_CLASS_0) {
+                ctx->mds0_reg_intra_cutoff = *(
+                    ctx->cand_bf_ptr_array[cand_buff_indices[ctx->md_stage_1_count[CAND_CLASS_0] - 1]]->fast_cost);
+                if (ctx->mrls_ctrls.mode_survived) {
+                    memset(ctx->mrl0_mode_survived, 0, sizeof(ctx->mrl0_mode_survived));
+                    for (uint32_t i = 0; i < ctx->md_stage_1_count[CAND_CLASS_0]; i++) {
+                        const ModeDecisionCandidate* reg = ctx->cand_bf_ptr_array[cand_buff_indices[i]]->cand;
+                        if (!reg->mbmi.use_intra_dip && av2_is_directional_mode(reg->mbmi.mode)) {
+                            ctx->mrl0_mode_survived[reg->mbmi.mode] = true;
+                        }
+                    }
+                }
+            }
             if (*(ctx->cand_bf_ptr_array[cand_buff_indices[0]]->fast_cost) < best_md_stage_cost) {
                 best_md_stage_cost      = *(ctx->cand_bf_ptr_array[cand_buff_indices[0]]->fast_cost);
                 ctx->mds0_best_idx      = cand_buff_indices[0];

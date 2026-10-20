@@ -1821,11 +1821,11 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
     *(args->skip) = 0;
 }
 
-// CHKN_TXS_TEMP  to add MRL + Palette
+// CHKN_TXS_TEMP  to add Palette
 static bool intra_txs_allowed(const AV2_COMMON* cm, const MACROBLOCKD* xd) {
     const MB_MODE_INFO* const mbmi = xd->mi[0];
     return cm->features.tx_mode == TX_MODE_SELECT && block_signals_txsize(mbmi->sb_type[PLANE_TYPE_Y]) &&
-        mbmi->mrl_index == 0 && mbmi->palette_mode_info.palette_size[PLANE_TYPE_Y] == 0;
+        mbmi->palette_mode_info.palette_size[PLANE_TYPE_Y] == 0;
 }
 
 void av2_encode_intra_block_plane(ModeDecisionContext* md_ctx, const AV2_COMMON* cm, MACROBLOCK* x, BLOCK_SIZE bsize,

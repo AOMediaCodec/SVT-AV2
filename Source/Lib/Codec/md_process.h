@@ -684,13 +684,27 @@ typedef struct MrlCtrls {
     uint8_t max_mrls_idx;
     // Allow blending predictions from multiple reference lines
     bool allow_multi_line_mrls;
-    // % TH used at MDS0 to skip an MRLS candidate: the candidate is skipped if the cost of its
-    // default-reference-line counterpart (same luma mode and same luma angle delta) deviates from
-    // the best default-reference-line cost by more than the TH; higher is safer.
-    // -1: OFF (MRLS candidates are evaluated in the same MDS0 iteration as their
-    // default-reference-line counterpart, so no pruning info is available)
+    // Evaluate the MRLS candidates of every first-list mode; mds0_prune_th then only applies to the others
+    bool first_list_modes;
+    // % TH at MDS0: skip an MRLS candidate if its parent's cost deviates from the best regular cost by more; -1: OFF
     int16_t mds0_prune_th;
+    // MRLS candidates go to MDS1 / MDS3 only if they rank among the default-reference-line ones that do
+    bool rank_prune;
+    // Skip the MRLS candidates when the default-reference-line intra class is class pruned after MDS0
+    bool skip_if_reg_pruned;
+    // Search the MRLS candidates of a mode only if the mode survived MDS0 (kept for MDS1)
+    bool parent_survived;
+    // Search the MRLS candidates of the non first-list modes only if a candidate of the mode survived MDS0
+    bool mode_survived;
+    // % TH to stop the MDS3 MRLS evaluations once one costs more than the TH above the best so far; -1: OFF
+    int16_t mds3_exit_th;
 } MrlCtrls;
+
+// The MRLS candidates of a mode are injected with it when always evaluated, else only if they pass the MDS0 prune
+static INLINE bool mrl_injected_with_mode(const MrlCtrls* mrls_ctrls, uint8_t y_mode_idx) {
+    return (!mrls_ctrls->parent_survived && mrls_ctrls->first_list_modes && y_mode_idx < FIRST_MODE_COUNT) ||
+        (mrls_ctrls->mds0_prune_th == -1 && !mrls_ctrls->mode_survived);
+}
 
 // Intra DIP search control
 typedef struct DipCtrls {
@@ -973,6 +987,7 @@ typedef struct ModeDecisionContext {
     MB_MODE_INFO   dlk_rd_mbmi;
     MB_MODE_INFO** dlk_rd_mi_save;
     bool      mrl_recon_staged;
+    int8_t         mrl_nbr_staged_hbd;
 
     uint16_t*      intra_win_luma;
     uint32_t       intra_win_stride;
@@ -1137,6 +1152,10 @@ typedef struct ModeDecisionContext {
     uint32_t        mds0_best_idx;
     CandClass       mds0_best_class_it;
     uint64_t        mds0_best_class0_cost;
+    uint64_t        mds0_best_reg_intra_cost;
+    uint64_t        mds0_reg_intra_cost[INTRA_MODES][2 * MAX_ANGLE_DELTA + 1];
+    uint64_t        mds0_reg_intra_cutoff;
+    bool            mrl0_mode_survived[INTRA_MODES];
     uint32_t        mds1_best_idx;
     CandClass       mds1_best_class_it;
     Mds0Ctrls       mds0_ctrls;
