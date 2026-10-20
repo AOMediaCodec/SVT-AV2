@@ -247,11 +247,13 @@ void set_segments_numbers(SequenceControlSet* scs) {
 
     const uint32_t seg_sb_size = scs->super_block_size == 256 ? 128 : scs->super_block_size;
 
-    scs->enc_dec_segment_row_count_array =
-        (lp == PARALLEL_LEVEL_1 || is_pic_dimension_single_sb(seg_sb_size, scs->max_input_luma_width)) ? 1
+    scs->enc_dec_segment_row_count_array = (lp == PARALLEL_LEVEL_1 ||
+                                            is_pic_dimension_single_sb(seg_sb_size, scs->max_input_luma_width))
+        ? 1
         : MAX((int32_t)((scs->max_input_luma_height + seg_sb_size / 2) / seg_sb_size), 1);
-    scs->enc_dec_segment_col_count_array =
-        (lp == PARALLEL_LEVEL_1 || is_pic_dimension_single_sb(seg_sb_size, scs->max_input_luma_height)) ? 1
+    scs->enc_dec_segment_col_count_array = (lp == PARALLEL_LEVEL_1 ||
+                                            is_pic_dimension_single_sb(seg_sb_size, scs->max_input_luma_height))
+        ? 1
         : MAX((int32_t)((scs->max_input_luma_width + seg_sb_size / 2) / seg_sb_size), 1);
 
     scs->me_segment_row_count_array = scs->tf_segment_row_count = (lp == PARALLEL_LEVEL_1) ? 1
@@ -1363,9 +1365,7 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
         input_data.bit_depth           = scs->static_config.encoder_bit_depth;
         input_data.log2_tile_rows      = scs->static_config.tile_rows;
         input_data.log2_tile_cols      = scs->static_config.tile_columns;
-        input_data.log2_sb_size        = (scs->super_block_size == 256) ? 6
-            : (scs->super_block_size == 128)                            ? 5
-                                                                         : 4;
+        input_data.log2_sb_size        = (scs->super_block_size == 256) ? 6 : (scs->super_block_size == 128) ? 5 : 4;
         input_data.is_16bit_pipeline   = scs->is_16bit_pipeline;
         input_data.non_m8_pad_w        = scs->max_input_pad_right;
         input_data.non_m8_pad_h        = scs->max_input_pad_bottom;
@@ -1430,16 +1430,16 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
         input_data.enc_dec_segment_col = (uint16_t)scs->enc_dec_segment_col_count_array;
         input_data.enc_dec_segment_row = (uint16_t)scs->enc_dec_segment_row_count_array;
 
-        input_data.picture_width        = scs->max_input_luma_width;
-        input_data.picture_height       = scs->max_input_luma_height;
-        input_data.border               = scs->border;
-        input_data.bit_depth            = scs->encoder_bit_depth;
-        input_data.color_format         = color_format;
-        input_data.b64_size             = scs->b64_size;
-        input_data.sb_size              = scs->super_block_size;
+        input_data.picture_width  = scs->max_input_luma_width;
+        input_data.picture_height = scs->max_input_luma_height;
+        input_data.border         = scs->border;
+        input_data.bit_depth      = scs->encoder_bit_depth;
+        input_data.color_format   = color_format;
+        input_data.b64_size       = scs->b64_size;
+        input_data.sb_size        = scs->super_block_size;
         input_data.sb_total_count = scs->sb_total_count;
-        input_data.hbd_md               = scs->enable_hbd_mode_decision;
-        input_data.mfmv                 = scs->mfmv_enabled;
+        input_data.hbd_md         = scs->enable_hbd_mode_decision;
+        input_data.mfmv           = scs->mfmv_enabled;
         //Jing: Get tile info from parent_pcs
         PictureParentControlSet* parent_pcs =
             (PictureParentControlSet*)enc_handle_ptr->picture_parent_control_set_pool_ptr->wrapper_ptr_pool[0]
@@ -1474,19 +1474,19 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
     {
         // The segment Width & Height Arrays are in units of SBs, not samples
         PictureControlSetInitData input_data;
-        input_data.enc_dec_segment_col  = (uint16_t)scs->enc_dec_segment_col_count_array;
-        input_data.enc_dec_segment_row  = (uint16_t)scs->enc_dec_segment_row_count_array;
-        input_data.picture_width        = scs->max_input_luma_width;
-        input_data.picture_height       = scs->max_input_luma_height;
-        input_data.border               = scs->border;
-        input_data.bit_depth            = scs->encoder_bit_depth;
-        input_data.color_format         = color_format;
-        input_data.b64_size             = scs->b64_size;
-        input_data.sb_size              = scs->super_block_size;
-        input_data.sb_total_count = scs->sb_total_count;
-        input_data.hbd_md               = scs->enable_hbd_mode_decision;
-        input_data.mfmv                 = scs->mfmv_enabled;
-        input_data.tip_enabled          = scs->tip_ctrls.enabled;
+        input_data.enc_dec_segment_col = (uint16_t)scs->enc_dec_segment_col_count_array;
+        input_data.enc_dec_segment_row = (uint16_t)scs->enc_dec_segment_row_count_array;
+        input_data.picture_width       = scs->max_input_luma_width;
+        input_data.picture_height      = scs->max_input_luma_height;
+        input_data.border              = scs->border;
+        input_data.bit_depth           = scs->encoder_bit_depth;
+        input_data.color_format        = color_format;
+        input_data.b64_size            = scs->b64_size;
+        input_data.sb_size             = scs->super_block_size;
+        input_data.sb_total_count      = scs->sb_total_count;
+        input_data.hbd_md              = scs->enable_hbd_mode_decision;
+        input_data.mfmv                = scs->mfmv_enabled;
+        input_data.tip_enabled         = scs->tip_ctrls.enabled;
         //Jing: Get tile info from parent_pcs
         PictureParentControlSet* parent_pcs =
             (PictureParentControlSet*)enc_handle_ptr->picture_parent_control_set_pool_ptr->wrapper_ptr_pool[0]
@@ -3650,11 +3650,11 @@ void set_qp_based_th_scaling_ctrls_all_intra(SequenceControlSet* scs) {
     }
 }
 
-// Pick the superblock size from the frame's shorter side
+// Pick the superblock size from the resolution, then clamp it to the frame's shorter side
 static uint32_t select_sb_size(const SequenceControlSet* scs) {
     uint32_t chosen;
     if (scs->static_config.enc_mode <= ENC_M3) {
-        chosen = scs->min_input_luma_dim >= 720 ? 256 : 128;
+        chosen = scs->input_resolution < INPUT_SIZE_720p_RANGE ? 128 : 256;
     } else {
         chosen = 64;
     }
@@ -3819,7 +3819,7 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
         }
     }
     scs->min_input_luma_dim = (uint16_t)MIN(scs->max_input_luma_width - scs->max_input_pad_right,
-                                           scs->max_input_luma_height - scs->max_input_pad_bottom);
+                                            scs->max_input_luma_height - scs->max_input_pad_bottom);
 
     // when resize mode is used, use sb 64 because of a r2r when 128 is used
     // In low delay mode, sb size is set to 64
@@ -3834,11 +3834,7 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
         scs->super_block_size = 64;
     }
 
-    // SB256 downgrades to 128 on intra frames, so the smaller SB gives the larger count.
-    const uint32_t sb_size = scs->super_block_size == 256 ? 128 : scs->super_block_size;
-    const uint16_t sb_w    = (uint16_t)DIVIDE_AND_CEIL(scs->max_input_luma_width, sb_size);
-    const uint16_t sb_h    = (uint16_t)DIVIDE_AND_CEIL(scs->max_input_luma_height, sb_size);
-    scs->sb_total_count    = sb_w * sb_h;
+    svt_aom_set_sb_total_count(scs);
 
     if (scs->static_config.enable_variance_boost && scs->static_config.rate_control_mode == SVT_AV2_RC_MODE_CBR) {
         scs->static_config.enable_variance_boost = false;

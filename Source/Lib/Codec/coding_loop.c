@@ -726,7 +726,19 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
 
     // Loop-restoration tx-skip map: set this block's per-4x4 flags
     if (pcs->ppcs->enable_restoration && cm->mi_params.tx_skip[0]) {
-        svt_aom_lr_set_block_txskip(cm, dst_cu, mi_row, mi_col);
+        // svt_av2_get_txb_blocks() reads the block's position and in-picture extent off xd, which on
+        // entry still describes the last block MD tried. Recompute them as set_mi_row_col() does; the
+        // rest of set_mi_row_col() is not needed here, as it only rebuilds neighbour pointers.
+        MACROBLOCKD* xd       = &md_ctx->av2x->e_mbd;
+        xd->mi                = cm->mi_params.mi_grid_base + get_mi_grid_idx(&cm->mi_params, mi_row, mi_col);
+        xd->mi_row            = mi_row;
+        xd->mi_col            = mi_col;
+        xd->mb_to_top_edge    = -GET_MV_SUBPEL(mi_row * MI_SIZE);
+        xd->mb_to_bottom_edge = GET_MV_SUBPEL((cm->mi_params.mi_rows - mi_size_high[blk_bsize] - mi_row) * MI_SIZE);
+        xd->mb_to_left_edge   = -GET_MV_SUBPEL(mi_col * MI_SIZE);
+        xd->mb_to_right_edge  = GET_MV_SUBPEL((cm->mi_params.mi_cols - mi_size_wide[blk_bsize] - mi_col) * MI_SIZE);
+        xd->is_chroma_ref     = pc_tree->chroma_ref_info.is_chroma_ref;
+        svt_aom_lr_set_block_txskip(cm, xd, dst_cu, mi_row, mi_col);
     }
 
     // MFMV Update

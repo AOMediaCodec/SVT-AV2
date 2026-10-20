@@ -197,7 +197,7 @@ void svt_av2_variance_adjust_qp(PictureControlSet* pcs) {
     SequenceControlSet*      scs  = ppcs->scs;
 
     ppcs->av2_cm->delta_q_info.delta_q_present_flag = 1;
-    
+
     uint16_t sb_cnt = pcs->sb_total_count;
 
     uint16_t min_qindex = MAXQ;
@@ -400,14 +400,14 @@ static void sb_setup_lambda(PictureControlSet* pcs, SuperBlock* sb_ptr) {
     // ALIGN_POWER_OF_TWO(pixels, 3) >> 2 ??
     int mi_cols_sr     = ((ppcs->enhanced_unscaled_pic->width + 15) / 16) << 2;
     const BLOCK_SIZE frame_sb_bsize = svt_aom_get_frame_sb_bsize(scs, ppcs->slice_type);
-    int sb_mi_width_sr = mi_size_wide[frame_sb_bsize];
+    int              sb_mi_width_sr = mi_size_wide[frame_sb_bsize];
     int bsize_base     = ppcs->tpl_ctrls.synth_blk_size == 32 ? BLOCK_32X32 : BLOCK_16X16;
     int num_mi_w       = mi_size_wide[bsize_base];
     int num_mi_h       = mi_size_high[bsize_base];
     int num_cols       = (mi_cols_sr + num_mi_w - 1) / num_mi_w;
     int num_rows       = (ppcs->av1_cm->mi_rows + num_mi_h - 1) / num_mi_h;
     int num_bcols      = (sb_mi_width_sr + num_mi_w - 1) / num_mi_w;
-    int num_brows      = (mi_size_high[frame_sb_bsize] + num_mi_h - 1) / num_mi_h;
+    int              num_brows      = (mi_size_high[frame_sb_bsize] + num_mi_h - 1) / num_mi_h;
 
     int row, col;
 

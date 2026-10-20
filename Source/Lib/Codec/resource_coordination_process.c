@@ -520,9 +520,9 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     p->num_bits_height  = (p->max_frame_height > 1) ? get_msb(p->max_frame_height - 1) + 1 : 1;
     assert(p->num_bits_width <= 16);
     assert(p->num_bits_height <= 16);
-    p->sb_size = scs->super_block_size == 256 ? BLOCK_256X256
-        : scs->super_block_size == 128        ? BLOCK_128X128
-                                               : BLOCK_64X64;
+    p->sb_size                                 = scs->super_block_size == 256 ? BLOCK_256X256
+        : scs->super_block_size == 128                                        ? BLOCK_128X128
+                                                                              : BLOCK_64X64;
     p->mib_size                                = mi_size_wide[p->sb_size];
     p->mib_size_log2                           = mi_size_wide_log2[p->sb_size];
     p->ref_frames                              = 8;
@@ -1535,11 +1535,7 @@ SvtErrorType svt_aom_resource_coordination_kernel_iter(void* context) {
         scs->pic_height_in_b64 = DIVIDE_AND_CEIL(scs->max_input_luma_height, scs->b64_size);
         scs->b64_total_count   = scs->pic_width_in_b64 * scs->pic_height_in_b64;
 
-        // SB256 downgrades to 128 on intra frames, so the smaller SB gives the larger count.
-        const uint32_t sb_size = scs->super_block_size == 256 ? 128 : scs->super_block_size;
-        const uint16_t sb_w    = (uint16_t)DIVIDE_AND_CEIL(scs->max_input_luma_width, sb_size);
-        const uint16_t sb_h    = (uint16_t)DIVIDE_AND_CEIL(scs->max_input_luma_height, sb_size);
-        scs->sb_total_count    = sb_w * sb_h;
+        svt_aom_set_sb_total_count(scs);
 
         // sf_identity
         svt_av2_setup_scale_factors_for_frame(&scs->sf_identity,

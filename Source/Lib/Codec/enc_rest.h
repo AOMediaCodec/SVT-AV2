@@ -27,7 +27,9 @@ void svt_aom_lr_build_shadows(struct SequenceControlSet* scs, struct PictureCont
 void svt_aom_lr_free_shadows(struct PictureControlSet* pcs);
 struct AV2Common;
 struct EcBlkStruct;
-void svt_aom_lr_set_block_txskip(struct AV2Common* av2cm, const struct EcBlkStruct* blk, int mr, int mc);
+struct macroblockd;
+void svt_aom_lr_set_block_txskip(struct AV2Common* av2cm, struct macroblockd* xd, const struct EcBlkStruct* blk, int mr,
+                                 int mc);
 void svt_av2_lr_search(struct SequenceControlSet* scs, struct PictureControlSet* pcs);
 void svt_av2_lr_frame(struct SequenceControlSet* scs, struct PictureControlSet* pcs);
 

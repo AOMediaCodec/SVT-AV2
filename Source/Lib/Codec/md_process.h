@@ -800,23 +800,26 @@ typedef struct PC_TREE {
 // Temporary buffers used by AVM encode path. The buffers are indexed by block offset (mi units) rather than
 // the SVT-style txb offset.
 #define MAX_TXB_BLOCK_INDEX MAX_MIB_SQUARE
+// Chroma is a quarter of the luma area, so a quarter of the luma block index range. Above 128x128 a
+// block takes more than one chroma transform, so these are indexed well past the transform count.
+#define MAX_TXB_BLOCK_INDEX_UV (MAX_TXB_BLOCK_INDEX >> 2)
 
 typedef struct AvmEobData {
     uint16_t y[MAX_TXB_BLOCK_INDEX];
-    uint16_t u[MAX_TXB_COUNT_UV];
-    uint16_t v[MAX_TXB_COUNT_UV];
+    uint16_t u[MAX_TXB_BLOCK_INDEX_UV];
+    uint16_t v[MAX_TXB_BLOCK_INDEX_UV];
 } AvmEobData;
 
 typedef struct AvmBobData {
     uint16_t y[MAX_TXB_BLOCK_INDEX];
-    uint16_t u[MAX_TXB_COUNT_UV];
-    uint16_t v[MAX_TXB_COUNT_UV];
+    uint16_t u[MAX_TXB_BLOCK_INDEX_UV];
+    uint16_t v[MAX_TXB_BLOCK_INDEX_UV];
 } AvmBobData;
 
 typedef struct AvmTxbCtxData {
     uint8_t y[MAX_TXB_BLOCK_INDEX];
-    uint8_t u[MAX_TXB_COUNT_UV];
-    uint8_t v[MAX_TXB_COUNT_UV];
+    uint8_t u[MAX_TXB_BLOCK_INDEX_UV];
+    uint8_t v[MAX_TXB_BLOCK_INDEX_UV];
 } AvmTxbCtxData;
 
 typedef struct ModeDecisionContext {

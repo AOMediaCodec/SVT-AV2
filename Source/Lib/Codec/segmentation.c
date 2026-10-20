@@ -109,8 +109,8 @@ static void roi_map_apply_segmentation_based_quantization(PictureControlSet* pcs
         const int bheight    = block_size_high[bsize];
         for (int r = 0; r < b64_per_sb; ++r) {
             for (int c = 0; c < b64_per_sb; ++c) {
-                const int b64_org_x = sb_ptr->org_x + (c << 6);
-                const int b64_org_y = sb_ptr->org_y + (r << 6);
+                const int b64_org_x  = sb_ptr->org_x + (c << 6);
+                const int b64_org_y  = sb_ptr->org_y + (r << 6);
                 const int column_b64 = b64_org_x >> 6;
                 const int row_b64    = b64_org_y >> 6;
                 // A boundary SB can extend past the picture, so skip b64s outside the map

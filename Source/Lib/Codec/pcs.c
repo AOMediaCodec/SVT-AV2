@@ -69,7 +69,7 @@ void svt_aom_get_max_allocated_me_refs(uint8_t ref_count_used, uint8_t* max_cand
 BLOCK_SIZE svt_aom_get_frame_sb_bsize(const SequenceControlSet* scs, SliceType slice_type) {
     const BLOCK_SIZE seq_sb_bsize = scs->super_block_size == 256 ? BLOCK_256X256
         : scs->super_block_size == 128                           ? BLOCK_128X128
-                                                                  : BLOCK_64X64;
+                                                                 : BLOCK_64X64;
     if (slice_type == I_SLICE && seq_sb_bsize == BLOCK_256X256) {
         return BLOCK_128X128;
     }
@@ -590,7 +590,7 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
     // The active mode can change after construction, so allocate for the maximum 4xN partition capacity.
     object_ptr->sb_final_blk_arr_stride = init_data_ptr->sb_size == 256 ? 4096
         : init_data_ptr->sb_size == 128                                 ? 1024
-                                                                         : 256;
+                                                                        : 256;
     SVT_MALLOC_ARRAY(object_ptr->sb_final_blk_arr_pool, (size_t)all_sb * object_ptr->sb_final_blk_arr_stride);
     object_ptr->mi_params->mi_alloc_bsize = BLOCK_4X4;
     set_mb_mi(object_ptr->mi_params, init_data_ptr->picture_width, init_data_ptr->picture_height);

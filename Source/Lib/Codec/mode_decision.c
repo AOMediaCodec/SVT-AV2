@@ -234,12 +234,11 @@ int svt_aom_get_intra_max_dim(uint8_t intra_max_size_level) {
 }
 
 void svt_aom_set_blk_cctx_type(MACROBLOCKD* xd, int row_offset, int col_offset, CctxType cctx_type) {
-    const struct macroblockd_plane* const pd    = &xd->plane[AVM_PLANE_U];
-    const BLOCK_SIZE                      uv_bs = get_mb_plane_block_size(
-        xd, xd->mi[0], AVM_PLANE_U, pd->subsampling_x, pd->subsampling_y);
-    const TX_SIZE uv_tx = max_txsize_rect_lookup[uv_bs];
-    const int     txw   = tx_size_wide_unit[uv_tx];
-    const int     txh   = tx_size_high_unit[uv_tx];
+    const struct macroblockd_plane* const pd = &xd->plane[AVM_PLANE_U];
+    const BLOCK_SIZE uv_bs = get_mb_plane_block_size(xd, xd->mi[0], AVM_PLANE_U, pd->subsampling_x, pd->subsampling_y);
+    const TX_SIZE    uv_tx = max_txsize_rect_lookup[uv_bs];
+    const int        txw   = tx_size_wide_unit[uv_tx];
+    const int        txh   = tx_size_high_unit[uv_tx];
     for (int r = 0; r < mi_size_high[uv_bs]; r += txh) {
         for (int c = 0; c < mi_size_wide[uv_bs]; c += txw) {
             update_cctx_array(xd, r, c, row_offset, col_offset, uv_tx, cctx_type);
@@ -5363,9 +5362,9 @@ Follow the numbered comments below:
   6. search - hash for an exact copy, else diamond full-pixel; validate with av2_is_dv_valid, then emit
      each valid BV (with its DRL predictor + optional sub-pel) via ibc_emit_candidate.
 */
-static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, const SequenceControlSet* scs,
-                            BlkStruct* blk_ptr, Mv* dv_cand, uint8_t* num_dv_cand, uint8_t* drl_cand,
-                            int_mv* refbv_cand, uint8_t* prec_cand, uint8_t* mode_cand) {
+static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, BlkStruct* blk_ptr, Mv* dv_cand,
+                            uint8_t* num_dv_cand, uint8_t* drl_cand, int_mv* refbv_cand, uint8_t* prec_cand,
+                            uint8_t* mode_cand) {
     // (1) Setup: block geometry + frame handles.
     BLOCK_SIZE bsize = ctx->blk_geom->bsize;
     assert(bsize < BLOCK_SIZES_ALL);
@@ -5708,8 +5707,8 @@ struct the entropy coder reads) with the IBC fields (use_intrabc, ref_bv, drl_id
 morph/BAWP is allowed and the BV is valid for it, also emit a second candidate with morph_pred=1; MD
 then RD-picks among them.
 */
-static void inject_intra_bc_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx, const SequenceControlSet* scs,
-                                       BlkStruct* blk_ptr, uint32_t* cand_cnt) {
+static void inject_intra_bc_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx, BlkStruct* blk_ptr,
+                                       uint32_t* cand_cnt) {
     Mv      dv_cand[16];
     uint8_t num_dv_cand    = 0;
     uint8_t drl_cand[16]   = {0};
@@ -5717,7 +5716,7 @@ static void inject_intra_bc_candidates(PictureControlSet* pcs, ModeDecisionConte
     uint8_t prec_cand[16]  = {0};
     uint8_t mode_cand[16]  = {0};
 
-    intra_bc_search(pcs, ctx, scs, blk_ptr, dv_cand, &num_dv_cand, drl_cand, refbv_cand, prec_cand, mode_cand);
+    intra_bc_search(pcs, ctx, blk_ptr, dv_cand, &num_dv_cand, drl_cand, refbv_cand, prec_cand, mode_cand);
 
     ModeDecisionCandidate* cand_array = ctx->fast_cand_array;
 
@@ -5976,7 +5975,7 @@ void generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContext* ctx, 
         // Sub-8x8 (4x4/4xN/Nx4) IBC is enabled.
         if (ctx->md_allow_intrabc && !skip_inter_ibc &&
             av2_allow_intrabc(pcs->ppcs->av2_cm, &ctx->av2x->e_mbd, ctx->blk_geom->bsize)) {
-            inject_intra_bc_candidates(pcs, ctx, pcs->scs, ctx->blk_ptr, &cand_total_cnt);
+            inject_intra_bc_candidates(pcs, ctx, ctx->blk_ptr, &cand_total_cnt);
         }
     }
 

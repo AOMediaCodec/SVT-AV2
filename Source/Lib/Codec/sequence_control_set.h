@@ -312,6 +312,7 @@ typedef struct SequenceControlSetInstance {
 SvtErrorType svt_sequence_control_set_instance_ctor(SequenceControlSetInstance* object_ptr);
 
 SvtErrorType svt_aom_derive_input_resolution(ResolutionRange* input_resolution, uint32_t input_size);
+void         svt_aom_set_sb_total_count(SequenceControlSet* scs);
 SvtErrorType copy_sequence_control_set(SequenceControlSet* dst, SequenceControlSet* src);
 SvtErrorType svt_aom_scs_set_creator(Ptr* object_dbl_ptr, Ptr object_init_data_ptr);
 

@@ -51,8 +51,8 @@ static void update_qindex_for_skipped_sb(PictureControlSet* pcs) {
     const TilesInfo* const      tiles_info = &pcs->ppcs->av1_cm->tiles_info;
     CommonModeInfoParams* const mi_params  = &cm->mi_params;
     const int                   mib_size   = cm->mib_size;
-    const uint32_t pic_width_in_sb = (uint32_t)DIVIDE_AND_CEIL(pcs->scs->max_input_luma_width,
-                                                               block_size_wide[cm->sb_size]);
+    const uint32_t              pic_width_in_sb = (uint32_t)DIVIDE_AND_CEIL(pcs->scs->max_input_luma_width,
+                                                                            block_size_wide[cm->sb_size]);
 
     for (int tile_row = 0; tile_row < tiles_info->tile_rows; ++tile_row) {
         for (int tile_col = 0; tile_col < tiles_info->tile_cols; ++tile_col) {
@@ -1738,8 +1738,8 @@ SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
         ed_ctx->coded_sb_count   = 0;
         segments_ptr             = pcs->enc_dec_segment_ctrl[ed_ctx->tile_group_index];
         // SB Constants
-        const BLOCK_SIZE frame_sb_bsize = svt_aom_get_frame_sb_bsize(scs, pcs->slice_type);
-        uint16_t sb_size                = block_size_wide[frame_sb_bsize];
+        const BLOCK_SIZE frame_sb_bsize         = svt_aom_get_frame_sb_bsize(scs, pcs->slice_type);
+        uint16_t         sb_size                = block_size_wide[frame_sb_bsize];
         uint8_t  sb_size_log2           = (uint8_t)svt_log2f(sb_size);
         uint32_t pic_width_in_sb        = (pcs->ppcs->aligned_width + sb_size - 1) >> sb_size_log2;
         uint16_t tile_group_width_in_sb = pcs->ppcs->tile_group_info[ed_ctx->tile_group_index].tile_group_width_in_sb;

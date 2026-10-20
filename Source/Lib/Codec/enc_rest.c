@@ -27,6 +27,7 @@
 #include "avm_compat/av2/encoder/pickrst.h"
 #include "avm_compat/av2/encoder/rd.h"
 #include "avm_compat/av2/encoder/speed_features.h"
+#include "entropy_coding.h" // svt_av2_get_txb_blocks()
 
 // ===================================================================================================
 // STRIPE-BOUNDARY CONTEXT:
@@ -289,72 +290,59 @@ void svt_aom_lr_free_shadows(PictureControlSet* pcs) {
 // decoder rebuilds the same map (protect any chance of classifier diverging and recon desyncing).
 // ===================================================================================================
 
-// Records one coded block's transform-skip flags into the frame's per-4x4 tx-skip map (luma per-TU, chroma per-block).
-void svt_aom_lr_set_block_txskip(AV2_COMMON* av2cm, const EcBlkStruct* blk, int mr, int mc) {
+// Records one coded block's transform-skip flags into the frame's per-4x4 tx-skip map, per transform
+// unit, the way the decoder builds it: seed the block to 0, then mark each transform unit that
+// carries no coefficients with av2_update_txk_skip_array(). A skipped block has no transform unit
+// below it at all, so seeding the whole block covers it.
+//
+// The transform units come from svt_av2_get_txb_blocks(), the same walk that filled
+// blk->eob_per_tx[plane][], so unit n's flag gets unit n's eob. That walk mirrors av2_encode_sb(),
+// which produced those eobs; it is deliberately not av2_foreach_transformed_block_in_plane(), whose
+// loops are clamped to the picture and which therefore numbers a boundary block's units differently.
+void svt_aom_lr_set_block_txskip(AV2_COMMON* av2cm, MACROBLOCKD* xd, const EcBlkStruct* blk, int mr, int mc) {
     if (!blk) {
         return;
     }
     CommonModeInfoParams* mip = &av2cm->mi_params;
-    const MB_MODE_INFO*   m   = mip->mi_grid_base[get_mi_grid_idx(mip, mr, mc)];
+    MB_MODE_INFO*         m   = mip->mi_grid_base[get_mi_grid_idx(mip, mr, mc)];
     if (!m) {
         return;
     }
-    const BLOCK_SIZE bs  = m->sb_type[0];
-    const int        skp = m->skip_txfm[0];
+    const BLOCK_SIZE bs         = m->sb_type[0];
+    const int        num_planes = av2_num_planes(av2cm);
 
-    // Seed as skipped: the part of a boundary block outside the picture gets no transform unit below.
-    av2_init_txk_skip_array(av2cm, mr, mc, bs, 1, SHARED_PART, &m->chroma_ref_info, 0, av2_num_planes(av2cm));
+    // A skipped block codes no coefficients, so every unit under it is skipped. Out-of-picture parts
+    // of a boundary block have no transform unit either, which the 0 seed leaves as the decoder has it.
+    if (m->skip_txfm[0]) {
+        av2_init_txk_skip_array(av2cm, mr, mc, bs, 1, SHARED_PART, &m->chroma_ref_info, 0, num_planes);
+        return;
+    }
+    av2_init_txk_skip_array(av2cm, mr, mc, bs, 0, SHARED_PART, &m->chroma_ref_info, 0, num_planes);
 
-    // LUMA: walk the transform-partition tree over the block's 64x64 tiles, in the order that filled
-    // blk->eob_per_tx, recording each unit's skip flag. Mirrors the encoder luma TX walk.
-    const TX_SIZE max_tx_size                = max_txsize_rect_lookup[bs];
-    TXB_POS_INFO  txb_pos                    = {{0}, {0}, 0};
-    TX_SIZE       sub_txs[MAX_TX_PARTITIONS] = {0};
-    get_tx_partition_sizes(m->tx_partition_type[0], max_tx_size, &txb_pos, sub_txs);
+    // svt_av2_get_txb_blocks() sizes the units through get_vartx_max_txsize(), which it asserts is
+    // only called outside lossless; a lossless segment codes every unit, which the 0 seed says.
+    if (xd->lossless[m->segment_id]) {
+        return;
+    }
 
-    // Clamped to the picture, as the walk that filled blk->eob_per_tx was: an unclamped walk
-    // enumerates units that never got an eob, which shifts every later unit's flag.
-    const int max_blocks_wide = AVMMIN(mi_size_wide[bs], mip->mi_cols - mc);
-    const int max_blocks_high = AVMMIN(mi_size_high[bs], mip->mi_rows - mr);
-    const int mu_blocks_wide  = AVMMIN(mi_size_wide[BLOCK_64X64], max_blocks_wide);
-    const int mu_blocks_high  = AVMMIN(mi_size_high[BLOCK_64X64], max_blocks_high);
-    const int lstride         = mip->tx_skip_stride[0];
-
-    int t = 0; // sequential transform-block index into blk->eob_per_tx[AVM_PLANE_Y][]
-    for (int r = 0; r < max_blocks_high; r += mu_blocks_high) {
-        const int unit_height = AVMMIN(mu_blocks_high + r, max_blocks_high);
-        for (int c = 0; c < max_blocks_wide; c += mu_blocks_wide) {
-            const int unit_width = AVMMIN(mu_blocks_wide + c, max_blocks_wide);
-            for (int txb_idx = 0; txb_idx < txb_pos.n_partitions; ++txb_idx) {
-                const TX_SIZE sub_tx  = sub_txs[txb_idx];
-                const int     nc      = tx_size_wide_unit[sub_tx];
-                const int     nr      = tx_size_high_unit[sub_tx];
-                const int     blk_row = r + txb_pos.row_offset[txb_idx];
-                const int     blk_col = c + txb_pos.col_offset[txb_idx];
-                if (blk_row >= unit_height || blk_col >= unit_width) {
-                    continue;
-                }
-                const int     tu_r = mr + blk_row;
-                const int     tu_c = mc + blk_col;
-                const uint8_t val  = (uint8_t)(skp || blk->eob_per_tx[0][t] == 0);
-                for (int rr = 0; rr < nr; ++rr) {
-                    for (int cc = 0; cc < nc; ++cc) {
-                        const uint32_t idx = (uint32_t)(tu_r + rr) * lstride + (tu_c + cc);
-                        if (idx < mip->tx_skip_buf_size[0]) {
-                            mip->tx_skip[0][idx] = val;
-                        }
-                    }
-                }
-                ++t;
+    const int plane_end = m->chroma_ref_info.is_chroma_ref ? num_planes : 1;
+    for (int plane = 0; plane < plane_end; plane++) {
+        TxbBlockInfo txbs[MAX_TXBS_PER_BLOCK];
+        const int    n_txbs = svt_av2_get_txb_blocks(xd, m, plane, txbs, MAX_TXBS_PER_BLOCK);
+        for (int i = 0; i < n_txbs; i++) {
+            if (blk->eob_per_tx[plane][i] == 0) {
+                av2_update_txk_skip_array(av2cm,
+                                          mr,
+                                          mc,
+                                          SHARED_PART,
+                                          &m->chroma_ref_info,
+                                          plane,
+                                          txbs[i].blk_row,
+                                          txbs[i].blk_col,
+                                          txbs[i].tx_size);
             }
         }
     }
-
-    // CHROMA: whole-block from the first-TU eob (single chroma TU per block).
-    av2_init_txk_skip_array(
-        av2cm, mr, mc, bs, (uint8_t)(skp || blk->eob_per_tx[1][0] == 0), SHARED_PART, &m->chroma_ref_info, 1, 2);
-    av2_init_txk_skip_array(
-        av2cm, mr, mc, bs, (uint8_t)(skp || blk->eob_per_tx[2][0] == 0), SHARED_PART, &m->chroma_ref_info, 2, 3);
 }
 
 // ===================================================================================================

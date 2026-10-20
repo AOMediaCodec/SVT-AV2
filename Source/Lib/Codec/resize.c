@@ -1234,7 +1234,7 @@ void scale_pcs_params(SequenceControlSet* scs, PictureParentControlSet* pcs, res
     pcs->aligned_height = aligned_height;
 
     // number of SBs
-    const uint16_t frame_sb_size = block_size_wide[svt_aom_get_frame_sb_bsize(scs, pcs->slice_type)];
+    const uint16_t frame_sb_size     = block_size_wide[svt_aom_get_frame_sb_bsize(scs, pcs->slice_type)];
     const uint16_t picture_sb_width  = (uint16_t)((aligned_width + frame_sb_size - 1) / frame_sb_size);
     const uint16_t picture_sb_height = (uint16_t)((aligned_height + frame_sb_size - 1) / frame_sb_size);
 
