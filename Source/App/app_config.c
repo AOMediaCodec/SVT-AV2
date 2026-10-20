@@ -792,9 +792,6 @@ ConfigDescription config_entry_rc[] = {
     {QP_TOKEN,
      "Initial q-index value, default is 128 (effective: 8-bit 128, 10-bit 176, 12-bit 224), range depends "
      "on bit-depth [8-bit: 0-255, 10-bit: -48-255, 12-bit: -96-255]"},
-    {QP_LONG_TOKEN,
-     "Initial q-index value, default is 128 (effective: 8-bit 128, 10-bit 176, 12-bit 224), range depends "
-     "on bit-depth [8-bit: 0-255, 10-bit: -48-255, 12-bit: -96-255]"},
     {TARGET_BIT_RATE_TOKEN,
      "Target Bitrate (kbps), only applicable for VBR and CBR encoding, default is 7000 [1-100000]"},
     {MAX_BIT_RATE_TOKEN, "Maximum Bitrate (kbps) only applicable for CRF encoding, default is 0 [1-100000]"},
