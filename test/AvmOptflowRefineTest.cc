@@ -14,8 +14,8 @@
  * @file AvmOptflowRefineTest.cc
  *
  * @brief Unit test for the avm optical-flow MV refinement kernels:
- * - av2_copy_pred_array_highbd_{sse4_1,avx2,avx512}
- * - av2_bicubic_grad_interpolation_highbd_{sse4_1,avx2,avx512}
+ * - av2_copy_pred_array_highbd_{sse4_1,avx2,avx512,neon}
+ * - av2_bicubic_grad_interpolation_highbd_{sse4_1,avx2,avx512,neon}
  * - av2_opfl_mv_refinement_nxn_{sse4_1,avx2,avx512}
  * - av2_opfl_mv_refinement_8x8_sse4_1
  * The inputs of each stage are produced by the C version of the previous
@@ -27,6 +27,8 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+
+#include <chrono>
 
 #include "gtest/gtest.h"
 #include "aom_dsp_rtcd.h"
@@ -362,13 +364,186 @@ TEST_P(AvmOptflowRefineTest, MatchTest) {
     run_pipeline(300);
 }
 
+// Shapes and inputs outside the pipeline above: 4-wide copies, no second
+// output, saturated and alternating pixels, gradient blocks of any multiple
+// of 8 wide and of few rows. Whole buffers are compared to catch stray
+// writes.
+TEST_P(AvmOptflowRefineTest, EdgeCases) {
+    const int n = kMaxDim * kMaxDim;
+    for (int bd : kBitDepths) {
+        const int mask = (1 << bd) - 1;
+        for (int it = 0; it < 2000; ++it) {
+            const int pattern = it % 4;
+            for (int i = 0; i < n; ++i) {
+                int a = rnd_.random() & mask, b = rnd_.random() & mask;
+                if (pattern == 1) {
+                    a = mask;
+                    b = 0;
+                } else if (pattern == 2) {
+                    a = (i & 1) ? mask : 0;
+                    b = (i & 1) ? 0 : mask;
+                } else if (pattern == 3) {
+                    a = (rnd_.random() & 1) ? mask : 0;
+                    b = (rnd_.random() & 1) ? mask : 0;
+                }
+                src0_[i] = (uint16_t)a;
+                src1_[i] = (uint16_t)b;
+            }
+            static const int kW[] = {4, 8, 16, 24, 32, 64, 128};
+            const int bw = kW[rnd_.random() % 7];
+            const int bh = 2 * (1 + rnd_.random() % 16);
+            // Larger distances than the pipeline uses reach the edge of the
+            // 16-bit range of the products.
+            static const int kWideDists[][2] = {{4, -4}, {-3, 5}, {7, -9}};
+            const int *dist = (it % 8 == 7) ? kWideDists[rnd_.random() % 3]
+                                            : kDists[rnd_.random() % kNumDists];
+            const int stride = bw + (rnd_.random() % 3) * 8;
+            const int centered = rnd_.random() & 1;
+            const int with_dst2 = rnd_.random() & 1;
+            for (int k = 0; k < 2; ++k) {
+                for (int i = 0; i < n; ++i) {
+                    tmp0_[k][i] = tmp1_[k][i] = (int16_t)(0x5a5a + i);
+                }
+            }
+            av2_copy_pred_array_highbd_c(src0_,
+                                         src1_,
+                                         stride,
+                                         tmp0_[0],
+                                         with_dst2 ? tmp1_[0] : nullptr,
+                                         bw,
+                                         bh,
+                                         dist[0],
+                                         dist[1],
+                                         bd,
+                                         centered);
+            f_.copy_pred(src0_,
+                         src1_,
+                         stride,
+                         tmp0_[1],
+                         with_dst2 ? tmp1_[1] : nullptr,
+                         bw,
+                         bh,
+                         dist[0],
+                         dist[1],
+                         bd,
+                         centered);
+            ASSERT_EQ(memcmp(tmp0_[0], tmp0_[1], n * sizeof(int16_t)), 0)
+                << "copy_pred dst1 bw=" << bw << " bh=" << bh << " bd=" << bd
+                << " pattern=" << pattern;
+            ASSERT_EQ(memcmp(tmp1_[0], tmp1_[1], n * sizeof(int16_t)), 0)
+                << "copy_pred dst2 bw=" << bw << " bh=" << bh << " bd=" << bd
+                << " pattern=" << pattern;
+
+            if (bw < 8) {
+                continue;
+            }
+            // Gradients of values in the range of the copy output, saturated
+            // half of the time.
+            int16_t *pred = tmp0_[0];
+            for (int i = 0; i < n; ++i) {
+                pred[i] =
+                    (it & 1)
+                        ? ((rnd_.random() & 1) ? OPFL_PRED_MAX : -OPFL_PRED_MAX)
+                        : (int16_t)(rnd_.random() % (2 * OPFL_PRED_MAX + 1) -
+                                    OPFL_PRED_MAX);
+            }
+            const int gh = 1 + rnd_.random() % 24;
+            for (int k = 0; k < 2; ++k) {
+                for (int i = 0; i < n; ++i) {
+                    gx_[k][i] = gy_[k][i] = (int16_t)(0x3c3c - i);
+                }
+            }
+            av2_bicubic_grad_interpolation_highbd_c(
+                pred, gx_[0], gy_[0], stride, bw, gh);
+            f_.grad(pred, gx_[1], gy_[1], stride, bw, gh);
+            ASSERT_EQ(memcmp(gx_[0], gx_[1], n * sizeof(int16_t)), 0)
+                << "gx bw=" << bw << " bh=" << gh << " stride=" << stride
+                << " bd=" << bd;
+            ASSERT_EQ(memcmp(gy_[0], gy_[1], n * sizeof(int16_t)), 0)
+                << "gy bw=" << bw << " bh=" << gh << " stride=" << stride
+                << " bd=" << bd;
+        }
+    }
+}
+
+// Speed of the copy and gradient kernels against C.
+TEST_P(AvmOptflowRefineTest, DISABLED_Speed) {
+    static const int kSizes[][2] = {{8, 8}, {16, 16}, {32, 32}, {64, 64}};
+    for (int bd : {8, 10}) {
+        fill_sources(bd);
+        for (const auto &sz : kSizes) {
+            const int bw = sz[0], bh = sz[1];
+            const int iters = (1 << 22) / (bw * bh);
+            double us[2][2];
+            for (int v = 0; v < 2; ++v) {
+                const CopyPredFunc copy =
+                    v ? f_.copy_pred : av2_copy_pred_array_highbd_c;
+                const GradFunc grad =
+                    v ? f_.grad : av2_bicubic_grad_interpolation_highbd_c;
+                auto start = std::chrono::steady_clock::now();
+                for (int it = 0; it < iters; ++it) {
+                    copy(src0_,
+                         src1_,
+                         bw,
+                         tmp0_[v],
+                         tmp1_[v],
+                         bw,
+                         bh,
+                         1,
+                         -1,
+                         bd,
+                         0);
+                }
+                us[0][v] = std::chrono::duration<double, std::micro>(
+                               std::chrono::steady_clock::now() - start)
+                               .count();
+                start = std::chrono::steady_clock::now();
+                const int sub_bw = AVMMIN(OPFL_GRAD_UNIT, bw),
+                          sub_bh = AVMMIN(OPFL_GRAD_UNIT, bh);
+                for (int it = 0; it < iters; ++it) {
+                    for (int i = 0; i < bh; i += sub_bh) {
+                        for (int j = 0; j < bw; j += sub_bw) {
+                            const int off = i * bw + j;
+                            grad(tmp0_[0] + off,
+                                 gx_[v] + off,
+                                 gy_[v] + off,
+                                 bw,
+                                 sub_bw,
+                                 sub_bh);
+                        }
+                    }
+                }
+                us[1][v] = std::chrono::duration<double, std::micro>(
+                               std::chrono::steady_clock::now() - start)
+                               .count();
+            }
+            printf(
+                "bd%-2d %3dx%-3d copy_pred C %7.1f ns test %6.1f ns x%5.2f | "
+                "grad C %7.1f ns test %6.1f ns x%5.2f\n",
+                bd,
+                bw,
+                bh,
+                us[0][0] / iters * 1000,
+                us[0][1] / iters * 1000,
+                us[0][0] / us[0][1],
+                us[1][0] / iters * 1000,
+                us[1][1] / iters * 1000,
+                us[1][0] / us[1][1]);
+        }
+    }
+}
+
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(AvmOptflowRefineTest);
 
 TEST(AvmOptflowRefineDispatch, FollowsCpuFlags) {
     svt_aom_setup_common_rtcd_internal(0);
+#ifndef ARCH_AARCH64
+    // AArch64 builds with Neon guaranteed do not assign the C version of a
+    // kernel that has a Neon one.
     EXPECT_EQ(av2_copy_pred_array_highbd, &av2_copy_pred_array_highbd_c);
     EXPECT_EQ(av2_bicubic_grad_interpolation_highbd,
               &av2_bicubic_grad_interpolation_highbd_c);
+#endif
     EXPECT_EQ(av2_opfl_mv_refinement_nxn, &av2_opfl_mv_refinement_nxn_c);
     EXPECT_EQ(av2_opfl_mv_refinement_8x8, &av2_opfl_mv_refinement_8x8_c);
 
@@ -406,6 +581,13 @@ TEST(AvmOptflowRefineDispatch, FollowsCpuFlags) {
         EXPECT_EQ(av2_opfl_mv_refinement_nxn, &av2_opfl_mv_refinement_nxn_avx2);
     }
 #endif  // ARCH_X86_64
+#ifdef ARCH_AARCH64
+    if (caps & SVT_CPU_FLAGS_NEON) {
+        EXPECT_EQ(av2_copy_pred_array_highbd, &av2_copy_pred_array_highbd_neon);
+        EXPECT_EQ(av2_bicubic_grad_interpolation_highbd,
+                  &av2_bicubic_grad_interpolation_highbd_neon);
+    }
+#endif  // ARCH_AARCH64
 }
 
 #ifdef ARCH_X86_64
@@ -442,5 +624,17 @@ INSTANTIATE_TEST_SUITE_P(AVX512, AvmOptflowRefineTest,
 #endif
 
 #endif  // ARCH_X86_64
+
+#ifdef ARCH_AARCH64
+static const OptflowFuncs kOptflowFuncs_neon = {
+    av2_copy_pred_array_highbd_neon,
+    av2_bicubic_grad_interpolation_highbd_neon,
+    av2_opfl_mv_refinement_nxn_c,
+    nullptr,
+    SVT_CPU_FLAGS_NEON};
+
+INSTANTIATE_TEST_SUITE_P(NEON, AvmOptflowRefineTest,
+                         ::testing::Values(kOptflowFuncs_neon));
+#endif  // ARCH_AARCH64
 
 }  // namespace

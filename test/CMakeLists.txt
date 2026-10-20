@@ -90,6 +90,7 @@ set(multi_arch_files
     AvmCrc32cHashTest.cc
     AvmHbdSadTest.cc
     AvmHighbdConvolveTest.cc
+    AvmHighbdCwpConvolveTest.cc
     AvmIntraDipTest.cc
     AvmOptflowRefineTest.cc
     AvmPrimaryTxfmTest.cc

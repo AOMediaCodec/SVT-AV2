@@ -1330,10 +1330,10 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
 #elif defined ARCH_AARCH64
     SET_NEON(av2_highbd_convolve_2d_sr, av2_highbd_convolve_2d_sr_c, av2_highbd_convolve_2d_sr_neon);
     SET_ONLY_C(av2_build_compound_diffwtd_mask_d16, av2_build_compound_diffwtd_mask_d16_c);
-    SET_ONLY_C(av2_highbd_cwp_convolve_2d, av2_highbd_cwp_convolve_2d_c);
-    SET_ONLY_C(av2_highbd_cwp_convolve_2d_copy, av2_highbd_cwp_convolve_2d_copy_c);
-    SET_ONLY_C(av2_highbd_cwp_convolve_x, av2_highbd_cwp_convolve_x_c);
-    SET_ONLY_C(av2_highbd_cwp_convolve_y, av2_highbd_cwp_convolve_y_c);
+    SET_NEON(av2_highbd_cwp_convolve_2d, av2_highbd_cwp_convolve_2d_c, av2_highbd_cwp_convolve_2d_neon);
+    SET_NEON(av2_highbd_cwp_convolve_2d_copy, av2_highbd_cwp_convolve_2d_copy_c, av2_highbd_cwp_convolve_2d_copy_neon);
+    SET_NEON(av2_highbd_cwp_convolve_x, av2_highbd_cwp_convolve_x_c, av2_highbd_cwp_convolve_x_neon);
+    SET_NEON(av2_highbd_cwp_convolve_y, av2_highbd_cwp_convolve_y_c, av2_highbd_cwp_convolve_y_neon);
     SET_ONLY_C(av2_make_bawp_block, av2_make_bawp_block_c);
     SET_NEON(av2_highbd_convolve_x_sr, av2_highbd_convolve_x_sr_c, av2_highbd_convolve_x_sr_neon);
     SET_NEON(av2_highbd_convolve_y_sr, av2_highbd_convolve_y_sr_c, av2_highbd_convolve_y_sr_neon);
@@ -1415,10 +1415,10 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(avm_highbd_sad12x20_ds, avm_highbd_sad12x20_ds_c);
     SET_ONLY_C(avm_highbd_sad20x20_ds, avm_highbd_sad20x20_ds_c);
     SET_ONLY_C(refinemv_highbd_pad_mc_border, refinemv_highbd_pad_mc_border_c);
-    SET_ONLY_C(av2_bicubic_grad_interpolation_highbd, av2_bicubic_grad_interpolation_highbd_c);
+    SET_NEON(av2_bicubic_grad_interpolation_highbd, av2_bicubic_grad_interpolation_highbd_c, av2_bicubic_grad_interpolation_highbd_neon);
     SET_ONLY_C(av2_opfl_mv_refinement_nxn, av2_opfl_mv_refinement_nxn_c);
     SET_ONLY_C(av2_opfl_mv_refinement_8x8, av2_opfl_mv_refinement_8x8_c);
-    SET_ONLY_C(av2_copy_pred_array_highbd, av2_copy_pred_array_highbd_c);
+    SET_NEON(av2_copy_pred_array_highbd, av2_copy_pred_array_highbd_c, av2_copy_pred_array_highbd_neon);
     SET_ONLY_C(avm_highbd_blend_a64_d16_mask, avm_highbd_blend_a64_d16_mask_c);
     SET_ONLY_C(avm_highbd_blend_a64_mask, avm_highbd_blend_a64_mask_c);
     SET_ONLY_C(av2_interp_cubic_rate_dist, av2_interp_cubic_rate_dist_c);
