@@ -2349,8 +2349,14 @@ static void search_wienerns_visitor(const RestorationTileLimits* limits, const A
 
             // After this call rsc will have updated buffers. We will reset below if
             // not merging.
-            finer_tile_search_wienerns(
-                rsc, NULL, &rsc->tile_rect, &rui_merge_cand, nsfilter_params, 1, begin_wienerns_bank, c_id);
+            finer_tile_search_wienerns(rsc,
+                                       NULL,
+                                       &rsc->tile_rect,
+                                       &rui_merge_cand,
+                                       nsfilter_params,
+                                       /*1*/ !rsc->lpf_sf->svt_wienerns_merge_skip_ext_search,
+                                       begin_wienerns_bank,
+                                       c_id);
 
             // Iterate through vector to set candidate merge sse and bits on
             // current_unit_stack.

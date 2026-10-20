@@ -886,6 +886,10 @@ typedef struct LOOP_FILTER_SPEED_FEATURES {
   // filters (optimize_frame_filters_with_rounding() in pickrst.c) and keep the
   // filters found by the class-count search.
   int skip_wienerns_frame_filter_rounding;
+
+  // SVT: if set, skip the symmetric and reduced-tap filter trials when
+  // evaluating WIENER_NONSEP merge candidates.
+  int svt_wienerns_merge_skip_ext_search;
 } LOOP_FILTER_SPEED_FEATURES;
 //
 // typedef struct FLEXMV_PRECISION_SPEED_FEATURES {

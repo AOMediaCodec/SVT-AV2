@@ -903,6 +903,7 @@ static void svt_aom_set_wn_filter_ctrls(PictureParentControlSet* ppcs, uint8_t w
         ctrls->avm_reduce_ru_size_by_pyr_drop_low = 0;
         ctrls->avm_fast_frame_filter_opt          = 0;
         ctrls->avm_skip_frame_filter_rounding     = 0;
+        ctrls->avm_merge_skip_ext_search          = 0;
         break;
     case 1:
         ctrls->enabled                            = 1;
@@ -913,6 +914,7 @@ static void svt_aom_set_wn_filter_ctrls(PictureParentControlSet* ppcs, uint8_t w
         ctrls->avm_reduce_ru_size_by_pyr_drop_low = 0;
         ctrls->avm_fast_frame_filter_opt          = 0;
         ctrls->avm_skip_frame_filter_rounding     = 0;
+        ctrls->avm_merge_skip_ext_search          = 0;
         break;
     case 2:
         ctrls->enabled                            = 1;
@@ -923,6 +925,7 @@ static void svt_aom_set_wn_filter_ctrls(PictureParentControlSet* ppcs, uint8_t w
         ctrls->avm_reduce_ru_size_by_pyr_drop_low = 1;
         ctrls->avm_fast_frame_filter_opt          = 1;
         ctrls->avm_skip_frame_filter_rounding     = 0;
+        ctrls->avm_merge_skip_ext_search          = 1;
         break;
     case 3:
         ctrls->enabled                            = 1;
@@ -933,6 +936,7 @@ static void svt_aom_set_wn_filter_ctrls(PictureParentControlSet* ppcs, uint8_t w
         ctrls->avm_reduce_ru_size_by_pyr_drop_low = 1;
         ctrls->avm_fast_frame_filter_opt          = 1;
         ctrls->avm_skip_frame_filter_rounding     = 0;
+        ctrls->avm_merge_skip_ext_search          = 1;
         break;
     case 4:
         ctrls->enabled                            = 1;
@@ -943,6 +947,7 @@ static void svt_aom_set_wn_filter_ctrls(PictureParentControlSet* ppcs, uint8_t w
         ctrls->avm_reduce_ru_size_by_pyr_drop_low = 1;
         ctrls->avm_fast_frame_filter_opt          = 1;
         ctrls->avm_skip_frame_filter_rounding     = 0;
+        ctrls->avm_merge_skip_ext_search          = 1;
         break;
     case 5:
         ctrls->enabled                            = 1;
@@ -953,6 +958,7 @@ static void svt_aom_set_wn_filter_ctrls(PictureParentControlSet* ppcs, uint8_t w
         ctrls->avm_reduce_ru_size_by_pyr_drop_low = 1;
         ctrls->avm_fast_frame_filter_opt          = 1;
         ctrls->avm_skip_frame_filter_rounding     = 1;
+        ctrls->avm_merge_skip_ext_search          = 1;
         break;
     default:
         assert(0);

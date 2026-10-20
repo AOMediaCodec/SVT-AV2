@@ -606,6 +606,7 @@ void svt_av2_lr_search(SequenceControlSet* scs, PictureControlSet* pcs) {
     lpf_sf.reduce_lr_unit_size_by_pyr_drop_low = wnc->avm_reduce_ru_size_by_pyr_drop_low;
     lpf_sf.wienerns_fast_frame_filter_opt      = wnc->avm_fast_frame_filter_opt;
     lpf_sf.skip_wienerns_frame_filter_rounding = wnc->avm_skip_frame_filter_rounding;
+    lpf_sf.svt_wienerns_merge_skip_ext_search  = wnc->avm_merge_skip_ext_search;
 
     // 5. Allocate search scratch (trial rst_frame, rlbs, wiener_class_id, frame-filter dictionary).
     avm_realloc_frame_buffer(&av2cm->rst_frame,
