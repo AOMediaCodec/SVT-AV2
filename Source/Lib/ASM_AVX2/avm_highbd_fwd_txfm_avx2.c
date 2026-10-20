@@ -21,6 +21,8 @@
 #include "avm_dsp/x86/txfm_common_sse2.h"
 #include "av2/common/txb_common.h"
 
+//#include "av2/encoder/hybrid_fwd_txfm.h"
+
 static INLINE __m256i round_power_of_two_signed_avx2(__m256i v_val_d, int bits) {
     const __m256i v_bias_d = _mm256_set1_epi32((1 << bits) >> 1);
     const __m256i v_sign_d = _mm256_srai_epi32(v_val_d, 31);
@@ -3964,13 +3966,21 @@ void fwd_txfm_avx2(const int16_t* resi, tran_low_t* coeff, int diff_stride, Txfm
     int buf[MAX_TX_SQUARE];
     assert(width >= 4 && height >= 4);
 
+    //const uint32_t tx_wide_index = AVMMIN(MAX_TX_SIZE_LOG2 - 1, tx_size_wide_log2[tx_size]) - 2;
+    //const uint32_t tx_high_index = AVMMIN(MAX_TX_SIZE_LOG2 - 1, tx_size_high_log2[tx_size]) - 2;
+
+    // Note: Shifts are still based on the original tx_size (see comment in
+    // av2_fwd_txfm_downsample_input()).
     const int shift_1st = fwd_tx_shift[tx_size][0];
     const int shift_2nd = fwd_tx_shift[tx_size][1];
 
+    //int w = width, h = height;
     if (primary_tx_type == IDTX) {
         // IDTX is not allowed when transform width or height is greater than 32.
         // Thus, skipWidth and skipHeight should be zero.
         assert(skipWidth == 0 && skipHeight == 0);
+        // Thus, no downsampling is needed.
+        //assert(width <= 32 && height <= 32);
         fwd_txfm_idtx_2d_avx2(resi,
                               diff_stride,
                               coeff,
@@ -3990,11 +4000,27 @@ void fwd_txfm_avx2(const int16_t* resi, tran_low_t* coeff, int diff_stride, Txfm
                 for (int x = 0; x < width; x += 8) {
                     _mm256_storeu_si256((__m256i*)(c + x),
                                         _mm256_cvtepi16_epi32(_mm_loadu_si128((const __m128i*)(r + x))));
+                    //if (width > 32 || height > 32) {
+                    // For 64-length dimensions, downsample the residual by 2 along such
+                    // dimensions, then apply 32-point kernels.
+                    //av2_fwd_txfm_downsample_input(resi, diff_stride, tx_size, coeff, &w, &h);
+                    //} else {
+                    //for (int y = 0; y < height; y++) {
+                    //const int16_t* r = resi + y * diff_stride;
+                    //int32_t*       c = coeff + y * width;
+                    //if (width == 4) {
+                    //_mm_storeu_si128((__m128i*)c, _mm_cvtepi16_epi32(_mm_loadl_epi64((const __m128i*)r)));
+                    //} else {
+                    //for (int x = 0; x < width; x += 8) {
+                    //_mm256_storeu_si256((__m256i*)(c + x),
+                    //_mm256_cvtepi16_epi32(_mm_loadu_si128((const __m128i*)(r + x))));
+                    //}
                 }
             }
         }
 
         fwd_transform_1d_avx2(coeff, buf, shift_1st, width, 0, skipHeight, tx_type_col, tx_high_index);
+        //fwd_transform_1d_avx2(coeff, buf, shift_1st, w, 0, 0, tx_type_col, tx_high_index);
 
         fwd_transform_1d_avx2(buf, coeff, shift_2nd, height, skipHeight, skipWidth, tx_type_row, tx_wide_index);
     }
@@ -4011,6 +4037,7 @@ void fwd_txfm_avx2(const int16_t* resi, tran_low_t* coeff, int diff_stride, Txfm
             _mm256_storeu_si256((__m256i*)(coeff + row * 32 + 16), data2);
             _mm256_storeu_si256((__m256i*)(coeff + row * 32 + 24), data3);
         }
+        //fwd_transform_1d_avx2(buf, coeff, shift_2nd, h, 0, 0, tx_type_row, tx_wide_index);
     }
 
     const int log2width  = tx_size_wide_log2[tx_size];
@@ -4020,6 +4047,8 @@ void fwd_txfm_avx2(const int16_t* resi, tran_low_t* coeff, int diff_stride, Txfm
         __m256i scale_vector = _mm256_set1_epi64x((int64_t)NewSqrt2);
         __m256i round_offset = _mm256_set1_epi64x(1LL << (NewSqrt2Bits - 1));
         for (int i = 0; i < AVMMIN(1024, width * height); i += 8) {
+            //assert((w * h) % 8 == 0);
+            //for (int i = 0; i < w * h; i += 8) {
             __m256i data = _mm256_loadu_si256((__m256i*)(coeff + i));
             __m256i even = _mm256_mul_epi32(data, scale_vector);
             __m256i odd  = _mm256_mul_epi32(_mm256_srli_epi64(data, 32), scale_vector);

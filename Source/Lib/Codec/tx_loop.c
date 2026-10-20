@@ -698,8 +698,8 @@ static void av2_cfl_rd_pick_alpha(ModeDecisionContext* ctx, AV2_COMMON* cm, BLOC
         }
     }
     // Phase 3: V for every joint sign, using the best U alpha already found for that joint sign. avm
-    // measures U (plane 1) then V (plane 2) so CCTX sees U's residual under V; with CCTX off the U
-    // measurement is unused but kept as the seam. The joint sign is chosen here (best_combined_rd).
+    // measures U (plane 1) then V (plane 2) so CCTX sees U's residual under V. The joint sign is chosen here
+    // (best_combined_rd).
     for (int joint_sign = 0; joint_sign < CFL_JOINT_SIGNS; ++joint_sign) {
         int progress = 0;
         for (int mag = 0; mag < CFL_ALPHABET_SIZE; ++mag) {
@@ -717,13 +717,7 @@ static void av2_cfl_rd_pick_alpha(ModeDecisionContext* ctx, AV2_COMMON* cm, BLOC
                 ? 0
                 : 1 + (u_sign - 1) * CFL_ALPHABET_SIZE + best_mag[joint_sign][CFL_PRED_U];
             if (u_key != cfl_u_key) {
-                cfl_predict_and_txfm_rd(ctx,
-                                        cm,
-                                        uv_bsize,
-                                        CFL_PRED_U,
-                                        best_combined_rd,
-                                        &dist,
-                                        &rate); // U (CCTX seam; unused while CCTX off)
+                cfl_predict_and_txfm_rd(ctx, cm, uv_bsize, CFL_PRED_U, best_combined_rd, &dist, &rate);
                 cfl_u_key = u_key;
             }
             cfl_predict_and_txfm_rd(ctx, cm, uv_bsize, CFL_PRED_V, best_combined_rd, &dist, &rate); // V (result used)
