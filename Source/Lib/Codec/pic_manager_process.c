@@ -139,8 +139,19 @@ SvtErrorType svt_aom_picture_manager_context_ctor(ThreadContext* thread_ctx, con
     return SVT_ErrorNone;
 }
 
-void                 svt_aom_set_tile_info(PictureParentControlSet* pcs);
-ReferenceQueueEntry* search_ref_in_ref_queue(EncodeContext* enc_ctx, uint64_t ref_poc);
+void svt_aom_set_tile_info(PictureParentControlSet* pcs);
+
+static ReferenceQueueEntry* search_ref_in_ref_queue(EncodeContext* enc_ctx, uint64_t ref_poc) {
+    ReferenceQueueEntry* ref_pic_entry = NULL;
+    for (uint32_t i = 0; i < enc_ctx->ref_pic_list_length; i++) {
+        ref_pic_entry = enc_ctx->ref_pic_list[i];
+        if (ref_pic_entry->is_valid && ref_pic_entry->picture_number == ref_poc) {
+            return ref_pic_entry;
+        }
+    }
+
+    return NULL;
+}
 
 // Reorder the refs to the implicit ref ranking (done after ME, once the refs' base_q_idx is known)
 static void apply_implicit_ref_order(EncodeContext* enc_ctx, PictureParentControlSet* ppcs) {
@@ -152,7 +163,7 @@ static void apply_implicit_ref_order(EncodeContext* enc_ctx, PictureParentContro
         return;
     }
 
-    ImplicitRefSlot slots[REF_FRAMES];
+    ImplicitRefSlot slots[REF_FRAMES] = {0};
     for (int slot = 0; slot < cm->seq_params.ref_frames; slot++) {
         const uint64_t poc = ppcs->dpb_picture_number[slot];
         int            ref = 0;
@@ -254,6 +265,44 @@ static void apply_implicit_ref_order(EncodeContext* enc_ctx, PictureParentContro
     }
 }
 
+// Use implicit ref mapping when the decoder's ranking of the DPB matches the picture's ref list
+static bool implicit_ref_frame_map_matches(EncodeContext* enc_ctx, PictureParentControlSet* ppcs) {
+    AV2_COMMON* const cm = ppcs->av2_cm;
+    if (!svt_av2_implicit_ref_frame_map_allowed(cm, ppcs->frm_hdr.frame_type)) {
+        return false;
+    }
+    ImplicitRefSlot slots[REF_FRAMES] = {0};
+    for (int slot = 0; slot < cm->seq_params.ref_frames; slot++) {
+        svt_block_on_mutex(enc_ctx->ref_pic_list_mutex);
+        const ReferenceQueueEntry* ref_entry = search_ref_in_ref_queue(enc_ctx, ppcs->dpb_picture_number[slot]);
+        const bool available = ref_entry && ref_entry->reference_available && ref_entry->reference_object_ptr;
+        svt_release_mutex(enc_ctx->ref_pic_list_mutex);
+        if (!available) {
+            return false;
+        }
+        const ReferenceObject* ref_obj = (const ReferenceObject*)ref_entry->reference_object_ptr->object_ptr;
+        if (ref_obj->mi_cols != cm->mi_params.mi_cols || ref_obj->mi_rows != cm->mi_params.mi_rows) {
+            return false;
+        }
+        slots[slot].valid        = true;
+        slots[slot].decode_order = ppcs->dpb_decode_order[slot];
+        slots[slot].disp_order   = (int32_t)ref_obj->ref_poc;
+        slots[slot].base_q_idx   = ref_obj->base_q_idx;
+    }
+
+    // Rank the refs with AVM's av2_get_ref_frames(), compare with the picture's mapping, then restore the ref state
+    const RefFramesInfo ref_frames_info = cm->ref_frames_info;
+    int                 remapped_ref_idx[INTER_REFS_PER_FRAME];
+    memcpy(remapped_ref_idx, cm->remapped_ref_idx, sizeof(remapped_ref_idx));
+    svt_av2_get_implicit_ref_frames(cm, slots);
+    const int  num_refs = ref_frames_info.num_total_refs;
+    const bool match    = cm->ref_frames_info.num_total_refs == num_refs &&
+        !memcmp(cm->remapped_ref_idx, remapped_ref_idx, num_refs * sizeof(*remapped_ref_idx));
+    cm->ref_frames_info = ref_frames_info;
+    memcpy(cm->remapped_ref_idx, remapped_ref_idx, sizeof(remapped_ref_idx));
+    return match;
+}
+
 static SvtErrorType preserve_picture_manager_input_on_backpressure(PictureManagerContext* context_ptr,
                                                                    ObjectWrapper*         input_wrapper,
                                                                    SvtErrorType           output_status) {
@@ -277,18 +326,6 @@ static SvtErrorType preserve_picture_manager_input_on_backpressure(PictureManage
   walks the ref picture list, and looks for a particular pic
   return NULL if not found.
 */
-ReferenceQueueEntry* search_ref_in_ref_queue(EncodeContext* enc_ctx, uint64_t ref_poc) {
-    ReferenceQueueEntry* ref_pic_entry = NULL;
-    for (uint32_t i = 0; i < enc_ctx->ref_pic_list_length; i++) {
-        ref_pic_entry = enc_ctx->ref_pic_list[i];
-        if (ref_pic_entry->is_valid && ref_pic_entry->picture_number == ref_poc) {
-            return ref_pic_entry;
-        }
-    }
-
-    return NULL;
-}
-
 void svt_aom_init_enc_dec_segement(PictureParentControlSet* ppcs) {
     SequenceControlSet* scs                  = ppcs->scs;
     uint8_t             pic_width_in_sb      = (uint8_t)((ppcs->aligned_width + scs->sb_size - 1) / scs->sb_size);
@@ -769,6 +806,10 @@ SvtErrorType svt_aom_picture_manager_kernel_iter(void* context) {
             if (scs->implicit_ref_ctrls.enabled && scs->implicit_ref_ctrls.ranked_refs &&
                 entry_ppcs->slice_type == B_SLICE && !entry_ppcs->is_overlay) {
                 apply_implicit_ref_order(enc_ctx, entry_ppcs);
+            }
+            // Frames not reordered above use the implicit ref mapping when it gives their ref list
+            if (scs->implicit_ref_ctrls.enabled && !av2_cm->implicit_ref_frame_map) {
+                av2_cm->implicit_ref_frame_map = implicit_ref_frame_map_matches(enc_ctx, entry_ppcs);
             }
             { // init cur_frame fields
                 av2_cm->cur_frame->display_order_hint = (unsigned int)entry_ppcs->picture_number;

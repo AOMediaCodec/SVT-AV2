@@ -27,15 +27,6 @@
 #include "enc_mode_config.h"
 #include "avm_bitstream.h"
 
-#define IMPLICIT_REF_INFO_SIZE 1024
-
-// Frame header info used by the implicit ref ranking
-typedef struct ImplicitRefInfo {
-    ImplicitRefSlot slot;
-    int32_t         width;
-    int32_t         height;
-} ImplicitRefInfo;
-
 /**************************************
  * Context
  **************************************/
@@ -49,8 +40,6 @@ typedef struct PacketizationContext {
 #endif
     uint64_t tot_shown_frames;
     uint64_t disp_order_continuity_count;
-    // Implicit ref info of the written frames, indexed by decode order
-    ImplicitRefInfo implicit_ref_info[IMPLICIT_REF_INFO_SIZE];
 } PacketizationContext;
 
 void         free_temporal_filtering_buffer(PictureControlSet* pcs);
@@ -527,48 +516,6 @@ inline static void set_eos_flag(SvtBufferHeaderType* output_stream_ptr) {
     output_stream_ptr->flags |= SVT_BUFFERFLAG_EOS;
 }
 
-// Use the implicit ref mapping when the decoder's ranking gives the encoder's ref list
-static bool use_implicit_ref_frame_map(const PacketizationContext* context_ptr, const PictureParentControlSet* ppcs) {
-    AV2_COMMON* const           cm  = ppcs->av2_cm;
-    const SequenceHeader* const seq = &cm->seq_params;
-    if (!svt_av2_implicit_ref_frame_map_allowed(cm, cm->current_frame.frame_type)) {
-        return false;
-    }
-    ImplicitRefSlot slots[REF_FRAMES];
-    for (int i = 0; i < seq->ref_frames; i++) {
-        const uint64_t         decode_order = ppcs->dpb_decode_order[i];
-        const ImplicitRefInfo* info         = &context_ptr->implicit_ref_info[decode_order % IMPLICIT_REF_INFO_SIZE];
-        if (!info->slot.valid || info->slot.decode_order != decode_order || info->width != cm->width ||
-            info->height != cm->height) {
-            return false;
-        }
-        slots[i] = info->slot;
-    }
-
-    // Rank the refs with AVM's av2_get_ref_frames(), compare with the encoder's mapping, then restore the ref state
-    const RefFramesInfo ref_frames_info = cm->ref_frames_info;
-    int                 remapped_ref_idx[INTER_REFS_PER_FRAME];
-    memcpy(remapped_ref_idx, cm->remapped_ref_idx, sizeof(remapped_ref_idx));
-    svt_av2_get_implicit_ref_frames(cm, slots);
-    const int  num_refs = ref_frames_info.num_total_refs;
-    const bool match    = cm->ref_frames_info.num_total_refs == num_refs &&
-        !memcmp(cm->remapped_ref_idx, remapped_ref_idx, num_refs * sizeof(*remapped_ref_idx));
-    cm->ref_frames_info = ref_frames_info;
-    memcpy(cm->remapped_ref_idx, remapped_ref_idx, sizeof(remapped_ref_idx));
-    return match;
-}
-
-static void store_implicit_ref_info(PacketizationContext* context_ptr, const PictureParentControlSet* ppcs) {
-    const AV2_COMMON* const cm   = ppcs->av2_cm;
-    ImplicitRefInfo*        info = &context_ptr->implicit_ref_info[ppcs->decode_order % IMPLICIT_REF_INFO_SIZE];
-    info->slot.valid             = true;
-    info->slot.decode_order      = ppcs->decode_order;
-    info->slot.disp_order        = (int32_t)cm->current_frame.display_order_hint;
-    info->slot.base_q_idx        = cm->quant_params.base_qindex;
-    info->width                  = cm->width;
-    info->height                 = cm->height;
-}
-
 /* Wrapper function to capture the return of SVT_MALLOC */
 static inline SvtErrorType malloc_p_buffer(SvtBufferHeaderType* output_stream_ptr) {
     SVT_MALLOC(output_stream_ptr->p_buffer, output_stream_ptr->n_alloc_len);
@@ -781,16 +728,9 @@ SvtErrorType svt_aom_packetization_kernel_iter(void* context) {
         metadata_sz                    = svt_metadata_size(temp_entry->metadata, SVT_AV2_METADATA_TYPE_ITUT_T35);
     }
 
-    // With ranked_refs, picture manager already set the implicit ref mapping. Otherwise the DPB can hold frames that are
-    // not refs of this picture, whose qindex may not be final before they are encoded, so the check is done here
-    if (!av2cm->implicit_ref_frame_map) {
-        av2cm->implicit_ref_frame_map = scs->implicit_ref_ctrls.enabled &&
-            use_implicit_ref_frame_map(context_ptr, pcs->ppcs);
-    }
     CHECK_REPORT_ERROR(svt_avm_write_frame_obu(pcs->bitstream_ptr, pcs, 0) == SVT_ErrorNone,
                        enc_ctx->app_callback_ptr,
                        SVT_ENC_EC_ERROR2);
-    store_implicit_ref_info(context_ptr, pcs->ppcs);
 
     output_stream_ptr->n_alloc_len = (uint32_t)(svt_aom_bitstream_get_bytes_count(pcs->bitstream_ptr) + TD_SIZE +
                                                 metadata_sz);
