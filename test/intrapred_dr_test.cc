@@ -15,13 +15,18 @@
  *
  * @brief Unit test for intra directional prediction :
  * - svt_av2_dr_prediction_z{1, 2, 3}_avx2
+ * - av2_highbd_dr_prediction_z{1, 2, 3}_idif_neon
  *
  * @author Cidana-Wenyao
  *
  ******************************************************************************/
 
+#include <chrono>
+#include <vector>
+
 #include "gtest/gtest.h"
 #include "aom_dsp_rtcd.h"
+#include "common_dsp_rtcd.h"
 #include "common_utils.h"
 #include "intra_prediction.h"
 #include "random.h"
@@ -424,5 +429,255 @@ INSTANTIATE_TEST_SUITE_P(
     NEON, LowbdZ3PredTest,
     ::testing::Combine(::testing::Values(svt_av2_dr_prediction_z3_neon),
                        ::testing::Values(0, 1)));
+#endif  // ARCH_AARCH64
+
+// Intra derivative table used by the high bit depth predictors (indexed by
+// angle, entry 0 unused).
+const int16_t hbd_dr_intra_derivative[90] = {
+    0,   4096, 2048, 1365, 1024, 819, 682, 585, 512, 455, 409, 409, 409,
+    372, 341,  292,  273,  256,  227, 215, 204, 186, 178, 170, 157, 151,
+    146, 136,  132,  128,  117,  110, 107, 99,  97,  97,  93,  87,  83,
+    81,  77,   74,   73,   69,   66,  64,  62,  59,  56,  55,  53,  50,
+    49,  47,   44,   42,   42,   41,  38,  37,  35,  32,  31,  30,  28,
+    27,  26,   24,   23,   22,   20,  19,  18,  16,  15,  14,  12,  11,
+    10,  10,   10,   9,    8,    7,   6,   5,   4,   3,   2,   1};
+
+static int hbd_get_dx(int angle) {
+    if (angle > 0 && angle < 90)
+        return hbd_dr_intra_derivative[angle];
+    if (angle > 90 && angle < 180)
+        return hbd_dr_intra_derivative[180 - angle];
+    return 1;
+}
+
+static int hbd_get_dy(int angle) {
+    if (angle > 90 && angle < 180)
+        return hbd_dr_intra_derivative[angle - 90];
+    if (angle > 180 && angle < 270)
+        return hbd_dr_intra_derivative[270 - angle];
+    return 1;
+}
+
+using HbdDrIdifFunc = void (*)(uint16_t *dst, ptrdiff_t stride, int bw, int bh,
+                               const uint16_t *above, const uint16_t *left,
+                               int dx, int dy, int bd, int mrl_index);
+
+struct HbdDrIdifParam {
+    int zone;
+    HbdDrIdifFunc ref_func;
+    HbdDrIdifFunc tst_func;
+};
+
+static const int kHbdDrSizes[] = {4, 8, 16, 32, 64};
+static const int kHbdDrBitDepths[] = {8, 10, 12};
+
+/**
+ * @brief Unit test for high bit depth directional prediction with the 4-tap
+ * interpolation filter:
+ * - av2_highbd_dr_prediction_z{1, 2, 3}_idif_neon
+ *
+ * Test strategy:
+ * Compare against the C reference for every block size from 4x4 to 64x64,
+ * every angle of the zone (dx/dy as used by the encoder), mrl_index 0-3 and
+ * bit depths 8/10/12. The edges are filled with random samples, all 0, all
+ * max, alternating 0/max and random 0/max samples (the last two drive the
+ * filter outside the pixel range). The edge buffers hold exactly the samples
+ * the C code reads, and the whole destination buffer (including the area
+ * around the block) is compared.
+ */
+class HbdDrIdifPredTest : public ::testing::TestWithParam<HbdDrIdifParam> {
+  public:
+    HbdDrIdifPredTest() : param_(GetParam()) {
+    }
+
+  protected:
+    static const int kStride = 2 * MAX_TX_SIZE + 8;
+    static const int kDstSize = kStride * MAX_TX_SIZE;
+    static const int kNumPatterns = 5;
+
+    int start_angle() const {
+        return (param_.zone - 1) * 90;
+    }
+
+    // Edge index ranges [lo, hi] read by the C code.
+    void edge_ranges(int bw, int bh, int mrl, int *a_lo, int *a_hi, int *l_lo,
+                     int *l_hi) const {
+        const int max_base = bw + bh - 1 + (mrl << 1);
+        *a_lo = *l_lo = 0;
+        *a_hi = *l_hi = -1;
+        if (param_.zone == 1) {
+            *a_lo = -1;
+            *a_hi = max_base + 2;
+        } else if (param_.zone == 2) {
+            *a_lo = *l_lo = -2 - mrl;
+            *a_hi = bw;
+            *l_hi = bh;
+        } else {
+            *l_lo = -1;
+            *l_hi = max_base + 2;
+        }
+    }
+
+    static void fill_edge(std::vector<uint16_t> &buf, int pattern, int bd,
+                          SVTRandom &rnd) {
+        const int max = (1 << bd) - 1;
+        for (size_t i = 0; i < buf.size(); ++i) {
+            const int v = rnd.random();
+            switch (pattern) {
+            case 0: buf[i] = (uint16_t)(v & max); break;
+            case 1: buf[i] = (uint16_t)max; break;
+            case 2: buf[i] = 0; break;
+            case 3: buf[i] = (i & 1) ? (uint16_t)max : 0; break;
+            default: buf[i] = (v & 1) ? (uint16_t)max : 0; break;
+            }
+        }
+    }
+
+    void RunMatchTest() {
+        SVTRandom rnd(0, 65535);
+        for (int angle = start_angle() + 1; angle < start_angle() + 90;
+             ++angle) {
+            const int dx = hbd_get_dx(angle);
+            const int dy = hbd_get_dy(angle);
+            for (int bd : kHbdDrBitDepths) {
+                for (int mrl = 0; mrl < 4; ++mrl) {
+                    for (int bw : kHbdDrSizes) {
+                        for (int bh : kHbdDrSizes) {
+                            for (int pattern = 0; pattern < kNumPatterns;
+                                 ++pattern) {
+                                RunOne(bw, bh, dx, dy, bd, mrl, pattern, rnd);
+                                if (HasFatalFailure())
+                                    return;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    void RunOne(int bw, int bh, int dx, int dy, int bd, int mrl, int pattern,
+                SVTRandom &rnd) {
+        int a_lo, a_hi, l_lo, l_hi;
+        edge_ranges(bw, bh, mrl, &a_lo, &a_hi, &l_lo, &l_hi);
+        std::vector<uint16_t> above_buf(a_hi - a_lo + 1);
+        std::vector<uint16_t> left_buf(l_hi - l_lo + 1);
+        fill_edge(above_buf, pattern, bd, rnd);
+        fill_edge(left_buf, pattern, bd, rnd);
+        const uint16_t *above =
+            above_buf.empty() ? nullptr : above_buf.data() - a_lo;
+        const uint16_t *left =
+            left_buf.empty() ? nullptr : left_buf.data() - l_lo;
+
+        for (int i = 0; i < kDstSize; ++i)
+            dst_ref_[i] = dst_tst_[i] = (uint16_t)rnd.random();
+
+        param_.ref_func(
+            dst_ref_, kStride, bw, bh, above, left, dx, dy, bd, mrl);
+        param_.tst_func(
+            dst_tst_, kStride, bw, bh, above, left, dx, dy, bd, mrl);
+
+        for (int r = 0; r < MAX_TX_SIZE; ++r) {
+            for (int c = 0; c < kStride; ++c) {
+                ASSERT_EQ(dst_ref_[r * kStride + c], dst_tst_[r * kStride + c])
+                    << "zone " << param_.zone << " " << bw << "x" << bh << " r "
+                    << r << " c " << c << " dx " << dx << " dy " << dy << " bd "
+                    << bd << " mrl " << mrl << " pattern " << pattern;
+            }
+        }
+    }
+
+    void RunSpeedTest() {
+        SVTRandom rnd(0, 65535);
+        const int bd_list[] = {8, 10};
+        printf("zone %d          C(us)   NEON(us)  speedup\n", param_.zone);
+        for (int bd : bd_list) {
+            double total_c = 0, total_o = 0;
+            for (int bw : kHbdDrSizes) {
+                for (int bh : kHbdDrSizes) {
+                    if (bw * 4 < bh || bh * 4 < bw)
+                        continue;
+                    int a_lo, a_hi, l_lo, l_hi;
+                    edge_ranges(bw, bh, 0, &a_lo, &a_hi, &l_lo, &l_hi);
+                    std::vector<uint16_t> above_buf(a_hi - a_lo + 1);
+                    std::vector<uint16_t> left_buf(l_hi - l_lo + 1);
+                    fill_edge(above_buf, 0, bd, rnd);
+                    fill_edge(left_buf, 0, bd, rnd);
+                    const uint16_t *above =
+                        above_buf.empty() ? nullptr : above_buf.data() - a_lo;
+                    const uint16_t *left =
+                        left_buf.empty() ? nullptr : left_buf.data() - l_lo;
+                    const int iters = (1 << 20) / (bw * bh);
+                    double t[2];
+                    for (int k = 0; k < 2; ++k) {
+                        const HbdDrIdifFunc fn =
+                            k ? param_.tst_func : param_.ref_func;
+                        uint16_t *dst = k ? dst_tst_ : dst_ref_;
+                        const auto start = std::chrono::steady_clock::now();
+                        for (int it = 0; it < iters; ++it) {
+                            for (int angle = start_angle() + 3;
+                                 angle < start_angle() + 90;
+                                 angle += 3) {
+                                fn(dst,
+                                   kStride,
+                                   bw,
+                                   bh,
+                                   above,
+                                   left,
+                                   hbd_get_dx(angle),
+                                   hbd_get_dy(angle),
+                                   bd,
+                                   0);
+                            }
+                        }
+                        const auto end = std::chrono::steady_clock::now();
+                        t[k] = std::chrono::duration<double, std::micro>(end -
+                                                                         start)
+                                   .count();
+                    }
+                    total_c += t[0];
+                    total_o += t[1];
+                    printf("bd%-2d %2dx%-2d  %10.0f %10.0f  %6.2fx\n",
+                           bd,
+                           bw,
+                           bh,
+                           t[0],
+                           t[1],
+                           t[0] / t[1]);
+                }
+            }
+            printf("bd%-2d total  %10.0f %10.0f  %6.2fx\n",
+                   bd,
+                   total_c,
+                   total_o,
+                   total_c / total_o);
+        }
+    }
+
+    HbdDrIdifParam param_;
+    uint16_t dst_ref_[kDstSize];
+    uint16_t dst_tst_[kDstSize];
+};
+
+TEST_P(HbdDrIdifPredTest, MatchTest) {
+    RunMatchTest();
+}
+
+TEST_P(HbdDrIdifPredTest, DISABLED_Speed) {
+    RunSpeedTest();
+}
+
+#ifdef ARCH_AARCH64
+INSTANTIATE_TEST_SUITE_P(
+    NEON, HbdDrIdifPredTest,
+    ::testing::Values(HbdDrIdifParam{1,
+                                     av2_highbd_dr_prediction_z1_idif_c,
+                                     av2_highbd_dr_prediction_z1_idif_neon},
+                      HbdDrIdifParam{2,
+                                     av2_highbd_dr_prediction_z2_idif_c,
+                                     av2_highbd_dr_prediction_z2_idif_neon},
+                      HbdDrIdifParam{3,
+                                     av2_highbd_dr_prediction_z3_idif_c,
+                                     av2_highbd_dr_prediction_z3_idif_neon}));
 #endif  // ARCH_AARCH64
 }  // namespace

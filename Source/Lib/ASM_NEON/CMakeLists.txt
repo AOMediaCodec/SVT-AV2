@@ -39,6 +39,7 @@ target_sources(
   PUBLIC highbd_blend_a64_mask_neon.c
   PUBLIC highbd_convolve_neon.c
   PUBLIC highbd_convolve_scale_neon.c
+  PUBLIC highbd_dr_prediction_neon.c
   PUBLIC highbd_fwd_txfm_neon.c
   PUBLIC lowbd_fwd_txfm2d_neon.c
   PUBLIC highbd_hadamard_neon.c

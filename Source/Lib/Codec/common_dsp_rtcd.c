@@ -1518,9 +1518,9 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(av2_highbd_dr_prediction_z1, av2_highbd_dr_prediction_z1_c);
     SET_ONLY_C(av2_highbd_dr_prediction_z2, av2_highbd_dr_prediction_z2_c);
     SET_ONLY_C(av2_highbd_dr_prediction_z3, av2_highbd_dr_prediction_z3_c);
-    SET_ONLY_C(av2_highbd_dr_prediction_z1_idif, av2_highbd_dr_prediction_z1_idif_c);
-    SET_ONLY_C(av2_highbd_dr_prediction_z2_idif, av2_highbd_dr_prediction_z2_idif_c);
-    SET_ONLY_C(av2_highbd_dr_prediction_z3_idif, av2_highbd_dr_prediction_z3_idif_c);
+    SET_NEON(av2_highbd_dr_prediction_z1_idif, av2_highbd_dr_prediction_z1_idif_c, av2_highbd_dr_prediction_z1_idif_neon);
+    SET_NEON(av2_highbd_dr_prediction_z2_idif, av2_highbd_dr_prediction_z2_idif_c, av2_highbd_dr_prediction_z2_idif_neon);
+    SET_NEON(av2_highbd_dr_prediction_z3_idif, av2_highbd_dr_prediction_z3_idif_c, av2_highbd_dr_prediction_z3_idif_neon);
     SET_NEON(svt_aom_paeth_predictor_4x4, svt_aom_paeth_predictor_4x4_c, svt_aom_paeth_predictor_4x4_neon);
     SET_NEON(svt_aom_paeth_predictor_4x8, svt_aom_paeth_predictor_4x8_c, svt_aom_paeth_predictor_4x8_neon);
     SET_NEON(svt_aom_paeth_predictor_4x16, svt_aom_paeth_predictor_4x16_c, svt_aom_paeth_predictor_4x16_neon);
