@@ -302,51 +302,50 @@ void svt_aom_lr_set_block_txskip(AV2_COMMON* av2cm, const EcBlkStruct* blk, int 
     const BLOCK_SIZE bs  = m->sb_type[0];
     const int        skp = m->skip_txfm[0];
 
-    // LUMA: walk the transform-partition tree over the block's 64x64/128x128 tiles (the AVM
-    // transform-unit enumeration), recording each unit's skip flag. Mirrors the encoder luma TX walk.
+    // Seed as skipped: the part of a boundary block outside the picture gets no transform unit below.
+    av2_init_txk_skip_array(av2cm, mr, mc, bs, 1, SHARED_PART, &m->chroma_ref_info, 0, av2_num_planes(av2cm));
+
+    // LUMA: walk the transform-partition tree over the block's 64x64 tiles, in the order that filled
+    // blk->eob_per_tx, recording each unit's skip flag. Mirrors the encoder luma TX walk.
     const TX_SIZE max_tx_size                = max_txsize_rect_lookup[bs];
     TXB_POS_INFO  txb_pos                    = {{0}, {0}, 0};
     TX_SIZE       sub_txs[MAX_TX_PARTITIONS] = {0};
     get_tx_partition_sizes(m->tx_partition_type[0], max_tx_size, &txb_pos, sub_txs);
 
-    const int max_blocks_wide = mi_size_wide[bs];
-    const int max_blocks_high = mi_size_high[bs];
+    // Clamped to the picture, as the walk that filled blk->eob_per_tx was: an unclamped walk
+    // enumerates units that never got an eob, which shifts every later unit's flag.
+    const int max_blocks_wide = AVMMIN(mi_size_wide[bs], mip->mi_cols - mc);
+    const int max_blocks_high = AVMMIN(mi_size_high[bs], mip->mi_rows - mr);
     const int mu_blocks_wide  = AVMMIN(mi_size_wide[BLOCK_64X64], max_blocks_wide);
     const int mu_blocks_high  = AVMMIN(mi_size_high[BLOCK_64X64], max_blocks_high);
-    const int mu128_wide      = mi_size_wide[BLOCK_128X128];
-    const int mu128_high      = mi_size_high[BLOCK_128X128];
     const int lstride         = mip->tx_skip_stride[0];
 
     int t = 0; // sequential transform-block index into blk->eob_per_tx[AVM_PLANE_Y][]
-    for (int row128 = 0; row128 < max_blocks_high; row128 += mu128_high) {
-        for (int col128 = 0; col128 < max_blocks_wide; col128 += mu128_wide) {
-            for (int r = row128; r < AVMMIN(row128 + mu128_high, max_blocks_high); r += mu_blocks_high) {
-                const int unit_height = AVMMIN(mu_blocks_high + r, max_blocks_high);
-                for (int c = col128; c < AVMMIN(col128 + mu128_wide, max_blocks_wide); c += mu_blocks_wide) {
-                    const int unit_width = AVMMIN(mu_blocks_wide + c, max_blocks_wide);
-                    for (int txb_idx = 0; txb_idx < txb_pos.n_partitions; ++txb_idx) {
-                        const TX_SIZE sub_tx  = sub_txs[txb_idx];
-                        const int     nc      = tx_size_wide_unit[sub_tx];
-                        const int     nr      = tx_size_high_unit[sub_tx];
-                        const int     blk_row = r + txb_pos.row_offset[txb_idx];
-                        const int     blk_col = c + txb_pos.col_offset[txb_idx];
-                        if (blk_row >= unit_height || blk_col >= unit_width) {
-                            continue;
+    for (int r = 0; r < max_blocks_high; r += mu_blocks_high) {
+        const int unit_height = AVMMIN(mu_blocks_high + r, max_blocks_high);
+        for (int c = 0; c < max_blocks_wide; c += mu_blocks_wide) {
+            const int unit_width = AVMMIN(mu_blocks_wide + c, max_blocks_wide);
+            for (int txb_idx = 0; txb_idx < txb_pos.n_partitions; ++txb_idx) {
+                const TX_SIZE sub_tx  = sub_txs[txb_idx];
+                const int     nc      = tx_size_wide_unit[sub_tx];
+                const int     nr      = tx_size_high_unit[sub_tx];
+                const int     blk_row = r + txb_pos.row_offset[txb_idx];
+                const int     blk_col = c + txb_pos.col_offset[txb_idx];
+                if (blk_row >= unit_height || blk_col >= unit_width) {
+                    continue;
+                }
+                const int     tu_r = mr + blk_row;
+                const int     tu_c = mc + blk_col;
+                const uint8_t val  = (uint8_t)(skp || blk->eob_per_tx[0][t] == 0);
+                for (int rr = 0; rr < nr; ++rr) {
+                    for (int cc = 0; cc < nc; ++cc) {
+                        const uint32_t idx = (uint32_t)(tu_r + rr) * lstride + (tu_c + cc);
+                        if (idx < mip->tx_skip_buf_size[0]) {
+                            mip->tx_skip[0][idx] = val;
                         }
-                        const int     tu_r = mr + blk_row;
-                        const int     tu_c = mc + blk_col;
-                        const uint8_t val  = (uint8_t)(skp || blk->eob_per_tx[0][t] == 0);
-                        for (int rr = 0; rr < nr; ++rr) {
-                            for (int cc = 0; cc < nc; ++cc) {
-                                const uint32_t idx = (uint32_t)(tu_r + rr) * lstride + (tu_c + cc);
-                                if (idx < mip->tx_skip_buf_size[0]) {
-                                    mip->tx_skip[0][idx] = val;
-                                }
-                            }
-                        }
-                        ++t;
                     }
                 }
+                ++t;
             }
         }
     }
