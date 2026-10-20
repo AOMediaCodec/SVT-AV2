@@ -797,7 +797,7 @@ ConfigDescription config_entry_rc[] = {
     {MAX_BIT_RATE_TOKEN, "Maximum Bitrate (kbps) only applicable for CRF encoding, default is 0 [1-100000]"},
     {USE_QP_FILE_TOKEN,
      "Overwrite the encoder default picture based QP assignments and use QP values from "
-     "`--qp-file`, default is 0 [0-1]"},
+     "`" QP_FILE_NEW_TOKEN "`, default is 0 [0-1]"},
     {QP_FILE_NEW_TOKEN, "Path to a file containing per picture QP value separated by newlines"},
     {MAX_QP_TOKEN,
      "Maximum (highest) q-index, only applicable for VBR and CBR, default is 255, range depends on bit-depth "
