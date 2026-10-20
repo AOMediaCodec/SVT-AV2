@@ -1368,7 +1368,7 @@ void svt_aom_full_cost(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* ca
     if (is_inter_block(mbmi, xd->tree_type)) {
         mbmi->skip_txfm[xd->tree_type == CHROMA_PART] = 0;
         // Decide if block should be signalled as skip_txfm (send no coeffs)
-        if (!xd->lossless[mbmi->segment_id]) {
+        if (!xd->lossless[mbmi->segment_id] || !cand_bf->block_has_coeff) {
             const uint64_t non_skip_cost = RDCOST(
                 lambda, (coeff_rate + ctx->md_rate_est_ctx->mode_costs.skip_txfm_cost[skip_txfm_ctx][0]), recon_dist);
 
@@ -1376,7 +1376,7 @@ void svt_aom_full_cost(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* ca
                 lambda, ctx->md_rate_est_ctx->mode_costs.skip_txfm_cost[skip_txfm_ctx][1], pred_dist_rd);
 
             // Update signals to correspond to skip_txfm values (no coeffs, etc.)
-            if (skip_cost < non_skip_cost) {
+            if (xd->lossless[mbmi->segment_id] || non_skip_cost >= skip_cost) {
                 coeff_rate                                    = 0;
                 recon_dist                                    = (int64_t)pred_dist_rd;
                 cand_bf->block_has_coeff                      = false;
@@ -1398,6 +1398,9 @@ void svt_aom_full_cost(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* ca
         // Add the rate for signalling skip_txfm. This is always signaled for inter blocks (and never for intra blocks).
         coeff_rate += ctx->md_rate_est_ctx->mode_costs
                           .skip_txfm_cost[skip_txfm_ctx][mbmi->skip_txfm[xd->tree_type == CHROMA_PART]];
+        //if (!cand_bf->block_has_coeff) {
+        //    mbmi->skip_txfm[xd->tree_type == CHROMA_PART] = 1;
+        //}
     }
 
     uint64_t mode_rate       = cand_bf->fast_luma_rate + cand_bf->fast_chroma_rate + coeff_rate;

@@ -1127,6 +1127,7 @@ typedef struct ModeDecisionContext {
     TxSize             cfl_win_tx_size;
     uint16_t           cfl_win_eob[2];
     uint16_t           cfl_win_bob[2];
+    int                cfl_win_rate[2];
 
     uint8_t            skip_intra;
     PictureBufferDesc* temp_residual;

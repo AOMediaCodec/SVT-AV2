@@ -3184,11 +3184,11 @@ static void search_cctx_type(const AV2_COMMON *cm /*const AV2_COMP *cpi*/, MACRO
 
     // TODO(kslu) for negative angles, skip av2_xform_quant and reuse previous
     // dqcoeffs
-    uint64_t sse_dqcoeff_c1 = avm_sum_squares_i32(
-        p_c1->dqcoeff + BLOCK_OFFSET(block), (int32_t)max_eob);
-    uint64_t sse_dqcoeff_c2 = avm_sum_squares_i32(
-        p_c2->dqcoeff + BLOCK_OFFSET(block), (int32_t)max_eob);
-    if (sse_dqcoeff_c2 > sse_dqcoeff_c1) continue;
+    // uint64_t sse_dqcoeff_c1 = avm_sum_squares_i32(
+    //     p_c1->dqcoeff + BLOCK_OFFSET(block), (int32_t)max_eob);
+    // uint64_t sse_dqcoeff_c2 = avm_sum_squares_i32(
+    //     p_c2->dqcoeff + BLOCK_OFFSET(block), (int32_t)max_eob);
+    // if (sse_dqcoeff_c2 > sse_dqcoeff_c1) continue;
 
     // If rd cost based on coeff rate alone is already more than best_rd,
     // terminate early.
