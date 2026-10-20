@@ -22,6 +22,8 @@ target_sources(
   PUBLIC av1_quantize_neon.c
   PUBLIC avm_encodetxb_neon.c
   PUBLIC avm_highbd_convolve_neon.c
+  PUBLIC avm_highbd_fwd_txfm_neon.c
+  PUBLIC avm_highbd_inv_txfm_neon.c
   PUBLIC avm_highbd_warp_affine_neon.c
   PUBLIC avm_highbd_wiener_convolve_neon.c
   PUBLIC avm_pickrst_neon.c

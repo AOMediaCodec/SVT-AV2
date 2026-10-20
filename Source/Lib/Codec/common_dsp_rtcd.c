@@ -2131,13 +2131,13 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(av2_get_nz_map_contexts, av2_get_nz_map_contexts_c);
 
     SET_ONLY_C(av2_lossless_fwd_idtx, av2_lossless_fwd_idtx_c);
-    SET_ONLY_C(fwd_txfm, fwd_txfm_c);
+    SET_NEON(fwd_txfm, fwd_txfm_c, fwd_txfm_neon);
     SET_ONLY_C(fwd_stxfm, fwd_stxfm_c);
     SET_ONLY_C(av2_highbd_inv_txfm_add, av2_highbd_inv_txfm_add_c);
     SET_ONLY_C(av2_lossless_inv_idtx_add, av2_lossless_inv_idtx_add_c);
     SET_ONLY_C(inv_stxfm, inv_stxfm_c);
-    SET_ONLY_C(inv_txfm, inv_txfm_c);
     SET_NEON(av2_accumulate_wienerns_correlation, av2_accumulate_wienerns_correlation_c, av2_accumulate_wienerns_correlation_neon);
+    SET_NEON(inv_txfm, inv_txfm_c, inv_txfm_neon);
     SET_ONLY_C(avm_highbd_8_mse16x16, avm_highbd_8_mse16x16_c);
     SET_ARM_CRC32(av2_tx_cache_hash, av2_tx_cache_hash_c, av2_tx_cache_hash_arm_crc32);
     SET_ONLY_C(av2_fwd_cross_chroma_tx_block, av2_fwd_cross_chroma_tx_block_c);
