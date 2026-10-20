@@ -218,6 +218,7 @@ void av2_calc_block_eob_rate_avx2(struct macroblock* x, int plane, TX_SIZE tx_si
 RTCD_EXTERN void (*av2_calc_block_eob_rate)(struct macroblock* x, int plane, TX_SIZE tx_size, int eob, uint16_t* block_eob_rate);
 int av2_find_best_path_c(const struct tcq_node_t* trellis, const int16_t* scan, const int32_t* dequant, const qm_val_t* iqmatrix, const tran_low_t* tcoeff, int first_scan_pos, int log_scale, tran_low_t* qcoeff, tran_low_t* dqcoeff, int* min_rate, int64_t* min_cost);
 int av2_find_best_path_avx2(const struct tcq_node_t* trellis, const int16_t* scan, const int32_t* dequant, const qm_val_t* iqmatrix, const tran_low_t* tcoeff, int first_scan_pos, int log_scale, tran_low_t* qcoeff, tran_low_t* dqcoeff, int* min_rate, int64_t* min_cost);
+int av2_find_best_path_neon(const struct tcq_node_t* trellis, const int16_t* scan, const int32_t* dequant, const qm_val_t* iqmatrix, const tran_low_t* tcoeff, int first_scan_pos, int log_scale, tran_low_t* qcoeff, tran_low_t* dqcoeff, int* min_rate, int64_t* min_cost);
 RTCD_EXTERN int (*av2_find_best_path)(const struct tcq_node_t* trellis, const int16_t* scan, const int32_t* dequant, const qm_val_t* iqmatrix, const tran_low_t* tcoeff, int first_scan_pos, int log_scale, tran_low_t* qcoeff, tran_low_t* dqcoeff, int* min_rate, int64_t* min_cost);
 /* clang-format on */
 uint64_t svt_handle_transform16x64_c(int32_t *output);
@@ -269,6 +270,11 @@ void av2_highbd_quantize_fp_c(const tran_low_t* coeff_ptr, intptr_t n_coeffs, co
                               tran_low_t* qcoeff_ptr, tran_low_t* dqcoeff_ptr, const int32_t* dequant_ptr,
                               uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan, int16_t log_scale,
                               int use_tcq_deadzone_boost);
+void av2_highbd_quantize_fp_neon(const tran_low_t* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
+                                 const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr,
+                                 tran_low_t* qcoeff_ptr, tran_low_t* dqcoeff_ptr, const int32_t* dequant_ptr,
+                                 uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan, int16_t log_scale,
+                                 int use_tcq_deadzone_boost);
 RTCD_EXTERN void (*av2_highbd_quantize_fp)(const tran_low_t* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
                                            const int32_t* round_ptr, const int32_t* quant_ptr,
                                            const int32_t* quant_shift_ptr, tran_low_t* qcoeff_ptr,

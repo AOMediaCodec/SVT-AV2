@@ -716,7 +716,7 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(av2_get_rate_dist_lf_luma, av2_get_rate_dist_lf_luma_c);
     SET_NEON(av2_trellis_loop_diagonal_st8, av2_trellis_loop_diagonal_st8_c, av2_trellis_loop_diagonal_st8_neon);
     SET_ONLY_C(av2_calc_block_eob_rate, av2_calc_block_eob_rate_c);
-    SET_ONLY_C(av2_find_best_path, av2_find_best_path_c);
+    SET_NEON(av2_find_best_path, av2_find_best_path_c, av2_find_best_path_neon);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
     SET_NEON(svt_av2_highbd_quantize_b_qm, svt_aom_highbd_quantize_b_c, svt_av2_highbd_quantize_b_qm_neon);
 #endif
@@ -727,7 +727,7 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(svt_av2_quantize_fp, svt_av2_quantize_fp_c);
     SET_ONLY_C(svt_av2_quantize_fp_32x32, svt_av2_quantize_fp_32x32_c);
     SET_ONLY_C(svt_av2_quantize_fp_64x64, svt_av2_quantize_fp_64x64_c);
-    SET_ONLY_C(av2_highbd_quantize_fp, av2_highbd_quantize_fp_c);
+    SET_NEON(av2_highbd_quantize_fp, av2_highbd_quantize_fp_c, av2_highbd_quantize_fp_neon);
     SET_NEON(svt_av2_quantize_fp_qm, svt_av2_quantize_fp_qm_c, svt_av2_quantize_fp_qm_neon);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
     SET_NEON(svt_av2_highbd_quantize_fp_qm, svt_av2_highbd_quantize_fp_qm_c, svt_av2_highbd_quantize_fp_qm_neon);

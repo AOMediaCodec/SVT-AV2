@@ -63,6 +63,7 @@ target_sources(
   PUBLIC intra_prediction_neon.c
   PUBLIC itx.S
   PUBLIC mem_neon.c
+  PUBLIC nz_map_contexts_neon.c
   PUBLIC optflow_refine_neon.c
   PUBLIC pack_unpack_intrin_neon.c
   PUBLIC pic_analysis_neon.c

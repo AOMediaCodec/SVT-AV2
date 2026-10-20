@@ -26,6 +26,7 @@
 #include "av2/common/quant_common.h"
 #include "av2/encoder/trellis_quant.h"
 #include "av2/encoder/rd.h"
+#include "aom_dsp_rtcd.h"
 
 static AVM_FORCE_INLINE int get_dqv(const int32_t* dequant, int coeff_idx, const qm_val_t* iqmatrix) {
     int dqv = dequant[!!coeff_idx];
@@ -654,4 +655,128 @@ void av2_trellis_loop_diagonal_st8_neon(const struct tcq_param_t* p, int scan_hi
         }
         scan_hi = scan_lo - 1;
     }
+}
+
+// Lowest-cost state at scan position 0 (the first one on ties), or -2 if no
+// cost is below INT64_MAX, as the first loop of av2_find_best_path_c().
+static AVM_FORCE_INLINE int best_path_state(const tcq_node_t* trellis, int* min_rate, int64_t* min_cost) {
+    int64_t cost  = INT64_MAX;
+    int     rate  = 0;
+    int     state = -2;
+    for (int s = 0; s < TCQ_N_STATES; s++) {
+        const int64_t c  = trellis[s].rdCost;
+        const int     r  = trellis[s].rate;
+        const int     lt = c < cost;
+        cost             = lt ? c : cost;
+        rate             = lt ? r : rate;
+        state            = lt ? s : state;
+    }
+    *min_rate = rate;
+    *min_cost = cost;
+    return state;
+}
+
+// prevId of the 8 states of a trellis row: the top byte of each 16-byte node.
+static AVM_FORCE_INLINE uint8x8_t row_prev_ids(const tcq_node_t* row) {
+    static const uint8_t kLo[8] = {15, 31, 47, 63, 255, 255, 255, 255};
+    static const uint8_t kHi[8] = {255, 255, 255, 255, 15, 31, 47, 63};
+    const uint8x16x4_t   n0_3   = vld1q_u8_x4((const uint8_t*)row);
+    const uint8x16x4_t   n4_7   = vld1q_u8_x4((const uint8_t*)(row + 4));
+    return vqtbx4_u8(vqtbl4_u8(n0_3, vld1_u8(kLo)), n4_7, vld1_u8(kHi));
+}
+
+// Writes qcoeff / dqcoeff of scan position pos on the path through state s,
+// returns the state at pos + 1 (negative after the last coefficient).
+static AVM_FORCE_INLINE int path_coeff(const tcq_node_t* trellis, int pos, int s, const int16_t* scan,
+                                       const int32_t* dequant, const qm_val_t* iqmatrix, const tran_low_t* tcoeff,
+                                       int log_scale, tran_low_t* qcoeff, tran_low_t* dqcoeff, const int qm) {
+    const tcq_node_t* d         = &trellis[(pos << TCQ_N_STATES_LOG) + s];
+    const int         prev_id   = d->prevId;
+    const int         abs_level = d->absLevel;
+    const int         blk_pos   = scan[pos];
+    const int         sign      = -(tcoeff[blk_pos] < 0);
+    const int         dqv       = qm ? get_dqv(dequant, blk_pos, iqmatrix) : dequant[pos != 0];
+    const int         q_i       = prev_id >= 0 ? tcq_quant(prev_id) : 0;
+    const int         qc        = abs_level == 0 ? 0 : 2 * abs_level - q_i;
+    const int         dqc = (tran_low_t)ROUND_POWER_OF_TWO_64((tran_high_t)qc * dqv, QUANT_TABLE_BITS) >> log_scale;
+    qcoeff[blk_pos]       = (abs_level ^ sign) - sign;
+    dqcoeff[blk_pos]      = (dqc ^ sign) - sign;
+    return prev_id;
+}
+
+// The path is followed 4 positions at a time in a vector (each step is a TBL
+// on the row's prevIds), off the latency chain of the per-position output.
+// Positions written past the end of the path are cleared afterwards.
+static AVM_FORCE_INLINE int find_best_path_neon(const tcq_node_t* trellis, const int16_t* scan, const int32_t* dequant,
+                                                const qm_val_t* iqmatrix, const tran_low_t* tcoeff, int first_scan_pos,
+                                                int log_scale, tran_low_t* qcoeff, tran_low_t* dqcoeff, int* min_rate,
+                                                int64_t* min_cost, const int qm) {
+    static const uint8_t kEndIdx[8] = {4, 4, 4, 4, 0, 1, 2, 3};
+    const int            state      = best_path_state(trellis, min_rate, min_cost);
+    int                  pos        = 0;
+    int                  eob        = -1;
+    if (state < 0) {
+        eob = 0;
+    } else {
+        uint8x8_t s   = vdup_n_u8((uint8_t)state);
+        int       cur = state;
+        while (pos + 4 <= first_scan_pos + 1) {
+            uint8x8_t next = vdup_n_u8(0);
+            for (int j = 0; j < 4; j++) {
+                const uint8x8_t prev = row_prev_ids(&trellis[(pos + j) << TCQ_N_STATES_LOG]);
+                path_coeff(trellis, pos + j, cur, scan, dequant, iqmatrix, tcoeff, log_scale, qcoeff, dqcoeff, qm);
+                s    = vtbl1_u8(prev, s);
+                next = vext_u8(next, s, 1);
+                cur  = vget_lane_u8(s, 0) & (TCQ_N_STATES - 1);
+            }
+            // Lanes 4..7 hold the states at pos + 1 .. pos + 4; the first
+            // negative one ends the path.
+            const uint8x8_t end   = vcltz_s8(vreinterpret_s8_u8(next));
+            const int       first = vminv_u8(vbsl_u8(end, vld1_u8(kEndIdx), vdup_n_u8(4)));
+            if (first < 4) {
+                eob = pos + 1 + first;
+                break;
+            }
+            pos += 4;
+        }
+        if (eob < 0) {
+            do {
+                cur = path_coeff(trellis, pos, cur, scan, dequant, iqmatrix, tcoeff, log_scale, qcoeff, dqcoeff, qm);
+                pos++;
+            } while (cur >= 0);
+            eob = pos;
+        }
+    }
+    for (int i = eob; i <= first_scan_pos; i++) {
+        const int blk_pos = scan[i];
+        qcoeff[blk_pos]   = 0;
+        dqcoeff[blk_pos]  = 0;
+    }
+    return eob;
+}
+
+int av2_find_best_path_neon(const struct tcq_node_t* trellis, const int16_t* scan, const int32_t* dequant,
+                            const qm_val_t* iqmatrix, const tran_low_t* tcoeff, int first_scan_pos, int log_scale,
+                            tran_low_t* qcoeff, tran_low_t* dqcoeff, int* min_rate, int64_t* min_cost) {
+    // The scalar loop is faster for short paths.
+    if (first_scan_pos < 48) {
+        return av2_find_best_path_c(
+            trellis, scan, dequant, iqmatrix, tcoeff, first_scan_pos, log_scale, qcoeff, dqcoeff, min_rate, min_cost);
+    }
+    if (iqmatrix) {
+        return find_best_path_neon(trellis,
+                                   scan,
+                                   dequant,
+                                   iqmatrix,
+                                   tcoeff,
+                                   first_scan_pos,
+                                   log_scale,
+                                   qcoeff,
+                                   dqcoeff,
+                                   min_rate,
+                                   min_cost,
+                                   1);
+    }
+    return find_best_path_neon(
+        trellis, scan, dequant, NULL, tcoeff, first_scan_pos, log_scale, qcoeff, dqcoeff, min_rate, min_cost, 0);
 }
