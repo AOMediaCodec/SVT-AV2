@@ -750,4 +750,332 @@ void AV1HighbdWarpFilterTest::RunCheckOutput(
     delete[] dstb;
 }
 }  // namespace AV1HighbdWarpFilter
+
+namespace AV2HighbdWarpFilter {
+
+static const int kBlockDims[][2] = {
+    {4, 4},     {4, 8},     {8, 4},   {4, 16},  {16, 4},  {8, 8},    {8, 16},
+    {16, 8},    {8, 32},    {32, 8},  {16, 16}, {16, 32}, {32, 16},  {16, 64},
+    {64, 16},   {32, 32},   {32, 64}, {64, 32}, {64, 64}, {64, 128}, {128, 64},
+    {128, 128}, {256, 256}, {12, 20}, {24, 8},  {6, 10}};
+
+::testing::internal::ParamGenerator<AV2HighbdWarpTestParam> BuildParams(
+    av2_highbd_warp_affine_func filter) {
+    std::vector<std::tuple<int, int>> dims;
+    for (const auto &d : kBlockDims)
+        dims.push_back(make_tuple(d[0], d[1]));
+    return ::testing::Combine(::testing::ValuesIn(dims),
+                              ::testing::Values(8, 10, 12),
+                              ::testing::Values(filter));
+}
+
+// Uniform integer in [lo, hi].
+static int rand_range(svt_av2_test_tool::SVTRandom *rnd, int lo, int hi) {
+    const uint32_t r = ((uint32_t)rnd->Rand16() << 16) | rnd->Rand16();
+    return lo + (int)(r % (uint32_t)(hi - lo + 1));
+}
+
+// Random shear parameter with |value| <= max_abs: zero, small, full range or
+// extreme, usually a multiple of 1 << WARP_PARAM_REDUCE_BITS.
+static int16_t rand_shear(svt_av2_test_tool::SVTRandom *rnd, int max_abs) {
+    const int mode = rnd->Rand16() & 7;
+    if (mode == 0)
+        return 0;
+    const int lim = mode <= 3 ? AOMMIN(max_abs, 1 << 12) : max_abs;
+    int v = mode == 7 ? ((rnd->Rand16() & 1) ? lim : -lim)
+                      : rand_range(rnd, -lim, lim);
+    if ((rnd->Rand16() & 7) != 0)
+        v = v / (1 << WARP_PARAM_REDUCE_BITS) * (1 << WARP_PARAM_REDUCE_BITS);
+    return (int16_t)v;
+}
+
+// Shear parameters within the affine filter limits:
+// 4 * |alpha| + 7 * |beta| < 3 << WARPEDMODEL_PREC_BITS and
+// 4 * |gamma| + 4 * |delta| < 3 << WARPEDMODEL_PREC_BITS.
+static void rand_shear_params(svt_av2_test_tool::SVTRandom *rnd, int16_t *alpha,
+                              int16_t *beta, int16_t *gamma, int16_t *delta) {
+    const int limit = (3 << WARPEDMODEL_PREC_BITS) - 1;
+    if (rnd->Rand16() & 1) {
+        *alpha = rand_shear(rnd, INT16_MAX);
+        *beta =
+            rand_shear(rnd, AOMMIN(INT16_MAX, (limit - 4 * abs(*alpha)) / 7));
+    } else {
+        *beta = rand_shear(rnd, AOMMIN(INT16_MAX, limit / 7));
+        *alpha =
+            rand_shear(rnd, AOMMIN(INT16_MAX, (limit - 7 * abs(*beta)) / 4));
+    }
+    if (rnd->Rand16() & 1) {
+        *gamma = rand_shear(rnd, INT16_MAX);
+        *delta =
+            rand_shear(rnd, AOMMIN(INT16_MAX, (limit - 4 * abs(*gamma)) / 4));
+    } else {
+        *delta = rand_shear(rnd, INT16_MAX);
+        *gamma =
+            rand_shear(rnd, AOMMIN(INT16_MAX, (limit - 4 * abs(*delta)) / 4));
+    }
+}
+
+static void rand_warp_mat(svt_av2_test_tool::SVTRandom *rnd, int32_t *mat,
+                          int w, int h) {
+    const int dev = 1 << (WARPEDMODEL_PREC_BITS - 3);
+    mat[2] = (1 << WARPEDMODEL_PREC_BITS) + rand_range(rnd, -dev, dev);
+    mat[3] = rand_range(rnd, -dev, dev);
+    mat[4] = rand_range(rnd, -dev, dev);
+    mat[5] = (1 << WARPEDMODEL_PREC_BITS) + rand_range(rnd, -dev, dev);
+    // Mostly small translations; 1 in 8 lands far outside the frame.
+    const int range = (rnd->Rand16() & 7) == 0 ? w + h + 64 : 64;
+    mat[0] = rand_range(
+        rnd, -(range << WARPEDMODEL_PREC_BITS), range << WARPEDMODEL_PREC_BITS);
+    mat[1] = rand_range(
+        rnd, -(range << WARPEDMODEL_PREC_BITS), range << WARPEDMODEL_PREC_BITS);
+    mat[6] = mat[7] = 0;
+}
+
+// Fills a frame of w x h pixels inside a buffer whose padding holds 16-bit
+// garbage, so any use of a sample outside the frame shows up as a mismatch.
+static void fill_frame(svt_av2_test_tool::SVTRandom *rnd, uint16_t *buf,
+                       int buf_size, uint16_t *frame, int w, int h, int stride,
+                       int bd) {
+    const int mask = (1 << bd) - 1;
+    const int pattern = rnd->Rand16() & 3;
+    for (int i = 0; i < buf_size; ++i)
+        buf[i] = rnd->Rand16();
+    for (int r = 0; r < h; ++r) {
+        for (int c = 0; c < w; ++c) {
+            uint16_t v;
+            switch (pattern) {
+            case 0: v = rnd->Rand16() & mask; break;
+            case 1: v = mask; break;
+            case 2: v = 0; break;
+            default: v = (rnd->Rand16() & 1) ? mask : 0; break;
+            }
+            frame[r * stride + c] = v;
+        }
+    }
+}
+
+AV2HighbdWarpFilterTest::~AV2HighbdWarpFilterTest() {
+}
+
+void AV2HighbdWarpFilterTest::SetUp() {
+    rnd_ = new svt_av2_test_tool::SVTRandom(0, 65535);
+}
+
+void AV2HighbdWarpFilterTest::TearDown() {
+    delete rnd_;
+}
+
+void AV2HighbdWarpFilterTest::RunCheckOutput(
+    av2_highbd_warp_affine_func test_impl) {
+    const std::tuple<int, int> dims = TEST_GET_PARAM(0);
+    const int out_w = std::get<0>(dims), out_h = std::get<1>(dims);
+    const int bd = TEST_GET_PARAM(1);
+    const int num_iters = AOMMAX(16, 80000 / (out_w * out_h));
+    const int border = 24;
+    const int max_frame = 200;
+    const int max_ref_stride = max_frame + 2 * border + 7;
+    const int ref_size = (max_frame + 2 * border) * max_ref_stride;
+    const int max_out_stride = out_w + 8;
+    const int out_size = (out_h + 2) * max_out_stride;
+
+    std::vector<uint16_t> ref_buf(ref_size);
+    std::vector<uint16_t> pred_init(out_size), pred_ref(out_size),
+        pred_tst(out_size);
+    std::vector<CONV_BUF_TYPE> dst_init(out_size), dst_ref(out_size),
+        dst_tst(out_size);
+
+    int w = 0, h = 0, stride = 0;
+    uint16_t *frame = NULL;
+    for (int iter = 0; iter < num_iters; ++iter) {
+        if ((iter & 3) == 0) {
+            w = rand_range(rnd_, 8, max_frame);
+            h = rand_range(rnd_, 8, max_frame);
+            stride = w + 2 * border + rand_range(rnd_, 0, 7);
+            frame = ref_buf.data() + border * stride + border;
+            fill_frame(rnd_, ref_buf.data(), ref_size, frame, w, h, stride, bd);
+        }
+        int32_t mat[8];
+        int16_t alpha, beta, gamma, delta;
+        rand_warp_mat(rnd_, mat, w, h);
+        rand_shear_params(rnd_, &alpha, &beta, &gamma, &delta);
+        const int p_col = rand_range(rnd_, 0, w - 1);
+        const int p_row = rand_range(rnd_, 0, h - 1);
+        const int sub_x = rnd_->Rand16() & 1;
+        const int sub_y = rnd_->Rand16() & 1;
+        const int p_stride = out_w + rand_range(rnd_, 0, 8);
+        const int dst_stride = out_w + rand_range(rnd_, 0, 8);
+
+        // 0: single prediction, 1: first compound prediction (writes dst),
+        // 2: second compound prediction with equal weights, 3: second compound
+        // prediction with distance weights.
+        for (int mode = 0; mode < 4; ++mode) {
+            const int is_compound = mode >= 1;
+            const int do_average = mode >= 2;
+            ConvolveParams conv_params = get_conv_params_no_round(
+                do_average, 0, NULL, dst_stride, is_compound, bd);
+            if (mode == 3) {
+                const int ii = rnd_->Rand16() & 1, jj = rnd_->Rand16() & 3;
+                conv_params.fwd_offset = quant_dist_lookup_table[ii][jj][0];
+                conv_params.bck_offset = quant_dist_lookup_table[ii][jj][1];
+            }
+            // Occasionally use non-default rounding.
+            if ((rnd_->Rand16() & 3) == 0) {
+                conv_params.round_0 = rand_range(rnd_, AOMMAX(1, bd - 7), 6);
+                conv_params.round_1 =
+                    is_compound
+                        ? rand_range(
+                              rnd_,
+                              5,
+                              AOMMIN(8, 2 * FILTER_BITS - conv_params.round_0))
+                        : 2 * FILTER_BITS - conv_params.round_0;
+            }
+
+            for (int i = 0; i < out_size; ++i) {
+                pred_init[i] = rnd_->Rand16();
+                dst_init[i] = rnd_->Rand16();
+            }
+            pred_ref = pred_init;
+            pred_tst = pred_init;
+            dst_ref = dst_init;
+            dst_tst = dst_init;
+
+            // One guard row above the block in both output buffers.
+            ConvolveParams conv_ref = conv_params, conv_tst = conv_params;
+            conv_ref.dst = is_compound ? dst_ref.data() + dst_stride : NULL;
+            conv_tst.dst = is_compound ? dst_tst.data() + dst_stride : NULL;
+
+            av2_highbd_warp_affine_c(mat,
+                                     frame,
+                                     w,
+                                     h,
+                                     stride,
+                                     pred_ref.data() + p_stride,
+                                     p_col,
+                                     p_row,
+                                     out_w,
+                                     out_h,
+                                     p_stride,
+                                     sub_x,
+                                     sub_y,
+                                     bd,
+                                     &conv_ref,
+                                     alpha,
+                                     beta,
+                                     gamma,
+                                     delta);
+            test_impl(mat,
+                      frame,
+                      w,
+                      h,
+                      stride,
+                      pred_tst.data() + p_stride,
+                      p_col,
+                      p_row,
+                      out_w,
+                      out_h,
+                      p_stride,
+                      sub_x,
+                      sub_y,
+                      bd,
+                      &conv_tst,
+                      alpha,
+                      beta,
+                      gamma,
+                      delta);
+
+            for (int i = 0; i < out_size; ++i) {
+                ASSERT_EQ(pred_ref[i], pred_tst[i])
+                    << "pred mismatch at index " << i << " iter " << iter
+                    << " mode " << mode << " frame " << w << "x" << h
+                    << " pos (" << p_col << "," << p_row << ") sub (" << sub_x
+                    << "," << sub_y << ") shear (" << alpha << "," << beta
+                    << "," << gamma << "," << delta << ") round ("
+                    << conv_params.round_0 << "," << conv_params.round_1 << ")";
+                ASSERT_EQ(dst_ref[i], dst_tst[i])
+                    << "dst mismatch at index " << i << " iter " << iter
+                    << " mode " << mode;
+            }
+        }
+    }
+}
+
+void AV2HighbdWarpFilterTest::RunSpeedTest(
+    av2_highbd_warp_affine_func test_impl) {
+    const std::tuple<int, int> dims = TEST_GET_PARAM(0);
+    const int out_w = std::get<0>(dims), out_h = std::get<1>(dims);
+    const int bd = TEST_GET_PARAM(1);
+    const int w = 352, h = 288, border = 24;
+    const int stride = w + 2 * border;
+    const int ref_size = (h + 2 * border) * stride;
+    std::vector<uint16_t> ref_buf(ref_size);
+    std::vector<uint16_t> pred(out_w * out_h);
+    std::vector<CONV_BUF_TYPE> dst(out_w * out_h);
+    uint16_t *frame = ref_buf.data() + border * stride + border;
+    const int mask = (1 << bd) - 1;
+    for (int i = 0; i < ref_size; ++i)
+        ref_buf[i] = rnd_->Rand16() & mask;
+
+    const int num_models = 64;
+    int32_t mat[num_models][8];
+    int16_t shear[num_models][4];
+    for (int m = 0; m < num_models; ++m) {
+        rand_warp_mat(rnd_, mat[m], w, h);
+        mat[m][0] = rand_range(
+            rnd_, -(8 << WARPEDMODEL_PREC_BITS), 8 << WARPEDMODEL_PREC_BITS);
+        mat[m][1] = rand_range(
+            rnd_, -(8 << WARPEDMODEL_PREC_BITS), 8 << WARPEDMODEL_PREC_BITS);
+        // Typical small non-zero shears.
+        for (int s = 0; s < 4; ++s) {
+            int v = 0;
+            while (v == 0)
+                v = rand_range(rnd_, -2048, 2048) / 64 * 64;
+            shear[m][s] = (int16_t)v;
+        }
+    }
+
+    av2_highbd_warp_affine_func funcs[2] = {av2_highbd_warp_affine_c,
+                                            test_impl};
+    double elapsed[2];
+    const int num_loops = AOMMAX(1, 20000000 / (out_w * out_h));
+    for (int f = 0; f < 2; ++f) {
+        ConvolveParams conv_params =
+            get_conv_params_no_round(0, 0, dst.data(), out_w, 0, bd);
+        uint64_t s_sec, s_usec, f_sec, f_usec;
+        svt_av2_get_time(&s_sec, &s_usec);
+        for (int i = 0; i < num_loops; ++i) {
+            const int m = i & (num_models - 1);
+            funcs[f](mat[m],
+                     frame,
+                     w,
+                     h,
+                     stride,
+                     pred.data(),
+                     64 + (i & 63),
+                     64 + ((i >> 6) & 63),
+                     out_w,
+                     out_h,
+                     out_w,
+                     0,
+                     0,
+                     bd,
+                     &conv_params,
+                     shear[m][0],
+                     shear[m][1],
+                     shear[m][2],
+                     shear[m][3]);
+        }
+        svt_av2_get_time(&f_sec, &f_usec);
+        elapsed[f] = svt_av2_compute_overall_elapsed_time_ms(
+            s_sec, s_usec, f_sec, f_usec);
+    }
+    printf(
+        "av2 highbd warp %3dx%-3d bd%2d: C %8.1f ns, test %8.1f ns, %5.2fx\n",
+        out_w,
+        out_h,
+        bd,
+        1e6 * elapsed[0] / num_loops,
+        1e6 * elapsed[1] / num_loops,
+        elapsed[0] / elapsed[1]);
+}
+}  // namespace AV2HighbdWarpFilter
 }  // namespace libaom_test

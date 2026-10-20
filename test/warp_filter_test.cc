@@ -14,6 +14,7 @@
 
 using libaom_test::AV1HighbdWarpFilter::AV1HighbdWarpFilterTest;
 using libaom_test::AV1WarpFilter::AV1WarpFilterTest;
+using libaom_test::AV2HighbdWarpFilter::AV2HighbdWarpFilterTest;
 using std::make_tuple;
 using std::tuple;
 using svt_av2_test_tool::SVTRandom;
@@ -37,6 +38,14 @@ TEST_P(AV1HighbdWarpFilterTest, CheckOutput) {
 
 TEST_P(AV1HighbdWarpFilterTest, DISABLED_Speed) {
     RunSpeedTest(std::get<4>(TEST_GET_PARAM(0)));
+}
+
+TEST_P(AV2HighbdWarpFilterTest, CheckOutput) {
+    RunCheckOutput(TEST_GET_PARAM(2));
+}
+
+TEST_P(AV2HighbdWarpFilterTest, DISABLED_Speed) {
+    RunSpeedTest(TEST_GET_PARAM(2));
 }
 
 #ifdef ARCH_X86_64
@@ -65,6 +74,10 @@ INSTANTIATE_TEST_SUITE_P(
 INSTANTIATE_TEST_SUITE_P(NEON, AV1HighbdWarpFilterTest,
                          libaom_test::AV1HighbdWarpFilter::BuildParams(
                              svt_av2_highbd_warp_affine_neon));
+
+INSTANTIATE_TEST_SUITE_P(
+    NEON, AV2HighbdWarpFilterTest,
+    libaom_test::AV2HighbdWarpFilter::BuildParams(av2_highbd_warp_affine_neon));
 
 #if HAVE_NEON_I8MM
 INSTANTIATE_TEST_SUITE_P(

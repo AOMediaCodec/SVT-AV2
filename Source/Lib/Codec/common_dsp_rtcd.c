@@ -1728,7 +1728,7 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
 #endif
     SET_NEON_NEON_I8MM_SVE(svt_av2_warp_affine, svt_av2_warp_affine_c, svt_av2_warp_affine_neon, svt_av2_warp_affine_neon_i8mm, svt_av2_warp_affine_sve);
 
-    SET_ONLY_C(av2_highbd_warp_affine, av2_highbd_warp_affine_c);
+    SET_NEON(av2_highbd_warp_affine, av2_highbd_warp_affine_c, av2_highbd_warp_affine_neon);
     SET_ONLY_C(av2_ext_highbd_warp_affine, av2_ext_highbd_warp_affine_c);
 
     // AV2 generic deblocking filter, ported from AVM. No NEON kernel exists in AVM.
