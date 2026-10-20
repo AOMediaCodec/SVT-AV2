@@ -3921,7 +3921,7 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level) {
 uint8_t svt_aom_get_nic_level_default(EncMode enc_mode, uint8_t is_base) {
     uint8_t nic_level;
     if (enc_mode <= ENC_M0) {
-        nic_level = is_base ? 3 : 5;
+        nic_level = is_base ? 4 : 5;
     } else if (enc_mode <= ENC_M1) {
         nic_level = is_base ? 4 : 6;
     } else if (enc_mode <= ENC_M2) {
@@ -4075,7 +4075,7 @@ uint8_t svt_aom_set_nic_controls(ModeDecisionContext* ctx, uint8_t nic_level) {
 
     case 3:
         // NIC scaling level
-        nic_scaling_level = 3;
+        nic_scaling_level = 2;
 
         if (nic_pruning_ctrls) {
             // Class pruning settings
@@ -4129,7 +4129,7 @@ uint8_t svt_aom_set_nic_controls(ModeDecisionContext* ctx, uint8_t nic_level) {
         break;
     case 5:
         // NIC scaling level
-        nic_scaling_level = 6;
+        nic_scaling_level = 4;
 
         if (nic_pruning_ctrls) {
             // Class pruning settings
