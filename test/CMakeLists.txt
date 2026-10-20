@@ -95,6 +95,7 @@ set(multi_arch_files
     AvmRefinemvPadMcBorderTest.cc
     AvmTrellisQuantTest.cc
     AvmTxbInitLevelsSignsTest.cc
+    AvmWienerNonsepTest.cc
     BlockErrorTest.cc
     CompoundUtilTest.cc
     Convolve2dSrPerfTest.cc

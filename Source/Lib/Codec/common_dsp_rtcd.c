@@ -1423,11 +1423,11 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(avm_highbd_blend_a64_mask, avm_highbd_blend_a64_mask_c);
     SET_ONLY_C(av2_interp_cubic_rate_dist, av2_interp_cubic_rate_dist_c);
     SET_ONLY_C(calc_wienerns_ds_luma_420, calc_wienerns_ds_luma_420_c);
-    SET_ONLY_C(av2_convolve_symmetric_highbd, av2_convolve_symmetric_highbd_c);
+    SET_NEON(av2_convolve_symmetric_highbd, av2_convolve_symmetric_highbd_c, av2_convolve_symmetric_highbd_neon);
     SET_ONLY_C(av2_convolve_symmetric_subtract_center_highbd, av2_convolve_symmetric_subtract_center_highbd_c);
-    SET_ONLY_C(av2_convolve_symmetric_blk8x8_highbd, av2_convolve_symmetric_blk8x8_highbd_c);
+    SET_NEON(av2_convolve_symmetric_blk8x8_highbd, av2_convolve_symmetric_blk8x8_highbd_c, av2_convolve_symmetric_blk8x8_highbd_neon);
     SET_ONLY_C(av2_convolve_mixedsymmetric_highbd, av2_convolve_mixedsymmetric_highbd_c);
-    SET_ONLY_C(av2_convolve_symmetric_dual_highbd, av2_convolve_symmetric_dual_highbd_c);
+    SET_NEON(av2_convolve_symmetric_dual_highbd, av2_convolve_symmetric_dual_highbd_c, av2_convolve_symmetric_dual_highbd_neon);
     SET_ONLY_C(av2_convolve_symmetric_dual_subtract_center_highbd, av2_convolve_symmetric_dual_subtract_center_highbd_c);
     SET_ONLY_C(fill_directional_feature_buffers_highbd, fill_directional_feature_buffers_highbd_c);
     SET_ONLY_C(av2_fill_directional_feature_accumulators, av2_fill_directional_feature_accumulators_c);
@@ -2137,7 +2137,7 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(av2_lossless_inv_idtx_add, av2_lossless_inv_idtx_add_c);
     SET_ONLY_C(inv_stxfm, inv_stxfm_c);
     SET_ONLY_C(inv_txfm, inv_txfm_c);
-    SET_ONLY_C(av2_accumulate_wienerns_correlation, av2_accumulate_wienerns_correlation_c);
+    SET_NEON(av2_accumulate_wienerns_correlation, av2_accumulate_wienerns_correlation_c, av2_accumulate_wienerns_correlation_neon);
     SET_ONLY_C(avm_highbd_8_mse16x16, avm_highbd_8_mse16x16_c);
     SET_ARM_CRC32(av2_tx_cache_hash, av2_tx_cache_hash_c, av2_tx_cache_hash_arm_crc32);
     SET_ONLY_C(av2_fwd_cross_chroma_tx_block, av2_fwd_cross_chroma_tx_block_c);

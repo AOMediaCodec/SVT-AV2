@@ -35,6 +35,8 @@ void av2_accumulate_wienerns_correlation_sse4_1(double* A_base, double* b_base, 
                                                 int num_feat);
 void av2_accumulate_wienerns_correlation_avx2(double* A_base, double* b_base, const int16_t* buf, int16_t y,
                                               int num_feat);
+void av2_accumulate_wienerns_correlation_neon(double* A_base, double* b_base, const int16_t* buf, int16_t y,
+                                              int num_feat);
 RTCD_EXTERN void (*av2_accumulate_wienerns_correlation)(double* A_base, double* b_base, const int16_t* buf, int16_t y,
                                                         int num_feat);
 
@@ -750,6 +752,9 @@ void av2_convolve_symmetric_highbd_c(const uint16_t* dgd, int stride, const Nons
 void av2_convolve_symmetric_highbd_avx2(const uint16_t* dgd, int stride, const NonsepFilterConfig* filter_config,
                                         const int16_t* filter, uint16_t* dst, int dst_stride, int bit_depth,
                                         int block_row_begin, int block_row_end, int block_col_begin, int block_col_end);
+void av2_convolve_symmetric_highbd_neon(const uint16_t* dgd, int stride, const NonsepFilterConfig* filter_config,
+                                        const int16_t* filter, uint16_t* dst, int dst_stride, int bit_depth,
+                                        int block_row_begin, int block_row_end, int block_col_begin, int block_col_end);
 RTCD_EXTERN void (*av2_convolve_symmetric_highbd)(const uint16_t* dgd, int stride,
                                                   const NonsepFilterConfig* filter_config, const int16_t* filter,
                                                   uint16_t* dst, int dst_stride, int bit_depth, int block_row_begin,
@@ -775,6 +780,10 @@ void av2_convolve_symmetric_blk8x8_highbd_c(const uint16_t* dgd, int stride, con
                                             int block_row_begin, int block_row_end, int block_col_begin,
                                             int block_col_end);
 void av2_convolve_symmetric_blk8x8_highbd_avx2(const uint16_t* dgd, int stride, const NonsepFilterConfig* filter_config,
+                                               const int16_t* filter, uint16_t* dst, int dst_stride, int bit_depth,
+                                               int block_row_begin, int block_row_end, int block_col_begin,
+                                               int block_col_end);
+void av2_convolve_symmetric_blk8x8_highbd_neon(const uint16_t* dgd, int stride, const NonsepFilterConfig* filter_config,
                                                const int16_t* filter, uint16_t* dst, int dst_stride, int bit_depth,
                                                int block_row_begin, int block_row_end, int block_col_begin,
                                                int block_col_end);
@@ -804,6 +813,11 @@ void av2_convolve_symmetric_dual_highbd_c(const uint16_t* dgd, int dgd_stride, c
                                           int block_row_begin, int block_row_end, int block_col_begin,
                                           int block_col_end);
 void av2_convolve_symmetric_dual_highbd_avx2(const uint16_t* dgd, int dgd_stride, const uint16_t* dgd_dual,
+                                             int dgd_dual_stride, const NonsepFilterConfig* filter_config,
+                                             const int16_t* filter, uint16_t* dst, int dst_stride, int bit_depth,
+                                             int block_row_begin, int block_row_end, int block_col_begin,
+                                             int block_col_end);
+void av2_convolve_symmetric_dual_highbd_neon(const uint16_t* dgd, int dgd_stride, const uint16_t* dgd_dual,
                                              int dgd_dual_stride, const NonsepFilterConfig* filter_config,
                                              const int16_t* filter, uint16_t* dst, int dst_stride, int bit_depth,
                                              int block_row_begin, int block_row_end, int block_col_begin,

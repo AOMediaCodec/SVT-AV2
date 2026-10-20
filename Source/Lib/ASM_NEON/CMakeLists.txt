@@ -23,6 +23,8 @@ target_sources(
   PUBLIC avm_encodetxb_neon.c
   PUBLIC avm_highbd_convolve_neon.c
   PUBLIC avm_highbd_warp_affine_neon.c
+  PUBLIC avm_highbd_wiener_convolve_neon.c
+  PUBLIC avm_pickrst_neon.c
   PUBLIC blend_a64_mask_neon.c
   PUBLIC block_error_neon.c
   PUBLIC cdef_block_neon.c
