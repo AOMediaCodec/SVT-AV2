@@ -967,15 +967,7 @@ static void encode_block(ModeDecisionContext* md_ctx, int plane, int block, int 
         const int   fsc_mode = ((cm->seq_params.enable_fsc && mbmi->fsc_mode[xd->tree_type == CHROMA_PART] &&
                                  plane == PLANE_TYPE_Y) ||
                                 use_inter_fsc(cm, plane, tx_type.primary_tx, is_inter));
-#if USE_AV2_RDOQ
-    // Chroma trellis only runs with CCTX on, the coupling SVT-AV2 introduced in June 2026: the UV coefficient CDFs
-    // (coeff_base_uv, coeff_br_uv, v_txb_skip) are trained on CCTX output and bias toward zero without it, which
-    // makes the trellis over-zero chroma.
-    const int use_trellis = is_trellis_used(args->enable_optimize_b, dry_run) &&
-                            (plane == 0 || cm->seq_params.enable_cctx);
-#else
     const int use_trellis = is_trellis_used(args->enable_optimize_b, dry_run);
-#endif
     int quant_idx;
     if (use_trellis)
       quant_idx = AV2_XFORM_QUANT_FP;
@@ -2014,6 +2006,7 @@ void av2_encode_block_intra_joint_uv(int block, int blk_row, int blk_col,
   uint16_t *dst_c2 =
       &pd_c2->dst.buf[(blk_row * dst_stride + blk_col) << MI_SIZE_LOG2];
   int dummy_rate_cost = 0;
+  int svt_rate_uv[2] = { 0, 0 };
 
 #if CONFIG_MISMATCH_DEBUG
   if (args->dry_run == OUTPUT_ENABLED) {
@@ -2092,6 +2085,7 @@ void av2_encode_block_intra_joint_uv(int block, int blk_row, int blk_col,
                         cm->seq_params.enable_fsc);
         av2_optimize_b(md_ctx, cm /*args->cpi*/, x, AVM_PLANE_U, block, tx_size,
                        tx_type, cctx_type, &txb_ctx, &dummy_rate_cost);
+        svt_rate_uv[0] = dummy_rate_cost;
       }
     }
 
@@ -2104,6 +2098,7 @@ void av2_encode_block_intra_joint_uv(int block, int blk_row, int blk_col,
       const uint16_t svt_bob = x->plane[plane].bobs[block];
       av2_quant(0, x, plane, block, &txfm_param, &skip_quant_param);
       x->plane[plane].bobs[block] = svt_bob;
+      svt_rate_uv[plane - AVM_PLANE_U] = md_ctx->cfl_win_rate[plane - AVM_PLANE_U];
     } else {
     av2_xform_quant(0, cm, x, plane, block, blk_row, blk_col, plane_bsize,
                     &txfm_param, &quant_param);
@@ -2121,6 +2116,7 @@ void av2_encode_block_intra_joint_uv(int block, int blk_row, int blk_col,
                       cm->seq_params.enable_fsc);
       av2_optimize_b(md_ctx, cm /*args->cpi*/, x, plane, block, tx_size, tx_type,
                      cctx_type, &txb_ctx, &dummy_rate_cost);
+      svt_rate_uv[plane - AVM_PLANE_U] = dummy_rate_cost;
     }
   }
 
@@ -2171,6 +2167,10 @@ void av2_encode_block_intra_joint_uv(int block, int blk_row, int blk_col,
 #endif  // CONFIG_MISMATCH_DEBUG
 
 #if USE_AV2_RDOQ
+  if (svt_reuse_uv || quant_param.use_optimize_b) {
+    x->svt_rdoq_rate[AVM_PLANE_U] += svt_rate_uv[0];
+    x->svt_rdoq_rate[AVM_PLANE_V] += svt_rate_uv[1];
+  } else {
   TXB_CTX svt_txb_ctx_u, svt_txb_ctx_v;
   get_txb_ctx(plane_bsize, tx_size, AVM_PLANE_U, &args->ta[blk_col],
               &args->tl[blk_row], &svt_txb_ctx_u, 0 /*enable_fsc*/);
@@ -2184,6 +2184,7 @@ void av2_encode_block_intra_joint_uv(int block, int blk_row, int blk_col,
   x->svt_rdoq_rate[AVM_PLANE_V] += av2_cost_coeffs_txb(
       cm, x, AVM_PLANE_V, block, tx_size, tx_type, cctx_type, &svt_txb_ctx_v,
       is_reduced_tx_set_used(cm, PLANE_TYPE_UV));
+  }
 #endif
 
   // For intra mode, skipped blocks are so rare that transmitting skip=1 is
