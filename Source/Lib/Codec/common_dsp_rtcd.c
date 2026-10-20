@@ -338,6 +338,12 @@ int svt_aom_library_built_for_unit_tests(void) {
 #define SET_FUNCTION_NEON_I8MM(ptr, neon_i8mm)
 #endif // HAVE_NEON_I8MM
 
+#if HAVE_ARM_CRC32
+#define SET_FUNCTION_ARM_CRC32(ptr, crc32) SET_FUNCTION(ptr, crc32, SVT_CPU_FLAGS_ARM_CRC32)
+#else
+#define SET_FUNCTION_ARM_CRC32(ptr, crc32)
+#endif // HAVE_ARM_CRC32
+
 #if HAVE_SVE
 #define SET_FUNCTION_SVE(ptr, sve) SET_FUNCTION(ptr, sve, SVT_CPU_FLAGS_SVE)
 #else
@@ -458,6 +464,15 @@ int svt_aom_library_built_for_unit_tests(void) {
 #define SET_NEON_NEON_I8MM_SVE(ptr, c, neon, neon_i8mm, sve)    SET_FUNCTIONS_NEON(ptr, c, neon, 0, neon_i8mm, sve, 0)
 #define SET_NEON_SVE(ptr, c, neon, sve)                         SET_FUNCTIONS_NEON(ptr, c, neon, 0, 0, sve, 0)
 #define SET_NEON_SVE2(ptr, c, neon, sve2)                       SET_FUNCTIONS_NEON(ptr, c, neon, 0, 0, 0, sve2)
+/* The Arm CRC32 extension is independent of Neon, so the C fallback is kept
+ * even when Neon is guaranteed to be available. */
+#define SET_ARM_CRC32(ptr, c, crc32)       \
+    do {                                   \
+        CHECK_PTR_IS_NOT_SET(ptr)          \
+        SET_FUNCTION_C(ptr, c)             \
+        SET_FUNCTION_ARM_CRC32(ptr, crc32) \
+        CHECK_PTR_IS_SET(ptr)              \
+    } while (0)
 #endif
 
 // Thread-safe RTCD initialization using lazily-initialized mutex
@@ -1385,8 +1400,8 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(avm_highbd_sad4x8x4d, avm_highbd_sad4x8x4d_c);
     SET_ONLY_C(avm_highbd_sad4x16x4d, avm_highbd_sad4x16x4d_c);
     SET_ONLY_C(avm_highbd_sad4x32x4d, avm_highbd_sad4x32x4d_c);
-    SET_ONLY_C(av2_get_crc32c_value, av2_get_crc32c_value_c);
-    SET_ONLY_C(av2_get_crc32c_rev_value, av2_get_crc32c_rev_value_c);
+    SET_ARM_CRC32(av2_get_crc32c_value, av2_get_crc32c_value_c, av2_get_crc32c_value_arm_crc32);
+    SET_ARM_CRC32(av2_get_crc32c_rev_value, av2_get_crc32c_rev_value_c, av2_get_crc32c_rev_value_arm_crc32);
     SET_ONLY_C(avm_highbd_sad12x12, avm_highbd_sad12x12_c);
     SET_ONLY_C(avm_highbd_sad20x12, avm_highbd_sad20x12_c);
     SET_ONLY_C(avm_highbd_sad12x20, avm_highbd_sad12x20_c);
@@ -2124,7 +2139,7 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(inv_txfm, inv_txfm_c);
     SET_ONLY_C(av2_accumulate_wienerns_correlation, av2_accumulate_wienerns_correlation_c);
     SET_ONLY_C(avm_highbd_8_mse16x16, avm_highbd_8_mse16x16_c);
-    SET_ONLY_C(av2_tx_cache_hash, av2_tx_cache_hash_c);
+    SET_ARM_CRC32(av2_tx_cache_hash, av2_tx_cache_hash_c, av2_tx_cache_hash_arm_crc32);
     SET_ONLY_C(av2_fwd_cross_chroma_tx_block, av2_fwd_cross_chroma_tx_block_c);
     SET_ONLY_C(av2_highbd_block_error, av2_highbd_block_error_c);
     SET_ONLY_C(av2_dip_matrix_multiplication, av2_dip_matrix_multiplication_c);

@@ -75,6 +75,8 @@ uint64_t av2_tx_cache_hash_c(const int16_t* residual, int stride, int tx_w, int 
                              int dc_sign_ctx);
 uint64_t av2_tx_cache_hash_sse4_2(const int16_t* residual, int stride, int tx_w, int tx_h, int qindex, int txb_skip_ctx,
                                   int dc_sign_ctx);
+uint64_t    av2_tx_cache_hash_arm_crc32(const int16_t* residual, int stride, int tx_w, int tx_h, int qindex,
+                                        int txb_skip_ctx, int dc_sign_ctx);
 RTCD_EXTERN uint64_t (*av2_tx_cache_hash)(const int16_t* residual, int stride, int tx_w, int tx_h, int qindex,
                                           int txb_skip_ctx, int dc_sign_ctx);
 
@@ -413,9 +415,11 @@ RTCD_EXTERN void (*avm_highbd_sad4x32x4d)(const uint16_t* src_ptr, int src_strid
                                           int ref_stride, uint32_t* sad_array);
 uint32_t    av2_get_crc32c_value_c(void* crc_calculator, uint8_t* p, size_t len);
 uint32_t    av2_get_crc32c_value_sse4_2(void* crc_calculator, uint8_t* p, size_t len);
+uint32_t    av2_get_crc32c_value_arm_crc32(void* crc_calculator, uint8_t* p, size_t len);
 RTCD_EXTERN uint32_t (*av2_get_crc32c_value)(void* crc_calculator, uint8_t* p, size_t len);
 uint32_t    av2_get_crc32c_rev_value_c(void* crc_calculator, uint8_t* p, size_t len);
 uint32_t    av2_get_crc32c_rev_value_sse4_2(void* crc_calculator, uint8_t* p, size_t len);
+uint32_t    av2_get_crc32c_rev_value_arm_crc32(void* crc_calculator, uint8_t* p, size_t len);
 RTCD_EXTERN uint32_t (*av2_get_crc32c_rev_value)(void* crc_calculator, uint8_t* p, size_t len);
 
 unsigned int avm_highbd_sad12x12_avx2(const uint16_t* src_ptr, int src_stride, const uint16_t* ref_ptr, int ref_stride);
