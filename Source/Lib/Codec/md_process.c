@@ -523,7 +523,8 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
         SVT_MALLOC_ARRAY(ctx->dlk_rd_mi_save, mi_dim * mi_dim);
     }
     // MRLS scratch memory
-    ctx->mrl_recon_staged = false;
+    ctx->mrl_recon_staged   = false;
+    ctx->mrl_nbr_staged_hbd = -1;
     {
         const uint32_t mrl_w      = MRL_NBR_LUMA_DIM;
         const uint32_t mrl_h      = MRL_NBR_LUMA_DIM;

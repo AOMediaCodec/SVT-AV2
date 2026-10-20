@@ -5753,6 +5753,26 @@ static void inject_intra_bc_candidates(PictureControlSet* pcs, ModeDecisionConte
     }
 }
 
+// Inject the MRLS candidates (mrl_index != 0) of the default-reference-line candidate at base_idx
+void svt_av2_inject_mrl_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t base_idx,
+                                   uint32_t* cand_total_cnt) {
+    ModeDecisionCandidate* cand_array            = ctx->fast_cand_array;
+    const bool             is_4x4                = ctx->blk_geom->bwidth == 4 && ctx->blk_geom->bheight == 4;
+    const int              mrl_index_end         = ctx->mrls_ctrls.max_mrls_idx;
+    const bool             allow_multi_line_mrls = ctx->mrls_ctrls.allow_multi_line_mrls;
+    uint32_t               cand_cnt              = *cand_total_cnt;
+    for (int mrl_index = 1; mrl_index < mrl_index_end; mrl_index++) {
+        const int multi_line_end = (allow_multi_line_mrls && !is_4x4) ? 2 : 1;
+        for (int multi_line_mrl = 0; multi_line_mrl < multi_line_end; multi_line_mrl++) {
+            cand_array[cand_cnt]                     = cand_array[base_idx];
+            cand_array[cand_cnt].mbmi.mrl_index      = (uint8_t)mrl_index;
+            cand_array[cand_cnt].mbmi.multi_line_mrl = multi_line_mrl;
+            INC_MD_CAND_CNT(cand_cnt, pcs->ppcs->max_can_count);
+        }
+    }
+    *cand_total_cnt = cand_cnt;
+}
+
 static void inject_intra_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t* candidate_total_cnt) {
     uint32_t               cand_total_cnt = *candidate_total_cnt;
     ModeDecisionCandidate* cand_array     = ctx->fast_cand_array;
@@ -5839,20 +5859,9 @@ static void inject_intra_candidates(PictureControlSet* pcs, ModeDecisionContext*
         }
 
         // Inject MRLS candidates if enabled and valid for the current mode
-        if (ctx->mrls_ctrls.enabled && av2_is_directional_mode(mbmi.mode)) {
-            const bool     is_4x4                = ctx->blk_geom->bwidth == 4 && ctx->blk_geom->bheight == 4;
-            const int      mrl_index_end         = ctx->mrls_ctrls.max_mrls_idx;
-            const bool     allow_multi_line_mrls = ctx->mrls_ctrls.allow_multi_line_mrls;
-            const uint32_t mrl_base_idx          = cand_total_cnt - 1;
-            for (int mrl_index = 1; mrl_index < mrl_index_end; mrl_index++) {
-                const int multi_line_end = (allow_multi_line_mrls && !is_4x4) ? 2 : 1;
-                for (int multi_line_mrl = 0; multi_line_mrl < multi_line_end; multi_line_mrl++) {
-                    cand_array[cand_total_cnt]                     = cand_array[mrl_base_idx];
-                    cand_array[cand_total_cnt].mbmi.mrl_index      = (uint8_t)mrl_index;
-                    cand_array[cand_total_cnt].mbmi.multi_line_mrl = multi_line_mrl;
-                    INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
-                }
-            }
+        if (ctx->mrls_ctrls.enabled && av2_is_directional_mode(mbmi.mode) &&
+            mrl_injected_with_mode(&ctx->mrls_ctrls, mbmi.y_mode_idx)) {
+            svt_av2_inject_mrl_candidates(pcs, ctx, cand_total_cnt - 1, &cand_total_cnt);
         }
     }
 
@@ -6030,8 +6039,9 @@ void generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContext* ctx, 
             // Intra prediction
             if (cand->mbmi.palette_mode_info.palette_size[0] == 0 &&
                 cand->mbmi.use_intrabc[xd->tree_type == CHROMA_PART] == 0) {
-                cand->cand_class = CAND_CLASS_0;
-                ctx->md_stage_0_count[CAND_CLASS_0]++;
+                const CandClass cand_class = cand->mbmi.mrl_index ? CAND_CLASS_5 : CAND_CLASS_0;
+                cand->cand_class           = cand_class;
+                ctx->md_stage_0_count[cand_class]++;
             } else if (cand->mbmi.use_intrabc[xd->tree_type == CHROMA_PART] == 0) {
                 // Palette Prediction
                 cand->cand_class = CAND_CLASS_3;

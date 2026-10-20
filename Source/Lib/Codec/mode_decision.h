@@ -118,6 +118,8 @@ uint32_t     svt_aom_product_full_mode_decision(PictureControlSet* pcs, struct M
                                                 ModeDecisionCandidateBuffer** buffer_ptr_array,
                                                 uint32_t candidate_total_count, uint32_t* best_candidate_index_array);
 
+void svt_av2_inject_mrl_candidates(PictureControlSet* pcs, struct ModeDecisionContext* ctx, uint32_t base_idx,
+                                   uint32_t* cand_total_cnt);
 void generate_md_stage_0_cand(PictureControlSet* pcs, struct ModeDecisionContext* ctx,
                               const struct PC_TREE* const pc_tree, uint32_t* fast_candidate_total_count);
 
