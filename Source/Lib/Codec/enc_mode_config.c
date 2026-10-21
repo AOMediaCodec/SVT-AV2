@@ -3203,7 +3203,7 @@ void set_tip_ctrls(TipCtrls* ctrls, uint8_t tip_level) {
         ctrls->hole_fill          = 1;
         ctrls->newmv_search_range = 4;
         ctrls->tip_refinemv       = 1;
-        ctrls->output_early_term_margin = 20;
+        ctrls->output_early_term_margin = 0;
         ctrls->unit_memo                = 1;
         ctrls->part_breakout            = 1;
         break;
