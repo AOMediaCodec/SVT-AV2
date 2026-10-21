@@ -1422,7 +1422,6 @@ static bool calc_pred_masked_compound_8bit(PictureControlSet* pcs, ModeDecisionC
     PictureBufferDesc* const  src_pic = pcs->ppcs->enhanced_pic;
     const uint32_t            bwidth  = ctx->blk_geom->bwidth;
     const uint32_t            bheight = ctx->blk_geom->bheight;
-
     PictureBufferDesc* ref_pic_0 = svt_aom_get_ref_pic_buffer(pcs, cand->block_mi.ref_frame[0]);
     PictureBufferDesc* ref_pic_1 = svt_aom_get_ref_pic_buffer(pcs, cand->block_mi.ref_frame[1]);
     if (!ref_pic_0 || !ref_pic_1) {
@@ -1500,7 +1499,7 @@ bool svt_aom_calc_pred_masked_compound(PictureControlSet* pcs, ModeDecisionConte
     const uint32_t     bheight = ctx->blk_geom->bheight;
 
     // 10-bit always stays on the avm 16-bit path: its references only exist as 16-bit pictures.
-    ctx->cmp_search_8bit = ctx->inter_comp_ctrls.use_8bit_search && xd->bd == SVT_EIGHT_BIT;
+    ctx->cmp_search_8bit = ctx->inter_comp_ctrls.use_8bit_search && xd->bd == SVT_EIGHT_BIT && bwidth <= 128;
     if (ctx->cmp_search_8bit) {
         return calc_pred_masked_compound_8bit(pcs, ctx, cand);
     }

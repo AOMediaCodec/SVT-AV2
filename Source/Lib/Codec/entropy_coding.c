@@ -1626,7 +1626,7 @@ int svt_av2_get_txb_blocks(MACROBLOCKD* xd, const MB_MODE_INFO* mbmi, int plane,
                     for (int blk_row = row >> ss_y; blk_row < unit_height; blk_row += bkh) {
                         for (int blk_col = col >> ss_x; blk_col < unit_width; blk_col += bkw) {
                             if (blk_row < max_blocks_high && blk_col < max_blocks_wide) {
-                                const int index = av2_get_txb_size_index(plane_bsize, blk_row, blk_col);
+                                const int               index = av2_get_txb_size_index(plane_bsize, blk_row, blk_col);
                                 const TX_PARTITION_TYPE partition = plane ? TX_PARTITION_NONE
                                                                           : mbmi->tx_partition_type[index];
                                 if (partition == TX_PARTITION_NONE) {

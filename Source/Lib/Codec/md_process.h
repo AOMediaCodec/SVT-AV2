@@ -124,6 +124,9 @@ typedef struct InterCompCtrls {
     bool fast_wedge_sign;
     // Data path of the mask search. false: always the avm 16-bit path. true: on an
     // 8-bit encode. 10-bit always uses the avm 16-bit path.
+    // Not supported for blocks wider than 128 (256x128, 256x256): the 8-bit path predicts through
+    // the AV1 convolve kernels, whose taps are selected on the width and stop at 128. Those blocks
+    // fall back to the avm 16-bit path even when this is set.
     bool use_8bit_search;
 #if !CONFIG_REMOVE_DIST_WTD_COMP
     // no distance for symteric refs
