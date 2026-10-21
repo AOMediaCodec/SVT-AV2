@@ -4258,7 +4258,10 @@ static void copy_api_from_app(SequenceControlSet* scs, SvtAv2EncConfiguration* c
     // Force screen-content detection OFF when allintra
     const bool allintra = scs->allintra;
     const bool rtc      = scs->static_config.rtc;
-    if (allintra) {
+    if (config_struct->screen_content_mode > 2) {
+        // Keep the invalid value so that svt_av2_verify_settings() rejects it
+        scs->static_config.screen_content_mode = config_struct->screen_content_mode;
+    } else if (allintra) {
         if (config_struct->screen_content_mode <= 1) {
             scs->static_config.screen_content_mode = config_struct->screen_content_mode;
         } else if (scs->static_config.enc_mode <= ENC_M7) {
