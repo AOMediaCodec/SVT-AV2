@@ -888,7 +888,7 @@ static void encode_block(ModeDecisionContext* md_ctx, int plane, int block, int 
     l = &args->tl[blk_row];
 
 
-    if (plane == PLANE_TYPE_Y && mbmi->skip_mode != 1 && !md_ctx->mds_do_txs) {
+    if (plane == PLANE_TYPE_Y && mbmi->skip_mode != 1 && !md_ctx->mds_txs_ctrls.enabled) {
         const int use_trellis_search = is_trellis_used(args->enable_optimize_b, dry_run);
         if (!md_ctx->mds_do_txt) {
             xd->enable_ist                                              = 0;
@@ -906,6 +906,7 @@ static void encode_block(ModeDecisionContext* md_ctx, int plane, int block, int 
                 mbmi->fsc_mode[xd->tree_type == CHROMA_PART] && cm->seq_params.enable_fsc);
             RD_STATS tx_rd_stats;
             int      coeffs_available = 0;
+            x->txfm_search_params.svt_force_dct_luma = !md_ctx->mds_do_txt;
             search_tx_type(cm,
                            x,
                            plane,
@@ -1418,7 +1419,7 @@ void av2_encode_sb(ModeDecisionContext* md_ctx, AV2_COMMON* cm, MACROBLOCK* x, B
     arg.ta = ctx.ta[plane];
     arg.tl = ctx.tl[plane];
 
-    if (md_ctx->mds_do_txs && plane == 0) {
+    if (md_ctx->mds_txs_ctrls.enabled && plane == 0) {
         assert(cm->features.tx_mode == TX_MODE_SELECT);
         RD_STATS rd_stats_txs;
         int64_t  ref_best_rd = INT64_MAX; // no RD budget cutoff during encode
@@ -1428,15 +1429,12 @@ void av2_encode_sb(ModeDecisionContext* md_ctx, AV2_COMMON* cm, MACROBLOCK* x, B
         txfm_params->tx_size_search_method = 0;
         txfm_params->skip_txfm_level       = 0;
         // The tx_search API has no ModeDecisionContext: carry the stage's TXT/RDOQ/TXS controls.
-        txfm_params->svt_force_dct_luma                         = !md_ctx->mds_do_txt;
-        txfm_params->svt_skip_trellis                           = !md_ctx->mds_do_rdoq;
-        txfm_params->svt_restrict_tx_partition_type_search      = md_ctx->txs_ctrls.restrict_tx_partition_type_search;
-        txfm_params->svt_txb_split_cap                          = md_ctx->txs_ctrls.txb_split_cap;
-        txfm_params->svt_prune_inter_tx_part_rd_eval            = md_ctx->txs_ctrls.prune_inter_tx_part_rd_eval;
-        txfm_params->svt_prune_tx_part_stationarity             = md_ctx->txs_ctrls.prune_tx_part_stationarity;
-        txfm_params->svt_adaptive_tx_partition_type_search_idx  = md_ctx->txs_ctrls.adaptive_tx_partition_type_search_idx;
-        txfm_params->svt_txs_ref_best_rd                        = md_ctx->txs_ref_best_rd;
-        txfm_params->svt_disable_multiway_tx_part_in_rough_mode = md_ctx->mds_disable_multiway_tx_part;
+        txfm_params->mds_txs_ctrls  = md_ctx->mds_txs_ctrls;
+        txfm_params->svt_force_dct_luma = !md_ctx->mds_do_txt;
+        txfm_params->svt_skip_trellis   = !md_ctx->mds_do_rdoq;
+        txfm_params->svt_txs_ref_best_rd = md_ctx->txs_ref_best_rd;
+
+        txfm_params->mds_txs_ctrls.disable_multiway_tx_part_in_rough_mode = md_ctx->mds_disable_multiway_tx_part;
         if (!md_ctx->mds_do_txt)
             xd->enable_ist = 0;
 
@@ -1446,16 +1444,6 @@ void av2_encode_sb(ModeDecisionContext* md_ctx, AV2_COMMON* cm, MACROBLOCK* x, B
 
         // perform the txs search
         av2_pick_recursive_tx_size_type_yrd(cm, x, &rd_stats_txs, plane_bsize, 0, ref_best_rd);
-
-        txfm_params->svt_force_dct_luma                         = 0;
-        txfm_params->svt_skip_trellis                           = 0;
-        txfm_params->svt_restrict_tx_partition_type_search      = 0;
-        txfm_params->svt_txb_split_cap                          = 0;
-        txfm_params->svt_prune_inter_tx_part_rd_eval            = 0;
-        txfm_params->svt_prune_tx_part_stationarity             = 0;
-        txfm_params->svt_adaptive_tx_partition_type_search_idx  = 0;
-        txfm_params->svt_txs_ref_best_rd                        = INT64_MAX;
-        txfm_params->svt_disable_multiway_tx_part_in_rough_mode = 0;
     }
 
     const int lossless = xd->lossless[mbmi->segment_id];
@@ -1604,6 +1592,8 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
                 mbmi->fsc_mode[xd->tree_type == CHROMA_PART] && cm->seq_params.enable_fsc);
             RD_STATS tx_rd_stats;
             int      coeffs_available = 0;
+
+            x->txfm_search_params.svt_force_dct_luma = !md_ctx->mds_do_txt;
             search_tx_type(cm,
                            x,
                            plane,
@@ -1866,43 +1856,39 @@ void av2_encode_intra_block_plane(ModeDecisionContext* md_ctx, const AV2_COMMON*
             (size_t)INTRA_WIN_ORIGIN_Y * md_ctx->intra_win_stride + INTRA_WIN_ORIGIN_X;
 
         // Pick the TX partition of the luma: the RD search when intra TXS is on, else TX_PARTITION_NONE.
-        if (md_ctx->mds_do_intra_txs && intra_txs_allowed(cm, xd) &&
+        if (md_ctx->mds_txs_ctrls.intra_enabled && intra_txs_allowed(cm, xd) &&
             !coding_block_disallows_tx_partitioning(mbmi->sb_type[PLANE_TYPE_Y])) {
             TxfmSearchParams* txfm_params      = &x->txfm_search_params;
             txfm_params->tx_mode_search_type   = TX_MODE_SELECT;
             txfm_params->tx_size_search_method = 0;
             txfm_params->skip_txfm_level       = 0;
-            txfm_params->svt_force_dct_luma                         = !md_ctx->mds_do_txt;
-            txfm_params->svt_skip_trellis                           = !md_ctx->mds_do_rdoq;
-            txfm_params->svt_restrict_tx_partition_type_search      = md_ctx->txs_ctrls.intra_restrict_tx_partition_type_search;
+            txfm_params->mds_txs_ctrls  = md_ctx->mds_txs_ctrls;
+            txfm_params->svt_force_dct_luma = !md_ctx->mds_do_txt;
+            txfm_params->svt_skip_trellis   = !md_ctx->mds_do_rdoq;
+
+            txfm_params->mds_txs_ctrls.restrict_tx_partition_type_search =
+                md_ctx->mds_txs_ctrls.intra_restrict_tx_partition_type_search;
             // Rough mode: the first MD stage running the intra TXS search
             const bool intra_txs_rough_stage = md_ctx->md_stage < MD_STAGE_3 || !md_ctx->perform_mds1 ||
                 md_ctx->bypass_md_stage_2;
-            txfm_params->svt_disable_multiway_tx_part_in_rough_mode =
+            txfm_params->mds_txs_ctrls.disable_multiway_tx_part_in_rough_mode =
                 (intra_txs_rough_stage && !frame_is_intra_only(cm))
-                ? md_ctx->txs_ctrls.intra_disable_multiway_tx_part
+                ? md_ctx->mds_txs_ctrls.intra_disable_multiway_tx_part
                 : 0;
-            if (intra_txs_rough_stage && md_ctx->txs_ctrls.intra_dry_pass_tx_part_cap) {
-                txfm_params->svt_disable_multiway_tx_part_in_rough_mode = 2; // NONE/SPLIT only
+            if (intra_txs_rough_stage && md_ctx->mds_txs_ctrls.intra_dry_pass_tx_part_cap) {
+                txfm_params->mds_txs_ctrls.disable_multiway_tx_part_in_rough_mode = 2; // NONE/SPLIT only
             }
             txfm_params->svt_intra_win_buf                          = win_org;
             txfm_params->svt_intra_win_stride                       = (int)md_ctx->intra_win_stride;
             if (!md_ctx->mds_do_txt) {
                 x->e_mbd.enable_ist = 0;
             }
-            x->prune_tx_partition = md_ctx->txs_ctrls.intra_prune_tx_part_rd_eval;
+            x->prune_tx_partition = md_ctx->mds_txs_ctrls.intra_prune_tx_part_rd_eval;
 
             RD_STATS rd_stats_txs;
             svt_av2_pick_intra_tx_partition(cm, x, &rd_stats_txs, plane_bsize, INT64_MAX);
             // Every sub-TX's transform type is now in xd->tx_type_map; stop the per-TX callback re-searching it.
             arg.txs_searched = 1;
-
-            txfm_params->svt_force_dct_luma                         = 0;
-            txfm_params->svt_skip_trellis                           = 0;
-            txfm_params->svt_restrict_tx_partition_type_search      = 0;
-            txfm_params->svt_disable_multiway_tx_part_in_rough_mode = 0;
-            txfm_params->svt_intra_win_buf                          = NULL;
-            txfm_params->svt_intra_win_stride                       = 0;
         } else {
             mbmi->tx_partition_type[0] = TX_PARTITION_NONE;
         }
@@ -1959,10 +1945,6 @@ void av2_encode_intra_block_plane(ModeDecisionContext* md_ctx, const AV2_COMMON*
                     }
                 }
             }
-        }
-        if (coding_block_disallows_tx_partitioning(mbmi->sb_type[PLANE_TYPE_Y])) {
-            x->txfm_search_params.svt_force_dct_luma = 0;
-            x->txfm_search_params.svt_skip_trellis   = 0;
         }
         // Put the reconstruction back to the pd->dst cand buffer.
         if (win_dst) {

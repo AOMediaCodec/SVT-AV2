@@ -2097,13 +2097,16 @@ void chroma_complexity_check_pred(ModeDecisionContext* ctx, ModeDecisionCandidat
     }
 }
 
-// Reset the TXS costs tracked over the candidates of an MD stage
-static void init_txs_stage_history(ModeDecisionContext* ctx) {
-    ctx->txs_best_full_cost = UINT64_MAX;
-    if (ctx->txs_ctrls.enabled && ctx->txs_ctrls.prune_inter_tx_part_rd_eval) {
+// Reset the TXS costs tracked over the candidates of an MD stage. best_full_cost seeds the TXS
+// budget of the stage: pass the best cost of a previous stage when it is a valid upper bound for
+// this stage, UINT64_MAX otherwise (no budget until the first candidate of the stage is costed)
+static void init_txs_stage_history(ModeDecisionContext* ctx, uint64_t best_full_cost) {
+    ctx->txs_best_full_cost = best_full_cost;
+    // Reset whenever the search can run: the top-N pruning may be enabled by an MD stage only
+    if (ctx->txs_ctrls.enabled) {
         svt_av2_init_top_tx_part_rd_inter(ctx->av2x, ctx->blk_geom->bsize);
     }
-    if (ctx->txs_ctrls.intra_enabled && ctx->txs_ctrls.intra_prune_tx_part_rd_eval) {
+    if (ctx->txs_ctrls.intra_enabled) {
         for (int i = 0; i < TOP_TX_PART_COUNT; i++) {
             ctx->av2x->top_tx_part_rd[i] = INT64_MAX;
         }
@@ -2115,31 +2118,90 @@ static INLINE void update_txs_best_full_cost(ModeDecisionContext* ctx, ModeDecis
     ctx->txs_best_full_cost = MIN(ctx->txs_best_full_cost, *cand_bf->full_cost);
 }
 
-static INLINE bool get_mds_do_intra_txs(PictureControlSet* pcs, ModeDecisionContext* ctx) {
-    if (!ctx->txs_ctrls.intra_enabled) {
-        return false;
+// Fast TXS settings of the early MD stages, on top of the signals derived for the last stage
+// Keep the more aggressive of the fast setting and the derived one, so that an early MD stage never
+// searches more than the last stage. hi: higher is more aggressive. lo: lower is more aggressive,
+// with 0 off
+static INLINE uint8_t fast_txs_hi(uint8_t fast, uint8_t derived) { return MAX(fast, derived); }
+static INLINE uint8_t fast_txs_lo(uint8_t fast, uint8_t derived) { return derived ? MIN(fast, derived) : fast; }
+
+static INLINE void apply_fast_txs_settings(ModeDecisionContext* ctx) {
+    TxsControls* ctrls = &ctx->mds_txs_ctrls;
+
+    if (is_intra_class(ctx->target_class)) {
+        const int8_t intra_level = ctx->txs_ctrls.early_mds_intra_level;
+        if (intra_level < 0) {
+            return;
+        }
+        if (intra_level == 0) {
+            ctrls->intra_enabled = 0;
+            return;
+        }
+        if (intra_level >= 1) {
+            // Test the other TX partitions only if the NONE cost is among the 1 best
+            ctrls->intra_prune_tx_part_rd_eval = fast_txs_lo(1, ctrls->intra_prune_tx_part_rd_eval);
+        }
+        if (intra_level >= 2) {
+            // NONE/SPLIT/HORZ/VERT only
+            ctrls->intra_disable_multiway_tx_part = fast_txs_hi(1, ctrls->intra_disable_multiway_tx_part);
+        }
+        if (intra_level >= 3) {
+            // Skip the 4-way/5-way partitions unless HORZ/VERT is the best so far
+            ctrls->intra_restrict_tx_partition_type_search = fast_txs_hi(
+                2, ctrls->intra_restrict_tx_partition_type_search);
+        }
+        return;
     }
-    // Use the largest TX size for blocks of 16x16 and smaller in inter frames
-    const BLOCK_SIZE bsize = ctx->blk_geom->bsize;
-    if (ctx->txs_ctrls.intra_largest_tx_size_for_small_bsize && pcs->slice_type != I_SLICE &&
-        block_size_wide[bsize] <= 16 && block_size_high[bsize] <= 16) {
-        return false;
+
+    const int8_t inter_level = ctx->txs_ctrls.early_mds_inter_level;
+    if (inter_level < 0) {
+        return;
     }
-    return true;
+    if (inter_level == 0) {
+        ctrls->enabled = 0;
+        return;
+    }
+    if (inter_level >= 1) {
+        // Exit once the NONE cost is above the best cost of the block, and skip the TX partitions
+        // that split a flat direction
+        ctrls->adaptive_tx_partition_type_search_idx = fast_txs_hi(
+            5, ctrls->adaptive_tx_partition_type_search_idx);
+        ctrls->prune_tx_part_stationarity = fast_txs_lo(2, ctrls->prune_tx_part_stationarity);
+    }
+    if (inter_level >= 2) {
+        // Test the other TX partitions only if the NONE cost is among the 1 best
+        ctrls->prune_inter_tx_part_rd_eval = fast_txs_lo(1, ctrls->prune_inter_tx_part_rd_eval);
+    }
+    if (inter_level >= 3) {
+        // Skip the 4-way/5-way partitions unless HORZ/VERT is the best so far
+        ctrls->restrict_tx_partition_type_search = fast_txs_hi(2, ctrls->restrict_tx_partition_type_search);
+    }
 }
 
-// Return true if TXS is performed for the current block
-static INLINE bool get_mds_do_txs(PictureControlSet* pcs, ModeDecisionContext* ctx) {
-    if (!ctx->txs_ctrls.enabled) {
-        return false;
-    }
+// Set the TXS signals of the current MD stage from the derived signals and the current block
+static INLINE void set_mds_txs_ctrls(PictureControlSet* pcs, ModeDecisionContext* ctx) {
+    ctx->mds_txs_ctrls = ctx->txs_ctrls;
+
     // Use the largest TX size for blocks of 16x16 and smaller in inter frames
     const BLOCK_SIZE bsize = ctx->blk_geom->bsize;
-    if (ctx->txs_ctrls.use_largest_tx_size_for_small_bsize && pcs->slice_type != I_SLICE &&
-        block_size_wide[bsize] <= 16 && block_size_high[bsize] <= 16) {
-        return false;
+    if (pcs->slice_type != I_SLICE && block_size_wide[bsize] <= 16 && block_size_high[bsize] <= 16) {
+        if (ctx->mds_txs_ctrls.use_largest_tx_size_for_small_bsize) {
+            ctx->mds_txs_ctrls.enabled = 0;
+        }
+        if (ctx->mds_txs_ctrls.intra_largest_tx_size_for_small_bsize) {
+            ctx->mds_txs_ctrls.intra_enabled = 0;
+        }
     }
-    return true;
+
+    // The early MD stages run with the fast settings
+    if (ctx->md_stage < MD_STAGE_3) {
+        apply_fast_txs_settings(ctx);
+    }
+}
+
+// No TXS in this MD stage. Zeroed, so that no shortcut of a previous stage is left behind
+static INLINE void disable_mds_txs(ModeDecisionContext* ctx) {
+    memset(&ctx->mds_txs_ctrls, 0, sizeof(ctx->mds_txs_ctrls));
 }
 
 static void md_stage_1(PictureControlSet* pcs, ModeDecisionContext* ctx, PictureBufferDesc* input_pic,
@@ -2150,12 +2212,9 @@ static void md_stage_1(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
     ModeDecisionCandidateBuffer** cand_bf_ptr_array = &(ctx->cand_bf_ptr_array[0]);
 
     // Set MD Staging full_loop_core settings
-    ctx->mds_do_txs        = get_mds_do_txs(pcs, ctx);
-    ctx->mds_do_intra_txs  = false;
+    disable_mds_txs(ctx);
     ctx->mds_reuse_tx_part = false;
     ctx->mds_do_txt        = false;
-    // Rough mode: restrict the multiway TX partitions
-    ctx->mds_disable_multiway_tx_part = ctx->txs_ctrls.disable_multiway_tx_part_in_rough_mode;
 
     ctx->mds_do_spatial_sse       = ctx->spatial_sse_ctrls.level <= SSSE_MDS1;
     ctx->mds_fast_coeff_est_level = 1;
@@ -2167,7 +2226,6 @@ static void md_stage_1(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
         const uint32_t               cand_bf_index = ctx->cand_buff_indices[ctx->target_class][cand_cnt];
         ModeDecisionCandidateBuffer* cand_bf       = cand_bf_ptr_array[cand_bf_index];
         av2_full_loop_core(pcs, ctx, cand_bf, input_pic, loc);
-        update_txs_best_full_cost(ctx, cand_bf);
     }
 }
 
@@ -2181,17 +2239,18 @@ static void md_stage_2(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
     // If IFS is set to MDS1, but MDS1 is bypassed, perform IFS in MDS2 instead. Note if ctx->perform_mds1 is false, MDS2 is also skipped
     ctx->mds_do_ifs         = (ctx->ifs_ctrls.level == IFS_MDS2 ||
                                (ctx->ifs_ctrls.level == IFS_MDS1 && (!ctx->perform_mds1 || ctx->bypass_md_stage_1)));
-    ctx->mds_do_txs         = get_mds_do_txs(pcs, ctx);
-    ctx->mds_do_intra_txs   = get_mds_do_intra_txs(pcs, ctx);
+    set_mds_txs_ctrls(pcs, ctx);
     ctx->mds_reuse_tx_part  = false;
+    ctx->mds_do_txt         = false;
     ctx->mds_do_rdoq        = false;
     ctx->mds_do_tcq         = false;
     ctx->mds_do_spatial_sse = ctx->spatial_sse_ctrls.level <= SSSE_MDS2;
     // Rough mode: restrict the multiway TX partitions
-    ctx->mds_disable_multiway_tx_part = ctx->txs_ctrls.disable_multiway_tx_part_in_rough_mode;
-    // If MDS2 is the first MD stage to use spatial SSE, we must test every candidate (typically
-    // inter candidates are skipped in MDS2 because the features are the same as those used in MDS1.
-    const bool first_ssse_mds     = ctx->spatial_sse_ctrls.level == SSSE_MDS2;
+    ctx->mds_disable_multiway_tx_part = ctx->mds_txs_ctrls.disable_multiway_tx_part_in_rough_mode;
+    // A candidate only needs to be recomputed if MDS2 uses a feature MDS1 did not
+    const bool redo_inter = ctx->spatial_sse_ctrls.level == SSSE_MDS2 || ctx->mds_do_ifs ||
+        ctx->mds_txs_ctrls.enabled;
+    const bool redo_intra = ctx->spatial_sse_ctrls.level == SSSE_MDS2 || ctx->mds_txs_ctrls.intra_enabled;
     ctx->mds_fast_coeff_est_level = 1;
     ctx->mds_do_chroma            = false;
     // Set MD Staging full_loop_core settings
@@ -2199,16 +2258,9 @@ static void md_stage_2(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
         uint32_t                     cand_bf_idx = ctx->cand_buff_indices[ctx->target_class][cand_cnt];
         ModeDecisionCandidateBuffer* cand_bf     = cand_bf_ptr_array[cand_bf_idx];
         ModeDecisionCandidate*       cand        = cand_bf->cand;
-        // There is no difference between MDS1/MDS2 for inter candidates, so no need to recompute.
-        // If spatial SSE is used in MDS2 (but not MDS1) we must check all candidates, otherwise the inter vs. intra cost
-        // will be inaccurate. If IFS is performed in MDS2, we much test all inter candidates.
-        if (SV1_is_inter_mode(cand->block_mi.mode) && !ctx->mds_do_ifs && !first_ssse_mds) {
+        if (SV1_is_inter_mode(cand->block_mi.mode) ? !redo_inter : !redo_intra) {
             continue;
         }
-        ctx->mds_do_txt = svt_av2_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) ? 0
-            : is_intra_mode(cand->block_mi.mode)                                     ? ctx->txt_ctrls.enabled
-                                                                                     : 0;
-
         av2_full_loop_core(pcs, ctx, cand_bf, input_pic, loc);
         update_txs_best_full_cost(ctx, cand_bf);
     }
@@ -2253,13 +2305,12 @@ static void md_stage_3(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
                                (ctx->ifs_ctrls.level == IFS_MDS1 &&
                                 (!ctx->perform_mds1 || (ctx->bypass_md_stage_1 && ctx->bypass_md_stage_2))) ||
                                (ctx->ifs_ctrls.level == IFS_MDS2 && (!ctx->perform_mds1 || ctx->bypass_md_stage_2)));
-    ctx->mds_do_txs         = get_mds_do_txs(pcs, ctx);
-    ctx->mds_do_intra_txs   = get_mds_do_intra_txs(pcs, ctx);
+    set_mds_txs_ctrls(pcs, ctx);
     ctx->mds_do_rdoq = svt_av2_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) ? false : ctx->rdoq_ctrls.enabled;
     // TCQ is only used when RDOQ is enabled
     ctx->mds_do_tcq = ctx->mds_do_rdoq && ctx->tcq_ctrls.enabled;
     // Encode the inter candidates with the TX partition of the rough MD stage instead of re-searching it
-    ctx->mds_reuse_tx_part = ctx->txs_ctrls.bypass_mds3_txs_search;
+    ctx->mds_reuse_tx_part = ctx->mds_txs_ctrls.bypass_mds3_txs_search;
     // Full TXS search: all TX partitions
     ctx->mds_disable_multiway_tx_part = 0;
 
@@ -2420,7 +2471,7 @@ static void search_best_mds3_uv_mode(PictureControlSet* pcs, PictureBufferDesc* 
     }
     uv_mode_total_count = uv_mode_total_count - start_fast_buffer_index;
 
-    ctx->mds_do_txs               = false;
+    disable_mds_txs(ctx);
     ctx->mds_reuse_tx_part        = false;
     ctx->mds_do_rdoq              = true;
     ctx->mds_do_spatial_sse       = ctx->spatial_sse_ctrls.level <= SSSE_MDS3;
@@ -2635,7 +2686,7 @@ static void search_best_independent_uv_mode(PictureControlSet* pcs, PictureBuffe
     uv_mode_total_count = uv_mode_total_count - start_fast_buffer_index;
 
     // Prepare fast-loop search settings
-    ctx->mds_do_txs               = false;
+    disable_mds_txs(ctx);
     ctx->mds_reuse_tx_part        = false;
     ctx->mds_do_rdoq              = true;
     ctx->mds_do_spatial_sse       = ctx->spatial_sse_ctrls.level <= SSSE_MDS3;
@@ -3657,7 +3708,6 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
         best_md_stage_cost = (uint64_t)~0;
     }
     ctx->md_stage = MD_STAGE_1;
-    init_txs_stage_history(ctx);
     for (cand_class_it = CAND_CLASS_0; cand_class_it < CAND_CLASS_TOTAL; cand_class_it++) {
         //number of next level candidates could not exceed number of curr level candidates
         ctx->md_stage_2_count[cand_class_it] = MIN(ctx->md_stage_1_count[cand_class_it],
@@ -3691,14 +3741,18 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
         post_mds1_nic_pruning(pcs, ctx, best_md_stage_cost);
     }
     // 2nd Full-Loop
+    ctx->md_stage = MD_STAGE_2;
+    // Seed the MDS2 TXS budget with the MDS1 best cost so the first MDS2 candidates are pruned too.
+    // MDS1 and MDS2 cost the same components, and MDS1 is TXS/TXT-blind, so the MDS1 cost is an
+    // upper bound for MDS2. Not true if MDS2 is the first stage to use spatial SSE: the distortions
+    // would come from different domains and the budget could be too tight.
+    init_txs_stage_history(ctx, ctx->spatial_sse_ctrls.level == SSSE_MDS2 ? UINT64_MAX : best_md_stage_cost);
     // If MDS2 is bypassed, don't update the best MD stage cost because the cost will be used in
     // the post-mds2 pruning, which relies on the cost.  Pruning is done on the full_cost, which
     // is available from MDS1 even in MDS2 is bypassed.
     if (ctx->bypass_md_stage_2 == false) {
         best_md_stage_cost = (uint64_t)~0;
     }
-    ctx->md_stage = MD_STAGE_2;
-    init_txs_stage_history(ctx);
     for (cand_class_it = CAND_CLASS_0; cand_class_it < CAND_CLASS_TOTAL; cand_class_it++) {
         //number of next level candidates could not exceed number of curr level candidates
         ctx->md_stage_3_count[cand_class_it] = MIN(ctx->md_stage_2_count[cand_class_it],
@@ -3784,7 +3838,9 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     //    SVT_LOG("");
     //}
 
-    init_txs_stage_history(ctx);
+    // MDS3 adds the chroma cost, so the MDS2 best cost is a lower bound for MDS3, not an upper
+    // bound: it cannot seed the TXS budget
+    init_txs_stage_history(ctx, UINT64_MAX);
     md_stage_3(pcs, ctx, input_pic, &loc, ctx->md_stage_3_total_count);
 
     // Full Mode Decision (choose the best mode)
@@ -3850,8 +3906,7 @@ static void md_encode_chroma_block(PictureControlSet* pcs, ModeDecisionContext* 
     }
     const bool lossless               = svt_av2_is_lossless_segment(pcs, blk_ptr->segment_id);
     ctx->mds_do_ifs                   = false;
-    ctx->mds_do_txs                   = false;
-    ctx->mds_do_intra_txs             = false;
+    disable_mds_txs(ctx);
     ctx->mds_do_rdoq                  = lossless ? false : ctx->rdoq_ctrls.enabled;
     ctx->mds_do_tcq                   = ctx->mds_do_rdoq && ctx->tcq_ctrls.enabled;
     ctx->mds_reuse_tx_part            = false;

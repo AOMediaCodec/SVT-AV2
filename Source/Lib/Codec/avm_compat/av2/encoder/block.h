@@ -21,6 +21,7 @@
 #include "../common/blockd.h"
 #include "av2/encoder/enc_enums.h"
 #include "av2/encoder/tx_cache.h"
+#include "definitions.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -118,19 +119,14 @@ typedef struct TxfmSearchParams {
     TX_MODE tx_mode_search_type;
     int     tx_size_search_method;
     int     skip_txfm_level;
-    // SVT: MD-stage controls for the TXS search, which has no ModeDecisionContext.
-    int svt_force_dct_luma; // luma TXT search off (mds_do_txt == 0): DCT_DCT only
-    int svt_skip_trellis; // RDOQ off (mds_do_rdoq == 0)
-    int     svt_restrict_tx_partition_type_search; // TxsControls.restrict_tx_partition_type_search
-    int     svt_txb_split_cap; // TxsControls.txb_split_cap
-    int     svt_prune_inter_tx_part_rd_eval; // TxsControls.prune_inter_tx_part_rd_eval
-    int     svt_prune_tx_part_stationarity; // TxsControls.prune_tx_part_stationarity
-    int     svt_adaptive_tx_partition_type_search_idx; // TxsControls.adaptive_tx_partition_type_search_idx
-    int     svt_disable_multiway_tx_part_in_rough_mode; // TxsControls.disable_multiway_tx_part_in_rough_mode
-    uint16_t* svt_intra_win_buf;
-    int       svt_intra_win_stride;
-    int64_t svt_txs_ref_best_rd; // TXS budget of the block (INT64_MAX: none)
-    int64_t svt_tx_part_ref_rd; // TXS budget left for the current TX block
+
+    TxsControls mds_txs_ctrls;
+    int         svt_force_dct_luma; // luma TXT search off (mds_do_txt == 0): DCT_DCT only
+    int         svt_skip_trellis; // RDOQ off (mds_do_rdoq == 0)
+    uint16_t*   svt_intra_win_buf;
+    int         svt_intra_win_stride;
+    int64_t     svt_txs_ref_best_rd; // ref_best_rd of the block (INT64_MAX: none)
+    int64_t     svt_tx_part_ref_rd; // ref_best_rd left for the current TX block
 } TxfmSearchParams;
 
 typedef struct TxfmSearchInfo {
@@ -1086,16 +1082,11 @@ typedef struct macroblock {
     // SVT integration hook: per-plane coefficient rate accumulated by RDOQ
     // (av2_encode_block_intra), read by av2_full_loop_core (tx_loop.c).
     int svt_rdoq_rate[MAX_MB_PLANE];
-    bool svt_txt_skip_tx_search;
-    bool svt_txt_eob_adapt_skip_tx_search;
-    int  svt_txt_skip_tx_search_max_eob;
-    bool svt_txt_prune_ist_stx_zero_eob;
-    bool svt_txt_intra_idtx_off;
-    bool    txt_skip_pixel_dist_calc_using_tx_dist;
-    int     svt_txt_use_tx_result_cache_qidx_th;
-    bool    svt_txt_prune_tx_rd_eval_sec_tx_sse;
-    int  svt_tcq_dead_zoning_q_th;
-    bool    svt_cctx_enabled; // CctxControls.enabled: the CCTX type search runs only when set
+
+    // SVT: the TXT and TCQ controls of the current MD stage
+    TxtControls txt_ctrls;
+    TcqCtrls    tcq_ctrls;
+    bool        svt_cctx_enabled; // CctxControls.enabled: the CCTX type search runs only when set
     TxCache tx_result_cache; // superblock-scoped transform result cache, see tx_cache.h
     // SVT integration hook: search_cctx_type (tx_search.c) leaves the winning
     // cross-chroma transform type's quantized coefficients in x->plane[U/V].qcoeff

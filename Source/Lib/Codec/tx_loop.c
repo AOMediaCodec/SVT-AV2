@@ -1556,16 +1556,9 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
         }
     }
     memset(x->svt_rdoq_rate, 0, sizeof(x->svt_rdoq_rate));
-    x->svt_txt_skip_tx_search           = ctx->txt_ctrls.skip_tx_search;
-    x->svt_txt_eob_adapt_skip_tx_search = ctx->txt_ctrls.eob_adapt_skip_tx_search;
-    x->svt_txt_skip_tx_search_max_eob   = ctx->txt_ctrls.skip_tx_search_max_eob;
-    x->svt_txt_prune_ist_stx_zero_eob   = ctx->txt_ctrls.prune_ist_stx_zero_eob;
-    x->svt_txt_intra_idtx_off           = ctx->txt_ctrls.intra_idtx_off;
-    x->txt_skip_pixel_dist_calc_using_tx_dist = ctx->txt_ctrls.skip_pixel_dist_calc_using_tx_dist;
-    x->svt_txt_use_tx_result_cache_qidx_th = ctx->txt_ctrls.use_tx_result_cache_qidx_th;
-    x->svt_txt_prune_tx_rd_eval_sec_tx_sse    = ctx->txt_ctrls.prune_tx_rd_eval_sec_tx_sse;
-    x->svt_tcq_dead_zoning_q_th         = ctx->tcq_ctrls.dead_zoning_q_th;
-    x->svt_cctx_enabled                       = ctx->cctx_ctrls.enabled;
+    x->txt_ctrls        = ctx->txt_ctrls;
+    x->tcq_ctrls        = ctx->tcq_ctrls;
+    x->svt_cctx_enabled = ctx->cctx_ctrls.enabled;
 #endif
 
     {
@@ -1594,9 +1587,9 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
 
         // TXS budget: the best full cost of the MD stage minus the mode cost of this candidate
         ctx->txs_ref_best_rd = INT64_MAX;
-        if (ctx->mds_do_txs &&
-            (ctx->txs_ctrls.adaptive_tx_partition_type_search_idx ||
-             ctx->txs_ctrls.model_based_prune_tx_search_level) &&
+        if (ctx->mds_txs_ctrls.enabled &&
+            (ctx->mds_txs_ctrls.adaptive_tx_partition_type_search_idx ||
+             ctx->mds_txs_ctrls.model_based_prune_tx_search_level) &&
             ctx->txs_best_full_cost != UINT64_MAX) {
             const int64_t best_rd = (int64_t)MIN(ctx->txs_best_full_cost, (uint64_t)INT64_MAX - 1);
             const int64_t mode_rd = RDCOST(rdmult, cand_bf->fast_luma_rate + cand_bf->fast_chroma_rate, 0);
@@ -1605,20 +1598,20 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
 
         if (is_inter) {
             // Skip the TXS search if the partition is inherited, or if the modeled cost is well above the budget
-            const bool skip_txs_search = ctx->mds_do_txs &&
+            const bool skip_txs_search = ctx->mds_txs_ctrls.enabled &&
                 (reuse_tx_part ||
-                 (ctx->txs_ctrls.model_based_prune_tx_search_level &&
+                 (ctx->mds_txs_ctrls.model_based_prune_tx_search_level &&
                   svt_av2_model_based_tx_search_prune(pcs->ppcs->av2_cm,
                                                       x,
                                                       mbmi->sb_type[xd->tree_type == CHROMA_PART],
-                                                      ctx->txs_ctrls.model_based_prune_tx_search_level,
+                                                      ctx->mds_txs_ctrls.model_based_prune_tx_search_level,
                                                       ctx->txs_ref_best_rd)));
             if (skip_txs_search) {
-                ctx->mds_do_txs = false;
+                ctx->mds_txs_ctrls.enabled = 0;
             }
             av2_encode_sb(ctx, pcs->ppcs->av2_cm, x, mbmi->sb_type[xd->tree_type == CHROMA_PART], OUTPUT_ENABLED, 0, 1);
             if (skip_txs_search) {
-                ctx->mds_do_txs = true;
+                ctx->mds_txs_ctrls.enabled = 1;
             }
             if (ctx->mds_do_chroma) {
                 bool bawp_uv_rd_done = false;
@@ -1845,16 +1838,9 @@ void svt_av2_sdp_chroma_search(PictureControlSet* pcs, ModeDecisionContext* ctx,
         }
     }
     memset(x->svt_rdoq_rate, 0, sizeof(x->svt_rdoq_rate));
-    x->svt_txt_skip_tx_search                 = ctx->txt_ctrls.skip_tx_search;
-    x->svt_txt_eob_adapt_skip_tx_search       = ctx->txt_ctrls.eob_adapt_skip_tx_search;
-    x->svt_txt_skip_tx_search_max_eob         = ctx->txt_ctrls.skip_tx_search_max_eob;
-    x->svt_txt_prune_ist_stx_zero_eob         = ctx->txt_ctrls.prune_ist_stx_zero_eob;
-    x->svt_txt_intra_idtx_off                 = ctx->txt_ctrls.intra_idtx_off;
-    x->txt_skip_pixel_dist_calc_using_tx_dist = ctx->txt_ctrls.skip_pixel_dist_calc_using_tx_dist;
-    x->svt_txt_use_tx_result_cache_qidx_th    = ctx->txt_ctrls.use_tx_result_cache_qidx_th;
-    x->svt_txt_prune_tx_rd_eval_sec_tx_sse    = ctx->txt_ctrls.prune_tx_rd_eval_sec_tx_sse;
-    x->svt_tcq_dead_zoning_q_th               = ctx->tcq_ctrls.dead_zoning_q_th;
-    x->svt_cctx_enabled                       = ctx->cctx_ctrls.enabled;
+    x->txt_ctrls        = ctx->txt_ctrls;
+    x->tcq_ctrls        = ctx->tcq_ctrls;
+    x->svt_cctx_enabled = ctx->cctx_ctrls.enabled;
     memset(&ctx->avm_eob, 0, sizeof(ctx->avm_eob));
     memset(&ctx->avm_bob, 0, sizeof(ctx->avm_bob));
     memset(&ctx->avm_txb_ctx, 0, sizeof(ctx->avm_txb_ctx));

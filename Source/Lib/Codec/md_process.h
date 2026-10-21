@@ -155,24 +155,6 @@ typedef struct InterIntraCompCtrls {
     bool wedge_test_best_reg_ii_only;
 } InterIntraCompCtrls;
 
-typedef struct TxtControls {
-    uint8_t enabled;
-    // Skip remaining TX types once the block is all zero. On/off.
-    bool skip_tx_search;
-    // Only apply skip_tx_search when max_eob is below skip_tx_search_max_eob. On/off.
-    bool eob_adapt_skip_tx_search;
-    // max_eob threshold for eob_adapt_skip_tx_search; higher is more aggressive.
-    int skip_tx_search_max_eob;
-    // Prune non-DCT IST/STX candidates once the primary transform is predicted eob == 0. On/off.
-    bool prune_ist_stx_zero_eob;
-    bool intra_idtx_off;
-    // Skip pixel-domain distortion when the tx-domain RD estimate already exceeds best_rd. On/off.
-    bool skip_pixel_dist_calc_using_tx_dist;
-    // Reuse cached transform winner below this qindex; 0 disables.
-    int use_tx_result_cache_qidx_th;
-    bool prune_tx_rd_eval_sec_tx_sse;
-} TxtControls;
-
 typedef struct CctxControls {
     uint8_t enabled;
 } CctxControls;
@@ -312,11 +294,6 @@ typedef struct RdoqCtrls {
     uint8_t eob_th;
     uint8_t eob_fast_th;
 } RdoqCtrls;
-
-typedef struct TcqCtrls {
-    uint8_t enabled;
-    int     dead_zoning_q_th;
-} TcqCtrls;
 
 typedef struct NicScalingCtrls {
     // Scaling numerator for post-stage 0 NICS: <x>/16
@@ -469,52 +446,6 @@ typedef struct PartitionCtrls {
     // Also skip SPLIT on the skip_breakout exit (avm partition_search_breakout_prune_split)
     uint8_t skip_breakout_split;
 } PartitionCtrls;
-
-// Transform partition search
-typedef struct TxsControls {
-    uint8_t enabled;
-    // Search the TX partition of intra luma blocks too (the inter search is driven by `enabled`)
-    uint8_t intra_enabled;
-    // Skip testing the 4-way/5-way TX partitions unless the matching HORZ/VERT partition is the best so far.
-    // 0 is off, higher is more aggressive (3: test NONE and SPLIT only)
-    uint8_t restrict_tx_partition_type_search;
-    // Same as restrict_tx_partition_type_search, for the intra luma TX partition search
-    uint8_t intra_restrict_tx_partition_type_search;
-    // Intra: skip the other TX partitions if the NONE cost is not among the N best NONE costs of the MD stage.
-    // 0 is off, 1..4: lower is more aggressive
-    uint8_t intra_prune_tx_part_rd_eval;
-    // Intra, inter frames: test fewer TX partitions before MDS3. 0: off, 1: NONE/SPLIT/HORZ/VERT only,
-    // 2: NONE/SPLIT only
-    uint8_t intra_disable_multiway_tx_part;
-    // Intra, all frames: test NONE/SPLIT only before MDS3
-    uint8_t intra_dry_pass_tx_part_cap;
-    // Intra, inter frames: no TX partition search for blocks of 16x16 and smaller
-    uint8_t intra_largest_tx_size_for_small_bsize;
-    // If true, skip testing the other TX partitions when NONE has no coeffs
-    uint8_t txb_split_cap;
-    // Skip testing the other TX partitions if the NONE cost is not among the N best NONE costs of the MD stage.
-    // 0 is off, 1..8: lower is more aggressive
-    uint8_t prune_inter_tx_part_rd_eval;
-    // Skip testing the TX partitions that split the residual along a direction where it is flat.
-    // 0 is off, lower is more aggressive
-    uint8_t prune_tx_part_stationarity;
-    // Skip testing the other TX partitions if the NONE cost is above the best cost of the MD stage.
-    // 0 is off, 1..5: higher is more aggressive
-    uint8_t adaptive_tx_partition_type_search_idx;
-    // Skip the TXS search if the modeled cost is above the best cost of the MD stage.
-    // 0 is off, 1..2: higher is more aggressive
-    uint8_t model_based_prune_tx_search_level;
-    // If true, skip the TXS search for blocks of 16x16 and smaller in inter frames
-    uint8_t use_largest_tx_size_for_small_bsize;
-    // Test fewer TX partitions in rough mode. 0: off, 1: NONE/SPLIT/HORZ/VERT only,
-    // 2: NONE/SPLIT only
-    uint8_t disable_multiway_tx_part_in_rough_mode;
-    // If true, skip the MDS3 TXS search for inter blocks and encode using the TX partition selected by
-    // a previous MD stage (MDS1 or MDS2). This applies only to candidates whose TX partition was already
-    // decided earlier (cand_bf->valid_tx_part); candidates without a prior TX partition decision still
-    // perform the TXS search in MDS3.
-    uint8_t bypass_mds3_txs_search;
-} TxsControls;
 
 typedef struct WmCtrls {
     uint8_t enabled;
@@ -1054,8 +985,8 @@ typedef struct ModeDecisionContext {
     uint8_t   use_tx_shortcuts_mds3;
     // Signals controlling which features are used at each MD stage
     bool mds_do_ifs;
-    bool mds_do_txs;
-    bool mds_do_intra_txs;
+    // TXS signals of the current MD stage: the only set the TX partition search reads
+    TxsControls mds_txs_ctrls;
     // Encode inter blocks with the TX partition of a previous MD stage instead of searching it
     bool mds_reuse_tx_part;
     bool mds_do_txt;
