@@ -147,7 +147,7 @@ static MD_COMP_TYPE get_tot_comp_types_bsize(const AV2_COMMON* cm, MD_COMP_TYPE 
     if (!is_any_masked_compound_used(bsize) || !cm->seq_params.enable_masked_compound) {
         return MIN(tot_comp_types, MD_COMP_AVG + 1);
     }
-    return (svt_aom_get_wedge_params_bits(bsize) == 0) ? MIN(tot_comp_types, MD_COMP_WEDGE) : tot_comp_types;
+    return (get_wedge_types_lookup(bsize) == 0) ? MIN(tot_comp_types, MD_COMP_WEDGE) : tot_comp_types;
 }
 
 // Collapse a fine-grained ME block index (in MeBlockIdx space) up to the coarsest ME
