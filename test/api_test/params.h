@@ -903,9 +903,7 @@ static const vector<int32_t> invalid_tile_rows = {
  * Default is 2. */
 static const vector<uint32_t> default_screen_content_mode = {2};
 static const vector<uint32_t> valid_screen_content_mode = {0, 1, 2};
-static const vector<uint32_t> invalid_screen_content_mode = {
-    /* none: values > 1 are remapped (to 2 or 0) in copy_api_from_app */
-};
+static const vector<uint32_t> invalid_screen_content_mode = {3};
 
 /* Variables to control the use of ALT-REF (temporally filtered frames)
  */
