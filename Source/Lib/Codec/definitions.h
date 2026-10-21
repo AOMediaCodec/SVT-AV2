@@ -161,8 +161,6 @@ typedef struct SdpCtrls {
     // Extended SDP: INTRA_REGION sub-trees (intra luma tree + one chroma block) in inter frames; sets
     // enable_extended_sdp.
     uint8_t ext_sdp;
-    // Chroma-tree partition search: 0 = chroma tree follows the luma tree, higher = more chroma partitions searched
-    uint8_t chroma_search_level;
 } SdpCtrls;
 
 typedef struct TfControls {

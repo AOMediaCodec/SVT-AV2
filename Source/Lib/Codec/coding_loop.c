@@ -796,48 +796,6 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
 *   Coefficient Samples
 *
 *******************************************/
-/*
-SDP key frames: build the chroma partition tree of a SB from its luma tree. While the chroma
-tree follows the luma tree (no chroma-tree search yet), it has the same partitions: MD does not use partitions whose
-sub-blocks would share a chroma block (get_allowed_partitions()), so every luma block has its own chroma block, and the
-chroma-tree leaf points at the same EcBlkStruct. Nodes of 64x64 and below belong to the chroma tree (CHROMA_PART chroma
-info: each block codes its own chroma); larger nodes are shared by both trees and keep the luma node's chroma info.
-*/
-PARTITION_TREE* svt_av2_sdp_build_chroma_ptree(const AV2_COMMON* cm, const PARTITION_TREE* luma, PARTITION_TREE* parent,
-                                               int index) {
-    if (!luma) {
-        return NULL;
-    }
-    PARTITION_TREE* chroma            = av2_alloc_ptree_node(parent, index);
-    chroma->blk_data                  = luma->blk_data;
-    chroma->partition                 = luma->partition;
-    chroma->bsize                     = luma->bsize;
-    chroma->mi_row                    = luma->mi_row;
-    chroma->mi_col                    = luma->mi_col;
-    chroma->region_type               = luma->region_type;
-    chroma->extended_sdp_allowed_flag = luma->extended_sdp_allowed_flag;
-    // Set while writing the chroma tree
-    chroma->is_cfl_allowed_for_this_chroma_partition = CFL_DISALLOWED_FOR_CHROMA;
-    if (is_bsize_above_decoupled_thresh(luma->bsize) && luma->bsize > BLOCK_64X64) {
-        chroma->chroma_ref_info = luma->chroma_ref_info;
-    } else {
-        set_chroma_ref_info(CHROMA_PART,
-                            luma->mi_row,
-                            luma->mi_col,
-                            index,
-                            luma->bsize,
-                            &chroma->chroma_ref_info,
-                            parent ? &parent->chroma_ref_info : NULL,
-                            parent ? parent->bsize : BLOCK_INVALID,
-                            parent ? parent->partition : PARTITION_NONE,
-                            cm->seq_params.subsampling_x,
-                            cm->seq_params.subsampling_y);
-    }
-    for (int i = 0; i < 4; i++) {
-        chroma->sub_tree[i] = svt_av2_sdp_build_chroma_ptree(cm, luma->sub_tree[i], chroma, i);
-    }
-    return chroma;
-}
 
 void svt_aom_encode_sb(SequenceControlSet* scs, PictureControlSet* pcs, EncDecContext* ctx, SuperBlock* sb_ptr,
                        PC_TREE* pc_tree, PARTITION_TREE* ptree, const PARTITION_TREE* ptree_luma, int mi_row,

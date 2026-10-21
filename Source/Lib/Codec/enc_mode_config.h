@@ -27,7 +27,6 @@ uint8_t svt_aom_get_implicit_ref_level_default(EncMode enc_mode);
 uint8_t svt_aom_get_implicit_ref_level_rtc(EncMode enc_mode);
 uint8_t svt_aom_get_implicit_ref_level_allintra(EncMode enc_mode);
 uint8_t svt_aom_get_sdp_level(EncMode enc_mode);
-bool    svt_av2_sdp_split_md(const PictureControlSet* pcs);
 void    svt_aom_set_mrls_controls(ModeDecisionContext* ctx, uint8_t mrls_level);
 uint8_t svt_aom_get_mrls_level_default(EncMode enc_mode);
 uint8_t svt_aom_get_intra_max_size_level(EncMode enc_mode, const SequenceControlSet* scs);
