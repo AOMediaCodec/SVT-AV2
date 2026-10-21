@@ -4416,7 +4416,7 @@ static AVM_INLINE void block_rd_txfm_joint_uv(int dummy_plane, int block,
     const bool skip_cctx_for_dry_pass =
         /*x->apply_dry_pass_shortcuts*/ 0 && /*cpi->sf.tx_sf.disable_cctx_dry_pass*/ 0;
     if (!skip_cctx_for_dry_pass) {
-      if (/*x->skip_cctx_search*/ 0) {
+      if (/*x->skip_cctx_search*/ 0 || !x->svt_cctx_enabled) {
         // Keep CCTX_NONE (set above) and only reconstruct the block, which
         // search_cctx_type() would otherwise do for the next transform blocks'
         // intra prediction.
