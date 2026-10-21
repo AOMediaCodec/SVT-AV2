@@ -1100,8 +1100,11 @@ int svt_aom_calc_masked_type_cost(AV2_COMMON* cm, MACROBLOCKD* const xd, MB_MODE
 
     assert(mbmi->comp_group_idx == 1);
     assert(mbmi->interinter_comp.type == COMPOUND_WEDGE || mbmi->interinter_comp.type == COMPOUND_DIFFWTD);
-    // Compute the cost to signal compound index/type
-    rate += mode_costs->compound_type_cost[mbmi->interinter_comp.type - COMPOUND_WEDGE];
+    // Compute the cost to signal compound index/type. The type is only coded when wedge is allowed for this block
+    // size; otherwise DIFFWTD is implied.
+    if (is_interinter_compound_used(COMPOUND_WEDGE, mbmi->sb_type[PLANE_TYPE_Y])) {
+        rate += mode_costs->compound_type_cost[mbmi->interinter_comp.type - COMPOUND_WEDGE];
+    }
 
     rate += get_interinter_compound_mask_rate(mbmi, mode_costs);
 
