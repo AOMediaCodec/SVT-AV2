@@ -3078,7 +3078,7 @@ void perform_simple_picture_analysis_for_overlay(PictureParentControlSet* pcs) {
     // Gathering statistics of input picture, including Variance Calculation, Histogram Bins
     svt_aom_gathering_picture_statistics(scs, pcs, input_padded_pic, pa_ref_obj_->sixteenth_downsampled_picture_ptr);
 
-    pcs->sc_class5 = pcs->alt_ref_ppcs_ptr->sc_class5;
+    pcs->sc_class1 = pcs->alt_ref_ppcs_ptr->sc_class1;
 }
 
 /***************************************************************************************************
@@ -4231,20 +4231,20 @@ static void perform_sc_detection(SequenceControlSet* scs, PictureParentControlSe
         if (scs->static_config.level_of_parallelism == 1) {
             switch (scs->static_config.screen_content_mode) {
             case 0:
-                pcs->sc_class5 = 0;
+                pcs->sc_class1 = 0;
                 break;
             case 1:
-                pcs->sc_class5 = 1;
+                pcs->sc_class1 = 1;
                 break;
             case 2:
                 svt_aom_is_screen_content_antialiasing_aware(pcs);
                 break;
             }
         }
-        ctx->last_i_picture_sc_class5 = pcs->sc_class5;
+        ctx->last_i_picture_sc_class1 = pcs->sc_class1;
 
     } else {
-        pcs->sc_class5 = ctx->last_i_picture_sc_class5;
+        pcs->sc_class1 = ctx->last_i_picture_sc_class1;
     }
 }
 
