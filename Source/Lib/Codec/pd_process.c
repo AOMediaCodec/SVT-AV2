@@ -3977,7 +3977,6 @@ static void copy_tf_params(SequenceControlSet* scs, PictureParentControlSet* pcs
     }
 }
 
-void svt_aom_is_screen_content(PictureParentControlSet* pcs);
 void svt_aom_is_screen_content_antialiasing_aware(PictureParentControlSet* pcs);
 
 /*
@@ -4243,12 +4242,6 @@ static void perform_sc_detection(SequenceControlSet* scs, PictureParentControlSe
                 pcs->sc_class0 = pcs->sc_class1 = pcs->sc_class2 = pcs->sc_class3 = pcs->sc_class4 = pcs->sc_class5 = 1;
                 break;
             case 2:
-                // SC Detection is OFF for 4K and higher
-                if (scs->input_resolution <= INPUT_SIZE_1080p_RANGE) {
-                    svt_aom_is_screen_content(pcs);
-                }
-                break;
-            case 3:
                 svt_aom_is_screen_content_antialiasing_aware(pcs);
                 break;
             }

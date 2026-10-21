@@ -639,9 +639,10 @@ typedef struct SvtAv2EncConfiguration {
      */
     uint32_t recode_loop;
 
-    /* Flag to signal the content being a screen sharing content type
+    /* Screen content mode
+    * 0 = off, 1 = on, 2 = content adaptive (anti-alias aware detection)
     *
-    * Default is 0. */
+    * Default is 2. */
     uint32_t screen_content_mode;
 
     /* Adaptive quantization used within a frame.

@@ -939,8 +939,7 @@ ConfigDescription config_entry_specific[] = {
      "Quality)], 4 = MS_SSIM (MS_SSIM and SSIMULACRA2 optimized mode), default is 1 [0-4]"},
     // MD Parameters
     {SCREEN_CONTENT_TOKEN,
-     "Set screen content detection level, default is 2 [0: off, 1: on, 2: content adaptive, 3: content adaptive "
-     "(anti-alias aware)]"},
+     "Set screen content detection level, default is 2 [0: off, 1: on, 2: content adaptive (anti-alias aware)]"},
 #if CONFIG_ENABLE_FILM_GRAIN
     // Annex A parameters
     {FILM_GRAIN_TOKEN, "Enable film grain, default is 0 [0: off, 1-50: level of denoising for film grain]"},
