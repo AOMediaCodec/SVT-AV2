@@ -957,7 +957,7 @@ static INLINE void recon_intra(const AV2_COMMON *cm /*const AV2_COMP *cpi*/,
           use_tcq && quant_param_intra.use_optimize_b && !fsc_mode &&
           /*cpi->sf.tx_sf.enable_adaptive_tcq_threshold*/ 1 &&
           cm->quant_params.base_qindex <
-              /*cpi->sf.tx_sf.adaptive_tcq_threshold_qidx*/ x->svt_tcq_dead_zoning_q_th;
+              /*cpi->sf.tx_sf.adaptive_tcq_threshold_qidx*/ x->tcq_ctrls.dead_zoning_q_th;
       av2_xform_quant(use_tcq_deadzone_boost, cm, x, plane, block, blk_row,
                       blk_col, plane_bsize, &txfm_param_intra,
                       &quant_param_intra);
@@ -1846,7 +1846,7 @@ get_tx_mask(const AV2_COMMON *cm /*const AV2_COMP *cpi*/, MACROBLOCK *x, int pla
           (1 << DCT_DCT) | (1 << ADST_ADST);  // DCT_DCT, ADST_ADST
     }
     if (txsize_sqr_up_map[tx_size] == TX_32X32) ext_tx_used_flag |= (1 << IDTX);
-    if (x->svt_txt_intra_idtx_off) ext_tx_used_flag &= (uint16_t)~(1u << IDTX);
+    if (x->txt_ctrls.intra_idtx_off) ext_tx_used_flag &= (uint16_t)~(1u << IDTX);
   } else {
     if (cm->features.reduced_tx_set_used == 1) {
       ext_tx_used_flag &= (1 << DCT_DCT) | (1 << IDTX);  // DCT_DCT, IDTX
@@ -2449,7 +2449,7 @@ static AVM_FORCE_INLINE void evaluate_tx_candidate(
     xd->tx_type_map[ctx->tx_type_map_idx] = tx_type;
   int64_t sec_tx_sse_to_be_coded = INT64_MAX;
   int64_t *const sec_tx_sse_ptr =
-      /*tx_sf->prune_tx_rd_eval_sec_tx_sse*/ x->svt_txt_prune_tx_rd_eval_sec_tx_sse ? &sec_tx_sse_to_be_coded
+      /*tx_sf->prune_tx_rd_eval_sec_tx_sse*/ x->txt_ctrls.prune_tx_rd_eval_sec_tx_sse ? &sec_tx_sse_to_be_coded
                                                                                    : NULL;
   if (!ctx->dc_only_blk)
     av2_xform(x, ctx->plane, ctx->block, ctx->blk_row, ctx->blk_col,
@@ -2458,7 +2458,7 @@ static AVM_FORCE_INLINE void evaluate_tx_candidate(
     av2_xform_dc_only(x, ctx->plane, ctx->block, txfm_param, ctx->per_px_mean);
   if (prune_sec_txfm_rd_eval(sec_tx_sse_to_be_coded, ctx->block_sse, *best_rd,
                              x->rdmult,
-                             /*tx_sf->prune_tx_rd_eval_sec_tx_sse*/ x->svt_txt_prune_tx_rd_eval_sec_tx_sse)) {
+                             /*tx_sf->prune_tx_rd_eval_sec_tx_sse*/ x->txt_ctrls.prune_tx_rd_eval_sec_tx_sse)) {
     return;
   }
   *coeffs_available = 1;
@@ -2484,7 +2484,7 @@ static AVM_FORCE_INLINE void evaluate_tx_candidate(
   const int use_tcq_deadzone_boost =
       use_tcq && quant_param->use_optimize_b && !fsc_mode_in &&
       /*tx_sf->enable_adaptive_tcq_threshold*/ true &&
-      cm->quant_params.base_qindex < /*tx_sf->adaptive_tcq_threshold_qidx*/ x->svt_tcq_dead_zoning_q_th;
+      cm->quant_params.base_qindex < /*tx_sf->adaptive_tcq_threshold_qidx*/ x->tcq_ctrls.dead_zoning_q_th;
   av2_quant(use_tcq_deadzone_boost, x, ctx->plane, ctx->block, txfm_param,
             quant_param);
   uint16_t *const eob = &mb_plane->eobs[ctx->block];
@@ -2504,7 +2504,7 @@ static AVM_FORCE_INLINE void evaluate_tx_candidate(
   if (prune_tx_search_by_eob(xd, ctx->blk_row, ctx->blk_col, ctx->tx_size, *eob,
                              ctx->plane, ctx->is_inter, primary_tx_type, stx,
                              eob_found,
-                             /*tx_sf->prune_intra_ist_stx_by_zero_eob*/ x->svt_txt_prune_ist_stx_zero_eob)) {
+                             /*tx_sf->prune_intra_ist_stx_by_zero_eob*/ x->txt_ctrls.prune_ist_stx_zero_eob)) {
     return;
   }
   if (/*cpi->oxcf.speed*/ 0 >= 5) {
@@ -2549,7 +2549,7 @@ static AVM_FORCE_INLINE void evaluate_tx_candidate(
   if (prune_tx_search_by_eob(xd, ctx->blk_row, ctx->blk_col, ctx->tx_size, *eob,
                              ctx->plane, ctx->is_inter, primary_tx_type, stx,
                              eob_found,
-                             /*tx_sf->prune_intra_ist_stx_by_zero_eob*/ x->svt_txt_prune_ist_stx_zero_eob)) {
+                             /*tx_sf->prune_intra_ist_stx_by_zero_eob*/ x->txt_ctrls.prune_ist_stx_zero_eob)) {
     return;
   }
 
@@ -2561,7 +2561,7 @@ static AVM_FORCE_INLINE void evaluate_tx_candidate(
           x, eobs_ptr, ctx->block_sse, sec_tx_sse_to_be_coded, *best_rd,
           ctx->ref_best_rd, ctx->plane, ctx->block, stx, rate_cost,
           ctx->use_transform_domain_distortion, ctx->tx_size,
-          x->txt_skip_pixel_dist_calc_using_tx_dist)) {
+          x->txt_ctrls.skip_pixel_dist_calc_using_tx_dist)) {
     return;
   }
   RD_STATS this_rd_stats = get_tx_blk_distortion(
@@ -2627,9 +2627,9 @@ static AVM_FORCE_INLINE void evaluate_tx_candidate(
 
   // Terminate transform type search if the block has been quantized to
   // all zero.
-  if (/*tx_sf->tx_type_search.skip_tx_search*/ x->svt_txt_skip_tx_search && !(*best_eob) &&
-      (!/*cpi->sf.tx_sf.tx_type_search.eob_adapt_skip_tx_search*/ x->svt_txt_eob_adapt_skip_tx_search ||
-       ctx->max_eob <= /*cpi->sf.tx_sf.tx_type_search.skip_tx_search_max_eob*/ x->svt_txt_skip_tx_search_max_eob)) {
+  if (/*tx_sf->tx_type_search.skip_tx_search*/ x->txt_ctrls.skip_tx_search && !(*best_eob) &&
+      (!/*cpi->sf.tx_sf.tx_type_search.eob_adapt_skip_tx_search*/ x->txt_ctrls.eob_adapt_skip_tx_search ||
+       ctx->max_eob <= /*cpi->sf.tx_sf.tx_type_search.skip_tx_search_max_eob*/ x->txt_ctrls.skip_tx_search_max_eob)) {
     *early_term = true;
   }
 }
@@ -2808,8 +2808,8 @@ static AVM_FORCE_INLINE void evaluate_tx_candidate(
   uint64_t tx_cache_key = 0;
   int tx_cache_hit = 0;
   TX_TYPE tx_cache_winner = MAKE_TX_TYPE_FROM_PRIMARY_TX_TYPE(DCT_DCT);
-  if (x->svt_txt_use_tx_result_cache_qidx_th > 0 &&
-      cm->quant_params.base_qindex < x->svt_txt_use_tx_result_cache_qidx_th &&
+  if (x->txt_ctrls.use_tx_result_cache_qidx_th > 0 &&
+      cm->quant_params.base_qindex < x->txt_ctrls.use_tx_result_cache_qidx_th &&
       plane == AVM_PLANE_Y && !dc_only_blk) {
     tx_cache = &x->tx_result_cache;
     const int diff_stride = block_size_wide[plane_bsize];
@@ -3643,7 +3643,7 @@ static void select_tx_partition_type(
   int stationarity_valid = 0;
   // SVT: the stationarity margin (0: off)
   const int stationarity_margin =
-      x->txfm_search_params.svt_prune_tx_part_stationarity;
+      x->txfm_search_params.mds_txs_ctrls.prune_tx_part_stationarity;
 
   for (TX_PARTITION_TYPE type = 0; type < TX_PARTITION_TYPES; ++type) {
     if (cm->seq_params.reduced_tx_part_set && type > TX_PARTITION_VERT) {
@@ -3658,7 +3658,7 @@ static void select_tx_partition_type(
 #endif
     // SVT: set by the MD stage (rough mode)
     const int disable_multiway_tx_part =
-        x->txfm_search_params.svt_disable_multiway_tx_part_in_rough_mode;
+        x->txfm_search_params.mds_txs_ctrls.disable_multiway_tx_part_in_rough_mode;
     if ((disable_multiway_tx_part == 1 && type > TX_PARTITION_VERT) ||
         (disable_multiway_tx_part >= 2 && type > TX_PARTITION_SPLIT)) {
       break;
@@ -3694,7 +3694,7 @@ static void select_tx_partition_type(
     }
 
     const int restrict_tx_part =
-        x->txfm_search_params.svt_restrict_tx_partition_type_search;
+        x->txfm_search_params.mds_txs_ctrls.restrict_tx_partition_type_search;
     if (restrict_tx_part) {
       if ((type == TX_PARTITION_HORZ4 &&
            best_tx_partition != TX_PARTITION_HORZ) ||
@@ -3796,7 +3796,7 @@ static void select_tx_partition_type(
     }
 
     const int prune_inter_tx_part_rd_eval =
-        x->txfm_search_params.svt_prune_inter_tx_part_rd_eval;
+        x->txfm_search_params.mds_txs_ctrls.prune_inter_tx_part_rd_eval;
     push_inter_block_none_tx_part_rd(x, mbmi, tmp_rd, blk_idx, type,
                                      prune_inter_tx_part_rd_eval != 0);
 
@@ -3818,14 +3818,14 @@ static void select_tx_partition_type(
     (void)max_txw_txh;
     // Early termination based on rd of NONE mode
     if (type == TX_PARTITION_NONE && tmp_rd != INT64_MAX) {
-      if (x->txfm_search_params.svt_txb_split_cap) {
+      if (x->txfm_search_params.mds_txs_ctrls.txb_split_cap) {
         if (p->eobs[block] == 0) break;
       }
 
       const int search_level =
           tx_partition_prune_level[max_txw_txh == 64]
                                   [x->txfm_search_params
-                                       .svt_adaptive_tx_partition_type_search_idx];
+                                       .mds_txs_ctrls.adaptive_tx_partition_type_search_idx];
       if (search_level && (tmp_rd - (tmp_rd >> search_level)) >
                               x->txfm_search_params.svt_tx_part_ref_rd) {
         // SVT: keep NONE for this TX block instead of dropping the candidate
@@ -4011,11 +4011,11 @@ static void choose_tx_size_type_from_rd(const AV2_COMMON *cm /*const AV2_COMP *c
       break;
     }
 
-    if (txfm_params->svt_disable_multiway_tx_part_in_rough_mode == 1 &&
+    if (txfm_params->mds_txs_ctrls.disable_multiway_tx_part_in_rough_mode == 1 &&
         type > TX_PARTITION_VERT) {
       break;
     }
-    if (txfm_params->svt_disable_multiway_tx_part_in_rough_mode == 2 &&
+    if (txfm_params->mds_txs_ctrls.disable_multiway_tx_part_in_rough_mode == 2 &&
         type > TX_PARTITION_SPLIT) {
       break;
     }
@@ -4050,7 +4050,7 @@ static void choose_tx_size_type_from_rd(const AV2_COMMON *cm /*const AV2_COMP *c
     // }
 
 
-    if (txfm_params->svt_restrict_tx_partition_type_search) {
+    if (txfm_params->mds_txs_ctrls.restrict_tx_partition_type_search) {
       if ((type == TX_PARTITION_HORZ4 &&
            best_tx_partition_type != TX_PARTITION_HORZ) ||
           (type == TX_PARTITION_VERT4 &&
@@ -4071,7 +4071,7 @@ static void choose_tx_size_type_from_rd(const AV2_COMMON *cm /*const AV2_COMP *c
         continue;
       }
 
-      if (txfm_params->svt_restrict_tx_partition_type_search >= 3 &&
+      if (txfm_params->mds_txs_ctrls.restrict_tx_partition_type_search >= 3 &&
           type >= TX_PARTITION_HORZ) {
         continue;
       }

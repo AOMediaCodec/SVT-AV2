@@ -3018,7 +3018,7 @@ uint8_t svt_aom_get_txs_level_default(EncMode enc_mode, uint8_t is_base, int32_t
     } else if (enc_mode <= ENC_M0) {
         txs_level = 2;
     } else if (enc_mode <= ENC_M1) {
-        txs_level = is_base ? 2 : 3;
+        txs_level = is_base ? 3 : 4;
     } else if (enc_mode <= ENC_M2) {
         txs_level = 5;
     } else if (enc_mode <= ENC_M3) {
@@ -4215,7 +4215,7 @@ uint8_t svt_aom_set_nic_controls(ModeDecisionContext* ctx, uint8_t nic_level) {
             nic_pruning_ctrls->mds2_relative_dev_th     = 0;
             nic_pruning_ctrls->mds3_cand_base_th        = (uint64_t)~0;
         }
-        md_staging_mode = MD_STAGING_MODE_1;
+        md_staging_mode = MD_STAGING_MODE_2;
         break;
 
     case 1:
@@ -4243,7 +4243,7 @@ uint8_t svt_aom_set_nic_controls(ModeDecisionContext* ctx, uint8_t nic_level) {
             nic_pruning_ctrls->mds2_relative_dev_th     = 0;
             nic_pruning_ctrls->mds3_cand_base_th        = 50;
         }
-        md_staging_mode = MD_STAGING_MODE_1;
+        md_staging_mode = MD_STAGING_MODE_2;
         break;
 
     case 2:
@@ -4271,7 +4271,7 @@ uint8_t svt_aom_set_nic_controls(ModeDecisionContext* ctx, uint8_t nic_level) {
             nic_pruning_ctrls->mds2_relative_dev_th     = 0;
             nic_pruning_ctrls->mds3_cand_base_th        = 30;
         }
-        md_staging_mode = MD_STAGING_MODE_1;
+        md_staging_mode = MD_STAGING_MODE_2;
         break;
 
     case 3:
@@ -4299,7 +4299,7 @@ uint8_t svt_aom_set_nic_controls(ModeDecisionContext* ctx, uint8_t nic_level) {
             nic_pruning_ctrls->mds2_relative_dev_th     = 0;
             nic_pruning_ctrls->mds3_cand_base_th        = 25;
         }
-        md_staging_mode = MD_STAGING_MODE_1;
+        md_staging_mode = MD_STAGING_MODE_2;
         break;
     case 4:
         // NIC scaling level
@@ -4326,7 +4326,7 @@ uint8_t svt_aom_set_nic_controls(ModeDecisionContext* ctx, uint8_t nic_level) {
             nic_pruning_ctrls->mds2_relative_dev_th     = 0;
             nic_pruning_ctrls->mds3_cand_base_th        = 15;
         }
-        md_staging_mode = MD_STAGING_MODE_1;
+        md_staging_mode = MD_STAGING_MODE_2;
         break;
     case 5:
         // NIC scaling level
@@ -4354,7 +4354,7 @@ uint8_t svt_aom_set_nic_controls(ModeDecisionContext* ctx, uint8_t nic_level) {
             nic_pruning_ctrls->mds2_relative_dev_th     = 0;
             nic_pruning_ctrls->mds3_cand_base_th        = 15;
         }
-        md_staging_mode = MD_STAGING_MODE_1;
+        md_staging_mode = MD_STAGING_MODE_2;
         break;
     case 6:
         // NIC scaling level
@@ -4382,7 +4382,7 @@ uint8_t svt_aom_set_nic_controls(ModeDecisionContext* ctx, uint8_t nic_level) {
             nic_pruning_ctrls->mds2_relative_dev_th     = 5;
             nic_pruning_ctrls->mds3_cand_base_th        = 15;
         }
-        md_staging_mode = MD_STAGING_MODE_1;
+        md_staging_mode = MD_STAGING_MODE_2;
         break;
     case 7:
         // NIC scaling level
@@ -4410,7 +4410,7 @@ uint8_t svt_aom_set_nic_controls(ModeDecisionContext* ctx, uint8_t nic_level) {
             nic_pruning_ctrls->mds2_relative_dev_th     = 5;
             nic_pruning_ctrls->mds3_cand_base_th        = 15;
         }
-        md_staging_mode = MD_STAGING_MODE_1;
+        md_staging_mode = MD_STAGING_MODE_2;
         break;
     case 8:
         // NIC scaling level
@@ -4438,7 +4438,7 @@ uint8_t svt_aom_set_nic_controls(ModeDecisionContext* ctx, uint8_t nic_level) {
             nic_pruning_ctrls->mds2_relative_dev_th     = 5;
             nic_pruning_ctrls->mds3_cand_base_th        = 3;
         }
-        md_staging_mode = MD_STAGING_MODE_1;
+        md_staging_mode = MD_STAGING_MODE_2;
         break;
 
     case 9:
@@ -4467,7 +4467,7 @@ uint8_t svt_aom_set_nic_controls(ModeDecisionContext* ctx, uint8_t nic_level) {
             nic_pruning_ctrls->mds2_relative_dev_th     = 5;
             nic_pruning_ctrls->mds3_cand_base_th        = 1;
         }
-        md_staging_mode = MD_STAGING_MODE_1;
+        md_staging_mode = MD_STAGING_MODE_2;
         break;
 
     case 10:
@@ -4898,7 +4898,9 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
         txs_ctrls->model_based_prune_tx_search_level      = 0;
         txs_ctrls->use_largest_tx_size_for_small_bsize    = 0;
         txs_ctrls->disable_multiway_tx_part_in_rough_mode = 0;
-        txs_ctrls->bypass_mds3_txs_search                 = 0;
+        txs_ctrls->tx_part_reuse_level                    = 0;
+        txs_ctrls->early_mds_inter_level                  = -1;
+        txs_ctrls->early_mds_intra_level                  = -1;
         break;
     case 2:
         txs_ctrls->enabled       = 1;
@@ -4918,7 +4920,9 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
         txs_ctrls->model_based_prune_tx_search_level      = 0;
         txs_ctrls->use_largest_tx_size_for_small_bsize    = 0;
         txs_ctrls->disable_multiway_tx_part_in_rough_mode = 1;
-        txs_ctrls->bypass_mds3_txs_search                 = 0;
+        txs_ctrls->tx_part_reuse_level                    = 1;
+        txs_ctrls->early_mds_inter_level                  = 2;
+        txs_ctrls->early_mds_intra_level                  = 2;
         break;
     case 3:
         txs_ctrls->enabled       = 1;
@@ -4938,7 +4942,9 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
         txs_ctrls->model_based_prune_tx_search_level      = 0;
         txs_ctrls->use_largest_tx_size_for_small_bsize    = 0;
         txs_ctrls->disable_multiway_tx_part_in_rough_mode = 1;
-        txs_ctrls->bypass_mds3_txs_search                 = 0;
+        txs_ctrls->tx_part_reuse_level                    = 1;
+        txs_ctrls->early_mds_inter_level                  = 2;
+        txs_ctrls->early_mds_intra_level                  = 2;
         break;
     case 4:
         txs_ctrls->enabled       = 1;
@@ -4958,7 +4964,9 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
         txs_ctrls->model_based_prune_tx_search_level      = 0;
         txs_ctrls->use_largest_tx_size_for_small_bsize    = 0;
         txs_ctrls->disable_multiway_tx_part_in_rough_mode = 1;
-        txs_ctrls->bypass_mds3_txs_search                 = 0;
+        txs_ctrls->tx_part_reuse_level                    = 1;
+        txs_ctrls->early_mds_inter_level                  = 2;
+        txs_ctrls->early_mds_intra_level                  = 2;
         break;
     case 5:
         txs_ctrls->enabled       = 1;
@@ -4978,7 +4986,9 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
         txs_ctrls->model_based_prune_tx_search_level      = 0;
         txs_ctrls->use_largest_tx_size_for_small_bsize    = 0;
         txs_ctrls->disable_multiway_tx_part_in_rough_mode = 1;
-        txs_ctrls->bypass_mds3_txs_search                 = 0;
+        txs_ctrls->tx_part_reuse_level                    = 1;
+        txs_ctrls->early_mds_inter_level                  = 3;
+        txs_ctrls->early_mds_intra_level                  = 3;
         break;
     case 6:
         txs_ctrls->enabled       = 1;
@@ -4998,7 +5008,9 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
         txs_ctrls->model_based_prune_tx_search_level      = 0;
         txs_ctrls->use_largest_tx_size_for_small_bsize    = 0;
         txs_ctrls->disable_multiway_tx_part_in_rough_mode = 1;
-        txs_ctrls->bypass_mds3_txs_search                 = 1;
+        txs_ctrls->tx_part_reuse_level                    = 2;
+        txs_ctrls->early_mds_inter_level                  = 3;
+        txs_ctrls->early_mds_intra_level                  = 3;
         break;
     default:
         assert(0);
@@ -6680,7 +6692,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
                                                    scs->seq_qp_mod);
 
     // Set tx_mode for the frame header
-    frm_hdr->tx_mode                    = (pcs->txs_level) ? TX_MODE_SELECT : TX_MODE_LARGEST;
+    frm_hdr->tx_mode                    = pcs->txs_level ? TX_MODE_SELECT : TX_MODE_LARGEST;
     pcs->ppcs->av2_cm->features.tx_mode = frm_hdr->tx_mode;
     // Set the level for nic
     pcs->nic_level = svt_aom_get_nic_level_default(enc_mode, is_base);
@@ -7012,7 +7024,7 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
     pcs->txs_level = svt_aom_get_txs_level_rtc(enc_mode);
 
     // Set tx_mode for the frame header
-    frm_hdr->tx_mode                    = (pcs->txs_level) ? TX_MODE_SELECT : TX_MODE_LARGEST;
+    frm_hdr->tx_mode                    = pcs->txs_level ? TX_MODE_SELECT : TX_MODE_LARGEST;
     pcs->ppcs->av2_cm->features.tx_mode = frm_hdr->tx_mode;
     // Set the level for nic
     pcs->nic_level = svt_aom_get_nic_level_rtc(enc_mode, scs->use_flat_ipp);
@@ -7202,7 +7214,7 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
     pcs->txs_level = svt_aom_get_txs_level_allintra(enc_mode);
 
     // Set tx_mode for the frame header
-    frm_hdr->tx_mode                    = (pcs->txs_level) ? TX_MODE_SELECT : TX_MODE_LARGEST;
+    frm_hdr->tx_mode                    = pcs->txs_level ? TX_MODE_SELECT : TX_MODE_LARGEST;
     pcs->ppcs->av2_cm->features.tx_mode = frm_hdr->tx_mode;
 
     // Set the level for nic
