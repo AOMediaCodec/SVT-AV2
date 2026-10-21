@@ -4770,7 +4770,7 @@ static bool is_valid_av2_split_partition(PictureControlSet* pcs, ModeDecisionCon
     }
 
     // Shortcuts for 4xN blocks for inter frames
-    if (min_dim <= 4 && pcs->slice_type != I_SLICE) {
+    if (min_dim <= 4 && max_dim <= 8 && pcs->slice_type != I_SLICE) {
         if (!ctx->part_ctrls.bslice_4xN_level) {
             return false;
         }
