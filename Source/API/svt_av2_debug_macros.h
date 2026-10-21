@@ -49,7 +49,7 @@ extern "C" {
 #define SHUT_RESTORATION    0 // Shut Restoration
 #define SHUT_CCSO           0 // Shut CCSO
 #define SHUT_GDF            0 // Shut GDF
-#define SDP_TEST_LEVEL      1 // SDP level setting (0: off, 1: intra SDP with chroma tree search, 2: intra SDP with chroma tree search + extended SDP for inter)
+#define SDP_TEST_LEVEL      2 // SDP level setting (0: off, 1: intra SDP with chroma tree search, 2: intra SDP with chroma tree search + extended SDP for inter)
 #define TEMP_NO_RECON       1 // Copy recon from TX path instead of regenerating - temprorary until inv TX is applied everywhere
 #define USE_REAL_COEFFS     1 // Copy coeffs for EC from encdec, otherwise send 0 coeffs to decoder (done to avoid CI issues)
 #define USE_AV2_COEFF_COST  1 // Use AV2 transform-coeff rate-cost model (avm av2_cost_coeffs_txb) in MD

@@ -136,13 +136,17 @@ static void update_ctx_na_from_blk(PictureControlSet* pcs, ModeDecisionContext* 
     const bool       has_chroma      = pc_tree->chroma_ref_info.is_chroma_ref;
     const bool       has_luma        = pc_tree->tree_type != CHROMA_PART;
 
-    PARTITION_CONTEXT above = partition_context_lookup[bsize].above;
-    PARTITION_CONTEXT left  = partition_context_lookup[bsize].left;
+    PARTITION_CONTEXT  above   = partition_context_lookup[bsize].above;
+    PARTITION_CONTEXT  left    = partition_context_lookup[bsize].left;
     NeighborArrayUnit* part_na = has_luma ? ctx->leaf_partition_na : ctx->leaf_partition_na_chroma;
-    svt_aom_neighbor_array_unit_mode_write_pu(
-        part_na, (uint8_t*)&above, org_x, org_y, bwidth, bheight, NEIGHBOR_ARRAY_UNIT_TOP_MASK);
-    svt_aom_neighbor_array_unit_mode_write_pu(
-        part_na, (uint8_t*)&left, org_x, org_y, bwidth, bheight, NEIGHBOR_ARRAY_UNIT_LEFT_MASK);
+    // The chroma block of an extended-SDP intra region in inter frames is not a partition-tree node and has no partition
+    // context of its own.
+    if (has_luma || frame_is_intra_only(pcs->ppcs->av2_cm)) {
+        svt_aom_neighbor_array_unit_mode_write_pu(
+            part_na, (uint8_t*)&above, org_x, org_y, bwidth, bheight, NEIGHBOR_ARRAY_UNIT_TOP_MASK);
+        svt_aom_neighbor_array_unit_mode_write_pu(
+            part_na, (uint8_t*)&left, org_x, org_y, bwidth, bheight, NEIGHBOR_ARRAY_UNIT_LEFT_MASK);
+    }
     if (ctx->rate_est_ctrls.update_skip_ctx_dc_sign_ctx && has_luma) {
         // The entropy context this block hands to its neighbors was captured per 4x4 unit during the
         // encode (BlkStruct::ent_ctx), so it is already TX-partition- and sub-TX-correct; copy it
@@ -523,6 +527,20 @@ static void md_update_all_neighbour_arrays_recursive(PictureControlSet* pcs, Mod
     if (!pc_tree) {
         return;
     }
+    // Extended SDP :
+    if (pc_tree->intra_region) {
+        md_update_all_neighbour_arrays_recursive(pcs, ctx, pc_tree->region_luma);
+        svt_av2_sdp_copy_luma_mi_per_4x4(pcs->ppcs->av2_cm,
+                                         pc_tree->mi_row,
+                                         pc_tree->mi_col,
+                                         mi_size_high[pc_tree->bsize],
+                                         mi_size_wide[pc_tree->bsize]);
+        md_update_all_neighbour_arrays(pcs, ctx, pc_tree->region_chroma);
+        // the commits set xd->tree_type to the luma / chroma tree; later coded-map resets of the enclosing nodes
+        // (av2_mark_block_as_not_coded()) must clear both trees
+        ctx->av2x->e_mbd.tree_type = pc_tree->tree_type;
+        return;
+    }
     if (pc_tree->partition == PARTITION_NONE) {
         md_update_all_neighbour_arrays(pcs, ctx, pc_tree);
         return;
@@ -550,7 +568,7 @@ uint32_t hadamard_path(ModeDecisionCandidateBuffer* cand_bf, ModeDecisionContext
     const uint32_t input_origin_index = loc->input_origin_index;
 
     BLOCK_SIZE bsize = ctx->blk_geom->bsize;
-    uint32_t  input_idx, pred_idx, res_idx;
+    uint32_t   input_idx, pred_idx, res_idx;
 
     int16_t* res_ptr   = (int16_t*)cand_bf->residual->y_buffer;
     int32_t* coeff_ptr = (int32_t*)ctx->tx_coeffs->y_buffer;
@@ -623,9 +641,9 @@ void fast_loop_core(ModeDecisionCandidateBuffer* cand_bf, PictureControlSet* pcs
     ModeDecisionCandidate* cand        = cand_bf->cand;
     PictureBufferDesc*     pred        = cand_bf->pred;
     // Prediction
-    ctx->uv_intra_comp_only     = false;
-    ctx->luma_lbd_allowed       = !ctx->hbd_md;
-    ctx->luma_lbd_used          = false;
+    ctx->uv_intra_comp_only = false;
+    ctx->luma_lbd_allowed   = !ctx->hbd_md;
+    ctx->luma_lbd_used      = false;
     product_prediction_fun_table[is_inter_mode(cand->mbmi.mode) || cand->block_mi.use_intrabc](
         ctx->hbd_md, ctx, pcs, cand_bf);
     ctx->luma_lbd_allowed = false;
@@ -991,7 +1009,7 @@ static void md_stage_0(PictureControlSet* pcs, ModeDecisionContext* ctx,
             ModeDecisionCandidateBuffer* cand_bf = cand_bf_ptr_array_base[highest_cost_index];
             ModeDecisionCandidate*       cand = cand_bf->cand = &fast_candidate_array[cand_idx];
             // The buffer now holds a different candidate, so it carries no searched TX partition
-            cand_bf->valid_tx_part = false;
+            cand_bf->valid_tx_part      = false;
             cand_bf->prev_luma_no_coeff = false;
             // Note the cand->mbmi hasn't been copied to ctx->av2x->e_mbd yet
             set_default_interp_filters(
@@ -1144,10 +1162,10 @@ static void md_full_pel_search(PictureControlSet* pcs, ModeDecisionContext* ctx,
                     uint16_t*               pred_y = ((uint16_t*)ref_pic->y_buffer) + ref_origin_index;
                     uint16_t*               src_y  = ((uint16_t*)input_pic->y_buffer) + input_origin_index;
                     cost                           = fn_ptr->vf_hbd_10(CONVERT_TO_BYTEPTR(pred_y),
-                                                                       ref_pic->y_stride,
-                                                                       CONVERT_TO_BYTEPTR(src_y),
-                                                                       input_pic->y_stride,
-                                                                       &sse);
+                                             ref_pic->y_stride,
+                                             CONVERT_TO_BYTEPTR(src_y),
+                                             input_pic->y_stride,
+                                             &sse);
                 }
             } else if (dist_type == SSD) {
                 SpatialFullDistType spatial_full_dist_type_fun = hbd_md ? svt_full_distortion_kernel16_bits
@@ -1210,11 +1228,11 @@ static void derive_me_offsets(const SequenceControlSet* scs, PictureControlSet* 
         uint32_t me_sb_y            = (ctx->blk_org_y / me_sb_size);
         // ME data is tracked per b64 unit; mask selects this block's b64 position within the coding SB
         // (sb_mask covers a 2x2 b64 grid for SB128, 4x4 for SB256).
-        uint32_t sb_mask = (block_size_wide[svt_aom_get_frame_sb_bsize(scs, pcs->slice_type)] / me_sb_size) - 1;
-        ctx->me_sb_addr             = me_sb_x + me_sb_y * me_pic_width_in_sb;
-        ctx->geom_offset_x          = (me_sb_x & sb_mask) * me_sb_size;
-        ctx->geom_offset_y          = (me_sb_y & sb_mask) * me_sb_size;
-        ctx->me_block_offset        = svt_aom_get_me_block_offset(
+        uint32_t sb_mask     = (block_size_wide[svt_aom_get_frame_sb_bsize(scs, pcs->slice_type)] / me_sb_size) - 1;
+        ctx->me_sb_addr      = me_sb_x + me_sb_y * me_pic_width_in_sb;
+        ctx->geom_offset_x   = (me_sb_x & sb_mask) * me_sb_size;
+        ctx->geom_offset_y   = (me_sb_y & sb_mask) * me_sb_size;
+        ctx->me_block_offset = svt_aom_get_me_block_offset(
             ctx->blk_org_x, ctx->blk_org_y, ctx->blk_geom->bsize, pcs->ppcs->enable_me_8x8, pcs->ppcs->enable_me_16x16);
     } else {
         ctx->me_sb_addr = ctx->sb_ptr->index;
@@ -1572,7 +1590,7 @@ static bool get_sb_tpl_inter_stats(PictureControlSet* pcs, ModeDecisionContext* 
         const uint32_t mb_origin_x     = ctx->sb_origin_x;
         const uint32_t mb_origin_y     = ctx->sb_origin_y;
         const int      tpl_blk_size    = ppcs->tpl_ctrls.dispenser_search_level == 0 ? 16
-            : ppcs->tpl_ctrls.dispenser_search_level == 1                            ? 32
+                    : ppcs->tpl_ctrls.dispenser_search_level == 1                    ? 32
                                                                                      : 64;
         // tpl_src_stats_buffer is created for 16x16 always, so TPL dispenser is for larger block sizes
         // the step between blocks must be adjusted
@@ -1651,7 +1669,7 @@ static void perform_md_reference_pruning(PictureControlSet* pcs, ModeDecisionCon
     }
     const uint32_t blk_area = ctx->blk_geom->bheight * ctx->blk_geom->bwidth;
     const uint32_t th       = (ctx->ref_pruning_ctrls.check_closest_multiplier * blk_area *
-                               pcs->ppcs->frm_hdr.quantization_params.base_q_idx) /
+                         pcs->ppcs->frm_hdr.quantization_params.base_q_idx) /
         24;
     if (ctx->ref_pruning_ctrls.check_closest_multiplier && early_inter_distortion_array[0] < th &&
         early_inter_distortion_array[1] < th) {
@@ -2241,8 +2259,8 @@ static void md_stage_2(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
     ModeDecisionCandidateBuffer** cand_bf_ptr_array = &(ctx->cand_bf_ptr_array[0]);
 
     // If IFS is set to MDS1, but MDS1 is bypassed, perform IFS in MDS2 instead. Note if ctx->perform_mds1 is false, MDS2 is also skipped
-    ctx->mds_do_ifs         = (ctx->ifs_ctrls.level == IFS_MDS2 ||
-                               (ctx->ifs_ctrls.level == IFS_MDS1 && (!ctx->perform_mds1 || ctx->bypass_md_stage_1)));
+    ctx->mds_do_ifs = (ctx->ifs_ctrls.level == IFS_MDS2 ||
+                       (ctx->ifs_ctrls.level == IFS_MDS1 && (!ctx->perform_mds1 || ctx->bypass_md_stage_1)));
     // The rough stage of the TX partition search: inter only, with the multiway partitions
     // restricted. The costs it produces are what the post-MDS2 pruning ranks the candidates on
     set_mds_txs_ctrls(pcs, ctx);
@@ -2303,10 +2321,10 @@ static void md_stage_3(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
     }
 
     // If IFS is set to a previous MD stage, but that MD stage is bypassed, perform IFS in MDS3 instead
-    ctx->mds_do_ifs         = (ctx->ifs_ctrls.level == IFS_MDS3 ||
-                               (ctx->ifs_ctrls.level == IFS_MDS1 &&
-                                (!ctx->perform_mds1 || (ctx->bypass_md_stage_1 && ctx->bypass_md_stage_2))) ||
-                               (ctx->ifs_ctrls.level == IFS_MDS2 && (!ctx->perform_mds1 || ctx->bypass_md_stage_2)));
+    ctx->mds_do_ifs = (ctx->ifs_ctrls.level == IFS_MDS3 ||
+                       (ctx->ifs_ctrls.level == IFS_MDS1 &&
+                        (!ctx->perform_mds1 || (ctx->bypass_md_stage_1 && ctx->bypass_md_stage_2))) ||
+                       (ctx->ifs_ctrls.level == IFS_MDS2 && (!ctx->perform_mds1 || ctx->bypass_md_stage_2)));
     set_mds_txs_ctrls(pcs, ctx);
     ctx->mds_do_rdoq = svt_av2_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) ? false : ctx->rdoq_ctrls.enabled;
     // TCQ is only used when RDOQ is enabled
@@ -2459,10 +2477,10 @@ static void search_best_mds3_uv_mode(PictureControlSet* pcs, PictureBufferDesc* 
         cand_array[uv_mode_total_count].block_mi.cfl_alpha_idx             = 0;
         cand_array[uv_mode_total_count].transform_type[0]                  = MAKE_TX_TYPE_FROM_PRIMARY_TX_TYPE(DCT_DCT);
         memset(cand_array[uv_mode_total_count].cctx_type, CCTX_NONE, sizeof(cand_array[0].cctx_type));
-        cand_array[uv_mode_total_count].block_mi.ref_frame[0]              = SV1_INTRA_FRAME;
-        cand_array[uv_mode_total_count].block_mi.ref_frame[1]              = SV1_NONE_FRAME;
-        cand_array[uv_mode_total_count].block_mi.motion_mode               = SV1_SIMPLE_TRANSLATION;
-        cand_array[uv_mode_total_count].transform_type_uv                  = svt_aom_get_intra_uv_tx_type(
+        cand_array[uv_mode_total_count].block_mi.ref_frame[0] = SV1_INTRA_FRAME;
+        cand_array[uv_mode_total_count].block_mi.ref_frame[1] = SV1_NONE_FRAME;
+        cand_array[uv_mode_total_count].block_mi.motion_mode  = SV1_SIMPLE_TRANSLATION;
+        cand_array[uv_mode_total_count].transform_type_uv     = svt_aom_get_intra_uv_tx_type(
             cand_array[uv_mode_total_count].block_mi.uv_mode, tx_size_uv, frm_hdr->reduced_tx_set);
         if (svt_av2_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) &&
             cand_array[uv_mode_total_count].transform_type_uv != DCT_DCT) {
@@ -2609,13 +2627,13 @@ the following main parts:
 static void search_best_independent_uv_mode(PictureControlSet* pcs, PictureBufferDesc* input_pic,
                                             uint32_t input_cb_origin_in_index, uint32_t input_cr_origin_in_index,
                                             uint32_t cu_chroma_origin_index, ModeDecisionContext* ctx) {
-    PictureParentControlSet* ppcs              = pcs->ppcs;
-    FrameHeader*             frm_hdr           = &ppcs->frm_hdr;
-    uint32_t                 full_lambda       = ctx->rdmult[ctx->hbd_md ? SVT_10_BIT_MD : SVT_8_BIT_MD];
-    const CHROMA_REF_INFO*   cri_uv            = &ctx->av2x->e_mbd.mi[0]->chroma_ref_info;
-    const BLOCK_SIZE         bsize_base_uv     = cri_uv->bsize_base;
-    const BLOCK_SIZE         plane_bsize_uv    = get_plane_block_size(bsize_base_uv, 1, 1);
-    const TxSize             tx_size_uv        = av1_get_max_uv_txsize(bsize_base_uv, 1, 1);
+    PictureParentControlSet* ppcs           = pcs->ppcs;
+    FrameHeader*             frm_hdr        = &ppcs->frm_hdr;
+    uint32_t                 full_lambda    = ctx->rdmult[ctx->hbd_md ? SVT_10_BIT_MD : SVT_8_BIT_MD];
+    const CHROMA_REF_INFO*   cri_uv         = &ctx->av2x->e_mbd.mi[0]->chroma_ref_info;
+    const BLOCK_SIZE         bsize_base_uv  = cri_uv->bsize_base;
+    const BLOCK_SIZE         plane_bsize_uv = get_plane_block_size(bsize_base_uv, 1, 1);
+    const TxSize             tx_size_uv     = av1_get_max_uv_txsize(bsize_base_uv, 1, 1);
 
     uint64_t coeff_rate[UV_PAETH_PRED + 1][(MAX_ANGLE_DELTA << 1) + 1];
     uint64_t distortion[UV_PAETH_PRED + 1][(MAX_ANGLE_DELTA << 1) + 1];
@@ -2666,7 +2684,7 @@ static void search_best_independent_uv_mode(PictureControlSet* pcs, PictureBuffe
                 cand_array[uv_mode_total_count].block_mi.angle_delta[PLANE_TYPE_UV] = uv_angle_delta;
                 cand_array[uv_mode_total_count].block_mi.cfl_alpha_signs            = 0;
                 cand_array[uv_mode_total_count].block_mi.cfl_alpha_idx              = 0;
-                cand_array[uv_mode_total_count].transform_type[0]     = MAKE_TX_TYPE_FROM_PRIMARY_TX_TYPE(DCT_DCT);
+                cand_array[uv_mode_total_count].transform_type[0] = MAKE_TX_TYPE_FROM_PRIMARY_TX_TYPE(DCT_DCT);
                 memset(cand_array[uv_mode_total_count].cctx_type, CCTX_NONE, sizeof(cand_array[0].cctx_type));
                 cand_array[uv_mode_total_count].block_mi.ref_frame[0] = SV1_INTRA_FRAME;
                 cand_array[uv_mode_total_count].block_mi.ref_frame[1] = SV1_NONE_FRAME;
@@ -2714,10 +2732,10 @@ static void search_best_independent_uv_mode(PictureControlSet* pcs, PictureBuffe
             uint16_t*               pred_cb = ((uint16_t*)cand_bf->pred->u_buffer) + cu_chroma_origin_index;
             uint16_t*               src_cb  = ((uint16_t*)input_pic->u_buffer) + input_cb_origin_in_index;
             chroma_fast_distortion          = fn_ptr->vf_hbd_10(CONVERT_TO_BYTEPTR(pred_cb),
-                                                                cand_bf->pred->u_stride,
-                                                                CONVERT_TO_BYTEPTR(src_cb),
-                                                                input_pic->u_stride,
-                                                                &sse);
+                                                       cand_bf->pred->u_stride,
+                                                       CONVERT_TO_BYTEPTR(src_cb),
+                                                       input_pic->u_stride,
+                                                       &sse);
 
             uint16_t* pred_cr = ((uint16_t*)cand_bf->pred->v_buffer) + cu_chroma_origin_index;
             uint16_t* src_cr  = ((uint16_t*)input_pic->v_buffer) + input_cr_origin_in_index;
@@ -2849,7 +2867,7 @@ static void search_best_independent_uv_mode(PictureControlSet* pcs, PictureBuffe
         ctx->best_uv_cost[intra_mode] = (uint64_t)~0;
         for (uv_mode_count = 0; uv_mode_count < MIN(uv_mode_total_count, uv_mode_nfl_count); uv_mode_count++) {
             ModeDecisionCandidateBuffer* cand_bf = ctx->cand_bf_ptr_array[uv_cand_buff_indices[uv_mode_count]];
-            ModeDecisionCandidate* cand = &(ctx->fast_cand_array[uv_cand_buff_indices[uv_mode_count] -
+            ModeDecisionCandidate*       cand    = &(ctx->fast_cand_array[uv_cand_buff_indices[uv_mode_count] -
                                                                  start_full_buffer_index + start_fast_buffer_index]);
             // Update the luma intra mode, as it affects the chroma mode rate
             cand->block_mi.mode       = intra_mode;
@@ -2996,8 +3014,8 @@ static void post_mds0_nic_pruning(PictureControlSet* pcs, ModeDecisionContext* c
         : DIVIDE_AND_ROUND(pruning_ctrls.mds1_cand_base_th_intra * q_weight, q_weight_denom);
 
     uint64_t                      mds1_cand_base_th_inter = (pruning_ctrls.mds1_cand_base_th_inter == (uint64_t)~0)
-        ? pruning_ctrls.mds1_cand_base_th_inter
-        : DIVIDE_AND_ROUND(pruning_ctrls.mds1_cand_base_th_inter * q_weight, q_weight_denom);
+                             ? pruning_ctrls.mds1_cand_base_th_inter
+                             : DIVIDE_AND_ROUND(pruning_ctrls.mds1_cand_base_th_inter * q_weight, q_weight_denom);
     ModeDecisionCandidateBuffer** cand_bf_arr             = ctx->cand_bf_ptr_array;
     for (CandClass cidx = CAND_CLASS_0; cidx < CAND_CLASS_TOTAL; cidx++) {
         const uint64_t mds1_cand_th = is_intra_class(cidx) ? mds1_cand_base_th_intra : mds1_cand_base_th_inter;
@@ -3065,8 +3083,8 @@ static void post_mds1_nic_pruning(PictureControlSet* pcs, ModeDecisionContext* c
         : DIVIDE_AND_ROUND(pruning_ctrls.mds2_cand_base_th * q_weight, q_weight_denom);
 
     const uint64_t mds2_class_th        = (pcs->slice_type == I_SLICE || pruning_ctrls.mds2_class_th == (uint64_t)~0)
-        ? (uint64_t)~0
-        : DIVIDE_AND_ROUND(pruning_ctrls.mds2_class_th * q_weight, q_weight_denom);
+               ? (uint64_t)~0
+               : DIVIDE_AND_ROUND(pruning_ctrls.mds2_class_th * q_weight, q_weight_denom);
     const uint8_t  mds2_band_cnt        = pruning_ctrls.mds2_band_cnt;
     const uint16_t mds2_relative_dev_th = pruning_ctrls.mds2_relative_dev_th;
     ModeDecisionCandidateBuffer** cand_bf_arr = ctx->cand_bf_ptr_array;
@@ -3432,7 +3450,7 @@ static void convert_md_recon_16bit_to_8bit(PictureControlSet* pcs, ModeDecisionC
 
     uint8_t* dst_nbit        = recon_buffer_8bit->y_buffer_bit_inc ? recon_buffer_8bit->y_buffer_bit_inc +
             pred_buf_x_offest_8bit + (pred_buf_y_offest_8bit)*recon_buffer_8bit->y_stride
-                                                            : recon_buffer_8bit->y_buffer_bit_inc;
+                                                                   : recon_buffer_8bit->y_buffer_bit_inc;
     int32_t  dst_nbit_stride = recon_buffer_8bit->y_stride_bit_inc;
 
     svt_aom_un_pack2d(dst_16bit,
@@ -3767,7 +3785,7 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
 
                 uint32_t* cand_buff_indices = ctx->cand_buff_indices[cand_class_it];
                 best_md_stage_cost          = MIN((*(ctx->cand_bf_ptr_array[cand_buff_indices[0]]->full_cost)),
-                                                  best_md_stage_cost);
+                                         best_md_stage_cost);
             }
         }
     }
@@ -3896,8 +3914,8 @@ static void md_encode_chroma_block(PictureControlSet* pcs, ModeDecisionContext* 
         ctx->rdoq_ctrls.skip_uv      = 0;
         ctx->rdoq_ctrls.dct_dct_only = 0;
     }
-    const bool lossless               = svt_av2_is_lossless_segment(pcs, blk_ptr->segment_id);
-    ctx->mds_do_ifs                   = false;
+    const bool lossless = svt_av2_is_lossless_segment(pcs, blk_ptr->segment_id);
+    ctx->mds_do_ifs     = false;
     disable_mds_txs(ctx);
     ctx->mds_do_rdoq                  = lossless ? false : ctx->rdoq_ctrls.enabled;
     ctx->mds_do_tcq                   = ctx->mds_do_rdoq && ctx->tcq_ctrls.enabled;
@@ -4497,11 +4515,11 @@ void svt_aom_record_pd0_info(const AV2_COMMON* const cm, ModeDecisionContext* ct
 // (64x64 and above), else NULL
 static int get_allowed_partitions(const AV2_COMMON* const cm, const PC_TREE* pc_tree, const PARTITION_TREE* ptree_luma,
                                   bool partition_allowed[ALL_PARTITION_TYPES]) {
-    const BLOCK_SIZE bsize  = pc_tree->bsize;
-    const int        mi_row = pc_tree->mi_row;
-    const int        mi_col = pc_tree->mi_col;
-    const int        ssx    = cm->seq_params.subsampling_x;
-    const int        ssy    = cm->seq_params.subsampling_y;
+    const BLOCK_SIZE bsize     = pc_tree->bsize;
+    const int        mi_row    = pc_tree->mi_row;
+    const int        mi_col    = pc_tree->mi_col;
+    const int        ssx       = cm->seq_params.subsampling_x;
+    const int        ssy       = cm->seq_params.subsampling_y;
     const TREE_TYPE  tree_type = pc_tree->tree_type;
 
     PARTITION_TYPE derived_partition = av2_get_normative_forced_partition_type(
@@ -4946,6 +4964,126 @@ static uint8_t* prev_partition_entry(ModeDecisionContext* ctx, const PC_TREE* pc
     return &ctx->prev_partition[pc_tree->bsize][mi_row_in_sb * MAX_MIB_SIZE + mi_col_in_sb];
 }
 
+// Extended SDP: The number of coded blocks, and of inter-coded blocks, in the chosen tree of a node
+static void sdp_count_inter_blocks(const PC_TREE* pc_tree, uint32_t* total, uint32_t* inter) {
+    if (!pc_tree || pc_tree->partition == PARTITION_INVALID) {
+        return;
+    }
+    if (pc_tree->intra_region) {
+        sdp_count_inter_blocks(pc_tree->region_luma, total, inter);
+        return;
+    }
+    if (pc_tree->partition == PARTITION_NONE) {
+        if (pc_tree->blk_data) {
+            *total += 1;
+            *inter += is_inter_mode(pc_tree->blk_data->mbmi.mode);
+        }
+        return;
+    }
+    for (int i = 0; i < svt_aom_num_av2_partition_subblocks(pc_tree->partition); i++) {
+        sdp_count_inter_blocks(pc_tree->split[pc_tree->partition][i], total, inter);
+    }
+}
+
+/*
+Extended SDP : In inter frames after the normal search of pc_tree, try coding the
+node as an intra region and keep it if cheaper. The region is coded as: the node's partition (in the shared tree), then
+region_type = INTRA_REGION, then a luma-only intra partition tree under the node, then one chroma block for the whole
+node. Only partitions that code region_type at the node can be used (thus PARTITION_NONE is not allowed).
+*/
+static void sdp_search_intra_region(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_TREE* pc_tree,
+                                    const bool partition_allowed[ALL_PARTITION_TYPES],
+                                    const int partition_rates[ALL_PARTITION_TYPES], uint32_t scratch_na_idx,
+                                    const REF_MV_BANK* ref_mv_bank, const WARP_PARAM_BANK* warp_bank,
+                                    int parent_partition_rate, int max_recursion_depth) {
+    AV2_COMMON* const  cm     = pcs->ppcs->av2_cm;
+    MACROBLOCKD* const xd     = &ctx->av2x->e_mbd;
+    const BLOCK_SIZE   bsize  = pc_tree->bsize;
+    const int          mi_row = pc_tree->mi_row;
+    const int          mi_col = pc_tree->mi_col;
+    pc_tree->intra_region     = false;
+    if (frame_is_intra_only(cm) || !cm->seq_params.enable_extended_sdp || cm->seq_params.monochrome ||
+        !pcs->scs->sdp_ctrls.ext_sdp || ctx->pd_pass != PD_PASS_1 || pc_tree->tree_type != SHARED_PART ||
+        pc_tree->region_type != MIXED_INTER_INTRA_REGION || !pc_tree->parent || !pc_tree->extended_sdp_allowed_flag ||
+        !pc_tree->rdc.valid || !ctx->intra_ctrls.enable_intra || ctx->skip_intra ||
+        !is_bsize_allowed_for_extended_sdp(bsize, PARTITION_HORZ) || max_recursion_depth == 0 ||
+        AVMMAX(block_size_wide[bsize], block_size_high[bsize]) > pcs->scs->sdp_ctrls.max_region_size ||
+        pc_tree->partition == PARTITION_NONE) {
+        return;
+    }
+    // Partitions that code region_type at the node, with the INTRA_REGION rate added
+    const int region_ctx                     = get_intra_region_context(bsize);
+    int       region_cnt                     = 0;
+    ctx->region_root_allowed[PARTITION_NONE] = false;
+    ctx->region_root_rates[PARTITION_NONE]   = 0;
+    for (PARTITION_TYPE p = PARTITION_HORZ; p < ALL_PARTITION_TYPES; p++) {
+        ctx->region_root_allowed[p] =
+            partition_allowed[p] &&
+            svt_av2_region_type_coded(
+                cm, 0, pc_tree->parent->region_type, pc_tree->extended_sdp_allowed_flag, bsize, p, mi_row, mi_col);
+        ctx->region_root_rates[p] = ctx->region_root_allowed[p]
+            ? partition_rates[p] + ctx->md_rate_est_ctx->mode_costs.region_type_cost[region_ctx][INTRA_REGION]
+            : 0;
+        region_cnt += ctx->region_root_allowed[p];
+    }
+    if (!region_cnt) {
+        return;
+    }
+    // Early termination for Extended SDP:
+    uint32_t total = 0, inter = 0;
+    sdp_count_inter_blocks(pc_tree, &total, &inter);
+    if (!total || inter * 2 > total) {
+        return;
+    }
+
+    // Start from the node's entry state
+    svt_aom_copy_neighbour_arrays(pcs, ctx, scratch_na_idx, MD_NEIGHBOR_ARRAY_INDEX, pc_tree);
+    xd->ref_mv_bank     = *ref_mv_bank;
+    xd->warp_param_bank = *warp_bank;
+    xd->tree_type       = SHARED_PART;
+    av2_mark_block_as_not_coded(xd, mi_row, mi_col, bsize, cm->sb_size);
+
+    // Luma tree of the region
+    if (!pc_tree->region_luma) {
+        pc_tree->region_luma = svt_aom_alloc_pc_tree_node(
+            cm, pc_tree->parent, pc_tree->index, bsize, mi_row, mi_col, LUMA_PART);
+        pc_tree->region_luma->region_type               = INTRA_REGION;
+        pc_tree->region_luma->is_region_root            = 1;
+        pc_tree->region_luma->extended_sdp_allowed_flag = 0;
+    }
+    PC_TREE* const luma   = pc_tree->region_luma;
+    luma->region_ref      = pc_tree;
+    const bool luma_valid = svt_av2_pick_partition(
+        pcs, ctx, luma, NULL, mi_row, mi_col, parent_partition_rate, max_recursion_depth);
+    if (luma_valid && luma->rdc.rd_cost < pc_tree->rdc.rd_cost) {
+        svt_av2_sdp_copy_luma_mi_per_4x4(cm, mi_row, mi_col, mi_size_high[bsize], mi_size_wide[bsize]);
+        if (!pc_tree->region_chroma) {
+            pc_tree->region_chroma = svt_aom_alloc_pc_tree_node(cm, pc_tree, 0, bsize, mi_row, mi_col, CHROMA_PART);
+            pc_tree->region_chroma->region_type = INTRA_REGION;
+        }
+        PC_TREE* const     chroma    = pc_tree->region_chroma;
+        PictureBufferDesc* input_pic = ctx->hbd_md ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
+        ctx->blk_geom                = get_blk_geom_mds(pcs->scs->blk_geom_mds, bsize);
+        if (chroma->blk_data == NULL) {
+            svt_aom_alloc_blk_struct(ctx, ctx->blk_geom, &chroma->chroma_ref_info, &chroma->blk_data);
+        }
+        ctx->blk_ptr = chroma->blk_data;
+        init_block_data(ctx, chroma);
+        xd->tree_type = CHROMA_PART;
+        md_encode_chroma_block(pcs, ctx, chroma, input_pic, CFL_ALLOWED_FOR_CHROMA);
+        chroma->tested_blk = true;
+        chroma->partition  = PARTITION_NONE;
+
+        const int64_t region_cost = luma->rdc.rd_cost + (int64_t)chroma->blk_data->cost;
+        if (region_cost < pc_tree->rdc.rd_cost) {
+            pc_tree->intra_region = true;
+            pc_tree->rdc.rd_cost  = region_cost;
+        }
+    }
+    xd->tree_type = pc_tree->tree_type;
+    ctx->blk_ptr  = NULL;
+}
+
 bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_TREE* pc_tree,
                             const PARTITION_TREE* ptree_luma, int mi_row, int mi_col, int parent_partition_rate,
                             int max_recursion_depth) {
@@ -4968,26 +5106,36 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
     // Pre-compute the rates for all partitions
     bool partition_allowed[ALL_PARTITION_TYPES] = {0};
     int  allowed_part_count                     = get_allowed_partitions(cm, pc_tree, ptree_luma, partition_allowed);
-
+    // Extended SDP: the luma root of an intra region searches only the partitions that can code region_type at the node
+    if (pc_tree->is_region_root) {
+        allowed_part_count = 0;
+        for (PARTITION_TYPE p = PARTITION_NONE; p < ALL_PARTITION_TYPES; p++) {
+            partition_allowed[p] = ctx->region_root_allowed[p];
+            allowed_part_count += partition_allowed[p];
+        }
+    }
+    // Extended SDP: inside an intra region in inter frame
+    const bool in_intra_region = !frame_is_intra_only(cm) && pc_tree->region_type == INTRA_REGION;
     // Multi-Pass PD: use PD_PASS_0's decision to constrain PD_PASS_1 search. The SDP chroma tree is searched in a
     // single pass, so the PD_PASS_0 decision (of the luma tree) does not apply to it.
     const bool use_pd0_info = ctx->pd_pass == PD_PASS_1 && pcs->ppcs->multi_pass_pd_level == MULTI_PASS_PD_ON &&
         !chroma_tree;
-    bool       pd0_partition_allowed[ALL_PARTITION_TYPES];
-    int        pd0_allowed_part_count = 0;
+    bool pd0_partition_allowed[ALL_PARTITION_TYPES];
+    int  pd0_allowed_part_count = 0;
     if (use_pd0_info) {
         pd0_allowed_part_count = pd0_allowed_partitions(
             pcs, ctx, pc_tree, partition_allowed, allowed_part_count, pd0_partition_allowed);
     }
     // the partition this block chose if it was already searched in this pass.
     // PD_PASS_1 only: forcing in PD_PASS_0 would drop the no-split costs its refinement windows are derived from.
-    const bool           reuse_prev     = ctx->part_ctrls.reuse_prev_partition && ctx->pd_pass == PD_PASS_1;
+    // Not inside an extended-SDP intra region: the stored partitions are those of the normal tree.
+    const bool reuse_prev = ctx->part_ctrls.reuse_prev_partition && ctx->pd_pass == PD_PASS_1 && !in_intra_region;
     const PARTITION_TYPE prev_partition = reuse_prev ? (PARTITION_TYPE)*prev_partition_entry(ctx, pc_tree)
                                                      : PARTITION_INVALID;
 
     // Pre-compute the rates for all partitions
     int partition_rates[ALL_PARTITION_TYPES] = {0};
-    if (allowed_part_count > 1) {
+    if (allowed_part_count > 1 && !pc_tree->is_region_root) {
         svt_aom_init_partition_costs(&ctx->av2x->e_mbd,
                                      pc_tree,
                                      pc_tree->tree_type,
@@ -4996,10 +5144,48 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
                                      partition_allowed,
                                      partition_rates);
     }
+    // Partition rates without region_type, for the Extended SDP intra region search
+    int partition_rates_base[ALL_PARTITION_TYPES];
+    svt_memcpy(partition_rates_base, partition_rates, sizeof(partition_rates));
+    if (pc_tree->is_region_root) {
+        svt_memcpy(partition_rates, ctx->region_root_rates, sizeof(partition_rates));
+    }
+    // Extended SDP: region_type is coded after the partition at eligible nodes and so its rate is part of the rate of each split partition
+    if (cm->seq_params.enable_extended_sdp && pc_tree->extended_sdp_allowed_flag && !pc_tree->is_region_root) {
+        const int is_sb_root = pc_tree->bsize == cm->sb_size;
+        const int region_ctx = get_intra_region_context(pc_tree->bsize);
+        for (PARTITION_TYPE p = PARTITION_HORZ; p < ALL_PARTITION_TYPES; p++) {
+            if (partition_allowed[p] &&
+                svt_av2_region_type_coded(cm,
+                                          is_sb_root,
+                                          pc_tree->parent ? pc_tree->parent->region_type : INTRA_REGION,
+                                          pc_tree->extended_sdp_allowed_flag,
+                                          pc_tree->bsize,
+                                          p,
+                                          mi_row,
+                                          mi_col)) {
+                partition_rates[p] +=
+                    ctx->md_rate_est_ctx->mode_costs.region_type_cost[region_ctx][MIXED_INTER_INTRA_REGION];
+            }
+        }
+    }
 
+    // Extended SDP: inside an intra region, follow the partition of the normal tree at the same place (NONE where the
+    // normal tree has no node). The rates above are those of the full set of allowed partitions.
+    const PC_TREE* const region_ref = in_intra_region && pcs->scs->sdp_ctrls.region_follow_tree ? pc_tree->region_ref
+                                                                                                : NULL;
+    if (in_intra_region && pcs->scs->sdp_ctrls.region_follow_tree) {
+        const PARTITION_TYPE ref_partition = region_ref ? region_ref->partition : PARTITION_NONE;
+        if (ref_partition != PARTITION_INVALID && partition_allowed[ref_partition]) {
+            for (PARTITION_TYPE p = PARTITION_NONE; p < ALL_PARTITION_TYPES; p++) {
+                partition_allowed[p] = p == ref_partition;
+            }
+            allowed_part_count = 1;
+        }
+    }
     // if hbd_md is 0, we may still use 10bit lambda to generate final costs if we are bypassing encdec for 10bit content.
     const bool      used_10bit_at_mds3        = (ctx->encoder_bit_depth > SVT_EIGHT_BIT && ctx->bypass_encdec &&
-                                                 svt_aom_do_md_recon(pcs->ppcs, ctx));
+                                     svt_aom_do_md_recon(pcs->ppcs, ctx));
     const uint32_t  full_lambda               = ctx->hbd_md || used_10bit_at_mds3 ? ctx->rdmult_sb[SVT_10_BIT_MD]
                                                                                   : ctx->rdmult_sb[SVT_8_BIT_MD];
     PARTITION_TYPE  best_partition            = PARTITION_INVALID;
@@ -5110,12 +5296,12 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
                 }
             }
             if (pc_tree->parent && pc_tree->parent->rdc.valid) {
-                int64_t        parent_partition_cost = RDCOST(full_lambda, parent_partition_rate, 0);
-                const int      th                    = (i == 0)
-                    ? (ctx->part_ctrls.parent_depth_split_cost_th == 0 ? 1000
-                                                                       : ctx->part_ctrls.parent_depth_split_cost_th)
-                    : (ctx->part_ctrls.parent_depth_early_exit_th == 0 ? 1000
-                                                                       : ctx->part_ctrls.parent_depth_early_exit_th);
+                int64_t   parent_partition_cost = RDCOST(full_lambda, parent_partition_rate, 0);
+                const int th                    = (i == 0)
+                                       ? (ctx->part_ctrls.parent_depth_split_cost_th == 0 ? 1000
+                                                                                          : ctx->part_ctrls.parent_depth_split_cost_th)
+                                       : (ctx->part_ctrls.parent_depth_early_exit_th == 0 ? 1000
+                                                                                          : ctx->part_ctrls.parent_depth_early_exit_th);
                 if ((pc_tree->parent->rdc.rd_cost * th) <= ((partition_cost + parent_partition_cost) * 1000)) {
                     valid_partition = false;
                     break;
@@ -5189,7 +5375,10 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
                             is_cfl_allowed_for_sdp(cm, xd, ptree_luma, partition, pc_tree->bsize);
                     }
                 }
-                const bool valid_subblock = svt_av2_pick_partition(pcs,
+                pc_tree->split[partition][i]->region_ref = region_ref && region_ref->partition == partition
+                    ? region_ref->split[partition][i]
+                    : NULL;
+                const bool valid_subblock                = svt_av2_pick_partition(pcs,
                                                                    ctx,
                                                                    pc_tree->split[partition][i],
                                                                    track_ptree_luma ? ptree_luma->sub_tree[i] : NULL,
@@ -5208,7 +5397,7 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
             }
         }
 
-        first_shape_tested = true;
+        first_shape_tested       = true;
         part_cost[partition]     = partition_cost;
         part_complete[partition] = valid_partition;
 
@@ -5244,6 +5433,20 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
 
     // After searching all partitions, set the chosen partition
     pc_tree->partition = best_partition;
+
+    // Extended SDP: try the node as an intra region
+    if (pc_tree->partition != PARTITION_INVALID) {
+        sdp_search_intra_region(pcs,
+                                ctx,
+                                pc_tree,
+                                partition_allowed,
+                                partition_rates_base,
+                                scratch_na_idx,
+                                &ref_mv_bank_before_shapes,
+                                &warp_bank_before_shapes,
+                                parent_partition_rate,
+                                max_recursion_depth);
+    }
 
     // Re-commit the neighbour-array/mi_grid state for the final chosen partition's entire
     // subtree. This is required (not just for a PARTITION_NONE leaf at this exact node) because

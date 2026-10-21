@@ -297,10 +297,8 @@ PC_TREE* svt_aom_alloc_pc_tree_node(const AV2_COMMON* const cm, PC_TREE* parent,
     assert(pc_tree->depth < MAX_MD_PARTITION_RECURSION_DEPTH &&
            "MAX_MD_PARTITION_RECURSION_DEPTH exceeded - increase the constant (pcs.h)");
     pc_tree->rdc.valid = 0;
-    // region_type is inherited from the parent - SVT doesn't yet implement AV2 SDP region
-    // switching, so it's constant across the whole SB. For the root node (parent == NULL) this
-    // defaults to INTRA_REGION; the caller must overwrite it with the correct frame-type-derived
-    // value right after allocating the root (see enc_dec_process.c).
+    // region_type: the region the node is in, inherited from the parent.
+    // The root defaults to INTRA_REGION.
     pc_tree->region_type = parent ? parent->region_type : INTRA_REGION;
     // SDP: the tree type this node belongs to, and the CfL / extended-SDP flags, inherited
     // from the parent for now
@@ -308,6 +306,10 @@ PC_TREE* svt_aom_alloc_pc_tree_node(const AV2_COMMON* const cm, PC_TREE* parent,
     pc_tree->is_cfl_allowed_for_this_chroma_partition = parent ? parent->is_cfl_allowed_for_this_chroma_partition
                                                                : CFL_ALLOWED_FOR_CHROMA;
     pc_tree->extended_sdp_allowed_flag                = parent ? parent->extended_sdp_allowed_flag : 0;
+    // Extended SDP: set while the parent's flag is set and the parent's size and partition allow it. The root's flag is set by the caller.
+    pc_tree->extended_sdp_allowed_flag = parent && parent->extended_sdp_allowed_flag
+        ? (uint8_t)is_extended_sdp_allowed(cm->seq_params.enable_extended_sdp, parent->bsize, parent->partition)
+        : 0;
 
     if (!parent) {
         pc_tree->sb_root_partition_info = INVALID_INTRABC_SB_PARTITION;
@@ -370,6 +372,9 @@ static void free_pc_tree_node_recursive(PC_TREE* pc_tree) {
     }
 
     svt_aom_free_blk_struct(&pc_tree->blk_data);
+    // Extended SDP: free the intra-region trees of the node
+    free_pc_tree_node_recursive(pc_tree->region_luma);
+    free_pc_tree_node_recursive(pc_tree->region_chroma);
 
     for (int partition = 0; partition < ALL_PARTITION_TYPES; ++partition) {
         for (int i = 0; i < svt_aom_num_av2_partition_subblocks(partition); ++i) {

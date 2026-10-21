@@ -745,8 +745,14 @@ typedef struct PC_TREE {
     TREE_TYPE tree_type;
     // SDP: whether CfL / MHCCP may be used in this chroma-tree node
     CFL_ALLOWED_FOR_SDP_TYPE is_cfl_allowed_for_this_chroma_partition;
-    // Extended SDP: whether this node may signal region_type
+    // Extended SDP : whether this node may signal region_type
     uint8_t extended_sdp_allowed_flag;
+    // Extended SDP :
+    bool                  intra_region; // Node is coded as an INTRA_REGION
+    uint8_t               is_region_root; // set if this is root node of INTRA_REGION
+    struct PC_TREE*       region_luma; // LUMA_TREE of INTRA_REGION
+    struct PC_TREE*       region_chroma; // CHROMA_TREE of INTRA_REGION
+    const struct PC_TREE* region_ref; // in an INTRA_REGION: the node of the normal tree at the same place (or NULL)
 } PC_TREE;
 
 // Temporary buffers used by AVM encode path. The buffers are indexed by block offset (mi units) rather than
@@ -804,6 +810,10 @@ typedef struct ModeDecisionContext {
     uint8_t            prev_partition[BLOCK_SIZES_ALL][MAX_MIB_SQUARE];
     // partition_boundaries, one MAX_MIB_SQUARE map per partition recursion depth
     uint8_t*           part_boundaries;
+    // Extended SDP: partitions allowed for the luma root of the intra region being searched, and their rates (as
+    // coded at the node, with region_type INTRA_REGION).
+    bool               region_root_allowed[ALL_PARTITION_TYPES];
+    int                region_root_rates[ALL_PARTITION_TYPES];
     bool               copied_neigh_arrays;
     MV_REFERENCE_FRAME av2_ref_frame_type_arr[MODE_CTX_REF_FRAMES];
     int                av2_tot_ref_frame_types;
