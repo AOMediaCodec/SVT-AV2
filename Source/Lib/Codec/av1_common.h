@@ -37,6 +37,7 @@ typedef struct WnFilterCtrls {
     bool     avm_reduce_ru_size_by_pyr;
     bool     avm_reduce_ru_size_by_pyr_drop_low;
     bool     avm_fast_frame_filter_opt;
+    bool     avm_skip_frame_filter_rounding; // 1: skip the WIENER_NONSEP frame filter rounding refinement
 } WnFilterCtrls;
 
 typedef struct CcsoCtrls {
