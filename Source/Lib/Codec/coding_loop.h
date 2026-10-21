@@ -30,8 +30,6 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
                             const struct PARTITION_TREE* ptree_luma, int mi_row, int mi_col, int parent_partition_rate,
                             int max_recursion_depth);
 
-struct PARTITION_TREE* svt_av2_sdp_build_chroma_ptree(const AV2_COMMON* cm, const struct PARTITION_TREE* luma,
-                                                      struct PARTITION_TREE* parent, int index);
 void svt_aom_encode_sb(SequenceControlSet* scs, PictureControlSet* pcs, EncDecContext* ctx, SuperBlock* sb_ptr,
                        PC_TREE* pc_tree, PARTITION_TREE* ptree, const PARTITION_TREE* ptree_luma, int mi_row,
                        int mi_col);

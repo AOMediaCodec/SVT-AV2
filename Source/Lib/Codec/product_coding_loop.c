@@ -4386,39 +4386,6 @@ static int get_allowed_partitions(const AV2_COMMON* const cm, const PC_TREE* pc_
                                           ssy,
                                           bsize,
                                           &pc_tree->chroma_ref_info);
-    // SDP key frames: at 64x64 and below with chroma_search_level = 0
-    // the chroma tree repeats the luma partitions, and the chroma of each block is the one MD chose for it. So keep only
-    // the partitions that (a) give every sub-block its own chroma block (no sub-block with a chroma size below 4x4)
-    // and (b) the chroma tree may also use at this node (it allows fewer 3-way / 4-way partitions).
-    // Note: The chroma_search_level = 0 is for testing the implementation correctness of two seperate trees only.
-    // With separate luma and chroma MD, the trees are LUMA_PART /
-    // CHROMA_PART and each uses its own normative rules.
-    if (is_sdp_enabled_in_keyframe(cm) && tree_type == SHARED_PART &&
-        (!is_bsize_above_decoupled_thresh(bsize) || bsize == BLOCK_64X64)) {
-        bool                  chroma_allowed[ALL_PARTITION_TYPES];
-        const CHROMA_REF_INFO chroma_info = {1, 0, mi_row, mi_col, bsize, bsize};
-        init_allowed_partitions_for_signaling(chroma_allowed,
-                                              cm,
-                                              CHROMA_PART,
-                                              (pc_tree->parent ? pc_tree->parent->region_type : INTRA_REGION),
-                                              mi_row,
-                                              mi_col,
-                                              ssx,
-                                              ssy,
-                                              bsize,
-                                              &chroma_info);
-        bool keep[ALL_PARTITION_TYPES];
-        int  remaining = 0;
-        for (PARTITION_TYPE part = 0; part < ALL_PARTITION_TYPES; part++) {
-            keep[part] = partition_allowed[part] &&
-                (part == derived_partition ||
-                 (chroma_allowed[part] && !have_nz_chroma_ref_offset(bsize, part, ssx, ssy)));
-            remaining += keep[part];
-        }
-        if (remaining) {
-            memcpy(partition_allowed, keep, sizeof(keep));
-        }
-    }
     if (derived_partition != PARTITION_INVALID && partition_allowed[derived_partition]) {
         memset(partition_allowed, 0, sizeof(*partition_allowed) * ALL_PARTITION_TYPES);
         partition_allowed[derived_partition] = 1;

@@ -1909,7 +1909,9 @@ SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
 
                         // SDP key frames with separate trees: the luma tree of the SB
                         // is searched and encoded first (luma only), then the chroma tree (chroma only)
-                        const bool sdp_split_md = svt_av2_sdp_split_md(pcs);
+                        const bool sdp_split_md = is_sdp_enabled_in_keyframe(ppcs->av2_cm);
+                        assert(!sdp_split_md || scs->static_config.encoder_bit_depth == SVT_EIGHT_BIT ||
+                               pcs->hbd_md == 1);
 
                         // Allocate the root pc_tree node on the fly; child nodes are allocated as
                         // needed when their split partition is tested (see svt_av2_pick_partition).
@@ -2057,10 +2059,6 @@ SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
                                               md_ctx->sb_origin_y >> 2,
                                               md_ctx->sb_origin_x >> 2);
                             md_ctx->av2x->e_mbd.tree_type = SHARED_PART;
-                        } else if (is_sdp_enabled_in_keyframe(pcs->ppcs->av2_cm)) {
-                            // SDP key frames, chroma tree following the luma tree
-                            sb_ptr->ptree_root[1] = svt_av2_sdp_build_chroma_ptree(
-                                pcs->ppcs->av2_cm, sb_ptr->ptree_root[0], NULL, 0);
                         }
                         svt_aom_ibc_update_recon16_sb(pcs, (int)md_ctx->sb_origin_x, (int)md_ctx->sb_origin_y);
 
