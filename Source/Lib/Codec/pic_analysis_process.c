@@ -934,32 +934,6 @@ unsigned int svt_av2_get_sby_perpixel_variance(const AomVarianceFnPtr* fn_ptr, c
     return ROUND_POWER_OF_TWO(var, num_pels_log2_lookup[bs]);
 }
 
-// Check if the number of color of a block is superior to 1 and inferior
-// to a given threshold.
-static bool is_valid_palette_nb_colors(const uint8_t* src, int stride, int rows, int cols, int nb_colors_threshold) {
-    bool has_color[1 << 8]; // Maximum (1 << 8) color levels.
-    memset(has_color, 0, (1 << 8) * sizeof(*has_color));
-    int nb_colors = 0;
-
-    for (int r = 0; r < rows; ++r) {
-        for (int c = 0; c < cols; ++c) {
-            const int this_val = src[r * stride + c];
-            if (has_color[this_val] == 0) {
-                has_color[this_val] = 1;
-                nb_colors++;
-                if (nb_colors > nb_colors_threshold) {
-                    return false;
-                }
-            }
-        }
-    }
-    if (nb_colors <= 1) {
-        return false;
-    }
-
-    return true;
-}
-
 // Helper function that finds the dominant value of a block.
 //
 // This function builds a histogram of all 256 possible (8 bit) values, and
@@ -1333,85 +1307,6 @@ void svt_aom_is_screen_content_antialiasing_aware(PictureParentControlSet* pcs) 
 #endif
 }
 
-// Estimate if the source frame is screen content, based on the portion of
-// blocks that have no more than 4 (experimentally selected) luma colors.
-void svt_aom_is_screen_content(PictureParentControlSet* pcs) {
-    int blk_w = 16;
-    int blk_h = 16;
-    // These threshold values are selected experimentally.
-    int color_thresh = 4;
-    int var_thresh   = 0;
-    // Counts of blocks with no more than color_thresh colors.
-    int counts_1 = 0;
-    // Counts of blocks with no more than color_thresh colors and variance larger
-    // than var_thresh.
-    int counts_2 = 0;
-
-    const AomVarianceFnPtr* fn_ptr    = &svt_aom_mefn_ptr[BLOCK_16X16];
-    PictureBufferDesc*      input_pic = pcs->enhanced_pic;
-
-    for (int r = 0; r + blk_h <= input_pic->height; r += blk_h) {
-        for (int c = 0; c + blk_w <= input_pic->width; c += blk_w) {
-            {
-                uint8_t* src = input_pic->y_buffer + (r)*input_pic->y_stride + c;
-
-                if (is_valid_palette_nb_colors(src, input_pic->y_stride, blk_w, blk_h, color_thresh)) {
-                    ++counts_1;
-                    int var = svt_av2_get_sby_perpixel_variance(fn_ptr, src, input_pic->y_stride, BLOCK_16X16);
-                    if (var > var_thresh) {
-                        ++counts_2;
-                    }
-                }
-            }
-        }
-    }
-
-    // The threshold values are selected experimentally.
-    pcs->sc_class0 = (counts_1 * blk_h * blk_w * 10 > input_pic->width * input_pic->height);
-
-    // IntraBC would force loop filters off, so we use more strict rules that also
-    // requires that the block has high variance.
-    pcs->sc_class1 = pcs->sc_class0 && (counts_2 * blk_h * blk_w * 12 > input_pic->width * input_pic->height);
-
-    pcs->sc_class2 = pcs->sc_class1 ||
-        (counts_1 * blk_h * blk_w * 10 > input_pic->width * input_pic->height * 4 &&
-         counts_2 * blk_h * blk_w * 30 > input_pic->width * input_pic->height);
-
-    pcs->sc_class3 = pcs->sc_class1 ||
-        (counts_1 * blk_h * blk_w * 8 > input_pic->width * input_pic->height &&
-         counts_2 * blk_h * blk_w * 50 > input_pic->width * input_pic->height);
-
-    blk_w = 8;
-    blk_h = 8;
-    // These threshold values are selected experimentally.
-    color_thresh = 4;
-    var_thresh   = 16;
-    // Counts of blocks with no more than color_thresh colors.
-    counts_1 = 0;
-    // Counts of blocks with no more than color_thresh colors and variance larger
-    // than var_thresh.
-    counts_2 = 0;
-    for (int r = 0; r + blk_h <= input_pic->height; r += blk_h) {
-        for (int c = 0; c + blk_w <= input_pic->width; c += blk_w) {
-            {
-                uint8_t* src = input_pic->y_buffer + (r)*input_pic->y_stride + c;
-
-                if (is_valid_palette_nb_colors(src, input_pic->y_stride, blk_w, blk_h, color_thresh)) {
-                    ++counts_1;
-                    int var = svt_av2_get_sby_perpixel_variance(fn_ptr, src, input_pic->y_stride, BLOCK_8X8);
-                    if (var > var_thresh) {
-                        ++counts_2;
-                    }
-                }
-            }
-        }
-    }
-    //pcs->sc_class4 = (counts_1 * blk_h * blk_w * 10 > input_pic->width * input_pic->height) && (counts_2 * blk_h * blk_w * 12 > input_pic->width * input_pic->height);
-    // v0 pcs->sc_class4 = (counts_1 * blk_h * blk_w * 12 > input_pic->width * input_pic->height) && (counts_2 * blk_h * blk_w * 13 > input_pic->width * input_pic->height);
-    pcs->sc_class4 = (counts_1 * blk_h * blk_w * 18 > input_pic->width * input_pic->height) &&
-        (counts_2 * blk_h * blk_w * 20 > input_pic->width * input_pic->height);
-}
-
 /************************************************
  * 1/4 & 1/16 input picture downsampling (filtering)
  ************************************************/
@@ -1656,12 +1551,6 @@ SvtErrorType svt_aom_picture_analysis_kernel_iter(void* context) {
                         pcs->sc_class5                                                = 1;
                     break;
                 case 2:
-                    // SC Detection is OFF for 4K and higher
-                    if (scs->input_resolution <= INPUT_SIZE_1080p_RANGE) {
-                        svt_aom_is_screen_content(pcs);
-                    }
-                    break;
-                case 3:
                     svt_aom_is_screen_content_antialiasing_aware(pcs);
                     break;
                 }

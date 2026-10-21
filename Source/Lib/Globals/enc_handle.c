@@ -4262,7 +4262,7 @@ static void copy_api_from_app(SequenceControlSet* scs, SvtAv2EncConfiguration* c
         if (config_struct->screen_content_mode <= 1) {
             scs->static_config.screen_content_mode = config_struct->screen_content_mode;
         } else if (scs->static_config.enc_mode <= ENC_M7) {
-            scs->static_config.screen_content_mode = 3;
+            scs->static_config.screen_content_mode = 2;
         } else {
             scs->static_config.screen_content_mode = 0;
             SVT_WARN(
@@ -4273,7 +4273,7 @@ static void copy_api_from_app(SequenceControlSet* scs, SvtAv2EncConfiguration* c
         if (config_struct->screen_content_mode <= 1 && scs->static_config.enc_mode <= ENC_M8) {
             scs->static_config.screen_content_mode = config_struct->screen_content_mode;
         } else if (scs->static_config.enc_mode <= ENC_M8) {
-            scs->static_config.screen_content_mode = 3;
+            scs->static_config.screen_content_mode = 2;
         } else {
             scs->static_config.screen_content_mode = 0;
             SVT_WARN(
@@ -4284,7 +4284,7 @@ static void copy_api_from_app(SequenceControlSet* scs, SvtAv2EncConfiguration* c
         if (config_struct->screen_content_mode <= 1 && scs->static_config.enc_mode <= ENC_M8) {
             scs->static_config.screen_content_mode = config_struct->screen_content_mode;
         } else if (scs->static_config.enc_mode <= ENC_M8) {
-            scs->static_config.screen_content_mode = 3;
+            scs->static_config.screen_content_mode = 2;
         } else {
             scs->static_config.screen_content_mode = 0;
             SVT_WARN(
@@ -4482,7 +4482,7 @@ static void copy_api_from_app(SequenceControlSet* scs, SvtAv2EncConfiguration* c
         scs->static_config.variance_boost_strength = 3;
         scs->static_config.variance_boost_curve    = 2;
         scs->static_config.max_tx_size             = scs->static_config.qp <= 180 ? 32 : 64;
-        scs->static_config.screen_content_mode     = 3;
+        scs->static_config.screen_content_mode     = 2;
     } else if (scs->static_config.tune == TUNE_MS_SSIM) {
         SVT_WARN("Tune MS_SSIM overrides: sharpness, Var. Boost strength/curve, enable-qm and min/max level\n");
         scs->static_config.enable_qm               = 1;

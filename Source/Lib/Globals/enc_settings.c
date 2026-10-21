@@ -426,8 +426,8 @@ SvtErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
         SVT_ERROR("Invalid StatReport. StatReport must be [0 - 1]\n");
         return_error = SVT_ErrorBadParameter;
     }
-    if (config->screen_content_mode > 3) {
-        SVT_ERROR("Invalid screen_content_mode. screen_content_mode must be [0 - 3]\n");
+    if (config->screen_content_mode > 2) {
+        SVT_ERROR("Invalid screen_content_mode. screen_content_mode must be [0 - 2]\n");
         return_error = SVT_ErrorBadParameter;
     }
 
