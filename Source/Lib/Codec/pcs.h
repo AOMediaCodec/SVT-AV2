@@ -997,14 +997,6 @@ typedef struct PictureParentControlSet {
     // partitioning decision. Defaults to MULTI_PASS_PD_OFF for every preset.
     MultiPassPdLevel multi_pass_pd_level;
 
-    uint8_t sc_class0;
-
-    uint8_t sc_class1;
-
-    uint8_t sc_class2;
-
-    uint8_t      sc_class3;
-    uint8_t      sc_class4;
     uint8_t      sc_class5;
     SkipModeInfo skip_mode_info;
 

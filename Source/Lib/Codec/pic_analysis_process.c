@@ -1163,12 +1163,9 @@ static Sc_AA_Counts svt_aom_sc_AA_collect_counts(PictureBufferDesc* input_pic, i
 // three categories mentioned above.
 void svt_aom_is_screen_content_antialiasing_aware(PictureParentControlSet* pcs) {
     enum {
-        blk_w16    = 16,
-        blk_h16    = 16,
-        blk_area16 = 16 * 16,
-        blk_w8     = 8,
-        blk_h8     = 8,
-        blk_area8  = 8 * 8,
+        blk_w8    = 8,
+        blk_h8    = 8,
+        blk_area8 = 8 * 8,
     };
 
     const bool fast_detection = pcs->scs->fast_aa_aware_screen_detection_mode;
@@ -1178,92 +1175,35 @@ void svt_aom_is_screen_content_antialiasing_aware(PictureParentControlSet* pcs) 
     // Detects potential text and glyphs with anti-aliasing, and graphics with a more extended color palette
     const int complex_initial_color_thresh = 40;
     // Detects text and glyphs with anti-aliasing, and graphics with a more extended color palette
-    const int complex_final_color_thresh = 6;
-    // Counts of blocks with no more than final_color_thresh colors
-    const int var_thresh = 5;
-    // Count of blocks that are candidates for using palette mode
-    int64_t count_palette_16 = 0;
-    int64_t count_palette_8  = 0;
-    // Count of blocks that are candidates for using IntraBC than var_thresh
-    int64_t count_intrabc_16 = 0;
-    int64_t count_intrabc_8  = 0;
-    // Count of "photo-like" blocks (i.e. can't use palette mode or IntraBC)
-    int64_t count_photo_16 = 0;
+    const int complex_final_color_thresh8 = 8;
+    // Minimum per-pixel variance for a palettizable block to also count as an IntraBC candidate
+    const int var_thresh8 = 50;
 
-#if DEBUG_AA_SCM
-    FILE* stats_file;
-    stats_file = fopen("aascrdet.stt", "a");
+    const AomVarianceFnPtr* fn_ptr8 = &svt_aom_mefn_ptr[BLOCK_8X8];
 
-    fprintf(stats_file, "\n");
-    fprintf(stats_file, "AA-aware screen detection image map legend\n");
-    if (fast_detection) {
-        fprintf(stats_file, "Fast detection enabled\n");
-    }
-    fprintf(stats_file, "-------------------------------------------------------\n");
-    fprintf(stats_file, "S: simple block, high var    C: complex block, high var\n");
-    fprintf(stats_file, "-: simple block, low var     =: complex block, low var \n");
-    fprintf(stats_file, "x: photo-like block          .: non-palettizable block \n");
-    fprintf(stats_file, "(whitespace): solid block                              \n");
-    fprintf(stats_file, "-------------------------------------------------------\n");
-#endif
-    const AomVarianceFnPtr* fn_ptr_16 = &svt_aom_mefn_ptr[BLOCK_16X16];
-    const AomVarianceFnPtr* fn_ptr_8  = &svt_aom_mefn_ptr[BLOCK_8X8];
-
-    uint8_t dilated_blk_16[blk_area16];
-    uint8_t dilated_blk_8[blk_area8];
+    uint8_t dilated_blk8[blk_area8];
 
     PictureBufferDesc* input_pic = pcs->enhanced_pic;
     const int64_t      area      = (int64_t)input_pic->width * input_pic->height;
-
-    Sc_AA_Counts counts_16X16 = svt_aom_sc_AA_collect_counts(input_pic,
-                                                             16,
-                                                             16,
-                                                             BLOCK_16X16,
-                                                             fn_ptr_16,
-                                                             complex_initial_color_thresh,
-                                                             simple_color_thresh,
-                                                             complex_final_color_thresh,
-                                                             var_thresh,
-                                                             fast_detection,
-                                                             dilated_blk_16);
-    count_photo_16            = counts_16X16.count_photo;
-    count_palette_16          = counts_16X16.count_palette;
-    count_intrabc_16          = counts_16X16.count_intrabc;
-
-    // SC_class4, SC_class5
-    const int complex_final_color_thresh_8 = 8;
-    const int var_thresh_8                 = 50;
 
     Sc_AA_Counts counts_8X8 = svt_aom_sc_AA_collect_counts(input_pic,
                                                            8,
                                                            8,
                                                            BLOCK_8X8,
-                                                           fn_ptr_8,
+                                                           fn_ptr8,
                                                            complex_initial_color_thresh,
                                                            simple_color_thresh,
-                                                           complex_final_color_thresh_8,
-                                                           var_thresh_8,
+                                                           complex_final_color_thresh8,
+                                                           var_thresh8,
                                                            fast_detection,
-                                                           dilated_blk_8);
+                                                           dilated_blk8);
 
-    count_palette_8 = counts_8X8.count_palette;
-    count_intrabc_8 = counts_8X8.count_intrabc;
+    // Count of blocks that are candidates for using palette mode
+    const int64_t count_palette8 = counts_8X8.count_palette;
+    // Count of blocks that are candidates for using IntraBC
+    const int64_t count_intrabc8 = counts_8X8.count_intrabc;
 
     // The threshold values are selected experimentally.
-    // Penalize presence of photo-like blocks (1/16th the weight of a palettizable block)
-    pcs->sc_class0 = ((count_palette_16 - count_photo_16 / 16) * blk_area16 * 10 > area);
-
-    // IntraBC would force loop filters off, so we use more strict rules that also
-    // requires that the block has high variance.
-    // Penalize presence of photo-like blocks (1/16th the weight of a palettizable block)
-    pcs->sc_class1 = pcs->sc_class0 && ((count_intrabc_16 - count_photo_16 / 16) * blk_area16 * 12 > area);
-
-    pcs->sc_class2 = pcs->sc_class1 ||
-        (count_palette_16 * blk_area16 * 15 > area * 4 && count_intrabc_16 * blk_area16 * 30 > area);
-
-    pcs->sc_class3 = pcs->sc_class1 ||
-        (count_palette_16 * blk_area16 * 8 > area && count_intrabc_16 * blk_area16 * 50 > area);
-
     const int64_t region_area = area >> 2; // area/4 for 2x2 regions
     int           pass        = 0;
 
@@ -1273,38 +1213,8 @@ void svt_aom_is_screen_content_antialiasing_aware(PictureParentControlSet* pcs) 
             pass++;
         }
     }
-    pcs->sc_class4 = (pass >= 3) && (count_palette_8 * blk_area8 * 5 > area);
     pcs->sc_class5 = (pass >= 3) &&
-        ((count_palette_8 * blk_area8 * 10 > area) && (count_intrabc_8 * blk_area8 * 23 > area));
-
-#if DEBUG_AA_SCM
-    fprintf(stats_file,
-            "block count palette: %" PRId64 ", count intrabc: %" PRId64 ", count photo: %" PRId64 ", total: %d\n",
-            count_palette,
-            count_intrabc,
-            count_photo,
-            (int)(ceil(input_pic->width / blk_w) * ceil(input_pic->height / blk_h)));
-
-    fprintf(stats_file,
-            "sc palette value: %" PRId64 ", threshold %" PRId64 "\n",
-            (count_palette - count_photo / 16) * blk_area * 10,
-            area);
-
-    fprintf(stats_file,
-            "sc ibc value: %" PRId64 ", threshold %" PRId64 "\n",
-            (count_intrabc - count_photo / 16) * blk_area * 12,
-            area);
-
-    fprintf(stats_file,
-            "is sc_class0: %d, is sc_class1: %d, is sc_class2: %d, "
-            "is sc_class3: %d, is sc_class4: %d, is sc_class5: %d\n",
-            pcs->sc_class0,
-            pcs->sc_class1,
-            pcs->sc_class2,
-            pcs->sc_class3,
-            pcs->sc_class4,
-            pcs->sc_class5);
-#endif
+        ((count_palette8 * blk_area8 * 10 > area) && (count_intrabc8 * blk_area8 * 23 > area));
 }
 
 /************************************************
@@ -1543,12 +1453,10 @@ SvtErrorType svt_aom_picture_analysis_kernel_iter(void* context) {
             if (scs->static_config.level_of_parallelism != 1) {
                 switch (scs->static_config.screen_content_mode) {
                 case 0:
-                    pcs->sc_class0 = pcs->sc_class1 = pcs->sc_class2 = pcs->sc_class3 = pcs->sc_class4 =
-                        pcs->sc_class5                                                = 0;
+                    pcs->sc_class5 = 0;
                     break;
                 case 1:
-                    pcs->sc_class0 = pcs->sc_class1 = pcs->sc_class2 = pcs->sc_class3 = pcs->sc_class4 =
-                        pcs->sc_class5                                                = 1;
+                    pcs->sc_class5 = 1;
                     break;
                 case 2:
                     svt_aom_is_screen_content_antialiasing_aware(pcs);

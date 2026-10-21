@@ -29,9 +29,6 @@ typedef struct PictureDecisionResults {
     uint8_t                   lst1_cnt;
     uint8_t                   tmp_layer_idx;
     uint8_t                   is_reference;
-    uint8_t                   sc_class0;
-    uint8_t                   sc_class1;
-    uint8_t                   sc_class2;
     DownScaledBufDescPtrArray ref_ds[INTER_REFS_PER_FRAME];
 } PictureDecisionResults;
 

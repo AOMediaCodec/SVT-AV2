@@ -13,27 +13,27 @@ The anti-aliasing aware screen content detection algorithm addresses this issue 
 # Overview
 
 The algorithm consists of the following steps:
-1. Splitting the source image's luma plane into 16x16 blocks
+1. Splitting the source image's luma plane into 8x8 blocks
 2. Classifying each block into three main categories: simple, complex and photo-like blocks
 3. Determining each block's suitability for palette mode or intra block copy (intraBC), by leveraging the block classification from 2. and per-pixel block variance
-4. Tallying up each block from 3. and with a few formulas, determine if AV1 palette mode or intra block copy (intraBC) should be enabled for the entire image
+4. Tallying up each block from 3. over the whole image and over each of its four quadrants, and with a formula, determine if screen content tools (palette mode and intra block copy, or intraBC) should be enabled for the entire image
 
 # Description
 
 ## Block classification
 
-16x16 blocks are classified in one of three categories: **simple**, **complex** and **photo-like blocks**. Determining each block's category helps finding their suitability for palette mode and intraBC.
+8x8 blocks are classified in one of three categories: **simple**, **complex** and **photo-like blocks**. Determining each block's category helps finding their suitability for palette mode and intraBC.
 
 **Simple blocks** can only have 2 to 4 distinct “colors” (in reality these are luma or brightness levels). Due to their nature, these blocks are great candidates for palette mode, so they unconditionally contribute to the palette mode count (`count_palette`).
-Additionally, simple blocks with high variance (defined as having a per-pixel variance of > 5) are also considered good intraBC candidates, so they contribute to the intraBC count (`count_intrabc`).
+Additionally, simple blocks with high variance (defined as having a per-pixel variance of > 50) are also considered good intraBC candidates, so they contribute to the intraBC count (`count_intrabc`).
 
 **Complex blocks** have 5 to 40 distinct luma values. Complex blocks fall into a gray area where we can't tell if these are candidates for screen content coding without further processing.
 
 This processing consists of performing a round of [pixel dilation](https://en.wikipedia.org/wiki/Dilation_(morphology)) with `svt_av2_dilate_block()`. This has the effect of removing most or all of the pixels around the borders of fonts or graphics used to make up the anti-aliasing effect, and greatly reduces the total color count of the block.
 
-After the dilation round, if the block has in between 2 and 6 distinct luma values then it's considered a “proper” complex block. Complex blocks with low variance (per-pixel variance of <= 5) have been found to not be good candidates for either palette mode or intraBC coding, and so those aren't tallied up in either category. However, complex blocks with high variance (> 5) are good candidates for both palette mode (`count_palette`) and intraBC coding (`count_intrabc`).
+After the dilation round, if the block has in between 2 and 8 distinct luma values then it's considered a “proper” complex block. Complex blocks with low variance (per-pixel variance of <= 50) have been found to not be good candidates for either palette mode or intraBC coding, and so those aren't tallied up in either category. However, complex blocks with high variance (> 50) are good candidates for both palette mode (`count_palette`) and intraBC coding (`count_intrabc`).
 
-Complex blocks with greater than 6 distinct luma values after the round of dilation are considered “unpalettizable”, and are poor candidates for both palette mode and intraBC coding.
+Complex blocks with greater than 8 distinct luma values after the round of dilation are considered “unpalettizable”, and are poor candidates for both palette mode and intraBC coding.
 
 **Photo-like blocks** have greater than 40 distinct luma values. Due to their high complexity, photo blocks are very poor candidates for both palette mode and intraBC coding. These blocks are tallied up in count_photo instead.
 
@@ -73,41 +73,45 @@ As shown above, after dilating the dot with the dominant value, the pixels that 
 The dilation process works well in practice because most of the pixels that make up the anti-aliasing effect are “sandwiched” in between the anti-aliased element and the background, and do not extend beyond a 1-pixel radius. Even in the case where the dominant color is the background and the second-most dominant color is the anti-aliased element, the dilation process still eliminates anti-aliased pixels, by extending the background to the anti-aliased pixels instead of the anti-aliased element.
 Formulas
 
-Once all blocks have been tallied up for palette mode (`count_palette`) and intraBC (`count_intrabc`) suitability, and photo-like blocks (`count_photo`) are counted, the anti-aliasing aware screen content detection algorithm determines which screen content tools should be enabled with the following formulas:
+Once all blocks have been tallied up for palette mode (`count_palette`) and intraBC (`count_intrabc`) suitability, both over the whole image and over each of its four quadrants (`region_palette[]`, `region_intrabc[]`), the anti-aliasing aware screen content detection algorithm determines whether screen content tools should be enabled with the following formula:
 
 ```c
     // The threshold values are selected experimentally.
-    // Penalize presence of photo-like blocks (1/16th the weight of a palettizable block)
-    pcs->sc_class0 = ((count_palette - count_photo / 16) * blk_area * 10 > area);
+    const int64_t region_area = area >> 2; // area/4 for 2x2 regions
+    int           pass        = 0;
 
-    // IntraBC would force loop filters off, so we use more strict rules that also
-    // requires that the block has high variance.
-    // Penalize presence of photo-like blocks (1/16th the weight of a palettizable block)
-    pcs->sc_class1 = pcs->sc_class0 && ((count_intrabc - count_photo / 16) * blk_area * 12 > area);
-
-    pcs->sc_class2 = pcs->sc_class1 ||
-        (count_palette * blk_area * 15 > area * 4 && count_intrabc * blk_area * 30 > area);
-
-    pcs->sc_class3 = pcs->sc_class1 || (count_palette * blk_area * 8 > area && count_intrabc * blk_area * 50 > area);
+    for (int i = 0; i < 4; ++i) {
+        if ((counts_8X8.region_palette[i] * blk_area8 * 10 > region_area) &&
+            (counts_8X8.region_intrabc[i] * blk_area8 * 25 > region_area)) {
+            pass++;
+        }
+    }
+    pcs->sc_class5 = (pass >= 3) &&
+        ((count_palette8 * blk_area8 * 10 > area) && (count_intrabc8 * blk_area8 * 23 > area));
 ```
 
-There are a few remarks worth mentioning about the formulas:
-- Photo-like blocks actually count *against* enabling palette mode and intraBC. This is because it has been found that having a significant number of these blocks harms overall image coding efficiency, either by an increased encoding time with no quality increase (when palette mode is on), or by an increased encoding time with a quality reduction (when intraBC is on – loop filters are forced off).
-- The threshold values were determined experimentally. Hypothetically speaking, better thresholds could be found by using a bigger image corpus containing various amounts of mixed screen content and natural content.
-- The AV1 specification considers palette mode as the only screen content tool. However, intraBC is also a screen content coding tool in practice.
-- The threshold values are specific to AV1's palette mode and intraBC coding tools. Porting the algorithm to AV2 requires finding different thresholds as AV2's version of the coding tools has different rate/distortion tradeoffs.
+There are a few remarks worth mentioning about the formula:
+- The threshold values were determined experimentally.
+- The algorithm was ported from SVT-AV1 to SVT-AV2.
+- `pcs->sc_class5` is the single screen content decision of the encoder: it enables palette mode and intraBC, the screen content specific encoder settings and the screen content rate control.
+- At presets M3 and above, the detection runs in a fast mode that only analyzes every other block in a checkerboard pattern and doubles the counts.
 
-Each formula follows a similar pattern. For example, let's take a look at the first one:
+The formula follows a similar pattern for the quadrants and for the whole image. For example, let's take a look at the final condition:
 ```c
-    pcs->sc_class0 = ((count_palette - count_photo / 16) * blk_area * 10 > area);
+    pcs->sc_class5 = (pass >= 3) &&
+        ((count_palette8 * blk_area8 * 10 > area) && (count_intrabc8 * blk_area8 * 23 > area));
 ```
 
 To analyze this formula, let's rewrite it so it's easier to understand (excluding rounding errors caused by integer division):
 ```c
-    pcs->sc_class0 = ((count_palette - count_photo / 16) > (0.1 * area / blk_area));
+    pcs->sc_class5 = (pass >= 3) &&
+        ((count_palette8 > (0.1 * area / blk_area8)) && (count_intrabc8 > (area / 23 / blk_area8)));
 ```
 
-What this formula is calculating is that screen content class 0 (`pcs->sc_class0`) should be enabled if and only if there are at least 10% of blocks that are good candidates for palette mode, and there are not too many photo-like blocks to counteract the benefit of enabling palette mode.
+In other words, `pcs->sc_class5` is set when all of the following conditions hold:
+- At least 3 of the 4 quadrants pass. A quadrant passes when palette mode candidates cover more than 10% of its area and intraBC candidates cover more than 4% of its area, which ensures that screen content is spread over most of the image.
+- Over the whole image, palette mode candidates cover more than 10% of the area.
+- Over the whole image, intraBC candidates cover more than 1/23 (about 4.3%) of the area.
 
 ## Notes
 
