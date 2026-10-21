@@ -6033,7 +6033,9 @@ void generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContext* ctx, 
         }
     }
 
-    if (slice_type != I_SLICE && MAX(block_size_wide[pc_tree->bsize], block_size_high[pc_tree->bsize]) > 4) {
+    // Extended SDP: an intra region codes intra blocks only
+    if (slice_type != I_SLICE && xd->mi[0]->region_type != INTRA_REGION &&
+        MAX(block_size_wide[pc_tree->bsize], block_size_high[pc_tree->bsize]) > 4) {
         const bool allow_bipred = cm->current_frame.reference_mode == REFERENCE_MODE_SELECT &&
             is_comp_ref_allowed(xd->mi[0]->sb_type[xd->tree_type == CHROMA_PART]);
         if (ctx->skip_mode_injection && allow_bipred) {

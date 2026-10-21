@@ -1931,6 +1931,11 @@ SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
                             ? INTRA_REGION
                             : MIXED_INTER_INTRA_REGION;
 
+                        // Extended SDP: the SB root may signal region_type below it in inter frames
+                        md_ctx->pc_tree->extended_sdp_allowed_flag = frame_is_intra_only(pcs->ppcs->av2_cm)
+                            ? 0
+                            : pcs->ppcs->av2_cm->seq_params.enable_extended_sdp;
+
                         if (ppcs->multi_pass_pd_level == MULTI_PASS_PD_ON) {
                             // PD_PASS_0 produces only decision info, so PD_PASS_1 must restart
                             // from the SB entry state.
@@ -2026,8 +2031,11 @@ SvtErrorType svt_aom_mode_decision_kernel_iter(void* context) {
                             // Each 4x4 mi gets its own copy of the luma-tree mi (the chroma tree also writes
                             // its chroma fields per 4x4), then the chroma tree is searched in one MD pass, with the luma
                             // tree as ptree_luma and encoded.
-                            svt_av2_sdp_copy_luma_mi_per_4x4(
-                                ppcs->av2_cm, md_ctx->sb_origin_y >> 2, md_ctx->sb_origin_x >> 2);
+                            svt_av2_sdp_copy_luma_mi_per_4x4(ppcs->av2_cm,
+                                                             md_ctx->sb_origin_y >> 2,
+                                                             md_ctx->sb_origin_x >> 2,
+                                                             ppcs->av2_cm->mib_size,
+                                                             ppcs->av2_cm->mib_size);
                             md_ctx->pc_tree_chroma = svt_aom_alloc_pc_tree_node(
                                 ppcs->av2_cm,
                                 NULL,

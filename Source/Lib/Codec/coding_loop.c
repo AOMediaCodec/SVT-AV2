@@ -769,7 +769,7 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
     // MFMV Update
     // scs->mfmv_enabled is related to memory allocation.
     if (pcs->scs->mfmv_enabled && cm->seq_params.order_hint_info.enable_ref_frame_mvs && pcs->slice_type != I_SLICE &&
-        pcs->ppcs->is_ref) {
+        pcs->ppcs->is_ref && !chroma_tree) {
         MACROBLOCKD*                      xd          = &md_ctx->av2x->e_mbd;
         const CommonModeInfoParams* const mi_params   = &cm->mi_params;
         const int                         mi_grid_idx = get_mi_grid_idx(mi_params, mi_row, mi_col);
@@ -825,6 +825,8 @@ void svt_aom_encode_sb(SequenceControlSet* scs, PictureControlSet* pcs, EncDecCo
     ptree->region_type            = pc_tree->region_type;
     ptree->chroma_ref_info        = pc_tree->chroma_ref_info;
     ptree->sb_root_partition_info = pc_tree->sb_root_partition_info;
+    // Extended SDP:
+    ptree->extended_sdp_allowed_flag = pc_tree->extended_sdp_allowed_flag;
 
     MACROBLOCKD* const xd      = &ctx->md_ctx->av2x->e_mbd;
     const BLOCK_SIZE   subsize = get_partition_subsize(bsize, partition);
@@ -833,6 +835,50 @@ void svt_aom_encode_sb(SequenceControlSet* scs, PictureControlSet* pcs, EncDecCo
     const bool chroma_tree = pc_tree->tree_type == CHROMA_PART;
     // SDP chroma tree: above 64x64 the partition is shared with the luma tree
     const bool shared_node = chroma_tree && is_bsize_above_decoupled_thresh(bsize) && bsize > BLOCK_64X64;
+
+    // Extended SDP :
+    if (pc_tree->intra_region) {
+        AV2_COMMON* const    cm     = pcs->ppcs->av2_cm;
+        PC_TREE* const       luma   = pc_tree->region_luma;
+        PC_TREE* const       chroma = pc_tree->region_chroma;
+        const PARTITION_TYPE r_part = luma->partition;
+        const BLOCK_SIZE     r_sub  = get_partition_subsize(bsize, r_part);
+        assert(xd->tree_type == SHARED_PART && r_part != PARTITION_NONE);
+        ptree->partition   = r_part;
+        ptree->region_type = INTRA_REGION;
+        if (pcs->cdf_ctrl.update_se) {
+            xd->tile_ctx = &pcs->ec_ctx_array[ctx->sb_index];
+            update_partition_stats(cm,
+                                   xd,
+                                   pc_tree->parent->region_type,
+                                   /*allow_update_cdf=*/1,
+                                   &cm->mi_params,
+                                   NULL,
+                                   &pc_tree->chroma_ref_info,
+                                   r_part,
+                                   mi_row,
+                                   mi_col,
+                                   bsize,
+                                   /*ctx=*/0);
+            update_cdf(xd->tile_ctx->region_type_cdf[get_intra_region_context(bsize)], INTRA_REGION, REGION_TYPES);
+        }
+        xd->tree_type = LUMA_PART;
+        for (int i = 0; i < svt_aom_num_av2_partition_subblocks(r_part); ++i) {
+            PC_TREE* child = luma->split[r_part][i];
+            if (!child) {
+                continue;
+            }
+            if (!ptree->sub_tree[i]) {
+                ptree->sub_tree[i] = av2_alloc_ptree_node(ptree, i);
+            }
+            svt_aom_encode_sb(scs, pcs, ctx, sb_ptr, child, ptree->sub_tree[i], NULL, child->mi_row, child->mi_col);
+        }
+        xd->tree_type = CHROMA_PART;
+        update_b(pcs, ctx, chroma->blk_data, &ptree->blk_data, chroma);
+        xd->tree_type = SHARED_PART;
+        update_ext_partition_context(xd, mi_row, mi_col, r_sub, bsize, r_part);
+        return;
+    }
 
     if (pcs->cdf_ctrl.update_se && is_partition_point(bsize) && !shared_node) {
         AV2_COMMON* const                 cm        = pcs->ppcs->av2_cm;
@@ -851,6 +897,20 @@ void svt_aom_encode_sb(SequenceControlSet* scs, PictureControlSet* pcs, EncDecCo
                                mi_col,
                                bsize,
                                /*ctx=*/0);
+    }
+
+    // Extended SDP: update CDF used for region_type signaling
+    if (pcs->cdf_ctrl.update_se && !chroma_tree &&
+        svt_av2_region_type_coded(pcs->ppcs->av2_cm,
+                                  bsize == pcs->ppcs->av2_cm->sb_size,
+                                  pc_tree->parent ? pc_tree->parent->region_type : INTRA_REGION,
+                                  pc_tree->extended_sdp_allowed_flag,
+                                  bsize,
+                                  partition,
+                                  mi_row,
+                                  mi_col)) {
+        xd->tile_ctx = &pcs->ec_ctx_array[ctx->sb_index];
+        update_cdf(xd->tile_ctx->region_type_cdf[get_intra_region_context(bsize)], pc_tree->region_type, REGION_TYPES);
     }
 
     if (partition == PARTITION_NONE) {

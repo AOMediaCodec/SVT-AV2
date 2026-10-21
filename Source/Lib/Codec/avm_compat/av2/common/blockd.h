@@ -1201,49 +1201,49 @@ static INLINE void initialize_chroma_ref_info(int mi_row, int mi_col,
   info->bsize_base = bsize;
 }
 
-// static INLINE int is_bsize_allowed_for_extended_sdp(BLOCK_SIZE bsize,
-//                                                     PARTITION_TYPE partition) {
-//   const int bw = block_size_wide[bsize];
-//   const int bh = block_size_high[bsize];
-//   return bw <= INTER_SDP_MAX_BLOCK_SIZE && bh <= INTER_SDP_MAX_BLOCK_SIZE &&
-//          bw >= 8 && bh >= 8 && partition < PARTITION_HORZ_4A;
-// }
-// // Decide whether SDP is allowed for one block in inter frame.
-// static INLINE int is_extended_sdp_allowed(int enable_extended_sdp,
-//                                           BLOCK_SIZE parent_bsize,
-//                                           PARTITION_TYPE parent_partition) {
-//   if (!enable_extended_sdp) return 0;
-//   const int bw = block_size_wide[parent_bsize];
-//   const int bh = block_size_high[parent_bsize];
-//   // Check if block width/height is less than 4.
-//   const int bw_gt_4 = bw > 4;
-//   const int bh_gt_4 = bh > 4;
-//   // Check if half block width/height is less than 8.
-//   const int hbw_gt_4 = bw > 8;
-//   const int hbh_gt_4 = bh > 8;
-//   // Check if quarter block width/height is less than 16.
-//   const int qbw_gt_4 = bw > 16;
-//   const int qbh_gt_4 = bh > 16;
-//   // Check if one-eighth block width/height is less than 32.
-//   const int ebw_gt_4 = bw > 32;
-//   const int ebh_gt_4 = bh > 32;
-//   switch (parent_partition) {
-//     case PARTITION_NONE: return 1;
-//     case PARTITION_HORZ: return bw_gt_4 && hbh_gt_4;
-//     case PARTITION_VERT: return hbw_gt_4 && bh_gt_4;
-//     case PARTITION_SPLIT: return hbw_gt_4 && hbh_gt_4;
-//     case PARTITION_HORZ_4A:
-//     case PARTITION_HORZ_4B: return bw_gt_4 && ebh_gt_4;
-//     case PARTITION_VERT_4A:
-//     case PARTITION_VERT_4B: return ebw_gt_4 && bh_gt_4;
-//     case PARTITION_HORZ_3: return hbw_gt_4 && qbh_gt_4;
-//     case PARTITION_VERT_3: return qbw_gt_4 && hbh_gt_4;
-//     default:
-//       assert(0 && "Invalid partition type!");
-//       return 0;
-//       break;
-//   }
-// }
+ static INLINE int is_bsize_allowed_for_extended_sdp(BLOCK_SIZE bsize,
+                                                     PARTITION_TYPE partition) {
+   const int bw = block_size_wide[bsize];
+   const int bh = block_size_high[bsize];
+   return bw <= INTER_SDP_MAX_BLOCK_SIZE && bh <= INTER_SDP_MAX_BLOCK_SIZE &&
+          bw >= 8 && bh >= 8 && partition < PARTITION_HORZ_4A;
+ }
+ // Decide whether SDP is allowed for one block in inter frame.
+ static INLINE int is_extended_sdp_allowed(int enable_extended_sdp,
+                                           BLOCK_SIZE parent_bsize,
+                                           PARTITION_TYPE parent_partition) {
+   if (!enable_extended_sdp) return 0;
+   const int bw = block_size_wide[parent_bsize];
+   const int bh = block_size_high[parent_bsize];
+   // Check if block width/height is less than 4.
+   const int bw_gt_4 = bw > 4;
+   const int bh_gt_4 = bh > 4;
+   // Check if half block width/height is less than 8.
+   const int hbw_gt_4 = bw > 8;
+   const int hbh_gt_4 = bh > 8;
+   // Check if quarter block width/height is less than 16.
+   const int qbw_gt_4 = bw > 16;
+   const int qbh_gt_4 = bh > 16;
+   // Check if one-eighth block width/height is less than 32.
+   const int ebw_gt_4 = bw > 32;
+   const int ebh_gt_4 = bh > 32;
+   switch (parent_partition) {
+     case PARTITION_NONE: return 1;
+     case PARTITION_HORZ: return bw_gt_4 && hbh_gt_4;
+     case PARTITION_VERT: return hbw_gt_4 && bh_gt_4;
+     case PARTITION_SPLIT: return hbw_gt_4 && hbh_gt_4;
+     case PARTITION_HORZ_4A:
+     case PARTITION_HORZ_4B: return bw_gt_4 && ebh_gt_4;
+     case PARTITION_VERT_4A:
+     case PARTITION_VERT_4B: return ebw_gt_4 && bh_gt_4;
+     case PARTITION_HORZ_3: return hbw_gt_4 && qbh_gt_4;
+     case PARTITION_VERT_3: return qbw_gt_4 && hbh_gt_4;
+     default:
+       assert(0 && "Invalid partition type!");
+       return 0;
+       break;
+   }
+ }
 
 // Decide whether a block needs coding multiple chroma coding blocks in it at
 // once to get around sub-4x4 coding.

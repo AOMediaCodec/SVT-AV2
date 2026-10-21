@@ -217,7 +217,7 @@ void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_
         xd->mi[0]->refinemv_flag            = 0;
         xd->mi[0]->jmvd_scale_mode          = 0;
         xd->mi[0]->use_amvd                 = 0;
-        xd->mi[0]->region_type              = frame_is_intra_only(cm) ? INTRA_REGION : MIXED_INTER_INTRA_REGION;
+        xd->mi[0]->region_type              = pc_tree->region_type;
         xd->mi[0]->sb_root_partition_info   = pc_tree->sb_root_partition_info;
         xd->mi[0]->joint_y_mode_delta_angle = 0;
         xd->mi[0]->use_intra_dip            = 0;
@@ -515,13 +515,13 @@ static void sdp_commit_chroma_mi(PictureControlSet* pcs, ModeDecisionContext* ct
     set_offsets(cm, xd, bsize, mi_row, mi_col, bw, bh, x_mis, y_mis, pc_tree->parent, pc_tree->index);
 }
 
-// SDP: give each 4x4 mi of the SB its own copy of the luma-tree mi it points to.
-void svt_av2_sdp_copy_luma_mi_per_4x4(AV2_COMMON* cm, int sb_mi_row, int sb_mi_col) {
+// SDP: give each 4x4 mi of the SB/INTRA_REGION its own copy of the luma-tree mi it points to.
+void svt_av2_sdp_copy_luma_mi_per_4x4(AV2_COMMON* cm, int mi_row, int mi_col, int mi_high, int mi_wide) {
     CommonModeInfoParams* const mi_params = &cm->mi_params;
-    const int                   row_end   = AVMMIN(sb_mi_row + cm->mib_size, mi_params->mi_rows);
-    const int                   col_end   = AVMMIN(sb_mi_col + cm->mib_size, mi_params->mi_cols);
-    for (int r = sb_mi_row; r < row_end; ++r) {
-        for (int c = sb_mi_col; c < col_end; ++c) {
+    const int                   row_end   = AVMMIN(mi_row + mi_high, mi_params->mi_rows);
+    const int                   col_end   = AVMMIN(mi_col + mi_wide, mi_params->mi_cols);
+    for (int r = mi_row; r < row_end; ++r) {
+        for (int c = mi_col; c < col_end; ++c) {
             const int           grid_idx = get_mi_grid_idx(mi_params, r, c);
             MB_MODE_INFO* const own      = &mi_params->mi_alloc[get_alloc_mi_idx(mi_params, r, c)];
             assert(mi_params->mi_grid_base[grid_idx]);

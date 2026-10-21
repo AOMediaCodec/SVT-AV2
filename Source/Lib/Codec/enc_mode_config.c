@@ -3399,16 +3399,22 @@ uint8_t svt_aom_get_sdp_level(EncMode enc_mode) {
 void set_sdp_ctrls(SdpCtrls* ctrls, uint8_t sdp_level) {
     switch (sdp_level) {
     case 0:
-        ctrls->intra_sdp = 0;
-        ctrls->ext_sdp   = 0;
+        ctrls->intra_sdp          = 0;
+        ctrls->ext_sdp            = 0;
+        ctrls->max_region_size    = 0;
+        ctrls->region_follow_tree = 0;
         break;
     case 1: // intra SDP with chroma-tree search
-        ctrls->intra_sdp = 1;
-        ctrls->ext_sdp   = 0;
+        ctrls->intra_sdp          = 1;
+        ctrls->ext_sdp            = 0;
+        ctrls->max_region_size    = 0;
+        ctrls->region_follow_tree = 0;
         break;
     case 2: // intra SDP with chroma-tree search and extended SDP for inter
-        ctrls->intra_sdp = 1;
-        ctrls->ext_sdp   = 1;
+        ctrls->intra_sdp          = 1;
+        ctrls->ext_sdp            = 1;
+        ctrls->max_region_size    = 64;
+        ctrls->region_follow_tree = 1;
         break;
     default:
         assert(0);

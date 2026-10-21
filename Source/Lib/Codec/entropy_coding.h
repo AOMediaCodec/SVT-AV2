@@ -47,6 +47,14 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCK* x, EntropyCodingContext*
 
 int svt_aom_get_wedge_params_bits(BLOCK_SIZE bsize);
 
+// Extended SDP: extended_sdp_allowed_flag of a partition-tree node, and whether its region_type is coded
+void svt_av2_set_extended_sdp_allowed_flag(const AV2_COMMON* cm, const PARTITION_TREE* parent, int is_sb_root,
+                                           int* flag);
+// Extended SDP:  whether a partition-tree nodes region_type is coded
+bool svt_av2_region_type_coded(const AV2_COMMON* cm, int is_sb_root, REGION_TYPE parent_region_type,
+                               int extended_sdp_allowed_flag, BLOCK_SIZE bsize, PARTITION_TYPE partition, int mi_row,
+                               int mi_col);
+
 // One transform block of a plane: its 4x4-unit index (avm's block), its position in 4x4 units
 // relative to the coding block, and its size - i.e. the arguments avm hands to a per-transform-block
 // visitor such as av2_update_and_record_txb_context().

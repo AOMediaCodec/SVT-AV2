@@ -163,6 +163,11 @@ typedef struct SdpCtrls {
     // Extended SDP: INTRA_REGION sub-trees (intra luma tree + one chroma block) in inter frames; sets
     // enable_extended_sdp.
     uint8_t ext_sdp;
+    // Extended SDP: largest width / height of a node searched as an intra region (the larger regions rarely win)
+    uint8_t max_region_size;
+    // Extended SDP: the luma tree of an intra region follows the partition of the node's normal tree (only the intra
+    // modes are searched) instead of a full partition search
+    uint8_t region_follow_tree;
 } SdpCtrls;
 
 typedef struct TfControls {

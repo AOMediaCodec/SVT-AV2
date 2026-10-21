@@ -3916,6 +3916,33 @@ static AVM_INLINE PARTITION_TYPE write_partition(const AV2_COMMON* const cm, con
     return p;
 }
 
+/*
+Extended SDP : extended_sdp_allowed_flag of a partition-tree node. At the SB root it is
+enable_extended_sdp in inter frames and 0 in intra frames; below, it stays set while the parent's own flag is set and the
+parent's block size and partition allow it.
+*/
+void svt_av2_set_extended_sdp_allowed_flag(const AV2_COMMON* cm, const PARTITION_TREE* parent, int is_sb_root,
+                                           int* flag) {
+    if (is_sb_root || !parent) {
+        *flag = frame_is_intra_only(cm) ? 0 : cm->seq_params.enable_extended_sdp;
+    } else {
+        *flag = parent->extended_sdp_allowed_flag
+            ? is_extended_sdp_allowed(cm->seq_params.enable_extended_sdp, parent->bsize, parent->partition)
+            : 0;
+    }
+}
+
+/*
+Extended SDP : whether region_type is coded for a partition node.
+*/
+bool svt_av2_region_type_coded(const AV2_COMMON* cm, int is_sb_root, REGION_TYPE parent_region_type,
+                               int extended_sdp_allowed_flag, BLOCK_SIZE bsize, PARTITION_TYPE partition, int mi_row,
+                               int mi_col) {
+    return !is_sb_root && !frame_is_intra_only(cm) && partition != PARTITION_NONE &&
+        parent_region_type != INTRA_REGION && extended_sdp_allowed_flag && bru_is_sb_active(cm, mi_col, mi_row) &&
+        !cm->bridge_frame_info.is_bridge_frame && is_bsize_allowed_for_extended_sdp(bsize, partition);
+}
+
 /**********************************************
  * Write sb
  **********************************************/
@@ -4036,12 +4063,33 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCK* x, EntropyCodingContext*
     //    is_bsize_allowed_for_extended_sdp(bsize, ptree->partition)) {
     //    const int ctx = get_intra_region_context(bsize);
     //    assert(xd->tree_type != CHROMA_PART);
-    //    avm_write_symbol(w, ptree->region_type, xd->tile_ctx->region_type_cdf[ctx],
+    //    avm_write_symbol(ec_writer, ptree->region_type, xd->tile_ctx->region_type_cdf[ctx],
     //        REGION_TYPES);
     //    if (ptree->region_type == INTRA_REGION) {
     //        xd->tree_type = LUMA_PART;
     //    }
     //}
+    // Extended SDP : Signal the region_type if allowed.
+    bool intra_region = false;
+    svt_av2_set_extended_sdp_allowed_flag(cm, ptree->parent, bsize == cm->sb_size, &ptree->extended_sdp_allowed_flag);
+    if (svt_av2_region_type_coded(cm,
+                                  bsize == cm->sb_size,
+                                  ptree->parent ? ptree->parent->region_type : INTRA_REGION,
+                                  ptree->extended_sdp_allowed_flag,
+                                  bsize,
+                                  partition,
+                                  mi_row,
+                                  mi_col)) {
+        assert(xd->tree_type == SHARED_PART);
+        avm_write_symbol(&ec->ec_writer,
+                         ptree->region_type,
+                         xd->tile_ctx->region_type_cdf[get_intra_region_context(bsize)],
+                         REGION_TYPES);
+        if (ptree->region_type == INTRA_REGION) {
+            intra_region  = true;
+            xd->tree_type = LUMA_PART;
+        }
+    }
     //// on BRU, the border SB are set to paritition non
     //// but for decoding correclly, use the implied logic
     //// change the partition accordingly
@@ -4380,16 +4428,27 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCK* x, EntropyCodingContext*
     //    ptree->region_type == INTRA_REGION) {
     //    // run chroma part in luma region
     //    xd->tree_type = CHROMA_PART;
-    //    write_modes_b(
-    //        cpi, tile, w,
-    //        (intra_sdp_enabled && xd->tree_type == CHROMA_PART) ? tok_chroma : tok,
-    //        (intra_sdp_enabled && xd->tree_type == CHROMA_PART) ? tok_chroma_end
-    //        : tok_end,
-    //        mi_row, mi_col);
+    //    write_modes_b(pcs,
+    //                  ptree->blk_data,
+    //                  cm,
+    //                  x,
+    //                  &xd->tile,
+    //                  ec_writer,
+    //                  (intra_sdp_enabled && xd->tree_type == CHROMA_PART) ? tok_chroma
+    //                  : tok,
+    //                  (intra_sdp_enabled && xd->tree_type == CHROMA_PART) ? tok_chroma_end
+    //                  : tok_end,
+    //                  mi_row,
+    //                  mi_col);
     //    // reset back to shared part
     //    xd->tree_type = SHARED_PART;
     //}
-
+    // Extended SDP: the chroma block of an intra region
+    if (intra_region) {
+        xd->tree_type = CHROMA_PART;
+        write_modes_b(pcs, ptree->blk_data, cm, x, &xd->tile, ec_writer, mi_row, mi_col);
+        xd->tree_type = SHARED_PART;
+    }
     // update partition context
     update_ext_partition_context(xd, mi_row, mi_col, subsize, bsize, partition);
     // SDP key frames: partitions above 64x64 are shared, so they update the chroma-tree context too

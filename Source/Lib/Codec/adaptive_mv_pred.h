@@ -33,8 +33,8 @@ void svt_aom_generate_av1_mvp_table(struct ModeDecisionContext* ctx, BlkStruct* 
 
 MbModeInfo* get_mbmi(PictureControlSet* pcs, uint32_t blk_org_x, uint32_t blk_org_y);
 void        svt_aom_update_mi_map(PictureControlSet* pcs, struct ModeDecisionContext* ctx, PC_TREE* pc_tree);
-// SDP: give each 4x4 mi of the SB its own copy of the luma-tree mi, before the chroma-tree search
-void svt_av2_sdp_copy_luma_mi_per_4x4(AV2_COMMON* cm, int sb_mi_row, int sb_mi_col);
+// SDP: give each 4x4 mi of the SB/INTRA_REGION its own copy of the luma-tree mi, before the chroma-tree search
+void svt_av2_sdp_copy_luma_mi_per_4x4(AV2_COMMON* cm, int mi_row, int mi_col, int mi_high, int mi_wide);
 void svt_aom_restore_ref_mv_stack(MACROBLOCKD* xd, const MB_MODE_INFO_EXT_FRAME* mbmi_ext_frame,
                                   const MB_MODE_INFO* mbmi);
 
