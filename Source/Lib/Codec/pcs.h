@@ -998,7 +998,7 @@ typedef struct PictureParentControlSet {
     // partitioning decision. Defaults to MULTI_PASS_PD_OFF for every preset.
     MultiPassPdLevel multi_pass_pd_level;
 
-    uint8_t      sc_class5;
+    uint8_t      sc_class1;
     SkipModeInfo skip_mode_info;
 
     uint64_t picture_number_alt; // The picture number overlay includes all the overlay frames

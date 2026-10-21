@@ -4883,7 +4883,7 @@ bool svt_av2_md_dlk_rd_recon(const PictureControlSet* pcs, const ModeDecisionCon
 
 static bool dlk_rd_allowed(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_TREE* pc_tree) {
     const AV2_COMMON* const cm = pcs->ppcs->av2_cm;
-    return svt_av2_md_dlk_rd_recon(pcs, ctx) && !ctx->fixed_partition && !pcs->ppcs->sc_class5 &&
+    return svt_av2_md_dlk_rd_recon(pcs, ctx) && !ctx->fixed_partition && !pcs->ppcs->sc_class1 &&
         cm->lf.apply_deblocking_filter[0] && pc_tree->blk_data && pc_tree->blk_data->recon_tmp;
 }
 

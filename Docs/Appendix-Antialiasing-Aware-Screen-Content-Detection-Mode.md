@@ -86,29 +86,29 @@ Once all blocks have been tallied up for palette mode (`count_palette`) and intr
             pass++;
         }
     }
-    pcs->sc_class5 = (pass >= 3) &&
+    pcs->sc_class1 = (pass >= 3) &&
         ((count_palette8 * blk_area8 * 10 > area) && (count_intrabc8 * blk_area8 * 23 > area));
 ```
 
 There are a few remarks worth mentioning about the formula:
 - The threshold values were determined experimentally.
 - The algorithm was ported from SVT-AV1 to SVT-AV2.
-- `pcs->sc_class5` is the single screen content decision of the encoder: it enables palette mode and intraBC, the screen content specific encoder settings and the screen content rate control.
+- `pcs->sc_class1` is the single screen content decision of the encoder: it enables palette mode and intraBC, the screen content specific encoder settings and the screen content rate control.
 - At presets M3 and above, the detection runs in a fast mode that only analyzes every other block in a checkerboard pattern and doubles the counts.
 
 The formula follows a similar pattern for the quadrants and for the whole image. For example, let's take a look at the final condition:
 ```c
-    pcs->sc_class5 = (pass >= 3) &&
+    pcs->sc_class1 = (pass >= 3) &&
         ((count_palette8 * blk_area8 * 10 > area) && (count_intrabc8 * blk_area8 * 23 > area));
 ```
 
 To analyze this formula, let's rewrite it so it's easier to understand (excluding rounding errors caused by integer division):
 ```c
-    pcs->sc_class5 = (pass >= 3) &&
+    pcs->sc_class1 = (pass >= 3) &&
         ((count_palette8 > (0.1 * area / blk_area8)) && (count_intrabc8 > (area / 23 / blk_area8)));
 ```
 
-In other words, `pcs->sc_class5` is set when all of the following conditions hold:
+In other words, `pcs->sc_class1` is set when all of the following conditions hold:
 - At least 3 of the 4 quadrants pass. A quadrant passes when palette mode candidates cover more than 10% of its area and intraBC candidates cover more than 4% of its area, which ensures that screen content is spread over most of the image.
 - Over the whole image, palette mode candidates cover more than 10% of the area.
 - Over the whole image, intraBC candidates cover more than 1/23 (about 4.3%) of the area.

@@ -180,7 +180,7 @@ static int adjust_q_cbr_flat(PictureParentControlSet* ppcs, int q) {
 
     // Set the maximum adjustment down for Q for this frame.
     // Add logic to handle cyclic refresh !!
-    int max_delta_down = ppcs->sc_class5 ? clamp(rc->q_1_frame / 16, 1, 8) : clamp(rc->q_1_frame / 8, 1, 16);
+    int max_delta_down = ppcs->sc_class1 ? clamp(rc->q_1_frame / 16, 1, 8) : clamp(rc->q_1_frame / 8, 1, 16);
 
     // Apply some control/clamp to QP under certain conditions.
     // Delay the use of the clamping for svc until after num_temporal_layers,
@@ -243,7 +243,7 @@ static int adjust_q_cbr(PictureParentControlSet* ppcs, int q) {
     RATE_CONTROL*       rc      = &enc_ctx->rc;
 
     int max_delta                  = max_delta_per_layer[ppcs->hierarchical_levels][ppcs->temporal_layer_index];
-    int max_delta_down             = (ppcs->sc_class5) ? AOMMIN(max_delta, AOMMAX(1, rc->q_1_frame / 2))
+    int max_delta_down             = (ppcs->sc_class1) ? AOMMIN(max_delta, AOMMAX(1, rc->q_1_frame / 2))
                                                        : AOMMIN(max_delta, AOMMAX(1, rc->q_1_frame / 3));
     int change_avg_frame_bandwidth = abs(rc->avg_frame_bandwidth - rc->prev_avg_frame_bandwidth) >
         0.1 * (rc->avg_frame_bandwidth);
@@ -294,13 +294,13 @@ static int svt_av2_cyclic_refresh_rc_bits_per_mb(PictureParentControlSet* ppcs, 
                                                        q,
                                                        correction_factor,
                                                        scs->static_config.encoder_bit_depth,
-                                                       ppcs->sc_class5) +
+                                                       ppcs->sc_class1) +
                             weight_segment *
                                 svt_av2_rc_bits_per_mb(ppcs->frm_hdr.frame_type,
                                                        q + deltaq,
                                                        correction_factor,
                                                        scs->static_config.encoder_bit_depth,
-                                                       ppcs->sc_class5));
+                                                       ppcs->sc_class1));
     return bits_per_mb;
 }
 
@@ -310,7 +310,7 @@ static int get_bits_per_mb(PictureParentControlSet* ppcs, int use_cyclic_refresh
     return use_cyclic_refresh
         ? svt_av2_cyclic_refresh_rc_bits_per_mb(ppcs, correction_factor, q)
         : svt_av2_rc_bits_per_mb(
-              ppcs->frm_hdr.frame_type, q, correction_factor, scs->static_config.encoder_bit_depth, ppcs->sc_class5);
+              ppcs->frm_hdr.frame_type, q, correction_factor, scs->static_config.encoder_bit_depth, ppcs->sc_class1);
 }
 
 // Similar to find_qindex_by_rate() function in ratectrl.c, but returns the q
@@ -986,7 +986,7 @@ static int rc_pick_q_and_bounds_no_stats_cbr(PictureControlSet* pcs) {
     // Limit Q range for the adaptive loop.
     if (ppcs->frm_hdr.frame_type == KEY_FRAME && !rc->this_key_frame_forced && ppcs->frame_offset != 0) {
         int qdelta = svt_av2_compute_qdelta_by_rate(
-            rc, ppcs->frm_hdr.frame_type, active_worst_quality, 2.0, bit_depth, ppcs->sc_class5);
+            rc, ppcs->frm_hdr.frame_type, active_worst_quality, 2.0, bit_depth, ppcs->sc_class1);
         ppcs->top_index = active_worst_quality + qdelta;
         ppcs->top_index = AOMMAX(ppcs->top_index, ppcs->bottom_index);
     }
@@ -1019,7 +1019,7 @@ static int rc_pick_q_and_bounds_no_stats_cbr(PictureControlSet* pcs) {
             q      = (q + q1) / 2;
         } else if (ppcs->temporal_layer_index == 0) {
             int qdelta = svt_av2_compute_qdelta_by_rate(
-                rc, ppcs->frm_hdr.frame_type, active_worst_quality, QFACTOR, bit_depth, ppcs->sc_class5);
+                rc, ppcs->frm_hdr.frame_type, active_worst_quality, QFACTOR, bit_depth, ppcs->sc_class1);
             q = q + qdelta;
         }
     }
@@ -1035,7 +1035,7 @@ static int av1_frame_type_qdelta_org(PictureParentControlSet* ppcs, RATE_CONTROL
         rate_factor -= (ppcs->layer_depth - 2) * 0.1;
         rate_factor = AOMMAX(rate_factor, 1.0);
     }
-    return svt_av2_compute_qdelta_by_rate(rc, frame_type, q, rate_factor, bit_depth, ppcs->sc_class5);
+    return svt_av2_compute_qdelta_by_rate(rc, frame_type, q, rate_factor, bit_depth, ppcs->sc_class1);
 }
 
 // Returns |active_best_quality| for an inter frame.
@@ -1171,7 +1171,7 @@ static int rc_pick_q_and_bounds(PictureControlSet* pcs) {
         }
         int qindex_from_qstep_ratio = svt_av2_get_q_index_from_qstep_ratio(
             rc->active_worst_quality, qstep_ratio, scs->static_config.encoder_bit_depth);
-        if (ppcs->sc_class5 && scs->passes == 1 && SV1_frame_is_intra_only(ppcs)) {
+        if (ppcs->sc_class1 && scs->passes == 1 && SV1_frame_is_intra_only(ppcs)) {
             qindex_from_qstep_ratio /= 2;
         }
         if (!SV1_frame_is_intra_only(ppcs)) {
@@ -1327,24 +1327,24 @@ static void av1_rc_update_rate_correction_factors(PictureParentControlSet* ppcs,
         projected_size_based_on_q = (int)round(
             (1.0 - weight_segment1 - weight_segment2) *
                 av1_estimate_bits_at_q(
-                    frame_type, base_q_idx, MBs, rate_correction_factor, bit_depth, ppcs->sc_class5) +
+                    frame_type, base_q_idx, MBs, rate_correction_factor, bit_depth, ppcs->sc_class1) +
             weight_segment1 *
                 av1_estimate_bits_at_q(frame_type,
                                        base_q_idx + cr->qindex_delta[1],
                                        MBs,
                                        rate_correction_factor,
                                        bit_depth,
-                                       ppcs->sc_class5) +
+                                       ppcs->sc_class1) +
             weight_segment2 *
                 av1_estimate_bits_at_q(frame_type,
                                        base_q_idx + cr->qindex_delta[2],
                                        MBs,
                                        rate_correction_factor,
                                        bit_depth,
-                                       ppcs->sc_class5));
+                                       ppcs->sc_class1));
     } else {
         projected_size_based_on_q = av1_estimate_bits_at_q(
-            frame_type, base_q_idx, MBs, rate_correction_factor, bit_depth, ppcs->sc_class5);
+            frame_type, base_q_idx, MBs, rate_correction_factor, bit_depth, ppcs->sc_class1);
     }
     // Work out a size correction factor.
     if (projected_size_based_on_q > FRAME_OVERHEAD_BITS) {
@@ -1365,7 +1365,7 @@ static void av1_rc_update_rate_correction_factors(PictureParentControlSet* ppcs,
     // Decide how heavily to dampen the adjustment
     if (enc_ctx->rc_cfg.mode == AOM_CBR) {
         if (correction_factor > 0) {
-            if (ppcs->sc_class5) {
+            if (ppcs->sc_class1) {
                 adjustment_limit = 0.25 + 0.5 * AOMMIN(0.5, fabs(log10(0.01 * correction_factor)));
             } else {
                 adjustment_limit = 0.25 + 0.75 * AOMMIN(0.5, fabs(log10(0.01 * correction_factor)));

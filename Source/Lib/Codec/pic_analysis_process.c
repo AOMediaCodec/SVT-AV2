@@ -1213,7 +1213,7 @@ void svt_aom_is_screen_content_antialiasing_aware(PictureParentControlSet* pcs) 
             pass++;
         }
     }
-    pcs->sc_class5 = (pass >= 3) &&
+    pcs->sc_class1 = (pass >= 3) &&
         ((count_palette8 * blk_area8 * 10 > area) && (count_intrabc8 * blk_area8 * 23 > area));
 }
 
@@ -1453,10 +1453,10 @@ SvtErrorType svt_aom_picture_analysis_kernel_iter(void* context) {
             if (scs->static_config.level_of_parallelism != 1) {
                 switch (scs->static_config.screen_content_mode) {
                 case 0:
-                    pcs->sc_class5 = 0;
+                    pcs->sc_class1 = 0;
                     break;
                 case 1:
-                    pcs->sc_class5 = 1;
+                    pcs->sc_class1 = 1;
                     break;
                 case 2:
                     svt_aom_is_screen_content_antialiasing_aware(pcs);
