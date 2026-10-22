@@ -483,8 +483,13 @@ SvtErrorType svt_aom_rest_kernel_iter(void* context) {
         }
 
         if (scs->tip_ctrls.output_early_term_margin < 0) {
-            if (compute_tip_direct_output_mode_RD(
-                    ppcs->av2_cm, pcs->input_frame16bit, &pcs->tip_direct_output_rd, 0, 0, -1) != 0) {
+            if (compute_tip_direct_output_mode_RD(ppcs->av2_cm,
+                                                  pcs->input_frame16bit,
+                                                  &pcs->tip_direct_output_rd,
+                                                  0,
+                                                  0,
+                                                  -1,
+                                                  scs->tip_ctrls.output_rank_band_period) != 0) {
                 SVT_LOG("TIP direct-output evaluation failed; retaining normal coding.\n");
             }
         }
