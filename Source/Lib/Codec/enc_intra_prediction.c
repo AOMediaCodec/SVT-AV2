@@ -475,11 +475,12 @@ void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, M
                            (size_t)copy_w * sizeof(uint16_t));
             }
         } else {
-            for (int r = 0; r < copy_h; ++r) {
-                for (int c = 0; c < copy_w; ++c) {
-                    dst[r * dst_stride + c] = (uint8_t)cand_bf->pred_buf16[plane][r * cand_bf->pred_stride16 + c];
-                }
-            }
+            svt_convert_16bit_to_8bit(cand_bf->pred_buf16[plane],
+                                      (uint32_t)cand_bf->pred_stride16,
+                                      dst,
+                                      (uint32_t)dst_stride,
+                                      (uint32_t)copy_w,
+                                      (uint32_t)copy_h);
         }
     }
 }
