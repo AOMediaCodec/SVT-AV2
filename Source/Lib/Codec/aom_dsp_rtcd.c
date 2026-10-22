@@ -210,6 +210,11 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
         but for safe limiting cpu flags again. */
 #if defined ARCH_X86_64 || defined ARCH_AARCH64
     flags &= svt_aom_get_cpu_flags_to_use();
+#if defined ARCH_AARCH64 && CONFIG_ARM_NEON_IS_GUARANTEED
+    // The C versions of Neon-optimized functions are not built, so Neon is
+    // the lowest usable level.
+    flags |= SVT_CPU_FLAGS_NEON;
+#endif
 #else
     flags = 0;
     //to use C: flags=0
