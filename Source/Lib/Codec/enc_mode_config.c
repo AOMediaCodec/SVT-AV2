@@ -3398,7 +3398,7 @@ void svt_aom_set_cwp_controls(ModeDecisionContext* ctx, uint8_t cwp_level) {
 
 uint8_t svt_aom_get_bawp_level_default(EncMode enc_mode) {
     uint8_t bawp_level = 0;
-    if (enc_mode <= ENC_M0) {
+    if (enc_mode <= ENC_M1) {
         bawp_level = 1;
     } else {
         bawp_level = 0;
@@ -3761,7 +3761,7 @@ static void set_comp_mv_search_controls(ModeDecisionContext* ctx, uint8_t comp_m
 }
 
 uint8_t svt_av2_get_md_dlk_rd(EncMode enc_mode) {
-    return enc_mode <= ENC_M0;
+    return enc_mode <= ENC_M1;
 }
 
 uint8_t svt_aom_get_amvd_level_default(EncMode enc_mode) {
