@@ -1071,16 +1071,19 @@ static INLINE void av2_cfl_predict_hbd_avx2(const int16_t* pred_buf_q3, uint16_t
     assert(width == 16 || width == 32);
     const __m256i alpha_sign = _mm256_set1_epi16(alpha_q3);
     const __m256i alpha_q12  = _mm256_slli_epi16(_mm256_abs_epi16(alpha_sign), (9 - CFL_ADD_BITS_ALPHA));
-    const __m256i dc_q0      = _mm256_loadu_si256((__m256i*)dst);
     const __m256i max        = highbd_max_epi16(bd);
 
     __m256i*       row     = (__m256i*)pred_buf_q3;
     const __m256i* row_end = row + height * CFL_BUF_LINE_I256;
+    // The scaled luma is added to every pixel of the existing prediction in
+    // dst, which is not necessarily flat.
     do {
-        const __m256i res = predict_unclipped(row, alpha_q12, alpha_sign, dc_q0);
+        const __m256i dc_q0 = _mm256_loadu_si256((__m256i*)dst);
+        const __m256i res   = predict_unclipped(row, alpha_q12, alpha_sign, dc_q0);
         _mm256_storeu_si256((__m256i*)dst, highbd_clamp_epi16(res, _mm256_setzero_si256(), max));
         if (width == 32) {
-            const __m256i res_1 = predict_unclipped(row + 1, alpha_q12, alpha_sign, dc_q0);
+            const __m256i dc_1  = _mm256_loadu_si256((__m256i*)(dst + 16));
+            const __m256i res_1 = predict_unclipped(row + 1, alpha_q12, alpha_sign, dc_1);
             _mm256_storeu_si256((__m256i*)(dst + 16), highbd_clamp_epi16(res_1, _mm256_setzero_si256(), max));
         }
         dst += dst_stride;

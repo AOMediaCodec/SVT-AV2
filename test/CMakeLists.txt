@@ -94,6 +94,7 @@ set(multi_arch_files
     AvmTrellisQuantTest.cc
     AvmTxbInitLevelsSignsTest.cc
     BlockErrorTest.cc
+    CflPredictTest.cc
     CompoundUtilTest.cc
     Convolve2dSrPerfTest.cc
     Convolve8Test.cc
