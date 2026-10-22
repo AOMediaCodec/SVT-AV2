@@ -26,35 +26,33 @@ uint32_t normalize_qindex_to_8bit(uint32_t qindex, uint32_t bit_depth) {
 void svt_aom_get_qp_based_th_scaling_factors(bool enable_qp_based_th_scaling, uint32_t* ret_q_weight,
                                              uint32_t* ret_q_weight_denom, uint32_t qindex,
                                              uint32_t encoder_bit_depth) {
-    if (enable_qp_based_th_scaling) {
-        uint32_t normalized_base_q_idx = normalize_qindex_to_8bit(qindex, encoder_bit_depth);
-
-        const uint16_t qp = normalized_base_q_idx >> 2; // Now guarantees 0-63 range
-        // limit scaling for low QPs to avoid extreme actions.
-        uint32_t q_weight       = MAX(40, qp);
-        uint32_t q_weight_denom = 63;
-        // The QP boundary where we change from exponential to linear scaling was chosen so that the scaling will
-        // be more aggressive for lower QP and so there would not be a large jump between the two methods.
-        // Scaling(QP=45) = 45/63 = 0.714
-        // Scaling(QP=46) = 1.05 - exp(-(46-35)/10) = 0.717
-        // Therefore, the scaling for QP 45 is more aggressive than QP 46, and there is not a large jump in behaviour
-        // when switching between the two methods.
-        if (qp >= 46) {
-            double ex           = -(MAX(40, (double)qp) - 35) / 10;
-            double q_weight_int = exp(ex);
-            q_weight_int        = 1.05 - q_weight_int;
-            q_weight_int *= 10000;
-
-            q_weight       = (uint32_t)q_weight_int;
-            q_weight_denom = 10000;
-        }
-        *ret_q_weight       = q_weight;
-        *ret_q_weight_denom = q_weight_denom;
-    } else {
+    if (!enable_qp_based_th_scaling) {
         *ret_q_weight       = 1;
         *ret_q_weight_denom = 1;
         return;
     }
+    uint32_t qp = normalize_qindex_to_8bit(qindex, encoder_bit_depth);
+
+    // limit scaling for low QPs to avoid extreme actions.
+    uint32_t q_weight       = MAX(40, qp);
+    uint32_t q_weight_denom = 255;
+    // The QP boundary where we change from exponential to linear scaling was chosen so that the scaling will
+    // be more aggressive for lower QP and so there would not be a large jump between the two methods.
+    // Scaling(QP=188) = 188/255 = 0.737
+    // Scaling(QP=189) = 1.05 - exp(-(189-140)/35) = 0.743
+    // Therefore, the scaling for QP 189 is about the same as QP 188, and there is not a large jump in behaviour
+    // when switching between the two methods.
+    if (qp >= 189) {
+        double ex           = -((double)qp - 140) / 45;
+        double q_weight_int = exp(ex);
+        q_weight_int        = 1.08 - q_weight_int;
+        q_weight_int *= 10000;
+
+        q_weight       = (uint32_t)q_weight_int;
+        q_weight_denom = 10000;
+    }
+    *ret_q_weight       = q_weight;
+    *ret_q_weight_denom = q_weight_denom;
 }
 
 /*
