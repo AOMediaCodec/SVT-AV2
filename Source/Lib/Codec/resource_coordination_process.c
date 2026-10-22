@@ -683,12 +683,9 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     p->enable_mrls               = seq_mrls_level ? 1 : 0;
     int            part_level    = scs->allintra ? get_partition_level_allintra(scs->static_config.enc_mode)
                    : scs->static_config.rtc      ? get_partition_level_rtc(scs->static_config.enc_mode)
-                                                 : get_partition_level_default(scs->static_config.enc_mode,
-                                                                               scs->static_config.qp,
-                                                                               scs->static_config.encoder_bit_depth,
-                                                                               scs->seq_qp_mod);
+                                                 : get_partition_level_default(scs->static_config.enc_mode);
     PartitionCtrls part_ctrls    = {0};
-    set_partition_ctrls(&part_ctrls, part_level, NULL);
+    set_partition_ctrls(NULL, &part_ctrls, part_level, NULL);
     p->enable_ext_partitions         = part_ctrls.enable_3way_parts ? 1 : 0;
     p->enable_uneven_4way_partitions = part_ctrls.enable_4way_parts ? 1 : 0;
     const int max_ratio              = part_ctrls.max_pb_aspect_ratio;

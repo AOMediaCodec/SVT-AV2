@@ -43,6 +43,7 @@ typedef struct QpBasedThScaling {
     bool nic_max_qp_based_th_scaling;
     bool nic_pruning_qp_based_th_scaling;
     bool pme_qp_based_th_scaling;
+    bool partition_qp_based_th_scaling;
 } QpBasedThScaling;
 
 // Forward declaration for block geometry
