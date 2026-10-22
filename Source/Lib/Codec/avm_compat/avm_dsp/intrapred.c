@@ -17,40 +17,10 @@
 
 #include "../config/avm_config.h"
 #include "avm_dsp_common.h"
+#include "intrapred.h"
 #include "../av2/common/enums.h"
 #include "../avm_ports/bitops.h"
 #include "../av2/common/warp_motion2.h"
-
-//-- from intrapred_common.h
-// Weights are quadratic from '1' to '1 / block_size', scaled by
-// 2^sm_weight_log2_scale.
-static const int sm_weight_log2_scale = 8;
-
-// max(block_size_wide[BLOCK_LARGEST], block_size_high[BLOCK_LARGEST])
-#define MAX_BLOCK_DIM 64
-
-/* clang-format off */
-static const uint8_t sm_weight_arrays[2 * MAX_BLOCK_DIM] = {
-  // Unused, because we always offset by bs, which is at least 2.
-  0, 0,
-  // bs = 2
-  255, 128,
-  // bs = 4
-  255, 149, 85, 64,
-  // bs = 8
-  255, 197, 146, 105, 73, 50, 37, 32,
-  // bs = 16
-  255, 225, 196, 170, 145, 123, 102, 84, 68, 54, 43, 33, 26, 20, 17, 16,
-  // bs = 32
-  255, 240, 225, 210, 196, 182, 169, 157, 145, 133, 122, 111, 101, 92, 83, 74,
-  66, 59, 52, 45, 39, 34, 29, 25, 21, 17, 14, 12, 10, 9, 8, 8,
-  // bs = 64
-  255, 248, 240, 233, 225, 218, 210, 203, 196, 189, 182, 176, 169, 163, 156,
-  150, 144, 138, 133, 127, 121, 116, 111, 106, 101, 96, 91, 86, 82, 77, 73, 69,
-  65, 61, 57, 54, 50, 47, 44, 41, 38, 35, 32, 29, 27, 25, 22, 20, 18, 16, 15,
-  13, 12, 10, 9, 8, 7, 6, 6, 5, 5, 4, 4, 4,
-};
-/* clang-format on */
 
 static INLINE void v_predictor(uint8_t* dst, ptrdiff_t stride, int bw, int bh, const uint8_t* above,
                                const uint8_t* left) {
@@ -101,98 +71,7 @@ static INLINE void paeth_predictor(uint8_t* dst, ptrdiff_t stride, int bw, int b
     }
 }
 
-// Some basic checks on weights for smooth predictor.
-#define sm_weights_sanity_checks(weights_w, weights_h, weights_scale, pred_scale) \
-    assert(weights_w[0] < weights_scale);                                         \
-    assert(weights_h[0] < weights_scale);                                         \
-    assert(weights_scale - weights_w[bw - 1] < weights_scale);                    \
-    assert(weights_scale - weights_h[bh - 1] < weights_scale);                    \
-    assert(pred_scale < 31) // ensures no overflow when calculating predictor.
-
 #define divide_round(value, bits) (((value) + (1 << ((bits) - 1))) >> (bits))
-
-static INLINE void smooth_predictor(uint8_t* dst, ptrdiff_t stride, int bw, int bh, const uint8_t* above,
-                                    const uint8_t* left) {
-    const uint8_t        below_pred   = left[bh - 1]; // estimated by bottom-left pixel
-    const uint8_t        right_pred   = above[bw - 1]; // estimated by top-right pixel
-    const uint8_t* const sm_weights_w = sm_weight_arrays + bw;
-    const uint8_t* const sm_weights_h = sm_weight_arrays + bh;
-    // scale = 2 * 2^sm_weight_log2_scale
-    const int      log2_scale = 1 + sm_weight_log2_scale;
-    const uint16_t scale      = (1 << sm_weight_log2_scale);
-    sm_weights_sanity_checks(sm_weights_w, sm_weights_h, scale, log2_scale + sizeof(*dst));
-    int r;
-    for (r = 0; r < bh; ++r) {
-        int c;
-        for (c = 0; c < bw; ++c) {
-            const uint8_t pixels[]  = {above[c], below_pred, left[r], right_pred};
-            const uint8_t weights[] = {
-                sm_weights_h[r], scale - sm_weights_h[r], sm_weights_w[c], scale - sm_weights_w[c]};
-            uint32_t this_pred = 0;
-            int      i;
-            assert(scale >= sm_weights_h[r] && scale >= sm_weights_w[c]);
-            for (i = 0; i < 4; ++i) {
-                this_pred += weights[i] * pixels[i];
-            }
-            dst[c] = divide_round(this_pred, log2_scale);
-        }
-        dst += stride;
-    }
-}
-
-static INLINE void smooth_v_predictor(uint8_t* dst, ptrdiff_t stride, int bw, int bh, const uint8_t* above,
-                                      const uint8_t* left) {
-    const uint8_t        below_pred = left[bh - 1]; // estimated by bottom-left pixel
-    const uint8_t* const sm_weights = sm_weight_arrays + bh;
-    // scale = 2^sm_weight_log2_scale
-    const int      log2_scale = sm_weight_log2_scale;
-    const uint16_t scale      = (1 << sm_weight_log2_scale);
-    sm_weights_sanity_checks(sm_weights, sm_weights, scale, log2_scale + sizeof(*dst));
-
-    int r;
-    for (r = 0; r < bh; r++) {
-        int c;
-        for (c = 0; c < bw; ++c) {
-            const uint8_t pixels[]  = {above[c], below_pred};
-            const uint8_t weights[] = {sm_weights[r], scale - sm_weights[r]};
-            uint32_t      this_pred = 0;
-            assert(scale >= sm_weights[r]);
-            int i;
-            for (i = 0; i < 2; ++i) {
-                this_pred += weights[i] * pixels[i];
-            }
-            dst[c] = divide_round(this_pred, log2_scale);
-        }
-        dst += stride;
-    }
-}
-
-static INLINE void smooth_h_predictor(uint8_t* dst, ptrdiff_t stride, int bw, int bh, const uint8_t* above,
-                                      const uint8_t* left) {
-    const uint8_t        right_pred = above[bw - 1]; // estimated by top-right pixel
-    const uint8_t* const sm_weights = sm_weight_arrays + bw;
-    // scale = 2^sm_weight_log2_scale
-    const int      log2_scale = sm_weight_log2_scale;
-    const uint16_t scale      = (1 << sm_weight_log2_scale);
-    sm_weights_sanity_checks(sm_weights, sm_weights, scale, log2_scale + sizeof(*dst));
-
-    int r;
-    for (r = 0; r < bh; r++) {
-        int c;
-        for (c = 0; c < bw; ++c) {
-            const uint8_t pixels[]  = {left[r], right_pred};
-            const uint8_t weights[] = {sm_weights[c], scale - sm_weights[c]};
-            uint32_t      this_pred = 0;
-            assert(scale >= sm_weights[c]);
-            int i;
-            for (i = 0; i < 2; ++i) {
-                this_pred += weights[i] * pixels[i];
-            }
-            dst[c] = divide_round(this_pred, log2_scale);
-        }
-        dst += stride;
-    }
-}
 
 static INLINE void dc_128_predictor(uint8_t* dst, ptrdiff_t stride, int bw, int bh, const uint8_t* above,
                                     const uint8_t* left) {
@@ -365,6 +244,70 @@ static INLINE void highbd_smooth_h_predictor(uint16_t* dst, ptrdiff_t stride, in
             uint16_t  predh = tr + divide_round(((int16_t)left[r] - (int16_t)tr) * (bw - 1 - c), blk_size_log2[bw]);
             pred[c]         = predh + divide_round(((int16_t)l - (int16_t)predh) * s_left, (blend_max_log2 + 1));
             assert(pred[c] < (1 << bd));
+        }
+        pred += stride;
+    }
+}
+
+// 8-bit versions of the three smooth predictors above, with the same arithmetic.
+static INLINE void smooth_predictor(uint8_t* dst, ptrdiff_t stride, int bw, int bh, const uint8_t* above,
+                                    const uint8_t* left) {
+    const uint16_t bl = left[bh]; // estimated by bottom-left pixel
+    const uint16_t tr = above[bw]; // estimated by top-right pixel
+
+    uint8_t*  pred  = dst;
+    const int scale = ROUND_POWER_OF_TWO((blk_size_log2[bh] - 2 + blk_size_log2[bw] - 2), 2);
+    assert(scale >= 0 && scale <= BLEND_WEIGHT_MAX - 1);
+    for (int r = 0; r < bh; r++) {
+        const int      s_top = BLEND_WEIGHT_MAX >> AVMMIN(blk_size_log2[BLEND_WEIGHT_MAX << 1], ((r << 1) >> scale));
+        const uint16_t l     = left[r];
+        for (int c = 0; c < bw; c++) {
+            const int s_left   = BLEND_WEIGHT_MAX >> AVMMIN(blk_size_log2[BLEND_WEIGHT_MAX << 1], ((c << 1) >> scale));
+            const uint16_t top = above[c];
+            const int      blend_max_log2 = blk_size_log2[BLEND_WEIGHT_MAX];
+            uint16_t predv = bl + divide_round(((int16_t)above[c] - (int16_t)bl) * (bh - 1 - r), blk_size_log2[bh]);
+            uint16_t predh = tr + divide_round(((int16_t)left[r] - (int16_t)tr) * (bw - 1 - c), blk_size_log2[bw]);
+            predv          = predv + divide_round(((int16_t)top - (int16_t)predv) * s_top, (blend_max_log2 + 1));
+            predh          = predh + divide_round(((int16_t)l - (int16_t)predh) * s_left, (blend_max_log2 + 1));
+            pred[c]        = (uint8_t)divide_round((predv + predh), 1);
+        }
+        pred += stride;
+    }
+}
+
+static INLINE void smooth_v_predictor(uint8_t* dst, ptrdiff_t stride, int bw, int bh, const uint8_t* above,
+                                      const uint8_t* left) {
+    const uint16_t bl = left[bh]; // estimated by bottom-left pixel
+
+    uint8_t*  pred  = dst;
+    const int scale = ROUND_POWER_OF_TWO((blk_size_log2[bh] - 2 + blk_size_log2[bw] - 2), 2);
+    assert(scale >= 0 && scale <= BLEND_WEIGHT_MAX - 1);
+    for (int r = 0; r < bh; ++r) {
+        const int s_top = BLEND_WEIGHT_MAX >> AVMMIN(blk_size_log2[BLEND_WEIGHT_MAX << 1], ((r << 1) >> scale));
+        for (int c = 0; c < bw; ++c) {
+            const uint16_t top            = above[c];
+            const int      blend_max_log2 = blk_size_log2[BLEND_WEIGHT_MAX];
+            uint16_t predv = bl + divide_round(((int16_t)above[c] - (int16_t)bl) * (bh - 1 - r), blk_size_log2[bh]);
+            pred[c] = (uint8_t)(predv + divide_round(((int16_t)top - (int16_t)predv) * s_top, (blend_max_log2 + 1)));
+        }
+        pred += stride;
+    }
+}
+
+static INLINE void smooth_h_predictor(uint8_t* dst, ptrdiff_t stride, int bw, int bh, const uint8_t* above,
+                                      const uint8_t* left) {
+    const uint16_t tr = above[bw]; // estimated by top-right pixel
+
+    uint8_t*  pred  = dst;
+    const int scale = ROUND_POWER_OF_TWO((blk_size_log2[bh] - 2 + blk_size_log2[bw] - 2), 2);
+    assert(scale >= 0 && scale <= BLEND_WEIGHT_MAX - 1);
+    for (int r = 0; r < bh; r++) {
+        const uint16_t l = left[r];
+        for (int c = 0; c < bw; c++) {
+            const int s_left = BLEND_WEIGHT_MAX >> AVMMIN(blk_size_log2[BLEND_WEIGHT_MAX << 1], ((c << 1) >> scale));
+            const int blend_max_log2 = blk_size_log2[BLEND_WEIGHT_MAX];
+            uint16_t  predh = tr + divide_round(((int16_t)left[r] - (int16_t)tr) * (bw - 1 - c), blk_size_log2[bw]);
+            pred[c] = (uint8_t)(predh + divide_round(((int16_t)l - (int16_t)predh) * s_left, (blend_max_log2 + 1)));
         }
         pred += stride;
     }
@@ -659,6 +602,29 @@ static INLINE void highbd_dc_predictor_rect(uint16_t* dst, ptrdiff_t stride, int
 
 #undef HIGHBD_DC_SHIFT2
 
+// 8-bit version of highbd_dc_predictor_rect(), with the same approximate division.
+static INLINE void dc_predictor_rect(uint8_t* dst, ptrdiff_t stride, int bw, int bh, const uint8_t* above,
+                                     const uint8_t* left) {
+    int sum = 0;
+
+    for (int i = 0; i < bw; i++) {
+        sum += above[i];
+    }
+    for (int i = 0; i < bh; i++) {
+        sum += left[i];
+    }
+
+    int16_t   shift       = 0;
+    uint16_t  scale       = resolve_divisor_32(bw + bh, &shift);
+    uint16_t  rounding    = 1 << shift >> 1;
+    const int expected_dc = clip_pixel((sum * scale + rounding) >> shift);
+
+    for (int r = 0; r < bh; r++) {
+        memset(dst, expected_dc, bw);
+        dst += stride;
+    }
+}
+
 void avm_highbd_dc_predictor_4x8_c(uint16_t* dst, ptrdiff_t stride, const uint16_t* above, const uint16_t* left,
                                    int bd) {
     highbd_dc_predictor_rect(dst, stride, 4, 8, above, left, bd);
@@ -758,6 +724,36 @@ void avm_highbd_dc_predictor_64x4_c(uint16_t* dst, ptrdiff_t stride, const uint1
                                     int bd) {
     highbd_dc_predictor_rect(dst, stride, 64, 4, above, left, bd);
 }
+
+#define intra_pred_dc_rect_sized(width, height)                                      \
+    void avm_dc_predictor_##width##x##height##_c(                                    \
+        uint8_t* dst, ptrdiff_t stride, const uint8_t* above, const uint8_t* left) { \
+        dc_predictor_rect(dst, stride, width, height, above, left);                  \
+    }
+
+/* clang-format off */
+intra_pred_dc_rect_sized(4, 8)
+intra_pred_dc_rect_sized(8, 4)
+intra_pred_dc_rect_sized(4, 16)
+intra_pred_dc_rect_sized(16, 4)
+intra_pred_dc_rect_sized(8, 16)
+intra_pred_dc_rect_sized(16, 8)
+intra_pred_dc_rect_sized(8, 32)
+intra_pred_dc_rect_sized(32, 8)
+intra_pred_dc_rect_sized(16, 32)
+intra_pred_dc_rect_sized(32, 16)
+intra_pred_dc_rect_sized(16, 64)
+intra_pred_dc_rect_sized(64, 16)
+intra_pred_dc_rect_sized(32, 64)
+intra_pred_dc_rect_sized(64, 32)
+intra_pred_dc_rect_sized(4, 32)
+intra_pred_dc_rect_sized(32, 4)
+intra_pred_dc_rect_sized(8, 64)
+intra_pred_dc_rect_sized(64, 8)
+intra_pred_dc_rect_sized(4, 64)
+intra_pred_dc_rect_sized(64, 4)
+/* clang-format on */
+#undef intra_pred_dc_rect_sized
 
 // This serves as a wrapper function, so that all the prediction functions
 // can be unified and accessed as a pointer array. Note that the boundary
