@@ -968,16 +968,20 @@ static void svt_aom_set_ccso_ctrls(PictureParentControlSet* ppcs, uint8_t ccso_l
         ctrls->enabled                = 0; // CCSO off
         break;
     case 1:
-        ctrls->enabled                = 1; // CCSO on
-        ctrls->ccso_early_termination = 1; // enable CCSO search early termination
-        ctrls->ccso_luma_bypass       = 1; // enable CCSO luma search skip based on chroma decision
-        ctrls->ccso_param_reuse       = 1; // enable CCSO parameters reuse from a reference frame
+        ctrls->enabled                   = 1; // CCSO on
+        ctrls->ccso_early_termination    = 1; // enable CCSO search early termination
+        ctrls->ccso_luma_bypass          = 1; // enable CCSO luma search skip based on chroma decision
+        ctrls->ccso_param_reuse          = 1; // enable CCSO parameters reuse from a reference frame
+        ctrls->ccso_reuse_bo_class_stats = 1;
+        ctrls->ccso_max_band_candidates  = 32;
         break;
     case 2:
-        ctrls->enabled                = 1; // CCSO on
-        ctrls->ccso_early_termination = 2; // enable CCSO search early termination
-        ctrls->ccso_luma_bypass       = 1; // enable CCSO luma search skip based on chroma decision
-        ctrls->ccso_param_reuse       = 1; // enable CCSO parameters reuse from a reference frame
+        ctrls->enabled                   = 1; // CCSO on
+        ctrls->ccso_early_termination    = 2; // enable CCSO search early termination
+        ctrls->ccso_luma_bypass          = 1; // enable CCSO luma search skip based on chroma decision
+        ctrls->ccso_param_reuse          = 1; // enable CCSO parameters reuse from a reference frame
+        ctrls->ccso_reuse_bo_class_stats = 1;
+        ctrls->ccso_max_band_candidates  = 32;
         break;
     default:
         assert(0);
@@ -990,10 +994,12 @@ static void svt_aom_set_gdf_ctrls(PictureParentControlSet* ppcs, uint8_t gdf_lev
 
     switch (gdf_level) {
     case 0:
-        ctrls->enabled = 0;
+        ctrls->enabled        = 0;
+        ctrls->prune_qp_cands = 0;
         break;
     case 1:
-        ctrls->enabled = 1;
+        ctrls->enabled        = 1;
+        ctrls->prune_qp_cands = ppcs->temporal_layer_index >= 3 ? 1 : 0;
         break;
     default:
         assert(0);
@@ -1540,7 +1546,7 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
     } else if (enc_mode <= ENC_MR) {
         cdef_search_level = 1;
     } else if (enc_mode <= ENC_M1) {
-        cdef_search_level = 2;
+        cdef_search_level = pcs->temporal_layer_index >= 3 ? 3 : 2;
     } else {
         cdef_search_level = 3;
     }

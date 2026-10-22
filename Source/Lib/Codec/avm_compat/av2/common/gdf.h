@@ -81,7 +81,7 @@ int gdf_get_qp_idx_base(const AV2_COMMON* cm);
 
 /*!\brief Function to perform rate-distortion optimization for GDF
  */
-void gdf_optimizer(const YV12_BUFFER_CONFIG* src, AV2_COMMON* cm);
+void gdf_optimizer(const YV12_BUFFER_CONFIG* src, AV2_COMMON* cm, int prune_qp_cands);
 
 /*!\brief Function to apply GDF to whole frame
  */

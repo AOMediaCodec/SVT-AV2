@@ -45,10 +45,13 @@ typedef struct CcsoCtrls {
     uint8_t ccso_early_termination; // 1: skip the scale/BO pair after 3 misses, 2: stop plane search once cost stalls
     bool    ccso_luma_bypass; // 1 : enable CCSO luma search bypass based on chroma decision
     bool    ccso_param_reuse; // 1: reuse CCSO parameters from a signaled reference frame
+    bool    ccso_reuse_bo_class_stats; // 1: gather BO stats once at the finest band count, sum for coarser ones
+    int     ccso_max_band_candidates; // stop the plane search after this many band candidates, 0: no limit
 } CcsoCtrls;
 
 typedef struct GdfCtrls {
-    bool enabled;
+    bool    enabled;
+    uint8_t prune_qp_cands; // 0: search all QP models, 1: only the 2 highest, 2: only the highest
 } GdfCtrls;
 
 typedef struct Av1Common {

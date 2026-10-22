@@ -218,6 +218,8 @@ void svt_av2_ccso_search_and_frame(SequenceControlSet* scs, PictureControlSet* p
     const uint8_t ccso_early_termination = pcs->ppcs->ccso_ctrls.ccso_early_termination;
     const bool    ccso_luma_bypass       = pcs->ppcs->ccso_ctrls.ccso_luma_bypass;
     const bool    ccso_param_reuse       = pcs->ppcs->ccso_ctrls.ccso_param_reuse;
+    const bool    ccso_reuse_bo_stats    = pcs->ppcs->ccso_ctrls.ccso_reuse_bo_class_stats;
+    const int     ccso_max_band_cands    = pcs->ppcs->ccso_ctrls.ccso_max_band_candidates;
     ccso_search(av2cm,
                 xd,
                 &recon16,
@@ -230,6 +232,8 @@ void svt_av2_ccso_search_and_frame(SequenceControlSet* scs, PictureControlSet* p
                 ccso_early_termination,
                 ccso_luma_bypass,
                 ccso_param_reuse,
+                ccso_reuse_bo_stats,
+                ccso_max_band_cands,
                 &pcs->ccso_ctx);
 
     ccso_frame(&recon16, av2cm, xd, pcs->ccso_ext_rec_y);

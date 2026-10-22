@@ -28,6 +28,9 @@
 //#include "av2/encoder/encoder.h"
 #include "av2/encoder/pickccso.h"
 
+// log2(CCSO_BAND_NUM)
+#define CCSO_BO_FINE_BAND_LOG2 6
+
 const int ccso_offset[8] = {-10, -7, -3, -1, 0, 1, 3, 7};
 const int ccso_scale[4]  = {1, 2, 3, 4};
 
@@ -1072,7 +1075,8 @@ static void derive_ccso_filter(CcsoCtx* ctx, AV2_COMMON* cm, const int plane, MA
                                ThreadData* td
 #endif
                                ,
-                               const uint8_t ccso_early_termination, const bool ccso_param_reuse) {
+                               const uint8_t ccso_early_termination, const bool ccso_param_reuse,
+                               const bool ccso_reuse_bo_class_stats, const int ccso_max_band_candidates) {
     const CommonModeInfoParams* const mi_params               = &cm->mi_params;
     const int                         ccso_blk_size           = get_ccso_unit_size_log2_adaptive_tile(cm);
     const int                         log2_filter_unit_size_y = ccso_blk_size - xd->plane[plane].subsampling_y;
@@ -1135,6 +1139,10 @@ static void derive_ccso_filter(CcsoCtx* ctx, AV2_COMMON* cm, const int plane, MA
         SVT_FREE(ctx->reuse_class_cnt_slab);
         SVT_MALLOC_NO_CHECK(ctx->reuse_class_cnt_slab,
                             sizeof(*ctx->reuse_class_cnt_slab) * CCSO_CLASS_STATS_ENTRIES * sb_count);
+        SVT_FREE(ctx->bo_fine_class_err);
+        SVT_MALLOC_NO_CHECK(ctx->bo_fine_class_err, sizeof(*ctx->bo_fine_class_err) * CCSO_BAND_NUM * sb_count);
+        SVT_FREE(ctx->bo_fine_class_cnt);
+        SVT_MALLOC_NO_CHECK(ctx->bo_fine_class_cnt, sizeof(*ctx->bo_fine_class_cnt) * CCSO_BAND_NUM * sb_count);
         ctx->alloc_reuse_sb_count = sb_count;
     }
 
@@ -1250,6 +1258,10 @@ static void derive_ccso_filter(CcsoCtx* ctx, AV2_COMMON* cm, const int plane, MA
     CcsoInfo*     ref_frame_ccso_info = NULL;
 
     int init_shift_bits = -1;
+    // Gather the BO stats once at the finest band count and sum them for the coarser ones (bit-exact)
+    const bool reuse_bo_stats      = ccso_reuse_bo_class_stats && reuse_ccso_class_info(cm);
+    bool       bo_fine_stats_ready = false;
+    int        num_band_candidates = 0;
 
     const int num_ref_frames = (frame_is_intra_only(cm) || frame_is_sframe(cm) || error_resilient_frame_seen)
         ? 0
@@ -1344,21 +1356,56 @@ static void derive_ccso_filter(CcsoCtx* ctx, AV2_COMMON* cm, const int plane, MA
                             const int shift_bits = cm->seq_params.bit_depth - max_band_log2;
                             const int max_band   = 1 << max_band_log2;
                             if (ccso_bo_only) {
-                                memset(ctx->total_class_err_bo[0],
-                                       0,
-                                       sizeof(*ctx->total_class_err_bo[0]) * CCSO_BAND_NUM * sb_count);
-                                memset(ctx->total_class_cnt_bo[0],
-                                       0,
-                                       sizeof(*ctx->total_class_cnt_bo[0]) * CCSO_BAND_NUM * sb_count);
-                                ccso_pre_compute_class_err_bo(ctx,
-                                                              xd,
-                                                              plane,
-                                                              cm,
-                                                              cm->mib_size_log2 - AVMMAX(ss_x, ss_y) + MI_SIZE_LOG2,
-                                                              ext_rec_y,
-                                                              org_uv,
-                                                              rec_uv,
-                                                              shift_bits);
+                                if (!reuse_bo_stats || !bo_fine_stats_ready) {
+                                    memset(ctx->total_class_err_bo[0],
+                                           0,
+                                           sizeof(*ctx->total_class_err_bo[0]) * CCSO_BAND_NUM * sb_count);
+                                    memset(ctx->total_class_cnt_bo[0],
+                                           0,
+                                           sizeof(*ctx->total_class_cnt_bo[0]) * CCSO_BAND_NUM * sb_count);
+                                    ccso_pre_compute_class_err_bo(
+                                        ctx,
+                                        xd,
+                                        plane,
+                                        cm,
+                                        cm->mib_size_log2 - AVMMAX(ss_x, ss_y) + MI_SIZE_LOG2,
+                                        ext_rec_y,
+                                        org_uv,
+                                        rec_uv,
+                                        reuse_bo_stats ? cm->seq_params.bit_depth - CCSO_BO_FINE_BAND_LOG2
+                                                       : shift_bits);
+                                    if (reuse_bo_stats) {
+                                        av2_copy_array(ctx->bo_fine_class_err,
+                                                       ctx->total_class_err_bo[0],
+                                                       CCSO_BAND_NUM * sb_count);
+                                        av2_copy_array(ctx->bo_fine_class_cnt,
+                                                       ctx->total_class_cnt_bo[0],
+                                                       CCSO_BAND_NUM * sb_count);
+                                        bo_fine_stats_ready = true;
+                                    }
+                                }
+                                if (reuse_bo_stats) {
+                                    assert(max_band <= CCSO_BAND_NUM);
+                                    const int bins_per_band = CCSO_BAND_NUM / max_band;
+                                    for (int band_num = 0; band_num < max_band; band_num++) {
+                                        int*       err      = ctx->total_class_err_bo[band_num];
+                                        int*       cnt      = ctx->total_class_cnt_bo[band_num];
+                                        const int* fine_err = ctx->bo_fine_class_err +
+                                            band_num * bins_per_band * sb_count;
+                                        const int* fine_cnt = ctx->bo_fine_class_cnt +
+                                            band_num * bins_per_band * sb_count;
+                                        av2_copy_array(err, fine_err, sb_count);
+                                        av2_copy_array(cnt, fine_cnt, sb_count);
+                                        for (int bin = 1; bin < bins_per_band; bin++) {
+                                            fine_err += sb_count;
+                                            fine_cnt += sb_count;
+                                            for (int fb_idx = 0; fb_idx < sb_count; fb_idx++) {
+                                                err[fb_idx] += fine_err[fb_idx];
+                                                cnt[fb_idx] += fine_cnt[fb_idx];
+                                            }
+                                        }
+                                    }
+                                }
                             } else {
                                 for (int d0 = 0; d0 < max_edge_interval; d0++) {
                                     for (int d1 = 0; d1 < max_edge_interval; d1++) {
@@ -1674,6 +1721,10 @@ static void derive_ccso_filter(CcsoCtx* ctx, AV2_COMMON* cm, const int plane, MA
                                 1.001 * final_filtered_cost > last_best_cost) {
                                 goto ccso_search_done;
                             }
+                            // Stop the plane search after ccso_max_band_candidates band candidates
+                            if (ccso_max_band_candidates && ++num_band_candidates >= ccso_max_band_candidates) {
+                                goto ccso_search_done;
+                            }
                         }
                         // CCSO early termination based on cost threshold: checked once per edge_clf
                         // iteration, after the full max_band_log2 search
@@ -1860,7 +1911,7 @@ void ccso_search(AV2_COMMON* cm, MACROBLOCKD* xd, YV12_BUFFER_CONFIG* frame, Ccs
 #endif
                  ,
                  const uint8_t ccso_early_termination, const bool ccso_luma_bypass, const bool ccso_param_reuse,
-                 CcsoCtx* ctx) {
+                 const bool ccso_reuse_bo_class_stats, const int ccso_max_band_candidates, CcsoCtx* ctx) {
     int rdmult_weight = clamp(cm->quant_params.base_qindex >> 3, 1, 37);
     int rdmult_orig   = rdmult;
 
@@ -1902,7 +1953,9 @@ void ccso_search(AV2_COMMON* cm, MACROBLOCKD* xd, YV12_BUFFER_CONFIG* frame, Ccs
 #endif
                            ,
                            ccso_early_termination,
-                           ccso_param_reuse);
+                           ccso_param_reuse,
+                           ccso_reuse_bo_class_stats,
+                           ccso_max_band_candidates);
         cm->ccso_info.ccso_frame_flag |= cm->ccso_info.ccso_enable[plane];
     }
     int check_luma_planes = (num_planes > 1) ? (cm->ccso_info.ccso_frame_flag || !ccso_luma_bypass) : 1;
@@ -1923,7 +1976,9 @@ void ccso_search(AV2_COMMON* cm, MACROBLOCKD* xd, YV12_BUFFER_CONFIG* frame, Ccs
 #endif
                            ,
                            ccso_early_termination,
-                           ccso_param_reuse);
+                           ccso_param_reuse,
+                           ccso_reuse_bo_class_stats,
+                           ccso_max_band_candidates);
 
         cm->ccso_info.ccso_frame_flag |= cm->ccso_info.ccso_enable[0];
     }
@@ -1936,6 +1991,8 @@ void svt_ccso_ctx_free(CcsoCtx* ctx) {
     SVT_FREE(ctx->class_cnt_bo_slab);
     SVT_FREE(ctx->reuse_class_err_slab);
     SVT_FREE(ctx->reuse_class_cnt_slab);
+    SVT_FREE(ctx->bo_fine_class_err);
+    SVT_FREE(ctx->bo_fine_class_cnt);
     SVT_FREE(ctx->unfiltered_dist_block);
     SVT_FREE(ctx->training_dist_block);
     SVT_FREE(ctx->filter_control);
