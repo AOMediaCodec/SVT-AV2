@@ -431,6 +431,7 @@ INSTANTIATE_TEST_SUITE_P(
                        ::testing::Values(0, 1)));
 #endif  // ARCH_AARCH64
 
+#ifdef ARCH_AARCH64
 // Intra derivative table used by the high bit depth predictors (indexed by
 // angle, entry 0 unused).
 const int16_t hbd_dr_intra_derivative[90] = {
@@ -667,7 +668,6 @@ TEST_P(HbdDrIdifPredTest, DISABLED_Speed) {
     RunSpeedTest();
 }
 
-#ifdef ARCH_AARCH64
 INSTANTIATE_TEST_SUITE_P(
     NEON, HbdDrIdifPredTest,
     ::testing::Values(HbdDrIdifParam{1,

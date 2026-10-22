@@ -40,6 +40,7 @@ TEST_P(AV1HighbdWarpFilterTest, DISABLED_Speed) {
     RunSpeedTest(std::get<4>(TEST_GET_PARAM(0)));
 }
 
+#ifdef ARCH_AARCH64
 TEST_P(AV2HighbdWarpFilterTest, CheckOutput) {
     RunCheckOutput(TEST_GET_PARAM(2));
 }
@@ -47,6 +48,7 @@ TEST_P(AV2HighbdWarpFilterTest, CheckOutput) {
 TEST_P(AV2HighbdWarpFilterTest, DISABLED_Speed) {
     RunSpeedTest(TEST_GET_PARAM(2));
 }
+#endif  // ARCH_AARCH64
 
 #ifdef ARCH_X86_64
 INSTANTIATE_TEST_SUITE_P(

@@ -89,18 +89,11 @@ set(multi_arch_files
     AdaptiveScanTest.cc
     AvmCrc32cHashTest.cc
     AvmHbdSadTest.cc
-    AvmHighbdConvolveTest.cc
-    AvmHighbdCwpConvolveTest.cc
-    AvmHighbdDrPredTest.cc
-    AvmHighbdQuantizeFpTest.cc
     AvmIntraDipTest.cc
-    AvmNzMapContextsTest.cc
     AvmOptflowRefineTest.cc
-    AvmPrimaryTxfmTest.cc
     AvmRefinemvPadMcBorderTest.cc
     AvmTrellisQuantTest.cc
     AvmTxbInitLevelsSignsTest.cc
-    AvmWienerNonsepTest.cc
     BlockErrorTest.cc
     CompoundUtilTest.cc
     Convolve2dSrPerfTest.cc
@@ -108,7 +101,6 @@ set(multi_arch_files
     EncodeTxbAsmTest.cc
     FullDistortionPerfTest.cc
     FwdTxfm2dAsmTest.cc
-    GdfInferenceTest.cc
     HbdVarianceTest.cc
     InvTxfm2dAsmTest.cc
     MemTest.cc
@@ -152,6 +144,14 @@ endif()
 
 if(HAVE_ARM_PLATFORM)
   set(arm_arch_files
+      AvmHighbdConvolveTest.cc
+      AvmHighbdCwpConvolveTest.cc
+      AvmHighbdDrPredTest.cc
+      AvmHighbdQuantizeFpTest.cc
+      AvmNzMapContextsTest.cc
+      AvmPrimaryTxfmTest.cc
+      AvmWienerNonsepTest.cc
+      GdfInferenceTest.cc
       sad_neon_test.cc)
 endif()
 

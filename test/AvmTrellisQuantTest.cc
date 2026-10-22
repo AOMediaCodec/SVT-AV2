@@ -354,6 +354,7 @@ INSTANTIATE_TEST_SUITE_P(NEON, AvmTrellisQuantTest,
                              SVT_CPU_FLAGS_NEON}));
 #endif  // ARCH_AARCH64
 
+#if ARCH_AARCH64
 using FindBestPathFunc = int (*)(const tcq_node_t *trellis, const int16_t *scan,
                                  const int32_t *dequant,
                                  const qm_val_t *iqmatrix,
@@ -685,9 +686,6 @@ TEST_P(AvmFindBestPathTest, DISABLED_Speed) {
     }
 }
 
-GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(AvmFindBestPathTest);
-
-#if ARCH_AARCH64
 INSTANTIATE_TEST_SUITE_P(NEON, AvmFindBestPathTest,
                          ::testing::Values(FindBestPathParam{
                              av2_find_best_path_neon, SVT_CPU_FLAGS_NEON}));
