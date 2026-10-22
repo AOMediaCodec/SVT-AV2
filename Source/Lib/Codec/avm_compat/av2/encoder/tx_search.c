@@ -2309,16 +2309,6 @@ static AVM_INLINE RD_STATS get_tx_blk_distortion(
   } else if (use_transform_domain_distortion) {
     dist_block_tx_domain(x, plane, block, tx_size, &this_rd_stats.dist,
                          &this_rd_stats.sse);
-    //if (txsize_sqr_up_map[tx_size] == TX_64X64) {
-      // For 64-length transforms, only a 2x downsampled (32-length) version
-      // of the residue is coded. As the forward transform is the orthogonal
-      // projection onto the (2x replicated) 32-point basis functions, the
-      // pixel domain distortion is the sum of the quantization error of the
-      // coded coefficients and the energy lost by the downsampling, i.e.
-      // (block_sse - coded_sse).
-      //this_rd_stats.dist += AVMMAX(block_sse - this_rd_stats.sse, 0);
-      //this_rd_stats.sse = block_sse;
-    //}
   } else {
     int64_t sse_diff = INT64_MAX;
     // high_energy threshold assumes that every pixel within a txfm block
@@ -2334,14 +2324,6 @@ static AVM_INLINE RD_STATS get_tx_blk_distortion(
       // to decide if we should do pixel domain distortion. If the energy
       // is mostly in first quadrant, then it is unlikely that we have
       // overflow issue in inverse transform.
-      // For 64-length transforms, only a downsampled (32-length) version of
-      // the residue is coded (the decoder upsamples the 32-point inverse
-      // transform output by 2x replication), so the inverse transform has a
-      // tendency to overflow. sse_diff is effectively the energy lost by
-      // that downsampling, here we use it to decide if we should do pixel
-      // domain distortion. If the energy is mostly captured by the coded
-      // coefficients, then it is unlikely that we have overflow issue in
-      // inverse transform.
       dist_block_tx_domain(x, plane, block, tx_size, &this_rd_stats.dist,
                            &this_rd_stats.sse);
       sse_diff = block_sse - this_rd_stats.sse;
@@ -2778,8 +2760,6 @@ static AVM_FORCE_INLINE void evaluate_tx_candidate(
       // Therefore transform domain distortion is not valid for these
       // transform sizes.
       (txsize_sqr_up_map[tx_size] != TX_64X64) &&
-      // Note: 64-length transforms are allowed too: see the correction for
-      // the downsampling loss in get_tx_blk_distortion().
       // Use pixel domain distortion for IST
       // TODO(any): Make IST compatible with tx domain distortion
       !(cm->seq_params.enable_ist || cm->seq_params.enable_inter_ist) &&
