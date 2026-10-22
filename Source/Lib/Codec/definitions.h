@@ -125,6 +125,8 @@ typedef struct TipCtrls {
     uint8_t tip_refinemv;
     // Early exit of the TIP direct-output search: -1 off, else the distortion margin (%) of the offset/filter searches
     int8_t output_early_term_margin;
+    // TIP direct-output search: rank the global offsets on one band of 16 luma rows out of this many; 0 off
+    uint8_t output_rank_band_period;
     // Memoize TIP unit predictions within a superblock; does not change the output
     uint8_t unit_memo;
     // TIP partition breakouts (part_ctrls skip_breakout / part_rate_vs_none_rate_th_tip): 0 off, 1 as set by the partition level

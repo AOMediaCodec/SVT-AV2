@@ -1207,6 +1207,244 @@ static int64_t tip_source_sse(const AV2_COMMON *cm,
   return sse;
 }
 
+// With tip_ctrls.output_rank_band_period (avm hl_sf.tip_direct_output_rank_band_period, tip_search.c), the TIP direct
+// output search ranks its offset candidates on bands of TIP_RANK_BAND_HEIGHT luma rows. A band holds whole rows of
+// TIP units of either size (8x8 or 16x16). SVT does not loop filter the TIP frame in this search, so the SSE after
+// the loop filter of avm is the SSE of the build.
+#define TIP_RANK_BAND_LOG2 4
+#define TIP_RANK_BAND_HEIGHT (1 << TIP_RANK_BAND_LOG2)
+
+// The band ranking: band b of the frame is ranked if b % period == period / 2.
+typedef struct {
+  int64_t rdmult;
+  int bit_depth;
+  int mvs_rows;
+  int mvs_cols;
+  int period;
+  // Bands in the frame and bands ranked on. The SSE of the ranked bands times
+  // num_bands / num_ranked estimates the SSE of the frame.
+  int num_bands;
+  int num_ranked;
+  // SSE of the ranked bands in the zero-offset build.
+  int64_t sse0;
+  // Luma rows of the tops of the ranked bands, in build order.
+  int *band_y0;
+} TipRankBands;
+
+// SSE of the TIP frame against the source on the band of luma rows starting at
+// y0 and the chroma rows it covers.
+static int64_t tip_band_sse(const AV2_COMMON *cm,
+                            const PictureBufferDesc *source, int y0) {
+  const YV12_BUFFER_CONFIG *tip = &cm->tip_ref.tip_frame->buf;
+  const int y1 = AVMMIN(y0 + TIP_RANK_BAND_HEIGHT, cm->height);
+  int64_t sse = 0;
+  for (int p = 0; p < av2_num_planes(cm); ++p) {
+    const int ss_x = p ? cm->seq_params.subsampling_x : 0;
+    const int ss_y = p ? cm->seq_params.subsampling_y : 0;
+    const int width = (cm->width + (1 << ss_x) - 1) >> ss_x;
+    const int r0 = y0 >> ss_y;
+    const int r1 = (y1 == cm->height)
+                       ? (cm->height + (1 << ss_y) - 1) >> ss_y
+                       : y1 >> ss_y;
+    const int src_stride = source->stride[p];
+    const int tip_stride = tip->strides[p != 0];
+    const uint16_t *src = (const uint16_t *)source->buffer[p];
+    for (int y = r0; y < r1; ++y) {
+      for (int x = 0; x < width; ++x) {
+        const int diff = src[(size_t)y * src_stride + x] -
+                         tip->buffers[p][(size_t)y * tip_stride + x];
+        sse += (int64_t)diff * diff;
+      }
+    }
+  }
+  return sse;
+}
+
+// Selects the bands to rank on, all of them if the frame has too few for the
+// period, and measures them in the zero-offset build in the TIP frame buffer.
+static void tip_rank_bands_init(const AV2_COMMON *cm,
+                                const PictureBufferDesc *source,
+                                int64_t rdmult, int period, TipRankBands *rb) {
+  rb->rdmult = rdmult;
+  rb->bit_depth = cm->seq_params.bit_depth;
+  rb->mvs_rows = ROUND_POWER_OF_TWO(cm->mi_params.mi_rows, TMVP_SHIFT_BITS);
+  rb->mvs_cols = ROUND_POWER_OF_TWO(cm->mi_params.mi_cols, TMVP_SHIFT_BITS);
+  rb->num_bands =
+      (cm->height + TIP_RANK_BAND_HEIGHT - 1) >> TIP_RANK_BAND_LOG2;
+  if ((period >> 1) >= rb->num_bands) period = 1;
+  rb->period = period;
+  rb->num_ranked = (rb->num_bands - (period >> 1) + period - 1) / period;
+  rb->sse0 = 0;
+  for (int b = period >> 1; b < rb->num_bands; b += period) {
+    rb->sse0 += tip_band_sse(cm, source, b << TIP_RANK_BAND_LOG2);
+  }
+  rb->band_y0 = NULL;
+}
+
+typedef struct {
+  int64_t sse;
+  int y0;
+} TipBandKey;
+
+static int tip_band_key_cmp(const void *a, const void *b) {
+  const TipBandKey *const x = (const TipBandKey *)a;
+  const TipBandKey *const y = (const TipBandKey *)b;
+  if (x->sse != y->sse) return x->sse > y->sse ? -1 : 1;
+  return x->y0 - y->y0;
+}
+
+// Sets the build order of the ranked bands: descending SSE of the zero-offset
+// build, so that a losing candidate is stopped after fewer bands. The order does
+// not change the result of the ranking.
+static int tip_rank_bands_order(const AV2_COMMON *cm,
+                                const PictureBufferDesc *source,
+                                TipRankBands *rb) {
+  TipBandKey *keys = NULL;
+  SVT_MALLOC_NO_CHECK(keys, rb->num_ranked * sizeof(*keys));
+  SVT_MALLOC_NO_CHECK(rb->band_y0, rb->num_ranked * sizeof(*rb->band_y0));
+  if (keys == NULL || rb->band_y0 == NULL) {
+    SVT_FREE(keys);
+    SVT_FREE(rb->band_y0);
+    return -1;
+  }
+  for (int i = 0; i < rb->num_ranked; ++i) {
+    keys[i].y0 = ((rb->period >> 1) + i * rb->period) << TIP_RANK_BAND_LOG2;
+    keys[i].sse = tip_band_sse(cm, source, keys[i].y0);
+  }
+  qsort(keys, rb->num_ranked, sizeof(*keys), tip_band_key_cmp);
+  for (int i = 0; i < rb->num_ranked; ++i) rb->band_y0[i] = keys[i].y0;
+  SVT_FREE(keys);
+  return 0;
+}
+
+// RD cost of an offset candidate, with rate symbols of the global offset, from
+// the SSE of its ranked bands scaled to the frame.
+static int64_t tip_rank_cost(const TipRankBands *rb, int64_t sse, int rate) {
+  const int64_t d = rb->num_ranked == rb->num_bands
+                        ? sse
+                        : sse * rb->num_bands / rb->num_ranked;
+  return (int64_t)RDCOST_DBL_WITH_NATIVE_BD_DIST(rb->rdmult, rate << 5, d,
+                                                 rb->bit_depth);
+}
+
+// Builds the TIP frame on the ranked bands, without border extension, and
+// returns their SSE. Once the RD cost of the SSE so far reaches stop_cost, the
+// candidate cannot win: the build ends there and *stopped is set.
+static int64_t tip_rank_build(AV2_COMMON *cm, MACROBLOCKD *xd,
+                              const PictureBufferDesc *source,
+                              const TipRankBands *rb, int rate,
+                              int64_t stop_cost, int *stopped) {
+  const int unit_size = get_unit_bsize_for_tip_frame(
+                            cm->features.tip_frame_mode, cm->tip_interp_filter,
+                            cm->seq_params.enable_tip_refinemv) == BLOCK_16X16
+                            ? 16
+                            : 8;
+  const int step = unit_size >> TMVP_MI_SZ_LOG2;
+  int64_t sse = 0;
+  *stopped = 0;
+  for (int i = 0; i < rb->num_ranked; ++i) {
+    const int y0 = rb->band_y0[i];
+    const int row_end =
+        AVMMIN(rb->mvs_rows, (y0 + TIP_RANK_BAND_HEIGHT) >> TMVP_MI_SZ_LOG2);
+    for (int blk_row = y0 >> TMVP_MI_SZ_LOG2; blk_row < row_end;
+         blk_row += step) {
+      av2_tip_setup_tip_frame_row(
+          cm, xd, blk_row, 0, rb->mvs_rows, rb->mvs_cols, rb->mvs_cols,
+          unit_size, MAX_BLOCK_SIZE_WITH_SAME_MV, NULL, xd->tmp_conv_dst,
+          av2_enc_calc_subpel_params, 0);
+    }
+    sse += tip_band_sse(cm, source, y0);
+    if (tip_rank_cost(rb, sse, rate) >= stop_cost) {
+      *stopped = 1;
+      break;
+    }
+  }
+  return sse;
+}
+
+// The offset search, with every MULTITAP_SHARP candidate built and measured on
+// the ranked bands only. Leaves the winner in cm->tip_global_motion.
+static void tip_rank_offsets(AV2_COMMON *cm, MACROBLOCKD *xd,
+                             const PictureBufferDesc *source,
+                             const TipRankBands *rb) {
+  static const int tip_search_dir[8][2] = {
+    { -1, -1 }, { -1, 0 }, { -1, 1 }, { 0, -1 },
+    { 0, 1 },   { 1, -1 }, { 1, 0 },  { 1, 1 },
+  };
+  cm->tip_interp_filter = MULTITAP_SHARP;
+  int_mv best_mv;
+  best_mv.as_int = 0;
+  int64_t best_cost = tip_rank_cost(rb, rb->sse0, 1);
+  int best_center[2] = { 0, 0 };
+  for (int search_step = 8; search_step > 0; search_step >>= 1) {
+    for (int idx = 0; idx < 8; ++idx) {
+      int_mv ref_mv;
+      ref_mv.as_mv.row = best_center[0] + tip_search_dir[idx][0] * search_step;
+      ref_mv.as_mv.col = best_center[1] + tip_search_dir[idx][1] * search_step;
+      if (abs(ref_mv.as_mv.row) > 15 || abs(ref_mv.as_mv.col) > 15) continue;
+      cm->tip_global_motion.as_int = ref_mv.as_int;
+      int stopped;
+      const int64_t this_sse =
+          tip_rank_build(cm, xd, source, rb, 13, best_cost, &stopped);
+      if (stopped) continue;
+      const int64_t this_cost = tip_rank_cost(rb, this_sse, 13);
+      if (this_cost < best_cost) {
+        best_mv = ref_mv;
+        best_cost = this_cost;
+      }
+    }
+    best_center[0] = best_mv.as_mv.row;
+    best_center[1] = best_mv.as_mv.col;
+  }
+  cm->tip_global_motion = best_mv;
+}
+
+// Builds the TIP frame with the current global offset and filter on the whole
+// frame and returns its SSE.
+static int64_t tip_full_build_sse(AV2_COMMON *cm, MACROBLOCKD *xd,
+                                  const PictureBufferDesc *source) {
+  av2_setup_tip_frame(cm, xd, NULL, xd->tmp_conv_dst,
+                      av2_enc_calc_subpel_params, 0 /* copy_refined_mvs */
+  );
+  return tip_source_sse(cm, source);
+}
+
+// Completes the search after tip_rank_offsets(). The offset is kept only if its
+// MULTITAP_SHARP build beats the zero-offset build on the whole frame with the
+// RD cost of the offset search. The interpolation filter is then chosen at that
+// offset by the SSE of the whole frame. sse0: SSE of the zero-offset
+// MULTITAP_SHARP build. Leaves the winner in cm->tip_global_motion and
+// cm->tip_interp_filter, and returns its SSE.
+static int64_t tip_rank_pick_filter(AV2_COMMON *cm, MACROBLOCKD *xd,
+                                    const PictureBufferDesc *source,
+                                    int64_t rdmult, int64_t sse0) {
+  const int bit_depth = cm->seq_params.bit_depth;
+  int64_t filter_sse[MULTITAP_SHARP + 1];
+  if (cm->tip_global_motion.as_int != 0) {
+    for (InterpFilter f = EIGHTTAP_REGULAR; f <= MULTITAP_SHARP; ++f) {
+      cm->tip_interp_filter = f;
+      filter_sse[f] = tip_full_build_sse(cm, xd, source);
+    }
+    if (RDCOST_DBL_WITH_NATIVE_BD_DIST(rdmult, 13 << 5,
+                                       filter_sse[MULTITAP_SHARP], bit_depth) >=
+        RDCOST_DBL_WITH_NATIVE_BD_DIST(rdmult, 1 << 5, sse0, bit_depth))
+      cm->tip_global_motion.as_int = 0;
+  }
+  if (cm->tip_global_motion.as_int == 0) {
+    for (InterpFilter f = EIGHTTAP_REGULAR; f < MULTITAP_SHARP; ++f) {
+      cm->tip_interp_filter = f;
+      filter_sse[f] = tip_full_build_sse(cm, xd, source);
+    }
+    filter_sse[MULTITAP_SHARP] = sse0;
+  }
+  InterpFilter best = EIGHTTAP_REGULAR;
+  for (InterpFilter f = EIGHTTAP_SMOOTH; f <= MULTITAP_SHARP; ++f) {
+    if (filter_sse[f] < filter_sse[best]) best = f;
+  }
+  cm->tip_interp_filter = best;
+  return filter_sse[best];
+}
+
 bool allow_tip_direct_output(const AV2_COMMON *cm) {
   if (!frame_is_intra_only(cm) && cm->seq_params.enable_tip == 1 &&
       cm->features.tip_frame_mode && !cm->bru.enabled) {
@@ -1223,7 +1461,8 @@ int compute_tip_direct_output_mode_RD(AV2_COMMON *cm,
                                       const PictureBufferDesc *source_pic,
                                       TipDirectOutputRD *result,
                                       int64_t coded_rate, int64_t coded_sse,
-                                      int early_term_margin) {
+                                      int early_term_margin,
+                                      int rank_band_period) {
 
   memset(result, 0, sizeof(*result));
   result->sse = result->rate = INT64_MAX;
@@ -1324,24 +1563,74 @@ int compute_tip_direct_output_mode_RD(AV2_COMMON *cm,
         return 0;
       }
     }
-    int_mv ref_mv;
-    ref_mv.as_int = 0;
+    int_mv best_mv;
+    best_mv.as_int = 0;
+    InterpFilter best_interp_filter = MULTITAP_SHARP;
+    TipRankBands rank_bands;
+    if (rank_band_period > 0) {
+      // Rank the global offsets on row bands, starting from the zero-offset
+      // MULTITAP_SHARP build in the TIP frame buffer (avm tip_search.c).
+      const int64_t frame_sse0 = best_sse;
+      tip_rank_bands_init(cm, source_pic, rdmult, rank_band_period,
+                          &rank_bands);
+      if (tip_rank_bands_order(cm, source_pic, &rank_bands) == 0) {
+        tip_rank_offsets(cm, xd, source_pic, &rank_bands);
+        SVT_FREE(rank_bands.band_y0);
+        best_sse =
+            tip_rank_pick_filter(cm, xd, source_pic, rdmult, frame_sse0);
+        best_mv = cm->tip_global_motion;
+        best_interp_filter = cm->tip_interp_filter;
+      } else {
+        rank_band_period = 0;
+      }
+    }
+    if (rank_band_period <= 0) {
+      int_mv ref_mv;
+      ref_mv.as_int = 0;
 
-    int sym_rate_cost = 1;
-    int_mv best_mv = ref_mv;
-    best_sse = (int64_t)RDCOST_DBL_WITH_NATIVE_BD_DIST(
-        rdmult, (sym_rate_cost << 5), best_sse, cm->seq_params.bit_depth);
-    int best_center[2] = { 0, 0 };
+      int sym_rate_cost = 1;
+      best_sse = (int64_t)RDCOST_DBL_WITH_NATIVE_BD_DIST(
+          rdmult, (sym_rate_cost << 5), best_sse, cm->seq_params.bit_depth);
+      int best_center[2] = { 0, 0 };
 
-    int search_step = 8;
-    while (search_step > 0) {
-      for (int idx = 0; idx < 8; ++idx) {
-        ref_mv.as_mv.row = best_center[0] + search_dir[idx][0] * search_step;
-        ref_mv.as_mv.col = best_center[1] + search_dir[idx][1] * search_step;
+      int search_step = 8;
+      while (search_step > 0) {
+        for (int idx = 0; idx < 8; ++idx) {
+          ref_mv.as_mv.row = best_center[0] + search_dir[idx][0] * search_step;
+          ref_mv.as_mv.col = best_center[1] + search_dir[idx][1] * search_step;
 
-        if (abs(ref_mv.as_mv.row) > 15 || abs(ref_mv.as_mv.col) > 15) continue;
+          if (abs(ref_mv.as_mv.row) > 15 || abs(ref_mv.as_mv.col) > 15) continue;
 
-        cm->tip_global_motion.as_int = ref_mv.as_int;
+          cm->tip_global_motion.as_int = ref_mv.as_int;
+          av2_setup_tip_frame(cm, xd, NULL, xd->tmp_conv_dst,
+                              av2_enc_calc_subpel_params, 0 /* copy_refined_mvs */
+          );
+          if (cm->seq_params.enable_lf_sub_pu && cm->features.allow_lf_sub_pu) {
+            //loop_filter_tip_frame(cm, &td->mb.e_mbd, 0, av2_num_planes(cm));
+          }
+
+          int64_t this_sse = tip_source_sse(cm, source_pic);
+
+          sym_rate_cost = 13;
+          this_sse = (int64_t)RDCOST_DBL_WITH_NATIVE_BD_DIST(
+              rdmult, (sym_rate_cost << 5), this_sse, cm->seq_params.bit_depth);
+          if (this_sse < best_sse) {
+            best_mv = ref_mv;
+            best_sse = this_sse;
+          }
+        }
+        best_center[0] = best_mv.as_mv.row;
+        best_center[1] = best_mv.as_mv.col;
+        search_step >>= 1;
+      }
+
+      cm->tip_global_motion = best_mv;
+
+      best_sse = INT64_MAX;
+
+      for (InterpFilter interp_filter = EIGHTTAP_REGULAR;
+           interp_filter <= MULTITAP_SHARP; ++interp_filter) {
+        cm->tip_interp_filter = interp_filter;
         av2_setup_tip_frame(cm, xd, NULL, xd->tmp_conv_dst,
                             av2_enc_calc_subpel_params, 0 /* copy_refined_mvs */
         );
@@ -1351,39 +1640,10 @@ int compute_tip_direct_output_mode_RD(AV2_COMMON *cm,
 
         int64_t this_sse = tip_source_sse(cm, source_pic);
 
-        sym_rate_cost = 13;
-        this_sse = (int64_t)RDCOST_DBL_WITH_NATIVE_BD_DIST(
-            rdmult, (sym_rate_cost << 5), this_sse, cm->seq_params.bit_depth);
         if (this_sse < best_sse) {
-          best_mv = ref_mv;
+          best_interp_filter = interp_filter;
           best_sse = this_sse;
         }
-      }
-      best_center[0] = best_mv.as_mv.row;
-      best_center[1] = best_mv.as_mv.col;
-      search_step >>= 1;
-    }
-
-    cm->tip_global_motion = best_mv;
-
-    best_sse = INT64_MAX;
-    InterpFilter best_interp_filter = MULTITAP_SHARP;
-
-    for (InterpFilter interp_filter = EIGHTTAP_REGULAR;
-         interp_filter <= MULTITAP_SHARP; ++interp_filter) {
-      cm->tip_interp_filter = interp_filter;
-      av2_setup_tip_frame(cm, xd, NULL, xd->tmp_conv_dst,
-                          av2_enc_calc_subpel_params, 0 /* copy_refined_mvs */
-      );
-      if (cm->seq_params.enable_lf_sub_pu && cm->features.allow_lf_sub_pu) {
-        //loop_filter_tip_frame(cm, &td->mb.e_mbd, 0, av2_num_planes(cm));
-      }
-
-      int64_t this_sse = tip_source_sse(cm, source_pic);
-
-      if (this_sse < best_sse) {
-        best_interp_filter = interp_filter;
-        best_sse = this_sse;
       }
     }
     result->sse = best_sse;
@@ -1492,7 +1752,7 @@ void svt_av2_tip_prepare_output_state(AV2_COMMON *cm) {
     const int64_t rdmult = av2_compute_rd_mult_tip_output(cm, cm->quant_params.base_qindex);
     if (early_term_margin >= 0) {
       if (compute_tip_direct_output_mode_RD(cm, pcs->input_frame16bit, tip, normal_rate, normal_sse,
-                                            early_term_margin) != 0)
+                                            early_term_margin, pcs->scs->tip_ctrls.output_rank_band_period) != 0)
         return -1;
       if (!tip->valid) return 0;
     }

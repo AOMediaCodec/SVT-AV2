@@ -58,7 +58,8 @@ void svt_av2_tip_prepare_output_state(AV2_COMMON* cm);
 int svt_av2_finalize_tip_mode(struct PictureControlSet* pcs);
 
 int compute_tip_direct_output_mode_RD(AV2_COMMON* cm, const PictureBufferDesc* source_pic, TipDirectOutputRD* result,
-                                      int64_t coded_rate, int64_t coded_sse, int early_term_margin);
+                                      int64_t coded_rate, int64_t coded_sse, int early_term_margin,
+                                      int rank_band_period);
 
 #define HISTOGRAM_NUMBER_OF_BINS 256
 #define MAX_NUMBER_OF_REGIONS_IN_WIDTH 4
