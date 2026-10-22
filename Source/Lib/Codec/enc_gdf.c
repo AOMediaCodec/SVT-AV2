@@ -184,7 +184,7 @@ void svt_av2_gdf_search(SequenceControlSet* scs, PictureControlSet* pcs) {
     RefCntBuffer*      saved_cur_frame = gdf_enter_shadow(
         av2cm, &gdf_luma, &gdf_cur_frame, pcs->lr_shadow_recon[0], mi_cols, mi_rows);
 
-    gdf_optimizer(&gdf_src, av2cm);
+    gdf_optimizer(&gdf_src, av2cm, pcs->ppcs->gdf_ctrls.prune_qp_cands);
 
     av2cm->cur_frame = saved_cur_frame;
     gdf_free_bridged_boundaries(av2cm, is_16bit);

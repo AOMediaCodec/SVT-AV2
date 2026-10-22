@@ -54,6 +54,8 @@ typedef struct {
     int*      class_cnt_bo_slab; // backs total_class_cnt_bo
     int*      reuse_class_err_slab; // backs reuse_total_class_err
     int*      reuse_class_cnt_slab; // backs reuse_total_class_cnt
+    int*      bo_fine_class_err; // BO error at CCSO_BAND_NUM bands, per block
+    int*      bo_fine_class_cnt; // BO count at CCSO_BAND_NUM bands, per block
     uint64_t* unfiltered_dist_block;
     uint64_t* training_dist_block;
     bool*     filter_control;
@@ -79,7 +81,7 @@ void ccso_search(AV2_COMMON* cm, MACROBLOCKD* xd, YV12_BUFFER_CONFIG* frame, Ccs
 #endif
                  ,
                  const uint8_t ccso_early_termination, const bool ccso_luma_bypass, const bool ccso_param_reuse,
-                 CcsoCtx* ctx);
+                 const bool ccso_reuse_bo_class_stats, const int ccso_max_band_candidates, CcsoCtx* ctx);
 
 void svt_ccso_ctx_free(CcsoCtx* ctx);
 
