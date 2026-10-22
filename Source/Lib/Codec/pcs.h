@@ -998,6 +998,7 @@ typedef struct PictureParentControlSet {
     MultiPassPdLevel multi_pass_pd_level;
 
     uint8_t      sc_class1;
+    uint8_t      sc_class2; // Secondary screen content class (experimental, not used yet)
     SkipModeInfo skip_mode_info;
 
     uint64_t picture_number_alt; // The picture number overlay includes all the overlay frames
