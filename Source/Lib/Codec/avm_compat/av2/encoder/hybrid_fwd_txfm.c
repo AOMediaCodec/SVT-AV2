@@ -320,18 +320,6 @@ void fwd_txfm_dct2_size64_c(const int* src, int* dst, int shift, int line, int s
     }
 }
 
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-
 // ********************************** DST-VII **********************************
 void fwd_txfm_idtx_size4_c(const int* src, int* dst, int shift, int line, int skip_line, int zero_line) {
     (void)zero_line;
@@ -957,22 +945,11 @@ void fwd_txfm_c(const int16_t* resi, tran_low_t* coeff, int diff_stride, TxfmPar
         }
     }
 
-    // For 64-length dimensions, downsample the residual by 2 along such
-    // dimensions, then apply 32-point kernels.
-    //int w, h;
-    //av2_fwd_txfm_downsample_input(resi, diff_stride, tx_size, coeff, &w, &h);
-    //const uint32_t tx_wide_index = AVMMIN(MAX_TX_SIZE_LOG2 - 1, tx_size_wide_log2[tx_size]) - 2;
-    //const uint32_t tx_high_index = AVMMIN(MAX_TX_SIZE_LOG2 - 1, tx_size_high_log2[tx_size]) - 2;
-
-    // Note: Shifts are still based on the original tx_size (see comment in
-    // av2_fwd_txfm_downsample_input()).
     const int shift_1st = fwd_tx_shift[tx_size][0];
     const int shift_2nd = fwd_tx_shift[tx_size][1];
 
     fwd_transform_1d_c(coeff, buf, shift_1st, width, 0, skipHeight, tx_type_col, tx_high_index);
     fwd_transform_1d_c(buf, coeff, shift_2nd, height, skipHeight, skipWidth, tx_type_row, tx_wide_index);
-    //fwd_transform_1d_c(coeff, buf, shift_1st, w, 0, 0, tx_type_col, tx_high_index);
-    //fwd_transform_1d_c(buf, coeff, shift_2nd, h, 0, 0, tx_type_row, tx_wide_index);
 
     // Re-pack non-zero coeffs in the first 32x32 indices.
     if (skipWidth) {
@@ -986,7 +963,6 @@ void fwd_txfm_c(const int16_t* resi, tran_low_t* coeff, int diff_stride, TxfmPar
     const int sqrt2      = ((log2width + log2height) & 1) ? 1 : 0;
     if (sqrt2) {
         for (int i = 0; i < AVMMIN(1024, width * height); i++) {
-            //for (int i = 0; i < w * h; i++) {
             coeff[i] = round_shift((int64_t)coeff[i] * NewSqrt2, NewSqrt2Bits);
         }
     }
