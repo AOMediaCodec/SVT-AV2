@@ -218,6 +218,24 @@ void svt_av2_copy_recon_neighbors(ModeDecisionContext* ctx, int plane, int blk_o
     }
 }
 
+// 8-bit version of svt_av2_copy_recon_neighbors() for the luma of the current block, from the 8-bit neighbour array
+static void copy_luma_recon_neighbors_lbd(ModeDecisionContext* ctx, int bwidth, int bheight, uint8_t* top_neigh_array,
+                                          uint8_t* left_neigh_array) {
+    NeighborArrayUnit* recon_neigh = ctx->recon_neigh_y;
+    const int          blk_org_x   = ctx->blk_org_x;
+    const int          blk_org_y   = ctx->blk_org_y;
+
+    if (blk_org_y != 0) {
+        svt_memcpy(&top_neigh_array[1], svt_aom_na_top_ptr(recon_neigh, blk_org_x), (size_t)(bwidth * 2));
+    }
+    if (blk_org_x != 0) {
+        svt_memcpy(&left_neigh_array[1], svt_aom_na_left_ptr(recon_neigh, blk_org_y), (size_t)(bheight * 2));
+    }
+    if (blk_org_y != 0 && blk_org_x != 0) {
+        top_neigh_array[0] = left_neigh_array[0] = *svt_aom_na_topleft_ptr(recon_neigh, blk_org_x, blk_org_y);
+    }
+}
+
 void svt_av2_copy_interintra_neighbors(ModeDecisionContext* ctx, const AV2_COMMON* cm, MACROBLOCKD* xd) {
     for (int plane = 0; plane < av2_num_planes(cm); ++plane) {
         if (plane && !xd->is_chroma_ref) {
@@ -370,6 +388,10 @@ void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, M
     const int                 is_16bit    = !!ctx->hbd_md;
     int32_t                   start_plane = (ctx->uv_intra_comp_only) ? 1 : 0;
     int32_t                   end_plane   = ctx->mds_do_chroma && xd->is_chroma_ref ? MAX_PLANES : 1;
+    // MDS0 builds the supported luma modes at 8 bits, straight into cand_bf->pred.
+    const bool luma_lbd = ctx->intra_luma_lbd_allowed && start_plane == AVM_PLANE_Y &&
+        !coding_block_disallows_tx_partitioning(ctx->blk_geom->bsize) &&
+        !(end_plane > 1 && mbmi->uv_mode == UV_CFL_PRED) && av2_intra_lbd_supported(xd);
 
     for (int32_t plane = start_plane; plane < end_plane; ++plane) {
         if (plane == AVM_PLANE_Y && coding_block_disallows_tx_partitioning(ctx->blk_geom->bsize)) {
@@ -426,6 +448,24 @@ void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, M
         const int bheight   = block_size_high[plane_bsize];
         const int blk_org_x = plane ? ctx->round_origin_x >> 1 : ctx->blk_org_x;
         const int blk_org_y = plane ? ctx->round_origin_y >> 1 : ctx->blk_org_y;
+
+        if (plane == AVM_PLANE_Y && luma_lbd) {
+            uint8_t top_neigh_lbd[64 * 2 + 1];
+            uint8_t left_neigh_lbd[64 * 2 + 1];
+            copy_luma_recon_neighbors_lbd(ctx, bwidth, bheight, top_neigh_lbd, left_neigh_lbd);
+            av2_predict_intra_block_lbd(cm,
+                                        xd,
+                                        tx_size,
+                                        cand_bf->pred->buffer[AVM_PLANE_Y],
+                                        cand_bf->pred->stride[AVM_PLANE_Y],
+                                        top_neigh_lbd,
+                                        left_neigh_lbd);
+            const int wtxb                                 = get_tx_partition_idx(xd->mi[0], AVM_PLANE_Y);
+            cand_bf->cand->mbmi.is_wide_angle[0][wtxb]     = xd->mi[0]->is_wide_angle[0][wtxb];
+            cand_bf->cand->mbmi.mapped_intra_mode[0][wtxb] = xd->mi[0]->mapped_intra_mode[0][wtxb];
+            ctx->intra_luma_lbd_used                       = true;
+            continue;
+        }
 
         svt_av2_copy_recon_neighbors(
             ctx, plane, blk_org_x, blk_org_y, bwidth, bheight, top_neigh_array, left_neigh_array);

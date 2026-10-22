@@ -66,6 +66,12 @@ void av2_predict_intra_block(const AV2_COMMON* cm, const MACROBLOCKD* xd, int wp
                              PREDICTION_MODE mode, int angle_delta, int use_palette, const uint16_t* ref,
                              int ref_stride, uint16_t* dst, int dst_stride, int col_off, int row_off, int plane,
                              uint16_t* top_neigh_array, uint16_t* left_neigh_array);
+// Whether the luma intra mode of xd->mi[0] has an 8-bit predictor (av2_predict_intra_block_lbd())
+int av2_intra_lbd_supported(const MACROBLOCKD* xd);
+// 8-bit luma intra prediction of a block without TX partitioning, from the SVT 8-bit neighbour arrays
+// ([0] = top-left, [1..] = samples). Same samples as av2_predict_intra_block_facade() at bd = 8.
+void av2_predict_intra_block_lbd(const AV2_COMMON* cm, MACROBLOCKD* xd, TX_SIZE tx_size, uint8_t* dst, int dst_stride,
+                                 const uint8_t* top_neigh_array, const uint8_t* left_neigh_array);
 
 // Mapping of interintra to intra mode for use in the intra component
 static const PREDICTION_MODE interintra_to_intra_mode[INTERINTRA_MODES] = {

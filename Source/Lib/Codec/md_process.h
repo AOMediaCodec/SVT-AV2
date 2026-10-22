@@ -931,6 +931,11 @@ typedef struct ModeDecisionContext {
     uint32_t         txb_1d_offset;
     bool             uv_intra_comp_only;
     bool             uv_inter_comp_only;
+    // intra_luma_lbd_allowed is set by MDS0 around its prediction call: the luma intra prediction may then be built at
+    // 8 bits straight into cand_bf->pred, skipping pred_buf16 (the full loop rebuilds it from cand_bf->pred when
+    // valid_luma_pred == 0). intra_luma_lbd_used is set by the intra prediction when it took that path.
+    bool             intra_luma_lbd_allowed;
+    bool             intra_luma_lbd_used;
     bool             ind_uv_avail; // True if independent chroma search data is available
     UvPredictionMode best_uv_mode[UV_PAETH_PRED + 1];
     int8_t           best_uv_angle[UV_PAETH_PRED + 1];
