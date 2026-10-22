@@ -40,12 +40,9 @@ typedef struct QpBasedThScaling {
     bool depths_qp_based_th_scaling;
     bool hme_qp_based_th_scaling;
     bool me_qp_based_th_scaling;
-    bool nsq_qp_based_th_scaling;
     bool nic_max_qp_based_th_scaling;
     bool nic_pruning_qp_based_th_scaling;
     bool pme_qp_based_th_scaling;
-    bool txt_qp_based_th_scaling;
-    bool cap_max_size_qp_based_th_scaling;
 } QpBasedThScaling;
 
 // Forward declaration for block geometry
