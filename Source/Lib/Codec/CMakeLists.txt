@@ -375,6 +375,7 @@ set(avm_compat_files
         avm_compat/avm_dsp/quantize.h
         avm_compat/avm_dsp/quantize.c
         avm_compat/avm_dsp/intrapred_common.h
+        avm_compat/avm_dsp/intrapred.h
         avm_compat/avm_dsp/intrapred.c
         avm_compat/avm_dsp/binary_codes_writer.h
         avm_compat/avm_dsp/binary_codes_writer.c
