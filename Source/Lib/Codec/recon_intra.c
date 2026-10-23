@@ -1989,32 +1989,37 @@ static void filter_intra_edge_corner_lbd(uint8_t *p_above, uint8_t *p_left) {
 
 static void dr_predictor_idif_lbd(uint8_t *dst, ptrdiff_t stride,
                                   TX_SIZE tx_size, uint8_t *above,
-                                  uint8_t *left, int angle) {
+                                  uint8_t *left, int angle, int mrl_index) {
   const int dx = av2_get_dx(angle);
   const int dy = av2_get_dy(angle);
   const int bw = tx_size_wide[tx_size];
   const int bh = tx_size_high[tx_size];
   assert(angle > 0 && angle < 270);
 
-  const int max_base_z1_z3 = (bw + bh) - 1;
+  const int max_base_z1_z3 = (bw + bh) - 1 + (mrl_index << 1);
   const int max_base_z2_above = bw - 1;
   const int max_base_z2_left = bh - 1;
-  const int min_base_z2 = -1;
+  const int min_base_z2 = -(1 + mrl_index);
 
   if (angle > 0 && angle < 90) {
     above[max_base_z1_z3 + 1] = above[max_base_z1_z3];
     above[max_base_z1_z3 + 2] = above[max_base_z1_z3];
-    av2_dr_prediction_z1_idif(dst, stride, bw, bh, above, left, dx, dy, 0);
+    av2_dr_prediction_z1_idif(dst, stride, bw, bh, above, left, dx, dy,
+                              mrl_index);
   } else if (angle > 90 && angle < 180) {
     above[min_base_z2 - 1] = above[min_base_z2];
     left[min_base_z2 - 1] = left[min_base_z2];
-    above[max_base_z2_above + 1] = above[max_base_z2_above];
-    left[max_base_z2_left + 1] = left[max_base_z2_left];
-    av2_dr_prediction_z2_idif(dst, stride, bw, bh, above, left, dx, dy, 0);
+    if (mrl_index == 0) {
+      above[max_base_z2_above + 1] = above[max_base_z2_above];
+      left[max_base_z2_left + 1] = left[max_base_z2_left];
+    }
+    av2_dr_prediction_z2_idif(dst, stride, bw, bh, above, left, dx, dy,
+                              mrl_index);
   } else if (angle > 180 && angle < 270) {
     left[max_base_z1_z3 + 1] = left[max_base_z1_z3];
     left[max_base_z1_z3 + 2] = left[max_base_z1_z3];
-    av2_dr_prediction_z3_idif(dst, stride, bw, bh, above, left, dx, dy, 0);
+    av2_dr_prediction_z3_idif(dst, stride, bw, bh, above, left, dx, dy,
+                              mrl_index);
   } else if (angle == 90) {
     pred_lbd[V_PRED][tx_size](dst, stride, above, left);
   } else if (angle == 180) {
@@ -2256,7 +2261,7 @@ static void build_intra_predictors_lbd(
       }
     }
     dr_predictor_idif_lbd(dst, dst_stride, tx_size, above_row_1st, left_col_1st,
-                          p_angle);
+                          p_angle, 0);
     if (apply_ibp && (angle_delta % 2 == 0)) {
       if (p_angle > 0 && p_angle < 90) {
         const int mode_index = angle_to_mode_index[p_angle];
@@ -2274,6 +2279,212 @@ static void build_intra_predictors_lbd(
                                        above_row_1st, left_col_1st, p_angle);
           ibp_dr_prediction_z3_lbd(ibp_weights, mode_index, dst, dst_stride,
                                    second_pred, txwpx, txwpx, txhpx);
+        }
+      }
+    }
+    return;
+  }
+
+  // predict
+  if (mode == DC_PRED) {
+    dc_pred_lbd[n_left_px > 0][n_top_px > 0][tx_size](
+        dst, dst_stride, above_row_1st, left_col_1st);
+    if (apply_ibp && ((n_left_px > 0) || (n_top_px > 0))) {
+      ibp_dc_pred_lbd[n_left_px > 0][n_top_px > 0][tx_size](
+          dst, dst_stride, above_row_1st, left_col_1st);
+    }
+  } else {
+    pred_lbd[mode][tx_size](dst, dst_stride, above_row_1st, left_col_1st);
+  }
+}
+
+// 8-bit version of av2_build_intra_predictors_high() (mrl_index > 0) for luma
+// without DIP. The reference lines are read around ref, the top-left sample of
+// the block in the staged MRL window. With MRL there is no edge filter and no
+// directional IBP.
+static void build_intra_predictors_mrl_lbd(
+    const MACROBLOCKD *xd, const uint8_t *ref, int ref_stride, uint8_t *dst,
+    int dst_stride, PREDICTION_MODE mode, int p_angle, TX_SIZE tx_size,
+    int n_top_px, int n_topright_px, int n_left_px, int n_bottomleft_px,
+    int is_sb_boundary, const int seq_ibp_flag, uint8_t mrl_index) {
+  const MB_MODE_INFO *const mbmi = xd->mi[0];
+  int i;
+  DECLARE_ALIGNED(16, uint8_t, left_data_1st[NUM_INTRA_NEIGHBOUR_PIXELS]);
+  DECLARE_ALIGNED(16, uint8_t, above_data_1st[NUM_INTRA_NEIGHBOUR_PIXELS]);
+  DECLARE_ALIGNED(16, uint8_t, left_data_2nd[NUM_INTRA_NEIGHBOUR_PIXELS]);
+  DECLARE_ALIGNED(16, uint8_t, above_data_2nd[NUM_INTRA_NEIGHBOUR_PIXELS]);
+  DECLARE_ALIGNED(16, uint8_t, mrl_line_0_data[MAX_TX_SQUARE + 32]);
+  uint8_t *const above_row_1st = above_data_1st + 32;
+  uint8_t *const left_col_1st = left_data_1st + 32;
+  uint8_t *const above_row_2nd = above_data_2nd + 32;
+  uint8_t *const left_col_2nd = left_data_2nd + 32;
+  uint8_t *const dst_mrl_line_0 = mrl_line_0_data + 16;
+  const int txwpx = tx_size_wide[tx_size];
+  const int txhpx = tx_size_high[tx_size];
+  int need_left = extend_modes[mode] & NEED_LEFT;
+  int need_above = extend_modes[mode] & NEED_ABOVE;
+  int need_above_left = extend_modes[mode] & NEED_ABOVELEFT;
+  const int above_mrl_idx = is_sb_boundary ? 0 : mrl_index;
+  const uint8_t *above_ref_1st = ref - ref_stride * (above_mrl_idx + 1);
+  const uint8_t *left_ref_1st = ref - 1 - mrl_index;
+  const uint8_t *above_ref_2nd = ref - ref_stride;
+  const uint8_t *left_ref_2nd = ref - 1;
+
+  const int is_dr_mode = av2_is_directional_mode(mode);
+  const int base = 128;
+  assert(mrl_index > 0 && !(mbmi->use_intra_dip));
+  const int is_multi_line_mrls_allowed_blk_sz = (tx_size == TX_4X4) ? 0 : 1;
+  const int need_2nd_line =
+      mbmi->multi_line_mrl && mrl_index && is_multi_line_mrls_allowed_blk_sz;
+  memset(left_data_1st, base + 1, sizeof(left_data_1st));
+  memset(above_data_1st, base - 1, sizeof(above_data_1st));
+  if (need_2nd_line) {
+    memset(left_data_2nd, base + 1, sizeof(left_data_2nd));
+    memset(above_data_2nd, base - 1, sizeof(above_data_2nd));
+  }
+
+  const bool is_ibp_allowed_blk_sz = tx_size != TX_4X4;
+  const int apply_ibp = seq_ibp_flag && is_ibp_allowed_blk_sz;
+  if (is_dr_mode) {
+    if (p_angle < 90)
+      need_above = 1, need_left = 0, need_above_left = 1;
+    else if (p_angle == 90)
+      need_above = 1, need_left = 0, need_above_left = 0;
+    else if (p_angle < 180)
+      need_above = 1, need_left = 1, need_above_left = 1;
+    else if (p_angle == 180)
+      need_above = 0, need_left = 1, need_above_left = 0;
+    else
+      need_above = 0, need_left = 1, need_above_left = 1;
+    if (apply_ibp) {
+      need_above = 1, need_left = 1, need_above_left = 1;
+    }
+  }
+  assert(n_top_px >= 0);
+  assert(n_topright_px >= 0);
+  assert(n_left_px >= 0);
+  assert(n_bottomleft_px >= 0);
+
+  if (mbmi->multi_line_mrl == 0 &&
+      ((!need_above && n_left_px == 0) || (!need_left && n_top_px == 0))) {
+    int val;
+    if (need_left) {
+      val = (n_top_px > 0) ? above_ref_1st[0] : base + 1;
+    } else {
+      val = (n_left_px > 0) ? left_ref_1st[0] : base - 1;
+    }
+    for (i = 0; i < txhpx; ++i) {
+      memset(dst, val, txwpx);
+      dst += dst_stride;
+    }
+    return;
+  }
+
+  // NEED_LEFT
+  if (need_left) {
+    int need_bottom = extend_modes[mode] & NEED_BOTTOMLEFT;
+    if (is_dr_mode)
+      need_bottom =
+          apply_ibp ? (p_angle < 90) || (p_angle > 180) : p_angle > 180;
+    const int num_left_pixels_needed =
+        txhpx + (need_bottom ? txwpx : 3) + (mrl_index << 1);
+    i = 0;
+    if (n_left_px > 0) {
+      for (; i < n_left_px; i++) {
+        left_col_1st[i] = left_ref_1st[i * ref_stride];
+        if (need_2nd_line) left_col_2nd[i] = left_ref_2nd[i * ref_stride];
+      }
+      if (need_bottom && n_bottomleft_px > 0) {
+        assert(i == txhpx);
+        for (; i < txhpx + n_bottomleft_px; i++) {
+          left_col_1st[i] = left_ref_1st[i * ref_stride];
+          if (need_2nd_line) left_col_2nd[i] = left_ref_2nd[i * ref_stride];
+        }
+      }
+      if (i < num_left_pixels_needed) {
+        memset(&left_col_1st[i], left_col_1st[i - 1],
+               num_left_pixels_needed - i);
+        if (need_2nd_line)
+          memset(&left_col_2nd[i], left_col_2nd[i - 1],
+                 num_left_pixels_needed - i);
+      }
+    } else if (n_top_px > 0) {
+      memset(left_col_1st, above_ref_1st[0], num_left_pixels_needed);
+      if (need_2nd_line)
+        memset(left_col_2nd, above_ref_2nd[0], num_left_pixels_needed);
+    }
+  }
+
+  // NEED_ABOVE
+  if (need_above) {
+    int need_right = extend_modes[mode] & NEED_ABOVERIGHT;
+    if (is_dr_mode)
+      need_right = apply_ibp ? (p_angle < 90) || (p_angle > 180) : p_angle < 90;
+    const int num_top_pixels_needed =
+        txwpx + (need_right ? txhpx : 0) + (mrl_index << 1);
+    if (n_top_px > 0) {
+      memcpy(above_row_1st, above_ref_1st, n_top_px);
+      if (need_2nd_line) memcpy(above_row_2nd, above_ref_2nd, n_top_px);
+      i = n_top_px;
+      if (need_right && n_topright_px > 0) {
+        assert(n_top_px == txwpx);
+        memcpy(above_row_1st + txwpx, above_ref_1st + txwpx, n_topright_px);
+        if (need_2nd_line)
+          memcpy(above_row_2nd + txwpx, above_ref_2nd + txwpx, n_topright_px);
+        i += n_topright_px;
+      }
+      if (i < num_top_pixels_needed) {
+        memset(&above_row_1st[i], above_row_1st[i - 1],
+               num_top_pixels_needed - i);
+        if (need_2nd_line)
+          memset(&above_row_2nd[i], above_row_2nd[i - 1],
+                 num_top_pixels_needed - i);
+      }
+    } else if (n_left_px > 0) {
+      memset(above_row_1st, left_ref_1st[0], num_top_pixels_needed);
+      if (need_2nd_line)
+        memset(above_row_2nd, left_ref_2nd[0], num_top_pixels_needed);
+    }
+  }
+
+  if (need_above_left) {
+    for (i = 1; i <= mrl_index + 1; i++) {
+      if (n_top_px > 0 && n_left_px > 0) {
+        above_row_1st[-i] = above_ref_1st[-i];
+        if (need_2nd_line) above_row_2nd[-i] = above_ref_2nd[-i];
+        if (is_sb_boundary) {
+          left_col_1st[-i] = left_ref_1st[-ref_stride];
+          if (need_2nd_line) left_col_2nd[-i] = left_ref_2nd[-ref_stride];
+        } else {
+          left_col_1st[-i] = left_ref_1st[-i * ref_stride];
+          if (need_2nd_line) left_col_2nd[-i] = left_ref_2nd[-i * ref_stride];
+        }
+      } else if (n_top_px > 0) {
+        above_row_1st[-i] = left_col_1st[-i] = above_ref_1st[0];
+        if (need_2nd_line)
+          above_row_2nd[-i] = left_col_2nd[-i] = above_ref_2nd[0];
+      } else if (n_left_px > 0) {
+        above_row_1st[-i] = left_col_1st[-i] = left_ref_1st[0];
+        if (need_2nd_line)
+          above_row_2nd[-i] = left_col_2nd[-i] = left_ref_2nd[0];
+      } else {
+        above_row_1st[-i] = left_col_1st[-i] = base;
+        if (need_2nd_line) above_row_2nd[-i] = left_col_2nd[-i] = base;
+      }
+    }
+  }
+
+  if (is_dr_mode) {
+    dr_predictor_idif_lbd(dst, dst_stride, tx_size, above_row_1st, left_col_1st,
+                          p_angle, mrl_index);
+    if (need_2nd_line) {
+      dr_predictor_idif_lbd(dst_mrl_line_0, txwpx, tx_size, above_row_2nd,
+                            left_col_2nd, p_angle, 0);
+      for (int r = 0; r < txhpx; ++r) {
+        for (int c = 0; c < txwpx; ++c) {
+          dst[r * dst_stride + c] = (uint8_t)(
+              (dst[r * dst_stride + c] + dst_mrl_line_0[r * txwpx + c] + 1) >>
+              1);
         }
       }
     }
@@ -2498,18 +2709,19 @@ static void get_intra_edge_info(const AV2_COMMON *cm, const MACROBLOCKD *xd,
 int av2_intra_lbd_supported(const MACROBLOCKD *xd) {
   const MB_MODE_INFO *const mbmi = xd->mi[0];
   if (is_inter_block(mbmi, xd->tree_type) || mbmi->use_intra_dip ||
-      mbmi->mrl_index || mbmi->palette_mode_info.palette_size[0] > 0) {
+      mbmi->palette_mode_info.palette_size[0] > 0) {
     return 0;
   }
   // All the other luma modes: the non-directional ones and the directional ones
-  // (with IBP, without MRL)
+  // (with IBP, with MRL)
   return 1;
 }
 
 void av2_predict_intra_block_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd,
                                  TX_SIZE tx_size, uint8_t *dst, int dst_stride,
                                  const uint8_t *top_neigh_array,
-                                 const uint8_t *left_neigh_array) {
+                                 const uint8_t *left_neigh_array,
+                                 const uint8_t *mrl_ref, int mrl_ref_stride) {
   const MB_MODE_INFO *const mbmi = xd->mi[0];
   const struct macroblockd_plane *const pd = &xd->plane[AVM_PLANE_Y];
   const PREDICTION_MODE mode = mbmi->mode;
@@ -2519,6 +2731,15 @@ void av2_predict_intra_block_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd,
   IntraEdgeInfo ei;
   get_intra_edge_info(cm, xd, pd->width, pd->height, tx_size, mode,
                       angle_delta, 0, 0, AVM_PLANE_Y, &ei);
+  if (ei.mrl_index) {
+    assert(mrl_ref);
+    build_intra_predictors_mrl_lbd(
+        xd, mrl_ref, mrl_ref_stride, dst, dst_stride, mode, ei.p_angle,
+        tx_size, ei.n_top_px, ei.have_top_right > 0 ? ei.px_top_right : 0,
+        ei.n_left_px, ei.have_bottom_left > 0 ? ei.px_bottom_left : 0,
+        ei.is_sb_boundary, cm->seq_params.enable_ibp, ei.mrl_index);
+    return;
+  }
   const int n_topright_px =
       ei.have_top_right > 0 ? ei.px_top_right : ei.have_top_right;
   const int n_bottomleft_px =

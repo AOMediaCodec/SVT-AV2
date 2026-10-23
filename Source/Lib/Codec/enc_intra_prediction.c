@@ -177,6 +177,67 @@ static void av2_mrl_stage_neighbor_luma(ModeDecisionContext* ctx) {
     }
 }
 
+// 8-bit version of av2_mrl_stage_neighbor_luma(), into ctx->mrl_temp_luma_recon8, from the 8-bit recon picture
+static void mrl_stage_neighbor_luma_lbd(ModeDecisionContext* ctx) {
+    PictureBufferDesc* recon_pic = NULL;
+    svt_aom_get_recon_pic(ctx->pcs, &recon_pic, 0);
+    const int            frame_width    = (int)recon_pic->width;
+    const int            frame_height   = (int)recon_pic->height;
+    const int            blk_org_x      = (int)ctx->blk_org_x;
+    const int            blk_org_y      = (int)ctx->blk_org_y;
+    const int            margin         = MRL_NBR_LUMA_MARGIN;
+    const int            align_margin   = MRL_NBR_LUMA_ALIGN_MARGIN;
+    const uint32_t       scratch_stride = ctx->mrl_temp_luma_stride;
+    uint8_t* const       luma_scratch   = ctx->mrl_temp_luma_recon8;
+    const uint8_t* const recon_frame    = recon_pic->y_buffer;
+    const uint32_t       rf_stride      = (uint32_t)recon_pic->y_stride;
+    assert(luma_scratch && recon_frame && !ctx->hbd_md);
+
+    // SB-row-boundary clamp.
+    const bool is_sb_boundary = (blk_org_y % ctx->sb_size) == 0;
+    const int  above_margin   = is_sb_boundary ? 1 : margin;
+
+    // Above band: rows -1..-margin, columns 0..col_end.
+    const int col_end = AVMMIN(frame_width - blk_org_x, (int)MRL_NBR_LUMA_DIM - align_margin);
+    for (int d = 1; d <= above_margin; ++d) {
+        if (blk_org_y - d < 0) {
+            continue;
+        }
+        if (col_end > 0) {
+            svt_memcpy(luma_scratch + (uint32_t)(align_margin - d) * scratch_stride + align_margin,
+                       recon_frame + (size_t)(blk_org_y - d) * rf_stride + blk_org_x,
+                       (size_t)col_end);
+        }
+    }
+
+    // Left band: cols -1..-margin, rows 0..row_end.
+    const int row_end = AVMMIN(frame_height - blk_org_y, (int)MRL_NBR_LUMA_DIM - align_margin);
+    for (int row_off = 0; row_off < row_end; ++row_off) {
+        const uint8_t* const src = recon_frame + (size_t)(blk_org_y + row_off) * rf_stride;
+        uint8_t* const       dst = luma_scratch + (uint32_t)(align_margin + row_off) * scratch_stride;
+        for (int d = 1; d <= margin; ++d) {
+            if (blk_org_x - d < 0) {
+                continue;
+            }
+            dst[align_margin - d] = src[blk_org_x - d];
+        }
+    }
+
+    // Above-left corner
+    for (int dy = 1; dy <= above_margin; ++dy) {
+        if (blk_org_y - dy < 0) {
+            continue;
+        }
+        for (int dx = 1; dx <= margin; ++dx) {
+            if (blk_org_x - dx < 0) {
+                continue;
+            }
+            luma_scratch[(uint32_t)(align_margin - dy) * scratch_stride + (uint32_t)(align_margin - dx)] =
+                recon_frame[(size_t)(blk_org_y - dy) * rf_stride + (blk_org_x - dx)];
+        }
+    }
+}
+
 void svt_av2_copy_recon_neighbors(ModeDecisionContext* ctx, int plane, int blk_org_x, int blk_org_y, int bwidth,
                                   int bheight, uint16_t* top_neigh_array, uint16_t* left_neigh_array) {
     const int          is_16bit    = !!ctx->hbd_md;
@@ -410,8 +471,8 @@ void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, M
         }
 
         // MRLS neighbor staging: luma only, and only when a non-default reference line is
-        // actually in use.
-        ctx->mrl_recon_staged = (plane == AVM_PLANE_Y) && (mbmi->mrl_index != 0);
+        // actually in use. The 8-bit luma prediction stages its own 8-bit copy.
+        ctx->mrl_recon_staged = (plane == AVM_PLANE_Y) && (mbmi->mrl_index != 0) && !luma_lbd;
         if (ctx->mrl_recon_staged) {
             if (ctx->mrl_nbr_staged_hbd != (int8_t)ctx->hbd_md) {
                 av2_mrl_stage_neighbor_luma(ctx);
@@ -452,14 +513,26 @@ void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, M
         if (plane == AVM_PLANE_Y && luma_lbd) {
             uint8_t top_neigh_lbd[64 * 2 + 1];
             uint8_t left_neigh_lbd[64 * 2 + 1];
-            copy_luma_recon_neighbors_lbd(ctx, bwidth, bheight, top_neigh_lbd, left_neigh_lbd);
+            const uint8_t* mrl_ref = NULL;
+            if (mbmi->mrl_index) {
+                if (!ctx->mrl_nbr_staged_lbd) {
+                    mrl_stage_neighbor_luma_lbd(ctx);
+                    ctx->mrl_nbr_staged_lbd = true;
+                }
+                mrl_ref = ctx->mrl_temp_luma_recon8 + (uint32_t)MRL_NBR_LUMA_ALIGN_MARGIN * ctx->mrl_temp_luma_stride +
+                    MRL_NBR_LUMA_ALIGN_MARGIN;
+            } else {
+                copy_luma_recon_neighbors_lbd(ctx, bwidth, bheight, top_neigh_lbd, left_neigh_lbd);
+            }
             av2_predict_intra_block_lbd(cm,
                                         xd,
                                         tx_size,
                                         cand_bf->pred->buffer[AVM_PLANE_Y],
                                         cand_bf->pred->stride[AVM_PLANE_Y],
                                         top_neigh_lbd,
-                                        left_neigh_lbd);
+                                        left_neigh_lbd,
+                                        mrl_ref,
+                                        (int)ctx->mrl_temp_luma_stride);
             const int wtxb                                 = get_tx_partition_idx(xd->mi[0], AVM_PLANE_Y);
             cand_bf->cand->mbmi.is_wide_angle[0][wtxb]     = xd->mi[0]->is_wide_angle[0][wtxb];
             cand_bf->cand->mbmi.mapped_intra_mode[0][wtxb] = xd->mi[0]->mapped_intra_mode[0][wtxb];
