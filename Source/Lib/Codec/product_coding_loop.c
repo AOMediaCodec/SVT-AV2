@@ -3485,6 +3485,7 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     ctx->ref_costs_initialized   = 0;
 
     ctx->mrl_nbr_staged_hbd = -1;
+    ctx->mrl_nbr_staged_lbd = false;
     // Blocks larger than 64 always predict luma per 64x64 TX unit in the window
     if (ctx->txs_ctrls.intra_enabled || coding_block_disallows_tx_partitioning(blk_geom->bsize)) {
         svt_aom_intra_win_stage_luma(ctx);

@@ -55,6 +55,7 @@ static void mode_decision_context_dctor(Ptr p) {
     SVT_FREE_ALIGNED_ARRAY(obj->cfl_temp_luma_recon);
     SVT_FREE_ALIGNED_ARRAY(obj->cfl_temp_chroma_recon);
     SVT_FREE_ALIGNED_ARRAY(obj->mrl_temp_luma_recon);
+    SVT_FREE_ALIGNED_ARRAY(obj->mrl_temp_luma_recon8);
     SVT_FREE_ALIGNED_ARRAY(obj->intra_win_luma);
     SVT_FREE_ALIGNED_ARRAY(obj->bawp_win[0]);
     SVT_FREE_ALIGNED_ARRAY(obj->bawp_win[1]);
@@ -533,11 +534,13 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     // MRLS scratch memory
     ctx->mrl_recon_staged   = false;
     ctx->mrl_nbr_staged_hbd = -1;
+    ctx->mrl_nbr_staged_lbd = false;
     {
         const uint32_t mrl_w      = MRL_NBR_LUMA_DIM;
         const uint32_t mrl_h      = MRL_NBR_LUMA_DIM;
         ctx->mrl_temp_luma_stride = mrl_w;
         SVT_MALLOC_ALIGNED(ctx->mrl_temp_luma_recon, sizeof(uint16_t) * mrl_w * mrl_h);
+        SVT_MALLOC_ALIGNED(ctx->mrl_temp_luma_recon8, sizeof(uint8_t) * mrl_w * mrl_h);
     }
     // Luma window of the intra blocks coded with a TX partition
     ctx->intra_win_stride = INTRA_WIN_DIM_X;

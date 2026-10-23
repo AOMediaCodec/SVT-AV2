@@ -999,6 +999,9 @@ typedef struct ModeDecisionContext {
     MB_MODE_INFO** dlk_rd_mi_save;
     bool      mrl_recon_staged;
     int8_t         mrl_nbr_staged_hbd;
+    // 8-bit copy of the MRL reference lines (same layout as mrl_temp_luma_recon), for the 8-bit MDS0 prediction
+    uint8_t* mrl_temp_luma_recon8;
+    bool     mrl_nbr_staged_lbd;
 
     uint16_t*      intra_win_luma;
     uint32_t       intra_win_stride;
