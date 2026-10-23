@@ -7,7 +7,7 @@ env:
   AVM_TAG: v1.0.0
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.repository_owner }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 on:
