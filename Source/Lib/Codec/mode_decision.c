@@ -246,6 +246,37 @@ void svt_aom_set_blk_cctx_type(MACROBLOCKD* xd, int row_offset, int col_offset, 
     }
 }
 
+void svt_aom_get_blk_cctx_types(const MACROBLOCKD* xd, CctxType cctx_types[MAX_TXB_COUNT_UV]) {
+    const struct macroblockd_plane* const pd = &xd->plane[AVM_PLANE_U];
+    const BLOCK_SIZE uv_bs = get_mb_plane_block_size(xd, xd->mi[0], AVM_PLANE_U, pd->subsampling_x, pd->subsampling_y);
+    const TX_SIZE    uv_tx = max_txsize_rect_lookup[uv_bs];
+    const int        txw   = tx_size_wide_unit[uv_tx];
+    const int        txh   = tx_size_high_unit[uv_tx];
+    int              i     = 0;
+    for (int r = 0; r < mi_size_high[uv_bs]; r += txh) {
+        for (int c = 0; c < mi_size_wide[uv_bs]; c += txw) {
+            assert(i < MAX_TXB_COUNT_UV);
+            cctx_types[i++] = av2_get_cctx_type(xd, r, c);
+        }
+    }
+}
+
+void svt_aom_set_blk_cctx_types(MACROBLOCKD* xd, int row_offset, int col_offset,
+                                const CctxType cctx_types[MAX_TXB_COUNT_UV]) {
+    const struct macroblockd_plane* const pd = &xd->plane[AVM_PLANE_U];
+    const BLOCK_SIZE uv_bs = get_mb_plane_block_size(xd, xd->mi[0], AVM_PLANE_U, pd->subsampling_x, pd->subsampling_y);
+    const TX_SIZE    uv_tx = max_txsize_rect_lookup[uv_bs];
+    const int        txw   = tx_size_wide_unit[uv_tx];
+    const int        txh   = tx_size_high_unit[uv_tx];
+    int              i     = 0;
+    for (int r = 0; r < mi_size_high[uv_bs]; r += txh) {
+        for (int c = 0; c < mi_size_wide[uv_bs]; c += txw) {
+            assert(i < MAX_TXB_COUNT_UV);
+            update_cctx_array(xd, r, c, row_offset, col_offset, uv_tx, cctx_types[i++]);
+        }
+    }
+}
+
 static void append_me_search_mv(Mv* mvs, uint8_t* count, uint8_t capacity, Mv mv) {
     for (uint8_t i = 0; i < *count; i++) {
         if (mvs[i].as_int == mv.as_int) {

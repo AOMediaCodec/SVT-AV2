@@ -1388,7 +1388,7 @@ void svt_aom_full_cost(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* ca
                 mbmi->skip_txfm[xd->tree_type == CHROMA_PART] = 1;
 
                 cand_bf->cand->transform_type_uv = DCT_DCT;
-                cand_bf->cand->cctx_type[0]      = CCTX_NONE;
+                memset(cand_bf->cand->cctx_type, CCTX_NONE, sizeof(cand_bf->cand->cctx_type));
                 //memset(cand_bf->cand->transform_type, DCT_DCT, 16 * sizeof(cand_bf->cand->transform_type[0]));
                 memset(cand_bf->eob_per_tx, 0, sizeof(cand_bf->eob_per_tx));
                 // A skip_txfm block hands an all-zero entropy context to its neighbors (see
