@@ -5555,6 +5555,7 @@ void set_partition_ctrls(const PictureControlSet* pcs, PartitionCtrls* ctrls, ui
         ctrls->part_rate_vs_none_rate_th     = 200;
         ctrls->part_rate_vs_none_rate_th_tip = 15;
         ctrls->skip_breakout                   = 2;
+        ctrls->skip_breakout_split             = 0;
         break;
     case 1:
         ctrls->use_sq_only                   = 0;
@@ -5586,6 +5587,7 @@ void set_partition_ctrls(const PictureControlSet* pcs, PartitionCtrls* ctrls, ui
         ctrls->part_rate_vs_none_rate_th     = 0;
         ctrls->part_rate_vs_none_rate_th_tip = 0;
         ctrls->skip_breakout                   = 0;
+        ctrls->skip_breakout_split             = 0;
         break;
     case 2:
         ctrls->use_sq_only                     = 0;
@@ -5617,6 +5619,7 @@ void set_partition_ctrls(const PictureControlSet* pcs, PartitionCtrls* ctrls, ui
         ctrls->part_rate_vs_none_rate_th       = 200;
         ctrls->part_rate_vs_none_rate_th_tip   = 0;
         ctrls->skip_breakout                   = 2;
+        ctrls->skip_breakout_split             = 0;
         break;
     case 3:
         ctrls->use_sq_only                   = 0;
@@ -5648,6 +5651,7 @@ void set_partition_ctrls(const PictureControlSet* pcs, PartitionCtrls* ctrls, ui
         ctrls->part_rate_vs_none_rate_th     = 200;
         ctrls->part_rate_vs_none_rate_th_tip = 0;
         ctrls->skip_breakout                   = 2;
+        ctrls->skip_breakout_split             = 0;
         break;
     case 4:
         ctrls->use_sq_only                   = 0;
@@ -5679,6 +5683,7 @@ void set_partition_ctrls(const PictureControlSet* pcs, PartitionCtrls* ctrls, ui
         ctrls->part_rate_vs_none_rate_th     = 200;
         ctrls->part_rate_vs_none_rate_th_tip = 15;
         ctrls->skip_breakout                   = 2;
+        ctrls->skip_breakout_split             = 1;
         break;
     case 5:
         ctrls->use_sq_only                   = 0;
@@ -5710,6 +5715,7 @@ void set_partition_ctrls(const PictureControlSet* pcs, PartitionCtrls* ctrls, ui
         ctrls->part_rate_vs_none_rate_th     = 200;
         ctrls->part_rate_vs_none_rate_th_tip = 15;
         ctrls->skip_breakout                   = 2;
+        ctrls->skip_breakout_split             = 1;
         break;
     case 6:
         ctrls->use_sq_only                   = 0;
@@ -5741,6 +5747,7 @@ void set_partition_ctrls(const PictureControlSet* pcs, PartitionCtrls* ctrls, ui
         ctrls->part_rate_vs_none_rate_th     = 200;
         ctrls->part_rate_vs_none_rate_th_tip = 15;
         ctrls->skip_breakout                   = 2;
+        ctrls->skip_breakout_split             = 1;
         break;
     default:
         assert(0);

@@ -4855,7 +4855,8 @@ static bool is_valid_av2_split_partition(PictureControlSet* pcs, ModeDecisionCon
     }
 
     if (pc_tree->tested_blk && pc_tree->tree_type != CHROMA_PART) {
-        if (partition != PARTITION_SPLIT && skip_breakout(pcs, ctx, pc_tree, partition_rates[PARTITION_NONE])) {
+        if ((partition != PARTITION_SPLIT || ctx->part_ctrls.skip_breakout_split) &&
+            skip_breakout(pcs, ctx, pc_tree, partition_rates[PARTITION_NONE])) {
             return false;
         }
         // distortion/rate are scaled by block size; distortion is shifted by 4 b/c blk_data->full_dist is shifted by 4 in MD
