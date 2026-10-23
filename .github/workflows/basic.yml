@@ -826,10 +826,12 @@ jobs:
     timeout-minutes: 120
     defaults:
       run:
-        shell: msys2 {0}
+        shell: bash -l {0}
     env:
       CCACHE_DIR: ${{ github.workspace }}/.ccache
       CCACHE_COMPRESS: 1
+      CHERE_INVOKING: 1
+      MSYS2_PATH_TYPE: inherit
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
@@ -838,18 +840,6 @@ jobs:
           persist-credentials: false
       - name: Set up GCC problem matcher
         uses: ammaraskar/gcc-problem-matcher@cb2e3f949c41b7818628f35f8484a9b0acf90cf9
-      - name: Set up MSYS2
-        uses: msys2/setup-msys2@v2
-        with:
-          msystem: UCRT64
-          update: true
-          pacboy: >-
-            ccache
-            cmake
-            gcc
-            nasm
-            ninja
-            zstd
       - name: Restore ccache
         id: cache
         uses: actions/cache/restore@v6.1.0
