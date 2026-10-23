@@ -14,7 +14,7 @@
  * @file AvmLbdDrPredTest.cc
  *
  * @brief Unit test for the 8-bit AV2 IDIF directional intra predictors:
- * - av2_dr_prediction_z{1, 2, 3}_idif_c
+ * - av2_dr_prediction_z{1, 2, 3}_idif_{c, avx2}
  *
  * Test strategy:
  * The 8-bit predictor must produce exactly the samples of its
@@ -26,12 +26,14 @@
  ******************************************************************************/
 
 #include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 #include <tuple>
 
 #include "gtest/gtest.h"
 #include "common_dsp_rtcd.h"
 #include "random.h"
+#include "svt_time.h"
 #include "util.h"
 
 using svt_av2_test_tool::SVTRandom;
@@ -60,12 +62,34 @@ static const int16_t kDrIntraDerivative[90] = {
     27,  26,   24,   23,   22,   20,  19,  18,  16,  15,  14,  12,  11,
     10,  10,   10,   9,    8,    7,   6,   5,   4,   3,   2,   1};
 
-// The predictors read the neighbours from index -2 - mrl_index up to
-// (bw + bh) + 2 * mrl_index + 1.
-static const int kNbrOffset = 16;
+// The C predictors read the neighbours from index -2 - mrl_index up to
+// (bw + bh) + 2 * mrl_index + 1, the SIMD ones (in lanes they discard) from
+// index -21 up to 18 past the last sample used.
+static const int kNbrOffset = 48;
 static const int kNbrSize = kNbrOffset + 2 * 64 + 64;
 static const int kDstStride = 72;
 static const int kMaxSize = 64;
+
+// dx and dy of an angle of the zone, as av2_get_dx() / av2_get_dy()
+static void zone_dx_dy(int zone, int angle, int *dx, int *dy) {
+    if (zone == 1) {
+        *dx = kDrIntraDerivative[angle];
+        *dy = 1;
+    } else if (zone == 2) {
+        *dx = kDrIntraDerivative[180 - angle];
+        *dy = kDrIntraDerivative[angle - 90];
+    } else {
+        *dx = 1;
+        *dy = kDrIntraDerivative[270 - angle];
+    }
+}
+
+// Whether the angle of the zone has a derivative (the table skips some)
+static bool zone_angle_valid(int zone, int angle) {
+    int dx, dy;
+    zone_dx_dy(zone, angle, &dx, &dy);
+    return dx > 0 && dy > 0;
+}
 
 class AvmLbdDrPredTest : public ::testing::TestWithParam<AvmLbdDrPredParam> {
   public:
@@ -96,16 +120,7 @@ class AvmLbdDrPredTest : public ::testing::TestWithParam<AvmLbdDrPredParam> {
 
     void check(int angle, int mrl_index) {
         int dx, dy;
-        if (zone_ == 1) {
-            dx = kDrIntraDerivative[angle];
-            dy = 1;
-        } else if (zone_ == 2) {
-            dx = kDrIntraDerivative[180 - angle];
-            dy = kDrIntraDerivative[angle - 90];
-        } else {
-            dx = 1;
-            dy = kDrIntraDerivative[270 - angle];
-        }
+        zone_dx_dy(zone_, angle, &dx, &dy);
         for (int i = 0; i < kNbrSize; ++i) {
             above16_[i] = above8_[i];
             left16_[i] = left8_[i];
@@ -145,10 +160,7 @@ class AvmLbdDrPredTest : public ::testing::TestWithParam<AvmLbdDrPredParam> {
     void run_angles(int times, bool extreme) {
         const int start = zone_ == 1 ? 0 : zone_ == 2 ? 90 : 180;
         for (int angle = start + 1; angle < start + 90; ++angle) {
-            if ((zone_ == 1 && !kDrIntraDerivative[angle]) ||
-                (zone_ == 2 && (!kDrIntraDerivative[180 - angle] ||
-                                !kDrIntraDerivative[angle - 90])) ||
-                (zone_ == 3 && !kDrIntraDerivative[270 - angle]))
+            if (!zone_angle_valid(zone_, angle))
                 continue;
             for (int mrl_index = 0; mrl_index < 4; ++mrl_index) {
                 if (extreme) {
@@ -218,5 +230,108 @@ INSTANTIATE_TEST_SUITE_P(
                                av2_dr_prediction_z2_idif_c),
                       DR_SIZES(DR_PARAM, 3, av2_highbd_dr_prediction_z3_idif_c,
                                av2_dr_prediction_z3_idif_c)));
+
+#ifdef ARCH_X86_64
+INSTANTIATE_TEST_SUITE_P(
+    AVX2, AvmLbdDrPredTest,
+    ::testing::Values(DR_SIZES(DR_PARAM, 1, av2_highbd_dr_prediction_z1_idif_c,
+                               av2_dr_prediction_z1_idif_avx2),
+                      DR_SIZES(DR_PARAM, 2, av2_highbd_dr_prediction_z2_idif_c,
+                               av2_dr_prediction_z2_idif_avx2),
+                      DR_SIZES(DR_PARAM, 3, av2_highbd_dr_prediction_z3_idif_c,
+                               av2_dr_prediction_z3_idif_avx2)));
+
+using AvmLbdDrPredSpeedParam = std::tuple<int,        /**< zone */
+                                          int,        /**< width */
+                                          int,        /**< height */
+                                          HbdDrFunc,  /**< 16-bit SIMD */
+                                          LbdDrFunc,  /**< 8-bit C */
+                                          LbdDrFunc>; /**< 8-bit SIMD */
+
+class AvmLbdDrPredSpeedTest
+    : public ::testing::TestWithParam<AvmLbdDrPredSpeedParam> {};
+
+// Times the 16-bit SIMD predictor the encoder runs today, and the 8-bit C and
+// SIMD ones, over every angle of the zone
+TEST_P(AvmLbdDrPredSpeedTest, DISABLED_Speed) {
+    const int zone = TEST_GET_PARAM(0);
+    const int width = TEST_GET_PARAM(1);
+    const int height = TEST_GET_PARAM(2);
+    const HbdDrFunc hbd_func = TEST_GET_PARAM(3);
+    const LbdDrFunc c_func = TEST_GET_PARAM(4);
+    const LbdDrFunc simd_func = TEST_GET_PARAM(5);
+    SVTRandom rnd(8, false);
+    uint8_t above8[kNbrSize], left8[kNbrSize];
+    uint16_t above16[kNbrSize], left16[kNbrSize];
+    uint8_t dst8[kDstStride * kMaxSize];
+    uint16_t dst16[kDstStride * kMaxSize];
+    for (int i = 0; i < kNbrSize; ++i) {
+        above16[i] = above8[i] = (uint8_t)rnd.random();
+        left16[i] = left8[i] = (uint8_t)rnd.random();
+    }
+    const int start = zone == 1 ? 0 : zone == 2 ? 90 : 180;
+    const int num_loop = 2000000 / (width * height);
+    double time[3];
+    for (int k = 0; k < 3; ++k) {
+        uint64_t start_s, start_us, end_s, end_us;
+        svt_av2_get_time(&start_s, &start_us);
+        for (int i = 0; i < num_loop; ++i) {
+            for (int angle = start + 1; angle < start + 90; ++angle) {
+                if (!zone_angle_valid(zone, angle))
+                    continue;
+                int dx, dy;
+                zone_dx_dy(zone, angle, &dx, &dy);
+                if (k == 0)
+                    hbd_func(dst16,
+                             kDstStride,
+                             width,
+                             height,
+                             above16 + kNbrOffset,
+                             left16 + kNbrOffset,
+                             dx,
+                             dy,
+                             8,
+                             0);
+                else
+                    (k == 1 ? c_func : simd_func)(dst8,
+                                                  kDstStride,
+                                                  width,
+                                                  height,
+                                                  above8 + kNbrOffset,
+                                                  left8 + kNbrOffset,
+                                                  dx,
+                                                  dy,
+                                                  0);
+            }
+        }
+        svt_av2_get_time(&end_s, &end_us);
+        time[k] = svt_av2_compute_overall_elapsed_time_ms(
+            start_s, start_us, end_s, end_us);
+    }
+    printf(
+        "z%d %2dx%-2d  16-bit SIMD %8.1f ms  8-bit C %8.1f ms  8-bit SIMD "
+        "%8.1f ms  vs 16-bit x%.2f\n",
+        zone,
+        width,
+        height,
+        time[0],
+        time[1],
+        time[2],
+        time[0] / time[2]);
+}
+
+#define DR_SPEED_PARAM(zone, w, h, hbd, lbd) \
+    std::make_tuple(zone, w, h, hbd##_avx2, lbd##_c, lbd##_avx2)
+
+INSTANTIATE_TEST_SUITE_P(
+    AVX2, AvmLbdDrPredSpeedTest,
+    ::testing::Values(
+        DR_SIZES(DR_SPEED_PARAM, 1, av2_highbd_dr_prediction_z1_idif,
+                 av2_dr_prediction_z1_idif),
+        DR_SIZES(DR_SPEED_PARAM, 2, av2_highbd_dr_prediction_z2_idif,
+                 av2_dr_prediction_z2_idif),
+        DR_SIZES(DR_SPEED_PARAM, 3, av2_highbd_dr_prediction_z3_idif,
+                 av2_dr_prediction_z3_idif)));
+#endif  // ARCH_X86_64
 
 }  // namespace

@@ -689,9 +689,9 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_AVX2(av2_highbd_dr_prediction_z1_idif, av2_highbd_dr_prediction_z1_idif_c, av2_highbd_dr_prediction_z1_idif_avx2);
     SET_AVX2(av2_highbd_dr_prediction_z2_idif, av2_highbd_dr_prediction_z2_idif_c, av2_highbd_dr_prediction_z2_idif_avx2);
     SET_AVX2(av2_highbd_dr_prediction_z3_idif, av2_highbd_dr_prediction_z3_idif_c, av2_highbd_dr_prediction_z3_idif_avx2);
-    SET_ONLY_C(av2_dr_prediction_z1_idif, av2_dr_prediction_z1_idif_c);
-    SET_ONLY_C(av2_dr_prediction_z2_idif, av2_dr_prediction_z2_idif_c);
-    SET_ONLY_C(av2_dr_prediction_z3_idif, av2_dr_prediction_z3_idif_c);
+    SET_AVX2(av2_dr_prediction_z1_idif, av2_dr_prediction_z1_idif_c, av2_dr_prediction_z1_idif_avx2);
+    SET_AVX2(av2_dr_prediction_z2_idif, av2_dr_prediction_z2_idif_c, av2_dr_prediction_z2_idif_avx2);
+    SET_AVX2(av2_dr_prediction_z3_idif, av2_dr_prediction_z3_idif_c, av2_dr_prediction_z3_idif_avx2);
     SET_SSSE3(svt_aom_paeth_predictor_4x4, svt_aom_paeth_predictor_4x4_c, svt_aom_paeth_predictor_4x4_ssse3);
     SET_SSSE3(svt_aom_paeth_predictor_4x8, svt_aom_paeth_predictor_4x8_c, svt_aom_paeth_predictor_4x8_ssse3);
     SET_SSSE3(svt_aom_paeth_predictor_4x16, svt_aom_paeth_predictor_4x16_c, svt_aom_paeth_predictor_4x16_ssse3);
