@@ -2937,6 +2937,16 @@ void svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level, uint3
         break;
     case 2:
         txt_ctrls->enabled                            = 1;
+        txt_ctrls->skip_tx_search                     = 0;
+        txt_ctrls->eob_adapt_skip_tx_search           = 0;
+        txt_ctrls->skip_tx_search_max_eob             = 0;
+        txt_ctrls->prune_ist_stx_zero_eob             = 1;
+        txt_ctrls->intra_idtx_off                     = 1;
+        txt_ctrls->skip_pixel_dist_calc_using_tx_dist = 1;
+        txt_ctrls->use_tx_result_cache_qidx_th        = 210;
+        break;
+    case 3:
+        txt_ctrls->enabled                            = 1;
         txt_ctrls->skip_tx_search                     = 1;
         txt_ctrls->eob_adapt_skip_tx_search           = 1;
         txt_ctrls->skip_tx_search_max_eob             = 256;
@@ -2995,24 +3005,33 @@ void svt_aom_set_cctx_controls(ModeDecisionContext* ctx, uint8_t cctx_level) {
     }
 }
 
-uint8_t svt_aom_get_txs_level_default(EncMode enc_mode, uint8_t is_base, int32_t qp, uint32_t encoder_bit_depth,
-                                      uint8_t seq_qp_mod) {
+uint8_t svt_aom_get_txs_level_default(EncMode enc_mode, uint8_t is_base, int32_t qp, int32_t frame_qp,
+                                      uint32_t encoder_bit_depth, uint8_t seq_qp_mod) {
     uint8_t txs_level;
 
-    if (enc_mode <= ENC_M0) {
+    if (enc_mode <= ENC_MR) {
         txs_level = 1;
+    } else if (enc_mode <= ENC_M0) {
+        txs_level = 2;
     } else if (enc_mode <= ENC_M1) {
-        txs_level = is_base ? 1 : 2;
+        txs_level = is_base ? 2 : 3;
     } else if (enc_mode <= ENC_M2) {
-        txs_level = 3;
+        txs_level = 5;
     } else if (enc_mode <= ENC_M3) {
-        txs_level = 4;
+        txs_level = 6;
     } else {
         txs_level = 0;
     }
     // QP-banding
-    if (seq_qp_mod && !(enc_mode <= ENC_MR) && qp <= 120 + svt_av2_get_qindex_bit_depth_offset(encoder_bit_depth)) {
-        txs_level = 0;
+    if (seq_qp_mod && !(enc_mode <= ENC_MR)) {
+        const int32_t qp_bd_offset = svt_av2_get_qindex_bit_depth_offset(encoder_bit_depth);
+        if (qp <= 120 + qp_bd_offset) {
+            txs_level = 0;
+        } else if (frame_qp <= 113 + qp_bd_offset) {
+            txs_level = txs_level ? MAX(4, txs_level) : txs_level;
+        } else if (frame_qp <= 135 + qp_bd_offset) {
+            txs_level = txs_level ? MAX(3, txs_level) : txs_level;
+        }
     }
 
     return txs_level;
@@ -3136,7 +3155,7 @@ uint8_t svt_aom_set_chroma_controls(ModeDecisionContext* ctx, uint8_t uv_level) 
     return uv_mode;
 }
 
-#define MAX_WARP_LVL 6
+#define MAX_WARP_LVL 7
 
 uint8_t svt_aom_get_wm_level_default(EncMode enc_mode, uint8_t is_base, uint8_t is_not_last_layer, int32_t qp,
                                      uint32_t encoder_bit_depth, uint8_t seq_qp_mod) {
@@ -3144,17 +3163,17 @@ uint8_t svt_aom_get_wm_level_default(EncMode enc_mode, uint8_t is_base, uint8_t 
     if (enc_mode <= ENC_MR) {
         wm_level = 1;
     } else if (enc_mode <= ENC_M0) {
-        wm_level = is_base ? 1 : 2;
+        wm_level = is_base ? 2 : 3;
     } else if (enc_mode <= ENC_M1) {
-        wm_level = is_base ? 1 : 3;
+        wm_level = is_base ? 2 : 4;
     } else if (enc_mode <= ENC_M3) {
-        wm_level = is_not_last_layer ? 4 : 0;
+        wm_level = is_not_last_layer ? 5 : 0;
     } else {
         wm_level = 0;
     }
     // QP-banding
     if (seq_qp_mod && !(enc_mode <= ENC_MR) && qp <= 120 + svt_av2_get_qindex_bit_depth_offset(encoder_bit_depth)) {
-        wm_level = wm_level ? MAX(5, wm_level) : wm_level;
+        wm_level = wm_level ? MAX(6, wm_level) : wm_level;
     }
     return wm_level;
 }
@@ -3776,8 +3795,10 @@ static void set_jmvd_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, 
 uint8_t svt_aom_get_comp_mv_search_level_default(EncMode enc_mode) {
     uint8_t comp_mv_search_level;
 
-    if (enc_mode <= ENC_M0) {
+    if (enc_mode <= ENC_MR) {
         comp_mv_search_level = 1;
+    } else if (enc_mode <= ENC_M0) {
+        comp_mv_search_level = 2;
     } else {
         comp_mv_search_level = 0;
     }
@@ -3802,10 +3823,16 @@ static void set_comp_mv_search_controls(ModeDecisionContext* ctx, uint8_t comp_m
 
     switch (comp_mv_search_level) {
     case 0:
-        comp_mv_search_ctrls->enabled = 0;
+        comp_mv_search_ctrls->enabled            = 0;
+        comp_mv_search_ctrls->reuse_single_newmv = 0;
         break;
     case 1:
-        comp_mv_search_ctrls->enabled = 1;
+        comp_mv_search_ctrls->enabled            = 1;
+        comp_mv_search_ctrls->reuse_single_newmv = 0;
+        break;
+    case 2:
+        comp_mv_search_ctrls->enabled            = 1;
+        comp_mv_search_ctrls->reuse_single_newmv = 1;
         break;
     default:
         assert(0);
@@ -3883,7 +3910,7 @@ static void set_amvd_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, 
     }
 }
 
-void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level) {
+void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level, uint8_t temporal_layer_index) {
     WmCtrls* wm_ctrls = &ctx->wm_ctrls;
 
     switch (wm_level) {
@@ -3904,6 +3931,8 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level) {
         wm_ctrls->six_param_winner_min_pyr             = 0;
         wm_ctrls->four_param_winner_min_pyr            = 0;
         wm_ctrls->max_winner_cands                     = 0;
+        wm_ctrls->prune_warp_delta_by_ref_idx          = 0;
+        wm_ctrls->refine_early_term                    = 0;
         break;
     case 1:
         wm_ctrls->enabled                              = 1;
@@ -3922,8 +3951,30 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level) {
         wm_ctrls->six_param_winner_min_pyr             = 0;
         wm_ctrls->four_param_winner_min_pyr            = 0;
         wm_ctrls->max_winner_cands                     = 0;
+        wm_ctrls->prune_warp_delta_by_ref_idx          = 0;
+        wm_ctrls->refine_early_term                    = 0;
         break;
     case 2:
+        wm_ctrls->enabled                              = 1;
+        wm_ctrls->warpmv                               = 1;
+        wm_ctrls->warp_newmv                           = 1;
+        wm_ctrls->warp_causal                          = 1;
+        wm_ctrls->warp_newmv_delta                     = 1;
+        wm_ctrls->warp_extend                          = 1;
+        wm_ctrls->refinement_iterations                = 16;
+        wm_ctrls->warp_search_method                   = WARP_SEARCH_SQUARE;
+        wm_ctrls->warpmv_mvd_refs                      = 4;
+        wm_ctrls->warpmv_mvd_fullpel                   = 1;
+        wm_ctrls->six_param_warp_delta                 = 1;
+        wm_ctrls->fast_warp_delta_decoupled_search     = 0;
+        wm_ctrls->early_term_warp_delta_refine_th_perc = 95;
+        wm_ctrls->six_param_winner_min_pyr             = 0;
+        wm_ctrls->four_param_winner_min_pyr            = 0;
+        wm_ctrls->max_winner_cands                     = 0;
+        wm_ctrls->prune_warp_delta_by_ref_idx          = 1;
+        wm_ctrls->refine_early_term                    = 1;
+        break;
+    case 3:
         wm_ctrls->enabled                              = 1;
         wm_ctrls->warpmv                               = 1;
         wm_ctrls->warp_newmv                           = 1;
@@ -3940,8 +3991,10 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level) {
         wm_ctrls->six_param_winner_min_pyr             = 3;
         wm_ctrls->four_param_winner_min_pyr            = 4;
         wm_ctrls->max_winner_cands                     = 6;
+        wm_ctrls->prune_warp_delta_by_ref_idx          = 1;
+        wm_ctrls->refine_early_term                    = 1;
         break;
-    case 3:
+    case 4:
         wm_ctrls->enabled                              = 1;
         wm_ctrls->warpmv                               = 1;
         wm_ctrls->warp_newmv                           = 1;
@@ -3958,8 +4011,10 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level) {
         wm_ctrls->six_param_winner_min_pyr             = 3;
         wm_ctrls->four_param_winner_min_pyr            = 4;
         wm_ctrls->max_winner_cands                     = 6;
+        wm_ctrls->prune_warp_delta_by_ref_idx          = 1;
+        wm_ctrls->refine_early_term                    = 1;
         break;
-    case 4:
+    case 5:
         wm_ctrls->enabled                              = 1;
         wm_ctrls->warpmv                               = 1;
         wm_ctrls->warp_newmv                           = 1;
@@ -3976,8 +4031,10 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level) {
         wm_ctrls->six_param_winner_min_pyr             = 0;
         wm_ctrls->four_param_winner_min_pyr            = 0;
         wm_ctrls->max_winner_cands                     = 0;
+        wm_ctrls->prune_warp_delta_by_ref_idx          = 1;
+        wm_ctrls->refine_early_term                    = 1;
         break;
-    case 5:
+    case 6:
         wm_ctrls->enabled                              = 1;
         wm_ctrls->warpmv                               = 1;
         wm_ctrls->warp_newmv                           = 1;
@@ -3994,6 +4051,8 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level) {
         wm_ctrls->six_param_winner_min_pyr             = 0;
         wm_ctrls->four_param_winner_min_pyr            = 0;
         wm_ctrls->max_winner_cands                     = 0;
+        wm_ctrls->prune_warp_delta_by_ref_idx          = 1;
+        wm_ctrls->refine_early_term                    = 1;
         break;
     case MAX_WARP_LVL:
         wm_ctrls->enabled                              = 1;
@@ -4012,10 +4071,16 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level) {
         wm_ctrls->six_param_winner_min_pyr             = 0;
         wm_ctrls->four_param_winner_min_pyr            = 0;
         wm_ctrls->max_winner_cands                     = 0;
+        wm_ctrls->prune_warp_delta_by_ref_idx          = 1;
+        wm_ctrls->refine_early_term                    = 1;
         break;
     default:
         assert(0);
         break;
+    }
+    // Warp MV refinement early termination only from temporal layer 2 (avm: pyramid level >= 3)
+    if (temporal_layer_index < 2) {
+        wm_ctrls->refine_early_term = 0;
     }
 }
 
@@ -4813,15 +4878,55 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
         // inter txs controls
         txs_ctrls->restrict_tx_partition_type_search      = 0;
         txs_ctrls->txb_split_cap                          = 0;
+        txs_ctrls->prune_inter_tx_part_rd_eval            = 0;
+        txs_ctrls->prune_tx_part_stationarity             = 2;
+        txs_ctrls->adaptive_tx_partition_type_search_idx  = 5;
+        txs_ctrls->model_based_prune_tx_search_level      = 0;
+        txs_ctrls->use_largest_tx_size_for_small_bsize    = 0;
+        txs_ctrls->disable_multiway_tx_part_in_rough_mode = 1;
+        txs_ctrls->bypass_mds3_txs_search                 = 0;
+        break;
+    case 3:
+        txs_ctrls->enabled       = 1;
+        txs_ctrls->intra_enabled = 1;
+        // intra txs controls
+        txs_ctrls->intra_restrict_tx_partition_type_search = 0;
+        txs_ctrls->intra_prune_tx_part_rd_eval             = 1;
+        txs_ctrls->intra_disable_multiway_tx_part          = 0;
+        txs_ctrls->intra_dry_pass_tx_part_cap              = 0;
+        txs_ctrls->intra_largest_tx_size_for_small_bsize   = 0;
+        // inter txs controls
+        txs_ctrls->restrict_tx_partition_type_search      = 0;
+        txs_ctrls->txb_split_cap                          = 0;
         txs_ctrls->prune_inter_tx_part_rd_eval            = 1;
         txs_ctrls->prune_tx_part_stationarity             = 2;
         txs_ctrls->adaptive_tx_partition_type_search_idx  = 5;
         txs_ctrls->model_based_prune_tx_search_level      = 0;
         txs_ctrls->use_largest_tx_size_for_small_bsize    = 0;
-        txs_ctrls->disable_multiway_tx_part_in_rough_mode = 0;
+        txs_ctrls->disable_multiway_tx_part_in_rough_mode = 1;
         txs_ctrls->bypass_mds3_txs_search                 = 0;
         break;
-    case 3:
+    case 4:
+        txs_ctrls->enabled       = 1;
+        txs_ctrls->intra_enabled = 1;
+        // intra txs controls
+        txs_ctrls->intra_restrict_tx_partition_type_search = 0;
+        txs_ctrls->intra_prune_tx_part_rd_eval             = 1;
+        txs_ctrls->intra_disable_multiway_tx_part          = 0;
+        txs_ctrls->intra_dry_pass_tx_part_cap              = 0;
+        txs_ctrls->intra_largest_tx_size_for_small_bsize   = 0;
+        // inter txs controls
+        txs_ctrls->restrict_tx_partition_type_search      = 1;
+        txs_ctrls->txb_split_cap                          = 0;
+        txs_ctrls->prune_inter_tx_part_rd_eval            = 1;
+        txs_ctrls->prune_tx_part_stationarity             = 2;
+        txs_ctrls->adaptive_tx_partition_type_search_idx  = 5;
+        txs_ctrls->model_based_prune_tx_search_level      = 0;
+        txs_ctrls->use_largest_tx_size_for_small_bsize    = 0;
+        txs_ctrls->disable_multiway_tx_part_in_rough_mode = 1;
+        txs_ctrls->bypass_mds3_txs_search                 = 0;
+        break;
+    case 5:
         txs_ctrls->enabled       = 1;
         txs_ctrls->intra_enabled = 1;
         // intra txs controls
@@ -4838,10 +4943,10 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
         txs_ctrls->adaptive_tx_partition_type_search_idx  = 5;
         txs_ctrls->model_based_prune_tx_search_level      = 0;
         txs_ctrls->use_largest_tx_size_for_small_bsize    = 0;
-        txs_ctrls->disable_multiway_tx_part_in_rough_mode = 0;
+        txs_ctrls->disable_multiway_tx_part_in_rough_mode = 1;
         txs_ctrls->bypass_mds3_txs_search                 = 0;
         break;
-    case 4:
+    case 6:
         txs_ctrls->enabled       = 1;
         txs_ctrls->intra_enabled = 0;
         // intra txs controls
@@ -4858,7 +4963,7 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
         txs_ctrls->adaptive_tx_partition_type_search_idx  = 5;
         txs_ctrls->model_based_prune_tx_search_level      = 0;
         txs_ctrls->use_largest_tx_size_for_small_bsize    = 0;
-        txs_ctrls->disable_multiway_tx_part_in_rough_mode = 0;
+        txs_ctrls->disable_multiway_tx_part_in_rough_mode = 1;
         txs_ctrls->bypass_mds3_txs_search                 = 1;
         break;
     default:
@@ -4869,6 +4974,10 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
     // CHKN_TXS_TEMP
     if (pcs->temporal_layer_index != 0) {
         txs_ctrls->intra_enabled = 0;
+    }
+    // No inter TX partition RD prune on screen content (as avm)
+    if (pcs->ppcs->av2_cm->features.allow_screen_content_tools) {
+        txs_ctrls->prune_inter_tx_part_rd_eval = 0;
     }
 }
 
@@ -5720,7 +5829,7 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
     ctx->reduce_comp_refs_near_near = !(enc_mode <= ENC_M1);
     ctx->reduce_max_drl_refmvs      = !(enc_mode <= ENC_MR);
 
-    svt_aom_set_wm_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->wm_level);
+    svt_aom_set_wm_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->wm_level, pcs->temporal_layer_index);
     svt_aom_set_cwp_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->cwp_level);
     set_bawp_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->bawp_level);
     svt_aom_set_mrls_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->mrls_level);
@@ -5827,7 +5936,7 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
     ctx->reduce_comp_refs_near_near = !(enc_mode <= ENC_M1);
     ctx->reduce_max_drl_refmvs      = !(enc_mode <= ENC_MR);
 
-    svt_aom_set_wm_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->wm_level);
+    svt_aom_set_wm_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->wm_level, pcs->temporal_layer_index);
     svt_aom_set_cwp_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->cwp_level);
     set_bawp_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->bawp_level);
     svt_aom_set_mrls_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->mrls_level);
@@ -5927,7 +6036,7 @@ void svt_aom_sig_deriv_enc_dec_allintra(PictureControlSet* pcs, ModeDecisionCont
     ctx->near_injection      = 0;
     ctx->new_near_injection  = 0;
     ctx->tip_injection       = 0;
-    svt_aom_set_wm_controls(ctx, 0);
+    svt_aom_set_wm_controls(ctx, 0, pcs->temporal_layer_index);
     svt_aom_set_cwp_controls(ctx, 0);
     set_bawp_controls(ctx, 0);
     svt_aom_set_mrls_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->mrls_level);
@@ -6379,10 +6488,12 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
 
     // Set the level for the txt search
     pcs->txt_level = 0;
-    if (enc_mode <= ENC_M3) {
+    if (enc_mode <= ENC_MR) {
         pcs->txt_level = 1;
-    } else {
+    } else if (enc_mode <= ENC_M3) {
         pcs->txt_level = 2;
+    } else {
+        pcs->txt_level = 3;
     }
 
     pcs->cctx_level = svt_aom_get_cctx_level_default(enc_mode);
@@ -6477,8 +6588,12 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
         pcs->inter_intra_level = 0;
     }
 
-    pcs->txs_level = svt_aom_get_txs_level_default(
-        enc_mode, is_base, sq_qp, scs->static_config.encoder_bit_depth, scs->seq_qp_mod);
+    pcs->txs_level = svt_aom_get_txs_level_default(enc_mode,
+                                                   is_base,
+                                                   sq_qp,
+                                                   frm_hdr->quantization_params.base_q_idx,
+                                                   scs->static_config.encoder_bit_depth,
+                                                   scs->seq_qp_mod);
 
     // Set tx_mode for the frame header
     frm_hdr->tx_mode                    = (pcs->txs_level) ? TX_MODE_SELECT : TX_MODE_LARGEST;
