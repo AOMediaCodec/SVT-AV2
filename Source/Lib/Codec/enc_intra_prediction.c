@@ -513,26 +513,35 @@ void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, M
         if (plane == AVM_PLANE_Y && luma_lbd) {
             uint8_t top_neigh_lbd[64 * 2 + 1];
             uint8_t left_neigh_lbd[64 * 2 + 1];
-            const uint8_t* mrl_ref = NULL;
+            // MRL reads the staged MRL window, the other modes the neighbour arrays (ref == NULL)
+            const uint8_t* ref        = NULL;
+            int            ref_stride = 1;
             if (mbmi->mrl_index) {
                 if (!ctx->mrl_nbr_staged_lbd) {
                     mrl_stage_neighbor_luma_lbd(ctx);
                     ctx->mrl_nbr_staged_lbd = true;
                 }
-                mrl_ref = ctx->mrl_temp_luma_recon8 + (uint32_t)MRL_NBR_LUMA_ALIGN_MARGIN * ctx->mrl_temp_luma_stride +
+                ref = ctx->mrl_temp_luma_recon8 + (uint32_t)MRL_NBR_LUMA_ALIGN_MARGIN * ctx->mrl_temp_luma_stride +
                     MRL_NBR_LUMA_ALIGN_MARGIN;
+                ref_stride = (int)ctx->mrl_temp_luma_stride;
             } else {
                 copy_luma_recon_neighbors_lbd(ctx, bwidth, bheight, top_neigh_lbd, left_neigh_lbd);
             }
             av2_predict_intra_block_lbd(cm,
                                         xd,
+                                        pd->width,
+                                        pd->height,
                                         tx_size,
+                                        mbmi->mode,
+                                        mbmi->angle_delta[PLANE_TYPE_Y] * ANGLE_STEP,
+                                        ref,
+                                        ref_stride,
                                         cand_bf->pred->buffer[AVM_PLANE_Y],
                                         cand_bf->pred->stride[AVM_PLANE_Y],
+                                        0,
+                                        0,
                                         top_neigh_lbd,
-                                        left_neigh_lbd,
-                                        mrl_ref,
-                                        (int)ctx->mrl_temp_luma_stride);
+                                        left_neigh_lbd);
             const int wtxb                                 = get_tx_partition_idx(xd->mi[0], AVM_PLANE_Y);
             cand_bf->cand->mbmi.is_wide_angle[0][wtxb]     = xd->mi[0]->is_wide_angle[0][wtxb];
             cand_bf->cand->mbmi.mapped_intra_mode[0][wtxb] = xd->mi[0]->mapped_intra_mode[0][wtxb];
