@@ -11,7 +11,7 @@ uint16_t svt_aom_get_max_can_count(EncMode enc_mode);
 void     svt_aom_md_pme_search_controls(ModeDecisionContext* ctx, uint8_t md_pme_level);
 
 void    svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level, uint32_t encoder_bit_depth);
-void    svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level);
+void    svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level, uint8_t temporal_layer_index);
 uint8_t svt_aom_get_wm_level_default(EncMode enc_mode, uint8_t is_base, uint8_t is_not_last_layer, int32_t qp,
                                      uint32_t encoder_bit_depth, uint8_t seq_qp_mod);
 void    svt_aom_set_cwp_controls(ModeDecisionContext* ctx, uint8_t cwp_level);
@@ -62,8 +62,8 @@ void    svt_aom_set_cctx_controls(ModeDecisionContext* ctx, uint8_t cctx_level);
 uint8_t svt_aom_get_cctx_level_default(EncMode enc_mode);
 uint8_t svt_aom_get_cctx_level_rtc(EncMode enc_mode);
 uint8_t svt_aom_get_cctx_level_allintra(EncMode enc_mode);
-uint8_t svt_aom_get_txs_level_default(EncMode enc_mode, uint8_t is_base, int32_t qp, uint32_t encoder_bit_depth,
-                                      uint8_t seq_qp_mod);
+uint8_t svt_aom_get_txs_level_default(EncMode enc_mode, uint8_t is_base, int32_t qp, int32_t frame_qp,
+                                      uint32_t encoder_bit_depth, uint8_t seq_qp_mod);
 uint8_t svt_aom_get_txs_level_rtc(EncMode enc_mode);
 uint8_t svt_aom_get_txs_level_allintra(EncMode enc_mode);
 uint8_t svt_aom_set_nic_controls(ModeDecisionContext* ctx, uint8_t nic_level);

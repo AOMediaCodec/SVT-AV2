@@ -548,6 +548,10 @@ typedef struct WmCtrls {
     // Max number of MDS0 survivors that get the deferred delta search; only used when six_param_winner_min_pyr or
     // four_param_winner_min_pyr is set
     uint8_t max_winner_cands;
+    // No WARP_DELTA search for references with index > 2 (avm prune_warp_delta_by_ref_idx)
+    bool prune_warp_delta_by_ref_idx;
+    // Stop the warp MV refinement when an iteration improves the cost by less than 5% (avm warp_mv_refine_early_term)
+    bool refine_early_term;
 } WmCtrls;
 
 typedef struct CwpCtrls {
@@ -576,6 +580,8 @@ typedef struct JmvdCtrls {
 
 typedef struct CompMvSearchCtrls {
     bool enabled;
+    // NEW_NEARMV / NEAR_NEWMV*: keep the single-ref NEWMV, no single-side compound search (avm prune_amvd_newmv 2)
+    bool reuse_single_newmv;
 } CompMvSearchCtrls;
 
 typedef struct AmvdCtrls {

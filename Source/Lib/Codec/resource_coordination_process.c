@@ -610,6 +610,7 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
                                                 : svt_aom_get_txs_level_default(scs->static_config.enc_mode,
                                                                                 1,
                                                                                 scs->static_config.qp,
+                                                                                scs->static_config.qp,
                                                                                 scs->static_config.encoder_bit_depth,
                                                                                 scs->seq_qp_mod);
     p->reduced_tx_part_set      = seq_txs_level ? false : true;
@@ -776,6 +777,7 @@ static void av2_fill_common_from_svt2(AV2_COMMON* cm, PictureParentControlSet* p
         : scs->static_config.rtc ? svt_aom_get_txs_level_rtc(scs->static_config.enc_mode)
                                  : svt_aom_get_txs_level_default(scs->static_config.enc_mode,
                                                                  1,
+                                                                 scs->static_config.qp,
                                                                  scs->static_config.qp,
                                                                  scs->static_config.encoder_bit_depth,
                                                                  scs->seq_qp_mod);
