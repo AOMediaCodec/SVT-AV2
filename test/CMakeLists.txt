@@ -89,6 +89,7 @@ set(multi_arch_files
     AdaptiveScanTest.cc
     AvmHbdSadTest.cc
     AvmIntraDipTest.cc
+    AvmLbdDrPredTest.cc
     AvmLbdIntraPredTest.cc
     AvmOptflowRefineTest.cc
     AvmRefinemvPadMcBorderTest.cc
