@@ -3137,13 +3137,13 @@ uint8_t svt_aom_set_chroma_controls(ModeDecisionContext* ctx, uint8_t uv_level) 
 
 #define MAX_WARP_LVL 6
 
-uint8_t svt_aom_get_wm_level_default(EncMode enc_mode, uint8_t is_not_last_layer, int32_t qp,
+uint8_t svt_aom_get_wm_level_default(EncMode enc_mode, uint8_t is_base, uint8_t is_not_last_layer, int32_t qp,
                                      uint32_t encoder_bit_depth, uint8_t seq_qp_mod) {
     uint8_t wm_level;
     if (enc_mode <= ENC_MR) {
         wm_level = 1;
     } else if (enc_mode <= ENC_M0) {
-        wm_level = 2;
+        wm_level = is_base ? 1 : 2;
     } else if (enc_mode <= ENC_M1) {
         wm_level = 3;
     } else if (enc_mode <= ENC_M3) {
@@ -6325,7 +6325,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
         pcs->wm_level = 0;
     } else {
         pcs->wm_level = svt_aom_get_wm_level_default(
-            enc_mode, is_not_last_layer, sq_qp, scs->static_config.encoder_bit_depth, scs->seq_qp_mod);
+            enc_mode, is_base, is_not_last_layer, sq_qp, scs->static_config.encoder_bit_depth, scs->seq_qp_mod);
     }
     pcs->cwp_level  = svt_aom_get_cwp_level_default(enc_mode);
     pcs->bawp_level = svt_aom_get_bawp_level_default(enc_mode);

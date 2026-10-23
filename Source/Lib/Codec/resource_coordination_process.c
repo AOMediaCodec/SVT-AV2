@@ -584,6 +584,7 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
         ? 0
         : svt_aom_get_wm_level_default((EncMode)scs->static_config.enc_mode,
                                        1,
+                                       1,
                                        scs->static_config.qp,
                                        scs->static_config.encoder_bit_depth,
                                        scs->seq_qp_mod);
