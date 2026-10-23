@@ -404,19 +404,19 @@ typedef struct PartitionCtrls {
     // skip testing the lower depth.
     // split_cost_th is specified as a perentage * 10 (i.e. a value of 70 corresponds to skipping the lower depth if the split rate cost is > 7% of the parent cost).
     // 0 is off.  Lower values are more aggressive. Evaluated for index 0.
-    uint16_t current_depth_split_cost_th;
+    int current_depth_split_cost_th;
     // Skip testing remaining blocks at the current block size if (curr_cost * 1000 > early_exit_th * parent_cost)
     // Tested before each index greater than index 0 (use split_cost_th to skip quadrant 0). Specified as a perentage * 10. 0 is off.  Lower values are
     // more aggressive.
-    uint16_t current_depth_early_exit_th;
+    int current_depth_early_exit_th;
     // If the rate cost of splitting into lower depths is greater than the percentage threshold of the cost of the parent block, skip testing the lower depth.
     // split_cost_th is specified as a perentage * 10 (i.e. a value of 70 corresponds to skipping the lower depth if the split rate cost is > 7% of the parent cost).
     // 0 is off.  Lower values are more aggressive. Evaluated for quadrant 0.
-    uint16_t parent_depth_split_cost_th;
+    int parent_depth_split_cost_th;
     // Skip testing remaining blocks at the current depth if (curr_cost * 1000 > early_exit_th * parent_cost)
     // Tested before each quadrant greater than quadrant 0 (use split_cost_th to skip quadrant 0). Specified as a perentage * 10. 0 is off.  Lower values are
     // more aggressive.
-    uint16_t parent_depth_early_exit_th;
+    int parent_depth_early_exit_th;
     // Skip testing H or V if the signaling rate of H/V is significantly higher than the rate of V/H. Specified as a percentage TH. 0 is off, higher is more aggressive.
     uint16_t H_vs_V_split_rate_th;
     // Skip testing an extended partition (3-way or uneven 4-way) if its signaling rate is significantly higher
@@ -430,7 +430,7 @@ typedef struct PartitionCtrls {
     // If true, skip HORZ_4B (VERT_4B) when HORZ_4A (VERT_4A) was searched and is not the best shape so far
     bool prune_part_4b_with_part_4a;
     // with prune_part_4b_with_part_4a: 4B is still searched if a fully searched 4A lost by less than this (per mille)
-    uint16_t prune_4b_cost_th;
+    int prune_4b_cost_th;
     // If true, skip the uneven 4-way shapes when the best H3/V3 sub-blocks they would refine do not split their way
     bool prune_part_4_with_part_3;
     // If true, frames of the top temporal layer skip the uneven 4-way shapes

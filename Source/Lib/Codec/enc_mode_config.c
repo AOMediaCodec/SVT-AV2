@@ -3184,17 +3184,12 @@ uint8_t svt_aom_get_cwp_level_allintra(EncMode enc_mode) {
     return cwp_level;
 }
 
-uint8_t svt_aom_get_tip_level(const SequenceControlSet* scs, EncMode enc_mode) {
+uint8_t svt_aom_get_tip_level(EncMode enc_mode) {
     uint8_t tip_level = 0;
     if (enc_mode <= ENC_M2) {
         tip_level = 2;
     } else {
         tip_level = 3;
-    }
-    // QP-banding
-    if (tip_level && scs->seq_qp_mod && enc_mode <= ENC_M0 &&
-        scs->static_config.qp >= 210 + svt_av2_get_qindex_bit_depth_offset(scs->static_config.encoder_bit_depth)) {
-        tip_level = 1;
     }
     return tip_level;
 }
@@ -3226,7 +3221,7 @@ void set_tip_ctrls(TipCtrls* ctrls, uint8_t tip_level) {
         ctrls->hole_fill          = 1;
         ctrls->newmv_search_range = 4;
         ctrls->tip_refinemv       = 1;
-        ctrls->output_early_term_margin = 0;
+        ctrls->output_early_term_margin = -1;
         ctrls->output_rank_band_period  = 8;
         ctrls->unit_memo                = 1;
         ctrls->part_breakout            = 1;
@@ -5667,11 +5662,21 @@ void set_partition_ctrls(const PictureControlSet* pcs, PartitionCtrls* ctrls, ui
                                                 pcs->ppcs->scs->static_config.qp,
                                                 pcs->ppcs->scs->static_config.encoder_bit_depth);
         int offset = MAX(0, (30 * ((int)q_weight_denom - (int)q_weight)) / (int)q_weight_denom);
-        ctrls->current_depth_split_cost_th -= offset;
-        ctrls->parent_depth_split_cost_th -= offset;
-        ctrls->H_vs_V_split_rate_th += offset;
-        ctrls->ext_part_rate_th += offset;
-        ctrls->prune_4b_cost_th -= offset;
+        if (ctrls->current_depth_split_cost_th) {
+            ctrls->current_depth_split_cost_th = MAX(ctrls->current_depth_split_cost_th - offset, 1);
+        }
+        if (ctrls->parent_depth_split_cost_th) {
+            ctrls->parent_depth_split_cost_th = MAX(ctrls->parent_depth_split_cost_th - offset, 1);
+        }
+        if (ctrls->H_vs_V_split_rate_th) {
+            ctrls->H_vs_V_split_rate_th += offset;
+        }
+        if (ctrls->ext_part_rate_th) {
+            ctrls->ext_part_rate_th += offset;
+        }
+        if (ctrls->prune_4b_cost_th) {
+            ctrls->prune_4b_cost_th = MAX(ctrls->prune_4b_cost_th - offset, 1);
+        }
     }
 }
 
