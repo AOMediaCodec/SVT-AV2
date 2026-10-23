@@ -5053,7 +5053,7 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
 
             // Check current depth cost; if larger than parent, exit early
             if (pc_tree->rdc.valid) {
-                const uint32_t th = (i == 0)
+                const int th = (i == 0)
                     ? (ctx->part_ctrls.current_depth_split_cost_th == 0 ? 1000
                                                                         : ctx->part_ctrls.current_depth_split_cost_th)
                     : (ctx->part_ctrls.current_depth_early_exit_th == 0 ? 1000
@@ -5065,7 +5065,7 @@ bool svt_av2_pick_partition(PictureControlSet* pcs, ModeDecisionContext* ctx, PC
             }
             if (pc_tree->parent && pc_tree->parent->rdc.valid) {
                 int64_t        parent_partition_cost = RDCOST(full_lambda, parent_partition_rate, 0);
-                const uint32_t th                    = (i == 0)
+                const int      th                    = (i == 0)
                     ? (ctx->part_ctrls.parent_depth_split_cost_th == 0 ? 1000
                                                                        : ctx->part_ctrls.parent_depth_split_cost_th)
                     : (ctx->part_ctrls.parent_depth_early_exit_th == 0 ? 1000

@@ -452,7 +452,7 @@ SvtErrorType pcs_update_param(PictureControlSet* pcs, int8_t enc_mode) {
         }
     }
     pcs->mi_stride = picture_sb_w * (scs->super_block_size >> MI_SIZE_LOG2);
-    if (svt_aom_get_tip_level(scs, enc_mode)) {
+    if (svt_aom_get_tip_level(enc_mode)) {
         avm_realloc_tip_frame_buffer(&pcs->tip_frame.buf,
                                      scs->max_input_luma_width,
                                      scs->max_input_luma_height,

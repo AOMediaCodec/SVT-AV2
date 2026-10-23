@@ -3939,7 +3939,7 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
                                            : svt_aom_get_implicit_ref_level_default(scs->static_config.enc_mode);
     }
     set_implicit_ref_ctrls(&scs->implicit_ref_ctrls, implicit_ref_level);
-    set_tip_ctrls(&scs->tip_ctrls, svt_aom_get_tip_level(scs, scs->static_config.enc_mode));
+    set_tip_ctrls(&scs->tip_ctrls, svt_aom_get_tip_level(scs->static_config.enc_mode));
     set_opfl_ctrls(&scs->opfl_ctrls, svt_aom_get_opfl_level(scs->static_config.enc_mode));
     set_refinemv_ctrls(&scs->refinemv_ctrls, svt_aom_get_refinemv_level(scs->static_config.enc_mode));
     set_mvd_sign_derive_ctrls(&scs->mvd_sign_derive_ctrls,
