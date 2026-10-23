@@ -1433,6 +1433,7 @@ void av2_encode_sb(ModeDecisionContext* md_ctx, AV2_COMMON* cm, MACROBLOCK* x, B
         txfm_params->svt_force_dct_luma = !md_ctx->mds_do_txt;
         txfm_params->svt_skip_trellis   = !md_ctx->mds_do_rdoq;
         txfm_params->svt_txs_ref_best_rd = md_ctx->txs_ref_best_rd;
+        txfm_params->svt_tx_part_partial = md_ctx->cand_tx_part_reuse == 1;
 
         txfm_params->mds_txs_ctrls.disable_multiway_tx_part_in_rough_mode = md_ctx->mds_disable_multiway_tx_part;
         if (!md_ctx->mds_do_txt)

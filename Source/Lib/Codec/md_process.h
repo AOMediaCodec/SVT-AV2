@@ -987,8 +987,8 @@ typedef struct ModeDecisionContext {
     bool mds_do_ifs;
     // TXS signals of the current MD stage: the only set the TX partition search reads
     TxsControls mds_txs_ctrls;
-    // Encode inter blocks with the TX partition of a previous MD stage instead of searching it
-    bool mds_reuse_tx_part;
+    // Reuse of the TX partition of an earlier MD stage, resolved for the candidate being encoded
+    uint8_t cand_tx_part_reuse;
     bool mds_do_txt;
     bool mds_do_rdoq;
     bool mds_do_tcq;

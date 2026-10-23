@@ -640,11 +640,12 @@ typedef struct TxsControls {
     // Test fewer TX partitions in rough mode. 0: off, 1: NONE/SPLIT/HORZ/VERT only,
     // 2: NONE/SPLIT only
     uint8_t disable_multiway_tx_part_in_rough_mode;
-    // If true, skip the MDS3 TXS search for inter blocks and encode using the TX partition selected by
-    // a previous MD stage (MDS1 or MDS2). This applies only to candidates whose TX partition was already
-    // decided earlier (cand_bf->valid_tx_part); candidates without a prior TX partition decision still
-    // perform the TXS search in MDS3.
-    uint8_t bypass_mds3_txs_search;
+    // How much of the TX partition of an earlier MD stage the last stage reuses, for the inter
+    // candidates whose partition was already decided (cand_bf->valid_tx_part); the others search as
+    // usual. 0: no reuse, the last stage searches every partition type, 1: partial, it re-costs the
+    // inherited partition and searches the multiway types only, 2: full, it encodes with the
+    // inherited partition and does not search
+    uint8_t tx_part_reuse_level;
     // Fast TXS settings of the early MD stages
     // -1: no shortcuts, 0: no TXS search, 1..3: higher is more aggressive
     int8_t early_mds_inter_level;
@@ -665,7 +666,7 @@ static const uint32_t MD_STAGE_NICS_SCAL_NUM[NICS_SCALING_LEVELS][MD_STAGE_TOTAL
     // S0    S1    S2     S3
     {0, 20, 20, 20}, // LEVEL 0
     {0, 18, 18, 18}, // LEVEL 1
-    {0, 16, 14, 12}, // LEVEL 2
+    {0, 16, 16, 16}, // LEVEL 2
     {0, 12, 12, 12}, // LEVEL 3
     {0, 10, 10, 10}, // LEVEL 4
     {0, 8, 8, 8}, // LEVEL 5

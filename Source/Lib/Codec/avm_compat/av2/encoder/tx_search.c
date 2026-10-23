@@ -3618,6 +3618,12 @@ static void select_tx_partition_type(
 
   int64_t best_rd = INT64_MAX;
 
+  // SVT: the partial search re-costs the TX partition the early MD stage picked
+  const TX_PARTITION_TYPE inherited_tx_part =
+      x->txfm_search_params.svt_tx_part_partial
+          ? mbmi->tx_partition_type[av2_get_txb_size_index(plane_bsize, blk_row, blk_col)]
+          : TX_PARTITION_INVALID;
+
 #if 0
   const TxfmSearchParams *txfm_params = &x->txfm_search_params;
   const int txb_size_index =
@@ -3648,6 +3654,12 @@ static void select_tx_partition_type(
   for (TX_PARTITION_TYPE type = 0; type < TX_PARTITION_TYPES; ++type) {
     if (cm->seq_params.reduced_tx_part_set && type > TX_PARTITION_VERT) {
       break;
+    }
+
+    // SVT: the early MD stage tested the types up to VERT, so only its winner is re-costed here
+    if (inherited_tx_part != TX_PARTITION_INVALID && type != TX_PARTITION_NONE &&
+        type <= TX_PARTITION_VERT && type != inherited_tx_part) {
+      continue;
     }
 
 #if 0
@@ -3838,7 +3850,11 @@ static void select_tx_partition_type(
       break;
   }
 
-  if (best_rd == INT64_MAX) *is_cost_valid = 0;
+  if (best_rd == INT64_MAX) {
+    *is_cost_valid = 0;
+    best_tx_partition = inherited_tx_part != TX_PARTITION_INVALID ? inherited_tx_part
+                                                                 : TX_PARTITION_NONE;
+  }
 
   // Finalize tx size selection once best partition is found
   int index = av2_get_txb_size_index(plane_bsize, blk_row, blk_col);
