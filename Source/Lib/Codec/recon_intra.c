@@ -914,6 +914,122 @@ void av2_highbd_dr_prediction_z3_idif_c(uint16_t *dst, ptrdiff_t stride,
   }
 }
 
+// 8-bit versions of the three IDIF directional predictors above, with the
+// same arithmetic.
+void av2_dr_prediction_z1_idif_c(uint8_t *dst, ptrdiff_t stride, int bw,
+                                 int bh, const uint8_t *above,
+                                 const uint8_t *left, int dx, int dy,
+                                 int mrl_index) {
+  (void)left;
+  (void)dy;
+  assert(dy == 1);
+  assert(dx > 0);
+
+  const int max_base_x = (bw + bh) - 1 + (mrl_index << 1);
+  const int frac_bits = 6;
+
+  int x = dx * (1 + mrl_index);
+  for (int r = 0; r < bh; ++r, dst += stride, x += dx) {
+    int base = x >> frac_bits;
+    const int shift = (x & 0x3F) >> 1;
+
+    if (base > max_base_x) {
+      for (int i = r; i < bh; ++i) {
+        memset(dst, above[max_base_x], bw);
+        dst += stride;
+      }
+      return;
+    }
+
+    for (int c = 0; c < bw; ++c, ++base) {
+      if (base <= max_base_x) {
+        const int val = av2_dr_interp_filter[shift][0] * above[base - 1] +
+                        av2_dr_interp_filter[shift][1] * above[base] +
+                        av2_dr_interp_filter[shift][2] * above[base + 1] +
+                        av2_dr_interp_filter[shift][3] * above[base + 2];
+        dst[c] = clip_pixel(ROUND_POWER_OF_TWO(val, POWER_DR_INTERP_FILTER));
+      } else {
+        dst[c] = above[max_base_x];
+      }
+    }
+  }
+}
+
+void av2_dr_prediction_z2_idif_c(uint8_t *dst, ptrdiff_t stride, int bw,
+                                 int bh, const uint8_t *above,
+                                 const uint8_t *left, int dx, int dy,
+                                 int mrl_index) {
+  assert(dx > 0);
+  assert(dy > 0);
+
+  const int min_base_x = -1 - mrl_index;
+  const int min_base_y = -1 - mrl_index;
+  (void)min_base_y;
+  const int frac_bits_x = 6;
+  const int frac_bits_y = 6;
+
+  for (int r = 0; r < bh; ++r) {
+    for (int c = 0; c < bw; ++c) {
+      int val;
+      int y = r + 1;
+      int x = (c << 6) - (y + mrl_index) * dx;
+      const int base_x = x >> frac_bits_x;
+      if (base_x >= min_base_x) {
+        const int shift = (x & 0x3F) >> 1;
+        val = av2_dr_interp_filter[shift][0] * above[base_x - 1] +
+              av2_dr_interp_filter[shift][1] * above[base_x] +
+              av2_dr_interp_filter[shift][2] * above[base_x + 1] +
+              av2_dr_interp_filter[shift][3] * above[base_x + 2];
+      } else {
+        x = c + 1;
+        y = (r << 6) - (x + mrl_index) * dy;
+        const int base_y = y >> frac_bits_y;
+        assert(base_y >= min_base_y);
+        const int shift = (y & 0x3F) >> 1;
+        val = av2_dr_interp_filter[shift][0] * left[base_y - 1] +
+              av2_dr_interp_filter[shift][1] * left[base_y] +
+              av2_dr_interp_filter[shift][2] * left[base_y + 1] +
+              av2_dr_interp_filter[shift][3] * left[base_y + 2];
+      }
+      dst[c] = clip_pixel(ROUND_POWER_OF_TWO(val, POWER_DR_INTERP_FILTER));
+    }
+    dst += stride;
+  }
+}
+
+void av2_dr_prediction_z3_idif_c(uint8_t *dst, ptrdiff_t stride, int bw,
+                                 int bh, const uint8_t *above,
+                                 const uint8_t *left, int dx, int dy,
+                                 int mrl_index) {
+  (void)above;
+  (void)dx;
+  assert(dx == 1);
+  assert(dy > 0);
+
+  const int max_base_y = (bw + bh) - 1 + (mrl_index << 1);
+  const int frac_bits = 6;
+
+  int y = dy * (1 + mrl_index);
+  for (int c = 0; c < bw; ++c, y += dy) {
+    int base = y >> frac_bits;
+    const int shift = (y & 0x3F) >> 1;
+
+    for (int r = 0; r < bh; ++r, ++base) {
+      if (base <= max_base_y) {
+        const int val = av2_dr_interp_filter[shift][0] * left[base - 1] +
+                        av2_dr_interp_filter[shift][1] * left[base] +
+                        av2_dr_interp_filter[shift][2] * left[base + 1] +
+                        av2_dr_interp_filter[shift][3] * left[base + 2];
+        dst[r * stride + c] =
+            clip_pixel(ROUND_POWER_OF_TWO(val, POWER_DR_INTERP_FILTER));
+      } else {
+        for (; r < bh; ++r) dst[r * stride + c] = left[max_base_y];
+        break;
+      }
+    }
+  }
+}
+
 static void highbd_dr_predictor_idif(uint16_t *dst, ptrdiff_t stride,
                                      TX_SIZE tx_size, uint16_t *above,
                                      uint16_t *left, int angle, int bd,
