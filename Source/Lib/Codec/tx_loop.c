@@ -1570,10 +1570,11 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
         // Planes that are not encoded below (no chroma, no chroma reference) leave their entropy context
         // untouched, so clear it here rather than carrying the previous block's values into the NAs.
         memset(&ctx->avm_ent_ctx, 0, sizeof(ctx->avm_ent_ctx));
-        // Reusing the TX partition of a previous MD stage: keep the partition that copy_cand_to_xd()
-        // restored into mbmi, don't reset it
-        const bool reuse_tx_part = is_inter && ctx->mds_reuse_tx_part && cand_bf->valid_tx_part;
-        if (!reuse_tx_part) {
+        // Both reuse levels keep the partition that copy_cand_to_xd() restored into mbmi: level 2
+        // encodes with it, level 1 re-costs it and searches the multiway types on top of it
+        ctx->cand_tx_part_reuse = is_inter && cand_bf->valid_tx_part ? ctx->mds_txs_ctrls.tx_part_reuse_level : 0;
+        const bool reuse_tx_part = ctx->cand_tx_part_reuse == 2;
+        if (!ctx->cand_tx_part_reuse) {
             memset(mbmi->tx_partition_type, TX_PARTITION_NONE, sizeof(mbmi->tx_partition_type));
         }
         x->svt_cctx_reuse_valid = 0;
@@ -1610,6 +1611,7 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
                 ctx->mds_txs_ctrls.enabled = 0;
             }
             av2_encode_sb(ctx, pcs->ppcs->av2_cm, x, mbmi->sb_type[xd->tree_type == CHROMA_PART], OUTPUT_ENABLED, 0, 1);
+            ctx->cand_tx_part_reuse = 0;
             if (skip_txs_search) {
                 ctx->mds_txs_ctrls.enabled = 1;
             }
@@ -1646,8 +1648,8 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
 
         copy_xd_tx_to_cand_buffer(pcs, ctx, cand_bf, x);
         // The TX partition just saved to cand->mbmi is the one this candidate was encoded with, so a
-        // later MD stage can reuse it
-        cand_bf->valid_tx_part = is_inter ? true : false;
+        // later MD stage can reuse it. Only a stage that searched it has one to hand over
+        cand_bf->valid_tx_part = is_inter && ctx->mds_txs_ctrls.enabled;
         // Encoding overwrites xd->plane[0].dst with the reconstruction, so the cached luma prediction is no longer
         // valid. Mark it as invalid so the next av2_full_loop_core() call restores it from cand_bf->pred.
         // A TX partition leaves the per-sub-TX reconstruction there even with no coefficients, which is not the

@@ -706,9 +706,11 @@ void fast_loop_core(ModeDecisionCandidateBuffer* cand_bf, PictureControlSet* pcs
 
    pic_type = I_SLICE ? 0 : REF ? 1 : 2;
 */
+// Percentage of the MD stage 3 candidate count to keep when MDS2 is run
+#define TUNE_MDS3_NIC_PCT 60
 void svt_aom_set_nics(SequenceControlSet* scs, NicScalingCtrls* scaling_ctrls, uint32_t mds1_count[CAND_CLASS_TOTAL],
                       uint32_t mds2_count[CAND_CLASS_TOTAL], uint32_t mds3_count[CAND_CLASS_TOTAL], uint8_t pic_type,
-                      uint32_t qp) {
+                      uint32_t qp, MdStagingMode md_staging_mode) {
     for (CandClass cidx = CAND_CLASS_0; cidx < CAND_CLASS_TOTAL; cidx++) {
         mds1_count[cidx] = MD_STAGE_NICS[pic_type][cidx];
         mds2_count[cidx] = MD_STAGE_NICS[pic_type][cidx] >> 1;
@@ -724,6 +726,11 @@ void svt_aom_set_nics(SequenceControlSet* scs, NicScalingCtrls* scaling_ctrls, u
     uint32_t stage1_num = scaling_ctrls->stage1_scaling_num;
     uint32_t stage2_num = scaling_ctrls->stage2_scaling_num;
     uint32_t stage3_num = scaling_ctrls->stage3_scaling_num;
+    // MDS2 costs the candidates with features MDS1 does not use, so it ranks them closer to the
+    // last MD stage: fewer candidates are needed there when MDS2 is run
+    if (md_staging_mode == MD_STAGING_MODE_2) {
+        stage3_num = DIVIDE_AND_ROUND(stage3_num * TUNE_MDS3_NIC_PCT, 100);
+    }
     // The scaling denominator is 16 for all stages
     uint32_t scale_denum = MD_STAGE_NICS_SCAL_DENUM;
     // no NIC setting should be done beyond this point
@@ -756,7 +763,8 @@ void set_md_stage_counts(PictureControlSet* pcs, ModeDecisionContext* ctx) {
                      ctx->md_stage_2_count,
                      ctx->md_stage_3_count,
                      pic_type,
-                     pcs->ppcs->scs->static_config.qp);
+                     pcs->ppcs->scs->static_config.qp,
+                     ctx->nic_ctrls.md_staging_mode);
 
     // Step 2: derive bypass_stage1 flags
     ctx->bypass_md_stage_1 = (ctx->nic_ctrls.md_staging_mode == MD_STAGING_MODE_1 ||
@@ -2215,8 +2223,8 @@ static void md_stage_1(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
     ModeDecisionCandidateBuffer** cand_bf_ptr_array = &(ctx->cand_bf_ptr_array[0]);
 
     // Set MD Staging full_loop_core settings
+    // MDS2 is the rough stage of the TX partition search
     disable_mds_txs(ctx);
-    ctx->mds_reuse_tx_part = false;
     ctx->mds_do_txt        = false;
 
     ctx->mds_do_spatial_sse       = ctx->spatial_sse_ctrls.level <= SSSE_MDS1;
@@ -2242,8 +2250,10 @@ static void md_stage_2(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
     // If IFS is set to MDS1, but MDS1 is bypassed, perform IFS in MDS2 instead. Note if ctx->perform_mds1 is false, MDS2 is also skipped
     ctx->mds_do_ifs         = (ctx->ifs_ctrls.level == IFS_MDS2 ||
                                (ctx->ifs_ctrls.level == IFS_MDS1 && (!ctx->perform_mds1 || ctx->bypass_md_stage_1)));
+    // The rough stage of the TX partition search: inter only, with the multiway partitions
+    // restricted. The costs it produces are what the post-MDS2 pruning ranks the candidates on
     set_mds_txs_ctrls(pcs, ctx);
-    ctx->mds_reuse_tx_part  = false;
+    ctx->mds_txs_ctrls.intra_enabled = 0;
     ctx->mds_do_txt         = false;
     ctx->mds_do_rdoq        = false;
     ctx->mds_do_tcq         = false;
@@ -2312,8 +2322,6 @@ static void md_stage_3(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
     ctx->mds_do_rdoq = svt_av2_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) ? false : ctx->rdoq_ctrls.enabled;
     // TCQ is only used when RDOQ is enabled
     ctx->mds_do_tcq = ctx->mds_do_rdoq && ctx->tcq_ctrls.enabled;
-    // Encode the inter candidates with the TX partition of the rough MD stage instead of re-searching it
-    ctx->mds_reuse_tx_part = ctx->mds_txs_ctrls.bypass_mds3_txs_search;
     // Full TXS search: all TX partitions
     ctx->mds_disable_multiway_tx_part = 0;
 
@@ -2475,7 +2483,6 @@ static void search_best_mds3_uv_mode(PictureControlSet* pcs, PictureBufferDesc* 
     uv_mode_total_count = uv_mode_total_count - start_fast_buffer_index;
 
     disable_mds_txs(ctx);
-    ctx->mds_reuse_tx_part        = false;
     ctx->mds_do_rdoq              = true;
     ctx->mds_do_spatial_sse       = ctx->spatial_sse_ctrls.level <= SSSE_MDS3;
     ctx->mds_fast_coeff_est_level = 1;
@@ -2690,7 +2697,6 @@ static void search_best_independent_uv_mode(PictureControlSet* pcs, PictureBuffe
 
     // Prepare fast-loop search settings
     disable_mds_txs(ctx);
-    ctx->mds_reuse_tx_part        = false;
     ctx->mds_do_rdoq              = true;
     ctx->mds_do_spatial_sse       = ctx->spatial_sse_ctrls.level <= SSSE_MDS3;
     ctx->mds_fast_coeff_est_level = 1;
@@ -3711,6 +3717,8 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
         best_md_stage_cost = (uint64_t)~0;
     }
     ctx->md_stage = MD_STAGE_1;
+    // No TXS budget until the first candidate of the stage is costed
+    init_txs_stage_history(ctx, UINT64_MAX);
     for (cand_class_it = CAND_CLASS_0; cand_class_it < CAND_CLASS_TOTAL; cand_class_it++) {
         //number of next level candidates could not exceed number of curr level candidates
         ctx->md_stage_2_count[cand_class_it] = MIN(ctx->md_stage_1_count[cand_class_it],
@@ -3745,11 +3753,8 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     }
     // 2nd Full-Loop
     ctx->md_stage = MD_STAGE_2;
-    // Seed the MDS2 TXS budget with the MDS1 best cost so the first MDS2 candidates are pruned too.
-    // MDS1 and MDS2 cost the same components, and MDS1 is TXS/TXT-blind, so the MDS1 cost is an
-    // upper bound for MDS2. Not true if MDS2 is the first stage to use spatial SSE: the distortions
-    // would come from different domains and the budget could be too tight.
-    init_txs_stage_history(ctx, ctx->spatial_sse_ctrls.level == SSSE_MDS2 ? UINT64_MAX : best_md_stage_cost);
+    // No TXS budget until the first candidate of the stage is costed
+    init_txs_stage_history(ctx, UINT64_MAX);
     // If MDS2 is bypassed, don't update the best MD stage cost because the cost will be used in
     // the post-mds2 pruning, which relies on the cost.  Pruning is done on the full_cost, which
     // is available from MDS1 even in MDS2 is bypassed.
@@ -3912,7 +3917,6 @@ static void md_encode_chroma_block(PictureControlSet* pcs, ModeDecisionContext* 
     disable_mds_txs(ctx);
     ctx->mds_do_rdoq                  = lossless ? false : ctx->rdoq_ctrls.enabled;
     ctx->mds_do_tcq                   = ctx->mds_do_rdoq && ctx->tcq_ctrls.enabled;
-    ctx->mds_reuse_tx_part            = false;
     ctx->mds_disable_multiway_tx_part = 0;
     ctx->mds_do_spatial_sse           = ctx->spatial_sse_ctrls.level <= SSSE_MDS3;
     ctx->mds_fast_coeff_est_level     = 1;
