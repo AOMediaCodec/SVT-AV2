@@ -19,6 +19,8 @@
  * - svt_aom_{v, h, paeth, dc_128, dc_left, dc_top}_predictor_wxh_c and the
  *   square svt_aom_dc_predictor_wxh_c, which the 8-bit AV2 path reuses (their
  *   SIMD versions are checked against them in intrapred_test.cc)
+ * - avm_{smooth, smooth_v, smooth_h}_predictor_wxh_avx2 and the rectangular
+ *   avm_dc_predictor_wxh_avx2
  *
  * Test strategy:
  * The 8-bit predictor must produce exactly the samples of its
@@ -30,6 +32,7 @@
  ******************************************************************************/
 
 #include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 #include <tuple>
 
@@ -37,6 +40,7 @@
 #include "common_dsp_rtcd.h"
 #include "avm_dsp/intrapred.h"
 #include "random.h"
+#include "svt_time.h"
 #include "util.h"
 
 using svt_av2_test_tool::SVTRandom;
@@ -153,6 +157,19 @@ TEST_P(AvmLbdIntraPredTest, ExtremeTest) {
     run_extreme_test();
 }
 
+// Lists of the 25 AV2 TX sizes, and of the 20 rectangular ones
+#define ALL_SIZES(P, type, arg)                                   \
+    P(type, 4, 4, arg), P(type, 8, 8, arg), P(type, 16, 16, arg), \
+        P(type, 32, 32, arg), P(type, 64, 64, arg), RECT_SIZES(P, type, arg)
+#define RECT_SIZES(P, type, arg)                                         \
+    P(type, 4, 8, arg), P(type, 8, 4, arg), P(type, 8, 16, arg),         \
+        P(type, 16, 8, arg), P(type, 16, 32, arg), P(type, 32, 16, arg), \
+        P(type, 32, 64, arg), P(type, 64, 32, arg), P(type, 4, 16, arg), \
+        P(type, 16, 4, arg), P(type, 8, 32, arg), P(type, 32, 8, arg),   \
+        P(type, 16, 64, arg), P(type, 64, 16, arg), P(type, 4, 32, arg), \
+        P(type, 32, 4, arg), P(type, 8, 64, arg), P(type, 64, 8, arg),   \
+        P(type, 4, 64, arg), P(type, 64, 4, arg)
+
 #define AVM_PARAM(type, w, h, in_place)                           \
     std::make_tuple(w,                                            \
                     h,                                            \
@@ -160,20 +177,8 @@ TEST_P(AvmLbdIntraPredTest, ExtremeTest) {
                     &avm_##type##_predictor_##w##x##h##_c,        \
                     in_place)
 
-#define AVM_PARAMS_ALL_SIZES(type, in_place)                                  \
-    AVM_PARAM(type, 4, 4, in_place), AVM_PARAM(type, 8, 8, in_place),         \
-        AVM_PARAM(type, 16, 16, in_place), AVM_PARAM(type, 32, 32, in_place), \
-        AVM_PARAM(type, 64, 64, in_place), AVM_PARAM(type, 4, 8, in_place),   \
-        AVM_PARAM(type, 8, 4, in_place), AVM_PARAM(type, 8, 16, in_place),    \
-        AVM_PARAM(type, 16, 8, in_place), AVM_PARAM(type, 16, 32, in_place),  \
-        AVM_PARAM(type, 32, 16, in_place), AVM_PARAM(type, 32, 64, in_place), \
-        AVM_PARAM(type, 64, 32, in_place), AVM_PARAM(type, 4, 16, in_place),  \
-        AVM_PARAM(type, 16, 4, in_place), AVM_PARAM(type, 8, 32, in_place),   \
-        AVM_PARAM(type, 32, 8, in_place), AVM_PARAM(type, 16, 64, in_place),  \
-        AVM_PARAM(type, 64, 16, in_place), AVM_PARAM(type, 4, 32, in_place),  \
-        AVM_PARAM(type, 32, 4, in_place), AVM_PARAM(type, 8, 64, in_place),   \
-        AVM_PARAM(type, 64, 8, in_place), AVM_PARAM(type, 4, 64, in_place),   \
-        AVM_PARAM(type, 64, 4, in_place)
+#define AVM_PARAMS_ALL_SIZES(type, in_place) \
+    ALL_SIZES(AVM_PARAM, type, in_place)
 
 INSTANTIATE_TEST_SUITE_P(
     AVM, AvmLbdIntraPredTest,
@@ -219,5 +224,86 @@ INSTANTIATE_TEST_SUITE_P(
                       SVT_PARAMS_AV1_SIZES(dc_top), SVT_PARAM(dc, 4, 4),
                       SVT_PARAM(dc, 8, 8), SVT_PARAM(dc, 16, 16),
                       SVT_PARAM(dc, 32, 32), SVT_PARAM(dc, 64, 64)));
+
+#ifdef ARCH_X86_64
+#define AVX2_PARAM(type, w, h, unused)                            \
+    std::make_tuple(w,                                            \
+                    h,                                            \
+                    &avm_highbd_##type##_predictor_##w##x##h##_c, \
+                    &avm_##type##_predictor_##w##x##h##_avx2,     \
+                    false)
+
+INSTANTIATE_TEST_SUITE_P(AVX2, AvmLbdIntraPredTest,
+                         ::testing::Values(ALL_SIZES(AVX2_PARAM, smooth, 0),
+                                           ALL_SIZES(AVX2_PARAM, smooth_v, 0),
+                                           ALL_SIZES(AVX2_PARAM, smooth_h, 0),
+                                           RECT_SIZES(AVX2_PARAM, dc, 0)));
+
+using AvmLbdIntraPredSpeedParam = std::tuple<int,         /**< width */
+                                             int,         /**< height */
+                                             LbdPredFunc, /**< C function */
+                                             LbdPredFunc, /**< SIMD function */
+                                             const char *>; /**< name */
+
+class AvmLbdIntraPredSpeedTest
+    : public ::testing::TestWithParam<AvmLbdIntraPredSpeedParam> {
+  public:
+    void SetUp() override {
+        svt_aom_setup_common_rtcd_internal(svt_aom_get_cpu_flags_to_use());
+    }
+};
+
+// Times the C and SIMD versions on the same random neighbours
+TEST_P(AvmLbdIntraPredSpeedTest, DISABLED_Speed) {
+    const int width = TEST_GET_PARAM(0);
+    const int height = TEST_GET_PARAM(1);
+    const LbdPredFunc c_func = TEST_GET_PARAM(2);
+    const LbdPredFunc simd_func = TEST_GET_PARAM(3);
+    SVTRandom rnd(8, false);
+    uint8_t above[kNbrSize], left[kNbrSize];
+    uint8_t dst_c[kDstStride * kMaxSize], dst_simd[kDstStride * kMaxSize];
+    for (int i = 0; i < kNbrSize; ++i) {
+        above[i] = (uint8_t)rnd.random();
+        left[i] = (uint8_t)rnd.random();
+    }
+    const int num_loop = 50000000 / (width * height);
+    double time[2];
+    for (int k = 0; k < 2; ++k) {
+        const LbdPredFunc func = k ? simd_func : c_func;
+        uint8_t *const dst = k ? dst_simd : dst_c;
+        uint64_t start_s, start_us, end_s, end_us;
+        svt_av2_get_time(&start_s, &start_us);
+        for (int i = 0; i < num_loop; ++i)
+            func(dst, kDstStride, above + kNbrOffset, left + kNbrOffset);
+        svt_av2_get_time(&end_s, &end_us);
+        time[k] = svt_av2_compute_overall_elapsed_time_ms(
+            start_s, start_us, end_s, end_us);
+    }
+    for (int r = 0; r < height; ++r)
+        ASSERT_EQ(
+            0,
+            memcmp(dst_c + r * kDstStride, dst_simd + r * kDstStride, width));
+    printf("%-10s %2dx%-2d  C %8.1f ms  SIMD %8.1f ms  x%.2f\n",
+           TEST_GET_PARAM(4),
+           width,
+           height,
+           time[0],
+           time[1],
+           time[0] / time[1]);
+}
+
+#define SPEED_PARAM(type, w, h, unused)                       \
+    std::make_tuple(w,                                        \
+                    h,                                        \
+                    &avm_##type##_predictor_##w##x##h##_c,    \
+                    &avm_##type##_predictor_##w##x##h##_avx2, \
+                    #type)
+
+INSTANTIATE_TEST_SUITE_P(AVX2, AvmLbdIntraPredSpeedTest,
+                         ::testing::Values(ALL_SIZES(SPEED_PARAM, smooth, 0),
+                                           ALL_SIZES(SPEED_PARAM, smooth_v, 0),
+                                           ALL_SIZES(SPEED_PARAM, smooth_h, 0),
+                                           RECT_SIZES(SPEED_PARAM, dc, 0)));
+#endif  // ARCH_X86_64
 
 }  // namespace
