@@ -62,6 +62,7 @@ set(all_files
     avm_highbd_warp_affine_avx2.c
     avm_highbd_wiener_convolve_avx2.c
     avm_intra_matrix_avx2.c
+    avm_intrapred_avx2.c
     avm_affine_optflow_refine_avx2.c
     avm_masked_sad_intrin_avx2.c
     avm_pickrst_avx2.c

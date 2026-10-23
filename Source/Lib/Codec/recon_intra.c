@@ -380,8 +380,9 @@ static void init_intra_predictors_internal(void) {
 #undef INIT_ALL_SIZES
 
   // 8-bit: the svt_aom_ (AV1) predictors where they compute the same samples
-  // as AV2 (they have SIMD), the avm_ C ones otherwise. AV2 changed the smooth
-  // predictors and the rectangular DC division, and added 6 block sizes.
+  // as AV2 (they have SIMD), the avm_ ones otherwise. AV2 changed the smooth
+  // predictors and the rectangular DC division, and added 6 block sizes. The
+  // avm_ smooth and rectangular DC are RTCD functions, the others C only.
 #define INIT_SQUARE_LBD(p, prefix, type, suffix)          \
   p[TX_4X4] = prefix##type##_predictor_4x4##suffix;       \
   p[TX_8X8] = prefix##type##_predictor_8x8##suffix;       \
@@ -403,38 +404,38 @@ static void init_intra_predictors_internal(void) {
   p[TX_32X8] = prefix##type##_predictor_32x8##suffix;     \
   p[TX_16X64] = prefix##type##_predictor_16x64##suffix;   \
   p[TX_64X16] = prefix##type##_predictor_64x16##suffix
-#define INIT_AV2_RECTANGULAR_LBD(p, type)                 \
-  p[TX_4X32] = avm_##type##_predictor_4x32_c;             \
-  p[TX_32X4] = avm_##type##_predictor_32x4_c;             \
-  p[TX_8X64] = avm_##type##_predictor_8x64_c;             \
-  p[TX_64X8] = avm_##type##_predictor_64x8_c;             \
-  p[TX_4X64] = avm_##type##_predictor_4x64_c;             \
-  p[TX_64X4] = avm_##type##_predictor_64x4_c
+#define INIT_AV2_RECTANGULAR_LBD(p, type, suffix)         \
+  p[TX_4X32] = avm_##type##_predictor_4x32##suffix;       \
+  p[TX_32X4] = avm_##type##_predictor_32x4##suffix;       \
+  p[TX_8X64] = avm_##type##_predictor_8x64##suffix;       \
+  p[TX_64X8] = avm_##type##_predictor_64x8##suffix;       \
+  p[TX_4X64] = avm_##type##_predictor_4x64##suffix;       \
+  p[TX_64X4] = avm_##type##_predictor_64x4##suffix
 #define INIT_ALL_SIZES_SVT_LBD(p, type)                   \
   INIT_SQUARE_LBD(p, svt_aom_, type, );                   \
   INIT_AV1_RECTANGULAR_LBD(p, svt_aom_, type, );          \
-  INIT_AV2_RECTANGULAR_LBD(p, type)
-#define INIT_ALL_SIZES_AVM_LBD(p, type)                   \
-  INIT_SQUARE_LBD(p, avm_, type, _c);                     \
-  INIT_AV1_RECTANGULAR_LBD(p, avm_, type, _c);            \
-  INIT_AV2_RECTANGULAR_LBD(p, type)
+  INIT_AV2_RECTANGULAR_LBD(p, type, _c)
+#define INIT_ALL_SIZES_AVM_LBD(p, type, suffix)           \
+  INIT_SQUARE_LBD(p, avm_, type, suffix);                 \
+  INIT_AV1_RECTANGULAR_LBD(p, avm_, type, suffix);        \
+  INIT_AV2_RECTANGULAR_LBD(p, type, suffix)
 
   INIT_ALL_SIZES_SVT_LBD(pred_lbd[V_PRED], v);
   INIT_ALL_SIZES_SVT_LBD(pred_lbd[H_PRED], h);
   INIT_ALL_SIZES_SVT_LBD(pred_lbd[PAETH_PRED], paeth);
-  INIT_ALL_SIZES_AVM_LBD(pred_lbd[SMOOTH_PRED], smooth);
-  INIT_ALL_SIZES_AVM_LBD(pred_lbd[SMOOTH_V_PRED], smooth_v);
-  INIT_ALL_SIZES_AVM_LBD(pred_lbd[SMOOTH_H_PRED], smooth_h);
+  INIT_ALL_SIZES_AVM_LBD(pred_lbd[SMOOTH_PRED], smooth, );
+  INIT_ALL_SIZES_AVM_LBD(pred_lbd[SMOOTH_V_PRED], smooth_v, );
+  INIT_ALL_SIZES_AVM_LBD(pred_lbd[SMOOTH_H_PRED], smooth_h, );
   INIT_ALL_SIZES_SVT_LBD(dc_pred_lbd[0][0], dc_128);
   INIT_ALL_SIZES_SVT_LBD(dc_pred_lbd[0][1], dc_top);
   INIT_ALL_SIZES_SVT_LBD(dc_pred_lbd[1][0], dc_left);
   INIT_SQUARE_LBD(dc_pred_lbd[1][1], svt_aom_, dc, );
-  INIT_AV1_RECTANGULAR_LBD(dc_pred_lbd[1][1], avm_, dc, _c);
-  INIT_AV2_RECTANGULAR_LBD(dc_pred_lbd[1][1], dc);
+  INIT_AV1_RECTANGULAR_LBD(dc_pred_lbd[1][1], avm_, dc, );
+  INIT_AV2_RECTANGULAR_LBD(dc_pred_lbd[1][1], dc, );
   INIT_ALL_SIZES_SVT_LBD(ibp_dc_pred_lbd[0][0], dc_128);
-  INIT_ALL_SIZES_AVM_LBD(ibp_dc_pred_lbd[0][1], ibp_dc_top);
-  INIT_ALL_SIZES_AVM_LBD(ibp_dc_pred_lbd[1][0], ibp_dc_left);
-  INIT_ALL_SIZES_AVM_LBD(ibp_dc_pred_lbd[1][1], ibp_dc);
+  INIT_ALL_SIZES_AVM_LBD(ibp_dc_pred_lbd[0][1], ibp_dc_top, _c);
+  INIT_ALL_SIZES_AVM_LBD(ibp_dc_pred_lbd[1][0], ibp_dc_left, _c);
+  INIT_ALL_SIZES_AVM_LBD(ibp_dc_pred_lbd[1][1], ibp_dc, _c);
 
 #undef INIT_SQUARE_LBD
 #undef INIT_AV1_RECTANGULAR_LBD
