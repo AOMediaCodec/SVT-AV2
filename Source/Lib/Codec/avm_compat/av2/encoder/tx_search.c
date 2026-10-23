@@ -4319,7 +4319,8 @@ static AVM_INLINE void block_rd_txfm_joint_uv(int dummy_plane, int block,
   // const AV2_COMMON *cm = &cpi->common;
   RD_STATS rd_stats_joint_uv;
   av2_init_rd_stats(&rd_stats_joint_uv);
-  x->svt_cctx_reuse_valid = 0;
+  const int svt_later_tx = blk_row || blk_col;
+  if (!svt_later_tx) x->svt_cctx_reuse_valid = 0;
   update_cctx_array(xd, blk_row, blk_col, 0, 0, TX_4X4, CCTX_NONE);
 
   // Obtain RD cost for CCTX_NONE
@@ -4396,12 +4397,15 @@ static AVM_INLINE void block_rd_txfm_joint_uv(int dummy_plane, int block,
     const bool skip_cctx_for_dry_pass =
         /*x->apply_dry_pass_shortcuts*/ 0 && /*cpi->sf.tx_sf.disable_cctx_dry_pass*/ 0;
     if (!skip_cctx_for_dry_pass) {
-      if (/*x->skip_cctx_search*/ 0 || !x->svt_cctx_enabled) {
+      if (/*x->skip_cctx_search*/ 0 || !x->svt_cctx_enabled || svt_later_tx) {
         // Keep CCTX_NONE (set above) and only reconstruct the block, which
         // search_cctx_type() would otherwise do for the next transform blocks'
         // intra prediction.
         recon_intra_uv_cctx_none(cm, x, block, blk_row, blk_col, plane_bsize,
                                  tx_size, &txb_ctx_uv[1], args->skip_trellis);
+        if (svt_later_tx)
+          update_cctx_array(xd, blk_row, blk_col, 0, 0, TX_4X4,
+                            av2_get_cctx_type(xd, 0, 0));
       } else {
         const int cctx_none_rate[2] = { rd_stats_uv[0].rate, rd_stats_uv[1].rate };
         search_cctx_type(cm, x, block, blk_row, blk_col, plane_bsize, tx_size,

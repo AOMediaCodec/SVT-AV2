@@ -3637,7 +3637,7 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
     if (is_cctx_enabled(cm, xd) && xd->tree_type != LUMA_PART && xd->is_chroma_ref) {
         int row_offset, col_offset;
         get_chroma_mi_offsets(xd, &row_offset, &col_offset);
-        svt_aom_set_blk_cctx_type(xd, row_offset, col_offset, blk_ptr->cctx_type[0]);
+        svt_aom_set_blk_cctx_types(xd, row_offset, col_offset, blk_ptr->cctx_type);
     }
 
     // For skip blocks, reset the corresponding area in cctx_type_map to

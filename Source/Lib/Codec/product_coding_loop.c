@@ -936,8 +936,8 @@ static void inject_pruned_mrl_candidates(PictureControlSet* pcs, ModeDecisionCon
         const uint32_t start = *cand_total_cnt;
         svt_av2_inject_mrl_candidates(pcs, ctx, cand_idx, cand_total_cnt);
         for (uint32_t i = start; i < *cand_total_cnt; i++) {
-            ctx->fast_cand_array[i].cand_class   = CAND_CLASS_5;
-            ctx->fast_cand_array[i].cctx_type[0] = CCTX_NONE;
+            ctx->fast_cand_array[i].cand_class = CAND_CLASS_5;
+            memset(ctx->fast_cand_array[i].cctx_type, CCTX_NONE, sizeof(ctx->fast_cand_array[i].cctx_type));
             ctx->md_stage_0_count[CAND_CLASS_5]++;
         }
     }
@@ -3871,9 +3871,9 @@ static void md_encode_chroma_block(PictureControlSet* pcs, ModeDecisionContext* 
     cand->block_mi.motion_mode  = SV1_SIMPLE_TRANSLATION;
     cand->transform_type[0]     = MAKE_TX_TYPE_FROM_PRIMARY_TX_TYPE(DCT_DCT);
     cand->transform_type_uv     = DCT_DCT;
-    cand->cctx_type[0]          = CCTX_NONE;
     cand->cand_class            = CAND_CLASS_0;
     cand->palette_map_idx       = 0;
+    memset(cand->cctx_type, CCTX_NONE, sizeof(cand->cctx_type));
     svt_memcpy(&cand->mbmi, xd->mi[0], sizeof(MB_MODE_INFO));
 
     ModeDecisionCandidateBuffer* const cand_bf = ctx->cand_bf_ptr_array[0];

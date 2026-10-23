@@ -464,7 +464,7 @@ static void record_block_coeffs(PictureControlSet* pcs, EncDecContext* ctx, BlkS
     if (md_ctx->has_uv) {
         int row_offset, col_offset;
         get_chroma_mi_offsets(xd, &row_offset, &col_offset);
-        svt_aom_set_blk_cctx_type(xd, row_offset, col_offset, blk_ptr->cctx_type[0]);
+        svt_aom_set_blk_cctx_types(xd, row_offset, col_offset, blk_ptr->cctx_type);
     }
 
     struct tokenize_b_args args = {cm, x, allow_update_cdf};

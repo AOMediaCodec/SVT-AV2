@@ -1643,7 +1643,7 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
         cand_bf->valid_luma_pred    = (cand_bf->y_has_coeff || luma_has_tx_part) ? 0 : 1;
 
         if (ctx->has_uv && is_cctx_allowed(pcs->ppcs->av2_cm, xd)) {
-            cand_bf->cand->cctx_type[0] = av2_get_cctx_type(xd, 0, 0);
+            svt_aom_get_blk_cctx_types(xd, cand_bf->cand->cctx_type);
         }
 
         // pred_sse is computed here, AFTER av2_encode_intra_planes: the CfL search may replace the chroma
@@ -1842,7 +1842,7 @@ void svt_av2_sdp_chroma_search(PictureControlSet* pcs, ModeDecisionContext* ctx,
     const bool cctx_on      = is_cctx_allowed(cm, xd);
     if (cctx_on) {
         // no chroma mi offsets: the chroma tree has no chroma-reference offset
-        update_cctx_array(xd, 0, 0, 0, 0, av2_get_tx_size(AVM_PLANE_U, xd), CCTX_NONE);
+        svt_aom_set_blk_cctx_type(xd, 0, 0, CCTX_NONE);
     }
     xd->tx_type_map                = x->txfm_search_info.tx_type_map_;
     xd->tx_type_map_stride         = mi_size_wide[mbmi->sb_type[PLANE_TYPE_UV]];
@@ -1879,7 +1879,7 @@ void svt_av2_sdp_chroma_search(PictureControlSet* pcs, ModeDecisionContext* ctx,
     mbmi->angle_delta[PLANE_TYPE_UV] = mbmi->uv_mode == (UV_PREDICTION_MODE)mbmi->mode ? mbmi->angle_delta[PLANE_TYPE_Y]
                                                                                        : 0;
     if (cctx_on) {
-        update_cctx_array(xd, 0, 0, 0, 0, av2_get_tx_size(AVM_PLANE_U, xd), CCTX_NONE);
+        svt_aom_set_blk_cctx_type(xd, 0, 0, CCTX_NONE);
     }
     svt2_build_av2_intra_prediction(ctx, cm, xd, cand_bf);
     svt_memcpy(&cand_bf->cand->mbmi, mbmi, sizeof(MB_MODE_INFO));
@@ -1925,7 +1925,7 @@ void svt_av2_sdp_chroma_search(PictureControlSet* pcs, ModeDecisionContext* ctx,
     copy_xd_tx_to_cand_buffer(pcs, ctx, cand_bf, x);
     cand_bf->valid_tx_part = false;
     if (cctx_on) {
-        cand_bf->cand->cctx_type[0] = av2_get_cctx_type(xd, 0, 0);
+        svt_aom_get_blk_cctx_types(xd, cand_bf->cand->cctx_type);
     }
     // the chroma fields set while predicting / encoding (CfL parameters, wide-angle mapping)
     svt_memcpy(&cand_bf->cand->mbmi, mbmi, sizeof(MB_MODE_INFO));

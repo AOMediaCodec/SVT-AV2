@@ -134,6 +134,9 @@ bool svt_aom_has_exact_me_block(uint32_t org_x, uint32_t org_y, BLOCK_SIZE bsize
                                 uint8_t enable_me_16x16);
 
 void svt_aom_set_blk_cctx_type(MACROBLOCKD* xd, int row_offset, int col_offset, CctxType cctx_type);
+void svt_aom_get_blk_cctx_types(const MACROBLOCKD* xd, CctxType cctx_types[MAX_TXB_COUNT_UV]);
+void svt_aom_set_blk_cctx_types(MACROBLOCKD* xd, int row_offset, int col_offset,
+                                const CctxType cctx_types[MAX_TXB_COUNT_UV]);
 
 int svt_aom_get_intra_max_dim(uint8_t intra_max_size_level);
 
