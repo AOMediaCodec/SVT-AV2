@@ -1543,7 +1543,7 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
         cdef_search_level = (int8_t)(scs->static_config.cdef_level);
     } else if (enc_mode <= ENC_MR) {
         cdef_search_level = 1;
-    } else if (enc_mode <= ENC_M1) {
+    } else if (enc_mode <= ENC_M0) {
         cdef_search_level = pcs->temporal_layer_index >= 3 ? 3 : 2;
     } else {
         cdef_search_level = 3;
@@ -2995,13 +2995,14 @@ void svt_aom_set_cctx_controls(ModeDecisionContext* ctx, uint8_t cctx_level) {
     }
 }
 
-uint8_t svt_aom_get_txs_level_default(EncMode enc_mode, int32_t qp, uint32_t encoder_bit_depth, uint8_t seq_qp_mod) {
+uint8_t svt_aom_get_txs_level_default(EncMode enc_mode, uint8_t is_base, int32_t qp, uint32_t encoder_bit_depth,
+                                      uint8_t seq_qp_mod) {
     uint8_t txs_level;
 
     if (enc_mode <= ENC_M0) {
         txs_level = 1;
     } else if (enc_mode <= ENC_M1) {
-        txs_level = 2;
+        txs_level = is_base ? 1 : 2;
     } else if (enc_mode <= ENC_M2) {
         txs_level = 3;
     } else if (enc_mode <= ENC_M3) {
@@ -3145,7 +3146,7 @@ uint8_t svt_aom_get_wm_level_default(EncMode enc_mode, uint8_t is_base, uint8_t 
     } else if (enc_mode <= ENC_M0) {
         wm_level = is_base ? 1 : 2;
     } else if (enc_mode <= ENC_M1) {
-        wm_level = 3;
+        wm_level = is_base ? 1 : 3;
     } else if (enc_mode <= ENC_M3) {
         wm_level = is_not_last_layer ? 4 : 0;
     } else {
@@ -3354,7 +3355,7 @@ void set_mvd_sign_derive_ctrls(MVDsignCtrls* ctrls, uint8_t mvd_sign_derive_leve
 // SDP level per preset.
 uint8_t svt_aom_get_sdp_level(EncMode enc_mode) {
     uint8_t sdp_level;
-    if (enc_mode <= ENC_M0) {
+    if (enc_mode <= ENC_M1) {
         sdp_level = SDP_TEST_LEVEL;
     } else {
         sdp_level = 0;
@@ -5754,7 +5755,7 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
     svt_aom_md_pme_search_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->md_pme_level);
     uint8_t me_subpel_level;
     if (pd_pass == PD_PASS_0) {
-        if (enc_mode <= ENC_M1) {
+        if (enc_mode <= ENC_M0) {
             me_subpel_level = 1;
         } else {
             me_subpel_level = 5;
@@ -6408,8 +6409,10 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     }
 
     // Set TCQ level
-    if (enc_mode <= ENC_M3) {
+    if (enc_mode <= ENC_M0) {
         pcs->tcq_level = 1;
+    } else if (enc_mode <= ENC_M3) {
+        pcs->tcq_level = is_base ? 1 : 2;
     } else {
         pcs->tcq_level = 2;
     }
@@ -6475,7 +6478,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     }
 
     pcs->txs_level = svt_aom_get_txs_level_default(
-        enc_mode, sq_qp, scs->static_config.encoder_bit_depth, scs->seq_qp_mod);
+        enc_mode, is_base, sq_qp, scs->static_config.encoder_bit_depth, scs->seq_qp_mod);
 
     // Set tx_mode for the frame header
     frm_hdr->tx_mode                    = (pcs->txs_level) ? TX_MODE_SELECT : TX_MODE_LARGEST;

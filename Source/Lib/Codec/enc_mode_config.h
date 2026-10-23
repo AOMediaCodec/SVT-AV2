@@ -62,7 +62,8 @@ void    svt_aom_set_cctx_controls(ModeDecisionContext* ctx, uint8_t cctx_level);
 uint8_t svt_aom_get_cctx_level_default(EncMode enc_mode);
 uint8_t svt_aom_get_cctx_level_rtc(EncMode enc_mode);
 uint8_t svt_aom_get_cctx_level_allintra(EncMode enc_mode);
-uint8_t svt_aom_get_txs_level_default(EncMode enc_mode, int32_t qp, uint32_t encoder_bit_depth, uint8_t seq_qp_mod);
+uint8_t svt_aom_get_txs_level_default(EncMode enc_mode, uint8_t is_base, int32_t qp, uint32_t encoder_bit_depth,
+                                      uint8_t seq_qp_mod);
 uint8_t svt_aom_get_txs_level_rtc(EncMode enc_mode);
 uint8_t svt_aom_get_txs_level_allintra(EncMode enc_mode);
 uint8_t svt_aom_set_nic_controls(ModeDecisionContext* ctx, uint8_t nic_level);
