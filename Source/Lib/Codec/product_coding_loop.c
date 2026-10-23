@@ -2157,6 +2157,9 @@ static INLINE void apply_fast_txs_settings(ModeDecisionContext* ctx) {
     if (inter_level < 0) {
         return;
     }
+    // The eob of an early stage comes without RDOQ and without the TX type search: too weak a proxy
+    // for an all-zero residual, so the NONE cap is left to the last stage
+    ctrls->txb_split_cap = 0;
     if (inter_level == 0) {
         ctrls->enabled = 0;
         return;
