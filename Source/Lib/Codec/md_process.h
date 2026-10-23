@@ -464,6 +464,8 @@ typedef struct PartitionCtrls {
     uint32_t part_rate_vs_none_rate_th_tip;
     // Skip all but SPLIT if NONE has no coeffs and a low rate and distortion; 0: off, 1: every NONE, 2: TIP NONE only
     uint8_t skip_breakout;
+    // Also skip SPLIT on the skip_breakout exit (avm partition_search_breakout_prune_split)
+    uint8_t skip_breakout_split;
 } PartitionCtrls;
 
 // Transform partition search
