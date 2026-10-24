@@ -179,47 +179,98 @@ static PictureBufferDesc* get_ref_pic8_buffer(PictureControlSet* pcs, MvReferenc
         ->reference_picture;
 }
 
-// Whether the luma inter prediction of xd->mi[0] has an 8-bit path (build_inter_luma_lbd()): a single-reference
-// translational block with a switchable filter and an unscaled reference, which av2_enc_build_inter_predictor()
-// builds with highbd_convolve_2d_facade_single() and no reference padding
-static bool inter_luma_lbd_supported(const AV2_COMMON* cm, const MACROBLOCKD* xd) {
-    const MB_MODE_INFO* mi = xd->mi[0];
-    if (is_intrabc_block(mi, xd->tree_type) || is_tip_ref_frame(mi->ref_frame[0]) || has_second_ref(mi)) {
+// Position in 1/16 pel of the luma reference block of ref, as av2_enc_calc_subpel_params() without reference padding
+static void get_luma_ref_pos_lbd(const MACROBLOCKD* xd, int ref, int* pos_x, int* pos_y) {
+    const MV mv    = convert_mv_to_1_16th_pel(&xd->mi[0]->mv[ref].as_mv);
+    const MV mv_q4 = clamp_mv_to_umv_border_sb(
+        xd, &mv, xd->plane[AVM_PLANE_Y].width, xd->plane[AVM_PLANE_Y].height, 1 /* is_mv_1_16th_pel */, 0, 0);
+    *pos_x = ((xd->mi_col * MI_SIZE) << SUBPEL_BITS) + mv_q4.col;
+    *pos_y = ((xd->mi_row * MI_SIZE) << SUBPEL_BITS) + mv_q4.row;
+}
+
+// Whether the luma inter prediction of xd->mi[0] has an 8-bit path (build_inter_luma_lbd()): a translational
+// single-reference or average / CWP compound block with a switchable filter and unscaled references, which
+// av2_enc_build_inter_predictor() builds with highbd_convolve_2d_facade_{single, compound}() and no reference
+// padding. A compound block whose border-aware blending takes the masked path is left out.
+static bool inter_luma_lbd_supported(const AV2_COMMON* cm, MACROBLOCKD* xd) {
+    const MB_MODE_INFO* mi          = xd->mi[0];
+    const int           is_compound = has_second_ref(mi);
+    if (is_intrabc_block(mi, xd->tree_type) || is_tip_ref_frame(mi->ref_frame[0])) {
         return false;
     }
     if (mi->motion_mode != SIMPLE_TRANSLATION || is_interintra_pred(mi) || mi->bawp_flag[0] || mi->refinemv_flag ||
-        is_optflow_refinement_enabled(cm, xd, mi, AVM_PLANE_Y, 0)) {
+        is_optflow_refinement_enabled(cm, xd, mi, AVM_PLANE_Y, 0) || mi->interp_fltr > BILINEAR) {
         return false;
     }
-    if (is_global_mv_block(mi, xd->global_motion[mi->ref_frame[0]].wmtype) || mi->interp_fltr > BILINEAR) {
+    if (is_compound && mi->interinter_comp.type != COMPOUND_AVERAGE) {
         return false;
     }
-    const struct scale_factors* sf = xd->block_ref_scale_factors[0];
-    return sf == NULL || !av2_is_scaled(sf);
+    for (int ref = 0; ref < 1 + is_compound; ++ref) {
+        const struct scale_factors* sf = xd->block_ref_scale_factors[ref];
+        if (is_global_mv_block(mi, xd->global_motion[mi->ref_frame[ref]].wmtype) || (sf && av2_is_scaled(sf))) {
+            return false;
+        }
+    }
+    // Border-aware compound blending (av2_build_one_inter_predictor()) masks a block that leaves the frame
+    if (is_compound && use_border_aware_compound(cm, xd, mi) && mi->cwp_idx == CWP_EQUAL &&
+        cm->features.enable_imp_msk_bld) {
+        const int bw = xd->plane[AVM_PLANE_Y].width;
+        const int bh = xd->plane[AVM_PLANE_Y].height;
+        for (int ref = 0; ref < 2; ++ref) {
+            int pos_x, pos_y;
+            get_luma_ref_pos_lbd(xd, ref, &pos_x, &pos_y);
+            const int x0 = pos_x >> SUBPEL_BITS;
+            const int y0 = pos_y >> SUBPEL_BITS;
+            const int fw = xd->plane[AVM_PLANE_Y].pre[ref].width;
+            const int fh = xd->plane[AVM_PLANE_Y].pre[ref].height;
+            if (x0 < 0 || x0 > fw - 1 || x0 + bw > fw || y0 < 0 || y0 > fh - 1 || y0 + bh > fh) {
+                return false;
+            }
+        }
+    }
+    return true;
 }
 
 // 8-bit version of the luma prediction av2_enc_build_inter_predictor() builds for an inter_luma_lbd_supported()
-// block, with the same samples at bd = 8 (av2_enc_calc_subpel_params() without reference padding, then
-// highbd_convolve_2d_facade_single())
-static void build_inter_luma_lbd(const MACROBLOCKD* xd, const PictureBufferDesc* ref_pic, uint8_t* dst,
-                                 int dst_stride) {
-    const MB_MODE_INFO* mi    = xd->mi[0];
-    const int           bw    = xd->plane[AVM_PLANE_Y].width;
-    const int           bh    = xd->plane[AVM_PLANE_Y].height;
-    const MV            mv    = convert_mv_to_1_16th_pel(&mi->mv[0].as_mv);
-    const MV            mv_q4 = clamp_mv_to_umv_border_sb(xd, &mv, bw, bh, 1 /* is_mv_1_16th_pel */, 0, 0);
-    const int           pos_x = ((xd->mi_col * MI_SIZE) << SUBPEL_BITS) + mv_q4.col;
-    const int           pos_y = ((xd->mi_row * MI_SIZE) << SUBPEL_BITS) + mv_q4.row;
-    const uint8_t*      src   = ref_pic->y_buffer + (pos_y >> SUBPEL_BITS) * ref_pic->y_stride + (pos_x >> SUBPEL_BITS);
-    av2_convolve_2d_facade_single_lbd(src,
-                                      ref_pic->y_stride,
-                                      dst,
-                                      dst_stride,
-                                      bw,
-                                      bh,
-                                      (InterpFilter)mi->interp_fltr,
-                                      pos_x & SUBPEL_MASK,
-                                      pos_y & SUBPEL_MASK);
+// block, with the same samples at bd = 8 (build_inter_predictors_8x8_and_bigger() without reference padding)
+static void build_inter_luma_lbd(MACROBLOCKD* xd, PictureBufferDesc* const ref_pic[2], uint8_t* dst, int dst_stride) {
+    const MB_MODE_INFO* mi          = xd->mi[0];
+    const int           is_compound = has_second_ref(mi);
+    const int           bw          = xd->plane[AVM_PLANE_Y].width;
+    const int           bh          = xd->plane[AVM_PLANE_Y].height;
+    for (int ref = 0; ref < 1 + is_compound; ++ref) {
+        int pos_x, pos_y;
+        get_luma_ref_pos_lbd(xd, ref, &pos_x, &pos_y);
+        const PictureBufferDesc* pic = ref_pic[ref];
+        const uint8_t*           src = pic->y_buffer + (pos_y >> SUBPEL_BITS) * pic->y_stride + (pos_x >> SUBPEL_BITS);
+        if (!is_compound) {
+            av2_convolve_2d_facade_single_lbd(src,
+                                              pic->y_stride,
+                                              dst,
+                                              dst_stride,
+                                              bw,
+                                              bh,
+                                              (InterpFilter)mi->interp_fltr,
+                                              pos_x & SUBPEL_MASK,
+                                              pos_y & SUBPEL_MASK);
+            continue;
+        }
+        ConvolveParams conv_params = get_conv_params_no_round(ref, AVM_PLANE_Y, xd->tmp_conv_dst, MAX_SB_SIZE, 1, 8);
+        if (ref == 1 && get_cwp_idx(mi) != CWP_EQUAL) {
+            conv_params.fwd_offset = get_cwp_idx(mi);
+            conv_params.bck_offset = (1 << CWP_WEIGHT_BITS) - get_cwp_idx(mi);
+        }
+        av2_convolve_2d_facade_compound_lbd(src,
+                                            pic->y_stride,
+                                            dst,
+                                            dst_stride,
+                                            bw,
+                                            bh,
+                                            (InterpFilter)mi->interp_fltr,
+                                            pos_x & SUBPEL_MASK,
+                                            pos_y & SUBPEL_MASK,
+                                            &conv_params);
+    }
 }
 
 static INLINE Mv SV1_clamp_mv_to_umv_border_sb(const MacroBlockD* xd, const Mv* src_mv, int32_t bw, int32_t bh,
@@ -1888,10 +1939,10 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
     // MDS0 builds the supported luma predictions at 8 bits, straight into cand_bf->pred
     if (ctx->luma_lbd_allowed && plane_from == AVM_PLANE_Y && plane_to == AVM_PLANE_Y && !ctx->mds_do_ifs &&
         inter_luma_lbd_supported(pcs->ppcs->av2_cm, xd)) {
-        build_inter_luma_lbd(xd,
-                             get_ref_pic8_buffer(pcs, cand->block_mi.ref_frame[0]),
-                             cand_bf->pred->y_buffer,
-                             cand_bf->pred->y_stride);
+        PictureBufferDesc* const ref_pic8[2] = {
+            get_ref_pic8_buffer(pcs, cand->block_mi.ref_frame[0]),
+            has_second_ref(xd->mi[0]) ? get_ref_pic8_buffer(pcs, cand->block_mi.ref_frame[1]) : NULL};
+        build_inter_luma_lbd(xd, ref_pic8, cand_bf->pred->y_buffer, cand_bf->pred->y_stride);
         ctx->luma_lbd_used      = true;
         cand->mbmi.bawp_flag[0] = xd->mi[0]->bawp_flag[0];
         cand->mbmi.bawp_flag[1] = xd->mi[0]->bawp_flag[1];
