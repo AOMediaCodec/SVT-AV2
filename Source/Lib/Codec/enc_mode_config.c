@@ -3963,9 +3963,9 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level, uint8_t
         wm_ctrls->six_param_warp_delta                 = 1;
         wm_ctrls->fast_warp_delta_decoupled_search     = 0;
         wm_ctrls->early_term_warp_delta_refine_th_perc = 95;
-        wm_ctrls->six_param_winner_min_pyr             = 0;
-        wm_ctrls->four_param_winner_min_pyr            = 0;
-        wm_ctrls->max_winner_cands                     = 0;
+        wm_ctrls->six_param_winner_min_pyr             = 1;
+        wm_ctrls->four_param_winner_min_pyr            = 1;
+        wm_ctrls->max_winner_cands                     = 2;
         wm_ctrls->prune_warp_delta_by_ref_idx          = 1;
         wm_ctrls->refine_early_term                    = 1;
         break;
@@ -3983,9 +3983,9 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level, uint8_t
         wm_ctrls->six_param_warp_delta                 = 1;
         wm_ctrls->fast_warp_delta_decoupled_search     = 0;
         wm_ctrls->early_term_warp_delta_refine_th_perc = 95;
-        wm_ctrls->six_param_winner_min_pyr             = 3;
-        wm_ctrls->four_param_winner_min_pyr            = 4;
-        wm_ctrls->max_winner_cands                     = 6;
+        wm_ctrls->six_param_winner_min_pyr             = 1;
+        wm_ctrls->four_param_winner_min_pyr            = 1;
+        wm_ctrls->max_winner_cands                     = 2;
         wm_ctrls->prune_warp_delta_by_ref_idx          = 1;
         wm_ctrls->refine_early_term                    = 1;
         break;
@@ -4003,9 +4003,9 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level, uint8_t
         wm_ctrls->six_param_warp_delta                 = 1;
         wm_ctrls->fast_warp_delta_decoupled_search     = 0;
         wm_ctrls->early_term_warp_delta_refine_th_perc = 95;
-        wm_ctrls->six_param_winner_min_pyr             = 3;
-        wm_ctrls->four_param_winner_min_pyr            = 4;
-        wm_ctrls->max_winner_cands                     = 6;
+        wm_ctrls->six_param_winner_min_pyr             = 1;
+        wm_ctrls->four_param_winner_min_pyr            = 1;
+        wm_ctrls->max_winner_cands                     = 2;
         wm_ctrls->prune_warp_delta_by_ref_idx          = 1;
         wm_ctrls->refine_early_term                    = 1;
         break;
@@ -4023,9 +4023,9 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level, uint8_t
         wm_ctrls->six_param_warp_delta                 = 0;
         wm_ctrls->fast_warp_delta_decoupled_search     = 0;
         wm_ctrls->early_term_warp_delta_refine_th_perc = 95;
-        wm_ctrls->six_param_winner_min_pyr             = 0;
-        wm_ctrls->four_param_winner_min_pyr            = 0;
-        wm_ctrls->max_winner_cands                     = 0;
+        wm_ctrls->six_param_winner_min_pyr             = 1;
+        wm_ctrls->four_param_winner_min_pyr            = 1;
+        wm_ctrls->max_winner_cands                     = 2;
         wm_ctrls->prune_warp_delta_by_ref_idx          = 1;
         wm_ctrls->refine_early_term                    = 1;
         break;
@@ -4043,9 +4043,9 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level, uint8_t
         wm_ctrls->six_param_warp_delta                 = 0;
         wm_ctrls->fast_warp_delta_decoupled_search     = 0;
         wm_ctrls->early_term_warp_delta_refine_th_perc = 95;
-        wm_ctrls->six_param_winner_min_pyr             = 0;
-        wm_ctrls->four_param_winner_min_pyr            = 0;
-        wm_ctrls->max_winner_cands                     = 0;
+        wm_ctrls->six_param_winner_min_pyr             = 1;
+        wm_ctrls->four_param_winner_min_pyr            = 1;
+        wm_ctrls->max_winner_cands                     = 2;
         wm_ctrls->prune_warp_delta_by_ref_idx          = 1;
         wm_ctrls->refine_early_term                    = 1;
         break;
@@ -4063,9 +4063,9 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level, uint8_t
         wm_ctrls->six_param_warp_delta                 = 0;
         wm_ctrls->fast_warp_delta_decoupled_search     = 0;
         wm_ctrls->early_term_warp_delta_refine_th_perc = 95;
-        wm_ctrls->six_param_winner_min_pyr             = 0;
-        wm_ctrls->four_param_winner_min_pyr            = 0;
-        wm_ctrls->max_winner_cands                     = 0;
+        wm_ctrls->six_param_winner_min_pyr             = 1;
+        wm_ctrls->four_param_winner_min_pyr            = 1;
+        wm_ctrls->max_winner_cands                     = 2;
         wm_ctrls->prune_warp_delta_by_ref_idx          = 1;
         wm_ctrls->refine_early_term                    = 1;
         break;
@@ -5476,18 +5476,18 @@ void svt_aom_sig_deriv_enc_dec_common(SequenceControlSet* scs, PictureControlSet
     }
 }
 
-int get_partition_level_default(EncMode enc_mode) {
+int get_partition_level_default(EncMode enc_mode, ResolutionRange input_resolution) {
     int part_level = 0;
     if (enc_mode <= ENC_MR) {
         part_level = 2;
     } else if (enc_mode <= ENC_M0) {
-        part_level = 3;
+        part_level = input_resolution <= INPUT_SIZE_240p_RANGE ? 3 : 4;
     } else if (enc_mode <= ENC_M1) {
-        part_level = 4;
-    } else if (enc_mode <= ENC_M3) {
         part_level = 5;
-    } else if (enc_mode <= ENC_M5) {
+    } else if (enc_mode <= ENC_M3) {
         part_level = 6;
+    } else if (enc_mode <= ENC_M5) {
+        part_level = 7;
     } else {
         part_level = 0;
     }
@@ -5501,7 +5501,7 @@ int get_partition_level_rtc(EncMode enc_mode) {
     } else if (enc_mode <= ENC_M0) {
         part_level = 3;
     } else if (enc_mode <= ENC_M5) {
-        part_level = 4;
+        part_level = 5;
     } else {
         part_level = 0;
     }
@@ -5515,7 +5515,7 @@ int get_partition_level_allintra(EncMode enc_mode) {
     } else if (enc_mode <= ENC_M0) {
         part_level = 3;
     } else if (enc_mode <= ENC_M5) {
-        part_level = 4;
+        part_level = 5;
     } else {
         part_level = 0;
     }
@@ -5654,6 +5654,38 @@ void set_partition_ctrls(const PictureControlSet* pcs, PartitionCtrls* ctrls, ui
         ctrls->skip_breakout_split             = 0;
         break;
     case 4:
+        ctrls->use_sq_only                     = 0;
+        ctrls->enable_3way_parts               = 1;
+        ctrls->enable_4way_parts               = 0;
+        ctrls->enable_4xN_blocks               = 1;
+        ctrls->max_pb_aspect_ratio             = 8;
+        ctrls->bslice_4xN_level                = 1;
+        ctrls->current_depth_split_cost_th     = 60;
+        ctrls->current_depth_early_exit_th     = 0;
+        ctrls->parent_depth_split_cost_th      = 110;
+        ctrls->parent_depth_early_exit_th      = 0;
+        ctrls->H_vs_V_split_rate_th            = 16;
+        ctrls->ext_part_rate_th                = 10;
+        ctrls->prune_ext_part_none             = 1;
+        ctrls->prune_part_4b_with_part_4a      = 1;
+        ctrls->prune_4b_cost_th                = 60;
+        ctrls->prune_part_4_with_part_3        = 1;
+        ctrls->uneven_4way_recur_depth_level   = 1;
+        ctrls->skip_4way_top_layer             = 1;
+        ctrls->prune_4way_with_boundary        = 1;
+        ctrls->reuse_prev_partition            = 1;
+        ctrls->adaptive_partition_search_order = 1;
+        ctrls->prune_ext_part_rect             = 0;
+        ctrls->ext_recur_depth_level           = 1;
+        ctrls->dist_exit_th                    = 150;
+        ctrls->rate_exit_th                    = 2500;
+        ctrls->use_split_only                  = 1;
+        ctrls->part_rate_vs_none_rate_th       = 200;
+        ctrls->part_rate_vs_none_rate_th_tip   = 0;
+        ctrls->skip_breakout                   = 2;
+        ctrls->skip_breakout_split             = 0;
+        break;
+    case 5:
         ctrls->use_sq_only                   = 0;
         ctrls->enable_3way_parts             = 0;
         ctrls->enable_4way_parts             = 0;
@@ -5685,7 +5717,7 @@ void set_partition_ctrls(const PictureControlSet* pcs, PartitionCtrls* ctrls, ui
         ctrls->skip_breakout                   = 2;
         ctrls->skip_breakout_split             = 1;
         break;
-    case 5:
+    case 6:
         ctrls->use_sq_only                   = 0;
         ctrls->enable_3way_parts             = 0;
         ctrls->enable_4way_parts             = 0;
@@ -5717,7 +5749,7 @@ void set_partition_ctrls(const PictureControlSet* pcs, PartitionCtrls* ctrls, ui
         ctrls->skip_breakout                   = 2;
         ctrls->skip_breakout_split             = 1;
         break;
-    case 6:
+    case 7:
         ctrls->use_sq_only                   = 0;
         ctrls->enable_3way_parts             = 0;
         ctrls->enable_4way_parts             = 0;
@@ -5813,11 +5845,11 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
 
     PdPass pd_pass = ctx->pd_pass;
 
-    int part_level = get_partition_level_default(enc_mode);
+    int part_level = get_partition_level_default(enc_mode, ppcs->input_resolution);
 
     set_partition_ctrls(pcs,
                         &ctx->part_ctrls,
-                        pd_pass == PD_PASS_0 ? (part_level ? MAX(part_level, 6) : 0) : part_level,
+                        pd_pass == PD_PASS_0 ? (part_level ? MAX(part_level, 7) : 0) : part_level,
                         &pcs->scs->tip_ctrls);
     set_intra_uneven_4way_recur_depth(pcs, ctx);
     svt_aom_set_nic_controls(ctx, pd_pass == PD_PASS_0 ? 11 : pcs->nic_level);
@@ -5924,7 +5956,7 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
 
     set_partition_ctrls(pcs,
                         &ctx->part_ctrls,
-                        pd_pass == PD_PASS_0 ? (part_level ? MAX(part_level, 6) : 0) : part_level,
+                        pd_pass == PD_PASS_0 ? (part_level ? MAX(part_level, 7) : 0) : part_level,
                         &pcs->scs->tip_ctrls);
     set_intra_uneven_4way_recur_depth(pcs, ctx);
     svt_aom_set_nic_controls(ctx, pd_pass == PD_PASS_0 ? 11 : pcs->nic_level);
@@ -6028,7 +6060,7 @@ void svt_aom_sig_deriv_enc_dec_allintra(PictureControlSet* pcs, ModeDecisionCont
 
     set_partition_ctrls(pcs,
                         &ctx->part_ctrls,
-                        pd_pass == PD_PASS_0 ? (part_level ? MAX(part_level, 6) : 0) : part_level,
+                        pd_pass == PD_PASS_0 ? (part_level ? MAX(part_level, 7) : 0) : part_level,
                         &pcs->scs->tip_ctrls);
     set_intra_uneven_4way_recur_depth(pcs, ctx);
     ctx->max_refs = INTER_REFS_PER_FRAME;
