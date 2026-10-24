@@ -1371,6 +1371,66 @@ void av2_convolve_2d_facade_single_lbd(const uint8_t* src, int src_stride, uint8
     }
 }
 
+void av2_convolve_2d_facade_compound_lbd(const uint8_t* src, int src_stride, uint8_t* dst, int dst_stride, int w, int h,
+                                         InterpFilter interp_filter, int subpel_x_qn, int subpel_y_qn,
+                                         const ConvolveParams* conv_params) {
+    // Filters with taps > 8 are only for encoder side use
+    assert(interp_filter <= BILINEAR);
+    assert(conv_params->is_compound);
+    const SV1_InterpFilterParams filter_params_x = av1_get_interp_filter_params_with_block_size(interp_filter, w);
+    const SV1_InterpFilterParams filter_params_y = av1_get_interp_filter_params_with_block_size(interp_filter, h);
+    const bool                   need_x          = subpel_x_qn != 0;
+    const bool                   need_y          = subpel_y_qn != 0;
+    const AomConvolveFn          convolve        = !need_x && !need_y ? svt_av2_jnt_convolve_2d_copy
+        : !need_y                                                     ? svt_av2_jnt_convolve_x
+        : !need_x                                                     ? svt_av2_jnt_convolve_y
+                                                                      : svt_av2_jnt_convolve_2d;
+    // The kernels take the weighted average from use_jnt_comp_avg, the AVM ones from is_uneven_wtd_comp_avg()
+    ConvolveParams params   = *conv_params;
+    params.use_jnt_comp_avg = params.do_average &&
+        (params.fwd_offset != (1 << (DIST_PRECISION_BITS - 1)) ||
+         params.bck_offset != (1 << (DIST_PRECISION_BITS - 1)));
+    // The SIMD kernels cover up to 128 columns: wider blocks are built in 128-column halves
+    const int step = AOMMIN(w, 128);
+    for (int x = 0; x < w; x += step) {
+        params.dst = conv_params->dst + x;
+        convolve(src + x,
+                 src_stride,
+                 dst + x,
+                 dst_stride,
+                 step,
+                 h,
+                 &filter_params_x,
+                 &filter_params_y,
+                 subpel_x_qn,
+                 subpel_y_qn,
+                 &params);
+    }
+}
+
+void av2_blend_a64_d16_mask_lbd(uint8_t* dst, uint32_t dst_stride, const CONV_BUF_TYPE* src0, uint32_t src0_stride,
+                                const CONV_BUF_TYPE* src1, uint32_t src1_stride, const uint8_t* mask,
+                                uint32_t mask_stride, int w, int h, const ConvolveParams* conv_params) {
+    ConvolveParams params = *conv_params;
+    // The SIMD kernels cover up to 128 columns: wider blocks are blended in 128-column halves
+    const int step = AOMMIN(w, 128);
+    for (int x = 0; x < w; x += step) {
+        svt_aom_lowbd_blend_a64_d16_mask(dst + x,
+                                         dst_stride,
+                                         src0 + x,
+                                         src0_stride,
+                                         src1 + x,
+                                         src1_stride,
+                                         mask + x,
+                                         mask_stride,
+                                         step,
+                                         h,
+                                         0,
+                                         0,
+                                         &params);
+    }
+}
+
 void svt_highbd_inter_predictor(const uint16_t* src, int32_t src_stride, uint16_t* dst, int32_t dst_stride,
                                 const SV1_SubpelParams* subpel_params, const ScaleFactors* sf, int32_t w, int32_t h,
                                 ConvolveParams* conv_params, InterpFilters interp_filters, int32_t is_intrabc,
