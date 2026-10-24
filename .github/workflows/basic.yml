@@ -211,6 +211,8 @@ jobs:
           chmod +x Bin/Release/SvtAv2EncApp
           ./Bin/Release/SvtAv2EncApp --preset 2 -i akiyo_cif.y4m -n 17 -b test-pr-Linux-Release-8bit-m2.ivf
           ./Bin/Release/SvtAv2EncApp --preset 8 -i akiyo_cif.y4m -n 120 -b test-pr-Linux-Release-8bit-m8.ivf
+          ./Bin/Release/SvtAv2EncApp --preset 2 --tune 5 -i akiyo_cif.y4m -n 17 -b test-pr-Linux-Release-8bit-m2-tune5.ivf
+          ./Bin/Release/SvtAv2EncApp --preset 8 --tune 5 -i akiyo_cif.y4m -n 120 -b test-pr-Linux-Release-8bit-m8-tune5.ivf
           # 10-bit encoding disabled: AV2 macros do not yet support 10-bit
       - name: Restore AVM decoder cache
         id: avm-cache
@@ -242,7 +244,8 @@ jobs:
       - name: Decode bitstreams with AVM
         run: |
           chmod +x avm/install/avmdec
-          for bitstream in test-pr-Linux-Release-8bit-m2.ivf test-pr-Linux-Release-8bit-m8.ivf; do
+          for bitstream in test-pr-Linux-Release-8bit-m2.ivf test-pr-Linux-Release-8bit-m8.ivf \
+            test-pr-Linux-Release-8bit-m2-tune5.ivf test-pr-Linux-Release-8bit-m8-tune5.ivf; do
             echo "Decoding ${bitstream} ..."
             ./avm/install/avmdec --summary -o "${bitstream%.ivf}.dec.y4m" "${bitstream}"
           done
@@ -361,8 +364,10 @@ jobs:
           ff_in="-f rawvideo -pix_fmt yuv420p -s 352x288 -r 30 -i input.yuv"
           ./ffmpeg/ffmpeg -hide_banner -y $ff_in -c:v libsvtav1 -preset 10 svtav1.ivf
           ./ffmpeg/ffmpeg -hide_banner -y $ff_in -c:v libsvtav2 -preset 10 -svtav2-params lp=1 svtav2.ivf
+          ./ffmpeg/ffmpeg -hide_banner -y $ff_in -c:v libsvtav2 -preset 10 -svtav2-params tune=5:lp=1 svtav2-tune5.ivf
           test "$(./ffmpeg/ffprobe -v error -show_entries stream=codec_name -of csv=p=0 svtav1.ivf)" = av1
           test "$(./ffmpeg/ffprobe -v error -show_entries stream=codec_name -of csv=p=0 svtav2.ivf)" = av2
+          test "$(./ffmpeg/ffprobe -v error -show_entries stream=codec_name -of csv=p=0 svtav2-tune5.ivf)" = av2
       - name: Compare libsvtav2 with SvtAv2EncApp
         run: |
           # The same input and settings must produce the same bitstream. Encode
@@ -406,10 +411,12 @@ jobs:
           chmod +x avm/install/avmdec
           # AV2 implicit output frames carry no coded data, so check that every
           # input frame comes out of the decoder, not just one per packet.
-          ./avm/install/avmdec --summary -o svtav2.dec.y4m svtav2.ivf
-          frames=$(./ffmpeg/ffprobe -v error -count_frames -show_entries stream=nb_read_frames -of csv=p=0 \
-            svtav2.dec.y4m)
-          test "$frames" = 30
+          for bitstream in svtav2.ivf svtav2-tune5.ivf; do
+            ./avm/install/avmdec --summary -o "${bitstream%.ivf}.dec.y4m" "${bitstream}"
+            frames=$(./ffmpeg/ffprobe -v error -count_frames -show_entries stream=nb_read_frames -of csv=p=0 \
+              "${bitstream%.ivf}.dec.y4m")
+            test "$frames" = 30
+          done
 
   # Build the target/default branch to enable bitstream regression detection.
   # Skipped when pushing directly to the default branch (nothing to compare against).
@@ -607,6 +614,8 @@ jobs:
           chmod +x Bin/Release/SvtAv2EncApp
           ./Bin/Release/SvtAv2EncApp --preset 2 -i akiyo_cif.y4m -n 17 -b test-pr-Darwin-Release-8bit-m2.ivf
           ./Bin/Release/SvtAv2EncApp --preset 8 -i akiyo_cif.y4m -n 120 -b test-pr-Darwin-Release-8bit-m8.ivf
+          ./Bin/Release/SvtAv2EncApp --preset 2 --tune 5 -i akiyo_cif.y4m -n 17 -b test-pr-Darwin-Release-8bit-m2-tune5.ivf
+          ./Bin/Release/SvtAv2EncApp --preset 8 --tune 5 -i akiyo_cif.y4m -n 120 -b test-pr-Darwin-Release-8bit-m8-tune5.ivf
           # 10-bit encoding disabled: AV2 macros do not yet support 10-bit
       - name: Restore AVM decoder cache
         id: avm-cache
@@ -637,7 +646,8 @@ jobs:
       - name: Decode bitstreams with AVM
         run: |
           chmod +x avm/install/avmdec
-          for bitstream in test-pr-Darwin-Release-8bit-m2.ivf test-pr-Darwin-Release-8bit-m8.ivf; do
+          for bitstream in test-pr-Darwin-Release-8bit-m2.ivf test-pr-Darwin-Release-8bit-m8.ivf \
+            test-pr-Darwin-Release-8bit-m2-tune5.ivf test-pr-Darwin-Release-8bit-m8-tune5.ivf; do
             echo "Decoding ${bitstream} ..."
             ./avm/install/avmdec --summary -o "${bitstream%.ivf}.dec.y4m" "${bitstream}"
           done
@@ -730,6 +740,8 @@ jobs:
         run: |
           .\Bin\Release\SvtAv2EncApp.exe --preset 2 -i akiyo_cif.y4m -n 17 -b test-pr-Windows-Release-8bit-m2.ivf
           .\Bin\Release\SvtAv2EncApp.exe --preset 8 -i akiyo_cif.y4m -n 120 -b test-pr-Windows-Release-8bit-m8.ivf
+          .\Bin\Release\SvtAv2EncApp.exe --preset 2 --tune 5 -i akiyo_cif.y4m -n 17 -b test-pr-Windows-Release-8bit-m2-tune5.ivf
+          .\Bin\Release\SvtAv2EncApp.exe --preset 8 --tune 5 -i akiyo_cif.y4m -n 120 -b test-pr-Windows-Release-8bit-m8-tune5.ivf
       - name: Save akiyo input to home and cache
         if: always()
         run: |
@@ -777,7 +789,8 @@ jobs:
           key: ${{ steps.avm-cache.outputs.cache-primary-key }}
       - name: Decode bitstreams with AVM
         run: |
-          foreach ($bitstream in @("test-pr-Windows-Release-8bit-m2.ivf", "test-pr-Windows-Release-8bit-m8.ivf")) {
+          foreach ($bitstream in @("test-pr-Windows-Release-8bit-m2.ivf", "test-pr-Windows-Release-8bit-m8.ivf",
+                                 "test-pr-Windows-Release-8bit-m2-tune5.ivf", "test-pr-Windows-Release-8bit-m8-tune5.ivf")) {
             Write-Host "Decoding $bitstream ..."
             $output = $bitstream -replace '\.ivf$','.dec.y4m'
             .\avm\install\avmdec.exe --summary -o $output $bitstream
@@ -906,6 +919,8 @@ jobs:
         run: |
           .\Bin\Release\SvtAv2EncApp.exe --preset 2 -i akiyo_cif.y4m -n 17 -b test-pr-Windows-ucrt64-Release-8bit-m2.ivf
           .\Bin\Release\SvtAv2EncApp.exe --preset 8 -i akiyo_cif.y4m -n 120 -b test-pr-Windows-ucrt64-Release-8bit-m8.ivf
+          .\Bin\Release\SvtAv2EncApp.exe --preset 2 --tune 5 -i akiyo_cif.y4m -n 17 -b test-pr-Windows-ucrt64-Release-8bit-m2-tune5.ivf
+          .\Bin\Release\SvtAv2EncApp.exe --preset 8 --tune 5 -i akiyo_cif.y4m -n 120 -b test-pr-Windows-ucrt64-Release-8bit-m8-tune5.ivf
       - name: Save akiyo input to home and cache
         if: always()
         run: |
