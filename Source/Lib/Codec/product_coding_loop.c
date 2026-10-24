@@ -624,13 +624,13 @@ void fast_loop_core(ModeDecisionCandidateBuffer* cand_bf, PictureControlSet* pcs
     PictureBufferDesc*     pred        = cand_bf->pred;
     // Prediction
     ctx->uv_intra_comp_only     = false;
-    ctx->intra_luma_lbd_allowed = !ctx->hbd_md;
-    ctx->intra_luma_lbd_used    = false;
+    ctx->luma_lbd_allowed       = !ctx->hbd_md;
+    ctx->luma_lbd_used          = false;
     product_prediction_fun_table[SV1_is_inter_mode(cand->block_mi.mode) || cand->block_mi.use_intrabc](
         ctx->hbd_md, ctx, pcs, cand_bf);
-    ctx->intra_luma_lbd_allowed = false;
-    // An 8-bit luma intra prediction is only in cand_bf->pred; the full loop then rebuilds pred_buf16 from it
-    cand_bf->valid_luma_pred = !ctx->intra_luma_lbd_used;
+    ctx->luma_lbd_allowed = false;
+    // An 8-bit luma prediction is only in cand_bf->pred; the full loop then rebuilds pred_buf16 from it
+    cand_bf->valid_luma_pred = !ctx->luma_lbd_used;
 
     //if (ctx->mds0_use_hadamard_blk) {
     //    uint32_t satd           = hadamard_path(cand_bf, ctx, input_pic, loc);

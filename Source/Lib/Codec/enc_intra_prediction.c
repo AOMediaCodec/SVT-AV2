@@ -450,7 +450,7 @@ void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, M
     int32_t                   start_plane = (ctx->uv_intra_comp_only) ? 1 : 0;
     int32_t                   end_plane   = ctx->mds_do_chroma && xd->is_chroma_ref ? MAX_PLANES : 1;
     // MDS0 builds the supported luma modes at 8 bits, straight into cand_bf->pred.
-    const bool luma_lbd = ctx->intra_luma_lbd_allowed && start_plane == AVM_PLANE_Y &&
+    const bool luma_lbd = ctx->luma_lbd_allowed && start_plane == AVM_PLANE_Y &&
         !coding_block_disallows_tx_partitioning(ctx->blk_geom->bsize) &&
         !(end_plane > 1 && mbmi->uv_mode == UV_CFL_PRED) && av2_intra_lbd_supported(xd);
 
@@ -545,7 +545,7 @@ void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, M
             const int wtxb                                 = get_tx_partition_idx(xd->mi[0], AVM_PLANE_Y);
             cand_bf->cand->mbmi.is_wide_angle[0][wtxb]     = xd->mi[0]->is_wide_angle[0][wtxb];
             cand_bf->cand->mbmi.mapped_intra_mode[0][wtxb] = xd->mi[0]->mapped_intra_mode[0][wtxb];
-            ctx->intra_luma_lbd_used                       = true;
+            ctx->luma_lbd_used                             = true;
             continue;
         }
 
