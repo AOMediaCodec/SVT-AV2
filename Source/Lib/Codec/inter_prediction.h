@@ -164,6 +164,11 @@ extern aom_highbd_convolve_fn_t convolve_hbd[/*sub_x*/ 2][/*sub_y*/ 2][/*bi*/ 2]
 
 extern AomConvolveFn svt_aom_convolve[/*sub_x*/ 2][/*sub_y*/ 2][/*bi*/ 2];
 
+// 8-bit version of highbd_convolve_2d_facade_single() (avm_compat/av2/common/convolve2.c) for a single-reference
+// block with a switchable filter, with the same samples at bd = 8. subpel_{x, y}_qn are the 1/16-pel phases.
+void av2_convolve_2d_facade_single_lbd(const uint8_t* src, int src_stride, uint8_t* dst, int dst_stride, int w, int h,
+                                       InterpFilter interp_filter, int subpel_x_qn, int subpel_y_qn);
+
 int32_t svt_aom_get_wedge_bits_lookup(BLOCK_SIZE bsize);
 
 const uint8_t* svt_aom_get_contiguous_soft_mask(int wedge_index, int wedge_sign, BLOCK_SIZE bsize);
