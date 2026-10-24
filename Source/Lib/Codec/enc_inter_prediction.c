@@ -171,6 +171,57 @@ PictureBufferDesc* svt_aom_get_ref_pic16b_buffer(PictureControlSet* pcs, MvRefer
         ->reference_picture16b;
 }
 
+// The 8-bit reference picture of rf (reference_picture16b is its 16-bit copy)
+static PictureBufferDesc* get_ref_pic8_buffer(PictureControlSet* pcs, MvReferenceFrame rf) {
+    const uint8_t list_idx = get_list_idx(rf);
+    const uint8_t ref_idx  = get_ref_frame_idx(rf);
+    return ((ReferenceObject*)(pcs->ref_pic_ptr_array[AV1_TO_AV2_REF_IDX(list_idx, ref_idx)]->object_ptr))
+        ->reference_picture;
+}
+
+// Whether the luma inter prediction of xd->mi[0] has an 8-bit path (build_inter_luma_lbd()): a single-reference
+// translational block with a switchable filter and an unscaled reference, which av2_enc_build_inter_predictor()
+// builds with highbd_convolve_2d_facade_single() and no reference padding
+static bool inter_luma_lbd_supported(const AV2_COMMON* cm, const MACROBLOCKD* xd) {
+    const MB_MODE_INFO* mi = xd->mi[0];
+    if (is_intrabc_block(mi, xd->tree_type) || is_tip_ref_frame(mi->ref_frame[0]) || has_second_ref(mi)) {
+        return false;
+    }
+    if (mi->motion_mode != SIMPLE_TRANSLATION || is_interintra_pred(mi) || mi->bawp_flag[0] || mi->refinemv_flag ||
+        is_optflow_refinement_enabled(cm, xd, mi, AVM_PLANE_Y, 0)) {
+        return false;
+    }
+    if (is_global_mv_block(mi, xd->global_motion[mi->ref_frame[0]].wmtype) || mi->interp_fltr > BILINEAR) {
+        return false;
+    }
+    const struct scale_factors* sf = xd->block_ref_scale_factors[0];
+    return sf == NULL || !av2_is_scaled(sf);
+}
+
+// 8-bit version of the luma prediction av2_enc_build_inter_predictor() builds for an inter_luma_lbd_supported()
+// block, with the same samples at bd = 8 (av2_enc_calc_subpel_params() without reference padding, then
+// highbd_convolve_2d_facade_single())
+static void build_inter_luma_lbd(const MACROBLOCKD* xd, const PictureBufferDesc* ref_pic, uint8_t* dst,
+                                 int dst_stride) {
+    const MB_MODE_INFO* mi    = xd->mi[0];
+    const int           bw    = xd->plane[AVM_PLANE_Y].width;
+    const int           bh    = xd->plane[AVM_PLANE_Y].height;
+    const MV            mv    = convert_mv_to_1_16th_pel(&mi->mv[0].as_mv);
+    const MV            mv_q4 = clamp_mv_to_umv_border_sb(xd, &mv, bw, bh, 1 /* is_mv_1_16th_pel */, 0, 0);
+    const int           pos_x = ((xd->mi_col * MI_SIZE) << SUBPEL_BITS) + mv_q4.col;
+    const int           pos_y = ((xd->mi_row * MI_SIZE) << SUBPEL_BITS) + mv_q4.row;
+    const uint8_t*      src   = ref_pic->y_buffer + (pos_y >> SUBPEL_BITS) * ref_pic->y_stride + (pos_x >> SUBPEL_BITS);
+    av2_convolve_2d_facade_single_lbd(src,
+                                      ref_pic->y_stride,
+                                      dst,
+                                      dst_stride,
+                                      bw,
+                                      bh,
+                                      (InterpFilter)mi->interp_fltr,
+                                      pos_x & SUBPEL_MASK,
+                                      pos_y & SUBPEL_MASK);
+}
+
 static INLINE Mv SV1_clamp_mv_to_umv_border_sb(const MacroBlockD* xd, const Mv* src_mv, int32_t bw, int32_t bh,
                                                int32_t ss_x, int32_t ss_y) {
     // If the MV points so far into the UMV border that no visible pixels
@@ -1832,6 +1883,19 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
 
     if (is_interintra_pred(xd->mi[0])) {
         svt_av2_copy_interintra_neighbors(ctx, pcs->ppcs->av2_cm, xd);
+    }
+
+    // MDS0 builds the supported luma predictions at 8 bits, straight into cand_bf->pred
+    if (ctx->luma_lbd_allowed && plane_from == AVM_PLANE_Y && plane_to == AVM_PLANE_Y && !ctx->mds_do_ifs &&
+        inter_luma_lbd_supported(pcs->ppcs->av2_cm, xd)) {
+        build_inter_luma_lbd(xd,
+                             get_ref_pic8_buffer(pcs, cand->block_mi.ref_frame[0]),
+                             cand_bf->pred->y_buffer,
+                             cand_bf->pred->y_stride);
+        ctx->luma_lbd_used      = true;
+        cand->mbmi.bawp_flag[0] = xd->mi[0]->bawp_flag[0];
+        cand->mbmi.bawp_flag[1] = xd->mi[0]->bawp_flag[1];
+        return SVT_ErrorNone;
     }
 
     // Interpolation filter search (AVM). Runs at the IFS MD stage on switchable frames.
