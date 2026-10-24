@@ -22,6 +22,7 @@ target_sources(
   PUBLIC convolve_neon_i8mm.c
   PUBLIC convolve_scale_neon_i8mm.c
   PUBLIC jnt_convolve_neon_i8mm.c
+  PUBLIC temporal_filtering_neon_i8mm.c
   PUBLIC warp_plane_neon_i8mm.c)
 
 target_include_directories(

@@ -67,6 +67,12 @@
 #define SET_FUNCTION_NEON_DOTPROD(ptr, neon_dotprod)
 #endif // HAVE_NEON_DOTPROD
 
+#if HAVE_NEON_I8MM
+#define SET_FUNCTION_NEON_I8MM(ptr, neon_i8mm) SET_FUNCTION(ptr, neon_i8mm, SVT_CPU_FLAGS_NEON_I8MM)
+#else
+#define SET_FUNCTION_NEON_I8MM(ptr, neon_i8mm)
+#endif // HAVE_NEON_I8MM
+
 #if HAVE_SVE
 #define SET_FUNCTION_SVE(ptr, sve) SET_FUNCTION(ptr, sve, SVT_CPU_FLAGS_SVE)
 #define SET_FUNCTION_NEOVERSE_V2(ptr, neoverse_v2) SET_FUNCTION(ptr, neoverse_v2, SVT_CPU_FLAGS_NEOVERSE_V2)
@@ -75,10 +81,11 @@
 #define SET_FUNCTION_NEOVERSE_V2(ptr, neoverse_v2)
 #endif // HAVE_SVE
 
-#define SET_FUNCTIONS_AARCH64(ptr, neon, neon_dotprod, sve, neoverse_v2) \
-    SET_FUNCTION(ptr, neon, SVT_CPU_FLAGS_NEON)                           \
-    SET_FUNCTION_NEON_DOTPROD(ptr, neon_dotprod)                         \
-    SET_FUNCTION_SVE(ptr, sve)                                           \
+#define SET_FUNCTIONS_AARCH64(ptr, neon, neon_dotprod, neon_i8mm, sve, neoverse_v2) \
+    SET_FUNCTION(ptr, neon, SVT_CPU_FLAGS_NEON)                                      \
+    SET_FUNCTION_NEON_DOTPROD(ptr, neon_dotprod)                                    \
+    SET_FUNCTION_NEON_I8MM(ptr, neon_i8mm)                                          \
+    SET_FUNCTION_SVE(ptr, sve)                                                      \
     SET_FUNCTION_NEOVERSE_V2(ptr, neoverse_v2)
 #endif
 
@@ -130,27 +137,27 @@
 #elif defined ARCH_AARCH64
 
 // general function dispatcher
-#define SET_FUNCTIONS(ptr, c, neon, neon_dotprod, sve, neoverse_v2)      \
-    do {                                                                 \
-        CHECK_PTR_IS_NOT_SET(ptr)                                        \
-        SET_FUNCTION_C(ptr, c)                                           \
-        SET_FUNCTIONS_AARCH64(ptr, neon, neon_dotprod, sve, neoverse_v2) \
-        CHECK_PTR_IS_SET(ptr)                                            \
+#define SET_FUNCTIONS(ptr, c, neon, neon_dotprod, neon_i8mm, sve, neoverse_v2)      \
+    do {                                                                            \
+        CHECK_PTR_IS_NOT_SET(ptr)                                                   \
+        SET_FUNCTION_C(ptr, c)                                                      \
+        SET_FUNCTIONS_AARCH64(ptr, neon, neon_dotprod, neon_i8mm, sve, neoverse_v2) \
+        CHECK_PTR_IS_SET(ptr)                                                       \
     } while (0)
 
 // special case when Neon optimization is available
 #if CONFIG_ARM_NEON_IS_GUARANTEED
 // when Neon is guaranteed to be available - we can skip C function assignment
 // and thus allow linker to strip C code from final binary to reduce size.
-#define SET_FUNCTIONS_NEON(ptr, c, neon, neon_dotprod, sve, neoverse_v2) \
-    do {                                                                 \
-        CHECK_PTR_IS_NOT_SET(ptr)                                        \
-        SET_FUNCTIONS_AARCH64(ptr, neon, neon_dotprod, sve, neoverse_v2) \
-        CHECK_PTR_IS_SET(ptr)                                            \
+#define SET_FUNCTIONS_NEON(ptr, c, neon, neon_dotprod, neon_i8mm, sve, neoverse_v2) \
+    do {                                                                            \
+        CHECK_PTR_IS_NOT_SET(ptr)                                                   \
+        SET_FUNCTIONS_AARCH64(ptr, neon, neon_dotprod, neon_i8mm, sve, neoverse_v2) \
+        CHECK_PTR_IS_SET(ptr)                                                       \
     } while (0)
 #else
-#define SET_FUNCTIONS_NEON(ptr, c, neon, neon_dotprod, sve, neoverse_v2) \
-    SET_FUNCTIONS(ptr, c, neon, neon_dotprod, sve, neoverse_v2)
+#define SET_FUNCTIONS_NEON(ptr, c, neon, neon_dotprod, neon_i8mm, sve, neoverse_v2) \
+    SET_FUNCTIONS(ptr, c, neon, neon_dotprod, neon_i8mm, sve, neoverse_v2)
 #endif
 #endif
 
@@ -179,11 +186,12 @@
 #define SET_AVX2_AVX512(ptr, c, avx2, avx512)                         SET_FUNCTIONS_AVX2(ptr, c, 0, 0, 0, 0, 0, 0, 0, 0, avx2, avx512)
 #define SET_SSE2_AVX2_AVX512(ptr, c, sse2, avx2, avx512)              SET_FUNCTIONS_AVX2(ptr, c, 0, 0, sse2, 0, 0, 0, 0, 0, avx2, avx512)
 #elif defined ARCH_AARCH64
-#define SET_NEON(ptr, c, neon)                                        SET_FUNCTIONS_NEON(ptr, c, neon, 0, 0, 0)
-#define SET_NEON_NEON_DOTPROD(ptr, c, neon, neon_dotprod)             SET_FUNCTIONS_NEON(ptr, c, neon, neon_dotprod, 0, 0)
-#define SET_NEON_NEON_DOTPROD_SVE_NEOVERSE_V2(ptr, c, neon, neon_dotprod, sve, neoverse_v2)    SET_FUNCTIONS_NEON(ptr, c, neon, neon_dotprod, sve, neoverse_v2)
-#define SET_NEON_NEON_DOTPROD_SVE(ptr, c, neon, neon_dotprod, sve)    SET_FUNCTIONS_NEON(ptr, c, neon, neon_dotprod, sve, 0)
-#define SET_NEON_SVE(ptr, c, neon, sve)                               SET_FUNCTIONS_NEON(ptr, c, neon, 0, sve, 0)
+#define SET_NEON(ptr, c, neon)                                        SET_FUNCTIONS_NEON(ptr, c, neon, 0, 0, 0, 0)
+#define SET_NEON_NEON_DOTPROD(ptr, c, neon, neon_dotprod)             SET_FUNCTIONS_NEON(ptr, c, neon, neon_dotprod, 0, 0, 0)
+#define SET_NEON_NEON_DOTPROD_NEON_I8MM(ptr, c, neon, neon_dotprod, neon_i8mm) SET_FUNCTIONS_NEON(ptr, c, neon, neon_dotprod, neon_i8mm, 0, 0)
+#define SET_NEON_NEON_DOTPROD_SVE_NEOVERSE_V2(ptr, c, neon, neon_dotprod, sve, neoverse_v2)    SET_FUNCTIONS_NEON(ptr, c, neon, neon_dotprod, 0, sve, neoverse_v2)
+#define SET_NEON_NEON_DOTPROD_SVE(ptr, c, neon, neon_dotprod, sve)    SET_FUNCTIONS_NEON(ptr, c, neon, neon_dotprod, 0, sve, 0)
+#define SET_NEON_SVE(ptr, c, neon, sve)                               SET_FUNCTIONS_NEON(ptr, c, neon, 0, 0, sve, 0)
 /* The Arm CRC32 extension is independent of Neon, so the C fallback is kept
  * even when Neon is guaranteed to be available. */
 #define SET_ARM_CRC32(ptr, c, crc32)       \
@@ -1173,12 +1181,12 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_NEON(svt_estimate_noise_highbd_fp16, svt_estimate_noise_highbd_fp16_c, svt_estimate_noise_highbd_fp16_neon);
 #endif
 #if CONFIG_ENABLE_VMAF
-    SET_ONLY_C(svt_vmaf_compute_avg_mad, svt_vmaf_compute_avg_mad_c);
-    SET_ONLY_C(svt_vmaf_apply_unsharp_row, svt_vmaf_apply_unsharp_row_c);
-    SET_ONLY_C(svt_vmaf_vpass_row, svt_vmaf_vpass_row_c);
-    SET_ONLY_C(svt_vmaf_compute_gradient_coherence, svt_vmaf_compute_gradient_coherence_c);
-    SET_ONLY_C(svt_vmaf_count_detail_le, svt_vmaf_count_detail_le_c);
-    SET_ONLY_C(svt_vmaf_hpass_row, svt_vmaf_hpass_row_c);
+    SET_NEON_NEON_DOTPROD_NEON_I8MM(svt_vmaf_compute_avg_mad, svt_vmaf_compute_avg_mad_c, svt_vmaf_compute_avg_mad_neon, svt_vmaf_compute_avg_mad_neon_dotprod, svt_vmaf_compute_avg_mad_neon_i8mm);
+    SET_NEON(svt_vmaf_apply_unsharp_row, svt_vmaf_apply_unsharp_row_c, svt_vmaf_apply_unsharp_row_neon);
+    SET_NEON(svt_vmaf_vpass_row, svt_vmaf_vpass_row_c, svt_vmaf_vpass_row_neon);
+    SET_NEON_NEON_DOTPROD_SVE(svt_vmaf_compute_gradient_coherence, svt_vmaf_compute_gradient_coherence_c, svt_vmaf_compute_gradient_coherence_neon, svt_vmaf_compute_gradient_coherence_neon_dotprod, svt_vmaf_compute_gradient_coherence_sve);
+    SET_NEON(svt_vmaf_count_detail_le, svt_vmaf_count_detail_le_c, svt_vmaf_count_detail_le_neon);
+    SET_NEON(svt_vmaf_hpass_row, svt_vmaf_hpass_row_c, svt_vmaf_hpass_row_neon);
 #endif
     SET_NEON(svt_copy_mi_map_grid, svt_copy_mi_map_grid_c, svt_copy_mi_map_grid_neon);
 #if CONFIG_ENABLE_FILM_GRAIN
