@@ -1120,6 +1120,8 @@ typedef struct ModeDecisionContext {
     AvmEobData         avm_eob;
     AvmBobData         avm_bob;
     AvmTxbCtxData      avm_txb_ctx;
+    uint32_t           avm_txb_dirty_y;
+    uint32_t           avm_txb_dirty_uv;
     // avm's per-4x4-unit entropy context (cul_level packed with the dc_sign bits) for the block just
     // encoded, captured from the ta[]/tl[] arrays that av2_set_txb_context() paints during
     // av2_encode_sb()/av2_encode_intra_block_plane()/av2_encode_intra_block_joint_uv().

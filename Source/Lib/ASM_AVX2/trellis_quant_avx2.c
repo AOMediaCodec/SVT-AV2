@@ -99,7 +99,7 @@ static AVM_FORCE_INLINE void decide_states_avx2_impl(
     // Calc rate-distortion costs for each pair of even/odd quant.
     // Separate candidates into even and odd quant decisions
     // Even indexes: { 0, 2, 5, 7 }. Odd: { 1, 3, 4, 6 }.
-    __m256i rates = _mm256_lddqu_si256((__m256i *)&rd->rate[8 * i]);
+    __m256i rates = _mm256_load_si256((__m256i *)&rd->rate[8 * i]);
     __m256i permute_mask = _mm256_lddqu_si256((__m256i *)kShuffle);
     __m256i rate02135746 = _mm256_permutevar8x32_epi32(rates, permute_mask);
     __m256i rate0257 = _mm256_unpacklo_epi32(rate02135746, c_zero);
@@ -115,7 +115,7 @@ static AVM_FORCE_INLINE void decide_states_avx2_impl(
 
     // Calc rd-cost for zero quant.
     __m256i ratezero = _mm256_castsi128_si256(
-        _mm_lddqu_si128((__m128i *)&rd->rate_zero[4 * i]));
+        _mm_load_si128((__m128i *)&rd->rate_zero[4 * i]));
     ratezero = _mm256_permute4x64_epi64(ratezero, 0x50);
     ratezero = _mm256_unpacklo_epi32(ratezero, c_zero);
     __m256i rdcostzero = _mm256_mul_epu32(c_rdmult, ratezero);

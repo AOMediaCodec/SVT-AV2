@@ -40,19 +40,30 @@ static AVM_INLINE void init_tcq_decision(tcq_node_t *decision) {
 // Initialize previous state storage to identity mapping.
 // As trellis decisions are made, magnitudes and
 // state transitions will be updated.
-static AVM_INLINE void init_tcq_ctx(struct tcq_ctx_t *tcq_ctx) {
+static AVM_INLINE void init_tcq_ctx(struct tcq_ctx_t *tcq_ctx,
+                                    const tcq_param_t *p, int si) {
+  int blk_pos = p->scan[si];
+  TX_SIZE tx_size = p->tx_size;
+  const int bwl = get_txb_bwl(tx_size);
+  const int row = blk_pos >> bwl;
+  const int col = blk_pos - (row << bwl);
+
+  int diag = AVMMIN(row + col, MAX_DIAG) + 2;
+  int ctx_array_size = diag << TCQ_N_STATES_LOG;
+
   static const int8_t init_st[4][TCQ_MAX_STATES] = {
     { 0, 1, 2, 3, 4, 5, 6, 7 },
     { 0, 1, 2, 3, 4, 5, 6, 7 },
     { 0, 1, 2, 3, 4, 5, 6, 7 },
     { 0, 1, 2, 3, 4, 5, 6, 7 },
   };
-  memset(&tcq_ctx->mag_base, 0, sizeof(tcq_ctx->mag_base));
-  memset(&tcq_ctx->mag_mid, 0, sizeof(tcq_ctx->mag_mid));
-  memset(&tcq_ctx->ctx, 0, sizeof(tcq_ctx->ctx));
-  memset(&tcq_ctx->lev_new, 0, sizeof(tcq_ctx->lev_new));
-  int n_elem = sizeof(tcq_ctx->prev_st) / sizeof(tcq_ctx->prev_st[0]);
-  for (int i = 0; i < n_elem; i += 4) {
+
+  memset(&tcq_ctx->mag_base, 0, ctx_array_size);
+  memset(&tcq_ctx->mag_mid, 0, ctx_array_size);
+  memset(&tcq_ctx->ctx, 0, ctx_array_size);
+  memset(&tcq_ctx->lev_new, 0, ctx_array_size);
+
+  for (int i = 0; i < diag; i += 4) {
     memcpy(tcq_ctx->prev_st[i], init_st, sizeof(init_st));
   }
 }
@@ -1108,7 +1119,7 @@ int av2_trellis_quant(const AV2_COMMON *cm, MACROBLOCK *x, int plane,
 
   // Buffers for diagonal contexts.
   tcq_ctx_t tcq_ctx;
-  init_tcq_ctx(&tcq_ctx);
+  init_tcq_ctx(&tcq_ctx, &param, first_scan_pos);
 
   // Process the first position
   trellis_first_pos(&param, first_scan_pos, &tcq_ctx, trellis);

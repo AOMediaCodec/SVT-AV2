@@ -36,6 +36,7 @@
 #include "recon_intra.h"
 #include "entropy_coding.h"
 #include "adaptive_mv_pred.h"
+#include "avm_compat/av2/common/reconinter.h"
 
 static SvtErrorType ec_rtime_alloc_color_index_map(EcBlkStruct* md_blk_arr_nsq, int num_pix) {
     SVT_MALLOC_ARRAY(md_blk_arr_nsq->color_index_map, num_pix);
@@ -655,6 +656,16 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
         }
         pcs->sb_min_sq_size[sb_index] = MIN(blk_geom->sq_size, pcs->sb_min_sq_size[sb_index]);
         pcs->sb_max_sq_size[sb_index] = MAX(blk_geom->sq_size, pcs->sb_max_sq_size[sb_index]);
+    }
+    if (pcs->prune_bawp_by_gop_usage && !frame_is_intra_only(cm) && !chroma_tree &&
+        is_inter_block(&blk_ptr->mbmi, md_ctx->av2x->e_mbd.tree_type) &&
+        !is_intrabc_block(&blk_ptr->mbmi, md_ctx->av2x->e_mbd.tree_type) && cm->features.enable_bawp &&
+        av2_allow_bawp(cm, &blk_ptr->mbmi, mi_row, mi_col)) {
+        const uint64_t area = (block_size_wide[blk_bsize] * block_size_high[blk_bsize]) >> 4;
+        ctx->tot_bawp_eligible_area += area;
+        if (blk_ptr->mbmi.bawp_flag[0]) {
+            ctx->tot_bawp_used_area += area;
+        }
     }
     ctx->tot_total_rate += blk_ptr->total_rate;
 
