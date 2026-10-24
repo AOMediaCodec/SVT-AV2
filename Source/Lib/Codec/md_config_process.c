@@ -300,10 +300,12 @@ static void init_frame_rate_tables(PictureControlSet* pcs) {
 
 // Perform initializations needed for MD
 void mdc_init_qp_update(PictureControlSet* pcs) {
-    pcs->intra_coded_area = 0;
-    pcs->skip_coded_area  = 0;
-    pcs->hp_coded_area    = 0;
-    pcs->avg_cnt_zeromv   = 0;
+    pcs->intra_coded_area   = 0;
+    pcs->skip_coded_area    = 0;
+    pcs->hp_coded_area      = 0;
+    pcs->avg_cnt_zeromv     = 0;
+    pcs->bawp_eligible_area = 0;
+    pcs->bawp_used_area     = 0;
     svt_av2_qm_init(pcs->ppcs);
 
     // Initialize the frame rate estimation tables
@@ -341,6 +343,30 @@ SvtErrorType svt_aom_mode_decision_configuration_context_ctor(ThreadContext*   t
 }
 
 int32_t svt_aom_noise_log1p_fp16(int32_t noise_level_fp16);
+
+// avm should_prune_bawp_by_gop_usage(), with the GOP state taken from a reference of the same GOP
+static bool should_prune_bawp_by_gop_usage(PictureControlSet* pcs) {
+    const AV2_COMMON* const cm = pcs->ppcs->av2_cm;
+    if (frame_is_intra_only(cm) || pcs->temporal_layer_index == 0) {
+        pcs->bawp_gop_id = pcs->picture_number;
+        return false;
+    }
+    for (int r = 0; r < cm->ref_frames_info.num_total_refs; r++) {
+        const ReferenceObject* ref = (const ReferenceObject*)pcs->ref_pic_ptr_array[r]->object_ptr;
+        if (ref->bawp_gop_id > pcs->picture_number && (pcs->bawp_gop_id == 0 || ref->bawp_gop_usage[1] >= 0)) {
+            pcs->bawp_gop_id       = ref->bawp_gop_id;
+            pcs->bawp_gop_usage[0] = ref->bawp_gop_usage[0];
+            pcs->bawp_gop_usage[1] = ref->bawp_gop_usage[1];
+        }
+    }
+    if (pcs->temporal_layer_index < 2) {
+        return false;
+    }
+    if (pcs->bawp_gop_usage[0] < 0 || pcs->bawp_gop_usage[1] < 0) {
+        return false;
+    }
+    return pcs->bawp_gop_usage[0] + pcs->bawp_gop_usage[1] <= 1.0;
+}
 
 static void generate_ibc_data(PictureControlSet* pcs) {
     const int pic_width  = pcs->ppcs->aligned_width;
@@ -789,6 +815,11 @@ SvtErrorType svt_aom_mode_decision_configuration_kernel_iter(void* context) {
             svt_aom_sig_deriv_mode_decision_config_default(scs, pcs);
         }
 
+        pcs->bawp_gop_id       = 0;
+        pcs->bawp_gop_usage[0] = pcs->bawp_gop_usage[1] = -1.0;
+        if (pcs->prune_bawp_by_gop_usage && should_prune_bawp_by_gop_usage(pcs)) {
+            pcs->ppcs->av2_cm->features.enable_bawp = 0;
+        }
         // Set the frame MV precision (the block MV precisions derive from it)
         if (pcs->slice_type != I_SLICE) {
             set_frame_mv_precision(scs, pcs);
@@ -806,10 +837,12 @@ SvtErrorType svt_aom_mode_decision_configuration_kernel_iter(void* context) {
 
         av2_enc_setup_tip_frame(pcs->ppcs->av2_cm, pcs->input_frame16bit);
 
-        pcs->intra_coded_area = 0;
-        pcs->skip_coded_area  = 0;
-        pcs->hp_coded_area    = 0;
-        pcs->avg_cnt_zeromv   = 0;
+        pcs->intra_coded_area   = 0;
+        pcs->skip_coded_area    = 0;
+        pcs->hp_coded_area      = 0;
+        pcs->avg_cnt_zeromv     = 0;
+        pcs->bawp_eligible_area = 0;
+        pcs->bawp_used_area     = 0;
         // Init block selection
         svt_av2_qm_init(pcs->ppcs);
         // Initialize the rate estimation tables for the frame

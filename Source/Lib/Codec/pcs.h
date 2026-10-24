@@ -233,6 +233,10 @@ typedef struct PictureControlSet {
     uint64_t          skip_coded_area;
     uint64_t          hp_coded_area;
     uint64_t          avg_cnt_zeromv;
+    uint64_t          bawp_eligible_area;
+    uint64_t          bawp_used_area;
+    uint64_t          bawp_gop_id;
+    double            bawp_gop_usage[2];
     uint32_t          tot_seg_searched_cdef;
     Handle            cdef_search_mutex;
 
@@ -344,6 +348,7 @@ typedef struct PictureControlSet {
     uint8_t wm_level; // warped motion level
     uint8_t cwp_level; // compound weighted prediction level
     uint8_t bawp_level;
+    bool    prune_bawp_by_gop_usage;
     uint8_t mrls_level; // Multi-line reference intra prediction level
     uint8_t intra_max_size_level; // 0: 64x64, 1: 256x256, 2: 128x128
     uint8_t dip_level; // Intra DIP level

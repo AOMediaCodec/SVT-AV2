@@ -34,6 +34,8 @@ typedef struct ReferenceObject {
     uint8_t            hp_coded_area;
     uint8_t            is_mfmv_used;
     uint8_t            tmp_layer_idx;
+    uint64_t           bawp_gop_id;
+    double             bawp_gop_usage[2];
     bool               is_scene_change;
     uint16_t           pic_avg_variance;
     AomFilmGrain       film_grain_params; //Film grain parameters for a reference frame

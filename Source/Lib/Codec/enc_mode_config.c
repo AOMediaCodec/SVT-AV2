@@ -3421,8 +3421,10 @@ void svt_aom_set_cwp_controls(ModeDecisionContext* ctx, uint8_t cwp_level) {
 
 uint8_t svt_aom_get_bawp_level_default(EncMode enc_mode) {
     uint8_t bawp_level = 0;
-    if (enc_mode <= ENC_M1) {
+    if (enc_mode <= ENC_MR) {
         bawp_level = 1;
+    } else if (enc_mode <= ENC_M1) {
+        bawp_level = 2;
     } else {
         bawp_level = 0;
     }
@@ -3452,6 +3454,27 @@ static void set_bawp_controls(ModeDecisionContext* ctx, uint8_t bawp_level) {
     case 1:
         bawp_ctrls->enabled   = 1;
         bawp_ctrls->uv_search = 1;
+        break;
+    case 2:
+        bawp_ctrls->enabled   = 1;
+        bawp_ctrls->uv_search = 1;
+        break;
+    default:
+        assert(0);
+        break;
+    }
+}
+
+static void set_bawp_pic_controls(PictureControlSet* pcs, uint8_t bawp_level) {
+    switch (bawp_level) {
+    case 0:
+        pcs->prune_bawp_by_gop_usage = 0;
+        break;
+    case 1:
+        pcs->prune_bawp_by_gop_usage = 0;
+        break;
+    case 2:
+        pcs->prune_bawp_by_gop_usage = 1;
         break;
     default:
         assert(0);
@@ -6483,6 +6506,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     }
     pcs->cwp_level  = svt_aom_get_cwp_level_default(enc_mode);
     pcs->bawp_level = svt_aom_get_bawp_level_default(enc_mode);
+    set_bawp_pic_controls(pcs, pcs->bawp_level);
     pcs->mrls_level = svt_aom_get_mrls_level_default(enc_mode);
     pcs->intra_max_size_level = svt_aom_get_intra_max_size_level(enc_mode, scs);
     pcs->dip_level  = svt_aom_get_intra_dip_level_default(enc_mode);
@@ -6827,6 +6851,7 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
 
     pcs->cwp_level  = svt_aom_get_cwp_level_rtc(enc_mode);
     pcs->bawp_level = svt_aom_get_bawp_level_rtc(enc_mode);
+    set_bawp_pic_controls(pcs, pcs->bawp_level);
     pcs->mrls_level = svt_aom_get_mrls_level_rtc(enc_mode);
     pcs->intra_max_size_level = svt_aom_get_intra_max_size_level(enc_mode, scs);
     pcs->dip_level  = svt_aom_get_intra_dip_level_rtc(enc_mode);
@@ -7067,6 +7092,7 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
 
     pcs->cwp_level     = svt_aom_get_cwp_level_allintra(enc_mode);
     pcs->bawp_level    = svt_aom_get_bawp_level_allintra(enc_mode);
+    set_bawp_pic_controls(pcs, pcs->bawp_level);
     pcs->mrls_level    = svt_aom_get_mrls_level_allintra(enc_mode);
     pcs->intra_max_size_level = svt_aom_get_intra_max_size_level(enc_mode, scs);
     pcs->dip_level     = svt_aom_get_intra_dip_level_allintra(enc_mode);

@@ -89,6 +89,14 @@ static void copy_statistics_to_ref_obj_ect(PictureControlSet* pcs) {
     //obj->avm_ref_buf.num_ref_frames = ppcs->av2_cm->ref_frames_info.num_total_refs;
     //obj->avm_ref_buf.mvs = obj->mvs;
 
+    if (pcs->prune_bawp_by_gop_usage && !frame_is_intra_only(ppcs->av2_cm) && pcs->temporal_layer_index <= 1) {
+        pcs->bawp_gop_usage[pcs->temporal_layer_index] = pcs->bawp_eligible_area > 0
+            ? (double)pcs->bawp_used_area / (double)pcs->bawp_eligible_area
+            : 0.0;
+    }
+    obj->bawp_gop_id       = pcs->bawp_gop_id;
+    obj->bawp_gop_usage[0] = pcs->bawp_gop_usage[0];
+    obj->bawp_gop_usage[1] = pcs->bawp_gop_usage[1];
     obj->intra_coded_area = (uint8_t)pcs->intra_coded_area;
     obj->skip_coded_area  = (uint8_t)pcs->skip_coded_area;
     obj->hp_coded_area    = (uint8_t)pcs->hp_coded_area;
