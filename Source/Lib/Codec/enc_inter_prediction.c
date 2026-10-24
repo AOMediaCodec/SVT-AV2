@@ -189,9 +189,10 @@ static void get_luma_ref_pos_lbd(const MACROBLOCKD* xd, int ref, int* pos_x, int
 }
 
 // Whether the luma inter prediction of xd->mi[0] has an 8-bit path (build_inter_luma_lbd()): a translational
-// single-reference or average / CWP compound block with a switchable filter and unscaled references, which
-// av2_enc_build_inter_predictor() builds with highbd_convolve_2d_facade_{single, compound}() and no reference
-// padding. A compound block whose border-aware blending takes the masked path is left out.
+// single-reference or average / CWP / wedge / difference-weighted compound block with a switchable filter and
+// unscaled references, which av2_enc_build_inter_predictor() builds with highbd_convolve_2d_facade_{single,
+// compound}() and no reference padding. An average compound block whose border-aware blending takes the masked path
+// is left out.
 static bool inter_luma_lbd_supported(const AV2_COMMON* cm, MACROBLOCKD* xd) {
     const MB_MODE_INFO* mi          = xd->mi[0];
     const int           is_compound = has_second_ref(mi);
@@ -202,7 +203,8 @@ static bool inter_luma_lbd_supported(const AV2_COMMON* cm, MACROBLOCKD* xd) {
         is_optflow_refinement_enabled(cm, xd, mi, AVM_PLANE_Y, 0) || mi->interp_fltr > BILINEAR) {
         return false;
     }
-    if (is_compound && mi->interinter_comp.type != COMPOUND_AVERAGE) {
+    if (is_compound && mi->interinter_comp.type != COMPOUND_AVERAGE &&
+        !is_masked_compound_type(mi->interinter_comp.type)) {
         return false;
     }
     for (int ref = 0; ref < 1 + is_compound; ++ref) {
@@ -231,6 +233,49 @@ static bool inter_luma_lbd_supported(const AV2_COMMON* cm, MACROBLOCKD* xd) {
     return true;
 }
 
+// The second reference of a wedge / difference-weighted compound block, as make_masked_inter_predictor(): its own
+// intermediate, blended with the one of the first reference (xd->tmp_conv_dst) through the mask. Not inlined: its
+// intermediate buffer would make every 8-bit inter prediction probe a 128 KB stack frame.
+static void NOINLINE build_masked_luma_lbd(MACROBLOCKD* xd, const uint8_t* src, int src_stride, int subpel_x_qn,
+                                           int subpel_y_qn, ConvolveParams* conv_params, uint8_t* dst, int dst_stride) {
+    const MB_MODE_INFO* mi = xd->mi[0];
+    const int           bw = xd->plane[AVM_PLANE_Y].width;
+    const int           bh = xd->plane[AVM_PLANE_Y].height;
+    DECLARE_ALIGNED(32, CONV_BUF_TYPE, tmp_buf16[MAX_SB_SQUARE]);
+    conv_params->do_average = 0;
+    conv_params->dst        = tmp_buf16;
+    conv_params->dst_stride = MAX_SB_SIZE;
+    av2_convolve_2d_facade_compound_lbd(
+        src, src_stride, dst, dst_stride, bw, bh, (InterpFilter)mi->interp_fltr, subpel_x_qn, subpel_y_qn, conv_params);
+    INTERINTER_COMPOUND_DATA comp_data = mi->interinter_comp;
+    comp_data.seg_mask                 = xd->seg_mask;
+    if (comp_data.type == COMPOUND_DIFFWTD) {
+        // The luma mask stays in xd->seg_mask for the chroma prediction
+        av2_build_compound_diffwtd_mask_d16(comp_data.seg_mask,
+                                            comp_data.mask_type,
+                                            xd->tmp_conv_dst,
+                                            MAX_SB_SIZE,
+                                            tmp_buf16,
+                                            MAX_SB_SIZE,
+                                            bh,
+                                            bw,
+                                            conv_params,
+                                            8);
+    }
+    const BLOCK_SIZE sb_type = mi->sb_type[PLANE_TYPE_Y];
+    av2_blend_a64_d16_mask_lbd(dst,
+                               dst_stride,
+                               xd->tmp_conv_dst,
+                               MAX_SB_SIZE,
+                               tmp_buf16,
+                               MAX_SB_SIZE,
+                               av2_get_compound_type_mask(&comp_data, sb_type),
+                               block_size_wide[sb_type],
+                               bw,
+                               bh,
+                               conv_params);
+}
+
 // 8-bit version of the luma prediction av2_enc_build_inter_predictor() builds for an inter_luma_lbd_supported()
 // block, with the same samples at bd = 8 (build_inter_predictors_8x8_and_bigger() without reference padding)
 static void build_inter_luma_lbd(MACROBLOCKD* xd, PictureBufferDesc* const ref_pic[2], uint8_t* dst, int dst_stride) {
@@ -238,6 +283,7 @@ static void build_inter_luma_lbd(MACROBLOCKD* xd, PictureBufferDesc* const ref_p
     const int           is_compound = has_second_ref(mi);
     const int           bw          = xd->plane[AVM_PLANE_Y].width;
     const int           bh          = xd->plane[AVM_PLANE_Y].height;
+    const int           is_masked   = is_compound && is_masked_compound_type(mi->interinter_comp.type);
     for (int ref = 0; ref < 1 + is_compound; ++ref) {
         int pos_x, pos_y;
         get_luma_ref_pos_lbd(xd, ref, &pos_x, &pos_y);
@@ -256,6 +302,11 @@ static void build_inter_luma_lbd(MACROBLOCKD* xd, PictureBufferDesc* const ref_p
             continue;
         }
         ConvolveParams conv_params = get_conv_params_no_round(ref, AVM_PLANE_Y, xd->tmp_conv_dst, MAX_SB_SIZE, 1, 8);
+        if (ref == 1 && is_masked) {
+            build_masked_luma_lbd(
+                xd, src, pic->y_stride, pos_x & SUBPEL_MASK, pos_y & SUBPEL_MASK, &conv_params, dst, dst_stride);
+            continue;
+        }
         if (ref == 1 && get_cwp_idx(mi) != CWP_EQUAL) {
             conv_params.fwd_offset = get_cwp_idx(mi);
             conv_params.bck_offset = (1 << CWP_WEIGHT_BITS) - get_cwp_idx(mi);
