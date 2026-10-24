@@ -30,18 +30,28 @@
 #include "pic_operators.h"
 #include "resize.h"
 #include "av1me.h"
+#include "enc_mode_config.h"
+#include "temporal_filtering.h"
 
 /**************************************
  * Context
  **************************************/
 typedef struct PictureAnalysisContext {
-    Fifo* resource_coordination_results_input_fifo_ptr;
-    Fifo* picture_analysis_results_output_fifo_ptr;
+    Fifo*    resource_coordination_results_input_fifo_ptr;
+    Fifo*    picture_analysis_results_output_fifo_ptr;
+    int16_t* vmaf_hring[5];
+    int      vmaf_padded_w;
+    uint8_t* vmaf_blur_plane;
+    int      vmaf_blur_pixels;
 } PictureAnalysisContext;
 
 static void picture_analysis_context_dctor(Ptr p) {
     ThreadContext*          thread_ctx = (ThreadContext*)p;
     PictureAnalysisContext* obj        = (PictureAnalysisContext*)thread_ctx->priv;
+    for (int i = 0; i < 5; i++) {
+        SVT_FREE_ARRAY(obj->vmaf_hring[i]);
+    }
+    SVT_FREE_ARRAY(obj->vmaf_blur_plane);
     SVT_FREE_ARRAY(obj);
 }
 
@@ -1342,6 +1352,297 @@ void svt_aom_pad_input_pictures(SequenceControlSet* scs, PictureBufferDesc* inpu
     }
 }
 
+#if CONFIG_ENABLE_VMAF
+/*********************************************************************************
+ *
+ * @brief
+ *  Determines the per-frame unsharp mask sharpening strength for TUNE_VMAF.
+ *
+ * @par Description:
+ *  The strength is assembled from independent signals, each isolated in its own
+ *  helper, then combined:
+ *
+ *  1. vmaf_get_spatial_amount: caps the amount by MAD tiers -- a low floor for
+ *     near-flat frames, then stepping up with activity toward the cap.
+ *
+ *  2. vmaf_get_qindex_amount: maps the base encoding qindex to a target amount -- full
+ *     strength at low qindex, easing down monotonically as qindex rises, then holding a
+ *     floor at higher qindex, since heavy compression masks fine detail regardless.
+ *
+ *  3. vmaf_get_coherence_factor: reduces the amount on low gradient-coherence
+ *     (noise/grain) frames, which cost the most PSNR per unit VMAF.
+ *
+ *  4. vmaf_compute_combined_amount: pulls the pieces together by blending the
+ *     per-qindex and spatial amounts; the coherence factor then scales the result.
+ *
+ ********************************************************************************/
+
+static float vmaf_get_spatial_amount(uint32_t avg_mad) {
+    if (avg_mad < 2) {
+        return 0.15f;
+    } else if (avg_mad < 5) {
+        return 0.22f;
+    } else if (avg_mad < 12) {
+        return 0.28f;
+    } else {
+        return 0.30f;
+    }
+}
+
+static float vmaf_get_qindex_amount(uint32_t qindex) {
+    // 8-bit qindex threshold, calibrated to SVT-AV1's tier at equal quality
+    if (qindex >= 138) {
+        return 0.3f;
+    }
+    return 0.5f - (qindex / 138.0f) * (0.5f - 0.3f);
+}
+
+static float vmaf_get_coherence_factor(float gcoh) {
+    if (gcoh < 0.40f) {
+        return 0.80f;
+    } else if (gcoh < 0.60f) {
+        return 0.9f;
+    } else {
+        return 1.0f;
+    }
+}
+
+static float vmaf_compute_combined_amount(PictureParentControlSet* pcs, uint32_t avg_mad, float gcoh) {
+    float per_qindex = vmaf_get_qindex_amount(
+        normalize_qindex_to_8bit(pcs->scs->static_config.qp, pcs->scs->static_config.encoder_bit_depth));
+    float spatial    = vmaf_get_spatial_amount(avg_mad);
+    float coh_factor = vmaf_get_coherence_factor(gcoh);
+
+    float combined_amount = (per_qindex + spatial) / 2.0f;
+    return combined_amount * coh_factor;
+}
+
+/*********************************************************************************
+ *
+ * @brief
+ *  Computes a per-frame noise gate multiplier that scales down the sharpening
+ *  amount on noisy frames so the unsharp mask does not amplify noise.
+ *
+ * @par Description:
+ *  Estimates the noise level of the luma plane using a Laplacian-based
+ *  estimator. The raw noise estimate is passed through a log1p compression
+ *  to reduce sensitivity to outliers, then mapped to a gate multiplier in
+ *  the range [gate_floor, 1.0]:
+ *
+ *    - Below gate_start : multiplier = 1.0  (no reduction, clean frame)
+ *    - Between gate_start and gate_end : multiplier decreases linearly
+ *    - Above gate_end   : multiplier = gate_floor (maximum reduction)
+ *
+ *  The resulting multiplier is applied directly to the sharpening amount,
+ *  so noisy frames receive proportionally less sharpening to prevent the
+ *  unsharp mask from amplifying noise instead of enhancing real detail.
+ *
+ ********************************************************************************/
+static float vmaf_get_noise_gate(PictureParentControlSet* pcs) {
+    PictureBufferDesc* pic = pcs->enhanced_pic;
+
+    const uint8_t* y          = pic->y_buffer;
+    int32_t        noise_fp16 = svt_estimate_noise_fp16(
+        y, (uint16_t)pic->width, (uint16_t)pic->height, (uint16_t)pic->y_stride);
+    if (noise_fp16 < 0) {
+        return 1.0f;
+    }
+
+    int32_t noise_log1p = svt_aom_noise_log1p_fp16(noise_fp16);
+
+    const int32_t gate_start = 40000;
+    const int32_t gate_end   = 80000;
+    const float   gate_floor = 0.3f;
+
+    if (noise_log1p <= gate_start) {
+        return 1.0f;
+    }
+    if (noise_log1p >= gate_end) {
+        return gate_floor;
+    }
+
+    float t = (float)(noise_log1p - gate_start) / (float)(gate_end - gate_start);
+    return 1.0f - t * (1.0f - gate_floor);
+}
+
+/*********************************************************************************
+ *
+ * @brief
+ *  Computes the per-frame delta clip: the cap on how far the unsharp mask may
+ *  push any single pixel, which limits ringing on strong edges.
+ *
+ * @par Description:
+ *  Starts from a qindex-based budget (higher qindex / lower bitrate frames tolerate a
+ *  larger delta) and then tightens it on busy frames, where strong edges
+ *  dominate and cost the most PSNR per unit of VMAF gain: it clips 4 below
+ *  qindex_clip on busy frames, and uses the full qindex_clip otherwise.
+ *
+ ********************************************************************************/
+static int32_t vmaf_get_delta_clip(int32_t qindex, int busy_frame) {
+    int32_t qindex_clip;
+    // 8-bit qindex thresholds, calibrated to SVT-AV1's tiers at equal quality
+    if (qindex <= 153) {
+        qindex_clip = 8;
+    } else if (qindex <= 169) {
+        qindex_clip = 9;
+    } else if (qindex <= 183) {
+        qindex_clip = 10;
+    } else {
+        qindex_clip = 12;
+    }
+
+    return busy_frame ? qindex_clip - 4 : qindex_clip;
+}
+
+/*********************************************************************************
+ *
+ * @brief
+ *  Applies a separable cascaded box blur to the luma plane to produce the
+ *  reference blur for the unsharp mask.
+ *
+ * @par Description:
+ *  Uses a separable box blur: instead of a full 2D kernel, the filter is split
+ *  into a horizontal pass that processes each row independently, followed by a
+ *  vertical pass over those outputs. Each direction runs two consecutive box
+ *  stages (steps_x = steps_y = 2); cascading two box filters approximates a
+ *  Gaussian while a running accumulator keeps the cost constant per pixel (no
+ *  multiplies). The horizontal pass stores uint32_t intermediates that the
+ *  vertical pass then smooths into the final blurred plane used by the unsharp
+ *  mask.
+ *
+ ********************************************************************************/
+static void vmaf_box_blur_frame(const uint8_t* luma_plane, int stride, uint8_t* blur_plane, int width, int height,
+                                int16_t* const hring[5]) {
+    const int steps_x = 2;
+    const int steps_y = 2;
+
+    int16_t* r[5] = {hring[0], hring[1], hring[2], hring[3], hring[4]};
+    for (int k = 0; k < 4; k++) {
+        int row = k - steps_y;
+        row     = row < 0 ? 0 : (row >= height ? height - 1 : row);
+        svt_vmaf_hpass_row(luma_plane + (size_t)row * stride, width, r[k]);
+    }
+
+    for (int m = 0; m < height; m++) {
+        int row = m + steps_y;
+        row     = row >= height ? height - 1 : row;
+        svt_vmaf_hpass_row(luma_plane + (size_t)row * stride, width, r[4]);
+
+        svt_vmaf_vpass_row(r[0], r[1], r[2], r[3], r[4], blur_plane + (size_t)m * width, width, steps_x);
+
+        int16_t* oldest = r[0];
+        r[0]            = r[1];
+        r[1]            = r[2];
+        r[2]            = r[3];
+        r[3]            = r[4];
+        r[4]            = oldest;
+    }
+}
+
+/*********************************************************************************
+ * Inspired by libaom's unsharp_rect() in av1/encoder/tune_vmaf.c
+ *
+ * @brief
+ *  Applies the unsharp mask to the full luma plane row by row.
+ *
+ * @par Description:
+ *  For each row, computes the detail signal as the difference between the
+ *  original and blurred luma, scales it by the sharpening amount, and adds it
+ *  back to the original. Before scaling, the per-pixel delta is clamped to
+ *  delta_clip to limit ringing and distortion on strong edges. The result is
+ *  written directly into the destination buffer.
+ *
+ ********************************************************************************/
+static void vmaf_unsharp_apply_frame(const uint8_t* src, const uint8_t* blur_plane, uint8_t* dst, int width, int height,
+                                     int stride, int sharp_amount, int32_t delta_clip) {
+    for (int y = 0; y < height; y++) {
+        svt_vmaf_apply_unsharp_row(
+            src + y * stride, blur_plane + y * width, dst + y * stride, width, sharp_amount, delta_clip);
+    }
+}
+
+/*********************************************************************************
+ *
+ * @brief
+ *  Entry point for the TUNE_VMAF luma preprocessing pipeline applied once
+ *  per input frame before encoding.
+ *
+ * @par Description:
+ *  Runs the full preprocessing sequence on the luma plane, all in place:
+ *    1. Computes the adaptive sharpening amount from the per-qindex, spatial-
+ *       activity and gradient-coherence signals, then scales it down with the
+ *       noise gate on noisy frames.
+ *    2. Blurs the luma with vmaf_box_blur_frame to build the low-pass
+ *       reference the unsharp mask needs.
+ *    3. Derives the per-pixel delta clip with vmaf_get_delta_clip, from the
+ *       qindex and how busy the frame is, to bound PSNR loss on strong edges.
+ *    4. Applies the unsharp mask with vmaf_unsharp_apply_frame, writing the
+ *       sharpened luma back over the source.
+ *
+ ********************************************************************************/
+static void vmaf_preprocess_frame(PictureAnalysisContext* pa_ctx, PictureParentControlSet* pcs) {
+    PictureBufferDesc* pic_ptr    = pcs->enhanced_pic;
+    const int            pic_width  = pic_ptr->width;
+    const int            pic_height = pic_ptr->height;
+    const int            y_stride   = pic_ptr->y_stride;
+
+    /* Step 1: compute the per-frame sharpening amount, then gate it down on noisy frames. */
+    uint32_t avg_mad      = svt_vmaf_compute_avg_mad(pic_ptr->y_buffer, pic_width, pic_height, y_stride);
+    float    gcoh         = svt_vmaf_compute_gradient_coherence(pic_ptr->y_buffer, pic_width, pic_height, y_stride);
+    int      sharp_amount = (int)(vmaf_compute_combined_amount(pcs, avg_mad, gcoh) * 32768.0f);
+    sharp_amount          = (int)(sharp_amount * vmaf_get_noise_gate(pcs));
+    pcs->vmaf_sharpening_amount = sharp_amount;
+
+    /* Step 2: build the low-pass reference by box-blurring the luma plane. */
+    const int padded_width = pic_width + 2 * 2; /* 2 * steps_x */
+    if (pa_ctx->vmaf_padded_w < padded_width) {
+        for (int i = 0; i < 5; i++) {
+            SVT_FREE_ARRAY(pa_ctx->vmaf_hring[i]);
+        }
+        pa_ctx->vmaf_padded_w = 0;
+        for (int i = 0; i < 5; i++) {
+            SVT_MALLOC_ARRAY_NO_CHECK(pa_ctx->vmaf_hring[i], padded_width);
+        }
+        if (!pa_ctx->vmaf_hring[0] || !pa_ctx->vmaf_hring[1] || !pa_ctx->vmaf_hring[2] || !pa_ctx->vmaf_hring[3] ||
+            !pa_ctx->vmaf_hring[4]) {
+            return;
+        }
+        pa_ctx->vmaf_padded_w = padded_width;
+    }
+
+    const int blur_pixels = pic_width * pic_height;
+    if (pa_ctx->vmaf_blur_pixels < blur_pixels) {
+        SVT_FREE_ARRAY(pa_ctx->vmaf_blur_plane);
+        pa_ctx->vmaf_blur_pixels = 0;
+        SVT_MALLOC_ARRAY_NO_CHECK(pa_ctx->vmaf_blur_plane, (size_t)blur_pixels);
+        if (!pa_ctx->vmaf_blur_plane) {
+            return;
+        }
+        pa_ctx->vmaf_blur_pixels = blur_pixels;
+    }
+
+    uint8_t* luma       = pic_ptr->y_buffer;
+    uint8_t* blur_plane = pa_ctx->vmaf_blur_plane;
+    vmaf_box_blur_frame(luma, y_stride, blur_plane, pic_width, pic_height, pa_ctx->vmaf_hring);
+
+    /* Step 3: flag busy frames (under 85% flat pixels) and derive the per-pixel delta clip. */
+    const int32_t  flat_detail_thr   = 12;
+    const uint32_t pixel_count       = (uint32_t)(pic_width * pic_height);
+    const uint32_t flat_pixel_target = pixel_count * 85 / 100;
+    const uint32_t flat_pixel_count  = svt_vmaf_count_detail_le(
+        luma, blur_plane, pic_width, pic_height, y_stride, flat_detail_thr);
+    const int is_busy_frame = (flat_pixel_count < flat_pixel_target);
+
+    const int32_t delta_clip = vmaf_get_delta_clip(
+        (int32_t)normalize_qindex_to_8bit(pcs->scs->static_config.qp, pcs->scs->static_config.encoder_bit_depth),
+        is_busy_frame);
+    pcs->vmaf_max_delta      = delta_clip;
+
+    /* Step 4: apply the unsharp mask in place, writing the sharpened luma back over the source. */
+    vmaf_unsharp_apply_frame(luma, blur_plane, luma, pic_width, pic_height, y_stride, sharp_amount, delta_clip);
+}
+#endif // CONFIG_ENABLE_VMAF
+
 /* Picture Analysis Kernel */
 
 /*********************************************************************************
@@ -1406,6 +1707,11 @@ SvtErrorType svt_aom_picture_analysis_kernel_iter(void* context) {
             SequenceControlSet* scs = pcs->scs;
             input_pic               = pcs->enhanced_pic;
             {
+                if (scs->static_config.tune == TUNE_VMAF) {
+#if CONFIG_ENABLE_VMAF
+                    vmaf_preprocess_frame(pa_ctx, pcs);
+#endif
+                }
                 // Padding for input pictures
                 svt_aom_pad_input_pictures(scs, input_pic);
 

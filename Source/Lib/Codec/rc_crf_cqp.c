@@ -17,6 +17,7 @@
 
 #include "rc_process.h"
 #include "rc_tables.h"
+#include "enc_mode_config.h"
 
 #define KB 400
 
@@ -789,6 +790,29 @@ void svt_av2_rc_calc_qindex_crf_cqp(PictureControlSet* pcs, SequenceControlSet* 
     // Calculate chroma delta q for Cb and Cr
     q_params->delta_q_dc[1] = q_params->delta_q_ac[1] = CLIP3(-64, 63, chroma_qindex - new_qindex);
     q_params->delta_q_dc[2] = q_params->delta_q_ac[2] = CLIP3(-64, 63, chroma_qindex - new_qindex);
+
+    // TUNE_VMAF chroma compensation. Currently a no-op: per-frame chroma delta q is not yet propagated to the
+    // bitstream (only base_q_idx is), so the output is unchanged. Kept for when chroma delta q signaling is enabled.
+    if (scs->static_config.tune == TUNE_VMAF) {
+        const int   cfg_offset         = SV1_frame_is_intra_only(ppcs)
+            ? scs->static_config.key_frame_chroma_qindex_offset
+            : scs->static_config.chroma_qindex_offsets[pcs->temporal_layer_index];
+        const int   base_chroma_offset = cfg_offset;
+        const float norm               = (float)ppcs->vmaf_sharpening_amount / 32768.0f;
+        // Constants from SVT-AV1; retune for SVT-AV2 once chroma delta q is signaled.
+        float qindex_scale = (float)normalize_qindex_to_8bit(new_qindex, scs->static_config.encoder_bit_depth) / 128.0f;
+        if (qindex_scale < 0.5f) {
+            qindex_scale = 0.5f;
+        }
+        if (qindex_scale > 2.0f) {
+            qindex_scale = 2.0f;
+        }
+        const int d             = base_chroma_offset - (int)(70.0f * qindex_scale * norm + 0.5f);
+        q_params->delta_q_dc[1] = (int8_t)CLIP3(-64, 63, d);
+        q_params->delta_q_ac[1] = (int8_t)CLIP3(-64, 63, d);
+        q_params->delta_q_dc[2] = (int8_t)CLIP3(-64, 63, d);
+        q_params->delta_q_ac[2] = (int8_t)CLIP3(-64, 63, d);
+    }
 
     q_params->base_q_idx = new_qindex;
 }

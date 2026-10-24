@@ -15,6 +15,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <assert.h>
+#include <math.h>
 #include "temporal_filtering.h"
 #include "compute_sad.h"
 #include "motion_estimation.h"
@@ -3602,6 +3603,120 @@ int32_t svt_estimate_noise_highbd_fp16_c(const uint16_t* src, int width, int hei
     return (int32_t)((sum * SQRT_PI_BY_2_FP16) / (6 * num));
 }
 #endif
+
+uint32_t svt_vmaf_compute_avg_mad_c(const uint8_t* src, int width, int height, int stride) {
+    uint64_t total_activity = 0;
+    int      block_count    = 0;
+    for (int by = 0; by + 8 <= height; by += 8) {
+        for (int bx = 0; bx + 8 <= width; bx += 8) {
+            uint32_t sum = 0;
+            for (int r = 0; r < 8; r++) {
+                for (int c = 0; c < 8; c++) {
+                    sum += src[(by + r) * stride + (bx + c)];
+                }
+            }
+            uint32_t mean = sum >> 6;
+            uint32_t mad  = 0;
+            for (int r = 0; r < 8; r++) {
+                for (int c = 0; c < 8; c++) {
+                    mad += (uint32_t)abs((int)src[(by + r) * stride + (bx + c)] - (int)mean);
+                }
+            }
+            total_activity += mad;
+            block_count++;
+        }
+    }
+    if (block_count == 0) {
+        return 0;
+    }
+    return (uint32_t)(total_activity / ((uint64_t)block_count * 64));
+}
+
+void svt_vmaf_apply_unsharp_row_c(const uint8_t* src, const uint8_t* blur, uint8_t* dst, int width, int amount,
+                                  int32_t max_delta) {
+    for (int j = 0; j < width; j++) {
+        int32_t detail = (int32_t)src[j] - (int32_t)blur[j];
+        detail         = detail > max_delta ? max_delta : detail < -max_delta ? -max_delta : detail;
+        int32_t result = (int32_t)src[j] + ((detail * amount) >> 15);
+        dst[j]         = (uint8_t)(result < 0 ? 0 : result > 255 ? 255 : result);
+    }
+}
+
+void svt_vmaf_vpass_row_c(const int16_t* r0, const int16_t* r1, const int16_t* r2, const int16_t* r3, const int16_t* r4,
+                          uint8_t* blur_row, int width, int steps_x) {
+    const int blur_start = 2 * steps_x;
+    for (int x = 0; x < width; x++) {
+        const int j = x + blur_start;
+        uint32_t  v = (uint32_t)r0[j] + (uint32_t)r4[j] + 4u * ((uint32_t)r1[j] + (uint32_t)r3[j]) +
+            6u * (uint32_t)r2[j];
+        blur_row[x] = (uint8_t)((v + 128u) >> 8);
+    }
+}
+
+float svt_vmaf_compute_gradient_coherence_c(const uint8_t* src, int width, int height, int stride) {
+    double weighted_coh = 0.0;
+    double weight_sum   = 0.0;
+    for (int by = 1; by < height - 1; by += 16) {
+        for (int bx = 1; bx < width - 1; bx += 16) {
+            int64_t sum_xx = 0, sum_yy = 0, sum_xy = 0;
+            int     y_end = (by + 16 < height - 1) ? by + 16 : height - 1;
+            int     x_end = (bx + 16 < width - 1) ? bx + 16 : width - 1;
+            for (int y = by; y < y_end; y++) {
+                const uint8_t* row  = src + y * stride;
+                const uint8_t* up   = src + (y - 1) * stride;
+                const uint8_t* down = src + (y + 1) * stride;
+                for (int x = bx; x < x_end; x++) {
+                    int32_t grad_x = (int32_t)row[x + 1] - (int32_t)row[x - 1];
+                    int32_t grad_y = (int32_t)down[x] - (int32_t)up[x];
+                    sum_xx += (int64_t)grad_x * grad_x;
+                    sum_yy += (int64_t)grad_y * grad_y;
+                    sum_xy += (int64_t)grad_x * grad_y;
+                }
+            }
+            double xx = (double)sum_xx;
+            double yy = (double)sum_yy;
+            double xy = (double)sum_xy;
+            weighted_coh += (double)sqrtf((float)((xx - yy) * (xx - yy) + 4.0 * xy * xy));
+            weight_sum += xx + yy;
+        }
+    }
+    if (weight_sum <= 0.0) {
+        return 1.0f;
+    }
+    return (float)(weighted_coh / weight_sum);
+}
+
+uint32_t svt_vmaf_count_detail_le_c(const uint8_t* src, const uint8_t* blur, int width, int height, int src_stride,
+                                    int thresh) {
+    uint32_t match_count = 0;
+    for (int y = 0; y < height; y++) {
+        const uint8_t* src_row  = src + (size_t)y * src_stride;
+        const uint8_t* blur_row = blur + (size_t)y * width;
+        for (int x = 0; x < width; x++) {
+            int32_t detail = abs((int32_t)src_row[x] - (int32_t)blur_row[x]);
+            if (detail <= thresh) {
+                match_count++;
+            }
+        }
+    }
+    return match_count;
+}
+
+void svt_vmaf_hpass_row_c(const uint8_t* src_row, int width, int16_t* h_row) {
+    const int steps_x  = 2;
+    uint32_t  h_acc[4] = {0};
+    for (int x = -steps_x; x < width + steps_x; x++) {
+        uint32_t tmp1 = x <= 0 ? src_row[0] : x >= width ? src_row[width - 1] : (uint32_t)src_row[x];
+        for (int s = 0; s < steps_x * 2; s += 2) {
+            uint32_t tmp2 = h_acc[s] + tmp1;
+            h_acc[s]      = tmp1;
+            tmp1          = h_acc[s + 1] + tmp2;
+            h_acc[s + 1]  = tmp2;
+        }
+        h_row[x + steps_x] = (int16_t)tmp1;
+    }
+}
+
 
 void pad_and_decimate_filtered_pic(PictureParentControlSet* centre_pcs) {
     // reference structures (padded pictures + downsampled versions)
