@@ -1278,6 +1278,16 @@ int32_t svt_estimate_noise_fp16_neon(const uint8_t *src, uint16_t width, uint16_
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
 int32_t svt_estimate_noise_highbd_fp16_neon(const uint16_t *src, int width, int height, int stride, int bd);
 #endif
+uint32_t svt_vmaf_compute_avg_mad_neon(const uint8_t *src, int width, int height, int stride);
+uint32_t svt_vmaf_compute_avg_mad_neon_dotprod(const uint8_t *src, int width, int height, int stride);
+uint32_t svt_vmaf_compute_avg_mad_neon_i8mm(const uint8_t *src, int width, int height, int stride);
+void svt_vmaf_apply_unsharp_row_neon(const uint8_t *src, const uint8_t *blur, uint8_t *dst, int width, int amount, int32_t max_delta);
+void svt_vmaf_vpass_row_neon(const int16_t *r0, const int16_t *r1, const int16_t *r2, const int16_t *r3, const int16_t *r4, uint8_t *blur_row, int width, int steps_x);
+float svt_vmaf_compute_gradient_coherence_neon(const uint8_t *src, int width, int height, int stride);
+float svt_vmaf_compute_gradient_coherence_neon_dotprod(const uint8_t *src, int width, int height, int stride);
+float svt_vmaf_compute_gradient_coherence_sve(const uint8_t *src, int width, int height, int stride);
+uint32_t svt_vmaf_count_detail_le_neon(const uint8_t *src, const uint8_t *blur, int width, int height, int src_stride, int thresh);
+void svt_vmaf_hpass_row_neon(const uint8_t *src_row, int width, int16_t *h_row);
 
 void svt_av2_fwd_txfm2d_4x4_N2_neon(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
 void svt_av2_fwd_txfm2d_4x8_N2_neon(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);

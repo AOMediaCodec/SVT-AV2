@@ -28,6 +28,7 @@ target_sources(
   PUBLIC sad_neon_dotprod.c
   PUBLIC sse_neon_dotprod.c
   PUBLIC ssim_neon_dotprod.c
+  PUBLIC temporal_filtering_neon_dotprod.c
   PUBLIC variance_neon_dotprod.c)
 
 target_include_directories(
