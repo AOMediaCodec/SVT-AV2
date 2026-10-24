@@ -1341,6 +1341,36 @@ void svt_inter_predictor(const uint8_t* src, int32_t src_stride, uint8_t* dst, i
     }
 }
 
+void av2_convolve_2d_facade_single_lbd(const uint8_t* src, int src_stride, uint8_t* dst, int dst_stride, int w, int h,
+                                       InterpFilter interp_filter, int subpel_x_qn, int subpel_y_qn) {
+    // Filters with taps > 8 are only for encoder side use
+    assert(interp_filter <= BILINEAR);
+    const SV1_InterpFilterParams filter_params_x = av1_get_interp_filter_params_with_block_size(interp_filter, w);
+    const SV1_InterpFilterParams filter_params_y = av1_get_interp_filter_params_with_block_size(interp_filter, h);
+    ConvolveParams               conv_params     = SV1_get_conv_params_no_round(0, 0, 0, NULL, 0, 0, 8);
+    const bool                   need_x          = subpel_x_qn != 0;
+    const bool                   need_y          = subpel_y_qn != 0;
+    const AomConvolveFn          convolve        = !need_x && !need_y ? svt_av2_convolve_2d_copy_sr
+        : !need_y                                                     ? svt_av2_convolve_x_sr
+        : !need_x                                                     ? svt_av2_convolve_y_sr
+                                                                      : svt_av2_convolve_2d_sr;
+    // The SIMD kernels cover up to 128 columns: wider blocks are built in 128-column halves
+    const int step = AOMMIN(w, 128);
+    for (int x = 0; x < w; x += step) {
+        convolve(src + x,
+                 src_stride,
+                 dst + x,
+                 dst_stride,
+                 step,
+                 h,
+                 &filter_params_x,
+                 &filter_params_y,
+                 subpel_x_qn,
+                 subpel_y_qn,
+                 &conv_params);
+    }
+}
+
 void svt_highbd_inter_predictor(const uint16_t* src, int32_t src_stride, uint16_t* dst, int32_t dst_stride,
                                 const SV1_SubpelParams* subpel_params, const ScaleFactors* sf, int32_t w, int32_t h,
                                 ConvolveParams* conv_params, InterpFilters interp_filters, int32_t is_intrabc,
