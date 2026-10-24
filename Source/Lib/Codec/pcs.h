@@ -1158,8 +1158,10 @@ typedef struct PictureParentControlSet {
     bool     is_startup_gop;
     uint32_t ahd_error;
 
-    bool   sframe_ref_pruned;
-    int8_t sframe_qp_offset;
+    bool    sframe_ref_pruned;
+    int8_t  sframe_qp_offset;
+    int     vmaf_sharpening_amount;
+    int32_t vmaf_max_delta;
 } PictureParentControlSet;
 
 /*

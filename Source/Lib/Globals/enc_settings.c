@@ -520,9 +520,10 @@ SvtErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
             config->fast_decode);
         return_error = SVT_ErrorBadParameter;
     }
-    if (config->tune > TUNE_MS_SSIM) {
+    if (config->tune > TUNE_VMAF) {
         SVT_ERROR(
-            "Invalid tune flag [0 - 4, 0 for VQ, 1 for PSNR, 2 for SSIM, 3 for IQ, and 4 for MS_SSIM], your input: "
+            "Invalid tune flag [0 - 5, 0 for VQ, 1 for PSNR, 2 for SSIM, 3 for IQ, 4 for MS_SSIM, and 5 for VMAF], "
+            "your input: "
             "%d\n",
             config->tune);
         return_error = SVT_ErrorBadParameter;
@@ -535,6 +536,16 @@ SvtErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
                                                     : "MS_SSIM");
             return_error = SVT_ErrorBadParameter;
         }
+    }
+
+    // VMAF -> CRF only (VBR, CBR not supported) and RA only (ALL_INTRA and LOW_DELAY not supported)
+    if (config->tune == TUNE_VMAF && config->rate_control_mode != 0) {
+        SVT_ERROR("Tune VMAF only supports CRF rate control mode\n");
+        return_error = SVT_ErrorBadParameter;
+    }
+    if (config->tune == TUNE_VMAF && (config->pred_structure == ALL_INTRA || config->pred_structure == LOW_DELAY)) {
+        SVT_ERROR("Tune VMAF only supports random access prediction structure\n");
+        return_error = SVT_ErrorBadParameter;
     }
 
     if (config->resize_mode > RESIZE_RANDOM_ACCESS) {
@@ -1022,6 +1033,7 @@ void svt_av2_print_lib_params(SequenceControlSet* scs) {
                      : config->tune == TUNE_PSNR    ? "PSNR"
                      : config->tune == TUNE_SSIM    ? "SSIM"
                      : config->tune == TUNE_MS_SSIM ? "MS_SSIM"
+                     : config->tune == TUNE_VMAF    ? "VMAF"
                                                     : "IQ",
                  config->pred_structure == LOW_DELAY           ? "low delay"
                      : config->pred_structure == RANDOM_ACCESS ? "random access"
