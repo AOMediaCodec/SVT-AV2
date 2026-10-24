@@ -528,24 +528,41 @@ SvtErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
             config->tune);
         return_error = SVT_ErrorBadParameter;
     }
-    if (config->tune == TUNE_SSIM || config->tune == TUNE_IQ || config->tune == TUNE_MS_SSIM) {
-        if (config->rate_control_mode != 0 || config->pred_structure == LOW_DELAY) {
-            SVT_ERROR("tune %s only supports CRF rate control mode currently\n",
-                      config->tune == TUNE_SSIM     ? "SSIM"
-                          : config->tune == TUNE_IQ ? "IQ"
-                                                    : "MS_SSIM");
+    // RC: SSIM, IQ, MS_SSIM, VMAF -> CRF only (VBR, CBR not supported)
+    if (config->tune == TUNE_SSIM || config->tune == TUNE_IQ || config->tune == TUNE_MS_SSIM ||
+        config->tune == TUNE_VMAF) {
+        if (config->rate_control_mode != 0) {
+            SVT_ERROR("Tune %s only supports CRF rate control mode\n",
+                      config->tune == TUNE_SSIM       ? "SSIM"
+                          : config->tune == TUNE_IQ   ? "IQ"
+                          : config->tune == TUNE_VMAF ? "VMAF"
+                                                      : "MS_SSIM");
             return_error = SVT_ErrorBadParameter;
         }
     }
 
-    // VMAF -> CRF only (VBR, CBR not supported) and RA only (ALL_INTRA and LOW_DELAY not supported)
-    if (config->tune == TUNE_VMAF && config->rate_control_mode != 0) {
-        SVT_ERROR("Tune VMAF only supports CRF rate control mode\n");
-        return_error = SVT_ErrorBadParameter;
+    // pred_struct: SSIM, MS_SSIM -> ALL_INTRA and RA only (LOW_DELAY not supported)
+    if (config->tune == TUNE_SSIM || config->tune == TUNE_MS_SSIM) {
+        if (config->pred_structure == LOW_DELAY) {
+            SVT_ERROR("Tune %s only supports all-intra and random access prediction structures\n",
+                      config->tune == TUNE_SSIM ? "SSIM" : "MS_SSIM");
+            return_error = SVT_ErrorBadParameter;
+        }
     }
+
+    // pred_struct: VMAF -> RA only (ALL_INTRA and LOW_DELAY not supported)
     if (config->tune == TUNE_VMAF && (config->pred_structure == ALL_INTRA || config->pred_structure == LOW_DELAY)) {
         SVT_ERROR("Tune VMAF only supports random access prediction structure\n");
         return_error = SVT_ErrorBadParameter;
+    }
+
+    // pred_struct: IQ -> ALL_INTRA and LOW_DELAY only (RA not supported); LOW_DELAY is experimental
+    if (config->tune == TUNE_IQ && config->pred_structure == RANDOM_ACCESS) {
+        SVT_ERROR("Tune IQ only supports all-intra and low delay (experimental) prediction structures\n");
+        return_error = SVT_ErrorBadParameter;
+    }
+    if (config->tune == TUNE_IQ && config->pred_structure == LOW_DELAY) {
+        SVT_WARN("Tune IQ with low delay prediction structure is experimental\n");
     }
 
     if (config->resize_mode > RESIZE_RANDOM_ACCESS) {
