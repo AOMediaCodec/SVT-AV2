@@ -104,7 +104,7 @@ static void jnt_convolve_y_2tap_avx512(const uint8_t* const src, const int32_t s
 
     if (conv_params->do_average) {
         if (conv_params->use_jnt_comp_avg) {
-            const int32_t factor          = conv_params->fwd_offset | (conv_params->bck_offset << 16);
+            const int32_t factor          = jnt_comp_avg_factor(conv_params);
             const int32_t offset_comp_avg = round_offset * conv_params->bck_offset +
                 (1 << (round_bits + DIST_PRECISION_BITS - 1)) - (round_offset << DIST_PRECISION_BITS);
 
@@ -601,7 +601,7 @@ static void jnt_convolve_y_6tap_avx512(const uint8_t* const src, const int32_t s
 
     if (conv_params->do_average) {
         if (conv_params->use_jnt_comp_avg) {
-            const int32_t factor          = conv_params->fwd_offset | (conv_params->bck_offset << 16);
+            const int32_t factor          = jnt_comp_avg_factor(conv_params);
             const int32_t offset_comp_avg = round_offset * conv_params->bck_offset +
                 (1 << (round_bits + DIST_PRECISION_BITS - 1)) - (round_offset << DIST_PRECISION_BITS);
 
@@ -1325,7 +1325,7 @@ static void jnt_convolve_y_8tap_avx512(const uint8_t* const src, const int32_t s
 
     if (conv_params->do_average) {
         if (conv_params->use_jnt_comp_avg) {
-            const int32_t factor          = conv_params->fwd_offset | (conv_params->bck_offset << 16);
+            const int32_t factor          = jnt_comp_avg_factor(conv_params);
             const int32_t offset_comp_avg = round_offset * conv_params->bck_offset +
                 (1 << (round_bits + DIST_PRECISION_BITS - 1)) - (round_offset << DIST_PRECISION_BITS);
 
@@ -2245,7 +2245,7 @@ void svt_av2_jnt_convolve_2d_copy_avx512(const uint8_t* src, int32_t src_stride,
 
     if (conv_params->do_average) {
         if (conv_params->use_jnt_comp_avg) {
-            const int32_t factor          = conv_params->fwd_offset | (conv_params->bck_offset << 16);
+            const int32_t factor          = jnt_comp_avg_factor(conv_params);
             const int32_t offset_comp_avg = round_offset * conv_params->bck_offset +
                 (1 << (bits + DIST_PRECISION_BITS - 1)) - (round_offset << DIST_PRECISION_BITS);
 
@@ -2758,7 +2758,7 @@ static void jnt_convolve_x_2tap_avx512(const uint8_t* const src, const int32_t s
     if (conv_params->do_average) {
         if (conv_params->use_jnt_comp_avg) {
             const int32_t round_bits      = 2 * FILTER_BITS - round_0 - round_1;
-            const int32_t factor          = conv_params->fwd_offset | (conv_params->bck_offset << 16);
+            const int32_t factor          = jnt_comp_avg_factor(conv_params);
             const int32_t offset_comp_avg = round_offset * conv_params->bck_offset +
                 (1 << (round_bits + DIST_PRECISION_BITS - 1)) - (round_offset << DIST_PRECISION_BITS);
 
@@ -3054,7 +3054,7 @@ static void jnt_convolve_x_6tap_avx512(const uint8_t* const src, const int32_t s
 
     if (conv_params->do_average) {
         if (conv_params->use_jnt_comp_avg) {
-            const int32_t factor          = conv_params->fwd_offset | (conv_params->bck_offset << 16);
+            const int32_t factor          = jnt_comp_avg_factor(conv_params);
             const int32_t offset_comp_avg = round_offset * conv_params->bck_offset +
                 (1 << (round_bits + DIST_PRECISION_BITS - 1)) - (round_offset << DIST_PRECISION_BITS);
 
@@ -3320,7 +3320,7 @@ static void jnt_convolve_x_8tap_avx512(const uint8_t* const src, const int32_t s
 
     if (conv_params->do_average) {
         if (conv_params->use_jnt_comp_avg) {
-            const int32_t factor          = conv_params->fwd_offset | (conv_params->bck_offset << 16);
+            const int32_t factor          = jnt_comp_avg_factor(conv_params);
             const int32_t offset_comp_avg = round_offset * conv_params->bck_offset +
                 (1 << (round_bits + DIST_PRECISION_BITS - 1)) - (round_offset << DIST_PRECISION_BITS);
             const __m256i factor_256          = _mm256_set1_epi32(factor);

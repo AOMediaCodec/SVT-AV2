@@ -1759,6 +1759,12 @@ static INLINE void jnt_comp_avg_round_store_2x2_kernel_sse2(const __m128i res, c
     pack_store_2x2_sse2(d, dst8, dst8_stride);
 }
 
+// The (fwd_offset, bck_offset) pair as the two int16 lanes of a madd factor. The weights are signed: the AV2 CWP
+// weights go from -4 to 20, so a negative fwd_offset must not spill into the bck_offset lane.
+static INLINE int32_t jnt_comp_avg_factor(const ConvolveParams* const conv_params) {
+    return (int32_t)((uint16_t)conv_params->fwd_offset | ((uint32_t)(uint16_t)conv_params->bck_offset << 16));
+}
+
 static INLINE void jnt_comp_avg_round_store_2x2_sse2(const __m128i res, const __m128i factor, const __m128i offset,
                                                      const ConvBufType* const dst, const ptrdiff_t dst_stride,
                                                      uint8_t* const dst8, const int32_t dst8_stride) {
