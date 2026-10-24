@@ -168,6 +168,18 @@ extern AomConvolveFn svt_aom_convolve[/*sub_x*/ 2][/*sub_y*/ 2][/*bi*/ 2];
 // block with a switchable filter, with the same samples at bd = 8. subpel_{x, y}_qn are the 1/16-pel phases.
 void av2_convolve_2d_facade_single_lbd(const uint8_t* src, int src_stride, uint8_t* dst, int dst_stride, int w, int h,
                                        InterpFilter interp_filter, int subpel_x_qn, int subpel_y_qn);
+// 8-bit version of highbd_convolve_2d_facade_compound() (avm_compat/av2/common/convolve2.c) for one reference of a
+// compound block with a switchable filter, with the same samples at bd = 8: conv_params (is_compound) holds the
+// CONV_BUF_TYPE intermediate of the first reference, and the do_average / fwd_offset / bck_offset of
+// get_conv_params_no_round() and the CWP weights.
+void av2_convolve_2d_facade_compound_lbd(const uint8_t* src, int src_stride, uint8_t* dst, int dst_stride, int w, int h,
+                                         InterpFilter interp_filter, int subpel_x_qn, int subpel_y_qn,
+                                         const ConvolveParams* conv_params);
+// 8-bit version of the luma avm_highbd_blend_a64_d16_mask() call of build_masked_compound_no_round()
+// (avm_compat/av2/common/reconinter.c), with the same samples at bd = 8
+void av2_blend_a64_d16_mask_lbd(uint8_t* dst, uint32_t dst_stride, const CONV_BUF_TYPE* src0, uint32_t src0_stride,
+                                const CONV_BUF_TYPE* src1, uint32_t src1_stride, const uint8_t* mask,
+                                uint32_t mask_stride, int w, int h, const ConvolveParams* conv_params);
 
 int32_t svt_aom_get_wedge_bits_lookup(BLOCK_SIZE bsize);
 

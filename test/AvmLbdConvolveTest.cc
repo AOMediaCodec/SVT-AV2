@@ -49,11 +49,12 @@ using LbdConvolveFunc = void (*)(
     const int32_t subpel_y_q4, ConvolveParams *conv_params);
 
 // An instruction set: the CPU flags the RTCD is set up with, the flag it
-// needs, and the 2D kernel it must then bind
+// needs, and the single-reference and compound 2D kernels it must then bind
 struct LbdConvolveIsa {
     uint64_t rtcd_flags;
     uint64_t required;
     LbdConvolveFunc kernel_2d;
+    LbdConvolveFunc jnt_kernel_2d;
 };
 
 using AvmLbdConvolveParam = std::tuple<int,             /**< width */
@@ -119,8 +120,8 @@ class AvmLbdConvolveTest
         const int src_offset = kBorder * kSrcStride + kBorder;
         const uint8_t *src8 = src8_ + src_offset;
         const uint16_t *src16 = src16_ + src_offset;
-        memset(dst8_, 0, kDstStride * kMaxSize);
-        memset(dst16_, 0, kDstStride * kMaxSize * sizeof(uint16_t));
+        memset(dst8_, 0, kDstStride * height_);
+        memset(dst16_, 0, kDstStride * height_ * sizeof(uint16_t));
 
         // 16-bit reference: highbd_convolve_2d_facade_single() at bd = 8
         ConvolveParams conv_params =
@@ -232,6 +233,388 @@ TEST_P(AvmLbdConvolveTest, ExtremeTest) {
     run(true);
 }
 
+// The compound facade: the first reference builds the CONV_BUF_TYPE
+// intermediate, the second one averages with it (equal weights or a CWP
+// weight) into the output
+class AvmLbdConvolveCompoundTest
+    : public ::testing::TestWithParam<AvmLbdConvolveParam> {
+  public:
+    AvmLbdConvolveCompoundTest()
+        : rnd_(8, false),
+          width_(TEST_GET_PARAM(0)),
+          height_(TEST_GET_PARAM(1)),
+          isa_(TEST_GET_PARAM(2)) {
+    }
+
+    void SetUp() override {
+        const uint64_t cpu_flags = svt_aom_get_cpu_flags_to_use();
+        if ((cpu_flags & isa_.required) != isa_.required)
+            GTEST_SKIP() << "instruction set not supported by the CPU";
+        svt_aom_setup_common_rtcd_internal(cpu_flags & isa_.rtcd_flags);
+        ASSERT_EQ(svt_av2_jnt_convolve_2d, isa_.jnt_kernel_2d);
+        for (int i = 0; i < 2; ++i) {
+            src8_[i] = (uint8_t *)svt_aom_memalign(32, kSrcSize);
+            src16_[i] =
+                (uint16_t *)svt_aom_memalign(32, kSrcSize * sizeof(uint16_t));
+            ASSERT_NE(src8_[i], nullptr);
+            ASSERT_NE(src16_[i], nullptr);
+        }
+        conv8_ = (CONV_BUF_TYPE *)svt_aom_memalign(
+            32, kDstStride * kMaxSize * sizeof(CONV_BUF_TYPE));
+        conv16_ = (CONV_BUF_TYPE *)svt_aom_memalign(
+            32, kDstStride * kMaxSize * sizeof(CONV_BUF_TYPE));
+        dst8_ = (uint8_t *)svt_aom_memalign(32, kDstStride * kMaxSize);
+        dst16_ = (uint16_t *)svt_aom_memalign(
+            32, kDstStride * kMaxSize * sizeof(uint16_t));
+        ASSERT_NE(conv8_, nullptr);
+        ASSERT_NE(conv16_, nullptr);
+        ASSERT_NE(dst8_, nullptr);
+        ASSERT_NE(dst16_, nullptr);
+    }
+
+    void TearDown() override {
+        for (int i = 0; i < 2; ++i) {
+            svt_aom_free(src8_[i]);
+            svt_aom_free(src16_[i]);
+        }
+        svt_aom_free(conv8_);
+        svt_aom_free(conv16_);
+        svt_aom_free(dst8_);
+        svt_aom_free(dst16_);
+    }
+
+    // The samples the block and its filter taps read
+    void fill(bool extreme) {
+        for (int i = 0; i < 2; ++i) {
+            for (int r = 0; r < height_ + 2 * kBorder; ++r) {
+                for (int c = 0; c < width_ + 2 * kBorder; ++c) {
+                    const int j = r * kSrcStride + c;
+                    src8_[i][j] = extreme ? ((rnd_.random() & 1) ? 255 : 0)
+                                          : (uint8_t)rnd_.random();
+                    src16_[i][j] = src8_[i][j];
+                }
+            }
+        }
+    }
+
+    // One reference of highbd_convolve_2d_facade_compound() at bd = 8
+    void ref_compound(const uint16_t *src, uint16_t *dst, InterpFilter filter,
+                      int subpel_x, int subpel_y, ConvolveParams *conv_params) {
+        const InterpFilterParams *filter_x =
+            av2_get_interp_filter_params_with_block_size(filter, width_);
+        const InterpFilterParams *filter_y =
+            av2_get_interp_filter_params_with_block_size(filter, height_);
+        if (!subpel_x && !subpel_y)
+            av2_highbd_cwp_convolve_2d_copy_c(src,
+                                              kSrcStride,
+                                              dst,
+                                              kDstStride,
+                                              width_,
+                                              height_,
+                                              conv_params,
+                                              8);
+        else if (!subpel_y)
+            av2_highbd_cwp_convolve_x_c(src,
+                                        kSrcStride,
+                                        dst,
+                                        kDstStride,
+                                        width_,
+                                        height_,
+                                        filter_x,
+                                        subpel_x,
+                                        conv_params,
+                                        8);
+        else if (!subpel_x)
+            av2_highbd_cwp_convolve_y_c(src,
+                                        kSrcStride,
+                                        dst,
+                                        kDstStride,
+                                        width_,
+                                        height_,
+                                        filter_y,
+                                        subpel_y,
+                                        conv_params,
+                                        8);
+        else
+            av2_highbd_cwp_convolve_2d_c(src,
+                                         kSrcStride,
+                                         dst,
+                                         kDstStride,
+                                         width_,
+                                         height_,
+                                         filter_x,
+                                         filter_y,
+                                         subpel_x,
+                                         subpel_y,
+                                         conv_params,
+                                         8);
+    }
+
+    // The two references of a compound block with the given CWP weight
+    // (CWP_EQUAL: plain average), as build_inter_predictors_8x8_and_bigger()
+    // sets them up
+    void check(InterpFilter filter, int subpel_x, int subpel_y, int weight) {
+        const int src_offset = kBorder * kSrcStride + kBorder;
+        // The second reference takes the transposed phases
+        const int phase[2][2] = {{subpel_x, subpel_y}, {subpel_y, subpel_x}};
+        memset(conv8_, 0, kDstStride * height_ * sizeof(CONV_BUF_TYPE));
+        memset(conv16_, 0, kDstStride * height_ * sizeof(CONV_BUF_TYPE));
+        memset(dst8_, 0, kDstStride * height_);
+        memset(dst16_, 0, kDstStride * height_ * sizeof(uint16_t));
+        for (int ref = 0; ref < 2; ++ref) {
+            ConvolveParams conv_params16 = get_conv_params_no_round(
+                ref, AVM_PLANE_Y, conv16_, kDstStride, 1, 8);
+            ConvolveParams conv_params8 = get_conv_params_no_round(
+                ref, AVM_PLANE_Y, conv8_, kDstStride, 1, 8);
+            if (ref == 1 && weight != CWP_EQUAL) {
+                conv_params16.fwd_offset = conv_params8.fwd_offset = weight;
+                conv_params16.bck_offset = conv_params8.bck_offset =
+                    (1 << CWP_WEIGHT_BITS) - weight;
+            }
+            ref_compound(src16_[ref] + src_offset,
+                         dst16_,
+                         filter,
+                         phase[ref][0],
+                         phase[ref][1],
+                         &conv_params16);
+            av2_convolve_2d_facade_compound_lbd(src8_[ref] + src_offset,
+                                                kSrcStride,
+                                                dst8_,
+                                                kDstStride,
+                                                width_,
+                                                height_,
+                                                filter,
+                                                phase[ref][0],
+                                                phase[ref][1],
+                                                &conv_params8);
+            for (int r = 0; r < height_; ++r) {
+                for (int c = 0; c < width_; ++c) {
+                    const int i = r * kDstStride + c;
+                    if (ref == 0)
+                        ASSERT_EQ(conv16_[i], conv8_[i])
+                            << width_ << "x" << height_ << " filter "
+                            << (int)filter << " subpel (" << subpel_x << ", "
+                            << subpel_y << ") intermediate mismatch at (" << r
+                            << ", " << c << ")";
+                    else
+                        ASSERT_EQ(dst16_[i], dst8_[i])
+                            << width_ << "x" << height_ << " filter "
+                            << (int)filter << " subpel (" << subpel_x << ", "
+                            << subpel_y << ") weight " << weight
+                            << " mismatch at (" << r << ", " << c << ")";
+                }
+            }
+        }
+    }
+
+    // Every switchable filter and CWP weight; every subpel pair on small
+    // blocks, a subset on the large ones
+    void run(bool extreme) {
+        static const int kSubsetPos[] = {0, 1, 7, 8, 15};
+        static const InterpFilter kFilters[] = {
+            EIGHTTAP_REGULAR, EIGHTTAP_SMOOTH, MULTITAP_SHARP, BILINEAR};
+        // cwp_weighting_factor[] (CWP_EQUAL first)
+        static const int kWeights[] = {8, 12, 4, 10, 6, 20, -4};
+        const bool all_pos = width_ * height_ <= 32 * 32;
+        const int n_pos =
+            all_pos ? 16 : (int)(sizeof(kSubsetPos) / sizeof(kSubsetPos[0]));
+        for (InterpFilter filter : kFilters) {
+            for (int i = 0; i < n_pos; ++i) {
+                for (int j = 0; j < n_pos; ++j) {
+                    fill(extreme);
+                    for (int weight : kWeights) {
+                        check(filter,
+                              all_pos ? i : kSubsetPos[i],
+                              all_pos ? j : kSubsetPos[j],
+                              weight);
+                        if (HasFatalFailure())
+                            return;
+                    }
+                }
+            }
+        }
+    }
+
+  protected:
+    SVTRandom rnd_;
+    const int width_;
+    const int height_;
+    const LbdConvolveIsa isa_;
+    uint8_t *src8_[2] = {nullptr, nullptr};
+    uint16_t *src16_[2] = {nullptr, nullptr};
+    CONV_BUF_TYPE *conv8_ = nullptr;
+    CONV_BUF_TYPE *conv16_ = nullptr;
+    uint8_t *dst8_ = nullptr;
+    uint16_t *dst16_ = nullptr;
+};
+
+TEST_P(AvmLbdConvolveCompoundTest, MatchTest) {
+    run(false);
+}
+
+TEST_P(AvmLbdConvolveCompoundTest, ExtremeTest) {
+    run(true);
+}
+
+// The masked compound blend: av2_blend_a64_d16_mask_lbd against
+// avm_highbd_blend_a64_d16_mask at bd = 8, on the CONV_BUF_TYPE intermediates
+// of two compound references and a random 0..64 mask
+using LbdBlendFunc = void (*)(uint8_t *dst, uint32_t dst_stride,
+                              const CONV_BUF_TYPE *src0, uint32_t src0_stride,
+                              const CONV_BUF_TYPE *src1, uint32_t src1_stride,
+                              const uint8_t *mask, uint32_t mask_stride, int w,
+                              int h, int subw, int subh,
+                              ConvolveParams *conv_params);
+
+struct LbdBlendIsa {
+    uint64_t rtcd_flags;
+    uint64_t required;
+    LbdBlendFunc kernel;
+};
+
+using AvmLbdBlendParam = std::tuple<int,          /**< width */
+                                    int,          /**< height */
+                                    LbdBlendIsa>; /**< kernel */
+
+class AvmLbdBlendD16Test : public ::testing::TestWithParam<AvmLbdBlendParam> {
+  public:
+    AvmLbdBlendD16Test()
+        : rnd_(16, false),
+          width_(TEST_GET_PARAM(0)),
+          height_(TEST_GET_PARAM(1)),
+          isa_(TEST_GET_PARAM(2)) {
+    }
+
+    void SetUp() override {
+        const uint64_t cpu_flags = svt_aom_get_cpu_flags_to_use();
+        if ((cpu_flags & isa_.required) != isa_.required)
+            GTEST_SKIP() << "instruction set not supported by the CPU";
+        svt_aom_setup_common_rtcd_internal(cpu_flags & isa_.rtcd_flags);
+        ASSERT_EQ(svt_aom_lowbd_blend_a64_d16_mask, isa_.kernel);
+        src16_ = (uint16_t *)svt_aom_memalign(32, kSrcSize * sizeof(uint16_t));
+        for (int i = 0; i < 2; ++i) {
+            conv_[i] = (CONV_BUF_TYPE *)svt_aom_memalign(
+                32, kDstStride * kMaxSize * sizeof(CONV_BUF_TYPE));
+            ASSERT_NE(conv_[i], nullptr);
+        }
+        mask_ = (uint8_t *)svt_aom_memalign(32, kMaxSize * kMaxSize);
+        dst8_ = (uint8_t *)svt_aom_memalign(32, kDstStride * kMaxSize);
+        dst16_ = (uint16_t *)svt_aom_memalign(
+            32, kDstStride * kMaxSize * sizeof(uint16_t));
+        ASSERT_NE(src16_, nullptr);
+        ASSERT_NE(mask_, nullptr);
+        ASSERT_NE(dst8_, nullptr);
+        ASSERT_NE(dst16_, nullptr);
+    }
+
+    void TearDown() override {
+        svt_aom_free(src16_);
+        for (int i = 0; i < 2; ++i)
+            svt_aom_free(conv_[i]);
+        svt_aom_free(mask_);
+        svt_aom_free(dst8_);
+        svt_aom_free(dst16_);
+    }
+
+    // The intermediate of one compound reference (do_average == 0) on random
+    // or extreme 8-bit samples
+    void build_intermediate(CONV_BUF_TYPE *conv, bool extreme, int subpel_x,
+                            int subpel_y) {
+        for (int r = 0; r < height_ + 2 * kBorder; ++r)
+            for (int c = 0; c < width_ + 2 * kBorder; ++c)
+                src16_[r * kSrcStride + c] =
+                    extreme ? ((rnd_.random() & 1) ? 255 : 0)
+                            : (rnd_.random() & 255);
+        ConvolveParams conv_params =
+            get_conv_params_no_round(0, AVM_PLANE_Y, conv, kDstStride, 1, 8);
+        const InterpFilterParams *filter = &av2_interp_filter_params_list[0];
+        uint16_t unused[16];
+        av2_highbd_cwp_convolve_2d_c(src16_ + kBorder * kSrcStride + kBorder,
+                                     kSrcStride,
+                                     unused,
+                                     0,
+                                     width_,
+                                     height_,
+                                     filter,
+                                     filter,
+                                     subpel_x,
+                                     subpel_y,
+                                     &conv_params,
+                                     8);
+    }
+
+    void run(bool extreme) {
+        for (int iter = 0; iter < 16; ++iter) {
+            build_intermediate(
+                conv_[0], extreme, 1 + iter % 15, 15 - iter % 15);
+            build_intermediate(
+                conv_[1], extreme, 15 - iter % 15, 1 + iter % 15);
+            // Hard 0 / 64 edges and soft weights, as the wedge and
+            // difference-weighted masks have
+            for (int i = 0; i < width_ * height_; ++i) {
+                const int r = rnd_.random() % 4;
+                mask_[i] = r == 0 ? 0 : r == 1 ? 64 : rnd_.random() % 65;
+            }
+            ConvolveParams conv_params =
+                get_conv_params_no_round(0, AVM_PLANE_Y, NULL, 0, 1, 8);
+            memset(dst8_, 0, kDstStride * height_);
+            memset(dst16_, 0, kDstStride * height_ * sizeof(uint16_t));
+            avm_highbd_blend_a64_d16_mask_c(dst16_,
+                                            kDstStride,
+                                            conv_[0],
+                                            kDstStride,
+                                            conv_[1],
+                                            kDstStride,
+                                            mask_,
+                                            width_,
+                                            width_,
+                                            height_,
+                                            0,
+                                            0,
+                                            &conv_params,
+                                            8);
+            av2_blend_a64_d16_mask_lbd(dst8_,
+                                       kDstStride,
+                                       conv_[0],
+                                       kDstStride,
+                                       conv_[1],
+                                       kDstStride,
+                                       mask_,
+                                       width_,
+                                       width_,
+                                       height_,
+                                       &conv_params);
+            for (int r = 0; r < height_; ++r) {
+                for (int c = 0; c < width_; ++c) {
+                    ASSERT_EQ(dst16_[r * kDstStride + c],
+                              dst8_[r * kDstStride + c])
+                        << width_ << "x" << height_ << " iteration " << iter
+                        << " mismatch at (" << r << ", " << c << ")";
+                }
+            }
+        }
+    }
+
+  protected:
+    SVTRandom rnd_;
+    const int width_;
+    const int height_;
+    const LbdBlendIsa isa_;
+    uint16_t *src16_ = nullptr;
+    CONV_BUF_TYPE *conv_[2] = {nullptr, nullptr};
+    uint8_t *mask_ = nullptr;
+    uint8_t *dst8_ = nullptr;
+    uint16_t *dst16_ = nullptr;
+};
+
+TEST_P(AvmLbdBlendD16Test, MatchTest) {
+    run(false);
+}
+
+TEST_P(AvmLbdBlendD16Test, ExtremeTest) {
+    run(true);
+}
+
 // The 29 AV2 block sizes (BLOCK_4X4 to BLOCK_64X8)
 #define CONV_SIZES(P, isa)                                                    \
     P(4, 4, isa), P(4, 8, isa), P(8, 4, isa), P(8, 8, isa), P(8, 16, isa),    \
@@ -244,30 +627,68 @@ TEST_P(AvmLbdConvolveTest, ExtremeTest) {
 
 #define CONV_PARAM(w, h, isa) std::make_tuple(w, h, isa)
 
-static const LbdConvolveIsa kIsaC = {0, 0, svt_av2_convolve_2d_sr_c};
+static const LbdConvolveIsa kIsaC = {
+    0, 0, svt_av2_convolve_2d_sr_c, svt_av2_jnt_convolve_2d_c};
 
 INSTANTIATE_TEST_SUITE_P(C, AvmLbdConvolveTest,
                          ::testing::Values(CONV_SIZES(CONV_PARAM, kIsaC)));
+INSTANTIATE_TEST_SUITE_P(C, AvmLbdConvolveCompoundTest,
+                         ::testing::Values(CONV_SIZES(CONV_PARAM, kIsaC)));
+
+static const LbdBlendIsa kBlendC = {0, 0, svt_aom_lowbd_blend_a64_d16_mask_c};
+
+INSTANTIATE_TEST_SUITE_P(C, AvmLbdBlendD16Test,
+                         ::testing::Values(CONV_SIZES(CONV_PARAM, kBlendC)));
 
 #ifdef ARCH_X86_64
 // The flags up to the instruction set's own
 static const LbdConvolveIsa kIsaSse2 = {(SVT_CPU_FLAGS_SSE2 << 1) - 1,
                                         SVT_CPU_FLAGS_SSE2,
-                                        svt_av2_convolve_2d_sr_sse2};
+                                        svt_av2_convolve_2d_sr_sse2,
+                                        svt_av2_jnt_convolve_2d_sse2};
+static const LbdConvolveIsa kIsaSsse3 = {(SVT_CPU_FLAGS_SSSE3 << 1) - 1,
+                                         SVT_CPU_FLAGS_SSSE3,
+                                         svt_av2_convolve_2d_sr_sse2,
+                                         svt_av2_jnt_convolve_2d_ssse3};
 static const LbdConvolveIsa kIsaAvx2 = {(SVT_CPU_FLAGS_AVX2 << 1) - 1,
                                         SVT_CPU_FLAGS_AVX2,
-                                        svt_av2_convolve_2d_sr_avx2};
+                                        svt_av2_convolve_2d_sr_avx2,
+                                        svt_av2_jnt_convolve_2d_avx2};
 
 INSTANTIATE_TEST_SUITE_P(SSE2, AvmLbdConvolveTest,
                          ::testing::Values(CONV_SIZES(CONV_PARAM, kIsaSse2)));
 INSTANTIATE_TEST_SUITE_P(AVX2, AvmLbdConvolveTest,
                          ::testing::Values(CONV_SIZES(CONV_PARAM, kIsaAvx2)));
+INSTANTIATE_TEST_SUITE_P(SSE2, AvmLbdConvolveCompoundTest,
+                         ::testing::Values(CONV_SIZES(CONV_PARAM, kIsaSse2)));
+INSTANTIATE_TEST_SUITE_P(SSSE3, AvmLbdConvolveCompoundTest,
+                         ::testing::Values(CONV_SIZES(CONV_PARAM, kIsaSsse3)));
+INSTANTIATE_TEST_SUITE_P(AVX2, AvmLbdConvolveCompoundTest,
+                         ::testing::Values(CONV_SIZES(CONV_PARAM, kIsaAvx2)));
+
+static const LbdBlendIsa kBlendSse4_1 = {
+    (SVT_CPU_FLAGS_SSE4_1 << 1) - 1,
+    SVT_CPU_FLAGS_SSE4_1,
+    svt_aom_lowbd_blend_a64_d16_mask_sse4_1};
+static const LbdBlendIsa kBlendAvx2 = {(SVT_CPU_FLAGS_AVX2 << 1) - 1,
+                                       SVT_CPU_FLAGS_AVX2,
+                                       svt_aom_lowbd_blend_a64_d16_mask_avx2};
+
+INSTANTIATE_TEST_SUITE_P(SSE4_1, AvmLbdBlendD16Test,
+                         ::testing::Values(CONV_SIZES(CONV_PARAM,
+                                                      kBlendSse4_1)));
+INSTANTIATE_TEST_SUITE_P(AVX2, AvmLbdBlendD16Test,
+                         ::testing::Values(CONV_SIZES(CONV_PARAM, kBlendAvx2)));
 
 #if EN_AVX512_SUPPORT
-static const LbdConvolveIsa kIsaAvx512 = {
-    ~(uint64_t)0, SVT_CPU_FLAGS_AVX512F, svt_av2_convolve_2d_sr_avx512};
+static const LbdConvolveIsa kIsaAvx512 = {~(uint64_t)0,
+                                          SVT_CPU_FLAGS_AVX512F,
+                                          svt_av2_convolve_2d_sr_avx512,
+                                          svt_av2_jnt_convolve_2d_avx512};
 
 INSTANTIATE_TEST_SUITE_P(AVX512, AvmLbdConvolveTest,
+                         ::testing::Values(CONV_SIZES(CONV_PARAM, kIsaAvx512)));
+INSTANTIATE_TEST_SUITE_P(AVX512, AvmLbdConvolveCompoundTest,
                          ::testing::Values(CONV_SIZES(CONV_PARAM, kIsaAvx512)));
 #endif
 #endif  // ARCH_X86_64
