@@ -1133,7 +1133,6 @@ void svt_vmaf_hpass_row_avx2(const uint8_t* src_row, int width, int16_t* h_row) 
     }
 }
 
-
 int32_t svt_estimate_noise_fp16_avx2(const uint8_t* src, uint16_t width, uint16_t height, uint16_t y_stride) {
     int64_t sum = 0;
     int64_t num = 0;

@@ -3717,7 +3717,6 @@ void svt_vmaf_hpass_row_c(const uint8_t* src_row, int width, int16_t* h_row) {
     }
 }
 
-
 void pad_and_decimate_filtered_pic(PictureParentControlSet* centre_pcs) {
     // reference structures (padded pictures + downsampled versions)
     SequenceControlSet* scs        = centre_pcs->scs;

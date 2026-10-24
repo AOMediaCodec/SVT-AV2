@@ -1582,9 +1582,9 @@ static void vmaf_unsharp_apply_frame(const uint8_t* src, const uint8_t* blur_pla
  ********************************************************************************/
 static void vmaf_preprocess_frame(PictureAnalysisContext* pa_ctx, PictureParentControlSet* pcs) {
     PictureBufferDesc* pic_ptr    = pcs->enhanced_pic;
-    const int            pic_width  = pic_ptr->width;
-    const int            pic_height = pic_ptr->height;
-    const int            y_stride   = pic_ptr->y_stride;
+    const int          pic_width  = pic_ptr->width;
+    const int          pic_height = pic_ptr->height;
+    const int          y_stride   = pic_ptr->y_stride;
 
     /* Step 1: compute the per-frame sharpening amount, then gate it down on noisy frames. */
     uint32_t avg_mad      = svt_vmaf_compute_avg_mad(pic_ptr->y_buffer, pic_width, pic_height, y_stride);
@@ -1636,7 +1636,7 @@ static void vmaf_preprocess_frame(PictureAnalysisContext* pa_ctx, PictureParentC
     const int32_t delta_clip = vmaf_get_delta_clip(
         (int32_t)normalize_qindex_to_8bit(pcs->scs->static_config.qp, pcs->scs->static_config.encoder_bit_depth),
         is_busy_frame);
-    pcs->vmaf_max_delta      = delta_clip;
+    pcs->vmaf_max_delta = delta_clip;
 
     /* Step 4: apply the unsharp mask in place, writing the sharpened luma back over the source. */
     vmaf_unsharp_apply_frame(luma, blur_plane, luma, pic_width, pic_height, y_stride, sharp_amount, delta_clip);
