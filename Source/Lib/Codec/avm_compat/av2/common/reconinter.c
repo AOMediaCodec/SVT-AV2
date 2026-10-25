@@ -3479,6 +3479,37 @@ void av2_refinemv_build_predictors(MACROBLOCKD *xd, int mi_x, int mi_y,
                              &inter_pred_params[ref], &subpel_params);
   }
 }
+
+// 8-bit version of av2_refinemv_build_predictors()
+static void av2_refinemv_build_predictors_lbd(MACROBLOCKD *xd, int mi_x, int mi_y,
+                                              CalcSubpelParamsLbdFunc calc_subpel_params_func, uint8_t *dst_ref0,
+                                              uint8_t *dst_ref1, int dst_stride, MV mv0, MV mv1,
+                                              InterPredParams *inter_pred_params, const struct buf_2d_lbd pre_lbd[2]) {
+    for (int ref = 0; ref < 2; ref++) {
+        SubpelParams   subpel_params;
+        const uint8_t *src;
+        int            src_stride;
+
+        uint8_t *dst_ref = ref == 0 ? dst_ref0 : dst_ref1;
+        MV      *src_mv  = ref == 0 ? &mv0 : &mv1;
+        src_mv->row -= 8 * SUBBLK_REF_EXT_LINES;
+        src_mv->col -= 8 * SUBBLK_REF_EXT_LINES;
+        calc_subpel_params_func(src_mv,
+                                &inter_pred_params[ref],
+                                xd,
+                                mi_x,
+                                mi_y,
+                                ref,
+                                0,
+                                &pre_lbd[ref],
+                                &src,
+                                &subpel_params,
+                                &src_stride);
+        assert(inter_pred_params[ref].comp_mode == UNIFORM_SINGLE ||
+               inter_pred_params[ref].comp_mode == UNIFORM_COMP);
+        av2_make_inter_predictor_lbd(src, src_stride, dst_ref, dst_stride, &inter_pred_params[ref], &subpel_params);
+    }
+}
 //
 void apply_mv_refinement(const AV2_COMMON *cm, MACROBLOCKD *xd, int plane,
                          MB_MODE_INFO *mi, int bw, int bh, int mi_x, int mi_y,
@@ -3668,6 +3699,193 @@ void apply_mv_refinement(const AV2_COMMON *cm, MACROBLOCKD *xd, int plane,
                    best_mv_ref[0].col == center_mvs[0].col &&
                    best_mv_ref[1].row == center_mvs[1].row &&
                    best_mv_ref[1].col == center_mvs[1].col)));
+}
+
+// 8-bit version of apply_mv_refinement() for a non-TIP block, with the same refined MVs and predictions at bd = 8
+static void apply_mv_refinement_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd, int plane, MB_MODE_INFO *mi, int bw, int bh,
+                                    int mi_x, int mi_y, const MV mv[2],
+                                    CalcSubpelParamsLbdFunc calc_subpel_params_func, int pre_x, int pre_y,
+                                    uint8_t *dst_ref0, uint8_t *dst_ref1, uint8_t **dst_ref0_ptr,
+                                    uint8_t **dst_ref1_ptr, MV *best_mv_ref, int pu_width, int pu_height,
+                                    ReferenceArea ref_area[2], const struct buf_2d_lbd pre_lbd[2]) {
+    // initialize basemv as best MV
+    best_mv_ref[0] = mv[0];
+    best_mv_ref[1] = mv[1];
+
+    // Check if any component of the MV exceed
+    // maximum value If any of the MV components
+    // exceed the maximum value, do not refine
+    // mv
+    const int max_sr = 2; // Maximum search range at unit of
+                          // 1-pel
+    for (int k = 0; k < 2; k++) {
+        for (int comp = 0; comp < 2; comp++) {
+            int val         = comp == 0 ? mv[k].row : mv[k].col;
+            int min_mv_comp = val - max_sr * 8;
+            int max_mv_comp = val + max_sr * 8;
+            min_mv_comp -= 8 * SUBBLK_REF_EXT_LINES;
+            if (min_mv_comp < (MV_LOW + 1) || min_mv_comp > (MV_UPP - 1) || max_mv_comp < (MV_LOW + 1) ||
+                max_mv_comp > (MV_UPP - 1))
+                return;
+        }
+    }
+
+    bw += 2 * SUBBLK_REF_EXT_LINES;
+    bh += 2 * SUBBLK_REF_EXT_LINES;
+
+    const int dsts_offset = (REFINEMV_SUBBLOCK_WIDTH + 2 * (SUBBLK_REF_EXT_LINES + SMVR_SEARCH_EXT_LINES)) *
+        (REFINEMV_SUBBLOCK_HEIGHT + 2 * (SUBBLK_REF_EXT_LINES + SMVR_SEARCH_EXT_LINES));
+    uint8_t *dsts0[2] = {dst_ref0, dst_ref0 + dsts_offset};
+    uint8_t *dsts1[2] = {dst_ref1, dst_ref1 + dsts_offset};
+    int      dsts_cur = 0;
+
+    const MV center_mvs[2] = {best_mv_ref[0], best_mv_ref[1]};
+    assert(mi->refinemv_flag < REFINEMV_NUM_MODES);
+    assert(cm->seq_params.enable_refinemv);
+    // No TIP on the 8-bit path (av2_inter_lbd_supported())
+    assert(!is_tip_ref_frame(mi->ref_frame[0]));
+
+    // Generate MV independent inter_pred_params
+    // for both references
+    InterPredParams inter_pred_params[2];
+    for (int ref = 0; ref < 2; ref++) {
+        const int is_compound = 0;
+        assert(!is_intrabc_block(mi, xd->tree_type));
+        assert(plane == 0);
+        struct macroblockd_plane *const   pd      = &xd->plane[plane];
+        const struct scale_factors *const sf      = xd->block_ref_scale_factors[ref];
+        const struct buf_2d *const        pre_buf = &pd->pre[ref];
+
+        av2_init_inter_params(&inter_pred_params[ref],
+                              bw,
+                              bh,
+                              pre_y,
+                              pre_x,
+                              pd->subsampling_x,
+                              pd->subsampling_y,
+                              xd->bd,
+                              mi->use_intrabc[0],
+                              sf,
+                              pre_buf,
+                              BILINEAR);
+
+        inter_pred_params[ref].original_pu_width  = pu_width;
+        inter_pred_params[ref].original_pu_height = pu_height;
+        inter_pred_params[ref].conv_params        = get_conv_params_no_round(
+            0, plane, xd->tmp_conv_dst, MAX_SB_SIZE, is_compound, xd->bd);
+
+        assert(inter_pred_params[ref].mode == TRANSLATION_PRED);
+        assert(inter_pred_params[ref].comp_mode == UNIFORM_SINGLE);
+        assert(inter_pred_params[ref].conv_params.is_compound == 0);
+        assert(inter_pred_params[ref].conv_params.do_average == 0);
+        assert(mi->interinter_comp.type == COMPOUND_AVERAGE);
+    }
+
+    int switchable_refinemv_flags = switchable_refinemv_flag(cm, mi);
+
+    // If we signal the refinemv_flags we do not
+    // select sad0 Set sad0 a large value so
+    // that it does not be selected
+    const int dst_stride = REFINEMV_SUBBLOCK_WIDTH + 2 * (SUBBLK_REF_EXT_LINES + SMVR_SEARCH_EXT_LINES);
+    int       sad0       = INT32_MAX >> 1;
+    if (!switchable_refinemv_flags) {
+        av2_refinemv_build_predictors_lbd(xd,
+                                          mi_x,
+                                          mi_y,
+                                          calc_subpel_params_func,
+                                          dst_ref0,
+                                          dst_ref1,
+                                          dst_stride,
+                                          center_mvs[0],
+                                          center_mvs[1],
+                                          inter_pred_params,
+                                          pre_lbd);
+        sad0          = get_refinemv_sad_lbd(dst_ref0, dst_ref1, dst_stride, bw, bh);
+        *dst_ref0_ptr = dst_ref0 + SUBBLK_REF_EXT_LINES * dst_stride + SUBBLK_REF_EXT_LINES;
+        *dst_ref1_ptr = dst_ref1 + SUBBLK_REF_EXT_LINES * dst_stride + SUBBLK_REF_EXT_LINES;
+        dsts_cur      = !dsts_cur;
+        dst_ref0      = dsts0[dsts_cur];
+        dst_ref1      = dsts1[dsts_cur];
+    }
+
+    if (!switchable_refinemv_flags) {
+        int shift = 3;
+        int th    = (bw * bh) << 1;
+        sad0 -= (sad0 >> shift);
+        assert(sad0 >= 0);
+        if (sad0 < th)
+            return;
+    }
+
+    int min_sad = sad0;
+    MV  refined_mv[2];
+    refined_mv[0] = center_mvs[0];
+    refined_mv[1] = center_mvs[1];
+
+    static const MV neighbors[SMVR_SEARCH_NUM_NEIGHBORS] = {
+        {-2, -2}, {-2, -1}, {-2, 0}, {-2, 1}, {-2, 2}, {-1, -2}, {-1, -1}, {-1, 0}, {-1, 1}, {-1, 2}, {0, -2}, {0, -1},
+        {0, 1},   {0, 2},   {1, -2}, {1, -1}, {1, 0},  {1, 1},   {1, 2},   {2, -2}, {2, -1}, {2, 0},  {2, 1},  {2, 2}};
+
+    MV best_offset = {0, 0};
+    // Prediction is generated at once for
+    // (bw+4) x (bh+4) block, by extending 2
+    // samples (search range of the refinement
+    // stage) on each side. Later, the
+    // prediction buffers are appropriately
+    // offset for SAD calculation.
+    const int ext_bw = bw + 4;
+    const int ext_bh = bh + 4;
+    for (int ref = 0; ref < 2; ref++) {
+        inter_pred_params[ref].use_ref_padding    = 1;
+        inter_pred_params[ref].ref_area           = &ref_area[ref];
+        inter_pred_params[ref].block_width        = ext_bw;
+        inter_pred_params[ref].block_height       = ext_bh;
+        inter_pred_params[ref].original_pu_width  = pu_width + 4;
+        inter_pred_params[ref].original_pu_height = pu_height + 4;
+        refined_mv[ref].row -= 8 * SMVR_SEARCH_EXT_LINES;
+        refined_mv[ref].col -= 8 * SMVR_SEARCH_EXT_LINES;
+    }
+
+    av2_refinemv_build_predictors_lbd(xd,
+                                      mi_x,
+                                      mi_y,
+                                      calc_subpel_params_func,
+                                      dst_ref0,
+                                      dst_ref1,
+                                      dst_stride,
+                                      refined_mv[0],
+                                      refined_mv[1],
+                                      inter_pred_params,
+                                      pre_lbd);
+
+    for (int idx = 0; idx < SMVR_SEARCH_NUM_NEIGHBORS; ++idx) {
+        const MV offset = {neighbors[idx].row, neighbors[idx].col};
+
+        uint8_t *dst_ref0_offset = dst_ref0 + (2 + offset.row) * dst_stride + 2 + offset.col;
+        uint8_t *dst_ref1_offset = dst_ref1 + (2 - offset.row) * dst_stride + 2 - offset.col;
+
+        const int this_sad = get_refinemv_sad_lbd(dst_ref0_offset, dst_ref1_offset, dst_stride, bw, bh);
+
+        if (this_sad < min_sad) {
+            min_sad     = this_sad;
+            best_offset = offset;
+            if (dst_ref0_ptr != NULL && dst_ref1_ptr != NULL) {
+                *dst_ref0_ptr = dst_ref0_offset + SUBBLK_REF_EXT_LINES * dst_stride + SUBBLK_REF_EXT_LINES;
+                *dst_ref1_ptr = dst_ref1_offset + SUBBLK_REF_EXT_LINES * dst_stride + SUBBLK_REF_EXT_LINES;
+            }
+        }
+    }
+
+    best_mv_ref[0].row = center_mvs[0].row + 8 * best_offset.row;
+    best_mv_ref[0].col = center_mvs[0].col + 8 * best_offset.col;
+    best_mv_ref[1].row = center_mvs[1].row - 8 * best_offset.row;
+    best_mv_ref[1].col = center_mvs[1].col - 8 * best_offset.col;
+
+    assert(min_sad <= sad0);
+
+    assert(IMPLIES(switchable_refinemv_flags,
+                   !(best_mv_ref[0].row == center_mvs[0].row && best_mv_ref[0].col == center_mvs[0].col &&
+                     best_mv_ref[1].row == center_mvs[1].row && best_mv_ref[1].col == center_mvs[1].col)));
 }
 
 // This function consolidates the refinemv
@@ -4016,6 +4234,287 @@ static void build_inter_predictors_8x8_and_bigger_refinemv(
                                   &inter_pred_params, xd, mi_x, mi_y, ref,
                                   mc_buf, calc_subpel_params_func);
   }
+}
+
+// 8-bit version of build_inter_predictors_8x8_and_bigger_refinemv() for a non-TIP luma block, with the same samples
+// and refined MVs at bd = 8
+static void build_inter_predictors_8x8_and_bigger_refinemv_lbd(
+    const AV2_COMMON *cm, MACROBLOCKD *xd, int plane, MB_MODE_INFO *mi, int build_for_decode, int bw, int bh,
+    int mi_x, int mi_y, MV mi_mv[2], CalcSubpelParamsLbdFunc calc_subpel_params_func, uint8_t *dst, int dst_stride,
+    int subblk_start_x, int subblk_start_y, int pu_width, int pu_height, uint8_t *dst0_refinemv,
+    uint8_t *dst1_refinemv, int row_start, int col_start, MV *sb_refined_mv, MV *chroma_refined_mv,
+    ReferenceArea ref_area[2], int_mv *mv_refined, int *opfl_vxy_bufs, const struct buf_2d_lbd pre_lbd[2]) {
+    const int                       is_compound = has_second_ref(mi);
+    struct macroblockd_plane *const pd          = &xd->plane[plane];
+    assert(!is_intrabc_block(mi, xd->tree_type));
+    assert(is_compound);
+    assert(!mi->bawp_flag[0]);
+    assert(!is_masked_compound_type(mi->interinter_comp.type));
+    // No TIP on the 8-bit path (av2_inter_lbd_supported())
+    assert(!is_tip_ref_frame(mi->ref_frame[0]));
+
+    assert(mi->cwp_idx == CWP_EQUAL);
+
+    int is_global[2] = {0, 0};
+    for (int ref = 0; ref < 1 + is_compound; ++ref) {
+        const WarpedMotionParams *const wm = &xd->global_motion[mi->ref_frame[ref]];
+        is_global[ref]                     = is_global_mv_block(mi, wm->wmtype);
+    }
+
+    assert(!is_global[0] && !is_global[1]);
+
+    const int pre_x = (mi_x + MI_SIZE * col_start) >> pd->subsampling_x;
+    const int pre_y = (mi_y + MI_SIZE * row_start) >> pd->subsampling_y;
+
+    uint8_t *refinemv_ref0 = NULL;
+    uint8_t *refinemv_ref1 = NULL;
+
+    int apply_refinemv = is_mv_refine_allowed(cm, mi, plane);
+
+    MV best_mv_ref[2] = {mi_mv[0], mi_mv[1]};
+    if (apply_refinemv) {
+        uint8_t *dst_ref0 = NULL, *dst_ref1 = NULL;
+        dst_ref0          = &dst0_refinemv[0];
+        dst_ref1          = &dst1_refinemv[0];
+
+        apply_mv_refinement_lbd(cm,
+                                xd,
+                                plane,
+                                mi,
+                                bw,
+                                bh,
+                                mi_x,
+                                mi_y,
+                                mi_mv,
+                                calc_subpel_params_func,
+                                pre_x,
+                                pre_y,
+                                dst_ref0,
+                                dst_ref1,
+                                &refinemv_ref0,
+                                &refinemv_ref1,
+                                best_mv_ref,
+                                pu_width,
+                                pu_height,
+                                ref_area,
+                                pre_lbd);
+        if (sb_refined_mv) {
+            // store the SMVR refined MV so that
+            // chroma can use it
+            sb_refined_mv[0] = best_mv_ref[0];
+            sb_refined_mv[1] = best_mv_ref[1];
+        }
+    } else {
+        best_mv_ref[0] = chroma_refined_mv[0];
+        best_mv_ref[1] = chroma_refined_mv[1];
+    }
+
+    int use_optflow_refinement = is_optflow_refinement_enabled(cm, xd, mi, plane, 0);
+    assert(IMPLIES(use_optflow_refinement, cm->features.opfl_refine_type != REFINE_NONE));
+
+    // Optical flow refinement with masked comp
+    // types or with non-sharp interpolation
+    // filter should only exist in REFINE_ALL.
+    assert(IMPLIES(use_optflow_refinement && mi->interinter_comp.type != COMPOUND_AVERAGE,
+                   cm->features.opfl_refine_type == REFINE_ALL));
+
+    int use_4x4 = 1;
+    int sub_bw, sub_bh;
+    opfl_subblock_size_plane(xd, plane, use_4x4, &sub_bw, &sub_bh);
+
+    // optical flow refined MVs in a subblock (16x16) unit
+    int_mv mv_refined_sb[4 * 2];
+    memset(mv_refined_sb, 0, 4 * 2 * sizeof(int_mv));
+    const int opfl_mv_stride = pu_width / sub_bw;
+    const int opfl_sb_idx    = (subblk_start_y / sub_bh) * opfl_mv_stride + subblk_start_x / sub_bw;
+    const int sb_rows        = bh / sub_bh;
+    const int sb_cols        = bw / sub_bw;
+    const int n_blocks       = sb_rows * sb_cols;
+
+    if (use_optflow_refinement && plane) {
+        // Optical flow refined luma MVs are reused for chroma
+        for (int i = 0; i < sb_rows; i++) {
+            for (int j = 0; j < sb_cols; j++) {
+                int mvidx                             = opfl_sb_idx + i * opfl_mv_stride + j;
+                int mvidx_sb                          = i * sb_cols + j;
+                mv_refined_sb[2 * mvidx_sb].as_mv     = mv_refined[2 * mvidx].as_mv;
+                mv_refined_sb[2 * mvidx_sb + 1].as_mv = mv_refined[2 * mvidx + 1].as_mv;
+            }
+        }
+    }
+
+    if (use_optflow_refinement && plane == 0) {
+        // Pointers to hold optical flow MV
+        // offsets in a subblock unit.
+        int vx0_sb[4] = {0};
+        int vx1_sb[4] = {0};
+        int vy0_sb[4] = {0};
+        int vy1_sb[4] = {0};
+
+        // Pointers to hold gradient and dst
+        // buffers.
+        int16_t *gx0 = xd->opfl_gxy_bufs;
+        int16_t *gx1 = xd->opfl_gxy_bufs + (MAX_SB_SQUARE * 1);
+        int16_t *gy0 = xd->opfl_gxy_bufs + (MAX_SB_SQUARE * 2);
+        int16_t *gy1 = xd->opfl_gxy_bufs + (MAX_SB_SQUARE * 3);
+
+        // Initialize refined mv
+        const MV mv0 = best_mv_ref[0];
+        const MV mv1 = best_mv_ref[1];
+
+        // Refine MV using optical flow. The final
+        // output MV will be in 1/16 precision. The 8-bit P0 and P1 use the storage of the 16-bit ones.
+        uint8_t *dst0            = (uint8_t *)xd->opfl_dst_bufs;
+        uint8_t *dst1            = dst0 + MAX_SB_SQUARE;
+        int      do_pred         = 1;
+        int      opfl_dst_stride = bw;
+        if (refinemv_ref0 != NULL && refinemv_ref1 != NULL) {
+            dst0            = refinemv_ref0;
+            dst1            = refinemv_ref1;
+            opfl_dst_stride = REFINEMV_SUBBLOCK_WIDTH + 2 * (SUBBLK_REF_EXT_LINES + SMVR_SEARCH_EXT_LINES);
+            do_pred         = 0;
+        }
+
+        for (int mvi = 0; mvi < n_blocks; mvi++) {
+            mv_refined_sb[mvi * 2].as_mv     = mv0;
+            mv_refined_sb[mvi * 2 + 1].as_mv = mv1;
+        }
+        av2_get_optflow_based_mv_lbd(cm,
+                                     xd,
+                                     plane,
+                                     mi,
+                                     mv_refined_sb,
+                                     bw,
+                                     bh,
+                                     mi_x,
+                                     mi_y,
+                                     build_for_decode,
+                                     calc_subpel_params_func,
+                                     gx0,
+                                     gy0,
+                                     gx1,
+                                     gy1,
+                                     vx0_sb,
+                                     vy0_sb,
+                                     vx1_sb,
+                                     vy1_sb,
+                                     dst0,
+                                     dst1,
+                                     opfl_dst_stride,
+                                     do_pred,
+                                     use_4x4,
+                                     best_mv_ref,
+                                     pu_width,
+                                     pu_height,
+                                     pre_lbd);
+        for (int i = 0; i < sb_rows; i++) {
+            for (int j = 0; j < sb_cols; j++) {
+                int mvidx                       = opfl_sb_idx + i * opfl_mv_stride + j;
+                int mvidx_sb                    = i * sb_cols + j;
+                mv_refined[2 * mvidx].as_mv     = mv_refined_sb[2 * mvidx_sb].as_mv;
+                mv_refined[2 * mvidx + 1].as_mv = mv_refined_sb[2 * mvidx_sb + 1].as_mv;
+                // Store subblock MV delta at the
+                // prediction block level
+                opfl_vxy_bufs[mvidx]                    = vx0_sb[mvidx_sb];
+                opfl_vxy_bufs[N_OF_OFFSETS * 1 + mvidx] = vx1_sb[mvidx_sb];
+                opfl_vxy_bufs[N_OF_OFFSETS * 2 + mvidx] = vy0_sb[mvidx_sb];
+                opfl_vxy_bufs[N_OF_OFFSETS * 3 + mvidx] = vy1_sb[mvidx_sb];
+            }
+        }
+    }
+
+    BacpBlockData bacp_block_data[2 * N_OF_OFFSETS];
+    uint8_t       use_bacp = use_border_aware_compound(cm, xd, mi) && mi->cwp_idx == CWP_EQUAL &&
+        cm->features.enable_imp_msk_bld;
+
+    int opfl_sub_bw = OF_BSIZE;
+    int opfl_sub_bh = OF_BSIZE;
+    opfl_subblock_size_plane(xd, plane, use_4x4, &opfl_sub_bw, &opfl_sub_bh);
+
+    for (int ref = 0; ref < 1 + is_compound; ++ref) {
+        const struct scale_factors *const sf      = xd->block_ref_scale_factors[ref];
+        struct buf_2d *const              pre_buf = &pd->pre[ref];
+
+        MV                     mv         = best_mv_ref[ref];
+        const WarpTypesAllowed warp_types = {is_global[ref], is_warp_mode(mi->motion_mode)};
+        InterPredParams        inter_pred_params;
+        const int              comp_bw = bw;
+        const int              comp_bh = bh;
+
+        av2_init_inter_params(&inter_pred_params,
+                              comp_bw,
+                              comp_bh,
+                              pre_y,
+                              pre_x,
+                              pd->subsampling_x,
+                              pd->subsampling_y,
+                              xd->bd,
+                              mi->use_intrabc[0],
+                              sf,
+                              pre_buf,
+                              mi->interp_fltr);
+        // Non-TIP: always the reference padding
+        inter_pred_params.use_ref_padding = 1;
+        inter_pred_params.ref_area        = &ref_area[ref];
+
+        inter_pred_params.original_pu_width  = pu_width;
+        inter_pred_params.original_pu_height = pu_height;
+
+        if (is_compound)
+            av2_init_comp_mode(&inter_pred_params);
+        inter_pred_params.border_data.enable_bacp     = use_bacp;
+        inter_pred_params.border_data.bacp_block_data = &bacp_block_data[0]; // Always point to the first ref
+        inter_pred_params.conv_params                 = get_conv_params_no_round(
+            ref, plane, xd->tmp_conv_dst, MAX_SB_SIZE, is_compound, xd->bd);
+
+        av2_init_warp_params(&inter_pred_params, &warp_types, ref, xd, mi);
+        assert(inter_pred_params.mode != WARP_PRED);
+
+        if (is_compound) {
+            inter_pred_params.sb_type   = mi->sb_type[PLANE_TYPE_Y];
+            inter_pred_params.mask_comp = mi->interinter_comp;
+        }
+
+        if (use_optflow_refinement) {
+            inter_pred_params.interp_filter_params[0] = av2_get_interp_filter_params_with_block_size(
+                mi->interp_fltr, opfl_sub_bw);
+
+            inter_pred_params.interp_filter_params[1] = av2_get_interp_filter_params_with_block_size(
+                mi->interp_fltr, opfl_sub_bh);
+
+            av2_opfl_rebuild_inter_predictor_lbd(dst,
+                                                 dst_stride,
+                                                 plane,
+                                                 mv_refined_sb,
+                                                 &inter_pred_params,
+                                                 xd,
+                                                 mi_x,
+                                                 mi_y,
+                                                 build_for_decode,
+                                                 cm,
+                                                 pu_width,
+                                                 ref,
+                                                 calc_subpel_params_func,
+                                                 use_4x4,
+                                                 mi,
+                                                 pu_height,
+                                                 mi_mv,
+                                                 0,
+                                                 &pre_lbd[ref]);
+            continue;
+        }
+        const MV mv_1_16th_pel = convert_mv_to_1_16th_pel(&mv);
+        av2_build_one_inter_predictor_lbd(dst,
+                                          dst_stride,
+                                          &mv_1_16th_pel,
+                                          &inter_pred_params,
+                                          xd,
+                                          mi_x,
+                                          mi_y,
+                                          ref,
+                                          &pre_lbd[ref],
+                                          calc_subpel_params_func);
+    }
 }
 
 static void build_inter_predictors_8x8_and_bigger(
@@ -4586,7 +5085,7 @@ int av2_inter_lbd_supported(const AV2_COMMON *cm, MACROBLOCKD *xd) {
     if (is_intrabc_block(mi, xd->tree_type) || is_tip_ref_frame(mi->ref_frame[0])) {
         return 0;
     }
-    if (mi->motion_mode != SIMPLE_TRANSLATION || is_interintra_pred(mi) || mi->bawp_flag[0] || mi->refinemv_flag) {
+    if (mi->motion_mode != SIMPLE_TRANSLATION || is_interintra_pred(mi) || mi->bawp_flag[0]) {
         return 0;
     }
     // Filters with taps > 8 are only for encoder side use
@@ -4613,14 +5112,15 @@ static void build_inter_predictors_8x8_and_bigger_lbd(const AV2_COMMON *cm, MACR
                                                       int mi_x, int mi_y, MV mi_mv[2],
                                                       CalcSubpelParamsLbdFunc calc_subpel_params_func,
                                                       uint8_t *dst, int dst_stride, int pu_width, int pu_height,
-                                                      int_mv *mv_refined, int *opfl_vxy_bufs,
-                                                      const struct buf_2d_lbd pre_lbd[2]) {
+                                                      int_mv *mv_refined,
+                                                      REFINEMV_SUBMB_INFO *block_refinemv_subinfo,
+                                                      int *opfl_vxy_bufs, const struct buf_2d_lbd pre_lbd[2]) {
     // In case of chroma, even for 4xN and Nx4 blocks, single prediction is used.
     int singleref_for_compound = plane && has_second_ref(mi) &&
         is_thin_4xn_nx4_block(mi->sb_type[xd->tree_type == CHROMA_PART]);
     const int is_compound = !singleref_for_compound && has_second_ref(mi);
     assert(!is_intrabc_block(mi, xd->tree_type));
-    assert(!is_tip_ref_frame(mi->ref_frame[0]) && !mi->refinemv_flag);
+    assert(!is_tip_ref_frame(mi->ref_frame[0]));
     assert(!mi->bawp_flag[0]);
     struct macroblockd_plane *const pd = &xd->plane[plane];
 
@@ -4630,6 +5130,91 @@ static void build_inter_predictors_8x8_and_bigger_lbd(const AV2_COMMON *cm, MACR
     int       col_start = plane ? (mi->chroma_ref_info.mi_col_chroma_base - mi_col) : 0;
     const int pre_x     = (mi_x + MI_SIZE * col_start) >> pd->subsampling_x;
     const int pre_y     = (mi_y + MI_SIZE * row_start) >> pd->subsampling_y;
+
+    if (is_sub_block_refinemv_enabled(cm, mi, 0)) {
+        assert(IMPLIES(mi->refinemv_flag, mi->cwp_idx == CWP_EQUAL));
+        const int sub_block_width          = REFINEMV_SUBBLOCK_WIDTH >> pd->subsampling_x;
+        const int sub_block_height         = REFINEMV_SUBBLOCK_HEIGHT >> pd->subsampling_y;
+        const int refinemv_sb_size_width   = AVMMIN(sub_block_width, bw);
+        const int refinemv_sb_size_height  = AVMMIN(sub_block_height, bh);
+        uint8_t   dst0_refinemv[2 * (REFINEMV_SUBBLOCK_WIDTH + 2 * (SUBBLK_REF_EXT_LINES + SMVR_SEARCH_EXT_LINES)) *
+                              (REFINEMV_SUBBLOCK_HEIGHT + 2 * (SUBBLK_REF_EXT_LINES + SMVR_SEARCH_EXT_LINES))];
+        uint8_t   dst1_refinemv[2 * (REFINEMV_SUBBLOCK_WIDTH + 2 * (SUBBLK_REF_EXT_LINES + SMVR_SEARCH_EXT_LINES)) *
+                              (REFINEMV_SUBBLOCK_HEIGHT + 2 * (SUBBLK_REF_EXT_LINES + SMVR_SEARCH_EXT_LINES))];
+
+        ReferenceArea  ref_area[2];
+        CONV_BUF_TYPE *tmp_conv_dst = xd->tmp_conv_dst;
+        assert(bw % refinemv_sb_size_width == 0);
+        assert(bh % refinemv_sb_size_height == 0);
+        for (int h = 0; h < bh; h += refinemv_sb_size_height) {
+            for (int w = 0; w < bw; w += refinemv_sb_size_width) {
+                const int x = mi_x + MI_SIZE * col_start + w * (1 << pd->subsampling_x);
+                const int y = mi_y + MI_SIZE * row_start + h * (1 << pd->subsampling_y);
+                if (is_subblock_outside(x, y, cm->mi_params.mi_cols, cm->mi_params.mi_rows, build_for_decode)) {
+                    continue;
+                }
+                uint8_t *dst_buf = dst + h * dst_stride + w;
+                xd->tmp_conv_dst = tmp_conv_dst + h * MAX_SB_SIZE + w;
+
+                MV luma_refined_mv[2] = {{mi_mv[0].row, mi_mv[0].col}, {mi_mv[1].row, mi_mv[1].col}};
+
+                MV chroma_refined_mv[2] = {{mi->mv[0].as_mv.row, mi->mv[0].as_mv.col},
+                                           {mi->mv[1].as_mv.row, mi->mv[1].as_mv.col}};
+
+                // Luma only on the 8-bit path: no chroma refined MVs to fetch
+                assert(plane == 0);
+                // sub_mi_x, and sub_mi_y are the top-left position of the luma samples
+                // of the sub-block
+                const int sub_mi_x = mi_x + MI_SIZE * col_start + w * (1 << pd->subsampling_x);
+                const int sub_mi_y = mi_y + MI_SIZE * row_start + h * (1 << pd->subsampling_y);
+                const int comp_bw  = refinemv_sb_size_width;
+                const int comp_bh  = refinemv_sb_size_height;
+                av2_get_reference_area_with_padding(
+                    cm, xd, plane, mi, mi_mv, comp_bw, comp_bh, sub_mi_x, sub_mi_y, ref_area, pu_width, pu_height);
+                // mi_x, and mi_y are the top-left position of the luma samples of the
+                // sub-block
+                build_inter_predictors_8x8_and_bigger_refinemv_lbd(cm,
+                                                                   xd,
+                                                                   plane,
+                                                                   mi,
+                                                                   build_for_decode,
+                                                                   refinemv_sb_size_width,
+                                                                   refinemv_sb_size_height,
+                                                                   mi_x + w * (1 << pd->subsampling_x),
+                                                                   mi_y + h * (1 << pd->subsampling_y),
+                                                                   mi_mv,
+                                                                   calc_subpel_params_func,
+                                                                   dst_buf,
+                                                                   dst_stride,
+                                                                   w,
+                                                                   h,
+                                                                   pu_width,
+                                                                   pu_height,
+                                                                   dst0_refinemv,
+                                                                   dst1_refinemv,
+                                                                   row_start,
+                                                                   col_start,
+                                                                   plane == 0 ? luma_refined_mv : NULL,
+                                                                   chroma_refined_mv,
+                                                                   ref_area,
+                                                                   mv_refined,
+                                                                   opfl_vxy_bufs,
+                                                                   pre_lbd);
+
+                if (plane == 0) {
+                    REFINEMV_SUBMB_INFO *refinemv_subinfo =
+                        &block_refinemv_subinfo[(h >> MI_SIZE_LOG2) * MAX_MIB_SIZE + (w >> MI_SIZE_LOG2)];
+                    fill_subblock_refine_mv(refinemv_subinfo,
+                                            refinemv_sb_size_width,
+                                            refinemv_sb_size_height,
+                                            luma_refined_mv[0],
+                                            luma_refined_mv[1]);
+                }
+            }
+        }
+        xd->tmp_conv_dst = tmp_conv_dst;
+        return;
+    }
 
     MV  best_mv_ref[2]         = {mi_mv[0], mi_mv[1]};
     int use_optflow_refinement = is_optflow_refinement_enabled(cm, xd, mi, plane, 0);
@@ -4839,6 +5424,7 @@ void av2_build_inter_predictors_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd, int p
                                               bw,
                                               bh,
                                               xd->mv_refined,
+                                              xd->refinemv_subinfo,
                                               xd->opfl_vxy_bufs,
                                               pre_lbd);
 }

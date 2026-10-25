@@ -638,11 +638,17 @@ TEST_P(AvmLbdBlendD16Test, ExtremeTest) {
 
 #define CONV_PARAM(w, h, isa) std::make_tuple(w, h, isa)
 
+// The refinemv search predicts (sub-block + 2 * 2 + 4) samples: 16 or 24 wide
+// and high, sizes AV1 never has
+#define REFINEMV_SIZES(P, isa) P(24, 24, isa), P(24, 16, isa), P(16, 24, isa)
+
 static const LbdConvolveIsa kIsaC = {
     0, 0, svt_av2_convolve_2d_sr_c, svt_av2_jnt_convolve_2d_c};
 
 INSTANTIATE_TEST_SUITE_P(C, AvmLbdConvolveTest,
                          ::testing::Values(CONV_SIZES(CONV_PARAM, kIsaC)));
+INSTANTIATE_TEST_SUITE_P(C_Refinemv, AvmLbdConvolveTest,
+                         ::testing::Values(REFINEMV_SIZES(CONV_PARAM, kIsaC)));
 INSTANTIATE_TEST_SUITE_P(C, AvmLbdConvolveCompoundTest,
                          ::testing::Values(CONV_SIZES(CONV_PARAM, kIsaC)));
 
@@ -670,6 +676,12 @@ INSTANTIATE_TEST_SUITE_P(SSE2, AvmLbdConvolveTest,
                          ::testing::Values(CONV_SIZES(CONV_PARAM, kIsaSse2)));
 INSTANTIATE_TEST_SUITE_P(AVX2, AvmLbdConvolveTest,
                          ::testing::Values(CONV_SIZES(CONV_PARAM, kIsaAvx2)));
+INSTANTIATE_TEST_SUITE_P(SSE2_Refinemv, AvmLbdConvolveTest,
+                         ::testing::Values(REFINEMV_SIZES(CONV_PARAM,
+                                                          kIsaSse2)));
+INSTANTIATE_TEST_SUITE_P(AVX2_Refinemv, AvmLbdConvolveTest,
+                         ::testing::Values(REFINEMV_SIZES(CONV_PARAM,
+                                                          kIsaAvx2)));
 INSTANTIATE_TEST_SUITE_P(SSE2, AvmLbdConvolveCompoundTest,
                          ::testing::Values(CONV_SIZES(CONV_PARAM, kIsaSse2)));
 INSTANTIATE_TEST_SUITE_P(SSSE3, AvmLbdConvolveCompoundTest,
@@ -699,6 +711,9 @@ static const LbdConvolveIsa kIsaAvx512 = {~(uint64_t)0,
 
 INSTANTIATE_TEST_SUITE_P(AVX512, AvmLbdConvolveTest,
                          ::testing::Values(CONV_SIZES(CONV_PARAM, kIsaAvx512)));
+INSTANTIATE_TEST_SUITE_P(AVX512_Refinemv, AvmLbdConvolveTest,
+                         ::testing::Values(REFINEMV_SIZES(CONV_PARAM,
+                                                          kIsaAvx512)));
 INSTANTIATE_TEST_SUITE_P(AVX512, AvmLbdConvolveCompoundTest,
                          ::testing::Values(CONV_SIZES(CONV_PARAM, kIsaAvx512)));
 #endif

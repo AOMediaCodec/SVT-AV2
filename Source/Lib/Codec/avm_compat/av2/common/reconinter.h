@@ -546,9 +546,9 @@ void av2_build_inter_predictors(const AV2_COMMON *cm, MACROBLOCKD *xd,
                                 CalcSubpelParamsFunc calc_subpel_params_func);
 
 // Whether the inter prediction of xd->mi[0] has an 8-bit path (av2_build_inter_predictors_lbd()): a translational
-// single-reference or average / CWP / wedge / difference-weighted compound luma block (with or without optical flow)
-// with a switchable filter of up to 8 taps and unscaled references, no TIP, IntraBC, refinemv, BAWP, interintra or
-// global motion
+// single-reference or average / CWP / wedge / difference-weighted compound luma block (with or without refinemv and
+// optical flow) with a switchable filter of up to 8 taps and unscaled references, no TIP, IntraBC, BAWP, interintra
+// or global motion
 int av2_inter_lbd_supported(const AV2_COMMON *cm, MACROBLOCKD *xd);
 // 8-bit versions of av2_make_inter_predictor(), av2_build_one_inter_predictor() and av2_build_inter_predictors() for
 // the blocks av2_inter_lbd_supported() accepts, with the same samples at bd = 8. pre_lbd[ref] is the 8-bit view of

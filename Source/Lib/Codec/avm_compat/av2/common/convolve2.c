@@ -582,14 +582,16 @@ typedef void (*ConvolveLbdFunc)(const uint8_t *src, int32_t src_stride, uint8_t 
                                 const SV1_InterpFilterParams *filter_params_y, const int32_t subpel_x_qn,
                                 const int32_t subpel_y_qn, ConvolveParams *conv_params);
 
-// The SIMD kernels cover up to 128 columns: wider blocks are built in 128-column halves
-static void convolve_lbd_128(ConvolveLbdFunc convolve, const uint8_t *src, int src_stride, uint8_t *dst,
-                             int dst_stride, const int w, const int h, const SV1_InterpFilterParams *filter_params_x,
-                             const SV1_InterpFilterParams *filter_params_y, const int subpel_x_qn,
-                             const int subpel_y_qn, ConvolveParams *conv_params) {
+// The SIMD kernels cover the AV1 widths: powers of two up to 128 columns. Wider blocks (256) and the refinemv search
+// widths (24) are built in such parts.
+static void convolve_lbd_split(ConvolveLbdFunc convolve, const uint8_t *src, int src_stride, uint8_t *dst,
+                               int dst_stride, const int w, const int h, const SV1_InterpFilterParams *filter_params_x,
+                               const SV1_InterpFilterParams *filter_params_y, const int subpel_x_qn,
+                               const int subpel_y_qn, ConvolveParams *conv_params) {
     ConvolveParams params = *conv_params;
-    const int      step   = AVMMIN(w, 128);
-    for (int x = 0; x < w; x += step) {
+    for (int x = 0, step; x < w; x += step) {
+        step = AVMMIN(w - x, 128);
+        while (step & (step - 1)) step &= step - 1;
         params.dst = conv_params->dst ? conv_params->dst + x : NULL;
         convolve(src + x,
                  src_stride,
@@ -628,7 +630,7 @@ static void convolve_2d_facade_compound_lbd(const uint8_t *src, int src_stride, 
         assert(need_x && need_y);
         convolve = svt_av2_jnt_convolve_2d;
     }
-    convolve_lbd_128(convolve, src, src_stride, dst, dst_stride, w, h, &fx, &fy, subpel_x_qn, subpel_y_qn, &params);
+    convolve_lbd_split(convolve, src, src_stride, dst, dst_stride, w, h, &fx, &fy, subpel_x_qn, subpel_y_qn, &params);
 }
 
 // 8-bit version of highbd_convolve_2d_facade_single(), with the same samples at bd = 8
@@ -654,7 +656,7 @@ static void convolve_2d_facade_single_lbd(const uint8_t *src, int src_stride, ui
         assert(need_x && need_y);
         convolve = svt_av2_convolve_2d_sr;
     }
-    convolve_lbd_128(convolve, src, src_stride, dst, dst_stride, w, h, &fx, &fy, subpel_x_qn, subpel_y_qn, conv_params);
+    convolve_lbd_split(convolve, src, src_stride, dst, dst_stride, w, h, &fx, &fy, subpel_x_qn, subpel_y_qn, conv_params);
 }
 
 void av2_convolve_2d_facade_lbd(const uint8_t *src, int src_stride, uint8_t *dst, int dst_stride, int w, int h,
