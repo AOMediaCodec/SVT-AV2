@@ -2449,7 +2449,8 @@ static AVM_FORCE_INLINE void evaluate_tx_candidate(
     xd->tx_type_map[ctx->tx_type_map_idx] = tx_type;
   int64_t sec_tx_sse_to_be_coded = INT64_MAX;
   int64_t *const sec_tx_sse_ptr =
-      /*tx_sf->prune_tx_rd_eval_sec_tx_sse*/ false ? &sec_tx_sse_to_be_coded : NULL;
+      /*tx_sf->prune_tx_rd_eval_sec_tx_sse*/ x->svt_txt_prune_tx_rd_eval_sec_tx_sse ? &sec_tx_sse_to_be_coded
+                                                                                   : NULL;
   if (!ctx->dc_only_blk)
     av2_xform(x, ctx->plane, ctx->block, ctx->blk_row, ctx->blk_col,
               ctx->plane_bsize, txfm_param, 1, sec_tx_sse_ptr, ist_buf_filled);
@@ -2457,7 +2458,7 @@ static AVM_FORCE_INLINE void evaluate_tx_candidate(
     av2_xform_dc_only(x, ctx->plane, ctx->block, txfm_param, ctx->per_px_mean);
   if (prune_sec_txfm_rd_eval(sec_tx_sse_to_be_coded, ctx->block_sse, *best_rd,
                              x->rdmult,
-                             /*tx_sf->prune_tx_rd_eval_sec_tx_sse*/ false)) {
+                             /*tx_sf->prune_tx_rd_eval_sec_tx_sse*/ x->svt_txt_prune_tx_rd_eval_sec_tx_sse)) {
     return;
   }
   *coeffs_available = 1;

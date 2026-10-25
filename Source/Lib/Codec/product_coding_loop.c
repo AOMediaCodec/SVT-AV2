@@ -4651,7 +4651,7 @@ static void update_ext_part_prunes(const ModeDecisionContext* ctx, const AV2_COM
     // both 3-way prunes come from the best NONE/HORZ/VERT shape, before HORZ_3 is searched
     if (partition == PARTITION_HORZ_3 && ctx->part_ctrls.prune_ext_part_rect) {
         bool rect[2];
-        svt_av2_prune_ext_part_rect(cm, pc_tree, best_partition, rect);
+        svt_av2_prune_ext_part_rect(cm, pc_tree, best_partition, ctx->part_ctrls.prune_ext_part_rect, rect);
         prune_ext_part[PARTITION_HORZ_3] = rect[0];
         prune_ext_part[PARTITION_VERT_3] = rect[1];
     }

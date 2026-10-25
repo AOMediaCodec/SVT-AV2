@@ -6499,7 +6499,7 @@ int64_t get_dist_offset_by_deblock(PictureControlSet* pcs, ModeDecisionContext* 
 // SVT adaptation of avm prune_ext_partitions_3way(), prune_ext_part_with_part_rect part: decided once from the best
 // NONE/HORZ/VERT shape, before HORZ_3 is searched. prune[0] is HORZ_3, prune[1] is VERT_3.
 void svt_av2_prune_ext_part_rect(const AV2_COMMON* cm, const PC_TREE* pc_tree, PARTITION_TYPE best_partition,
-                                 bool prune[2]) {
+                                 uint8_t prune_level, bool prune[2]) {
     prune[0] = prune[1] = false;
     if (frame_is_intra_only(cm) || (best_partition != PARTITION_HORZ && best_partition != PARTITION_VERT)) {
         return;
@@ -6507,6 +6507,10 @@ void svt_av2_prune_ext_part_rect(const AV2_COMMON* cm, const PC_TREE* pc_tree, P
     const PC_TREE* const sub0 = pc_tree->split[best_partition][0];
     const PC_TREE* const sub1 = pc_tree->split[best_partition][1];
     if (!sub0 || !sub1) {
+        return;
+    }
+    if (prune_level == 1) {
+        prune[0] = prune[1] = sub0->partition == PARTITION_NONE && sub1->partition == PARTITION_NONE;
         return;
     }
     prune[0] = !node_uses_horz(sub0) && !node_uses_horz(sub1);

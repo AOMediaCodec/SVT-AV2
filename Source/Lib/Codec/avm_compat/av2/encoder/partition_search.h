@@ -169,7 +169,7 @@ int64_t get_dist_offset_by_deblock(PictureControlSet* pcs, ModeDecisionContext* 
 // SVT adaptation of avm prune_ext_partitions_3way() (static in avm), prune_ext_part_with_part_rect part.
 // prune[0]/prune[1]: skip HORZ_3/VERT_3. Call once, before HORZ_3 is searched.
 void svt_av2_prune_ext_part_rect(const AV2_COMMON* cm, const PC_TREE* pc_tree, PARTITION_TYPE best_partition,
-                                 bool prune[2]);
+                                 uint8_t prune_level, bool prune[2]);
 
 // avm trace_partition_boundary(): the edges of pc_tree's partition in partition_boundaries (MAX_MIB_SIZE stride)
 void svt_av2_trace_partition_boundary(uint8_t* partition_boundaries, const PC_TREE* pc_tree, PARTITION_TYPE partition);

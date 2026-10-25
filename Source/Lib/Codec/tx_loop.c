@@ -1563,6 +1563,7 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
     x->svt_txt_intra_idtx_off           = ctx->txt_ctrls.intra_idtx_off;
     x->txt_skip_pixel_dist_calc_using_tx_dist = ctx->txt_ctrls.skip_pixel_dist_calc_using_tx_dist;
     x->svt_txt_use_tx_result_cache_qidx_th = ctx->txt_ctrls.use_tx_result_cache_qidx_th;
+    x->svt_txt_prune_tx_rd_eval_sec_tx_sse    = ctx->txt_ctrls.prune_tx_rd_eval_sec_tx_sse;
     x->svt_tcq_dead_zoning_q_th         = ctx->tcq_ctrls.dead_zoning_q_th;
     x->svt_cctx_enabled                       = ctx->cctx_ctrls.enabled;
 #endif
@@ -1851,6 +1852,7 @@ void svt_av2_sdp_chroma_search(PictureControlSet* pcs, ModeDecisionContext* ctx,
     x->svt_txt_intra_idtx_off                 = ctx->txt_ctrls.intra_idtx_off;
     x->txt_skip_pixel_dist_calc_using_tx_dist = ctx->txt_ctrls.skip_pixel_dist_calc_using_tx_dist;
     x->svt_txt_use_tx_result_cache_qidx_th    = ctx->txt_ctrls.use_tx_result_cache_qidx_th;
+    x->svt_txt_prune_tx_rd_eval_sec_tx_sse    = ctx->txt_ctrls.prune_tx_rd_eval_sec_tx_sse;
     x->svt_tcq_dead_zoning_q_th               = ctx->tcq_ctrls.dead_zoning_q_th;
     x->svt_cctx_enabled                       = ctx->cctx_ctrls.enabled;
     memset(&ctx->avm_eob, 0, sizeof(ctx->avm_eob));
