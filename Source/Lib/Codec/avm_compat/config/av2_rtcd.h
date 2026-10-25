@@ -59,6 +59,13 @@ void av2_fwd_cross_chroma_tx_block_avx2(tran_low_t* coeff_c1, tran_low_t* coeff_
 RTCD_EXTERN void (*av2_fwd_cross_chroma_tx_block)(tran_low_t* coeff_c1, tran_low_t* coeff_c2, TX_SIZE tx_size,
                                                   CctxType cctx_type, int bd);
 
+void av2_inv_cross_chroma_tx_block_c(tran_low_t* dqcoeff_c1, tran_low_t* dqcoeff_c2, TX_SIZE tx_size,
+                                     CctxType cctx_type, const int bd);
+void av2_inv_cross_chroma_tx_block_avx2(tran_low_t* dqcoeff_c1, tran_low_t* dqcoeff_c2, TX_SIZE tx_size,
+                                        CctxType cctx_type, const int bd);
+RTCD_EXTERN void (*av2_inv_cross_chroma_tx_block)(tran_low_t* dqcoeff_c1, tran_low_t* dqcoeff_c2, TX_SIZE tx_size,
+                                                  CctxType cctx_type, const int bd);
+
 int64_t av2_highbd_block_error_c(const tran_low_t* coeff, const tran_low_t* dqcoeff, intptr_t block_size, int64_t* ssz,
                                  int bd);
 int64_t     av2_highbd_block_error_sse2(const tran_low_t* coeff, const tran_low_t* dqcoeff, intptr_t block_size,
