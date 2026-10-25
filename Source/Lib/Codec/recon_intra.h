@@ -76,6 +76,11 @@ void av2_predict_intra_block_lbd(const AV2_COMMON* cm, const MACROBLOCKD* xd, in
                                  PREDICTION_MODE mode, int angle_delta, int use_palette, const uint8_t* ref,
                                  int ref_stride, uint8_t* dst, int dst_stride, int col_off, int row_off, int plane,
                                  uint8_t* top_neigh_array, uint8_t* left_neigh_array);
+// 8-bit version of av2_predict_intra_block_facade() for the modes but CfL: dst_buf / dst_stride is the 8-bit
+// prediction of the plane (pd->dst of the 16-bit version)
+void av2_predict_intra_block_facade_lbd(const AV2_COMMON* cm, MACROBLOCKD* xd, int plane, int blk_col, int blk_row,
+                                        TxSize tx_size, uint8_t* dst_buf, int dst_stride, uint8_t* top_neigh_array,
+                                        uint8_t* left_neigh_array);
 
 // Mapping of interintra to intra mode for use in the intra component
 static const PREDICTION_MODE interintra_to_intra_mode[INTERINTRA_MODES] = {

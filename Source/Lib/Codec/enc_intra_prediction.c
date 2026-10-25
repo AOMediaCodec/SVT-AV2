@@ -279,18 +279,21 @@ void svt_av2_copy_recon_neighbors(ModeDecisionContext* ctx, int plane, int blk_o
     }
 }
 
-// 8-bit version of svt_av2_copy_recon_neighbors() for the luma of the current block, from the 8-bit neighbour array
-static void copy_luma_recon_neighbors_lbd(ModeDecisionContext* ctx, int bwidth, int bheight, uint8_t* top_neigh_array,
-                                          uint8_t* left_neigh_array) {
-    NeighborArrayUnit* recon_neigh = ctx->recon_neigh_y;
-    const int          blk_org_x   = ctx->blk_org_x;
-    const int          blk_org_y   = ctx->blk_org_y;
+// 8-bit version of svt_av2_copy_recon_neighbors(), from the 8-bit neighbour arrays
+static void copy_recon_neighbors_lbd(ModeDecisionContext* ctx, int plane, int blk_org_x, int blk_org_y, int bwidth,
+                                     int bheight, uint8_t* top_neigh_array, uint8_t* left_neigh_array) {
+    NeighborArrayUnit* recon_neigh = plane == 0 ? ctx->recon_neigh_y
+        : plane == 1                            ? ctx->recon_neigh_cb
+                                                : ctx->recon_neigh_cr;
 
+    // Copy neighbour arrays
     if (blk_org_y != 0) {
-        svt_memcpy(&top_neigh_array[1], svt_aom_na_top_ptr(recon_neigh, blk_org_x), (size_t)(bwidth * 2));
+        const uint8_t* top = svt_aom_na_top_ptr(recon_neigh, blk_org_x);
+        svt_memcpy(&top_neigh_array[1], top, (size_t)(bwidth * 2));
     }
     if (blk_org_x != 0) {
-        svt_memcpy(&left_neigh_array[1], svt_aom_na_left_ptr(recon_neigh, blk_org_y), (size_t)(bheight * 2));
+        const uint8_t* left = svt_aom_na_left_ptr(recon_neigh, blk_org_y);
+        svt_memcpy(&left_neigh_array[1], left, (size_t)(bheight * 2));
     }
     if (blk_org_y != 0 && blk_org_x != 0) {
         top_neigh_array[0] = left_neigh_array[0] = *svt_aom_na_topleft_ptr(recon_neigh, blk_org_x, blk_org_y);
@@ -322,11 +325,14 @@ void svt_av2_copy_interintra_neighbors_lbd(ModeDecisionContext* ctx, MACROBLOCKD
     const struct macroblockd_plane* pd          = &xd->plane[AVM_PLANE_Y];
     const BLOCK_SIZE                plane_bsize = get_mb_plane_block_size(
         xd, xd->mi[0], AVM_PLANE_Y, pd->subsampling_x, pd->subsampling_y);
-    copy_luma_recon_neighbors_lbd(ctx,
-                                  block_size_wide[plane_bsize],
-                                  block_size_high[plane_bsize],
-                                  (uint8_t*)xd->interintra_top_neigh[AVM_PLANE_Y],
-                                  (uint8_t*)xd->interintra_left_neigh[AVM_PLANE_Y]);
+    copy_recon_neighbors_lbd(ctx,
+                             AVM_PLANE_Y,
+                             ctx->blk_org_x,
+                             ctx->blk_org_y,
+                             block_size_wide[plane_bsize],
+                             block_size_high[plane_bsize],
+                             (uint8_t*)xd->interintra_top_neigh[AVM_PLANE_Y],
+                             (uint8_t*)xd->interintra_left_neigh[AVM_PLANE_Y]);
 }
 
 // Fill the border of the luma window with the neighbours of the current block, at the start of the block
@@ -466,6 +472,9 @@ void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, M
     const bool luma_lbd = ctx->luma_lbd_allowed && start_plane == AVM_PLANE_Y &&
         !coding_block_disallows_tx_partitioning(ctx->blk_geom->bsize) &&
         !(end_plane > 1 && mbmi->uv_mode == UV_CFL_PRED) && av2_intra_lbd_supported(xd);
+    // The 8-bit MD builds the chroma modes but CfL and the palettes at 8 bits, into cand_bf->pred.
+    const bool chroma_lbd = !is_16bit && !ctx->cfl_recon_staged && mbmi->uv_mode != UV_CFL_PRED &&
+        mbmi->palette_mode_info.palette_size[1] == 0;
 
     for (int32_t plane = start_plane; plane < end_plane; ++plane) {
         if (plane == AVM_PLANE_Y && coding_block_disallows_tx_partitioning(ctx->blk_geom->bsize)) {
@@ -538,7 +547,8 @@ void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, M
                     MRL_NBR_LUMA_ALIGN_MARGIN;
                 ref_stride = (int)ctx->mrl_temp_luma_stride;
             } else {
-                copy_luma_recon_neighbors_lbd(ctx, bwidth, bheight, top_neigh_lbd, left_neigh_lbd);
+                copy_recon_neighbors_lbd(
+                    ctx, AVM_PLANE_Y, blk_org_x, blk_org_y, bwidth, bheight, top_neigh_lbd, left_neigh_lbd);
             }
             av2_predict_intra_block_lbd(cm,
                                         xd,
@@ -561,6 +571,36 @@ void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, M
             cand_bf->cand->mbmi.is_wide_angle[0][wtxb]     = xd->mi[0]->is_wide_angle[0][wtxb];
             cand_bf->cand->mbmi.mapped_intra_mode[0][wtxb] = xd->mi[0]->mapped_intra_mode[0][wtxb];
             ctx->luma_lbd_used                             = true;
+            continue;
+        }
+
+        if (plane != AVM_PLANE_Y && chroma_lbd) {
+            uint8_t top_neigh_lbd[(64 * 2 + 1) * 2];
+            uint8_t left_neigh_lbd[(64 * 2 + 1) * 2];
+            copy_recon_neighbors_lbd(ctx, plane, blk_org_x, blk_org_y, bwidth, bheight, top_neigh_lbd, left_neigh_lbd);
+
+            av2_predict_intra_block_facade_lbd(cm,
+                                               xd,
+                                               plane,
+                                               0,
+                                               0,
+                                               tx_size,
+                                               cand_bf->pred->buffer[plane],
+                                               cand_bf->pred->stride[plane],
+                                               top_neigh_lbd,
+                                               left_neigh_lbd);
+
+            const int wtxb                                    = get_tx_partition_idx(xd->mi[0], plane);
+            cand_bf->cand->mbmi.is_wide_angle[1][wtxb]        = xd->mi[0]->is_wide_angle[1][wtxb];
+            cand_bf->cand->mbmi.mapped_intra_mode[1][wtxb]    = xd->mi[0]->mapped_intra_mode[1][wtxb];
+
+            // copy result from pred_buf to pred_buf16 (the 16-bit path copies pred_buf16 to pred_buf)
+            svt_convert_8bit_to_16bit(cand_bf->pred->buffer[plane],
+                                      (uint32_t)cand_bf->pred->stride[plane],
+                                      cand_bf->pred_buf16[plane],
+                                      (uint32_t)cand_bf->pred_stride16,
+                                      (uint32_t)tx_size_wide[tx_size],
+                                      (uint32_t)tx_size_high[tx_size]);
             continue;
         }
 

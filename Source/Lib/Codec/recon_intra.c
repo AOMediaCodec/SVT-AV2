@@ -3360,6 +3360,35 @@ void av2_predict_intra_block_facade(const AV2_COMMON *cm, MACROBLOCKD *xd,
                           blk_row, plane, top_neigh_array, left_neigh_array);
 }
 
+void av2_predict_intra_block_facade_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd,
+                                        int plane, int blk_col, int blk_row,
+                                        TxSize tx_size, uint8_t *dst_buf,
+                                        int dst_stride, uint8_t *top_neigh_array,
+                                        uint8_t *left_neigh_array) {
+  MB_MODE_INFO *const mbmi = xd->mi[0];
+  const struct macroblockd_plane *pd = &xd->plane[plane];
+  uint8_t *dst =
+      &dst_buf[(blk_row * dst_stride + blk_col) << MI_SIZE_LOG2];
+  const PREDICTION_MODE mode =
+      (plane == AVM_PLANE_Y) ? mbmi->mode : get_uv_mode(mbmi->uv_mode);
+  const int use_palette = mbmi->palette_mode_info.palette_size[plane != 0] > 0;
+  const int angle_delta = mbmi->angle_delta[plane != AVM_PLANE_Y] * ANGLE_STEP;
+
+  if (plane != AVM_PLANE_Y) mbmi->txb_idx = 0;
+
+  // No CfL on the 8-bit path yet
+  assert(!(plane != AVM_PLANE_Y && mbmi->uv_mode == UV_CFL_PRED &&
+           (cm->seq_params.enable_cfl_intra || cm->seq_params.enable_mhccp)));
+
+  // set the right neighnoring model
+  const int use_ref = (top_neigh_array == NULL);
+
+  av2_predict_intra_block_lbd(cm, xd, pd->width, pd->height, tx_size, mode,
+                              angle_delta, use_palette, use_ref ? dst : NULL,
+                              use_ref ? dst_stride : 1, dst, dst_stride, blk_col,
+                              blk_row, plane, top_neigh_array, left_neigh_array);
+}
+
 DECLARE_ALIGNED(16, const int8_t,
                 av2_sub_block_filter_intra_taps_4x4[16][9]) = {
   { 4, 16, 4, 0, 0, 16, 4, 0, 0 }, { 2, 4, 16, 4, 0, 8, 2, 0, 0 },
