@@ -530,6 +530,11 @@ typedef struct TipUnitHooks {
                 int dst_stride, int unit_w, int unit_h, int_mv *mv_refined,
                 REFINEMV_SUBMB_INFO *refinemv_subinfo, int *opfl_vxy);
   void (*store)(void *ctx, const MACROBLOCKD *xd, int plane);
+  // 8-bit version of lookup (av2_build_inter_predictors_lbd()); begin and store serve both
+  int (*lookup_lbd)(void *ctx, const MACROBLOCKD *xd, int plane, int x, int y,
+                    const MV tip_mv[2], int pu_width, int pu_height, uint8_t *dst,
+                    int dst_stride, int unit_w, int unit_h, int_mv *mv_refined,
+                    REFINEMV_SUBMB_INFO *refinemv_subinfo, int *opfl_vxy);
 } TipUnitHooks;
 
 void av2_build_one_inter_predictor(
