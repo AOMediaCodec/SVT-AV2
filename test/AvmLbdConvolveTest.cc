@@ -31,6 +31,8 @@
  *   bd = 8
  * - av2_intra_dip_predictor_lbd (intra DIP) against
  *   av2_highbd_intra_dip_predictor at bd = 8, with the C and AVX2 resampling
+ * - the 8-bit CfL luma subsampling filters, CfL and MHCCP predictions and
+ *   MHCCP neighbour fetches against their 16-bit C counterparts at bd = 8
  *
  * Test strategy:
  * Each facade must produce exactly the samples of its 16-bit counterpart the
@@ -55,6 +57,7 @@
 #include "util.h"
 #include "recon_intra.h"
 #include "av2/common/intra_dip.h"
+#include "av2/common/cfl.h"
 
 using svt_av2_test_tool::SVTRandom;
 
@@ -1679,5 +1682,170 @@ INSTANTIATE_TEST_SUITE_P(C, AvmLbdDipTest, ::testing::Values((uint64_t)0));
 INSTANTIATE_TEST_SUITE_P(AVX2, AvmLbdDipTest,
                          ::testing::Values((uint64_t)SVT_CPU_FLAGS_AVX2));
 #endif  // ARCH_X86_64
+
+// CfL / MHCCP: the 8-bit kernels against the 16-bit C at bd = 8
+class AvmLbdCflTest : public ::testing::Test {
+  protected:
+    static const int kStride = 2 * CFL_BUF_LINE + 16;
+    static const int kOrg = 8 * kStride + 8;
+    static const int kOut = CFL_BUF_LINE * 2 * CFL_BUF_LINE;
+
+    void fill(bool extreme) {
+        for (int i = 0; i < kStride * (2 * CFL_BUF_LINE + 16); ++i) {
+            in8_[i] = extreme ? ((rnd_.random() & 1) ? 255 : 0)
+                              : (uint8_t)rnd_.random();
+            in16_[i] = in8_[i];
+        }
+        for (int i = 0; i < kOut; ++i) out8_[i] = out16_[i] = 0x5a5a;
+    }
+
+    void expect_out(const char *what, int tx) {
+        for (int i = 0; i < kOut; ++i)
+            ASSERT_EQ(out16_[i], out8_[i])
+                << what << " tx " << tx << " at " << i / CFL_BUF_LINE << ","
+                << i % CFL_BUF_LINE;
+    }
+
+    SVTRandom rnd_{8, false};
+    uint8_t in8_[kStride * (2 * CFL_BUF_LINE + 16)];
+    uint16_t in16_[kStride * (2 * CFL_BUF_LINE + 16)];
+    uint16_t out8_[kOut], out16_[kOut];
+};
+
+TEST_F(AvmLbdCflTest, LumaSubsampling) {
+    for (int extreme = 0; extreme < 2; ++extreme) {
+        for (int tx = 0; tx < TX_SIZES_ALL; ++tx) {
+            const int w = tx_size_wide[tx], h = tx_size_high[tx];
+            const uint8_t *i8 = in8_ + kOrg;
+            const uint16_t *i16 = in16_ + kOrg;
+            fill(extreme);
+            av2_cfl_get_luma_subsampling_420_hbd_c((TX_SIZE)tx)(i16, kStride,
+                                                                out16_);
+            cfl_luma_subsampling_420_lbd_c(i8, kStride, out8_, w, h);
+            expect_out("420", tx);
+            fill(extreme);
+            cfl_luma_subsampling_420_hbd_121_c(i16, kStride, out16_, w, h);
+            cfl_luma_subsampling_420_lbd_121_c(i8, kStride, out8_, w, h);
+            expect_out("420 121", tx);
+            fill(extreme);
+            cfl_luma_subsampling_420_hbd_colocated_c(i16, kStride, out16_, w,
+                                                     h);
+            cfl_luma_subsampling_420_lbd_colocated_c(i8, kStride, out8_, w, h);
+            expect_out("420 colocated", tx);
+            fill(extreme);
+            av2_cfl_get_luma_subsampling_422_hbd_c((TX_SIZE)tx)(i16, kStride,
+                                                                out16_);
+            cfl_luma_subsampling_422_lbd_c(i8, kStride, out8_, w, h);
+            expect_out("422", tx);
+            for (int filter = 0; filter < 3; ++filter) {
+                fill(extreme);
+                cfl_adaptive_luma_subsampling_422_hbd_c(i16, kStride, out16_,
+                                                        w, h, filter);
+                cfl_adaptive_luma_subsampling_422_lbd_c(i8, kStride, out8_, w,
+                                                        h, filter);
+                expect_out("422 adaptive", tx);
+            }
+            fill(extreme);
+            cfl_luma_subsampling_444_hbd_c(i16, kStride, out16_, w, h);
+            cfl_luma_subsampling_444_lbd_c(i8, kStride, out8_, w, h);
+            expect_out("444", tx);
+            if (HasFatalFailure())
+                return;
+        }
+    }
+}
+
+TEST_F(AvmLbdCflTest, Predict) {
+    static int16_t ac[CFL_BUF_SQUARE];
+    static uint8_t dst8[64 * 64];
+    static uint16_t dst16[64 * 64];
+    for (int iter = 0; iter < 4; ++iter) {
+        for (int tx = 0; tx < TX_SIZES_ALL; ++tx) {
+            const int w = tx_size_wide[tx], h = tx_size_high[tx];
+            for (int i = 0; i < CFL_BUF_SQUARE; ++i)
+                ac[i] = (int16_t)((int)(rnd_.random() % 4096) - 2048);
+            for (int i = 0; i < 64 * 64; ++i) dst16[i] = dst8[i] = (uint8_t)rnd_.random();
+            const int alpha_q3 = (int)(rnd_.random() % 8192) - 4096;
+            av2_cfl_predict_hbd_c(ac, dst16, 64, alpha_q3, 8, w, h);
+            av2_cfl_predict_lbd_c(ac, dst8, 64, alpha_q3, w, h);
+            for (int i = 0; i < 64 * 64; ++i)
+                ASSERT_EQ(dst16[i], dst8[i]) << "tx " << tx << " at " << i;
+        }
+    }
+}
+
+TEST_F(AvmLbdCflTest, MhccpPredict) {
+    static uint8_t dst8[64 * 64];
+    static uint16_t dst16[64 * 64];
+    for (int iter = 0; iter < 4; ++iter) {
+        for (int tx = 0; tx < TX_SIZES_ALL; ++tx) {
+            const int w = tx_size_wide[tx], h = tx_size_high[tx];
+            for (int cfg = 0; cfg < 12; ++cfg) {
+                const int dir = cfg % 3;
+                const bool have_top = (cfg / 3) & 1, have_left = (cfg / 6) & 1;
+                // q3 luma (8 x 8-bit) with a row and a column above / left
+                static uint16_t q3[(CFL_BUF_LINE * 2) * (CFL_BUF_LINE + 1)];
+                for (size_t i = 0; i < sizeof(q3) / sizeof(q3[0]); ++i)
+                    q3[i] = (uint16_t)((rnd_.random() & 255) << 3);
+                int32_t alpha[MHCCP_NUM_PARAMS];
+                for (int k = 0; k < MHCCP_NUM_PARAMS; ++k)
+                    alpha[k] = (int32_t)(rnd_.random() % (1 << 17)) - (1 << 16);
+                for (int i = 0; i < 64 * 64; ++i) dst16[i] = dst8[i] = 0;
+                const uint16_t *in = q3 + CFL_BUF_LINE * 2 + 1;
+                mhccp_predict_hv_hbd_c(in, dst16, have_top, have_left, 64,
+                                       alpha, 8, w, h, dir);
+                mhccp_predict_hv_lbd_c(in, dst8, have_top, have_left, 64,
+                                       alpha, w, h, dir);
+                for (int i = 0; i < 64 * 64; ++i)
+                    ASSERT_EQ(dst16[i], dst8[i])
+                        << "tx " << tx << " dir " << dir << " at " << i;
+            }
+        }
+    }
+}
+
+TEST_F(AvmLbdCflTest, MhccpFetch) {
+    for (int extreme = 0; extreme < 2; ++extreme) {
+        for (int tx = 0; tx < TX_SIZES_ALL; ++tx) {
+            const int w = tx_size_wide[tx], h = tx_size_high[tx];
+            if (w > 32 || h > 32)
+                continue;
+            for (int cfg = 0; cfg < 8; ++cfg) {
+                const int above = (cfg & 1) ? LINE_NUM + 1 : 0;
+                const int left = (cfg & 2) ? LINE_NUM + 1 : 0;
+                const int top_sb = (cfg >> 2) & 1;
+                const int ref_w = AVMMIN(left + 2 * w, 2 * CFL_BUF_LINE - 8);
+                const int ref_h = AVMMIN(above + 2 * h, CFL_BUF_LINE - 8);
+                // Chroma: the block's chroma neighbours
+                fill(extreme);
+                av2_mhccp_implicit_fetch_neighbor_chroma_c(
+                    in16_ + kOrg, kStride, (TX_SIZE)tx, above, left, top_sb,
+                    ref_w, ref_h, out16_);
+                av2_mhccp_implicit_fetch_neighbor_chroma_lbd_c(
+                    in8_ + kOrg, kStride, (TX_SIZE)tx, above, left, top_sb,
+                    ref_w, ref_h, out8_);
+                expect_out("mhccp chroma", tx);
+                // Luma 4:2:0, every downsampling filter
+                for (int filter = 0; filter < 3; ++filter) {
+                    const int above_l = above << 1, left_l = left << 1;
+                    const int ref_wl = AVMMIN(left_l + 4 * w, 2 * CFL_BUF_LINE - 8);
+                    const int ref_hl = AVMMIN(above_l + 4 * h, 2 * CFL_BUF_LINE - 8);
+                    fill(extreme);
+                    av2_mhccp_implicit_fetch_neighbor_luma_420_c(
+                        in16_ + kOrg, kStride, above_l, left_l, top_sb, ref_wl,
+                        ref_hl, 1, (uint8_t)filter, 2 * w, 2 * h, out16_,
+                        CFL_BUF_LINE * 2);
+                    av2_mhccp_implicit_fetch_neighbor_luma_420_lbd_c(
+                        in8_ + kOrg, kStride, above_l, left_l, top_sb, ref_wl,
+                        ref_hl, 1, (uint8_t)filter, 2 * w, 2 * h, out8_,
+                        CFL_BUF_LINE * 2);
+                    expect_out("mhccp luma 420", tx);
+                }
+                if (HasFatalFailure())
+                    return;
+            }
+        }
+    }
+}
 
 }  // namespace
