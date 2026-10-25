@@ -1460,6 +1460,9 @@ static INLINE int allow_warpmv_with_mvd_coding(const AV2_COMMON *const cm,
 bool av2_build_morph_pred(const AV2_COMMON *const cm, MACROBLOCKD *const xd,
                           const BLOCK_SIZE bsize, const int mi_row,
                           const int mi_col);
+bool av2_build_morph_pred_lbd(const AV2_COMMON *const cm, MACROBLOCKD *const xd, const BLOCK_SIZE bsize,
+                              const int mi_row, const int mi_col, uint8_t *const dst, const int dst_stride,
+                              const int width, const int height);
 
 static AVM_INLINE bool is_subblock_outside(int x, int y, int mi_cols,
                                            int mi_rows, int build_for_decode) {

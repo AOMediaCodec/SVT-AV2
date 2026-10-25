@@ -166,8 +166,7 @@ void av2_make_inter_predictor(const uint16_t *src, int src_stride,
 
 void av2_make_inter_predictor_lbd(const uint8_t *src, int src_stride, uint8_t *dst, int dst_stride,
                                   InterPredParams *inter_pred_params, const SubpelParams *subpel_params) {
-    // No IntraBC on the 8-bit path (av2_inter_lbd_supported())
-    assert(!inter_pred_params->is_intrabc);
+    // IntraBC: the 8-bit bilinear kernels give the samples of its 2-tap bilinear filter
     if (inter_pred_params->mode == WARP_PRED) {
         av2_warp_plane_lbd(&inter_pred_params->warp_params,
                            inter_pred_params->ref_frame_buf_lbd->buf0,
@@ -5459,7 +5458,8 @@ int av2_inter_lbd_supported(const AV2_COMMON *cm, MACROBLOCKD *xd) {
     const MB_MODE_INFO *mi            = xd->mi[0];
     const int           tip_ref_frame = is_tip_ref_frame(mi->ref_frame[0]);
     const int           is_compound   = has_second_ref(mi);
-    if (is_intrabc_block(mi, xd->tree_type)) {
+    // IntraBC, but not the sub-8x8 chroma of inter frames (build_inter_predictors_sub8x8() has no IntraBC reference)
+    if (is_intrabc_block(mi, xd->tree_type) && is_sub8x8_inter(cm, xd, mi, AVM_PLANE_U, 1)) {
         return 0;
     }
     // Filters with taps > 8 are only for encoder side use
@@ -5652,12 +5652,14 @@ static void build_inter_predictors_8x8_and_bigger_lbd(const AV2_COMMON *cm, MACR
     const int    tip_ref_frame = is_tip_ref_frame(mi->ref_frame[0]);
     const int    is_compound   = (!singleref_for_compound && has_second_ref(mi)) ||
         (tip_ref_frame && tip_weight != TIP_SINGLE_WTD);
-    // No IntraBC on the 8-bit path (av2_inter_lbd_supported())
-    assert(!is_intrabc_block(mi, xd->tree_type));
+    const int is_intrabc = is_intrabc_block(mi, xd->tree_type);
+    assert(IMPLIES(is_intrabc, !is_compound));
+    (void)is_intrabc;
     struct macroblockd_plane *const pd   = &xd->plane[plane];
     const int                       ss_x = pd->subsampling_x;
     const int                       ss_y = pd->subsampling_y;
 
+    assert(IMPLIES(mi->refinemv_flag, !is_intrabc));
     assert(IMPLIES(mi->refinemv_flag, is_compound));
     assert(IMPLIES(mi->refinemv_flag && switchable_refinemv_flag(cm, mi),
                    mi->interinter_comp.type == COMPOUND_AVERAGE));
@@ -6735,6 +6737,45 @@ void fill_subblock_refine_mv(REFINEMV_SUBMB_INFO *refinemv_subinfo, int bw,
    int32_t beta = mbmi->bawp_beta[0][0];
    const int shift = 8;
    av2_make_bawp_block(dst, dst_stride, alpha, beta, shift, bw, bh, xd->bd);
+   return true;
+ }
+
+ // 8-bit version of av2_build_morph_pred(): dst / dst_stride is the luma prediction in an 8-bit frame of width x
+ // height (pd->dst of the 16-bit version)
+ bool av2_build_morph_pred_lbd(const AV2_COMMON *const cm, MACROBLOCKD *const xd,
+                               const BLOCK_SIZE bsize, const int mi_row,
+                               const int mi_col, uint8_t *const dst,
+                               const int dst_stride, const int width,
+                               const int height) {
+   (void)cm;
+   // Predictor, i.e., the reconstructed block
+   // found from intrabc.
+   MB_MODE_INFO *mbmi = xd->mi[0];
+   FULLPEL_MV dv = get_fullmv_from_mv(&mbmi->mv[0].as_mv);
+   const int cur_x = mi_col * MI_SIZE;
+   const int cur_y = mi_row * MI_SIZE;
+   if (cur_x >= width || cur_y >= height) return false;
+
+   const int bw = block_size_wide[bsize];
+   const int bh = block_size_high[bsize];
+   int ref_w = bw;
+   int ref_h = bh;
+   if (cur_x + bw >= width) ref_w = width - cur_x;
+   if (cur_y + bh >= height) ref_h = height - cur_y;
+
+   const uint8_t *recon_buf = dst;
+   const uint8_t *recon_top = dst - BAWP_REF_LINES * dst_stride;
+   const uint8_t *recon_left = dst - BAWP_REF_LINES;
+   const uint8_t *ref_buf = recon_buf + dv.row * dst_stride + dv.col;
+   const uint8_t *ref_top = ref_buf - BAWP_REF_LINES * dst_stride;
+   const uint8_t *ref_left = ref_buf - BAWP_REF_LINES;
+   derive_bawp_parameters_lbd(xd, recon_top, recon_left, dst_stride, ref_top,
+                              ref_left, dst_stride, /*ref=*/0, /*plane=*/0,
+                              ref_w, ref_h);
+   int16_t alpha = mbmi->bawp_alpha[0][0];
+   int32_t beta = mbmi->bawp_beta[0][0];
+   const int shift = 8;
+   av2_make_bawp_block_lbd(dst, dst_stride, alpha, beta, shift, bw, bh);
    return true;
  }
 
