@@ -340,8 +340,8 @@ void av2_enc_build_inter_predictor(const AV2_COMMON *cm, MACROBLOCKD *xd,
 
 void av2_enc_build_inter_predictor_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd, int mi_row, int mi_col,
                                        uint8_t *dst, int dst_stride, const struct buf_2d_lbd pre_lbd[2]) {
-    // Luma only, for the blocks av2_inter_lbd_supported() accepts: no BAWP flags to check, no refinemv chroma, no
-    // interintra
+    // Luma only, for the blocks av2_inter_lbd_supported() accepts: no BAWP flags to check, no refinemv chroma. The
+    // inter-intra neighbours are the 8-bit ones of svt_av2_copy_interintra_neighbors_lbd()
     const int plane = AVM_PLANE_Y;
     const int mi_x  = mi_col * MI_SIZE;
     const int mi_y  = mi_row * MI_SIZE;
@@ -356,6 +356,16 @@ void av2_enc_build_inter_predictor_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd, in
                                    dst,
                                    dst_stride,
                                    pre_lbd);
+    if (is_interintra_pred(xd->mi[0])) {
+        av2_build_interintra_predictor_lbd(cm,
+                                           xd,
+                                           dst,
+                                           dst_stride,
+                                           plane,
+                                           xd->mi[0]->sb_type[xd->tree_type == CHROMA_PART],
+                                           (uint8_t *)xd->interintra_top_neigh[plane],
+                                           (uint8_t *)xd->interintra_left_neigh[plane]);
+    }
 }
 
 void av2_build_inter_predictor_single_buf_y(MACROBLOCKD *xd, BLOCK_SIZE bsize,

@@ -5226,7 +5226,7 @@ int av2_inter_lbd_supported(const AV2_COMMON *cm, MACROBLOCKD *xd) {
     if (is_intrabc_block(mi, xd->tree_type)) {
         return 0;
     }
-    if (mi->motion_mode == INTERINTRA || is_interintra_pred(mi) || mi->bawp_flag[0]) {
+    if (mi->bawp_flag[0]) {
         return 0;
     }
     // Filters with taps > 8 are only for encoder side use
@@ -5991,6 +5991,116 @@ void av2_build_interintra_predictor(const AV2_COMMON *cm, MACROBLOCKD *xd,
                                             left_neigh_array);
   av2_combine_interintra(xd, bsize, plane, pred, stride, intrapredictor,
                          MAX_SB_SIZE);
+}
+
+// 8-bit version of combine_interintra_highbd()
+static AVM_INLINE void combine_interintra_lbd(INTERINTRA_MODE mode, int8_t use_wedge_interintra, int8_t wedge_index,
+                                              int8_t boundary_index, int8_t wedge_sign, BLOCK_SIZE bsize,
+                                              BLOCK_SIZE plane_bsize, uint8_t *comppred8, int compstride,
+                                              const uint8_t *interpred8, int interstride, const uint8_t *intrapred8,
+                                              int intrastride) {
+    const int bw = block_size_wide[plane_bsize];
+    const int bh = block_size_high[plane_bsize];
+
+    if (use_wedge_interintra) {
+        if (av2_is_wedge_used(bsize)) {
+            const uint8_t *mask = av2_get_all_contiguous_soft_mask(wedge_index, wedge_sign, bsize, boundary_index);
+
+            const int subh = 2 * mi_size_high[bsize] == bh;
+            const int subw = 2 * mi_size_wide[bsize] == bw;
+            avm_blend_a64_mask_lbd(comppred8,
+                                   compstride,
+                                   intrapred8,
+                                   intrastride,
+                                   interpred8,
+                                   interstride,
+                                   mask,
+                                   block_size_wide[bsize],
+                                   bw,
+                                   bh,
+                                   subw,
+                                   subh);
+        }
+        return;
+    }
+
+    // interintra masks are initialized at init time, so don't recompute for each prediction
+    avm_blend_a64_mask_lbd(comppred8,
+                           compstride,
+                           intrapred8,
+                           intrastride,
+                           interpred8,
+                           interstride,
+                           smooth_interintra_mask_buf[mode][plane_bsize],
+                           bw,
+                           bw,
+                           bh,
+                           0,
+                           0);
+}
+
+void av2_build_intra_predictors_for_interintra_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd, int plane, uint8_t *dst,
+                                                   int dst_stride, uint8_t *top_neigh_array,
+                                                   uint8_t *left_neigh_array) {
+    struct macroblockd_plane *const pd          = &xd->plane[plane];
+    const int                       ssx         = xd->plane[plane].subsampling_x;
+    const int                       ssy         = xd->plane[plane].subsampling_y;
+    BLOCK_SIZE                      plane_bsize = get_mb_plane_block_size(xd, xd->mi[0], plane, ssx, ssy);
+    PREDICTION_MODE                 mode        = interintra_to_intra_mode[xd->mi[0]->interintra_mode];
+    // Luma only (av2_predict_intra_block_lbd())
+    assert(plane == AVM_PLANE_Y);
+    assert(xd->mi[0]->angle_delta[PLANE_TYPE_Y] == 0);
+    assert(xd->mi[0]->angle_delta[PLANE_TYPE_UV] == 0);
+    assert(xd->mi[0]->use_intrabc[PLANE_TYPE_Y] == 0);
+    xd->mi[0]->txb_idx = 0;
+    av2_predict_intra_block_lbd(cm,
+                                xd,
+                                pd->width,
+                                pd->height,
+                                max_txsize_rect_lookup[plane_bsize],
+                                mode,
+                                0,
+                                NULL,
+                                1,
+                                dst,
+                                dst_stride,
+                                0,
+                                0,
+                                top_neigh_array,
+                                left_neigh_array);
+}
+
+void av2_combine_interintra_lbd(MACROBLOCKD *xd, BLOCK_SIZE bsize, int plane, const uint8_t *inter_pred,
+                                int inter_stride, const uint8_t *intra_pred, int intra_stride, uint8_t *dst,
+                                int dst_stride) {
+    const int  ssx         = xd->plane[plane].subsampling_x;
+    const int  ssy         = xd->plane[plane].subsampling_y;
+    BLOCK_SIZE plane_bsize = get_mb_plane_block_size(xd, xd->mi[0], plane, ssx, ssy);
+
+    combine_interintra_lbd(xd->mi[0]->interintra_mode,
+                           xd->mi[0]->use_wedge_interintra,
+                           xd->mi[0]->interintra_wedge_index,
+                           xd->mi[0]->wedge_boundary_index,
+                           INTERINTRA_WEDGE_SIGN,
+                           bsize,
+                           plane_bsize,
+                           dst,
+                           dst_stride,
+                           inter_pred,
+                           inter_stride,
+                           intra_pred,
+                           intra_stride);
+}
+
+// pred holds the inter prediction and receives the blend, as xd->plane[plane].dst does in
+// av2_build_interintra_predictor()
+void av2_build_interintra_predictor_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd, uint8_t *pred, int stride, int plane,
+                                        BLOCK_SIZE bsize, uint8_t *top_neigh_array, uint8_t *left_neigh_array) {
+    assert(bsize < BLOCK_SIZES_ALL);
+    DECLARE_ALIGNED(16, uint8_t, intrapredictor[MAX_SB_SQUARE]);
+    av2_build_intra_predictors_for_interintra_lbd(
+        cm, xd, plane, intrapredictor, MAX_SB_SIZE, top_neigh_array, left_neigh_array);
+    av2_combine_interintra_lbd(xd, bsize, plane, pred, stride, intrapredictor, MAX_SB_SIZE, pred, stride);
 }
 
 int av2_get_mpp_flag_context(const AV2_COMMON *cm, const MACROBLOCKD *xd) {

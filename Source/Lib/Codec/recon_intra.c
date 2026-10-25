@@ -2780,8 +2780,9 @@ void av2_predict_intra_block_lbd(const AV2_COMMON *cm, const MACROBLOCKD *xd,
                                  int col_off, int row_off,
                                  uint8_t *top_neigh_array,
                                  uint8_t *left_neigh_array) {
-  // Luma without palette (or DIP)
-  assert(av2_intra_lbd_supported(xd));
+  // Luma without palette (or DIP), or the intra part of an inter-intra block
+  // (av2_build_intra_predictors_for_interintra_lbd())
+  assert(av2_intra_lbd_supported(xd) || is_interintra_pred(xd->mi[0]));
 
   IntraEdgeInfo ei;
   get_intra_edge_info(cm, xd, wpx, hpx, tx_size, mode, angle_delta, col_off,

@@ -45,6 +45,7 @@ void         svt2_build_av2_intra_prediction(struct ModeDecisionContext* ctx, st
 void svt_av2_copy_recon_neighbors(struct ModeDecisionContext* ctx, int plane, int blk_org_x, int blk_org_y, int bwidth,
                                   int bheight, uint16_t* top_neigh_array, uint16_t* left_neigh_array);
 void svt_av2_copy_interintra_neighbors(struct ModeDecisionContext* ctx, const struct AV2Common* cm, MACROBLOCKD* xd);
+void         svt_av2_copy_interintra_neighbors_lbd(struct ModeDecisionContext* ctx, MACROBLOCKD* xd);
 
 void svt_aom_intra_win_stage_luma(struct ModeDecisionContext* ctx);
 
