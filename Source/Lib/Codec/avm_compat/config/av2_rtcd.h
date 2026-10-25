@@ -169,6 +169,10 @@ void av2_make_bawp_block_avx2(uint16_t* dst, int dst_stride, int16_t alpha, int3
                               int bd);
 RTCD_EXTERN void (*av2_make_bawp_block)(uint16_t* dst, int dst_stride, int16_t alpha, int32_t beta, int shift, int bw,
                                         int bh, int bd);
+void av2_make_bawp_block_lbd_c(uint8_t* dst, int dst_stride, int16_t alpha, int32_t beta, int shift, int bw, int bh);
+void av2_make_bawp_block_lbd_avx2(uint8_t* dst, int dst_stride, int16_t alpha, int32_t beta, int shift, int bw, int bh);
+RTCD_EXTERN void (*av2_make_bawp_block_lbd)(uint8_t* dst, int dst_stride, int16_t alpha, int32_t beta, int shift,
+                                            int bw, int bh);
 
 void av2_highbd_convolve_x_sr_c(const uint16_t* src, int src_stride, uint16_t* dst, int dst_stride, int w, int h,
                                 const InterpFilterParams* filter_params_x, const int subpel_x_qn,

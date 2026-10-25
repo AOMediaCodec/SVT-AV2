@@ -2543,6 +2543,17 @@ void av2_make_bawp_block_c(uint16_t *dst, int dst_stride, int16_t alpha,
   }
 }
 
+// 8-bit version of av2_make_bawp_block_c()
+void av2_make_bawp_block_lbd_c(uint8_t *dst, int dst_stride, int16_t alpha,
+                               int32_t beta, int shift, int bw, int bh) {
+  for (int j = 0; j < bh; ++j) {
+    for (int i = 0; i < bw; ++i) {
+      dst[j * dst_stride + i] = clip_pixel(
+          (dst[j * dst_stride + i] * alpha + beta) >> shift);
+    }
+  }
+}
+
 // generate inter prediction of a block coded
 // in bwap mode enabled
 void av2_build_one_bawp_inter_predictor(

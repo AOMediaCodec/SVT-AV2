@@ -26,6 +26,8 @@
  *   (svt_av2_dr_prediction_z1/z2/z3 without upsampling) against
  *   av2_highbd_dr_prediction_z1/z2/z3_c with mrl_index 0 at bd = 8, and
  *   dc_predictor_subsampled_lbd against highbd_dc_predictor_subsampled
+ * - av2_make_bawp_block_lbd (BAWP weighting) against av2_make_bawp_block_c at
+ *   bd = 8
  *
  * Test strategy:
  * Each facade must produce exactly the samples of its 16-bit counterpart the
@@ -1492,5 +1494,86 @@ TEST(AvmLbdDcSubsampledTest, MatchTest) {
         }
     }
 }
+
+// The BAWP weighting of the 8-bit inter path against the 16-bit C kernel, for
+// the block sizes of every plane and the odd sizes of the C fallback
+using LbdBawpFunc = void (*)(uint8_t *dst, int dst_stride, int16_t alpha,
+                             int32_t beta, int shift, int bw, int bh);
+
+// Required CPU flags, the kernel
+using AvmLbdBawpParam = std::tuple<uint64_t, LbdBawpFunc>;
+
+class AvmLbdBawpTest : public ::testing::TestWithParam<AvmLbdBawpParam> {
+  public:
+    AvmLbdBawpTest()
+        : rnd_(16, false),
+          required_(TEST_GET_PARAM(0)),
+          func_(TEST_GET_PARAM(1)) {
+    }
+
+    void SetUp() override {
+        if ((svt_aom_get_cpu_flags_to_use() & required_) != required_)
+            GTEST_SKIP() << "instruction set not supported by the CPU";
+    }
+
+    void run(bool extreme) {
+        static const int kSizes[] = {2, 4, 6, 8, 12, 16, 32, 64, 128};
+        for (int bw : kSizes) {
+            for (int bh : kSizes) {
+                for (int iter = 0; iter < 8; ++iter) {
+                    // alpha: the derived (any 16-bit) or explicit
+                    // (256 +- k * 16) scale; beta: the offset at shift 8
+                    const int16_t alpha =
+                        extreme ? (int16_t)((iter & 1) ? 32767 : -32768)
+                                : (int16_t)((int)(rnd_.random() % 1024) - 256);
+                    const int32_t beta =
+                        extreme ? ((iter & 2) ? (1 << 22) : -(1 << 22))
+                                : (int32_t)(rnd_.random() % (1 << 17)) -
+                            (1 << 16);
+                    for (int i = 0; i < kStride * 128; ++i) {
+                        dst8_[i] = extreme ? ((rnd_.random() & 1) ? 255 : 0)
+                                           : (uint8_t)rnd_.random();
+                        dst16_[i] = dst8_[i];
+                    }
+                    av2_make_bawp_block_c(dst16_, kStride, alpha, beta, 8, bw,
+                                          bh, 8);
+                    func_(dst8_, kStride, alpha, beta, 8, bw, bh);
+                    for (int i = 0; i < kStride * 128; ++i)
+                        ASSERT_EQ(dst16_[i], dst8_[i])
+                            << bw << "x" << bh << " alpha " << alpha
+                            << " beta " << beta << " at " << i / kStride
+                            << "," << i % kStride;
+                }
+            }
+        }
+    }
+
+  protected:
+    static const int kStride = 136;
+    SVTRandom rnd_;
+    const uint64_t required_;
+    const LbdBawpFunc func_;
+    uint8_t dst8_[kStride * 128];
+    uint16_t dst16_[kStride * 128];
+};
+
+TEST_P(AvmLbdBawpTest, MatchTest) {
+    run(false);
+}
+
+TEST_P(AvmLbdBawpTest, ExtremeTest) {
+    run(true);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    C, AvmLbdBawpTest,
+    ::testing::Values(std::make_tuple((uint64_t)0, av2_make_bawp_block_lbd_c)));
+
+#ifdef ARCH_X86_64
+INSTANTIATE_TEST_SUITE_P(
+    AVX2, AvmLbdBawpTest,
+    ::testing::Values(std::make_tuple((uint64_t)SVT_CPU_FLAGS_AVX2,
+                                      av2_make_bawp_block_lbd_avx2)));
+#endif  // ARCH_X86_64
 
 }  // namespace
