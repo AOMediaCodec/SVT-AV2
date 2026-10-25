@@ -556,9 +556,9 @@ void av2_build_inter_predictors(const AV2_COMMON *cm, MACROBLOCKD *xd,
                                 CalcSubpelParamsFunc calc_subpel_params_func);
 
 // Whether the inter prediction of xd->mi[0] has an 8-bit path (av2_build_inter_predictors_lbd()): a translational,
-// warped (local or global motion) or TIP single-reference or average / CWP / wedge / difference-weighted compound
-// luma block (with or without refinemv and optical flow) with a switchable filter of up to 8 taps and unscaled
-// references, no IntraBC, BAWP or interintra
+// warped (local or global motion) or TIP single-reference (with or without inter-intra) or average / CWP / wedge /
+// difference-weighted compound luma block (with or without refinemv and optical flow) with a switchable filter of up
+// to 8 taps and unscaled references, no IntraBC or BAWP
 int av2_inter_lbd_supported(const AV2_COMMON *cm, MACROBLOCKD *xd);
 // 8-bit versions of av2_make_inter_predictor(), av2_build_one_inter_predictor() and av2_build_inter_predictors() for
 // the blocks av2_inter_lbd_supported() accepts, with the same samples at bd = 8. pre_lbd[ref] is the 8-bit view of
@@ -1281,6 +1281,17 @@ void av2_build_intra_predictors_for_interintra(const AV2_COMMON *cm,
 void av2_combine_interintra(MACROBLOCKD *xd, BLOCK_SIZE bsize, int plane,
                             const uint16_t *inter_pred, int inter_stride,
                             const uint16_t *intra_pred, int intra_stride);
+
+// 8-bit versions of av2_build_interintra_predictor(), av2_build_intra_predictors_for_interintra() and
+// av2_combine_interintra() for luma (av2_build_inter_predictors_lbd()), with the same samples at bd = 8
+void av2_build_interintra_predictor_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd, uint8_t *pred, int stride, int plane,
+                                        BLOCK_SIZE bsize, uint8_t *top_neigh_array, uint8_t *left_neigh_array);
+void av2_build_intra_predictors_for_interintra_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd, int plane, uint8_t *dst,
+                                                   int dst_stride, uint8_t *top_neigh_array,
+                                                   uint8_t *left_neigh_array);
+void av2_combine_interintra_lbd(MACROBLOCKD *xd, BLOCK_SIZE bsize, int plane, const uint8_t *inter_pred,
+                                int inter_stride, const uint8_t *intra_pred, int intra_stride, uint8_t *dst,
+                                int dst_stride);
 
 int av2_allow_warp(const MB_MODE_INFO *const mbmi,
                    const WarpTypesAllowed *const warp_types,
