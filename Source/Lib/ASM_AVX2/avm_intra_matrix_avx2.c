@@ -265,3 +265,211 @@ void resample_output_avx2(uint16_t* dst, int dst_stride, const uint16_t* above_r
         }
     }
 }
+
+// 8-bit versions of resample_vert_w*(): 8 pixels at a time using SSE4.1
+static INLINE void resample_vert_w8_lbd_sse4_1(uint8_t* dst, const uint8_t* p0_row, const uint8_t* p1_row,
+                                               const int w0, const int w1, const int upy_log2) {
+    const __m128i p0 = _mm_cvtepu8_epi16(_mm_loadl_epi64((const __m128i*)p0_row));
+    const __m128i p1 = _mm_cvtepu8_epi16(_mm_loadl_epi64((const __m128i*)p1_row));
+
+    const __m128i p0p1_lo = _mm_unpacklo_epi16(p0, p1);
+    const __m128i p0p1_hi = _mm_unpackhi_epi16(p0, p1);
+
+    const __m128i weights = _mm_set_epi16(w1, w0, w1, w0, w1, w0, w1, w0);
+
+    const __m128i res_lo = _mm_madd_epi16(p0p1_lo, weights);
+    const __m128i res_hi = _mm_madd_epi16(p0p1_hi, weights);
+
+    const __m128i shift      = _mm_cvtsi32_si128(upy_log2);
+    const __m128i shifted_lo = _mm_sra_epi32(res_lo, shift);
+    const __m128i shifted_hi = _mm_sra_epi32(res_hi, shift);
+
+    const __m128i result = _mm_packus_epi32(shifted_lo, shifted_hi);
+
+    _mm_storel_epi64((__m128i*)dst, _mm_packus_epi16(result, result));
+}
+
+// 16 pixels at a time using AVX2
+static INLINE void resample_vert_w16_lbd_avx2(uint8_t* dst, const uint8_t* p0_row, const uint8_t* p1_row,
+                                              const int w0, const int w1, const int upy_log2) {
+    const __m256i p0 = _mm256_cvtepu8_epi16(_mm_loadu_si128((const __m128i*)p0_row));
+    const __m256i p1 = _mm256_cvtepu8_epi16(_mm_loadu_si128((const __m128i*)p1_row));
+
+    const __m256i p0p1_lo = _mm256_unpacklo_epi16(p0, p1);
+    const __m256i p0p1_hi = _mm256_unpackhi_epi16(p0, p1);
+
+    const __m256i weights = _mm256_set_epi16(w1, w0, w1, w0, w1, w0, w1, w0, w1, w0, w1, w0, w1, w0, w1, w0);
+
+    const __m256i res_lo = _mm256_madd_epi16(p0p1_lo, weights);
+    const __m256i res_hi = _mm256_madd_epi16(p0p1_hi, weights);
+
+    const __m128i shift = _mm_cvtsi32_si128(upy_log2);
+
+    const __m256i shifted_lo = _mm256_sra_epi32(res_lo, shift);
+    const __m256i shifted_hi = _mm256_sra_epi32(res_hi, shift);
+
+    const __m256i result = _mm256_packus_epi32(shifted_lo, shifted_hi);
+
+    _mm_storeu_si128((__m128i*)dst,
+                     _mm_packus_epi16(_mm256_castsi256_si128(result), _mm256_extracti128_si256(result, 1)));
+}
+
+// 32 pixels at a time using AVX2
+static INLINE void resample_vert_w32_lbd_avx2(uint8_t* dst, const uint8_t* p0_row, const uint8_t* p1_row,
+                                              const int w0, const int w1, const int upy_log2) {
+    resample_vert_w16_lbd_avx2(dst, p0_row, p1_row, w0, w1, upy_log2);
+    resample_vert_w16_lbd_avx2(dst + 16, p0_row + 16, p1_row + 16, w0, w1, upy_log2);
+}
+
+// 64 pixels at a time using AVX2
+static INLINE void resample_vert_w64_lbd_avx2(uint8_t* dst, const uint8_t* p0_row, const uint8_t* p1_row,
+                                              const int w0, const int w1, const int upy_log2) {
+    resample_vert_w32_lbd_avx2(dst, p0_row, p1_row, w0, w1, upy_log2);
+    resample_vert_w32_lbd_avx2(dst + 32, p0_row + 32, p1_row + 32, w0, w1, upy_log2);
+}
+
+// 8-bit version of resample_output_avx2()
+void resample_output_lbd_avx2(uint8_t* dst, int dst_stride, const uint8_t* above_row, const uint8_t* left_col,
+                              uint16_t* ml_output, int bw_log2, int bh_log2, int transpose) {
+    // AVM_SIMD_CONV_FN_W_FN
+    typedef void (*resample_vert_fn)(
+        uint8_t* dst, const uint8_t* p0_row, const uint8_t* p1_row, const int w0, const int w1, const int upy_log2);
+    // up/down sampling factors
+    int pred_x     = 8;
+    int pred_y     = 8;
+    int upx_log2   = bw_log2 - 3;
+    int upy_log2   = bh_log2 - 3;
+    int downx_log2 = 0;
+    int downy_log2 = 0;
+    if (upx_log2 < 0) {
+        downx_log2 = -upx_log2;
+        upx_log2   = 0;
+    }
+    if (upy_log2 < 0) {
+        downy_log2 = -upy_log2;
+        upy_log2   = 0;
+    }
+    int mx    = 1 << upx_log2;
+    int my    = 1 << upy_log2;
+    int downx = 1 << downx_log2;
+    int downy = 1 << downy_log2;
+    int bw    = 1 << bw_log2;
+    // Copy ml_output[] into dst[]
+    for (int i = 0; i < pred_y >> downy_log2; i++) {
+        for (int j = 0; j < pred_x >> downx_log2; j++) {
+            int x                   = j * mx + (mx - 1);
+            int y                   = i * my + (my - 1);
+            int i1                  = i * downy;
+            int j1                  = j * downx;
+            int ii                  = transpose ? j1 : i1;
+            int jj                  = transpose ? i1 : j1;
+            dst[y * dst_stride + x] = (uint8_t)ml_output[ii * pred_x + jj];
+        }
+    }
+    // Interpolate horizontally.
+    if (upx_log2 > 2) { // For width > 32
+        for (int i = 0; i < pred_y >> downy_log2; i++) {
+            int y  = i * my + (my - 1);
+            int p0 = 0;
+            int p1 = left_col[y];
+            for (int j = 0; j < pred_x >> downx_log2; j++) {
+                int x               = j * mx;
+                p0                  = p1;
+                p1                  = dst[y * dst_stride + x + mx - 1];
+                const __m256i p0_32 = _mm256_set1_epi32(p0);
+                const __m256i p1_32 = _mm256_set1_epi32(p1);
+                const __m256i mx_32 = _mm256_set1_epi32(mx);
+                const __m128i shift = _mm_cvtsi32_si128(upx_log2);
+                int           k     = 0;
+                for (; k <= mx - 1 - 8; k += 8) {
+                    const __m256i k1_32   = _mm256_setr_epi32(k + 1, k + 2, k + 3, k + 4, k + 5, k + 6, k + 7, k + 8);
+                    const __m256i w1_32   = k1_32;
+                    const __m256i w0_32   = _mm256_sub_epi32(mx_32, w1_32);
+                    const __m256i p0w0    = _mm256_mullo_epi32(p0_32, w0_32);
+                    const __m256i p1w1    = _mm256_mullo_epi32(p1_32, w1_32);
+                    const __m256i sum     = _mm256_add_epi32(p0w0, p1w1);
+                    const __m256i shifted = _mm256_sra_epi32(sum, shift);
+
+                    const __m128i lo     = _mm256_castsi256_si128(shifted);
+                    const __m128i hi     = _mm256_extracti128_si256(shifted, 1);
+                    const __m128i packed = _mm_packus_epi32(lo, hi);
+                    _mm_storel_epi64((__m128i*)(dst + y * dst_stride + x + k), _mm_packus_epi16(packed, packed));
+                }
+                // Remainder loop
+                for (; k < mx - 1; ++k) {
+                    const int k1                = k + 1;
+                    dst[y * dst_stride + x + k] = (uint8_t)((p0 * (mx - k1) + p1 * k1) >> upx_log2);
+                }
+            }
+        }
+    } else { // For width <= 32
+        for (int i = 0; i < pred_y >> downy_log2; i++) {
+            int y  = i * my + (my - 1);
+            int p0 = 0;
+            int p1 = left_col[y];
+            for (int j = 0; j < pred_x >> downx_log2; j++) {
+                int x = j * mx;
+                p0    = p1;
+                p1    = dst[y * dst_stride + x + mx - 1];
+                for (int k = 0; k < mx - 1; k++) {
+                    int k1                      = k + 1;
+                    dst[y * dst_stride + x + k] = (uint8_t)((p0 * (mx - k1) + (p1 * k1)) >> upx_log2);
+                }
+            }
+        }
+    }
+
+    // OPTIMIZED Interpolate vertically.
+    // A function pointer is used to select the SIMD level just once.
+    resample_vert_fn fn = NULL;
+    switch (bw) {
+    case 64:
+        fn = resample_vert_w64_lbd_avx2;
+        break;
+    case 32:
+        fn = resample_vert_w32_lbd_avx2;
+        break;
+    case 16:
+        fn = resample_vert_w16_lbd_avx2;
+        break;
+    case 8:
+        fn = resample_vert_w8_lbd_sse4_1;
+        break;
+    }
+
+    if (fn) {
+        for (int i = 0; i < pred_y >> downy_log2; i++) {
+            const int       y      = i * my;
+            const uint8_t*  p0_row = (y == 0) ? above_row : &dst[(y - 1) * dst_stride];
+            const uint8_t*  p1_row = &dst[(y + my - 1) * dst_stride];
+            for (int k = 0; k < my - 1; k++) {
+                const int k1      = k + 1;
+                const int w0      = my - k1;
+                const int w1      = k1;
+                uint8_t*  dst_row = &dst[(y + k) * dst_stride];
+                fn(dst_row, p0_row, p1_row, w0, w1, upy_log2);
+            }
+        }
+    } else {
+        // C fallback for other widths.
+        // This loop is restructured to be more cache-friendly.
+        // The original C code loops column by column. Here we change it to
+        // row by row to make it friendly for SIMD.
+        for (int i = 0; i < pred_y >> downy_log2; i++) {
+            const int       y      = i * my;
+            const uint8_t*  p0_row = (y == 0) ? above_row : &dst[(y - 1) * dst_stride];
+            const uint8_t*  p1_row = &dst[(y + my - 1) * dst_stride];
+            for (int k = 0; k < my - 1; k++) {
+                const int k1      = k + 1;
+                const int w0      = my - k1;
+                const int w1      = k1;
+                uint8_t*  dst_row = &dst[(y + k) * dst_stride];
+                for (int x = 0; x < bw; x++) {
+                    const int p0 = p0_row[x];
+                    const int p1 = p1_row[x];
+                    dst_row[x]   = (uint8_t)((p0 * w0 + p1 * w1) >> upy_log2);
+                }
+            }
+        }
+    }
+}

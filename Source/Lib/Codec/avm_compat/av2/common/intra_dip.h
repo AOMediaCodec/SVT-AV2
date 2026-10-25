@@ -37,6 +37,14 @@ void av2_highbd_intra_dip_predictor(int mode, uint16_t* dst, int dst_stride, con
                                     uint16_t* intra_dip_features
 #endif // CONFIG_DIP_EXT_PRUNING
 );
+// 8-bit version of av2_highbd_intra_dip_predictor(), with the same samples at bd = 8
+void av2_intra_dip_predictor_lbd(int mode, uint8_t* dst, int dst_stride, const uint8_t* above_row,
+                                 const uint8_t* left_col, TX_SIZE tx_size
+#if CONFIG_DIP_EXT_PRUNING
+                                 ,
+                                 uint16_t* intra_dip_features
+#endif // CONFIG_DIP_EXT_PRUNING
+);
 
 #ifdef __cplusplus
 }

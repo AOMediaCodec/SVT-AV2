@@ -1418,6 +1418,7 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_SSE2_AVX2(av2_highbd_block_error, av2_highbd_block_error_c, av2_highbd_block_error_sse2, av2_highbd_block_error_avx2);
     SET_AVX2(av2_dip_matrix_multiplication, av2_dip_matrix_multiplication_c, av2_dip_matrix_multiplication_avx2);
     SET_AVX2(resample_output, resample_output_c, resample_output_avx2);
+    SET_AVX2(resample_output_lbd, resample_output_lbd_c, resample_output_lbd_avx2);
     SET_SSE2_AVX2(avm_highbd_quantize_b, avm_highbd_quantize_b_c, avm_highbd_quantize_b_sse2, avm_highbd_quantize_b_avx2);
     SET_SSE2_AVX2(avm_sum_squares_2d_i16, avm_sum_squares_2d_i16_c, avm_sum_squares_2d_i16_sse2, avm_sum_squares_2d_i16_avx2);
     SET_AVX2(avm_sum_squares_i32, avm_sum_squares_i32_c, avm_sum_squares_i32_avx2);
@@ -2344,6 +2345,7 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(av2_highbd_block_error, av2_highbd_block_error_c);
     SET_ONLY_C(av2_dip_matrix_multiplication, av2_dip_matrix_multiplication_c);
     SET_ONLY_C(resample_output, resample_output_c);
+    SET_ONLY_C(resample_output_lbd, resample_output_lbd_c);
     SET_ONLY_C(avm_highbd_quantize_b, avm_highbd_quantize_b_c);
     SET_ONLY_C(avm_sum_squares_2d_i16, avm_sum_squares_2d_i16_c);
     SET_ONLY_C(avm_sum_squares_i32, avm_sum_squares_i32_c);
@@ -3263,6 +3265,7 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(av2_highbd_block_error, av2_highbd_block_error_c);
     SET_ONLY_C(av2_dip_matrix_multiplication, av2_dip_matrix_multiplication_c);
     SET_ONLY_C(resample_output, resample_output_c);
+    SET_ONLY_C(resample_output_lbd, resample_output_lbd_c);
     SET_ONLY_C(avm_highbd_quantize_b, avm_highbd_quantize_b_c);
     SET_ONLY_C(avm_sum_squares_2d_i16, avm_sum_squares_2d_i16_c);
     SET_ONLY_C(avm_sum_squares_i32, avm_sum_squares_i32_c);

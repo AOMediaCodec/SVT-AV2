@@ -46,6 +46,13 @@ void resample_output_avx2(uint16_t* dst, int dst_stride, const uint16_t* above_r
                           uint16_t* ml_output, int bw_log2, int bh_log2, int transpose);
 RTCD_EXTERN void (*resample_output)(uint16_t* dst, int dst_stride, const uint16_t* above_row, const uint16_t* left_col,
                                     uint16_t* ml_output, int bw_log2, int bh_log2, int transpose);
+void resample_output_lbd_c(uint8_t* dst, int dst_stride, const uint8_t* above_row, const uint8_t* left_col,
+                           uint16_t* ml_output, int bw_log2, int bh_log2, int transpose);
+void resample_output_lbd_avx2(uint8_t* dst, int dst_stride, const uint8_t* above_row, const uint8_t* left_col,
+                              uint16_t* ml_output, int bw_log2, int bh_log2, int transpose);
+RTCD_EXTERN void (*resample_output_lbd)(uint8_t* dst, int dst_stride, const uint8_t* above_row,
+                                        const uint8_t* left_col, uint16_t* ml_output, int bw_log2, int bh_log2,
+                                        int transpose);
 
 void av2_build_compound_diffwtd_mask_highbd_c(uint8_t* mask, DIFFWTD_MASK_TYPE mask_type, const uint16_t* src0,
                                               int src0_stride, const uint16_t* src1, int src1_stride, int h, int w,
