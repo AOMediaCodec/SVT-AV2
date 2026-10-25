@@ -147,6 +147,8 @@ typedef struct {
     RestorationLineBuffers* rlbs;
     // Temporary storage used by *wienerns_filter* functions.
     double* wienerns_tmpbuf;
+    // Scratch memory for the RU stats.
+    struct WienernsStatsScratch* stats_scratch;
 
     bool tskip_zero_flag;
 
@@ -1562,22 +1564,112 @@ static int compute_wienerns_filter_select_master(const RestSearchCtxt* rsc, cons
     return 1;
 }
 
-void av2_accumulate_wienerns_correlation_c(double* A_base, double* b_base, const int16_t* buf, int16_t y,
-                                           int num_feat) {
-    for (int k = 0; k < num_feat; ++k) {
+void av2_wienerns_stats_batch_c(int64_t* A, const int16_t* feat, int feat_stride, int n, int dim) {
+    for (int k = 0; k < dim; ++k) {
+        const int16_t* feat_k = feat + k * feat_stride;
         for (int l = 0; l <= k; ++l) {
-            A_base[k * num_feat + l] += (double)buf[k] * (double)buf[l];
+            const int16_t* feat_l = feat + l * feat_stride;
+            int64_t        sum    = 0;
+            for (int x = 0; x < n; ++x) {
+                sum += (int32_t)feat_k[x] * feat_l[x];
+            }
+            A[k * dim + l] += sum;
         }
-        b_base[k] += (double)buf[k] * (double)y;
     }
 }
 
+// Size of the per-class matrices in WienernsStatsScratch.
+#define WIENERNS_STATS_DIM (WIENERNS_TAPS_MAX + 1)
+// Most taps in the configs used by compute_stats_for_wienerns_filter().
+#define WIENERNS_STATS_MAX_TAPS (2 * WIENERNS_TAPS_MAX)
+
+// Scratch memory for compute_stats_for_wienerns_filter().
+typedef struct WienernsStatsScratch {
+    // feat[c][k][x] is feature k of the x-th pending pixel of class c. The row
+    // after the last feature holds the source minus degraded value of the pixel.
+    int16_t feat[WIENERNS_MAX_CLASSES][WIENERNS_STATS_DIM][WIENERNS_STATS_BATCH];
+    // Lower triangle of the correlation matrix of the feat rows of each class.
+    int64_t corr[WIENERNS_MAX_CLASSES][WIENERNS_STATS_DIM * WIENERNS_STATS_DIM];
+    // Number of pending pixels of each class.
+    int count[WIENERNS_MAX_CLASSES];
+    // Bitwise OR of the absolute source minus degraded values of each class, an
+    // upper bound of the largest one.
+    int y_max_abs[WIENERNS_MAX_CLASSES];
+} WienernsStatsScratch;
+
+// Adds the pending pixels of class c_id to its correlation matrix.
+static void flush_wienerns_stats(WienernsStatsScratch* s, int c_id, int dim, int feat_fits) {
+    const int n = s->count[c_id];
+    if (n == 0) {
+        return;
+    }
+    // The SIMD versions work on 8 pixels at a time, so pad with zeros.
+    const int n8 = (n + 7) & ~7;
+    for (int k = 0; k < dim; ++k) {
+        memset(&s->feat[c_id][k][n], 0, (n8 - n) * sizeof(s->feat[0][0][0]));
+    }
+    if (feat_fits && s->y_max_abs[c_id] < WIENERNS_STATS_MAX_ABS) {
+        av2_wienerns_stats_batch(s->corr[c_id], s->feat[c_id][0], WIENERNS_STATS_BATCH, n8, dim);
+    } else {
+        av2_wienerns_stats_batch_c(s->corr[c_id], s->feat[c_id][0], WIENERNS_STATS_BATCH, n8, dim);
+    }
+    s->count[c_id]     = 0;
+    s->y_max_abs[c_id] = 0;
+}
+
+// A tap of the filter: the pixel at off minus the center pixel, from the
+// degraded frame or the luma frame.
+typedef struct {
+    int off;
+    int is_luma;
+} WienernsStatsTap;
+
+// The taps of one feature: ctr center taps and taps [tap0, tap0 + num_taps).
+typedef struct {
+    int ctr;
+    int tap0;
+    int num_taps;
+} WienernsStatsFeat;
+
+// Writes len values of one feature: ctr plus the sum of its tap differences,
+// kept in int16_t as before.
+static AVM_INLINE void gather_wienerns_feature(int16_t* dst, int ctr, const uint16_t* const* p,
+                                               const uint16_t* const* c, int n, int len) {
+    int t;
+    if (n >= 2) {
+        const uint16_t *p0 = p[0], *c0 = c[0], *p1 = p[1], *c1 = c[1];
+        for (int x = 0; x < len; ++x) {
+            dst[x] = (int16_t)(ctr + p0[x] - c0[x] + p1[x] - c1[x]);
+        }
+        t = 2;
+    } else if (n == 1) {
+        const uint16_t *p0 = p[0], *c0 = c[0];
+        for (int x = 0; x < len; ++x) {
+            dst[x] = (int16_t)(ctr + p0[x] - c0[x]);
+        }
+        t = 1;
+    } else {
+        for (int x = 0; x < len; ++x) {
+            dst[x] = (int16_t)ctr;
+        }
+        t = 0;
+    }
+    for (; t < n; ++t) {
+        const uint16_t *pt = p[t], *ct = c[t];
+        for (int x = 0; x < len; ++x) {
+            dst[x] = (int16_t)(dst[x] + pt[x] - ct[x]);
+        }
+    }
+}
+
+// A and b are sums of products of int16_t features, which are exact in int64_t
+// and give the same values as summing in double, so pixels are done in batches.
 static int64_t compute_stats_for_wienerns_filter(const uint16_t* dgd_hbd, const uint16_t* src_hbd,
                                                  const RestorationTileLimits* limits, int dgd_stride, int src_stride,
                                                  const RestorationUnitInfo* rui, int bit_depth, double* A, double* b,
                                                  int*                            num_pixels_in_class,
-                                                 const WienernsFilterParameters* nsfilter_params, int num_classes) {
-    (void)rui;
+                                                 const WienernsFilterParameters* nsfilter_params, int num_classes,
+                                                 WienernsStatsScratch* s) {
     const uint16_t* luma_hbd = rui->luma;
 
     const int total_dim_A = num_classes * WIENERNS_TAPS_MAX * WIENERNS_TAPS_MAX;
@@ -1588,71 +1680,151 @@ static int64_t compute_stats_for_wienerns_filter(const uint16_t* dgd_hbd, const 
     const int      set_index              = get_filter_set_index(rui->base_qindex, rui->qindex_offset);
     const uint8_t* pc_wiener_sub_classify = get_pc_wiener_sub_classifier(num_classes, set_index);
 
-    int16_t buf[WIENERNS_TAPS_MAX];
     memset(A, 0, sizeof(*A) * total_dim_A);
     memset(b, 0, sizeof(*b) * total_dim_b);
     memset(num_pixels_in_class, 0, sizeof(*num_pixels_in_class) * num_classes);
 
-    const int (*wienerns_config)[3]  = nsfilter_params->nsfilter_config.config;
-    int is_uv                        = (rui->plane != AVM_PLANE_Y);
-    const int (*wienerns_config2)[3] = is_uv ? nsfilter_params->nsfilter_config.config2 : NULL;
-    const int end_pixel              = is_uv
-        ? nsfilter_params->nsfilter_config.num_pixels + nsfilter_params->nsfilter_config.num_pixels2
-        : nsfilter_params->nsfilter_config.num_pixels;
-    const int num_feat               = nsfilter_params->ncoeffs;
+    const NonsepFilterConfig* config   = &nsfilter_params->nsfilter_config;
+    const int                 is_uv    = (rui->plane != AVM_PLANE_Y);
+    const int                 num_feat = nsfilter_params->ncoeffs;
+    const int                 dim      = num_feat + 1;
+    assert(dim <= WIENERNS_STATS_DIM);
 
-    int64_t real_sse = 0; // for debuggung purposes
-    // Single raster pass: each pixel only contributes to the statistics of its
-    // own class. The per-class accumulation order is the same raster order as
-    // a separate pass per class, so the results are identical.
+    // Group the taps by feature, dropping the ones that add nothing.
+    WienernsStatsFeat feats[WIENERNS_STATS_DIM] = {{0}};
+    WienernsStatsTap  taps[2 * WIENERNS_STATS_MAX_TAPS];
+    int               tap_pos[2 * WIENERNS_STATS_MAX_TAPS];
+    int               num_taps = 0;
+    assert(config->num_pixels <= WIENERNS_STATS_MAX_TAPS);
+    for (int k = 0; k < config->num_pixels; ++k) {
+        const int pos = config->config[k][WIENERNS_BUF_POS];
+        const int r   = config->config[k][WIENERNS_ROW_ID];
+        const int c   = config->config[k][WIENERNS_COL_ID];
+        if (pos >= num_feat) {
+            continue;
+        }
+        if (r == 0 && c == 0) {
+            feats[pos].ctr++;
+        } else {
+            taps[num_taps].off     = r * dgd_stride + c;
+            taps[num_taps].is_luma = 0;
+            tap_pos[num_taps++]    = pos;
+        }
+    }
+    if (is_uv) {
+        assert(config->num_pixels2 <= WIENERNS_STATS_MAX_TAPS);
+        for (int k = 0; k < config->num_pixels2; ++k) {
+            const int pos = config->config2[k][WIENERNS_BUF_POS];
+            const int r   = config->config2[k][WIENERNS_ROW_ID];
+            const int c   = config->config2[k][WIENERNS_COL_ID];
+            if (pos >= num_feat || (r == 0 && c == 0)) {
+                continue;
+            }
+            taps[num_taps].off     = r * rui->luma_stride + c;
+            taps[num_taps].is_luma = 1;
+            tap_pos[num_taps++]    = pos;
+        }
+    }
+    for (int t = 0; t < num_taps; ++t) {
+        feats[tap_pos[t]].num_taps++;
+    }
+    for (int k = 1; k < num_feat; ++k) {
+        feats[k].tap0 = feats[k - 1].tap0 + feats[k - 1].num_taps;
+    }
+    // Every entry below num_taps is written. The zero init is for scan-build.
+    WienernsStatsTap sorted_taps[2 * WIENERNS_STATS_MAX_TAPS] = {{0}};
+    int              fill[WIENERNS_STATS_DIM]                 = {0};
+    for (int t = 0; t < num_taps; ++t) {
+        const int pos                              = tap_pos[t];
+        sorted_taps[feats[pos].tap0 + fill[pos]++] = taps[t];
+    }
+
+    // Check from the taps whether every feature fits the SIMD limit. The source
+    // minus degraded values are checked as they are gathered.
+    const int max_px    = (1 << bit_depth) - 1;
+    int       feat_fits = 1;
+    for (int k = 0; k < num_feat; ++k) {
+        feat_fits &= feats[k].ctr + feats[k].num_taps * max_px < WIENERNS_STATS_MAX_ABS;
+    }
+
+    for (int c_id = 0; c_id < num_classes; ++c_id) {
+        memset(s->corr[c_id], 0, dim * dim * sizeof(s->corr[0][0]));
+        s->count[c_id]     = 0;
+        s->y_max_abs[c_id] = 0;
+    }
+
     for (int i = limits->v_start; i < limits->v_end; ++i) {
-        for (int j = limits->h_start; j < limits->h_end; ++j) {
-            int dgd_id = i * dgd_stride + j;
-            int src_id = i * src_stride + j;
-
+        const uint16_t* dgd_row   = dgd_hbd + i * dgd_stride;
+        const uint16_t* src_row   = src_hbd + i * src_stride;
+        const uint16_t* luma_row  = is_uv ? luma_hbd + i * rui->luma_stride : NULL;
+        const uint8_t*  class_row = num_classes > 1
+            ? rui->wiener_class_id + (i >> MI_SIZE_LOG2) * rui->wiener_class_id_stride
+            : NULL;
+        int             j         = limits->h_start;
+        while (j < limits->h_end) {
             int c_id = 0;
             if (num_classes > 1) {
-                const int full_class_id =
-                    rui->wiener_class_id[(i >> MI_SIZE_LOG2) * rui->wiener_class_id_stride + (j >> MI_SIZE_LOG2)];
-                c_id = pc_wiener_sub_classify[full_class_id];
+                c_id = pc_wiener_sub_classify[class_row[j >> MI_SIZE_LOG2]];
                 // Skip pixels not belonging to any of the classes.
                 if (c_id >= num_classes) {
+                    j = AVMMIN(limits->h_end, ((j >> MI_SIZE_LOG2) + 1) << MI_SIZE_LOG2);
                     continue;
                 }
             }
-
-            int luma_id = i * rui->luma_stride + j;
-            memset(buf, 0, sizeof(buf));
-            for (int k = 0; k < end_pixel; ++k) {
-                const int cross = (is_uv && k >= nsfilter_params->nsfilter_config.num_pixels);
-
-                if (!cross) {
-                    const int pos = wienerns_config[k][WIENERNS_BUF_POS];
-                    const int r   = wienerns_config[k][WIENERNS_ROW_ID];
-                    const int c   = wienerns_config[k][WIENERNS_COL_ID];
-                    if (r == 0 && c == 0) {
-                        buf[pos] += 1;
-                        continue;
-                    }
-                    buf[pos] += clip_base((int16_t)dgd_hbd[(i + r) * dgd_stride + (j + c)] - (int16_t)dgd_hbd[dgd_id],
-                                          bit_depth);
-                } else {
-                    const int k2  = k - nsfilter_params->nsfilter_config.num_pixels;
-                    const int pos = wienerns_config2[k2][WIENERNS_BUF_POS];
-                    const int r   = wienerns_config2[k2][WIENERNS_ROW_ID];
-                    const int c   = wienerns_config2[k2][WIENERNS_COL_ID];
-
-                    buf[pos] += clip_base(
-                        (int16_t)luma_hbd[(i + r) * rui->luma_stride + (j + c)] - (int16_t)luma_hbd[luma_id],
-                        bit_depth);
+            // Find the run of pixels from j in the same class that fit in the batch.
+            const int x0      = s->count[c_id];
+            const int run_max = AVMMIN(limits->h_end, j + WIENERNS_STATS_BATCH - x0);
+            int       run_end = run_max;
+            if (num_classes > 1) {
+                run_end = ((j >> MI_SIZE_LOG2) + 1) << MI_SIZE_LOG2;
+                while (run_end < run_max && pc_wiener_sub_classify[class_row[run_end >> MI_SIZE_LOG2]] == c_id) {
+                    run_end += 1 << MI_SIZE_LOG2;
                 }
+                run_end = AVMMIN(run_end, run_max);
             }
-            int16_t y;
-            y = ((int64_t)src_hbd[src_id] - dgd_hbd[dgd_id]);
-            av2_accumulate_wienerns_correlation(A + c_id * stride_A, b + c_id * stride_b, buf, y, num_feat);
-            real_sse += (int64_t)y * (int64_t)y;
-            ++num_pixels_in_class[c_id];
+            const int len = run_end - j;
+
+            // Each feature is written once, so there is nothing to clear first.
+            const uint16_t* tap_p[2 * WIENERNS_STATS_MAX_TAPS];
+            const uint16_t* tap_c[2 * WIENERNS_STATS_MAX_TAPS];
+            for (int t = 0; t < num_taps; ++t) {
+                tap_c[t] = (sorted_taps[t].is_luma ? luma_row : dgd_row) + j;
+                tap_p[t] = tap_c[t] + sorted_taps[t].off;
+            }
+            int16_t (*feat)[WIENERNS_STATS_BATCH] = s->feat[c_id];
+            for (int k = 0; k < num_feat; ++k) {
+                const WienernsStatsFeat* f = &feats[k];
+                gather_wienerns_feature(&feat[k][x0], f->ctr, &tap_p[f->tap0], &tap_c[f->tap0], f->num_taps, len);
+            }
+            int16_t* y         = &feat[num_feat][x0];
+            int      y_max_abs = 0;
+            for (int x = 0; x < len; ++x) {
+                y[x] = (int16_t)((int)src_row[j + x] - (int)dgd_row[j + x]);
+                y_max_abs |= abs(y[x]);
+            }
+            s->y_max_abs[c_id] |= y_max_abs;
+            s->count[c_id] += len;
+            num_pixels_in_class[c_id] += len;
+            if (s->count[c_id] == WIENERNS_STATS_BATCH) {
+                flush_wienerns_stats(s, c_id, dim, feat_fits);
+            }
+            j += len;
         }
+    }
+
+    int64_t real_sse = 0; // for debugging purposes
+    for (int c_id = 0; c_id < num_classes; ++c_id) {
+        flush_wienerns_stats(s, c_id, dim, feat_fits);
+        const int64_t* corr = s->corr[c_id];
+        double*        A_c  = A + c_id * stride_A;
+        double*        b_c  = b + c_id * stride_b;
+        for (int k = 0; k < num_feat; ++k) {
+            for (int l = 0; l <= k; ++l) {
+                A_c[k * num_feat + l] = (double)corr[k * dim + l];
+            }
+            b_c[k] = (double)corr[num_feat * dim + k];
+        }
+        real_sse += corr[num_feat * dim + num_feat];
     }
     for (int c_id = 0; c_id < num_classes; ++c_id) {
         for (int k = 0; k < num_feat; ++k) {
@@ -1985,7 +2157,8 @@ static void gather_stats_wienerns(const RestorationTileLimits* limits, const AV2
                                                                 unit_stats.b,
                                                                 unit_stats.num_pixels_in_class,
                                                                 nsfilter_params,
-                                                                rsc->num_stats_classes);
+                                                                rsc->num_stats_classes,
+                                                                rsc->stats_scratch);
     }
     unit_stats.ru_idx            = rest_unit_idx;
     unit_stats.ru_idx_in_tile    = rest_unit_idx_in_rutile - rsc->ru_idx_base;
@@ -3899,6 +4072,9 @@ static RestSearchCtxt* alloc_rst_search_context(AV2_COMMON* cm, MACROBLOCK* x, c
     double* wienerns_tmpbuf;
     SVT_MALLOC_NO_CHECK(wienerns_tmpbuf, WIENERNS_TMPBUF_SIZE * sizeof(*wienerns_tmpbuf));
 
+    WienernsStatsScratch* stats_scratch;
+    SVT_MALLOC_NO_CHECK(stats_scratch, sizeof(*stats_scratch));
+
     RestSearchCtxt* rsc;
     SVT_MALLOC_NO_CHECK(rsc, sizeof(*rsc));
     rsc->src             = src;
@@ -3915,6 +4091,7 @@ static RestSearchCtxt* alloc_rst_search_context(AV2_COMMON* cm, MACROBLOCK* x, c
     rsc->luma_stride     = ns_luma_stride;
     rsc->rlbs            = rlbs;
     rsc->wienerns_tmpbuf = wienerns_tmpbuf;
+    rsc->stats_scratch   = stats_scratch;
     rsc->unit_stack      = unit_stack;
     rsc->unit_indices    = unit_indices;
 
@@ -3927,6 +4104,7 @@ static void free_rst_search_context(RestSearchCtxt* rsc) {
     SVT_FREE(rsc->luma_buf);
     av2_free_restoration_line_buffers(rsc->rlbs);
     SVT_FREE(rsc->wienerns_tmpbuf);
+    SVT_FREE(rsc->stats_scratch);
     avm_vector_destroy(rsc->wienerns_stats);
     SVT_FREE(rsc->wienerns_stats);
     avm_vector_destroy(rsc->unit_stack);
