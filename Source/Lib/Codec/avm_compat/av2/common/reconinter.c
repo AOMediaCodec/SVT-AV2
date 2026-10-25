@@ -163,6 +163,22 @@ void av2_make_inter_predictor(const uint16_t *src, int src_stride,
   }
 }
 
+void av2_make_inter_predictor_lbd(const uint8_t *src, int src_stride, uint8_t *dst, int dst_stride,
+                                  InterPredParams *inter_pred_params, const SubpelParams *subpel_params) {
+    // No warp or IntraBC on the 8-bit path (av2_inter_lbd_supported())
+    assert(inter_pred_params->mode == TRANSLATION_PRED);
+    assert(!inter_pred_params->is_intrabc);
+    inter_predictor_lbd(src,
+                        src_stride,
+                        dst,
+                        dst_stride,
+                        subpel_params,
+                        inter_pred_params->block_width,
+                        inter_pred_params->block_height,
+                        &inter_pred_params->conv_params,
+                        inter_pred_params->interp_filter_params);
+}
+
 /* clang-format off */
 // rounded cosine and sine look-up tables given by round(32*cos(i)) and round(16*cos(i)) for two wedge boundaries
 static const int8_t wedge_cos_lut_all[MAX_WEDGE_BOUNDARY_TYPES][WEDGE_ANGLES] = {
@@ -1504,6 +1520,123 @@ void make_masked_inter_predictor(const uint16_t *pre, int pre_stride,
   inter_pred_params->conv_params.dst = org_dst;
   inter_pred_params->conv_params.dst_stride = org_dst_stride;
 }
+
+// 8-bit version of build_masked_compound_no_round(), with the same samples at bd = 8
+static AVM_INLINE void build_masked_compound_no_round_lbd(uint8_t *dst, int dst_stride, const CONV_BUF_TYPE *src0,
+                                                          int src0_stride, const CONV_BUF_TYPE *src1,
+                                                          int src1_stride,
+                                                          const INTERINTER_COMPOUND_DATA *const comp_data,
+                                                          BLOCK_SIZE sb_type, int h, int w,
+                                                          InterPredParams *inter_pred_params) {
+    const int ssy = (inter_pred_params->conv_params.plane && comp_data->type == COMPOUND_AVERAGE)
+        ? 0
+        : inter_pred_params->subsampling_y;
+    const int ssx = (inter_pred_params->conv_params.plane && comp_data->type == COMPOUND_AVERAGE)
+        ? 0
+        : inter_pred_params->subsampling_x;
+    const uint8_t *mask        = av2_get_compound_type_mask(comp_data, sb_type);
+    const int      mask_stride = block_size_wide[sb_type];
+    avm_blend_a64_d16_mask_lbd(dst,
+                               dst_stride,
+                               src0,
+                               src0_stride,
+                               src1,
+                               src1_stride,
+                               mask,
+                               mask_stride,
+                               w,
+                               h,
+                               ssx,
+                               ssy,
+                               &inter_pred_params->conv_params);
+}
+
+// 8-bit version of make_masked_inter_predictor(), with the same samples at bd = 8. Not inlined: its intermediate
+// buffer would make every 8-bit inter prediction probe a 128 KB stack frame.
+static NOINLINE void make_masked_inter_predictor_lbd(const uint8_t *pre, int pre_stride, uint8_t *dst,
+                                                     int dst_stride, InterPredParams *inter_pred_params,
+                                                     const SubpelParams *subpel_params, int use_bacp,
+                                                     int sub_block_id) {
+    const INTERINTER_COMPOUND_DATA *comp_data = &inter_pred_params->mask_comp;
+    BLOCK_SIZE                      sb_type   = inter_pred_params->sb_type;
+
+    // We are going to call av2_make_inter_predictor_lbd to generate a prediction into a temporary buffer, then will
+    // blend that temporary buffer with that from the other reference.
+    DECLARE_ALIGNED(32, uint16_t, tmp_buf[MAX_SB_SQUARE]);
+
+    const int      tmp_buf_stride             = MAX_SB_SIZE;
+    CONV_BUF_TYPE *org_dst                    = inter_pred_params->conv_params.dst;
+    int            org_dst_stride             = inter_pred_params->conv_params.dst_stride;
+    CONV_BUF_TYPE *tmp_buf16                  = (CONV_BUF_TYPE *)tmp_buf;
+    inter_pred_params->conv_params.dst        = tmp_buf16;
+    inter_pred_params->conv_params.dst_stride = tmp_buf_stride;
+    assert(inter_pred_params->conv_params.do_average == 0);
+
+    // This will generate a prediction in tmp_buf for the second reference (do_average == 0: only the CONV_BUF_TYPE
+    // intermediate is written, the 8-bit output is not)
+    av2_make_inter_predictor_lbd(pre, pre_stride, (uint8_t *)tmp_buf, MAX_SB_SIZE, inter_pred_params, subpel_params);
+
+    if (!inter_pred_params->conv_params.plane && comp_data->type == COMPOUND_DIFFWTD) {
+        av2_build_compound_diffwtd_mask_d16(comp_data->seg_mask,
+                                            comp_data->mask_type,
+                                            org_dst,
+                                            org_dst_stride,
+                                            tmp_buf16,
+                                            tmp_buf_stride,
+                                            inter_pred_params->block_height,
+                                            inter_pred_params->block_width,
+                                            &inter_pred_params->conv_params,
+                                            inter_pred_params->bit_depth);
+    }
+
+    // Mask is generated from luma and reuse for chroma
+    const int generate_mask_for_this_plane = (!inter_pred_params->conv_params.plane ||
+                                              comp_data->type == COMPOUND_AVERAGE);
+    if (use_bacp && generate_mask_for_this_plane) {
+        uint8_t       *mask        = comp_data->seg_mask;
+        int            mask_stride = block_size_wide[sb_type];
+        BacpBlockData *b_data_0    = &inter_pred_params->border_data.bacp_block_data[2 * sub_block_id + 0];
+        BacpBlockData *b_data_1    = &inter_pred_params->border_data.bacp_block_data[2 * sub_block_id + 1];
+
+        // Take out this area in p0
+        int frame_width  = inter_pred_params->ref_frame_buf.width;
+        int frame_height = inter_pred_params->ref_frame_buf.height;
+        int block_width  = inter_pred_params->block_width;
+        int block_height = inter_pred_params->block_height;
+
+        if ((b_data_0->x0 < 0 && b_data_0->x1 > frame_width) || (b_data_1->x0 < 0 && b_data_1->x1 > frame_width) ||
+            (b_data_0->y0 < 0 && b_data_0->y1 > frame_height) || (b_data_1->y0 < 0 && b_data_1->y1 > frame_height)) {
+            handle_edge_cases(mask,
+                              mask_stride,
+                              block_width,
+                              block_height,
+                              frame_width,
+                              frame_height,
+                              b_data_0,
+                              b_data_1,
+                              comp_data);
+        } else {
+            handle_general_cases(
+                mask, mask_stride, block_width, block_height, frame_width, frame_height, b_data_0, b_data_1);
+        }
+    }
+
+    build_masked_compound_no_round_lbd(dst,
+                                       dst_stride,
+                                       org_dst,
+                                       org_dst_stride,
+                                       tmp_buf16,
+                                       tmp_buf_stride,
+                                       comp_data,
+                                       sb_type,
+                                       inter_pred_params->block_height,
+                                       inter_pred_params->block_width,
+                                       inter_pred_params);
+
+    // restore to previous state
+    inter_pred_params->conv_params.dst        = org_dst;
+    inter_pred_params->conv_params.dst_stride = org_dst_stride;
+}
 //
 // // Makes the interpredictor for the region by
 // // dividing it up into nxn blocks and running
@@ -1725,6 +1858,58 @@ void av2_build_one_inter_predictor(
                                 inter_pred_params, &subpel_params, use_bacp, 0);
     assert(IMPLIES(inter_pred_params->border_data.enable_bacp, ref == 1));
   }
+}
+
+void av2_build_one_inter_predictor_lbd(uint8_t *dst, int dst_stride, const MV *const src_mv,
+                                       InterPredParams *inter_pred_params, MACROBLOCKD *xd, int mi_x, int mi_y,
+                                       int ref, const struct buf_2d_lbd *pre_lbd,
+                                       CalcSubpelParamsLbdFunc calc_subpel_params_func) {
+    SubpelParams   subpel_params;
+    const uint8_t *src;
+    int            src_stride;
+    calc_subpel_params_func(src_mv,
+                            inter_pred_params,
+                            xd,
+                            mi_x,
+                            mi_y,
+                            ref,
+                            1 /* is_mv_1_16th_pel  */,
+                            pre_lbd,
+                            &src,
+                            &subpel_params,
+                            &src_stride);
+
+    int use_bacp     = 0;
+    int sub_block_id = 0;
+    if (inter_pred_params->border_data.enable_bacp) {
+        inter_pred_params->border_data.bacp_block_data[2 * sub_block_id + ref].x0 = subpel_params.x0;
+        inter_pred_params->border_data.bacp_block_data[2 * sub_block_id + ref].x1 = subpel_params.x1;
+        inter_pred_params->border_data.bacp_block_data[2 * sub_block_id + ref].y0 = subpel_params.y0;
+        inter_pred_params->border_data.bacp_block_data[2 * sub_block_id + ref].y1 = subpel_params.y1;
+        if (ref == 1) {
+            use_bacp = is_out_of_frame_block(inter_pred_params,
+                                             inter_pred_params->ref_frame_buf.width,
+                                             inter_pred_params->ref_frame_buf.height,
+                                             sub_block_id);
+            if (use_bacp && inter_pred_params->mask_comp.type == COMPOUND_AVERAGE) {
+                inter_pred_params->conv_params.do_average = 0;
+                inter_pred_params->comp_mode              = MASK_COMP;
+                inter_pred_params->mask_comp.seg_mask     = xd->seg_mask;
+            }
+        }
+    }
+
+    assert(IMPLIES(ref == 0, !use_bacp));
+
+    if (inter_pred_params->comp_mode == UNIFORM_SINGLE || inter_pred_params->comp_mode == UNIFORM_COMP) {
+        av2_make_inter_predictor_lbd(src, src_stride, dst, dst_stride, inter_pred_params, &subpel_params);
+        assert(IMPLIES(use_bacp, ref == 0));
+        assert(use_bacp == 0);
+    } else {
+        make_masked_inter_predictor_lbd(
+            src, src_stride, dst, dst_stride, inter_pred_params, &subpel_params, use_bacp, 0);
+        assert(IMPLIES(inter_pred_params->border_data.enable_bacp, ref == 1));
+    }
 }
 
  // The bellow arrays are used to map the
@@ -3823,6 +4008,142 @@ void av2_build_inter_predictors(const AV2_COMMON *cm, MACROBLOCKD *xd,
         cm, xd, plane, mi, dst_orig, build_for_decode, bw, bh, mi_x, mi_y,
         mc_buf, calc_subpel_params_func, build_for_refine_mv_only);
   }
+}
+
+int av2_inter_lbd_supported(const AV2_COMMON *cm, MACROBLOCKD *xd) {
+    const MB_MODE_INFO *mi          = xd->mi[0];
+    const int           is_compound = has_second_ref(mi);
+    if (is_intrabc_block(mi, xd->tree_type) || is_tip_ref_frame(mi->ref_frame[0])) {
+        return 0;
+    }
+    if (mi->motion_mode != SIMPLE_TRANSLATION || is_interintra_pred(mi) || mi->bawp_flag[0] || mi->refinemv_flag ||
+        is_optflow_refinement_enabled(cm, xd, mi, AVM_PLANE_Y, 0)) {
+        return 0;
+    }
+    // Filters with taps > 8 are only for encoder side use
+    if (mi->interp_fltr > BILINEAR) {
+        return 0;
+    }
+    if (is_compound && mi->interinter_comp.type != COMPOUND_AVERAGE &&
+        !is_masked_compound_type(mi->interinter_comp.type)) {
+        return 0;
+    }
+    for (int ref = 0; ref < 1 + is_compound; ++ref) {
+        const struct scale_factors *sf = xd->block_ref_scale_factors[ref];
+        if (is_global_mv_block(mi, xd->global_motion[mi->ref_frame[ref]].wmtype) || (sf && av2_is_scaled(sf))) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+// 8-bit version of build_inter_predictors_8x8_and_bigger() for the blocks av2_inter_lbd_supported() accepts (no TIP,
+// refinemv, optical flow, BAWP or warp: the plain per-reference prediction), with the same samples at bd = 8
+static void build_inter_predictors_8x8_and_bigger_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd, int plane,
+                                                      MB_MODE_INFO *mi, int bw, int bh, int mi_x, int mi_y,
+                                                      MV mi_mv[2], CalcSubpelParamsLbdFunc calc_subpel_params_func,
+                                                      uint8_t *dst, int dst_stride, int pu_width, int pu_height,
+                                                      const struct buf_2d_lbd pre_lbd[2]) {
+    // In case of chroma, even for 4xN and Nx4 blocks, single prediction is used.
+    int singleref_for_compound = plane && has_second_ref(mi) &&
+        is_thin_4xn_nx4_block(mi->sb_type[xd->tree_type == CHROMA_PART]);
+    const int is_compound = !singleref_for_compound && has_second_ref(mi);
+    assert(!is_intrabc_block(mi, xd->tree_type));
+    assert(!is_tip_ref_frame(mi->ref_frame[0]) && !mi->refinemv_flag);
+    assert(!is_optflow_refinement_enabled(cm, xd, mi, plane, 0) && !mi->bawp_flag[0]);
+    struct macroblockd_plane *const pd = &xd->plane[plane];
+
+    const int mi_row    = -xd->mb_to_top_edge >> MI_SUBPEL_SIZE_LOG2;
+    const int mi_col    = -xd->mb_to_left_edge >> MI_SUBPEL_SIZE_LOG2;
+    int       row_start = plane ? (mi->chroma_ref_info.mi_row_chroma_base - mi_row) : 0;
+    int       col_start = plane ? (mi->chroma_ref_info.mi_col_chroma_base - mi_col) : 0;
+    const int pre_x     = (mi_x + MI_SIZE * col_start) >> pd->subsampling_x;
+    const int pre_y     = (mi_y + MI_SIZE * row_start) >> pd->subsampling_y;
+
+    BacpBlockData bacp_block_data[2 * N_OF_OFFSETS];
+    uint8_t       use_bacp = use_border_aware_compound(cm, xd, mi) && mi->cwp_idx == CWP_EQUAL &&
+        cm->features.enable_imp_msk_bld;
+
+    assert(IMPLIES(singleref_for_compound, !is_compound));
+    for (int ref = 0; ref < 1 + is_compound; ++ref) {
+        const struct scale_factors *const sf      = xd->block_ref_scale_factors[ref];
+        struct buf_2d *const              pre_buf = &pd->pre[ref];
+        MV                                mv      = mi_mv[ref];
+
+        InterPredParams inter_pred_params;
+        av2_init_inter_params(&inter_pred_params,
+                              bw,
+                              bh,
+                              pre_y,
+                              pre_x,
+                              pd->subsampling_x,
+                              pd->subsampling_y,
+                              xd->bd,
+                              mi->use_intrabc[0],
+                              sf,
+                              pre_buf,
+                              mi->interp_fltr);
+        inter_pred_params.original_pu_width  = pu_width;
+        inter_pred_params.original_pu_height = pu_height;
+
+        if (is_compound)
+            av2_init_comp_mode(&inter_pred_params);
+        inter_pred_params.border_data.enable_bacp     = use_bacp;
+        inter_pred_params.border_data.bacp_block_data = &bacp_block_data[0]; // Always point to the first ref
+
+        inter_pred_params.conv_params = get_conv_params_no_round(
+            ref, plane, xd->tmp_conv_dst, MAX_SB_SIZE, is_compound, xd->bd);
+
+        // av2_init_warp_params(): no global or local warp on the 8-bit path, the mode stays TRANSLATION_PRED
+
+        if (is_compound) {
+            inter_pred_params.sb_type   = mi->sb_type[PLANE_TYPE_Y];
+            inter_pred_params.mask_comp = mi->interinter_comp;
+        }
+
+        if (is_masked_compound_type(mi->interinter_comp.type)) {
+            if (ref == 1) {
+                inter_pred_params.conv_params.do_average = 0;
+                inter_pred_params.comp_mode              = MASK_COMP;
+            }
+            // Assign physical buffer.
+            inter_pred_params.mask_comp.seg_mask = xd->seg_mask;
+        }
+
+        if (ref == 1 && inter_pred_params.conv_params.do_average == 1) {
+            if (get_cwp_idx(mi) != CWP_EQUAL) {
+                int8_t weight = get_cwp_idx(mi);
+                assert(mi->cwp_idx >= CWP_MIN && mi->cwp_idx <= CWP_MAX);
+                inter_pred_params.conv_params.fwd_offset = weight;
+                inter_pred_params.conv_params.bck_offset = (1 << CWP_WEIGHT_BITS) - weight;
+            }
+        }
+
+        const MV mv_1_16th_pel = convert_mv_to_1_16th_pel(&mv);
+        av2_build_one_inter_predictor_lbd(dst,
+                                          dst_stride,
+                                          &mv_1_16th_pel,
+                                          &inter_pred_params,
+                                          xd,
+                                          mi_x,
+                                          mi_y,
+                                          ref,
+                                          &pre_lbd[ref],
+                                          calc_subpel_params_func);
+    }
+}
+
+void av2_build_inter_predictors_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd, int plane, MB_MODE_INFO *mi, int bw,
+                                    int bh, int mi_x, int mi_y, uint8_t *dst, int dst_stride,
+                                    const struct buf_2d_lbd pre_lbd[2],
+                                    CalcSubpelParamsLbdFunc calc_subpel_params_func) {
+    // xd->mv_refined is only used by TIP and optical flow, neither on the 8-bit path
+    assert(av2_inter_lbd_supported(cm, xd));
+    assert(!is_sub8x8_inter(cm, xd, mi, plane, is_intrabc_block(mi, xd->tree_type)));
+    // build_inter_predictors_8x8_and_bigger_facade() without its TIP branch
+    MV mv[2] = {mi->mv[0].as_mv, mi->mv[1].as_mv};
+    build_inter_predictors_8x8_and_bigger_lbd(
+        cm, xd, plane, mi, bw, bh, mi_x, mi_y, mv, calc_subpel_params_func, dst, dst_stride, bw, bh, pre_lbd);
 }
 
   void av2_setup_dst_planes(struct macroblockd_plane *planes,

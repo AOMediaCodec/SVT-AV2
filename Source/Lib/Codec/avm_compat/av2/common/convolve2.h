@@ -197,6 +197,11 @@ void av2_highbd_convolve_2d_facade(const uint16_t *src8, int src_stride,
                                    const int subpel_y_qn, int y_step_q4,
                                    int scaled, ConvolveParams *conv_params,
                                    int bd, int is_intrabc);
+// 8-bit version of av2_highbd_convolve_2d_facade() for an unscaled, non-IntraBC block with filters of up to 8 taps,
+// with the same samples at bd = 8 (the 8-bit SVT kernels)
+void av2_convolve_2d_facade_lbd(const uint8_t *src, int src_stride, uint8_t *dst, int dst_stride, int w, int h,
+                                const InterpFilterParams *interp_filters[2], const int subpel_x_qn,
+                                const int subpel_y_qn, ConvolveParams *conv_params);
 
 // Updates the line buffers holding sums of features that in turn enable
 // box-filtering of features. Accomplishes the first step of the update by

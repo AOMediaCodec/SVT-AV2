@@ -24,6 +24,7 @@
 // #include "av2/common/resize.h"
 #include "avm_dsp/avm_dsp_common.h"
 #include "avm_ports/mem.h"
+#include "inter_prediction.h"
 
 /* clang-format off */
 void avm_highbd_convolve_copy_c(const uint16_t *src, ptrdiff_t src_stride,
@@ -561,6 +562,134 @@ void av2_highbd_convolve_2d_facade(const uint16_t *src, int src_stride,
         src, src_stride, dst, dst_stride, w, h, filter_params_x,
         filter_params_y, subpel_x_qn, subpel_y_qn, conv_params, bd, is_intrabc);
   }
+}
+
+// The 8-bit kernels take the SVT filter parameters: same coefficients as av2_get_interp_filter_params_with_block_size(),
+// but the SIMD kernels pick their 2 / 4 / 6-tap paths by comparing the coefficient pointer with the SVT tables. A
+// direction without filtering has no parameters (NULL): the kernels do not use them, so the other direction's (or
+// none for a copy) are passed instead.
+static INLINE SV1_InterpFilterParams lbd_filter_params(const InterpFilterParams *filter_params, int size,
+                                                       const InterpFilterParams *other, int other_size) {
+    const SV1_InterpFilterParams none = {NULL, 0, SUBPEL_SHIFTS, EIGHTTAP_REGULAR};
+    if (filter_params) {
+        return av1_get_interp_filter_params_with_block_size(filter_params->interp_filter, size);
+    }
+    return other ? av1_get_interp_filter_params_with_block_size(other->interp_filter, other_size) : none;
+}
+
+typedef void (*ConvolveLbdFunc)(const uint8_t *src, int32_t src_stride, uint8_t *dst, int32_t dst_stride, int32_t w,
+                                int32_t h, const SV1_InterpFilterParams *filter_params_x,
+                                const SV1_InterpFilterParams *filter_params_y, const int32_t subpel_x_qn,
+                                const int32_t subpel_y_qn, ConvolveParams *conv_params);
+
+// The SIMD kernels cover up to 128 columns: wider blocks are built in 128-column halves
+static void convolve_lbd_128(ConvolveLbdFunc convolve, const uint8_t *src, int src_stride, uint8_t *dst,
+                             int dst_stride, const int w, const int h, const SV1_InterpFilterParams *filter_params_x,
+                             const SV1_InterpFilterParams *filter_params_y, const int subpel_x_qn,
+                             const int subpel_y_qn, ConvolveParams *conv_params) {
+    ConvolveParams params = *conv_params;
+    const int      step   = AVMMIN(w, 128);
+    for (int x = 0; x < w; x += step) {
+        params.dst = conv_params->dst ? conv_params->dst + x : NULL;
+        convolve(src + x,
+                 src_stride,
+                 dst + x,
+                 dst_stride,
+                 step,
+                 h,
+                 filter_params_x,
+                 filter_params_y,
+                 subpel_x_qn,
+                 subpel_y_qn,
+                 &params);
+    }
+}
+
+// 8-bit version of highbd_convolve_2d_facade_compound(), with the same samples at bd = 8
+static void convolve_2d_facade_compound_lbd(const uint8_t *src, int src_stride, uint8_t *dst, int dst_stride,
+                                            const int w, const int h, const InterpFilterParams *filter_params_x,
+                                            const InterpFilterParams *filter_params_y, const int subpel_x_qn,
+                                            const int subpel_y_qn, ConvolveParams *conv_params) {
+    const bool                   need_x = subpel_x_qn != 0;
+    const bool                   need_y = subpel_y_qn != 0;
+    const SV1_InterpFilterParams fx     = lbd_filter_params(filter_params_x, w, filter_params_y, h);
+    const SV1_InterpFilterParams fy     = lbd_filter_params(filter_params_y, h, filter_params_x, w);
+    // The kernels take the uneven weighted average from use_jnt_comp_avg (is_uneven_wtd_comp_avg() here)
+    ConvolveParams params   = *conv_params;
+    params.use_jnt_comp_avg = is_uneven_wtd_comp_avg(conv_params);
+    ConvolveLbdFunc convolve;
+    if (!need_x && !need_y) {
+        convolve = svt_av2_jnt_convolve_2d_copy;
+    } else if (need_x && !need_y) {
+        convolve = svt_av2_jnt_convolve_x;
+    } else if (!need_x && need_y) {
+        convolve = svt_av2_jnt_convolve_y;
+    } else {
+        assert(need_x && need_y);
+        convolve = svt_av2_jnt_convolve_2d;
+    }
+    convolve_lbd_128(convolve, src, src_stride, dst, dst_stride, w, h, &fx, &fy, subpel_x_qn, subpel_y_qn, &params);
+}
+
+// 8-bit version of highbd_convolve_2d_facade_single(), with the same samples at bd = 8
+static void convolve_2d_facade_single_lbd(const uint8_t *src, int src_stride, uint8_t *dst, int dst_stride,
+                                          const int w, const int h, const InterpFilterParams *filter_params_x,
+                                          const InterpFilterParams *filter_params_y, const int subpel_x_qn,
+                                          const int subpel_y_qn, ConvolveParams *conv_params) {
+    const bool need_x = subpel_x_qn != 0;
+    const bool need_y = subpel_y_qn != 0;
+    // Filters with taps > 8 are only for encoder side use, and not on the 8-bit path
+    assert(filter_params_x == NULL || filter_params_x->taps <= 8);
+    assert(filter_params_y == NULL || filter_params_y->taps <= 8);
+    const SV1_InterpFilterParams fx = lbd_filter_params(filter_params_x, w, filter_params_y, h);
+    const SV1_InterpFilterParams fy = lbd_filter_params(filter_params_y, h, filter_params_x, w);
+    ConvolveLbdFunc              convolve;
+    if (!need_x && !need_y) {
+        convolve = svt_av2_convolve_2d_copy_sr;
+    } else if (need_x && !need_y) {
+        convolve = svt_av2_convolve_x_sr;
+    } else if (!need_x && need_y) {
+        convolve = svt_av2_convolve_y_sr;
+    } else {
+        assert(need_x && need_y);
+        convolve = svt_av2_convolve_2d_sr;
+    }
+    convolve_lbd_128(convolve, src, src_stride, dst, dst_stride, w, h, &fx, &fy, subpel_x_qn, subpel_y_qn, conv_params);
+}
+
+void av2_convolve_2d_facade_lbd(const uint8_t *src, int src_stride, uint8_t *dst, int dst_stride, int w, int h,
+                                const InterpFilterParams *interp_filters[2], const int subpel_x_qn,
+                                const int subpel_y_qn, ConvolveParams *conv_params) {
+    const int                 need_filter_params_x = subpel_x_qn != 0;
+    const int                 need_filter_params_y = subpel_y_qn != 0;
+    const InterpFilterParams *filter_params_x      = need_filter_params_x ? interp_filters[0] : NULL;
+    const InterpFilterParams *filter_params_y      = need_filter_params_y ? interp_filters[1] : NULL;
+
+    if (conv_params->is_compound) {
+        convolve_2d_facade_compound_lbd(src,
+                                        src_stride,
+                                        dst,
+                                        dst_stride,
+                                        w,
+                                        h,
+                                        filter_params_x,
+                                        filter_params_y,
+                                        subpel_x_qn,
+                                        subpel_y_qn,
+                                        conv_params);
+    } else {
+        convolve_2d_facade_single_lbd(src,
+                                      src_stride,
+                                      dst,
+                                      dst_stride,
+                                      w,
+                                      h,
+                                      filter_params_x,
+                                      filter_params_y,
+                                      subpel_x_qn,
+                                      subpel_y_qn,
+                                      conv_params);
+    }
 }
 
 // // Note: Fixed size intermediate buffers, place limits on parameters
