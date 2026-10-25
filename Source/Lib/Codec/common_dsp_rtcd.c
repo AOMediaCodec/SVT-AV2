@@ -1408,6 +1408,7 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_SSE2(avm_highbd_8_mse16x16, avm_highbd_8_mse16x16_c, avm_highbd_8_mse16x16_sse2);
     SET_SSE42(av2_tx_cache_hash, av2_tx_cache_hash_c, av2_tx_cache_hash_sse4_2);
     SET_AVX2(av2_fwd_cross_chroma_tx_block, av2_fwd_cross_chroma_tx_block_c, av2_fwd_cross_chroma_tx_block_avx2);
+    SET_AVX2(av2_inv_cross_chroma_tx_block, av2_inv_cross_chroma_tx_block_c, av2_inv_cross_chroma_tx_block_avx2);
     SET_SSE2_AVX2(av2_highbd_block_error, av2_highbd_block_error_c, av2_highbd_block_error_sse2, av2_highbd_block_error_avx2);
     SET_AVX2(av2_dip_matrix_multiplication, av2_dip_matrix_multiplication_c, av2_dip_matrix_multiplication_avx2);
     SET_AVX2(resample_output, resample_output_c, resample_output_avx2);
@@ -2327,6 +2328,7 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(avm_highbd_8_mse16x16, avm_highbd_8_mse16x16_c);
     SET_ONLY_C(av2_tx_cache_hash, av2_tx_cache_hash_c);
     SET_ONLY_C(av2_fwd_cross_chroma_tx_block, av2_fwd_cross_chroma_tx_block_c);
+    SET_ONLY_C(av2_inv_cross_chroma_tx_block, av2_inv_cross_chroma_tx_block_c);
     SET_ONLY_C(av2_highbd_block_error, av2_highbd_block_error_c);
     SET_ONLY_C(av2_dip_matrix_multiplication, av2_dip_matrix_multiplication_c);
     SET_ONLY_C(resample_output, resample_output_c);
@@ -3239,6 +3241,7 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(avm_highbd_8_mse16x16, avm_highbd_8_mse16x16_c);
     SET_ONLY_C(av2_tx_cache_hash, av2_tx_cache_hash_c);
     SET_ONLY_C(av2_fwd_cross_chroma_tx_block, av2_fwd_cross_chroma_tx_block_c);
+    SET_ONLY_C(av2_inv_cross_chroma_tx_block, av2_inv_cross_chroma_tx_block_c);
     SET_ONLY_C(av2_highbd_block_error, av2_highbd_block_error_c);
     SET_ONLY_C(av2_dip_matrix_multiplication, av2_dip_matrix_multiplication_c);
     SET_ONLY_C(resample_output, resample_output_c);
