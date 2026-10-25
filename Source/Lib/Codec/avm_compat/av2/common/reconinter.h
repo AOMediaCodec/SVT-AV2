@@ -586,6 +586,8 @@ void common_calc_subpel_params_and_extend_lbd(const MV *const src_mv, InterPredP
                                               MACROBLOCKD *const xd, int mi_x, int mi_y, int ref,
                                               int use_optflow_refinement, const struct buf_2d_lbd *pre_lbd,
                                               const uint8_t **pre, SubpelParams *subpel_params, int *src_stride);
+// 8-bit version of get_refinemv_sad(), with the same SAD at bd = 8
+int get_refinemv_sad_lbd(uint8_t *src1, uint8_t *src2, int stride, int width, int height);
 
 // Precision of refined MV returned, 0 being integer pel. For now, only 1/8 or
 // 1/16-pel can be used.

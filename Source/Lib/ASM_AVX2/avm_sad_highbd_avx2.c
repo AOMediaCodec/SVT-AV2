@@ -1904,3 +1904,44 @@ highbd_sad_skip_MxNx4d_avx2(256, 256);
 #endif
 
 /* clang-format on */
+
+// 8-bit version of the avm_highbd_sad<W>x<H>_ds_avx2() kernels (every other row): widths 8, 12, 16 and 20 (12 and 20
+// load 16 / 16 + 4 samples and mask the extra lanes), an even number of sampled rows
+unsigned int avm_sad_ds_lbd_avx2(const uint8_t* a, int a_stride, const uint8_t* b, int b_stride, int width,
+                                 int height) {
+    assert(width == 8 || width == 12 || width == 16 || width == 20);
+    assert(height % 4 == 0);
+    const __m128i mask12 = _mm_setr_epi32(-1, -1, -1, 0);
+    __m256i       sum    = _mm256_setzero_si256();
+    // Two sampled rows (y and y + 2) per iteration
+    for (int y = 0; y < height; y += 4) {
+        const uint8_t *a0 = a + y * a_stride, *a1 = a0 + 2 * a_stride;
+        const uint8_t *b0 = b + y * b_stride, *b1 = b0 + 2 * b_stride;
+        __m256i        va, vb;
+        if (width == 8) {
+            const __m128i ra = _mm_unpacklo_epi64(_mm_loadl_epi64((const __m128i*)a0),
+                                                  _mm_loadl_epi64((const __m128i*)a1));
+            const __m128i rb = _mm_unpacklo_epi64(_mm_loadl_epi64((const __m128i*)b0),
+                                                  _mm_loadl_epi64((const __m128i*)b1));
+            sum              = _mm256_add_epi64(sum, _mm256_castsi128_si256(_mm_sad_epu8(ra, rb)));
+            continue;
+        }
+        va = _mm256_set_m128i(_mm_loadu_si128((const __m128i*)a1), _mm_loadu_si128((const __m128i*)a0));
+        vb = _mm256_set_m128i(_mm_loadu_si128((const __m128i*)b1), _mm_loadu_si128((const __m128i*)b0));
+        if (width == 12) {
+            const __m256i m = _mm256_set_m128i(mask12, mask12);
+            va              = _mm256_and_si256(va, m);
+            vb              = _mm256_and_si256(vb, m);
+        }
+        sum = _mm256_add_epi64(sum, _mm256_sad_epu8(va, vb));
+        if (width == 20) {
+            const __m128i ta = _mm_unpacklo_epi32(_mm_cvtsi32_si128(*(const int*)(a0 + 16)),
+                                                  _mm_cvtsi32_si128(*(const int*)(a1 + 16)));
+            const __m128i tb = _mm_unpacklo_epi32(_mm_cvtsi32_si128(*(const int*)(b0 + 16)),
+                                                  _mm_cvtsi32_si128(*(const int*)(b1 + 16)));
+            sum              = _mm256_add_epi64(sum, _mm256_castsi128_si256(_mm_sad_epu8(ta, tb)));
+        }
+    }
+    const __m128i s = _mm_add_epi64(_mm256_castsi256_si128(sum), _mm256_extracti128_si256(sum, 1));
+    return (unsigned int)(_mm_cvtsi128_si32(s) + _mm_extract_epi32(s, 2));
+}

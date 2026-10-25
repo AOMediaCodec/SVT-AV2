@@ -35,6 +35,7 @@
 
 #include "gtest/gtest.h"
 #include "common_dsp_rtcd.h"
+#include "config/avm_dsp_rtcd.h"
 #include "config/av2_rtcd.h"
 #include "svt_malloc.h"
 #include "random.h"
@@ -825,6 +826,97 @@ INSTANTIATE_TEST_SUITE_P(
     AVX2, AvmLbdCopyPredArrayTest,
     ::testing::Values(OPFL_SIZES(OPFL_PARAM, SVT_CPU_FLAGS_AVX2,
                                  av2_copy_pred_array_lbd_avx2)));
+#endif  // ARCH_X86_64
+
+// The refinemv search SAD: avm_sad_ds_lbd against the 16-bit
+// avm_highbd_sad<W>x<H>_ds_c kernels at bd = 8
+using HbdSadDsFunc = unsigned int (*)(const uint16_t *src, int src_stride,
+                                      const uint16_t *ref, int ref_stride);
+using LbdSadDsFunc = unsigned int (*)(const uint8_t *a, int a_stride,
+                                      const uint8_t *b, int b_stride, int width,
+                                      int height);
+
+using AvmLbdSadDsParam =
+    std::tuple<int, int, HbdSadDsFunc, uint64_t, LbdSadDsFunc>;
+
+class AvmLbdSadDsTest : public ::testing::TestWithParam<AvmLbdSadDsParam> {
+  public:
+    AvmLbdSadDsTest()
+        : rnd_(8, false),
+          width_(TEST_GET_PARAM(0)),
+          height_(TEST_GET_PARAM(1)),
+          ref_func_(TEST_GET_PARAM(2)),
+          required_(TEST_GET_PARAM(3)),
+          tst_func_(TEST_GET_PARAM(4)) {
+    }
+
+    void SetUp() override {
+        if ((svt_aom_get_cpu_flags_to_use() & required_) != required_)
+            GTEST_SKIP() << "instruction set not supported by the CPU";
+    }
+
+    void run(bool extreme) {
+        // The refinemv search buffers: (16 + 2 * (2 + 2)) wide
+        static const int kStride = 24;
+        static uint8_t a8[kStride * 24], b8[kStride * 24];
+        static uint16_t a16[kStride * 24], b16[kStride * 24];
+        for (int iter = 0; iter < 200; ++iter) {
+            for (int i = 0; i < kStride * 24; ++i) {
+                a8[i] = extreme ? ((rnd_.random() & 1) ? 255 : 0)
+                                : (uint8_t)rnd_.random();
+                b8[i] = extreme ? ((rnd_.random() & 1) ? 255 : 0)
+                                : (uint8_t)rnd_.random();
+                a16[i] = a8[i];
+                b16[i] = b8[i];
+            }
+            // Every offset of the search window
+            const int off = (iter % 5) * kStride + (iter / 5) % 5;
+            ASSERT_EQ(
+                ref_func_(a16 + off, kStride, b16, kStride),
+                tst_func_(a8 + off, kStride, b8, kStride, width_, height_))
+                << width_ << "x" << height_ << " iteration " << iter;
+        }
+    }
+
+  protected:
+    SVTRandom rnd_;
+    const int width_;
+    const int height_;
+    const HbdSadDsFunc ref_func_;
+    const uint64_t required_;
+    const LbdSadDsFunc tst_func_;
+};
+
+TEST_P(AvmLbdSadDsTest, MatchTest) {
+    run(false);
+}
+
+TEST_P(AvmLbdSadDsTest, ExtremeTest) {
+    run(true);
+}
+
+#define SAD_DS_SIZES(P, req, func)                      \
+    P(8, 8, avm_highbd_sad8x8_ds_c, req, func),         \
+        P(8, 16, avm_highbd_sad8x16_ds_c, req, func),   \
+        P(16, 8, avm_highbd_sad16x8_ds_c, req, func),   \
+        P(16, 16, avm_highbd_sad16x16_ds_c, req, func), \
+        P(12, 12, avm_highbd_sad12x12_ds_c, req, func), \
+        P(12, 20, avm_highbd_sad12x20_ds_c, req, func), \
+        P(20, 12, avm_highbd_sad20x12_ds_c, req, func), \
+        P(20, 20, avm_highbd_sad20x20_ds_c, req, func)
+
+#define SAD_DS_PARAM(w, h, ref, req, func) \
+    std::make_tuple(w, h, ref, (uint64_t)(req), func)
+
+INSTANTIATE_TEST_SUITE_P(C, AvmLbdSadDsTest,
+                         ::testing::Values(SAD_DS_SIZES(SAD_DS_PARAM, 0,
+                                                        avm_sad_ds_lbd_c)));
+
+#ifdef ARCH_X86_64
+INSTANTIATE_TEST_SUITE_P(AVX2, AvmLbdSadDsTest,
+                         ::testing::Values(SAD_DS_SIZES(SAD_DS_PARAM,
+                                                        SVT_CPU_FLAGS_AVX2,
+                                                        avm_sad_ds_lbd_avx2)));
 #endif  // ARCH_X86_64
 
 }  // namespace
