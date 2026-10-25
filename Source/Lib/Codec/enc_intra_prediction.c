@@ -591,6 +591,8 @@ void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, M
                                                tx_size,
                                                cand_bf->pred->buffer[plane],
                                                cand_bf->pred->stride[plane],
+                                               NULL,
+                                               0,
                                                top_neigh_lbd,
                                                left_neigh_lbd);
 

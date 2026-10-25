@@ -1201,4 +1201,559 @@ void mhccp_predict_hv_hbd_c(const uint16_t *input, uint16_t *dst, bool have_top,
     input += CFL_BUF_LINE * 2;
   }
 }
+// 8-bit version of mhccp_predict_hv_hbd_c()
+void mhccp_predict_hv_lbd_c(const uint16_t *input, uint8_t *dst, bool have_top,
+                            bool have_left, int dst_stride, int32_t *alpha_q3,
+                            int width, int height, int dir) {
+  const int bit_depth = 8;
+  const uint16_t mid = (1 << (bit_depth - 1));
+
+  for (int j = 0; j < height; j++) {
+    for (int i = 0; i < width; i++) {
+      uint16_t vector[MHCCP_NUM_PARAMS];
+      vector[0] = input[i] >> 3;  // C
+      uint16_t a =
+          (j - 1 < 0 && !have_top ? input[i] : input[i - CFL_BUF_LINE * 2]) >>
+          3;  // above
+      uint16_t c =
+          (i - 1 < 0 && !have_left ? input[i] : input[i - 1]) >> 3;  // left
+      if (dir == 1) {
+        vector[0] = a;  // T
+      } else if (dir == 2) {
+        vector[0] = c;  // L
+      }
+      vector[1] = NON_LINEAR((input[i] >> 3), mid, bit_depth);
+      vector[2] = mid;
+      dst[i] = clip_pixel(convolve(alpha_q3, vector, MHCCP_NUM_PARAMS));
+    }
+    dst += dst_stride;
+    input += CFL_BUF_LINE * 2;
+  }
+}
 #undef NON_LINEAR
+
+// 8-bit version of av2_cfl_store_dc_pred(): the cache holds the samples at 16 bits
+void av2_cfl_store_dc_pred_lbd(MACROBLOCKD *const xd, const uint8_t *input,
+                               CFL_PRED_TYPE pred_plane, int width) {
+  assert(pred_plane < CFL_PRED_PLANES);
+  assert(width <= CFL_BUF_LINE);
+
+  for (int i = 0; i < width; ++i) xd->cfl.dc_pred_cache[pred_plane][i] = input[i];
+  return;
+}
+
+// 8-bit version of av2_cfl_load_dc_pred_hbd()
+static void cfl_load_dc_pred_rows_lbd(const uint16_t *dc_pred_cache,
+                                      uint8_t *dst, int dst_stride, int width,
+                                      int height) {
+  for (int j = 0; j < height; j++) {
+    for (int i = 0; i < width; ++i) dst[i] = (uint8_t)dc_pred_cache[i];
+    dst += dst_stride;
+  }
+}
+// 8-bit version of av2_cfl_load_dc_pred()
+void av2_cfl_load_dc_pred_lbd(MACROBLOCKD *const xd, uint8_t *dst, int dst_stride,
+                              TX_SIZE tx_size, CFL_PRED_TYPE pred_plane) {
+  const int width = tx_size_wide[tx_size];
+  const int height = tx_size_high[tx_size];
+  assert(pred_plane < CFL_PRED_PLANES);
+  assert(width <= CFL_BUF_LINE);
+  assert(height <= CFL_BUF_LINE);
+  cfl_load_dc_pred_rows_lbd(xd->cfl.dc_pred_cache[pred_plane], dst, dst_stride,
+                            width, height);
+}
+
+// 8-bit version of av2_cfl_predict_hbd_c()
+void av2_cfl_predict_lbd_c(const int16_t *ac_buf_q3, uint8_t *dst,
+                           int dst_stride, int alpha_q3, int width,
+                           int height) {
+  for (int j = 0; j < height; j++) {
+    for (int i = 0; i < width; i++) {
+      dst[i] = clip_pixel(get_scaled_luma_q0(alpha_q3, ac_buf_q3[i]) + dst[i]);
+    }
+    dst += dst_stride;
+    ac_buf_q3 += CFL_BUF_LINE;
+  }
+}
+
+// 8-bit version of cfl_implicit_fetch_neighbor_luma(): luma_buf / luma_stride is the 8-bit luma (pd->dst of the
+// 16-bit version)
+void cfl_implicit_fetch_neighbor_luma_lbd(const AV2_COMMON *cm,
+                                          MACROBLOCKD *const xd, int row, int col,
+                                          int is_top_sb_boundary, int width,
+                                          int height, const uint8_t *luma_buf,
+                                          int luma_stride) {
+  CFL_CTX *const cfl = &xd->cfl;
+  struct macroblockd_plane *const pd = &xd->plane[AVM_PLANE_Y];
+  int input_stride = luma_stride;
+
+  const int row_dst =
+      row + xd->mi[0]->chroma_ref_info.mi_row_chroma_base - xd->mi_row;
+  const int col_dst =
+      col + xd->mi[0]->chroma_ref_info.mi_col_chroma_base - xd->mi_col;
+  const uint8_t *dst =
+      &luma_buf[-((-row_dst * luma_stride - col_dst) << MI_SIZE_LOG2)];
+
+  const int sub_x = cfl->subsampling_x;
+  const int sub_y = cfl->subsampling_y;
+  const int row_start =
+      ((xd->mi[0]->chroma_ref_info.mi_row_chroma_base + row) << MI_SIZE_LOG2);
+  const int col_start =
+      ((xd->mi[0]->chroma_ref_info.mi_col_chroma_base + col) << MI_SIZE_LOG2);
+  int have_top = 0, have_left = 0;
+  set_have_top_and_left(&have_top, &have_left, xd, row, col, AVM_PLANE_U);
+
+  memset(cfl->recon_yuv_buf_above[0], 0, sizeof(cfl->recon_yuv_buf_above[0]));
+  memset(cfl->recon_yuv_buf_left[0], 0, sizeof(cfl->recon_yuv_buf_left[0]));
+  // top boundary
+  uint16_t *output_q3 = cfl->recon_yuv_buf_above[0];
+  if (have_top) {
+    // If this is the above super block boundary, use only the above line and
+    // repeated it.
+    int top_offset = 0;  // In the case filter_type is 2, top_offset points to
+                         // the middle reference line
+    int bottom_offset = 0;
+    get_top_bottom_offsets(is_top_sb_boundary, &top_offset, &bottom_offset);
+
+    if (sub_x && sub_y) {
+      const uint8_t *input = dst - top_offset * input_stride;
+      for (int i = 0; i < width; i += 2) {
+        const int bot = i + bottom_offset * input_stride;
+        const int filter_type = cm->seq_params.cfl_ds_filter_index;
+        if (filter_type == 1) {
+          output_q3[i >> 1] = input[AVMMAX(0, i - 1)] + 2 * input[i] +
+                              input[i + 1] + input[bot + AVMMAX(-1, -i)] +
+                              2 * input[bot] + input[bot + 1];
+        } else if (filter_type == 2) {
+          const int top =
+              i - (is_top_sb_boundary ? 0 : 1) *
+                      input_stride;  // If this is the top sb boundary, the top
+                                     // index points to the current sample
+          output_q3[i >> 1] = input[AVMMAX(0, i - 1)] + 4 * input[i] +
+                              input[i + 1] + input[top] + input[bot];
+        } else {
+          output_q3[i >> 1] =
+              (input[i] + input[i + 1] + input[bot] + input[bot + 1]) << 1;
+        }
+      }
+    } else if (sub_x) {
+      const uint8_t *input = dst - input_stride;
+      for (int i = 0; i < width; i += 2) {
+        const int filter_type = cm->seq_params.cfl_ds_filter_index;
+        if (filter_type == 1) {
+          output_q3[i >> 1] =
+              (input[AVMMAX(0, i - 1)] + 2 * input[i] + input[i + 1]) << 1;
+        } else if (filter_type == 2) {
+          output_q3[i >> 1] = input[i] << 3;
+        } else {
+          output_q3[i >> 1] = (input[i] + input[i + 1]) << 2;
+        }
+      }
+    } else if (sub_y) {
+      const uint8_t *input = dst - top_offset * input_stride;
+      for (int i = 0; i < width; ++i) {
+        const int bot = i + bottom_offset * input_stride;
+        output_q3[i] = (input[i] + input[bot]) << 2;
+      }
+    } else {
+      const uint8_t *input = dst - input_stride;
+      for (int i = 0; i < width; ++i) output_q3[i] = input[i] << 3;
+    }
+    if (col_start >= pd->dst.width) {
+      const uint16_t mid = (1 << xd->bd) >> 1;
+      for (int j = 0; j < width >> sub_x; ++j) {
+        output_q3[j] = mid;
+      }
+    } else if ((col_start + width) > pd->dst.width) {
+      int temp = width - ((col_start + width) - pd->dst.width);
+      assert(temp > 0 && temp < width);
+      for (int i = temp >> sub_x; i < width >> sub_x; ++i) {
+        output_q3[i] = output_q3[i - 1];
+      }
+    }
+  }
+
+  // left boundary
+  output_q3 = cfl->recon_yuv_buf_left[0];
+  if (have_left) {
+    if (sub_x && sub_y) {
+      const uint8_t *input = dst - 2;
+      for (int j = 0; j < height; j += 2) {
+        const int bot = input_stride;
+        const int filter_type = cm->seq_params.cfl_ds_filter_index;
+        if (filter_type == 1) {
+          output_q3[j >> 1] = input[-1] + 2 * input[0] + input[1] +
+                              input[bot - 1] + 2 * input[bot] + input[bot + 1];
+        } else if (filter_type == 2) {
+          const int top = (j == 0) ? 0 : (0 - input_stride);
+          output_q3[j >> 1] =
+              input[-1] + 4 * input[0] + input[1] + input[top] + input[bot];
+        } else {
+          output_q3[j >> 1] =
+              (input[0] + input[1] + input[bot] + input[bot + 1]) << 1;
+        }
+        input += input_stride * 2;
+      }
+    } else if (sub_x) {
+      const uint8_t *input = dst - 2;
+      for (int j = 0; j < height; ++j) {
+        const int filter_type = cm->seq_params.cfl_ds_filter_index;
+        if (filter_type == 1) {
+          output_q3[j] = (input[-1] + 2 * input[0] + input[1]) << 1;
+        } else if (filter_type == 2) {
+          output_q3[j] = input[0] << 3;
+        } else {
+          output_q3[j] = (input[0] + input[1]) << 2;
+        }
+        input += input_stride;
+      }
+    } else if (sub_y) {
+      const uint8_t *input = dst - 1;
+      for (int j = 0; j < height; ++j) {
+        output_q3[j] = (input[0] + input[input_stride]) << 2;
+        input += input_stride * 2;
+      }
+    } else {
+      const uint8_t *input = dst - 1;
+      for (int j = 0; j < height; ++j)
+        output_q3[j] = input[j * input_stride] << 3;
+    }
+    if (row_start >= pd->dst.height) {
+      const uint16_t mid = (1 << xd->bd) >> 1;
+      for (int j = 0; j < height >> sub_y; ++j) {
+        output_q3[j] = mid;
+      }
+    } else if ((row_start + height) > pd->dst.height) {
+      int temp = height - ((row_start + height) - pd->dst.height);
+      assert(temp > 0 && temp < height);
+      for (int j = temp >> sub_y; j < height >> sub_y; ++j) {
+        output_q3[j] = output_q3[j - 1];
+      }
+    }
+  }
+}
+
+// 8-bit version of cfl_implicit_fetch_neighbor_chroma(): dst_buf / dst_stride is the 8-bit chroma (pd->dst of the
+// 16-bit version)
+void cfl_implicit_fetch_neighbor_chroma_lbd(const AV2_COMMON *cm,
+                                            MACROBLOCKD *const xd, int plane,
+                                            int row, int col, TX_SIZE tx_size,
+                                            const uint8_t *dst_buf,
+                                            int dst_stride) {
+  (void)cm;
+  CFL_CTX *const cfl = &xd->cfl;
+  struct macroblockd_plane *const pd = &xd->plane[plane];
+  int input_stride = dst_stride;
+  const uint8_t *dst = &dst_buf[(row * dst_stride + col) << MI_SIZE_LOG2];
+
+  const int width = tx_size_wide[tx_size];
+  const int height = tx_size_high[tx_size];
+  const int sub_x = cfl->subsampling_x;
+  const int sub_y = cfl->subsampling_y;
+
+  int pic_width_c = pd->dst.width;
+  int pic_height_c = pd->dst.height;
+
+  const int row_start =
+      (((xd->mi[0]->chroma_ref_info.mi_row_chroma_base >> sub_y) + row)
+       << MI_SIZE_LOG2);
+  const int col_start =
+      (((xd->mi[0]->chroma_ref_info.mi_col_chroma_base >> sub_x) + col)
+       << MI_SIZE_LOG2);
+  int have_top = 0, have_left = 0;
+  set_have_top_and_left(&have_top, &have_left, xd, row, col, plane);
+
+  memset(cfl->recon_yuv_buf_above[plane], 0,
+         sizeof(cfl->recon_yuv_buf_above[plane]));
+  memset(cfl->recon_yuv_buf_left[plane], 0,
+         sizeof(cfl->recon_yuv_buf_left[plane]));
+
+  // top boundary
+  uint16_t *output_q3 = cfl->recon_yuv_buf_above[plane];
+  if (have_top) {
+    const uint8_t *input = dst - input_stride;
+    for (int i = 0; i < width; ++i) {
+      output_q3[i] = input[i];
+    }
+    if (col_start >= pic_width_c) {
+      const uint16_t mid = (1 << xd->bd) >> 1;
+      for (int i = 0; i < width; ++i) {
+        output_q3[i] = mid;
+      }
+    } else if ((col_start + width) > pic_width_c) {
+      int temp = width - ((col_start + width) - pic_width_c);
+      assert(temp > 0 && temp < width);
+      for (int i = temp; i < width; ++i) {
+        output_q3[i] = output_q3[i - 1];
+      }
+    }
+  }
+
+  // left boundary
+  output_q3 = cfl->recon_yuv_buf_left[plane];
+  if (have_left) {
+    const uint8_t *input = dst - 1;
+    for (int j = 0; j < height; ++j) {
+      output_q3[j] = input[0];
+      input += input_stride;
+    }
+
+    if (row_start >= pic_height_c) {
+      const uint16_t mid = (1 << xd->bd) >> 1;
+      for (int i = 0; i < height; ++i) {
+        output_q3[i] = mid;
+      }
+    } else if ((row_start + height) > pic_height_c) {
+      int temp = height - ((row_start + height) - pic_height_c);
+      assert(temp > 0 && temp < height);
+      for (int j = temp; j < height; ++j) {
+        output_q3[j] = output_q3[j - 1];
+      }
+    }
+  }
+}
+
+// 8-bit version of av2_cfl_predict_block()
+void av2_cfl_predict_block_lbd(bool seq_enable_cfl_intra, bool seq_enable_mhccp,
+                           MACROBLOCKD *const xd, uint8_t *dst, int dst_stride,
+                           TX_SIZE tx_size, int plane, bool have_top,
+                           bool have_left, int above_lines, int left_lines) {
+  CFL_CTX *const cfl = &xd->cfl;
+  MB_MODE_INFO *mbmi = xd->mi[0];
+
+  if (!seq_enable_cfl_intra && !seq_enable_mhccp) return;
+
+  cfl_compute_parameters_alt(cfl, tx_size);
+  int alpha_q3;
+  if (mbmi->cfl_idx == CFL_MULTI_PARAM) {
+    mhccp_predict_hv_lbd_c(cfl->mhccp_ref_buf_q3[0] + (uint16_t)left_lines +
+                               (uint16_t)above_lines * CFL_BUF_LINE * 2,
+                           dst, have_top, have_left, dst_stride,
+                           mbmi->mhccp_implicit_param[plane - 1],
+                           tx_size_wide[tx_size], tx_size_high[tx_size],
+                           mbmi->mh_dir);
+    return;
+  } else if (mbmi->cfl_idx == CFL_DERIVED_ALPHA) {
+    alpha_q3 = mbmi->cfl_implicit_alpha[plane - 1];
+  } else {
+    alpha_q3 =
+        cfl_idx_to_alpha(mbmi->cfl_alpha_idx, mbmi->cfl_alpha_signs, plane - 1);
+    alpha_q3 *= (1 << CFL_ADD_BITS_ALPHA);
+  }
+
+  assert((tx_size_high[tx_size] - 1) * CFL_BUF_LINE + tx_size_wide[tx_size] <=
+         CFL_BUF_SQUARE);
+
+  const int width = tx_size_wide[tx_size];
+  const int height = tx_size_high[tx_size];
+  av2_cfl_predict_lbd_c(cfl->ac_buf_q3, dst, dst_stride, alpha_q3, width,
+                        height);
+}
+
+// 8-bit version of cfl_luma_subsampling_420_hbd_c()
+void cfl_luma_subsampling_420_lbd_c(const uint8_t *input,
+                                           int input_stride,
+                                           uint16_t *output_q3, int width,
+                                           int height) {
+  for (int j = 0; j < height; j += 2) {
+    for (int i = 0; i < width; i += 2) {
+      const int bot = i + input_stride;
+      output_q3[i >> 1] =
+          (input[i] + input[i + 1] + input[bot] + input[bot + 1]) << 1;
+    }
+    input += input_stride << 1;
+    output_q3 += CFL_BUF_LINE;
+  }
+}
+// 8-bit version of cfl_luma_subsampling_420_hbd_colocated_c()
+void cfl_luma_subsampling_420_lbd_colocated_c(const uint8_t *input,
+                                              int input_stride,
+                                              uint16_t *output_q3, int width,
+                                              int height) {
+  for (int j = 0; j < height; j += 2) {
+    for (int i = 0; i < width; i += 2) {
+      const int top = ((j & 63) == 0) ? i : (i - input_stride);
+      const int bot = i + input_stride;
+      output_q3[i >> 1] = input[AVMMAX(i & (-64), i - 1)] + 4 * input[i] +
+                          input[i + 1] + input[top] + input[bot];
+    }
+    input += input_stride << 1;
+    output_q3 += CFL_BUF_LINE;
+  }
+}
+// 8-bit version of cfl_luma_subsampling_420_hbd_121_c()
+void cfl_luma_subsampling_420_lbd_121_c(const uint8_t *input, int input_stride,
+                                        uint16_t *output_q3, int width,
+                                        int height) {
+  for (int j = 0; j < height; j += 2) {
+    for (int i = 0; i < width; i += 2) {
+      const int left = AVMMAX(i & (-64), i - 1);
+      output_q3[i >> 1] = input[left] + 2 * input[i] + input[i + 1] +
+                          input[left + input_stride] +
+                          2 * input[i + input_stride] +
+                          input[i + input_stride + 1];
+    }
+    input += input_stride << 1;
+    output_q3 += CFL_BUF_LINE;
+  }
+}
+// 8-bit version of cfl_luma_subsampling_422_hbd_c()
+void cfl_luma_subsampling_422_lbd_c(const uint8_t *input,
+                                           int input_stride,
+                                           uint16_t *output_q3, int width,
+                                           int height) {
+  assert((height - 1) * CFL_BUF_LINE + width <= CFL_BUF_SQUARE);
+  for (int j = 0; j < height; j++) {
+    for (int i = 0; i < width; i += 2) {
+      output_q3[i >> 1] = (input[i] + input[i + 1]) << 2;
+    }
+    input += input_stride;
+    output_q3 += CFL_BUF_LINE;
+  }
+}
+// 8-bit version of cfl_adaptive_luma_subsampling_422_hbd_c()
+void cfl_adaptive_luma_subsampling_422_lbd_c(const uint8_t *input,
+                                             int input_stride,
+                                             uint16_t *output_q3, int width,
+                                             int height, int filter_type) {
+  assert((height - 1) * CFL_BUF_LINE + width <= CFL_BUF_SQUARE);
+  for (int j = 0; j < height; j++) {
+    for (int i = 0; i < width; i += 2) {
+      if (filter_type == 1) {
+        output_q3[i >> 1] =
+            (input[AVMMAX(i & (-64), i - 1)] + 2 * input[i] + input[i + 1])
+            << 1;
+      } else if (filter_type == 2) {
+        output_q3[i >> 1] = (input[i]) << 3;
+      } else {
+        output_q3[i >> 1] = (input[i] + input[i + 1]) << 2;
+      }
+    }
+    input += input_stride;
+    output_q3 += CFL_BUF_LINE;
+  }
+}
+// 8-bit version of cfl_luma_subsampling_444_hbd_c()
+void cfl_luma_subsampling_444_lbd_c(const uint8_t *input, int input_stride,
+                                    uint16_t *output_q3, int width,
+                                    int height) {
+  assert((height - 1) * CFL_BUF_LINE + width <= CFL_BUF_SQUARE);
+  for (int j = 0; j < height; j++) {
+    for (int i = 0; i < width; i++) {
+      output_q3[i] = input[i] << 3;
+    }
+    input += input_stride;
+    output_q3 += CFL_BUF_LINE;
+  }
+}
+
+// 8-bit version of cfl_subsampling_hbd(): the C kernels take the size
+static INLINE void cfl_subsampling_lbd(int sub_x, int sub_y,
+                                       const uint8_t *input, int input_stride,
+                                       uint16_t *output_q3, int width,
+                                       int height) {
+  if (sub_x == 1) {
+    if (sub_y == 1) {
+      cfl_luma_subsampling_420_lbd_c(input, input_stride, output_q3, width,
+                                     height);
+      return;
+    }
+    cfl_luma_subsampling_422_lbd_c(input, input_stride, output_q3, width,
+                                   height);
+    return;
+  }
+  cfl_luma_subsampling_444_lbd_c(input, input_stride, output_q3, width, height);
+}
+
+// 8-bit version of cfl_store()
+void cfl_store_lbd(MACROBLOCKD *const xd, CFL_CTX *cfl, const uint8_t *input,
+                   int input_stride, int row, int col, int width, int height,
+                   int filter_type) {
+  const int tx_off_log2 = MI_SIZE_LOG2;
+  const int sub_x = cfl->subsampling_x;
+  const int sub_y = cfl->subsampling_y;
+  const int store_row = row << (tx_off_log2 - sub_y);
+  const int store_col = col << (tx_off_log2 - sub_x);
+  const int store_height = height >> sub_y;
+  const int store_width = width >> sub_x;
+
+  // Invalidate current parameters
+  cfl->are_parameters_computed = 0;
+
+  // Store the surface of the pixel buffer that was written to, this way we
+  // can manage chroma overrun (e.g. when the chroma surfaces goes beyond the
+  // frame boundary)
+  if (col == 0 && row == 0) {
+    cfl->buf_width = store_width;
+    cfl->buf_height = store_height;
+  } else {
+    cfl->buf_width = OD_MAXI(store_col + store_width, cfl->buf_width);
+    cfl->buf_height = OD_MAXI(store_row + store_height, cfl->buf_height);
+  }
+
+  if (xd->tree_type == CHROMA_PART) {
+    const struct macroblockd_plane *const pd = &xd->plane[PLANE_TYPE_UV];
+    if (xd->mb_to_right_edge < 0)
+      cfl->buf_width += xd->mb_to_right_edge >> (3 + pd->subsampling_x);
+    if (xd->mb_to_bottom_edge < 0)
+      cfl->buf_height += xd->mb_to_bottom_edge >> (3 + pd->subsampling_y);
+  }
+
+  // Check that we will remain inside the pixel buffer.
+  assert(store_row + store_height <= CFL_BUF_LINE);
+  assert(store_col + store_width <= CFL_BUF_LINE);
+
+  // Store the input into the CfL pixel buffer
+  uint16_t *recon_buf_q3 =
+      cfl->recon_buf_q3 + (store_row * CFL_BUF_LINE + store_col);
+  if (sub_x == 1 && sub_y == 0) {
+    cfl_adaptive_luma_subsampling_422_lbd_c(input, input_stride, recon_buf_q3,
+                                            width, height, filter_type);
+  } else if (sub_x == 0 && sub_y == 0) {
+    if (AVMMAX(width, height) > 64) {
+      cfl_luma_subsampling_444_lbd_c(input, input_stride, recon_buf_q3, width,
+                                     height);
+    } else {
+      cfl_subsampling_lbd(sub_x, sub_y, input, input_stride, recon_buf_q3, width, height);
+    }
+  } else if (filter_type == 1) {
+    if (sub_x && sub_y) {
+      if (AVMMAX(width, height) > 64) {
+        cfl_luma_subsampling_420_lbd_121_c(input, input_stride, recon_buf_q3,
+                                           width, height);
+      } else {
+        cfl_luma_subsampling_420_lbd_121_c(input, input_stride, recon_buf_q3, width, height);
+      }
+    } else {
+      if (AVMMAX(width, height) > 64) {
+        cfl_luma_subsampling_420_lbd_c(input, input_stride, recon_buf_q3, width,
+                                       height);
+      } else {
+        cfl_subsampling_lbd(sub_x, sub_y, input, input_stride, recon_buf_q3, width, height);
+      }
+    }
+  } else if (filter_type == 2) {
+    if (sub_x && sub_y) {
+      if (AVMMAX(width, height) > 64) {
+        cfl_luma_subsampling_420_lbd_colocated_c(input, input_stride,
+                                                 recon_buf_q3, width, height);
+      } else {
+        cfl_luma_subsampling_420_lbd_colocated_c(input, input_stride, recon_buf_q3, width, height);
+      }
+    } else {
+      if (AVMMAX(width, height) > 64) {
+        cfl_luma_subsampling_420_lbd_c(input, input_stride, recon_buf_q3, width,
+                                       height);
+      } else {
+        cfl_subsampling_lbd(sub_x, sub_y, input, input_stride, recon_buf_q3, width, height);
+      }
+    }
+  } else {
+    if (AVMMAX(width, height) > 64) {
+      cfl_luma_subsampling_420_lbd_c(input, input_stride, recon_buf_q3, width,
+                                     height);
+    } else {
+      cfl_subsampling_lbd(sub_x, sub_y, input, input_stride, recon_buf_q3, width, height);
+    }
+  }
+}

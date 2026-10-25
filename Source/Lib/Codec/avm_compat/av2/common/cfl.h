@@ -266,6 +266,38 @@ void av2_cfl_store_dc_pred(MACROBLOCKD* const xd, const uint16_t* input, CFL_PRE
 void av2_cfl_load_dc_pred(MACROBLOCKD* const xd, uint16_t* dst, int dst_stride, TX_SIZE tx_size,
                           CFL_PRED_TYPE pred_plane);
 
+// 8-bit versions of the CfL / MHCCP functions above, with the same samples (and q3 buffers) at bd = 8. The 8-bit
+// luma / chroma buffers stand for pd->dst of the 16-bit versions.
+void av2_cfl_store_dc_pred_lbd(MACROBLOCKD* const xd, const uint8_t* input, CFL_PRED_TYPE pred_plane, int width);
+void av2_cfl_load_dc_pred_lbd(MACROBLOCKD* const xd, uint8_t* dst, int dst_stride, TX_SIZE tx_size,
+                              CFL_PRED_TYPE pred_plane);
+void av2_cfl_predict_lbd_c(const int16_t* ac_buf_q3, uint8_t* dst, int dst_stride, int alpha_q3, int width,
+                           int height);
+void cfl_implicit_fetch_neighbor_luma_lbd(const AV2_COMMON* cm, MACROBLOCKD* const xd, int row, int col,
+                                          int is_top_sb_boundary, int width, int height, const uint8_t* luma_buf,
+                                          int luma_stride);
+void cfl_implicit_fetch_neighbor_chroma_lbd(const AV2_COMMON* cm, MACROBLOCKD* const xd, int plane, int row, int col,
+                                            TX_SIZE tx_size, const uint8_t* dst_buf, int dst_stride);
+void av2_cfl_predict_block_lbd(bool seq_enable_cfl_intra, bool seq_enable_mhccp, MACROBLOCKD* const xd, uint8_t* dst,
+                               int dst_stride, TX_SIZE tx_size, int plane, bool have_top, bool have_left,
+                               int above_lines, int left_lines);
+void cfl_luma_subsampling_420_lbd_c(const uint8_t* input, int input_stride, uint16_t* output_q3, int width,
+                                    int height);
+void cfl_luma_subsampling_420_lbd_colocated_c(const uint8_t* input, int input_stride, uint16_t* output_q3, int width,
+                                              int height);
+void cfl_luma_subsampling_420_lbd_121_c(const uint8_t* input, int input_stride, uint16_t* output_q3, int width,
+                                        int height);
+void cfl_luma_subsampling_422_lbd_c(const uint8_t* input, int input_stride, uint16_t* output_q3, int width,
+                                    int height);
+void cfl_adaptive_luma_subsampling_422_lbd_c(const uint8_t* input, int input_stride, uint16_t* output_q3, int width,
+                                             int height, int filter_type);
+void cfl_luma_subsampling_444_lbd_c(const uint8_t* input, int input_stride, uint16_t* output_q3, int width,
+                                    int height);
+void cfl_store_lbd(MACROBLOCKD* const xd, CFL_CTX* cfl, const uint8_t* input, int input_stride, int row, int col,
+                   int width, int height, int filter_type);
+void mhccp_predict_hv_lbd_c(const uint16_t* input, uint8_t* dst, bool have_top, bool have_left, int dst_stride,
+                            int32_t* alpha_q3, int width, int height, int dir);
+
 // Allows the CFL_SUBSAMPLE function to switch types depending on the bitdepth.
 #define CFL_lbd_TYPE uint8_t *cfl_type
 #define CFL_hbd_TYPE uint16_t *cfl_type

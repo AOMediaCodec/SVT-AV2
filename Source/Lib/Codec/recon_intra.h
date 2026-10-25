@@ -76,11 +76,11 @@ void av2_predict_intra_block_lbd(const AV2_COMMON* cm, const MACROBLOCKD* xd, in
                                  PREDICTION_MODE mode, int angle_delta, int use_palette, const uint8_t* ref,
                                  int ref_stride, uint8_t* dst, int dst_stride, int col_off, int row_off, int plane,
                                  uint8_t* top_neigh_array, uint8_t* left_neigh_array);
-// 8-bit version of av2_predict_intra_block_facade() for the modes but CfL: dst_buf / dst_stride is the 8-bit
-// prediction of the plane (pd->dst of the 16-bit version)
+// 8-bit version of av2_predict_intra_block_facade(): dst_buf / dst_stride is the 8-bit prediction of the plane and
+// luma_buf / luma_stride the 8-bit luma of the block for CfL (pd->dst of the 16-bit version)
 void av2_predict_intra_block_facade_lbd(const AV2_COMMON* cm, MACROBLOCKD* xd, int plane, int blk_col, int blk_row,
-                                        TxSize tx_size, uint8_t* dst_buf, int dst_stride, uint8_t* top_neigh_array,
-                                        uint8_t* left_neigh_array);
+                                        TxSize tx_size, uint8_t* dst_buf, int dst_stride, const uint8_t* luma_buf,
+                                        int luma_stride, uint8_t* top_neigh_array, uint8_t* left_neigh_array);
 
 // Mapping of interintra to intra mode for use in the intra component
 static const PREDICTION_MODE interintra_to_intra_mode[INTERINTRA_MODES] = {
@@ -293,6 +293,18 @@ static INLINE int wide_angle_mapping(MB_MODE_INFO* mbmi, int angle_delta, TX_SIZ
 void mhccp_implicit_fetch_neighbor_luma(const AV2_COMMON* cm, MACROBLOCKD* const xd, int row, int col, TX_SIZE tx_size,
                                         int* above_lines, int* left_lines, int is_top_sb_boundary, int* ref_width,
                                         int* ref_height);
+// 8-bit versions of the MHCCP neighbour fetches (luma_buf / luma_stride stands for pd->dst of the 16-bit luma fetch)
+void mhccp_implicit_fetch_neighbor_luma_lbd(const AV2_COMMON* cm, MACROBLOCKD* const xd, int row, int col,
+                                            TX_SIZE tx_size, int* above_lines, int* left_lines, int is_top_sb_boundary,
+                                            int* ref_width, int* ref_height, const uint8_t* luma_buf,
+                                            int luma_stride);
+void av2_mhccp_implicit_fetch_neighbor_luma_420_lbd_c(const uint8_t* input, int input_stride, int above_lines,
+                                                      int left_lines, int is_top_sb_boundary, int ref_width,
+                                                      int ref_height, int sub_y, uint8_t cfl_ds_filter_index,
+                                                      int width, int height, uint16_t* output_q3, int output_stride);
+void av2_mhccp_implicit_fetch_neighbor_chroma_lbd_c(const uint8_t* input, int input_stride, TX_SIZE tx_size,
+                                                    int above_lines, int left_lines, int is_top_sb_boundary,
+                                                    int ref_width, int ref_height, uint16_t* output_q3);
 
 static AVM_INLINE void set_have_top_and_left(int* have_top, int* have_left, const MACROBLOCKD* xd, int row_off,
                                              int col_off, int plane) {
