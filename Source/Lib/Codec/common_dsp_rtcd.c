@@ -577,6 +577,7 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_SSE41_AVX2_AVX512(av2_opfl_mv_refinement_nxn, av2_opfl_mv_refinement_nxn_c, av2_opfl_mv_refinement_nxn_sse4_1, av2_opfl_mv_refinement_nxn_avx2, av2_opfl_mv_refinement_nxn_avx512);
     SET_SSE41(av2_opfl_mv_refinement_8x8, av2_opfl_mv_refinement_8x8_c, av2_opfl_mv_refinement_8x8_sse4_1);
     SET_SSE41_AVX2_AVX512(av2_copy_pred_array_highbd, av2_copy_pred_array_highbd_c, av2_copy_pred_array_highbd_sse4_1, av2_copy_pred_array_highbd_avx2, av2_copy_pred_array_highbd_avx512);
+    SET_AVX2(av2_copy_pred_array_lbd, av2_copy_pred_array_lbd_c, av2_copy_pred_array_lbd_avx2);
     SET_SSE2(av2_interp_cubic_rate_dist, av2_interp_cubic_rate_dist_c, av2_interp_cubic_rate_dist_sse2);
     SET_AVX2(calc_wienerns_ds_luma_420, calc_wienerns_ds_luma_420_c, calc_wienerns_ds_luma_420_avx2);
     SET_AVX2(av2_convolve_symmetric_highbd, av2_convolve_symmetric_highbd_c, av2_convolve_symmetric_highbd_avx2);
@@ -1508,6 +1509,7 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(av2_opfl_mv_refinement_nxn, av2_opfl_mv_refinement_nxn_c);
     SET_ONLY_C(av2_opfl_mv_refinement_8x8, av2_opfl_mv_refinement_8x8_c);
     SET_ONLY_C(av2_copy_pred_array_highbd, av2_copy_pred_array_highbd_c);
+    SET_ONLY_C(av2_copy_pred_array_lbd, av2_copy_pred_array_lbd_c);
     SET_ONLY_C(avm_highbd_blend_a64_d16_mask, avm_highbd_blend_a64_d16_mask_c);
     SET_ONLY_C(avm_highbd_blend_a64_mask, avm_highbd_blend_a64_mask_c);
     SET_ONLY_C(av2_interp_cubic_rate_dist, av2_interp_cubic_rate_dist_c);
@@ -2428,6 +2430,7 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(av2_opfl_mv_refinement_nxn, av2_opfl_mv_refinement_nxn_c);
     SET_ONLY_C(av2_opfl_mv_refinement_8x8, av2_opfl_mv_refinement_8x8_c);
     SET_ONLY_C(av2_copy_pred_array_highbd, av2_copy_pred_array_highbd_c);
+    SET_ONLY_C(av2_copy_pred_array_lbd, av2_copy_pred_array_lbd_c);
     SET_ONLY_C(avm_highbd_blend_a64_d16_mask, avm_highbd_blend_a64_d16_mask_c);
     SET_ONLY_C(avm_highbd_blend_a64_mask, avm_highbd_blend_a64_mask_c);
     SET_ONLY_C(av2_interp_cubic_rate_dist, av2_interp_cubic_rate_dist_c);

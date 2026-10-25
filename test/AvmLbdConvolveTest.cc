@@ -703,4 +703,128 @@ INSTANTIATE_TEST_SUITE_P(AVX512, AvmLbdConvolveCompoundTest,
 #endif
 #endif  // ARCH_X86_64
 
+// The optical flow prediction arrays: av2_copy_pred_array_lbd against
+// av2_copy_pred_array_highbd_c at bd = 8
+using LbdCopyPredArrayFunc = void (*)(const uint8_t *src1, const uint8_t *src2,
+                                      int src_stride, int16_t *dst1,
+                                      int16_t *dst2, int bw, int bh, int d0,
+                                      int d1, int centered);
+
+using AvmLbdCopyPredArrayParam =
+    std::tuple<int, int, uint64_t, LbdCopyPredArrayFunc>;
+
+class AvmLbdCopyPredArrayTest
+    : public ::testing::TestWithParam<AvmLbdCopyPredArrayParam> {
+  public:
+    AvmLbdCopyPredArrayTest()
+        : rnd_(8, false),
+          width_(TEST_GET_PARAM(0)),
+          height_(TEST_GET_PARAM(1)),
+          required_(TEST_GET_PARAM(2)),
+          func_(TEST_GET_PARAM(3)) {
+    }
+
+    void SetUp() override {
+        if ((svt_aom_get_cpu_flags_to_use() & required_) != required_)
+            GTEST_SKIP() << "instruction set not supported by the CPU";
+    }
+
+    void run(bool extreme) {
+        static const int kStride = kMaxSize + 16;
+        static uint8_t src8[2][kStride * kMaxSize];
+        static uint16_t src16[2][kStride * kMaxSize];
+        static int16_t ref[2][kMaxSize * kMaxSize];
+        static int16_t tst[2][kMaxSize * kMaxSize];
+        // The distances after reduce_temporal_dist(), and wider ones
+        static const int kD[] = {-2, -1, 1, 2, -16, 16};
+        for (int iter = 0; iter < 4; ++iter) {
+            for (int k = 0; k < 2; ++k) {
+                for (int i = 0; i < kStride * height_; ++i) {
+                    src8[k][i] = extreme ? ((rnd_.random() & 1) ? 255 : 0)
+                                         : (uint8_t)rnd_.random();
+                    src16[k][i] = src8[k][i];
+                }
+            }
+            for (int d0 : kD) {
+                for (int d1 : kD) {
+                    for (int centered = 0; centered < 2; ++centered) {
+                        for (int with_dst2 = 0; with_dst2 < 2; ++with_dst2) {
+                            av2_copy_pred_array_highbd_c(
+                                src16[0],
+                                src16[1],
+                                kStride,
+                                ref[0],
+                                with_dst2 ? ref[1] : NULL,
+                                width_,
+                                height_,
+                                d0,
+                                d1,
+                                8,
+                                centered);
+                            func_(src8[0],
+                                  src8[1],
+                                  kStride,
+                                  tst[0],
+                                  with_dst2 ? tst[1] : NULL,
+                                  width_,
+                                  height_,
+                                  d0,
+                                  d1,
+                                  centered);
+                            for (int k = 0; k < 1 + with_dst2; ++k) {
+                                for (int i = 0; i < width_ * height_; ++i) {
+                                    ASSERT_EQ(ref[k][i], tst[k][i])
+                                        << width_ << "x" << height_ << " d0 "
+                                        << d0 << " d1 " << d1 << " centered "
+                                        << centered << " dst" << k + 1
+                                        << " mismatch at " << i;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+  protected:
+    SVTRandom rnd_;
+    const int width_;
+    const int height_;
+    const uint64_t required_;
+    const LbdCopyPredArrayFunc func_;
+};
+
+TEST_P(AvmLbdCopyPredArrayTest, MatchTest) {
+    run(false);
+}
+
+TEST_P(AvmLbdCopyPredArrayTest, ExtremeTest) {
+    run(true);
+}
+
+// The optical flow block sizes (8x8 and up)
+#define OPFL_SIZES(P, req, func)                                             \
+    P(8, 8, req, func), P(8, 16, req, func), P(16, 8, req, func),            \
+        P(16, 16, req, func), P(16, 32, req, func), P(32, 16, req, func),    \
+        P(32, 32, req, func), P(32, 64, req, func), P(64, 32, req, func),    \
+        P(64, 64, req, func), P(64, 128, req, func), P(128, 64, req, func),  \
+        P(128, 128, req, func), P(128, 256, req, func),                      \
+        P(256, 128, req, func), P(256, 256, req, func), P(8, 32, req, func), \
+        P(32, 8, req, func), P(16, 64, req, func), P(64, 16, req, func),     \
+        P(8, 64, req, func), P(64, 8, req, func)
+
+#define OPFL_PARAM(w, h, req, func) std::make_tuple(w, h, (uint64_t)(req), func)
+
+INSTANTIATE_TEST_SUITE_P(
+    C, AvmLbdCopyPredArrayTest,
+    ::testing::Values(OPFL_SIZES(OPFL_PARAM, 0, av2_copy_pred_array_lbd_c)));
+
+#ifdef ARCH_X86_64
+INSTANTIATE_TEST_SUITE_P(
+    AVX2, AvmLbdCopyPredArrayTest,
+    ::testing::Values(OPFL_SIZES(OPFL_PARAM, SVT_CPU_FLAGS_AVX2,
+                                 av2_copy_pred_array_lbd_avx2)));
+#endif  // ARCH_X86_64
+
 }  // namespace

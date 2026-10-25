@@ -1990,3 +1990,66 @@ void av2_copy_pred_array_highbd_avx2(const uint16_t *src1, const uint16_t *src2,
                                       bh, d0, d1, bd, centered);
   }
 }
+
+// 8-bit version of the compute_pred_using_interp_grad_highbd*_avx2() core for 16 samples, with the same values at
+// bd = 8: d0 * P0 - d1 * P1 in 32 bits (madd) packed with saturation, then rounded and clamped as the 16-bit kernels do
+static AVM_FORCE_INLINE void compute_pred_using_interp_grad_lbd_16_avx2(const __m256i src_buf1, const __m256i src_buf2,
+                                                                        const __m256i mul_val1, int16_t *out1,
+                                                                        int16_t *out2, int centered) {
+    __m256i reg1  = _mm256_unpacklo_epi16(src_buf1, src_buf2);
+    __m256i reg2  = _mm256_unpackhi_epi16(src_buf1, src_buf2);
+    __m256i temp1 = _mm256_madd_epi16(reg1, mul_val1);
+    __m256i temp2 = _mm256_madd_epi16(reg2, mul_val1);
+    temp1         = _mm256_packs_epi32(temp1, temp2);
+    if (centered)
+        temp1 = round_power_of_two_signed_epi16(temp1, 1);
+    temp1 = clamp_epi16(temp1, -OPFL_PRED_MAX, OPFL_PRED_MAX);
+    _mm256_storeu_si256((__m256i *)out1, temp1);
+
+    if (out2) {
+        temp2 = _mm256_sub_epi16(src_buf1, src_buf2);
+        temp2 = clamp_epi16(temp2, -OPFL_PRED_MAX, OPFL_PRED_MAX);
+        _mm256_storeu_si256((__m256i *)out2, temp2);
+    }
+}
+
+void av2_copy_pred_array_lbd_avx2(const uint8_t *src1, const uint8_t *src2, int src_stride, int16_t *dst1,
+                                  int16_t *dst2, int bw, int bh, int d0, int d1, int centered) {
+    const __m256i zero     = _mm256_setzero_si256();
+    const __m256i mul1     = _mm256_set1_epi16(d0);
+    const __m256i mul2     = _mm256_sub_epi16(zero, _mm256_set1_epi16(d1));
+    const __m256i mul_val1 = _mm256_unpacklo_epi16(mul1, mul2);
+    if (bw < 8) {
+        av2_copy_pred_array_lbd_c(src1, src2, src_stride, dst1, dst2, bw, bh, d0, d1, centered);
+        return;
+    }
+    if (bw == 8) {
+        // Two rows per vector
+        for (int i = 0; i < bh; i += 2) {
+            const __m128i s1 = _mm_unpacklo_epi64(_mm_loadl_epi64((const __m128i *)(src1 + i * src_stride)),
+                                                  _mm_loadl_epi64((const __m128i *)(src1 + (i + 1) * src_stride)));
+            const __m128i s2 = _mm_unpacklo_epi64(_mm_loadl_epi64((const __m128i *)(src2 + i * src_stride)),
+                                                  _mm_loadl_epi64((const __m128i *)(src2 + (i + 1) * src_stride)));
+            compute_pred_using_interp_grad_lbd_16_avx2(_mm256_cvtepu8_epi16(s1),
+                                                       _mm256_cvtepu8_epi16(s2),
+                                                       mul_val1,
+                                                       dst1 + i * bw,
+                                                       dst2 ? dst2 + i * bw : NULL,
+                                                       centered);
+        }
+        return;
+    }
+    assert(bw % 16 == 0);
+    for (int i = 0; i < bh; ++i) {
+        for (int j = 0; j < bw; j += 16) {
+            const __m128i s1 = _mm_loadu_si128((const __m128i *)(src1 + i * src_stride + j));
+            const __m128i s2 = _mm_loadu_si128((const __m128i *)(src2 + i * src_stride + j));
+            compute_pred_using_interp_grad_lbd_16_avx2(_mm256_cvtepu8_epi16(s1),
+                                                       _mm256_cvtepu8_epi16(s2),
+                                                       mul_val1,
+                                                       dst1 + i * bw + j,
+                                                       dst2 ? dst2 + i * bw + j : NULL,
+                                                       centered);
+        }
+    }
+}

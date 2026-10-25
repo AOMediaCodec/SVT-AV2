@@ -574,6 +574,13 @@ void av2_copy_pred_array_highbd_avx512(const uint16_t* src1, const uint16_t* src
 RTCD_EXTERN void (*av2_copy_pred_array_highbd)(const uint16_t* src1, const uint16_t* src2, int src_stride,
                                                int16_t* dst1, int16_t* dst2, int bw, int bh, int d0, int d1, int bd,
                                                int centered);
+// 8-bit version of av2_copy_pred_array_highbd(), with the same values at bd = 8
+void av2_copy_pred_array_lbd_c(const uint8_t* src1, const uint8_t* src2, int src_stride, int16_t* dst1, int16_t* dst2,
+                               int bw, int bh, int d0, int d1, int centered);
+void av2_copy_pred_array_lbd_avx2(const uint8_t* src1, const uint8_t* src2, int src_stride, int16_t* dst1,
+                                  int16_t* dst2, int bw, int bh, int d0, int d1, int centered);
+RTCD_EXTERN void (*av2_copy_pred_array_lbd)(const uint8_t* src1, const uint8_t* src2, int src_stride, int16_t* dst1,
+                                            int16_t* dst2, int bw, int bh, int d0, int d1, int centered);
 
 void av2_avg_pooling_pdiff_gradients_c(int16_t* pdiff, const int pstride, int16_t* gx, int16_t* gy, const int gstride,
                                        const int bw, const int bh, const int n);
