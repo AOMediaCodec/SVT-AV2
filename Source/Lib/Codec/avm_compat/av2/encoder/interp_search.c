@@ -519,3 +519,319 @@ int64_t av2_interpolation_filter_search(
 //   }
   return 0;
 }
+
+// 8-bit version of swap_dst_buf(): ifs->dst stands for xd->plane[].dst
+static INLINE void swap_dst_buf_lbd(InterpSearchLbd *ifs, const BufferSetLbd *dst_bufs[2]) {
+  const BufferSetLbd *buf0 = dst_bufs[0];
+  dst_bufs[0] = dst_bufs[1];
+  dst_bufs[1] = buf0;
+  ifs->dst = dst_bufs[0];
+}
+
+// 8-bit version of interp_model_rd_eval(): builds into ifs->dst
+static INLINE void interp_model_rd_eval_lbd(
+    MACROBLOCK *const x, const AV2_COMMON *const cm, BLOCK_SIZE bsize,
+    const BufferSetLbd *const orig_dst, int plane_from, int plane_to,
+    RD_STATS *rd_stats, int is_skip_build_pred, InterpSearchLbd *ifs) {
+  MACROBLOCKD *const xd = &x->e_mbd;
+  RD_STATS tmp_rd_stats;
+  av2_init_rd_stats(&tmp_rd_stats);
+
+  // Skip inter predictor if the predictor is already available.
+  if (!is_skip_build_pred) {
+    const int mi_row = xd->mi_row;
+    const int mi_col = xd->mi_col;
+    av2_enc_build_inter_predictor_lbd(cm, xd, mi_row, mi_col, ifs->dst, bsize,
+                                      plane_from, plane_to, ifs->pre_lbd);
+  }
+
+  // The chroma can have different bsize than luma, so they need to taken care
+  // of separately.
+  assert(IMPLIES(plane_from == AVM_PLANE_Y, plane_to == AVM_PLANE_Y));
+  if (plane_from > AVM_PLANE_Y) {
+    bsize = get_bsize_base(xd, xd->mi[0], AVM_PLANE_U);
+  }
+
+  model_rd_for_sb_with_curvfit_lbd(cm, bsize, x, xd, plane_from, plane_to,
+                               &tmp_rd_stats.rate, &tmp_rd_stats.dist,
+                               &tmp_rd_stats.skip_txfm, &tmp_rd_stats.sse, NULL,
+                               NULL, NULL, &ifs->src, ifs->dst);
+
+  av2_merge_rd_stats(rd_stats, &tmp_rd_stats);
+}
+
+// 8-bit version of interpolation_filter_rd()
+static INLINE int64_t interpolation_filter_rd_lbd(
+    MACROBLOCK *const x, const AV2_COMMON *const cm, BLOCK_SIZE bsize,
+    const BufferSetLbd *const orig_dst, int64_t *const rd,
+    RD_STATS *rd_stats_luma, RD_STATS *rd_stats, int *const switchable_rate,
+    const BufferSetLbd *dst_bufs[2], int filter_idx, const int switchable_ctx[2],
+    const int skip_pred, const int default_interp_skip_flags,
+    InterpSearchLbd *ifs) {
+  const int num_planes = av2_num_planes(cm);
+  MACROBLOCKD *const xd = &x->e_mbd;
+  MB_MODE_INFO *const mbmi = xd->mi[0];
+  RD_STATS this_rd_stats_luma, this_rd_stats;
+
+  // Initialize rd_stats structures to default values.
+  av2_init_rd_stats(&this_rd_stats_luma);
+  this_rd_stats = *rd_stats_luma;
+  const InterpFilter last_best = mbmi->interp_fltr;
+  mbmi->interp_fltr = filter_idx;
+  const int tmp_rs =
+      (opfl_allowed_cur_pred_mode(cm, xd, mbmi) || mbmi->refinemv_flag ||
+       is_tip_ref_frame(mbmi->ref_frame[0]))
+          ? 0
+          : get_switchable_rate(x, mbmi->interp_fltr, switchable_ctx);
+
+  int64_t min_rd = RDCOST(x->rdmult, tmp_rs, 0);
+  if (min_rd > *rd) {
+    mbmi->interp_fltr = last_best;
+    return 0;
+  }
+
+  assert(skip_pred != 2);
+  assert((rd_stats_luma->rate >= 0) && (rd_stats->rate >= 0));
+  assert((rd_stats_luma->dist >= 0) && (rd_stats->dist >= 0));
+  assert((rd_stats_luma->sse >= 0) && (rd_stats->sse >= 0));
+  assert((rd_stats_luma->skip_txfm == 0) || (rd_stats_luma->skip_txfm == 1));
+  assert((rd_stats->skip_txfm == 0) || (rd_stats->skip_txfm == 1));
+  assert((skip_pred >= 0) && (skip_pred <= default_interp_skip_flags));
+
+  // When skip_txfm pred is equal to default_interp_skip_flags,
+  // skip both luma and chroma MC.
+  // For mono-chrome images:
+  // num_planes = 1 and cpi->default_interp_skip_flags = 1,
+  // skip_pred = 1: skip both luma and chroma
+  // skip_pred = 0: Evaluate luma and as num_planes=1,
+  // skip chroma evaluation
+  int tmp_skip_pred =
+      (skip_pred == default_interp_skip_flags)
+          ? INTERP_SKIP_LUMA_SKIP_CHROMA
+          : skip_pred;
+
+  switch (tmp_skip_pred) {
+    case INTERP_EVAL_LUMA_EVAL_CHROMA:
+      // skip_pred = 0: Evaluate both luma and chroma.
+      // Luma MC
+      interp_model_rd_eval_lbd(x, cm, bsize, orig_dst, AVM_PLANE_Y, AVM_PLANE_Y,
+                           &this_rd_stats_luma, 0, ifs);
+      this_rd_stats = this_rd_stats_luma;
+// #if CONFIG_COLLECT_RD_STATS == 3
+//       RD_STATS rd_stats_y;
+//       av2_pick_recursive_tx_size_type_yrd(cpi, x, &rd_stats_y, bsize,
+//                                           INT64_MAX);
+//       PrintPredictionUnitStats(cpi, tile_data, x, &rd_stats_y, bsize);
+// #endif  // CONFIG_COLLECT_RD_STATS == 3
+      AVM_FALLTHROUGH_INTENDED;
+    case INTERP_SKIP_LUMA_EVAL_CHROMA:
+      // skip_pred = 1: skip luma evaluation (retain previous best luma stats)
+      // and do chroma evaluation.
+      for (int plane = 1; plane < num_planes; ++plane) {
+        int64_t tmp_rd =
+            RDCOST(x->rdmult, tmp_rs + this_rd_stats.rate, this_rd_stats.dist);
+        if (tmp_rd >= *rd) {
+          mbmi->interp_fltr = last_best;
+          return 0;
+        }
+        interp_model_rd_eval_lbd(x, cm, bsize, orig_dst, plane, plane,
+                             &this_rd_stats, 0, ifs);
+      }
+      break;
+    case INTERP_SKIP_LUMA_SKIP_CHROMA:
+      // both luma and chroma evaluation is skipped
+      this_rd_stats = *rd_stats;
+      break;
+    case INTERP_EVAL_INVALID:
+    default: assert(0); return 0;
+  }
+  int64_t tmp_rd =
+      RDCOST(x->rdmult, tmp_rs + this_rd_stats.rate, this_rd_stats.dist);
+
+  if (tmp_rd < *rd) {
+    *rd = tmp_rd;
+    *switchable_rate = tmp_rs;
+    if (skip_pred != default_interp_skip_flags) {
+      if (skip_pred == INTERP_EVAL_LUMA_EVAL_CHROMA) {
+        // Overwrite the data as current filter is the best one
+        *rd_stats_luma = this_rd_stats_luma;
+        *rd_stats = this_rd_stats;
+        // As luma MC data is computed, no need to recompute after the search
+        x->recalc_luma_mc_data = 0;
+      } else if (skip_pred == INTERP_SKIP_LUMA_EVAL_CHROMA) {
+        // As luma MC data is not computed, update of luma data can be skipped
+        *rd_stats = this_rd_stats;
+        // As luma MC data is not recomputed and current filter is the best,
+        // indicate the possibility of recomputing MC data
+        // If current buffer contains valid MC data, toggle to indicate that
+        // luma MC data needs to be recomputed
+        x->recalc_luma_mc_data ^= 1;
+      }
+      swap_dst_buf_lbd(ifs, dst_bufs);
+    }
+    return 1;
+  }
+  mbmi->interp_fltr = last_best;
+  return 0;
+}
+
+// 8-bit version of find_best_non_dual_interp_filter()
+static INLINE void find_best_non_dual_interp_filter_lbd(
+    MACROBLOCK *const x, const AV2_COMMON *const cm, BLOCK_SIZE bsize,
+    const BufferSetLbd *const orig_dst, int64_t *const rd, RD_STATS *rd_stats_y,
+    RD_STATS *rd_stats, int *const switchable_rate,
+    const BufferSetLbd *dst_bufs[2], const int switchable_ctx[2], const int skip_ver,
+    const int skip_hor, const int default_interp_skip_flags,
+    InterpSearchLbd *ifs) {
+  const int skip_pred = (skip_hor & skip_ver);
+  for (int i = EIGHTTAP_REGULAR + 1; i < SWITCHABLE_FILTERS; ++i) {
+    interpolation_filter_rd_lbd(x, cm, bsize, orig_dst, rd, rd_stats_y, rd_stats,
+                            switchable_rate, dst_bufs, i, switchable_ctx,
+                            skip_pred, default_interp_skip_flags, ifs);
+  }
+}
+
+// 8-bit version of av2_interpolation_filter_search(): the predictions go to ifs->dst, the model RD compares
+// them with ifs->src
+int64_t av2_interpolation_filter_search_lbd(
+    MACROBLOCK *const x, const AV2_COMMON *const cm, BLOCK_SIZE bsize,
+    const BufferSetLbd *const tmp_dst, const BufferSetLbd *const orig_dst,
+    int64_t *const rd, int *const switchable_rate, int *skip_build_pred,
+    HandleInterModeArgs *args, int64_t ref_best_rd, InterpSearchLbd *ifs) {
+  const int num_planes = av2_num_planes(cm);
+  MACROBLOCKD *const xd = &x->e_mbd;
+  MB_MODE_INFO *const mbmi = xd->mi[0];
+  const int need_search = av2_is_interp_needed(cm, xd);
+  const int ref_frame = COMPACT_INDEX0_NRS(xd->mi[0]->ref_frame[0]);
+  RD_STATS rd_stats_luma, rd_stats;
+  (void)args;
+  (void)ref_best_rd;
+
+  const int default_interp_skip_flags = (num_planes == 1)
+                                            ? INTERP_SKIP_LUMA_EVAL_CHROMA
+                                            : INTERP_SKIP_LUMA_SKIP_CHROMA;
+
+  if (mbmi->mode == WARPMV) return 0;
+
+  // Initialization of rd_stats structures with default values
+  av2_init_rd_stats(&rd_stats_luma);
+  av2_init_rd_stats(&rd_stats);
+
+  int match_found_idx = -1;
+  const InterpFilter assign_filter = cm->features.interp_filter;
+
+//   match_found_idx = av2_find_interp_filter_match(
+//       mbmi, cpi, assign_filter, need_search, args->interp_filter_stats, xd,
+//       args->interp_filter_stats_idx);
+//
+//   if (match_found_idx != -1) {
+//     *rd = args->interp_filter_stats[match_found_idx].rd;
+//     x->pred_sse[ref_frame] =
+//         args->interp_filter_stats[match_found_idx].pred_sse;
+//     return 0;
+//   }
+  set_default_interp_filters(mbmi, cm, xd, assign_filter);
+
+  int switchable_ctx[2];
+  switchable_ctx[0] = av2_get_pred_context_switchable_interp(xd, 0);
+  switchable_ctx[1] = av2_get_pred_context_switchable_interp(xd, 1);
+
+  *switchable_rate =
+      need_search ? get_switchable_rate(x, mbmi->interp_fltr, switchable_ctx) : 0;
+
+  // Do MC evaluation for default filter_type.
+  // Luma MC
+  interp_model_rd_eval_lbd(x, cm, bsize, orig_dst, AVM_PLANE_Y, AVM_PLANE_Y,
+                       &rd_stats_luma, *skip_build_pred, ifs);
+
+// #if CONFIG_COLLECT_RD_STATS == 3
+//   RD_STATS rd_stats_y;
+//   av2_pick_recursive_tx_size_type_yrd(cpi, x, &rd_stats_y, bsize, INT64_MAX);
+//   PrintPredictionUnitStats(cpi, tile_data, x, &rd_stats_y, bsize);
+// #endif  // CONFIG_COLLECT_RD_STATS == 3
+  // Chroma MC
+  if (num_planes > 1) {
+    interp_model_rd_eval_lbd(x, cm, bsize, orig_dst, AVM_PLANE_U, AVM_PLANE_V,
+                         &rd_stats, *skip_build_pred, ifs);
+  }
+  *skip_build_pred = 1;
+
+  av2_merge_rd_stats(&rd_stats, &rd_stats_luma);
+
+  assert(rd_stats.rate >= 0);
+
+  *rd = RDCOST(x->rdmult, *switchable_rate + rd_stats.rate, rd_stats.dist);
+  x->pred_sse[ref_frame] = (unsigned int)(rd_stats_luma.sse >> 4);
+
+  if (assign_filter != SWITCHABLE || match_found_idx != -1) {
+    return 0;
+  }
+  if (!need_search) {
+    // skip_mode is pinned to MULTITAP_SHARP by set_default_interp_filters, so it is
+    // included here alongside opfl / refinemv / TIP.
+    assert(mbmi->interp_fltr ==
+           ((mbmi->skip_mode || opfl_allowed_cur_pred_mode(cm, xd, mbmi) ||
+             mbmi->refinemv_flag || is_tip_ref_frame(mbmi->ref_frame[0]))
+                ? MULTITAP_SHARP
+                : EIGHTTAP_REGULAR));
+    return 0;
+  }
+//   if (args->modelled_rd != NULL) {
+//     int use_default_filter = mbmi->refinemv_flag ||
+//                              opfl_allowed_cur_pred_mode(cm, xd, mbmi) ||
+//                              is_tip_ref_frame(mbmi->ref_frame[0]);
+//     if (has_second_ref(mbmi) && !use_default_filter) {
+//       MV_REFERENCE_FRAME *refs = mbmi->ref_frame;
+//       const int mode0 = compound_ref0_mode(mbmi->mode);
+//       const int mode1 = compound_ref1_mode(mbmi->mode);
+//       const int64_t mrd =
+//           AVMMIN(args->modelled_rd[mode0][get_ref_mv_idx(mbmi, 0)][refs[0]],
+//                  args->modelled_rd[mode1][get_ref_mv_idx(mbmi, 1)][refs[1]]);
+//
+//       if ((*rd >> 1) > mrd && ref_best_rd < INT64_MAX) {
+//         return INT64_MAX;
+//       }
+//     }
+//   }
+
+  x->recalc_luma_mc_data = 0;
+  // skip_flag=xx (in binary form)
+  // Setting 0th flag corresonds to skipping luma MC and setting 1st bt
+  // corresponds to skipping chroma MC  skip_flag=0 corresponds to "Don't skip
+  // luma and chroma MC"  Skip flag=1 corresponds to "Skip Luma MC only"
+  // Skip_flag=2 is not a valid case
+  // skip_flag=3 corresponds to "Skip both luma and chroma MC"
+  int skip_hor = default_interp_skip_flags;
+  int skip_ver = default_interp_skip_flags;
+  calc_interp_skip_pred_flag(x, cm, &skip_hor, &skip_ver);
+
+  // do interp_filter search
+  ifs->dst = tmp_dst;
+  const BufferSetLbd *dst_bufs[2] = { tmp_dst, orig_dst };
+  find_best_non_dual_interp_filter_lbd(x, cm, bsize, orig_dst, rd, &rd_stats_luma,
+                                   &rd_stats, switchable_rate, dst_bufs,
+                                   switchable_ctx, skip_ver, skip_hor,
+                                   default_interp_skip_flags, ifs);
+  swap_dst_buf_lbd(ifs, dst_bufs);
+  // Recompute final MC data if required
+  if (x->recalc_luma_mc_data == 1) {
+    // Recomputing final luma MC data is required only if the same was skipped
+    // in either of the directions  Condition below is necessary, but not
+    // sufficient
+    assert((skip_hor == 1) || (skip_ver == 1));
+    const int mi_row = xd->mi_row;
+    const int mi_col = xd->mi_col;
+    av2_enc_build_inter_predictor_lbd(cm, xd, mi_row, mi_col, ifs->dst, bsize,
+                                      AVM_PLANE_Y, AVM_PLANE_Y, ifs->pre_lbd);
+  }
+  x->pred_sse[ref_frame] = (unsigned int)(rd_stats_luma.sse >> 4);
+
+//   // save search results
+//   if (cpi->sf.interp_sf.use_interp_filter) {
+//     assert(match_found_idx == -1);
+//     args->interp_filter_stats_idx = save_interp_filter_search_stat(
+//         mbmi, *rd, x->pred_sse[ref_frame], args->interp_filter_stats,
+//         args->interp_filter_stats_idx);
+//   }
+  return 0;
+}

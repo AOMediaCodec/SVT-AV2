@@ -16,6 +16,7 @@
 #include <math.h>
 // #include "avm/avm_integer.h"
 #include "avm_compat/av2/encoder/block.h"
+#include "avm_compat/av2/common/reconinter.h"
 // #include "avm_compat/av2/encoder/encoder.h"
 #include "avm_compat/av2/encoder/rd.h"
 #include "avm_compat/av2/encoder/rdopt_utils.h"
@@ -244,6 +245,67 @@ static AVM_INLINE void model_rd_for_sb_with_curvfit(
       sse = svt_aom_highbd_sse((const uint8_t *)p->src.buf, p->src.stride,
                                (const uint8_t *)pd->dst.buf, pd->dst.stride,
                                bw, bh);
+
+    sse = ROUND_POWER_OF_TWO(sse, shift * 2);
+    model_rd_with_curvfit(x, plane_bsize, plane, sse, bw * bh, &rate,
+                          &dist);
+
+    if (plane == 0) x->pred_sse[ref] = (unsigned int)AVMMIN(sse, UINT_MAX);
+
+    total_sse += sse;
+    rate_sum += rate;
+    dist_sum += dist;
+
+    if (plane_rate) plane_rate[plane] = rate;
+    if (plane_sse) plane_sse[plane] = sse;
+    if (plane_dist) plane_dist[plane] = dist;
+  }
+
+  if (skip_txfm_sb) *skip_txfm_sb = rate_sum == 0;
+  if (skip_sse_sb) *skip_sse_sb = total_sse << 4;
+  *out_rate_sum = (int)rate_sum;
+  *out_dist_sum = dist_sum;
+}
+
+// 8-bit version of model_rd_for_sb_with_curvfit(): the SSE of the 8-bit dst against the 8-bit src
+static AVM_INLINE void model_rd_for_sb_with_curvfit_lbd(
+    const AV2_COMMON *const cm, BLOCK_SIZE bsize, MACROBLOCK *x, MACROBLOCKD *xd,
+    int plane_from, int plane_to, int *out_rate_sum, int64_t *out_dist_sum,
+    int *skip_txfm_sb, int64_t *skip_sse_sb, int *plane_rate,
+    int64_t *plane_sse, int64_t *plane_dist, const BufferSetLbd *src,
+    const BufferSetLbd *dst) {
+  (void)bsize;
+
+  // Note our transform coeffs are 8 times an orthogonal transform.
+  // Hence quantizer step is also 8 times. To get effective quantizer
+  // we need to divide by 8 before sending to modeling function.
+  const int ref = COMPACT_INDEX0_NRS(xd->mi[0]->ref_frame[0]);
+
+  int64_t rate_sum = 0;
+  int64_t dist_sum = 0;
+  int64_t total_sse = 0;
+
+  for (int plane = plane_from; plane <= plane_to; ++plane) {
+    if (plane && !xd->is_chroma_ref) break;
+    struct macroblockd_plane *const pd = &xd->plane[plane];
+    const BLOCK_SIZE plane_bsize = get_mb_plane_block_size(
+        xd, xd->mi[0], plane, pd->subsampling_x, pd->subsampling_y);
+    assert(plane_bsize < BLOCK_SIZES_ALL);
+    int64_t dist, sse;
+    int rate;
+    int bw, bh;
+    const int block_width = block_size_wide[plane_bsize];
+    const int block_height = block_size_high[plane_bsize];
+    const int is_border_block =
+        get_visible_dimensions(xd, plane, 0, 0, block_width, block_height,
+                               cm->width, cm->height, &bw, &bh);
+    const int shift = xd->bd - 8;
+    if (!is_border_block)
+      sse = svt_aom_sse(src->plane[plane], src->stride[plane],
+                        dst->plane[plane], dst->stride[plane], bw, bh);
+    else
+      sse = svt_aom_sse(src->plane[plane], src->stride[plane],
+                        dst->plane[plane], dst->stride[plane], bw, bh);
 
     sse = ROUND_POWER_OF_TWO(sse, shift * 2);
     model_rd_with_curvfit(x, plane_bsize, plane, sse, bw * bh, &rate,
