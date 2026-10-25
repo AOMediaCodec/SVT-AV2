@@ -1868,17 +1868,6 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
         }
         av2_enc_build_inter_predictor_lbd(
             pcs->ppcs->av2_cm, xd, xd->mi_row, xd->mi_col, cand_bf->pred->y_buffer, cand_bf->pred->y_stride, pre_lbd);
-        // An inter-intra candidate also leaves its luma prediction in pred_buf16, as the 16-bit path does: a later
-        // stage reads the pred_buf16 that inter-intra candidates leave behind (the encode differs from the 16-bit
-        // path without it; the reader is not identified yet)
-        if (is_interintra_pred(xd->mi[0])) {
-            svt_convert_8bit_to_16bit(cand_bf->pred->y_buffer,
-                                      cand_bf->pred->y_stride,
-                                      cand_bf->pred_buf16[AVM_PLANE_Y],
-                                      cand_bf->pred_stride16,
-                                      xd->plane[AVM_PLANE_Y].width,
-                                      xd->plane[AVM_PLANE_Y].height);
-        }
         ctx->luma_lbd_used      = true;
         cand->mbmi.bawp_flag[0] = xd->mi[0]->bawp_flag[0];
         cand->mbmi.bawp_flag[1] = xd->mi[0]->bawp_flag[1];
