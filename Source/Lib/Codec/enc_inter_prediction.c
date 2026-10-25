@@ -1847,18 +1847,16 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
 
     // The 8-bit path for the supported predictions. MDS0 builds the luma ones straight into cand_bf->pred; the other
     // stages build them into cand_bf->pred and copy them to pred_buf16, the reverse of the conversion that ends the
-    // 16-bit path. The interpolation filter search runs at 8 bits too. No inter-intra chroma on the 8-bit path yet, and
-    // the filter search models the chroma as well.
+    // 16-bit path. The interpolation filter search runs at 8 bits too.
     const int ifs_runs = ctx->mds_do_ifs && pcs->ppcs->av2_cm->features.interp_filter == SWITCHABLE &&
         av2_is_interp_needed(pcs->ppcs->av2_cm, xd) && !cand->mbmi.use_intrabc[xd->tree_type == CHROMA_PART];
     const int lbd = !hbd_md && ctx->encoder_bit_depth == SVT_EIGHT_BIT && !ctx->need_hbd_comp_mds3 &&
         (!ctx->luma_lbd_allowed || (plane_from == AVM_PLANE_Y && plane_to == AVM_PLANE_Y)) &&
-        ((plane_to == AVM_PLANE_Y && !ifs_runs) || !is_interintra_pred(xd->mi[0])) &&
         av2_inter_lbd_supported(pcs->ppcs->av2_cm, xd);
 
     if (is_interintra_pred(xd->mi[0])) {
         if (lbd) {
-            svt_av2_copy_interintra_neighbors_lbd(ctx, xd);
+            svt_av2_copy_interintra_neighbors_lbd(ctx, pcs->ppcs->av2_cm, xd);
         } else {
             svt_av2_copy_interintra_neighbors(ctx, pcs->ppcs->av2_cm, xd);
         }
