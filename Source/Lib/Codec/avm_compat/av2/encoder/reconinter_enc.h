@@ -33,10 +33,11 @@ void av2_enc_build_inter_predictor(const AV2_COMMON *cm, MACROBLOCKD *xd,
                                    int mi_row, int mi_col,
                                    const BUFFER_SET *ctx, BLOCK_SIZE bsize,
                                    int plane_from, int plane_to);
-// 8-bit version of av2_enc_build_inter_predictor() for the luma of the blocks av2_inter_lbd_supported() accepts, with
-// the same samples at bd = 8: the prediction goes to dst, from the 8-bit references pre_lbd[]
+// 8-bit version of av2_enc_build_inter_predictor() for the blocks av2_inter_lbd_supported() accepts, with the same
+// samples at bd = 8: the prediction goes to dst, from the 8-bit references pre_lbd[plane][ref]
 void av2_enc_build_inter_predictor_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd, int mi_row, int mi_col,
-                                       uint8_t *dst, int dst_stride, const struct buf_2d_lbd pre_lbd[2]);
+                                       const BufferSetLbd *dst, BLOCK_SIZE bsize, int plane_from, int plane_to,
+                                       const struct buf_2d_lbd pre_lbd[MAX_MB_PLANE][2]);
 // 8-bit version of av2_enc_calc_subpel_params() for unscaled references
 void av2_enc_calc_subpel_params_lbd(const MV *const src_mv, InterPredParams *const inter_pred_params,
                                     MACROBLOCKD *xd, int mi_x, int mi_y, int ref, int use_optflow_refinement,

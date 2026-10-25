@@ -204,10 +204,21 @@ void enc_build_inter_predictors(const AV2_COMMON *cm, MACROBLOCKD *xd,
 
 // 8-bit version of enc_build_inter_predictors()
 static void enc_build_inter_predictors_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd, int plane, MB_MODE_INFO *mi,
-                                           int bw, int bh, int mi_x, int mi_y, uint8_t *dst, int dst_stride,
-                                           const struct buf_2d_lbd pre_lbd[2]) {
-    av2_build_inter_predictors_lbd(
-        cm, xd, plane, mi, bw, bh, mi_x, mi_y, dst, dst_stride, pre_lbd, av2_enc_calc_subpel_params_lbd);
+                                           int build_for_refine_mv_only, int bw, int bh, int mi_x, int mi_y,
+                                           uint8_t *dst, int dst_stride, const struct buf_2d_lbd pre_lbd[2]) {
+    av2_build_inter_predictors_lbd(cm,
+                                   xd,
+                                   plane,
+                                   mi,
+                                   build_for_refine_mv_only,
+                                   bw,
+                                   bh,
+                                   mi_x,
+                                   mi_y,
+                                   dst,
+                                   dst_stride,
+                                   pre_lbd,
+                                   av2_enc_calc_subpel_params_lbd);
 }
 
 void av2_enc_build_inter_predictor(const AV2_COMMON *cm, MACROBLOCKD *xd,
@@ -339,32 +350,119 @@ void av2_enc_build_inter_predictor(const AV2_COMMON *cm, MACROBLOCKD *xd,
 }
 
 void av2_enc_build_inter_predictor_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd, int mi_row, int mi_col,
-                                       uint8_t *dst, int dst_stride, const struct buf_2d_lbd pre_lbd[2]) {
-    // Luma only, for the blocks av2_inter_lbd_supported() accepts: no BAWP flags to check, no refinemv chroma. The
-    // inter-intra neighbours are the 8-bit ones of svt_av2_copy_interintra_neighbors_lbd()
-    const int plane = AVM_PLANE_Y;
-    const int mi_x  = mi_col * MI_SIZE;
-    const int mi_y  = mi_row * MI_SIZE;
-    enc_build_inter_predictors_lbd(cm,
-                                   xd,
-                                   plane,
-                                   xd->mi[0],
-                                   xd->plane[plane].width,
-                                   xd->plane[plane].height,
-                                   mi_x,
-                                   mi_y,
-                                   dst,
-                                   dst_stride,
-                                   pre_lbd);
-    if (is_interintra_pred(xd->mi[0])) {
-        av2_build_interintra_predictor_lbd(cm,
+                                       const BufferSetLbd *dst, BLOCK_SIZE bsize, int plane_from, int plane_to,
+                                       const struct buf_2d_lbd pre_lbd[MAX_MB_PLANE][2]) {
+    MB_MODE_INFO *mbmi = xd->mi[0];
+
+    const int mi_luma_x = mi_col * MI_SIZE;
+    const int mi_luma_y = mi_row * MI_SIZE;
+    for (int plane = plane_from; plane <= plane_to; ++plane) {
+        if (plane && !xd->is_chroma_ref)
+            break;
+        if ((plane == 0 && mbmi->bawp_flag[0]) || (plane && mbmi->bawp_flag[1])) {
+            struct macroblockd_plane *const pd    = &xd->plane[plane];
+            const int                       x_off = GET_MV_RAWPEL(mbmi->mv[0].as_mv.col);
+            const int                       y_off = GET_MV_RAWPEL(mbmi->mv[0].as_mv.row);
+
+            const int x_off_p = x_off >> pd->subsampling_x;
+            const int y_off_p = y_off >> pd->subsampling_y;
+
+            const int mi_x_p = mi_luma_x >> pd->subsampling_x;
+            const int mi_y_p = mi_luma_y >> pd->subsampling_y;
+
+            const int width_p  = pd->dst.width;
+            const int height_p = pd->dst.height;
+
+            const int bw    = xd->plane[plane].width;
+            const int bh    = xd->plane[plane].height;
+            int       ref_w = bw;
+            if ((mi_x_p + bw) >= width_p)
+                ref_w = width_p - mi_x_p;
+
+            int ref_h = bh;
+            if ((mi_y_p + bh) >= height_p)
+                ref_h = height_p - mi_y_p;
+            if ((mi_x_p + x_off_p - BAWP_REF_LINES) < 0 || (mi_y_p + y_off_p - BAWP_REF_LINES) < 0 || ref_w <= 0 ||
+                ref_h <= 0 || (mi_x_p + ref_w + x_off_p) > width_p || (mi_y_p + ref_h + y_off_p) > height_p) {
+                mbmi->bawp_flag[plane ? 1 : 0] = 0;
+            }
+        }
+
+        if (mbmi->bawp_flag[0] == 0) {
+            mbmi->bawp_flag[1] = 0;
+            break;
+        }
+    }
+
+    int is_refinemv_supported = mbmi->refinemv_flag && !is_intrabc_block(mbmi, xd->tree_type);
+
+    int need_chroma_refinemv = xd->is_chroma_ref && (plane_from != 0 || plane_to != 0) && is_refinemv_supported;
+    assert(IMPLIES(need_chroma_refinemv, !is_interintra_pred(mbmi)));
+
+    if (need_chroma_refinemv && default_refinemv_modes(mbmi))
+        need_chroma_refinemv &= (mbmi->comp_group_idx == 0 && mbmi->interinter_comp.type == COMPOUND_AVERAGE);
+
+    if (need_chroma_refinemv) {
+        fill_subblock_refine_mv(
+            xd->refinemv_subinfo, xd->plane[0].width, xd->plane[0].height, mbmi->mv[0].as_mv, mbmi->mv[1].as_mv);
+
+        // if luma build is not available, we need to get refinemv based on luma
+        // need to search SMVR here based on luma plane
+        if (plane_from != 0) {
+            enc_build_inter_predictors_lbd(cm,
                                            xd,
-                                           dst,
-                                           dst_stride,
-                                           plane,
-                                           xd->mi[0]->sb_type[xd->tree_type == CHROMA_PART],
-                                           (uint8_t *)xd->interintra_top_neigh[plane],
-                                           (uint8_t *)xd->interintra_left_neigh[plane]);
+                                           0,
+                                           xd->mi[0],
+                                           1,
+                                           xd->plane[0].width,
+                                           xd->plane[0].height,
+                                           mi_col * MI_SIZE,
+                                           mi_row * MI_SIZE,
+                                           dst->plane[0],
+                                           dst->stride[0],
+                                           pre_lbd[0]);
+        }
+    }
+
+    for (int plane = plane_from; plane <= plane_to; ++plane) {
+        if (plane && !xd->is_chroma_ref)
+            break;
+        const int mi_x = mi_col * MI_SIZE;
+        const int mi_y = mi_row * MI_SIZE;
+
+        enc_build_inter_predictors_lbd(cm,
+                                       xd,
+                                       plane,
+                                       xd->mi[0],
+                                       0,
+                                       xd->plane[plane].width,
+                                       xd->plane[plane].height,
+                                       mi_x,
+                                       mi_y,
+                                       dst->plane[plane],
+                                       dst->stride[plane],
+                                       pre_lbd[plane]);
+
+        assert(IMPLIES(!is_interintra_allowed(xd->mi[0]), xd->mi[0]->motion_mode != INTERINTRA));
+
+        assert(IMPLIES(!allow_warp_inter_intra(mbmi), !xd->mi[0]->warp_inter_intra));
+
+        int is_intra_inter_allowed = 1;
+        if (mbmi->tree_type == SHARED_PART && mbmi->region_type == MIXED_INTER_INTRA_REGION &&
+            mbmi->chroma_ref_info.offset_started && plane > 0) {
+            is_intra_inter_allowed = 0;
+        }
+        if (is_interintra_pred(xd->mi[0]) && is_intra_inter_allowed) {
+            // The inter-intra neighbours are the 8-bit ones of svt_av2_copy_interintra_neighbors_lbd()
+            av2_build_interintra_predictor_lbd(cm,
+                                               xd,
+                                               dst->plane[plane],
+                                               dst->stride[plane],
+                                               plane,
+                                               bsize,
+                                               (uint8_t *)xd->interintra_top_neigh[plane],
+                                               (uint8_t *)xd->interintra_left_neigh[plane]);
+        }
     }
 }
 

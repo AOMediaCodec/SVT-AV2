@@ -1858,16 +1858,18 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
     }
 
     if (luma_lbd) {
-        struct buf_2d_lbd pre_lbd[2] = {{NULL, 0}, {NULL, 0}};
+        struct buf_2d_lbd pre_lbd[MAX_MB_PLANE][2];
+        memset(pre_lbd, 0, sizeof(pre_lbd));
         for (int ref = 0; ref < 1 + (is_tip_pred || has_second_ref(xd->mi[0])); ++ref) {
             const PictureBufferDesc* ref_pic8 = is_tip_pred
                 ? get_tip_ref_pic8_buffer(pcs->ppcs->av2_cm->tip_ref.ref_frame_buffer[ref])
                 : get_ref_pic8_buffer(pcs, cand->block_mi.ref_frame[ref]);
-            pre_lbd[ref].buf0                 = ref_pic8->y_buffer;
-            pre_lbd[ref].stride               = ref_pic8->y_stride;
+            pre_lbd[AVM_PLANE_Y][ref].buf0    = ref_pic8->y_buffer;
+            pre_lbd[AVM_PLANE_Y][ref].stride  = ref_pic8->y_stride;
         }
+        const BufferSetLbd lbd_dst = {{cand_bf->pred->y_buffer, NULL, NULL}, {cand_bf->pred->y_stride, 0, 0}};
         av2_enc_build_inter_predictor_lbd(
-            pcs->ppcs->av2_cm, xd, xd->mi_row, xd->mi_col, cand_bf->pred->y_buffer, cand_bf->pred->y_stride, pre_lbd);
+            pcs->ppcs->av2_cm, xd, xd->mi_row, xd->mi_col, &lbd_dst, bsize, AVM_PLANE_Y, AVM_PLANE_Y, pre_lbd);
         ctx->luma_lbd_used      = true;
         cand->mbmi.bawp_flag[0] = xd->mi[0]->bawp_flag[0];
         cand->mbmi.bawp_flag[1] = xd->mi[0]->bawp_flag[1];

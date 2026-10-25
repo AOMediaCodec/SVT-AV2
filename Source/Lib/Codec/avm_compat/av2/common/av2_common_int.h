@@ -461,6 +461,10 @@ typedef struct RefCntBuffer {
   // #endif
   //avm_codec_frame_buffer_t raw_frame_buffer;
   YV12_BUFFER_CONFIG buf;
+  // 8-bit path (av2_build_inter_predictors_lbd()): the planes of buf as 8-bit samples, NULL if there is no 8-bit
+  // copy. Same origin and layout conventions as buf.
+  const uint8_t *lbd_buf[MAX_MB_PLANE];
+  int lbd_stride[MAX_MB_PLANE];
   FRAME_TYPE frame_type;
 
   // This is only used in the encoder but needs to be indexed per ref frame

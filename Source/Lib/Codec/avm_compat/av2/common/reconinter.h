@@ -555,6 +555,12 @@ void av2_build_inter_predictors(const AV2_COMMON *cm, MACROBLOCKD *xd,
                                 int mi_y, uint16_t **mc_buf,
                                 CalcSubpelParamsFunc calc_subpel_params_func);
 
+// 8-bit version of BUFFER_SET
+typedef struct BufferSetLbd {
+  uint8_t *plane[MAX_MB_PLANE];
+  int stride[MAX_MB_PLANE];
+} BufferSetLbd;
+
 // Whether the inter prediction of xd->mi[0] has an 8-bit path (av2_build_inter_predictors_lbd()): a translational,
 // warped (local or global motion) or TIP single-reference (with or without inter-intra) or average / CWP / wedge /
 // difference-weighted compound luma block (with or without refinemv and optical flow) with a switchable filter of up
@@ -569,9 +575,9 @@ void av2_build_one_inter_predictor_lbd(uint8_t *dst, int dst_stride, const MV *c
                                        InterPredParams *inter_pred_params, MACROBLOCKD *xd, int mi_x, int mi_y,
                                        int ref, const struct buf_2d_lbd *pre_lbd,
                                        CalcSubpelParamsLbdFunc calc_subpel_params_func);
-void av2_build_inter_predictors_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd, int plane, MB_MODE_INFO *mi, int bw,
-                                    int bh, int mi_x, int mi_y, uint8_t *dst, int dst_stride,
-                                    const struct buf_2d_lbd pre_lbd[2],
+void av2_build_inter_predictors_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd, int plane, MB_MODE_INFO *mi,
+                                    int build_for_refine_mv_only, int bw, int bh, int mi_x, int mi_y, uint8_t *dst,
+                                    int dst_stride, const struct buf_2d_lbd pre_lbd[2],
                                     CalcSubpelParamsLbdFunc calc_subpel_params_func);
 // 8-bit versions of the optical flow refinement functions and common_calc_subpel_params_and_extend(), with the same
 // samples and refined MVs at bd = 8
