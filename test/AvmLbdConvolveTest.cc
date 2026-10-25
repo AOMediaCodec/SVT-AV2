@@ -22,6 +22,10 @@
  *   16-bit C counterparts at bd = 8
  * - avm_blend_a64_mask_lbd (inter-intra) against avm_highbd_blend_a64_mask_c at
  *   bd = 8
+ * - the chroma directional predictors of the 8-bit intra path
+ *   (svt_av2_dr_prediction_z1/z2/z3 without upsampling) against
+ *   av2_highbd_dr_prediction_z1/z2/z3_c with mrl_index 0 at bd = 8, and
+ *   dc_predictor_subsampled_lbd against highbd_dc_predictor_subsampled
  *
  * Test strategy:
  * Each facade must produce exactly the samples of its 16-bit counterpart the
@@ -44,6 +48,7 @@
 #include "svt_malloc.h"
 #include "random.h"
 #include "util.h"
+#include "recon_intra.h"
 
 using svt_av2_test_tool::SVTRandom;
 
@@ -1351,5 +1356,141 @@ INSTANTIATE_TEST_SUITE_P(
     ::testing::Values(BLEND_A64_SIZES(BLEND_A64_PARAM, SVT_CPU_FLAGS_SSE4_1,
                                       avm_blend_a64_mask_lbd_sse4_1)));
 #endif  // ARCH_X86_64
+
+// The chroma directional predictors: SVT's 8-bit zone predictors (no
+// upsampling) against AVM's 16-bit ones with mrl_index 0, for every transform
+// size and every angle of each zone (dr_predictor_lbd())
+using LbdDrZ1Func = void (*)(uint8_t *dst, ptrdiff_t stride, int32_t bw,
+                             int32_t bh, const uint8_t *above,
+                             const uint8_t *left, int32_t upsample_above,
+                             int32_t dx, int32_t dy);
+using LbdDrZ2Func = void (*)(uint8_t *dst, ptrdiff_t stride, int32_t bw,
+                             int32_t bh, const uint8_t *above,
+                             const uint8_t *left, int32_t upsample_above,
+                             int32_t upsample_left, int32_t dx, int32_t dy);
+
+// Required CPU flags, the three zone kernels
+using AvmLbdChromaDrParam = std::tuple<uint64_t, LbdDrZ1Func, LbdDrZ2Func, LbdDrZ1Func>;
+
+class AvmLbdChromaDrPredTest : public ::testing::TestWithParam<AvmLbdChromaDrParam> {
+  public:
+    AvmLbdChromaDrPredTest()
+        : rnd_(8, false),
+          required_(TEST_GET_PARAM(0)),
+          z1_(TEST_GET_PARAM(1)),
+          z2_(TEST_GET_PARAM(2)),
+          z3_(TEST_GET_PARAM(3)) {
+    }
+
+    void SetUp() override {
+        if ((svt_aom_get_cpu_flags_to_use() & required_) != required_)
+            GTEST_SKIP() << "instruction set not supported by the CPU";
+    }
+
+    void run(bool extreme) {
+        // above[-1] / left[-1] are the top-left sample; the predictors read up
+        // to bw + bh samples past the start
+        static const int kNbr = 2 * 64 + 2 * 64 + 32;
+        for (int tx = 0; tx < TX_SIZES_ALL; ++tx) {
+            const int bw = tx_size_wide[tx], bh = tx_size_high[tx];
+            for (int angle = 3; angle < 270; angle += 3) {
+                if (angle == 90 || angle == 180)
+                    continue;
+                for (int i = 0; i < kNbr; ++i) {
+                    above8_[i] = extreme ? ((rnd_.random() & 1) ? 255 : 0)
+                                         : (uint8_t)rnd_.random();
+                    left8_[i] = extreme ? ((rnd_.random() & 1) ? 255 : 0)
+                                        : (uint8_t)rnd_.random();
+                    above16_[i] = above8_[i];
+                    left16_[i] = left8_[i];
+                }
+                const uint8_t *a8 = above8_ + 16, *l8 = left8_ + 16;
+                const uint16_t *a16 = above16_ + 16, *l16 = left16_ + 16;
+                const int dx = av2_get_dx(angle), dy = av2_get_dy(angle);
+                memset(dst8_, 0, sizeof(dst8_));
+                memset(dst16_, 0, sizeof(dst16_));
+                if (angle < 90) {
+                    av2_highbd_dr_prediction_z1_c(dst16_, kStride, bw, bh, a16,
+                                                  l16, dx, dy, 8, 0);
+                    z1_(dst8_, kStride, bw, bh, a8, l8, 0, dx, dy);
+                } else if (angle < 180) {
+                    av2_highbd_dr_prediction_z2_c(dst16_, kStride, bw, bh, a16,
+                                                  l16, dx, dy, 8, 0);
+                    z2_(dst8_, kStride, bw, bh, a8, l8, 0, 0, dx, dy);
+                } else {
+                    av2_highbd_dr_prediction_z3_c(dst16_, kStride, bw, bh, a16,
+                                                  l16, dx, dy, 8, 0);
+                    z3_(dst8_, kStride, bw, bh, a8, l8, 0, dx, dy);
+                }
+                for (int r = 0; r < bh; ++r)
+                    for (int c = 0; c < bw; ++c)
+                        ASSERT_EQ(dst16_[r * kStride + c], dst8_[r * kStride + c])
+                            << bw << "x" << bh << " angle " << angle << " at "
+                            << r << "," << c;
+            }
+        }
+    }
+
+  protected:
+    static const int kStride = 64;
+    SVTRandom rnd_;
+    const uint64_t required_;
+    const LbdDrZ1Func z1_;
+    const LbdDrZ2Func z2_;
+    const LbdDrZ1Func z3_;
+    uint8_t above8_[512], left8_[512];
+    uint16_t above16_[512], left16_[512];
+    uint8_t dst8_[kStride * 64];
+    uint16_t dst16_[kStride * 64];
+};
+
+TEST_P(AvmLbdChromaDrPredTest, MatchTest) {
+    run(false);
+}
+
+TEST_P(AvmLbdChromaDrPredTest, ExtremeTest) {
+    run(true);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    C, AvmLbdChromaDrPredTest,
+    ::testing::Values(std::make_tuple((uint64_t)0, svt_av2_dr_prediction_z1_c,
+                                      svt_av2_dr_prediction_z2_c,
+                                      svt_av2_dr_prediction_z3_c)));
+
+#ifdef ARCH_X86_64
+INSTANTIATE_TEST_SUITE_P(
+    AVX2, AvmLbdChromaDrPredTest,
+    ::testing::Values(std::make_tuple((uint64_t)SVT_CPU_FLAGS_AVX2,
+                                      svt_av2_dr_prediction_z1_avx2,
+                                      svt_av2_dr_prediction_z2_avx2,
+                                      svt_av2_dr_prediction_z3_avx2)));
+#endif  // ARCH_X86_64
+
+// The DC predictor of large CfL blocks (above or left > 32), from subsampled
+// neighbours
+TEST(AvmLbdDcSubsampledTest, MatchTest) {
+    SVTRandom rnd(8, false);
+    static uint8_t above8[64], left8[64], dst8[64 * 64];
+    static uint16_t above16[64], left16[64], dst16[64 * 64];
+    for (int bw = 4; bw <= 64; bw *= 2) {
+        for (int bh = 4; bh <= 64; bh *= 2) {
+            for (int have = 0; have < 4; ++have) {
+                for (int i = 0; i < 64; ++i) {
+                    above16[i] = above8[i] = (uint8_t)rnd.random();
+                    left16[i] = left8[i] = (uint8_t)rnd.random();
+                }
+                highbd_dc_predictor_subsampled(dst16, 64, have & 1, have >> 1,
+                                               bw, bh, above16, left16, 8);
+                dc_predictor_subsampled_lbd(dst8, 64, have & 1, have >> 1, bw,
+                                            bh, above8, left8);
+                for (int r = 0; r < bh; ++r)
+                    for (int c = 0; c < bw; ++c)
+                        ASSERT_EQ(dst16[r * 64 + c], dst8[r * 64 + c])
+                            << bw << "x" << bh << " have " << have;
+            }
+        }
+    }
+}
 
 }  // namespace

@@ -2328,13 +2328,60 @@ static void av2_build_intra_predictors_lbd(
   }
 }
 
+// 8-bit version of highbd_dr_predictor() for the chroma (mrl_index == 0): SVT's 8-bit zone predictors without
+// upsampling compute the same samples
+static void dr_predictor_lbd(uint8_t *dst, ptrdiff_t stride, TX_SIZE tx_size,
+                             const uint8_t *above, const uint8_t *left,
+                             int angle, int mrl_index) {
+  const int dx = av2_get_dx(angle);
+  const int dy = av2_get_dy(angle);
+  const int bw = tx_size_wide[tx_size];
+  const int bh = tx_size_high[tx_size];
+  assert(angle > 0 && angle < 270);
+  assert(mrl_index == 0);
+  (void)mrl_index;
+
+  if (angle > 0 && angle < 90) {
+    svt_av2_dr_prediction_z1(dst, stride, bw, bh, above, left, 0, dx, dy);
+  } else if (angle > 90 && angle < 180) {
+    svt_av2_dr_prediction_z2(dst, stride, bw, bh, above, left, 0, 0, dx, dy);
+  } else if (angle > 180 && angle < 270) {
+    svt_av2_dr_prediction_z3(dst, stride, bw, bh, above, left, 0, dx, dy);
+  } else if (angle == 90) {
+    pred_lbd[V_PRED][tx_size](dst, stride, above, left);
+  } else if (angle == 180) {
+    pred_lbd[H_PRED][tx_size](dst, stride, above, left);
+  }
+}
+
+// 8-bit version of highbd_second_dr_predictor()
+static void second_dr_predictor_lbd(uint8_t *dst, ptrdiff_t stride,
+                                    TX_SIZE tx_size, const uint8_t *above,
+                                    const uint8_t *left, int angle) {
+  const int bw = tx_size_wide[tx_size];
+  const int bh = tx_size_high[tx_size];
+
+  if (angle > 0 && angle < 90) {
+    int dy = dr_intra_derivative[90 - angle];
+    int dx = 1;
+    svt_av2_dr_prediction_z3(dst, stride, bw, bh, above, left, 0, dx, dy);
+  } else if (angle > 180 && angle < 270) {
+    int dx = dr_intra_derivative[angle - 180];
+    int dy = 1;
+    svt_av2_dr_prediction_z1(dst, stride, bw, bh, above, left, 0, dx, dy);
+  }
+}
+
 static void av2_build_intra_predictors_lbd_default(
     const MACROBLOCKD *xd, const uint8_t *ref, int ref_stride, uint8_t *dst,
     int dst_stride, PREDICTION_MODE mode, int p_angle, int angle_delta,
     TX_SIZE tx_size, int disable_edge_filter, int n_top_px, int n_topright_px,
-    int n_left_px, int n_bottomleft_px, int apply_ibp,
+    int n_left_px, int n_bottomleft_px, int plane, int apply_ibp,
     const IbpWeightsType ibp_weights[][IBP_WEIGHT_SIZE][DIR_MODES_0_90],
     uint8_t *top_neigh_array, uint8_t *left_neigh_array) {
+  MB_MODE_INFO *const mbmi = xd->mi[0];
+  // No DIP on the 8-bit path (av2_intra_lbd_supported())
+  assert(!(mbmi->use_intra_dip && plane == PLANE_TYPE_Y));
   int i;
 
   DECLARE_ALIGNED(16, uint8_t, left_data_1st[NUM_INTRA_NEIGHBOUR_PIXELS]);
@@ -2481,17 +2528,19 @@ static void av2_build_intra_predictors_lbd_default(
     if (!disable_edge_filter) {
       int need_right = p_angle < 90;
       int need_bottom = p_angle > 180;
-      int filt_type_above = get_filt_type(xd, AVM_PLANE_Y);
+      int filt_type_above = get_filt_type(xd, plane);
       int filt_type_left = filt_type_above;
       int angle_above = p_angle - 90;
       int angle_left = p_angle - 180;
       if (apply_ibp) {
         need_right |= p_angle > 180;
         need_bottom |= p_angle < 90;
-        const MB_MODE_INFO *ab = xd->above_mbmi;
-        const MB_MODE_INFO *le = xd->left_mbmi;
-        filt_type_above = ab ? is_smooth(ab, AVM_PLANE_Y, xd->tree_type) : 0;
-        filt_type_left = le ? is_smooth(le, AVM_PLANE_Y, xd->tree_type) : 0;
+        const MB_MODE_INFO *ab =
+            (plane == 0) ? xd->above_mbmi : xd->chroma_above_mbmi;
+        const MB_MODE_INFO *le =
+            (plane == 0) ? xd->left_mbmi : xd->chroma_left_mbmi;
+        filt_type_above = ab ? is_smooth(ab, plane, xd->tree_type) : 0;
+        filt_type_left = le ? is_smooth(le, plane, xd->tree_type) : 0;
         angle_above = p_angle > 180 ? (p_angle - 180 - 90) : angle_above;
         angle_left = p_angle < 90 ? p_angle : angle_left;
       }
@@ -2515,16 +2564,26 @@ static void av2_build_intra_predictors_lbd_default(
         }
       }
     }
-    dr_predictor_idif_lbd(dst, dst_stride, tx_size, above_row_1st,
-                          left_col_1st, p_angle,
-                          0 /* mrl_index */);
-    if (apply_ibp && (angle_delta % 2 == 0)) {
+    if (plane == AVM_PLANE_Y) {
+      dr_predictor_idif_lbd(dst, dst_stride, tx_size, above_row_1st,
+                            left_col_1st, p_angle,
+                            0 /* mrl_index */);
+    } else {
+      dr_predictor_lbd(dst, dst_stride, tx_size, above_row_1st, left_col_1st,
+                       p_angle, 0 /* mrl_index */);
+    }
+    if (apply_ibp && (angle_delta % 2 == 0) && plane == PLANE_TYPE_Y) {
       if (p_angle > 0 && p_angle < 90) {
         int mode_index = angle_to_mode_index[p_angle];
         if (is_ibp_enabled[mode_index]) {
-          second_dr_predictor_idif_lbd(second_pred, txwpx, tx_size,
-                                       above_row_1st, left_col_1st,
-                                       p_angle);
+          if (plane == AVM_PLANE_Y) {
+            second_dr_predictor_idif_lbd(second_pred, txwpx, tx_size,
+                                         above_row_1st, left_col_1st,
+                                         p_angle);
+          } else {
+            second_dr_predictor_lbd(second_pred, txwpx, tx_size,
+                                    above_row_1st, left_col_1st, p_angle);
+          }
           ibp_dr_prediction_z1_lbd(ibp_weights, mode_index, dst,
                                    dst_stride, second_pred, txwpx,
                                    txwpx, txhpx);
@@ -2533,9 +2592,14 @@ static void av2_build_intra_predictors_lbd_default(
       if (p_angle > 180 && p_angle < 270) {
         int mode_index = angle_to_mode_index[270 - p_angle];
         if (is_ibp_enabled[mode_index]) {
-          second_dr_predictor_idif_lbd(second_pred, txwpx, tx_size,
-                                       above_row_1st, left_col_1st,
-                                       p_angle);
+          if (plane == AVM_PLANE_Y) {
+            second_dr_predictor_idif_lbd(second_pred, txwpx, tx_size,
+                                         above_row_1st, left_col_1st,
+                                         p_angle);
+          } else {
+            second_dr_predictor_lbd(second_pred, txwpx, tx_size,
+                                    above_row_1st, left_col_1st, p_angle);
+          }
           ibp_dr_prediction_z3_lbd(ibp_weights, mode_index, dst,
                                    dst_stride, second_pred, txwpx,
                                    txwpx, txhpx);
@@ -2546,10 +2610,16 @@ static void av2_build_intra_predictors_lbd_default(
   }
   // predict
   if (mode == DC_PRED) {
+    if (plane != AVM_PLANE_Y && mbmi->uv_mode == UV_CFL_PRED &&
+        (txwpx > 32 || txhpx > 32)) {
+      dc_predictor_subsampled_lbd(dst, dst_stride, n_top_px > 0,
+                                  n_left_px > 0, txwpx, txhpx,
+                                  above_row_1st, left_col_1st);
+    } else
     dc_pred_lbd[n_left_px > 0][n_top_px > 0][tx_size](
         dst, dst_stride, above_row_1st, left_col_1st);
 
-    if (apply_ibp &&
+    if (apply_ibp && ((plane == 0) || (mbmi->uv_mode != UV_CFL_PRED)) &&
         ((n_left_px > 0) || (n_top_px > 0))) {
       ibp_dc_pred_lbd[n_left_px > 0][n_top_px > 0][tx_size](
           dst, dst_stride, above_row_1st, left_col_1st);
@@ -2775,18 +2845,38 @@ int av2_intra_lbd_supported(const MACROBLOCKD *xd) {
 void av2_predict_intra_block_lbd(const AV2_COMMON *cm, const MACROBLOCKD *xd,
                                  int wpx, int hpx, TX_SIZE tx_size,
                                  PREDICTION_MODE mode, int angle_delta,
-                                 const uint8_t *ref,
+                                 int use_palette, const uint8_t *ref,
                                  int ref_stride, uint8_t *dst, int dst_stride,
-                                 int col_off, int row_off,
+                                 int col_off, int row_off, int plane,
                                  uint8_t *top_neigh_array,
                                  uint8_t *left_neigh_array) {
-  // Luma without palette (or DIP), or the intra part of an inter-intra block
+  const MB_MODE_INFO *const mbmi = xd->mi[0];
+  // Luma: the modes av2_intra_lbd_supported() accepts, or the intra part of an inter-intra block
   // (av2_build_intra_predictors_for_interintra_lbd())
-  assert(av2_intra_lbd_supported(xd) || is_interintra_pred(xd->mi[0]));
+  assert(plane != AVM_PLANE_Y || use_palette || av2_intra_lbd_supported(xd) ||
+         is_interintra_pred(mbmi));
+  const int txwpx = tx_size_wide[tx_size];
+  const int txhpx = tx_size_high[tx_size];
+  const int x = col_off << MI_SIZE_LOG2;
+  const int y = row_off << MI_SIZE_LOG2;
+
+  if (use_palette) {
+    int r, c;
+    const uint8_t *const map = xd->plane[plane != 0].color_index_map +
+                               xd->color_index_map_offset[plane != 0];
+    const uint16_t *const palette =
+        mbmi->palette_mode_info.palette_colors + plane * PALETTE_MAX_SIZE;
+    for (r = 0; r < txhpx; ++r) {
+      for (c = 0; c < txwpx; ++c) {
+        dst[r * dst_stride + c] = (uint8_t)palette[map[(r + y) * wpx + c + x]];
+      }
+    }
+    return;
+  }
 
   IntraEdgeInfo ei;
   get_intra_edge_info(cm, xd, wpx, hpx, tx_size, mode, angle_delta, col_off,
-                      row_off, AVM_PLANE_Y, &ei);
+                      row_off, plane, &ei);
 
   if (ei.mrl_index) {
     const int n_topright_px = ei.have_top_right > 0 ? ei.px_top_right : 0;
@@ -2807,7 +2897,7 @@ void av2_predict_intra_block_lbd(const AV2_COMMON *cm, const MACROBLOCKD *xd,
     av2_build_intra_predictors_lbd_default(
         xd, ref, ref_stride, dst, dst_stride, mode, ei.p_angle, angle_delta,
         tx_size, ei.disable_edge_filter, ei.n_top_px, n_topright_px,
-        ei.n_left_px, n_bottomleft_px,
+        ei.n_left_px, n_bottomleft_px, plane,
         ei.apply_ibp,
         cm->ibp_directional_weights,
         top_neigh_array, left_neigh_array);

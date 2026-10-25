@@ -547,12 +547,14 @@ void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, M
                                         tx_size,
                                         mbmi->mode,
                                         mbmi->angle_delta[PLANE_TYPE_Y] * ANGLE_STEP,
+                                        0,
                                         ref,
                                         ref_stride,
                                         cand_bf->pred->buffer[AVM_PLANE_Y],
                                         cand_bf->pred->stride[AVM_PLANE_Y],
                                         0,
                                         0,
+                                        AVM_PLANE_Y,
                                         top_neigh_lbd,
                                         left_neigh_lbd);
             const int wtxb                                 = get_tx_partition_idx(xd->mi[0], AVM_PLANE_Y);
