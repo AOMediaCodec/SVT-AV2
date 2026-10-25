@@ -1661,6 +1661,17 @@ static INLINE int64_t summary_all_avx2(const __m256i* sum_all) {
 }
 
 int64_t svt_aom_sse_avx2(const uint8_t* a, int a_stride, const uint8_t* b, int b_stride, int width, int height) {
+    // The loops below cover whole 4x4 or 8x2 units, 16-wide pairs of rows or 32-wide rows. Any other size, e.g. the
+    // visible part of a block on the frame border, would sum samples past the width or height, so it takes the C
+    // version
+    const int exact = width == 4                       ? !(height & 3)
+        : (width == 8 || width == 16)                  ? !(height & 1)
+        : (width == 32 || width == 64 || width == 128) ? 1
+        : (width & 7) == 0                             ? !(height & 1)
+                                                       : (width & 7) == 4 && !(height & 3);
+    if (!exact) {
+        return svt_aom_sse_c(a, a_stride, b, b_stride, width, height);
+    }
     int32_t y    = 0;
     int64_t sse  = 0;
     __m256i sum  = _mm256_setzero_si256();

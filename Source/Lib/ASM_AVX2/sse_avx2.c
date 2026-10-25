@@ -76,6 +76,16 @@ static INLINE void highbd_sse_w8x2_avx2(__m256i* sum, const uint16_t* a, int a_s
 
 int64_t svt_aom_highbd_sse_avx2(const uint8_t* a8, int a_stride, const uint8_t* b8, int b_stride, int width,
                                 int height) {
+    // The loops below cover whole 4x4, 8x2 or 16x1 units. Any other size, e.g. the visible part of a block on the
+    // frame border, would sum samples past the width or height, so it takes the C version
+    const int exact = width == 4                                      ? !(height & 3)
+        : width == 8                                                  ? !(height & 1)
+        : (width == 16 || width == 32 || width == 64 || width == 128) ? 1
+        : (width & 7) == 0                                            ? !(height & 1)
+                                                                      : (width & 7) == 4 && !(height & 3);
+    if (!exact) {
+        return svt_aom_highbd_sse_c(a8, a_stride, b8, b_stride, width, height);
+    }
     int32_t   y   = 0;
     int64_t   sse = 0;
     uint16_t* a   = (uint16_t*)(a8);
