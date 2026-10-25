@@ -171,6 +171,13 @@ PictureBufferDesc* svt_aom_get_ref_pic16b_buffer(PictureControlSet* pcs, MvRefer
         ->reference_picture16b;
 }
 
+// The 8-bit reference picture of a TIP reference: the ReferenceObject whose avm_ref_buf is ref_buf
+static PictureBufferDesc* get_tip_ref_pic8_buffer(const RefCntBuffer* ref_buf) {
+    const ReferenceObject* ref_obj = (const ReferenceObject*)((const uint8_t*)ref_buf -
+                                                              offsetof(ReferenceObject, avm_ref_buf));
+    return ref_obj->reference_picture;
+}
+
 // The 8-bit reference picture of rf (reference_picture16b is its 16-bit copy)
 static PictureBufferDesc* get_ref_pic8_buffer(PictureControlSet* pcs, MvReferenceFrame rf) {
     const uint8_t list_idx = get_list_idx(rf);
@@ -1846,8 +1853,10 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
     if (ctx->luma_lbd_allowed && plane_from == AVM_PLANE_Y && plane_to == AVM_PLANE_Y && !ctx->mds_do_ifs &&
         av2_inter_lbd_supported(pcs->ppcs->av2_cm, xd)) {
         struct buf_2d_lbd pre_lbd[2] = {{NULL, 0}, {NULL, 0}};
-        for (int ref = 0; ref < 1 + has_second_ref(xd->mi[0]); ++ref) {
-            const PictureBufferDesc* ref_pic8 = get_ref_pic8_buffer(pcs, cand->block_mi.ref_frame[ref]);
+        for (int ref = 0; ref < 1 + (is_tip_pred || has_second_ref(xd->mi[0])); ++ref) {
+            const PictureBufferDesc* ref_pic8 = is_tip_pred
+                ? get_tip_ref_pic8_buffer(pcs->ppcs->av2_cm->tip_ref.ref_frame_buffer[ref])
+                : get_ref_pic8_buffer(pcs, cand->block_mi.ref_frame[ref]);
             pre_lbd[ref].buf0                 = ref_pic8->y_buffer;
             pre_lbd[ref].stride               = ref_pic8->y_stride;
         }
