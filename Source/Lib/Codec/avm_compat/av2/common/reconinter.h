@@ -546,8 +546,9 @@ void av2_build_inter_predictors(const AV2_COMMON *cm, MACROBLOCKD *xd,
                                 CalcSubpelParamsFunc calc_subpel_params_func);
 
 // Whether the inter prediction of xd->mi[0] has an 8-bit path (av2_build_inter_predictors_lbd()): a translational
-// single-reference or average / CWP / wedge / difference-weighted compound luma block with a switchable filter of up
-// to 8 taps and unscaled references, no TIP, IntraBC, refinemv, optical flow, BAWP, interintra or global motion
+// single-reference or average / CWP / wedge / difference-weighted compound luma block (with or without optical flow)
+// with a switchable filter of up to 8 taps and unscaled references, no TIP, IntraBC, refinemv, BAWP, interintra or
+// global motion
 int av2_inter_lbd_supported(const AV2_COMMON *cm, MACROBLOCKD *xd);
 // 8-bit versions of av2_make_inter_predictor(), av2_build_one_inter_predictor() and av2_build_inter_predictors() for
 // the blocks av2_inter_lbd_supported() accepts, with the same samples at bd = 8. pre_lbd[ref] is the 8-bit view of
@@ -562,6 +563,29 @@ void av2_build_inter_predictors_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd, int p
                                     int bh, int mi_x, int mi_y, uint8_t *dst, int dst_stride,
                                     const struct buf_2d_lbd pre_lbd[2],
                                     CalcSubpelParamsLbdFunc calc_subpel_params_func);
+// 8-bit versions of the optical flow refinement functions and common_calc_subpel_params_and_extend(), with the same
+// samples and refined MVs at bd = 8
+void av2_opfl_build_inter_predictor_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd, int plane, const MB_MODE_INFO *mi,
+                                        int bw, int bh, int mi_x, int mi_y, InterPredParams *inter_pred_params,
+                                        CalcSubpelParamsLbdFunc calc_subpel_params_func, int ref, uint8_t *pred_dst,
+                                        const MV *const src_mv, int pu_width, int pu_height,
+                                        const struct buf_2d_lbd *pre_lbd);
+void av2_get_optflow_based_mv_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd, int plane, const MB_MODE_INFO *mbmi,
+                                  int_mv *mv_refined, int bw, int bh, int mi_x, int mi_y, int build_for_decode,
+                                  CalcSubpelParamsLbdFunc calc_subpel_params_func, int16_t *gx0, int16_t *gy0,
+                                  int16_t *gx1, int16_t *gy1, int *vx0, int *vy0, int *vx1, int *vy1, uint8_t *dst0,
+                                  uint8_t *dst1, int dst_stride, int do_pred, int use_4x4, MV *best_mv_ref,
+                                  int pu_width, int pu_height, const struct buf_2d_lbd pre_lbd[2]);
+void av2_opfl_rebuild_inter_predictor_lbd(uint8_t *dst, int dst_stride, int plane, int_mv *const mv_refined,
+                                          InterPredParams *inter_pred_params, MACROBLOCKD *xd, int mi_x, int mi_y,
+                                          int build_for_decode, const AV2_COMMON *cm, int pu_width, int ref,
+                                          CalcSubpelParamsLbdFunc calc_subpel_params_func, int use_4x4,
+                                          MB_MODE_INFO *mi, int pu_height, const MV mi_mv[2], int use_sub_pad,
+                                          const struct buf_2d_lbd *pre_lbd);
+void common_calc_subpel_params_and_extend_lbd(const MV *const src_mv, InterPredParams *const inter_pred_params,
+                                              MACROBLOCKD *const xd, int mi_x, int mi_y, int ref,
+                                              int use_optflow_refinement, const struct buf_2d_lbd *pre_lbd,
+                                              const uint8_t **pre, SubpelParams *subpel_params, int *src_stride);
 
 // Precision of refined MV returned, 0 being integer pel. For now, only 1/8 or
 // 1/16-pel can be used.
