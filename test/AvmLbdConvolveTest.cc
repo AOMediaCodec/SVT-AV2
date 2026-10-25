@@ -18,6 +18,8 @@
  *   svt_av2_convolve_{2d_copy, x, y, 2d}_sr and svt_av2_jnt_convolve_* kernels
  *   of each instruction set
  * - avm_blend_a64_d16_mask_lbd, on svt_aom_lowbd_blend_a64_d16_mask
+ * - the affine and extended warp filters of the 8-bit path against their
+ *   16-bit C counterparts at bd = 8
  *
  * Test strategy:
  * Each facade must produce exactly the samples of its 16-bit counterpart the
@@ -42,6 +44,15 @@
 #include "util.h"
 
 using svt_av2_test_tool::SVTRandom;
+
+namespace libaom_test {
+// warp_filter_test_util.cc: a random model the affine warp filter accepts
+void generate_warped_model(svt_av2_test_tool::SVTRandom *rnd, int32_t *mat,
+                           int16_t *alpha, int16_t *beta, int16_t *gamma,
+                           int16_t *delta, int is_alpha_zero, int is_beta_zero,
+                           int is_gamma_zero, int is_delta_zero);
+}  // namespace libaom_test
+
 namespace {
 
 using LbdConvolveFunc = void (*)(
@@ -932,6 +943,269 @@ INSTANTIATE_TEST_SUITE_P(AVX2, AvmLbdSadDsTest,
                          ::testing::Values(SAD_DS_SIZES(SAD_DS_PARAM,
                                                         SVT_CPU_FLAGS_AVX2,
                                                         avm_sad_ds_lbd_avx2)));
+#endif  // ARCH_X86_64
+
+// The warp filters: av2_warp_affine_lbd and av2_ext_warp_affine_lbd against
+// the 16-bit av2_highbd_warp_affine_c and av2_ext_highbd_warp_affine_c at
+// bd = 8
+using LbdWarpAffineFunc = void (*)(const int32_t *mat, const uint8_t *ref,
+                                   int width, int height, int stride,
+                                   uint8_t *pred, int p_col, int p_row,
+                                   int p_width, int p_height, int p_stride,
+                                   int subsampling_x, int subsampling_y,
+                                   ConvolveParams *conv_params, int16_t alpha,
+                                   int16_t beta, int16_t gamma, int16_t delta);
+using LbdExtWarpFunc = void (*)(const int32_t *mat, const uint8_t *ref,
+                                int width, int height, int stride,
+                                uint8_t *pred, int p_col, int p_row,
+                                int p_width, int p_height, int p_stride,
+                                int subsampling_x, int subsampling_y,
+                                ConvolveParams *conv_params,
+                                int use_warp_bd_box, PadBlock *warp_bd_box);
+
+// Block size, required CPU flags, and the affine and extended kernels (NULL:
+// not tested). The affine filter only takes blocks of 8x8 and up.
+using AvmLbdWarpParam =
+    std::tuple<int, int, uint64_t, LbdWarpAffineFunc, LbdExtWarpFunc>;
+
+class AvmLbdWarpTest : public ::testing::TestWithParam<AvmLbdWarpParam> {
+  public:
+    AvmLbdWarpTest()
+        : rnd_(8, false),
+          width_(TEST_GET_PARAM(0)),
+          height_(TEST_GET_PARAM(1)),
+          required_(TEST_GET_PARAM(2)),
+          affine_(TEST_GET_PARAM(3)),
+          ext_(TEST_GET_PARAM(4)) {
+    }
+
+    void SetUp() override {
+        if ((svt_aom_get_cpu_flags_to_use() & required_) != required_)
+            GTEST_SKIP() << "instruction set not supported by the CPU";
+    }
+
+    void run(bool extreme) {
+        static const int kWeights[] = {8, 12, 4, 10, 6, 20, -4};
+        const int iters = AVMMAX(8, AVMMIN(200, 65536 / (width_ * height_)));
+        for (int iter = 0; iter < iters; ++iter) {
+            fill(extreme);
+            int32_t mat[8];
+            int16_t alpha, beta, gamma, delta;
+            libaom_test::generate_warped_model(&rnd_,
+                                               mat,
+                                               &alpha,
+                                               &beta,
+                                               &gamma,
+                                               &delta,
+                                               iter & 1,
+                                               (iter >> 1) & 1,
+                                               (iter >> 2) & 1,
+                                               (iter >> 3) & 1);
+            const int ss_x = (iter >> 4) & 1;
+            const int ss_y = (iter >> 5) & 1;
+            const int p_col = 4 * (rnd_.random() % (kW / 4));
+            const int p_row = 4 * (rnd_.random() % (kH / 4));
+            const int use_box = rnd_.random() & 1;
+            for (int i = 0; i < MAX_WARP_BD_SQ; ++i) {
+                PadBlock *const b = &box_[i];
+                b->x0 = rnd_.random() % (kW / 2);
+                b->x1 = b->x0 + 1 + rnd_.random() % (kW - b->x0);
+                b->y0 = rnd_.random() % (kH / 2);
+                b->y1 = b->y0 + 1 + rnd_.random() % (kH - b->y0);
+            }
+            // Single reference (mode -1), then compound with each CWP weight
+            for (int mode = -1; mode < 7; ++mode) {
+                const int is_compound = mode >= 0;
+                for (int k = 0; k < kDstStride * 256; ++k)
+                    dst8_[k] = (uint8_t)(dst16_[k] = rnd_.random() & 255);
+                for (int ref = 0; ref < 1 + is_compound; ++ref) {
+                    ConvolveParams conv16 = get_conv_params_no_round(
+                        ref, AVM_PLANE_Y, conv16_, kDstStride, is_compound, 8);
+                    ConvolveParams conv8 = get_conv_params_no_round(
+                        ref, AVM_PLANE_Y, conv8_, kDstStride, is_compound, 8);
+                    if (ref == 1) {
+                        conv16.fwd_offset = conv8.fwd_offset = kWeights[mode];
+                        conv16.bck_offset = conv8.bck_offset =
+                            (1 << CWP_WEIGHT_BITS) - kWeights[mode];
+                    }
+                    if (affine_ && width_ >= 8 && height_ >= 8) {
+                        av2_highbd_warp_affine_c(mat,
+                                                 src16_ + kOrigin,
+                                                 kW,
+                                                 kH,
+                                                 kStride,
+                                                 dst16_,
+                                                 p_col,
+                                                 p_row,
+                                                 width_,
+                                                 height_,
+                                                 kDstStride,
+                                                 ss_x,
+                                                 ss_y,
+                                                 8,
+                                                 &conv16,
+                                                 alpha,
+                                                 beta,
+                                                 gamma,
+                                                 delta);
+                        affine_(mat,
+                                src8_ + kOrigin,
+                                kW,
+                                kH,
+                                kStride,
+                                dst8_,
+                                p_col,
+                                p_row,
+                                width_,
+                                height_,
+                                kDstStride,
+                                ss_x,
+                                ss_y,
+                                &conv8,
+                                alpha,
+                                beta,
+                                gamma,
+                                delta);
+                        check("affine", iter, mode, ref, is_compound);
+                    }
+                    if (ext_) {
+                        av2_ext_highbd_warp_affine_c(mat,
+                                                     src16_ + kOrigin,
+                                                     kW,
+                                                     kH,
+                                                     kStride,
+                                                     dst16_,
+                                                     p_col,
+                                                     p_row,
+                                                     width_,
+                                                     height_,
+                                                     kDstStride,
+                                                     ss_x,
+                                                     ss_y,
+                                                     8,
+                                                     &conv16,
+                                                     use_box,
+                                                     box_);
+                        ext_(mat,
+                             src8_ + kOrigin,
+                             kW,
+                             kH,
+                             kStride,
+                             dst8_,
+                             p_col,
+                             p_row,
+                             width_,
+                             height_,
+                             kDstStride,
+                             ss_x,
+                             ss_y,
+                             &conv8,
+                             use_box,
+                             box_);
+                        check("ext", iter, mode, ref, is_compound);
+                    }
+                    if (HasFatalFailure())
+                        return;
+                }
+            }
+        }
+    }
+
+  protected:
+    // A 128x128 frame whose border columns repeat its edge, as the encoder
+    // extends its references
+    static const int kW = 128, kH = 128, kBorder = 32;
+    static const int kStride = kW + 2 * kBorder;
+    static const int kOrigin = kBorder * kStride + kBorder;
+    static const int kDstStride = 256;
+
+    void fill(bool extreme) {
+        for (int r = 0; r < kH + 2 * kBorder; ++r) {
+            uint8_t *const row = src8_ + r * kStride;
+            for (int c = 0; c < kW; ++c)
+                row[kBorder + c] = extreme ? ((rnd_.random() & 1) ? 255 : 0)
+                                           : (uint8_t)rnd_.random();
+            memset(row, row[kBorder], kBorder);
+            memset(row + kBorder + kW, row[kBorder + kW - 1], kBorder);
+        }
+        for (int i = 0; i < kStride * (kH + 2 * kBorder); ++i)
+            src16_[i] = src8_[i];
+    }
+
+    // A single-reference or second-reference prediction writes dst, a first
+    // compound reference the CONV_BUF_TYPE buffer
+    void check(const char *kernel, int iter, int mode, int ref,
+               int is_compound) {
+        for (int r = 0; r < height_; ++r) {
+            for (int c = 0; c < width_; ++c) {
+                const int k = r * kDstStride + c;
+                if (is_compound && ref == 0) {
+                    ASSERT_EQ(conv16_[k], conv8_[k])
+                        << kernel << " " << width_ << "x" << height_
+                        << " iteration " << iter << " at " << r << "," << c;
+                } else {
+                    ASSERT_EQ(dst16_[k], dst8_[k])
+                        << kernel << " " << width_ << "x" << height_
+                        << " iteration " << iter << " mode " << mode << " at "
+                        << r << "," << c;
+                }
+            }
+        }
+    }
+
+    SVTRandom rnd_;
+    const int width_;
+    const int height_;
+    const uint64_t required_;
+    const LbdWarpAffineFunc affine_;
+    const LbdExtWarpFunc ext_;
+    PadBlock box_[MAX_WARP_BD_SQ];
+    uint8_t src8_[kStride * (kH + 2 * kBorder)];
+    uint16_t src16_[kStride * (kH + 2 * kBorder)];
+    uint8_t dst8_[kDstStride * 256];
+    uint16_t dst16_[kDstStride * 256];
+    CONV_BUF_TYPE conv8_[kDstStride * 256];
+    CONV_BUF_TYPE conv16_[kDstStride * 256];
+};
+
+TEST_P(AvmLbdWarpTest, MatchTest) {
+    run(false);
+}
+
+TEST_P(AvmLbdWarpTest, ExtremeTest) {
+    run(true);
+}
+
+#define WARP_SIZES(P, req, affine, ext)                           \
+    P(4, 4, req, affine, ext), P(4, 8, req, affine, ext),         \
+        P(8, 4, req, affine, ext), P(8, 8, req, affine, ext),     \
+        P(4, 16, req, affine, ext), P(16, 4, req, affine, ext),   \
+        P(16, 16, req, affine, ext), P(8, 32, req, affine, ext),  \
+        P(32, 8, req, affine, ext), P(32, 32, req, affine, ext),  \
+        P(16, 64, req, affine, ext), P(64, 64, req, affine, ext), \
+        P(128, 128, req, affine, ext), P(256, 256, req, affine, ext)
+
+#define WARP_PARAM(w, h, req, affine, ext)       \
+    std::make_tuple(w,                           \
+                    h,                           \
+                    (uint64_t)(req),             \
+                    (LbdWarpAffineFunc)(affine), \
+                    (LbdExtWarpFunc)(ext))
+
+INSTANTIATE_TEST_SUITE_P(
+    C, AvmLbdWarpTest,
+    ::testing::Values(WARP_SIZES(WARP_PARAM, 0, av2_warp_affine_lbd_c,
+                                 av2_ext_warp_affine_lbd_c)));
+
+#ifdef ARCH_X86_64
+INSTANTIATE_TEST_SUITE_P(
+    SSE4_1, AvmLbdWarpTest,
+    ::testing::Values(WARP_SIZES(WARP_PARAM, SVT_CPU_FLAGS_SSE4_1, NULL,
+                                 av2_ext_warp_affine_lbd_sse4_1)));
+INSTANTIATE_TEST_SUITE_P(
+    AVX2, AvmLbdWarpTest,
+    ::testing::Values(WARP_SIZES(WARP_PARAM, SVT_CPU_FLAGS_AVX2,
+                                 av2_warp_affine_lbd_avx2, NULL)));
 #endif  // ARCH_X86_64
 
 }  // namespace
