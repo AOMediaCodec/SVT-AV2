@@ -2924,6 +2924,7 @@ void svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level, uint3
     case 0:
         txt_ctrls->enabled                     = 0;
         txt_ctrls->use_tx_result_cache_qidx_th = 0;
+        txt_ctrls->prune_tx_rd_eval_sec_tx_sse = 0;
         break;
     case 1:
         txt_ctrls->enabled                            = 1;
@@ -2934,6 +2935,7 @@ void svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level, uint3
         txt_ctrls->intra_idtx_off                     = 1;
         txt_ctrls->skip_pixel_dist_calc_using_tx_dist = 1;
         txt_ctrls->use_tx_result_cache_qidx_th        = 210;
+        txt_ctrls->prune_tx_rd_eval_sec_tx_sse        = 0;
         break;
     case 2:
         txt_ctrls->enabled                            = 1;
@@ -2944,6 +2946,7 @@ void svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level, uint3
         txt_ctrls->intra_idtx_off                     = 1;
         txt_ctrls->skip_pixel_dist_calc_using_tx_dist = 1;
         txt_ctrls->use_tx_result_cache_qidx_th        = 210;
+        txt_ctrls->prune_tx_rd_eval_sec_tx_sse        = 1;
         break;
     case 3:
         txt_ctrls->enabled                            = 1;
@@ -2954,6 +2957,7 @@ void svt_aom_set_txt_controls(ModeDecisionContext* ctx, uint8_t txt_level, uint3
         txt_ctrls->intra_idtx_off                     = 1;
         txt_ctrls->skip_pixel_dist_calc_using_tx_dist = 1;
         txt_ctrls->use_tx_result_cache_qidx_th        = 210;
+        txt_ctrls->prune_tx_rd_eval_sec_tx_sse        = 1;
         break;
     default:
         assert(0);
@@ -3206,10 +3210,12 @@ uint8_t svt_aom_get_cwp_level_allintra(EncMode enc_mode) {
 
 uint8_t svt_aom_get_tip_level(EncMode enc_mode) {
     uint8_t tip_level = 0;
-    if (enc_mode <= ENC_M3) {
+    if (enc_mode <= ENC_MR) {
         tip_level = 2;
-    } else {
+    } else if (enc_mode <= ENC_M3) {
         tip_level = 3;
+    } else {
+        tip_level = 4;
     }
     return tip_level;
 }
@@ -3247,6 +3253,16 @@ void set_tip_ctrls(TipCtrls* ctrls, uint8_t tip_level) {
         ctrls->part_breakout            = 1;
         break;
     case 3:
+        ctrls->enabled                  = 1;
+        ctrls->hole_fill                = 1;
+        ctrls->newmv_search_range       = 4;
+        ctrls->tip_refinemv             = 1;
+        ctrls->output_early_term_margin = 20;
+        ctrls->output_rank_band_period  = 8;
+        ctrls->unit_memo                = 1;
+        ctrls->part_breakout            = 1;
+        break;
+    case 4:
         ctrls->enabled            = 2;
         ctrls->hole_fill          = 1;
         ctrls->newmv_search_range = 4;
@@ -5666,7 +5682,7 @@ void set_partition_ctrls(const PictureControlSet* pcs, PartitionCtrls* ctrls, ui
         ctrls->prune_4way_with_boundary        = 1;
         ctrls->reuse_prev_partition          = 1;
         ctrls->adaptive_partition_search_order = 1;
-        ctrls->prune_ext_part_rect             = 0;
+        ctrls->prune_ext_part_rect             = 1;
         ctrls->ext_recur_depth_level           = 1;
         ctrls->dist_exit_th                  = 150;
         ctrls->rate_exit_th                  = 2500;
@@ -5698,7 +5714,7 @@ void set_partition_ctrls(const PictureControlSet* pcs, PartitionCtrls* ctrls, ui
         ctrls->prune_4way_with_boundary        = 1;
         ctrls->reuse_prev_partition            = 1;
         ctrls->adaptive_partition_search_order = 1;
-        ctrls->prune_ext_part_rect             = 0;
+        ctrls->prune_ext_part_rect             = 1;
         ctrls->ext_recur_depth_level           = 1;
         ctrls->dist_exit_th                    = 150;
         ctrls->rate_exit_th                    = 2500;
@@ -5730,7 +5746,7 @@ void set_partition_ctrls(const PictureControlSet* pcs, PartitionCtrls* ctrls, ui
         ctrls->prune_4way_with_boundary        = 1;
         ctrls->reuse_prev_partition          = 1;
         ctrls->adaptive_partition_search_order = 1;
-        ctrls->prune_ext_part_rect             = 1;
+        ctrls->prune_ext_part_rect             = 2;
         ctrls->ext_recur_depth_level           = 1;
         ctrls->dist_exit_th                  = 150;
         ctrls->rate_exit_th                  = 2500;
@@ -5762,7 +5778,7 @@ void set_partition_ctrls(const PictureControlSet* pcs, PartitionCtrls* ctrls, ui
         ctrls->prune_4way_with_boundary        = 1;
         ctrls->reuse_prev_partition          = 1;
         ctrls->adaptive_partition_search_order = 1;
-        ctrls->prune_ext_part_rect             = 1;
+        ctrls->prune_ext_part_rect             = 2;
         ctrls->ext_recur_depth_level           = 1;
         ctrls->dist_exit_th                  = 300;
         ctrls->rate_exit_th                  = 3000;
@@ -5794,7 +5810,7 @@ void set_partition_ctrls(const PictureControlSet* pcs, PartitionCtrls* ctrls, ui
         ctrls->prune_4way_with_boundary        = 1;
         ctrls->reuse_prev_partition          = 1;
         ctrls->adaptive_partition_search_order = 1;
-        ctrls->prune_ext_part_rect             = 1;
+        ctrls->prune_ext_part_rect             = 2;
         ctrls->ext_recur_depth_level           = 1;
         ctrls->dist_exit_th                  = 300;
         ctrls->rate_exit_th                  = 3000;

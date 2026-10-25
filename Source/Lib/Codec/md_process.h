@@ -170,6 +170,7 @@ typedef struct TxtControls {
     bool skip_pixel_dist_calc_using_tx_dist;
     // Reuse cached transform winner below this qindex; 0 disables.
     int use_tx_result_cache_qidx_th;
+    bool prune_tx_rd_eval_sec_tx_sse;
 } TxtControls;
 
 typedef struct CctxControls {
@@ -425,8 +426,9 @@ typedef struct PartitionCtrls {
     uint16_t ext_part_rate_th;
     // If true, skip testing extended partitions when NONE is the best partition so far (inter frames only)
     bool prune_ext_part_none;
-    // If true, skip H3/V3 when the best of NONE/H/V is H/V and neither sub-block splits in the H3/V3 direction (inter frame only)
-    bool prune_ext_part_rect;
+    // Skip H3/V3 when the best of NONE/H/V is H/V (inter frame only). 0: off, 1: neither sub-block splits at all,
+    // 2: neither sub-block splits in the H3/V3 direction
+    uint8_t prune_ext_part_rect;
     // If true, skip HORZ_4B (VERT_4B) when HORZ_4A (VERT_4A) was searched and is not the best shape so far
     bool prune_part_4b_with_part_4a;
     // with prune_part_4b_with_part_4a: 4B is still searched if a fully searched 4A lost by less than this (per mille)

@@ -1093,6 +1093,7 @@ typedef struct macroblock {
     bool svt_txt_intra_idtx_off;
     bool    txt_skip_pixel_dist_calc_using_tx_dist;
     int     svt_txt_use_tx_result_cache_qidx_th;
+    bool    svt_txt_prune_tx_rd_eval_sec_tx_sse;
     int  svt_tcq_dead_zoning_q_th;
     bool    svt_cctx_enabled; // CctxControls.enabled: the CCTX type search runs only when set
     TxCache tx_result_cache; // superblock-scoped transform result cache, see tx_cache.h
