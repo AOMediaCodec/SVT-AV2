@@ -137,8 +137,13 @@ void av2_enc_calc_subpel_params_lbd(const MV *const src_mv, InterPredParams *con
                                     MACROBLOCKD *xd, int mi_x, int mi_y, int ref, int use_optflow_refinement,
                                     const struct buf_2d_lbd *pre_lbd, const uint8_t **pre,
                                     SubpelParams *subpel_params, int *src_stride) {
-    // No reference padding or scaled reference on the 8-bit path (av2_inter_lbd_supported())
-    assert(!inter_pred_params->use_ref_padding);
+    if (inter_pred_params->use_ref_padding) {
+        common_calc_subpel_params_and_extend_lbd(
+            src_mv, inter_pred_params, xd, mi_x, mi_y, ref, use_optflow_refinement, pre_lbd, pre, subpel_params,
+            src_stride);
+        return;
+    }
+    // No scaled reference on the 8-bit path (av2_inter_lbd_supported())
     assert(xd && !av2_is_scaled(inter_pred_params->scale_factors));
 
     // These are part of the function signature to use this function through a

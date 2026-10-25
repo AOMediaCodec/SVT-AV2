@@ -873,6 +873,61 @@ void av2_opfl_build_inter_predictor(
                                 xd, mi_x, mi_y, ref, mc_buf,
                                 calc_subpel_params_func);
 }
+
+void av2_opfl_build_inter_predictor_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd, int plane, const MB_MODE_INFO *mi,
+                                        int bw, int bh, int mi_x, int mi_y, InterPredParams *inter_pred_params,
+                                        CalcSubpelParamsLbdFunc calc_subpel_params_func, int ref, uint8_t *pred_dst,
+                                        const MV *const src_mv, int pu_width, int pu_height,
+                                        const struct buf_2d_lbd *pre_lbd) {
+    const int is_intrabc = is_intrabc_block(mi, xd->tree_type);
+    const int is_tip     = mi->ref_frame[0] == TIP_FRAME;
+    // No IntraBC or TIP on the 8-bit path (av2_inter_lbd_supported())
+    assert(!is_intrabc && !is_tip);
+
+    // Do references one at a time
+    const int                       is_compound = 0;
+    struct macroblockd_plane *const pd          = &xd->plane[plane];
+
+    const WarpedMotionParams *const wm         = &xd->global_motion[mi->ref_frame[ref]];
+    const WarpTypesAllowed          warp_types = {is_global_mv_block(mi, wm->wmtype), is_warp_mode(mi->motion_mode)};
+    const struct scale_factors *const sf       = xd->block_ref_scale_factors[ref];
+
+    const int ss_x      = pd->subsampling_x;
+    const int ss_y      = pd->subsampling_y;
+    const int row_start = (bw == 4) && ss_y ? -1 : 0;
+    const int col_start = (bh == 4) && ss_x ? -1 : 0;
+    const int pre_x     = (mi_x + MI_SIZE * col_start) >> ss_x;
+    const int pre_y     = (mi_y + MI_SIZE * row_start) >> ss_y;
+
+    const struct buf_2d *const pre_buf = &pd->pre[ref];
+
+    av2_init_inter_params(inter_pred_params,
+                          bw,
+                          bh,
+                          pre_y,
+                          pre_x,
+                          pd->subsampling_x,
+                          pd->subsampling_y,
+                          xd->bd,
+                          mi->use_intrabc[0],
+                          sf,
+                          pre_buf,
+                          BILINEAR);
+    inter_pred_params->original_pu_width  = pu_width;
+    inter_pred_params->original_pu_height = pu_height;
+
+    inter_pred_params->conv_params = get_conv_params_no_round(
+        0, plane, xd->tmp_conv_dst, MAX_SB_SIZE, is_compound, xd->bd);
+
+    av2_init_warp_params(inter_pred_params, &warp_types, ref, xd, mi);
+    if (inter_pred_params->mode == WARP_PRED)
+        return;
+
+    assert(mi->interinter_comp.type == COMPOUND_AVERAGE);
+    const MV mv_1_16th_pel = convert_mv_to_1_16th_pel(src_mv);
+    av2_build_one_inter_predictor_lbd(
+        pred_dst, bw, &mv_1_16th_pel, inter_pred_params, xd, mi_x, mi_y, ref, pre_lbd, calc_subpel_params_func);
+}
 //
 void av2_bicubic_grad_interpolation_highbd_c(const int16_t *pred_src,
                                              int16_t *x_grad, int16_t *y_grad,
@@ -1300,6 +1355,142 @@ void av2_get_optflow_based_mv(const AV2_COMMON *cm, MACROBLOCKD *xd, int plane,
         clamp(mv_refined[i * 2 + 1].as_mv.col + vx1[i], MV_1_16TH_PEL_MIN,
               MV_1_16TH_PEL_MAX);
   }
+}
+
+void av2_get_optflow_based_mv_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd, int plane, const MB_MODE_INFO *mbmi,
+                                  int_mv *mv_refined, int bw, int bh, int mi_x, int mi_y, int build_for_decode,
+                                  CalcSubpelParamsLbdFunc calc_subpel_params_func, int16_t *gx0, int16_t *gy0,
+                                  int16_t *gx1, int16_t *gy1, int *vx0, int *vy0, int *vx1, int *vy1, uint8_t *dst0,
+                                  uint8_t *dst1, int dst_stride, int do_pred, int use_4x4, MV *best_mv_ref,
+                                  int pu_width, int pu_height, const struct buf_2d_lbd pre_lbd[2]) {
+    const int target_prec = MV_REFINE_PREC_BITS;
+    const int n           = opfl_get_subblock_size(bw, bh, plane, use_4x4);
+    int       n_blocks    = (bw / n) * (bh / n);
+    // Convert output MV to 1/16th pel
+    assert(MV_REFINE_PREC_BITS >= 3);
+    const int mv_mult = 1 << (MV_REFINE_PREC_BITS - 3);
+    for (int mvi = 0; mvi < n_blocks; mvi++) {
+        mv_refined[mvi * 2].as_mv.row = clamp(
+            mv_refined[mvi * 2].as_mv.row * mv_mult, MV_1_16TH_PEL_MIN, MV_1_16TH_PEL_MAX);
+        mv_refined[mvi * 2].as_mv.col = clamp(
+            mv_refined[mvi * 2].as_mv.col * mv_mult, MV_1_16TH_PEL_MIN, MV_1_16TH_PEL_MAX);
+        mv_refined[mvi * 2 + 1].as_mv.row = clamp(
+            mv_refined[mvi * 2 + 1].as_mv.row * mv_mult, MV_1_16TH_PEL_MIN, MV_1_16TH_PEL_MAX);
+        mv_refined[mvi * 2 + 1].as_mv.col = clamp(
+            mv_refined[mvi * 2 + 1].as_mv.col * mv_mult, MV_1_16TH_PEL_MIN, MV_1_16TH_PEL_MAX);
+    }
+
+    // Obtain d0 and d1 (no TIP on the 8-bit path)
+    assert(mbmi->ref_frame[0] != TIP_FRAME);
+    const RefCntBuffer *const r0_buf = get_ref_frame_buf(cm, mbmi->ref_frame[0]);
+    const RefCntBuffer *const r1_buf = get_ref_frame_buf(cm, mbmi->ref_frame[1]);
+
+    int d0 = get_relative_dist(
+        &cm->seq_params.order_hint_info, cm->cur_frame->display_order_hint, r0_buf->display_order_hint);
+    int d1 = get_relative_dist(
+        &cm->seq_params.order_hint_info, cm->cur_frame->display_order_hint, r1_buf->display_order_hint);
+
+    if (d0 == 0 || d1 == 0) {
+        // Though OPFL is disabled when the distance from either of the reference
+        // frames is zero, the MV offset buffers are still used to update the
+        // mv_delta buffer. Hence, memset the MV offset buffers vx and vy to zero.
+        av2_zero_array(vx0, n_blocks);
+        av2_zero_array(vx1, n_blocks);
+        av2_zero_array(vy0, n_blocks);
+        av2_zero_array(vy1, n_blocks);
+        return;
+    }
+
+    reduce_temporal_dist(&d0, &d1);
+
+    if (do_pred) {
+        // Obrain P0 and P1
+        InterPredParams params0, params1;
+        av2_opfl_build_inter_predictor_lbd(cm,
+                                           xd,
+                                           plane,
+                                           mbmi,
+                                           bw,
+                                           bh,
+                                           mi_x,
+                                           mi_y,
+                                           &params0,
+                                           calc_subpel_params_func,
+                                           0,
+                                           dst0,
+                                           &best_mv_ref[0],
+                                           pu_width,
+                                           pu_height,
+                                           &pre_lbd[0]);
+        av2_opfl_build_inter_predictor_lbd(cm,
+                                           xd,
+                                           plane,
+                                           mbmi,
+                                           bw,
+                                           bh,
+                                           mi_x,
+                                           mi_y,
+                                           &params1,
+                                           calc_subpel_params_func,
+                                           1,
+                                           dst1,
+                                           &best_mv_ref[1],
+                                           pu_width,
+                                           pu_height,
+                                           &pre_lbd[1]);
+    }
+
+    int grad_prec_bits;
+
+    // Compute gradients of P0 and P1 with
+    // interpolation
+    (void)gx1;
+    (void)gy1;
+
+    // Compute tmp1 = P0 - P1 and gradients of tmp0 = d0 * P0 - d1 * P1
+    int16_t *const tmp0 = xd->opfl_tmp_bufs;
+    int16_t *const tmp1 = xd->opfl_tmp_bufs + MAX_SB_SQUARE;
+    av2_copy_pred_array_lbd(dst0, dst1, dst_stride, tmp0, tmp1, bw, bh, d0, d1, 0);
+    // Buffers gx0 and gy0 are used to store the
+    // gradients of tmp0
+    av2_compute_subpel_gradients_interp(tmp0, bw, bh, &grad_prec_bits, gx0, gy0);
+
+    n_blocks = av2_opfl_mv_refinement_nxn(tmp1,
+                                          bw,
+                                          gx0,
+                                          gy0,
+                                          bw,
+                                          bw,
+                                          bh,
+                                          n,
+                                          d0,
+                                          d1,
+                                          grad_prec_bits,
+                                          target_prec,
+                                          mi_x,
+                                          mi_y,
+                                          cm->mi_params.mi_cols,
+                                          cm->mi_params.mi_rows,
+                                          build_for_decode,
+                                          vx0,
+                                          vy0,
+                                          vx1,
+                                          vy1);
+
+    for (int i = 0; i < n_blocks; i++) {
+        vy0[i]                      = clamp(vy0[i], -OPFL_MV_DELTA_LIMIT, OPFL_MV_DELTA_LIMIT);
+        vx0[i]                      = clamp(vx0[i], -OPFL_MV_DELTA_LIMIT, OPFL_MV_DELTA_LIMIT);
+        vy1[i]                      = clamp(vy1[i], -OPFL_MV_DELTA_LIMIT, OPFL_MV_DELTA_LIMIT);
+        vx1[i]                      = clamp(vx1[i], -OPFL_MV_DELTA_LIMIT, OPFL_MV_DELTA_LIMIT);
+        mv_refined[i * 2].as_mv.row = clamp(
+            mv_refined[i * 2].as_mv.row + vy0[i], MV_1_16TH_PEL_MIN, MV_1_16TH_PEL_MAX);
+        mv_refined[i * 2].as_mv.col = clamp(
+            mv_refined[i * 2].as_mv.col + vx0[i], MV_1_16TH_PEL_MIN, MV_1_16TH_PEL_MAX);
+        mv_refined[i * 2 + 1].as_mv.row = clamp(
+            mv_refined[i * 2 + 1].as_mv.row + vy1[i], MV_1_16TH_PEL_MIN, MV_1_16TH_PEL_MAX);
+        mv_refined[i * 2 + 1].as_mv.col = clamp(
+            mv_refined[i * 2 + 1].as_mv.col + vx1[i], MV_1_16TH_PEL_MIN, MV_1_16TH_PEL_MAX);
+    }
 }
 //
 int is_out_of_frame_block(const InterPredParams *inter_pred_params,
@@ -1833,6 +2024,182 @@ void av2_opfl_rebuild_inter_predictor(
                          mi_x, mi_y, build_for_decode, cm, pu_width, plane, ref,
                          mc_buf, calc_subpel_params_func, use_4x4,
                          &subpel_params, mi, pu_height, mi_mv, use_sub_pad);
+}
+
+// 8-bit version of make_inter_pred_of_nxn(), with the same samples at bd = 8
+static void make_inter_pred_of_nxn_lbd(uint8_t *dst, int dst_stride, int_mv *const mv_refined,
+                                       InterPredParams *inter_pred_params, MACROBLOCKD *xd, int mi_x, int mi_y,
+                                       int build_for_decode, const AV2_COMMON *cm, int pu_width, int plane, int ref,
+                                       CalcSubpelParamsLbdFunc calc_subpel_params_func, int use_4x4,
+                                       SubpelParams *subpel_params, MB_MODE_INFO *mi, int pu_height,
+                                       const MV mi_mv[2], int use_sub_pad, const struct buf_2d_lbd *pre_lbd) {
+    int opfl_sub_bw = OF_BSIZE;
+    int opfl_sub_bh = OF_BSIZE;
+    opfl_subblock_size_plane(xd, plane, use_4x4, &opfl_sub_bw, &opfl_sub_bh);
+
+    int n_blocks = 0;
+    int bw       = inter_pred_params->orig_block_width;
+    int bh       = inter_pred_params->orig_block_height;
+    int sub_bw   = opfl_sub_bw;
+    int sub_bh   = opfl_sub_bh;
+    assert(bw % sub_bw == 0);
+    assert(bh % sub_bh == 0);
+    CONV_BUF_TYPE *orig_conv_dst    = inter_pred_params->conv_params.dst;
+    inter_pred_params->block_width  = sub_bw;
+    inter_pred_params->block_height = sub_bh;
+
+    MV             subblock_mv = {0, 0};
+    const uint8_t *pre;
+    int            src_stride = 0;
+
+    const int mi_row    = -xd->mb_to_top_edge >> MI_SUBPEL_SIZE_LOG2;
+    const int mi_col    = -xd->mb_to_left_edge >> MI_SUBPEL_SIZE_LOG2;
+    const int row_start = plane ? (mi->chroma_ref_info.mi_row_chroma_base - mi_row) : 0;
+    const int col_start = plane ? (mi->chroma_ref_info.mi_col_chroma_base - mi_col) : 0;
+
+    // Process whole nxn blocks.
+    for (int j = 0; j < bh; j += sub_bh) {
+        for (int i = 0; i < bw; i += sub_bw) {
+            ReferenceArea ref_area_opfl;
+            if (use_sub_pad && (plane || (sub_bh >= 8 && sub_bw >= 8))) {
+                av2_get_reference_area_with_padding_single(cm,
+                                                           xd,
+                                                           plane,
+                                                           mi,
+                                                           mi_mv[ref],
+                                                           sub_bw,
+                                                           sub_bh,
+                                                           mi_x + (i << inter_pred_params->subsampling_x),
+                                                           mi_y + (j << inter_pred_params->subsampling_y),
+                                                           &ref_area_opfl.pad_block,
+                                                           pu_width,
+                                                           pu_height,
+                                                           ref,
+                                                           0);
+                ref_area_opfl.paded_ref_buf_stride = REF_BUFFER_WIDTH;
+                inter_pred_params->use_ref_padding = 1;
+                inter_pred_params->ref_area        = &ref_area_opfl;
+            }
+            const int x = mi_x + MI_SIZE * col_start + i * (1 << inter_pred_params->subsampling_x);
+            const int y = mi_y + MI_SIZE * row_start + j * (1 << inter_pred_params->subsampling_y);
+            if (is_subblock_outside(x, y, cm->mi_params.mi_cols, cm->mi_params.mi_rows, build_for_decode)) {
+                n_blocks++;
+                dst += sub_bw;
+                inter_pred_params->conv_params.dst += sub_bw;
+                inter_pred_params->pix_col += sub_bw;
+                continue;
+            }
+            if (bw == 4 && bh == 4 && sub_bw == 4 && sub_bh == 4 && inter_pred_params->subsampling_x &&
+                inter_pred_params->subsampling_y) {
+                // In 420, a 8x8 luma block (consisting of 4 4x4 subblocks with refined MVs stored in
+                // mv_refined[i*2+ref] with i=0,1,2,3) has a 4x4 colocated chroma. This 4x4 chroma block would reuse
+                // the top-left luma refined MV (i=0) of its 8x8 colocated luma region without any latency issue in
+                // hardware implementation.
+                subblock_mv = mv_refined[ref].as_mv;
+            } else if (bw == 4 && bh == 8 && sub_bw == 4 && sub_bh == 4 && inter_pred_params->subsampling_x &&
+                       !inter_pred_params->subsampling_y) {
+                // In 422, a 8x8 luma block (consisting of 4 4x4 subblocks with refined MVs stored in
+                // mv_refined[i*2+ref] with i=0,1,2,3) has a 4x8 colocated chroma that consists of two 4x4 chroma
+                // subblocks. Each 4x4 chroma would reuse the left luma refined MV (i=0 or 2) of its 8x4 colocated
+                // luma region without any latency issue in hardware implementation.
+                const int sub_idx = n_blocks * 2;
+                subblock_mv       = mv_refined[sub_idx * 2 + ref].as_mv;
+            } else {
+                subblock_mv = mv_refined[n_blocks * 2 + ref].as_mv;
+            }
+
+            calc_subpel_params_func(
+                &subblock_mv, inter_pred_params, xd, mi_x + i, mi_y + j, ref, 1, pre_lbd, &pre, subpel_params,
+                &src_stride);
+
+            int use_bacp = 0;
+            assert(inter_pred_params->mask_comp.type == COMPOUND_AVERAGE);
+            assert(inter_pred_params->comp_mode == UNIFORM_COMP);
+            int           stored_do_average = inter_pred_params->conv_params.do_average;
+            InterCompMode stored_comp_mode  = inter_pred_params->comp_mode;
+            uint8_t      *stored_seg_mask   = inter_pred_params->mask_comp.seg_mask;
+
+            if (inter_pred_params->border_data.enable_bacp) {
+                inter_pred_params->border_data.bacp_block_data[n_blocks * 2 + ref].x0 = subpel_params->x0;
+                inter_pred_params->border_data.bacp_block_data[n_blocks * 2 + ref].x1 = subpel_params->x1;
+                inter_pred_params->border_data.bacp_block_data[n_blocks * 2 + ref].y0 = subpel_params->y0;
+                inter_pred_params->border_data.bacp_block_data[n_blocks * 2 + ref].y1 = subpel_params->y1;
+                if (ref == 1) {
+                    use_bacp = is_out_of_frame_block(inter_pred_params,
+                                                     inter_pred_params->ref_frame_buf.width,
+                                                     inter_pred_params->ref_frame_buf.height,
+                                                     n_blocks);
+
+                    if (use_bacp && inter_pred_params->mask_comp.type == COMPOUND_AVERAGE) {
+                        inter_pred_params->conv_params.do_average = 0;
+                        inter_pred_params->comp_mode              = MASK_COMP;
+                        inter_pred_params->mask_comp.seg_mask     = xd->seg_mask;
+                    }
+                }
+            }
+
+            assert(IMPLIES(ref == 0, !use_bacp));
+            if (use_bacp) {
+                assert(inter_pred_params->comp_mode == MASK_COMP);
+                make_masked_inter_predictor_lbd(
+                    pre, src_stride, dst, dst_stride, inter_pred_params, subpel_params, use_bacp, n_blocks);
+
+            } else {
+                av2_make_inter_predictor_lbd(pre, src_stride, dst, dst_stride, inter_pred_params, subpel_params);
+            }
+
+            // Restored to original
+            // inter_pred_params
+            if (use_bacp && inter_pred_params->mask_comp.type == COMPOUND_AVERAGE) {
+                inter_pred_params->conv_params.do_average = stored_do_average;
+                inter_pred_params->comp_mode              = stored_comp_mode;
+                inter_pred_params->mask_comp.seg_mask     = stored_seg_mask;
+            }
+            n_blocks++;
+            dst += sub_bw;
+            inter_pred_params->conv_params.dst += sub_bw;
+            inter_pred_params->pix_col += sub_bw;
+        }
+        dst -= bw;
+        inter_pred_params->conv_params.dst -= bw;
+        inter_pred_params->pix_col -= bw;
+
+        dst += sub_bh * dst_stride;
+        inter_pred_params->conv_params.dst += sub_bh * inter_pred_params->conv_params.dst_stride;
+        inter_pred_params->pix_row += sub_bh;
+    }
+
+    inter_pred_params->conv_params.dst = orig_conv_dst;
+}
+
+void av2_opfl_rebuild_inter_predictor_lbd(uint8_t *dst, int dst_stride, int plane, int_mv *const mv_refined,
+                                          InterPredParams *inter_pred_params, MACROBLOCKD *xd, int mi_x, int mi_y,
+                                          int build_for_decode, const AV2_COMMON *cm, int pu_width, int ref,
+                                          CalcSubpelParamsLbdFunc calc_subpel_params_func, int use_4x4,
+                                          MB_MODE_INFO *mi, int pu_height, const MV mi_mv[2], int use_sub_pad,
+                                          const struct buf_2d_lbd *pre_lbd) {
+    SubpelParams subpel_params;
+
+    make_inter_pred_of_nxn_lbd(dst,
+                               dst_stride,
+                               mv_refined,
+                               inter_pred_params,
+                               xd,
+                               mi_x,
+                               mi_y,
+                               build_for_decode,
+                               cm,
+                               pu_width,
+                               plane,
+                               ref,
+                               calc_subpel_params_func,
+                               use_4x4,
+                               &subpel_params,
+                               mi,
+                               pu_height,
+                               mi_mv,
+                               use_sub_pad,
+                               pre_lbd);
 }
 
 void av2_build_one_inter_predictor(
@@ -2568,6 +2935,49 @@ void refinemv_highbd_pad_mc_border_c(const uint16_t *src, int src_stride,
     if (y0 > ref_y0 && y0 < ref_y1) ref_row += src_stride;
   } while (--b_h);
 }
+
+// 8-bit version of refinemv_highbd_pad_mc_border_c()
+static void refinemv_pad_mc_border_lbd(const uint8_t *src, int src_stride, uint8_t *dst, int dst_stride, int x0,
+                                       int y0, int b_w, int b_h, const ReferenceArea *ref_area) {
+    const int ref_x0 = ref_area->pad_block.x0;
+    const int ref_y0 = ref_area->pad_block.y0;
+    const int ref_x1 = ref_area->pad_block.x1;
+    const int ref_y1 = ref_area->pad_block.y1;
+
+    // Get a pointer to the start of the real
+    // data for this row.
+    const uint8_t *ref_row = src - x0 - y0 * src_stride;
+
+    if (y0 >= ref_area->pad_block.y1)
+        ref_row += (ref_area->pad_block.y1 - 1) * src_stride;
+    else if (y0 >= ref_area->pad_block.y0)
+        ref_row += y0 * src_stride;
+    else
+        ref_row += ref_area->pad_block.y0 * src_stride;
+
+    int left = x0 < ref_x0 ? ref_x0 - x0 : 0;
+    if (left > b_w)
+        left = b_w;
+    int right = (x0 + b_w > ref_x1) ? (x0 + b_w - ref_x1) : 0;
+    if (right > b_w)
+        right = b_w;
+    const int copy = b_w - left - right;
+
+    do {
+        if (left)
+            memset(dst, ref_row[ref_area->pad_block.x0], left);
+        if (copy)
+            memcpy(dst + left, ref_row + x0 + left, copy);
+        if (right)
+            memset(dst + left + copy, ref_row[ref_area->pad_block.x1 - 1], right);
+
+        dst += dst_stride;
+        ++y0;
+
+        if (y0 > ref_y0 && y0 < ref_y1)
+            ref_row += src_stride;
+    } while (--b_h);
+}
 //
 // // check if padding is required during motion
 // // compensation return 1 means reference pixel
@@ -2652,6 +3062,29 @@ static void refinemv_extend_mc_border(
            y_pad * (AVM_INTERP_EXTEND - 1) * paded_ref_buf_stride +
            x_pad * (AVM_INTERP_EXTEND - 1);
   }
+}
+
+// 8-bit version of refinemv_extend_mc_border(): the padded block goes to paded_ref_buf, from the 8-bit reference
+static void refinemv_extend_mc_border_lbd(const struct scale_factors *const sf, struct buf_2d *const pre_buf,
+                                          const struct buf_2d_lbd *pre_lbd, MV32 scaled_mv, PadBlock block,
+                                          int subpel_x_mv, int subpel_y_mv, int do_warp, int is_intrabc,
+                                          uint8_t *paded_ref_buf, int paded_ref_buf_stride, const uint8_t **pre,
+                                          int *src_stride, const ReferenceArea *ref_area) {
+    int x_pad = 0, y_pad = 0;
+    if (update_extend_mc_border_params(
+            sf, pre_buf, scaled_mv, &block, subpel_x_mv, subpel_y_mv, do_warp, is_intrabc, &x_pad, &y_pad, ref_area)) {
+        // Get reference block pointer.
+        const uint8_t *const buf_ptr    = pre_lbd->buf0 + block.y0 * pre_lbd->stride + block.x0;
+        int                  buf_stride = pre_lbd->stride;
+        const int            b_w        = block.x1 - block.x0;
+        const int            b_h        = block.y1 - block.y0;
+
+        refinemv_pad_mc_border_lbd(
+            buf_ptr, buf_stride, paded_ref_buf, paded_ref_buf_stride, block.x0, block.y0, b_w, b_h, ref_area);
+        *src_stride = paded_ref_buf_stride;
+        *pre        = paded_ref_buf + y_pad * (AVM_INTERP_EXTEND - 1) * paded_ref_buf_stride +
+            x_pad * (AVM_INTERP_EXTEND - 1);
+    }
 }
 
 void dec_calc_subpel_params(const MV *const src_mv,
@@ -2772,6 +3205,63 @@ void dec_calc_subpel_params(const MV *const src_mv,
   }
 }
 
+// 8-bit version of dec_calc_subpel_params() for an unscaled reference: *pre points into the 8-bit reference pre_lbd
+static void dec_calc_subpel_params_lbd(const MV *const src_mv, InterPredParams *const inter_pred_params,
+                                       const MACROBLOCKD *const xd, int mi_x, int mi_y,
+                                       const struct buf_2d_lbd *pre_lbd, const uint8_t **pre,
+                                       SubpelParams *subpel_params, int *src_stride, PadBlock *block,
+                                       int use_optflow_refinement, MV32 *scaled_mv, int *subpel_x_mv,
+                                       int *subpel_y_mv) {
+    (void)mi_x;
+    (void)mi_y;
+    // No scaled reference on the 8-bit path (av2_inter_lbd_supported())
+    assert(!av2_is_scaled(inter_pred_params->scale_factors));
+
+    const int bw = inter_pred_params->original_pu_width;
+    const int bh = inter_pred_params->original_pu_height;
+    // Get block position in current frame.
+    int pos_x = inter_pred_params->pix_col << SUBPEL_BITS;
+    int pos_y = inter_pred_params->pix_row << SUBPEL_BITS;
+
+    const MV mv_q4 = clamp_mv_to_umv_border_sb(xd,
+                                               src_mv,
+                                               bw,
+                                               bh,
+                                               use_optflow_refinement,
+                                               inter_pred_params->subsampling_x,
+                                               inter_pred_params->subsampling_y);
+    subpel_params->xs = subpel_params->ys = SCALE_SUBPEL_SHIFTS;
+    subpel_params->subpel_x               = (mv_q4.col & SUBPEL_MASK) << SCALE_EXTRA_BITS;
+    subpel_params->subpel_y               = (mv_q4.row & SUBPEL_MASK) << SCALE_EXTRA_BITS;
+
+    // Get reference block top left
+    // coordinate.
+    pos_x += mv_q4.col;
+    pos_y += mv_q4.row;
+    block->x0 = pos_x >> SUBPEL_BITS;
+    block->y0 = pos_y >> SUBPEL_BITS;
+
+    // Get reference block bottom right
+    // coordinate.
+    block->x1 = (pos_x >> SUBPEL_BITS) + (inter_pred_params->block_width - 1) + 1;
+    block->y1 = (pos_y >> SUBPEL_BITS) + (inter_pred_params->block_height - 1) + 1;
+
+    scaled_mv->row = mv_q4.row;
+    scaled_mv->col = mv_q4.col;
+    *subpel_x_mv   = scaled_mv->col & SUBPEL_MASK;
+    *subpel_y_mv   = scaled_mv->row & SUBPEL_MASK;
+
+    *pre        = pre_lbd->buf0 + block->y0 * pre_lbd->stride + block->x0;
+    *src_stride = pre_lbd->stride;
+
+    if (inter_pred_params->border_data.enable_bacp) {
+        subpel_params->x0 = block->x0;
+        subpel_params->x1 = block->x1;
+        subpel_params->y0 = block->y0;
+        subpel_params->y1 = block->y1;
+    }
+}
+
 void common_calc_subpel_params_and_extend(
     const MV *const src_mv, InterPredParams *const inter_pred_params,
     MACROBLOCKD *const xd, int mi_x, int mi_y, int ref,
@@ -2797,6 +3287,49 @@ void common_calc_subpel_params_and_extend(
       inter_pred_params->mode == WARP_PRED, inter_pred_params->is_intrabc,
       &inter_pred_params->ref_area->paded_ref_buf[0], paded_ref_buf_stride, pre,
       src_stride, inter_pred_params->ref_area);
+}
+
+void common_calc_subpel_params_and_extend_lbd(const MV *const src_mv, InterPredParams *const inter_pred_params,
+                                              MACROBLOCKD *const xd, int mi_x, int mi_y, int ref,
+                                              int use_optflow_refinement, const struct buf_2d_lbd *pre_lbd,
+                                              const uint8_t **pre, SubpelParams *subpel_params, int *src_stride) {
+    (void)ref;
+
+    PadBlock block;
+    MV32     scaled_mv;
+    int      subpel_x_mv, subpel_y_mv;
+    assert(inter_pred_params->use_ref_padding);
+    dec_calc_subpel_params_lbd(src_mv,
+                               inter_pred_params,
+                               xd,
+                               mi_x,
+                               mi_y,
+                               pre_lbd,
+                               pre,
+                               subpel_params,
+                               src_stride,
+                               &block,
+                               use_optflow_refinement,
+                               &scaled_mv,
+                               &subpel_x_mv,
+                               &subpel_y_mv);
+
+    // The 8-bit padded block uses the storage of the 16-bit one (paded_ref_buf has room for twice its samples)
+    const int paded_ref_buf_stride = inter_pred_params->ref_area->paded_ref_buf_stride;
+    refinemv_extend_mc_border_lbd(inter_pred_params->scale_factors,
+                                  &inter_pred_params->ref_frame_buf,
+                                  pre_lbd,
+                                  scaled_mv,
+                                  block,
+                                  subpel_x_mv,
+                                  subpel_y_mv,
+                                  inter_pred_params->mode == WARP_PRED,
+                                  inter_pred_params->is_intrabc,
+                                  (uint8_t *)&inter_pred_params->ref_area->paded_ref_buf[0],
+                                  paded_ref_buf_stride,
+                                  pre,
+                                  src_stride,
+                                  inter_pred_params->ref_area);
 }
 
 static void get_ref_area_info(const MV *const src_mv,
@@ -4040,8 +4573,7 @@ int av2_inter_lbd_supported(const AV2_COMMON *cm, MACROBLOCKD *xd) {
     if (is_intrabc_block(mi, xd->tree_type) || is_tip_ref_frame(mi->ref_frame[0])) {
         return 0;
     }
-    if (mi->motion_mode != SIMPLE_TRANSLATION || is_interintra_pred(mi) || mi->bawp_flag[0] || mi->refinemv_flag ||
-        is_optflow_refinement_enabled(cm, xd, mi, AVM_PLANE_Y, 0)) {
+    if (mi->motion_mode != SIMPLE_TRANSLATION || is_interintra_pred(mi) || mi->bawp_flag[0] || mi->refinemv_flag) {
         return 0;
     }
     // Filters with taps > 8 are only for encoder side use
@@ -4064,9 +4596,11 @@ int av2_inter_lbd_supported(const AV2_COMMON *cm, MACROBLOCKD *xd) {
 // 8-bit version of build_inter_predictors_8x8_and_bigger() for the blocks av2_inter_lbd_supported() accepts (no TIP,
 // refinemv, optical flow, BAWP or warp: the plain per-reference prediction), with the same samples at bd = 8
 static void build_inter_predictors_8x8_and_bigger_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd, int plane,
-                                                      MB_MODE_INFO *mi, int bw, int bh, int mi_x, int mi_y,
-                                                      MV mi_mv[2], CalcSubpelParamsLbdFunc calc_subpel_params_func,
+                                                      MB_MODE_INFO *mi, int build_for_decode, int bw, int bh,
+                                                      int mi_x, int mi_y, MV mi_mv[2],
+                                                      CalcSubpelParamsLbdFunc calc_subpel_params_func,
                                                       uint8_t *dst, int dst_stride, int pu_width, int pu_height,
+                                                      int_mv *mv_refined, int *opfl_vxy_bufs,
                                                       const struct buf_2d_lbd pre_lbd[2]) {
     // In case of chroma, even for 4xN and Nx4 blocks, single prediction is used.
     int singleref_for_compound = plane && has_second_ref(mi) &&
@@ -4074,7 +4608,7 @@ static void build_inter_predictors_8x8_and_bigger_lbd(const AV2_COMMON *cm, MACR
     const int is_compound = !singleref_for_compound && has_second_ref(mi);
     assert(!is_intrabc_block(mi, xd->tree_type));
     assert(!is_tip_ref_frame(mi->ref_frame[0]) && !mi->refinemv_flag);
-    assert(!is_optflow_refinement_enabled(cm, xd, mi, plane, 0) && !mi->bawp_flag[0]);
+    assert(!mi->bawp_flag[0]);
     struct macroblockd_plane *const pd = &xd->plane[plane];
 
     const int mi_row    = -xd->mb_to_top_edge >> MI_SUBPEL_SIZE_LOG2;
@@ -4083,6 +4617,82 @@ static void build_inter_predictors_8x8_and_bigger_lbd(const AV2_COMMON *cm, MACR
     int       col_start = plane ? (mi->chroma_ref_info.mi_col_chroma_base - mi_col) : 0;
     const int pre_x     = (mi_x + MI_SIZE * col_start) >> pd->subsampling_x;
     const int pre_y     = (mi_y + MI_SIZE * row_start) >> pd->subsampling_y;
+
+    MV  best_mv_ref[2]         = {mi_mv[0], mi_mv[1]};
+    int use_optflow_refinement = is_optflow_refinement_enabled(cm, xd, mi, plane, 0);
+    int use_4x4                = 1;
+    assert(IMPLIES(use_optflow_refinement, cm->features.opfl_refine_type != REFINE_NONE));
+
+    // Optical flow refinement with masked comp types or with non-sharp
+    // interpolation filter should only exist in REFINE_ALL.
+    assert(IMPLIES(use_optflow_refinement && mi->interinter_comp.type != COMPOUND_AVERAGE,
+                   cm->features.opfl_refine_type == REFINE_ALL));
+    // In REFINE_ALL mode, refinement should be used whenever applicable
+    assert(IMPLIES(cm->features.opfl_refine_type == REFINE_ALL && opfl_allowed_cur_pred_mode(cm, xd, mi),
+                   use_optflow_refinement));
+    assert(IMPLIES(use_optflow_refinement, !is_thin_4xn_nx4_block(mi->sb_type[xd->tree_type == CHROMA_PART])));
+
+    if (use_optflow_refinement && plane == 0) {
+        // Pointers to hold optical flow MV
+        // offsets.
+        int *vx0 = opfl_vxy_bufs;
+        int *vx1 = opfl_vxy_bufs + (N_OF_OFFSETS * 1);
+        int *vy0 = opfl_vxy_bufs + (N_OF_OFFSETS * 2);
+        int *vy1 = opfl_vxy_bufs + (N_OF_OFFSETS * 3);
+
+        // Allocate gradient and dst buffers
+        const int n        = opfl_get_subblock_size(bw, bh, plane, use_4x4);
+        const int n_blocks = (bw / n) * (bh / n);
+        int16_t  *gx0      = xd->opfl_gxy_bufs;
+        int16_t  *gx1      = xd->opfl_gxy_bufs + (MAX_SB_SQUARE * 1);
+        int16_t  *gy0      = xd->opfl_gxy_bufs + (MAX_SB_SQUARE * 2);
+        int16_t  *gy1      = xd->opfl_gxy_bufs + (MAX_SB_SQUARE * 3);
+
+        // Initialize refined mv
+        const MV mv0 = best_mv_ref[0];
+        const MV mv1 = best_mv_ref[1];
+        // Refine MV using optical flow. The final
+        // output MV will be in 1/16 precision. The 8-bit P0 and P1 use the storage of the 16-bit ones.
+        uint8_t *dst0 = (uint8_t *)xd->opfl_dst_bufs;
+        uint8_t *dst1 = dst0 + MAX_SB_SQUARE;
+
+        for (int mvi = 0; mvi < n_blocks; mvi++) {
+            mv_refined[mvi * 2].as_mv     = mv0;
+            mv_refined[mvi * 2 + 1].as_mv = mv1;
+        }
+        av2_get_optflow_based_mv_lbd(cm,
+                                     xd,
+                                     plane,
+                                     mi,
+                                     mv_refined,
+                                     bw,
+                                     bh,
+                                     mi_x,
+                                     mi_y,
+                                     build_for_decode,
+                                     calc_subpel_params_func,
+                                     gx0,
+                                     gy0,
+                                     gx1,
+                                     gy1,
+                                     vx0,
+                                     vy0,
+                                     vx1,
+                                     vy1,
+                                     dst0,
+                                     dst1,
+                                     bw,
+                                     1 /* do_pred */,
+                                     use_4x4,
+                                     best_mv_ref,
+                                     pu_width,
+                                     pu_height,
+                                     pre_lbd);
+    }
+
+    int opfl_sub_bw = OF_BSIZE;
+    int opfl_sub_bh = OF_BSIZE;
+    opfl_subblock_size_plane(xd, plane, use_4x4, &opfl_sub_bw, &opfl_sub_bh);
 
     BacpBlockData bacp_block_data[2 * N_OF_OFFSETS];
     uint8_t       use_bacp = use_border_aware_compound(cm, xd, mi) && mi->cwp_idx == CWP_EQUAL &&
@@ -4143,6 +4753,33 @@ static void build_inter_predictors_8x8_and_bigger_lbd(const AV2_COMMON *cm, MACR
             }
         }
 
+        if (use_optflow_refinement) {
+            inter_pred_params.interp_filter_params[0] = av2_get_interp_filter_params_with_block_size(
+                mi->interp_fltr, opfl_sub_bw);
+            inter_pred_params.interp_filter_params[1] = av2_get_interp_filter_params_with_block_size(
+                mi->interp_fltr, opfl_sub_bh);
+            av2_opfl_rebuild_inter_predictor_lbd(dst,
+                                                 dst_stride,
+                                                 plane,
+                                                 mv_refined,
+                                                 &inter_pred_params,
+                                                 xd,
+                                                 mi_x,
+                                                 mi_y,
+                                                 build_for_decode,
+                                                 cm,
+                                                 pu_width,
+                                                 ref,
+                                                 calc_subpel_params_func,
+                                                 use_4x4,
+                                                 mi,
+                                                 pu_height,
+                                                 mi_mv,
+                                                 1,
+                                                 &pre_lbd[ref]);
+            continue;
+        }
+
         const MV mv_1_16th_pel = convert_mv_to_1_16th_pel(&mv);
         av2_build_one_inter_predictor_lbd(dst,
                                           dst_stride,
@@ -4161,13 +4798,36 @@ void av2_build_inter_predictors_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd, int p
                                     int bh, int mi_x, int mi_y, uint8_t *dst, int dst_stride,
                                     const struct buf_2d_lbd pre_lbd[2],
                                     CalcSubpelParamsLbdFunc calc_subpel_params_func) {
-    // xd->mv_refined is only used by TIP and optical flow, neither on the 8-bit path
     assert(av2_inter_lbd_supported(cm, xd));
+    // xd->mv_refined is 2 * N_OF_OFFSETS int_mv = 8192 bytes, sized for a whole
+    // 256x256 superblock's optical-flow subblock grid. It is a large memset
+    // in the encoder. Only memeset it when necessary (no TIP on the 8-bit path).
+    if (plane == AVM_PLANE_Y) {
+        if (is_optflow_refinement_enabled(cm, xd, mi, AVM_PLANE_Y, 0)) {
+            memset(xd->mv_refined, 0, 2 * N_OF_OFFSETS * sizeof(int_mv));
+        }
+    }
     assert(!is_sub8x8_inter(cm, xd, mi, plane, is_intrabc_block(mi, xd->tree_type)));
     // build_inter_predictors_8x8_and_bigger_facade() without its TIP branch
     MV mv[2] = {mi->mv[0].as_mv, mi->mv[1].as_mv};
-    build_inter_predictors_8x8_and_bigger_lbd(
-        cm, xd, plane, mi, bw, bh, mi_x, mi_y, mv, calc_subpel_params_func, dst, dst_stride, bw, bh, pre_lbd);
+    build_inter_predictors_8x8_and_bigger_lbd(cm,
+                                              xd,
+                                              plane,
+                                              mi,
+                                              0 /* build_for_decode */,
+                                              bw,
+                                              bh,
+                                              mi_x,
+                                              mi_y,
+                                              mv,
+                                              calc_subpel_params_func,
+                                              dst,
+                                              dst_stride,
+                                              bw,
+                                              bh,
+                                              xd->mv_refined,
+                                              xd->opfl_vxy_bufs,
+                                              pre_lbd);
 }
 
   void av2_setup_dst_planes(struct macroblockd_plane *planes,

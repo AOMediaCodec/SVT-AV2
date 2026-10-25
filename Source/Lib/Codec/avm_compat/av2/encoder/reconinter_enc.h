@@ -37,7 +37,7 @@ void av2_enc_build_inter_predictor(const AV2_COMMON *cm, MACROBLOCKD *xd,
 // the same samples at bd = 8: the prediction goes to dst, from the 8-bit references pre_lbd[]
 void av2_enc_build_inter_predictor_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd, int mi_row, int mi_col,
                                        uint8_t *dst, int dst_stride, const struct buf_2d_lbd pre_lbd[2]);
-// 8-bit version of av2_enc_calc_subpel_params() without reference padding or scaled references
+// 8-bit version of av2_enc_calc_subpel_params() for unscaled references
 void av2_enc_calc_subpel_params_lbd(const MV *const src_mv, InterPredParams *const inter_pred_params,
                                     MACROBLOCKD *xd, int mi_x, int mi_y, int ref, int use_optflow_refinement,
                                     const struct buf_2d_lbd *pre_lbd, const uint8_t **pre,
