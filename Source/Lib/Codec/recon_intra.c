@@ -2380,8 +2380,6 @@ static void av2_build_intra_predictors_lbd_default(
     const IbpWeightsType ibp_weights[][IBP_WEIGHT_SIZE][DIR_MODES_0_90],
     uint8_t *top_neigh_array, uint8_t *left_neigh_array) {
   MB_MODE_INFO *const mbmi = xd->mi[0];
-  // No DIP on the 8-bit path (av2_intra_lbd_supported())
-  assert(!(mbmi->use_intra_dip && plane == PLANE_TYPE_Y));
   int i;
 
   DECLARE_ALIGNED(16, uint8_t, left_data_1st[NUM_INTRA_NEIGHBOUR_PIXELS]);
@@ -2409,6 +2407,7 @@ static void av2_build_intra_predictors_lbd_default(
       use_ref ? ref - 1 : left_neigh_array + 1; /* left col */
 
   const int is_dr_mode = av2_is_directional_mode(mode);
+  const int use_intra_dip = mbmi->use_intra_dip && plane == PLANE_TYPE_Y;
   int base = 128;
   // Both arrays, directional modes only: the SIMD predictors also read left in discarded lanes
   if (is_dr_mode) {
@@ -2444,6 +2443,10 @@ static void av2_build_intra_predictors_lbd_default(
     }
   }
 
+  if (use_intra_dip) {
+    need_left = need_above = need_above_left = 1;
+  }
+
   assert(n_top_px >= 0);
   assert(n_topright_px >= -1);
   assert(n_left_px >= 0);
@@ -2466,6 +2469,10 @@ static void av2_build_intra_predictors_lbd_default(
   // NEED_LEFT
   if (need_left) {
     int num_left_pixels_needed = txhpx + (n_bottomleft_px >= 0 ? txwpx : 3);
+    if (use_intra_dip) {
+      // DIP mode requires left edge + 1/4 tx height for overhang feature.
+      num_left_pixels_needed = txhpx + (txhpx >> 2);
+    }
     i = 0;
     if (n_left_px > 0) {
       for (; i < n_left_px; i++) {
@@ -2491,6 +2498,10 @@ static void av2_build_intra_predictors_lbd_default(
   // NEED_ABOVE
   if (need_above) {
     int num_top_pixels_needed = txwpx + (n_topright_px >= 0 ? txhpx : 0);
+    if (use_intra_dip) {
+      // DIP mode requires above line + 1/4 tx width for overhang feature.
+      num_top_pixels_needed = txwpx + (txwpx >> 2);
+    }
     if (n_top_px > 0) {
       memcpy(above_row_1st, above_ref_1st, n_top_px * sizeof(above_ref_1st[0]));
       i = n_top_px;
@@ -2522,6 +2533,17 @@ static void av2_build_intra_predictors_lbd_default(
     } else {
       above_row_1st[-1] = left_col_1st[-1] = base;
     }
+  }
+
+  if (use_intra_dip) {
+    av2_intra_dip_predictor_lbd(mbmi->intra_dip_mode, dst, dst_stride,
+                                above_row_1st, left_col_1st, tx_size
+#if CONFIG_DIP_EXT_PRUNING
+                                ,
+                                mbmi->intra_dip_features
+#endif  // CONFIG_DIP_EXT_PRUNING
+    );
+    return;
   }
 
   if (is_dr_mode) {
@@ -2833,11 +2855,12 @@ static void get_intra_edge_info(const AV2_COMMON *cm, const MACROBLOCKD *xd,
 
 int av2_intra_lbd_supported(const MACROBLOCKD *xd) {
   const MB_MODE_INFO *const mbmi = xd->mi[0];
-  if (is_inter_block(mbmi, xd->tree_type) || mbmi->use_intra_dip) {
+  if (is_inter_block(mbmi, xd->tree_type) ||
+      (mbmi->use_intra_dip && mbmi->mrl_index)) {
     return 0;
   }
   // All the other luma modes: the non-directional ones, the directional ones
-  // (with IBP, with MRL) and the palettes
+  // (with IBP, with MRL), DIP and the palettes
   return 1;
 }
 
