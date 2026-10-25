@@ -800,6 +800,19 @@ int get_refinemv_sad(uint16_t *src1, uint16_t *src2, int stride, int width,
                      int height, int bd) {
   return get_highbd_sad_ds(src1, stride, src2, stride, bd, width, height);
 }
+
+// 8-bit version of get_highbd_sad_ds() at bd = 8
+static unsigned int get_sad_ds_lbd(const uint8_t *src_ptr, int source_stride, const uint8_t *ref_ptr, int ref_stride,
+                                   int bw, int bh) {
+    assert((bw == 8 || bw == 12 || bw == 16 || bw == 20) && (bh == 8 || bh == 12 || bh == 16 || bh == 20));
+    assert(!(bw == 8 && bh > 16) && !(bh == 8 && bw > 16));
+    return avm_sad_ds_lbd(src_ptr, source_stride, ref_ptr, ref_stride, bw, bh);
+}
+
+// 8-bit version of get_refinemv_sad()
+int get_refinemv_sad_lbd(uint8_t *src1, uint8_t *src2, int stride, int width, int height) {
+    return get_sad_ds_lbd(src1, stride, src2, stride, width, height);
+}
 //
 // // Restrict MV delta. This restriction would reduce complexity in hardware.
 #define OPFL_MV_DELTA_LIMIT (1 << MV_REFINE_PREC_BITS)

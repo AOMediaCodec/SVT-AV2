@@ -481,6 +481,11 @@ unsigned int avm_highbd_sad20x20_ds_avx2(const uint16_t* src_ptr, int src_stride
                                          int ref_stride);
 RTCD_EXTERN unsigned int (*avm_highbd_sad20x20_ds)(const uint16_t* src_ptr, int src_stride, const uint16_t* ref_ptr,
                                                    int ref_stride);
+// 8-bit version of the avm_highbd_sad<W>x<H>_ds() kernels (the refinemv search SAD, every other row)
+unsigned int avm_sad_ds_lbd_c(const uint8_t* a, int a_stride, const uint8_t* b, int b_stride, int width, int height);
+unsigned int avm_sad_ds_lbd_avx2(const uint8_t* a, int a_stride, const uint8_t* b, int b_stride, int width, int height);
+RTCD_EXTERN unsigned int (*avm_sad_ds_lbd)(const uint8_t* a, int a_stride, const uint8_t* b, int b_stride, int width,
+                                           int height);
 
 uint64_t    avm_sum_squares_2d_i16_sse2(const int16_t* src, int src_stride, int width, int height);
 uint64_t    avm_sum_squares_2d_i16_avx2(const int16_t* src, int src_stride, int width, int height);

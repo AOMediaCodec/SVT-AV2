@@ -51,6 +51,21 @@ static INLINE unsigned int highbd_sad_ds(const uint16_t* a, int a_stride, const 
     return sad;
 }
 
+// 8-bit version of highbd_sad_ds() (every other row), for the refinemv search sizes
+unsigned int avm_sad_ds_lbd_c(const uint8_t* a, int a_stride, const uint8_t* b, int b_stride, int width, int height) {
+    int          y, x;
+    unsigned int sad = 0;
+    for (y = 0; y < height; y += 2) {
+        for (x = 0; x < width; x++) {
+            sad += abs(a[x] - b[x]);
+        }
+
+        a += a_stride << 1;
+        b += b_stride << 1;
+    }
+    return sad;
+}
+
 #define highbd_sadMxN(m, n)                                                         \
     unsigned int avm_highbd_sad##m##x##n##_c(                                       \
         const uint16_t* src, int src_stride, const uint16_t* ref, int ref_stride) { \
