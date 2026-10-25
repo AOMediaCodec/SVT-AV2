@@ -12,6 +12,7 @@
 #include <immintrin.h>
 #include "definitions.h"
 #include "common_dsp_rtcd.h"
+#include "aom_dsp_rtcd.h"
 #include "convolve.h"
 #include "convolve_avx2.h"
 #include "inter_prediction.h"
