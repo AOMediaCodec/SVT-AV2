@@ -847,6 +847,140 @@ void av2_highbd_warp_affine_c(const int32_t *mat, const uint16_t *ref,
   }
 }
 
+// 8-bit version of av2_highbd_warp_affine_c()
+void av2_warp_affine_lbd_c(const int32_t *mat, const uint8_t *ref,
+                           int width, int height, int stride, uint8_t *pred,
+                           int p_col, int p_row, int p_width, int p_height,
+                           int p_stride, int subsampling_x, int subsampling_y,
+                           ConvolveParams *conv_params, int16_t alpha,
+                           int16_t beta, int16_t gamma, int16_t delta) {
+  const int bd = 8;
+  const int left_limit = 0;
+  const int right_limit = width - 1;
+  const int top_limit = 0;
+  const int bottom_limit = height - 1;
+  int32_t tmp[15 * 8];
+  const int reduce_bits_horiz = conv_params->round_0;
+  const int reduce_bits_vert = conv_params->is_compound
+                                   ? conv_params->round_1
+                                   : 2 * FILTER_BITS - reduce_bits_horiz;
+  const int max_bits_horiz = bd + FILTER_BITS + 1 - reduce_bits_horiz;
+  const int offset_bits_horiz = bd + FILTER_BITS - 1;
+  const int offset_bits_vert = bd + 2 * FILTER_BITS - reduce_bits_horiz;
+  const int round_bits =
+      2 * FILTER_BITS - conv_params->round_0 - conv_params->round_1;
+  const int offset_bits = bd + 2 * FILTER_BITS - conv_params->round_0;
+  const int use_wtd_comp_avg = is_uneven_wtd_comp_avg(conv_params);
+  (void)max_bits_horiz;
+  assert(IMPLIES(conv_params->is_compound, conv_params->dst != NULL));
+
+  // Check that, even with 12-bit input, the intermediate values will fit
+  // into an unsigned 16-bit intermediate array.
+  assert(bd + FILTER_BITS + 2 - conv_params->round_0 <= 16);
+  const int taps = 8;
+  const int taps_half = taps >> 1;
+
+  for (int i = p_row; i < p_row + p_height; i += 8) {
+    for (int j = p_col; j < p_col + p_width; j += 8) {
+      // Calculate the center of this 8x8 block,
+      // project to luma coordinates (if in a subsampled chroma plane),
+      // apply the affine transformation,
+      // then convert back to the original coordinates (if necessary)
+      const int32_t src_x = (j + 4) << subsampling_x;
+      const int32_t src_y = (i + 4) << subsampling_y;
+      const int64_t dst_x =
+          (int64_t)mat[2] * src_x + (int64_t)mat[3] * src_y + (int64_t)mat[0];
+      const int64_t dst_y =
+          (int64_t)mat[4] * src_x + (int64_t)mat[5] * src_y + (int64_t)mat[1];
+      const int64_t x4 = dst_x >> subsampling_x;
+      const int64_t y4 = dst_y >> subsampling_y;
+
+      const int32_t ix4 = (int32_t)(x4 >> WARPEDMODEL_PREC_BITS);
+      int32_t sx4 = x4 & ((1 << WARPEDMODEL_PREC_BITS) - 1);
+      const int32_t iy4 = (int32_t)(y4 >> WARPEDMODEL_PREC_BITS);
+      int32_t sy4 = y4 & ((1 << WARPEDMODEL_PREC_BITS) - 1);
+
+      sx4 += alpha * (-4) + beta * (-4);
+      sy4 += gamma * (-4) + delta * (-4);
+
+      sx4 &= ~((1 << WARP_PARAM_REDUCE_BITS) - 1);
+      sy4 &= ~((1 << WARP_PARAM_REDUCE_BITS) - 1);
+
+      // Horizontal filter
+      for (int k = -7; k < 8; ++k) {
+        const int iy = clamp(iy4 + k, top_limit, bottom_limit);
+
+        int sx = sx4 + beta * (k + 4);
+        for (int l = -4; l < 4; ++l) {
+          int ix = ix4 + l - (taps_half - 1);
+          const int offs = ROUND_POWER_OF_TWO(sx, WARPEDDIFF_PREC_BITS) +
+                           3 * WARPEDPIXEL_PREC_SHIFTS;
+          assert(offs >= 0 && offs <= WARPEDPIXEL_PREC_SHIFTS * 7);
+          const int16_t *coeffs = av2_warped_filter[offs];
+          int32_t sum = 1 << offset_bits_horiz;
+          for (int m = 0; m < taps; ++m) {
+            const int sample_x = clamp(ix + m, left_limit, right_limit);
+            sum += ref[iy * stride + sample_x] * coeffs[m];
+          }
+          sum = ROUND_POWER_OF_TWO(sum, reduce_bits_horiz);
+          assert(0 <= sum && sum < (1 << max_bits_horiz));
+          tmp[(k + 7) * 8 + (l + 4)] = sum;
+          sx += alpha;
+        }
+      }
+
+      // Vertical filter
+      for (int k = -4; k < AVMMIN(4, p_row + p_height - i - 4); ++k) {
+        int sy = sy4 + delta * (k + 4);
+        for (int l = -4; l < AVMMIN(4, p_col + p_width - j - 4); ++l) {
+          const int offs = ROUND_POWER_OF_TWO(sy, WARPEDDIFF_PREC_BITS) +
+                           3 * WARPEDPIXEL_PREC_SHIFTS;
+          assert(offs >= 0 && offs <= WARPEDPIXEL_PREC_SHIFTS * 7);
+          const int16_t *coeffs = av2_warped_filter[offs];
+
+          int32_t sum = 1 << offset_bits_vert;
+          for (int m = 0; m < taps; ++m) {
+            sum += tmp[(k + m + 4) * 8 + (l + 4)] * coeffs[m];
+          }
+
+          if (conv_params->is_compound) {
+            CONV_BUF_TYPE *p =
+                &conv_params
+                     ->dst[(i - p_row + k + 4) * conv_params->dst_stride +
+                           (j - p_col + l + 4)];
+            sum = ROUND_POWER_OF_TWO(sum, reduce_bits_vert);
+            if (conv_params->do_average) {
+              uint8_t *dst8 =
+                  &pred[(i - p_row + k + 4) * p_stride + (j - p_col + l + 4)];
+              int32_t tmp32 = *p;
+              if (use_wtd_comp_avg) {
+                tmp32 = tmp32 * conv_params->fwd_offset +
+                        sum * conv_params->bck_offset;
+                tmp32 = tmp32 >> DIST_PRECISION_BITS;
+              } else {
+                tmp32 += sum;
+                tmp32 = tmp32 >> 1;
+              }
+              tmp32 = tmp32 - (1 << (offset_bits - conv_params->round_1)) -
+                      (1 << (offset_bits - conv_params->round_1 - 1));
+              *dst8 = clip_pixel(ROUND_POWER_OF_TWO(tmp32, round_bits));
+            } else {
+              *p = sum;
+            }
+          } else {
+            uint8_t *p =
+                &pred[(i - p_row + k + 4) * p_stride + (j - p_col + l + 4)];
+            sum = ROUND_POWER_OF_TWO(sum, reduce_bits_vert);
+            assert(0 <= sum && sum < (1 << (bd + 2)));
+            *p = clip_pixel(sum - (1 << (bd - 1)) - (1 << bd));
+          }
+          sy += gamma;
+        }
+      }
+    }
+  }
+}
+
 /* Extended-range warp filter, used for strong warps where the regular
    affine filter (av2_highbd_warp_affine) is not usable.
 
@@ -996,6 +1130,143 @@ void av2_ext_highbd_warp_affine_c(const int32_t *mat, const uint16_t *ref,
             sum = ROUND_POWER_OF_TWO(sum, reduce_bits_vert);
             assert(0 <= sum && sum < (1 << (bd + 2)));
             *p = clip_pixel_highbd(sum - (1 << (bd - 1)) - (1 << bd), bd);
+          }
+        }
+      }
+    }
+  }
+}
+
+// 8-bit version of av2_ext_highbd_warp_affine_c()
+void av2_ext_warp_affine_lbd_c(const int32_t *mat, const uint8_t *ref,
+                               int width, int height, int stride,
+                               uint8_t *pred, int p_col, int p_row,
+                               int p_width, int p_height, int p_stride,
+                               int subsampling_x, int subsampling_y,
+                               ConvolveParams *conv_params,
+                               int use_warp_bd_box, PadBlock *warp_bd_box) {
+  const int bd = 8;
+  int32_t im_block[(4 + EXT_WARP_TAPS - 1) * 4];
+  const int reduce_bits_horiz = conv_params->round_0;
+  const int reduce_bits_vert = conv_params->is_compound
+                                   ? conv_params->round_1
+                                   : 2 * FILTER_BITS - reduce_bits_horiz;
+  const int max_bits_horiz = bd + FILTER_BITS + 1 - reduce_bits_horiz;
+  const int offset_bits_horiz = bd + FILTER_BITS - 1;
+  const int offset_bits_vert = bd + 2 * FILTER_BITS - reduce_bits_horiz;
+  const int round_bits =
+      2 * FILTER_BITS - conv_params->round_0 - conv_params->round_1;
+  const int offset_bits = bd + 2 * FILTER_BITS - conv_params->round_0;
+  const int use_wtd_comp_avg = is_uneven_wtd_comp_avg(conv_params);
+  (void)max_bits_horiz;
+  assert(IMPLIES(conv_params->is_compound, conv_params->dst != NULL));
+
+  // Check that, even with 12-bit input, the intermediate values will fit
+  // into an unsigned 16-bit intermediate array.
+  assert(bd + FILTER_BITS + 2 - conv_params->round_0 <= 16);
+  const int taps = EXT_WARP_TAPS;
+  const int taps_half = taps >> 1;
+
+  int left_limit = 0;
+  int right_limit = width - 1;
+  int top_limit = 0;
+  int bottom_limit = height - 1;
+  int warp_bd_box_mem_stride = MAX_WARP_BD_SIZE;
+  int box_idx, x_loc, y_loc;
+
+  for (int i = p_row; i < p_row + p_height; i += 4) {
+    for (int j = p_col; j < p_col + p_width; j += 4) {
+      if (use_warp_bd_box) {
+        x_loc = j - p_col;
+        y_loc = i - p_row;
+        box_idx = (x_loc >> 3) + (y_loc >> 3) * warp_bd_box_mem_stride;
+        left_limit = warp_bd_box[box_idx].x0;
+        right_limit = warp_bd_box[box_idx].x1 - 1;
+        top_limit = warp_bd_box[box_idx].y0;
+        bottom_limit = warp_bd_box[box_idx].y1 - 1;
+      }
+      // Calculate the center of this 4x4 block,
+      // project to luma coordinates (if in a subsampled chroma plane),
+      // apply the affine transformation,
+      // then convert back to the original coordinates (if necessary)
+      const int32_t src_x = (j + 2) << subsampling_x;
+      const int32_t src_y = (i + 2) << subsampling_y;
+      const int64_t dst_x =
+          (int64_t)mat[2] * src_x + (int64_t)mat[3] * src_y + (int64_t)mat[0];
+      const int64_t dst_y =
+          (int64_t)mat[4] * src_x + (int64_t)mat[5] * src_y + (int64_t)mat[1];
+      const int64_t x4 = dst_x >> subsampling_x;
+      const int64_t y4 = dst_y >> subsampling_y;
+
+      const int32_t ix4 = (int32_t)(x4 >> WARPEDMODEL_PREC_BITS);
+      int32_t sx4 = x4 & ((1 << WARPEDMODEL_PREC_BITS) - 1);
+      const int32_t iy4 = (int32_t)(y4 >> WARPEDMODEL_PREC_BITS);
+      int32_t sy4 = y4 & ((1 << WARPEDMODEL_PREC_BITS) - 1);
+
+      // Horizontal Filter
+      const int offs_x = ROUND_POWER_OF_TWO(sx4, EXT_WARP_ROUND_BITS);
+      assert(offs_x >= 0 && offs_x <= EXT_WARP_PHASES);
+      const int16_t *coeffs_x = av2_ext_warped_filter[offs_x];
+
+      for (int k = -(taps_half + 1); k < taps_half + 2; ++k) {
+        const int iy = clamp(iy4 + k, top_limit, bottom_limit);
+
+        for (int l = -2; l < 2; ++l) {
+          int ix = ix4 + l - (taps_half - 1);
+
+          int32_t sum = 1 << offset_bits_horiz;
+          for (int m = 0; m < taps; ++m) {
+            const int sample_x = clamp(ix + m, left_limit, right_limit);
+            sum += ref[iy * stride + sample_x] * coeffs_x[m];
+          }
+          sum = ROUND_POWER_OF_TWO(sum, reduce_bits_horiz);
+          assert(0 <= sum && sum < (1 << max_bits_horiz));
+          im_block[(k + (taps_half + 1)) * 4 + (l + 2)] = sum;
+        }
+      }
+
+      // Vertical filter
+      const int offs_y = ROUND_POWER_OF_TWO(sy4, WARPEDDIFF_PREC_BITS);
+      assert(offs_y >= 0 && offs_y <= WARPEDPIXEL_PREC_SHIFTS);
+      const int16_t *coeffs_y = av2_ext_warped_filter[offs_y];
+
+      for (int k = -2; k < AVMMIN(2, p_row + p_height - i - 2); ++k) {
+        for (int l = -2; l < AVMMIN(2, p_col + p_width - j - 2); ++l) {
+          int32_t sum = 1 << offset_bits_vert;
+          for (int m = 0; m < taps; ++m) {
+            sum += im_block[(k + m + 2) * 4 + (l + 2)] * coeffs_y[m];
+          }
+
+          if (conv_params->is_compound) {
+            CONV_BUF_TYPE *p =
+                &conv_params
+                     ->dst[(i - p_row + k + 2) * conv_params->dst_stride +
+                           (j - p_col + l + 2)];
+            sum = ROUND_POWER_OF_TWO(sum, reduce_bits_vert);
+            if (conv_params->do_average) {
+              uint8_t *dst8 =
+                  &pred[(i - p_row + k + 2) * p_stride + (j - p_col + l + 2)];
+              int32_t tmp32 = *p;
+              if (use_wtd_comp_avg) {
+                tmp32 = tmp32 * conv_params->fwd_offset +
+                        sum * conv_params->bck_offset;
+                tmp32 = tmp32 >> DIST_PRECISION_BITS;
+              } else {
+                tmp32 += sum;
+                tmp32 = tmp32 >> 1;
+              }
+              tmp32 = tmp32 - (1 << (offset_bits - conv_params->round_1)) -
+                      (1 << (offset_bits - conv_params->round_1 - 1));
+              *dst8 = clip_pixel(ROUND_POWER_OF_TWO(tmp32, round_bits));
+            } else {
+              *p = sum;
+            }
+          } else {
+            uint8_t *p =
+                &pred[(i - p_row + k + 2) * p_stride + (j - p_col + l + 2)];
+            sum = ROUND_POWER_OF_TWO(sum, reduce_bits_vert);
+            assert(0 <= sum && sum < (1 << (bd + 2)));
+            *p = clip_pixel(sum - (1 << (bd - 1)) - (1 << bd));
           }
         }
       }
@@ -1218,6 +1489,46 @@ void av2_highbd_warp_plane(WarpedMotionParams *wm, const uint16_t *const ref,
                            p_width, p_height, p_stride, subsampling_x,
                            subsampling_y, bd, conv_params, alpha, beta, gamma,
                            delta);
+  }
+}
+
+// 8-bit version of av2_highbd_warp_plane(). As there, references are not scaled (sf is unused)
+void av2_warp_plane_lbd(WarpedMotionParams *wm, const uint8_t *const ref,
+                        int width, int height, int stride,
+                        uint8_t *const pred, int p_col, int p_row,
+                        int p_width, int p_height, int p_stride,
+                        int subsampling_x, int subsampling_y,
+                        ConvolveParams *conv_params,
+                        const struct scale_factors *sf, int use_warp_bd_box,
+                        PadBlock *warp_bd_box) {
+  const int is_scaled = 0;//sf ? av2_is_scaled(sf) : 0;
+  (void)sf;
+  assert(wm->wmtype <= AFFINE);
+  if (wm->wmtype == ROTZOOM) {
+    wm->wmmat[5] = wm->wmmat[2];
+    wm->wmmat[4] = -wm->wmmat[3];
+  }
+  const int32_t *const mat = wm->wmmat;
+  const int16_t alpha = wm->alpha;
+  const int16_t beta = wm->beta;
+  const int16_t gamma = wm->gamma;
+  const int16_t delta = wm->delta;
+
+  assert(IMPLIES(!is_scaled,
+                 wm->use_affine_filter ==
+                     is_affine_shear_allowed(alpha, beta, gamma, delta)));
+
+  if (!wm->use_affine_filter || p_width < 8 || p_height < 8 || is_scaled) {
+    WarpedMotionParams wm_scaled = *wm;
+    av2_ext_warp_affine_lbd(&wm_scaled.wmmat[0], ref, width, height,
+                            stride, pred, p_col, p_row, p_width, p_height,
+                            p_stride, subsampling_x, subsampling_y,
+                            conv_params, use_warp_bd_box, warp_bd_box);
+  } else {
+    av2_warp_affine_lbd(mat, ref, width, height, stride, pred, p_col, p_row,
+                        p_width, p_height, p_stride, subsampling_x,
+                        subsampling_y, conv_params, alpha, beta, gamma,
+                        delta);
   }
 }
 

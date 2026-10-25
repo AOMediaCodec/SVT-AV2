@@ -217,6 +217,16 @@ void av2_warp_plane(WarpedMotionParams *wm, int bd, const uint16_t *ref,
                     ,
                     int use_warp_bd_box, PadBlock *warp_bd_box);
 
+// 8-bit version of av2_highbd_warp_plane() (av2_build_inter_predictors_lbd())
+void av2_warp_plane_lbd(WarpedMotionParams *wm, const uint8_t *const ref,
+                        int width, int height, int stride,
+                        uint8_t *const pred, int p_col, int p_row,
+                        int p_width, int p_height, int p_stride,
+                        int subsampling_x, int subsampling_y,
+                        ConvolveParams *conv_params,
+                        const struct scale_factors *sf, int use_warp_bd_box,
+                        PadBlock *warp_bd_box);
+
 void av2_find_projection(int np, const int *pts1, const int *pts2,
                           BLOCK_SIZE bsize, MV mv, WarpedMotionParams *wm_params,
                           int mi_row, int mi_col, const struct scale_factors *sf
