@@ -42,7 +42,10 @@
 // skips nothing when !build_for_decode.
 //
 // The common code calls the memo through the TipUnit* function pointers (see
-// reconinter.h) from build_inter_predictors_8x8_and_bigger_facade().
+// reconinter.h) from build_inter_predictors_8x8_and_bigger_facade() and its
+// 8-bit version. An 8-bit and a 16-bit build of a unit share one entry: at
+// bd = 8 they give the same outputs, and the entry records the format of its
+// samples so that a restore converts them.
 //
 // Build with -DTIPMEMO_VERIFY=1 to rebuild on every hit, compare all outputs
 // with the stored ones, and abort on the first mismatch.
@@ -66,6 +69,7 @@ typedef char tipmemo_unit_is_one_opfl_subblock[OF_BSIZE == 8 ? 1 : -1];
 // Internal to the memo: common code passes these fields individually.
 typedef struct {
   uint16_t *dst;
+  uint8_t *dst8;  // 8-bit builds (av2_build_inter_predictors_lbd()) instead of dst
   int dst_stride;
   int w, h;  // unit size in this plane
   // Written by luma builds only.
@@ -101,6 +105,7 @@ typedef struct {
   int_mv mv_refined[2];
   REFINEMV_SUBMB_INFO refinemv_subinfo[4];  // 2x2 MI units
   int opfl_vxy[4];
+  int lbd;  // pred[] holds the 8-bit samples of an 8-bit build, rows packed
 } TipMemoEntry;
 
 typedef struct {
@@ -109,7 +114,7 @@ typedef struct {
   uint8_t order[TIPMEMO_WAYS];  // entry indices, most recently used first
 } TipMemoSlot;
 
-// About 7.9 MiB (3 planes x 1024 slots x 8 ways x 336 B), one per encoding
+// About 8.1 MiB (3 planes x 1024 slots x 8 ways x 344 B), one per encoding
 // thread, allocated at its first superblock of a frame that uses TIP.
 struct TipUnitMemo {
   TipUnitHooks hooks;  // the hooks set in MACROBLOCKD::svt_tip_unit_hooks
@@ -257,9 +262,21 @@ static TipMemoEntry *tip_memo_lookup(TipUnitMemo *memo, const MACROBLOCKD *xd,
 // Copies the stored outputs of a unit build to where the build writes them.
 static void tip_memo_restore(const TipMemoEntry *e, const TipUnitDst *d,
                              int plane) {
-  for (int i = 0; i < d->h; ++i)
-    memcpy(d->dst + i * d->dst_stride, e->pred + i * d->w,
-           d->w * sizeof(*d->dst));
+  const uint8_t *const pred8 = (const uint8_t *)e->pred;
+  for (int i = 0; i < d->h; ++i) {
+    if (d->dst8 && e->lbd) {
+      memcpy(d->dst8 + i * d->dst_stride, pred8 + i * d->w, d->w);
+    } else if (d->dst8) {
+      for (int j = 0; j < d->w; ++j)
+        d->dst8[i * d->dst_stride + j] = (uint8_t)e->pred[i * d->w + j];
+    } else if (e->lbd) {
+      for (int j = 0; j < d->w; ++j)
+        d->dst[i * d->dst_stride + j] = pred8[i * d->w + j];
+    } else {
+      memcpy(d->dst + i * d->dst_stride, e->pred + i * d->w,
+             d->w * sizeof(*d->dst));
+    }
+  }
   if (plane != AVM_PLANE_Y) return;
   d->mv_refined[0] = e->mv_refined[0];
   d->mv_refined[1] = e->mv_refined[1];
@@ -273,11 +290,15 @@ static void tip_memo_restore(const TipMemoEntry *e, const TipUnitDst *d,
 // Aborts unless the outputs of a unit build equal the stored ones.
 static void tip_memo_check(const TipMemoEntry *e, const TipUnitDst *d,
                            int plane) {
+  const uint8_t *const pred8 = (const uint8_t *)e->pred;
   int bad = 0;
   for (int i = 0; i < d->h; ++i)
-    if (memcmp(d->dst + i * d->dst_stride, e->pred + i * d->w,
-               d->w * sizeof(*d->dst)))
-      bad |= 1;
+    for (int j = 0; j < d->w; ++j) {
+      const int got = d->dst8 ? d->dst8[i * d->dst_stride + j]
+                              : d->dst[i * d->dst_stride + j];
+      const int stored = e->lbd ? pred8[i * d->w + j] : e->pred[i * d->w + j];
+      if (got != stored) bad |= 1;
+    }
   if (plane == AVM_PLANE_Y) {
     if (memcmp(d->mv_refined, e->mv_refined, sizeof(e->mv_refined))) bad |= 2;
     if (memcmp(&d->refinemv_subinfo[0], &e->refinemv_subinfo[0],
@@ -309,9 +330,14 @@ static void tip_memo_save(TipMemoEntry *e, int hit, const TipUnitDst *d,
 #else
   (void)hit;
 #endif
-  for (int i = 0; i < d->h; ++i)
-    memcpy(e->pred + i * d->w, d->dst + i * d->dst_stride,
-           d->w * sizeof(*d->dst));
+  e->lbd = d->dst8 != NULL;
+  for (int i = 0; i < d->h; ++i) {
+    if (d->dst8)
+      memcpy((uint8_t *)e->pred + i * d->w, d->dst8 + i * d->dst_stride, d->w);
+    else
+      memcpy(e->pred + i * d->w, d->dst + i * d->dst_stride,
+             d->w * sizeof(*d->dst));
+  }
   if (plane != AVM_PLANE_Y) return;
   e->mv_refined[0] = d->mv_refined[0];
   e->mv_refined[1] = d->mv_refined[1];
@@ -341,8 +367,32 @@ static int tip_memo_lookup_unit(void *ctx, const MACROBLOCKD *xd, int plane,
                                 REFINEMV_SUBMB_INFO *refinemv_subinfo,
                                 int *opfl_vxy) {
   TipUnitMemo *const memo = (TipUnitMemo *)ctx;
-  const TipUnitDst d = { dst,        dst_stride,       unit_w,  unit_h,
-                         mv_refined, refinemv_subinfo, opfl_vxy };
+  const TipUnitDst d = { dst,    NULL,       dst_stride,       unit_w,
+                         unit_h, mv_refined, refinemv_subinfo, opfl_vxy };
+  memo->dst = d;
+  memo->cur = tip_memo_lookup(memo, xd, plane, x, y, tip_mv, pu_width,
+                              pu_height, &memo->cur_hit);
+#if !TIPMEMO_VERIFY
+  if (memo->cur_hit) {
+    tip_memo_restore(memo->cur, &memo->dst, plane);
+    return 1;
+  }
+#endif
+  return 0;
+}
+
+// 8-bit version of tip_memo_lookup_unit()
+static int tip_memo_lookup_unit_lbd(void *ctx, const MACROBLOCKD *xd,
+                                    int plane, int x, int y,
+                                    const MV tip_mv[2], int pu_width,
+                                    int pu_height, uint8_t *dst,
+                                    int dst_stride, int unit_w, int unit_h,
+                                    int_mv *mv_refined,
+                                    REFINEMV_SUBMB_INFO *refinemv_subinfo,
+                                    int *opfl_vxy) {
+  TipUnitMemo *const memo = (TipUnitMemo *)ctx;
+  const TipUnitDst d = { NULL,   dst,        dst_stride,       unit_w,
+                         unit_h, mv_refined, refinemv_subinfo, opfl_vxy };
   memo->dst = d;
   memo->cur = tip_memo_lookup(memo, xd, plane, x, y, tip_mv, pu_width,
                               pu_height, &memo->cur_hit);
@@ -382,8 +432,11 @@ const TipUnitHooks *av2_tip_memo_sb_begin(const AV2_COMMON *cm,
   TipUnitMemo *const m = *memo;
   if (m == NULL) return NULL;
   if (m->hooks.ctx == NULL) {
-    const TipUnitHooks hooks = { m, tip_memo_begin, tip_memo_lookup_unit,
-                                 tip_memo_store };
+    const TipUnitHooks hooks = { m,
+                                 tip_memo_begin,
+                                 tip_memo_lookup_unit,
+                                 tip_memo_store,
+                                 tip_memo_lookup_unit_lbd };
     m->hooks = hooks;
   }
   if (++m->gen == 0) {
