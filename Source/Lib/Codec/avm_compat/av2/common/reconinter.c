@@ -166,18 +166,37 @@ void av2_make_inter_predictor(const uint16_t *src, int src_stride,
 
 void av2_make_inter_predictor_lbd(const uint8_t *src, int src_stride, uint8_t *dst, int dst_stride,
                                   InterPredParams *inter_pred_params, const SubpelParams *subpel_params) {
-    // No warp or IntraBC on the 8-bit path (av2_inter_lbd_supported())
-    assert(inter_pred_params->mode == TRANSLATION_PRED);
+    // No IntraBC on the 8-bit path (av2_inter_lbd_supported())
     assert(!inter_pred_params->is_intrabc);
-    inter_predictor_lbd(src,
-                        src_stride,
-                        dst,
-                        dst_stride,
-                        subpel_params,
-                        inter_pred_params->block_width,
-                        inter_pred_params->block_height,
-                        &inter_pred_params->conv_params,
-                        inter_pred_params->interp_filter_params);
+    if (inter_pred_params->mode == WARP_PRED) {
+        av2_warp_plane_lbd(&inter_pred_params->warp_params,
+                           inter_pred_params->ref_frame_buf_lbd->buf0,
+                           inter_pred_params->ref_frame_buf.width,
+                           inter_pred_params->ref_frame_buf.height,
+                           inter_pred_params->ref_frame_buf_lbd->stride,
+                           dst,
+                           inter_pred_params->pix_col,
+                           inter_pred_params->pix_row,
+                           inter_pred_params->block_width,
+                           inter_pred_params->block_height,
+                           dst_stride,
+                           inter_pred_params->subsampling_x,
+                           inter_pred_params->subsampling_y,
+                           &inter_pred_params->conv_params,
+                           inter_pred_params->scale_factors,
+                           inter_pred_params->use_warp_bd_box,
+                           inter_pred_params->warp_bd_box);
+    } else if (inter_pred_params->mode == TRANSLATION_PRED) {
+        inter_predictor_lbd(src,
+                            src_stride,
+                            dst,
+                            dst_stride,
+                            subpel_params,
+                            inter_pred_params->block_width,
+                            inter_pred_params->block_height,
+                            &inter_pred_params->conv_params,
+                            inter_pred_params->interp_filter_params);
+    }
 }
 
 /* clang-format off */
@@ -2277,6 +2296,7 @@ void av2_build_one_inter_predictor_lbd(uint8_t *dst, int dst_stride, const MV *c
     SubpelParams   subpel_params;
     const uint8_t *src;
     int            src_stride;
+    inter_pred_params->ref_frame_buf_lbd = pre_lbd;
     calc_subpel_params_func(src_mv,
                             inter_pred_params,
                             xd,
@@ -5206,7 +5226,7 @@ int av2_inter_lbd_supported(const AV2_COMMON *cm, MACROBLOCKD *xd) {
     if (is_intrabc_block(mi, xd->tree_type)) {
         return 0;
     }
-    if (mi->motion_mode != SIMPLE_TRANSLATION || is_interintra_pred(mi) || mi->bawp_flag[0]) {
+    if (mi->motion_mode == INTERINTRA || is_interintra_pred(mi) || mi->bawp_flag[0]) {
         return 0;
     }
     // Filters with taps > 8 are only for encoder side use
@@ -5228,15 +5248,15 @@ int av2_inter_lbd_supported(const AV2_COMMON *cm, MACROBLOCKD *xd) {
     }
     for (int ref = 0; ref < 1 + is_compound; ++ref) {
         const struct scale_factors *sf = xd->block_ref_scale_factors[ref];
-        if (is_global_mv_block(mi, xd->global_motion[mi->ref_frame[ref]].wmtype) || (sf && av2_is_scaled(sf))) {
+        if (sf && av2_is_scaled(sf)) {
             return 0;
         }
     }
     return 1;
 }
 
-// 8-bit version of build_inter_predictors_8x8_and_bigger() for the blocks av2_inter_lbd_supported() accepts (no TIP,
-// refinemv, optical flow, BAWP or warp: the plain per-reference prediction), with the same samples at bd = 8
+// 8-bit version of build_inter_predictors_8x8_and_bigger() for the blocks av2_inter_lbd_supported() accepts, with the
+// same samples at bd = 8
 static void build_inter_predictors_8x8_and_bigger_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd, int plane,
                                                       MB_MODE_INFO *mi, int build_for_decode, int bw, int bh,
                                                       int mi_x, int mi_y, MV mi_mv[2],
@@ -5253,7 +5273,7 @@ static void build_inter_predictors_8x8_and_bigger_lbd(const AV2_COMMON *cm, MACR
     const int    tip_ref_frame = is_tip_ref_frame(mi->ref_frame[0]);
     const int    is_compound   = (!singleref_for_compound && has_second_ref(mi)) ||
         (tip_ref_frame && tip_weight != TIP_SINGLE_WTD);
-    // No IntraBC, BAWP or warp on the 8-bit path (av2_inter_lbd_supported())
+    // No IntraBC or BAWP on the 8-bit path (av2_inter_lbd_supported())
     assert(!is_intrabc_block(mi, xd->tree_type));
     assert(!mi->bawp_flag[0]);
     struct macroblockd_plane *const pd   = &xd->plane[plane];
@@ -5484,6 +5504,7 @@ static void build_inter_predictors_8x8_and_bigger_lbd(const AV2_COMMON *cm, MACR
             !av2_is_scaled(cm->tip_ref.ref_scale_factor[0]) && !av2_is_scaled(cm->tip_ref.ref_scale_factor[1])
               : use_border_aware_compound(cm, xd, mi) && mi->cwp_idx == CWP_EQUAL && cm->features.enable_imp_msk_bld;
 
+    PadBlock warp_bd_box_mem[MAX_WARP_BD_SQ];
     assert(IMPLIES(singleref_for_compound, !is_compound));
     for (int ref = 0; ref < 1 + is_compound; ++ref) {
         const struct scale_factors *const sf = tip_ref_frame ? cm->tip_ref.ref_scale_factor[ref]
@@ -5519,8 +5540,49 @@ static void build_inter_predictors_8x8_and_bigger_lbd(const AV2_COMMON *cm, MACR
             ref, plane, xd->tmp_conv_dst, MAX_SB_SIZE, is_compound, xd->bd);
 
         av2_init_warp_params(&inter_pred_params, &warp_types, ref, xd, mi);
-        // No global or local warp on the 8-bit path, the mode stays TRANSLATION_PRED
-        assert(inter_pred_params.mode == TRANSLATION_PRED);
+        assert(IMPLIES(inter_pred_params.mode == WARP_PRED && av2_is_scaled(inter_pred_params.scale_factors),
+                       !inter_pred_params.warp_params.use_affine_filter));
+        if (inter_pred_params.mode == WARP_PRED &&
+            (!inter_pred_params.warp_params.use_affine_filter || av2_is_scaled(inter_pred_params.scale_factors) ||
+             (comp_bw < 8 || comp_bh < 8))) {
+            inter_pred_params.use_warp_bd_box = 1;
+            inter_pred_params.warp_bd_box     = &warp_bd_box_mem[0];
+
+            int warp_bd_box_mem_stride = MAX_WARP_BD_SIZE;
+            for (int sub_mi_y = pre_y; sub_mi_y < pre_y + pu_height; sub_mi_y += 4) {
+                for (int sub_mi_x = pre_x; sub_mi_x < pre_x + pu_width; sub_mi_x += 4) {
+                    int x_loc        = sub_mi_x - pre_x;
+                    int y_loc        = sub_mi_y - pre_y;
+                    int block_width  = AVMMIN(8, comp_bw);
+                    int block_height = AVMMIN(8, comp_bh);
+                    if ((x_loc & 7) == 0 && (y_loc & 7) == 0) {
+                        const int_mv warp_mv = get_int_warp_mv_for_fb(xd,
+                                                                      &inter_pred_params.warp_params,
+                                                                      block_width << pd->subsampling_x,
+                                                                      block_height << pd->subsampling_y,
+                                                                      sub_mi_x << pd->subsampling_x >> MI_SIZE_LOG2,
+                                                                      sub_mi_y << pd->subsampling_y >> MI_SIZE_LOG2);
+                        av2_get_reference_area_with_padding_single(
+                            cm,
+                            xd,
+                            plane,
+                            mi,
+                            warp_mv.as_mv,
+                            block_width,
+                            block_height,
+                            (sub_mi_x << pd->subsampling_x),
+                            (sub_mi_y << pd->subsampling_y),
+                            &inter_pred_params.warp_bd_box[(x_loc >> 3) + (y_loc >> 3) * warp_bd_box_mem_stride],
+                            pu_width,
+                            pu_height,
+                            ref,
+                            1);
+                    } else {
+                        continue;
+                    }
+                }
+            }
+        }
 
         if (is_compound) {
             inter_pred_params.sb_type   = tip_ref_frame ? get_tip_bsize_from_bw_bh(bw, bh) : mi->sb_type[PLANE_TYPE_Y];
