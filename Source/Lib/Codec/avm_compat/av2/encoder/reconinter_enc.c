@@ -204,12 +204,14 @@ void enc_build_inter_predictors(const AV2_COMMON *cm, MACROBLOCKD *xd,
 
 // 8-bit version of enc_build_inter_predictors()
 static void enc_build_inter_predictors_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd, int plane, MB_MODE_INFO *mi,
-                                           int build_for_refine_mv_only, int bw, int bh, int mi_x, int mi_y,
-                                           uint8_t *dst, int dst_stride, const struct buf_2d_lbd pre_lbd[2]) {
+                                           const BufferSetLbd *ctx, int build_for_refine_mv_only, int bw, int bh,
+                                           int mi_x, int mi_y, uint8_t *dst, int dst_stride,
+                                           const struct buf_2d_lbd pre_lbd[2]) {
     av2_build_inter_predictors_lbd(cm,
                                    xd,
                                    plane,
                                    mi,
+                                   ctx,
                                    build_for_refine_mv_only,
                                    bw,
                                    bh,
@@ -350,7 +352,8 @@ void av2_enc_build_inter_predictor(const AV2_COMMON *cm, MACROBLOCKD *xd,
 }
 
 void av2_enc_build_inter_predictor_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd, int mi_row, int mi_col,
-                                       const BufferSetLbd *dst, BLOCK_SIZE bsize, int plane_from, int plane_to,
+                                       const BufferSetLbd *ctx, const BufferSetLbd *dst, BLOCK_SIZE bsize,
+                                       int plane_from, int plane_to,
                                        const struct buf_2d_lbd pre_lbd[MAX_MB_PLANE][2]) {
     MB_MODE_INFO *mbmi = xd->mi[0];
 
@@ -413,6 +416,7 @@ void av2_enc_build_inter_predictor_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd, in
                                            xd,
                                            0,
                                            xd->mi[0],
+                                           ctx,
                                            1,
                                            xd->plane[0].width,
                                            xd->plane[0].height,
@@ -434,6 +438,7 @@ void av2_enc_build_inter_predictor_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd, in
                                        xd,
                                        plane,
                                        xd->mi[0],
+                                       ctx,
                                        0,
                                        xd->plane[plane].width,
                                        xd->plane[plane].height,

@@ -576,8 +576,9 @@ void av2_build_one_inter_predictor_lbd(uint8_t *dst, int dst_stride, const MV *c
                                        int ref, const struct buf_2d_lbd *pre_lbd,
                                        CalcSubpelParamsLbdFunc calc_subpel_params_func);
 void av2_build_inter_predictors_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd, int plane, MB_MODE_INFO *mi,
-                                    int build_for_refine_mv_only, int bw, int bh, int mi_x, int mi_y, uint8_t *dst,
-                                    int dst_stride, const struct buf_2d_lbd pre_lbd[2],
+                                    const BufferSetLbd *dst_orig, int build_for_refine_mv_only, int bw, int bh,
+                                    int mi_x, int mi_y, uint8_t *dst, int dst_stride,
+                                    const struct buf_2d_lbd pre_lbd[2],
                                     CalcSubpelParamsLbdFunc calc_subpel_params_func);
 // 8-bit versions of the optical flow refinement functions and common_calc_subpel_params_and_extend(), with the same
 // samples and refined MVs at bd = 8
