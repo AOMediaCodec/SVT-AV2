@@ -17,6 +17,7 @@
 #include "pcs.h"
 #include "sequence_control_set.h"
 #include "pic_buffer_desc.h"
+#include "pic_operators.h"
 #include "resource_coordination_process.h"
 #include "resource_coordination_results.h"
 #include "transforms.h"
@@ -409,8 +410,8 @@ static uint8_t av2_set_downsample_filter_options(PictureParentControlSet* pcs) {
         return (uint8_t)SELECT_CFL_DS_FILTER;
     }
     PictureBufferDesc* src_pic = pcs->enhanced_pic;
-    // The analysis covers the 8-bit 4:2:0 path; otherwise fall back to the box filter (0).
-    if (!src_pic || !src_pic->u_buffer || pcs->scs->static_config.encoder_bit_depth != 8) {
+    // The analysis covers the 4:2:0 path; otherwise fall back to the box filter (0).
+    if (!src_pic || !src_pic->u_buffer) {
         return 0;
     }
     const int width  = (int)src_pic->width;
@@ -418,13 +419,13 @@ static uint8_t av2_set_downsample_filter_options(PictureParentControlSet* pcs) {
     const int sub_x = 1, sub_y = 1; // 4:2:0
     const int chroma_width  = width >> sub_x;
     const int chroma_height = height >> sub_y;
-    const int bd            = 8;
+    const int bd            = (int)pcs->scs->static_config.encoder_bit_depth;
     const int blk_w = 16, blk_h = 16;
     if (width < blk_w + 4 || height < blk_h + 4) {
         return 0;
     }
 
-    // Widen the 8-bit source planes + block scratch (single allocation, freed below).
+    // Widen the source planes + block scratch (single allocation, freed below).
     const size_t y_sz  = (size_t)width * height;
     const size_t c_sz  = (size_t)chroma_width * chroma_height;
     const size_t sq_sz = (size_t)CFL_BUF_SQUARE;
@@ -438,15 +439,43 @@ static uint8_t av2_set_downsample_filter_options(PictureParentControlSet* pcs) {
     uint16_t* recon_buf_q3 = v16 + c_sz;
     uint16_t* dc_buf_q3    = recon_buf_q3 + sq_sz;
     int16_t*  ac_buf_q3    = (int16_t*)(dc_buf_q3 + sq_sz);
-    for (int r = 0; r < height; ++r) {
-        for (int c = 0; c < width; ++c) {
-            y16[r * width + c] = src_pic->y_buffer[r * src_pic->y_stride + c];
+    if (bd > SVT_EIGHT_BIT) {
+        assert(!(width & 7) && !(height & 7));
+        svt_aom_compressed_pack_sb(src_pic->y_buffer,
+                                   src_pic->y_stride,
+                                   src_pic->y_buffer_bit_inc,
+                                   src_pic->y_stride / 4,
+                                   y16,
+                                   width,
+                                   width,
+                                   height);
+        svt_aom_compressed_pack_sb(src_pic->u_buffer,
+                                   src_pic->u_stride,
+                                   src_pic->u_buffer_bit_inc,
+                                   src_pic->u_stride / 4,
+                                   u16,
+                                   chroma_width,
+                                   chroma_width,
+                                   chroma_height);
+        svt_aom_compressed_pack_sb(src_pic->v_buffer,
+                                   src_pic->v_stride,
+                                   src_pic->v_buffer_bit_inc,
+                                   src_pic->v_stride / 4,
+                                   v16,
+                                   chroma_width,
+                                   chroma_width,
+                                   chroma_height);
+    } else {
+        for (int r = 0; r < height; ++r) {
+            for (int c = 0; c < width; ++c) {
+                y16[r * width + c] = src_pic->y_buffer[r * src_pic->y_stride + c];
+            }
         }
-    }
-    for (int r = 0; r < chroma_height; ++r) {
-        for (int c = 0; c < chroma_width; ++c) {
-            u16[r * chroma_width + c] = src_pic->u_buffer[r * src_pic->u_stride + c];
-            v16[r * chroma_width + c] = src_pic->v_buffer[r * src_pic->v_stride + c];
+        for (int r = 0; r < chroma_height; ++r) {
+            for (int c = 0; c < chroma_width; ++c) {
+                u16[r * chroma_width + c] = src_pic->u_buffer[r * src_pic->u_stride + c];
+                v16[r * chroma_width + c] = src_pic->v_buffer[r * src_pic->v_stride + c];
+            }
         }
     }
 
@@ -547,15 +576,13 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     //p->seq_seg_info_present_flag                = 1;
     // Temporarily disabled until debugged
     p->enable_intra_edge_filter = 0;
-    // CfL/MHCCP use 8-bit-only neighbor + recon-frame buffers, so keep them disabled for 10-bit
-    // content (both the SPS bit the decoder reads and the encoder-side CfL gate derive from these).
-    const uint8_t cfl_mhccp_bd_allowed = (scs->static_config.encoder_bit_depth == SVT_EIGHT_BIT) ? 1 : 0;
-    if (cfl_mhccp_bd_allowed && svt_aom_get_cfl_level_default(scs->static_config.enc_mode)) {
+    const uint8_t mhccp_bd_allowed = (scs->static_config.encoder_bit_depth == SVT_EIGHT_BIT) ? 1 : 0;
+    if (svt_aom_get_cfl_level_default(scs->static_config.enc_mode)) {
         p->enable_cfl_intra = 1;
     } else {
         p->enable_cfl_intra = 0;
     }
-    if (cfl_mhccp_bd_allowed && svt_aom_get_mhccp_level_default(scs->static_config.enc_mode)) {
+    if (mhccp_bd_allowed && svt_aom_get_mhccp_level_default(scs->static_config.enc_mode)) {
         p->enable_mhccp = 1;
     } else {
         p->enable_mhccp = 0;

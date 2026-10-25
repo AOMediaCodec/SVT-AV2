@@ -1271,7 +1271,7 @@ static void av2_encode_intra_planes(PictureControlSet* pcs, ModeDecisionContext*
 
     ctx->cfl_win_valid = false;
 
-    // CFL search (MD_STAGE_3, 8-bit 4:2:0, blocks <= CFL_BUF_LINE -- an encoder-side subset of
+    // CFL search (MD_STAGE_3, 4:2:0, blocks <= CFL_BUF_LINE -- an encoder-side subset of
     // AV2's is_cfl_allowed, always conformant): pick non-CFL / explicit / derived / MHCCP.
     if (ctx->cfl_ctrls.enabled &&
         (pcs->ppcs->av2_cm->seq_params.enable_cfl_intra || pcs->ppcs->av2_cm->seq_params.enable_mhccp) &&
