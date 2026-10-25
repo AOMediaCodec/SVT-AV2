@@ -477,9 +477,8 @@ void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, M
     const bool luma_lbd = ctx->luma_lbd_allowed && start_plane == AVM_PLANE_Y &&
         !coding_block_disallows_tx_partitioning(ctx->blk_geom->bsize) &&
         !(end_plane > 1 && mbmi->uv_mode == UV_CFL_PRED) && av2_intra_lbd_supported(xd);
-    // The 8-bit MD builds the chroma modes but CfL and the palettes at 8 bits, into cand_bf->pred.
-    const bool chroma_lbd = !is_16bit && !ctx->cfl_recon_staged && mbmi->uv_mode != UV_CFL_PRED &&
-        mbmi->palette_mode_info.palette_size[1] == 0;
+    // The 8-bit MD builds the chroma modes but CfL at 8 bits, into cand_bf->pred.
+    const bool chroma_lbd = !is_16bit && !ctx->cfl_recon_staged && mbmi->uv_mode != UV_CFL_PRED;
 
     for (int32_t plane = start_plane; plane < end_plane; ++plane) {
         if (plane == AVM_PLANE_Y && coding_block_disallows_tx_partitioning(ctx->blk_geom->bsize)) {
@@ -562,7 +561,7 @@ void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, M
                                         tx_size,
                                         mbmi->mode,
                                         mbmi->angle_delta[PLANE_TYPE_Y] * ANGLE_STEP,
-                                        0,
+                                        mbmi->palette_mode_info.palette_size[0] > 0,
                                         ref,
                                         ref_stride,
                                         cand_bf->pred->buffer[AVM_PLANE_Y],
