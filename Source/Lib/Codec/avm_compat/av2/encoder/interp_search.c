@@ -541,8 +541,8 @@ static INLINE void interp_model_rd_eval_lbd(
   if (!is_skip_build_pred) {
     const int mi_row = xd->mi_row;
     const int mi_col = xd->mi_col;
-    av2_enc_build_inter_predictor_lbd(cm, xd, mi_row, mi_col, ifs->dst, bsize,
-                                      plane_from, plane_to, ifs->pre_lbd);
+    av2_enc_build_inter_predictor_lbd(cm, xd, mi_row, mi_col, orig_dst, ifs->dst,
+                                      bsize, plane_from, plane_to, ifs->pre_lbd);
   }
 
   // The chroma can have different bsize than luma, so they need to taken care
@@ -821,8 +821,8 @@ int64_t av2_interpolation_filter_search_lbd(
     assert((skip_hor == 1) || (skip_ver == 1));
     const int mi_row = xd->mi_row;
     const int mi_col = xd->mi_col;
-    av2_enc_build_inter_predictor_lbd(cm, xd, mi_row, mi_col, ifs->dst, bsize,
-                                      AVM_PLANE_Y, AVM_PLANE_Y, ifs->pre_lbd);
+    av2_enc_build_inter_predictor_lbd(cm, xd, mi_row, mi_col, orig_dst, ifs->dst,
+                                      bsize, AVM_PLANE_Y, AVM_PLANE_Y, ifs->pre_lbd);
   }
   x->pred_sse[ref_frame] = (unsigned int)(rd_stats_luma.sse >> 4);
 

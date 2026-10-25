@@ -2654,6 +2654,231 @@ void av2_build_one_bawp_inter_predictor(
   av2_make_bawp_block(dst, dst_stride, alpha, beta, shift, bw, bh, xd->bd);
 }
 
+ // 8-bit version of derive_bawp_parameters()
+ static void derive_bawp_parameters_lbd(MACROBLOCKD *xd, const uint8_t *recon_top,
+                                    const uint8_t *recon_left, int rec_stride,
+                                    const uint8_t *ref_top, const uint8_t *ref_left,
+                                    int ref_stride, int ref, int plane, int bw,
+                                    int bh) {
+   MB_MODE_INFO *mbmi = xd->mi[0];
+   if (!mbmi->morph_pred) assert(mbmi->bawp_flag[0] >= 1);
+   // only integer position of reference, may
+   // need to consider fractional position of
+   // ref samples
+   int count = 0;
+   int sum_x = 0, sum_y = 0, sum_xy = 0, sum_xx = 0;
+
+   const int max_numb_each_size =
+       plane ? (BAWP_MAX_REF_NUMB >> 1) : BAWP_MAX_REF_NUMB;
+   // Clamp the bw and bh to use up to 16
+   // samples in the left and above
+   bw = AVMMIN(bw, max_numb_each_size);
+   bh = AVMMIN(bh, max_numb_each_size);
+
+   // Make the number of samples in each side
+   // to 4, 8, or 16 by padding. If the number
+   // of sample in a side is smaller than 3,
+   // dont use the reference in this side (set
+   // the corresponding elements in
+   // blk_size_log2_bawp to zero).
+   const int log2_width = blk_size_log2_bawp[bw];
+   const int width = log_to_blk_size[log2_width];
+
+   const int log2_height = blk_size_log2_bawp[bh];
+   const int height = log_to_blk_size[log2_height];
+
+   int numb_up = 0, numb_left = 0;
+   derive_number_ref_samples_bawp(xd->up_available, xd->left_available, width,
+                                  height, &numb_up, &numb_left);
+
+   uint16_t ref_pad[BAWP_MAX_REF_NUMB] = { 0 };
+   uint16_t recon_pad[BAWP_MAX_REF_NUMB] = { 0 };
+
+   if (numb_up) {
+     const int step = (int)width / numb_up;
+     const int start = step == 1 ? 0 : step >> 1;
+     const int delta_w = width - bw;
+
+     for (int i = 0; i < bw; ++i) {
+       ref_pad[i] = ref_top[i];
+       recon_pad[i] = recon_top[i];
+     }
+     // Padding
+     if (delta_w > 0) {
+       for (int i = 0; i < delta_w; i++) {
+         ref_pad[i + bw] = ref_pad[i];
+         recon_pad[i + bw] = recon_pad[i];
+       }
+     }
+
+     for (int i = start; i < width; i = i + step) {
+       sum_x += ref_pad[i];
+       sum_y += recon_pad[i];
+       sum_xy += ref_pad[i] * recon_pad[i];
+       sum_xx += ref_pad[i] * ref_pad[i];
+     }
+     count += numb_up;
+   }
+
+   if (numb_left) {
+     const int step_left = (int)height / numb_left;
+     const int start_left = step_left == 1 ? 0 : step_left >> 1;
+     const int delta = height - bh;
+
+     for (int i = 0; i < bh; ++i) {
+       ref_pad[i] = ref_left[0];
+       recon_pad[i] = recon_left[0];
+
+       recon_left += rec_stride;
+       ref_left += ref_stride;
+     }
+     // Padding
+     if (delta > 0) {
+       for (int i = 0; i < delta; i++) {
+         ref_pad[i + bh] = ref_pad[i];
+         recon_pad[i + bh] = recon_pad[i];
+       }
+     }
+     for (int i = start_left; i < height; i = i + step_left) {
+       sum_x += ref_pad[i];
+       sum_y += recon_pad[i];
+       sum_xy += ref_pad[i] * recon_pad[i];
+       sum_xx += ref_pad[i] * ref_pad[i];
+     }
+     count += numb_left;
+   }
+
+   const int16_t shift = 8;  // maybe a smaller value can be used
+
+   if (mbmi->bawp_flag[0] > 1 && plane == 0) {
+     if (count > 0) {
+       const int beta = derive_linear_parameters_beta(
+           sum_x, sum_y, count, shift, mbmi->bawp_alpha[plane][ref]);
+       mbmi->bawp_beta[plane][ref] = beta;
+     } else {
+       mbmi->bawp_beta[plane][ref] = -(1 << (shift - 1));
+     }
+   } else {
+     if (count > 0) {
+       if (plane == 0) {
+         const int64_t der = (int64_t)sum_xx - ((int64_t)sum_x * sum_x) / count;
+         const int16_t alpha = der > 0 ? derive_linear_parameters_alpha(
+             sum_x, sum_y, sum_xx, sum_xy, count, shift) : 0;
+         mbmi->bawp_alpha[plane][ref] = (alpha == 0) ? (1 << shift) : alpha;
+       } else {
+         mbmi->bawp_alpha[plane][ref] = mbmi->bawp_alpha[0][ref];
+       }
+
+       const int beta = derive_linear_parameters_beta(
+           sum_x, sum_y, count, shift, mbmi->bawp_alpha[plane][ref]);
+       mbmi->bawp_beta[plane][ref] = beta;
+     } else {
+       mbmi->bawp_alpha[plane][ref] = 1 << shift;
+       mbmi->bawp_beta[plane][ref] = -(1 << (shift - 1));
+     }
+   }
+ }
+
+// 8-bit version of av2_build_one_bawp_inter_predictor(): the prediction goes to dst (pd->dst of the 16-bit version),
+// from the 8-bit reference pre_lbd
+static void av2_build_one_bawp_inter_predictor_lbd(
+    uint8_t *dst, int dst_stride, const MV *const src_mv,
+    InterPredParams *inter_pred_params, const AV2_COMMON *cm, MACROBLOCKD *xd,
+    const BufferSetLbd *dst_orig, int bw, int bh, int mi_x, int mi_y, int ref,
+    int plane, CalcSubpelParamsLbdFunc calc_subpel_params_func,
+    const struct buf_2d_lbd *pre_lbd) {
+  SubpelParams subpel_params;
+  const uint8_t *src;
+  int src_stride;
+  inter_pred_params->ref_frame_buf_lbd = pre_lbd;
+  calc_subpel_params_func(src_mv, inter_pred_params, xd, mi_x, mi_y, ref, 0,
+                          pre_lbd, &src, &subpel_params, &src_stride);
+
+  assert(inter_pred_params->comp_mode == UNIFORM_SINGLE);
+  if (inter_pred_params->comp_mode == UNIFORM_SINGLE ||
+      inter_pred_params->comp_mode == UNIFORM_COMP) {
+    av2_make_inter_predictor_lbd(src, src_stride, dst, dst_stride,
+                                 inter_pred_params, &subpel_params);
+  } else {
+    make_masked_inter_predictor_lbd(src, src_stride, dst, dst_stride,
+                                    inter_pred_params, &subpel_params, 0, 0);
+  }
+
+  const int shift = 8;
+  MB_MODE_INFO *mbmi = xd->mi[0];
+  struct macroblockd_plane *const pd = &xd->plane[plane];
+  const int x_off = GET_MV_RAWPEL(mbmi->mv[ref].as_mv.col);
+  const int y_off = GET_MV_RAWPEL(mbmi->mv[ref].as_mv.row);
+
+  const int x_off_p = x_off >> inter_pred_params->subsampling_x;
+  const int y_off_p = y_off >> inter_pred_params->subsampling_y;
+
+  const int mi_x_p = mi_x >> inter_pred_params->subsampling_x;
+  const int mi_y_p = mi_y >> inter_pred_params->subsampling_y;
+
+  const int width_p = pd->dst.width;
+  const int height_p = pd->dst.height;
+
+  int ref_w = bw;
+  if ((mi_x_p + bw) >= width_p) ref_w = width_p - mi_x_p;
+
+  int ref_h = bh;
+  if ((mi_y_p + bh) >= height_p) ref_h = height_p - mi_y_p;
+  if ((mi_x_p + x_off_p - BAWP_REF_LINES) < 0 ||
+      (mi_y_p + y_off_p - BAWP_REF_LINES) < 0 || ref_w <= 0 || ref_h <= 0 ||
+      (mi_x_p + ref_w + x_off_p) > width_p ||
+      (mi_y_p + ref_h + y_off_p) > height_p) {
+    // avm_internal_error(
+    //     (struct avm_internal_error_info *)&cm->error, AVM_CODEC_ERROR,
+    //     "Inter BAWP template cannot outside the valid reference range");
+    // return;
+    mbmi->bawp_alpha[plane][ref] = 1 << shift;
+    mbmi->bawp_beta[plane][ref]  = -(1 << (shift - 1));
+    mbmi->bawp_flag[plane ? 1 : 0] = 0;
+    return;
+  } else {
+    const uint8_t *recon_buf = dst;
+    int recon_stride = dst_stride;
+    if (dst_orig != NULL) {
+      recon_buf = dst_orig->plane[plane];
+      recon_stride = dst_orig->stride[plane];
+    }
+    const uint8_t *recon_top = recon_buf - BAWP_REF_LINES * recon_stride;
+    const uint8_t *recon_left = recon_buf - BAWP_REF_LINES;
+
+    // the picture boundary limitation to be
+    // checked.
+    const int ref_stride = pre_lbd->stride;
+    const uint8_t *ref_buf = pre_lbd->buf0 + (mi_y_p + y_off_p) * ref_stride + (mi_x_p + x_off_p);
+    const uint8_t *ref_top = ref_buf - BAWP_REF_LINES * ref_stride;
+    const uint8_t *ref_left = ref_buf - BAWP_REF_LINES;
+    if (mbmi->bawp_flag[0] > 1 && plane == 0) {
+      const int first_ref_dist =
+          cm->ref_frame_relative_dist[mbmi->ref_frame[0]];
+      const int bawp_scale_table[3][EXPLICIT_BAWP_SCALE_CNT] = { { -1, 1 },
+                                                                 { -2, 2 },
+                                                                 { -3, 3 } };
+      const int list_index =
+          (mbmi->mode == NEARMV)
+              ? 0
+              : ((mbmi->mode == NEWMV && mbmi->use_amvd) ? 1 : 2);
+
+      int delta_scales = bawp_scale_table[list_index][mbmi->bawp_flag[0] - 2];
+      const int delta_sign = delta_scales > 0 ? 1 : -1;
+      const int delta_magtitude = delta_sign * delta_scales;
+      if (first_ref_dist > 4) delta_scales = delta_sign * (delta_magtitude + 1);
+      mbmi->bawp_alpha[plane][ref] = 256 + (delta_scales * 16);
+    }
+
+    derive_bawp_parameters_lbd(xd, recon_top, recon_left, recon_stride, ref_top,
+                               ref_left, ref_stride, ref, plane, ref_w, ref_h);
+  }
+
+  int16_t alpha = mbmi->bawp_alpha[plane][ref];
+  int32_t beta = mbmi->bawp_beta[plane][ref];
+  av2_make_bawp_block_lbd(dst, dst_stride, alpha, beta, shift, bw, bh);
+}
+
 // True if the following hold:
 //  1. Not intrabc
 //  2. At least one dimension is size 4 with
@@ -5237,9 +5462,6 @@ int av2_inter_lbd_supported(const AV2_COMMON *cm, MACROBLOCKD *xd) {
     if (is_intrabc_block(mi, xd->tree_type)) {
         return 0;
     }
-    if (mi->bawp_flag[0]) {
-        return 0;
-    }
     // Filters with taps > 8 are only for encoder side use
     if (mi->interp_fltr > BILINEAR) {
         return 0;
@@ -5414,7 +5636,8 @@ static void build_inter_predictors_sub8x8_lbd(const AV2_COMMON *cm, MACROBLOCKD 
 // 8-bit version of build_inter_predictors_8x8_and_bigger() for the blocks av2_inter_lbd_supported() accepts, with the
 // same samples at bd = 8
 static void build_inter_predictors_8x8_and_bigger_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd, int plane,
-                                                      MB_MODE_INFO *mi, int build_for_decode, int bw, int bh,
+                                                      MB_MODE_INFO *mi, const BufferSetLbd *dst_orig,
+                                                      int build_for_decode, int bw, int bh,
                                                       int mi_x, int mi_y, MV mi_mv[2],
                                                       CalcSubpelParamsLbdFunc calc_subpel_params_func,
                                                       uint8_t *dst, int dst_stride, int pu_width, int pu_height,
@@ -5429,9 +5652,8 @@ static void build_inter_predictors_8x8_and_bigger_lbd(const AV2_COMMON *cm, MACR
     const int    tip_ref_frame = is_tip_ref_frame(mi->ref_frame[0]);
     const int    is_compound   = (!singleref_for_compound && has_second_ref(mi)) ||
         (tip_ref_frame && tip_weight != TIP_SINGLE_WTD);
-    // No IntraBC or BAWP on the 8-bit path (av2_inter_lbd_supported())
+    // No IntraBC on the 8-bit path (av2_inter_lbd_supported())
     assert(!is_intrabc_block(mi, xd->tree_type));
-    assert(!mi->bawp_flag[0]);
     struct macroblockd_plane *const pd   = &xd->plane[plane];
     const int                       ss_x = pd->subsampling_x;
     const int                       ss_y = pd->subsampling_y;
@@ -5789,6 +6011,25 @@ static void build_inter_predictors_8x8_and_bigger_lbd(const AV2_COMMON *cm, MACR
                                                  &pre_lbd[ref]);
             continue;
         }
+        if (mi->bawp_flag[0] > 0 && (plane == 0 || mi->bawp_flag[1]) &&
+            inter_pred_params.comp_mode == UNIFORM_SINGLE) {
+            av2_build_one_bawp_inter_predictor_lbd(dst,
+                                                   dst_stride,
+                                                   &mv,
+                                                   &inter_pred_params,
+                                                   cm,
+                                                   xd,
+                                                   dst_orig,
+                                                   bw,
+                                                   bh,
+                                                   mi_x,
+                                                   mi_y,
+                                                   ref,
+                                                   plane,
+                                                   calc_subpel_params_func,
+                                                   &pre_lbd[ref]);
+            continue;
+        }
 
         if (tip_ref_frame) {
             set_tip_interp_weight_factor(cm, ref, &inter_pred_params);
@@ -5838,7 +6079,8 @@ static void build_inter_predictors_8x8_and_bigger_lbd(const AV2_COMMON *cm, MACR
 
 // 8-bit version of build_inter_predictors_8x8_and_bigger_facade(): the prediction goes to dst
 static void build_inter_predictors_8x8_and_bigger_facade_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd, int plane,
-                                                             MB_MODE_INFO *mi, int build_for_decode, int bw, int bh,
+                                                             MB_MODE_INFO *mi, const BufferSetLbd *dst_orig,
+                                                             int build_for_decode, int bw, int bh,
                                                              int mi_x, int mi_y,
                                                              CalcSubpelParamsLbdFunc calc_subpel_params_func,
                                                              int build_for_refine_mv_only, uint8_t *dst,
@@ -5946,6 +6188,7 @@ static void build_inter_predictors_8x8_and_bigger_facade_lbd(const AV2_COMMON *c
                                                           xd,
                                                           plane,
                                                           mi,
+                                                          dst_orig,
                                                           build_for_decode,
                                                           blk_width,
                                                           unit_blk_size,
@@ -5971,6 +6214,7 @@ static void build_inter_predictors_8x8_and_bigger_facade_lbd(const AV2_COMMON *c
                                                   xd,
                                                   plane,
                                                   mi,
+                                                  dst_orig,
                                                   build_for_decode,
                                                   bw,
                                                   bh,
@@ -5990,8 +6234,9 @@ static void build_inter_predictors_8x8_and_bigger_facade_lbd(const AV2_COMMON *c
 }
 
 void av2_build_inter_predictors_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd, int plane, MB_MODE_INFO *mi,
-                                    int build_for_refine_mv_only, int bw, int bh, int mi_x, int mi_y, uint8_t *dst,
-                                    int dst_stride, const struct buf_2d_lbd pre_lbd[2],
+                                    const BufferSetLbd *dst_orig, int build_for_refine_mv_only, int bw, int bh,
+                                    int mi_x, int mi_y, uint8_t *dst, int dst_stride,
+                                    const struct buf_2d_lbd pre_lbd[2],
                                     CalcSubpelParamsLbdFunc calc_subpel_params_func) {
     assert(av2_inter_lbd_supported(cm, xd));
     // xd->mv_refined is 2 * N_OF_OFFSETS int_mv = 8192 bytes, sized for a whole
@@ -6010,6 +6255,7 @@ void av2_build_inter_predictors_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd, int p
                                                          xd,
                                                          plane,
                                                          mi,
+                                                         dst_orig,
                                                          0 /* build_for_decode */,
                                                          bw,
                                                          bh,
