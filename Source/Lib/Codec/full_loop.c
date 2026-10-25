@@ -126,7 +126,8 @@ void svt_aom_highbd_quantize_b_c(const TranLow* coeff_ptr, intptr_t n_coeffs, co
         const int32_t abs_qcoeff = (int32_t)((tmp2 * quant_shift_ptr[rc != 0]) >> (16 - log_scale + AOM_QM_BITS));
         qcoeff_ptr[rc]           = (TranLow)((abs_qcoeff ^ coeff_sign) - coeff_sign);
         int32_t dequant          = (dequant_ptr[rc != 0] * iwt + (1 << (AOM_QM_BITS - 1))) >> AOM_QM_BITS;
-        const TranLow abs_dqcoeff = (TranLow)ROUND_POWER_OF_TWO_64(abs_qcoeff * dequant, QUANT_TABLE_BITS) >> log_scale;
+        const TranLow abs_dqcoeff = (TranLow)ROUND_POWER_OF_TWO_64((TranHigh)abs_qcoeff * dequant, QUANT_TABLE_BITS) >>
+            log_scale;
         dqcoeff_ptr[rc] = (TranLow)((abs_dqcoeff ^ coeff_sign) - coeff_sign);
         if (abs_qcoeff) {
             eob = idx_arr[i];

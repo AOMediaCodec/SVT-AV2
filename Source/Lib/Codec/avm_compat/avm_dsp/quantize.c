@@ -67,7 +67,8 @@ void avm_highbd_quantize_b_adaptive_helper_c(const tran_low_t* coeff_ptr, intptr
             qcoeff_ptr[rc]               = (tran_low_t)((abs_qcoeff ^ coeff_sign) - coeff_sign);
             const qm_val_t   iwt         = iqm_ptr != NULL ? iqm_ptr[rc] : (1 << AVM_QM_BITS);
             const int        dequant     = (dequant_ptr[rc != 0] * iwt + (1 << (AVM_QM_BITS - 1))) >> AVM_QM_BITS;
-            const tran_low_t abs_dqcoeff = (tran_low_t)ROUND_POWER_OF_TWO_64(abs_qcoeff * dequant, QUANT_TABLE_BITS) >>
+            const tran_low_t abs_dqcoeff = (tran_low_t)ROUND_POWER_OF_TWO_64((tran_high_t)abs_qcoeff * dequant,
+                                                                             QUANT_TABLE_BITS) >>
                 log_scale;
             dqcoeff_ptr[rc] = (tran_low_t)((abs_dqcoeff ^ coeff_sign) - coeff_sign);
             if (abs_qcoeff) {
@@ -144,7 +145,8 @@ void avm_highbd_quantize_b_helper_c(const tran_low_t* coeff_ptr, intptr_t n_coef
         const int      abs_qcoeff    = (int)((tmp2 * quant_shift_ptr[rc != 0]) >> (16 - log_scale + AVM_QM_BITS));
         qcoeff_ptr[rc]               = (tran_low_t)((abs_qcoeff ^ coeff_sign) - coeff_sign);
         dequant                      = (dequant_ptr[rc != 0] * iwt + (1 << (AVM_QM_BITS - 1))) >> AVM_QM_BITS;
-        const tran_low_t abs_dqcoeff = (tran_low_t)ROUND_POWER_OF_TWO_64(abs_qcoeff * dequant, QUANT_TABLE_BITS) >>
+        const tran_low_t abs_dqcoeff = (tran_low_t)ROUND_POWER_OF_TWO_64((tran_high_t)abs_qcoeff * dequant,
+                                                                         QUANT_TABLE_BITS) >>
             log_scale;
         dqcoeff_ptr[rc] = (tran_low_t)((abs_dqcoeff ^ coeff_sign) - coeff_sign);
         if (abs_qcoeff) {
