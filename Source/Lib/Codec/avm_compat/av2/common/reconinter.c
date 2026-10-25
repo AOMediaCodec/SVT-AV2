@@ -6208,12 +6208,14 @@ void av2_build_intra_predictors_for_interintra_lbd(const AV2_COMMON *cm, MACROBL
                                 max_txsize_rect_lookup[plane_bsize],
                                 mode,
                                 0,
+                                0,
                                 NULL,
                                 1,
                                 dst,
                                 dst_stride,
                                 0,
                                 0,
+                                plane,
                                 top_neigh_array,
                                 left_neigh_array);
 }

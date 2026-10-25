@@ -68,14 +68,14 @@ void av2_predict_intra_block(const AV2_COMMON* cm, const MACROBLOCKD* xd, int wp
                              uint16_t* top_neigh_array, uint16_t* left_neigh_array);
 // Whether the luma intra mode of xd->mi[0] has an 8-bit predictor (av2_predict_intra_block_lbd())
 int av2_intra_lbd_supported(const MACROBLOCKD* xd);
-// 8-bit version of av2_predict_intra_block() for the luma modes av2_intra_lbd_supported() accepts, with the same
-// samples at bd = 8. ref == NULL (ref_stride == 1): the neighbours come from the SVT 8-bit neighbour arrays
-// ([0] = top-left, [1..] = samples). ref != NULL: ref is the top-left sample of the transform block in an 8-bit
-// window (the staged MRL window when mrl_index > 0), with the neighbours around it.
+// 8-bit version of av2_predict_intra_block(), with the same samples at bd = 8: the luma modes
+// av2_intra_lbd_supported() accepts, the chroma modes and the palettes. ref == NULL (ref_stride == 1): the neighbours
+// come from the SVT 8-bit neighbour arrays ([0] = top-left, [1..] = samples). ref != NULL: ref is the top-left sample
+// of the transform block in an 8-bit window (the staged MRL window when mrl_index > 0), with the neighbours around it.
 void av2_predict_intra_block_lbd(const AV2_COMMON* cm, const MACROBLOCKD* xd, int wpx, int hpx, TX_SIZE tx_size,
-                                 PREDICTION_MODE mode, int angle_delta, const uint8_t* ref, int ref_stride,
-                                 uint8_t* dst, int dst_stride, int col_off, int row_off, uint8_t* top_neigh_array,
-                                 uint8_t* left_neigh_array);
+                                 PREDICTION_MODE mode, int angle_delta, int use_palette, const uint8_t* ref,
+                                 int ref_stride, uint8_t* dst, int dst_stride, int col_off, int row_off, int plane,
+                                 uint8_t* top_neigh_array, uint8_t* left_neigh_array);
 
 // Mapping of interintra to intra mode for use in the intra component
 static const PREDICTION_MODE interintra_to_intra_mode[INTERINTRA_MODES] = {
@@ -175,6 +175,39 @@ static INLINE void highbd_dc_predictor_subsampled(uint16_t* dst, ptrdiff_t strid
         for (int r = 0; r < bh; r++) {
       avm_memset16(dst, sum, bw);
       dst += stride;
+    }
+}
+
+// 8-bit version of highbd_dc_predictor_subsampled()
+static INLINE void dc_predictor_subsampled_lbd(uint8_t* dst, ptrdiff_t stride, const int have_top, const int have_left,
+                                               int bw, int bh, const uint8_t* above, const uint8_t* left) {
+    const int ss_hor = bw > 32 ? 2 : 1;
+    const int ss_ver = bh > 32 ? 2 : 1;
+    int       sum    = 0;
+    int       count  = 0;
+    if (have_top) {
+        for (int i = 0; i < bw; i += ss_hor) {
+            sum += above[i];
+            count++;
+        }
+    }
+    if (have_left) {
+        for (int i = 0; i < bh; i += ss_ver) {
+            sum += left[i];
+            count++;
+        }
+    }
+    if (count > 0) {
+        int16_t  shift    = 0;
+        uint16_t scale    = resolve_divisor_32(count, &shift);
+        uint16_t rounding = 1 << shift >> 1;
+        sum               = clip_pixel_highbd((sum * scale + rounding) >> shift, 8);
+    } else {
+        sum = 1 << (8 - 1);
+    }
+    for (int r = 0; r < bh; r++) {
+        memset(dst, sum, bw);
+        dst += stride;
     }
 }
 
