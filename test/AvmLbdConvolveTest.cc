@@ -29,6 +29,8 @@
  *   dc_predictor_subsampled_lbd against highbd_dc_predictor_subsampled
  * - av2_make_bawp_block_lbd (BAWP weighting) against av2_make_bawp_block_c at
  *   bd = 8
+ * - av2_intra_dip_predictor_lbd (intra DIP) against
+ *   av2_highbd_intra_dip_predictor at bd = 8, with the C and AVX2 resampling
  *
  * Test strategy:
  * Each facade must produce exactly the samples of its 16-bit counterpart the
@@ -52,6 +54,7 @@
 #include "random.h"
 #include "util.h"
 #include "recon_intra.h"
+#include "av2/common/intra_dip.h"
 
 using svt_av2_test_tool::SVTRandom;
 
@@ -1599,6 +1602,82 @@ INSTANTIATE_TEST_SUITE_P(
     AVX2, AvmLbdBawpTest,
     ::testing::Values(std::make_tuple((uint64_t)SVT_CPU_FLAGS_AVX2,
                                       av2_make_bawp_block_lbd_avx2)));
+#endif  // ARCH_X86_64
+
+// The intra DIP predictor of the 8-bit path against the 16-bit one at bd = 8,
+// for every transform size, every mode (transposed or not), with the rtcd
+// resampling of each instruction set
+class AvmLbdDipTest : public ::testing::TestWithParam<uint64_t> {
+  public:
+    AvmLbdDipTest() : rnd_(8, false), flags_(GetParam()) {
+    }
+
+    void SetUp() override {
+        const uint64_t cpu_flags = svt_aom_get_cpu_flags_to_use();
+        if ((cpu_flags & flags_) != flags_)
+            GTEST_SKIP() << "instruction set not supported by the CPU";
+        svt_aom_setup_common_rtcd_internal(flags_);
+    }
+
+    void run(bool extreme) {
+        for (int tx = 0; tx < TX_SIZES_ALL; ++tx) {
+            const int bw = tx_size_wide[tx], bh = tx_size_high[tx];
+            for (int mode = 0; mode < INTRA_DIP_MODE_CNT * 2; ++mode) {
+                const int dip_mode =
+                    (mode % INTRA_DIP_MODE_CNT) | ((mode / INTRA_DIP_MODE_CNT) << 4);
+                // above[-1] / left[-1] are the top-left sample; the predictor
+                // reads the edges plus a quarter of the block past them
+                for (int i = 0; i < kNbr; ++i) {
+                    above8_[i] = extreme ? ((rnd_.random() & 1) ? 255 : 0)
+                                         : (uint8_t)rnd_.random();
+                    left8_[i] = extreme ? ((rnd_.random() & 1) ? 255 : 0)
+                                        : (uint8_t)rnd_.random();
+                    above16_[i] = above8_[i];
+                    left16_[i] = left8_[i];
+                }
+                left8_[16] = above8_[16];
+                left16_[16] = above16_[16];
+                memset(dst8_, 0, sizeof(dst8_));
+                memset(dst16_, 0, sizeof(dst16_));
+                av2_highbd_intra_dip_predictor(dip_mode, dst16_, kStride,
+                                               above16_ + 17, left16_ + 17,
+                                               (TX_SIZE)tx, 8);
+                av2_intra_dip_predictor_lbd(dip_mode, dst8_, kStride,
+                                            above8_ + 17, left8_ + 17,
+                                            (TX_SIZE)tx);
+                for (int r = 0; r < bh; ++r)
+                    for (int c = 0; c < bw; ++c)
+                        ASSERT_EQ(dst16_[r * kStride + c], dst8_[r * kStride + c])
+                            << bw << "x" << bh << " mode " << dip_mode << " at "
+                            << r << "," << c;
+            }
+        }
+    }
+
+  protected:
+    static const int kStride = 64;
+    static const int kNbr = 17 + 64 + 16 + 16;
+    SVTRandom rnd_;
+    const uint64_t flags_;
+    uint8_t above8_[kNbr], left8_[kNbr];
+    uint16_t above16_[kNbr], left16_[kNbr];
+    uint8_t dst8_[kStride * 64];
+    uint16_t dst16_[kStride * 64];
+};
+
+TEST_P(AvmLbdDipTest, MatchTest) {
+    run(false);
+}
+
+TEST_P(AvmLbdDipTest, ExtremeTest) {
+    run(true);
+}
+
+INSTANTIATE_TEST_SUITE_P(C, AvmLbdDipTest, ::testing::Values((uint64_t)0));
+
+#ifdef ARCH_X86_64
+INSTANTIATE_TEST_SUITE_P(AVX2, AvmLbdDipTest,
+                         ::testing::Values((uint64_t)SVT_CPU_FLAGS_AVX2));
 #endif  // ARCH_X86_64
 
 }  // namespace
