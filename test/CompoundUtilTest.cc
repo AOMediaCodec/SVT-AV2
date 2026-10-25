@@ -726,6 +726,47 @@ TEST_P(AomSseHighbdTest, MatchTest) {
     run_test();
 }
 
+// Every width and height up to 40 (the model RD takes the visible part of the
+// blocks on the frame border), with random samples outside the block too, so
+// that a kernel summing past the width or the height fails
+typedef int64_t (*AomSseAnySizeFunc)(const uint8_t *, int, const uint8_t *, int,
+                                     int, int);
+template <typename Sample>
+static void run_sse_any_size(AomSseAnySizeFunc ref_func,
+                             AomSseAnySizeFunc tst_func, int max_value) {
+    const int kStride = 64;
+    SVTRandom rnd(0, max_value);
+    static Sample a[kStride * 48], b[kStride * 48];
+    for (int h = 1; h <= 40; ++h) {
+        for (int w = 1; w <= 40; ++w) {
+            for (int i = 0; i < kStride * 48; ++i) {
+                a[i] = (Sample)rnd.random();
+                b[i] = (Sample)rnd.random();
+            }
+            const int64_t res_ref = ref_func(
+                (const uint8_t *)a, kStride, (const uint8_t *)b, kStride, w, h);
+            const int64_t res_tst = tst_func(
+                (const uint8_t *)a, kStride, (const uint8_t *)b, kStride, w, h);
+            ASSERT_EQ(res_ref, res_tst) << w << "x" << h;
+        }
+    }
+}
+
+#ifdef ARCH_X86_64
+TEST(AomSseAnySizeTest, AVX2) {
+    if (!(svt_aom_get_cpu_flags_to_use() & SVT_CPU_FLAGS_AVX2))
+        GTEST_SKIP() << "AVX2 not supported by the CPU";
+    run_sse_any_size<uint8_t>(svt_aom_sse_c, svt_aom_sse_avx2, 255);
+}
+
+TEST(AomSseHighbdAnySizeTest, AVX2) {
+    if (!(svt_aom_get_cpu_flags_to_use() & SVT_CPU_FLAGS_AVX2))
+        GTEST_SKIP() << "AVX2 not supported by the CPU";
+    run_sse_any_size<uint16_t>(
+        svt_aom_highbd_sse_c, svt_aom_highbd_sse_avx2, 1023);
+}
+#endif  // ARCH_X86_64
+
 #ifdef ARCH_X86_64
 INSTANTIATE_TEST_SUITE_P(
     AVX2, AomSseHighbdTest,
