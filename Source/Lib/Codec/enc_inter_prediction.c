@@ -1845,19 +1845,26 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
     }
     const BUFFER_SET* pred_dst = bawp_stage ? &bawp_dst : &dst;
 
-    // MDS0 builds the supported luma predictions at 8 bits, straight into cand_bf->pred
-    const int luma_lbd = ctx->luma_lbd_allowed && plane_from == AVM_PLANE_Y && plane_to == AVM_PLANE_Y &&
-        !ctx->mds_do_ifs && av2_inter_lbd_supported(pcs->ppcs->av2_cm, xd);
+    // The 8-bit path for the supported predictions. MDS0 builds the luma ones straight into cand_bf->pred; the other
+    // stages build them into cand_bf->pred and copy them to pred_buf16, the reverse of the conversion that ends the
+    // 16-bit path. The interpolation filter search runs at 8 bits too. No inter-intra chroma on the 8-bit path yet, and
+    // the filter search models the chroma as well.
+    const int ifs_runs = ctx->mds_do_ifs && pcs->ppcs->av2_cm->features.interp_filter == SWITCHABLE &&
+        av2_is_interp_needed(pcs->ppcs->av2_cm, xd) && !cand->mbmi.use_intrabc[xd->tree_type == CHROMA_PART];
+    const int lbd = !hbd_md && ctx->encoder_bit_depth == SVT_EIGHT_BIT && !ctx->need_hbd_comp_mds3 &&
+        (!ctx->luma_lbd_allowed || (plane_from == AVM_PLANE_Y && plane_to == AVM_PLANE_Y)) &&
+        ((plane_to == AVM_PLANE_Y && !ifs_runs) || !is_interintra_pred(xd->mi[0])) &&
+        av2_inter_lbd_supported(pcs->ppcs->av2_cm, xd);
 
     if (is_interintra_pred(xd->mi[0])) {
-        if (luma_lbd) {
+        if (lbd) {
             svt_av2_copy_interintra_neighbors_lbd(ctx, xd);
         } else {
             svt_av2_copy_interintra_neighbors(ctx, pcs->ppcs->av2_cm, xd);
         }
     }
 
-    if (luma_lbd) {
+    if (lbd) {
         struct buf_2d_lbd pre_lbd[MAX_MB_PLANE][2];
         memset(pre_lbd, 0, sizeof(pre_lbd));
         for (int ref = 0; ref < 1 + (is_tip_pred || has_second_ref(xd->mi[0])); ++ref) {
@@ -1866,11 +1873,64 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
                 : get_ref_pic8_buffer(pcs, cand->block_mi.ref_frame[ref]);
             pre_lbd[AVM_PLANE_Y][ref].buf0    = ref_pic8->y_buffer;
             pre_lbd[AVM_PLANE_Y][ref].stride  = ref_pic8->y_stride;
+            pre_lbd[AVM_PLANE_U][ref].buf0    = ref_pic8->u_buffer;
+            pre_lbd[AVM_PLANE_U][ref].stride  = ref_pic8->u_stride;
+            pre_lbd[AVM_PLANE_V][ref].buf0    = ref_pic8->v_buffer;
+            pre_lbd[AVM_PLANE_V][ref].stride  = ref_pic8->v_stride;
         }
-        const BufferSetLbd lbd_dst = {{cand_bf->pred->y_buffer, NULL, NULL}, {cand_bf->pred->y_stride, 0, 0}};
+        const BufferSetLbd lbd_dst = {
+            {cand_bf->pred->y_buffer, cand_bf->pred->u_buffer, cand_bf->pred->v_buffer},
+            {cand_bf->pred->y_stride, cand_bf->pred->u_stride, cand_bf->pred->v_stride},
+        };
+        // Interpolation filter search (AVM), as below on the 16-bit path
+        if (ifs_runs) {
+            MACROBLOCK*        x         = ctx->av2x;
+            PictureBufferDesc* input_pic = pcs->ppcs->enhanced_pic;
+            const uint32_t     y_origin  = (uint32_t)ctx->blk_org_y * input_pic->y_stride + (uint32_t)ctx->blk_org_x;
+            const uint32_t     uv_origin = ((uint32_t)ctx->round_origin_y >> 1) * input_pic->u_stride +
+                ((uint32_t)ctx->round_origin_x >> 1);
+            InterpSearchLbd ifs = {
+                &lbd_dst,
+                {{input_pic->y_buffer + y_origin, input_pic->u_buffer + uv_origin, input_pic->v_buffer + uv_origin},
+                 {input_pic->y_stride, input_pic->u_stride, input_pic->v_stride}},
+                pre_lbd,
+            };
+            HandleInterModeArgs ifs_args;
+            ifs_args.interp_filter_stats_idx = 0;
+            int64_t ifs_rd                   = INT64_MAX;
+            int     ifs_switchable_rate      = 0;
+            int     ifs_skip_build_pred      = 0;
+            av2_interpolation_filter_search_lbd(x,
+                                                pcs->ppcs->av2_cm,
+                                                bsize,
+                                                &lbd_dst,
+                                                &lbd_dst,
+                                                &ifs_rd,
+                                                &ifs_switchable_rate,
+                                                &ifs_skip_build_pred,
+                                                &ifs_args,
+                                                INT64_MAX,
+                                                &ifs);
+            const InterpFilter ifs_best   = xd->mi[0]->interp_fltr;
+            cand->block_mi.interp_filters = av1_broadcast_interp_filter(ifs_best);
+            cand->mbmi.interp_fltr        = ifs_best;
+            cand_bf->fast_luma_rate += ifs_switchable_rate;
+        }
         av2_enc_build_inter_predictor_lbd(
-            pcs->ppcs->av2_cm, xd, xd->mi_row, xd->mi_col, &lbd_dst, bsize, AVM_PLANE_Y, AVM_PLANE_Y, pre_lbd);
-        ctx->luma_lbd_used      = true;
+            pcs->ppcs->av2_cm, xd, xd->mi_row, xd->mi_col, &lbd_dst, bsize, plane_from, plane_to, pre_lbd);
+        if (ctx->luma_lbd_allowed) {
+            ctx->luma_lbd_used = true;
+        } else {
+            // The same per-plane footprint as the conversion that ends the 16-bit path
+            for (int plane = plane_from; plane <= plane_to; ++plane) {
+                svt_convert_8bit_to_16bit(lbd_dst.plane[plane],
+                                          (uint32_t)lbd_dst.stride[plane],
+                                          cand_bf->pred_buf16[plane],
+                                          (uint32_t)cand_bf->pred_stride16,
+                                          (uint32_t)xd->plane[plane].width,
+                                          (uint32_t)xd->plane[plane].height);
+            }
+        }
         cand->mbmi.bawp_flag[0] = xd->mi[0]->bawp_flag[0];
         cand->mbmi.bawp_flag[1] = xd->mi[0]->bawp_flag[1];
         return SVT_ErrorNone;
