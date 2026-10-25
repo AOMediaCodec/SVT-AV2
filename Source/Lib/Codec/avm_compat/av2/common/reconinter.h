@@ -187,6 +187,8 @@ typedef enum InterCompMode {
   MASK_COMP,
 } InterCompMode;
 
+struct buf_2d_lbd;
+
 typedef struct InterPredParams {
   InterPredMode mode;
   InterCompMode comp_mode;
@@ -211,6 +213,9 @@ typedef struct InterPredParams {
   int pix_row;
   int pix_col;
   struct buf_2d ref_frame_buf;
+  // 8-bit path (av2_build_one_inter_predictor_lbd()): the 8-bit frame of
+  // ref_frame_buf, which the warp filter reads
+  const struct buf_2d_lbd *ref_frame_buf_lbd;
   int subsampling_x;
   int subsampling_y;
   const struct scale_factors *scale_factors;
@@ -550,10 +555,10 @@ void av2_build_inter_predictors(const AV2_COMMON *cm, MACROBLOCKD *xd,
                                 int mi_y, uint16_t **mc_buf,
                                 CalcSubpelParamsFunc calc_subpel_params_func);
 
-// Whether the inter prediction of xd->mi[0] has an 8-bit path (av2_build_inter_predictors_lbd()): a translational
-// single-reference, TIP or average / CWP / wedge / difference-weighted compound luma block (with or without refinemv
-// and optical flow) with a switchable filter of up to 8 taps and unscaled references, no IntraBC, BAWP, interintra
-// or global motion
+// Whether the inter prediction of xd->mi[0] has an 8-bit path (av2_build_inter_predictors_lbd()): a translational,
+// warped (local or global motion) or TIP single-reference or average / CWP / wedge / difference-weighted compound
+// luma block (with or without refinemv and optical flow) with a switchable filter of up to 8 taps and unscaled
+// references, no IntraBC, BAWP or interintra
 int av2_inter_lbd_supported(const AV2_COMMON *cm, MACROBLOCKD *xd);
 // 8-bit versions of av2_make_inter_predictor(), av2_build_one_inter_predictor() and av2_build_inter_predictors() for
 // the blocks av2_inter_lbd_supported() accepts, with the same samples at bd = 8. pre_lbd[ref] is the 8-bit view of
