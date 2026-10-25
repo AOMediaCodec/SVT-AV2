@@ -68,8 +68,8 @@ jobs:
         run: |
           apt-get update
           apt-get install -yq cmake ninja-build
-          mkdir -p ${SVT_AV2_TEST_VECTOR_PATH}
-          cp -f ./test/vectors/longtime_comformance_test.cfg ${SVT_AV2_TEST_VECTOR_PATH}
+          mkdir -p "${SVT_AV2_TEST_VECTOR_PATH}"
+          cp -f ./test/vectors/longtime_comformance_test.cfg "${SVT_AV2_TEST_VECTOR_PATH}"
           cmake -B vec -G Ninja -DSVT_AV2_TEST_VECTORS_ONLY=ON
           cmake --build vec --target TestVectors
       - name: Save test vectors cache
@@ -120,7 +120,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Run debug build
-        uses: ./.github/actions/compile
+        uses: $/.github/actions/compile
         with:
           cmake_build_type: RelWithDebInfo
           extra_cmake_flags: -DBUILD_TESTING=ON -DBUILD_APPS=OFF
@@ -152,7 +152,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Build arm64 unit tests
-        uses: ./.github/actions/compile
+        uses: $/.github/actions/compile
         with:
           cmake_build_type: RelWithDebInfo
           cc: clang
@@ -167,7 +167,7 @@ jobs:
           mv Bin/RelWithDebInfo Bin/RelWithDebInfo-arm64
           git -C Build clean -ffdx
       - name: Build x86_64 unit tests
-        uses: ./.github/actions/compile
+        uses: $/.github/actions/compile
         with:
           cmake_build_type: RelWithDebInfo
           cc: clang
@@ -181,8 +181,8 @@ jobs:
           mv Bin/RelWithDebInfo Bin/RelWithDebInfo-x86_64
           mkdir -p Bin/RelWithDebInfo
           for file in Bin/RelWithDebInfo-arm64/SvtAv2*Tests; do
-            echo "Creating universal binary for $(basename $file)"
-            lipo -create "Bin/RelWithDebInfo-arm64/$(basename $file)" "Bin/RelWithDebInfo-x86_64/$(basename $file)" -output "Bin/RelWithDebInfo/$(basename $file)"
+            echo "Creating universal binary for $(basename "$file")"
+            lipo -create "Bin/RelWithDebInfo-arm64/$(basename "$file")" "Bin/RelWithDebInfo-x86_64/$(basename "$file")" -output "Bin/RelWithDebInfo/$(basename "$file")"
           done
       - name: Upload artifacts
         uses: actions/upload-artifact@v7.0.0
@@ -496,7 +496,7 @@ jobs:
         run: |
           chmod +x sanitizer-bin/SvtAv2EncApp
           # Use 8-bit input: 10-bit not yet supported with AV2 macros
-          $PWD/sanitizer-bin/SvtAv2EncApp -i akiyo_cif.y4m -n 60 --preset 8 -b output.ivf --progress 0
+          ./sanitizer-bin/SvtAv2EncApp -i akiyo_cif.y4m -n 60 --preset 8 -b output.ivf --progress 0
 
   linux-valgrind-compile:
     name: Linux Valgrind Compile
@@ -591,6 +591,7 @@ jobs:
           REF_SCALE: ${{ matrix.ref_scale }}
         run: |
           chmod +x valgrind-bin/SvtAv2EncApp
+          # shellcheck disable=SC2086
           valgrind --error-exitcode=1 --track-origins=yes \
             --suppressions=/usr/lib/valgrind/debian.supp -- \
             valgrind-bin/SvtAv2EncApp --preset 6 \
