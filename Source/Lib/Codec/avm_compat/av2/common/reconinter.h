@@ -450,6 +450,17 @@ static INLINE void highbd_inter_predictor(
 //   }
 }
 
+// 8-bit version of highbd_inter_predictor() for an unscaled, non-IntraBC block, with the same samples at bd = 8
+static INLINE void inter_predictor_lbd(const uint8_t *src, int src_stride, uint8_t *dst, int dst_stride,
+                                       const SubpelParams *subpel_params, int w, int h, ConvolveParams *conv_params,
+                                       const InterpFilterParams *interp_filters[2]) {
+    assert(conv_params->do_average == 0 || conv_params->do_average == 1);
+    SubpelParams sp = *subpel_params;
+    revert_scale_extra_bits(&sp);
+    av2_convolve_2d_facade_lbd(
+        src, src_stride, dst, dst_stride, w, h, interp_filters, sp.subpel_x, sp.subpel_y, conv_params);
+}
+
 static INLINE int is_interinter_compound_used(COMPOUND_TYPE type,
                                               BLOCK_SIZE sb_type) {
   const int comp_allowed = is_comp_ref_allowed(sb_type);
@@ -497,6 +508,18 @@ typedef void (*CalcSubpelParamsFunc)(const MV *const src_mv,
                                      SubpelParams *subpel_params,
                                      int *src_stride);
 
+// 8-bit view of a reference plane (pd->pre[ref] describes its 16-bit copy): buf0 is the top-left sample of the frame
+struct buf_2d_lbd {
+    const uint8_t *buf0;
+    int            stride;
+};
+
+// 8-bit version of CalcSubpelParamsFunc: *pre points into the 8-bit reference pre_lbd
+typedef void (*CalcSubpelParamsLbdFunc)(const MV *const src_mv, InterPredParams *const inter_pred_params,
+                                        MACROBLOCKD *xd, int mi_x, int mi_y, int ref, int use_optflow_refinement,
+                                        const struct buf_2d_lbd *pre_lbd, const uint8_t **pre,
+                                        SubpelParams *subpel_params, int *src_stride);
+
 typedef struct TipUnitHooks {
   void *ctx;
   int (*begin)(void *ctx, const AV2_COMMON *cm, const MACROBLOCKD *xd,
@@ -521,6 +544,24 @@ void av2_build_inter_predictors(const AV2_COMMON *cm, MACROBLOCKD *xd,
                                 int build_for_decode, int bw, int bh, int mi_x,
                                 int mi_y, uint16_t **mc_buf,
                                 CalcSubpelParamsFunc calc_subpel_params_func);
+
+// Whether the inter prediction of xd->mi[0] has an 8-bit path (av2_build_inter_predictors_lbd()): a translational
+// single-reference or average / CWP / wedge / difference-weighted compound luma block with a switchable filter of up
+// to 8 taps and unscaled references, no TIP, IntraBC, refinemv, optical flow, BAWP, interintra or global motion
+int av2_inter_lbd_supported(const AV2_COMMON *cm, MACROBLOCKD *xd);
+// 8-bit versions of av2_make_inter_predictor(), av2_build_one_inter_predictor() and av2_build_inter_predictors() for
+// the blocks av2_inter_lbd_supported() accepts, with the same samples at bd = 8. pre_lbd[ref] is the 8-bit view of
+// xd->plane[plane].pre[ref].
+void av2_make_inter_predictor_lbd(const uint8_t *src, int src_stride, uint8_t *dst, int dst_stride,
+                                  InterPredParams *inter_pred_params, const SubpelParams *subpel_params);
+void av2_build_one_inter_predictor_lbd(uint8_t *dst, int dst_stride, const MV *const src_mv,
+                                       InterPredParams *inter_pred_params, MACROBLOCKD *xd, int mi_x, int mi_y,
+                                       int ref, const struct buf_2d_lbd *pre_lbd,
+                                       CalcSubpelParamsLbdFunc calc_subpel_params_func);
+void av2_build_inter_predictors_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd, int plane, MB_MODE_INFO *mi, int bw,
+                                    int bh, int mi_x, int mi_y, uint8_t *dst, int dst_stride,
+                                    const struct buf_2d_lbd pre_lbd[2],
+                                    CalcSubpelParamsLbdFunc calc_subpel_params_func);
 
 // Precision of refined MV returned, 0 being integer pel. For now, only 1/8 or
 // 1/16-pel can be used.

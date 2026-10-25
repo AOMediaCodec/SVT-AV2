@@ -131,6 +131,28 @@ void avm_highbd_blend_a64_d16_mask_c(uint16_t* dst, uint32_t dst_stride, const C
     }
 }
 
+void avm_blend_a64_d16_mask_lbd(uint8_t* dst, uint32_t dst_stride, const CONV_BUF_TYPE* src0, uint32_t src0_stride,
+                                const CONV_BUF_TYPE* src1, uint32_t src1_stride, const uint8_t* mask,
+                                uint32_t mask_stride, int w, int h, int subw, int subh, ConvolveParams* conv_params) {
+    // The SIMD kernels cover up to 128 columns: wider blocks are blended in 128-column halves
+    const int step = AVMMIN(w, 128);
+    for (int x = 0; x < w; x += step) {
+        svt_aom_lowbd_blend_a64_d16_mask(dst + x,
+                                         dst_stride,
+                                         src0 + x,
+                                         src0_stride,
+                                         src1 + x,
+                                         src1_stride,
+                                         mask + (x << subw),
+                                         mask_stride,
+                                         step,
+                                         h,
+                                         subw,
+                                         subh,
+                                         conv_params);
+    }
+}
+
 // Blending with alpha mask. Mask values come from the range [0, 64],
 // as described for AVM_BLEND_A64 in avm_dsp/blend.h. src0 or src1 can
 // be the same as dst, or dst can be different from both sources.

@@ -251,6 +251,10 @@ RTCD_EXTERN void (*avm_highbd_blend_a64_d16_mask)(uint16_t* dst, uint32_t dst_st
                                                   uint32_t src0_stride, const CONV_BUF_TYPE* src1, uint32_t src1_stride,
                                                   const uint8_t* mask, uint32_t mask_stride, int w, int h, int subw,
                                                   int subh, ConvolveParams* conv_params, const int bd);
+// 8-bit version of avm_highbd_blend_a64_d16_mask(), with the same samples at bd = 8 (svt_aom_lowbd_blend_a64_d16_mask)
+void avm_blend_a64_d16_mask_lbd(uint8_t* dst, uint32_t dst_stride, const CONV_BUF_TYPE* src0, uint32_t src0_stride,
+                                const CONV_BUF_TYPE* src1, uint32_t src1_stride, const uint8_t* mask,
+                                uint32_t mask_stride, int w, int h, int subw, int subh, ConvolveParams* conv_params);
 
 void avm_highbd_blend_a64_mask_c(uint16_t* dst, uint32_t dst_stride, const uint16_t* src0, uint32_t src0_stride,
                                  const uint16_t* src1, uint32_t src1_stride, const uint8_t* mask, uint32_t mask_stride,

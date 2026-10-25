@@ -13,16 +13,18 @@
 /******************************************************************************
  * @file AvmLbdConvolveTest.cc
  *
- * @brief Unit test for the 8-bit single-reference convolve facade:
- * - av2_convolve_2d_facade_single_lbd, on the svt_av2_convolve_{2d_copy, x,
- *   y, 2d}_sr kernels of each instruction set
+ * @brief Unit test for the 8-bit inter prediction facades:
+ * - av2_convolve_2d_facade_lbd (single reference and compound), on the
+ *   svt_av2_convolve_{2d_copy, x, y, 2d}_sr and svt_av2_jnt_convolve_* kernels
+ *   of each instruction set
+ * - avm_blend_a64_d16_mask_lbd, on svt_aom_lowbd_blend_a64_d16_mask
  *
  * Test strategy:
- * The facade must produce exactly the samples of the AVM path the encoder
- * runs today for 8-bit content (highbd_convolve_2d_facade_single():
- * avm_highbd_convolve_copy / av2_highbd_convolve_{x, y, 2d}_sr at bd = 8,
- * with the AVM filter selection), for every AV2 block size, every switchable
- * filter and every subpel position, on random and extreme (0 / 255) samples.
+ * Each facade must produce exactly the samples of its 16-bit counterpart the
+ * encoder runs today for 8-bit content (av2_highbd_convolve_2d_facade() /
+ * avm_highbd_blend_a64_d16_mask() at bd = 8), for every AV2 block size, every
+ * switchable filter, every subpel position and every CWP weight, on random and
+ * extreme (0 / 255) samples.
  *
  ******************************************************************************/
 
@@ -34,8 +36,7 @@
 #include "gtest/gtest.h"
 #include "common_dsp_rtcd.h"
 #include "config/av2_rtcd.h"
-#include "convolve.h"
-#include "inter_prediction.h"
+#include "svt_malloc.h"
 #include "random.h"
 #include "util.h"
 
@@ -125,7 +126,7 @@ class AvmLbdConvolveTest
 
         // 16-bit reference: highbd_convolve_2d_facade_single() at bd = 8
         ConvolveParams conv_params =
-            SV1_get_conv_params_no_round(0, 0, 0, NULL, 0, 0, 8);
+            get_conv_params_no_round(0, AVM_PLANE_Y, NULL, 0, 0, 8);
         const InterpFilterParams *filter_x =
             av2_get_interp_filter_params_with_block_size(filter, width_);
         const InterpFilterParams *filter_y =
@@ -168,15 +169,19 @@ class AvmLbdConvolveTest
                                         &conv_params,
                                         8);
 
-        av2_convolve_2d_facade_single_lbd(src8,
-                                          kSrcStride,
-                                          dst8_,
-                                          kDstStride,
-                                          width_,
-                                          height_,
-                                          filter,
-                                          subpel_x,
-                                          subpel_y);
+        const InterpFilterParams *filters[2] = {filter_x, filter_y};
+        ConvolveParams conv_params8 =
+            get_conv_params_no_round(0, AVM_PLANE_Y, NULL, 0, 0, 8);
+        av2_convolve_2d_facade_lbd(src8,
+                                   kSrcStride,
+                                   dst8_,
+                                   kDstStride,
+                                   width_,
+                                   height_,
+                                   filters,
+                                   subpel_x,
+                                   subpel_y,
+                                   &conv_params8);
 
         for (int r = 0; r < height_; ++r) {
             for (int c = 0; c < width_; ++c) {
@@ -377,16 +382,19 @@ class AvmLbdConvolveCompoundTest
                          phase[ref][0],
                          phase[ref][1],
                          &conv_params16);
-            av2_convolve_2d_facade_compound_lbd(src8_[ref] + src_offset,
-                                                kSrcStride,
-                                                dst8_,
-                                                kDstStride,
-                                                width_,
-                                                height_,
-                                                filter,
-                                                phase[ref][0],
-                                                phase[ref][1],
-                                                &conv_params8);
+            const InterpFilterParams *filters[2] = {
+                av2_get_interp_filter_params_with_block_size(filter, width_),
+                av2_get_interp_filter_params_with_block_size(filter, height_)};
+            av2_convolve_2d_facade_lbd(src8_[ref] + src_offset,
+                                       kSrcStride,
+                                       dst8_,
+                                       kDstStride,
+                                       width_,
+                                       height_,
+                                       filters,
+                                       phase[ref][0],
+                                       phase[ref][1],
+                                       &conv_params8);
             for (int r = 0; r < height_; ++r) {
                 for (int c = 0; c < width_; ++c) {
                     const int i = r * kDstStride + c;
@@ -456,7 +464,7 @@ TEST_P(AvmLbdConvolveCompoundTest, ExtremeTest) {
     run(true);
 }
 
-// The masked compound blend: av2_blend_a64_d16_mask_lbd against
+// The masked compound blend: avm_blend_a64_d16_mask_lbd against
 // avm_highbd_blend_a64_d16_mask at bd = 8, on the CONV_BUF_TYPE intermediates
 // of two compound references and a random 0..64 mask
 using LbdBlendFunc = void (*)(uint8_t *dst, uint32_t dst_stride,
@@ -573,7 +581,7 @@ class AvmLbdBlendD16Test : public ::testing::TestWithParam<AvmLbdBlendParam> {
                                             0,
                                             &conv_params,
                                             8);
-            av2_blend_a64_d16_mask_lbd(dst8_,
+            avm_blend_a64_d16_mask_lbd(dst8_,
                                        kDstStride,
                                        conv_[0],
                                        kDstStride,
@@ -583,6 +591,8 @@ class AvmLbdBlendD16Test : public ::testing::TestWithParam<AvmLbdBlendParam> {
                                        width_,
                                        width_,
                                        height_,
+                                       0,
+                                       0,
                                        &conv_params);
             for (int r = 0; r < height_; ++r) {
                 for (int c = 0; c < width_; ++c) {
