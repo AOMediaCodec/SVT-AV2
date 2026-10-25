@@ -1666,6 +1666,81 @@ static void apply_ibc_morph_pred(PictureControlSet* pcs, ModeDecisionContext* ct
     luma_pd->dst = orig_dst;
 }
 
+// 8-bit version of apply_ibc_morph_pred(): the block is staged in the 8-bit recon ibc_mirror_y (the 16-bit version
+// stages it in the 16-bit mirror of the recon) and morphed in cand_bf->pred
+static void apply_ibc_morph_pred_lbd(PictureControlSet* pcs, ModeDecisionContext* ctx,
+                                     ModeDecisionCandidateBuffer* cand_bf, MACROBLOCKD* xd, BLOCK_SIZE bsize,
+                                     uint8_t* ibc_mirror_y, int ibc_mirror_ys, int ibc_mirror_w, int ibc_mirror_h) {
+    const int          blk_w       = block_size_wide[bsize];
+    const int          blk_h       = block_size_high[bsize];
+    const int          mir_stride  = ibc_mirror_ys;
+    const int          pred_stride = (int)cand_bf->pred->stride[0];
+    const int          blk_x = (int)ctx->blk_org_x, blk_y = (int)ctx->blk_org_y;
+    const int          has_top     = (xd->mi_row > xd->tile.mi_row_start);
+    const int          has_left    = (xd->mi_col > xd->tile.mi_col_start);
+    const int          valid_w     = (blk_x + blk_w > ibc_mirror_w) ? (ibc_mirror_w - blk_x) : blk_w;
+    const int          valid_h     = (blk_y + blk_h > ibc_mirror_h) ? (ibc_mirror_h - blk_y) : blk_h;
+    uint8_t*           mir_blk     = ibc_mirror_y + (size_t)blk_y * mir_stride + blk_x;
+    uint8_t*           pred        = cand_bf->pred->buffer[0];
+    NeighborArrayUnit* recon_neigh = ctx->recon_neigh_y;
+    // 1) Copy the block prediction into the mirror (save the overwritten region).
+    uint8_t* saved_blk;
+    SVT_MALLOC_NO_CHECK(saved_blk, (size_t)blk_w * blk_h);
+    for (int r = 0; r < blk_h; ++r) {
+        memcpy(saved_blk + (size_t)r * blk_w, mir_blk + (size_t)r * mir_stride, (size_t)blk_w);
+        memcpy(mir_blk + (size_t)r * mir_stride, pred + (size_t)r * pred_stride, (size_t)blk_w);
+    }
+    // 2) Write the committed top/left recon neighbours into the mirror border (save the originals).
+    uint8_t* saved_top  = NULL;
+    uint8_t* saved_left = NULL;
+    if (has_top) {
+        SVT_MALLOC_NO_CHECK(saved_top, (size_t)valid_w);
+        uint8_t*       top_row   = mir_blk - mir_stride;
+        const uint8_t* top_neigh = svt_aom_na_top_ptr(recon_neigh, blk_x);
+        for (int i = 0; i < valid_w; ++i) {
+            saved_top[i] = top_row[i];
+            top_row[i]   = top_neigh[i];
+        }
+    }
+    if (has_left) {
+        SVT_MALLOC_NO_CHECK(saved_left, (size_t)valid_h);
+        const uint8_t* left_neigh = svt_aom_na_left_ptr(recon_neigh, blk_y);
+        for (int j = 0; j < valid_h; ++j) {
+            uint8_t* left_px = mir_blk + (size_t)j * mir_stride - 1;
+            saved_left[j]    = *left_px;
+            *left_px         = left_neigh[j];
+        }
+    }
+    // 3) Run av2_build_morph_pred_lbd on the block in the recon.
+    const int orig_up = xd->up_available, orig_left = xd->left_available;
+    xd->up_available   = has_top;
+    xd->left_available = has_left;
+    av2_build_morph_pred_lbd(
+        pcs->ppcs->av2_cm, xd, bsize, xd->mi_row, xd->mi_col, mir_blk, mir_stride, ibc_mirror_w, ibc_mirror_h);
+    xd->up_available   = orig_up;
+    xd->left_available = orig_left;
+    // 4) Copy the morphed block to the prediction and restore the recon region.
+    for (int r = 0; r < blk_h; ++r) {
+        memcpy(pred + (size_t)r * pred_stride, mir_blk + (size_t)r * mir_stride, (size_t)blk_w);
+        memcpy(mir_blk + (size_t)r * mir_stride, saved_blk + (size_t)r * blk_w, (size_t)blk_w);
+    }
+    // 5) Restore the recon border.
+    if (saved_top) {
+        uint8_t* top_row = mir_blk - mir_stride;
+        for (int i = 0; i < valid_w; ++i) {
+            top_row[i] = saved_top[i];
+        }
+        SVT_FREE(saved_top);
+    }
+    if (saved_left) {
+        for (int j = 0; j < valid_h; ++j) {
+            *(mir_blk + (size_t)j * mir_stride - 1) = saved_left[j];
+        }
+        SVT_FREE(saved_left);
+    }
+    SVT_FREE(saved_blk);
+}
+
 static void stage_bawp_window(ModeDecisionContext* ctx, MACROBLOCKD* xd, int plane_from, int plane_to,
                               BUFFER_SET* win) {
     const MB_MODE_INFO* const mbmi     = xd->mi[0];
@@ -1880,6 +1955,7 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
         av2_is_interp_needed(pcs->ppcs->av2_cm, xd) && !cand->mbmi.use_intrabc[xd->tree_type == CHROMA_PART];
     const int lbd = !hbd_md && ctx->encoder_bit_depth == SVT_EIGHT_BIT && !ctx->need_hbd_comp_mds3 &&
         (!ctx->luma_lbd_allowed || (plane_from == AVM_PLANE_Y && plane_to == AVM_PLANE_Y)) &&
+        !(ibc_pred && (!ibc_mirror_y || (xd->mi[0]->morph_pred && plane_from != AVM_PLANE_Y))) &&
         av2_inter_lbd_supported(pcs->ppcs->av2_cm, xd);
 
     const int  bawp_stage = xd->mi[0]->bawp_flag[0] > 0 && !ibc_pred && !is_tip_pred;
@@ -1900,7 +1976,34 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
     if (lbd) {
         struct buf_2d_lbd pre_lbd[MAX_MB_PLANE][2];
         memset(pre_lbd, 0, sizeof(pre_lbd));
-        for (int ref = 0; ref < 1 + (is_tip_pred || has_second_ref(xd->mi[0])); ++ref) {
+        PictureBufferDesc* ibc_recon8 = NULL;
+        BufferSetLbd       ibc_lbd_dst = {{NULL, NULL, NULL}, {0, 0, 0}};
+        uint8_t            ibc_save8[MAX_MB_PLANE][64 * 64];
+        if (ibc_pred) {
+            svt_aom_get_recon_pic(pcs, &ibc_recon8, false);
+            for (int plane = plane_from; plane <= plane_to; ++plane) {
+                struct macroblockd_plane* pd           = &xd->plane[plane];
+                uint8_t*                  plane_buf    = plane == 0 ? ibc_recon8->y_buffer
+                                    : plane == 1                    ? ibc_recon8->u_buffer
+                                                                    : ibc_recon8->v_buffer;
+                const int                 plane_stride = plane == 0 ? ibc_recon8->y_stride
+                                    : plane == 1                    ? ibc_recon8->u_stride
+                                                                    : ibc_recon8->v_stride;
+                const int                 pos_x = plane ? (ctx->round_origin_x >> 1) : (int)ctx->blk_org_x;
+                const int                 pos_y = plane ? (ctx->round_origin_y >> 1) : (int)ctx->blk_org_y;
+                const int                 bw    = pd->width;
+                const int                 bh    = pd->height;
+                uint8_t*                  blk   = plane_buf + (size_t)pos_y * plane_stride + pos_x;
+                for (int r = 0; r < bh; ++r) {
+                    svt_memcpy(ibc_save8[plane] + (size_t)r * bw, blk + (size_t)r * plane_stride, bw);
+                }
+                ibc_lbd_dst.plane[plane]    = blk;
+                ibc_lbd_dst.stride[plane]   = plane_stride;
+                pre_lbd[plane][0].buf0      = plane_buf;
+                pre_lbd[plane][0].stride    = plane_stride;
+            }
+        }
+        for (int ref = 0; ref < (ibc_pred ? 0 : 1 + (is_tip_pred || has_second_ref(xd->mi[0]))); ++ref) {
             const PictureBufferDesc* ref_pic8 = is_tip_pred
                 ? get_tip_ref_pic8_buffer(pcs->ppcs->av2_cm->tip_ref.ref_frame_buffer[ref])
                 : get_ref_pic8_buffer(pcs, cand->block_mi.ref_frame[ref]);
@@ -1919,7 +2022,7 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
         if (bawp_stage) {
             stage_bawp_window_lbd(ctx, xd, plane_from, plane_to, &bawp_lbd_dst);
         }
-        const BufferSetLbd* pred_lbd_dst = bawp_stage ? &bawp_lbd_dst : &lbd_dst;
+        const BufferSetLbd* pred_lbd_dst = ibc_pred ? &ibc_lbd_dst : bawp_stage ? &bawp_lbd_dst : &lbd_dst;
         // Interpolation filter search (AVM), as below on the 16-bit path
         if (ifs_runs) {
             MACROBLOCK*        x         = ctx->av2x;
@@ -1975,6 +2078,35 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
                                bawp_lbd_dst.plane[plane] + (size_t)r * bawp_lbd_dst.stride[plane],
                                (size_t)pd->width);
                 }
+            }
+        }
+        if (ibc_pred) {
+            for (int plane = plane_from; plane <= plane_to; ++plane) {
+                struct macroblockd_plane* pd      = &xd->plane[plane];
+                const int                 bw      = pd->width;
+                const int                 bh      = pd->height;
+                const int                 mstride = ibc_lbd_dst.stride[plane];
+                uint8_t*                  blk     = ibc_lbd_dst.plane[plane];
+                uint8_t*                  out     = lbd_dst.plane[plane];
+                for (int r = 0; r < bh; ++r) {
+                    svt_memcpy(out + (size_t)r * lbd_dst.stride[plane], blk + (size_t)r * mstride, bw);
+                }
+                for (int r = 0; r < bh; ++r) {
+                    svt_memcpy(blk + (size_t)r * mstride, ibc_save8[plane] + (size_t)r * bw, bw);
+                }
+                pd->dst.buf    = cand_bf->pred_buf16[plane];
+                pd->dst.stride = (int)cand_bf->pred_stride16;
+            }
+            if (xd->mi[0]->morph_pred && ctx->recon_neigh_y) {
+                apply_ibc_morph_pred_lbd(pcs,
+                                         ctx,
+                                         cand_bf,
+                                         xd,
+                                         bsize,
+                                         ibc_recon8->y_buffer,
+                                         ibc_recon8->y_stride,
+                                         ibc_mirror_w,
+                                         ibc_mirror_h);
             }
         }
         if (ctx->luma_lbd_allowed) {
