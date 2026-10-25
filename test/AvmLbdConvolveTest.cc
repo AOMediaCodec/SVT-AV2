@@ -20,6 +20,8 @@
  * - avm_blend_a64_d16_mask_lbd, on svt_aom_lowbd_blend_a64_d16_mask
  * - the affine and extended warp filters of the 8-bit path against their
  *   16-bit C counterparts at bd = 8
+ * - avm_blend_a64_mask_lbd (inter-intra) against avm_highbd_blend_a64_mask_c at
+ *   bd = 8
  *
  * Test strategy:
  * Each facade must produce exactly the samples of its 16-bit counterpart the
@@ -1206,6 +1208,129 @@ INSTANTIATE_TEST_SUITE_P(
     AVX2, AvmLbdWarpTest,
     ::testing::Values(WARP_SIZES(WARP_PARAM, SVT_CPU_FLAGS_AVX2,
                                  av2_warp_affine_lbd_avx2, NULL)));
+#endif  // ARCH_X86_64
+
+// The inter-intra blend: avm_blend_a64_mask_lbd against the 16-bit
+// avm_highbd_blend_a64_mask_c at bd = 8, with every mask subsampling
+using LbdBlendA64MaskFunc = void (*)(uint8_t *dst, uint32_t dst_stride,
+                                     const uint8_t *src0, uint32_t src0_stride,
+                                     const uint8_t *src1, uint32_t src1_stride,
+                                     const uint8_t *mask, uint32_t mask_stride,
+                                     int w, int h, int subw, int subh);
+
+using AvmLbdBlendA64MaskParam =
+    std::tuple<int, int, uint64_t, LbdBlendA64MaskFunc>;
+
+class AvmLbdBlendA64MaskTest
+    : public ::testing::TestWithParam<AvmLbdBlendA64MaskParam> {
+  public:
+    AvmLbdBlendA64MaskTest()
+        : rnd_(8, false),
+          width_(TEST_GET_PARAM(0)),
+          height_(TEST_GET_PARAM(1)),
+          required_(TEST_GET_PARAM(2)),
+          tst_func_(TEST_GET_PARAM(3)) {
+    }
+
+    void SetUp() override {
+        if ((svt_aom_get_cpu_flags_to_use() & required_) != required_)
+            GTEST_SKIP() << "instruction set not supported by the CPU";
+    }
+
+    void run(bool extreme) {
+        for (int iter = 0; iter < 64; ++iter) {
+            const int subw = iter & 1;
+            const int subh = (iter >> 1) & 1;
+            for (int i = 0; i < kStride * kStride; ++i) {
+                src0_8_[i] = extreme ? ((rnd_.random() & 1) ? 255 : 0)
+                                     : (uint8_t)rnd_.random();
+                src1_8_[i] = extreme ? ((rnd_.random() & 1) ? 255 : 0)
+                                     : (uint8_t)rnd_.random();
+                src0_16_[i] = src0_8_[i];
+                src1_16_[i] = src1_8_[i];
+                dst8_[i] = (uint8_t)(dst16_[i] = rnd_.random() & 255);
+            }
+            for (int i = 0; i < kMaskStride * kMaskStride; ++i)
+                mask_[i] = extreme ? ((rnd_.random() & 1) ? 64 : 0)
+                                   : rnd_.random() % 65;
+            avm_highbd_blend_a64_mask_c(dst16_,
+                                        kStride,
+                                        src0_16_,
+                                        kStride,
+                                        src1_16_,
+                                        kStride,
+                                        mask_,
+                                        kMaskStride,
+                                        width_,
+                                        height_,
+                                        subw,
+                                        subh,
+                                        8);
+            tst_func_(dst8_,
+                      kStride,
+                      src0_8_,
+                      kStride,
+                      src1_8_,
+                      kStride,
+                      mask_,
+                      kMaskStride,
+                      width_,
+                      height_,
+                      subw,
+                      subh);
+            for (int r = 0; r < height_; ++r) {
+                for (int c = 0; c < width_; ++c) {
+                    ASSERT_EQ(dst16_[r * kStride + c], dst8_[r * kStride + c])
+                        << width_ << "x" << height_ << " subw " << subw
+                        << " subh " << subh << " at " << r << "," << c;
+                }
+            }
+        }
+    }
+
+  protected:
+    static const int kStride = 128, kMaskStride = 256;
+
+    SVTRandom rnd_;
+    const int width_;
+    const int height_;
+    const uint64_t required_;
+    const LbdBlendA64MaskFunc tst_func_;
+    uint8_t src0_8_[kStride * kStride], src1_8_[kStride * kStride];
+    uint16_t src0_16_[kStride * kStride], src1_16_[kStride * kStride];
+    uint8_t dst8_[kStride * kStride];
+    uint16_t dst16_[kStride * kStride];
+    uint8_t mask_[kMaskStride * kMaskStride];
+};
+
+TEST_P(AvmLbdBlendA64MaskTest, MatchTest) {
+    run(false);
+}
+
+TEST_P(AvmLbdBlendA64MaskTest, ExtremeTest) {
+    run(true);
+}
+
+// The power-of-two sizes from 2 (the C fallback) to 128
+#define BLEND_A64_SIZES(P, req, func)                                     \
+    P(2, 2, req, func), P(4, 4, req, func), P(4, 8, req, func),           \
+        P(8, 4, req, func), P(8, 8, req, func), P(8, 32, req, func),      \
+        P(32, 8, req, func), P(16, 16, req, func), P(16, 64, req, func),  \
+        P(64, 16, req, func), P(32, 32, req, func), P(64, 64, req, func), \
+        P(128, 128, req, func), P(4, 16, req, func), P(16, 4, req, func)
+
+#define BLEND_A64_PARAM(w, h, req, func) \
+    std::make_tuple(w, h, (uint64_t)(req), func)
+
+INSTANTIATE_TEST_SUITE_P(C, AvmLbdBlendA64MaskTest,
+                         ::testing::Values(BLEND_A64_SIZES(
+                             BLEND_A64_PARAM, 0, avm_blend_a64_mask_lbd_c)));
+
+#ifdef ARCH_X86_64
+INSTANTIATE_TEST_SUITE_P(
+    SSE4_1, AvmLbdBlendA64MaskTest,
+    ::testing::Values(BLEND_A64_SIZES(BLEND_A64_PARAM, SVT_CPU_FLAGS_SSE4_1,
+                                      avm_blend_a64_mask_lbd_sse4_1)));
 #endif  // ARCH_X86_64
 
 }  // namespace
