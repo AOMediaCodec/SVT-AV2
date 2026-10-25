@@ -2833,12 +2833,11 @@ static void get_intra_edge_info(const AV2_COMMON *cm, const MACROBLOCKD *xd,
 
 int av2_intra_lbd_supported(const MACROBLOCKD *xd) {
   const MB_MODE_INFO *const mbmi = xd->mi[0];
-  if (is_inter_block(mbmi, xd->tree_type) || mbmi->use_intra_dip ||
-      mbmi->palette_mode_info.palette_size[0] > 0) {
+  if (is_inter_block(mbmi, xd->tree_type) || mbmi->use_intra_dip) {
     return 0;
   }
-  // All the other luma modes: the non-directional ones and the directional ones
-  // (with IBP, with MRL)
+  // All the other luma modes: the non-directional ones, the directional ones
+  // (with IBP, with MRL) and the palettes
   return 1;
 }
 
