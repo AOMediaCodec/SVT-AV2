@@ -730,8 +730,18 @@ static void dr_prediction_z1_64xn_avx2(int32_t N, uint8_t* dst, ptrdiff_t stride
 }
 
 // Directional prediction, zone 1: 0 < angle < 90
+// The AVX2 zone predictors cover the AV1 transform shapes. AV2's extra 4x32, 32x4, 8x64, 64x8, 4x64 and 64x4 shapes
+// (e.g. the chroma of 8x64 blocks) would overrun their per-width paths, so they take the C versions
+static INLINE int dr_prediction_avx2_shape(int32_t bw, int32_t bh) {
+    return !((bw == 4 && bh > 16) || (bh == 4 && bw > 16) || (bw == 8 && bh == 64) || (bw == 64 && bh == 8));
+}
+
 void svt_av2_dr_prediction_z1_avx2(uint8_t* dst, ptrdiff_t stride, int32_t bw, int32_t bh, const uint8_t* above,
                                    const uint8_t* left, int32_t upsample_above, int32_t dx, int32_t dy) {
+    if (!dr_prediction_avx2_shape(bw, bh)) {
+        svt_av2_dr_prediction_z1_c(dst, stride, bw, bh, above, left, upsample_above, dx, dy);
+        return;
+    }
     (void)left;
     (void)dy;
     switch (bw) {
@@ -1168,6 +1178,10 @@ static void dr_prediction_z2_hxw_avx2(int32_t H, int32_t W, uint8_t* dst, ptrdif
 void svt_av2_dr_prediction_z2_avx2(uint8_t* dst, ptrdiff_t stride, int32_t bw, int32_t bh, const uint8_t* above,
                                    const uint8_t* left, int32_t upsample_above, int32_t upsample_left, int32_t dx,
                                    int32_t dy) {
+    if (!dr_prediction_avx2_shape(bw, bh)) {
+        svt_av2_dr_prediction_z2_c(dst, stride, bw, bh, above, left, upsample_above, upsample_left, dx, dy);
+        return;
+    }
     assert(dx > 0);
     assert(dy > 0);
     switch (bw) {
@@ -1706,6 +1720,10 @@ static void dr_prediction_z3_64x16_avx2(uint8_t* dst, ptrdiff_t stride, const ui
 
 void svt_av2_dr_prediction_z3_avx2(uint8_t* dst, ptrdiff_t stride, int32_t bw, int32_t bh, const uint8_t* above,
                                    const uint8_t* left, int32_t upsample_left, int32_t dx, int32_t dy) {
+    if (!dr_prediction_avx2_shape(bw, bh)) {
+        svt_av2_dr_prediction_z3_c(dst, stride, bw, bh, above, left, upsample_left, dx, dy);
+        return;
+    }
     (void)above;
     (void)dx;
     assert(dx == 1);
