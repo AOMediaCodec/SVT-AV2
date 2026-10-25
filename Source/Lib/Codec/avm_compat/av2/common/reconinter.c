@@ -6195,8 +6195,6 @@ void av2_build_intra_predictors_for_interintra_lbd(const AV2_COMMON *cm, MACROBL
     const int                       ssy         = xd->plane[plane].subsampling_y;
     BLOCK_SIZE                      plane_bsize = get_mb_plane_block_size(xd, xd->mi[0], plane, ssx, ssy);
     PREDICTION_MODE                 mode        = interintra_to_intra_mode[xd->mi[0]->interintra_mode];
-    // Luma only (av2_predict_intra_block_lbd())
-    assert(plane == AVM_PLANE_Y);
     assert(xd->mi[0]->angle_delta[PLANE_TYPE_Y] == 0);
     assert(xd->mi[0]->angle_delta[PLANE_TYPE_UV] == 0);
     assert(xd->mi[0]->use_intrabc[PLANE_TYPE_Y] == 0);

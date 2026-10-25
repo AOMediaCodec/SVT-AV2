@@ -319,20 +319,25 @@ void svt_av2_copy_interintra_neighbors(ModeDecisionContext* ctx, const AV2_COMMO
     }
 }
 
-// 8-bit version of svt_av2_copy_interintra_neighbors() for the luma of the current block
-// (av2_build_interintra_predictor_lbd()): the 8-bit neighbours go to the start of the 16-bit arrays
-void svt_av2_copy_interintra_neighbors_lbd(ModeDecisionContext* ctx, MACROBLOCKD* xd) {
-    const struct macroblockd_plane* pd          = &xd->plane[AVM_PLANE_Y];
-    const BLOCK_SIZE                plane_bsize = get_mb_plane_block_size(
-        xd, xd->mi[0], AVM_PLANE_Y, pd->subsampling_x, pd->subsampling_y);
-    copy_recon_neighbors_lbd(ctx,
-                             AVM_PLANE_Y,
-                             ctx->blk_org_x,
-                             ctx->blk_org_y,
-                             block_size_wide[plane_bsize],
-                             block_size_high[plane_bsize],
-                             (uint8_t*)xd->interintra_top_neigh[AVM_PLANE_Y],
-                             (uint8_t*)xd->interintra_left_neigh[AVM_PLANE_Y]);
+// 8-bit version of svt_av2_copy_interintra_neighbors() (av2_build_interintra_predictor_lbd()): the 8-bit neighbours
+// go to the start of the 16-bit arrays
+void svt_av2_copy_interintra_neighbors_lbd(ModeDecisionContext* ctx, const AV2_COMMON* cm, MACROBLOCKD* xd) {
+    for (int plane = 0; plane < av2_num_planes(cm); ++plane) {
+        if (plane && !xd->is_chroma_ref) {
+            break;
+        }
+        const struct macroblockd_plane* pd          = &xd->plane[plane];
+        const BLOCK_SIZE                plane_bsize = get_mb_plane_block_size(
+            xd, xd->mi[0], plane, pd->subsampling_x, pd->subsampling_y);
+        copy_recon_neighbors_lbd(ctx,
+                                 plane,
+                                 plane ? ctx->round_origin_x >> 1 : ctx->blk_org_x,
+                                 plane ? ctx->round_origin_y >> 1 : ctx->blk_org_y,
+                                 block_size_wide[plane_bsize],
+                                 block_size_high[plane_bsize],
+                                 (uint8_t*)xd->interintra_top_neigh[plane],
+                                 (uint8_t*)xd->interintra_left_neigh[plane]);
+    }
 }
 
 // Fill the border of the luma window with the neighbours of the current block, at the start of the block
