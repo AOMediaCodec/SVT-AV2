@@ -30,13 +30,10 @@ uint32_t    avm_highbd_8_mse16x16_sse2(const uint16_t* src, int src_stride, cons
 RTCD_EXTERN uint32_t (*avm_highbd_8_mse16x16)(const uint16_t* src, int src_stride, const uint16_t* ref, int ref_stride,
                                               uint32_t* sse);
 
-void av2_accumulate_wienerns_correlation_c(double* A_base, double* b_base, const int16_t* buf, int16_t y, int num_feat);
-void av2_accumulate_wienerns_correlation_sse4_1(double* A_base, double* b_base, const int16_t* buf, int16_t y,
-                                                int num_feat);
-void av2_accumulate_wienerns_correlation_avx2(double* A_base, double* b_base, const int16_t* buf, int16_t y,
-                                              int num_feat);
-RTCD_EXTERN void (*av2_accumulate_wienerns_correlation)(double* A_base, double* b_base, const int16_t* buf, int16_t y,
-                                                        int num_feat);
+void av2_wienerns_stats_batch_c(int64_t* A, const int16_t* feat, int feat_stride, int n, int dim);
+void av2_wienerns_stats_batch_sse4_1(int64_t* A, const int16_t* feat, int feat_stride, int n, int dim);
+void av2_wienerns_stats_batch_avx2(int64_t* A, const int16_t* feat, int feat_stride, int n, int dim);
+RTCD_EXTERN void (*av2_wienerns_stats_batch)(int64_t* A, const int16_t* feat, int feat_stride, int n, int dim);
 
 // Data-driven intra prediction (DIP)
 void av2_dip_matrix_multiplication_c(const uint16_t* A, const uint16_t* B, uint16_t* C, int bd);
