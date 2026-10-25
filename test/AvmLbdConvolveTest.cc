@@ -14,7 +14,8 @@
  * @file AvmLbdConvolveTest.cc
  *
  * @brief Unit test for the 8-bit inter prediction facades:
- * - av2_convolve_2d_facade_lbd (single reference and compound), on the
+ * - av2_convolve_2d_facade_lbd (single reference and compound, and the
+ *   IntraBC 2-tap filter), on the
  *   svt_av2_convolve_{2d_copy, x, y, 2d}_sr and svt_av2_jnt_convolve_* kernels
  *   of each instruction set
  * - avm_blend_a64_d16_mask_lbd, on svt_aom_lowbd_blend_a64_d16_mask
@@ -136,7 +137,10 @@ class AvmLbdConvolveTest
             src8_[i] = (rnd_.random() & 1) ? 255 : 0;
     }
 
-    void check(InterpFilter filter, int subpel_x, int subpel_y) {
+    // intrabc: the 2-tap IntraBC bilinear filter (av2_intrabc_filter_params),
+    // which the 16-bit path runs in C (highbd_convolve_2d_facade_single())
+    void check(InterpFilter filter, int subpel_x, int subpel_y,
+               bool intrabc = false) {
         for (int i = 0; i < kSrcSize; ++i)
             src16_[i] = src8_[i];
         const int src_offset = kBorder * kSrcStride + kBorder;
@@ -149,9 +153,13 @@ class AvmLbdConvolveTest
         ConvolveParams conv_params =
             get_conv_params_no_round(0, AVM_PLANE_Y, NULL, 0, 0, 8);
         const InterpFilterParams *filter_x =
-            av2_get_interp_filter_params_with_block_size(filter, width_);
+            intrabc ? &av2_intrabc_filter_params
+                    : av2_get_interp_filter_params_with_block_size(filter,
+                                                                   width_);
         const InterpFilterParams *filter_y =
-            av2_get_interp_filter_params_with_block_size(filter, height_);
+            intrabc ? &av2_intrabc_filter_params
+                    : av2_get_interp_filter_params_with_block_size(filter,
+                                                                   height_);
         if (!subpel_x && !subpel_y)
             avm_highbd_convolve_copy_c(
                 src16, kSrcStride, dst16_, kDstStride, width_, height_);
@@ -257,6 +265,23 @@ TEST_P(AvmLbdConvolveTest, MatchTest) {
 
 TEST_P(AvmLbdConvolveTest, ExtremeTest) {
     run(true);
+}
+
+// IntraBC: every subpel pair, random and extreme samples
+TEST_P(AvmLbdConvolveTest, IntraBcTest) {
+    for (int extreme = 0; extreme < 2; ++extreme) {
+        for (int i = 0; i < 16; ++i) {
+            for (int j = 0; j < 16; ++j) {
+                if (extreme)
+                    fill_extreme();
+                else
+                    fill_random();
+                check(BILINEAR, i, j, true);
+                if (HasFatalFailure())
+                    return;
+            }
+        }
+    }
 }
 
 // The compound facade: the first reference builds the CONV_BUF_TYPE
