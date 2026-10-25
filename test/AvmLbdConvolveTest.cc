@@ -571,9 +571,14 @@ class AvmLbdBlendD16Test : public ::testing::TestWithParam<AvmLbdBlendParam> {
                 conv_[0], extreme, 1 + iter % 15, 15 - iter % 15);
             build_intermediate(
                 conv_[1], extreme, 15 - iter % 15, 1 + iter % 15);
+            // Every mask subsampling (chroma masks are subsampled, as large
+            // as the luma block)
+            const int subw = (iter & 1) && 2 * width_ <= kMaxSize;
+            const int subh = ((iter >> 1) & 1) && 2 * height_ <= kMaxSize;
+            const int mask_stride = width_ << subw;
             // Hard 0 / 64 edges and soft weights, as the wedge and
             // difference-weighted masks have
-            for (int i = 0; i < width_ * height_; ++i) {
+            for (int i = 0; i < mask_stride * (height_ << subh); ++i) {
                 const int r = rnd_.random() % 4;
                 mask_[i] = r == 0 ? 0 : r == 1 ? 64 : rnd_.random() % 65;
             }
@@ -588,11 +593,11 @@ class AvmLbdBlendD16Test : public ::testing::TestWithParam<AvmLbdBlendParam> {
                                             conv_[1],
                                             kDstStride,
                                             mask_,
-                                            width_,
+                                            mask_stride,
                                             width_,
                                             height_,
-                                            0,
-                                            0,
+                                            subw,
+                                            subh,
                                             &conv_params,
                                             8);
             avm_blend_a64_d16_mask_lbd(dst8_,
@@ -602,17 +607,18 @@ class AvmLbdBlendD16Test : public ::testing::TestWithParam<AvmLbdBlendParam> {
                                        conv_[1],
                                        kDstStride,
                                        mask_,
-                                       width_,
+                                       mask_stride,
                                        width_,
                                        height_,
-                                       0,
-                                       0,
+                                       subw,
+                                       subh,
                                        &conv_params);
             for (int r = 0; r < height_; ++r) {
                 for (int c = 0; c < width_; ++c) {
                     ASSERT_EQ(dst16_[r * kDstStride + c],
                               dst8_[r * kDstStride + c])
-                        << width_ << "x" << height_ << " iteration " << iter
+                        << width_ << "x" << height_ << " subw " << subw
+                        << " subh " << subh << " iteration " << iter
                         << " mismatch at (" << r << ", " << c << ")";
                 }
             }
@@ -655,11 +661,18 @@ TEST_P(AvmLbdBlendD16Test, ExtremeTest) {
 // and high, sizes AV1 never has
 #define REFINEMV_SIZES(P, isa) P(24, 24, isa), P(24, 16, isa), P(16, 24, isa)
 
+// The sub-8x8 chroma predictions are made per covered luma block (build_inter_predictors_sub8x8_lbd()): 4:2:0
+// pieces of the 4x4, 4x8, 8x4, 4x16 and 16x4 blocks
+#define SUB8X8_CHROMA_SIZES(P, isa) \
+    P(2, 2, isa), P(2, 4, isa), P(4, 2, isa), P(2, 8, isa), P(8, 2, isa)
+
 static const LbdConvolveIsa kIsaC = {
     0, 0, svt_av2_convolve_2d_sr_c, svt_av2_jnt_convolve_2d_c};
 
 INSTANTIATE_TEST_SUITE_P(C, AvmLbdConvolveTest,
                          ::testing::Values(CONV_SIZES(CONV_PARAM, kIsaC)));
+INSTANTIATE_TEST_SUITE_P(C_Sub8x8Chroma, AvmLbdConvolveTest,
+                         ::testing::Values(SUB8X8_CHROMA_SIZES(CONV_PARAM, kIsaC)));
 INSTANTIATE_TEST_SUITE_P(C_Refinemv, AvmLbdConvolveTest,
                          ::testing::Values(REFINEMV_SIZES(CONV_PARAM, kIsaC)));
 INSTANTIATE_TEST_SUITE_P(C, AvmLbdConvolveCompoundTest,
@@ -689,9 +702,13 @@ INSTANTIATE_TEST_SUITE_P(SSE2, AvmLbdConvolveTest,
                          ::testing::Values(CONV_SIZES(CONV_PARAM, kIsaSse2)));
 INSTANTIATE_TEST_SUITE_P(AVX2, AvmLbdConvolveTest,
                          ::testing::Values(CONV_SIZES(CONV_PARAM, kIsaAvx2)));
+INSTANTIATE_TEST_SUITE_P(SSE2_Sub8x8Chroma, AvmLbdConvolveTest,
+                         ::testing::Values(SUB8X8_CHROMA_SIZES(CONV_PARAM, kIsaSse2)));
 INSTANTIATE_TEST_SUITE_P(SSE2_Refinemv, AvmLbdConvolveTest,
                          ::testing::Values(REFINEMV_SIZES(CONV_PARAM,
                                                           kIsaSse2)));
+INSTANTIATE_TEST_SUITE_P(AVX2_Sub8x8Chroma, AvmLbdConvolveTest,
+                         ::testing::Values(SUB8X8_CHROMA_SIZES(CONV_PARAM, kIsaAvx2)));
 INSTANTIATE_TEST_SUITE_P(AVX2_Refinemv, AvmLbdConvolveTest,
                          ::testing::Values(REFINEMV_SIZES(CONV_PARAM,
                                                           kIsaAvx2)));
@@ -724,6 +741,8 @@ static const LbdConvolveIsa kIsaAvx512 = {~(uint64_t)0,
 
 INSTANTIATE_TEST_SUITE_P(AVX512, AvmLbdConvolveTest,
                          ::testing::Values(CONV_SIZES(CONV_PARAM, kIsaAvx512)));
+INSTANTIATE_TEST_SUITE_P(AVX512_Sub8x8Chroma, AvmLbdConvolveTest,
+                         ::testing::Values(SUB8X8_CHROMA_SIZES(CONV_PARAM, kIsaAvx512)));
 INSTANTIATE_TEST_SUITE_P(AVX512_Refinemv, AvmLbdConvolveTest,
                          ::testing::Values(REFINEMV_SIZES(CONV_PARAM,
                                                           kIsaAvx512)));

@@ -31,6 +31,16 @@ static void sync_avm_ref_buf(ReferenceObject* ref_object, uint32_t bit_depth) {
         ref_object->avm_ref_buf.ccso_info.sb_filter_control[pli] = ccso_sb_filter_control[pli];
     }
     svt_av2_link_svt_to_avm_buffers(ref_object->reference_picture16b, &ref_object->avm_ref_buf.buf, bit_depth);
+    // The 8-bit picture of 8-bit encodes, for the 8-bit prediction path
+    if (bit_depth == 8 && ref_object->reference_picture) {
+        const PictureBufferDesc* const pic8   = ref_object->reference_picture;
+        ref_object->avm_ref_buf.lbd_buf[0]    = pic8->y_buffer;
+        ref_object->avm_ref_buf.lbd_buf[1]    = pic8->u_buffer;
+        ref_object->avm_ref_buf.lbd_buf[2]    = pic8->v_buffer;
+        ref_object->avm_ref_buf.lbd_stride[0] = pic8->y_stride;
+        ref_object->avm_ref_buf.lbd_stride[1] = pic8->u_stride;
+        ref_object->avm_ref_buf.lbd_stride[2] = pic8->v_stride;
+    }
     ref_object->avm_ref_buf.width   = ref_object->reference_picture16b->width;
     ref_object->avm_ref_buf.height  = ref_object->reference_picture16b->height;
     ref_object->avm_ref_buf.mi_rows = ref_object->mi_rows;
