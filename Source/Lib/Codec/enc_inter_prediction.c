@@ -1794,18 +1794,17 @@ static void stage_bawp_window_lbd(ModeDecisionContext* ctx, MACROBLOCKD* xd, int
         if (plane && !mbmi->bawp_flag[1]) {
             continue;
         }
-        struct macroblockd_plane* pd      = &xd->plane[plane];
-        const int                 stride  = (int)ctx->bawp_win_stride[plane];
-        uint8_t*                  origin  = (uint8_t*)ctx->bawp_win[plane] + BAWP_WIN_TOP_MARGIN * stride +
-            BAWP_WIN_LEFT_MARGIN;
-        const int                 x       = (xd->mi_col * MI_SIZE) >> pd->subsampling_x;
-        const int                 y       = (xd->mi_row * MI_SIZE) >> pd->subsampling_y;
-        const int                 max_ref = plane ? (BAWP_MAX_REF_NUMB >> 1) : BAWP_MAX_REF_NUMB;
-        const int                 n_top   = AVMMIN(AVMMIN(pd->width, pd->dst.width - x), max_ref);
-        const int                 n_left  = AVMMIN(AVMMIN(pd->height, pd->dst.height - y), max_ref);
-        NeighborArrayUnit*        recon_neigh = plane == 0 ? ctx->recon_neigh_y
-            : plane == 1                                   ? ctx->recon_neigh_cb
-                                                           : ctx->recon_neigh_cr;
+        struct macroblockd_plane* pd     = &xd->plane[plane];
+        const int                 stride = (int)ctx->bawp_win_stride[plane];
+        uint8_t*  origin  = (uint8_t*)ctx->bawp_win[plane] + BAWP_WIN_TOP_MARGIN * stride + BAWP_WIN_LEFT_MARGIN;
+        const int x       = (xd->mi_col * MI_SIZE) >> pd->subsampling_x;
+        const int y       = (xd->mi_row * MI_SIZE) >> pd->subsampling_y;
+        const int max_ref = plane ? (BAWP_MAX_REF_NUMB >> 1) : BAWP_MAX_REF_NUMB;
+        const int n_top   = AVMMIN(AVMMIN(pd->width, pd->dst.width - x), max_ref);
+        const int n_left  = AVMMIN(AVMMIN(pd->height, pd->dst.height - y), max_ref);
+        NeighborArrayUnit* recon_neigh = plane == 0 ? ctx->recon_neigh_y
+            : plane == 1                            ? ctx->recon_neigh_cb
+                                                    : ctx->recon_neigh_cr;
         {
             const uint8_t* top  = svt_aom_na_top_ptr(recon_neigh, x);
             const uint8_t* left = svt_aom_na_left_ptr(recon_neigh, y);
@@ -1976,7 +1975,7 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
     if (lbd) {
         struct buf_2d_lbd pre_lbd[MAX_MB_PLANE][2];
         memset(pre_lbd, 0, sizeof(pre_lbd));
-        PictureBufferDesc* ibc_recon8 = NULL;
+        PictureBufferDesc* ibc_recon8  = NULL;
         BufferSetLbd       ibc_lbd_dst = {{NULL, NULL, NULL}, {0, 0, 0}};
         uint8_t            ibc_save8[MAX_MB_PLANE][64 * 64];
         if (ibc_pred) {
@@ -1984,23 +1983,23 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
             for (int plane = plane_from; plane <= plane_to; ++plane) {
                 struct macroblockd_plane* pd           = &xd->plane[plane];
                 uint8_t*                  plane_buf    = plane == 0 ? ibc_recon8->y_buffer
-                                    : plane == 1                    ? ibc_recon8->u_buffer
+                    : plane == 1                                    ? ibc_recon8->u_buffer
                                                                     : ibc_recon8->v_buffer;
                 const int                 plane_stride = plane == 0 ? ibc_recon8->y_stride
-                                    : plane == 1                    ? ibc_recon8->u_stride
+                    : plane == 1                                    ? ibc_recon8->u_stride
                                                                     : ibc_recon8->v_stride;
-                const int                 pos_x = plane ? (ctx->round_origin_x >> 1) : (int)ctx->blk_org_x;
-                const int                 pos_y = plane ? (ctx->round_origin_y >> 1) : (int)ctx->blk_org_y;
-                const int                 bw    = pd->width;
-                const int                 bh    = pd->height;
-                uint8_t*                  blk   = plane_buf + (size_t)pos_y * plane_stride + pos_x;
+                const int                 pos_x        = plane ? (ctx->round_origin_x >> 1) : (int)ctx->blk_org_x;
+                const int                 pos_y        = plane ? (ctx->round_origin_y >> 1) : (int)ctx->blk_org_y;
+                const int                 bw           = pd->width;
+                const int                 bh           = pd->height;
+                uint8_t*                  blk          = plane_buf + (size_t)pos_y * plane_stride + pos_x;
                 for (int r = 0; r < bh; ++r) {
                     svt_memcpy(ibc_save8[plane] + (size_t)r * bw, blk + (size_t)r * plane_stride, bw);
                 }
-                ibc_lbd_dst.plane[plane]    = blk;
-                ibc_lbd_dst.stride[plane]   = plane_stride;
-                pre_lbd[plane][0].buf0      = plane_buf;
-                pre_lbd[plane][0].stride    = plane_stride;
+                ibc_lbd_dst.plane[plane]  = blk;
+                ibc_lbd_dst.stride[plane] = plane_stride;
+                pre_lbd[plane][0].buf0    = plane_buf;
+                pre_lbd[plane][0].stride  = plane_stride;
             }
         }
         for (int ref = 0; ref < (ibc_pred ? 0 : 1 + (is_tip_pred || has_second_ref(xd->mi[0]))); ++ref) {

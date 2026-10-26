@@ -267,8 +267,8 @@ void resample_output_avx2(uint16_t* dst, int dst_stride, const uint16_t* above_r
 }
 
 // 8-bit versions of resample_vert_w*(): 8 pixels at a time using SSE4.1
-static INLINE void resample_vert_w8_lbd_sse4_1(uint8_t* dst, const uint8_t* p0_row, const uint8_t* p1_row,
-                                               const int w0, const int w1, const int upy_log2) {
+static INLINE void resample_vert_w8_lbd_sse4_1(uint8_t* dst, const uint8_t* p0_row, const uint8_t* p1_row, const int w0,
+                                               const int w1, const int upy_log2) {
     const __m128i p0 = _mm_cvtepu8_epi16(_mm_loadl_epi64((const __m128i*)p0_row));
     const __m128i p1 = _mm_cvtepu8_epi16(_mm_loadl_epi64((const __m128i*)p1_row));
 
@@ -290,8 +290,8 @@ static INLINE void resample_vert_w8_lbd_sse4_1(uint8_t* dst, const uint8_t* p0_r
 }
 
 // 16 pixels at a time using AVX2
-static INLINE void resample_vert_w16_lbd_avx2(uint8_t* dst, const uint8_t* p0_row, const uint8_t* p1_row,
-                                              const int w0, const int w1, const int upy_log2) {
+static INLINE void resample_vert_w16_lbd_avx2(uint8_t* dst, const uint8_t* p0_row, const uint8_t* p1_row, const int w0,
+                                              const int w1, const int upy_log2) {
     const __m256i p0 = _mm256_cvtepu8_epi16(_mm_loadu_si128((const __m128i*)p0_row));
     const __m256i p1 = _mm256_cvtepu8_epi16(_mm_loadu_si128((const __m128i*)p1_row));
 
@@ -315,15 +315,15 @@ static INLINE void resample_vert_w16_lbd_avx2(uint8_t* dst, const uint8_t* p0_ro
 }
 
 // 32 pixels at a time using AVX2
-static INLINE void resample_vert_w32_lbd_avx2(uint8_t* dst, const uint8_t* p0_row, const uint8_t* p1_row,
-                                              const int w0, const int w1, const int upy_log2) {
+static INLINE void resample_vert_w32_lbd_avx2(uint8_t* dst, const uint8_t* p0_row, const uint8_t* p1_row, const int w0,
+                                              const int w1, const int upy_log2) {
     resample_vert_w16_lbd_avx2(dst, p0_row, p1_row, w0, w1, upy_log2);
     resample_vert_w16_lbd_avx2(dst + 16, p0_row + 16, p1_row + 16, w0, w1, upy_log2);
 }
 
 // 64 pixels at a time using AVX2
-static INLINE void resample_vert_w64_lbd_avx2(uint8_t* dst, const uint8_t* p0_row, const uint8_t* p1_row,
-                                              const int w0, const int w1, const int upy_log2) {
+static INLINE void resample_vert_w64_lbd_avx2(uint8_t* dst, const uint8_t* p0_row, const uint8_t* p1_row, const int w0,
+                                              const int w1, const int upy_log2) {
     resample_vert_w32_lbd_avx2(dst, p0_row, p1_row, w0, w1, upy_log2);
     resample_vert_w32_lbd_avx2(dst + 32, p0_row + 32, p1_row + 32, w0, w1, upy_log2);
 }
@@ -439,9 +439,9 @@ void resample_output_lbd_avx2(uint8_t* dst, int dst_stride, const uint8_t* above
 
     if (fn) {
         for (int i = 0; i < pred_y >> downy_log2; i++) {
-            const int       y      = i * my;
-            const uint8_t*  p0_row = (y == 0) ? above_row : &dst[(y - 1) * dst_stride];
-            const uint8_t*  p1_row = &dst[(y + my - 1) * dst_stride];
+            const int      y      = i * my;
+            const uint8_t* p0_row = (y == 0) ? above_row : &dst[(y - 1) * dst_stride];
+            const uint8_t* p1_row = &dst[(y + my - 1) * dst_stride];
             for (int k = 0; k < my - 1; k++) {
                 const int k1      = k + 1;
                 const int w0      = my - k1;
@@ -456,9 +456,9 @@ void resample_output_lbd_avx2(uint8_t* dst, int dst_stride, const uint8_t* above
         // The original C code loops column by column. Here we change it to
         // row by row to make it friendly for SIMD.
         for (int i = 0; i < pred_y >> downy_log2; i++) {
-            const int       y      = i * my;
-            const uint8_t*  p0_row = (y == 0) ? above_row : &dst[(y - 1) * dst_stride];
-            const uint8_t*  p1_row = &dst[(y + my - 1) * dst_stride];
+            const int      y      = i * my;
+            const uint8_t* p0_row = (y == 0) ? above_row : &dst[(y - 1) * dst_stride];
+            const uint8_t* p1_row = &dst[(y + my - 1) * dst_stride];
             for (int k = 0; k < my - 1; k++) {
                 const int k1      = k + 1;
                 const int w0      = my - k1;

@@ -596,9 +596,9 @@ void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, M
                                                top_neigh_lbd,
                                                left_neigh_lbd);
 
-            const int wtxb                                    = get_tx_partition_idx(xd->mi[0], plane);
-            cand_bf->cand->mbmi.is_wide_angle[1][wtxb]        = xd->mi[0]->is_wide_angle[1][wtxb];
-            cand_bf->cand->mbmi.mapped_intra_mode[1][wtxb]    = xd->mi[0]->mapped_intra_mode[1][wtxb];
+            const int wtxb                                 = get_tx_partition_idx(xd->mi[0], plane);
+            cand_bf->cand->mbmi.is_wide_angle[1][wtxb]     = xd->mi[0]->is_wide_angle[1][wtxb];
+            cand_bf->cand->mbmi.mapped_intra_mode[1][wtxb] = xd->mi[0]->mapped_intra_mode[1][wtxb];
 
             // copy result from pred_buf to pred_buf16 (the 16-bit path copies pred_buf16 to pred_buf)
             svt_convert_8bit_to_16bit(cand_bf->pred->buffer[plane],

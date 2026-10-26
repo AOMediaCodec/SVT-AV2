@@ -159,13 +159,13 @@ class AvmLbdConvolveTest
         ConvolveParams conv_params =
             get_conv_params_no_round(0, AVM_PLANE_Y, NULL, 0, 0, 8);
         const InterpFilterParams *filter_x =
-            intrabc ? &av2_intrabc_filter_params
-                    : av2_get_interp_filter_params_with_block_size(filter,
-                                                                   width_);
+            intrabc
+                ? &av2_intrabc_filter_params
+                : av2_get_interp_filter_params_with_block_size(filter, width_);
         const InterpFilterParams *filter_y =
-            intrabc ? &av2_intrabc_filter_params
-                    : av2_get_interp_filter_params_with_block_size(filter,
-                                                                   height_);
+            intrabc
+                ? &av2_intrabc_filter_params
+                : av2_get_interp_filter_params_with_block_size(filter, height_);
         if (!subpel_x && !subpel_y)
             avm_highbd_convolve_copy_c(
                 src16, kSrcStride, dst16_, kDstStride, width_, height_);
@@ -699,8 +699,9 @@ TEST_P(AvmLbdBlendD16Test, ExtremeTest) {
 // and high, sizes AV1 never has
 #define REFINEMV_SIZES(P, isa) P(24, 24, isa), P(24, 16, isa), P(16, 24, isa)
 
-// The sub-8x8 chroma predictions are made per covered luma block (build_inter_predictors_sub8x8_lbd()): 4:2:0
-// pieces of the 4x4, 4x8, 8x4, 4x16 and 16x4 blocks
+// The sub-8x8 chroma predictions are made per covered luma block
+// (build_inter_predictors_sub8x8_lbd()): 4:2:0 pieces of the 4x4, 4x8, 8x4,
+// 4x16 and 16x4 blocks
 #define SUB8X8_CHROMA_SIZES(P, isa) \
     P(2, 2, isa), P(2, 4, isa), P(4, 2, isa), P(2, 8, isa), P(8, 2, isa)
 
@@ -710,7 +711,8 @@ static const LbdConvolveIsa kIsaC = {
 INSTANTIATE_TEST_SUITE_P(C, AvmLbdConvolveTest,
                          ::testing::Values(CONV_SIZES(CONV_PARAM, kIsaC)));
 INSTANTIATE_TEST_SUITE_P(C_Sub8x8Chroma, AvmLbdConvolveTest,
-                         ::testing::Values(SUB8X8_CHROMA_SIZES(CONV_PARAM, kIsaC)));
+                         ::testing::Values(SUB8X8_CHROMA_SIZES(CONV_PARAM,
+                                                               kIsaC)));
 INSTANTIATE_TEST_SUITE_P(C_Refinemv, AvmLbdConvolveTest,
                          ::testing::Values(REFINEMV_SIZES(CONV_PARAM, kIsaC)));
 INSTANTIATE_TEST_SUITE_P(C, AvmLbdConvolveCompoundTest,
@@ -741,12 +743,14 @@ INSTANTIATE_TEST_SUITE_P(SSE2, AvmLbdConvolveTest,
 INSTANTIATE_TEST_SUITE_P(AVX2, AvmLbdConvolveTest,
                          ::testing::Values(CONV_SIZES(CONV_PARAM, kIsaAvx2)));
 INSTANTIATE_TEST_SUITE_P(SSE2_Sub8x8Chroma, AvmLbdConvolveTest,
-                         ::testing::Values(SUB8X8_CHROMA_SIZES(CONV_PARAM, kIsaSse2)));
+                         ::testing::Values(SUB8X8_CHROMA_SIZES(CONV_PARAM,
+                                                               kIsaSse2)));
 INSTANTIATE_TEST_SUITE_P(SSE2_Refinemv, AvmLbdConvolveTest,
                          ::testing::Values(REFINEMV_SIZES(CONV_PARAM,
                                                           kIsaSse2)));
 INSTANTIATE_TEST_SUITE_P(AVX2_Sub8x8Chroma, AvmLbdConvolveTest,
-                         ::testing::Values(SUB8X8_CHROMA_SIZES(CONV_PARAM, kIsaAvx2)));
+                         ::testing::Values(SUB8X8_CHROMA_SIZES(CONV_PARAM,
+                                                               kIsaAvx2)));
 INSTANTIATE_TEST_SUITE_P(AVX2_Refinemv, AvmLbdConvolveTest,
                          ::testing::Values(REFINEMV_SIZES(CONV_PARAM,
                                                           kIsaAvx2)));
@@ -780,7 +784,8 @@ static const LbdConvolveIsa kIsaAvx512 = {~(uint64_t)0,
 INSTANTIATE_TEST_SUITE_P(AVX512, AvmLbdConvolveTest,
                          ::testing::Values(CONV_SIZES(CONV_PARAM, kIsaAvx512)));
 INSTANTIATE_TEST_SUITE_P(AVX512_Sub8x8Chroma, AvmLbdConvolveTest,
-                         ::testing::Values(SUB8X8_CHROMA_SIZES(CONV_PARAM, kIsaAvx512)));
+                         ::testing::Values(SUB8X8_CHROMA_SIZES(CONV_PARAM,
+                                                               kIsaAvx512)));
 INSTANTIATE_TEST_SUITE_P(AVX512_Refinemv, AvmLbdConvolveTest,
                          ::testing::Values(REFINEMV_SIZES(CONV_PARAM,
                                                           kIsaAvx512)));
@@ -1403,9 +1408,11 @@ using LbdDrZ2Func = void (*)(uint8_t *dst, ptrdiff_t stride, int32_t bw,
                              int32_t upsample_left, int32_t dx, int32_t dy);
 
 // Required CPU flags, the three zone kernels
-using AvmLbdChromaDrParam = std::tuple<uint64_t, LbdDrZ1Func, LbdDrZ2Func, LbdDrZ1Func>;
+using AvmLbdChromaDrParam =
+    std::tuple<uint64_t, LbdDrZ1Func, LbdDrZ2Func, LbdDrZ1Func>;
 
-class AvmLbdChromaDrPredTest : public ::testing::TestWithParam<AvmLbdChromaDrParam> {
+class AvmLbdChromaDrPredTest
+    : public ::testing::TestWithParam<AvmLbdChromaDrParam> {
   public:
     AvmLbdChromaDrPredTest()
         : rnd_(8, false),
@@ -1443,21 +1450,22 @@ class AvmLbdChromaDrPredTest : public ::testing::TestWithParam<AvmLbdChromaDrPar
                 memset(dst8_, 0, sizeof(dst8_));
                 memset(dst16_, 0, sizeof(dst16_));
                 if (angle < 90) {
-                    av2_highbd_dr_prediction_z1_c(dst16_, kStride, bw, bh, a16,
-                                                  l16, dx, dy, 8, 0);
+                    av2_highbd_dr_prediction_z1_c(
+                        dst16_, kStride, bw, bh, a16, l16, dx, dy, 8, 0);
                     z1_(dst8_, kStride, bw, bh, a8, l8, 0, dx, dy);
                 } else if (angle < 180) {
-                    av2_highbd_dr_prediction_z2_c(dst16_, kStride, bw, bh, a16,
-                                                  l16, dx, dy, 8, 0);
+                    av2_highbd_dr_prediction_z2_c(
+                        dst16_, kStride, bw, bh, a16, l16, dx, dy, 8, 0);
                     z2_(dst8_, kStride, bw, bh, a8, l8, 0, 0, dx, dy);
                 } else {
-                    av2_highbd_dr_prediction_z3_c(dst16_, kStride, bw, bh, a16,
-                                                  l16, dx, dy, 8, 0);
+                    av2_highbd_dr_prediction_z3_c(
+                        dst16_, kStride, bw, bh, a16, l16, dx, dy, 8, 0);
                     z3_(dst8_, kStride, bw, bh, a8, l8, 0, dx, dy);
                 }
                 for (int r = 0; r < bh; ++r)
                     for (int c = 0; c < bw; ++c)
-                        ASSERT_EQ(dst16_[r * kStride + c], dst8_[r * kStride + c])
+                        ASSERT_EQ(dst16_[r * kStride + c],
+                                  dst8_[r * kStride + c])
                             << bw << "x" << bh << " angle " << angle << " at "
                             << r << "," << c;
             }
@@ -1513,10 +1521,10 @@ TEST(AvmLbdDcSubsampledTest, MatchTest) {
                     above16[i] = above8[i] = (uint8_t)rnd.random();
                     left16[i] = left8[i] = (uint8_t)rnd.random();
                 }
-                highbd_dc_predictor_subsampled(dst16, 64, have & 1, have >> 1,
-                                               bw, bh, above16, left16, 8);
-                dc_predictor_subsampled_lbd(dst8, 64, have & 1, have >> 1, bw,
-                                            bh, above8, left8);
+                highbd_dc_predictor_subsampled(
+                    dst16, 64, have & 1, have >> 1, bw, bh, above16, left16, 8);
+                dc_predictor_subsampled_lbd(
+                    dst8, 64, have & 1, have >> 1, bw, bh, above8, left8);
                 for (int r = 0; r < bh; ++r)
                     for (int c = 0; c < bw; ++c)
                         ASSERT_EQ(dst16[r * 64 + c], dst8[r * 64 + c])
@@ -1558,22 +1566,22 @@ class AvmLbdBawpTest : public ::testing::TestWithParam<AvmLbdBawpParam> {
                         extreme ? (int16_t)((iter & 1) ? 32767 : -32768)
                                 : (int16_t)((int)(rnd_.random() % 1024) - 256);
                     const int32_t beta =
-                        extreme ? ((iter & 2) ? (1 << 22) : -(1 << 22))
-                                : (int32_t)(rnd_.random() % (1 << 17)) -
-                            (1 << 16);
+                        extreme
+                            ? ((iter & 2) ? (1 << 22) : -(1 << 22))
+                            : (int32_t)(rnd_.random() % (1 << 17)) - (1 << 16);
                     for (int i = 0; i < kStride * 128; ++i) {
                         dst8_[i] = extreme ? ((rnd_.random() & 1) ? 255 : 0)
                                            : (uint8_t)rnd_.random();
                         dst16_[i] = dst8_[i];
                     }
-                    av2_make_bawp_block_c(dst16_, kStride, alpha, beta, 8, bw,
-                                          bh, 8);
+                    av2_make_bawp_block_c(
+                        dst16_, kStride, alpha, beta, 8, bw, bh, 8);
                     func_(dst8_, kStride, alpha, beta, 8, bw, bh);
                     for (int i = 0; i < kStride * 128; ++i)
                         ASSERT_EQ(dst16_[i], dst8_[i])
-                            << bw << "x" << bh << " alpha " << alpha
-                            << " beta " << beta << " at " << i / kStride
-                            << "," << i % kStride;
+                            << bw << "x" << bh << " alpha " << alpha << " beta "
+                            << beta << " at " << i / kStride << ","
+                            << i % kStride;
                 }
             }
         }
@@ -1626,8 +1634,8 @@ class AvmLbdDipTest : public ::testing::TestWithParam<uint64_t> {
         for (int tx = 0; tx < TX_SIZES_ALL; ++tx) {
             const int bw = tx_size_wide[tx], bh = tx_size_high[tx];
             for (int mode = 0; mode < INTRA_DIP_MODE_CNT * 2; ++mode) {
-                const int dip_mode =
-                    (mode % INTRA_DIP_MODE_CNT) | ((mode / INTRA_DIP_MODE_CNT) << 4);
+                const int dip_mode = (mode % INTRA_DIP_MODE_CNT) |
+                                     ((mode / INTRA_DIP_MODE_CNT) << 4);
                 // above[-1] / left[-1] are the top-left sample; the predictor
                 // reads the edges plus a quarter of the block past them
                 for (int i = 0; i < kNbr; ++i) {
@@ -1642,15 +1650,23 @@ class AvmLbdDipTest : public ::testing::TestWithParam<uint64_t> {
                 left16_[16] = above16_[16];
                 memset(dst8_, 0, sizeof(dst8_));
                 memset(dst16_, 0, sizeof(dst16_));
-                av2_highbd_intra_dip_predictor(dip_mode, dst16_, kStride,
-                                               above16_ + 17, left16_ + 17,
-                                               (TX_SIZE)tx, 8);
-                av2_intra_dip_predictor_lbd(dip_mode, dst8_, kStride,
-                                            above8_ + 17, left8_ + 17,
+                av2_highbd_intra_dip_predictor(dip_mode,
+                                               dst16_,
+                                               kStride,
+                                               above16_ + 17,
+                                               left16_ + 17,
+                                               (TX_SIZE)tx,
+                                               8);
+                av2_intra_dip_predictor_lbd(dip_mode,
+                                            dst8_,
+                                            kStride,
+                                            above8_ + 17,
+                                            left8_ + 17,
                                             (TX_SIZE)tx);
                 for (int r = 0; r < bh; ++r)
                     for (int c = 0; c < bw; ++c)
-                        ASSERT_EQ(dst16_[r * kStride + c], dst8_[r * kStride + c])
+                        ASSERT_EQ(dst16_[r * kStride + c],
+                                  dst8_[r * kStride + c])
                             << bw << "x" << bh << " mode " << dip_mode << " at "
                             << r << "," << c;
             }
@@ -1696,7 +1712,8 @@ class AvmLbdCflTest : public ::testing::Test {
                               : (uint8_t)rnd_.random();
             in16_[i] = in8_[i];
         }
-        for (int i = 0; i < kOut; ++i) out8_[i] = out16_[i] = 0x5a5a;
+        for (int i = 0; i < kOut; ++i)
+            out8_[i] = out16_[i] = 0x5a5a;
     }
 
     void expect_out(const char *what, int tx) {
@@ -1719,8 +1736,8 @@ TEST_F(AvmLbdCflTest, LumaSubsampling) {
             const uint8_t *i8 = in8_ + kOrg;
             const uint16_t *i16 = in16_ + kOrg;
             fill(extreme);
-            av2_cfl_get_luma_subsampling_420_hbd_c((TX_SIZE)tx)(i16, kStride,
-                                                                out16_);
+            av2_cfl_get_luma_subsampling_420_hbd_c((TX_SIZE)tx)(
+                i16, kStride, out16_);
             cfl_luma_subsampling_420_lbd_c(i8, kStride, out8_, w, h);
             expect_out("420", tx);
             fill(extreme);
@@ -1728,21 +1745,21 @@ TEST_F(AvmLbdCflTest, LumaSubsampling) {
             cfl_luma_subsampling_420_lbd_121_c(i8, kStride, out8_, w, h);
             expect_out("420 121", tx);
             fill(extreme);
-            cfl_luma_subsampling_420_hbd_colocated_c(i16, kStride, out16_, w,
-                                                     h);
+            cfl_luma_subsampling_420_hbd_colocated_c(
+                i16, kStride, out16_, w, h);
             cfl_luma_subsampling_420_lbd_colocated_c(i8, kStride, out8_, w, h);
             expect_out("420 colocated", tx);
             fill(extreme);
-            av2_cfl_get_luma_subsampling_422_hbd_c((TX_SIZE)tx)(i16, kStride,
-                                                                out16_);
+            av2_cfl_get_luma_subsampling_422_hbd_c((TX_SIZE)tx)(
+                i16, kStride, out16_);
             cfl_luma_subsampling_422_lbd_c(i8, kStride, out8_, w, h);
             expect_out("422", tx);
             for (int filter = 0; filter < 3; ++filter) {
                 fill(extreme);
-                cfl_adaptive_luma_subsampling_422_hbd_c(i16, kStride, out16_,
-                                                        w, h, filter);
-                cfl_adaptive_luma_subsampling_422_lbd_c(i8, kStride, out8_, w,
-                                                        h, filter);
+                cfl_adaptive_luma_subsampling_422_hbd_c(
+                    i16, kStride, out16_, w, h, filter);
+                cfl_adaptive_luma_subsampling_422_lbd_c(
+                    i8, kStride, out8_, w, h, filter);
                 expect_out("422 adaptive", tx);
             }
             fill(extreme);
@@ -1764,7 +1781,8 @@ TEST_F(AvmLbdCflTest, Predict) {
             const int w = tx_size_wide[tx], h = tx_size_high[tx];
             for (int i = 0; i < CFL_BUF_SQUARE; ++i)
                 ac[i] = (int16_t)((int)(rnd_.random() % 4096) - 2048);
-            for (int i = 0; i < 64 * 64; ++i) dst16[i] = dst8[i] = (uint8_t)rnd_.random();
+            for (int i = 0; i < 64 * 64; ++i)
+                dst16[i] = dst8[i] = (uint8_t)rnd_.random();
             const int alpha_q3 = (int)(rnd_.random() % 8192) - 4096;
             av2_cfl_predict_hbd_c(ac, dst16, 64, alpha_q3, 8, w, h);
             av2_cfl_predict_lbd_c(ac, dst8, 64, alpha_q3, w, h);
@@ -1790,12 +1808,13 @@ TEST_F(AvmLbdCflTest, MhccpPredict) {
                 int32_t alpha[MHCCP_NUM_PARAMS];
                 for (int k = 0; k < MHCCP_NUM_PARAMS; ++k)
                     alpha[k] = (int32_t)(rnd_.random() % (1 << 17)) - (1 << 16);
-                for (int i = 0; i < 64 * 64; ++i) dst16[i] = dst8[i] = 0;
+                for (int i = 0; i < 64 * 64; ++i)
+                    dst16[i] = dst8[i] = 0;
                 const uint16_t *in = q3 + CFL_BUF_LINE * 2 + 1;
-                mhccp_predict_hv_hbd_c(in, dst16, have_top, have_left, 64,
-                                       alpha, 8, w, h, dir);
-                mhccp_predict_hv_lbd_c(in, dst8, have_top, have_left, 64,
-                                       alpha, w, h, dir);
+                mhccp_predict_hv_hbd_c(
+                    in, dst16, have_top, have_left, 64, alpha, 8, w, h, dir);
+                mhccp_predict_hv_lbd_c(
+                    in, dst8, have_top, have_left, 64, alpha, w, h, dir);
                 for (int i = 0; i < 64 * 64; ++i)
                     ASSERT_EQ(dst16[i], dst8[i])
                         << "tx " << tx << " dir " << dir << " at " << i;
@@ -1818,26 +1837,60 @@ TEST_F(AvmLbdCflTest, MhccpFetch) {
                 const int ref_h = AVMMIN(above + 2 * h, CFL_BUF_LINE - 8);
                 // Chroma: the block's chroma neighbours
                 fill(extreme);
-                av2_mhccp_implicit_fetch_neighbor_chroma_c(
-                    in16_ + kOrg, kStride, (TX_SIZE)tx, above, left, top_sb,
-                    ref_w, ref_h, out16_);
-                av2_mhccp_implicit_fetch_neighbor_chroma_lbd_c(
-                    in8_ + kOrg, kStride, (TX_SIZE)tx, above, left, top_sb,
-                    ref_w, ref_h, out8_);
+                av2_mhccp_implicit_fetch_neighbor_chroma_c(in16_ + kOrg,
+                                                           kStride,
+                                                           (TX_SIZE)tx,
+                                                           above,
+                                                           left,
+                                                           top_sb,
+                                                           ref_w,
+                                                           ref_h,
+                                                           out16_);
+                av2_mhccp_implicit_fetch_neighbor_chroma_lbd_c(in8_ + kOrg,
+                                                               kStride,
+                                                               (TX_SIZE)tx,
+                                                               above,
+                                                               left,
+                                                               top_sb,
+                                                               ref_w,
+                                                               ref_h,
+                                                               out8_);
                 expect_out("mhccp chroma", tx);
                 // Luma 4:2:0, every downsampling filter
                 for (int filter = 0; filter < 3; ++filter) {
                     const int above_l = above << 1, left_l = left << 1;
-                    const int ref_wl = AVMMIN(left_l + 4 * w, 2 * CFL_BUF_LINE - 8);
-                    const int ref_hl = AVMMIN(above_l + 4 * h, 2 * CFL_BUF_LINE - 8);
+                    const int ref_wl =
+                        AVMMIN(left_l + 4 * w, 2 * CFL_BUF_LINE - 8);
+                    const int ref_hl =
+                        AVMMIN(above_l + 4 * h, 2 * CFL_BUF_LINE - 8);
                     fill(extreme);
                     av2_mhccp_implicit_fetch_neighbor_luma_420_c(
-                        in16_ + kOrg, kStride, above_l, left_l, top_sb, ref_wl,
-                        ref_hl, 1, (uint8_t)filter, 2 * w, 2 * h, out16_,
+                        in16_ + kOrg,
+                        kStride,
+                        above_l,
+                        left_l,
+                        top_sb,
+                        ref_wl,
+                        ref_hl,
+                        1,
+                        (uint8_t)filter,
+                        2 * w,
+                        2 * h,
+                        out16_,
                         CFL_BUF_LINE * 2);
                     av2_mhccp_implicit_fetch_neighbor_luma_420_lbd_c(
-                        in8_ + kOrg, kStride, above_l, left_l, top_sb, ref_wl,
-                        ref_hl, 1, (uint8_t)filter, 2 * w, 2 * h, out8_,
+                        in8_ + kOrg,
+                        kStride,
+                        above_l,
+                        left_l,
+                        top_sb,
+                        ref_wl,
+                        ref_hl,
+                        1,
+                        (uint8_t)filter,
+                        2 * w,
+                        2 * h,
+                        out8_,
                         CFL_BUF_LINE * 2);
                     expect_out("mhccp luma 420", tx);
                 }
