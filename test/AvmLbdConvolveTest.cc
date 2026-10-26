@@ -33,6 +33,8 @@
  *   av2_highbd_intra_dip_predictor at bd = 8, with the C and AVX2 resampling
  * - the 8-bit CfL luma subsampling filters, CfL and MHCCP predictions and
  *   MHCCP neighbour fetches against their 16-bit C counterparts at bd = 8
+ * - the 8-bit destination inverse transforms (inv_txfm_lbd, the lossless WHT,
+ *   IDTX and DPCM paths) against their 16-bit C counterparts at bd = 8
  *
  * Test strategy:
  * Each facade must produce exactly the samples of its 16-bit counterpart the
@@ -58,6 +60,7 @@
 #include "recon_intra.h"
 #include "av2/common/intra_dip.h"
 #include "av2/common/cfl.h"
+#include "av2/common/idct.h"
 
 using svt_av2_test_tool::SVTRandom;
 
@@ -1906,5 +1909,185 @@ TEST_F(AvmLbdCflTest, MhccpFetch) {
         }
     }
 }
+
+// The 8-bit destination inverse transforms against the 16-bit C at bd = 8:
+// every AV2 transform size and primary type of its sets, with and without DDT,
+// random and saturating coefficients and destinations
+using InvTxfmLbdFunc = void (*)(const tran_low_t *input, uint8_t *dest,
+                                int stride, const TxfmParam *txfm_param);
+using InvTxfmHbdFunc = void (*)(const tran_low_t *input, uint16_t *dest,
+                                int stride, const TxfmParam *txfm_param);
+// Required CPU flags, inv_txfm_lbd, av2_lossless_inv_idtx_add_lbd, and the
+// 16-bit inv_txfm of the same instruction set (the reference)
+using AvmLbdInvTxfmParam =
+    std::tuple<uint64_t, InvTxfmLbdFunc, InvTxfmLbdFunc, InvTxfmHbdFunc>;
+
+// Whether the 1-D kernels of a primary type exist for the size: ADST /
+// FLIPADST only up to 16 samples, a 32-sample side DCT or identity, a 64-sample
+// side DCT (the orientation rule of the long-side transform sets)
+static bool inv_txfm_kernels_exist(int tx, int type) {
+    // 0: DCT, 1: ADST / FLIPADST, 2: identity
+    static const int ver[TX_TYPES] = {
+        0, 1, 0, 1, 1, 0, 1, 1, 1, 2, 0, 2, 1, 2, 1, 2};
+    static const int hor[TX_TYPES] = {
+        0, 0, 1, 1, 0, 1, 1, 1, 1, 2, 2, 0, 2, 1, 2, 1};
+    const int w = tx_size_wide[tx], h = tx_size_high[tx];
+    const int kinds[2] = {hor[type], ver[type]}, len[2] = {w, h};
+    for (int d = 0; d < 2; ++d) {
+        if (kinds[d] == 1 && len[d] > 16)
+            return false;
+        if (kinds[d] == 2 && len[d] > 32)
+            return false;
+    }
+    return true;
+}
+
+class AvmLbdInvTxfmTest : public ::testing::TestWithParam<AvmLbdInvTxfmParam> {
+  public:
+    AvmLbdInvTxfmTest()
+        : rnd_(16, false),
+          required_(TEST_GET_PARAM(0)),
+          inv_(TEST_GET_PARAM(1)),
+          idtx_(TEST_GET_PARAM(2)),
+          ref_(TEST_GET_PARAM(3)) {
+    }
+
+    void SetUp() override {
+        if ((svt_aom_get_cpu_flags_to_use() & required_) != required_)
+            GTEST_SKIP() << "instruction set not supported by the CPU";
+    }
+
+    void fill(bool extreme, int coeff_bits) {
+        const int lim = 1 << coeff_bits;
+        for (int i = 0; i < MAX_TX_SQUARE; ++i) {
+            if (extreme)
+                coeff_[i] = (rnd_.random() & 1) ? lim - 1 : -lim;
+            else
+                coeff_[i] = (int32_t)(rnd_.random() % (2 * lim)) - lim;
+        }
+        for (int i = 0; i < kStride * 64; ++i) {
+            dst8_[i] = extreme ? ((rnd_.random() & 1) ? 255 : 0)
+                               : (uint8_t)rnd_.random();
+            dst16_[i] = dst8_[i];
+        }
+    }
+
+    void expect_dst(const char *what, int tx, int type) {
+        for (int i = 0; i < kStride * 64; ++i)
+            ASSERT_EQ(dst16_[i], dst8_[i])
+                << what << " tx " << tx << " type " << type << " at "
+                << i / kStride << "," << i % kStride;
+    }
+
+    void run(bool extreme) {
+        TxfmParam p;
+        memset(&p, 0, sizeof(p));
+        p.bd = 8;
+        for (int tx = 0; tx < TX_SIZES_ALL; ++tx) {
+            p.tx_size = (TX_SIZE)tx;
+            // the primary types of every set the size can use
+            int set_of[TX_TYPES];
+            for (int t = 0; t < TX_TYPES; ++t)
+                set_of[t] = -1;
+            for (int inter = 0; inter < 2; ++inter)
+                for (int reduced = 0; reduced < 4; ++reduced) {
+                    const TxSetType set =
+                        av2_get_ext_tx_set_type((TX_SIZE)tx, inter, reduced);
+                    for (int t = 0; t < TX_TYPES; ++t)
+                        if (av2_ext_tx_used[set][t])
+                            set_of[t] = set;
+                }
+            for (int type = 0; type < TX_TYPES; ++type) {
+                if (set_of[type] < 0 || !inv_txfm_kernels_exist(tx, type))
+                    continue;
+                p.primary_tx_type = (PRIMARY_TX_TYPE)type;
+                p.tx_set_type = (TxSetType)set_of[type];
+                for (int ddt = 0; ddt < 2; ++ddt) {
+                    p.use_ddt = ddt;
+                    for (int iter = 0; iter < 3; ++iter) {
+                        fill(extreme, extreme ? 15 : 4 + 4 * iter);
+                        p.eob =
+                            1 + rnd_.random() % av2_get_max_eob((TX_SIZE)tx);
+                        ref_(coeff_, dst16_, kStride, &p);
+                        inv_(coeff_, dst8_, kStride, &p);
+                        expect_dst("inv_txfm", tx, type);
+                        if (HasFatalFailure())
+                            return;
+                    }
+                }
+            }
+            // lossless: IDTX at every size, the 4x4 WHT and the DPCM paths
+            p.lossless = 1;
+            p.use_ddt = 0;
+            for (int iter = 0; iter < 3; ++iter) {
+                fill(extreme, extreme ? 15 : 6 + 2 * iter);
+                p.primary_tx_type = IDTX;
+                av2_lossless_inv_idtx_add_c(coeff_, dst16_, kStride, &p);
+                idtx_(coeff_, dst8_, kStride, &p);
+                expect_dst("lossless idtx", tx, IDTX);
+                av2_lossless_inv_idtx_add_vert_c(coeff_, dst16_, kStride, &p);
+                av2_lossless_inv_idtx_add_vert_lbd(coeff_, dst8_, kStride, &p);
+                expect_dst("lossless idtx vert", tx, IDTX);
+                av2_lossless_inv_idtx_add_horz_c(coeff_, dst16_, kStride, &p);
+                av2_lossless_inv_idtx_add_horz_lbd(coeff_, dst8_, kStride, &p);
+                expect_dst("lossless idtx horz", tx, IDTX);
+                if (tx == TX_4X4) {
+                    p.primary_tx_type = DCT_DCT;
+                    for (int eob = 1; eob <= 16; eob += 15) {
+                        p.eob = eob;
+                        inv_txfm_c(coeff_, dst16_, kStride, &p);
+                        inv_(coeff_, dst8_, kStride, &p);
+                        expect_dst("wht", tx, DCT_DCT);
+                        av2_highbd_iwht4x4_vert_add(
+                            coeff_, dst16_, kStride, eob, 8);
+                        av2_iwht4x4_vert_add_lbd(
+                            coeff_, dst8_, kStride, eob, 8);
+                        expect_dst("wht vert", tx, DCT_DCT);
+                        av2_highbd_iwht4x4_horz_add(
+                            coeff_, dst16_, kStride, eob, 8);
+                        av2_iwht4x4_horz_add_lbd(
+                            coeff_, dst8_, kStride, eob, 8);
+                        expect_dst("wht horz", tx, DCT_DCT);
+                    }
+                }
+                if (HasFatalFailure())
+                    return;
+            }
+            p.lossless = 0;
+        }
+    }
+
+  protected:
+    static const int kStride = 64;
+    SVTRandom rnd_;
+    const uint64_t required_;
+    const InvTxfmLbdFunc inv_;
+    const InvTxfmLbdFunc idtx_;
+    const InvTxfmHbdFunc ref_;
+    DECLARE_ALIGNED(32, int32_t, coeff_[MAX_TX_SQUARE]);
+    uint8_t dst8_[kStride * 64];
+    uint16_t dst16_[kStride * 64];
+};
+
+TEST_P(AvmLbdInvTxfmTest, MatchTest) {
+    run(false);
+}
+
+TEST_P(AvmLbdInvTxfmTest, ExtremeTest) {
+    run(true);
+}
+
+INSTANTIATE_TEST_SUITE_P(C, AvmLbdInvTxfmTest,
+                         ::testing::Values(std::make_tuple(
+                             (uint64_t)0, inv_txfm_lbd_c,
+                             av2_lossless_inv_idtx_add_lbd_c, inv_txfm_c)));
+
+#ifdef ARCH_X86_64
+INSTANTIATE_TEST_SUITE_P(AVX2, AvmLbdInvTxfmTest,
+                         ::testing::Values(std::make_tuple(
+                             (uint64_t)SVT_CPU_FLAGS_AVX2, inv_txfm_lbd_avx2,
+                             av2_lossless_inv_idtx_add_lbd_avx2,
+                             inv_txfm_avx2)));
+#endif  // ARCH_X86_64
 
 }  // namespace

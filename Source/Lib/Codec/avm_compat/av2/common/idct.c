@@ -580,7 +580,9 @@ void inv_transform_1d_c(const int* src, int* dst, int shift, int line, int skip_
     }
 }
 
-void inv_txfm_c(const tran_low_t* input, uint16_t* dest, int stride, const TxfmParam* txfm_param) {
+// The residual of a lossy block (block, *w x *h), shared by inv_txfm_c() and inv_txfm_lbd_c()
+static AVM_FORCE_INLINE void inv_txfm_block_c(const tran_low_t* input, int* block, int* w, int* h,
+                                              const TxfmParam* txfm_param) {
     const TX_SIZE   tx_size         = txfm_param->tx_size;
     PRIMARY_TX_TYPE primary_tx_type = txfm_param->primary_tx_type;
 
@@ -595,12 +597,6 @@ void inv_txfm_c(const tran_low_t* input, uint16_t* dest, int stride, const TxfmP
 
     const int col_rng_min = -(1 << txfm_param->bd);
     const int col_rng_max = (1 << txfm_param->bd) - 1;
-
-    if (txfm_param->lossless) {
-        assert(primary_tx_type == DCT_DCT);
-        av2_highbd_iwht4x4_add(input, dest, stride, txfm_param->eob, txfm_param->bd);
-        return;
-    }
 
     int tx_type_row = g_hor_tx_type[primary_tx_type];
     int tx_type_col = g_ver_tx_type[primary_tx_type];
@@ -621,7 +617,6 @@ void inv_txfm_c(const tran_low_t* input, uint16_t* dest, int stride, const TxfmP
     int skipWidth  = width > 32 ? width - 32 : 0;
     int skipHeight = height > 32 ? height - 32 : 0;
 
-    int block[MAX_TX_SQUARE];
     // Suppress GCC -Wmaybe-uninitialized false positive under LTO:
     // tmp is always written in both branches of the sqrt2 conditional below,
     // but GCC's LTO analysis cannot prove it.
@@ -686,10 +681,41 @@ void inv_txfm_c(const tran_low_t* input, uint16_t* dest, int stride, const TxfmP
         }
         height = tx_size_high[tx_size];
     }
+    *w = width;
+    *h = height;
+}
+
+void inv_txfm_c(const tran_low_t* input, uint16_t* dest, int stride, const TxfmParam* txfm_param) {
+    if (txfm_param->lossless) {
+        assert(txfm_param->primary_tx_type == DCT_DCT);
+        av2_highbd_iwht4x4_add(input, dest, stride, txfm_param->eob, txfm_param->bd);
+        return;
+    }
+    int block[MAX_TX_SQUARE];
+    int width, height;
+    inv_txfm_block_c(input, block, &width, &height, txfm_param);
 
     for (int y = 0; y < height; y++) {
         for (int x = 0; x < width; x++) {
             dest[y * stride + x] = highbd_clip_pixel_add(dest[y * stride + x], block[(y * width) + x], txfm_param->bd);
+        }
+    }
+}
+
+// 8-bit version of inv_txfm_c(): dest is an 8-bit block, bd = 8
+void inv_txfm_lbd_c(const tran_low_t* input, uint8_t* dest, int stride, const TxfmParam* txfm_param) {
+    if (txfm_param->lossless) {
+        assert(txfm_param->primary_tx_type == DCT_DCT);
+        av2_iwht4x4_add_lbd(input, dest, stride, txfm_param->eob, txfm_param->bd);
+        return;
+    }
+    int block[MAX_TX_SQUARE];
+    int width, height;
+    inv_txfm_block_c(input, block, &width, &height, txfm_param);
+
+    for (int y = 0; y < height; y++) {
+        for (int x = 0; x < width; x++) {
+            dest[y * stride + x] = clip_pixel_add_lbd(dest[y * stride + x], block[(y * width) + x], txfm_param->bd);
         }
     }
 }
@@ -715,6 +741,19 @@ void av2_lossless_inv_idtx_add_c(const tran_low_t* input, uint16_t* dest, int st
     }
 }
 
+// 8-bit version of av2_lossless_inv_idtx_add_c()
+void av2_lossless_inv_idtx_add_lbd_c(const tran_low_t* input, uint8_t* dest, int stride, const TxfmParam* txfm_param) {
+    const int txw        = tx_size_wide[txfm_param->tx_size];
+    const int txh        = tx_size_high[txfm_param->tx_size];
+    int       scale_bits = 3 - av2_get_tx_scale(txfm_param->tx_size);
+    for (int i = 0; i < txh; i++) {
+        for (int j = 0; j < txw; j++) {
+            dest[i * stride + j] = clip_pixel_add_lbd(
+                dest[i * stride + j], (input[i * txw + j] >> scale_bits), txfm_param->bd);
+        }
+    }
+}
+
 void av2_lossless_inv_idtx_add_vert_c(const tran_low_t* input, uint16_t* dest, int stride,
                                       const TxfmParam* txfm_param) {
     const int txw        = tx_size_wide[txfm_param->tx_size];
@@ -725,6 +764,22 @@ void av2_lossless_inv_idtx_add_vert_c(const tran_low_t* input, uint16_t* dest, i
         for (int i = 0; i < txh; i++) {
             tran_low_t current_txcoeff = (input[i * txw + j] >> scale_bits);
             dest[i * stride + j] = highbd_clip_pixel_add(dest[i * stride + j], current_txcoeff + delay, txfm_param->bd);
+            delay += current_txcoeff;
+        }
+    }
+}
+
+// 8-bit version of av2_lossless_inv_idtx_add_vert_c()
+void av2_lossless_inv_idtx_add_vert_lbd(const tran_low_t* input, uint8_t* dest, int stride,
+                                        const TxfmParam* txfm_param) {
+    const int txw        = tx_size_wide[txfm_param->tx_size];
+    const int txh        = tx_size_high[txfm_param->tx_size];
+    int       scale_bits = 3 - av2_get_tx_scale(txfm_param->tx_size);
+    for (int j = 0; j < txw; j++) {
+        int delay = 0;
+        for (int i = 0; i < txh; i++) {
+            tran_low_t current_txcoeff = (input[i * txw + j] >> scale_bits);
+            dest[i * stride + j] = clip_pixel_add_lbd(dest[i * stride + j], current_txcoeff + delay, txfm_param->bd);
             delay += current_txcoeff;
         }
     }
@@ -745,12 +800,37 @@ void av2_lossless_inv_idtx_add_horz_c(const tran_low_t* input, uint16_t* dest, i
     }
 }
 
+// 8-bit version of av2_lossless_inv_idtx_add_horz_c()
+void av2_lossless_inv_idtx_add_horz_lbd(const tran_low_t* input, uint8_t* dest, int stride,
+                                        const TxfmParam* txfm_param) {
+    const int txw        = tx_size_wide[txfm_param->tx_size];
+    const int txh        = tx_size_high[txfm_param->tx_size];
+    int       scale_bits = 3 - av2_get_tx_scale(txfm_param->tx_size);
+    for (int i = 0; i < txh; i++) {
+        int delay = 0;
+        for (int j = 0; j < txw; j++) {
+            tran_low_t current_txcoeff = (input[i * txw + j] >> scale_bits);
+            dest[i * stride + j] = clip_pixel_add_lbd(dest[i * stride + j], current_txcoeff + delay, txfm_param->bd);
+            delay += current_txcoeff;
+        }
+    }
+}
+
 // idct
 void av2_highbd_iwht4x4_add(const tran_low_t* input, uint16_t* dest, int stride, int eob, int bd) {
     if (eob > 1) {
         av2_highbd_iwht4x4_16_add(input, dest, stride, bd);
     } else {
         av2_highbd_iwht4x4_1_add(input, dest, stride, bd);
+    }
+}
+
+// 8-bit version of av2_highbd_iwht4x4_add()
+void av2_iwht4x4_add_lbd(const tran_low_t* input, uint8_t* dest, int stride, int eob, int bd) {
+    if (eob > 1) {
+        av2_iwht4x4_16_add_lbd(input, dest, stride, bd);
+    } else {
+        av2_iwht4x4_1_add_lbd(input, dest, stride, bd);
     }
 }
 
@@ -763,12 +843,30 @@ void av2_highbd_iwht4x4_vert_add(const tran_low_t* input, uint16_t* dest, int st
     }
 }
 
+// 8-bit version of av2_highbd_iwht4x4_vert_add()
+void av2_iwht4x4_vert_add_lbd(const tran_low_t* input, uint8_t* dest, int stride, int eob, int bd) {
+    if (eob > 1) {
+        av2_iwht4x4_16_vert_add_lbd(input, dest, stride, bd);
+    } else {
+        av2_iwht4x4_1_vert_add_lbd(input, dest, stride, bd);
+    }
+}
+
 // inverse hadamard transform for DPCM lossless horizontal mode
 void av2_highbd_iwht4x4_horz_add(const tran_low_t* input, uint16_t* dest, int stride, int eob, int bd) {
     if (eob > 1) {
         av2_highbd_iwht4x4_16_horz_add(input, dest, stride, bd);
     } else {
         av2_highbd_iwht4x4_1_horz_add(input, dest, stride, bd);
+    }
+}
+
+// 8-bit version of av2_highbd_iwht4x4_horz_add()
+void av2_iwht4x4_horz_add_lbd(const tran_low_t* input, uint8_t* dest, int stride, int eob, int bd) {
+    if (eob > 1) {
+        av2_iwht4x4_16_horz_add_lbd(input, dest, stride, bd);
+    } else {
+        av2_iwht4x4_1_horz_add_lbd(input, dest, stride, bd);
     }
 }
 
@@ -788,6 +886,21 @@ void av2_highbd_inv_txfm_add_4x4_vert_c(const tran_low_t* input, uint16_t* dest,
     }
 }
 
+// 8-bit version of av2_highbd_inv_txfm_add_4x4_vert_c()
+void av2_inv_txfm_add_4x4_vert_lbd(const tran_low_t* input, uint8_t* dest, int stride, const TxfmParam* txfm_param) {
+    assert(av2_ext_tx_used[txfm_param->tx_set_type][txfm_param->primary_tx_type]);
+    int                   eob             = txfm_param->eob;
+    int                   bd              = txfm_param->bd;
+    int                   lossless        = txfm_param->lossless;
+    const PRIMARY_TX_TYPE primary_tx_type = txfm_param->primary_tx_type;
+    if (lossless) {
+        assert(primary_tx_type == DCT_DCT);
+        (void)primary_tx_type;
+        av2_iwht4x4_vert_add_lbd(input, dest, stride, eob, bd);
+        return;
+    }
+}
+
 // inverse transform for 4x4 dpcm lossless horizontal mode
 void av2_highbd_inv_txfm_add_4x4_horz_c(const tran_low_t* input, uint16_t* dest, int stride,
                                         const TxfmParam* txfm_param) {
@@ -800,6 +913,21 @@ void av2_highbd_inv_txfm_add_4x4_horz_c(const tran_low_t* input, uint16_t* dest,
         assert(primary_tx_type == DCT_DCT);
         (void)primary_tx_type;
         av2_highbd_iwht4x4_horz_add(input, dest, stride, eob, bd);
+        return;
+    }
+}
+
+// 8-bit version of av2_highbd_inv_txfm_add_4x4_horz_c()
+void av2_inv_txfm_add_4x4_horz_lbd(const tran_low_t* input, uint8_t* dest, int stride, const TxfmParam* txfm_param) {
+    assert(av2_ext_tx_used[txfm_param->tx_set_type][txfm_param->primary_tx_type]);
+    int                   eob             = txfm_param->eob;
+    int                   bd              = txfm_param->bd;
+    int                   lossless        = txfm_param->lossless;
+    const PRIMARY_TX_TYPE primary_tx_type = txfm_param->primary_tx_type;
+    if (lossless) {
+        assert(primary_tx_type == DCT_DCT);
+        (void)primary_tx_type;
+        av2_iwht4x4_horz_add_lbd(input, dest, stride, eob, bd);
         return;
     }
 }
@@ -847,6 +975,12 @@ void av2_highbd_inv_txfm_add_c(const tran_low_t* input, uint16_t* dest, int stri
     inv_txfm(input, dest, stride, txfm_param);
 }
 
+// 8-bit version of av2_highbd_inv_txfm_add_c()
+void av2_inv_txfm_add_lbd(const tran_low_t* input, uint8_t* dest, int stride, const TxfmParam* txfm_param) {
+    assert(av2_ext_tx_used[txfm_param->tx_set_type][txfm_param->primary_tx_type]);
+    inv_txfm_lbd(input, dest, stride, txfm_param);
+}
+
 // inverse transform for dpcm lossless horizontal mode
 void av2_highbd_inv_txfm_add_horz_c(const tran_low_t* input, uint16_t* dest, int stride, const TxfmParam* txfm_param) {
     assert(av2_ext_tx_used[txfm_param->tx_set_type][txfm_param->primary_tx_type]);
@@ -866,6 +1000,25 @@ void av2_highbd_inv_txfm_add_horz_c(const tran_low_t* input, uint16_t* dest, int
     }
 }
 
+// 8-bit version of av2_highbd_inv_txfm_add_horz_c()
+void av2_inv_txfm_add_horz_lbd(const tran_low_t* input, uint8_t* dest, int stride, const TxfmParam* txfm_param) {
+    assert(av2_ext_tx_used[txfm_param->tx_set_type][txfm_param->primary_tx_type]);
+    const TX_SIZE tx_size = txfm_param->tx_size;
+    assert(txfm_param->lossless);
+    if (txfm_param->primary_tx_type == IDTX) {
+        av2_lossless_inv_idtx_add_horz_lbd(input, dest, stride, txfm_param);
+        return;
+    }
+    switch (tx_size) {
+    case TX_4X4:
+        av2_inv_txfm_add_4x4_horz_lbd(input, dest, stride, txfm_param);
+        break;
+    default:
+        assert(0 && "Invalid transform size for lossless coding");
+        break;
+    }
+}
+
 // inverse transform for dpcm lossless vertical mode
 void av2_highbd_inv_txfm_add_vert_c(const tran_low_t* input, uint16_t* dest, int stride, const TxfmParam* txfm_param) {
     assert(av2_ext_tx_used[txfm_param->tx_set_type][txfm_param->primary_tx_type]);
@@ -878,6 +1031,25 @@ void av2_highbd_inv_txfm_add_vert_c(const tran_low_t* input, uint16_t* dest, int
     switch (tx_size) {
     case TX_4X4:
         av2_highbd_inv_txfm_add_4x4_vert_c(input, dest, stride, txfm_param);
+        break;
+    default:
+        assert(0 && "Invalid transform size for lossless coding");
+        break;
+    }
+}
+
+// 8-bit version of av2_highbd_inv_txfm_add_vert_c()
+void av2_inv_txfm_add_vert_lbd(const tran_low_t* input, uint8_t* dest, int stride, const TxfmParam* txfm_param) {
+    assert(av2_ext_tx_used[txfm_param->tx_set_type][txfm_param->primary_tx_type]);
+    const TX_SIZE tx_size = txfm_param->tx_size;
+    assert(txfm_param->lossless);
+    if (txfm_param->primary_tx_type == IDTX) {
+        av2_lossless_inv_idtx_add_vert_lbd(input, dest, stride, txfm_param);
+        return;
+    }
+    switch (tx_size) {
+    case TX_4X4:
+        av2_inv_txfm_add_4x4_vert_lbd(input, dest, stride, txfm_param);
         break;
     default:
         assert(0 && "Invalid transform size for lossless coding");
@@ -920,6 +1092,18 @@ static void av2_highbd_inv_txfm_add_master(const tran_low_t* input, uint16_t* de
     av2_highbd_inv_txfm_add(input, dest, stride, txfm_param);
 }
 
+// 8-bit version of av2_highbd_inv_txfm_add_master()
+static void av2_inv_txfm_add_master_lbd(const tran_low_t* input, uint8_t* dest, int stride,
+                                        const TxfmParam* txfm_param) {
+    if (txfm_param->lossless) {
+        if (txfm_param->primary_tx_type == IDTX) {
+            av2_lossless_inv_idtx_add_lbd(input, dest, stride, txfm_param);
+            return;
+        }
+    }
+    av2_inv_txfm_add_lbd(input, dest, stride, txfm_param);
+}
+
 void av2_inverse_transform_block(const MACROBLOCKD* xd, const tran_low_t* dqcoeff, int plane, TX_TYPE tx_type,
                                  TX_SIZE tx_size, uint16_t* dst, int stride, int eob, int use_ddt, int reduced_tx_set) {
     if (!eob) {
@@ -954,6 +1138,45 @@ void av2_inverse_transform_block(const MACROBLOCKD* xd, const tran_low_t* dqcoef
         }
     } else {
         av2_highbd_inv_txfm_add_master(temp_dqcoeff, dst, stride, &txfm_param);
+    }
+}
+
+// 8-bit version of av2_inverse_transform_block(): dst is an 8-bit block, bd = 8
+void av2_inverse_transform_block_lbd(const MACROBLOCKD* xd, const tran_low_t* dqcoeff, int plane, TX_TYPE tx_type,
+                                     TX_SIZE tx_size, uint8_t* dst, int stride, int eob, int use_ddt,
+                                     int reduced_tx_set) {
+    if (!eob) {
+        return;
+    }
+
+    assert(eob <= av2_get_max_eob(tx_size));
+
+    TxfmParam txfm_param;
+    init_txfm_param(xd, plane, tx_size, tx_type, eob, reduced_tx_set, use_ddt, &txfm_param);
+    assert(av2_ext_tx_used[txfm_param.tx_set_type][txfm_param.primary_tx_type]);
+    assert(IMPLIES(txfm_param.sec_tx_type,
+                   block_signals_sec_tx_type(xd, tx_size, txfm_param.primary_tx_type, txfm_param.eob)));
+
+    // Work buffer for secondary transform
+    DECLARE_ALIGNED(32, tran_low_t, temp_dqcoeff[MAX_TX_SQUARE]);
+    memcpy(temp_dqcoeff, dqcoeff, sizeof(tran_low_t) * tx_size_2d[tx_size]);
+
+    av2_inv_stxfm(temp_dqcoeff, &txfm_param);
+
+    MB_MODE_INFO* const mbmi = xd->mi[0];
+    if (xd->lossless[mbmi->segment_id]) {
+        PREDICTION_MODE cur_pred_mode   = (plane == AVM_PLANE_Y) ? mbmi->mode : get_uv_mode(mbmi->uv_mode);
+        int             cur_dpcm_flag   = (plane == AVM_PLANE_Y) ? mbmi->use_dpcm_y : mbmi->use_dpcm_uv;
+        int             cur_angle_delta = (plane == AVM_PLANE_Y) ? mbmi->angle_delta[0] : 0;
+        if (cur_pred_mode == V_PRED && cur_angle_delta == 0 && cur_dpcm_flag > 0) {
+            av2_inv_txfm_add_vert_lbd(temp_dqcoeff, dst, stride, &txfm_param);
+        } else if (cur_pred_mode == H_PRED && cur_angle_delta == 0 && cur_dpcm_flag > 0) {
+            av2_inv_txfm_add_horz_lbd(temp_dqcoeff, dst, stride, &txfm_param);
+        } else {
+            av2_inv_txfm_add_master_lbd(temp_dqcoeff, dst, stride, &txfm_param);
+        }
+    } else {
+        av2_inv_txfm_add_master_lbd(temp_dqcoeff, dst, stride, &txfm_param);
     }
 }
 

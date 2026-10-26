@@ -767,6 +767,12 @@ void av2_lossless_inv_idtx_add_avx2(const tran_low_t* input, uint16_t* dest, int
 RTCD_EXTERN void (*av2_lossless_inv_idtx_add)(const tran_low_t* input, uint16_t* dest, int stride,
                                               const TxfmParam* txfm_param);
 
+void av2_lossless_inv_idtx_add_lbd_c(const tran_low_t* input, uint8_t* dest, int stride, const TxfmParam* txfm_param);
+void av2_lossless_inv_idtx_add_lbd_avx2(const tran_low_t* input, uint8_t* dest, int stride,
+                                        const TxfmParam* txfm_param);
+RTCD_EXTERN void (*av2_lossless_inv_idtx_add_lbd)(const tran_low_t* input, uint8_t* dest, int stride,
+                                                  const TxfmParam* txfm_param);
+
 void av2_lossless_inv_idtx_add_horz_c(const tran_low_t* input, uint16_t* dest, int stride, const TxfmParam* txfm_param);
 #define av2_lossless_inv_idtx_add_horz av2_lossless_inv_idtx_add_horz_c
 
@@ -785,6 +791,10 @@ RTCD_EXTERN void (*inv_stxfm)(tran_low_t* src, tran_low_t* dst, const PREDICTION
 void inv_txfm_c(const tran_low_t* input, uint16_t* dest, int stride, const TxfmParam* txfm_param);
 void inv_txfm_avx2(const tran_low_t* input, uint16_t* dest, int stride, const TxfmParam* txfm_param);
 RTCD_EXTERN void (*inv_txfm)(const tran_low_t* input, uint16_t* dest, int stride, const TxfmParam* txfm_param);
+
+void inv_txfm_lbd_c(const tran_low_t* input, uint8_t* dest, int stride, const TxfmParam* txfm_param);
+void inv_txfm_lbd_avx2(const tran_low_t* input, uint8_t* dest, int stride, const TxfmParam* txfm_param);
+RTCD_EXTERN void (*inv_txfm_lbd)(const tran_low_t* input, uint8_t* dest, int stride, const TxfmParam* txfm_param);
 
 void av2_convolve_symmetric_highbd_c(const uint16_t* dgd, int stride, const NonsepFilterConfig* filter_config,
                                      const int16_t* filter, uint16_t* dst, int dst_stride, int bit_depth,

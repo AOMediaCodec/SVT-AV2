@@ -2442,7 +2442,10 @@ void inv_transform_1d_avx2(const int* src, int* dst, int shift, int line, int sk
     }
 }
 
-void inv_txfm_avx2(const tran_low_t* input, uint16_t* dest, int stride, const TxfmParam* txfm_param) {
+// The residual of a lossy block (block, *w x *h), shared by inv_txfm_avx2() and inv_txfm_lbd_avx2(). Returns 0
+// when there is nothing to add
+static AVM_FORCE_INLINE int inv_txfm_block_avx2(const tran_low_t* input, int* block, int* w, int* h,
+                                                const TxfmParam* txfm_param) {
     const TX_SIZE   tx_size         = txfm_param->tx_size;
     PRIMARY_TX_TYPE primary_tx_type = txfm_param->primary_tx_type;
 
@@ -2454,7 +2457,7 @@ void inv_txfm_avx2(const tran_low_t* input, uint16_t* dest, int stride, const Tx
     // This condition is required to silence the compiler warning about potential
     // use of uninitialized array block[].
     if (width <= 0 || height <= 0) {
-        return;
+        return 0;
     }
 
     const int intermediate_bitdepth = txfm_param->bd + 8;
@@ -2463,12 +2466,6 @@ void inv_txfm_avx2(const tran_low_t* input, uint16_t* dest, int stride, const Tx
 
     const int col_rng_min = -(1 << txfm_param->bd);
     const int col_rng_max = (1 << txfm_param->bd) - 1;
-
-    if (txfm_param->lossless) {
-        assert(primary_tx_type == DCT_DCT);
-        av2_highbd_iwht4x4_add(input, dest, stride, txfm_param->eob, txfm_param->bd);
-        return;
-    }
 
     int tx_type_row = g_hor_tx_type[primary_tx_type];
     int tx_type_col = g_ver_tx_type[primary_tx_type];
@@ -2489,7 +2486,6 @@ void inv_txfm_avx2(const tran_low_t* input, uint16_t* dest, int stride, const Tx
     int skipWidth  = width > 32 ? width - 32 : 0;
     int skipHeight = height > 32 ? height - 32 : 0;
 
-    int block[MAX_TX_SQUARE];
     int temp[MAX_TX_SQUARE];
 
     const int log2width  = tx_size_wide_log2[tx_size];
@@ -2607,6 +2603,22 @@ void inv_txfm_avx2(const tran_low_t* input, uint16_t* dest, int stride, const Tx
         }
         height = tx_size_high[tx_size];
     }
+    *w = width;
+    *h = height;
+    return 1;
+}
+
+void inv_txfm_avx2(const tran_low_t* input, uint16_t* dest, int stride, const TxfmParam* txfm_param) {
+    if (txfm_param->lossless) {
+        assert(txfm_param->primary_tx_type == DCT_DCT);
+        av2_highbd_iwht4x4_add(input, dest, stride, txfm_param->eob, txfm_param->bd);
+        return;
+    }
+    int block[MAX_TX_SQUARE];
+    int width, height;
+    if (!inv_txfm_block_avx2(input, block, &width, &height, txfm_param)) {
+        return;
+    }
 
     // Load clamp boundaries into SIMD registers
     __m256i vpixmin = _mm256_setzero_si256();
@@ -2643,6 +2655,56 @@ void inv_txfm_avx2(const tran_low_t* input, uint16_t* dest, int stride, const Tx
                 xx_storel_64(&dest[row_offset + x], vresult_lo);
                 xx_storel_64(&dest[row_offset + stride + x], vresult_hi);
 #endif
+            }
+        }
+    }
+}
+
+// 8-bit version of inv_txfm_avx2(): dest is an 8-bit block, bd = 8
+void inv_txfm_lbd_avx2(const tran_low_t* input, uint8_t* dest, int stride, const TxfmParam* txfm_param) {
+    if (txfm_param->lossless) {
+        assert(txfm_param->primary_tx_type == DCT_DCT);
+        av2_iwht4x4_add_lbd(input, dest, stride, txfm_param->eob, txfm_param->bd);
+        return;
+    }
+    int block[MAX_TX_SQUARE];
+    int width, height;
+    if (!inv_txfm_block_avx2(input, block, &width, &height, txfm_param)) {
+        return;
+    }
+
+    // Clamp to [0, 255] first, so the unsigned 32 -> 16 -> 8-bit packs are exact
+    const __m256i vpixmin = _mm256_setzero_si256();
+    const __m256i vpixmax = _mm256_set1_epi32(255);
+    if ((width & 7) == 0) {
+        for (int y = 0; y < height; y++) {
+            int row_offset = y * stride;
+            for (int x = 0; x < width; x += 8) {
+                __m256i vdest    = _mm256_cvtepu8_epi32(_mm_loadl_epi64((__m128i*)&dest[row_offset + x]));
+                __m256i vblock   = _mm256_loadu_si256((__m256i*)&block[y * width + x]);
+                __m256i vsum     = _mm256_add_epi32(vdest, vblock);
+                __m256i vclamped = _mm256_min_epi32(_mm256_max_epi32(vsum, vpixmin), vpixmax);
+                __m128i vres16   = _mm_packus_epi32(_mm256_castsi256_si128(vclamped),
+                                                    _mm256_extracti128_si256(vclamped, 1));
+                _mm_storel_epi64((__m128i*)&dest[row_offset + x], _mm_packus_epi16(vres16, vres16));
+            }
+        }
+    } else {
+        for (int y = 0; y < height; y += 2) {
+            int row_offset = y * stride;
+            for (int x = 0; x < width; x += 4) {
+                __m128i vdest01 = _mm_unpacklo_epi32(
+                    _mm_cvtsi32_si128(*(const int32_t*)&dest[row_offset + x]),
+                    _mm_cvtsi32_si128(*(const int32_t*)&dest[row_offset + stride + x]));
+                __m256i vdest                             = _mm256_cvtepu8_epi32(vdest01);
+                __m256i vblock                            = _mm256_loadu_si256((__m256i*)&block[y * width + x]);
+                __m256i vsum                              = _mm256_add_epi32(vdest, vblock);
+                __m256i vclamped                          = _mm256_min_epi32(_mm256_max_epi32(vsum, vpixmin), vpixmax);
+                __m128i vres16                            = _mm_packus_epi32(_mm256_castsi256_si128(vclamped),
+                                                                             _mm256_extracti128_si256(vclamped, 1));
+                __m128i vres8                             = _mm_packus_epi16(vres16, vres16);
+                *(int32_t*)&dest[row_offset + x]          = _mm_cvtsi128_si32(vres8);
+                *(int32_t*)&dest[row_offset + stride + x] = _mm_extract_epi32(vres8, 1);
             }
         }
     }
@@ -2750,6 +2812,57 @@ void av2_lossless_inv_idtx_add_avx2(const tran_low_t* input, uint16_t* dest, int
     for (int i = 0; i < txh; i += MI_SIZE) {
         for (int j = 0; j < txw; j += MI_SIZE) {
             process_inv_idtx_add_4x4_avx2(input + i * txw + j, txw, dest + i * stride + j, stride, scale_bits, bd);
+        }
+    }
+}
+
+// 8-bit version of process_inv_idtx_add_4x4_avx2(), for bd = 8
+static void process_inv_idtx_add_4x4_lbd_avx2(const tran_low_t* input, int in_stride, uint8_t* dst, int out_stride,
+                                              int scale_bits) {
+    const __m128i s_r0        = _mm_loadu_si128((const __m128i*)(input + 0 * in_stride));
+    const __m128i s_r1        = _mm_loadu_si128((const __m128i*)(input + 1 * in_stride));
+    const __m128i s_r2        = _mm_loadu_si128((const __m128i*)(input + 2 * in_stride));
+    const __m128i s_r3        = _mm_loadu_si128((const __m128i*)(input + 3 * in_stride));
+    __m256i       src_data_01 = _mm256_set_m128i(s_r1, s_r0); // rows 0 | 1
+    __m256i       src_data_23 = _mm256_set_m128i(s_r3, s_r2); // rows 2 | 3
+    if (scale_bits) {
+        src_data_01 = _mm256_srai_epi32(src_data_01, scale_bits);
+        src_data_23 = _mm256_srai_epi32(src_data_23, scale_bits);
+    }
+
+    const __m128i d_r01  = _mm_unpacklo_epi32(_mm_cvtsi32_si128(*(const int32_t*)(dst + 0 * out_stride)),
+                                              _mm_cvtsi32_si128(*(const int32_t*)(dst + 1 * out_stride)));
+    const __m128i d_r23  = _mm_unpacklo_epi32(_mm_cvtsi32_si128(*(const int32_t*)(dst + 2 * out_stride)),
+                                              _mm_cvtsi32_si128(*(const int32_t*)(dst + 3 * out_stride)));
+    const __m256i v_zero = _mm256_setzero_si256();
+    const __m256i v_max  = _mm256_set1_epi32(255);
+    __m256i       sum_01 = _mm256_add_epi32(src_data_01, _mm256_cvtepu8_epi32(d_r01));
+    __m256i       sum_23 = _mm256_add_epi32(src_data_23, _mm256_cvtepu8_epi32(d_r23));
+    sum_01               = _mm256_min_epi32(_mm256_max_epi32(sum_01, v_zero), v_max);
+    sum_23               = _mm256_min_epi32(_mm256_max_epi32(sum_23, v_zero), v_max);
+
+    // Within each 128-bit lane: rows 0 and 2 (low lane), rows 1 and 3 (high lane)
+    const __m256i res16               = _mm256_packus_epi32(sum_01, sum_23);
+    const __m256i res8                = _mm256_packus_epi16(res16, res16);
+    const __m128i lo                  = _mm256_castsi256_si128(res8);
+    const __m128i hi                  = _mm256_extracti128_si256(res8, 1);
+    *(int32_t*)(dst + 0 * out_stride) = _mm_cvtsi128_si32(lo);
+    *(int32_t*)(dst + 1 * out_stride) = _mm_cvtsi128_si32(hi);
+    *(int32_t*)(dst + 2 * out_stride) = _mm_extract_epi32(lo, 1);
+    *(int32_t*)(dst + 3 * out_stride) = _mm_extract_epi32(hi, 1);
+}
+
+// 8-bit version of av2_lossless_inv_idtx_add_avx2(), for bd = 8
+void av2_lossless_inv_idtx_add_lbd_avx2(const tran_low_t* input, uint8_t* dest, int stride,
+                                        const TxfmParam* txfm_param) {
+    const int txw        = tx_size_wide[txfm_param->tx_size];
+    const int txh        = tx_size_high[txfm_param->tx_size];
+    int       scale_bits = 3 - av2_get_tx_scale(txfm_param->tx_size);
+    assert(txfm_param->bd == 8);
+
+    for (int i = 0; i < txh; i += MI_SIZE) {
+        for (int j = 0; j < txw; j += MI_SIZE) {
+            process_inv_idtx_add_4x4_lbd_avx2(input + i * txw + j, txw, dest + i * stride + j, stride, scale_bits);
         }
     }
 }
