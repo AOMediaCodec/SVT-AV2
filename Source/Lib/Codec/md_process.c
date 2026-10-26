@@ -54,6 +54,8 @@ static void mode_decision_context_dctor(Ptr p) {
 #endif
     SVT_FREE_ALIGNED_ARRAY(obj->cfl_temp_luma_recon);
     SVT_FREE_ALIGNED_ARRAY(obj->cfl_temp_chroma_recon);
+    SVT_FREE_ALIGNED_ARRAY(obj->cfl_temp_luma_recon8);
+    SVT_FREE_ALIGNED_ARRAY(obj->cfl_temp_chroma_recon8);
     SVT_FREE_ALIGNED_ARRAY(obj->mrl_temp_luma_recon);
     SVT_FREE_ALIGNED_ARRAY(obj->mrl_temp_luma_recon8);
     SVT_FREE_ALIGNED_ARRAY(obj->intra_win_luma);
@@ -533,6 +535,11 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
         const uint32_t cfl_ch       = CFL_NBR_CHROMA_DIM;
         ctx->cfl_temp_chroma_stride = cfl_cw;
         SVT_MALLOC_ALIGNED(ctx->cfl_temp_chroma_recon, sizeof(uint16_t) * cfl_cw * cfl_ch);
+        ctx->cfl_lbd = false;
+        if (encoder_bit_depth == SVT_EIGHT_BIT) {
+            SVT_MALLOC_ALIGNED(ctx->cfl_temp_luma_recon8, cfl_w * cfl_h);
+            SVT_MALLOC_ALIGNED(ctx->cfl_temp_chroma_recon8, cfl_cw * cfl_ch);
+        }
     }
     // Partition-search trial deblock scratch (16-bit luma, block + DLK_RD_MARGIN above/left)
     {
