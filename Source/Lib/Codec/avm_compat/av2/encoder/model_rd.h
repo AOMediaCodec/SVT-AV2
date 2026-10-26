@@ -60,6 +60,9 @@ static AVM_INLINE int64_t calculate_sse(MACROBLOCKD *const xd,
   const int shift = xd->bd - 8;
   // sse = avm_highbd_sse(p->src.buf, p->src.stride, pd->dst.buf, pd->dst.stride,
   //                      bw, bh);
+  if (xd->lbd_px)
+    return svt_aom_sse(p->src.buf8, p->src.stride8, pd->dst.buf8,
+                       pd->dst.stride8, bw, bh);
   sse = svt_aom_highbd_sse((const uint8_t *)p->src.buf, p->src.stride,
                            (const uint8_t *)pd->dst.buf, pd->dst.stride, bw, bh);
   sse = ROUND_POWER_OF_TWO(sse, shift * 2);
@@ -237,7 +240,10 @@ static AVM_INLINE void model_rd_for_sb_with_curvfit(
         get_visible_dimensions(xd, plane, 0, 0, block_width, block_height,
                                cm->width, cm->height, &bw, &bh);
     const int shift = xd->bd - 8;
-    if (!is_border_block)
+    if (xd->lbd_px)
+      sse = svt_aom_sse(p->src.buf8, p->src.stride8, pd->dst.buf8,
+                        pd->dst.stride8, bw, bh);
+    else if (!is_border_block)
       sse = svt_aom_highbd_sse((const uint8_t *)p->src.buf, p->src.stride,
                                (const uint8_t *)pd->dst.buf, pd->dst.stride,
                                bw, bh);

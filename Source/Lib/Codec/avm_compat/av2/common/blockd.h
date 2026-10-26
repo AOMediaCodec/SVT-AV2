@@ -1497,6 +1497,10 @@ struct buf_2d {
   int crop_width;
   int crop_height;
   int stride;
+  // 8-bit view of buf with its own stride: the TX path of 8-bit encodes uses it
+  // when MACROBLOCKD::lbd_px is set
+  uint8_t *buf8;
+  int stride8;
 };
 // typedef struct eob_info {
 //   uint16_t eob;
@@ -2234,6 +2238,12 @@ typedef struct macroblockd {
    * Bit depth: copied from cm->seq_params.bit_depth for convenience.
    */
   int bd;
+
+  /*!
+   * The TX path reads and writes the 8-bit views (buf_2d::buf8) of the plane
+   * source and destination (8-bit encodes, bd = 8).
+   */
+  int lbd_px;
 
   /*!
    * Quantizer index for each segment (base qindex + delta for each segment).

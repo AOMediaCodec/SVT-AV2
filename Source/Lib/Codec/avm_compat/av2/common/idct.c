@@ -1141,6 +1141,37 @@ void av2_inverse_transform_block(const MACROBLOCKD* xd, const tran_low_t* dqcoef
     }
 }
 
+// av2_inverse_transform_block() into xd->plane[plane].dst at the 4x4 unit (blk_row, blk_col), or
+// av2_inverse_transform_block_lbd() into its 8-bit view when the TX path is 8-bit (MACROBLOCKD::lbd_px)
+void av2_inverse_transform_block_px(const MACROBLOCKD* xd, const tran_low_t* dqcoeff, int plane, TX_TYPE tx_type,
+                                    TX_SIZE tx_size, int blk_row, int blk_col, int eob, int use_ddt,
+                                    int reduced_tx_set) {
+    const struct buf_2d* const dst = &xd->plane[plane].dst;
+    if (xd->lbd_px) {
+        av2_inverse_transform_block_lbd(xd,
+                                        dqcoeff,
+                                        plane,
+                                        tx_type,
+                                        tx_size,
+                                        &dst->buf8[(blk_row * dst->stride8 + blk_col) << MI_SIZE_LOG2],
+                                        dst->stride8,
+                                        eob,
+                                        use_ddt,
+                                        reduced_tx_set);
+    } else {
+        av2_inverse_transform_block(xd,
+                                    dqcoeff,
+                                    plane,
+                                    tx_type,
+                                    tx_size,
+                                    &dst->buf[(blk_row * dst->stride + blk_col) << MI_SIZE_LOG2],
+                                    dst->stride,
+                                    eob,
+                                    use_ddt,
+                                    reduced_tx_set);
+    }
+}
+
 // 8-bit version of av2_inverse_transform_block(): dst is an 8-bit block, bd = 8
 void av2_inverse_transform_block_lbd(const MACROBLOCKD* xd, const tran_low_t* dqcoeff, int plane, TX_TYPE tx_type,
                                      TX_SIZE tx_size, uint8_t* dst, int stride, int eob, int use_ddt,
