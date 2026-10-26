@@ -78,6 +78,14 @@ void svt_av2_pick_interintra(const AV2_COMMON* const cm, MACROBLOCK* const x, BL
                              const uint16_t* inter_pred, uint16_t* const intra_pred[INTERINTRA_MODES],
                              INTERINTRA_MODE max_ii_mode, bool test_wedge, bool wedge_test_best_reg_ii_only,
                              SvtInterIntraPick* smooth, SvtInterIntraPick* wedge, int64_t ii_off_cost, int skip_wedge_search_th);
+// 8-bit version of svt_av2_pick_interintra(), with the same decisions at bd = 8: src8 is the 8-bit source block, the
+// blends go to blend (bw x bh)
+void svt_av2_pick_interintra_lbd(const AV2_COMMON* const cm, MACROBLOCK* const x, BLOCK_SIZE bsize,
+                                 const uint8_t* src8, int src8_stride, const uint8_t* inter_pred,
+                                 uint8_t* const intra_pred[INTERINTRA_MODES], uint8_t* blend,
+                                 INTERINTRA_MODE max_ii_mode, bool test_wedge, bool wedge_test_best_reg_ii_only,
+                                 SvtInterIntraPick* smooth, SvtInterIntraPick* wedge, int64_t ii_off_cost,
+                                 int skip_wedge_search_th);
 
 #ifdef __cplusplus
 }  // extern "C"

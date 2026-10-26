@@ -73,6 +73,11 @@ static void mode_decision_context_dctor(Ptr p) {
     }
     SVT_FREE_ALIGNED_ARRAY(obj->ii_inter_pred);
     SVT_FREE_ALIGNED_ARRAY(obj->ii_blend);
+    for (int mode = 0; mode < INTERINTRA_MODES; mode++) {
+        SVT_FREE_ALIGNED_ARRAY(obj->ii_intra_pred8[mode]);
+    }
+    SVT_FREE_ALIGNED_ARRAY(obj->ii_inter_pred8);
+    SVT_FREE_ALIGNED_ARRAY(obj->ii_blend8);
     SVT_FREE_ARRAY(obj->dlk_rd_mi_save);
     SVT_FREE_ARRAY(obj->fast_cand_array);
     SVT_FREE_2D(obj->injected_mvs);
@@ -673,6 +678,13 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
         }
         SVT_MALLOC_ALIGNED_ARRAY(ctx->ii_inter_pred, MAX_INTERINTRA_SB_SQUARE);
         SVT_MALLOC_ALIGNED_ARRAY(ctx->ii_blend, MAX_INTERINTRA_SB_SQUARE);
+        if (encoder_bit_depth == SVT_EIGHT_BIT) {
+            for (int mode = 0; mode < INTERINTRA_MODES; mode++) {
+                SVT_MALLOC_ALIGNED_ARRAY(ctx->ii_intra_pred8[mode], MAX_INTERINTRA_SB_SQUARE);
+            }
+            SVT_MALLOC_ALIGNED_ARRAY(ctx->ii_inter_pred8, MAX_INTERINTRA_SB_SQUARE);
+            SVT_MALLOC_ALIGNED_ARRAY(ctx->ii_blend8, MAX_INTERINTRA_SB_SQUARE);
+        }
         for (int plane = 0; plane < MAX_MB_PLANE; ++plane) {
             SVT_CALLOC_ARRAY(ctx->av2x->e_mbd.interintra_top_neigh[plane], (64 * 2 + 1) * 2);
             SVT_CALLOC_ARRAY(ctx->av2x->e_mbd.interintra_left_neigh[plane], (64 * 2 + 1) * 2);

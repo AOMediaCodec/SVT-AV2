@@ -1028,6 +1028,10 @@ typedef struct ModeDecisionContext {
     uint16_t*              ii_intra_pred[INTERINTRA_MODES];
     uint16_t*              ii_inter_pred;
     uint16_t*              ii_blend;
+    // 8-bit encodes: the same buffers at 8 bits (the injection search runs at 8 bits)
+    uint8_t*               ii_intra_pred8[INTERINTRA_MODES];
+    uint8_t*               ii_inter_pred8;
+    uint8_t*               ii_blend8;
     bool                   ii_blk_ready;
     RefResults             ref_filtering_res[TOT_INTER_GROUP][INTER_REFS_PER_FRAME];
     RefPruningControls     ref_pruning_ctrls;
