@@ -1210,11 +1210,95 @@ static INLINE int64_t dist_block_px_domain(const AV2_COMMON *cm /*const AV2_COMP
 
 // Evaluate U and V distortion jointly for cross chroma component transform
 // search.
+// 8-bit version of joint_uv_dist_block_px_domain() (MACROBLOCKD::lbd_px)
+static INLINE int64_t joint_uv_dist_block_px_domain_lbd(const AV2_COMMON *cm /*const AV2_COMP *cpi*/,
+                                                    MACROBLOCK *x, int block,
+                                                    int blk_row, int blk_col,
+                                                    TX_SIZE tx_size) {
+  MACROBLOCKD *const xd = &x->e_mbd;
+  const struct macroblock_plane *const p_c1 = &x->plane[AVM_PLANE_U];
+  const struct macroblock_plane *const p_c2 = &x->plane[AVM_PLANE_V];
+  const struct macroblockd_plane *const pd_c1 = &xd->plane[AVM_PLANE_U];
+  const struct macroblockd_plane *const pd_c2 = &xd->plane[AVM_PLANE_V];
+  const uint16_t max_chroma_eob = AVMMAX(p_c1->eobs[block], p_c2->eobs[block]);
+  const int eob_max = av2_get_max_eob(tx_size);
+  const int bsw = tx_size_wide[tx_size];
+  const int bsh = tx_size_high[tx_size];
+  // Scale the transform block index to pixel unit.
+  const int src_idx_c1 = (blk_row * p_c1->src.stride8 + blk_col) << MI_SIZE_LOG2;
+  const int src_idx_c2 = (blk_row * p_c2->src.stride8 + blk_col) << MI_SIZE_LOG2;
+  const int dst_idx_c1 = (blk_row * pd_c1->dst.stride8 + blk_col)
+                         << MI_SIZE_LOG2;
+  const int dst_idx_c2 = (blk_row * pd_c2->dst.stride8 + blk_col)
+                         << MI_SIZE_LOG2;
+  const uint8_t *src_c1 = &p_c1->src.buf8[src_idx_c1];
+  const uint8_t *src_c2 = &p_c2->src.buf8[src_idx_c2];
+  const uint8_t *dst_c1 = &pd_c1->dst.buf8[dst_idx_c1];
+  const uint8_t *dst_c2 = &pd_c2->dst.buf8[dst_idx_c2];
+  // p_c1->dqcoeff and p_c2->dqcoeff must remain unchanged here because the best
+  // dqcoeff in the CCTX domain may be used in the search later.
+  tran_low_t *tmp_dqcoeff_c1 =
+      svt_aom_memalign(32, MAX_TX_SQUARE * sizeof(tran_low_t));
+  tran_low_t *tmp_dqcoeff_c2 =
+      svt_aom_memalign(32, MAX_TX_SQUARE * sizeof(tran_low_t));
+  memcpy(tmp_dqcoeff_c1, p_c1->dqcoeff + BLOCK_OFFSET(block),
+         sizeof(tran_low_t) * eob_max);
+  memcpy(tmp_dqcoeff_c2, p_c2->dqcoeff + BLOCK_OFFSET(block),
+         sizeof(tran_low_t) * eob_max);
+
+  assert(p_c1->eobs[block] > 0);
+  assert(cm != NULL);
+  assert(tx_size_wide_log2[0] == tx_size_high_log2[0]);
+
+  uint8_t *recon_c1 = svt_aom_memalign(16, MAX_TX_SQUARE * sizeof(uint8_t));
+  uint8_t *recon_c2 = svt_aom_memalign(16, MAX_TX_SQUARE * sizeof(uint8_t));
+
+  for (int r = 0; r < bsh; ++r) {
+    memcpy(recon_c1 + r * MAX_TX_SIZE, dst_c1 + r * pd_c1->dst.stride8, bsw);
+    memcpy(recon_c2 + r * MAX_TX_SIZE, dst_c2 + r * pd_c2->dst.stride8, bsw);
+  }
+
+  CctxType cctx_type = av2_get_cctx_type(xd, blk_row, blk_col);
+  TX_TYPE tx_type =
+      av2_get_tx_type(xd, PLANE_TYPE_UV, blk_row, blk_col, tx_size,
+                      is_reduced_tx_set_used(cm, PLANE_TYPE_UV));
+  av2_inv_cross_chroma_tx_block(tmp_dqcoeff_c1, tmp_dqcoeff_c2, tx_size,
+                                cctx_type, xd->bd);
+  av2_inverse_transform_block_lbd(
+      xd, tmp_dqcoeff_c1, AVM_PLANE_U, tx_type, tx_size, recon_c1, MAX_TX_SIZE,
+      max_chroma_eob,
+      replace_adst_by_ddt(cm->seq_params.enable_inter_ddt,
+                          cm->features.allow_screen_content_tools, xd),
+      cm->features.reduced_tx_set_used);
+  av2_inverse_transform_block_lbd(
+      xd, tmp_dqcoeff_c2, AVM_PLANE_V, tx_type, tx_size, recon_c2, MAX_TX_SIZE,
+      max_chroma_eob,
+      replace_adst_by_ddt(cm->seq_params.enable_inter_ddt,
+                          cm->features.allow_screen_content_tools, xd),
+      cm->features.reduced_tx_set_used);
+  svt_aom_free(tmp_dqcoeff_c1);
+  svt_aom_free(tmp_dqcoeff_c2);
+
+  int64_t dist_c1 =
+      pixel_dist_lbd(cm, x, AVM_PLANE_U, src_c1, p_c1->src.stride8, recon_c1,
+                 MAX_TX_SIZE, blk_row, blk_col, tx_size);
+  int64_t dist_c2 =
+      pixel_dist_lbd(cm, x, AVM_PLANE_V, src_c2, p_c2->src.stride8, recon_c2,
+                 MAX_TX_SIZE, blk_row, blk_col, tx_size);
+  svt_aom_free(recon_c1);
+  svt_aom_free(recon_c2);
+
+  return 16 * (dist_c1 + dist_c2);
+}
+
 static INLINE int64_t joint_uv_dist_block_px_domain(const AV2_COMMON *cm /*const AV2_COMP *cpi*/,
                                                     MACROBLOCK *x, int block,
                                                     int blk_row, int blk_col,
                                                     TX_SIZE tx_size) {
   MACROBLOCKD *const xd = &x->e_mbd;
+  if (xd->lbd_px)
+    return joint_uv_dist_block_px_domain_lbd(cm, x, block, blk_row, blk_col,
+                                             tx_size);
   const struct macroblock_plane *const p_c1 = &x->plane[AVM_PLANE_U];
   const struct macroblock_plane *const p_c2 = &x->plane[AVM_PLANE_V];
   const struct macroblockd_plane *const pd_c1 = &xd->plane[AVM_PLANE_U];
