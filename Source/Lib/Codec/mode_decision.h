@@ -95,6 +95,8 @@ typedef struct ModeDecisionCandidateBuffer {
     // Tracks whether cand->mbmi.tx_partition_type holds a TX partition this candidate was encoded
     // with in a previous MD stage, so a later stage can reuse it instead of searching.
     bool valid_tx_part;
+    // Tracks whether an MD stage before MDS3 encoded this candidate's luma with zero coefficients.
+    bool prev_luma_no_coeff;
 } ModeDecisionCandidateBuffer;
 
 /**************************************

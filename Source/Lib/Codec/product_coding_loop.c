@@ -706,11 +706,9 @@ void fast_loop_core(ModeDecisionCandidateBuffer* cand_bf, PictureControlSet* pcs
 
    pic_type = I_SLICE ? 0 : REF ? 1 : 2;
 */
-// Percentage of the MD stage 3 candidate count to keep when MDS2 is run
-#define TUNE_MDS3_NIC_PCT 60
 void svt_aom_set_nics(SequenceControlSet* scs, NicScalingCtrls* scaling_ctrls, uint32_t mds1_count[CAND_CLASS_TOTAL],
                       uint32_t mds2_count[CAND_CLASS_TOTAL], uint32_t mds3_count[CAND_CLASS_TOTAL], uint8_t pic_type,
-                      uint32_t qp, MdStagingMode md_staging_mode) {
+                      uint32_t qp) {
     for (CandClass cidx = CAND_CLASS_0; cidx < CAND_CLASS_TOTAL; cidx++) {
         mds1_count[cidx] = MD_STAGE_NICS[pic_type][cidx];
         mds2_count[cidx] = MD_STAGE_NICS[pic_type][cidx] >> 1;
@@ -726,11 +724,6 @@ void svt_aom_set_nics(SequenceControlSet* scs, NicScalingCtrls* scaling_ctrls, u
     uint32_t stage1_num = scaling_ctrls->stage1_scaling_num;
     uint32_t stage2_num = scaling_ctrls->stage2_scaling_num;
     uint32_t stage3_num = scaling_ctrls->stage3_scaling_num;
-    // MDS2 costs the candidates with features MDS1 does not use, so it ranks them closer to the
-    // last MD stage: fewer candidates are needed there when MDS2 is run
-    if (md_staging_mode == MD_STAGING_MODE_2) {
-        stage3_num = DIVIDE_AND_ROUND(stage3_num * TUNE_MDS3_NIC_PCT, 100);
-    }
     // The scaling denominator is 16 for all stages
     uint32_t scale_denum = MD_STAGE_NICS_SCAL_DENUM;
     // no NIC setting should be done beyond this point
@@ -763,8 +756,7 @@ void set_md_stage_counts(PictureControlSet* pcs, ModeDecisionContext* ctx) {
                      ctx->md_stage_2_count,
                      ctx->md_stage_3_count,
                      pic_type,
-                     pcs->ppcs->scs->static_config.qp,
-                     ctx->nic_ctrls.md_staging_mode);
+                     pcs->ppcs->scs->static_config.qp);
 
     // Step 2: derive bypass_stage1 flags
     ctx->bypass_md_stage_1 = (ctx->nic_ctrls.md_staging_mode == MD_STAGING_MODE_1 ||
@@ -1000,6 +992,7 @@ static void md_stage_0(PictureControlSet* pcs, ModeDecisionContext* ctx,
             ModeDecisionCandidate*       cand = cand_bf->cand = &fast_candidate_array[cand_idx];
             // The buffer now holds a different candidate, so it carries no searched TX partition
             cand_bf->valid_tx_part = false;
+            cand_bf->prev_luma_no_coeff = false;
             // Note the cand->mbmi hasn't been copied to ctx->av2x->e_mbd yet
             set_default_interp_filters(
                 &cand->mbmi, pcs->ppcs->av2_cm, &ctx->av2x->e_mbd, pcs->ppcs->av2_cm->features.interp_filter);
@@ -2130,8 +2123,13 @@ static INLINE void update_txs_best_full_cost(ModeDecisionContext* ctx, ModeDecis
 // Keep the more aggressive of the fast setting and the derived one, so that an early MD stage never
 // searches more than the last stage. hi: higher is more aggressive. lo: lower is more aggressive,
 // with 0 off
-static INLINE uint8_t fast_txs_hi(uint8_t fast, uint8_t derived) { return MAX(fast, derived); }
-static INLINE uint8_t fast_txs_lo(uint8_t fast, uint8_t derived) { return derived ? MIN(fast, derived) : fast; }
+static INLINE uint8_t fast_txs_hi(uint8_t fast, uint8_t derived) {
+    return MAX(fast, derived);
+}
+
+static INLINE uint8_t fast_txs_lo(uint8_t fast, uint8_t derived) {
+    return derived ? MIN(fast, derived) : fast;
+}
 
 static INLINE void apply_fast_txs_settings(ModeDecisionContext* ctx) {
     TxsControls* ctrls = &ctx->mds_txs_ctrls;
@@ -2175,9 +2173,8 @@ static INLINE void apply_fast_txs_settings(ModeDecisionContext* ctx) {
     if (inter_level >= 1) {
         // Exit once the NONE cost is above the best cost of the block, and skip the TX partitions
         // that split a flat direction
-        ctrls->adaptive_tx_partition_type_search_idx = fast_txs_hi(
-            5, ctrls->adaptive_tx_partition_type_search_idx);
-        ctrls->prune_tx_part_stationarity = fast_txs_lo(2, ctrls->prune_tx_part_stationarity);
+        ctrls->adaptive_tx_partition_type_search_idx = fast_txs_hi(5, ctrls->adaptive_tx_partition_type_search_idx);
+        ctrls->prune_tx_part_stationarity            = fast_txs_lo(2, ctrls->prune_tx_part_stationarity);
     }
     if (inter_level >= 2) {
         // Test the other TX partitions only if the NONE cost is among the 1 best
@@ -2254,15 +2251,14 @@ static void md_stage_2(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
     // restricted. The costs it produces are what the post-MDS2 pruning ranks the candidates on
     set_mds_txs_ctrls(pcs, ctx);
     ctx->mds_txs_ctrls.intra_enabled = 0;
-    ctx->mds_do_txt         = false;
+    ctx->mds_do_txt                  = false;
     ctx->mds_do_rdoq        = false;
     ctx->mds_do_tcq         = false;
     ctx->mds_do_spatial_sse = ctx->spatial_sse_ctrls.level <= SSSE_MDS2;
     // Rough mode: restrict the multiway TX partitions
     ctx->mds_disable_multiway_tx_part = ctx->mds_txs_ctrls.disable_multiway_tx_part_in_rough_mode;
     // A candidate only needs to be recomputed if MDS2 uses a feature MDS1 did not
-    const bool redo_inter = ctx->spatial_sse_ctrls.level == SSSE_MDS2 || ctx->mds_do_ifs ||
-        ctx->mds_txs_ctrls.enabled;
+    const bool redo_inter = ctx->spatial_sse_ctrls.level == SSSE_MDS2 || ctx->mds_do_ifs || ctx->mds_txs_ctrls.enabled;
     const bool redo_intra = ctx->spatial_sse_ctrls.level == SSSE_MDS2 || ctx->mds_txs_ctrls.intra_enabled;
     ctx->mds_fast_coeff_est_level = 1;
     ctx->mds_do_chroma            = false;
@@ -2341,6 +2337,10 @@ static void md_stage_3(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
             continue;
         }
         ctx->mds_do_txt = svt_av2_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) ? 0 : ctx->txt_ctrls.enabled;
+
+        if (ctx->txt_ctrls.skip_tx_search_prev_no_coeff && cand_bf->prev_luma_no_coeff) {
+            ctx->mds_do_txt = false;
+        }
 
         // If independent chroma search was performed before the last MD stage, update the chroma data
         if (ctx->ind_uv_avail && ctx->uv_ctrls.ind_uv_last_mds) {
@@ -3942,6 +3942,7 @@ static void md_encode_chroma_block(PictureControlSet* pcs, ModeDecisionContext* 
     cand_bf->cand                              = cand;
     cand_bf->valid_luma_pred                   = 0;
     cand_bf->valid_tx_part                     = false;
+    cand_bf->prev_luma_no_coeff                = false;
     svt_av2_sdp_chroma_search(pcs, ctx, cand_bf, input_pic, &loc);
     ctx->uv_intra_comp_only = false;
 
