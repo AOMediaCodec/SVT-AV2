@@ -1439,9 +1439,8 @@ static void fsc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDec
     svt_memcpy(x->plane[0].qcoeff, ctx->fsc_save_qcoeff, n_px * sizeof(int32_t));
 }
 
-// lbd_luma: the luma is coded at 8 bits (setup_lbd_luma()). The chroma code still reads the luma recon from the 16-bit
-// pred_buf16[0], where it is widened afterwards. lbd_chroma: the chroma is coded at 8 bits (setup_lbd_chroma()), all
-// but the CfL search
+// lbd_luma: the luma is coded at 8 bits (setup_lbd_luma()). lbd_chroma: the chroma is coded at 8 bits
+// (setup_lbd_chroma()), and the CfL search runs at 8 bits when both are
 static void av2_encode_intra_planes(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                     ModeDecisionCandidateBuffer* cand_bf, PictureBufferDesc* input_pic,
                                     BlockLocation* loc, bool lbd_luma, bool lbd_chroma) {
@@ -1504,12 +1503,6 @@ static void av2_encode_intra_planes(PictureControlSet* pcs, ModeDecisionContext*
     }
     if (lbd_luma) {
         xd->lbd_px = 0;
-        svt_convert_8bit_to_16bit(cand_bf->recon->y_buffer,
-                                  (uint32_t)cand_bf->recon->y_stride,
-                                  xd->plane[AVM_PLANE_Y].dst.buf,
-                                  (uint32_t)xd->plane[AVM_PLANE_Y].dst.stride,
-                                  ctx->blk_geom->bwidth,
-                                  ctx->blk_geom->bheight);
     }
 
     ctx->chroma_complexity = COMPONENT_LUMA;
@@ -1758,7 +1751,7 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
     uint32_t      rdmult   = ctx->hbd_md ? ctx->rdmult[SVT_10_BIT_MD] : ctx->rdmult[SVT_8_BIT_MD];
     const int32_t is_inter = (is_inter_mode(cand->mbmi.mode) || cand->block_mi.use_intrabc) ? true : false;
     // 8-bit encodes code the luma of inter blocks at 8 bits (setup_lbd_luma()): the luma prediction stays in
-    // cand_bf->pred, pred_buf16 is neither restored nor overwritten
+    // cand_bf->pred, pred_buf16 is neither restored nor overwritten (nor by the 8-bit intra luma below)
     const bool lbd_luma = is_inter && !ctx->hbd_md && ctx->encoder_bit_depth == SVT_EIGHT_BIT &&
         !ctx->need_hbd_comp_mds3;
     // and their chroma (setup_lbd_chroma())
@@ -1950,7 +1943,7 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
         // A TX partition leaves the per-sub-TX reconstruction there even with no coefficients, which is not the
         // TX_NONE based prediction.
         const bool luma_has_tx_part = !is_inter && has_tx_part(xd);
-        if (!lbd_luma) {
+        if (!lbd_luma && !lbd_intra_luma) {
             cand_bf->valid_luma_pred = (cand_bf->y_has_coeff || luma_has_tx_part) ? 0 : 1;
         }
 
