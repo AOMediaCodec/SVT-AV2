@@ -178,8 +178,7 @@ static PictureBufferDesc* get_tip_ref_pic8_buffer(const RefCntBuffer* ref_buf) {
     return ref_obj->reference_picture;
 }
 
-// The 8-bit reference picture of rf (reference_picture16b is its 16-bit copy)
-static PictureBufferDesc* get_ref_pic8_buffer(PictureControlSet* pcs, MvReferenceFrame rf) {
+PictureBufferDesc* svt_aom_get_ref_pic8_buffer(PictureControlSet* pcs, MvReferenceFrame rf) {
     const uint8_t list_idx = get_list_idx(rf);
     const uint8_t ref_idx  = get_ref_frame_idx(rf);
     return ((ReferenceObject*)(pcs->ref_pic_ptr_array[AV1_TO_AV2_REF_IDX(list_idx, ref_idx)]->object_ptr))
@@ -2005,7 +2004,7 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
         for (int ref = 0; ref < (ibc_pred ? 0 : 1 + (is_tip_pred || has_second_ref(xd->mi[0]))); ++ref) {
             const PictureBufferDesc* ref_pic8 = is_tip_pred
                 ? get_tip_ref_pic8_buffer(pcs->ppcs->av2_cm->tip_ref.ref_frame_buffer[ref])
-                : get_ref_pic8_buffer(pcs, cand->block_mi.ref_frame[ref]);
+                : svt_aom_get_ref_pic8_buffer(pcs, cand->block_mi.ref_frame[ref]);
             pre_lbd[AVM_PLANE_Y][ref].buf0    = ref_pic8->y_buffer;
             pre_lbd[AVM_PLANE_Y][ref].stride  = ref_pic8->y_stride;
             pre_lbd[AVM_PLANE_U][ref].buf0    = ref_pic8->u_buffer;
