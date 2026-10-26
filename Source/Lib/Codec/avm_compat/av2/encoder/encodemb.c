@@ -275,6 +275,17 @@ void av2_subtract_txb(MACROBLOCK* x, int plane, BLOCK_SIZE plane_bsize, int blk_
     uint16_t*                             dst         = &pd->dst.buf[(blk_row * dst_stride + blk_col) << MI_SIZE_LOG2];
     uint16_t*                             src         = &p->src.buf[(blk_row * src_stride + blk_col) << MI_SIZE_LOG2];
     int16_t*                              src_diff    = &p->src_diff[(blk_row * diff_stride + blk_col) << MI_SIZE_LOG2];
+    if (xd->lbd_px) {
+        svt_aom_subtract_block(tx1d_height,
+                               tx1d_width,
+                               src_diff,
+                               diff_stride,
+                               &p->src.buf8[(blk_row * p->src.stride8 + blk_col) << MI_SIZE_LOG2],
+                               p->src.stride8,
+                               &pd->dst.buf8[(blk_row * pd->dst.stride8 + blk_col) << MI_SIZE_LOG2],
+                               pd->dst.stride8);
+        return;
+    }
     // if (xd->lossless[xd->mi[0]->segment_id]) {
     //   av2_subtract_block_dpcm(xd, tx1d_height, tx1d_width, src_diff, diff_stride,
     //                           src, src_stride, dst, dst_stride, plane, blk_col,
@@ -307,6 +318,11 @@ void av2_subtract_plane(MACROBLOCK *x, BLOCK_SIZE plane_bsize, int plane,
   const int bw = block_size_wide[plane_bsize];
   const int bh = block_size_high[plane_bsize];
   const MACROBLOCKD *xd = &x->e_mbd;
+  if (xd->lbd_px) {
+    svt_aom_subtract_block(bh, bw, p->src_diff, bw, p->src.buf8, p->src.stride8,
+                           pd->dst.buf8, pd->dst.stride8);
+    return;
+  }
   // if (xd->lossless[xd->mi[0]->segment_id]) {
     // av2_subtract_block_dpcm(xd, bh, bw, p->src_diff, bw, p->src.buf,
                             // p->src.stride, pd->dst.buf, pd->dst.stride, plane,
@@ -877,12 +893,16 @@ static void encode_block(ModeDecisionContext* md_ctx, int plane, int block, int 
     struct macroblock_plane* const  p       = &x->plane[plane];
     struct macroblockd_plane* const pd      = &xd->plane[plane];
     tran_low_t*                     dqcoeff = p->dqcoeff + BLOCK_OFFSET(block);
+#if CONFIG_MISMATCH_DEBUG
     uint16_t*                       dst;
+#endif
     ENTROPY_CONTEXT *               a, *l;
     int                             dummy_rate_cost = 0;
 
     //const int bw = mi_size_wide[plane_bsize];
+#if CONFIG_MISMATCH_DEBUG
     dst = &pd->dst.buf[(blk_row * pd->dst.stride + blk_col) << MI_SIZE_LOG2];
+#endif
 
     a = &args->ta[blk_col];
     l = &args->tl[blk_row];
@@ -1113,11 +1133,7 @@ static void encode_block(ModeDecisionContext* md_ctx, int plane, int block, int 
   int max_chroma_eob = 0;
   if (plane == AVM_PLANE_V && is_cctx_allowed(cm, xd)) {
     struct macroblock_plane *const p_c1 = &x->plane[AVM_PLANE_U];
-    struct macroblockd_plane *const pd_c1 = &xd->plane[AVM_PLANE_U];
     tran_low_t *dqcoeff_c1 = p_c1->dqcoeff + BLOCK_OFFSET(block);
-    uint16_t *dst_c1 =
-        &pd_c1->dst
-             .buf[(blk_row * pd_c1->dst.stride + blk_col) << MI_SIZE_LOG2];
     int eob_c1 = p_c1->eobs[block];
     int eob_c2 = x->plane[AVM_PLANE_V].eobs[block];
     const int is_inter = is_inter_block(mbmi, xd->tree_type);
@@ -1127,9 +1143,9 @@ static void encode_block(ModeDecisionContext* md_ctx, int plane, int block, int 
     if (recon_with_cctx) {
       av2_inv_cross_chroma_tx_block(dqcoeff_c1, dqcoeff, tx_size, cctx_type,
                                     xd->bd);
-      av2_inverse_transform_block(
-          xd, dqcoeff_c1, AVM_PLANE_U, tx_type, tx_size, dst_c1,
-          pd_c1->dst.stride, max_chroma_eob,
+      av2_inverse_transform_block_px(
+          xd, dqcoeff_c1, AVM_PLANE_U, tx_type, tx_size, blk_row, blk_col,
+          max_chroma_eob,
           replace_adst_by_ddt(cm->seq_params.enable_inter_ddt,
                               cm->features.allow_screen_content_tools, xd),
           cm->features.reduced_tx_set_used);
@@ -1138,8 +1154,8 @@ static void encode_block(ModeDecisionContext* md_ctx, int plane, int block, int 
 
   if (p->eobs[block] || recon_with_cctx) {
     *(args->skip) = 0;
-    av2_inverse_transform_block(
-        xd, dqcoeff, plane, tx_type, tx_size, dst, pd->dst.stride,
+    av2_inverse_transform_block_px(
+        xd, dqcoeff, plane, tx_type, tx_size, blk_row, blk_col,
         (plane == 0 || !is_cctx_allowed(cm, xd) || !recon_with_cctx)
             ? p->eobs[block]
             : max_chroma_eob,

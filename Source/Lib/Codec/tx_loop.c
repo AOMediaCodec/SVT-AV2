@@ -197,16 +197,19 @@ static void copy_xd_plane_to_recon(const uint16_t* src, int src_stride, uint8_t*
     }
 }
 
+// luma_lbd: the luma was reconstructed at 8 bits, in place in cand_bf->recon (setup_lbd_luma())
 static void copy_xd_recon_to_cand_buffer(MACROBLOCKD* xd, ModeDecisionContext* ctx,
-                                         ModeDecisionCandidateBuffer* cand_bf) {
-    const bool hbd          = ctx->hbd_md != 0;
-    uint8_t*  dst_y        = cand_bf->recon->y_buffer;
-    uint16_t* src_y        = xd->plane[0].dst.buf;
-    const int y_w          = ctx->blk_geom->bwidth;
-    const int y_h          = ctx->blk_geom->bheight;
-    const int y_src_stride = xd->plane[0].dst.stride;
-    const int y_dst_stride = cand_bf->recon->y_stride;
-    copy_xd_plane_to_recon(src_y, y_src_stride, dst_y, y_dst_stride, y_w, y_h, hbd);
+                                         ModeDecisionCandidateBuffer* cand_bf, bool luma_lbd) {
+    const bool hbd = ctx->hbd_md != 0;
+    if (!luma_lbd) {
+        uint8_t*  dst_y        = cand_bf->recon->y_buffer;
+        uint16_t* src_y        = xd->plane[0].dst.buf;
+        const int y_w          = ctx->blk_geom->bwidth;
+        const int y_h          = ctx->blk_geom->bheight;
+        const int y_src_stride = xd->plane[0].dst.stride;
+        const int y_dst_stride = cand_bf->recon->y_stride;
+        copy_xd_plane_to_recon(src_y, y_src_stride, dst_y, y_dst_stride, y_w, y_h, hbd);
+    }
 
     if (!ctx->mds_do_chroma) {
         return;
@@ -228,6 +231,24 @@ static void copy_xd_recon_to_cand_buffer(MACROBLOCKD* xd, ModeDecisionContext* c
     const int v_src_stride = xd->plane[2].dst.stride;
     const int v_dst_stride = cand_bf->recon->v_stride;
     copy_xd_plane_to_recon(src_v, v_src_stride, dst_v, v_dst_stride, uv_w, uv_h, hbd);
+}
+
+// The 8-bit luma of the TX path (MACROBLOCKD::lbd_px): the source block, and cand_bf->recon holding the prediction,
+// which the TX path reconstructs in place
+static void setup_lbd_luma(PictureControlSet* pcs, ModeDecisionContext* ctx, MACROBLOCK* x,
+                           ModeDecisionCandidateBuffer* cand_bf, uint32_t input_origin_index) {
+    MACROBLOCKD* const             xd        = &x->e_mbd;
+    const PictureBufferDesc* const input_pic = pcs->ppcs->enhanced_pic;
+    PictureBufferDesc* const       recon     = cand_bf->recon;
+    const PictureBufferDesc* const pred      = cand_bf->pred;
+    x->plane[AVM_PLANE_Y].src.buf8           = input_pic->y_buffer + input_origin_index;
+    x->plane[AVM_PLANE_Y].src.stride8        = input_pic->y_stride;
+    xd->plane[AVM_PLANE_Y].dst.buf8          = recon->y_buffer;
+    xd->plane[AVM_PLANE_Y].dst.stride8       = recon->y_stride;
+    for (uint32_t r = 0; r < ctx->blk_geom->bheight; ++r) {
+        svt_memcpy(recon->y_buffer + r * recon->y_stride, pred->y_buffer + r * pred->y_stride, ctx->blk_geom->bwidth);
+    }
+    xd->lbd_px = 1;
 }
 
 static void copy_cand_luma_pred_to_xd_dst_buffer(MACROBLOCKD* xd, ModeDecisionContext* ctx,
@@ -1384,8 +1405,9 @@ static uint64_t bawp_uv_block_rd(const ModeDecisionContext* ctx, uint32_t rdmult
     return RDCOST(rdmult, flag_rate, 0) + ((!lossless && skipped < coded) ? skipped : coded);
 }
 
+// luma_lbd: the luma recon is in cand_bf->recon (setup_lbd_luma())
 static bool search_bawp_chroma(PictureControlSet* pcs, ModeDecisionContext* ctx, MACROBLOCKD* xd,
-                               ModeDecisionCandidateBuffer* cand_bf, BlockLocation* loc) {
+                               ModeDecisionCandidateBuffer* cand_bf, BlockLocation* loc, bool luma_lbd) {
     AV2_COMMON* const      cm         = pcs->ppcs->av2_cm;
     MB_MODE_INFO* const    mbmi       = xd->mi[0];
     MACROBLOCK* const      x          = ctx->av2x;
@@ -1409,14 +1431,22 @@ static bool search_bawp_chroma(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                                   cand_bf->pred->y_stride,
                                                   y_w,
                                                   y_h);
-    const uint64_t            recon_sse = svt_full_distortion_kernel16_bits((uint8_t*)x->plane[0].src.buf,
-                                                                            0,
-                                                                            x->plane[0].src.stride,
-                                                                            (uint8_t*)xd->plane[0].dst.buf,
-                                                                            0,
-                                                                            xd->plane[0].dst.stride,
-                                                                            y_w,
-                                                                            y_h);
+    const uint64_t            recon_sse = luma_lbd ? svt_spatial_full_distortion_kernel(src->y_buffer,
+                                                                                        loc->input_origin_index,
+                                                                                        src->y_stride,
+                                                                                        cand_bf->recon->y_buffer,
+                                                                                        0,
+                                                                                        cand_bf->recon->y_stride,
+                                                                                        y_w,
+                                                                                        y_h)
+                                                   : svt_full_distortion_kernel16_bits((uint8_t*)x->plane[0].src.buf,
+                                                                                       0,
+                                                                                       x->plane[0].src.stride,
+                                                                                       (uint8_t*)xd->plane[0].dst.buf,
+                                                                                       0,
+                                                                                       xd->plane[0].dst.stride,
+                                                                                       y_w,
+                                                                                       y_h);
     const uint64_t            luma_sse  = svt_aom_sse_to_8bit(pred_sse << 4, ctx->hbd_md);
     const uint64_t            luma_dist = svt_aom_sse_to_8bit(recon_sse << 4, ctx->hbd_md);
     const int                 luma_rate = x->svt_rdoq_rate[0];
@@ -1490,14 +1520,18 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
 
     uint32_t      rdmult   = ctx->hbd_md ? ctx->rdmult[SVT_10_BIT_MD] : ctx->rdmult[SVT_8_BIT_MD];
     const int32_t is_inter = (is_inter_mode(cand->mbmi.mode) || cand->block_mi.use_intrabc) ? true : false;
-    cand_bf->full_dist     = 0;
+    // 8-bit encodes code the luma of inter blocks at 8 bits (setup_lbd_luma()): the luma prediction stays in
+    // cand_bf->pred, pred_buf16 is neither restored nor overwritten
+    const bool lbd_luma = is_inter && !ctx->hbd_md && ctx->encoder_bit_depth == SVT_EIGHT_BIT &&
+        !ctx->need_hbd_comp_mds3;
+    cand_bf->full_dist                            = 0;
     mbmi->skip_txfm[xd->tree_type == CHROMA_PART] = 0;
     if (is_inter_mode(cand->mbmi.mode)) {
         if (ctx->mds_do_ifs || ctx->need_hbd_comp_mds3) {
             product_prediction_fun_table[1](ctx->hbd_md, ctx, pcs, cand_bf);
             cand_bf->valid_luma_pred = 1;
         } else if (ctx->mds_do_chroma || cand_bf->valid_luma_pred == 0) {
-            if (!cand_bf->valid_luma_pred) {
+            if (!cand_bf->valid_luma_pred && !lbd_luma) {
                 // Restore the overwritten luma prediction from cand_bf->pred instead of recomputing it.
                 copy_cand_luma_pred_to_xd_dst_buffer(xd, ctx, cand_bf);
                 cand_bf->valid_luma_pred = 1;
@@ -1513,7 +1547,7 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
             product_prediction_fun_table[cand_bf->cand->block_mi.use_intrabc](ctx->hbd_md, ctx, pcs, cand_bf);
             cand_bf->valid_luma_pred = 1;
         } else {
-            if (!cand_bf->valid_luma_pred) {
+            if (!cand_bf->valid_luma_pred && !lbd_luma) {
                 // Restore the overwritten luma prediction from cand_bf->pred instead of recomputing it.
                 copy_cand_luma_pred_to_xd_dst_buffer(xd, ctx, cand_bf);
                 cand_bf->valid_luma_pred = 1;
@@ -1598,6 +1632,9 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
         }
 
         if (is_inter) {
+            if (lbd_luma) {
+                setup_lbd_luma(pcs, ctx, x, cand_bf, input_origin_index);
+            }
             // Skip the TXS search if the partition is inherited, or if the modeled cost is well above the budget
             const bool skip_txs_search = ctx->mds_txs_ctrls.enabled &&
                 (reuse_tx_part ||
@@ -1612,6 +1649,7 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
             }
             av2_encode_sb(ctx, pcs->ppcs->av2_cm, x, mbmi->sb_type[xd->tree_type == CHROMA_PART], OUTPUT_ENABLED, 0, 1);
             ctx->cand_tx_part_reuse = 0;
+            xd->lbd_px              = 0;
             if (skip_txs_search) {
                 ctx->mds_txs_ctrls.enabled = 1;
             }
@@ -1619,7 +1657,7 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
                 bool bawp_uv_rd_done = false;
                 if (ctx->bawp_ctrls.uv_search && mbmi->bawp_flag[0] && xd->is_chroma_ref &&
                     !pcs->ppcs->av2_cm->seq_params.monochrome) {
-                    bawp_uv_rd_done           = search_bawp_chroma(pcs, ctx, xd, cand_bf, loc);
+                    bawp_uv_rd_done           = search_bawp_chroma(pcs, ctx, xd, cand_bf, loc, lbd_luma);
                     cand_bf->fast_chroma_rate = inter_uv_mode_rate(
                         pcs->ppcs->av2_cm, xd, mbmi, &ctx->md_rate_est_ctx->mode_costs);
                 }
@@ -1644,7 +1682,7 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
             av2_encode_intra_planes(pcs, ctx, cand_bf, input_pic, loc);
         }
 
-        copy_xd_recon_to_cand_buffer(xd, ctx, cand_bf);
+        copy_xd_recon_to_cand_buffer(xd, ctx, cand_bf, lbd_luma);
 
         copy_xd_tx_to_cand_buffer(pcs, ctx, cand_bf, x);
         // The TX partition just saved to cand->mbmi is the one this candidate was encoded with, so a
@@ -1656,7 +1694,9 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
         // A TX partition leaves the per-sub-TX reconstruction there even with no coefficients, which is not the
         // TX_NONE based prediction.
         const bool luma_has_tx_part = !is_inter && has_tx_part(xd);
-        cand_bf->valid_luma_pred    = (cand_bf->y_has_coeff || luma_has_tx_part) ? 0 : 1;
+        if (!lbd_luma) {
+            cand_bf->valid_luma_pred = (cand_bf->y_has_coeff || luma_has_tx_part) ? 0 : 1;
+        }
 
         if (ctx->has_uv && is_cctx_allowed(pcs->ppcs->av2_cm, xd)) {
             svt_aom_get_blk_cctx_types(xd, cand_bf->cand->cctx_type);
@@ -1933,7 +1973,7 @@ void svt_av2_sdp_chroma_search(PictureControlSet* pcs, ModeDecisionContext* ctx,
         }
     }
 
-    copy_xd_recon_to_cand_buffer(xd, ctx, cand_bf);
+    copy_xd_recon_to_cand_buffer(xd, ctx, cand_bf, false);
     copy_xd_tx_to_cand_buffer(pcs, ctx, cand_bf, x);
     cand_bf->valid_tx_part = false;
     if (cctx_on) {

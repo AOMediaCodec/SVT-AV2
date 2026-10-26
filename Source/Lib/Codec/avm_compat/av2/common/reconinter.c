@@ -3014,6 +3014,8 @@ static void build_inter_predictors_sub8x8(
         ref_buf->buf.uv_crop_width,
         ref_buf->buf.uv_crop_height,
         ref_buf->buf.uv_stride,
+        NULL,
+        0,
       };
 
       const MV mv = this_mbmi->mv[ref].as_mv;
@@ -5604,6 +5606,8 @@ static void build_inter_predictors_sub8x8_lbd(const AV2_COMMON *cm, MACROBLOCKD 
         ref_buf->buf.uv_crop_width,
         ref_buf->buf.uv_crop_height,
         ref_buf->buf.uv_stride,
+        NULL,
+        0,
       };
       // The 8-bit view of pre_buf
       const struct buf_2d_lbd pre_lbd = {ref_buf->lbd_buf[plane], ref_buf->lbd_stride[plane]};

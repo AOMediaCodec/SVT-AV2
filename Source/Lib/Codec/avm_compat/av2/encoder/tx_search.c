@@ -904,12 +904,8 @@ static AVM_INLINE void inverse_transform_block_facade(
   const TX_TYPE tx_type = av2_get_tx_type(xd, plane_type, blk_row, blk_col,
                                           tx_size, reduced_tx_set);
 
-  struct macroblockd_plane *const pd = &xd->plane[plane];
-  const int dst_stride = pd->dst.stride;
-  uint16_t *dst =
-      &pd->dst.buf[(blk_row * dst_stride + blk_col) << MI_SIZE_LOG2];
-  av2_inverse_transform_block(xd, dqcoeff, plane, tx_type, tx_size, dst,
-                              dst_stride, eob, use_ddt, reduced_tx_set);
+  av2_inverse_transform_block_px(xd, dqcoeff, plane, tx_type, tx_size, blk_row,
+                                 blk_col, eob, use_ddt, reduced_tx_set);
 }
 
 static INLINE void recon_intra(const AV2_COMMON *cm /*const AV2_COMP *cpi*/,
@@ -1057,6 +1053,36 @@ static unsigned pixel_dist_visible_only(
   return (unsigned int)ROUND_POWER_OF_TWO(sse64, (xd->bd - 8) * 2);
 }
 
+// 8-bit version of pixel_dist_visible_only()
+static unsigned pixel_dist_visible_only_lbd(
+    const AV2_COMMON *const cm /*const AV2_COMP *const cpi*/,
+    const MACROBLOCK *x, const uint8_t *src,
+    const int src_stride, const uint8_t *dst, const int dst_stride,
+    TX_SIZE tx_size, int txb_rows, int txb_cols, int visible_rows,
+    int visible_cols) {
+  (void)cm;
+  (void)tx_size;
+  // if (txb_rows == visible_rows && txb_cols == visible_cols) {
+    // const int tx_bsize = enc_txsize_to_bsize[tx_size];
+    // unsigned sse;
+    // cpi->fn_ptr[tx_bsize].vf(src, src_stride, dst, dst_stride, &sse);
+    // return sse;
+  // }
+
+  const MACROBLOCKD *xd = &x->e_mbd;
+  //
+  //uint64_t sse64 = avm_highbd_sse_odd_size(src, src_stride, dst, dst_stride,
+  //                                         visible_cols, visible_rows);
+  // The odd visible sizes take the C version, as avm_highbd_sse_odd_size() (no visible column: 0)
+  const uint64_t sse64 =
+      (visible_cols == txb_cols && visible_rows == txb_rows)
+          ? (uint64_t)svt_aom_sse(src, src_stride, dst, dst_stride,
+                                  visible_cols, visible_rows)
+          : (uint64_t)svt_aom_sse_c(src, src_stride, dst, dst_stride,
+                                    visible_cols, visible_rows);
+  return (unsigned int)ROUND_POWER_OF_TWO(sse64, (xd->bd - 8) * 2);
+}
+
 // Compute the pixel domain distortion from src and dst on all visible 4x4s in
 // the
 // transform block.
@@ -1079,11 +1105,75 @@ static unsigned pixel_dist(const AV2_COMMON *const cm /*const AV2_COMP *const cp
                                  visible_cols);
 }
 
+// 8-bit version of pixel_dist()
+static unsigned pixel_dist_lbd(const AV2_COMMON *const cm /*const AV2_COMP *const cpi*/,
+                           const MACROBLOCK *x,
+                           int plane, const uint8_t *src, const int src_stride,
+                           const uint8_t *dst, const int dst_stride,
+                           int blk_row, int blk_col, TX_SIZE tx_size) {
+  const MACROBLOCKD *xd = &x->e_mbd;
+  // const AV2_COMMON *const cm = &cpi->common;
+  const int txb_cols = tx_size_wide[tx_size];
+  const int txb_rows = tx_size_high[tx_size];
+
+  int visible_rows, visible_cols;
+  get_visible_dimensions(xd, plane, blk_col, blk_row, txb_cols, txb_rows,
+                         cm->width, cm->height, &visible_cols, &visible_rows);
+
+  return pixel_dist_visible_only_lbd(cm, x, src, src_stride, dst, dst_stride,
+                                 tx_size, txb_rows, txb_cols, visible_rows,
+                                 visible_cols);
+}
+
+// 8-bit version of dist_block_px_domain() (MACROBLOCKD::lbd_px)
+static INLINE int64_t dist_block_px_domain_lbd(const AV2_COMMON *cm /*const AV2_COMP *cpi*/,
+                                           MACROBLOCK *x,
+                                           int plane, int block, int blk_row,
+                                           int blk_col, TX_SIZE tx_size) {
+  MACROBLOCKD *const xd = &x->e_mbd;
+  const struct macroblock_plane *const p = &x->plane[plane];
+  const uint16_t eob = p->eobs[block];
+  const int bsw = tx_size_wide[tx_size];
+  const int bsh = tx_size_high[tx_size];
+  const int src_stride = x->plane[plane].src.stride8;
+  const int dst_stride = xd->plane[plane].dst.stride8;
+  // Scale the transform block index to pixel unit.
+  const int src_idx = (blk_row * src_stride + blk_col) << MI_SIZE_LOG2;
+  const int dst_idx = (blk_row * dst_stride + blk_col) << MI_SIZE_LOG2;
+  const uint8_t *src = &x->plane[plane].src.buf8[src_idx];
+  const uint8_t *dst = &xd->plane[plane].dst.buf8[dst_idx];
+  tran_low_t *dqcoeff = p->dqcoeff + BLOCK_OFFSET(block);
+
+  assert(cm != NULL);
+  assert(tx_size_wide_log2[0] == tx_size_high_log2[0]);
+
+  DECLARE_ALIGNED(16, uint8_t, recon[MAX_TX_SQUARE]);
+
+  for (int r = 0; r < bsh; ++r)
+    memcpy(recon + r * MAX_TX_SIZE, dst + r * dst_stride, bsw);
+
+  const PLANE_TYPE plane_type = get_plane_type(plane);
+  TX_TYPE tx_type =
+      av2_get_tx_type(xd, plane_type, blk_row, blk_col, tx_size,
+                      is_reduced_tx_set_used(cm, plane_type));
+  av2_inverse_transform_block_lbd(
+      xd, dqcoeff, plane, tx_type, tx_size, recon, MAX_TX_SIZE, eob,
+      replace_adst_by_ddt(cm->seq_params.enable_inter_ddt,
+                          cm->features.allow_screen_content_tools, xd),
+      cm->features.reduced_tx_set_used);
+
+  return 16 * pixel_dist_lbd(cm, x, plane, src, src_stride, recon, MAX_TX_SIZE,
+                         blk_row, blk_col, tx_size);
+}
+
 static INLINE int64_t dist_block_px_domain(const AV2_COMMON *cm /*const AV2_COMP *cpi*/,
                                            MACROBLOCK *x,
                                            int plane, int block, int blk_row,
                                            int blk_col, TX_SIZE tx_size) {
   MACROBLOCKD *const xd = &x->e_mbd;
+  if (xd->lbd_px)
+    return dist_block_px_domain_lbd(cm, x, plane, block, blk_row, blk_col,
+                                    tx_size);
   const struct macroblock_plane *const p = &x->plane[plane];
   const uint16_t eob = p->eobs[block];
   const int bsw = tx_size_wide[tx_size];
