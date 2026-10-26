@@ -2017,17 +2017,19 @@ void av2_encode_block_intra_joint_uv(int block, int blk_row, int blk_col,
 
   struct macroblock_plane *const p_c1 = &x->plane[AVM_PLANE_U];
   struct macroblock_plane *const p_c2 = &x->plane[AVM_PLANE_V];
-  struct macroblockd_plane *const pd_c1 = &xd->plane[AVM_PLANE_U];
-  struct macroblockd_plane *const pd_c2 = &xd->plane[AVM_PLANE_V];
   tran_low_t *dqcoeff_c1 = p_c1->dqcoeff + BLOCK_OFFSET(block);
   tran_low_t *dqcoeff_c2 = p_c2->dqcoeff + BLOCK_OFFSET(block);
   uint16_t *eob_c1 = &p_c1->eobs[block];
   uint16_t *eob_c2 = &p_c2->eobs[block];
+#if CONFIG_MISMATCH_DEBUG
+  struct macroblockd_plane *const pd_c1 = &xd->plane[AVM_PLANE_U];
+  struct macroblockd_plane *const pd_c2 = &xd->plane[AVM_PLANE_V];
   const int dst_stride = pd_c1->dst.stride;
   uint16_t *dst_c1 =
       &pd_c1->dst.buf[(blk_row * dst_stride + blk_col) << MI_SIZE_LOG2];
   uint16_t *dst_c2 =
       &pd_c2->dst.buf[(blk_row * dst_stride + blk_col) << MI_SIZE_LOG2];
+#endif
   int dummy_rate_cost = 0;
   int svt_rate_uv[2] = { 0, 0 };
 
@@ -2146,14 +2148,14 @@ void av2_encode_block_intra_joint_uv(int block, int blk_row, int blk_col,
   if (*eob_c1 || *eob_c2) {
     av2_inv_cross_chroma_tx_block(dqcoeff_c1, dqcoeff_c2, tx_size, cctx_type,
                                   xd->bd);
-    av2_inverse_transform_block(
-        xd, dqcoeff_c1, AVM_PLANE_U, tx_type, tx_size, dst_c1, dst_stride,
+    av2_inverse_transform_block_px(
+        xd, dqcoeff_c1, AVM_PLANE_U, tx_type, tx_size, blk_row, blk_col,
         AVMMAX(*eob_c1, *eob_c2),
         replace_adst_by_ddt(cm->seq_params.enable_inter_ddt,
                             cm->features.allow_screen_content_tools, xd),
         cm->features.reduced_tx_set_used);
-    av2_inverse_transform_block(
-        xd, dqcoeff_c2, AVM_PLANE_V, tx_type, tx_size, dst_c2, dst_stride,
+    av2_inverse_transform_block_px(
+        xd, dqcoeff_c2, AVM_PLANE_V, tx_type, tx_size, blk_row, blk_col,
         AVMMAX(*eob_c1, *eob_c2),
         replace_adst_by_ddt(cm->seq_params.enable_inter_ddt,
                             cm->features.allow_screen_content_tools, xd),
