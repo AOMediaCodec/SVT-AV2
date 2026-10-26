@@ -1532,12 +1532,19 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
     PLANE_TYPE                      plane_type = get_plane_type(plane);
     uint16_t*                       eob        = &p->eobs[block];
     //uint16_t *bob_code = &p->bobs[block];
+#if CONFIG_MISMATCH_DEBUG
     const int dst_stride = pd->dst.stride;
     uint16_t* dst        = &pd->dst.buf[(blk_row * dst_stride + blk_col) << MI_SIZE_LOG2];
+#endif
     int       dummy_rate_cost = 0;
 
     if (plane == PLANE_TYPE_Y && !is_inter && has_tx_part(xd)) {
-        av2_predict_intra_block_facade(cm, xd, plane, blk_col, blk_row, tx_size, NULL, NULL);
+        if (xd->lbd_px) {
+            av2_predict_intra_block_facade_lbd(
+                cm, xd, plane, blk_col, blk_row, tx_size, pd->dst.buf8, pd->dst.stride8, NULL, 0, NULL, NULL);
+        } else {
+            av2_predict_intra_block_facade(cm, xd, plane, blk_col, blk_row, tx_size, NULL, NULL);
+        }
     }
 
 #if CONFIG_MISMATCH_DEBUG
@@ -1761,14 +1768,14 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
     x->svt_rdoq_rate[plane] += dummy_rate_cost;
 
     if (*eob) {
-        av2_inverse_transform_block(
+        av2_inverse_transform_block_px(
             xd,
             dqcoeff,
             plane,
             tx_type,
             tx_size,
-            dst,
-            dst_stride,
+            blk_row,
+            blk_col,
             *eob,
             replace_adst_by_ddt(cm->seq_params.enable_inter_ddt, cm->features.allow_screen_content_tools, xd),
             cm->features.reduced_tx_set_used);
@@ -1871,6 +1878,12 @@ void av2_encode_intra_block_plane(ModeDecisionContext* md_ctx, const AV2_COMMON*
         const int                       cand_stride = pd_y->dst.stride;
         uint16_t* const                 win_org     = md_ctx->intra_win_luma +
             (size_t)INTRA_WIN_ORIGIN_Y * md_ctx->intra_win_stride + INTRA_WIN_ORIGIN_X;
+        // The 8-bit TX path (MACROBLOCKD::lbd_px) codes in the 8-bit views, with the 8-bit window
+        uint8_t* const cand_dst8    = pd_y->dst.buf8;
+        const int      cand_stride8 = pd_y->dst.stride8;
+        uint8_t* const win_org8     = xd->lbd_px
+                ? md_ctx->intra_win_luma8 + (size_t)INTRA_WIN_ORIGIN_Y * md_ctx->intra_win_stride + INTRA_WIN_ORIGIN_X
+                : NULL;
 
         // Pick the TX partition of the luma: the RD search when intra TXS is on, else TX_PARTITION_NONE.
         if (md_ctx->mds_txs_ctrls.intra_enabled && intra_txs_allowed(cm, xd) &&
@@ -1896,6 +1909,7 @@ void av2_encode_intra_block_plane(ModeDecisionContext* md_ctx, const AV2_COMMON*
                 txfm_params->mds_txs_ctrls.disable_multiway_tx_part_in_rough_mode = 2; // NONE/SPLIT only
             }
             txfm_params->svt_intra_win_buf                          = win_org;
+            txfm_params->svt_intra_win_buf8                         = win_org8;
             txfm_params->svt_intra_win_stride                       = (int)md_ctx->intra_win_stride;
             if (!md_ctx->mds_do_txt) {
                 x->e_mbd.enable_ist = 0;
@@ -1912,8 +1926,10 @@ void av2_encode_intra_block_plane(ModeDecisionContext* md_ctx, const AV2_COMMON*
 
         uint16_t* const win_dst = has_tx_part(xd) ? win_org : NULL;
         if (win_dst) {
-            pd_y->dst.buf    = win_dst;
-            pd_y->dst.stride = (int)md_ctx->intra_win_stride;
+            pd_y->dst.buf     = win_dst;
+            pd_y->dst.stride  = (int)md_ctx->intra_win_stride;
+            pd_y->dst.buf8    = win_org8;
+            pd_y->dst.stride8 = (int)md_ctx->intra_win_stride;
         }
         get_tx_partition_sizes(
             mbmi->tx_partition_type[0], max_tx_size, &mbmi->txb_pos, mbmi->sub_txs); //, xd->error_info);
@@ -1966,12 +1982,20 @@ void av2_encode_intra_block_plane(ModeDecisionContext* md_ctx, const AV2_COMMON*
         // Put the reconstruction back to the pd->dst cand buffer.
         if (win_dst) {
             for (int r = 0; r < block_size_high[plane_bsize]; ++r) {
-                memcpy(&cand_dst[(size_t)r * cand_stride],
-                       &win_dst[(size_t)r * md_ctx->intra_win_stride],
-                       (size_t)block_size_wide[plane_bsize] * sizeof(uint16_t));
+                if (xd->lbd_px) {
+                    memcpy(&cand_dst8[(size_t)r * cand_stride8],
+                           &win_org8[(size_t)r * md_ctx->intra_win_stride],
+                           (size_t)block_size_wide[plane_bsize]);
+                } else {
+                    memcpy(&cand_dst[(size_t)r * cand_stride],
+                           &win_dst[(size_t)r * md_ctx->intra_win_stride],
+                           (size_t)block_size_wide[plane_bsize] * sizeof(uint16_t));
+                }
             }
-            pd_y->dst.buf    = cand_dst;
-            pd_y->dst.stride = cand_stride;
+            pd_y->dst.buf     = cand_dst;
+            pd_y->dst.stride  = cand_stride;
+            pd_y->dst.buf8    = cand_dst8;
+            pd_y->dst.stride8 = cand_stride8;
         }
     } else {
         av2_foreach_transformed_block_in_plane(xd, plane_bsize, plane, encode_block_intra_and_set_context, &arg);

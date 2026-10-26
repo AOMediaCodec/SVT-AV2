@@ -125,6 +125,7 @@ typedef struct TxfmSearchParams {
     int         svt_skip_trellis; // RDOQ off (mds_do_rdoq == 0)
     uint16_t*   svt_intra_win_buf;
     int         svt_intra_win_stride;
+    uint8_t*    svt_intra_win_buf8; // the 8-bit window (MACROBLOCKD::lbd_px)
     int         svt_tx_part_partial; // re-cost the inherited partition, then the multiway types only
     int64_t     svt_txs_ref_best_rd; // ref_best_rd of the block (INT64_MAX: none)
     int64_t     svt_tx_part_ref_rd; // ref_best_rd left for the current TX block

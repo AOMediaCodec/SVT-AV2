@@ -49,6 +49,7 @@ void         svt_av2_copy_interintra_neighbors_lbd(struct ModeDecisionContext* c
                                                    MACROBLOCKD* xd);
 
 void svt_aom_intra_win_stage_luma(struct ModeDecisionContext* ctx);
+void svt_aom_intra_win_stage_luma_lbd(struct ModeDecisionContext* ctx);
 
 #ifdef __cplusplus
 }
