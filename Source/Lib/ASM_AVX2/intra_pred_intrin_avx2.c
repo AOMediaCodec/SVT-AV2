@@ -535,7 +535,7 @@ static AOM_FORCE_INLINE void dr_prediction_z1_hxw_internal_avx2(int H, int W, __
 
 static void dr_prediction_z1_4xn_avx2(int32_t N, uint8_t* dst, ptrdiff_t stride, const uint8_t* above,
                                       int32_t upsample_above, int32_t dx) {
-    __m128i dstvec[16];
+    __m128i dstvec[64];
     dr_prediction_z1_hxw_internal_avx2(4, N, dstvec, above, upsample_above, dx);
 
     for (int32_t i = 0; i < N; i++) {
@@ -545,7 +545,7 @@ static void dr_prediction_z1_4xn_avx2(int32_t N, uint8_t* dst, ptrdiff_t stride,
 
 static void dr_prediction_z1_8xn_avx2(int32_t N, uint8_t* dst, ptrdiff_t stride, const uint8_t* above,
                                       int32_t upsample_above, int32_t dx) {
-    __m128i dstvec[32];
+    __m128i dstvec[64];
 
     dr_prediction_z1_hxw_internal_avx2(8, N, dstvec, above, upsample_above, dx);
     for (int32_t i = 0; i < N; i++) {
@@ -730,18 +730,8 @@ static void dr_prediction_z1_64xn_avx2(int32_t N, uint8_t* dst, ptrdiff_t stride
 }
 
 // Directional prediction, zone 1: 0 < angle < 90
-// The AVX2 zone predictors cover the AV1 transform shapes. AV2's extra 4x32, 32x4, 8x64, 64x8, 4x64 and 64x4 shapes
-// (e.g. the chroma of 8x64 blocks) would overrun their per-width paths, so they take the C versions
-static INLINE int dr_prediction_avx2_shape(int32_t bw, int32_t bh) {
-    return !((bw == 4 && bh > 16) || (bh == 4 && bw > 16) || (bw == 8 && bh == 64) || (bw == 64 && bh == 8));
-}
-
 void svt_av2_dr_prediction_z1_avx2(uint8_t* dst, ptrdiff_t stride, int32_t bw, int32_t bh, const uint8_t* above,
                                    const uint8_t* left, int32_t upsample_above, int32_t dx, int32_t dy) {
-    if (!dr_prediction_avx2_shape(bw, bh)) {
-        svt_av2_dr_prediction_z1_c(dst, stride, bw, bh, above, left, upsample_above, dx, dy);
-        return;
-    }
     (void)left;
     (void)dy;
     switch (bw) {
@@ -1178,10 +1168,6 @@ static void dr_prediction_z2_hxw_avx2(int32_t H, int32_t W, uint8_t* dst, ptrdif
 void svt_av2_dr_prediction_z2_avx2(uint8_t* dst, ptrdiff_t stride, int32_t bw, int32_t bh, const uint8_t* above,
                                    const uint8_t* left, int32_t upsample_above, int32_t upsample_left, int32_t dx,
                                    int32_t dy) {
-    if (!dr_prediction_avx2_shape(bw, bh)) {
-        svt_av2_dr_prediction_z2_c(dst, stride, bw, bh, above, left, upsample_above, upsample_left, dx, dy);
-        return;
-    }
     assert(dx > 0);
     assert(dy > 0);
     switch (bw) {
@@ -1718,12 +1704,105 @@ static void dr_prediction_z3_64x16_avx2(uint8_t* dst, ptrdiff_t stride, const ui
     }
 }
 
+// AV2's 1:8 and 1:16 shapes. Same scheme as above: zone 1 along the left edge, then transposed.
+static void dr_prediction_z3_4x32_avx2(uint8_t* dst, ptrdiff_t stride, const uint8_t* left, int32_t upsample_left,
+                                       int32_t dy) {
+    __m256i dstvec[4];
+    __m128i x[4], d[16];
+
+    dr_prediction_z1_32xn_internal_avx2(4, dstvec, left, upsample_left, dy);
+    for (int32_t h = 0; h < 2; h++) {
+        for (int32_t k = 0; k < 4; k++) {
+            x[k] = h ? _mm256_extracti128_si256(dstvec[k], 1) : _mm256_castsi256_si128(dstvec[k]);
+        }
+        transpose4x16_sse2(x, d);
+        for (int32_t i = 0; i < 16; i++) {
+            *(uint32_t*)(dst + (h * 16 + i) * stride) = _mm_cvtsi128_si32(d[i]);
+        }
+    }
+}
+
+static void dr_prediction_z3_4x64_avx2(uint8_t* dst, ptrdiff_t stride, const uint8_t* left, int32_t upsample_left,
+                                       int32_t dy) {
+    SVT_ALIGN(32) uint8_t dst_t[4 * 64];
+    __m128i               x[4], d[16];
+
+    dr_prediction_z1_64xn_avx2(4, dst_t, 64, left, upsample_left, dy);
+    for (int32_t j = 0; j < 64; j += 16) {
+        for (int32_t k = 0; k < 4; k++) {
+            x[k] = _mm_loadu_si128((__m128i*)(dst_t + k * 64 + j));
+        }
+        transpose4x16_sse2(x, d);
+        for (int32_t i = 0; i < 16; i++) {
+            *(uint32_t*)(dst + (j + i) * stride) = _mm_cvtsi128_si32(d[i]);
+        }
+    }
+}
+
+static void dr_prediction_z3_8x64_avx2(uint8_t* dst, ptrdiff_t stride, const uint8_t* left, int32_t upsample_left,
+                                       int32_t dy) {
+    SVT_ALIGN(32) uint8_t dst_t[8 * 64];
+    __m128i               x[8], d[8];
+
+    dr_prediction_z1_64xn_avx2(8, dst_t, 64, left, upsample_left, dy);
+    for (int32_t j = 0; j < 64; j += 16) {
+        for (int32_t k = 0; k < 8; k++) {
+            x[k] = _mm_loadu_si128((__m128i*)(dst_t + k * 64 + j));
+        }
+        transpose8x16_16x8_sse2(
+            x, x + 1, x + 2, x + 3, x + 4, x + 5, x + 6, x + 7, d, d + 1, d + 2, d + 3, d + 4, d + 5, d + 6, d + 7);
+        for (int32_t i = 0; i < 8; i++) {
+            _mm_storel_epi64((__m128i*)(dst + (j + i) * stride), d[i]);
+            _mm_storel_epi64((__m128i*)(dst + (j + i + 8) * stride), _mm_srli_si128(d[i], 8));
+        }
+    }
+}
+
+// Transposes 16 rows of zone 1 output (rows = output columns) into the first rows_out rows of dst
+static INLINE void dr_prediction_z3_transpose16_store(__m128i* x, int32_t rows_out, uint8_t* dst, ptrdiff_t stride) {
+    __m128i d[8];
+    transpose16x8_8x16_sse2(x,
+                            x + 1,
+                            x + 2,
+                            x + 3,
+                            x + 4,
+                            x + 5,
+                            x + 6,
+                            x + 7,
+                            x + 8,
+                            x + 9,
+                            x + 10,
+                            x + 11,
+                            x + 12,
+                            x + 13,
+                            x + 14,
+                            x + 15,
+                            d,
+                            d + 1,
+                            d + 2,
+                            d + 3,
+                            d + 4,
+                            d + 5,
+                            d + 6,
+                            d + 7);
+    for (int32_t j = 0; j < rows_out; j++) {
+        _mm_storeu_si128((__m128i*)(dst + j * stride), d[j]);
+    }
+}
+
+// 32x4, 64x4 and 64x8: bw rows of bh zone 1 values, transposed 16 rows at a time
+static void dr_prediction_z3_wide_avx2(int32_t bw, int32_t bh, uint8_t* dst, ptrdiff_t stride, const uint8_t* left,
+                                       int32_t upsample_left, int32_t dy) {
+    __m128i dstvec[64];
+
+    dr_prediction_z1_hxw_internal_avx2(bh, bw, dstvec, left, upsample_left, dy);
+    for (int32_t i = 0; i < bw; i += 16) {
+        dr_prediction_z3_transpose16_store(dstvec + i, bh, dst + i, stride);
+    }
+}
+
 void svt_av2_dr_prediction_z3_avx2(uint8_t* dst, ptrdiff_t stride, int32_t bw, int32_t bh, const uint8_t* above,
                                    const uint8_t* left, int32_t upsample_left, int32_t dx, int32_t dy) {
-    if (!dr_prediction_avx2_shape(bw, bh)) {
-        svt_av2_dr_prediction_z3_c(dst, stride, bw, bh, above, left, upsample_left, dx, dy);
-        return;
-    }
     (void)above;
     (void)dx;
     assert(dx == 1);
@@ -1764,7 +1843,7 @@ void svt_av2_dr_prediction_z3_avx2(uint8_t* dst, ptrdiff_t stride, int32_t bw, i
                     dr_prediction_z3_32x64_avx2(dst, stride, left, upsample_left, dy);
                     break;
                 }
-            } else {
+            } else if (bw * 4 == bh) {
                 switch (bw) {
                 case 4:
                     dr_prediction_z3_4x16_avx2(dst, stride, left, upsample_left, dy);
@@ -1776,6 +1855,14 @@ void svt_av2_dr_prediction_z3_avx2(uint8_t* dst, ptrdiff_t stride, int32_t bw, i
                     dr_prediction_z3_16x64_avx2(dst, stride, left, upsample_left, dy);
                     break;
                 }
+            } else if (bw == 4) {
+                if (bh == 32) {
+                    dr_prediction_z3_4x32_avx2(dst, stride, left, upsample_left, dy);
+                } else {
+                    dr_prediction_z3_4x64_avx2(dst, stride, left, upsample_left, dy);
+                }
+            } else {
+                dr_prediction_z3_8x64_avx2(dst, stride, left, upsample_left, dy);
             }
         } else {
             if (bh + bh == bw) {
@@ -1793,7 +1880,7 @@ void svt_av2_dr_prediction_z3_avx2(uint8_t* dst, ptrdiff_t stride, int32_t bw, i
                     dr_prediction_z3_64x32_avx2(dst, stride, left, upsample_left, dy);
                     break;
                 }
-            } else {
+            } else if (bh * 4 == bw) {
                 switch (bh) {
                 case 4:
                     dr_prediction_z3_16x4_avx2(dst, stride, left, upsample_left, dy);
@@ -1805,6 +1892,8 @@ void svt_av2_dr_prediction_z3_avx2(uint8_t* dst, ptrdiff_t stride, int32_t bw, i
                     dr_prediction_z3_64x16_avx2(dst, stride, left, upsample_left, dy);
                     break;
                 }
+            } else {
+                dr_prediction_z3_wide_avx2(bw, bh, dst, stride, left, upsample_left, dy);
             }
         }
     }
