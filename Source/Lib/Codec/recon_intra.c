@@ -3424,7 +3424,7 @@ void mhccp_implicit_fetch_neighbor_luma_lbd(const AV2_COMMON *cm,
   input = input - (*above_lines) * input_stride - *left_lines;
   if ((*above_lines) || (*left_lines)) {
     if (sub_x && sub_y) {
-      av2_mhccp_implicit_fetch_neighbor_luma_420_lbd_c(
+      av2_mhccp_implicit_fetch_neighbor_luma_420_lbd(
           input, input_stride, *above_lines, *left_lines, is_top_sb_boundary,
           *ref_width, *ref_height, sub_y, cm->seq_params.cfl_ds_filter_index,
           width, height, output_q3, output_stride);
@@ -3813,7 +3813,7 @@ void av2_predict_intra_block_facade_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd,
                uint16_t* output_q3 = cfl->mhccp_ref_buf_q3[plane];
                const uint8_t* input = dst - above_lines * dst_stride - left_lines;
 
-               av2_mhccp_implicit_fetch_neighbor_chroma_lbd_c(input,
+               av2_mhccp_implicit_fetch_neighbor_chroma_lbd(input,
                                                         dst_stride,
                                                         tx_size,
                                                         above_lines,

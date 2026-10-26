@@ -1379,6 +1379,13 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_AVX2(av2_mhccp_implicit_fetch_neighbor_chroma, av2_mhccp_implicit_fetch_neighbor_chroma_c, av2_mhccp_implicit_fetch_neighbor_chroma_avx2);
     SET_AVX2(av2_mhccp_derive_multi_param_hv, av2_mhccp_derive_multi_param_hv_c, av2_mhccp_derive_multi_param_hv_avx2);
     SET_AVX2(mhccp_predict_hv_hbd, mhccp_predict_hv_hbd_c, mhccp_predict_hv_hbd_avx2);
+    SET_AVX2(cfl_luma_subsampling_420_lbd, cfl_luma_subsampling_420_lbd_c, cfl_luma_subsampling_420_lbd_avx2);
+    SET_AVX2(cfl_luma_subsampling_420_lbd_121, cfl_luma_subsampling_420_lbd_121_c, cfl_luma_subsampling_420_lbd_121_avx2);
+    SET_AVX2(cfl_luma_subsampling_420_lbd_colocated, cfl_luma_subsampling_420_lbd_colocated_c, cfl_luma_subsampling_420_lbd_colocated_avx2);
+    SET_AVX2(av2_cfl_predict_lbd, av2_cfl_predict_lbd_c, av2_cfl_predict_lbd_avx2);
+    SET_AVX2(mhccp_predict_hv_lbd, mhccp_predict_hv_lbd_c, mhccp_predict_hv_lbd_avx2);
+    SET_AVX2(av2_mhccp_implicit_fetch_neighbor_luma_420_lbd, av2_mhccp_implicit_fetch_neighbor_luma_420_lbd_c, av2_mhccp_implicit_fetch_neighbor_luma_420_lbd_avx2);
+    SET_AVX2(av2_mhccp_implicit_fetch_neighbor_chroma_lbd, av2_mhccp_implicit_fetch_neighbor_chroma_lbd_c, av2_mhccp_implicit_fetch_neighbor_chroma_lbd_avx2);
 
     // CDEF RD search MSE helper, ported from AVM.
     SET_SSE2_AVX2(avm_mse_wxh_16bit_highbd, avm_mse_wxh_16bit_highbd_c, avm_mse_wxh_16bit_highbd_sse2, avm_mse_wxh_16bit_highbd_avx2);
@@ -2312,6 +2319,13 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(av2_mhccp_implicit_fetch_neighbor_chroma, av2_mhccp_implicit_fetch_neighbor_chroma_c);
     SET_ONLY_C(av2_mhccp_derive_multi_param_hv, av2_mhccp_derive_multi_param_hv_c);
     SET_ONLY_C(mhccp_predict_hv_hbd, mhccp_predict_hv_hbd_c);
+    SET_ONLY_C(cfl_luma_subsampling_420_lbd, cfl_luma_subsampling_420_lbd_c);
+    SET_ONLY_C(cfl_luma_subsampling_420_lbd_121, cfl_luma_subsampling_420_lbd_121_c);
+    SET_ONLY_C(cfl_luma_subsampling_420_lbd_colocated, cfl_luma_subsampling_420_lbd_colocated_c);
+    SET_ONLY_C(av2_cfl_predict_lbd, av2_cfl_predict_lbd_c);
+    SET_ONLY_C(mhccp_predict_hv_lbd, mhccp_predict_hv_lbd_c);
+    SET_ONLY_C(av2_mhccp_implicit_fetch_neighbor_luma_420_lbd, av2_mhccp_implicit_fetch_neighbor_luma_420_lbd_c);
+    SET_ONLY_C(av2_mhccp_implicit_fetch_neighbor_chroma_lbd, av2_mhccp_implicit_fetch_neighbor_chroma_lbd_c);
 
     // CDEF RD search MSE helper, ported from AVM. No NEON kernel exists in AVM.
     SET_ONLY_C(avm_mse_wxh_16bit_highbd, avm_mse_wxh_16bit_highbd_c);
@@ -3234,6 +3248,13 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(av2_mhccp_implicit_fetch_neighbor_chroma, av2_mhccp_implicit_fetch_neighbor_chroma_c);
     SET_ONLY_C(av2_mhccp_derive_multi_param_hv, av2_mhccp_derive_multi_param_hv_c);
     SET_ONLY_C(mhccp_predict_hv_hbd, mhccp_predict_hv_hbd_c);
+    SET_ONLY_C(cfl_luma_subsampling_420_lbd, cfl_luma_subsampling_420_lbd_c);
+    SET_ONLY_C(cfl_luma_subsampling_420_lbd_121, cfl_luma_subsampling_420_lbd_121_c);
+    SET_ONLY_C(cfl_luma_subsampling_420_lbd_colocated, cfl_luma_subsampling_420_lbd_colocated_c);
+    SET_ONLY_C(av2_cfl_predict_lbd, av2_cfl_predict_lbd_c);
+    SET_ONLY_C(mhccp_predict_hv_lbd, mhccp_predict_hv_lbd_c);
+    SET_ONLY_C(av2_mhccp_implicit_fetch_neighbor_luma_420_lbd, av2_mhccp_implicit_fetch_neighbor_luma_420_lbd_c);
+    SET_ONLY_C(av2_mhccp_implicit_fetch_neighbor_chroma_lbd, av2_mhccp_implicit_fetch_neighbor_chroma_lbd_c);
 
     // CDEF RD search MSE helper, ported from AVM.
     SET_ONLY_C(avm_mse_wxh_16bit_highbd, avm_mse_wxh_16bit_highbd_c);

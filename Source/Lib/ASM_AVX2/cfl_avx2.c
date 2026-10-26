@@ -1090,6 +1090,128 @@ static INLINE void av2_cfl_predict_hbd_avx2(const int16_t* pred_buf_q3, uint16_t
     } while ((row += CFL_BUF_LINE_I256) < row_end);
 }
 
+// 8-bit 4:2:0 luma subsampling (cfl_luma_subsampling_420_lbd*_c), any width. A row of n = 4, 8, 16 or 32 samples is
+// loaded as n / 2 16-bit lanes: the even samples are the low bytes, the odd ones the high bytes.
+static INLINE __m256i cfl_load_row_lbd(const uint8_t* p, int n) {
+    if (n == 32) {
+        return _mm256_loadu_si256((const __m256i*)p);
+    }
+    const __m128i v = n == 16 ? _mm_loadu_si128((const __m128i*)p)
+        : n == 8              ? _mm_loadl_epi64((const __m128i*)p)
+                              : _mm_cvtsi32_si128(*(const int32_t*)p);
+    return _mm256_inserti128_si256(_mm256_setzero_si256(), v, 0);
+}
+
+static INLINE void cfl_store_q3(uint16_t* out, __m256i v, int n) {
+    if (n == 32) {
+        _mm256_storeu_si256((__m256i*)out, v);
+    } else if (n == 16) {
+        _mm_storeu_si128((__m128i*)out, _mm256_castsi256_si128(v));
+    } else if (n == 8) {
+        _mm_storel_epi64((__m128i*)out, _mm256_castsi256_si128(v));
+    } else {
+        *(int32_t*)out = _mm_cvtsi128_si32(_mm256_castsi256_si128(v));
+    }
+}
+
+// The left neighbours of the even samples e (odd samples o) of a chunk starting at x: o shifted by one lane, the
+// first one input[x - 1], or the sample itself at a multiple of 64 (AVMMAX(i & (-64), i - 1))
+static INLINE __m256i cfl_left_lbd(const uint8_t* row, int x, __m256i e, __m256i o) {
+    const __m256i t = _mm256_permute2x128_si256(o, o, 0x08);
+    const __m256i l = _mm256_alignr_epi8(o, t, 14);
+    return _mm256_insert_epi16(l, (x & 63) ? row[x - 1] : _mm256_extract_epi16(e, 0), 0);
+}
+
+void cfl_luma_subsampling_420_lbd_avx2(const uint8_t* input, int input_stride, uint16_t* output_q3, int width,
+                                       int height) {
+    const __m256i mask = _mm256_set1_epi16(0xff);
+    for (int j = 0; j < height; j += 2) {
+        for (int x = 0; x < width; x += 32) {
+            const int     n   = AVMMIN(32, width - x);
+            const __m256i t   = cfl_load_row_lbd(input + x, n);
+            const __m256i b   = cfl_load_row_lbd(input + input_stride + x, n);
+            const __m256i sum = _mm256_add_epi16(_mm256_add_epi16(_mm256_and_si256(t, mask), _mm256_srli_epi16(t, 8)),
+                                                 _mm256_add_epi16(_mm256_and_si256(b, mask), _mm256_srli_epi16(b, 8)));
+            cfl_store_q3(output_q3 + (x >> 1), _mm256_slli_epi16(sum, 1), n);
+        }
+        input += input_stride << 1;
+        output_q3 += CFL_BUF_LINE;
+    }
+}
+
+void cfl_luma_subsampling_420_lbd_121_avx2(const uint8_t* input, int input_stride, uint16_t* output_q3, int width,
+                                           int height) {
+    const __m256i mask = _mm256_set1_epi16(0xff);
+    for (int j = 0; j < height; j += 2) {
+        for (int x = 0; x < width; x += 32) {
+            const int     n  = AVMMIN(32, width - x);
+            const __m256i t  = cfl_load_row_lbd(input + x, n);
+            const __m256i b  = cfl_load_row_lbd(input + input_stride + x, n);
+            const __m256i te = _mm256_and_si256(t, mask), to = _mm256_srli_epi16(t, 8);
+            const __m256i be = _mm256_and_si256(b, mask), bo = _mm256_srli_epi16(b, 8);
+            const __m256i tl = cfl_left_lbd(input, x, te, to);
+            const __m256i bl = cfl_left_lbd(input + input_stride, x, be, bo);
+            // left + 2 * centre + right of both rows
+            __m256i sum = _mm256_add_epi16(_mm256_add_epi16(tl, to), _mm256_add_epi16(bl, bo));
+            sum         = _mm256_add_epi16(sum, _mm256_slli_epi16(_mm256_add_epi16(te, be), 1));
+            cfl_store_q3(output_q3 + (x >> 1), sum, n);
+        }
+        input += input_stride << 1;
+        output_q3 += CFL_BUF_LINE;
+    }
+}
+
+void cfl_luma_subsampling_420_lbd_colocated_avx2(const uint8_t* input, int input_stride, uint16_t* output_q3, int width,
+                                                 int height) {
+    const __m256i mask = _mm256_set1_epi16(0xff);
+    for (int j = 0; j < height; j += 2) {
+        // The row above, the centre row at the 64-row boundaries
+        const uint8_t* const above = ((j & 63) == 0) ? input : input - input_stride;
+        for (int x = 0; x < width; x += 32) {
+            const int     n  = AVMMIN(32, width - x);
+            const __m256i c  = cfl_load_row_lbd(input + x, n);
+            const __m256i ce = _mm256_and_si256(c, mask), co = _mm256_srli_epi16(c, 8);
+            const __m256i cl = cfl_left_lbd(input, x, ce, co);
+            const __m256i te = _mm256_and_si256(cfl_load_row_lbd(above + x, n), mask);
+            const __m256i be = _mm256_and_si256(cfl_load_row_lbd(input + input_stride + x, n), mask);
+            // left + 4 * centre + right + top + bottom
+            __m256i sum = _mm256_add_epi16(_mm256_add_epi16(cl, co), _mm256_add_epi16(te, be));
+            sum         = _mm256_add_epi16(sum, _mm256_slli_epi16(ce, 2));
+            cfl_store_q3(output_q3 + (x >> 1), sum, n);
+        }
+        input += input_stride << 1;
+        output_q3 += CFL_BUF_LINE;
+    }
+}
+
+// 8-bit version of av2_cfl_predict_hbd_avx2(), any width: the unsigned 16 -> 8-bit saturation is the 8-bit clip
+void av2_cfl_predict_lbd_avx2(const int16_t* ac_buf_q3, uint8_t* dst, int dst_stride, int alpha_q3, int width,
+                              int height) {
+    const __m256i alpha_sign = _mm256_set1_epi16(alpha_q3);
+    const __m256i alpha_q12  = _mm256_slli_epi16(_mm256_abs_epi16(alpha_sign), (9 - CFL_ADD_BITS_ALPHA));
+    for (int j = 0; j < height; j++) {
+        for (int x = 0; x < width; x += 16) {
+            const int     n   = AVMMIN(16, width - x);
+            const __m128i dc8 = n == 16 ? _mm_loadu_si128((const __m128i*)(dst + x))
+                : n == 8                ? _mm_loadl_epi64((const __m128i*)(dst + x))
+                                        : _mm_cvtsi32_si128(*(const int32_t*)(dst + x));
+            const __m256i res = predict_unclipped(
+                (const __m256i*)(ac_buf_q3 + x), alpha_q12, alpha_sign, _mm256_cvtepu8_epi16(dc8));
+            const __m128i res8 = _mm256_castsi256_si128(
+                _mm256_permute4x64_epi64(_mm256_packus_epi16(res, res), _MM_SHUFFLE(3, 1, 2, 0)));
+            if (n == 16) {
+                _mm_storeu_si128((__m128i*)(dst + x), res8);
+            } else if (n == 8) {
+                _mm_storel_epi64((__m128i*)(dst + x), res8);
+            } else {
+                *(int32_t*)(dst + x) = _mm_cvtsi128_si32(res8);
+            }
+        }
+        dst += dst_stride;
+        ac_buf_q3 += CFL_BUF_LINE;
+    }
+}
+
 CFL_PREDICT_X(avx2, 16, 4, hbd)
 CFL_PREDICT_X(avx2, 16, 8, hbd)
 CFL_PREDICT_X(avx2, 16, 16, hbd)
@@ -1317,6 +1439,98 @@ void mhccp_predict_hv_hbd_avx2(const uint16_t* input, uint16_t* dst, bool have_t
                 const __m256i v2 = non_linear_avx2(cur, mid, bit_depth);
 
                 CONVOLVE_FIXED32_AND_STORE
+            }
+            input += CFL_BUF_LINE * 2;
+            dst += dst_stride;
+        }
+    }
+}
+
+// CONVOLVE_FIXED32_AND_STORE for an 8-bit destination
+#define CONVOLVE_FIXED32_AND_STORE_LBD                                                                               \
+    {                                                                                                                \
+        __m256i sum = mul_fixed32_adapt_avx2(alpha[0], v, mhccp_decim_bits, bits_alpha[0]);                          \
+        sum         = _mm256_add_epi32(sum, mul_fixed32_adapt_avx2(alpha[1], v2, mhccp_decim_bits, bits_alpha[1]));  \
+        sum         = _mm256_add_epi32(sum, mul_fixed32_adapt_avx2(alpha[2], mid, mhccp_decim_bits, bits_alpha[2])); \
+        sum         = _mm256_max_epi32(sum, zero);                                                                   \
+        sum         = _mm256_min_epi32(sum, pixel_max);                                                              \
+                                                                                                                     \
+        const __m128i res_lo = _mm256_castsi256_si128(sum);                                                          \
+        const __m128i res_hi = _mm256_extracti128_si256(sum, 1);                                                     \
+        const __m128i res16  = _mm_packs_epi32(res_lo, res_hi);                                                      \
+        const __m128i res    = _mm_packus_epi16(res16, res16);                                                       \
+                                                                                                                     \
+        if (width > 4)                                                                                               \
+            _mm_storel_epi64((__m128i*)(dst + i), res);                                                              \
+        else                                                                                                         \
+            *(int32_t*)(dst + i) = _mm_cvtsi128_si32(res);                                                           \
+    }
+
+// 8-bit version of mhccp_predict_hv_hbd_avx2(), bit_depth = 8
+void mhccp_predict_hv_lbd_avx2(const uint16_t* input, uint8_t* dst, bool have_top, bool have_left, int dst_stride,
+                               int32_t* alpha_q3, int width, int height, int dir) {
+    const int     bit_depth        = 8;
+    const __m256i mid              = _mm256_set1_epi32(1 << (bit_depth - 1));
+    const __m256i pixel_max        = _mm256_set1_epi32((1 << bit_depth) - 1);
+    const __m256i mhccp_decim_bits = _mm256_set1_epi32(MHCCP_DECIM_BITS);
+    const __m256i zero             = _mm256_setzero_si256();
+    assert(MHCCP_NUM_PARAMS == 3);
+
+    __m256i alpha[MHCCP_NUM_PARAMS];
+    __m256i bits_alpha[MHCCP_NUM_PARAMS];
+
+    for (int i = 0; i < MHCCP_NUM_PARAMS; i++) {
+        alpha[i] = _mm256_set1_epi32(alpha_q3[i]);
+
+        const uint32_t abs_a  = (uint32_t)(alpha_q3[i] < 0 ? -alpha_q3[i] : alpha_q3[i]);
+        const int      bits_a = ilog2_32(abs_a) + 1;
+        bits_alpha[i]         = _mm256_set1_epi32(bits_a);
+    }
+
+    if (dir == 0) {
+        for (int j = 0; j < height; j++) {
+            for (int i = 0; i < width; i += 8) {
+                const __m256i v = load_and_shift(input + i);
+
+                const __m256i v2 = non_linear_avx2(v, mid, bit_depth);
+
+                CONVOLVE_FIXED32_AND_STORE_LBD
+            }
+            input += CFL_BUF_LINE * 2;
+            dst += dst_stride;
+        }
+    } else if (dir == 1) {
+        const uint16_t* top_row = !have_top ? input : &input[-2 * CFL_BUF_LINE];
+        const uint16_t* cur_row = input;
+
+        for (int j = 0; j < height; j++) {
+            for (int i = 0; i < width; i += 8) {
+                const __m256i v = load_and_shift(top_row + i);
+
+                const __m256i v2 = non_linear_avx2(load_and_shift(cur_row + i), mid, bit_depth);
+
+                CONVOLVE_FIXED32_AND_STORE_LBD
+            }
+            top_row = cur_row;
+            cur_row += CFL_BUF_LINE * 2;
+            dst += dst_stride;
+        }
+    } else {
+        assert(dir == 2);
+        for (int j = 0; j < height; j++) {
+            for (int i = 0; i < width; i += 8) {
+                const __m256i cur = load_and_shift(input + i);
+                __m256i       v;
+                if (i == 0 && !have_left) {
+                    const __m256i idx = _mm256_setr_epi32(0, 0, 1, 2, 3, 4, 5, 6);
+                    v                 = _mm256_permutevar8x32_epi32(cur, idx);
+                } else {
+                    v = load_and_shift(input + i - 1);
+                }
+
+                const __m256i v2 = non_linear_avx2(cur, mid, bit_depth);
+
+                CONVOLVE_FIXED32_AND_STORE_LBD
             }
             input += CFL_BUF_LINE * 2;
             dst += dst_stride;
@@ -1558,6 +1772,44 @@ void av2_mhccp_implicit_fetch_neighbor_chroma_avx2(const uint16_t* input, int in
     }
 }
 
+// The 16 8-bit samples at p, as the 16-bit lanes of a 16-bit load
+static INLINE __m256i loadu_u8_as_u16(const uint8_t* p) {
+    return _mm256_cvtepu8_epi16(_mm_loadu_si128((const __m128i*)p));
+}
+
+// 8-bit version of av2_mhccp_implicit_fetch_neighbor_chroma_avx2()
+void av2_mhccp_implicit_fetch_neighbor_chroma_lbd_avx2(const uint8_t* input, int input_stride, TX_SIZE tx_size,
+                                                       int above_lines, int left_lines, int is_top_sb_boundary,
+                                                       int ref_width, int ref_height, uint16_t* output_q3) {
+    (void)is_top_sb_boundary;
+    const int width  = tx_size_wide[tx_size];
+    const int height = tx_size_high[tx_size];
+
+    int output_stride = CFL_BUF_LINE * 2;
+    if (above_lines || left_lines) {
+        for (int h = 0; h < ref_height; ++h) {
+            assert(LINE_NUM == 1);
+            int ref_h_offset    = (above_lines == (LINE_NUM + 1) && h == 0) ? 1 : 0;
+            int h_offset_stride = ref_h_offset * input_stride;
+            int w               = 0;
+            for (; w < ref_width; w += 16) {
+                if ((h >= above_lines && w >= left_lines + width) || (h >= above_lines + height && w >= left_lines)) {
+                    continue;
+                }
+                __m256i l_vec = loadu_u8_as_u16((input + h_offset_stride + w));
+                if (left_lines == (LINE_NUM + 1) && (w == 0)) {
+                    __m128i lo = _mm256_castsi256_si128(l_vec);
+                    lo         = _mm_shufflelo_epi16(lo, _MM_SHUFFLE(3, 2, 1, 1));
+                    l_vec      = _mm256_inserti128_si256(l_vec, lo, 0);
+                }
+                _mm256_storeu_si256((__m256i*)(output_q3 + w), l_vec);
+            }
+            output_q3 += output_stride;
+            input += input_stride;
+        }
+    }
+}
+
 DECLARE_ALIGNED(32, static const uint8_t, shuffle_index[32]) = {0, 1, 4, 5, 8, 9, 12, 13, 0, 1, 4, 5, 8, 9, 12, 13,
                                                                 0, 1, 4, 5, 8, 9, 12, 13, 0, 1, 4, 5, 8, 9, 12, 13};
 DECLARE_ALIGNED(32, static const uint16_t, blend_index[16])  = {
@@ -1660,6 +1912,153 @@ void av2_mhccp_implicit_fetch_neighbor_luma_420_avx2(const uint16_t* input, int 
 
                     __m256i h_t0  = _mm256_loadu_si256((const __m256i*)(input + h_t_offset_stride + w));
                     __m256i h_t16 = _mm256_loadu_si256((const __m256i*)(input + h_t_offset_stride + w + 16));
+
+                    const __m256i shuffle_mask = _mm256_load_si256((__m256i*)shuffle_index);
+                    // h_c0, h_c2, h_c4, ....
+                    __m256i h_c0_even = _mm256_shuffle_epi8(h_c0, shuffle_mask);
+                    // h_b0, h_b2, h_b4, ....
+                    __m256i h_b0_even  = _mm256_shuffle_epi8(h_b0, shuffle_mask);
+                    __m256i b0_c0_even = _mm256_unpacklo_epi16(h_b0_even, h_c0_even);
+                    // h_t0, h_t2, h_t4, ....
+                    __m256i h_t0_even  = _mm256_shuffle_epi8(h_t0, shuffle_mask);
+                    __m256i t0_c0_even = _mm256_unpacklo_epi16(h_t0_even, h_c0_even);
+
+                    // h_c16, h_c18, h_c20, ....
+                    __m256i h_c16_even = _mm256_shuffle_epi8(h_c16, shuffle_mask);
+                    // h_b16, h_b18, h_b20, ....
+                    __m256i h_b16_even   = _mm256_shuffle_epi8(h_b16, shuffle_mask);
+                    __m256i b16_c16_even = _mm256_unpacklo_epi16(h_b16_even, h_c16_even);
+                    // h_t16, h_t18, h_t20, ....
+                    __m256i h_t16_even   = _mm256_shuffle_epi8(h_t16, shuffle_mask);
+                    __m256i t16_c16_even = _mm256_unpacklo_epi16(h_t16_even, h_c16_even);
+
+                    __m256i h_cm1_c0       = _mm256_add_epi16(h_cm1, h_c0);
+                    __m256i bc0_tc0_even   = _mm256_add_epi16(b0_c0_even, t0_c0_even);
+                    __m256i h_c15_c16      = _mm256_add_epi16(h_c15, h_c16);
+                    __m256i bc16_tc16_even = _mm256_add_epi16(b16_c16_even, t16_c16_even);
+
+                    __m256i h_cm1_c0_bc0_tc0_even    = _mm256_add_epi16(h_cm1_c0, bc0_tc0_even);
+                    __m256i h_c15_c16_bc16_tc16_even = _mm256_add_epi16(h_c15_c16, bc16_tc16_even);
+
+                    __m256i res = _mm256_hadd_epi16(h_cm1_c0_bc0_tc0_even, h_c15_c16_bc16_tc16_even);
+
+                    res = _mm256_permute4x64_epi64(res, 0xD8);
+                    _mm256_storeu_si256((__m256i*)(output_q3 + (w >> 1)), res);
+                }
+            } else {
+                __m256i h_c0_b0   = _mm256_add_epi16(h_c0, h_b0);
+                __m256i h_c16_b16 = _mm256_add_epi16(h_c16, h_b16);
+
+                __m256i res = _mm256_hadd_epi16(h_c0_b0, h_c16_b16);
+                res         = _mm256_permute4x64_epi64(res, 0xD8);
+                res         = _mm256_slli_epi16(res, 1);
+
+                _mm256_storeu_si256((__m256i*)(output_q3 + (w >> 1)), res);
+            }
+        }
+        output_q3 += output_stride;
+        input += (input_stride << 1);
+    }
+}
+
+// 8-bit version of av2_mhccp_implicit_fetch_neighbor_luma_420_avx2()
+void av2_mhccp_implicit_fetch_neighbor_luma_420_lbd_avx2(const uint8_t* input, int input_stride, int above_lines,
+                                                         int left_lines, int is_top_sb_boundary, int ref_width,
+                                                         int ref_height, int sub_y, uint8_t cfl_ds_filter_index,
+                                                         int width, int height, uint16_t* output_q3,
+                                                         int output_stride) {
+    for (int h = 0; h < ref_height; h += 2) {
+        int ref_h_t_off = 0;
+        int ref_h_c_off = 0;
+        int ref_h_b_off = 0;
+        int ref_w_off   = 0;
+        if (above_lines == ((LINE_NUM + 1) << sub_y)) {
+            if (is_top_sb_boundary && (h < above_lines)) {
+                // For the top boundary of the superblock, we need to offset the
+                // reference region
+                ref_h_t_off = h != 0 ? ((LINE_NUM + 1) << sub_y) - h : ((LINE_NUM + 1) << sub_y) - (h + 1);
+                ref_h_c_off = ((LINE_NUM + 1) << sub_y) - (h + 1);
+                ref_h_b_off = ((LINE_NUM + 1) << sub_y) - (h + 2);
+            }
+        }
+        int h_c_offset_stride = ref_h_c_off * input_stride;
+        int h_b_offset_stride = ref_h_b_off * input_stride + input_stride;
+        for (int w = 0; w < ref_width; w += 32) {
+            if ((h >= above_lines && w >= left_lines + width) || (h >= above_lines + height && w >= left_lines)) {
+                continue;
+            }
+
+            // h_c0, h_c1, ... h_c15
+            __m256i h_c0 = loadu_u8_as_u16((input + h_c_offset_stride + w));
+
+            // h_c16, h_c17, ... h_c31
+            __m256i h_c16 = loadu_u8_as_u16((input + h_c_offset_stride + w + 16));
+
+            // h_b0, h_b1, ..... h_b15
+            __m256i h_b0 = loadu_u8_as_u16((input + h_b_offset_stride + w));
+
+            // h_b16, h_b17, ..... h_b31
+            __m256i h_b16 = loadu_u8_as_u16((input + h_b_offset_stride + w + 16));
+
+            if (cfl_ds_filter_index == 1 || cfl_ds_filter_index == 2) {
+                __m256i blend_mask = _mm256_load_si256((__m256i*)blend_index);
+                __m256i h_cm1;
+                if (w > 0) {
+                    h_cm1 = loadu_u8_as_u16((input + h_c_offset_stride + ref_w_off + w - 1));
+                } else {
+                    // h_c7, h_c0, h_c1, h_c2, h_c3, h_c4, h_c5, h_c6, h_c15, h_c8, h_c9,
+                    // h_c10, h_c11, h_c12, h_c13, h_c14
+                    __m256i w_reorder1 = _mm256_alignr_epi8(h_c0, h_c0, 14);
+                    // h_c0, h_c1, h_c2, h_c3, h_c4, h_c5, h_c6, h_c7, h_c7, h_c0, h_c1,
+                    // h_c2, h_c3, h_c4, h_c5, h_c6
+                    __m256i w_reorder2 = _mm256_permute2x128_si256(h_c0, w_reorder1, 0x20);
+                    // h_c0, h_c0, h_c1, h_c2, h_c3, h_c4, h_c5, h_c6, h_c7, h_c8, h_c9,
+                    // h_c10, h_c11, h_c12, h_c13, h_c14
+                    h_cm1 = _mm256_blendv_epi8(w_reorder1, w_reorder2, blend_mask);
+                }
+
+                // h_c15, h_c16, ... h_c30
+                __m256i h_c15 = loadu_u8_as_u16((input + h_c_offset_stride + w + 15));
+
+                if (cfl_ds_filter_index == 1) {
+                    __m256i h_bm1;
+                    if (w > 0) {
+                        h_bm1 = loadu_u8_as_u16((input + h_b_offset_stride + ref_w_off + w - 1));
+                    } else {
+                        // h_b7, h_b0, h_b1, h_b2, h_b3, h_b4, h_b5, h_b6, h_b15, h_b8,
+                        // h_b9, h_b10, h_b11, h_b12, h_b13, h_b14
+                        __m256i b_reorder1 = _mm256_alignr_epi8(h_b0, h_b0, 14);
+                        // h_b0, h_b1, h_b2, h_b3, h_b4, h_b5, h_b6, h_b7, h_b7, h_b0, h_b1,
+                        // h_b2, h_b3, h_b4, h_b5, h_b6
+                        __m256i b_reorder2 = _mm256_permute2x128_si256(h_b0, b_reorder1, 0x20);
+
+                        // h_b0, h_b0, h_b1, h_b2, h_b3, h_b4, h_b5, h_b6, h_b7, h_b8, h_b9,
+                        // h_b10, h_b11, h_b12, h_b13, h_b14
+                        h_bm1 = _mm256_blendv_epi8(b_reorder1, b_reorder2, blend_mask);
+                    }
+
+                    // h_b15, h_b16, ..... h_b30
+                    __m256i h_b15 = loadu_u8_as_u16((input + h_b_offset_stride + w + 15));
+
+                    __m256i h_cm1_c0  = _mm256_add_epi16(h_cm1, h_c0);
+                    __m256i h_bm1_b0  = _mm256_add_epi16(h_bm1, h_b0);
+                    __m256i h_c15_c16 = _mm256_add_epi16(h_c15, h_c16);
+                    __m256i h_b15_b16 = _mm256_add_epi16(h_b15, h_b16);
+
+                    __m256i h_cm1_c0_bm1_b0   = _mm256_add_epi16(h_cm1_c0, h_bm1_b0);
+                    __m256i h_c15_c16_b15_b16 = _mm256_add_epi16(h_c15_c16, h_b15_b16);
+
+                    __m256i res = _mm256_hadd_epi16(h_cm1_c0_bm1_b0, h_c15_c16_b15_b16);
+
+                    res = _mm256_permute4x64_epi64(res, 0xD8);
+
+                    _mm256_storeu_si256((__m256i*)(output_q3 + (w >> 1)), res);
+                } else if (cfl_ds_filter_index == 2) {
+                    const int top               = h != 0 ? (-input_stride) : 0;
+                    int       h_t_offset_stride = top + ref_h_t_off * input_stride;
+
+                    __m256i h_t0  = loadu_u8_as_u16((input + h_t_offset_stride + w));
+                    __m256i h_t16 = loadu_u8_as_u16((input + h_t_offset_stride + w + 16));
 
                     const __m256i shuffle_mask = _mm256_load_si256((__m256i*)shuffle_index);
                     // h_c0, h_c2, h_c4, ....

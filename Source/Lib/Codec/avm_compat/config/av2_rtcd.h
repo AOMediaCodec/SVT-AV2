@@ -714,6 +714,60 @@ RTCD_EXTERN void (*mhccp_predict_hv_hbd)(const uint16_t* input, uint16_t* dst, b
                                          int dst_stride, int32_t* alpha_q3, int bit_depth, int width, int height,
                                          int dir);
 
+// 8-bit CfL / MHCCP kernels (cfl.h, recon_intra.h)
+void cfl_luma_subsampling_420_lbd_c(const uint8_t* input, int input_stride, uint16_t* output_q3, int width, int height);
+void cfl_luma_subsampling_420_lbd_avx2(const uint8_t* input, int input_stride, uint16_t* output_q3, int width,
+                                       int height);
+RTCD_EXTERN void (*cfl_luma_subsampling_420_lbd)(const uint8_t* input, int input_stride, uint16_t* output_q3, int width,
+                                                 int height);
+void cfl_luma_subsampling_420_lbd_121_c(const uint8_t* input, int input_stride, uint16_t* output_q3, int width,
+                                        int height);
+void cfl_luma_subsampling_420_lbd_121_avx2(const uint8_t* input, int input_stride, uint16_t* output_q3, int width,
+                                           int height);
+RTCD_EXTERN void (*cfl_luma_subsampling_420_lbd_121)(const uint8_t* input, int input_stride, uint16_t* output_q3,
+                                                     int width, int height);
+void cfl_luma_subsampling_420_lbd_colocated_c(const uint8_t* input, int input_stride, uint16_t* output_q3, int width,
+                                              int height);
+void cfl_luma_subsampling_420_lbd_colocated_avx2(const uint8_t* input, int input_stride, uint16_t* output_q3, int width,
+                                                 int height);
+RTCD_EXTERN void (*cfl_luma_subsampling_420_lbd_colocated)(const uint8_t* input, int input_stride, uint16_t* output_q3,
+                                                           int width, int height);
+void av2_cfl_predict_lbd_c(const int16_t* ac_buf_q3, uint8_t* dst, int dst_stride, int alpha_q3, int width, int height);
+void av2_cfl_predict_lbd_avx2(const int16_t* ac_buf_q3, uint8_t* dst, int dst_stride, int alpha_q3, int width,
+                              int height);
+RTCD_EXTERN void (*av2_cfl_predict_lbd)(const int16_t* ac_buf_q3, uint8_t* dst, int dst_stride, int alpha_q3, int width,
+                                        int height);
+void mhccp_predict_hv_lbd_c(const uint16_t* input, uint8_t* dst, bool have_top, bool have_left, int dst_stride,
+                            int32_t* alpha_q3, int width, int height, int dir);
+void mhccp_predict_hv_lbd_avx2(const uint16_t* input, uint8_t* dst, bool have_top, bool have_left, int dst_stride,
+                               int32_t* alpha_q3, int width, int height, int dir);
+RTCD_EXTERN void (*mhccp_predict_hv_lbd)(const uint16_t* input, uint8_t* dst, bool have_top, bool have_left,
+                                         int dst_stride, int32_t* alpha_q3, int width, int height, int dir);
+void av2_mhccp_implicit_fetch_neighbor_luma_420_lbd_c(const uint8_t* input, int input_stride, int above_lines,
+                                                      int left_lines, int is_top_sb_boundary, int ref_width,
+                                                      int ref_height, int sub_y, uint8_t cfl_ds_filter_index, int width,
+                                                      int height, uint16_t* output_q3, int output_stride);
+void av2_mhccp_implicit_fetch_neighbor_luma_420_lbd_avx2(const uint8_t* input, int input_stride, int above_lines,
+                                                         int left_lines, int is_top_sb_boundary, int ref_width,
+                                                         int ref_height, int sub_y, uint8_t cfl_ds_filter_index,
+                                                         int width, int height, uint16_t* output_q3, int output_stride);
+RTCD_EXTERN void (*av2_mhccp_implicit_fetch_neighbor_luma_420_lbd)(const uint8_t* input, int input_stride,
+                                                                   int above_lines, int left_lines,
+                                                                   int is_top_sb_boundary, int ref_width,
+                                                                   int ref_height, int sub_y,
+                                                                   uint8_t cfl_ds_filter_index, int width, int height,
+                                                                   uint16_t* output_q3, int output_stride);
+void av2_mhccp_implicit_fetch_neighbor_chroma_lbd_c(const uint8_t* input, int input_stride, TX_SIZE tx_size,
+                                                    int above_lines, int left_lines, int is_top_sb_boundary,
+                                                    int ref_width, int ref_height, uint16_t* output_q3);
+void av2_mhccp_implicit_fetch_neighbor_chroma_lbd_avx2(const uint8_t* input, int input_stride, TX_SIZE tx_size,
+                                                       int above_lines, int left_lines, int is_top_sb_boundary,
+                                                       int ref_width, int ref_height, uint16_t* output_q3);
+RTCD_EXTERN void (*av2_mhccp_implicit_fetch_neighbor_chroma_lbd)(const uint8_t* input, int input_stride,
+                                                                 TX_SIZE tx_size, int above_lines, int left_lines,
+                                                                 int is_top_sb_boundary, int ref_width, int ref_height,
+                                                                 uint16_t* output_q3);
+
 void av2_lossless_fwd_idtx_c(const int16_t* src_diff, tran_low_t* coeff, int diff_stride, TxfmParam* txfm_param);
 void av2_lossless_fwd_idtx_avx2(const int16_t* src_diff, tran_low_t* coeff, int diff_stride, TxfmParam* txfm_param);
 RTCD_EXTERN void (*av2_lossless_fwd_idtx)(const int16_t* src_diff, tran_low_t* coeff, int diff_stride,
