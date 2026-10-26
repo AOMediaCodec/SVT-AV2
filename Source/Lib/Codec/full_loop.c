@@ -1009,7 +1009,7 @@ uint8_t svt_aom_quantize_inv_quantize(PictureControlSet* pcs, ModeDecisionContex
                                       int32_t* quant_coeff, int32_t* recon_coeff, uint32_t qindex,
                                       int32_t segmentation_qp_offset, TxSize txsize, uint16_t* eob,
                                       uint32_t component_type, uint32_t bit_depth, TxType tx_type,
-                                      int16_t txb_skip_context, int16_t dc_sign_context, PredictionMode pred_mode,
+                                      int16_t txb_skip_context, int16_t dc_sign_context, PREDICTION_MODE pred_mode,
                                       uint32_t lambda, bool is_encode_pass) {
     SequenceControlSet* scs     = pcs->scs;
     EncodeContext*      enc_ctx = scs->enc_ctx;
@@ -1077,7 +1077,7 @@ uint8_t svt_aom_quantize_inv_quantize(PictureControlSet* pcs, ModeDecisionContex
     qparam.qmatrix   = q_matrix;
     qparam.iqmatrix  = iq_matrix;
     // TODO: what about intrabc
-    bool is_inter = SV1_is_inter_mode(pred_mode);
+    bool is_inter = is_inter_mode(pred_mode);
     bool perform_rdoq;
 
     // If rdoq_level is specified in the command line instruction, set perform_rdoq accordingly.
@@ -1243,7 +1243,7 @@ void svt_aom_full_loop_uv(PictureControlSet* pcs, ModeDecisionContext* ctx, Mode
                           uint64_t* cr_coeff_bits, bool is_full_loop) {
     SpatialFullDistType    spatial_full_dist_type_fun = ctx->hbd_md ? svt_full_distortion_kernel16_bits
                                                                     : svt_spatial_full_distortion_kernel;
-    SVT_ALIGN(16) uint64_t txb_full_distortion[DIST_TOTAL][3][DIST_CALC_TOTAL];
+    SVT_ALIGN(16) uint64_t txb_full_distortion[DIST_TOTAL][3][DIST_CALC_TOTAL] = {{{0}}};
     const SsimLevel        ssim_level = ctx->tune_ssim_level;
     if (ssim_level > SSIM_LVL_0) {
         assert(ctx->md_stage == MD_STAGE_3);
@@ -1359,11 +1359,11 @@ void svt_aom_full_loop_uv(PictureControlSet* pcs, ModeDecisionContext* ctx, Mode
                                           cand_bf->cand->transform_type_uv,
                                           ctx->cb_txb_skip_context,
                                           ctx->cb_dc_sign_context,
-                                          cand_bf->cand->block_mi.mode,
+                                          cand_bf->cand->mbmi.mode,
                                           full_lambda,
                                           false);
 
-            if (is_full_loop && ctx->mds_do_spatial_sse) {
+            if (is_full_loop) {
                 uint32_t cb_has_coeff = cand_bf->eob_per_tx[AVM_PLANE_U][txb_itr] > 0;
 
                 if (cb_has_coeff) {
@@ -1559,10 +1559,10 @@ void svt_aom_full_loop_uv(PictureControlSet* pcs, ModeDecisionContext* ctx, Mode
                                           cand_bf->cand->transform_type_uv,
                                           ctx->cr_txb_skip_context,
                                           ctx->cr_dc_sign_context,
-                                          cand_bf->cand->block_mi.mode,
+                                          cand_bf->cand->mbmi.mode,
                                           full_lambda,
                                           false);
-            if (is_full_loop && ctx->mds_do_spatial_sse) {
+            if (is_full_loop) {
                 uint32_t cr_has_coeff = cand_bf->eob_per_tx[AVM_PLANE_V][txb_itr] > 0;
 
                 if (cr_has_coeff) {
