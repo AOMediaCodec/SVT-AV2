@@ -3553,6 +3553,9 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     // Blocks larger than 64 always predict luma per 64x64 TX unit in the window
     if (ctx->txs_ctrls.intra_enabled || coding_block_disallows_tx_partitioning(blk_geom->bsize)) {
         svt_aom_intra_win_stage_luma(ctx);
+        if (ctx->intra_win_luma8) {
+            svt_aom_intra_win_stage_luma_lbd(ctx);
+        }
     }
 
     if (pcs->ppcs->frm_hdr.segmentation_params.segmentation_enabled) {

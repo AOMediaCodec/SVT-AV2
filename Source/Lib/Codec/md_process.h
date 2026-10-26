@@ -941,6 +941,8 @@ typedef struct ModeDecisionContext {
     bool     mrl_nbr_staged_lbd;
 
     uint16_t*      intra_win_luma;
+    // 8-bit encodes: the same window at 8 bits (the 8-bit intra TX path), same stride
+    uint8_t*       intra_win_luma8;
     uint32_t       intra_win_stride;
     uint16_t*      bawp_win[MAX_MB_PLANE];
     uint32_t       bawp_win_stride[MAX_MB_PLANE];
@@ -948,6 +950,7 @@ typedef struct ModeDecisionContext {
     uint16_t*      bawp_off_pred[2];
     // FSC: the regular luma coding saved while the FSC luma is tried
     uint16_t* fsc_save_recon;
+    uint8_t*  fsc_save_recon8; // 8-bit encodes
     int32_t*  fsc_save_qcoeff;
 
     Mv                 sb_me_mv[INTER_REFS_PER_FRAME];

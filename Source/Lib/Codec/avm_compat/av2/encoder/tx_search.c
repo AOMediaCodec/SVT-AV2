@@ -4196,6 +4196,8 @@ static void choose_tx_size_type_from_rd(const AV2_COMMON *cm /*const AV2_COMP *c
 
   uint16_t *const svt_cand_luma_buf = xd->plane[AVM_PLANE_Y].dst.buf;
   const int svt_cand_luma_stride = xd->plane[AVM_PLANE_Y].dst.stride;
+  uint8_t *const svt_cand_luma_buf8 = xd->plane[AVM_PLANE_Y].dst.buf8;
+  const int svt_cand_luma_stride8 = xd->plane[AVM_PLANE_Y].dst.stride8;
   for (TX_PARTITION_TYPE type = 0; type < TX_PARTITION_TYPES; ++type) {
     if (cm->seq_params.reduced_tx_part_set && type > TX_PARTITION_VERT) {
       break;
@@ -4220,6 +4222,12 @@ static void choose_tx_size_type_from_rd(const AV2_COMMON *cm /*const AV2_COMP *c
     xd->plane[AVM_PLANE_Y].dst.stride = type == TX_PARTITION_NONE && !coding_block_disallows_tx_partitioning(bs)
                                             ? svt_cand_luma_stride
                                             : txfm_params->svt_intra_win_stride;
+    xd->plane[AVM_PLANE_Y].dst.buf8 = type == TX_PARTITION_NONE && !coding_block_disallows_tx_partitioning(bs)
+                                          ? svt_cand_luma_buf8
+                                          : txfm_params->svt_intra_win_buf8;
+    xd->plane[AVM_PLANE_Y].dst.stride8 = type == TX_PARTITION_NONE && !coding_block_disallows_tx_partitioning(bs)
+                                             ? svt_cand_luma_stride8
+                                             : txfm_params->svt_intra_win_stride;
     get_tx_partition_sizes(type, max_tx_size, &mbmi->txb_pos,
                            mbmi->sub_txs /*, xd->error_info*/);
     TX_SIZE cur_tx_size = mbmi->sub_txs[mbmi->txb_pos.n_partitions - 1];
@@ -4320,6 +4328,8 @@ static void choose_tx_size_type_from_rd(const AV2_COMMON *cm /*const AV2_COMP *c
   // restore the pd->dst pointer
   xd->plane[AVM_PLANE_Y].dst.buf = svt_cand_luma_buf;
   xd->plane[AVM_PLANE_Y].dst.stride = svt_cand_luma_stride;
+  xd->plane[AVM_PLANE_Y].dst.buf8 = svt_cand_luma_buf8;
+  xd->plane[AVM_PLANE_Y].dst.stride8 = svt_cand_luma_stride8;
 }
 
 
@@ -4356,8 +4366,13 @@ static AVM_INLINE void block_rd_txfm(int plane, int block, int blk_row,
     // here, around dst in the intra window, from the reconstruction of the previous TXs. Everything else
     // was predicted as a whole block before the RD search and is already sitting at dst.
     if (plane == AVM_PLANE_Y && has_tx_part(xd)) {
-      av2_predict_intra_block_facade(cm, xd, plane, blk_col, blk_row, tx_size,
-                                     NULL, NULL);
+      if (xd->lbd_px)
+        av2_predict_intra_block_facade_lbd(
+            cm, xd, plane, blk_col, blk_row, tx_size, xd->plane[plane].dst.buf8,
+            xd->plane[plane].dst.stride8, NULL, 0, NULL, NULL);
+      else
+        av2_predict_intra_block_facade(cm, xd, plane, blk_col, blk_row, tx_size,
+                                       NULL, NULL);
     }
   }
   av2_subtract_txb(x, plane, plane_bsize, blk_col, blk_row, tx_size, cm->width,

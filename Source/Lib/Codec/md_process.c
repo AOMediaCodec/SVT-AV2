@@ -57,6 +57,7 @@ static void mode_decision_context_dctor(Ptr p) {
     SVT_FREE_ALIGNED_ARRAY(obj->mrl_temp_luma_recon);
     SVT_FREE_ALIGNED_ARRAY(obj->mrl_temp_luma_recon8);
     SVT_FREE_ALIGNED_ARRAY(obj->intra_win_luma);
+    SVT_FREE_ALIGNED_ARRAY(obj->intra_win_luma8);
     SVT_FREE_ALIGNED_ARRAY(obj->bawp_win[0]);
     SVT_FREE_ALIGNED_ARRAY(obj->bawp_win[1]);
     SVT_FREE_ALIGNED_ARRAY(obj->bawp_win[2]);
@@ -65,6 +66,7 @@ static void mode_decision_context_dctor(Ptr p) {
     SVT_FREE_ALIGNED_ARRAY(obj->bawp_off_pred[0]);
     SVT_FREE_ALIGNED_ARRAY(obj->bawp_off_pred[1]);
     SVT_FREE_ALIGNED_ARRAY(obj->fsc_save_recon);
+    SVT_FREE_ALIGNED_ARRAY(obj->fsc_save_recon8);
     SVT_FREE_ALIGNED_ARRAY(obj->fsc_save_qcoeff);
     SVT_FREE_ALIGNED_ARRAY(obj->dlk_rd_luma);
     SVT_FREE_ALIGNED_ARRAY(obj->dlk_rd_src);
@@ -555,6 +557,9 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     // Luma window of the intra blocks coded with a TX partition
     ctx->intra_win_stride = INTRA_WIN_DIM_X;
     SVT_MALLOC_ALIGNED(ctx->intra_win_luma, sizeof(uint16_t) * INTRA_WIN_DIM_X * INTRA_WIN_DIM_Y);
+    if (encoder_bit_depth == SVT_EIGHT_BIT) {
+        SVT_MALLOC_ALIGNED(ctx->intra_win_luma8, INTRA_WIN_DIM_X * INTRA_WIN_DIM_Y);
+    }
     for (int plane = 0; plane < MAX_MB_PLANE; ++plane) {
         const uint32_t dim          = (uint32_t)ctx->sb_size >> (plane ? 1 : 0);
         ctx->bawp_win_stride[plane] = dim + BAWP_WIN_LEFT_MARGIN;
@@ -569,6 +574,9 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     {
         const uint32_t n = (uint32_t)ctx->sb_size * ctx->sb_size;
         SVT_MALLOC_ALIGNED(ctx->fsc_save_recon, sizeof(uint16_t) * n);
+        if (encoder_bit_depth == SVT_EIGHT_BIT) {
+            SVT_MALLOC_ALIGNED(ctx->fsc_save_recon8, n);
+        }
         SVT_MALLOC_ALIGNED(ctx->fsc_save_qcoeff, sizeof(int32_t) * n);
     }
     // MD rate estimation memory

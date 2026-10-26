@@ -417,6 +417,71 @@ void svt_aom_intra_win_stage_luma(ModeDecisionContext* ctx) {
     }
 }
 
+// 8-bit version of svt_aom_intra_win_stage_luma(), into ctx->intra_win_luma8 (8-bit encodes)
+void svt_aom_intra_win_stage_luma_lbd(ModeDecisionContext* ctx) {
+    const int          stride      = (int)ctx->intra_win_stride;
+    uint8_t* const     org         = ctx->intra_win_luma8 + (size_t)INTRA_WIN_ORIGIN_Y * stride + INTRA_WIN_ORIGIN_X;
+    const int          bwidth      = ctx->blk_geom->bwidth;
+    const int          bheight     = ctx->blk_geom->bheight;
+    const int          blk_org_x   = ctx->blk_org_x;
+    const int          blk_org_y   = ctx->blk_org_y;
+    NeighborArrayUnit* recon_neigh = ctx->recon_neigh_y;
+
+    assert(bwidth * 2 <= INTRA_WIN_DIM_X - INTRA_WIN_ORIGIN_X);
+    assert(bheight * 2 <= INTRA_WIN_DIM_Y - INTRA_WIN_ORIGIN_Y);
+
+    // Row above and top-right, clamped to the neighbour array
+    if (blk_org_y != 0) {
+        const uint8_t* top   = svt_aom_na_top_ptr(recon_neigh, blk_org_x);
+        const int      top_n = AVMMIN(bwidth * 2, (int)recon_neigh->top_array_size - blk_org_x);
+        svt_memcpy(org - stride, top, (size_t)top_n);
+    }
+    // Column left and bottom-left, clamped to the neighbour array
+    if (blk_org_x != 0) {
+        const uint8_t* left   = svt_aom_na_left_ptr(recon_neigh, blk_org_y);
+        const int      left_n = AVMMIN(bheight * 2, (int)recon_neigh->left_array_size - blk_org_y);
+        for (int i = 0; i < left_n; i++) {
+            org[i * stride - 1] = left[i];
+        }
+    }
+    // Top-left
+    if (blk_org_y != 0 && blk_org_x != 0) {
+        const uint8_t* top_left = svt_aom_na_topleft_ptr(recon_neigh, blk_org_x, blk_org_y);
+        org[-stride - 1]        = *top_left;
+    }
+
+    // MRL reference lines 2..MRL_LINE_NUMBER of the luma predicted in the window (TX partitioned or larger than 64)
+    if (!ctx->mrls_ctrls.enabled) {
+        return;
+    }
+    PictureBufferDesc* recon_pic = NULL;
+    svt_aom_get_recon_pic(ctx->pcs, &recon_pic, false);
+    const uint8_t* const recon_frame  = recon_pic->y_buffer;
+    const uint32_t       rf_stride    = (uint32_t)recon_pic->y_stride;
+    const int            margin       = MRL_LINE_NUMBER;
+    const int            above_margin = (blk_org_y % ctx->sb_size) == 0 ? 1 : margin;
+    const int            col_end      = AVMMIN((int)recon_pic->width - blk_org_x, bwidth * 2);
+    const int            row_end      = AVMMIN((int)recon_pic->height - blk_org_y, bheight * 2);
+    for (int d = 2; d <= above_margin && blk_org_y - d >= 0; ++d) {
+        const int c_start = AVMMAX(-margin, -blk_org_x);
+        const int width   = col_end - c_start;
+        if (width <= 0) {
+            continue;
+        }
+        uint8_t* const       dst_row = org - d * stride + c_start;
+        const uint8_t* const src_row = recon_frame + (size_t)(blk_org_y - d) * rf_stride + (blk_org_x + c_start);
+        svt_memcpy(dst_row, src_row, (size_t)width);
+    }
+    for (int d = 2; d <= margin && blk_org_x - d >= 0; ++d) {
+        for (int r = -1; r < row_end; ++r) {
+            if (blk_org_y + r >= 0) {
+                org[r * stride - d] = (uint8_t)recon_sample(
+                    recon_frame, rf_stride, (uint32_t)(blk_org_x - d), (uint32_t)(blk_org_y + r), false);
+            }
+        }
+    }
+}
+
 // Luma prediction of a block larger than 64: predict each 64x64 TX unit in the intra window, using the
 // prediction of the previous units as their neighbours, then copy the block to the candidate buffers.
 static void build_luma_pred_above_64(ModeDecisionContext* ctx, const AV2_COMMON* cm, MACROBLOCKD* xd,
