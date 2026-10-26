@@ -915,6 +915,7 @@ void av2_opfl_build_inter_predictor_lbd(const AV2_COMMON *cm, MACROBLOCKD *xd, i
     const int is_tip     = mi->ref_frame[0] == TIP_FRAME;
     // No IntraBC on the 8-bit path (av2_inter_lbd_supported())
     assert(!is_intrabc);
+    (void)is_intrabc;
 
     // Do references one at a time
     const int                       is_compound = 0;
