@@ -38,6 +38,29 @@ void av2_highbd_iwht4x4_horz_add(const tran_low_t* input, uint16_t* dest, int st
 
 void av2_highbd_iwht4x4_vert_add(const tran_low_t* input, uint16_t* dest, int stride, int eob, int bd);
 
+// 8-bit versions (8-bit destination, bd = 8) of the above and of the lossless inverse transforms they use
+void av2_inverse_transform_block_lbd(const MACROBLOCKD* xd, const tran_low_t* dqcoeff, int plane, TX_TYPE tx_type,
+                                     TX_SIZE tx_size, uint8_t* dst, int stride, int eob, int use_ddt,
+                                     int reduced_tx_set);
+void av2_inv_txfm_add_lbd(const tran_low_t* input, uint8_t* dest, int stride, const TxfmParam* txfm_param);
+void av2_inv_txfm_add_horz_lbd(const tran_low_t* input, uint8_t* dest, int stride, const TxfmParam* txfm_param);
+void av2_inv_txfm_add_vert_lbd(const tran_low_t* input, uint8_t* dest, int stride, const TxfmParam* txfm_param);
+void av2_inv_txfm_add_4x4_horz_lbd(const tran_low_t* input, uint8_t* dest, int stride, const TxfmParam* txfm_param);
+void av2_inv_txfm_add_4x4_vert_lbd(const tran_low_t* input, uint8_t* dest, int stride, const TxfmParam* txfm_param);
+void av2_iwht4x4_add_lbd(const tran_low_t* input, uint8_t* dest, int stride, int eob, int bd);
+void av2_iwht4x4_horz_add_lbd(const tran_low_t* input, uint8_t* dest, int stride, int eob, int bd);
+void av2_iwht4x4_vert_add_lbd(const tran_low_t* input, uint8_t* dest, int stride, int eob, int bd);
+void av2_iwht4x4_16_add_lbd(const tran_low_t* input, uint8_t* dest, int stride, int bd);
+void av2_iwht4x4_16_vert_add_lbd(const tran_low_t* input, uint8_t* dest, int stride, int bd);
+void av2_iwht4x4_16_horz_add_lbd(const tran_low_t* input, uint8_t* dest, int stride, int bd);
+void av2_iwht4x4_1_add_lbd(const tran_low_t* in, uint8_t* dest, int dest_stride, int bd);
+void av2_iwht4x4_1_vert_add_lbd(const tran_low_t* in, uint8_t* dest, int dest_stride, int bd);
+void av2_iwht4x4_1_horz_add_lbd(const tran_low_t* in, uint8_t* dest, int dest_stride, int bd);
+void av2_lossless_inv_idtx_add_horz_lbd(const tran_low_t* input, uint8_t* dest, int stride,
+                                        const TxfmParam* txfm_param);
+void av2_lossless_inv_idtx_add_vert_lbd(const tran_low_t* input, uint8_t* dest, int stride,
+                                        const TxfmParam* txfm_param);
+
 void av2_inv_stxfm(tran_low_t* coeff, TxfmParam* txfm_param);
 
 #ifdef __cplusplus

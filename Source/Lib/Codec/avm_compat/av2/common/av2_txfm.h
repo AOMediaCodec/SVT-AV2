@@ -90,6 +90,13 @@ static INLINE uint16_t highbd_clip_pixel_add(uint16_t dest, tran_high_t trans, i
     return clip_pixel_highbd(dest + (int)trans, bd);
 }
 
+// 8-bit version of highbd_clip_pixel_add(), for bd = 8
+static INLINE uint8_t clip_pixel_add_lbd(uint8_t dest, tran_high_t trans, int bd) {
+    (void)bd;
+    assert(bd == 8);
+    return clip_pixel(dest + (int)trans);
+}
+
 #ifdef __cplusplus
 }
 #endif // __cplusplus
