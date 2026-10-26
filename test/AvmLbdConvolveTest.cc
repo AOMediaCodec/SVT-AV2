@@ -1447,7 +1447,8 @@ class AvmLbdChromaDrPredTest
                 const uint8_t *a8 = above8_ + 16, *l8 = left8_ + 16;
                 const uint16_t *a16 = above16_ + 16, *l16 = left16_ + 16;
                 const int dx = av2_get_dx(angle), dy = av2_get_dy(angle);
-                memset(dst8_, 0, sizeof(dst8_));
+                // a sentinel outside the block catches stores past bw / bh
+                memset(dst8_, 0xa5, sizeof(dst8_));
                 memset(dst16_, 0, sizeof(dst16_));
                 if (angle < 90) {
                     av2_highbd_dr_prediction_z1_c(
@@ -1468,6 +1469,11 @@ class AvmLbdChromaDrPredTest
                                   dst8_[r * kStride + c])
                             << bw << "x" << bh << " angle " << angle << " at "
                             << r << "," << c;
+                for (int r = 0; r < 64; ++r)
+                    for (int c = (r < bh ? bw : 0); c < kStride; ++c)
+                        ASSERT_EQ(dst8_[r * kStride + c], 0xa5)
+                            << bw << "x" << bh << " angle " << angle
+                            << " wrote outside the block at " << r << "," << c;
             }
         }
     }
