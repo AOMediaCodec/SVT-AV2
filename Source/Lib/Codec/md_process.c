@@ -138,7 +138,7 @@ static void mode_decision_context_dctor(Ptr p) {
 
 void svt_aom_set_nics(SequenceControlSet* scs, NicScalingCtrls* scaling_ctrls, uint32_t mds1_count[CAND_CLASS_TOTAL],
                       uint32_t mds2_count[CAND_CLASS_TOTAL], uint32_t mds3_count[CAND_CLASS_TOTAL], uint8_t pic_type,
-                      uint32_t qp, MdStagingMode md_staging_mode);
+                      uint32_t qp);
 
 /*
  * Allocate a BlkStruct on the fly, along with the MD-only sub-fields it needs (based on the current
@@ -467,15 +467,8 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
         const int32_t max_qp_allowed = scs->static_config.max_qp_allowed;
         for (uint8_t pic_type = 0; pic_type < NICS_PIC_TYPE; pic_type++) {
             for (int32_t qp = min_qp_allowed; qp <= max_qp_allowed; qp++) {
-                // Only the MDS1 counts are used below, so the MD stage 3 weight does not matter here
-                svt_aom_set_nics(scs,
-                                 &scaling_ctrls,
-                                 mds1_count,
-                                 mds2_count,
-                                 mds3_count,
-                                 pic_type,
-                                 (uint32_t)MAX(0, qp),
-                                 MD_STAGING_MODE_0);
+                svt_aom_set_nics(
+                    scs, &scaling_ctrls, mds1_count, mds2_count, mds3_count, pic_type, (uint32_t)MAX(0, qp));
 
                 uint32_t nics = 0;
                 for (CandClass cidx = CAND_CLASS_0; cidx < CAND_CLASS_TOTAL; cidx++) {

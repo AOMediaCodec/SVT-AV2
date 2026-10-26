@@ -591,8 +591,11 @@ typedef struct TxtControls {
     bool intra_idtx_off;
     // Skip pixel-domain distortion when the tx-domain RD estimate already exceeds best_rd. On/off.
     bool skip_pixel_dist_calc_using_tx_dist;
+    // Skip the TX type search when an earlier MD stage encoded the candidate's luma
+    // block with zero coefficients.
+    bool skip_tx_search_prev_no_coeff;
     // Reuse cached transform winner below this qindex; 0 disables.
-    int use_tx_result_cache_qidx_th;
+    int  use_tx_result_cache_qidx_th;
     bool prune_tx_rd_eval_sec_tx_sse;
 } TxtControls;
 

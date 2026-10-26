@@ -1572,7 +1572,7 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
         memset(&ctx->avm_ent_ctx, 0, sizeof(ctx->avm_ent_ctx));
         // Both reuse levels keep the partition that copy_cand_to_xd() restored into mbmi: level 2
         // encodes with it, level 1 re-costs it and searches the multiway types on top of it
-        ctx->cand_tx_part_reuse = is_inter && cand_bf->valid_tx_part ? ctx->mds_txs_ctrls.tx_part_reuse_level : 0;
+        ctx->cand_tx_part_reuse  = is_inter && cand_bf->valid_tx_part ? ctx->mds_txs_ctrls.tx_part_reuse_level : 0;
         const bool reuse_tx_part = ctx->cand_tx_part_reuse == 2;
         if (!ctx->cand_tx_part_reuse) {
             memset(mbmi->tx_partition_type, TX_PARTITION_NONE, sizeof(mbmi->tx_partition_type));
@@ -1649,7 +1649,8 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
         copy_xd_tx_to_cand_buffer(pcs, ctx, cand_bf, x);
         // The TX partition just saved to cand->mbmi is the one this candidate was encoded with, so a
         // later MD stage can reuse it. Only a stage that searched it has one to hand over
-        cand_bf->valid_tx_part = is_inter && ctx->mds_txs_ctrls.enabled;
+        cand_bf->valid_tx_part      = is_inter && ctx->mds_txs_ctrls.enabled;
+        cand_bf->prev_luma_no_coeff = ctx->md_stage < MD_STAGE_3 && !cand_bf->y_has_coeff;
         // Encoding overwrites xd->plane[0].dst with the reconstruction, so the cached luma prediction is no longer
         // valid. Mark it as invalid so the next av2_full_loop_core() call restores it from cand_bf->pred.
         // A TX partition leaves the per-sub-TX reconstruction there even with no coefficients, which is not the
