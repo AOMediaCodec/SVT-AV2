@@ -241,22 +241,22 @@ void av2_intra_dip_predictor_lbd(int mode, uint8_t* dst, int dst_stride, const u
 #endif // CONFIG_DIP_EXT_PRUNING
 ) {
     // av2_dip_matrix_multiplication_avx2() loads DIP_COLS features (the ones past INPUT_FEATURES are masked out)
-    uint16_t        ml_input[DIP_COLS];
-    uint16_t        ml_output[64];
-    const int       bw_log2     = tx_size_wide_log2[tx_size];
-    const int       bh_log2     = tx_size_high_log2[tx_size];
-    int             transpose   = mode >> 4;
-    int             iml_mode    = mode & 15;
-    int             down_x_log2 = bw_log2 - 2;
-    int             down_y_log2 = bh_log2 - 2;
-    const int       down0_log2  = transpose ? down_y_log2 : down_x_log2;
-    const int       down1_log2  = transpose ? down_x_log2 : down_y_log2;
-    const int       down0       = 1 << down0_log2;
-    const int       down1       = 1 << down1_log2;
-    int             rnd0        = down0 >> 1;
-    int             rnd1        = down1 >> 1;
-    const uint8_t*  edge0       = transpose ? left_col : above_row;
-    const uint8_t*  edge1       = transpose ? above_row : left_col;
+    uint16_t       ml_input[DIP_COLS];
+    uint16_t       ml_output[64];
+    const int      bw_log2     = tx_size_wide_log2[tx_size];
+    const int      bh_log2     = tx_size_high_log2[tx_size];
+    int            transpose   = mode >> 4;
+    int            iml_mode    = mode & 15;
+    int            down_x_log2 = bw_log2 - 2;
+    int            down_y_log2 = bh_log2 - 2;
+    const int      down0_log2  = transpose ? down_y_log2 : down_x_log2;
+    const int      down1_log2  = transpose ? down_x_log2 : down_y_log2;
+    const int      down0       = 1 << down0_log2;
+    const int      down1       = 1 << down1_log2;
+    int            rnd0        = down0 >> 1;
+    int            rnd1        = down1 >> 1;
+    const uint8_t* edge0       = transpose ? left_col : above_row;
+    const uint8_t* edge1       = transpose ? above_row : left_col;
 
     int ml_i = 0;
     // Corner
