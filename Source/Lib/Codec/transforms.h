@@ -97,7 +97,7 @@ uint8_t svt_aom_quantize_inv_quantize(PictureControlSet* pcs, ModeDecisionContex
                                       int32_t* quant_coeff, int32_t* recon_coeff, uint32_t qindex,
                                       int32_t segmentation_qp_offset, TxSize txsize, uint16_t* eob,
                                       uint32_t component_type, uint32_t bit_depth, TxType tx_type,
-                                      int16_t txb_skip_context, int16_t dc_sign_context, PredictionMode pred_mode,
+                                      int16_t txb_skip_context, int16_t dc_sign_context, PREDICTION_MODE pred_mode,
                                       uint32_t lambda, bool is_encode_pass);
 
 void svt_av2_wht_fwd_txfm(int16_t* src_diff, int bw, int32_t* coeff, TxSize tx_size, TxCoeffShape pf_shape,

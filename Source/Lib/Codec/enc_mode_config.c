@@ -5022,33 +5022,10 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
         break;
     }
 
-    // CHKN_TXS_TEMP
     txs_ctrls->intra_enabled = intra_level == 1 || (intra_level == 2 && pcs->temporal_layer_index == 0);
     // No inter TX partition RD prune on screen content (as avm)
     if (pcs->ppcs->av2_cm->features.allow_screen_content_tools) {
         txs_ctrls->prune_inter_tx_part_rd_eval = 0;
-    }
-}
-
-static void set_spatial_sse_full_loop_level(ModeDecisionContext* ctx, uint8_t spatial_sse_full_loop_level) {
-    SpatialSSECtrls* spatial_sse_ctrls = &ctx->spatial_sse_ctrls;
-
-    switch (spatial_sse_full_loop_level) {
-    case 0:
-        spatial_sse_ctrls->level = SSSE_OFF;
-        break;
-    case 1:
-        spatial_sse_ctrls->level = SSSE_MDS1;
-        break;
-    case 2:
-        spatial_sse_ctrls->level = SSSE_MDS2;
-        break;
-    case 3:
-        spatial_sse_ctrls->level = SSSE_MDS3;
-        break;
-    default:
-        assert(0);
-        break;
     }
 }
 
@@ -5945,7 +5922,6 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
     ctx->max_refs  = mrp_blind ? 2 /*use closest 2 refs only*/ : INTER_REFS_PER_FRAME;
     svt_aom_set_dist_based_ref_pruning_controls(ctx, mrp_blind ? 0 : pcs->dist_based_ref_pruning);
 
-    set_spatial_sse_full_loop_level(ctx, pcs->spatial_sse_full_loop_level);
 
     set_rdoq_controls(ctx, ctx->pd_pass == PD_PASS_0 ? 0 : pcs->rdoq_level);
     set_tcq_controls(ctx, ctx->pd_pass == PD_PASS_0 ? 0 : pcs->tcq_level, pcs->scs->static_config.encoder_bit_depth);
@@ -6051,7 +6027,6 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
     bool mrp_blind = pd_pass == PD_PASS_0 ? (enc_mode <= ENC_M1 ? false : true) : false;
     ctx->max_refs  = mrp_blind ? 2 /*use closest 2 refs only*/ : INTER_REFS_PER_FRAME;
     svt_aom_set_dist_based_ref_pruning_controls(ctx, mrp_blind ? 0 : pcs->dist_based_ref_pruning);
-    set_spatial_sse_full_loop_level(ctx, pcs->spatial_sse_full_loop_level);
 
     set_rdoq_controls(ctx, ctx->pd_pass == PD_PASS_0 ? 0 : pcs->rdoq_level);
     set_tcq_controls(ctx, ctx->pd_pass == PD_PASS_0 ? 0 : pcs->tcq_level, pcs->scs->static_config.encoder_bit_depth);
@@ -6149,7 +6124,6 @@ void svt_aom_sig_deriv_enc_dec_allintra(PictureControlSet* pcs, ModeDecisionCont
     set_inter_comp_controls(ctx, 0);
     svt_aom_set_dist_based_ref_pruning_controls(ctx, 0);
 
-    set_spatial_sse_full_loop_level(ctx, pcs->spatial_sse_full_loop_level);
 
     set_rdoq_controls(ctx, ctx->pd_pass == PD_PASS_0 ? 0 : pcs->rdoq_level);
     set_tcq_controls(ctx, ctx->pd_pass == PD_PASS_0 ? 0 : pcs->tcq_level, pcs->scs->static_config.encoder_bit_depth);
@@ -6673,13 +6647,6 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
         pcs->dist_based_ref_pruning = 0;
     }
 
-    // Set the level the spatial sse @ full-loop
-    if (enc_mode <= ENC_M3) {
-        pcs->spatial_sse_full_loop_level = 1;
-    } else {
-        pcs->spatial_sse_full_loop_level = 3;
-    }
-
     // Set the level for inter-intra level
     if (!is_islice && scs->seq_header.enable_interintra_compound) {
         pcs->inter_intra_level = svt_aom_get_inter_intra_level(enc_mode);
@@ -7014,13 +6981,6 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
         pcs->dist_based_ref_pruning = 0;
     }
 
-    // Set the level the spatial sse @ full-loop
-    if (enc_mode <= ENC_M2) {
-        pcs->spatial_sse_full_loop_level = 1;
-    } else {
-        pcs->spatial_sse_full_loop_level = 3;
-    }
-
     // Inter-intra is off in RTC
     pcs->inter_intra_level = 0;
 
@@ -7209,9 +7169,6 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
 
     // Set the level for the distance-based red pruning
     pcs->dist_based_ref_pruning = 0;
-
-    // Set the level the spatial sse @ full-loop
-    pcs->spatial_sse_full_loop_level = 3;
 
     //set the txs level
     pcs->txs_level = svt_aom_get_txs_level_allintra(enc_mode);

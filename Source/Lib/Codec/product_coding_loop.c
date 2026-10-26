@@ -626,7 +626,7 @@ void fast_loop_core(ModeDecisionCandidateBuffer* cand_bf, PictureControlSet* pcs
     ctx->uv_intra_comp_only     = false;
     ctx->luma_lbd_allowed       = !ctx->hbd_md;
     ctx->luma_lbd_used          = false;
-    product_prediction_fun_table[SV1_is_inter_mode(cand->block_mi.mode) || cand->block_mi.use_intrabc](
+    product_prediction_fun_table[is_inter_mode(cand->mbmi.mode) || cand->block_mi.use_intrabc](
         ctx->hbd_md, ctx, pcs, cand_bf);
     ctx->luma_lbd_allowed = false;
     // An 8-bit luma prediction is only in cand_bf->pred; the full loop then rebuilds pred_buf16 from it
@@ -831,7 +831,7 @@ static bool perform_ind_uv_search_last_mds(ModeDecisionContext* ctx, ModeDecisio
     uint64_t       best_inter_cost  = MAX_MODE_COST;
     for (uint32_t i = 0; i < mds3_cand_count; ++i) {
         uint32_t   id       = best_cand_idx_array[i];
-        const bool is_inter = (SV1_is_inter_mode(buffer_ptr_array[id]->cand->block_mi.mode) ||
+        const bool is_inter = (is_inter_mode(buffer_ptr_array[id]->cand->mbmi.mode) ||
                                buffer_ptr_array[id]->cand->block_mi.use_intrabc);
         // If independent chroma search is to be skipped when there is only UV_DC_PRED modes, don't count UV_DC_PRED
         mds3_intra_count += !is_inter &&
@@ -2098,11 +2098,10 @@ void chroma_complexity_check_pred(ModeDecisionContext* ctx, ModeDecisionCandidat
     }
 }
 
-// Reset the TXS costs tracked over the candidates of an MD stage. best_full_cost seeds the TXS
-// budget of the stage: pass the best cost of a previous stage when it is a valid upper bound for
-// this stage, UINT64_MAX otherwise (no budget until the first candidate of the stage is costed)
-static void init_txs_stage_history(ModeDecisionContext* ctx, uint64_t best_full_cost) {
-    ctx->txs_best_full_cost = best_full_cost;
+// Reset the TXS costs tracked over the candidates of an MD stage: no budget until the first
+// candidate of the stage is costed
+static void init_txs_stage_history(ModeDecisionContext* ctx) {
+    ctx->txs_best_full_cost = UINT64_MAX;
     // Reset whenever the search can run: the top-N pruning may be enabled by an MD stage only
     if (ctx->txs_ctrls.enabled) {
         svt_av2_init_top_tx_part_rd_inter(ctx->av2x, ctx->blk_geom->bsize);
@@ -2222,14 +2221,11 @@ static void md_stage_1(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
     // Set MD Staging full_loop_core settings
     // MDS2 is the rough stage of the TX partition search
     disable_mds_txs(ctx);
-    ctx->mds_do_txt        = false;
-
-    ctx->mds_do_spatial_sse       = ctx->spatial_sse_ctrls.level <= SSSE_MDS1;
-    ctx->mds_fast_coeff_est_level = 1;
-    ctx->mds_do_chroma            = false;
-    ctx->mds_do_ifs               = (ctx->ifs_ctrls.level == IFS_MDS1);
-    ctx->mds_do_rdoq              = false;
-    ctx->mds_do_tcq               = false;
+    ctx->mds_do_txt    = false;
+    ctx->mds_do_chroma = false;
+    ctx->mds_do_ifs    = (ctx->ifs_ctrls.level == IFS_MDS1);
+    ctx->mds_do_rdoq   = false;
+    ctx->mds_do_tcq    = false;
     for (uint32_t cand_cnt = 0; cand_cnt < ctx->md_stage_1_count[ctx->target_class]; cand_cnt++) {
         const uint32_t               cand_bf_index = ctx->cand_buff_indices[ctx->target_class][cand_cnt];
         ModeDecisionCandidateBuffer* cand_bf       = cand_bf_ptr_array[cand_bf_index];
@@ -2252,22 +2248,19 @@ static void md_stage_2(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
     set_mds_txs_ctrls(pcs, ctx);
     ctx->mds_txs_ctrls.intra_enabled = 0;
     ctx->mds_do_txt                  = false;
-    ctx->mds_do_rdoq        = false;
-    ctx->mds_do_tcq         = false;
-    ctx->mds_do_spatial_sse = ctx->spatial_sse_ctrls.level <= SSSE_MDS2;
+    ctx->mds_do_rdoq                 = false;
+    ctx->mds_do_tcq                  = false;
+    ctx->mds_do_chroma               = false;
     // Rough mode: restrict the multiway TX partitions
     ctx->mds_disable_multiway_tx_part = ctx->mds_txs_ctrls.disable_multiway_tx_part_in_rough_mode;
     // A candidate only needs to be recomputed if MDS2 uses a feature MDS1 did not
-    const bool redo_inter = ctx->spatial_sse_ctrls.level == SSSE_MDS2 || ctx->mds_do_ifs || ctx->mds_txs_ctrls.enabled;
-    const bool redo_intra = ctx->spatial_sse_ctrls.level == SSSE_MDS2 || ctx->mds_txs_ctrls.intra_enabled;
-    ctx->mds_fast_coeff_est_level = 1;
-    ctx->mds_do_chroma            = false;
-    // Set MD Staging full_loop_core settings
+    const bool redo_inter = ctx->mds_do_ifs || ctx->mds_txs_ctrls.enabled;
+    const bool redo_intra = ctx->mds_txs_ctrls.intra_enabled;
     for (uint32_t cand_cnt = 0; cand_cnt < ctx->md_stage_2_count[ctx->target_class]; cand_cnt++) {
         uint32_t                     cand_bf_idx = ctx->cand_buff_indices[ctx->target_class][cand_cnt];
         ModeDecisionCandidateBuffer* cand_bf     = cand_bf_ptr_array[cand_bf_idx];
         ModeDecisionCandidate*       cand        = cand_bf->cand;
-        if (SV1_is_inter_mode(cand->block_mi.mode) ? !redo_inter : !redo_intra) {
+        if (is_inter_mode(cand->mbmi.mode) ? !redo_inter : !redo_intra) {
             continue;
         }
         av2_full_loop_core(pcs, ctx, cand_bf, input_pic, loc);
@@ -2278,7 +2271,7 @@ static void md_stage_2(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
 static void update_intra_chroma_mode(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                      ModeDecisionCandidateBuffer* cand_bf) {
     ModeDecisionCandidate* cand     = cand_bf->cand;
-    const uint8_t          is_inter = (SV1_is_inter_mode(cand->block_mi.mode) || cand->block_mi.use_intrabc);
+    const uint8_t          is_inter = (is_inter_mode(cand->mbmi.mode) || cand->block_mi.use_intrabc);
     if (!is_inter && ctx->has_uv) {
         const UvPredictionMode intra_chroma_mode = ctx->best_uv_mode[cand->block_mi.mode];
         const int32_t          angle_delta       = ctx->best_uv_angle[cand->block_mi.mode];
@@ -2320,10 +2313,7 @@ static void md_stage_3(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
     ctx->mds_do_tcq = ctx->mds_do_rdoq && ctx->tcq_ctrls.enabled;
     // Full TXS search: all TX partitions
     ctx->mds_disable_multiway_tx_part = 0;
-
-    ctx->mds_do_spatial_sse       = ctx->spatial_sse_ctrls.level <= SSSE_MDS3;
-    ctx->mds_fast_coeff_est_level = 1;
-    ctx->mds_do_chroma            = (ctx->has_uv && ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1) ? true : false;
+    ctx->mds_do_chroma                = (ctx->has_uv && ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1) ? true : false;
     // MRLS candidates come last, by increasing MDS1 cost, so the ones after a costly one are skipped
     const int16_t mrl_exit_th = ctx->mrls_ctrls.mds3_exit_th;
     bool          mrl_exit    = false;
@@ -2435,7 +2425,7 @@ static void search_best_mds3_uv_mode(PictureControlSet* pcs, PictureBufferDesc* 
 
             /* Don't consider candidate if it's inter. UV_DC_PRED will always be tested and will be injected automatically as the final
             candidate, so don't need to add it. */
-            if (SV1_is_inter_mode(full_cand->block_mi.mode) || full_cand->block_mi.use_intrabc ||
+            if (is_inter_mode(full_cand->mbmi.mode) || full_cand->block_mi.use_intrabc ||
                 full_cand->block_mi.uv_mode == UV_DC_PRED) {
                 continue;
             }
@@ -2483,9 +2473,7 @@ static void search_best_mds3_uv_mode(PictureControlSet* pcs, PictureBufferDesc* 
     uv_mode_total_count = uv_mode_total_count - start_fast_buffer_index;
 
     disable_mds_txs(ctx);
-    ctx->mds_do_rdoq              = true;
-    ctx->mds_do_spatial_sse       = ctx->spatial_sse_ctrls.level <= SSSE_MDS3;
-    ctx->mds_fast_coeff_est_level = 1;
+    ctx->mds_do_rdoq        = true;
     ctx->mds_do_txt         = svt_av2_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) ? 0 : ctx->txt_ctrls.enabled;
     ctx->uv_intra_comp_only = true;
     // This function is only for searching chroma, so it is expected that chroma is valid for this block
@@ -2497,7 +2485,7 @@ static void search_best_mds3_uv_mode(PictureControlSet* pcs, PictureBufferDesc* 
         ModeDecisionCandidateBuffer* cand_bf = ctx->cand_bf_ptr_array[uv_mode_count + start_full_buffer_index];
         ModeDecisionCandidate* cand = cand_bf->cand = &ctx->fast_cand_array[uv_mode_count + start_fast_buffer_index];
 
-        product_prediction_fun_table[SV1_is_inter_mode(cand->block_mi.mode)](ctx->hbd_md, ctx, pcs, cand_bf);
+        product_prediction_fun_table[is_inter_mode(cand->mbmi.mode)](ctx->hbd_md, ctx, pcs, cand_bf);
 
         uint16_t cb_qindex                                       = ctx->qp_index;
         uint64_t cb_coeff_bits                                   = 0;
@@ -2563,7 +2551,7 @@ static void search_best_mds3_uv_mode(PictureControlSet* pcs, PictureBufferDesc* 
         full_cand                = full_cand_bf->cand;
         /* Don't consider candidate if it's inter. UV_DC_PRED will always be tested and will be injected automatically as the final
         candidate, so don't need to add it. */
-        if (SV1_is_inter_mode(full_cand->block_mi.mode) || full_cand->block_mi.use_intrabc) {
+        if (is_inter_mode(full_cand->mbmi.mode) || full_cand->block_mi.use_intrabc) {
             continue;
         }
 
@@ -2697,9 +2685,7 @@ static void search_best_independent_uv_mode(PictureControlSet* pcs, PictureBuffe
 
     // Prepare fast-loop search settings
     disable_mds_txs(ctx);
-    ctx->mds_do_rdoq              = true;
-    ctx->mds_do_spatial_sse       = ctx->spatial_sse_ctrls.level <= SSSE_MDS3;
-    ctx->mds_fast_coeff_est_level = 1;
+    ctx->mds_do_rdoq        = true;
     ctx->mds_do_txt         = svt_av2_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) ? 0 : ctx->txt_ctrls.enabled;
     ctx->uv_intra_comp_only = true;
     // This function is only for searching chroma, so it is expected that chroma is valid for this block
@@ -2710,7 +2696,7 @@ static void search_best_independent_uv_mode(PictureControlSet* pcs, PictureBuffe
     for (unsigned int uv_mode_count = 0; uv_mode_count < uv_mode_total_count; uv_mode_count++) {
         ModeDecisionCandidateBuffer* cand_bf = ctx->cand_bf_ptr_array[uv_mode_count + start_full_buffer_index];
         cand_bf->cand                        = &ctx->fast_cand_array[uv_mode_count + start_fast_buffer_index];
-        product_prediction_fun_table[SV1_is_inter_mode(cand_bf->cand->block_mi.mode)](ctx->hbd_md, ctx, pcs, cand_bf);
+        product_prediction_fun_table[is_inter_mode(cand_bf->cand->mbmi.mode)](ctx->hbd_md, ctx, pcs, cand_bf);
         uint32_t chroma_fast_distortion;
         if (!ctx->hbd_md) {
             const AomVarianceFnPtr* fn_ptr = &svt_aom_mefn_ptr[plane_bsize_uv];
@@ -3717,8 +3703,7 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
         best_md_stage_cost = (uint64_t)~0;
     }
     ctx->md_stage = MD_STAGE_1;
-    // No TXS budget until the first candidate of the stage is costed
-    init_txs_stage_history(ctx, UINT64_MAX);
+    init_txs_stage_history(ctx);
     for (cand_class_it = CAND_CLASS_0; cand_class_it < CAND_CLASS_TOTAL; cand_class_it++) {
         //number of next level candidates could not exceed number of curr level candidates
         ctx->md_stage_2_count[cand_class_it] = MIN(ctx->md_stage_1_count[cand_class_it],
@@ -3753,8 +3738,7 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     }
     // 2nd Full-Loop
     ctx->md_stage = MD_STAGE_2;
-    // No TXS budget until the first candidate of the stage is costed
-    init_txs_stage_history(ctx, UINT64_MAX);
+    init_txs_stage_history(ctx);
     // If MDS2 is bypassed, don't update the best MD stage cost because the cost will be used in
     // the post-mds2 pruning, which relies on the cost.  Pruning is done on the full_cost, which
     // is available from MDS1 even in MDS2 is bypassed.
@@ -3848,7 +3832,7 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
 
     // MDS3 adds the chroma cost, so the MDS2 best cost is a lower bound for MDS3, not an upper
     // bound: it cannot seed the TXS budget
-    init_txs_stage_history(ctx, UINT64_MAX);
+    init_txs_stage_history(ctx);
     md_stage_3(pcs, ctx, input_pic, &loc, ctx->md_stage_3_total_count);
 
     // Full Mode Decision (choose the best mode)
@@ -3918,8 +3902,6 @@ static void md_encode_chroma_block(PictureControlSet* pcs, ModeDecisionContext* 
     ctx->mds_do_rdoq                  = lossless ? false : ctx->rdoq_ctrls.enabled;
     ctx->mds_do_tcq                   = ctx->mds_do_rdoq && ctx->tcq_ctrls.enabled;
     ctx->mds_disable_multiway_tx_part = 0;
-    ctx->mds_do_spatial_sse           = ctx->spatial_sse_ctrls.level <= SSSE_MDS3;
-    ctx->mds_fast_coeff_est_level     = 1;
     ctx->mds_do_chroma                = true;
     ctx->mds_do_txt                   = lossless ? 0 : ctx->txt_ctrls.enabled;
 

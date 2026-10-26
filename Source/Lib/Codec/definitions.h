@@ -707,13 +707,6 @@ typedef enum IfsLevel {
     IFS_MDS3, // IFS @ md_stage_3()
 } IfsLevel;
 
-typedef enum SpatialSseLevel {
-    SSSE_MDS1, // Spatial SSE @ md_stage_1() and beyond
-    SSSE_MDS2, // Spatial SSE @ md_stage_2() and beyond
-    SSSE_MDS3, // Spatial SSE @ md_stage_3() and beyond
-    SSSE_OFF // Spatial SSE OFF
-} SpatialSseLevel;
-
 typedef enum DistortionType { SAD, VAR, SSD, DIST_TYPES } DistortionType;
 
 // TranLow  is the datatype used for final transform coefficients.
@@ -968,10 +961,6 @@ typedef enum AomCodecErr {
 static INLINE bool is_intra_mode(PredictionMode mode) {
     return mode <
         SV1_INTRA_MODE_END; // && mode >= SV1_INTRA_MODE_START; // mode is always greater than SV1_INTRA_MODE_START
-}
-
-static INLINE bool SV1_is_inter_mode(PredictionMode mode) {
-    return mode >= SV1_SINGLE_INTER_MODE_START && mode < SV1_COMP_INTER_MODE_END;
 }
 
 static INLINE int32_t SV1_is_inter_compound_mode(PredictionMode mode) {

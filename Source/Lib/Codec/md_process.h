@@ -571,14 +571,6 @@ typedef struct InterpolationSearchCtrls {
     IfsLevel level;
 } InterpolationSearchCtrls;
 
-typedef struct SpatialSSECtrls {
-    // Specifies the MD Stage where the spatial SSE will start being used in the full loop (SSSE_MDS1, SSSE_MDS2, or
-    // SSSE_MDS3 for respectively MD Stage 1, MD Stage 2, and MD Stage 3).  Spatial SSE will also be enabled
-    // in all subsequent MD stages, beyond the stage in which it's first enabled.  For example, if set to SSSE_MDS2,
-    // spatial SSE would be enabled in MDS2 and MDS3.
-    SpatialSseLevel level;
-} SpatialSSECtrls;
-
 typedef struct BlockLocation {
     // luma block location in picture
     uint32_t input_origin_index;
@@ -985,15 +977,14 @@ typedef struct ModeDecisionContext {
     uint8_t   use_tx_shortcuts_mds3;
     // Signals controlling which features are used at each MD stage
     bool mds_do_ifs;
+    bool mds_do_txt;
+    bool mds_do_rdoq;
+    bool mds_do_tcq;
+    bool mds_do_chroma;
     // TXS signals of the current MD stage: the only set the TX partition search reads
     TxsControls mds_txs_ctrls;
     // Reuse of the TX partition of an earlier MD stage, resolved for the candidate being encoded
     uint8_t        cand_tx_part_reuse;
-    bool mds_do_txt;
-    bool mds_do_rdoq;
-    bool mds_do_tcq;
-    bool mds_do_spatial_sse;
-    bool mds_do_chroma;
     IntraCtrls     intra_ctrls;
     MrlCtrls       mrls_ctrls;
     DipCtrls       dip_ctrls;
@@ -1002,8 +993,6 @@ typedef struct ModeDecisionContext {
     MdRateEstCtrls rate_est_ctrls;
     // use coeff rate and slipt flag rate only (no MVP derivation)
     uint8_t shut_fast_rate;
-    // Control fast_coeff_est_level per mds
-    uint8_t mds_fast_coeff_est_level;
     // Control subres_step per mds
     uint8_t md_allow_intrabc;
     uint8_t md_palette_level;
@@ -1135,7 +1124,6 @@ typedef struct ModeDecisionContext {
     // can be written directly to final buffers instead of temporary buffers to be copied in EncDec.
     bool            fixed_partition;
     PdPass          pd_pass;
-    SpatialSSECtrls spatial_sse_ctrls;
 
     // set to true if MDS3 needs to perform a full 10bit compensation in MDS3 (to make MDS3
     // conformant when using bypass_encdec)
