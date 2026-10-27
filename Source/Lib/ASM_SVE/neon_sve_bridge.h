@@ -52,4 +52,17 @@ static inline uint32x4_t svt_div_u32(uint32x4_t a, uint32x4_t b) {
         svdiv_u32_x(svptrue_b8(), svset_neonq_u32(svundef_u32(), a), svset_neonq_u32(svundef_u32(), b)));
 }
 
+static inline int32x4_t svt_load_s32_u16_4x1(const uint16_t* src) {
+    const svbool_t pg = svptrue_pat_b8(SV_VL16);
+
+    return svget_neonq_s32(svld1uh_s32(pg, src));
+}
+
+static inline int32x4_t svt_mad_s32(int32x4_t acc, int32x4_t x, int32_t y) {
+    const svbool_t pg = svptrue_pat_b8(SV_VL16);
+
+    return svget_neonq_s32(
+        svmad_s32_x(pg, svset_neonq_s32(svundef_s32(), x), svdup_n_s32(y), svset_neonq_s32(svundef_s32(), acc)));
+}
+
 #endif // NEON_SVE_BRIDGE_H
