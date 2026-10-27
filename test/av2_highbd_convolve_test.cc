@@ -526,6 +526,11 @@ INSTANTIATE_TEST_SUITE_P(AVX2, AV2ConvolveYHighbdCompoundTest,
                          BuildHighbdLumaParams(av2_highbd_cwp_convolve_y_avx2));
 #endif
 
+#ifdef ARCH_AARCH64
+INSTANTIATE_TEST_SUITE_P(NEON, AV2ConvolveYHighbdCompoundTest,
+                         BuildHighbdLumaParams(av2_highbd_cwp_convolve_y_neon));
+#endif
+
 //////////////////////////////////////////////////
 // Compound convolve-2d functions (high bit-depth)
 //////////////////////////////////////////////////
