@@ -2151,6 +2151,8 @@ void svt_av2_sdp_chroma_search(PictureControlSet* pcs, ModeDecisionContext* ctx,
 
     const BLOCK_SIZE uv_bsize = get_mb_plane_block_size(
         xd, mbmi, AVM_PLANE_U, xd->plane[AVM_PLANE_U].subsampling_x, xd->plane[AVM_PLANE_U].subsampling_y);
+    // 8-bit encodes code the chroma tree at 8 bits (setup_lbd_chroma()), as the chroma of the shared tree
+    const bool lbd = !ctx->hbd_md && ctx->encoder_bit_depth == SVT_EIGHT_BIT;
 
     // 1. Chroma intra modes (UV_CFL_PRED is not in the list; it is signalled separately)
     ctx->uv_intra_comp_only = true;
@@ -2167,7 +2169,10 @@ void svt_av2_sdp_chroma_search(PictureControlSet* pcs, ModeDecisionContext* ctx,
         svt2_build_av2_intra_prediction(ctx, cm, xd, cand_bf);
         uint64_t dist = 0;
         int      rate = 0;
-        uv_txfm_rd(ctx, cm, cand_bf, uv_bsize, &dist, &rate, NULL, false);
+        if (lbd) {
+            setup_lbd_chroma(pcs, x, cand_bf, cand_bf->pred, loc->input_cb_origin_in_index, false);
+        }
+        uv_txfm_rd(ctx, cm, cand_bf, uv_bsize, &dist, &rate, NULL, lbd);
         rate += intra_uv_mode_rate(cm, xd, mbmi, mode_costs);
         const uint64_t cost = RDCOST(rdmult, rate, dist);
         if (cost < best_cost) {
@@ -2189,7 +2194,7 @@ void svt_av2_sdp_chroma_search(PictureControlSet* pcs, ModeDecisionContext* ctx,
     ctx->cfl_win_valid = false;
     if (ctx->cfl_ctrls.enabled && (cm->seq_params.enable_cfl_intra || cm->seq_params.enable_mhccp) &&
         AVMMAX(ctx->blk_geom->bwidth, ctx->blk_geom->bheight) <= CFL_BUF_LINE) {
-        av2_cfl_prediction(pcs, ctx, xd, cand_bf, false, 0);
+        av2_cfl_prediction(pcs, ctx, xd, cand_bf, lbd, loc->input_cb_origin_in_index);
     }
     cand_bf->fast_luma_rate   = 0;
     cand_bf->fast_chroma_rate = intra_uv_mode_rate(cm, xd, mbmi, mode_costs);
@@ -2199,6 +2204,10 @@ void svt_av2_sdp_chroma_search(PictureControlSet* pcs, ModeDecisionContext* ctx,
     x->svt_rdoq_rate[AVM_PLANE_V]        = 0;
     const BLOCK_SIZE       bsize         = mbmi->sb_type[PLANE_TYPE_UV];
     const TRELLIS_OPT_TYPE uv_optimize_b = ctx->mds_do_rdoq ? FULL_TRELLIS_OPT : NO_TRELLIS_OPT;
+    if (lbd) {
+        setup_lbd_chroma(pcs, x, cand_bf, cand_bf->recon, loc->input_cb_origin_in_index, true);
+        xd->lbd_px = 1;
+    }
     for (int plane = AVM_PLANE_U; plane < MAX_MB_PLANE; ++plane) {
 #if USE_AV2_RDOQ
         // V's RDOQ reads U's coefficient signs
@@ -2221,8 +2230,9 @@ void svt_av2_sdp_chroma_search(PictureControlSet* pcs, ModeDecisionContext* ctx,
             ctx->cfl_win_valid = false;
         }
     }
+    xd->lbd_px = 0;
 
-    copy_xd_recon_to_cand_buffer(xd, ctx, cand_bf, false, false);
+    copy_xd_recon_to_cand_buffer(xd, ctx, cand_bf, false, lbd);
     copy_xd_tx_to_cand_buffer(pcs, ctx, cand_bf, x);
     cand_bf->valid_tx_part = false;
     if (cctx_on) {
