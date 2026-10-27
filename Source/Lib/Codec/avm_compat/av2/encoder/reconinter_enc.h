@@ -62,6 +62,12 @@ void av2_enc_build_one_inter_predictor(uint16_t *dst, int dst_stride,
 void av2_build_inter_predictor_single_buf_y(MACROBLOCKD *xd, BLOCK_SIZE bsize,
                                             int ref, uint16_t *ext_dst,
                                             int ext_dst_stride);
+// 8-bit versions of the two above, for the blocks av2_inter_lbd_supported() accepts: pre_lbd is the 8-bit view of the
+// reference
+void av2_enc_build_one_inter_predictor_lbd(uint8_t *dst, int dst_stride, const MV *src_mv,
+                                           InterPredParams *inter_pred_params, const struct buf_2d_lbd *pre_lbd);
+void av2_build_inter_predictor_single_buf_y_lbd(MACROBLOCKD *xd, BLOCK_SIZE bsize, int ref, uint8_t *ext_dst,
+                                                int ext_dst_stride, const struct buf_2d_lbd *pre_lbd);
 //
 // void av2_build_wedge_inter_predictor_from_buf_y(
 //     MACROBLOCKD *xd, BLOCK_SIZE bsize, uint16_t *ext_dst0, int ext_dst_stride0,

@@ -82,6 +82,8 @@ static void mode_decision_context_dctor(Ptr p) {
     }
     SVT_FREE_ALIGNED_ARRAY(obj->ii_inter_pred8);
     SVT_FREE_ALIGNED_ARRAY(obj->ii_blend8);
+    SVT_FREE_ALIGNED_ARRAY(obj->cwp_pred8[0]);
+    SVT_FREE_ALIGNED_ARRAY(obj->cwp_pred8[1]);
     SVT_FREE_ARRAY(obj->dlk_rd_mi_save);
     SVT_FREE_ARRAY(obj->fast_cand_array);
     SVT_FREE_2D(obj->injected_mvs);
@@ -637,6 +639,10 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     SVT_CALLOC(ctx->av2x->upsample_pred, ((MAX_SB_SIZE + 16) + 16) * MAX_SB_SIZE, sizeof(uint16_t));
     ctx->av2x->e_mbd.tmp_upsample_pred = ctx->av2x->upsample_pred;
     SVT_CALLOC(ctx->av2x->comp_rd_buffer.pred0, MAX_SB_SQUARE, sizeof(uint16_t));
+    if (encoder_bit_depth == SVT_EIGHT_BIT) {
+        SVT_MALLOC_ALIGNED_ARRAY(ctx->cwp_pred8[0], MAX_SB_SQUARE);
+        SVT_MALLOC_ALIGNED_ARRAY(ctx->cwp_pred8[1], MAX_SB_SQUARE);
+    }
     SVT_CALLOC(ctx->av2x->comp_rd_buffer.pred1, MAX_SB_SQUARE, sizeof(uint16_t));
     SVT_CALLOC(ctx->av2x->comp_rd_buffer.residual1, MAX_SB_SQUARE, sizeof(int16_t));
     SVT_CALLOC(ctx->av2x->comp_rd_buffer.diff10, MAX_SB_SQUARE, sizeof(int16_t));

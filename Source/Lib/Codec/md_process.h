@@ -1039,6 +1039,7 @@ typedef struct ModeDecisionContext {
     uint8_t*               ii_intra_pred8[INTERINTRA_MODES];
     uint8_t*               ii_inter_pred8;
     uint8_t*               ii_blend8;
+    uint8_t*               cwp_pred8[2]; // 8-bit encodes: the predictions of the CWP weight search at 8 bits
     bool                   ii_blk_ready;
     RefResults             ref_filtering_res[TOT_INTER_GROUP][INTER_REFS_PER_FRAME];
     RefPruningControls     ref_pruning_ctrls;

@@ -4336,6 +4336,93 @@ uint64_t av2_cwp_sse_from_residuals_c(const int16_t *r1, const int16_t *d,
   return;
 }
 
+// 8-bit version of set_cwp_search_mask(): src8 is the 8-bit source block, pre_lbd the 8-bit views of the two
+// references
+void set_cwp_search_mask_lbd(const AV2_COMMON *const cm, MACROBLOCK *const x, const BLOCK_SIZE bsize, uint8_t *const p0,
+                             uint8_t *const p1, int16_t *residual1, int16_t *diff10, int stride, int *mask,
+                             const uint8_t *src8, int src8_stride, const struct buf_2d_lbd pre_lbd[2]) {
+    MACROBLOCKD *xd = &x->e_mbd;
+    const int    bw = block_size_wide[bsize];
+    const int    bh = block_size_high[bsize];
+    // get inter predictors to use for masked compound modes
+    av2_build_inter_predictor_single_buf_y_lbd(xd, bsize, 0, p0, stride, &pre_lbd[0]);
+    av2_build_inter_predictor_single_buf_y_lbd(xd, bsize, 1, p1, stride, &pre_lbd[1]);
+
+    svt_aom_subtract_block(bh, bw, residual1, bw, src8, src8_stride, p1, bw);
+    svt_aom_subtract_block(bh, bw, diff10, bw, p1, bw, p0, bw);
+
+    MB_MODE_INFO *const mbmi = xd->mi[0];
+
+    // const AV2_COMMON *const cm = &cpi->common;
+    const int same_side = is_ref_frame_same_side(cm, mbmi);
+
+    const int N = 1 << num_pels_log2_lookup[bsize];
+    int       rate;
+    int64_t   dist;
+    int       cwp_index;
+    int64_t   best_rd  = INT64_MAX;
+    const int bd_round = (xd->bd - 8) * 2;
+
+    const int8_t *tmp_mask;
+    int           rate_cwp_idx;
+
+    int     idx_list[MAX_CWP_NUM];
+    int64_t cost_list[MAX_CWP_NUM];
+
+    for (int i = 0; i < MAX_CWP_NUM; i++) {
+        idx_list[i]  = i;
+        cost_list[i] = INT64_MAX;
+    }
+
+    for (cwp_index = 0; cwp_index < MAX_CWP_NUM; cwp_index++) {
+        if (cwp_index == 0) {
+            continue;
+        }
+
+        tmp_mask = av2_get_cwp_mask(same_side, cwp_index);
+
+        // compute rd for mask
+        uint64_t sse = av2_cwp_sse_from_residuals(residual1, diff10, tmp_mask, N);
+        sse          = ROUND_POWER_OF_TWO(sse, bd_round);
+
+        model_rd_sse_fn[MODELRD_TYPE_MASKED_COMPOUND](/*cpi,*/ x, bsize, 0, sse, N, &rate, &dist);
+        int8_t cur_cwp    = cwp_weighting_factor[same_side][cwp_index];
+        rate_cwp_idx      = av2_get_cwp_idx_cost(cur_cwp, cm, mbmi, x->mode_costs);
+        const int64_t rd0 = RDCOST(x->rdmult, rate + rate_cwp_idx, dist);
+        if (rd0 < best_rd) {
+            best_rd = rd0;
+        }
+
+        cost_list[cwp_index] = rd0;
+    }
+
+    // sort cwp in ascending order
+    for (int i = 0; i < MAX_CWP_NUM - 1; i++) {
+        for (int j = 0; j < (MAX_CWP_NUM - 1) - i; j++) {
+            if (cost_list[j] > cost_list[j + 1]) {
+                int64_t tmp_cost = cost_list[j];
+                cost_list[j]     = cost_list[j + 1];
+                cost_list[j + 1] = tmp_cost;
+
+                int tmp_idx     = idx_list[j];
+                idx_list[j]     = idx_list[j + 1];
+                idx_list[j + 1] = tmp_idx;
+            }
+        }
+    }
+
+    int th = 2;
+    for (int i = 0; i < MAX_CWP_NUM; i++) {
+        if (i < th) {
+            mask[idx_list[i]] = 1;
+        } else {
+            mask[idx_list[i]] = 0;
+        }
+    }
+
+    return;
+}
+
 #if 0  // parked: only the CWP weight-search helpers above are ported so far
 /*!\cond */
 // Holds the environment variables for the predictor search.
