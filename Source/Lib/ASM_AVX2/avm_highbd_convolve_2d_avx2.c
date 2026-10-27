@@ -239,8 +239,8 @@ static INLINE void av2_highbd_convolve_2d_sr_specialized_avx2(const uint16_t* sr
                                                               const InterpFilterParams* filter_params_y,
                                                               const int subpel_x_qn, const int subpel_y_qn,
                                                               ConvolveParams* conv_params, int bd) {
-    const int32_t tap_x = get_filter_tap(filter_params_x, subpel_x_qn);
-    const int32_t tap_y = get_filter_tap(filter_params_y, subpel_y_qn);
+    const int32_t tap_x = av2_get_filter_tap(filter_params_x, subpel_x_qn);
+    const int32_t tap_y = av2_get_filter_tap(filter_params_y, subpel_y_qn);
 
     DECLARE_ALIGNED(32, int16_t, im_block[(MAX_SB_SIZE + MAX_FILTER_TAP) * 8]);
     const int             im_h      = h + tap_y - 1;

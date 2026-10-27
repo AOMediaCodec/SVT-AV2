@@ -760,8 +760,8 @@ void av2_highbd_cwp_convolve_2d_avx2(const uint16_t* src, int src_stride, uint16
                                      const InterpFilterParams* filter_params_x,
                                      const InterpFilterParams* filter_params_y, const int subpel_x_qn,
                                      const int subpel_y_qn, ConvolveParams* conv_params, int bd) {
-    const int32_t tap_x = get_filter_tap(filter_params_x, subpel_x_qn);
-    const int32_t tap_y = get_filter_tap(filter_params_y, subpel_y_qn);
+    const int32_t tap_x = av2_get_filter_tap(filter_params_x, subpel_x_qn);
+    const int32_t tap_y = av2_get_filter_tap(filter_params_y, subpel_y_qn);
     DECLARE_ALIGNED(32, int16_t, im_block[(MAX_SB_SIZE + MAX_FILTER_TAP) * 8]);
     CONV_BUF_TYPE*        dst        = conv_params->dst;
     int                   dst_stride = conv_params->dst_stride;
