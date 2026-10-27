@@ -623,10 +623,10 @@ void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, M
     int32_t                   start_plane = (ctx->uv_intra_comp_only) ? 1 : 0;
     int32_t                   end_plane   = ctx->mds_do_chroma && xd->is_chroma_ref ? MAX_PLANES : 1;
     // MDS0 builds the supported luma modes at 8 bits, straight into cand_bf->pred (in the 8-bit window for the
-    // blocks larger than 64).
-    const bool luma_lbd_any = ctx->luma_lbd_allowed && start_plane == AVM_PLANE_Y &&
-        !(end_plane > 1 && mbmi->uv_mode == UV_CFL_PRED) && av2_intra_lbd_supported(xd);
-    const bool luma_lbd = luma_lbd_any && !coding_block_disallows_tx_partitioning(ctx->blk_geom->bsize);
+    // blocks larger than 64). MDS0 does no chroma.
+    assert(!ctx->luma_lbd_allowed || end_plane == 1);
+    const bool luma_lbd_any = ctx->luma_lbd_allowed && start_plane == AVM_PLANE_Y && av2_intra_lbd_supported(xd);
+    const bool luma_lbd     = luma_lbd_any && !coding_block_disallows_tx_partitioning(ctx->blk_geom->bsize);
     // The 8-bit MD builds the chroma modes but CfL at 8 bits, into cand_bf->pred.
     const bool chroma_lbd = !is_16bit && !ctx->cfl_recon_staged && mbmi->uv_mode != UV_CFL_PRED;
 

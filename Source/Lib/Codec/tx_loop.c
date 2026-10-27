@@ -1785,7 +1785,8 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
             product_prediction_fun_table[cand_bf->cand->block_mi.use_intrabc](ctx->hbd_md, ctx, pcs, cand_bf);
             cand_bf->valid_luma_pred = 1;
         } else {
-            if (!cand_bf->valid_luma_pred && !lbd_luma) {
+            // The luma of the intra blocks coded at 8 bits (lbd_intra_luma) stays in cand_bf->pred
+            if (!cand_bf->valid_luma_pred && !lbd_luma && !lbd_intra_luma) {
                 // Restore the overwritten luma prediction from cand_bf->pred instead of recomputing it.
                 copy_cand_luma_pred_to_xd_dst_buffer(xd, ctx, cand_bf);
                 cand_bf->valid_luma_pred = 1;
