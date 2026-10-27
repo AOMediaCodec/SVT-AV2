@@ -644,4 +644,10 @@ INSTANTIATE_TEST_SUITE_P(
     BuildHighbdLumaParams(av2_highbd_cwp_convolve_2d_avx2));
 #endif
 
+#ifdef ARCH_AARCH64
+INSTANTIATE_TEST_SUITE_P(
+    NEON, AV2Convolve2DHighbdCompoundTestLarge,
+    BuildHighbdLumaParams(av2_highbd_cwp_convolve_2d_neon));
+#endif
+
 }  // namespace
