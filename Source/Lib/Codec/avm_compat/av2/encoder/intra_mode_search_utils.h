@@ -341,6 +341,57 @@ static /*int64_t*/ void intra_model_yrd(/*const AV2_COMP *const cpi*/ const AV2_
 //       RDCOST(x->rdmult, this_rd_stats.rate + mode_cost, this_rd_stats.dist);
 //   return this_rd;
 }
+
+// 8-bit version of intra_model_yrd() (the prediction part): the 64x64 TX units predicted in the 8-bit window dst
+static void intra_model_yrd_lbd(const AV2_COMMON *cm, MACROBLOCK *const x, BLOCK_SIZE bsize,
+                                uint8_t *dst, int dst_stride) {
+  // const AV2_COMMON *cm = &cpi->common;
+  MACROBLOCKD *const xd = &x->e_mbd;
+  MB_MODE_INFO *const mbmi = xd->mi[0];
+  assert(!is_inter_block(mbmi, xd->tree_type));
+  // RD_STATS this_rd_stats;
+  int row, col;
+  // int64_t temp_sse, this_rd;
+  // const ModeCosts *mode_costs = &x->mode_costs;
+  // const TxfmSearchParams *txfm_params = &x->txfm_search_params;
+  TX_SIZE tx_size =
+      tx_size_from_tx_mode(bsize, /*txfm_params->tx_mode_search_type*/ cm->features.tx_mode);
+  const int stepr = tx_size_high_unit[tx_size];
+  const int stepc = tx_size_wide_unit[tx_size];
+  const int max_blocks_wide = max_block_wide(xd, bsize, 0);
+  const int max_blocks_high = max_block_high(xd, bsize, 0);
+  mbmi->tx_size = tx_size;
+
+  if (xd->lossless[mbmi->segment_id]) {
+    if (bsize > BLOCK_4X4 && mbmi->fsc_mode[xd->tree_type == CHROMA_PART]) {
+      mbmi->tx_size = lossless_max_txsize_lookup[bsize];
+    }
+  }
+
+  mbmi->tx_partition_type[0] = TX_PARTITION_NONE;
+  get_tx_partition_sizes(mbmi->tx_partition_type[0], tx_size, &mbmi->txb_pos,
+                         mbmi->sub_txs/*, xd->error_info*/);
+  mbmi->txb_idx = 0;
+
+  // Prediction.
+  int row128, col128;
+  int mu128_wide = mi_size_wide[BLOCK_128X128];
+  int mu128_high = mi_size_high[BLOCK_128X128];
+  // Loop through each 128x128 block within the current coding block
+  for (row128 = 0; row128 < max_blocks_high; row128 += mu128_high) {
+    for (col128 = 0; col128 < max_blocks_wide; col128 += mu128_wide) {
+      // Loop through each 64x64 block within the current 128x128 block
+      for (row = row128; row < AVMMIN(row128 + mu128_high, max_blocks_high);
+           row += stepr) {
+        for (col = col128; col < AVMMIN(col128 + mu128_wide, max_blocks_wide);
+             col += stepc) {
+          av2_predict_intra_block_facade_lbd(cm, xd, 0, col, row, tx_size, dst,
+                                             dst_stride, NULL, 0, NULL, NULL);
+        }
+      }
+    }
+  }
+}
 /*!\endcond */
 
 // /*!\brief Estimate the luma rdcost of a given intra mode and try to prune it.
