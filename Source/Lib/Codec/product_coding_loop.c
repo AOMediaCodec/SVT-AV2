@@ -3550,11 +3550,14 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
 
     ctx->mrl_nbr_staged_hbd = -1;
     ctx->mrl_nbr_staged_lbd = false;
-    // Blocks larger than 64 always predict luma per 64x64 TX unit in the window
+    // Blocks larger than 64 always predict luma per 64x64 TX unit in the window. 8-bit encodes (intra_win_luma8)
+    // code the luma of every intra block at 8 bits (av2_full_loop_core()): they only read the 8-bit window.
     if (ctx->txs_ctrls.intra_enabled || coding_block_disallows_tx_partitioning(blk_geom->bsize)) {
-        svt_aom_intra_win_stage_luma(ctx);
         if (ctx->intra_win_luma8) {
+            assert(!ctx->hbd_md);
             svt_aom_intra_win_stage_luma_lbd(ctx);
+        } else {
+            svt_aom_intra_win_stage_luma(ctx);
         }
     }
 
