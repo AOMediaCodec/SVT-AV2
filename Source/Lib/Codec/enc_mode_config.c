@@ -1552,7 +1552,7 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
     pcs->cdef_level = cdef_search_level;
 
     uint8_t cdef_recon_level = 0;
-    if (fast_decode == 0 || input_resolution <= INPUT_SIZE_360p_RANGE) {
+    if (fast_decode <= 1 || input_resolution <= INPUT_SIZE_360p_RANGE) { // fast-decode 0 && fast-decode 1
         if (enc_mode <= ENC_M8) {
             cdef_recon_level = 0;
         } else if (enc_mode <= ENC_M9) {
@@ -1560,13 +1560,13 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
         } else {
             cdef_recon_level = 2;
         }
-    } else if (fast_decode == 1) {
-        cdef_recon_level = 1;
     } else { // fast_decode 2
         if (enc_mode <= ENC_M8) {
             cdef_recon_level = 2;
-        } else {
+        } else if (enc_mode <= ENC_M9) {
             cdef_recon_level = 1;
+        } else {
+            cdef_recon_level = 2;
         }
     }
     set_cdef_recon_controls(pcs, cdef_recon_level);
@@ -1590,7 +1590,8 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
     uint8_t ccso_lvl = svt_aom_get_ccso_level_default(enc_mode);
     svt_aom_set_ccso_ctrls(pcs, ccso_lvl);
 
-    const uint8_t gdf_level = svt_aom_get_gdf_level_default(enc_mode, (int8_t)scs->static_config.enable_gdf);
+    const uint8_t gdf_level = svt_aom_get_gdf_level_default(
+        enc_mode, (int8_t)scs->static_config.enable_gdf, scs->static_config.fast_decode, scs->input_resolution);
     svt_aom_set_gdf_ctrls(pcs, gdf_level);
 
     // Set whether restoration filtering is enabled for this frame
@@ -1736,7 +1737,8 @@ void svt_aom_sig_deriv_multi_processes_rtc(SequenceControlSet* scs, PictureParen
     uint8_t ccso_lvl = svt_aom_get_ccso_level_rtc(enc_mode);
     svt_aom_set_ccso_ctrls(pcs, ccso_lvl);
 
-    const uint8_t gdf_level = svt_aom_get_gdf_level_default(enc_mode, (int8_t)scs->static_config.enable_gdf);
+    const uint8_t gdf_level = svt_aom_get_gdf_level_default(
+        enc_mode, (int8_t)scs->static_config.enable_gdf, scs->static_config.fast_decode, scs->input_resolution);
     svt_aom_set_gdf_ctrls(pcs, gdf_level);
 
     // Set whether restoration filtering is enabled for this frame
@@ -1869,7 +1871,8 @@ void svt_aom_sig_deriv_multi_processes_allintra(SequenceControlSet* scs, Picture
     uint8_t ccso_lvl = svt_aom_get_ccso_level_allintra(enc_mode);
     svt_aom_set_ccso_ctrls(pcs, ccso_lvl);
 
-    const uint8_t gdf_level = svt_aom_get_gdf_level_default(enc_mode, (int8_t)scs->static_config.enable_gdf);
+    const uint8_t gdf_level = svt_aom_get_gdf_level_default(
+        enc_mode, (int8_t)scs->static_config.enable_gdf, scs->static_config.fast_decode, scs->input_resolution);
     svt_aom_set_gdf_ctrls(pcs, gdf_level);
 
     // Set whether restoration filtering is enabled for this frame
@@ -2131,16 +2134,21 @@ uint8_t svt_aom_get_enable_restoration_allintra(EncMode enc_mode, int8_t config_
     return (wn > 0);
 }
 
-uint8_t svt_aom_get_gdf_level_default(EncMode enc_mode, int8_t config_enable_gdf) {
+uint8_t svt_aom_get_gdf_level_default(EncMode enc_mode, int8_t config_enable_gdf, uint8_t fast_decode,
+                                      ResolutionRange input_resolution) {
 #if SHUT_GDF
     return 0;
 #endif
     if (config_enable_gdf != DEFAULT) {
         return config_enable_gdf > 0;
     }
-    if (enc_mode <= ENC_M3) {
-        return 1;
-    } else {
+    if (fast_decode == 0 || input_resolution <= INPUT_SIZE_360p_RANGE) {
+        if (enc_mode <= ENC_M3) {
+            return 1;
+        } else {
+            return 0;
+        }
+    } else { // fast-decode 1 && fast-decode 2
         return 0;
     }
 }
@@ -3324,12 +3332,16 @@ void set_implicit_ref_ctrls(ImplicitRefCtrls* ctrls, uint8_t implicit_ref_level)
     }
 }
 
-uint8_t svt_aom_get_opfl_level(EncMode enc_mode) {
+uint8_t svt_aom_get_opfl_level(EncMode enc_mode, uint8_t fast_decode, ResolutionRange input_resolution) {
     uint8_t opfl_level;
-    if (enc_mode <= ENC_M3) {
-        opfl_level = 1;
-    } else {
-        opfl_level = 2;
+    if (fast_decode == 0 || input_resolution <= INPUT_SIZE_360p_RANGE) {
+        if (enc_mode <= ENC_M3) {
+            opfl_level = 1;
+        } else {
+            opfl_level = 2;
+        }
+    } else { // fast-decode 1 && fast-decode 2
+        opfl_level = 0;
     }
     return opfl_level;
 }
@@ -6430,6 +6442,9 @@ static void mfmv_controls(PictureControlSet* pcs, uint8_t mfmv_level) {
     case 4:
         r0_th = ppcs->scs->tpl ? 0.10 : 0;
         break;
+    case 5:
+        r0_th = ppcs->scs->tpl ? 0.07 : 0;
+        break;
     default:
         assert(0);
         break;
@@ -6483,8 +6498,8 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
             } else {
                 mfmv_level = (input_resolution <= INPUT_SIZE_360p_RANGE) ? 1 : 4;
             }
-        } else {
-            mfmv_level = 4;
+        } else { // fast-decode 1 && fast-decode 2
+            mfmv_level = 5;
         }
     }
     mfmv_controls(pcs, mfmv_level);
