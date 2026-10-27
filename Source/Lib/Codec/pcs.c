@@ -533,7 +533,9 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
     // it reads the same stripe-boundary buffers LR's save step populates - allocate them whenever
     // either tool needs them, not just when LR does.
     bool gdf_enabled = svt_aom_get_gdf_level_default(init_data_ptr->enc_mode,
-                                                     (int8_t)init_data_ptr->static_config.enable_gdf) != 0;
+                                                     (int8_t)init_data_ptr->static_config.enable_gdf,
+                                                     init_data_ptr->static_config.fast_decode,
+                                                     init_data_ptr->input_resolution) != 0;
     if (enable_restoration || gdf_enabled) {
         if (svt_av2_alloc_restoration_buffers(object_ptr, init_data_ptr->av1_cm) != SVT_ErrorNone) {
             return SVT_ErrorInsufficientResources;
