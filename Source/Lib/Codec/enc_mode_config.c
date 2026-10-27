@@ -1431,8 +1431,6 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
     EncMode               enc_mode          = pcs->enc_mode;
     const uint8_t         is_islice         = pcs->slice_type == I_SLICE;
     const uint8_t         is_base           = pcs->temporal_layer_index == 0;
-    const ResolutionRange input_resolution  = pcs->input_resolution;
-    const uint8_t         fast_decode       = scs->static_config.fast_decode;
     const uint8_t         sc_class1         = pcs->sc_class1;
     const uint8_t         is_not_last_layer = !pcs->is_highest_layer;
 
@@ -1552,22 +1550,12 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
     pcs->cdef_level = cdef_search_level;
 
     uint8_t cdef_recon_level = 0;
-    if (fast_decode <= 1 || input_resolution <= INPUT_SIZE_360p_RANGE) { // fast-decode 0 && fast-decode 1
-        if (enc_mode <= ENC_M8) {
-            cdef_recon_level = 0;
-        } else if (enc_mode <= ENC_M9) {
-            cdef_recon_level = 1;
-        } else {
-            cdef_recon_level = 2;
-        }
-    } else { // fast_decode 2
-        if (enc_mode <= ENC_M8) {
-            cdef_recon_level = 2;
-        } else if (enc_mode <= ENC_M9) {
-            cdef_recon_level = 1;
-        } else {
-            cdef_recon_level = 2;
-        }
+    if (enc_mode <= ENC_M8) {
+        cdef_recon_level = 0;
+    } else if (enc_mode <= ENC_M9) {
+        cdef_recon_level = 1;
+    } else {
+        cdef_recon_level = 2;
     }
     set_cdef_recon_controls(pcs, cdef_recon_level);
 
