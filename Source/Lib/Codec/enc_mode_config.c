@@ -3166,7 +3166,7 @@ uint8_t svt_aom_get_wm_level_default(EncMode enc_mode, uint8_t is_base, uint8_t 
     if (enc_mode <= ENC_MR) {
         wm_level = 1;
     } else if (enc_mode <= ENC_M0) {
-        wm_level = is_base ? 2 : 3;
+        wm_level = is_base ? 3 : 2;
     } else if (enc_mode <= ENC_M1) {
         wm_level = is_base ? 2 : 4;
     } else if (enc_mode <= ENC_M3) {
@@ -4008,8 +4008,8 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level, uint8_t
         wm_ctrls->six_param_winner_min_pyr             = 1;
         wm_ctrls->four_param_winner_min_pyr            = 1;
         wm_ctrls->max_winner_cands                     = 2;
-        wm_ctrls->prune_warp_delta_by_ref_idx          = 1;
-        wm_ctrls->refine_early_term                    = 1;
+        wm_ctrls->prune_warp_delta_by_ref_idx          = 0;
+        wm_ctrls->refine_early_term                    = 0;
         break;
     case 3:
         wm_ctrls->enabled                              = 1;
@@ -4018,9 +4018,9 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level, uint8_t
         wm_ctrls->warp_causal                          = 1;
         wm_ctrls->warp_newmv_delta                     = 1;
         wm_ctrls->warp_extend                          = 1;
-        wm_ctrls->refinement_iterations                = 8;
-        wm_ctrls->warp_search_method                   = WARP_SEARCH_DIAMOND;
-        wm_ctrls->warpmv_mvd_refs                      = 1;
+        wm_ctrls->refinement_iterations                = 16;
+        wm_ctrls->warp_search_method                   = WARP_SEARCH_SQUARE;
+        wm_ctrls->warpmv_mvd_refs                      = 4;
         wm_ctrls->warpmv_mvd_fullpel                   = 1;
         wm_ctrls->six_param_warp_delta                 = 1;
         wm_ctrls->fast_warp_delta_decoupled_search     = 0;
@@ -4029,7 +4029,7 @@ void svt_aom_set_wm_controls(ModeDecisionContext* ctx, uint8_t wm_level, uint8_t
         wm_ctrls->four_param_winner_min_pyr            = 1;
         wm_ctrls->max_winner_cands                     = 2;
         wm_ctrls->prune_warp_delta_by_ref_idx          = 1;
-        wm_ctrls->refine_early_term                    = 1;
+        wm_ctrls->refine_early_term                    = 0;
         break;
     case 4:
         wm_ctrls->enabled                              = 1;
