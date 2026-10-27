@@ -2107,18 +2107,9 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
                                          ibc_mirror_h);
             }
         }
+        // The TX path of the 8-bit predictions is 8-bit too (av2_full_loop_core()): nothing to copy to pred_buf16
         if (ctx->luma_lbd_allowed) {
             ctx->luma_lbd_used = true;
-        } else {
-            // The same per-plane footprint as the conversion that ends the 16-bit path
-            for (int plane = plane_from; plane <= plane_to; ++plane) {
-                svt_convert_8bit_to_16bit(lbd_dst.plane[plane],
-                                          (uint32_t)lbd_dst.stride[plane],
-                                          cand_bf->pred_buf16[plane],
-                                          (uint32_t)cand_bf->pred_stride16,
-                                          (uint32_t)xd->plane[plane].width,
-                                          (uint32_t)xd->plane[plane].height);
-            }
         }
         cand->mbmi.bawp_flag[0] = xd->mi[0]->bawp_flag[0];
         cand->mbmi.bawp_flag[1] = xd->mi[0]->bawp_flag[1];

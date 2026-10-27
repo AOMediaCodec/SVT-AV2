@@ -798,13 +798,16 @@ void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, M
             cand_bf->cand->mbmi.is_wide_angle[1][wtxb]     = xd->mi[0]->is_wide_angle[1][wtxb];
             cand_bf->cand->mbmi.mapped_intra_mode[1][wtxb] = xd->mi[0]->mapped_intra_mode[1][wtxb];
 
-            // copy result from pred_buf to pred_buf16 (the 16-bit path copies pred_buf16 to pred_buf)
-            svt_convert_8bit_to_16bit(cand_bf->pred->buffer[plane],
-                                      (uint32_t)cand_bf->pred->stride[plane],
-                                      cand_bf->pred_buf16[plane],
-                                      (uint32_t)cand_bf->pred_stride16,
-                                      (uint32_t)tx_size_wide[tx_size],
-                                      (uint32_t)tx_size_high[tx_size]);
+            // The chroma TX is 8-bit; pred_buf16 is only read by the 16-bit CfL searches: the luma modes without an
+            // 8-bit path (av2_intra_lbd_supported()) and the SDP chroma search (svt_av2_sdp_chroma_search())
+            if (!av2_intra_lbd_supported(xd) || xd->tree_type == CHROMA_PART) {
+                svt_convert_8bit_to_16bit(cand_bf->pred->buffer[plane],
+                                          (uint32_t)cand_bf->pred->stride[plane],
+                                          cand_bf->pred_buf16[plane],
+                                          (uint32_t)cand_bf->pred_stride16,
+                                          (uint32_t)tx_size_wide[tx_size],
+                                          (uint32_t)tx_size_high[tx_size]);
+            }
             continue;
         }
 
