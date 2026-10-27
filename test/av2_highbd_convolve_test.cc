@@ -658,6 +658,11 @@ INSTANTIATE_TEST_SUITE_P(
 INSTANTIATE_TEST_SUITE_P(
     NEON, AV2Convolve2DHighbdCompoundTestLarge,
     BuildHighbdLumaParams(av2_highbd_cwp_convolve_2d_neon));
+#if HAVE_SVE2
+INSTANTIATE_TEST_SUITE_P(
+    SVE2, AV2Convolve2DHighbdCompoundTestLarge,
+    BuildHighbdLumaParams(av2_highbd_cwp_convolve_2d_sve2));
+#endif  // HAVE_SVE2
 #endif
 
 }  // namespace
