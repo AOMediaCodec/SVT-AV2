@@ -3168,7 +3168,7 @@ uint8_t svt_aom_get_wm_level_default(EncMode enc_mode, uint8_t is_base, uint8_t 
     } else if (enc_mode <= ENC_M0) {
         wm_level = is_base ? 3 : 2;
     } else if (enc_mode <= ENC_M1) {
-        wm_level = is_base ? 2 : 4;
+        wm_level = is_base ? 3 : 4;
     } else if (enc_mode <= ENC_M3) {
         wm_level = is_not_last_layer ? 5 : 0;
     } else {
