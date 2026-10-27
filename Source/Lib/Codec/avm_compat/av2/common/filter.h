@@ -244,11 +244,8 @@ static INLINE const InterpFilterParams *av2_get_filter(int subpel_search) {
     default: assert(0); return NULL;
   }
 }
-//
-// On AArch64, ASM_NEON/mem_neon.h already defines get_filter_tap (taking SV1_InterpFilterParams);
-// guard this definition out there to avoid a duplicate definition in NEON translation units.
-#ifndef ARCH_AARCH64
-static AVM_INLINE int get_filter_tap(
+
+static AVM_INLINE int av2_get_filter_tap(
     const InterpFilterParams *const filter_params, int subpel_qn) {
   const int16_t *const filter = av2_get_interp_filter_subpel_kernel(
       filter_params, subpel_qn & SUBPEL_MASK);
@@ -266,7 +263,6 @@ static AVM_INLINE int get_filter_tap(
   }
   return 2;
 }
-#endif  // !ARCH_AARCH64
  #ifdef __cplusplus
  }  // extern "C"
  #endif
