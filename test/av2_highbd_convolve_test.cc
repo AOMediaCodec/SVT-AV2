@@ -533,6 +533,10 @@ INSTANTIATE_TEST_SUITE_P(AVX2, AV2ConvolveYHighbdCompoundTest,
 #ifdef ARCH_AARCH64
 INSTANTIATE_TEST_SUITE_P(NEON, AV2ConvolveYHighbdCompoundTest,
                          BuildHighbdLumaParams(av2_highbd_cwp_convolve_y_neon));
+#if HAVE_SVE
+INSTANTIATE_TEST_SUITE_P(SVE, AV2ConvolveYHighbdCompoundTest,
+                         BuildHighbdLumaParams(av2_highbd_cwp_convolve_y_sve));
+#endif  // HAVE_SVE
 #endif
 
 //////////////////////////////////////////////////

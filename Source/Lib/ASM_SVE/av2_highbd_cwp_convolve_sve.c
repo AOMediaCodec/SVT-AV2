@@ -133,3 +133,48 @@ void av2_highbd_cwp_convolve_x_sve(const uint16_t* src, int src_stride, uint16_t
         }
     }
 }
+
+void av2_highbd_cwp_convolve_y_sve(const uint16_t* src, int src_stride, uint16_t* dst, int dst_stride, int w, int h,
+                                   const InterpFilterParams* filter_params_y, const int subpel_y_qn,
+                                   ConvolveParams* conv_params, int bd) {
+    assert(filter_params_y->taps < 12 && "Filter tap count must be less than 12");
+    assert((bd == 8 || bd == 10) && "Unsupported bit depth");
+
+    if (h == 2 || w == 2) {
+        av2_highbd_cwp_convolve_y_c(
+            src, src_stride, dst, dst_stride, w, h, filter_params_y, subpel_y_qn, conv_params, bd);
+        return;
+    }
+
+    DECLARE_ALIGNED(16, uint16_t, im_block[(MAX_SB_SIZE + MAX_FILTER_TAP) * MAX_SB_SIZE]);
+    CONV_BUF_TYPE* dst16         = conv_params->dst;
+    const int      dst16_stride  = conv_params->dst_stride;
+    const int      y_filter_taps = av2_get_filter_tap(filter_params_y, subpel_y_qn);
+    const int      vert_offset   = filter_params_y->taps / 2 - 1;
+    const int offset_convolve    = (1 << (ROUND0_BITS - 1)) + (1 << (bd + FILTER_BITS)) + (1 << (bd + FILTER_BITS - 1));
+
+    const int16_t* y_filter_ptr = av2_get_interp_filter_subpel_kernel(filter_params_y, subpel_y_qn & SUBPEL_MASK);
+
+    src -= vert_offset * src_stride;
+
+    uint16_t* const conv_dst    = conv_params->do_average ? im_block : dst16;
+    const int       conv_stride = conv_params->do_average ? MAX_SB_SIZE : dst16_stride;
+
+    if (y_filter_taps <= 4) {
+        highbd_cwp_convolve_y_4tap_neon(
+            src + 2 * src_stride, src_stride, conv_dst, conv_stride, w, h, y_filter_ptr, offset_convolve);
+    } else if (y_filter_taps == 6) {
+        highbd_cwp_convolve_y_6tap_neon(
+            src + src_stride, src_stride, conv_dst, conv_stride, w, h, y_filter_ptr, offset_convolve);
+    } else {
+        highbd_cwp_convolve_y_8tap_neon(src, src_stride, conv_dst, conv_stride, w, h, y_filter_ptr, offset_convolve);
+    }
+
+    if (conv_params->do_average) {
+        if (is_uneven_wtd_comp_avg(conv_params)) {
+            highbd_cwp_wtd_avg_sve(im_block, MAX_SB_SIZE, dst, dst_stride, w, h, conv_params, bd);
+        } else {
+            highbd_cwp_avg_neon(im_block, MAX_SB_SIZE, dst, dst_stride, w, h, conv_params, bd);
+        }
+    }
+}
